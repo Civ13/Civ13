@@ -12,7 +12,7 @@ class LobbyRelaySourceTests(unittest.TestCase):
         self.source = SOURCE.read_text(encoding='utf-8')
         self.webhooks = (ROOT / 'code/modules/webhooks/webhooks.dm').read_text(encoding='utf-8')
         self.new_player = (ROOT / 'code/game/mob/new_player/new_player.dm').read_text(encoding='utf-8')
-        self.world = (ROOT / 'code/world.dm').read_text(encoding='utf-8')
+        self.records = (ROOT / 'code/modules/webhooks/discord_records.dm').read_text(encoding='utf-8')
 
     def test_included(self):
         dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8').splitlines()
@@ -52,12 +52,13 @@ class LobbyRelaySourceTests(unittest.TestCase):
         self.assertIn('isliving(C.mob)', entered)
 
     def test_discord_lobby_lines_are_escaped_and_join_screen_only(self):
-        loop = self.world[self.world.index('SQL/discord2lobby.txt'):]
-        loop = loop[:loop.index('SQL/discord2admin.txt')]
-        self.assertIn('sanitize(copytext_char(tempmsg[1], 1, 46), 0)', loop)
-        self.assertIn('sanitize(copytext_char(tempmsg[2], 1, 1025), 0)', loop)
-        self.assertIn('discord_lobby_show(lsender, ltext)', loop)
-        self.assertIn('fdel(L)', loop)
+        self.assertIn('on_record("lobby", null, GLOBAL_PROC_REF(discord_record_lobby), 2)', self.records)
+        self.assertIn('return sanitize(copytext_char(name, 1, 46), 0)', self.records)
+        self.assertIn('return sanitize(copytext_char(text, 1, 1025), 0)', self.records)
+        record = self.records[self.records.index('/proc/discord_record_lobby('):]
+        record = record[:record.index('\n/')]
+        self.assertLess(record.index('discord_record_name(sender)'), record.index('discord_lobby_show(sender, text)'))
+        self.assertLess(record.index('discord_record_text(text)'), record.index('discord_lobby_show(sender, text)'))
         show = self.source[self.source.index('/proc/discord_lobby_show('):]
         self.assertIn('for (var/mob/new_player/P in new_player_mob_list)', show)
         self.assertIn('config.ooc_allowed', show)

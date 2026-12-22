@@ -241,7 +241,7 @@ var/world_is_open = TRUE
 		return midi_keyboards().handle_topic(params2list(T))
 
 	if (findtext(T, "civ13_voice_state=") && length(T) <= 128)
-		return voice_chat.handle_topic(params2list(T), addr)
+		return discord_voice().handle_topic(params2list(T))
 
 	// Launcher Discord presence asks, with their own limiter
 	// (code/modules/launcher_presence/launcher_presence.dm).
@@ -623,105 +623,12 @@ var/global/persistence_reboot_due = FALSE
 		planned_shutdown_clear()
 		message_admins("Scheduled maintenance reboot aborted: the map save did not complete. The server keeps running, but memory will not be reclaimed until it is manually saved and rebooted.")
 
-/// Starts the loop that reads queued Discord messages and relays them to OOC chat.
+/// Starts the loop that reads what the Discord bot sent (code/modules/webhooks/discord_records.dm).
 /proc/start_messaging_loop()
+	discord_tickets() // Made now, so ticket closes from Discord are read from the start.
 	spawn while (1)
-		var/F = file("SQL/discord2ooc.txt")
-		if (fexists(F))
-			var/list/messages_read = splittext(file2text(F), "\n")
-			for(var/msg in messages_read)
-				var/list/tempmsg = splittext(msg, ":::")
-				if (tempmsg.len == 2)
-					// Discord text is untrusted: escape it like in-game OOC (45/1024 chars; the length defines load after world.dm).
-					var/dsender = sanitize(copytext_char(tempmsg[1], 1, 46), 0)
-					var/dtext = sanitize(copytext_char(tempmsg[2], 1, 1025), 0)
-					if (!dsender || !dtext)
-						continue
-					discord_ooc_show(dsender, dtext)
-					// The bot writes this file for one world only; that world hands the line on (region_ooc.dm).
-					region_ooc_outbound_discord(dsender, dtext)
-					//to_chat(world, "<span class = 'ping'><small>["\["]DISCORD["\]"]</small></span> <span class='deadsay'><b>[tempmsg[1]]</b>:</span> [tempmsg[2]]")
-			fdel(F)
-			to_chat(F, "")
-
-		var/L = file("SQL/discord2lobby.txt")
-		if (fexists(L))
-			var/list/messages_read = splittext(file2text(L), "\n")
-			for(var/msg in messages_read)
-				var/list/tempmsg = splittext(msg, ":::")
-				if (tempmsg.len == 2)
-					// Discord lobby channel (lobby_relay.dm): escaped like Discord OOC, shown on the join screen only.
-					var/lsender = sanitize(copytext_char(tempmsg[1], 1, 46), 0)
-					var/ltext = sanitize(copytext_char(tempmsg[2], 1, 1025), 0)
-					if (!lsender || !ltext)
-						continue
-					discord_lobby_show(lsender, ltext)
-			fdel(L)
-			to_chat(L, "")
-
+		discord_bridge().poll()
 		team_ooc_poll_discord()
-
-		var/G = file("SQL/discord2admin.txt")
-		if (fexists(G))
-			var/list/messages_read = splittext(file2text(G), "\n")
-			for(var/msg in messages_read)
-				var/list/tempmsg = splittext(msg, ":::")
-				if (tempmsg.len == 2)
-					// Escaped like Discord OOC; shown to every admin, like in-game ASAY (adminsay.dm).
-					var/asender = sanitize(copytext_char(tempmsg[1], 1, 46), 0)
-					var/atext = sanitize(copytext_char(tempmsg[2], 1, 1025), 0)
-					if (!asender || !atext)
-						continue
-					admin_say_show(asender, atext, "", "", TRUE)
-					log_discord_asay(msg)
-					// The bot writes this file for one world only; that world hands the line on (region_asay.dm).
-					region_asay_outbound_discord(asender, atext)
-			fdel(G)
-			to_chat(G, "")
-
-		var/H = file("SQL/discord2dm.txt")
-		if (fexists(H))
-			var/list/messages_read = splittext(file2text(H), "\n")
-			for(var/msg in messages_read)
-				var/list/tempmsg = splittext(msg, ":::")
-				if (tempmsg.len == 3)
-					var/temp_ckey = lowertext(tempmsg[2])
-					temp_ckey = replacetext(temp_ckey," ", "")
-					temp_ckey = replacetext(temp_ckey,"_", "")
-					for(var/client/C in clients)
-						if (C.ckey == temp_ckey)
-							cmd_admin_pm_fromdiscord(C, tempmsg[3], tempmsg[1])
-			fdel(H)
-			to_chat(H, "")
-
-		ahelp_ticket_read_discord() // Discord ticket closes (ahelp_tickets.dm)
-
-		var/I = file("SQL/discord2ban.txt")
-		if (fexists(I))
-			var/list/messages_read = splittext(file2text(I), "\n")
-			for(var/msg in messages_read)
-				var/list/tempmsg = splittext(msg, ":::")
-				if (tempmsg.len == 4)
-					var/temp_ckey = lowertext(tempmsg[2])
-					temp_ckey = replacetext(temp_ckey," ", "")
-					temp_ckey = replacetext(temp_ckey,"_", "")
-					//ckey to ban, duration, ban reason, who banned
-					if (quickBan_discord(temp_ckey, tempmsg[3], tempmsg[4], tempmsg[1]) == "successful.")
-						discord_admin_ban(tempmsg[1],temp_ckey,tempmsg[3],tempmsg[4])
-			fdel(I)
-			to_chat(I, "")
-		var/J = file("SQL/discord2unban.txt")
-		if (fexists(J))
-			var/list/messages_read = splittext(file2text(J), "\n")
-			for(var/msg in messages_read)
-				var/list/tempmsg = splittext(msg, ":::")
-				if (tempmsg.len == 2)
-					var/temp_ckey = lowertext(tempmsg[2])
-					temp_ckey = replacetext(temp_ckey," ", "")
-					temp_ckey = replacetext(temp_ckey,"_", "")
-					discord_admin_unban(tempmsg[1],temp_ckey)
-			fdel(J)
-			to_chat(J, "")
 		sleep (100)
 
 /// Starts the loop that keeps the process scheduler running and handles server swap checks.

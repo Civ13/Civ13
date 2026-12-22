@@ -3,7 +3,9 @@
 The one-second audit used to repay the whole presenter refresh for every idle
 client. The projected production procs below must renew the audit only for a
 scene whose blockers, tree bounds, atoms, appearances and client image/screen
-counts are all unchanged, and must refresh for every other difference.
+counts are all unchanged. A see-through movable that only looks different (one
+of a room full of dancers) is decided again alone; every other difference must
+take the full refresh.
 """
 import re
 import unittest
@@ -18,7 +20,8 @@ TREE = ROOT / 'code/modules/visibility/root_tree_presenter.dm'
 
 SNAPSHOT_FIELDS = ['presentation', 'eye_x', 'eye_y', 'eye_z', 'radius_x', 'radius_y', 'blockers', 'tree_bounds']
 CONTEXT_FIELDS = ['audit_snapshot', 'audit_appearances', 'audit_image_count', 'audit_screen_count',
-                  'retired', 'owner', 'body', 'audit_scene_radius', 'audit_scene_member', 'clear_audit_scene']
+                  'audit_trees', 'audit_reach', 'audit_recorded_at', 'retired', 'owner', 'body', 'audit_scene_radius', 'audit_scene_member',
+                  'clear_audit_scene', 'audit_reach_key', 'audit_look_only', 'audit_new_looks']
 
 
 def fragment(source, signature):
@@ -81,20 +84,30 @@ class Keyed(dict):
     def __getitem__(self, key):
         return self.get(key)
 
+    def __iadd__(self, key):
+        self[key] = None
+        return self
+
 
 def environment(source=None):
     source = CORE.read_text() if source is None else source
     scene = []
-    env = {'__builtins__': {}, 'len': len, 'max': max, 'py_range': range, 'keyed': Keyed,
+    env = {'__builtins__': {}, 'len': len, 'max': max, 'abs': abs, 'py_range': range, 'keyed': Keyed,
+           'world': N(time=0), 'LOS_AUDIT_WHOLE': 100,
            'dm_iter': lambda x: [] if x is None else list(x),
            'length': lambda x: 0 if x is None else len(x),
            'istype': lambda x, t: getattr(x, 'type', '').startswith(t),
+           'ismovable': lambda x: not getattr(x, 'type', '').startswith('/turf'),
+           'root_tree_family': lambda x: getattr(x, 'type', '').startswith('/obj/structure/wild/tree'),
            'scene_range': lambda radius, body: list(scene)}
     Snapshot = type('Snapshot', (N,), {})
     Snapshot.same_geometry = project(source, '/datum/los_snapshot/proc/same_geometry(', env, SNAPSHOT_FIELDS)
     Context = type('Context', (N,), {})
-    for name in ['audit_scene_radius', 'audit_scene_member', 'clear_audit_scene', 'record_audit_scene', 'audit_scene_unchanged']:
+    for name in ['audit_scene_radius', 'audit_scene_member', 'clear_audit_scene', 'record_audit_scene', 'audit_scene_unchanged',
+                 'audit_look_only', 'audit_new_looks']:
         setattr(Context, name, project(source, '/datum/los_context/proc/'+name+'(', env, CONTEXT_FIELDS))
+    # The key's text is DM's business: here it is whatever the test says stands in reach.
+    Context.audit_reach_key = lambda self: getattr(self, 'reach', '')
     return env, scene, Snapshot, Context
 
 
@@ -112,6 +125,8 @@ class Atom(N):
     # Drawn at the ground's level and seeing the living's levels unless a test says otherwise.
     invisibility = 0
     see_invisible = 25
+    opacity = 0
+    x = y = 10
     __eq__ = object.__eq__
     __hash__ = object.__hash__
 
@@ -210,13 +225,18 @@ class AuditSkip(unittest.TestCase):
         self.item = atom('/obj/item')
         self.mask = atom('/atom/movable/lighting_overlay')
         self.scene += [atom('/turf/floor'), self.wall, self.item, self.body, self.mask]
-        self.owner = N(images=DMList(['mask-a', 'mask-b']), screen=DMList(['hud']))
+        self.redone = []
+        self.redo = True
+        self.presenter = N(refresh_targets=lambda S, targets: self.redone.append(list(targets)) or self.redo)
+        self.owner = N(images=DMList(['mask-a', 'mask-b']), screen=DMList(['hud']),
+                       los_presenter=self.presenter, root_tree_presenter=None)
         self.context = self.Context(owner=self.owner, body=self.body, retired=False, audit_snapshot=None,
-                                    audit_appearances=None, audit_image_count=-1, audit_screen_count=-1)
+                                    audit_appearances=None, audit_image_count=-1, audit_screen_count=-1,
+                                    audit_trees=False, audit_reach=None, audit_recorded_at=-1)
 
     def snapshot(self, **values):
         base = dict(presentation=True, eye_x=10, eye_y=12, eye_z=2, radius_x=7, radius_y=7,
-                    blockers=DMList([cell(-2, 0, self.wall)]), tree_bounds=None)
+                    blockers=DMList([cell(-2, 0, self.wall)]), tree_bounds=None, deck=None)
         base.update(values)
         return self.Snapshot(**base)
 
@@ -250,12 +270,12 @@ class AuditSkip(unittest.TestCase):
         record = self.snapshot()
         self.context.record_audit_scene(record)
         changed = [
-            ('appearance', lambda: setattr(self.item, 'appearance', object())),
-            ('body appearance', lambda: setattr(self.body, 'appearance', object())),
+            ('turf appearance', lambda: setattr(self.scene[0], 'appearance', object())),
+            ('opaque appearance', lambda: (setattr(self.item, 'opacity', 1), setattr(self.item, 'appearance', object()))),
+            ('something dense in reach', lambda: setattr(self.context, 'reach', 'a window')),
             ('new atom', lambda: self.scene.append(atom())),
             ('removed atom', lambda: self.scene.remove(self.item)),
             ('replaced atom', lambda: self.scene.__setitem__(2, atom())),
-            ('client image', lambda: self.owner.images.append('mask-c')),
             ('client screen', lambda: self.owner.screen.append('plane')),
         ]
         for label, mutate in changed:
@@ -286,16 +306,87 @@ class AuditSkip(unittest.TestCase):
         self.assertFalse(self.context.record_audit_scene(self.snapshot()))
         self.assertIsNone(self.context.audit_appearances)
 
+    def test_a_new_look_is_decided_again_alone(self):
+        dancer, far = atom('/mob/living/human'), atom('/mob/living/human')
+        far.x = 10+7+3
+        self.scene += [dancer, far]
+        self.context.record_audit_scene(self.snapshot())
+        for _ in range(3):
+            dancer.appearance = object()
+            far.appearance = object()
+            self.owner.images.append('a mask or a picture of another system')
+            self.assertTrue(self.context.audit_scene_unchanged(self.snapshot()))
+        self.assertEqual(self.redone, [[dancer]]*3)
+        # The new look is the known one from then on.
+        self.assertTrue(self.context.audit_scene_unchanged(self.snapshot()))
+        self.assertEqual(len(self.redone), 3)
+
+    def test_a_new_look_that_cannot_be_decided_alone_takes_the_full_refresh(self):
+        def refused():
+            self.redo = False
+        for label, change, deck in [('refused', refused, None), ('no presenter', lambda: setattr(self.owner, 'los_presenter', None), None),
+                                    ('under way', lambda: None, Keyed())]:
+            self.setUp()
+            self.context.record_audit_scene(self.snapshot())
+            self.item.appearance = object()
+            change()
+            self.assertFalse(self.context.audit_scene_unchanged(self.snapshot(deck={'hull': 1} if deck is not None else None)), label)
+
+    def test_a_busy_scene_is_still_redone_whole_now_and_then(self):
+        self.context.record_audit_scene(self.snapshot())
+        self.env['world'].time = 99
+        self.item.appearance = object()
+        self.assertTrue(self.context.audit_scene_unchanged(self.snapshot()))
+        self.env['world'].time = 100
+        # A quiet scene keeps its lease; a changing one asks for the full refresh.
+        self.assertTrue(self.context.audit_scene_unchanged(self.snapshot()))
+        self.item.appearance = object()
+        self.assertFalse(self.context.audit_scene_unchanged(self.snapshot()))
+
+    def test_among_trees_looks_and_pictures_still_count(self):
+        tree = atom('/obj/structure/wild/tree')
+        for active, conflict, roots, renewed in [(True, None, 1, True), (True, 'mixed', 1, False), (False, 'mixed', 1, True),
+                                                 (False, None, 1, False), (False, None, 0, True)]:
+            self.setUp()
+            self.scene.append(tree)
+            def composition_conflict(S, found):
+                for n in range(roots):
+                    found[n] = True
+                return conflict
+            self.owner.root_tree_presenter = N(retired=False, scene_active=active, composition_conflict=composition_conflict)
+            self.context.record_audit_scene(self.snapshot())
+            self.assertTrue(self.context.audit_trees)
+            self.item.appearance = object()
+            self.assertEqual(self.context.audit_scene_unchanged(self.snapshot()), renewed, (active, conflict, roots))
+        self.setUp()
+        self.scene.append(tree)
+        self.owner.root_tree_presenter = N(retired=False, scene_active=True, composition_conflict=lambda S, found: None)
+        self.context.record_audit_scene(self.snapshot())
+        self.owner.images.append('mask-c')
+        self.assertFalse(self.context.audit_scene_unchanged(self.snapshot()))
+        self.owner.images.pop()
+        self.assertTrue(self.context.audit_scene_unchanged(self.snapshot()))
+        tree.appearance = object()
+        self.assertFalse(self.context.audit_scene_unchanged(self.snapshot()))
+
     def test_appearance_comparison_is_not_redundant(self):
         source = CORE.read_text()
-        mutant = source.replace('\t\tif (audit_appearances[A] != A.appearance)\n\t\t\treturn FALSE\n', '')
+        mutant = source.replace('!audit_look_only(A)', '!ismovable(A)')
         self.assertNotEqual(mutant, source)
         env, scene, Snap, Ctx = environment(mutant)
         scene += list(self.scene)
         context = Ctx(**vars(self.context))
         context.record_audit_scene(Snap(**vars(self.snapshot())))
+        self.item.opacity = 1
         self.item.appearance = object()
         self.assertTrue(context.audit_scene_unchanged(Snap(**vars(self.snapshot()))))
+
+    def test_reach_key_reads_what_the_reach_rule_reads(self):
+        key = fragment(CORE.read_text(), '/datum/los_context/proc/audit_reach_key(')
+        cross = (ROOT / 'code/_onclick/adjacent.dm').read_text()
+        for read in ('density', 'dir', 'flags', 'throwpass'):
+            self.assertIn('O.'+read, key)
+            self.assertIn('O.'+read, cross)
 
 
 class LifecycleContracts(unittest.TestCase):

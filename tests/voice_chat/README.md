@@ -10,7 +10,7 @@
   being shown as a plain team line. CI suite `voice_chat`.
 - `probe.dm`: native probe of join-link keys and ages, volume by distance, who is heard
   (sight, walls, levels, knocked out, dead, yourself), teams, the bot's
-  Discord ID answer, the roster endpoint and the per-address topic limiter.
+  Discord ID answer, the roster endpoint and the limiter for each voice key.
   Run it with the pinned BYOND from `scripts/cloud_byond_setup.sh`:
 
 ```

@@ -192,26 +192,26 @@ var/list/work_fixture_failures = list()
 	work_fixture_check(original_due > B.letters_clock() && B.letters_for(first.persistence_owner_ckey).len == 4 && B.letters_on_the_way(leader.persistence_owner_ckey) == 1, "the saved letter is still in flight at its original deadline")
 	work_fixture_check(!B.letters_collect(leader), "nobody else collects another member's letters")
 	// Use the real webhook queue as a local recorder: no network send runs.
-	webhook_dispatcher.running = TRUE
+	discord_bridge().running = TRUE
 	config.webhook_address = "http://127.0.0.1:1/fixture"
 	config.webhook_key = "fixture"
 	config.webhook_can_fire = TRUE
 	B.after_load()
 	var/list/arrival_timers = work_fixture_letter_timers(B)
 	var/datum/timer/arrival_timer = arrival_timers.len ? arrival_timers[1] : null
-	work_fixture_check(!webhook_dispatcher.queue.len && !(in_flight in B.letters_for(first.persistence_owner_ckey)), "reload neither repeats old notices nor releases the letter early")
+	work_fixture_check(!length(discord_bridge().queue) && !(in_flight in B.letters_for(first.persistence_owner_ckey)), "reload neither repeats old notices nor releases the letter early")
 	work_fixture_check(arrival_timers.len == 1 && arrival_timer?.wait == original_due - B.letters_clock(), "restore schedules exactly one callback at the original arrival time")
 	work_fixture_mail_clock = original_due
 	if (arrival_timer)
 		deltimer(arrival_timer.id)
 		arrival_timer.callback.Invoke()
-	work_fixture_check(webhook_dispatcher.queue.len == 1 && findtext(webhook_dispatcher.queue[1], "method=player_notice") && findtext(url_decode(webhook_dispatcher.queue[1]), "Bo Tanner"), "the restored letter queues exactly one notice for its reader")
+	work_fixture_check(discord_bridge().queue.len == 1 && findtext(discord_bridge().queue[1], "method=player_notice") && findtext(url_decode(discord_bridge().queue[1]), "Bo Tanner"), "the restored letter queues exactly one notice for its reader")
 	B.after_load()
 	arrival_timers = work_fixture_letter_timers(B)
-	work_fixture_check(!arrival_timers.len && webhook_dispatcher.queue.len == 1 && in_flight["due"] == original_due, "another load refresh neither repeats the notice nor changes the deadline")
+	work_fixture_check(!arrival_timers.len && discord_bridge().queue.len == 1 && in_flight["due"] == original_due, "another load refresh neither repeats the notice nor changes the deadline")
 	config.webhook_can_fire = FALSE
-	webhook_dispatcher.queue.Cut()
-	webhook_dispatcher.running = FALSE
+	discord_bridge().queue.Cut()
+	discord_bridge().running = FALSE
 	work_fixture_check(B.letters_for(first.persistence_owner_ckey).len == 5 && !B.letters_for(leader.persistence_owner_ckey).len, "arrived letters survive a restart and wait only for their addressee")
 	var/count = B.letters_collect(first)
 	var/obj/item/weapon/storage/envelope/E = locate() in first
