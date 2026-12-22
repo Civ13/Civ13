@@ -263,6 +263,31 @@ var/side_view_probe_checks = 0
 	side_view_probe_assert(findtext(V.screen.screen_loc, "side_view_map") == 1 && !V.frame.icon, "picture_in_its_window")
 	V.set_popout(FALSE)
 	side_view_probe_assert(findtext(V.screen.screen_loc, "WEST") == 1 && V.frame.icon, "picture_back_in_the_corner")
+	// The 2.5D view: the same people, a farther row higher by a whole tile depth and at full size.
+	me.loft_floor = null
+	me.invisibility = 0
+	me.see_invisible = SEE_INVISIBLE_LIVING
+	me.loc = locate(15, 14, 1)
+	walker.loc = locate(12, 15, 1)
+	var/datum/side_view/tilted/W = new(me, null)
+	picture = W.picture()
+	mine = side_view_probe_find(picture, "human_m_s")
+	found = side_view_probe_find(picture, "human_f_s")
+	side_view_probe_assert(mine.len == 1 && found.len == 1, "tilted_people")
+	self = mine[1]
+	M = found[1]
+	side_view_probe_assert(M.transform.a == 1 && M.pixel_y > self.pixel_y, "tilted_rows_climb_at_full_size")
+	side_view_probe_assert(!length(side_view_probe_find(picture, "husk_s")), "tilted_nobody_behind_the_wall")
+	side_view_probe_assert(W.screen.screen_loc == "WEST,NORTH-10" && W.frame.screen_loc == "WEST:4,NORTH-5:12", "tilted_inset_fits_the_view")
+	// Indoors the storeys above and the roof are taken off.
+	var/roofed = length(side_view_probe_find(picture, "white"))
+	me.loc = locate(19, 17, 1)
+	picture = W.picture()
+	side_view_probe_assert(roofed && W.own == W.buildings[locate(19, 17, 1)], "tilted_knows_its_own_building")
+	for (var/list/tile in W.tiles)
+		var/turf/T = tile[1]
+		side_view_probe_assert(abs(T.x - 19) <= 7 && T.y >= 14 && T.y <= 27, "tilted_tiles_in_range")
+	qdel(W)
 	qdel(V)
 	side_view_probe_assert(!V.viewer && !V.parts && !V.shell, "closed_clean")
 /world/New()

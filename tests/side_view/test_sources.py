@@ -17,6 +17,7 @@ def read(path):
 
 SOURCE = read('code/modules/1713/side_view.dm')
 CODE = re.sub(r'//[^\n]*', '', SOURCE)
+TILTED = read('code/modules/1713/tilted_view.dm')
 
 
 class Wiring(unittest.TestCase):
@@ -25,6 +26,7 @@ class Wiring(unittest.TestCase):
 
     def test_never_shows_through_vis_contents(self):
         self.assertNotIn('vis_contents', CODE)
+        self.assertNotIn('vis_contents', TILTED)
 
     def test_off_by_default_and_named_by_key(self):
         self.assertIn('enabled_by_default = FALSE', CODE)
@@ -38,8 +40,9 @@ class Wiring(unittest.TestCase):
         self.assertLess(login.index('client.screen = null'), login.index('client.side_view_login()'))
 
     def test_defines_stay_local(self):
-        for name in re.findall(r'^#define (\w+)', SOURCE, re.M):
-            self.assertRegex(SOURCE, r'(?m)^#undef %s$' % name)
+        for source in (SOURCE, TILTED):
+            for name in re.findall(r'^#define (\w+)', source, re.M):
+                self.assertRegex(source, r'(?m)^#undef %s$' % name)
 
     def test_pop_out_window_is_in_the_skin(self):
         skin = read('interface/skin.dmf')
