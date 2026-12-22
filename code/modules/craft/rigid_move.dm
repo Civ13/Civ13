@@ -133,5 +133,5 @@ var/global/list/craft_rigid_cargo = null
 		if (!aboard[CB])
 			disconnect_cables()
 			anchored = FALSE
-			wiring_frame = null
+			SET_LAZY(wiring_frame, null)
 			return

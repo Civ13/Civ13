@@ -159,7 +159,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	// Saved reins come back with the carriage; never make a second set.
 	if (!persistence_saved_atom_construction)
 		dwheel = new /obj/item/vehicleparts/wheel/rope(src)
-		dwheel.origin = src
+		SET_LAZY_ON(dwheel, origin, src)
 	if (!(dir in cardinal))
 		dir = SOUTH
 	facing = dir
@@ -170,7 +170,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	stopmovementloop()
 	if (!istype(dwheel, /obj/item/vehicleparts/wheel/rope))
 		dwheel = new /obj/item/vehicleparts/wheel/rope(src)
-	dwheel.origin = src
+	SET_LAZY_ON(dwheel, origin, src)
 	if (!(facing in cardinal))
 		facing = SOUTH
 	if (!islist(seats) || seats.len != CARRIAGE_SEATS)

@@ -350,7 +350,7 @@ var/global/list/license_plate_numbers = list()
 	var/reg_number = "000"
 	var/centered = FALSE
 	var/front = FALSE
-	var/obj/structure/vehicleparts/axis/axis
+	LAZY_VAR(/obj/structure/vehicleparts/axis, axis)
 	var/do_not_initiate = FALSE
 	New()
 		..()

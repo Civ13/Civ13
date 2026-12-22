@@ -128,8 +128,8 @@
 		N.dir = facing
 		N.override_color = F.override_color
 		if (F.mwheel)
-			N.mwheel = F.mwheel
-			F.mwheel = null
+			SET_LAZY_ON(N, mwheel, F.mwheel)
+			SET_LAZY_ON(F, mwheel, null)
 		// An experimental section's piece is experimental too (demonstrations.dm).
 		if (F.experimental_node)
 			N.make_experimental(F.experimental_node)
@@ -186,10 +186,10 @@
 	for (var/obj/structure/engine/internal/E in loose)
 		E.on = FALSE
 		E.anchored = FALSE
-		E.key_axis = null
+		SET_LAZY_ON(E, key_axis, null)
 		if (E.fueltank)
 			E.fueltank.anchored = FALSE
-			E.fueltank = null
+			SET_LAZY_ON(E, fueltank, null)
 		E.update_icon()
 
 /obj/structure/vehicleparts/axis/aircraft/fit_parts()
@@ -206,7 +206,7 @@
 		if (F.axis != src)
 			continue
 		for (var/obj/structure/engine/internal/E in get_turf(F)) // any storey: a vehicle's parts share its frame's tile
-			E.key_axis = src
+			SET_LAZY_ON(E, key_axis, src)
 			E.engineclass = "carengine"
 			E.icon = 'icons/obj/vehicles/vehicleparts.dmi'
 			E.anchored = TRUE

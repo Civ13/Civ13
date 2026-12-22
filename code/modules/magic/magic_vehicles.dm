@@ -36,7 +36,7 @@
 	fueltank = null
 	axis = new/obj/structure/vehicleparts/axis/bike
 	dwheel = new/obj/item/vehicleparts/wheel/handle/mop_handle
-	dwheel.origin = src
+	SET_LAZY_ON(dwheel, origin, src)
 	mop_overlay = image(icon, "mop_overlay")
 	mop_overlay.layer = MOB_LAYER + 2.1
 

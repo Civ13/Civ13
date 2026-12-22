@@ -58,7 +58,7 @@
 	engine.name = "1500cc diesel engine"
 	engine.maxpower *= (engine.enginesize / 1000)
 	engine.fuelefficiency *= (engine.enginesize / 1000)
-	engine.fueltank = fueltank
+	SET_LAZY_ON(engine, fueltank, fueltank)
 	engine.connections += axis
 	dwheel.forceMove(src)
 

@@ -43,7 +43,7 @@
 		engine.should_save = FALSE
 		engine.anchored = TRUE
 		engine.broken = generator_broken
-		engine.fueltank = tank()
+		SET_LAZY_ON(engine, fueltank, tank())
 		cable = new(wire)
 		cable.should_save = FALSE
 		engine.connections |= cable
@@ -68,7 +68,7 @@
 		if (engine)
 			engine.on = FALSE
 			engine.power_off_connections()
-			engine.fueltank = null
+			SET_LAZY_ON(engine, fueltank, null)
 			qdel(engine)
 		if (cable) qdel(cable)
 		engine = null

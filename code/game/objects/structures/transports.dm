@@ -390,7 +390,7 @@
 	plane = GAME_PLANE
 	New()
 		..()
-		dwheel.origin = src
+		SET_LAZY_ON(dwheel, origin, src)
 
 /obj/structure/vehicle/boat/b400
 	name = "diesel outrigger"
@@ -412,7 +412,7 @@
 		engine.maxpower *= (engine.enginesize/1000)
 		engine.fuelefficiency *= (engine.enginesize/1000)
 		spawn(1)
-			engine.fueltank = fueltank
+			SET_LAZY_ON(engine, fueltank, fueltank)
 			engine.connections += axis
 			dwheel.forceMove(src)
 
@@ -438,7 +438,7 @@
 		engine.fuelefficiency *= (engine.enginesize/1000)
 		fueltank.reagents.add_reagent("gasoline",180)
 		spawn(1)
-			engine.fueltank = fueltank
+			SET_LAZY_ON(engine, fueltank, fueltank)
 			engine.connections += axis
 			dwheel.forceMove(src)
 
@@ -452,7 +452,7 @@
 
 	New()
 		..()
-		dwheel.origin = src
+		SET_LAZY_ON(dwheel, origin, src)
 		cover_overlay = image(icon, "sail1")
 		cover_overlay.layer = MOB_LAYER + 2.11
 		cover_overlay_c = image(icon, "sail2")
@@ -877,7 +877,7 @@
 	light_color = "#e2ac53"
 	New()
 		..()
-		dwheel.origin = src
+		SET_LAZY_ON(dwheel, origin, src)
 /obj/structure/vehicle/motorcycle/m125
 	name = "125cc motorcycle"
 	desc = "A 125cc, 4-stroke gasoline motorcycle."
@@ -893,7 +893,7 @@
 		engine.maxpower *= (engine.enginesize/1000)
 		engine.fuelefficiency *= (engine.enginesize/1000)
 		spawn(1)
-			engine.fueltank = fueltank
+			SET_LAZY_ON(engine, fueltank, fueltank)
 			engine.connections += axis
 			dwheel.forceMove(src)
 

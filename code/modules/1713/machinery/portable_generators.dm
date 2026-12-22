@@ -169,7 +169,7 @@
 	var/obj/structure/cable/C = new /obj/structure/cable(T)
 	if (storey && C.storey_fitting != storey)
 		C.storey_fitting_put(storey)
-	C.wiring_frame = mount
+	SET_LAZY_ON(C, wiring_frame, mount)
 	C.set_cable_shape(end_a, end_b)
 	C.link_end_neighbors(user, FALSE)
 	portable_lead = TRUE

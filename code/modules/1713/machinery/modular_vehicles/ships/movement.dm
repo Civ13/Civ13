@@ -35,9 +35,9 @@
 	if (istype(VP, /obj/structure/vehicleparts/frame/ship) && VP.axis)
 		dir = VP.axis.dir
 		VP.axis.masts += src
-		axis = VP.axis
-		connected = VP
-		VP.mwheel = src
+		SET_LAZY(axis, VP.axis)
+		SET_LAZY(connected, VP)
+		SET_LAZY_ON(VP, mwheel, src)
 		forceMove(VP)
 		sun_mast_shadow_update() // naval/sea_shadows.dm
 		playsound(loc, 'sound/effects/lever.ogg',80, TRUE)

@@ -22,12 +22,12 @@
 	icon_state = "wheel_b"
 	item_state = "wheel_b"
 	var/obj/structure/bed/chair/drivers/drivingchair = null // holder
-	var/obj/structure/vehicleparts/frame/control = null
+	LAZY_VAR(/obj/structure/vehicleparts/frame, control)
 	var/lastdirchange = 0
 
 /obj/item/vehicleparts/wheel/modular/Destroy()
 	drivingchair = null
-	control = null
+	SET_LAZY(control, null)
 	..()
 
 /// Turns the vehicle left or right per newdir for mob. Returns FALSE if it cannot turn now.
@@ -78,9 +78,9 @@
 /obj/structure/bed/chair/drivers/Destroy()
 	if (wheel)
 		if (wheel.control && wheel.control.axis)
-			wheel.control.axis.wheel = null
+			SET_LAZY_ON(wheel.control.axis, wheel, null)
 		wheel.Destroy()
-		wheel = null
+		SET_LAZY(wheel, null)
 	visible_message("<span class='danger'>The [name] gets destroyed!</span>")
 	..()
 
@@ -191,11 +191,11 @@
 	icon = 'icons/obj/vehicles/vehicleparts.dmi'
 	icon_state = "driver_car"
 	anchored = FALSE
-	var/obj/structure/vehicleparts/axis/axis = null
-	var/obj/item/vehicleparts/wheel/modular/wheel = null
+	LAZY_VAR(/obj/structure/vehicleparts/axis, axis)
+	LAZY_VAR(/obj/item/vehicleparts/wheel/modular, wheel)
 	New()
 		..()
-		wheel = new/obj/item/vehicleparts/wheel/modular(src)
+		SET_LAZY(wheel, new/obj/item/vehicleparts/wheel/modular(src))
 		wheel.drivingchair = src
 
 /obj/structure/bed/chair/drivers/tank
@@ -209,7 +209,7 @@
 /obj/structure/bed/chair/drivers/user_unbuckle_mob(mob/user)
 	var/mob/living/M = unbuckle_mob()
 	if (axis)
-		axis.driver = null
+		SET_LAZY_ON(axis, driver, null)
 	if (M)
 		if (M != user)
 			M.visible_message(\
@@ -242,7 +242,7 @@
 
 /obj/structure/bed/chair/drivers/post_buckle_mob()
 	if (axis)
-		axis.driver = buckled_mob
+		SET_LAZY_ON(axis, driver, buckled_mob)
 	refresh_seated_vision()
 	if (buckled_mob && istype(buckled_mob, /mob/living/human) && buckled_mob.put_in_active_hand(wheel) == FALSE)
 		to_chat(buckled_mob, "Your hands are full!")
@@ -303,7 +303,7 @@
 	icon_state = "officechair_white"
 	anchored = FALSE
 	flammable = FALSE
-	var/obj/item/weapon/gun/projectile/automatic/mg = null
+	LAZY_VAR(/obj/item/weapon/gun/projectile/automatic, mg)
 	New()
 		..()
 		if(mg)
@@ -335,31 +335,31 @@
 	..()
 
 /obj/structure/bed/chair/mgunner/dt28/New()
-		mg = new/obj/item/weapon/gun/projectile/automatic/dp28/dt28(src)
+		SET_LAZY(mg, new/obj/item/weapon/gun/projectile/automatic/dp28/dt28(src))
 		..()
 
 /obj/structure/bed/chair/mgunner/dtm28/New()
-		mg = new/obj/item/weapon/gun/projectile/automatic/dp28/dt28/dtm28(src)
+		SET_LAZY(mg, new/obj/item/weapon/gun/projectile/automatic/dp28/dt28/dtm28(src))
 		..()
 
 /obj/structure/bed/chair/mgunner/mg34/New()
-		mg = new/obj/item/weapon/gun/projectile/automatic/manual/mg34(src)
+		SET_LAZY(mg, new/obj/item/weapon/gun/projectile/automatic/manual/mg34(src))
 		..()
 
 /obj/structure/bed/chair/mgunner/browning_lmg/New()
-		mg = new/obj/item/weapon/gun/projectile/automatic/browning_lmg(src)
+		SET_LAZY(mg, new/obj/item/weapon/gun/projectile/automatic/browning_lmg(src))
 		..()
 
 /obj/structure/bed/chair/mgunner/pkm/New()
-		mg = new/obj/item/weapon/gun/projectile/automatic/pkm(src)
+		SET_LAZY(mg, new/obj/item/weapon/gun/projectile/automatic/pkm(src))
 		..()
 
 /obj/structure/bed/chair/mgunner/type99/New()
-		mg = new/obj/item/weapon/gun/projectile/automatic/type99(src)
+		SET_LAZY(mg, new/obj/item/weapon/gun/projectile/automatic/type99(src))
 		..()
 
 /obj/structure/bed/chair/mgunner/type97/New()
-		mg = new/obj/item/weapon/gun/projectile/automatic/type99/type97tank(src)
+		SET_LAZY(mg, new/obj/item/weapon/gun/projectile/automatic/type99/type97tank(src))
 		..()
 
 /obj/structure/bed/chair/mgunner/user_unbuckle_mob(mob/user)
@@ -388,16 +388,16 @@
 	icon_state = "officechair_white"
 	anchored = FALSE
 	flammable = FALSE
-	var/obj/structure/turret/turret = null
-	var/obj/item/turret_controls/controls = null
+	LAZY_VAR(/obj/structure/turret, turret)
+	LAZY_VAR(/obj/item/turret_controls, controls)
 	New()
 		..()
-		controls = new/obj/item/turret_controls(src)
+		SET_LAZY(controls, new/obj/item/turret_controls(src))
 
 /// Connects this gunner seat and its controls to origin_turret.
 /obj/structure/bed/chair/gunner/proc/setup(var/obj/structure/turret/origin_turret)
-	turret = origin_turret
-	controls.turret = origin_turret
+	SET_LAZY(turret, origin_turret)
+	SET_LAZY_ON(controls, turret, origin_turret)
 	update_icon()
 
 /obj/structure/bed/chair/gunner/update_icon()
@@ -441,7 +441,7 @@
 		buckled_mob.pixel_y = pixel_y
 		if(turret)
 			turret.draw_aiming_line(buckled_mob)
-			turret.gunner = buckled_mob
+			SET_LAZY_ON(turret, gunner, buckled_mob)
 			buckled_mob.start_using_turret(turret)
 		if (istype(buckled_mob, /mob/living/human))
 			if(buckled_mob.put_in_active_hand(controls) == FALSE)
@@ -487,7 +487,7 @@
 			C.forceMove(src)
 		if(turret)
 			M.stop_using_turret()
-			turret.gunner = null
+			SET_LAZY_ON(turret, gunner, null)
 	return M
 
 /obj/item/turret_controls
@@ -498,7 +498,7 @@
 	nodrop = TRUE
 	var/datum/action/toggle_scope/azoom
 	var/obj/item/weapon/attachment/scope/adjustable/binoculars/periscope/optics // owned
-	var/obj/structure/turret/turret = null
+	LAZY_VAR(/obj/structure/turret, turret)
 	var/is_rotating = FALSE
 	var/rotating_dir = 0
 	New()
@@ -645,11 +645,11 @@
 	icon_state = "officechair_white"
 	anchored = FALSE
 	flammable = FALSE
-	var/obj/structure/turret/turret = null
+	LAZY_VAR(/obj/structure/turret, turret)
 
 /// Connects this loader seat to origin_turret.
 /obj/structure/bed/chair/loader/proc/setup(var/obj/structure/turret/origin_turret)
-	turret = origin_turret
+	SET_LAZY(turret, origin_turret)
 	update_icon()
 
 /obj/structure/bed/chair/loader/update_icon()
@@ -688,7 +688,7 @@
 		buckled_mob.pixel_x = pixel_x
 		buckled_mob.pixel_y = pixel_y
 		if(turret)
-			turret.loader = buckled_mob
+			SET_LAZY_ON(turret, loader, buckled_mob)
 
 /obj/structure/bed/chair/loader/user_unbuckle_mob(mob/user)
 	var/mob/living/M = unbuckle_mob()
@@ -706,7 +706,7 @@
 		add_fingerprint(user)
 		if(turret)
 			M.stop_using_turret()
-			turret.loader = null
+			SET_LAZY_ON(turret, loader, null)
 	return M
 
 //////////COMMANDER CHAIR/////////////
@@ -717,16 +717,16 @@
 	icon = 'icons/obj/vehicles/vehicleparts.dmi'
 	icon_state = "commanders_seat"
 	flammable = FALSE
-	var/obj/structure/turret/turret = null
-	var/obj/item/weapon/attachment/scope/adjustable/binoculars/periscope/periscope = null
+	LAZY_VAR(/obj/structure/turret, turret)
+	LAZY_VAR(/obj/item/weapon/attachment/scope/adjustable/binoculars/periscope, periscope)
 	New()
 		..()
-		periscope = new/obj/item/weapon/attachment/scope/adjustable/binoculars/periscope(src)
+		SET_LAZY(periscope, new/obj/item/weapon/attachment/scope/adjustable/binoculars/periscope(src))
 		periscope.commanderchair = src
 
 /// Connects this commander seat to origin_turret.
 /obj/structure/bed/chair/commander/proc/setup(var/obj/structure/turret/origin_turret)
-	turret = origin_turret
+	SET_LAZY(turret, origin_turret)
 	update_icon()
 
 /obj/structure/bed/chair/commander/user_unbuckle_mob(mob/user)
@@ -748,7 +748,7 @@
 			PS.forceMove(src)
 		if(turret)
 			M.stop_using_turret()
-			turret.commander = null
+			SET_LAZY_ON(turret, commander, null)
 	return M
 
 /obj/structure/bed/chair/commander/update_icon()
@@ -785,7 +785,7 @@
 		buckled_mob.pixel_x = pixel_x
 		buckled_mob.pixel_y = pixel_y
 		if(turret)
-			turret.commander = buckled_mob
+			SET_LAZY_ON(turret, commander, buckled_mob)
 		refresh_seated_vision()
 		if (istype(buckled_mob, /mob/living/human) && buckled_mob.put_in_active_hand(periscope) == FALSE)
 			to_chat(buckled_mob, "Your hands are full!")
@@ -818,7 +818,7 @@
 	icon_state = "commanders_seat"
 	New()
 		..()
-		periscope = new/obj/item/weapon/attachment/scope/adjustable/binoculars/periscope/naval(src)
+		SET_LAZY(periscope, new/obj/item/weapon/attachment/scope/adjustable/binoculars/periscope/naval(src))
 		periscope.commanderchair = src
 
 ///////COMMANDER NVG////////
@@ -833,7 +833,7 @@
 	var/overtype = "nvg"
 	New()
 		..()
-		periscope = new/obj/item/weapon/attachment/scope/adjustable/binoculars/periscope(src)
+		SET_LAZY(periscope, new/obj/item/weapon/attachment/scope/adjustable/binoculars/periscope(src))
 		periscope.commanderchair = src
 
 /obj/structure/bed/chair/commander/nvg/post_buckle_mob()

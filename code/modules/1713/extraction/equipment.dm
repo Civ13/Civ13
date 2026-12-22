@@ -384,7 +384,7 @@ var/global/extraction_identity_sequence = 0
 			else I.flags &= ~OPENCONTAINER
 		var/list/refs = node["refs"]
 		for (var/key in refs)
-			if (key in I.vars) I.vars[key] = refs[key] ? created[refs[key]] : null
+			if (key in I.vars) I.set_link_field(key, refs[key] ? created[refs[key]] : null)
 		var/list/lists = node["lists"]
 		for (var/key in lists)
 			var/list/restored = list()

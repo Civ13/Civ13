@@ -277,7 +277,7 @@
 	brightness_color = "bee9e4"
 /obj/structure/lamp/lamp_small/tank
 	powerneeded = 1
-	var/obj/structure/engine/connection = null
+	LAZY_VAR(/obj/structure/engine, connection)
 	on = FALSE
 
 /obj/structure/lamp/lamp_small/tank/check_power()

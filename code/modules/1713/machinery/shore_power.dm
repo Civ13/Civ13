@@ -12,7 +12,7 @@
 	min_age = 8
 	anchored = FALSE
 	density = FALSE
-	var/obj/structure/vehicleparts/frame/wiring_frame
+	LAZY_VAR(/obj/structure/vehicleparts/frame, wiring_frame)
 	var/tmp/obj/structure/civ_generator/shore_port/peer
 	var/tmp/image/shore_tether_image
 
@@ -143,7 +143,7 @@
 	if (is_tool(W, TOOL_WRENCH))
 		if (anchored)
 			disconnect_generation()
-			wiring_frame = null
+			SET_LAZY(wiring_frame, null)
 			anchored = FALSE
 			to_chat(H, "You unfasten [src].")
 			return
@@ -151,7 +151,7 @@
 		if (!!F != istype(src, /obj/structure/civ_generator/shore_port/inlet))
 			to_chat(H, F ? "Fasten the outlet on shore." : "Fasten the inlet to an assembled vehicle.")
 			return
-		wiring_frame = F
+		SET_LAZY(wiring_frame, F)
 		anchored = TRUE
 		to_chat(H, "You fasten [src].")
 		return

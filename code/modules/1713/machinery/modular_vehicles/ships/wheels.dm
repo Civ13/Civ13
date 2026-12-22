@@ -4,7 +4,7 @@
 	icon = 'icons/obj/vehicles/vehicleparts_boats.dmi'
 	icon_state = "ship_wheel"
 	layer = 2.99
-	var/obj/structure/vehicleparts/axis/ship = null
+	LAZY_VAR(/obj/structure/vehicleparts/axis, ship)
 	var/spamtimer = 0
 	var/lastdirchange = 0
 	var/sails_on = FALSE

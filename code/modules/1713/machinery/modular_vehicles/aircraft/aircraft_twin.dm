@@ -177,7 +177,7 @@
 		if (!K)
 			continue
 		tanks -= K
-		E.fueltank = K
+		SET_LAZY_ON(E, fueltank, K)
 		K.anchored = TRUE
 		K.icon_state = "fueltank_incar"
 

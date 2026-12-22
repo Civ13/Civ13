@@ -400,7 +400,7 @@
 	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/rover_battery/charged/B = new(old ? old.loc : get_turf(A.engine))
 	B.anchored = TRUE
 	B.icon_state = "fueltank_incar"
-	A.engine.fueltank = B
+	SET_LAZY_ON(A.engine, fueltank, B)
 	if (old)
 		qdel(old)
 	var/obj/structure/vehicleparts/axis/car/rover_sealed/R = A

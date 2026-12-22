@@ -146,9 +146,9 @@
 	var/way = motion ? travel_way(motion) : null
 	var/other_way = motion ? other.travel_way(motion) : null
 	if (coupling_end_ahead(front))
-		other.connected = null
+		SET_LAZY_ON(other, connected, null)
 	else
-		connected = null
+		SET_LAZY(connected, null)
 	settle_train_order()
 	other.settle_train_order()
 	update_couplers()
