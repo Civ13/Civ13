@@ -2,8 +2,9 @@
 // their head gives them a post, and the shift runs until the escape shuttle
 // leaves (code/modules/station_shift). A few minutes in, one threat is drawn
 // against the crew: usually traitors among them (code/modules/station_traitor),
-// sometimes raiders after the reactor (code/modules/station_operatives),
-// see code/modules/station_crew/station_threats.dm. The station is a sealed set of
+// sometimes raiders after the reactor (code/modules/station_operatives), now
+// and then a wizard from outside (code/modules/station_wizard), see
+// code/modules/station_crew/station_threats.dm. The station is a sealed set of
 // rooms in open space (compartments, open_space_eva), built by
 // tests/station_crew/build_map.py into maps/EFT/station_crew.dmm.
 // In the PvE map vote (code/processes/mapswap.dm). Not in civ13.dme: the map
@@ -80,9 +81,12 @@
 	addtimer(CALLBACK(src, PROC_REF(pick_threat)), STATION_CREW_THREAT_DELAY)
 	return null
 
-// Maintenance A and B (storeys 1 and 3) lie between the decks, out of a radiation storm.
+/obj/map_metadata/station_crew/station_wizard_allowed()
+	return TRUE
+
+// Maintenance A and B (storeys 1 and 3) lie between the decks, out of a radiation storm. So does a wizard's den.
 /obj/map_metadata/station_crew/station_storm_shelter(storey)
-	return storey == 1 || storey == 3
+	return storey == 1 || storey == 3 || storey == STATION_WIZARD_DEN_STOREY
 
 // The Captain guards an arming key whatever the threat turns out to be.
 /obj/map_metadata/station_crew/arming_keys()
@@ -122,6 +126,9 @@
 	return null
 
 /obj/map_metadata/station_crew/extended/arming_keys()
+	return FALSE
+
+/obj/map_metadata/station_crew/extended/station_wizard_allowed()
 	return FALSE
 
 /obj/map_metadata/station_crew/extended/update_win_condition()

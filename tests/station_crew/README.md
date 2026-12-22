@@ -39,7 +39,11 @@
   on their own deck; no room short of air at the start of the shift, a hall
   door opened or shut within 100 ms with no air lost; the shift starting on green; six crew
   joining through their jobs with badges and kit; one traitor picked who is
-  neither the Captain nor security and must escape; and the shuttle docking,
+  neither the Captain nor security and must escape; a wizard who starts in a
+  den away from the shuttle's lane, finds a landing with air in every place
+  the travel spells name, and casts each of the twelve spells in five parts of
+  the station without holing a room or putting anyone outside (the slowest cast
+  is in `result.json`), and a den that leaves nothing behind; and the shuttle docking,
   leaving with the one crew member inside the dock and ending the round.
 - `--operatives` on the same probe runs `operatives_probe.dm` instead of the
   traitors and the shuttle: a crew of ten, mock players who take up the offer,

@@ -21,7 +21,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[2]
 BEGIN, END = "// BEGIN_SELECTED_MAP", "// END_SELECTED_MAP"
 RUNTIME = re.compile(r"runtime error: (.*)\nproc name: (.*)\n\s*source file: ([^,\n]+),(\d+)")
-REQUIRED_CHECKS = ("map_objects", "power", "consoles", "air", "shift_started", "crew_joined", "shuttle_flight", "traitor_picked", "shuttle_round_end")
+REQUIRED_CHECKS = ("map_objects", "power", "consoles", "air", "shift_started", "crew_joined", "shuttle_flight", "traitor_picked", "wizard", "shuttle_round_end")
 OPERATIVES_CHECKS = ("map_objects", "power", "consoles", "air", "shift_started", "crew_joined", "operatives")
 EXTENDED_CHECKS = ("map_objects", "power", "consoles", "air", "shift_started", "crew_joined", "shuttle_flight", "no_traitors", "scheduled_shuttle")
 
