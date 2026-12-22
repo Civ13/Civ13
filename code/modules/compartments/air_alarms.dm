@@ -76,8 +76,12 @@
 /datum/compartment/proc/room_alarms()
 	. = list()
 	for (var/obj/structure/air_alarm/A in air_alarms())
-		if (A.watched_room() == src)
-			. += A
+		var/turf/T = get_turf(A)
+		var/turf/ahead = T ? get_step(T, A.dir) : null
+		// Only one beside this room is worth working out which way it hangs.
+		if ((ahead && compartment_get(ahead, A.storey_fitting) == src) || (T && compartment_get(T, A.storey_fitting) == src))
+			if (A.watched_room() == src)
+				. += A
 
 /// Sets off this room's alarms that are quiet and tells Engineering which rooms they are in. Returns how many it set off.
 /datum/compartment/proc/raise_alarm()
