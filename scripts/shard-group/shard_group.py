@@ -4577,7 +4577,7 @@ def write_operator_agent(group, path):
     launcher's operator page; the launcher limits verbs further and names the
     phone in each request's actor field. The play-in-Discord page (group key
     discord_play_agent, on only with discord_activity): its own token (root/discordplay-token.txt)
-    and only the discord_watch and discord_plan scopes. The world re-reads the file when it changes,
+    and only the discord_watch, discord_plan and discord_play scopes. The world re-reads the file when it changes,
     so no restart is needed. Other agent lines (from an overlay or the host) are
     kept. Returns True when it wrote."""
     managed = {}
@@ -4588,7 +4588,7 @@ def write_operator_agent(group, path):
     if group.get('panel_agent', True):
         managed[PANEL_AGENT] = 'agent %s %s %s Admin' % (PANEL_AGENT, group_token(group, 'panel-token.txt'), PANEL_SCOPES)
     if group.get('discord_play_agent', False):
-        managed[DISCORD_PLAY_AGENT] = 'agent %s %s discord_watch,discord_plan' % (DISCORD_PLAY_AGENT, group_token(group, 'discordplay-token.txt'))
+        managed[DISCORD_PLAY_AGENT] = 'agent %s %s discord_watch,discord_plan,discord_play' % (DISCORD_PLAY_AGENT, group_token(group, 'discordplay-token.txt'))
     target = Path(path) / AGENT_CONTROL
     old = target.read_text(encoding='utf-8-sig') if target.exists() else ''
     lines = [line for line in old.splitlines() if line.split()[:1] != ['agent'] or line.split()[1:2] not in ([OPERATOR_AGENT], [DISCORD_AGENT], [PANEL_AGENT], [DISCORD_PLAY_AGENT])]

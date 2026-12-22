@@ -13,7 +13,7 @@ The reuse review found:
 
 * `scripts/travis_pre_byond.sh` supplies the Linux URL and historical dependency
   names. Its host apt/dpkg/install/delete/full-game compile sequence is not used.
-* `tools/opendream-client/native/Byond.cs` supplies useful explicit-redirect,
+* `tools/launcher/native/Byond.cs` supplies useful explicit-redirect,
   exclusive-output, hash and length principles. Its Windows installer/checksum,
   GUI installation and retry paths are unrelated and are not reused for Linux.
 * The accepted parent `Dockerfile` and Python base digest/ID are exact inputs.

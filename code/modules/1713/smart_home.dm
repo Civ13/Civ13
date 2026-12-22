@@ -307,14 +307,8 @@ var/global/list/smart_hubs = list()
 		I.plane = CHAT_PLANE
 		I.appearance_flags |= RESET_TRANSFORM
 		I.mouse_opacity = FALSE
-		#ifdef OPENDREAM
-		I.maptext_width = SMART_HUB_CAPTION_TILE * 5
-		I.maptext_x = 0
-		I.layer = 35
-		#else
 		I.maptext_width = SMART_HUB_CAPTION_TILE * 7
 		I.maptext_x = -SMART_HUB_CAPTION_TILE * 3
-		#endif
 		I.maptext_y = SMART_HUB_CAPTION_TILE
 		// Room for the longest capped reply; shorter ones sit just over the hub.
 		I.maptext_height = SMART_HUB_CAPTION_TILE * 3

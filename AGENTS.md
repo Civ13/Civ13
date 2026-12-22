@@ -113,7 +113,7 @@ the matching entries in each. These files are references, not automatic includes
 | Seasons/weather/snow, ecology, plant growth, decay, population readiness | [Environment](docs/agent-guides/environment/README.md) |
 | GC/pooling, scheduler/process lists, ownership and memory benchmarks | [Runtime and memory](docs/agent-guides/runtime-memory/README.md) |
 | Player Help, retrieval, conversation/spool format | [Player Help](docs/agent-guides/player-help/README.md) |
-| `tools/opendream-client/`, discovery, launcher/updater/native shutdown | [Launcher](docs/agent-guides/launcher/README.md) |
+| `tools/launcher/`, discovery, launcher/updater/native shutdown | [Launcher](docs/agent-guides/launcher/README.md) |
 | `icons/`, DMI metadata and sprite audits | [Sprites](docs/agent-guides/sprites/README.md) |
 | Isolated native fixtures, ports, game-evidence bundles, graphical acceptance | [Verification](docs/agent-guides/verification/README.md) |
 | MCP/debug/variable readers, bots, watchdog, YouTube, changelogs/API publication | [Operations and integrations](docs/agent-guides/operations-integrations/README.md) |

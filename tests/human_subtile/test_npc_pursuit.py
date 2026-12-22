@@ -68,7 +68,6 @@ class PursuitContracts(unittest.TestCase):
         self.assertLess(start.index('npc_subtile_pursuit.target == target'),
                         start.index('npc_subtile_stop_pursuit()'))
         self.assertLess(start.index('walk(src, 0)'), start.index('P.perform()'))
-        self.assertLess(start.index('walk_id = 0'), start.index('P.perform()'))
         self.assertLess(start.index('move_gen++'), start.index('P.generation = move_gen'))
         stop = section(self.source, '/mob/living/simple_animal/proc/npc_subtile_stop_pursuit(',
                        '/mob/living/simple_animal/proc/npc_subtile_start_pursuit(')

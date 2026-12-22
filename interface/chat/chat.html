@@ -1484,7 +1484,7 @@
 
                 if (!messageHtml) return;
 
-                // Deduplication for OpenDream/BYOND glitches
+                // Deduplication for BYOND glitches
                 if (messageHtml === lastMessage && (Date.now() - lastMessageTime) < 100) {
                     return;
                 }

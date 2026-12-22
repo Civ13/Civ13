@@ -9,9 +9,10 @@
 // made by its ordinary recipe beside a laid power cable, with its bay clear and
 // a way out for what it builds.
 //
-// Without an order they build no workshop. When the faction needs a truck, has
-// the fuel for one and no workshop, a worker proposes one on the board, and it
-// waits for the leader or an officer like any member's proposal.
+// Without an order they build no workshop. When a posted vehicle plan has no
+// workshop to be built at, or the faction needs a truck, has the fuel for one and no
+// workshop, a worker proposes one on the board, and it waits for the leader or an
+// officer like any member's proposal.
 
 #define AWAY_ORDER_LOOK (15 SECONDS)
 #define AWAY_ORDER_AGAIN 6000 // ten minutes of real time, in deciseconds, before a place is looked for again
@@ -62,6 +63,8 @@
 	return TRUE
 
 /datum/away_ground/New(turf/centre, reach, faction, wires = FALSE)
+	if (!centre) // made without a place, as a save being read does
+		return
 	x0 = max(1, centre.x - reach)
 	y0 = max(1, centre.y - reach)
 	z = centre.z
@@ -212,14 +215,28 @@
 			best = get_dist(other, T)
 			. = other
 
+/// The side of the bay that the faction's open plans for the workshop with key need.
+/datum/agent_character/disconnect/away/proc/planned_bay_size(code)
+	. = 0
+	var/mob/living/human/H = body
+	for (var/list/row in map.faction_open_plans(H.civilization))
+		if (row["kind"] != "vehicle" || "C13WORKS/[faction_works_for(row["code"])]" != code)
+			continue
+		var/datum/piece_plan/sheet/P = sheet_project_plan_for(row["code"])
+		if (P)
+			. = max(., P.size)
+			qdel(P)
+
 /// The tile to build row's workshop on, or null.
 /datum/agent_character/disconnect/away/proc/find_works_site(list/row)
 	var/mob/living/human/H = body
+	if (faction_works_type(row["code"]) == /obj/structure/slipway)
+		return find_slipway_site(row) // faction_away_ships.dm
 	var/obj/structure/car_workshop/P = car_workshop_prototype(faction_works_type(row["code"]))
 	var/datum/away_ground/G = new(home, site_reach(), H.civilization, TRUE)
 	var/list/middles = store_middles()
 	var/by_sea = P.builds_afloat()
-	var/size = P.largest_model_size()
+	var/size = max(P.largest_model_size(), planned_bay_size(row["code"]))
 	var/list/places = list()
 	var/list/looked = list()
 	var/list/seen = list()
@@ -236,7 +253,7 @@
 			if (away_site_refused(row, T))
 				continue
 			if (by_sea)
-				if (!G.clear(T.x, T.y, T.x, T.y) || !istype(locate(T.x + 1, T.y + 1, T.z), /turf/floor/beach/water/deep))
+				if (!G.clear(T.x, T.y, T.x, T.y) || !away_deep_bay(T, size))
 					continue
 			else if (!G.clear(T.x - 1, T.y - 1, T.x + size + 1, T.y + size + 1) || !away_way_out(G, T, size))
 				continue
@@ -257,6 +274,14 @@
 /// TRUE when what is built in the bay north-east of T can roll out north or east over open ground.
 /proc/away_way_out(datum/away_ground/G, turf/T, size)
 	return G.clear(T.x + 1, T.y + size + 1, T.x + size, T.y + size + AWAY_SITE_WAY) || G.clear(T.x + size + 1, T.y + 1, T.x + size + AWAY_SITE_WAY, T.y + size)
+
+/// TRUE when the size x size square northeast of T is all deep water.
+/proc/away_deep_bay(turf/T, size)
+	for (var/dx in 1 to size)
+		for (var/dy in 1 to size)
+			if (!istype(locate(T.x + dx, T.y + dy, T.z), /turf/floor/beach/water/deep))
+				return FALSE
+	return TRUE
 
 // --- Finding an order ------------------------------------------------------------------------
 
@@ -298,7 +323,7 @@
 			T = row["z"] ? locate(row["x"], row["y"], row["z"]) : null
 			if (T && !within_leash(T))
 				continue // another member's to build
-			if (T && car_workshop_prototype(faction_works_type(row["code"])).build_refusal(H, T))
+			if (T && !works_site_fits(row, T))
 				faction_plan_forget_site(row)
 				T = null
 			if (!T)
@@ -323,7 +348,7 @@
 			return FALSE // the player came back, or the plan went, during the search
 		if (!T)
 			row["again"] = world.realtime + AWAY_ORDER_AGAIN
-			row["note"] = works ? "No room for it was found near the stockpiles. It needs a laid power cable beside [car_workshop_prototype(faction_works_type(row["code"])).builds_afloat() ? "deep sea" : "open, dry ground"]." : "No open ground for it was found near the stockpiles."
+			row["note"] = works ? "No room for it was found near the stockpiles. It needs [works_ground(faction_works_type(row["code"]))]." : "No open ground for it was found near the stockpiles."
 			continue
 		if (!site_open(T))
 			continue
@@ -333,6 +358,21 @@
 		return TRUE
 	order_id = null
 	return find_proposal()
+
+/// TRUE when row's workshop can still be built on T.
+/datum/agent_character/disconnect/away/proc/works_site_fits(list/row, turf/T)
+	var/type = faction_works_type(row["code"])
+	if (type != /obj/structure/slipway)
+		return !car_workshop_prototype(type).build_refusal(body, T)
+	var/datum/ship_draught/D = biggest_ship()
+	. = !!slipway_way(D, T)
+	qdel(D)
+
+/// What a workshop of type must stand by, as the board says it.
+/proc/works_ground(type)
+	if (type == /obj/structure/slipway)
+		return "a shore with open water ahead"
+	return "a laid power cable beside [car_workshop_prototype(type).builds_afloat() ? "deep sea" : "open, dry ground"]"
 
 /// TRUE when row is still an approved order of the worker's faction with a place to be given or a workshop to be built.
 /datum/agent_character/disconnect/away/proc/order_still_open(list/row)
@@ -348,9 +388,8 @@
 	if (row["kind"] != "works")
 		return find_order_item(row) ? null : "Waiting for a blank design sheet, or planks to make one, in a stockpile."
 	var/type = faction_works_type(row["code"])
-	var/obj/structure/car_workshop/P = car_workshop_prototype(type)
-	var/list/missing = P.missing_research(H)
-	if (missing.len)
+	var/list/missing = type == /obj/structure/slipway ? null : car_workshop_prototype(type).missing_research(H)
+	if (length(missing))
 		return "Waiting for [english_list(missing)] research."
 	if (!crafting_recipe_allowed(H, "[type]"))
 		return "Waiting for a member who knows how to build it."
@@ -390,25 +429,37 @@
 
 // --- Proposing a workshop -----------------------------------------------------------------------
 
-/// TRUE when a land vehicle workshop stands where the vehicle job would look for it.
-/datum/agent_character/disconnect/away/proc/car_works_stand()
-	for (var/turf/T as anything in store_middles())
-		for (var/obj/structure/car_workshop/W in range(AWAY_CAR_WORKS_NEAR + 2, T))
-			if ("car" in W.sheet_axes())
-				return TRUE
+/// TRUE when the faction has a workshop of the kind key.
+/datum/agent_character/disconnect/away/proc/works_stand(key)
+	if (key == "slipway")
+		return !!length(faction_slipways())
+	var/type = faction_works_kinds()[key][2]
+	for (var/obj/structure/car_workshop/W as anything in faction_presses())
+		if (key == "car" ? ("car" in W.sheet_axes()) : istype(W, type))
+			return TRUE
 	return FALSE
 
-/// TRUE when the faction needs a truck, could run one, and has no workshop to build it in and none asked for.
+/// The workshop the faction needs, has none of and has not been asked about: list(key, why), or null. One is needed for a posted vehicle plan, and for a truck when there is fuel to run it.
 /datum/agent_character/disconnect/away/proc/works_needed()
 	var/mob/living/human/H = body
-	if (!may_do("vehicles") || map.faction_works_ordered(H.civilization, "car") || map.faction_works_refused(H.civilization))
-		return FALSE
-	if (!away_truck_need(H.civilization, H.z) || away_truck_owned(H.civilization, H.z) || car_works_stand())
-		return FALSE
-	var/obj/structure/car_workshop/P = car_workshop_prototype(/obj/structure/car_workshop)
-	return P.allowed(H) && length(stored_fuels())
+	if (!may_do("vehicles"))
+		return null
+	var/list/needs = list()
+	for (var/list/row in map.faction_open_plans(H.civilization))
+		var/key = row["kind"] == "vehicle" ? faction_works_for(row["code"]) : null
+		if (key && !needs[key])
+			needs[key] = "It is needed to build [row["name"]]."
+	if (!needs["car"] && away_truck_need(H.civilization, H.z) && !away_truck_owned(H.civilization, H.z) && length(stored_fuels()))
+		needs["car"] = "The faction has more goods to fetch than its members can carry on foot, and no workshop to build a truck in."
+	for (var/key in needs)
+		if (map.faction_works_ordered(H.civilization, key) || map.faction_works_refused(H.civilization, key) || works_stand(key))
+			continue
+		var/type = faction_works_kinds()[key][2]
+		if (type == /obj/structure/slipway ? crafting_recipe_allowed(H, "[type]") : car_workshop_prototype(type).allowed(H))
+			return list(key, needs[key])
+	return null
 
-/// Goes to propose an automobile workshop when one is needed. Returns TRUE when site is set.
+/// Goes to propose a workshop when one is needed. Returns TRUE when site is set.
 /datum/agent_character/disconnect/away/proc/find_proposal()
 	var/mob/living/human/H = body
 	var/obj/structure/noticeboard/B = faction_work_board(H.civilization)
@@ -423,11 +474,10 @@
 
 /// TRUE while the order still wants what the worker is about to do.
 /datum/agent_character/disconnect/away/proc/order_wanted()
-	var/mob/living/human/H = body
 	if (QDELETED(work_spot) || !site_open(work_spot) || !may_do("building"))
 		return FALSE
 	if (task == "propose")
-		return !map.faction_works_ordered(H.civilization, "car")
+		return !!works_needed()
 	var/list/row = open_order()
 	if (!row)
 		return FALSE
@@ -450,9 +500,11 @@
 		if (get_dist(H, work_spot) > 1)
 			walk_short_route(fireside_tiles(work_spot), work_spot)
 			return
-		var/list/proposed = map.order_faction_works(H.civilization, "car", 1, FALSE, H.real_name, owner)
-		if (islist(proposed))
-			proposed["auto"] = TRUE
+		var/list/need = works_needed()
+		if (!need) // somebody asked first
+			SET_WEAK(work_spot, null)
+			return
+		if (islist(map.order_faction_works(H.civilization, need[1], 1, FALSE, H.real_name, owner, need[2])))
 			H.visible_message(SPAN_NOTICE("[H] pins a note to \the [work_spot]."))
 		else
 			note_failed(work_spot)
@@ -509,8 +561,12 @@
 	if (!R)
 		row["note"] = "Waiting for a member who can build it there."
 		return FALSE
+	if (type == /obj/structure/slipway) // what is built faces the way its builder does
+		var/datum/ship_draught/D = biggest_ship()
+		H.set_dir(slipway_way(D, T) || H.dir)
+		qdel(D)
 	S.produce_recipe(R, 1, H)
-	for (var/obj/structure/car_workshop/W in storey_contents(T, H))
+	for (var/obj/structure/W in storey_contents(T, H))
 		if (W.type == type)
 			works_built++
 			return TRUE
