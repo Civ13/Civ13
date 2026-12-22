@@ -396,6 +396,15 @@ var/naval_runtime_error = FALSE
 	naval_check(W.channel_row() && channel_names(S.channels()).len == 1, "with two in line it does")
 	S.anchor = FALSE
 	W.wheel_take_channel(helmsman, "1")
+	// She begins a turn by how fast the helm brings her round to a heading, not by her rudder (sea_passage.dm).
+	var/was_delay = S.vehicle_m_delay
+	var/was_moving = S.moving
+	S.moving = TRUE
+	S.vehicle_m_delay = 5
+	var/list/way = S.passage.way_on()
+	naval_check(way && way[1] == 2 && way[2] == 900 / S.loaded_turntimer() && way[2] > S.ship_turn_rate(), "a passage reckons with the rate the helm steers her at ([json_encode(way)], by her rudder [S.ship_turn_rate()])")
+	S.moving = was_moving
+	S.vehicle_m_delay = was_delay
 	naval_check(S.passage && S.passage.channel == "Sable Sound" && S.steer_goal, "taking it she makes for its seaward end ([S.passage ? "[S.passage.goals.len] goals" : "no passage"], [json_encode(S.channels())])")
 	W.wheel_take_channel(helmsman, "0")
 	naval_check(!S.passage && !S.steer_goal, "and leaves it again when told")

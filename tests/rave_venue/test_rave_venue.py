@@ -70,6 +70,39 @@ class Venue(unittest.TestCase):
         hung = [tile for tile, things in at.items() if re.search(r"/concert/(?:mirror_ball|line_array)\{[^}]*storey_fitting = 2", things)]
         self.assertEqual(len(hung), 3)
 
+    def test_no_wall_light_hangs_behind_something_tall(self):
+        """A picture two tiles high reaches up over the wall behind it, and over the light on that wall."""
+
+        def height(path):
+            with Image.open(path) as sheet:
+                return re.search(r"height = (\d+)", sheet.info["Description"]).group(1)
+
+        code = (ROOT / "code/modules/1713/concert_gear.dm").read_text()
+        tall = {kind for kind, sheet in re.findall(r"^(/obj/structure/concert/[\w/]+)\n(?:\t.*\n)*?\ticon = '([^']+)'", code, re.M) if int(height(ROOT / sheet)) > 32}
+        self.assertIn("/obj/structure/concert/amp_rack", tall)
+        lights = 0
+        for level in self.levels:
+            for (x, y), things in level.things.items():
+                if level.char[x, y] == "#" and any("/lamp/lamp_big" in t and "dir = 1" not in t and "dir = 4" not in t and "dir = 8" not in t for t in things):
+                    lights += 1
+                    below = level.things.get((x, y - 1), [])
+                    self.assertEqual([t for t in below if re.match(r"[\w/]+", t).group(0).startswith(tuple(tall))], [], (level.title, x, y))
+        self.assertGreater(lights, 20)
+
+    def test_cases_stand_in_groups_with_an_open_one(self):
+        """A shut case says nothing about why it is there: every group has one open, and there are few of them."""
+        for level in self.levels:
+            cases = {tile: any("flight_case/open" in t for t in things) for tile, things in level.things.items() if any("/flight_case" in t for t in things)}
+            self.assertLessEqual(len(cases), 12, level.title)
+            while cases:
+                group, reach = [], [next(iter(cases))]
+                while reach:
+                    x, y = reach.pop()
+                    if (x, y) in cases:
+                        group.append(cases.pop((x, y)))
+                        reach += [(x + dx, y + dy) for dx in range(-1, 2) for dy in range(-1, 2)]
+                self.assertTrue(len(group) == 1 or any(group), (level.title, x, y))
+
     def test_lamps_face_out_from_their_walkway(self):
         """Nobody hangs a lamp to shine at the catwalk it is reached from."""
         seen = 0

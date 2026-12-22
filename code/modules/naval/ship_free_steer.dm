@@ -64,6 +64,10 @@
 /obj/structure/vehicleparts/axis/ship/proc/ship_turn_rate()
 	return 900 / SHIP_STEER_QUARTER
 
+/// Returns how fast she comes round to a heading the helm steers for, in degrees a second (steer_update()): faster than by her rudder.
+/obj/structure/vehicleparts/axis/ship/proc/steer_goal_rate()
+	return 900 / max(1, loaded_turntimer())
+
 /// Sets the rudder from -2 (hard to port) to 2 (hard to starboard). Returns TRUE when it changed.
 /obj/structure/vehicleparts/axis/ship/proc/set_rudder(value)
 	value = clamp(round(text2num("[value]")), -2, 2)

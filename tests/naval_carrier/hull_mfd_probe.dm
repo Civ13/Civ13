@@ -78,6 +78,14 @@ var/naval_runtime_error = FALSE
 	return steps > 0
 
 
+// A bench of oars, manned.
+/datum/craft_drive/probe_oars
+	kind = "oars"
+/datum/craft_drive/probe_oars/ready()
+	return TRUE
+/datum/craft_drive/probe_oars/push()
+	return 100
+
 /proc/naval_checks()
 	naval_fixture()
 	var/obj/structure/berth/quay/post = new(locate(20, 20, 2))
@@ -207,6 +215,18 @@ var/naval_runtime_error = FALSE
 	naval_check(R["line"] && R["line"]["off"] == 0 && R["line"]["legs"] == C.passage.points.len && isnum(R["pace_best"]) && R["pace"] == 0, "HELM reads her place on the line ([json_encode(R["line"])])")
 	R = tiller.mfd_reading("CHART", ann, null)
 	naval_check(R["line"] && !R["line"]["draft"] && ("Leave the line" in R["controls"]), "CHART shows the line she follows")
+	// A place added while she follows it lays a new line; she keeps to the old one until told otherwise.
+	var/datum/sea_passage/old = C.passage
+	tiller.chart_laid_at = null
+	naval_check(isnull(tiller.mfd_order("CHART", "add", "2,20", ann, view)) && C.passage == old && C.chart_plan && C.chart_plan.goals.len == 3 && C.chart_plan.anchor_at_end, "a place added to the line she follows is laid beside it, to end at anchor as it did ([C.chart_plan ? C.chart_plan.goals.len : "none"])")
+	R = tiller.mfd_reading("CHART", ann, null)
+	naval_check(R["line"]["draft"] && length(R["followed"]) == old.points.len + 1 && ("Follow the line" in R["controls"]) && ("Clear the line" in R["controls"]) && ("Leave the line" in R["controls"]), "CHART shows both lines and has the keys for both ([json_encode(R["followed"])], [json_encode(R["controls"])])")
+	naval_check(isnull(tiller.mfd_order("CHART", "control", "Clear the line", ann, view)) && !C.chart_plan && C.passage == old && isnull(tiller.mfd_reading("CHART", ann, null)["followed"]), "cleared, the new line is gone and she follows the old one still")
+	old.channel = "Sable Sound"
+	tiller.chart_laid_at = null
+	naval_check(isnull(tiller.mfd_order("CHART", "add", "0,14", ann, view)) && C.chart_plan && C.chart_plan.goals.len == 1 && !C.chart_plan.anchor_at_end, "a run in by a channel is not added to: the place starts a new line")
+	old.channel = null
+	C.chart_clear()
 	naval_check(isnull(tiller.mfd_order("CHART", "control", "Leave the line", ann, view)) && !C.passage && isnull(C.steer_spot), "Leave the line takes the helm back")
 	tiller.chart_laid_at = null
 	naval_check(tiller.mfd_order("CHART", "lay", "-34,0", ann, view) == "No clear way there for a hull her size." && !C.chart_plan, "no line is laid to a place ashore")
@@ -220,6 +240,14 @@ var/naval_runtime_error = FALSE
 	var/list/ring = R["ring"]
 	naval_check(length(ring) == 36 && ring[wind_from / 10 + 1] < 0.15 && ring[((wind_from + 90) % 360) / 10 + 1] == 1, "HELM reads the wind drives her best across it and not at all into it (from [wind_from], [json_encode(ring)])")
 	naval_check(R["wind_off"] == orbit_heading_delta(C.course_angle(), wind_from) && ("Tack" in R["controls"]) == !!isnum(C.tack_course()) && !("Slow astern" in R["controls"]), "HELM reads the wind off her bow, with a key to tack and none to back her ([R["wind_off"]])")
+	var/datum/craft_drive/probe_oars/oars = new
+	C.add_drive(oars)
+	C.course = orbit_heading_normal(wind_from + 60)
+	C.course_float = C.course
+	naval_check(!C.sails_only() && ("Tack" in tiller.mfd_reading("HELM", ann, null)["controls"]) && isnull(tiller.mfd_order("HELM", "control", "Tack", ann, view)) && C.steer_to == C.tack_course(), "with her oars manned as well she can still go about from the display, as from the menu ([C.steer_to])")
+	C.steer_to = null
+	C.remove_drive(oars)
+	qdel(oars)
 	C.set_speed(VESSEL_SPEED_SLOW)
 	C.course = wind_from
 	C.course_float = wind_from

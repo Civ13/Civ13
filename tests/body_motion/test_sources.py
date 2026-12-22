@@ -139,16 +139,22 @@ class BodyMotionSources(unittest.TestCase):
 
     def test_fable_budgets(self):
         # Fall 4 ds ease-in through a feet-pivot lean with a 1px settle, stand-up 6 ds ease-out, recoil 3 ds.
-        fall = proc_body(MOTION, '/mob/living/human/proc/body_motion_posture_change(')
-        self.assertIn('BODY_MOTION_PRIORITY_POSTURE, 4, rest', fall)
+        # The claim is made at once; the animation starts at the end of the tick
+        # (a second redraw that tick turned a falling body head down).
+        change = proc_body(MOTION, '/mob/living/human/proc/body_motion_posture_change(')
+        self.assertIn('body_motion_claim(BODY_MOTION_PRIORITY_POSTURE, (turned && !choice) ? 4 : 6, rest)', change)
+        self.assertIn('body_motion_posture_from = matrix(transform)', change)
+        fall = proc_body(MOTION, '/mob/living/human/proc/body_motion_posture_draw(')
         self.assertIn('time = 2, easing = QUAD_EASING | EASE_IN', fall)
         self.assertEqual(fall.count('? 45 : -45'), 3)  # topple, lie down, rise
-        self.assertIn('BODY_MOTION_PRIORITY_POSTURE, 6, rest)\n\t\tanimate(src, transform = body_motion_matrix(upright', fall)
-        self.assertIn('BODY_MOTION_PRIORITY_POSTURE, 6, rest', fall)
+        self.assertIn('animate(src, transform = body_motion_matrix(from, 0, 0, lean), time = 3, easing = SINE_EASING', fall)
         self.assertIn('SINE_EASING | EASE_OUT', fall)
+        flush = read('code/game/mob/living/carbon/human/subtile_movement.dm')
+        self.assertIn('H.body_motion_posture_draw(H.body_motion_posture_from, H.body_motion_posture_to, kind)', flush)
         recoil = proc_body(MOTION, '/mob/living/human/proc/body_motion_recoil(')
         self.assertIn('BODY_MOTION_PRIORITY_COMBAT, 3 + delay, rest', recoil)
-        self.assertIn('dx * 3, dy * 3, dx * 8', recoil)
+        self.assertIn('dx * 3, dy * 3, dx * 8', proc_body(MOTION, '/mob/living/human/proc/body_motion_away('))
+        self.assertIn('body_motion_away(rest, turn(direction, V.by)) * ~away', recoil)
         # Swim stroke 1px, sink 3px with a hold, climb pulls 1px every 10 ds.
         self.assertIn('list(0, -1, 0, 1, 2, SINE_EASING)', proc_body(MOTION, '/mob/living/human/proc/body_motion_swim_stroke('))
         self.assertIn('body_motion_stroke_next = world.time + 12', MOTION)
@@ -182,11 +188,14 @@ class BodyMotionSources(unittest.TestCase):
         fire = proc_body(MOTION, '/mob/living/human/proc/body_motion_fire(')
         self.assertIn('BODY_MOTION_PRIORITY_COMBAT, BODY_MOTION_REDUCED', fire)
         self.assertIn('ITEM_SIZE_LARGE) ? 3 : 2', fire)
-        self.assertIn('-kick * f[1], -kick * f[2], -5 * f[3], 1, 1', fire)
+        self.assertIn('list(-kick, 0, -5, 1, 1,', fire)
         throw = proc_body(MOTION, '/mob/living/human/proc/body_motion_throw(')
-        self.assertIn('3 * f[1], 3 * f[2], 6 * f[3], f[3] ? 1 : 0.96, 1', throw)
+        self.assertIn('list(3, 0, 6, 1, 1, QUAD_EASING | EASE_OUT, 0.96)', throw)
         knock = proc_body(MOTION, '/mob/living/human/proc/body_motion_knockback(')
-        self.assertIn('4 * f[1], 4 * f[2], 10 * f[3], f[3] ? 1 : 0.94, 2', knock)
+        self.assertIn('list(4, 0, 10, 1, 2, QUAD_EASING | EASE_OUT, 0.94)', knock)
+        # They go a way on the map, so each says which: a turned map sees them go another way (dance_views.dm).
+        for name in ('fire', 'throw', 'knockback', 'kneel', 'parry', 'slip', 'sprawl'):
+            self.assertRegex(proc_body(MOTION, f'/mob/living/human/proc/body_motion_{name}('), r'way = (direction|away|get_dir)')
         self.assertIn('BODY_MOTION_PRIORITY_LOW, BODY_MOTION_FULL', proc_body(MOTION, '/mob/living/human/proc/body_motion_stoop('))
         kneel = proc_body(MOTION, '/mob/living/human/proc/body_motion_kneel(')
         self.assertIn('min_level = BODY_MOTION_REDUCED)', kneel)

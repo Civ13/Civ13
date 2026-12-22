@@ -34,6 +34,7 @@
 #define SEA_PASSAGE_TACK 10      // Tiles of each tack.
 #define SEA_PASSAGE_BACK 60      // Deciseconds she backs off before plotting again.
 #define SEA_PASSAGE_AHEAD 6      // Tiles further along the line that the helm steers for.
+#define SEA_PASSAGE_SLANT 1.2    // Tiles ahead for each tile off it at least: she comes back at under 45 degrees, so a hull need not come about for it.
 #define SEA_PASSAGE_ON_IT 0.75   // Tiles off the line that still count as on it.
 #define SEA_PASSAGE_PASSED 4     // Tiles off a turning point that still count once she has run past it.
 #define SEA_PASSAGE_SHARPEST 130 // Degrees: a sharper turn is begun no earlier than this one.
@@ -86,8 +87,9 @@
 		return TRUE
 	if (craft && craft.body && craft.body.contains(T))
 		return TRUE
+	// A turf lists what overlaps it by pixels too, such as her own deck under way: only what is filed on it counts.
 	for (var/atom/movable/A in T) // any storey: a building over the water is in the way, but not works under it
-		if (A.density && !ismob(A) && !storey_in_open_water(A))
+		if (A.loc == T && A.density && !ismob(A) && !storey_in_open_water(A))
 			return FALSE
 	return TRUE
 
@@ -263,15 +265,25 @@
 
 // ---- Following -----------------------------------------------------------------
 
-/// Returns the tile her helm steers from: a built hull's placing corner, a frame ship's middle.
+/// Returns the tile her middle lies on: what a passage is plotted from, and what the chart is drawn round.
 /datum/sea_passage/proc/start_turf()
 	if (craft)
-		var/datum/craft_body/built/B = craft.body
-		return (istype(B) && B.placed()) ? locate(B.px, B.py, B.z) : null
+		return istype(craft.body, /datum/craft_body/built) ? craft.centre() : null
 	if (frame_ship)
 		var/list/mid = frame_ship.steer_goal_middle()
 		return mid ? locate(round(mid[1] / world.icon_size, 1), round(mid[2] / world.icon_size, 1), frame_ship.z) : null
 	return null
+
+/// Returns the tile the helm holds on the line: her middle, as it lies once a built hull has come about onto the leg she sails (steer_middle()).
+/datum/sea_passage/proc/leg_turf()
+	var/turf/at = start_turf()
+	if (!craft || !at || !length(points))
+		return at
+	var/turf/from = leg_from || at
+	var/turf/next = points[1]
+	if (from == next)
+		return at
+	return craft.steer_middle(next, steer_spot_bearing(from, next), TRUE) || at
 
 /// Returns TRUE when only sails drive her.
 /datum/sea_passage/proc/sails_only()
@@ -308,7 +320,7 @@
 	goals = ahead
 	points = found
 	goal_points = ends
-	leg_from = from
+	set_out(from)
 	under_sail = sails_only()
 	eased = FALSE
 	best = null
@@ -318,6 +330,27 @@
 	show()
 	aim()
 	return TRUE
+
+/// Starts the next leg at from. A hull that must come about for it starts it from where her middle lies then, when the way on from there is clear.
+/datum/sea_passage/proc/set_out(turf/from)
+	leg_from = from
+	if (!craft)
+		return
+	// A turning point hardly farther off than her own bow is left out when the way on is clear without it.
+	while (points.len > 1 && points[1] != goal_points[1] && get_dist(from, points[1]) <= clearance && line_fits(from, points[2], list()))
+		points.Cut(1, 2)
+	var/turf/next = points[1]
+	craft.steer_middle_for = null
+	var/turf/onto = leg_turf()
+	if (!onto || onto == next || from == next || onto == start_turf())
+		return
+	// On a slant near 45 degrees the way on may lie wrong for her hull either way: she keeps the one nearer to it.
+	var/heading = craft.body.heading()
+	var/then = abs(orbit_heading_delta(dir2angle(craft.steer_middle_dir), steer_spot_bearing(onto, next)))
+	if (then > 45 && then >= abs(orbit_heading_delta(dir2angle(heading), steer_spot_bearing(from, next))))
+		craft.steer_middle_dir = heading
+	else if (line_fits(onto, next, list()))
+		leg_from = onto
 
 /// Points the helm at the next turning point.
 /datum/sea_passage/proc/aim()
@@ -329,7 +362,7 @@
 
 /// Called each time the helm updates. Returns the turning point steered for, or null once the passage ends.
 /datum/sea_passage/proc/update()
-	var/turf/from = start_turf()
+	var/turf/from = leg_turf()
 	// Anchored, or gone from where the helm can steer her: the passage is over.
 	if (!from || !points || !points.len || (craft && (craft.anchored || !craft.course_free())))
 		finish(null)
@@ -353,7 +386,6 @@
 		if (length(goal_points) && goal_points[1] == T)
 			goal_points.Cut(1, 2)
 			goals.Cut(1, 2)
-		leg_from = T
 		points.Cut(1, 2)
 		best = null
 		best_at = world.time
@@ -361,8 +393,18 @@
 		if (!points.len)
 			arrive()
 			return null
+		// In by a channel she is held on the line of its marks, whichever way she came to it.
+		if (channel && length(goals) == 1)
+			leg_from = channel_out
+		else
+			set_out(T)
+		from = leg_turf()
 		T = points[1]
 		dist = get_dist(from, T)
+	// She has missed it, and has room now to come round for it again.
+	else if (craft && !channel_running && dist > clearance * 2 + SEA_PASSAGE_PASSED && run_past(from))
+		set_out(start_turf())
+		from = leg_turf()
 	// She comes up on the end at slow ahead (harbour_approach.dm). Rung faster again, she stays so.
 	if (!eased && !voyage && points.len == 1 && dist <= SEA_PASSAGE_EASE)
 		ease()
@@ -453,7 +495,7 @@
 		var/rate = craft.course_turn_rate(2)
 		return rate > 0 ? list(craft.course_pace_now(), rate) : null
 	if (frame_ship && frame_ship.moving && frame_ship.vehicle_m_delay > 0)
-		return list(10 / frame_ship.vehicle_m_delay, frame_ship.ship_turn_rate())
+		return list(10 / frame_ship.vehicle_m_delay, frame_ship.steer_goal_rate())
 	return null
 
 /// Returns TRUE when a vessel at from must put her rudder over now to come round onto the next leg instead of running past it.
@@ -491,8 +533,8 @@
 	var/ty = next.y
 	// As good as on it, she steers straight for the turning point.
 	if (found && abs(found[2]) >= SEA_PASSAGE_ON_IT)
-		// Steer for a place on the line a little ahead of her, never past its end.
-		var/along = min(max(0, found[1]) + SEA_PASSAGE_AHEAD, found[3])
+		// Steer for a place on the line a little ahead of her, never past its end. Far off it she closes it on a slant, not straight across.
+		var/along = min(max(0, found[1]) + max(SEA_PASSAGE_AHEAD, abs(found[2]) * SEA_PASSAGE_SLANT), found[3])
 		tx = leg_from.x + along * sin(found[4])
 		ty = leg_from.y + along * cos(found[4])
 	if (abs(tx - x) < 0.01 && abs(ty - y) < 0.01)
@@ -644,7 +686,9 @@
 	P.draft = TRUE
 	P.goals = goals.Copy()
 	P.clearance = passage_clearance()
-	P.anchor_at_end = chart_plan ? chart_plan.anchor_at_end : FALSE
+	// What was asked for at the end of the line before holds for this one. A channel always ends at anchor.
+	var/datum/sea_passage/before = chart_plan || passage
+	P.anchor_at_end = before && !before.channel ? before.anchor_at_end : FALSE
 	if (!P.replot())
 		qdel(P)
 		return FALSE
@@ -696,6 +740,7 @@
 #undef SEA_PASSAGE_TACK
 #undef SEA_PASSAGE_BACK
 #undef SEA_PASSAGE_AHEAD
+#undef SEA_PASSAGE_SLANT
 #undef SEA_PASSAGE_ON_IT
 #undef SEA_PASSAGE_PASSED
 #undef SEA_PASSAGE_EASE

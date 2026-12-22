@@ -38,6 +38,10 @@
 	var/tmp/human_tile_lunge_pending = FALSE
 	var/tmp/human_tile_lunge_x = 0
 	var/tmp/human_tile_lunge_y = 0
+	// The posture change drawn at the end of this tick (body_motion_posture_change): 1 fall, 2 lie down, 3 stand up.
+	var/tmp/body_motion_posture_kind = 0
+	var/tmp/matrix/body_motion_posture_from
+	var/tmp/matrix/body_motion_posture_to
 	// The slide drawn for what it drags (human_tile_drag_slide), by the dragged thing's ref text.
 	var/tmp/human_tile_drag_ref
 	var/tmp/human_tile_drag_start
@@ -395,6 +399,13 @@ var/global/list/human_tile_slides_pending = null
 		if (H.human_tile_lunge_pending)
 			H.human_tile_lunge_pending = FALSE
 			H.attack_lunge_draw(H.human_tile_lunge_x, H.human_tile_lunge_y)
+		// A fall or stand-up last, after the slide's replace (body_motion_posture_change).
+		if (H.body_motion_posture_kind)
+			var/kind = H.body_motion_posture_kind
+			H.body_motion_posture_kind = 0
+			H.body_motion_posture_draw(H.body_motion_posture_from, H.body_motion_posture_to, kind)
+			H.body_motion_posture_from = null
+			H.body_motion_posture_to = null
 
 // A lunge animated in the tick a step's slide is flushed was drawn from pixel_w 0
 // on the new tile: a whole tile ahead (Sekigahara trace). It waits for the flush too.

@@ -10,27 +10,71 @@
 // by eye.
 // ============================================================
 
-#define HULL_SPOT_ARRIVED 2 // Tiles from the helm to the spot that count as there.
+#define HULL_SPOT_ARRIVED 2 // Tiles from her middle to the spot that count as there.
+#define HULL_SPOT_SLANT 60  // Degrees off her course her hull may lie before the helm reckons which way it lies again.
+#define HULL_SPOT_HOLDS 44  // Most degrees off the way her hull lies that the helm steers: past 45 she comes about.
 
 /datum/craft
 	var/tmp/turf/steer_spot = null // The spot the helm steers for, or null.
+	var/tmp/turf/steer_middle_for = null // The spot steer_middle() last answered for,
+	var/tmp/steer_middle_dir = null      // and the way her hull lies once she heads for it.
 
 /// Returns the bearing in whole degrees from turf from to turf T.
 /proc/steer_spot_bearing(turf/from, turf/T)
 	return orbit_heading_normal(round(90 - arctan(T.x - from.x, T.y - from.y), 1))
 
-/// Points steer_to at the spot from her helm, or ends steering for it once there or lost. Returns TRUE while she still steers for it.
+// She comes about a quarter at a time round the tile she is placed from, her
+// helm, so with the tiller right aft her middle swings across the water as her
+// bow passes 45 degrees. Steering by where her middle lies this moment, she
+// would swing back and forth on a slanting course. So the helm steers by where
+// it lies with her hull the way it settles on that course, and keeps her bow
+// within 45 degrees of that way.
+
+/// Returns the way her hull, lying to dir now, lies once her bow is on bearing.
+/proc/steer_lie(dir, bearing)
+	var/off = orbit_heading_delta(dir2angle(dir), bearing)
+	while (abs(off) > 45)
+		dir = turn(dir, off > 0 ? -90 : 90)
+		off += off > 0 ? -90 : 90
+	return dir
+
+/// Returns list(x, y): how far her middle lies from the tile she is placed from with her hull lying to dir.
+/datum/craft_body/built/proc/middle_off(dir)
+	var/list/O = box(turned_offsets(dir))
+	return list(O[1] + round((O[3] - O[1]) / 2), O[2] + round((O[4] - O[2]) / 2))
+
+/// Returns the tile her middle lies on once she heads on bearing for turf T: where it lies now, unless she has yet to come about for it. Along a passage (held) the way she lies is settled once for each leg.
+/datum/craft/proc/steer_middle(turf/T, bearing, held = FALSE)
+	var/datum/craft_body/built/B = body
+	if (!istype(B) || !B.placed())
+		return null
+	if (steer_middle_for != T || isnull(steer_middle_dir) || !held && abs(orbit_heading_delta(dir2angle(steer_middle_dir), bearing)) > HULL_SPOT_SLANT)
+		steer_middle_for = T
+		steer_middle_dir = steer_lie(B.dir, bearing)
+	if (steer_middle_dir == B.dir)
+		return centre()
+	var/list/O = B.middle_off(steer_middle_dir)
+	return locate(clamp(B.px + O[1], 1, world.maxx), clamp(B.py + O[2], 1, world.maxy), B.z)
+
+/// Returns bearing, or the nearest to it on which her hull lies as steer_middle() reckons.
+/datum/craft/proc/steer_within(bearing)
+	if (isnull(steer_middle_dir) || isnull(bearing))
+		return bearing
+	var/lie = dir2angle(steer_middle_dir)
+	return orbit_heading_normal(lie + clamp(orbit_heading_delta(lie, bearing), -HULL_SPOT_HOLDS, HULL_SPOT_HOLDS))
+
+/// Points steer_to at the spot from her middle, or ends steering for it once there or lost. Returns TRUE while she still steers for it.
 /datum/craft/proc/steer_spot_update()
 	// Following a plotted passage, the helm steers for its next turning point (sea_passage.dm).
 	if (passage && !passage.update())
 		return FALSE
 	var/turf/T = steer_spot
-	// Her helm stands where her body is placed from.
 	var/datum/craft_body/built/B = body
-	var/turf/from = (istype(B) && B.placed()) ? locate(B.px, B.py, B.z) : null
-	if (!T || !from || T.z != from.z || !course_free() || anchored)
+	var/turf/from = T && istype(B) ? centre() : null
+	if (!from || T.z != from.z || !course_free() || anchored)
 		steer_spot = null
 		return FALSE
+	from = passage ? passage.leg_turf() : steer_middle(T, steer_spot_bearing(locate(B.px, B.py, B.z), T))
 	// Along a passage, the passage says when she has come up on a turning point.
 	if (!passage && get_dist(from, T) <= HULL_SPOT_ARRIVED)
 		steer_spot = null
@@ -39,7 +83,7 @@
 		crew_message(SPAN_NOTICE("She comes up on the spot the helm steered for."))
 		return FALSE
 	// Along a passage she is held on the line between its turning points.
-	var/bearing = passage ? passage.course_to_make(from.x, from.y) : steer_spot_bearing(from, T)
+	var/bearing = steer_within(passage ? passage.course_to_make(from.x, from.y) : steer_spot_bearing(from, T))
 	if (isnull(bearing) || orbit_heading_normal(course_angle()) == bearing)
 		steer_to = null
 	else
@@ -157,3 +201,5 @@
 	return FALSE
 
 #undef HULL_SPOT_ARRIVED
+#undef HULL_SPOT_SLANT
+#undef HULL_SPOT_HOLDS
