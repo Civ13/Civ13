@@ -236,6 +236,9 @@ var/list/buried_receipt = list()
 		buried_assert(!wet[1] && !wet[2], "[label]: drained and aired, but [wet[1]] wet and [wet[2]] foul tiles are left")
 		var/list/reach = buried_reach(S.top_turf(), S.storey)
 		buried_assert(reach.len > first.len, "[label]: opening it leads further")
+		buried_assert(length(P.records) >= 5, "[label]: at least five things to record")
+		for (var/key in P.records)
+			buried_assert(P.records[key] in scholar_disciplines, "[label]: [key] belongs to a real discipline")
 		buried_receipt["[label] finds, lamps and works"] = buried_check_plan(S, label)
 		for (var/obj/structure/buried_piece/brazier/B in S.pieces)
 			B.light_up()
@@ -450,7 +453,91 @@ var/list/buried_receipt = list()
 		map.ordinal_age = 7
 		got[buried_plan_choose()] = TRUE
 	buried_assert(got["bunker"] && got["mine"] && got["church"] && got["cistern"], "a modern temperate land may get any of four")
+	for (var/i in 1 to 10)
+		buried_assert(buried_plan_choose("mine") != "mine", "a clue never leads to the same kind of site")
+	buried_maps_run(before)
 	buried_receipt["finished"] = TRUE
+
+// The group options that turn sites on, without a host behind them.
+/datum/transfer_bridge/enabled()
+	return buried_ruins_on || ..()
+
+var/global/buried_ruins_on = FALSE
+
+/// Checks how maps are found, the dig, the map from one site to the next and the written records.
+/proc/buried_maps_run(list/before)
+	var/turf/home = locate(20, 20, 1)
+	var/mob/living/human/H = buried_person(home, "Scholar")
+	buried_assert(!ruin_map_issue(home) && !ruin_map_found(home, H, 100, "found"), "no maps while sites are off")
+	buried_assert(!accolade_catalog()["antiquary"], "nor accolades for them")
+	buried_ruins_on = TRUE
+	shard_group.enabled = TRUE
+	shard_group.mines = TRUE
+	shard_group.ruins = TRUE
+	shard_group.region = "probe"
+	map.ruin_map_day = 0
+	map.ordinal_age = 7
+	buried_assert(accolade_catalog()["antiquary"] && accolade_catalog()["treasure_hunter"], "accolades once they are on")
+	var/list/found = list()
+	for (var/i in 1 to 5)
+		var/obj/item/sea_treasure_map/ruin/M = ruin_map_found(home, H, 100, "You find a map.")
+		if (M)
+			buried_assert(M.buried && !storey_of(M) && M.loc == home, "a found map lies in the open")
+			found += M
+	buried_assert(found.len == 3, "three maps a day, not [found.len]")
+	// A site's own map comes on top of those, and always leads elsewhere.
+	var/clues = 0
+	for (var/i in 1 to 40)
+		var/obj/item/sea_treasure_map/ruin/M = buried_clue(home, buried_plan("mine"))
+		if (M)
+			clues++
+			buried_assert(M.buried != "mine", "a clue leads to another kind of site")
+			qdel(M)
+	buried_receipt["maps out of 40 clues"] = clues
+	buried_assert(clues > 5 && clues < 35, "about half of them hold one")
+
+	// Dig one out, and record what is below.
+	var/obj/item/sea_treasure_map/ruin/dug = found[1]
+	var/obj/structure/loft_stairs/buried/S = ruin_map_open_site(dug, H)
+	buried_assert(S && QDELETED(dug), "the dig opens the site and uses the map up")
+	var/datum/buried_plan/P = buried_plan(S.plan_id)
+	var/list/kinds = list()
+	for (var/obj/structure/buried_piece/B in S.pieces)
+		var/discipline = B.record_discipline()
+		if (!discipline || (B.piece in kinds))
+			continue
+		for (var/turf/T in range(1, B))
+			if (!loft_at(T, S.storey) || T == get_turf(B) || rock_face_at(T, S.storey))
+				continue
+			H.forceMove(T)
+			H.loft_wake_on(S.storey)
+			if (B.Adjacent(H))
+				break
+		var/seen = FALSE
+		var/list/targets = find_targets(H)
+		for (var/label in targets)
+			var/list/entry = targets[label]
+			if (entry[1] == B.record_kind())
+				seen = TRUE
+				buried_assert(entry[2] == discipline, "[label] belongs to [discipline]")
+		buried_assert(seen, "[P.id]: [B.name] can be recorded from beside it")
+		var/obj/item/weapon/paper/sheet = new(get_turf(H))
+		buried_assert(commit_find(H, sheet, B.record_kind(), discipline, B.name) && sheet.find_double, "a record of [B.name] counts double")
+		qdel(sheet)
+		H.ckey = null
+		B.recorded_by(H)
+		kinds += B.piece
+	buried_receipt["[P.id] records"] = kinds
+	buried_assert(kinds.len == P.records.len, "[P.id]: everything worth recording was recorded")
+	H.loft_leave(null, "moved")
+	H.forceMove(home)
+	S.close("test")
+	qdel(H)
+	for (var/obj/item/sea_treasure_map/M in world)
+		qdel(M)
+	buried_ruins_on = FALSE
+	shard_group.enabled = FALSE
+	buried_same(before, "after a site was dug out with a map and recorded")
 
 /// Checks water, gates, bad air, the traps of the later sites and the old books.
 /proc/buried_works_run(turf/X, list/before)

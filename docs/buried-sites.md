@@ -10,6 +10,7 @@ was. Off until the host turns on the group option `ruins`.
 | --- | --- |
 | The site: fit, choice of place, laying, closing, restore | `code/modules/persistence/buried_sites.dm` |
 | Gates, water, bad air, later traps, old books | `code/modules/persistence/buried_works.dm` |
+| Written records, the map to the next site | `code/modules/persistence/buried_records.dm` |
 | The plans, one file each | `code/modules/persistence/buried_{tomb,barrow,cistern,church,mine,bunker}.dm` |
 | The map that leads to it | `code/modules/persistence/ruin_maps.dm` (`buried` on the map) |
 
@@ -79,6 +80,21 @@ to the site or was brought there by its visitors.
 
 All of it is made of pieces that are never saved and go when the site closes.
 
+## Maps, records and the next site
+
+- A map turns up in mined stone (0.5% of tiles), shovelled or ploughed earth
+  (0.1%) and with a landed catch (0.3%), three a day per land in all
+  (`ruin_map_found`). Traders sell none: the posts are closed, and players trade
+  maps with each other.
+- One find of each plan (`clue`) has a map to a site of another kind half of the
+  time. These don't count towards the three a day.
+- `records` names the furnishings worth writing down, each with its discipline.
+  A scholar next to one uses **Record a Find** with a pen and a sheet or a book
+  (`research_tree/naturalist_finds.dm`). It counts double, once a book for each
+  thing of each kind of site, so study pays even when others took the treasure.
+- Opening a site earns the accolade Treasure Hunter, and recording five things
+  in one earns Antiquary. Both are listed only while `ruins` is on.
+
 ## How it goes
 
 A site closes:
@@ -98,7 +114,7 @@ removed and left; anything left is deleted and reported to admins.
 ## Adding a plan
 
 Make a `/datum/buried_plan` with its rows (one letter a tile), floors, blocked
-cells, furnishings, climates and `min_age`; `buried_plan_choose` finds it by itself. Finds are
+cells, furnishings, climates, `min_age`, at least five `records` and a `clue`; `buried_plan_choose` finds it by itself. Finds are
 made when their piece is opened (`finds`), so nothing unopened exists to be left
 behind. No more than one thing that changes (a find, a trap, a gate, a lamp)
 stands on a cell, because what was done is kept by cell. Dangers are real ones:
@@ -117,6 +133,8 @@ world with someone inside, lets it close by itself and restarts again. It does
 the same with the church drained and its gate open, springs every trap of the
 barrow, cistern and bunker, and deletes the steps of another site. The list must
 be the same after each.
+
+It digs a site out with a found map and records everything in it worth recording.
 
 It also walks every plan (every tile and find can be reached, every edge is
 closed in, every picture exists), and checks where sites are put and which site

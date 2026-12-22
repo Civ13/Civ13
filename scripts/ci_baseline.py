@@ -940,7 +940,7 @@ SUITES = {
     # Tombs and other lost places laid under a treasure map's X and taken away after the visit.
     'buried_sites': {'files': ('tests/buried_sites/test_sources.py',),
         'paths': ('tests/buried_sites/', *('code/modules/persistence/buried_%s.dm' % part for part in (
-            'barrow', 'bunker', 'church', 'cistern', 'mine', 'sites', 'tomb', 'works')),
+            'barrow', 'bunker', 'church', 'cistern', 'mine', 'records', 'sites', 'tomb', 'works')),
             'docs/buried-sites.md'), 'shared_paths': (
             'code/modules/multiz/storey_rock.dm',
             'code/modules/persistence/ruin_maps.dm',

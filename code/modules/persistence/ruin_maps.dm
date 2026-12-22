@@ -5,8 +5,9 @@
 // ground of the land it was found on, and what lies under it is a ruin, a
 // small world of its own (ruin_world.dm) rather than a chest.
 //
-// - Maps turn up now and then in rock mined out of the land, at most
-//   RUIN_MAP_DAILY a day per land, so they stay scarce.
+// - Maps turn up now and then in rock mined out of the land, in dug or ploughed
+//   earth and on a fishing line, and in some buried sites, at most
+//   RUIN_MAP_DAILY a day per land (those in sites uncounted), so they stay scarce.
 // - A map is fixed when it is found: its land, its X, its tier (Survey,
 //   Expedition or Deep Reliquary) and the epoch its loot comes from. Copying,
 //   drawing on or carrying it elsewhere changes none of that.
@@ -28,6 +29,8 @@
 
 #define RUIN_MAP_DAILY 3
 #define RUIN_MAP_ROCK_CHANCE 0.5 // percent of plain stone hand-mined on a land
+#define RUIN_MAP_EARTH_CHANCE 0.1 // percent of piles of earth shovelled, and of tiles ploughed
+#define RUIN_MAP_FISHING_CHANCE 0.3 // percent of catches landed
 #define RUIN_MAP_CLOSE 20
 #define RUIN_MAP_NEAR 1 // how close to the X a dig must be
 #define RUIN_MAP_DIG_TIME 300
@@ -140,6 +143,7 @@
 		return null
 	M.dug = TRUE
 	M.name = "spent treasure map"
+	accolade_meet_mob(H, "treasure_hunter")
 	log_game("[key_name(H)] opened a buried [M.buried] at [X.x],[X.y],[X.z] on storey [S.storey].")
 	H.visible_message(SPAN_NOTICE("[H]'s shovel strikes stone: old steps lead down into the dark!"), SPAN_NOTICE("Your shovel strikes stone: old steps lead down into the dark. Take a light."))
 	qdel(M)
@@ -158,8 +162,8 @@
 	return S
 
 // A new map of this land at loc, or null when there is none to give today.
-// tier: a ruin of its own world, for admins and tests; otherwise a buried site.
-/proc/ruin_map_issue(atom/loc, tier = null, counted = TRUE)
+// tier: a ruin of its own world, for admins and tests; otherwise a buried site, never the one called not_plan.
+/proc/ruin_map_issue(atom/loc, tier = null, counted = TRUE, not_plan = null)
 	if(!loc || !map || !ruins_enabled() || shard_group.kind == "EXPEDITION" || istype(map, /obj/map_metadata/nomads/mine))
 		return null
 	var/day = round(world.realtime / (24 * 36000))
@@ -169,7 +173,7 @@
 	if(counted && map.ruin_map_issued >= RUIN_MAP_DAILY)
 		return null
 	// A tier asks for a ruin of its own world; a map found in play leads to a buried site.
-	var/buried = tier ? null : buried_plan_choose()
+	var/buried = tier ? null : buried_plan_choose(not_plan)
 	if(!tier && !buried)
 		return null
 	var/turf/X = buried ? buried_site_pick(buried_plan(buried)) : ruin_map_pick_site()
@@ -206,11 +210,26 @@
 
 // Plain stone hand-mined out of a land now and then hides a map (floor_attackby.dm mining_proc).
 /proc/ruin_map_found_in_rock(turf/T, mob/living/human/H)
-	if(!H || !T || !prob(RUIN_MAP_ROCK_CHANCE))
+	return ruin_map_found(T, H, RUIN_MAP_ROCK_CHANCE, "Wedged in the broken rock is an oiled leather tube with an old map rolled up inside!")
+
+// So does earth, shovelled or ploughed (floor_attackby.dm).
+/proc/ruin_map_found_in_earth(turf/T, mob/living/human/H)
+	return ruin_map_found(T, H, RUIN_MAP_EARTH_CHANCE, "In the loose earth lies an oiled leather tube with an old map rolled up inside!")
+
+// And a catch may come up with a bottle (fishing_grounds.dm).
+/proc/ruin_map_found_fishing(mob/living/human/H)
+	return ruin_map_found(get_turf(H), H, RUIN_MAP_FISHING_CHANCE, "A corked bottle comes up with the catch. There is an old map rolled up inside!")
+
+/// Gives H, percent of the time, a new map at T, with text to say how it was found. Returns the map or null.
+/proc/ruin_map_found(turf/T, mob/living/human/H, percent, text)
+	if(!istype(H) || !T || !prob(percent))
 		return null
 	var/obj/item/sea_treasure_map/ruin/M = ruin_map_issue(T)
-	if(M)
-		to_chat(H, SPAN_GREEN_BOLD("Wedged in the broken rock is an oiled leather tube with an old map rolled up inside!"))
+	if(!M)
+		return null
+	if(storey_of(H))
+		M.loft_item_put_up(storey_of(H))
+	to_chat(H, SPAN_GREEN_BOLD(text))
 	return M
 
 // -- the stair ----------------------------------------------------------------
