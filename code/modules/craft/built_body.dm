@@ -692,6 +692,8 @@
 		craft_rigid_settle(carry)
 		carry = null
 		glide_keep(gliding ? everything : null)
+		if (!angle)
+			free_view_carried(old, dest) // free_view/carried.dm
 		// The water closes where she was.
 		for (var/turf/S in old)
 			if (dest_set[S] || sky)

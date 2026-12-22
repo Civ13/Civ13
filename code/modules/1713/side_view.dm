@@ -634,6 +634,7 @@
 	var/list/floors = list()
 	var/top = 0
 	var/obj/roof/roof = null
+	var/decked = FALSE // whether it is a ship's upper deck, which lies on that roof
 	for (var/atom/movable/A in T) // any storey
 		if (A.loc != T)
 			continue
@@ -644,6 +645,8 @@
 			var/obj/structure/loft/P = A
 			if (P.storey > 0 && storey >= 0)
 				top = max(top, P.storey)
+				if (istype(P, /obj/structure/loft/upper_deck))
+					decked = TRUE
 				if (P.blocks)
 					walls["[P.storey]"] = P
 				else
@@ -665,7 +668,7 @@
 	for (var/s in openings)
 		if (!walls[s])
 			walls[s] = wall_beside(T, text2num(s))
-	return list(walls, openings, floors, top, roof, ground)
+	return list(walls, openings, floors, top, decked ? null : roof, ground)
 
 /// Adds tile T to L with its ground at y. Returns the height up to which it hides the rows behind it.
 /datum/side_view/proc/draw_tile(list/L, turf/T, x, y, rise, base, row, covered, storey)
