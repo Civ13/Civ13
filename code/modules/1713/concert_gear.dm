@@ -259,7 +259,7 @@
 	var/rest_angle = 0
 	var/swing = 0
 	/// How far through its sweep and wash it starts, 0 to 1, so that lamps in a row don't move alike.
-	var/offset = 0
+	var/head_start = 0
 	/// The colours it fades through.
 	var/list/colours = null
 	/// Light it gives the room.
@@ -345,11 +345,11 @@
 
 /// Returns the angle from its rest that its sweep starts at.
 /obj/structure/concert/light/proc/start_angle()
-	return swing && (look == CONCERT_LOOK_SWEEP || look == CONCERT_LOOK_BOTH) ? sin(offset * 360) * swing : 0
+	return swing && (look == CONCERT_LOOK_SWEEP || look == CONCERT_LOOK_BOTH) ? sin(head_start * 360) * swing : 0
 
 /// Returns the place in the palette that its wash starts at.
 /obj/structure/concert/light/proc/first_colour()
-	return 1 + round(offset * length(palette())) % length(palette())
+	return 1 + round(head_start * length(palette())) % length(palette())
 
 /// Moves the lamp to where its look starts over eight beats, so that a new cue never jumps, then begins the look.
 /obj/structure/concert/light/proc/run_look()
@@ -369,7 +369,7 @@
 	if (swing && (look == CONCERT_LOOK_SWEEP || look == CONCERT_LOOK_BOTH))
 		// Out to one side, across to the other, back to where it began.
 		var/start = start_angle()
-		var/way = offset < 0.25 || offset >= 0.75 ? 1 : -1
+		var/way = head_start < 0.25 || head_start >= 0.75 ? 1 : -1
 		animate(beam, transform = turn(matrix(), rest_angle + swing * way), time = slow(8 * abs(way - start / swing)), easing = SINE_EASING, loop = -1, flags = ANIMATION_PARALLEL)
 		animate(transform = turn(matrix(), rest_angle - swing * way), time = slow(16), easing = SINE_EASING)
 		animate(transform = turn(matrix(), rest_angle + start), time = slow(8 * abs(way + start / swing)), easing = SINE_EASING)
@@ -524,12 +524,12 @@
 /obj/structure/concert/light_desk/attack_hand(mob/living/human/H)
 	if (!istype(H) || H.incapacitated())
 		return
-	var/choice = input(H, "What should the lights do?", name) as null|anything in list(CONCERT_LOOK_STILL, CONCERT_LOOK_SWEEP, CONCERT_LOOK_WASH, CONCERT_LOOK_BOTH, "Set the beat", "All on", "All off")
+	var/choice = player_input(H, "What should the lights do?", name, null, "anything", list(CONCERT_LOOK_STILL, CONCERT_LOOK_SWEEP, CONCERT_LOOK_WASH, CONCERT_LOOK_BOTH, "Set the beat", "All on", "All off"), TRUE)
 	if (!choice || H.incapacitated() || !Adjacent(H))
 		return
 	switch (choice)
 		if ("Set the beat")
-			var/pace = input(H, "Beats a minute, 60 to 200:", name, round(600 / beat)) as null|num
+			var/pace = player_input(H, "Beats a minute, 60 to 200:", name, round(600 / beat), "num", null, TRUE)
 			if (!pace || H.incapacitated() || !Adjacent(H))
 				return
 			cue(look, 600 / clamp(pace, 60, 200))

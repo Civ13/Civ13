@@ -235,8 +235,8 @@ def colours(*names):
     return "list(" + ", ".join(f'"{c}"' for c in names) + ")"
 
 
-def lamp(kind, offset, *names, **over):
-    return thing("=" + C + "light/" + kind, on=1, offset=offset, colours=colours(*names), **over)
+def lamp(kind, head_start, *names, **over):
+    return thing("=" + C + "light/" + kind, on=1, head_start=head_start, colours=colours(*names), **over)
 
 
 def rows(level, ytop, lines, floor, area, room=None):
@@ -288,7 +288,7 @@ def special(level, ch, c, y, finish=None):
         return out + [lamp("par", 0.35 if c < 16 else 0.85, SEA, INDIGO, VIOLET)]
     if ch == "!":
         turn = 0 if 7 <= c <= 24 else (-68 if c < 16 else 68)
-        return out + [thing("=" + C + "light/follow_spot", on=1, rest_angle=turn, swing=14, offset=round((c * 7 + y * 3) % 10 / 10, 1))]
+        return out + [thing("=" + C + "light/follow_spot", on=1, rest_angle=turn, swing=14, head_start=round((c * 7 + y * 3) % 10 / 10, 1))]
     if ch not in K:
         raise SystemExit(f"no legend for {ch!r}")
     return out + [thing(k) for k in K[ch]]
