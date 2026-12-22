@@ -3081,7 +3081,11 @@ class RegionHost(Host):
                 session = before.get('session', '')
                 if not gaia_host.HEX32.match(session or '') or not guards_empty_handover(before):
                     raise RuntimeError('the world no longer supports a safe handover')
-            self.renewed_natives, self.own_native = [], Path(group.get('rust_g') or '').name
+            self.renewed_natives = []
+            # Files the host supplies itself (rust_g, overlays): prepare_tree puts those in place.
+            self.own_natives = {os.path.normcase(item.name) for source in (group.get('overlay'), region.get('overlay'))
+                                if source and Path(source).is_dir() for item in Path(source).iterdir()}
+            self.own_natives.add(os.path.normcase(Path(group.get('rust_g') or '').name))
             try:
                 self.handover_work(operation, group, region, revision, port, spare_port, token, before, session, automatic)
             except BaseException:
@@ -3098,10 +3102,13 @@ class RegionHost(Host):
         git = self.config['git']
         code, out = self.platform.run([git, 'diff', '--name-only', '--diff-filter=MD', revision, '--', ':(glob)' + pattern],
                                       cwd=self.repo, timeout=120)
-        for name in out.split('\n') if code == 0 else ():
+        if code != 0:
+            self.record(library_warning='could not compare %s: %s' % (pattern, out.strip()[-250:]))
+            return
+        for name in out.split('\n'):
             name = name.strip()
-            if not name or Path(name).name != name or name == self.own_native:
-                continue  # own_native: the group's own rust_g, which prepare_tree puts in place
+            if not name or Path(name).name != name or os.path.normcase(name) in self.own_natives:
+                continue
             target, aside = self.repo / name, self.repo / ('%s.old-%s' % (name, operation))
             try:
                 if target.exists():
@@ -3122,7 +3129,9 @@ class RegionHost(Host):
         for target, aside in renewed:
             try:
                 if aside.exists():
-                    gaia_host.replace_file(aside, target)
+                    if target.exists():  # a standby that did not end may hold it: rename, never overwrite
+                        os.rename(target, aside.with_name(aside.name + '-new'))
+                    os.rename(aside, target)
             except OSError as error:
                 self.record(library_warning='%s was not put back: %s' % (target.name, str(error)[:250]))
 

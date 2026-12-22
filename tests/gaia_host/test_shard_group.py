@@ -4140,7 +4140,27 @@ class HandoverTests(unittest.TestCase):
         host.work('handover', host.request('handover')['operation'])
         self.assertEqual(host.read_state()['phase'], 'failed', host.read_state())
         self.assertEqual([(repo / name).read_bytes() for name in names], [b'old', b'old'])
-        self.assertEqual(list(repo.glob('*.old-*')), [])
+        self.assertEqual([p.name for p in repo.glob('*.old-*') if p.read_bytes() == b'old'], [], 'no original is left aside')
+
+    def test_a_library_the_host_supplies_is_left_alone(self):
+        group, host = self.staged()
+        repo, _names = self.native_files(host)
+        overlay = self.base / 'own files'
+        overlay.mkdir()
+        (overlay / 'savestream.dll').write_bytes(b'old')
+        region = dict(group['regions'][0], overlay=str(overlay))
+        changed = dict(group, regions=[region] + group['regions'][1:])
+        with mock.patch.object(shard_group, 'load_group', return_value=changed):
+            host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(self.seen['standby_load'], [b'old', b'new'])
+
+    def test_a_failed_comparison_is_recorded_and_the_handover_goes_on(self):
+        _group, host = self.staged()
+        run = self.machine.run
+        self.machine.run = lambda argv, **more: (128, 'bad object') if argv[1] == 'diff' else run(argv, **more)
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
+        self.assertIn('bad object', host.read_state()['library_warning'])
 
     def test_a_library_git_cannot_write_does_not_stop_the_handover(self):
         _group, host = self.staged()
