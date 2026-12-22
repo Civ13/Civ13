@@ -12,9 +12,9 @@
 		"floss", "running man", "shuffle", "moonwalk", "arm wave", "hype", "raise the roof", "sprinkler", "lasso", "scythe",
 		"hand jive", "tomb walk", "heel tap", "snap", "shimmy", "hip roll", "chicken", "hornpipe", "highland", "flamenco",
 		"polka", "leap", "march", "swagger", "zombie", "puppet", "air guitar", "air drums", "conductor", "cheer",
-		"kick step", "high kick", "stomp", "swim", "hitchhike", "salute snap", "bow", "money rain",
+		"kick step", "high kick", "stomp", "swim", "hitchhike", "salute snap", "bow", "money rain", "conga",
 		// On the floor and in the air.
-		"backflip", "cartwheel", "worm", "windmill", "headspin", "handstand", "six step", "spin kick", "star jump", "superman",
+		"backflip", "cartwheel", "worm", "windmill", "headspin", "handstand", "six step", "spin kick", "star jump", "superman", "splits",
 		// Sitting, riding, rowing, carrying.
 		"seat bop", "seat wave", "saddle bop", "row", "carry bop",
 		// Two people.
@@ -102,6 +102,22 @@
 				. += list(list(1.5, "line", 0, dance_pose(ra = 34, re = -85, la = 34, le = -85, rl = 14, ll = 4, hip = 3, lean = -3, head = 5)))
 			// Turns round to where it began.
 			. += list(list(0.001, "line", way, list()))
+		if ("conga")
+			// One, two, three, kick: a tile every four beats, straight on the way the dancer faces.
+			var/side = R.facing & (EAST | WEST)
+			var/list/kick = side ? dance_pose(ra = 60, re = 50, la = 60, le = 50, rl = 62, rk = -4, ll = 4, lk = -10, lean = -4) : dance_pose(ra = 44, re = -70, la = 44, le = -70, rl = 58, rk = -4, ll = 2, lk = -8, hip = -3, lean = 5)
+			var/list/walk = dance_strut(R.facing, "stride on")
+			// The hands ride on the hips of whoever is in front.
+			for (var/list/move in walk)
+				var/list/P = move[4]
+				for (var/s in list("r", "l"))
+					P["[s]_arm"] = side ? 60 : 44
+					P["[s]_elbow"] = side ? 50 : -70
+			. += dance_sides(walk + list(list(0.6, "out", 0, walk[1][4]), list(0.4, "ease", 0, walk[2][4]), list(0.4, "out", 0, kick), list(0.6, "ease", 0, walk[2][4])))
+			// The second half walks the same way, not back.
+			for (var/list/move in .)
+				if (move[3])
+					move[3] = R.facing
 		if ("spin north", "spin east", "spin south", "spin west")
 			var/list/ways = list(SOUTH, WEST, NORTH, EAST)
 			var/last = ways.Find(list("spin north" = NORTH, "spin east" = EAST, "spin south" = SOUTH, "spin west" = WEST)[dance])
@@ -350,6 +366,13 @@
 			for (var/i = 0 to 7)
 				var/a = i % 2
 				. += list(list(0.5, "ease", ways[i % 4 + 1], dance_pose(ra = -50, re = -10, la = 80, le = 20, rl = a ? 84 : 58, rk = a ? -8 : -100, ll = a ? 58 : 84, lk = a ? -100 : -8, lean = (i % 4 == 3 ? 1 : -1) * 22, nod = 0)))
+		if ("splits")
+			var/list/dip = dance_pose(ra = 40, re = 20, la = 40, le = 20, rl = 24, rk = -44, ll = 24, lk = -44, nod = 1)
+			var/list/down = dance_pose(ra = 88, re = 6, la = 88, le = 6, rl = 84, ll = 84, flare = 1)
+			var/list/up = dance_pose(ra = 150, re = 10, la = 150, le = 10, rl = 12, ll = 12, hop = 4)
+			. += list(list(0.5, "ease", SOUTH, dip), list(0.5, "in", 0, down, "dust"), list(1, "line", 0, down))
+			. += list(list(0.5, "out", 0, dance_pose(ra = 150, re = 10, la = 150, le = 10, rl = 84, ll = 84, flare = 1)), list(0.5, "line", 0, down))
+			. += list(list(0.6, "out", 0, up), list(0.4, "in", 0, dip))
 		if ("spin kick")
 			. += list(list(1, "ease", SOUTH, dance_pose(ra = 40, re = -100, la = 40, le = -100, rl = 22, rk = -40, ll = 22, lk = -40)))
 			for (var/way in list(WEST, NORTH, EAST))
@@ -445,7 +468,7 @@
 			. += list(list(0.5, "ease", way, dance_pose(ra = 38, re = -85, la = 38, le = -85, rl = 8, ll = 8, hip = f * 2, x = dx, y = dy)), list(0.5, "ease", 0, dance_pose(ra = 38, re = -85, la = 38, le = -85, rl = 8, rk = -10, ll = 8, lk = -10, hip = f * -3, x = dx + f * 2, y = dy)), list(1, "ease", 0, wind))
 
 // Small touches a step can set off, all from pictures the game already has.
-/// Plays a dance step's extra: "tick", "dust", "money", "stride" to walk on, or "stride back" to where the dance began.
+/// Plays a dance step's extra: "tick", "dust", "money", "stride" to walk on, "stride back" to where the dance began, or "stride on" in a line of people.
 /obj/effect/dance_rig/proc/dance_cue(cue)
 	switch (cue)
 		if ("stride")
@@ -456,6 +479,8 @@
 			if (strut_out > 0)
 				strut_out--
 				stride(2 * beat)
+		if ("stride on")
+			stride_in_line(2 * beat)
 		if ("tick")
 			dance_puff("<span style='font-size:9px;color:#7dff7a;-dm-text-outline:1px #103010'><b>&#10003;</b></span>", 8, 22, 0, 6, 8)
 		if ("dust")
@@ -522,6 +547,17 @@
 		owner.human_tile_step_slide((owner.x - from.x) * 32, (owner.y - from.y) * 32, time)
 	striding = FALSE
 	return TRUE
+
+/// Walks one tile on once whoever is ahead has gone; a line of people sets off front first.
+/obj/effect/dance_rig/proc/stride_in_line(time)
+	set waitfor = FALSE
+	var/me = run
+	for (var/end = world.time + time * 0.5, world.time < end, sleep(world.tick_lag))
+		if (run != me || !owner)
+			return
+		if (!(locate(/mob/living) in get_step(owner, facing)))
+			stride(time)
+			return
 
 /// Deletes a finished speck.
 /proc/dance_drop(obj/effect/dance_piece/P, delay)

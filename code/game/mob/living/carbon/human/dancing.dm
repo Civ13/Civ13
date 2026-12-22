@@ -343,9 +343,11 @@ var/global/list/dance_hold_cache = null
 	if (!owner)
 		return
 	var/away = mode == LIMBS_DANCE && !crew && (dance in dance_free_hands())
-	for (var/s in list("r", "l"))
-		var/obj/effect/dance_piece/P = pieces["[s]_held"]
-		P.alpha = away ? 0 : 255
+	// A freeze holds the dance before it as it was, hands and all.
+	if (mode != LIMBS_DANCE || dance != "freeze")
+		for (var/s in list("r", "l"))
+			var/obj/effect/dance_piece/P = pieces["[s]_held"]
+			P.alpha = away ? 0 : 255
 	var/side = facing & (EAST | WEST)
 	var/mirror = (facing == NORTH || facing == WEST) ? -1 : 1
 	for (var/s in list("r", "l"))
