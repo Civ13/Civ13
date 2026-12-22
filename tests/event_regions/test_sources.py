@@ -82,7 +82,7 @@ class EventRegionSeams(unittest.TestCase):
         self.assertIn('"BATTLE", "EVENT"', SHARD)
         self.assertIn('if("EVENT") return "event"', SHARD)
         self.assertIn('peer["kind"] != "EVENT"', SHARD)
-        self.assertIn('.["event_away"] = length(event_stashes())', SHARD)
+        self.assertIn('answer["event_away"] = length(event_stashes())', SHARD)
         self.assertIn('list("BARRACKS", "BATTLE", "EVENT"', HOME)
         self.assertRegex(TRAVEL, r'if\(peer && peer\["kind"\] == "EVENT"\)\s*\n\s*return "The trail is overgrown')
         self.assertIn("'BARRACKS', 'BATTLE', 'EVENT'", HOST)

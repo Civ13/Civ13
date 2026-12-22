@@ -23,13 +23,15 @@ def proc(source, name):
 
 
 GROUP = read('code/modules/persistence/shard_group.dm')
+# The shared core keeps, polls and wakes the peers; shard_group.dm holds Civ13's own part.
+CORE = read('core/core/modules/regions/region_directory.dm')
 TRAVEL = read('code/modules/persistence/region_travel.dm')
 GATE = '/obj/structure/region_gate'
 
 
 class RegionWakeTests(unittest.TestCase):
     def test_sleeping_peers_are_never_polled_directly(self):
-        body = proc(GROUP, '/datum/shard_group/proc/poll_once')
+        body = proc(CORE, '/datum/region_directory/proc/poll_once')
         self.assertLess(body.index('doorman_states()'), body.index('poll_peer(id)'))
         self.assertIn('entry["state"] != "awake"', body)
         self.assertIn('record_sleeping(id, entry, world.time)\n\t\t\tcontinue', body)
@@ -37,12 +39,12 @@ class RegionWakeTests(unittest.TestCase):
     def test_awake_peers_on_this_host_are_read_from_the_doorman(self):
         # world.Export blocks the asking world for the round trip even inside
         # spawn(); the doorman already asks every hosted world every 30 s.
-        body = proc(GROUP, '/datum/shard_group/proc/poll_once')
+        body = proc(CORE, '/datum/region_directory/proc/poll_once')
         self.assertIn('record(id, entry["region"], world.time)\n\t\t\tcontinue', body)
         self.assertLess(body.index('record(id, entry["region"]'), body.index('poll_peer(id)\n'))
-        self.assertIn('entry["cached_age"] <= SHARD_DOORMAN_FRESH_SECONDS', body)
-        record = proc(GROUP, '/datum/shard_group/proc/record')
-        self.assertIn('if(islist(answer))', record)
+        self.assertIn('entry["cached_age"] <= REGION_DOORMAN_FRESH_SECONDS', body)
+        record = proc(CORE, '/datum/region_directory/proc/record')
+        self.assertIn('if (islist(answer))', record)
         door = read('scripts/gaia-host/doorman.py')
         self.assertIn("self.platform.region_topic(instance.port)", door)
         self.assertIn("entry['region'] = dict(instance.region)", door)
@@ -51,28 +53,29 @@ class RegionWakeTests(unittest.TestCase):
         # world/Topic limits callers that aren't on loopback; the once-a-minute poll
         # through the public host once got the rail yard shut out of Gaia for the
         # round (2026-11-05).
-        body = proc(GROUP, '/datum/shard_group/proc/poll_peer')
+        body = proc(CORE, '/datum/region_directory/proc/poll_peer')
         destination = body.index('var/polled_address = peer_address(peer)')
-        ask = body.index('byond://[polled_address]?shard_region=1')
+        ask = body.index('poll.ask(poll_url(polled_address))')
+        self.assertIn('byond://[address]?shard_region=1&format=json', proc(CORE, '/datum/region_directory/proc/poll_url'))
         self.assertLess(destination, ask)
         self.assertLess(ask, body.index('sleep(1)'))
         self.assertNotIn('byond://[peer["address"]]', body)
-        helper = proc(GROUP, '/datum/shard_group/proc/peer_address')
-        self.assertIn('"127.0.0.1:[shard_address_port(target)]"', helper)
+        helper = proc(CORE, '/datum/region_directory/proc/peer_address')
+        self.assertIn('"127.0.0.1:[region_address_port(target)]"', helper)
         self.assertIn('copytext(address, 1, findlasttext(address, ":"))', helper)
         self.assertIn('var/topic_filtering_whitelist = list("127.0.0.1")', read('code/datums/configuration.dm'))
 
     def test_regions_follow_the_mainland_epoch_forward_only(self):
         # A fresh region started at the 1943 persistence floor while Gaia was
         # in 2013 (2026-11-05); every region keeps the mainland's epoch.
-        self.assertIn('.["ordinal_age"] = map.ordinal_age', proc(GROUP, '/datum/shard_group/proc/describe'))
-        record = proc(GROUP, '/datum/shard_group/proc/record')
+        self.assertIn('answer["ordinal_age"] = map.ordinal_age', proc(GROUP, '/datum/shard_group/describe_game'))
+        record = proc(GROUP, '/datum/shard_group/record_game')
         self.assertIn('if(id == mainland)\n\t\tfollow_mainland_epoch(reply["ordinal_age"])', record)
         follow = proc(GROUP, '/datum/shard_group/proc/follow_mainland_epoch')
         self.assertIn('region == mainland', follow)
         self.assertIn('ordinal <= map.ordinal_age', follow)
         self.assertIn('map.set_epoch(ordinal)', follow)
-        configure = proc(GROUP, '/datum/shard_group/proc/configure')
+        configure = proc(CORE, '/datum/region_directory/proc/configure')
         self.assertIn('mainland = first["id"]', configure)
         self.assertIn('settings["mainland"] in found', configure)
         epochs = read('code/modules/persistence/functions.dm')
@@ -80,22 +83,22 @@ class RegionWakeTests(unittest.TestCase):
         self.assertIn('map.set_epoch(epoch_names.Find(customage) - 1)', read('code/modules/admin/admin.dm'))
 
     def test_doorman_states_name_cold_worlds(self):
-        body = proc(GROUP, '/datum/shard_group/proc/record_sleeping')
+        body = proc(CORE, '/datum/region_directory/proc/record_sleeping')
         self.assertIn('entry["cold"] ? "COLD" : "ASLEEP"', body)
         self.assertIn('"WAKING"', body)
 
     def test_a_stopped_world_is_not_shown_as_asleep_or_unreachable(self):
-        body = proc(GROUP, '/datum/shard_group/proc/record_sleeping')
-        self.assertIn('if("stopped")', body)
+        body = proc(CORE, '/datum/region_directory/proc/record_sleeping')
+        self.assertIn('if ("stopped")', body)
         self.assertIn('peer["state"] = "STOPPED"', body)
         text = proc(GROUP, '/proc/shard_state_text')
         self.assertIn('if("STOPPED") return "stopped"', text)
         self.assertIn('if("COLD") return "asleep, slow to wake"', text)
 
     def test_a_silent_doorman_is_logged_once(self):
-        body = proc(GROUP, '/datum/shard_group/proc/poll_once')
+        body = proc(CORE, '/datum/region_directory/proc/poll_once')
         self.assertIn('(hosted ? !doorman_answering : doorman_answering)', body)
-        self.assertLess(body.index('doorman_answering = !!hosted'), body.index('for(var/id in order.Copy())'))
+        self.assertLess(body.index('doorman_answering = !!hosted'), body.index('for (var/id in order.Copy())'))
 
     def test_the_regions_panel_is_a_whole_page(self):
         # A bare HTML fragment sent with browse() showed as raw text in the
@@ -118,10 +121,10 @@ class RegionWakeTests(unittest.TestCase):
         panel = proc(GROUP, '/datum/shard_group/proc/panel_html')
         self.assertIn("byond://?region_refresh=1", panel)
         self.assertIn('Checked [round((world.time - last_poll) / 10)] seconds ago.', panel)
-        refresh = proc(GROUP, '/datum/shard_group/proc/refresh_now')
-        self.assertIn('world.time - last_poll < SHARD_REFRESH_FLOOR', refresh)
-        self.assertLess(refresh.index('SHARD_REFRESH_FLOOR'), refresh.index('poll_once()'))
-        self.assertIn('last_poll = world.time', proc(GROUP, '/datum/shard_group/proc/poll_once'))
+        refresh = proc(CORE, '/datum/region_directory/proc/refresh_now')
+        self.assertIn('world.time - last_poll < REGION_REFRESH_FLOOR', refresh)
+        self.assertLess(refresh.index('REGION_REFRESH_FLOOR'), refresh.index('poll_once()'))
+        self.assertIn('last_poll = world.time', proc(CORE, '/datum/region_directory/proc/poll_once'))
         relay = read('code/modules/persistence/region_relay.dm')
         topic = relay[relay.index('if(href_list["region_refresh"])'):]
         self.assertLess(topic.index('next_region_refresh = world.time'), topic.index('shard_group.refresh_now()'))
@@ -167,8 +170,8 @@ class RegionWakeTests(unittest.TestCase):
         self.assertLess(send.index('if(id == gate)'), send.index('if(!public && !host_direct)'))
 
     def test_the_doorman_address_is_validated(self):
-        body = proc(GROUP, '/datum/shard_group/proc/configure')
-        self.assertIn('shard_address_valid(settings["doorman"])', body)
+        body = proc(CORE, '/datum/region_directory/proc/configure')
+        self.assertIn('region_address_valid(settings["doorman"])', body)
 
     def test_a_trail_to_a_sleeping_region_stays_open(self):
         body = proc(TRAVEL, GATE + '/proc/closed_reason')
@@ -183,33 +186,32 @@ class RegionWakeTests(unittest.TestCase):
         stopped = body.index('shard_group.peer_closed(destination)')
         self.assertLess(stopped, body.index('Nobody seems to be coming back'))
         self.assertIn('is closed for now: its land is not running', body)
-        # wake_peer reports through the gateway panel; wake_peer_answer does the asking.
-        self.assertIn('wake_peer_answer(id, notify)', proc(GROUP, '/datum/shard_group/proc/wake_peer'))
-        wake = proc(GROUP, '/datum/shard_group/proc/wake_peer_answer')
+        wake = proc(CORE, '/datum/region_directory/proc/wake_peer')
         self.assertIn('ask_wake(id)', wake)
-        ask = proc(GROUP, '/datum/shard_group/proc/ask_wake')
-        stopped = ask.index('if(peer_closed(id))')
+        ask = proc(CORE, '/datum/region_directory/proc/ask_wake')
+        stopped = ask.index('if (peer_closed(id))')
         refused = ask.index('"result" = "refused"', stopped)
         self.assertLess(stopped, refused)
-        self.assertLess(refused, ask.index('if(!peer_wakeable(id))'))
+        self.assertLess(refused, ask.index('if (!peer_wakeable(id))'))
         self.assertLess(refused, ask.index('ask_doorman('))
         # A stopped land is wakeable only when the doorman says it may be started.
-        self.assertIn('peer["state"] == "STOPPED" && peer["startable"]', proc(GROUP, '/datum/shard_group/proc/peer_wakeable'))
+        self.assertIn('peer["state"] == "STOPPED" && peer["startable"]', proc(CORE, '/datum/region_directory/proc/peer_wakeable'))
         self.assertIn('&start=1', ask)
-        closed = proc(GROUP, '/datum/shard_group/proc/peer_closed')
+        closed = proc(CORE, '/datum/region_directory/proc/peer_closed')
         self.assertIn('peer["state"] == "STOPPED" && !peer_wakeable(id)', closed)
-        sleeping = proc(GROUP, '/datum/shard_group/proc/record_sleeping')
+        sleeping = proc(CORE, '/datum/region_directory/proc/record_sleeping')
         self.assertIn('peer["startable"] = entry["startable"] ? TRUE : FALSE', sleeping)
 
     def test_travellers_hear_a_land_is_being_prepared(self):
-        notice = proc(GROUP, '/datum/shard_group/proc/wake_notice')
-        self.assertIn('is not ready yet: it is [peer_wait_state(id)] for you.', notice)
-        ask = proc(GROUP, '/datum/shard_group/proc/ask_wake')
+        notice = proc(CORE, '/datum/region_directory/proc/wake_notice')
+        self.assertIn('is [wait_state(id)].', notice)
+        self.assertIn('return "[..()] ', proc(GROUP, '/datum/shard_group/wake_notice'))
+        ask = proc(CORE, '/datum/region_directory/proc/ask_wake')
         self.assertIn('peer["preparing"] = reply["preparing"] ? TRUE : FALSE', ask)
         self.assertLess(ask.index('peer["preparing"] = reply'), ask.index('"result" = "accepted"'))
         # A start that failed reads stopped again, so travellers stop waiting.
-        self.assertIn('peer_start_ended(id)', proc(GROUP, '/datum/shard_group/proc/await_peer'))
-        self.assertIn('could not be made ready', proc(GROUP, '/datum/shard_group/proc/wake_peer_answer'))
+        self.assertIn('entry["state"] == "stopped"', proc(CORE, '/datum/region_directory/proc/await_peer'))
+        self.assertIn('could not be made ready', proc(CORE, '/datum/region_directory/proc/wake_peer'))
 
     def test_admins_hear_when_a_stopped_land_turns_travellers_back(self):
         travel = proc(TRAVEL, GATE + '/proc/travel')
@@ -240,45 +242,43 @@ class RegionWakeTests(unittest.TestCase):
         self.assertLess(recheck, body.index('begin_escrow'))
 
     def test_waking_is_bounded(self):
-        ask = proc(GROUP, '/datum/shard_group/proc/ask_wake')
-        wake = proc(GROUP, '/datum/shard_group/proc/wake_peer_answer')
-        await_peer = proc(GROUP, '/datum/shard_group/proc/await_peer')
-        self.assertIn('var/eta_cap = peer["preparing"] ? 1800 : 900', ask)
-        self.assertIn('Clamp(reply["eta"], 0, eta_cap)', ask)
+        ask = proc(CORE, '/datum/region_directory/proc/ask_wake')
+        wake = proc(CORE, '/datum/region_directory/proc/wake_peer')
+        await_peer = proc(CORE, '/datum/region_directory/proc/await_peer')
+        self.assertIn('clamp(reply["eta"], 0, peer["preparing"] ? 1800 : 900)', ask)
         self.assertIn('var/list/asked = ask_wake(id)', wake)
         self.assertIn('var/eta = asked["eta"]', wake)
-        self.assertIn('await_peer(id, world.time + (eta + 60) * 10, null, notify, eta, started)', wake)
+        self.assertIn('await_peer(id, world.time + (eta + 60) * 10, notify, eta, still_wanted)', wake)
         # Waiting players hear the land's state and time left, and that it is ready.
-        self.assertLess(wake.index('await_peer('), wake.index('ready_notice(id, notify, world.time - started)'))
-        self.assertIn('wait_status(id, eta, started)', await_peer)
-        status = proc(GROUP, '/datum/shard_group/proc/peer_wait_state')
+        self.assertLess(wake.index('await_peer('), wake.index('wake_told(notify, id, "ready"'))
+        self.assertIn('wake_told(notify, id, "waking", line)', await_peer)
+        status = proc(CORE, '/datum/region_directory/proc/wait_state')
         for words in ('being built', 'starting up', 'waking from a deep sleep', 'waking up'):
             self.assertIn(words, status)
-        self.assertIn('while(world.time < deadline)', await_peer)
+        self.assertIn('while (world.time < deadline)', await_peer)
 
     def test_a_direct_poll_that_never_returns_does_not_hold_the_poll_loop(self):
         # 2026-11-22: one missed doorman answer sent the gateway's poll loop to
         # world.Export a frozen world, which never answers; the loop hung for
         # ten hours and a player bound for North America was turned away.
-        body = proc(GROUP, '/datum/shard_group/proc/poll_peer')
+        body = proc(CORE, '/datum/region_directory/proc/poll_peer')
         self.assertIn('poll.ask(', body)
-        self.assertIn('world.time + SHARD_POLL_TIMEOUT', body)
-        self.assertIn('if(waiting && !waiting.done)\n\t\treturn FALSE', body)
-        self.assertLess(body.index('if(!poll.done)'), body.index('record(id, poll.answer'))
-        timed_out = body[body.index('if(!poll.done)'):body.index('LAZYREMOVE(polls_waiting, id)')]
+        self.assertIn('world.time + REGION_POLL_TIMEOUT', body)
+        self.assertIn('if (waiting && !waiting.done)\n\t\treturn FALSE', body)
+        self.assertLess(body.index('if (!poll.done)'), body.index('record(id, poll.answer'))
+        timed_out = body[body.index('if (!poll.done)'):body.index('polls_waiting -= id')]
         self.assertNotIn('record(', timed_out)
-        ask = proc(GROUP, '/datum/shard_peer_poll/proc/ask')
+        ask = proc(CORE, '/datum/region_peer_poll/proc/ask')
         self.assertIn('set waitfor = FALSE', ask)
         self.assertIn('world.Export(target)', ask)
-        self.assertIn('#undef SHARD_POLL_TIMEOUT', GROUP)
 
     def test_a_player_sent_to_a_land_asks_the_doorman_first(self):
         relay = read('code/modules/persistence/region_relay.dm')
         send = relay[relay.index('/datum/shard_group/proc/send_player('):relay.index('/datum/shard_group/proc/send_player_soon')]
         self.assertIn('if(!peer_wakeable(id))\n\t\t\trefresh_peer(id)', send)
         self.assertLess(send.index('refresh_peer(id)'), send.index('wake_peer(id, C.mob)'))
-        body = proc(GROUP, '/datum/shard_group/proc/refresh_peer')
-        self.assertLess(body.index('doorman_states()'), body.index('poll_peer(id)'))
+        body = proc(CORE, '/datum/region_directory/proc/refresh_peer')
+        self.assertLess(body.index('doorman_entry(peer)'), body.index('poll_peer(id)'))
         self.assertIn('record_sleeping(id, entry, world.time)\n\t\treturn FALSE', body)
 
     def test_an_unstaged_land_is_not_shown_as_unexplored(self):
@@ -308,7 +308,7 @@ class RegionWakeTests(unittest.TestCase):
         loop = proc(gateway, '/proc/region_gateway_status_loop')
         self.assertIn('region_gateway_tell_relay()', loop)
         tell = proc(gateway, '/proc/region_gateway_tell_relay')
-        self.assertIn('ask_relay("gate=1&port=[shard_address_port(shard_group.address)]")', tell)
+        self.assertIn('ask_relay("gate=1&port=[region_address_port(shard_group.address)]")', tell)
 
 
 if __name__ == '__main__':

@@ -33,7 +33,7 @@ class FactionAwayTravelSource(unittest.TestCase):
             self.assertIn(shared, haulage)
         for shortcut in ('forceMove(', 'escrow_depart(', 'begin_escrow(', 'ground_edge_cross('):
             self.assertNotIn(shortcut, haulage)
-        self.assertIn('.["away_truck"] = TRUE', read('code/modules/persistence/shard_group.dm'))
+        self.assertIn('answer["away_truck"] = TRUE', read('code/modules/persistence/shard_group.dm'))
 
     def test_the_trip_is_saved_and_travels(self):
         self.assertIn('/mob/living/human/var/list/away_errand', self.travel)  # saved: not tmp
@@ -42,7 +42,7 @@ class FactionAwayTravelSource(unittest.TestCase):
         self.assertIn('H.away_errand = P["away_errand"]', record)
 
     def test_other_lands_are_told_and_the_host_keeps_them_awake(self):
-        self.assertIn('.["away_travel"] = TRUE', read('code/modules/persistence/shard_group.dm'))
+        self.assertIn('answer["away_travel"] = TRUE', read('code/modules/persistence/shard_group.dm'))
         self.assertIn('"away_travellers" = away_travellers()', read('code/modules/persistence/nomads_lifecycle.dm'))
         self.assertIn("world.get('away_travellers')", read('scripts/gaia-host/gaia_host.py'))
 

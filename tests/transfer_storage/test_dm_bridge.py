@@ -34,6 +34,8 @@ FUNCTIONS = read('code/modules/persistence/functions.dm')
 BRIDGE = read('code/modules/persistence/transfer_bridge.dm')
 POST = read('code/modules/persistence/transfer_trade_post.dm')
 DME = read('civ13.dme')
+# The shared core keeps and polls the group's peers.
+DIRECTORY = 'core/core/modules/regions/region_directory.dm'
 
 
 class SaveOrdering(unittest.TestCase):
@@ -94,12 +96,14 @@ class BirthChartTravel(unittest.TestCase):
 
     def test_only_the_actual_current_receiving_world_admits_birth_records(self):
         group = read('code/modules/persistence/shard_group.dm')
-        describe = proc(group, '/datum/shard_group/proc/describe')
-        self.assertIn('.["birth_chart_records"] = TRUE', describe)
+        describe = proc(group, '/datum/shard_group/describe_game')
+        self.assertIn('answer["birth_chart_records"] = TRUE', describe)
         self.assertNotIn('config.birth_chart_records', describe)
-        record = proc(group, '/datum/shard_group/proc/record')
-        self.assertLess(record.index('if(reply["group"] != group || reply["region"] != id)'),
-                        record.index('peer["birth_chart_records"] ='))
+        # The core reads a peer's fields only once it answered as itself.
+        record = proc(read(DIRECTORY), '/datum/region_directory/proc/record')
+        self.assertLess(record.index('if (reply["group"] != group || reply["region"] != id)'),
+                        record.index('record_game(id, peer, reply)'))
+        self.assertIn('peer["birth_chart_records"] =', proc(group, '/datum/shard_group/record_game'))
         admitted = proc(group, '/datum/shard_group/proc/peer_accepts_birth_chart_records')
         self.assertLess(admitted.index('if(!poll_peer(id))\n\t\treturn FALSE'),
                         admitted.index('peer["birth_chart_records"] == TRUE'))
@@ -110,20 +114,19 @@ class BirthChartTravel(unittest.TestCase):
             Path(ROOT) / 'tests/save_movement/source_adapter.py')
         adapter = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(adapter)
-        group = read('code/modules/persistence/shard_group.dm')
-        reload = proc(group, '/datum/shard_group/proc/reload_directory')
-        self.assertLess(reload.index('directory_generation++'),
+        group = read(DIRECTORY)
+        reload = proc(group, '/datum/region_directory/proc/reload')
+        self.assertLess(reload.index('generation++'),
                         reload.index('address = entry["address"]'))
         source = group.replace('polls_waiting ? polls_waiting[id] : null',
                                'polls_waiting.get(id)')
-        source = source.replace(
-            '"byond://[polled_address]?shard_region=1&format=json"',
-            'direct_url(polled_address)').replace(
-            '"byond://[peer_address(peer)]?shard_region=1&format=json"',
-            'direct_url(peer_address(peer))')
+        source = source.replace('peers ? peers[id] : null', 'peers.get(id)').replace(
+            'polls_waiting -= id', 'polls_waiting.pop(id)').replace(
+            '\tif (!polls_waiting)\n\t\tpolls_waiting = list()\n', '').replace(
+            'core_hooks().log_core(', 'log_core(')
         # Replace only the scheduler wait with a deterministic simulated yield.
         # The admission and publication logic is projected from poll_peer().
-        wait = '\twhile(!poll.done && world.time < deadline)\n\t\tsleep(1)'
+        wait = '\twhile (!poll.done && world.time < deadline)\n\t\tsleep(1)'
         self.assertEqual(source.count(wait), 1)
         source = source.replace(wait, '\tschedule_reply(poll, deadline)')
 
@@ -145,7 +148,7 @@ class BirthChartTravel(unittest.TestCase):
                     if change == 'address':
                         entry['address'] = 'new:1000'
                     if change == 'generation':
-                        env['directory_generation'] += 2  # moved away and back
+                        env['generation'] += 2  # moved away and back
                     if change == 'entry':
                         env['peers']['land'] = Entry(entry)
                     if change == 'newer poll':
@@ -153,15 +156,13 @@ class BirthChartTravel(unittest.TestCase):
                     pending.done = True
 
                 env = dict(peers={'land': entry}, world=SimpleNamespace(time=1),
-                    directory_generation=0, polls_waiting=waiting,
+                    generation=0, polls_waiting=waiting,
                     peer_address=lambda peer: peer['address'] if peer else None,
-                    direct_url=lambda endpoint: 'byond://' + endpoint,
-                    new_operation=lambda: poll, SHARD_POLL_TIMEOUT=10,
-                    LAZYSET=lambda mapping, k, v: mapping.__setitem__(k, v),
-                    LAZYREMOVE=lambda mapping, k: mapping.pop(k, None),
-                    log_game=lambda message: None, schedule_reply=schedule_reply,
+                    poll_url=lambda endpoint: 'byond://' + endpoint,
+                    new_operation=lambda: poll, REGION_POLL_TIMEOUT=10,
+                    log_core=lambda message: None, schedule_reply=schedule_reply,
                     record=lambda *args: recorded.append(args) or True)
-                actual = adapter.project(source, '/datum/shard_group/proc/poll_peer',
+                actual = adapter.project(source, '/datum/region_directory/proc/poll_peer',
                                          'id', env)('land')
                 self.assertEqual(asked, ['byond://old:1000'])
                 self.assertEqual(actual, change == 'none')
@@ -176,12 +177,10 @@ class BirthChartTravel(unittest.TestCase):
         self.assertNotIn('shard_immunization_records', travel)
         self.assertIn('P["v"] in list(1, 2, 3)', travel)
         group = read('code/modules/persistence/shard_group.dm')
-        describe = proc(group, '/datum/shard_group/proc/describe')
-        self.assertIn('.["immunization_records"] = TRUE', describe)
+        describe = proc(group, '/datum/shard_group/describe_game')
+        self.assertIn('answer["immunization_records"] = TRUE', describe)
         self.assertNotIn('config.shard_immunization_records', describe)
-        record = proc(group, '/datum/shard_group/proc/record')
-        self.assertLess(record.index('if(reply["group"] != group || reply["region"] != id)'),
-                        record.index('peer["immunization_records"] ='))
+        self.assertIn('peer["immunization_records"] =', proc(group, '/datum/shard_group/record_game'))
         admitted = proc(group, '/datum/shard_group/proc/peer_accepts_immunization_records')
         self.assertLess(admitted.index('if(!poll_peer(id))'),
                         admitted.index('peer["immunization_records"] == TRUE'))

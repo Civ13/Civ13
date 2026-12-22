@@ -348,10 +348,10 @@ class GatewayTests(unittest.TestCase):
         self.group['regions'] = regions
         with self.assertRaisesRegex(ValueError, '1 to 32 regions'):
             self.write_group()
-        # The worlds (shard_group.dm) and the launcher (LocalHosting.MaxRegions) take as many.
+        # The worlds (the shared core's region directory) and the launcher (LocalHosting.MaxRegions) take as many.
         root = Path(__file__).resolve().parents[2]
-        self.assertIn('#define SHARD_MAX_REGIONS %d' % shard_group.MAX_REGIONS,
-                      (root / 'code/modules/persistence/shard_group.dm').read_text(encoding='utf-8'))
+        self.assertIn('#define REGION_MAX_REGIONS %d' % shard_group.MAX_REGIONS,
+                      (root / 'core/core/modules/regions/region_directory.dm').read_text(encoding='utf-8'))
         self.assertIn('public const int MaxRegions = %d;' % shard_group.MAX_REGIONS,
                       (root / 'tools/launcher/native/LocalHosting.cs').read_text(encoding='utf-8'))
 

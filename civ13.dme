@@ -22,6 +22,7 @@
 #include "core\core\modules\discord\discord_tickets.dm"
 #include "core\core\modules\discord\discord_voice.dm"
 #include "core\core\modules\mfd\mfd.dm"
+#include "core\core\modules\regions\region_directory.dm"
 // BEGIN_INCLUDE
 #include "code\__byond_version_compat.dm"
 #include "code\_macros.dm"
