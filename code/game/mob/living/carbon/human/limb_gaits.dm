@@ -134,8 +134,8 @@ var/global/list/limb_gait_tracks = null
 	for (var/part in pieces)
 		var/obj/effect/dance_piece/P = pieces[part]
 		if (!busy || !limb_upper(P.joint))
-			limb_loop(P, tracks, P.joint, phase, length / GAIT_KEYS)
-	limb_loop(body, tracks, "body", phase, length / GAIT_KEYS)
+			loop_piece(P, part, tracks, P.joint, phase, length / GAIT_KEYS)
+	loop_piece(body, "body", tracks, "body", phase, length / GAIT_KEYS)
 	animate(shadow, alpha = 0, time = 1)
 	animate(src, pixel_w = 0, pixel_z = 0, time = 1)
 	var/list/arms = pose
@@ -160,13 +160,13 @@ var/global/list/limb_gait_tracks = null
 	for (var/part in pieces)
 		var/obj/effect/dance_piece/P = pieces[part]
 		if (limb_upper(P.joint))
-			limb_loop(P, tracks, P.joint, gait_phase(), gait_round / GAIT_KEYS)
+			loop_piece(P, part, tracks, P.joint, gait_phase(), gait_round / GAIT_KEYS)
 
 /// Runs one piece round a gait's keys for as long as it lasts, from the key phase.
-/proc/limb_loop(atom/movable/P, list/tracks, joint, phase, time)
+/obj/effect/dance_rig/proc/loop_piece(atom/movable/P, part, list/tracks, joint, phase, time)
 	var/list/at = tracks[phase + 1]
-	animate(P)
-	P.transform = at[joint]
+	place_piece(P, part, at[joint])
+	struck[part] = null // never where it was last sent
 	for (var/i = 1 to GAIT_KEYS)
 		at = tracks[(phase + i) % GAIT_KEYS + 1]
 		if (i == 1)

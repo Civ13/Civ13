@@ -38,7 +38,7 @@
 		return "thrust"
 	if (I.edge && I.w_class <= ITEM_SIZE_SMALL)
 		return "stab"
-	if (istype(I, /obj/item/weapon/material/hatchet) || istype(I, /obj/item/weapon/material/boarding_axe) || findtext("[I.type]", "axe") || !I.edge)
+	if (is_tool(I, TOOL_HATCHET) || istype(I, /obj/item/weapon/material/boarding_axe) || findtext("[I.type]", "axe") || !I.edge)
 		return both ? "chop both" : (I.force >= 5 || I.edge ? "chop" : "tap")
 	return both || limb_long(I) ? "slash both" : "slash"
 

@@ -46,10 +46,12 @@
 	var/turf/here = get_turf(src)
 	if (here)
 		for (var/client/C in clients)
-			var/turf/there = get_turf(C.mob)
-			if (there && there.z == here.z && get_dist(here, there) <= BODY_MOTION_WATCH_RANGE)
-				body_motion_watch_cached = TRUE
-				break
+			// Through their own eyes, or a camera's.
+			for (var/atom/viewer in list(C.mob, C.eye))
+				var/turf/there = get_turf(viewer)
+				if (there && there.z == here.z && get_dist(here, there) <= BODY_MOTION_WATCH_RANGE)
+					body_motion_watch_cached = TRUE
+					return TRUE
 	return body_motion_watch_cached
 
 /// Returns TRUE when this human is lying or prone and drawn rotated rather than with a prone icon.

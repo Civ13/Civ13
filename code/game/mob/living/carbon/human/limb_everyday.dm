@@ -30,7 +30,8 @@
 		if ("clap")
 			var/list/apart = list(dance_pose(ra = 50, re = 34, la = 74, le = 30), dance_pose(ra = 34, re = -84, la = 34, le = -84))
 			var/list/met = list(dance_pose(ra = 62, re = 32, la = 62, le = 32, nod = 0.3), dance_pose(ra = 14, re = -100, la = 14, le = -100, nod = 0.3))
-			return limb_swings(apart, met, 5, 1.2, "in")
+			// The hands meet as clap.ogg claps: five times, about a third of a second apart.
+			return list(list(0.8, "in") + met) + limb_swings(apart, met, 4, 1.6)
 		if ("point")
 			var/list/P = limb_point(dance_pose(ra = 92, re = 0, lean = 2), 0)
 			P["r_ashort"] = -2

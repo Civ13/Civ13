@@ -233,8 +233,8 @@
 		tracks += list(pose_matrices(limb_seat_pose(kind, i * 45, way, going, turn_now, lift, shot, armed)))
 	for (var/part in pieces)
 		var/obj/effect/dance_piece/P = pieces[part]
-		limb_loop(P, tracks, P.joint, 0, round_time / 8)
-	limb_loop(body, tracks, "body", 0, round_time / 8)
+		loop_piece(P, part, tracks, P.joint, 0, round_time / 8)
+	loop_piece(body, "body", tracks, "body", 0, round_time / 8)
 
 // "steady" 2 keeps the trunk where the seat's own picture has it, so a head never
 // leaves its place in a cockpit, and the bent legs hang from the hips.

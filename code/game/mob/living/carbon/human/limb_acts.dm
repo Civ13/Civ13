@@ -115,9 +115,7 @@ var/global/list/limb_axis_cache = null
 /obj/effect/dance_rig/proc/held_snap()
 	var/list/at = pose_matrices(pose)
 	for (var/s in list("r", "l"))
-		var/obj/effect/dance_piece/P = pieces["[s]_held"]
-		animate(P)
-		P.transform = at["[s]_held"]
+		place_piece(pieces["[s]_held"], "[s]_held", at["[s]_held"])
 
 /// Finds the holds again as an act or a stance begins or ends.
 /obj/effect/dance_rig/proc/held_again()
