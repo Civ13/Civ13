@@ -455,6 +455,7 @@ class InventoryHoverName(unittest.TestCase):
             setattr(C,name,lambda *a,_f=f:_f(C,*a))
         env.update(optional_set=lambda w,t:w.set_target(t) if w else None,optional_clear=lambda w:w.clear_target() if w else None)
         callbacks=(root/'code/modules/client/client_procs.dm').read_text()
+        env['pointed_on_hill']=lambda pointed,params:pointed  # no hills on these screens
         for name,args in [('MouseEntered','object, location=None, control="map", params=""'),
                           ('MouseMove','object, location=None, control="map", params=""'),
                           ('MouseDrag','src_object, over_object, src_location=None, over_location=None, src_control="map", over_control="map", params=""')]:
