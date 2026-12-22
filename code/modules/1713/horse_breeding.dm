@@ -66,6 +66,7 @@
 // Sprites and riding for a foal or a grown horse.
 /// Updates the horse's icons and traits to match whether it is a foal or an adult.
 /mob/living/simple_animal/horse/proc/horse_apply_age()
+	gait_stop()
 	var/base = adult_state ? adult_state : initial(icon_living)
 	if (foal)
 		var/young = replacetext(base, "horse", "foal")

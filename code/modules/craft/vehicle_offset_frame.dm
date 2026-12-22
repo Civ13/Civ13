@@ -206,6 +206,10 @@
 	if (steer_on())
 		// Any heading: turn while a turn key is held, then roll along it (craft/vehicle_free_steer_frame.dm).
 		var/list/split = steer_roll(speed)
+		// A quarter turn squared it and let go of everything aboard. Taken up again before it rolls on, or whoever starts a step
+		// this tick is a pixel or two out of line with the deck from then on, and catches on the rails beside them.
+		if (!O.carried.len)
+			vehicle_offset_sync()
 		O.speed_x = split[1]
 		O.speed_y = split[2]
 	else

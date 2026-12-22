@@ -234,10 +234,14 @@ It closes again when she slows, comes near land, shallows or ice, or the captain
 
 Ships are built tile by tile out of frames, like [modular tanks](Guide_to_Crafting.md#modular-tanks), but they float. A ship can be at most **5x5 tiles** (25 frames) and should be a **rectangle**. Every ship is assembled facing **north**, so the top row of frames is the bow.
 
-| | | | |
-| --- | --- | --- | --- |
-| <img src="../images/ship1.png"> | <img src="../images/ship2.png"> | <img src="../images/ship3.png"> | <img src="../images/ship4.png"> |
-| **1** | **2** | **3** | **4** |
+| | | | | |
+| --- | --- | --- | --- | --- |
+| <img src="../images/ship1.png" alt="Bare wood ship frames, 3 across and 5 long"> | <img src="../images/ship2.png" alt="The same frames with walls round the edge"> | <img src="../images/ship3.png" alt="A ship's wheel and a mast on the frames"> | <img src="../images/ship4.png" alt="The axis on a corner frame"> | <img src="../images/ship_assembled.png" alt="The assembled ship with a pointed bow and a rudder"> |
+| **1** Frames | **2** Walls | **3** Wheel and mast | **4** Axis | **5** Assembled |
+
+In the second picture, **W** is a wall, **Wi** an open window and **CW** a crenelated wall.
+
+Once she is assembled, a ship has a pointed bow and a rudder at the stern. They are only for looks: the crew stands on the frames, and you can still reach what is in the water beside them.
 
 ### Building the hull
 
@@ -285,7 +289,7 @@ If you forgot a mast, an engine or the wheel, stand it on one of the ship's fram
 <table>
 <tbody>
 <tr>
-<td><img src="../images/ship_steel.png"></td>
+<td><img src="../images/ship_steel.png" alt="An assembled steel ship"></td>
 <td>A steel ship, built from steel ship frames.</td>
 </tr>
 </tbody>

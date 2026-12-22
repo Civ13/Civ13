@@ -770,6 +770,7 @@
 	npc_subtile_pending_intent = null
 	if (stat == DEAD)
 		return FALSE // Matches the parent guard; a corpse never schedules a second decay.
+	gait_stop()
 	icon_state = icon_dead
 	density = FALSE
 

@@ -117,6 +117,7 @@
 	..()
 	if (!body_color)
 		body_color = pick( list("brown","black","white","grey") )
+	gait_stop()
 	icon_state = "[body_color]hen"
 	icon_living = "[body_color]hen"
 	roosting_icon = "[body_color]hen_roosting"
@@ -129,6 +130,7 @@
 /mob/living/simple_animal/chicken/after_load()
 	. = ..()
 	if (!stat && (icon_state == roosting_icon || icon_living == roosting_icon))
+		gait_stop()
 		icon_state = "[body_color]hen"
 		icon_living = "[body_color]hen"
 		update_icons()
@@ -152,10 +154,12 @@
 			else if (!stat && eggsleft > 0)
 				visible_message("[src] [pick("lays an egg.","squats down and croons.","begins making a huge racket.","begins clucking raucously.")]")
 				stop_automated_movement = TRUE
+				gait_stop()
 				icon_state = roosting_icon
 				icon_living = roosting_icon
 				update_icons()
 				spawn(250)
+					gait_stop()
 					icon_state = "[body_color]hen"
 					icon_living = "[body_color]hen"
 					update_icons()

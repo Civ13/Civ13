@@ -274,6 +274,7 @@ class CorpseTests(unittest.TestCase):
         env = dict(parent=parent, DEAD=self.DEAD, HOSTILE=object(), WIZARD_MAP=object(), map=None,
                    istype=lambda value, kind: False, ishuman=lambda value: False,
                    walk=lambda target, direction: trace.append(('walk', direction)),
+                   gait_stop=lambda: None,  # gaits.dm
                    delayed_decay=lambda target, timer: trace.append(('decay', timer)),
                    wildlife_deaths=N(record=lambda target: trace.append('tally')),
                    accolade_animal_killed=lambda target: None,  # accolades.dm

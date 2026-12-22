@@ -136,6 +136,12 @@
 		return 0
 	return max(0.01, creature_depth_true_layer(A))
 
+/// Shows copy M of A although a limb rig (dancing.dm) hides A under pieces that a copy doesn't have.
+/proc/squad_camera_show_body(mutable_appearance/M, atom/A)
+	var/mob/living/human/H = A
+	if (istype(H) && H.dance_rig)
+		M.alpha = H.dance_rig.kept_alpha
+
 /// Returns a copy of A's look for the picture, ox and oy pixels from the picture's bottom left corner.
 /proc/squad_camera_copy(atom/A, ox, oy, layer)
 	// An overlay forgets the way A faces and faces south, as the holder does, unless image() is given the direction.
@@ -143,6 +149,7 @@
 	// A creature drawn through depth images (creature_depth.dm) must still draw in the picture.
 	if (ismob(A) && A:creature_depth_hidden)
 		M.render_target = null
+	squad_camera_show_body(M, A)
 	M.plane = FLOAT_PLANE
 	M.invisibility = 0 // things on a storey carry its hide level
 	M.layer = layer
