@@ -5,7 +5,7 @@
 	var/explosion_in_progress
 	var/powernet_update_pending = FALSE
 	var/datum/durable_nomads_event/nomads_event
-	var/nomads_work_active = FALSE
+	var/nomads_work_active = 0 // blasts under way: one that sleeps does not hold up the next
 	var/nomads_work_failed = FALSE
 
 /process/explosion/setup()
@@ -34,11 +34,16 @@
 
 	for (current in work_queue)
 		var/datum/explosiondata/data = current
+		// A death in a blast sleeps, and the scheduler runs this process again
+		// meanwhile: a blast leaves the queue before it goes off, so it goes off once.
+		if (!work_queue.Remove(data))
+			continue
 
-		nomads_event = data.nomads_event
-		nomads_work_active = TRUE
+		var/datum/durable_nomads_event/event = data.nomads_event
+		nomads_event = event
+		nomads_work_active++
 		try
-			if(!nomads_event || nomads_event.valid())
+			if(!event || event.valid())
 				if (data.is_rec)
 					explosion_rec(data.epicenter, data.rec_pow)
 				else
@@ -46,19 +51,18 @@
 		catch(var/exception/E)
 			nomads_work_failed = TRUE
 			if(map && map.uses_durable_metadata()) map.durable_nomads_fail("explosion processor failure")
-			if(!nomads_event) throw E
-			nomads_event.failed = TRUE
-			nomads_event.release()
+			if(!event)
+				work_queue += data // tried again on the next run
+				throw E
+			event.failed = TRUE
+			event.release()
 			nomads_event = null
 			data.nomads_event = null
-			work_queue -= data
 			throw E
-		if(nomads_event) nomads_event.release()
-		nomads_work_active = FALSE
+		if(event) event.release()
+		nomads_work_active--
 		nomads_event = null
 		data.nomads_event = null
-
-		work_queue -= data
 
 		PROCESS_TICK_CHECK
 
