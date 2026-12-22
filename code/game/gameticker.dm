@@ -147,6 +147,8 @@ var/global/datum/lobby_music_player/lobby_music_player = null
 		return FALSE
 
 	if (pregame_autostart_blocked()) return FALSE
+	// A fixed persistent map notes its cells as shipped before anyone can change them (persistence/authored_baseline.dm).
+	map_storage.record_authored_map()
 	var/can_start_round = map && (admin_started || map.can_start())
 	// Admission checks can yield while the autoload completes.
 	if(map_storage.round_restored) return TRUE

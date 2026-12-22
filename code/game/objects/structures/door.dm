@@ -33,6 +33,11 @@
 
 	map_storage_saved_vars = "density;icon_state;dir;name;pixel_x;pixel_y;keycode;haslock;custom;custom_code;locked;door_closer;closer_delay;door_wedge;inner_dir;panic_bar_side;fire_link_holding;door_features;door_feature_side;judas_open;pet_door_locked"
 
+// The swing is a second's wait that no save keeps: saved half way, the door
+// comes back as it stood before and works.
+/obj/structure/simple_door/persistence_runtime_var(key)
+	return key == "isSwitchingStates" || ..()
+
 /obj/structure/simple_door/fire_act(temperature)
 	var/dmg = round((temperature - 365)/20)
 	if (temperature >= 380)

@@ -83,7 +83,7 @@
 // Only Persistence maps make a tub or shower hold its own water.
 /// Returns TRUE when the shower draws from a water tank on a persistent map.
 /obj/structure/shower/proc/needs_tank_water()
-	return water_capacity && map && map.persistence
+	return water_capacity && sewers_apply()
 
 /obj/structure/shower/attack_hand(mob/M)
 	if (!on && needs_tank_water() && !shower_start_water(M))

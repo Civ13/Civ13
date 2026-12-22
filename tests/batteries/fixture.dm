@@ -8,6 +8,8 @@ world
 	var/powered = FALSE
 	var/powerneeded = 0
 	var/obj/structure/cable/powersource
+/proc/world_stands_still()
+	return FALSE
 /datum/proc/persistence_runtime_var(key)
 	return FALSE
 /obj/item/connector/proc/forget_cable(obj/structure/cable/C)

@@ -215,6 +215,7 @@
 	if (!failed && !tripped)
 		return FALSE
 	station_announce("POWER SURGE", "A surge ran through the station grid. [failed] cable run\s burned through[tripped ? " and [tripped] breaker\s tripped" : ""]. Engineering, check the grid.")
+	crew_alarm_task("Engineering", "power surge", "Replace the cable a surge burned through and reset tripped breakers", "Power alarm")
 	return TRUE
 
 // ---------------------------------------------------------------- radiation storm

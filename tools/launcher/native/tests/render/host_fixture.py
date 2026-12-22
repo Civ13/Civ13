@@ -80,6 +80,10 @@ REGIONS = [
                       'error': 'the running build cannot guard an empty handover; automatic update deferred'},
         'stage': {'phase': 'ready', 'pending': True}, 'transfer_agent': True}, 3)
     for rid, name, port in (('africa', 'Africa', 1741), ('asia', 'Asia', 1743), ('oceania', 'Oceania', 1742))]
+# The persistent station: a second group of the same host (also_serve in earth.json).
+STATION = {'port': 1901, 'name': 'Extended Station', 'kind': 'STATION', 'state': 'awake', 'listening': True, 'busy': False,
+           'world': {'ready': 1, 'clients': 3}, 'last_successful_save_utc': '2026-12-02 11:40',
+           'operation': {'action': 'start', 'phase': 'done', 'error': None}, 'stage': {'phase': 'current'}}
 
 
 def check(component, behind, running=False):
@@ -88,8 +92,13 @@ def check(component, behind, running=False):
             'can_update': reason is None, 'reason': reason}
 
 
-def answer(role, action):
-    if role == 'shard_group.py':
+def answer(role, action, config=''):
+    if role == 'shard_group.py' and Path(config).name == 'station.json':
+        if action == 'status':
+            return {'group': 'station', 'mainland': 'station', 'regions': {'station': STATION}}
+        if action == 'check-update':
+            return dict(check('server', 0), regions={'station': dict(check('server', 0), region='station')})
+    elif role == 'shard_group.py':
         if action == 'status':
             return {'group': 'earth', 'coordinator': True,
                     'regions': {rid: dict(entry, name=name, port=port) for rid, name, port, _, entry, _ in REGIONS}}
@@ -118,7 +127,8 @@ def answer(role, action):
 def stub(argv):
     role = Path(argv[0]).name
     action = next((word for word in argv[1:] if word in ('status', 'check-update', 'help-status')), None)
-    result = answer(role, action)
+    config = argv[argv.index('--config') + 1] if '--config' in argv[:-1] else ''
+    result = answer(role, action, config)
     if result is None:
         print(json.dumps({'ok': False, 'refused': 'this is a drawing fixture; nothing runs'}))
         return 1
@@ -144,8 +154,10 @@ def make(target, single):
     (game / 'gaia-host.json').write_text('{}', encoding='utf-8')
     group = target / 'earth.json'
     group.write_text(json.dumps({'group': 'earth', 'mainland': 'gaia', 'root': str(target / 'regions'), 'regions': [
-        {'id': rid, 'name': name, 'port': port, 'transfer_port': travel} for rid, name, port, travel, _, _ in REGIONS]},
-        indent=2), encoding='utf-8')
+        {'id': rid, 'name': name, 'port': port, 'transfer_port': travel} for rid, name, port, travel, _, _ in REGIONS],
+        'also_serve': [str(target / 'station.json')]}, indent=2), encoding='utf-8')
+    (target / 'station.json').write_text(json.dumps({'group': 'station', 'root': str(target / 'station'), 'regions': [
+        {'id': 'station', 'name': STATION['name'], 'kind': 'STATION', 'port': STATION['port']}]}, indent=2), encoding='utf-8')
     profile = bot / 'profile.json'
     profile.write_text(json.dumps({'http_port': 55555}), encoding='utf-8')
     control = {'python': sys.executable, 'script': str(repo / 'scripts' / 'gaia-host' / 'gaia_host.py'),
