@@ -45,7 +45,8 @@ storeys: what each floor is for, ground floor first, one entry per floor, at mos
   living - living room, sitting room, study, library
   bedroom - sleeping: bedroom, dormitory, barracks, infirmary
   kitchen - cooking: kitchen, bakery
-  workshop - making things: smithy, carpenter, any craft
+  workshop - making things: carpenter, brewery, any craft but metal
+  smithy - working metal: blacksmith, forge, foundry, armourer
   store - keeping or selling goods: shop, warehouse, pantry, armoury
   inn - eating and drinking in company: tavern, pub, restaurant, inn
   hall - gatherings: meeting hall, chapel, school, court, town hall
@@ -63,6 +64,7 @@ const EXAMPLES = [
   ['a workshop please', form(['workshop'])],
   ['little farmhouse built of logs', form(['living', 'bedroom'], { size: 'small', walls: 'timber' })],
   ['big brewery, 11 by 9, stone, door on the west side, with a waterfall', form(['workshop'], { size: 'large', width: 11, depth: 9, door: 'west', walls: 'stone', cannot: ['waterfall'] })],
+  ['forge for making swords, brick walls', form(['smithy'], { walls: 'stone' })],
   ['where can I find clay?', form([])],
   ['bakery below and a bedroom above it, table by the window', form(['kitchen', 'bedroom'], { cannot: ['table by the window'] })],
 ];
