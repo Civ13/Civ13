@@ -70,7 +70,7 @@
 		wz_run()
 
 /proc/wz_run()
-	Master.start_timer_loop()
+	start_timers()
 	wz_build()
 	wz_den()
 	wz_role()

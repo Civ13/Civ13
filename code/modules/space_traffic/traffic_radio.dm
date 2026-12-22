@@ -62,7 +62,7 @@
 	var/obj/structure/control_tower/T = traffic_tower()
 	if (!T)
 		return "No tower answers."
-	if (stands && !(id in list("dock", "depart")))
+	if (stands)
 		tower_answer = words
 	T.tower_hear(src, words)
 	for (var/mob/living/M in traffic_hearers())

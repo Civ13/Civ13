@@ -201,7 +201,7 @@
 	var/list/plan = raider_boat_plan()
 	var/wide = length(plan[1])
 	var/tall = plan.len
-	var/hatch = round(wide / 2) // columns from her west side to her hatches
+	var/hatch = round(wide / 2) // columns from her west side to her hatches: round() with one number rounds down, so 5 of 11
 	// How far her hull reaches up and down in each of her columns.
 	var/list/top = list()
 	var/list/bottom = list()
