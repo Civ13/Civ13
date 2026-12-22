@@ -254,6 +254,17 @@
 	tilt_state = "flight_case"
 	anchored = FALSE // on wheels
 
+/obj/structure/concert/flight_case/open
+	name = "open flight case"
+	desc = "Coils of cable in the foam, and microphones in the lid."
+	icon_state = "flight_case_cables"
+	tilt_state = "flight_case_cables"
+
+/obj/structure/concert/flight_case/open/lamps
+	desc = "Stage lamps in the foam, and colour filters in the lid."
+	icon_state = "flight_case_lamps"
+	tilt_state = "flight_case_lamps"
+
 /obj/structure/concert/hazer
 	name = "haze machine"
 	desc = "Fills a hall with thin haze so that beams of light show."
