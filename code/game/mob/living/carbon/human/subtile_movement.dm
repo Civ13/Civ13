@@ -295,7 +295,7 @@
 	pixel_w = round(lag_x, 0.01)
 	pixel_z = round(lag_y, 0.01)
 	animate(src, pixel_w = 0, pixel_z = 0, time = time, flags = own_step_animate_flags())
-	human_tile_slide_mount(time)
+	human_tile_slide_mount(lag_x, lag_y, time)
 	// The following camera's redraw (human_tile_follow_resync) reads the same slide.
 	human_tile_slide_start = world.time
 	human_tile_slide_start_tod = world.timeofday
@@ -330,18 +330,23 @@
 	if (left_time <= 0)
 		return
 	var/left = left_time / human_tile_slide_time
-	pixel_w = round(-human_tile_slide_dx * left, 0.01)
-	pixel_z = round(-human_tile_slide_dy * left, 0.01)
+	var/draw_x = -human_tile_slide_dx * left
+	var/draw_y = -human_tile_slide_dy * left
+	pixel_w = round(draw_x, 0.01)
+	pixel_z = round(draw_y, 0.01)
 	animate(src, pixel_w = 0, pixel_z = 0, time = left_time, flags = own_step_animate_flags())
-	human_tile_slide_mount(left_time)
+	human_tile_slide_mount(draw_x, draw_y, left_time)
 
 /// Draws a ridden mount on the same slide as its rider, which it follows by forceMove.
-/mob/living/human/proc/human_tile_slide_mount(time)
+// Pass the start offsets: animate() has already set the rider's pixel_w/pixel_z
+// to their end values on the server, so reading them gave the mount no slide
+// (all modes video: the horse stepped a whole tile ahead of its rider).
+/mob/living/human/proc/human_tile_slide_mount(draw_x, draw_y, time)
 	var/mob/living/mount = riding ? riding_mob : null
 	if (!istype(mount) || isDeleted(mount) || mount.client || !isturf(mount.loc) || mount.loc != loc)
 		return
-	mount.pixel_w = pixel_w
-	mount.pixel_z = pixel_z
+	mount.pixel_w = round(draw_x, 0.01)
+	mount.pixel_z = round(draw_y, 0.01)
 	animate(mount, pixel_w = 0, pixel_z = 0, time = time)
 
 // A clientless body hands its step drawing to human_tile_step_slide, so a
