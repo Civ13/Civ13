@@ -74,6 +74,13 @@ var/voice_runtime_error = FALSE
 	voice_check(!voice_key_from_topic("civ13_voice=[good]%20x"), "a key with other characters is ignored")
 	voice_check(!voice_key_from_topic("civ13_voice=[good][good]"), "a key over 64 characters is ignored")
 	voice_check(!voice_key_from_topic(null) && !voice_key_from_topic(""), "no topic, no key")
+	voice_check(voice_age_from_topic("civ13_voice=[good]&civ13_age=1") == TRUE, "a confirmed age beside the voice key is read")
+	voice_check(voice_age_from_topic("civ13_voice=[good]") == FALSE, "a join link without civ13_age has no age")
+	voice_check(voice_age_from_topic("civ13_voice=[good]&civ13_age=0") == FALSE, "civ13_age=0 is not a confirmation")
+	voice_check(voice_age_from_topic("civ13_voice=[good]&civ13_age=true") == FALSE, "only the exact value 1 counts")
+	voice_check(voice_age_from_topic("civ13_age=1%20x") == FALSE && voice_age_from_topic("civ13_age=11") == FALSE, "junk ages are ignored")
+	voice_check(voice_age_from_topic("civ13_age=1&pad=[jointext(new /list(2050), "x")]") == FALSE, "an overlong topic is ignored")
+	voice_check(voice_age_from_topic(null) == FALSE && voice_age_from_topic("") == FALSE, "no topic, no age")
 
 /proc/voice_volume_checks()
 	voice_check(voice_volume_at(0) == 100 && voice_volume_at(2) == 100, "right next to you is full volume")

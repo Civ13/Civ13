@@ -114,7 +114,12 @@ faction in the region hears you.
 - The launcher joins with `byond://host:port?civ13_voice=<key>`, a random
   per-connection secret. The game lists `{ckey, key, team}` for every voice
   player in a roster it POSTs to the bot (`/webhook/<server>/voice_roster`,
-  webhook key in a header, https or loopback only). The bot answers with
+  webhook key in a header, https or loopback only). A member also carries
+  `"age": 1` when the player confirmed Discord's minimum age: launcher 2.18.0
+  and later asks and, only on confirmation, adds `civ13_age=1` to the join
+  link beside `civ13_voice`. The field is omitted otherwise (never 0), and the
+  bot refuses a member without it, so launchers before 2.18.0 (or players who
+  did not confirm) get no voice. The bot answers with
   `{"ids": {ckey: Discord user ID}}`. Stable rosters refresh every 20 seconds
   so the proposed [45-second bot lease](https://github.com/Valgorithms/Civilizationbot/pull/129)
   does not expire healthy sessions between updates. Stage this sender change
