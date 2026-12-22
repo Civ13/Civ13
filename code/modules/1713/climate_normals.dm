@@ -143,5 +143,33 @@ var/global/list/climate_daily_wave = list(
 	var/clouded = weather_intensity_at(A) > 0
 	return climate_mean_at(climate, season, climate_season_fraction()) + climate_daily_offset(climate, time_of_day, clouded)
 
+// The part of climate_weather_offset() that comes from zone weather pinned by a
+// map script or an admin. The air grid does not know about it.
+/// Returns the temperature offset of the weather pinned on the area where.
+/proc/climate_zone_weather_offset(area/where)
+	switch (where.weather)
+		if (WEATHER_WET)
+			return -where.weather_intensity
+		if (WEATHER_EXTREME)
+			if (findtext(where.icon_state, "snow_storm"))
+				return -10
+			if (findtext(where.icon_state, "monsoon"))
+				return -3
+	return 0
+
+// The one outdoor air temperature: what players, food, crops and rooms feel is
+// the air that decides what falls (weather_air.dm), with its fronts, storms, heat
+// waves and sea air. The climate table alone answers before the grid is up, and
+// for an area whose climate the grid does not hold there (another level's).
+// Neither has hill cooling in it.
+/// Returns the outdoor air temperature at A, whose area is where, before any hill cooling.
+/proc/outdoor_air_temperature(atom/A, area/where)
+	var/turf/T = get_turf(A)
+	if (weather_air && T && where)
+		var/air = weather_air.temperature_for(where.climate, T.x, T.y)
+		if (!isnull(air))
+			return air + climate_zone_weather_offset(where)
+	return climate_air_temperature(A, where) + climate_weather_offset(A)
+
 #undef CLIMATE_UNKNOWN_MEAN
 #undef CLIMATE_UNKNOWN_SWING

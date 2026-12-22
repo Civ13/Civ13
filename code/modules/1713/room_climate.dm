@@ -490,7 +490,7 @@
 	var/area/A = get_area(src)
 	if (!A)
 		return 1
-	var/outside = climate_air_temperature(src, A) + climate_weather_offset(src)
+	var/outside = outdoor_air_temperature(src, A) - elevation_temperature_drop(src)
 	if (outside >= 0)
 		return 1
 	if (outside >= -15)

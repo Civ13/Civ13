@@ -35,11 +35,6 @@
 	icon = 'icons/obj/machines/submarine.dmi'
 	icon_state = "transponder"
 
-/obj/structure/station_prop/reactor_monitor
-	name = "reactor monitor"
-	desc = "A repeater for the reactor's gauges, its needles resting at zero."
-	icon_state = "computer-solgov"
-
 /obj/structure/station_prop/scope
 	name = "scope console"
 	desc = "A round scope for watching the space around the station, its tube dark."
@@ -49,10 +44,6 @@
 	name = "point-defence console"
 	desc = "A point-defence console with no guns wired to it."
 	icon_state = "computer-retro"
-
-/obj/structure/station_prop/compartments
-	name = "compartment status panel"
-	desc = "A compartment status board with every lamp out."
 
 /obj/structure/station_prop/auxiliary
 	name = "auxiliary systems console"
