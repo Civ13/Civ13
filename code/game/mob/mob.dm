@@ -952,7 +952,8 @@
 		HMG.stopped_using(src)
 
 	var/gallows = FALSE
-	for (var/obj/structure/noose/N in storey_contents(get_turf(src), src))
+	var/turf/here = get_turf(src)
+	for (var/obj/structure/noose/N in here) // any storey: they are the one on it
 		if (N.hanging == src)
 			lying = FALSE
 			canmove = FALSE
@@ -960,7 +961,7 @@
 			gallows = TRUE
 			prone = FALSE
 			update_icons()
-	for (var/obj/structure/gallows/G in storey_contents(get_turf(src), src))
+	for (var/obj/structure/gallows/G in here) // any storey: they are the one on it
 		if (G.hanging == src)
 			lying = FALSE
 			canmove = FALSE
@@ -968,7 +969,7 @@
 			gallows = TRUE
 			prone = FALSE
 			update_icons()
-	for (var/obj/structure/cross/G in storey_contents(get_turf(src), src))
+	for (var/obj/structure/cross/G in here) // any storey: they are the one on it
 		if (G.hanging == src)
 			lying = FALSE
 			canmove = FALSE
@@ -976,7 +977,7 @@
 			gallows = TRUE
 			prone = FALSE
 			update_icons()
-	for (var/obj/structure/pillory/G in storey_contents(get_turf(src), src))
+	for (var/obj/structure/pillory/G in here) // any storey: they are the one on it
 		if (G.hanging == src)
 			lying = FALSE
 			canmove = FALSE
@@ -984,7 +985,7 @@
 			gallows = TRUE
 			prone = FALSE
 			update_icons()
-	for (var/obj/structure/post_execution/G in storey_contents(get_turf(src), src))
+	for (var/obj/structure/post_execution/G in here) // any storey: they are the one on it
 		if (G.hanging == src)
 			lying = FALSE
 			canmove = FALSE

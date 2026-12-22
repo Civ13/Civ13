@@ -1682,9 +1682,11 @@ var/global/list/loft_treads = null
 		creature_depth_keep_together(TRUE)
 		loft_kept_together = TRUE
 	// In the real client KEEP_TOGETHER alone still left the clothes under the
-	// boards: draw them again at the layer the person has up here.
+	// boards: draw them again at the layer the person has up here. Hair and
+	// what was drawn while depth images show the person float (below 0): those
+	// go wherever the person is drawn.
 	for (var/image/I in overlays_standing)
-		if (I.layer < LOFT_FLOOR_LAYER)
+		if (I.layer >= 0 && I.layer < LOFT_FLOOR_LAYER)
 			regenerate_icons(FALSE)
 			break
 

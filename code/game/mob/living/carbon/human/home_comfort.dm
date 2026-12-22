@@ -173,12 +173,13 @@ var/list/home_comfort_categories = list(
 		if (L && (L.finish_type || !istype(L, /obj/structure/loft/cellar/rock)))
 			return TRUE
 		return woven_rug_covers(T, who) || mosaic_covers(T, who) || !!storey_locate(/obj/structure/pelt_rug, T, who)
-	if (istype(T, /turf/floor/carpet) || istype(T, /turf/floor/wood) || woven_rug_covers(T) || pelt_rug_covers(T) || mosaic_covers(T))
+	if (istype(T, /turf/floor/carpet) || istype(T, /turf/floor/wood))
 		return TRUE
 	for (var/obj/covers/C in T)
 		if (!C.wall)
 			return TRUE
-	return FALSE
+	// These look at the tiles around T too.
+	return woven_rug_covers(T) || pelt_rug_covers(T) || mosaic_covers(T)
 
 /// Returns TRUE when A gives light, such as a lamp, brazier or torch stand.
 /proc/home_is_light(atom/movable/A)

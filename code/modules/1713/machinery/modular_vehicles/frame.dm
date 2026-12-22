@@ -605,6 +605,10 @@
 		if (prob(10))
 			Destroy()
 	update_icon()
+/obj/structure/vehicleparts/frame/New()
+	LAZYSET(vehicle_frames, src, TRUE)
+	..()
+
 /obj/structure/vehicleparts/frame/Destroy()
 	detach_deck_wiring(get_turf(src))
 	if (!broken)
@@ -617,6 +621,7 @@
 			axis.frame_lost(src)
 		SET_LAZY(axis, null)
 		SET_LAZY(mwheel, null)
+		LAZYREMOVE(vehicle_frames, src)
 		..()
 
 /obj/structure/vehicleparts/frame/forceMove(atom/destination, special_event, list/throw_hop_token = null)

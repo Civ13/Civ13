@@ -30,6 +30,10 @@
 #define TILT_REC_KEY 1
 #define TILT_REC_PIECES 2 // list(list(image, side, up, layer part, storey)); side "laid" is a flat floor with a picture of its own
 
+#define TILT_REC_MARKS 3 // what they were made from (site_marks())
+#define TILT_REC_AGE 4 // how often its tile was read since without a change
+#define TILT_REMAKE 4 // and after how many of those they are made again all the same, for the light at their corners
+
 /// How much of its height the ground is drawn at: 1 looks straight down.
 /client/var/tmp/view_squash = 1
 
@@ -43,6 +47,9 @@
 	var/list/raised = list() // turf = list(TILT_REC_...), the walls, upper floors and roofs drawn
 	var/list/solids = list() // thing = list(its look, what else its shape goes by, its pieces), the furniture with a shape (solid.dm)
 	var/list/scanned = list() // turf = when its walls and floors are to be read again
+	var/list/stamps = list() // turf = what its walls and floors looked like when they were last read (site_stamp())
+	var/list/marks = list() // turf = a number that is another one each time that changes
+	var/mark_last = 0
 	var/list/sites = list() // turf = what tile_parts() reads there, where a tile has any walls, upper floors or roof, seen or not
 	var/list/cuts = list() // turf = the storey it is cut away from, as of the last look
 	var/list/cut_whole = list() // buildings and walls that would hide the player = TRUE
@@ -78,6 +85,8 @@
 	climbs = list()
 	if (!crossing)
 		scanned = list()
+		stamps = list()
+		marks = list()
 		sites = list()
 	if (!raised.len && !solids.len)
 		return
@@ -92,6 +101,7 @@
 		owner.images -= gone
 	raised = list()
 	solids = list()
+	settled = list()
 	lights = list()
 	raised_for = null
 
@@ -359,6 +369,8 @@
 	for (var/turf/T in scanned)
 		if (get_dist(T, centre) > reach)
 			scanned -= T
+			stamps -= T
+			marks -= T
 			sites -= T
 	for (var/turf/T as anything in tiles)
 		var/stale = world.time >= scanned[T]
@@ -370,6 +382,10 @@
 				sites[T] = parts
 			else
 				sites -= T
+			var/stamp = site_stamp(T, parts)
+			if (stamps[T] != stamp)
+				stamps[T] = stamp
+				marks[T] = ++mark_last
 		var/list/had = raised[T]
 		if (!sites[T] && !had)
 			continue
@@ -393,7 +409,13 @@
 		for (var/way in near_ways)
 			var/turf/N = get_step(T, way)
 			key += N ? ",[tilt_cut(N)]" : ","
-		if (!stale && had && had[TILT_REC_KEY] == key && !(reorder && turned))
+		var/same = had && had[TILT_REC_KEY] == key && !(reorder && turned)
+		var/made_from = stale || !same ? site_marks(T) : null
+		if (same && stale && had[TILT_REC_MARKS] == made_from && had[TILT_REC_AGE] < TILT_REMAKE)
+			// Nothing changed on it or beside it, and pictures made again would all have to be sent again.
+			had[TILT_REC_AGE]++
+			stale = FALSE
+		if (same && !stale)
 			if (reorder)
 				var/more = lean ? lean_layers(carrier) : 0
 				for (var/list/piece in had[TILT_REC_PIECES])
@@ -409,7 +431,7 @@
 			for (var/list/piece in had[TILT_REC_PIECES])
 				gone += piece[1]
 			raised -= T
-		raised[T] = list(key, pieces)
+		raised[T] = list(key, pieces, made_from, 0)
 		for (var/list/piece in pieces)
 			run_raised(piece, angles, each, sets)
 			fresh += piece[1]
@@ -465,6 +487,27 @@
 	var/list/walls = parts[1]
 	var/list/openings = parts[2]
 	return walls.len || openings.len || parts[4] || parts[5] ? parts : null
+
+/// Returns a text that is another one whenever a wall, floor, roof or anything else built on T, whose parts are these, looks different.
+/datum/free_view/proc/site_stamp(turf/T, list/parts)
+	. = "\ref[T.appearance]"
+	for (var/obj/A in T) // any storey
+		if (A.loc == T && !isitem(A))
+			. += "\ref[A]\ref[A.appearance]"
+	if (parts)
+		// The wall round a door or window is that of the tile beside it.
+		var/list/walls = parts[1]
+		for (var/s in walls)
+			var/atom/wall = walls[s]
+			if (wall)
+				. += "[s]\ref[wall.appearance]"
+
+/// Returns a text for what the raised pieces of T are made from: T, and the tiles its sides face with how far those are cut away.
+/datum/free_view/proc/site_marks(turf/T)
+	. = "[marks[T]]"
+	for (var/side in list("front", "left", "right", "back"))
+		var/turf/N = beside(T, side)
+		. += N ? ",[marks[N]] [tilt_cut(N)]" : ","
 
 /// Returns whether the player sees T, or the wall that stands on it, by the pictures their line of sight hides.
 /proc/tilt_sight(turf/T, list/hidden)
@@ -831,3 +874,6 @@ var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its 
 #undef TILT_SEEN
 #undef TILT_REC_KEY
 #undef TILT_REC_PIECES
+#undef TILT_REC_MARKS
+#undef TILT_REC_AGE
+#undef TILT_REMAKE

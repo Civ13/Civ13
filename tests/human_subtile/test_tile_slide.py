@@ -201,6 +201,10 @@ class TileSlideContracts(unittest.TestCase):
         self.assertIn('L.knockback_drawn(old_loc)', trench)
         # Move and knockback_drawn can both report one forced step: slide it once.
         self.assertIn('if (human_tile_slide_turf == loc && human_tile_slide_start == world.time)\n\t\treturn', slide)
+        icons_src = (ROOT / 'code/game/mob/living/carbon/human/update_icons.dm').read_text(encoding='utf-8')
+        full = icons_src[icons_src.index('/mob/living/human/update_icons()'):]
+        full = full[:full.index('\n/', 1)]
+        self.assertIn('human_tile_slide_redraw()', full)
         # A heavy thrown spear staggers the target one tile with throw_at(range 1).
         self.assertIn('riding || (throwing && range > 1))', slide)
 
