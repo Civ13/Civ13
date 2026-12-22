@@ -17,7 +17,7 @@
 			var/list/down = dance_pose(ra = 30, re = -40, la = 30, le = -40, rl = 20, rk = -30, ll = 20, lk = -30, nod = 1)
 			var/list/open = dance_pose(ra = 118, re = 30, la = 118, le = 30, rl = 10, ll = 10)
 			var/list/shut = dance_pose(ra = 146, re = 66, la = 146, le = 66, rl = 8, ll = 8, hop = 1)
-			. += list(list(0.15, "in", SOUTH, down, "dust"), list(0.6, "out", 0, dance_mirrored(lift)), list(0.4, "in", 0, down, "dust"))
+			. += list(list(0.15, "in", SOUTH, down, "dust"), list(0.6, "out", 0, limb_pose_mirrored(lift)), list(0.4, "in", 0, down, "dust"))
 			. += list(list(0.6, "out", 0, open), list(0.25, "in", 0, shut), list(0.6, "out", 0, open), list(0.8, "ease", 0, down), list(0.6, "out", 0, lift))
 		if ("point")
 			// Snaps out on the beat and stays there.
@@ -96,7 +96,7 @@
 			var/list/wind = dance_pose(ra = 34, re = -100, la = 20, le = -60, rl = 26, rk = -46, ll = 26, lk = -46, nod = 1)
 			. += list(list(0.15, "in", SOUTH, low, "dust"), list(0.85, "line", 0, low))
 			. += list(list(0.4, "out", 0, high), list(0.6, "in", 0, dance_pose(ra = 60, la = 60, rl = 8, ll = 8)))
-			. += list(list(0.2, "out", 0, hit), list(0.8, "line", 0, hit), list(0.3, "out", 0, dance_mirrored(hit)), list(0.7, "line", 0, dance_mirrored(hit)))
+			. += list(list(0.2, "out", 0, hit), list(0.8, "line", 0, hit), list(0.3, "out", 0, limb_pose_mirrored(hit)), list(0.7, "line", 0, limb_pose_mirrored(hit)))
 			for (var/way in list(WEST, NORTH, EAST, SOUTH))
 				. += list(list(0.5, "line", way, tight))
 			. += list(list(0.2, "in", 0, shut), list(0.8, "ease", 0, dance_pose(ra = 60, la = 60, rl = 14, rk = -24, ll = 14, lk = -24)))
@@ -106,7 +106,7 @@
 		if ("seat sway")
 			// Everyone on the bench leans one way, then the other.
 			var/list/A = dance_pose(ra = 14, re = 20, la = 14, le = 20, lean = 10, head = -6)
-			. += list(list(1.6, "ease", 0, A), list(0.4, "line", 0, A), list(1.6, "ease", 0, dance_mirrored(A)), list(0.4, "line", 0, dance_mirrored(A)))
+			. += list(list(1.6, "ease", 0, A), list(0.4, "line", 0, A), list(1.6, "ease", 0, limb_pose_mirrored(A)), list(0.4, "line", 0, limb_pose_mirrored(A)))
 		if ("saddle bounce")
 			// Up out of the saddle and down again on every beat, the reins held.
 			var/list/up = dance_pose(ra = 30, re = 50, la = 30, le = 50, hop = 4, lean = f * 4, head = f * -3)

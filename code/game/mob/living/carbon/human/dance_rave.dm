@@ -33,25 +33,25 @@
 			return ((way & (EAST | WEST)) ? there.y - from.y : there.x - from.x) * 0.5
 		if ("call and response")
 			// Those who face each other answer each other.
-			return dance_facing(from.dir) == turn(way, 180) ? 4 : 0
+			return limb_facing(from.dir) == turn(way, 180) ? 4 : 0
 	return 0
 
 /// Starts a dance for a whole crowd, on one clock. What runs through a crowd sets out from the tile or person at from, whichever side of it people stand.
 /proc/start_dance_crowd(list/people, dance, beat = 4, start_at = 0, atom/from = null)
 	start_at = start_at || world.time + 2
 	for (var/mob/living/human/H in people)
-		H.start_dance(dance, beat, start_at + (from ? abs(dance_later(dance, from, H, dance_facing(H.dir))) * beat : 0))
+		H.start_dance(dance, beat, start_at + (from ? abs(dance_later(dance, from, H, limb_facing(H.dir))) * beat : 0))
 
 /// Returns when a dancer joining in starts the round that is going on, or 0 when nobody near does the same dance at the same beat.
 /obj/effect/dance_rig/proc/join_clock()
-	for (var/mob/living/human/H in range(6, owner))
+	for (var/mob/living/human/H in range(6, dancer))
 		var/obj/effect/dance_rig/other = H.dance_rig
 		if (!other || other == src || other.mode != LIMBS_DANCE || other.beat != beat || !other.round_beats || other.partner)
 			continue
 		if (dance == "crowd surf" && other.dance == "crowd hands")
 			return other.round_start + other.round_beats * beat // up with their next push
 		if (other.dance == dance)
-			. = other.round_start + dance_later(dance, H, owner, dance_facing(owner.dir)) * beat
+			. = other.round_start + dance_later(dance, H, dancer, limb_facing(dancer.dir)) * beat
 			while (. + other.round_beats * beat <= world.time)
 				. += other.round_beats * beat
 			return
@@ -241,10 +241,10 @@
 					var/list/up = dance_pose(ra = 70, re = 122, la = 44, le = 20, rl = 12, rk = -18, ll = -8, lk = -12, lean = 6, head = -2)
 					var/list/up_f = dance_pose(ra = 90, re = 122, la = 24, le = -40, rl = 8, ll = 10, hip = 0.5, lean = -1, head = -5)
 					if (hand == "l")
-						down = limb_other_hand(down)
-						up = limb_other_hand(up)
-						down_f = dance_mirrored(down_f)
-						up_f = dance_mirrored(up_f)
+						down = limb_pose_other_hand(down)
+						up = limb_pose_other_hand(up)
+						down_f = limb_pose_mirrored(down_f)
+						up_f = limb_pose_mirrored(up_f)
 					. += list(list(i == 1 ? 0.5 : 0.4, i == 1 ? "ease" : "in", down, down_f), list(i == 1 ? 0.5 : 0.6, "out", up, up_f))
 		if ("engineer nod")
 			// Head and shoulders on the beat. One slider goes up, slowly, and comes back while nobody looks.
@@ -282,13 +282,13 @@
 
 /// Returns where somebody on raised hands is for this pair of hands, as it looks on the screen: "under", "right", "left", "ahead", "behind", or "wait" when nobody is near.
 /obj/effect/dance_rig/proc/hands_reach()
-	for (var/mob/living/human/H in range(1, owner))
-		if (!H.dance_rig || H.dance_rig.mode != LIMBS_DANCE || H.dance_rig.dance != "crowd surf" || storey_of(H) != storey_of(owner))
+	for (var/mob/living/human/H in range(1, dancer))
+		if (!H.dance_rig || H.dance_rig.mode != LIMBS_DANCE || H.dance_rig.dance != "crowd surf" || storey_of(H) != storey_of(dancer))
 			continue
-		var/list/off = free_view_screen_offset(H.x - owner.x, H.y - owner.y, by)
+		var/list/off = free_view_screen_offset(H.x - dancer.x, H.y - dancer.y, by)
 		if (!off[1] && !off[2])
 			return "under"
-		var/list/seen = dance_turned(off[1], off[2], dir2angle(home) - 180)
+		var/list/seen = limb_turned(off[1], off[2], dir2angle(home) - 180)
 		seen[1] = round(seen[1], 1)
 		seen[2] = round(seen[2], 1)
 		// In front of somebody facing south is down the screen, their left hand to the right.
@@ -299,7 +299,7 @@
 
 /// Passes the dancer on to the hands on the next tile over time. Without any there, they are let down.
 /obj/effect/dance_rig/proc/surf_on(time)
-	var/hands = dance_hands_on(get_step(owner, facing), owner)
+	var/hands = dance_hands_on(get_step(dancer, facing), dancer)
 	if (!stride(time) || !hands)
 		rest(time)
 
@@ -307,7 +307,7 @@
 /obj/effect/dance_rig/proc/surf_above()
 	set waitfor = FALSE
 	var/me = run
-	var/mob/living/human/H = owner
+	var/mob/living/human/H = dancer
 	var/was = creature_depth_true_layer(H)
 	H.creature_depth_set_layer(was + SURF_LAYER)
 	face_all(facing)
@@ -325,12 +325,12 @@
 		step(load, facing)
 		if (load.loc == from)
 			return FALSE
-		owner.human_tile_drag_slide(load, from, time)
+		dancer.human_tile_drag_slide(load, from, time)
 	return stride(time)
 
 /// Returns the loose thing right ahead of the dancer that is worth pushing, or null.
 /obj/effect/dance_rig/proc/dance_load()
-	for (var/obj/structure/S in storey_contents(get_step(owner, facing), owner))
+	for (var/obj/structure/S in storey_contents(get_step(dancer, facing), dancer))
 		if (!S.anchored && S.density)
 			return S
 

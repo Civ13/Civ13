@@ -224,13 +224,13 @@ class TileSlideContracts(unittest.TestCase):
         moves = (ROOT / 'code/game/mob/living/carbon/human/dance_moves.dm').read_text(encoding='utf-8')
         stride = moves[moves.index('/obj/effect/dance_rig/proc/stride('):]
         stride = stride[:stride.index('\n/', 1)]
-        step = stride.index('\tstep(owner')
-        self.assertLess(stride.index('owner.human_tile_walking_step = TRUE'), step)
-        self.assertLess(step, stride.index('owner.human_tile_walking_step = FALSE'))
-        self.assertLess(stride.index('owner.human_tile_walking_step = FALSE'), stride.index('human_tile_step_slide('))
+        step = stride.index('\tstep(dancer')
+        self.assertLess(stride.index('dancer.human_tile_walking_step = TRUE'), step)
+        self.assertLess(step, stride.index('dancer.human_tile_walking_step = FALSE'))
+        self.assertLess(stride.index('dancer.human_tile_walking_step = FALSE'), stride.index('human_tile_step_slide('))
         dancing = (ROOT / 'code/game/mob/living/carbon/human/dancing.dm').read_text(encoding='utf-8')
-        perform = dancing[dancing.index('/obj/effect/dance_rig/proc/perform('):]
-        self.assertLess(perform.index('owner.human_tile_slide_claim()'), perform.index('while (run == me)'))
+        perform = dancing[dancing.index('/obj/effect/dance_rig/proc/dance_on('):]
+        self.assertLess(perform.index('dancer.human_tile_slide_claim()'), perform.index('perform(dance_routine()'))
 
     def test_old_slide_stalls_between_steps(self):
         steps = frame_steps(drawn_track(2.3, 30, carry=False))

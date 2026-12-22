@@ -22,13 +22,11 @@
 /// replaces the running one while lunges and glides keep their own sequences.
 #define BODY_MOTION_TAG "body_motion"
 
-// Moving limbs (code/game/mob/living/carbon/human/dancing.dm): what a person's rig is doing.
-#define LIMBS_IDLE 0
-#define LIMBS_DANCE 1
-#define LIMBS_GAIT 2 /// walking, running, sneaking or crawling
-#define LIMBS_WORK 3 /// a timed action
-#define LIMBS_ONCE 4 /// a single movement: a fall, lying down, getting up
-#define LIMBS_SEAT 5 /// at a control: driving, riding, rowing, gunnery
-#define LIMBS_MUSIC 6 /// playing an instrument
-/// How long the pieces stay on a person after their limbs come to rest, in case they move again.
-#define LIMBS_LINGER 15
+// Moving limbs (code/game/mob/living/carbon/human/dancing.dm): what a person's rig is doing, beside the core's LIMBS_IDLE,
+// LIMBS_GAIT and LIMBS_ONCE (core/__defines/limbs.dm).
+#define LIMBS_DANCE LIMBS_ROUTINE
+#define LIMBS_WORK 10 /// a timed action
+#define LIMBS_SEAT 11 /// at a control: driving, riding, rowing, gunnery
+#define LIMBS_MUSIC 12 /// playing an instrument
+/// The dances' own name for the core's way to write a pose.
+#define dance_pose limb_pose

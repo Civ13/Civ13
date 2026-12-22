@@ -18,4 +18,4 @@ ball lies in the net where nobody can take it, and goes back to its spot after
 2.5 seconds, or later when a save holds it.
 
 A crowd that dances for minutes must not make a new limb mask at every turn: the
-source test keeps `dance_cuts()` working each one out once.
+source test keeps the core's `cuts_for()` working each one out once.

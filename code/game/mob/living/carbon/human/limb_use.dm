@@ -198,7 +198,7 @@
 
 /// Points at a thing, ahead or out to the side it's on. Returns TRUE when it plays.
 /mob/living/human/proc/limb_point_at(atom/A)
-	var/way = dance_facing(dir)
+	var/way = limb_facing(dir)
 	var/turf/T = get_turf(A)
 	var/to_it = T && T != get_turf(src) ? get_dir(src, T) : way
 	if ((to_it & way) || (way & (EAST | WEST)))
