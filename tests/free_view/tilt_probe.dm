@@ -457,6 +457,56 @@ var/tilt_runtime_error = FALSE
 	V.centre = locate(12, 5, 1)
 	V.cut_update(0, list())
 	tilt_check(V.tilt_cut(locate(12, 10, 1)) == 99, "and stays whole when they stand in front of it")
+	// The same house with an upstairs over the west room.
+	for (var/x = 11 to 13)
+		for (var/y = 11 to 15)
+			new /obj/structure/loft/built(locate(x, y, 1))
+	V.reader.levels = null
+	V.sites.Cut()
+	V.scanned.Cut()
+	V.centre = locate(12, 13, 1)
+	V.cut_update(0, list(V.reader.buildings[V.tilt_inside()[1]] = TRUE))
+	tilt_check(V.tilt_inside().len == 1 && !V.hall_tile(), "a room with an upstairs over it is no hall")
+	tilt_check(V.tilt_cut(locate(12, 10, 1)) == 0 && V.tilt_cut(locate(16, 10, 1)) == 0, "its house still opens on the viewer's side")
+	tilt_check(V.tilt_cut(locate(12, 16, 1)) > 0, "and keeps the wall behind the room")
+
+	// ---- A hall open to its roof, x 20 to 29, y 10 to 24: galleries of two storeys at x 21 and 28, and a walkway across at y 15 and 16 ----
+	var/area/indoors = new
+	indoors.location = AREA_INSIDE
+	for (var/x = 20 to 29)
+		for (var/y = 10 to 24)
+			var/turf/T = locate(x, y, 1)
+			indoors.contents += T
+			var/walled = x == 20 || x == 29 || y == 10 || y == 24
+			if (walled)
+				new /obj/covers/brick_wall(T)
+			else
+				new /obj/covers/wood(T)
+			if (walled || x == 21 || x == 28)
+				new /obj/roof/wood/zombie_city(T)
+			if (!walled && (x == 21 || x == 28 || y == 15 || y == 16))
+				new /obj/structure/loft/built(T)
+			if (!walled && (x == 21 || x == 28))
+				var/obj/structure/loft/built/upper = new(T)
+				upper.storey = 2
+	V.reader.levels = null
+	V.sites.Cut()
+	V.scanned.Cut()
+	for (var/list/spot in list(list(24, 20, "on the open floor"), list(24, 17, "beside the walkway"), list(24, 16, "under the walkway"), list(24, 15, "under its other side")))
+		V.centre = locate(spot[1], spot[2], 1)
+		var/list/edges = V.tilt_inside()
+		tilt_check(edges.len && V.hall_tile(), "[spot[3]] they are in the hall")
+		tilt_check(V.hall_ceiling(edges) == 3, "[spot[3]] both galleries show ([V.hall_ceiling(edges)])")
+	for (var/list/spot in list(list(21, 18, "under a gallery"), list(24, 12, "in front of the walkway")))
+		V.centre = locate(spot[1], spot[2], 1)
+		V.cut_update(0, list(V.reader.buildings[locate(21, 18, 1)] = TRUE))
+		var/list/left = list()
+		for (var/x = 21 to 28)
+			left["[V.tilt_cut(locate(x, 10, 1))]"] = TRUE
+		tilt_check(left.len == 1 && left["0"], "[spot[3]] the hall's near wall goes down as one ([json_encode(left)])")
+		tilt_check(V.tilt_cut(locate(24, 24, 1)) > 0, "[spot[3]] its far wall stays up")
+	V.centre = locate(21, 18, 1)
+	tilt_check(V.tilt_inside().len == 1 && !V.hall_tile(), "the room under a gallery is no hall")
 	qdel(V)
 
 /world/New()
