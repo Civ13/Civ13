@@ -130,6 +130,20 @@
 /obj/structure/vehicle/New()
 	..()
 	safety_check()
+
+// The constructor leaves the controls alone during a load: they come back with the save.
+/obj/structure/vehicle/persistence_restore_finished()
+	..()
+	if (dwheel && !dwheel.origin)
+		SET_LAZY_ON(dwheel, origin, src)
+
+/// Gives an engine of cc its rated power and fuel use again: loads used to size it once more each time, leaving it weaker and weaker.
+/obj/structure/vehicle/proc/restore_engine_rating(cc)
+	if (!engine || engine.enginesize != cc)
+		return
+	engine.maxpower = initial(engine.maxpower) * (cc / 1000)
+	engine.fuelefficiency = initial(engine.fuelefficiency) * (cc / 1000)
+
 ////////MOVEMENT LOOP/////////
 /obj/structure/vehicle/proc/startmovementloop()
 	moving = TRUE
@@ -390,7 +404,8 @@
 	plane = GAME_PLANE
 	New()
 		..()
-		SET_LAZY_ON(dwheel, origin, src)
+		if (!persistence_saved_atom_construction)
+			SET_LAZY_ON(dwheel, origin, src)
 
 /obj/structure/vehicle/boat/b400
 	name = "diesel outrigger"
@@ -415,6 +430,10 @@
 			SET_LAZY_ON(engine, fueltank, fueltank)
 			engine.connections += axis
 			dwheel.forceMove(src)
+
+/obj/structure/vehicle/boat/b400/persistence_restore_finished()
+	..()
+	restore_engine_rating(400)
 
 /obj/structure/vehicle/boat/rhib
 	name = "rigid hull inflatable boat"
@@ -442,6 +461,10 @@
 			engine.connections += axis
 			dwheel.forceMove(src)
 
+/obj/structure/vehicle/boat/rhib/premade/persistence_restore_finished()
+	..()
+	restore_engine_rating(400)
+
 /obj/structure/vehicle/boat/sailboat
 	name = "sailing outrigger"
 	desc = "A sailing boat. Powered by the wind."
@@ -452,7 +475,8 @@
 
 	New()
 		..()
-		SET_LAZY_ON(dwheel, origin, src)
+		if (!persistence_saved_atom_construction)
+			SET_LAZY_ON(dwheel, origin, src)
 		cover_overlay = image(icon, "sail1")
 		cover_overlay.layer = MOB_LAYER + 2.11
 		cover_overlay_c = image(icon, "sail2")
@@ -838,7 +862,7 @@
 			update_customdesc()
 
 /obj/structure/vehicle/boat/proc/update_customdesc()
-	if (!engine || !fueltank)
+	if (!engine || !fueltank?.reagents)
 		return
 	desc = "A boat with a [engine.enginesize]cc engine. Has [fueltank.reagents.total_volume] of [fueltank.reagents.maximum_volume] units of fuel left."
 	return
@@ -877,7 +901,8 @@
 	light_color = "#e2ac53"
 	New()
 		..()
-		SET_LAZY_ON(dwheel, origin, src)
+		if (!persistence_saved_atom_construction)
+			SET_LAZY_ON(dwheel, origin, src)
 /obj/structure/vehicle/motorcycle/m125
 	name = "125cc motorcycle"
 	desc = "A 125cc, 4-stroke gasoline motorcycle."
@@ -885,6 +910,9 @@
 	health = 130
 /obj/structure/vehicle/motorcycle/m125/New()
 	..()
+	// A save or crossing rebuild brings its own engine, tank and controls.
+	if (persistence_saved_atom_construction)
+		return
 	engine = new/obj/structure/engine/internal/gasoline(src)
 	spawn(1)
 		engine.enginesize = 125
@@ -899,9 +927,15 @@
 
 	fueltank = new/obj/item/weapon/reagent_containers/glass/barrel/fueltank/bike(src)
 
+/obj/structure/vehicle/motorcycle/m125/persistence_restore_finished()
+	..()
+	restore_engine_rating(125)
+
 /obj/structure/vehicle/motorcycle/m125/full/New()
 	name = "Yamasaki M125"
 	..()
+	if (persistence_saved_atom_construction)
+		return
 	qdel(fueltank)
 	fueltank = new/obj/item/weapon/reagent_containers/glass/barrel/fueltank/bike/full(src)
 
@@ -920,7 +954,7 @@
 		update_customdesc()
 
 /obj/structure/vehicle/motorcycle/proc/update_customdesc()
-	if(engine && fueltank)
+	if(engine && fueltank?.reagents)
 		desc = "A [engine.enginesize]cc motorcycle. Has [fueltank.reagents.total_volume] of [fueltank.reagents.maximum_volume] units of fuel left."
 	return
 /obj/structure/vehicle/motorcycle/update_overlay()
