@@ -24,7 +24,10 @@
 		"contacts" = list("name" = "Contacts desk", "about" = "Traders pay 5% more of an item's value and charge 5% less per level.", "costs" = list(
 			list("EUR" = 100),
 			list("/obj/item/extraction_salvage" = 5, "GBP" = 150),
-			list("EUR" = 400, "GBP" = 300))))
+			list("EUR" = 400, "GBP" = 300))),
+		"pouch" = list("name" = "Secure pouch", "about" = "2 more spaces per level in the pouch that keeps its contents when you die in a raid.", "costs" = list(
+			list("/obj/item/stack/material/cloth" = 10, "EUR" = 150),
+			list("/obj/item/stack/material/kevlar" = 10, "EUR" = 500))))
 
 /// Returns the cached table of workbench recipes.
 /proc/extraction_safehouse_recipes()

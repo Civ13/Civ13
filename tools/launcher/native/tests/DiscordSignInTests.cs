@@ -115,6 +115,25 @@ static class DiscordSignInTests {
         Require(!stale.SignedIn, "an expired refresh token was kept");
         await Refuse(() => stale.JoinTicket(1714), "join ticket without sign-in");
 
+        // Unlink revokes the refresh token at Discord and forgets it, even when Discord is unreachable.
+        File.WriteAllText(Path.Combine(folder, DiscordSignIn.FileName), "{\"refresh_token\": \"refresh-9\"}");
+        var revoke = new FakeHttp((_, _) => (HttpStatusCode.OK, "{}"));
+        using (var revokeHttp = new HttpClient(revoke)) {
+            var linked = new DiscordSignIn(settings, folder, revokeHttp, _ => false, "https://discord.test/api");
+            Require(await linked.Unlink() && !linked.SignedIn && !File.Exists(Path.Combine(folder, DiscordSignIn.FileName)), "unlink kept the sign-in");
+            Require(revoke.Seen.Count == 1 && revoke.Seen[0].Url == "https://discord.test/api/oauth2/token/revoke" &&
+                revoke.Seen[0].Body.Contains("token=refresh-9") && revoke.Seen[0].Body.Contains("token_type_hint=refresh_token") &&
+                !revoke.Seen[0].Body.Contains("secret"), "revoke request is wrong");
+            Require(await linked.Unlink() && revoke.Seen.Count == 1, "unlink without a sign-in called Discord");
+        }
+        File.WriteAllText(Path.Combine(folder, DiscordSignIn.FileName), "{\"refresh_token\": \"refresh-10\"}");
+        using (var downHttp = new HttpClient(new FakeHttp((_, _) => (HttpStatusCode.ServiceUnavailable, "{}")))) {
+            var linked = new DiscordSignIn(settings, folder, downHttp, _ => false, "https://discord.test/api");
+            Require(!await linked.Unlink() && !linked.SignedIn, "an unconfirmed revoke kept the local sign-in");
+        }
+        // Cancel on Discord's page is a decline, which the launcher shows as "not now", not as a failure.
+        Require(new DiscordSignInDeclinedException("x") is DiscordSignInException, "a decline is not a sign-in outcome");
+
         // Only a well-formed ticket rides in the join link.
         Require(DiscordSignIn.ValidTicket(Ticket) && !DiscordSignIn.ValidTicket("a b") && !DiscordSignIn.ValidTicket(null) &&
             !DiscordSignIn.ValidTicket(new string('a', 129)) && !DiscordSignIn.ValidTicket(Ticket + "&x=1"), "ticket shape check");

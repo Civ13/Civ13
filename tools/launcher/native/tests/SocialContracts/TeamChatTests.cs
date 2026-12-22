@@ -24,13 +24,17 @@ internal static class TeamChatTests {
         Check(TeamChatWire.Parse("C13V 1 team " + B64("GERMAN")) is TeamChatTeam { Team: "GERMAN" }, "a team");
         Check(TeamChatWire.Parse("C13V 1 sent 12 1") is TeamChatSent { Request: 12, Ok: true }, "sent ok");
         Check(TeamChatWire.Parse("C13V 1 sent 12 0") is TeamChatSent { Request: 12, Ok: false }, "sent failed");
+        Check(TeamChatWire.Parse("C13V 2 hello") is TeamChatHello && TeamChatWire.Parse("C13V 2 team -") is TeamChatTeam { Team: null },
+            "a version 2 voice app sends the same team chat lines");
+        Check(TeamChatWire.Parse("C13V 2 voice connected") == null && TeamChatWire.Parse("C13V 2 speaking 1 r 1 " + B64("A")) == null,
+            "voice control lines are not team chat");
         var line = TeamChatWire.Parse("C13V 1 line 3 1700000000000 " + B64("Hans") + " " + B64("Hold the line ✓")) as TeamChatLine;
         Check(line != null && line.Line.Name == "Hans" && line.Line.Text == "Hold the line ✓" && line.Line.Own && line.Line.FromGame &&
               !line.Line.Shortened && line.Line.Sent == DateTimeOffset.FromUnixTimeMilliseconds(1700000000000), "a line with its flags and time");
         Check((TeamChatWire.Parse("C13V 1 line 4 1 " + B64("A") + " " + B64("x")) as TeamChatLine)?.Line.Shortened == true, "a shortened line");
         Check((TeamChatWire.Parse("C13V 1 line 0 1 " + B64("A") + " " + B64("a\nb")) as TeamChatLine)?.Line.Text == "a b", "control characters never reach the window");
         foreach (var bad in new[] {
-            "Voice connected.", "Joined team radio.", "C13V 2 hello", "C13V 1 hello extra", "C13V 1 team", "C13V 1 team !!!!",
+            "Voice connected.", "Joined team radio.", "C13V 3 hello", "C13V 1 hello extra", "C13V 1 team", "C13V 1 team !!!!",
             "C13V 1 team " + B64("   "), "C13V 1 sent 0 1", "C13V 1 sent x 1", "C13V 1 sent 1 2", "C13V 1 line 8 1 " + B64("A") + " " + B64("x"),
             "C13V 1 line 0 -1 " + B64("A") + " " + B64("x"), "C13V 1 line 0 1 " + B64("") + " " + B64("x"),
             "C13V 1 line 0 1 " + Convert.ToBase64String([0xff, 0xfe]) + " " + B64("x"), "C13V 1 line 0 1 QQ== " + new string('A', 20000), "", null

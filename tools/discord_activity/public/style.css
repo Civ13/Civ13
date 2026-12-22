@@ -32,10 +32,15 @@ canvas.stale { opacity: .35; }
 #log { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px; overflow-wrap: anywhere; font-size: 14px; }
 #log > div { margin-bottom: 3px; }
 #log h1, #log h2, #log h3 { font-size: 15px; }
-#talk { display: flex; gap: 6px; padding: 6px 8px; border-top: 1px solid #3b3025; }
+#talk { position: relative; display: flex; gap: 6px; padding: 6px 8px; border-top: 1px solid #3b3025; }
 input { font: inherit; min-width: 0; min-height: 36px; padding: 0 8px; color: #e9dfc8; background: #171310; border: 1px solid #66513b; border-radius: 4px; }
 input:focus-visible { outline: 2px solid #ffd985; outline-offset: 1px; }
 #words { flex: 1; }
+#words::placeholder { color: #a08f70; }
+#fits { position: absolute; z-index: 2; left: 8px; right: 8px; bottom: 100%; max-height: min(264px, 40vh); overflow: auto; padding: 4px; background: #211c16; border: 1px solid #806040; border-radius: 4px; }
+#fits .item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 10px; }
+#fits .item[aria-selected="true"] { background: #3b3025; color: #ffd985; }
+#fits small { color: #c5b48e; }
 #hands { display: flex; gap: 10px; padding: 0 8px 8px; }
 #pad { display: none; }
 #acts { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; }

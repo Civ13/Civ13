@@ -2322,8 +2322,9 @@ SUITES = {
     # A bank's exchange desk and the saved currency list (the native probe is tests/bank_exchange/probe.dm).
     'bank_exchange': {'files': ('tests/bank_exchange/test_source.py',),
         'paths': ('tests/bank_exchange/',), 'shared_paths': (
-            'code/modules/1713/bank_exchange.dm', 'code/modules/1713/banking.dm',
-            'code/modules/1713/fiatcurrency.dm')},
+            'code/modules/1713/bank_exchange.dm', 'code/modules/1713/exchange_board.dm',
+            'code/modules/1713/banking.dm', 'code/modules/1713/modern_terminal.dm',
+            'code/modules/1713/physical_data_lan.dm', 'code/modules/1713/fiatcurrency.dm')},
     # Building permits and trading licences (the native probe is tests/faction_permits/probe.dm).
     'faction_permits': {'files': ('tests/faction_permits/test_source.py',),
         'paths': ('tests/faction_permits/',), 'shared_paths': (
@@ -2425,6 +2426,8 @@ SUITES = {
         'paths': ('tests/faction_away_vehicles/', 'code/modules/agent_control/faction_away_vehicles.dm',
             'code/modules/agent_control/faction_away_repairs.dm',
             'code/modules/agent_control/faction_away_ships.dm', 'code/modules/naval/slipway.dm',
+            'code/modules/agent_control/faction_away_airships.dm', 'code/modules/naval/airship_yard.dm',
+            'code/modules/agent_control/faction_away_trains.dm', 'code/modules/1713/train_works.dm',
             'code/modules/agent_control/faction_away_driving.dm', 'code/modules/agent_control/faction_away_trips.dm',
             'code/game/mob/groups/faction_vehicles.dm'), 'shared_paths': (
             'code/modules/agent_control/faction_away_jobs.dm', 'code/modules/craft/vehicle_sheet_projects.dm',
@@ -3119,7 +3122,7 @@ SUITES = {
     # test_wiki_answers reads the wiki guides under wiki/src and the question
     # set; both belong to this suite alone (wiki.yml also runs it).
     'help_wiki_guides': {'files': ('tests/player_help/test_wiki_guides.py', 'tests/player_help/test_wiki_answers.py',
-                                   'tests/player_help/test_hillclimb_eval.py'),
+                                   'tests/player_help/test_hillclimb_eval.py', 'tests/player_help/test_reviewed_notes.py'),
         'paths': ('wiki/src/', 'tests/player_help/wiki_eval/'), 'shared_paths': (
             'code/game/mob/living/carbon/human/shit_piss.dm',
             'code/game/mob/living/carbon/human/emotes/emote.dm',

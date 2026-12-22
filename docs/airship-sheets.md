@@ -71,7 +71,8 @@ power, it lays her bow to the north (sheet tile `(col, row)` on
 `(x + col, y + length - row + 1)`), hangs her cells empty, sets up the first
 helm facing north, makes each engine at the sheet's size and connects it to
 the nearest unused tank, commissions her under the sheet's name and holds her
-in place.
+in place. When the sheet is posted on a faction's work board, she counts for that
+plan and is listed under Faction Vehicles.
 
 ## Drawing her lines
 

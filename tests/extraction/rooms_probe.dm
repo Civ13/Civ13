@@ -39,7 +39,7 @@
 				var/value = 0
 				for (var/list/node in graph["nodes"])
 					value += traders[buyer]["policy"] ? extraction_trader_policy.value(node, traders[buyer]["policy"]) : 0
-				equipment_assert(round(value * (traders[buyer]["spread_bps"] + 1500) / 10000) <= entry["price"] * 0.85, "with a level 3 desk, [buyer] still pays less than [seller] charges for [entry["label"]]")
+				equipment_assert(round(value * (traders[buyer]["spread_bps"] + 1500) / 10000) <= entry["price"] * 0.8, "with a level 3 desk and full standing, [buyer] still pays less than [seller] charges for [entry["label"]]")
 			qdel(product)
 	for (var/recipe_id in extraction_safehouse_recipes())
 		var/obj/item/output = extraction_trader_product(extraction_safehouse_recipes()[recipe_id])

@@ -100,6 +100,15 @@ For example, a bank that buys 100 Wolf Crowns for 40 silver and sells 100 for 50
 
 A bank within two tiles of a telegraph can pick **Read other banks' rates by wire**. It lists the rates of every bank with a telegraph on the same line, so you can see where a currency is worth more.
 
+**The exchange board.** In the Modern era, a cable network terminal or [land data terminal](Guide_to_Communications.md#data-cables) has an **Exchange board** page. It covers every bank that has a powered terminal within two tiles of its counter on the same network. The board shows:
+
+- the market rate of each currency, which is the average of the last 3 days' trades
+- which bank pays the most for a currency and which charges the least
+- a chart of up to 14 days of past trades
+- offers between banks
+
+A banker using the terminal beside their own counter can post up to five offers there, such as 500 of one currency for 200 of another. An offer is a notice. The two banks settle it by carrying or sending the money.
+
 ## Land and deeds
 
 A faction can register land and hand it out by deed.

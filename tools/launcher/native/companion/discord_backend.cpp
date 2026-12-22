@@ -84,10 +84,31 @@ struct DiscordBackend::State {
     delete c;
   }
 };
+std::string launch_command(const std::string &path) {
+  const auto cut = path.find_last_of("\\/");
+  if (cut == std::string::npos || cut == 0)
+    return {};
+  const auto folder_end = cut;
+  const auto parent_cut = path.find_last_of("\\/", folder_end - 1);
+  if (parent_cut == std::string::npos)
+    return {};
+  std::string folder = path.substr(parent_cut + 1, folder_end - parent_cut - 1);
+  for (auto &c : folder)
+    if (c >= 'A' && c <= 'Z')
+      c = char(c - 'A' + 'a');
+  if (folder != "social")
+    return {};
+  const auto root = path.substr(0, parent_cut + 1); // Keeps its separator
+  // A quote cannot be escaped in a Windows command line; controls never belong.
+  for (unsigned char c : root)
+    if (c == '"' || c < 0x20 || c == 0x7f)
+      return {};
+  return "\"" + root + "Civ13.exe\" " + launch_flag;
+}
 void set_discord_api(const DiscordApi *value) noexcept { installed.store(value); }
 const DiscordApi *discord_api() noexcept { return installed.load(); }
-DiscordBackend::DiscordBackend(TokenStore *store)
-    : state_(std::make_shared<State>()), store_(store) {}
+DiscordBackend::DiscordBackend(TokenStore *store, std::string launch)
+    : state_(std::make_shared<State>()), store_(store), launch_(std::move(launch)) {}
 DiscordBackend::~DiscordBackend() { stop(); }
 bool DiscordBackend::start(uint64_t application) {
   auto &s = *state_;
@@ -117,6 +138,12 @@ bool DiscordBackend::start(uint64_t application) {
   api().Client_SetActivityJoinCallback(&s.client, State::joined,
                                          State::join_freed,
                                          new State::JoinContext{state_, s.runtime});
+  // So Discord can start the launcher for a Join while it is closed; the join
+  // itself then arrives through the callback above once this companion runs.
+  if (!launch_.empty() && api().Client_RegisterLaunchCommand)
+    api().Client_RegisterLaunchCommand(
+        &s.client, application,
+        {reinterpret_cast<uint8_t *>(const_cast<char *>(launch_.data())), launch_.size()});
   return true;
 }
 bool DiscordBackend::publish(const Activity &value) {
@@ -216,13 +243,39 @@ std::optional<SocialEvent> DiscordBackend::take_social() {
     return std::nullopt;
   return social_->take();
 }
+bool DiscordBackend::invites(bool on) {
+  state_->check();
+  return state_->live && social_ && social_->invites(on);
+}
+bool DiscordBackend::invite_action(InviteAction action, uint64_t request, uint64_t target,
+                                   const std::string &text) {
+  state_->check();
+  return state_->live && social_ && social_->act(action, request, target, text);
+}
+bool DiscordBackend::relations(bool on) {
+  state_->check();
+  return state_->live && social_ && social_->relations(on);
+}
+bool DiscordBackend::relation_action(RelationAction action, uint64_t request, uint64_t target,
+                                     const std::string &name) {
+  state_->check();
+  return state_->live && social_ && social_->relate(action, request, target, name);
+}
 std::optional<std::string> DiscordBackend::take_join() {
   auto &s = *state_;
   s.check();
-  std::lock_guard lock(s.gate);
-  auto join = std::move(s.join);
-  s.join.reset();
-  return join;
+  {
+    std::lock_guard lock(s.gate);
+    if (s.join) {
+      auto join = std::move(s.join);
+      s.join.reset();
+      return join;
+    }
+  }
+  // An invite the player accepted in the launcher joins the same way.
+  if (s.live && social_)
+    return social_->take_join();
+  return std::nullopt;
 }
 void DiscordBackend::clear() noexcept {
   auto &s = *state_;
