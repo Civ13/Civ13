@@ -22447,7 +22447,7 @@
 ":recognition_spoken_name": ["text", "Returns up to three capitalised name words from the start of text, or null."],
 ":recognition_subjects": ["message, list/viewers", "Returns the humans among viewers whose appearance name is written in message, for recognize_in."],
 ":recompression_time": ["severity", "Returns how long treating bends of severity takes."],
-":record_account": ["who", "Returns who a record is about: a ckey, or \"d:<Discord id>\" for someone without one."],
+":record_account": ["who", "Returns who a record is about: a ckey, or `d:<Discord id>` for someone without one."],
 ":record_deed": ["mob/living/human/H, kind, text", "Records a deed of the given kind and text for human H. Returns FALSE when it cannot be recorded."],
 ":record_guided_work": ["mob/user, result_path_string", "Credits H for guided work on result_path_string beside a teacher. Returns TRUE when it counted."],
 ":record_subject_prototype": ["mob/living/human/H, result_path_string", "Records that H made result_path_string as a prototype, crediting the book. Returns the result, or 0 when not applicable."],

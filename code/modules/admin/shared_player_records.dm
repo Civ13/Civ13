@@ -60,7 +60,7 @@ var/global/datum/shared_records/shared_records = new
 	var/snapshots_read = FALSE // TRUE once the snapshot files were read at startup
 	var/list/watches = null // snapshot file name = its background reader (async_files.dm)
 
-/// Returns who a record is about: a ckey, or "d:<Discord id>" for someone without one.
+/// Returns who a record is about: a ckey, or `d:<Discord id>` for someone without one.
 /proc/record_account(who)
 	return is_account_key(who) ? who : ckey(who)
 
