@@ -607,6 +607,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 		track_loot(I)
 	H.forceMove(destination)
 	H.status_flags &= ~GODMODE
+	room_raid_benefits(H)
 	S.transitioning = FALSE
 	to_chat(H, "Raid [raid["sequence"]] started. Extract to keep your carried loot. Death or an interrupted server raid forfeits this loadout, except what is in your secure pouch. Use Ways Out to list the extraction points. [conditions_text()]")
 	return TRUE
