@@ -380,6 +380,40 @@ var/naval_runtime_error = FALSE
 	mid = S.steer_goal_middle()
 	S.steer_goal = locate(round(mid[1] / world.icon_size), round(mid[2] / world.icon_size), 2)
 	naval_check(isnull(S.steer_goal_bearing()) && isnull(S.steer_goal), "she stops steering for the spot when she reaches it")
+	// ---- Coming in by leading marks from the wheel (harbour_approach.dm) ----
+	naval_check(!W.channel_row(), "with no marks set up the wheel offers no channel")
+	var/obj/structure/leading_mark/front = new(locate(18, 30, 2))
+	var/obj/structure/leading_mark/rear = new(locate(10, 30, 2))
+	front.lead_name("Sable Sound")
+	rear.lead_name("Sable Sound")
+	S.channels_known = null
+	var/wind_was = map.winddirection
+	map.winddirection = "East"
+	naval_check(W.channel_row() && channel_names(S.channels()).len == 1, "with two in line it does")
+	S.anchor = FALSE
+	W.wheel_take_channel(helmsman, "1")
+	naval_check(S.passage && S.passage.channel == "Sable Sound" && S.steer_goal, "taking it she makes for its seaward end ([S.passage ? "[S.passage.goals.len] goals" : "no passage"], [json_encode(S.channels())])")
+	W.wheel_take_channel(helmsman, "0")
+	naval_check(!S.passage && !S.steer_goal, "and leaves it again when told")
+	W.wheel_take_channel(helmsman, "1")
+	var/list/channel = S.channels()[1]
+	var/turf/end = channel["end"]
+	var/datum/sea_passage/route = S.passage
+	route.goals = list(channel["start"], end)
+	route.replot()
+	S.moving = TRUE
+	for (var/i = 1 to 4000)
+		if (QDELETED(route) || S.passage != route)
+			break
+		steer_sail(S, 1)
+	mid = S.steer_goal_middle()
+	naval_check(!S.passage && S.anchor && !S.moving, "she sails in along it and, under sail, anchors at the end")
+	naval_check(get_dist(locate(round(mid[1] / 32, 1), round(mid[2] / 32, 1), 2), end) <= 3, "where the channel ends ([mid[1] / 32],[mid[2] / 32] for [end.x],[end.y])")
+	S.anchor = FALSE
+	S.moving = TRUE
+	map.winddirection = wind_was
+	qdel(front)
+	qdel(rear)
 	held = S.steer_angle()
 	qdel(helmsman)
 

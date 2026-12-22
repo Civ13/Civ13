@@ -2538,6 +2538,8 @@
 #include "code\modules\naval\hull_astern.dm"
 #include "code\modules\naval\hull_course.dm"
 #include "code\modules\naval\hull_steer_spot.dm"
+#include "code\modules\naval\leading_marks.dm"
+#include "code\modules\naval\harbour_approach.dm"
 #include "code\modules\naval\hull_mfd.dm"
 #include "code\modules\naval\air_hull_mfd.dm"
 #include "code\modules\naval\flight_save_risk.dm"

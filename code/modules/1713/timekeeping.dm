@@ -488,16 +488,19 @@
 
 /obj/structure/lighthouse_beacon/on_runtime_spawn()
 	..()
+	lead_register() // naval/leading_marks.dm
 	if (lit)
 		light_up()
 
 /obj/structure/lighthouse_beacon/after_load()
 	..()
+	lead_register()
 	if (lit)
 		light_up()
 
 /obj/structure/lighthouse_beacon/Destroy()
 	processing_objects -= src
+	LAZYREMOVE(leading_marks, src)
 	return ..()
 
 /// Returns how much burn time item I gives the beacon as fuel, or 0 if it is not fuel.
@@ -554,6 +557,7 @@
 	..()
 	if (within_reach(user, src))
 		to_chat(user, SPAN_NOTICE("It holds fuel for about [fuel] minutes."))
+	lead_examine(user)
 
 /obj/structure/lighthouse_beacon/process_interval(configured_seconds = 2)
 	if (QDELETED(src) || !lit)

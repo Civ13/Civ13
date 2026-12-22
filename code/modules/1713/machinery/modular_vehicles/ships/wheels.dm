@@ -18,7 +18,7 @@
 		ui_interact(m, force_open = FALSE)
 
 /obj/structure/vehicleparts/shipwheel/ui_actions(ui_key)
-	return list("set_anchor", "set_sails", "set_heading_left", "set_heading_right", "set_rudder", "set_reversed", "set_engine", "increase_speed", "decrease_speed")
+	return list("set_anchor", "set_sails", "set_heading_left", "set_heading_right", "set_rudder", "set_reversed", "set_engine", "increase_speed", "decrease_speed", "take_channel")
 
 // The helm: heading and anchor always, sails with masts, engine and speed with an engine.
 /obj/structure/vehicleparts/shipwheel/ui_interact(mob/viewer, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = TRUE)
@@ -40,6 +40,10 @@
 	var/list/rows = list(panel_row("Heading", "[heading_word][reversed ? " (reversed)" : ""]", buttons = heading_buttons))
 	if (rudder)
 		rows += list(rudder)
+		// Leading marks she can come in by (naval/harbour_approach.dm).
+		var/list/channel = channel_row()
+		if (channel)
+			rows += list(channel)
 	rows += list(panel_row("Anchor", ship.anchor ? "Anchored" : "Lifted", buttons = list(panel_button(ship.anchor ? "Lift" : "Drop", "set_anchor"))))
 	if (ship.masts.len >= 1)
 		rows += list(panel_row("Sails", sails_on ? "Hoisted" : "Retracted", buttons = list(panel_button(sails_on ? "Retract" : "Hoist", "set_sails"))))
@@ -130,6 +134,8 @@
 	if (href_list["set_rudder"])
 		if (wheel_set_rudder(user, href_list["set_rudder"]))
 			spamtimer = max(spamtimer, world.time + 5)
+	if (href_list["take_channel"])
+		wheel_take_channel(user, href_list["take_channel"])
 	if (href_list["set_reversed"])
 		// Only an engine backs her: a ship under sail alone cannot go astern.
 		if (!reversed && !ship.engine)

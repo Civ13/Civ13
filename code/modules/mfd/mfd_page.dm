@@ -102,13 +102,15 @@
 //   the square her lookout sees to (the game counts tiles squarely), ships,
 //   unknown contacts, boats and aircraft where they lie, harbours green when
 //   they would take her and red when not, anything beyond the plot pinned to
-//   its edge. A press on the plot lays a line there: its legs, amber until
+//   its edge; the channels between leading marks (harbour_approach.dm) as a
+//   dashed line through the two marks, red when she cannot come in by it,
+//   faint while the marks are not made out. A press on the plot lays a line there: its legs, amber until
 //   she follows it and green then, her outline at each turn, each leg's time,
 //   and a fan as wide as she may be off it by the end of each leg. ADD PLACES
 //   makes the next presses carry the line on instead of laying a new one.
 //   Beside the plot her position, the line's length, time and legs, the
-//   contacts and harbours by distance, the keys for the line and the key that
-//   makes for a berth (B).
+//   contacts, harbours and channels by distance, the keys for the line, the
+//   key that makes for a berth (B) and one for each channel near by.
 // - DIVE (a diving hull, hull_diving.dm; on the tiller it only reads, at the
 //   diving station it has the key): SURFACED, DIVED or LOST TRIM, large; the
 //   sea in section from the surface to the abyss with the seabed where she
@@ -1557,7 +1559,7 @@ button{box-sizing:border-box;padding-top:calc((28px - 1cap)/2);padding-bottom:ca
 <div class='sec'><h2>POSITION <span id='c_sq'></span></h2><div class='in'><div class='g' id='c_pos'></div></div></div>
 <div class='sec' id='c_linesec'><h2>THE LINE <span id='c_ln'></span></h2><div class='in'><div class='g' id='c_line'></div><div id='c_legs'></div></div></div>
 <div class='sec' style='flex:1 1 0;min-height:0;display:flex;flex-direction:column'><h2>CONTACTS <span>tiles</span></h2><div class='in lst' id='c_con'></div></div>
-<div class='sec' style='flex:1 1 0;min-height:0;display:flex;flex-direction:column'><h2>HARBOURS <span>tiles</span></h2><div class='in lst' id='c_har'></div></div>
+<div class='sec' style='flex:1 1 0;min-height:0;display:flex;flex-direction:column'><h2>HARBOURS AND CHANNELS <span>tiles</span></h2><div class='in lst' id='c_har'></div></div>
 <div class='sec' style='margin-bottom:0'><h2>ORDERS</h2><div class='in'><div id='cctl'></div></div></div>
 </div></div></div>
 <div class='pg' id='p_aircraft_FLIGHT'><div style='display:flex;height:100%'>
@@ -2627,7 +2629,7 @@ h+=cell('SAILS',d.sail_point?up(d.sail_point):'<small>NONE RIGGED</small>',d.luf
 $('h_wind').innerHTML=h;
 // the line she follows
 var ln=d.line;$('h_linesec').style.display=ln?'':'none';
-if(ln){var lo=Number(ln.off)||0;$('h_ln').innerHTML=num(ln.legs)+(Number(ln.legs)==1?' LEG LEFT':' LEGS LEFT');
+if(ln){var lo=Number(ln.off)||0;$('h_ln').innerHTML=ln.channel?'INTO '+up(ln.channel):num(ln.legs)+(Number(ln.legs)==1?' LEG LEFT':' LEGS LEFT');
 $('h_line').innerHTML=cell('OFF THE LINE',Math.abs(lo)<0.5?'<span class="ok">ON IT</span>':num(Math.abs(lo),1)+' <small>TILES TO '+sideW(lo)+'</small>',Math.abs(lo)>=3?'amb':'','wide')+cell(Number(ln.legs)==1?'THE END IN':'NEXT TURN IN',num(ln.left)+' <small>TILES</small>','','wide');}
 // what lies on her course
 $('h_lk').innerHTML=d.lookout?'LOOKOUT POSTED':'NO LOOKOUT';
@@ -2780,7 +2782,7 @@ if(d.dark)h+=cell('LIGHTS','DOUSED','amb','wide');}
 $('c_pos').innerHTML=h;
 lineH(d);
 var os=d.controls||[];h=d.line?'<button class="'+(ADDING?'on wide':'')+'" onclick="adding()" title="The next places pressed carry this line on">'+(ADDING?'Adding places: click the chart':'Add places')+'</button>':'';
-for(i=0;i<os.length;i++)h+='<button id="cb_h'+i+'" onclick="ord('+i+')" title="'+esc(os[i])+'">'+(os[i]=='Make for a berth'?'<u>B</u>':'')+esc(os[i])+'</button>';
+for(i=0;i<os.length;i++)h+='<button id="cb_h'+i+'"'+(/^Come in by /.test(os[i])?' class="wide"':'')+' onclick="ord('+i+')" title="'+esc(os[i])+'">'+(os[i]=='Make for a berth'?'<u>B</u>':'')+esc(os[i])+'</button>';
 $('cctl').innerHTML=h||'<div class="watch">No order to give from the chart.</div>';
 var cb=$('c_con'),hb=$('c_har');
 h='';for(i=0;i<ct.length;i++){var m=ct[i],what=m.kind=='ship'?String(m.state||''):m.kind=='unknown'?'':String(m.kind)+(m.state?', '+m.state:'');
@@ -2788,8 +2790,22 @@ h+='<div class="it" style="color:'+conCol(m)+'" title="'+esc(m.name)+(what?', '+
 cb.innerHTML=h||'<div class="it dim"><span class="t">'+(d.afloat?'Nothing in sight.':'-')+'</span></div>';trimTo(cb,'in sight');
 h='';for(i=0;i<ht.length;i++){var q=ht[i],fr=Number(q.freight)||0;
 h+='<div class="it" style="color:'+(q.takes?C.green:C.red)+'" title="'+esc(q.name)+(q.takes?', would take her':', '+esc(q.why||'would not take her'))+', '+esc(q.bearing)+'"><span class="n">'+num(q.tiles)+'</span><span class="t">'+up(q.name)+(fr?'<small>'+fr+' FREIGHT</small>':'')+'</span><span class="b">'+(BRGS[q.bearing]||up(q.bearing))+'</span></div>';}
-hb.innerHTML=h||'<div class="it dim"><span class="t">'+(d.afloat?'No harbour on this sea.':'-')+'</span></div>';trimTo(hb,'harbours');
+var ch=d.channels||[];
+for(i=0;i<ch.length;i++){var w=ch[i],st=w.why?'SHUT TO HER':w.seen?'MARKS SEEN':'';
+h+='<div class="it" style="color:'+chCol(w)+'" title="The channel '+esc(w.name)+(w.why?': '+esc(w.why):'')+'"><span class="n">'+num(w.tiles)+'</span><span class="t">'+up(w.name)+(st?'<small>'+st+'</small>':'')+'</span><span class="b">'+(d.relative?'':'IN '+deg3(w.steer)+'&deg;')+'</span></div>';}
+hb.innerHTML=h||'<div class="it dim"><span class="t">'+(d.afloat?'No harbour on this sea.':'-')+'</span></div>';trimTo(hb,'harbours or channels');
 plot(d,ct,ht);
+}
+function chCol(w){return w.why?C.red:C.hot;}
+// the channels: the line through the two marks out to the seaward end, a bar at each mark
+function drawChannels(g,d,cx,cy,S,label){
+var ch=d.channels||[],i,k;
+for(i=0;i<ch.length;i++){var w=ch[i],f=w.front,r=w.rear,o=w.start||f;if(!f||!r)continue;
+var a=[cx+r[0]*S,cy-r[1]*S],b=[cx+o[0]*S,cy-o[1]*S],m=[cx+f[0]*S,cy-f[1]*S],th=Number(w.steer)*Math.PI/180,nx=Math.cos(th),ny=Math.sin(th),col=chCol(w);
+g.strokeStyle=col;g.lineWidth=1.5;g.globalAlpha=w.seen||w.why?0.9:0.5;if(g.setLineDash)g.setLineDash([10,4]);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();if(g.setLineDash)g.setLineDash([]);
+g.lineWidth=3;for(k=0;k<2;k++){var q=k?a:m,l=k?8:5;g.beginPath();g.moveTo(q[0]-nx*l,q[1]-ny*l);g.lineTo(q[0]+nx*l,q[1]+ny*l);g.stroke();}
+if(w.end){g.lineWidth=1.5;g.beginPath();g.moveTo(cx+w.end[0]*S-nx*5,cy-w.end[1]*S-ny*5);g.lineTo(cx+w.end[0]*S+nx*5,cy-w.end[1]*S+ny*5);g.stroke();}
+g.globalAlpha=1;label(up(w.name),m[0]+4,m[1]+4,col);}
 }
 // minutes and seconds in plain figures
 function mins(s){if(!known(s))return '- -';s=Math.max(0,Math.round(Number(s)||0));var m=Math.floor(s/60),q=s%60;return m>=600?'OVER 10 H':m+':'+(q<10?'0':'')+q;}
@@ -2803,7 +2819,7 @@ function adding(){ADDING=!ADDING;render();}
 function lineH(d){
 var ln=d.line,i,h;$('c_linesec').style.display=ln?'':'none';if(!ln){ADDING=false;return;}
 var ls=ln.legs||[];
-$('c_ln').innerHTML=ln.draft?'NOT FOLLOWED YET':'SHE FOLLOWS IT';
+$('c_ln').innerHTML=ln.channel?'INTO '+up(ln.channel):ln.draft?'NOT FOLLOWED YET':'SHE FOLLOWS IT';
 h=cell('TILES',num(ln.tiles),'','odd')+cell('MINUTES',mins(ln.seconds),known(ln.seconds)?'':'bad','even');
 h+=cell('HEADING SURE TO','&plusmn;'+num(ln.doubt,Number(ln.doubt)%1?1:0)+'&deg;'+(ln.by_eye?' <small>BY EYE</small>':''),ln.by_eye?'amb':'','wide');
 $('c_line').innerHTML=h;
@@ -2875,6 +2891,7 @@ taken.push([cx-12,cy+14,24]);taken.push([cx-12,cy,24]);
 // her heading, out to where she sees
 var hd=known(d.course)?Number(d.course):BRG[d.heading];
 if(hd!==undefined){var ha=hd*Math.PI/180,hl=Math.max(40,(sees||range)*S);g.strokeStyle=C.dim;g.lineWidth=1;if(g.setLineDash)g.setLineDash([2,5]);g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.sin(ha)*hl,cy-Math.cos(ha)*hl);g.stroke();if(g.setLineDash)g.setLineDash([]);}
+drawChannels(g,d,cx,cy,S,label);
 drawLine(g,d,cx,cy,S,label);
 for(i=0;i<marks.length;i++){var M=marks[i];if(M[0][2])pin(M[0],M[3]);sym(g,M[1],M[0][0],M[0][1],M[2],M[3]);}
 sym(g,'ship',cx,cy,hd||0,C.hot,true);
