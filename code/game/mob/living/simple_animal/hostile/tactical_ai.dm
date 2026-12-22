@@ -13,7 +13,7 @@
 	for(var/turf/T in turfs)
 		if(T == end) break
 		if(T.opacity) return FALSE
-		for(var/atom/A in T)
+		for(var/atom/A in T) // any storey: nothing up on a storey is opaque
 			if(A.opacity) return FALSE
 	return TRUE
 
@@ -118,8 +118,10 @@
 	var/list/turfs = getline2(start, end, FALSE)
 	for(var/turf/T in turfs)
 		if(T == end) continue
-		for(var/mob/living/L in T)
+		for(var/mob/living/L in T) // any storey: the storey is checked below
 			if(L.stat == DEAD) continue
+			// Only friends on the storey the shot leaves or the one it goes to can be hit.
+			if(!same_storey(L, src) && !same_storey(L, target)) continue
 			if(ishuman(L))
 				var/mob/living/human/H = L
 				if(H.faction_text == faction)
@@ -1070,7 +1072,7 @@
 				if (obstacle.dir == reverse_dir[dir])
 					obstacle.attack_generic(src, rand(melee_damage_lower, melee_damage_upper), attacktext)
 					return
-			var/obj/structure/obstacle = locate(/obj/structure, get_step(src, dir))
+			var/obj/structure/obstacle = storey_locate(/obj/structure, get_step(src, dir), src)
 			if (istype(obstacle, /obj/structure/window) || istype(obstacle, /obj/structure/closet) || istype(obstacle, /obj/structure/table) || istype(obstacle, /obj/structure/grille))
 				obstacle.attack_generic(src, rand(melee_damage_lower, melee_damage_upper), attacktext)
 			else if (istype(obstacle, /obj/structure/simple_door))

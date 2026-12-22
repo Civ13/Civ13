@@ -169,7 +169,7 @@
 		for (var/turf/T in range(get_turf(src), 1))
 			if ((prob(90) || T == get_turf(src)) && !T.density)
 				var/blocked = FALSE
-				for (var/obj/structure/S in T)
+				for (var/obj/structure/S in storey_contents_at(T, burst_storey))
 					if (S.density && !S.low)
 						blocked = TRUE
 						break
@@ -178,7 +178,7 @@
 				var/obj/effect/fire/flames = new/obj/effect/fire(T, burst_storey)
 				if (QDELETED(flames))
 					continue
-				for (var/mob/living/L in T)
+				for (var/mob/living/L in T) // any storey: fire_reaches() compares the storeys
 					if (L.on_fire || !fire_reaches(L, flames))
 						continue
 					L.fire_stacks += ceil(alcohol_power/1000)

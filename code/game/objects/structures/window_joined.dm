@@ -139,6 +139,10 @@
 /proc/joined_window_joins(family, atom/W)
 	if (joined_window_family(W) == family)
 		return TRUE
+	// Upstairs the walls are pieces of the storey (loft_storeys.dm).
+	if (istype(W, /obj/structure/loft))
+		var/obj/structure/loft/L = W
+		return L.blocks
 	if (istype(W, /obj/covers))
 		var/obj/covers/C = W
 		return C.wall && C.adjusts && C.base_icon_state == family
@@ -151,7 +155,7 @@
 		var/turf/T = get_step(A, checkdir)
 		if (!T)
 			continue
-		for (var/atom/CV in T)
+		for (var/atom/CV in storey_contents(T, A))
 			if (A.can_join_with(CV))
 				junction |= checkdir
 				break
@@ -165,7 +169,7 @@
 		var/turf/T = get_step(A, checkdir)
 		if (!T)
 			continue
-		for (var/atom/CV in T)
+		for (var/atom/CV in storey_contents(T, A))
 			if (A.can_join_with(CV))
 				junction |= checkdir
 				break

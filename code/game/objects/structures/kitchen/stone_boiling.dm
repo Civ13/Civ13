@@ -97,7 +97,7 @@
 /// Returns TRUE when candidate heat source is usable by H for boiling with stone.
 /obj/item/weapon/reagent_containers/food/drinks/drinkingglass/wood/proc/stone_boil_candidate_stone(mob/living/human/H, obj/structure/candidate)
 	var/turf/T = get_turf(candidate)
-	var/obj/item/stack/material/stone/stone = locate(/obj/item/stack/material/stone) in T
+	var/obj/item/stack/material/stone/stone = storey_locate(/obj/item/stack/material/stone, T, H)
 	if (candidate.loc == T && H.Adjacent(candidate) && candidate.stone_heat_ready() && !candidate.stone_heat_busy() && stone && stone.amount >= 1)
 		return stone
 	return null

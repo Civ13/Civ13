@@ -344,7 +344,7 @@
 	var/list/at = row["at"]
 	if (!islist(at) || at.len != 3)
 		return null
-	for (var/obj/structure/S in locate(at[1], at[2], at[3]))
+	for (var/obj/structure/S in locate(at[1], at[2], at[3])) // any storey: the plan's code tells the workshop apart
 		. = faction_plan_press_progress(S, row["code"])
 		if (.)
 			return

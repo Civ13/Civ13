@@ -326,8 +326,10 @@ GLOBAL_DATUM_INIT(has_discord_embeddable_links, /regex, regex("(https?://\[^\\s|
 
 	return toReturn
 
-/// Returns TRUE when turf T cannot be walked onto, being dense, deep water, broken floor or holding a dense object.
-/proc/is_blocked_turf(var/turf/T)
+/// Returns TRUE when turf T cannot be walked onto on storey (0: the ground), being dense, deep water, broken floor or holding a dense object. Off the ground it needs a free floor, or stairs down, there.
+/proc/is_blocked_turf(var/turf/T, storey = 0)
+	if (storey)
+		return !loft_walkable(T, null, storey) && !storey_stairs_to(T, storey)
 	var/cant_pass = FALSE
 	if (!T || T.density) cant_pass = TRUE
 	else if (istype(T, /turf/floor/beach/water/deep) && !T.iscovered())
@@ -335,7 +337,7 @@ GLOBAL_DATUM_INIT(has_discord_embeddable_links, /regex, regex("(https?://\[^\\s|
 	else if (istype(T, /turf/floor/broken_floor) && !T.iscovered())
 		cant_pass = TRUE
 	else
-		for (var/atom/A in T)
+		for (var/atom/A in storey_contents_at(T, 0))
 			if (A.density)
 				if (istype(A, /obj/structure/simple_door))
 					var/obj/structure/simple_door/D = A
@@ -355,10 +357,11 @@ GLOBAL_DATUM_INIT(has_discord_embeddable_links, /regex, regex("(https?://\[^\\s|
 
 /// Returns the step from ref toward trg, trying neighbouring directions when the direct step is blocked.
 /proc/get_step_towards2(var/atom/ref , var/atom/trg)
+	var/storey = storey_of(ref)
 	var/base_dir = get_dir(ref, get_step_towards(ref,trg))
 	var/turf/temp = get_step_towards(ref,trg)
 
-	if (is_blocked_turf(temp))
+	if (is_blocked_turf(temp, storey))
 		var/dir_alt1 = turn(base_dir, 90)
 		var/dir_alt2 = turn(base_dir, -90)
 		var/turf/turf_last1 = temp
@@ -367,10 +370,10 @@ GLOBAL_DATUM_INIT(has_discord_embeddable_links, /regex, regex("(https?://\[^\\s|
 		var/breakpoint = FALSE
 
 		while (!free_tile && breakpoint < 10)
-			if (!is_blocked_turf(turf_last1))
+			if (!is_blocked_turf(turf_last1, storey))
 				free_tile = turf_last1
 				break
-			if (!is_blocked_turf(turf_last2))
+			if (!is_blocked_turf(turf_last2, storey))
 				free_tile = turf_last2
 				break
 			turf_last1 = get_step(turf_last1,dir_alt1)

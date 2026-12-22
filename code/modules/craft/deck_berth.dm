@@ -244,7 +244,7 @@ var/global/list/deck_berths = list()
 		return "there is no water"
 	if (locate(/obj/covers) in T)
 		return "the water is built over"
-	for (var/atom/movable/M in T)
+	for (var/atom/movable/M in storey_contents_at(T, 0))
 		if (M.loc != T || ismob(M))
 			continue
 		var/obj/structure/vehicleparts/frame/F = M
@@ -313,7 +313,7 @@ var/global/list/deck_berths = list()
 	for (var/turf/T in cells)
 		if (T.density)
 			return "the cradle is not clear at [T.x], [T.y]"
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: the storey is checked below
 			// What stands on another storey of the deck (a blast door in the hangar below) is not in the cradle.
 			if (M.loc != T || M == src || ismob(M) || storey_of(M) != storey_of(src))
 				continue

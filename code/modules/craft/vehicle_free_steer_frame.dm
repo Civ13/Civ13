@@ -617,8 +617,8 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 	for (var/turf/T in tiles)
 		if (T.density)
 			return FALSE
-		for (var/atom/movable/M in T)
-			if (M.density && !(M in carried))
+		for (var/atom/movable/M in T) // any storey: the storey is checked below
+			if (M.density && !(M in carried) && !vehicle_ground_leaves(M, T))
 				return FALSE
 	return TRUE
 

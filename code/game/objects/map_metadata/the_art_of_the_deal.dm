@@ -616,7 +616,7 @@ var/global/list/police_paper_bins = list()
 	var/list/turf/emptyTurfs = new
 	for(var/turf/T in range(max_range,src))
 		var/invalid = FALSE
-		for (var/obj/structure/simple_door/SD in T)
+		for (var/obj/structure/simple_door/SD in storey_contents_at(T, 0))
 			invalid = TRUE
 		if (!invalid)
 			emptyTurfs += T

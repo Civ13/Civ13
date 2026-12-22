@@ -1641,7 +1641,7 @@
 		secondary_refund(H)
 		return
 
-	if (!ship_craft && recipe.one_per_turf && ((sewer_stack_piece && sewer_stack_piece_already_here(H, recipe.result_type)) || (!sewer_stack_piece && (locate(recipe.result_type) in user.loc))) && !well_relining(recipe.result_type, user.loc))
+	if (!ship_craft && recipe.one_per_turf && ((sewer_stack_piece && sewer_stack_piece_already_here(H, recipe.result_type)) || (!sewer_stack_piece && (storey_locate(recipe.result_type, user.loc, H)))) && !well_relining(recipe.result_type, user.loc))
 		to_chat(user, "<span class='warning'>There is another [recipe.title] here!</span>")
 		secondary_refund(H)
 		return
@@ -1785,7 +1785,7 @@
 
 		// Hammocks pay only after this wait. Do not reject legacy recipes here:
 		// some already consumed secondary inputs before do_after.
-		if (!ship_craft && recipe.result_type == /obj/structure/bed/hammock && recipe.one_per_turf && (locate(recipe.result_type) in user.loc))
+		if (!ship_craft && recipe.result_type == /obj/structure/bed/hammock && recipe.one_per_turf && (storey_locate(recipe.result_type, user.loc, H)))
 			to_chat(user, "<span class='warning'>There is another [recipe.title] here!</span>")
 			secondary_refund(H)
 			return

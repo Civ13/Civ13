@@ -68,7 +68,7 @@
 
 /mob/living/human/proc/begin_rested_learning_sleep()
 	if (isnull(rested_learning_sleep_timeofday) && rested_research_points < rested_research_capacity(home_comfort_categories.len) && !droid && map?.book_research_enabled() && rested_learning_bed_here())
-		var/list/room = home_comfort_judge(get_turf(src))
+		var/list/room = home_comfort_judge(get_turf(src), src)
 		if (!rested_research_room_capacity(room))
 			return
 		rested_learning_sleep_timeofday = rested_learning_timeofday()
@@ -83,7 +83,7 @@
 	clear_rested_learning_sleep()
 	if (duration < RESTED_RESEARCH_POINT_INTERVAL || stat == DEAD || droid || !map?.book_research_enabled() || !rested_learning_bed_here())
 		return FALSE
-	var/list/room = home_comfort_judge(get_turf(src))
+	var/list/room = home_comfort_judge(get_turf(src), src)
 	var/capacity = rested_research_room_capacity(room)
 	// A less comfortable room cannot erase points already earned elsewhere.
 	var/earned = min(round(duration / RESTED_RESEARCH_POINT_INTERVAL), capacity - rested_research_points)

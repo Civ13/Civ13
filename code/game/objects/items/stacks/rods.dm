@@ -18,8 +18,8 @@
 
 	if (!istype(user.loc,/turf)) return FALSE
 
-	if (locate(/obj/structure/grille, user.loc))
-		for (var/obj/structure/grille/G in user.loc)
+	if (storey_locate(/obj/structure/grille, user.loc, user))
+		for (var/obj/structure/grille/G in storey_contents(user.loc, user))
 			if (G.destroyed)
 				if (!use(1))
 					return TRUE

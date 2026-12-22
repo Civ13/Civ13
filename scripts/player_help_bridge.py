@@ -888,7 +888,7 @@ def urine_knowledge(root):
     identities = reviewed_sources(root, {
         'code/game/mob/living/carbon/human/shit_piss.dm': (
             '/mob/living/human/proc/handle_piss(intentional = FALSE)', 'if (bladder < 30 && stat != DEAD)',
-            'var/obj/item/weapon/reagent_containers/RC = locate() in src.loc',
+            'var/obj/item/weapon/reagent_containers/RC = storey_locate(/obj/item/weapon/reagent_containers, src.loc, src)',
             'if((S) && gender != FEMALE)', 'else if(T && T.open)', 'else if (in_outhouse)',
             'else if(RC && (istype(RC, /obj/item/weapon/reagent_containers/food/drinks) || istype(RC, /obj/item/weapon/reagent_containers/glass)) && RC.is_open_container())',
             'var/amount = rand(5,10)\n\t\tRC.reagents.add_reagent("urine", amount)',
@@ -1029,7 +1029,7 @@ TOXIN_SOURCE_SECTIONS = (
      'ab96cfa9cc1a4e2e25dd3ee4e3b6506357afce990de14d1f1a1a0b100de143f1'),
     ('code/modules/reagents/Chemistry-Reagents.dm',
      '/datum/reagent/proc/remove_self(', '/datum/reagent/proc/initialize_data(',
-     '976cd4701389f48b556bd64230267d39e4c6f4065e425931b6df66ef7edf7974'),
+     '24a5412083e214ff31a36aa36dfbdd646915144c892e1685c28e9b4e14e99b88'),
     ('code/modules/reagents/Chemistry-Reagents/Chemistry-Reagents-Toxins.dm',
      '/datum/reagent/toxin\n', '/datum/reagent/toxin/plasticide',
      '0921962fae15315afdb99ba93e1b3409d6e691c3ff95a16abeb4cc69e62046df'),
