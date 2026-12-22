@@ -123,7 +123,7 @@ var/global/list/arcane_bless_costs = list(50, 150, 400)
 		if ("force")
 			same = istype(S, /obj/item/weapon) && S.force > 0
 		if ("armor")
-			same = "armor" in arcane_bless_stats(S)
+			same = ("armor" in arcane_bless_stats(S))
 		else
 			same = S.type == blessed.type
 	return same ? worth * 2 : worth

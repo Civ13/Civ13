@@ -12,8 +12,8 @@ marked "// carried" (it sits in the holder's contents), "// owned" (the holder m
     check_refs.py fix   --dme game.dme --baseline refs-baseline.json [--field /obj/x.y]
                         [--prefix code/modules/multiz] [--from-report data/logs/raw_refs.json]
 
-check fails on raw references the baseline doesn't list, and on baseline entries that are no
-longer raw (the baseline only shrinks). fix rewrites declarations and writes; what it can't
+check fails on raw references the baseline doesn't list, and on plain writes to a LAZY_VAR field
+(door = D compiles, but the link is lost at the next save). fix rewrites declarations and writes; what it can't
 rewrite with certainty is listed for a person. Game-neutral: it reads only the .dme include list.
 """
 import argparse
@@ -81,6 +81,8 @@ class Proc:
 
 def strip_comment(line):
     """Drops a // comment that is not inside a string."""
+    if '//' not in line:
+        return line.rstrip()
     out = []
     quote = None
     i = 0
@@ -336,6 +338,18 @@ class Codebase:
             self._weak_done[f.key] = not probe.edits and not probe.manual
         return self._weak_done[f.key]
 
+    def plain_writes(self):
+        """(field, file, line, rewritten line) for each plain write to a field that is already a LAZY_VAR.
+        Writes whose receiver has no type the tool can confirm are left out: they may be another type's field."""
+        out = []
+        for f in self.fields:
+            if 'lazy/' not in f.mods:
+                continue
+            probe = Fixer(self)
+            probe.fix_writes(f, 'lazy')
+            out += [(f, rel, index + 1, text) for rel, edits in probe.edits.items() for index, text in edits.items()]
+        return sorted(out, key=lambda row: row[1:3])
+
     def declared_field(self, owner, name):
         """The field a value of this declared type has under that name (its own or inherited), or None."""
         if self._by_name is None:
@@ -382,6 +396,9 @@ def check(code, baseline, detailed=False):
         hint = 'declare it with LAZY_VAR and set it with SET_LAZY' if kind == 'lazy' else 'set it with SET_WEAK'
         message = f'{f.key} points straight at {f.type}; {hint}, or mark it "// carried", "// owned" or "// holder" when the two come and go together (fix: check_refs.py fix --field {f.key})'
         problems.append({'file': f.file, 'line': f.line, 'key': f.key, 'kind': kind, 'message': message})
+    for f, rel, line, text in code.plain_writes():
+        message = f'{f.key} is a LAZY_VAR field, so a plain write is lost at the next save; use {text.strip()} (fix: check_refs.py fix --new)'
+        problems.append({'file': rel, 'line': line, 'key': f.key, 'kind': 'write', 'message': message})
     if detailed:
         return problems
     return [f"{p['file']}:{p['line']}: {p['message']}" for p in problems]
@@ -444,8 +461,18 @@ class Fixer:
             self.edits = saved
             self.manual.append(f'{f.key} was left unconverted until the writes above are rewritten by hand')
             return False
+        # A submodule's files can't be changed from the game that pins it.
+        shared = sorted(rel for rel, edits in self.edits.items() if edits != saved.get(rel) and self.read_only(rel))
+        if shared:
+            self.edits = saved
+            self.manual.append(f'{f.key} was left unconverted: {", ".join(shared)} is read-only here; fix it in its own repository')
+            return False
         # A weak field with no write to rewrite is not converted (it is still raw).
         return self.edits != saved
+
+    def read_only(self, rel):
+        """TRUE for a file under one of the config's "read_only" folders."""
+        return any(rel.startswith(prefix.rstrip('/') + '/') for prefix in self.code.config.get('read_only', []))
 
     def fix_writes(self, f, kind):
         macro, macro_on = ('SET_LAZY', 'SET_LAZY_ON') if kind == 'lazy' else ('SET_WEAK', 'SET_WEAK_ON')
@@ -457,7 +484,10 @@ class Fixer:
         for proc in self.code.procs_naming(f.name):
             owned = proc.owner == f.owner or proc.owner.startswith(f.owner + '/')
             for number in range(proc.start + 1, proc.end + 1):
-                text = strip_comment(self.line(proc.file, number).rstrip('\r'))
+                text = self.line(proc.file, number).rstrip('\r')
+                if f.name not in text or not anywhere.search(text):
+                    continue
+                text = strip_comment(text)
                 if not anywhere.search(text):
                     continue
                 if re.search(rf'\w\??:{name}\s*=(?!=)', text):
@@ -550,11 +580,11 @@ def main(argv=None):
     parser.add_argument('--baseline', default='refs-baseline.json')
     parser.add_argument('--allowed-baseline',
                         help="check and fix only trust baseline entries also listed here (the base branch's baseline), so a change can't add to it")
-    parser.add_argument('--config', help='JSON settings, for example {"unsaved_when": {"should_save": "FALSE"}}')
+    parser.add_argument('--config', help='JSON settings, for example {"unsaved_when": {"should_save": "FALSE"}, "read_only": ["core"]} (folders fix never edits)')
     parser.add_argument('--field', action='append', default=[], help='owner.name to fix (repeatable)')
     parser.add_argument('--prefix', help='fix every baseline field declared under this folder')
     parser.add_argument('--from-report', help="fix the fields in a game's raw_refs.json report")
-    parser.add_argument('--new', action='store_true', help='fix every raw reference the baseline does not list')
+    parser.add_argument('--new', action='store_true', help='fix every raw reference the baseline does not list, and plain writes to LAZY_VAR fields')
     parser.add_argument('--dry-run', action='store_true')
     parser.add_argument('--json', action='store_true')
     args = parser.parse_args(argv)
@@ -619,6 +649,10 @@ def main(argv=None):
                                 f'being deleted, so check its uses and convert it with --field {f.key}')
             continue
         if fixer.fix_field(f, kind):
+            fixed.add(f.key)
+    if args.new:
+        for f, rel, line, text in code.plain_writes():
+            fixer.set_line(rel, line, text)
             fixed.add(f.key)
     changed = fixer.apply(args.dry_run)
     kept = baseline - fixed

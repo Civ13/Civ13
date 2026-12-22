@@ -1141,7 +1141,7 @@ This covers the matchlock musket and its patterns (caliver, istinggar, matchlock
 
 3. **Fire**
 
-   The matchlock musket, tanegashima and their patterns fire normally once loaded. The Jezail, arquebus, handcannon and fire lance fire when you touch them with a lit torch.
+   The matchlock musket, tanegashima and their patterns fire normally once loaded. All but the pistols and the handgonne need your other hand free. The Jezail, arquebus, handcannon and fire lance fire when you touch them with a lit torch.
 
 ### Flintlocks ( Early Modern )
 
@@ -1200,7 +1200,7 @@ Some guns require you to remove spent casings before reloading. Check the gun's 
 
 ### WW1/WW2/Modern Guns
 
-Insert a compatible magazine and chamber a round as required by the gun. Check the firing mode before engaging. Examine a gun while you hold it to count the rounds left, and a reload shows the new count above the gun.
+Insert a compatible magazine and chamber a round as required by the gun. A gun takes only the magazines and clips made for it, even when another gun's magazine holds the same cartridge. The SVT-40, Gewehr 43, Fedorov Avtomat, SVD and SKS-M also take a hand-made **magazine (30)** filled with their own cartridge. Check the firing mode before engaging. Examine a gun while you hold it to count the rounds left, and a reload shows the new count above the gun.
 
 **Ammunition handling:**
 

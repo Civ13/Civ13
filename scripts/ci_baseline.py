@@ -547,14 +547,14 @@ SUITES = {
         'shared_paths': tuple(f'tests/{name}/run.py' for name in (
             'ammo_casing_load', 'berry_load', 'construction_weathering_load', 'custom_clothing_load',
             'animal_dead_states', 'gun_icon_states', 'load_construction', 'roof_support_load', 'trench_save',
-            'vending_load', 'lazy_refs', 'repositories', 'antagonists', 'crew_round', 'open_space', 'compartments', 'hull_construction', 'airlocks', 'access', 'thorium_reactor', 'station_cargo', 'station_science', 'crew_comms', 'station_security', 'station_traitor', 'station_operatives', 'station_wizard', 'station_shift', 'cable_reload', 'station_events', 'space_traffic'))},
+            'vending_load', 'lazy_refs', 'repositories', 'antagonists', 'crew_round', 'open_space', 'compartments', 'hull_construction', 'airlocks', 'access', 'badge_names', 'thorium_reactor', 'station_cargo', 'station_science', 'crew_comms', 'station_security', 'station_traitor', 'station_operatives', 'station_wizard', 'station_shift', 'cable_reload', 'station_events', 'space_traffic'))},
     'fixture_compiler_output': {'files': ('tests/fixture_compiler_output/test_compiler_output.py',
                                           'tests/fixture_compiler_output/test_linux_probe.py'),
         'paths': ('tests/fixture_compiler_output/', 'scripts/fixture_compiler_output.py'),
         'shared_paths': ('scripts/fixture_global_initialization.py', 'tests/ecology_spawning/run_linux.py') + tuple(f'tests/{name}/run.py' for name in (
             'ammo_casing_load', 'berry_load', 'construction_weathering_load', 'custom_clothing_load',
             'animal_dead_states', 'gun_icon_states', 'load_construction', 'roof_support_load', 'trench_save',
-            'vending_load', 'lazy_refs', 'repositories', 'antagonists', 'crew_round', 'open_space', 'compartments', 'hull_construction', 'airlocks', 'access', 'thorium_reactor', 'station_cargo', 'station_science', 'crew_comms', 'station_security', 'station_traitor', 'station_operatives', 'station_wizard', 'station_shift', 'cable_reload', 'station_events', 'space_traffic'))},
+            'vending_load', 'lazy_refs', 'repositories', 'antagonists', 'crew_round', 'open_space', 'compartments', 'hull_construction', 'airlocks', 'access', 'badge_names', 'thorium_reactor', 'station_cargo', 'station_science', 'crew_comms', 'station_security', 'station_traitor', 'station_operatives', 'station_wizard', 'station_shift', 'cable_reload', 'station_events', 'space_traffic'))},
     # Offline mocked runner contracts; the native irrigation workflow remains opt-in.
     'irrigation_ci_runner': {'files': ('tests/irrigation_persistence/test_ci_runner.py',),
         'paths': ('tests/irrigation_persistence/', 'tests/trench_save/', 'code/world.dm',
@@ -1779,6 +1779,12 @@ SUITES = {
                   'code/game/objects/map_metadata/hungergames.dm'), 'shared_paths': (
             'code/game/objects/map_metadata/shrinking_zone.dm', 'code/__defines/maps.dm',
             'code/processes/mapswap.dm', 'civ13.dme')},
+    # Guns loaded with cartridges and job outfits that need no client; source
+    # scan of code/, native_probe.py is developer evidence.
+    'round_faults': {'files': ('tests/round_faults/test_round_faults.py',),
+        'paths': ('tests/round_faults/',), 'shared_paths': (
+            'code/modules/1713/weapons/guns/revolvers.dm', 'code/modules/1713/jobs/prison.dm',
+            'code/modules/1713/jobs/japanese.dm', 'code/modules/1713/jobs/civilian.dm')},
     # Same-type duplicate overrides whose earlier body is dead; source scan of
     # code/, run by full and preflight sweeps (not per-file selection).
     'duplicate_overrides': {'files': ('tests/duplicate_overrides/test_duplicate_overrides.py',),

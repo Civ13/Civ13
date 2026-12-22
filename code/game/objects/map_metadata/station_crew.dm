@@ -16,7 +16,7 @@
 	ID = MAP_STATION_CREW
 	title = "Station Crew"
 	description = "Run a space station through one shift: join a department, take a post from its head, keep the reactor, air and crew going, and watch out for traitors until the escape shuttle leaves."
-	lobby_icon = "icons/lobby/battleroyale.png"
+	lobby_icon = 'icons/lobby/station_crew.png'
 	faction_organization = list(CIVILIAN)
 	faction1 = CIVILIAN
 	faction2 = CIVILIAN
@@ -28,6 +28,8 @@
 	battle_name = "Station Crew"
 	valid_weather_types = list(WEATHER_NONE)
 	no_time_of_day_cycle = TRUE
+	// People go by the badge they wear, or by a face you know (recognition_badges.dm).
+	masked_names = TRUE
 	var/tmp/shift_started = FALSE
 	var/tmp/rooms_found = FALSE
 	// The /datum/station_threat under way this shift, or null.
@@ -152,6 +154,8 @@
 	H.equip_to_slot_or_del(new shoes(H), slot_shoes)
 	H.equip_to_slot_or_del(new /obj/item/weapon/storage/backpack/satchel(H), slot_back)
 	give_random_name(H)
+	if (H.mind)
+		H.mind.name = H.real_name // the roster, records and reports use the name on the badge
 	join_roster(H)
 	station_shift_arrival_note(H) // station_shift.dm
 	H.setStat("crafting", STAT_NORMAL)

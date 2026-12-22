@@ -18,7 +18,7 @@
 	freq = raider_channel()
 	multifreqlist = list(freq)
 
-/// Dresses H as a raider in whatever slots are free: work clothes, boots, headset and a key to the boat. Raiders speak the crew's language.
+/// Dresses H as a raider in whatever slots are free: work clothes, boots, headset and a key to the boat.
 /proc/raider_dress(mob/living/human/H)
 	if (!H.w_uniform)
 		H.equip_to_slot_or_del(new /obj/item/clothing/under/combat(H), slot_w_uniform)
@@ -30,9 +30,6 @@
 	var/obj/item/key = new /obj/item/boat_key(get_turf(H))
 	if (!H.equip_to_slot_if_possible(key, slot_l_store, FALSE, TRUE) && !H.equip_to_slot_if_possible(key, slot_r_store, FALSE, TRUE))
 		H.put_in_hands(key)
-	H.add_language("English", FALSE)
-	for (var/datum/language/english/E in H.languages)
-		H.default_language = E
 	H.setStat("crafting", STAT_MEDIUM_HIGH)
 	H.setStat("machinegun", STAT_MEDIUM_HIGH)
 	H.setStat("pistol", STAT_MEDIUM_HIGH)

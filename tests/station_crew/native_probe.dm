@@ -481,7 +481,35 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 	compartments_find_all()
 	var/find_ms = (world.timeofday - clock) * 100
 	require(length(compartment_rooms()) == rooms, "the station has [rooms] rooms, found again it has [length(compartment_rooms())]")
-	pass("air", list("rooms" = rooms, "door_ms" = toggle_ms, "find_all_ms" = find_ms))
+	var/list/alarms = alarm_checks()
+	pass("air", list("rooms" = rooms, "door_ms" = toggle_ms, "find_all_ms" = find_ms, "alarms" = alarms[1], "alarm_ms" = alarms[2]))
+
+/// Every air alarm hangs in a named room and is quiet; one whose room loses its air goes off alone with the others there, and goes quiet with its air back. Returns list(how many hang here, milliseconds 100 rounds of that take).
+/datum/station_crew_probe/proc/alarm_checks()
+	var/obj/structure/air_alarm/tried = null
+	for (var/obj/structure/air_alarm/A in air_alarms())
+		var/datum/compartment/R = A.watched_room()
+		require(R && length(A.place_name()), "the air alarm at [A.x],[A.y] storey [A.storey_fitting] watches no room")
+		require(!A.alert && R.alarm_ready, "the air alarm at [A.x],[A.y] storey [A.storey_fitting] is [A.alert ? "on" : "off"] at the start of the shift")
+		if (A.storey_fitting == 2 && R.turfs.len < 60)
+			tried = A
+	require(length(air_alarms()) > 200 && tried, "air alarms: [length(air_alarms())]")
+	var/datum/compartment/R = tried.watched_room()
+	var/turf/T = tried.watched_turf()
+	var/list/there = R.room_alarms()
+	var/oxygen = R.air.oxygen
+	var/clock = world.timeofday
+	for (var/i in 1 to 100)
+		R.air.oxygen = 0
+		T.compartment_breath(tried.storey_fitting)
+		var/on = 0
+		for (var/obj/structure/air_alarm/A in air_alarms())
+			on += A.alert
+		require(tried.alert && on == there.len, "[on] alarms went off for the [there.len] in [tried.place_name()]")
+		R.air.oxygen = oxygen
+		R.air()
+		require(!tried.alert && !R.alarmed, "the alarm in [tried.place_name()] stays on with its air back")
+	return list(length(air_alarms()), world.timeofday - clock)
 
 /// TRUE when this map's rooms hold air (compartments.dm).
 /datum/station_crew_probe/proc/room_compartments_on()

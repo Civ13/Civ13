@@ -383,7 +383,7 @@ var/global/list/agent_departures = list()
 		// acknowledge a body the lobby has yet to finish.
 		character.managed_destination_receipt = "pending:[admission.return_claim]"
 	character.ensure_agent_memory_incarnation()
-	joined_character = character
+	SET_WEAK(joined_character, character)
 
 /proc/managed_nomad_join_available(datum/preferences/P, owner, reenter)
 	if (!lobby_join_round_open() || !map?.persistence || !map.civilizations || !persistence_bed_return_enabled() || !region_home_enabled() || !transfer_bridge.ready())

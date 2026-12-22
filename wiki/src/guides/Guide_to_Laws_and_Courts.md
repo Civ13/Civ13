@@ -121,7 +121,7 @@ A court kills no one. A death sentence marks the character for death.
   - The leader can **Set court fees**: a filing fee of up to 50 silver for each suit, paid to the treasury.
   - A suit is heard like a case. Remedies are damages (up to 500 silver), return of goods (up to 5 items or 200 silver, defendant present), a keep-off order for one of the court's plots (up to 14 days) and distraint.
   - Damages are paid at the court's strongbox. The court holds the money and the creditor collects it there.
-  - **Distraint**: the creditor (**Court Summons > Judgments owed to me**) takes goods from chests or closets on plots registered to the debtor where the court rules, up to the debt. Coins and anything the debtor carries are never taken. A judge can also garnish up to 49% of one company the debtor holds shares in. The shares are offered on the stock market and the price goes to the creditor. Unsold after 7 days, they pass to the creditor.
+  - **Distraint**: the creditor (**Court Summons > Judgments owed to me**) takes goods from chests or closets on plots registered to the debtor where the court rules, up to the debt. Coins and anything the debtor carries are never taken. A judge can also garnish up to 49% of one company the debtor holds shares in. The shares are offered on the stock market. The creditor gets the price up to what is still owed and the debtor keeps the rest. After 7 days, enough unsold shares to cover the debt pass to the creditor.
   - When a debtor dies, their unpaid judgments open to distraint.
 
 ## Appeals

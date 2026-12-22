@@ -185,6 +185,9 @@
 /// Plays the cocking sound after a short delay for user.
 /obj/item/weapon/gun/projectile/proc/cock_gun(mob/user)
 	set waitfor = FALSE
+	if (ishuman(user))
+		var/mob/living/human/H = user
+		H.limb_work_gun("cock", src)
 	if (cocked_sound)
 		sleep(3)
 		if (user && loc) playsound(loc, cocked_sound, 75, TRUE)
@@ -307,6 +310,15 @@
 /obj/item/weapon/gun/projectile/proc/on_internal_casings_loaded()
 	return
 
+/// Returns TRUE when this gun is made for magazine, clip or speedloader AM: its own kind or one in good_mags, in its caliber.
+/obj/item/weapon/gun/projectile/proc/takes_magazine(obj/item/ammo_magazine/AM)
+	if (!(load_method & AM.mag_type) || caliber != AM.caliber || bad_magazine_types.Find(AM.type))
+		return FALSE
+	if (AM.type in good_mags)
+		return TRUE
+	// Many revolvers name a loose bullet pouch as their ammunition; its rounds go in one at a time.
+	return AM.type == magazine_type && !AM.pouch
+
 //Attempts to load A into src, depending on the type of thing being loaded and the load_method
 //Maybe this should be broken up into separate procs for each load method?
 /mob/var/next_load = -1
@@ -326,6 +338,9 @@
 	if (gun_work_busy) return FALSE
 
 	user.next_load = world.time + 1
+	if (ishuman(user))
+		var/mob/living/human/H = user
+		H.limb_work_gun("magazine", src)
 
 	// special scenario: A is an ammo box, src is a PTRD or something
 	// turn A from the ammo magazine to the first bullet in the ammo magazine
@@ -338,11 +353,7 @@
 	else if (istype(A, /obj/item/ammo_magazine))
 		var/obj/item/ammo_magazine/AM = A
 
-		if (!(load_method & AM.mag_type) || (caliber != AM.caliber && !(AM in src.good_mags)))
-			return // incompatible
-		if (bad_magazine_types.Find(AM.type))
-			return //incompatible
-		else if (!(load_method & AM.mag_type != SPEEDLOADER) && !good_mags.Find(AM.type))
+		if (!takes_magazine(AM))
 			return // incompatible
 
 		switch(AM.mag_type)

@@ -313,6 +313,10 @@
 		return FALSE
 	return TRUE
 
+// A dog that follows or chases someone, or is held by its own people, does not hunt.
+/mob/living/simple_animal/complex_animal/dog/can_hunt_specialcheck()
+	return !walking_to && can_wander_specialcheck()
+
 /mob/living/simple_animal/complex_animal/dog/can_rest_specialcheck()
 	if (!can_wander_specialcheck())
 		return FALSE

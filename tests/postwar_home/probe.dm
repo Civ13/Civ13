@@ -271,7 +271,7 @@ var/ph_power = TRUE
 	for (var/datum/loaded in storage.all_loaded.Copy())
 		loaded.after_load()
 	storage.clear_bookkeeping()
-	Master.start_timer_loop()
+	start_timers()
 	sleep(M.cooking_time + 10)
 	ph_check(loaded_raw.loc == M && !(locate(/obj/item/weapon/reagent_containers/food/snacks/fries) in restored_turf), "a lost cycle neither cooks nor ejects raw food")
 	ph_check(!M.on && M.icon_state == "microwave", "the saved in-flight microwave returns to an idle, retryable state ([M.on], [M.icon_state])")

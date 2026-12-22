@@ -1,11 +1,11 @@
-# Dynamic callback ownership
+# Callback ownership
 
 Run `run.py --byond-bin <516.1681-bin>` using a verified Python interpreter.
-Compiles the complete production callback source in a closed-port isolated world.
-Checks invocation-local targets, missing-target calls, stored argument stability,
-ordinary reusable callbacks and overlapping sleeping asynchronous invocations.
-`--baseline` checks the committed pre-fix source and must fail the target-release
-assertion. This establishes callback semantics, not whole-game memory bounds.
+Compiles the shared core's callback source (`core/core/datums/callback.dm`) in a
+closed-port isolated world. Checks reusable targets, global procs, stored and
+call-time arguments, overlapping sleeping asynchronous calls, and that a destroyed
+target is never called. `--baseline` checks the committed older Civ13 source, which
+still called a destroyed target and must fail those two assertions. This establishes callback semantics, not whole-game memory bounds.
 
 The baseline source is pinned to commit f556e39b93fc97f41020b2d8c5f2abed63fab497.
 With --baseline, exit success means the exact expected ownership failures were

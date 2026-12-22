@@ -132,6 +132,16 @@
 		return list()
 	return L.Copy()
 
+/// Queues this overlay for the lighting process, once however often it is asked.
+/atom/movable/lighting_overlay/proc/queue_update()
+	if (needs_update)
+		return
+	#if CIV13_ROOT_TREE_PRESENTATION
+	root_tree_light_changed(loc)
+	#endif
+	needs_update = TRUE
+	lighting_update_overlays += src
+
 /// Recomputes this overlay's colour and alpha from the light at its turf's corners.
 /atom/movable/lighting_overlay/proc/update_overlay()
 	var/turf/T = loc

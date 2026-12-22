@@ -185,6 +185,8 @@ note dizziness decrements automatically in the mob's Life() proc.
 /mob/do_attack_animation(atom/A)
 	..()
 	is_floating = FALSE // If we were without gravity, the bouncing animation got stopped, so we make sure we restart the bouncing after the next movement.
+	if (limb_blow_at(A))
+		return // the weapon in their hand does the striking (limb_fight.dm)
 
 	// What icon do we use for the attack?
 	var/image/I

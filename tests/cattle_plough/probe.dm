@@ -41,7 +41,7 @@ var/vr_runtime_error = FALSE
 		GLOB.name_set_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/plough_interrupt_probe
-		Master.start_timer_loop()
+		start_timers()
 		plough_interrupt_checks()
 		plough_harness_checks(6, TRUE)
 		plough_harness_checks(8, FALSE)

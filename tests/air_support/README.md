@@ -18,7 +18,7 @@ normal startup disabled plus `probe.dm`, starts the MC timer loop the way
 - a rocket's smoke trail puts puffs behind it on its track, and every puff
   fades and is deleted.
 
-`--negative-control no-timer-loop` skips `Master.start_timer_loop()` and must
+`--negative-control no-timer-loop` skips `start_timers()` and must
 fail (no jet moves and no puff appears). The run takes about 20 seconds after
 compilation.
 

@@ -42,6 +42,7 @@ var/list/vocal_emotes = list(
 			return
 
 		var/param = null
+		var/mob/living/together = null // who a hug or a handshake is with
 
 		if (findtext(act, "-", TRUE, null))
 			var/t1 = findtext(act, "-", TRUE, null)
@@ -719,6 +720,7 @@ var/list/vocal_emotes = list(
 
 					if (M)
 						message = "hugs [M]."
+						together = M
 					else
 						message = "hugs [get_visible_gender() == MALE ? "himself" : get_visible_gender() == FEMALE ? "herself" : "themselves"]."
 
@@ -737,9 +739,11 @@ var/list/vocal_emotes = list(
 					if (M)
 						if (M.canmove && !M.r_hand && !M.restrained())
 							message = "shakes hands with [M]."
+							together = M
 						else
 							var/datum/gender/g = gender_datums[gender]
 							message = "holds out [g.his] hand to [M]."
+							act = "hand out"
 
 			if ("scream")
 				if (miming)
@@ -788,6 +792,12 @@ var/list/vocal_emotes = list(
 						spawn(600) // 1 minute
 							surrendered = FALSE
 
+			if ("handsup")
+				if (!restrained())
+					var/datum/gender/g = gender_datums[gender] || gender_datums[PLURAL]
+					message = "puts [g.his] hands up."
+				m_type = 1
+
 			if ("pee")
 				handle_piss(TRUE)
 
@@ -796,7 +806,7 @@ var/list/vocal_emotes = list(
 
 			if ("help")
 				to_chat(src, {"blink, blink_r, blush, bow-(none)/mob, burp, choke, chuckle, clap, collapse, cough,)
-	cry, drool, eyebrow, frown, gasp, giggle, groan, grumble, handshake, hug-(none)/mob,
+	cry, drool, eyebrow, frown, gasp, giggle, groan, grumble, handshake, handsup, hug-(none)/mob,
 	grin, laugh, look-(none)/mob, moan, mumble, nod, point-atom, raise, salute, shake, shiver, shrug,
 	sigh, signal-#1-10, smile, sneeze, sniff, snore, stare-(none)/mob, scream, surrender, tremble, twitch,
 	wink, yawn, charge, pee, poop"})
@@ -816,4 +826,4 @@ var/list/vocal_emotes = list(
 				custom_emote(m_type,message,"userdanger_yellow")
 			else
 				custom_emote(m_type,message)
-			body_motion_emote(act)
+			body_motion_emote(act, together)

@@ -580,6 +580,7 @@
 /mob/living/human/proc/throw_up(var/bloody = FALSE, var/purge = VOMIT_STOMACH_PURGE)
 	if (!check_has_mouth() || stat == DEAD)
 		return FALSE
+	limb_act("vomit")
 	Stun(5)
 	if (bloody)
 		visible_message("<span class='warning'>[src] throws up blood!</span>","<span class='warning'>You throw up blood!</span>")
@@ -1406,6 +1407,8 @@
 				A.button.UpdateIcon()
 		user.dizzycheck = FALSE
 
+	if (!S && !C)
+		limb_look_far(W, G)
 	if (user.aiming)
 		user.aiming.update_aiming()
 	// The camera moved: loft figures that came on screen are checked for line of sight (loft_storeys.dm).
@@ -1463,6 +1466,8 @@
 		room_description_step() // room_descriptions.dm
 		water_line_step() // the water line slides over the step (water_line_slide.dm)
 		human_tile_moved(old_location) // a dodge or shove slides like a walked step (subtile_movement.dm)
+		if (football && football.owner == src) // the ball goes along, whoever or whatever moves its player
+			football.update_movement()
 	// A step turns the body; lying down it keeps showing front or back.
 	if (posture_drawn_dir && dir != posture_drawn_dir)
 		update_posture_transform()

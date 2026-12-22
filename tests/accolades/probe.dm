@@ -51,7 +51,7 @@ var/acc_runtime_error = FALSE
 		GLOB.name_set_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/accolade_probe
-		Master.start_timer_loop()
+		start_timers()
 		acc_checks()
 		acc_slot_name_checks()
 		acc_return_wait_checks()

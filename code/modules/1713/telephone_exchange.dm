@@ -113,7 +113,7 @@
 	if (target.ringing || target.connected)
 		return exchange_tell(operator, "The line at [number] is busy.")
 	held_caller = line_caller
-	patch_target = target
+	SET_WEAK(patch_target, target)
 	patch_deadline = world.time + EXCHANGE_PATCH_WAIT
 	exchange_say_to(line_caller, "The operator is putting you through to [number].")
 	target.ringproc(phonenumber, src)
@@ -157,7 +157,7 @@
 		origincall = line_caller
 		connected = line_caller.phonenumber
 		held_caller = null
-		patch_target = null
+		SET_WEAK(patch_target, null)
 		update_icon()
 		return
 	addtimer(CALLBACK(src, PROC_REF(check_patch)), EXCHANGE_PATCH_POLL)
@@ -165,7 +165,7 @@
 /// Clears the patch in progress and frees the board.
 /obj/item/weapon/telephone/switchboard/proc/end_patch()
 	held_caller = null
-	patch_target = null
+	SET_WEAK(patch_target, null)
 	patch_deadline = 0
 	ringing = FALSE
 	update_icon()
@@ -190,7 +190,7 @@
 		held_caller.connected = FALSE
 		held_caller.origincall = null
 	held_caller = null
-	patch_target = null
+	SET_WEAK(patch_target, null)
 	return ..()
 
 #undef EXCHANGE_PATCH_WAIT

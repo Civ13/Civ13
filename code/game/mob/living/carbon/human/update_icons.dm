@@ -550,6 +550,17 @@ var/global/list/human_face_icon_cache = list()
 	else
 		..()
 
+/// Moves this creature to another layer.
+/mob/living/proc/draw_at_layer(new_layer)
+	layer = new_layer
+
+/// Moves this person to another layer, clothes and all: each worn picture keeps the layer it was made at.
+/mob/living/human/draw_at_layer(new_layer)
+	if (layer == new_layer)
+		return
+	..()
+	regenerate_appearance()
+
 //For legacy support and explicit HUD repair.
 /mob/living/human/regenerate_icons(refresh_hud = TRUE)
 	..()
@@ -833,6 +844,7 @@ var/global/list/human_face_icon_cache = list()
 /mob/living/human/update_inv_wear_id(var/update_icons=1)
 	if (!update_icons)
 		queue_overlay_redraw()
+	badge_changed() // recognition_badges.dm
 	if (wear_id)
 		wear_id.screen_loc = find_inv_position(slot_wear_id)
 		if (w_uniform && w_uniform:displays_id)
@@ -1433,7 +1445,7 @@ var/global/list/human_face_icon_cache = list()
 		if (t_icon != r_hand.icon_override)
 			t_state = r_hand.sprite_state_for(t_icon, t_state)
 
-		if (istype(r_hand, /obj/item/weapon/reagent_containers/food/drinks) && !icon_has_state(t_icon, t_state))
+		if (held_shown_small(r_hand) && !icon_has_state(t_icon, t_state))
 			t_icon = held_drink_icon(r_hand, TRUE)
 			t_state = ""
 
@@ -1486,7 +1498,7 @@ var/global/list/human_face_icon_cache = list()
 		if (t_icon != l_hand.icon_override)
 			t_state = l_hand.sprite_state_for(t_icon, t_state)
 
-		if (istype(l_hand, /obj/item/weapon/reagent_containers/food/drinks) && !icon_has_state(t_icon, t_state))
+		if (held_shown_small(l_hand) && !icon_has_state(t_icon, t_state))
 			t_icon = held_drink_icon(l_hand, FALSE)
 			t_state = ""
 

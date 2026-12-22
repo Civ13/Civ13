@@ -1,7 +1,7 @@
 // Antagonists: a role a mind holds on top of its job, with objectives, an
 // optional team, a greeting and a line in the round-end report. Modelled on
 // /tg/station's antag datums (by way of Pocket Stronghold 13) but Civ13's
-// own: entries live in repositories (code/datums/repository.dm), not global
+// own: entries live in repositories (core/core/datums/repository.dm), not global
 // lists, and a round mode decides which antagonists it hands out.
 //
 // A new antagonist kind is a subtype: set name and roundend_category, give

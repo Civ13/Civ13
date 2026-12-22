@@ -10,6 +10,7 @@
 /proc/view_flat_types()
 	return list(
 		/obj/machinery/conveyor,
+		/obj/structure/air_alarm,
 		/obj/structure/airlock_panel,
 		/obj/structure/aqueduct,
 		/obj/structure/aqueduct_bath,
@@ -137,6 +138,13 @@ var/global/list/view_stands_cache = null // lazy: type = TRUE when it stands
 	return FALSE
 
 /mob/view_stands()
+	return TRUE
+
+/// Returns whether its directions are different things and not sides of one, so a turned view must go on showing the same.
+/atom/proc/view_keeps_picture()
+	return FALSE
+
+/obj/structure/potted_plant/view_keeps_picture()
 	return TRUE
 
 /obj/view_stands()

@@ -62,7 +62,7 @@ class SiegeSource(unittest.TestCase):
         self.assertIn('list(axis, turn(axis, 180))', runs.split('/proc/iron_grid_run()', 1)[1])
         self.assertIn('while (G && !(G in .))', runs)
         self.assertIn('G = G.iron_grid_neighbour(direction)', runs)
-        self.assertIn('if (QDELETED(I) || !I.is_iron_grid_gate() || I in .)', SRC)
+        self.assertIn('if (QDELETED(I) || !I.is_iron_grid_gate() || (I in .))', SRC)
         self.assertIn('. |= I.iron_grid_run()', SRC)
         self.assertIn('I.set_iron_grid_open(raise)', SRC)
         self.assertIn('G.set_open(raise)', SRC)  # Castle gates still use their own rules.

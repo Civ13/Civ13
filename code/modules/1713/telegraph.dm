@@ -213,13 +213,18 @@
 	not_disassemblable = TRUE
 	density = FALSE
 	opacity = FALSE
-	var/obj/structure/phonecable/horizontal/h_cable = null
-	var/obj/structure/phonecable/vertical/v_cable = null
 	var/currmsg = ""
 	var/lastproc = 0
-	New()
-		..()
+
+/obj/structure/phoneline/New()
+	..()
+	// The saved cables may not be placed yet: after_load() strings a restored pole.
+	if (!persistence_saved_atom_construction)
 		update_lines()
+
+/obj/structure/phoneline/after_load()
+	..()
+	update_lines()
 
 // reached holds the telegraphs this transmission has already delivered to, so
 // a telegraph within reach of two poles prints the message once (#6235).
@@ -343,27 +348,36 @@
 /obj/structure/phonecable/vertical/v2
 	icon_state = "cable_v2"
 
-/// Builds the missing cable segments between this pole and the neighbouring poles.
+/// Strings the missing cable segments between this pole and the neighbouring poles.
 /obj/structure/phoneline/proc/update_lines()
 	//left
 	for (var/obj/structure/phoneline/PL in storey_contents(get_turf(locate(x-3,y,z)), src))
-		if (!PL.h_cable)
-			new/obj/structure/phonecable/horizontal(get_turf(PL))
+		string_cable(get_turf(PL), /obj/structure/phonecable/horizontal)
 
 	//right
 	for (var/obj/structure/phoneline/PL in storey_contents(get_turf(locate(x+3,y,z)), src))
-		if (!h_cable)
-			new/obj/structure/phonecable/horizontal(get_turf(src))
+		string_cable(get_turf(src), /obj/structure/phonecable/horizontal)
 
 	//up
 	for (var/obj/structure/phoneline/PL in storey_contents(get_turf(locate(x,y+3,z)), src))
-		if (!v_cable)
-			new/obj/structure/phonecable/vertical(get_turf(locate(x,y+1,z)))
+		string_cable(get_turf(locate(x,y+1,z)), /obj/structure/phonecable/vertical)
 
 	//down
 	for (var/obj/structure/phoneline/PL in storey_contents(get_turf(locate(x,y-3,z)), src))
-		if (!PL.v_cable)
-			new/obj/structure/phonecable/vertical/v2(get_turf(locate(x,y-2,z)))
+		string_cable(get_turf(locate(x,y-2,z)), /obj/structure/phonecable/vertical/v2)
+
+/// Leaves one cable of cable_type's direction on tile T, on this pole's storey: makes a missing one, clears repeats.
+/obj/structure/phoneline/proc/string_cable(turf/T, cable_type)
+	var/direction = ispath(cable_type, /obj/structure/phonecable/vertical) ? /obj/structure/phonecable/vertical : /obj/structure/phonecable/horizontal
+	var/found = FALSE
+	for (var/obj/structure/phonecable/C in storey_contents(T, src))
+		if (QDELETED(C) || !istype(C, direction))
+			continue
+		if (found)
+			qdel(C) // older builds laid another cable on every load
+		found = TRUE
+	if (!found)
+		new cable_type(T)
 
 //////////////////////////RADIO RECORDER////////////////////
 // basically this enables you to schedule regular broadcasts.
@@ -380,7 +394,7 @@
 	var/list/storedphrases = list()
 	var/on = FALSE
 	var/tmp/bdrunning = FALSE
-	var/tmp/mob/living/human/owner = null
+	LAZY_VAR(/mob/living/human, owner) // whose voice it plays
 
 /// The broadcast loop does not survive a reload: restart it once if the recorder was on.
 /obj/structure/radiorecorder/after_load()
@@ -436,21 +450,23 @@
 		to_chat(usr, "You turn the [src] on.")
 		on = TRUE
 		update_icon()
-		owner = usr
+		SET_LAZY(owner, usr)
 		if (!bdrunning)
-			broadcast()
 			bdrunning = TRUE
+			broadcast()
 		return
 
 /// Repeats a stored phrase on nearby radios every 15 seconds while the recorder is on.
 /obj/structure/radiorecorder/proc/broadcast()
-	if (!on)
+	if (!on || QDELETED(src))
 		bdrunning = FALSE
 		return
 	else
-		var/bdphrase = pick(storedphrases)
-		for(var/obj/structure/radio/RD in range(1,src))
-			if (RD.transmitter && RD.transmitter_on && (RD.check_power() || RD.powerneeded == 0))
-				RD.broadcast(bdphrase, owner)
+		// Silent while it has nothing recorded or its speaker is not in the world.
+		if (storedphrases.len && owner)
+			var/bdphrase = pick(storedphrases)
+			for(var/obj/structure/radio/RD in range(1,src))
+				if (RD.transmitter && RD.transmitter_on && (RD.check_power() || RD.powerneeded == 0))
+					RD.broadcast(bdphrase, owner)
 		spawn(150)
 			broadcast()

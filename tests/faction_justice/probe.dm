@@ -228,6 +228,40 @@ var/justice_p_runtime_error = FALSE
 	map.custom_company["Mill Co"][1][3] = 60 // the market credits the seller
 	justice_garnish_sold(listing, 60, "standard", A)
 	justice_p_check(map.custom_company["Mill Co"][1][3] == 0 && R["judgments"][jid][5] == 40 && R["held"]["adareeve"] == 60 && !length(R["garnish"]), "the sale pays the creditor, not the debtor")
+	// A sale above the debt leaves the rest with the debtor.
+	map.justice_garnish("Eagles", jid, "Mill Co", 10, 100, A)
+	order = R["garnish"][1]
+	listing = null
+	for (var/list/LST in map.sales_registry)
+		if (LST.len >= 7 && LST[7] == order[1])
+			listing = LST
+	var/late_jid = map.justice_judgment_add("Eagles", "cymiller", "Cy Miller", "adareeve", "Ada Reeve", 10)
+	map.justice_garnish("Eagles", late_jid, "Mill Co", 5, 10, A)
+	var/list/late = R["garnish"][2]
+	map.custom_company["Mill Co"][1][3] = 100
+	justice_garnish_sold(listing, 100, "standard", A)
+	justice_p_check(map.custom_company["Mill Co"][1][3] == 60 && !R["judgments"][jid] && R["held"]["adareeve"] == 100, "a sale above the debt leaves the rest with the seller")
+	// A garnishment whose judgment was paid another way takes nothing.
+	map.justice_judgment_pay("Eagles", late_jid, 10)
+	map.justice_garnish_settle("Eagles")
+	var/still_listed = FALSE
+	for (var/list/LST in map.sales_registry)
+		if (LST.len >= 7 && LST[7] == late[1])
+			still_listed = TRUE
+	justice_p_check(!still_listed && !length(R["garnish"]) && R["held"]["adareeve"] == 110, "a paid judgment takes its stake off the market and leaves held silver alone")
+	late_jid = map.justice_judgment_add("Eagles", "cymiller", "Cy Miller", "adareeve", "Ada Reeve", 12)
+	justice_p_check(map.justice_judgment_settle("Eagles", late_jid, 50) == 12 && !R["judgments"][late_jid] && R["held"]["adareeve"] == 110, "goods settle only what is owed, and no coin is held for them")
+	// Coins: only what the debt needs leaves the hand, and the change is exact.
+	var/obj/item/stack/money/silvercoin/purse = new(payout)
+	purse.amount = 50
+	var/obj/item/stack/money/given = justice_take_coins(purse, 12, A)
+	justice_p_check(given != purse && given.amount == 12 && purse.amount == 38, "a stack pays only the coins owed")
+	var/turf/change_at = locate(9, 9, 1)
+	justice_pay_change(change_at, 2.3)
+	var/change = 0
+	for (var/obj/item/stack/money/C in change_at)
+		change += C.amount * C.value
+	justice_p_check(abs(change - 2.3) < 0.01, "change is paid in silver and copper")
 	map.justice_keepoff("Eagles", "cymiller", "Cy Miller", "1", 99)
 	justice_p_check(R["keepoff"]["cymiller"][3] <= recruitment_now() + 14 * 864000 + 1, "a keep-off order lasts at most 14 days")
 	R["civil_fee"] = 999

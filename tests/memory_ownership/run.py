@@ -10,6 +10,9 @@ import time
 import ctypes
 import re
 from ctypes import wintypes
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
+from fixture_core_base import civ13_hooks, core_includes  # noqa: E402
 # Compile checks follow the canonical compiler pin.
 PINNED_BYOND = __import__('json').loads((__import__('pathlib').Path(__file__).resolve().parents[2] / 'tools/byond/version.json').read_text(encoding='utf-8'))['version']
 
@@ -31,6 +34,8 @@ def main():
     (out/'metadata.json').write_text(json.dumps({'head_sha': head, 'case': a.case, 'byond': PINNED_BYOND, 'scope': 'isolated production GC/pool/callproc', 'baseline_scheduler': a.baseline_scheduler, 'negative_control': a.negative_control}))
     (out/'dirty.patch').write_bytes(subprocess.check_output(['git', 'diff', 'HEAD'], cwd=root))
     source = (root/'tests/memory_ownership/probe.dm').read_text().replace('../../code/', root.as_posix()+'/code/')
+    source = source.replace('#include "../../core/core_base.dme"', '\n'.join(core_includes(root.as_posix()+'/core/')))
+    source += '\n' + civ13_hooks('qdel_destroy', 'qdel_finish')
     source += '\n' + (root/'tests/memory_ownership/collector.dm').read_text()
     source += '\n' + (root/'tests/gc_triage/probe.dm').read_text()
     if a.baseline_scheduler:
@@ -62,7 +67,7 @@ def main():
             'startup': ('code/processes/garbage.dm', 'AddTrash(A)', 'qdel(A)', 'startup queue becomes stamped without repeating cleanup'),
             'ref-identity': ('code/processes/garbage.dm', 'A && A.gcDestroyed == GCd_at_time', 'A', 'timestamp guard preserves a live reused identity'),
             'hard-now': ('code/processes/garbage.dm', '\t\tif (QDEL_HINT_HARDDEL_NOW)\n', '\t\tif (999)\n', 'hard-delete-now hint deletes immediately'),
-            'let-live': ('code/processes/garbage.dm', '\t\tA.gc_destroyed = 0\n', '\t\tA.gc_destroyed = 1\n', 'let-me-live preserves live state and location'),
+            'let-live': ('core/core/datums/datum.dm', '\t\tD.gc_destroyed = null\n', '\t\tD.gc_destroyed = 1\n', 'let-me-live preserves live state and location'),
         }
         relative, before, after, expected = controls[a.negative_control]
         body = (root/relative).read_text()

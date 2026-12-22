@@ -123,7 +123,7 @@ var/global/weather_shared_last_slot = null
 		index = (index + 2) % 4
 	return world_calendar_seasons[index + 1]
 
-/// Returns TRUE when latitude lies between the tropics; FALSE for a map with none.
+/// Returns TRUE when latitude lies between the tropics; FALSE when latitude is null (a map with no sun).
 /proc/weather_in_tropics(latitude)
 	return isnum(latitude) && abs(latitude) < WEATHER_TROPICS
 

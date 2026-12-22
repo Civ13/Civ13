@@ -434,7 +434,7 @@
 		graph["e[i]"] = edges
 		var/directory = entry_path(F, i)
 		for(var/field in fields)
-			if(!istext(field) || field in list("loc", "locs", "pixloc", "contents", "vars", "parent_type", "x", "y", "z", "vis_locs", "client", "key", "ckey", "verbs")) throw EXCEPTION("Forbidden body field")
+			if(!istext(field) || (field in list("loc", "locs", "pixloc", "contents", "vars", "parent_type", "x", "y", "z", "vis_locs", "client", "key", "ckey", "verbs"))) throw EXCEPTION("Forbidden body field")
 			var/value = read_wire(fields[field])
 			if(islist(value))
 				var/list/envelope = value

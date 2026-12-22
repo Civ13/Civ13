@@ -144,7 +144,7 @@ var/world_is_open = TRUE
 		build_spawn_catalog()
 	processScheduler = new
 	// SStimer: addtimer() callbacks such as full-auto fire.
-	Master.start_timer_loop()
+	start_timers()
 
 	var/datum/persistence_area_startup/area_startup = new
 	persistence_area_startup_token = area_startup

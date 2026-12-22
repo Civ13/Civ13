@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
 from fixture_compiler_output import compiler_matches
+from source_export import populated_submodules
 
 repo = os.path.abspath(sys.argv[1]); probe = sys.argv[2]; timeout = int(sys.argv[3]) if len(sys.argv) > 3 else 120
 pin = json.loads(Path(repo, 'tools/byond/version.json').read_text())['version']
@@ -19,6 +20,8 @@ env = dict(os.environ, LD_LIBRARY_PATH=binp + ':' + os.environ.get('LD_LIBRARY_P
 prefix = '.resource_probe_' + uuid.uuid4().hex
 tmp = tempfile.mkdtemp(prefix='civ13-eco-')
 os.chdir(repo)
+if os.path.exists('.gitmodules'):
+    populated_submodules(repo)  # Refuse a checkout whose submodules are empty.
 commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
 created = []
 def w(name, text):

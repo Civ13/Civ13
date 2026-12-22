@@ -36,7 +36,7 @@ var/berry_regrowth_runtime = FALSE
 /world/New()
 	OpenPort("none")
 	makeDatumRefLists()
-	Master.start_timer_loop()
+	start_timers()
 	try
 		GLOB.all_observable_events = list()
 		GLOB.moved_event = new

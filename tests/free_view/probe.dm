@@ -80,6 +80,61 @@ var/free_view_runtime_error = FALSE
 	walker.creature_depth_show()
 	free_view_check(walker.appearance_flags == flags && !walker.render_target, "and is as it was afterwards")
 
+	// ---- People up on a storey ----
+	free_view_check(creature_depth_fits(walker), "someone on the ground joins the depth order")
+	walker.layer = LOFT_WALKER_LAYER
+	free_view_check(creature_depth_fits(walker), "and so does someone up on a storey")
+	walker.creature_depth_hide()
+	free_view_check(creature_depth_layer(walker, NORTH) > LOFT_WALKER_LAYER - 0.05 && creature_depth_layer(walker, NORTH) < LOFT_WALKER_LAYER + 0.05, "who is drawn over the storey's floor, not under it ([creature_depth_layer(walker, NORTH)])")
+	walker.creature_depth_set_layer(MOB_LAYER)
+	free_view_check(walker.layer == FLOAT_LAYER && creature_depth_layer(walker, NORTH) < LOFT_WALKER_LAYER - 1, "coming down while a view is turned puts them back among the others")
+	walker.creature_depth_keep_together(TRUE)
+	walker.creature_depth_show()
+	free_view_check(walker.layer == MOB_LAYER && (walker.appearance_flags & KEEP_TOGETHER), "kept in one piece by the storey, they stay so when the view is square again")
+	walker.creature_depth_keep_together(FALSE)
+
+	// ---- Dancers ----
+	walker.creature_depth_hide()
+	var/image/shown = walker.creature_depth_image(NORTH)
+	var/plain = shown.render_source
+	var/obj/effect/dance_rig/rig = walker.limb_rig()
+	free_view_check(plain == walker.render_target && rig.render_target && shown.render_source == rig.render_target, "a dancer is shown from the picture of their moving limbs")
+	walker.creature_depth_show()
+	free_view_check(!rig.render_target, "and draws themselves once the view is square again")
+	walker.creature_depth_hide()
+	shown = walker.creature_depth_image(NORTH)
+	free_view_check(rig.render_target && shown.render_source == rig.render_target, "a dancer already dancing when the view turns too")
+	qdel(rig)
+	free_view_check(shown.render_source == walker.render_target, "and is shown as before when the dance ends")
+	walker.creature_depth_show()
+
+	// ---- The filming camera ----
+	for (var/list/shot in list(list(90, 8, 1), list(-360, 14, 1), list(720, 30, 0), list(30, 1, 5)))
+		var/turned = 0
+		var/spent = 0
+		for (var/list/part in film_turn_parts(shot[1], shot[2], shot[3]))
+			turned += part[1]
+			if (part[2])
+				spent += abs(part[1]) / part[2] / 10
+		free_view_check(abs(turned - shot[1]) < 0.05 && abs(spent - shot[2]) < 0.05, "a shot of [shot[1]] degrees in [shot[2]] seconds turns [turned] in [spent]")
+
+	// ---- Keys at in-between angles ----
+	free_view_check(free_view_world_dir(NORTH, 20) == NORTH && free_view_world_dir(NORTH, 30) == NORTHEAST && free_view_world_dir(NORTH, 70) == EAST && free_view_world_dir(NORTH, 350) == NORTH, "up the screen walks the nearest of eight ways")
+	free_view_check(free_view_world_dir(NORTHEAST, 45) == EAST && free_view_world_dir(SOUTHWEST, 225) == EAST && free_view_world_dir(WEST, 90) == NORTH && !free_view_world_dir(0, 45), "two keys at once, and any way round")
+	var/datum/free_view/W = new(null)
+	W.walk_top = 45
+	W.walk_keys = NORTH
+	W.walk_set(walker)
+	free_view_check(walker.movement_northsouth == NORTH && walker.movement_eastwest == EAST, "one key at 45 degrees walks a diagonal")
+	walker.movement_northsouth = null
+	W.walk_take(walker)
+	free_view_check(W.walk_keys == NORTH && W.walk_way == EAST, "stopped one way by a tree, the diagonal slides on with the same key")
+	walker.movement_northsouth = SOUTH
+	walker.movement_eastwest = WEST
+	W.walk_take(walker)
+	free_view_check(W.walk_keys == SOUTH, "a walk begun before the view turned is taken up as the key it is")
+	qdel(W)
+
 	// ---- Held keys ----
 	walker.movement_northsouth = NORTH
 	walker.movement_eastwest = null

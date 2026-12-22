@@ -204,10 +204,6 @@
 			return copytext(text, TRUE, i + 1)
 	return ""
 
-///Returns a string with reserved characters and spaces before the first word and after the last word removed.
-/proc/trim(text)
-	return trim_left(trim_right(text))
-
 ///Returns a string with the first element of the string capitalized.
 /proc/capitalize(var/t as text)
 	return uppertext(copytext_char(t, TRUE, 2)) + copytext_char(t, 2)

@@ -164,6 +164,7 @@
         - [Wizard Boy Quickstart Guide](gamemodes/wizard_boy_quickstart.md)
     - [Deep Crew](gamemodes/Deep_Crew.md)
     - [Station Crew](gamemodes/Station_Crew.md)
+        - [Threats to the Station](gamemodes/Station_Crew_Threats.md)
     - [Pocket Stronghold](gamemodes/Pocket_Stronghold.md)
 - [Maps & Scenarios](maps_overview.md)
     - [Nomads & Persistent Worlds]()
