@@ -140,10 +140,12 @@ function attempt(b, r, frames) {
     const put = (kind, c) => { lv.items.push({ kind, x: c[0], y: c[1] }); taken.add(key(...c)); };
     const free = c => !taken.has(key(...c)) && c[0] > x0 && c[0] < x1 && c[1] > y0 && c[1] < y1;
     // a blocking piece goes down only where everyone can still walk to every floor tile and stand
-    // beside every piece in use (R4); the start is the way in on the ground and the stair head above
+    // beside every piece in use (R4); the start is the way in on the ground and the stair head above, and
+    // nobody crosses the stairs: their foot has to be open from the room (a house plan has a water barrel for a sink)
+    const flight = links.filter(ln => ln.lower === n).map(ln => key(...ln.cell));
     const starts = n === 0 ? [doorIn] : links.filter(ln => ln.lower + 1 === n).map(ln => ln.top);
     const walkable = () => {
-      const solid = new Set([...lv.items.filter(i => FURNITURE[i.kind].blocks).map(i => key(i.x, i.y)), ...lv.holes.map(c => key(...c)), ...pillarSet]);
+      const solid = new Set([...lv.items.filter(i => FURNITURE[i.kind].blocks || i.kind === 'sink').map(i => key(i.x, i.y)), ...lv.holes.map(c => key(...c)), ...flight, ...pillarSet]);
       const seen = new Set(), todo = [];
       for (const s of starts) if (!solid.has(key(...s))) { seen.add(key(...s)); todo.push(s); }
       while (todo.length) {
@@ -155,7 +157,8 @@ function attempt(b, r, frames) {
     };
     const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, quarter = c => `${c[0] > mx ? 'E' : 'W'}${c[1] > my ? 'S' : 'N'}`;
     const floor = inside.length - lv.holes.length - pillars.length, things = () => lv.items.filter(i => !['lamp', 'sink'].includes(i.kind)).length;
-    const empty = q => !lv.items.some(i => quarter([i.x, i.y]) === q && !['lamp', 'sink'].includes(i.kind));
+    const climbs = small ? links.filter(ln => ln.lower === n).map(ln => quarter(ln.cell)) : [];   // the stairs fill their own quarter of a small room
+    const empty = q => !climbs.includes(q) && !lv.items.some(i => quarter([i.x, i.y]) === q && !['lamp', 'sink'].includes(i.kind));
     // in a small room every piece has to open up a new quarter (R7) and half the floor stays clear (R11)
     // elsewhere a tall piece keeps off the windows
     const tall = kind => PROFILE.tall.includes(kind);

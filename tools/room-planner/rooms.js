@@ -397,7 +397,8 @@ function houseProblems(h, profile, outdoorBlocked) {
       }
     }
     if (lv.n > 0 && !h.links.some(ln => ln.kind === 'stairs' && ln.lower === lv.n - 1)) say(lv, 'R3', 'no stairs up from the storey below');
-    const walkOk = new Set([...[...inside].filter(k => !blocked.has(k)), ...doorSet]);      // R4
+    const flight = new Set(h.links.filter(ln => ln.kind === 'stairs' && ln.lower === lv.n).map(ln => key(...ln.cell)));   // no way through: they are climbed from the foot
+    const walkOk = new Set([...[...inside].filter(k => !blocked.has(k) && !flight.has(k)), ...doorSet]);      // R4
     const reach = new Set(), todo = starts.map(c => key(...c)).filter(k => walkOk.has(k));
     while (todo.length) {
       const k = todo.pop(); if (reach.has(k)) continue; reach.add(k);
@@ -424,7 +425,7 @@ function houseProblems(h, profile, outdoorBlocked) {
     const [x0, y0, x1, y1] = h.box, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
     for (const [qx, qy, nm] of [[0, 0, 'north-west'], [1, 0, 'north-east'], [0, 1, 'south-west'], [1, 1, 'south-east']]) {
       const inQ = k => { const [x, y] = unkey(k); return (x > mx) === !!qx && (y > my) === !!qy; };
-      if (floor.some(inQ) && ![...things].some(inQ)) say(lv, 'R7', `the ${nm} quarter is empty`);
+      if (floor.some(inQ) && ![...things, ...flight].some(inQ)) say(lv, 'R7', `the ${nm} quarter is empty`);
     }
     for (const i of lv.items) {                                                              // R8
       if (F[i.kind].role !== 'hearth') continue;

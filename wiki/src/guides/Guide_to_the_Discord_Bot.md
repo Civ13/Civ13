@@ -65,7 +65,8 @@ you when you asked for something a house plan cannot hold.
 - **Share in this channel** posts the design for everyone.
 
 To build it, hold a design sheet and a pen in game, choose **Import a design code**
-and paste the code. See
+and paste the code. Build the stairs facing the way the picture shows, so that you
+step onto them from clear floor. See
 [Planning a house on paper](Guide_to_Construction.md#planning-a-house-on-paper).
 
 ## Letters
