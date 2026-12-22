@@ -1795,6 +1795,7 @@ SUITES = {
     # scan of code/, native_probe.py is developer evidence.
     'round_faults': {'files': ('tests/round_faults/test_round_faults.py',),
         'paths': ('tests/round_faults/',), 'shared_paths': (
+            'code/game/mob/living/carbon/human/dancing.dm',
             'code/modules/1713/weapons/guns/revolvers.dm', 'code/modules/1713/jobs/prison.dm',
             'code/modules/1713/jobs/japanese.dm', 'code/modules/1713/jobs/civilian.dm')},
     # Same-type duplicate overrides whose earlier body is dead; source scan of

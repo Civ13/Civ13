@@ -133,12 +133,16 @@ var/wp_runtime_error = FALSE
 	wp_check(!weather_glazed_at(field), "no ice until the weather tick")
 	weather_air.settle_precip()
 	wp_check(weather_glazed_at(field) && footwear_ice_turf(field), "freezing rain glazes the ground with ice that boots must grip")
+	wp_check(weather_glaze_about(), "the ice is there to be drawn")
+	var/image/ice = weather_glaze_image(field)
+	wp_check(ice.loc == field && ice.plane == FLOOR_PLANE && !ice.mouse_opacity && (ice.icon_state in icon_states(ice.icon)), "it is drawn on the ground and never clicked")
 	weather_centres_clear()
 	weather_system_end(S)
 	weather_air.settle_precip()
 	wp_check(weather_glazed_at(field), "the ice outlasts the rain while it stays cold")
 	wp_air(5, 2)
 	weather_air.settle_precip()
+	wp_check(!weather_glaze_about(), "nothing is drawn once it is gone")
 	wp_check(!weather_glazed_at(field) && !footwear_ice_turf(field), "and thaws when it warms")
 
 	// Hail in a severe afternoon thunderstorm, and helmets.

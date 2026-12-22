@@ -41,6 +41,7 @@ LAMP_OFF = (92, 104, 124)
 TUBE = (62, 64, 74)
 TUBE_HI = (84, 87, 99)
 LACE = (46, 48, 56)
+LACE_LIT = (66, 69, 80)
 LAMP_ON = (255, 246, 214)
 
 
@@ -266,6 +267,30 @@ def truss(vertical=False):
     if vertical:
         c.im = c.im.transpose(Image.ROTATE_90)
         c.px = c.im.load()
+    return c
+
+
+def truss_side():
+    """One side of a truss, seen level, its foot in the lowest row: for the 2.5D view."""
+    c = Pic()
+    for x0 in (0, 16):
+        c.line(x0, 29, x0 + 8, 23, LACE_LIT)
+        c.line(x0 + 8, 23, x0 + 15, 29, LACE_LIT)
+    for y in (21, 29):
+        c.rect(0, y, 31, y, TUBE_HI)
+        c.rect(0, y + 1, 31, y + 2, TUBE)
+    return c
+
+
+def truss_lid():
+    """The top of a truss, along the south edge of its tile."""
+    c = Pic()
+    for x0 in (0, 16):
+        c.line(x0, 29, x0 + 8, 23, LACE)
+        c.line(x0 + 8, 23, x0 + 15, 29, LACE)
+    for y in (21, 29):
+        c.rect(0, y, 31, y + 2, TUBE_HI)
+        c.rect(0, y + 2, 31, y + 2, TUBE)
     return c
 
 
@@ -607,6 +632,14 @@ def led_strip():
     return out
 
 
+def led_strip_side():
+    """The same lamps seen level, for the 2.5D view."""
+    c = Pic()
+    c.rect(0, 29, 31, 30, (244, 244, 250))
+    c.rect(0, 31, 31, 31, (196, 196, 208))
+    return c
+
+
 # ---------------------------------------------------------------- 32x64
 def tower():
     """Two mid-high cabinets on a sub."""
@@ -661,6 +694,17 @@ def screen(piece):
         c.rect(29, 3, 30, 58, CASE)
     c.rect(8, 59, 10, 62, STEEL_LO)
     c.rect(21, 59, 23, 62, STEEL_LO)
+    return c
+
+
+def screen_back():
+    """The dark case behind a panel of the video wall, with a post at each side."""
+    c = Pic(32, 64)
+    c.rect(0, 3, 31, 58, CASE_LO)
+    c.rect(0, 3, 31, 4, CASE)
+    c.rect(0, 57, 31, 58, INK)
+    for x in (2, 27):
+        c.rect(x, 5, x + 2, 62, STEEL_LO)
     return c
 
 
@@ -969,7 +1013,7 @@ def sheets():
             ("wedge", 4, [wedge(d).im for d in "SNEW"]),
             *aimed("par", par, 8),
             *aimed("mover", mover, 8),
-            ("truss", 4, [truss(d in "EW").im for d in "SNEW"]),
+            ("truss", 4, [truss(d in "EW").im for d in "SNEW"]), one("truss_side", truss_side()), one("truss_lid", truss_lid()),
             one("hazer", hazer(False)), one("hazer_on", hazer(True)),
             one("flight_case", flight_case()), one("cable_ramp", cable_ramp()),
             one("stage_deck", stage_deck()), one("stage_lip", stage_lip()), one("dance_floor", dance_floor()),
@@ -980,11 +1024,11 @@ def sheets():
             one("headphones", headphones()),
             one("electric_bass", electric_bass()), one("mic_stand", mic_stand()),
             *aimed("strobe", strobe, 8), *aimed("laser", laser, 8),
-            ("led_strip", 4, led_strip()),
+            ("led_strip", 4, led_strip()), one("led_strip_side", led_strip_side()),
         ]),
         "icons/obj/concert_tall.dmi": (32, 64, [
             one("tower", tower()), one("line_array", line_array()),
-            *[one(f"screen_{p}", screen(p)) for p in "lmr"],
+            *[one(f"screen_{p}", screen(p)) for p in "lmr"], one("screen_back", screen_back()),
             *aimed("light_stand", light_stand, 8),
             *aimed("follow_spot", follow_spot, 8),
             one("amp_rack", amp_rack(False)), one("amp_rack_on", amp_rack(True)), one("truss_leg", truss_leg()),

@@ -24,21 +24,6 @@
 	anchored = TRUE
 	layer = HULL_SHAPE_LAYER
 
-/// In Free View the picture of the deck is turned as it lies, and so are the pieces round it.
-/obj/effect/hull_shape/lying_look()
-	var/image/look = image(layer = layer)
-	for (var/piece in overlays)
-		var/mutable_appearance/P = new(piece)
-		P.icon = turned_ground_cut(P.icon, P.icon_state, P.dir)
-		P.icon_state = ""
-		P.dir = SOUTH
-		look.overlays += P
-	return look
-
-/// While a turn is drawn it turns by itself, and the client's own turn of it will do.
-/obj/effect/hull_shape/swinging/lying_look()
-	return null
-
 /// Returns the shared hull effect with these pieces: a list of "state|direction the piece looks".
 /proc/hull_shape_effect(list/pieces)
 	var/static/list/made
@@ -85,7 +70,6 @@
 			animate(transform = T, time = piece[1], easing = piece[2])
 	A.vis_contents -= H
 	A.vis_contents += S
-	free_view_hung_changed(A)
 
 /// Takes the hull off a deck tile's floor or frame.
 /proc/hull_shape_clear(atom/movable/A)
@@ -178,7 +162,6 @@
 		var/list/pieces = hull_shape_pieces(deck, text2num(C[1]), text2num(C[2]), heading, A.hull_shape_look(), A.hull_shape_ramp())
 		if (pieces.len)
 			A.vis_contents += hull_shape_effect(pieces)
-		free_view_hung_changed(A)
 
 /// Returns what a hull with this floor or frame in its deck is made of there: "w" wood or "m" steel.
 /atom/movable/proc/hull_shape_look()

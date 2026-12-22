@@ -193,35 +193,6 @@ def monitor():
     return s.box(9, 15, 4, 17, 16, 9, (28, 28, 35))
 
 
-def truss_run():
-    """A length of box truss along the south side of the tile, as high as a railing, so that the lamps hang below it."""
-    bright, dull, lace = (84, 87, 98), (52, 54, 63), (66, 69, 80)
-    s = Solid(32, 11, 31, 0, -1)
-    for y in (0, 8):
-        for z in (20, 28):
-            s.box(0, y, z, 32, y + 3, z + 3, lambda a, b, c: bright if c in (22, 30) else dull)
-    for x in (0, 16):
-        for y in (1, 9):
-            s.line((x, y, 22), (x + 8, y, 28), lace).line((x + 8, y, 28), (x + 15, y, 22), lace)
-        for z in (21, 29):
-            s.line((x, 2, z), (x + 8, 8, z), lace).line((x + 8, 8, z), (x + 15, 2, z), lace)
-    return s
-
-
-def screen(piece):
-    """One panel of the video wall: its picture in front, a dark case behind with a post at each side."""
-    pic = Picture.of("icons/obj/concert_tall.dmi", f"screen_{piece}")
-    s = Solid(pic.w, 7, pic.h, pic.x, 13).slab(pic, 0, 0, 1)
-    s.box(0, 1, 4, pic.w, 3, pic.h, CASE)
-    for x in (2, pic.w - 5):
-        s.box(x, 3, 0, x + 3, 6, pic.h - 4, STEEL)
-    return s
-
-
-def led_strip():
-    return Solid(32, 3, 3).box(0, 0, 0, 32, 3, 3, lambda x, y, z: (196, 196, 208) if z == 0 else (244, 244, 250))
-
-
 def house_light():
     """A shade on its cord, over people's heads: a storey is 64 high."""
     shade = (112, 124, 104)
@@ -233,7 +204,6 @@ def house_light():
 
 THINGS = {
     "house_light": house_light,
-    "truss": truss_run, "led_strip": led_strip, **{f"screen_{p}": lambda p=p: screen(p) for p in "lmr"},
     "drum_kit": drum_kit, "stage_keyboard": stage_keyboard, "dj_decks": dj_decks, "line_array": line_array, "truss_leg": truss_leg,
     "tower": speaker_tower, "amp_rack": amp_rack, "sub": subwoofer, "flight_case": flight_case,
     "sound_desk": lambda: desk("sound_desk_on"), "light_desk": lambda: desk("light_desk_on"), "wedge": monitor,

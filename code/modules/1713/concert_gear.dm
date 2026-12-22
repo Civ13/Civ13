@@ -235,7 +235,10 @@
 	icon_state = "truss"
 	density = FALSE
 	layer = LIGHT_FIXTURE_CEILING_LAYER
-	tilt_state = "truss"
+	tilt_shape = TILT_SHAPE_OWN
+
+/obj/structure/concert/truss/tilt_faces()
+	return list(list("truss_side", "both", 0, -17, 20), list("truss_lid", "lid", 0, -1, 31), list("truss_side", "both", 0, -6, 20))
 
 /obj/structure/concert/truss_leg
 	name = "truss tower"
@@ -648,7 +651,7 @@
 /obj/structure/concert/light/follow_spot/lens_spots()
 	return list(0,20, 7,21, 10,23, 12,26, 0,33)
 
-/// The steady lamp of a bar, lounge or back room. It has no beam, so a desk's cues leave it alone.
+/// The steady lamp of a bar, lounge or back room. It has no beam, and a lighting desk leaves it alone.
 /obj/structure/concert/light/house
 	name = "house light"
 	desc = "A soft, warm lamp hung from the ceiling. It stays on through the show, so that people can find the bar."
@@ -737,27 +740,31 @@
 	desc = "A panel of a large video screen. It fades from one colour to the next."
 	icon = 'icons/obj/concert_tall.dmi'
 	icon_state = "screen_m"
-	tilt_state = "screen_m"
+	tilt_shape = TILT_SHAPE_OWN
 	density = TRUE
 	lit_range = 3
 	lit_power = 0.7
 
+/obj/structure/concert/light/panel/screen/tilt_faces()
+	return list(list(icon_state, "front", 0, -3, 0), list("screen_back", "back", 0, 1, 0))
+
 /obj/structure/concert/light/panel/screen/left
 	icon_state = "screen_l"
-	tilt_state = "screen_l"
 
 /obj/structure/concert/light/panel/screen/right
 	icon_state = "screen_r"
-	tilt_state = "screen_r"
 
 /// A line of small lamps along one edge of a floor. In a chase the head start sets which gallery lights first.
 /obj/structure/concert/light/panel/strip
 	name = "light strip"
 	desc = "A line of small coloured lamps along the front of a gallery."
 	icon_state = "led_strip"
-	tilt_state = "led_strip"
+	tilt_shape = TILT_SHAPE_OWN
 	plane = CONCERT_LIGHT_PLANE
 	lit_range = 0
+
+/obj/structure/concert/light/panel/strip/tilt_faces()
+	return list(list("led_strip_side", "both", 0, -15, 0))
 
 /obj/structure/concert/light/strobe
 	name = "strobe light"
@@ -815,11 +822,12 @@
 	var/beat = CONCERT_BEAT
 	tilt_state = "light_desk"
 
-/// Returns the stage lights this desk runs, on every storey.
+/// Returns the stage lights this desk runs, on every storey. House lights are not among them: they stay on through the show.
 /obj/structure/concert/light_desk/proc/lights()
 	. = list()
 	for (var/obj/structure/concert/light/L in range(CONCERT_DESK_REACH, get_turf(src)))
-		. += L
+		if (!istype(L, /obj/structure/concert/light/house))
+			. += L
 
 /// Gives every light the look and the beat. Returns how many there were.
 /obj/structure/concert/light_desk/proc/cue(new_look, new_beat)
