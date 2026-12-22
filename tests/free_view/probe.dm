@@ -118,6 +118,23 @@ var/free_view_runtime_error = FALSE
 				spent += abs(part[1]) / part[2] / 10
 		free_view_check(abs(turned - shot[1]) < 0.05 && abs(spent - shot[2]) < 0.05, "a shot of [shot[1]] degrees in [shot[2]] seconds turns [turned] in [spent]")
 
+	// ---- Keys at in-between angles ----
+	free_view_check(free_view_world_dir(NORTH, 20) == NORTH && free_view_world_dir(NORTH, 30) == NORTHEAST && free_view_world_dir(NORTH, 70) == EAST && free_view_world_dir(NORTH, 350) == NORTH, "up the screen walks the nearest of eight ways")
+	free_view_check(free_view_world_dir(NORTHEAST, 45) == EAST && free_view_world_dir(SOUTHWEST, 225) == NORTH && free_view_world_dir(WEST, 90) == NORTH && !free_view_world_dir(0, 45), "two keys at once, and any way round")
+	var/datum/free_view/W = new(null)
+	W.walk_top = 45
+	W.walk_keys = NORTH
+	W.walk_set(walker)
+	free_view_check(walker.movement_northsouth == NORTH && walker.movement_eastwest == EAST, "one key at 45 degrees walks a diagonal")
+	walker.movement_northsouth = null
+	W.walk_take(walker)
+	free_view_check(W.walk_keys == NORTH && W.walk_way == EAST, "stopped one way by a tree, the diagonal slides on with the same key")
+	walker.movement_northsouth = SOUTH
+	walker.movement_eastwest = WEST
+	W.walk_take(walker)
+	free_view_check(W.walk_keys == SOUTH, "a walk begun before the view turned is taken up as the key it is")
+	qdel(W)
+
 	// ---- Held keys ----
 	walker.movement_northsouth = NORTH
 	walker.movement_eastwest = null
