@@ -46,6 +46,9 @@
 
 /// Pumps the shotgun for M, ejecting the chambered casing and chambering the next one.
 /obj/item/weapon/gun/projectile/shotgun/pump/proc/pump(mob/M as mob)
+	if (ishuman(M))
+		var/mob/living/human/H = M
+		H.limb_work_gun("pump", src)
 	playsound(M, 'sound/weapons/guns/interact/shotgun_pump.ogg', 60, TRUE)
 
 	eject_chambered_casing()

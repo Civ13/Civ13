@@ -387,6 +387,7 @@
 		to_chat(user, SPAN_WARNING("Your mouth is covered."))
 		return
 	user.visible_message("[user] starts cleaning [user.gender == FEMALE ? "her" : "his"] teeth with \the [src].", SPAN_NOTICE("You start cleaning your teeth with \the [src]."))
+	user.limb_work_as("brush teeth")
 	if (!do_after(user, clean_time, user) || loc != user || QDELETED(H) || H != user.dental_head())
 		return
 	H.clean_teeth(clean_amount)

@@ -16,6 +16,9 @@
 		return FALSE
 
 	visible_message("<b>[src]</b> points to [A].")
+	if (ishuman(src))
+		var/mob/living/human/H = src
+		H.limb_point_at(A)
 	point_out_hazards(A) // hazard_knowledge.dm: showing a trap you know
 	return TRUE
 

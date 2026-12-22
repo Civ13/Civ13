@@ -123,6 +123,7 @@
 		balloon_alert(src, "not yet")
 		return 0
 
+	limb_act("order", limb_free_hand())
 	var/order_range = LEADER_ORDER_RANGE
 	var/cooldown = LEADER_ORDER_COOLDOWN
 	var/obj/item/weapon/whistle/W = leader_order_whistle()

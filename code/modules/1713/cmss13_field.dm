@@ -166,6 +166,7 @@
 		if (!training_has_stamina(FLOOR_EXERCISE_REP_TIME))
 			stop_reason = "You are out of breath and stop your [kind]."
 			break
+		limb_work_as(kind)
 		var/ok = floor_exercise_wait(FLOOR_EXERCISE_REP_TIME)
 		if (token != exercise_token)
 			stop_reason = ""

@@ -66,7 +66,7 @@ var/global/list/codebook_words = codebook_words_table()
 
 /// Returns the list of emotes shown in the emote panel.
 /proc/emote_panel_acts()
-	return list("blink", "blush", "bow", "burp", "chuckle", "clap", "collapse", "cough", "cry", "dance", "drool", "eyebrow", "faint", "frown", "gasp", "giggle", "glare", "grin", "groan", "grumble", "laugh", "look", "moan", "mumble", "nod", "pale", "raise", "salute", "scream", "shake", "shiver", "shrug", "sigh", "smile", "sneeze", "sniff", "snore", "stare", "surrender", "tremble", "twitch", "wave", "whimper", "wink", "yawn", "charge", "medic")
+	return list("blink", "blush", "bow", "burp", "chuckle", "clap", "collapse", "cough", "cry", "dance", "drool", "eyebrow", "faint", "frown", "gasp", "giggle", "glare", "grin", "groan", "grumble", "handsup", "laugh", "look", "moan", "mumble", "nod", "pale", "raise", "salute", "scream", "shake", "shiver", "shrug", "sigh", "smile", "sneeze", "sniff", "snore", "stare", "surrender", "tremble", "twitch", "wave", "whimper", "wink", "yawn", "charge", "medic")
 
 /datum/emote_panel
 	var/mob/living/human/owner

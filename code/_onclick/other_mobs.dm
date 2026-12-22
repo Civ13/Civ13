@@ -42,6 +42,7 @@
 	if (istype(G) && G.Touch(A,1))
 		return
 
+	limb_touch(A) // limb_use.dm
 	A.attack_hand(src, icon_x, icon_y)
 
 /// Called when user interacts with this atom by hand. Does nothing by default.
