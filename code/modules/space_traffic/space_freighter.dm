@@ -356,6 +356,9 @@
 	var/obj/structure/docking_port/P = (pilot && pilot.phase != "depart") ? pilot.port() : null
 	return P ? "port [P.approach_label()]" : ""
 
+/obj/structure/space_freighter/traffic_docked(obj/structure/docking_port/P)
+	return P && docked_at && docked_at.resolve() == P
+
 /obj/structure/space_freighter/traffic_doing()
 	return docked_at ? "docked" : pilot ? pilot.doing() : ""
 
@@ -571,12 +574,14 @@
 			return TRUE
 	return FALSE
 
+// A port aboard a ship that lies off the station is not the station's: the
+// crate would go to whoever flies her.
 /// Returns the free docking port a freighter for party's station flies to: one with a lit beacon first, then the nearest to its hatch, or null.
 /proc/space_freight_port(party)
 	var/obj/structure/region_gate/station_hatch/hatch = orbit_station_hatch(party)
 	var/best = null
 	for (var/obj/structure/docking_port/P in orbit_docking_ports)
-		if (QDELETED(P) || !isturf(P.loc) || P.storey_fitting || !P.approach_way() || orbit_station_party(P) != party || P.approach_busy())
+		if (QDELETED(P) || !isturf(P.loc) || P.storey_fitting || !P.approach_way() || orbit_station_party(P) != party || P.approach_busy() || spacecraft_carrying(P.loc))
 			continue
 		var/score = (hatch ? get_dist(P, hatch) : 0) + (P.approach_beacon() ? 0 : 1000)
 		if (isnull(best) || score < best)

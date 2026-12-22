@@ -11,9 +11,9 @@
 // - The calls are about ports: use this port, cleared to dock, hold, wave
 //   off, slow down, cleared to depart.
 // - Everyone aboard hears a call and the pilot answers it from her TRAFFIC
-//   page. A craft flying on her autopilot does as told: she holds, breaks off
-//   or comes in to the port named (dock_autopilot.dm). One flown by hand is
-//   only asked.
+//   page. A craft flying on her autopilot off this station, or bound for it,
+//   does as told: she holds, breaks off or comes in to the port named
+//   (dock_autopilot.dm). Any other is only asked.
 //
 // Standing at the running console is all it takes to call, as at a runway:
 // who may stand there is a matter of doors and guards. An order stands while
@@ -60,6 +60,7 @@
 /// Returns the station's docking ports as the picture draws them.
 /obj/structure/control_tower/proc/tower_ports()
 	. = list()
+	tower_prune()
 	for (var/obj/structure/docking_port/P in tower_station_ports())
 		var/way = P.approach_way()
 		var/state = "free"
@@ -71,16 +72,26 @@
 			state = "dark"
 		. += list(list(P.x, P.y, (way == EAST) - (way == WEST), (way == NORTH) - (way == SOUTH), state, P.approach_label()))
 
+// A craft that docked no longer needs her port kept, and one that is gone from
+// the picture, or answers to no name, can no longer be told to give it back.
+/// Forgets the orders and answers of craft that have docked at their port, left or been deleted.
+/obj/structure/control_tower/proc/tower_prune()
+	if (!length(tower_orders) && !length(tower_replies))
+		return
+	var/list/tracked = tower_tracked(tower_stations())
+	for (var/obj/structure/A in tower_orders?.Copy())
+		var/list/order = tower_orders[A]
+		if (QDELETED(A) || !tracked[A] || !A.transponder() || A.traffic_docked(order[2]))
+			tower_orders -= A
+	for (var/obj/structure/A in tower_replies?.Copy())
+		if (QDELETED(A) || !tracked[A])
+			tower_replies -= A
+
 /// Returns the craft this console has given docking port P to, or null.
 /obj/structure/control_tower/proc/tower_assigned(obj/structure/docking_port/P)
-	if (!tower_orders)
-		return null
 	for (var/obj/structure/A in tower_orders)
 		var/list/order = tower_orders[A]
-		if (QDELETED(A))
-			tower_orders -= A
-			continue
-		if (order[2] == P)
+		if (order[2] == P && !QDELETED(A))
 			return A
 	return null
 
@@ -117,6 +128,7 @@
 /obj/structure/control_tower/proc/tower_space_refusal(id, obj/structure/A, label)
 	if (!(id in list("port", "dock")))
 		return null
+	tower_prune()
 	var/obj/structure/docking_port/P = tower_port(label)
 	if (id == "port" && !P)
 		return "Pick a port to send her to first."
@@ -154,7 +166,18 @@
 			tower_orders[A] = list(id, P)
 		if ("around", "depart", "leave")
 			tower_orders[A] = list(id, null)
-	A.traffic_obey(id, (id in list("port", "dock")) ? P : null)
+	if (tower_commands(A))
+		A.traffic_obey(id, (id in list("port", "dock")) ? P : null)
+
+// The radar reaches past the next station, whose traffic is not this
+// console's to stop or send away.
+/// Returns TRUE when craft A's autopilot does as this console says: she lies off its station, or is bound for one of its ports.
+/obj/structure/control_tower/proc/tower_commands(obj/structure/A)
+	if (space_same_station(A, src))
+		return TRUE
+	var/datum/dock_autopilot/pilot = A.dock_pilot()
+	var/obj/structure/docking_port/P = (pilot && pilot.running()) ? pilot.port() : null
+	return P && space_same_station(P, src)
 
 // ---------------------------------------------------------------- a craft's side
 

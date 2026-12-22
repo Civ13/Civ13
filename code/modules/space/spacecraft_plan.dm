@@ -455,7 +455,7 @@
 		return fault
 	if (in_lanes())
 		return "Build her while she lies off a station or the arrival beacon."
-	if (thrust_left > 0)
+	if (thrust_left > 0 || autodock_running())
 		return "Wait until her thrusters stop."
 	if (persistence_save_active())
 		return "The world is saving. Try again in a moment."

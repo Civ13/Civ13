@@ -13,8 +13,8 @@
 //   that takes her.
 //
 // She burns her own propellant, a unit a tile, and moves as she does by hand.
-// Any order at her helm or in her docking view, other than reading it, ends the
-// autopilot at once. Nothing here is saved.
+// Any order at her helm or in her docking view, other than reading it or
+// setting the pace, ends the autopilot at once. Nothing here is saved.
 //
 // Her thrusters have a pace the pilot sets by hand too: full (2 metres a
 // second), slow (1) and creep (0.5), to keep the speed the corridor asks for.
@@ -72,6 +72,9 @@
 	if (autodock)
 		autodock.hand_back()
 
+/obj/structure/chart_helm/orbit/traffic_docked(obj/structure/docking_port/P)
+	return P && (P in docked_ports())
+
 /obj/structure/chart_helm/orbit/traffic_doing()
 	return autodock ? autodock.doing() : ""
 
@@ -104,13 +107,13 @@
 		return "she has no hatch that faces port [P.approach_label()] on its deck"
 	. = autodock.port_refusal(P)
 
-// The port a controller gave her comes first, then the one chosen in the
-// docking view, then the nearest that will have her. When every lit port
+// The port chosen in the docking view comes first, then the one a controller
+// of the station she lies off gave her, then the nearest that will have her. When every lit port
 // refuses her, the nearest of those: autodock_refusal() then says why.
 /// Returns the docking port the ship would fly herself in to, or null.
 /obj/structure/chart_helm/orbit/proc/autodock_port(port_id = null)
-	var/obj/structure/docking_port/given = tower_given_port()
-	if (given && !given.approach_busy(src) && given.approach_beacon())
+	var/obj/structure/docking_port/given = port_id ? null : tower_given_port()
+	if (given && space_same_station(given, src) && !given.approach_busy(src) && given.approach_beacon())
 		return given
 	var/datum/dock_autopilot/ship/A = autodock_set()
 	var/obj/structure/docking_port/best = null
@@ -170,11 +173,13 @@
 /obj/structure/chart_helm/orbit/proc/autodock_arrived()
 	if (!fly_to_dock)
 		return
-	fly_to_dock = FALSE
 	addtimer(CALLBACK(src, PROC_REF(autodock_arrival)), AUTODOCK_ARRIVAL_WAIT)
 
 /// Flies the ship in at the end of a passage, or tells the crew why she lies off.
 /obj/structure/chart_helm/orbit/proc/autodock_arrival()
+	if (!fly_to_dock) // the pilot took her over meanwhile
+		return
+	fly_to_dock = FALSE
 	if (autodock_running() || in_lanes() || thrust_left > 0)
 		return
 	var/why = autodock_in(null)

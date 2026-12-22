@@ -40,7 +40,7 @@ The beacon marks a corridor **24 tiles** long, straight out from the port. In th
 - **the corridor**, drawn out from the port;
 - **the needle** at the bottom: how far the centre line lies to your left or right. Fly toward the needle until it stands in the middle;
 - **the closing gauge**: your closing speed, with a mark at the most that is safe where you are;
-- **OFF THE LINE** or **TOO FAST** when you are outside the corridor or over the mark.
+- **OFF CORRIDOR** or **TOO FAST** when you are outside the corridor or over the mark.
 
 | Distance from the port | Safe closing speed |
 | --- | --- |
@@ -69,7 +69,7 @@ She breaks off and backs out when:
 - she closes faster than the corridor allows;
 - traffic control waves her off.
 
-Any order you give at the helm or in the docking view takes her back at once, and so does **Take control**. She burns a unit of propellant a tile, the same as by hand. Module pods have no autopilot.
+Any order you give at the helm or in the docking view, other than the thrusters' pace, takes her back at once, and so does **Take control**. She burns a unit of propellant a tile, the same as by hand. Module pods have no autopilot.
 
 ## Traffic control
 
@@ -88,7 +88,7 @@ Click a craft that has a transponder, pick a port where the call needs one, and 
 | **Say intentions** | Asks what she wants. |
 | **Keep clear** | Tells her to stay away from the station. |
 
-Everyone aboard hears the call. A ship on her autopilot obeys it: she holds for up to five minutes, breaks off, or goes in to the port you gave her. A pilot flying by hand decides for themselves. Their answer shows beside the craft on your picture. Giving a port to one craft does not lock it: who may dock is set at the [docking port](Guide_to_Space_Stations.md#visiting-other-stations-from-2013) itself.
+Everyone aboard hears the call. A ship on her autopilot at your station, or bound for it, obeys: she holds for up to five minutes, breaks off, or goes in to the port you gave her. A pilot flying by hand decides for themselves. Their answer shows beside the craft on your picture. Giving a port to one craft does not lock it: who may dock is set at the [docking port](Guide_to_Space_Stations.md#visiting-other-stations-from-2013) itself.
 
 ![The traffic console: a station with its docking port and corridor, a freighter coming in and a ship holding](../images/civ13-space-traffic-console.png)
 

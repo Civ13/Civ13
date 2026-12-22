@@ -77,12 +77,12 @@ window are the tank panel's.
 
 At a port with a lit docking beacon (`docs/space-traffic.md`) the view also
 draws the beacon's corridor, a needle for the centre line, a gauge of the
-closing speed with the safe speed marked, and TOO FAST or OFF THE LINE.
+closing speed with the safe speed marked, and TOO FAST or OFF CORRIDOR.
 
 A spacecraft's thrusters have three paces, 2, 1 and 0.5 metres a second: the
 pace button or F picks the next. AUTODOCK (P) hands her to the autopilot, which
-flies in and hard docks, or undocks and flies out. Any other order takes her
-back.
+flies in and hard docks, or undocks and flies out. Any other order but the
+pace takes her back.
 
 ## Hard docking a ship
 

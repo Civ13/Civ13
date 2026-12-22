@@ -1,6 +1,6 @@
 # Boarding Operatives (`code/modules/station_operatives/`)
 
-Three to five raiders come in a boat of their own to blow up the station's
+Two to five raiders come in a boat of their own to blow up the station's
 reactor. They are a station threat (`station_crew/station_threats.dm`) built on
 the antagonist framework, and end the shift through `station_shift/`.
 
@@ -39,7 +39,8 @@ the antagonist framework, and end the shift through `station_shift/`.
 - Arming key (`arming_key.dm`): a map with `arming_keys()` gives the joining
   Captain one and puts a spare in the safe in the Captain's Office when the
   shift starts. The Captain is told the combination; anyone else can listen for
-  it with a stethoscope in 45 seconds (`structures/safe.dm`).
+  it with a stethoscope in 45 seconds, where any other safe takes five minutes
+  (`structures/safe.dm`).
   `arming_key_whereabouts()` tells the raiders. The key is also on the
   traitors' steal list.
 - Charge (`scuttling_charge.dm`): loose, clamped (`anchored`, only beside a

@@ -636,6 +636,16 @@
 /obj/structure/raider_helm/New()
 	..()
 	overlays += image('icons/obj/computers.dmi', "radar_screen")
+	space_traffic_register(src)
+
+/obj/structure/raider_helm/Destroy()
+	space_traffic_unregister(src)
+	return ..()
+
+// A radar sees the boat no sooner than the traffic control console does (station_contacts.dm).
+/obj/structure/raider_helm/traffic_flying()
+	var/datum/raider_boat/B = raider_boat()
+	return B && !isnull(B.tiles_off())
 
 /obj/structure/raider_helm/examine(mob/user, distance)
 	..()

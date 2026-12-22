@@ -118,7 +118,7 @@
 
 /// Sends user to a room of place (any place when null). Returns TRUE when they went.
 /obj/structure/wizard_circle/proc/send(mob/living/human/user, place)
-	if (QDELETED(src) || user.incapacitated() || !within_reach(user, src))
+	if (QDELETED(src) || user.incapacitated() || !isturf(user.loc) || !within_reach(user, src))
 		return FALSE
 	var/list/landing = station_wizard_landing(place, user) // wizard_places.dm
 	if (!landing)

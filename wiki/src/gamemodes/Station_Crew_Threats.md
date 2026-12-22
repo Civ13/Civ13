@@ -10,7 +10,7 @@ About one crew member in six may be made a traitor. Security and the Captain nev
 
 ## Boarding operatives
 
-On some shifts with nine or more crew, there are no traitors. Instead three to five raiders come in a boat of their own to blow up the reactor. Raiders are players who said yes when the game asked: people watching or in the lobby first, then crew who are not heads or security.
+On some shifts with nine or more crew, there are no traitors. Instead up to five raiders come in a boat of their own to blow up the reactor. Raiders are players who said yes when the game asked: people watching or in the lobby first, then crew who are not heads or security.
 
 ### Guarding the station
 
@@ -42,7 +42,7 @@ You start aboard the boat, out of sight of the station, with a boat key and a he
 2. **Fly in.** Use the flight console with a boat key on you and pick a room. The boat takes fifteen seconds to swing around the station, then closes on it at a tile a second. She can't be steered on the way, but you can break off.
 3. **Cut in.** Once she has latched on, open the hatch on that side. Put plastic explosive on the hull wall behind it and stand well back, or cut through it with tools.
 4. **Plant the charge.** Drag the scuttling charge to the reactor and use an empty hand on it beside the core.
-5. **Arm it.** Take the arming key from the Captain or from the safe in the Captain's Office on Deck 3, and use it on the charge. To open the safe, hold the stethoscope from the tool crate and choose **Listen to the tumblers**; that takes 45 seconds. Without the key, take the cover off with a crowbar and use cable on it. That takes a minute and a half and gives the crew nine minutes.
+5. **Arm it.** Take the arming key from the Captain or from the safe in the Captain's Office on Deck 3, and use it on the charge. To open the safe, hold the stethoscope from the tool crate and choose **Listen to the tumblers**; that takes 45 seconds. Without the key, take the cover off with a crowbar, which takes 15 seconds, and use cable on it for a minute and a half. That gives the crew nine minutes.
 6. **Hold it, then get out.** Keep the crew away from the charge. Be back aboard before it goes off, and cast off from the flight console.
 
 Start a message with **;** to talk to the other raiders only. Your headset also hears the crew's common channel.
@@ -62,7 +62,7 @@ If you accept the role, you start in a hidden den with a robe, a hat and a spell
 3. The wardrobe holds plain clothes, if you want to pass for crew. Keep the robe and hat in your satchel.
 4. Touch the circle on the floor and choose a department. You arrive in a random room there, and the den closes behind you. It closes by itself after ten minutes and leaves you somewhere aboard.
 
-Each spell has a button at the top of your screen, which counts down while the spell rests. You need both hands free of handcuffs, and you have to be standing. Every spell has words that you say aloud, so a gag stops them. Most spells also need the robe and hat worn. **Knock**, **Smoke** and **Recall** work without them.
+Each spell has a button at the top of your screen, which counts down while the spell rests. You need both hands free of handcuffs, and you cannot cast while you are knocked down. Every spell has words that you say aloud, so a gag stops them. Most spells also need the robe and hat worn. **Knock**, **Smoke** and **Recall** work without them.
 
 Spells work only on the deck you are on. Teleport and the scroll of passage can take you to another one.
 
@@ -95,4 +95,4 @@ The spellbook also sells items: a **scroll of passage** (1 point, takes the wiza
 ## Safes
 
 
-Every safe opens to its combination, which is two numbers. Type them in the safe's window and choose **Dial**. With a stethoscope in your hand you can listen to the tumblers instead, which takes 45 seconds and tells you the numbers. An open safe shows its own combination. After you shut the door, choose **Spin the dial** to lock it.
+Every safe opens to its combination, which is two numbers. Type them in the safe's window and choose **Dial**. With a stethoscope in your hand you can listen to the tumblers instead, which tells you the numbers. That takes 45 seconds on the safe in the Captain's Office and five minutes on any other. An open safe shows its own combination. After you shut the door, choose **Spin the dial** to lock it.
