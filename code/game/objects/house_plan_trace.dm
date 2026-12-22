@@ -19,7 +19,7 @@
 
 /// The plan key of the piece standing on T, or null.
 /proc/house_trace_piece(turf/T)
-	for (var/obj/structure/building_brace/B in T)
+	for (var/obj/structure/building_brace/B in storey_contents_at(T, 0))
 		if (istype(B, /obj/structure/building_brace/corbel/wood))
 			return "W"
 		if (istype(B, /obj/structure/building_brace/corbel))
@@ -27,13 +27,13 @@
 		if (istype(B, /obj/structure/building_brace/flying))
 			return "F"
 		return "B"
-	for (var/obj/structure/simple_door/D in T)
+	for (var/obj/structure/simple_door/D in storey_contents_at(T, 0))
 		return "D"
-	for (var/obj/structure/window_frame/W in T)
+	for (var/obj/structure/window_frame/W in storey_contents_at(T, 0))
 		return istype(W, /obj/structure/window_frame/stone) || istype(W, /obj/structure/window_frame/stonefull) || istype(W, /obj/structure/window_frame/joined/brick) || istype(W, /obj/structure/window_frame/joined/stonebrick) ? "M" : "N"
-	for (var/obj/structure/roof_support/R in T)
+	for (var/obj/structure/roof_support/R in storey_contents_at(T, 0))
 		return "R"
-	for (var/obj/structure/mine_support/M in T)
+	for (var/obj/structure/mine_support/M in storey_contents_at(T, 0))
 		if (istype(M, /obj/structure/mine_support/stone/concrete))
 			return "Q"
 		return istype(M, /obj/structure/mine_support/stone) ? "P" : "Y"
@@ -90,7 +90,7 @@
 /proc/house_trace_passable(turf/T)
 	if (!T || T.density)
 		return FALSE
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in storey_contents_at(T, 0))
 		// An empty window frame lets a body through, but a tracer goes in by
 		// the door.
 		if ((A.density && !ismob(A)) || istype(A, /obj/structure/window_frame))

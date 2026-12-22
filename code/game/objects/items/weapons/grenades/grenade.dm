@@ -184,7 +184,7 @@
 		P.shot_from = shot_from
 		P.launch_fragment(TT, source_storey)
 		if (hit_source_mobs)
-			for (var/mob/living/L in T)
+			for (var/mob/living/L in T) // any storey: attack_mob checks the storey
 				P.attack_mob(L, 0, 0)
 
 /// Applies explosion damage to the hull panel F on the side hit from hit_origin and shows a message from message_origin.
@@ -724,6 +724,7 @@
 		if(!T) return
 		var/original_mobs = list()
 		var/original_objs = list()
+		var/storey = storey_of(src)
 
 		explosion(src,2,3,3,3)
 		for (var/mob/living/L in storey_contents(T, src))
@@ -736,7 +737,7 @@
 		playsound(T, "explosion", 100, TRUE)
 		spawn (1)
 			for (var/mob/living/L in range(1,T))
-				if (L)
+				if (L && storey_of(L) == storey)
 					L.maim()
 					if (L)
 						L.canmove = TRUE

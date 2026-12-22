@@ -61,7 +61,7 @@ class CoverDirection(unittest.TestCase):
         body = source.split('/mob/living/simple_animal/hostile/human/proc/find_best_cover(atom/enemy)', 1)[1]
         body = body.split('// Checks if there is a friendly unit', 1)[0]
         self.assertIn('var/current_dir', body)
-        self.assertIn('if(is_good_cover(T, enemy))\n\t\t\tcover_count++', body)
+        self.assertIn('if(is_good_cover(T, enemy, src))\n\t\t\tcover_count++', body)
         self.block = body.split(START, 1)[1].split(END, 1)[0]
 
     def test_scores_ties_zero_direction_and_call_counts(self):

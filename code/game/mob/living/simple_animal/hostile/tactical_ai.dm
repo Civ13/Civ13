@@ -17,13 +17,13 @@
 			if(A.opacity) return FALSE
 	return TRUE
 
-// Evaluates if a turf provides cover against an enemy at a specific location
-/proc/is_good_cover(turf/T, atom/enemy)
+// Evaluates if a turf provides cover against an enemy at a specific location, on the storey who stands on
+/proc/is_good_cover(turf/T, atom/enemy, mob/who)
 	if(!T || !enemy) return FALSE
 	if(T.opacity || T.density) return TRUE // Basic dense turf cover
 	
 	// Check for structures that provide cover
-	for(var/obj/structure/S in T)
+	for(var/obj/structure/S in storey_contents(T, who))
 		if(S.density) return TRUE
 		if(istype(S, /obj/structure/window/barrier))
 			// Windows/barriers only provide cover if facing the enemy
@@ -55,7 +55,7 @@
 		score -= dist * 10 // Prefer closer cover
 		
 		// Check if it's actually cover relative to the enemy
-		if(is_good_cover(T, enemy))
+		if(is_good_cover(T, enemy, src))
 			cover_count++
 			if(cover_count == 2)
 				nearby_allies = list()

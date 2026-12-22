@@ -314,7 +314,7 @@
 	var/list/brass = list()
 	if (first)
 		brass += first
-	for (var/obj/item/ammo_casing/C in storey_contents(T, src))
+	for (var/obj/item/ammo_casing/C in storey_contents(T, user))
 		if (C != first)
 			brass += C
 	for (var/obj/item/ammo_casing/C in brass)

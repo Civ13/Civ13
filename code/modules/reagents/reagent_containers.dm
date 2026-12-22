@@ -77,7 +77,7 @@
 			return
 		var/turf/TGT = get_turf(get_step(user, user.dir))
 		if (TGT)
-			for(var/obj/F in storey_contents(TGT, src))
+			for(var/obj/F in storey_contents(TGT, user))
 				if ((istype(F, /obj/covers) && F.density) || istype(F, /obj/structure/barricade))
 					return
 			if (reagents.has_reagent("water", 75))

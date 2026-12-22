@@ -551,7 +551,7 @@ var/global/list/train_raid_loot_pads = list()
 			var/turf/T = locate(origin.x + dx, origin.y + dy, origin.z)
 			if (!T || T.density) continue
 			var/blocked = FALSE
-			for (var/atom/movable/A in T)
+			for (var/atom/movable/A in storey_contents_at(T, 0))
 				if (A.density && (istype(A, /obj/structure) || isliving(A)))
 					blocked = TRUE
 					break

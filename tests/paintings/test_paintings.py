@@ -114,7 +114,7 @@ class FramedPlansTest(unittest.TestCase):
         mount = self.painting.split('/proc/wall_frame_mount(', 1)[1].split('/proc/painting_is_wall_turf(', 1)[0]
         boundaries = [
             'original.loc != user', '!user.item_is_in_hands(original)', '!painting_is_wall(wall)',
-            'get_step(T, dir) != W', '!wall.Adjacent(user)', 'painting_frame_occupies(spot, dir)',
+            'get_step(T, dir) != W', '!wall.Adjacent(user)', 'painting_frame_occupies(spot, dir, user)',
             'B.banner_mount_dir == dir', 'B.board_mount_dir == dir', 'new(T)',
             'if (!user.transfer_held_item_to(original, F))', 'F.place(V)',
         ]
@@ -123,7 +123,7 @@ class FramedPlansTest(unittest.TestCase):
         self.assertNotIn('original.forceMove(', mount)
         self.assertNotIn('qdel(original)', mount)
         self.assertIn('F.dir == NORTH && C && C.wide_hang', self.painting)
-        self.assertIn('if (painting_frame_occupies(T, facing))', self.board)
+        self.assertIn('if (painting_frame_occupies(T, facing, src))', self.board)
 
     def test_frame_rebuilds_view_and_drop_preserves_original(self):
         frame = self.painting.split('/obj/structure/painting_frame/after_load()', 1)[1].split('/// Lockets', 1)[0]

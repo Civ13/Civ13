@@ -258,7 +258,7 @@
 	var/turf/L = get_step(W, dir)
 	if (!L || L.density)
 		return null
-	for (var/atom/movable/AM in storey_contents(L, src))
+	for (var/atom/movable/AM in storey_contents_at(L, 0))
 		if (AM.density && !ismob(AM))
 			return null
 	return L

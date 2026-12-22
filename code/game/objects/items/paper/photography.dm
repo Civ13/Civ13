@@ -227,8 +227,13 @@ var/global/photo_count = 0
 /// Returns a text description of the humans on the_turf, including what they hold.
 /obj/item/camera/proc/get_mobs(turf/the_turf as turf)
 	var/mob_detail
-	for(var/mob/living/human/A in storey_contents(the_turf, src))
-		if(A.invisibility) continue
+	var/own = storey_of(src)
+	for(var/mob/living/human/A in the_turf) // any storey: the storey is checked below
+		// People upstairs of the camera are out of the picture, and so are those under its own floor.
+		var/floor = storey_of(A)
+		if(floor > own || (floor < own && loft_at(the_turf, own))) continue
+		// Being on a storey sets invisibility too; only more than that hides someone.
+		if(A.invisibility > (A.loft_floor ? A.loft_floor.hide_level : 0)) continue
 		var/holding = null
 		if(A.l_hand || A.r_hand)
 			if(A.l_hand) holding = "They are holding \a [A.l_hand]"

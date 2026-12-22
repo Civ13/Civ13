@@ -150,7 +150,7 @@
 			T = get_step(T, side)
 			if (!T)
 				break
-			for (var/obj/structure/building_brace/B in T)
+			for (var/obj/structure/building_brace/B in storey_contents_at(T, 0))
 				if (B.brace_distance == i && B.dir == turn(side, 180) && B.brace_works() && building_brace_target(home, B))
 					. += B
 

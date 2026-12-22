@@ -390,7 +390,7 @@
 	if (throwing)
 		var/turf/here = get_turf(src)
 		storey_fall_through(here) // loft_storeys.dm: over open loft floor it falls, as over open_space
-		for (var/atom/movable/A in storey_contents(here, src))
+		for (var/atom/movable/A in here) // any storey: the storey is checked below
 			if (A == src) continue
 			if (storey_out_of_reach(src, A)) continue // loft_storeys.dm: flies past what is on another storey
 			if (istype(A,/mob/living))
