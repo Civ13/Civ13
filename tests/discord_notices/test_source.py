@@ -71,7 +71,7 @@ class DiscordNoticeTests(unittest.TestCase):
         self.assertLess(deliver.index('discord_notice_order_filled(O, work_order_faction)'), deliver.index('qdel(O)'))
         jobs = proc(source('code/modules/agent_control/inactive_slot_jobs.dm'), '/datum/agent_character/inactive_slot/proc/finish_job(new_status, reason)')
         self.assertIn('discord_notice_ai_job(src, new_status, reason)', jobs)
-        shutdown = proc(source('code/modules/persistence/shutdown_notice.dm'), '/proc/planned_shutdown_countdown(kind, seconds, reason = null, warn_players = TRUE, cancellable = TRUE, defer_for_vehicle_risk = FALSE)')
+        shutdown = proc(source('code/modules/persistence/shutdown_notice.dm'), '/datum/host_countdown/civ13/announce(event, kind, seconds, reason)')
         self.assertIn('text2path("/proc/discord_notice_planned_shutdown")', shutdown, 'isolated countdown fixtures build without the notices')
 
     def test_defines_are_file_local(self):

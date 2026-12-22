@@ -194,6 +194,8 @@ var/traffic_probe_beacon_power = TRUE
 	st_check(isnull(helm.traffic_answer("again", crew)) && helm.tower_answer == "say again" && tower.tower_replies[helm] == "say again", "her helm can ask to have it said again")
 	st_check(isnull(st_call(tower, "dock", helm, "W1")) && findtext(helm.tower_call, "cleared to dock, port W1") && isnull(helm.tower_answer), "and clears her to dock there")
 	st_check(isnull(helm.traffic_answer("unable", crew)) && helm.tower_answer == "unable" && isnull(helm.traffic_answer("wilco", crew)) && helm.tower_answer == "wilco", "she answers unable or wilco")
+	st_check(isnull(helm.traffic_answer("dock", crew)) && helm.tower_answer == "request docking" && tower.tower_replies[helm] == "request docking", "a request to dock shows on her page as the console hears it")
+	helm.traffic_answer("wilco", crew)
 	var/obj/structure/orbit_pod/pod = new(orbit_lot_turf(beta, 40, 14))
 	pod.party = party
 	new /obj/item/aircraft_transponder(pod)
@@ -305,6 +307,10 @@ var/traffic_probe_beacon_power = TRUE
 	st_sweep(far_radar)
 	var/far_call = st_call(far_tower, "hold", helm)
 	st_check(isnull(far_call) && pilot.phase == "approach" && findtext(helm.tower_call, "hold"), "a call from the next station is heard but does not stop her")
+	st_check(isnull(st_call(tower, "port", helm, "W1")) && far_tower.tower_orders[helm] && helm.tower_given_port() == port, "nor take away the port her own station gives her")
+	var/list/consoles = control_towers()
+	consoles.Swap(consoles.Find(tower), consoles.Find(far_tower))
+	st_check(helm.tower_given_port() == port, "whichever console was switched on first")
 	st_check(!(radar in far_tower.tower_stations()), "nor does its console read this station's radar")
 	qdel(far_tower)
 	qdel(far_radar)
@@ -313,6 +319,7 @@ var/traffic_probe_beacon_power = TRUE
 	pilot.obey("around")
 	st_check(pilot.phase == "depart", "waved off while held on her way out she goes on out")
 	pilot.switch_off()
+	st_check(isnull(st_call(tower, "around", helm)) && isnull(helm.tower_given_port()), "waved off again she gives port W1 back")
 	// A hull like a U: her other arm is not in her way.
 	var/datum/dock_autopilot/traffic_probe_u/U = new(helm)
 	st_check(isnull(U.blocked_ahead(EAST, 4)) && isnull(U.blocked_ahead(NORTH, 4)), "a hull with a gap does not take her own far side for an obstacle")

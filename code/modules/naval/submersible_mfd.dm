@@ -18,7 +18,7 @@
 /obj/structure/submersible/mfd_usable(mob/user)
 	return user && user.loc == src
 
-/obj/structure/submersible/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+/obj/structure/submersible/mfd_reading(page, mob/user, datum/mfd/view)
 	if (page != "DIVE")
 		return list()
 	var/list/R = dive_gauges()
@@ -47,7 +47,7 @@
 	if (submerged())
 		. += "Sonar ping"
 
-/obj/structure/submersible/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+/obj/structure/submersible/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	if (!crew_verb_ok(user))
 		return "You cannot work the controls like this."
 	if (order != "control")

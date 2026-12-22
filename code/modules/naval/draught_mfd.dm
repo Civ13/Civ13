@@ -107,7 +107,7 @@
 /obj/item/ship_draught/mfd_usable(mob/user)
 	return ship_designer_can_draw(user, src) && !!display()
 
-/obj/item/ship_draught/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+/obj/item/ship_draught/mfd_reading(page, mob/user, datum/mfd/view)
 	var/list/S = display()
 	return S ? S["d"] : list()
 

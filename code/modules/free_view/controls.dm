@@ -8,6 +8,8 @@
 	var/walk_top = 0 // and the bearing at the top of the screen for that, one of eight.
 	var/obj/screen/free_view_north/north = null // owned: a needle that shows which way north is,
 	var/obj/screen/free_view_north/letter/north_letter = null // owned: and the N at its end
+	var/north_told = FALSE // the player could tell north
+	var/north_asked = -20 // when that was last looked into
 
 /// Returns whichever of the eight bearings lies nearest to bearing.
 /proc/free_view_eighth(bearing)
@@ -114,9 +116,12 @@
 	maptext = "<span style='font-family: Arial; font-size: 8pt; font-weight: bold; color: #ffffff; text-align: center; vertical-align: middle; -dm-text-outline: 1px #000000'>N</span>"
 
 /// Shows the needle, top middle of the player's own view, and turns it through the leg in hand with the map.
-/datum/free_view/proc/draw_north()
+/datum/free_view/proc/draw_north(list/angles, each)
 	// A pod or suit in orbit has a compass of its own there.
 	if (!owner || orbit_world())
+		return
+	if (!north_known())
+		drop_north()
 		return
 	if (!north)
 		north = new
@@ -125,12 +130,10 @@
 	owner.screen |= north_letter
 	var/list/seen = getviewsize(owner.shown_view())
 	var/up = seen[2] * 16 - 42
-	var/turned = turn_from - turn_to
-	var/parts = turned ? max(1, round(abs(turned) / 15, 1)) : 0
 	var/list/needle = list()
 	var/list/letter = list()
-	for (var/k = 0 to parts)
-		var/a = (parts ? turned * k / parts : 0) - turn_from
+	for (var/off in angles)
+		var/a = -(quarter + off)
 		var/matrix/A = turn(matrix(), a)
 		A.Translate(0, up)
 		needle += A
@@ -138,9 +141,18 @@
 		var/matrix/B = matrix()
 		B.Translate(sin(a) * 32, up + cos(a) * 32)
 		letter += B
-	var/each = parts ? turn_time / parts : 0
 	free_view_run(north, needle, each)
 	free_view_run(north_letter, letter, each)
+
+/// Returns TRUE when the player can tell which way north is: always, but on maps that hide it at sea (naval/sea_bearings.dm).
+/datum/free_view/proc/north_known()
+	if (!sea_bow_up_rule() || !owner || !isliving(owner.mob))
+		return TRUE
+	// Looking through their things and the deck's takes a while, and a leaning ship asks at every degree.
+	if (world.time >= north_asked + 20)
+		north_asked = world.time
+		north_told = sea_heading_known_to(owner.mob)
+	return north_told
 
 /// Takes the needle off the screen.
 /datum/free_view/proc/drop_north()

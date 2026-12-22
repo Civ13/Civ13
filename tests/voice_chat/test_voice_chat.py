@@ -19,13 +19,9 @@ class VoiceChatSourceTests(unittest.TestCase):
         dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8').splitlines()
         self.assertIn('#include "code\\modules\\voice\\voice_chat.dm"', dme)
 
-    def test_voice_topic_bypasses_the_ban_cooldown_but_not_the_ban_list(self):
+    def test_voice_topic_bypasses_the_flood_guard(self):
         topic = self.world[self.world.index('/world/Topic('):]
-        ban = topic.index('if (bannedsourceaddrs[addr])')
-        voice = topic.index('voice_chat.handle_topic(')
-        cooldown = topic.index('lasttimeaddr[addr] = world.time')
-        self.assertLess(ban, voice)
-        self.assertLess(voice, cooldown)
+        self.assertLess(topic.index('voice_chat.handle_topic('), topic.index('world_topic_router().route('))
 
     def test_join_link_key_is_read_before_the_topic_is_dropped(self):
         new = self.client[self.client.index('/client/New(TopicData)'):]

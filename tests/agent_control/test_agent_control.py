@@ -431,11 +431,15 @@ class CatalogSyncTests(unittest.TestCase):
 
 
 class SecurityContractTests(unittest.TestCase):
-    def test_topic_routes_before_generic_logging(self):
-        world = (ROOT / "code" / "world.dm").read_text(encoding="utf-8")
-        route = world.index('if("agent_control" in input)')
-        self.assertLess(route, world.index('diary << "TOPIC: \\"[T]\\"'))
-        self.assertIn("return agent_control.handle(input, addr)", world)
+    def test_topic_handler_is_private(self):
+        # The core's router never logs a private handler's request, so the token stays out of the log.
+        topic = (ROOT / "code" / "datums" / "world_topic.dm").read_text(encoding="utf-8")
+        for name in ("agent_control", "nomads_lifecycle"):
+            handler = topic[topic.index(f"/datum/world_topic/{name}\n"):]
+            self.assertTrue(handler.startswith(f'/datum/world_topic/{name}\n\tkeyword = "{name}"\n\tprivate = TRUE\n'), name)
+            self.assertIn(f"return {name}.handle(input, addr)", topic)
+        router = (ROOT / "core" / "core" / "modules" / "host" / "world_topic.dm").read_text(encoding="utf-8")
+        self.assertIn("if (initial(handler_type.log) && !is_private)", router)
 
     def test_defaults_are_closed(self):
         source = dm_source("agent_control.dm")

@@ -1,6 +1,4 @@
 #define RESTART_COUNTER_PATH "data/round_counter.txt"
-#define MAX_TOPIC_LEN 100
-#define TOPIC_BANNED 1
 /*
 	The initialization of the game happens roughly like this:
 
@@ -198,8 +196,6 @@ var/world_is_open = TRUE
 
 	return
 
-var/world_topic_spam_protect_ip = "0.0.0.0"
-var/world_topic_spam_protect_time = world.timeofday
 
 // todo: add aspect to this
 /// Returns text T with hub placeholders such as the client, player and mob counts replaced by current values.
@@ -234,27 +230,11 @@ var/world_topic_spam_protect_time = world.timeofday
 	return T
 
 /world/Topic(T, addr, master, key)
-// Пока без тгс
-//	TGS_TOPIC	//redirect to server tools if necessary
-
-	var/static/list/bannedsourceaddrs
-	if(!bannedsourceaddrs)
-		bannedsourceaddrs = list()
-
-	var/static/list/lasttimeaddr
-	if(!lasttimeaddr)
-		lasttimeaddr = list()
-	var/static/list/topic_handlers = TopicHandlers()
-
 	if (persistence_validate_only)
 		return
 
-	//LEAVE THIS COOLDOWN HANDLING IN PLACE, OR SO HELP ME I WILL MAKE YOU SUFFER
-	if (bannedsourceaddrs[addr])
-		return
-
 	// Launcher voice polls about twice a second with its own limiter
-	// (code/modules/voice/voice_chat.dm); it never touches the ban list below.
+	// (code/modules/voice/voice_chat.dm); it never reaches the router's flood guard below.
 	// Launcher MIDI keyboard notes, with their own limiter
 	// (code/game/objects/items/devices/instrument_midi.dm).
 	if (findtext(T, "civ13_midi=") && length(T) <= 160)
@@ -268,45 +248,8 @@ var/world_topic_spam_protect_time = world.timeofday
 	if (findtext(T, "civ13_presence=") && length(T) <= 128)
 		return launcher_presence().handle_topic(params2list(T))
 
-	var/list/filtering_whitelist = config.topic_filtering_whitelist
-	var/host = splittext_char(addr, ":")
-	if(!(host[1] in filtering_whitelist)) // Supports the configured positional host list and associative keys.
-		if(length_char(T) >= MAX_TOPIC_LEN)
-			/*log_admin_private("*/
-			diary << "TOPIC: [addr] banned from topic calls for a round for too long status message"
-			bannedsourceaddrs[addr] = TOPIC_BANNED
-			return
-
-		if(lasttimeaddr[addr])
-			var/lasttime = lasttimeaddr[addr]
-			if(world.time < lasttime)
-				/*log_admin_private("*/
-				diary << "TOPIC: [addr] banned from topic calls for a round for too frequent messages"
-				bannedsourceaddrs[addr] = TOPIC_BANNED
-				return
-
-		lasttimeaddr[addr] = world.time + 1200 //2 секунды
-
-	var/list/input = params2list(T)
-	// Lifecycle credentials never enter generic Topic logging or dispatch.
-	if("nomads_lifecycle" in input)
-		return nomads_lifecycle.handle(input, addr)
-	if("agent_control" in input)
-		return agent_control.handle(input, addr)
-	var/datum/world_topic/handler
-	for(var/I in topic_handlers)
-		if(I in input)
-			handler = topic_handlers[I]
-			break
-
-	if((!handler || initial(handler.log)) && config) //&& CONFIG_GET(flag/log_world_topic))
-		diary << "TOPIC: \"[T]\", from:[addr], master:[master], key:[key]"
-
-	if(!handler)
-		return
-
-	handler = new handler()
-	return handler.TryRun(input)
+	// Everything else has a keyword and a /datum/world_topic handler (code/datums/world_topic.dm).
+	return world_topic_router().route(T, addr)
 
 
 /world/Reboot(var/reason, recovery_generation)

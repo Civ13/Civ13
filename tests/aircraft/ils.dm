@@ -274,7 +274,7 @@
 	aircraft_check(pages && pages.len == 5 && pages[1] == "FLIGHT" && pages[2] == "ILS" && pages[3] == "AUTO" && pages[4] == "TRAFFIC" && pages[5] == "WEAPONS", "a plane offers the FLIGHT, ILS, AUTO, TRAFFIC and WEAPONS displays")
 	var/mob/living/human/stranger = new(locate(1, 1, 1))
 	aircraft_check(A.mfd_usable(pilot) && !A.mfd_usable(stranger), "her pilot may watch the displays; someone outside her may not")
-	var/datum/vehicle_mfd/view = new
+	var/datum/mfd/view = new
 	aircraft_check(A.mfd_order("FLIGHT", "control", "climb", stranger, view) == "Only the pilot at the controls can do that.", "nobody but the pilot works the controls from a display")
 	A.set_flight_state(AIRCRAFT_LOW)
 	A.altitude = 6

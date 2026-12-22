@@ -74,7 +74,7 @@
 /obj/evidence_board/mfd_title(mob/user)
 	return "EVIDENCE"
 
-/obj/evidence_board/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+/obj/evidence_board/mfd_reading(page, mob/user, datum/mfd/view)
 	var/mob/living/human/owner = owner()
 	if (!owner)
 		return list()
@@ -89,7 +89,7 @@
 			return owner.evidence_case()
 	return list()
 
-/obj/evidence_board/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+/obj/evidence_board/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	var/mob/living/human/H = owner()
 	if (!H || user != H)
 		return "That is not your display."
