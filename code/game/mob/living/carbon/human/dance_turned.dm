@@ -9,7 +9,7 @@
 /proc/dance_own_way()
 	return list("strut", "conga", "march", "bow", "row", "waddle", "nervous step", "saddle bounce", "seat bop", "saddle bop", "seat wave", "seat sway",
 		"stretch", "sip", "stroll", "panic run", "lean back", "shrug", "point and shout", "give up", "hammock swing", "hammock sip",
-		"letter i", "letter d", "letter g", "letter a", "letter f", "spin north", "spin east", "spin south", "spin west")
+		"letter i", "letter d", "letter g", "letter a", "letter f", "spin north", "spin east", "spin south", "spin west") + dance_rave_names()
 
 /// Returns the dances done side on, whose poses are drawn for that view.
 /proc/dance_side_on()

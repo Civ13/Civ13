@@ -1008,13 +1008,9 @@ var/global/list/dance_moves_kept = null
 	find_holds()
 	mark_spot()
 	// Every move ends at a time counted from the start, so a beat that is not a whole number of ticks never drifts.
-	var/at = start_at || world.time
-	if (!start_at && !crew && !partner)
-		for (var/mob/living/human/H in range(6, owner))
-			var/obj/effect/dance_rig/other = H.dance_rig
-			if (other && other != src && other.mode == LIMBS_DANCE && other.dance == dance && other.beat == beat && other.round_beats && !other.partner)
-				at = other.round_start
-				break
+	var/at = start_at || (!crew && !partner ? join_clock() : 0) || world.time
+	if (!crew && dance == "crowd surf")
+		surf_above()
 	while (run == me)
 		if (crew)
 			home = crew.home
@@ -1096,6 +1092,8 @@ var/global/list/dance_moves_kept = null
 		dance_rig.rest()
 	if (!dance_name || !(dance_name in dance_names()) || !dance_can(dance_name in dance_seated(), dance_name in dance_lounging()))
 		return FALSE
+	if (dance_name == "crowd surf" && !dance_hands_on(loc, src) && !dance_hands_on(get_step(src, dance_facing(dir)), src))
+		return FALSE // nobody to carry them
 	var/obj/effect/dance_rig/R = limb_rig()
 	R.leave_group()
 	R.dance = dance_name
