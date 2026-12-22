@@ -117,6 +117,9 @@
 		var/known = recalled_name_of(H)
 		if (known)
 			return H.titled_name(known)
+		var/false_name = H.divine_false_name() // divine_domains.dm
+		if (false_name)
+			return false_name
 	return article ? "the [H.name]" : H.name
 
 /// Returns TRUE when this mob watched H put on the face covering H wears now, knowing who H was.
@@ -160,6 +163,9 @@
 	var/known = recalled_name_of(H)
 	if (known)
 		return known
+	var/false_name = H.divine_false_name() // divine_domains.dm
+	if (false_name)
+		return false_name
 	switch (H.gender)
 		if (MALE)
 			return "an unknown man's voice"

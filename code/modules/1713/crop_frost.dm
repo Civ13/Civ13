@@ -73,7 +73,7 @@
 	if (!istype(A) || A.location != AREA_OUTSIDE || (locate(/obj/roof) in T))
 		return ""
 	var/temp = weather_precip_temp(T)
-	if (isnull(temp))
+	if (isnull(temp) || divine_blessed("sun", src)) // divine_domains.dm
 		return ""
 	temp += crop_frost_cover_warmth(frost_cover)
 	if (temp <= CROP_FROST_HARD)

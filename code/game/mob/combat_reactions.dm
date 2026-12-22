@@ -222,4 +222,4 @@ var/global/list/martial_reflex_chance = list(0, 0, 25, 45, 65)
 // The stamina an ordinary swing of `weapon` costs (item_attack.dm attack()).
 /// Returns the stamina cost of swinging weapon, scaled by this human's strength.
 /mob/living/human/proc/combat_weapon_swing_stamina(obj/item/weapon)
-	return (weapon.cooldownw * 0.45) / getStatCoeff("strength")
+	return (weapon.cooldownw * 0.45) * divine_war_effort_m() / getStatCoeff("strength") // divine_domains.dm

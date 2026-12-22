@@ -71,7 +71,7 @@
 /// Returns the total movement slowdown from the weight of what this human carries. Fills report with details when given.
 /mob/living/human/proc/carried_movement_slowdown(list/report = null)
 	var/weight = 0
-	var/reference = movement_carry_reference(getStatCoeff("strength"))
+	var/reference = movement_carry_reference(getStatCoeff("strength")) * divine_carry_m() // divine_domains.dm
 	var/heavy = FALSE
 	for (var/obj/item/I in contents)
 		if (I.heavy)
