@@ -1,0 +1,643 @@
+// A view each player can turn to any angle, on land and indoors.
+//
+// How it is drawn: BYOND's own map rotation (client.dir) takes the nearest quarter, and the world's planes are turned by the
+// 45 degrees or less left over. client.dir turns where things are but not the pictures on them, so the player is sent
+// pictures of their own, in place of the things around them: what lies on the ground (standing.dm) turned back with the
+// ground, what stands on it turned upright. Living people are drawn through their depth images (visibility/creature_depth.dm),
+// which are live, so walking, dancing and clothes carry on. Nobody else's screen changes, and a view that is square to
+// the north costs nothing.
+//
+// A turn is drawn by the client: each leg, up to the angle where the next quarter is nearer, is one animation of the planes
+// and of every standing picture through the same angles. At the end of a leg the pictures, the map's rotation and the start
+// of the next leg go out in one tick, so the ground lies where it did.
+//
+// Maps whose view turns with the vehicle underfoot keep that rule (naval/sea_view.dm), and a pod's rider keeps the pod's.
+
+#define FREE_VIEW_RATE 6 // degrees a decisecond while a turn key is held
+#define FREE_VIEW_PIECE 22.5 // most degrees in one straight tween: the corners of a turn cut inside its arc
+#define FREE_VIEW_LOOK 3 // deciseconds between looks over the things around a turned view
+#define FREE_VIEW_COAST 4 // degrees a turn runs on once its key is let go
+#define FREE_VIEW_HOLD_MAX 300 // deciseconds a turn key can be held for, should its release never arrive
+#define FREE_VIEW_DEPTH 0.0005 // layers from the back of a screen to its front, between things on the same layer
+// Places in a picture's record (free_view.shown).
+#define FREE_PIC_IMAGE 1
+#define FREE_PIC_LOOK 2 // the thing's appearance it was made from
+#define FREE_PIC_DIR 3
+#define FREE_PIC_STANDS 4
+#define FREE_PIC_RISE 5 // pixels from the foot tile's middle up to the picture's middle
+
+/client/var/tmp/datum/free_view/free_view = null
+
+/// Returns the bearing at the top of this client's screen, in degrees clockwise from north, part way through a turn too.
+/client/proc/view_angle()
+	if (free_view)
+		return free_view.bearing_now()
+	var/turned = orbit_map_turn ? orbit_map_turn.angle_now() : 0
+	return orbit_heading_normal(dir2angle(dir) - turned)
+
+/// Returns TRUE while this client's view is turned off north, however little.
+/client/proc/view_turned()
+	return free_view || dir != NORTH
+
+/// Returns how far down a screen whose top is at bearing the middle of A's tile lies, in tiles: larger is nearer the viewer.
+/proc/view_depth_key(atom/A, bearing)
+	return -(A.x * sin(bearing) + A.y * cos(bearing))
+
+/// Returns the bearing of the quarter nearest to bearing: 0, 90, 180 or 270.
+/proc/free_view_quarter(bearing)
+	return (round(orbit_heading_normal(bearing) / 90 + 0.5) % 4) * 90
+
+/// Returns a world offset of (x, y) pixels as list(right, up) on a screen turned to a quarter, exactly.
+/proc/free_view_screen_offset(x, y, quarter)
+	switch (quarter)
+		if (90)
+			return list(-y, x)
+		if (180)
+			return list(-x, -y)
+		if (270)
+			return list(y, -x)
+	return list(x, y)
+
+/// Returns the matrix that keeps a standing picture upright on a map drawn turned off its quarter by off degrees: turned back by the same, about its foot, which is rise pixels under its middle. own is the thing's own transform.
+/proc/free_view_upright(off, rise = 0, matrix/own = null)
+	var/matrix/M = own ? matrix(own) : matrix()
+	if (off)
+		M.Turn(off)
+		if (rise)
+			M.Translate(rise * sin(off), rise * (cos(off) - 1))
+	return M
+
+// ---- One player's turned view ----
+/datum/free_view
+	var/client/owner = null // holder
+	var/quarter = 0 // the bearing client.dir shows
+	var/turn_from = 0 // The leg in hand: the bearing it began at,
+	var/turn_to = 0 // where it ends,
+	var/turn_start = 0 // when it began
+	var/turn_time = 0 // and how long it takes.
+	var/goal = 0 // The bearing the whole turn ends at; it runs past 360 or below 0 on the way.
+	var/rate = FREE_VIEW_RATE
+	var/leg_timer = null
+	var/look_timer = null
+	var/list/shown = list() // thing = list(FREE_PIC_...), the pictures sent
+	var/list/creatures = list() // creature = this player's own depth image of it
+	var/list/planes = list() // the plane masters turned
+	var/turf/centre = null
+	var/waiting = 0 // looks left for the wider view the turned corners need
+	var/held = 0 // The way a held key turns the view: 1 clockwise, -1 anticlockwise.
+	var/held_until = 0
+
+/datum/free_view/New(client/C)
+	..()
+	owner = C
+	look_timer = addtimer(CALLBACK(src, PROC_REF(look_over)), FREE_VIEW_LOOK, TIMER_LOOP | TIMER_STOPPABLE)
+
+/datum/free_view/Destroy()
+	if (leg_timer)
+		deltimer(leg_timer)
+		leg_timer = null
+	if (look_timer)
+		deltimer(look_timer)
+		look_timer = null
+	clear_pictures()
+	planes = null
+	creatures = null
+	var/client/C = owner
+	owner = null
+	centre = null
+	if (C)
+		if (C.free_view == src)
+			C.free_view = null
+		if (istype(C.orbit_map_turn, /datum/orbit_map_turn/free))
+			var/datum/orbit_map_turn/T = C.orbit_map_turn
+			C.orbit_map_turn = null
+			qdel(T)
+		C.creature_depth_refresh()
+		C.camera_align_update()
+	return ..()
+
+/// Returns the bearing at the top of the screen now. The client began its animation as late as it will get any answer to this, so the two agree.
+/datum/free_view/proc/bearing_now()
+	if (turn_time <= 0 || world.time >= turn_start + turn_time)
+		return orbit_heading_normal(turn_to)
+	return orbit_heading_normal(turn_from + (turn_to - turn_from) * (world.time - turn_start) / turn_time)
+
+/// Returns how far the map is drawn turned off its quarter for bearing.
+/datum/free_view/proc/off_quarter(bearing)
+	return flat() ? 0 : orbit_map_turn_fold(bearing - quarter)
+
+/// Returns TRUE while only whole quarters can be drawn: the lit trees' own drawing holds the ground square, or the screen is being arranged.
+/datum/free_view/proc/flat()
+	var/datum/root_tree_presenter/trees = owner ? owner.root_tree_presenter : null
+	return (trees && trees.scene_active) || (owner && owner.hud_edit_mode)
+
+/// Turns the view by degrees (clockwise is positive: the bearing at the top grows) from where it is, at speed degrees a decisecond.
+/datum/free_view/proc/turn_by(degrees, speed = FREE_VIEW_RATE)
+	var/now = bearing_now()
+	goal = now + degrees
+	rate = speed
+	start_leg(now)
+
+/// Turns the view the short way to bearing.
+/datum/free_view/proc/turn_to(bearing, speed = FREE_VIEW_RATE)
+	turn_by(orbit_map_turn_fold(bearing - bearing_now()), speed)
+
+/// Stops a turn where it has got to, running on a little.
+/datum/free_view/proc/stop()
+	held = 0
+	if (turn_time <= 0)
+		return
+	var/left = goal - (turn_from + (turn_to - turn_from) * min(1, (world.time - turn_start) / turn_time))
+	turn_by(clamp(left, -FREE_VIEW_COAST, FREE_VIEW_COAST), rate / 2)
+
+/// Begins the next leg of the turn from bearing now: as far as the goal, or to where another quarter is nearer.
+/datum/free_view/proc/start_leg(now)
+	if (leg_timer)
+		deltimer(leg_timer)
+		leg_timer = null
+	if (!owner)
+		return
+	var/datum/orbit_map_turn/free/T = owner.orbit_map_turn
+	if (!istype(T))
+		T = new(owner)
+		owner.orbit_map_turn = T
+	T.update()
+	if (goal != now && !planes.len && T.view_pending() && waiting < 20)
+		// The first turn waits for the wider view, or the turned corners would be black.
+		waiting++
+		turn_from = now
+		turn_to = now
+		turn_time = 0
+		leg_timer = addtimer(CALLBACK(src, PROC_REF(start_leg), now), world.tick_lag, TIMER_STOPPABLE)
+		return
+	waiting = 20
+	if (!planes.len)
+		creature_depth_update() // people are drawn upright from the first frame, not from its next pass
+	var/way = sign(goal - now)
+	var/off = orbit_map_turn_fold(now - quarter)
+	if (abs(off) >= 45 && way && sign(off) == way || abs(off) > 45.01)
+		cross(orbit_heading_normal(quarter + 90 * sign(off)))
+		off = orbit_map_turn_fold(now - quarter)
+	var/end = goal
+	if (way > 0)
+		end = min(goal, now + 45 - off)
+	else if (way < 0)
+		end = max(goal, now - 45 - off)
+	turn_from = now
+	turn_to = end
+	turn_start = world.time
+	turn_time = way ? max(world.tick_lag, round(abs(end - now) / max(rate, 0.1), world.tick_lag)) : 0
+	draw()
+	owner.camera_align_apply()
+	if (!way)
+		if (!off && !quarter)
+			qdel(src)
+		return
+	leg_timer = addtimer(CALLBACK(src, PROC_REF(next_leg)), turn_time, TIMER_STOPPABLE)
+
+/// The leg in hand has ended.
+/datum/free_view/proc/next_leg()
+	leg_timer = null
+	if (!owner)
+		return
+	if (held && (world.time >= held_until || !owner.mob))
+		stop()
+		return
+	var/now = turn_to
+	if (held)
+		goal = now + held * 180
+	start_leg(now)
+
+/// Gives the map's own rotation to the quarter next, and makes the pictures for it. The caller applies the rotation with the rest of its drawing.
+/datum/free_view/proc/cross(next)
+	quarter = next
+	clear_pictures()
+	owner.camera_align_update(FALSE)
+	look_over(TRUE)
+	owner.creature_depth_refresh()
+
+/// Draws the leg in hand on the planes and on everything that stands.
+/datum/free_view/proc/draw()
+	var/datum/orbit_map_turn/free/T = owner.orbit_map_turn
+	planes = istype(T) ? T.turned_planes(-off_quarter(turn_to), turn_time) : list()
+	var/list/angles = leg_angles()
+	var/list/ground = list()
+	for (var/a in angles)
+		ground += orbit_map_turn_matrix(-a)
+	var/each = angles.len > 1 ? turn_time / (angles.len - 1) : 0
+	for (var/obj/screen/P in planes)
+		free_view_run(P, ground, each)
+	var/list/sets = list()
+	for (var/atom/A in shown)
+		var/list/pic = shown[A]
+		if (pic[FREE_PIC_STANDS])
+			run_upright(pic[FREE_PIC_IMAGE], angles, each, pic[FREE_PIC_RISE], A.transform, sets)
+	for (var/mob/M in creatures)
+		run_upright(creatures[M], angles, each, 0, null, sets)
+
+/// Returns the angles off the quarter that the rest of the leg in hand passes through, from now to its end; only one when nothing turns.
+/datum/free_view/proc/leg_angles()
+	var/end = off_quarter(turn_to)
+	if (turn_time <= 0 || world.time >= turn_start + turn_time || flat())
+		return list(end)
+	var/begin = end - (turn_to - turn_from) * (1 - (world.time - turn_start) / turn_time)
+	var/pieces = max(1, -round(-abs(end - begin) / FREE_VIEW_PIECE))
+	. = list()
+	for (var/k = 0 to pieces)
+		. += begin + (end - begin) * k / pieces
+
+/// Turns picture I upright through angles, each lasting each. sets keeps the matrices, which every picture with the same foot shares: made one by one they took most of a turn's time.
+/datum/free_view/proc/run_upright(image/I, list/angles, each, rise, matrix/own, list/sets)
+	var/plain = !own || (own.a == 1 && !own.b && !own.c && !own.d && own.e == 1 && !own.f)
+	var/list/M = plain ? sets["[rise]"] : null
+	if (!M)
+		M = list()
+		for (var/a in angles)
+			M += free_view_upright(a, rise, plain ? null : own)
+		if (plain)
+			sets["[rise]"] = M
+	free_view_run(I, M, each)
+
+/// Puts a screen object or picture at the first matrix and runs it through the rest, each lasting each.
+/proc/free_view_run(thing, list/matrices, each)
+	thing:transform = matrices[1]
+	if (matrices.len < 2)
+		return
+	animate(thing, transform = matrices[2], time = each)
+	for (var/k = 3 to matrices.len)
+		animate(transform = matrices[k], time = each)
+
+// ---- The pictures ----
+/// Takes every picture off the player.
+/datum/free_view/proc/clear_pictures()
+	if (owner && shown.len)
+		var/list/gone = list()
+		for (var/atom/A in shown)
+			gone += shown[A][FREE_PIC_IMAGE]
+		owner.images -= gone
+	shown = list()
+
+/// Brings the pictures in line with what is around the player: new things, changed ones and those left behind. Runs while the view is turned.
+/datum/free_view/proc/look_over(crossing = FALSE)
+	if (!owner || !owner.mob)
+		if (!owner)
+			qdel(src)
+		return
+	if (!free_view_allowed(owner))
+		qdel(src)
+		return
+	centre = get_turf(owner.eye)
+	if (!centre)
+		return
+	if (held && world.time >= held_until)
+		stop()
+	var/datum/orbit_map_turn/free/T = owner.orbit_map_turn
+	if (istype(T))
+		T.update() // a scope or another window size changes what must be covered
+	var/turning = turn_time > 0 && world.time < turn_start + turn_time
+	var/off = off_quarter(bearing_now())
+	if (!quarter && !off && !turning)
+		if (!crossing && !leg_timer)
+			clear_pictures()
+		return
+	var/leaning = off || turning || crossing
+	// The player sees a rectangle of their own view's size, turned: a circle round its corners.
+	var/list/size = getviewsize(owner.shown_view())
+	var/reach = round(sqrt(size[1] * size[1] + size[2] * size[2]) / 2) + 2
+	var/list/angles = leg_angles()
+	var/each = angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0
+	var/bearing = quarter + off
+	var/list/sets = list()
+	var/list/kept = list()
+	var/list/fresh = list()
+	var/list/gone = list()
+	var/sees = owner.mob.see_invisible
+	var/list/through_depth = owner.creature_depth_shown
+	var/mob/living/human/H = ishuman(owner.mob) ? owner.mob : null
+	for (var/atom/A as anything in range(reach, centre))
+		if (!A.icon || A.invisibility > sees || !A.alpha || A.plane >= CHAT_PLANE)
+			continue
+		var/stands
+		if (isturf(A))
+			// Joined floors are sent turned by turned_ground_update() (naval/sea_view.dm); of the rest, only laid ones show which way they lie.
+			if (!quarter || !free_view_turf_shows(A))
+				continue
+			stands = FALSE
+		else
+			if (!ismovable(A) || (through_depth && through_depth[A]) || free_view_drawn_elsewhere(A))
+				continue
+			// What the storey filter hides from this player stays hidden.
+			if (H && ((H.loft_under_blanks && H.loft_under_blanks[A]) || (H.loft_wall_blanks && H.loft_wall_blanks[A])))
+				continue
+			stands = A.view_stands()
+			if (stands ? !(leaning || (quarter && !isitem(A))) : !quarter)
+				continue
+		var/list/had = shown[A]
+		if (had && had[FREE_PIC_LOOK] == A.appearance && had[FREE_PIC_DIR] == A.dir)
+			kept[A] = had
+			continue
+		if (had)
+			gone += had[FREE_PIC_IMAGE]
+		var/list/pic = stands ? standing_picture(A, bearing) : lying_picture(A)
+		if (stands)
+			run_upright(pic[FREE_PIC_IMAGE], angles, each, pic[FREE_PIC_RISE], A.transform, sets)
+		fresh += pic[FREE_PIC_IMAGE]
+		kept[A] = pic
+	for (var/atom/A as anything in shown)
+		if (!kept[A])
+			gone += shown[A][FREE_PIC_IMAGE]
+	if (gone.len)
+		owner.images -= gone
+	if (fresh.len)
+		owner.images += fresh
+	shown = kept
+
+/// Returns TRUE for things whose pictures for each player are sent by the code that owns them.
+/proc/free_view_drawn_elsewhere(atom/A)
+	return istype(A, /obj/effect/sun_tree_shadow) || istype(A, /obj/effect/sun_wall_shadow)
+
+/// Returns TRUE for a floor or wall whose picture shows which way it lies; earth, grass, sand, snow and water look the same every way.
+/proc/free_view_turf_shows(turf/T)
+	if (istype(T, /turf/wall))
+		return TRUE
+	if (!istype(T, /turf/floor) || T.overlays.len)
+		return FALSE
+	return !(istype(T, /turf/floor/grass) || istype(T, /turf/floor/dirt) || istype(T, /turf/floor/beach) || istype(T, /turf/floor/winter))
+
+/// Returns a picture that stands in for A on this player's screen, placed so its corner anchor does not matter: list(image, how far right, how far up its middle is from its tile's).
+/datum/free_view/proc/picture_of(atom/A)
+	var/image/I = new
+	I.appearance = A.appearance
+	I.override = TRUE
+	I.loc = A
+	I.dir = A.dir
+	// A picture on a thing takes its offsets, colour and transform from it, like an overlay.
+	I.pixel_x = 0
+	I.pixel_y = 0
+	I.pixel_w = 0
+	I.pixel_z = 0
+	I.appearance_flags |= RESET_TRANSFORM | RESET_COLOR | RESET_ALPHA
+	if (ismovable(A))
+		var/atom/movable/AM = A
+		if (AM.vis_contents.len)
+			I.vis_contents += AM.vis_contents
+	return I
+
+/// Returns the record of a picture of A, which lies on the ground, turned to lie as it does in the world.
+/datum/free_view/proc/lying_picture(atom/A)
+	var/image/I = picture_of(A)
+	I.icon = turned_ground_cut(A.icon, A.icon_state, A.dir)
+	I.icon_state = ""
+	I.dir = SOUTH
+	if (A.overlays.len)
+		I.overlays = lying_overlays(A.overlays, A.dir)
+	var/list/size = free_view_icon_size(A.icon)
+	if (size[1] != 32 || size[2] != 32)
+		// A picture hangs from its lower left corner, which stays the lower left on a turned screen: its middle is put where the world has it.
+		var/list/mid = free_view_screen_offset((size[1] - 32) / 2, (size[2] - 32) / 2, quarter)
+		I.pixel_w = mid[1] - (size[1] - 32) / 2
+		I.pixel_z = mid[2] - (size[2] - 32) / 2
+	var/matrix/T = A.transform ? matrix(A.transform) : matrix()
+	T.Turn(-quarter)
+	I.transform = T
+	return list(I, A.appearance, A.dir, FALSE, 0)
+
+/// Returns these overlays cut to the way they lie, their offsets turned with the picture they are on.
+/datum/free_view/proc/lying_overlays(list/pieces, facing)
+	. = list()
+	for (var/piece in pieces)
+		var/mutable_appearance/P = new(piece)
+		var/way = P.dir || facing
+		if (P.icon)
+			P.icon = turned_ground_cut(P.icon, P.icon_state, way)
+			P.icon_state = ""
+			P.dir = SOUTH
+		if (P.pixel_x || P.pixel_y)
+			P.pixel_w += P.pixel_x
+			P.pixel_z += P.pixel_y
+			P.pixel_x = 0
+			P.pixel_y = 0
+		if (P.overlays.len)
+			P.overlays = lying_overlays(P.overlays, way)
+		. += P
+
+/// Returns the record of a picture of A, which stands on the ground, for a screen whose top is at bearing. The client turns its facing with the map.
+/datum/free_view/proc/standing_picture(atom/A, bearing)
+	var/image/I = picture_of(A)
+	var/list/size = free_view_icon_size(A.icon)
+	if (quarter)
+		if (size[1] != 32)
+			// A wide picture is set back to stand over the middle of its tile; that offset is the world's, and turned with it.
+			var/list/mid = free_view_screen_offset((size[1] - 32) / 2, 0, quarter)
+			I.pixel_w = mid[1] - (size[1] - 32) / 2
+			I.pixel_z = mid[2]
+		if (A.overlays.len)
+			I.overlays = standing_overlays(A.overlays)
+	if (!isitem(A))
+		I.layer = A.layer + FREE_VIEW_DEPTH * (view_depth_key(A, bearing) %% 64) / 64
+	return list(I, A.appearance, A.dir, TRUE, (size[2] - 32) / 2)
+
+/// Returns these overlays with their offsets kept to the screen, since the thing they are on stays upright.
+/datum/free_view/proc/standing_overlays(list/pieces)
+	. = list()
+	for (var/piece in pieces)
+		var/mutable_appearance/P = new(piece)
+		if (P.pixel_x || P.pixel_y)
+			P.pixel_w += P.pixel_x
+			P.pixel_z += P.pixel_y
+			P.pixel_x = 0
+			P.pixel_y = 0
+		. += P
+
+var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
+
+/// Returns the size of icon file from in pixels, as list(wide, high).
+/proc/free_view_icon_size(from)
+	LAZYINITLIST(free_view_icon_sizes)
+	var/key = "\ref[from]"
+	. = free_view_icon_sizes[key]
+	if (!.)
+		var/icon/I = icon(from)
+		. = list(I.Width(), I.Height())
+		free_view_icon_sizes[key] = .
+
+/// Returns this player's own live picture of creature L, upright and in depth order on their turned screen.
+/datum/free_view/proc/creature_picture(mob/living/L)
+	var/image/I = creatures[L]
+	if (!I)
+		I = L.creature_depth_picture()
+		creatures[L] = I
+		var/list/angles = leg_angles()
+		run_upright(I, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, 0, null, list())
+	var/want = creature_depth_layer_at(L, view_depth_key(L, bearing_now()))
+	if (I.layer != want)
+		I.layer = want
+	if (I.plane != L.plane)
+		I.plane = L.plane
+	return I
+
+// ---- The map turn that carries it ----
+/// Holds the wider view and the planes for a freely turned view.
+/datum/orbit_map_turn/free
+	clicks = "client"
+	centre = "middle"
+	tell = FALSE
+	var/list/edges = null // the four covers round the player's own view
+	var/covered_view = null // the wider view they were placed for
+
+/datum/orbit_map_turn/free/update(time = 0)
+	if (!owner)
+		return
+	hold = TRUE
+	// Only what the player sees needs its corners filled: the rest of the pane is covered below.
+	pane = null
+	fit_view()
+	cover_edges()
+
+/datum/orbit_map_turn/free/Destroy()
+	for (var/obj/screen/free_view_edge/E in edges)
+		if (owner)
+			owner.screen -= E
+		qdel(E)
+	edges = null
+	return ..()
+
+/// Covers what the wider view shows past the player's own, so a turned view never shows more ground than a square one.
+/datum/orbit_map_turn/free/proc/cover_edges()
+	if (covered_view == grown_view)
+		return
+	covered_view = grown_view
+	if (!grown_view)
+		for (var/obj/screen/free_view_edge/E in edges)
+			owner.screen -= E
+		return
+	var/list/seen = getviewsize(owner.shown_view())
+	if (!edges)
+		edges = list()
+		for (var/k = 1 to 4)
+			edges += new /obj/screen/free_view_edge
+	// Stretched out from the middle by their transforms: laid out by screen_loc they reached the client before the wider
+	// view did, and it drew the whole map off to one side until that came.
+	for (var/k = 1 to 4)
+		var/obj/screen/free_view_edge/E = edges[k]
+		var/upright = k <= 2
+		var/way = k % 2 ? 1 : -1
+		var/matrix/M = matrix()
+		if (upright)
+			M.Scale(pad_x / 32, seen[2] + pad_y / 16)
+			M.Translate(way * (seen[1] * 16 + pad_x / 2), 0)
+		else
+			M.Scale(seen[1] + pad_x / 16, pad_y / 32)
+			M.Translate(0, way * (seen[2] * 16 + pad_y / 2))
+		E.transform = M
+	owner.screen |= edges
+
+/obj/screen/free_view_edge
+	name = ""
+	icon = 'icons/effects/effects.dmi'
+	icon_state = "white"
+	color = "#000000"
+	plane = HUD_PLANE
+	layer = 0.5
+	should_save = FALSE
+	screen_loc = "CENTER"
+
+/// Notes the turn to want over time and returns the plane masters that draw it.
+/datum/orbit_map_turn/free/proc/turned_planes(want, time)
+	draw(owner.mob, want, time, 0, 0, 0, 0, TRUE)
+	return turned
+
+/datum/orbit_map_turn/free/waited()
+	return
+
+// ---- Turning it ----
+/// Returns TRUE when client C may turn its view freely: not where the view follows the vehicle underfoot or a pod.
+/proc/free_view_allowed(client/C)
+	if (!C || !C.mob || !isturf(get_turf(C.eye)) || sea_bow_up_rule())
+		return FALSE
+	return !C.orbit_map_turn || istype(C.orbit_map_turn, /datum/orbit_map_turn/free)
+
+/// Returns this client's freely turned view, made now if need be, or null where the view may not be turned.
+/client/proc/free_view_get()
+	if (!free_view_allowed(src))
+		return null
+	if (!free_view)
+		free_view = new(src)
+	return free_view
+
+/// Turns the view while a key is held: way 1 clockwise, -1 anticlockwise; 0 when it is let go.
+/client/proc/free_view_hold(way)
+	if (!way)
+		if (free_view && free_view.held)
+			free_view.stop()
+		return
+	var/datum/free_view/V = free_view_get()
+	if (!V)
+		to_chat(src, SPAN_NOTICE("You can't turn the view here."))
+		return
+	V.held = way
+	V.held_until = world.time + FREE_VIEW_HOLD_MAX
+	V.turn_by(way * 180)
+
+/// Hidden verb: starts turning the view anticlockwise.
+/client/verb/view_left_down()
+	set name = "view-left-down"
+	set hidden = TRUE
+	agent_human_input()
+	hold_action("view_left", TRUE)
+	free_view_hold(-1)
+
+/// Hidden verb: stops turning the view anticlockwise.
+/client/verb/view_left_up()
+	set name = "view-left-up"
+	set hidden = TRUE
+	agent_human_input()
+	hold_action("view_left", FALSE)
+	free_view_hold(0)
+
+/// Hidden verb: starts turning the view clockwise.
+/client/verb/view_right_down()
+	set name = "view-right-down"
+	set hidden = TRUE
+	agent_human_input()
+	hold_action("view_right", TRUE)
+	free_view_hold(1)
+
+/// Hidden verb: stops turning the view clockwise.
+/client/verb/view_right_up()
+	set name = "view-right-up"
+	set hidden = TRUE
+	agent_human_input()
+	hold_action("view_right", FALSE)
+	free_view_hold(0)
+
+/// Squares the view to the nearest quarter, and a view that is square already to the north.
+/client/verb/view_square_down()
+	set name = "view-square-down"
+	set hidden = TRUE
+	agent_human_input()
+	hold_action("view_square", TRUE)
+	if (!free_view)
+		return
+	var/now = free_view.bearing_now()
+	var/nearest = free_view_quarter(now)
+	free_view.held = 0
+	free_view.turn_to(abs(orbit_map_turn_fold(now - nearest)) < 0.5 ? 0 : nearest)
+
+/// Hidden verb: releases the key that squares the view.
+/client/verb/view_square_up()
+	set name = "view-square-up"
+	set hidden = TRUE
+	hold_action("view_square", FALSE)
+
+#undef FREE_VIEW_RATE
+#undef FREE_VIEW_PIECE
+#undef FREE_VIEW_LOOK
+#undef FREE_VIEW_COAST
+#undef FREE_VIEW_HOLD_MAX
+#undef FREE_VIEW_DEPTH
+#undef FREE_PIC_IMAGE
+#undef FREE_PIC_LOOK
+#undef FREE_PIC_DIR
+#undef FREE_PIC_STANDS
+#undef FREE_PIC_RISE
