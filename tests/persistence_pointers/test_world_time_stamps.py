@@ -22,6 +22,7 @@ EXTRA_SAVED_TYPES = {'/datum/wound'}
 
 # Reviewed: not a world.time stamp on that type, or deliberately left alone.
 REVIEWED = {
+    'changed_at': 'declared var/tmp on lighting overlays (lighting_overlay.dm), so never saved; when the light of a tile last changed',
     'dry_at': 'declared var/tmp on adobe bricks (earth_building.dm), so never saved; reloaded bricks are dry',
     'wet_until': 'declared var/tmp on half-built cob walls (earth_building.dm), so never saved; a reloaded lift is firm',
     'human_tile_slide_start': 'declared var/tmp on humans (subtile_movement.dm), so never saved; a camera slide lasts one step',
@@ -32,6 +33,8 @@ REVIEWED = {
     'turn_swing_upright_arc': 'declared var/tmp on mobs (craft/turn_swing.dm), so never saved; when his upright turn in that swing began',
     'sun_swing_state': 'declared var/tmp on masts (sea_shadows.dm), so never saved; when the swing of the mast shadow began, to draw it for turned views',
     'sun_shadow_swing_until': 'declared var/tmp on masts (sea_shadows.dm), so never saved; holds the mast shadow off for one quarter-turn swing',
+    'limb_stance_until': 'declared var/tmp on humans (limb_acts.dm), so never saved; when a pose kept up for a while ends',
+    'limb_work_named_time': 'declared var/tmp on humans (limb_work.dm), so never saved; when the kind of work about to start was named',
     'limb_work_text_time': 'declared var/tmp on humans (limb_work.dm), so never saved; when they last said what they are doing',
     'limb_music_note': 'declared var/tmp on humans (limb_music.dm), so never saved; when the last note was played',
     'limb_music_ready': 'declared var/tmp on humans (limb_music.dm), so never saved; when the next stroke may start',

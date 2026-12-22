@@ -48,6 +48,9 @@
 	carrying = TRUE
 	force_down = FALSE
 	assailant.stop_pulling()
+	if (ishuman(assailant))
+		var/mob/living/human/bearer = assailant
+		bearer.limb_hold("grip")
 	assailant.visible_message(SPAN_NOTICE("[assailant] slings [affecting] over \his shoulders."), SPAN_NOTICE("You sling [affecting] over your shoulders. Click yourself with the grab to put them down."))
 	adjust_position()
 	return TRUE
@@ -58,7 +61,7 @@
 		return
 	carrying = FALSE
 	if (affecting)
-		affecting.layer = 4
+		affecting.draw_at_layer(MOB_LAYER)
 		animate(affecting, pixel_x = FALSE, pixel_y = FALSE, 3, TRUE, LINEAR_EASING)
 		if (announce && assailant)
 			assailant.visible_message(SPAN_NOTICE("[assailant] puts [affecting] down."), SPAN_NOTICE("You put [affecting] down."))
@@ -79,7 +82,7 @@
 		stop_fireman_carry()
 		return FALSE
 	affecting.set_dir(assailant.dir)
-	affecting.layer = 4.1
+	affecting.draw_at_layer(MOB_LAYER + 0.1)
 	animate(affecting, pixel_x = FALSE, pixel_y = 14, 3, TRUE, LINEAR_EASING)
 	return TRUE
 

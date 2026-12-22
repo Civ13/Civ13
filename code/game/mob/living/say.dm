@@ -206,6 +206,9 @@ var/list/radio_prefixes = list(";", ":b", ":l", ":r", ":t", ":f",
 
 	// Tags such as [R3] become each hearer's own link (recognition_references.dm).
 	pending_references = spoken_references(message)
+	if (howl && ishuman(src))
+		var/mob/living/human/howler = src
+		howler.limb_act("howl")
 	for (var/mob/M in listening)
 		if (howl)
 			verb = "howls"

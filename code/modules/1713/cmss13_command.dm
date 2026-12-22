@@ -193,6 +193,7 @@ var/global/datum/fallen_roll/fallen_roll = new
 	M.desc = "Awarded to [round_fact_name(R)] by [round_fact_name(src)]: \"[citation]\""
 	if (!R.put_in_hands(M))
 		M.forceMove(get_turf(R))
+	limb_together(R, "pin", FALSE)
 	medals_awarded++
 	if (round_facts)
 		round_facts.medals_received[round_fact_name(R)] = (round_facts.medals_received[round_fact_name(R)] || 0) + 1

@@ -198,6 +198,7 @@
 		user.visible_message("[user] starts cutting their own hair...", "You start cutting your hair...")
 	else
 		user.visible_message("[user] starts cutting [M]'s hair...", "You start cutting [M]'s hair...")
+	user.limb_work_as(M == user ? "shave" : "comb")
 	if (!do_after(user, 80, M))
 		return
 	var/list/hairlist = M.generate_valid_hairstyles(1,1)
