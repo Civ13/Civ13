@@ -597,6 +597,8 @@ to scout: [ship-voyage.md](ship-voyage.md).
 
 ## Contracts and freight
 
+Hauling to another land is a separate kind of contract: [Freight to other lands](freight-abroad.md).
+
 `craft/contract.dm`: a contract is a record object (`/obj/craft_contract`)
 that lies inside the board that offered it, so the world save keeps it there
 with its reward in its contents. It is `CONTRACT_OPEN` until a registered crew

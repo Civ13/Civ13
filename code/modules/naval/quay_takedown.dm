@@ -53,6 +53,8 @@
 		return "The [reserved.craft.name] is making for it."
 	for (var/obj/craft_contract/C in contents)
 		return "Its board still holds contracts or rewards. They have to be taken or withdrawn first."
+	if (length(bales_waiting()))
+		return "Bales from other lands are waiting here to be collected."
 	for (var/obj/craft_contract/freight/F in craft_contracts)
 		if (F.state == CONTRACT_TAKEN && F.destination() == src)
 			return "A crate is on its way here under a freight contract."
