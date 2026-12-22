@@ -27,6 +27,7 @@ COMPILE_RESOURCES = (
     'code/modules/admin/callproc/proc_browser.html',
     'code/modules/admin/game_panel.html',
     'code/modules/medicine/treatment_matrix.json',
+    'code/game/objects/room_plans.json',
 )
 VERSION = '516.1693'
 

@@ -12,7 +12,7 @@
 	var/list/product_item = list()	//the actual objects
 	var/is_stack = FALSE
 	var/stack_color = null	// colour of stacks listed before the stall kept the stacks themselves
-	var/obj/item/stack/sample = null	// owned. Never sold: shows what a sold-out listing was, so it can be restocked
+	var/obj/item/stack/sample = null	// owned; never sold: shows what a sold-out listing was, so it can be restocked
 	var/tmp/base_vending_row_key = 0
 /datum/data/vending_product/New(var/_vending_machine, var/path, var/name = null, var/_amount = 1, var/_price = 0, var/_color = null, var/_icon = null, var/_icon_state = null, var/atom/movable/M = null)
 	..()

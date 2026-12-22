@@ -21,6 +21,10 @@ CABLES = 'code/modules/1713/machinery/cables.dm'
 CONNECTORS = 'code/modules/1713/machinery/cables_types.dm'
 # Each control removes one part of the fix and must fail its own assertion.
 CONTROLS = {
+    'second-seats': ('code/modules/1713/siege/turret.dm',
+                     '\tname = "T-34"\n\n\tgunner_x = 9\n\tgunner_y = -2\n\n\tloader_x = -9\n\tloader_y = -2\n\n\ton_runtime_spawn()\n',
+                     '\tname = "T-34"\n\n\tgunner_x = 9\n\tgunner_y = -2\n\n\tloader_x = -9\n\tloader_y = -2\n\n\tNew()\n',
+                     'FAIL: after load, the turret has one seat of each kind'),
     'no-cable-count': ('code/modules/1713/telegraph.dm', '\t\tfound = TRUE\n', '',
                        'FAIL: after load, the gap still has one cable'),
     'no-relink': (CABLES, '\tlink_end_neighbors(notify = FALSE)\n', '',

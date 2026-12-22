@@ -85,6 +85,8 @@ var/free_view_runtime_error = FALSE
 	walker.layer = LOFT_WALKER_LAYER
 	free_view_check(creature_depth_fits(walker), "and so does someone up on a storey")
 	walker.creature_depth_hide()
+	var/image/picture = walker.creature_depth_picture(NORTH)
+	free_view_check(picture.overlays.len == 1, "an empty picture is drawn after somebody's own, so the client lets go of it ([picture.overlays.len])")
 	free_view_check(creature_depth_layer(walker, NORTH) > LOFT_WALKER_LAYER - 0.05 && creature_depth_layer(walker, NORTH) < LOFT_WALKER_LAYER + 0.05, "who is drawn over the storey's floor, not under it ([creature_depth_layer(walker, NORTH)])")
 	walker.creature_depth_set_layer(MOB_LAYER)
 	free_view_check(walker.layer == FLOAT_LAYER && creature_depth_layer(walker, NORTH) < LOFT_WALKER_LAYER - 1, "coming down while a view is turned puts them back among the others")

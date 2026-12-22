@@ -21,3 +21,9 @@ live repair, cable_shapes.dm) joins it back and carries supply.
 `tools/savestream`; Linux needs gcc-multilib).
 `--negative-control no-storey-attach` lets the repair attach a machine up on a
 storey to the ground cable of its tile and must fail on that check.
+
+The same save holds a tank turret, two machine gun seats (one with its gun
+taken) and a motorcycle. After the load each must have its seats, guns, engine
+and controls once and linked, and the engine must have its full power.
+`--negative-control second-seats` lets the turret build its seats during a load
+again and must fail on the seat count.

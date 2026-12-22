@@ -16,6 +16,8 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   roofs blend the light of their tile's corners (`piece_shade()`), so it runs on from tile to tile without a step. Furniture takes
   the mean light of its tile. What lies on a raised piece resets its colour, but BYOND still hands it the opacity row of the
   piece's colour matrix, so that row stays plain.
+- What stands is resampled twice: by its own matrix, and by the plane that is turned and squashed. `PIXEL_SCALE` on the picture
+  makes the first exact. That is sharp with a quarter at the top; between two quarters the plane still softens it by up to a pixel.
 - Ceiling lights hang just under the floor above (`tilt_hang()`).
 - `tip.dm` tips the view from flat to tilted in one movement: `client.tilt_tip(how_far, time, stay)`, with 0 flat and 1 tilted.
   With `stay` it can be held part of the way or go back and forth, for filming. The flat pictures of walls, roofs and
