@@ -5801,7 +5801,7 @@
 "/mob/living/human:body_motion_lying_by_choice": ["", "Returns TRUE when this human is lying down on purpose: resting, asleep or buckled."],
 "/mob/living/human:body_motion_parry": ["atom/attacker", "Plays a parry animation against attacker. Returns TRUE when it played."],
 "/mob/living/human:body_motion_play": ["priority, min_level, list/keys, turned_ok = FALSE, way = null", "Plays a sequence of body motion keyframes if allowed. Returns TRUE when it started."],
-"/mob/living/human:body_motion_posture_change": ["matrix/rest, turned", "Plays the animation for changing posture, such as lying down or getting up, ending at rest."],
+"/mob/living/human:body_motion_posture_draw": ["matrix/from, matrix/rest, kind", "Plays the posture change queued this tick (body_motion_posture_change), from from to rest."],
 "/mob/living/human:body_motion_recoil": ["atom/attacker, delay = 0", "Plays a recoil animation when attacker hits this human. Returns TRUE when it played."],
 "/mob/living/human:body_motion_settle": ["", "Plays a short settling dip after a task. Returns TRUE when it played."],
 "/mob/living/human:body_motion_sink": ["", "Plays a sinking animation. Returns TRUE when it played."],

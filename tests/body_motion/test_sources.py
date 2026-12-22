@@ -139,13 +139,18 @@ class BodyMotionSources(unittest.TestCase):
 
     def test_fable_budgets(self):
         # Fall 4 ds ease-in through a feet-pivot lean with a 1px settle, stand-up 6 ds ease-out, recoil 3 ds.
-        fall = proc_body(MOTION, '/mob/living/human/proc/body_motion_posture_change(')
-        self.assertIn('BODY_MOTION_PRIORITY_POSTURE, 4, rest', fall)
+        # The claim is made at once; the animation starts at the end of the tick
+        # (a second redraw that tick turned a falling body head down).
+        change = proc_body(MOTION, '/mob/living/human/proc/body_motion_posture_change(')
+        self.assertIn('body_motion_claim(BODY_MOTION_PRIORITY_POSTURE, (turned && !choice) ? 4 : 6, rest)', change)
+        self.assertIn('body_motion_posture_from = matrix(transform)', change)
+        fall = proc_body(MOTION, '/mob/living/human/proc/body_motion_posture_draw(')
         self.assertIn('time = 2, easing = QUAD_EASING | EASE_IN', fall)
         self.assertEqual(fall.count('? 45 : -45'), 3)  # topple, lie down, rise
-        self.assertIn('BODY_MOTION_PRIORITY_POSTURE, 6, rest)\n\t\tanimate(src, transform = body_motion_matrix(upright', fall)
-        self.assertIn('BODY_MOTION_PRIORITY_POSTURE, 6, rest', fall)
+        self.assertIn('animate(src, transform = body_motion_matrix(from, 0, 0, lean), time = 3, easing = SINE_EASING', fall)
         self.assertIn('SINE_EASING | EASE_OUT', fall)
+        flush = read('code/game/mob/living/carbon/human/subtile_movement.dm')
+        self.assertIn('H.body_motion_posture_draw(H.body_motion_posture_from, H.body_motion_posture_to, kind)', flush)
         recoil = proc_body(MOTION, '/mob/living/human/proc/body_motion_recoil(')
         self.assertIn('BODY_MOTION_PRIORITY_COMBAT, 3 + delay, rest', recoil)
         self.assertIn('dx * 3, dy * 3, dx * 8', proc_body(MOTION, '/mob/living/human/proc/body_motion_away('))
