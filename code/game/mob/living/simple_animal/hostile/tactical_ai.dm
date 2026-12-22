@@ -396,9 +396,8 @@
 	npc_subtile_stop_flee()
 	npc_subtile_stop_pet_walk()
 	npc_subtile_stop_wild_walk()
-	// Stop native and OpenDream flee walkers before taking movement ownership.
+	// Stop the engine's flee walk before taking movement ownership.
 	walk(src, 0)
-	walk_id = 0
 	// Invalidate any older do_movement loop before taking its path state.
 	move_gen++
 	target_obj = target
@@ -1027,7 +1026,7 @@
 			spawn(flee_remaining)
 				npc_subtile_stop_flee_ticket(flee_ticket)
 	else if (npc_subtile_enabled || npc_subtile_continuous_legacy_ready("flee"))
-		walk_away_od(src, attacker, flee_distance, 2)
+		walk_away(src, attacker, flee_distance, 2)
 		schedule_native_flee_stop()
 	return TRUE
 

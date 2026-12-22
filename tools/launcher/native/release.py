@@ -250,14 +250,14 @@ def activate_feed(api, desired):
     return 'activated'
 
 
-def release_assets(plan, executable, output, client_channel):
+def release_assets(plan, executable, output):
     sha256 = digest(executable)
     output.mkdir(parents=True, exist_ok=True)
     checksum = output / 'Civ13.exe.sha256'
     checksum.write_text(sha256 + '  Civ13.exe\n', encoding='utf-8')
     metadata = output / 'native-launcher-release.json'
     metadata.write_bytes(encoded({**plan, 'exe': {'name': 'Civ13.exe', 'sha256': sha256,
-                        'size': executable.stat().st_size}, 'client_channel_sha256': digest(client_channel)}))
+                        'size': executable.stat().st_size}}))
     return executable, checksum, metadata
 
 
@@ -281,7 +281,7 @@ def check_draft(api, release_id, head, configured_version):
     return draft
 
 
-def stage_draft(api, release_id, configured, head, executable, output, client_channel, byond,
+def stage_draft(api, release_id, configured, head, executable, output, byond,
                 inspect=inspect_byond):
     configured_version = configured.get('version')
     version(configured_version)
@@ -290,7 +290,7 @@ def stage_draft(api, release_id, configured, head, executable, output, client_ch
         raise ValueError('A nonempty tested Civ13.exe is required.')
     plan = release_plan(draft, configured, head, byond)
     verify_byond(executable, byond, inspect)
-    paths = release_assets(plan, executable, output, client_channel)
+    paths = release_assets(plan, executable, output)
     assets = asset_map(api, plan)
     for path in paths:
         if path.name in assets:
@@ -310,12 +310,12 @@ def stage_draft(api, release_id, configured, head, executable, output, client_ch
                        for path in paths], 'sha256': digest(executable)}
 
 
-def publish(api, plan, executable, output, client_channel, byond, inspect=inspect_byond):
+def publish(api, plan, executable, output, byond, inspect=inspect_byond):
     # Refuse stale/wrong embedded requirements before touching release assets/feed.
     if verify_byond(executable, byond, inspect) != plan['byond']:
         raise ValueError('BYOND compiler contract changed after release planning.')
     check_release(api, plan)
-    paths = release_assets(plan, executable, output, client_channel)
+    paths = release_assets(plan, executable, output)
     assets = asset_map(api, plan)
     # Validate every pre-existing asset before adding missing ones; never --clobber.
     for path in paths:
@@ -362,7 +362,7 @@ def main():
         if not options.draft_release_id or not options.output or not options.executable:
             parser.error('--draft-release-id, --output and --executable are required for draft staging')
         print(json.dumps(stage_draft(GitHub(), options.draft_release_id, configured, git('rev-parse', 'HEAD'),
-                                     options.executable, options.output, native.parent / 'channel.json', byond)))
+                                     options.executable, options.output, byond)))
         return
     if not options.event or not options.output:
         parser.error('--event and --output are required for release planning/publication')
@@ -379,7 +379,7 @@ def main():
         raise ValueError('The checked and tested Civ13.exe is required.')
     if json.loads((options.output / 'plan.json').read_text()) != plan:
         raise ValueError('Build plan differs from current exact-tag identity.')
-    print(json.dumps(publish(GitHub(), plan, options.executable, options.output, native.parent / 'channel.json', byond)))
+    print(json.dumps(publish(GitHub(), plan, options.executable, options.output, byond)))
 
 
 if __name__ == '__main__':

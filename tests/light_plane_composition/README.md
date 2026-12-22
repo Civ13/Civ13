@@ -42,8 +42,7 @@ Coverage refreshes after bulk startup, runtime turf creation/replacement, area
 changes, mask construction/clearing and turf import. It is unsaved, rejected on
 legacy import, preserved with the other runtime renderers through ClearMap, and
 excluded from building-sky falling. Repeated refreshes retain one owner and detach
-obsolete/duplicate appearances before deferred deletion. OpenDream keeps its old
-path. Runtime direct mutations outside those lifecycle paths, unexpected area
+obsolete/duplicate appearances before deferred deletion. Runtime direct mutations outside those lifecycle paths, unexpected area
 subtypes, pooling and full-map weather lifecycle still require integration review.
 
 ## Verification and remaining gates
@@ -120,7 +119,7 @@ BYOND 516.1681 native DreamSeeker captures in a separate verified official insta
 
 The black-scene mechanism test removes all 1947 unlit pixels. The fully covered warm scene is pixel-exact through candidate/restoration/reapplication. The simpler eligible-master-only candidate failed and was rejected because it blacked out the warm scene. No broad visibility change was used to fix it.
 
-`render-results.json` binds the accepted capture receipt, source bytes and pair results. Genuine captures and full private native receipts remain in the local evidence bundle; they are not uploaded by CI. No production UI, save, restart or deployment occurred. No full-map propagation, visual HUD lifecycle, persistence roundtrip, timing or memory claim is made. OpenDream remains outside this verification.
+`render-results.json` binds the accepted capture receipt, source bytes and pair results. Genuine captures and full private native receipts remain in the local evidence bundle; they are not uploaded by CI. No production UI, save, restart or deployment occurred. No full-map propagation, visual HUD lifecycle, persistence roundtrip, timing or memory claim is made.
 
 ## Regression commands
 
