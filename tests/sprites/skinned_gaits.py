@@ -27,11 +27,13 @@ def animal(cut, fore, hind, ground=32, **more):
     rest     how far ahead of the standing foot the middle of a step is, for the fore and the hind leg
     skin     the lowest row whose colours belong on a leg, for legs coloured unlike the trunk
     keep     boxes (x0, y0, x1, y1) below the cut that stay with the trunk: udder, beard, harness
+    trim     how many pixels to round off the rump above the hind legs, where a thick thigh leaves a corner
     fringe   (x0, x1, first, last, height): the hair hanging below the cut in x0..x1, laid along first..last
     tail     (last column, first row, length) of a tail that sways
     neck     (first column, row below) of the head that nods
     shadow   the faint pixels are a shadow on the ground
     fast     'trot', or 'amble' for a quick walk; the others gallop
+    give     how much of a step the shoulder and hip go along with
     hock     1 for hind legs that bend forward at the knee, like an elephant's
     stride, lift, fold, dark   shares of the usual step, lift, folding of the foot, and light on the far legs
     """
@@ -74,18 +76,18 @@ GOAT_KID = animal(
     ((12, 25), (11.5, 28.7), (10.5, 30.4), (1.8, 0.9, 0.6), HOOVES), far=2, neck=(20, 25))
 DEER = animal(
     22, ((19, 20), (18.6, 26), (18.5, 29.8), (1.4, 0.9, 0.6), HOOVES),
-    ((6.5, 20), (4.7, 26), (4.5, 29.8), (2.4, 0.9, 0.6), HOOVES), far=2.5, skin=23, neck=(21, 15))
+    ((6.5, 20), (4.7, 26), (4.5, 29.8), (2.4, 0.9, 0.6), HOOVES), far=2.5, skin=23, give=0.15, neck=(21, 15))
 REINDEER_COW = dict(DEER, cut=20, skin=21)
 FAWN = animal(
     25, ((18, 23), (18.3, 27.5), (18.5, 30), (1.4, 0.9, 0.6), HOOVES),
-    ((9.7, 23), (8.7, 27.3), (8.5, 30), (2.2, 0.9, 0.6), HOOVES), far=2.5, skin=26, neck=(19, 20))
+    ((9.7, 23), (8.7, 27.3), (8.5, 30), (2.2, 0.9, 0.6), HOOVES), far=2.5, skin=26, give=0.15, neck=(19, 20))
 DIKDIK = animal(
     25, ((16, 22), (16.3, 27), (16.5, 29.8), (1.4, 0.9, 0.6), HOOVES),
-    ((9.7, 22), (8.7, 26.8), (8.5, 29.8), (2.2, 0.9, 0.6), HOOVES), far=2.5, skin=25, neck=(17, 19))
+    ((9.7, 22), (8.7, 26.8), (8.5, 29.8), (2.2, 0.9, 0.6), HOOVES), far=2.5, skin=25, give=0.15, neck=(17, 19))
 DIKDIK_MALE = dict(DIKDIK, cut=26, skin=26)
 DIKDIK_FAWN = animal(
     27, ((16, 24), (16.3, 28), (16.5, 30), (1.4, 0.9, 0.6), HOOVES),
-    ((9.7, 24), (8.7, 28), (8.5, 30), (2.2, 0.9, 0.6), HOOVES), far=2.5, skin=27, neck=(17, 21))
+    ((9.7, 24), (8.7, 28), (8.5, 30), (2.2, 0.9, 0.6), HOOVES), far=2.5, skin=27, give=0.15, neck=(17, 21))
 ELK = animal(
     22, ((20.2, 19), (20, 26), (20, 28.8), (2.2, 1.2, 1.1), (1.2, 1.2)),
     ((7.5, 19), (5.2, 25.5), (6, 28.8), (2.8, 1.2, 1.1), (1.2, 1.2)), far=2.5, neck=(21, 15))
@@ -103,24 +105,24 @@ BULL_TERRIER = animal(
 BISON = animal(
     54, ((34.5, 49), (32.8, 57), (35.5, 59.8), (4.6, 2.4, 2.4), (3.8, 3.8)),
     ((13, 49), (11.5, 56.5), (13, 59.8), (4.6, 2.4, 2.4), (3, 3.6)),
-    ground=63, far=6, lift=0.7, fold=0.6, keep=[(46, 53, 57, 58)])
+    ground=63, far=6, lift=0.55, fold=0.45, trim=3, keep=[(46, 53, 57, 58)])
 BISON_CALF = animal(
     58, ((37, 53), (36.5, 59), (38, 61), (4, 2.3, 2.2), (2.8, 3.4)),
     ((16, 53), (15.5, 59), (17, 61), (4, 2.3, 2.2), (2.8, 3.4)),
-    ground=64, far=5, lift=0.7, fold=0.6, keep=[(48, 57, 53, 58)])
+    ground=64, far=5, lift=0.55, fold=0.45, trim=3, keep=[(48, 57, 53, 58)])
 BUFFALO = animal(
     53, ((35, 47), (33.3, 56.5), (34.5, 60), (4.6, 2.8, 2.6), (2.5, 3.6)),
     ((12, 47), (10.3, 56.5), (11.6, 60), (5, 2.9, 2.6), (2.7, 3.6)),
-    ground=64, far=7, rest=(2, 1), lift=0.8, fold=0.6, keep=[(45, 50, 62, 59)])
+    ground=64, far=7, rest=(2, 1), lift=0.6, fold=0.45, trim=3, keep=[(45, 50, 62, 59)])
 BEAR = animal(
     56, ((32.8, 49), (32.4, 57), (32.6, 61), (3.4, 2.6, 2.6), (2.7, 2.4)),
     ((7.5, 49), (4, 58), (2.8, 61), (5, 3, 2.6), (2.9, 4)),
-    ground=64, far=3.5, rest=(0, 4), fold=0.7)
+    ground=64, far=3.5, rest=(0, 5), stride=0.8, fold=0.7)
 POLAR_BEAR = dict(BEAR, cut=55)
 BEAR_CUB = animal(
     59, ((23, 52), (22.6, 59), (22.6, 61.4), (3.2, 2.7, 2.6), (2.7, 2.4)),
     ((6.8, 52), (4, 59), (2.8, 61.4), (4.6, 2.9, 2.6), (2.9, 3.6)),
-    ground=64, far=3.5, rest=(0, 3.5), fold=0.7)
+    ground=64, far=3.5, rest=(0, 4.5), stride=0.8, fold=0.7)
 BIG_CAT = animal(
     23, ((38.3, 18), (39.8, 26), (42.7, 29.6), (3.4, 2.3, 1.9), (1.7, 2.8)),
     ((22, 18), (21, 26), (22, 29.6), (3.6, 2.3, 1.8), (1.4, 2.6)), far=2.5, rest=(-2.5, 0), fold=0.75)
@@ -229,7 +231,35 @@ def leg(cell, plan, end, side, phase, keys):
             if sum(seen.values()) * 2 > FINE * FINE:
                 c = max(seen, key=seen.get)
                 out[x, y] = (*(int(v * dark) for v in c[:3]), c[3]) if side == 'far' else c
-    return out
+    return smooth(out) if widths[2] > 1.4 else out
+
+
+def beside_it(x, y):
+    return (x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)
+
+
+def smooth(leg):
+    """A turned leg without the lone pixels that stick out of its edge, and with the notches in it closed."""
+    leg = {p: c for p, c in leg.items() if sum(q in leg for q in beside_it(*p)) > 1}
+    notches = {}
+    for p in leg:
+        for q in beside_it(*p):
+            near = [leg[n] for n in beside_it(*q) if n in leg]
+            if q not in leg and len(near) > 2:
+                notches[q] = max(near, key=near.count)
+    return {**leg, **notches}
+
+
+def rounded(trunk, cut, size):
+    """The trunk with the corner behind and above the hind legs taken off; its outline moves along."""
+    for i in range(size):
+        y = cut - 1 - i
+        first = min(x for x, row in trunk if row == y)
+        edge = trunk[first, y]
+        for x in range(first, first + size - i):
+            trunk.pop((x, y), None)
+        trunk[first + size - i, y] = edge
+    return trunk
 
 
 def side_view(cell, plan, run, frames):
@@ -243,17 +273,22 @@ def side_view(cell, plan, run, frames):
     tx, ty, long = plan.get('tail', (-1, 0, 1))
     tail = {p: c for p, c in cell.items() if p[0] <= tx and p[1] >= ty and p not in shade}
     trunk = {p: c for p, c in cell.items() if p not in tail and p not in shade and (p[1] < cut or kept(*p))}
+    trunk = rounded(trunk, cut, plan.get('trim', 0))
     if 'fringe' in plan:
         x0, x1, first, last, high = plan['fringe']
         for x in range(first, last + 1):
             from_x = x0 + (x - x0) % (x1 - x0 + 1)
             trunk.update({(x, y): cell[from_x, y] for y in range(cut, cut + high) if (from_x, y) in cell})
     # The colour of the belly's edge closes the trunk where the standing legs were.
-    belly = {x: c for (x, y), c in trunk.items() if y >= cut - 3 and (x, y + 1) not in cell and not kept(x, y)}
+    belly = {x: c for (x, y), c in trunk.items() if y >= cut - 3 and (x, y + 1) not in cell and not kept(x, y) and c[3] >= SOLID}
     for y in {y for _, y in shade}:
         xs = [x for x, row in shade if row == y]
+        colour = shade[xs[0], y]
         for x in range(min(xs), max(xs) + 1):
-            shade.setdefault((x, y), shade[xs[0], y])
+            if len(xs) > 2:
+                shade[x, y] = colour
+            else:
+                shade.pop((x, y), None)
     out = []
     for i in range(frames):
         t = i / frames
@@ -272,7 +307,7 @@ def side_view(cell, plan, run, frames):
         frame.update({p: c for p, c in near.items() if p[1] >= cut - 1 or p not in trunk})
         if belly:
             for (x, y) in trunk:
-                if y == cut - 1 and (x, y + 1) in cell and (x, y) not in near and (x, y + 1) not in frame:
+                if y == cut - 1 and (x, y + 1) in cell and not {(x, y), (x, y + 1)} & near.keys() and (x, y + 1) not in trunk:
                     frame[x, y] = belly[min(belly, key=lambda b: abs(b - x))]
         out.append(frame)
     return out
