@@ -88,7 +88,7 @@ var/global/list/tilt_model_cache = null // lazy: type = list(icon, name, icon_st
 /datum/free_view/proc/model_picture(atom/A, list/model)
 	var/image/I = new /image/free_view_picture(model[1], A, "[model[2]]-0")
 	I.override = TRUE
-	I.appearance_flags = RESET_TRANSFORM | RESET_COLOR | RESET_ALPHA | KEEP_TOGETHER
+	I.appearance_flags = RESET_TRANSFORM | RESET_COLOR | RESET_ALPHA | KEEP_TOGETHER | PIXEL_SCALE
 	I.alpha = A.alpha
 	var/list/size = free_view_icon_size(model[1])
 	I.pixel_w = 16 - size[1] / 2

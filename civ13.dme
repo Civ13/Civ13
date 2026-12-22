@@ -14,6 +14,7 @@
 #include "core\core_timers.dme"
 #include "core\core\__defines\host.dm"
 #include "core\core\__defines\limbs.dm"
+#include "core\core\__defines\vehicles.dm"
 #include "core\core\modules\chat\chat_translate.dm"
 #include "core\core\modules\help\player_help.dm"
 #include "core\core\modules\host\host_countdown.dm"
@@ -29,6 +30,7 @@
 #include "core\core\modules\limbs\limb_views.dm"
 #include "core\core\modules\mfd\mfd.dm"
 #include "core\core\modules\regions\region_directory.dm"
+#include "core\core\modules\vehicles\turn_swing.dm"
 // BEGIN_INCLUDE
 #include "code\__byond_version_compat.dm"
 #include "code\_macros.dm"

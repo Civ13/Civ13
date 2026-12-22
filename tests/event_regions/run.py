@@ -44,7 +44,7 @@ def isolate(stage):
     declaration = '/proc/region_event_link(client/C, id, mode = null, departure_slot = null)'
     boundaries = {
         'shard_group.prepare_player_link(C, id, TRUE)': 'C.prepare_link(id)',
-        'shard_group.open_player_link(C, url)': 'C?.open_link(url)',
+        'shard_group.open_player_link(C, url, id)': 'C?.open_link(url)',
         'region_event.tell(id, "event_return",': 'probe_event_deliver(id, "event_return",',
         'region_event.tell(id, "event_arrive",': 'probe_event_deliver(id, "event_arrive",',
     }
