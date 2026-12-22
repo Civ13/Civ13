@@ -183,7 +183,7 @@
 		// An omitted overlay cannot refresh its turf's daylight coefficient.
 		get_window_coeff()
 
-	var/TOD_lum = time_of_day2luminosity[time_of_day] * window_coeff
+	var/TOD_lum = daylight_level() * window_coeff
 	var/totallums = 0
 	for (var/i = 1 to 4)
 		var/datum/lighting_corner/L = get_corner(i)

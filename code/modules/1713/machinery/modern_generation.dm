@@ -248,6 +248,11 @@ var/global/list/civ_generators = list()
 		if ("Afternoon") fraction = 0.8
 		if ("Evening") fraction = 0.15
 	// Night, Dark Night and unknown labels deliberately produce no output.
+	// A low sun gives less, and one below the horizon nothing (sun_shadows.dm).
+	if (sun_enabled())
+		if (time_of_day == "Night")
+			fraction = 0.15 // only a midnight sun leaves any of it
+		fraction *= sun_strength_at(map.sun_latitude, season, time_of_day)
 	switch (weather_at(src))
 		if (WEATHER_WET) fraction *= 0.5
 		if (WEATHER_SMOG) fraction *= 0.35
