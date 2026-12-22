@@ -2701,6 +2701,7 @@
 #include "code\modules\reagents\reagent_containers\glass\bottle.dm"
 #include "code\modules\recognition\person_records.dm"
 #include "code\modules\recognition\recognition.dm"
+#include "code\modules\recognition\recognition_badges.dm"
 #include "code\modules\recognition\recognition_references.dm"
 #include "code\modules\recognition\recognition_speech.dm"
 #include "code\modules\research_tree\_research_tree_defines.dm"

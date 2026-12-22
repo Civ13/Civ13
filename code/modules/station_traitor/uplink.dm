@@ -138,7 +138,7 @@
 /datum/uplink_item/agent_badge
 	id = "agent_badge"
 	name = "Agent ID badge"
-	desc = "Write any name and job on it, and touch it to another badge to copy that badge's access."
+	desc = "Write any name and job on it and wear it to pass as that person. Touch it to another badge to copy that badge's access."
 	category = "Stealth"
 	cost = 2
 	paths = list(/obj/item/weapon/id_badge/agent)

@@ -440,9 +440,9 @@
 	var/datum/station_traffic/T = station_traffic()
 	switch (order)
 		if ("hold")
-			return T.hold(user.real_name)
+			return T.hold(badge_signature(user))
 		if ("clear")
-			return T.clear(user.real_name)
+			return T.clear(badge_signature(user))
 	return null
 
 /obj/structure/traffic_console/Topic(href, href_list)

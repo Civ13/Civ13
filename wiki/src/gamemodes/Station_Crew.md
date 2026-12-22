@@ -50,6 +50,10 @@ Your head gives you a post and tasks from a department console. If nobody gives 
 
 Doors with a card reader open for badges that carry the right access. Your badge gets your department's access, and heads get more. When your post changes, your badge is rewritten. The Head of Personnel and the Captain can write badges for anyone at an ID console; other heads write badges for their own department.
 
+Your badge is also how people know you. While you wear it in the ID slot, everyone sees the name and job on it, hears that name when you speak or use a headset, and finds it on orders and records you make at a console. That holds with your face covered, and it holds when the badge is somebody else's, so check a badge against the crew manifest or the face if something seems off.
+
+Without a badge in that slot, only people who know your face see your name. Others see what you look like, such as "young brown-haired man in a jumpsuit". You learn a face by looking at someone, or talking with them, while their badge and face both show. Someone with no badge and a covered face is a stranger to almost everyone, though a voice you know still gives them away.
+
 ## Headsets and computers
 
 - Start a message with **;** to talk to the whole crew.
