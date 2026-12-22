@@ -180,7 +180,7 @@
 	if (!count_out_deposit(C) || !C.take(H))
 		note_failed(Q)
 		return FALSE
-	for (var/obj/item/freight_bale/B in get_turf(H))
+	for (var/obj/item/freight_bale/B in storey_contents(get_turf(H), H))
 		// It slipped to the ground: no trip without the bale, so it goes back on offer.
 		if (C.bring_back(H, B))
 			C.ordered_by = asked
