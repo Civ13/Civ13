@@ -484,6 +484,7 @@ var/global/list/sun_silhouette_fits = null
 			want = sun_silhouette_shadow_image(icon, icon_state, sun_tree_angles)
 		else if (shape)
 			want = sun_tree_shadow_image(shape, sun_shadow_size, trunk_center_x || 16, trunk_base_y, sun_tree_angles)
+		want = cloud_softened_shadow(want, loc) // cloud_shadows.dm
 	if (want == sun_shadow_overlay)
 		return FALSE
 	if (sun_shadow_overlay)
@@ -590,6 +591,10 @@ var/global/list/sun_shadow_turned_clients = null
 			return sun_silhouette_shadow_image(sun_cast[2], sun_cast[3], angles)
 		if ("mast")
 			return sun_mast_shadow_image(sun_cast[2], sun_cast[3], sun_cast[4], sun_cast[5], sun_cast[6], angles)
+		if ("cloud")
+			var/obj/effect/sun_tree_shadow/crisp = sun_cast[2]
+			var/obj/effect/sun_tree_shadow/turned = crisp.sun_turned_twin(a)
+			return turned ? turned.cloud_softened(sun_cast[3]) : null
 		if ("deck", "tilted")
 			var/obj/effect/sun_tree_shadow/base = sun_cast[2]
 			var/obj/effect/sun_tree_shadow/twin = base ? base.sun_turned_twin(a) : null

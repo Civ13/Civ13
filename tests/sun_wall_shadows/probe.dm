@@ -361,6 +361,22 @@ var/list/wall_sun_runtime_errors = list()
 	wall_sun.flush()
 	wall_sun_assert(wall_sun.sources[D.loc] && wall_sun.shown[east]:stamp_key == door_join, "reclosed door restores its join")
 
+	// Cloud over the wall fades its shade without redrawing the mask, and clear sky brings the same stamp back.
+	var/shaded_tiles = wall_sun.shown.len
+	weather_air = new
+	for (var/cover in list(1, 0))
+		for (var/i in 1 to weather_air.cloud.len)
+			weather_air.cloud[i] = cover
+		wall_sun.cloud_changed(weather_air.shadow_cloud_take())
+		wall_sun_assert(!weather_air.shadow_cloud_take(), "steady cloud asks for no work")
+		var/obj/effect/sun_wall_shadow/under = wall_sun.shown[east]
+		wall_sun_assert(wall_sun.shown.len == shaded_tiles, "cloud [cover] keeps every shaded tile")
+		if (cover)
+			wall_sun_assert(under.alpha > 0 && under.alpha < 40 && under.stamp_key != door_join && (under in east.vis_contents), "overcast fades the wall's shade")
+		else
+			wall_sun_assert(under.alpha == 255 && under.stamp_key == door_join, "clear sky sharpens the wall's shade")
+	weather_air = null
+
 	W.forceMove(locate(13, 10, 1))
 	wall_sun.flush()
 	wall_sun_assert(!wall_sun.sources[site] && wall_sun.sources[W.loc] && wall_sun_has(14, 10), "moved wall follows new site")
