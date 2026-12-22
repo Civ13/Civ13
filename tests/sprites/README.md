@@ -396,3 +396,5 @@ listing was retained. These limits are not waived by a green workflow.
 `fix_held_grenade_side.py` rebuilds the west view of the held "grenade" state in `lefthand_weapons.dmi` and `righthand_weapons.dmi` from its east view, mirrored about the body. The old west frames were two-pixel slivers off the front and back of the figure. `--check` compares the committed sheets.
 
 `create_fire_haze.py` owns `icons/effects/fire_haze.dmi` ("haze", 64x64, four frames): the round feathered wisp fire smoke uses under the open sky, where the square indoor smoke state showed its edges. `--check` compares the committed sheet; `--preview` shows a lone wisp and a row of three.
+
+`create_modern_money.py` owns `icons/obj/modern_money.dmi`: the dollar and rouble notes, the ten rouble, one-gram gold and Bitcoin coins and their piles for `code/game/objects/items/stacks/money_modern.dm`. `--preview <png>` writes a review sheet.
