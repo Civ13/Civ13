@@ -34,6 +34,10 @@
 	// The slide human_tile_slide_queue starts at the end of this tick.
 	var/tmp/human_tile_slide_pending_time = 0
 	var/tmp/human_tile_slide_pending_flags = 0
+	// The attack lunge drawn after that slide (queue_attack_lunge).
+	var/tmp/human_tile_lunge_pending = FALSE
+	var/tmp/human_tile_lunge_x = 0
+	var/tmp/human_tile_lunge_y = 0
 	// The slide drawn for what it drags (human_tile_drag_slide), by the dragged thing's ref text.
 	var/tmp/human_tile_drag_ref
 	var/tmp/human_tile_drag_start
@@ -293,10 +297,16 @@
 			lag_y = -human_tile_slide_dy * left
 	lag_x -= dx
 	lag_y -= dy
-	if (abs(lag_x) > HUMAN_TILE_SLIDE_MAX || abs(lag_y) > HUMAN_TILE_SLIDE_MAX)
+	if (abs(lag_x) > HUMAN_TILE_SLIDE_MAX + 32 || abs(lag_y) > HUMAN_TILE_SLIDE_MAX + 32)
 		// Not a walk (a jump or a missed step): slide only this step.
 		lag_x = -dx
 		lag_y = -dy
+	else
+		// A step just after the last one began (a quick double step, a step
+		// after a hit's long slide) went a little past the limit, and dropping
+		// all the lag drew a jump of 30-40 px (Sekigahara trace): cap it.
+		lag_x = clamp(lag_x, -HUMAN_TILE_SLIDE_MAX, HUMAN_TILE_SLIDE_MAX)
+		lag_y = clamp(lag_y, -HUMAN_TILE_SLIDE_MAX, HUMAN_TILE_SLIDE_MAX)
 	time += HUMAN_TILE_SLIDE_BUFFER * world.tick_lag
 	// In a craft's swing or a turned view the slide is drawn along the deck or the map instead (craft/turn_swing.dm).
 	if (!step_lag_drawn(round(lag_x, 0.01), round(lag_y, 0.01), time))
@@ -366,11 +376,37 @@ var/global/list/human_tile_slides_pending = null
 		return
 	var/list/pending = human_tile_slides_pending
 	human_tile_slides_pending = null
-	for (var/mob/living/human/H as anything in pending)
-		if (QDELETED(H) || H.human_tile_slide_pending_time <= 0)
+	for (var/mob/living/M as anything in pending)
+		if (QDELETED(M))
 			continue
-		animate(H, pixel_w = 0, pixel_z = 0, time = H.human_tile_slide_pending_time, flags = H.human_tile_slide_pending_flags)
-		H.human_tile_slide_pending_time = 0
+		var/mob/living/simple_animal/animal = M
+		if (istype(animal))
+			if (animal.npc_smooth_pending_time > 0)
+				animate(animal, pixel_w = 0, pixel_z = 0, time = animal.npc_smooth_pending_time, flags = animal.npc_smooth_pending_flags)
+				animal.npc_smooth_pending_time = 0
+			continue
+		var/mob/living/human/H = M
+		if (!istype(H))
+			continue
+		if (H.human_tile_slide_pending_time > 0)
+			animate(H, pixel_w = 0, pixel_z = 0, time = H.human_tile_slide_pending_time, flags = H.human_tile_slide_pending_flags)
+			H.human_tile_slide_pending_time = 0
+		// A lunge after the slide, so the client draws it from the slide's start, not a tile ahead.
+		if (H.human_tile_lunge_pending)
+			H.human_tile_lunge_pending = FALSE
+			H.attack_lunge_draw(H.human_tile_lunge_x, H.human_tile_lunge_y)
+
+// A lunge animated in the tick a step's slide is flushed was drawn from pixel_w 0
+// on the new tile: a whole tile ahead (Sekigahara trace). It waits for the flush too.
+/mob/living/human/queue_attack_lunge(dx, dy)
+	if (client || !human_tile_slide_owned)
+		return FALSE
+	human_tile_lunge_pending = TRUE
+	human_tile_lunge_x = dx
+	human_tile_lunge_y = dy
+	LAZYINITLIST(human_tile_slides_pending)
+	human_tile_slides_pending[src] = TRUE
+	return TRUE
 
 /world/Tick()
 	human_tile_slides_flush()

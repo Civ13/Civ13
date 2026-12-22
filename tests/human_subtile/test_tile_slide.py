@@ -213,6 +213,10 @@ class TileSlideContracts(unittest.TestCase):
         flush = flush[:flush.index('\n/', 1)]
         self.assertIn('animate(H, pixel_w = 0, pixel_z = 0, time = H.human_tile_slide_pending_time, flags = H.human_tile_slide_pending_flags)', flush)
         self.assertIn('/world/Tick()\n\thuman_tile_slides_flush()', slide)
+        # A lunge in the same tick is drawn after the slide; a lag a little over
+        # the limit is capped, not dropped (Sekigahara trace).
+        self.assertIn('H.attack_lunge_draw(H.human_tile_lunge_x, H.human_tile_lunge_y)', flush)
+        self.assertIn('lag_x = clamp(lag_x, -HUMAN_TILE_SLIDE_MAX, HUMAN_TILE_SLIDE_MAX)', slide)
 
     def test_a_dance_step_is_slid_once(self):
         # A dancer's step is drawn by stride() alone: Move() sliding it as well

@@ -22,6 +22,11 @@
 	var/tmp/npc_smooth_from_y = 0
 	// world.time of the last whole-tile step, to pace the next slide.
 	var/tmp/npc_tile_step_at
+	// The tile the last whole-tile step's slide ends on.
+	var/tmp/npc_tile_slide_turf
+	// The slide npc_smooth_slide starts at the end of this tick (human_tile_slides_flush).
+	var/tmp/npc_smooth_pending_time = 0
+	var/tmp/npc_smooth_pending_flags = 0
 
 /// Draws a move of dx, dy pixels as a slide over time, carrying on from where the body is drawn.
 /mob/living/simple_animal/proc/npc_smooth_slide(dx, dy, time)
@@ -53,7 +58,13 @@
 		return
 	pixel_w = round(lag_x, 0.01)
 	pixel_z = round(lag_y, 0.01)
-	animate(src, pixel_w = 0, pixel_z = 0, time = time, flags = own_step_animate_flags())
+	// Two moves in a tick ran animate() twice, and Dream Seeker drew only the
+	// first one's start (a zombie jumped 32 px sideways): one slide per tick,
+	// started at the end of it, as for people (human_tile_slide_queue).
+	npc_smooth_pending_time = time
+	npc_smooth_pending_flags = own_step_animate_flags()
+	LAZYINITLIST(human_tile_slides_pending)
+	human_tile_slides_pending[src] = TRUE
 
 /// Draws one free movement pulse of dx, dy pixels, pulses spaced by spacing.
 /mob/living/simple_animal/proc/npc_smooth_pulse(dx, dy, spacing)
@@ -94,4 +105,9 @@
 	var/mob/living/human/puller = pulledby
 	if (istype(puller) && puller.human_tile_walking_step)
 		return
+	// One step reported twice (Move, then knockback_drawn) slid it twice: a shot
+	// zombie jumped 27 px back for a picture (all modes video).
+	if (npc_tile_slide_turf == loc && npc_tile_step_at == world.time)
+		return
 	npc_tile_step_slide(dx, dy)
+	npc_tile_slide_turf = loc
