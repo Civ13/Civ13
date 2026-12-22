@@ -368,7 +368,12 @@
 	var/list/kept = list()
 	var/list/fresh = list()
 	var/list/gone = list()
+	var/list/hidden = owner.los_presenter ? owner.los_presenter.images : list()
+	var/turfs = quarter != 0
 	for (var/atom/A as anything in range(reach, centre))
+		// What is out of sight, and ground that looks the same turned, is most of what is here: passed over before the closer look.
+		if (hidden[A] || (!turfs && isturf(A)))
+			continue
 		var/way = way_drawn(A, leaning)
 		if (!way)
 			continue
@@ -430,15 +435,20 @@
 	var/list/trees = owner.los_presenter ? owner.los_presenter.tree_images : null
 	var/list/said = texts
 	texts = list()
-	for (var/image/I in owner.images)
-		if (I.plane == CHAT_PLANE)
+	var/list/hidden = owner.los_presenter ? owner.los_presenter.images : null
+	// Most of a player's pictures hide what is out of sight, thousands of them: those go first, by one lookup.
+	for (var/image/I as anything in owner.images)
+		if (I.override)
+			var/atom/at = I.loc
+			// The sight code's copy of a seen tree is taken over (take_tree()).
+			if (!at || (hidden && hidden[at]) || istype(I, /image/free_view_picture) || (trees && trees[at]))
+				continue
+			.[at] = TRUE
+		else if (I.plane == CHAT_PLANE)
 			if (said[I])
 				texts[I] = TRUE
 			else if (I.loc)
 				stand_text(I)
-		// The sight code's copy of a seen tree is taken over (take_tree()).
-		if (I.override && I.loc && !istype(I, /image/free_view_picture) && !(trees && trees[I.loc]))
-			.[I.loc] = TRUE
 
 /// Returns the turned pictures of the ground around the player that the turn now beginning will need, so they reach the client before it comes to them.
 /datum/free_view/proc/turned_ahead()

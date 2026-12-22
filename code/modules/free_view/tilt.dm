@@ -36,7 +36,8 @@
 
 /datum/free_view
 	var/list/raised = list() // turf = list(TILT_REC_...), the walls, upper floors and roofs drawn
-	var/list/scanned = list() // turf = when its walls and floors were last read
+	var/list/scanned = list() // turf = when its walls and floors are to be read again
+	var/list/sites = list() // turf = TRUE where a tile has any walls, upper floors or roof, seen or not
 	var/datum/side_view/reader = null // owned
 	var/raised_for = null // the bearing and middle the pieces were last ordered for
 	var/list/lights = list() // turf = the colour of its light, as of the last look
@@ -62,6 +63,7 @@
 		owner.images -= gone
 	raised = list()
 	scanned = list()
+	sites = list()
 	raised_for = null
 
 /// Returns the colour of the light on turf T now, white where nothing shades it.
@@ -180,9 +182,22 @@
 			for (var/list/piece in raised[T][TILT_REC_PIECES])
 				gone += piece[1]
 			raised -= T
+	for (var/turf/T in scanned)
+		if (get_dist(T, centre) > reach)
 			scanned -= T
+			sites -= T
 	for (var/turf/T in range(reach, centre))
+		var/stale = world.time >= scanned[T]
+		if (stale)
+			// Spread out, so the tiles are not all read again in one tick.
+			scanned[T] = world.time + TILT_RESCAN + (T.x * 3 + T.y * 7) % 10
+			if (tilt_site(T))
+				sites[T] = TRUE
+			else
+				sites -= T
 		var/list/had = raised[T]
+		if (!sites[T] && !had)
+			continue
 		var/sight = hidden ? tilt_sight(T, hidden) : TILT_SEEN
 		if (sight == TILT_SEEN && !isnull(reader.building_level(T)))
 			known[reader.buildings[T]] = TRUE
@@ -191,27 +206,22 @@
 			for (var/list/piece in had[TILT_REC_PIECES])
 				gone += piece[1]
 			raised -= T
-			scanned -= T
 		if (sight == TILT_UNSEEN)
 			if (!isnull(reader.building_level(T)))
 				unseen += T
 			continue
 		var/cut = tilt_cut(T, bearing, here, own)
-		if (scanned[T] && world.time < scanned[T] && (!had || had[TILT_REC_KEY] == cut))
-			if (had && reorder)
+		if (!stale && had && had[TILT_REC_KEY] == cut)
+			if (reorder)
 				for (var/list/piece in had[TILT_REC_PIECES])
 					var/image/I = piece[1]
 					I.layer = tilt_layer(T, piece[6], piece[5])
 			continue
-		// Spread out, so the tiles are not all read again in one tick.
-		scanned[T] = world.time + TILT_RESCAN + (T.x * 3 + T.y * 7) % 10
 		var/list/pieces = raised_pieces(T, cut, own, bearing, here)
 		if (had)
 			for (var/list/piece in had[TILT_REC_PIECES])
 				gone += piece[1]
 			raised -= T
-		if (!pieces.len)
-			continue
 		raised[T] = list(cut, pieces)
 		for (var/list/piece in pieces)
 			run_raised(piece, angles, each, sets)
@@ -231,11 +241,18 @@
 	if (fresh.len)
 		owner.images += fresh
 
+/// Returns whether T has walls, openings, upper floors or a roof.
+/datum/free_view/proc/tilt_site(turf/T)
+	var/list/parts = reader.tile_parts(T, 0)
+	var/list/walls = parts[1]
+	var/list/openings = parts[2]
+	return walls.len || openings.len || parts[4] || parts[5]
+
 /// Returns whether the player sees T, or the wall that stands on it, by the pictures their line of sight hides.
 /proc/tilt_sight(turf/T, list/hidden)
 	if (!hidden[T])
 		return TILT_SEEN
-	for (var/obj/A in T)
+	for (var/obj/A in T) // any storey
 		if (!A.density || hidden[A])
 			continue
 		if (istype(A, /obj/covers) || istype(A, /obj/structure/simple_door) || istype(A, /obj/structure/window) || istype(A, /obj/structure/window_frame))
@@ -278,7 +295,7 @@
 	if (!walls.len && !openings.len && !top && !roof)
 		return
 	// What lies flat over the tile in a square view: the upper floors and the roof.
-	for (var/obj/A in T)
+	for (var/obj/A in T) // any storey
 		if (A.loc == T && (istype(A, /obj/roof) || istype(A, /obj/effect/loft_shade) || istype(A, /obj/effect/loft_ghost) || (istype(A, /obj/structure/loft) && storey_of(A) > 0)))
 			. += list(blank_piece(A))
 	// The walls beside it, and how high those are left: a side is only drawn where it shows.
