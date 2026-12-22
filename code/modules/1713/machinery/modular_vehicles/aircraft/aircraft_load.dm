@@ -66,7 +66,10 @@
 	for (var/obj/structure/vehicleparts/frame/F in components)
 		if (isturf(F.loc))
 			load += F.airframe_weight() - AIRFRAME_STEEL_WEIGHT
-	flight_load = W[2] > 0 ? max(0.1, load / W[2]) : 1
+	// What hangs under the wings or in a bomb bay is all extra: the reference
+	// counts it with the fitted parts (aircraft_bombs.dm).
+	var/reference = W[2] - hung_weight()
+	flight_load = reference > 0 ? max(0.1, load / reference) : 1
 	weigh_balance() // where the weight sits against its wings (aircraft_balance.dm)
 	return flight_load
 

@@ -22,7 +22,7 @@ class AircraftMfdSources(unittest.TestCase):
 
     def test_every_aircraft_page_has_a_layout(self):
         html = page_html()
-        for page in ('FLIGHT', 'ILS', 'AUTO', 'TRAFFIC'):
+        for page in ('FLIGHT', 'ILS', 'AUTO', 'TRAFFIC', 'WEAPONS'):
             self.assertIn('"%s"' % page, AIR)
             self.assertIn("id='p_aircraft_%s'" % page, html)
             self.assertIn("'aircraft/%s':" % page, html)

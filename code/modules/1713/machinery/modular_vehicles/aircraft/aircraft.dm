@@ -92,6 +92,7 @@ var/global/list/airborne_aircraft = list()
 /obj/structure/vehicleparts/axis/aircraft/Destroy()
 	airborne_aircraft -= src
 	clear_shadows()
+	clear_bomb_sight()
 	return ..()
 
 /// Sends text to the aircraft's pilot.
@@ -311,6 +312,7 @@ var/global/list/airborne_aircraft = list()
 	// On the surface level the airframe is a storey of the sky (aircraft_surface_flight.dm).
 	aloft_state_changed(was_airborne)
 	update_flight_visuals()
+	update_bomb_sight()
 
 /// Tries to take off, optionally checking the completed ground roll against the fresh load.
 /obj/structure/vehicleparts/axis/aircraft/proc/try_takeoff(require_roll = FALSE)
@@ -767,6 +769,8 @@ var/global/list/airborne_aircraft = list()
 		if (airborne())
 			update_flight_visuals()
 			aloft_redraw()
+			bomb_train_step() // aircraft_bombs.dm
+			update_bomb_sight()
 		return
 	if (currentspeed >= speeds && !reverse)
 		runway_roll++

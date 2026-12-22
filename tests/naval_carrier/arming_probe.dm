@@ -1,7 +1,7 @@
 // Turf-built vessels, phase 6: arming the aircraft. A light machine gun
 // bolts into the light plane's nose and fires along its heading from the
 // control column; bombs are steel casings filled with nitroglycerin, hung
-// one to a wing and dropped from the air onto the ground under the plane,
+// one to a wing and dropped from the air onto the ground ahead of the plane,
 // where they crater a carrier's deck; the carrier's magazine holds two bomb
 // racks, and a blast that reaches a rack sets off the bombs in it.
 /world
@@ -220,10 +220,13 @@ var/process/explosion/naval_explosions
 	var/rolled = naval_roll(A, A.takeoff_roll + 2)
 	naval_check(A.airborne() && rolled == A.takeoff_roll && naval_frames_in(A, 2, 12, 14, 22, 25) && A.aloft_on_surface(), "a deck roll lifts the plane into the sky over the stern")
 	var/turf/centre = A.footprint_centre()
-	var/turf/floor/plating/carrier_deck/under = locate(centre.x, centre.y, 2)
-	naval_check(istype(under) && !under.cratered && under.aircraft_runway(), "the deck under the plane is sound")
+	// The bomb keeps some of her speed: stopped, it falls straight down.
+	A.currentspeed = 0
+	var/turf/floor/plating/carrier_deck/under = A.bomb_impact()
+	naval_check(istype(under) && under == locate(centre.x, centre.y, 2) && !under.cratered && under.aircraft_runway(), "the deck under the plane is sound")
 	refusal = A.drop_bomb(pilot)
-	naval_check(isnull(refusal) && A.bombs().len == 1 && QDELETED(B1), "the first bomb falls away and bursts")
+	naval_check(isnull(refusal) && A.bombs().len == 1 && !B1.loc && !QDELETED(B1) && (locate(/obj/effect/falling_bomb) in under), "the first bomb falls away")
+	naval_check(B1.come_down(under) && QDELETED(B1), "and bursts when it lands")
 	naval_check(under.cratered && !under.aircraft_runway(), "it craters the deck under the plane")
 	var/craters = naval_count_cratered(2)
 	naval_check(craters >= 1 && craters <= 45, "the blast craters [craters] deck tiles within four of the hit")
@@ -231,7 +234,7 @@ var/process/explosion/naval_explosions
 	naval_check(A.fire_guns(pilot) == "Too high to strafe: descend to low flight first.", "the gun cannot be aimed from cruise height")
 	A.set_flight_state(AIRCRAFT_LOW)
 	refusal = A.drop_bomb(pilot)
-	naval_check(isnull(refusal) && A.bombs().len == 0 && A.drop_bomb(pilot) == "There are no bombs under the wings.", "the second bomb goes too and the racks are empty")
+	naval_check(isnull(refusal) && A.bombs().len == 0 && A.drop_bomb(pilot) == "There are no bombs aboard.", "the second bomb goes too and the racks are empty")
 
 	// The magazine cooks off.
 	var/obj/item/weapon/aircraft_bomb/filled/stored = new(rack.storage)

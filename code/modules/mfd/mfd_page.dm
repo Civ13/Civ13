@@ -727,6 +727,7 @@ button.dis u,button.dis:hover u{color:#35626c}
 .tg.sm{height:24px;margin-bottom:3px}
 .pad.fk button{height:38px}
 .pad.four button{width:calc(25% - 4px);text-align:center}
+#wp_modes button{height:28px;padding-top:0;padding-bottom:0;line-height:26px}
 #f_warns .w{white-space:normal;line-height:15px}
 #i_edge .v{display:block;font-size:12px;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-top:1px}
 .vc{flex:1 1 0;min-width:0;margin-left:8px}
@@ -1554,6 +1555,19 @@ button{box-sizing:border-box;padding-top:calc((28px - 1cap)/2);padding-bottom:ca
 <div class='sec secf' style='flex:1 1 0;min-height:0;margin-bottom:6px'><h2>AIRCRAFT NEAR <span>tiles</span></h2><div class='in' id='tf_list' style='flex:1 1 0;min-height:0'></div></div>
 <div class='sec' style='margin-bottom:0'><h2>TOWER <span id='tf_who'></span></h2><div class='in' style='padding-bottom:1px'><div id='tf_call'></div><div class='pad four' id='tf_ctl'></div><div id='tf_note'></div></div></div>
 </div></div></div>
+<div class='pg' id='p_aircraft_WEAPONS'><div style='display:flex;height:100%'>
+<div class='col' id='wp_left' style='flex:1 1 0;min-width:0'>
+<div class='sec fill secf' style='margin-bottom:0'><h2>RACKS <span>places taken</span></h2><div class='in lst' id='wp_racks'></div></div>
+</div>
+<div class='col' id='wp_mid' style='flex:1 1 0;min-width:0'>
+<div class='sec'><h2>DROP <span id='wp_next'></span></h2><div class='in' style='padding-bottom:1px'><div id='wp_kinds'></div></div></div>
+<div class='sec'><h2>ONE PRESS DROPS</h2><div class='in' style='padding-bottom:1px'><div class='pad four' id='wp_modes'></div></div></div>
+<div class='sec fill' style='margin-bottom:0'><h2>NEXT BOMB <span id='wp_sight'></span></h2><div class='in'><div class='g' id='wp_aim'></div></div></div>
+</div>
+<div class='col' id='wp_right' style='flex:1 1 0;min-width:0'>
+<div class='sec'><h2>LEFT TO FIRE</h2><div class='in' style='padding-bottom:1px'><div class='g' id='wp_left_g'></div></div></div>
+<div class='sec fill' style='margin-bottom:0'><h2>CONTROLS <span id='wp_who'></span></h2><div class='in'><div class='pad fk' id='wp_ctl'></div><div id='wp_note'></div></div></div>
+</div></div></div>
 <div class='pg' id='p_vehicle_DRIVE'><div style='display:flex;height:100%'>
 <div class='col vc first'>
 <div class='sec secf' style='flex:1 1 0;min-height:0'><h2>SPEED <span id='vd_on'></span></h2><div class='cvbox' id='vd_dialbox'><canvas id='vd_dial' width='10' height='10'></canvas></div></div>
@@ -1841,6 +1855,7 @@ else if(key=='aircraft/FLIGHT')t='The tape reads her height against the ground u
 else if(key=='aircraft/ILS')t='The needles show where the beam and the glide path lie from her: fly toward them. Each dot is a tile off the centreline or a level off the path.';
 else if(key=='aircraft/AUTO')t=d.pick&&d.pick.summary?d.pick.summary:'The land from above, north up: her, the runways with the way each is landed on, and the edge or runway the plan flies for. Pick a runway to reckon the trip, then set the plan.';
 else if(key=='aircraft/TRAFFIC')t='North up. Diamonds answer her transponder and show levels above or below her; rings are seen only by ground radar. The warning starts inside the dashed square.';
+else if(key=='aircraft/WEAPONS')t=d.sight?'The red ring on the ground is where the next bomb lands. Click the ground with the control column to mark a target for a guided bomb.':'Bombs land ahead of her, further the higher and faster she flies. A bombsight shows where. Click the ground with the control column to mark a target for a guided bomb.';
 else if(key=='vehicle/DRIVE')t='Speed against the top gear\'s, the gear that is in, and the fuel in litres with how far it takes the vehicle in top gear. A tile is a metre.';
 else if(key=='vehicle/HULL')t='The vehicle from above, nose up. Each side shows its worst plate and each wheel or track is drawn where it runs: green is good, amber worn, red critical, a dashed outline gone.';
 else if(key=='vehicle/GUN')t=!d.turret?'This seat has no turret to report on.':'The hull is drawn nose up and the gun lies where it bears from the nose; N on the rim is north. The range is in tiles, a metre each.';
@@ -3054,6 +3069,39 @@ h=key('tfk_wilco','WILCO','','tfAnswer(\'wilco\')',on&&!!d.call)+key('tfk_unable
 h+=key('tfk_again','SAY AGAIN','','tfAnswer(\'again\')',on&&!!d.call)+key('tfk_land','REQ LAND','','tfAnswer(\'land\')',on);
 $('tf_ctl').innerHTML=h;$('tf_who').innerHTML=p?'PILOT':'WATCHING';$('tf_note').innerHTML=watching(d);
 }
+// ---- WEAPONS
+function wp(order,v){if(R.kind=='aircraft'&&R.page=='WEAPONS'&&R.d&&R.d.pilot)go(order,v);}
+function wpDrop(v){wp('weapon',v);}
+function wpKind(i){var ks=(R.d&&R.d.kinds)||[];if(i<0)wp('bomb_kind','any');else if(i<ks.length)wp('bomb_kind',ks[i].key);}
+function wpMode(v){wp('bomb_mode',v);}
+function weapons(d){
+var i,j,h='',p=!!d.pilot,air=!!d.airborne,rs=d.racks||[],ks=d.kinds||[],any=!d.choice;
+for(i=0;i<rs.length;i++){var r=rs[i],hs=r.held||[],t='';for(j=0;j<hs.length;j++)t+=(j?', ':'')+(hs[j][1]>1?hs[j][1]+' x ':'')+esc(hs[j][0]);
+h+='<div class="tg sm ro" title="'+t+'"><span class="tk">'+esc(r.side)+'</span><span class="tn"'+(t?'':' style="color:'+C.dim+'"')+'>'+(t||'Empty')+'</span><span class="ta">'+num(r.used)+'<small>/'+num(r.room)+'</small></span></div>';}
+$('wp_racks').innerHTML=h||'<div class="dim" style="padding:4px 2px">She has no racks.</div>';
+h='';
+for(i=-1;i<ks.length;i++){var on=i<0?any:ks[i].key==d.choice;if(i<0&&ks.length<2)continue;
+h+='<div class="tg sm'+(on?' on':'')+(p?'':' ro')+'"'+(p?' onclick="wpKind('+i+')"':'')+'><span class="tn">'+(i<0?'Whatever hangs first':esc(ks[i].name))+'</span>'+(i<0?'':'<span class="ta">'+num(ks[i].count)+'</span>')+'</div>';}
+$('wp_kinds').innerHTML=h||'<div class="dim" style="padding:2px 2px 6px">No bombs aboard.</div>';
+$('wp_next').innerHTML=d.train>0?num(d.train)+' TO GO':'';
+var ms=[['single','ONE'],['pair','TWO'],['train','TRAIN'],['salvo','ALL']];h='';
+for(i=0;i<ms.length;i++)h+=key('wpm_'+ms[i][0],ms[i][1],'','wpMode(\''+ms[i][0]+'\')',p,d.mode==ms[i][0]?'on':'');
+$('wp_modes').innerHTML=h;
+$('wp_sight').innerHTML=d.sight?'BOMBSIGHT':'BY EYE';
+var none='<small>- -</small>',f=d.fall!==undefined&&d.fall!==null;
+h=cell('AHEAD',f?num(d.ahead)+' <small>tiles</small>':none,'','odd')+cell('FALL',f?num(d.fall,1)+' <small>s</small>':none,'','even');
+h+=cell('SCATTER',f?(Number(d.scatter)>0?'+/- '+num(d.scatter):'NONE'):none,f&&Number(d.scatter)>1?'amb':'','odd');
+var m=d.mark,far=m&&m[2]!==null&&m[2]!==undefined;
+h+=cell('MARK',m?(far?num(m[2])+' <small>off</small>':'SET'):none,far?(m[2]<=m[3]?'ok':'amb'):'','even');
+$('wp_aim').innerHTML=h;
+h=cell('GUN',d.guns===null||d.guns===undefined?none:num(d.guns)+' <small>rounds</small>',d.guns===0?'bad':'','odd')+cell('ROCKETS',d.rockets?num(d.rockets):none,'','even');
+h+=cell('MISSILES',d.missiles?num(d.missiles):none,'','odd')+cell('FLARES',d.flares===null||d.flares===undefined?none:num(d.flares),d.flares===0?'bad':'','even');
+$('wp_left_g').innerHTML=h;
+h=key('wpk_bomb',d.train>0?'STOP THE TRAIN':'DROP BOMBS','','wpDrop(\'bomb\')',p&&air&&ks.length>0,'wide'+(d.train>0?' on':''));
+h+=key('wpk_guns','FIRE GUN','','wpDrop(\'guns\')',p&&d.guns>0&&!d.high)+key('wpk_rockets','ROCKETS','','wpDrop(\'rockets\')',p&&air&&d.rockets>0&&!d.high);
+h+=key('wpk_flares','FLARES','','wpDrop(\'flares\')',p&&air&&d.flares>0)+key('wpk_unmark','CLEAR MARK','','wpDrop(\'unmark\')',p&&!!m);
+$('wp_ctl').innerHTML=h;$('wp_who').innerHTML=p?'PILOT':'WATCHING';$('wp_note').innerHTML=watching(d);
+}
 function tfPlot(d,cs){
 var box=$('tf_plotbox'),cv=$('tf_plot'),g=canvasIn(box,cv);if(!g)return;
 var W=cv.width,H=cv.height,cx=Math.round(W/2),cy=Math.round(H/2),rg=Math.max(1,Number(d.range)||40),S=(Math.min(W,H)/2-20)/rg,i,r,taken=[];
@@ -3816,7 +3864,7 @@ put('vs_ln',ln?String(ln):'');
 vList('vs_loose',vItems(ls)||'<div class="vsn">Nothing lies loose.</div>');
 }
 
-var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'aircraft/TRAFFIC':traffic,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'vehicle/STORES':vStores,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building,'building/SERVICES':building,'building/WATER':building,'building/EXITS':building,'building/SHEET':building,'room/ROOM':room,'travel/TRAVEL':travel,'work/WORK':work,'spacecraft/DOCK':dock,'evidence/PEOPLE':evPeople,'evidence/THINGS':evThings,'evidence/RECORDS':evRecords,'evidence/CASE':evCase,'grid/GRID':gridPage,'hull/SONAR':snSonar,'reactor/REACTOR':rpReactor};
+var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'aircraft/TRAFFIC':traffic,'aircraft/WEAPONS':weapons,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'vehicle/STORES':vStores,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building,'building/SERVICES':building,'building/WATER':building,'building/EXITS':building,'building/SHEET':building,'room/ROOM':room,'travel/TRAVEL':travel,'work/WORK':work,'spacecraft/DOCK':dock,'evidence/PEOPLE':evPeople,'evidence/THINGS':evThings,'evidence/RECORDS':evRecords,'evidence/CASE':evCase,'grid/GRID':gridPage,'hull/SONAR':snSonar,'reactor/REACTOR':rpReactor};
 
 // ---- a character's own pages (personal_mfd.dm): HEALTH, NEEDS, GEAR, CONDITIONS
 // A panel is rewritten only when what it shows changes: the readings come

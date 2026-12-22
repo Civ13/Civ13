@@ -4083,6 +4083,12 @@ RECIPE: /material/steel/,missile launcher,/obj/structure/sam_site,30,450,1,1,wea
 RECIPE: /material/steel/,aircraft rocket pod,/obj/item/aircraft_rocket_pod/empty,8,250,0,1,weapons,0,0,0,8,null
 RECIPE: /material/steel/,flare dispenser,/obj/item/flare_dispenser,4,150,0,1,production,0,0,0,8,null
 RECIPE: /material/steel/,ejection seat,/obj/item/ejection_seat,12,300,0,1,production,0,0,0,8,null
+RECIPE: /material/steel/,light bomb casing,/obj/item/weapon/aircraft_bomb/light,4,100,0,1,weapons,0,0,0,8,null
+RECIPE: /material/steel/,heavy bomb casing,/obj/item/weapon/aircraft_bomb/heavy,20,300,0,1,weapons,0,0,0,8,null
+RECIPE: /material/steel/,incendiary bomb casing,/obj/item/weapon/aircraft_bomb/fire,6,150,0,1,weapons,0,0,0,8,null
+RECIPE: /material/steel/,cluster bomb casing,/obj/item/weapon/aircraft_bomb/cluster,10,250,0,1,weapons,0,0,0,8,null
+RECIPE: /material/steel/,bomb bay kit,/obj/item/aircraft_bomb_bay,16,300,0,1,vehicle parts,0,0,0,8,null
+RECIPE: /material/steel/,bombsight,/obj/item/aircraft_bombsight,3,200,0,1,production,0,0,0,8,null
 RECIPE: /material/steel/,magnetic sweep reel,/obj/structure/mine_sweep/magnetic,10,240,1,1,vehicle parts,0,0,0,8,null
 RECIPE: /material/steel/,Oropesa sweep,/obj/structure/mine_sweep/oropesa,8,200,1,1,vehicle parts,0,0,0,8,null
 RECIPE: /material/steel/,torpedo tube,/obj/structure/torpedo_tube,25,300,1,1,weapons,0,0,0,8,null

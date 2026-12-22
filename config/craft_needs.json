@@ -1465,5 +1465,25 @@
       "/obj/item/stack/material/glass": 2,
       "/obj/item/stack/material/copper": 1
     }
+  },
+  "/obj/item/aircraft_bomb_bay": {
+    "tools": [
+      "wrench"
+    ],
+    "inputs": {
+      "/obj/item/machine_part/gear": 2,
+      "/obj/item/machine_part/shaft": 1
+    },
+    "metal_parts": true
+  },
+  "/obj/item/aircraft_bombsight": {
+    "tools": [
+      "screwdriver"
+    ],
+    "inputs": {
+      "/obj/item/stack/material/glass": 2,
+      "/obj/item/machine_part/gear": 1
+    },
+    "metal_parts": true
   }
 }
