@@ -132,6 +132,9 @@ That is the Team Escape. With five or more players on, the vote at the start (`r
 also offers Scattered: up to 24 people join in the first 5 minutes, each on an open tile far
 from everyone else, and whoever reaches the open exit gets out at once. It ends when nobody
 is left inside alive or at the deadline, and is lost only if nobody got out.
+Someone who died in it is offered a creature nobody plays (`playable_creatures.dm`): it keeps
+the pace, strikes and senses of the server's own, and people it could not notice are hidden
+from its player.
 
 The 1990 policy is enforced, not just labelled: the round only becomes READY if
 every object on the map is on its prop allowlist, the kit is issued only from its

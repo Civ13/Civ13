@@ -26,11 +26,11 @@ every open tile is checked for unseen edges, and the map's creature is tried out
 to a noise, the attendant passes someone in the dark and hunts someone in the light, the guest holds
 still while it is looked at and comes when they turn away, and each strikes. Then it plays a
 Scattered round on each: the vote offers it, eight people start apart, one dies, three creatures
-come, and the others get out one by one:
+come, the dead player takes one of them over and keeps its rules, and the others get out one by one:
 
 ```sh
 python3 tests/liminal_mode/round_probe.py --byond-bin <pinned BYOND bin directory> --output <new directory>
 ```
 
  Client-side light, audio,
-attacks and group play are unverified.
+attacks, playing a creature with a real client and group play are unverified.

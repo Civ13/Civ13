@@ -7,6 +7,12 @@ var/global/datum/liminal_round_probe/liminal_round_probe = new
 /mob/living/human/liminal_round_actor/ssd_check()
 	return FALSE
 
+// Nobody can connect here, so the probe says which creature has a player.
+/mob/living/simple_animal/hostile/var/tmp/probe_held = FALSE
+
+/mob/living/simple_animal/hostile/player_held()
+	return probe_held
+
 /datum/liminal_round_probe
 	var/list/checks = list()
 	var/phase = "startup"
@@ -145,6 +151,7 @@ var/global/datum/liminal_round_probe/liminal_round_probe = new
 	victim.death()
 	require(R.threats_wanted(M.survey()[1]) == 3, "[R.threats_wanted(M.survey()[1])] creatures wanted for eight people and one death")
 	wait_for("threats_out", 1800, "[R.threats] creatures came")
+	pass("played", check_played(M, victim, people[2]))
 	var/count = 0
 	for (var/mob/living/simple_animal/L in mob_list)
 		if (istype(L, M.threat_type) && L.stat != DEAD)
@@ -184,6 +191,100 @@ var/global/datum/liminal_round_probe/liminal_round_probe = new
 	wait_for("round_over", 600, "the round did not end ([R.state])")
 	require(R.state == "ESCAPED" && R.left.len == 7, "ended [R.state] with [R.left.len] out")
 	pass("all_out", R.left.len)
+
+/// The dead player comes back as a creature, which then keeps the rules of the server's own. Returns what it is.
+/datum/liminal_round_probe/proc/check_played(obj/map_metadata/liminal_facility/M, mob/living/human/victim, mob/living/human/H)
+	phase = "played"
+	victim.lastKnownCkey = "probevictim"
+	M.offer_creatures()
+	require(M.liminal.fallen.len == 1 && M.liminal.fallen[1] == "probevictim", "fallen: [jointext(M.liminal.fallen, ", ")]")
+	var/mob/observer/ghost/stranger = new(null) // from a body it needs a client
+	stranger.ckey = "probestranger"
+	require(!M.become_creature(stranger) && !QDELETED(stranger), "somebody who did not die here became a creature")
+	qdel(stranger)
+	var/mob/observer/ghost/G = new(null)
+	G.ckey = "probevictim"
+	var/mob/living/simple_animal/hostile/L = M.become_creature(G)
+	require(istype(L, M.threat_type) && L.ckey == "probevictim" && QDELETED(G), "the dead player got [L]")
+	require(M.free_creature() != L, "a creature with a player is offered again")
+	L.probe_held = TRUE
+	L.player_took_over()
+	require(abs(L.movement_delay() + L.get_run_delay() + (1 / world.tick_lag) * 1.3 - 1.3 - L.move_to_delay) < 0.01, "its player steps every [L.get_run_delay()]")
+
+	// It stays where its player leaves it.
+	var/turf/spot = get_turf(L)
+	L.hear_noise_for_probe()
+	sleep(60)
+	require(get_turf(L) == spot, "it walked off with a player in it")
+
+	// Its player sees nobody it could not notice.
+	var/D = face_off(L, H, FALSE)
+	require(D, "no dark tile in a clear line")
+	var/sees_in_dark = istype(L, /mob/living/simple_animal/hostile/prowler/guest)
+	var/list/veils = L.creature_veils(list())
+	require(veiled(veils, H) == !sees_in_dark, "someone in the dark [D] of it is [veiled(veils, H) ? "hidden" : "shown"]")
+	require(L.creature_veils(veils).len == veils.len, "it hides people twice")
+	var/turf/beside = get_step(L, D)
+	H.forceMove(beside)
+	veils = L.creature_veils(veils)
+	require(!veiled(veils, H), "someone beside it is hidden")
+
+	// One strike for each click, at the pace of the server's own.
+	H.status_flags &= ~GODMODE
+	H.set_dir(D)
+	sleep(5)
+	if (istype(L, /mob/living/simple_animal/hostile/prowler/guest))
+		H.set_dir(turn(D, 180))
+		var/unharmed = H.getBruteLoss()
+		L.ClickOn(H, "left=1")
+		require(H.getBruteLoss() == unharmed, "it struck while it was looked at")
+		require(!L.Move(get_step(L, turn(D, 180)), turn(D, 180)) && get_turf(L) != beside, "it moved while it was looked at")
+		H.set_dir(D)
+		sleep(15)
+	var/before = H.getBruteLoss()
+	L.ClickOn(H, "left=1")
+	var/harm = H.getBruteLoss() - before
+	require(harm > 0, "a click did no harm")
+	before = H.getBruteLoss()
+	sleep(5)
+	L.ClickOn(H, "left=1")
+	require(H.getBruteLoss() <= before, "it struck twice within a second")
+	sleep(L.melee_attack_cooldown())
+	before = H.getBruteLoss()
+	L.ClickOn(H, "left=1")
+	require(H.getBruteLoss() > before, "it never struck again")
+	H.rejuvenate()
+	H.status_flags |= GODMODE
+
+	// Without its player the server runs it again.
+	L.probe_held = FALSE
+	H.forceMove(pick(M.facility_tiles()))
+	spot = get_turf(L)
+	var/until = world.time + 200
+	while (get_turf(L) == spot && world.time < until)
+		L.hear_noise_for_probe()
+		sleep(5)
+	require(get_turf(L) != spot, "it stood still after its player left")
+	return "[L.name], [harm] harm a click"
+
+/// Returns TRUE when one of the images in veils hides H.
+/datum/liminal_round_probe/proc/veiled(list/veils, mob/living/human/H)
+	for (var/image/I in veils)
+		if (I.loc == H)
+			return TRUE
+	return FALSE
+
+/// Makes a noise a few steps away, for a creature that hunts by sound.
+/mob/living/simple_animal/hostile/proc/hear_noise_for_probe()
+	return
+
+/mob/living/simple_animal/hostile/echofiend/listener/hear_noise_for_probe()
+	if (!investigate_turf)
+		var/obj/map_metadata/liminal_facility/M = map
+		for (var/turf/T in M.facility_tiles())
+			if (get_dist(src, T) == 5)
+				hear_sound(T)
+				return
 
 /datum/liminal_round_probe/proc/surveyor(turf/T, key)
 	var/mob/living/human/liminal_round_actor/H = new(T)
