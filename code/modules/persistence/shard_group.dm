@@ -367,8 +367,8 @@ var/global/datum/shard_group/shard_group = new
 /datum/shard_group/proc/admin_wake_available(list/peer)
 	return enabled && peer && (peer["state"] == "ASLEEP" || peer["state"] == "COLD") && doorman && doorman_answering && copytext(doorman, 1, 11) == "127.0.0.1:" && copytext(peer_address(peer), 1, 11) == "127.0.0.1:"
 
-/datum/shard_group/proc/admin_wake_selection_current(id, generation, list/peer, target)
-	return shard_group == src && enabled && generation == "[generation]" && peers[id] == peer && peer["address"] == target
+/datum/shard_group/proc/admin_wake_selection_current(id, selected_generation, list/peer, target)
+	return shard_group == src && enabled && selected_generation == "[generation]" && peers[id] == peer && peer["address"] == target
 
 // An awake port is not a verified peer. Only promote it with the same
 // identity-checked report the normal poll uses.

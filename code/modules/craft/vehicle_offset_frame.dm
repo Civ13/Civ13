@@ -337,6 +337,7 @@
 // Its tile step under the offset is drawn by the offset, not glided.
 /obj/structure/vehicleparts/axis/glide_step(list/moved)
 	if (offset_committing)
+		free_view_carried_things(moved) // free_view/carried.dm
 		glide_give_back(glide_was, null)
 		return
 	return ..()

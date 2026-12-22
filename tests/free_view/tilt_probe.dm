@@ -380,7 +380,19 @@ var/tilt_runtime_error = FALSE
 	ship.swing_tiles = list()
 	for (var/obj/O in aboard)
 		O.loc = get_step(O, NORTH)
+	ship.looks = 1
+	ship.look_light()
+	for (var/turf/T in range(2, ahead))
+		ship.lights[T] = "#202020" // dark where she goes
 	ship.carried(list(stern, bow, null), list(bow, ahead, null))
+	ship.look_light()
+	var/dark = 0
+	var/coloured = 0
+	for (var/list/piece in kept[2])
+		if (piece[7] && piece[8])
+			coloured++
+			dark += piece[9] == "#202020"
+	tilt_check(coloured && dark == coloured, "her cabin takes the light of where she has come to ([dark] of [coloured])")
 	tilt_check(ship.raised[ahead] == kept && ship.raised[bow] && !ship.raised[stern] && !ship.scanned[stern] && ship.sites[ahead], "when she moves on, her cabin is kept with its new tiles")
 	tilt_check(!isnull(ship.reader.building_level(ahead)) && ship.reader.buildings[ahead] == ship.reader.buildings[bow] && isnull(ship.reader.building_level(stern)), "and is still one building")
 	var/lit = 0
