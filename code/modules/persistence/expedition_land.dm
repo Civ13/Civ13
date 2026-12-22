@@ -30,6 +30,11 @@ var/global/list/expedition_land_info = null
 	if(fexists(EXPEDITION_HEIGHT_FILE))
 		terrain_height_file = EXPEDITION_HEIGHT_FILE
 
+// A land whose generator placed every tree, bush and rock is not scattered again.
+/obj/map_metadata/nomads/expedition/seeds_plants()
+	var/list/info = expedition_land()
+	return !(info && info["planted"])
+
 // The land this slot holds, as the host described it, or null for a free slot.
 /proc/expedition_land()
 	if(!isnull(expedition_land_info))

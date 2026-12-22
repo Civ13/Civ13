@@ -161,7 +161,7 @@
 		for (var/obj/O in T.parts)
 			if ((O in T.cargo) || (O in T.structures) || (O in T.turrets) || (O in T.turret_seats)) continue
 			for (var/obj/child in O.contents)
-				if (!istype(child, /atom/movable/lighting_overlay)) objects |= child
+				if (!istype(child, /atom/movable/lighting_overlay) && !(child in T.fitted)) objects |= child
 		// A mast's sail lies rolled inside it.
 		for (var/obj/structure/vehicleparts/movement/sail/S in objects.Copy())
 			if (S.sails && S.sails.loc == S) objects |= S.sails
@@ -249,6 +249,9 @@
 		// Optional: turrets with their guns and crew seats.
 		if (length(T.turret_record))
 			record["turrets"] = T.turret_record
+		// Optional: what an aircraft carries inside her sections.
+		if (length(T.fitted_record))
+			record["fitted"] = T.fitted_record
 		if (!isnull(wiring))
 			record["schema"] = 2
 			record["wiring"] = wiring
@@ -295,9 +298,9 @@
 		var/list/nodes = record["nodes"]
 		var/air_root = islist(nodes) && nodes.len && islist(nodes[1]) && istext(nodes[1]["type"]) && ispath(text2path(nodes[1]["type"]), /obj/structure/vehicleparts/axis/aircraft)
 		var/ship_root = islist(nodes) && nodes.len && islist(nodes[1]) && istext(nodes[1]["type"]) && extraction_vehicle_ship_path(text2path(nodes[1]["type"]))
-		// A frame ship is as big as the larger aircraft.
+		// The largest aircraft is nine sections each way (aircraft_large.dm).
 		var/big = air_root || ship_root
-		var/reach = big ? 6 : 3
+		var/reach = big ? 8 : 3
 		if (!nodes.len || nodes.len > (big ? 256 : 128) || !islist(nodes[1]) || !istext(nodes[1]["type"]) || nodes[1]["id"] != record["id"] || !extraction_vehicle_axis_path(text2path(nodes[1]["type"]))) return FALSE
 		var/wired = record["schema"] == 2
 		if (!wired && ("wiring" in record)) return FALSE
@@ -342,7 +345,7 @@
 			for (var/key in ref_lists(path))
 				var/list/seen = list()
 				// A ship has no wheels, and may have no masts.
-				if (!islist(L[key]) || (!L[key].len && !(ship_root && key != "components")) || L[key].len > (big ? 64 : 16)) return FALSE
+				if (!islist(L[key]) || (!L[key].len && !(ship_root && key != "components")) || L[key].len > (big ? 96 : 16)) return FALSE
 				for (var/ref in L[key])
 					if (!valid_index(ref, nodes.len) || !ref || seen["[ref]"] || !ref_type(key, text2path(nodes[ref]["type"]))) return FALSE
 					seen["[ref]"] = TRUE
@@ -438,8 +441,23 @@
 		if (!isnull(record["cargo"]))
 			var/datum/extraction_vehicle_cargo/C = new
 			if (!C.valid(record["cargo"], nodes)) return FALSE
+		if (!isnull(record["fitted"]) && (!air_root || !valid_fitted(record["fitted"], nodes))) return FALSE
 		if (!isnull(record["structures"]) && !valid_structures(record["structures"], nodes, reach)) return FALSE
 		if (!isnull(record["turrets"]) && !extraction_turrets_valid(record["turrets"], nodes, reach)) return FALSE
+		return TRUE
+	// Each store or kit is an item record inside one of the aircraft's sections.
+	proc/valid_fitted(list/S, list/nodes)
+		if (!islist(S) || !S.len || S.len > 48) return FALSE
+		for (var/list/E in S)
+			if (!islist(E) || E.len != 3 || !isnum(E["dx"]) || !isnum(E["dy"]) || !sea_crossing_cargo_valid(E["entry"])) return FALSE
+			var/list/G = region_travel_generic_record(E["entry"][2], TRUE)
+			if (!islist(G) || !ispath(text2path(G["t"]), /obj/item)) return FALSE
+			var/on_frame = FALSE
+			for (var/list/N in nodes)
+				if (!N["parent"] && N["dx"] == E["dx"] && N["dy"] == E["dy"] && extraction_vehicle_frame_path(text2path(N["type"])))
+					on_frame = TRUE
+					break
+			if (!on_frame) return FALSE
 		return TRUE
 	// Each crate, closet, fitting or loose thing stands on a root part tile of the vehicle
 	// and is a well formed generic travel record of a type that may ride one.
@@ -543,6 +561,16 @@
 		A.check_matrix()
 		if (record["schema"] == 2) restore_wiring(created, record["wiring"])
 		for (var/obj/O in created) O.update_icon()
+		for (var/list/E in record["fitted"])
+			var/turf/at = locate(destination.x + E["dx"], destination.y + E["dy"], destination.z)
+			var/atom/movable/store = sea_crossing_cargo_build(E["entry"], at)
+			if (!store)
+				for (var/obj/O in created) qdel(O)
+				return null
+			for (var/obj/structure/vehicleparts/frame/car/aircraft/F in created)
+				if (F.loc == at)
+					store.forceMove(F)
+					break
 		var/datum/extraction_equipment_codec/cargo_codec = new
 		var/list/cargo_created = list()
 		for (var/list/E in record["cargo"])
