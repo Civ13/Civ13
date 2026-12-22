@@ -364,7 +364,7 @@
 					subtile_actor.human_subtile_offset_owned = TRUE
 		else
 			var/mob/living/simple_animal/wide = src
-			if (istype(wide) && !isnull(wide.wide_bound_left) && args.len < 3)
+			if (istype(wide) && !isnull(wide.wide_bound_left) && (args.len < 3 || isnull(args[3])))
 				// Keeps the offset its bounds need (wide_bodies.dm).
 				wide.wide_body_stand()
 				. = ..(newloc, direct, step_x, step_y)
