@@ -94,6 +94,7 @@
 	var/list/planes = list() // the plane masters turned
 	var/turf/centre = null
 	var/list/others = list() // thing = TRUE where another system draws its own picture in place of it for this player, or hides it from them
+	var/list/roofs = list() // roof picture = this player's copy of it, turned to lie as the roof does
 	var/list/texts = list() // speech and alerts over things = TRUE, kept upright
 	var/depth_bearing = 0 // The bearing the order of standing things was last worked out for,
 	var/depth_zero = 0 // and the depth of the view's middle then, which the order is counted from.
@@ -326,7 +327,61 @@
 			gone += shown[A][FREE_PIC_IMAGE]
 		owner.images -= gone
 	shown = list()
+	roofs_update(list())
 	clear_raised()
+
+/// Returns a copy of roof picture R cut to its one direction, which can be turned.
+/datum/free_view/proc/roof_copy(image/R)
+	var/image/I = new
+	// A tilted view raises the roof itself (tilt.dm): this one only takes the flat picture's place.
+	if (owner.view_squash != 1)
+		return I
+	I.appearance = R.appearance
+	I.icon = turned_ground_cut(R.icon, R.icon_state, SOUTH)
+	I.icon_state = ""
+	return I
+
+/// Shows the player their turned copies of the roof pictures in near, in place of the roofs' own, and gives back the rest. Without near, only takes off the copies of roofs no longer to be seen.
+/datum/free_view/proc/roofs_update(list/near = null)
+	if (!owner || (!length(near) && !roofs.len))
+		return
+	var/list/hidden = null
+	var/list/lifted = null
+	if (ishuman(owner.mob))
+		var/mob/living/human/H = owner.mob
+		hidden = H.roofs_hidden
+		lifted = H.rock_roofs_lifted
+	var/list/had = list()
+	for (var/image/R in (near ? near & owner.images : null))
+		had[R] = TRUE
+	var/list/own = list() // roof pictures the copies stand in for
+	var/list/back = list()
+	var/list/gone = list()
+	var/list/fresh = list()
+	for (var/image/R in (near || roofs))
+		if ((hidden && hidden[R]) || (lifted && lifted[R]) || !(roofs[R] || had[R]))
+			continue
+		var/list/copy = roofs[R]
+		if (!copy || copy[2] != R.appearance)
+			if (copy)
+				gone += copy[1]
+			var/image/I = roof_copy(R)
+			I.loc = R.loc
+			var/matrix/T = matrix()
+			T.Turn(-quarter)
+			I.transform = T
+			fresh += I
+			copy = list(I, R.appearance)
+		own[R] = copy
+	for (var/image/R in roofs)
+		if (own[R])
+			continue
+		gone += roofs[R][1]
+		if (!QDELETED(R.loc) && !(hidden && hidden[R]) && !(lifted && lifted[R]))
+			back += R
+	owner.images -= gone + own
+	owner.images += fresh + back
+	roofs = own
 
 /// Brings the pictures in line with what is around the player: new things, changed ones and those left behind. Runs while the view is turned.
 /datum/free_view/proc/look_over(crossing = FALSE)
@@ -376,20 +431,35 @@
 	var/list/tiles = tiles_round(reach)
 	if (tilted)
 		look_light()
-	for (var/turf/at as anything in tiles)
-		var/list/here = quarter ? at.contents + at : at.contents
+	var/list/roofs_near = list()
+	var/list/areas = list()
+	var/list/solid = list()
+	var/seen = tilted ? sides_seen() : 0
+	if (leaning)
+		for (var/turf/T2 as anything in tiles)
+			areas[T2.loc] = TRUE // for the rain and snow they draw
+	for (var/turf/at as anything in tiles + list(null))
+		var/list/here = !at ? areas : quarter ? at.contents + at : at.contents
+		if (at && (quarter || tilted))
+			for (var/obj/roof/R in at)
+				if (R.roof_overlay)
+					roofs_near += R.roof_overlay
 		for (var/atom/A as anything in here)
 			// What is out of sight or never drawn is most of what is here: passed over before the closer look.
-			if (hidden[A] || never[A.type] || others[A] || kept[A])
+			if (hidden[A] || never[A.type] || others[A] || kept[A] || solid[A])
 				continue
 			var/way = way_drawn(A, leaning)
 			if (!way)
+				continue
+			var/shape = tilted ? tilt_solid(A) : 0
+			if (shape)
+				solid_look(A, shape, seen, solid, angles, each, sets, fresh, gone, reorder)
 				continue
 			var/stands = way == FREE_VIEW_STANDS
 			var/list/had = shown[A]
 			if (had && had[FREE_PIC_LOOK] == A.appearance && had[FREE_PIC_DIR] == A.dir)
 				kept[A] = had
-				if (stands && (reorder || tilted))
+				if (at && stands && (reorder || tilted))
 					var/image/I = had[FREE_PIC_IMAGE]
 					if (reorder)
 						I.layer = tilted ? tilt_layer(A, storey_of(A), TILT_THINGS) : depth_layer(A)
@@ -409,11 +479,17 @@
 	for (var/atom/A as anything in shown)
 		if (!kept[A])
 			gone += shown[A][FREE_PIC_IMAGE]
+	for (var/atom/A as anything in solids)
+		if (!solid[A])
+			for (var/list/piece in solids[A][3])
+				gone += piece[1]
+	solids = solid
 	if (gone.len)
 		owner.images -= gone
 	if (fresh.len)
 		owner.images += fresh
 	shown = kept
+	roofs_update(roofs_near)
 	// Walls and roofs change little: they are gone over again when the player moves or turns, and otherwise every third look.
 	if (tilted && (crossing || reorder || centre != raised_from || !(looks % 3)))
 		raised_from = centre
@@ -459,7 +535,7 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 
 /// Returns the layer of a standing picture of A: its own, and among things on the same layer the nearer over the farther.
 /datum/free_view/proc/depth_layer(atom/A)
-	return isitem(A) ? A.layer : A.layer + FREE_VIEW_DEPTH * depth_of(A)
+	return isitem(A) || isarea(A) ? A.layer : A.layer + FREE_VIEW_DEPTH * depth_of(A)
 
 /// Returns thing = TRUE for everything another system draws its own picture in place of for this player, or hides from them.
 /datum/free_view/proc/other_pictures()
@@ -491,6 +567,13 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 	var/list/size = getviewsize(owner.shown_view())
 	var/list/seen = list()
 	for (var/atom/A as anything in range(round(sqrt(size[1] * size[1] + size[2] * size[2]) / 2) + 1, at))
+		if (istype(A, /obj/roof))
+			var/obj/roof/R = A
+			if (R.roof_overlay && !seen[R.roof_overlay.appearance])
+				seen[R.roof_overlay.appearance] = TRUE
+				var/image/copy = roof_copy(R.roof_overlay)
+				. += copy.appearance
+			continue
 		if (!A.icon || seen[A.appearance] || seen.len >= FREE_VIEW_AHEAD)
 			continue
 		if (istype(A, /turf/floor) && A.overlays.len)
@@ -511,6 +594,8 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 	// What this player's sight does not reach stays hidden: a picture would show it again.
 	if (others[A] || (owner.los_presenter && owner.los_presenter.images[A]))
 		return 0
+	if (isarea(A))
+		return leaning && is_wet_weather_icon(A.icon_state) ? FREE_VIEW_STANDS : 0
 	if (isturf(A))
 		// Joined floors are sent turned by turned_ground_update() (naval/sea_view.dm); of the rest, only laid ones show which way they lie.
 		return quarter && free_view_turf_shows(A) ? FREE_VIEW_LIES : 0
@@ -524,11 +609,16 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 		if ((H.loft_under_blanks && H.loft_under_blanks[A]) || (H.loft_wall_blanks && H.loft_wall_blanks[A]))
 			return 0
 	if (!A.view_stands())
-		return quarter ? FREE_VIEW_LIES : 0
+		return quarter || (owner.view_squash != 1 && tilt_solid(A)) ? FREE_VIEW_LIES : 0
 	return leaning || (quarter && !isitem(A)) ? FREE_VIEW_STANDS : 0
 
 /// Takes the picture of A off the player: their sight no longer reaches it, or another picture of it is shown.
 /datum/free_view/proc/hide_thing(atom/A)
+	if (solids[A])
+		if (owner)
+			for (var/list/piece in solids[A][3])
+				owner.images -= piece[1]
+		solids -= A
 	var/list/pic = shown[A]
 	if (!pic)
 		return
@@ -543,7 +633,7 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 	var/list/angles = leg_angles()
 	var/off = off_quarter(bearing_now())
 	var/way = way_drawn(A, off || angles.len > 1 || owner.view_squash != 1)
-	if (!way)
+	if (!way || (owner.view_squash != 1 && tilt_solid(A))) // those come with the next look
 		return
 	var/list/pic = way == FREE_VIEW_STANDS ? standing_picture(A) : lying_picture(A)
 	if (way == FREE_VIEW_STANDS)
@@ -650,7 +740,7 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 			I.pixel_z = mid[2]
 		if (A.overlays.len)
 			I.overlays = standing_overlays(A.overlays)
-	if (owner.view_squash == 1)
+	if (owner.view_squash == 1 || isarea(A))
 		I.layer = depth_layer(A)
 	else
 		I.layer = tilt_layer(A, storey_of(A), TILT_THINGS)

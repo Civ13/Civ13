@@ -24,6 +24,19 @@ class AnimalGaits(unittest.TestCase):
         made = subprocess.run([sys.executable, str(ROOT / 'tests/sprites/create_animal_gaits.py'), '--check'], capture_output=True, text=True)
         self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
 
+    def test_side_views_face_opposite_ways(self):
+        """The bison cow once faced right in both, and walked backwards when heading left."""
+        sys.path.insert(0, str(ROOT / 'tests/sprites'))
+        import create_animal_gaits as gaits
+        backwards = []
+        for sheet, rules in gaits.SHEETS.items():
+            _, _, standing = gaits.read_sheet(ROOT / 'icons/mob' / f'{sheet}.dmi')
+            for name, _, _ in gaits.moving_states(standing, rules):
+                east, west = standing[name][2][gaits.EAST], standing[name][2][gaits.WEST]
+                if gaits.same_view(east, west) and not gaits.same_view(east, {(-x, y): c for (x, y), c in west.items()}):
+                    backwards.append(f'{sheet}: {name}')
+        self.assertEqual(backwards, [])
+
     def test_every_sheet_is_used_and_exists(self):
         named = set(re.findall(r"return 'icons/mob/gaits/(\w+)\.dmi'", GAITS))
         self.assertEqual(named, {path.stem for path in SHEETS.glob('*.dmi')})

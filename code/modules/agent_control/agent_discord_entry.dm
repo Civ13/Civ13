@@ -89,6 +89,7 @@
 	var/list/ban = discord_ban(discord, device)
 	if (ban)
 		return finish(discord_ban_text(ban))
+	discord_character_settle_for(discord) // linked while they played: the character takes its slot
 	if (!discord_entry_needed(owner))
 		return
 	var/list/entry = agent_control.discord_entry(discord, device)

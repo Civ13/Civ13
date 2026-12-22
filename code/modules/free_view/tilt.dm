@@ -11,9 +11,6 @@
 // takes the colour of the light on its own tile, and a wall's side that of the tile it faces (tile_light()).
 
 #define TILT_LAYER 5
-#define TILT_ROW 0.01 // layers from one row of tiles to the next
-#define TILT_LEVEL 0.0015 // from one storey of a tile to the next
-#define TILT_PART 0.0003 // from one part of a storey to the next
 #define TILT_ROWS 60 // most rows from the middle that are kept in order
 #define TILT_STUB 8 // pixels left of a wall that is cut away in front of the player
 #define TILT_FOOT 10 // how far a standing picture is raised, so its feet are on the middle of its tile
@@ -40,6 +37,7 @@
 
 /datum/free_view
 	var/list/raised = list() // turf = list(TILT_REC_...), the walls, upper floors and roofs drawn
+	var/list/solids = list() // thing = list(its look, what else its shape goes by, its pieces), the furniture with a shape (solid.dm)
 	var/list/scanned = list() // turf = when its walls and floors are to be read again
 	var/list/sites = list() // turf = what tile_parts() reads there, where a tile has any walls, upper floors or roof, seen or not
 	var/list/cuts = list() // turf = the storey it is cut away from, as of the last look
@@ -57,7 +55,7 @@
 
 /// Returns how far up the screen A stands off the ground.
 /datum/free_view/proc/lift_of(atom/A)
-	return owner.view_squash == 1 ? 0 : TILT_FOOT + storey_of(A) * TILT_STOREY
+	return owner.view_squash == 1 ? 0 : TILT_FOOT + storey_of(A) * TILT_STOREY + tilt_on_table(A)
 
 /// Returns the layer of a picture of A on this screen.
 /datum/free_view/proc/tilt_layer(atom/A, storey, part)
@@ -65,15 +63,19 @@
 
 /// Takes the raised pieces off the player.
 /datum/free_view/proc/clear_raised()
-	if (!raised.len)
+	if (!raised.len && !solids.len)
 		return
 	if (owner)
 		var/list/gone = list()
+		for (var/atom/A as anything in solids)
+			for (var/list/piece in solids[A][3])
+				gone += piece[1]
 		for (var/turf/T in raised)
 			for (var/list/piece in raised[T][TILT_REC_PIECES])
 				gone += piece[1]
 		owner.images -= gone
 	raised = list()
+	solids = list()
 	scanned = list()
 	sites = list()
 	lights = list()
@@ -139,18 +141,24 @@
 	lights_at = world.time
 	if (changed.len)
 		for (var/turf/T as anything in raised)
-			for (var/list/piece as anything in raised[T][TILT_REC_PIECES])
-				if (!piece[7] || !changed[piece[8]])
-					continue
-				var/light = lights[piece[8]]
-				piece[9] = light
-				var/image/I = piece[1]
-				I.color = tilt_lit(piece[7], light)
+			light_pieces(raised[T][TILT_REC_PIECES], changed)
+		for (var/atom/A as anything in solids)
+			light_pieces(solids[A][3], changed)
 	for (var/mob/M in creatures)
 		var/image/I = creatures[M]
 		var/light = tile_light(get_turf(M))
 		if (I.color != light)
 			I.color = light
+
+/// Puts the light of now on those of these pieces that take it from a tile in changed.
+/datum/free_view/proc/light_pieces(list/pieces, list/changed)
+	for (var/list/piece as anything in pieces)
+		if (!piece[7] || !changed[piece[8]])
+			continue
+		var/light = lights[piece[8]]
+		piece[9] = light
+		var/image/I = piece[1]
+		I.color = tilt_lit(piece[7], light)
 
 /// Returns the matrix of a raised piece on ground turned off by off degrees: side is "top" (flat, up pixels up), or "front", "left" or "right" (that side of the tile, from up to up + tall pixels).
 /proc/tilt_matrix(side, off, squash, up, tall)
@@ -175,7 +183,7 @@
 	if (!M)
 		M = list()
 		for (var/a in angles)
-			M += tilt_matrix(piece[2], a, owner.view_squash, piece[3], piece[4])
+			M += piece.len > 9 ? tilt_face_matrix(piece[10], a, owner.view_squash, piece[3], piece[4]) : tilt_matrix(piece[2], a, owner.view_squash, piece[3], piece[4])
 		sets[key] = M
 	free_view_run(piece[1], M, each)
 
@@ -183,6 +191,9 @@
 	var/list/sets = list()
 	for (var/turf/T in raised)
 		for (var/list/piece in raised[T][TILT_REC_PIECES])
+			run_raised(piece, angles, each, sets)
+	for (var/atom/A as anything in solids)
+		for (var/list/piece in solids[A][3])
 			run_raised(piece, angles, each, sets)
 
 /// Brings the raised pieces in line with the walls, floors and roofs around the player.
@@ -539,9 +550,6 @@
 	tilt_view(view_squash == 1)
 
 #undef TILT_LAYER
-#undef TILT_ROW
-#undef TILT_LEVEL
-#undef TILT_PART
 #undef TILT_ROWS
 #undef TILT_STUB
 #undef TILT_FOOT

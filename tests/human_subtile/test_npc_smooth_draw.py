@@ -90,10 +90,11 @@ class NpcSmoothDraw(unittest.TestCase):
     def test_pulses_and_tile_steps_are_hooked(self):
         self.assertIn('actor.npc_smooth_pulse(actual_x, actual_y,', NPC)
         # Only a successful plain tile step, not a pulse, a diagonal pair or a teleport.
-        self.assertIn('stepper.npc_tile_step_moved(A)', MOVE)
+        self.assertIn('stepper.npc_tile_step_moved(A, from_step_x, from_step_y)', MOVE)
         moved = proc_body(DRAW, 'npc_tile_step_moved')
-        self.assertIn('get_dist(from, loc) != 1', moved)
-        self.assertIn('step_x || step_y', moved)
+        self.assertIn('abs(dx) >= 64 || abs(dy) >= 64', moved)
+        # Part of a tile is a pulse's; a wide body stands at minus its bounds' start (wide_bodies.dm).
+        self.assertIn('(step_x && step_x != -bound_x) || (step_y && step_y != -bound_y)', moved)
         tile = proc_body(DRAW, 'npc_tile_step_slide')
         self.assertIn('NPC_SMOOTH_BUFFER * world.tick_lag', tile)
 
