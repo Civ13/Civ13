@@ -47,6 +47,7 @@ cancellation and operator pause.
   | `discord_bridge` | `orders_list`, `orders_post`, `orders_cancel`, `mail_list`, `mail_send`, `plans_list`, `plans_answer`, `ai_slots`, `ai_request`, `ai_result`, `discord_view` (see Discord bridge) |
   | `discord_watch` | `discord_watch` (see Discord Activity) |
   | `discord_plan` | `discord_plan` (see Discord Activity) |
+  | `discord_play` | `discord_play` (see Discord Activity) |
   | `*` | everything |
 
 - **Audit.** Every mutating action is written to the admin log as
@@ -805,14 +806,15 @@ A view card shows the 15x15 tiles around a character
 
 ### Discord Activity
 
-`discord_watch` and `discord_plan` serve the page players open inside Discord
+`discord_watch`, `discord_play` and `discord_plan` serve the page players open inside Discord
 ([tools/discord_activity](../tools/discord_activity/README.md),
 [agent_discord_watch.dm](../code/modules/agent_control/agent_discord_watch.dm),
+[agent_discord_play.dm](../code/modules/agent_control/agent_discord_play.dm),
 [agent_discord_plan.dm](../code/modules/agent_control/agent_discord_plan.dm)).
 Each has a scope of its own, so that page's token can do nothing else. With the
 group key `discord_play_agent` set to true (the default only with `discord_activity`),
 `scripts/shard-group/shard_group.py` writes
-`agent discordplay <token> discord_watch,discord_plan`
+`agent discordplay <token> discord_watch,discord_plan,discord_play`
 into every region, with the token in `<root>/discordplay-token.txt`.
 
 - `discord_watch` takes `discord`, `slot` and `ckey` like `discord_view`, with
@@ -822,10 +824,27 @@ into every region, with the token in `<root>/discordplay-token.txt`.
 - With `watch` it returns `{watch, same: true}` when nothing in view changed,
   otherwise `watch`, `frame`, `part`, `parts` and `text`; ask for `part` 2 and
   on with that `watch` and `frame`, and join the texts in order.
-- A frame is JSON with the scene (`region`, `center`, `cells`, `plane_masters`)
-  and only the `appearances` and `icons` this watch hasn't sent before; their
-  numbers run on from one frame to the next until a frame with `reset`. Type
-  paths and the HUD are left out.
+- A frame is JSON with the scene (`region`, `center`, `plane_masters`), only the
+  tiles that changed (`cells`, and `gone` for those out of sight) and only the
+  `appearances` and `icons` this watch hasn't sent before; their numbers run on
+  from one frame to the next until a frame with `reset`. A tile is
+  `[x, y, area, turf]` followed by five numbers for each thing on it: its
+  appearance, `step_x`, `step_y`, its own number and how long its step takes.
+- A frame can be asked for 20 times a second. A discord_play agent may send 240
+  requests a second and the reply's `rate` says how many the page should use.
+  `swift=1` beside `action` fills short replies up to 4200 bytes, because BYOND
+  keeps a reply of 4096 bytes or less back for a tenth of a second. One
+  connection can carry any number of requests.
+- `discord_play` lets that Discord user play the character of their `watch` when
+  it is their own saved one (staff rank gives nothing here), alive, not banned
+  and not being played in the game. `op` is `start`, `stop`, `input`, `menu` or
+  `commands`. While it runs, frames also carry `screen` (the HUD: appearance,
+  screen_loc, number, name) and `play` (chat lines, questions, windows and
+  their data). Clicks, steps, keys and commands go through the procs a game
+  client reaches, so reach, cooldowns and access stay the game's. It ends on
+  `stop`, after 30 seconds without a request, on death and when the player joins
+  the game with that character; the character then stays as one whose player
+  logged off. A frame with `ended` says why.
 - It fails with `watch_gone` when the watch ended or the frame was replaced,
   and otherwise like `discord_view`.
 - `discord_plan` serves every kind of design sheet in `draught_kinds` with no
@@ -1510,6 +1529,9 @@ design when there is too much to carry on foot. Vehicles built for a faction are
 returns TRUE when it got there. The
 faction's work details (`faction_work_details.dm`) say which members do each; ask
 `map.faction_job_allowed(faction, job, owner)`.
+
+`faction_away_travel.dm` sends a worker to a neighbouring land with a bale an officer picked
+([freight](freight-abroad.md#carried-by-away-members)).
 
 #### Short-term disconnect protection
 

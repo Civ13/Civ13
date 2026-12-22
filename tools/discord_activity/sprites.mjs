@@ -1,9 +1,10 @@
 /**
  * Turns the icons a frame names into the pictures the page needs: for each icon and state in
- * view, the first animation frame in every direction it has. Whole icon files are never sent.
+ * view, its frames in every direction it has. Whole icon files are never sent.
  */
 import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
+import { crc32, deflateSync } from 'node:zlib';
 
 const DIRS = [1, 2, 4, 8, 5, 6, 9, 10];
 const CACHE_BYTES = 256 * 1024 * 1024;
@@ -43,17 +44,56 @@ export class IconFiles {
   }
 }
 
-/** The pictures of one icon state: {icon, state, width, height, dirs: {dir: picture number}, pictures: [base64 RGBA]}. */
+const MOVING_BYTES = 1024 * 1024; // a longer animation is shown as its first frame
+
+/** One run of a state: [[frame, milliseconds]], played back as well for a state that rewinds. */
+function run(state) {
+  const steps = [];
+  const add = f => steps.push([f, Math.max(10, (state.delay?.[f - 1] ?? 1) * 100)]);
+  for (let f = 1; f <= (state.frames ?? 1); f++) add(f);
+  if (state.rewind) for (let f = state.frames - 1; f >= 2; f--) add(f);
+  return steps;
+}
+
+/**
+ * The pictures of one icon state: {icon, state, width, height, dirs: {dir: [picture number per step]},
+ * delays: [milliseconds per step], loop, pictures: [base64 RGBA]}.
+ */
 export function spriteOf(icon, number, name) {
   // As in the game: a state the icon doesn't have shows its unnamed one, which is all a blended body has.
   const state = icon.findState(name) ?? icon.findState('');
   if (!state) return null;
+  const facing = DIRS.filter(dir => icon.frameIndex(state, dir, 1, { display: true }) >= 0);
+  let steps = run(state);
+  if ((state.frames ?? 1) * (state.dirs ?? 1) * icon.width * icon.height * 4 > MOVING_BYTES) steps = steps.slice(0, 1);
   const seen = new Map(), pictures = [], dirs = {};
-  for (const dir of DIRS) {
-    const at = icon.frameIndex(state, dir, 1, { display: true });
-    if (at < 0) continue;
-    if (!seen.has(at)) { seen.set(at, pictures.length); pictures.push(Buffer.from(icon.frame(state, dir, 1, { display: true })).toString('base64')); }
-    dirs[dir] = seen.get(at);
+  for (const dir of facing) {
+    dirs[dir] = steps.map(([f]) => {
+      const at = icon.frameIndex(state, dir, f, { display: true });
+      if (!seen.has(at)) { seen.set(at, pictures.length); pictures.push(Buffer.from(icon.frame(state, dir, f, { display: true })).toString('base64')); }
+      return seen.get(at);
+    });
   }
-  return { icon: number, state: name, width: icon.width, height: icon.height, dirs, pictures };
+  return { icon: number, state: name, width: icon.width, height: icon.height, dirs, delays: steps.map(([, ms]) => ms), loop: state.loop || 0, pictures };
+}
+
+/** The first picture of an icon state as a PNG file, or null. */
+export function pngOf(icon, name) {
+  const state = icon.findState(name) ?? icon.findState('');
+  if (!state) return null;
+  const pixels = Buffer.from(icon.frame(state, 2, 1, { display: true })), line = icon.width * 4, rows = Buffer.alloc((line + 1) * icon.height);
+  for (let y = 0; y < icon.height; y++) pixels.copy(rows, y * (line + 1) + 1, y * line, (y + 1) * line);
+  const chunk = (type, data) => {
+    const out = Buffer.alloc(data.length + 12);
+    out.writeUInt32BE(data.length, 0);
+    out.write(type, 4, 'latin1');
+    data.copy(out, 8);
+    out.writeUInt32BE(crc32(out.subarray(4, data.length + 8)), data.length + 8);
+    return out;
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(icon.width, 0);
+  head.writeUInt32BE(icon.height, 4);
+  head.set([8, 6], 8); // eight bits, red green blue alpha
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
 }

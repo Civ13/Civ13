@@ -81,6 +81,25 @@ class DivineAvatarSources(unittest.TestCase):
         self.assertNotIn('input(', look)  # menus live under admin/verbs
         self.assertIn('pantheon_look_menu(god)', read('code/modules/admin/verbs/pantheon.dm'))
 
+    def test_touch_and_mortal_affairs(self):
+        touch = read('code/modules/divine/divine_avatar_touch.dm')
+        self.assertIn('#include "code\\modules\\divine\\divine_avatar_touch.dm"', read('civ13.dme'))
+        self.assertTrue(BALANCE['enabled']['avatar_touch'])
+        refusal = body(touch, '/mob/living/human/proc/divine_touch_refusal(')
+        for needle in ('magic_access_applies()', 'god_feature_enabled("avatar_touch")', 'pantheon_god_awake(god)',
+                       'within_reach(src, H)', 'divine_person_refusal(H, player_ckey)', '"touch_daily"', 'divine_touch_cost(god, kind)'):
+            self.assertIn(needle, refusal)
+        self.assertIn('divine_avatar_act_m(god)', body(read('code/modules/divine/divine_domains.dm'), '/proc/divine_act_cost('))
+        # No faction or house, so no rank, office, seat or jury place; and no vote.
+        self.assertIn('H.faction_barred = ', body(AVATAR, '/proc/divine_avatar_make('))
+        member = read('code/game/mob/groups/faction_membership.dm')
+        self.assertIn('if (faction_barred)', body(member, '/mob/living/human/proc/faction_enrollment_block('))
+        self.assertIn('H.faction_barred', body(read('code/game/mob/groups/faction_houses.dm'), '/proc/faction_house_key('))
+        self.assertIn('faction_barred', body(read('code/game/mob/groups/factions.dm'), '/mob/living/human/proc/create_faction()'))
+        self.assertIn('faction_barred', body(read('code/game/mob/groups/colony_charter.dm'), '/obj/structure/colony_charter/proc/plant_block('))
+        self.assertIn('divine_avatar_voteless(usr)', read('code/datums/vote.dm'))
+        self.assertIn('divine_avatar_voteless(user)', read('code/modules/1713/voting.dm'))
+
 
 if __name__ == '__main__':
     unittest.main()

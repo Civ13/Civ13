@@ -270,9 +270,25 @@ for up to `discord_num_predict` tokens (default 1500, 100 to 2000; the game
 uses 450) and keeps answers of up to 8,000 characters, which the bot splits
 over several messages.
 
+### Designs for Discord
+
+The bot's `/civ design` asks this spool for a design of any kind a design sheet draws. A request with `design_plan`
+is not a question: the worker runs `tools/design-planner/design-planner.js` from its own checkout with Node.
+`{"seed": "1", "designer": "car"}` makes one from the `question`; without `designer` the words name it, and when
+they leave it open the model is asked which it is. Then the model fills in that designer's form (what it is for,
+size, fuel, material, people, cargo), and the planner keeps only what the words say. The answer has `design` in
+place of `answer`: `designer`, `title`, `facts`, `parts`, `built`, `left` (what was asked for and is not in it),
+the design `code`, `pictures` (files beside the response, `N.room-1.png`, with captions), `more` and `picked`.
+`{"seed": "2", "picked": {...}}` sends `picked` back for the next design with the same wishes, with no model.
+`"ok": false` has a `reason`.
+
+A house is laid out new by `tools/room-planner`. Everything else comes from `tools/design-planner/designs.json`,
+designs the game's own sheets drew and passed without an error or a warning. `tests/design_catalogue/README.md` says
+how they are made and how a model is scored. `health.json` says `"design_planner": 1` when this works.
+
 ### Rooms for Discord
 
-The bot's `/civ design` asks this spool for a room. A request with `room_plan` is not a question: the worker
+`room_plan` is the older request, for a room only. A request with `room_plan` is not a question: the worker
 runs `tools/room-planner/room-planner.js` from its own checkout (a region may be behind it) with Node, which lays the room out, checks it
 and draws each storey from the checkout's own icons. With `{"seed": "3"}` the model first turns the `question` into
 the planner's form (Ollama's `format` holds it to that form, and it gets no game context); with

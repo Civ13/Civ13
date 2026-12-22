@@ -10,7 +10,9 @@
 // parts come from the stockpiles; wheels are made from steel by their recipe.
 //
 // A vehicle plan posted on the faction's work board (faction_plans.dm) comes
-// first: it is built as drawn. Only when none can be built do they design one.
+// first: it is built as drawn, a land vehicle at an automobile workshop, a plane at
+// an aircraft hangar and a submarine at a submarine pen. The board says what one is
+// waiting for. Only when no land vehicle can be built do they design one.
 //
 // The design: hold enough for the goods, an engine that burns a fuel the
 // faction has, pulling a quarter more than the loaded weight, and a tank for
@@ -67,7 +69,7 @@
 		if (row["z"] != z || !faction_vehicle_axis(row))
 			continue
 		var/datum/vehicle_draught/D = row["code"] ? vehicle_draught_from_code(row["code"]) : null
-		if (D?.count_parts("H"))
+		if (D?.count_parts("H") && !D.plane())
 			qdel(D)
 			return TRUE
 		qdel(D)
@@ -130,23 +132,35 @@
 
 // --- The workshop --------------------------------------------------------------------------
 
-/// The faction's automobile workshop: the nearest one in plain sight of a stockpile, within reach.
-/datum/agent_character/disconnect/away/proc/find_workshop()
+/// The faction's vehicle workshops within reach, nearest first: those it built, those its plans name, and those in plain sight of a stockpile.
+/datum/agent_character/disconnect/away/proc/faction_presses()
 	var/mob/living/human/H = body
-	var/best = INFINITY
+	var/list/found = list()
+	for (var/obj/structure/car_workshop/W as anything in map.faction_works_standing(H.civilization))
+		if (W.z == H.z)
+			found |= W
+	for (var/list/row in map.faction_open_plans(H.civilization))
+		if (row["kind"] == "vehicle" && row["z"] == H.z)
+			for (var/obj/structure/car_workshop/W in locate(row["x"], row["y"], row["z"])) // any storey: workshop_usable() keeps to the ground
+				found |= W
 	for (var/list/row in map.faction_stockpiles(H.civilization))
 		if (row["storey"] || row["z"] != H.z || (row["kind"] in faction_work_area_kinds()))
 			continue
 		for (var/obj/structure/car_workshop/W in view(AWAY_WORKSHOP_SIGHT, locate(round((row["x1"] + row["x2"]) / 2), round((row["y1"] + row["y2"]) / 2), row["z"])))
-			var/dist = get_dist(W, H)
-			if (dist < best && workshop_usable(W))
-				best = dist
-				. = W
+			found |= W
+	var/list/sorted = list()
+	for (var/obj/structure/car_workshop/W as anything in found)
+		var/at = 1
+		for (var/obj/structure/car_workshop/other as anything in sorted)
+			if (get_dist(other, H) <= get_dist(W, H))
+				at++
+		sorted.Insert(at, W)
+	return sorted
 
-/// TRUE when W builds land vehicles, H can work it, and nothing private is being built in it.
+/// TRUE when W builds sheets piece by piece, H can work it, and nothing private is being built in it.
 /datum/agent_character/disconnect/away/proc/workshop_usable(obj/structure/car_workshop/W)
 	var/mob/living/human/H = body
-	if (QDELETED(W) || W.busy || storey_of(W) || !("car" in W.sheet_axes()) || W.project || !W.allowed(H) || !site_open(W) || !length(workshop_stands(W)))
+	if (QDELETED(W) || W.busy || storey_of(W) || !W.piece_projects || !(length(W.sheet_axes()) || W.sub_sheets()) || W.project || !W.allowed(H) || !site_open(W) || !length(workshop_stands(W)))
 		return FALSE
 	return !W.sheet_project || W.sheet_project_faction == H.civilization
 
@@ -181,59 +195,85 @@
 		if (units[fuel] >= 20)
 			. += fuel
 
-/// TRUE when the stockpiles hold all that building D at W takes.
-/datum/agent_character/disconnect/away/proc/stores_cover(obj/structure/car_workshop/W, datum/vehicle_draught/D)
-	var/list/cost = W.sheet_costs(D)
+/// What the stockpiles lack of all that building the sheet code takes, as text, or null when they hold it.
+/datum/agent_character/disconnect/away/proc/stores_lack(code)
+	var/datum/piece_plan/sheet/P = sheet_project_plan_for(code)
+	if (!P)
+		return "a sheet that can be read"
+	var/list/cost = P.total_cost()
 	cost["steel"] += cost["wheels"] // made from a steel each
 	cost -= "wheels"
-	cost += engine_parts_total(D.engine_builds())
+	var/list/engines = list()
+	for (var/i in 1 to P.order.len)
+		engines += P.piece_engines(i)
+	qdel(P)
+	cost += engine_parts_total(engines)
 	var/list/stores = works_stores()
+	var/list/short = list()
 	for (var/key in cost)
-		if (stores[key] < cost[key])
-			return FALSE
-	return TRUE
+		var/n = cost[key] - stores[key]
+		if (n <= 0)
+			continue
+		if (ispath(key))
+			var/obj/item/machine_part/part = key
+			short += "[n] metal [initial(part.part_noun)][n > 1 ? "s" : ""]"
+		else
+			short += "[n] [key]"
+	return short.len ? english_list(short) : null
+
+/// TRUE when W is the kind of workshop that builds the sheet code.
+/proc/faction_press_builds(obj/structure/car_workshop/W, code)
+	switch (design_code_kind(code))
+		if ("SUB")
+			return W.sub_sheets()
+		if ("CAR")
+			var/datum/vehicle_draught/D = vehicle_draught_from_code(code)
+			. = D && (D.axis in W.sheet_axes())
+			qdel(D)
 
 /// The design to lay down at W now, or null: a vehicle plan posted on the work board, else a truck when one is needed. The stockpiles must hold all it takes.
 /datum/agent_character/disconnect/away/proc/wanted_design(obj/structure/car_workshop/W)
 	var/mob/living/human/H = body
 	if (!(locate(/obj/structure/cable) in range(1, W)))
 		return null
-	var/datum/vehicle_draught/D
 	for (var/list/row in map.faction_open_plans(H.civilization)) // faction_plans.dm
-		if (row["kind"] != "vehicle" || design_code_kind(row["code"]) != "CAR" || !faction_plan_place_fits(row, W) || faction_plan_progress(row))
+		if (row["kind"] != "vehicle" || !faction_plan_place_fits(row, W) || faction_plan_progress(row) || !faction_press_builds(W, row["code"]))
 			continue
 		var/claimant = faction_plan_claimant(row)
 		if (claimant && claimant != owner)
 			continue
-		D = vehicle_draught_from_code(row["code"])
-		var/ready = D && stores_cover(W, D) && !W.sheet_project_refusal(H, row["code"])
-		qdel(D)
-		if (ready)
+		var/refusal = W.sheet_project_refusal(H, row["code"])
+		var/lack = refusal ? null : stores_lack(row["code"])
+		row["note"] = refusal || (lack ? "Waiting for [lack] in the stockpiles." : null)
+		if (!row["note"])
 			return row["code"]
+	if (!("car" in W.sheet_axes()))
+		return null
 	var/list/need = away_truck_need(H.civilization, H.z)
 	if (!need || away_truck_owned(H.civilization, H.z))
 		return null
 	var/list/fuels = stored_fuels()
-	D = fuels.len ? away_truck_design(need, fuels) : null
-	var/code = D && stores_cover(W, D) ? D.to_code() : null
+	var/datum/vehicle_draught/D = fuels.len ? away_truck_design(need, fuels) : null
+	var/code = D?.to_code()
 	qdel(D)
-	return code && !W.sheet_project_refusal(H, code) ? code : null
+	return code && !stores_lack(code) && !W.sheet_project_refusal(H, code) ? code : null
 
 /// TRUE when a vehicle plan may be built at W: it is marked there, or for no workshop in particular.
 /proc/faction_plan_place_fits(list/row, obj/structure/car_workshop/W)
-	if (row["x"] == W.x && row["y"] == W.y && row["z"] == W.z)
+	if (!row["z"] || (row["x"] == W.x && row["y"] == W.y && row["z"] == W.z))
 		return TRUE
 	return row["z"] == W.z && !(locate(/obj/structure/car_workshop) in locate(row["x"], row["y"], row["z"])) // any storey: a marked workshop is a workshop on any storey
 
-/// Works out the next step at the faction's workshop. Returns TRUE when site is set.
+/// Works out the next step at the faction's workshops. Returns TRUE when site is set.
 /datum/agent_character/disconnect/away/proc/find_vehicle_work()
 	SET_WEAK(work_spot, null)
-	var/obj/structure/car_workshop/W = find_workshop()
-	if (!W || !workshop_step(W))
-		return FALSE
-	SET_WEAK(work_spot, W)
-	task = "vehicle"
-	return TRUE
+	for (var/obj/structure/car_workshop/W as anything in faction_presses())
+		if (!workshop_usable(W) || !workshop_step(W))
+			continue
+		SET_WEAK(work_spot, W)
+		task = "vehicle"
+		return TRUE
+	return FALSE
 
 /// Sets works_step for W: what it needs next that this member can bring. Returns FALSE when there is nothing.
 /datum/agent_character/disconnect/away/proc/workshop_step(obj/structure/car_workshop/W)
@@ -397,15 +437,16 @@
 			return TRUE
 	return FALSE
 
-/// Draws the truck on a design sheet, made from the planks in hand if need be, and lays it down.
+/// Draws the vehicle on a design sheet, made from the planks in hand if need be, and lays it down.
 /datum/agent_character/disconnect/away/proc/draw_and_lay_down(obj/structure/car_workshop/W)
 	var/mob/living/human/H = body
 	var/obj/item/ship_draught/S = blank_sheet_in_hand()
 	if (!S || S.loc != H || W.sheet_project_refusal(H, works_code))
 		return FALSE
 	if (!S.draught_code)
-		var/datum/vehicle_draught/D = vehicle_draught_from_code(works_code)
-		S.take_vehicle(D)
+		var/list/K = draught_kinds[design_code_kind(works_code)]
+		var/datum/D = call(K["read"])(works_code)
+		call(S, K["take"])(D)
 		qdel(D)
 	W.lay_down_sheet(H, S.draught_code, H.civilization)
 	SET_WEAK(stock, null)

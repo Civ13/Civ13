@@ -24,7 +24,7 @@ def level_template(plan):
     geometry=dict(logical_layer=plan['logical_layer'],rooms=deepcopy(sorted(plan['rooms'],key=lambda r:r['id'])),links=links,sealed_sockets=deepcopy(sorted(plan['sealed_sockets'],key=lambda e:(e['room'],e['socket']))),
                   anchors=anchors,blueprint=deepcopy(plan['blueprint']))
     c=plan['configuration']
-    parameters={key:deepcopy(c[key]) for key in ['schema','profile','catalog_version','catalog_sha256','hub_allowlist','branch_alcove','actor_radius_tiles','max_rooms','max_blueprint_tiles']}
+    parameters={key:deepcopy(c[key]) for key in ['schema','profile','catalog_version','catalog_sha256','hub_allowlist','hub_count','lower_count','branch_alcove','actor_radius_tiles','max_rooms','max_blueprint_tiles']}
     identity=dict(schema=LEVEL_SCHEMA,generator=dict(algorithm_version=plan['algorithm_version'],profile_version=plan['profile_version'],content_version=plan['content_version'],catalog_sha256=plan['catalog_sha256']),
                   seed=plan['seed'],geometry_configuration_sha256=canonical_hash(parameters),geometry_sha256=canonical_hash(geometry),geometry=geometry)
     return dict(schema=LEVEL_SCHEMA,template_id='sha256:'+canonical_hash(identity),identity=identity,
