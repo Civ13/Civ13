@@ -13,7 +13,10 @@
 //   its tile, and a lamp for each thing a hard dock asks for.
 // - A spacecraft (spacecraft.dm) picks one of her own outer hatches and a
 //   docking port on the plane she lies on (orbit_docking.dm). The view reads
-//   the tiles to go until her hatch stands against the port's.
+//   the tiles to go until her hatch stands against the port's. Where the port
+//   has a lit docking beacon (space_traffic/docking_beacon.dm) it also reads
+//   how far she is off the corridor's centre line and the safe closing speed,
+//   and her autopilot can fly her in (space_traffic/spacecraft_autodock.dm).
 //
 // The same window fires the thrusters, through the pod's and the helm's own
 // procs, so every party check, cost and refusal is theirs. Readings are worked
@@ -298,9 +301,9 @@
 /// Returns the docking reading of the spacecraft for user, from her hatch hatch_id to the port port_id.
 /obj/structure/chart_helm/orbit/proc/docking_reading(mob/user, hatch_id = null, port_id = null)
 	var/datum/craft/S = helm_craft()
-	var/pace = spacecraft_thruster_pace()
-	var/vx = thrust_left > 0 ? ((thrust_dir == EAST) - (thrust_dir == WEST)) * pace : 0
-	var/vy = thrust_left > 0 ? ((thrust_dir == NORTH) - (thrust_dir == SOUTH)) * pace : 0
+	var/list/v = thruster_velocity()
+	var/vx = v[1]
+	var/vy = v[2]
 	var/list/reading = list(
 		"kind" = "ship",
 		"name" = S ? S.name : name,
@@ -316,6 +319,9 @@
 		"square" = 0,
 		"burn" = round(spacecraft_thruster_tile_burn() * thruster_burn_factor(), 0.01),
 		"run" = thrust_left,
+		"pace" = spacecraft_paces()[thrust_pace],
+		"auto" = autodock ? autodock.doing() : "",
+		"auto_why" = (autodock && !autodock.running()) ? autodock.reason : "",
 	)
 	var/list/hatches = list()
 	var/list/mine = null
@@ -353,6 +359,8 @@
 		port = first_port
 	reading["targets"] = ports
 	reading["target"] = chosen
+	// The needles, while her hatch faces the way the port wants.
+	reading["guide"] = (port && mine && mine["side"] == chosen["side"] && mine["deck"] == chosen["deck"]) ? port.approach_guidance(hx, hy, vx, vy) : null
 	// The helm's place in the scope: the picture is centred on her hatch.
 	reading["helm"] = list(-(mine ? mine["dx"] : 0), -(mine ? mine["dy"] : 0))
 	var/list/lamps = list()
@@ -375,6 +383,11 @@
 		warn += "Propellant low"
 	if (length(fault))
 		warn += "She cannot fly as she is: [fault]"
+	var/list/guide = reading["guide"]
+	if (guide && guide["lit"] && guide["fast"])
+		warn += "Closing too fast: [guide["limit"]] m/s is the most this near the port"
+	if (guide && guide["lit"] && guide["off"])
+		warn += "Off the corridor"
 	reading["warn"] = warn
 	return reading
 
@@ -546,11 +559,22 @@
 			return pod.brake(null, H)
 	return "The thrusters make nothing of that."
 
-// Orders to a spacecraft: a tile on her thrusters, n, e, s or w.
+// Orders to a spacecraft: a tile on her thrusters, n, e, s or w; the pace they
+// fire at; the collar; and her autopilot, on or off.
 /// Carries out a helm order from the window. Returns a refusal text or null.
 /datum/docking_view/proc/helm_order(mob/living/human/H, order, value)
 	var/list/ways = list("n" = NORTH, "e" = EAST, "s" = SOUTH, "w" = WEST)
 	helm.party = party_train_party_of(H)
+	if (order == "pace")
+		helm.next_pace()
+		return null
+	// Fly herself in or out, or give her back.
+	if (order == "auto")
+		if (helm.autodock_running())
+			helm.autodock_manual()
+			return null
+		var/no = length(helm.docked_ports()) ? helm.autodock_out(H) : helm.autodock_in(H, site_id)
+		return no ? "[capitalize(no)]." : null
 	// The collar (spacecraft_docking.dm): latch on, or let go.
 	if (order == "dock")
 		var/refused = length(helm.docked_ports()) ? helm.undock(H) : helm.hard_dock(H)
@@ -573,9 +597,10 @@
 
 // ---------------------------------------------------------------- the context display
 // A thin adapter so the context display (code/modules/mfd/context_mfd.dm)
-// follows a character into a pod or onto an orbital helm: one DOCK page with
+// follows a character into a pod or onto an orbital helm: a DOCK page with
 // the docking view's own reading, and OPEN for the docking view itself, which
-// stays the one place the thrusters are worked. Kind "spacecraft".
+// stays the one place the thrusters are worked; and a TRAFFIC page
+// (space_traffic/space_traffic_page.dm). Kind "spacecraft".
 
 /obj/structure/orbit_pod/mfd_kind()
 	return "spacecraft"
@@ -587,12 +612,14 @@
 	return user == buckled_mob || (user.z == z && within_reach(user, src))
 
 /obj/structure/orbit_pod/mfd_pages(mob/user)
-	return mfd_usable(user) ? list("DOCK") : null
+	return mfd_usable(user) ? list("DOCK", "TRAFFIC") : null
 
 /obj/structure/orbit_pod/mfd_title(mob/user)
 	return "[name]"
 
 /obj/structure/orbit_pod/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+	if (page == "TRAFFIC" && mfd_usable(user))
+		return space_traffic_reading()
 	if (page != "DOCK" || !mfd_usable(user))
 		return list()
 	var/list/R = docking_reading(user)
@@ -601,6 +628,8 @@
 	return R
 
 /obj/structure/orbit_pod/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+	if (page == "TRAFFIC" && mfd_usable(user))
+		return space_traffic_page_order(order, value, user)
 	if (page != "DOCK" || order != "open")
 		return "The pod makes nothing of that."
 	return docking_view_open(user, src) ? null : "The docking view would not open."
@@ -613,22 +642,30 @@
 	return istype(user, /mob/living/human) && user.stat == CONSCIOUS && !QDELETED(src) && isturf(loc) && user.z == z && get_dist(user, src) <= 1
 
 /obj/structure/chart_helm/orbit/mfd_pages(mob/user)
-	return mfd_usable(user) ? list("DOCK") : null
+	return mfd_usable(user) ? list("DOCK", "TRAFFIC") : null
 
 /obj/structure/chart_helm/orbit/mfd_title(mob/user)
 	var/datum/craft/S = helm_craft()
 	return S ? "[S.name]" : "[name]"
 
 /obj/structure/chart_helm/orbit/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+	if (page == "TRAFFIC" && mfd_usable(user))
+		helm_token() // her place on the chart, while she crosses it
+		return space_traffic_reading()
 	if (page != "DOCK" || !mfd_usable(user))
 		return list()
 	var/list/R = docking_reading(user)
 	var/lanes = in_lanes()
 	R["lanes"] = lanes ? 1 : 0
 	R["can_open"] = lanes ? 0 : 1
+	R["can_auto"] = dock_pilot_offer()
 	return R
 
 /obj/structure/chart_helm/orbit/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+	if (!mfd_usable(user))
+		return "She is flown from her helm."
+	if (page == "TRAFFIC" || (page == "DOCK" && order == "auto"))
+		return space_traffic_page_order(order, value, user)
 	if (page != "DOCK" || order != "open")
 		return "Her helm makes nothing of that."
 	if (in_lanes())
