@@ -9250,6 +9250,7 @@
 "/obj/item/weapon/gun/projectile:set_gp": ["", "Verb that toggles the grenade launcher on and off.", "Toggle Grenade Launcher"],
 "/obj/item/weapon/gun/projectile:set_stock": ["", "Sets the gun's slot flags according to whether the stock is folded."],
 "/obj/item/weapon/gun/projectile:tactical_reload": ["var/obj/item/A as obj, mob/user", "Swaps the magazine for A while keeping the chambered round, for user. Returns TRUE when done."],
+"/obj/item/weapon/gun/projectile:takes_magazine": ["obj/item/ammo_magazine/AM", "Returns TRUE when this gun is made for magazine, clip or speedloader AM: its own kind or one in good_mags, in its caliber."],
 "/obj/item/weapon/gun/projectile:toggle_folding_stock": ["mob/user", "Folds or extends the gun's stock for user, adjusting recoil."],
 "/obj/item/weapon/gun/projectile:unload_ammo": ["mob/user, var/allow_dump=1", "Unloads the magazine or the loaded rounds into the hands or onto the floor for user."],
 "/obj/item/weapon/gun/projectile:update_attachment_icon": ["", "Rebuilds the overlays for the attached scope, barrel, magazine and underbarrel parts."],

@@ -492,10 +492,7 @@
       "code/modules/naval/sea_shadows.dm": 1
     },
     "ambiguous_in": {},
-    "misread_comparison": {
-      "code/game/mob/living/carbon/human/species/species.dm": 1,
-      "code/modules/projectiles/guns/projectile.dm": 1
-    },
+    "misread_comparison": {},
     "merge_marker": {}
   }
 }
