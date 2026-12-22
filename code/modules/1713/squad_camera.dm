@@ -138,7 +138,8 @@
 
 /// Returns a copy of A's look for the picture, ox and oy pixels from the picture's bottom left corner.
 /proc/squad_camera_copy(atom/A, ox, oy, layer)
-	var/mutable_appearance/M = new(A)
+	// An overlay forgets the way A faces and faces south, as the holder does, unless image() is given the direction.
+	var/mutable_appearance/M = new(A.dir == SOUTH ? A : image(A, dir = A.dir))
 	// A creature drawn through depth images (creature_depth.dm) must still draw in the picture.
 	if (ismob(A) && A:creature_depth_hidden)
 		M.render_target = null

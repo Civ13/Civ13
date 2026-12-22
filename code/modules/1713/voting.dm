@@ -137,6 +137,8 @@
 		to_chat(user, "<b>No current vote.</b>")
 
 /obj/structure/voting/attack_hand(var/mob/living/human/user as mob)
+	if (divine_avatar_voteless(user)) // divine_avatar_touch.dm
+		return
 	if (in_election)
 		if (!(user in voted))
 			total_votes += 1
