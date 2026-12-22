@@ -589,7 +589,8 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 		if (!confirm_insurance(H, offer) || !owned(H) || S.transitioning || !H.Adjacent(S.house) || json_encode(records(home_roots(S))) != json_encode(S.profile["stash"])) return FALSE
 		// Confirmation yields to other players and NPC population updates.
 		if (H.stat != CONSCIOUS || raid_items.len + carried_nodes > 2048 || insured_nodes_issued + carried_nodes > 4096) return FALSE
-	var/turf/destination = raid_arrival_turf()
+	var/came_from = extraction_travelled_from(S.profile, ID)
+	var/turf/destination = road_arrival_turf(came_from) || raid_arrival_turf()
 	if (!destination) return FALSE
 	S.transitioning = TRUE
 	var/list/raid = insured ? returns.paid_deploy(S, offer, raid_faction) : S.begin_raid(ids, raid_faction)
@@ -603,13 +604,14 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 			if (I.extraction_item_id in offer["payment"]) qdel(I)
 		apply_issued_tokens(carried, raid["issued"])
 	for (var/obj/item/I in carried)
-		codec.set_raid_provenance(I, FALSE)
+		if (!came_from || insured) codec.set_raid_provenance(I, FALSE)
 		track_loot(I)
+	S.came_from = came_from
 	H.forceMove(destination)
 	H.status_flags &= ~GODMODE
 	room_raid_benefits(H)
 	S.transitioning = FALSE
-	to_chat(H, "Raid [raid["sequence"]] started. Extract to keep your carried loot. Death or an interrupted server raid forfeits this loadout, except what is in your secure pouch. Use Ways Out to list the extraction points. [conditions_text()]")
+	to_chat(H, "Raid [raid["sequence"]] started. Extract to keep your carried loot. Death or an interrupted server raid forfeits this loadout, except what is in your secure pouch. Use Ways Out to list the extraction points. [came_from ? "You came by road from [extraction_road_maps()[came_from]]. " : ""][conditions_text()]")
 	return TRUE
 
 /// Extracts H through exit E after a wait next to it. Returns FALSE when it fails.

@@ -25,7 +25,7 @@
 /// Returns the id of the hub map selected for the next round, or null when none is chosen.
 /process/mapswap/proc/selected_extraction_map()
 	var/obj/map_metadata/extraction_survival/M = map
-	if (!istype(M) || !M.game_over || !M.next_map_id) return null
+	if (!istype(M) || !M.game_over) return null
+	var/chosen = M.chosen_next_map()
 	var/list/catalog = M.hub_map_catalog()
-	if (!(M.next_map_id in catalog)) return null
-	return M.next_map_id
+	return chosen && (chosen in catalog) ? chosen : null

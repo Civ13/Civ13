@@ -63,6 +63,8 @@ def build(city=False):
         put(91, 48, '/obj/effect/extraction_exit/hired_driver{price = 400}')
         put(5, 48, '/obj/effect/extraction_exit/gate_guard{wanted = /obj/item/weapon/pill_pack; wanted_name = "a pack of pills"}')
         put(73, 71, '/obj/effect/extraction_boss_marker{boss_name = "Captain Voss"}')
+        put(5, 30, '/obj/effect/extraction_exit/road{destination_map = "INDUSTRIAL_DISTRICT"}')
+        put(91, 66, '/obj/effect/extraction_exit/road')
         for y in range(43, 55):
             for x in range(20, 78):
                 if 44 <= x <= 52:
@@ -83,6 +85,8 @@ def build(city=False):
         put(38, 38, '/obj/effect/extraction_exit/hired_driver')
         put(5, 62, '/obj/effect/extraction_exit/gate_guard')
         put(91, 62, '/obj/effect/extraction_exit/truce')
+        put(5, 34, '/obj/effect/extraction_exit/road')
+        put(91, 34, '/obj/effect/extraction_exit/road{destination_map = "MODERN_CITY_EXTRACTION"}')
         for x, y in ((71, 77), (47, 53)):
             put(x, y, '/obj/effect/extraction_boss_marker')
         put(2, 2, '/obj/map_metadata/extraction_survival')

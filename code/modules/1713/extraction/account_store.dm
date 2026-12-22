@@ -85,7 +85,7 @@ var/global/list/extraction_account_read_leases = list()
 	if (!islist(P)) return FALSE
 	if (!isnull(P["garage"]) && !valid_garage(P["garage"])) return FALSE
 	if (!isnull(P["garage_purchase"]) && !valid_garage_purchase(P["garage_purchase"])) return FALSE
-	if (!extraction_rooms_valid(P) || !extraction_money_valid(P) || !extraction_pouch_valid(P) || !extraction_tasks_valid(P)) return FALSE
+	if (!extraction_rooms_valid(P) || !extraction_money_valid(P) || !extraction_pouch_valid(P) || !extraction_tasks_valid(P) || !extraction_travel_valid(P)) return FALSE
 	if (!isnull(P["scav_run"]) && P["scav_run"] != TRUE) return FALSE
 	if (!isnull(P["scav_ready"]) && (!isnum(P["scav_ready"]) || P["scav_ready"] < 0 || round(P["scav_ready"]) != P["scav_ready"])) return FALSE
 	var/list/stash = P["stash"]
