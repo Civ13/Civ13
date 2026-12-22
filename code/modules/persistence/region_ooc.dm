@@ -142,7 +142,7 @@ var/global/region_ooc_next_poll = 0
 	var/name = envelope["name"]
 	var/msg = envelope["message"]
 	var/style = envelope["style"]
-	if (!shard_id_valid(source) || source == shard_group.region || !istext(speaker_ckey) || !istext(name) || !istext(msg) || !length(msg))
+	if (!region_id_valid(source) || source == shard_group.region || !istext(speaker_ckey) || !istext(name) || !istext(msg) || !length(msg))
 		return FALSE
 	// The sender sanitized the line; anything with raw markup did not come from it.
 	if (findtext(msg, "<") || findtext(msg, ">"))

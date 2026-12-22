@@ -365,7 +365,7 @@
       "code/modules/persistence/persistence.dm": 1,
       "code/modules/persistence/region_home.dm": 1,
       "code/modules/persistence/region_travel.dm": 4,
-      "code/modules/persistence/shard_group.dm": 2,
+      "code/modules/persistence/shard_group.dm": 1,
       "code/modules/persistence/transfer_bridge.dm": 2,
       "code/modules/projectiles/__projectiles.dm": 3,
       "code/modules/projectiles/ammunition.dm": 1,

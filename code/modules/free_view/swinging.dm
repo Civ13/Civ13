@@ -26,6 +26,10 @@
 
 /// Forgets the turns that have been drawn.
 /datum/free_view/proc/swings_done()
+	for (var/turf/T as anything in swing_tiles)
+		var/list/turned = swing_tiles[T]
+		if (world.time >= turned[1] + turned[2])
+			swing_tiles -= T // its pieces are made anew at the next look that goes over them
 	for (var/atom/A as anything in swings)
 		var/list/turned = swings[A]
 		if (world.time >= turned[1] + turned[2])
@@ -56,10 +60,21 @@
 	var/matrix/T = ismovable(A) ? A.transform : null
 	return T && (T.b || T.d) && free_view_rides(T) ? arctan(T.a, T.b) : 0
 
-/// Runs a face of a thing in a vehicle's turn through the rest of that turn and of the leg in hand. Returns FALSE when it is not in one.
+/// Runs a face of a thing in a vehicle's turn, or one of a cabin's, through the rest of that turn and of the leg in hand. Returns FALSE when it is not in one.
 /datum/free_view/proc/run_swinging(list/piece, list/angles, each)
 	var/image/I = piece[1]
-	var/list/turned = swings[I.loc]
+	var/list/place
+	var/list/turned
+	var/base = null // the layer a cabin's piece comes to rest on: the way there, her far side may be the near one
+	if (piece.len > 9)
+		turned = swings[I.loc]
+		place = piece[10]
+	else
+		var/turf/T = get_turf(I.loc)
+		turned = swing_tiles[T]
+		if (turned)
+			place = raised_place(piece[2], TRUE)
+			base = tilt_layer(T, piece[6], piece[5])
 	if (!turned || tips)
 		return FALSE
 	var/elapsed = world.time - turned[1]
@@ -82,8 +97,21 @@
 		if (k < angles.len)
 			off += (angles[k + 1] - off) * (part - k + 1)
 		var/back = turned[4] * (1 - turn_swing_done(elapsed + at, turned[2], turned[3]) / turned[3])
-		var/matrix/M = tilt_face_matrix(tilt_place_turned(piece[10], back), off, owner.view_squash, piece[3], piece[4])
-		if (!at)
+		var/list/now = tilt_place_turned(place, back)
+		var/matrix/M = tilt_face_matrix(now, off, owner.view_squash, piece[3], piece[4])
+		if (!isnull(base))
+			var/clear = tilt_faces_viewer(now, off) ? 255 : 0
+			var/list/from = turn_swing_offset(turned[5], turned[6], -back)
+			var/high = base - (from[1] * sin(depth_bearing) + from[2] * cos(depth_bearing)) * TILT_ROW
+			if (!at)
+				I.transform = M
+				I.alpha = clear
+				I.layer = high
+			else if (!before)
+				animate(I, transform = M, alpha = clear, layer = high, time = at)
+			else
+				animate(transform = M, alpha = clear, layer = high, time = at - before)
+		else if (!at)
 			I.transform = M
 		else if (!before)
 			animate(I, transform = M, time = at)

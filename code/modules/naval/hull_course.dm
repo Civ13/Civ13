@@ -343,6 +343,7 @@
 	if (!course_drawn)
 		course_drawn_set = null
 	if (tilt != was_tilt)
+		free_view_leaned() // free_view/carried.dm
 		camera_align_carried(O) // naval/sea_view.dm: the view turns with her between steps, not only when someone aboard crosses a tile.
 
 #undef HULL_COURSE_TILT

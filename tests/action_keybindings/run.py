@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = 'code/modules/client/action_keybindings.dm'
 SAVE = 'code/modules/client/preferencesSQLite/preferences_saving&loading&del.dm'
 ACCOUNT_FILES = 'code/modules/persistence/account_files.dm'
-SHARD = 'code/modules/persistence/shard_group.dm'
+SHARD = 'core/core/modules/regions/region_directory.dm'
 
 
 def prepare(output, control=False):
@@ -40,7 +40,7 @@ def prepare(output, control=False):
     save = (ROOT / SAVE).read_text(encoding='utf-8')
     accounts = (ROOT / ACCOUNT_FILES).read_text(encoding='utf-8').split('/proc/account_files_arrived(')[0]
     shard = (ROOT / SHARD).read_text(encoding='utf-8')
-    id_check = '/proc/shard_id_valid(' + shard.split('/proc/shard_id_valid(', 1)[1].split('/proc/shard_address_valid(', 1)[0]
+    id_check = '/proc/region_id_valid(' + shard.split('/proc/region_id_valid(', 1)[1].split('/proc/region_address_valid(', 1)[0]
     (stage / 'production.dm').write_text('\n'.join((source, id_check, accounts, save)), encoding='utf-8')
     (stage / 'fixture.dm').write_bytes(Path(__file__).with_name('fixture.dm').read_bytes())
     (stage / 'probe.dme').write_text('#include "fixture.dm"\n#include "production.dm"\n')

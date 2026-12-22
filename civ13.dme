@@ -22,6 +22,7 @@
 #include "core\core\modules\discord\discord_tickets.dm"
 #include "core\core\modules\discord\discord_voice.dm"
 #include "core\core\modules\mfd\mfd.dm"
+#include "core\core\modules\regions\region_directory.dm"
 // BEGIN_INCLUDE
 #include "code\__byond_version_compat.dm"
 #include "code\_macros.dm"
@@ -193,6 +194,7 @@
 #include "code\_onclick\hud\hover_name_bottom.dm"
 #include "code\modules\visibility\creature_depth.dm"
 #include "code\modules\free_view\beams.dm"
+#include "code\modules\free_view\carried.dm"
 #include "code\modules\free_view\climb.dm"
 #include "code\modules\free_view\controls.dm"
 #include "code\modules\free_view\filming.dm"

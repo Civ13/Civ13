@@ -597,6 +597,7 @@
 	vehicle_tops_update()
 	if (tilted)
 		look_hills(tiles, angles, each)
+		leaning_look(angles, each)
 	// Walls and roofs change little: they are gone over again when the player moves or turns, and otherwise every third look.
 	if (tilted && (crossing || reorder || centre != raised_from || !(looks % 3)))
 		raised_from = centre
