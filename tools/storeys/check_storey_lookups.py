@@ -255,11 +255,22 @@ def check(scanner, baseline):
         message = (f'this lookup sees every storey of the tile; ask about one storey with {helper}(), '
                    f'or mark it "// any storey" when it must see them all (fix: check_storey_lookups.py fix --new)')
         problems.append({'file': lookup.file, 'line': lookup.line, 'key': lookup.key, 'kind': 'storey', 'message': message})
-    for key, count in sorted(baseline.items()):
-        if seen.get(key, 0) < count:
-            problems.append({'file': None, 'line': None, 'key': key, 'kind': 'stale',
-                             'message': f'{key} is gone or fixed; lower or remove it in the baseline'})
     return problems
+
+
+def stale(scanner, baseline):
+    """Listed lookups that are gone. Two merges that cross leave these on the base branch, so they are a note, not a failure."""
+    counts = scanner.keys()
+    return [key for key, count in sorted(baseline.items()) if counts.get(key, 0) < count]
+
+
+def load_allowed(paths):
+    """The highest count each lookup has in any of these baselines."""
+    counts = {}
+    for path in paths:
+        for key, count in load_baseline(path).items():
+            counts[key] = max(counts.get(key, 0), count)
+    return counts
 
 
 # ---------------------------------------------------------------------------
@@ -340,7 +351,8 @@ def main(argv=None):
     parser.add_argument('command', choices=['scan', 'check', 'baseline', 'fix'])
     parser.add_argument('--dme', required=True)
     parser.add_argument('--baseline', default='storey-baseline.json')
-    parser.add_argument('--allowed-baseline', help="trust only counts also in this baseline (the base branch's)")
+    parser.add_argument('--allowed-baseline', action='append', default=[],
+                        help="trust only counts also in this baseline (the base branch's; repeatable, the highest count wins)")
     parser.add_argument('--config', help='JSON settings: helper names (locate, contents), who_roots, loc_is_tile, skip_prefixes')
     parser.add_argument('--prefix', help='fix every flagged lookup in files under this folder')
     parser.add_argument('--file', action='append', default=[], help='fix every flagged lookup in this file (repeatable)')
@@ -360,20 +372,23 @@ def main(argv=None):
     if args.command == 'baseline':
         if args.next and not args.allowed_baseline:
             parser.error('--next needs --allowed-baseline, the baseline on the base branch')
-        write_baseline(args.baseline, scanner.keys(), load_baseline(args.allowed_baseline) if args.next else None)
+        write_baseline(args.baseline, scanner.keys(), load_allowed(args.allowed_baseline) if args.next else None)
         print(f'{len(scanner.lookups)} lookups written to {args.baseline}')
         return 0
     baseline = load_baseline(args.baseline)
     grown_problems = []
     if args.allowed_baseline:
-        base = load_baseline(args.allowed_baseline)
+        base = load_allowed(args.allowed_baseline)
         grown_problems = grown(baseline, base)
         baseline = allowed(baseline, base)
     if args.command == 'check':
         problems = check(scanner, baseline) + grown_problems
+        gone = stale(scanner, baseline)
         if args.json:
-            print(json.dumps({'problems': problems}, indent=2))
+            print(json.dumps({'problems': problems, 'stale': gone}, indent=2))
         else:
+            for key in gone:
+                print(f'note: {key} is gone or fixed; "fix --new" lowers it in the baseline')
             for p in problems:
                 print(f"{p['file']}:{p['line']}: {p['message']}" if p['file'] else f"storey-baseline: {p['message']}")
             print(f'{len(problems)} problem(s)' if problems else 'No new storey-blind lookups.')

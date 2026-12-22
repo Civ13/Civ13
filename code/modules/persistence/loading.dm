@@ -2095,7 +2095,7 @@ var/global/persistence_memory_probe_error
 	for(var/name in flist("map_saves/"))
 		save_work_check()
 		if(name == "map.txt" || name == "round.json" || copytext(name, max(1, length(name)-3)) == ".sav")
-			if(!fcopy("map_saves/[name]", "[rollback][name]"))
+			if(!copy_save_file("map_saves/[name]", "[rollback][name]"))
 				throw EXCEPTION("Could not copy [name] to the full-file rollback; existing save retained")
 	if(!fcopy("map_saves/save_complete.txt", "[rollback]save_complete.txt"))
 		throw EXCEPTION("Could not mark the full-file rollback; existing save retained")

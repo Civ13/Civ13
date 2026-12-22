@@ -125,6 +125,7 @@
 #include "code\_helpers\_logging.dm"
 #include "code\_helpers\admin.dm"
 #include "code\_helpers\areas.dm"
+#include "code\_helpers\async_files.dm"
 #include "code\_helpers\cmp.dm"
 #include "code\_helpers\datum_pool.dm"
 #include "code\_helpers\directions.dm"
