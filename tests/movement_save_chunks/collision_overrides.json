@@ -18,6 +18,16 @@
       ]
     },
     {
+      "path": "code/game/mob/living/carbon/human/dancing.dm",
+      "declarations": [
+        {
+          "owner": "/obj/effect/dance_rig",
+          "declaration": "parent_type = /obj/effect/limb_rig",
+          "sha256_body": "29151d133a6098926be8556088b5cb7c13efbbbc751e63108ba56b8c0e9c6b58"
+        }
+      ]
+    },
+    {
       "path": "code/game/mob/living/living.dm",
       "declarations": [
         {
