@@ -249,6 +249,8 @@
 		return vehicle_wanted()
 	if (task == "trip")
 		return trip_wanted()
+	if (task == "repair")
+		return repair_wanted()
 	if (task == "order" || task == "propose")
 		return order_wanted()
 	if (QDELETED(work_spot) || !site_open(work_spot) || !may_do(task == "fell" ? "woodcutting" : "farming"))
@@ -269,6 +271,9 @@
 		return
 	if (task == "trip")
 		work_trip()
+		return
+	if (task == "repair")
+		work_repair()
 		return
 	if (task == "order" || task == "propose")
 		work_order()
@@ -352,6 +357,13 @@
 			return TRUE
 		SET_WEAK(work_spot, tree)
 		next_field_look = world.time + AWAY_LOOK_TIME
+	// A worn vehicle is mended before it is driven again.
+	if (!haul_load && world.time >= next_repair_look && may_do("vehicles"))
+		var/atom/tree = work_spot
+		if (find_repair())
+			return TRUE
+		SET_WEAK(work_spot, tree)
+		next_repair_look = world.time + AWAY_LOOK_TIME
 	// Goods far off are fetched with the faction's truck when it has one.
 	if (!haul_load && world.time >= next_trip_look && may_do("vehicles") && may_do("hauling"))
 		var/atom/tree = work_spot
@@ -397,6 +409,8 @@
 		parts += "built [built] part\s of what was pegged out"
 	if (vehicles_built)
 		parts += "built [vehicles_built] vehicle\s at the workshop"
+	if (mended)
+		parts += "made [mended] repair\s to the faction's vehicles"
 	if (trips)
 		parts += "made [trips] trip\s with a truck"
 	if (felled)
