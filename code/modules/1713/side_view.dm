@@ -191,14 +191,14 @@
 //////////////////////////////////////////////////////////////////////////////
 
 /datum/side_view
-	var/mob/living/viewer = null
+	var/mob/living/viewer = null // holder
 	var/client/shown_to = null
 	/// The way the picture looks: NORTH, SOUTH, EAST or WEST.
 	var/look = NORTH
 	var/popout = FALSE
-	var/obj/screen/side_view/picture/screen = null
-	var/obj/screen/side_view/frame/frame = null
-	var/obj/screen/side_view/button/window/window_button = null
+	var/obj/screen/side_view/picture/screen = null // owned
+	var/obj/screen/side_view/frame/frame = null // owned
+	var/obj/screen/side_view/button/window/window_button = null // owned
 	var/list/parts = null
 	var/timer = null
 	var/tmp/drawn_at = 0
@@ -453,7 +453,7 @@
 				outer = TRUE
 			else if (found.len < SIDE_VIEW_BUILDING)
 				found[N] = TRUE
-		if (outer && (locate(/obj/structure/simple_door) in F))
+		if (outer && storey_locate_at(/obj/structure/simple_door, F))
 			door_total += height
 			doors++
 	. = doors ? door_total / doors : total / found.len
@@ -604,7 +604,7 @@
 	var/list/floors = list()
 	var/top = 0
 	var/obj/roof/roof = null
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in T) // any storey
 		if (A.loc != T)
 			continue
 		if (istype(A, /obj/roof))
