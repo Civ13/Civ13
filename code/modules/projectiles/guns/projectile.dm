@@ -185,6 +185,9 @@
 /// Plays the cocking sound after a short delay for user.
 /obj/item/weapon/gun/projectile/proc/cock_gun(mob/user)
 	set waitfor = FALSE
+	if (ishuman(user))
+		var/mob/living/human/H = user
+		H.limb_work_gun("cock", src)
 	if (cocked_sound)
 		sleep(3)
 		if (user && loc) playsound(loc, cocked_sound, 75, TRUE)
@@ -326,6 +329,9 @@
 	if (gun_work_busy) return FALSE
 
 	user.next_load = world.time + 1
+	if (ishuman(user))
+		var/mob/living/human/H = user
+		H.limb_work_gun("magazine", src)
 
 	// special scenario: A is an ammo box, src is a PTRD or something
 	// turn A from the ammo magazine to the first bullet in the ammo magazine

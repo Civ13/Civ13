@@ -9,6 +9,7 @@
 /// Tenths of a second between looks at the controls, and when nobody is near to see.
 #define SEAT_LOOK 3
 #define SEAT_LOOK_UNSEEN 20
+#define SEAT_LOOK_CHAIR 5
 /// Tenths of a second a turn, a step or a shot goes on showing.
 #define SEAT_TURN_SHOWS 7
 #define SEAT_MOVE_SHOWS 14
@@ -72,7 +73,13 @@
 		return "loader"
 	if (istype(seat, /obj/structure/bed/chair/carseat))
 		return "passenger"
+	if (istype(seat, /obj/structure/bed/chair) || istype(seat, /obj/structure/bed/custsofa))
+		return "sit"
 	return null
+
+/// Returns TRUE when this person sits with nothing to work, so the arms are free for other things.
+/mob/living/human/proc/limb_sits()
+	return buckled && ((limb_control() in list("sit", "passenger", "loader")))
 
 /// Returns the axis of the vehicle this person drives, or null.
 /mob/living/human/proc/limb_vehicle_axis()
@@ -155,6 +162,9 @@
 			qdel(R)
 			R = null
 			now = null
+		if (R && R.mode == LIMBS_SEAT && R.acting)
+			sleep(1) // the arms are busy; the seat goes on after them
+			continue
 		if (!R || R.mode == LIMBS_IDLE || R.mode == LIMBS_SEAT || R.mode == LIMBS_GAIT)
 			R = limb_rig()
 			var/way = dance_facing(dir)
@@ -162,15 +172,18 @@
 			if (R.mode != LIMBS_SEAT || now != "[key]-[way]-[round_time]")
 				now = "[key]-[way]-[round_time]"
 				R.seat(kind, key, way, round_time, going, turn_now, lift, shot, limb_seat_armed(kind))
+				R.hold_shown = null
 		else
 			now = null
-		sleep(SEAT_LOOK)
+		sleep(kind == "sit" ? SEAT_LOOK_CHAIR : SEAT_LOOK)
 	limb_seat_on = FALSE
 	if (dance_rig && dance_rig.mode == LIMBS_SEAT)
 		dance_rig.rest(2)
 
-/// Returns "r" or "l" when that hand holds something of its own while the other works the reins, else null.
+/// Returns "r", "l" or "rl" for the hands that hold something of their own while the others are on the control, else null.
 /mob/living/human/proc/limb_seat_armed(kind)
+	if (kind == "sit" || kind == "passenger" || kind == "loader")
+		return "[r_hand ? "r" : ""][l_hand ? "l" : ""]" || null
 	if (kind != "mount" && kind != "reins")
 		return null
 	if (istype(r_hand, /obj/item/weapon) && !istype(r_hand, /obj/item/vehicleparts))
@@ -375,22 +388,24 @@
 				P += list("r_arm" = 30, "r_elbow" = 50, "l_arm" = 30, "l_elbow" = 50)
 			else
 				P += list("r_arm" = 20, "r_elbow" = -56, "l_arm" = 20, "l_elbow" = -56, "r_ashort" = 1, "l_ashort" = 1)
-		if ("passenger")
+		if ("passenger", "sit")
 			// Hands in the lap, swaying the other way from the driver's turn.
 			P["lean"] = bank * 5
 			if (side)
 				P += list("r_arm" = 22, "r_elbow" = 52, "l_arm" = 22, "l_elbow" = 52)
 			else
 				P += list("r_arm" = 16, "r_elbow" = -52, "l_arm" = 16, "l_elbow" = -52, "r_ashort" = 1, "l_ashort" = 1)
-	if (armed)
-		// The hand with a weapon keeps it ready at the side.
-		P["[armed]_arm"] = side ? 14 : 22
-		P["[armed]_elbow"] = side ? 34 : 8
-		P["[armed]_ashort"] = 0
+	for (var/s_held in list("r", "l"))
+		if (armed && findtext(armed, s_held))
+			// The hand with a weapon keeps it ready at the side.
+			P["[s_held]_arm"] = side ? 14 : 22
+			P["[s_held]_elbow"] = side ? 34 : 8
+			P["[s_held]_ashort"] = 0
 	return P
 
 #undef SEAT_LOOK
 #undef SEAT_LOOK_UNSEEN
+#undef SEAT_LOOK_CHAIR
 #undef SEAT_TURN_SHOWS
 #undef SEAT_MOVE_SHOWS
 #undef SEAT_SHOT_SHOWS

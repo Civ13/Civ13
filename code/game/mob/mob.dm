@@ -336,11 +336,17 @@
 	if (hand)
 		var/obj/item/W = l_hand
 		if (W)
+			if (ishuman(src))
+				var/mob/living/human/user = src
+				user.limb_use(W)
 			W.attack_self(src)
 			update_inv_l_hand()
 	else
 		var/obj/item/W = r_hand
 		if (W)
+			if (ishuman(src))
+				var/mob/living/human/user = src
+				user.limb_use(W)
 			W.attack_self(src)
 			update_inv_r_hand()
 	return

@@ -178,6 +178,8 @@
 
 /obj/effect/dance_rig/Destroy()
 	run++
+	act_run++
+	hold_run++
 	leave_group()
 	if (owner)
 		owner.vis_contents -= list(source, bare_source, src)
@@ -229,6 +231,8 @@
 	find_holds()
 	strike(list(), time, "out")
 	sleep(time)
+	if (run == me && !QDELETED(src))
+		held_again()
 	for (var/i = 1 to LIMBS_LINGER)
 		if (run != me)
 			return
@@ -252,10 +256,21 @@
 /obj/effect/dance_rig/proc/dress()
 	if (!owner || !source)
 		return
+	if (base_layer != creature_depth_true_layer(owner))
+		face(facing)
 	var/list/worn = list("body" = list(), "head" = list(), "l_fore" = list(), "r_fore" = list())
+	// In water the figure is cut at the water line as a whole, not picture by picture: an arm can come up out of it.
+	var/icon/water = limb_water_mask(owner.water_mask_state(), owner)
+	filters = water ? filter(type = "alpha", icon = water, flags = MASK_INVERSE) : null
 	for (var/n = 1 to owner.overlays_standing.len)
 		var/image/I = owner.overlays_standing[n]
-		if (I)
+		if (!I)
+			continue
+		if (water)
+			var/mutable_appearance/dry = new(I)
+			dry.filters = null
+			worn[dance_overlay_part(n)] += dry
+		else
 			worn[dance_overlay_part(n)] += I
 	source.icon = owner.stand_icon
 	source.overlays = worn["body"]
@@ -275,6 +290,25 @@
 		hem = new_hem
 		wide = !!over_hands.len
 		cut()
+
+/// Water mask state = the same mask three tiles wide and high.
+var/global/list/limb_water_masks = null
+
+/// Returns the picture of what the water hides, wide enough for arms held out, or null on dry ground.
+/proc/limb_water_mask(state, mob/living/human/H)
+	if (!state)
+		return null
+	LAZYINITLIST(limb_water_masks)
+	if (!limb_water_masks[state])
+		var/icon/one = H.get_water_mask_icon()
+		var/icon/wide = icon(one, , SOUTH, 1)
+		wide.Crop(-31, -31, 64, 64)
+		for (var/x in list(1, 65))
+			wide.Blend(icon(one, , SOUTH, 1), ICON_OVERLAY, x, 33)
+		// Everything under the water line, feet that hang lower than usual too.
+		wide.DrawBox("#ffffff", 1, 1, 96, 32)
+		limb_water_masks[state] = wide
+	return limb_water_masks[state]
 
 /// Icon and state = the row its hem ends at, or 0 when it leaves a gap between the legs.
 var/global/list/dance_hem_cache = null
@@ -385,12 +419,17 @@ var/global/list/dance_hold_cache = null
 		for (var/s in list("r", "l"))
 			var/obj/effect/dance_piece/P = pieces["[s]_held"]
 			P.alpha = away ? 0 : 255
-	var/side = facing & (EAST | WEST)
-	var/mirror = (facing == NORTH || facing == WEST) ? -1 : 1
 	for (var/s in list("r", "l"))
 		var/image/I = owner.dance_held_overlay(s == "r")
+		var/look = held_look(s)
+		var/obj/effect/dance_piece/held = pieces["[s]_held"]
+		held.dir = look
 		if (istype(I))
-			holds[s] = shield_on(s) ? dance_hold_middle(I, facing) : dance_hold(I, facing, side ? -3 * mirror : -0.5 + (s == "r" ? -6.5 : 6.5) * mirror, DANCE_FIST_Y)
+			var/mirror = (look == NORTH || look == WEST) ? -1 : 1
+			holds[s] = shield_on(s) ? dance_hold_middle(I, look) : dance_hold(I, look, (look & (EAST | WEST)) ? -3 * mirror : -0.5 + (s == "r" ? -6.5 : 6.5) * mirror, DANCE_FIST_Y)
+			if (held_over(s) && holds[s])
+				var/list/hold = holds[s]
+				holds[s] = list(-hold[1], hold[2])
 	place_music()
 
 /// Sets every piece's masks for the way the dancer faces.
@@ -421,12 +460,17 @@ var/global/list/dance_hold_cache = null
 /// Turns the dancer: picks the masks, the pictures and which pieces lie in front.
 /obj/effect/dance_rig/proc/face(new_dir)
 	facing = new_dir
+	// Up on a roof, or down again.
+	base_layer = creature_depth_true_layer(owner)
+	layer = base_layer
+	shadow.layer = base_layer - 0.001
 	source.dir = new_dir
 	bare_source.dir = new_dir
 	find_holds()
 	for (var/part in pieces)
 		var/obj/effect/dance_piece/P = pieces[part]
-		P.dir = new_dir
+		if (part != "r_held" && part != "l_held") // find_holds() turned those
+			P.dir = new_dir
 	var/list/order
 	switch (new_dir)
 		if (NORTH)
@@ -473,6 +517,8 @@ var/global/list/dance_hold_cache = null
 //   r_short, l_short, r_ashort, l_ashort   pixels a leg or an arm is drawn shorter, pointing at the viewer or away
 //   steady  1 keeps the trunk level however the legs bend, with the legs stretched to reach the ground
 //   swish   degrees the skirt swings
+//   r_aim, l_aim      1 points a held thing where the angle says, instead of along the forearm (limb_acts.dm)
+//   r_angle, l_angle  where it points: 0 the way the person faces, 90 straight up side on or out to that hand's side from the front, minus the other way
 //   tip     degrees a drink in the hand is tipped towards the mouth
 //   float   1 turns about the waist in mid-air instead of being set down on the ground
 //   squash  how much shorter the whole body is, 0 to 1
@@ -482,7 +528,9 @@ var/global/list/dance_hold_cache = null
 	var/side = facing & (EAST | WEST)
 	var/mirror = (facing == NORTH || facing == WEST) ? -1 : 1
 	var/mid = side ? 0 : -0.5
-	var/cup = mode == LIMBS_DANCE || mode == LIMBS_GAIT ? cup_side() : null
+	var/cup = mode == LIMBS_DANCE || mode == LIMBS_GAIT || mode == LIMBS_ONCE || mode == LIMBS_SEAT ? cup_side() : null
+	if (!cup && mode == LIMBS_GAIT)
+		cup = light_side()
 	// Clockwise raises the limb on the left of the screen, and a limb pointing west.
 	var/list/sign = side ? list("r" = -mirror, "l" = -mirror) : list("r" = mirror, "l" = -mirror)
 	var/list/out = list()
@@ -554,7 +602,10 @@ var/global/list/dance_hold_cache = null
 					// A drink stays level, except when it's drunk.
 					turn = (owner.lying ? -90 : 0) + P["tip"] * (side ? -mirror : -sign[s])
 				var/list/fist = dance_turned(0, (DANCE_FIST_Y - DANCE_ELBOW_Y) * arm_length, fore)
-				out["[s]_held"] = dance_joint_matrix(hold[1], hold[2], list(elbow[1] + shoulder[1] + fist[1] + (hold[1] - elbow_x) * apart, elbow[2] + shoulder[2] + fist[2] + (hold[2] - DANCE_FIST_Y) * apart), turn)
+				var/list/at = list(elbow[1] + shoulder[1] + fist[1] + (hold[1] - elbow_x) * apart, elbow[2] + shoulder[2] + fist[2] + (hold[2] - DANCE_FIST_Y) * apart)
+				out["[s]_held"] = P["[s]_aim"] ? held_pointed(s, hold, at, turn, P["[s]_aim"], P["[s]_angle"], sign[s]) : dance_joint_matrix(hold[1], hold[2], at, turn)
+			if (held_over(s))
+				out["[s]_held"] = matrix(-1, 0, 0, 0, 1, 0) * out["[s]_held"]
 		if (pieces["tune"])
 			var/list/at = dance_turned(0, (DANCE_FIST_Y - DANCE_ELBOW_Y) * arm_length, fore)
 			out["[s]_stick"] = playing_music() ? stick_matrix(s, list(elbow[1] + shoulder[1] + at[1], elbow[2] + shoulder[2] + at[2])) : matrix()
@@ -591,11 +642,13 @@ var/global/list/dance_hold_cache = null
 			return t
 	return (1 - cos(t * 180)) / 2
 
-/// Moves every piece from the last pose to a new one over time.
-/obj/effect/dance_rig/proc/strike(list/target, time, kind)
-	var/list/keys = list("hip", "lean", "head", "nod", "r_arm", "r_elbow", "l_arm", "l_elbow", "r_leg", "r_knee", "l_leg", "l_knee", "hop", "flare", "x", "y", "spin", "squash", "r_short", "l_short", "r_ashort", "l_ashort", "steady", "swish", "float", "tip")
+/// Moves every piece from the last pose to a new one over time, or only the "upper" or "lower" half of the body.
+/obj/effect/dance_rig/proc/strike(list/target, time, kind, only = null)
+	var/list/keys = list("hip", "lean", "head", "nod", "r_arm", "r_elbow", "l_arm", "l_elbow", "r_leg", "r_knee", "l_leg", "l_knee", "hop", "flare", "x", "y", "spin", "squash", "r_short", "l_short", "r_ashort", "l_ashort", "steady", "swish", "float", "tip", "r_aim", "l_aim", "r_angle", "l_angle")
 	if (!target)
 		return // a held pose
+	if (only)
+		target = half_pose(target, only)
 	var/list/from = pose.Copy()
 	// A finished flip starts the next move from upright instead of unwinding.
 	if (abs(from["spin"]) >= 360)
@@ -615,7 +668,11 @@ var/global/list/dance_hold_cache = null
 		tracks += list(pose_matrices(between))
 	for (var/part in pieces)
 		var/obj/effect/dance_piece/P = pieces[part]
-		dance_track(P, tracks, P.joint, time / steps)
+		if (!only || limb_upper(P.joint) == (only == "upper"))
+			dance_track(P, tracks, P.joint, time / steps)
+	if (only == "upper")
+		pose = target
+		return
 	dance_track(body, tracks, "body", time / steps)
 	if (from["hop"] || target["hop"])
 		animate(shadow, alpha = target["hop"] > 3 ? 90 : 0, transform = matrix() * max(0.5, 1 - target["hop"] * 0.012), time = time)
@@ -651,8 +708,18 @@ var/global/list/dance_hold_cache = null
 /obj/effect/dance_rig/proc/can_go_on()
 	if (QDELETED(src) || !owner || !owner.dance_can(dance in dance_seated(), dance in dance_lounging()))
 		return FALSE
-	// Their own steps end a dance; those the dance takes do not.
-	return owner.loc == spot && owner.step_x == spot_x && owner.step_y == spot_y
+	// Their own steps end a dance; those the dance takes do not, nor the way of whatever carries them.
+	// Walking off has started a gait by now (limb_moved), so a dancer found elsewhere on a craft was carried.
+	if (owner.loc == spot && owner.step_x == spot_x && owner.step_y == spot_y)
+		return TRUE
+	if (!owner.limb_carried())
+		return FALSE
+	mark_spot()
+	return TRUE
+
+/// Returns TRUE when this person is aboard something that can carry them along: a seat, a hull, a deck or a roof.
+/mob/living/human/proc/limb_carried()
+	return buckled || (locate(/obj/structure/vehicleparts/frame) in loc) || (locate(/obj/structure/trains) in loc)
 
 /// Remembers where the dancer stands, so that walking off ends the dance.
 /obj/effect/dance_rig/proc/mark_spot()
@@ -727,7 +794,7 @@ var/global/list/dance_hold_cache = null
 
 /// Returns TRUE when this person can be drawn with moving limbs here and now.
 /mob/living/human/proc/limbs_can()
-	if (stat || !isturf(loc) || free_diving || drowning || water_overlay || !stand_icon)
+	if (stat || !isturf(loc) || free_diving || water_slide_state || !stand_icon)
 		return FALSE
 	return body_motion_level() >= BODY_MOTION_FULL && (!render_target || creature_depth_hidden)
 

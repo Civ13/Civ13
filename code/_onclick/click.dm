@@ -104,6 +104,7 @@
 		if (istype(H.shoes, /obj/item/clothing/shoes/football)) //TODO TO DO: move it to football.dm
 			if (H.football)
 				var/obj/item/football/FB = H.football
+				H.limb_blow_next = "kick"
 				H.do_attack_animation(H.football)
 				H.football = null
 				FB.owner = null
@@ -237,6 +238,9 @@
 	var/obj/item/W = get_active_hand() //trying to resolve an item in hand
 	note_familiar_click(src, W, A) // research familiarity (familiarity.dm)
 	if (W && W == A) // Handle attack_self (using item in hand)
+		if (ishuman(src))
+			var/mob/living/human/user = src
+			user.limb_use(W)
 		W.attack_self(src, icon_x, icon_y)
 		if (hand)
 			update_inv_l_hand(0)

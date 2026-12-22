@@ -134,6 +134,9 @@ obj/aiming_overlay/proc/update_aiming_deferred()
 		return
 
 	var/success = FALSE
+	var/mob/living/human/H = owner
+	if (istype(H))
+		H.limb_hold("aim", thing, 12)
 
 	if (aiming_at)
 		if (aiming_at == target)

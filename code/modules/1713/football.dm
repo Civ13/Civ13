@@ -42,6 +42,7 @@
 		if (football)
 			var/obj/item/football/FB = football
 			src.do_attack_animation(football)
+			limb_act("kick")
 			FB.last_owner = src
 			if (A)
 				FB.throw_at(A, FB.throw_range, FB.throw_speed, src)

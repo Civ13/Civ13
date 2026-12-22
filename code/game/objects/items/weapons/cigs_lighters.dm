@@ -146,6 +146,10 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 	if (smoketime < 1)
 		die()
 		return
+	if (prob(8) && ishuman(loc))
+		var/mob/living/human/smoker = loc
+		if (smoker.wear_mask == src && !smoker.dance_rig)
+			smoker.limb_act("puff", smoker.limb_free_hand())
 	if (reagents && reagents.total_volume) // check if it has any reagents at all
 		if (ishuman(loc))
 			var/mob/living/human/C = loc
@@ -154,10 +158,17 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 		else // else just remove some of the reagents
 			reagents.remove_any(REM)
 
+/// Shows the one who has this in their mouth or hand cupping the flame.
+/obj/item/clothing/mask/smokable/proc/lit_by_smoker()
+	if (ishuman(loc))
+		var/mob/living/human/smoker = loc
+		smoker.limb_act("light up")
+
 /// Lights the smokable and shows flavor_text.
 /obj/item/clothing/mask/smokable/proc/light(var/flavor_text = "[usr] lights the [name].")
 	if (!lit)
 		lit = TRUE
+		lit_by_smoker()
 		damtype = "fire"
 		playsound(src, 'sound/items/cig_light.ogg', 75, TRUE, -1)//Play the nice sound.
 		if (reagents.get_reagent_amount("plasma")) // the plasma explodes when exposed to fire
@@ -392,6 +403,7 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 /obj/item/clothing/mask/smokable/pipe/light(var/flavor_text = "[usr] lights the [name].")
 	if (!lit && smoketime)
 		lit = TRUE
+		lit_by_smoker()
 		damtype = "fire"
 		icon_state = icon_on
 		item_state = icon_on

@@ -580,6 +580,7 @@
 /mob/living/human/proc/throw_up(var/bloody = FALSE, var/purge = VOMIT_STOMACH_PURGE)
 	if (!check_has_mouth() || stat == DEAD)
 		return FALSE
+	limb_act("vomit")
 	Stun(5)
 	if (bloody)
 		visible_message("<span class='warning'>[src] throws up blood!</span>","<span class='warning'>You throw up blood!</span>")
@@ -1406,6 +1407,8 @@
 				A.button.UpdateIcon()
 		user.dizzycheck = FALSE
 
+	if (!S && !C)
+		limb_look_far(W, G)
 	if (user.aiming)
 		user.aiming.update_aiming()
 	// The camera moved: loft figures that came on screen are checked for line of sight (loft_storeys.dm).

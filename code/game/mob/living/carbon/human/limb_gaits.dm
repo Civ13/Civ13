@@ -35,7 +35,11 @@ var/global/list/limb_gait_tracks = null
 			"stroll" = list(22, 24, 6),
 			"panic run" = list(44, 44, 3.2),
 			"crawl" = list(30, 18, 7),
-			"scramble" = list(26, 16, 8))
+			"scramble" = list(26, 16, 8),
+			"swim" = list(0, 40, 9), "wade" = list(16, 16, 8),
+			"haul" = list(26, 18, 6), "haul l" = list(26, 18, 6),
+			"tow" = list(25, 22, 5), "tow l" = list(25, 22, 5),
+			"limp" = list(24, 20, 6), "limp l" = list(24, 20, 6))
 	return limb_gait_sizes[gait]
 
 /// Returns the name of the way this person is moving now.
@@ -44,11 +48,36 @@ var/global/list/limb_gait_tracks = null
 		return "scramble"
 	if (prone)
 		return "crawl"
+	if (drowning || water_overlay)
+		var/line = water_mask_state()
+		if (limb_afloat())
+			return "swim"
+		if (line && line != "seashallow_over1")
+			return "wade"
 	if (m_intent == "stealth")
 		return "sneak"
+	if (pulling && isturf(pulling.loc))
+		return "[body_motion_haul_dir() ? "haul" : "tow"][limb_free_hand() ? " l" : ""]"
+	var/bad = limb_limps()
+	if (bad)
+		return bad == "l" ? "limp l" : "limp"
 	if (m_intent == "run")
 		return is_sprinting() ? "sprint" : "jog"
 	return "walk"
+
+/// Returns TRUE when this person is in water too deep to stand in.
+/mob/living/human/proc/limb_afloat()
+	return (drowning || water_overlay) && (swim_skill_applies(loc) || water_mask_state() == "seashallow_over3")
+
+/// Returns "r" or "l" for a leg too badly hurt to walk on evenly, or null.
+/mob/living/human/proc/limb_limps()
+	if (!bad_external_organs || !bad_external_organs.len)
+		return null
+	for (var/part in list("r_leg", "r_foot", "l_leg", "l_foot"))
+		var/obj/item/organ/external/leg = organs_by_name[part]
+		if (istype(leg) && (leg in bad_external_organs) && (leg.is_broken() || leg.is_dislocated()))
+			return copytext(part, 1, 2)
+	return null
 
 /// Swings the limbs for a move of dx, dy pixels drawn over time. Called for every step and part of a step.
 /mob/living/human/proc/limb_moved(dx, dy, time)
@@ -63,7 +92,8 @@ var/global/list/limb_gait_tracks = null
 		if (dance_rig && dance_rig.mode != LIMBS_ONCE && dance_rig.mode != LIMBS_SEAT)
 			qdel(dance_rig)
 		return
-	if (dance_rig && dance_rig.mode == LIMBS_ONCE)
+	// The legs walk on under a blow, a wave or a rifle at the shoulder (limb_acts.dm), not through a fall.
+	if (dance_rig && dance_rig.mode == LIMBS_ONCE && !dance_rig.acting && !dance_rig.holding)
 		return
 	var/obj/effect/dance_rig/R = limb_rig()
 	R.stepped(limb_gait(), sqrt(dx * dx + dy * dy) / time, time)
@@ -84,7 +114,7 @@ var/global/list/limb_gait_tracks = null
 		return
 	var/phase = 0
 	if (mode == LIMBS_GAIT)
-		phase = round(((world.time - gait_start) / gait_round) * GAIT_KEYS) % GAIT_KEYS
+		phase = gait_phase()
 	leave_group()
 	grip = 1
 	if (mode != LIMBS_GAIT)
@@ -93,19 +123,44 @@ var/global/list/limb_gait_tracks = null
 		find_holds()
 	if (facing != way)
 		face(way)
+		turned_away()
 	if (owner.limb_music)
 		find_holds()
 	gait = new_gait
 	gait_round = length
 	gait_start = world.time - phase * length / GAIT_KEYS
 	var/list/tracks = limb_gait_track(new_gait)
+	var/busy = acting || holding
 	for (var/part in pieces)
 		var/obj/effect/dance_piece/P = pieces[part]
-		limb_loop(P, tracks, P.joint, phase, length / GAIT_KEYS)
+		if (!busy || !limb_upper(P.joint))
+			limb_loop(P, tracks, P.joint, phase, length / GAIT_KEYS)
 	limb_loop(body, tracks, "body", phase, length / GAIT_KEYS)
 	animate(shadow, alpha = 0, time = 1)
 	animate(src, pixel_w = 0, pixel_z = 0, time = 1)
+	var/list/arms = pose
 	pose = limb_gait_pose(new_gait, 0, facing)
+	if (busy)
+		pose = half_pose(arms, "upper")
+
+/// Returns the key of its round the gait is at.
+/obj/effect/dance_rig/proc/gait_phase()
+	return round(((world.time - gait_start) / gait_round) * GAIT_KEYS) % GAIT_KEYS
+
+/// Lets the arms swing with the walk again after they did something else.
+/obj/effect/dance_rig/proc/arms_walk_on()
+	set waitfor = FALSE
+	var/me = ++act_run
+	strike(limb_gait_pose(gait, (gait_phase() + 2) * 360 / GAIT_KEYS, facing, cup_side() || light_side()), 2, "ease", "upper")
+	sleep(2)
+	if (me != act_run || mode != LIMBS_GAIT || acting || holding)
+		return
+	held_again()
+	var/list/tracks = limb_gait_track(gait)
+	for (var/part in pieces)
+		var/obj/effect/dance_piece/P = pieces[part]
+		if (limb_upper(P.joint))
+			limb_loop(P, tracks, P.joint, gait_phase(), gait_round / GAIT_KEYS)
 
 /// Runs one piece round a gait's keys for as long as it lasts, from the key phase.
 /proc/limb_loop(atom/movable/P, list/tracks, joint, phase, time)
@@ -125,7 +180,12 @@ var/global/list/limb_gait_tracks = null
 	var/me = ++run
 	while (run == me)
 		if (world.time >= gait_until)
-			if (owner && owner.limb_music && owner.limbs_can())
+			if (acting || holding)
+				// Standing now; the arms finish what they are at.
+				run++
+				mode = LIMBS_ONCE
+				strike(list(), 2, "out", "lower")
+			else if (owner && owner.limb_music && owner.limbs_can())
 				play_stroke(2)
 			else if (manner && owner && owner.dance_can())
 				dance = manner
@@ -146,7 +206,7 @@ var/global/list/limb_gait_tracks = null
 		var/list/hold = holds[s]
 		if (hold)
 			key += "-[s][hold[1]],[hold[2]],[shield_on(s)]"
-	var/cup = cup_side()
+	var/cup = cup_side() || light_side()
 	if (cup)
 		key += "-cup[cup]"
 	// The instrument's piece stays on the rig once it has been played.
@@ -165,6 +225,10 @@ var/global/list/limb_gait_tracks = null
 /proc/limb_gait_pose(which, angle, facing, cup)
 	if (which == "stroll" || which == "panic run")
 		return limb_manner_pose(which, angle, facing, cup)
+	if (which == "swim" || which == "wade")
+		return limb_water_pose(which, angle, facing)
+	if (findtext(which, "haul") || findtext(which, "tow") || findtext(which, "limp"))
+		return limb_burdened_pose(which, angle, facing, cup)
 	var/s = sin(angle)
 	var/c = cos(angle)
 	var/r_up = max(0, c)
@@ -218,6 +282,75 @@ var/global/list/limb_gait_tracks = null
 		P["steady"] = 1
 	return P
 
+/// Returns the pose of somebody wading or swimming, at an angle of their round.
+/proc/limb_water_pose(which, angle, facing)
+	var/side = facing & (EAST | WEST)
+	var/ahead = facing == EAST ? 1 : -1
+	var/s = sin(angle)
+	var/c = cos(angle)
+	var/list/P
+	if (which == "wade")
+		// Pushing against the water, the arms held up out of it and out for balance.
+		P = limb_gait_pose("walk", angle, facing)
+		P["r_arm"] = side ? 44 - 20 * s : 48 + 8 * s
+		P["l_arm"] = side ? 44 + 20 * s : 48 - 8 * s
+		P["r_elbow"] = side ? 48 : 22
+		P["l_elbow"] = side ? 48 : 22
+		P["lean"] = side ? ahead * (8 + 2 * c) : 3 * s
+		return P
+	// A crawl: low in the water, one arm coming over as the other pulls back under it.
+	if (side)
+		P = dance_pose(ra = 180 - angle, re = 40 * max(0, -s), la = 360 - angle, le = 40 * max(0, s), rl = 14 * s, ll = -14 * s, lean = ahead * (46 + 3 * c), head = ahead * -30, hop = -5)
+	else
+		P = dance_pose(ra = 88 + 66 * s, re = facing == SOUTH ? -34 - 26 * c : 24, la = 88 - 66 * s, le = facing == SOUTH ? -34 + 26 * c : 24, lean = 5 * s, head = -5 * s, hop = -5, nod = facing == SOUTH ? 1 : 0)
+	P["steady"] = 1
+	return P
+
+/// Returns the pose of a walk with a load behind or a bad leg, at an angle of its round. " l" is for the left hand or leg.
+/proc/limb_burdened_pose(which, angle, facing, cup)
+	var/side = facing & (EAST | WEST)
+	var/ahead = facing == EAST ? 1 : -1
+	var/near = facing == SOUTH ? 1 : -1
+	var/s = sin(angle)
+	var/hand = dd_hassuffix(which, " l") ? "l" : "r"
+	var/list/P = limb_gait_pose("walk", angle, facing)
+	if (findtext(which, "limp"))
+		// The good leg takes a full step, the bad one is hurried through and kept stiff, and the body dips over it.
+		var/on_bad = max(0, (hand == "r" ? 1 : -1) * s)
+		if (side)
+			P["[hand]_leg"] *= 0.45
+			P["[hand]_knee"] = -4
+			P["lean"] = ahead * (3 + 9 * on_bad)
+			P["head"] = ahead * -4 * on_bad
+			P["[hand]_arm"] = 8
+			P["[hand]_elbow"] = 14
+		else
+			P["[hand]_short"] = 0.4
+			P["lean"] = (hand == "r" ? -near : near) * 7 * on_bad
+			P["hip"] = (hand == "r" ? -near : near) * 0.9 * on_bad
+			P["head"] = -P["lean"] * 0.6
+		P["nod"] = 0.8 * on_bad
+		return dance_keep_cup(P, cup, side)
+	// One hand back on the load. A heavy one is leaned against, the knees bent.
+	var/heavy = !!findtext(which, "haul")
+	if (side)
+		P["[hand]_arm"] = heavy ? -52 : -34
+		P["[hand]_elbow"] = 4
+		if (heavy)
+			P["lean"] = ahead * (17 + 3 * sin(angle * 2))
+			P["head"] = ahead * -9
+			P["r_knee"] -= 14
+			P["l_knee"] -= 14
+			P["steady"] = 0
+	else
+		P["[hand]_arm"] = 16
+		P["[hand]_elbow"] = -6
+		P["[hand]_ashort"] = 2.2 * near
+		if (heavy)
+			P["nod"] = facing == SOUTH ? 1.6 : 0.4
+			P["lean"] = 2.5 * s
+	return cup == hand ? P : dance_keep_cup(P, cup, side)
+
 /// Returns the pose of a walk with a manner of its own, at an angle of its round.
 /proc/limb_manner_pose(which, angle, facing, cup)
 	var/side = facing & (EAST | WEST)
@@ -261,6 +394,8 @@ var/global/list/limb_gait_tracks = null
 /obj/effect/dance_rig/proc/once(list/moves, hold = 1)
 	set waitfor = FALSE
 	var/me = ++run
+	act_run++
+	acting = FALSE
 	mode = LIMBS_ONCE
 	grip = hold
 	leave_group()

@@ -232,6 +232,7 @@
 	for (var/obj/structure/D in hidden)
 		var/where = (D.loc == here) ? "right under you" : "to the [dir2text(get_dir(here, D.loc))]"
 		to_chat(src, SPAN_NOTICE("The floor sounds hollow [where]."))
+	limb_work_as("low")
 	if (!do_after(src, TRAPDOOR_SEARCH_TIME, src))
 		return
 	for (var/obj/structure/D in hidden)

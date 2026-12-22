@@ -88,6 +88,9 @@
 
 /// Cycles the lever of the gun for M, ejecting the casing and chambering the next one.
 /obj/item/weapon/gun/projectile/leveraction/proc/pump(mob/M as mob)
+	if (ishuman(M))
+		var/mob/living/human/H = M
+		H.limb_work_gun("lever", src)
 	playsound(M, cocked_sound, 60, TRUE)
 	if (!chambered)
 		M.visible_message("<span class='warning'>[M] cycles the [src]!</span>","<span class='warning'>You cycle the [src]!</span>")
