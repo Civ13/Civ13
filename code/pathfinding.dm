@@ -13,8 +13,9 @@
 	fScore[start] = heuristic(start, goal)
 	inOpen[start] = TRUE
 
-	// Track open nodes in a flat list; scan for min fScore each iteration.
-	// Avoids O(n) list removal (openSet -= x) on every iteration.
+	// Open nodes in a flat list, scanned for the lowest fScore each iteration.
+	// The picked node is cut out by index, so finished nodes are not scanned again.
+	// Cut keeps the order, so ties still go to the node found first.
 	var/list/openList = list(start)
 
 	var/traverse = 0
@@ -23,6 +24,7 @@
 		// Pick lowest fScore from open set
 		var/turf/current = null
 		var/lowest_f = 1.#INF
+		var/lowest_index = 0
 		for(var/i = 1; i <= openList.len; i++)
 			var/turf/candidate = openList[i]
 			if(closedSet[candidate])
@@ -31,12 +33,14 @@
 			if(f < lowest_f)
 				lowest_f = f
 				current = candidate
+				lowest_index = i
 		if(!current)
 			break
 
 		if(get_dist(current, goal) <= min_dist)
 			return reconstructPath(cameFrom, current)
 
+		openList.Cut(lowest_index, lowest_index + 1)
 		closedSet[current] = TRUE
 		inOpen -= current
 
