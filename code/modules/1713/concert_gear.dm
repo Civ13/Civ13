@@ -105,6 +105,11 @@
 /obj/structure/concert/seen_from_below()
 	return over_the_edge() && !storey_view_top(get_turf(src), storey_fitting - 1)
 
+// Gear on a map comes with the look of its storey.
+/obj/structure/concert/initialize()
+	..()
+	storey_fitting_show()
+
 // ---- sound -------------------------------------------------------------------
 
 /obj/structure/concert/sub
