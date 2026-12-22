@@ -225,6 +225,8 @@
 	candidate["state"] = "raid"
 	candidate["raid_faction"] = raid_faction
 	candidate -= "scav_run"
+	candidate -= "travel"
+	came_from = null
 	extraction_pouch_unmark(candidate)
 	return list("candidate" = candidate, "sequence" = candidate["raid_sequence"], "issued" = issued)
 

@@ -445,6 +445,17 @@ own, and `room_raid_benefits()` fills a raider's stomach and thirst when they de
 range adds 10 per level to the pistol, rifle and machine gun skills. Recipes can now use
 items that aren't stacks; those are matched by exact type.
 
+## Roads between the raid maps
+
+`/obj/effect/extraction_exit/road` leads to the raid map in `destination_map`. The server
+runs one raid map at a time, so a raider who takes one goes home as with any exit, and the
+account's `travel` keeps the maps they left (`from`) and are heading for (`to`).
+`chosen_next_map()` gives the next round's map: the voted one, or else the one most
+raiders took a road to. When an account deploys alone on its `to` map,
+`road_arrival_turf()` puts them beside the road back and uninsured finds keep their
+found-in-raid mark. That road is closed to them for the raid. Any deployment clears
+`travel`. Groups, cars and Scav runs start at the ordinary arrival points.
+
 ## First-access loot
 
 The industrial district closes thirty minutes after its round starts and warns

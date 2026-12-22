@@ -3104,6 +3104,7 @@
 #include "code\modules\1713\extraction\ipc_game.dm"
 #include "code\modules\1713\extraction\ipc_spool.dm"
 #include "code\modules\1713\extraction\transactions.dm"
+#include "code\modules\1713\extraction\travel.dm"
 #include "code\modules\1713\extraction\settlement.dm"
 #include "code\modules\1713\extraction\insurance.dm"
 #include "code\modules\1713\extraction\insurance_returns.dm"
