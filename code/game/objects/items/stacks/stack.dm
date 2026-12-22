@@ -2101,6 +2101,7 @@
 		// Practice: making it counts as field work for the next node (practice_work.dm).
 		note_craft_practice(user, "[recipe.result_type]")
 		player_activity.crafted(H, recipe.result_type)
+		faction_works_built(H, O) // faction_orders.dm
 		faith_house_built(H, O) // faith_houses.dm: building a house of worship earns faith points
 		H.accolade_crafted(recipe.result_type)
 		// Needs: the thing is made, whichever branch below finishes placing it (needs_focus.dm).

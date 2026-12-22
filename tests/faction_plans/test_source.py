@@ -25,7 +25,8 @@ class FactionPlansSource(unittest.TestCase):
 
     def test_board_accepts_every_plan_button(self):
         board = read('code/game/objects/structures/noticeboard.dm')
-        sent = set(re.findall(r'"(plan_\w+)"', proc(self.plans, 'proc/plans_panel')))
+        forms = proc(read('code/game/mob/groups/faction_orders.dm'), 'proc/faction_order_forms')
+        sent = set(re.findall(r'"(plan_\w+)"', proc(self.plans, 'proc/plans_panel') + forms))
         self.assertEqual(sent, set(re.findall(r'"(plan_\w+)"', proc(board, 'noticeboard/ui_actions'))))
         handled = set(re.findall(r'"(plan_\w+)"', proc(self.plans, 'proc/plans_act')))
         self.assertEqual(sent, handled)
