@@ -18,6 +18,7 @@ this document does not activate a server mode or authorize native runs.
   port is needed for the first source slice. Per-file provenance review precedes
   any external art/audio transfer, including apparently compatible ports.
 - First round target: a small cooperative expedition, provisionally 1-4 players.
+  Since then: Team Escape for up to 12 and Scattered for up to 24, chosen by vote.
   This is a design cap, not tested native capacity. The topology proof currently
   has one authored spawn; multiple safe starts require separate packing tests.
 - Progress is shared, monotone round state. Discovery does not depend on a
