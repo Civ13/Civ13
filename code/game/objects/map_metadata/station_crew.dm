@@ -2,6 +2,7 @@
 // their head gives them a post, and the shift runs until the escape shuttle
 // leaves (code/modules/station_shift). A few minutes in, one threat is drawn
 // against the crew: usually traitors among them (code/modules/station_traitor),
+// sometimes raiders after the reactor (code/modules/station_operatives),
 // see code/modules/station_crew/station_threats.dm. The station is a sealed set of
 // rooms in open space (compartments, open_space_eva), built by
 // tests/station_crew/build_map.py into maps/EFT/station_crew.dmm.
@@ -54,13 +55,14 @@
 	shift_started = TRUE
 	station_shift_start()
 	station_events_start()
+	arming_key_stow_spare() // station_operatives/arming_key.dm
 	addtimer(CALLBACK(src, PROC_REF(pick_threat)), STATION_CREW_THREAT_DELAY)
 	to_chat(world, "<font size=3>The shift has begun. Report to your department.</font>")
 
 /// Draws this shift's threat and starts it, trying another when one cannot start and again later when none can. Returns the threat.
 /obj/map_metadata/station_crew/proc/pick_threat()
 	var/datum/station_shift/S = station_shift()
-	if (threat || !S || S.shuttle == "gone")
+	if (threat || !S || S.over || S.shuttle == "gone")
 		return threat
 	var/list/tried = list()
 	while (TRUE)
@@ -81,9 +83,13 @@
 /obj/map_metadata/station_crew/station_storm_shelter(storey)
 	return storey == 1 || storey == 3
 
+// The Captain guards an arming key whatever the threat turns out to be.
+/obj/map_metadata/station_crew/arming_keys()
+	return TRUE
+
 /obj/map_metadata/station_crew/update_win_condition()
 	var/datum/station_shift/S = station_shift()
-	return S && S.shuttle == "gone"
+	return S && S.over
 
 // ---------------------------------------------------------------- Extended
 
@@ -113,6 +119,9 @@
 
 /obj/map_metadata/station_crew/extended/pick_threat()
 	return null
+
+/obj/map_metadata/station_crew/extended/arming_keys()
+	return FALSE
 
 /obj/map_metadata/station_crew/extended/update_win_condition()
 	return FALSE
@@ -149,6 +158,11 @@
 	head = TRUE
 	max_positions = 1
 	uniform = /obj/item/clothing/under/generic_officer
+
+/datum/job/civilian/crew_round/station/captain/equip(mob/living/human/H)
+	. = ..()
+	if (.)
+		arming_key_for_captain(H) // station_operatives/arming_key.dm
 
 /datum/job/civilian/crew_round/station/command
 	allowed_maps = list(MAP_STATION_CREW, MAP_STATION_EXTENDED)

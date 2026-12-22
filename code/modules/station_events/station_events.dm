@@ -64,7 +64,7 @@
 /datum/station_events/proc/fire(kind = null)
 	timer_id = null
 	var/datum/station_shift/S = station_shift()
-	if (!S || S.shuttle == "gone")
+	if (!S || S.over || S.shuttle == "gone")
 		return null
 	if (!kind)
 		kind = pickweight(station_event_kinds())

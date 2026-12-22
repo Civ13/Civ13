@@ -121,14 +121,21 @@
 			list(/obj/item/weapon/id_badge, "the Head of Security's ID badge", "security_head"),
 			list(/obj/item/reactor_fuel_element/fuel_salt, "a canister of reactor fuel salt", null),
 			list(/obj/item/weapon/melee/stunbaton, "a stun baton", null),
+			list(/obj/item/arming_key, "an arming key, the Captain's or the spare in the safe in their office", null),
 		)
 	return targets
+
+/// TRUE when something the steal list entry names is aboard: a badge issued, an arming key handed out.
+/proc/traitor_steal_offered(list/entry)
+	if (entry[3])
+		return !!traitor_badge_for(entry[3])
+	return entry[1] != /obj/item/arming_key || world_arming_keys().len > 0 // arming_key.dm
 
 /// Returns a steal objective for traitor T on something no other objective of theirs names.
 /proc/traitor_steal_objective(datum/antagonist/traitor/T)
 	var/list/choices = list()
 	for (var/list/entry in traitor_steal_targets())
-		if (entry[3] && !traitor_badge_for(entry[3]))
+		if (!traitor_steal_offered(entry))
 			continue
 		var/taken = FALSE
 		for (var/datum/objective/steal/S in T.objectives)
@@ -138,7 +145,7 @@
 			choices += list(entry)
 	if (!choices.len)
 		for (var/list/entry in traitor_steal_targets())
-			if (!entry[3])
+			if (!entry[3] && traitor_steal_offered(entry))
 				choices += list(entry)
 	var/list/entry = pick(choices)
 	var/datum/objective/steal/station/O = new

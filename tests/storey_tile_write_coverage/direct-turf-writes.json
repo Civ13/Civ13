@@ -1376,6 +1376,22 @@
       "count": 1,
       "class": "physical-terrain",
       "why": "Debris holes a ground-storey hull wall turf to plating with a girder; storey hull spots are loft wall pieces removed with qdel instead, verified by tests/station_events/run.py."
+    },
+    {
+      "path": "code/modules/station_operatives/raider_boat.dm",
+      "scope": "/datum/raider_boat/proc/build",
+      "source": "T = T.ChangeTurf(mark == ? /turf/wall/sub_bulkhead/sub_shielding/raider_boat : /turf/floor/plating/dark/raider_boat, FALSE, FALSE)",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "The raider boat is a turf body on the ground storey: these write only her own tiles out in open space, checked clear of every structure before she is built; verified by tests/station_operatives/run.py."
+    },
+    {
+      "path": "code/modules/station_operatives/raider_boat.dm",
+      "scope": "/datum/raider_boat/proc/scrap",
+      "source": "T.ChangeTurf(body.open_turf, FALSE, FALSE)",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "The raider boat is a turf body on the ground storey: these write only her own tiles out in open space, checked clear of every structure before she is built; verified by tests/station_operatives/run.py."
     }
   ]
 }
