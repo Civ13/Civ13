@@ -311,7 +311,7 @@ var/looks_runtime_error = FALSE
 	SET_LAZY_ON(driver, buckled, null)
 	wheel_seat.airframe_shifted = TRUE
 	wheel_seat.airframe_unfit()
-	qdel(driver)
+	driver.loc = null // or the next vehicle built here runs them over
 	for (var/obj/structure/vehicleparts/frame/F in A.components)
 		if (F.mwheel)
 			F.mwheel.broken = TRUE
