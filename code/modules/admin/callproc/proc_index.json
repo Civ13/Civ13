@@ -948,6 +948,7 @@
 "/datum/agent_character/discord:finish": ["reason", "Lets go of the character. Whatever the game was still asking is left unanswered."],
 "/datum/agent_character/discord:follow": ["window, href", "Follows a link of a window, or with no window one of a chat line, that the player was shown."],
 "/datum/agent_character/discord:held_still": ["", "Why the character can't act at all right now, or null."],
+"/datum/agent_character/discord:linking": ["", "Whether a BYOND account was linked while they play, and the character has no slot of it yet (discord_adoption.dm)."],
 "/datum/agent_character/discord:menu": ["datum/agent_discord_watch/W, list/req", "Returns the right-click menu for a tile or one thing: what is there, and each thing's commands."],
 "/datum/agent_character/discord:news": ["datum/agent_discord_watch/W", "Returns what W's page has not been told yet, or null."],
 "/datum/agent_character/discord:own_commands": ["", "Returns the character's own commands by the game's tab names."],

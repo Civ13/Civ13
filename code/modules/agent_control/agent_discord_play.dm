@@ -77,13 +77,18 @@
 		finish("Your character has died.")
 	else if (body.client)
 		finish("You joined the game with this character.")
-	else if (!agent_control.discord_play_owned(discord, body, owner))
+	else if (!agent_control.discord_play_owned(discord, body, owner) && !linking())
 		finish("This character is no longer yours to play here.")
 	else if (page_away())
 		finish("You were away for a while.")
 	else
 		return TRUE
 	return FALSE
+
+/// Whether a BYOND account was linked while they play, and the character has no slot of it yet (discord_adoption.dm).
+/datum/agent_character/discord/proc/linking()
+	var/mob/living/human/H = body
+	return owner == "d:[discord]" && ishuman(H) && H.persistence_owner_ckey == owner && !discord_character_settled(owner)
 
 /// Whether the page has been silent for too long.
 /datum/agent_character/discord/proc/page_away()
