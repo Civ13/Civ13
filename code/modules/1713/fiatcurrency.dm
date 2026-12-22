@@ -11,6 +11,23 @@
 
 var/global/datum/currency_list/fiat = new()
 
+// The list itself is not saved. Printers and notes are, so each puts its own
+// currency back on the list when a saved world loads (or when a note arrives
+// from another land). A seventh entry marks a record that was only worked out
+// from an old printer's name; the first note of that currency replaces it.
+/// Puts currency id back on the list from a saved printer or note. An existing record is kept unless it was a guess.
+/proc/fiat_restore(id, list/record)
+	if (!istext(id) || !length(id) || !islist(record) || record.len < 6)
+		return
+	var/list/known = fiat.currency_list[id]
+	if (!islist(known))
+		fiat.currency_list[id] = record.Copy()
+	else if (known.len >= 7 && record.len < 7)
+		var/active = known[5]
+		known = record.Copy()
+		known[5] = active
+		fiat.currency_list[id] = known
+
 /obj/item/stack/money/fiat
 	name = "fiat money"
 	desc = "Fiat money."
@@ -35,11 +52,21 @@ var/global/datum/currency_list/fiat = new()
 		icon_state = fiat.currency_list[fiat_id][4]
 		if (fiat.currency_list[fiat_id].len >= 6)
 			value = fiat.currency_list[fiat_id][6]
-	else
+	else if (!restoring) // a loaded note gets its id and name from the save
 		name = "This is broken, contact an admin."
 		singular_name = "This is broken, contact an admin."
 		desc = "This is broken, contact an admin."
 		message_admins("Fiat currency was created without a valid fiat_id var!")
+
+/obj/item/stack/money/fiat/after_load()
+	..()
+	if (!fiat_id)
+		return
+	var/plain_desc = desc
+	var/cut = findtext(plain_desc, ". The ID number of this currency is ")
+	if (cut)
+		plain_desc = copytext(plain_desc, 1, cut)
+	fiat_restore(fiat_id, list(name, singular_name, plain_desc, icon_state, 0, value))
 
 /** Handles merging this fiat stack with another stack of the same currency type. */
 /obj/item/stack/money/fiat/attackby(obj/item/stack/money/fiat/W as obj, mob/user as mob)
@@ -92,6 +119,19 @@ var/global/datum/currency_list/fiat = new()
 	var/cloth = 0
 	var/real_money_inside = 0
 	var/exchange_rate = 1
+	var/list/currency_record // this printer's entry in the currency list, saved with it
+
+/obj/structure/money_printer/after_load()
+	..()
+	if (!fiat_id)
+		return
+	if (!islist(currency_record) || currency_record.len < 6)
+		var/title = replacetext(name, " printer", "")
+		fiat_restore(fiat_id, list(title, title, title, "dollar", 1, 0, TRUE))
+	else
+		fiat_restore(fiat_id, currency_record)
+	var/list/record = fiat.currency_list[fiat_id]
+	record[5] = 1
 
 /** Prompts the user for an amount to print and converts stored cloth into new fiat currency banknotes. */
 /obj/structure/money_printer/proc/print_money(user)
@@ -218,6 +258,7 @@ var/global/datum/currency_list/fiat = new()
 			fiat_id = currency_code
 			if (currency_revival == 1)
 				fiat.currency_list[fiat_id][5] = 1
+				currency_record = fiat.currency_list[fiat_id]
 				name = "[fiat.currency_list[fiat_id][1]] printer"
 				to_chat(user, "You rebuild the printer for the [fiat.currency_list[fiat_id][1]].")
 				return
@@ -250,6 +291,7 @@ var/global/datum/currency_list/fiat = new()
 
 				var/list/currency_to_add = list(currency_name, currency_singular, currency_desc, currency_icon[2], 1, 0)
 				fiat.currency_list[fiat_id] = currency_to_add
+				currency_record = currency_to_add
 				name = "[fiat.currency_list[fiat_id][1]] printer"
 				return
 		return
