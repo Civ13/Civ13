@@ -1,0 +1,30 @@
+# Tilted view (playable 2.5D)
+
+`code/modules/free_view/tilt.dm` and `solid.dm` tilt the freely turned view (`free_view.dm`), so the player sees the land from
+above at an angle and still plays on the real map. **Tilted View** (OOC tab) turns it on and off. It is off by default, and
+sends nothing while it is off. The small 2.5D window of the side view ([side-view.md](side-view.md)) is separate.
+
+## The picture
+
+- The ground's planes are turned, then squashed to `TILT_SQUASH` (0.625) of their height. With P for the two together, what
+  stands gets the inverse of P about its foot, and a height is put in as the inverse of P times (0, height). It can't be a pixel
+  offset, since the planes would turn and squash that too.
+- A storey is 40 pixels (`TILT_STOREY`). Walls, upper floors and roofs are plain in colour; doors and windows keep their
+  own picture on the wall's side.
+- Everything with a height is on `TILT_PLANE`, over the light and in order of depth (`tilt_layer()`). Each piece is coloured by
+  the light of its own tile, and a wall's side by that of the tile it faces.
+- Tables, boxes (lockers, machines), railings and ropes have a shape made from their own icon (`tilt_solid_types()`), so they
+  turn with the ground. Icons larger than a tile still face the viewer.
+
+## What is cut away
+
+- `tilt_cut()` decides for whole straight walls, not tile by tile, so nothing ends in steps. In a building, a wall goes down when
+  a room lies behind it. Outside, the building or wall that would hide the player goes down.
+- In an indoor hall that is open to its roof, everything on the viewer's side of the player goes down, and the galleries on the
+  other sides show whole, with who and what is on them (`hall_look()`).
+- What the line of sight hides stays hidden. A building partly in sight shows its whole roof, and never what is inside.
+
+## Cost
+
+Measured in the whole game with one player: 4 ms a look outdoors on a small map with a few houses, three looks a second. In the rave venue
+candidate with 437 people it is about 40 ms. `tiles_round()` and `free_view_never()` keep it down: `range()` alone took 34 ms there.

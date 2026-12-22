@@ -155,26 +155,15 @@ var/global/list/tilt_table_cache = null // lazy: picture = list(top, legs)
 	var/mid = up + tall / 2
 	return matrix(place[3], k * qx, place[1] + mid * qx, place[4], k * qy, place[2] + mid * qy)
 
-/// Returns the point x, y of the map, from a tile's middle, as the screen's quarter has it.
-/datum/free_view/proc/on_quarter(x, y)
-	switch (quarter)
-		if (90)
-			return list(-y, x)
-		if (180)
-			return list(-x, -y)
-		if (270)
-			return list(y, -x)
-	return list(x, y)
-
 /// Returns the place of an upright face with its foot's middle at x, y whose picture runs toward ax, ay.
 /datum/free_view/proc/upright_place(x, y, ax, ay)
-	return on_quarter(x, y) + on_quarter(ax, ay)
+	return free_view_screen_offset(x, y, quarter) + free_view_screen_offset(ax, ay, quarter)
 
 /// Returns the place of a flat picture at x, y, wide and deep of a tile, laid the way the map lies.
 /datum/free_view/proc/flat_place(x, y, wide = 1, deep = 1)
-	var/list/right = on_quarter(wide, 0)
-	var/list/far = on_quarter(0, deep)
-	return on_quarter(x, y) + list(right[1], far[1], right[2], far[2])
+	var/list/right = free_view_screen_offset(wide, 0, quarter)
+	var/list/far = free_view_screen_offset(0, deep, quarter)
+	return free_view_screen_offset(x, y, quarter) + list(right[1], far[1], right[2], far[2])
 
 /// Returns the sides of a tile that face the viewer at any time in the leg in hand, as directions of the map.
 /datum/free_view/proc/sides_seen()
