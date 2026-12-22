@@ -1,0 +1,699 @@
+#!/usr/bin/env python3
+"""Draw the concert stage gear: speakers, lights, truss, decks and light beams.
+
+Plain scripted pixel work with Pillow; nothing is random, so a rerun writes the
+same bytes. Four sheets:
+
+  icons/obj/concert.dmi        32x32  small gear, stage deck, truss, hand items
+  icons/obj/concert_tall.dmi   32x64  speaker towers, screen, stands, racks
+  icons/obj/concert_wide.dmi   64x32  DJ decks, sound desk, lighting desk
+  icons/effects/concert_light.dmi  320x320  beam and pool, white, tinted in game
+
+Nothing here is striped, checkered or flashing: the lamps only have an off and a
+lit picture, and all movement is slow and done in game (concert_gear.dm).
+
+  python3 tests/sprites/create_concert.py                  write the sheets
+  python3 tests/sprites/create_concert.py --check          compare with the sheets
+  python3 tests/sprites/create_concert.py --preview <png>  also write a labelled picture
+"""
+import argparse
+import io
+import math
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageDraw, PngImagePlugin
+
+ROOT = Path(__file__).resolve().parents[2]
+INK = (18, 18, 24)
+CASE = (46, 47, 56)
+CASE_HI = (72, 74, 86)
+CASE_LO = (30, 31, 38)
+CLOTH = (36, 37, 44)
+STEEL = (150, 154, 164)
+STEEL_HI = (202, 206, 214)
+STEEL_LO = (92, 95, 106)
+CONE = (24, 24, 30)
+CONE_HI = (66, 68, 80)
+LAMP_OFF = (92, 104, 124)
+LAMP_ON = (255, 246, 214)
+
+
+def sh(c, f):
+    return tuple(max(0, min(255, int(round(v * f)))) for v in c[:3])
+
+
+def mix(a, b, t):
+    return tuple(int(round(a[i] * (1 - t) + b[i] * t)) for i in range(3))
+
+
+class Pic:
+    def __init__(self, w=32, h=32):
+        self.w, self.h = w, h
+        self.im = Image.new("RGBA", (w, h))
+        self.px = self.im.load()
+
+    def p(self, x, y, c, a=255):
+        if 0 <= x < self.w and 0 <= y < self.h:
+            self.px[int(x), int(y)] = tuple(c[:3]) + (a,)
+
+    def rect(self, x0, y0, x1, y1, c):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                self.p(x, y, c)
+
+    def line(self, x0, y0, x1, y1, c):
+        n = max(abs(x1 - x0), abs(y1 - y0), 1)
+        for i in range(n + 1):
+            self.p(round(x0 + (x1 - x0) * i / n), round(y0 + (y1 - y0) * i / n), c)
+
+    def disc(self, cx, cy, rx, c, ry=None):
+        ry = rx if ry is None else ry
+        for y in range(self.h):
+            for x in range(self.w):
+                if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1:
+                    self.p(x, y, c)
+
+    def box(self, x0, y0, x1, y1, c):
+        """A dark-edged box lit from the top left."""
+        self.rect(x0, y0, x1, y1, INK)
+        self.rect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, c)
+        self.rect(x0 + 1, y0 + 1, x1 - 1, y0 + 1, sh(c, 1.35))
+        self.rect(x0 + 1, y0 + 2, x0 + 1, y1 - 1, sh(c, 1.18))
+        self.rect(x1 - 1, y0 + 2, x1 - 1, y1 - 1, sh(c, 0.8))
+        self.rect(x0 + 2, y1 - 1, x1 - 1, y1 - 1, sh(c, 0.7))
+
+    def cone(self, cx, cy, r):
+        """A speaker cone: surround, paper, dust cap with one glint."""
+        self.disc(cx, cy, r, INK)
+        self.disc(cx, cy, r - 0.9, CONE_HI)
+        self.disc(cx, cy, r - 1.8, CONE)
+        self.disc(cx + 0.3, cy + 0.4, max(1.2, r * 0.62), sh(CONE_HI, 0.72))
+        self.disc(cx, cy, max(0.8, r * 0.34), CONE_HI)
+        self.p(int(cx - r * 0.2), int(cy - r * 0.25), STEEL)
+
+    def shadow(self, x0, x1, y):
+        for x in range(x0, x1 + 1):
+            if not self.px[x, y][3]:
+                self.p(x, y, (0, 0, 0), 70)
+
+
+# ---------------------------------------------------------------- 32x32
+def sub(on=False):
+    c = Pic()
+    c.box(1, 6, 30, 30, CASE)
+    c.rect(4, 9, 27, 27, CLOTH)
+    c.cone(15.5, 18, 8.6)
+    for x in (3, 28):
+        for y in (8, 28):
+            c.p(x, y, STEEL_LO)
+    c.rect(13, 28, 18, 28, sh(STEEL_LO, 0.9))
+    c.shadow(2, 29, 31)
+    return c
+
+
+def wedge(direction):
+    """A floor monitor; its face tips up towards the way it points."""
+    c = Pic()
+    if direction in ("S", "N"):
+        c.box(3, 15, 28, 28, CASE)
+        if direction == "S":
+            c.rect(5, 17, 26, 25, CLOTH)
+            c.cone(11.5, 21, 4.4)
+            c.cone(20.5, 21, 4.4)
+            c.rect(5, 26, 26, 26, CASE_LO)
+        else:
+            c.rect(5, 18, 26, 26, CASE_LO)
+            c.rect(12, 20, 19, 23, STEEL_LO)
+            c.rect(13, 21, 18, 22, INK)
+    else:
+        for y in range(14, 29):
+            x1 = 14 + (y - 14)
+            c.rect(6, y, min(27, x1), y, CASE if y > 15 else CASE_HI)
+        c.line(14, 14, 27, 27, sh(CLOTH, 1.5))
+        c.line(13, 14, 26, 27, CLOTH)
+        c.line(15, 14, 28, 27, INK)
+        c.rect(6, 28, 28, 28, INK)
+        c.rect(5, 14, 5, 28, INK)
+        c.rect(6, 13, 14, 13, INK)
+        c.rect(8, 19, 11, 21, STEEL_LO)
+        if direction == "W":
+            c.im = c.im.transpose(Image.FLIP_LEFT_RIGHT)
+            c.px = c.im.load()
+    c.shadow(5, 27, 29)
+    return c
+
+
+def par(on):
+    """A round floor can on a yoke, tipped up."""
+    c = Pic()
+    c.rect(8, 27, 23, 28, INK)
+    c.rect(9, 27, 22, 27, STEEL_LO)
+    c.line(8, 16, 8, 27, STEEL_LO)
+    c.line(23, 16, 23, 27, STEEL_LO)
+    c.disc(15.5, 17, 7.6, INK)
+    c.disc(15.5, 17, 6.7, CASE_HI)
+    c.disc(15.5, 17, 5.4, INK)
+    c.disc(15.5, 17, 4.7, LAMP_ON if on else LAMP_OFF)
+    if on:
+        c.disc(15, 16.5, 2.6, (255, 255, 248))
+    else:
+        c.disc(14.5, 15.5, 1.8, sh(LAMP_OFF, 1.35))
+    c.shadow(7, 24, 29)
+    return c
+
+
+def mover(on):
+    """A moving head hung from a clamp: base above, yoke, head below."""
+    c = Pic()
+    c.rect(14, 0, 17, 2, STEEL)
+    c.rect(14, 0, 14, 2, STEEL_HI)
+    c.box(8, 3, 23, 9, CASE)
+    c.rect(11, 5, 15, 6, (40, 86, 92))
+    c.p(20, 6, (112, 196, 120))
+    c.box(8, 10, 11, 20, CASE_HI)
+    c.box(20, 10, 23, 20, CASE_HI)
+    c.disc(15.5, 18.5, 6.6, INK)
+    c.disc(15.5, 18.5, 5.7, CASE)
+    c.disc(15.5, 20, 4.4, INK)
+    c.disc(15.5, 20, 3.6, LAMP_ON if on else LAMP_OFF)
+    c.disc(15, 19.4, 1.5, (255, 255, 250) if on else sh(LAMP_OFF, 1.35))
+    return c
+
+
+def truss(vertical=False):
+    """Aluminium box truss with a diagonal lacing, see-through between the tubes."""
+    c = Pic()
+    for y in (10, 21):
+        c.rect(0, y - 1, 31, y + 1, STEEL)
+        c.rect(0, y - 1, 31, y - 1, STEEL_HI)
+        c.rect(0, y + 2, 31, y + 2, INK)
+        c.rect(0, y - 2, 31, y - 2, INK)
+    for x0, x1 in ((0, 8), (16, 24)):
+        c.line(x0, 19, x1, 13, STEEL_LO)
+        c.line(x1, 13, x0 + 15, 19, STEEL_LO)
+        c.line(x0, 18, x1, 12, sh(STEEL, 0.9))
+        c.line(x1, 12, x0 + 15, 18, sh(STEEL, 0.9))
+    if vertical:
+        c.im = c.im.transpose(Image.ROTATE_90)
+        c.px = c.im.load()
+    return c
+
+
+def truss_corner():
+    c = Pic()
+    c.box(7, 7, 24, 24, STEEL_LO)
+    c.box(10, 10, 21, 21, STEEL)
+    for x in (9, 22):
+        for y in (9, 22):
+            c.p(x, y, STEEL_HI)
+    c.disc(15.5, 15.5, 2.4, INK)
+    return c
+
+
+def hazer(on):
+    c = Pic()
+    c.box(4, 14, 27, 27, CASE)
+    c.rect(6, 17, 12, 24, CASE_LO)
+    c.disc(9, 20.5, 2.6, INK)
+    c.disc(9, 20.5, 1.6, STEEL_LO)
+    c.rect(16, 17, 24, 20, INK)
+    c.rect(17, 18, 21, 19, (64, 128, 132) if on else (34, 52, 56))
+    c.p(23, 18, (112, 196, 120) if on else CASE_HI)
+    c.rect(11, 11, 20, 12, STEEL_LO)
+    c.rect(11, 10, 20, 10, STEEL)
+    c.rect(11, 13, 12, 13, INK)
+    c.rect(19, 13, 20, 13, INK)
+    c.rect(6, 28, 8, 28, INK)
+    c.rect(23, 28, 25, 28, INK)
+    c.shadow(5, 26, 29)
+    return c
+
+
+def flight_case():
+    c = Pic()
+    body = (52, 60, 78)
+    c.box(2, 9, 29, 28, body)
+    for y in (9, 17, 28):
+        c.rect(2, y, 29, y, STEEL_LO)
+    c.rect(3, 10, 28, 10, STEEL)
+    for x in (2, 29):
+        c.rect(x, 9, x, 28, STEEL_LO)
+    for x, y in ((2, 9), (28, 9), (2, 27), (28, 27)):
+        c.rect(x, y, x + 1, y + 1, STEEL_HI)
+    for x in (8, 22):
+        c.rect(x, 15, x + 2, 19, STEEL)
+        c.p(x + 1, 17, INK)
+    c.rect(13, 21, 18, 23, INK)
+    c.rect(14, 21, 17, 21, STEEL)
+    c.rect(5, 29, 7, 30, INK)
+    c.rect(24, 29, 26, 30, INK)
+    c.shadow(8, 23, 29)
+    return c
+
+
+def cable_ramp():
+    c = Pic()
+    c.rect(0, 10, 31, 21, INK)
+    c.rect(0, 11, 31, 20, (62, 62, 68))
+    c.rect(0, 11, 31, 11, (92, 92, 98))
+    c.rect(0, 14, 31, 17, (176, 142, 46))
+    c.rect(0, 14, 31, 14, (206, 172, 70))
+    c.rect(0, 17, 31, 17, (134, 106, 34))
+    c.rect(0, 20, 31, 20, (44, 44, 50))
+    return c
+
+
+def stage_deck():
+    """Matt black boards: one even tone with a faint seam, so a large stage stays calm."""
+    c = Pic()
+    c.rect(0, 0, 31, 31, (47, 47, 53))
+    for x, y in ((5, 7), (21, 4), (13, 19), (27, 25), (8, 28), (18, 12)):
+        c.p(x, y, (51, 51, 57))
+        c.p(x + 1, y, (51, 51, 57))
+    for x, y in ((11, 5), (25, 14), (3, 17), (16, 27), (22, 21)):
+        c.p(x, y, (44, 44, 50))
+    return c
+
+
+def dance_floor():
+    """Sealed dark resin for the crowd: a single tone with a soft mottle."""
+    c = Pic()
+    c.rect(0, 0, 31, 31, (58, 57, 66))
+    for i in range(26):
+        x, y = (i * 13 + 5) % 31, (i * 19 + 3) % 31
+        c.p(x, y, (61, 60, 69) if i % 2 else (55, 54, 63))
+    return c
+
+
+def club_carpet():
+    """Short plain carpet in light greys: each colour of it is a tint, and none has a pattern."""
+    c = Pic()
+    c.rect(0, 0, 31, 31, (222, 222, 226))
+    for i in range(60):
+        x, y = (i * 13 + 5) % 32, (i * 23 + i // 7 + 3) % 32
+        c.p(x, y, (230, 230, 234) if i % 2 else (212, 212, 217))
+    return c
+
+
+def crowd_barrier():
+    """The barrier in front of a stage: one solid panel with a padded top, no bars."""
+    c = Pic()
+    c.rect(0, 14, 31, 27, (58, 60, 70))
+    c.rect(0, 14, 31, 14, (50, 52, 61))
+    c.rect(0, 11, 31, 13, (92, 95, 108))
+    c.rect(0, 11, 31, 11, (112, 115, 128))
+    c.rect(0, 28, 31, 29, (40, 41, 49))
+    return c
+
+
+def stage_lip():
+    """The front of the stage: deck edge, black skirt and an even strip light."""
+    c = Pic()
+    c.rect(0, 0, 31, 31, (47, 47, 53))
+    c.rect(0, 9, 31, 10, STEEL_LO)
+    c.rect(0, 9, 31, 9, STEEL)
+    c.rect(0, 11, 31, 31, (30, 30, 36))
+    c.rect(0, 11, 31, 12, INK)
+    for x in (6, 17, 27):
+        c.rect(x, 13, x, 29, (35, 35, 41))
+    c.rect(0, 30, 31, 31, INK)
+    return c
+
+
+def mirror_ball():
+    """A hung mirror ball: small facets shaded round, no hard contrast between them."""
+    c = Pic()
+    c.rect(15, 0, 16, 5, STEEL_LO)
+    c.disc(15.5, 16, 10.6, INK)
+    for y in range(6, 27):
+        for x in range(5, 27):
+            dx, dy = (x - 15.5) / 9.7, (y - 16) / 9.7
+            r = dx * dx + dy * dy
+            if r > 1:
+                continue
+            lit = 0.62 + 0.5 * max(0, -dx * 0.55 - dy * 0.65 + math.sqrt(1 - r) * 0.5)
+            tone = mix((112, 122, 142), (196, 204, 218), min(1, max(0, lit - 0.4)))
+            if (x + (y // 3)) % 3 == 0 or y % 3 == 0:
+                tone = sh(tone, 0.9)
+            c.p(x, y, tone)
+    c.p(11, 11, (244, 246, 250))
+    c.p(12, 11, (244, 246, 250))
+    c.p(11, 12, (244, 246, 250))
+    return c
+
+
+def confetti():
+    c = Pic()
+    c.rect(8, 26, 23, 28, INK)
+    c.rect(9, 26, 22, 27, CASE_HI)
+    for i in range(16):
+        c.rect(12, 9 + i, 19, 9 + i, INK)
+        c.rect(13, 9 + i, 18, 9 + i, mix((190, 66, 90), (138, 44, 66), i / 15))
+    c.rect(13, 9, 14, 24, (212, 104, 122))
+    c.disc(15.5, 9, 4.2, INK, 1.8)
+    c.disc(15.5, 9, 3, (54, 26, 36), 1)
+    c.rect(12, 17, 19, 18, STEEL_LO)
+    c.shadow(7, 24, 29)
+    return c
+
+
+def glow_stick(lit):
+    """White and grey, so the game's colour tints it."""
+    c = Pic()
+    core = (255, 255, 255) if lit else (188, 188, 192)
+    edge = (214, 214, 218) if lit else (138, 138, 144)
+    for i in range(13):
+        x, y = 9 + i, 22 - i
+        c.rect(x, y, x + 1, y + 1, core)
+        c.p(x, y + 1, edge)
+        c.p(x - 1, y + 1, sh(edge, 0.55))
+    c.rect(8, 22, 9, 24, (96, 96, 102))
+    c.rect(22, 8, 23, 10, (96, 96, 102))
+    return c
+
+
+def headphones():
+    c = Pic()
+    c.disc(15.5, 15, 8.6, INK)
+    c.disc(15.5, 15, 7.6, CASE_HI)
+    c.disc(15.5, 15.6, 6, (0, 0, 0))
+    for y in range(32):
+        for x in range(32):
+            if c.px[x, y][:3] == (0, 0, 0) or (y > 16 and 9 < x < 22):
+                c.px[x, y] = (0, 0, 0, 0)
+    c.box(5, 14, 11, 22, (188, 62, 86))
+    c.box(20, 14, 26, 22, (188, 62, 86))
+    return c
+
+
+# ---------------------------------------------------------------- 32x64
+def tower():
+    """Two mid-high cabinets on a sub."""
+    c = Pic(32, 64)
+    c.box(1, 38, 30, 62, CASE)
+    c.rect(4, 41, 27, 59, CLOTH)
+    c.cone(15.5, 50, 8.6)
+    for top in (3, 21):
+        c.box(3, top, 28, top + 17, CASE)
+        c.rect(5, top + 2, 26, top + 15, CLOTH)
+        c.cone(11, top + 9, 5.6)
+        c.box(18, top + 4, 26, top + 13, CASE_LO)
+        c.rect(20, top + 7, 24, top + 10, INK)
+        c.rect(21, top + 8, 23, top + 9, CONE_HI)
+    c.shadow(2, 29, 63)
+    return c
+
+
+def line_array():
+    """A hung line of six slim cabinets, the lower ones tipping down to the crowd."""
+    c = Pic(32, 64)
+    c.rect(8, 0, 9, 6, STEEL_LO)
+    c.rect(22, 0, 23, 6, STEEL_LO)
+    c.box(5, 5, 26, 8, STEEL_LO)
+    y = 9
+    for i, (h, inset) in enumerate(((8, 3), (8, 3), (8, 3), (8, 4), (9, 4), (9, 5))):
+        c.box(inset, y, 31 - inset, y + h - 1, mix(CASE, CASE_LO, i / 9))
+        c.disc(inset + 5, y + h / 2 - 0.5, 2.2, CONE)
+        c.disc(26 - inset, y + h / 2 - 0.5, 2.2, CONE)
+        c.rect(12, y + 3, 19, y + h - 4, CONE_HI)
+        y += h
+    return c
+
+
+def screen(piece, on):
+    """One panel of a video wall. Lit, it is an even white the game tints and fades."""
+    c = Pic(32, 64)
+    x0 = 1 if piece == "l" else 0
+    x1 = 30 if piece == "r" else 31
+    c.rect(x0, 3, x1, 58, INK)
+    c.rect(x0, 4, x1, 5, CASE)
+    c.rect(x0, 56, x1, 57, CASE)
+    left = x0 + 2 if piece == "l" else 0
+    right = x1 - 2 if piece == "r" else 31
+    for y in range(6, 56):
+        t = (y - 6) / 49
+        tone = mix((236, 236, 242), (176, 176, 186), t) if on else mix((36, 38, 48), (26, 27, 35), t)
+        c.rect(left, y, right, y, tone)
+    if piece == "l":
+        c.rect(1, 3, 2, 58, CASE)
+    if piece == "r":
+        c.rect(29, 3, 30, 58, CASE)
+    c.rect(8, 59, 10, 62, STEEL_LO)
+    c.rect(21, 59, 23, 62, STEEL_LO)
+    return c
+
+
+def light_stand(on):
+    """Two pars on a T bar and tripod."""
+    c = Pic(32, 64)
+    c.rect(15, 16, 16, 58, STEEL_LO)
+    c.rect(15, 16, 15, 58, STEEL)
+    c.line(15, 50, 7, 61, STEEL_LO)
+    c.line(16, 50, 24, 61, STEEL_LO)
+    c.rect(2, 14, 29, 16, INK)
+    c.rect(3, 15, 28, 15, STEEL)
+    for cx in (7.5, 23.5):
+        c.disc(cx, 21, 6, INK)
+        c.disc(cx, 21, 5.1, CASE_HI)
+        c.disc(cx, 21.5, 3.9, INK)
+        c.disc(cx, 21.5, 3.2, LAMP_ON if on else LAMP_OFF)
+        c.disc(cx - 0.6, 20.8, 1.3, (255, 255, 250) if on else sh(LAMP_OFF, 1.35))
+    c.shadow(8, 23, 62)
+    return c
+
+
+def follow_spot(on):
+    c = Pic(32, 64)
+    c.rect(15, 32, 16, 57, STEEL_LO)
+    c.rect(15, 32, 15, 57, STEEL)
+    c.line(15, 48, 6, 61, STEEL_LO)
+    c.line(16, 48, 25, 61, STEEL_LO)
+    c.line(9, 24, 9, 33, STEEL_LO)
+    c.line(22, 24, 22, 33, STEEL_LO)
+    c.rect(9, 33, 22, 34, STEEL_LO)
+    c.box(9, 12, 22, 28, CASE_HI)
+    for y in (15, 17, 19):
+        c.rect(12, y, 19, y, CASE_LO)
+    c.disc(15.5, 27, 6.4, INK)
+    c.disc(15.5, 27, 5.4, CASE)
+    c.disc(15.5, 27, 4.4, LAMP_ON if on else LAMP_OFF)
+    c.disc(14.8, 26.3, 2, (255, 255, 250) if on else sh(LAMP_OFF, 1.35))
+    c.shadow(7, 24, 62)
+    return c
+
+
+def amp_rack(on):
+    c = Pic(32, 64)
+    c.box(3, 14, 28, 60, CASE)
+    for i, y in enumerate(range(17, 57, 8)):
+        c.box(5, y, 26, y + 6, (58, 60, 70))
+        c.disc(9, y + 3, 1.6, STEEL_LO)
+        c.rect(13, y + 3, 20, y + 3, CASE_LO)
+        c.p(23, y + 3, (112, 196, 120) if on else CASE_LO)
+        if on and i % 2:
+            c.p(24, y + 3, (206, 172, 70))
+    c.rect(5, 61, 8, 62, INK)
+    c.rect(23, 61, 26, 62, INK)
+    c.shadow(9, 22, 62)
+    return c
+
+
+def truss_leg():
+    c = Pic(32, 64)
+    for x in (10, 20):
+        c.rect(x - 1, 0, x + 1, 58, STEEL)
+        c.rect(x - 1, 0, x - 1, 58, STEEL_HI)
+        c.rect(x + 2, 0, x + 2, 58, INK)
+        c.rect(x - 2, 0, x - 2, 58, INK)
+    for y in range(0, 56, 14):
+        c.line(12, y, 18, y + 7, STEEL_LO)
+        c.line(18, y + 7, 12, y + 13, STEEL_LO)
+    c.box(4, 57, 26, 61, STEEL_LO)
+    c.shadow(5, 25, 62)
+    return c
+
+
+# ---------------------------------------------------------------- 64x32
+def dj_decks(on):
+    """Two turntables and a mixer on a draped table, seen from the crowd."""
+    c = Pic(64, 32)
+    c.rect(2, 12, 61, 30, INK)
+    c.rect(3, 13, 60, 29, (44, 38, 62))
+    c.rect(3, 13, 60, 13, (74, 64, 100))
+    for x in (12, 25, 39, 51):
+        c.rect(x, 15, x, 29, (38, 33, 54))
+    c.rect(1, 9, 62, 12, INK)
+    c.rect(2, 9, 61, 10, CASE_HI)
+    for x0 in (3, 42):
+        c.box(x0, 2, x0 + 18, 11, CASE)
+        c.disc(x0 + 7.5, 6.5, 6, INK, 3.8)
+        c.disc(x0 + 7.5, 6.5, 5, (40, 40, 48), 3)
+        c.disc(x0 + 7.5, 6.5, 1.9, (206, 84, 104) if x0 == 3 else (84, 148, 196), 1.2)
+        c.line(x0 + 16, 4, x0 + 12, 8, STEEL_HI)
+        c.p(x0 + 16, 10, (112, 196, 120) if on else CASE_HI)
+    c.box(24, 1, 39, 11, CASE_LO)
+    for x in (27, 30, 33, 36):
+        c.rect(x, 3, x, 6, CASE_HI)
+        c.p(x, 4 + (x % 2), STEEL_HI)
+        c.p(x, 8, (206, 172, 70) if on else CASE_HI)
+    c.shadow(3, 60, 31)
+    return c
+
+
+def desk(kind, on):
+    """The front-of-house sound desk or the lighting desk, from the operator's side."""
+    c = Pic(64, 32)
+    c.rect(5, 24, 8, 30, INK)
+    c.rect(55, 24, 58, 30, INK)
+    c.box(1, 9, 62, 25, CASE)
+    c.rect(3, 11, 60, 23, CASE_LO)
+    if kind == "sound":
+        for i in range(12):
+            x = 5 + i * 3 + (i // 4) * 2
+            c.rect(x, 17, x, 22, CASE_HI)
+            c.rect(x - 1 + 1, 18 + (i * 7) % 4, x, 18 + (i * 7) % 4, STEEL_HI)
+            c.p(x, 13, (188, 96, 108) if i % 3 == 0 else (92, 146, 188))
+            c.p(x, 15, STEEL_LO)
+        c.box(46, 11, 60, 22, INK)
+        c.rect(48, 13, 58, 20, (58, 108, 112) if on else (32, 44, 50))
+    else:
+        c.box(4, 3, 27, 16, INK)
+        c.rect(6, 5, 25, 14, (92, 74, 138) if on else (34, 34, 46))
+        c.box(30, 3, 53, 16, INK)
+        c.rect(32, 5, 51, 14, (64, 108, 138) if on else (34, 38, 46))
+        for i in range(9):
+            c.rect(6 + i * 5, 19, 7 + i * 5, 20, (188, 150, 72) if i % 4 == 1 else CASE_HI)
+            c.p(6 + i * 5, 22, STEEL_LO)
+        c.disc(56, 20, 2, STEEL_LO)
+    c.shadow(4, 59, 31)
+    return c
+
+
+# ---------------------------------------------------------------- light, 320x320
+BIG = 320
+
+
+def beam():
+    """A soft cone hanging down from the middle of the picture, so a transform swings it round the lamp."""
+    im = Image.new("RGBA", (BIG, BIG), (255, 255, 255, 0))
+    px = im.load()
+    mid = BIG / 2 - 0.5
+    for y in range(BIG // 2, BIG):
+        d = (y - mid) / (BIG / 2)
+        half = 3 + 30 * d
+        for x in range(BIG):
+            off = abs(x - mid) / half
+            if off < 1:
+                a = 150 * (1 - off * off) ** 1.6 * (1 - d) ** 0.75 * min(1, d * 12 + 0.35)
+                px[x, y] = (255, 255, 255, int(a))
+    return im
+
+
+def pool():
+    """A round pool of light with no edge."""
+    im = Image.new("RGBA", (BIG, BIG), (255, 255, 255, 0))
+    px = im.load()
+    mid = BIG / 2 - 0.5
+    for y in range(BIG):
+        for x in range(BIG):
+            r = math.hypot(x - mid, y - mid) / (BIG / 2)
+            if r < 1:
+                px[x, y] = (255, 255, 255, int(120 * (0.5 + 0.5 * math.cos(math.pi * r)) ** 1.3))
+    return im
+
+
+def sheets():
+    """-> {path: (width, height, [(state, dirs, [images])])}"""
+    one = lambda name, pic: (name, 1, [pic.im])
+    return {
+        "icons/obj/concert.dmi": (32, 32, [
+            one("sub", sub()),
+            ("wedge", 4, [wedge(d).im for d in "SNEW"]),
+            one("par", par(False)), one("par_on", par(True)),
+            one("mover", mover(False)), one("mover_on", mover(True)),
+            one("truss", truss()), one("truss_v", truss(True)), one("truss_corner", truss_corner()),
+            one("hazer", hazer(False)), one("hazer_on", hazer(True)),
+            one("flight_case", flight_case()), one("cable_ramp", cable_ramp()),
+            one("stage_deck", stage_deck()), one("stage_lip", stage_lip()), one("dance_floor", dance_floor()),
+            one("club_carpet", club_carpet()), one("crowd_barrier", crowd_barrier()),
+            one("mirror_ball", mirror_ball()), one("confetti", confetti()),
+            one("glow_stick", glow_stick(False)), one("glow_stick_on", glow_stick(True)), one("headphones", headphones()),
+        ]),
+        "icons/obj/concert_tall.dmi": (32, 64, [
+            one("tower", tower()), one("line_array", line_array()),
+            *[one(f"screen_{p}{'_on' if on else ''}", screen(p, on)) for on in (False, True) for p in "lmr"],
+            one("light_stand", light_stand(False)), one("light_stand_on", light_stand(True)),
+            one("follow_spot", follow_spot(False)), one("follow_spot_on", follow_spot(True)),
+            one("amp_rack", amp_rack(False)), one("amp_rack_on", amp_rack(True)), one("truss_leg", truss_leg()),
+        ]),
+        "icons/obj/concert_wide.dmi": (64, 32, [
+            one("dj_decks", dj_decks(False)), one("dj_decks_on", dj_decks(True)),
+            one("sound_desk", desk("sound", False)), one("sound_desk_on", desk("sound", True)),
+            one("light_desk", desk("light", False)), one("light_desk_on", desk("light", True)),
+        ]),
+        "icons/effects/concert_light.dmi": (BIG, BIG, [("beam", 1, [beam()]), ("pool", 1, [pool()])]),
+    }
+
+
+def dmi_bytes(width, height, states):
+    frames = [im for _, _, ims in states for im in ims]
+    cols = max(1, math.ceil(math.sqrt(len(frames))))
+    rows = math.ceil(len(frames) / cols)
+    sheet = Image.new("RGBA", (cols * width, rows * height))
+    for i, im in enumerate(frames):
+        sheet.paste(im, ((i % cols) * width, (i // cols) * height))
+    text = ["# BEGIN DMI", "version = 4.0", f"\twidth = {width}", f"\theight = {height}"]
+    for name, dirs, _ in states:
+        text += [f'state = "{name}"', f"\tdirs = {dirs}", "\tframes = 1"]
+    info = PngImagePlugin.PngInfo()
+    info.add_text("Description", "\n".join(text + ["# END DMI", ""]), zip=True)
+    out = io.BytesIO()
+    sheet.save(out, "PNG", pnginfo=info)
+    return out.getvalue()
+
+
+def preview(path):
+    items = []
+    for name, (w, h, states) in sheets().items():
+        if h < BIG:
+            items += [(state, im) for state, _, ims in states for im in ims[:1]]
+    zoom, cell_w, cell_h, per = 3, 68, 78, 9
+    im = Image.new("RGB", (per * cell_w * zoom, math.ceil(len(items) / per) * cell_h * zoom), (74, 76, 84))
+    draw = ImageDraw.Draw(im)
+    for i, (state, pic) in enumerate(items):
+        x, y = (i % per) * cell_w * zoom, (i // per) * cell_h * zoom
+        big = pic.resize((pic.width * zoom, pic.height * zoom), 0)
+        im.paste(big, (x + 6, y + (66 * zoom - big.height)), big)
+        draw.text((x + 6, y + 68 * zoom), state.replace("_", " "), fill="white")
+    im.save(path)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--preview")
+    args = parser.parse_args()
+    stale = []
+    for name, (w, h, states) in sheets().items():
+        path, data = ROOT / name, dmi_bytes(w, h, states)
+        if args.check:
+            if not path.exists():
+                stale.append(name)
+                continue
+            old, new = Image.open(path), Image.open(io.BytesIO(data))
+            if old.info.get("Description") != new.info.get("Description") or old.convert("RGBA").tobytes() != new.convert("RGBA").tobytes():
+                stale.append(name)
+        else:
+            path.write_bytes(data)
+            print("wrote", name)
+    if args.preview:
+        preview(args.preview)
+    if stale:
+        print("stale:", ", ".join(stale), file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
