@@ -138,7 +138,8 @@ only when it is compiled as the selected map
 (`native_compile.py --mode escape` checks that build).
 
 `python3 -m tools.liminal_maps ready` writes the three ready-made maps in `maps/liminal`
-(seeds in `ready_maps.py`; no main-floor room is on two of them), and `ready --check`
+(seeds in `ready_maps.py`; no main-floor room is on two of them, and most lights are out on
+the Car Park, whose creature sees people only in the light), and `ready --check`
 compares them with the generator. Run it after any change to the rooms or the exporter.
 Each file is named after its map ID, as `scripts/mapswap.py` looks maps up.
 `tests/liminal_mode/round_probe.py` boots each one and plays the round headless, from the

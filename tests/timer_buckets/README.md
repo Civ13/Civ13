@@ -21,5 +21,14 @@ then empties it, that a re-joined looping event leaves the bucket being
 fired, and that a distant event enters and leaves the long-run queue. Four of
 the seven checks fail on the old ejection code.
 
+It also checks that two things with the same name each keep their own unique
+timer, and that asking again for one of them replaces only its own.
+
 Headless Gaia reproduction (2-second `TIMER_LOOP`, 25 fps): the storm began
 at the third bucket lap (about 220 s after start).
+
+A last case starts the fire loop 1,000 ticks behind `world.time`, as after a long
+stall. `TIMER_MAX` used to be counted from `world.time`, so a looping timer due
+more than a lap past the bucket being fired wrapped into that same bucket. In
+1,000 ticks a 200-tick loop ran 2.3 million times instead of 5, and the backlog
+never cleared.

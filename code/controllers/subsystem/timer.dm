@@ -2,8 +2,11 @@
 #define BUCKET_LEN 600
 /// Helper for getting the correct bucket for a given timer
 #define BUCKET_POS(timer) (((round((timer.timeToRun - SStimer.head_offset) / world.tick_lag)+1) % BUCKET_LEN)||BUCKET_LEN)
-/// Gets the maximum time at which timers will be invoked from buckets, used for deferring to secondary queue
-#define TIMER_MAX (world.time + TICKS2DS(min(BUCKET_LEN-(SStimer.practical_offset-DS2TICKS(world.time - SStimer.head_offset))-1, BUCKET_LEN-1)))
+/// Gets the maximum time at which timers will be invoked from buckets, used for deferring to secondary queue.
+/// One lap from the bucket being fired, not from world.time: after a stall the fire loop is far behind world.time,
+/// and a time more than a lap ahead of it wraps round. A looping timer then landed in the bucket it had just left,
+/// ran millions of times and kept the backlog from ever clearing.
+#define TIMER_MAX (SStimer.head_offset + TICKS2DS(BUCKET_LEN + SStimer.practical_offset - 3))
 /// Max float with integer precision
 #define TIMER_ID_MAX (2**24)
 
@@ -548,7 +551,9 @@ SUBSYSTEM_DEF(timer)
 		var/list/hashlist = list(callback.object, "([REF(callback.object)])", callback.delegate, flags & TIMER_CLIENT_TIME)
 		if(!(flags & TIMER_NO_HASH_WAIT))
 			hashlist += wait
-		hashlist += callback.arguments
+		// Two things can share a name, so they are told apart by reference.
+		for(var/argument in callback.arguments)
+			hashlist += isdatum(argument) ? REF(argument) : list(argument)
 		hash = hashlist.Join("|||||||")
 
 		var/datum/timedevent/hash_timer = SStimer.hashes[hash]

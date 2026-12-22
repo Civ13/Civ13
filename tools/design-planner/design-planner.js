@@ -59,12 +59,12 @@ function pickedDesign({ designer, wish }, seed) {
   const designs = designsOf(designer);
   if (!designs.length || !wish || typeof wish !== 'object' || (wish.role && !designs.some(d => d.role === wish.role))) return fail('words');
   const found = matches(designs, wish), d = found[(Math.max(1, Number.parseInt(seed, 10) || 1) - 1) % found.length], facts = [...d.facts];
-  if (d.people) facts.push(`${{ airship: 'Lifts a crew of', ship: 'Beds for', submarine: 'Beds for' }[d.planner] ?? 'Seats for'} ${d.people}.`);
+  if (d.people && d.planner !== 'train') facts.push(`${{ airship: 'Lifts a crew of', ship: 'Beds for', submarine: 'Beds for' }[d.planner] ?? 'Seats for'} ${d.people}.`);
   if (d.cargo && ['car', 'tank', 'plane'].includes(d.planner)) facts.push(`Holds ${d.cargo} items.`);
   const varied = designs.filter(o => o.role === d.role), sized = new Set(varied.map(o => o.size)).size > 1;
   return {
     ok: true, designer, title: upper(sized ? `${d.name}, ${d.size}` : d.name), facts, parts: d.parts, built: d.built, left: [...(wish.cannot ?? []), ...missed(d, wish)], code: d.code, more: found.length > 1, picked: { designer, wish },
-    pictures: d.pictures.map(([caption, file]) => ({ caption, png: readFileSync(path.join(HERE, 'pictures', file)).toString('base64') })),
+    pictures: [...d.pictures, ...(d.screen ?? [])].map(([caption, file]) => ({ caption, png: readFileSync(path.join(HERE, 'pictures', file)).toString('base64') })),
   };
 }
 

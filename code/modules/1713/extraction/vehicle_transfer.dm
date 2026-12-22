@@ -86,7 +86,7 @@
 		var/list/crew = flight_crew || ground_crew
 		if (istype(O, /obj/structure/bed/chair) && O:buckled_mob && (!crew || !(O:buckled_mob in crew))) return FALSE
 		for (var/atom/movable/child in O.contents)
-			if (istype(child, /atom/movable/lighting_overlay)) continue
+			if (extraction_light_drawing(child)) continue
 			// A mast standing on deck keeps its sail rolled inside it.
 			if (istype(O, /obj/structure/vehicleparts/movement/sail) && child == O:sails && (O in A.masts)) continue
 			var/connected_wheel = istype(child, /obj/structure/vehicleparts/movement) && ((child in A.wheels) || (child in A.masts)) && child:axis == A && child:connected == O
@@ -95,7 +95,7 @@
 			for (var/atom/movable/nested in child.contents)
 				// A mast keeps its sail rolled inside it.
 				if (istype(child, /obj/structure/vehicleparts/movement/sail) && nested == child:sails) continue
-				if (!istype(nested, /atom/movable/lighting_overlay)) return fail("Unexpected nested [nested.type] in [child.type]")
+				if (!extraction_light_drawing(nested)) return fail("Unexpected nested [nested.type] in [child.type]")
 		return TRUE
 	// Ordinary capture validates existing identity. Initial codec acquisition opts
 	// into the legacy issuance path; its atomic issuance boundary remains deferred.
@@ -161,7 +161,7 @@
 		for (var/turf/T in tiles)
 			for (var/atom/movable/O in T) // any storey: the vehicle is stored with every deck
 				if (crew && (O in crew)) continue
-				if (istype(O, /atom/movable/lighting_overlay) || (ignore_ground && vehicle_storage_ground(O))) continue
+				if (extraction_light_drawing(O) || (ignore_ground && vehicle_storage_ground(O))) continue
 				if (include_wiring && istype(O, /obj/item/connector) && O.anchored)
 					return fail("Unsupported installed connector [O.type]")
 				// Loose items anywhere on the footprint ride as cargo, boot table or not.
@@ -260,7 +260,7 @@
 		var/count = 0
 		for (var/turf/T in tiles)
 			for (var/atom/movable/O in T) // any storey: nothing foreign may be over the vehicle either
-				if (istype(O, /atom/movable/lighting_overlay) || (ignore_ground && vehicle_storage_ground(O))) continue
+				if (extraction_light_drawing(O) || (ignore_ground && vehicle_storage_ground(O))) continue
 				if (!(O in parts) || locations[O] != T || !linked(O, axis)) return FALSE
 				count++
 		var/datum/extraction_vehicle_cargo/C = new
@@ -274,7 +274,7 @@
 			var/turf/target = locate(destination.x + T.x-origin.x, destination.y + T.y-origin.y, destination.z)
 			if (!istype(target, /turf/floor) || target.density || (target in tiles)) return null
 			for (var/atom/movable/O in target) // any storey: it arrives with every deck, so the whole tile must be clear
-				if (!istype(O, /atom/movable/lighting_overlay)) return null
+				if (!extraction_light_drawing(O)) return null
 			targets[T] = target
 		return targets
 	proc/relocate(turf/destination)
@@ -293,6 +293,10 @@
 	Destroy()
 		clear_cargo_snapshot()
 		return ..()
+
+/// Returns TRUE when A only draws a tile's light: the shade, or the full light of a map that is always bright.
+/proc/extraction_light_drawing(atom/movable/A)
+	return istype(A, /atom/movable/lighting_overlay) || istype(A, /atom/movable/lighting_fullbright)
 
 /// TRUE when fuel tank T is fitted to one of A's extra (wing) engines.
 /proc/extraction_vehicle_own_extra_tank(obj/structure/vehicleparts/axis/A, obj/T)

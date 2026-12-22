@@ -28,6 +28,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+          submodules: true
       # The canonical compiler pin (tools/byond/version.json), from the repository mirror.
       - name: Install pinned BYOND
         env:

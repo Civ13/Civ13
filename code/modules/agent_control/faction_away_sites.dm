@@ -258,6 +258,12 @@
 	for (var/list/row in map.faction_open_plans(H.civilization))
 		if (row["kind"] != "vehicle" || "C13WORKS/[faction_works_for(row["code"])]" != code)
 			continue
+		if (design_code_kind(row["code"]) == "AIR")
+			var/datum/air_draught/D = air_draught_from_code(row["code"])
+			if (D)
+				. = max(., D.width, D.length)
+				qdel(D)
+			continue
 		var/datum/piece_plan/sheet/P = sheet_project_plan_for(row["code"])
 		if (P)
 			. = max(., P.size)
@@ -268,6 +274,8 @@
 	var/mob/living/human/H = body
 	if (faction_works_type(row["code"]) == /obj/structure/slipway)
 		return find_slipway_site(row) // faction_away_ships.dm
+	if (faction_works_type(row["code"]) == /obj/structure/rail_works)
+		return find_rail_site(row) // faction_away_trains.dm
 	var/obj/structure/car_workshop/P = car_workshop_prototype(faction_works_type(row["code"]))
 	var/datum/away_ground/G = new(home, site_reach(), H.civilization, TRUE)
 	var/list/middles = store_middles()
@@ -291,7 +299,7 @@
 			if (by_sea)
 				if (!G.clear(T.x, T.y, T.x, T.y) || !away_deep_bay(T, size))
 					continue
-			else if (!G.clear(T.x - 1, T.y - 1, T.x + size + 1, T.y + size + 1) || !away_way_out(G, T, size))
+			else if (!G.clear(T.x - 1, T.y - 1, T.x + size + 1, T.y + size + 1) || (!istype(P, /obj/structure/car_workshop/airship_yard) && !away_way_out(G, T, size))) // an airship rises off her bay
 				continue
 			var/turf/near = away_nearest(middles, T)
 			var/score = get_dist(near, T)
@@ -398,6 +406,8 @@
 /// TRUE when row's workshop can still be built on T.
 /datum/agent_character/disconnect/away/proc/works_site_fits(list/row, turf/T)
 	var/type = faction_works_type(row["code"])
+	if (type == /obj/structure/rail_works)
+		return !!rail_works_way(longest_train(), T)
 	if (type != /obj/structure/slipway)
 		return !car_workshop_prototype(type).build_refusal(body, T)
 	var/datum/ship_draught/D = biggest_ship()
@@ -408,6 +418,8 @@
 /proc/works_ground(type)
 	if (type == /obj/structure/slipway)
 		return "a shore with open water ahead"
+	if (type == /obj/structure/rail_works)
+		return "straight, clear track as long as the train, with a clear tile either side of it"
 	return "a laid power cable beside [car_workshop_prototype(type).builds_afloat() ? "deep sea" : "open, dry ground"]"
 
 /// TRUE when row is still an approved order of the worker's faction with a place to be given or a workshop to be built.
@@ -426,7 +438,7 @@
 			return "Waiting for a member who knows how to lay a runway."
 		return find_order_item(row) ? null : "Waiting for a blank design sheet, or planks to make one, in a stockpile."
 	var/type = faction_works_type(row["code"])
-	var/list/missing = type == /obj/structure/slipway ? null : car_workshop_prototype(type).missing_research(H)
+	var/list/missing = ispath(type, /obj/structure/car_workshop) ? car_workshop_prototype(type).missing_research(H) : null
 	if (length(missing))
 		return "Waiting for [english_list(missing)] research."
 	if (!crafting_recipe_allowed(H, "[type]"))
@@ -471,6 +483,8 @@
 /datum/agent_character/disconnect/away/proc/works_stand(key)
 	if (key == "slipway")
 		return !!length(faction_slipways())
+	if (key == "rail")
+		return !!length(faction_rail_works())
 	var/type = faction_works_kinds()[key][2]
 	for (var/obj/structure/car_workshop/W as anything in faction_presses())
 		if (key == "car" ? ("car" in W.sheet_axes()) : istype(W, type))
@@ -493,7 +507,7 @@
 		if (map.faction_works_ordered(H.civilization, key) || map.faction_works_refused(H.civilization, key) || works_stand(key))
 			continue
 		var/type = faction_works_kinds()[key][2]
-		if (type == /obj/structure/slipway ? crafting_recipe_allowed(H, "[type]") : car_workshop_prototype(type).allowed(H))
+		if (ispath(type, /obj/structure/car_workshop) ? car_workshop_prototype(type).allowed(H) : crafting_recipe_allowed(H, "[type]"))
 			return list(key, needs[key])
 	return null
 
@@ -609,6 +623,8 @@
 		var/datum/ship_draught/D = biggest_ship()
 		H.set_dir(slipway_way(D, T) || H.dir)
 		qdel(D)
+	else if (type == /obj/structure/rail_works)
+		H.set_dir(rail_works_way(longest_train(), T) || H.dir)
 	S.produce_recipe(R, 1, H)
 	for (var/obj/structure/W in storey_contents(T, H))
 		if (W.type == type)

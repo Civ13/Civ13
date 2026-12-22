@@ -122,20 +122,57 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 /proc/currency_traders_traders_table()
 	return list(
 		"armourer" = list("name" = "Armourer", "policy" = "armorer", "takes" = list("EUR"), "pays" = list("EUR"), "spread_bps" = 5000,
-			"about" = "AKM rifles and magazines. Buys guns, magazines and armour. Euros only.",
+			"about" = "Russian guns, magazines and grenades. Buys guns, magazines and armour. Euros only.",
 			"stock" = list(
 				list("label" = "AKM magazine", "type" = /obj/item/ammo_magazine/ak47, "price" = 20, "level" = 1),
-				list("label" = "AKM rifle", "type" = /obj/item/weapon/gun/projectile/submachinegun/ak47, "price" = 120, "level" = 2))),
+				list("label" = "AKM rifle", "type" = /obj/item/weapon/gun/projectile/submachinegun/ak47, "price" = 120, "level" = 2),
+				list("label" = "Makarov magazine", "type" = /obj/item/ammo_magazine/makarov, "price" = 8, "level" = 1),
+				list("label" = "Makarov pistol", "type" = /obj/item/weapon/gun/projectile/pistol/makarov, "price" = 60, "level" = 1),
+				list("label" = "MP-443 magazine", "type" = /obj/item/ammo_magazine/mp443, "price" = 12, "level" = 1),
+				list("label" = "MP-443 pistol", "type" = /obj/item/weapon/gun/projectile/pistol/mp443, "price" = 95, "level" = 1),
+				list("label" = "SKS clip", "type" = /obj/item/ammo_magazine/sks, "price" = 10, "level" = 1),
+				list("label" = "SKS rifle", "type" = /obj/item/weapon/gun/projectile/semiautomatic/sks, "price" = 90, "level" = 1),
+				list("label" = "AK-74M magazine", "type" = /obj/item/ammo_magazine/ak74/ak74m, "price" = 22, "level" = 1),
+				list("label" = "AK-74M rifle", "type" = /obj/item/weapon/gun/projectile/submachinegun/ak74m, "price" = 175, "level" = 2),
+				list("label" = "SVD magazine", "type" = /obj/item/ammo_magazine/svd, "price" = 32, "level" = 3),
+				list("label" = "SVD rifle", "type" = /obj/item/weapon/gun/projectile/semiautomatic/svd, "price" = 400, "level" = 3),
+				list("label" = "PSO-1 sight", "type" = /obj/item/weapon/attachment/scope/adjustable/sniper_scope/pso1, "price" = 180, "level" = 3),
+				list("label" = "RDG-2 smoke grenade", "type" = /obj/item/weapon/grenade/smokebomb/rdg2, "price" = 16, "level" = 1),
+				list("label" = "RGD-5 grenade", "type" = /obj/item/weapon/grenade/coldwar/rgd5, "price" = 36, "level" = 2),
+				list("label" = "F1 grenade", "type" = /obj/item/weapon/grenade/modern/f1, "price" = 40, "level" = 2),
+				list("label" = "SSh-68 helmet", "type" = /obj/item/clothing/head/helmet/modern/ssh_68, "price" = 24, "level" = 1),
+				list("label" = "6B5 vest", "type" = /obj/item/clothing/accessory/armor/coldwar/plates/b5, "price" = 120, "level" = 3),
+				list("label" = "RGO impact grenade", "type" = /obj/item/weapon/grenade/modern/impact/rgo, "price" = 60, "level" = 2, "standing" = 15))),
 		"importer" = list("name" = "Importer", "policy" = "armorer", "takes" = list("USD"), "pays" = list("USD"), "spread_bps" = 5000,
-			"about" = "American guns, sights and armour. Buys guns, magazines and armour. US dollars only.",
+			"about" = "Western guns, sights, grenades and armour. Buys guns, magazines and armour. US dollars only.",
 			"stock" = list(
 				list("label" = "M9 magazine", "type" = /obj/item/ammo_magazine/m9beretta, "price" = 10, "level" = 1),
 				list("label" = "M9 pistol", "type" = /obj/item/weapon/gun/projectile/pistol/m9beretta, "price" = 80, "level" = 1),
 				list("label" = "PASGT helmet", "type" = /obj/item/clothing/head/helmet/modern/pasgt, "price" = 50, "level" = 2),
 				list("label" = "Carrier vest", "type" = /obj/item/clothing/accessory/armor/nomads/pcarrierblack, "price" = 80, "level" = 2),
-				list("label" = "Red dot sight", "type" = /obj/item/weapon/attachment/scope/adjustable/advanced/reddot, "price" = 120, "level" = 2))),
+				list("label" = "Red dot sight", "type" = /obj/item/weapon/attachment/scope/adjustable/advanced/reddot, "price" = 120, "level" = 2),
+				list("label" = "Glock 17 magazine", "type" = /obj/item/ammo_magazine/glock17, "price" = 12, "level" = 1),
+				list("label" = "Glock 17 pistol", "type" = /obj/item/weapon/gun/projectile/pistol/glock17, "price" = 105, "level" = 1),
+				list("label" = "Box of buckshot", "type" = /obj/item/ammo_magazine/shellbox, "price" = 24, "level" = 1),
+				list("label" = "Box of slugs", "type" = /obj/item/ammo_magazine/shellbox/slug, "price" = 28, "level" = 2),
+				list("label" = "Remington 870 shotgun", "type" = /obj/item/weapon/gun/projectile/shotgun/pump/remington870, "price" = 130, "level" = 1),
+				list("label" = "MP5 magazine", "type" = /obj/item/ammo_magazine/mp40/mp5, "price" = 18, "level" = 2),
+				list("label" = "MP5 submachine gun", "type" = /obj/item/weapon/gun/projectile/submachinegun/mp40/mp5, "price" = 200, "level" = 2),
+				list("label" = "M16 magazine", "type" = /obj/item/ammo_magazine/m16, "price" = 26, "level" = 2),
+				list("label" = "M4 carbine", "type" = /obj/item/weapon/gun/projectile/submachinegun/m16/commando/m4, "price" = 250, "level" = 3),
+				list("label" = "Holographic sight", "type" = /obj/item/weapon/attachment/scope/adjustable/advanced/holographic, "price" = 140, "level" = 2),
+				list("label" = "ACOG sight", "type" = /obj/item/weapon/attachment/scope/adjustable/sniper_scope/acog, "price" = 240, "level" = 3),
+				list("label" = "Foregrip", "type" = /obj/item/weapon/attachment/under/foregrip, "price" = 40, "level" = 1),
+				list("label" = "Weapon light", "type" = /obj/item/weapon/attachment/under/weapon_light, "price" = 40, "level" = 1),
+				list("label" = "Pistol silencer", "type" = /obj/item/weapon/attachment/silencer/pistol, "price" = 90, "level" = 2),
+				list("label" = "Rifle silencer", "type" = /obj/item/weapon/attachment/silencer/rifle, "price" = 160, "level" = 3),
+				list("label" = "M18 smoke grenade", "type" = /obj/item/weapon/grenade/smokebomb/m18smoke, "price" = 20, "level" = 1),
+				list("label" = "M84 stun grenade", "type" = /obj/item/weapon/grenade/flashbang/m84, "price" = 36, "level" = 2),
+				list("label" = "M67 grenade", "type" = /obj/item/weapon/grenade/coldwar/m67, "price" = 44, "level" = 3),
+				list("label" = "ACH helmet", "type" = /obj/item/clothing/head/helmet/modern/ach, "price" = 70, "level" = 3),
+				list("label" = "Night vision sight", "type" = /obj/item/weapon/attachment/scope/adjustable/advanced/nvs, "price" = 500, "level" = 3, "standing" = 20))),
 		"quartermaster" = list("name" = "Quartermaster", "policy" = "quartermaster", "takes" = list("GBP"), "pays" = list("GBP"), "spread_bps" = 5000,
-			"about" = "Tools and building materials. Buys those and armour. Pounds only.",
+			"about" = "Tools, building materials, food and bags. Buys those and armour. Pounds only.",
 			"stock" = list(
 				list("label" = "Wooden handle", "type" = /obj/item/weapon/material/handle, "price" = 10, "level" = 1),
 				list("label" = "Iron pickaxe head", "type" = /obj/item/weapon/material/part/pickaxe, "material" = "iron", "price" = 20, "level" = 1),
@@ -144,12 +181,32 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 				list("label" = "Cloth bundle", "type" = /obj/item/stack/material/cloth, "amount" = 10, "price" = 20, "level" = 1),
 				list("label" = "Binding cord", "type" = /obj/item/stack/material/rope, "amount" = 10, "price" = 20, "level" = 1),
 				list("label" = "Steel sheets", "type" = /obj/item/stack/material/steel, "amount" = 10, "price" = 30, "level" = 2),
-				list("label" = "Kevlar fabric", "type" = /obj/item/stack/material/kevlar, "amount" = 10, "price" = 100, "level" = 3))),
+				list("label" = "Kevlar fabric", "type" = /obj/item/stack/material/kevlar, "amount" = 10, "price" = 100, "level" = 3),
+				list("label" = "Can of water", "type" = /obj/item/weapon/reagent_containers/food/drinks/can/water, "price" = 4, "level" = 1),
+				list("label" = "Large bottle of water", "type" = /obj/item/weapon/reagent_containers/food/drinks/bottle/plastic/large/water, "price" = 8, "level" = 1),
+				list("label" = "British ration pack", "type" = /obj/item/weapon/reagent_containers/food/snacks/MRE/generic/british, "price" = 14, "level" = 1),
+				list("label" = "Civilian backpack", "type" = /obj/item/weapon/storage/backpack/civbag, "price" = 24, "level" = 1),
+				list("label" = "Duffel bag", "type" = /obj/item/weapon/storage/backpack/duffel, "price" = 30, "level" = 1),
+				list("label" = "Rucksack", "type" = /obj/item/weapon/storage/backpack/rucksack, "price" = 40, "level" = 2))),
 		"medic" = list("name" = "Medic", "policy" = "medic", "takes" = list("RUB", "EUR"), "pays" = list("RUB"), "spread_bps" = 5000,
-			"about" = "Bandages and splints. Takes roubles or euros, pays in roubles.",
+			"about" = "Bandages, painkillers and injectors. Buys unused medicine. Takes roubles or euros, pays in roubles.",
 			"stock" = list(
 				list("label" = "Cloth bandages", "type" = /obj/item/stack/medical/bruise_pack/bint, "amount" = 5, "price" = 15, "level" = 1),
-				list("label" = "Splints", "type" = /obj/item/stack/medical/splint, "amount" = 2, "price" = 20, "level" = 1))),
+				list("label" = "Splints", "type" = /obj/item/stack/medical/splint, "amount" = 2, "price" = 20, "level" = 1),
+				list("label" = "Gauze", "type" = /obj/item/stack/medical/bruise_pack/gauze, "amount" = 5, "price" = 20, "level" = 1),
+				list("label" = "Burn kits", "type" = /obj/item/stack/medical/advanced/ointment, "amount" = 5, "price" = 40, "level" = 1),
+				list("label" = "Trauma kits", "type" = /obj/item/stack/medical/advanced/bruise_pack, "amount" = 5, "price" = 40, "level" = 2),
+				list("label" = "Paracetamol pack", "type" = /obj/item/weapon/pill_pack/paracetamol, "price" = 25, "level" = 1),
+				list("label" = "Tramadol pack", "type" = /obj/item/weapon/pill_pack/tramadol, "price" = 50, "level" = 2),
+				list("label" = "Penicillin syringe", "type" = /obj/item/weapon/reagent_containers/syringe/penicillin, "price" = 16, "level" = 1),
+				list("label" = "Morphine injector", "type" = /obj/item/weapon/reagent_containers/syringe/autoinjector/morphine, "price" = 24, "level" = 2),
+				list("label" = "Adrenaline injector", "type" = /obj/item/weapon/reagent_containers/syringe/autoinjector/adrenaline, "price" = 24, "level" = 2),
+				list("label" = "Clotting injector", "type" = /obj/item/weapon/reagent_containers/syringe/autoinjector/clotting, "price" = 28, "level" = 2),
+				list("label" = "First-aid kit", "type" = /obj/item/weapon/storage/firstaid/ifak, "price" = 150, "level" = 2),
+				list("label" = "Combat stimulant syringe", "type" = /obj/item/weapon/reagent_containers/syringe/combat, "price" = 50, "level" = 2, "standing" = 20))),
+		"dealer" = list("name" = "Valuables dealer", "policy" = "dealer", "takes" = list(), "pays" = list("EUR", "USD"), "spread_bps" = 6000,
+			"about" = "Buys electronics, watches, jewellery and dog tags, in euros or dollars.",
+			"stock" = list()),
 		"collector" = list("name" = "Gold collector", "policy" = null, "takes" = list("XAU"), "pays" = list(), "spread_bps" = 0,
 			"about" = "Sells better gear than your house level allows elsewhere, for gold coins.",
 			"stock" = list(
@@ -212,6 +269,7 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 	var/total = 0
 	for (var/list/node in graph["nodes"])
 		if (node["insurance_token"]) return 0
+		if (extraction_goods_built_in(node)) continue
 		var/value = extraction_trader_policy.value(node, trader["policy"])
 		if (!value) return 0
 		total += value
@@ -340,8 +398,9 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 	var/datum/extraction_session/S = H.extraction_session
 	var/list/entry = trader["stock"][index]
 	if (S.profile["level"] < entry["level"]) return FALSE
-	var/desk = extraction_room_level(S.profile, "contacts")
-	var/base_price = entry["price"] * (100 - desk * 5) / 100
+	if (extraction_standing(S.profile, trader_id) < entry["standing"]) return FALSE
+	var/discount = extraction_trader_discount(S.profile, trader_id)
+	var/base_price = entry["price"] * (100 - discount) / 100
 	var/price = exchange_rates.charge(currency, base_price)
 	if (!price)
 		to_chat(H, "The [lowertext(trader["name"])] has no exchange rate to price that with yet. Try again shortly.")
@@ -351,7 +410,7 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 		return FALSE
 	var/digest = md5(json_encode(S.profile))
 	var/expires = world.time + EXTRACTION_TRADE_QUOTE_LIFETIME
-	var/text = "[entry["label"]] for [currency_text(currency, price)][extraction_rate_text(currency, base_price)][desk ? ", with [desk * 5]% off for your contacts desk" : ""]. This price holds for two minutes."
+	var/text = "[entry["label"]] for [currency_text(currency, price)][extraction_rate_text(currency, base_price)][discount ? ", with [discount]% off" : ""]. This price holds for two minutes."
 	if (!confirm_trade(H, trader["name"], text) || !trader_still_valid(H, digest, expires)) return FALSE
 	if (!trader_deliver(S, entry, price, currency))
 		to_chat(H, "Make space in your stash first.")
@@ -412,10 +471,13 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 	var/list/actions = list()
 	if (length(trader["stock"])) actions += "Buy"
 	if (length(trader["pays"])) actions += "Sell"
+	for (var/id in extraction_tasks())
+		if (extraction_tasks()[id]["trader"] == trader_id) actions |= "Tasks"
 	var/action = WWinput(H, "[trader["about"]] [wallet]", trader["name"], "Cancel", actions + list("Cancel"))
 	if (!supply_access(H)) return
 	var/desk = extraction_room_level(S.profile, "contacts")
 	switch (action)
+		if ("Tasks") manage_tasks(H, trader_id)
 		if ("Buy")
 			var/currency = choose_currency(H, trader["takes"], "Pay in which currency?")
 			if (!currency) return
@@ -423,8 +485,8 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 			var/list/stock = trader["stock"]
 			for (var/i in 1 to stock.len)
 				var/list/entry = stock[i]
-				var/price = exchange_rates.charge(currency, entry["price"] * (100 - desk * 5) / 100)
-				if (price && S.profile["level"] >= entry["level"]) options["[entry["label"]] - [currency_text(currency, price)]"] = i
+				var/price = exchange_rates.charge(currency, entry["price"] * (100 - extraction_trader_discount(S.profile, trader_id)) / 100)
+				if (price && S.profile["level"] >= entry["level"] && extraction_standing(S.profile, trader_id) >= entry["standing"]) options["[entry["label"]] - [currency_text(currency, price)]"] = i
 			if (!options.len)
 				to_chat(H, "The [lowertext(trader["name"])] has nothing to sell you right now. [exchange_rates.describe()]")
 				return
@@ -442,7 +504,7 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 				var/pay = base ? exchange_rates.payout(currency, base) : 0
 				if (pay) options["[I] - [currency_text(currency, pay)]"] = I
 			if (!options.len)
-				to_chat(H, "The [lowertext(trader["name"])] wants nothing in your room. Unload guns and empty bags first; insured and secure items are never bought.")
+				to_chat(H, "The [lowertext(trader["name"])] wants nothing in your room. Empty your bags first; insured and secure items are never bought.")
 				return
 			var/obj/item/I = options[WWinput(H, "Choose what to sell. You confirm the offer before the sale.", trader["name"], "Cancel", options + list("Cancel"))]
 			if (I) trader_sell(H, trader_id, I, currency)

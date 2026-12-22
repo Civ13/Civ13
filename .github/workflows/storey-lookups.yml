@@ -15,6 +15,8 @@ on:
     paths:
       - '**.dm'
       - '**.dme'
+      - 'core' # the submodule's pointer
+      - '.gitmodules'
       - 'tools/storeys/**'
       - 'tools/refs/check_refs.py'
       - 'tools/refs/ci_review.py'
@@ -41,6 +43,7 @@ jobs:
           ref: ${{ env.HEAD_SHA }}
           fetch-depth: 0
           persist-credentials: false
+          submodules: true
       - name: Storey lookup tool tests
         run: |
           python3 -B tools/storeys/test_check_storey_lookups.py
@@ -55,6 +58,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           git worktree add -q --detach "$RUNNER_TEMP/base" "$(git merge-base "$BASE_SHA" "$HEAD_SHA")"
+          git -C "$RUNNER_TEMP/base" submodule update -q --init
           python3 -B tools/storeys/check_storey_lookups.py baseline --dme "$RUNNER_TEMP/base/civ13.dme" \
             --config tools/storeys/storeys.json --baseline "$RUNNER_TEMP/inherited.json"
           python3 -B tools/storeys/check_storey_lookups.py check --dme civ13.dme --config tools/storeys/storeys.json \
@@ -73,6 +77,7 @@ jobs:
           ref: ${{ env.HEAD_SHA }}
           fetch-depth: 0
           persist-credentials: false
+          submodules: true
       - name: Check for new storey-blind lookups
         id: check
         shell: bash
@@ -118,8 +123,9 @@ jobs:
           python3 -I "$OUT/tool/check_storey_lookups.py" fix --new --dme civ13.dme --config "$OUT/tool/storeys.json" \
             --baseline tools/storeys/storey-baseline.json --allowed-baseline "$OUT/tool/storey-baseline.json" --json > "$OUT/fix.json"
           cat "$OUT/fix.json"
-          git diff --binary > "$OUT/fix.patch"
-          git diff -U0 > "$OUT/fix.diff"
+          # Fixes inside the core submodule belong in its own repository; leave them out of the patch.
+          git diff --ignore-submodules=dirty --binary > "$OUT/fix.patch"
+          git diff --ignore-submodules=dirty -U0 > "$OUT/fix.diff"
           if [ -s "$OUT/fix.patch" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: steps.check.outputs.found == 'true' && github.event_name == 'pull_request'
@@ -138,6 +144,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+          submodules: true
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: storey-lookups-fix

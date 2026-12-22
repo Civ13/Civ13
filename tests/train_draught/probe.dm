@@ -169,10 +169,37 @@ var/train_sheet_runtime_error = FALSE
 		train_sheet_check(tiles[2] && (locate(/obj/structure/table/modern/table) in tiles[2]), "the saloon is furnished")
 		train_sheet_check(W.stock["steel"] == steel_was - 45 && W.stock["iron"] == 500 - 52, "the works spends its stock")
 		train_sheet_check(W.track_problem(branch, NORTH), "the built train blocks the next build")
+		// The sheet's display is the one the built train's cab shows (naval/draught_mfd.dm).
+		var/list/shown = branch.display_reading()
+		var/list/real = E.mfd_consist(builder)
+		var/list/unlike = list()
+		for (var/key in shown)
+			if (key != "cars" && "[shown[key]]" != "[real[key]]")
+				unlike += "[key]: [shown[key]], built [real[key]]"
+		var/list/drawn_cars = shown["cars"]
+		var/list/real_cars = real["cars"]
+		for (var/i in 1 to max(drawn_cars.len, real_cars.len))
+			var/list/a = i <= drawn_cars.len ? drawn_cars[i] : list()
+			var/list/b = i <= real_cars.len ? real_cars[i] : list()
+			for (var/key in list("name", "weight", "brake", "axle", "wrecked", "locked", "tiles", "engine"))
+				if ("[a[key]]" != "[b[key]]")
+					unlike += "car [i] [key]: [a[key]], built [b[key]]"
+		train_sheet_check(!unlike.len, "the sheet's cab display is the built train's ([jointext(unlike, "; ")])")
+		var/list/room = branch.room()
+		var/seats = 0
+		var/beds = 0
+		for (var/obj/structure/trains/platform/P in consist)
+			for (var/turf/T in train_platform_tiles(P.loc, P.dir))
+				for (var/obj/structure/bed/B in T)
+					if (istype(B, /obj/structure/bed/chair))
+						seats++
+					else
+						beds++
+		train_sheet_check(seats && room[1] == seats && room[2] == beds, "the sheet counts the built train's seats and beds ([room[1]] and [room[2]], built [seats] and [beds])")
 		// The sheet's figures are the built train's own (train_figures.dm).
 		var/built_weight = 0
 		for (var/obj/structure/trains/built_car in consist)
-			built_weight += built_car.train_weight
+			built_weight += built_car.car_load_weight()
 		train_sheet_check(abs(branch.weight() - built_weight) < 0.001 && branch.pull() == E.haul, "the sheet weighs and pulls what the built train does ([branch.weight()] against [built_weight], pull [branch.pull()])")
 		train_sheet_check(abs(branch.engine_fuel_per_tile(1) - E.fuel_per_tile(train_full_notch(), built_weight)) < 0.0001 && branch.engine_fuel(1) == E.max_fuel && branch.fuel_tiles(1) == round(E.max_fuel / E.fuel_per_tile(train_full_notch(), built_weight)), "and burns what its engine does at full throttle ([branch.engine_fuel_per_tile(1)] a tile, [branch.fuel_tiles(1)] tiles a firebox)")
 		var/obj/structure/trains/locomotive/coal/steamer = E

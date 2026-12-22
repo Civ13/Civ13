@@ -25,6 +25,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+          submodules: true
       - name: Check generated layout and mutation controls
         run: |
           python3 tests/dagger_map/build_map.py --check

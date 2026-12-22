@@ -21,7 +21,9 @@ Changing the hold comparison to accept any elapsed time makes the 19.9 s check f
 dropping the echofiend's own-tile check makes the growl check fail.
 That probe does not boot a whole map. `round_probe.py` does: on each map in `maps/liminal`
 a surveyor walks to the marker, the panel and the exit until the round ends in an escape,
-every open tile is checked for unseen edges, and the listener comes to a noise and strikes:
+every open tile is checked for unseen edges, and the map's creature is tried out: the listener comes
+to a noise, the attendant passes someone in the dark and hunts someone in the light, the guest holds
+still while it is looked at and comes when they turn away, and each strikes:
 
 ```sh
 python3 tests/liminal_mode/round_probe.py --byond-bin <pinned BYOND bin directory> --output <new directory>

@@ -51,6 +51,11 @@ cdir:/path/to/live/
 port:1313
 ```
 
+When the source has git submodules (a `.gitmodules` file), the scripts that pull it
+also run `git submodule update --init --recursive`. If that fails they do not
+compile: `mapswap.py` and the `updateserver` scripts stop, and `launch.py` starts
+the build that is already installed.
+
 ### Supervised hosting (systemd)
 
 A host can run DreamDaemon as an ordinary user under a service manager instead

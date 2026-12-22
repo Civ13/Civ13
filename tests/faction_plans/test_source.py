@@ -61,7 +61,7 @@ class FactionPlansSource(unittest.TestCase):
         launch = proc(slipway, 'proc/launch_draught')
         self.assertLess(launch.index('faction_plan_finished_at('), launch.index('draught_code = ""'))
         self.assertIn('faction_plan_finished_at(', proc(read('code/modules/craft/vehicle_sheet_works.dm'), 'proc/build_from_sheet'))
-        self.assertIn('faction_plan_finished_at(', proc(read('code/modules/1713/train_works.dm'), 'proc/build_from_sheet'))
+        self.assertIn('faction_plan_finished_at(', proc(read('code/modules/1713/train_works.dm'), 'proc/lay_train_sheet'))
 
     def test_plans_power_exists(self):
         self.assertIn('"plans" = "', proc(read('code/game/mob/groups/faction_offices.dm'), 'proc/faction_power_label_list'))

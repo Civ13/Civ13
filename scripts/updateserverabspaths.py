@@ -2,6 +2,7 @@
 
 import os
 import shutil
+import sys
 import time
 
 
@@ -24,6 +25,9 @@ os.chdir("{}civ13-git".format(mdir))
 os.system("sudo git pull")
 os.system("sudo git reset --hard origin/master")
 os.system("sudo git pull")
+if os.path.isfile(".gitmodules") and os.system("sudo timeout 600 git submodule update --init --recursive --force") != 0:
+    print("git submodule update failed; not building. The installed build is left alone.")
+    sys.exit(1)
 
 print("Rebuilding binaries...")
 

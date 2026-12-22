@@ -34,7 +34,8 @@
 			"airship" = list("airship yard", /obj/structure/car_workshop/airship_yard),
 			"submarine" = list("submarine pen", /obj/structure/car_workshop/submarine_pen),
 			"shipyard" = list("shipyard office", /obj/structure/car_workshop/shipyard),
-			"slipway" = list("slipway", /obj/structure/slipway))
+			"slipway" = list("slipway", /obj/structure/slipway),
+			"rail" = list("rail works", /obj/structure/rail_works))
 	return kinds
 
 /// The key of the workshop a plan's code orders, or null.
@@ -94,10 +95,18 @@
 			return "submarine"
 		if ("SHIP")
 			return "slipway"
+		if ("AIR")
+			return "airship"
+		if ("TRAIN")
+			return "rail"
 		if ("CAR")
 			var/datum/vehicle_draught/D = vehicle_draught_from_code(code)
 			. = D ? (D.plane() ? "hangar" : "car") : null
 			qdel(D)
+
+/// The workshop of any kind that can be ordered on T, or null.
+/proc/faction_works_on(turf/T)
+	return (locate(/obj/structure/car_workshop) in T) || (locate(/obj/structure/slipway) in T) || (locate(/obj/structure/rail_works) in T) // any storey: a workshop is known by its place
 
 /// The workshops of type still standing that members of the faction built.
 /obj/map_metadata/proc/faction_works_standing(faction, type = /obj/structure/car_workshop)
@@ -110,7 +119,7 @@
 	for (var/place in places.Copy())
 		var/list/at = splittext(place, ",")
 		var/turf/T = locate(text2num(at[1]), text2num(at[2]), text2num(at[3]))
-		var/obj/structure/W = (locate(/obj/structure/car_workshop) in T) || (locate(/obj/structure/slipway) in T) // any storey: a workshop is known by its place
+		var/obj/structure/W = faction_works_on(T)
 		if (istype(W, type))
 			. += W
 		else if (!W)
@@ -129,7 +138,7 @@
 
 /// Hook (stack.dm): H built O. Keeps a workshop as the faction's and counts it for H's faction's order of it, one ordered for this place first.
 /proc/faction_works_built(mob/living/human/H, obj/structure/O)
-	if (!(istype(O, /obj/structure/car_workshop) || istype(O, /obj/structure/slipway)) || QDELETED(O) || !istype(H) || !map || !length(H.civilization) || H.civilization == "none")
+	if (!(istype(O, /obj/structure/car_workshop) || istype(O, /obj/structure/slipway) || istype(O, /obj/structure/rail_works)) || QDELETED(O) || !istype(H) || !map || !length(H.civilization) || H.civilization == "none")
 		return
 	var/list/S = map.recruitment_state()
 	if (!islist(S["works"]))

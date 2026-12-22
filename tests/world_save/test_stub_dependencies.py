@@ -221,7 +221,9 @@ class StubDependencies(unittest.TestCase):
         production = (ROOT/'code/modules/1713/snowfall_ground.dm').read_text()
         body = production.split('/turf/proc/snowfall_ground_icon()\n',1)[1].split('\n/turf/proc/',1)[0]
         self.assertIn('if (weather_snow_overlay)\n\t\toverlays -= weather_snow_overlay', body)
-        self.assertTrue(body.rstrip().endswith('else\n\t\tweather_snow_overlay = null'))
+        # Without snow, the update after it only takes the tile off the snowy list.
+        self.assertTrue(body.split('\n\n///',1)[0].rstrip().endswith(
+            'else\n\t\tweather_snow_overlay = null\n\tsnowfall_snowy_update()'))
         loader = (ROOT/'code/modules/persistence/loading.dm').read_text()
         self.assertIn('restored_turf.weather_snow = 0\n\t\t\trestored_turf.snowfall_ground_icon()', loader)
         self.spawn.assert_not_called()
