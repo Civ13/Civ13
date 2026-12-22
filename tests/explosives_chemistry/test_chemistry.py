@@ -386,6 +386,29 @@ class CarriedSprites(unittest.TestCase):
         ('code/modules/reagents/explosive_charges.dm', 'blasting_machine'),
     )
 
+    def test_held_things_are_covered_by_the_hand_and_body(self):
+        """The hand grips the thing: nothing is drawn over what is nearer to the viewer."""
+        import sys
+        sys.path.insert(0, str(ROOT / 'tests/sprites'))
+        try:
+            import create_chemistry_held as held
+        finally:
+            sys.path.pop(0)
+        parts, body = held.body_masks()
+        south, north, east, west = range(4)
+        nearer = (
+            {south: parts['l_hand'][south], north: body[north], east: body[east], west: parts['l_hand'][west] | parts['l_arm'][west]},
+            {south: parts['r_hand'][south], north: body[north], west: body[west], east: parts['r_hand'][east] | parts['r_arm'][east]},
+        )
+        for states, covers in zip(held.held_states(), nearer):
+            for name, _, _, frames in states:
+                for frame in frames:
+                    for direction, pixels in covers.items():
+                        drawn = {(x, y) for x in range(32) for y in range(32) if frame[direction].getpixel((x, y))[3]}
+                        self.assertFalse(drawn & pixels, (name, direction))
+                        if direction != north:
+                            self.assertTrue(drawn, (name, direction))
+
     def test_sheets_match_the_script(self):
         import subprocess
         import sys
