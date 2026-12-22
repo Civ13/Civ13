@@ -291,7 +291,7 @@
 	. = 0
 	var/list/targets = Q.body.cells()
 	for (var/turf/T in body.cells())
-		for (var/obj/structure/cannon/G in T)
+		for (var/obj/structure/cannon/G in T) // any storey: a hull carries everything on her, whatever deck it is on
 			if (!G.loaded.len || istype(G, /obj/structure/cannon/modern/tank))
 				continue
 			var/turf/aim = null

@@ -158,7 +158,7 @@ var/global/ocean_founder_scans = 0
 	var/list/B = box()
 	var/z = ocean_site_level()
 	for (var/turf/T in block(locate(B[1], B[2], z), locate(B[3], B[4], z)))
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in T) // any storey: the whole site is cleared
 			if (A.loc != T || isobserver(A) || istype(A, /atom/movable/lighting_overlay) || istype(A, /atom/movable/lighting_fullbright))
 				continue
 			qdel(A)
@@ -226,7 +226,7 @@ var/global/ocean_founder_scans = 0
 	for (var/turf/T in block(locate(B[1], B[2], ocean_site_level()), locate(B[3], B[4], ocean_site_level())))
 		if (locate(/obj/covers/repairedfloor/ship) in T)
 			return TRUE
-		for (var/obj/structure/closet/crate/C in T)
+		for (var/obj/structure/closet/crate/C in T) // any storey: a wreck and its cargo take the whole tile
 			if (C.salvage_of == id)
 				return TRUE
 	return FALSE
@@ -396,7 +396,7 @@ var/global/ocean_founder_scans = 0
 	var/list/cells = B.cells()
 	cells |= B.upper_cells(cells)
 	for (var/turf/T in cells)
-		for (var/mob/living/human/H in T)
+		for (var/mob/living/human/H in T) // any storey: a hull carries everything on her, whatever deck it is on
 			if (H.stat != DEAD)
 				return TRUE
 	return FALSE

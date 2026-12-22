@@ -86,10 +86,11 @@
 	var/turf/T = get_turf(src)
 	if (!T)
 		return null
+	var/obj/structure/habitat_core/C = habitat_core_of(src)
+	if (C)
+		return C.air()
 	if (istype(T, /turf/floor/habitat))
-		var/turf/floor/habitat/F = T
-		var/obj/structure/habitat_core/C = F.habitat_core()
-		return C ? C.air() : null
+		return null
 	if (barren_world() && !moon_world() && !orbit_world())
 		return "air"
 	return null

@@ -355,7 +355,9 @@
 /proc/strait_boat_water(turf/T)
 	if (!istype(T, /turf/floor/beach/water) || T.density || istype(T, /turf/floor/beach/water/ice))
 		return FALSE
-	for (var/atom/movable/M in T)
+	for (var/atom/movable/M in T) // any storey: a building over the water is in the way, but not works under it
+		if (storey_in_open_water(M))
+			continue
 		if (M.density && !istype(M, /atom/movable/lighting_overlay))
 			return FALSE
 		if (istype(M, /obj/structure/vehicle))

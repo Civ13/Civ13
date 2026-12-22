@@ -19,8 +19,8 @@
 		return FALSE
 	if (overboard && !leaving && (hull_floor_in(T) || craft_at(T)))
 		return FALSE
-	for (var/obj/O in T)
-		if (O.loc != T || !O.density || QDELETED(O))
+	for (var/obj/O in T) // any storey: only what stands on her main deck counts
+		if (O.loc != T || !O.density || QDELETED(O) || storey_of_own(O))
 			continue
 		var/obj/structure/railing/built/gunwale/R = O
 		if (istype(R))
@@ -93,8 +93,8 @@
 	for (var/turf/T in deck)
 		if (!B.hull_roll_exposed(T))
 			continue
-		for (var/mob/living/L in T)
-			if (L.loc == T && !QDELETED(L) && L.stat != DEAD && !L.buckled && !L.travel_held())
+		for (var/mob/living/L in T) // any storey: only who stands on her main deck counts
+			if (L.loc == T && !storey_of_own(L) && !QDELETED(L) && L.stat != DEAD && !L.buckled && !L.travel_held())
 				crew[L] = T
 	var/moved = 0
 	for (var/mob/living/L in crew)

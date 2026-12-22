@@ -296,7 +296,7 @@ var/global/list/orbit_freighters = list()
 		if (N.density || istype(N, /turf/floor/space))
 			continue
 		var/blocked = FALSE
-		for (var/atom/movable/A in N)
+		for (var/atom/movable/A in storey_contents_at(N, 0))
 			if (A.density)
 				blocked = TRUE
 				break

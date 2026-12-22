@@ -196,7 +196,7 @@ var/global/list/sea_dived_hulls
 		return
 	LAZYDISTINCTADD(sea_dived_hulls, src)
 	for (var/turf/T in body.cells())
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: everything aboard dives with her
 			if (M.loc == T && !QDELETED(M) && M.craft_cargo() && !istype(M, /atom/movable/lighting_overlay))
 				aloft_mark(M, src)
 

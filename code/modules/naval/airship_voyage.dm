@@ -124,7 +124,7 @@
 	var/list/deck = B.cells()
 	var/list/crew = list(pilot)
 	for (var/turf/T in deck)
-		for (var/mob/living/human/H in T)
+		for (var/mob/living/human/H in T) // any storey: cargo_rides() leaves out what is not aboard
 			if (B.cargo_rides(H))
 				crew |= H
 	if (crew.len > AIRSHIP_VOYAGE_MAX_CREW)
@@ -268,7 +268,7 @@
 		// the decks laid on them, so what stood on a storey is put back on it.
 		var/list/storeys = list()
 		var/obj/covers/airship_deck/floor = null
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: cargo_rides() leaves out what is not aboard
 			// Up in the sky storey the ground under her stays (air_hull_sky.dm).
 			if (M.loc != T || QDELETED(M) || M == src || !M.craft_cargo() || region_travel_ignorable(M) || !B.cargo_rides(M))
 				continue

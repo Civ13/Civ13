@@ -47,7 +47,7 @@
 	if (!middle)
 		return null
 	for (var/turf/T in range(6, middle))
-		var/obj/structure/sea_office/O = locate(/obj/structure/sea_office) in T
+		var/obj/structure/sea_office/O = locate(/obj/structure/sea_office) in T // any storey: there is one board on the island
 		if (O && !QDELETED(O))
 			return O
 	return null
@@ -70,7 +70,7 @@
 		if (get_dist(T, middle) <= 1)
 			continue
 		var/blocked = FALSE
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in storey_contents_at(T, 0))
 			if (M.density)
 				blocked = TRUE
 				break

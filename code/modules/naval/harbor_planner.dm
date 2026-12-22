@@ -147,8 +147,8 @@
 		return TRUE
 	if (pier && (locate(/obj/covers) in T))
 		return TRUE
-	for (var/atom/movable/A in T)
-		if (A.loc != T || QDELETED(A) || isliving(A) || istype(A, /atom/movable/lighting_overlay))
+	for (var/atom/movable/A in T) // any storey: a building over the water is in the way, but not works under it
+		if (A.loc != T || QDELETED(A) || isliving(A) || istype(A, /atom/movable/lighting_overlay) || storey_in_open_water(A))
 			continue
 		if (A.density || istype(A, /obj/structure/slipway_frame) || (pier && (istype(A, /obj/structure/vehicleparts) || istype(A, /obj/structure/vehicle))))
 			return TRUE

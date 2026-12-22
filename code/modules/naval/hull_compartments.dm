@@ -91,13 +91,14 @@
 /proc/hull_divides(turf/T)
 	if (!T)
 		return FALSE
-	if (locate(/obj/structure/hull_bulkhead) in T)
-		return TRUE
+	for (var/obj/structure/hull_bulkhead/B in T) // any storey: one on an upper deck does not part her hold
+		if (B.storey_fitting <= 0)
+			return TRUE
 	// A bulkhead in her hold below deck (naval/below_deck.dm) parts her too.
 	if (locate(/obj/structure/loft/below_deck/bulkhead) in T)
 		return TRUE
-	for (var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D in T)
-		if (!D.state)
+	for (var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D in T) // any storey: one on an upper deck does not part her hold
+		if (!D.state && D.storey_fitting <= 0)
 			return TRUE
 	return FALSE
 

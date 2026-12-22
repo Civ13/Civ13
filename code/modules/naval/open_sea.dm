@@ -331,7 +331,7 @@ var/global/obj/structure/sea_registry/sea_registry = null
 	var/list/B = sea_cell_box(n)
 	for (var/z = 1, z <= open_sea_level(), z++)
 		for (var/turf/T in block(locate(B[1], B[2], z), locate(B[3], B[4], z)))
-			for (var/obj/structure/bed/bunk in T)
+			for (var/obj/structure/bed/bunk in T) // any storey: a bunk on any deck or storey is a home
 				if (bunk.persistence_bed_owner_ckey)
 					return "someone keeps a bunk there as home"
 	return null
@@ -346,7 +346,7 @@ var/global/obj/structure/sea_registry/sea_registry = null
 	for (var/z = 1, z <= sea, z++)
 		var/base = (z == sea) ? base_turf(n) : /turf/floor/dirt/underground
 		for (var/turf/T in block(locate(B[1], B[2], z), locate(B[3], B[4], z)))
-			for (var/atom/movable/A in T)
+			for (var/atom/movable/A in T) // any storey: the whole stretch of sea is cleared
 				if (A.loc != T || isobserver(A) || istype(A, /atom/movable/lighting_overlay) || istype(A, /atom/movable/lighting_fullbright))
 					continue
 				qdel(A)

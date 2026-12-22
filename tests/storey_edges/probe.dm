@@ -364,6 +364,59 @@ var/storey_edges_probe_checks = 0
 	qdel(high_bell)
 	storey_edges_probe_assert(mechanism_actuator_on(belfry, builder) == low_bell, "cord_reaches_another_storey")
 
+	// Round 8: a hull's upper decks do not part her hold, rail her main deck or let the sea in.
+	var/turf/hull_tile = locate(24, 6, 1)
+	var/obj/structure/hull_bulkhead/upper_bulkhead = new(hull_tile)
+	upper_bulkhead.storey_fitting = 1
+	storey_edges_probe_assert(!hull_divides(hull_tile), "upper_bulkhead_parts_nothing_below")
+	upper_bulkhead.storey_fitting = 0
+	storey_edges_probe_assert(hull_divides(hull_tile), "deck_bulkhead_parts_her")
+	qdel(upper_bulkhead)
+	var/obj/structure/window_frame/upper_frame = new(hull_tile)
+	upper_frame.storey_fitting = 1
+	storey_edges_probe_assert(!hull_tile_walled(hull_tile), "upper_window_leaves_the_main_deck_open")
+	upper_frame.storey_fitting = 0
+	storey_edges_probe_assert(hull_tile_walled(hull_tile), "deck_window_walls_the_main_deck")
+	qdel(upper_frame)
+	var/obj/structure/railing/built/gunwale/gun_port/port = new(hull_tile)
+	port.set_dir(NORTH)
+	port.gate_open = TRUE
+	port.storey_fitting = 1
+	storey_edges_probe_assert(!hull_side_railed(hull_tile, NORTH) && !length(hull_open_ports(list(hull_tile))), "upper_gun_port_above_the_water")
+	port.storey_fitting = 0
+	storey_edges_probe_assert(hull_side_railed(hull_tile, NORTH) && length(hull_open_ports(list(hull_tile))) == 1, "deck_gun_port_ships_water")
+	port.storey_fitting = -1
+	storey_edges_probe_assert(length(hull_open_ports(list(hull_tile))) == 1, "lower_gun_port_ships_water")
+	qdel(port)
+
+	// A cable landing joins the cables on its own storey only.
+	var/turf/landing_tile = locate(24, 10, 1)
+	storey_edges_probe_floor(landing_tile, 1)
+	var/obj/structure/cable_landing/station = new(landing_tile)
+	var/obj/structure/cable/low_cable = new(landing_tile)
+	var/obj/structure/cable/high_cable = new(landing_tile)
+	high_cable.storey_fitting = 1
+	storey_edges_probe_assert(cable_landing_join(landing_tile, station) == 1 && !(high_cable in low_cable.connections), "landing_leaves_the_cable_upstairs")
+	high_cable.storey_fitting = 0
+	storey_edges_probe_assert(cable_landing_join(landing_tile, station) == 2 && (high_cable in low_cable.connections), "landing_joins_its_own_storey")
+
+	// What flies over a tile is on no ground storey, even in a world without a loft.
+	var/list/lofts = loft_pieces
+	loft_pieces = list()
+	var/turf/field = locate(3, 20, 1)
+	var/obj/item/stack/material/wood/ground_wood = new(field)
+	var/obj/structure/vehicle/bicycle/airship/blimp = new(field)
+	storey_edges_probe_assert(!storeys_in_use() && (blimp in storey_contents_at(field, 0)), "grounded_airship_on_the_ground_storey")
+	blimp.aloft = TRUE
+	aloft_pedal_airships += blimp
+	aloft_mark(blimp, blimp)
+	storey_edges_probe_assert(storeys_in_use() && !(blimp in storey_contents_at(field, 0)) && (ground_wood in storey_contents_at(field, 0)), "flying_airship_not_on_the_ground_storey")
+	aloft_pedal_airships -= blimp
+	blimp.aloft = FALSE
+	aloft_unmark(blimp)
+	qdel(blimp)
+	loft_pieces = lofts
+
 /world/New()
 	OpenPort("none")
 	var/error = null

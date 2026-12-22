@@ -71,7 +71,12 @@ var/global/list/subsea_interconnectors
 	..()
 	LAZYINITLIST(subsea_interconnectors)
 	subsea_interconnectors |= src
-	cable_landing_join(loc)
+	cable_landing_join(loc, src)
+
+// One built on another storey only knows its storey now, after New().
+/obj/structure/civ_generator/interconnector/on_runtime_spawn()
+	..()
+	cable_landing_join(loc, src)
 
 /obj/structure/civ_generator/interconnector/Destroy()
 	if (subsea_interconnectors)
@@ -82,10 +87,10 @@ var/global/list/subsea_interconnectors
 	. = ..()
 	LAZYINITLIST(subsea_interconnectors)
 	subsea_interconnectors |= src
-	cable_landing_join(loc)
+	cable_landing_join(loc, src)
 
 /obj/structure/civ_generator/interconnector/map_cable_attach(obj/structure/cable/C)
-	cable_landing_join(loc)
+	cable_landing_join(loc, src)
 
 /obj/structure/civ_generator/interconnector/rated_output()
 	return import
@@ -105,7 +110,7 @@ var/global/list/subsea_interconnectors
 
 /// Surveys the cable run and records whether it reaches the world edge. Returns the survey.
 /obj/structure/civ_generator/interconnector/proc/survey_edge()
-	var/list/S = cable_landing_survey(loc, INTERCONNECTOR_EDGE_REACH)
+	var/list/S = cable_landing_survey(loc, INTERCONNECTOR_EDGE_REACH, src)
 	reaches_edge = S["edge"] ? TRUE : FALSE
 	return S
 
@@ -303,12 +308,12 @@ var/global/list/subsea_interconnectors
 		// More cable into the station: it joins the cable already there.
 		var/obj/item/stack/cable_coil/CC = W
 		if (CC.place_turf(get_turf(src), H, turn(get_dir(H, src), 180)))
-			cable_landing_join(loc)
+			cable_landing_join(loc, src)
 			to_chat(H, SPAN_NOTICE("You run the cable into the station."))
 		return
 	. = ..()
 	if (istype(W, /obj/item/stack/cable_coil))
-		cable_landing_join(loc)
+		cable_landing_join(loc, src)
 
 #undef INTERCONNECTOR_RATING
 #undef INTERCONNECTOR_SEND_INTERVAL

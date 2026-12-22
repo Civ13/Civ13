@@ -352,7 +352,7 @@
 	for (var/i = 1, i <= cores.len, i++)
 		var/obj/structure/habitat_core/C = cores[i]
 		for (var/turf/T in C.interior())
-			for (var/obj/structure/life_support/M in T)
+			for (var/obj/structure/life_support/M in storey_contents(T, C))
 				var/state = M.smart_off ? "switched off" : (M.has_power() ? "running" : "no power")
 				parts += "[M.smart_label ? M.smart_label : M.name] in module [i] [state]"
 	if (!parts.len)

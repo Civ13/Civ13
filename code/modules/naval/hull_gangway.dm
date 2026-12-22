@@ -89,7 +89,7 @@ var/global/list/hull_gangways_out = list()
 			return "There is nothing to run the gangplank out to."
 		if (T.density)
 			return "Something solid is in the way of the gangplank."
-		for (var/obj/O in T)
+		for (var/obj/O in storey_contents_at(T, 0))
 			if (O.density && O.anchored && !istype(O, /obj/structure/railing))
 				return "\The [O] is in the way of the gangplank."
 		// From a gangway on her upper deck the plank runs over open air to

@@ -63,7 +63,7 @@
 	for (var/turf/T in range(1, src))
 		if (craft_at(T) != mine)
 			continue
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: the storey is checked below
 			if (O != src && !O.anchored && O.vehicle_store_kind() && same_storey(O, src))
 				. += O
 

@@ -117,11 +117,11 @@ var/global/list/hull_anchors = list()
 	for (var/turf/T in block(locate(min_x, min_y, B.z), locate(max_x, max_y, B.z)))
 		if (B.contains(T))
 			continue
-		var/obj/structure/bollard/post = locate() in T
+		var/obj/structure/bollard/post = locate() in T // any storey: a post on the quay or on a pier built up beside her
 		if (post)
 			return post
 		// A private mooring buoy holds her too (floating_homes.dm).
-		var/obj/structure/buoy/mooring/buoy = locate() in T
+		var/obj/structure/buoy/mooring/buoy = locate() in T // any storey: a post on the quay or on a pier built up beside her
 		if (buoy)
 			return buoy
 	return null

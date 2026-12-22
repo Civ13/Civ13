@@ -151,6 +151,17 @@ class CheckRefsTest(unittest.TestCase):
         self.assertIn('/obj/lever.user is a tmp field; SET_WEAK forgets a value that is being deleted', '\n'.join(out['manual']))
         self.assertNotIn('SET_WEAK(user', (self.root / 'code/links.dm').read_text(encoding='utf-8'))
 
+    def test_sibling_loops_keep_their_own_types(self):
+        other = self.root / 'code/other.dm'
+        other.write_text(other.read_text(encoding='utf-8') + '\n/proc/relink_all(list/L, obj/door/D)\n'
+                         '\tfor (var/obj/lever/X in L)\n\t\tX.door = D\n'
+                         '\tfor (var/obj/crate/X in L)\n\t\tX.door = D\n', encoding='utf-8')
+        out = self._run(['fix', '--field', '/obj/lever.door'], self.root / 'none.json')
+        self.assertEqual(out['fixed'], ['/obj/lever.door'])
+        lines = other.read_text(encoding='utf-8').split('\n')
+        self.assertEqual(lines[lines.index('\tfor (var/obj/lever/X in L)') + 1], '\t\tSET_LAZY_ON(X, door, D)')
+        self.assertEqual(lines[lines.index('\tfor (var/obj/crate/X in L)') + 1], '\t\tX.door = D')
+
     def test_untyped_receiver_blocks_conversion(self):
         other = self.root / 'code/other.dm'
         other.write_text(other.read_text(encoding='utf-8') + '\n/proc/reset(S)\n\tS.door = null\n', encoding='utf-8')

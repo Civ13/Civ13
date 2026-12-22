@@ -40,9 +40,13 @@
 
 /// Returns TRUE when T is deep water on the surface that has a water column under it.
 /proc/sea_column_water(turf/T)
-	if (istype(T, /turf/floor/beach/water/ice/deep) || istype(T, /turf/floor/beach/water/ice/salty/deep))
+	return T ? sea_column_water_type(T.type) : FALSE
+
+/// Returns TRUE when a turf of this type has a deep water column under it.
+/proc/sea_column_water_type(path)
+	if (ispath(path, /turf/floor/beach/water/ice/deep) || ispath(path, /turf/floor/beach/water/ice/salty/deep))
 		return TRUE // frozen over, but the column under the ice is the same
-	return istype(T, /turf/floor/beach/water/deep) && !istype(T, /turf/floor/beach/water/deep/saltwater/underwater)
+	return ispath(path, /turf/floor/beach/water/deep) && !ispath(path, /turf/floor/beach/water/deep/saltwater/underwater)
 
 /// Returns TRUE when T's water column is salt (the sea), open or frozen over.
 /proc/sea_column_salt(turf/T)
