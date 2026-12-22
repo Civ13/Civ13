@@ -33,8 +33,8 @@
 			M[k] = P[k]
 	return M
 
-/// Returns one round of a dance as a list of steps for this dancer.
-/proc/dance_steps(dance, obj/effect/dance_rig/R)
+/// Returns one round of a dance as a list of steps for this dancer, as written for someone facing south (dance_turned.dm).
+/proc/dance_steps_front(dance, obj/effect/dance_rig/R)
 	. = list()
 	switch (dance)
 		if ("sway")
