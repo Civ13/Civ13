@@ -67,7 +67,15 @@ STEAM = (236, 240, 240)
 FROTH_EDGE = (104, 92, 72)
 FROTH_EDGE_ALPHA = 190
 
+# the radio detonator's olive case, aerial and lamp; plastic explosive in its wrap
+RADIO = [(124, 130, 92), (84, 90, 62), (52, 56, 40)]
+AERIAL = (58, 58, 62)
+LAMP = [(112, 22, 26), (255, 64, 60)]
+PLASTIC = [(84, 108, 72), (54, 74, 50), (22, 26, 22)]
+
 KEY = {
+    'J': RADIO[0], 'j': RADIO[1], 'i': RADIO[2], 'A': AERIAL, 'l': LAMP[0], 'L': LAMP[1],
+    'P': PLASTIC[0], 'f': PLASTIC[1], 'F': PLASTIC[2],
     'H': CLAY[0], 'C': CLAY[1], 'c': CLAY[2], 'd': CLAY[3], 'e': CLAY[4],
     'p': PITCH, 'w': WICK[0], 'v': WICK[1],
     'G': KIT[0], 'b': KIT[1], 'B': KIT[2], 'n': KIT[3], 't': KIT_TOOL[0], 'T': KIT_TOOL[1],
@@ -140,6 +148,30 @@ BLASTING_MACHINE = (19, 15, (
     'WXaXy',
     'WXXXy',
     'Xyyyy',
+))
+# a handheld transmitter: the aerial up out of the fist, a lamp on its face
+RADIO_DETONATOR = (20, 14, (
+    'A...',
+    'A...',
+    'JJj.',
+    'Jlji',
+    'Jjji',
+    'jjii',
+))
+# the button pressed: the lamp lit
+RADIO_DETONATOR_ACTIVE = (20, 14, (
+    'A...',
+    'A...',
+    'JJj.',
+    'JLji',
+    'Jjji',
+    'jjii',
+))
+# a wrapped block of plastic explosive, a dark strap round its middle
+PLASTIC_EXPLOSIVE = (19, 17, (
+    'PPFPf',
+    'PfFff',
+    'ffFff',
 ))
 # the plunger pushed home, the handle down on the box
 BLASTING_MACHINE_ACTIVE = (19, 15, (
@@ -251,6 +283,9 @@ def held_states():
         ('blasting_cap_filled', [pixel_map(BLASTING_CAP_FILLED)]),
         ('blasting_machine', [pixel_map(BLASTING_MACHINE)]),
         ('blasting_machine_active', [pixel_map(BLASTING_MACHINE_ACTIVE)]),
+        ('radio_detonator', [pixel_map(RADIO_DETONATOR)]),
+        ('radio_detonator_active', [pixel_map(RADIO_DETONATOR_ACTIVE)]),
+        ('plastic_explosive', [pixel_map(PLASTIC_EXPLOSIVE)]),
     ]
     left, right = [], []
     for name, frames in arts:
