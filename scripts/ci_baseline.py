@@ -1059,9 +1059,10 @@ SUITES = {
     # Walking animals: the gait sheets, and pictures changed in mid-walk.
     'animal_gaits': {'files': ('tests/animal_gaits/test_sources.py',),
         'paths': ('tests/animal_gaits/', 'tests/sprites/create_animal_gaits.py', 'icons/mob/gaits/',
-                  'code/game/mob/living/simple_animal/', 'code/modules/1713/complex_animal/',
-                  'code/modules/1713/horse_breeding.dm'),
-        'shared_paths': ('icons/mob/animal.dmi', 'icons/mob/animal_64.dmi', 'icons/mob/animal_big.dmi',
+                  'code/game/mob/living/simple_animal/gaits.dm'),
+        'shared_paths': ('code/game/mob/living/simple_animal/', 'code/modules/1713/complex_animal/',
+                         'code/modules/1713/horse_breeding.dm',
+                         'icons/mob/animal.dmi', 'icons/mob/animal_64.dmi', 'icons/mob/animal_big.dmi',
                          'icons/mob/animal_128.dmi', 'icons/mob/animal_192.dmi', 'icons/mob/animals_32x64.dmi',
                          'icons/mob/critter.dmi')},
     # Whole-body motion: transform-only channel, posture handshake, hit recoil hooks, config.
