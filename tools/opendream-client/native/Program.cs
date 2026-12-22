@@ -252,9 +252,10 @@ public static class Program {
         StartNativeGame(verified, byond, desktop, output, out _, ticket);
 
     // presence: the session to ask where the player is, when the world answers such asks.
-    // A caller that can show team chat passes teamChat and owns the session it is given.
+    // A caller that can show team chat and voice controls passes voiceSession
+    // and owns the session it is given.
     public static Process StartNativeGame(VerifiedGameServer verified, string byond, IByondDesktop desktop, TextWriter output,
-        out GamePresence.Session? presence, string? ticket = null, Action<TeamChatSession>? teamChat = null, bool discordAge = false) {
+        out GamePresence.Session? presence, string? ticket = null, Action<VoiceSession>? voiceSession = null, bool discordAge = false) {
         var server = verified.Status;
         output.WriteLine($"Connecting to {server.Name} using BYOND {RequiredByond().Version} on port {server.Port}" +
             (ticket == null ? "." : ", signed in with Discord."));
@@ -277,17 +278,39 @@ public static class Program {
             throw new IOException("BYOND client could not start.", e);
         }
         // The voice app watches the game and closes with it. The launcher keeps
-        // a handle only for team chat, with a voice app that declares it.
+        // a handle only for a caller with a window and a voice app that declares
+        // team chat (level 1) or voice controls (level 2).
         if (voiceExe != null && voiceKey != null) {
-            var chat = teamChat != null && VoiceChat.DeclaresTeamChat(voiceExe);
-            var voice = VoiceChat.Start(verified, voiceExe, game, voiceKey, output, chat);
-            if (voice != null && chat) teamChat!(TeamChatSession.Attach(voice));
+            var level = voiceSession != null ? VoiceChat.DeclaredLevel(voiceExe) : 0;
+            var voice = VoiceChat.Start(verified, voiceExe, game.Id, voiceKey, output, level);
+            if (level > 0) voiceSession!(VoiceForGame(verified, game, voiceKey, output, voice == null ? null : VoiceRun.Attach(voice, level)));
             else voice?.Dispose();
         }
         // The MIDI helper also watches the game and closes with it.
         if (midiKey != null)
             MidiKeyboard.Start(verified, game, midiKey, output)?.Dispose();
         return game;
+    }
+
+    // One game's voice. Retry starts the voice app again for the same game with
+    // the same key: the game knows only that key (it came in the join link).
+    // The key stays in this closure in memory; it is never logged or written.
+    private static VoiceSession VoiceForGame(VerifiedGameServer verified, Process game, string voiceKey, TextWriter output, VoiceRun? first) {
+        Process? watched = null;
+        try { watched = Process.GetProcessById(game.Id); }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { }
+        bool Running() {
+            try { return watched != null && !watched.HasExited; }
+            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { return false; }
+        }
+        VoiceRun? Again() {
+            var exe = OperatingSystem.IsWindows() ? VoiceChat.Installed() : null;
+            var level = exe == null ? 0 : VoiceChat.DeclaredLevel(exe);
+            if (exe == null || level == 0 || !Running()) return null;
+            var voice = VoiceChat.Start(verified, exe, game.Id, voiceKey, output, level, restart: true);
+            return voice == null ? null : VoiceRun.Attach(voice, level);
+        }
+        return new VoiceSession(Again, Running, () => watched?.Dispose(), first);
     }
 
     public static void StartByondPager(string byond) {

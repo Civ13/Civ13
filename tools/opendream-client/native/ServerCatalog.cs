@@ -76,7 +76,8 @@ public static class ServerCatalog {
 
     // The voice app for a game just started: same verified address and port,
     // watching that Dream Seeker. The voice key goes on stdin, never argv.
-    public static ProcessStartInfo VoiceStart(VerifiedGameServer verified, string voiceExe, int gamePid, bool teamChat = false) {
+    // chat: the --chat level the voice app declares (VoiceChat.DeclaredLevel), 0 for none.
+    public static ProcessStartInfo VoiceStart(VerifiedGameServer verified, string voiceExe, int gamePid, int chat = 0) {
         var server = verified.Status;
         server.Target.Validate();
         var address = verified.Endpoint.Validate(server.Host);
@@ -87,9 +88,9 @@ public static class ServerCatalog {
         foreach (var arg in new[] { "--host", address.ToString(), "--port", server.Port.ToString(System.Globalization.CultureInfo.InvariantCulture),
             "--watch-pid", gamePid.ToString(System.Globalization.CultureInfo.InvariantCulture) })
             start.ArgumentList.Add(arg);
-        if (teamChat) {
-            // Only for a voice app that declares team chat (VoiceChat.DeclaresTeamChat).
-            start.ArgumentList.Add("--chat"); start.ArgumentList.Add("1");
+        if (chat > 0) {
+            // Only the level the voice app declares (VoiceChat.DeclaredLevel): 1 team chat, 2 also voice controls.
+            start.ArgumentList.Add("--chat"); start.ArgumentList.Add(Math.Min(chat, VoiceWire.Version).ToString(System.Globalization.CultureInfo.InvariantCulture));
             start.RedirectStandardOutput = true;
             start.StandardOutputEncoding = System.Text.Encoding.ASCII;
         }
