@@ -19,7 +19,8 @@ this document does not activate a server mode or authorize native runs.
   any external art/audio transfer, including apparently compatible ports.
 - First round target: a small cooperative expedition, provisionally 1-4 players.
   Since then: Team Escape for up to 12 and Scattered for up to 24, chosen by vote.
-  This is a design cap, not tested native capacity. The topology proof currently
+  This is a design cap, not tested native capacity. People who die in a Scattered
+  round may come back as a creature (`code/modules/1713/liminal/playable_creatures.dm`). The topology proof currently
   has one authored spawn; multiple safe starts require separate packing tests.
 - Progress is shared, monotone round state. Discovery does not depend on a
   consumable or droppable key item. Native interaction, group ownership and

@@ -216,6 +216,7 @@
 			return
 		if (src in range(1,user))
 			var/turf/stoop_from = isturf(loc) ? loc : null
+			var/worn_slot = istype(holder) && loc == holder ? holder.limb_worn_slot(src) : null
 			if (hasorgans(user))
 				var/mob/living/human/H = user
 				var/obj/item/organ/external/temp = H.organs_by_name["r_hand"]
@@ -247,6 +248,8 @@
 			if (drawn_from)
 				restore_lanyard_draw(drawn_from, holder)
 			pickup(user)
+			if (istype(holder) && loc == holder)
+				holder.limb_took(worn_slot, drawn_from)
 			if (stoop_from && loc == user && ishuman(user))
 				var/mob/living/human/stooper = user
 				stooper.body_motion_stoop(stoop_from)
@@ -285,6 +288,8 @@
 				if (drawn_from)
 					restore_lanyard_draw(drawn_from, holder)
 				pickup(user)
+				if (loc == holder)
+					holder.limb_took(null, drawn_from)
 	return
 
 /// Due to storage type consolidation this should get used more now.
@@ -721,6 +726,9 @@ var/global/list/item_blood_overlay_cache = list()
 
 /// user holds the item up for everyone in view to inspect.
 /obj/item/proc/showoff(mob/user)
+	if (ishuman(user))
+		var/mob/living/human/H = user
+		H.limb_act("show", H.l_hand == src)
 	for (var/mob/M in view(user))
 		M.show_message("[user] holds up [src]. <a HREF=?src=\ref[M];lookitem=\ref[src]>Take a closer look.</a>",1)
 

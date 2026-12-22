@@ -221,6 +221,9 @@
 							"<span class='danger'>You bang against \the [src]!</span>",
 							"You hear a banging sound.")
 	else
+		if (ishuman(user))
+			var/mob/living/human/H = user
+			H.limb_act("knock")
 		playsound(loc, 'sound/effects/glassknock.ogg', 80, TRUE)
 		user.visible_message("[usr.name] knocks on \the [name].",
 							"You knock on \the [name].",

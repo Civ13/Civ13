@@ -668,6 +668,8 @@
 	if (want)
 		images -= want
 	roofs_hidden = length(want) ? want : null
+	if (client && client.free_view)
+		client.free_view.roofs_update()
 
 /mob/living/human
 	var/drowning = FALSE

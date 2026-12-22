@@ -362,6 +362,9 @@
 	var/what = train_hand_signals()[signal]
 	if (!what || !user)
 		return
+	if (ishuman(user))
+		var/mob/living/human/signaller = user
+		signaller.limb_act("flag [lowertext(signal)]", signaller.l_hand == src)
 	user.visible_message("<b>[user]</b> [what].", "You signal: [lowertext(signal)].")
 	var/obj/structure/trains/TR = train_beside(user)
 	if (!TR)

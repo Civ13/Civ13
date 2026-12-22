@@ -297,6 +297,7 @@
 
 /// Waits for duration while H skips. Returns whether the wait was not interrupted.
 /obj/item/weapon/skipping_rope/proc/skip_wait(mob/living/human/H, duration)
+	H.limb_work_as("skip")
 	return do_after(H, duration, H, TRUE, FALSE)
 
 // One use starts a session: skip after skip, a set every SKIP_SET_REPS, until

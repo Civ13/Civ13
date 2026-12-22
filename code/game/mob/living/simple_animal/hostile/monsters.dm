@@ -464,6 +464,8 @@
 				var/snd = pick('sound/animals/monsters/roar1.ogg', 'sound/animals/monsters/roar2.ogg')
 				playsound(src.loc, snd, 100, TRUE)
 				
+	if (player_held()) // playable_creatures.dm
+		return
 	if (!target_mob)
 		for (var/mob/living/human/H in range(1, src))
 			if (storey_out_of_reach(src, H))

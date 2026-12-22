@@ -113,6 +113,7 @@
 // Overridden by the probe, which has no do_after timing.
 /// Waits while this human sets their hand against target. Returns TRUE if they finished.
 /mob/living/human/proc/conditioning_set_wait(atom/target)
+	limb_work_as("forms pugilism")
 	return do_after(src, HAND_CONDITIONING_SET_TIME, target)
 
 // Overridden by the probe so it decides each roll.

@@ -89,7 +89,7 @@
 	turned_out_seat = buckled
 	if (isnull(turned_out_old_layer))
 		turned_out_old_layer = layer
-	layer = TURN_OUT_LAYER
+	draw_at_layer(TURN_OUT_LAYER)
 	update_fire(1) // only the upper body shows above the hatch (water_mask_state, update_icons.dm)
 	vehicle_deck_refresh_sight()
 	visible_message(SPAN_NOTICE("[src] stands up in the hatch."), SPAN_NOTICE("You stand up in the hatch. You can see over walls, and anyone can shoot at you. Use Turn In to duck back down."))
@@ -101,7 +101,7 @@
 		return
 	turned_out_seat = null
 	if (layer == TURN_OUT_LAYER)
-		layer = isnull(turned_out_old_layer) ? initial(layer) : turned_out_old_layer
+		draw_at_layer(isnull(turned_out_old_layer) ? initial(layer) : turned_out_old_layer)
 	turned_out_old_layer = null
 	update_fire(1)
 	vehicle_deck_refresh_sight()
@@ -125,8 +125,7 @@
 	if (overhead)
 		turn_in(SPAN_WARNING("You duck back in under \the [overhead]!"))
 		return
-	if (layer != TURN_OUT_LAYER)
-		layer = TURN_OUT_LAYER
+	draw_at_layer(TURN_OUT_LAYER)
 
 /mob/living/human/verb/turn_out_verb()
 	set name = "Turn Out"

@@ -4,8 +4,8 @@
 temperature, dew point, pressure and cloud cover. It is the base the later
 meteorology steps build on (fronts in [weather-fronts.md](weather-fronts.md), the wind field in
 [weather-wind.md](weather-wind.md), then fog, dew and frost).
-Players feel its wind; its temperature waits: `get_temp()` still comes from
-[climate-normals.md](climate-normals.md).
+Players feel its wind and its temperature: `get_temp()` starts from this air
+([climate-normals.md](climate-normals.md)).
 
 ## Cells
 
@@ -23,7 +23,7 @@ cell moves part of the way toward its target:
 
 | Value | Target | Share closed per tick |
 | --- | --- | --- |
-| Temperature | climate mean for the season's progress plus the daily offset (halved over water, a third under thick cloud), 2 C colder under a storm, 6 C warmer under a heat system, plus the warm and cold sides of a low | 10% |
+| Temperature | climate mean for the season's progress plus the daily offset (halved over water, a third under thick cloud), 2 C colder under a storm (3 C under a severe one, 10 C when that is over freezing land, a blizzard), 6 C warmer under a heat system, plus the warm and cold sides of a low | 10% |
 | Dew point | from the climate's normal humidity (`climate_humidity`) at the day's mean temperature, so the air grows more humid as it cools at night, 10 points wetter over water, toward 97% under a storm, 20 points drier under heat | 8% |
 | Pressure | 1013 hPa, down to 995 under a storm (983 severe), up to 1023 under a heat system, plus the lows and highs of [weather-fronts.md](weather-fronts.md) | 15% |
 | Cloud | the storm's strength, or by day a grey sky when humidity passes 90% (by night saturated air lies as fog, [weather-fog.md](weather-fog.md)) | 20% |

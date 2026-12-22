@@ -263,7 +263,7 @@
 	vehicle_deck = F
 	if (isnull(vehicle_deck_old_layer))
 		vehicle_deck_old_layer = layer
-	layer = VEHICLE_DECK_LAYER
+	draw_at_layer(VEHICLE_DECK_LAYER)
 	animate(src, pixel_y = vehicle_deck_pose_y(), time = 3)
 	var/obj/structure/vehicleparts/frame/upper = F
 	if (vehicle_deck_covered(upper))
@@ -284,7 +284,7 @@
 	vehicle_deck = null
 	animate(src)
 	pixel_y = initial(pixel_y)
-	layer = isnull(vehicle_deck_old_layer) ? initial(layer) : vehicle_deck_old_layer
+	draw_at_layer(isnull(vehicle_deck_old_layer) ? initial(layer) : vehicle_deck_old_layer)
 	vehicle_deck_old_layer = null
 	if (dest && dest != loc)
 		forceMove(dest)
@@ -399,8 +399,7 @@
 			return
 		if (pixel_y != vehicle_deck_pose_y())
 			pixel_y = vehicle_deck_pose_y()
-		if (layer != VEHICLE_DECK_LAYER)
-			layer = VEHICLE_DECK_LAYER
+		draw_at_layer(VEHICLE_DECK_LAYER)
 		return
 	if (stat || paralysis || weakened || stunned || sleeping > 0 || buckled)
 		var/turf/beside = null
@@ -413,8 +412,7 @@
 		return
 	if (pixel_y != vehicle_deck_pose_y())
 		pixel_y = vehicle_deck_pose_y()
-	if (layer != VEHICLE_DECK_LAYER)
-		layer = VEHICLE_DECK_LAYER
+	draw_at_layer(VEHICLE_DECK_LAYER)
 
 /mob/living/human/Life()
 	. = ..()
@@ -425,7 +423,7 @@
 		vehicle_deck_check()
 	else if (layer == VEHICLE_DECK_LAYER)
 		// Off the roof (a save loaded without the deck): back to the ground.
-		layer = isnull(vehicle_deck_old_layer) ? initial(layer) : vehicle_deck_old_layer
+		draw_at_layer(isnull(vehicle_deck_old_layer) ? initial(layer) : vehicle_deck_old_layer)
 		vehicle_deck_old_layer = null
 		pixel_y = initial(pixel_y)
 
