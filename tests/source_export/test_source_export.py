@@ -2,6 +2,7 @@
 import importlib.util
 import io
 import os
+import re
 import subprocess
 import sys
 import tarfile
@@ -135,6 +136,13 @@ class RepositoryTests(unittest.TestCase):
             self.assertTrue(modules['select-ci'].needs_game([path]), path)
             suites = modules['ci_baseline'].impact([path])['suites']
             self.assertEqual([name for name, row in suites.items() if not row['selected']], [], path)
+
+    def test_runners_export_through_the_helper(self):
+        """`git archive HEAD` alone leaves the core submodule out of a game copy."""
+        bare = re.compile(r"'archive', '--format=tar', 'HEAD', '--', \*WANTED")
+        found = [p.relative_to(ROOT).as_posix() for p in sorted((ROOT / 'tests').glob('*/run*.py'))
+                 if bare.search(p.read_text(encoding='utf-8', errors='replace'))]
+        self.assertEqual(found, [], 'use scripts/source_export.py export_commit(ROOT, work, WANTED)')
 
 
 if __name__ == '__main__':
