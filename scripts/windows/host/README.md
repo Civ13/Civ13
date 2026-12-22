@@ -39,6 +39,11 @@ Every script reads `settings.bat` from this folder (copy `settings.example.bat`;
 it is git-ignored). The update check for the launcher is
 `py -3 scripts\shard-group\shard_group.py --config <group.json> check-update`.
 
+To act on another group of this host, such as the
+[persistent station](../../../docs/persistent-station.md#hosting), set `CIV13_GROUP_CONFIG`
+to its group file before calling a script; it then replaces `CIV13_GROUP` from
+`settings.bat`. `restart-host.bat` restarts the one host service that runs every group.
+
 ## Moving live Gaia onto the host service
 
 Gaia becomes the mainland region `gaia` of a live group on port 1714, run from
