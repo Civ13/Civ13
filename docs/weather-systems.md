@@ -10,8 +10,11 @@ drawing) and `code/processes/weather.dm` (the rolls).
 A `/datum/weather_system` is an oval of cloud: a centre, two radii (25 to 90
 tiles), a course, a peak strength and a lifetime of 15 to 40 minutes. Its
 place is worked out from the time whenever it is asked for, so nothing loops
-over tiles and nothing moves on the map. At most `WEATHER_SYSTEM_MAX` (6)
-exist at once. Systems are the same sky over every level, and they are never
+over tiles and nothing moves on the map. At most `WEATHER_SYSTEM_MAX` (48)
+exist at once, and a map rolls its own up to one per 40,000 tiles
+(`weather_system_capacity`, 26 at most). Readers pass over a storm out of
+reach before calling `strength_at()`, and the air grid only looks at the
+systems that reach a row, so the count costs little. Systems are the same sky over every level, and they are never
 saved: a restart begins with a clear sky.
 
 A system forms off the upwind edge of the map and travels with the wind, a
@@ -49,6 +52,9 @@ extreme. `climate_weather_state(climate, class, intensity)` then says what
 that is in the tile's climate and the current season, so one storm rains on
 temperate ground, snows on tundra and raises sand over dry desert. That table
 is the one zone weather has always used; the Farmer's Almanac test reads it.
+Jungle and savanna have their wet half in summer and fall, under the high sun:
+jungle still gets light rain the rest of the year and savanna none. A `WET`
+row must have a look, or the tile counts as wet with nothing drawn.
 Roofed areas are always `WEATHER_NONE`. What the weather does to the air
 temperature is in [climate-normals.md](climate-normals.md), and the air grid
 of temperature, humidity, pressure and cloud is in [weather-air.md](weather-air.md).
