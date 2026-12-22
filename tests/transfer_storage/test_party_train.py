@@ -204,7 +204,7 @@ class RailYardTests(unittest.TestCase):
         self.assertIn('if(!boarded && shard_group.peers[destination]["free_berths"] == 0)', closed)
         self.assertIn('boarded = TRUE', proc(TRAIN, OFFICE + '/depart'))
         group = read('code/modules/persistence/shard_group.dm')
-        self.assertIn('.["free_berths"] = party_train_free_berths()', proc(group, '/datum/shard_group/proc/describe'))
+        self.assertIn('answer["free_berths"] = party_train_free_berths()', proc(group, '/datum/shard_group/describe_game'))
         self.assertIn('peer["free_berths"] = isnum(reply["free_berths"])', group)
 
     def test_projects_need_the_region_group(self):

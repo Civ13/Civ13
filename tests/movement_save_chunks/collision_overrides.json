@@ -813,6 +813,16 @@
       ]
     },
     {
+      "path": "code/modules/persistence/shard_group.dm",
+      "declarations": [
+        {
+          "owner": "/datum/shard_group",
+          "declaration": "parent_type = /datum/region_directory",
+          "sha256_body": "6482bae31d90000cc89df158f79cc75ed75a8fbb87b8ae5cb4152999a5bc31b8"
+        }
+      ]
+    },
+    {
       "path": "code/modules/reagents/biochemistry.dm",
       "declarations": [
         {

@@ -1384,7 +1384,7 @@
 	if (!(action in agent_character_actions()))
 		agent_fail("bad_args", "do must be wait or one of [jointext(agent_character_actions(), ", ")]")
 	if (action == "sail_crossing")
-		if (!shard_id_valid(step["destination"]) || step["until"] || (!isnull(step["repeat"]) && step["repeat"] != 1))
+		if (!region_id_valid(step["destination"]) || step["until"] || (!isnull(step["repeat"]) && step["repeat"] != 1))
 			agent_fail("bad_args", "sail_crossing needs a region ID and may run only once")
 		out["destination"] = step["destination"]
 		return out

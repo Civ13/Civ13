@@ -58,12 +58,13 @@ class RegionAdminSendSeams(unittest.TestCase):
     def test_nothing_leaves_for_a_land_whose_agent_is_on_hold(self):
         bridge = read('code/modules/persistence/transfer_bridge.dm')
         group = read('code/modules/persistence/shard_group.dm')
+        directory = read('core/core/modules/regions/region_directory.dm')
         # Every departure records its escrow here, so one check covers them all.
         escrow = body(bridge, '/datum/transfer_bridge/proc/begin_escrow(')
         self.assertLess(escrow.index('if(shard_group.peer_transfers_held(peer)) return null'), escrow.index('begin_effect('))
         # A held land says so, and its peers remember it.
-        self.assertIn('.["transfers_held"] = 1', body(group, '/datum/shard_group/proc/describe()'))
-        self.assertIn('peer["transfers_held"] = reply["transfers_held"] ? TRUE : FALSE', body(group, '/datum/shard_group/proc/record(id, answer, now)'))
+        self.assertIn('answer["transfers_held"] = 1', body(group, '/datum/shard_group/describe_game(list/answer)'))
+        self.assertIn('peer["transfers_held"] = reply["transfers_held"] ? TRUE : FALSE', body(directory, '/datum/region_directory/proc/record(id, answer, now)'))
         self.assertIn('if(shard_group.peer_transfers_held(id)) return', body(SEND, '/proc/region_admin_send_destination_refusal(id, wake = TRUE)'))
         self.assertIn('if(shard_group.peer_transfers_held(destination))', body(TRAVEL, '/obj/structure/region_gate/proc/closed_reason()'))
         self.assertIn('shard_group.peer_transfers_held(id)', SHIP)

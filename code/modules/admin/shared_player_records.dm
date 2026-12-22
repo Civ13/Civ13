@@ -74,7 +74,7 @@ var/global/datum/shared_records/shared_records = new
 // This world's region name in records; "local" outside a shard group.
 /// Returns the name of this region, or local when not part of a region group.
 /datum/shared_records/proc/region()
-	if (shard_group && shard_group.enabled && shard_id_valid(shard_group.region))
+	if (shard_group && shard_group.enabled && region_id_valid(shard_group.region))
 		return shard_group.region
 	return "local"
 

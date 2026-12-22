@@ -81,7 +81,7 @@
 		return FALSE
 	var/token = fexists("config/relay-token.txt") ? trim(file2text("config/relay-token.txt")) : null
 	var/target = settings["gate"]
-	if(!shard_address_valid(settings["relay"]) || !shard_address_valid(settings["relay_control"]) || copytext(settings["relay_control"], 1, 11) != "127.0.0.1:" \
+	if(!region_address_valid(settings["relay"]) || !region_address_valid(settings["relay_control"]) || copytext(settings["relay_control"], 1, 11) != "127.0.0.1:" \
 		|| !region_relay_hex(token) || !(target == region || peers[target]))
 		world.log << "Region group: the routing relay settings are not valid; players are sent to region ports directly."
 		return FALSE
@@ -98,7 +98,7 @@
 /datum/shard_group/proc/ask_relay(query)
 	if(!relay_on())
 		return null
-	return shard_local_query(relay_control, "[query]&token=[relay_token]")
+	return local_query(relay_control, "[query]&token=[relay_token]")
 
 // The address players use to join the gate region.
 /datum/shard_group/proc/gate_address()
@@ -179,7 +179,7 @@
 				return FALSE
 	if(!C)
 		return FALSE
-	var/port = shard_address_port(peer["address"])
+	var/port = region_address_port(peer["address"])
 	// Peer addresses name the public host, whose region ports the router does
 	// not forward; the host reaches them on loopback, as the relay does.
 	if(host_direct)
@@ -214,7 +214,7 @@
 // The address the relay routed for this client's key into this world, or null.
 /datum/shard_group/proc/relay_lookup(client/C)
 	var/list/reply = ask_relay("lookup=1&ckey=[url_encode(C.ckey)]")
-	if(!reply || !reply["ok"] || reply["port"] != shard_address_port(address) || !region_relay_ip_valid(reply["ip"]))
+	if(!reply || !reply["ok"] || reply["port"] != region_address_port(address) || !region_relay_ip_valid(reply["ip"]))
 		return null
 	return reply["ip"]
 

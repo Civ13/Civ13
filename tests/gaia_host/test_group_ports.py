@@ -570,14 +570,20 @@ class ReloadGroupSourceTests(unittest.TestCase):
         self.assertIn('if(action == "reload_group") allowed = list("nomads_lifecycle", "token", "action")', lifecycle)
         self.assertIn('reloaded["reload"] = shard_group ? shard_group.reload_directory() : "refused:no_group"', lifecycle)
         group = (root / 'code/modules/persistence/shard_group.dm').read_text(encoding='utf-8')
-        body = group[group.index('/datum/shard_group/proc/reload_directory()'):group.index('/datum/shard_group/proc/region_name')]
+        self.assertIn('return reload(settings)', group[group.index('/datum/shard_group/proc/reload_directory()'):group.index('/datum/shard_group/reload_game')])
+        # The shared core checks the file and takes the addresses, then Civ13 reads its own settings.
+        core = (root / 'core/core/modules/regions/region_directory.dm').read_text(encoding='utf-8')
+        body = core[core.index('/datum/region_directory/proc/reload('):core.index('/datum/region_directory/proc/describe(')]
         # Another group's or region's file changes nothing, and nothing is changed before the file validates.
         self.assertIn('settings["group"] != group || settings["region"] != region', body)
         self.assertLess(body.index('return "refused:bad_address"'), body.index('address = entry["address"]'))
         self.assertIn('peer["address"] = entry["address"]', body)
+        self.assertLess(body.index('peer["address"] = entry["address"]'), body.index('reload_game(settings)'))
+        self.assertIn('return "reloaded"', body)
+        body = group[group.index('/datum/shard_group/reload_game('):group.index('/datum/shard_group/forget_game(')]
         self.assertIn('configure_relay(settings)', body)
         # The shared admins file is found again from the new gate.
-        for line in ('admins_file_path = null', 'load_admins()', 'return "reloaded"'):
+        for line in ('admins_file_path = null', 'load_admins()'):
             self.assertIn(line, body)
         self.assertNotIn('magic_whitelist', body)
         self.assertIn("'reload_group'", (root / 'scripts/shard-group/group_ports.py').read_text(encoding='utf-8'))

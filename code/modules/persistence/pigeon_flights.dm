@@ -34,7 +34,7 @@
 
 /// Returns TRUE when home is a well formed home record.
 /proc/pigeon_home_valid(list/home)
-	if (!islist(home) || home.len != 5 || !shard_id_valid(home[1]))
+	if (!islist(home) || home.len != 5 || !region_id_valid(home[1]))
 		return FALSE
 	if (!istext(home[2]) || !length(home[2]) || length(home[2]) > 64)
 		return FALSE

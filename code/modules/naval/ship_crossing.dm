@@ -1520,7 +1520,7 @@ var/global/list/sea_crossing_marked = list()
 		if (notify)
 			to_chat(notify, SPAN_NOTICE(shard_group.wake_notice(id, eta)))
 		craft.crew_message(SPAN_NOTICE("Word is sent ahead to [name]. The [craft.name] holds her course for it and waits."))
-	if (shard_group.peers[id]["state"] == "UP" || shard_group.await_peer(id, hold["until"], CALLBACK(src, PROC_REF(crossing_waits), hold, voyage_id)))
+	if (shard_group.peers[id]["state"] == "UP" || shard_group.await_peer(id, hold["until"], still_wanted = CALLBACK(src, PROC_REF(crossing_waits), hold, voyage_id)))
 		if (!crossing_continues(hold, voyage_id))
 			return "The crossing was called off."
 		return hold
