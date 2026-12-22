@@ -153,6 +153,13 @@
 			return C
 	return null
 
+/// Returns TRUE when something opaque carried in deck (los_deck) stands on T.
+/proc/los_deck_walled(list/deck, turf/T)
+	for (var/atom/movable/A in T) // any storey: a wall on any of her decks hides the water
+		if (A.opacity && A.loc == T && deck[A])
+			return TRUE
+	return FALSE
+
 /datum/craft/Destroy()
 	. = ..()
 	if (offset_mover)

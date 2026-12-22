@@ -201,10 +201,10 @@ var/global/list/sky_air_hulls
 		to_chat(src, SPAN_WARNING("It's a long way down. Bring her down to get off."))
 		return FALSE
 	for (var/atom/movable/O in here) // any storey: aloft_in picks who rides
-		if (O != src && O.aloft_in == C && (O.flags & ON_BORDER) && !O.CheckExit(src, dest))
+		if (O != src && O.aloft_in == C && (O.flags & ON_BORDER) && !aloft_overhang(O, here) && !O.CheckExit(src, dest))
 			return FALSE
 	for (var/atom/movable/O in dest) // any storey: aloft_in picks who rides
-		if (O != src && O.density && O.aloft_in == C && !O.CanPass(src, here, 1.5))
+		if (O != src && O.density && O.aloft_in == C && !aloft_overhang(O, dest) && !O.CanPass(src, here, 1.5))
 			return FALSE
 	forceMove(dest)
 	step_x = 0

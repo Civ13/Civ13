@@ -866,6 +866,9 @@ var/global/list/submarine_layouts = submarine_layouts_table()
 /obj/structure/car_workshop/submarine_pen/bay_floor(turf/T)
 	return istype(T, /turf/floor/beach/water/deep/saltwater) && !T.density
 
+/obj/structure/car_workshop/submarine_pen/builds_afloat()
+	return TRUE
+
 /obj/structure/car_workshop/submarine_pen/build_refusal(mob/living/human/H, turf/origin)
 	. = ..()
 	if (.)

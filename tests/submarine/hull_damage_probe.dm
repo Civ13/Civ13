@@ -190,6 +190,12 @@ var/damage_probe_power = TRUE
 	var/obj/structure/hull_bulkhead/wall = new(locate(6, 5, 3))
 	aloft_mark(wall, C)
 	damage_probe_check(wall.density && !hand.sea_dived_step(EAST) && hand.loc == locate(5, 5, 3), "dived, her crew cannot walk into a wall")
+	// Drawn off her tiles, a wall one tile over lies across this one too: it is not in the way.
+	wall.forceMove(locate(6, 6, 3))
+	wall.step_y = -14
+	damage_probe_check((wall in locate(6, 5, 3)) && hand.sea_dived_step(EAST) && hand.loc == locate(6, 5, 3), "a wall that only overhangs from the next tile does not stop them")
+	hand.forceMove(locate(5, 5, 3))
+	aloft_mark(hand, C)
 	qdel(wall)
 	damage_probe_check(hand.sea_dived_step(EAST) && hand.loc == locate(6, 5, 3), "and walk on once it is gone")
 	hand.forceMove(locate(7, 5, 3))
