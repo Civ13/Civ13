@@ -2375,6 +2375,7 @@
 #include "code\modules\naval\draught_checks.dm"
 #include "code\modules\naval\draught_part_help.dm"
 #include "code\modules\naval\freight.dm"
+#include "code\modules\naval\freight_abroad.dm"
 #include "code\modules\naval\freight_depot.dm"
 #include "code\modules\naval\quay_takedown.dm"
 #include "code\modules\naval\hull_davits.dm"
