@@ -17,6 +17,11 @@
 #define TILT_CREATURES 3
 /// The plane of what stands on a tilted screen: over the light and the weather. The root tree compositor, which uses it otherwise, is off while a view is turned.
 #define TILT_PLANE ROOT_SCENE_PLANE
+/// Pixels a tilted screen raises the ground for each level of terrain height (docs/terrain-height.md), and the most it does up or down.
+#define TILT_HILL 12
+#define TILT_HILL_MOST 127
+/// The plane the height of the ground is drawn on, which bends the ground's own planes and is never seen itself (hills.dm).
+#define TILT_HILL_PLANE -21
 /// Deciseconds the view takes to tip from flat to tilted.
 #define TIP_TIME 7
 // The shapes of furniture on a tilted screen (code/modules/free_view/solid.dm). A structure asks for one with var/tilt_shape.
@@ -32,7 +37,9 @@
 // The record of a picture this view sends, list(FREE_PIC_...).
 #define FREE_PIC_IMAGE 1
 #define FREE_PIC_LOOK 2 // the thing's appearance it was made from
+#define FREE_PIC_NONE "none" // in place of that: nothing is drawn of it
 #define FREE_PIC_DIR 3
 #define FREE_PIC_STANDS 4
 #define FREE_PIC_RISE 5 // pixels from the foot tile's middle up to the picture's middle
+#define FREE_PIC_AT 7 // the tile it was last raised for, on hills
 #define FREE_PIC_MODEL 6 // or, for a thing drawn from every side, its name in the icon and its facing (models.dm)
