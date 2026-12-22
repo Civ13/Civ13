@@ -287,9 +287,15 @@ var/tilt_runtime_error = FALSE
 	boards.storey_floor_finish_lay(/obj/covers/carpet/redcarpet, null, 0)
 	var/list/upstairs = V.floor_piece(boards.loc, boards, TILT_STOREY, 1)
 	var/image/shown_floor = upstairs[1]
-	var/icon/seen_floor = icon(shown_floor.icon)
+	var/mutable_appearance/laid_on = new(shown_floor.overlays[1])
+	var/icon/seen_floor = icon(laid_on.icon)
 	var/icon/carpet = icon(boards.icon, boards.icon_state)
 	tilt_check(boards.finish_type && seen_floor.GetPixel(16, 16) && seen_floor.GetPixel(16, 16) == carpet.GetPixel(16, 16) && seen_floor.GetPixel(7, 20) == carpet.GetPixel(7, 20) && shown_floor.plane == TILT_PLANE, "an upper floor shows the carpet laid on it")
+	V.quarter = 90
+	tilt_check(json_encode(V.piece_corners("front")) == "\[4,3]" && json_encode(V.piece_corners("laid")) == "\[3,2,4,1]", "with east at the top, a wall's front runs from the north-west corner to the south-west one")
+	V.quarter = 0
+	var/list/plain = V.piece_shade(V.raised_piece(locate(12, 16, 1), null, "#ff8000", "front", 0, TILT_STOREY, TILT_FACE, 0))
+	tilt_check(plain.len == 20 && plain[13] == 1 && plain[15] == 0 && !plain[1] && !plain[5] && !plain[9], "where nothing shades it, a wall has its own colour all over")
 	// Behind the house, out of doors.
 	V.centre = locate(12, 18, 1)
 	tilt_check(!length(V.tilt_inside()), "out of doors they are in no building")

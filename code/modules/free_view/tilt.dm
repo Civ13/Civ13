@@ -53,6 +53,10 @@
 	var/list/lights = list() // turf = the colour of its light, as of the last look
 	var/lights_at = 0 // when that was
 	var/lights_sky = null // and the daylight then
+	var/day_red = null // and how much of each colour full daylight has
+	var/day_green = 0
+	var/day_blue = 0
+	var/list/shade_corners = list() // quarter and side = piece_corners()
 	var/turf/raised_from = null // where the player stood when walls and roofs were last gone over
 	var/in_hall = FALSE // whether they are in an indoor hall that is open to its roof
 	var/hall_top = 0 // the highest storey of the galleries that they see across that hall from its floor, or 0
@@ -117,34 +121,21 @@
 	// In whole steps, so a flicker too small to see sends nothing.
 	return rgb(round(clamp(red, 0, 1) * 255, 5), round(clamp(green, 0, 1) * 255, 5), round(clamp(blue, 0, 1) * 255, 5))
 
-/// Returns the light at corner i (get_corner()) of T as list(red, green, blue), up to 1, with the daylight that lit_by has.
-/proc/tilt_corner_light(turf/T, i, turf/lit_by)
-	var/datum/lighting_corner/C = T.get_corner(i)
-	if (!C || !lit_by || !lit_by.lighting_overlay)
-		return list(1, 1, 1)
-	var/day = daylight_lum(lit_by.get_window_coeff())
-	var/list/sun = sun_daylight_tint()
-	var/red = C.lum_r + (sun ? day * sun[1] : day)
-	var/green = C.lum_g + (sun ? day * sun[2] : day)
-	var/blue = C.lum_b + (sun ? day * sun[3] : day)
-	var/most = max(1, red, green, blue)
-	return list(max(0, red / most), max(0, green / most), max(0, blue / most))
-
-/// Returns which corners of its tile (get_corner()) a raised piece on side runs between: its picture's lower left, lower right, upper left and upper right.
+/// Returns which corners of its tile (get_corner()) a raised piece on side runs between: its picture's lower left, lower right, upper left and upper right. A wall's side has only the two along its foot.
 /datum/free_view/proc/piece_corners(side)
 	var/list/at
 	switch (side)
 		if ("laid")
 			return list(3, 2, 4, 1) // turned with the ground
 		if ("front")
-			at = list(3, 2, 3, 2)
+			at = list(3, 2)
 		if ("left")
-			at = list(4, 3, 4, 3)
+			at = list(4, 3)
 		if ("right")
-			at = list(2, 1, 2, 1)
+			at = list(2, 1)
 		else
 			at = list(3, 2, 4, 1)
-	for (var/k = 1 to 4)
+	for (var/k = 1 to at.len)
 		at[k] = (at[k] - 1 + quarter / 90) % 4 + 1
 	return at
 
@@ -152,20 +143,43 @@
 /datum/free_view/proc/piece_shade(list/piece)
 	var/image/I = piece[1]
 	var/turf/T = get_turf(I.loc)
+	var/turf/lit_by = piece[8]
 	var/list/colour = rgb2num(piece[7])
-	var/list/at = piece_corners(piece[2])
-	var/list/south_west = tilt_corner_light(T, at[1], piece[8])
-	var/list/south_east = tilt_corner_light(T, at[2], piece[8])
-	var/list/north_west = tilt_corner_light(T, at[3], piece[8])
-	var/list/north_east = tilt_corner_light(T, at[4], piece[8])
-	// The picture's red grows to the right, its green upward, and its blue is the two multiplied.
-	. = list(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,1)
-	for (var/c = 1 to 3)
-		var/share = colour[c] / 255
-		.[c] = (south_east[c] - south_west[c]) * share
-		.[c + 4] = (north_west[c] - south_west[c]) * share
-		.[c + 8] = (south_west[c] + north_east[c] - south_east[c] - north_west[c]) * share
-		.[c + 16] = south_west[c] * share
+	var/red = colour[1] / 255
+	var/green = colour[2] / 255
+	var/blue = colour[3] / 255
+	if (!T || !lit_by || !lit_by.lighting_overlay || !T.corner_ne)
+		return list(0,0,0,0, 0,0,0,0, 0,0,0,0, red,green,blue,1, 0,0,0,0)
+	var/key = "[quarter][piece[2]]"
+	var/list/at = shade_corners[key]
+	if (!at)
+		at = piece_corners(piece[2])
+		shade_corners[key] = at
+	if (isnull(day_red))
+		look_day()
+	var/day = lit_by.get_window_coeff()
+	// The light at the four corners of the picture, up to 1, as red, green and blue in a row.
+	var/list/L = list()
+	for (var/k = 1 to at.len)
+		var/datum/lighting_corner/C = T.get_corner(at[k])
+		var/r = C ? C.lum_r + day * day_red : 1
+		var/g = C ? C.lum_g + day * day_green : 1
+		var/b = C ? C.lum_b + day * day_blue : 1
+		var/share = 1 / max(1, r, g, b)
+		L += list(max(0, r) * share * red, max(0, g) * share * green, max(0, b) * share * blue)
+	// The picture's red grows to the right, its green upward, and its blue is the two multiplied. Its own opacity carries what is even.
+	if (at.len == 2)
+		return list(L[4] - L[1], L[5] - L[2], L[6] - L[3], 0, 0,0,0,0, 0,0,0,0, L[1], L[2], L[3], 1, 0,0,0,0)
+	return list(L[4] - L[1], L[5] - L[2], L[6] - L[3], 0, L[7] - L[1], L[8] - L[2], L[9] - L[3], 0,\
+		L[1] + L[10] - L[4] - L[7], L[2] + L[11] - L[5] - L[8], L[3] + L[12] - L[6] - L[9], 0, L[1], L[2], L[3], 1, 0,0,0,0)
+
+/// Takes up the colour of full daylight now.
+/datum/free_view/proc/look_day()
+	var/day = daylight_lum()
+	var/list/sun = sun_daylight_tint()
+	day_red = sun ? day * sun[1] : day
+	day_green = sun ? day * sun[2] : day
+	day_blue = sun ? day * sun[3] : day
 
 /// Returns colour as it looks in light.
 /proc/tilt_lit(colour, light)
@@ -188,6 +202,7 @@
 	// Every tile afresh when the daylight changes, and now and then for what else lets it in; between, those whose own light has.
 	var/afresh = sky != lights_sky || !(looks % 20)
 	lights_sky = sky
+	look_day()
 	for (var/turf/T as anything in lights)
 		var/atom/movable/lighting_overlay/O = T.lighting_overlay
 		if (!afresh && (!O || O.changed_at < lights_at))
