@@ -36,6 +36,7 @@ var/timer_probe_runtime = FALSE
 	try
 		timer_probe_drift()
 		timer_probe_unique()
+		timer_probe_behind()
 	catch(var/exception/e)
 		timer_probe_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = timer_probe_failures, "runtime_error" = timer_probe_runtime, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -101,3 +102,49 @@ var/timer_probe_runtime = FALSE
 	timer_probe_check(SStimer.hashes.len == before + 2, "two things with one name have a timer each ([SStimer.hashes.len - before])")
 	addtimer(CALLBACK(GLOBAL_PROC, /proc/timer_probe_tidy, second), 1000, TIMER_UNIQUE | TIMER_OVERRIDE)
 	timer_probe_check(SStimer.hashes.len == before + 2, "asking again for the same thing replaces its timer ([SStimer.hashes.len - before])")
+
+var/timer_probe_calls = 0
+var/timer_probe_late_order = ""
+/proc/timer_probe_count()
+	timer_probe_calls++
+/proc/timer_probe_mark(mark)
+	timer_probe_late_order += mark
+
+// A world that stalled: the fire loop is 1000 ticks (more than a lap) behind world.time.
+/proc/timer_probe_behind()
+	world.fps = 50 // 2,000 ticks in under a minute
+	var/tl = world.tick_lag
+	if (!Master)
+		Master = new
+	Master.current_ticklimit = 80
+	while (world.time < 1100 * tl)
+		sleep(100 * tl)
+	SStimer.bucket_list = list()
+	SStimer.bucket_list.len = 600
+	SStimer.bucket_count = 0
+	SStimer.second_queue = list()
+	SStimer.bucket_resolution = tl
+	SStimer.head_offset = world.time - 1000 * tl
+	SStimer.practical_offset = 1
+	var/datum/timedevent/timer_probe/loop = new
+	loop.callBack = new /datum/callback(GLOBAL_PROC, /proc/timer_probe_count)
+	loop.flags = TIMER_LOOP
+	loop.wait = 200 * tl // 1000 + 200 ticks is two laps: the bucket being fired
+	loop.timeToRun = SStimer.head_offset
+	loop.bucketJoin()
+	var/list/late = list("b" = 700, "a" = 300)
+	for (var/mark in late)
+		var/datum/timedevent/timer_probe/T = new
+		T.callBack = new /datum/callback(GLOBAL_PROC, /proc/timer_probe_mark, mark)
+		T.flags = 0
+		T.timeToRun = SStimer.head_offset + late[mark] * tl
+		T.bucketJoin()
+	var/started = world.time
+	while (world.time < started + 1000 * tl)
+		SStimer.state = SS_RUNNING
+		SStimer.fire()
+		sleep(tl)
+	timer_probe_check(timer_probe_calls >= 5 && timer_probe_calls <= 7, "a 200-tick loop runs about 6 times in 1000 ticks after a stall ([timer_probe_calls])")
+	timer_probe_check(timer_probe_late_order == "ab", "overdue events run once each, in order ([timer_probe_late_order])")
+	var/behind = (world.time - SStimer.head_offset) / tl - SStimer.practical_offset
+	timer_probe_check(behind < 5, "the fire loop caught up ([behind] ticks behind)")
