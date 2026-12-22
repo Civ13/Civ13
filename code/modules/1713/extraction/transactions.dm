@@ -262,6 +262,7 @@
 		if (!record_insurance_recovery(candidate, vehicle["cargo"])) return null
 	if (!islist(service.store.recovery_ids(candidate)) || !record_insurance_recovery(candidate, loot)) return null
 	candidate["state"] = "home"
+	extraction_tasks_advance(candidate, "extract", map?.ID)
 	return candidate
 
 /// Completes a raid by banking loot and paying fee. Returns TRUE on success.
@@ -275,6 +276,7 @@
 	if (!valid_entries(stash, capacity())) return FALSE
 	if (!record_insurance_recovery(candidate, loot)) return FALSE
 	candidate["state"] = "home"
+	extraction_tasks_advance(candidate, "extract", map?.ID)
 	return commit(candidate)
 
 /// Ends a raid without banking anything and returns the profile to home. Returns TRUE on success.

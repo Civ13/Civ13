@@ -3096,6 +3096,7 @@
 #include "code\modules\1713\extraction\safehouse_hub.dm"
 #include "code\modules\1713\extraction\safehouse_rooms.dm"
 #include "code\modules\1713\extraction\pouch.dm"
+#include "code\modules\1713\extraction\tasks.dm"
 #include "code\modules\1713\extraction\progression.dm"
 #include "code\modules\1713\exchange_rates.dm"
 #include "code\modules\1713\extraction\currency_exchange.dm"

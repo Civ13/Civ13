@@ -141,7 +141,8 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 				list("label" = "RGD-5 grenade", "type" = /obj/item/weapon/grenade/coldwar/rgd5, "price" = 36, "level" = 2),
 				list("label" = "F1 grenade", "type" = /obj/item/weapon/grenade/modern/f1, "price" = 40, "level" = 2),
 				list("label" = "SSh-68 helmet", "type" = /obj/item/clothing/head/helmet/modern/ssh_68, "price" = 24, "level" = 1),
-				list("label" = "6B5 vest", "type" = /obj/item/clothing/accessory/armor/coldwar/plates/b5, "price" = 120, "level" = 3))),
+				list("label" = "6B5 vest", "type" = /obj/item/clothing/accessory/armor/coldwar/plates/b5, "price" = 120, "level" = 3),
+				list("label" = "RGO impact grenade", "type" = /obj/item/weapon/grenade/modern/impact/rgo, "price" = 60, "level" = 2, "standing" = 15))),
 		"importer" = list("name" = "Importer", "policy" = "armorer", "takes" = list("USD"), "pays" = list("USD"), "spread_bps" = 5000,
 			"about" = "Western guns, sights, grenades and armour. Buys guns, magazines and armour. US dollars only.",
 			"stock" = list(
@@ -168,7 +169,8 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 				list("label" = "M18 smoke grenade", "type" = /obj/item/weapon/grenade/smokebomb/m18smoke, "price" = 20, "level" = 1),
 				list("label" = "M84 stun grenade", "type" = /obj/item/weapon/grenade/flashbang/m84, "price" = 36, "level" = 2),
 				list("label" = "M67 grenade", "type" = /obj/item/weapon/grenade/coldwar/m67, "price" = 44, "level" = 3),
-				list("label" = "ACH helmet", "type" = /obj/item/clothing/head/helmet/modern/ach, "price" = 70, "level" = 3))),
+				list("label" = "ACH helmet", "type" = /obj/item/clothing/head/helmet/modern/ach, "price" = 70, "level" = 3),
+				list("label" = "Night vision sight", "type" = /obj/item/weapon/attachment/scope/adjustable/advanced/nvs, "price" = 500, "level" = 3, "standing" = 20))),
 		"quartermaster" = list("name" = "Quartermaster", "policy" = "quartermaster", "takes" = list("GBP"), "pays" = list("GBP"), "spread_bps" = 5000,
 			"about" = "Tools, building materials, food and bags. Buys those and armour. Pounds only.",
 			"stock" = list(
@@ -200,7 +202,8 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 				list("label" = "Morphine injector", "type" = /obj/item/weapon/reagent_containers/syringe/autoinjector/morphine, "price" = 24, "level" = 2),
 				list("label" = "Adrenaline injector", "type" = /obj/item/weapon/reagent_containers/syringe/autoinjector/adrenaline, "price" = 24, "level" = 2),
 				list("label" = "Clotting injector", "type" = /obj/item/weapon/reagent_containers/syringe/autoinjector/clotting, "price" = 28, "level" = 2),
-				list("label" = "First-aid kit", "type" = /obj/item/weapon/storage/firstaid/ifak, "price" = 150, "level" = 2))),
+				list("label" = "First-aid kit", "type" = /obj/item/weapon/storage/firstaid/ifak, "price" = 150, "level" = 2),
+				list("label" = "Combat stimulant syringe", "type" = /obj/item/weapon/reagent_containers/syringe/combat, "price" = 50, "level" = 2, "standing" = 20))),
 		"dealer" = list("name" = "Valuables dealer", "policy" = "dealer", "takes" = list(), "pays" = list("EUR", "USD"), "spread_bps" = 6000,
 			"about" = "Buys electronics, watches, jewellery and dog tags, in euros or dollars.",
 			"stock" = list()),
@@ -395,8 +398,9 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 	var/datum/extraction_session/S = H.extraction_session
 	var/list/entry = trader["stock"][index]
 	if (S.profile["level"] < entry["level"]) return FALSE
-	var/desk = extraction_room_level(S.profile, "contacts")
-	var/base_price = entry["price"] * (100 - desk * 5) / 100
+	if (extraction_standing(S.profile, trader_id) < entry["standing"]) return FALSE
+	var/discount = extraction_trader_discount(S.profile, trader_id)
+	var/base_price = entry["price"] * (100 - discount) / 100
 	var/price = exchange_rates.charge(currency, base_price)
 	if (!price)
 		to_chat(H, "The [lowertext(trader["name"])] has no exchange rate to price that with yet. Try again shortly.")
@@ -406,7 +410,7 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 		return FALSE
 	var/digest = md5(json_encode(S.profile))
 	var/expires = world.time + EXTRACTION_TRADE_QUOTE_LIFETIME
-	var/text = "[entry["label"]] for [currency_text(currency, price)][extraction_rate_text(currency, base_price)][desk ? ", with [desk * 5]% off for your contacts desk" : ""]. This price holds for two minutes."
+	var/text = "[entry["label"]] for [currency_text(currency, price)][extraction_rate_text(currency, base_price)][discount ? ", with [discount]% off" : ""]. This price holds for two minutes."
 	if (!confirm_trade(H, trader["name"], text) || !trader_still_valid(H, digest, expires)) return FALSE
 	if (!trader_deliver(S, entry, price, currency))
 		to_chat(H, "Make space in your stash first.")
@@ -467,10 +471,13 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 	var/list/actions = list()
 	if (length(trader["stock"])) actions += "Buy"
 	if (length(trader["pays"])) actions += "Sell"
+	for (var/id in extraction_tasks())
+		if (extraction_tasks()[id]["trader"] == trader_id) actions |= "Tasks"
 	var/action = WWinput(H, "[trader["about"]] [wallet]", trader["name"], "Cancel", actions + list("Cancel"))
 	if (!supply_access(H)) return
 	var/desk = extraction_room_level(S.profile, "contacts")
 	switch (action)
+		if ("Tasks") manage_tasks(H, trader_id)
 		if ("Buy")
 			var/currency = choose_currency(H, trader["takes"], "Pay in which currency?")
 			if (!currency) return
@@ -478,8 +485,8 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 			var/list/stock = trader["stock"]
 			for (var/i in 1 to stock.len)
 				var/list/entry = stock[i]
-				var/price = exchange_rates.charge(currency, entry["price"] * (100 - desk * 5) / 100)
-				if (price && S.profile["level"] >= entry["level"]) options["[entry["label"]] - [currency_text(currency, price)]"] = i
+				var/price = exchange_rates.charge(currency, entry["price"] * (100 - extraction_trader_discount(S.profile, trader_id)) / 100)
+				if (price && S.profile["level"] >= entry["level"] && extraction_standing(S.profile, trader_id) >= entry["standing"]) options["[entry["label"]] - [currency_text(currency, price)]"] = i
 			if (!options.len)
 				to_chat(H, "The [lowertext(trader["name"])] has nothing to sell you right now. [exchange_rates.describe()]")
 				return
@@ -497,7 +504,7 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 				var/pay = base ? exchange_rates.payout(currency, base) : 0
 				if (pay) options["[I] - [currency_text(currency, pay)]"] = I
 			if (!options.len)
-				to_chat(H, "The [lowertext(trader["name"])] wants nothing in your room. Unload guns and empty bags first; insured and secure items are never bought.")
+				to_chat(H, "The [lowertext(trader["name"])] wants nothing in your room. Empty your bags first; insured and secure items are never bought.")
 				return
 			var/obj/item/I = options[WWinput(H, "Choose what to sell. You confirm the offer before the sale.", trader["name"], "Cancel", options + list("Cancel"))]
 			if (I) trader_sell(H, trader_id, I, currency)
