@@ -488,6 +488,8 @@ var/mechanisms_runtime = null
 	aloft_unmark(bloomery)
 	aloft_unmark(blower)
 	aloft_unmark(mill_tread)
+	aloft_unmark(miller)
+	QDEL_NULL(miller.loft_floor)
 	for (var/obj/F in list(bloomery, blower, mill_tread))
 		F.storey_fitting_put(0)
 	workshop_body.sky = FALSE
