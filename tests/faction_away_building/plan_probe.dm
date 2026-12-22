@@ -9,11 +9,11 @@
 	var/obj/effect/build_marker/M = worker.work_spot
 	return istype(M) ? M.set_id : null
 
-/proc/build_p_plan(set_id, status)
-	var/list/row = list("id" = set_id, "kind" = "building", "name" = set_id, "code" = "", "status" = status)
-	var/list/rows = map.faction_plans("Eagles")
-	rows += list(row)
-	map.set_faction_plan_status("Eagles", row, status)
+/// Posts pegs already placed as an open plan at the foot of the board.
+/proc/build_p_plan(set_id)
+	var/list/row = map.add_faction_plan("Eagles", set_id, "Hut", "C13HOUSE/probe", 1, 1, 1)
+	build_p_check(islist(row), "[set_id] is posted")
+	map.set_faction_plan_status("Eagles", row, "open")
 	return row
 
 /proc/build_p_checks()
@@ -29,8 +29,8 @@
 	for (var/x in 5 to 20)
 		build_p_peg(x, 8, list("floor=wood floor"), first)
 	build_markers_share(unposted, "Eagles")
-	var/list/top = build_p_plan(first, "open")
-	var/list/next = build_p_plan(second, "open")
+	var/list/top = build_p_plan(first)
+	var/list/next = build_p_plan(second)
 	var/datum/agent_character/disconnect/away/worker = away_work_start(W)
 	build_p_check(worker && build_p_picked(worker) == first, "the plan at the top of the board comes first, though it is furthest")
 	if (!worker)
@@ -43,11 +43,9 @@
 	map.raise_faction_plan("Eagles", next)
 	build_p_check(build_p_picked(worker) == second, "a plan moved up the board comes first")
 	map.raise_faction_plan("Eagles", top)
-	var/mob/living/human/player = build_p_member("Cy Ward", "cyward", 12, 8)
 	for (var/x in 5 to 20)
 		new /obj/structure/table/wood(locate(x, 8, 1))
 	build_p_check(build_p_picked(worker) == second, "a plan with every tile blocked does not hold up the next: [build_p_picked(worker)]")
-	qdel(player)
 	map.set_faction_plan_status("Eagles", top, "paused")
 	map.set_faction_plan_status("Eagles", next, "proposed")
 	build_p_check(build_p_picked(worker) == unposted, "pegs shared without a plan are built after the plans")
