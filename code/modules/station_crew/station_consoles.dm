@@ -165,6 +165,9 @@
 		return "[jointext(here, ", ", 1, STATION_ROOM_NAMES + 1)] and [here.len - STATION_ROOM_NAMES] more"
 	if (!C.held_air)
 		return null
+	// The raiders' boat is no room of the station's (station_operatives/raider_boat.dm).
+	if (raider_boat()?.is_cabin(C))
+		return null
 	// A part walled off from its marker, or a room built since: called after the nearest name on its storey.
 	var/turf/first = C.turfs[1]
 	var/obj/structure/room_description/nearest = null

@@ -23,6 +23,9 @@ CONTROLS = {
     'sky': ([('/turf/floor/broken_floor/ex_act(severity)\n\treturn FALSE\n', ''),
              ('\tif (building_open_turf(src))\n\t\treturn FALSE\n\tvar/remains', '\tvar/remains')],
             ['sky survives a blast']),
+    # Earth under a station in open space.
+    'space': ([('\t\treturn /turf/floor/space/orbit\n', '\t\treturn get_base_turf_by_area(src)\n')],
+              ['ground floor of a station in open space leaves space']),
 }
 
 

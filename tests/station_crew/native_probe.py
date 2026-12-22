@@ -22,14 +22,17 @@ ROOT = Path(__file__).resolve().parents[2]
 BEGIN, END = "// BEGIN_SELECTED_MAP", "// END_SELECTED_MAP"
 RUNTIME = re.compile(r"runtime error: (.*)\nproc name: (.*)\n\s*source file: ([^,\n]+),(\d+)")
 REQUIRED_CHECKS = ("map_objects", "power", "consoles", "air", "shift_started", "crew_joined", "shuttle_flight", "traitor_picked", "shuttle_round_end")
+OPERATIVES_CHECKS = ("map_objects", "power", "consoles", "air", "shift_started", "crew_joined", "operatives")
 EXTENDED_CHECKS = ("map_objects", "power", "consoles", "air", "shift_started", "crew_joined", "shuttle_flight", "no_traitors", "scheduled_shuttle")
 
 
-def generate(prefix, map_name="station_crew"):
+def generate(prefix, map_name="station_crew", operatives=False):
     dme = (ROOT / "civ13.dme").read_text(encoding="utf-8-sig")
     start, stop = dme.index(BEGIN), dme.index(END)
     dme = dme[:start] + BEGIN + f'\n#include "maps\\EFT\\{map_name}.dmm"\n' + dme[stop:]
     dme += '\n#include "tests\\station_crew\\native_probe.dm"\n'
+    if operatives:
+        dme += '#include "tests\\station_crew\\operatives_probe.dm"\n'
     path = ROOT / (prefix + ".dme")
     path.write_text(dme, encoding="utf-8")
     return path
@@ -53,6 +56,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True, help="fresh evidence directory")
     parser.add_argument("--deadline", type=int, default=900)
     parser.add_argument("--extended", action="store_true", help="boot the Extended station (maps/EFT/station_extended.dmm)")
+    parser.add_argument("--operatives", action="store_true", help="run a raid by boarding operatives (operatives_probe.dm) to the end of the round instead of the traitors and the shuttle")
     args = parser.parse_args()
     args.byond_bin = args.byond_bin.resolve()
     output = args.output.resolve()
@@ -60,8 +64,8 @@ def main():
         raise SystemExit(f"Evidence directory is not empty: {output}")
     output.mkdir(parents=True, exist_ok=True)
     prefix = "station_crew_probe_" + uuid.uuid4().hex[:8]
-    source = generate(prefix, "station_extended" if args.extended else "station_crew")
-    required = EXTENDED_CHECKS if args.extended else REQUIRED_CHECKS
+    source = generate(prefix, "station_extended" if args.extended else "station_crew", args.operatives)
+    required = EXTENDED_CHECKS if args.extended else OPERATIVES_CHECKS if args.operatives else REQUIRED_CHECKS
     created = [source, source.with_suffix(".dmb"), source.with_suffix(".rsc"), source.with_suffix(".int"), source.with_suffix(".lk")]
     try:
         build = subprocess.run([str(args.byond_bin / "DreamMaker"), "-max_errors", "0", source.name], cwd=ROOT,
