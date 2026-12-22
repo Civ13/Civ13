@@ -219,7 +219,7 @@
 			. = P
 
 /obj/structure/ils/docking_beacon/ils_rotate_text()
-	return "You turn \the [src]. The corridor stays the port's own."
+	return "You turn \the [src]. The corridor still runs straight out of the port."
 
 /obj/structure/ils/docking_beacon/examine(mob/user, distance)
 	. = ..()
