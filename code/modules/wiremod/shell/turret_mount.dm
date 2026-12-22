@@ -12,7 +12,7 @@
 	// The circuit it holds is live graph state and is not written to saves.
 	should_save = FALSE
 	var/setter = null // ckey of whoever set it down, for the shot log
-	var/obj/item/circuit_component/turret_mount/mount_component
+	var/obj/item/circuit_component/turret_mount/mount_component // owned
 
 /obj/item/circuit_shell/turret_mount/New()
 	. = ..()
@@ -55,7 +55,7 @@
 	var/datum/port/output/fired_output
 	var/datum/port/output/held_output
 	var/datum/port/output/ammo_output
-	var/obj/item/circuit_shell/turret_mount/shell
+	var/obj/item/circuit_shell/turret_mount/shell // holder
 
 /obj/item/circuit_component/turret_mount/populate_ports()
 	target_input = add_input_port("Target", PORT_TYPE_ENTITY, trigger = null)

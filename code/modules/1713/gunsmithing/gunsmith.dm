@@ -12,7 +12,7 @@
 	var/using_steel = 0
 	not_movable = FALSE
 	not_disassemblable = TRUE
-	var/obj/item/weapon/gun/projectile/custom/current_gun = null
+	var/obj/item/weapon/gun/projectile/custom/current_gun = null // carried
 	var/obj/item/weapon/gun/projectile/rechambering_gun = null
 	var/tmp/obj/item/blueprint/gun/last_blueprint = null // the last one the bench drew (gun_design_code.dm)
 	var/tmp/importing = FALSE // working through a design code: no window between steps

@@ -6,7 +6,7 @@
 	density = FALSE // You can pass through IV drips.
 	var/mob/living/human/attached = null
 	var/mode = TRUE // TRUE is injecting, FALSE is taking blood.
-	var/obj/item/weapon/reagent_containers/beaker = null
+	var/obj/item/weapon/reagent_containers/beaker = null // carried
 
 /obj/structure/iv_drip/New()
 	..()

@@ -264,7 +264,7 @@
 	slot_flags = SLOT_SHOULDER
 	force = 8
 	value = 40
-	var/obj/item/weapon/material/harpoon/loaded = null
+	var/obj/item/weapon/material/harpoon/loaded = null // carried
 
 /obj/item/weapon/harpoon_gun/Destroy()
 	if (loaded)

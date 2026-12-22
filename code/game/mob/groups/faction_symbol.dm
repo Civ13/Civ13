@@ -385,7 +385,7 @@ var/global/list/faction_symbol_shapes = list("star", "sun", "moon", "cross", "bi
 
 /datum/nano_module/faction_symbol_editor
 	name = "Faction Symbol Editor"
-	var/mob/living/human/owner
+	var/mob/living/human/owner // holder
 	var/faction
 	var/obj/map_metadata/editor_map
 

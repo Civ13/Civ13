@@ -7,8 +7,8 @@
 	icon_state = "gasoline_static"
 	w_class = ITEM_SIZE_HUGE
 	var/generator_broken = FALSE
-	var/tmp/obj/structure/engine/internal/gasoline/extraction_private/engine
-	var/tmp/obj/structure/cable/cable
+	var/tmp/obj/structure/engine/internal/gasoline/extraction_private/engine // owned
+	var/tmp/obj/structure/cable/cable // owned
 	New()
 		..()
 		new /obj/item/weapon/reagent_containers/glass/barrel/jerrycan(src)
@@ -79,7 +79,7 @@
 
 // The kit is the sole account access point for its runtime-only engine.
 /obj/structure/engine/internal/gasoline/extraction_private
-	var/tmp/obj/item/extraction_generator_kit/kit
+	var/tmp/obj/item/extraction_generator_kit/kit // holder
 	attack_hand(mob/user)
 		if (istype(user, /mob/living/human) && kit?.access(user)) return ..()
 	attackby(obj/item/I, mob/user)

@@ -12,7 +12,7 @@
 	pixel_w = -16
 	pixel_z = -16
 	broken = FALSE
-	var/obj/item/sail/sails = null
+	var/obj/item/sail/sails = null // carried
 	ntype = "mast"
 	var/sails_on = FALSE
 

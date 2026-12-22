@@ -47,7 +47,7 @@
 	icon_state = "forklift"
 	health = 200
 	vehicle_m_delay = 5
-	var/obj/structure/closet/crate/load = null
+	var/obj/structure/closet/crate/load = null // carried
 
 /obj/structure/vehicle/motorcycle/forklift/New()
 	..()
@@ -134,7 +134,7 @@
 	density = TRUE
 	flags = CONDUCT
 	powerneeded = 0
-	var/obj/structure/closet/crate/held = null
+	var/obj/structure/closet/crate/held = null // carried
 
 /obj/structure/container_crane/Destroy()
 	if (held)

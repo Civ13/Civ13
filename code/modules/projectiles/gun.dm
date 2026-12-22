@@ -76,8 +76,8 @@
 	var/move_delay = 1
 	var/list/burst_accuracy = list(0)
 
-	var/obj/item/weapon/attachment/bayonet = null
-	var/obj/item/weapon/gun/launcher/grenade/underslung/launcher = null
+	var/obj/item/weapon/attachment/bayonet = null // carried
+	var/obj/item/weapon/gun/launcher/grenade/underslung/launcher = null // carried
 	var/use_launcher = FALSE
 
 	var/gun_type = GUN_TYPE_GENERIC

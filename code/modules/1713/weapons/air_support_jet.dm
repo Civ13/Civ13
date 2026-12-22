@@ -65,7 +65,7 @@
 	var/head_y = 0
 	var/steps_left = 0
 	var/turf/start_turf
-	var/obj/effect/air_support_jet_shadow/shadow
+	var/obj/effect/air_support_jet_shadow/shadow // owned
 	var/tmp/fly_timer
 	var/tmp/launch_timer
 

@@ -263,7 +263,7 @@
 	icon = 'icons/obj/genetics.dmi'
 	icon_state = "gene_gun"
 	w_class = ITEM_SIZE_SMALL
-	var/obj/item/gene_cartridge/loaded = null
+	var/obj/item/gene_cartridge/loaded = null // carried
 
 /obj/item/gene_gun/examine(mob/user, distance)
 	..()

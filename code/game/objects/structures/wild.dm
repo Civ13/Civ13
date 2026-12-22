@@ -23,7 +23,7 @@ var/list/seed_list_jungle
 	not_movable = TRUE
 	not_disassemblable = TRUE
 	var/seedtimer = 1
-	var/mob/living/human/stored_unit = null
+	var/mob/living/human/stored_unit = null // carried
 	var/edible = FALSE
 	var/leaves = 0
 	var/max_leaves = 0

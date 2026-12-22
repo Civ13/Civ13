@@ -19,7 +19,7 @@
 	var/moving = FALSE
 	var/movement_processes = 0
 	var/obj/structure/engine/internal/engine = null
-	var/obj/structure/vehicleparts/axis/axis = null
+	var/obj/structure/vehicleparts/axis/axis = null // owned
 	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/fueltank = null
 	health = 100
 	var/customcolor = "#FFFFFF"

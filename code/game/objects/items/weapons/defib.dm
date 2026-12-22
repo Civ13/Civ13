@@ -15,7 +15,7 @@
 	action_button_name = "Remove/Replace Paddles"
 
 	var/obj/item/weapon/shockpaddles/linked/paddles
-	var/obj/item/weapon/cell/bcell = null
+	var/obj/item/weapon/cell/bcell = null // carried
 
 /obj/item/weapon/defibrillator/New()
 	..()
@@ -483,7 +483,7 @@
 	Shockpaddles that are linked to a base unit
 */
 /obj/item/weapon/shockpaddles/linked
-	var/obj/item/weapon/defibrillator/base_unit
+	var/obj/item/weapon/defibrillator/base_unit // holder
 
 /obj/item/weapon/shockpaddles/linked/New(newloc, obj/item/weapon/defibrillator/defib)
 	base_unit = defib

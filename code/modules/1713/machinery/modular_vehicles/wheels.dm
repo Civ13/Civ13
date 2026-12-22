@@ -21,7 +21,7 @@
 	desc = "Used to steer a vehicle."
 	icon_state = "wheel_b"
 	item_state = "wheel_b"
-	var/obj/structure/bed/chair/drivers/drivingchair = null
+	var/obj/structure/bed/chair/drivers/drivingchair = null // holder
 	var/obj/structure/vehicleparts/frame/control = null
 	var/lastdirchange = 0
 
@@ -497,7 +497,7 @@
 	nothrow = TRUE
 	nodrop = TRUE
 	var/datum/action/toggle_scope/azoom
-	var/obj/item/weapon/attachment/scope/adjustable/binoculars/periscope/optics
+	var/obj/item/weapon/attachment/scope/adjustable/binoculars/periscope/optics // owned
 	var/obj/structure/turret/turret = null
 	var/is_rotating = FALSE
 	var/rotating_dir = 0

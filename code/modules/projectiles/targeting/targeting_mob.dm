@@ -1,4 +1,4 @@
-/mob/living/var/obj/aiming_overlay/aiming
+/mob/living/var/obj/aiming_overlay/aiming // owned
 /mob/living/var/list/aimed = list()
 
 /// Verb that begins or stops aiming with the held gun.

@@ -40,7 +40,7 @@ var/global/datum/lobby_music_player/lobby_music_player = null
 
 	///station_explosion used to be a variable for every mob's hud. Which was a waste!
 	///Now we have a general cinematic centrally held within the gameticker....far more efficient!
-	var/obj/screen/cinematic = null
+	var/obj/screen/cinematic = null // owned
 
 	//Plus it provides an easy way to make cinematics for other events. Just use this as a template :)
 

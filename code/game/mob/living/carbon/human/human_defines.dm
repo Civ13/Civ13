@@ -44,17 +44,17 @@
 	var/b_type = "A+"	//Player's bloodtype
 
 	//Equipment slots
-	var/obj/item/wear_suit = null
-	var/obj/item/w_uniform = null
-	var/obj/item/shoes = null
-	var/obj/item/belt = null
-	var/obj/item/gloves = null
-	var/obj/item/head = null
-	var/obj/item/l_ear = null
-	var/obj/item/r_ear = null
-	var/obj/item/wear_id = null
-	var/obj/item/r_store = null
-	var/obj/item/l_store = null
+	var/obj/item/wear_suit = null // carried
+	var/obj/item/w_uniform = null // carried
+	var/obj/item/shoes = null // carried
+	var/obj/item/belt = null // carried
+	var/obj/item/gloves = null // carried
+	var/obj/item/head = null // carried
+	var/obj/item/l_ear = null // carried
+	var/obj/item/r_ear = null // carried
+	var/obj/item/wear_id = null // carried
+	var/obj/item/r_store = null // carried
+	var/obj/item/l_store = null // carried
 
 	var/icon/stand_icon = null
 

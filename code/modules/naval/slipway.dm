@@ -597,7 +597,7 @@ var/global/list/slipway_designs = null
 	not_disassemblable = TRUE
 	layer = TURF_LAYER + 0.1
 	should_save = FALSE
-	var/tmp/obj/structure/slipway/slipway
+	var/tmp/obj/structure/slipway/slipway // holder
 
 /obj/structure/slipway_frame/Destroy()
 	if (slipway)

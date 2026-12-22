@@ -1696,7 +1696,7 @@
 	anchored = TRUE
 	density = FALSE
 	opacity = FALSE
-	var/obj/item/weapon/storage/internal/storage
+	var/obj/item/weapon/storage/internal/storage // carried
 	var/max_storage = 3
 	var/brightness_on = 5 //luminosity when on
 	crushable = FALSE

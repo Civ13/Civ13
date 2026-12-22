@@ -10,7 +10,7 @@
 	var/high_distance = 0
 	var/high = TRUE
 	var/mob/user = null
-	var/obj/item/catapult_ball/loaded = null
+	var/obj/item/catapult_ball/loaded = null // carried
 	var/tmp/projectile_slot_revision = 0
 	bound_height = 64
 	bound_width = 32

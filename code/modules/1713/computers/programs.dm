@@ -25,7 +25,7 @@
 	var/does_checks = FALSE //If the computer should check regularly, i.e., check for new emails to announce them.
 
 	var/mob/living/human/user //who is using the computer, from origin
-	var/obj/structure/computer/origin //where the program is located
+	var/obj/structure/computer/origin // holder: where the program is located
 
 /// Runs the program's checks, if it has any.
 /datum/program/proc/does_checks_proc()

@@ -22,7 +22,7 @@
 
 /obj/structure/civ_generator/var/portable_item_type = null // set on portable kinds: what it packs up into
 /obj/structure/civ_generator/var/portable_lead = FALSE // saved: the cable under it is its own lead
-/obj/structure/civ_generator/var/tmp/obj/structure/power_point/portable_socket/portable_socket = null
+/obj/structure/civ_generator/var/tmp/obj/structure/power_point/portable_socket/portable_socket = null // owned
 
 // ---------------------------------------------------------------- the item
 
@@ -265,7 +265,7 @@
 	not_movable = TRUE
 	not_disassemblable = TRUE
 	reach = PORTABLE_SOCKET_REACH
-	var/tmp/obj/structure/civ_generator/owner = null
+	var/tmp/obj/structure/civ_generator/owner = null // holder
 
 /obj/structure/power_point/portable_socket/in_service()
 	return owner && !QDELETED(owner) && owner.loc == loc && ..()

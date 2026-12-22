@@ -157,7 +157,7 @@
 /////////////////////////////////////////////
 /datum/effect/effect/system/smoke_spread/chem
 	smoke_type = /obj/effect/effect/smoke/chem
-	var/obj/chemholder
+	var/obj/chemholder // owned
 	var/range
 	var/list/targetTurfs
 	var/list/wallList

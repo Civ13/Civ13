@@ -4,7 +4,7 @@
 	var/ritual_unlocked = FALSE
 	var/ritual_completed = FALSE
 	var/list/member_ckeys = list()
-	var/obj/map_metadata/wizard_boy/owner
+	var/obj/map_metadata/wizard_boy/owner // holder
 
 /datum/moldy_sabotage/New(var/obj/map_metadata/wizard_boy/W)
 	..()

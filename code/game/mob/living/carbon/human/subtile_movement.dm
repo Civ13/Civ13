@@ -471,7 +471,7 @@
 
 /datum/human_subtile_pulse
 	should_save = FALSE
-	var/mob/living/human/actor
+	var/mob/living/human/actor // holder
 	var/turf/destination
 	var/direction
 	var/sx
@@ -486,7 +486,7 @@
 
 /datum/human_subtile_transaction
 	should_save = FALSE
-	var/mob/living/human/actor
+	var/mob/living/human/actor // holder
 	var/client/owner
 	var/end_time
 	var/start_time
@@ -506,7 +506,7 @@
 // or movement admission; it does not authorize a save or change any lock.
 /datum/human_subtile_save_request
 	should_save = FALSE
-	var/mob/living/human/actor
+	var/mob/living/human/actor // holder
 	var/datum/persistence_world_operation/operation
 	var/turf/origin
 	var/list/position

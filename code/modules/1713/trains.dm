@@ -777,7 +777,7 @@ var/global/train_solo_move = FALSE
 //////////////////////////////////////////////////////////////////////////
 /obj/structure/trains/storage
 	var/max_storage = 7
-	var/obj/item/weapon/storage/internal/storage
+	var/obj/item/weapon/storage/internal/storage // carried
 
 
 /obj/structure/trains/storage/New()

@@ -16,14 +16,14 @@
 	var/max_storage_space = 8 //The sum of the storage costs of all the items in this storage item.
 	var/storage_slots = null //The number of storage slots in this container.
 
-	var/obj/screen/storage/boxes = null
-	var/obj/screen/storage/storage_start = null //storage UI
-	var/obj/screen/storage/storage_continue = null
-	var/obj/screen/storage/storage_end = null
-	var/obj/screen/storage/stored_start = null
-	var/obj/screen/storage/stored_continue = null
-	var/obj/screen/storage/stored_end = null
-	var/obj/screen/close/closer = null
+	var/obj/screen/storage/boxes = null // owned
+	var/obj/screen/storage/storage_start = null // owned: storage UI
+	var/obj/screen/storage/storage_continue = null // owned
+	var/obj/screen/storage/storage_end = null // owned
+	var/obj/screen/storage/stored_start = null // owned
+	var/obj/screen/storage/stored_continue = null // owned
+	var/obj/screen/storage/stored_end = null // owned
+	var/obj/screen/close/closer = null // owned
 	// Whole-tile shift of the storage window, set from the viewer's HUD layout.
 	var/hud_shift_x = 0
 	var/hud_shift_y = 0

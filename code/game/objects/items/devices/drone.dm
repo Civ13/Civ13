@@ -5,7 +5,7 @@
 	icon_state = "rc_control"
 	secondary_action = TRUE
 	var/obj/structure/drone/connected_drone = null
-	var/mob/living/human/controller = null
+	var/mob/living/human/controller = null // holder
 	var/is_moving = FALSE
 	var/executing_move = FALSE
 	var/moving_dir = NORTH
@@ -100,7 +100,7 @@
 	var/can_fly = FALSE
 	var/flying = FALSE
 
-	var/obj/item/weapon/grenade/payload = null
+	var/obj/item/weapon/grenade/payload = null // carried
 	var/special = null
 
 	var/movement_sound = 'sound/machines/rc_car.ogg'

@@ -68,7 +68,7 @@
 	var/oxygen_flask = SUBMERSIBLE_FLASK
 	// The bay it is docked in, or null.
 	var/obj/docked = null
-	var/tmp/mob/living/pilot = null
+	var/tmp/mob/living/pilot = null // carried
 	var/tmp/datum/habitat_ledger/cabin_air = null
 	var/tmp/next_move = 0
 	var/tmp/last_process = 0

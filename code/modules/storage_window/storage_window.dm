@@ -193,7 +193,7 @@
 /////////////////////////////////////////////////////////////// the window
 
 /datum/storage_window
-	var/mob/living/human/viewer
+	var/mob/living/human/viewer // holder
 	var/obj/item/weapon/storage/focus
 	var/focus_seq = 0
 	// The last snapshot's ids: item id -> item, group id -> list(kind, holder, quick).

@@ -19,8 +19,8 @@
 /obj/structure/trains
 	var/front_coupling = TRAIN_COUPLING_HEALTH
 	var/rear_coupling = TRAIN_COUPLING_HEALTH
-	var/tmp/obj/effect/train_coupler/coupler_f = null
-	var/tmp/obj/effect/train_coupler/coupler_r = null
+	var/tmp/obj/effect/train_coupler/coupler_f = null // owned
+	var/tmp/obj/effect/train_coupler/coupler_r = null // owned
 
 /obj/structure/trains/on_runtime_spawn()
 	..()

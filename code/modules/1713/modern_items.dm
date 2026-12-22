@@ -899,7 +899,7 @@
 	anchored = FALSE
 	density = TRUE
 	opacity = FALSE
-	var/obj/item/weapon/storage/internal/storage
+	var/obj/item/weapon/storage/internal/storage // carried
 	var/max_storage = 6
 /obj/structure/shopping_cart/update_icon()
 	overlays.Cut()
@@ -952,7 +952,7 @@
 	anchored = TRUE
 	density = FALSE
 	opacity = FALSE
-	var/obj/item/weapon/storage/internal/storage
+	var/obj/item/weapon/storage/internal/storage // carried
 	var/max_storage = 3
 
 /obj/structure/katana_stand/update_icon()
