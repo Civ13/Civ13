@@ -7,6 +7,8 @@ import re
 import sys
 import unittest
 
+from PIL import Image
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(1, str(ROOT / "tests/sprites"))
@@ -78,6 +80,23 @@ class Venue(unittest.TestCase):
                 if at:
                     self.assertLessEqual(abs(sum(x + 0.5 for x, _ in at) / len(at) - 16 - right), 1.5, (name, way))
                     self.assertLessEqual(abs(lit.height - 16 - sum(y + 0.5 for _, y in at) / len(at) - up), 1.5, (name, way))
+
+    def test_every_kind_of_gear_has_a_shape_in_the_tilted_view(self):
+        """Gear with neither a shape nor pictures from every side lies flat there or turns to face the viewer. Only what is listed here may."""
+        facing = {"light", "confetti", "mirror_ball", "mic_stand"}  # lamps have a picture for each of eight ways, the others look alike all round
+        lying = {"cable_ramp"}
+        with Image.open(ROOT / "icons/obj/concert_tilt.dmi") as sheet:
+            pictures = re.findall(r'state = "([a-z_]+)-0"', sheet.info["Description"])
+        blocks = re.findall(r"^/obj/structure/concert/([\w/]+)\n((?:\t.*\n)+)", GEAR.read_text(), re.M)
+        self.assertGreater(len(blocks), 25)
+        own = {path: re.search(r"^\ttilt_(state|shape) = (\S+)", block, re.M) for path, block in blocks}
+        for path in own:
+            above = [path[:end] for end in [m.start() for m in re.finditer("/", path)] + [len(path)]]
+            shape = next((own[p] for p in reversed(above) if own.get(p)), None)
+            if shape and shape.group(1) == "state":
+                self.assertIn(shape.group(2).strip('"'), pictures, path)
+            elif not shape and path != "light/panel":  # panels only come as a screen or a strip
+                self.assertIn(path.split("/")[0], facing | lying, path)
 
     def test_sofas_have_an_arm_at_each_end(self):
         """The l and r pieces are the left and right arms of whoever sits there, so facing south r is the west end."""

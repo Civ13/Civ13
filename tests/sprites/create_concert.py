@@ -268,16 +268,6 @@ def truss(vertical=False):
     return c
 
 
-def truss_corner():
-    """A plain plate that joins four lengths of truss, with a bolt at each corner."""
-    c = Pic()
-    c.box(7, 7, 24, 24, TUBE)
-    for x in (10, 21):
-        for y in (10, 21):
-            c.p(x, y, STEEL_LO)
-    return c
-
-
 def hazer(on):
     c = Pic()
     c.box(4, 14, 27, 27, CASE)
@@ -962,7 +952,7 @@ def sheets():
             ("wedge", 4, [wedge(d).im for d in "SNEW"]),
             *aimed("par", par, 8),
             *aimed("mover", mover, 8),
-            ("truss", 4, [truss(d in "EW").im for d in "SNEW"]), one("truss_corner", truss_corner()),
+            ("truss", 4, [truss(d in "EW").im for d in "SNEW"]),
             one("hazer", hazer(False)), one("hazer_on", hazer(True)),
             one("flight_case", flight_case()), one("cable_ramp", cable_ramp()),
             one("stage_deck", stage_deck()), one("stage_lip", stage_lip()), one("dance_floor", dance_floor()),

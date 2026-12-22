@@ -27,8 +27,6 @@
 /// How far a lamp drops between two beats, and between its turns in a chase.
 #define CONCERT_BEAT_LOW 0.3
 #define CONCERT_CHASE_LOW 0.12
-/// How bright a panel is on its way to a new look: unlike the end of any look, so that the 2.5D view draws it anew.
-#define CONCERT_LEAD_LIGHT 0.45
 /// The colour of a panel that is off.
 #define CONCERT_DARK "#202024"
 /// Beats in which a chase goes once round.
@@ -229,10 +227,6 @@
 	density = FALSE
 	layer = LIGHT_FIXTURE_CEILING_LAYER
 	tilt_state = "truss"
-
-/obj/structure/concert/truss/corner
-	icon_state = "truss_corner"
-	tilt_state = null
 
 /obj/structure/concert/truss_leg
 	name = "truss tower"
@@ -530,12 +524,12 @@
 		animate(transform = aimed(rest_angle + start), time = quarter * abs(way + start / swing), easing = SINE_EASING)
 	play_steps(beam.glow, colour_steps())
 
-/// Runs a list of list(colour, time) on thing A, or picture A, over and over.
-/obj/structure/concert/light/proc/play_steps(A, list/steps, flags = 0)
+/// Runs a list of list(colour, time) on A over and over.
+/obj/structure/concert/light/proc/play_steps(atom/A, list/steps)
 	var/first = TRUE
 	for (var/list/step in steps)
 		if (first)
-			animate(A, color = step[1], time = step[2], easing = SINE_EASING, loop = steps.len > 1 ? -1 : 1, flags = flags)
+			animate(A, color = step[1], time = step[2], easing = SINE_EASING, loop = steps.len > 1 ? -1 : 1)
 		else
 			animate(color = step[1], time = step[2], easing = SINE_EASING)
 		first = FALSE
@@ -655,12 +649,31 @@
 	throws = null
 	color = CONCERT_DARK
 	tilt_glows = TRUE
-	/// When its colours began to run, and what they are, or null while it is off or on its way to a new look.
-	var/tmp/began = 0
-	var/tmp/list/running = null // values
+	/// The same colours once more, in the pictures of it on a tilted screen. It hangs in those only.
+	var/tmp/obj/effect/panel_shine/shine = null // owned
+
+/// Has the picture of whatever it hangs in, in a colour of its own.
+/obj/effect/panel_shine
+	anchored = TRUE
+	density = FALSE
+	simulated = FALSE
+	should_save = FALSE
+	color = CONCERT_DARK
+	vis_flags = VIS_INHERIT_ICON | VIS_INHERIT_ICON_STATE | VIS_INHERIT_DIR | VIS_INHERIT_PLANE | VIS_INHERIT_LAYER | VIS_INHERIT_ID
+
+/obj/structure/concert/light/panel/New()
+	shine = new(null)
+	..()
+
+/obj/structure/concert/light/panel/Destroy()
+	QDEL_NULL(shine)
+	return ..()
 
 /obj/structure/concert/light/panel/persistence_runtime_var(key)
-	return key == "began" || key == "running" || ..()
+	return key == "shine" || ..()
+
+/obj/structure/concert/light/panel/tilt_shine()
+	return shine
 
 /obj/structure/concert/light/panel/update_icon()
 	return
@@ -674,41 +687,25 @@
 /obj/structure/concert/light/panel/switch_off()
 	on = FALSE
 	cue_run++
-	running = null
 	set_light(0)
-	animate(src, color = CONCERT_DARK, time = slow(CONCERT_FADE_BEATS), easing = SINE_EASING)
+	fade_to(CONCERT_DARK, slow(CONCERT_FADE_BEATS))
+
+/// Takes the panel, and what shows of it on a tilted screen, to one colour.
+/obj/structure/concert/light/panel/proc/fade_to(colour, time)
+	for (var/atom/A in list(src, shine))
+		animate(A, color = colour, time = time, easing = SINE_EASING)
 
 /obj/structure/concert/light/panel/run_look()
 	var/list/fade = palette()
-	running = null
-	animate(src, color = tint(fade[first_colour()], CONCERT_LEAD_LIGHT), time = lead_in(), easing = SINE_EASING)
+	fade_to(tint(fade[first_colour()], CONCERT_DIMMEST), lead_in())
 	addtimer(CALLBACK(src, PROC_REF(begin_loops), ++cue_run), lead_in())
 
 /obj/structure/concert/light/panel/begin_loops(run = cue_run)
 	if (!on || run != cue_run)
 		return
-	running = colour_steps()
-	began = world.time
-	play_steps(src, running)
-
-/// The 2.5D view shows a picture of the panel, so the picture runs through the same colours, from where the panel is now.
-/obj/structure/concert/light/panel/tilt_shine(image/I)
-	if (length(running) < 2)
-		return
-	var/whole = 0
-	for (var/list/step in running)
-		whole += step[2]
-	var/into = (world.time - began) % whole
-	var/k = 1
-	while (k < running.len && into >= running[k][2])
-		into -= running[k][2]
-		k++
-	var/list/step = running[k]
-	var/list/before = running[k > 1 ? k - 1 : running.len]
-	var/share = step[2] ? clamp(into / step[2], 0, 1) : 1
-	var/now = BlendRGB(before[1], step[1], share)
-	I.color = now
-	play_steps(I, list(list(step[1], step[2] - into)) + running.Copy(k + 1) + running.Copy(1, k) + list(list(now, into)), ANIMATION_PARALLEL)
+	var/list/steps = colour_steps()
+	for (var/atom/A in list(src, shine))
+		play_steps(A, steps)
 
 /obj/structure/concert/light/panel/screen
 	name = "video screen"
@@ -836,7 +833,6 @@
 #undef CONCERT_BEAT_MIN
 #undef CONCERT_FADE_BEATS
 #undef CONCERT_DIMMEST
-#undef CONCERT_LEAD_LIGHT
 #undef CONCERT_DARK
 #undef CONCERT_DESK_REACH
 #undef CONCERT_LIGHT_OFFSET

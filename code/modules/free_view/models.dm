@@ -16,9 +16,9 @@
 /obj/structure/var/tilt_foot = MODEL_FOOT // and how many pixels up them the middle of its tile is.
 /obj/structure/var/tilt_glows = FALSE // Whether it gives its own light there, and keeps its colour in the dark.
 
-/// Starts what its picture I on a tilted screen does by itself, such as changing colour, each time the view has moved I.
-/obj/structure/proc/tilt_shine(image/I)
-	return
+/// Returns an object to hang in each picture of it on a tilted screen, for a light whose colour keeps changing, or null.
+/obj/structure/proc/tilt_shine()
+	return null
 
 /// Returns whether A keeps its own colour on a tilted screen, whatever the light on its tile.
 /proc/tilt_own_light(atom/A)
@@ -97,7 +97,15 @@ var/global/list/tilt_model_cache = null // lazy: type = list(icon, name, icon_st
 		I.pixel_y = -A.pixel_y
 	I.plane = TILT_PLANE
 	I.layer = tilt_layer(A, storey_of(A), TILT_THINGS)
-	I.color = tilt_own_light(A) ? A.color : tilt_lit(A.color, tile_light(get_turf(A)))
+	if (tilt_own_light(A))
+		var/obj/structure/S = A
+		var/obj/shine = S.tilt_shine()
+		if (shine)
+			I.vis_contents += shine
+		else
+			I.color = A.color
+	else
+		I.color = tilt_lit(A.color, tile_light(get_turf(A)))
 	return list(I, A.appearance, A.dir, TRUE, size[2] / 2 - model[4], list(model[2], model[5] ? 180 - dir2angle(A.dir) : 0))
 
 /// Turns the picture in record pic of A, which has one for every side, through angles, each lasting each.
@@ -107,9 +115,6 @@ var/global/list/tilt_model_cache = null // lazy: type = list(icon, name, icon_st
 	for (var/off in angles)
 		states += "[model[1]]-[tilt_model_side(quarter + off, model[2])]"
 	run_upright(pic[FREE_PIC_IMAGE], angles, each, pic[FREE_PIC_RISE], null, sets, lift_of(A) - TILT_FOOT, tips ? tip_shapes() : null, states)
-	if (tilt_own_light(A))
-		var/obj/structure/S = A
-		S.tilt_shine(pic[FREE_PIC_IMAGE])
 
 /// Returns which of its sixteen pictures a model that faces turned degrees anticlockwise from south shows at bearing.
 /proc/tilt_model_side(bearing, turned)
