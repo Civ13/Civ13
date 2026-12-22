@@ -468,21 +468,13 @@ var/list/buried_receipt = list()
 	for (var/i in 1 to 10)
 		buried_assert(buried_plan_choose("mine") != "mine", "a clue never leads to the same kind of site")
 
-// The group options that turn sites on, without a host behind them.
-/datum/transfer_bridge/enabled()
-	return buried_ruins_on || ..()
-
-var/global/buried_ruins_on = FALSE
-
 /// Checks how maps are found, the dig, the map from one site to the next and the written records.
 /proc/buried_maps_run(list/before)
 	var/turf/home = locate(20, 20, 1)
 	var/mob/living/human/H = buried_person(home, "Scholar")
 	buried_assert(!ruin_map_issue(home) && !ruin_map_found(home, H, 100, "found"), "no maps while sites are off")
 	buried_assert(!accolade_catalog()["antiquary"], "nor accolades for them")
-	buried_ruins_on = TRUE
 	shard_group.enabled = TRUE
-	shard_group.mines = TRUE
 	shard_group.ruins = TRUE
 	shard_group.region = "probe"
 	map.ruin_map_day = 0
@@ -545,8 +537,8 @@ var/global/buried_ruins_on = FALSE
 	qdel(H)
 	for (var/obj/item/sea_treasure_map/M in world)
 		qdel(M)
-	buried_ruins_on = FALSE
 	shard_group.enabled = FALSE
+	shard_group.ruins = FALSE
 	buried_same(before, "after a site was dug out with a map and recorded")
 
 /// Checks water, gates, bad air, the traps of the later sites and the old books.

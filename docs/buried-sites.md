@@ -1,7 +1,7 @@
 # Buried sites
 
 A buried site is a lost place cut into a land's own rock, right under the X of a
-[treasure map](treasure-maps/README.md). It has no world of its own: digging at
+treasure map. It has no world of its own: digging at
 the X clears old steps, the place is laid in one [rock storey](rock-storeys.md)
 under them, and after the visit all of it is taken away and the rock is as it
 was. Off until the host turns on the group option `ruins`.
@@ -12,7 +12,7 @@ was. Off until the host turns on the group option `ruins`.
 | Gates, water, bad air, later traps, old books | `code/modules/persistence/buried_works.dm` |
 | Written records, the map to the next site | `code/modules/persistence/buried_records.dm` |
 | The plans, one file each | `code/modules/persistence/buried_{tomb,barrow,cistern,church,mine,bunker}.dm` |
-| The map that leads to it | `code/modules/persistence/ruin_maps.dm` (`buried` on the map) |
+| The map that leads to it | `code/modules/persistence/ruin_maps.dm` (`buried` on the map names the site) |
 
 ## The sites
 

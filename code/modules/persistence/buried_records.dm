@@ -43,7 +43,7 @@
 
 /// Returns a new map at T to a site other than P, or null when there is none this time.
 /proc/buried_clue(turf/T, datum/buried_plan/P)
-	return prob(BURIED_CLUE_CHANCE) ? ruin_map_issue(T, null, FALSE, P.id) : null
+	return prob(BURIED_CLUE_CHANCE) ? ruin_map_issue(T, FALSE, P.id) : null
 
 #undef BURIED_CLUE_CHANCE
 #undef BURIED_RECORDS_FOR_ACCOLADE

@@ -2225,7 +2225,6 @@
 #include "code\modules\persistence\buried_sites.dm"
 #include "code\modules\persistence\buried_tomb.dm"
 #include "code\modules\persistence\buried_works.dm"
-#include "code\modules\persistence\ruin_world.dm"
 #include "code\modules\persistence\derived_assets.dm"
 #include "code\modules\persistence\admission_contract.dm"
 #include "code\modules\persistence\restart_transaction.dm"
