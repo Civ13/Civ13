@@ -1,5 +1,5 @@
 /**
- * The page's agent (`discordplay`, scope discord_watch) on each land's loopback world/Topic
+ * The page's agent (`discordplay`, scopes discord_watch and discord_plan) on each land's loopback world/Topic
  * (docs/agent-control.md, "Discord Activity"), and the lands the host service says are awake.
  * Only 127.0.0.1 is ever contacted, and the token is never logged or sent anywhere else.
  */
@@ -81,12 +81,12 @@ export class Game {
     return this.#token = text;
   }
 
-  /** One discord_watch request, spaced so that all viewers together stay under the world's limit. */
-  async watch(port, args) {
+  /** One request, spaced so that all visitors together stay under the world's limit. */
+  async ask(port, action, args) {
     const token = await this.#readToken(), now = Date.now(), at = Math.max(now, this.#next);
     this.#next = at + 1000 / PER_SECOND;
     if (at > now) await new Promise(r => setTimeout(r, at - now));
-    const query = new URLSearchParams({ agent_control: '1', agent: AGENT, token, action: 'discord_watch', args: JSON.stringify(args) });
+    const query = new URLSearchParams({ agent_control: '1', agent: AGENT, token, action, args: JSON.stringify(args) });
     let reply;
     try { reply = JSON.parse(await topic(port, query.toString())); }
     catch (error) { throw error instanceof GameError ? error : new GameError('no_reply'); }
@@ -97,10 +97,18 @@ export class Game {
 
   /** The next whole frame of a watch (a new one without `watch`): {watch, frame} with frame null when nothing changed. */
   async frame(port, args) {
-    const first = await this.watch(port, args);
+    const first = await this.ask(port, 'discord_watch', args);
     if (first.same) return { watch: first.watch, frame: null };
     let text = first.text;
-    for (let part = 2; part <= first.parts; part++) text += (await this.watch(port, { discord: args.discord, watch: first.watch, frame: first.frame, part })).text;
+    for (let part = 2; part <= first.parts; part++) text += (await this.ask(port, 'discord_watch', { discord: args.discord, watch: first.watch, frame: first.frame, part })).text;
     return { watch: first.watch, frame: JSON.parse(text) };
+  }
+
+  /** One whole discord_plan answer. */
+  async plan(port, args) {
+    const first = await this.ask(port, 'discord_plan', args);
+    let text = first.text;
+    for (let part = 2; part <= first.parts; part++) text += (await this.ask(port, 'discord_plan', { answer: first.answer, part })).text;
+    return JSON.parse(text);
   }
 }

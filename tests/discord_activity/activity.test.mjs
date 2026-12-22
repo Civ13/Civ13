@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 import { checkConfig, createApp } from '../../tools/discord_activity/server.mjs';
+import { forApp, pageForApp, planRequest } from '../../tools/discord_activity/planners.mjs';
 import { iconPath, spriteOf } from '../../tools/discord_activity/sprites.mjs';
 import { decodeTopic, encodeTopic } from '../../tools/discord_activity/topic.mjs';
 
@@ -124,6 +125,48 @@ test('a state an icon lacks shows its unnamed one, or nothing', () => {
   const icon = names => ({ width: 1, height: 1, findState: n => names.includes(n) ? { n } : null, frameIndex: () => 0, frame: () => new Uint8Array(4) });
   assert.equal(spriteOf(icon(['']), 1, 'human').state, 'human');
   assert.equal(spriteOf(icon(['a']), 1, 'human'), null);
+});
+
+const plan = async (body, headers = signed()) => { const r = await fetch(base + '/api/plan', { method: 'POST', headers, body: JSON.stringify(body) }); return { status: r.status, ...await r.json() }; };
+const planned = body => ({ ok: 1, result: { answer: '1', part: 1, parts: 1, text: JSON.stringify(body) } });
+
+test('a planner opens for anyone let in, and only the pictures it names are served', async () => {
+  await writeFile(path.join(root, 'gaia', 'icons', 'wheel.png'), 'png');
+  answer = () => planned({ html: "<html><head></head><script>location.href='byond://?src='+REF;</script></html>", calls: [['carStatus', 'Saved on the sheet.']], pictures: { 'vehd_wheel.png': 'icons/wheel.png', 'bad.png': '../discordplay-token.txt' } });
+  assert.equal((await plan({ op: 'page', kind: 'CAR' }, {})).status, 401);
+  assert.equal((await fetch(base + '/plan/CAR/vehd_wheel.png')).status, 404);
+  const page = await plan({ op: 'page', kind: 'CAR' });
+  assert.match(page.html, /civ13\.go='byond:/);
+  assert.match(page.html, /<base href="\/plan\/CAR\/">/);
+  assert.equal(page.pictures, undefined);
+  assert.deepEqual(page.calls, [['carStatus', 'Saved in the app.']]);
+  assert.equal((await fetch(base + '/plan/CAR/vehd_wheel.png')).status, 200);
+  for (const name of ['bad.png', 'other.png', '..%2f..%2fdiscordplay-token.txt']) assert.equal((await fetch(`${base}/plan/CAR/${name}`)).status, 404);
+  const before = asked.length;
+  await plan({ op: 'page', kind: 'CAR' });
+  assert.equal(asked.length, before); // a blank page is kept
+});
+
+test('a design is checked by the game, in as many parts as it takes', async () => {
+  const text = JSON.stringify({ calls: [], code: 'C13CAR/1/a' });
+  answer = args => ({ ok: 1, result: { answer: '9', part: args.part ?? 1, parts: 2, text: args.part === 2 ? text.slice(9) : text.slice(0, 9) } });
+  assert.equal((await plan({ op: 'check', kind: 'CAR', code: 'C13CAR/1/a', name: 'a', discord: TOM })).code, 'C13CAR/1/a');
+  assert.deepEqual(asked.map(a => [a.action, a.args]), [
+    ['discord_plan', { op: 'check', kind: 'CAR', code: 'C13CAR/1/a', name: 'a' }],
+    ['discord_plan', { answer: '9', part: 2 }]]);
+  answer = () => ({ ok: 0, error: 'bad_design', detail: 'x' });
+  assert.match((await plan({ op: 'check', kind: 'CAR', code: 'x' })).message, /couldn't be read/);
+});
+
+test('only planner requests reach the game', () => {
+  for (const bad of [null, {}, { op: 'kinds', kind: 'CAR' }, { op: 'page', kind: 'car' }, { op: 'page', kind: 'CAR', code: 5 }, { op: 'check', kind: 'CAR', code: 'x'.repeat(16001) }]) assert.equal(planRequest(bad), null);
+  assert.deepEqual(planRequest({ op: 'step', kind: 'MECH', action: 'cell', value: '2,2', selection: null, answer: '1' }), { op: 'step', kind: 'MECH', action: 'cell', value: '2,2' });
+});
+
+test('page links to the game are led to the app, and comparisons are left alone', () => {
+  const page = pageForApp("<html><head><script>window.location='a';if(location.href=='b')location.href = 'c';</script></head></html>", 'SHIP');
+  assert.ok(page.includes("civ13.go='a';if(location.href=='b')civ13.go= 'c';"), page);
+  assert.equal(forApp("<button>Save to the sheet</button>"), '<button>Save in the app</button>');
 });
 
 test('Topic packets', () => {

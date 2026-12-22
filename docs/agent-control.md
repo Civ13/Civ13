@@ -46,6 +46,7 @@ cancellation and operator pause.
   | `bug_report` | the `bug_report` character action (with `characters`) |
   | `discord_bridge` | `orders_list`, `orders_post`, `orders_cancel`, `mail_list`, `mail_send`, `ai_slots`, `ai_request`, `ai_result`, `discord_view` (see Discord bridge) |
   | `discord_watch` | `discord_watch` (see Discord Activity) |
+  | `discord_plan` | `discord_plan` (see Discord Activity) |
   | `*` | everything |
 
 - **Audit.** Every mutating action is written to the admin log as
@@ -787,12 +788,14 @@ A view card shows the 15x15 tiles around a character
 
 ### Discord Activity
 
-`discord_watch` serves the page players open inside Discord
+`discord_watch` and `discord_plan` serve the page players open inside Discord
 ([tools/discord_activity](../tools/discord_activity/README.md),
-[agent_discord_watch.dm](../code/modules/agent_control/agent_discord_watch.dm)).
-It has a scope of its own, so that page's token can do nothing else. With the
+[agent_discord_watch.dm](../code/modules/agent_control/agent_discord_watch.dm),
+[agent_discord_plan.dm](../code/modules/agent_control/agent_discord_plan.dm)).
+Each has a scope of its own, so that page's token can do nothing else. With the
 group key `discord_play_agent` set to true (default false),
-`scripts/shard-group/shard_group.py` writes `agent discordplay <token> discord_watch`
+`scripts/shard-group/shard_group.py` writes
+`agent discordplay <token> discord_watch,discord_plan`
 into every region, with the token in `<root>/discordplay-token.txt`.
 
 - `discord_watch` takes `discord`, `slot` and `ckey` like `discord_view`, with
@@ -808,6 +811,15 @@ into every region, with the token in `<root>/discordplay-token.txt`.
   paths and the HUD are left out.
 - It fails with `watch_gone` when the watch ended or the frame was replaced,
   and otherwise like `discord_view`.
+- `discord_plan` serves every kind of design sheet in `draught_kinds` with no
+  sheet, pen or character. `op` is `kinds`, `page` (the planner as HTML, blank or
+  holding `code`), `check` (a `code` and `name`: the calls its page expects, and
+  the code to keep), `room` (a ready room for a house) or `step` (one link of
+  the contraption or harbor planner). The answer is JSON text in parts: ask for
+  `part` 2 and on with the `answer` number.
+- It keeps and changes nothing in the world. Designs are checked as if the land
+  were in the latest age; importing the code on a sheet in the game applies the
+  land's own age and rules. `bad_design` means the code could not be read.
 
 ### AI jobs
 

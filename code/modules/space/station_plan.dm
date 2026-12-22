@@ -57,9 +57,9 @@
 // to that many costs what the starter does.
 /// Returns how many modules a station plan may have before extra steel is charged, based on the map era.
 /proc/station_plan_allowance()
-	if (!map || map.ordinal_age < 8)
+	if (!map || design_age() < 8)
 		return 4
-	return map.ordinal_age >= 9 ? 9 : 6
+	return design_age() >= 9 ? 9 : 6
 
 /datum/station_plan
 	var/name = "space station"

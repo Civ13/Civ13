@@ -64,8 +64,13 @@
 /datum/contraption_designer/proc/action_link(action, label, detail = "")
 	return "<a href='?src=\ref[src];contraption=[action];detail=[detail]'>[html_encode(label)]</a>"
 
-/// Builds the HTML of the contraption designer window.
+/// Shows the drawer the contraption designer window as it stands.
 /datum/contraption_designer/proc/render()
+	show_browse(drawer, page_html(), "window=[CONTRAPTION_WINDOW];size=780x640")
+	onclose(drawer, CONTRAPTION_WINDOW, src)
+
+/// Returns the HTML of the contraption designer window.
+/datum/contraption_designer/proc/page_html()
 	var/list/parts = contraption_plan_parts()
 	var/list/help = design_part_help_for("contraption_plan")
 	// Same palette as the house, rail and waterworks planners: dark page,
@@ -152,8 +157,7 @@ ul{margin:0;padding-left:18px} li{padding:2px 0} li a{margin:0 0 0 6px;padding:1
 		html += "<li class='note'>No layout problems found. Real gates, clearance, locks and cooldown still apply.</li>"
 	qdel(R)
 	html += "</ul></body></html>"
-	show_browse(drawer, jointext(html, ""), "window=[CONTRAPTION_WINDOW];size=780x640")
-	onclose(drawer, CONTRAPTION_WINDOW, src)
+	return jointext(html, "")
 
 /datum/contraption_designer/Topic(href, list/href_list)
 	var/mob/living/human/H = usr
@@ -172,6 +176,26 @@ ul{margin:0;padding-left:18px} li{padding:2px 0} li a{margin:0 0 0 6px;padding:1
 		if (!QDELETED(src))
 			importing = FALSE
 		return
+	switch (action)
+		if ("save")
+			sheet.take_contraption(plan)
+			paper_code = sheet.draught_code
+			status = "Drawing saved on the sheet. No mechanism was built or operated."
+		if ("export")
+			var/datum/contraption_plan/saved = sheet.contraption_plan()
+			if (!saved)
+				status = "There is no saved drawing to export yet."
+			else
+				sheet.draught_export(H, saved.name)
+				qdel(saved)
+				return
+		else
+			if (!work_draft(action, detail))
+				return
+	render()
+
+/// Changes the draft or the tool in hand for one link of the window. Returns TRUE when the window should be shown again.
+/datum/contraption_designer/proc/work_draft(action, detail)
 	switch (action)
 		if ("tool")
 			if (!contraption_plan_parts()[detail] && !(detail in list("tie", "erase", "test", "back")))
@@ -206,21 +230,9 @@ ul{margin:0;padding-left:18px} li{padding:2px 0} li a{margin:0 0 0 6px;padding:1
 			plan = D
 			selection = null
 			status = "Example loaded. The sheet has not changed."
-		if ("save")
-			sheet.take_contraption(plan)
-			paper_code = sheet.draught_code
-			status = "Drawing saved on the sheet. No mechanism was built or operated."
-		if ("export")
-			var/datum/contraption_plan/saved = sheet.contraption_plan()
-			if (!saved)
-				status = "There is no saved drawing to export yet."
-			else
-				sheet.draught_export(H, saved.name)
-				qdel(saved)
-				return
 		else
 			return
-	render()
+	return TRUE
 
 /// Applies the current tool to cell on the plan, such as placing, tying or erasing.
 /datum/contraption_designer/proc/work_cell(cell)

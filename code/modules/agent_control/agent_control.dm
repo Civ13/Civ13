@@ -232,7 +232,7 @@ var/global/list/agent_characters = list()
 
 /// Returns the list of scope names an agent can be given.
 /proc/agent_control_scopes()
-	return list("*", "observe", "vars_read", "vars_write", "call_proc", "admin_verbs", "message", "moderation", "server", "spawn", "characters", "managed_character", "visits", "ooc", "bug_report", "discord_bridge", "discord_watch")
+	return list("*", "observe", "vars_read", "vars_write", "call_proc", "admin_verbs", "message", "moderation", "server", "spawn", "characters", "managed_character", "visits", "ooc", "bug_report", "discord_bridge", "discord_watch", "discord_plan")
 
 /// Returns TRUE when name is a valid agent name (1 to 32 letters, digits, dashes or underscores).
 /proc/agent_control_valid_name(name)
@@ -362,7 +362,7 @@ var/global/list/agent_characters = list()
 		game_log("AGENT", "[A.name] denied [action]: missing scope [spec["scope"]].")
 		return error("forbidden", "Requires scope [spec["scope"]].", request_id)
 	// An agent that can change the world counts as playing it (unplayed_since_load.dm).
-	if (!(action in list("character_session", "character_join", "orders_list", "ai_slots", "ai_request", "ai_result", "mail_list", "discord_view", "discord_watch")) && !(spec["scope"] in list("observe", "vars_read")))
+	if (!(action in list("character_session", "character_join", "orders_list", "ai_slots", "ai_request", "ai_result", "mail_list", "discord_view", "discord_watch", "discord_plan")) && !(spec["scope"] in list("observe", "vars_read")))
 		persistence_note_played("agent [A.name] used [action]")
 
 	// Transport metadata is never accepted from the action's JSON arguments.
@@ -465,6 +465,7 @@ var/global/list/agent_characters = list()
 		"mail_send" = list("scope" = "discord_bridge"),
 		"discord_view" = list("scope" = "discord_bridge"),
 		"discord_watch" = list("scope" = "discord_watch"),
+		"discord_plan" = list("scope" = "discord_plan"),
 		"panel_view" = list("scope" = "observe"),
 	)
 
@@ -519,6 +520,7 @@ var/global/list/agent_characters = list()
 		if ("mail_send") return act_mail_send(A, req)
 		if ("discord_view") return act_discord_view(A, req)
 		if ("discord_watch") return act_discord_watch(A, req)
+		if ("discord_plan") return act_discord_plan(A, req)
 		if ("panel_view") return act_panel_view(A, req)
 	agent_fail("unknown_action")
 

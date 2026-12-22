@@ -214,11 +214,11 @@
 
 /// Sends a status message text to the station designer window of user.
 /proc/station_designer_status(mob/user, text)
-	user << output(list2params(list(text)), "[STATION_DESIGNER_WINDOW].browser:stationStatus")
+	design_window_call(user, STATION_DESIGNER_WINDOW, "stationStatus", text)
 
 /// Sends the stats of station plan D to the station designer window of user.
 /proc/station_designer_stats(mob/user, datum/station_plan/D)
-	user << output(list2params(list(json_encode(station_designer_answer(D)))), "[STATION_DESIGNER_WINDOW].browser:stationPlan")
+	design_window_call(user, STATION_DESIGNER_WINDOW, "stationPlan", json_encode(station_designer_answer(D)))
 
 /datum/station_designer/Topic(href, list/href_list)
 	var/mob/living/human/H = usr

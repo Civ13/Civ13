@@ -452,7 +452,7 @@ class ShardGroupTests(unittest.TestCase):
         self.refuse_config('panel_agent must be', panel_agent='yes')
         self.refuse_config('discord_play_agent must be', discord_play_agent='yes')
 
-    def test_the_discord_play_agent_is_opt_in_and_can_only_watch(self):
+    def test_the_discord_play_agent_is_opt_in_and_can_only_watch_and_plan(self):
         group = self.write_group()
         shard_group.setup(group, self.machine)
         deep = self.base / 'regions' / 'deep' / 'config' / 'agent-control.txt'
@@ -463,7 +463,7 @@ class ShardGroupTests(unittest.TestCase):
         self.assertTrue(shard_group.write_operator_agent(on, deep.parent.parent))
         token = (self.base / 'regions' / 'discordplay-token.txt').read_text().strip()
         self.assertRegex(token, '^[0-9a-f]{48}$')
-        self.assertEqual('agent discordplay %s discord_watch' % token, deep.read_text().splitlines()[-1])
+        self.assertEqual('agent discordplay %s discord_watch,discord_plan' % token, deep.read_text().splitlines()[-1])
         self.group['discord_play_agent'] = False
         self.assertTrue(shard_group.write_operator_agent(self.write_group(), deep.parent.parent))
         self.assertNotIn('discordplay', deep.read_text(), 'turning it off takes the line away')

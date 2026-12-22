@@ -1,5 +1,6 @@
 /**
- * Civ13 inside Discord: the web page of the Discord Activity and the live view behind it.
+ * Civ13 inside Discord: the web page of the Discord Activity, with the live view and the
+ * planners behind it.
  *
  *   node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
  *
@@ -14,6 +15,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { Game, GameError } from './topic.mjs';
+import { Planners, planRequest } from './planners.mjs';
 import { IconFiles, spriteOf } from './sprites.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -21,7 +23,7 @@ const FRAME_MS = 200;     // at most five frames a second for one viewer
 const HOLD_MS = 15000;    // how long a request waits for something to change
 const IDLE_MS = 60000;
 const MAX_VIEWERS = 20;
-const MAX_BODY = 1024;
+const MAX_BODY = 1024, MAX_DESIGN = 32768;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 const MESSAGES = {
   absent: "Your character isn't in a land that is awake now. Join the game, then come back here.",
@@ -29,6 +31,7 @@ const MESSAGES = {
   offline: "The game isn't answering right now.",
   no_reply: "The game isn't answering right now.",
   unconfigured: "The game isn't set up for Discord yet.",
+  bad_design: "That design code couldn't be read.",
   too_large: 'There is too much in view to show here.',
 };
 const isId = v => typeof v === 'string' && /^[1-9]\d{16,19}$/.test(v);
@@ -134,10 +137,13 @@ export async function createApp(raw, { game } = {}) {
   const { decodeDmi } = await import(pathToFileURL(path.join(devtools, 'src', 'dmi.js')));
   const app = { config, game: game ?? new Game(config.group_root), files: new IconFiles(decodeDmi) };
   const viewers = new Map(); // Discord user ID -> their one view
+  const planners = new Planners(app.game, config.group_root), planning = new Set();
   const page = async (file, type) => ({ body: await readFile(file), type });
   const statics = {
     '/': await page(path.join(HERE, 'public', 'index.html'), '.html'),
     '/app.js': await page(path.join(HERE, 'public', 'app.js'), '.js'),
+    '/planners.js': await page(path.join(HERE, 'public', 'planners.js'), '.js'),
+    '/plan-page.js': await page(path.join(HERE, 'public', 'plan-page.js'), '.js'),
     '/draw.js': await page(path.join(HERE, 'public', 'draw.js'), '.js'),
     '/style.css': await page(path.join(HERE, 'public', 'style.css'), '.css'),
     '/ingame-render.js': await page(path.join(devtools, 'src', 'ingame-render.js'), '.js'),
@@ -152,9 +158,9 @@ export async function createApp(raw, { game } = {}) {
     res.end(bytes);
   };
 
-  async function readBody(req) {
+  async function readBody(req, max = MAX_BODY) {
     let text = '';
-    for await (const chunk of req) { text += chunk; if (text.length > MAX_BODY) throw new RangeError('body'); }
+    for await (const chunk of req) { text += chunk; if (text.length > max) throw new RangeError('body'); }
     return JSON.parse(text || '{}');
   }
 
@@ -186,6 +192,19 @@ export async function createApp(raw, { game } = {}) {
         return send(req, res, 200, { waiting: error.code, message: MESSAGES[error.code] ?? MESSAGES.offline });
       } finally { viewer.busy = false; }
     }
+    if (req.method === 'POST' && url.pathname === '/api/plan') {
+      let ask = null;
+      try { ask = planRequest(await readBody(req, MAX_DESIGN)); } catch { /* refused below */ }
+      if (!ask) return send(req, res, 400, { error: 'bad_request', message: 'That design is too big for one sheet.' });
+      if (planning.has(user)) return send(req, res, 409, { error: 'busy' });
+      planning.add(user);
+      try {
+        return send(req, res, 200, await planners.answer(ask));
+      } catch (error) {
+        if (!(error instanceof GameError)) throw error;
+        return send(req, res, 200, { error: error.code, message: error.code === 'bad_design' ? MESSAGES.bad_design : MESSAGES.offline });
+      } finally { planning.delete(user); }
+    }
     return send(req, res, 404, { error: 'not_found' });
   }
 
@@ -193,6 +212,9 @@ export async function createApp(raw, { game } = {}) {
     const url = new URL(req.url, 'http://localhost');
     const file = req.method === 'GET' && Object.hasOwn(statics, url.pathname) ? statics[url.pathname] : null;
     if (file) return send(req, res, 200, file.body, TYPES[file.type]);
+    if (req.method === 'GET' && url.pathname.startsWith('/plan/')) {
+      return planners.picture(url.pathname).then(png => png ? send(req, res, 200, png, 'image/png') : send(req, res, 404, { error: 'not_found' }));
+    }
     if (!url.pathname.startsWith('/api/')) return send(req, res, 404, { error: 'not_found' });
     api(req, res, url).catch(error => {
       console.error('Request failed:', error?.stack ?? error); // never holds a token or who asked

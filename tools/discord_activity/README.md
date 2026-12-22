@@ -1,8 +1,9 @@
 # Civ13 inside Discord
 
 A [Discord Activity](https://docs.discord.com/developers/activities/overview): a
-page that opens inside Discord and shows a player the 15x15 tiles around their
-own character, live. It is read only.
+page that opens inside Discord. **My character** shows a player the 15x15 tiles
+around their own character, live and read only. **Planners** opens every vehicle
+and building planner of the game, with or without a character.
 
 ```
 Discord client -> Discord's proxy -> HTTPS tunnel -> server.mjs (127.0.0.1) -> each land's world/Topic
@@ -14,10 +15,16 @@ Discord client -> Discord's proxy -> HTTPS tunnel -> server.mjs (127.0.0.1) -> e
 - **Who may see what** is decided by the game on every frame: a player sees the
   characters of the BYOND keys verified to their Discord account, nobody else's
   ([docs/agent-control.md](../../docs/agent-control.md), "Discord Activity").
-- **Its token** (`<group root>/discordplay-token.txt`) can only watch. It stays
+- **Its token** (`<group root>/discordplay-token.txt`) can only watch and plan. It stays
   on the host and is never sent to the page or logged.
 - The page draws with byond-devtools' renderer. Each picture is sent once, and
   whole icon files are never sent.
+- **The planners** are the game's own designer pages, and the game checks each
+  design (`agent_discord_plan.dm`). `planners.mjs` leads their links to the app
+  and says "app" where they say "sheet". A design is kept in the visitor's
+  browser and leaves as its design code, which any design sheet in the game can
+  import. Nothing is built or pegged from here, the ground is not surveyed, and
+  the land's age only applies once the code is imported.
 
 ## Run it
 
@@ -58,5 +65,6 @@ node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
 ## Tests
 
 `python3 tests/agent_control/test_discord_watch.py` runs the source contracts
-and, where Node is installed, `tests/discord_activity/activity.test.mjs`. The
+and, where Node is installed,
+`tests/discord_activity/activity.test.mjs`. The
 native checks are in `tests/faction_work_orders/probe.dm`.

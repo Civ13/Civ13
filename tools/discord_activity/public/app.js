@@ -1,4 +1,6 @@
 // The page Discord opens: says hello to the Discord client, then follows the live view.
+import { showPlanners, hidePlanners } from '/planners.js';
+
 const TILES = 15, applicationId = document.querySelector('script[data-application]').dataset.application;
 const $ = id => document.getElementById(id), canvas = $('view'), note = $('note'), slot = $('slot');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -28,7 +30,7 @@ function paint({ width, height, rgba, region: [x1, , , y2], center: [cx, cy], nu
 }
 
 function say(text) {
-  if (note.textContent !== text) note.textContent = text;
+  if (note.firstChild?.textContent !== text) note.textContent = text;
   canvas.classList.toggle('stale', text !== '');
 }
 
@@ -49,6 +51,7 @@ async function follow() {
         if (opened.status !== 200) {
           say(opened.body.message ?? "The game isn't answering right now.");
           if (opened.status === 401 || opened.status === 403) return;
+          offer('Open the planners', () => show('plan'));
           await sleep(5000);
           continue;
         }
@@ -56,11 +59,11 @@ async function follow() {
       }
       const { status, body } = await ask(`/api/frame?view=${view}&after=${after}`);
       if (mine !== run) return;
-      if (status === 410) { say(body.message); return offerAgain(); }
+      if (status === 410) { say(body.message); return offer('Watch here', follow); }
       if (status === 401 || status === 403) return say(body.message);
       if (status !== 200) throw new Error(String(status));
       wait = 1000;
-      if (body.waiting) { say(body.message); await sleep(3000); continue; }
+      if (body.waiting) { say(body.message); offer('Open the planners', () => show('plan')); await sleep(3000); continue; }
       if (body.same) continue;
       const done = new Promise(r => { drawn = r; });
       drawer.postMessage(body);
@@ -77,12 +80,27 @@ async function follow() {
   }
 }
 
-function offerAgain() {
+/** One button under the note. */
+function offer(text, action) {
+  if (note.querySelector('button')?.textContent === text) return;
   const button = document.createElement('button');
-  button.textContent = 'Watch here';
-  button.onclick = follow;
+  button.textContent = text;
+  button.onclick = action;
   note.append(document.createElement('br'), button);
 }
 
+/** Shows one of the two halves of the page: 'live' or 'plan'. */
+function show(tab) {
+  const live = tab === 'live';
+  for (const [name, on] of [['live', live], ['plan', !live]]) {
+    $(name).hidden = !on;
+    $(`tab-${name}`).setAttribute('aria-pressed', on);
+  }
+  $('character').hidden = !live;
+  if (live) { hidePlanners(); follow(); } else { run++; showPlanners(); }
+}
+
 slot.onchange = follow;
-follow();
+$('tab-live').onclick = () => show('live');
+$('tab-plan').onclick = () => show('plan');
+show('live');
