@@ -8,14 +8,10 @@ fitted overlays (chains_on and mud_on over a tyre, grousers_on over a track).
 Then comes armour_plate, a loose thick armour plate in the banded steel of
 c_armoredwall. Aircraft maintenance follows: two loose parts (propeller, a
 two-blade laminated wooden airscrew with brass tip caps, and rotor_blades, a
-strapped bundle of metal helicopter rotor blades), two damage overlays for
-any aircraft section tile of lightplane.dmi, huey_airframe.dmi or
-r4_airframe.dmi (airframe_worn: scuffs, dents and small bullet holes;
-airframe_torn: torn skin with the ribs showing, holes and soot),
-canopy_cracked (a crack star for cockpit glass, centred on the tile) and
-the broken stopped propellers prop_broken, twin_prop_left_broken and
-twin_prop_right_broken, drawn INSTEAD of "prop", "twin_prop_left" and
-"twin_prop_right" of lightplane.dmi. Vehicle gun mounts come last, in the
+strapped bundle of metal helicopter rotor blades) and canopy_cracked (a
+crack star for cockpit glass, centred on the tile); worn and torn skin is
+drawn by create_airframe_damage.py and the broken propellers are with the
+others in lightplane.dmi (create_aircraft_skins.py). Vehicle gun mounts come last, in the
 steel greys of armour_plate and the jacks: two loose items with no gun in
 them (gun_mount, the roof mount: a bolted hatch ring with a short pintle
 post and an empty swivel cradle; gun_mount_rear, the same post and cradle
@@ -50,11 +46,8 @@ end on, E/W the side view; "chains_on", "mud_on" (over "wheel_t_dark") and
 "grousers_on" (over "tracks") have the same four for the same reason. The
 fitted-headlamp overlays also have four directions (S, N, E, W): the
 direction is the vehicle's facing and the lamp sits on that edge of the
-frame tile (S bottom, N top, E right, W left). The three broken propellers
-have four directions (S, N, E, W) too, on the same rows, columns and hub as
-the lightplane.dmi propeller each replaces: one blade is snapped off near
-the hub and the other has lost its tip, with pale splintered wood at both
-breaks. The aircraft overlays keep their marks toward the middle of the
+frame tile (S bottom, N top, E right, W left). The aircraft overlays keep
+their marks toward the middle of the
 tile and use dark and light pixels side by side, so they read on the light
 grey plane skin and on olive drab alike.
 Every other state has one direction.
@@ -64,7 +57,7 @@ Every other state has one direction.
 writes <dir>/vehicle_maintenance.dmi and <dir>/preview.png. With --repo the
 preview also shows each overlay on the existing sprite it is meant for, and
 --planes-preview <png> writes a review sheet of the aircraft states alone,
-on the aircraft sections, beside the normal propellers and (from the rotor
+on the aircraft sections and (from the rotor
 sheets of scripts/draw_huey.py and create_r4_helicopter.py) rotor_broken
 beside rotor.
 Released under Civ13 AGPL-3.0.
@@ -1245,10 +1238,7 @@ WOOD = [(226, 182, 116), (196, 148, 86), (160, 112, 60), (118, 78, 40), (70, 44,
 BRASS = [(250, 226, 130), (214, 174, 70), (150, 112, 38)]
 ALU = [(226, 230, 232), (188, 193, 198), (150, 156, 162), (112, 118, 124), (58, 62, 66)]
 TIP_Y = (222, 200, 70)
-# the lightplane.dmi propeller: black blade, yellow tips (create_twin_plane.py)
-P_BLADE, P_SPLIT, P_SPLIT_D = (44, 44, 46), (214, 176, 116), (150, 108, 62)
 SOOT = (14, 13, 12)
-RIB, RIB_D = (150, 154, 148), (92, 96, 92)
 BARE, BARE2 = (232, 234, 232), (170, 174, 176)
 CRACK, CRACK_S = (232, 246, 246), (10, 22, 24)
 
@@ -1329,95 +1319,6 @@ def dent(f, x, y, w=3):
     f.put(x + w + 1, y + 1, (244, 246, 246), 125)
 
 
-def bullet_hole(f, x, y, big=False):
-    """A black hole with bare metal turned up on its lower-right rim."""
-    f.put(x, y, BLACK)
-    if big:
-        f.pts(BLACK, (x + 1, y), (x, y + 1), (x + 1, y + 1))
-        f.pts(BARE, (x + 2, y + 1), (x + 1, y + 2))
-        f.pts(BARE2, (x + 2, y), (x, y + 2))
-        f.put(x - 1, y, SOOT, 120)
-        f.put(x, y - 1, SOOT, 120)
-    else:
-        f.put(x + 1, y, BARE)
-        f.put(x, y + 1, BARE2)
-        f.put(x - 1, y, SOOT, 110)
-
-
-def airframe_worn():
-    """Light damage over any aircraft section tile: paint scuffed through
-    to primer and bare metal, three dents and three small bullet holes."""
-    f = Frame()
-    scuff, prime = (52, 56, 58), (214, 216, 212)
-    for (x, y, n) in ((6, 7, 5), (19, 11, 4), (9, 22, 6), (22, 24, 3)):   # scuffs, down to the right
-        for i in range(n):
-            f.put(x + i, y + i // 2, scuff, 88)
-            if i % 2 == 0:
-                f.put(x + i, y + i // 2 + 1, prime, 120)
-    f.pts(prime, (13, 9), (14, 9), (24, 17), (7, 16), (17, 26), a=110)     # chipped paint
-    f.pts(scuff, (13, 10), (25, 17), (7, 17), (16, 26), a=80)
-    dent(f, 12, 13)
-    dent(f, 21, 19, 2)
-    dent(f, 6, 26, 2)
-    bullet_hole(f, 17, 16)
-    bullet_hole(f, 20, 7)
-    bullet_hole(f, 12, 19)
-    return f
-
-
-def gash(f, cx, cy, rx, ry, phase, ribs_vertical):
-    """A torn opening: dark inside with the airframe ribs crossing it, the
-    skin curled back bright along the lower-right edge, soot around it."""
-    cells = set()
-    for y in range(32):
-        for x in range(32):
-            d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2
-            d += 0.22 * math.sin(x * 1.9 + phase) + 0.2 * math.cos(y * 2.3 + phase * 2)
-            if d < 1.0:
-                cells.add((x, y))
-            elif d < 1.9 and (x * 3 + y * 5) % 4 == 0:
-                f.put(x, y, SOOT, 95)                       # dithered soot halo
-    for (x, y) in cells:
-        f.put(x, y, SOOT, 240)
-    for (x, y) in cells:                                    # ribs and a stringer
-        k = x if ribs_vertical else y
-        j = y if ribs_vertical else x
-        if (k + phase) % 4 == 0:
-            f.put(x, y, RIB if (j % 3) else RIB_D, 245)
-        elif j == (cy if ribs_vertical else cx) and (k + phase) % 4 == 2:
-            f.put(x, y, RIB_D, 245)
-    for (x, y) in cells:                                    # curled skin
-        if (x + 1, y) not in cells and (x, y + 1) not in cells:
-            f.put(x + 1, y + 1, BARE)
-        elif (x + 1, y) not in cells and y % 2:
-            f.put(x + 1, y, BARE2)
-        elif (x, y + 1) not in cells and x % 2:
-            f.put(x, y + 1, BARE2)
-        if (x - 1, y) not in cells and (x, y - 1) not in cells:
-            f.put(x - 1, y - 1, (30, 34, 36), 150)          # shadow under the lifted upper lip
-    return cells
-
-
-def airframe_torn():
-    """Heavy damage over any aircraft section tile: two torn openings with
-    ribs showing, four bullet holes and soot streaked aft of them."""
-    f = Frame()
-    for (x, y, n) in ((13, 15, 6), (22, 26, 4), (5, 20, 4)):  # soot streaks, under everything
-        for i in range(n):
-            f.put(x + (i % 2), y + i, SOOT, 120 - i * 16)
-            f.put(x + 1 + (i % 2), y + i, SOOT, 70 - i * 9)
-    gash(f, 11, 10, 5.2, 3.6, 1, True)
-    gash(f, 21, 21, 3.8, 4.2, 2, False)
-    bullet_hole(f, 23, 8, True)
-    bullet_hole(f, 6, 22, True)
-    bullet_hole(f, 14, 20)
-    bullet_hole(f, 26, 14)
-    bullet_hole(f, 11, 27)
-    f.pts(BARE2, (17, 13), (18, 14), (15, 6), a=200)        # torn strips
-    f.pts((30, 34, 36), (18, 13), (19, 14), a=170)
-    return f
-
-
 def canopy_cracked():
     """Crack star for cockpit glass, struck at the centre of the tile:
     kinked pale cracks, each with a dark edge below it so the star shows on
@@ -1450,14 +1351,8 @@ def canopy_cracked():
     return f
 
 
-# the stopped propellers of lightplane.dmi, north-facing: (blade row, first
-# and last blade column, the two hub columns); the hub nub is one row aft
-NOSE_PROP = (4, 1, 30, (15, 16))
-TWIN_PROP = (20, 0, 25, (12, 13))       # twin_prop_left; the right one is its mirror
-
-
 def turn(north, facing):
-    """A north-facing frame turned to a BYOND direction, as create_twin_plane.turned does."""
+    """A north-facing frame turned to a BYOND direction, as the plane sheets do."""
     f = Frame()
     for (x, y), c in north.px.items():
         if facing == 'S':
@@ -1470,43 +1365,6 @@ def turn(north, facing):
             q = (x, y)
         f.px[q] = c
     return f
-
-
-def broken_prop(geometry, mirrored=False):
-    """The stopped propeller with both blades broken, north-facing: the
-    left blade snapped off a hand from the hub, the right one broken at
-    two thirds with its tip gone, raw splintered wood at both breaks."""
-    row, x0, x1, (h0, h1) = geometry
-    f = Frame()
-    f.rect(h0 - 2, row, h1 + 2, row + 1, P_BLADE)        # hub and blade roots
-    f.hline(h0, h1, row + 2, P_BLADE)                    # the nub toward the engine
-    # left stub: the two rows break at different lengths
-    f.hline(h0 - 5, h0 - 3, row, P_BLADE)
-    f.hline(h0 - 7, h0 - 3, row + 1, P_BLADE)
-    f.put(h0 - 6, row, P_SPLIT)
-    f.put(h0 - 8, row + 1, P_SPLIT)
-    f.put(h0 - 7, row, P_SPLIT_D)
-    f.put(h0 - 9, row + 1, P_SPLIT_D, 200)
-    # right blade: sound to two thirds, then a long splintered break
-    b = h1 + round((x1 - h1) * 0.62)
-    f.hline(h1 + 3, b, row, P_BLADE)
-    f.hline(h1 + 3, b - 3, row + 1, P_BLADE)
-    f.put(b + 1, row, P_SPLIT)
-    f.put(b + 2, row, P_SPLIT_D, 200)
-    f.put(b - 2, row + 1, P_SPLIT)
-    f.put(b - 1, row + 1, P_SPLIT_D)
-    f.put(h1 + 5, row + 1, P_SPLIT_D)                    # a crack along the grain
-    f.put(h1 + 6, row, P_SPLIT_D)
-    if mirrored:
-        m = Frame()
-        m.px = {(31 - x, y): c for (x, y), c in f.px.items()}
-        f = m
-    return f
-
-
-def prop_state(geometry, mirrored=False):
-    north = broken_prop(geometry, mirrored)
-    return ([turn(north, k) for k in LAMP_DIRS], 4)
 
 
 WARM, WARM_HOT, WARM_EDGE, GLOW = (255, 246, 208), (255, 255, 244), (240, 214, 150), (255, 236, 160)
@@ -1748,12 +1606,7 @@ def states():
         'armour_plate': ([armour_plate()], 1),
         'propeller': ([propeller()], 1),
         'rotor_blades': ([rotor_blades()], 1),
-        'airframe_worn': ([airframe_worn()], 1),
-        'airframe_torn': ([airframe_torn()], 1),
         'canopy_cracked': ([canopy_cracked()], 1),
-        'prop_broken': prop_state(NOSE_PROP),
-        'twin_prop_left_broken': prop_state(TWIN_PROP),
-        'twin_prop_right_broken': prop_state(TWIN_PROP, True),
         'gun_mount': ([gun_mount()], 1),
         'gun_mount_rear': ([gun_mount_rear()], 1),
         'sunroof_ring_north': ([sunroof_ring('N')], 1),
@@ -1876,20 +1729,13 @@ def sheet_state(path, name, size=32):
     return None
 
 
-PLANE_STATES = ('propeller', 'rotor_blades', 'airframe_worn', 'airframe_torn', 'canopy_cracked',
-                'prop_broken', 'twin_prop_left_broken', 'twin_prop_right_broken')
-AIRFRAME_UNDER = (('lightplane.dmi', 'fuselage_center'), ('lightplane.dmi', 'wing_left'),
-                  ('huey_airframe.dmi', 'huey_2_3'), ('huey_airframe.dmi', 'huey_1_3'),
-                  ('r4_airframe.dmi', 'r4_2_3'))
+PLANE_STATES = ('propeller', 'rotor_blades', 'canopy_cracked')
 CANOPY_UNDER = (('lightplane.dmi', 'cockpit'), ('huey_airframe.dmi', 'huey_2_1'), ('r4_airframe.dmi', 'r4_2_1'))
-PROP_UNDER = (('prop', 'nose_center'), ('twin_prop_left', 'twin_engine_left'),
-              ('twin_prop_right', 'twin_engine_right'))
 
 
 def write_planes_preview(path, st, repo, scale=4):
     """Review sheet of the aircraft states: each alone, the overlays on the
-    sections they are meant for, every broken propeller beside the normal
-    one on its engine tile, and rotor_broken beside rotor (2x)."""
+    sections they are meant for, and rotor_broken beside rotor (2x)."""
     vehicles = Path(repo) / 'icons/obj/vehicles'
     cell, pad, label = 32 * scale, 8, 14
     rows = [[]]
@@ -1899,7 +1745,7 @@ def write_planes_preview(path, st, repo, scale=4):
             rows.append([])
         for k in range(dirs):
             rows[-1].append((name + (' ' + DIRNAMES[k] if dirs > 1 else ''), group[k].image()))
-    for names, unders in ((('airframe_worn', 'airframe_torn'), AIRFRAME_UNDER), (('canopy_cracked',), CANOPY_UNDER)):
+    for names, unders in ((('canopy_cracked',), CANOPY_UNDER),):
         rows.append([])
         for sheet_name, base in unders:
             frames = sheet_state(vehicles / sheet_name, base)
@@ -1909,19 +1755,7 @@ def write_planes_preview(path, st, repo, scale=4):
             for name in names:
                 under = frames[1].copy()                       # the north-facing tile
                 under.alpha_composite(st[name][0][0].image())
-                rows[-1].append((name.replace('airframe_', '') + ' on ' + base, under))
-    for normal, tile in PROP_UNDER:
-        rows.append([])
-        base = sheet_state(vehicles / 'lightplane.dmi', tile)
-        prop = sheet_state(vehicles / 'lightplane.dmi', normal)
-        if not base or not prop:
-            continue
-        for k in range(4):
-            for text, over in ((normal + ' ' + DIRNAMES[k], prop[k]), ('broken ' + DIRNAMES[k],
-                                                                      st[normal + '_broken'][0][k].image())):
-                under = base[k].copy()
-                under.alpha_composite(over)
-                rows[-1].append((text, under))
+                rows[-1].append((name + ' on ' + base, under))
     rotors = []
     for sheet_name, size in (('huey_rotor.dmi', 224), ('r4_rotor.dmi', 160)):
         for name in ('rotor', 'rotor_broken'):

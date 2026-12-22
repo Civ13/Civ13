@@ -11,12 +11,18 @@ world with the Station Crew departments. It checks `code/modules/crew_round/`:
   post from another department is refused;
 - the Head of Personnel stands in for an absent head, then the Captain;
 - posts can be taken away and members moved between departments;
-- a member still waiting is reported after the grace time and then given their
-  first choice (or the department's first post) by the duty roster;
+- a member still waiting is reported after the grace time and then given a post
+  by the duty roster: their best wish that nobody aboard holds, else their
+  first wish, else a post nobody holds;
+- wishes (`post_wishes.dm`) take only posts of this round, keep their order in
+  each department, are numbered in the setup window, load as they were saved,
+  follow a move to another department and can change while someone waits;
 - the task board adds, caps at twelve, finishes once and clears done tasks;
 - the manifest lists departments, posts and absent crew; members can leave;
   a new roster replaces the old one.
 
 `--negative-control no-personnel-fallback` drops the Head of Personnel from
-the chain and must fail on the chain check. `--negative-control no-preferences`
-ignores choices and must fail on the first-choice check.
+the chain and must fail on the chain check. `no-wishes` ignores wishes and must
+fail on the first-choice check, `crowded-posts` ignores who holds a post and must
+fail on the next-wish check, and `lost-order` turns the wishes round and must
+fail on their order.

@@ -32,6 +32,8 @@ var/global/list/smart_hubs = list()
 /obj/structure/smart_power_cut()
 	if (mechanism_relay_open_on(loc))
 		return TRUE // an open relay on the tile (contraptions.dm)
+	if (station_tech_out(src))
+		return TRUE // darkened by a wizard (station_wizard/wizard_spells.dm)
 	return smart_off && smart_hub_id
 
 // What a hub can do with this structure: "light", "lock", "plug" or null.

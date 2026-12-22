@@ -3,8 +3,8 @@
 Compiles the production game types with normal startup disabled and runs
 tests/crew_round/probe.dm on a 4x4 world: joining departments, heads handing
 out posts, the Head of Personnel and Captain standing in for absent heads,
-taking posts away, moving departments, the automatic first choice, the task
-board and the crew manifest. Prints the evidence directory.
+taking posts away, moving departments, the posts players wish for and the duty
+roster that follows them, the task board and the crew manifest. Prints the evidence directory.
 """
 import argparse
 import importlib.util
@@ -18,12 +18,17 @@ import tempfile
 import uuid
 
 ROSTER = 'code/modules/crew_round/crew_roster.dm'
+WISHES = 'code/modules/crew_round/post_wishes.dm'
 # Each control removes one part of the framework and must fail its own assertion.
 CONTROLS = {
     'no-personnel-fallback': (ROSTER, '\t\tif (F.personnel_authority)\n\t\t\t. |= F\n', '\t\tif (F.personnel_authority && !F)\n\t\t\t. |= F\n',
                               "FAIL: Security's chain runs Head of Security, Head of Personnel, Captain"),
-    'no-preferences': (ROSTER, '\tfor (var/wanted in target.preferences)\n', '\tfor (var/wanted in null)\n',
-                       'FAIL: the duty roster gives a waiting member their first choice'),
+    'no-wishes': (ROSTER, '\tvar/list/wished = target.wished_posts()\n\tfor (', '\tvar/list/wished = list()\n\tfor (',
+                  'FAIL: the duty roster gives a waiting member their first choice'),
+    'crowded-posts': (ROSTER, '\t\t\theld |= M.post\n', '\t\t\theld |= null\n',
+                      'FAIL: a wish somebody aboard already holds gives way to the next one'),
+    'lost-order': (WISHES, '\t\t\t. |= post\n', '\t\t\t. = list(post) | .\n',
+                   'FAIL: wishes keep their order in each department'),
 }
 
 

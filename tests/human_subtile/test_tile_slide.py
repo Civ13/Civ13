@@ -181,6 +181,21 @@ class TileSlideContracts(unittest.TestCase):
         shake = shake[:shake.index('\n/', 1)]
         self.assertIn('flags = ANIMATION_PARALLEL', shake)
 
+    def test_pushes_slide_like_steps(self):
+        # A spear push used forceMove, which skips Move: the fighter was drawn on
+        # the tile behind at once (all modes video trace, 2026-12-22).
+        misc = (ROOT / 'code/game/objects/items/weapons/material/misc.dm').read_text(encoding='utf-8')
+        self.assertNotIn('TARGETMOB.forceMove(behind)', misc)
+        self.assertEqual(misc.count('TARGETMOB.knockback_to(behind)'), 3)
+        defense = (ROOT / 'code/game/mob/living/carbon/human/human_defense.dm').read_text(encoding='utf-8')
+        self.assertIn('knockback_to(behind)', defense)
+        living = (ROOT / 'code/game/mob/living/living.dm').read_text(encoding='utf-8')
+        self.assertIn('knockback_drawn(old_loc)', living)
+        slide = (ROOT / 'code/game/mob/living/carbon/human/subtile_movement.dm').read_text(encoding='utf-8')
+        self.assertIn('/mob/living/human/knockback_drawn(atom/old_loc)\n\thuman_tile_moved(old_loc)', slide)
+        # A heavy thrown spear staggers the target one tile with throw_at(range 1).
+        self.assertIn('riding || (throwing && range > 1))', slide)
+
     def test_old_slide_stalls_between_steps(self):
         steps = frame_steps(drawn_track(2.3, 30, carry=False))
         self.assertGreater(sum(1 for s in steps if s < 0.05), 5)

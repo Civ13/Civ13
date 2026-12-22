@@ -724,6 +724,7 @@
 			var/span = turn_swing_span(was_at)
 			if (craft)
 				craft.course_swing_until = world.time + turn_swing_time(span) + 1 // naval/hull_course.dm
+			hull_shape_turn(turn_swing_time(span) + 1) // ships/hull_shape.dm
 			for (var/atom/movable/M in turn_swing_all(was_at, swing_dirs, angle, span))
 				var/turf/S = was_at[M]
 				if (!QDELETED(M) && isturf(M.loc) && S && M.z == S.z)
@@ -773,7 +774,7 @@
 		if (angle)
 			craft.on_turn(angle)
 	if (angle)
-		hull_shape_refresh()
+		hull_shape_refresh() // at once, or when the swing ends
 	return TRUE
 
 // Adds each thing of riders that a turn carried from S to D to was_at (S is

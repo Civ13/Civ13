@@ -4,8 +4,9 @@ Station Crew's first antagonist, built on the antagonist framework
 (`code/modules/antagonists`, see `docs/framework/antagonists.md` if present).
 
 - `/datum/antagonist/traitor`: on gain makes an uplink, forges objectives
-  (two of assassinate or `/datum/objective/steal/station`, then survive) and
-  writes the uplink code and this round's code phrases into the notes.
+  (two from `station_pool_objective()`, the pool the wizard also draws from,
+  then escape) and writes the uplink code and this round's code phrases into the
+  notes.
 - Picking: `traitor_count_for(crew)` (one per six, none below four),
   `traitor_candidate(mind)` (crew, alive, not security, not the Captain),
   `traitor_pick(count)`. A round mode calls these; admins can also add the

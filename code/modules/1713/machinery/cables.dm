@@ -508,10 +508,42 @@ var/global/cable_identity_sequence = 0
 				return TRUE
 	return FALSE
 
+// Every source renews its output each second, and a big grid has dozens. While
+// a settling pass is open, a grid asked to rebuild is only noted, and the end
+// of the pass walks each noted grid once. A pass never outlives its tick.
+var/global/list/grid_settle_waiting = null // cables of the grids to walk, while a pass is open
+var/global/list/grid_settle_networks = null // what reserve_battery_charge found on each grid this pass
+var/global/grid_settle_tick = null
+
+/// Opens a settling pass: grids are walked once each when it ends.
+/proc/grid_settle_begin()
+	grid_settle_waiting = list()
+	grid_settle_networks = list()
+	grid_settle_tick = world.time
+
+/// Closes the settling pass and walks every grid that asked for it, once.
+/proc/grid_settle_end()
+	var/list/waiting = grid_settle_waiting
+	grid_settle_waiting = null
+	grid_settle_networks = null
+	var/list/walked = list()
+	for (var/obj/structure/cable/C in waiting)
+		if (C.component_id && C.rebuild_time == world.time && walked["[C.component_id]"])
+			continue
+		C.rebuild_supply()
+		walked["[C.component_id]"] = TRUE
+
+/// Returns TRUE while a settling pass opened this tick is still open.
+/proc/grid_settling()
+	return grid_settle_waiting && grid_settle_tick == world.time
+
 // Capacity is instantaneous engine output, not accumulated energy. Visit each
 // cable and engine once, including when a network contains loops or branches.
-/// Rebuilds the power supply of the grid, optionally for a requesting object. Returns TRUE on success.
-/obj/structure/cable/proc/rebuild_supply(obj/requester, request = 0)
+/// Rebuilds the power supply of the grid, optionally for a requesting object, or waits for the end of a settling pass unless at_once. Returns TRUE on success.
+/obj/structure/cable/proc/rebuild_supply(obj/requester, request = 0, at_once = FALSE)
+	if (!requester && !at_once && grid_settling())
+		grid_settle_waiting[src] = TRUE
+		return powerflow
 	if (requester && (request <= 0 || requester.powersource != src || !(requester in connections) || !requester.cable_reach(src)))
 		return FALSE
 	if (requester)

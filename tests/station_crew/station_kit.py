@@ -125,7 +125,7 @@ P = {
     "ext": S + "closet/cabinet/extinguisher_cabinet", "aid": S + "closet/cabinet/first_aid",
     "defib": S + "closet/cabinet/defibrillator", "notice": S + "noticeboard", "wclock": S + "sign/clock",
     "speaker": _n(S + "radio/receiver/loudspeaker", "intercom"), "vent": S + "hvac_vent",
-    "thermo": _n(S + "room_thermostat", "air alarm"), "mapdisp": S + "station_prop/map_display",
+    "airalarm": S + "air_alarm", "mapdisp": S + "station_prop/map_display",
     "info": _n(S + "props/computerprops/info_panel", "status display"), "liquor": S + "closet/cabinet/ceiling/liquer",
     "wallcab": S + "closet/cabinet/ceiling", "mirror": S + "mirror",
     "s_sec": S + "sign/securearea", "s_armory": S + "sign/armory", "s_med": S + "sign/redcross", "s_green": S + "sign/greencross",
@@ -326,7 +326,7 @@ WALKABLE = {
     "chair", "bchair", "rchair", "ochair", "lchair", "exec", "comfy", "wchair", "booth_l", "booth_r", "bench", "sofa",
     "sofa_l", "sofa_r", "fsofa", "fsofa_l", "fsofa_r", "csofa", "csofa_c", "cmd", "wheelchair", "barber", "pew_l", "pew_r", "bed", "bunk",
     "lbunk", "padded", "psych", "roller", "fieldbed", "rug", "rug2", "pelt", "mat", "light", "bulb", "redbulb", "ext",
-    "aid", "defib", "notice", "wclock", "speaker", "vent", "thermo", "mapdisp", "info", "liquor", "wallcab", "mirror",
+    "aid", "defib", "notice", "wclock", "speaker", "vent", "airalarm", "mapdisp", "info", "liquor", "wallcab", "mirror",
     "curtain", "curtain_s", "curtain_m", "curtain_b", "conveyor", "truss", "dock", "lift", "liftcall", "stair_up",
     "stair_down", "ladder_up", "ladder_down", "dp", "dp_blue", "dp_red", "dp_yellow", "dp_green", "dp_man", "dp_bman",
     "dp_meter", "cable", "cable_v", "hvcable", "warn", "warnc", "warnfull", "danger", "hatch", "hatchw", "outline",
@@ -351,7 +351,7 @@ DOORS = {"+": None, "G": "gdoor", "K": "sdoor", "B": "bdoor", "H": "hdoor", "F":
 BASE = {
     "p": "plant", "P": "bigplant", "l": "locker", "c": "crate", "r": "rack", "s": "shelf", "f": "filing",
     "k": "bookcase", "w": "wcooler", "i": "bin", "n": "nightstand", "e": "bench", "j": "bigcrate",
-    "L": "@,light", "E": "@,ext", "N": "@,notice", "V": "@,vent", "A": "@,thermo", "I": "@,speaker",
+    "L": "@,light", "E": "@,ext", "N": "@,notice", "V": "@,vent", "A": "@,airalarm", "I": "@,speaker",
     "!": "hatch", ",": "grid:2,grid:4", "*": "outline", "\"": "loading", "`": "tech", "'": "dirt",
     "_": "_",
 }
@@ -763,7 +763,7 @@ class Level:
             d = facing(x, y)
             objs = self.objs[x, y]
             if objs and d:
-                self.objs[x, y] = [(key, d if (key in ("light", "bulb", "redbulb") and dd is None) else dd) for key, dd in objs]
+                self.objs[x, y] = [(key, d if (key in ("light", "bulb", "redbulb", "airalarm") and dd is None) else dd) for key, dd in objs]
                 if any(key in ("light", "bulb", "redbulb") for key, _ in objs):
                     lights.append((x, y))
         gap = 5 if self.deck else 6
@@ -776,27 +776,37 @@ class Level:
             self.objs[x, y] = [("light" if self.deck else "bulb", d)]
             lights.append((x, y))
         # 7b. every room gets an air alarm, an extinguisher cabinet and an intercom on spare wall; halls a run of them
-        by_area = {}
+        by_area, shielded = {}, {}
         for (x, y), k in sorted(self.kind.items()):
-            if k != "wall" or self.objs[x, y] or self.turf.get((x, y)) == SHIELD:
+            if k != "wall" or self.objs[x, y]:
                 continue
             d = facing(x, y)
             if d is None:
                 continue
             dx, dy = {2: (0, -1), 1: (0, 1), 4: (1, 0), 8: (-1, 0)}[d]
-            by_area.setdefault(self.area[x + dx, y + dy], []).append((x, y))
+            walls = shielded if self.turf.get((x, y)) == SHIELD else by_area
+            walls.setdefault(self.area[x + dx, y + dy], []).append((x, y))
         hall_areas = {f"{self.short} - {h[0]}" for h in self.halls}
-        hall_run = ["ext", "notice", "speaker", "thermo", "aid", "speaker"] if self.deck else ["ext", "thermo", "speaker"]
+        hall_run = ["ext", "notice", "speaker", "airalarm", "aid", "speaker"] if self.deck else ["ext", "airalarm", "speaker"]
         for area, spots in sorted(by_area.items()):
             if area.endswith(" shaft"):
                 continue
             if area in hall_areas:
-                for i, c in enumerate(spots[2::7 if self.deck else 11]):
-                    self.objs[c] = [(hall_run[i % len(hall_run)], None)]
+                run = spots[2::7 if self.deck else 11]
+                for i, c in enumerate(run):
+                    # A hall too short for the whole run ends it with its air alarm.
+                    key = "airalarm" if i == len(run) - 1 < hall_run.index("airalarm") else hall_run[i % len(hall_run)]
+                    self.objs[c] = [(key, facing(*c) if key == "airalarm" else None)]
                 continue
-            want = ["thermo"] + (["ext"] if len(spots) >= 6 else []) + (["speaker"] if len(spots) >= 10 and self.deck else [])
+            want = ["airalarm"] + (["ext"] if len(spots) >= 6 else []) + (["speaker"] if len(spots) >= 10 and self.deck else [])
             for i, key in enumerate(want):
-                self.objs[spots[(i * len(spots)) // len(want) + len(spots) // (2 * len(want))]] = [(key, None)]
+                c = spots[(i * len(spots)) // len(want) + len(spots) // (2 * len(want))]
+                self.objs[c] = [(key, facing(*c) if key == "airalarm" else None)]
+        # A room with nothing but shield walls around it gets the alarm alone.
+        for area, spots in shielded.items():
+            if area not in by_area and not area.endswith(" shaft"):
+                c = spots[len(spots) // 2]
+                self.objs[c] = [("airalarm", facing(*c))]
         # 8. nothing dense stands in a doorway
         for (x, y), k in self.kind.items():
             if k != "door":

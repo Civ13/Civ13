@@ -1,10 +1,11 @@
-"""Cycling airlocks and emergency pressure shutters in a running world.
+"""Cycling airlocks, emergency pressure shutters and air alarms in a running world.
 
 Compiles the production game types with normal startup disabled and runs
 tests/airlocks/probe.dm on a 12x8 vacuum world: an airlock chamber that is its
 own room, cycling out and back in with the doors never open together and the
-station keeping its air, and a fire door that shuts when a breach drops the
-pressure. Prints the evidence directory.
+station keeping its air, a fire door that shuts when a breach drops the
+pressure, and the air alarms on the walls around them. Prints the evidence
+directory.
 """
 import argparse
 import importlib.util
@@ -18,12 +19,22 @@ import tempfile
 import uuid
 
 LOCKS = 'code/modules/compartments/airlocks.dm'
+ALARMS = 'code/modules/compartments/air_alarms.dm'
+ROOMS = 'code/modules/compartments/compartments.dm'
 # Each control removes one part and must fail its own assertion.
 CONTROLS = {
     'no-pump': (LOCKS, '\t\t\tA.oxygen = 0\n\t\t\tA.co2 = 0\n\t\t\tA.inert = 0\n', '\t\t\tA.co2 = 0\n',
                 'FAIL: cycling out pumps the chamber into the tank'),
-    'no-shutters': (LOCKS, '\t\t\tif (D.state && !D.isSwitchingStates && D.is_fire_door())\n', '\t\t\tif (D.state && !D.isSwitchingStates && !D)\n',
+    'no-shutters': (LOCKS, 'D.state && !D.isSwitchingStates && D.is_fire_door())\n', 'D.state && !D.isSwitchingStates && !D)\n',
                     'FAIL: the pressure drop shuts the fire door'),
+    'silent-alarms': (LOCKS, '\tR.alarm_check() // air_alarms.dm\n', '',
+                      'FAIL: the pressure drop sets off the alarms in the room'),
+    'airlock-alarms': (LOCKS, '\t\t\tR.alarm_ready = FALSE // emptied on purpose (air_alarms.dm)\n', '',
+                       'FAIL: cycling the airlock sets off no alarm'),
+    'told-again': (ALARMS, '\t\tif (world.time < A.quiet_until)\n', '\t\tif (FALSE)\n',
+                   'FAIL: Engineering is told once'),
+    'never-quiet': (ROOMS, '\tif (alarmed && air_good())\n', '\tif (FALSE)\n',
+                    'FAIL: a patched room with good air goes quiet'),
 }
 
 

@@ -329,6 +329,17 @@
 	if (world.time < user.next_load)
 		return
 
+	// A gun that takes loose rounds is fed from an ammo box one round at a time.
+	var/obj/item/ammo_magazine/box = null
+	if (istype(A, /obj/item/ammo_magazine))
+		var/obj/item/ammo_magazine/held = A
+		if (held.is_box && (load_method & SINGLE_CASING) && caliber == held.caliber && !takes_magazine(held))
+			box = held
+			if (!box.stored_ammo.len)
+				to_chat(user, SPAN_WARNING("\The [box] is empty."))
+				return
+			A = box.stored_ammo[box.stored_ammo.len]
+
 	// Refuse a round that can never fit before the reload wait, not after it.
 	if (istype(A, /obj/item/ammo_casing) && !ammo_casing_fits(A, user))
 		return
@@ -342,15 +353,7 @@
 		var/mob/living/human/H = user
 		H.limb_work_gun("magazine", src)
 
-	// special scenario: A is an ammo box, src is a PTRD or something
-	// turn A from the ammo magazine to the first bullet in the ammo magazine
-	if (istype(A, /obj/item/ammo_magazine) && (A.vars.Find("is_box") == TRUE && A:is_box && A:ammo_type == ammo_type))
-		var/obj/item/ammo_magazine/AM = A
-		if (AM.stored_ammo.len)
-			A = AM.stored_ammo[1]
-			return load_ammo(A, user)
-
-	else if (istype(A, /obj/item/ammo_magazine))
+	if (istype(A, /obj/item/ammo_magazine))
 		var/obj/item/ammo_magazine/AM = A
 
 		if (!takes_magazine(AM))
@@ -423,7 +426,13 @@
 		if (!ammo_casing_fits(C, user))
 			return
 
-		user.remove_from_mob(C)
+		if (box)
+			if (!(C in box.stored_ammo)) // taken out during the wait
+				return
+			box.stored_ammo -= C
+			box.update_icon()
+		else
+			user.remove_from_mob(C)
 		C.loc = src
 		loaded.Insert(1, C) //add to the head of the list
 		on_internal_casings_loaded()

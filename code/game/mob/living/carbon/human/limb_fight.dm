@@ -99,6 +99,11 @@
 			if (act == "slash both")
 				for (var/list/P in list(back, cut, past, back_f, cut_f, past_f))
 					limb_both_hands(P, P == back_f || P == cut_f || P == past_f)
+				// Drawn back over the shoulder, the other hand across the chest.
+				back_f["r_arm"] = 60
+				back_f["r_elbow"] = 96
+				back_f["l_arm"] = 30
+				back_f["l_elbow"] = -146
 			else
 				back["l_arm"] = 24
 				cut["l_arm"] = -30
@@ -130,7 +135,13 @@
 			// Behind the back the weapon goes up the screen, not down it.
 			var/list/up_n = up_f.Copy()
 			up_n["r_angle"] = 24
-			return list(list(1, "out", up, up_f, up_n), list(1, "in", down, down_f), list(1.5, "line", down, down_f))
+			var/list/down_n = down_f.Copy()
+			down_n["r_arm"] = 112
+			down_n["r_elbow"] = -34
+			if (act == "chop both")
+				down_n["l_arm"] = 112
+				down_n["l_elbow"] = -34
+			return list(list(1, "out", up, up_f, up_n), list(1, "in", down, down_f, down_n), list(1.5, "line", down, down_f, down_n))
 		if ("thrust", "thrust both", "stab", "bayonet")
 			var/list/drawn = limb_point(dance_pose(ra = -34, re = 104, la = 40, le = 40, rl = 14, rk = -18, ll = -18, lk = -10, lean = -4), 2)
 			var/list/drawn_f = limb_point(dance_pose(ra = 34, re = -34, la = 24, le = -40, rl = 10, rk = -14, ll = 10, lk = -14, lean = -3), 8)
@@ -166,26 +177,38 @@
 			return list(list(0.5, "out", guard, guard_f), list(1, "out", hit, hit_f, hit_n), list(0.5, "line", hit, hit_f, hit_n), list(1.5, "ease", guard, guard_f))
 		if ("kick", "stomp")
 			var/list/cocked = dance_pose(ra = 40, re = 70, la = -20, le = 50, rl = 74, rk = -88, ll = -4, lk = -8, lean = -8, head = 6)
-			var/list/cocked_f = dance_pose(ra = 34, re = -60, la = 40, le = -40, rl = 34, rk = -64, hip = 1.5, lean = 5)
+			// From the front the knee comes up at the viewer, then the boot does.
+			var/list/cocked_f = dance_pose(ra = 34, re = -60, la = 40, le = -40, rl = 4, hip = 1, lean = 3)
 			var/list/out = dance_pose(ra = -26, re = 50, la = 52, le = 40, rl = 92, rk = -4, ll = -10, lk = -8, lean = -18, head = 14)
-			var/list/out_f = dance_pose(ra = 48, re = -40, la = 52, le = -30, rl = 22, rk = -10, hip = 2, lean = 8, nod = -1)
+			var/list/out_f = dance_pose(ra = 48, re = -40, la = 52, le = -30, rl = 6, hip = 1.5, lean = 5, nod = -1)
 			if (act == "stomp")
 				out = dance_pose(ra = 20, re = 50, la = -20, le = 50, rl = 34, rk = -28, ll = -4, lk = -14, lean = 8, nod = 1)
 				out_f = dance_pose(ra = 44, re = -40, la = 44, le = -40, rl = 10, rk = -6, ll = 8, lk = -14, lean = 3, nod = 2)
 			else
-				out_f["r_short"] = -2
-			for (var/list/P in list(cocked, cocked_f, out, out_f))
+				out_f["r_lift"] = 8
+				out_f["r_short"] = -3
+			cocked_f["r_lift"] = 4
+			// Seen from behind it goes away and gets smaller.
+			var/list/out_n = out_f.Copy()
+			if (act == "kick")
+				out_n["r_lift"] = 1.5
+				out_n["r_short"] = 4
+			for (var/list/P in list(cocked, cocked_f, out, out_f, out_n))
 				P["steady"] = 1
-			return list(list(1, "out", cocked, cocked_f), list(1, "in", out, out_f), list(1.5, "line", out, out_f), list(1.5, "ease", cocked, cocked_f))
+			return list(list(1, "out", cocked, cocked_f), list(1, "in", out, out_f, out_n), list(1.5, "line", out, out_f, out_n), list(1.5, "ease", cocked, cocked_f))
 		if ("shove", "reach", "touch")
 			var/list/back = dance_pose(ra = 24, re = 100, la = 30, le = 96, rl = 10, rk = -14, ll = -12, lk = -8, lean = -5)
 			var/list/back_f = dance_pose(ra = 34, re = -110, la = 34, le = -110, nod = 0.5)
 			var/list/out = dance_pose(ra = 90, re = 4, la = 84, le = 6, rl = 28, rk = -28, ll = -22, lk = -6, lean = 12, head = -4)
-			var/list/out_f = dance_pose(ra = 18, re = -10, la = 18, le = -10, rl = 14, rk = -24, ll = 10, lk = -18, nod = 1.5)
+			// Arms held out at the viewer are short, with the hands before the chest.
+			var/list/out_f = dance_pose(ra = 44, re = -70, la = 44, le = -70, rl = 14, rk = -24, ll = 10, lk = -18, nod = 1.5)
+			out_f["r_ashort"] = 4
+			out_f["l_ashort"] = 4
 			var/list/out_n = dance_pose(ra = 156, re = -6, la = 156, le = -6, rl = 14, rk = -24, ll = 10, lk = -18, nod = -0.5)
 			if (act == "touch")
 				out = dance_pose(ra = 78, re = 8, lean = 5)
-				out_f = dance_pose(ra = 20, re = -16, nod = 0.5)
+				out_f = dance_pose(ra = 44, re = -70, nod = 0.5)
+				out_f["r_ashort"] = 4
 				out_n = dance_pose(ra = 140, re = -10, nod = -0.5)
 				back = dance_pose(ra = 30, re = 50)
 				back_f = dance_pose(ra = 24, re = -60)
@@ -193,7 +216,7 @@
 				out["r_elbow"] = 34
 				out["l_elbow"] = 40
 			else
-				for (var/list/P in list(out, out_f, out_n))
+				for (var/list/P in list(out, out_n))
 					P["r_ashort"] = -3
 					P["l_ashort"] = -3
 			return list(list(1, "out", back, back_f), list(1, "in", out, out_f, out_n), list(2, "line", out, out_f, out_n))
@@ -245,7 +268,9 @@
 		if ("grip")
 			// Holding on to someone.
 			var/list/P = dance_pose(ra = 80, re = 16, la = 74, le = 20, rl = 14, rk = -16, ll = -14, lk = -8, lean = 6)
-			var/list/P_f = dance_pose(ra = 24, re = -30, la = 24, le = -30, rl = 8, rk = -12, ll = 8, lk = -12, nod = 1)
+			var/list/P_f = dance_pose(ra = 40, re = -84, la = 40, le = -84, rl = 8, rk = -12, ll = 8, lk = -12, nod = 1)
+			P_f["r_ashort"] = 3
+			P_f["l_ashort"] = 3
 			var/list/P_n = dance_pose(ra = 146, re = -14, la = 146, le = -14, rl = 8, rk = -12, ll = 8, lk = -12)
 			return list(list(2, "out", P, P_f, P_n))
 		if ("shoulder")
@@ -255,7 +280,9 @@
 			return list(list(3, "out", P, P_f))
 		if ("choke")
 			var/list/P = dance_pose(ra = 98, re = 14, la = 92, le = 18, rl = 18, rk = -20, ll = -18, lk = -8, lean = 8, head = -4)
-			var/list/P_f = dance_pose(ra = 34, re = -46, la = 34, le = -46, rl = 10, rk = -16, ll = 10, lk = -16, nod = 1)
+			var/list/P_f = dance_pose(ra = 64, re = -140, la = 64, le = -140, rl = 10, rk = -16, ll = 10, lk = -16, nod = 1)
+			P_f["r_ashort"] = 2
+			P_f["l_ashort"] = 2
 			var/list/P_n = dance_pose(ra = 158, re = -10, la = 158, le = -10, rl = 10, rk = -16, ll = 10, lk = -16)
 			return list(list(2, "out", P, P_f, P_n))
 	return null
@@ -267,13 +294,16 @@
 		P["l_elbow"] = P["r_elbow"] + 18
 		return
 	// From the front the hands meet over the middle.
-	var/high = P["r_arm"] > 90
-	P["l_arm"] = high ? P["r_arm"] - 6 : max(24, P["r_arm"])
-	P["l_elbow"] = high ? 10 : -84
-	if (high)
-		P["r_elbow"] = 10
-	else
-		P["r_elbow"] = min(P["r_elbow"], -56)
+	if (P["r_arm"] > 90)
+		// Over the head.
+		P["r_arm"] = 156
+		P["l_arm"] = 156
+		P["r_elbow"] = 72
+		P["l_elbow"] = 72
+		return
+	P["l_arm"] = max(24, P["r_arm"])
+	P["l_elbow"] = -84
+	P["r_elbow"] = min(P["r_elbow"], -56)
 
 // GUNS
 
@@ -309,15 +339,16 @@
 /// Returns the moves of holding, firing or working a gun.
 /proc/limb_gun_moves(act)
 	var/list/level = limb_point(dance_pose(ra = 46, re = 66, la = 84, le = 6, rl = 12, rk = -10, ll = -12, lk = -4, lean = 3, head = 4, nod = 0.5), 0)
-	var/list/level_f = limb_point(dance_pose(ra = -14, re = -74, la = -18, le = -52, rl = 7, rk = -8, ll = 7, lk = -8, head = 3, nod = 1), 0)
-	var/list/level_n = limb_point(dance_pose(ra = 40, re = -60, la = -10, le = -60, rl = 7, rk = -8, ll = 7, lk = -8, head = 3), 0)
+	// At the viewer: the butt in the shoulder and the barrel nearly end on.
+	var/list/level_f = limb_point(dance_pose(ra = 45, re = -145, la = 10, le = -85, rl = 7, rk = -8, ll = 7, lk = -8, head = -5, nod = 1), -8)
+	var/list/level_n = limb_point(dance_pose(ra = 52, re = -118, la = 14, le = -90, rl = 7, rk = -8, ll = 7, lk = -8, head = -4), 0)
 	switch (act)
 		if ("level")
 			return list(list(2, "out", level, level_f, level_n))
 		if ("level shot")
 			var/list/kick = limb_point(dance_pose(ra = 34, re = 84, la = 78, le = 20, rl = 12, rk = -10, ll = -14, lk = -4, lean = -4, head = -3), 9)
-			var/list/kick_f = limb_point(dance_pose(ra = -6, re = -96, la = -14, le = -72, rl = 7, rk = -8, ll = 7, lk = -8, lean = -3, nod = -0.5), 8)
-			var/list/kick_n = limb_point(dance_pose(ra = 46, re = -84, la = -10, le = -60, rl = 7, rk = -8, ll = 7, lk = -8, nod = -1), 9)
+			var/list/kick_f = limb_point(dance_pose(ra = 52, re = -164, la = 14, le = -98, rl = 7, rk = -8, ll = 7, lk = -8, lean = -3, head = -5, nod = -0.5), 4)
+			var/list/kick_n = limb_point(dance_pose(ra = 58, re = -138, la = 18, le = -100, rl = 7, rk = -8, ll = 7, lk = -8, nod = -1), 5)
 			return list(list(0.6, "line", kick, kick_f, kick_n), list(1.6, "ease", level, level_f, level_n))
 		if ("tube", "tube shot")
 			// Over the shoulder, both hands under it.
@@ -329,18 +360,19 @@
 			return list(list(1, "line", kick, P_f), list(3, "ease", P, P_f))
 		if ("pistol", "pistol both")
 			var/list/P = limb_point(dance_pose(ra = 88, re = 2, la = 6, rl = 8, ll = -10, lean = 1), 0)
-			var/list/P_f = limb_point(dance_pose(ra = 4, re = -24, la = 6, rl = 5, ll = 5, nod = 0.5), 0)
+			var/list/P_f = limb_point(dance_pose(ra = 40, re = -62, la = 6, rl = 5, ll = 5, nod = 0.5), 0)
 			var/list/P_n = limb_point(dance_pose(ra = 156, re = -10, la = 6, rl = 5, ll = 5), 0)
 			P["r_ashort"] = -2
-			P_n["r_ashort"] = -1
+			P_f["r_ashort"] = 4
+			P_n["r_ashort"] = 3
 			if (act == "pistol both")
 				P["l_ashort"] = -1
 				P["l_arm"] = 80
 				P["l_elbow"] = 10
-				P_f["r_arm"] = -18
-				P_f["r_elbow"] = -50
-				P_f["l_arm"] = -18
-				P_f["l_elbow"] = -50
+				P_f["r_arm"] = 24
+				P_f["r_elbow"] = -118
+				P_f["l_arm"] = 24
+				P_f["l_elbow"] = -112
 				P_n["l_arm"] = -10
 				P_n["l_elbow"] = -60
 			return list(list(1.5, "out", P, P_f, P_n))
@@ -362,25 +394,33 @@
 			return list(list(0.6, "line", kicked[1], kicked[2], kicked[3]), list(1.6, "ease", last[3], last[4], last[5]))
 		if ("bow drawn")
 			var/list/P = dance_pose(ra = 90, re = 0, la = 66, le = 112, rl = 14, ll = -16, lean = -2, head = 2)
-			var/list/P_f = dance_pose(ra = 88, re = 2, la = 84, le = -160, rl = 8, ll = 8, head = 4)
+			// From the front the bow is upright before the chest, edge on, and the string hand at the cheek.
+			var/list/P_f = dance_pose(ra = 12, re = -34, la = 95, le = -205, rl = 8, ll = 8, head = -3)
+			P_f["r_ashort"] = 3.5
 			P["r_aim"] = 1
 			P["r_angle"] = 90
 			P_f["r_aim"] = 1
 			P_f["r_angle"] = 180
 			P["r_ashort"] = -3
 			var/list/P_n = P_f.Copy()
+			P_n["r_arm"] = 124
+			P_n["r_elbow"] = -20
 			P_n["r_angle"] = 0
 			return list(list(3, "out", P, P_f, P_n))
 		if ("bow drawn shot")
 			// The string hand flies back past the ear and opens.
 			var/list/P = limb_point(dance_pose(ra = 88, re = 2, la = 10, le = 150, rl = 14, ll = -16, lean = -5, head = 2), 84)
-			var/list/P_f = limb_point(dance_pose(ra = 88, re = 2, la = 96, le = -110, rl = 8, ll = 8, head = 4), 176)
+			var/list/P_f = limb_point(dance_pose(ra = 12, re = -34, la = 100, le = -120, rl = 8, ll = 8, head = -3), 176)
 			var/list/down = limb_point(dance_pose(ra = 72, re = 8, la = 6, le = 30, rl = 10, ll = -10), 84)
-			var/list/down_f = limb_point(dance_pose(ra = 62, re = 2, la = 20, le = -30, rl = 6, ll = 6), 170)
+			var/list/down_f = limb_point(dance_pose(ra = 16, re = -20, la = 20, le = -30, rl = 6, ll = 6), 170)
 			P["r_ashort"] = -3
+			P_f["r_ashort"] = 3.5
 			var/list/P_n = P_f.Copy()
+			P_n["r_arm"] = 124
+			P_n["r_elbow"] = -20
 			P_n["r_angle"] = 4
 			var/list/down_n = down_f.Copy()
+			down_n["r_arm"] = 60
 			down_n["r_angle"] = 10
 			return list(list(0.6, "line", P, P_f, P_n), list(4, "line", P, P_f, P_n), list(3, "ease", down, down_f, down_n))
 		if ("sling", "sling shot")
@@ -402,8 +442,9 @@
 			return list(list(0.6, "line", P, P_f, P_n), list(1, "line", round, round_f, round_n), list(1, "in", loose, loose_f), list(3, "line", loose, loose_f))
 		if ("bolt", "pump", "cock", "lever")
 			// The other hand leaves the fore-end for the bolt and comes back; a pump slides along under the barrel.
+			// From the front the muzzle is across the body, over the other hand.
 			var/list/low = limb_point(dance_pose(ra = 24, re = 76, la = 62, le = 24, head = 6, nod = 1), 14)
-			var/list/low_f = limb_point(dance_pose(ra = 4, re = -80, la = -6, le = -70, nod = 2), 50)
+			var/list/low_f = limb_point(dance_pose(ra = 4, re = -80, la = -6, le = -70, nod = 2), -50)
 			var/list/back = low.Copy()
 			var/list/back_f = low_f.Copy()
 			back["l_arm"] = 24
@@ -411,16 +452,16 @@
 			back["r_angle"] = act == "pump" ? 20 : 24
 			back_f["l_arm"] = act == "pump" ? 6 : 20
 			back_f["l_elbow"] = act == "pump" ? -96 : -118
-			back_f["r_angle"] = 58
+			back_f["r_angle"] = -58
 			return list(list(1.5, "out", low, low_f), list(1.2, "in", back, back_f), list(0.6, "line", back, back_f), list(1.2, "in", low, low_f), list(1, "line", low, low_f))
 		if ("magazine", "round")
 			// Down to the belt, up under the gun, and a push home.
 			var/list/tilt = limb_point(dance_pose(ra = 30, re = 78, la = 2, le = 24, rl = 5, head = 8, nod = 1.5), 34)
-			var/list/tilt_f = limb_point(dance_pose(ra = 8, re = -84, la = 14, le = -20, nod = 2), 60)
+			var/list/tilt_f = limb_point(dance_pose(ra = 8, re = -84, la = 14, le = -20, nod = 2), -60)
 			var/list/up = limb_point(dance_pose(ra = 30, re = 78, la = 30, le = 66, head = 8, nod = 1.5), 34)
-			var/list/up_f = limb_point(dance_pose(ra = 8, re = -84, la = -4, le = -86, nod = 2), 60)
+			var/list/up_f = limb_point(dance_pose(ra = 8, re = -84, la = -4, le = -86, nod = 2), -60)
 			var/list/push = limb_point(dance_pose(ra = 34, re = 80, la = 40, le = 74, head = 8, nod = 1), 30)
-			var/list/push_f = limb_point(dance_pose(ra = 8, re = -90, la = -2, le = -106, nod = 1.5), 56)
+			var/list/push_f = limb_point(dance_pose(ra = 8, re = -90, la = -2, le = -106, nod = 1.5), -56)
 			return list(list(2, "ease", tilt, tilt_f), list(1, "line", tilt, tilt_f), list(2, "ease", up, up_f), list(0.8, "in", push, push_f), list(1.5, "line", push, push_f))
 		if ("grenade")
 			// The other hand pulls the pin and flicks away.

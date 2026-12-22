@@ -121,6 +121,20 @@
 	// The see-through picture of this piece that the room below sees.
 	var/tmp/obj/effect/loft_ghost/ghost = null // owned
 
+/// Returns TRUE when the room below sees a figure of each person up here.
+/obj/structure/loft/proc/walkers_seen_below()
+	return shows_walkers && !decks_hidden_from_below()
+
+// A loft roofs part of a room, so the room sees it faintly. A station's deck
+// roofs the whole deck below: the picture would only dim everything there.
+/// Returns TRUE when this map's upper decks are whole ceilings that show nothing to the deck below.
+/proc/decks_hidden_from_below()
+	return istype(map) && map.decks_hidden_from_below()
+
+/// Returns TRUE when this map's upper decks show nothing to the deck below. Station maps answer TRUE.
+/obj/map_metadata/proc/decks_hidden_from_below()
+	return FALSE
+
 /obj/structure/loft/persistence_runtime_var(key)
 	return key == "ghost" || ..()
 
@@ -217,7 +231,7 @@ var/global/loft_wall_epoch = 0
 // Call again after changing how the piece looks (icon, facing, overlays).
 /// Makes or redraws the see-through picture of this piece for the room below.
 /obj/structure/loft/proc/loft_ghost_show()
-	if (QDELETED(src) || !isturf(loc))
+	if (QDELETED(src) || !isturf(loc) || decks_hidden_from_below())
 		return
 	// Under the ground (a wall built in a cellar, a gallery wall in the rock):
 	// the room never sees it, the earth is in the way.
@@ -791,11 +805,14 @@ var/global/list/loft_treads = null
 // on a second deck, the deck under it. An image on a person goes where they
 // go; new ones are picked up after each step and each Life tick.
 /mob/living/human/var/tmp/list/loft_under_blanks = null
+/mob/living/human/var/tmp/loft_under_seen = 0 // the storey those were last sent for
 // Where and on which storey the under blanks were last worked out.
 /mob/living/human/var/tmp/loft_under_key = null
 /mob/living/human/var/tmp/loft_under_keyed_at = 0
 // Standing still, new things on the other storeys are picked up this often.
 #define LOFT_UNDER_SIGHT_REFRESH 15
+/// Tenths of a second before a new storey's hidden things are sent once more.
+#define LOFT_UNDER_RESEND 3
 
 // Storey levels. The living see up to 25 and observers up to 60, so every
 // storey is drawn from 30 up, never at 60 (observers' own level) and never past
@@ -839,6 +856,20 @@ var/global/list/loft_treads = null
 	if ((level - 37) % 2 == 0)
 		return 6 + (level - 37) / 2
 	return -(3 + (level - 38) / 2)
+
+/// Sends this human's client anew what it hides of the other storeys.
+/mob/living/human/proc/loft_under_sight_resend()
+	if (!client || !loft_under_blanks)
+		return
+	var/list/gone = list()
+	var/list/fresh = list()
+	for (var/atom/A as anything in loft_under_blanks)
+		gone += loft_under_blanks[A]
+		var/image/blank = loft_sight_blank(A)
+		loft_under_blanks[A] = blank
+		fresh += blank
+	client.images -= gone
+	client.images += fresh
 
 /// Hides from this human what they should not see from their storey: the other storeys, and the ground under their floor or over their cellar (storey_sight_filter.dm).
 /mob/living/human/proc/loft_under_sight_update()
@@ -889,12 +920,17 @@ var/global/list/loft_treads = null
 	loft_under_keyed_at = world.time
 	var/list/hidden = storey_view_hidden(src, here, storey, earth_bound, reach, see_invisible)
 	loft_under_blanks = storey_sight_blanks_apply(client, loft_under_blanks, hidden)
+	// The client sees a new storey a tick after it is told to hide things there, and forgets what it was told of things it didn't see yet.
+	if (loft_under_seen != storey)
+		loft_under_seen = storey
+		addtimer(CALLBACK(src, PROC_REF(loft_under_sight_resend)), LOFT_UNDER_RESEND)
 	// A ladder on the one tile, under their own floor (storey_sight_filter.dm).
 	storey_ladder_images = storey_ladder_images_apply(client, storey_ladder_images, storey_view_far_ladders(here, storey, reach))
 
 /// Shows the loft storey to this human again.
 /mob/living/human/proc/loft_under_sight_clear()
 	loft_under_key = null
+	loft_under_seen = 0
 	storey_ladder_images_clear()
 	if (!loft_under_blanks)
 		return
@@ -1347,7 +1383,7 @@ var/global/list/loft_treads = null
 	L.storey_stepped(src)
 
 /mob/living/human/persistence_runtime_var(key)
-	return key == "loft_floor" || key == "loft_old_layer" || key == "loft_kept_together" || key == "loft_moved_at" || key == "loft_warned_at" || key == "loft_stairs_watch" || key == "loft_tread" || key == "loft_label" || key == "loft_wall_blanks" || key == "loft_under_blanks" || key == "aim_into_floor" || ..()
+	return key == "loft_floor" || key == "loft_old_layer" || key == "loft_kept_together" || key == "loft_moved_at" || key == "loft_warned_at" || key == "loft_stairs_watch" || key == "loft_tread" || key == "loft_label" || key == "loft_wall_blanks" || key == "loft_under_blanks" || key == "loft_under_seen" || key == "aim_into_floor" || ..()
 
 // A tile can hold a loft over the room and a crawlspace under it: give the
 // storey to ask about one of them (null: whichever piece comes first).
@@ -1420,6 +1456,9 @@ var/global/list/loft_treads = null
 	// Crawling in an air duct: what is on the duct's storey (hvac_ducts.dm).
 	if (M && istype(M.loc, /obj/structure/hvac_duct))
 		. = hvac_duct_see_level(M.loc) || .
+	// A wizard without a body: what is on the storey they drift along.
+	if (M && istype(M.loc, /obj/structure/wizard_jaunt))
+		. = storey_hide_level(storey_of_own(M)) || .
 	// Aboard a dived submarine: her decks are hidden from the surface, not from her crew (naval/hull_sea_storeys.dm).
 	if (M && M.aloft_in && length(sea_dived_hulls))
 		. = max(., sea_dived_see_level(M))
@@ -1459,6 +1498,10 @@ var/global/list/loft_treads = null
 		if (istype(M.loc, /obj/structure/hvac_duct))
 			var/obj/structure/hvac_duct/duct = M.loc
 			return duct.storey_fitting
+		// A wizard without a body: the storey they drift along (station_wizard/wizard_effects.dm).
+		if (istype(M.loc, /obj/structure/wizard_jaunt))
+			var/obj/structure/wizard_jaunt/jaunt = M.loc
+			return jaunt.storey_fitting
 		return M.loft_floor ? M.loft_floor.storey : 0
 	if (istype(A, /obj/structure/loft))
 		var/obj/structure/loft/P = A
@@ -1657,7 +1700,7 @@ var/global/list/loft_treads = null
 // For the room below, a figure overhead; for this person, a label on screen.
 /// Shows the signs that this human is up on a loft, making them if needed.
 /mob/living/human/proc/loft_cues_show()
-	if (loft_floor && !loft_floor.shows_walkers)
+	if (loft_floor && !loft_floor.walkers_seen_below())
 		if (loft_tread)
 			var/obj/effect/loft_tread/old = loft_tread
 			loft_tread = null
@@ -2121,7 +2164,7 @@ var/global/list/loft_treads = null
 	if (see_invisible < loft_floor.hide_level)
 		update_sight()
 	// A lost figure or a client that came back gets its signs again.
-	var/wants_tread = loft_floor.shows_walkers
+	var/wants_tread = loft_floor.walkers_seen_below()
 	if ((wants_tread ? (!loft_tread || QDELETED(loft_tread)) : !!loft_tread) || !loft_label || (client && !(loft_label in client.screen)))
 		loft_cues_show()
 	// Clothes, facing or posture changed since the last step, or it strayed.
@@ -2379,3 +2422,4 @@ var/global/list/loft_treads = null
 #undef LOFT_CRAWL_SIGHT
 #undef LOFT_WALL_SIGHT_REFRESH
 #undef LOFT_UNDER_SIGHT_REFRESH
+#undef LOFT_UNDER_RESEND
