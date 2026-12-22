@@ -114,6 +114,7 @@ var/god_window_runtime_error = FALSE
 	var/mob/living/human/H = new /mob/living/human(locate(5, 5, 1))
 	H.real_name = "Mira"
 	H.name = "Mira"
+	H.persistence_owner_ckey = "miraplayer"
 	H.divine_patron = "Pale Moon"
 	human_mob_list |= H
 	W.tab = "followers"
@@ -122,6 +123,7 @@ var/god_window_runtime_error = FALSE
 	god_window_check(findtext(json_encode(S), "Mira") && ("favour:\ref[H]" in B) && ("teach:\ref[H]" in B), "a follower is listed with what the god can do")
 	god_window_check(!("answer:\ref[H]" in B), "no Speak button for someone who is away")
 	god_window_check(!findtext(json_encode(S), "no player"), "a God-role player sees no key")
+	god_window_check(!findtext(json_encode(S), "miraplayer"), "nor any account in the buttons")
 	god_window_check(!length(god_window_followers(sun)), "another god's window doesn't list them")
 
 	// Prayers heard.

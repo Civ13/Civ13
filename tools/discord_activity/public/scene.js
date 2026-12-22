@@ -1,0 +1,250 @@
+// What the page knows of the world around the character: the tiles, things and HUD the frames
+// told it, where each thing is drawn at a moment, and what lies under a pointer. No drawing here
+// (paint.js) and no page, so tests can run it.
+import { colorMatrix, composeMatrix, maptextLines, parseScreenLoc, viewSize } from './ingame-render.js';
+
+export const TILES = 15, TILE = 32, VIEW = TILES * TILE;
+const FLOAT_PLANE = -32767, RESET_COLOR = 2, RESET_TRANSFORM = 8, KEEP_TOGETHER = 32;
+const STEP_MS = 60; // how long a thing that moved is seen moving when the world doesn't say
+const LEAVE_MS = 400; // tiles that scrolled out are kept until the view has caught up
+const BLENDS = { 0: 1, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5 }; // 1 overlay, 2 add, 3 subtract, 4 multiply, 5 inset
+const alphaMatrix = alpha => alpha === 255 || alpha == null ? null : [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, alpha / 255, 0, 0, 0, 0];
+/** The affine map `inner` then `outer`, each [a, b, c, d, e, f]: x' = ax + by + c, y' = dx + ey + f. */
+const chain = (i, o) => [o[0] * i[0] + o[1] * i[3], o[0] * i[1] + o[1] * i[4], o[0] * i[2] + o[1] * i[5] + o[2],
+  o[3] * i[0] + o[4] * i[3], o[3] * i[1] + o[4] * i[4], o[3] * i[2] + o[4] * i[5] + o[5]];
+
+/** A place that moves: it goes from where it is seen to where it is told over `ms`. */
+class Place {
+  constructor(x, y) { Object.assign(this, { x, y, fromX: x, fromY: y, start: 0, ms: 0 }); }
+  at(now) {
+    const t = this.ms ? Math.min(1, (now - this.start) / this.ms) : 1;
+    return [this.fromX + (this.x - this.fromX) * t, this.fromY + (this.y - this.fromY) * t];
+  }
+  go(x, y, now, ms) {
+    if (x === this.x && y === this.y) return;
+    const [seenX, seenY] = this.at(now), near = Math.max(Math.abs(x - this.x), Math.abs(y - this.y)) <= TILE * 1.5;
+    Object.assign(this, { fromX: near ? seenX : x, fromY: near ? seenY : y, x, y, start: now, ms: near ? ms : 0 });
+  }
+  moving(now) { return this.ms > 0 && now - this.start < this.ms; }
+}
+
+export class Scene {
+  constructor() { this.clear(); }
+
+  clear() {
+    this.sprites = new Map(); // "icon\nstate" -> sprite
+    this.appearances = [];
+    this.trees = []; // appearance number -> its flat list of pictures
+    this.cells = new Map(); // "x,y" -> the tile's row, with `left` once it scrolled out
+    this.places = new Map(); // thing number -> Place
+    this.hud = [];
+    this.masters = new Map();
+    this.camera = null;
+    this.center = null;
+    this.me = 0;
+    this.draws = null; // sorted, or null when it must be made again
+  }
+
+  /** Takes one frame of the service (server.mjs). Returns the sprites that are new. */
+  apply(frame, now) {
+    if (frame.reset) { const seen = this.camera; this.clear(); this.camera = seen; }
+    for (const sprite of frame.sprites) { sprite.since = now; this.sprites.set(`${sprite.icon}\n${sprite.state}`, sprite); }
+    for (const a of frame.appearances) this.appearances.push(a);
+    const [x1, y1, x2, y2, z] = frame.region, [cx, cy] = frame.center, moved = this.z === z && this.center;
+    const inside = (x, y) => x >= x1 && y >= y1 && x <= x2 && y <= y2;
+    if (this.z !== z) this.cells.clear();
+    this.z = z;
+    this.region = frame.region;
+    this.plane_masters = frame.plane_masters ?? [];
+    if (!frame.delta) this.cells.clear(); // a land that isn't updated yet sends every tile each time
+    for (const key of frame.gone ?? []) {
+      const cell = this.cells.get(key);
+      if (cell && !inside(cell.row[0], cell.row[1])) cell.left ??= now; else this.cells.delete(key);
+    }
+    let glide = 0;
+    for (let row of frame.cells) {
+      if (!frame.flat) row = [...row.slice(0, 4), ...row[4].flatMap(([app, sx, sy]) => [app, sx, sy, 0, 0])];
+      const [x, y] = row;
+      this.cells.set(`${x},${y}`, { row, left: undefined });
+      for (let i = 4; i < row.length; i += 5) {
+        const id = row[i + 3], px = x * TILE + row[i + 1], py = y * TILE + row[i + 2], ms = row[i + 4] * 100 || STEP_MS, place = this.places.get(id);
+        if (!id) continue;
+        if (id === frame.me) glide = ms;
+        if (place) place.go(px, py, now, ms); else this.places.set(id, new Place(px, py));
+      }
+    }
+    const left = cx * TILE, bottom = cy * TILE;
+    if (moved && this.camera) this.camera.go(left, bottom, now, glide || STEP_MS); else this.camera = new Place(left, bottom);
+    this.center = frame.center;
+    this.me = frame.me ?? 0;
+    if (frame.screen) this.hud = frame.screen;
+    if (!frame.playing) this.hud = [];
+    this.masters = new Map();
+    for (const { appearance } of frame.plane_masters ?? []) {
+      const a = this.appearances[appearance - 1];
+      if (a && (a.invisibility ?? 0) <= frame.see_invisible) this.masters.set(a.plane, { matrix: composeMatrix(colorMatrix(a.color) || null, alphaMatrix(a.alpha)), blend: BLENDS[a.blend_mode || 1] ?? 1 });
+    }
+    this.see = frame.see_invisible;
+    if (this.places.size > 4000) this.#forget();
+    this.draws = null;
+  }
+
+  /** Drops the places of things that are nowhere in view. */
+  #forget() {
+    const seen = new Set();
+    for (const { row } of this.cells.values()) for (let i = 7; i < row.length; i += 5) seen.add(row[i]);
+    for (const id of this.places.keys()) if (!seen.has(id)) this.places.delete(id);
+  }
+
+  /** The pictures of one appearance tree, back to front, placed from the bottom left of its tile. */
+  tree(id) {
+    if (this.trees[id]) return this.trees[id];
+    const out = [];
+    const walk = (number, parent) => {
+      const a = this.appearances[number - 1];
+      if (!a) return;
+      const flags = a.appearance_flags || 0, plane = parent && a.plane === FLOAT_PLANE ? parent.plane : a.plane, layer = parent && a.layer < 0 ? parent.layer : a.layer;
+      const own = composeMatrix(colorMatrix(a.color) || null, alphaMatrix(a.alpha));
+      const ox = (a.pixel_x || 0) + (a.pixel_w || 0), oy = (a.pixel_y || 0) + (a.pixel_z || 0);
+      const sprite = a.icon ? this.sprites.get(`${a.icon}\n${a.icon_state}`) : null, w = sprite?.width ?? TILE, h = sprite?.height ?? TILE, t = a.transform;
+      // A transform turns the picture about its middle.
+      const local = t ? [t[0], t[1], w / 2 + ox + t[2] - t[0] * w / 2 - t[1] * h / 2, t[3], t[4], h / 2 + oy + t[5] - t[3] * w / 2 - t[4] * h / 2] : [1, 0, ox, 0, 1, oy];
+      const above = !parent ? [1, 0, 0, 0, 1, 0] : flags & RESET_TRANSFORM ? [1, 0, parent.flatX, 0, 1, parent.flatY] : parent.affine;
+      const node = {
+        plane, layer, dir: parent && (a.dir == null || a.dir === 2) ? parent.dir : a.dir ?? 2,
+        matrix: parent && !(flags & RESET_COLOR) ? composeMatrix(own, parent.matrix) : own,
+        affine: chain(local, above), flatX: (parent?.flatX ?? 0) + ox, flatY: (parent?.flatY ?? 0) + oy,
+        blend: a.blend_mode ? BLENDS[a.blend_mode] ?? 1 : parent?.blend ?? 1, group: parent?.group ?? null,
+      };
+      if (!node.group && flags & KEEP_TOGETHER && (a.overlays.length || a.underlays.length)) node.group = { plane, layer, blend: node.blend, inset: false };
+      for (const u of a.underlays) walk(u, node);
+      if (sprite) {
+        if (node.group && node.blend === 5) node.group.inset = true;
+        out.push({ ...node, sprite, width: w, height: h });
+      }
+      if (typeof a.maptext_text === 'string' && a.maptext_text) {
+        const box = [a.maptext_x || 0, a.maptext_y || 0, a.maptext_width || TILE, a.maptext_height || TILE];
+        out.push({ ...node, affine: chain([1, 0, box[0], 0, 1, box[1]], node.affine), text: a.maptext_text, width: box[2], height: box[3] });
+      }
+      for (const o of a.overlays) walk(o, node);
+    };
+    walk(id, null);
+    // A group with an inset picture is composed by itself, at its owner's plane and layer.
+    for (const d of out) {
+      if (!d.group) continue;
+      if (d.group.inset) Object.assign(d, { inner: d.layer, plane: d.group.plane, layer: d.group.layer });
+      else d.group = null;
+    }
+    return this.trees[id] = out;
+  }
+
+  /** Every picture to draw, back to front: {draw, place, x, y, thing}. x, y are pixels from the place, or on the screen for the HUD. */
+  list(now) {
+    if (this.draws) return this.draws;
+    const out = [];
+    let atom = 0;
+    const add = (id, x, y, row, place, thing) => {
+      const a = this.appearances[id - 1];
+      if (!a || (a.invisibility ?? 0) > this.see) return;
+      const mine = { ...thing, atom: atom++, opacity: a.mouse_opacity ?? 1 };
+      const group = new Map();
+      for (const draw of this.tree(id)) {
+        let own = null;
+        if (draw.group) { if (!group.has(draw.group)) group.set(draw.group, { blend: draw.group.blend }); own = group.get(draw.group); }
+        out.push({ draw, place, x, y, row, thing: mine, group: own, seq: out.length });
+      }
+    };
+    // Tiles in reading order, so that things of one layer lie over each other as the game's do.
+    for (const [key, { row, left }] of this.cells) {
+      if (left !== undefined && now - left > LEAVE_MS) { this.cells.delete(key); continue; }
+      const [x, y, area, turf] = row, tile = { x, y };
+      add(area, x * TILE, y * TILE, y, null, null);
+      add(turf, x * TILE, y * TILE, y, null, { id: 0, ...tile });
+      for (let i = 4; i < row.length; i += 5) {
+        const place = this.places.get(row[i + 3]);
+        add(row[i], place ? 0 : x * TILE + row[i + 1], place ? 0 : y * TILE + row[i + 2], y, place ?? null, { id: row[i + 3], ...tile });
+      }
+    }
+    for (const [id, loc, thing, name] of this.hud) {
+      for (const t of parseScreenLoc(loc, viewSize(`${TILES}x${TILES}`), TILE) ?? []) {
+        add(id, (t.tx - 1) * TILE + t.px, (t.ty - 1) * TILE + t.py, t.ty, 'screen', { id: thing, name, hud: true });
+      }
+    }
+    out.sort((p, q) => p.draw.plane - q.draw.plane || p.draw.layer - q.draw.layer || q.row - p.row || p.thing?.atom - q.thing?.atom || (p.draw.inner ?? 0) - (q.draw.inner ?? 0) || p.seq - q.seq);
+    return this.draws = out;
+  }
+
+  /** Where the bottom left corner of the view is now, in world pixels. */
+  corner(now) {
+    const [x, y] = this.camera?.at(now) ?? [0, 0], half = (TILES - 1) / 2 * TILE;
+    return [x - half, y - half];
+  }
+
+  /** Where a picture is now: the bottom left of its tile, from the bottom left of the view. */
+  spot(item, corner, now) {
+    if (item.place === 'screen') return [item.x, item.y];
+    const [x, y] = item.place ? item.place.at(now) : [0, 0];
+    return [x + item.x - corner[0], y + item.y - corner[1]];
+  }
+
+  /** Whether anything will look different a moment later without a new frame. */
+  moving(now) {
+    if (this.camera?.moving(now)) return true;
+    for (const place of this.places.values()) if (place.moving(now)) return true;
+    return this.list(now).some(({ draw }) => draw.sprite?.delays.length > 1);
+  }
+
+  /**
+   * What lies under a point of the view (pixels from its bottom left):
+   * {id, x, y, name, hud, ix, iy} with id 0 for a tile, or null over nothing.
+   */
+  under(px, py, now) {
+    const list = this.list(now), corner = this.corner(now);
+    for (let i = list.length - 1; i >= 0; i--) {
+      const item = list[i], { draw, thing } = item;
+      if (!thing || !thing.opacity || !draw.sprite || thing.id === undefined) continue;
+      const [ox, oy] = this.spot(item, corner, now), [a, b, c, d, e, f] = draw.affine, det = a * e - b * d;
+      if (!det) continue;
+      const x = px - ox - c, y = py - oy - f, ix = Math.floor((e * x - b * y) / det), iy = Math.floor((a * y - d * x) / det);
+      if (ix < 0 || iy < 0 || ix >= draw.width || iy >= draw.height) continue;
+      if (thing.opacity !== 2) {
+        const pixels = draw.sprite.pixels[pictureAt(draw.sprite, draw.dir, now)];
+        if (!pixels?.[((draw.height - 1 - iy) * draw.width + ix) * 4 + 3]) continue;
+      }
+      return { ...thing, ix: Math.floor(px - ox) + 1, iy: Math.floor(py - oy) + 1 };
+    }
+    return null;
+  }
+
+  /** The tile under a point of the view. */
+  tileAt(px, py, now) {
+    const [x, y] = this.corner(now);
+    return [Math.floor((px + x) / TILE), Math.floor((py + y) / TILE)];
+  }
+}
+
+/** Which picture of a sprite shows for a direction at a time. */
+export function pictureAt(sprite, dir, now) {
+  const steps = sprite.dirs[dir] ?? sprite.dirs[2] ?? Object.values(sprite.dirs)[0];
+  if (!steps || steps.length < 2) return steps?.[0];
+  sprite.length ??= sprite.delays.reduce((sum, ms) => sum + ms, 0);
+  let t = now - sprite.since;
+  if (sprite.loop && t >= sprite.length * sprite.loop) return steps.at(-1);
+  t %= sprite.length;
+  for (let i = 0; i < steps.length; i++) if ((t -= sprite.delays[i]) < 0) return steps[i];
+  return steps.at(-1);
+}
+
+/** The scene as the dump byond-devtools' renderer reads, for a device that can't use paint.js. */
+export function asDump(scene, now) {
+  const cells = [];
+  for (const { row, left } of scene.cells.values()) {
+    if (left !== undefined) continue;
+    const things = [];
+    for (let i = 4; i < row.length; i += 5) things.push([row[i], row[i + 1], row[i + 2], null]);
+    cells.push([row[0], row[1], row[2], row[3], things, null]);
+  }
+  const at = scene.camera?.at(now) ?? [0, 0];
+  return { cells, center: [Math.round(at[0] / TILE), Math.round(at[1] / TILE)], region: scene.region, plane_masters: scene.plane_masters, icon_size: TILE, see_invisible: scene.see, screen: scene.hud.map(([id, loc]) => [id, loc]), view: `${TILES}x${TILES}` };
+}
+export { maptextLines };

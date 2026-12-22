@@ -6,6 +6,8 @@
 //   "away_work"    slot, works  - this character works or rests (rests by default)
 //   "away_faction" slot, works  - members of the faction this character leads
 //                                 may work (they may by default)
+//   "away_travel"  slot, works  - this character may carry freight to another land
+//                                 (stays by default; faction_away_travel.dm)
 // The land decides who leads a faction (faction_away_works() below), so a
 // record from someone who leads nobody changes nothing. The work itself is in
 // faction_away_work.dm.
@@ -104,6 +106,8 @@
 	var/list/choices = list(
 		picker_option("Work", "By day your character gets up, eats, drinks and works for your faction: carrying goods to its stockpiles, farming its fields and felling its woodlots. They go back to bed at night. While up they can be hurt or robbed.", /obj/structure/closet/crate, works ? list("Chosen now") : null, null, "work"),
 		picker_option("Rest", "Your character stays where you leave them.", /obj/structure/bed, works ? null : list("Chosen now"), null, "rest"))
+	var/travels = character_away_travels(account, slot)
+	choices += away_travel_options(travels) // faction_away_travel.dm
 	var/faction = civilization
 	var/leads = map.holds_faction_seat(src, faction)
 	if(leads)
@@ -118,6 +122,9 @@
 		if("work", "rest")
 			character_away_choose(account, slot, choice == "work")
 			to_chat(src, choice == "work" ? SPAN_NOTICE("[real_name] will work for their faction while you are away.") : SPAN_NOTICE("[real_name] will rest while you are away."))
+		if("travel", "stay")
+			character_away_choose_travel(account, slot, choice == "travel")
+			to_chat(src, choice == "travel" ? SPAN_NOTICE("[real_name] may carry goods to neighbouring lands while you are away[works ? "" : ", once you also choose Work"].") : SPAN_NOTICE("[real_name] will not leave this land without you."))
 		if("members_work", "members_rest")
 			if(civilization != faction || !map.holds_faction_seat(src, faction))
 				return

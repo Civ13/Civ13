@@ -91,7 +91,7 @@
 // it then keeps that page until it is closed.
 /// Shows the plain page fallback instead of the modern window.
 /datum/nanoui/tgui/proc/show_plain_page()
-	if (plain_page || !has_plain_page() || !user || !user.client || !src_object || !state)
+	if (plain_page || !has_plain_page() || !window_viewer(user) || !src_object || !state)
 		return
 	update_status(FALSE)
 	if (!state || status == STATUS_CLOSE)
@@ -156,7 +156,7 @@
 /datum/nanoui/tgui/push_data(data, force_push = FALSE)
 	if (!isnull(data))
 		latest_data = data
-	if (plain_page || !user || !user.client || !src_object || !state)
+	if (plain_page || !window_viewer(user) || !src_object || !state)
 		return
 	update_status(FALSE)
 	if (!state || !frontend_ready || (status == STATUS_DISABLED && !force_push))
@@ -169,6 +169,10 @@
 		return
 	last_sent = digest
 	reply_owed = FALSE
+	var/datum/agent_character/discord/play = discord_play_session(user)
+	if (play) // agent_discord_play.dm
+		play.page_data(window_id, json)
+		return
 	user << output(list2params(list(json)), "[window_id].browser:receiveUpdateData")
 
 /datum/client_preference/tgui_title_bar
@@ -229,7 +233,7 @@
 	return src_object ? src_object.ui_action_fields(ui_key, action) : null
 
 /datum/nanoui/tgui/Topic(href, href_list)
-	if (!user || usr != user || !user.client || !src_object || !state)
+	if (usr != user || !window_viewer(user) || !src_object || !state)
 		return
 	// A plain page is ordinary HTML: its links keep the original protocol.
 	if (plain_page)
@@ -240,7 +244,7 @@
 		return
 	var/message_type = href_list["type"]
 	if (copytext(message_type, 1, 5) == "act/")
-		user.client.agent_human_input()
+		user.client?.agent_human_input()
 	update_status(FALSE)
 	if (!state || status == STATUS_CLOSE)
 		return
@@ -259,8 +263,9 @@
 	if (message_type == "ack")
 		if (frontend_ready && !frontend_acknowledged)
 			frontend_acknowledged = TRUE
-			user.client.modern_ui_ack_serial++
-			user.client.modern_ui_failed = FALSE
+			if (user.client)
+				user.client.modern_ui_ack_serial++
+				user.client.modern_ui_failed = FALSE
 		return
 	if (status != STATUS_INTERACTIVE || !frontend_ready || !frontend_acknowledged || copytext(message_type, 1, 5) != "act/")
 		return

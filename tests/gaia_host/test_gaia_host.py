@@ -678,6 +678,22 @@ class GaiaHostTests(unittest.TestCase):
         self.host.watch_step(None)
         self.assertEqual(self.machine.suspended, 0)
 
+    def test_watch_keeps_an_empty_world_awake_for_a_character_on_the_way(self):
+        # Carrying freight without their player (faction_away_travel.dm).
+        self.running()
+        world = self.host.world
+        self.host.world = lambda: dict(world(), away_travellers=1)
+        idle, _ = self.host.watch_step(None)
+        self.machine.clock = 15 * 60
+        idle, wait = self.host.watch_step(idle)
+        self.assertEqual((self.machine.suspended, wait), (0, 30))
+        with self.assertRaisesRegex(gaia_host.Refused, 'carrying freight'):  # set out after the watch looked
+            self.host.freeze()
+        self.assertEqual(self.machine.suspended, 0)
+        self.host.world = world
+        self.host.watch_step(idle)
+        self.assertEqual(self.machine.suspended, 1)
+
     def test_deferred_idle_update_does_not_prevent_normal_sleep(self):
         self.running()
         self.host.update_pending = lambda: True

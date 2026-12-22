@@ -331,7 +331,10 @@ temple or holy site of the god's faiths, lifting a sickness, or a flu on those
 the god may curse; paid from the reserve, 3 a day. It also checks the avatar's
 chosen look (`divine_avatar_look.dm`): body, skin, hair, hair colour, beard and
 eyes kept in the pantheon record, from the game's own styles.
-`divine_avatar_probe.dm` runs it natively (48 checks):
+It also covers the avatar's touch (`divine_avatar_touch.dm`): healing and
+blessing within reach at a daily cap, domain acts at half cost while it walks,
+and no faction, house or vote.
+`divine_avatar_probe.dm` runs it natively:
 
 ```sh
 python3 -B -m unittest tests/divine_approval/test_divine_avatar.py -v
@@ -443,4 +446,53 @@ timer. `god_window_probe.dm` builds every tab natively, without a client:
 ```sh
 python3 -B -m unittest tests/divine_approval/test_god_window.py -v
 python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/god_window_probe.dm 300
+```
+
+## Dreams, omens and prophecies
+
+`test_divine_portents.py` checks `code/modules/divine/divine_portents.dm`: one
+gate and one payment for all three, dreams kept in the shared record until the
+follower next wakes (away or in another land), omens that name no god to
+strangers, and prophecies that can only be declared fulfilled before their
+date. `divine_portents_probe.dm` runs it natively:
+
+```sh
+python3 -B -m unittest tests/divine_approval/test_divine_portents.py -v
+python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_portents_probe.dm 300
+```
+
+## Relics
+
+`test_divine_relics.py` checks `code/modules/divine/divine_relics.dm`: one lasting
+object in a follower's hand made holy, its history kept by name in the shared
+record, a small favour for its bearer, whole-item travel, and its count in a
+holy war. `divine_relics_probe.dm` runs it natively:
+
+```sh
+python3 -B -m unittest tests/divine_approval/test_divine_relics.py -v
+python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_relics_probe.dm 300
+```
+
+## Alliances and the council
+
+`test_divine_alliances.py` checks `code/modules/divine/divine_alliances.dm` and
+`divine_council.dm`: pledges that pay half of an ally's acts, joint trials,
+joining an ally's holy war, and the weekly vote of the gods with its rules.
+`divine_alliances_probe.dm` runs them natively:
+
+```sh
+python3 -B -m unittest tests/divine_approval/test_divine_alliances.py -v
+python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_alliances_probe.dm 300
+```
+
+## Rising to godhood
+
+`test_divine_rising.py` checks `code/modules/divine/divine_rising.dm`: a Champion
+who has served long enough is called by its god, answers with a name and a
+domain, and becomes a minor god only when staff approve, with one domain, a
+small reserve and no staff rights. `divine_rising_probe.dm` runs it natively:
+
+```sh
+python3 -B -m unittest tests/divine_approval/test_divine_rising.py -v
+python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_rising_probe.dm 300
 ```
