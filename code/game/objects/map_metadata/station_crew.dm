@@ -16,7 +16,7 @@
 	ID = MAP_STATION_CREW
 	title = "Station Crew"
 	description = "Run a space station through one shift: join a department, take a post from its head, keep the reactor, air and crew going, and watch out for traitors until the escape shuttle leaves."
-	lobby_icon = "icons/lobby/battleroyale.png"
+	lobby_icon = 'icons/lobby/station_crew.png'
 	faction_organization = list(CIVILIAN)
 	faction1 = CIVILIAN
 	faction2 = CIVILIAN
