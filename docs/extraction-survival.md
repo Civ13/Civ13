@@ -435,6 +435,27 @@ shows in the outdoor areas only (`/area/extraction_district/outside` and
 `/area/extraction_mall/outside`, written by the map generators). `notice_range()` shortens
 how far enemies see in the dark and the rain, unless their target carries a light.
 
+## Generator, kitchen, water collector and shooting range
+
+Four more rooms in `extraction_safehouse_rooms()`. The generator shortens the jobs of the
+other rooms (`extraction_room_minutes()`, 25/40/50%) and burns one unit of
+`generator_fuel` per job it shortens; a full can of petrol adds 10, up to
+`EXTRACTION_GENERATOR_TANK` (30). The kitchen and the water collector have recipes of their
+own, and `room_raid_benefits()` fills a raider's stomach and thirst when they deploy. The
+range adds 10 per level to the pistol, rifle and machine gun skills. Recipes can now use
+items that aren't stacks; those are matched by exact type.
+
+## Roads between the raid maps
+
+`/obj/effect/extraction_exit/road` leads to the raid map in `destination_map`. The server
+runs one raid map at a time, so a raider who takes one goes home as with any exit, and the
+account's `travel` keeps the maps they left (`from`) and are heading for (`to`).
+`chosen_next_map()` gives the next round's map: the voted one, or else the one most
+raiders took a road to. When an account deploys alone on its `to` map,
+`road_arrival_turf()` puts them beside the road back and uninsured finds keep their
+found-in-raid mark. That road is closed to them for the raid. Any deployment clears
+`travel`. Groups, cars and Scav runs start at the ordinary arrival points.
+
 ## First-access loot
 
 The industrial district closes thirty minutes after its round starts and warns

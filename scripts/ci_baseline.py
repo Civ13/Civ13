@@ -1056,6 +1056,16 @@ SUITES = {
                   'code/__defines/martial.dm'),
         'shared_paths': ('code/modules/research_tree/research_node.dm',
                          'code/modules/persistence/region_travel.dm')},
+    # Walking animals: the gait sheets, and pictures changed in mid-walk.
+    'animal_gaits': {'files': ('tests/animal_gaits/test_sources.py',),
+        'paths': ('tests/animal_gaits/', 'tests/sprites/create_animal_gaits.py', 'tests/sprites/jointed_gaits.py',
+                  'icons/mob/gaits/',
+                  'code/game/mob/living/simple_animal/gaits.dm'),
+        'shared_paths': ('code/game/mob/living/simple_animal/', 'code/modules/1713/complex_animal/',
+                         'code/modules/1713/horse_breeding.dm',
+                         'icons/mob/animal.dmi', 'icons/mob/animal_64.dmi', 'icons/mob/animal_big.dmi',
+                         'icons/mob/animal_128.dmi', 'icons/mob/animal_192.dmi', 'icons/mob/animals_32x64.dmi',
+                         'icons/mob/critter.dmi')},
     # Whole-body motion: transform-only channel, posture handshake, hit recoil hooks, config.
     'body_motion': {'files': ('tests/body_motion/test_sources.py',),
         'paths': ('tests/body_motion/', 'code/game/mob/living/carbon/human/body_motion.dm', 'code/__defines/body_motion.dm'),

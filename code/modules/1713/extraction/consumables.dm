@@ -67,7 +67,11 @@
 		/obj/item/weapon/reagent_containers/food/snacks/MRE/generic/american,
 		/obj/item/weapon/reagent_containers/food/snacks/MRE/generic/russian,
 		/obj/item/weapon/reagent_containers/food/snacks/MRE/generic/russian/modern,
-		/obj/item/weapon/reagent_containers/food/snacks/MRE/generic/idf))
+		/obj/item/weapon/reagent_containers/food/snacks/MRE/generic/idf,
+		/obj/item/weapon/reagent_containers/food/snacks/rice,
+		/obj/item/weapon/reagent_containers/food/snacks/boiledrice,
+		/obj/item/weapon/reagent_containers/food/snacks/driedmeat,
+		/obj/item/weapon/reagent_containers/food/snacks/pemmican))
 		.[path] = EXTRACTION_CARRY_REAGENTS
 	for (var/path in list(
 		/obj/item/weapon/grenade/modern/f1,

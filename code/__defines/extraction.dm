@@ -5,3 +5,6 @@
 #define EXTRACTION_CARRY_REAGENTS "reagents"
 #define EXTRACTION_CARRY_GRENADE "grenade"
 #define EXTRACTION_CARRY_PLAIN "plain"
+
+// Jobs worth of fuel the safe house generator holds.
+#define EXTRACTION_GENERATOR_TANK 30
