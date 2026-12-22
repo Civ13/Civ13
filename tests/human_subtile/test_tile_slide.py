@@ -193,6 +193,12 @@ class TileSlideContracts(unittest.TestCase):
         self.assertIn('knockback_drawn(old_loc)', living)
         slide = (ROOT / 'code/game/mob/living/carbon/human/subtile_movement.dm').read_text(encoding='utf-8')
         self.assertIn('/mob/living/human/knockback_drawn(atom/old_loc)\n\thuman_tile_moved(old_loc)', slide)
+        swap = living[living.index('/mob/living/proc/swap_exact_positions('):]
+        swap = swap[:swap.index('\n/', 1)]
+        self.assertIn('knockback_drawn(my_loc)', swap)
+        self.assertIn('tmob.knockback_drawn(their_loc)', swap)
+        trench = (ROOT / 'code/modules/1713/trench.dm').read_text(encoding='utf-8')
+        self.assertIn('L.knockback_drawn(old_loc)', trench)
         # A heavy thrown spear staggers the target one tile with throw_at(range 1).
         self.assertIn('riding || (throwing && range > 1))', slide)
 

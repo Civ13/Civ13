@@ -208,6 +208,13 @@ default behaviour is:
 		tmob.step_x = same_shape ? my_sx : 0
 		tmob.step_y = same_shape ? my_sy : 0
 		swap_exact_offset_owner(tmob)
+	// forceMove skips Move, so draw each one-tile swap as a slide too: a
+	// clientless body was drawn on its new tile at once (all modes video).
+	if (my_loc != their_loc)
+		if (loc == their_loc)
+			knockback_drawn(my_loc)
+		if (tmob.loc == my_loc)
+			tmob.knockback_drawn(their_loc)
 
 /// Fixes the sub-tile offset of M before a position swap and notes whether it owns an offset.
 /proc/swap_exact_offset_owner(var/mob/living/M)
