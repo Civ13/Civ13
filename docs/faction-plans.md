@@ -5,8 +5,8 @@ built, share the plan like the work board, and let members work towards it
 themselves or through the characters who work while away. The same goes for
 vehicles.
 
-Code: `code/game/mob/groups/faction_plans.dm`. Tests:
-`tests/faction_plans/`. Player guide: `wiki/src/guides/Guide_to_Factions.md`
+Code: `code/game/mob/groups/faction_plans.dm` and `faction_orders.dm` (orders with
+no site). Tests: `tests/faction_plans/`, `tests/faction_away_orders/`. Player guide: `wiki/src/guides/Guide_to_Factions.md`
 "Plans: what to build next".
 
 ## What a plan is
@@ -20,6 +20,7 @@ It holds the design code of one sheet and its site. The faction's work board
 | `building` | house, railway, waterworks | the pegs (`docs/build-markers.md`); the plan's `id` is their `set_id` |
 | `vehicle` | ship, submarine, vehicle, airship, train, spacecraft, rocket | `built` of `wanted`, and the workshop it is laid down at (`at`) |
 | `structure` | any other sheet | as a vehicle |
+| `works` | none: the code is `C13WORKS/<key>` | `built` of `wanted` |
 
 - **Posting** needs the drawn sheet in hand at the board. A building must be
   pegged out first. A vehicle sheet may name a place, marked from its menu
@@ -47,10 +48,42 @@ workshop family, the slipway and the rail works count one built when they
 finish the sheet (`faction_plan_finished_at()`). Other yards leave that to
 **Mark one built**.
 
+## Orders with no site
+
+Val (2026-12-22): workers should fill any valid work order, place an ordered room
+that has no site yet, and not build vehicles or buildings nobody asked for.
+
+A row with `seek` set and no `z` has no site (`faction_plan_unsited()`). It is a
+house sheet posted with **where members who work while away choose**, a ready room
+from `room_plan()` (**Order a room**, one storey only), or a workshop (**Order a
+workshop**). It gets its site one of three ways:
+
+- a member pegs out a copy of the sheet (`faction_plan_sited()`), or builds the
+  workshop anywhere (`faction_works_built()`, called by the recipe in `stack.dm`);
+- a worker chooses it (`agent_control/faction_away_sites.dm`), and their name is in `picked`;
+- a leader refuses a worker's choice with **Choose another site** while nothing
+  stands there. The place goes in `refused` and the next one is at least 5 tiles off.
+
+The site finder looks over the ground within the worker's leash once for each
+search and counts the tiles in use, so any rectangle is checked in one step. It
+keeps off roads, fields, stockpiles, pegs, registered plots somebody holds, all
+plots of other factions, and 6 tiles round their stockpiles. Of what is left it
+takes the place nearest a stockpile that can be walked to. A ready room's door
+is turned towards the stockpile. An automobile workshop must be in plain sight of
+one, and every land workshop needs 10 open tiles north or east of its bay. When no
+place is found, `again` holds off the next search for ten minutes and `note` says
+why on the board.
+
+Workers build no workshop without an order. When the faction needs a truck
+(`away_truck_need()`), has fuel for it, and has no truck, workshop or order for
+one, a worker walks to the work board and proposes a workshop. It is not proposed
+again for three days once a leader takes it down.
+
 ## For away workers
 
 `find_building()` (`faction_away_building.dm`) works through the building plans in
-this order, then the shared pegs nobody posted. Vehicles are not built by them yet.
+this order, then the shared pegs nobody posted. Vehicle
+plans are built at the workshop by `faction_away_vehicles.dm`.
 
 | proc on `map` | use |
 | --- | --- |

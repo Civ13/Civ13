@@ -1483,7 +1483,8 @@ host acceptance require separate authorization and verification.
 controller: a returning player, a disconnect lease, an inactive-slot job or an agent handover.
 Their jobs are hauling, farming marked fields and felling marked woodlots (`faction_away_jobs.dm`),
 building from pegs shared with the faction (`faction_away_building.dm`), in the order of
-its plans (`faction-plans.md`), and building vehicles at an automobile workshop
+its plans (`faction-plans.md`), giving orders with no site a place
+(`faction_away_sites.dm`), and building vehicles at an automobile workshop
 (`faction_away_vehicles.dm`): a plan posted on the work board first, else a truck they
 design when there is too much to carry on foot. Vehicles built for a faction are recorded in
 `faction_vehicles.dm`. With such a truck they fetch goods lying far off

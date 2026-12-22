@@ -7,7 +7,7 @@
 // other member posts waits for approval. Members at the board read what is
 // planned, where, and what is left, and copy a sheet to work from it.
 //
-// Three kinds:
+// Four kinds:
 //   "building"   a house, railway or waterworks already pegged out on its site
 //                (build_markers.dm). The pegs are the record of what is to build
 //                and the plan's id is their set_id. An approved plan shows its
@@ -17,6 +17,7 @@
 //                (its menu's "Mark this as the place to build it"). A member
 //                claims it, so two crews don't build the same one.
 //   "structure"  any other sheet, handled like a vehicle.
+//   "works"      a workshop, ordered without a sheet (faction_orders.dm).
 //
 // A building is counted when a piece its pegs ask for is built, and when a member
 // is near it while the board is read. A vehicle workshop, slipway or rail works
@@ -54,6 +55,8 @@
 
 /// The kind of plan a design code makes: "building", "vehicle" or "structure", or null for one no sheet carries.
 /proc/faction_plan_kind(code)
+	if (faction_works_key(code))
+		return "works"
 	var/kind = design_code_kind(code)
 	if (!kind || !draught_kinds[kind])
 		return null
@@ -160,12 +163,16 @@
 	if (row["kind"] == "building")
 		build_markers_share(row["id"], status == PLAN_PROPOSED ? "" : faction)
 
-/// Takes a plan down. Its pegs stay for whoever drove them.
+/// Takes a plan down. Its pegs stay for whoever drove them, unless a member working while away did.
 /obj/map_metadata/proc/remove_faction_plan(faction, list/row)
 	var/list/rows = faction_plans(faction)
 	rows -= list(row)
+	note_works_refused(faction, row)
 	if (row["kind"] == "building")
-		build_markers_share(row["id"], "")
+		if (row["picked"])
+			build_markers_pull(row["id"])
+		else
+			build_markers_share(row["id"], "")
 
 /// Moves a plan one place up the faction's list.
 /obj/map_metadata/proc/raise_faction_plan(faction, list/row)
@@ -439,7 +446,7 @@
 	return null
 
 /// Posts the sheet H holds as a plan. Returns why not, or null once posted.
-/obj/structure/noticeboard/proc/plans_post(mob/living/human/H, wanted = 1)
+/obj/structure/noticeboard/proc/plans_post(mob/living/human/H, wanted = 1, find_site = FALSE)
 	if (persistence_admission_blocked())
 		return "This land is saving or closing. Try again later."
 	if (!work_orders_member(H))
@@ -468,11 +475,17 @@
 	var/x = 0
 	var/y = 0
 	var/z = 0
-	if (kind == "building")
+	var/seek = FALSE
+	if (kind == "building" && find_site && design_code_kind(S.draught_code) == "HOUSE" && !length(build_markers_of(S.peg_set)))
+		seek = TRUE
+		id = "house-[H.ckey]-[world.realtime]-[rand(1000, 9999)]"
+		S.peg_set = id
+		S.peg_z = 0
+	else if (kind == "building")
 		id = water ? S.waterworks_peg_set : S.peg_set
 		var/list/pegs = build_markers_of(id)
 		if (!pegs.len)
-			return "Peg the plan out where it is to be built first, from the sheet's menu."
+			return "Peg the plan out where it is to be built first, from the sheet's menu.[design_code_kind(S.draught_code) == "HOUSE" ? " Or let members who work while away choose the place." : ""]"
 		if (box)
 			x = S.peg_x + box[1]
 			y = S.peg_y - box[4]
@@ -490,7 +503,10 @@
 	var/list/row = map.add_faction_plan(work_order_faction, id, name, S.draught_code, x, y, z, wanted, approved, H.real_name, H.persistence_owner_ckey)
 	if (!islist(row))
 		return row
-	if (kind == "building")
+	if (seek)
+		row["seek"] = TRUE
+		map.count_faction_plan(work_order_faction, row)
+	else if (kind == "building")
 		row["ox"] = S.peg_x
 		row["oy"] = S.peg_y
 		map.set_faction_plan_status(work_order_faction, row, row["status"])
@@ -503,6 +519,8 @@
 	if (!S || !ship_designer_pen(H))
 		return "Hold a blank design sheet, and have a pen or pencil, to copy the plan."
 	var/list/K = draught_kinds[design_code_kind(row["code"])]
+	if (!K)
+		return "A workshop needs no sheet."
 	var/datum/D = call(K["read"])(row["code"])
 	if (!D)
 		return "The plan cannot be read."
@@ -541,13 +559,24 @@
 		return TRUE
 	var/refusal = null
 	if (action == "plan_post")
-		refusal = plans_post(H, text2num("[params["wanted"]]"))
+		refusal = plans_post(H, text2num("[params["wanted"]]"), params["site"] == "find")
 		if (refusal)
 			to_chat(H, SPAN_WARNING(refusal))
 		else
 			to_chat(H, SPAN_NOTICE(map.can_manage_plans(H, work_order_faction) ? "You post the plan for your faction." : "You post the plan. It waits for the leader or an officer to approve it."))
 		return TRUE
 	var/faction = work_order_faction
+	if (action == "plan_room" || action == "plan_works")
+		if (persistence_admission_blocked())
+			refusal = "This land is saving or closing. Try again later."
+		else if (action == "plan_room")
+			refusal = plans_order_room(H, "[params["room"]]", "[params["size"]]", "[params["style"]]")
+		else
+			var/wanted = text2num("[params["wanted"]]")
+			var/list/ordered = isnum(wanted) && wanted == round(wanted) && wanted >= 1 && wanted <= PLAN_WANTED_MAX ? map.order_faction_works(faction, "[params["works"]]", wanted, map.can_manage_plans(H, faction), H.real_name, H.persistence_owner_ckey) : "The number to build must be a whole number from 1 to [PLAN_WANTED_MAX]."
+			refusal = istext(ordered) ? ordered : null
+		to_chat(H, refusal ? SPAN_WARNING(refusal) : SPAN_NOTICE(map.can_manage_plans(H, faction) ? "You post the order for your faction." : "You post the order. It waits for the leader or an officer to approve it."))
+		return TRUE
 	var/list/row = map.faction_plan(faction, "[params["value"]]")
 	if (!row)
 		to_chat(H, SPAN_WARNING("That plan is no longer on the board."))
@@ -575,6 +604,11 @@
 				refusal = "Only the leader or an officer who keeps the plans can take that down."
 			else
 				map.remove_faction_plan(faction, row)
+		if ("plan_move")
+			if (!manager)
+				refusal = "Only the leader or an officer who keeps the plans can do that."
+			else if (!faction_plan_move(row))
+				refusal = "Building has already started there."
 		if ("plan_open", "plan_pause", "plan_up")
 			if (!manager)
 				refusal = "Only the leader or an officer who keeps the plans can do that."
@@ -599,7 +633,13 @@
 		if (PLAN_DONE)
 			lines += "Finished."
 	if (row["z"])
-		lines += "Site: [row["x"]], [row["y"]]."
+		lines += "Site: [row["x"]], [row["y"]][row["picked"] ? ", chosen by [row["picked"]]" : ""]."
+	else if (faction_plan_unsited(row) && row["status"] != PLAN_DONE)
+		lines += row["kind"] == "building" ? "No site yet. Peg it out from a copy of the sheet, or members who work while away will choose one." : "No site yet. Build it anywhere, or members who work while away will choose one."
+	if (row["auto"] && row["status"] == PLAN_PROPOSED)
+		lines += "The faction has more goods to fetch than its members can carry on foot, and no workshop to build a truck in."
+	if (row["note"] && row["status"] != PLAN_DONE)
+		lines += row["note"]
 	if (row["kind"] == "building")
 		var/list/left = row["left"]
 		var/n = 0
@@ -642,8 +682,9 @@
 			map.count_faction_plan(faction, row)
 		var/id = row["id"]
 		var/status = row["status"]
-		var/list/K = draught_kinds[design_code_kind(row["code"])]
-		var/list/buttons = list(panel_button("Copy the sheet", "plan_copy", id))
+		var/list/buttons = list()
+		if (row["kind"] != "works")
+			buttons += list(panel_button("Copy the sheet", "plan_copy", id))
 		if (row["z"])
 			buttons += list(panel_button("Walk there", "plan_walk", id))
 		if (row["kind"] != "building" && status == PLAN_OPEN)
@@ -661,14 +702,17 @@
 				buttons += list(panel_button("Resume", "plan_open", id))
 			else if (status == PLAN_OPEN)
 				buttons += list(panel_button("Pause", "plan_pause", id))
+			if (faction_plan_can_move(row))
+				buttons += list(panel_button("Choose another site", "plan_move", id))
 			if (n)
 				buttons += list(panel_button("Move up", "plan_up", id))
 		if (manager || (status == PLAN_PROPOSED && owner && row["by_owner"] == owner))
 			buttons += list(panel_button("Take down", "plan_remove", id))
 		n++
-		items += list(panel_item("[n]. [row["name"]] ([K["name"]])", faction_plan_text(row), buttons))
+		items += list(panel_item("[n]. [row["name"]] ([faction_plan_sheet_name(row)])", faction_plan_text(row), buttons))
 	var/list/forms = list(panel_form("Post the design sheet in your hand", "plan_post", 1, list(
-		panel_field("wanted", "How many to build (buildings: 1)", 1)), manager ? "Post" : "Propose"))
+		panel_field("wanted", "How many to build (buildings: 1)", 1),
+		panel_field("site", "A house goes", "pegs", "select", list(panel_option("pegs", "where its pegs are"), panel_option("find", "where members who work while away choose")))), manager ? "Post" : "Propose")) + faction_order_forms(manager)
 	return panel_section("[faction] plans", items = items, forms = forms, empty = "Nothing is planned. Peg a building out from its sheet, or draw a vehicle, and post the sheet here.")
 
 #undef PLAN_LIMIT
