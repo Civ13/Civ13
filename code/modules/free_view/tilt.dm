@@ -15,7 +15,6 @@
 #define TILT_LEVEL 0.0015 // from one storey of a tile to the next
 #define TILT_PART 0.0003 // from one part of a storey to the next
 #define TILT_ROWS 60 // most rows from the middle that are kept in order
-#define TILT_DRIFT 20 // rows the player walks before the middle is moved to them
 #define TILT_STUB 8 // pixels left of a wall that is cut away in front of the player
 #define TILT_FOOT 10 // how far a standing picture is raised, so its feet are on the middle of its tile
 #define TILT_RESCAN 20 // deciseconds a tile's walls and floors are kept for
@@ -40,8 +39,6 @@
 	var/list/scanned = list() // turf = when its walls and floors were last read
 	var/datum/side_view/reader = null // owned
 	var/raised_for = null // the bearing and middle the pieces were last ordered for
-	var/depth_bearing = 0 // the bearing everything is ordered for now,
-	var/depth_zero = 0 // and the depth in the middle of the layers
 	var/list/lights = list() // turf = the colour of its light, as of the last look
 	var/view_storey = 0 // the storey the player stands on
 
@@ -50,17 +47,8 @@
 	return owner.view_squash == 1 ? 0 : TILT_FOOT + storey_of(A) * TILT_STOREY
 
 /// Returns the layer of a picture of A on this screen.
-/datum/free_view/proc/depth_layer(atom/A, storey, part)
+/datum/free_view/proc/tilt_layer(atom/A, storey, part)
 	return view_depth_layer(A, depth_bearing, storey, part, depth_zero)
-
-/// Takes up the bearing the view has got to for the order of things. Returns TRUE when that changes the order.
-/datum/free_view/proc/depth_update(bearing)
-	var/here = view_depth_key(centre, bearing)
-	if (bearing == depth_bearing && abs(here - depth_zero) < TILT_DRIFT)
-		return FALSE
-	depth_bearing = bearing
-	depth_zero = here
-	return TRUE
 
 /// Takes the raised pieces off the player.
 /datum/free_view/proc/clear_raised()
@@ -213,7 +201,7 @@
 			if (had && reorder)
 				for (var/list/piece in had[TILT_REC_PIECES])
 					var/image/I = piece[1]
-					I.layer = depth_layer(T, piece[6], piece[5])
+					I.layer = tilt_layer(T, piece[6], piece[5])
 			continue
 		// Spread out, so the tiles are not all read again in one tick.
 		scanned[T] = world.time + TILT_RESCAN + (T.x * 3 + T.y * 7) % 10
@@ -337,7 +325,7 @@
 	I.color = tilt_lit(colour, light)
 	I.appearance_flags = RESET_TRANSFORM | RESET_COLOR | RESET_ALPHA | KEEP_TOGETHER
 	I.plane = TILT_PLANE
-	I.layer = depth_layer(hung, storey, part)
+	I.layer = tilt_layer(hung, storey, part)
 	I.override = over
 	if (opening && side != "top")
 		var/mutable_appearance/M = new
@@ -386,7 +374,6 @@
 #undef TILT_LEVEL
 #undef TILT_PART
 #undef TILT_ROWS
-#undef TILT_DRIFT
 #undef TILT_STUB
 #undef TILT_FOOT
 #undef TILT_RESCAN

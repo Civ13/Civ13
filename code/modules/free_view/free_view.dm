@@ -21,6 +21,10 @@
 // How a thing is drawn on a turned screen (way_drawn()).
 #define FREE_VIEW_LIES 1
 #define FREE_VIEW_STANDS 2
+#define FREE_VIEW_REORDER 5 // degrees a view turns before the order of standing things is worked out again,
+#define FREE_VIEW_DRIFT 6 // and tiles its middle moves
+#define FREE_VIEW_DEPTH_TILES 64 // rows of tiles that order covers: more than a screen
+#define FREE_VIEW_AHEAD 200 // most different things whose turned pictures are sent before a turn
 #define FREE_VIEW_DEPTH 0.0005 // layers from the back of a screen to its front, between things on the same layer
 // Places in a picture's record (free_view.shown).
 #define FREE_PIC_IMAGE 1
@@ -89,6 +93,10 @@
 	var/list/creatures = list() // creature = this player's own depth image of it
 	var/list/planes = list() // the plane masters turned
 	var/turf/centre = null
+	var/list/others = list() // thing = TRUE where another system draws its own picture in place of it for this player, or hides it from them
+	var/list/texts = list() // speech and alerts over things = TRUE, kept upright
+	var/depth_bearing = 0 // The bearing the order of standing things was last worked out for,
+	var/depth_zero = 0 // and the depth of the view's middle then, which the order is counted from.
 	var/waiting = 0 // looks left for the wider view the turned corners need
 	var/held = 0 // The way a held key turns the view: 1 clockwise, -1 anticlockwise.
 	var/held_until = 0
@@ -106,6 +114,9 @@
 		deltimer(look_timer)
 		look_timer = null
 	clear_pictures()
+	for (var/image/I in texts)
+		animate(I, transform = matrix(), time = 0, flags = ANIMATION_PARALLEL)
+	texts = null
 	planes = null
 	creatures = null
 	var/client/C = owner
@@ -170,6 +181,8 @@
 		T = new(owner)
 		owner.orbit_map_turn = T
 	T.update()
+	if (goal != now && !planes.len && !waiting)
+		T.send_ahead(turned_ahead())
 	if (goal != now && !planes.len && T.view_pending() && waiting < 20)
 		// The first turn waits for the wider view, or the turned corners would be black.
 		waiting++
@@ -180,6 +193,9 @@
 		return
 	waiting = 20
 	if (!planes.len)
+		centre = get_turf(owner.eye)
+		if (centre)
+			depth_update(now)
 		creature_depth_update() // people are drawn upright from the first frame, not from its next pass
 	var/way = sign(goal - now)
 	var/off = orbit_map_turn_fold(now - quarter)
@@ -246,6 +262,8 @@
 			run_upright(pic[FREE_PIC_IMAGE], angles, each, pic[FREE_PIC_RISE], A.transform, sets, lift_of(A))
 	for (var/mob/M in creatures)
 		run_upright(creatures[M], angles, each, 0, null, sets, lift_of(M))
+	for (var/image/I in texts)
+		run_text(I, angles, each)
 	draw_raised(angles, each)
 
 /// Returns the angles off the quarter that the rest of the leg in hand passes through, from now to its end; only one when nothing turns.
@@ -272,6 +290,19 @@
 			sets[key] = M
 	free_view_run(I, M, each)
 
+/// Keeps text I over something upright through angles, each lasting each, beside whatever else moves or fades it.
+/datum/free_view/proc/run_text(image/I, list/angles, each)
+	var/lift = I.loc ? lift_of(I.loc) : 0
+	animate(I, transform = free_view_upright(angles[1], 0, null, owner.view_squash, lift), time = 0, flags = ANIMATION_PARALLEL)
+	for (var/k = 2 to angles.len)
+		animate(transform = free_view_upright(angles[k], 0, null, owner.view_squash, lift), time = each)
+
+/// Takes up text I, just sent to the player, from its first frame.
+/datum/free_view/proc/stand_text(image/I)
+	texts[I] = TRUE
+	var/list/angles = leg_angles()
+	run_text(I, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0)
+
 /// Puts a screen object or picture at the first matrix and runs it through the rest, each lasting each.
 /proc/free_view_run(thing, list/matrices, each)
 	thing:transform = matrices[1]
@@ -282,6 +313,9 @@
 		animate(transform = matrices[k], time = each)
 
 // ---- The pictures ----
+/// A picture of a thing sent to one player by their turned view.
+/image/free_view_picture
+
 /// Takes every picture off the player.
 /datum/free_view/proc/clear_pictures()
 	if (owner && shown.len)
@@ -323,12 +357,13 @@
 	var/list/angles = leg_angles()
 	var/each = angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0
 	var/bearing = quarter + off
-	var/reorder = tilted && depth_update(bearing)
+	var/reorder = depth_update(bearing)
 	if (tilted)
 		lights = list()
 	if (reorder)
 		for (var/mob/M in creatures)
 			creature_picture(M)
+	others = other_pictures()
 	var/list/sets = list()
 	var/list/kept = list()
 	var/list/fresh = list()
@@ -343,7 +378,7 @@
 			kept[A] = had
 			if (reorder && stands)
 				var/image/I = had[FREE_PIC_IMAGE]
-				I.layer = depth_layer(A, storey_of(A), TILT_THINGS)
+				I.layer = tilted ? tilt_layer(A, storey_of(A), TILT_THINGS) : depth_layer(A)
 			if (tilted && stands)
 				var/image/I = had[FREE_PIC_IMAGE]
 				var/lit = tilt_lit(A.color, tile_light(get_turf(A)))
@@ -352,7 +387,7 @@
 			continue
 		if (had)
 			gone += had[FREE_PIC_IMAGE]
-		var/list/pic = stands ? standing_picture(A, bearing) : lying_picture(A)
+		var/list/pic = stands ? standing_picture(A) : lying_picture(A)
 		if (stands)
 			run_upright(pic[FREE_PIC_IMAGE], angles, each, pic[FREE_PIC_RISE], A.transform, sets, lift_of(A))
 		fresh += pic[FREE_PIC_IMAGE]
@@ -370,12 +405,69 @@
 		look_light()
 		look_raised(reach, angles, each, bearing, crossing)
 
+/// Takes up bearing, and where the player stands, for the order of standing things. Returns TRUE when that changes the order.
+/datum/free_view/proc/depth_update(bearing)
+	var/here = view_depth_key(centre, bearing)
+	// Walls and roofs show an order that is a few degrees out, so a tilted view takes every bearing.
+	var/tilted = owner.view_squash != 1
+	if (abs(orbit_map_turn_fold(bearing - depth_bearing)) < (tilted ? 0.1 : FREE_VIEW_REORDER) && abs(here - depth_zero) < (tilted ? TILT_DRIFT : FREE_VIEW_DRIFT))
+		return FALSE
+	depth_bearing = bearing
+	depth_zero = here
+	return TRUE
+
+/// Returns how far down this screen A stands, from 0 at the back to 1 at the front, with the middle of the view half way.
+/datum/free_view/proc/depth_of(atom/A)
+	return clamp((view_depth_key(A, depth_bearing) - depth_zero) / FREE_VIEW_DEPTH_TILES + 0.5, 0, 1)
+
+/// Returns the layer of a standing picture of A: its own, and among things on the same layer the nearer over the farther.
+/datum/free_view/proc/depth_layer(atom/A)
+	return isitem(A) ? A.layer : A.layer + FREE_VIEW_DEPTH * depth_of(A)
+
+/// Returns thing = TRUE for everything another system draws its own picture in place of for this player, or hides from them.
+/datum/free_view/proc/other_pictures()
+	. = list()
+	var/list/trees = owner.los_presenter ? owner.los_presenter.tree_images : null
+	var/list/said = texts
+	texts = list()
+	for (var/image/I in owner.images)
+		if (I.plane == CHAT_PLANE)
+			if (said[I])
+				texts[I] = TRUE
+			else if (I.loc)
+				stand_text(I)
+		// The sight code's copy of a seen tree is taken over (take_tree()).
+		if (I.override && I.loc && !istype(I, /image/free_view_picture) && !(trees && trees[I.loc]))
+			.[I.loc] = TRUE
+
+/// Returns the turned pictures of the ground around the player that the turn now beginning will need, so they reach the client before it comes to them.
+/datum/free_view/proc/turned_ahead()
+	. = list()
+	var/turf/at = get_turf(owner.eye)
+	if (!at)
+		return
+	var/list/size = getviewsize(owner.shown_view())
+	var/list/seen = list()
+	for (var/atom/A as anything in range(round(sqrt(size[1] * size[1] + size[2] * size[2]) / 2) + 1, at))
+		if (!A.icon || seen[A.appearance] || seen.len >= FREE_VIEW_AHEAD)
+			continue
+		if (istype(A, /turf/floor) && A.overlays.len)
+			var/image/G = turned_ground_image(A, null)
+			. += G.appearance
+		else if (isturf(A) ? free_view_turf_shows(A) : (ismovable(A) && A.alpha && A.invisibility <= owner.mob.see_invisible && !A.view_stands()))
+			var/list/pic = lying_picture(A)
+			var/image/L = pic[FREE_PIC_IMAGE]
+			. += L.appearance
+		else
+			continue
+		seen[A.appearance] = TRUE
+
 /// Returns how A must be drawn on this turned screen: FREE_VIEW_LIES, FREE_VIEW_STANDS, or 0 when its own picture will do or it is not to be seen. leaning is whether the map is drawn off its quarter, or about to be.
 /datum/free_view/proc/way_drawn(atom/A, leaning)
 	if (!A.icon || A.invisibility > owner.mob.see_invisible || !A.alpha || A.plane >= CHAT_PLANE)
 		return 0
 	// What this player's sight does not reach stays hidden: a picture would show it again.
-	if (owner.los_presenter && owner.los_presenter.images[A])
+	if (others[A] || (owner.los_presenter && owner.los_presenter.images[A]))
 		return 0
 	if (isturf(A))
 		// Joined floors are sent turned by turned_ground_update() (naval/sea_view.dm); of the rest, only laid ones show which way they lie.
@@ -411,7 +503,7 @@
 	var/way = way_drawn(A, off || angles.len > 1 || owner.view_squash != 1)
 	if (!way)
 		return
-	var/list/pic = way == FREE_VIEW_STANDS ? standing_picture(A, quarter + off) : lying_picture(A)
+	var/list/pic = way == FREE_VIEW_STANDS ? standing_picture(A) : lying_picture(A)
 	if (way == FREE_VIEW_STANDS)
 		run_upright(pic[FREE_PIC_IMAGE], angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, pic[FREE_PIC_RISE], A.transform, list(), lift_of(A))
 	owner.images += pic[FREE_PIC_IMAGE]
@@ -446,7 +538,7 @@
 
 /// Returns a picture that stands in for A on this player's screen, placed so its corner anchor does not matter: list(image, how far right, how far up its middle is from its tile's).
 /datum/free_view/proc/picture_of(atom/A)
-	var/image/I = new
+	var/image/free_view_picture/I = new
 	I.appearance = A.appearance
 	I.override = TRUE
 	I.loc = A
@@ -504,8 +596,8 @@
 			P.overlays = lying_overlays(P.overlays, way)
 		. += P
 
-/// Returns the record of a picture of A, which stands on the ground, for a screen whose top is at bearing. The client turns its facing with the map.
-/datum/free_view/proc/standing_picture(atom/A, bearing)
+/// Returns the record of a picture of A, which stands on the ground. The client turns its facing with the map.
+/datum/free_view/proc/standing_picture(atom/A)
 	var/image/I = picture_of(A)
 	var/list/size = free_view_icon_size(A.icon)
 	if (quarter)
@@ -516,10 +608,10 @@
 			I.pixel_z = mid[2]
 		if (A.overlays.len)
 			I.overlays = standing_overlays(A.overlays)
-	if (!isitem(A))
-		I.layer = A.layer + FREE_VIEW_DEPTH * (view_depth_key(A, bearing) %% 64) / 64
-	if (owner.view_squash != 1)
-		I.layer = depth_layer(A, storey_of(A), TILT_THINGS)
+	if (owner.view_squash == 1)
+		I.layer = depth_layer(A)
+	else
+		I.layer = tilt_layer(A, storey_of(A), TILT_THINGS)
 		I.plane = TILT_PLANE
 		I.appearance_flags |= KEEP_TOGETHER
 		I.color = tilt_lit(A.color, tile_light(get_turf(A)))
@@ -557,7 +649,7 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 		creatures[L] = I
 		var/list/angles = leg_angles()
 		run_upright(I, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, 0, null, list(), lift_of(L))
-	var/want = owner.view_squash != 1 ? depth_layer(L, storey_of(L), TILT_CREATURES) : creature_depth_layer_at(L, view_depth_key(L, bearing_now()))
+	var/want = owner.view_squash != 1 ? tilt_layer(L, storey_of(L), TILT_CREATURES) : creature_depth_layer_at(L, depth_of(L) * (FREE_VIEW_DEPTH_TILES - 1))
 	if (I.layer != want)
 		I.layer = want
 	var/on = owner.view_squash != 1 ? TILT_PLANE : L.plane
@@ -573,6 +665,7 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 	tell = FALSE
 	var/list/edges = null // the four covers round the player's own view
 	var/covered_view = null // the wider view they were placed for
+	var/obj/screen/free_view_edge/ahead = null // owned: holds pictures the client will need, under one of the covers.
 
 /datum/orbit_map_turn/free/update(time = 0)
 	if (!owner)
@@ -589,7 +682,45 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 			owner.screen -= E
 		qdel(E)
 	edges = null
+	if (ahead)
+		if (owner)
+			owner.screen -= ahead
+		QDEL_NULL(ahead)
 	return ..()
+
+/// Sends the client these pictures before they are shown: a picture it has not had yet is drawn black or not at all until it arrives. They are drawn under a cover, out of sight.
+/datum/orbit_map_turn/free/proc/send_ahead(list/pictures)
+	if (!owner || !pictures.len)
+		return
+	if (!ahead)
+		ahead = new
+		ahead.icon = null
+		ahead.color = null
+		ahead.layer = 0.4
+		ahead.appearance_flags |= KEEP_TOGETHER
+	var/list/laid = list()
+	for (var/picture in pictures)
+		var/mutable_appearance/P = new(picture)
+		// Its own place in the world, and a transform kept from its holder's, would take it out from under the cover.
+		P.appearance_flags = KEEP_TOGETHER
+		P.transform = matrix()
+		P.pixel_w = 0
+		P.pixel_z = 0
+		P.plane = FLOAT_PLANE
+		P.layer = FLOAT_LAYER
+		laid += P
+	ahead.overlays = laid
+	place_ahead()
+
+/// Puts the pictures sent ahead under the right hand cover, once there is one.
+/datum/orbit_map_turn/free/proc/place_ahead()
+	if (!ahead || !grown_view)
+		return
+	var/list/seen = getviewsize(owner.shown_view())
+	var/matrix/M = matrix()
+	M.Translate(seen[1] * 16 + pad_x / 2, 0)
+	ahead.transform = M
+	owner.screen |= ahead
 
 /// Covers what the wider view shows past the player's own, so a turned view never shows more ground than a square one.
 /datum/orbit_map_turn/free/proc/cover_edges()
@@ -599,6 +730,8 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 	if (!grown_view)
 		for (var/obj/screen/free_view_edge/E in edges)
 			owner.screen -= E
+		if (ahead)
+			owner.screen -= ahead
 		return
 	var/list/seen = getviewsize(owner.shown_view())
 	if (!edges)
@@ -620,6 +753,7 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 			M.Translate(0, way * (seen[2] * 16 + pad_y / 2))
 		E.transform = M
 	owner.screen |= edges
+	place_ahead()
 
 /obj/screen/free_view_edge
 	name = ""
@@ -728,6 +862,10 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 #undef FREE_VIEW_COAST
 #undef FREE_VIEW_HOLD_MAX
 #undef FREE_VIEW_DEPTH
+#undef FREE_VIEW_REORDER
+#undef FREE_VIEW_DRIFT
+#undef FREE_VIEW_DEPTH_TILES
+#undef FREE_VIEW_AHEAD
 #undef FREE_VIEW_LIES
 #undef FREE_VIEW_STANDS
 #undef FREE_PIC_IMAGE

@@ -4,6 +4,7 @@
 #define TILT_STOREY 40
 /// Of a tile's depth, how much is left on a tilted screen.
 #define TILT_SQUASH 0.625
+#define TILT_DRIFT 20 // rows the player walks before the middle of the order is moved to them
 // What is drawn on one storey of a tile, back to front.
 #define TILT_FACE 0
 #define TILT_TOP 1
