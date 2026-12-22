@@ -12,6 +12,11 @@
 	haul_built.dir = EAST
 	haul_built.matrix = list()
 	haul_built.check_corners()
+	haul_built.check_matrix()
+	var/list/cell = haul_built.matrix["2,1"]
+	haul_check(cell[4] == "2,1", "its turning square reads the same facing east")
+	// As an older save left it.
+	cell[4] = "1,2"
 	W.away_errand["at"] = list(haul_built.x, haul_built.y)
 	haul_land("europe")
 	haul_check(away_work_start(W), "they carry on in the far land")

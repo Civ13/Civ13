@@ -815,6 +815,9 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		return FALSE
 	if (isemptylist(corners) && !check_corners())
 		return FALSE
+	// One saved with its rows and columns swapped, as check_matrix() once wrote them facing east or west, is built anew.
+	if (length(matrix) && islist(matrix["2,1"]) && matrix["2,1"][4] != "2,1")
+		matrix = list()
 	if (isemptylist(matrix) && !check_matrix())
 		return FALSE
 	if (maxdist < 1 || maxdist > VEHICLE_MAX_TURNING_SQUARE)
