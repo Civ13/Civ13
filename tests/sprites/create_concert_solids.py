@@ -222,7 +222,17 @@ def led_strip():
     return Solid(32, 3, 3).box(0, 0, 0, 32, 3, 3, lambda x, y, z: (196, 196, 208) if z == 0 else (244, 244, 250))
 
 
+def house_light():
+    """A shade on its cord, over people's heads: a storey is 64 high."""
+    shade = (112, 124, 104)
+    s = Solid(18, 18, 63, 7, 7).box(8, 8, 50, 9, 9, 63, INK).drum(9, 9, 2, 2, 49, 51, STEEL)
+    for i in range(6):
+        s.drum(9, 9, 3 + i, 3 + i, 48 - i, 49 - i, shade)
+    return s.drum(9, 9, 7, 7, 42, 43, (232, 236, 214)).drum(9, 9, 3, 3, 40, 43, (255, 240, 190))
+
+
 THINGS = {
+    "house_light": house_light,
     "truss": truss_run, "led_strip": led_strip, **{f"screen_{p}": lambda p=p: screen(p) for p in "lmr"},
     "drum_kit": drum_kit, "stage_keyboard": stage_keyboard, "dj_decks": dj_decks, "line_array": line_array, "truss_leg": truss_leg,
     "tower": speaker_tower, "amp_rack": amp_rack, "sub": subwoofer, "flight_case": flight_case,

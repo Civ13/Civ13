@@ -638,6 +638,8 @@
 	colours = list("#FFD9AE")
 	layer = LIGHT_FIXTURE_CEILING_LAYER
 	alpha = LIGHT_FIXTURE_CEILING_ALPHA
+	tilt_state = "house_light"
+	tilt_glows = TRUE
 
 /obj/structure/concert/light/house/switch_on()
 	on = TRUE
