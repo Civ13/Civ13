@@ -79,6 +79,14 @@ Workers build no workshop without an order. When the faction needs a truck
 one, a worker walks to the work board and proposes a workshop. It is not proposed
 again for three days once a leader takes it down.
 
+## Approval
+
+Every proposal is announced by `announce_faction_plan()`
+(`agent_control/agent_discord_requests.dm`): in chat to the leader and officers with
+the plans power who are playing, and as a Discord notice to those who are away and
+turned it on. They can approve it or take it down from Discord
+([Discord bridge](agent-control.md)) with the same standing as at the board.
+
 ## For away workers
 
 `find_building()` (`faction_away_building.dm`) works through the building plans in

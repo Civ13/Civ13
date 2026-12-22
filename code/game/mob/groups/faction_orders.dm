@@ -62,6 +62,7 @@
 	var/list/row = add_faction_plan(faction, "works-[key]-[world.realtime]-[rand(1000, 9999)]", K[1], "C13WORKS/[key]", 0, 0, 0, wanted, approved, by, by_owner)
 	if (islist(row))
 		row["seek"] = TRUE
+		announce_faction_plan(faction, row)
 	return row
 
 /// The faction's unfinished order for the workshop key, proposed ones included, or null.
@@ -198,6 +199,7 @@
 	row["seek"] = TRUE
 	row["room"] = list(kind, size, stone, wooden)
 	map.count_faction_plan(work_order_faction, row)
+	map.announce_faction_plan(work_order_faction, row)
 	return null
 
 /// The board's forms for orders that need no sheet.

@@ -152,7 +152,7 @@ Members can post design sheets on the work board, so everyone knows what the fac
 
 **Posting a vehicle.** Any ship, submarine, land vehicle, plane, airship, train, spacecraft or rocket sheet can be posted. To choose where it is built, stand beside the workshop, slipway or rail works, use the sheet and pick **Mark this as the place to build it**. At the board, enter how many to build.
 
-**Approval.** Plans from the leader, or an officer with the building and vehicle plans power, go up at once. A plan from any other member waits until one of them presses **Approve**. They can also move a plan up the list, pause it or take it down.
+**Approval.** Plans from the leader, or an officer with the building and vehicle plans power, go up at once. A plan from any other member waits until one of them presses **Approve**. They can also move a plan up the list, pause it or take it down. They hear of a new request in chat, and can answer it [from Discord](Guide_to_the_Discord_Bot.md#requests-waiting-for-approval) when they are away.
 
 **Working on a plan:**
 

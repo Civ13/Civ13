@@ -169,4 +169,59 @@
 	build_p_check(length(forms) == 2 && length(faction_room_options()) == 7 && length(faction_room_sizes()) == 4, "the board offers seven rooms in four sizes")
 	build_p_check(!board.plans_order_room(L, "kitchen", "medium", "stone") && board.plans_order_room(L, "home", "small", "timber"), "one storey rooms only")
 	build_p_check(istext(map.order_faction_works("Eagles", "castle", 1, TRUE, "x", "x")), "no such workshop")
+	orders_p_discord(board, L, W)
 	qdel(D)
+
+/// Runs one Discord bridge action. Returns list(ok, result or error).
+/proc/orders_p_bridge(action, list/req)
+	var/datum/agent_identity/A = new
+	A.name = "discordbot"
+	A.scopes = list("discord_bridge")
+	try
+		return list(TRUE, agent_control.dispatch(action, A, req))
+	catch (var/exception/e)
+		if (e.name != "agent_control_error")
+			throw e
+		return list(FALSE, e.desc)
+
+/// An absent leader hears of a proposal and answers it from Discord; a member cannot.
+/proc/orders_p_discord(obj/structure/noticeboard/board, mob/living/human/L, mob/living/human/W)
+	if (!agent_control)
+		agent_control = new
+	config.webhook_can_fire = TRUE
+	config.webhook_address = "http://127.0.0.1:1/"
+	config.webhook_key = "probe"
+	webhook_dispatcher.queue = list()
+	webhook_dispatcher.running = TRUE // nothing is sent
+	for (var/list/old in map.faction_plans("Eagles").Copy())
+		map.remove_faction_plan("Eagles", old)
+	L.persistence_owner_ckey = "d:111111111111111111"
+	W.persistence_owner_ckey = "d:222222222222222222"
+	L.stat = UNCONSCIOUS
+	build_p_check(!map.can_manage_plans(L, "Eagles") && map.faction_power_standing(L, "Eagles", "plans"), "the leader is asleep")
+	map.order_faction_works("Eagles", "car", 1, TRUE, W.real_name, W.persistence_owner_ckey)
+	build_p_check(!length(webhook_dispatcher.queue), "an approved order tells nobody")
+	var/list/asked = map.order_faction_works("Eagles", "hangar", 2, FALSE, W.real_name, W.persistence_owner_ckey)
+	var/list/sent = webhook_dispatcher.queue
+	var/ticket = faction_plan_ticket(asked)
+	var/notice = length(sent) == 1 ? url_decode(json_encode(sent)) : ""
+	build_p_check(findtext(notice, "plan_waiting") && findtext(notice, "111111111111111111") && findtext(notice, ticket) && !findtext(notice, asked["id"]), "a proposal tells the leader, once: [length(sent)] [notice]")
+	var/list/listed = orders_p_bridge("plans_list", list("discord" = "111111111111111111"))
+	var/list/row = listed[1] && length(listed[2]["characters"]) == 1 ? listed[2]["characters"][1] : null
+	var/list/requests = row?["requests"]
+	build_p_check(row?["officer"] && length(requests) == 1 && requests[1]["id"] == ticket && requests[1]["wanted"] == 2, "Discord lists the one that waits: [json_encode(listed)]")
+	var/list/member = orders_p_bridge("plans_list", list("discord" = "222222222222222222"))
+	build_p_check(member[1] && length(member[2]["characters"]) == 1 && !member[2]["characters"][1]["officer"] && !length(member[2]["characters"][1]["requests"]), "a member is shown none")
+	var/list/refused = orders_p_bridge("plans_answer", list("discord" = "222222222222222222", "slot" = 1, "plan" = ticket, "answer" = "approve"))
+	build_p_check(!refused[1] && findtext(refused[2], "refused") && asked["status"] == "proposed", "and cannot approve: [refused[2]]")
+	var/list/odd = orders_p_bridge("plans_answer", list("discord" = "111111111111111111", "slot" = 1, "plan" = ticket, "answer" = "maybe"))
+	build_p_check(!odd[1] && asked["status"] == "proposed", "an unknown answer changes nothing")
+	var/list/yes = orders_p_bridge("plans_answer", list("discord" = "111111111111111111", "slot" = 1, "plan" = ticket, "answer" = "approve"))
+	build_p_check(yes[1] && asked["status"] == "open", "the leader approves it: [json_encode(yes)]")
+	var/list/again = orders_p_bridge("plans_answer", list("discord" = "111111111111111111", "slot" = 1, "plan" = ticket, "answer" = "decline"))
+	build_p_check(!again[1] && map.faction_plan("Eagles", asked["id"]), "an old button cannot take it down after that")
+	var/list/other = map.order_faction_works("Eagles", "airship", 1, FALSE, W.real_name, W.persistence_owner_ckey)
+	var/list/no = orders_p_bridge("plans_answer", list("discord" = "111111111111111111", "slot" = 1, "plan" = faction_plan_ticket(other), "answer" = "decline"))
+	build_p_check(no[1] && !map.faction_plan("Eagles", other["id"]), "and takes another down")
+	var/list/gone = orders_p_bridge("plans_answer", list("discord" = "111111111111111111", "slot" = 1, "plan" = faction_plan_ticket(other), "answer" = "approve"))
+	build_p_check(!gone[1] && findtext(gone[2], "not_found"), "which is gone then: [gone[2]]")

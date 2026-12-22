@@ -163,6 +163,11 @@
 	if (row["kind"] == "building")
 		build_markers_share(row["id"], status == PLAN_PROPOSED ? "" : faction)
 
+/// Approves or resumes a plan, so it can be worked on.
+/obj/map_metadata/proc/open_faction_plan(faction, list/row)
+	set_faction_plan_status(faction, row, PLAN_OPEN)
+	count_faction_plan(faction, row)
+
 /// Takes a plan down. Its pegs stay for whoever drove them, unless a member working while away did.
 /obj/map_metadata/proc/remove_faction_plan(faction, list/row)
 	var/list/rows = faction_plans(faction)
@@ -511,6 +516,7 @@
 		row["oy"] = S.peg_y
 		map.set_faction_plan_status(work_order_faction, row, row["status"])
 		map.count_faction_plan(work_order_faction, row)
+	map.announce_faction_plan(work_order_faction, row)
 	return null
 
 /// Copies plan row onto the blank sheet H holds, with its site. Returns why not, or null once copied.
@@ -614,10 +620,10 @@
 				refusal = "Only the leader or an officer who keeps the plans can do that."
 			else if (action == "plan_up")
 				map.raise_faction_plan(faction, row)
+			else if (row["status"] != PLAN_DONE && action == "plan_open")
+				map.open_faction_plan(faction, row)
 			else if (row["status"] != PLAN_DONE)
-				map.set_faction_plan_status(faction, row, action == "plan_open" ? PLAN_OPEN : PLAN_PAUSED)
-				if (action == "plan_open")
-					map.count_faction_plan(faction, row)
+				map.set_faction_plan_status(faction, row, PLAN_PAUSED)
 	if (refusal)
 		to_chat(H, SPAN_WARNING(refusal))
 	return TRUE
