@@ -6,6 +6,8 @@
 
 #define LIMINAL_FOUND_MARKER "FOUND_MARKER"
 #define LIMINAL_SERVICE_DONE "SERVICE_DONE"
+#define LIMINAL_MOST_PLAYERS 24
+#define LIMINAL_MOST_THREATS 6
 
 var/global/list/liminal_gates = list()
 
@@ -17,17 +19,23 @@ var/global/list/liminal_gates = list()
 	var/state = "PLANNED"
 	var/list/flags = list()
 	var/list/participants = list() // admitted bodies, in admission order
-	var/max_participants = 4
-	var/admission_window = 600 // 60 s after the first admission
+	var/joined = 0 // everyone ever admitted, whatever became of them
+	var/max_participants = 12
+	var/admission_window = 1200 // 2 min after the first admission
+	var/scattered = FALSE // the Scattered round type: people get out one by one
+	var/list/left = list() // names of those who got out of a Scattered round
 	var/hold_needed = 200 // 20 s, tunable 10-120 s
 	var/deadline_length = 9000 // 15 min, tunable 10-30 min
 	var/started_at = null
 	var/hold_started = null
 	var/end_reason = null
 	var/list/history = list()
-	// Slice 5: at most one sound-hunting threat, never before the arrival grace.
+	// One threat for every four players, one at a time, never before the arrival grace.
 	var/threat_grace = 300 // 30 s after the clock starts
+	var/threat_gap = 300 // 30 s between one threat and the next
 	var/threat_state = "WAITING" // WAITING, SPAWNED or NONE (no site); never reverts
+	var/threats = 0
+	var/next_threat = null // set once the first one is placed
 
 /// Returns TRUE when this round has ended.
 /datum/liminal_round/proc/terminal()
@@ -38,16 +46,26 @@ var/global/list/liminal_gates = list()
 	history += text
 
 /// Sets the hold time, deadline and team cap of a planned round. Returns FALSE if the values are invalid.
-/datum/liminal_round/proc/configure(hold_seconds, deadline_minutes, team_cap = 4)
+/datum/liminal_round/proc/configure(hold_seconds, deadline_minutes, team_cap = 12)
 	if (state != "PLANNED")
 		return FALSE
-	if (!liminal_whole(hold_seconds, 10, 120) || !liminal_whole(deadline_minutes, 10, 30) || !liminal_whole(team_cap, 1, 4))
+	if (!liminal_whole(hold_seconds, 10, 120) || !liminal_whole(deadline_minutes, 10, 30) || !liminal_whole(team_cap, 1, LIMINAL_MOST_PLAYERS))
 		return FALSE
 	hold_needed = hold_seconds * 10
 	deadline_length = deadline_minutes * 600
 	max_participants = team_cap
 	state = "VALIDATED"
 	note("VALIDATED")
+	return TRUE
+
+/// Makes this a Scattered round for up to cap people. Only before anyone has joined.
+/datum/liminal_round/proc/scatter(cap, window)
+	if (!(state in list("VALIDATED", "READY")) || !liminal_whole(cap, 1, LIMINAL_MOST_PLAYERS) || !liminal_whole(window, 0, deadline_length))
+		return FALSE
+	scattered = TRUE
+	max_participants = cap
+	admission_window = window
+	note("SCATTERED")
 	return TRUE
 
 /// Marks a validated round ready once policy is admitted. Returns FALSE otherwise.
@@ -79,7 +97,7 @@ var/global/list/liminal_gates = list()
 		return FALSE
 	if (H in participants)
 		return TRUE
-	if (participants.len >= max_participants)
+	if (joined >= max_participants)
 		return FALSE
 	if (state == "READY")
 		state = "EXPLORING"
@@ -88,7 +106,28 @@ var/global/list/liminal_gates = list()
 	else if (state != "EXPLORING" || now - started_at > admission_window)
 		return FALSE
 	participants += H
+	joined++
 	return TRUE
+
+/// Records that H got out of a Scattered round. Returns FALSE if H cannot leave now.
+/datum/liminal_round/proc/get_out(mob/living/human/H)
+	if (!scattered || state != "TASKS_DONE" || !admitted(H) || H.stat == DEAD)
+		return FALSE
+	participants -= H
+	left += H.real_name
+	note("LEFT")
+	return TRUE
+
+/// Returns how many of present people have to stand at the exit to hold it: half of them.
+/datum/liminal_round/proc/holders_needed(present)
+	return max(1, round((present + 1) / 2))
+
+/// Returns how many threats this round should have had by now, with alive people still inside.
+/datum/liminal_round/proc/threats_wanted(alive)
+	. = 1 + round((joined - 1) / 4)
+	if (scattered) // everyone it takes brings another
+		. += max(0, joined - left.len - alive)
+	return min(., LIMINAL_MOST_THREATS)
 
 // Shared, monotone and idempotent. Returns GRANTED, HELD or REFUSED.
 /// Grants the named flag to H when allowed in the current state, returning a result text.
@@ -114,13 +153,24 @@ var/global/list/liminal_gates = list()
 	return "GRANTED"
 
 // alive: admitted bodies not dead. in_zone: admitted conscious bodies in the
-// extraction zone. Escape is checked before the deadline on the same step.
-/// Advances the round state given time now, the number alive and whether they are in the zone. Returns the state.
-/datum/liminal_round/proc/advance(now, alive, in_zone)
+// extraction zone. present: those alive whose player is connected, all of them
+// unless given. Escape is checked before the deadline on the same step.
+/// Advances the round state given time now, the number alive and how many are in the zone. Returns the state.
+/datum/liminal_round/proc/advance(now, alive, in_zone, present = alive)
 	if (terminal() || !isnum(now) || !(state in list("EXPLORING", "TASKS_DONE", "EXTRACTING")))
 		return state
+	if (scattered)
+		if (!alive || now - started_at >= deadline_length)
+			if (!left.len)
+				fail(alive ? "DEADLINE" : "NO_SURVIVORS")
+				return state
+			state = "ESCAPED"
+			end_reason = alive ? "DEADLINE" : "EXTRACTED"
+			note("ESCAPED")
+		return state
+	var/held = in_zone >= holders_needed(present)
 	if (state == "EXTRACTING")
-		if (!in_zone)
+		if (!held)
 			state = "TASKS_DONE"
 			hold_started = null
 			note("HOLD_BROKEN")
@@ -135,26 +185,29 @@ var/global/list/liminal_gates = list()
 	if (now - started_at >= deadline_length)
 		fail("DEADLINE")
 		return state
-	if (state == "TASKS_DONE" && in_zone)
+	if (state == "TASKS_DONE" && held)
 		state = "EXTRACTING"
 		hold_started = now
 		note("EXTRACTING")
 	return state
 
-// True once the arrival grace has passed in a live round and no threat was
-// placed yet. The caller still checks the site is out of everyone's sight.
-/// Returns TRUE when it is time for the round's threat to appear.
-/datum/liminal_round/proc/threat_due(now)
-	if (threat_state != "WAITING" || terminal() || !isnum(now) || !(state in list("EXPLORING", "TASKS_DONE", "EXTRACTING")))
+// True once the arrival grace has passed in a live round that has fewer threats
+// than wanted, and the last one came long enough ago. The caller still checks
+// the site is out of everyone's sight.
+/// Returns TRUE when it is time for a threat to appear.
+/datum/liminal_round/proc/threat_due(now, wanted = 1)
+	if (threat_state == "NONE" || threats >= wanted || terminal() || !isnum(now) || !(state in list("EXPLORING", "TASKS_DONE", "EXTRACTING")))
 		return FALSE
-	return now - started_at >= threat_grace
+	return now >= (isnull(next_threat) ? started_at + threat_grace : next_threat)
 
-/// Records whether the threat was placed. Returns FALSE if it was already resolved.
-/datum/liminal_round/proc/threat_placed(spawned)
-	if (threat_state != "WAITING")
+/// Records at time now that count threats were placed, or with none that there never will be any. Returns FALSE if that was settled before.
+/datum/liminal_round/proc/threat_placed(count, now = 0)
+	if (threat_state == "NONE" || (!count && threat_state != "WAITING"))
 		return FALSE
-	threat_state = spawned ? "SPAWNED" : "NONE"
-	note(spawned ? "THREAT" : "THREAT_NONE")
+	threats += count
+	next_threat = now + threat_gap
+	threat_state = count ? "SPAWNED" : "NONE"
+	note(count ? "THREAT" : "THREAT_NONE")
 	return TRUE
 
 // Explicit early-1990s policy. Only listed types may be issued to participants
