@@ -66,7 +66,7 @@ The weather process still rolls the season's pool through
 [weather-policy.md](weather-policy.md). A wet or extreme result now calls
 `weather_roll()`, which sends one storm across the map instead of changing
 every zone. The storm forms on a low's front ([weather-fronts.md](weather-fronts.md)). Wide maps are rolled more often and hold more storms at once
-(`weather_system_capacity()`: one per 40,000 tiles, at most 6).
+(`weather_system_capacity()`: one per 40,000 tiles, at most 26).
 
 The scripted blizzard, sandstorm and heat wave timers are gone, along with
 their saved callbacks. `map.triggered_blizzard` and `map.triggered_sandstorm`

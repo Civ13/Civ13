@@ -429,8 +429,8 @@ var/global/hvac_generation = 0
 	H.loft_floor = L
 	H.loft_moved_at = world.time
 	if (isnull(H.loft_old_layer))
-		H.loft_old_layer = H.layer
-	H.layer = LOFT_WALKER_LAYER
+		H.loft_old_layer = creature_depth_true_layer(H)
+	H.creature_depth_set_layer(LOFT_WALKER_LAYER)
 	H.invisibility = L.hide_level
 	H.loft_draw_together()
 	H.loft_cues_show()
