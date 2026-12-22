@@ -1453,6 +1453,7 @@
 #include "code\modules\1713\weather_lightning.dm"
 #include "code\modules\1713\lightning_rod.dm"
 #include "code\modules\1713\weather_policy.dm"
+#include "code\modules\1713\weather_glaze.dm"
 #include "code\modules\1713\weather_precip.dm"
 #include "code\modules\1713\waterworks_designer.dm"
 #include "code\modules\1713\water_treatment.dm"

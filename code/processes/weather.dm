@@ -55,7 +55,8 @@
 		map.triggered_blizzard = FALSE
 		map.triggered_sandstorm = FALSE
 		weather_system_spawn(WEATHER_SYSTEM_STORM, TRUE, null, null, 600)
-	if (map.triggered_heatwave || (season == SEASON_SUMMER && prob(1) && prob(50)))
+	// Lands that share their weather get summer's heat waves from the shared highs (weather_shared.dm).
+	if (map.triggered_heatwave || (season == SEASON_SUMMER && !weather_shared_storms_on() && prob(1) && prob(50)))
 		map.triggered_heatwave = FALSE
 		if (weather_systems.len == weather_storm_count)
 			weather_system_spawn(WEATHER_SYSTEM_HEAT, FALSE, null, null, 600)
@@ -72,3 +73,4 @@
 	weather_tornado_step()
 	weather_chunks_step()
 	weather_fog_view_step() // weather_fog.dm
+	weather_glaze_view_step() // weather_glaze.dm
