@@ -316,6 +316,7 @@ Stand next to the wheel and click it to open the helm. A ship starts with its **
 | **Sails** | Hoists or takes in the sails on every mast. |
 | **Engine** | Turns the engine on or off. |
 | **Increase / Decrease Speed** | Engine speed: slow, half and full. Decreasing from slow stops the ship, and decreasing again turns the engine off. |
+| **Helm displays** | Opens a bigger window with her [HELM and CHART pages](#building-your-own-hull). |
 
 **To set sail:** hoist the sails, then lift the anchor.
 
@@ -821,6 +822,8 @@ Click the tiller to sail:
 - **CHART:** a plot around her with the ships, boats and aircraft her lookout sees and the harbours on this sea, with a key to make for a berth. **Click the chart to lay a line there.** It goes round what lies between and tacks under sail, like a Ctrl+clicked passage, but she stays as she is until you choose **Follow the line**. Each leg shows its heading, length and time, and her outline is drawn at each turn. The shaded fan is how far off the line she could be: a better compass aboard makes it narrower. **Add places** makes your next clicks carry the line on, up to 12 places. While she follows a line, the longer one is laid beside it and she keeps to the old one until you choose **Follow the line** again. **Anchor at the end** drops anchor there instead of only stopping. Channels between [leading marks](#leading-marks) are drawn as a dashed line, with a key to come in by each.
 
 The keys give the same orders as the tiller's menu, with the same rules.
+
+A modular ship has **HELM** and **CHART** too: press **Helm displays** in the window of her wheel. Her HELM page has a telegraph only when she has an engine, keys for the sails and the engine, and **Q**/**E** move her rudder a step.
 
 - **Sails:** with nothing to drive her she is poled along at slow ahead. Craft a **ship mast** (15 planks, vehicle parts), stand it on one of her floors and rig a **small sail** on it (click the mast with the sail). With the wind across her, one rigged mast gives half ahead to a hull of up to **31 tiles**, two masts up to 62, and so on. Running straight before the wind a mast drives 23 tiles, and pointing into it hardly any: in irons a hull under sail alone only drifts (see [Sailing and the wind](#sailing-and-the-wind)). The tiller tells you how many sails are drawing, how the wind stands to her and the best speed she makes. Sails are set while she is under way and furled at anchor, and need no fuel.
 - **Oars:** craft **rowing benches** (6 planks each, Oared Ships) and set them on her floors. Someone sitting on a bench (drag yourself onto it) rows when she is under way. Each manned bench pushes **4 tiles** of hull, and oars count toward full ahead as well as half ahead, so seven benches row a 13-tile galley at full ahead. Rowing tires the rowers: slow ahead can be kept up for as long as you like, half ahead wears a crew out over a few minutes and full ahead in about two. A rower who is spent stops pulling and she loses way, so change rowers or ease off and let them rest. On a [voyage](#voyages-to-new-lands) oars are no faster than sails.

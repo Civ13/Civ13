@@ -93,7 +93,10 @@
 	var/list/angles = list()
 	for (var/i = 0 to steps - 1)
 		angles += orbit_heading_normal(first + i * 360 / steps)
-	var/list/paces = course_paces(angles)
+	return sea_pace_shares(course_paces(angles))
+
+/// Returns each of paces as a share of the fastest of them.
+/proc/sea_pace_shares(list/paces)
 	var/most = 0
 	for (var/found in paces)
 		most = max(most, found)
