@@ -305,8 +305,7 @@ var/boat_runtime_error = FALSE
 	var/deadline = world.time + delay
 	while (world.time < deadline)
 		sleep(world.tick_lag)
-		SStimer.state = SS_RUNNING
-		SStimer.fire()
+		timer_subsystem().fire()
 
 /proc/boat_sail_checks()
 	var/old_wind = map.winddirection

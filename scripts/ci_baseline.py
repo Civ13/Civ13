@@ -1977,7 +1977,7 @@ SUITES = {
         'paths': ('tests/use_hints/', 'code/game/objects/structures/use_hints.dm'), 'shared_paths': (
             'code/game/objects/structures/wild.dm',)},
     'log_runtimes': {'files': ('tests/log_runtimes/test_log_runtimes.py',),
-        'paths': ('tests/log_runtimes/', 'code/modules/statpanel/statpanel.dm', 'code/controllers/subsystem/timer.dm'), 'shared_paths': ()},
+        'paths': ('tests/log_runtimes/', 'code/modules/statpanel/statpanel.dm'), 'shared_paths': ()},
     'statue_design': {'files': ('tests/statue_design/test_statue_design.py',),
         'paths': ('tests/statue_design/', 'code/modules/1713/statue_design.dm', 'icons/obj/statue_poses.dmi'),
         'shared_paths': ('code/game/objects/structures/religious.dm',)},

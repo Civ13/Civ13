@@ -86,8 +86,7 @@ var/sl_runtime_error = FALSE
 	var/deadline = world.time + 3005
 	while (world.time < deadline)
 		sleep(world.tick_lag)
-		SStimer.state = SS_RUNNING
-		SStimer.fire()
+		timer_subsystem().fire()
 	sl_check(!restored.piglet && restored.icon_living == initial(restored.icon_living), "a restored male piglet grows into its adult form")
 	sl_check(!male.piglet && male.mob_size == MOB_MEDIUM && male.icon_living == initial(male.icon_living) && male.meat_amount == initial(male.meat_amount), "the male wild boar matures")
 	sl_check(!female.piglet && female.mob_size == MOB_MEDIUM, "the female wild boar matures")

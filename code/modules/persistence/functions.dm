@@ -217,9 +217,8 @@ var/global/list/persistence_last_save = null
 // never drop a relationship merely because it points to another z-level.
 /datum/proc/persistence_runtime_var(key)
 	// Weak handles cache native references from this process, never durable IDs.
-	// Pending timers belong to this process too: a saved /datum/timedevent
-	// comes back without its callback and stops the load.
-	return key == "persistence_export_frame" || key == "weak_reference" || key == "active_timers" || persistence_declared_tmp(src, key)
+	// Pending timers belong to this process too: the core keeps them in a tmp var.
+	return key == "persistence_export_frame" || key == "weak_reference" || persistence_declared_tmp(src, key)
 
 // Engine built-ins that BYOND marks tmp. The saver and loader handle these
 // themselves (position, appearance, bounds), so their treatment is unchanged.

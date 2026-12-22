@@ -11,8 +11,6 @@
 /datum
 	// gc_destroyed, weak_reference and the signal lists are the core's (core/datums/).
 
-	/// Active timers with this datum as the target
-	var/list/active_timers
 	var/interaction_flags = NONE //Defined at the datum level since some can be interacted with.
 
 	/// Datum level flags
@@ -22,7 +20,7 @@
 	 * Lazy associative list of currently active cooldowns.
 	 *
 	 * `cooldowns[COOLDOWN_INDEX] = add_timer()`
-	 * add_timer() returns the truthy value of -1 when not stoppable, and else a truthy numeric index
+	 * addtimer() returns the timer's id, which is always truthy
 	 */
 	var/list/cooldowns
 
@@ -57,8 +55,8 @@
  * Return an appropriate [QDEL_HINT][QDEL_HINT_QUEUE] to modify handling of your deletion;
  * in most cases this is [QDEL_HINT_QUEUE].
  *
- * The base case erases timers pointing to this datum. The core's qdel() (core/datums/datum.dm) tells
- * whoever listens first, and drops its components and signals afterwards.
+ * The core's qdel() (core/datums/datum.dm) tells whoever listens first, which also drops the timers
+ * that would call this datum, and drops its components and signals afterwards.
  *
  * Returns [QDEL_HINT_QUEUE]
  */
@@ -71,13 +69,6 @@
 	weak_reference = null	//ensure prompt GCing of weakref.
 
 	cooldowns = null
-
-	var/list/timers = active_timers
-	active_timers = null
-	for(var/datum/timedevent/timer as anything in timers)
-		if(timer.spent && !(timer.flags & TIMER_DELETE_ME))
-			continue
-		qdel(timer)
 
 	return ..()
 

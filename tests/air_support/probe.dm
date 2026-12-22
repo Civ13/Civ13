@@ -1,4 +1,4 @@
-// Visible air support jets on SStimer, headless (run.py).
+// Visible air support jets on timers, headless (run.py).
 /world
 	maxx = 200
 	maxy = 200
@@ -48,7 +48,7 @@ var/as_failures = 0
 
 /proc/as_run()
 	if (!fexists("skip_start.txt"))
-		Master.start_timer_loop()
+		start_timers()
 	try
 		as_cases()
 	catch (var/exception/e)
