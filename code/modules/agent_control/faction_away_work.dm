@@ -403,6 +403,8 @@
 		return TRUE
 	if (!choose_work())
 		return put_away()
+	if (haul_load && haul_load.loc == H) // set aside for what they do next (find_repair())
+		return TRUE
 	// Hauling comes before a tree, and needs a hand.
 	if (work_spot && (task != "fell" || !haul_load))
 		work_site()

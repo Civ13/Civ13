@@ -2317,6 +2317,11 @@ SUITES = {
         'paths': ('tests/banking/',), 'shared_paths': (
             'code/modules/1713/banking.dm', 'code/modules/naval/hull_ledger.dm',
             'config/crafting/material_recipes_global.txt')},
+    # A bank's exchange desk and the saved currency list (the native probe is tests/bank_exchange/probe.dm).
+    'bank_exchange': {'files': ('tests/bank_exchange/test_source.py',),
+        'paths': ('tests/bank_exchange/',), 'shared_paths': (
+            'code/modules/1713/bank_exchange.dm', 'code/modules/1713/banking.dm',
+            'code/modules/1713/fiatcurrency.dm')},
     # Building permits and trading licences (the native probe is tests/faction_permits/probe.dm).
     'faction_permits': {'files': ('tests/faction_permits/test_source.py',),
         'paths': ('tests/faction_permits/',), 'shared_paths': (
@@ -2416,6 +2421,7 @@ SUITES = {
     # Away workers who build vehicles (the native probe is in the same folder).
     'faction_away_vehicles': {'files': ('tests/faction_away_vehicles/test_source.py',),
         'paths': ('tests/faction_away_vehicles/', 'code/modules/agent_control/faction_away_vehicles.dm',
+            'code/modules/agent_control/faction_away_repairs.dm',
             'code/modules/agent_control/faction_away_ships.dm', 'code/modules/naval/slipway.dm',
             'code/modules/agent_control/faction_away_driving.dm', 'code/modules/agent_control/faction_away_trips.dm',
             'code/game/mob/groups/faction_vehicles.dm'), 'shared_paths': (
