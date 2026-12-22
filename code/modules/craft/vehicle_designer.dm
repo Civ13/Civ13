@@ -186,13 +186,14 @@ var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()
 	return halves[1] + json_encode(vehicle_designer_data(V, D)) + halves[2]
 
 /proc/vehicle_designer_status(mob/user, text)
-	user << output(list2params(list(text)), "[VEHICLE_DESIGNER_WINDOW].browser:carStatus")
+	design_window_call(user, VEHICLE_DESIGNER_WINDOW, "carStatus", text)
 
 /proc/vehicle_designer_stats(mob/user, datum/vehicle_draught/D)
-	user << output(list2params(list(D.summary_text(user))), "[VEHICLE_DESIGNER_WINDOW].browser:carStats")
-	user << output(list2params(list(json_encode(D.figures(user)))), "[VEHICLE_DESIGNER_WINDOW].browser:carFigures")
+	var/mob/pilot = ismob(user) ? user : null // the Discord page has none
+	design_window_call(user, VEHICLE_DESIGNER_WINDOW, "carStats", D.summary_text(pilot))
+	design_window_call(user, VEHICLE_DESIGNER_WINDOW, "carFigures", json_encode(D.figures(pilot)))
 	var/datum/design_report/R = D.check_design()
-	user << output(list2params(list(json_encode(R.data()))), "[VEHICLE_DESIGNER_WINDOW].browser:carChecks")
+	design_window_call(user, VEHICLE_DESIGNER_WINDOW, "carChecks", json_encode(R.data()))
 	qdel(R)
 
 /datum/vehicle_designer/Topic(href, list/href_list)

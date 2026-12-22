@@ -1,0 +1,247 @@
+// The planners: picks one, shows its page from the game in a frame, and keeps designs in this
+// browser. A design is its code, which any design sheet in the game can import.
+const $ = id => document.getElementById(id);
+// kind: [name, what it plans, the window's width and height in the game]
+const KINDS = {
+  CAR: ['Vehicle or plane', 'Cars, trucks, tanks and planes', 1000, 730],
+  SHIP: ['Ship', 'Hulls, decks, sails and engines', 1180, 780],
+  SUB: ['Submarine', 'Pressure hull and fittings', 900, 580],
+  AIR: ['Airship', 'Gas cells, deck and engine', 1080, 760],
+  TRAIN: ['Train', 'Engines, cars and what is in them', 1120, 720],
+  CRAFT: ['Spacecraft', 'Modules on one or more decks', 1120, 720],
+  ROCKET: ['Rocket', 'Stages, tanks and payload', 1180, 760],
+  HOUSE: ['House', 'Walls, floors, roofs and furniture', 1180, 760],
+  HARBOR: ['Harbor', 'Piers, slipways, docks and boathouses', 850, 750],
+  WATER: ['Waterworks', 'Aqueducts and sewers', 840, 680],
+  RAIL: ['Railway', 'Track and curves', 1070, 775],
+  MECH: ['Contraption', 'Levers, cords, gates and bells', 780, 640],
+  STATION: ['Space station', 'Modules around a core', 1120, 720],
+  SEABASE: ['Underwater base', 'Modules on the sea floor', 1120, 720],
+};
+const GROUPS = [['Vehicles', ['CAR', 'SHIP', 'SUB', 'AIR', 'TRAIN', 'CRAFT', 'ROCKET']], ['Buildings', ['HOUSE', 'HARBOR', 'WATER', 'RAIL', 'MECH', 'STATION', 'SEABASE']]];
+const KEPT = 60, FAILED = "The game isn't answering right now.";
+
+const store = {
+  read(key, none) { try { return JSON.parse(localStorage.getItem(key)) ?? none; } catch { return none; } },
+  write(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } },
+};
+const designs = () => store.read('civ13.designs', []).filter(d => KINDS[d?.kind] && typeof d.code === 'string');
+/** The kind a design code is for, or null. */
+const kindOf = code => { const kind = /^C13([A-Z]+)\//.exec(code)?.[1]; return KINDS[kind] ? kind : null; };
+
+let kind = null, frame = null, first = null, state = {}, turn = 0, close = null; // close up or the whole page; null until picked
+
+/** One planner request at a time: the service answers one per person. */
+let line = Promise.resolve();
+function ask(body) {
+  const mine = line.then(async () => {
+    for (let tries = 0; ; tries++) {
+      try {
+        const response = await fetch('/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const answer = await response.json();
+        if (response.status !== 409 || tries > 4) return answer;
+      } catch { return { error: 'offline', message: 'The connection dropped. Try again.' }; }
+      await new Promise(r => setTimeout(r, 300));
+    }
+  });
+  line = mine;
+  return mine;
+}
+
+let quiet = 0;
+function say(text) {
+  $('said').textContent = text;
+  clearTimeout(quiet);
+  if (text) quiet = setTimeout(() => { $('said').textContent = ''; }, 6000);
+}
+
+function fit() {
+  if (!kind) return;
+  const [, , width, height] = KINDS[kind], room = $('room'), paper = $('paper');
+  const whole = Math.min(1, room.clientWidth / width, Math.max(room.clientHeight / height, 0.75 * room.clientWidth / width));
+  const near = close ?? whole < 0.6, scale = near ? Math.max(0.85, whole) : whole;
+  const w = Math.max(width, Math.floor(room.clientWidth / scale)), h = Math.max(height, Math.floor(room.clientHeight / scale));
+  $('zoom').hidden = whole > 0.8;
+  $('zoom').textContent = near ? 'Whole page' : 'Close up';
+  paper.style.width = `${Math.floor(w * scale)}px`;
+  paper.style.height = `${Math.floor(h * scale)}px`;
+  if (frame) Object.assign(frame.style, { width: `${w}px`, height: `${h}px`, transform: `scale(${scale})` });
+}
+
+const last = () => `civ13.last.${kind}`;
+function keep(answer) {
+  if (!answer.code) return;
+  state = { code: answer.code, name: answer.name, tool: answer.tool, selection: answer.selection };
+  store.write(last(), answer.code);
+}
+
+async function open(wanted, code) {
+  const mine = ++turn;
+  kind = wanted;
+  state = {};
+  $('shelf').hidden = true;
+  $('desk').hidden = false;
+  $('kind').textContent = KINDS[kind][0];
+  $('paper').replaceChildren();
+  frame = null;
+  say('Opening');
+  let answer = await ask({ op: 'page', kind, code });
+  if (mine !== turn) return;
+  if (answer.error === 'bad_design' && code) {
+    store.write(last(), null);
+    answer = await ask({ op: 'page', kind });
+    if (mine !== turn) return;
+    if (!answer.error) answer.note = "That design couldn't be read, so this is a blank one.";
+  }
+  if (answer.error) return say(answer.message ?? FAILED);
+  first = { calls: answer.calls };
+  keep(answer);
+  if (code && !state.code) state.code = code;
+  frame = document.createElement('iframe');
+  frame.title = `${KINDS[kind][0]} planner`;
+  frame.srcdoc = answer.html;
+  $('paper').append(frame);
+  fit();
+  say(answer.note ?? '');
+}
+
+/** Puts the drawing in the list, over the one of the same kind and name. */
+function save({ code, name }) {
+  const all = designs().filter(d => d.kind !== kind || d.name !== name);
+  all.unshift({ kind, name, code });
+  if (!store.write('civ13.designs', all.slice(0, KEPT))) return say("This device won't keep designs. Copy the design code instead.");
+  if (kind === 'MECH' || kind === 'HARBOR') say('Saved in the app.');
+}
+
+const told = {
+  ready() { frame.contentWindow.postMessage(first, '*'); },
+  say({ text }) { say(text); },
+  import() { paste(); },
+  async room({ room, size, layout, side, stone, wooden }) { answerPage(await ask({ op: 'room', kind, room, size, layout, side, stone, wooden })); },
+  async check({ mode, code, name }) {
+    const at = turn, saving = mode !== 'preview', answer = await ask({ op: 'check', kind, code, name, ...(saving ? { save: '1' } : {}) });
+    if (at !== turn) return;
+    if (!answer.error) {
+      keep(answer);
+      if (saving) save(state);
+      if (mode === 'export') share();
+    }
+    answerPage(answer);
+  },
+  async step({ action, value }) {
+    if (action === 'import') return paste();
+    if (action === 'save') return save(state);
+    if (action === 'export') return share();
+    const at = turn, answer = await ask({ op: 'step', kind, code: state.code, tool: state.tool, selection: state.selection ?? undefined, action, value });
+    if (at !== turn) return;
+    if (!answer.error) keep(answer);
+    answerPage(answer);
+  },
+};
+function answerPage(answer) {
+  if (answer.error) return say(answer.message ?? FAILED);
+  frame?.contentWindow.postMessage({ calls: answer.calls, html: answer.html }, '*');
+}
+addEventListener('message', event => {
+  if (frame && event.source === frame.contentWindow && Object.hasOwn(told, event.data?.op)) told[event.data.op](event.data);
+});
+
+function dialog(title, help, text, go, action) {
+  $('code-title').textContent = title;
+  $('code-help').textContent = help;
+  $('code-text').value = text;
+  $('code-text').readOnly = text !== '';
+  $('code-said').textContent = '';
+  $('code-go').textContent = go;
+  $('code-go').onclick = action;
+  if (!$('code').open) $('code').showModal();
+  $('code-text').select();
+}
+
+function share(design = { kind, ...state }) {
+  if (!design.code) return say('Draw something first.');
+  dialog(`${KINDS[design.kind][0]}: ${design.name || 'design code'}`, 'In the game, use Import a design code on a design sheet to draw it there.', design.code, 'Copy', async () => {
+    const box = $('code-text');
+    box.focus();
+    box.select();
+    // Discord may not let the page use the clipboard directly.
+    let done = false;
+    try { await navigator.clipboard.writeText(box.value); done = true; } catch { done = document.execCommand('copy'); }
+    $('code-said').textContent = done ? 'Copied.' : "Copying isn't allowed here. Select the text and copy it.";
+  });
+}
+
+function paste() {
+  dialog('Open a design code', 'Paste a code from the game or a friend. It starts with C13.', '', 'Open', () => {
+    const code = $('code-text').value.trim(), wanted = kindOf(code);
+    if (!wanted) { $('code-said').textContent = "That isn't a vehicle or building design code."; return; }
+    $('code').close();
+    open(wanted, code);
+  });
+}
+
+function button(text, action, plain) {
+  const b = document.createElement('button');
+  b.textContent = text;
+  b.onclick = action;
+  if (plain) b.className = 'plain';
+  return b;
+}
+
+function shelf() {
+  turn++;
+  kind = frame = null;
+  $('paper').replaceChildren();
+  $('desk').hidden = true;
+  $('shelf').hidden = false;
+  if (!$('kinds').firstChild) {
+    for (const [title, kinds] of GROUPS) {
+      const heading = document.createElement('h2'), grid = document.createElement('div');
+      heading.textContent = title;
+      grid.className = 'grid';
+      for (const k of kinds) {
+        const card = button('', () => open(k, store.read(`civ13.last.${k}`, undefined) ?? undefined)), name = document.createElement('b'), what = document.createElement('span');
+        card.className = 'card';
+        card.dataset.kind = k;
+        name.textContent = KINDS[k][0];
+        what.textContent = KINDS[k][1];
+        card.append(name, what);
+        grid.append(card);
+      }
+      $('kinds').append(heading, grid);
+    }
+  }
+  const all = designs();
+  $('none').hidden = all.length > 0;
+  $('designs').replaceChildren(...all.map(d => {
+    const row = document.createElement('li'), name = document.createElement('b'), what = document.createElement('span');
+    name.textContent = d.name || 'Unnamed';
+    what.textContent = KINDS[d.kind][0];
+    let sure = false;
+    const away = button('Delete', () => {
+      if (!sure) { sure = true; away.textContent = 'Delete it?'; return; }
+      store.write('civ13.designs', designs().filter(o => o.kind !== d.kind || o.name !== d.name));
+      shelf();
+    }, true);
+    row.append(name, what, button('Open', () => open(d.kind, d.code)), button('Design code', () => share(d), true), away);
+    return row;
+  }));
+}
+
+$('back').onclick = shelf;
+$('fresh').onclick = () => {
+  const b = $('fresh');
+  if (b.dataset.sure) { delete b.dataset.sure; b.textContent = 'Start over'; store.write(last(), null); open(kind); return; }
+  b.dataset.sure = '1';
+  b.textContent = 'Clear this drawing?';
+  setTimeout(() => { delete b.dataset.sure; b.textContent = 'Start over'; }, 5000);
+};
+$('zoom').onclick = () => { close = $('zoom').textContent === 'Close up'; fit(); };
+$('share').onclick = () => share();
+$('paste').onclick = paste;
+$('code-close').onclick = () => $('code').close();
+new ResizeObserver(fit).observe($('room'));
+
+/** Shows the planners where they were left. */
+export function showPlanners() { if (!kind) shelf(); else fit(); }
+export function hidePlanners() { say(''); }

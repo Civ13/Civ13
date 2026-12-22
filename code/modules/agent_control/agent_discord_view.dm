@@ -38,6 +38,33 @@
 			return H
 	return null
 
+/// Returns the character Discord user id may view for this request (their own, or anyone's for staff), or fails.
+/proc/agent_discord_view_subject(id, list/req)
+	var/slot = null
+	if (!isnull(req["slot"]))
+		slot = text2num("[req["slot"]]")
+		if (!isnum(slot) || slot != round(slot) || slot < 1 || slot > character_slots_max)
+			agent_fail("invalid_args", "slot must be a character slot number")
+	var/list/accounts
+	var/target = req["ckey"]
+	if (!isnull(target))
+		target = ckey("[target]")
+		if (!length(target))
+			agent_fail("invalid_args", "ckey must be a BYOND key")
+	var/list/own = agent_discord_accounts(id)
+	if (target && !(target in own))
+		if (!agent_discord_is_staff(id))
+			agent_fail("refused", "You can only view your own characters.")
+		accounts = list(target)
+	else
+		accounts = own - "d:[id]"
+		if (!accounts.len)
+			agent_fail("not_found", "No BYOND key is verified to this Discord account. Use Verify Discord in game first.")
+	var/mob/living/human/H = agent_discord_view_body(accounts, slot)
+	if (!H)
+		agent_fail("absent", slot ? "That character is not living in this land." : "No character is being played in this land now.")
+	return H
+
 /// Agent action: one part of the view around the asker's character, or any player's for staff.
 /datum/agent_control/proc/act_discord_view(datum/agent_identity/A, list/req)
 	var/id = agent_discord_request_id(req)
@@ -48,29 +75,7 @@
 		if (!held || text2num("[req["view"]]") != held[1])
 			agent_fail("view_gone", "That view was replaced; start again with part 1.")
 	else
-		var/slot = null
-		if (!isnull(req["slot"]))
-			slot = text2num("[req["slot"]]")
-			if (!isnum(slot) || slot != round(slot) || slot < 1 || slot > character_slots_max)
-				agent_fail("invalid_args", "slot must be a character slot number")
-		var/list/accounts
-		var/target = req["ckey"]
-		if (!isnull(target))
-			target = ckey("[target]")
-			if (!length(target))
-				agent_fail("invalid_args", "ckey must be a BYOND key")
-		var/list/own = agent_discord_accounts(id)
-		if (target && !(target in own))
-			if (!agent_discord_is_staff(id))
-				agent_fail("refused", "You can only view your own characters.")
-			accounts = list(target)
-		else
-			accounts = own - "d:[id]"
-			if (!accounts.len)
-				agent_fail("not_found", "No BYOND key is verified to this Discord account. Use Verify Discord in game first.")
-		var/mob/living/human/H = agent_discord_view_body(accounts, slot)
-		if (!H)
-			agent_fail("absent", slot ? "That character is not living in this land." : "No character is being played in this land now.")
+		var/mob/living/human/H = agent_discord_view_subject(id, req)
 		// The HUD stays private to the player: none of it is collected.
 		var/list/dump = agent_view_dump(H, DISCORD_VIEW_RADIUS, null, TRUE)
 		dump["provenance"] = list("truthLayer" = "live-character-view")

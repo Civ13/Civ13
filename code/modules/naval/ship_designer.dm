@@ -324,8 +324,16 @@ var/global/list/ship_designer_sprites = ship_designer_sprites_table()
 		H << browse_rsc(ship_designer_sprites[sprite], sprite)
 	show_browse(H, ship_designer_html(src, D), "window=[SHIP_DESIGNER_WINDOW];size=1180x780")
 	onclose(H, SHIP_DESIGNER_WINDOW, src)
-	// The figures for the drawing as the window holds it (centred on the
-	// sheet), so the cells a check lights up are the window's own.
+	var/datum/ship_draught/shown = ship_designer_shown(D)
+	ship_designer_stats(H, shown)
+	qdel(shown)
+	if (D)
+		qdel(D)
+
+// The figures are for the drawing as the window holds it (centred on the
+// sheet), so the cells a check lights up are the window's own.
+/// Returns a new draught holding D (null for a blank sheet) where the window draws it.
+/proc/ship_designer_shown(datum/ship_draught/D)
 	var/datum/ship_draught/shown = new
 	shown.name = D ? D.name : "ship"
 	var/list/layout = ship_designer_layout(D)
@@ -340,10 +348,7 @@ var/global/list/ship_designer_sprites = ship_designer_sprites_table()
 				shown.set_deck(T[1], T[2], T[3], TRUE)
 	for (var/list/T in layout[2])
 		shown.set_deck_piece(T[1], T[2], T[3], length(T[4]) ? T[4] : null, T[5])
-	ship_designer_stats(H, shown)
-	qdel(shown)
-	if (D)
-		qdel(D)
+	return shown
 
 // Which heading of the window's palette each piece is drawn under. A piece
 // in none of them goes under "Other", so a new piece still shows.
@@ -822,21 +827,21 @@ $('nm').value=DATA.NAME;load(DATA.START,DATA.START_DECKS);levels();deckKey();mar
 
 /// Tells the designer window of user that change n was accepted.
 /proc/ship_designer_ack(mob/user, n)
-	user << output(list2params(list("[n]")), "[SHIP_DESIGNER_WINDOW].browser:shipAck")
+	design_window_call(user, SHIP_DESIGNER_WINDOW, "shipAck", "[n]")
 
 /// Shows status text in the designer window of user.
 /proc/ship_designer_status(mob/user, text)
-	user << output(list2params(list(text)), "[SHIP_DESIGNER_WINDOW].browser:shipStatus")
+	design_window_call(user, SHIP_DESIGNER_WINDOW, "shipStatus", text)
 
 // The figures go as fields (summary_data()); the window lays them out.
 /// Sends the summary statistics of draught D to the designer window of user.
 /proc/ship_designer_stats(mob/user, datum/ship_draught/D)
-	user << output(list2params(list(json_encode(D.summary_data()))), "[SHIP_DESIGNER_WINDOW].browser:shipStats")
+	design_window_call(user, SHIP_DESIGNER_WINDOW, "shipStats", json_encode(D.summary_data()))
 
 // Tells the window its drawing is the one on the sheet now.
 /// Tells the designer window of user that the draught was saved.
 /proc/ship_designer_saved(mob/user)
-	user << output(null, "[SHIP_DESIGNER_WINDOW].browser:shipSaved")
+	design_window_call(user, SHIP_DESIGNER_WINDOW, "shipSaved")
 
 /obj/item/ship_draught/Topic(href, list/href_list)
 	var/mob/living/human/H = usr

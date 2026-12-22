@@ -246,15 +246,15 @@
 
 /// Sends a status text to the user's train designer window.
 /proc/train_designer_status(mob/user, text)
-	user << output(list2params(list(text)), "[TRAIN_DESIGNER_WINDOW].browser:trainStatus")
+	design_window_call(user, TRAIN_DESIGNER_WINDOW, "trainStatus", text)
 
 /// Sends the draught summary and design check results to the user's train designer window.
 /proc/train_designer_stats(mob/user, datum/train_draught/D)
-	user << output(list2params(list(D.summary_text(FALSE))), "[TRAIN_DESIGNER_WINDOW].browser:trainStats")
+	design_window_call(user, TRAIN_DESIGNER_WINDOW, "trainStats", D.summary_text(FALSE))
 	// What it will do: rows of label, value and hint (train_figures.dm).
-	user << output(list2params(list(json_encode(D.figures()))), "[TRAIN_DESIGNER_WINDOW].browser:trainFigures")
+	design_window_call(user, TRAIN_DESIGNER_WINDOW, "trainFigures", json_encode(D.figures()))
 	var/datum/design_report/R = D.check_design()
-	user << output(list2params(list(json_encode(R.data()))), "[TRAIN_DESIGNER_WINDOW].browser:trainChecks")
+	design_window_call(user, TRAIN_DESIGNER_WINDOW, "trainChecks", json_encode(R.data()))
 	qdel(R)
 
 /datum/train_designer/Topic(href, list/href_list)

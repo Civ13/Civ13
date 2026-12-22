@@ -701,7 +701,84 @@ var/list/work_fixture_failures = list()
 	qdel(staff)
 	var/list/demoted = work_fixture_bridge("discord_view", list("discord" = "444444444444444444", "ckey" = "workfixturemember", "slot" = 2))
 	work_fixture_check(!demoted[1] && demoted[2] == "refused", "without the rank the same account is refused")
+	work_fixture_discord_watch(first)
+	work_fixture_discord_plan()
 	work_fixture_panel_view(first)
+
+/proc/work_fixture_watch(list/req)
+	return work_fixture_bridge("discord_watch", list("discord" = "222222222222222222") + req)
+
+// The play-in-Discord view: the same rule as the view card on every frame, and each picture sent once.
+/proc/work_fixture_discord_watch(mob/living/human/first)
+	var/list/opened = work_fixture_watch(list("slot" = 2))
+	work_fixture_check(opened[1] && opened[2]["frame"] == 1 && length(opened[2]["text"]), "a player starts watching their own character")
+	if (!opened[1])
+		return
+	var/watch = opened[2]["watch"]
+	var/list/text = list(opened[2]["text"])
+	for (var/n in 2 to opened[2]["parts"])
+		var/list/more = work_fixture_watch(list("watch" = watch, "frame" = 1, "part" = n))
+		text += more[1] ? more[2]["text"] : ""
+	var/list/scene = json_decode(jointext(text, ""))
+	work_fixture_check(scene["reset"] == 1 && scene["name"] == first.real_name && length(scene["appearances"]) && !("screen" in scene), "the first frame holds its appearances and no HUD")
+	var/list/same = work_fixture_watch(list("slot" = 2, "watch" = watch))
+	work_fixture_check(same[1] && same[2]["same"] && !same[2]["text"], "nothing changed, nothing sent")
+	new /obj/item/stack/material/wood(get_turf(first))
+	var/list/next = work_fixture_watch(list("slot" = 2, "watch" = watch))
+	var/list/changed = next[1] && next[2]["parts"] == 1 ? json_decode(next[2]["text"]) : null
+	work_fixture_check(islist(changed) && !changed["reset"] && length(changed["appearances"]) < length(scene["appearances"]), "a change sends the scene with only its new appearances")
+	var/list/other = work_fixture_watch(list("ckey" = "workfixturestaff"))
+	work_fixture_check(!other[1] && other[2] == "refused", "a player cannot watch someone else's character")
+	var/owner = first.persistence_owner_ckey
+	first.persistence_owner_ckey = "someoneelse"
+	var/list/lost = work_fixture_watch(list("slot" = 2, "watch" = watch))
+	work_fixture_check(!lost[1] && lost[2] == "absent", "a watch ends when the character is no longer theirs")
+	first.persistence_owner_ckey = owner
+	var/list/stale = work_fixture_watch(list("slot" = 2, "watch" = watch + 1))
+	work_fixture_check(!stale[1] && stale[2] == "watch_gone", "an old watch is refused")
+
+/proc/work_fixture_plan(list/req)
+	var/list/got = work_fixture_bridge("discord_plan", req)
+	if (!got[1])
+		return got
+	var/text = got[2]["text"]
+	for (var/n in 2 to got[2]["parts"])
+		var/list/more = work_fixture_bridge("discord_plan", list("answer" = got[2]["answer"], "part" = n))
+		text += more[1] ? more[2]["text"] : ""
+	return list(TRUE, json_decode(text))
+
+// The planners in Discord: every kind of sheet opens, and a design comes back as the code a sheet in the game reads.
+/proc/work_fixture_discord_plan()
+	for (var/kind in draught_kinds)
+		var/list/page = work_fixture_plan(list("op" = "page", "kind" = kind))
+		work_fixture_check(page[1] && findtext(page[2]["html"], "</html>"), "the [kind] planner opens with no sheet or character")
+		var/list/missing = list()
+		if (page[1])
+			for (var/name in page[2]["pictures"])
+				if (findtext(page[2]["pictures"][name], "icons/") != 1 || !findtext(name, ".png"))
+					missing += name
+		work_fixture_check(!missing.len, "the [kind] planner names its pictures' files in the icons folder: [jointext(missing, ", ")]")
+		var/list/row = discord_plan_row(kind)
+		var/list/examples = row["examples"] ? call(row["examples"])() : list()
+		for (var/datum/D in examples)
+			var/code = D:to_code()
+			qdel(D)
+			var/list/checked = work_fixture_plan(list("op" = "check", "kind" = kind, "code" = code, "name" = "test design", "save" = "1"))
+			var/datum/back = checked[1] ? call(draught_kinds[kind]["read"])(checked[2]["code"]) : null
+			work_fixture_check(back && back:name == "test design" && length(checked[2]["calls"]) > 1, "a [kind] design is checked, named and handed back as a code")
+			qdel(back)
+			break
+	work_fixture_check(!design_any_age, "the land's age holds again after the planners answer")
+	var/list/bad = work_fixture_plan(list("op" = "check", "kind" = "CAR", "code" = "C13CAR/1/x"))
+	work_fixture_check(!bad[1] && bad[2] == "bad_design" && !design_any_age, "an unreadable design is refused, and the age holds")
+	var/list/other = work_fixture_plan(list("op" = "page", "kind" = "CAR", "code" = "C13HOUSE/1/house//"))
+	work_fixture_check(!other[1] && other[2] == "bad_design", "a planner takes only its own kind of code")
+	var/list/room = work_fixture_plan(list("op" = "room", "kind" = "HOUSE", "room" = "bedroom", "size" = "small", "layout" = "0", "side" = "S"))
+	work_fixture_check(room[1] && room[2]["calls"][1][1] == "houseRoom", "the house planner lays out a room")
+	var/list/bell = work_fixture_plan(list("op" = "step", "kind" = "MECH", "action" = "sample", "value" = "bell"))
+	work_fixture_check(bell[1] && findtext(bell[2]["code"], "5,2,B"), "the contraption planner follows its links")
+	var/list/gone = work_fixture_bridge("discord_plan", list("answer" = 1, "part" = 2))
+	work_fixture_check(!gone[1] && gone[2] == "answer_gone", "an answer already read is gone")
 
 /proc/work_fixture_panel_call(list/req)
 	var/datum/agent_identity/A = new

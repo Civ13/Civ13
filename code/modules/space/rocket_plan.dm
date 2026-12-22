@@ -192,7 +192,7 @@
 // the stand after staging (rocket_reuse.dm).
 /// Returns TRUE when the first stage can fly back and be recovered.
 /datum/rocket_plan/proc/first_stage_recovers()
-	if (!map || map.ordinal_age < ROCKET_FLYBACK_AGE)
+	if (!map || design_age() < ROCKET_FLYBACK_AGE)
 		return FALSE
 	var/list/segs = segments()
 	if (segs.len < 2)
