@@ -204,14 +204,15 @@
 
 /// Stops play for a goal: the ball lies in the net for a moment before everyone goes back. Returns FALSE when nobody could be moved back now.
 /obj/map_metadata/football/proc/stop_for_goal()
-	if (!goal_return_points()) return FALSE
+	var/list/return_points = goal_return_points()
+	if (!return_points) return FALSE
 	stopped = TRUE
 	stopped_until = world.time + FOOTBALL_GOAL_CELEBRATION + 200
 	to_chat(world, "<font size=3 color='yellow'><b>Goal! Play stopped - returning to positions...</b></font>")
 	var/whistle = sound("sound/effects/football_whistle.ogg", repeat = FALSE, wait = TRUE, channel = 777)
 	for (var/mob/M in player_list)
 		M.client << whistle
-	for (var/obj/item/football/FB in world)
+	for (var/obj/item/football/FB in return_points)
 		FB.rest_in_net()
 	addtimer(CALLBACK(src, PROC_REF(return_after_goal)), FOOTBALL_GOAL_CELEBRATION)
 	return TRUE
