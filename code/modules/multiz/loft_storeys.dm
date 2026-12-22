@@ -425,7 +425,9 @@ var/global/loft_wall_epoch = 0
 		return
 	refresh()
 	var/was_at_edge = at_edge
-	loc = dest
+	if (loc != dest)
+		loc = dest
+		los_invalidate(src) // whether each player sees it depends on its tile
 	// Coming out to the edge with a glide: keep it hidden until it gets there.
 	if (time && (dx || dy) && !was_at_edge && loft_near_open_edge(dest, walker ? storey_of(walker) : 1))
 		at_edge = TRUE
