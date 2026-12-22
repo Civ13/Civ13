@@ -293,3 +293,17 @@ test("a planner page keeps no script that Discord's page rules would block", () 
   const page = pageForApp('<html><head></head><body><script>a();</script><script type="text/javascript">b();</script></body></html>', 'SHIP');
   assert.deepEqual(page.match(/<script[^>]*>/gi), ['<script src="/page-shim.js">', '<script src="/plan-page.js">', '<script type="text/game">', '<script type="text/game">']);
 });
+
+test('a typed command finds the one meant, and say and me speak as in the game', async () => {
+  const { fitting, spoken } = await import('../../tools/discord_activity/public/commands.js');
+  const tabs = { IC: { lay_down: 'Rest', restrain: 'Restrain Self', forest: 'Forest Lore', look_up: 'Look Up' }, Object: { arrest: 'Quick Rest' } };
+  const names = typed => fitting(tabs, typed).map(fit => fit.name);
+  assert.deepEqual(names('rest'), ['Rest', 'Restrain Self', 'Quick Rest', 'Forest Lore']);
+  assert.deepEqual(fitting(tabs, 'LOOK-up'), [{ id: 'look_up', name: 'Look Up', tab: 'IC' }]);
+  assert.equal(names('').length, 5);
+  assert.deepEqual(names('dance'), []);
+  assert.deepEqual(spoken('say "Hello there'), { do: 'say', text: 'Hello there' });
+  assert.deepEqual(spoken('Me waves'), { do: 'emote', text: 'waves' });
+  assert.equal(spoken('rest'), null);
+  assert.equal(spoken('say'), null);
+});

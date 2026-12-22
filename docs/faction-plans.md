@@ -106,6 +106,9 @@ A ship (`SHIP`) is built and launched at a slipway of `faction_slipways()` by
 An airship (`AIR`) is built by `faction_away_airships.dm` at an airship yard of
 `faction_presses()`: `take_stock()` loads what she costs, and `lay_air_sheet()` builds
 her in one go, as after a player's **Build her**.
+A train (`TRAIN`) is built the same way by `faction_away_trains.dm` at a rail works of
+`faction_rail_works()` (`lay_train_sheet()`); `rail_works_way()` finds the way an
+ordered works must face for the longest posted train.
 `note` on the row says what a plan is waiting for.
 
 | proc on `map` | use |

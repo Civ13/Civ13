@@ -12,13 +12,15 @@
 /obj/structure/telecom/terminal/attack_hand(mob/living/human/H)
 	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || H.z != z || !within_reach(H, src))
 		return
-	var/choice = player_input(H, "Local network terminal", name, null, "anything", list("Send", "Power", "Cancel"), FALSE)
+	var/choice = player_input(H, "Local network terminal", name, null, "anything", list("Send", "Exchange board", "Power", "Cancel"), FALSE)
 	if (!H || H.stat != CONSCIOUS || !H.can_use_hands() || H.z != z || !within_reach(H, src))
 		return
 	if (choice == "Power")
 		enabled = !enabled
 		if (!enabled && powersource)
 			powersource.update_power(-powerneeded, 1, src)
+	if (choice == "Exchange board")
+		open_board(H)
 	if (choice == "Send")
 		var/message = player_input(H, "Message to connected terminals (200 characters)", name, null, "text", null, TRUE)
 		if (H && H.stat == CONSCIOUS && H.can_use_hands() && H.z == z && within_reach(H, src))

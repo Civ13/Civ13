@@ -373,6 +373,17 @@ and an ID can't be in the stash and the pouch at once. Guns, bags, insured items
 anything larger than a small item are refused. Starting a raid or losing one clears the
 found in raid mark from everything inside.
 
+## Trader tasks and standing
+
+Traders give tasks (`tasks.dm`, one table) from the "Tasks" entry of their menu. A task
+has up to four goals: hand in items found in a raid, kill a kind of enemy, or get out of
+a raid alive, on one map or on any. Progress is in the profile under `tasks`, written in
+the same commit as the extraction it counts; a kill is credited to whoever hurt the
+enemy last. Items are handed in and rewards paid through `trader_commit`, so an item and
+its credit can't come apart. Finishing a task pays money and items, opens the next task
+of that trader and raises `standing` with them, from -100 to 100. Every 10 points take 1%
+off their prices, up to 5%, on top of the contacts desk, and some stock needs a standing.
+
 ## First-access loot
 
 The industrial district closes thirty minutes after its round starts and warns

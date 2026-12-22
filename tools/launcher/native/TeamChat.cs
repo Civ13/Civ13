@@ -24,7 +24,8 @@ public static class TeamChatWire {
     public const int Version = 1;
     public const int MaxChars = 1024;
     public const int MaxName = 64;
-    private const string Prefix = "C13V 1 ";
+    // Version 2 voice apps (VoiceControl.cs) send the same team chat lines.
+    private const string Prefix = "C13V 1 ", Prefix2 = "C13V 2 ";
     private static readonly UTF8Encoding Strict = new(false, true);
 
     // 1 to 1024 characters, no control characters, not only spaces.
@@ -59,7 +60,7 @@ public static class TeamChatWire {
     // One stdout line of the voice app. Status lines and anything malformed
     // give null and are dropped unread.
     public static TeamChatEvent? Parse(string? line) {
-        if (line == null || !line.StartsWith(Prefix, StringComparison.Ordinal) || line.Length > 16384) return null;
+        if (line == null || !(line.StartsWith(Prefix, StringComparison.Ordinal) || line.StartsWith(Prefix2, StringComparison.Ordinal)) || line.Length > 16384) return null;
         var parts = line[Prefix.Length..].Split(' ');
         switch (parts[0]) {
             case "hello" when parts.Length == 1:
