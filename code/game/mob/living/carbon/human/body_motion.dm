@@ -10,6 +10,11 @@
 // animations so they never interrupt a lunge or a glide, and a running motion
 // is never cut by a direct transform write (see update_posture_transform()).
 //
+// A push, a kick or a lean goes a way on the map, which is another way on the
+// screen of a player whose map is turned. Their picture of the moving limbs hangs
+// on this body (dance_views.dm), so it moves with it and is given the difference
+// (lean() in dance_views.dm).
+//
 // Amplitudes and timings are Fable's art direction: translate first, rotate
 // only 5 degrees or more, pivot at the feet, fast out and slow back.
 
@@ -97,6 +102,9 @@
 	body_motion_serial++
 	body_motion_until = world.time + duration
 	body_motion_rest = rest
+	if (dance_rig)
+		for (var/obj/effect/dance_rig/V in dance_rig.views)
+			V.lean_end()
 
 /// Returns TRUE when two transform matrices are identical.
 /proc/body_motion_matrix_same(matrix/A, matrix/B)
@@ -163,17 +171,14 @@
 	var/direction = get_dir(attacker, src)
 	if (!direction)
 		return FALSE
-	var/dx = (direction & EAST) ? 1 : ((direction & WEST) ? -1 : 0)
-	var/dy = (direction & NORTH) ? 1 : ((direction & SOUTH) ? -1 : 0)
 	var/matrix/rest = posture_transform()
-	var/matrix/away
 	limb_struck(attacker) // head and arms (limb_fight.dm)
-	if (body_motion_turned())
-		away = body_motion_matrix(rest, dx * 2, dy * 2)
-	else
-		// Positive turns are clockwise: pushed east, the head leans east.
-		away = body_motion_matrix(rest, dx * 3, dy * 3, dx * 8)
+	var/matrix/away = body_motion_away(rest, direction)
 	body_motion_claim(BODY_MOTION_PRIORITY_COMBAT, 3 + delay, rest)
+	if (dance_rig)
+		for (var/obj/effect/dance_rig/V in dance_rig.views)
+			var/matrix/over = body_motion_away(rest, turn(direction, V.by)) * ~away
+			V.lean(list(list(over, 1, LINEAR_EASING), list(matrix(), 2, SINE_EASING | EASE_IN)), delay)
 	if (delay)
 		// A blunt swing lands on its drop, after the wind-up.
 		animate(src, transform = rest, time = delay, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
@@ -183,11 +188,31 @@
 	animate(transform = rest, time = 2, easing = SINE_EASING | EASE_IN)
 	return TRUE
 
+/// Returns the transform of this body knocked in a direction by a hit.
+/mob/living/human/proc/body_motion_away(matrix/rest, direction)
+	var/dx = (direction & EAST) ? 1 : ((direction & WEST) ? -1 : 0)
+	var/dy = (direction & NORTH) ? 1 : ((direction & SOUTH) ? -1 : 0)
+	if (body_motion_turned())
+		return body_motion_matrix(rest, dx * 2, dy * 2)
+	// Positive turns are clockwise: pushed east, the head leans east.
+	return body_motion_matrix(rest, dx * 3, dy * 3, dx * 8)
+
+/// Returns the transform of one key of body_motion_play(). With a way its shift and lean go that way, or nowhere for 0.
+/proc/body_motion_key(matrix/rest, list/key, way = null)
+	if (isnull(way))
+		return body_motion_matrix(rest, key[1], key[2], key[3], key[4])
+	var/list/f = body_motion_forward(way)
+	return body_motion_matrix(rest, key[1] * f[1], key[1] * f[2] + key[2], key[3] * f[3], (key.len > 6 && !f[3]) ? key[7] : key[4])
+
 // Plays a list of keys, each list(dx, dy, degrees, squash_y, time, easing),
 // from the current posture and back to it. The last key should be the rest
 // (0, 0, 0, 1). Shifts are screen pixels, turns pivot at the feet.
+// A motion that goes a way on the map, given as a direction, has keys of
+// list(pixels that way, pixels up, degrees leaned that way, squash_y, time,
+// easing[, squash_y going north or south]), so that it can go the right way
+// on a turned map too.
 /// Plays a sequence of body motion keyframes if allowed. Returns TRUE when it started.
-/mob/living/human/proc/body_motion_play(priority, min_level, list/keys, turned_ok = FALSE)
+/mob/living/human/proc/body_motion_play(priority, min_level, list/keys, turned_ok = FALSE, way = null)
 	if (!keys || !keys.len || (body_motion_turned() && !turned_ok) || stat == DEAD)
 		return FALSE
 	if (!body_motion_can_play(priority, min_level))
@@ -197,9 +222,16 @@
 	for (var/list/key in keys)
 		total += key[5]
 	body_motion_claim(priority, total, rest)
+	if (way && dance_rig)
+		for (var/obj/effect/dance_rig/V in dance_rig.views)
+			var/seen_way = turn(way, V.by)
+			var/list/leans = list()
+			for (var/list/key in keys)
+				leans += list(list(body_motion_key(rest, key, seen_way) * ~body_motion_key(rest, key, way), key[5], key[6]))
+			V.lean(leans)
 	var/first = TRUE
 	for (var/list/key in keys)
-		var/matrix/M = body_motion_matrix(rest, key[1], key[2], key[3], key[4])
+		var/matrix/M = body_motion_key(rest, key, way)
 		if (first)
 			animate(src, transform = M, time = key[5], easing = key[6], flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
 			first = FALSE
@@ -318,36 +350,36 @@
 /mob/living/human/proc/body_motion_parry(atom/attacker)
 	if (!attacker || attacker == src)
 		return FALSE
-	var/list/f = body_motion_forward(get_dir(attacker, src))
-	if (!f[1] && !f[2])
+	var/away = get_dir(attacker, src)
+	if (!away)
 		return FALSE
 	limb_guard()
 	return body_motion_play(BODY_MOTION_PRIORITY_COMBAT, BODY_MOTION_REDUCED, list(
-		list(2 * f[1], 2 * f[2], 0, 1, 1, LINEAR_EASING),
-		list(0, 0, 0, 1, 2, SINE_EASING | EASE_IN)))
+		list(2, 0, 0, 1, 1, LINEAR_EASING),
+		list(0, 0, 0, 1, 2, SINE_EASING | EASE_IN)), way = away)
 
 // Slip: a 4px sidestep across the line of the attack and back. 3 ds.
 /// Plays a sideways dodge animation away from attacker. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_slip(atom/attacker)
 	if (!attacker || attacker == src)
 		return FALSE
-	var/list/f = body_motion_forward(get_dir(attacker, src))
-	var/side = pick(-1, 1)
+	var/away = get_dir(attacker, src)
+	if (away)
+		away = turn((away & (EAST | WEST)) || away, pick(-90, 90))
 	limb_act("slip")
 	return body_motion_play(BODY_MOTION_PRIORITY_COMBAT, BODY_MOTION_REDUCED, list(
-		list(4 * f[2] * side, 4 * f[1] * side, 0, 1, 1, QUAD_EASING | EASE_OUT),
-		list(0, 0, 0, 1, 2, SINE_EASING | EASE_IN)))
+		list(4, 0, 0, 1, 1, QUAD_EASING | EASE_OUT),
+		list(0, 0, 0, 1, 2, SINE_EASING | EASE_IN)), way = away)
 
 // Sprawl: drop low and back from a grab, squashed at the feet. 4 ds.
 /// Plays a stumbling animation after attacker knocks this human down. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_sprawl(atom/attacker)
 	if (!attacker || attacker == src)
 		return FALSE
-	var/list/f = body_motion_forward(get_dir(attacker, src))
 	limb_act("sprawl")
 	return body_motion_play(BODY_MOTION_PRIORITY_COMBAT, BODY_MOTION_REDUCED, list(
-		list(2 * f[1], 2 * f[2] - 2, 0, 0.9, 1, QUAD_EASING | EASE_OUT),
-		list(0, 0, 0, 1, 3, SINE_EASING | EASE_OUT)))
+		list(2, -2, 0, 0.9, 1, QUAD_EASING | EASE_OUT),
+		list(0, 0, 0, 1, 3, SINE_EASING | EASE_OUT)), way = get_dir(attacker, src))
 
 // Taking a stance: a one-shot 1px "set" dip. 3 ds.
 /// Plays a small animation when this human sets their stance. Returns TRUE when it played.
@@ -475,12 +507,11 @@
 /// Plays a firing recoil animation toward target, stronger for large guns G. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_fire(atom/target, obj/item/weapon/gun/G)
 	var/direction = (target && get_turf(target) != get_turf(src)) ? get_dir(src, target) : dir
-	var/list/f = body_motion_forward(direction)
 	limb_fired(G) // the gun at the shoulder and its kick (limb_fight.dm)
 	var/kick = (istype(G) && G.w_class >= ITEM_SIZE_LARGE) ? 3 : 2
 	return body_motion_play(BODY_MOTION_PRIORITY_COMBAT, BODY_MOTION_REDUCED, list(
-		list(-kick * f[1], -kick * f[2], -5 * f[3], 1, 1, QUAD_EASING | EASE_OUT),
-		list(0, 0, 0, 1, 2, QUAD_EASING | EASE_IN)))
+		list(-kick, 0, -5, 1, 1, QUAD_EASING | EASE_OUT),
+		list(0, 0, 0, 1, 2, QUAD_EASING | EASE_IN)), way = direction)
 
 // Throwing: 1px back, then a 3px drive with a 6 degree roll into the throw
 // (a squash at the feet north and south), home over 2 ds. Kept at REDUCED: it
@@ -489,11 +520,10 @@
 /mob/living/human/proc/body_motion_throw(atom/target, min_level = BODY_MOTION_REDUCED)
 	limb_act("throw")
 	var/direction = (target && get_turf(target) != get_turf(src)) ? get_dir(src, target) : dir
-	var/list/f = body_motion_forward(direction)
 	return body_motion_play(BODY_MOTION_PRIORITY_COMBAT, min_level, list(
-		list(-f[1], -f[2], 0, 1, 1, LINEAR_EASING),
-		list(3 * f[1], 3 * f[2], 6 * f[3], f[3] ? 1 : 0.96, 1, QUAD_EASING | EASE_OUT),
-		list(0, 0, 0, 1, 2, QUAD_EASING | EASE_IN)))
+		list(-1, 0, 0, 1, 1, LINEAR_EASING),
+		list(3, 0, 6, 1, 1, QUAD_EASING | EASE_OUT, 0.96),
+		list(0, 0, 0, 1, 2, QUAD_EASING | EASE_IN)), way = direction)
 
 // Shoved: 4px and a 10 degree roll away from the shover (a squash north and
 // south), back over 3 ds. Kept at REDUCED: it shows the shove. 5 ds.
@@ -501,12 +531,12 @@
 /mob/living/human/proc/body_motion_knockback(atom/source)
 	if (!source || source == src)
 		return FALSE
-	var/list/f = body_motion_forward(get_dir(source, src))
-	if (!f[1] && !f[2])
+	var/away = get_dir(source, src)
+	if (!away)
 		return FALSE
 	return body_motion_play(BODY_MOTION_PRIORITY_COMBAT, BODY_MOTION_REDUCED, list(
-		list(4 * f[1], 4 * f[2], 10 * f[3], f[3] ? 1 : 0.94, 2, QUAD_EASING | EASE_OUT),
-		list(0, 0, 0, 1, 3, SINE_EASING | EASE_IN)))
+		list(4, 0, 10, 1, 2, QUAD_EASING | EASE_OUT, 0.94),
+		list(0, 0, 0, 1, 3, SINE_EASING | EASE_IN)), way = away)
 
 // Picking something up off the ground: a stoop, squashed at the feet, 1px
 // toward it, and back. 4 ds.
@@ -531,11 +561,10 @@
 		return 0
 	var/turf/T = get_turf(patient)
 	var/direction = (T && T != get_turf(src)) ? get_dir(src, T) : dir
-	var/list/f = body_motion_forward(direction)
 	var/played = body_motion_play(BODY_MOTION_PRIORITY_LOW, min_level, list(
-		list(f[1], f[2], 0, 0.8, 3, SINE_EASING | EASE_OUT),
-		list(f[1], f[2], 0, 0.8, max(1, duration), LINEAR_EASING),
-		list(0, 0, 0, 1, 3, SINE_EASING | EASE_IN)))
+		list(1, 0, 0, 0.8, 3, SINE_EASING | EASE_OUT),
+		list(1, 0, 0, 0.8, max(1, duration), LINEAR_EASING),
+		list(0, 0, 0, 1, 3, SINE_EASING | EASE_IN)), way = direction)
 	return played ? body_motion_serial : 0
 
 // Jumping: a crouch, a 4px rise, the drop and a small landing squash. Kept
