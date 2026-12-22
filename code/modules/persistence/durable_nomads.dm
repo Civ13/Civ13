@@ -17,7 +17,7 @@
 	var/tmp/nomads_recovery_required = FALSE
 
 /obj/map_metadata/proc/durable_nomads_extension()
-	return uses_durable_metadata() && !(type in list(/obj/map_metadata/nomads/gaia, /obj/map_metadata/nomads/europe))
+	return uses_durable_metadata() && istype(src, /obj/map_metadata/nomads) && !(type in list(/obj/map_metadata/nomads/gaia, /obj/map_metadata/nomads/europe))
 
 /obj/map_metadata/proc/durable_nomads_fail(reason)
 	var/first_failure = !nomads_recovery_required

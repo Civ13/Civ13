@@ -40,6 +40,10 @@
 /obj/map_metadata/station_crew/open_space_eva()
 	return TRUE
 
+// Her decks hang in open space: a wall taken out drops nothing from above.
+/obj/map_metadata/station_crew/storeys_need_support()
+	return FALSE
+
 /obj/map_metadata/station_crew/tick()
 	// Every room is found while people are still in the lobby, not as they walk into it.
 	if (!rooms_found)
@@ -106,10 +110,19 @@
 		R.hire_only = TRUE
 
 /obj/map_metadata/station_crew/extended/start_shift()
+	// A saved station goes on where it was, once it is all back (station_persistence).
+	if (persistence && persistence_admission_blocked())
+		return
 	shift_started = TRUE
 	station_shift_start(TRUE)
 	station_events_start()
 	to_chat(world, "<font size=3>The station is open. Report to your department to be hired.</font>")
+
+// On a persistent server a save holds what the crew changed: cells still as the
+// shipped station has them are left out, and a cell taken down to open space
+// costs one number (docs/persistent-station.md).
+/obj/map_metadata/station_crew/extended/sparse_baselines(z)
+	return list(/datum/sparse_baseline/authored, /datum/sparse_baseline/orbit)
 
 /obj/map_metadata/station_crew/extended/pick_threat()
 	return null

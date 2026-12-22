@@ -111,6 +111,10 @@
 		icon_state = "[base_icon]_empty"
 	else if (lamp_inside && lamp_broken)
 		icon_state = "[base_icon]_broken"
+// A whole lamp shines or not by the power it gets (do_light), whatever a save says.
+/obj/structure/lamp/persistence_map_rebuilt_var(key)
+	return (lamp_inside && !lamp_broken && (key in list("on", "light_range", "light_color", "icon_state"))) || ..()
+
 /// Lights the lamp if it has a working bulb and power.
 /obj/structure/lamp/proc/do_light()
 	if (!lamp_broken && lamp_inside)

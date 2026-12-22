@@ -195,6 +195,10 @@
 /// One tile along the lane. Waits a second when something is in her way.
 /datum/station_shuttle/proc/fly_step()
 	step_timer = null
+	// A save reads her where she is.
+	if (persistence_save_active())
+		step_timer = addtimer(CALLBACK(src, PROC_REF(fly_step)), 1 SECOND, TIMER_STOPPABLE)
+		return
 	// She leaves her dock only once every hatch has finished closing.
 	if (body.px == marker.dock_x && !escape_hatches_sealed())
 		escape_hatches_open(FALSE)
