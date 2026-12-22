@@ -88,6 +88,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 					return
 				else
 					W.update_icon()
+			hull_run(TRUE)
 			if (do_move())
 				// Every tile driven wears the running gear (vehicle_wear.dm).
 				wear_running_gear()
@@ -110,6 +111,9 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			movementloop()
 			return
 	else
+		// Braked to a stop, or the driver left the wheel.
+		if (!moving)
+			hull_run(FALSE)
 		return
 
 /// Stops the vehicle, resets its speed and updates its wheel icons.
@@ -117,6 +121,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	moving = FALSE
 	currentspeed = 0
 	glide_rest()
+	hull_run(FALSE)
 	for (var/obj/structure/vehicleparts/movement/W in wheels)
 		W.update_icon()
 	return
@@ -1079,6 +1084,9 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	craft_glide_holder = was_glide_holder
 	release_transform_tiles(turn_turfs)
 	craft_rigid_settle(wiring_carry)
+	// The swing starts with the pictures of the new facing (vehicle_body_art.dm).
+	if (body_pending)
+		body_refresh()
 	glide_turn(was_at)
 	refresh_passenger_vision()
 	// Crew cameras turn with her (naval/sea_view.dm).

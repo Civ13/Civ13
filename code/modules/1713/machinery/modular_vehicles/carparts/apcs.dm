@@ -6,8 +6,8 @@
 	icon = 'icons/obj/vehicles/apcparts96x96.dmi'
 	normal_icon = 'icons/obj/vehicles/apcparts96x96.dmi'
 	broken_icon = 'icons/obj/vehicles/apcparts96x96_damaged.dmi'
-	pixel_x = -32
-	pixel_y = -32
+	pixel_w = -32
+	pixel_z = -32
 
 /obj/structure/vehicleparts/frame/mtlb/lf
 	icon_state = "mtlb_frame_steel_front_left"
@@ -107,8 +107,8 @@
 	icon = 'icons/obj/vehicles/apcparts96x96.dmi'
 	normal_icon = 'icons/obj/vehicles/apcparts96x96.dmi'
 	broken_icon = 'icons/obj/vehicles/apcparts96x96_damaged.dmi'
-	pixel_x = -32
-	pixel_y = -32
+	pixel_w = -32
+	pixel_z = -32
 
 /obj/structure/vehicleparts/frame/bmd2/lf
 	icon_state = "bmd2new_frame_steel_front_left"
@@ -144,8 +144,8 @@
 	icon = 'icons/obj/vehicles/apcparts96x96.dmi'
 	normal_icon = 'icons/obj/vehicles/apcparts96x96.dmi'
 	broken_icon = 'icons/obj/vehicles/apcparts96x96_damaged.dmi'
-	pixel_x = -32
-	pixel_y = -32
+	pixel_w = -32
+	pixel_z = -32
 
 /obj/structure/vehicleparts/frame/adrian/lf
 	icon_state = "bmd2new_frame_steel_front_left"
@@ -182,8 +182,8 @@
 	icon = 'icons/obj/vehicles/apcparts96x96.dmi'
 	normal_icon = 'icons/obj/vehicles/apcparts96x96.dmi'
 	broken_icon = 'icons/obj/vehicles/apcparts96x96_damaged.dmi'
-	pixel_x = -32
-	pixel_y = -32
+	pixel_w = -32
+	pixel_z = -32
 
 /obj/structure/vehicleparts/frame/btr80/lf
 	icon_state = "btr80_frame_steel_front_left"
@@ -277,8 +277,8 @@
 	icon = 'icons/obj/vehicles/apcparts96x96.dmi'
 	normal_icon = 'icons/obj/vehicles/apcparts96x96.dmi'
 	broken_icon = 'icons/obj/vehicles/apcparts96x96_damaged.dmi'
-	pixel_x = -32
-	pixel_y = -32
+	pixel_w = -32
+	pixel_z = -32
 
 /obj/structure/vehicleparts/frame/bradley/lf
 	icon_state = "bradley_frame_steel_front_left"

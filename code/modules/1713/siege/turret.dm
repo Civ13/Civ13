@@ -98,6 +98,17 @@
 	aiming_line.pixel_y = point_y
 	user.client.images += aiming_line
 
+/// Returns the colour a turret of this paint is drawn with: its pictures are darker greys than the hull's, so the paint is lifted to match.
+/proc/turret_paint(paint)
+	var/static/list/made
+	LAZYINITLIST(made)
+	if (!istext(paint) || copytext(paint, 1, 2) != "#")
+		return paint
+	if (!made[paint])
+		var/list/C = rgb2num(paint)
+		made[paint] = list(C[1] / 196, 0, 0, 0, C[2] / 196, 0, 0, 0, C[3] / 196)
+	return made[paint]
+
 /obj/structure/turret/update_icon()
 	..()
 	draw_aiming_line(gunner)
@@ -131,10 +142,15 @@
 	update_seats()
 
 	var/ic = 'icons/obj/vehicles/vehicles256x256.dmi'
-	turret_image = image(icon=ic, loc=src, pixel_x = -112, pixel_y = -112, icon_state="[turret_icon][broken]", layer=12)
-	turret_image.color = turret_color
-	turret_roof_image = image(icon=ic, loc=src, pixel_x = -112, pixel_y = -112, icon_state="[turret_icon]_roof[broken]", layer=13)
-	turret_roof_image.color = turret_color
+	turret_image = image(icon=ic, loc=src, icon_state="[turret_icon][broken]", layer=12)
+	turret_image.color = turret_paint(turret_color)
+	// Centred on the screen, whichever way the view is turned.
+	turret_image.pixel_w = -112
+	turret_image.pixel_z = -112
+	turret_roof_image = image(icon=ic, loc=src, icon_state="[turret_icon]_roof[broken]", layer=13)
+	turret_roof_image.color = turret_paint(turret_color)
+	turret_roof_image.pixel_w = -112
+	turret_roof_image.pixel_z = -112
 
 /mob/var/tmp/obj/structure/turret/using_turret = null
 
