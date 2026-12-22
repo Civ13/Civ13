@@ -423,14 +423,15 @@
 /proc/dance_couple(dance, obj/effect/dance_rig/R)
 	. = list()
 	// The one on the left faces east; both are brought in to where their hands meet.
-	var/right = R.partner ? (R.partner.owner.x < R.owner.x || (R.partner.owner.x == R.owner.x && !R.leads)) : FALSE
+	var/list/off = R.partner_off()
+	var/right = R.partner ? (off[1] < 0 || (!off[1] && !R.leads)) : FALSE
 	var/way = right ? WEST : EAST
 	var/f = right ? -1 : 1
 	var/dx = 0
 	var/dy = 0
 	if (R.partner)
-		dx = (R.partner.owner.x - R.owner.x) * 16 - f * 8
-		dy = R.partner_middle()
+		dx = off[1] * 16 - f * 8
+		dy = off[2] * 16
 	switch (dance)
 		if ("tango")
 			var/list/hold = dance_pose(ra = 88, re = 4, la = 70, le = 20, x = dx, y = dy)
@@ -491,15 +492,18 @@
 		if ("stride away")
 			stride(4 * beat, TRUE)
 		if ("tick")
-			dance_puff("<span style='font-size:9px;color:#7dff7a;-dm-text-outline:1px #103010'><b>&#10003;</b></span>", 8, 22, 0, 6, 8)
+			for (var/obj/effect/dance_rig/R in rigs())
+				R.dance_puff("<span style='font-size:9px;color:#7dff7a;-dm-text-outline:1px #103010'><b>&#10003;</b></span>", 8, 22, 0, 6, 8)
 		if ("dust")
-			for (var/i = -1 to 1 step 2)
-				dance_speck("#b8a888", i * 5, -15, i * rand(5, 9), 2, 4)
+			for (var/obj/effect/dance_rig/R in rigs())
+				for (var/i = -1 to 1 step 2)
+					R.dance_speck("#b8a888", i * 5, -15, i * rand(5, 9), 2, 4)
 		if ("money")
-			for (var/i = 1 to 2)
-				var/obj/effect/dance_piece/P = dance_speck(null, -10, 6, -rand(6, 20), rand(6, 14), 9)
-				P.icon = 'icons/obj/items.dmi'
-				P.icon_state = pick("dollar", "20dollar", "100dollar")
+			for (var/obj/effect/dance_rig/R in rigs())
+				for (var/i = 1 to 2)
+					var/obj/effect/dance_piece/P = R.dance_speck(null, -10, 6, -rand(6, 20), rand(6, 14), 9)
+					P.icon = 'icons/obj/items.dmi'
+					P.icon_state = pick("dollar", "20dollar", "100dollar")
 
 /// Throws one small speck from a spot on the dancer and lets it fall away.
 /obj/effect/dance_rig/proc/dance_speck(paint, from_x, from_y, by_x, by_y, time)
@@ -514,11 +518,11 @@
 		P.transform = matrix() * 0.06
 	else
 		P.transform = matrix() * 0.5
-	P.pixel_x = from_x
-	P.pixel_y = from_y
+	P.pixel_w = from_x
+	P.pixel_z = from_y
 	vis_contents += P
-	animate(P, pixel_x = from_x + by_x, pixel_y = from_y + by_y, time = time * 0.4, easing = QUAD_EASING | EASE_OUT)
-	animate(pixel_x = from_x + by_x * 1.6, pixel_y = -16, alpha = paint ? 0 : 255, time = time * 0.6, easing = QUAD_EASING | EASE_IN)
+	animate(P, pixel_w = from_x + by_x, pixel_z = from_y + by_y, time = time * 0.4, easing = QUAD_EASING | EASE_OUT)
+	animate(pixel_w = from_x + by_x * 1.6, pixel_z = -16, alpha = paint ? 0 : 255, time = time * 0.6, easing = QUAD_EASING | EASE_IN)
 	if (!paint)
 		animate(alpha = 0, time = 2)
 	dance_drop(P, time + 3)
@@ -533,10 +537,10 @@
 	P.maptext = text
 	P.maptext_width = 32
 	P.maptext_height = 24
-	P.pixel_x = at_x
-	P.pixel_y = at_y - 16
+	P.pixel_w = at_x
+	P.pixel_z = at_y - 16
 	vis_contents += P
-	animate(P, pixel_y = P.pixel_y + by_y, time = time * 0.5, easing = BACK_EASING | EASE_OUT)
+	animate(P, pixel_z = P.pixel_z + by_y, time = time * 0.5, easing = BACK_EASING | EASE_OUT)
 	animate(alpha = 0, time = time * 0.5)
 	dance_drop(P, time + 1)
 

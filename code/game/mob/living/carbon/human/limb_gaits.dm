@@ -122,24 +122,23 @@ var/global/list/limb_gait_tracks = null
 		walk_on()
 		find_holds()
 	if (facing != way)
-		face(way)
+		face_all(way, FALSE)
 		turned_away()
 	if (owner.limb_music)
 		find_holds()
 	gait = new_gait
 	gait_round = length
 	gait_start = world.time - phase * length / GAIT_KEYS
-	var/list/tracks = limb_gait_track(new_gait)
-	var/busy = acting || holding
-	for (var/part in pieces)
-		var/obj/effect/dance_piece/P = pieces[part]
-		if (!busy || !limb_upper(P.joint))
-			loop_piece(P, part, tracks, P.joint, phase, length / GAIT_KEYS)
-	loop_piece(body, "body", tracks, "body", phase, length / GAIT_KEYS)
+	for (var/obj/effect/dance_rig/R in rigs())
+		R.gait_loop(phase, length, acting || holding)
+
+/// Runs the limbs round this gait from the key phase, or only the legs while the arms are busy. length is the time one round takes.
+/obj/effect/dance_rig/proc/gait_loop(phase, length, busy)
+	loop_all(limb_gait_track(gait), phase, length / GAIT_KEYS, busy ? "lower" : null)
 	animate(shadow, alpha = 0, time = 1)
 	animate(src, pixel_w = 0, pixel_z = 0, time = 1)
 	var/list/arms = pose
-	pose = limb_gait_pose(new_gait, 0, facing)
+	pose = limb_gait_pose(gait, 0, facing)
 	if (busy)
 		pose = half_pose(arms, "upper")
 
@@ -151,16 +150,23 @@ var/global/list/limb_gait_tracks = null
 /obj/effect/dance_rig/proc/arms_walk_on()
 	set waitfor = FALSE
 	var/me = ++act_run
-	strike(limb_gait_pose(gait, (gait_phase() + 2) * 360 / GAIT_KEYS, facing, cup_side() || light_side()), 2, "ease", "upper")
+	for (var/obj/effect/dance_rig/R in rigs())
+		R.strike(limb_gait_pose(gait, (gait_phase() + 2) * 360 / GAIT_KEYS, R.facing, cup_side() || light_side()), 2, "ease", "upper")
 	sleep(2)
 	if (me != act_run || mode != LIMBS_GAIT || acting || holding)
 		return
 	held_again()
-	var/list/tracks = limb_gait_track(gait)
+	for (var/obj/effect/dance_rig/R in rigs())
+		R.loop_all(R.limb_gait_track(gait), gait_phase(), gait_round / GAIT_KEYS, "upper")
+
+/// Runs every piece round these keys from the key phase, or only the "upper" or "lower" half of the body. time is that between two keys.
+/obj/effect/dance_rig/proc/loop_all(list/tracks, phase, time, only = null)
 	for (var/part in pieces)
 		var/obj/effect/dance_piece/P = pieces[part]
-		if (limb_upper(P.joint))
-			loop_piece(P, part, tracks, P.joint, gait_phase(), gait_round / GAIT_KEYS)
+		if (!only || limb_upper(P.joint) == (only == "upper"))
+			loop_piece(P, part, tracks, P.joint, phase, time)
+	if (only != "upper")
+		loop_piece(body, "body", tracks, "body", phase, time)
 
 /// Runs one piece round a gait's keys for as long as it lasts, from the key phase.
 /obj/effect/dance_rig/proc/loop_piece(atom/movable/P, part, list/tracks, joint, phase, time)
@@ -184,7 +190,7 @@ var/global/list/limb_gait_tracks = null
 				// Standing now; the arms finish what they are at.
 				run++
 				mode = LIMBS_ONCE
-				strike(list(), 2, "out", "lower")
+				strike_all(list(), 2, "out", "lower")
 			else if (owner && owner.limb_music && owner.limbs_can())
 				play_stroke(2)
 			else if (manner && owner && owner.dance_can())
@@ -399,10 +405,9 @@ var/global/list/limb_gait_tracks = null
 	mode = LIMBS_ONCE
 	grip = hold
 	leave_group()
-	face(dance_facing(owner.dir))
-	settle()
+	face_all(dance_facing(owner.dir))
 	for (var/list/move in moves)
-		strike(move[3], move[1], move[2])
+		strike_all(move[3], move[1], move[2])
 		sleep(move[1])
 		if (run != me)
 			return
