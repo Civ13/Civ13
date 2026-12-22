@@ -14,6 +14,7 @@
 #define HILL_OVERLAP 2.5 // pixels by which a ramp is wider than its place, so no gap shows between two
 #define HILL_TWIST 4 // pixels a square's corners may be off one plane
 #define HILL_STEEP 20 // pixels the ground falls over a tile to hide its far side: as many as a tile is deep on the screen
+#define HILL_ROWS 4 // most rows of ground drawn over what stands below them
 #define HILL_FILTER "tilt_hills"
 #define HILL_STRIDE 8 // pixels between two looks along the ground for what is under the pointer
 #define HILL_NEAR 11 // pixels from the middle of a small thing that still point at it
@@ -237,15 +238,17 @@
 		var/list/low = hill_corners(S)
 		var/foot = (low[1] + low[2] + low[3] + low[4]) / 4
 		var/turf/T = S
-		// The tile before the drop, and the next where a picture's feet would be lower than that one's near side.
-		for (var/i = 1 to 2)
+		// The tiles before the drop that stand over the feet of what is on S: under a cliff, several rows of them.
+		for (var/i = 1 to HILL_ROWS)
 			T = get_step(T, toward)
-			if (!T || kept[T] || !hills[T] || hidden[T])
+			if (!T || !hills[T] || hidden[T])
 				break
+			if (kept[T])
+				continue
 			var/list/C = hill_corners(T)
-			var/drop = max(C[1], C[2], C[3], C[4]) - foot
-			if (drop < (i == 1 ? HILL_STEEP / 2 : HILL_STEEP * 3 / 2))
-				break
+			var/drop = (C[1] + C[2] + C[3] + C[4]) / 4 - foot
+			if (drop < HILL_STEEP * (i - 0.5))
+				continue
 			var/key = "[quarter],[C[1]],[C[2]],[C[3]],[C[4]]"
 			var/list/had = ledges[T]
 			if (!hill_bare(T))
@@ -276,7 +279,7 @@
 /datum/free_view/proc/hill_bare(turf/T)
 	if (length(raised[T]?[2]))
 		return FALSE
-	for (var/atom/movable/A as anything in T)
+	for (var/atom/movable/A as anything in T) // any storey
 		if (A.icon && A.alpha && A.mouse_opacity && A.invisibility <= owner.mob.see_invisible && !hill_stands(A))
 			return FALSE
 	return TRUE
@@ -289,6 +292,8 @@
 		if (P.plane != FLOAT_PLANE && P.plane != FLOOR_PLANE)
 			continue
 		P.plane = FLOAT_PLANE
+		if (P.layer > 0)
+			P.layer = FLOAT_LAYER - 1 + P.layer / 100 // over the tile's own picture, in the order they had
 		. += P
 
 /datum/free_view/proc/run_ledge(list/piece, list/angles, each)
@@ -531,7 +536,7 @@
 		return null // near enough where the client has it
 	var/atom/target = T
 	var/list/hidden = owner.los_presenter ? owner.los_presenter.images : null
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in T) // any storey
 		if (!A.mouse_opacity || !A.alpha || A.invisibility > owner.mob.see_invisible || A.plane >= CHAT_PLANE || (hidden && hidden[A]) || hill_stands(A))
 			continue
 		// The client goes by a thing's picture; here it is near enough to its middle.
@@ -559,6 +564,7 @@
 #undef HILL_OVERLAP
 #undef HILL_TWIST
 #undef HILL_STEEP
+#undef HILL_ROWS
 #undef HILL_FILTER
 #undef HILL_STRIDE
 #undef HILL_NEAR
