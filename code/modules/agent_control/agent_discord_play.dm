@@ -77,13 +77,18 @@
 		finish("Your character has died.")
 	else if (body.client)
 		finish("You joined the game with this character.")
-	else if (!agent_control.discord_play_owned(discord, body, owner))
+	else if (!agent_control.discord_play_owned(discord, body, owner) && !linking())
 		finish("This character is no longer yours to play here.")
 	else if (page_away())
 		finish("You were away for a while.")
 	else
 		return TRUE
 	return FALSE
+
+/// Whether a BYOND account was linked while they play, and the character has no slot of it yet (discord_adoption.dm).
+/datum/agent_character/discord/proc/linking()
+	var/mob/living/human/H = body
+	return owner == "d:[discord]" && ishuman(H) && H.persistence_owner_ckey == owner && !discord_character_settled(owner)
 
 /// Whether the page has been silent for too long.
 /datum/agent_character/discord/proc/page_away()
@@ -688,6 +693,8 @@
 /// Agent action: starts, feeds and ends a player's control of their own character from the page.
 /datum/agent_control/proc/act_discord_play(datum/agent_identity/A, list/req)
 	var/id = agent_discord_request_id(req)
+	if (req["op"] == "verify")
+		return discord_link(id, req)
 	var/datum/agent_discord_watch/W = discord_watches?[id]
 	if (!W || text2num("[req["watch"]]") != W.id)
 		agent_fail("watch_gone", "That watch has ended.")
@@ -749,7 +756,7 @@
 			return list("things" = play.menu(W, req))
 		if ("commands")
 			return list("tabs" = play.own_commands())
-	agent_fail("invalid_args", "op must be start, stop, join, setup, input, menu or commands")
+	agent_fail("invalid_args", "op must be start, stop, join, setup, input, menu, commands or verify")
 
 #undef DISCORD_PLAY_GONE
 #undef DISCORD_PLAY_CHECK
