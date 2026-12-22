@@ -15,3 +15,13 @@ ground at every angle, the drawing order, which furniture has a shape, that a st
 bend the ground to the right place and the pointer finds the tile drawn under it.
 
 Vehicles in both views are checked by `tests/vehicle_looks/probe.dm`.
+
+`hall_rate.dm` is a measurement, not a check: it turns one real client's view in the concert hall (`maps/WIP/rave_venue.dmm`),
+flat and tilted, empty and with 120 dancers, and writes what the server spent to `rate.txt`. On Windows, `hall_rate.py` builds
+it, runs it with a Dream Seeker kept off the screen and counts the frames that client draws in each phase:
+
+```bash
+py -3 tests/free_view/hall_rate.py --byond-bin "C:\Program Files (x86)\BYOND\bin" --output <new folder>
+```
+
+Where the BYOND hub can't be reached, DreamDaemon may drop the client; let `hub.byond.com` resolve to an address that answers.

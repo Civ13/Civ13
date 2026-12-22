@@ -246,12 +246,16 @@
 		goal = now + held * 180
 	start_leg(now)
 
+/datum/free_view/var/run_later = FALSE // whether pictures made now need no place on the screen yet, because draw() comes next
+
 /// Gives the map's own rotation to the quarter next, and makes the pictures for it. The caller applies the rotation with the rest of its drawing.
 /datum/free_view/proc/cross(next)
 	quarter = next
 	clear_pictures(TRUE)
 	owner.camera_align_update(FALSE)
+	run_later = TRUE
 	look_over(TRUE)
+	run_later = FALSE
 	if (!owner) // they left meanwhile
 		return
 	if (tip_left() || tip_to < 1)
@@ -302,6 +306,8 @@
 
 /// Turns picture pic of A, which stands, upright through angles, each lasting each.
 /datum/free_view/proc/run_picture(atom/A, list/pic, list/angles, each, list/sets)
+	if (run_later)
+		return
 	if (pic[FREE_PIC_MODEL])
 		run_model(A, pic, angles, each, sets)
 	else
@@ -392,7 +398,7 @@
 	beams_update()
 	vehicles_clear()
 	roofs_update(list())
-	clear_raised()
+	clear_raised(crossing)
 	clear_ground()
 
 /// Returns a copy of roof picture R cut to its one direction, which can be turned.
@@ -531,7 +537,7 @@
 					continue
 			var/list/had = shown[A]
 			if (tilted && at)
-				if (tilt_floor_up(A))
+				if (floor_up(A))
 					continue // with the walls and upper floors
 				if (reader && wall_gone(A, at))
 					// It goes with the wall it hangs on.
@@ -590,6 +596,8 @@
 		raised_from = centre
 		look_raised(tiles, reach, angles, each, bearing)
 	images_seen = owner.images.len
+	floors_up.Cut()
+	swings_done()
 
 /// Returns the tiles within reach tiles of the middle of the view: a circle, row by row, which is quicker to go through than range().
 /datum/free_view/proc/tiles_round(reach)

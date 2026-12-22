@@ -1,0 +1,93 @@
+// What stands up on a tilted screen and is carried round by a vehicle's turn (craft/turn_swing.dm): a ship's railings, say.
+// Their faces are laid out along the map (solid.dm) and pay no heed to the thing's own transform, which would tip them over.
+// So for as long as the turn is drawn, such a face is turned about its tile's middle here, and only its foot: up stays up.
+
+/datum/free_view
+	var/list/swings = list() // thing = list(when the turn began, how long it is drawn, its steps, degrees clockwise it is still turned back at the start)
+
+/// Notes that those of things which stand up in pieces and turned with a vehicle are drawn coming round by angle over time, and makes their pieces anew. dirs: thing = the way it faced before.
+/datum/free_view/proc/swing_solids(list/things, list/dirs, angle, time, steps)
+	if (!owner || owner.view_squash == 1 || !solids.len)
+		return
+	var/list/fresh = list()
+	var/list/gone = list()
+	var/list/angles = leg_angles()
+	var/each = leg_each(angles)
+	var/seen = sides_seen()
+	for (var/atom/movable/A as anything in things)
+		if (!solids[A] || QDELETED(A) || !dirs || !dirs[A] || dirs[A] == A.dir)
+			continue
+		swings[A] = list(world.time, time, steps, angle)
+		solid_look(A, tilt_solid(A), seen, solids, angles, each, list(), fresh, gone, FALSE)
+	if (gone.len)
+		owner.images -= gone
+	if (fresh.len)
+		owner.images += fresh
+
+/// Forgets the turns that have been drawn.
+/datum/free_view/proc/swings_done()
+	for (var/atom/A as anything in swings)
+		var/list/turned = swings[A]
+		if (world.time >= turned[1] + turned[2])
+			swings -= A
+
+/// Returns how long each part of the leg in hand has left, for its angles (leg_angles()).
+/datum/free_view/proc/leg_each(list/angles)
+	return angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0
+
+/// Returns a face's place (tilt_face_matrix()) turned clockwise by so many degrees about the middle of its tile.
+/proc/tilt_place_turned(list/place, degrees)
+	var/c = cos(degrees)
+	var/s = sin(degrees)
+	. = place.Copy()
+	.[1] = place[1] * c + place[2] * s
+	.[2] = place[2] * c - place[1] * s
+	if (place.len == 4)
+		.[3] = place[3] * c + place[4] * s
+		.[4] = place[4] * c - place[3] * s
+		return
+	.[3] = place[3] * c + place[5] * s
+	.[4] = place[4] * c + place[6] * s
+	.[5] = place[5] * c - place[3] * s
+	.[6] = place[6] * c - place[4] * s
+
+/// Returns how many degrees clockwise a vehicle draws A leaning on its course, or 0.
+/proc/tilt_lean(atom/A)
+	var/matrix/T = ismovable(A) ? A.transform : null
+	return T && (T.b || T.d) && free_view_rides(T) ? arctan(T.a, T.b) : 0
+
+/// Runs a face of a thing in a vehicle's turn through the rest of that turn and of the leg in hand. Returns FALSE when it is not in one.
+/datum/free_view/proc/run_swinging(list/piece, list/angles, each)
+	var/image/I = piece[1]
+	var/list/turned = swings[I.loc]
+	if (!turned || tips)
+		return FALSE
+	var/elapsed = world.time - turned[1]
+	var/left = turned[2] - elapsed
+	if (left <= 0)
+		return FALSE
+	// Moments from now: even parts of the vehicle's turn, then those of the leg that come after it.
+	var/list/moments = list(0)
+	for (var/k = 1 to TILT_SWING_PARTS)
+		moments += left * k / TILT_SWING_PARTS
+	for (var/k = 1 to angles.len - 1)
+		if (each * k > left)
+			moments += each * k
+	var/before = 0
+	for (var/at in moments)
+		// The way the view has got to by then.
+		var/part = each ? min(at / each, angles.len - 1) : 0
+		var/k = min(round(part) + 1, angles.len)
+		var/off = angles[k]
+		if (k < angles.len)
+			off += (angles[k + 1] - off) * (part - k + 1)
+		var/back = turned[4] * (1 - turn_swing_done(elapsed + at, turned[2], turned[3]) / turned[3])
+		var/matrix/M = tilt_face_matrix(tilt_place_turned(piece[10], back), off, owner.view_squash, piece[3], piece[4])
+		if (!at)
+			I.transform = M
+		else if (!before)
+			animate(I, transform = M, time = at)
+		else
+			animate(transform = M, time = at - before)
+		before = at
+	return TRUE

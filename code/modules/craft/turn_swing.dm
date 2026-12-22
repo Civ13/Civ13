@@ -598,7 +598,7 @@ var/global/list/turn_swing_starts = null
 			var/mob/rider = M
 			if (rider.client)
 				rider.client.sea_view_swing(lean ? lean[3] : a, time, span)
-	free_view_swung(was_at) // free_view/lying.dm
+	free_view_swung(was_at, dirs, lean ? lean[3] : a, time, turn_swing_steps(lean ? lean[3] : a, span)) // free_view/lying.dm
 	if (lean)
 		turn_swing_last = list(lean[1], lean[2], lean[3], swung, turned_count, time)
 	else
