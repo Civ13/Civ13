@@ -43,8 +43,7 @@
 
 /// Returns the habitat module the recycler stands in, or null.
 /obj/structure/life_support/water_recycler/proc/module_core()
-	var/turf/floor/habitat/F = get_turf(src)
-	return istype(F) ? F.habitat_core() : null
+	return habitat_core_of(src)
 
 /obj/structure/life_support/water_recycler/work(datum/habitat_ledger/L, seconds)
 	// Work can run inside a pipe network's pass (an electrolyser settles its air as water

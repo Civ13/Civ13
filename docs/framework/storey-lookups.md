@@ -33,7 +33,8 @@ falling wall, a building's paired floor) is not about the asker's storey either,
 `locate(x, y, z)`, a typed turf variable or field (the variable of a loop over tiles included),
 `loc` in a mob, structure or machinery proc, or `M.loc` of one of those.
 `tools/storeys/storey-baseline.json` lists the lookups Civ13 already had; it only shrinks. Its
-`next` part lists what only a newer tool sees: an older check ignores it.
+`next` part lists what only a newer tool sees: an older check ignores it. CI checks
+that both parts hold only lookups the base branch already has.
 Settings are in `tools/storeys/storeys.json`.
 
     python3 tools/storeys/check_storey_lookups.py check --dme civ13.dme --config tools/storeys/storeys.json --baseline tools/storeys/storey-baseline.json

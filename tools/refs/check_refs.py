@@ -374,12 +374,12 @@ class Fixer:
     def set_line(self, rel, number, text):
         self.edits.setdefault(rel, {})[number - 1] = text
 
-    def receiver_type(self, proc, target):
-        """The declared type of target in proc (a typed local, argument or field of the proc's type), or None."""
+    def receiver_type(self, proc, target, line):
+        """The declared type target has on a line of proc (a typed local, argument or field of the proc's type), or None."""
         if not re.fullmatch(r'\w+', target):
             return None
         if target in proc.types:
-            return proc.types[target]
+            return proc.type_at(target, line)
         if target in proc.locals or target in proc.args:
             return None
         f = self.code.find_field(proc.owner, target)
@@ -421,7 +421,7 @@ class Fixer:
                     continue
                 m = other.match(text)
                 if m and m.group('target') != 'src':
-                    receiver = self.receiver_type(proc, m.group('target'))
+                    receiver = self.receiver_type(proc, m.group('target'), number)
                     if receiver and (receiver == f.owner or receiver.startswith(f.owner + '/')):
                         self.set_line(proc.file, number, f'{m.group("lead")}{macro_on}({m.group("target")}, {f.name}, {m.group("expr")})')
                     elif receiver is None or f.owner.startswith(receiver + '/'):

@@ -321,7 +321,7 @@
 	var/list/mine = null
 	for (var/list/H in docking_hatches())
 		var/turf/T = H[3]
-		var/list/row = list("id" = H[1], "name" = H[2], "side" = H[4], "dx" = T.x - x, "dy" = T.y - y)
+		var/list/row = list("id" = H[1], "name" = H[2], "side" = H[4], "dx" = T.x - x, "dy" = T.y - y, "deck" = H[5])
 		hatches += list(row)
 		if (H[1] == hatch_id || (!mine && !hatch_id))
 			mine = row
@@ -341,7 +341,7 @@
 		var/obj/structure/docking_port/D = P[5]
 		var/list/sol = docking_view_solution(hx, hy, vx, vy, T.x, T.y)
 		var/list/row = list("id" = P[1], "name" = P[2], "side" = P[4], "dx" = sol[1], "dy" = sol[2], "range" = round(sol[3], 0.1), "closing" = round(sol[4], 0.01),
-			"welcome" = (D.welcomes(party) || D.owner() == party) ? 1 : 0)
+			"welcome" = (D.welcomes(party) || D.owner() == party) ? 1 : 0, "deck" = D.storey_fitting)
 		ports += list(row)
 		if (!first_port)
 			first_port = D
@@ -359,7 +359,8 @@
 	if (chosen && mine)
 		lamps += list(list("REST", thrust_left <= 0 ? 1 : 0, "Her thrusters are still firing."))
 		lamps += list(list("FACING", mine["side"] == chosen["side"] ? 1 : 0, "Her [docking_view_side(mine["side"])] hatch cannot meet this port: it wants a hatch facing [docking_view_side(chosen["side"])]."))
-		lamps += list(list("LINED UP", (!chosen["dx"] && !chosen["dy"]) ? 1 : 0, "Bring her hatch onto the marked tile, hard against the port."))
+		var/same_deck = mine["deck"] == chosen["deck"]
+		lamps += list(list("LINED UP", (same_deck && !chosen["dx"] && !chosen["dy"]) ? 1 : 0, same_deck ? "Bring her hatch onto the marked tile, hard against the port." : "This port is on another deck. Choose a hatch on the port's deck."))
 		lamps += list(list("WELCOME", chosen["welcome"], "This port does not welcome your party."))
 		var/turned = port ? orbit_attitude_docking_refusal(port.owner()) : null
 		lamps += list(list("STEADY", turned ? 0 : 1, turned || ""))

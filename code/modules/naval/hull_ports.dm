@@ -161,7 +161,7 @@
 	. = list()
 	for (var/turf/T in cells)
 		for (var/obj/structure/railing/built/gunwale/G in T) // any storey: ports on an upper deck stay above the water
-			if (G.loc == T && !G.storey_fitting && G.gate_open && hull_gun_port(G))
+			if (G.loc == T && G.storey_fitting <= 0 && G.gate_open && hull_gun_port(G))
 				. += T
 
 // Open ports on a deck that is awash ship water into their own compartment,

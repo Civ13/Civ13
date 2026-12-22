@@ -315,7 +315,8 @@
 		return sheltering_cabin() // inside a sealed vehicle (naval/personal_submersible.dm)
 	for (var/obj/structure/vehicleparts/frame/F in loc)
 		var/obj/structure/vehicleparts/axis/car/rover_sealed/R = F.axis
-		if (istype(R) && !QDELETED(R))
+		// Someone on a building's storey over it is not inside.
+		if (istype(R) && !QDELETED(R) && !vehicle_ground_leaves(src, loc, R))
 			return R.cabin()
 	return null
 

@@ -210,6 +210,18 @@ def load_baseline(path):
     return counts
 
 
+def lowered_baseline(path, counts):
+    """Rewrites the baseline at path with lower counts. What it lists under "next" stays there, whichever tool wrote it."""
+    data = json.loads(Path(path).read_text(encoding='utf-8')) if Path(path).exists() else {}
+    write_baseline(path, counts, {k: int(v) for k, v in data.get('lookups', {}).items()})
+    later = data.get('next', {})
+    if later.get('tool', 0) > TOOL:
+        # A wider tool's part: this one can't tell which of its lookups are gone.
+        kept = json.loads(Path(path).read_text(encoding='utf-8'))
+        kept['next'] = later
+        Path(path).write_text(json.dumps(kept, indent=2) + '\n', encoding='utf-8')
+
+
 def write_baseline(path, counts, base=None):
     """Writes the baseline. With base (what the base branch lists), anything beyond it goes under "next"."""
     now = counts if base is None else {k: min(v, base.get(k, 0)) for k, v in counts.items()}
@@ -389,7 +401,7 @@ def main(argv=None):
         kept = {k: min(v, counts.get(k, 0)) for k, v in kept.items()}
     kept = {k: v for k, v in kept.items() if v > 0}
     if not args.dry_run and kept != load_baseline(args.baseline):
-        write_baseline(args.baseline, kept)
+        lowered_baseline(args.baseline, kept)
         if args.baseline not in changed:
             changed.append(str(args.baseline))
     result = {'fixed': sorted(fixed), 'files': changed, 'manual': manual}

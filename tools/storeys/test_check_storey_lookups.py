@@ -173,6 +173,20 @@ class StoreyLookupsTest(unittest.TestCase):
         self.baseline.write_text(json.dumps(data), encoding='utf-8')
         self.assertNotIn(first, cs.load_baseline(self.baseline))
 
+    def test_a_fix_keeps_the_next_part(self):
+        counts = cs.Scanner(self.dme).keys()
+        first = sorted(counts)[0]
+        listed = {k: v for k, v in counts.items() if k != first}
+        for tool in (cs.TOOL, cs.TOOL + 1):
+            with self.subTest(tool=tool):
+                # One entry is out of date, so the fix rewrites the file.
+                self.baseline.write_text(json.dumps({'schema': 1, 'lookups': dict(listed, gone=1),
+                                                     'next': {'tool': tool, 'lookups': {first: counts[first]}}}), encoding='utf-8')
+                self.run_tool(['fix', '--new', '--prefix', 'nowhere'])
+                data = json.loads(self.baseline.read_text(encoding='utf-8'))
+                self.assertEqual(data['lookups'], listed)
+                self.assertEqual(data['next'], {'tool': tool, 'lookups': {first: counts[first]}})
+
     def write_config(self, config):
         path = self.root / 'storeys.json'
         path.write_text(json.dumps(config), encoding='utf-8')
