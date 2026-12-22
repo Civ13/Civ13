@@ -11,9 +11,9 @@
 /proc/limb_left_moves(list/moves)
 	. = list()
 	for (var/list/move in moves)
-		var/list/other = list(move[1], move[2], limb_other_hand(move[3]), dance_mirrored(move[4]))
+		var/list/other = list(move[1], move[2], limb_pose_other_hand(move[3]), limb_pose_mirrored(move[4]))
 		if (move.len > 4)
-			other += list(dance_mirrored(move[5]))
+			other += list(limb_pose_mirrored(move[5]))
 		. += list(other)
 
 /// Returns the acts one round of a school's forms is made of. A name that ends in " left" is done with the left hand.

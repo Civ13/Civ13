@@ -79,7 +79,7 @@
 /mob/living/human/proc/limb_struck(atom/attacker)
 	if (dance_rig && dance_rig.acting)
 		return FALSE
-	var/way = dance_facing(dir)
+	var/way = limb_facing(dir)
 	var/from = get_dir(src, attacker)
 	if (way & (EAST | WEST))
 		return limb_act((from & way) || !(from & (EAST | WEST)) ? "hit front" : "hit back", FALSE)

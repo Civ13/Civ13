@@ -97,7 +97,7 @@ var/free_view_runtime_error = FALSE
 	walker.creature_depth_hide()
 	var/image/shown = walker.creature_depth_image(NORTH)
 	var/plain = shown.render_source
-	var/obj/effect/dance_rig/rig = walker.limb_rig()
+	var/obj/effect/dance_rig/rig = walker.limbs()
 	shown = walker.creature_depth_image(NORTH) // as the next pass does: a picture no player sees is only aimed when it is asked for
 	free_view_check(plain == walker.render_target && rig.render_target && shown.render_source == rig.render_target, "a dancer is shown from the picture of their moving limbs")
 	walker.creature_depth_show()
@@ -112,8 +112,8 @@ var/free_view_runtime_error = FALSE
 
 	// ---- Somebody carried over a crowd ----
 	var/mob/living/human/free_view_probe/surfer = new(locate(here.x + 1, here.y, here.z))
-	var/obj/effect/dance_rig/carried = surfer.limb_rig()
-	var/obj/effect/dance_rig/under = walker.limb_rig()
+	var/obj/effect/dance_rig/carried = surfer.limbs()
+	var/obj/effect/dance_rig/under = walker.limbs()
 	carried.mode = LIMBS_DANCE
 	carried.dance = "crowd surf"
 	for (var/list/way in list(list(EAST, "ahead"), list(WEST, "behind"), list(NORTH, "left"), list(SOUTH, "right")))

@@ -13,6 +13,7 @@
 // The shared core (a git submodule), above the sorted list so its defines come first.
 #include "core\core_timers.dme"
 #include "core\core\__defines\host.dm"
+#include "core\core\__defines\limbs.dm"
 #include "core\core\modules\chat\chat_translate.dm"
 #include "core\core\modules\help\player_help.dm"
 #include "core\core\modules\host\host_countdown.dm"
@@ -21,6 +22,10 @@
 #include "core\core\modules\discord\discord_link.dm"
 #include "core\core\modules\discord\discord_tickets.dm"
 #include "core\core\modules\discord\discord_voice.dm"
+#include "core\core\modules\limbs\limb_poses.dm"
+#include "core\core\modules\limbs\limb_rig.dm"
+#include "core\core\modules\limbs\limb_gaits.dm"
+#include "core\core\modules\limbs\limb_views.dm"
 #include "core\core\modules\mfd\mfd.dm"
 #include "core\core\modules\regions\region_directory.dm"
 // BEGIN_INCLUDE

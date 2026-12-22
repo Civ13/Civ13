@@ -42,12 +42,12 @@ class RoundFaultsTest(unittest.TestCase):
     def test_dance_masks_are_made_once(self):
         # A hundred dancers made 4,000 masks a second, and after half a minute the
         # engine refused to make any icon at all ("failed to add new icon cache entry").
-        source = (ROOT / 'code/game/mob/living/carbon/human/dancing.dm').read_text(encoding='utf-8')
-        kept = source.split('/proc/dance_cuts(')[1].split('\n/')[0]
-        self.assertRegex(kept, r'if \(dance_cuts_kept\[key\]\)\s+return dance_cuts_kept\[key\]')
-        self.assertIn('dance_cuts_kept[key] = cuts', kept)
-        cut = source.split('/obj/effect/dance_rig/proc/cut()')[1].split('\n/')[0]
-        self.assertIn('dance_cuts(', cut)
+        source = (ROOT / 'core/core/modules/limbs/limb_rig.dm').read_text(encoding='utf-8')
+        kept = source.split('/obj/effect/limb_rig/proc/cuts_for(')[1].split('\n/')[0]
+        self.assertRegex(kept, r'if \(limb_cuts_kept\[key\]\)\s+return limb_cuts_kept\[key\]')
+        self.assertIn('limb_cuts_kept[key] = cuts', kept)
+        cut = source.split('/obj/effect/limb_rig/proc/cut()')[1].split('\n/')[0]
+        self.assertIn('cuts_for(', cut)
         self.assertNotRegex(cut, r"\bicon\(")
 
     def test_vehicle_parts_are_known(self):
