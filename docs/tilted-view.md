@@ -18,8 +18,20 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   roofs blend the light of their tile's corners (`piece_shade()`), so it runs on from tile to tile without a step. Furniture takes
   the mean light of its tile. What lies on a raised piece resets its colour, but BYOND still hands it the opacity row of the
   piece's colour matrix, so that row stays plain.
-- What stands is resampled twice: by its own matrix, and by the plane that is turned and squashed. `PIXEL_SCALE` on the picture
-  makes the first exact. That is sharp with a quarter at the top; between two quarters the plane still softens it by up to a pixel.
+- `TILT_PLANE` itself is only moved, never turned or squashed (`straight.dm`), so a picture on it is resampled once and its
+  pixels stay sharp at every bearing. Code still makes a picture's matrix as if the plane turned (the inverse of P, above), and
+  hands it to `run_shown()` or `run_upright()`, which put it on the straight plane. A picture that is given its matrix any other
+  way ends up in the wrong place. While a vehicle with cabins turns or leans, the plane turns with the ground as before
+  (`straight_hold()`).
+- The client swings a turning matrix round, but moves a picture in a straight line. So the ground is turned in short straight
+  steps while the plane is straight (`free_view_between()`); otherwise things would slip over it. Each step costs the client
+  time, which is why a slow tip has at most `TIP_PIECES` of them.
+- The order of depth changes for everything at once while the view turns. Sent as it changes, it is more than the client can
+  take, so each picture has its layers for the whole leg of the turn in its own movement (`order.dm`). What is made in the middle
+  of a leg goes through the rest of the same steps (`leg_rest()`): other steps would leave gaps and put floors over feet.
+- A picture made while the view turns is late by whatever the server and the client are behind, so as few as possible are. A leg
+  ends where other sides of things come to face the viewer (`leg_sides()`), and what those show and cut away is made before the
+  next one begins. A tile that is read again keeps the pieces that are the same (`raised_keep()`).
 - Ceiling lights hang just under the floor above (`tilt_hang()`).
 - `tip.dm` tips the view from flat to tilted in one movement: `client.tilt_tip(how_far, time, stay)`, with 0 flat and 1 tilted.
   With `stay` it can be held part of the way or go back and forth, for filming. The flat pictures of walls, roofs and
@@ -79,8 +91,18 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   with it (`wall_gone()`).
 - In an indoor hall that is open to its roof, everything on the viewer's side of the player goes down, and the galleries on the
   other sides show whole, with who and what is on them (`hall_look()`). Somebody under a walkway across the hall is still in it
-  (`hall_tile()`); a room under a gallery is a room of its own.
+  (`hall_tile()`); a room under a gallery is a room of its own. The side across the hall stays whole at every bearing,
+  and in front of the player everything goes down from corner to corner (`hall_behind()`).
+- What hangs in its own picture, such as a ceiling lamp and its beam, can't be ordered against each floor over it. It is
+  left out when a floor or roof lies across the line from the viewer to it (`floor_hides()`).
+- Windows and doors beside each other in a row are one wall: no side is drawn between two openings.
 - What the line of sight hides stays hidden. A building partly in sight shows its whole roof, and never what is inside.
+
+## Filming
+
+- A view with one even and one odd side has its middle between two tiles one way only, and the client then jumps by half a tile
+  when another quarter comes to the top. Use both even or both odd.
+- A view larger than the map one way shows the whole map that way and doesn't follow the player.
 
 ## Cost
 

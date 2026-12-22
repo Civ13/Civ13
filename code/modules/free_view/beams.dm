@@ -21,7 +21,7 @@
 	return FALSE
 
 /datum/free_view
-	var/list/beams = list() // thing = list(this player's picture of the light it throws, the picture that hides the one everybody sees, the spare)
+	var/list/beams = list() // thing = list(this player's picture of the light it throws, the picture that hides the one everybody sees, the spare, whether a floor over it hides it)
 	var/list/lamps_due = list() // things that throw light, whose picture was made since the last beams_update()
 
 /// Brings the pictures of thrown light in line with the things now shown.
@@ -32,13 +32,14 @@
 	var/list/gone = list()
 	for (var/atom/A as anything in beams)
 		var/list/pair = shown[A] ? A.view_beam() : null
-		if (pair && pair[2] == beams[A][3])
+		if (pair && pair[2] == beams[A][3] && beam_hidden(A) == beams[A][4])
 			kept[A] = beams[A]
 			if (A.view_beam_stands())
 				beam_order(A, beams[A][1])
 		else
 			gone += beams[A][1]
 			gone += beams[A][2]
+			lamps_due |= A
 	beams = kept
 	if (gone.len)
 		owner.images -= gone
@@ -54,16 +55,22 @@
 		return
 	var/image/I = image('icons/effects/effects.dmi', A, "nothing")
 	I.appearance_flags = RESET_TRANSFORM | RESET_COLOR | RESET_ALPHA
-	I.vis_contents += pair[2]
+	var/hidden = beam_hidden(A)
+	if (!hidden)
+		I.vis_contents += pair[2]
 	if (A.view_beam_stands())
 		beam_order(A, I)
 	var/image/none = image(null, pair[1])
 	none.override = TRUE
-	beams[A] = list(I, none, pair[2])
+	beams[A] = list(I, none, pair[2], hidden)
 	var/list/angles = leg_angles()
-	beam_run(A, I, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0)
+	beam_run(A, I, angles, leg_each(angles))
 	owner.images += I
 	owner.images += none
+
+/// Returns whether the light A throws starts behind a floor that is drawn for the player.
+/datum/free_view/proc/beam_hidden(atom/A)
+	return owner.view_squash != 1 && !!reader && floor_hides(A, get_turf(A))
 
 /// Puts I, which A hangs out upright, before and behind the other things that stand, in the light of its tile.
 /datum/free_view/proc/beam_order(atom/A, image/I)
@@ -90,12 +97,12 @@
 	if (A.view_beam_stands())
 		for (var/k = 1 to angles.len)
 			M += free_view_upright(angles[k], 0, null, squash_at(k), lift * tip_of(k))
-		free_view_run(I, M, each)
+		run_shown(I, M, angles, each)
 		return
 	lift -= hill_lift(A) // the light lies on the ground, which is bent up the hill already
 	for (var/k = 1 to angles.len)
 		M += free_view_beam(quarter, angles[k], at, rise, squash_at(k), lift * tip_of(k))
-	free_view_run(I, M, each)
+	run_shown(I, M, angles, each)
 
 /// Returns the matrix that lays light on a map drawn turned to quarter and off degrees more, starting where the picture of an upright lamp has its point at. The rest is as in free_view_upright().
 /proc/free_view_beam(quarter, off, list/at, rise = 0, squash = 1, lift = 0)
