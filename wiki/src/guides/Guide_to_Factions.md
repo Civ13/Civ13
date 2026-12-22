@@ -191,7 +191,7 @@ Your character can work for your faction while you are logged off. It is off unt
 
 **Turning it on.** Choose **Works** beside your character on the gateway's **Characters** screen, or **Work** under **While Away** on the **Faction tab**. Each character has their own choice. A faction's leader can also decide whether members may work at all, in the same two places. The leader's choice appears on the Characters screen after they have slept in their bed. While members rest, an inactive character's **Complete Work Orders** job stops too.
 
-**What they do.** About two minutes after you leave, if it is day and there is work to do, your character gets out of bed. They farm the faction's fields, carry loose goods to a stockpile that takes them, and fell the trees in its woodlots, in that order. They eat and drink safe food and drink that they carry or that lies in your stockpiles, warm up at a lit fire in sight, and run from hunting animals. They never fight. At night, or when there is nothing left to do, they go back to their own bed and sleep.
+**What they do.** About two minutes after you leave, if it is day and there is work to do, your character gets out of bed. They farm the faction's fields, carry loose goods to a stockpile that takes them, build what is pegged out for the faction, and fell the trees in its woodlots, in that order. They eat and drink safe food and drink that they carry or that lies in your stockpiles, warm up at a lit fire in sight, and run from hunting animals. They never fight. At night, or when there is nothing left to do, they go back to their own bed and sleep.
 
 **What to know first:**
 
@@ -204,12 +204,24 @@ Your character can work for your faction while you are logged off. It is off unt
 
 ### Work details
 
-Work details decide which members farm, haul and fell trees while they are away. They never bind a character someone is playing.
+Work details decide which members farm, haul, build and fell trees while they are away. They never bind a character someone is playing.
 
 **Fields and woodlots.** Mark them out like a stockpile, with **Mark out a stockpile here**, and pick **field** or **woodlot** as what it is for.
 
 - **Field:** members reap ripe crops, clear dead ones and sow the bare ploughed plots. They sow the crop that stood there last when there is seed for it in the field or a stockpile, and only crops that grow in the present season. Ploughing and watering are left to you. Reaping needs a knife, sickle, scythe or hatchet.
 - **Woodlot:** members fell the trees. This needs an axe or another tool that chops trees.
+
+#### Building while away
+
+Peg a house plan out on the ground and choose **Show the pegs to my faction** on its sheet (see [Pegs](Guide_to_Construction.md)). Members who work while away then build what the pegs ask for on the ground floor.
+
+- **Materials:** they come from your stockpiles, at the usual price. Keep logs, planks, stone, cement bricks or whatever the plan is drawn in there, on the ground and not in chests.
+- **Knowledge:** a member builds only what they have the research and skill to craft themselves.
+- **Order:** floors, walls and windows, doors, stairs, roofs, then furniture. They pass over what there is no material for.
+- **Log walls:** they notch and chink the walls they raise when a stockpile holds a hatchet and clay, hay or straw.
+- **Left to you:** cellars, lofts, ladders, buttresses, corbels, and things that stand loose, such as stools and barrels.
+
+They won't close the last way between their bed and your stockpiles, so draw a door.
 
 **Setting them.** Any member can read **Work Details** on the **Faction tab**. The leader, or an officer with the stockpiles power, picks a job there and who does it:
 

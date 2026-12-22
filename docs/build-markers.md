@@ -42,6 +42,8 @@ and one player's pegs must not limit anyone else.
   in the set_id, saved with the peg) and, when shared, to living members of
   `share_civ`. The sheet's menu offers **Show the pegs to my faction** /
   **Hide the pegs from my faction** to the owner (`peg_share_toggle`).
+- Shared pegs on the ground storey are also work for the faction's away workers
+  (`faction_away_building.dm`), who read `wants` and `share_civ`.
 - A plan posted on the faction's work board shares its pegs itself, and they
   can't be pulled or hidden until it is taken down or finished
   ([faction-plans.md](faction-plans.md)).

@@ -251,7 +251,7 @@
 		to_chat(H, SPAN_NOTICE("Only you can see these pegs now."))
 	else if (length(H.civilization) && H.civilization != "none")
 		build_markers_share(set_id, H.civilization)
-		to_chat(H, SPAN_NOTICE("Your faction can see these pegs now, and they can build to them."))
+		to_chat(H, SPAN_NOTICE("Your faction can see these pegs now, and they can build to them. Members who work while away build to them too."))
 
 /// Removes the pegs this sheet placed for H and resets the sheet's peg site.
 /obj/item/ship_draught/proc/house_pegs_forget(mob/living/human/H)
