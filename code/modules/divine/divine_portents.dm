@@ -110,7 +110,7 @@ var/global/divine_omen_next = 0        // world.time the sky here is free again
 		return "your god is [pantheon_status(god)]"
 	if (pantheon_daily_count(god, kind) >= divine_portent_cap(kind))
 		return "you have sent [divine_portent_cap(kind)] today already"
-	if (divine_reserve_of(god) < divine_portent_cost(kind))
+	if (divine_means_of(god) < divine_portent_cost(kind)) // divine_alliances.dm
 		return "your reserve holds less than [divine_portent_cost(kind)]"
 	if (kind == "omen" && world.time < divine_omen_next)
 		return "another sign hung over this land a short while ago"
@@ -121,7 +121,7 @@ var/global/divine_omen_next = 0        // world.time the sky here is free again
 /proc/divine_portent_pay(god, kind, actor, what, target)
 	if (divine_portent_refusal(god, kind) || !pantheon_daily_use(god, kind, divine_portent_cap(kind)))
 		return FALSE
-	return divine_reserve_spend(god, divine_portent_cost(kind), actor, what, target)
+	return divine_spend_shared(god, divine_portent_cost(kind), actor, what, target)
 
 // ---- The flock ---------------------------------------------------------------------
 

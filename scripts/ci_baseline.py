@@ -943,7 +943,7 @@ SUITES = {
     # Tombs and other lost places laid under a treasure map's X and taken away after the visit.
     'buried_sites': {'files': ('tests/buried_sites/test_sources.py',),
         'paths': ('tests/buried_sites/', *('code/modules/persistence/buried_%s.dm' % part for part in (
-            'barrow', 'bunker', 'church', 'cistern', 'mine', 'sites', 'tomb', 'works')),
+            'barrow', 'bunker', 'church', 'cistern', 'mine', 'records', 'sites', 'tomb', 'works')),
             'docs/buried-sites.md'), 'shared_paths': (
             'code/modules/multiz/storey_rock.dm',
             'code/modules/persistence/ruin_maps.dm',
@@ -1145,12 +1145,11 @@ SUITES = {
             'code/modules/multiz/storey_rock.dm',
             'code/modules/persistence/region_home.dm', 'code/modules/persistence/shard_group.dm',
             'code/modules/multiz/dug_underground.dm', 'tools/procedural_maps/mine.py', 'scripts/shard-group/shard_group.py')},
-    # Buried Ruins: treasure maps, the stair, the ruin world and its generator (offline checks).
+    # Treasure maps to buried sites (offline checks).
     'ruin_maps': {'files': ('tests/ruin_maps/test_ruin_maps.py',),
-        'paths': ('tests/ruin_maps/', 'code/modules/persistence/ruin_maps.dm', 'code/modules/persistence/ruin_world.dm',
-                  'tools/procedural_maps/ruin.py', 'docs/treasure-maps/'),
-        'shared_paths': ('civ13.dme', 'code/modules/persistence/mine_world.dm', 'code/modules/persistence/mine_heads.dm',
-            'code/modules/persistence/shard_group.dm', 'code/modules/naval/treasure.dm', 'code/game/turfs/floor_attackby.dm')},
+        'paths': ('tests/ruin_maps/', 'code/modules/persistence/ruin_maps.dm'),
+        'shared_paths': ('civ13.dme', 'code/modules/persistence/shard_group.dm', 'code/modules/naval/treasure.dm',
+            'code/game/turfs/floor_attackby.dm', 'code/modules/1713/fishing_grounds.dm')},
     'island_access': {'files': ('tests/island_access/test_source.py',),
         'paths': ('tests/island_access/', 'code/modules/naval/island_access.dm'),
         'shared_paths': ('civ13.dme', 'code/modules/naval/island_claim.dm', 'code/modules/naval/ship_crossing.dm',
@@ -1577,7 +1576,6 @@ SUITES = {
                            'tests/gaia_host/test_doorman.py', 'tests/gaia_host/test_wait_group.py',
                            'tests/gaia_host/test_relay.py',
                            'tests/gaia_host/test_expedition_slots.py', 'tests/gaia_host/test_mine_slots.py',
-                           'tests/gaia_host/test_ruin_slots.py',
                            'tests/gaia_host/test_ps13_slots.py',
                            'tests/gaia_host/test_underground_migration.py',
                            'tests/gaia_host/test_group_deploy.py',
@@ -2411,7 +2409,7 @@ SUITES = {
     # Away workers who find places for orders (the native probe is in the same folder).
     'faction_away_orders': {'files': ('tests/faction_away_orders/test_source.py',),
         'paths': ('tests/faction_away_orders/', 'code/modules/agent_control/faction_away_sites.dm',
-            'code/game/mob/groups/faction_orders.dm'), 'shared_paths': (
+            'code/game/mob/groups/faction_orders.dm', 'code/game/mob/groups/faction_runways.dm'), 'shared_paths': (
             'code/modules/agent_control/faction_away_jobs.dm', 'code/game/mob/groups/faction_plans.dm',
             'code/game/objects/house_plan_pegs.dm', 'code/game/objects/items/stacks/stack.dm',
             'config/crafting/material_recipes_global.txt')},
@@ -2427,6 +2425,7 @@ SUITES = {
     # Faction plans (the native probe is tests/faction_plans/probe.dm).
     'faction_plans': {'files': ('tests/faction_plans/test_source.py',),
         'paths': ('tests/faction_plans/', 'code/game/mob/groups/faction_plans.dm'), 'shared_paths': (
+            'code/game/mob/groups/faction_runways.dm',
             'code/game/objects/structures/noticeboard.dm', 'code/game/objects/build_markers.dm',
             'code/game/objects/house_plan_pegs.dm', 'code/game/mob/groups/faction_offices.dm',
             'code/game/mob/groups/faction_recruitment.dm', 'code/modules/1713/rail_plan.dm',
@@ -3681,8 +3680,8 @@ SUITES = {
         'code/modules/persistence/save_validator.dm', 'code/modules/persistence/stream/',
         'code/modules/persistence/train_body_graph.dm', 'code/modules/persistence/derived_assets.dm')},
     # Offline source contracts for the disabled per-use divine approval foundation.
-    'divine_approval': {'files': ('tests/divine_approval/test_contract.py', 'tests/divine_approval/test_divine_book.py', 'tests/divine_approval/test_journal.py', 'tests/divine_approval/test_mundane_gear.py', 'tests/divine_approval/test_ritual.py', 'tests/divine_approval/test_covenant.py', 'tests/divine_approval/test_magic_access.py', 'tests/divine_approval/test_arcane_materials.py', 'tests/divine_approval/test_arcane_enchant.py', 'tests/divine_approval/test_arcane_altars.py', 'tests/divine_approval/test_arcane_bless.py', 'tests/divine_approval/test_arcane_spirits.py', 'tests/divine_approval/test_arcane_apostate.py', 'tests/divine_approval/test_arcane_ward.py', 'tests/divine_approval/test_arcane_devotion.py', 'tests/divine_approval/test_arcane_rites.py', 'tests/divine_approval/test_arcane_unbind.py', 'tests/divine_approval/test_arcane_veil.py', 'tests/divine_approval/test_heteromorph.py', 'tests/divine_approval/test_divine_permissions.py', 'tests/divine_approval/test_travel_faith.py', 'tests/divine_approval/test_taboo_core.py', 'tests/divine_approval/test_magic_era.py', 'tests/divine_approval/test_taboo_hooks.py', 'tests/divine_approval/test_taboo_thresholds.py', 'tests/divine_approval/test_god_ledger.py', 'tests/divine_approval/test_repo_theft.py', 'tests/divine_approval/test_faith_houses.py', 'tests/divine_approval/test_holy_sites.py', 'tests/divine_approval/test_faith_sanctity.py', 'tests/divine_approval/test_god_might.py', 'tests/divine_approval/test_faith_temples.py', 'tests/divine_approval/test_faith_altars.py', 'tests/divine_approval/test_taboo_law.py', 'tests/divine_approval/test_taboo_stain.py', 'tests/divine_approval/test_faith_gods.py', 'tests/divine_approval/test_taboo_powers.py', 'tests/divine_approval/test_taboo_vow_fire.py', 'tests/divine_approval/test_pantheon.py', 'tests/divine_approval/test_divine_voice.py', 'tests/divine_approval/test_divine_favour.py', 'tests/divine_approval/test_divine_avatar.py', 'tests/divine_approval/test_divine_trials.py', 'tests/divine_approval/test_divine_war.py', 'tests/divine_approval/test_divine_god_role.py', 'tests/divine_approval/test_divine_domains.py', 'tests/divine_approval/test_god_window.py', 'tests/divine_approval/test_divine_portents.py', 'tests/divine_approval/test_offering.py'), 'paths': (
-        'tests/divine_approval/', 'code/modules/divine/', 'code/modules/admin/verbs/divine_book.dm', 'code/modules/admin/verbs/divine_patron.dm', 'code/modules/admin/verbs/divine_repositories.dm', 'code/modules/magic/', 'config/magic_law_balance.json', 'config/taboo_balance.json', 'config/god_balance.json', 'code/modules/admin/verbs/pantheon.dm', 'code/modules/admin/verbs/divine_permissions.dm', 'code/modules/admin/verbs/taboo_admin.dm', 'code/game/mob/groups/faith_offering.dm', 'code/game/mob/groups/faith_memorial.dm', 'code/modules/admin/verbs/offering_admin.dm', 'code/modules/admin/verbs/divine_rites.dm', 'code/modules/admin/verbs/divine_domains.dm', 'code/modules/admin/verbs/divine_portents.dm', 'code/modules/admin/verbs/divine_saints.dm', 'config/offering_balance.json'), 'shared_paths': ('civ13.dme', 'code/modules/1713/book.dm', 'code/game/objects/items.dm', 'code/game/objects/items/stacks/stack.dm', 'code/modules/1713/coin_mint.dm', 'code/modules/1713/weather_lightning.dm', 'code/game/objects/structures/wild.dm', 'code/game/turfs/floor_attackby.dm', 'code/modules/persistence/region_travel_faith.dm')},
+    'divine_approval': {'files': ('tests/divine_approval/test_contract.py', 'tests/divine_approval/test_divine_book.py', 'tests/divine_approval/test_journal.py', 'tests/divine_approval/test_mundane_gear.py', 'tests/divine_approval/test_ritual.py', 'tests/divine_approval/test_covenant.py', 'tests/divine_approval/test_magic_access.py', 'tests/divine_approval/test_arcane_materials.py', 'tests/divine_approval/test_arcane_enchant.py', 'tests/divine_approval/test_arcane_altars.py', 'tests/divine_approval/test_arcane_bless.py', 'tests/divine_approval/test_arcane_spirits.py', 'tests/divine_approval/test_arcane_apostate.py', 'tests/divine_approval/test_arcane_ward.py', 'tests/divine_approval/test_arcane_devotion.py', 'tests/divine_approval/test_arcane_rites.py', 'tests/divine_approval/test_arcane_unbind.py', 'tests/divine_approval/test_arcane_veil.py', 'tests/divine_approval/test_heteromorph.py', 'tests/divine_approval/test_divine_permissions.py', 'tests/divine_approval/test_travel_faith.py', 'tests/divine_approval/test_taboo_core.py', 'tests/divine_approval/test_magic_era.py', 'tests/divine_approval/test_taboo_hooks.py', 'tests/divine_approval/test_taboo_thresholds.py', 'tests/divine_approval/test_god_ledger.py', 'tests/divine_approval/test_repo_theft.py', 'tests/divine_approval/test_faith_houses.py', 'tests/divine_approval/test_holy_sites.py', 'tests/divine_approval/test_faith_sanctity.py', 'tests/divine_approval/test_god_might.py', 'tests/divine_approval/test_faith_temples.py', 'tests/divine_approval/test_faith_altars.py', 'tests/divine_approval/test_taboo_law.py', 'tests/divine_approval/test_taboo_stain.py', 'tests/divine_approval/test_faith_gods.py', 'tests/divine_approval/test_taboo_powers.py', 'tests/divine_approval/test_taboo_vow_fire.py', 'tests/divine_approval/test_pantheon.py', 'tests/divine_approval/test_divine_voice.py', 'tests/divine_approval/test_divine_favour.py', 'tests/divine_approval/test_divine_avatar.py', 'tests/divine_approval/test_divine_trials.py', 'tests/divine_approval/test_divine_war.py', 'tests/divine_approval/test_divine_god_role.py', 'tests/divine_approval/test_divine_domains.py', 'tests/divine_approval/test_god_window.py', 'tests/divine_approval/test_divine_portents.py', 'tests/divine_approval/test_divine_relics.py', 'tests/divine_approval/test_divine_rising.py', 'tests/divine_approval/test_divine_alliances.py', 'tests/divine_approval/test_offering.py'), 'paths': (
+        'tests/divine_approval/', 'code/modules/divine/', 'code/modules/admin/verbs/divine_book.dm', 'code/modules/admin/verbs/divine_patron.dm', 'code/modules/admin/verbs/divine_repositories.dm', 'code/modules/magic/', 'config/magic_law_balance.json', 'config/taboo_balance.json', 'config/god_balance.json', 'code/modules/admin/verbs/pantheon.dm', 'code/modules/admin/verbs/divine_permissions.dm', 'code/modules/admin/verbs/taboo_admin.dm', 'code/game/mob/groups/faith_offering.dm', 'code/game/mob/groups/faith_memorial.dm', 'code/modules/admin/verbs/offering_admin.dm', 'code/modules/admin/verbs/divine_rites.dm', 'code/modules/admin/verbs/divine_domains.dm', 'code/modules/admin/verbs/divine_portents.dm', 'code/modules/admin/verbs/divine_relics.dm', 'code/modules/admin/verbs/divine_rising.dm', 'code/modules/admin/verbs/divine_alliances.dm', 'code/modules/admin/verbs/divine_saints.dm', 'config/offering_balance.json'), 'shared_paths': ('civ13.dme', 'code/modules/1713/book.dm', 'code/game/objects/items.dm', 'code/game/objects/items/stacks/stack.dm', 'code/modules/1713/coin_mint.dm', 'code/modules/1713/weather_lightning.dm', 'code/game/objects/structures/wild.dm', 'code/game/turfs/floor_attackby.dm', 'code/modules/persistence/region_travel_faith.dm')},
     # Offline source contracts for the fireman carry (grab on a downed human).
     'fireman_carry': {'files': ('tests/fireman_carry/test_source.py',), 'paths': (
         'tests/fireman_carry/', 'code/game/mob/grab_carry.dm'),

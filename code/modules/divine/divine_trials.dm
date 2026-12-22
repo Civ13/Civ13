@@ -56,6 +56,10 @@ var/global/list/divine_voice_last = null // god -> list("msg", "at", "echoed" = 
 			return "a deed your god will judge"
 	return "an unknown trial"
 
+// ", set together with <god>" for a joint trial (divine_alliances.dm), else nothing.
+/proc/divine_trial_joint_text(list/T)
+	return T["joint"] ? ", set together with [divine_label_for(T["joint"])]" : ""
+
 /proc/divine_trial_reward_text(list/T)
 	var/list/R = T["reward"]
 	if (!islist(R))
@@ -85,7 +89,7 @@ var/global/list/divine_voice_last = null // god -> list("msg", "at", "echoed" = 
 			"posted" = isnum(T["posted"]) ? T["posted"] : T["until"])
 		var/list/reward = T["reward"]
 		clean["reward"] = islist(reward) && (reward["kind"] in list("points", "favour", "rank")) ? list("kind" = reward["kind"], "amount" = isnum(reward["amount"]) ? reward["amount"] : 0) : list("kind" = "none")
-		for (var/field in list("place", "by"))
+		for (var/field in list("place", "by", "joint")) // joint: the ally god who set it too (divine_alliances.dm)
 			if (istext(T[field]))
 				clean[field] = T[field]
 		if (T["closed"])
@@ -109,7 +113,10 @@ var/global/list/divine_voice_last = null // god -> list("msg", "at", "echoed" = 
 /proc/divine_champion_clean(list/row)
 	if (!islist(row) || !istext(row["account"]) || !istext(row["name"]))
 		return null
-	return list("account" = row["account"], "name" = row["name"], "since" = isnum(row["since"]) ? row["since"] : world.realtime)
+	. = list("account" = row["account"], "name" = row["name"], "since" = isnum(row["since"]) ? row["since"] : world.realtime)
+	for (var/field in list("trials", "counted")) // divine_rising.dm
+		if (isnum(row[field]))
+			.[field] = row[field]
 
 // ---- Reading -----------------------------------------------------------------------------
 
@@ -257,6 +264,7 @@ var/global/list/divine_voice_last = null // god -> list("msg", "at", "echoed" = 
 			var/rank = H.faith_rank_now()
 			var/next = rank == "member" ? "novice" : (rank == "novice" ? "clergy" : null)
 			paid = next ? H.faith_set_rank(next) : FALSE
+	divine_rising_note(god, H) // divine_rising.dm
 	to_chat(H, SPAN_NOTICE("<i>You feel that your god is pleased with you. A trial is fulfilled.</i>"))
 	divine_log_add(god, null, "trial fulfilled", H.magic_key(), 0, "[H.real_name]: [divine_trial_kind_text(T)]; reward [what][paid ? "" : " (could not be given)"]")
 	for (var/who in divine_staff_for(god))
@@ -297,7 +305,7 @@ var/global/list/divine_voice_last = null // god -> list("msg", "at", "echoed" = 
 		var/list/progress = T["progress"]
 		var/mine = islist(progress) ? (progress[account] || 0) : 0
 		var/count = (T["kind"] == "judged" || T["kind"] == "house") ? "" : "you: [mine] of [T["need"]]; "
-		text += "<br>- [T["story"] ? "<i>[html_encode(T["story"])]</i> " : ""]([divine_trial_kind_text(T)]; [count]reward: [divine_trial_reward_text(T)])"
+		text += "<br>- [T["story"] ? "<i>[html_encode(T["story"])]</i> " : ""]([divine_trial_kind_text(T)][divine_trial_joint_text(T)]; [count]reward: [divine_trial_reward_text(T)])"
 	to_chat(src, text)
 	return TRUE
 
@@ -350,6 +358,7 @@ var/global/list/divine_voice_last = null // god -> list("msg", "at", "echoed" = 
 	if (!islist(row))
 		return FALSE
 	var/list/old = row["champion"]
+	row -= "rising" // a call was for the old Champion
 	if (H)
 		row["champion"] = list("account" = H.magic_key(), "name" = H.real_name, "since" = world.realtime)
 	else
@@ -399,6 +408,11 @@ var/global/list/divine_voice_last = null // god -> list("msg", "at", "echoed" = 
 		verbs |= /mob/living/human/proc/divine_champion_echo
 	else
 		verbs -= /mob/living/human/proc/divine_champion_echo
+	var/list/rising = champion ? divine_rising_of(champion) : null
+	if (rising && !rising["god"] && rising["account"] == magic_key())
+		verbs |= /mob/living/human/proc/divine_rising_answer_verb // admin/verbs/divine_rising.dm
+	else
+		verbs -= /mob/living/human/proc/divine_rising_answer_verb
 	divine_challenge_refresh_verbs(champion) // divine_holy_war.dm
 
 /mob/living/human/proc/divine_champion_echo()

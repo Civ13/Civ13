@@ -49,7 +49,7 @@
 		return "no such rite"
 	if (pantheon_daily_count(god, "rite") >= god_balance_num("rite_daily", 3))
 		return "you have worked [god_balance_num("rite_daily", 3)] rites today already"
-	if (divine_reserve_of(god) < divine_rite_cost(kind, god))
+	if (divine_means_of(god) < divine_rite_cost(kind, god)) // divine_alliances.dm
 		return "your reserve holds less than [divine_rite_cost(kind, god)]"
 	return null
 
@@ -74,7 +74,7 @@
 	if (!pantheon_daily_use(god, "rite", god_balance_num("rite_daily", 3)))
 		return FALSE
 	var/list/names = divine_rite_kinds()
-	return divine_reserve_spend(god, divine_rite_cost(kind, god), actor, lowertext(names[kind]), target)
+	return divine_spend_shared(god, divine_rite_cost(kind, god), actor, lowertext(names[kind]), target)
 
 // The sky rites over A, a temple or holy site from divine_rite_altars(). TRUE when the sky answers.
 /proc/divine_rite_sky(god, kind, obj/A, actor)
