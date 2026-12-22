@@ -45,6 +45,7 @@ typedef void (*Discord_Client_TokenExchangeCallback)(Discord_ClientResult *resul
                                                      Discord_AuthorizationTokenType tokenType,
                                                      int32_t expiresIn, Discord_String scopes, void *userData);
 typedef void (*Discord_Client_UpdateTokenCallback)(Discord_ClientResult *result, void *userData);
+typedef void (*Discord_Client_RevokeTokenCallback)(Discord_ClientResult *result, void *userData);
 typedef void (*Discord_Client_OnStatusChanged)(Discord_Client_Status status, Discord_Client_Error error,
                                                int32_t errorDetail, void *userData);
 typedef void (*Discord_Client_RelationshipCreatedCallback)(uint64_t userId, bool isDiscordRelationshipUpdate,
@@ -123,6 +124,9 @@ namespace civ13::social {
   X(Client_UpdateToken, void,                                                             \
     (Discord_Client *, Discord_AuthorizationTokenType, Discord_String,                    \
      Discord_Client_UpdateTokenCallback, Discord_FreeFn, void *))                         \
+  X(Client_RevokeToken, void,                                                             \
+    (Discord_Client *, uint64_t, Discord_String, Discord_Client_RevokeTokenCallback,      \
+     Discord_FreeFn, void *))                                                             \
   X(Client_Connect, void, (Discord_Client *))                                             \
   X(Client_Disconnect, void, (Discord_Client *))                                          \
   X(Client_SetStatusChangedCallback, void,                                                \

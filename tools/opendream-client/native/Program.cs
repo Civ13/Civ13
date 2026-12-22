@@ -201,7 +201,8 @@ public static class Program {
                 if (ServerCatalog.MenuServer(choice) is { } serverName) {
                     var desktop = new WindowsByondDesktop();
                     await ServerBrowser.Run(serverName, discovery, Console.In, Console.Out, verified => {
-                        using var game = StartNativeGame(verified, byond, desktop, Console.Out);
+                        using var game = StartNativeGame(verified, byond, desktop, Console.Out, out _,
+                            discordAge: DiscordAge.Confirmed(root));
                         return Task.CompletedTask;
                     });
                 }
@@ -253,11 +254,16 @@ public static class Program {
     // presence: the session to ask where the player is, when the world answers such asks.
     // A caller that can show team chat passes teamChat and owns the session it is given.
     public static Process StartNativeGame(VerifiedGameServer verified, string byond, IByondDesktop desktop, TextWriter output,
-        out GamePresence.Session? presence, string? ticket = null, Action<TeamChatSession>? teamChat = null) {
+        out GamePresence.Session? presence, string? ticket = null, Action<TeamChatSession>? teamChat = null, bool discordAge = false) {
         var server = verified.Status;
         output.WriteLine($"Connecting to {server.Name} using BYOND {RequiredByond().Version} on port {server.Port}" +
             (ticket == null ? "." : ", signed in with Discord."));
+        // Voice gives the player a Discord account: only after Discord's minimum age is confirmed (DiscordAge.cs).
         var voiceExe = OperatingSystem.IsWindows() ? VoiceChat.Installed() : null;
+        if (voiceExe != null && !discordAge) {
+            output.WriteLine("Voice chat waits for Discord's minimum-age question: click Discord in the launcher.");
+            voiceExe = null;
+        }
         var voiceKey = voiceExe == null ? null : VoiceChat.NewKey();
         var midiKey = MidiKeyboard.InputCount() > 0 ? MidiKeyboard.NewKey() : null;
         var presenceKey = server.Presence ? GamePresence.NewKey() : null;
@@ -265,7 +271,7 @@ public static class Program {
         Process game;
         try {
             game = Process.Start(ServerCatalog.NativeStart(verified, byond, RequiredByond(),
-                path => OperatingSystem.IsWindows() && desktop.Matches(path, RequiredByond()), ticket: ticket, voiceKey: voiceKey, midiKey: midiKey, presenceKey: presenceKey))
+                path => OperatingSystem.IsWindows() && desktop.Matches(path, RequiredByond()), ticket: ticket, voiceKey: voiceKey, midiKey: midiKey, presenceKey: presenceKey, discordAge: voiceKey != null))
                 ?? throw new IOException("BYOND client did not start.");
         } catch (System.ComponentModel.Win32Exception e) {
             throw new IOException("BYOND client could not start.", e);

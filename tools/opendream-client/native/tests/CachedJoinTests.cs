@@ -66,6 +66,10 @@ internal static class CachedJoinTests {
                     .ArgumentList.Single() == "byond://72.218.249.221:1714?civ13_ticket=" + ticket + "&civ13_voice=" + voiceKey, "Voice key missing from the join link");
                 Require(ServerCatalog.NativeStart(verified, scene.Directory, Civ13.Launcher.Program.RequiredByond(), _ => true, scene.Now, voiceKey: voiceKey)
                     .ArgumentList.Single() == "byond://72.218.249.221:1714?civ13_voice=" + voiceKey, "Voice key alone");
+                Require(ServerCatalog.NativeStart(verified, scene.Directory, Civ13.Launcher.Program.RequiredByond(), _ => true, scene.Now, voiceKey: voiceKey, discordAge: true)
+                    .ArgumentList.Single() == "byond://72.218.249.221:1714?civ13_voice=" + voiceKey + "&civ13_age=1", "Age confirmation missing beside the voice key");
+                Require(ServerCatalog.NativeStart(verified, scene.Directory, Civ13.Launcher.Program.RequiredByond(), _ => true, scene.Now, discordAge: true)
+                    .ArgumentList.Single() == "byond://72.218.249.221:1714", "Age confirmation sent without voice");
                 try {
                     ServerCatalog.NativeStart(verified, scene.Directory, Civ13.Launcher.Program.RequiredByond(), _ => true, scene.Now, voiceKey: "short&admin=1");
                     throw new Exception("Malformed voice key reached the join link");

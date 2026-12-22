@@ -153,6 +153,8 @@ struct DiscordSocial::State {
     wipe(a);
     wipe(r);
   }
+  // Unlink: Discord forgets the grant. Nothing waits on the answer.
+  static void revoked(Discord_ClientResult *result, void *) noexcept { adopt(result); }
   static void updated(Discord_ClientResult *result, void *data) noexcept {
     const bool ok = adopt(result);
     if (auto s = current(data)) {
@@ -335,8 +337,15 @@ bool DiscordSocial::mode(uint8_t value) {
     wipe(s.verifier);
     if (was)
       api().Client_Disconnect(s.client);
-    if (value == 3 && s.store)
+    if (value == 3 && s.store) {
+      // Sign out unlinks: the saved grant is revoked at Discord, then forgotten here.
+      if (auto saved = s.store->load(); saved && !saved->empty()) {
+        api().Client_RevokeToken(s.client, s.application, view(*saved), State::revoked,
+                                 State::release, s.hook());
+        wipe(*saved);
+      }
       s.store->erase();
+    }
     s.dirty.clear();
     s.known.clear();
     s.events.clear();

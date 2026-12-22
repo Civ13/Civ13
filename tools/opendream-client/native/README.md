@@ -511,6 +511,30 @@ launcher uses the RPC pipe above for the rest of the session. Starting the
 launcher from a Join click when it is closed (`RegisterLaunchCommand`) is not
 done yet.
 
+#### The Discord entry and Discord's minimum age
+
+The footer's **Discord** link is always shown (`DiscordLink.cs`,
+`Gui/DiscordDialog.cs`). It first asks whether the player meets Discord's
+minimum age: 13, or older where their country sets a higher age
+(`DiscordAge.cs`). The answer stays in `discord-age.json` in the launcher data
+folder and nowhere else; "Change my age answer" asks again. Until the answer is
+yes, **Show on Discord**, **Show Join button on Discord** and **Voice chat**
+are hidden, presence and the companion are off, joins carry no Discord sign-in
+ticket, and the voice app (and with it team chat) does not start. A "no" also
+unlinks everything below. When voice starts, the join link carries
+`civ13_age=1` beside `civ13_voice`; the game reports it in the voice roster and
+the Civilizationbot refuses to give a player a voice account without it.
+
+After a yes, the window explains what linking does and offers **Sign in with
+Discord** or **Not now**. One sign-in links both the Civ13 account sign-in (the
+browser page, for join tickets) and, when the companion runs, friends and
+messages (Discord's own prompt). Cancelling on Discord's page, Discord not
+connecting or the companion not running each get a plain message and
+**Retry**. **Unlink** asks Discord to revoke both grants, forgets them here and
+clears friends and messages at once. If Discord or the companion cannot be
+reached, the local sign-ins are still removed and the window says to remove
+Civ13 under Discord Settings > Authorized Apps.
+
 #### Friends and messages
 
 A companion built with social extension 1 (its `social\civ13-social.json`

@@ -338,6 +338,7 @@ internal static class Program {
             assertions += CompanionInstallerTests.Run(); Console.WriteLine("PASS one-click companion install: release digest, download check, zip contents, swap and removal");
             assertions += VoiceInstallerTests.Run(); Console.WriteLine("PASS voice app install: release digest, zip contents, stamp, updates of launcher installs only, removal");
             assertions += TeamChatTests.Run(); Console.WriteLine("PASS team chat: voice app protocol, session and declaration");
+            assertions += DiscordLinkTests.Run(); Console.WriteLine("PASS Discord entry: age answer, one sign-in, decline/failure with Retry, unlink revokes and clears");
             Console.WriteLine($"PASS {assertions} offline assertions; no processes, sockets or SDK calls.");
             return 0;
         } catch (Exception error) { Console.Error.WriteLine(error); return 1; }

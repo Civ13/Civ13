@@ -40,7 +40,7 @@ public static class ServerCatalog {
 
     public static ProcessStartInfo NativeStart(VerifiedGameServer verified, string bin,
         ByondRequirement requirement, Func<string, bool> matchesClient, DateTimeOffset? now = null, string? ticket = null,
-        string? voiceKey = null, string? midiKey = null, string? presenceKey = null) {
+        string? voiceKey = null, string? midiKey = null, string? presenceKey = null, bool discordAge = false) {
         var server = verified.Status;
         server.Target.Validate();
         requirement.Validate();
@@ -66,6 +66,8 @@ public static class ServerCatalog {
         var query = new List<string>();
         if (ticket != null) query.Add("civ13_ticket=" + ticket);
         if (voiceKey != null) query.Add("civ13_voice=" + voiceKey);
+        // The player confirmed Discord's minimum age; the world tells the voice bot, which mints nothing without it.
+        if (voiceKey != null && discordAge) query.Add("civ13_age=1");
         if (midiKey != null) query.Add("civ13_midi=" + midiKey);
         if (presenceKey != null) query.Add("civ13_presence=" + presenceKey);
         start.ArgumentList.Add($"byond://{address}:{server.Port}" + (query.Count == 0 ? "" : "?" + string.Join("&", query)));

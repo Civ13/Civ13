@@ -84,10 +84,10 @@ std::map<uint64_t, FakeUser> users;
 std::map<uint64_t, std::tuple<uint64_t, uint64_t, std::string>> messages; // author, recipient, text
 std::set<void *> outstanding;
 int handles = 0, connects = 0, disconnects = 0;
-Hold authorize_hold, token_hold, update_hold, send_hold, status_hook, created_hook,
+Hold authorize_hold, token_hold, update_hold, revoke_hold, send_hold, status_hook, created_hook,
     deleted_hook, updated_hook, message_hook;
 std::string auth_scopes, auth_challenge, verifier_given, token_code, token_verifier,
-    token_redirect, refresh_used, update_token, sent_text;
+    token_redirect, refresh_used, update_token, revoked_token, sent_text;
 uint64_t auth_client = 0, sent_to = 0;
 bool token_from_refresh = false, have_challenge = false;
 Discord_String give(const std::string &value) {
@@ -105,7 +105,7 @@ Discord_ClientResult outcome(bool ok) {
 }
 void drop_social_hooks() {
   for (auto *h : {&status_hook, &created_hook, &deleted_hook, &updated_hook, &message_hook,
-                  &authorize_hold, &token_hold, &update_hold, &send_hold})
+                  &authorize_hold, &token_hold, &update_hold, &revoke_hold, &send_hold})
     h->drop();
 }
 void fire_authorize(bool ok, const std::string &code) {
@@ -128,6 +128,13 @@ void fire_update(bool ok) {
   update_hold = {};
   auto r = outcome(ok);
   reinterpret_cast<Discord_Client_UpdateTokenCallback>(h.cb)(&r, h.data);
+  h.drop();
+}
+void fire_revoke(bool ok) {
+  auto h = revoke_hold;
+  revoke_hold = {};
+  auto r = outcome(ok);
+  reinterpret_cast<Discord_Client_RevokeTokenCallback>(h.cb)(&r, h.data);
   h.drop();
 }
 void fire_sent(bool ok) {
@@ -353,6 +360,11 @@ void Discord_Client_UpdateToken(Discord_Client *, Discord_AuthorizationTokenType
   check(type == Discord_AuthorizationTokenType_Bearer);
   update_token = read(token);
   update_hold.set(reinterpret_cast<void *>(cb), f, d);
+}
+void Discord_Client_RevokeToken(Discord_Client *, uint64_t, Discord_String token,
+                                Discord_Client_RevokeTokenCallback cb, Discord_FreeFn f, void *d) {
+  revoked_token = read(token);
+  revoke_hold.set(reinterpret_cast<void *>(cb), f, d);
 }
 void Discord_Client_Connect(Discord_Client *) { ++connects; }
 void Discord_Client_Disconnect(Discord_Client *) { ++disconnects; }
@@ -855,9 +867,11 @@ int main() {
         check(store.value == std::string("refresh-2") && update_token == "access-2");
         fire_update(true);
         fire_status(Discord_Client_Status_Ready);
-        // Sign out forgets the saved sign-in and disconnects.
+        // Sign out revokes the saved grant at Discord, forgets it and disconnects.
         check(sdk.social(3));
         check(!store.value && store.erases == 1 && disconnects == 2);
+        check(revoked_token == "refresh-2" && revoke_hold.cb);
+        fire_revoke(true);
         auto last = SocialState::off;
         while (auto e = sdk.take_social())
           last = state_of(*e);

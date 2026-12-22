@@ -101,10 +101,15 @@ internal sealed partial class LauncherWindow : Form {
     private readonly LinkLabel teamChatLink = new() { Text = "Team chat", AutoSize = true, Visible = false, Margin = new Padding(0, 3, 14, 0) };
     private TeamChatDialog? teamChatDialog;
     private TeamChatSession? teamChat;
-    // Optional Discord sign-in for Civ13 accounts; shown only when discord.json names the sign-in service.
+    // Optional Discord sign-in for Civ13 accounts; on unless discord.json turns the sign-in service off.
     private DiscordSignIn? signIn;
     private HttpClient? signInHttp;
-    private readonly LinkLabel signInLink = new() { AutoSize = true, Visible = false, Margin = new Padding(0, 3, 14, 0) };
+    // The one Discord entry (DiscordLink.cs): age question, link and unlink. Always shown.
+    private readonly LinkLabel discordLink = new() { Text = "Discord", AutoSize = true, Margin = new Padding(0, 3, 14, 0) };
+    private DiscordLink? discordState;
+    private DiscordDialog? discordDialog;
+    // Discord's minimum age confirmed (DiscordAge.cs): every Discord feature waits for it.
+    private bool ageConfirmed;
     // What an action waits for. Region: the chosen region is idle. All: nothing (the group script skips a
     // busy region itself). AllIdle: every region is idle. Server: host.json's own server is idle. A Rescue
     // action (force stop) stays offered while its target is busy, because that is when a hung world needs it.
@@ -299,6 +304,8 @@ internal sealed partial class LauncherWindow : Form {
         }
         // Operator tools stay out of the main view.
         var tools = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Anchor = AnchorStyles.Right };
+        discordLink.LinkClicked += (_, _) => ShowDiscord();
+        tools.Controls.Add(discordLink);
         discordBox.CheckedChanged += (_, _) => SetDiscordPresence(discordBox.Checked, true);
         tools.Controls.Add(discordBox);
         joinButtonBox.CheckedChanged += async (_, _) => await SetCompanion(joinButtonBox.Checked);
@@ -309,8 +316,6 @@ internal sealed partial class LauncherWindow : Form {
         tools.Controls.Add(friendsLink);
         teamChatLink.LinkClicked += (_, _) => ShowTeamChat();
         tools.Controls.Add(teamChatLink);
-        signInLink.LinkClicked += async (_, _) => await ToggleSignIn();
-        tools.Controls.Add(signInLink);
         var dataFolder = new LinkLabel { Text = "Launcher data folder", AutoSize = true, Margin = new Padding(0, 3, 14, 0) };
         dataFolder.LinkClicked += (_, _) => Open(new ProcessStartInfo(root) { UseShellExecute = true }, "the launcher data folder");
         manageLink.Margin = new Padding(0, 3, 0, 0);
@@ -624,22 +629,23 @@ internal sealed partial class LauncherWindow : Form {
             StartPhonePanel(host);
             if (host.Control != null || host.Bot != null) _ = CheckAllUpdates();
         }
+        ageConfirmed = DiscordAge.Confirmed(root);
         if (OperatingSystem.IsWindows()) {
             voiceBusy = true; // Showing the saved state is not a click.
             voiceBox.Checked = VoiceChat.Installed() != null;
             voiceBusy = false;
-            voiceBox.Visible = true;
+            voiceBox.Visible = ageConfirmed;
             _ = UpdateVoice();
         }
         presenceSettings = PresenceSettings.Load(root);
         if (presenceSettings.ApplicationId != null) {
             discordBox.Checked = presenceSettings.ShowActivity;
-            discordBox.Visible = true;
+            discordBox.Visible = ageConfirmed;
             if (OperatingSystem.IsWindows()) {
                 companionBusy = true; // Showing the saved state is not a click.
                 joinButtonBox.Checked = presenceSettings.SdkPresence && Social.SdkPresence.Installed() != null;
                 companionBusy = false;
-                joinButtonBox.Visible = true;
+                joinButtonBox.Visible = ageConfirmed;
             }
             SetDiscordPresence(presenceSettings.ShowActivity, false);
         }
@@ -649,9 +655,14 @@ internal sealed partial class LauncherWindow : Form {
                 try { using var browser = Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true }); return true; }
                 catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { return false; }
             });
-            signInLink.Visible = true;
-            UpdateSignInLink();
         }
+        discordState = new DiscordLink(root, signIn, () => friendsSession);
+        discordState.Changed += DiscordChanged;
+        UpdateDiscordLink();
+        // Someone who used Discord features before the age question learns why they paused.
+        if (!ageConfirmed && DiscordAge.Load(root) == DiscordAgeAnswer.Unknown &&
+            (signIn?.SignedIn == true || VoiceChat.Installed() != null || presenceSettings.SdkPresence || presenceSettings.ShowActivity && presenceSettings.ApplicationId != null))
+            notesLabel.Text = "Discord features (presence, Join button, friends, voice and team chat) wait for one question: click Discord at the bottom.";
         startupDone = true;
         if (hostPage != null) manageLink.Text = "Server management";
         manageLink.Enabled = true;
@@ -844,11 +855,11 @@ internal sealed partial class LauncherWindow : Form {
         try {
             string? ticket = null;
             var verified = await discovery.WakeAndVerify(selected, message => joinStatus.Text = message,
-                prepareJoin: signIn?.SignedIn == true ? async () => { ticket = await JoinTicket(selected.Target.Port); } : null);
+                prepareJoin: ageConfirmed && signIn?.SignedIn == true ? async () => { ticket = await JoinTicket(selected.Target.Port); } : null);
             DormantFor(selected.Provider).Remove(selected.Target);
             KnownFor(selected.Provider)[selected.Target] = new KnownServer(verified.Status, $"Checked {verified.Status.CheckedAt:HH:mm:ss} UTC");
             Populate();
-            var game = Program.StartNativeGame(verified, byond, desktop, Console.Out, out var followed, ticket, AttachTeamChat);
+            var game = Program.StartNativeGame(verified, byond, desktop, Console.Out, out var followed, ticket, AttachTeamChat, ageConfirmed);
             WatchGame(game, verified.Status, followed);
             joinStatus.Text = $"Started BYOND for {selected.Name}.";
         } catch (TopicWaitException wait) {
@@ -879,7 +890,7 @@ internal sealed partial class LauncherWindow : Form {
             // The ticket comes first: the recheck's answer is only fresh for a short while.
             var ticket = await JoinTicket(selected.Target.Port);
             var verified = await discovery.Recheck(selected);
-            var game = Program.StartNativeGame(verified, byond, desktop, Console.Out, out var followed, ticket, AttachTeamChat);
+            var game = Program.StartNativeGame(verified, byond, desktop, Console.Out, out var followed, ticket, AttachTeamChat, ageConfirmed);
             WatchGame(game, verified.Status, followed);
             pending = null;
             if (KnownFor(selected.Provider).TryGetValue(selected.Target, out var entry)) {
@@ -2031,7 +2042,7 @@ internal sealed partial class LauncherWindow : Form {
             try { PresenceSettings.SaveShowActivity(root, show); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Console.WriteLine("Could not save the Discord setting: " + e.Message); }
         }
-        if (!show || presenceSettings.ApplicationId == null) {
+        if (!show || presenceSettings.ApplicationId == null || !ageConfirmed) {
             presencePump.Stop();
             AttachFriends(null);
             presence?.Clear();
@@ -2221,35 +2232,49 @@ internal sealed partial class LauncherWindow : Form {
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { HostLine("Manager command failed: " + e.Message); }
     }
 
-    private void UpdateSignInLink() {
-        signInLink.Text = signIn?.SignedIn == true ? "Signed in with Discord (sign out)" : "Sign in with Discord";
+    private void UpdateDiscordLink() {
+        discordLink.Text = discordState?.Step switch {
+            DiscordLinkStep.AskAge => "Discord",
+            DiscordLinkStep.AgeDeclined => "Discord (off)",
+            DiscordLinkStep.Linked => "Discord (linked)",
+            DiscordLinkStep.Linking => "Discord (linking...)",
+            _ => "Discord",
+        };
     }
 
-    private async Task ToggleSignIn() {
-        if (signIn == null) return;
-        if (signIn.SignedIn) {
-            signIn.SignOut();
-            Console.WriteLine("Signed out of Discord. Joins use your BYOND key only.");
-        } else {
-            signInLink.Enabled = false;
-            Console.WriteLine("Opening Discord sign-in in your browser...");
-            try {
-                await signIn.SignInInteractive();
-                Console.WriteLine("Signed in with Discord. Joins now carry a one-time sign-in ticket.");
-            } catch (DiscordSignInException e) {
-                Console.WriteLine("Discord sign-in failed: " + e.Message);
-            } finally { signInLink.Enabled = true; }
+    private void ShowDiscord() {
+        if (discordState == null) return;
+        if (discordDialog is { IsDisposed: false }) { discordDialog.Activate(); return; }
+        discordDialog = new DiscordDialog(discordState, () => ShowFriends());
+        LauncherSkin.Apply(discordDialog);
+        discordDialog.FormClosed += (_, _) => discordDialog = null;
+        discordDialog.Show(this);
+    }
+
+    // The age answer turns the Discord toggles, presence and the companion on or off.
+    private void DiscordChanged() {
+        if (IsDisposed || discordState == null) return;
+        var confirmed = discordState.Age == DiscordAgeAnswer.Confirmed;
+        if (confirmed != ageConfirmed) {
+            ageConfirmed = confirmed;
+            Console.WriteLine(confirmed ? "Discord features are available." : "Discord features are off until Discord's minimum age is confirmed.");
+            if (OperatingSystem.IsWindows()) voiceBox.Visible = confirmed;
+            if (presenceSettings.ApplicationId != null) {
+                discordBox.Visible = confirmed;
+                if (OperatingSystem.IsWindows()) joinButtonBox.Visible = confirmed;
+                SetDiscordPresence(discordBox.Checked, false);
+            }
         }
-        UpdateSignInLink();
+        UpdateDiscordLink();
     }
 
     // Discord is optional: any sign-in failure joins with the BYOND key alone.
     private async Task<string?> JoinTicket(int port) {
-        if (signIn?.SignedIn != true) return null;
+        if (!ageConfirmed || signIn?.SignedIn != true) return null;
         try { return await signIn.JoinTicket(port); }
         catch (DiscordSignInException e) {
             Console.WriteLine("Joining without Discord sign-in: " + e.Message);
-            UpdateSignInLink();
+            UpdateDiscordLink();
             return null;
         }
     }
