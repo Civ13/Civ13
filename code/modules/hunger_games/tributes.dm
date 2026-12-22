@@ -14,7 +14,7 @@
 	var/key
 	var/district = 1
 	var/alive = TRUE
-	var/mob/living/human/body
+	LAZY_VAR(/mob/living/human, body)
 	// TRUE once they have stood on a pedestal.
 	var/placed = FALSE
 	// Playtime the player was first missed at, or null while they are here.
@@ -66,7 +66,7 @@
 /obj/map_metadata/battleroyale/hunger_games/proc/add_tribute(key, mob/living/human/body)
 	var/datum/arena_tribute/T = tribute_by_key(key)
 	if (T)
-		T.body = body
+		SET_LAZY_ON(T, body, body)
 		return T
 	var/list/sizes = list()
 	for (var/i in 1 to ARENA_DISTRICTS)
@@ -80,7 +80,7 @@
 			open += i
 	T = new
 	T.key = key
-	T.body = body
+	SET_LAZY_ON(T, body, body)
 	T.district = pick(open)
 	tributes += T
 	if (body)
@@ -154,7 +154,7 @@
 	if (!recorded)
 		give_award(T.key, T.key, max(2, length(living_tributes())))
 	T.alive = FALSE
-	T.body = null
+	SET_LAZY_ON(T, body, null)
 	unshown_fallen += T
 	if (isnull(gong_at))
 		return
