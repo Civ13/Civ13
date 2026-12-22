@@ -20,7 +20,7 @@ Initial conservative profile:
   above. Unconnected map z-levels are not ceilings. A roof prevents additional
   snowfall; it does not instantly erase existing cold cover.
 - At **<=0 C**, eligible snowfall adds one loose-snow unit per candidate visit,
-  capped at **2**. At **>2 C**, all generated units melt, regardless of snowfall
+  capped at **4**. At **>2 C**, all generated units melt, regardless of snowfall
   or exposure. Between these thresholds existing cover remains. Refreezing clear
   ground requires new snowfall, not merely a temperature or season change.
 - Temperature comes from existing `get_temp`, including its climate/time/weather
@@ -38,8 +38,8 @@ image has no new depth/edge artwork; client rendering/clipping remains unverifie
 `has_snow_cover()` supplies the existing snow movement slowdown, foot cold check,
 footstep sounds and shovel/spoon/ant snow collection. Generated units are consumed
 separately from authored `available_snow`; the final unit reveals the same soil.
-With the initial two-unit cap, up to two successful shovel collections clear a
-full generated layer. Dirt turf identity, fertility, loose dirt and contents are
+A shovelful takes one unit, or two from snow more than two deep, so up to three
+successful collections clear a full generated layer. Dirt turf identity, fertility, loose dirt and contents are
 preserved, not reconstructed. A cleared layer yields nothing again until actual
 eligible snowfall accumulates. Interrupted actions yield nothing. Authored snow
 retains its explicit existing collection/trench terrain changes; the feature does
@@ -75,6 +75,17 @@ Authored map winter turfs, roof-area base turfs, Ice Age initial foliage and the
 Chad-mode adjustment of already-snowy terrain remain authored setup. The existing
 season-flow edge exclusions remain; this feature does not authorize new cold-entry
 edges. Historical PRs and their evidence are not rewritten.
+
+Depth: `snow_depth_factor()` multiplies the walking slowdown of generated snow by
+0.6, 1, 1.3 and 1.6 for one to four units, for players, agents and the Check
+Movement report. Authored snow keeps a factor of 1. The overlay's opacity rises with
+the depth, so thin snow lets the ground show. Trains lose a quarter of their speed to
+each unit, down to a quarter. Other vehicles only ask whether there is snow.
+
+Near players: the sweep below takes about ten minutes on Gaia and an hour or more on a
+continent, longer than a storm. So `snowfall_near_step()` first visits the 16-tile cells
+within 24 tiles of each player, each once every two minutes and a whole cell at a time,
+up to the same 20% tick limit. It does nothing under a dry sky with no snow lying.
 
 Scheduling: one process, every **2 seconds**, checks at most **256 candidates** and
 stops after a candidate when total tick usage reaches **20%**. It uses a swap-remove

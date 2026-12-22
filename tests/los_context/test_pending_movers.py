@@ -116,6 +116,7 @@ class RefreshTargets(unittest.TestCase):
 
     def model(self, deny):
         e = env()
+        e['ishuman'] = lambda A: False
         refresh = method(PRESENTER, '/datum/los_presenter/proc/refresh_targets(datum/los_snapshot/S, list/targets)',
                          'S, targets', self.FIELDS, e)
         body = N(x=50, y=50)

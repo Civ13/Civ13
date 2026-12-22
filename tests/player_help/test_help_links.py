@@ -20,14 +20,14 @@ class HelpLinkTests(unittest.TestCase):
         self.assertIn('set name = "Open Wiki"', body)
         self.assertIn('https://civ13.github.io/Civ13/wiki/', body)
         self.assertIn('browse(htmlfile', body)
-        self.assertNotIn('player_help_service', body)
+        self.assertNotIn('player_help()', body)
 
     def test_web_atlas_verb_opens_public_atlas_without_ai(self):
         body = verb_body(CLIENT_VERBS.read_text(encoding='utf-8'), 'open_web_crafting_atlas')
         self.assertIn('set category = "Help!"', body)
         self.assertIn('set name = "Open Web Crafting Atlas"', body)
         self.assertIn('src << link("https://civ13.github.io/Civ13/crafting/")', body)
-        self.assertNotIn('player_help_service', body)
+        self.assertNotIn('player_help()', body)
 
     def test_existing_in_game_atlas_remains_available(self):
         text = (ROOT / 'code/game/mob/crafting_atlas.dm').read_text(encoding='utf-8')

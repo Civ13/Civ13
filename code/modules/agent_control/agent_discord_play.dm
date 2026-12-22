@@ -694,7 +694,7 @@
 /datum/agent_control/proc/act_discord_play(datum/agent_identity/A, list/req)
 	var/id = agent_discord_request_id(req)
 	if (req["op"] == "verify")
-		return discord_link(id, req)
+		return discord_account_link(id, req)
 	var/datum/agent_discord_watch/W = discord_watches?[id]
 	if (!W || text2num("[req["watch"]]") != W.id)
 		agent_fail("watch_gone", "That watch has ended.")

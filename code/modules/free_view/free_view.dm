@@ -19,8 +19,6 @@
 #define FREE_VIEW_COAST 4 // degrees a turn runs on once its key is let go
 #define FREE_VIEW_HOLD_MAX 300 // deciseconds a turn key can be held for, should its release never arrive
 // How a thing is drawn on a turned screen (way_drawn()).
-#define FREE_VIEW_LIES 1
-#define FREE_VIEW_STANDS 2
 #define FREE_VIEW_LYING_MAX 4000 // finished looks of lying pictures kept before starting afresh
 #define FREE_VIEW_REORDER 5 // degrees a view turns before the order of standing things is worked out again,
 #define FREE_VIEW_DRIFT 6 // and tiles its middle moves
@@ -248,12 +246,16 @@
 		goal = now + held * 180
 	start_leg(now)
 
+/datum/free_view/var/run_later = FALSE // whether pictures made now need no place on the screen yet, because draw() comes next
+
 /// Gives the map's own rotation to the quarter next, and makes the pictures for it. The caller applies the rotation with the rest of its drawing.
 /datum/free_view/proc/cross(next)
 	quarter = next
 	clear_pictures(TRUE)
 	owner.camera_align_update(FALSE)
+	run_later = TRUE
 	look_over(TRUE)
+	run_later = FALSE
 	if (!owner) // they left meanwhile
 		return
 	if (tip_left() || tip_to < 1)
@@ -304,6 +306,8 @@
 
 /// Turns picture pic of A, which stands, upright through angles, each lasting each.
 /datum/free_view/proc/run_picture(atom/A, list/pic, list/angles, each, list/sets)
+	if (run_later)
+		return
 	if (pic[FREE_PIC_MODEL])
 		run_model(A, pic, angles, each, sets)
 	else
@@ -333,9 +337,12 @@
 /datum/free_view/proc/run_text(image/I, list/angles, each)
 	// Text is on a plane that isn't bent, so it is raised for the hill also where who says it isn't.
 	var/lift = I.loc ? lift_of(I.loc) + ground_of(I.loc) - hill_lift(I.loc) : 0
-	animate(I, transform = free_view_upright(angles[1], 0, null, squash_at(1), lift * tip_of(1)), time = 0, flags = ANIMATION_PARALLEL)
+	var/rise = 0
+	if (istype(I, /image/map_mark))
+		rise = I.pixel_z
+	animate(I, transform = free_view_upright(angles[1], rise, null, squash_at(1), lift * tip_of(1)), time = 0, flags = ANIMATION_PARALLEL)
 	for (var/k = 2 to angles.len)
-		animate(transform = free_view_upright(angles[k], 0, null, squash_at(k), lift * tip_of(k)), time = each)
+		animate(transform = free_view_upright(angles[k], rise, null, squash_at(k), lift * tip_of(k)), time = each)
 
 /// Takes up text I, just sent to the player, from its first frame.
 /datum/free_view/proc/stand_text(image/I)
@@ -395,7 +402,7 @@
 	beams_update()
 	vehicles_clear()
 	roofs_update(list())
-	clear_raised()
+	clear_raised(crossing)
 	clear_ground()
 
 /// Returns a copy of roof picture R cut to its one direction, which can be turned.
@@ -485,7 +492,7 @@
 	var/leaning = off || turning || crossing || tilted
 	// The player sees a rectangle of their own view's size, turned: a circle round its corners.
 	var/list/size = getviewsize(owner.shown_view())
-	var/reach = round(sqrt(size[1] * size[1] + size[2] * size[2] / owner.view_squash ** 2) / 2) + 2
+	reach = round(sqrt(size[1] * size[1] + size[2] * size[2] / owner.view_squash ** 2) / 2) + 2
 	var/list/angles = leg_angles()
 	var/each = angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0
 	var/bearing = quarter + off
@@ -493,7 +500,8 @@
 	if (reorder)
 		for (var/mob/M in creatures)
 			creature_picture(M)
-	looks++
+	if (!looks++)
+		process_faction_hud(owner.mob) // the badges shown so far are not turned (passing.dm)
 	// Another system's new pictures change how many there are; the rest wait for every third look, though not the one that goes over walls and roofs.
 	if (crossing || looks % 3 == 1 || owner.images.len != images_seen)
 		others = other_pictures()
@@ -556,7 +564,7 @@
 					continue
 			var/list/had = shown[A]
 			if (tilted && at)
-				if (tilt_floor_up(A))
+				if (floor_up(A))
 					continue // with the walls and upper floors
 				if (reader && wall_gone(A, at))
 					// It goes with the wall it hangs on.
@@ -576,7 +584,7 @@
 				if (at && stands && (reorder || tilted))
 					var/image/I = had[FREE_PIC_IMAGE]
 					if (reorder)
-						I.layer = tilted ? tilt_layer(A, storey_of(A), TILT_THINGS) : depth_layer(A)
+						I.layer = tilted ? tilt_layer(A, free_view_storey(A), TILT_THINGS) : depth_layer(A)
 					if (tilted)
 						relight(A, had, at)
 					if (!isnull(ground_base) && (had.len < FREE_PIC_AT || had[FREE_PIC_AT] != A.loc))
@@ -584,9 +592,13 @@
 				continue
 			if (had)
 				gone += had[FREE_PIC_IMAGE]
-			var/list/pic = stands ? standing_picture(A) : lying_picture(A, TRUE)
-			if (stands)
-				raise_picture(A, pic, angles, each, sets)
+			var/list/pic
+			if (A.view_flies())
+				pic = passing_picture(A, stands, angles, each, sets)
+			else
+				pic = stands ? standing_picture(A) : lying_picture(A, TRUE)
+				if (stands)
+					raise_picture(A, pic, angles, each, sets)
 			fresh += pic[FREE_PIC_IMAGE]
 			kept[A] = pic
 			take_tree(A)
@@ -615,6 +627,8 @@
 		raised_from = centre
 		look_raised(tiles, reach, angles, each, bearing)
 	images_seen = owner.images.len
+	floors_up.Cut()
+	swings_done()
 
 /// Returns a text for all that decides how the things around the player are drawn, besides the things themselves. With a vehicle's roof in sight no two are alike: it can roll over things that stay as they are.
 /datum/free_view/proc/settled_key(leaning, seen)
@@ -748,7 +762,7 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 		if ((H.loft_under_blanks && H.loft_under_blanks[A]) || (H.loft_wall_blanks && H.loft_wall_blanks[A]))
 			return 0
 	if (!A.view_stands() && !(owner.view_squash != 1 && tilt_model(A)))
-		return quarter || (owner.view_squash != 1 && tilt_solid(A)) ? FREE_VIEW_LIES : 0
+		return quarter || (owner.view_squash != 1 && (tilt_solid(A) || A.view_flies())) ? FREE_VIEW_LIES : 0
 	if (owner.view_squash != 1 && under_vehicle_roof(A))
 		return 0
 	return leaning || (quarter && !isitem(A)) ? FREE_VIEW_STANDS : 0
@@ -842,11 +856,11 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 var/global/list/free_view_lying = null // lazy: "quarter,facing,rides" = list(appearance = the finished look of its lying picture), shared by every player
 var/global/free_view_lying_count = 0 // looks kept in it
 
-/// Returns the record of a picture of A, which lies on the ground, turned to lie as it does in the world. Equal floors share one finished look: a hall has hundreds, and each change to a picture costs time. With rides it hangs on A and leans and swings with it (lying.dm).
-/datum/free_view/proc/lying_picture(atom/A, rides = FALSE)
+/// Returns the record of a picture of A, which lies on the ground, turned to lie as it does in the world. Equal floors share one finished look: a hall has hundreds, and each change to a picture costs time. With rides it hangs on A and leans and swings with it (lying.dm). Without keep the look isn't kept for others.
+/datum/free_view/proc/lying_picture(atom/A, rides = FALSE, keep = TRUE)
 	var/look = A.appearance
 	var/facing = A.dir
-	var/shares = !A.opacity
+	var/shares = keep && !A.opacity
 	if (shares && ismovable(A))
 		var/atom/movable/AM = A
 		shares = !AM.vis_contents.len
@@ -947,7 +961,7 @@ var/global/free_view_lying_count = 0 // looks kept in it
 	if (owner.view_squash == 1 || isarea(A))
 		I.layer = depth_layer(A)
 	else
-		I.layer = tilt_layer(A, storey_of(A), TILT_THINGS)
+		I.layer = tilt_layer(A, free_view_storey(A), TILT_THINGS)
 		I.plane = TILT_PLANE
 		I.appearance_flags |= KEEP_TOGETHER
 		I.color = tilt_lit(A.color, tile_light(get_turf(A)))
@@ -1227,5 +1241,3 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 #undef FREE_VIEW_DRIFT
 #undef FREE_VIEW_DEPTH_TILES
 #undef FREE_VIEW_AHEAD
-#undef FREE_VIEW_LIES
-#undef FREE_VIEW_STANDS

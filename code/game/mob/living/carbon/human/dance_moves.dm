@@ -18,7 +18,7 @@
 		// Sitting, riding, rowing, carrying.
 		"seat bop", "seat wave", "saddle bop", "row", "carry bop",
 		// Two people.
-		"tango", "swing", "high five") + dance_scene_names() + dance_easy_names()
+		"tango", "swing", "high five") + dance_scene_names() + dance_easy_names() + dance_rave_names()
 
 /// Returns a pose from short names: right and left arm, elbow, leg and knee, then the trunk and the whole body. See DANCE_POSE in dancing.dm.
 /proc/dance_pose(ra, re, la, le, rl, rk, ll, lk, hip, lean, head, nod, hop, flare, x, y, spin, squash)
@@ -410,6 +410,8 @@
 		if ("tango", "swing", "high five")
 			return dance_couple(dance, R)
 		else
+			if (dance in dance_rave_names())
+				return dance_rave_steps(dance, R)
 			return (dance in dance_easy_names()) ? dance_easy_steps(dance, R) : dance_scene_steps(dance, R)
 
 /// Returns two beats of walking on, dancing, one tile the way given.
@@ -471,7 +473,7 @@
 			. += list(list(0.5, "ease", way, dance_pose(ra = 38, re = -85, la = 38, le = -85, rl = 8, ll = 8, hip = f * 2, x = dx, y = dy)), list(0.5, "ease", 0, dance_pose(ra = 38, re = -85, la = 38, le = -85, rl = 8, rk = -10, ll = 8, lk = -10, hip = f * -3, x = dx + f * 2, y = dy)), list(1, "ease", 0, wind))
 
 // Small touches a step can set off, all from pictures the game already has.
-/// Plays a dance step's extra: "swing" and an eighth in a hammock, "tick", "dust", "money", "stride" to walk on, "stride back" to where the dance began, "stride on" in a line of people, "stride slow" in twice the time, or "stride away" backwards.
+/// Plays a dance step's extra: "swing" and an eighth in a hammock, "tick", "dust", "money", "stride" to walk on, "stride back" to where the dance began, "stride on" in a line of people, "stride slow" in twice the time, or "stride away" backwards; "push on" with a load and "bump" it, or "surf" over a crowd.
 /obj/effect/dance_rig/proc/dance_cue(cue)
 	if (copytext(cue, 1, 6) == "swing")
 		swing_hammock(text2num(copytext(cue, 7)))
@@ -491,6 +493,12 @@
 			stride_in_line(4 * beat)
 		if ("stride away")
 			stride(4 * beat, TRUE)
+		if ("push on")
+			push_on(2 * beat)
+		if ("bump")
+			bump_load()
+		if ("surf")
+			surf_on(2 * beat)
 		if ("tick")
 			for (var/obj/effect/dance_rig/R in rigs())
 				R.dance_puff("<span style='font-size:9px;color:#7dff7a;-dm-text-outline:1px #103010'><b>&#10003;</b></span>", 8, 22, 0, 6, 8)
@@ -548,7 +556,12 @@
 /obj/effect/dance_rig/proc/stride(time, backwards = FALSE)
 	var/turf/from = owner.loc
 	striding = TRUE
+	// The slide below draws this step, as one walked at that pace (agent_movement.dm); without
+	// this Move() draws another one first, and the dancer jumps back a tile at every step.
+	owner.human_tile_walking_step = TRUE
+	owner.human_tile_walk_time = time
 	step(owner, backwards ? turn(facing, 180) : facing)
+	owner.human_tile_walking_step = FALSE
 	if (backwards)
 		owner.set_dir(facing)
 	home_dir = owner.dir

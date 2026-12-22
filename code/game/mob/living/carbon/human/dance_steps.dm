@@ -16,7 +16,7 @@
 /// Returns the dances that need both hands: whatever is held is out of sight until they end.
 /proc/dance_free_hands()
 	return list("swim", "clap", "stomp clap", "crab walk", "lantern", "panic run", "letter i", "letter d", "letter g", "letter a", "letter f", "hand jive", "floss", "raise the roof", "sprinkler", "air guitar", "air drums", "conductor", "high five", "chicken",
-		"backflip", "cartwheel", "worm", "windmill", "headspin", "handstand", "six step", "star jump", "superman", "row", "tango", "swing", "waltz")
+		"backflip", "cartwheel", "worm", "windmill", "headspin", "handstand", "six step", "star jump", "superman", "row", "tango", "swing", "waltz") + dance_rave_free_hands()
 
 /// Returns the same pose with left and right swapped.
 /proc/dance_mirrored(list/P)

@@ -64,6 +64,7 @@
 	var/day_green = 0
 	var/day_blue = 0
 	var/list/shade_corners = list() // quarter and side = piece_corners()
+	var/list/floors_up = list() // floor = whether it is one laid on an upper storey, kept for one look
 	var/turf/raised_from = null // where the player stood when walls and roofs were last gone over
 	var/in_hall = FALSE // whether they are in an indoor hall that is open to its roof
 	var/hall_top = 0 // the highest storey of the galleries that they see across that hall from its floor, or 0
@@ -72,16 +73,21 @@
 
 /// Returns how far up the screen A stands off the ground.
 /datum/free_view/proc/lift_of(atom/A)
-	return owner.view_squash == 1 ? 0 : TILT_FOOT + hill_lift(A) + storey_of(A) * TILT_STOREY + tilt_on_table(A) + tilt_on_seat(A) + tilt_hang(A) + on_climb(A) - tilt_in_pit(A)
+	return owner.view_squash == 1 ? 0 : TILT_FOOT + hill_lift(A) + free_view_storey(A) * TILT_STOREY + A.view_flies() + tilt_on_table(A) + tilt_on_seat(A) + tilt_hang(A) + on_climb(A) - tilt_in_pit(A)
 
 /// Returns the layer of a picture of A on this screen.
 /datum/free_view/proc/tilt_layer(atom/A, storey, part)
 	return view_depth_layer(A, depth_bearing, storey, part, depth_zero)
 
-/// Takes the raised pieces off the player.
-/datum/free_view/proc/clear_raised()
+/// Takes the raised pieces off the player. With crossing, what the tiles were found to have on them is kept: it is the same from every side.
+/datum/free_view/proc/clear_raised(crossing = FALSE)
 	clear_covers()
 	climbs = list()
+	if (!crossing)
+		scanned = list()
+		stamps = list()
+		marks = list()
+		sites = list()
 	if (!raised.len && !solids.len)
 		return
 	if (owner)
@@ -96,10 +102,6 @@
 	raised = list()
 	solids = list()
 	settled = list()
-	scanned = list()
-	stamps = list()
-	marks = list()
-	sites = list()
 	lights = list()
 	raised_for = null
 
@@ -269,6 +271,10 @@
 
 /// Runs piece through angles, each lasting each. sets keeps the matrices the pieces share.
 /datum/free_view/proc/run_raised(list/piece, list/angles, each, list/sets)
+	if (run_later || !piece[8]) // one that only hides a thing (blank_piece()) shows nothing
+		return
+	if (swings.len && piece.len > 9 && run_swinging(piece, angles, each))
+		return
 	var/key = "[piece[2]],[piece[3]],[piece[4]]"
 	var/list/M = sets[key]
 	if (!M)
@@ -637,7 +643,7 @@
 	var/obj/roof/roof = parts[5]
 	// What lies flat over the tile in a square view: the upper floors and the roof.
 	for (var/obj/A in T) // any storey
-		if (A.loc == T && (istype(A, /obj/roof) || istype(A, /obj/effect/loft_shade) || istype(A, /obj/effect/loft_ghost) || (istype(A, /obj/structure/loft) && storey_of(A) > 0) || tilt_floor_up(A)))
+		if (A.loc == T && (istype(A, /obj/roof) || istype(A, /obj/effect/loft_shade) || istype(A, /obj/effect/loft_ghost) || (istype(A, /obj/structure/loft) && storey_of(A) > 0) || floor_up(A)))
 			. += list(blank_piece(A))
 	// The walls beside it, and how high those are left: a side is only drawn where it shows.
 	var/list/next = list()
@@ -673,7 +679,7 @@
 /datum/free_view/proc/floor_piece(turf/T, obj/boards, up, s)
 	var/obj/top = boards
 	for (var/obj/covers/C in T) // any storey
-		if (storey_of(C) == s && tilt_floor_up(C))
+		if (floor_up(C) && storey_of(C) == s)
 			top = C
 	. = raised_piece(T, null, "#ffffff", "laid", up, 0, TILT_TOP, s)
 	var/mutable_appearance/M = new
@@ -704,6 +710,15 @@ var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its 
 /proc/tilt_floor_up(atom/A)
 	return istype(A, /obj/covers) && !A.density && storey_of(A) > 0 && !tilt_solid(A)
 
+/// Returns whether A is a floor laid on an upper storey, worked out once a look: each look asks it of every floor several times.
+/datum/free_view/proc/floor_up(atom/A)
+	if (!istype(A, /obj/covers))
+		return FALSE
+	. = floors_up[A]
+	if (isnull(.))
+		. = tilt_floor_up(A)
+		floors_up[A] = .
+
 /// Returns whether A is a light on the wall beside its tile, the way it faces.
 /proc/tilt_wall_light(obj/A)
 	if (istype(A, /obj/structure/light_fixture))
@@ -723,7 +738,7 @@ var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its 
 
 /// Returns whether A hangs on a wall that is cut away for the player.
 /datum/free_view/proc/wall_gone(obj/A, turf/T)
-	if (!isobj(A) || A.density)
+	if (!isobj(A) || A.density || (!site_parts(T) && !tilt_wall_light(A)))
 		return FALSE
 	var/s = max(0, storey_of(A))
 	if (!walled(T, s))

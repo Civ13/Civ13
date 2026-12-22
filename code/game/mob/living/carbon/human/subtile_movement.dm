@@ -31,6 +31,13 @@
 	var/tmp/human_tile_walking_step = FALSE
 	// That step's time, so a body it drags slides at the same pace (human_tile_moved).
 	var/tmp/human_tile_walk_time = 0
+	// The slide human_tile_slide_queue starts at the end of this tick.
+	var/tmp/human_tile_slide_pending_time = 0
+	var/tmp/human_tile_slide_pending_flags = 0
+	// The attack lunge drawn after that slide (queue_attack_lunge).
+	var/tmp/human_tile_lunge_pending = FALSE
+	var/tmp/human_tile_lunge_x = 0
+	var/tmp/human_tile_lunge_y = 0
 	// The slide drawn for what it drags (human_tile_drag_slide), by the dragged thing's ref text.
 	var/tmp/human_tile_drag_ref
 	var/tmp/human_tile_drag_start
@@ -290,16 +297,22 @@
 			lag_y = -human_tile_slide_dy * left
 	lag_x -= dx
 	lag_y -= dy
-	if (abs(lag_x) > HUMAN_TILE_SLIDE_MAX || abs(lag_y) > HUMAN_TILE_SLIDE_MAX)
+	if (abs(lag_x) > HUMAN_TILE_SLIDE_MAX + 32 || abs(lag_y) > HUMAN_TILE_SLIDE_MAX + 32)
 		// Not a walk (a jump or a missed step): slide only this step.
 		lag_x = -dx
 		lag_y = -dy
+	else
+		// A step just after the last one began (a quick double step, a step
+		// after a hit's long slide) went a little past the limit, and dropping
+		// all the lag drew a jump of 30-40 px (Sekigahara trace): cap it.
+		lag_x = clamp(lag_x, -HUMAN_TILE_SLIDE_MAX, HUMAN_TILE_SLIDE_MAX)
+		lag_y = clamp(lag_y, -HUMAN_TILE_SLIDE_MAX, HUMAN_TILE_SLIDE_MAX)
 	time += HUMAN_TILE_SLIDE_BUFFER * world.tick_lag
 	// In a craft's swing or a turned view the slide is drawn along the deck or the map instead (craft/turn_swing.dm).
 	if (!step_lag_drawn(round(lag_x, 0.01), round(lag_y, 0.01), time))
 		pixel_w = round(lag_x, 0.01)
 		pixel_z = round(lag_y, 0.01)
-		animate(src, pixel_w = 0, pixel_z = 0, time = time, flags = own_step_animate_flags())
+		human_tile_slide_queue(time)
 	human_tile_slide_mount(round(lag_x, 0.01), round(lag_y, 0.01), time)
 	// The following camera's redraw (human_tile_follow_resync) reads the same slide.
 	human_tile_slide_start = world.time
@@ -340,8 +353,64 @@
 	if (!step_lag_drawn(lag_x, lag_y, left_time))
 		pixel_w = lag_x
 		pixel_z = lag_y
-		animate(src, pixel_w = 0, pixel_z = 0, time = left_time, flags = own_step_animate_flags())
+		human_tile_slide_queue(left_time)
 	human_tile_slide_mount(lag_x, lag_y, left_time)
+
+// Two steps of one body in a tick (a walked step, then a dodge or a push) ran
+// animate() twice, and Dream Seeker drew the first slide's start on the last
+// tile: a jump of about a tile (all modes video, Sekigahara trace). A slide's
+// pixel_w/pixel_z start is set at once, and the animate waits for the end of
+// the tick (/world/Tick), so the client gets one slide from the last start.
+// Bodies whose slide starts at the end of this tick (human_tile_slide_queue). Made on first use.
+var/global/list/human_tile_slides_pending = null
+/// Starts this body's pixel_w/pixel_z slide to 0 over time at the end of the tick, replacing one queued earlier in the tick.
+/mob/living/human/proc/human_tile_slide_queue(time)
+	human_tile_slide_pending_time = time
+	human_tile_slide_pending_flags = own_step_animate_flags()
+	LAZYINITLIST(human_tile_slides_pending)
+	human_tile_slides_pending[src] = TRUE
+
+/// Runs the slides queued this tick (human_tile_slide_queue).
+/proc/human_tile_slides_flush()
+	if (!length(human_tile_slides_pending))
+		return
+	var/list/pending = human_tile_slides_pending
+	human_tile_slides_pending = null
+	for (var/mob/living/M as anything in pending)
+		if (QDELETED(M))
+			continue
+		var/mob/living/simple_animal/animal = M
+		if (istype(animal))
+			if (animal.npc_smooth_pending_time > 0)
+				animate(animal, pixel_w = 0, pixel_z = 0, time = animal.npc_smooth_pending_time, flags = animal.npc_smooth_pending_flags)
+				animal.npc_smooth_pending_time = 0
+			continue
+		var/mob/living/human/H = M
+		if (!istype(H))
+			continue
+		if (H.human_tile_slide_pending_time > 0)
+			animate(H, pixel_w = 0, pixel_z = 0, time = H.human_tile_slide_pending_time, flags = H.human_tile_slide_pending_flags)
+			H.human_tile_slide_pending_time = 0
+		// A lunge after the slide, so the client draws it from the slide's start, not a tile ahead.
+		if (H.human_tile_lunge_pending)
+			H.human_tile_lunge_pending = FALSE
+			H.attack_lunge_draw(H.human_tile_lunge_x, H.human_tile_lunge_y)
+
+// A lunge animated in the tick a step's slide is flushed was drawn from pixel_w 0
+// on the new tile: a whole tile ahead (Sekigahara trace). It waits for the flush too.
+/mob/living/human/queue_attack_lunge(dx, dy)
+	if (client || !human_tile_slide_owned)
+		return FALSE
+	human_tile_lunge_pending = TRUE
+	human_tile_lunge_x = dx
+	human_tile_lunge_y = dy
+	LAZYINITLIST(human_tile_slides_pending)
+	human_tile_slides_pending[src] = TRUE
+	return TRUE
+
+/world/Tick()
+	human_tile_slides_flush()
+	..()
 
 // The lag comes in as arguments: animate() leaves its end values on the rider at once, so his pixel_w already reads 0 here.
 /// Draws a ridden mount on the same slide as its rider, lag_x and lag_y pixels closing over time. It follows him by forceMove.

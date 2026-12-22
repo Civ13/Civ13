@@ -37,6 +37,10 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   A floor with `deck_height` set, such as a stage, stands that many pixels up. Who and what is on any of these is lifted with it
   (`on_climb()`).
 - A trench shows the sides that face the viewer (`pits.dm`), and who is in it stands that much lower.
+- What flies or flashes by, such as shots, sparks, smoke and blasts, is gone before the next look. Whoever makes it calls
+  `free_view_passing()`, which draws it at once for every turned view near it (`passing.dm`). `view_flies()` says how high.
+- A mark over somebody, such as the bar of work in hand, goes on `map_mark_plane()`. `HUD_PLANE` isn't turned with the world, so
+  a mark there would hang beside its person. The images of faction badges are shared by all players, so `badges()` copies them.
 - Hills (`hills.dm`): a level of terrain height ([terrain-height.md](terrain-height.md)) is 12 pixels (`TILT_HILL`), counted from
   a level near the player's own. The heights are drawn, one ramp a tile, on a plane nobody sees (`TILT_HILL_PLANE`), and that
   picture bends the ground's planes with a displacement filter. So everything flat on the ground follows a hill without a
@@ -47,6 +51,9 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   for clicks, drags and the name label.
 - A vehicle lies on the ground like the pictures there, and so do its roof and turret (`vehicles.dm`). Seats, fuel tanks and
   crew under a vehicle's roof lie with it, since `TILT_PLANE` would show them through the roof.
+- While a vehicle's turn is drawn (`craft/turn_swing.dm`), the solid things that turn with it are turned about their tile's
+  middle by their foot only (`swinging.dm`), and so are those on a ship that leans on her course. Walls and upper floors
+  (`raised_pieces()`) don't do that yet.
 - People whose limbs move (walking, dancing, work, blows) are drawn from a rig for each quarter some player near has turned to
   (`code/game/mob/living/carbon/human/dance_views.dm`), so everybody sees the right side of the body. A side nobody has looked at
   for ten seconds goes. With 120 dancers, each further side costs about as much as the dancing itself.

@@ -39,6 +39,7 @@
 /datum/effect/system/expl_particles/proc/start()
 	for (var/i = 0, i < number, i++)
 		var/obj/effect/expl_particles/expl = new /obj/effect/expl_particles(location)
+		free_view_passing(expl)
 		var/direct = pick(alldirs)
 		var/distance = rand(2, 5) * 32
 		var/dx = (direct & EAST) ? distance : ((direct & WEST) ? -distance : 0)
@@ -60,6 +61,7 @@
 
 /obj/effect/explosion/New()
 	..()
+	free_view_passing(src)
 	if (processes.callproc)
 		processes.callproc.queue(src, /datum/proc/qdeleted, null, 10)
 	else

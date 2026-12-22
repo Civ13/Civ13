@@ -117,12 +117,12 @@ class TileSlideContracts(unittest.TestCase):
         self.assertLess(refresh.index('update_fire(1)'), refresh.index('human_tile_slide_redraw()'))
         redraw = proc_body('human_tile_slide_redraw')
         self.assertIn('slide_elapsed(human_tile_slide_start, human_tile_slide_start_tod)', redraw)
-        self.assertIn('animate(src, pixel_w = 0, pixel_z = 0, time = left_time, flags = own_step_animate_flags())', redraw)
+        self.assertIn('human_tile_slide_queue(left_time)', redraw)
         self.assertIn('if (client ||', redraw)
         # Inside Move() the body is already on the next tile while the last step's slide
         # is still stored: redrawing that slide there drew the body a tile ahead.
         self.assertIn('if (loc != human_tile_slide_turf)', redraw)
-        self.assertLess(redraw.index('if (loc != human_tile_slide_turf)'), redraw.index('animate('))
+        self.assertLess(redraw.index('if (loc != human_tile_slide_turf)'), redraw.index('human_tile_slide_queue('))
         # A KEEP_TOGETHER body is drawn without its pixel_w slide: walkers get no water line slide.
         can_slide = water[water.index('/mob/living/human/proc/water_line_can_slide('):]
         can_slide = can_slide[:can_slide.index('\n/', 1)]
@@ -203,6 +203,34 @@ class TileSlideContracts(unittest.TestCase):
         self.assertIn('if (human_tile_slide_turf == loc && human_tile_slide_start == world.time)\n\t\treturn', slide)
         # A heavy thrown spear staggers the target one tile with throw_at(range 1).
         self.assertIn('riding || (throwing && range > 1))', slide)
+
+    def test_one_slide_per_tick(self):
+        # Two animate() calls on one body in a tick: Dream Seeker drew the first
+        # slide's start on the last tile (Sekigahara trace, 2026-12-22).
+        slide = (ROOT / 'code/game/mob/living/carbon/human/subtile_movement.dm').read_text(encoding='utf-8')
+        self.assertIn('human_tile_slide_queue(time)\n\thuman_tile_slide_mount(', slide)
+        flush = slide[slide.index('/proc/human_tile_slides_flush('):]
+        flush = flush[:flush.index('\n/', 1)]
+        self.assertIn('animate(H, pixel_w = 0, pixel_z = 0, time = H.human_tile_slide_pending_time, flags = H.human_tile_slide_pending_flags)', flush)
+        self.assertIn('/world/Tick()\n\thuman_tile_slides_flush()', slide)
+        # A lunge in the same tick is drawn after the slide; a lag a little over
+        # the limit is capped, not dropped (Sekigahara trace).
+        self.assertIn('H.attack_lunge_draw(H.human_tile_lunge_x, H.human_tile_lunge_y)', flush)
+        self.assertIn('lag_x = clamp(lag_x, -HUMAN_TILE_SLIDE_MAX, HUMAN_TILE_SLIDE_MAX)', slide)
+
+    def test_a_dance_step_is_slid_once(self):
+        # A dancer's step is drawn by stride() alone: Move() sliding it as well
+        # drew every step from two tiles back.
+        moves = (ROOT / 'code/game/mob/living/carbon/human/dance_moves.dm').read_text(encoding='utf-8')
+        stride = moves[moves.index('/obj/effect/dance_rig/proc/stride('):]
+        stride = stride[:stride.index('\n/', 1)]
+        step = stride.index('\tstep(owner')
+        self.assertLess(stride.index('owner.human_tile_walking_step = TRUE'), step)
+        self.assertLess(step, stride.index('owner.human_tile_walking_step = FALSE'))
+        self.assertLess(stride.index('owner.human_tile_walking_step = FALSE'), stride.index('human_tile_step_slide('))
+        dancing = (ROOT / 'code/game/mob/living/carbon/human/dancing.dm').read_text(encoding='utf-8')
+        perform = dancing[dancing.index('/obj/effect/dance_rig/proc/perform('):]
+        self.assertLess(perform.index('owner.human_tile_slide_claim()'), perform.index('while (run == me)'))
 
     def test_old_slide_stalls_between_steps(self):
         steps = frame_steps(drawn_track(2.3, 30, carry=False))

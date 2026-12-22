@@ -355,6 +355,8 @@ var/global/datum/snowfall_client_probe/snowfall_client_probe = new
 	require(H.put_in_active_hand(shovel) && H.get_active_hand() == shovel, "Could not hold the shovel")
 	var/turf/floor/T = at(0, 1)
 	require(T.type == /turf/floor/grass && T.weather_snow == SNOWFALL_MAX_UNITS, "Shovel tile is not fully snowed grass")
+	while(T.weather_snow > 2)
+		T.take_snow(T.snowfall_ground_generation, TRUE)
 	H.dir = NORTH
 	dig(T)
 	require(at(0, 1) == T && T.type == /turf/floor/grass && T.weather_snow == 1 && piles(T) == 1 && overlay_count(T) == 1, "First dig: type [T.type], units [T.weather_snow], piles [piles(T)]")

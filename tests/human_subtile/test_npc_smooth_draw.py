@@ -83,7 +83,8 @@ class NpcSmoothDraw(unittest.TestCase):
         self.assertIn('npc_smooth_from_x * left', body)
         self.assertIn('if (client ||', body)
         self.assertIn('ride && rider', body)
-        self.assertIn('animate(src, pixel_w = 0, pixel_z = 0, time = time, flags = own_step_animate_flags())', body)
+        self.assertIn('npc_smooth_pending_flags = own_step_animate_flags()', body)
+        self.assertIn('human_tile_slides_pending[src] = TRUE', body)
         self.assertNotIn('ANIMATION_PARALLEL', body)
         self.assertNotIn('pixel_x', body)
 

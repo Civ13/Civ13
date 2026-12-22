@@ -12,12 +12,13 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: discord-changelog-merge
+  group: discord-changelog-catch-up
   cancel-in-progress: false
 jobs:
   publish:
     if: github.repository == 'Civ13/Civ13'
-    runs-on: ubuntu-latest
+    # Pinned: on 2026-12-22 ubuntu-latest jobs waited hours while these started at once.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     environment: discord-changelog
     permissions:

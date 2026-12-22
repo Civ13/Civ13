@@ -770,10 +770,10 @@ platform is any floor laid beside the track.
 ## Snow
 
 `train_snow.dm`. Snow that falls and lies (`snowfall_ground.dm`:
-`weather_snow`, one or two units on a dirt or grass tile) drifts over the
+`weather_snow`, one to four units on a dirt or grass tile) drifts over the
 track. After each tile the driving engine looks at the tile its leading car
 entered (`meet_snow()`, `leading_end()`): snow there sets `snow_factor` to
-0.75 for one unit and 0.5 for two, a factor of `cruise_speed()`, until the
+0.75, 0.5 and 0.25 for one, two and three or more units, a factor of `cruise_speed()`, until the
 leading car is on clear track again. Authored snow terrain does not count.
 
 A snowplough (`/obj/item/train_snowplough`, 10 iron) is a part of a car end:

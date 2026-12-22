@@ -119,6 +119,13 @@ var/tilt_runtime_error = FALSE
 		var/image/I = S.solid_piece(rail, rail, null, null, S.upright_place(15, 0, 0, 1), 0, 32, 0, 0)[1]
 		tilt_check(turn(I.dir, quarter) == SOUTH, "with [quarter] at the top a railing shows its front ([dir2text(I.dir)])")
 	S.quarter = 0
+	// On a ship that leans on her course, or is drawn coming round, only its foot turns with her deck.
+	rail.transform = turn(matrix(), 30)
+	var/list/leaning = S.solid_piece(rail, rail, null, null, S.upright_place(15, 0, 0, 1), 0, 32, 0, 0)[10]
+	var/matrix/by = turn(matrix(), 30)
+	tilt_check(tilt_near(tilt_point(by, 15, 0), list(leaning[1], leaning[2])) && tilt_near(tilt_point(by, 0, 1), list(leaning[3], leaning[4])), "a railing leans with the deck it stands on ([json_encode(leaning)])")
+	var/list/flat = tilt_place_turned(S.flat_place(8, 0), 90)
+	tilt_check(tilt_near(list(flat[1], flat[2]), list(0, -8)) && tilt_near(list(flat[3], flat[5]), list(0, -1)) && tilt_near(list(flat[4], flat[6]), list(1, 0)), "and what lies flat turns about its tile's middle ([json_encode(flat)])")
 	qdel(rail)
 	// ---- Things that list their own faces ----
 	var/obj/structure/concert/truss/length = new(here)
@@ -205,6 +212,26 @@ var/tilt_runtime_error = FALSE
 		for (var/atom/movable/A in T)
 			qdel(A)
 	qdel(C)
+
+	// ---- What flies by ----
+	for (var/off in list(-45, -20, 0, 30, 44))
+		var/matrix/on_ground = tilt_ground(off)
+		var/matrix/shot = matrix().Turn(-50)
+		var/matrix/low = shot * on_ground
+		var/matrix/aloft = free_view_aloft(shot, 20, off, TILT_SQUASH) * on_ground
+		tilt_check(tilt_near(list(aloft.c, aloft.f), list(low.c, low.f + 20)) && tilt_near(list(aloft.a, aloft.b), list(low.a, low.b)) && tilt_near(list(aloft.d, aloft.e), list(low.d, low.e)), "off [off], a shot is raised straight up and still points along the ground")
+	var/obj/effect/projectile/bullet/muzzle/flash = new(here)
+	var/obj/effect/projectile/bullet/muzzle/gunsmoke/puff = new(here)
+	var/obj/effect/projectile/tracer/red/streak = new(here)
+	var/obj/effect/projectile/impact/dust = new(here)
+	tilt_check(!flash.view_stands() && !streak.view_stands() && flash.view_flies() && streak.view_flies(), "a flash and a tracer point along the shot, off the ground")
+	tilt_check(puff.view_stands() && dust.view_stands(), "gunsmoke and dust stand up")
+	streak.shot_storey = 2
+	tilt_check(free_view_storey(streak) == 2 && !free_view_storey(dust), "a tracer is drawn on the storey its shot flew on")
+	qdel(flash)
+	qdel(puff)
+	qdel(streak)
+	qdel(dust)
 
 	// ---- Tipping from flat to tilted ----
 	var/datum/free_view/tipping = new(null)

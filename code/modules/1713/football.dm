@@ -60,7 +60,10 @@
 	if (!FB)
 		return
 	var/turf/tgt = null
-	if(src.client && src.client.mouse_screen_x && src.client.mouse_screen_y)
+	if (client && client.free_view && client.mouse_x)
+		// Their view is turned or tilted: go by the tile the client has under the pointer.
+		tgt = locate(client.mouse_x, client.mouse_y, z)
+	else if(src.client && src.client.mouse_screen_x && src.client.mouse_screen_y)
 		var/atom/eye = src.client.eye
 		var/list/view_size = getviewsize(src.client.view)
 		var/tgt_x = eye.x + (src.client.mouse_screen_x - (round(view_size[1] / 2) + 1))
