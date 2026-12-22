@@ -118,8 +118,8 @@ Code: `code/modules/naval/hull_masts.dm`, hooked from the mast's
   finds anyone on the platform). A movement key on the platform does not walk
   off it: `Uncross` starts `climb_down_from_nest`, which waits the climb time
   and lands them on a free deck tile beside the mast (`land_from_nest`).
-- A nest fitted by hand to a plain mast is not kept across a sea crossing; a
-  drawn `N` mast is.
+- A nest is kept across a sea crossing, drawn (`N`) or fitted by hand: the
+  mast crosses as the crow's nest type (`ship_crossing.dm`).
 
 ## Her bow: bowsprit, jib and figurehead
 
