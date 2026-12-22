@@ -8,6 +8,8 @@
 	var/walk_top = 0 // and the bearing at the top of the screen for that, one of eight.
 	var/obj/screen/free_view_north/north = null // owned: a needle that shows which way north is,
 	var/obj/screen/free_view_north/letter/north_letter = null // owned: and the N at its end
+	var/north_told = FALSE // the player could tell north
+	var/north_asked = -20 // when that was last looked into
 
 /// Returns whichever of the eight bearings lies nearest to bearing.
 /proc/free_view_eighth(bearing)
@@ -118,6 +120,9 @@
 	// A pod or suit in orbit has a compass of its own there.
 	if (!owner || orbit_world())
 		return
+	if (!north_known())
+		drop_north()
+		return
 	if (!north)
 		north = new
 		north_letter = new
@@ -138,6 +143,16 @@
 		letter += B
 	free_view_run(north, needle, each)
 	free_view_run(north_letter, letter, each)
+
+/// Returns TRUE when the player can tell which way north is: always, but on maps that hide it at sea (naval/sea_bearings.dm).
+/datum/free_view/proc/north_known()
+	if (!sea_bow_up_rule() || !owner || !isliving(owner.mob))
+		return TRUE
+	// Looking through their things and the deck's takes a while, and a leaning ship asks at every degree.
+	if (world.time >= north_asked + 20)
+		north_asked = world.time
+		north_told = sea_heading_known_to(owner.mob)
+	return north_told
 
 /// Takes the needle off the screen.
 /datum/free_view/proc/drop_north()

@@ -11,7 +11,7 @@
 // and of every standing picture through the same angles. At the end of a leg the pictures, the map's rotation and the start
 // of the next leg go out in one tick, so the ground lies where it did.
 //
-// Maps whose view turns with the vehicle underfoot keep that rule (naval/sea_view.dm), and a pod's rider keeps the pod's.
+// On maps whose view turns with the vehicle underfoot every living body has one (follow.dm). A pod's rider keeps the pod's.
 
 #define FREE_VIEW_RATE 6 // degrees a decisecond while a turn key is held
 #define FREE_VIEW_PIECE 22.5 // most degrees in one straight tween: the corners of a turn cut inside its arc
@@ -1064,9 +1064,9 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 	return
 
 // ---- Turning it ----
-/// Returns TRUE when client C may turn its view freely: not where the view follows the vehicle underfoot or a pod.
+/// Returns TRUE when client C may turn its view freely: not where it follows a pod.
 /proc/free_view_allowed(client/C)
-	if (!C || !C.mob || !isturf(get_turf(C.eye)) || sea_bow_up_rule())
+	if (!C || !C.mob || !isturf(get_turf(C.eye)))
 		return FALSE
 	return !C.orbit_map_turn || istype(C.orbit_map_turn, /datum/orbit_map_turn/free)
 
@@ -1137,12 +1137,15 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 	if (!free_view)
 		return
 	// Square to the vehicle underfoot where the view goes round with it, and then her bow up.
-	var/up = (free_view.follow && free_view.follow_bearing()) || 0
+	var/bow = free_view.follow ? free_view.follow_bearing() : null
+	var/up = bow || 0
 	var/now = free_view.bearing_now() - up
 	var/nearest = free_view_quarter(now)
 	free_view.held = 0
 	free_view.own_turn = TRUE
-	free_view.turn_to(up + (abs(orbit_map_turn_fold(now - nearest)) < 0.5 ? 0 : nearest))
+	// Ashore the second press puts north up, where they can tell it.
+	var/square = abs(orbit_map_turn_fold(now - nearest)) < 0.5
+	free_view.turn_to(up + (square && (!isnull(bow) || free_view.north_known()) ? 0 : nearest))
 
 /// Hidden verb: releases the key that squares the view.
 /client/verb/view_square_up()

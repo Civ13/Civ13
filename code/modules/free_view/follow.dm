@@ -29,20 +29,31 @@ var/global/free_view_following = 0 // views that may be going round with a vehic
 		return
 	to_chat(src, SPAN_NOTICE(on ? "Your view now turns with the ship or vehicle you're on." : "Your view no longer turns with what you're on."))
 
-/// Takes up the player's choice, at login too.
+/// Takes up the player's choice, at login too. On a map that hides north at sea every living body's view goes round with what they are on.
 /client/proc/follow_vehicle_update()
-	var/on = is_preference_enabled(/datum/client_preference/follow_vehicle)
+	var/ruled = sea_bow_up_rule()
+	var/on = ruled ? isliving(mob) : is_preference_enabled(/datum/client_preference/follow_vehicle)
 	if (on == follow_vehicle && (!on || free_view))
 		return
 	follow_vehicle = on
+	var/arrives = ruled && on && !free_view
 	var/datum/free_view/V = on ? free_view_get() : free_view
-	if (V)
-		V.set_follow(on)
+	if (!V)
+		return
+	if (arrives)
+		// Nothing about the first look tells a new arrival which way north is.
+		V.goal = pick(0, 90, 180, 270)
+		V.start_leg(V.goal)
+	V.set_follow(on)
+	if (ruled && !on)
+		V.turn_to(0) // ghosts see north up
 
 /// Has a view that goes round with the vehicle underfoot look at how she lies now.
 /client/proc/follow_vehicle_moved()
 	if (free_view)
 		free_view.follow_update()
+	else if (follow_vehicle)
+		follow_vehicle_update() // out of a pod again, or back from wherever the view could not turn
 
 /datum/free_view
 	var/follow = FALSE // the view goes round with the vehicle underfoot
@@ -70,11 +81,15 @@ var/global/free_view_following = 0 // views that may be going round with a vehic
 	else if (owner)
 		turn_by(0)
 
-/// Returns the bearing the vehicle under the player is drawn lying on, or null when they are on none.
-/datum/free_view/proc/follow_bearing()
-	var/V = owner ? camera_vehicle_at(owner.mob) : null
+/// Returns the bearing the vehicle at where (a mob, or a deck's turf) is drawn lying on, or null for none.
+/proc/free_view_bearing_of(where)
+	var/V = camera_vehicle_at(where)
 	var/facing = V ? sea_vessel_facing(V) : 0
 	return facing ? dir2angle(facing) + sea_vessel_tilt(V) : null
+
+/// Returns the bearing the vehicle under the player is drawn lying on, or null when they are on none.
+/datum/free_view/proc/follow_bearing()
+	return owner ? free_view_bearing_of(owner.mob) : null
 
 /// Returns TRUE while the view is on its way somewhere.
 /datum/free_view/proc/turning()

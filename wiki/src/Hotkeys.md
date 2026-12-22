@@ -92,7 +92,7 @@ Hold **F7** or **F8** to turn your own view to any angle. Nobody else's screen c
 
 **OOC > Tilted View** looks at the land from above at an angle: walls, doors, furniture and roofs stand up, and you can still turn the view with the same keys. Walls between you and the screen are cut low, and the building you are in is open above you. Use it again to look straight down. Everything can be clicked as before.
 
-You can't turn the view this way in a space pod, or on maps where the view turns with your ship.
+You can't turn the view this way in a space pod.
 
 ## Opening worn storage
 

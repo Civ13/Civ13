@@ -184,44 +184,24 @@ var/naval_runtime_error = FALSE
 	naval_check(sea_hidden_bow_at(locate(50, 21, 2)) == 0 && room_exit_direction(NORTH, locate(50, 21, 2)) == "forward", "going astern her bow and Look Around stay the same ([sea_hidden_bow_at(locate(50, 21, 2))])")
 	FS.reverse = FALSE
 
-	// ---- The camera that follows the vessel (sea_view.dm) ----
+	// ---- The camera that follows the vessel (sea_view.dm, free_view/follow.dm) ----
 	naval_check(sea_view_key_world_dir(NORTH, NORTH) == NORTH && sea_view_key_world_dir(NORTH, EAST) == EAST && sea_view_key_world_dir(WEST, EAST) == NORTH && sea_view_key_world_dir(EAST, WEST) == NORTH && sea_view_key_world_dir(NORTH, SOUTH) == SOUTH, "movement keys go the way they point on a turned screen")
 	var/turf/view_deck = locate(50, 21, 2)
 	naval_check(sea_vessel_at(view_deck) == FS && sea_vessel_facing(FS) == NORTH && isnull(sea_vessel_at(locate(60, 40, 2))), "the vessel under a deck tile is found, and none on open water")
-	var/datum/sea_view/V = new
-	naval_check(V.camera_up(view_deck) == 0, "aboard, the screen shows her bow up by default")
-	V.turn_view(view_deck, 1)
-	naval_check(V.picked == 90 && V.camera_up(view_deck) == 270, "turning the view clockwise aboard draws her bow to the right: west at the top ([V.picked], [V.camera_up(view_deck)])")
-	var/turf/swim = locate(60, 40, 2)
-	naval_check(V.camera_up(swim) == 270, "off her in the water the camera keeps its angle ([V.camera_up(swim)])")
-	V.turn_view(swim, 1)
-	naval_check(V.camera_up(swim) == 180, "off a vessel, turning the view clockwise brings what lay left to the top ([V.camera_up(swim)])")
-	V.turn_view(swim, -1)
-	naval_check(V.camera_up(locate(5, 5, 2)) == 270, "ashore the camera still keeps its angle ([V.camera_up(locate(5, 5, 2))])")
+	naval_check(free_view_bearing_of(view_deck) == 0 && isnull(free_view_bearing_of(locate(60, 40, 2))) && isnull(free_view_bearing_of(locate(5, 5, 2))), "a view goes by her bow aboard, and by nothing in the water or ashore")
 	FS.dir = EAST
-	naval_check(V.camera_up(view_deck) == 0, "a ship facing east drawn bow right puts north at the top ([V.camera_up(view_deck)])")
-	V.picked = 0
-	naval_check(V.camera_up(view_deck) == 90, "a ship facing east drawn bow up puts east at the top ([V.camera_up(view_deck)])")
+	naval_check(free_view_bearing_of(view_deck) == 90, "a ship facing east has east at the top ([free_view_bearing_of(view_deck)])")
 	FS.steer_facing = TRUE
 	FS.steer_side = SOUTH
-	naval_check(V.camera_up(view_deck) == 180, "while she faces the way of a tile step the camera keeps her own facing ([V.camera_up(view_deck)])")
+	naval_check(free_view_bearing_of(view_deck) == 180, "while she faces the way of a tile step the view keeps her own facing ([free_view_bearing_of(view_deck)])")
 	FS.steer_facing = FALSE
 	FS.dir = NORTH
-	var/datum/sea_view/fresh = new
-	var/first = fresh.camera_up(locate(5, 5, 2))
-	naval_check(first in list(0, 90, 180, 270), "a new arrival's camera starts at a quarter turn ([first])")
 	var/mob/living/human/naval_probe/view_walker = new(locate(5, 5, 2))
-	naval_check(camera_align_applies(view_walker), "the camera rule applies to a living body where the map turns it on")
-	// ---- Between the quarters: the map turned back by her drawn tilt ----
 	FS.steer_tilt = 12
-	naval_check(sea_vessel_tilt(FS) == 12 && sea_vessel_tilt(null) == 0, "her drawn tilt is read for the map turn ([sea_vessel_tilt(FS)])")
-	var/datum/orbit_map_turn/sea/sea_turn = new(null)
-	naval_check(sea_turn.clicks == "client" && sea_turn.centre == "middle" && !sea_turn.tell, "the sea map turn leaves clicks to the client and turns about the middle of the view")
-	// She comes about a quarter to port: the view turns its quarter at once, so the map starts turned back by it and swings round with her.
-	sea_turn.swing(null, 90, 6)
-	naval_check(sea_turn.angle == 0 && sea_turn.angle_from == -90 && sea_turn.turn_time == 6 && sea_turn.swing_until == world.time + 6, "a quarter turn draws the map from the old quarter round to the new one over her swing ([sea_turn.angle_from] to [sea_turn.angle] in [sea_turn.turn_time])")
-	sea_turn.draw(null, -sea_vessel_tilt(FS))
-	naval_check(sea_turn.angle == -12 && sea_turn.angle_now() == -12, "the map is turned back by her tilt, so her decks stay square on the screen ([sea_turn.angle])")
+	naval_check(sea_vessel_tilt(FS) == 12 && sea_vessel_tilt(null) == 0 && free_view_bearing_of(view_deck) == 12, "her drawn lean counts, so her decks stay square on the screen ([free_view_bearing_of(view_deck)])")
+	var/datum/free_view/lost = new(null)
+	naval_check(lost.north_known(), "a view of nobody's shows its needle")
+	qdel(lost)
 	// A player 2.5 tiles aft of her middle sees her middle the same place on the screen on both sides of a quarter turn: leaning 15 to starboard facing north, then 15 to port facing east.
 	var/mob/living/human/naval_probe/aft_rider = new(locate(6, 6, 2))
 	var/list/seen = list()
@@ -233,7 +213,7 @@ var/naval_runtime_error = FALSE
 		aft_rider.pixel_x = round(rx * cos(t) + ry * sin(t) - rx, 1)
 		aft_rider.pixel_y = round(-rx * sin(t) + ry * cos(t) - ry, 1)
 		var/list/at = sea_map_turn_rider_at(aft_rider, side[1])
-		var/matrix/T = sea_turn.matrix_at(-t, at[1], at[2], 0, 0)
+		var/matrix/T = orbit_map_turn_matrix(-t, at[1], at[2], 0, 0)
 		// Her middle from his tile, on a screen whose top is her bow.
 		var/a = dir2angle(side[1])
 		var/mx = round(-rx * cos(a) + ry * sin(a), 1)
@@ -243,11 +223,7 @@ var/naval_runtime_error = FALSE
 	var/list/s2 = seen[2]
 	naval_check(abs(s1[1] - s2[1]) <= 2 && abs(s1[2] - s2[2]) <= 2, "her middle stays put on an aft rider's screen across a quarter turn ([round(s1[1])],[round(s1[2])] then [round(s2[1])],[round(s2[2])])")
 	qdel(aft_rider)
-	qdel(sea_turn)
 	FS.steer_tilt = 0
-	map.camera_alignment = FALSE
-	naval_check(!camera_align_applies(view_walker), "with the rule off the camera stays north-up")
-	map.camera_alignment = TRUE
 	var/obj/item/turret_controls/gun_keys = new(view_walker)
 	gun_keys.is_rotating = TRUE
 	gun_keys.rotating_dir = 1
@@ -263,8 +239,7 @@ var/naval_runtime_error = FALSE
 	car_floor.axis = car_axis
 	car_axis.dir = WEST
 	naval_check(camera_vehicle_at(road) == car_axis && isnull(sea_vessel_at(road)) && sea_vessel_facing(car_axis) == WEST, "the camera finds a car under its rider, though she is no vessel")
-	var/datum/sea_view/car_view = new
-	naval_check(car_view.camera_up(road) == 270, "aboard a car facing west, west is at the top ([car_view.camera_up(road)])")
+	naval_check(free_view_bearing_of(road) == 270, "aboard a car facing west, west is at the top ([free_view_bearing_of(road)])")
 	car_axis.steer_tilt = 10
 	naval_check(sea_vessel_tilt(car_axis) == 10, "a car's drawn turn is read for the map turn ([sea_vessel_tilt(car_axis)])")
 	car_axis.steer_tilt = 0
