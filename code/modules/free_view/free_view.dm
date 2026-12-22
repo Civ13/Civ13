@@ -965,7 +965,7 @@ var/global/free_view_lying_count = 0 // looks kept in it
 		I.layer = tilt_layer(A, free_view_storey(A), TILT_THINGS)
 		I.plane = TILT_PLANE
 		I.appearance_flags |= KEEP_TOGETHER
-		I.color = tilt_lit(A.color, tile_light(get_turf(A)))
+		I.color = tilt_own_light(A) ? A.color : tilt_lit(A.color, tile_light(get_turf(A)))
 	return list(I, A.appearance, A.dir, TRUE, (size[2] - 32) / 2, null)
 
 /// Returns these overlays with their offsets kept to the screen, since the thing they are on stays upright; null when none has an offset the map would turn.

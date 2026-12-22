@@ -34,6 +34,9 @@
 
 /// Returns the storey A is drawn on in a tilted view: smoke and shots keep their own.
 /proc/free_view_storey(atom/A)
+	if (istype(A, /obj/item/projectile))
+		var/obj/item/projectile/shot = A
+		return shot.loft_storey
 	. = storey_of(A)
 	if (. || !istype(A, /obj/effect))
 		return
