@@ -11,7 +11,7 @@
 #define DEBUG
 // END_PREFERENCES
 // The shared core (a git submodule), above the sorted list so its defines come first.
-#include "core\core_base.dme"
+#include "core\core_timers.dme"
 // BEGIN_INCLUDE
 #include "code\__byond_version_compat.dm"
 #include "code\_macros.dm"
@@ -71,7 +71,6 @@
 #include "code\__defines\math_physics.dm"
 #include "code\__defines\mechanical_power.dm"
 #include "code\__defines\power_current.dm"
-#include "code\__defines\MC.dm"
 #include "code\__defines\misc.dm"
 #include "code\__defines\mobs.dm"
 #include "code\__defines\needs.dm"
@@ -188,6 +187,7 @@
 #include "code\modules\free_view\controls.dm"
 #include "code\modules\free_view\filming.dm"
 #include "code\modules\free_view\free_view.dm"
+#include "code\modules\free_view\lying.dm"
 #include "code\modules\free_view\models.dm"
 #include "code\modules\free_view\pits.dm"
 #include "code\modules\free_view\solid.dm"
@@ -218,11 +218,8 @@
 #include "code\_onclick\hud\updown_buttons.dm"
 #include "code\_onclick\hud\void_backdrop.dm"
 #include "code\controllers\mc\controller.dm"
-#include "code\controllers\mc\failsafe.dm"
 #include "code\controllers\mc\globals.dm"
-#include "code\controllers\mc\master.dm"
-#include "code\controllers\mc\subsystem.dm"
-#include "code\controllers\subsystem\timer.dm"
+#include "code\controllers\mc\make_globals.dm"
 #include "code\controllers\timers.dm"
 #include "code\datums\browser.dm"
 #include "code\datums\category.dm"
@@ -1131,6 +1128,7 @@
 #include "code\modules\1713\gas_lighting.dm"
 #include "code\modules\1713\hidden_runs.dm"
 #include "code\modules\1713\electric_lights.dm"
+#include "code\modules\1713\concert_gear.dm"
 #include "code\modules\1713\industrial_lights.dm"
 #include "code\modules\1713\navigation_instruments.dm"
 #include "code\modules\1713\greek_fire.dm"

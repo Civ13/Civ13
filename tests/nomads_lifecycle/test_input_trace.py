@@ -283,6 +283,10 @@ class InputTrace(unittest.TestCase):
         ):
             self.assertEqual(prior.count(approved), 1, 'approved ' + label)
             prior = prior.replace(approved, '')
+        # Timers run on the shared core's scheduler; only a comment named the old one.
+        approved_timer_note = '// click on a timer, one cycle per burst_delay'
+        self.assertEqual(prior.count(approved_timer_note), 1, 'automatic fire timer note')
+        prior = prior.replace(approved_timer_note, '// click on SStimer, one cycle per burst_delay', 1)
         # The storey lookup check wants a reason on whole-tile lookups (tools/storeys).
         approved_storey_note = " // any storey: a noose knows who hangs from it"
         self.assertEqual(prior.count(approved_storey_note), 1, 'storey lookup note')

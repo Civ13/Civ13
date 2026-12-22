@@ -1,20 +1,21 @@
 ---
 name: civ13-shared-core
-description: Work with the shared core submodule (core/, the civ13-core repository) - filling it, telling core code from game code, changing the core, moving its pin here, answering its hooks, and copying source for a test. Use when a file under core/ is involved, a build says core_base.dme is missing, or a fix belongs in datums, signals, callbacks, saved references, repositories, storey helpers or Markdown.
+description: Work with the shared core submodule (core/, the civ13-core repository) - filling it, telling core code from game code, changing the core, moving its pin here, answering its hooks, and copying source for a test. Use when a file under core/ is involved, a build says core_timers.dme is missing, or a fix belongs in datums, signals, callbacks, timers, saved references, repositories, storey helpers or Markdown.
 ---
 
 # Shared core
 
 `core/` is a Git submodule: the civ13-core repository at one pinned commit.
-Civ13 includes only its base, `core/core_base.dme`: datum lifecycle, signals,
-callbacks, saved references, repositories, storey helpers, text and Markdown.
-The rest of the core (its own subsystems and services, in `core/core.dme`) is
-not part of Civ13 until its Civ13 counterpart is retired.
+Civ13 includes `core/core_timers.dme`: datum lifecycle, signals, callbacks,
+saved references, repositories, storey helpers, text, Markdown, the scheduler
+and `addtimer()`. The rest of the core (its other subsystems and services, in
+`core/core.dme`) is not part of Civ13 until its Civ13 counterpart is retired.
+Civ13's own `/datum/controller/process` list still runs beside the scheduler.
 
 ## Fill it
 
 - After a clone, a pull that moves the pin, or `git worktree add`:
-  `git submodule update --init`. A missing `core_base.dme` means this step was
+  `git submodule update --init`. A missing `core_timers.dme` means this step was
   skipped.
 - `git status` showing `M core` that you did not intend means the pin moved in
   your checkout: `git submodule update` puts it back. Never commit it.
@@ -45,7 +46,7 @@ not part of Civ13 until its Civ13 counterpart is retired.
 - BYOND accepts a second `#define` of the same name without a warning, and the
   later one wins. Before the core gains a define, search Civ13 for its name, and
   the other way round.
-- `core_base.dme` is included above `// BEGIN_INCLUDE` in `civ13.dme`, so its
+- `core_timers.dme` is included above `// BEGIN_INCLUDE` in `civ13.dme`, so its
   defines come first and the Dream Maker IDE leaves it alone. Keep it there.
 - Never override a core proc of the same type from a Civ13 file. Use a hook.
 - `git archive` and `git worktree add` leave `core/` empty. A runner that copies

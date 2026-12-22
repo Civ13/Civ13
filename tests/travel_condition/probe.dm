@@ -39,7 +39,7 @@ var/travel_condition_runtime_error = FALSE
 		GLOB.name_set_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/travel_condition_probe
-		Master.start_timer_loop()
+		start_timers()
 		travel_condition_checks()
 		check_canceled_apprentice_travel()
 		travel_condition_refused_trail()

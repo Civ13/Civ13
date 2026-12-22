@@ -1,4 +1,4 @@
-"""Hold-to-fire autofire on SStimer, checked headless.
+"""Hold-to-fire autofire on timers, checked headless.
 
 Compiles the production game with normal startup disabled plus probe.dm, starts
 the MC timer loop the way world/New does, and drives /datum/autofire with a fake
@@ -6,7 +6,7 @@ client: timers fire and cancel, the tick rate is unchanged, a held button fires
 once per burst_delay, and release, leaving full auto, death and a re-press
 during a sleeping click each end or keep exactly one chain.
 
---negative-control no-timer-loop skips Master.start_timer_loop() and must fail
+--negative-control no-timer-loop skips start_timers() and must fail
 (this is master before the loop was started: no addtimer callback ever ran).
 """
 import argparse
@@ -37,7 +37,7 @@ def main():
     env['LD_LIBRARY_PATH'] = str(args.byond_bin) + os.pathsep + env.get('LD_LIBRARY_PATH', '')
     try:
         world = (root / 'code/world.dm').read_text(encoding='utf-8')
-        if world.count('\tMaster.start_timer_loop()\n') != 1:
+        if world.count('\tstart_timers()\n') != 1:
             raise RuntimeError('world/New no longer starts the MC timer loop')
         start = world.index('/world/New()')
         parent = world.index('\n\t..()', start)
@@ -91,7 +91,7 @@ def main():
         elif failed:
             raise RuntimeError('Autofire timer probe failed')
         else:
-            print('PASS: autofire runs on SStimer', flush=True)
+            print('PASS: autofire runs on timers', flush=True)
     finally:
         for path in generated.values():
             path.unlink(missing_ok=True)

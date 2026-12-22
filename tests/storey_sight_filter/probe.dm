@@ -133,7 +133,22 @@ var/storey_sight_filter_probe_checks = 0
 	hidden = storey_view_hidden(null, F, 2, FALSE, 3, storey_hide_level(2))
 	storey_sight_filter_probe_assert(!hidden[low] && !hidden[roof_wood] && !hidden[high], "storey_two_sees_the_lower_roof")
 	storey_sight_filter_probe_assert(hidden[under_roof], "storey_two_doesnt_see_under_the_lower_roof")
-	for (var/atom/movable/gone in list(roof_wood, under_roof, low, high))
+	// A truss hung out over the edge of storey 1 shows from the ground under it too; the one on its floor doesn't.
+	var/obj/structure/concert/truss/hung = new(G)
+	hung.pixel_y = 12
+	hung.storey_fitting_put(1)
+	var/obj/structure/concert/truss/inside = new(G)
+	inside.storey_fitting_put(1)
+	storey_sight_filter_probe_assert(!hung.invisibility && inside.invisibility == storey_hide_level(1), "only_the_hung_truss_is_drawn_for_the_ground")
+	hidden = storey_view_hidden(null, F, 2, FALSE, 3, storey_hide_level(2))
+	storey_sight_filter_probe_assert(!hidden[hung] && !hidden[inside], "storey_two_sees_both_trusses")
+	hidden = storey_view_hidden(null, G, 0, FALSE, 3, 60)
+	storey_sight_filter_probe_assert(!hidden[hung] && hidden[inside], "ground_sees_the_hung_truss")
+	hidden = storey_view_hidden(null, G, -1, TRUE, 3, storey_hide_level(1))
+	storey_sight_filter_probe_assert(hidden[hung], "cellar_does_not_see_the_hung_truss")
+	hung.storey_fitting_put(2)
+	storey_sight_filter_probe_assert(hung.invisibility == storey_hide_level(2), "a_floor_under_it_hides_the_truss")
+	for (var/atom/movable/gone in list(hung, inside, roof_wood, under_roof, low, high))
 		qdel(gone)
 	// A ladder from the ground straight up through the loft floor: the loft sees a picture of it over the boards.
 	var/obj/structure/loft_stairs/upper_ladder/lad = new(D)

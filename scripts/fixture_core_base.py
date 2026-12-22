@@ -4,23 +4,30 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'core/core_base.dme'
+TIMERS = ROOT / 'core/core_timers.dme'
 HOOKS = ROOT / 'code/datums/core_hooks_civ13.dm'
-INCLUDE = '#include "core\\core_base.dme"'
+INCLUDE = '#include "core\\core_timers.dme"'
 
 
-def core_includes(prefix='core/'):
-    """core_base.dme's own include lines, with paths that start at prefix."""
-    files = re.findall(r'^#include "([^"]+)"', BASE.read_text(encoding='utf-8'), re.M)
+def core_includes(prefix='core/', dme=BASE):
+    """The DM files a core .dme includes, as include lines with paths that start at prefix."""
+    files = re.findall(r'^#include "([^"]+)"', dme.read_text(encoding='utf-8'), re.M)
     if not files:
-        raise RuntimeError('core_base.dme includes nothing; is the core submodule checked out?')
-    return [f'#include "{prefix}{name}"'.replace('\\', '/') for name in files]
+        raise RuntimeError(f'{dme.name} includes nothing; is the core submodule checked out?')
+    lines = []
+    for name in files:
+        if name.endswith('.dme'):
+            lines += core_includes(prefix, dme.parent / name)
+        else:
+            lines.append(f'#include "{prefix}{name}"'.replace('\\', '/'))
+    return lines
 
 
 def expand_core_base(dme):
     """civ13.dme's text with the core's files listed one by one, so a control can swap one of them."""
     if dme.count(INCLUDE) != 1:
-        raise RuntimeError('civ13.dme no longer includes core_base.dme once')
-    return dme.replace(INCLUDE, '\n'.join(core_includes('core/')).replace('/', '\\'))
+        raise RuntimeError('civ13.dme no longer includes core_timers.dme once')
+    return dme.replace(INCLUDE, '\n'.join(core_includes('core/', TIMERS)).replace('/', '\\'))
 
 
 def civ13_hooks(*names):

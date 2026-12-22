@@ -45,6 +45,8 @@
 		return "whistle"
 	if (istype(I, /obj/structure/piano))
 		return "keys"
+	if (istype(I, /obj/structure/concert/drum_kit))
+		return "kit"
 	return null
 
 /// Returns the degrees the long side of an instrument's own picture is turned anticlockwise from lying with its far end to the right.
@@ -94,6 +96,8 @@
 	switch (kind)
 		if ("fiddle")
 			return list("r" = list(15, side ? 74 : 40, "#7a4a22"))
+		if ("kit")
+			return side ? list("r" = list(9, -18, "#caa468"), "l" = list(9, -18, "#caa468")) : list("r" = list(9, 214, "#caa468"), "l" = list(9, -34, "#caa468"))
 		if ("drum")
 			return side ? list("r" = list(7, -24, "#caa468"), "l" = list(7, -24, "#caa468")) : list("r" = list(7, -30, "#caa468"), "l" = list(7, 210, "#caa468"))
 	return list()
@@ -174,6 +178,19 @@
 			return list(
 				dance_pose(ra = 22, re = -52, la = 34, le = -118),
 				dance_pose(ra = 34, re = -118, la = 22, le = -52))
+		if ("kit")
+			// One hand on the cymbals to the side, the other on the drums in front, then a reach for the crash.
+			if (side)
+				return list(
+					dance_pose(ra = 62, re = 34, la = 40, le = 30, nod = 0.5),
+					dance_pose(ra = 48, re = 12, la = 58, le = 52, lean = 3 * f),
+					dance_pose(ra = 62, re = 34, la = 40, le = 30, nod = 0.5),
+					dance_pose(ra = 96, re = 26, la = 52, le = 40, lean = -3 * f, head = -4 * f))
+			return list(
+				dance_pose(ra = 58, re = -34, la = 34, le = -58, nod = 0.5),
+				dance_pose(ra = 44, re = -10, la = 48, le = -96, hip = 0.5),
+				dance_pose(ra = 58, re = -34, la = 30, le = -40, nod = 0.5, head = 3),
+				dance_pose(ra = 36, re = -70, la = 98, le = -20, lean = 3, head = -4))
 		if ("frame drum")
 			if (side)
 				return list(

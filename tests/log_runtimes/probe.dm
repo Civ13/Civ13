@@ -20,9 +20,6 @@
 	map = src
 /mob/living/human/runtime_tester/New()
 	return
-// The timer under test never joins the timer subsystem.
-/datum/timedevent/runtime_probe/New()
-	return
 var/runtime_failures = 0
 var/runtime_error_seen = FALSE
 /proc/runtime_check(condition, label)
@@ -37,14 +34,6 @@ var/runtime_error_seen = FALSE
 	try
 		populate_material_list()
 		new /obj/map_metadata/runtime_probe
-		var/datum/timedevent/runtime_probe/T = new
-		T.callBack = new /datum/callback(null, "nothing")
-		T.callBack.object = null
-		runtime_check(T.getcallingtype() == "null", "a timer whose target is gone still gets a name")
-		T.callBack = new /datum/callback(GLOBAL_PROC, "nothing")
-		runtime_check(T.getcallingtype() == "GLOBAL_PROC", "a global timer is still named as one")
-		T.callBack = new /datum/callback(map, "nothing")
-		runtime_check(T.getcallingtype() == "[map.type]", "a timer on an object is still named by its type")
 		var/datum/reagent/water/W = new
 		W.holder = null
 		W.remove_self(1)
