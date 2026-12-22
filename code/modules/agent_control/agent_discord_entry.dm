@@ -39,7 +39,7 @@
 	var/list/held = discord_entries[id]
 	if (held && !ask && world.time - held[3] < (held[1] == "yes" ? DISCORD_ENTRY_KEEP : DISCORD_ENTRY_RETRY))
 		return held
-	var/url = webhook_enabled() ? discord_verify_endpoint(config.webhook_address, "discord_entry") : null
+	var/url = webhook_enabled() ? discord_link().endpoint_for(config.webhook_address, "discord_entry") : null
 	var/list/answer
 	if (url)
 		var/list/known = list()

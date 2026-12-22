@@ -38,7 +38,7 @@
 
 /datum/chat_translator/civ13/post(body)
 	var/service = copytext(url, -1) == "/" ? copytext(url, 1, -1) : url
-	return core_http_request(RUSTG_HTTP_METHOD_POST, "[service]/translate", body, list("Content-Type" = "application/json"), CHAT_TRANSLATE_REQUEST_TICKS)
+	return core_http_request(RUSTG_HTTP_METHOD_POST, "[service]/translate", body, list("Content-Type" = "application/json"), CHAT_TRANSLATE_REQUEST_TICKS, "translator")
 
 // The Translate chat choice is saved with the player's preferences, so it follows the account to
 // other computers.
