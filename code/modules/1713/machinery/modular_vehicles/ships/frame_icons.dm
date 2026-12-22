@@ -2,136 +2,29 @@
 	overlays.Cut()
 	if (!axis)
 		dir = 1
+	hull_shape_check()
 
 	if (!noroof && axis)
-		roof = image(icon=icon, loc=src, icon_state="[prefix]boat2", layer=11)
+		roof = image(icon=normal_icon, loc=src, icon_state="[prefix]boat2", layer=11)
 		roof.overlays.Cut()
 	else
 		roof = image(icon=icon, loc=src, icon_state="", layer=1)
 		roof.overlays.Cut()
-	var/ticon = normal_icon
-	if (!noroof && axis)
-		if (broken)
-			ticon = broken_icon
-		else
-			ticon = normal_icon
-	switch (dir)
-		if (NORTH)
-			if (w_left[1] != "")
-				if (w_left[5]<=0)
-					ticon = broken_icon
-				else
-					ticon = normal_icon
-				var/image/tmpimg3 = image(icon=ticon, icon_state="[prefix][w_left[1]]", layer=10, dir=WEST)
-				overlays += tmpimg3
-			if (w_right[1] != "")
-				if (w_right[5]<=0)
-					ticon = broken_icon
-				else
-					ticon = normal_icon
-				var/image/tmpimg4 = image(icon=ticon, icon_state="[prefix][w_right[1]]", layer=10, dir=EAST)
-				overlays += tmpimg4
-			if (w_front[1] != "")
-				if (w_front[5]<=0)
-					ticon = broken_icon
-				else
-					ticon = normal_icon
-				var/image/tmpimg1 = image(icon=ticon, icon_state="[prefix][w_front[1]]", layer=10, dir=NORTH)
-				overlays += tmpimg1
-			if (w_back[1] != "")
-				if (w_back[5]<=0)
-					ticon = broken_icon
-				else
-					ticon = normal_icon
-				var/image/tmpimg2 = image(icon=ticon, icon_state="[prefix][w_back[1]]", layer=10, dir=SOUTH)
-				overlays += tmpimg2
+	draw_ship_side(w_front, dir)
+	draw_ship_side(w_back, turn(dir, 180))
+	draw_ship_side(w_left, turn(dir, 90))
+	draw_ship_side(w_right, turn(dir, -90))
 
-		if (SOUTH)
-			if (w_left[1] != "")
-				if (w_left[5]<=0)
-					ticon = broken_icon
-				else
-					ticon = normal_icon
-				var/image/tmpimg3 = image(icon=ticon, icon_state="[prefix][w_left[1]]", layer=10, dir=EAST)
-				overlays += tmpimg3
-			if (w_right[1] != "")
-				if (w_right[5]<=0)
-					ticon = broken_icon
-				else
-					ticon = normal_icon
-				var/image/tmpimg4 = image(icon=ticon, icon_state="[prefix][w_right[1]]", layer=10, dir=WEST)
-				overlays += tmpimg4
-			if (w_front[1] != "")
-				if (w_front[5]<=0)
-					ticon = broken_icon
-				else
-					ticon = normal_icon
-				var/image/tmpimg1 = image(icon=ticon, icon_state="[prefix][w_front[1]]", layer=10, dir=SOUTH)
-				overlays += tmpimg1
-			if (w_back[1] != "")
-				if (w_back[5]<=0)
-					ticon = broken_icon
-				else
-					ticon = normal_icon
-				var/image/tmpimg2 = image(icon=ticon, icon_state="[prefix][w_back[1]]", layer=10, dir=NORTH)
-				overlays += tmpimg2
-
-		if (EAST)
-			if (w_left[1] != "")
-				if (w_left[5]<=0)
-					ticon = broken_icon
-				else
-					ticon = normal_icon
-				var/image/tmpimg3 = image(icon=ticon, icon_state="[prefix][w_left[1]]", layer=10, dir=NORTH)
-				overlays += tmpimg3
-			if (w_right[1] != "")
-				if (w_right[5]<=0)
-					ticon = broken_icon
-				else
-					ticon = normal_icon
-				var/image/tmpimg4 = image(icon=ticon, icon_state="[prefix][w_right[1]]", layer=10, dir=SOUTH)
-				overlays += tmpimg4
-			if (w_front[1] != "")
-				if (w_front[5]<=0)
-					ticon = broken_icon
-				else
-					ticon = normal_icon
-				var/image/tmpimg1 = image(icon=ticon, icon_state="[prefix][w_front[1]]", layer=10, dir=EAST)
-				overlays += tmpimg1
-			if (w_back[1] != "")
-				if (w_back[5]<=0)
-					ticon = broken_icon
-				else
-					ticon = normal_icon
-				var/image/tmpimg2 = image(icon=ticon, icon_state="[prefix][w_back[1]]", layer=10, dir=WEST)
-				overlays += tmpimg2
-
-		if (WEST)
-			if (w_left[1] != "")
-				if (w_left[5]<=0)
-					ticon = broken_icon
-				else
-					ticon = normal_icon
-				var/image/tmpimg3 = image(icon=ticon, icon_state="[prefix][w_left[1]]", layer=10, dir=SOUTH)
-				overlays += tmpimg3
-			if (w_right[1] != "")
-				if (w_right[5]<=0)
-					ticon = broken_icon
-				else
-					ticon = normal_icon
-				var/image/tmpimg4 = image(icon=ticon, icon_state="[prefix][w_right[1]]", layer=10, dir=NORTH)
-				overlays += tmpimg4
-			if (w_front[1] != "")
-				if (w_front[5]<=0)
-					ticon = broken_icon
-				else
-					ticon = normal_icon
-				var/image/tmpimg1 = image(icon=ticon, icon_state="[prefix][w_front[1]]", layer=10, dir=WEST)
-				overlays += tmpimg1
-			if (w_back[1] != "")
-				if (w_back[5]<=0)
-					ticon = broken_icon
-				else
-					ticon = normal_icon
-				var/image/tmpimg2 = image(icon=ticon, icon_state="[prefix][w_back[1]]", layer=10, dir=EAST)
-				overlays += tmpimg2
+/// Draws one side of this ship frame on the edge it stands on. A side shot through shows the hole.
+/obj/structure/vehicleparts/frame/ship/proc/draw_ship_side(list/side, edge)
+	if (side[1] == "")
+		return
+	var/through = side[5] <= 0
+	var/sheet = through ? broken_icon : normal_icon
+	var/state = "[prefix][side[1]]"
+	// The plain sides are in the frames' own sheet. A bow ramp is not.
+	if (side[1] in list("boat_port0", "boat_port1", "boat_port2"))
+		sheet = 'icons/obj/vehicles/boat_frames.dmi'
+		if (through)
+			state = "[prefix]boat_broken"
+	overlays += image(icon = sheet, icon_state = state, layer = 10, dir = edge)
