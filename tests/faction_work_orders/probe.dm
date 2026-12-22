@@ -753,6 +753,7 @@ var/list/work_fixture_failures = list()
 	first.persistence_owner_ckey = owner
 	var/list/started = work_fixture_play(watch, "start")
 	work_fixture_check(started[1] && discord_play_session(first), "a player plays their own saved character")
+	work_fixture_check(discord_players() == 1 && persistence_active_players() == 1, "the world counts them as a player")
 	if (!started[1])
 		return
 	to_chat(first, "<span class='notice'>fixture line</span>")
@@ -776,6 +777,7 @@ var/list/work_fixture_failures = list()
 	var/list/other = work_fixture_bridge("discord_play", list("discord" = "333333333333333333", "watch" = watch, "op" = "stop"))
 	work_fixture_check(!other[1] && other[2] == "watch_gone", "another account cannot reach the play")
 	work_fixture_play(watch, "stop")
+	work_fixture_check(!discord_players() && !persistence_active_players(), "and no longer once they stop")
 	work_fixture_check(!discord_play_session(first) && !length(first.HUDneed), "stopping lets go of the character and its HUD")
 
 /proc/work_fixture_plan(list/req)
