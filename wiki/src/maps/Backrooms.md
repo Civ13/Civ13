@@ -1,8 +1,14 @@
 # Backrooms
 
-A co-op escape for up to four players, set in 1990. You have 15 minutes to find your way out of a maze of yellow rooms while a creature hunts you by sound.
+A co-op escape for up to four players, set in 1990. You have 15 minutes to find your way out of a maze of yellow rooms while a creature hunts you.
 
-There are three maps, each with its own rooms: **The Pool Hall**, **The Car Park** and **The Birthday Party**. All three are in the PvE map vote and play the same way.
+There are three maps in the PvE map vote. The way out works the same on each, but each has its own rooms and its own creature.
+
+| Map | Creature | How to stay alive |
+| --- | --- | --- |
+| **The Pool Hall** | The listener | Be quiet |
+| **The Car Park** | The attendant | Stay in the dark |
+| **The Birthday Party** | The guest | Keep looking at it |
 
 ## How a round goes
 
@@ -17,14 +23,33 @@ The round is lost if the 15 minutes run out or the whole team dies. Any teammate
 
 Overalls, shoes and a flashlight. You start without a weapon.
 
-## The listener
+## The creatures
 
-The listener is very tall and has no eyes. It hunts by sound and turns towards every noise it hears.
+There is one on each map. It is never there at the start: expect it from about 30 seconds in. It strikes anyone next to it, so get out of its reach instead of fighting it.
 
-- It is never there at the start. Expect it from about 30 seconds in.
+### The listener
+
+Very tall, with a blank papered head. It hunts by sound.
+
 - Sneak when you can. It hears running from 12 tiles away and walking from 6, but it cannot hear sneaking.
 - Other sounds carry 15 tiles. It goes to where a sound came from, so do not stay where you made a noise.
-- It attacks anyone next to it, and gives up the chase once you are more than six tiles away.
+- It gives up the chase once you are more than six tiles away.
+
+### The attendant
+
+A long coat and a cap, with two lamps where a face would be. It sees anyone who stands in the light, up to nine tiles away, and nobody in the dark.
+
+- Most of the ceiling lights in The Car Park are out. Go from one dark place to the next.
+- Your flashlight lights you up, so switch it off when the attendant is near.
+- When its lamps come on, it has seen you. Get into the dark or out of its sight, and move on: it goes to where it last saw you.
+
+### The guest
+
+Somebody wrapped in red gift paper, with a party hat. It follows the nearest person, but it cannot move or strike while anyone is looking at it.
+
+- Face it to hold it still. It has to be in the light, or right beside you, for you to see it.
+- With a team, one player can watch it while the others search.
+- On your own, get well away before you turn your back.
 
 ## Lower floors
 

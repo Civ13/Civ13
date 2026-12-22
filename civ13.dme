@@ -1210,6 +1210,7 @@
 #include "code\modules\1713\liminal\backrooms_rooms.dm"
 #include "code\modules\1713\liminal\liminal_round.dm"
 #include "code\modules\1713\liminal\listener.dm"
+#include "code\modules\1713\liminal\prowlers.dm"
 #include "code\modules\1713\location_blurb.dm"
 #include "code\modules\1713\mags_fallout.dm"
 #include "code\modules\1713\mains_fixtures.dm"

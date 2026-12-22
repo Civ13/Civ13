@@ -104,6 +104,7 @@ var/global/list/persistence_world_time_stamps = persistence_world_time_stamps_ta
 	"next_step" = list(/mob/living/simple_animal/hostile/human/extraction),
 	"next_city_decision" = list(/mob/living/simple_animal/hostile/human/zombie/extraction_city),
 	"next_city_wander" = list(/mob/living/simple_animal/hostile/human/zombie/extraction_city),
+	"heading_until" = list(/mob/living/simple_animal/hostile/prowler),
 	"horde_alone_since" = list(/mob/living/simple_animal/hostile/human/zombie/horde),
 	"horde_next_think" = list(/mob/living/simple_animal/hostile/human/zombie/horde),
 	"horde_next_bite" = list(/mob/living/simple_animal/hostile/human/zombie/horde),
