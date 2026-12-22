@@ -155,7 +155,7 @@ Older footwear counts too. Fur, wool and winter boots are warm and help in snow.
 
 **Cold, wet feet.** When you are already cold, standing in water or mud chills your feet unless your footwear is waterproof, and snow freezes bare or open-toed feet.
 
-**Hills.** Running down a steep slope can trip you. Hobnails and crampons make that much less likely; snowshoes and pattens make it more likely.
+**Hills.** On the continents many mountain ranges rise from the plains in cliffs, with gentler slopes between them. You can scramble up a cliff, but it is slow and tiring, so take the gentle way if you carry a load. Running down a steep slope can trip you. Hobnails and crampons make that much less likely; snowshoes and pattens make it more likely.
 
 ## Clearing snow
 

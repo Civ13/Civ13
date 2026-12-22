@@ -163,6 +163,12 @@
 // Latches her to the port she lies against. Returns null or why not.
 /// Hard docks the spacecraft to the port at her hatch. Returns a refusal text, or null when latched.
 /obj/structure/chart_helm/orbit/proc/hard_dock(mob/user)
+	autodock_manual() // space_traffic/spacecraft_autodock.dm
+	return hard_dock_latch(user)
+
+// The latch itself, for the pilot and her docking autopilot alike.
+/// Latches the spacecraft to the port at her hatch. Returns a refusal text, or null when latched.
+/obj/structure/chart_helm/orbit/proc/hard_dock_latch(mob/user)
 	var/obj/structure/docking_port/P = dock_candidate()
 	. = hard_dock_refusal(P)
 	if (.)
@@ -177,6 +183,11 @@
 // Lets go every port she is latched to. Returns null or why not.
 /// Undocks the spacecraft from the ports she is latched to. Returns a refusal text, or null when free.
 /obj/structure/chart_helm/orbit/proc/undock(mob/user)
+	autodock_manual() // space_traffic/spacecraft_autodock.dm
+	return undock_latch(user)
+
+/// Lets go every port the spacecraft is latched to, for the pilot and the autopilot. Returns a refusal text, or null when free.
+/obj/structure/chart_helm/orbit/proc/undock_latch(mob/user)
 	var/list/ports = docked_ports()
 	if (!length(ports))
 		return "she is not hard docked"

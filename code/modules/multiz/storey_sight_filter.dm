@@ -20,7 +20,8 @@
 //   where no storey covers it;
 // - the room's faint pictures of a loft and of its people (loft ghosts and
 //   figures), from any storey but the ground.
-// Stairs belong to both their ends.
+// Stairs belong to both their ends, and what hangs in the open over a hall
+// (seen_from_below()) shows from every storey under it.
 //
 // Humans have this done in loft_under_sight_update (loft_storeys.dm). Ghosts
 // see every level up to 60, so every storey at once: they watch one storey,
@@ -62,6 +63,13 @@
 			if (top != view_storey && (S.storey == top || S.from_storey == top || S.storey_fitting == top))
 				continue
 		var/level = storey_from_hide_level(A.invisibility)
+		// Hung in the open: in sight from every storey below, and like the rest of its storey from above.
+		if (!level && isobj(A))
+			var/obj/O = A
+			if (O.storey_fitting > 0 && O.seen_from_below())
+				if (!earth_bound && O.storey_fitting > view_storey)
+					continue
+				level = O.storey_fitting
 		if (level)
 			if (level != view_storey && level != top)
 				.[A] = TRUE
@@ -93,6 +101,14 @@
 		return blanks
 	if (!blanks)
 		blanks = list()
+	// The light a hidden lamp throws hangs in its vis_contents, which a blank does not hide.
+	var/list/lights = list()
+	for (var/obj/structure/S in hidden)
+		var/list/beam = S.view_beam()
+		if (beam)
+			lights += beam[1]
+	for (var/obj/light in lights)
+		hidden[light] = TRUE
 	// Things, and the tiles under a dived submarine (naval/hull_sea_storeys.dm).
 	for (var/atom/A in blanks)
 		if (QDELETED(A) || !hidden[A])

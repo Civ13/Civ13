@@ -1,4 +1,4 @@
-// Naval broadsides on SStimer, headless (run.py).
+// Naval broadsides on timers, headless (run.py).
 /world
 	maxx = 40
 	maxy = 40
@@ -33,7 +33,7 @@ var/nb_failures = 0
 	return TRUE
 
 /proc/nb_run()
-	Master.start_timer_loop()
+	start_timers()
 	try
 		nb_cases()
 	catch (var/exception/e)

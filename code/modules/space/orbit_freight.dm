@@ -331,6 +331,10 @@ var/global/list/orbit_freighters = list()
 		if (C)
 			C.name = incoming ? "freight crate" : "returned freight crate"
 			C.desc = "A crate of cargo flown in by an uncrewed freighter for [party_train_party_name(P["party"])]."
+			// A station with a free docking port sees the freighter fly in and unload (space_traffic/space_freighter.dm).
+			if (incoming && space_freight_arrives(C, P["party"], P["id"]))
+				log_game("Cargo freighter: [P["id"]] is flying in with [length(P["cargo"])] item\s for [P["party"]].")
+				continue
 			C.visible_message(SPAN_NOTICE(incoming ? "A freight crate drops down on its parachute." : "The freighter's crate comes back: the flight was turned away."))
 		log_game("Cargo freighter: [P["id"]] [incoming ? "delivered" : "came back with"] [length(P["cargo"])] item\s for [P["party"]] at [T.x],[T.y],[T.z].")
 

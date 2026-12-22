@@ -1,4 +1,4 @@
-# Autofire on SStimer
+# Autofire on timers
 
 `python3 tests/autofire_timer/run.py --byond-bin <BYOND bin>` compiles the
 production game with normal startup disabled, starts the MC timer loop the way
@@ -10,6 +10,6 @@ fake client. It checks that:
 - releasing the button, leaving full auto and dying each end the hold;
 - a release and re-press while a click sleeps keeps a single fire chain.
 
-`--negative-control no-timer-loop` skips `Master.start_timer_loop()` and must
+`--negative-control no-timer-loop` skips `start_timers()` and must
 fail. That was master before this runner: the MC never started, so no timer
 callback ever ran. The run takes about 30 seconds after compilation.

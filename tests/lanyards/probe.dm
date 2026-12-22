@@ -83,8 +83,7 @@ var/tether_probe_runtime_error = FALSE
 	var/finish = world.time + 10
 	while (world.time < finish)
 		sleep(world.tick_lag)
-		SStimer.state = SS_RUNNING
-		SStimer.fire()
+		timer_subsystem().fire()
 
 /proc/tether_probe_wrist()
 	var/turf/T = locate(4, 4, 1)

@@ -134,9 +134,9 @@ var/naval_runtime_error = FALSE
 	H.buckled = P
 	var/list/pages = P.mfd_pages(H)
 	R = P.mfd_reading("DOCK", H, null)
-	naval_check(pages && pages.len == 1 && pages[1] == "DOCK" && R["kind"] == "pod" && R["clamped"] == 1 && R["can_open"] == 1 && islist(R["lamps"]), "clamped on, the pod's DOCK page reads the docking view's own numbers")
+	naval_check(pages && pages.len == 2 && pages[1] == "DOCK" && pages[2] == "TRAFFIC" && R["kind"] == "pod" && R["clamped"] == 1 && R["can_open"] == 1 && islist(R["lamps"]), "clamped on, the pod's DOCK page reads the docking view's own numbers")
 	naval_check(mfd_context_source(H) == P, "clamped on, the context display follows the pod")
-	naval_check(istext(P.mfd_order("DOCK", "brake", null, H, null)) && istext(P.mfd_order("HELM", "open", null, H, null)), "the DOCK page only opens the docking view; flying stays there")
+	naval_check(istext(P.mfd_order("DOCK", "brake", null, H, null)) && istext(P.mfd_order("HELM", "open", null, H, null)), "the pod's DOCK page only opens the docking view; flying stays there")
 	P.buckled_mob = null
 	H.buckled = null
 
@@ -224,6 +224,8 @@ var/naval_runtime_error = FALSE
 	naval_check(R["speed"] == 2 && T["closing"] == 2 && probe_lamp(R, "REST") == 0 && !length(R["dead"]), "under way she reads her pace, all of it closing")
 	naval_check(length(W.helm_order(crew, "push", "e")), "and takes no second order until she stops")
 	naval_check(helm.thrust_one() && helm.thrust_left == 0 && helm.propellant == 59, "the tile costs a unit")
+	// She glides over the tile for as long as it took her.
+	helm.thrust_tile_at = world.time - helm.tile_took - 2
 	R = helm.docking_reading(crew)
 	T = R["target"]
 	naval_check(T["dx"] == 10 && R["speed"] == 0, "and leaves 10 m to run")

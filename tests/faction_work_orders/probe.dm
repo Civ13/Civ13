@@ -198,13 +198,13 @@ var/list/work_fixture_failures = list()
 	config.webhook_can_fire = TRUE
 	B.after_load()
 	var/list/arrival_timers = work_fixture_letter_timers(B)
-	var/datum/timedevent/arrival_timer = arrival_timers.len ? arrival_timers[1] : null
+	var/datum/timer/arrival_timer = arrival_timers.len ? arrival_timers[1] : null
 	work_fixture_check(!webhook_dispatcher.queue.len && !(in_flight in B.letters_for(first.persistence_owner_ckey)), "reload neither repeats old notices nor releases the letter early")
 	work_fixture_check(arrival_timers.len == 1 && arrival_timer?.wait == original_due - B.letters_clock(), "restore schedules exactly one callback at the original arrival time")
 	work_fixture_mail_clock = original_due
 	if (arrival_timer)
-		arrival_timer.callBack.Invoke()
-		qdel(arrival_timer)
+		deltimer(arrival_timer.id)
+		arrival_timer.callback.Invoke()
 	work_fixture_check(webhook_dispatcher.queue.len == 1 && findtext(webhook_dispatcher.queue[1], "method=player_notice") && findtext(url_decode(webhook_dispatcher.queue[1]), "Bo Tanner"), "the restored letter queues exactly one notice for its reader")
 	B.after_load()
 	arrival_timers = work_fixture_letter_timers(B)
@@ -227,8 +227,8 @@ var/list/work_fixture_failures = list()
 
 /proc/work_fixture_letter_timers(obj/structure/noticeboard/B)
 	var/list/found = list()
-	for (var/datum/timedevent/T in B.active_timers)
-		if (T.callBack?.delegate == TYPE_PROC_REF(/obj/structure/noticeboard, letters_arrived))
+	for (var/datum/timer/T in B._timers)
+		if (T.callback.delegate == TYPE_PROC_REF(/obj/structure/noticeboard, letters_arrived))
 			found += T
 	return found
 

@@ -53,8 +53,8 @@ script or an admin is not in the grid: `climate_zone_weather_offset()` takes off
 rain's intensity (1 to 3 C), a monsoon's 3 C or a blizzard's 10 C.
 `climate_weather_offset()` does the same where the table answers alone. Hills from a map's terrain height file are colder at 6.5 C per km, with
 a hill level standing for 50 metres (`terrain_temperature_drop()`, about 10 C
-at the top level); authored geographic elevation still needs the map's lapse
-rate ([elevation.md](elevation.md)). Roofs, rooms, cellars and fires then work
+at the top level); authored geographic elevation needs the map's lapse
+rate, and does not count on a map that has hills ([elevation.md](elevation.md)). Roofs, rooms, cellars and fires then work
 as before (`cool_cellars.dm`, `building_insulation.dm`).
 
 ## Tests

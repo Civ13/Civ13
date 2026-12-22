@@ -64,9 +64,6 @@ var/global/wall_clock_watch_started = FALSE
 	// The periodic save counts world activity; a frozen world changed nothing.
 	if (nextsave)
 		nextsave += gap
-	if (Master)
-		Master.init_timeofday += gap
-		Master.tickdrift = 0
 	if (processes)
 		if (processes.time_track)
 			processes.time_track.first_run = TRUE

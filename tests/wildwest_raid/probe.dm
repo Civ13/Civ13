@@ -1,4 +1,4 @@
-// Wild West mounted raids on SStimer, headless (run.py).
+// Wild West mounted raids on timers, headless (run.py).
 /world
 	maxx = 30
 	maxy = 30
@@ -53,7 +53,7 @@ var/ww_failures = 0
 
 /proc/ww_run()
 	if (!fexists("skip_start.txt"))
-		Master.start_timer_loop()
+		start_timers()
 	try
 		ww_cases()
 	catch (var/exception/e)

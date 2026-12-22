@@ -1,10 +1,6 @@
 // Fixture probe for code/_helpers/wall_clock.dm and the midnight rollover in
 // code/_helpers/time.dm. Stubs stand in for the globals the shift touches.
 var/nextsave = 0
-/datum/controller/master
-	var/init_timeofday = 0
-	var/tickdrift = 0
-var/datum/controller/master/Master = new
 /process/time_track
 	var/first_run = FALSE
 /process/ticker
@@ -59,16 +55,12 @@ var/wall_clock_probe_failures = 0
 	wall_clock_expect("no rollover within a day", update_midnight_rollover(2000, R), 1)
 
 	nextsave = R + 216000
-	Master.init_timeofday = 5000
-	Master.tickdrift = 999
 	wall_clock_sample(800000, R, 100)
 	wall_clock_expect("lag below threshold ignored", wall_clock_sample(800300, R, 100) < WALL_CLOCK_JUMP_THRESHOLD && !wall_clock_jumps, TRUE)
 	var/gap = wall_clock_sample(new_tod, new_real, 110)
 	wall_clock_expect("freeze gap", gap, frozen - 300 - 10)
 	wall_clock_expect("freeze counted", wall_clock_jumps, 1)
 	wall_clock_expect("autosave shifted", nextsave, R + 216000 + gap)
-	wall_clock_expect("MC baseline shifted", Master.init_timeofday, 5000 + gap)
-	wall_clock_expect("MC drift reset", Master.tickdrift, 0)
 	wall_clock_expect("dilation sample skipped", processes.time_track.first_run, TRUE)
 	wall_clock_expect("freeze logged", length(wall_clock_probe_log), 1)
 	world.log << (wall_clock_probe_failures ? "RESULT: FAIL" : "RESULT: PASS")

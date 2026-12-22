@@ -83,7 +83,7 @@ var/tower_probe_power = TRUE
 	aircraft_check(entry && entry[11] == "RWY 09" && findtext(entry[7], "Bound for RWY 09.") && findtext(entry[12], "EN ROUTE"), "a transponder tells the tower the runway she is bound for")
 	kestrel.flight_plan["to"] = "elsewhere"
 	kestrel.flight_plan["place"] = "Saltmarsh"
-	aircraft_check(T.tower_plan(kestrel) == "RWY 09, Saltmarsh", "a plan that ends in another land names it")
+	aircraft_check(kestrel.traffic_plan() == "RWY 09, Saltmarsh", "a plan that ends in another land names it")
 	kestrel.flight_plan = null
 
 	var/page = T.tower_page(null, T.tower_terrain_text())

@@ -93,7 +93,7 @@ Keep operational restrictions distinct from missing evidence. Follow
 | [`civ13-component-recipes`](.agents/skills/civ13-component-recipes/SKILL.md) | Adding or reworking any crafting recipe: parts, benches, Atlas |
 | [`civ13-tests-and-probes`](.agents/skills/civ13-tests-and-probes/SKILL.md) | Writing or running offline tests, native probes or fixtures |
 | [`civ13-fixture-compile`](.agents/skills/civ13-fixture-compile/SKILL.md) | A native test fixture or probe build fails or warns |
-| [`civ13-shared-core`](.agents/skills/civ13-shared-core/SKILL.md) | Anything under `core/`, a missing `core_base.dme`, or a fix to datums, signals, saved references, repositories or storey helpers |
+| [`civ13-shared-core`](.agents/skills/civ13-shared-core/SKILL.md) | Anything under `core/`, a missing `core_timers.dme`, or a fix to datums, signals, timers, saved references, repositories or storey helpers |
 | [`civ13-global-init-limit`](.agents/skills/civ13-global-init-limit/SKILL.md) | Adding global or static variables, or "Procedure is too large" |
 | [`civ13-real-life-parity`](.agents/skills/civ13-real-life-parity/SKILL.md) | Any access rule, owner check, trap, lock or technology that persistent worlds can reach: real-life causes, never name or faction lists |
 | [`civ13-art-and-ui`](.agents/skills/civ13-art-and-ui/SKILL.md) | Any sprite, icon, animation, visual or UI layout change |

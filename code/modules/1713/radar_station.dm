@@ -19,13 +19,19 @@
 // name, type, height and speed, and only then can the scope tell whose it is.
 // Any other contact reads as an unidentified aircraft: where it is and which
 // way it flies.
+//
+// In open space (the orbit region, and round maps whose vacuum surrounds a
+// station) the same station shows spacecraft, pods, freighters and the
+// station shuttle instead: see space_traffic/traffic_contacts.dm. It sees
+// scope_range() tiles there, and gives range and closing speed where it gives
+// height and speed for an aircraft.
 
 #define RADAR_POWER 40
 #define RADAR_ALARM_SWEEPS 2 // how many sweeps the lamp stays lit after a new contact
 
 /obj/structure/radar_station
 	name = "radar station"
-	desc = "A lattice mast carrying a turning dipole array, with an operator's cabinet and scope at its foot. Wire it to a powered cable and switch it on to see aircraft in the air for sixty tiles around."
+	desc = "A lattice mast carrying a turning dipole array, with an operator's cabinet and scope at its foot. Wire it to a powered cable and switch it on to see aircraft in the air for sixty tiles around, or every craft in open space around a station."
 	icon = 'icons/obj/structures/radar_station.dmi'
 	icon_state = "radar_off"
 	anchored = TRUE
@@ -69,7 +75,18 @@
 		on = FALSE
 		switch_on(null, TRUE)
 
-// The aircraft in the air within range of the mast, by distance.
+/// Returns how many tiles the array sees each way.
+/obj/structure/radar_station/proc/scope_range()
+	if (orbit_world())
+		return SPACE_RADAR_RANGE
+	return open_space_eva() ? SPACE_RADAR_RANGE_ROUND : RADAR_RANGE
+
+/// Returns what the array looks for, in the plural: "aircraft", or "craft" in open space.
+/obj/structure/radar_station/proc/scope_quarry()
+	return open_space_eva() ? "craft" : "aircraft"
+
+// The aircraft in the air within range of the mast, by distance. In open
+// space, the craft flying there.
 /// Returns the list of aircraft in radar range, mapped to their distance.
 /obj/structure/radar_station/proc/radar_contacts()
 	. = list()
@@ -86,6 +103,8 @@
 		if (!ground || get_dist(ground, here) > RADAR_RANGE)
 			continue
 		.[A] = get_dist(ground, here)
+	if (open_space_eva())
+		. += space_traffic_near(here.x, here.y, here.z, scope_range())
 	sortTim(., /proc/cmp_numeric_asc, TRUE)
 
 // The tile on the radar's level under an aircraft, or null when it flies
@@ -101,25 +120,33 @@
 			return null
 	return null
 
-/// Returns the scope text line describing aircraft A at the given distance for party.
-/obj/structure/radar_station/proc/radar_contact_line(obj/structure/vehicleparts/axis/aircraft/A, distance, party)
+/// Returns the scope text line describing contact A at the given distance for party.
+/obj/structure/radar_station/proc/radar_contact_line(obj/structure/A, distance, party)
+	var/closing = open_space_eva() ? space_track_closing(scope_tracks ? scope_tracks[A] : null, RADAR_SWEEP / 10) : null
+	return radar_readout(radar_contact_name(A, party), distance, radar_bearing(A), A.traffic_heading(), A.traffic_high(), A.transponder_reply(), closing)
+
+/// Returns the compass bearing of contact A from the mast.
+/obj/structure/radar_station/proc/radar_bearing(obj/structure/A)
 	var/turf/here = get_turf(src)
-	var/turf/T = get_turf(A)
-	var/turf/ground = locate(T.x, T.y, here.z)
-	return radar_readout(radar_contact_name(A, party), distance, submarine_bearing(here, ground), A.dir, A.flight_state == AIRCRAFT_CRUISE, A.transponder_reply())
+	var/list/at = A.traffic_at()
+	return (here && at) ? submarine_bearing(here, locate(round(at[1]), round(at[2]), here.z)) : "somewhere"
 
 // A contact names itself only through its transponder.
-/// Returns the name the radar gives aircraft A for a reader of party.
-/obj/structure/radar_station/proc/radar_contact_name(obj/structure/vehicleparts/axis/aircraft/A, party)
-	return A.transponder() ? sea_contact_name(A, party) : "unidentified aircraft"
+/// Returns the name the radar gives contact A for a reader of party.
+/obj/structure/radar_station/proc/radar_contact_name(obj/structure/A, party)
+	return A.transponder() ? A.traffic_name(party) : "unidentified [open_space_eva() ? "craft" : "aircraft"]"
 
 // reply is the transponder's list(type, height, speed), or null without one:
-// then neither height nor speed is known.
+// then neither height nor speed is known. closing is given in open space only,
+// where the radar measures it itself: range and closing speed are all it says.
 /// Returns one scope line for a contact from what the radar saw of it.
-/obj/structure/radar_station/proc/radar_readout(name, distance, bearing, heading, high, list/reply)
+/obj/structure/radar_station/proc/radar_readout(name, distance, bearing, heading, high, list/reply, closing = null)
 	var/line = "[capitalize(name)]"
-	if (reply)
+	// A pod or a freighter may be called what she is.
+	if (reply && !(isnum(closing) && findtext(name, reply[1])))
 		line += ", [reply[1]]"
+	if (isnum(closing))
+		return "[line]: [distance] m [bearing], [space_closing_text(closing)]."
 	line += ": [distance] tiles [bearing], heading [dir2text(heading)]"
 	if (reply)
 		line += ", [high ? "high" : "low"] at height [reply[2]], [reply[3]] tiles/s"
@@ -134,9 +161,9 @@
 /obj/structure/radar_station/proc/scope_text(mob/living/human/H)
 	var/list/contacts = radar_contacts()
 	if (!contacts.len)
-		return "The scope is clear: no aircraft within [RADAR_RANGE] tiles."
-	var/list/lines = list("Aircraft within [RADAR_RANGE] tiles:")
-	for (var/obj/structure/vehicleparts/axis/aircraft/A in contacts)
+		return "The scope is clear: no [scope_quarry()] within [scope_range()] tiles."
+	var/list/lines = list("[capitalize(scope_quarry())] within [scope_range()] tiles:")
+	for (var/obj/structure/A in contacts)
 		lines += radar_contact_line(A, contacts[A], radar_party(H))
 	return jointext(lines, "<br>")
 
@@ -213,7 +240,7 @@
 		known_contacts += A
 	if (fresh.len)
 		alarm = RADAR_ALARM_SWEEPS
-		for (var/obj/structure/vehicleparts/axis/aircraft/A in fresh)
+		for (var/obj/structure/A in fresh)
 			radar_announce(A, contacts[A])
 	else if (alarm > 0)
 		alarm--
@@ -222,16 +249,14 @@
 	scope_push(contacts)
 	addtimer(CALLBACK(src, PROC_REF(radar_sweep)), RADAR_SWEEP)
 
-/// Announces aircraft A at the given distance to players near the radar.
-/obj/structure/radar_station/proc/radar_announce(obj/structure/vehicleparts/axis/aircraft/A, distance)
+/// Announces contact A at the given distance to players near the radar.
+/obj/structure/radar_station/proc/radar_announce(obj/structure/A, distance)
 	var/turf/here = get_turf(src)
-	var/turf/T = get_turf(A)
-	if (!here || !T)
+	if (!here || !A.traffic_at())
 		return
-	var/turf/ground = locate(T.x, T.y, here.z)
 	playsound(here, 'sound/machines/ping.ogg', 40, TRUE)
 	for (var/mob/living/human/H in view(7, here))
-		to_chat(H, SPAN_WARNING("\The [src] buzzes: new aircraft, [radar_contact_name(A, radar_party(H))], [distance] tiles [submarine_bearing(here, ground)]."))
+		to_chat(H, SPAN_WARNING("\The [src] buzzes: new [open_space_eva() ? "contact" : "aircraft"], [radar_contact_name(A, radar_party(H))], [distance] tiles [radar_bearing(A)]."))
 
 /obj/structure/radar_station/attack_hand(mob/living/human/H)
 	if (!istype(H))
