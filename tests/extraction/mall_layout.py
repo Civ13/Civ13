@@ -23,6 +23,10 @@ FOOT_EXITS = ((78, 151, 'Rail embankment'), (171, 112, 'Service footgate'))
 DRAIN_EXIT = (6, 98)
 # Ways out that want money, a gift or a partner (exits.dm).
 CONDITIONAL_EXITS = {'hired_driver{price = 120; currency = "USD"}': (112, 8), 'gate_guard': (110, 151), 'truce': (172, 132)}
+# Where a contractor leader and their guards may be found (bosses.dm).
+BOSSES = ((1, 144, 113, 'Dispatcher Hale'), (4, 150, 51, 'Foreman Rusk'), (5, 160, 102, 'Captain Voss'))
+# Roads on foot to the other raid maps (travel.dm).
+MAP_ROADS = {'MODERN_CITY_EXTRACTION': (4, 155), 'INDUSTRIAL_DISTRICT': (182, 8)}
 DROP_BOX = (98, 22)
 
 # Outside, on the parking level.

@@ -3,7 +3,7 @@
   "body": "moon",
   "colonies": {
     "moon": {"name": "The Moon", "map": "maps/space/moon.dmm", "existing": true},
-    "moon2": {"name": "Mare Serenitatis", "map": "maps/space/moon2.dmm", "seed": "moon2-1", "width": 200, "height": 200, "sea": "south"}
+    "moon2": {"name": "Mare Serenitatis", "map": "maps/space/moon2.dmm", "seed": "moon2-1", "width": 320, "height": 320}
   },
   "links": [
     {"from": "moon", "side": "east", "to": "moon2"}

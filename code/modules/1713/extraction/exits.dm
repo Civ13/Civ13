@@ -176,6 +176,9 @@
 	if (!other) return
 	LAZYINITLIST(may_follow)
 	may_follow[other.extraction_session.owner] = other.extraction_session.profile["raid_sequence"]
+	var/obj/map_metadata/extraction_survival/M = map
+	M.change_scav_standing(H.extraction_session, 3)
+	M.change_scav_standing(other.extraction_session, 3)
 	to_chat(other, "[H] is out. You can leave here too, alone if you have to.")
 
 /// Lists the ways out of this raid for the raider, with where they are and what they ask for.

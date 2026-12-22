@@ -56,7 +56,7 @@
 	if (!record_insurance_recovery(candidate, loot) || !record_insurance_recovery(candidate, vehicle["cargo"])) return FALSE
 	if (!service.store.recovery_ownership_clear(owner, candidate)) return FALSE
 	candidate["state"] = "home"
-	extraction_tasks_advance(candidate, "extract", map?.ID)
+	extraction_left_alive(candidate, map?.ID)
 	candidate["vehicle_returned"] = list("id" = vehicle["id"], "sequence" = sequence)
 	return commit(candidate)
 
@@ -162,6 +162,7 @@
 		track_loot(I)
 	H.forceMove(arrival)
 	H.status_flags &= ~GODMODE
+	room_raid_benefits(H)
 	S.transitioning = FALSE
 	to_chat(H, "Car and cargo deployed. Park near a vehicle extraction point, stop the engine and leave the seats before extracting. Failed raids forfeit this car.")
 	return TRUE
@@ -314,6 +315,7 @@
 		H.forceMove(get_turf(H.extraction_session.house))
 		H.status_flags |= GODMODE
 		H.extraction_session.transitioning = FALSE
+		end_raid(H.extraction_session, TRUE, "You drove out")
 	last_vehicle_return_error = null
 	return TRUE
 

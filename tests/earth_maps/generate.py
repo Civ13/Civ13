@@ -75,9 +75,88 @@ def build(name, width=None, height=None):
         for spot, obj in list(objects.items()):
             if cap[spot] and obj != builder.O_LANDMARK:
                 del objects[spot]
+    if spec.get('cap_inland'):
+        # An ice cap that starts so far in from the sea: bare snow, its streams frozen.
+        import numpy as np
+        salt = np.isin(turf, (builder.T_SEA, builder.T_SHALLOW, builder.T_ICE))
+        cap = (builder.distance(salt, spec['cap_inland']) >= spec['cap_inland']) & (area == builder.AREAS['tundra'])
+        turf[cap & (turf == builder.T_WINTER_GRASS)] = builder.T_WINTER
+        for path in (builder.T_RIVER, builder.T_DEEP):
+            turf[cap & (turf == path)] = T_FRESH_ICE
+    if spec.get('shelves'):
+        stats['shelf_ice'] = ice_shelves(spec, turf, area)
+    if spec.get('oases'):
+        stats['bare_ground'] = oases(spec, turf, objects)
+    if spec.get('glaciers'):
+        stats['glacier_ice'] = glaciers(spec, turf, objects)
     if spec.get('blue_ice'):
         stats['blue_ice'] = blue_ice(spec, turf, objects)
     return turf, area, objects, stats, elev
+
+
+def ice_shelves(spec, turf, area):
+    """Floating ice over the head of a bay: sea turned to sea ice inside each
+    outline, its seaward front ragged. Returns the tiles frozen."""
+    import numpy as np
+    h, w = turf.shape
+    fr = builder.Frame(spec, w, h)
+    p = builder.Painter(w, h)
+    for poly in spec['shelves']:
+        p.polygon(fr.pts(poly))
+    rng = np.random.default_rng(spec['seed'] * 37)
+    shape = builder.blur(p.field(), 7) 
+    shape += 0.8 * builder.fbm(rng, w, h, 34, 3) * (shape > 0.05)
+    sea = (turf == builder.T_SEA) | (turf == builder.T_SHALLOW)
+    mask = (shape > 0.5) & sea
+    turf[mask] = builder.T_ICE
+    area[mask] = builder.AREAS['tundra']
+    return int(mask.sum())
+
+
+def oases(spec, turf, objects):
+    """Ground the wind keeps bare of snow: gravel with patches of snow left on
+    it, ragged at the edges. Returns the bare tiles."""
+    import numpy as np
+    h, w = turf.shape
+    fr = builder.Frame(spec, w, h)
+    rng = np.random.default_rng(spec['seed'] * 41)
+    p = builder.Painter(w, h)
+    for lon, lat, rx, ry in spec['oases']:
+        x, y = lands._polar((lon, lat)) if spec.get('polar') else (lon, lat)
+        cx, cy = fr.xy(-x, y)
+        p.ellipse(cx, cy, rx, ry)
+    drawn = builder.blur(p.field(), 5)
+    shape = drawn * 1.3 + 0.9 * builder.fbm(rng, w, h, 15, 3) * (drawn > 0.08)
+    snow = np.isin(turf, (builder.T_WINTER, builder.T_WINTER_GRASS))
+    mask = (shape > 0.5) & snow
+    turf[mask] = builder.T_DIRT
+    return int(mask.sum())
+
+
+def glaciers(spec, turf, objects):
+    """Rivers of ice from the cap down to the coast: a level road of ice
+    through the high ground. Returns the tiles of ice."""
+    import numpy as np
+    h, w = turf.shape
+    fr = builder.Frame(spec, w, h)
+    rng = np.random.default_rng(spec['seed'] * 43)
+    p = builder.Painter(w, h)
+    for points, w0, w1 in spec['glaciers']:
+        if spec.get('polar'):
+            points = [lands._polar(point) for point in points]
+        line = builder.meander(rng, fr.pts([(-x, y) for x, y in points]), amplitude=6.0, wavelength=52.0)
+        # It gathers from nothing on the cap, then narrows between the ranges.
+        middle = len(line) // 2
+        p.stroke(line[:middle + 1], 1.5, w0)
+        p.stroke(line[middle:], w0, w1)
+    shape = builder.blur(p.field(), 1) + 0.5 * builder.fbm(rng, w, h, 9, 3)
+    ground = np.isin(turf, (builder.T_WINTER, builder.T_WINTER_GRASS, builder.T_ROCK_ICY, builder.T_ROCKWALL, builder.T_DIRT))
+    mask = (shape > 0.5) & ground
+    turf[mask] = T_FRESH_ICE
+    for spot in list(objects):
+        if mask[spot] and objects[spot] != builder.O_LANDMARK:
+            del objects[spot]
+    return int(mask.sum())
 
 
 T_BLUE_ICE = '/turf/floor/blue_ice'

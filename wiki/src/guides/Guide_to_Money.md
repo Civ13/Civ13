@@ -29,6 +29,10 @@ A debased coin looks the same as a full one, but it's only worth the metal in it
 
 Coins only stack with coins of the same metal, the same faction and the same fineness. Unmarked coins stay separate from marked ones. Splitting a pile keeps its mark.
 
+### Flipping a coin
+
+Use a coin in your hand to flip it. It lands on heads or tails with an even chance, and everyone nearby sees the result. If you let go of it while it is in the air, it drops before it can be read.
+
 ## Melting coins
 
 A coin smelter melts coins back by their metal: 10 full coins make one sheet. A debased coin gives back its share of the precious metal, and its copper.

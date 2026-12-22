@@ -134,6 +134,8 @@ A faction can make one notice board its **work board**. The leader or a treasure
 - **Notices** holds everything else that is pinned. Officers can mark a notice **Members only**. Outsiders see a sealed notice that they can't read or take down.
 - **Work orders** are jobs paid from the strongbox. A treasurer posts an order for logs, sawmill planks, unworked flint or a research good, with a number of units and a coin price per unit. The coins are set aside when the order goes up. Anyone at the board can read the orders, but only members can deliver: hold the goods and press **Deliver held goods** to be paid at once. Officers collect what was delivered from the board.
 
+Companies can post [jobs that anyone can do](Guide_to_Companies.md#company-jobs) on the same board. A treasurer can take one down, and the company then collects its coins from the board.
+
 Officers here are members with the treasury, land register or hall and fixtures power, and the leader. Only they can pin a notice under Start Here, seal one for members, or take down a Start Here note.
 
 Posts and orders put up since your last look are marked **New**. The board remembers each player house's visit separately.

@@ -14,6 +14,7 @@
 	cover_overlay = image("icon" = icon, "icon_state" = icon_riding, "layer" = RIDER_LAYER + 0.01)
 	overlays.Cut()
 /mob/living/simple_animal/update_icons()
+	gait_stop()
 	..()
 	overlays.Cut()
 	if (stat == DEAD)
@@ -62,6 +63,7 @@
 	H.riding = TRUE
 	H.riding_mob = src
 	H.layer = RIDER_LAYER
+	H.limb_seat()
 	src.pixel_x = src.ride_pixel_x
 	src.pixel_y = src.ride_pixel_y
 	update_icons()

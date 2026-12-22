@@ -118,6 +118,7 @@
 				if (stat == DEAD) // a corpse keeps its sprite
 					return
 				calf = FALSE
+				gait_stop()
 				icon_state = "bisonbull"
 				icon_living = "bisonbull"
 				icon_dead = "bisonbull_dead"
@@ -140,6 +141,7 @@
 				if (stat == DEAD) // a corpse keeps its sprite
 					return
 				calf = FALSE
+				gait_stop()
 				icon_state = "bison_cow"
 				icon_living = "bison_cow"
 				icon_dead = "bison_cow_dead"

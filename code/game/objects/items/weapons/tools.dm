@@ -318,6 +318,7 @@
 /obj/item/weapon/horn/attack_self(mob/user as mob)
 	if (!cooldown)
 		playsound(loc, 'sound/effects/blowing_horn.ogg', 100, FALSE, 25)
+		limb_music_tune(src, user, 25, 5)
 		user.visible_message(SPAN_WARNING("[user] sounds the [name]!"))
 		cooldown = TRUE
 		spawn(6 SECONDS)
@@ -346,6 +347,7 @@
 /obj/item/weapon/whistle/attack_self(mob/user as mob)
 	if (!cooldown)
 		playsound(loc, whistle_sound, 100, FALSE, 5)
+		limb_music_tune(src, user, 12, 4)
 		user.visible_message(SPAN_WARNING("[user] sounds the [name]!"))
 		cooldown = TRUE
 		spawn(6 SECONDS)

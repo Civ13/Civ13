@@ -59,6 +59,7 @@
 /mob/living/simple_animal/proc/npc_smooth_pulse(dx, dy, spacing)
 	// One tick longer than the pulse spacing, so the drawn body never catches
 	// up and waits between pulses.
+	gait_moved(dx, dy, max(world.tick_lag, spacing))
 	npc_smooth_slide(dx, dy, max(world.tick_lag, spacing) + world.tick_lag)
 
 /// Draws a whole-tile step of dx, dy pixels, paced by the time since the last one.
@@ -69,6 +70,7 @@
 	if (isnum(npc_tile_step_at) && world.time - npc_tile_step_at <= NPC_TILE_STEP_REST)
 		interval = world.time - npc_tile_step_at
 	npc_tile_step_at = world.time
+	gait_moved(dx, dy, max(world.tick_lag, interval))
 	npc_smooth_slide(dx, dy, clamp(interval, world.tick_lag, NPC_TILE_STEP_REST) + NPC_SMOOTH_BUFFER * world.tick_lag)
 
 /// After a plain Move from from: draws it as a slide when it was one whole-tile step.

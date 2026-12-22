@@ -182,6 +182,9 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 				list("label" = "Binding cord", "type" = /obj/item/stack/material/rope, "amount" = 10, "price" = 20, "level" = 1),
 				list("label" = "Steel sheets", "type" = /obj/item/stack/material/steel, "amount" = 10, "price" = 30, "level" = 2),
 				list("label" = "Kevlar fabric", "type" = /obj/item/stack/material/kevlar, "amount" = 10, "price" = 100, "level" = 3),
+				list("label" = "Flashlight", "type" = /obj/item/flashlight, "price" = 10, "level" = 1),
+				list("label" = "Rice", "type" = /obj/item/weapon/reagent_containers/food/snacks/rice, "price" = 2, "level" = 1),
+				list("label" = "Dried meat", "type" = /obj/item/weapon/reagent_containers/food/snacks/driedmeat, "price" = 4, "level" = 1),
 				list("label" = "Can of water", "type" = /obj/item/weapon/reagent_containers/food/drinks/can/water, "price" = 4, "level" = 1),
 				list("label" = "Large bottle of water", "type" = /obj/item/weapon/reagent_containers/food/drinks/bottle/plastic/large/water, "price" = 8, "level" = 1),
 				list("label" = "British ration pack", "type" = /obj/item/weapon/reagent_containers/food/snacks/MRE/generic/british, "price" = 14, "level" = 1),
@@ -214,8 +217,11 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 				list("label" = "Kevlar fabric", "type" = /obj/item/stack/material/kevlar, "amount" = 10, "price" = 200, "level" = 1),
 				list("label" = "AKM rifle", "type" = /obj/item/weapon/gun/projectile/submachinegun/ak47, "price" = 210, "level" = 1))),
 		"fence" = list("name" = "Fence", "policy" = "fence", "takes" = list("RUB"), "pays" = list("RUB", "EUR", "USD", "GBP"), "spread_bps" = 10000,
-			"about" = "Buys anything cheaply, in roubles, euros, dollars or pounds.",
-			"stock" = list()))
+			"about" = "Buys anything cheaply, in roubles, euros, dollars or pounds. Sells to people Scavs trust.",
+			"stock" = list(
+				list("label" = "Secure room key", "type" = /obj/item/weapon/key/extraction_room, "price" = 60, "level" = 1, "standing" = 15),
+				list("label" = "Skorpion magazine", "type" = /obj/item/ammo_magazine/skorpion, "price" = 16, "level" = 1, "standing" = 10),
+				list("label" = "AKM rifle", "type" = /obj/item/weapon/gun/projectile/submachinegun/ak47, "price" = 115, "level" = 1, "standing" = 30))))
 
 // Full-condition base value of one stock entry as the trader policy sees it.
 /// Creates the item described by a trader stock entry and returns it.

@@ -85,7 +85,9 @@ var/global/list/extraction_account_read_leases = list()
 	if (!islist(P)) return FALSE
 	if (!isnull(P["garage"]) && !valid_garage(P["garage"])) return FALSE
 	if (!isnull(P["garage_purchase"]) && !valid_garage_purchase(P["garage_purchase"])) return FALSE
-	if (!extraction_rooms_valid(P) || !extraction_money_valid(P) || !extraction_pouch_valid(P) || !extraction_tasks_valid(P)) return FALSE
+	if (!extraction_rooms_valid(P) || !extraction_money_valid(P) || !extraction_pouch_valid(P) || !extraction_tasks_valid(P) || !extraction_travel_valid(P) || !extraction_progress_valid(P)) return FALSE
+	if (!isnull(P["scav_run"]) && P["scav_run"] != TRUE) return FALSE
+	if (!isnull(P["scav_ready"]) && (!isnum(P["scav_ready"]) || P["scav_ready"] < 0 || round(P["scav_ready"]) != P["scav_ready"])) return FALSE
 	var/list/stash = P["stash"]
 	return P["schema"] == EXTRACTION_STORE_VERSION && P["owner"] == owner && isnum(P["revision"]) && P["revision"] >= 0 && round(P["revision"]) == P["revision"] && isnum(P["level"]) && P["level"] >= 1 && P["level"] <= 4 && round(P["level"]) == P["level"] && islist(stash) && stash.len <= 64 && (P["state"] == "home" || P["state"] == "raid") && isnum(P["raid_sequence"]) && P["raid_sequence"] >= 0 && round(P["raid_sequence"]) == P["raid_sequence"]
 
@@ -423,11 +425,12 @@ var/global/list/extraction_account_read_leases = list()
 // safehouse_rooms.dm (which must agree; tests/extraction/rooms_probe.dm checks).
 /// Returns the maximum level of each home room.
 /proc/extraction_room_limits()
-	return list("racks" = 3, "workbench" = 3, "medstation" = 2, "contacts" = 3, "pouch" = 2)
+	return list("racks" = 3, "workbench" = 3, "medstation" = 2, "contacts" = 3, "pouch" = 2, "generator" = 3, "kitchen" = 2, "water" = 2, "range" = 3)
 
 /// Returns the table of workbench jobs with the room and level each needs.
 /proc/extraction_room_work()
-	return list("handle" = list("room" = "workbench", "level" = 1), "pickaxe" = list("room" = "workbench", "level" = 1), "magazine" = list("room" = "workbench", "level" = 2), "vest" = list("room" = "workbench", "level" = 3), "bandages" = list("room" = "medstation", "level" = 1), "splints" = list("room" = "medstation", "level" = 1), "bandage_bale" = list("room" = "medstation", "level" = 2))
+	return list("handle" = list("room" = "workbench", "level" = 1), "pickaxe" = list("room" = "workbench", "level" = 1), "magazine" = list("room" = "workbench", "level" = 2), "vest" = list("room" = "workbench", "level" = 3), "bandages" = list("room" = "medstation", "level" = 1), "splints" = list("room" = "medstation", "level" = 1), "bandage_bale" = list("room" = "medstation", "level" = 2),
+		"boiled_rice" = list("room" = "kitchen", "level" = 1), "pemmican" = list("room" = "kitchen", "level" = 2), "water_bottle" = list("room" = "water", "level" = 1), "water_bottle_fast" = list("room" = "water", "level" = 2))
 
 /// Returns the level of a home room in profile P, or 0.
 /proc/extraction_room_level(list/P, room)
@@ -452,6 +455,8 @@ var/global/list/extraction_account_read_leases = list()
 		for (var/id in rooms)
 			var/level = rooms[id]
 			if (!istext(id) || !limits[id] || !isnum(level) || round(level) != level || level < 1 || level > limits[id] || !isnum(P["level"]) || level > P["level"]) return FALSE
+	var/fuel = P["generator_fuel"]
+	if (!isnull(fuel) && (!isnum(fuel) || fuel < 0 || fuel > EXTRACTION_GENERATOR_TANK || round(fuel) != fuel)) return FALSE
 	var/list/jobs = P["jobs"]
 	if (!isnull(jobs))
 		if (!islist(jobs) || jobs.len > 4) return FALSE

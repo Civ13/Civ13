@@ -579,7 +579,7 @@ var/global/list/sun_shadow_turned_clients = null
 
 /// Brings this client's shadows in line with its map's turn (client.dir): call after the turn changes.
 /client/proc/sun_shadow_turn_update()
-	var/a = dir2angle(dir) || 0
+	var/a = dir2angle(camera_align_top()) || 0
 	if (a == sun_shadow_turn)
 		return
 	sun_shadow_turned_take()

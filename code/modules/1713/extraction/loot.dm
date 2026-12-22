@@ -289,6 +289,7 @@
 				return
 		busy = TRUE
 		if (prepare(M))
+			H.extraction_session.log_search(container_id)
 			var/list/options = list()
 			for (var/list/entry in profile["stash"])
 				var/list/graph = entry["equipment"]

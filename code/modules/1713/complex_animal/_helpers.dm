@@ -73,6 +73,7 @@
 
 /// Sets the animal's icon to its resting or normal state.
 /mob/living/simple_animal/complex_animal/proc/update_icon()
+	gait_stop()
 	if (resting)
 		icon_state = resting_state
 	else
