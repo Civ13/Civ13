@@ -201,7 +201,7 @@
 		var/turf/T = isturf(C.loc) ? C.loc : null
 		var/count = take_in(C, user) ? 1 : 0
 		if (T)
-			for (var/obj/item/ammo_casing/other in T)
+			for (var/obj/item/ammo_casing/other in storey_contents(T, src))
 				if (!take_in(other, user))
 					continue
 				count++

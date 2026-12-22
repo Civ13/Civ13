@@ -415,7 +415,7 @@
 					if (behind.density)
 						slammed_into = behind
 					else
-						slammed_into = (locate(/obj/structure) in behind) || (locate(/obj/covers) in behind)
+						slammed_into = (storey_locate(/obj/structure, behind, src)) || (locate(/obj/covers) in behind)
 						if (slammed_into && !slammed_into.density) slammed_into = null
 
 					if (slammed_into)
@@ -428,7 +428,7 @@
 							if (L.client)
 								shake_camera(L, rand(2,3), rand(2,3))
 						playsound(get_turf(AM), 'sound/effects/gore/fallsmash.ogg', 100, TRUE)
-						for (var/obj/structure/window/W in get_turf(slammed_into))
+						for (var/obj/structure/window/W in storey_contents(get_turf(slammed_into), src))
 							W.shatter()
 						break
 					else
@@ -471,7 +471,7 @@
 					if (front.density)
 						slammed_into = front
 					else
-						slammed_into = (locate(/obj/structure) in front) || (locate(/obj/covers) in front)
+						slammed_into = (storey_locate(/obj/structure, front, src)) || (locate(/obj/covers) in front)
 						if (slammed_into && !slammed_into.density) slammed_into = null
 
 					if (slammed_into)
@@ -484,7 +484,7 @@
 							if (L.client)
 								shake_camera(L, rand(2,3), rand(2,3))
 						playsound(get_turf(AM), 'sound/effects/gore/fallsmash.ogg', 100, TRUE)
-						for (var/obj/structure/window/W in get_turf(slammed_into))
+						for (var/obj/structure/window/W in storey_contents(get_turf(slammed_into), src))
 							W.shatter()
 						break
 					else

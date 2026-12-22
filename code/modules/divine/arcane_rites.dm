@@ -101,7 +101,7 @@ var/global/list/arcane_rites = null
 					return list("value" = value, "used" = list(A))
 		if ("food")
 			var/list/dishes = list()
-			for (var/obj/item/weapon/reagent_containers/food/snacks/F in T)
+			for (var/obj/item/weapon/reagent_containers/food/snacks/F in storey_contents(T, src))
 				if (dishes.len < ARCANE_FOOD_DISHES && arcane_word_in(what, F.name))
 					dishes += F
 			if (dishes.len)
@@ -114,7 +114,7 @@ var/global/list/arcane_rites = null
 				if (main && (arcane_word_in(what, main.name) || arcane_word_in(what, main.id)))
 					return list("value" = 40, "used" = list(RG))
 		if ("art")
-			for (var/obj/item/canvas/C in T)
+			for (var/obj/item/canvas/C in storey_contents(T, src))
 				if (C.finished && C.author_ckey && !C.arcane_offered && (what == "any" || arcane_word_in(what, C.title) || arcane_word_in(what, C.name)))
 					return list("value" = 100, "used" = list(C))
 	return null

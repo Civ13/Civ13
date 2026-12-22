@@ -327,10 +327,10 @@ bullet_act
 			// Get the turf behind by getting the dir from the firer to us
 			var/turf/behind = get_step(src, P.firer_original_dir ? P.firer_original_dir : P.dir) 
 			if (behind)
-				if (behind.density || (locate(/obj/structure) in behind) || (locate(/obj/covers) in behind))
+				if (behind.density || (storey_locate(/obj/structure, behind, src)) || (locate(/obj/covers) in behind))
 					var/turf/slammed_into = behind
 					if (!slammed_into.density)
-						for (var/obj/structure/S in slammed_into.contents)
+						for (var/obj/structure/S in storey_contents(slammed_into, src))
 							if (S.density)
 								slammed_into = S
 								break

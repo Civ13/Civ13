@@ -75,7 +75,7 @@
 	if (T.density)
 		blocked = TRUE
 	else
-		for (var/obj/structure/O in T)
+		for (var/obj/structure/O in storey_contents(T, src))
 			if (O.density && O != src)
 				blocked = TRUE
 				break

@@ -726,12 +726,12 @@
 		var/original_objs = list()
 
 		explosion(src,2,3,3,3)
-		for (var/mob/living/L in T.contents)
+		for (var/mob/living/L in storey_contents(T, src))
 			original_mobs += L
 			if (L.client)
 				L.canmove = FALSE
 				L.gib()
-		for (var/obj/O in T.contents)
+		for (var/obj/O in storey_contents(T, src))
 			original_objs += O
 		playsound(T, "explosion", 100, TRUE)
 		spawn (1)

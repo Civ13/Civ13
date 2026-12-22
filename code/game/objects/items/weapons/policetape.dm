@@ -294,7 +294,7 @@ var/list/image/hazard_overlays
 		var/not_found = 0
 		while (!not_found)
 			not_found = 1
-			for (var/obj/item/tape/T in cur)
+			for (var/obj/item/tape/T in storey_contents(cur, src))
 				tapeline += T
 				not_found = 0
 			cur = get_step(cur, dir)

@@ -198,7 +198,7 @@
 			if (behind.density || storey_locate(/obj/structure, behind, src))
 				var/turf/slammed_into = behind
 				if (!slammed_into.density)
-					for (var/obj/structure/S in slammed_into.contents)
+					for (var/obj/structure/S in storey_contents(slammed_into, src))
 						if (S.density)
 							slammed_into = S
 							break
@@ -879,7 +879,7 @@
 					if (behind.density || storey_locate(/obj/structure, behind, src))
 						var/turf/slammed_into = behind
 						if (!slammed_into.density)
-							for (var/obj/structure/S in slammed_into.contents)
+							for (var/obj/structure/S in storey_contents(slammed_into, src))
 								if (S.density)
 									slammed_into = S
 									break
@@ -914,7 +914,7 @@
 					if (behind.density || storey_locate(/obj/structure, behind, src))
 						var/turf/slammed_into = behind
 						if (!slammed_into.density)
-							for (var/obj/structure/S in slammed_into.contents)
+							for (var/obj/structure/S in storey_contents(slammed_into, src))
 								if (S.density)
 									slammed_into = S
 									break
