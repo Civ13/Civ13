@@ -89,7 +89,7 @@
 	if (!do_after(user, 20, src) || observer || aloft)
 		return
 	user.forceMove(loc)
-	user.buckled = src
+	SET_LAZY_ON(user, buckled, src)
 	user.update_canmove()
 	observer = user
 
@@ -126,7 +126,7 @@
 	take_glass()
 	if (observer)
 		if (observer.buckled == src)
-			observer.buckled = null
+			SET_LAZY_ON(observer, buckled, null)
 			observer.update_canmove()
 		observer = null
 

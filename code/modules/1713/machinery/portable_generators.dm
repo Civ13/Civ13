@@ -147,7 +147,7 @@
 		CB = portable_lay_lead(user)
 		if (!CB)
 			return FALSE
-	powersource = CB
+	SET_LAZY(powersource, CB)
 	CB.connections |= src
 	portable_open_socket()
 	CB.rebuild_supply()
@@ -187,7 +187,7 @@
 	var/storey = storey_of(src)
 	if (storey_of(S) != storey)
 		S.storey_fitting_put(storey)
-	S.powersource = powersource
+	SET_LAZY_ON(S, powersource, powersource)
 	S.attach_cable()
 
 /// Closes the sockets: the machines on them lose this generator.
@@ -238,7 +238,7 @@
 	if (QDELETED(src) || !anchored || !isturf(loc))
 		return
 	if (!powersource)
-		powersource = restored_port_cable(src)
+		SET_LAZY(powersource, restored_port_cable(src))
 	if (!powersource)
 		return
 	portable_open_socket()

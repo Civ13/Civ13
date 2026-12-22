@@ -124,7 +124,7 @@ class MannedGunRelease(unittest.TestCase):
                 self.assertIn('istype(HMG) && HMG.used_by_mob == src', proc)
         stationary = (ROOT / 'code/modules/1713/weapons/guns/mg/_stationary.dm').read_text(encoding='utf-8')
         started = body(stationary, '/obj/item/weapon/gun/projectile/automatic/stationary/proc/started_using(')
-        self.assertIn('SET_WEAK(used_by_mob, user)\n\tuser.using_object = src', started)
+        self.assertIn('SET_WEAK(used_by_mob, user)\n\tSET_WEAK_ON(user, using_object, src)', started)
 
     def test_gunner_is_settled_on_the_gun_tile(self):
         # A free-movement offset kept through forceMove left gunners up to half

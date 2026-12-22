@@ -464,7 +464,7 @@ var/global/FREQM = rand(101,120)
 			to_chat(user, "There's already a cable connected here! Split it further from the [src].")
 			return
 		var/obj/item/stack/cable_coil/CC = W
-		powersource = CC.place_turf(get_turf(src), user, turn(get_dir(user,src),180))
+		SET_LAZY(powersource, CC.place_turf(get_turf(src), user, turn(get_dir(user,src),180)))
 		if (!powersource)
 			return
 		powersource.connections += src

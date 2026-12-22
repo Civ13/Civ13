@@ -22,6 +22,12 @@ def read(path):
     return (ROOT / path).read_text(encoding='utf-8-sig')
 
 
+def plain_links(source):
+    """Source with every lazy or weak link write (code/datums/lazy_fields.dm) as the plain assignment it stands for."""
+    source = re.sub(r'(?m)^(\s*)SET_(?:LAZY|WEAK)\((\w+), (.+)\)[ \t]*(?=//|$)', r'\1\2 = \3', source)
+    return re.sub(r'(?m)^(\s*)SET_(?:LAZY|WEAK)_ON\(([^,\n]+), (\w+), (.+)\)[ \t]*(?=//|$)', r'\1\2.\3 = \4', source)
+
+
 def extract(source, declaration, *, defines=None):
     """Select declared proc-local ifdef branches without truncating the body.
 
@@ -105,9 +111,7 @@ def project(source, declaration, args, env, method=False, *, defines=None):
             continue
         indent = len(code) - len(code.lstrip('\t'))
         code = code.strip()
-        # A lazy or weak link (code/datums/lazy_fields.dm) reads and writes as the field itself here.
-        code = re.sub(r'^SET_(?:LAZY|WEAK)\((\w+), (.+)\)$', r'\1 = \2', code)
-        code = re.sub(r'^SET_(?:LAZY|WEAK)_ON\(([^,]+), (\w+), (.+)\)$', r'\1.\2 = \3', code)
+        code = plain_links(code)
         # DM article macros are opaque message text at the fake output boundary.
         code = code.replace('\\The', '\\\\The').replace('\\the', '\\\\the')
         typed_loop = re.fullmatch(r'for\s*\(var/([\w/]+)/(\w+) in (.*)\)', code)

@@ -33,7 +33,7 @@ class RidingSources(unittest.TestCase):
 
     def test_buckling_settles_before_seating(self):
         body = proc(self.b, '/obj/proc/buckle_mob')
-        self.assertLess(body.index('M.settle_on_tile()'), body.index('M.buckled = src'))
+        self.assertLess(body.index('M.settle_on_tile()'), body.index('SET_LAZY_ON(M, buckled, src)'))
         self.assertLess(body.index('(M.loc != loc)'), body.index('M.settle_on_tile()'))
 
     def test_every_boarding_move_settles(self):

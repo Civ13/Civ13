@@ -114,7 +114,7 @@
 			return
 		H.forceMove(get_turf(src))
 		H.driver = TRUE
-		H.driver_vehicle = src
+		SET_LAZY_ON(H, driver_vehicle, src)
 		SET_LAZY(driver, H)
 		buckle_mob(H)
 		ontop += H
@@ -177,7 +177,7 @@
 	stopmovementloop()
 	ontop -= H
 	H.driver = FALSE
-	H.driver_vehicle = null
+	SET_LAZY_ON(H, driver_vehicle, null)
 	unbuckle_mob()
 	SET_LAZY(driver, null)
 

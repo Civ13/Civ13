@@ -110,7 +110,7 @@
 			driver.pixel_y = 0
 			driver.driver = FALSE
 			unbuckle_mob()
-			driver.driver_vehicle = null
+			SET_LAZY_ON(driver, driver_vehicle, null)
 			if (wheeled)
 				if (driver.l_hand == dwheel)
 					driver.remove_from_mob(dwheel)
@@ -175,7 +175,7 @@
 							return
 
 					M.driver = TRUE
-					M.driver_vehicle = src
+					SET_LAZY_ON(M, driver_vehicle, src)
 					SET_LAZY(driver, M)
 					buckle_mob(driver)
 					ontop += M
@@ -222,7 +222,7 @@
 			if (user == driver)
 				user.driver = FALSE
 				unbuckle_mob()
-				user.driver_vehicle = null
+				SET_LAZY_ON(user, driver_vehicle, null)
 				SET_LAZY(driver, null)
 				if (wheeled)
 					if (user.l_hand == dwheel)
@@ -278,7 +278,7 @@
 				if (user == driver)
 					user.driver = FALSE
 					unbuckle_mob()
-					user.driver_vehicle = null
+					SET_LAZY_ON(user, driver_vehicle, null)
 					SET_LAZY(driver, null)
 					if (wheeled)
 						if (user.l_hand == dwheel)
@@ -333,7 +333,7 @@
 			return TRUE
 		else
 			driver.driver = FALSE
-			driver.driver_vehicle = null
+			SET_LAZY_ON(driver, driver_vehicle, null)
 			to_chat(driver, "You leave the [src].")
 			unbuckle_mob()
 			update_overlay()
@@ -515,8 +515,8 @@
 			driver.pixel_x = 0
 			driver.pixel_y = 0
 			unbuckle_mob()
-			driver.buckled = null
-			driver.driver_vehicle = null
+			SET_LAZY_ON(driver, buckled, null)
+			SET_LAZY_ON(driver, driver_vehicle, null)
 			if (wheeled)
 				if (driver.l_hand == dwheel)
 					driver.remove_from_mob(dwheel)
@@ -550,7 +550,7 @@
 			currentcap.pixel_x = 0
 			currentcap.pixel_y = 0
 			unbuckle_mob()
-			currentcap.buckled = null
+			SET_LAZY_ON(currentcap, buckled, null)
 			SET_LAZY(currentcap, null)
 	if (ontop_o.len > 0)
 		for (var/obj/OB in ontop_o)
@@ -603,7 +603,7 @@
 								return
 
 						M.driver = TRUE
-						M.driver_vehicle = src
+						SET_LAZY_ON(M, driver_vehicle, src)
 						SET_LAZY(driver, M)
 						ontop += M
 						buckle_mob(driver)
@@ -658,7 +658,7 @@
 			if (user == driver)
 				user.driver = FALSE
 				unbuckle_mob()
-				user.driver_vehicle = null
+				SET_LAZY_ON(user, driver_vehicle, null)
 				SET_LAZY(driver, null)
 				updatepassdir()
 				if (wheeled)
@@ -676,7 +676,7 @@
 				SET_LAZY(currentcap, null)
 				ontop -= user
 				user.anchored = FALSE
-				user.buckled = FALSE
+				SET_LAZY_ON(user, buckled, null)
 				updatepassdir()
 			update_overlay()
 			update_icon()
@@ -751,7 +751,7 @@
 				if (user == driver)
 					user.driver = FALSE
 					unbuckle_mob()
-					user.driver_vehicle = null
+					SET_LAZY_ON(user, driver_vehicle, null)
 					SET_LAZY(driver, null)
 					updatepassdir()
 					if (wheeled)
@@ -763,7 +763,7 @@
 							user.remove_from_mob(dwheel)
 							dwheel.forceMove(src)
 							user.r_hand = null
-					user.buckled = null
+					SET_LAZY_ON(user, buckled, null)
 				update_overlay()
 				update_icon()
 				return
@@ -800,7 +800,7 @@
 		visible_message("<span class='warning'>[driver] falls from \the [src]!</span>","<span class='warning'>You fall from \the [src]!</span>")
 		stopmovementloop()
 		driver.driver = FALSE
-		driver.driver_vehicle = null
+		SET_LAZY_ON(driver, driver_vehicle, null)
 		driver.pixel_x = 0
 		driver.pixel_y = 0
 		unbuckle_mob()
@@ -816,7 +816,7 @@
 			to_chat(driver, "You fall off \the [src].")
 			stopmovementloop()
 			driver.driver = FALSE
-			driver.driver_vehicle = null
+			SET_LAZY_ON(driver, driver_vehicle, null)
 			driver.pixel_x = 0
 			driver.pixel_y = 0
 			unbuckle_mob()
@@ -1042,7 +1042,7 @@
 				dwheel.forceMove(src)
 				driver.r_hand = null
 			driver.driver = FALSE
-			driver.driver_vehicle = null
+			SET_LAZY_ON(driver, driver_vehicle, null)
 			driver.pixel_x = 0
 			driver.pixel_y = 0
 			unbuckle_mob()
@@ -1063,9 +1063,9 @@
 			return TRUE
 		else
 			driver.driver = FALSE
-			driver.driver_vehicle = null
+			SET_LAZY_ON(driver, driver_vehicle, null)
 			to_chat(driver, "You leave the [src].")
-			driver.buckled  = null
+			SET_LAZY_ON(driver, buckled, null)
 			driver.pixel_x = 0
 			driver.pixel_y = 0
 			unbuckle_mob()

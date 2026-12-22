@@ -310,12 +310,12 @@ var/global/datum/lobby_music_player/lobby_music_player = null
 	//Incredibly hackish. It creates a bed within the gameticker (lol) to stop mobs running around
 	if(station_missed)
 		for(var/mob/living/M in living_mob_list)
-			M.buckled = temp_buckle				//buckles the mob so it can't do anything
+			SET_LAZY_ON(M, buckled, temp_buckle)
 			if(M.client)
 				M.client.screen += cinematic	//show every client the cinematic
 	else	//nuke kills everyone on z-level of a ship to prevent "hurr-durr I survived"
 		for(var/mob/living/M in living_mob_list)
-			M.buckled = temp_buckle
+			SET_LAZY_ON(M, buckled, temp_buckle)
 			if(M.client)
 				M.client.screen += cinematic
 

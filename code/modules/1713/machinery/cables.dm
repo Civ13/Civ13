@@ -454,7 +454,7 @@ var/global/cable_identity_sequence = 0
 
 /// Clears this object's power source and marks it unpowered.
 /obj/proc/clear_cable_connection()
-	powersource = null
+	SET_LAZY(powersource, null)
 	powered = FALSE
 
 // One graph for delivery and storage. Ordinary cable links require local

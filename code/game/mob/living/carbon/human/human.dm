@@ -108,11 +108,11 @@
 	faction_seat_departs() // faction_seat_hold.dm
 	var/mob/living/simple_animal/old_mount = riding_mob
 	riding = FALSE
-	riding_mob = null
+	SET_LAZY(riding_mob, null)
 	if (!QDELETED(old_mount) && old_mount.rider == src)
 		old_mount.npc_subtile_pending_intent = null
 		old_mount.ride = FALSE
-		old_mount.rider = null
+		SET_LAZY_ON(old_mount, rider, null)
 		old_mount.stop_automated_movement = FALSE
 		old_mount.update_icons()
 	cancel_exercise()

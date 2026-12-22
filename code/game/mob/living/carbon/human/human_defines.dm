@@ -195,8 +195,8 @@
 	var/lastz = 0
 
 	var/driver = FALSE
-	var/obj/structure/vehicle/driver_vehicle = null
+	LAZY_VAR(/obj/structure/vehicle, driver_vehicle)
 	var/riding = FALSE // if riding a horse
-	var/mob/living/simple_animal/riding_mob = null
+	LAZY_VAR(/mob/living/simple_animal, riding_mob)
 
 	map_storage_saved_vars  = "name;real_name;r_eyes;g_eyes;b_eyes;s_tone;r_skin;g_skin;b_skin;lip_style;age;b_type;w_uniform;shoes;belt;gloves;l_ear;r_ear;wear_id;r_store;l_store;head;toxloss;oxyloss;cloneloss;brainloss;internal_organs;organs;wear_mask;wear_suit;dna;species;back;gender;r_hand;l_hand;flavor_text"

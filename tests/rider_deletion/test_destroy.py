@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tests/save_movement'))
-from source_adapter import extract, project
+from source_adapter import extract, plain_links, project
 
 SOURCE = ROOT / 'code/game/mob/living/carbon/human/human.dm'
 CARBON = ROOT / 'code/game/mob/living/carbon/carbon.dm'
@@ -201,7 +201,7 @@ EFFECTS = ['exercise', 'corpse', 'remove', 'remove', 'remove', 'qdel-external-a'
 class RiderDestroyTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.before, cls.after = BEFORE.read_text(), SOURCE.read_text()
+        cls.before, cls.after = BEFORE.read_text(), plain_links(SOURCE.read_text())
 
     def test_matching_cleanup_precedes_icons_and_all_existing_effects(self):
         old, new = World(self.before), World(self.after)

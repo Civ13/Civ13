@@ -35,7 +35,7 @@ class FlyingDroneDestructionTest(unittest.TestCase):
         destroy = block("/obj/structure/drone/Destroy()")
         self.assertIn("connected_controller.cut_connection()", destroy)
         disconnect = block("/obj/item/drone_controller/proc/cut_connection()")
-        self.assertRegex(disconnect, r"(?m)^\tconnected_drone = null$")
+        self.assertRegex(disconnect, r"(?m)^\tSET_LAZY\(connected_drone, null\)$")
 
 
 if __name__ == "__main__":

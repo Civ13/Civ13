@@ -1170,7 +1170,7 @@
 		if (mosquito_count < mosquito_limit && mosquito_limit != 0)
 			var/mob/living/simple_animal/mosquito/NM = new/mob/living/simple_animal/mosquito(src.loc)
 			if(NM != null)//Fix for mosquito weather death.
-				NM.origin = src
+				SET_LAZY_ON(NM, origin, src)
 				mosquito_count++
 				spawn(2000)
 					mosquito_proc()

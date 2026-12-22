@@ -115,7 +115,7 @@
 	if (!powersource && anchored && istype(src, /obj/structure/civ_generator/shore_port/inlet) && istype(loc, /obj/structure/boathouse_stored_tile) && wiring_frame?.loc == loc)
 		for (var/obj/structure/cable/C in storey_contents(loc, src))
 			if (C.wiring_frame == wiring_frame && (src in C.connections))
-				powersource = C
+				SET_LAZY(powersource, C)
 				break
 	if (!powersource || powersource.wiring_frame != wiring_frame)
 		disconnect_generation()
@@ -159,7 +159,7 @@
 		if (!anchored || powersource || wiring_frame != modular_wiring_frame(loc))
 			return
 		// The same local lead may already be on the tile after reinstalling.
-		powersource = restored_port_cable(src)
+		SET_LAZY(powersource, restored_port_cable(src))
 		if (powersource)
 			powersource.rebuild_supply()
 			to_chat(H, "You connect [src] to the cable.")

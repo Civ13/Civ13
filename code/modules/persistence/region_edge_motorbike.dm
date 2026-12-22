@@ -61,7 +61,7 @@
 		return FALSE
 	SET_LAZY_ON(V, driver, H)
 	H.driver = TRUE
-	H.driver_vehicle = V
+	SET_LAZY_ON(H, driver_vehicle, V)
 	V.ontop |= H
 	V.dir = H.dir
 	V.update_overlay()
@@ -84,7 +84,7 @@
 	H.pixel_y = 0
 	H.driver = FALSE
 	V.unbuckle_mob()
-	H.driver_vehicle = null
+	SET_LAZY_ON(H, driver_vehicle, null)
 	SET_LAZY_ON(V, driver, null)
 	H.update_icons()
 	V.update_overlay()

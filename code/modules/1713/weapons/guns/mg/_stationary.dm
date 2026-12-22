@@ -202,7 +202,7 @@
 	if(need_message)
 		user.visible_message(SPAN_NOTICE("[user.name] handles \the [src]."), SPAN_NOTICE("You handle \the [src]."))
 	SET_WEAK(used_by_mob, user)
-	user.using_object = src
+	SET_WEAK_ON(user, using_object, src)
 	user.update_canmove()
 	// Free movement leaves a body at a pixel offset on its tile, and moving by
 	// loc keeps it. Settle the gunner squarely on the gun's tile, or a gunner
@@ -239,7 +239,7 @@
 	if(need_message)
 		user.visible_message(SPAN_NOTICE("[user.name] releases \the [src]."), SPAN_NOTICE("You release \the [src]."))
 	SET_WEAK(used_by_mob, null)
-	user.using_object = null
+	SET_WEAK_ON(user, using_object, null)
 	user.update_canmove()
 	// Back to the resting offset, which also clears a shift left over from an
 	// earlier release that never restored it.

@@ -6,7 +6,7 @@
 	var/ride = FALSE
 	var/ride_pixel_x = 0
 	var/ride_pixel_y = 0
-	var/mob/living/human/rider = null
+	LAZY_VAR(/mob/living/human, rider)
 
 /mob/living/simple_animal/New()
 	..()
@@ -57,10 +57,10 @@
 	H.plane = GAME_PLANE
 	npc_subtile_pending_intent = null
 	ride = TRUE
-	rider = H
+	SET_LAZY(rider, H)
 	H.forceMove(src.loc)
 	H.riding = TRUE
-	H.riding_mob = src
+	SET_LAZY_ON(H, riding_mob, src)
 	H.layer = RIDER_LAYER
 	src.pixel_x = src.ride_pixel_x
 	src.pixel_y = src.ride_pixel_y
@@ -76,9 +76,9 @@
 				M.visible_message("<span class='danger'>[M] gets off \the [src].</span>","<span class='danger'>You get off \the [src].</span>")
 				npc_subtile_pending_intent = null
 				M.riding = FALSE
-				M.riding_mob = null
+				SET_LAZY_ON(M, riding_mob, null)
 				ride = FALSE
-				rider = null
+				SET_LAZY(rider, null)
 				M.pixel_x = 0
 				M.pixel_y = 0
 				update_icons()
@@ -94,14 +94,14 @@
 				M.visible_message("<span class='danger'>[M] pulls [rider] off from \the [src]!</span>","<span class='danger'>You pull [rider] off from \the [src]!</span>")
 				npc_subtile_pending_intent = null
 				rider.riding = FALSE
-				rider.riding_mob = null
+				SET_LAZY_ON(rider, riding_mob, null)
 				rider.forceMove(locate(x+1,y,z))
 				rider.SpinAnimation(5,1)
 				rider.Weaken(5)
 				ride = FALSE
 				rider.pixel_x = 0
 				rider.pixel_y = 0
-				rider = null
+				SET_LAZY(rider, null)
 				update_icons()
 				stop_automated_movement = FALSE
 				return
@@ -115,14 +115,14 @@
 		rider.visible_message("<span class='danger'>[rider] falls off from \the [src]!</span>", "<span class='danger'>You fall off from \the [src]!</span>")
 		rider.riding = FALSE
 		if (rider.riding_mob == src)
-			rider.riding_mob = null
+			SET_LAZY_ON(rider, riding_mob, null)
 		rider.SpinAnimation(5,1)
 		rider.forceMove(locate(x+1,y,z))
 		rider.Weaken(5)
 		ride = FALSE
 		rider.pixel_x = 0
 		rider.pixel_y = 0
-		rider = null
+		SET_LAZY(rider, null)
 		overlays.Cut()
 
 /mob/living/simple_animal/proc/trample(var/mob/living/tmob)

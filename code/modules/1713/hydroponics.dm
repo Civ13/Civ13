@@ -56,14 +56,14 @@
 	update_icon()
 
 /obj/structure/hydroponics_tray/persistence_runtime_var(key)
-	return (key in list("last_tick", "registered", "powersource", "powered")) || ..(key)
+	return (key in list("last_tick", "registered", "powersource_ref", "powered")) || ..(key)
 
 /obj/structure/hydroponics_tray/after_load()
 	..()
 	// Restored state never earns offline progress or keeps a stale power lease.
 	last_tick = world.time
 	registered = FALSE
-	powersource = null
+	SET_LAZY(powersource, null)
 	powered = FALSE
 	water_units = clamp(water_units, 0, HYDROPONICS_RESERVOIR)
 	nutrient_units = clamp(nutrient_units, 0, HYDROPONICS_RESERVOIR - water_units)
@@ -73,7 +73,7 @@
 	// The cable laid on the tray's own tile is still there; rejoin it.
 	if (anchored && isturf(loc))
 		for (var/obj/structure/cable/C in storey_contents(loc, src))
-			powersource = C
+			SET_LAZY(powersource, C)
 			C.connections |= src
 			break
 	start_processing()

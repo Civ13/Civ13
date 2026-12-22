@@ -933,10 +933,10 @@
 		return human_subtile_unlinked()
 	var/mount = riding_mob
 	riding = FALSE
-	riding_mob = null
+	SET_LAZY(riding_mob, null)
 	. = human_subtile_unlinked()
 	riding = TRUE
-	riding_mob = mount
+	SET_LAZY(riding_mob, mount)
 
 // Identifies a still-valid passive recipe view. It no longer gates movement:
 // admission follows human_subtile_unlinked() above for every using_object.

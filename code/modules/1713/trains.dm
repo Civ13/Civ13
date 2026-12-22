@@ -514,7 +514,7 @@
 		if (buckled_mob.buckled == src)
 			buckled_mob.train_glide_set_loc(loc)
 		else
-			buckled_mob = null
+			SET_LAZY(buckled_mob, null)
 	for (var/mob/living/L in oldloc) // any storey: the storey is checked below
 		if (storey_same_actual_floor(src, L))
 			L.train_glide_set_loc(loc)

@@ -37,13 +37,13 @@ var/global/list/car_workshop_prototypes = list()
 	return P
 
 /obj/structure/car_workshop/persistence_runtime_var(key)
-	return (key in list("busy", "assembly_time", "powerneeded", "powersource", "project_frames")) || ..(key)
+	return (key in list("busy", "assembly_time", "powerneeded", "powersource_ref", "project_frames")) || ..(key)
 
 /obj/structure/car_workshop/after_load()
 	..()
 	busy = FALSE
 	powerneeded = 0
-	powersource = null
+	SET_LAZY(powersource, null)
 	// A press saved before it had its own art comes back with it.
 	icon = initial(icon)
 	icon_state = initial(icon_state)
@@ -227,7 +227,7 @@ var/global/list/car_workshop_prototypes = list()
 		if (powersource)
 			powersource.update_power(0, 1, src)
 			powersource.connections -= src
-		powersource = O
+		SET_LAZY(powersource, O)
 		powersource.connections |= src
 		to_chat(H, SPAN_NOTICE("You connect \the [src] to the power cable."))
 		return
@@ -395,7 +395,7 @@ var/global/list/car_workshop_prototypes = list()
 	power_point_forget_owner()
 	if (powersource)
 		power_point_unlink_source()
-	powersource = best
+	SET_LAZY(powersource, best)
 	best.connections |= src
 
 // The cable a press picked (or kept from an earlier pick) can be a dead stub
@@ -417,7 +417,7 @@ var/global/list/car_workshop_prototypes = list()
 		power_point_forget_owner()
 		if (powersource)
 			power_point_unlink_source()
-		powersource = C
+		SET_LAZY(powersource, C)
 		C.connections |= src
 		if (..())
 			return TRUE

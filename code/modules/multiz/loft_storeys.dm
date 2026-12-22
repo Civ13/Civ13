@@ -1871,8 +1871,8 @@ var/global/list/loft_treads = null
 		O.storey_fitting_put(floor ? floor.storey : 0)
 	else
 		return
-	pulling = load
-	load.pulledby = src
+	SET_LAZY(pulling, load)
+	SET_LAZY_ON(load, pulledby, src)
 
 // Walking across a storey drags what this person pulls onto the tile they
 // left, on the same storey (a person pulled gets that storey's floor), as on

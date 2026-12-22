@@ -306,7 +306,7 @@
 		if (buckled_mob.buckled == src)
 			buckled_mob.persistence_set_loc(loc)
 		else
-			buckled_mob = null
+			SET_LAZY(buckled_mob, null)
 
 	return .
 

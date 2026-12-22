@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tests/save_movement'))
-from source_adapter import extract, project
+from source_adapter import extract, plain_links, project
 
 DEATH = '/mob/living/simple_animal/death'
 RIDING = ROOT / 'code/game/mob/living/simple_animal/riding.dm'
@@ -132,7 +132,7 @@ class DeathTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.before = BEFORE.read_text()
-        cls.after = RIDING.read_text()
+        cls.after = plain_links(RIDING.read_text())
 
     def test_frozen_preimage_diff_is_only_the_guarded_clear(self):
         inserted = '\t\tif (rider.riding_mob == src)\n\t\t\trider.riding_mob = null\n'

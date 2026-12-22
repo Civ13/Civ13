@@ -89,7 +89,7 @@
 /// Makes user the driver, buckling them in and updating the vehicle.
 /obj/structure/vehicle/proc/take_driver_seat(var/mob/living/human/user)
 	user.driver = TRUE
-	user.driver_vehicle = src
+	SET_LAZY_ON(user, driver_vehicle, src)
 	SET_LAZY(driver, user)
 	if (user.buckled != src)
 		buckle_mob(user)
@@ -116,14 +116,14 @@
 	H.release_carriage_glide()
 	ontop -= H
 	H.driver = FALSE
-	H.driver_vehicle = null
+	SET_LAZY_ON(H, driver_vehicle, null)
 	SET_LAZY(driver, null)
 	if (H.buckled == src)
-		H.buckled = null
+		SET_LAZY_ON(H, buckled, null)
 		H.anchored = initial(H.anchored)
 		H.update_canmove()
 	if (buckled_mob == H)
-		buckled_mob = null
+		SET_LAZY(buckled_mob, null)
 	H.pixel_x = 0
 	H.pixel_y = 0
 	H.update_icons()
