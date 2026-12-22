@@ -31,6 +31,8 @@ const MESSAGES = {
   offline: "The game isn't answering right now.",
   no_reply: "The game isn't answering right now.",
   unconfigured: "The game isn't set up for Discord yet.",
+  unauthorized: "The game isn't letting this app in right now. It will try again in a few minutes.",
+  locked_out: "The game isn't letting this app in right now. It will try again in a few minutes.",
   bad_design: "That design code couldn't be read.",
   too_large: 'There is too much in view to show here.',
 };
@@ -202,7 +204,7 @@ export async function createApp(raw, { game } = {}) {
         return send(req, res, 200, await planners.answer(ask));
       } catch (error) {
         if (!(error instanceof GameError)) throw error;
-        return send(req, res, 200, { error: error.code, message: error.code === 'bad_design' ? MESSAGES.bad_design : MESSAGES.offline });
+        return send(req, res, 200, { error: error.code, message: error.code !== 'absent' && MESSAGES[error.code] || MESSAGES.offline });
       } finally { planning.delete(user); }
     }
     return send(req, res, 404, { error: 'not_found' });
