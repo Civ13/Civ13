@@ -235,7 +235,15 @@ public static class Program {
             or JsonException or FormatException or System.ComponentModel.Win32Exception) {
             Console.WriteLine("Launcher update unavailable during " + updateStage + ": " + Updater.DescribeFailure(e));
         }
+        // No update is pending here, and the helper that started this launcher has had the check's time to exit.
+        var removed = await Task.Run(() => Updater.CleanUpdateLeftovers(root, OtherLauncherRunning()));
+        if (removed > 0) Console.WriteLine($"Removed {removed} leftover folder{(removed == 1 ? "" : "s")} from earlier launcher updates.");
         return false;
+    }
+    private static bool OtherLauncherRunning() {
+        var found = Process.GetProcessesByName("Civ13").Concat(Process.GetProcessesByName("UpdateHelper")).ToArray();
+        try { return found.Any(process => process.Id != Environment.ProcessId); }
+        finally { foreach (var process in found) process.Dispose(); }
     }
 
     // Returns the started DreamSeeker; the caller disposes it.

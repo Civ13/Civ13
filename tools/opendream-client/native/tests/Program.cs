@@ -300,6 +300,45 @@ try {
     Reject(() => Updater.ValidateExecutable(archive, "1.0.1"), "non-EXE update");
     transport.Offline = true;
     await RejectAsync(() => Updater.StageLauncher(exeChannel, new Version(1, 0, 0), install, transport), "offline launcher download");
+    // Used update folders go; open, current, linked and unrelated ones stay.
+    {
+        var data = Path.Combine(root, "leftovers");
+        string Folder(string name, string file) {
+            var path = Path.Combine(data, name);
+            Directory.CreateDirectory(path);
+            File.WriteAllText(Path.Combine(path, file), "x");
+            return path;
+        }
+        var used = Folder("launcher-stage-" + Guid.NewGuid().ToString("N"), "Civ13.exe");
+        var busy = Folder("launcher-stage-" + Guid.NewGuid().ToString("N"), "UpdateHelper.exe");
+        File.WriteAllText(Path.Combine(busy, "Civ13.exe"), "x");
+        var oldRuntime = Folder(Path.Combine(".net", "Civ13", "oldversion"), "a.dll");
+        var oldHelper = Folder(Path.Combine(".net", "UpdateHelper", "oldversion"), "a.dll");
+        var current = Folder(Path.Combine(".net", "Civ13", "current"), "a.dll");
+        var kept = new[] { Folder("spawn", "a.done"), Folder("launcher-stage-mine", "a.txt"), Folder("setup-1", "client.zip"),
+            Folder(Path.Combine("BYOND", "installers"), "a.exe"), Folder(Path.Combine(".net", "OtherApp", "version"), "a.dll") };
+        var profile = Path.Combine(data, "host.json");
+        File.WriteAllText(profile, "{}");
+        var outside = Path.Combine(root, "outside");
+        Directory.CreateDirectory(outside);
+        File.WriteAllText(Path.Combine(outside, "save.txt"), "keep");
+        var link = Path.Combine(data, "launcher-stage-" + Guid.NewGuid().ToString("N"));
+        using (var junction = Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{outside}\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!) {
+            junction.WaitForExit();
+            Require(junction.ExitCode == 0 && Directory.Exists(link), "junction fixture missing");
+        }
+        var runtimes = current + Path.DirectorySeparatorChar + Path.PathSeparator;
+        using (new FileStream(Path.Combine(busy, "UpdateHelper.exe"), FileMode.Open, FileAccess.Read, FileShare.Read)) {
+            Require(Updater.CleanUpdateLeftovers(data, true, runtimes) == 1 && !Directory.Exists(used), "used update folder not removed");
+            Require(File.Exists(Path.Combine(busy, "Civ13.exe")), "update folder in use was touched");
+            Require(Directory.Exists(oldRuntime) && Directory.Exists(oldHelper), "runtime files removed while another launcher runs");
+        }
+        Require(Updater.CleanUpdateLeftovers(data, false, runtimes) == 3 && !Directory.Exists(busy) && !Directory.Exists(oldRuntime) && !Directory.Exists(oldHelper), "old runtime files not removed");
+        Require(File.Exists(Path.Combine(current, "a.dll")) && kept.All(Directory.Exists) && File.Exists(profile), "current runtime, settings or unrelated folder removed");
+        Require(Directory.Exists(link) && File.ReadAllText(Path.Combine(outside, "save.txt")) == "keep", "cleanup followed a link");
+        Require(Updater.CleanUpdateLeftovers(Path.Combine(root, "no-such-folder"), false, "") == 0, "missing data folder failed cleanup");
+        Directory.Delete(link);
+    }
     var officialRequirement = Civ13.Launcher.Program.RequiredByond();
     Require(officialRequirement.Version == "516.1693" && officialRequirement.Matches(5, 0, 516, 1693) && !officialRequirement.Matches(5, 0, 516, 1681), "BYOND requirement does not match exact game pin");
     Reject(() => (officialRequirement with { Url = "https://example.com/byond.exe" }).Validate(), "nonofficial BYOND origin");
