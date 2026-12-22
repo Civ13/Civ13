@@ -184,11 +184,11 @@
 /// Removes living civilians who reached the outside evacuation area and counts them as evacuated.
 /obj/map_metadata/bank_robbery/proc/civ_collector()
 	for(var/turf/T in get_area_turfs(/area/caribbean/british/land/outside))
-		for (var/mob/living/simple_animal/civilian/CVL in T)
+		for (var/mob/living/simple_animal/civilian/CVL in T) // any storey: everyone in the area is counted, upstairs too
 			if(CVL.stat != DEAD)
 				qdel(CVL)
 				civilians_evacuated++
-		for (var/mob/living/human/H in T) // To be commented or removed out if causing too much issues
+		for (var/mob/living/human/H in T) // To be commented or removed out if causing too much issues // any storey: everyone in the area is counted, upstairs too
 			if (H.faction_text == "RUSSIAN")
 				if (H.stat != DEAD && H.client)
 					if (H.restrained())

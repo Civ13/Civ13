@@ -104,7 +104,7 @@
 /proc/ramp_headroom(turf/over)
 	if (!over || over.density || !building_open_turf(over) || trapdoor_shut_at(over))
 		return FALSE
-	for (var/atom/movable/A in over)
+	for (var/atom/movable/A in over) // any storey: a ramp comes up through the whole tile
 		if (istype(A, /obj/covers) || (A.density && !isliving(A)))
 			return FALSE
 	return TRUE

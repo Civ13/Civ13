@@ -2111,7 +2111,7 @@
 // rule, as sparse_turf_at_baseline does for the baseline.
 /map_storage/proc/plain_cell_fields(turf/T)
 	if(!T.should_save || T.persistence_export_frame || !istype(T.loc, /area)) return null
-	for(var/atom/movable/M in T)
+	for(var/atom/movable/M in T) // any storey: the save covers the whole tile
 		if(M.loc != T || !M.should_save || (ismob(M) && save_skips_wildlife(M))) continue
 		var/ignored = FALSE
 		for(var/type in ignore_types)

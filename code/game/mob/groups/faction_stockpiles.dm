@@ -232,7 +232,7 @@
 			continue
 		if (between.opacity)
 			return FALSE
-		for (var/atom/movable/AM in between)
+		for (var/atom/movable/AM in between) // any storey: nothing up on a storey is opaque
 			if (AM.opacity)
 				return FALSE
 	return !T.opacity
@@ -264,7 +264,7 @@
 	for (var/turf/T as anything in faction_stockpile_turfs(row))
 		if (!faction_stockpile_in_sight(get_turf(H), T))
 			continue
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: the storey is checked below
 			if (O.invisibility > H.see_invisible || storey_of(O) != row["storey"])
 				continue
 			if (istype(O, /obj/item))

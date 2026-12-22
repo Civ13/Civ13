@@ -156,27 +156,32 @@ def barren_surface_preset(seed="barren-0",width=200,height=200,*,sea_side="S"):
 RELIEF_ROOT={"schema","profile","preset","seed","dimensions","biome_mix_pct","climate","relief_layout",
              "vegetation","resources","starts"}
 RELIEF_LAYOUT={"form","sea_sides","islands","sea_pct","coast_roughness","coast_width_tiles","mountain_pct","hill_pct",
-               "river_permille","river_max_half_width","lakes_per_100k_land","lake_max_pct","swamp_pct"}
+               "river_permille","river_max_half_width","lakes_per_100k_land","lake_max_pct","swamp_pct",
+               "character","forest_pct","forest_density_pct","lone_trees_permille"}
+RELIEF_CHARACTERS=("PLAIN","DELTA","HIGHLANDS","PLATEAU","FJORDS","MARSH","ISLES","VOLCANO")
 
 
-def relief_preset(seed="relief-0",width=200,height=200,*,sea_sides=("S",),islands=None):
+def relief_preset(seed="relief-0",width=200,height=200,*,sea_sides=("S",),islands=None,character=None):
     """A land built from its relief (relief_generator.py): its coasts, ranges,
     rivers and lakes are shares of its area, so it suits any size. sea_sides are
-    the edges that face open sea; islands=[lo,hi] makes an archipelago instead."""
+    the edges that face open sea; islands=[lo,hi] makes an archipelago instead.
+    character is what sort of land it is (RELIEF_CHARACTERS)."""
     d=dict(schema=RELIEF_CONFIG_VERSION,profile="SURFACE",preset="CUSTOM",seed=seed,
            dimensions=dict(width=width,height=height,layers={"SURFACE":2,"UNDERGROUND":1}),
            biome_mix_pct={"TEMPERATE":70,"STEPPE":30},
            climate=dict(moisture_range=[20,80],temperature_c_range=[0,30]),
            relief_layout=dict(form="MAINLAND",sea_sides=sorted(sea_sides),islands=[1,1],
-                              sea_pct=[[0,0],[12,16],[20,26],[28,34],[38,46]][len(set(sea_sides))],
+                              sea_pct=[[0,0],[16,20],[24,30],[32,38],[40,48]][len(set(sea_sides))],
+                              character=character or ("PLAIN" if islands is None else "ISLES"),
                               coast_roughness=2,coast_width_tiles=2,mountain_pct=[2,4],hill_pct=[5,9],
                               river_permille=[14,20],river_max_half_width=1,lakes_per_100k_land=[6,10],
-                              lake_max_pct=6,swamp_pct=[0,0]),
+                              lake_max_pct=6,swamp_pct=[0,0],
+                              forest_pct=[30,40],forest_density_pct=45,lone_trees_permille=20),
            vegetation=dict(suitable_site_density_pct=[10,35]),
            resources=dict(density_per_1000_land_tiles=[10,30]),
            starts=dict(count=max(6,min(48,width*height//5000)),min_spacing_tiles=8,max_route_tiles=60))
     if islands is not None:
-        d["relief_layout"].update(form="ISLANDS",sea_sides=["E","N","S","W"],islands=list(islands),sea_pct=[58,68])
+        d["relief_layout"].update(form="ISLANDS",sea_sides=["E","N","S","W"],islands=list(islands),sea_pct=[62,70])
         d["biome_mix_pct"]={"COAST":30,"TEMPERATE":70}
     return d
 
@@ -198,6 +203,8 @@ def _validate_relief(d):
     layout=d["relief_layout"]
     if type(layout) is not dict or set(layout)!=RELIEF_LAYOUT:return bad("layout keys")
     if layout["form"] not in ("MAINLAND","ISLANDS"):return bad("form is MAINLAND or ISLANDS")
+    if layout["character"] not in RELIEF_CHARACTERS:return bad("character is one of "+", ".join(RELIEF_CHARACTERS))
+    if (layout["form"]=="ISLANDS")!=(layout["character"] in ("ISLES","VOLCANO")):return bad("ISLES and VOLCANO are islands, the other characters a mainland")
     sides=layout["sea_sides"]
     if type(sides) is not list or not sides or sides!=sorted(set(sides)) or not set(sides)<={"N","S","E","W"}:return bad("sea_sides: sorted, distinct, one or more of E N S W")
     if not interval(layout["islands"],1,24):return bad("islands interval 1..24")
@@ -208,9 +215,10 @@ def _validate_relief(d):
     else:
         if layout["islands"]!=[1,1]:return bad("a mainland is one land: islands [1,1]")
         if not interval(layout["sea_pct"],6,60):return bad("mainland sea share 6..60")
-    for key,lo,hi in (("mountain_pct",0,25),("hill_pct",0,30),("river_permille",0,60),("lakes_per_100k_land",0,40),("swamp_pct",0,10)):
+    for key,lo,hi in (("mountain_pct",0,25),("hill_pct",0,30),("river_permille",0,60),("lakes_per_100k_land",0,60),("swamp_pct",0,30),("forest_pct",0,95)):
         if not interval(layout[key],lo,hi):return bad("%s interval %d..%d"%(key,lo,hi))
-    for key,lo,hi in (("coast_roughness",1,3),("coast_width_tiles",1,4),("river_max_half_width",0,2),("lake_max_pct",0,15)):
+    for key,lo,hi in (("coast_roughness",1,3),("coast_width_tiles",1,4),("river_max_half_width",0,2),("lake_max_pct",0,15),
+                      ("forest_density_pct",0,80),("lone_trees_permille",0,200)):
         if not integer(layout[key],lo,hi):return bad("%s %d..%d"%(key,lo,hi))
     mix={k:v for k,v in d["biome_mix_pct"].items() if v}
     chain=["LUSH","TEMPERATE","STEPPE","ARID","DESERT"]

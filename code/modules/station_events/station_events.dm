@@ -198,7 +198,7 @@
 	var/z = station_event_z()
 	var/list/cables = list()
 	for (var/turf/T in block(locate(1, 1, z), locate(world.maxx, world.maxy, z)))
-		for (var/obj/structure/cable/C in T)
+		for (var/obj/structure/cable/C in T) // any storey: a surge runs through every cable
 			cables += C
 	var/failed = 0
 	for (var/i in 1 to min(rand(2, 4), cables.len))

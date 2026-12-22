@@ -80,7 +80,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('"Glider" = /obj/structure/vehicleparts/axis/aircraft/glider,', parts)
         self.assertIn('"Troop glider" = /obj/structure/vehicleparts/axis/aircraft/glider/troop,', parts)
         hangar = read(VEHICLES + 'aircraft/aircraft_hangar.dm')
-        self.assertRegex(hangar, r'"Glider", "Troop glider"\)')
+        self.assertRegex(hangar, r'"Glider", "Troop glider"[,)]')
         self.assertIn('return list("wood" = 24, "steel" = 4, "glass" = 2, "cloth" = 6, "cable" = 4, "wheels" = 4)', hangar)
         glider = read(VEHICLES + 'aircraft/aircraft_glider.dm')
         self.assertIn('/obj/structure/vehicleparts/axis/aircraft/glider/check_engine()', glider)

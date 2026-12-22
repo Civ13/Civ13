@@ -139,8 +139,7 @@
 #define DESIGN_CODE_SHIP_MAX 8000 /// her main deck and every other deck
 
 // Submarine sheets (naval/sub_draught.dm): a submarine is three hull sections
-// across and this many long; the longest turns in the largest vehicle square
-// (VEHICLE_MAX_TURNING_SQUARE).
+// across and this many long.
 #define SUB_DRAUGHT_BEAM 3
 #define SUB_DRAUGHT_MIN_LENGTH 4
 #define SUB_DRAUGHT_MAX_LENGTH 7
@@ -150,7 +149,7 @@
 // this many tiles each way (VEHICLE_CONSTANTS.MAX_VEHICLE_SIZE at most).
 #define VEHICLE_DRAUGHT_MIN 2
 #define VEHICLE_DRAUGHT_MAX 5
-#define DESIGN_CODE_CAR_MAX 700
+#define DESIGN_CODE_CAR_MAX 1100 // a plane is up to 81 tiles (aircraft_large.dm)
 
 // Airship sheets (naval/air_draught.dm): a crewed airship's deck fits a
 // rectangle this many tiles each way, with no more deck tiles than her gas
