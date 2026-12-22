@@ -755,18 +755,16 @@
 			sides++
 	return sides > 1
 
-/// Returns whether the row of tiles from T away from way runs over the open floor of the player's hall, or T lies past the end of that floor on the side nearest the viewer, in line with the walls that do: a stair tower in a near corner of the hall comes down with the wall beside it.
+/// Returns whether T, on the viewer's side of the player, stands before what they should see of their hall. All of the side the view is square to does, also the rooms beside the open floor. On the other side only what has some of that floor behind it.
 /datum/free_view/proc/hall_behind(turf/T, way)
+	if (way == near_most)
+		return TRUE
 	var/along = way & (EAST | WEST)
-	var/onward = way & (NORTH | EAST)
-	var/at = along ? T.x : T.y
 	var/list/ends = hall_row(along, along ? T.y : T.x)
-	if (ends[1])
-		return onward ? at > ends[1] : at < ends[2]
-	if (way != near_most)
+	if (!ends[1])
 		return FALSE
-	ends = hall_row(along, along ? centre.y : centre.x)
-	return ends[1] && (onward ? at > ends[2] : at < ends[1])
+	var/at = along ? T.x : T.y
+	return way & (NORTH | EAST) ? at > ends[1] : at < ends[2]
 
 /// Returns the first and the last tile of open floor in a row of the player's hall, or zeros. along: whether the row runs west to east, at that y; else it runs south to north, at that x.
 /datum/free_view/proc/hall_row(along, line)

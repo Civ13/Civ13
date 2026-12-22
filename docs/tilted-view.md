@@ -88,7 +88,7 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
 - In an indoor hall that is open to its roof, everything on the viewer's side of the player goes down, and the galleries on the
   other sides show whole, with who and what is on them (`hall_look()`). Somebody under a walkway across the hall is still in it
   (`hall_tile()`); a room under a gallery is a room of its own. The side across the hall stays whole at every bearing,
-  and the near one goes down from corner to corner (`hall_behind()`).
+  and in front of the player everything goes down from corner to corner (`hall_behind()`).
 - What hangs in its own picture, such as a ceiling lamp and its beam, can't be ordered against each floor over it. It is
   left out when a floor or roof lies across the line from the viewer to it (`floor_hides()`).
 - Windows and doors beside each other in a row are one wall: no side is drawn between two openings.

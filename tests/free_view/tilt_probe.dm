@@ -701,7 +701,7 @@ var/tilt_runtime_error = FALSE
 		var/near_x = bearing == 160 ? 20 : 29
 		tilt_check(!V.tilt_cut(locate(24, 24, 1)) && !V.tilt_cut(locate(near_x, 18, 1)) && !V.tilt_cut(locate(near_x, 24, 1)), "and its near sides go down with their corner")
 	V.cut_update(0, round_hall)
-	tilt_check(!V.tilt_cut(locate(21, 10, 1)) && !V.tilt_cut(locate(29, 10, 1)) && V.tilt_cut(locate(29, 12, 1)) > 0, "the ends of the near wall go down with it, also where they hide no open floor")
+	tilt_check(!V.tilt_cut(locate(21, 10, 1)) && !V.tilt_cut(locate(29, 10, 1)) && !V.tilt_cut(locate(29, 12, 1)) && V.tilt_cut(locate(29, 22, 1)) > 0, "in a square view everything in front of the player goes down, also beside the open floor")
 	// What a floor hides from someone on the second storey, at the foot of the screen south.
 	V.cut_update(0, round_hall)
 	V.look_bearing = 0
