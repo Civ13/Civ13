@@ -363,7 +363,13 @@
 				if (dx || dy)
 					subtile_actor.human_subtile_offset_owned = TRUE
 		else
-			. = ..()
+			var/mob/living/simple_animal/wide = src
+			if (istype(wide) && !isnull(wide.wide_bound_left) && args.len < 3)
+				// Keeps the offset its bounds need (wide_bodies.dm).
+				wide.wide_body_stand()
+				. = ..(newloc, direct, step_x, step_y)
+			else
+				. = ..()
 			// A pulled body slid by the rope stands on its centre tile too.
 			if (subtile_actor && !isDeleted(subtile_actor))
 				subtile_actor.human_subtile_anchor()

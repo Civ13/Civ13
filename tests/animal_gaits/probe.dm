@@ -39,6 +39,12 @@ var/animal_gait_probe_checks = 0
 /proc/animal_gait_probe_moving(mob/living/simple_animal/A, sheet, state, label)
 	animal_gait_probe_assert("[A.icon]" == sheet && A.icon_state == state, "[label]: [A.icon] [A.icon_state]")
 
+/// The south-west tile the animal's bounds cover, and that the engine files it there.
+/proc/animal_gait_probe_wide(mob/living/simple_animal/A, stands_x, stands_y, label)
+	var/west = A.x + (A.step_x + A.bound_x) / 32
+	var/south = A.y + (A.step_y + A.bound_y) / 32
+	animal_gait_probe_assert(west == stands_x && south == stands_y && A.x == stands_x && A.y == stands_y, "[label] stands on [west],[south], filed at [A.x],[A.y], not [stands_x],[stands_y]")
+
 /proc/animal_gait_probe_run()
 	var/plain = "icons/mob/animal.dmi"
 	var/gaits = "icons/mob/gaits/animal.dmi"
@@ -72,6 +78,36 @@ var/animal_gait_probe_checks = 0
 	animal_gait_probe_standing(cow, plain, "cow_dead", "a cow killed in mid-walk lies dead")
 	cow.gait_moved(16, 0, 4)
 	animal_gait_probe_standing(cow, plain, "cow_dead", "a carcass that is dragged does not walk")
+
+	// Animals three tiles wide step one tile the way they are told, glide, face it and stay on their tiles when they turn.
+	for (var/wide_type in list(/mob/living/simple_animal/hostile/mammoth, /mob/living/simple_animal/hostile/dinosaur/trex))
+		var/mob/living/simple_animal/wide = new wide_type(locate(8, 5, 1))
+		wide.stop_automated_movement = TRUE
+		wide.wander = FALSE
+		var/own_sheet = "[wide.icon]"
+		var/own_state = wide.icon_state
+		var/stands_x = 8
+		var/stands_y = 5
+		animal_gait_probe_wide(wide, stands_x, stands_y, "a new [wide]")
+		for (var/way in list(WEST, WEST, EAST, EAST, NORTH, WEST, SOUTH, EAST))
+			animal_gait_probe_assert(wide.ai_step(get_step(wide, way), 10), "[wide] steps [dir2text(way)]")
+			var/dx = (way == EAST) - (way == WEST)
+			var/dy = (way == NORTH) - (way == SOUTH)
+			stands_x += dx
+			stands_y += dy
+			animal_gait_probe_wide(wide, stands_x, stands_y, "[wide] told to go [dir2text(way)]")
+			animal_gait_probe_assert(wide.dir == way, "[wide] going [dir2text(way)] faces [dir2text(wide.dir)]")
+			animal_gait_probe_moving(wide, replacetext(own_sheet, "mob/", "mob/gaits/"), own_state, "[wide] going [dir2text(way)]")
+			animal_gait_probe_assert(wide.npc_smooth_from_x == -32 * dx && wide.npc_smooth_from_y == -32 * dy, "[wide] glides [dir2text(way)] from [wide.npc_smooth_from_x],[wide.npc_smooth_from_y]")
+			sleep(20)
+		animal_gait_probe_standing(wide, own_sheet, own_state, "[wide] stands")
+		wide.set_dir(WEST)
+		animal_gait_probe_wide(wide, stands_x, stands_y, "[wide] turned west")
+		step(wide, WEST)
+		animal_gait_probe_wide(wide, stands_x - 1, stands_y, "[wide] walked by the engine")
+		wide.death()
+		animal_gait_probe_wide(wide, stands_x - 1, stands_y, "a dead [wide]")
+		wide.loc = null
 
 	// The level that turns motion off.
 	var/mob/living/simple_animal/sheep/sheep = new(locate(3, 6, 1))
