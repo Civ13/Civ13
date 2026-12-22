@@ -29,7 +29,6 @@ var/global/list/sun_mast_swinging // lazy: masts whose shadow is swinging round 
 // The darkest a mast's shadow gets, under a high sun, and how much of that a low sun's long shadow keeps (as a bush's, sun_shadows.dm).
 #define SUN_MAST_SHADOW_ALPHA 150
 #define SUN_MAST_SHADOW_LOW 0.7
-#define SUN_MAST_SHADOW_FADE 5 // deciseconds a mast's shadow takes to come back after her quarter-turn swing
 
 /obj/structure/vehicleparts/movement/sail
 	var/tmp/obj/effect/sun_tree_shadow/sun_shadow_shown = null
@@ -75,27 +74,12 @@ var/global/list/sun_mast_swinging // lazy: masts whose shadow is swinging round 
 		want = sun_mast_shadow_want(holder)
 	if (want == sun_shadow_shown && holder == sun_shadow_holder)
 		return FALSE
-	var/was_swinging = sun_shadow_swinging
 	sun_mast_shadow_clear()
 	if (want && holder)
 		holder.vis_contents += want
 		sun_shadow_shown = want
 		sun_shadow_holder = holder
 		sun_shadow_shown_now(want) // 1713/sun_shadows.dm: turned views get it on the map's bearing
-		// Back after a swing it was not drawn through: it fades in rather than lying across her deck all at once. Her lean is redrawn
-		// often as she comes out of the turn, each time with a new shadow: each one carries on the fade from where it has got to.
-		var/faded = (sun_shadow_swing_until && !was_swinging) ? world.time - sun_shadow_swing_until : SUN_MAST_SHADOW_FADE
-		if (faded >= 0 && faded < SUN_MAST_SHADOW_FADE)
-			var/full = want.alpha
-			want.alpha = round(full * faded / SUN_MAST_SHADOW_FADE)
-			animate(want, alpha = full, time = SUN_MAST_SHADOW_FADE - faded)
-			// A turned view draws it by an image of its own (sun_turned_image()): that fades in with it.
-			if (want.sun_turned_images)
-				for (var/turn in want.sun_turned_images)
-					var/image/I = want.sun_turned_images[turn]
-					var/image_full = I.alpha
-					I.alpha = round(image_full * faded / SUN_MAST_SHADOW_FADE)
-					animate(I, alpha = image_full, time = SUN_MAST_SHADOW_FADE - faded)
 	return TRUE
 
 /// Returns the shadow this mast casts under the current sun as holder draws it now (deck layer, turned with her lean), or null.
@@ -342,4 +326,3 @@ var/global/list/sun_mast_swinging // lazy: masts whose shadow is swinging round 
 #undef SUN_MAST_DECK_SHADOW_LAYER
 #undef SUN_MAST_SHADOW_ALPHA
 #undef SUN_MAST_SHADOW_LOW
-#undef SUN_MAST_SHADOW_FADE

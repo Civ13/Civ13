@@ -252,6 +252,7 @@
 	desc = "A padded case with steel corners for moving stage gear."
 	icon_state = "flight_case"
 	tilt_state = "flight_case"
+	anchored = FALSE // on wheels
 
 /obj/structure/concert/hazer
 	name = "haze machine"

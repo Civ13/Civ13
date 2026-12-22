@@ -405,6 +405,7 @@
 #include "code\game\mob\living\carbon\human\dance_crews.dm"
 #include "code\game\mob\living\carbon\human\dance_easy.dm"
 #include "code\game\mob\living\carbon\human\dance_moves.dm"
+#include "code\game\mob\living\carbon\human\dance_rave.dm"
 #include "code\game\mob\living\carbon\human\dance_scenes.dm"
 #include "code\game\mob\living\carbon\human\dance_steps.dm"
 #include "code\game\mob\living\carbon\human\dance_turned.dm"
