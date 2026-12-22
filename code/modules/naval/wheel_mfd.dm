@@ -238,6 +238,8 @@
 	R["channels"] = sea_chart_channels(S.channels(), here, bow)
 	R["lays"] = S.steer_on()
 	R["line"] = sea_chart_line(S.chart_plan || S.passage, here, bow)
+	if (S.chart_plan)
+		R["followed"] = sea_chart_followed(S.passage, here, bow)
 	R["voyage"] = S.voyage_plan ? S.voyage_plan.describe() : null
 	return R
 
@@ -250,7 +252,8 @@
 	var/datum/sea_passage/P = S.chart_plan || S.passage
 	if (S.chart_plan)
 		. += list("Follow the line", "Clear the line")
-	else if (P)
+	// She may still follow one line while another is laid.
+	if (S.passage)
 		. += "Leave the line"
 	if (P && !P.channel && S.engine)
 		. += P.anchor_at_end ? "Only stop at the end" : "Anchor at the end"

@@ -133,6 +133,12 @@ var/naval_runtime_error = FALSE
 	naval_check(R["line"] && R["line"]["legs"] == 2 && R["line"]["left"] > 5, "the HELM page reads her place on it")
 	R = W.mfd_reading("CHART", ann, null)
 	naval_check(("Leave the line" in R["controls"]) && !R["line"]["draft"] && R["line"]["seconds"] > 0, "the CHART page shows it followed")
+	var/datum/sea_passage/old = S.passage
+	W.chart_laid_at = null
+	naval_check(isnull(W.mfd_order("CHART", "add", "-4,22", ann, null)) && S.passage == old && S.chart_plan && S.chart_plan.goals.len == 3, "a place added to it is laid beside it")
+	R = W.mfd_reading("CHART", ann, null)
+	naval_check(R["line"]["draft"] && length(R["followed"]) == old.points.len + 1 && ("Follow the line" in R["controls"]) && ("Leave the line" in R["controls"]), "the CHART page shows both lines, with the keys for both ([json_encode(R["controls"])])")
+	S.chart_clear()
 	naval_check(isnull(W.mfd_order("CHART", "control", "Leave the line", ann, null)) && !S.passage && !S.steer_goal, "Leave the line gives the helm back")
 	S.chart_lay(list(locate(40, 30, 2)))
 	naval_check(S.chart_plan && isnull(W.mfd_order("CHART", "control", "Clear the line", ann, null)) && !S.chart_plan, "Clear the line takes it off the chart")
@@ -166,6 +172,13 @@ var/naval_runtime_error = FALSE
 	naval_check(isnull(W.mfd_order("HELM", "control", "Go astern", ann, null)) && S.reverse && W.reversed, "Go astern backs her")
 	S.chart_lay(list(locate(30, 30, 2)))
 	naval_check(isnull(W.mfd_order("CHART", "control", "Anchor at the end", ann, null)) && S.chart_plan.anchor_at_end, "with an engine she may only stop at the end, or anchor")
+	S.anchor = FALSE
+	naval_check(isnull(W.mfd_order("CHART", "control", "Follow the line", ann, null)) && S.passage && S.passage.anchor_at_end && !S.reverse && !W.reversed, "following it she goes ahead again")
+	S.passage.finish(null)
+	S.stopmovementloop()
+	S.moving = FALSE
+	S.anchor = TRUE
+	S.chart_lay(list(locate(30, 30, 2)))
 	ann.stat = UNCONSCIOUS
 	naval_check(W.mfd_order("HELM", "control", "Weigh anchor", ann, null) == "You cannot work the wheel like this." && S.anchor, "out cold, nobody works the wheel")
 	var/datum/sea_passage/plan = S.chart_plan

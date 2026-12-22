@@ -775,6 +775,10 @@
 			C.passage.finish(null)
 		C.passage = P
 	if (S)
+		S.reverse = FALSE
+		var/obj/structure/vehicleparts/shipwheel/W = S.ship_wheel()
+		if (W)
+			W.reversed = FALSE
 		if (S.passage)
 			S.passage.finish(null)
 		S.passage = P
