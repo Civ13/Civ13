@@ -598,7 +598,7 @@
 // (not a flat tutoring bonus).
 /// Returns the time H needs to study chapter N, adjusted for language and any tutor.
 /proc/research_chapter_study_time(mob/living/human/H, datum/research_node/N, datum/language/written_in, mob/living/human/tutor)
-	var/time = round(H.scholar_study_time(N.era_tier, N.id) * language_study_factor(H, written_in))
+	var/time = round(H.scholar_study_time(N.era_tier, N.id) * language_study_factor(H, written_in) * H.divine_study_time_m()) // divine_domains.dm
 	return tutor ? round(time / tutor.tutor_rate()) : time
 
 // Study a chapter from a book or a loose torn-out chapter page.
@@ -643,13 +643,14 @@
 	if (!H.timed_study(node_id, time, anchor, permission) || QDELETED(source) || (source.loc != start_loc && source.loc != H) || !source.holds_research_chapter(node_id) || !H.Adjacent(anchor) || H.incapacitated())
 		return FALSE
 	if (H.learn_recipe_node(node_id))
+		var/study_gain = SCHOLAR_STUDY_GAIN * H.divine_study_gain_m() // divine_domains.dm
 		if (tutor && tutor.still_tutoring(H, node_id))
-			H.gain_scholarship(node_id, SCHOLAR_STUDY_GAIN * SCHOLAR_TUTOR_GAIN_MULT)
+			H.gain_scholarship(node_id, study_gain * SCHOLAR_TUTOR_GAIN_MULT)
 			tutor.gain_scholarship(node_id, SCHOLAR_STUDY_GAIN)
 			tutor.philosophy_from_tutoring(node_id, H)
 			to_chat(tutor, SPAN_NOTICE("[H] has learned [N.name] from you."))
 		else
-			H.gain_scholarship(node_id, SCHOLAR_STUDY_GAIN)
+			H.gain_scholarship(node_id, study_gain)
 		H.philosophy_from_study(node_id)
 		accolade_learned_from(H, source, node_id)
 		to_chat(H, SPAN_NOTICE("You have learned <b>[N.name]</b>. [source] can be used again."))

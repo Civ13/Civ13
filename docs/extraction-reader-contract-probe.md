@@ -21,7 +21,7 @@ exited cleanly. The close control explicitly terminated its still-waiting owner,
 which had neither receipt nor result; cleanup reported no errors. The granted
 slot was released at 18:00:55 UTC on October 13, 2026. Prior compilation failures
 (duplicate declarations, then unused-variable warnings) remain retained and do
-not count as runtime success. OpenDream and remote exact-head CI are separate.
+not count as runtime success. Remote exact-head CI is separate.
 
 The selected production proposal remains an immutable private snapshot backed by
 demonstrated exclusive host ownership. This probe measures a native candidate
@@ -48,7 +48,6 @@ It may document behavior newer than the pinned compiler.
   durability, atomic publication, antirollback or account-domain CAS.
 
 Pinned BYOND 516.1681 compiler and runtime receipts are required separately.
-OpenDream behavior is untested and cannot be inferred from BYOND observations.
 
 ## Two cooperating worlds
 

@@ -95,7 +95,7 @@ var/global/datum/deadline_queue/corpse_decay_candidates
 		return TRUE
 	if (istype(body, /mob/living/human))
 		var/mob/living/human/H = body
-		return H.stat != DEAD || H.buckled || H.taboo_vessel_kept() // taboo_powers.dm: Keep the vessel
+		return H.stat != DEAD || H.buckled || H.taboo_vessel_kept() || divine_blessed("death", H) // taboo_powers.dm: Keep the vessel; divine_domains.dm
 	return body.contents.len > 0
 
 /// Adds elapsed time and season changes to the body's decay age as of now. Returns FALSE and resets the age if it is protected or moved.

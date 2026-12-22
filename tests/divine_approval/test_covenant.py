@@ -20,7 +20,9 @@ class Covenant(unittest.TestCase):
         self.assertLess(dme.index('divine\\ritual.dm'), dme.index('divine\\covenant.dm'))
         self.assertIn('/client/proc/cmd_admin_divine_patron,', (ROOT / 'code/modules/admin/admin_verbs.dm').read_text())
         verb = body(VERB, '/client/proc/cmd_admin_divine_patron()')
-        self.assertLess(verb.index('divine_rights()'), verb.index('input('))
+        self.assertLess(verb.index('divine_rights()'), verb.index('god_window_open('))
+        act = body(VERB, '/client/proc/divine_patron_act(')
+        self.assertLess(act.index('divine_rights()'), act.index('switch (action)'))
 
     def test_beseech_only_for_followers(self):
         # Never a default verb: only an initiated character gets it.

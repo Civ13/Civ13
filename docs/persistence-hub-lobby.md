@@ -52,8 +52,8 @@ independently before the listener cutover.
   current gate is a *playable* region. [Changing it](../scripts/shard-group/README.md#ports-and-the-front-door)
   swaps game ports and can also change which world the bot watches. Do not use
   `set-gate` to install this lobby.
-- The [launcher discovery contract](../tools/opendream-client/native/SERVER-DISCOVERY.md)
-  treats the doorman as status/wake only. [HostStatus.cs](../tools/opendream-client/native/HostStatus.cs)
+- The [launcher discovery contract](../tools/launcher/native/SERVER-DISCOVERY.md)
+  treats the doorman as status/wake only. [HostStatus.cs](../tools/launcher/native/HostStatus.cs)
   fixes that endpoint at **1713** and depends on the BYOND Topic text reply
   format and JSON schema 1. The launcher still verifies the configured game
   endpoint separately. A lobby must not masquerade as gameplay status.

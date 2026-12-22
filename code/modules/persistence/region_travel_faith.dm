@@ -169,6 +169,9 @@
 	var/list/marks = divine_marks_clean(D["marks"]) // divine_avatar.dm
 	if (marks)
 		.["marks"] = marks
+	var/list/gifts = divine_gifts_clean(D["gifts"]) // divine_domains.dm
+	if (gifts)
+		.["gifts"] = gifts
 	if (region_travel_faith_text(D["renounced_by"]))
 		.["renounced_by"] = D["renounced_by"]
 	if (region_travel_faith_text(D["faith_dormant"]))
@@ -316,6 +319,7 @@
 	D["favour"] = divine_favour_now() // divine_favour.dm
 	D["renounced_by"] = divine_renounced_by
 	D["marks"] = divine_marks // divine_avatar.dm: defiler marks
+	D["gifts"] = divine_gifts // divine_domains.dm
 	D = region_travel_divine_clean(D)
 	return D.len ? D : null
 
@@ -338,6 +342,7 @@
 	divine_favour = D["favour"] // divine_favour.dm
 	divine_renounced_by = D["renounced_by"]
 	divine_marks = D["marks"] // divine_avatar.dm
+	divine_gifts = D["gifts"] // divine_domains.dm
 	if (D["apostate_of"])
 		arcane_apostate_of = D["apostate_of"]
 		arcane_apostate_at = D["apostate_at"]

@@ -69,6 +69,48 @@ var/global/list/divine_voice_last = null // god -> list("msg", "at", "echoed" = 
 			return "a step up in rank"
 	return "nothing"
 
+// ---- Loading ---------------------------------------------------------------------------------
+
+// The trials of one god as read from the shared file, or null (pantheon_clean_god).
+/proc/divine_trials_clean(list/trials)
+	if (!islist(trials))
+		return null
+	. = list()
+	for (var/list/T in trials)
+		if (!istext(T["id"]) || !istext(T["faith"]) || !(T["kind"] in divine_trial_kinds()) || !isnum(T["need"]) || !isnum(T["until"]))
+			continue
+		var/list/clean = list("id" = T["id"], "faith" = T["faith"], "kind" = T["kind"], "need" = T["need"], "until" = T["until"],
+			"story" = istext(T["story"]) ? copytext(T["story"], 1, DIVINE_TRIAL_STORY_MAX + 1) : "",
+			"winners" = isnum(T["winners"]) ? clamp(round(T["winners"]), 1, 10) : 1,
+			"posted" = isnum(T["posted"]) ? T["posted"] : T["until"])
+		var/list/reward = T["reward"]
+		clean["reward"] = islist(reward) && (reward["kind"] in list("points", "favour", "rank")) ? list("kind" = reward["kind"], "amount" = isnum(reward["amount"]) ? reward["amount"] : 0) : list("kind" = "none")
+		for (var/field in list("place", "by"))
+			if (istext(T[field]))
+				clean[field] = T[field]
+		if (T["closed"])
+			clean["closed"] = TRUE
+		var/list/progress = list()
+		if (islist(T["progress"]))
+			for (var/account in T["progress"])
+				if (istext(account) && isnum(T["progress"][account]))
+					progress[account] = T["progress"][account]
+		clean["progress"] = progress
+		var/list/done = list()
+		if (islist(T["done"]))
+			for (var/account in T["done"])
+				if (istext(account))
+					done |= account
+		clean["done"] = done
+		. += list(clean)
+	var/list/L = .
+	return L.len ? L : null
+
+/proc/divine_champion_clean(list/row)
+	if (!islist(row) || !istext(row["account"]) || !istext(row["name"]))
+		return null
+	return list("account" = row["account"], "name" = row["name"], "since" = isnum(row["since"]) ? row["since"] : world.realtime)
+
 // ---- Reading -----------------------------------------------------------------------------
 
 // The open trials of god (optionally of one faith). Closed ones are skipped.

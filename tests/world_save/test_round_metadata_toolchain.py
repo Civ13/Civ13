@@ -117,7 +117,6 @@ class CurrentRoundMetadata(unittest.TestCase):
                 self.assertEqual(summary['negative_control'], control)
                 self.assertEqual(summary['result'], EXPECTED[control])
                 self.assertTrue(all(row['exit'] == 0 for row in summary['processes']))
-                self.assertFalse(summary['opendream_verified'])
                 self.assertFalse(summary['rpo_verified'])
                 self.assertEqual(summary['toolchain_mode'], 'current-archive' if archive_mode else ('current-linux' if current_mode else 'windows-pinned'))
                 self.assertEqual(summary['archive_identity_verified'], current_mode)
