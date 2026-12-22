@@ -276,6 +276,10 @@
 /datum/agent_character/disconnect/away/proc/within_leash(atom/A)
 	return get_dist(A, home) <= AWAY_LEASH
 
+/// How far from home a worker looks for a place to build.
+/datum/agent_character/disconnect/away/proc/site_reach()
+	return AWAY_LEASH
+
 /// Tiles of the stockpile that can take I: beside its own kind of stack first, then the emptiest.
 /datum/agent_character/disconnect/away/proc/store_tiles(list/row, obj/item/I)
 	var/list/tiles = list()
