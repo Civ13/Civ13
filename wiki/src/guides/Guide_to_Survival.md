@@ -157,9 +157,13 @@ Older footwear counts too. Fur, wool and winter boots are warm and help in snow.
 
 **Hills.** On the continents many mountain ranges rise from the plains in cliffs, with gentler slopes between them. Animals climb slower too, so one chasing you uphill gains nothing on you. You can scramble up a cliff, but it is slow and tiring, so take the gentle way if you carry a load. Running down a steep slope can trip you. Hobnails and crampons make that much less likely; snowshoes and pattens make it more likely.
 
+## Deep snow
+
+Snow builds up while it falls. A thin dusting barely slows you, and the ground still shows through it. After several minutes of steady snowfall it lies deep and slows you well over twice as much, so wear snowshoes or keep to cleared roads. It melts when the air is above about 2 C.
+
 ## Clearing snow
 
-Fallen snow on grass can be scooped up with a shovel into a snow pile, leaving the grass underneath. Once the snow is gone, a shovel digs up the grass as usual.
+Fallen snow on grass can be scooped up with a shovel into a snow pile, leaving the grass underneath. Deep snow takes about three shovelfuls. Once the snow is gone, a shovel digs up the grass as usual.
 
 ## Daylight and weather transitions
 

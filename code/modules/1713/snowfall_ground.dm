@@ -3,7 +3,11 @@
 #define SNOWFALL_GROUND_INTERVAL 20
 #define SNOWFALL_STICK_C 0
 #define SNOWFALL_MELT_C 2
-#define SNOWFALL_MAX_UNITS 2
+#define SNOWFALL_MAX_UNITS 4
+// Ground near a player is visited cell by cell, once in this many ds, however big the land.
+#define SNOWFALL_NEAR_CELL 16
+#define SNOWFALL_NEAR_REACH 24
+#define SNOWFALL_NEAR_EVERY 1200
 
 var/global/list/snowfall_ground = list()
 var/global/snowfall_ground_cursor = 1
@@ -33,6 +37,21 @@ var/global/snowfall_snowy_cursor = 1
 		return weather_snow
 	return icon == 'icons/turf/snow.dmi' ? available_snow : 0
 
+// Fallen snow slows a walker by its depth: a dusting little, a deep fall as
+// much as mud. Snow that belongs to the map keeps its old, middling weight.
+/// Returns how heavy going the snow on this turf is, as a multiplier on its slowdown.
+/turf/proc/snow_depth_factor()
+	switch (weather_snow)
+		if (0)
+			return 1
+		if (1)
+			return 0.6
+		if (2)
+			return 1
+		if (3)
+			return 1.3
+	return 1.6
+
 /// Takes the snow off this turf if its state still matches the expected values. Returns FALSE when it cannot be taken.
 /turf/proc/take_snow(expected_generation = null, generated_source = null)
 	if (persistence_save_in_progress || persistence_active_operation || persistence_load_recovery_required || locate(x, y, z) != src)
@@ -45,7 +64,7 @@ var/global/snowfall_snowy_cursor = 1
 		snowfall_ground_check(FALSE) // A newly lit heater can melt cover during the action wait.
 		if (weather_snow <= 0)
 			return FALSE
-		weather_snow--
+		weather_snow -= weather_snow > 2 ? 2 : 1 // deep snow fills the shovel
 		if (weather_snow <= 0)
 			snowfall_ground_generation = ++next_snowfall_ground_generation
 		snowfall_ground_icon()
@@ -82,6 +101,8 @@ var/global/snowfall_snowy_cursor = 1
 		if (!weather_snow_overlay)
 			weather_snow_overlay = image('icons/turf/snow.dmi', icon_state = "snow", layer = 2.03)
 			weather_snow_overlay.plane = plane
+		// The ground shows through thin snow.
+		weather_snow_overlay.alpha = min(255, 45 + 53 * weather_snow)
 		overlays += weather_snow_overlay
 	else
 		weather_snow_overlay = null
@@ -121,6 +142,63 @@ var/global/snowfall_snowy_cursor = 1
 			snowfall_snowy_cursor++
 		if (world.tick_usage >= 20)
 			break
+
+// The sweep over every tile takes an hour or more on a continent, longer than a
+// storm lasts. So the 16-tile cells round each player are also visited, each
+// every SNOWFALL_NEAR_EVERY, a whole cell at a time so its snow lies even.
+var/global/list/snowfall_near_visits // "x,y,z" of a cell = when it is due again; lazy (global init limit)
+var/global/list/snowfall_near_queue // tiles of the cell being visited
+var/global/snowfall_near_at = 1
+
+/// Queues the next cell near a player that is due a visit. Returns FALSE when none is.
+/proc/snowfall_near_next_cell()
+	if (!snowfall_near_visits)
+		snowfall_near_visits = list()
+	for (var/client/C in clients)
+		var/turf/T = get_turf(C.mob)
+		if (!T)
+			continue
+		var/low_x = round(max(0, T.x - 1 - SNOWFALL_NEAR_REACH) / SNOWFALL_NEAR_CELL)
+		var/high_x = round(min(world.maxx - 1, T.x - 1 + SNOWFALL_NEAR_REACH) / SNOWFALL_NEAR_CELL)
+		var/low_y = round(max(0, T.y - 1 - SNOWFALL_NEAR_REACH) / SNOWFALL_NEAR_CELL)
+		var/high_y = round(min(world.maxy - 1, T.y - 1 + SNOWFALL_NEAR_REACH) / SNOWFALL_NEAR_CELL)
+		for (var/cx = low_x, cx <= high_x, cx++)
+			for (var/cy = low_y, cy <= high_y, cy++)
+				if (snowfall_near_queue_cell(cx, cy, T.z))
+					return TRUE
+	return FALSE
+
+/// Queues the cell cx, cy on level z if it is due a visit. Returns TRUE when it was.
+/proc/snowfall_near_queue_cell(cx, cy, z)
+	var/key = "[cx],[cy],[z]"
+	if (world.time < snowfall_near_visits[key])
+		return FALSE
+	if (snowfall_near_visits.len >= 1000)
+		var/list/waiting = list()
+		for (var/old in snowfall_near_visits)
+			if (world.time < snowfall_near_visits[old])
+				waiting[old] = snowfall_near_visits[old]
+		snowfall_near_visits = waiting
+	snowfall_near_visits[key] = world.time + SNOWFALL_NEAR_EVERY
+	var/x = cx * SNOWFALL_NEAR_CELL + 1
+	var/y = cy * SNOWFALL_NEAR_CELL + 1
+	snowfall_near_queue = block(locate(x, y, z), locate(min(world.maxx, x + SNOWFALL_NEAR_CELL - 1), min(world.maxy, y + SNOWFALL_NEAR_CELL - 1), z))
+	snowfall_near_at = 1
+	return TRUE
+
+/// Lets snow settle or melt on a batch of tiles near players, resuming the cell it was on.
+/proc/snowfall_near_step()
+	if (!weather_anywhere() && !snowfall_snowy?.len)
+		return
+	if (!snowfall_near_queue && !snowfall_near_next_cell())
+		return
+	while (snowfall_near_at <= snowfall_near_queue.len)
+		var/turf/T = snowfall_near_queue[snowfall_near_at++]
+		if (T && T.snowfall_ground_index)
+			T.snowfall_ground_check()
+		if (world.tick_usage >= 20)
+			return
+	snowfall_near_queue = null
 
 /// Checks whether snow should settle on or melt from this turf, accumulating more when accumulate is TRUE.
 /turf/proc/snowfall_ground_check(accumulate = TRUE)

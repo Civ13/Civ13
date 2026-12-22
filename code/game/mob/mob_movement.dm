@@ -797,7 +797,7 @@
 					snow_message = "You're slowed down quite a bit by the snow."
 					snow_span = "warning"
 				var/snow_footwear = footwear_terrain_mult(H, "snow")
-				standing_on_snow *= snow_footwear
+				standing_on_snow *= snow_footwear * F.snow_depth_factor()
 				if (snow_footwear <= 0.4)
 					snow_message = "Your [H.shoes.name] keep you on top of the snow."
 					snow_span = "notice"
