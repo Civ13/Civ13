@@ -136,6 +136,9 @@
 /mob/living/human/proc/carried_by_vehicle()
 	if (buckled || wheelchair_carrying || driver || driver_vehicle)
 		return TRUE
+	// A craft's own step is moving things right now (glide.dm).
+	if (craft_glide_holder)
+		return TRUE
 	var/turf/T = loc
 	if (!istype(T))
 		return FALSE
