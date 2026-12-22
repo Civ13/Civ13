@@ -103,7 +103,7 @@
 	if (held?.loc == user)
 		merged = sinew_merge_rope(cord, held)
 	if (!merged && user.loc == site)
-		for (var/obj/item/stack/material/rope/bundle in site)
+		for (var/obj/item/stack/material/rope/bundle in storey_contents(site, user))
 			if (!sinew_can_merge_rope(cord, bundle) || !bundle.alpha || bundle.invisibility > user.see_invisible || is_type_in_list(bundle, user.shouldnt_see) || !los_read_allowed(user, bundle, "click"))
 				continue
 			if (sinew_merge_rope(cord, bundle))

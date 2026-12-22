@@ -38,7 +38,7 @@
 		var/list/cargo_ids = list()
 		for (var/list/entry in garage[1]["cargo"]) cargo_ids[entry["id"]] = TRUE
 		for (var/turf/F in range(4, S.house))
-			for (var/obj/O in F)
+			for (var/obj/O in F) // any storey: found by their saved ids
 				if (ids[O.extraction_vehicle_part_id])
 					for (var/obj/child in O.contents.Copy())
 						if (ids[child.extraction_vehicle_part_id]) qdel(child)

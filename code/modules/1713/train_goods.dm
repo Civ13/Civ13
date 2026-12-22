@@ -334,7 +334,7 @@
 		if (train_livestock_room(T, src))
 			room += T
 	for (var/turf/T in pen_tiles())
-		for (var/mob/living/simple_animal/A in T)
+		for (var/mob/living/simple_animal/A in storey_contents(T, src))
 			if (!room.len)
 				return
 			if (!train_livestock(A))
@@ -357,7 +357,7 @@
 		if (T != get_turf(src) && train_livestock_room(T, src))
 			room += T
 	for (var/turf/T in deck_tiles())
-		for (var/mob/living/simple_animal/A in T)
+		for (var/mob/living/simple_animal/A in storey_contents(T, src))
 			if (!room.len)
 				return
 			if (!train_livestock(A))

@@ -37,7 +37,7 @@ class CanalSource(unittest.TestCase):
         self.assertIn("var/level = canal_level(W)", canals)
         source = canals.split('/proc/canal_flood_source_level(', 1)[1].split('/proc/', 1)[0]
         self.assertIn("!is_open_water(T)", source)
-        self.assertIn("if (locate(/obj/structure/canal_lock) in T)\n\t\treturn null", source)
+        self.assertIn("if (locate(/obj/structure/canal_lock) in T) // any storey: a lock takes the whole tile\n\t\treturn null", source)
 
     def test_trench_edits_recheck_and_keep_durable_state(self):
         trench = read('code/modules/1713/trench.dm')

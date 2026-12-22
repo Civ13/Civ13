@@ -59,7 +59,7 @@
 /proc/train_cab_engine(mob/living/human/H)
 	if (!H || !isturf(H.loc))
 		return null
-	for (var/obj/structure/O in H.loc)
+	for (var/obj/structure/O in storey_contents(H.loc, H))
 		var/obj/structure/trains/locomotive/E = null
 		var/obj/structure/trains/TR = train_deck_segment(O)
 		if (!TR && istype(O, /obj/structure/trains))

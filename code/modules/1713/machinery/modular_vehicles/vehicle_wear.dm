@@ -120,8 +120,9 @@
 			if (W.connected)
 				W.connected.update_icon()
 	for (var/obj/structure/vehicleparts/frame/F in components)
-		for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/T in F.loc)
-			T.leak_tile()
+		for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/T in F.loc) // any storey: store_aboard() checks the storey
+			if (store_aboard(T, F))
+				T.leak_tile()
 	// Driving charges the battery (vehicle_electrics.dm).
 	charge_battery_tile()
 

@@ -108,7 +108,7 @@
 	if (!T)
 		return FALSE
 	var/stack_count = 0
-	for (var/obj/item/stack/stack in T)
+	for (var/obj/item/stack/stack in storey_contents(T, S))
 		if (++stack_count >= output_stack_limit)
 			mill_stop_reason = "clear the sluice output tile and restart it"
 			return FALSE

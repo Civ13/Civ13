@@ -415,7 +415,7 @@ var/global/list/sewer_pumps = list()
 		return
 	var/storey = storey_of(entry)
 	for (var/turf/N in list(T) + floor_drain_cardinals(T))
-		for (var/obj/structure/sewer_piece/P in N)
+		for (var/obj/structure/sewer_piece/P in N) // any storey: the storey is checked below
 			if (!QDELETED(P) && storey_of(P) == storey && (!ismovable(entry) || storey_same_actual_floor(entry, P)))
 				. += P
 

@@ -572,7 +572,7 @@
 	var/list/cool = list()
 	var/list/target = list()
 	for (var/turf/T in R.turfs)
-		for (var/obj/structure/S in T)
+		for (var/obj/structure/S in T) // any storey: counted per storey below
 			if (istype(S, /obj/structure/room_climate))
 				var/obj/structure/room_climate/U = S
 				if (!U.running)

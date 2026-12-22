@@ -91,15 +91,14 @@ class StoreyLookupsTest(unittest.TestCase):
         status, out = self.run_tool(['check'])
         # A gone entry can come from two merges that crossed, so it is reported but fails nothing.
         self.assertEqual((status, out['problems'], out['stale']), (0, [], ['code/gone.dm|/proc/x|for (var/a in T)']))
-        # The base branch's own list and a scan of it together allow it; the scan alone does not.
+        # A scan of the base branch's code lets the leftover pass, but not a lookup it once stood for.
         base = self.root / 'base.json'
-        listed = self.root / 'listed.json'
         cs.write_baseline(base, counts)
-        cs.write_baseline(listed, cs.load_baseline(self.baseline))
-        status, out = self.run_tool(['check', '--allowed-baseline', str(base)])
-        self.assertEqual([p['kind'] for p in out['problems']], ['grown'])
-        status, out = self.run_tool(['check', '--allowed-baseline', str(base), '--allowed-baseline', str(listed)])
+        status, out = self.run_tool(['check', '--base-scan', str(base)])
         self.assertEqual((status, out['problems']), (0, []))
+        cs.write_baseline(base, {k: v for k, v in counts.items() if k != first})
+        status, out = self.run_tool(['check', '--base-scan', str(base)])
+        self.assertEqual([(p['kind'], p['key']) for p in out['problems']], [('storey', first)])
         # fix --new drops it.
         self.run_tool(['fix', '--new'])
         self.assertNotIn('code/gone.dm|/proc/x|for (var/a in T)', cs.load_baseline(self.baseline))

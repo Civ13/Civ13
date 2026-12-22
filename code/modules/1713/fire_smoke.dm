@@ -112,7 +112,7 @@
 		return 0
 	. = 2
 	for (var/turf/side in list(from, T))
-		for (var/obj/O in side)
+		for (var/obj/O in side) // any storey: the smoke fills the whole tile
 			if (istype(O, /obj/structure/simple_door))
 				var/obj/structure/simple_door/D = O
 				if (!D.density)
@@ -153,7 +153,7 @@
 				add_fire_smoke(T, 1)
 	// Thin smoke cannot affect breathing; retain per-human checks once started.
 	if (!(thickness < 2))
-		for (var/mob/living/human/H in here)
+		for (var/mob/living/human/H in here) // any storey: the smoke fills the whole tile
 			fire_smoke_breathe(H, thickness)
 	// Clearing: fast in the open, slowly indoors once nothing feeds it.
 	if (!door_turf_indoors(here))
