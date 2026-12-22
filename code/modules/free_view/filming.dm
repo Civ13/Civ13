@@ -100,7 +100,7 @@
 
 /// Brings the buttons back.
 /datum/film_camera/proc/show_buttons()
-	var/obj/screen/plane_master/P = LAZY_REF(hidden_plane)
+	var/obj/screen/plane_master/P = hidden_plane
 	if (!P)
 		return
 	P.alpha = 255
