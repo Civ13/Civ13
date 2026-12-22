@@ -6,7 +6,7 @@ using Civ13.Launcher.Social;
 // PublishJoin/Join wire additions, the transport's join handling and the
 // SdkPresence route (companion first, RPC-pipe fallback) over in-memory
 // channels and a fake process factory. No process, pipe or SDK opens.
-internal static class SdkPresenceTests {
+internal static partial class SdkPresenceTests {
     private static int assertions;
     private static void Check(bool value, string message) { assertions++; if (!value) throw new Exception(message); }
     private static void Refused(Action action) {
@@ -320,10 +320,11 @@ internal static class SdkPresenceTests {
         Check(session.Send(5, "on my way") && ids.Sent.Single() == (5UL, "on my way"), "Send did not reach the companion.");
         Check(!session.Send(5, new string('x', 201)) && !session.Send(0, "x"), "An invalid DM was queued.");
         session.Apply(new DirectMessageUpdate(new DirectMessage(7, 5, DateTimeOffset.UnixEpoch.AddSeconds(1), true, false, "on my way")));
-        Check(session.Conversation(5).Count == 2 && session.Unread(5) == 0, "An outgoing echo counted as unread.");
-        session.Apply(new DirectMessageResult(1, false));
-        Check(failures.SequenceEqual([(5UL, "on my way")]), "A failed send was not reported.");
-        session.Apply(new DirectMessageResult(1, false));
+        Check(session.Conversation(5).Count == 2 && session.Unread(5) == 0 && session.Outbox(5).Count == 0, "An outgoing echo counted as unread.");
+        Check(session.Send(5, "second") && ids.Next == 2, "A second message was not sent.");
+        session.Apply(new DirectMessageResult(2, false));
+        Check(failures.SequenceEqual([(5UL, "second")]), "A failed send was not reported.");
+        session.Apply(new DirectMessageResult(2, false));
         Check(failures.Count == 1, "A send result was reported twice.");
         // A DM from the Civ13 bot is a ticket-reply notice, listed even though not a friend.
         var notice = new DirectMessage(471400168973926430UL, 471400168973926430UL, DateTimeOffset.UnixEpoch, false, false, "An admin replied to your ticket");
@@ -336,7 +337,8 @@ internal static class SdkPresenceTests {
         Check(session.Conversation(5).Count == FriendsSession.MaxLines && session.Conversation(5)[^1].Text == "m119", "Conversation history was not bounded.");
         session.Apply(new FriendRemovedUpdate(6));
         Check(session.Friend(6) == null && session.Friends.Count == 1, "Unfriend was not applied.");
-        // Signing out forgets everything shown.
+        // Signing out forgets everything shown, unsent messages too.
+        Check(session.SignOut(), "Sign out did not ask the companion.");
         session.Apply(new SocialStatusUpdate(SocialState.SignedOut, 0, ""));
         Check(session.Friends.Count == 0 && session.TotalUnread == 0 && !session.Contacts.Any() && session.Self == 0, "Sign out kept friends or messages.");
         session.Unavailable();
@@ -634,6 +636,7 @@ internal static class SdkPresenceTests {
         assertions = 0; Secrets(); Wire(); Transport(); Route(); SettingsAndText();
         FriendsWire(); FriendsTransport(); FriendsModel(); FriendsRoute(); FriendsSettings();
         InvitesWire(); InvitesTransport(); InvitesModel(); InvitesRoute(); InvitesSettings();
+        RelationsWire(); RelationsTransport(); RelationsModel(); LoadingStates(); IgnorePersistence(); MessageQueue(); RelationsRoute();
         return assertions;
     }
 }

@@ -548,6 +548,44 @@ launcher says an admin replied and lists it under "Civ13 tickets"
 built-in bot ids). Without the manifest, with `sdk_presence` off or with the
 companion missing, nothing here appears.
 
+The list says "Loading friends..." while the companion connects and until its
+first full list arrives, and "Couldn't load friends." with **Retry** when the
+connection fails (Retry signs in again). Friends are grouped: **Discord
+friends**, **Civ13 friends** (game friends who are not Discord friends; a
+provisional account is marked "(Civ13 only)"), others you have messages with,
+and **Blocked**. A conversation says "This conversation syncs with Discord.",
+or "This conversation stays in Civ13." for a provisional account.
+
+Outgoing messages have a state. While Discord connects or reconnects, a message
+shows "Waiting to send" and is sent in order once it is back (at most 20 wait,
+in memory only, never logged). One that Discord refuses, or that waited two
+minutes, shows "Not sent" with **Retry**, which sends the same text again. If
+Discord signs the player out by itself, waiting messages become "Not sent"; the
+player's own Sign out or Unlink forgets them with everything else.
+
+#### Friend requests, remove, block and ignore
+
+A companion whose manifest says `"social": 3` also lists pending friend
+requests under "Friend requests:" with **Accept** / **Decline** (incoming) and
+**Cancel request** (outgoing). Friends then offers:
+- **Add friend...**: a Discord username, sent as a Discord friend request
+  (they become friends on Discord too) or a Civ13 friend request.
+- **Add as Civ13 friend** for a Discord friend, **Add on Discord** for a Civ13
+  friend who is not provisional.
+- **Remove friend** and **Block** / **Unblock**. Remove and Block ask first;
+  removing a Discord friend removes them on Discord too. A blocked person's
+  compose box is off with "You can't message this person."
+- **Ignore** / **Unignore**. The Social SDK has no ignore, so this is the
+  launcher's own: the ignored user's new messages, invites and friend requests
+  are hidden in Civ13 and raise no notification. Discord is not told. The list
+  of ignored user ids is kept in `%LOCALAPPDATA%\Civ13\discord-ignored.json`
+  (`{"schema":1,"ignored":["<user id>", ...]}`, at most 1000) and never logged.
+  Ignore works with any companion that has friends and messages.
+
+Each action shows its outcome in words, and the buttons for that person wait
+until Discord answers. A level 1 or 2 companion keeps working without these
+buttons.
+
 #### Invites and Ask to Join
 
 A companion whose manifest says `"social": 2` also handles Discord invites,

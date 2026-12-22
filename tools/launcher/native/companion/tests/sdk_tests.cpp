@@ -1,6 +1,7 @@
 // Original in-memory C ABI stand-in, handed to the backend as its function
 // table. No vendor header, implementation or DLL is used.
 #include "../discord_backend.hpp"
+#include <algorithm>
 #include <iostream>
 #include <map>
 #include <set>
@@ -86,7 +87,7 @@ std::set<void *> outstanding;
 int handles = 0, connects = 0, disconnects = 0;
 Hold authorize_hold, token_hold, update_hold, revoke_hold, send_hold, status_hook, created_hook,
     deleted_hook, updated_hook, message_hook, invite_created_hook, invite_updated_hook, accept_hold,
-    invite_send_hold;
+    invite_send_hold, relation_hold;
 // Invites: each fake invite handle is a heap FakeInvite until ActivityInvite_Drop.
 struct FakeInvite {
   uint64_t sender = 0, message = 0;
@@ -117,7 +118,7 @@ Discord_ClientResult outcome(bool ok) {
 void drop_social_hooks() {
   for (auto *h : {&status_hook, &created_hook, &deleted_hook, &updated_hook, &message_hook,
                   &authorize_hold, &token_hold, &update_hold, &revoke_hold, &send_hold,
-                  &invite_created_hook, &invite_updated_hook, &accept_hold, &invite_send_hold})
+                  &invite_created_hook, &invite_updated_hook, &accept_hold, &invite_send_hold, &relation_hold})
     h->drop();
 }
 // Hands the companion a new invite handle, as the SDK does: the callee owns it.
@@ -139,6 +140,13 @@ void fire_invite_sent(bool ok) {
   invite_send_hold = {};
   auto r = outcome(ok);
   reinterpret_cast<Discord_Client_SendActivityInviteCallback>(h.cb)(&r, h.data);
+  h.drop();
+}
+void fire_relation(bool ok) {
+  auto h = relation_hold;
+  relation_hold = {};
+  auto r = outcome(ok);
+  reinterpret_cast<Discord_Client_UpdateRelationshipCallback>(h.cb)(&r, h.data);
   h.drop();
 }
 void fire_authorize(bool ok, const std::string &code) {
@@ -571,6 +579,45 @@ uint64_t Discord_ActivityInvite_MessageId(Discord_ActivityInvite *self) { return
 Discord_ActivityActionTypes Discord_ActivityInvite_Type(Discord_ActivityInvite *self) { return invite_of(self).type; }
 bool Discord_ActivityInvite_IsValid(Discord_ActivityInvite *self) { return invite_of(self).valid; }
 void Discord_ActivityInvite_PartyId(Discord_ActivityInvite *self, Discord_String *out) { *out = give(invite_of(self).party); }
+// Relation fakes: each call records its name and target, and holds the callback.
+void Discord_Client_GetRelationshipHandle(Discord_Client *, uint64_t id, Discord_RelationshipHandle *out) {
+  out->opaque = new uint64_t(id);
+  ++handles;
+}
+void relation_call(const char *name, uint64_t to, Discord_Client_UpdateRelationshipCallback cb, Discord_FreeFn f, void *d) {
+  last_call = name;
+  call_target = to;
+  call_text.clear();
+  relation_hold.set(reinterpret_cast<void *>(cb), f, d);
+}
+void Discord_Client_SendGameFriendRequest(Discord_Client *, Discord_String name, Discord_Client_SendFriendRequestCallback cb,
+                                          Discord_FreeFn f, void *d) {
+  relation_call("game_request_name", 0, cb, f, d);
+  call_text = read(name);
+}
+void Discord_Client_SendDiscordFriendRequest(Discord_Client *, Discord_String name, Discord_Client_SendFriendRequestCallback cb,
+                                             Discord_FreeFn f, void *d) {
+  relation_call("discord_request_name", 0, cb, f, d);
+  call_text = read(name);
+}
+#define CIV13_FAKE_RELATION(name, label)                                                   \
+  void Discord_##name(Discord_Client *, uint64_t to, Discord_Client_UpdateRelationshipCallback cb, \
+                      Discord_FreeFn f, void *d) {                                          \
+    relation_call(label, to, cb, f, d);                                                     \
+  }
+CIV13_FAKE_RELATION(Client_SendGameFriendRequestById, "game_request_id")
+CIV13_FAKE_RELATION(Client_SendDiscordFriendRequestById, "discord_request_id")
+CIV13_FAKE_RELATION(Client_AcceptGameFriendRequest, "accept_game")
+CIV13_FAKE_RELATION(Client_AcceptDiscordFriendRequest, "accept_discord")
+CIV13_FAKE_RELATION(Client_RejectGameFriendRequest, "reject_game")
+CIV13_FAKE_RELATION(Client_RejectDiscordFriendRequest, "reject_discord")
+CIV13_FAKE_RELATION(Client_CancelGameFriendRequest, "cancel_game")
+CIV13_FAKE_RELATION(Client_CancelDiscordFriendRequest, "cancel_discord")
+CIV13_FAKE_RELATION(Client_RemoveGameFriend, "remove_game")
+CIV13_FAKE_RELATION(Client_RemoveDiscordAndGameFriend, "remove_both")
+CIV13_FAKE_RELATION(Client_BlockUser, "block")
+CIV13_FAKE_RELATION(Client_UnblockUser, "unblock")
+#undef CIV13_FAKE_RELATION
 bool Discord_Client_RegisterLaunchCommand(Discord_Client *, uint64_t application, Discord_String command) {
   ++launch_registrations;
   launch_app = application;
@@ -1203,6 +1250,285 @@ int main() {
         check(peer.closed());
       }
       check(live_invites == 0 && handles == 0 && results == 0 && outstanding.empty() && clients == 0);
+      // Relations extension: friend requests, blocks, remove and the loaded
+      // marker through the real adapter.
+      users[6] = {"Cy", 0, 3, 0, false, false, "", "", "", ""};  // asks to be a Discord friend
+      users[7] = {"Dee", 1, 0, 4, true, false, "", "", "", ""};  // provisional; Civ13 request sent
+      users[8] = {"Eve", 2, 2, 0, false, false, "", "", "", ""}; // blocked
+      auto relation_of = [&](const SocialEvent &e) {
+        check(e.op == Op::relation && e.payload[0] == relation_version && e.payload.size() == 13u + e.payload[12]);
+        return std::tuple{u64(e.payload, 4), RelationType(e.payload[1]), RelationType(e.payload[2]), e.payload[3] == 1,
+                          std::string(e.payload.begin() + 13, e.payload.end())};
+      };
+      {
+        store.value = "refresh-r";
+        DiscordBackend sdk(&store);
+        check(sdk.start(42));
+        check(sdk.social(1));
+        check(sdk.relations(true));
+        fire_token(true, "access-r", "refresh-r2");
+        fire_update(true);
+        fire_status(Discord_Client_Status_Ready);
+        std::set<uint64_t> friends;
+        std::map<uint64_t, std::tuple<RelationType, RelationType, bool, std::string>> relations;
+        int loaded = 0;
+        bool after_loaded = false;
+        while (auto e = sdk.take_social()) {
+          after_loaded = after_loaded || loaded > 0;
+          if (e->op == Op::friend_update)
+            friends.insert(u64(e->payload, 3));
+          else if (e->op == Op::relation) {
+            auto [id, d, g, provisional, name] = relation_of(*e);
+            relations[id] = {d, g, provisional, name};
+          } else if (e->op == Op::relations_loaded) {
+            check(e->payload == std::vector<uint8_t>{relation_version});
+            ++loaded;
+          }
+        }
+        // Friends as before; requests and blocks only as relations; the
+        // marker once, after everything else.
+        check(friends == std::set<uint64_t>{2, 3, 5} && loaded == 1 && !after_loaded);
+        check(relations.size() == 6 && !relations.count(4));
+        check(relations.at(2) == std::tuple{RelationType::friend_, RelationType::none, false, std::string("Ada")});
+        check(relations.at(3) == std::tuple{RelationType::none, RelationType::friend_, true, std::string("Bo")});
+        check(relations.at(6) == std::tuple{RelationType::pending_incoming, RelationType::none, false, std::string("Cy")});
+        check(relations.at(7) == std::tuple{RelationType::none, RelationType::pending_outgoing, true, std::string("Dee")});
+        check(relations.at(8) == std::tuple{RelationType::blocked, RelationType::none, false, std::string("Eve")});
+        auto result_of = [&](uint64_t request) {
+          auto e = sdk.take_social();
+          check(e && e->op == Op::relation_result && e->payload.size() == 10 && u64(e->payload, 2) == request);
+          return RelationOutcome(e->payload[1]);
+        };
+        // Accept picks the pending Discord request; the answer is the callback's.
+        check(sdk.relation_action(RelationAction::accept, 40, 6, ""));
+        check(last_call == "accept_discord" && call_target == 6 && handles == 0);
+        fire_relation(true);
+        check(result_of(40) == RelationOutcome::done);
+        users[6].discord = 1;
+        fire_relationship(6, false);
+        auto e = sdk.take_social();
+        check(e && e->op == Op::friend_update && u64(e->payload, 3) == 6);
+        e = sdk.take_social();
+        check(e && std::get<1>(relation_of(*e)) == RelationType::friend_);
+        check(!sdk.take_social());
+        // Nothing pending from Ada: decline is gone at once, without a call.
+        last_call.clear();
+        check(sdk.relation_action(RelationAction::decline, 41, 2, ""));
+        check(last_call.empty() && result_of(41) == RelationOutcome::gone);
+        // A pending incoming game request is declined on the game side.
+        users[4].game = 3;
+        check(sdk.relation_action(RelationAction::decline, 42, 4, ""));
+        check(last_call == "reject_game" && call_target == 4);
+        fire_relation(false);
+        check(result_of(42) == RelationOutcome::failed);
+        users[4].game = 0;
+        users[4].discord = 3;
+        check(sdk.relation_action(RelationAction::decline, 43, 4, ""));
+        check(last_call == "reject_discord");
+        fire_relation(true);
+        result_of(43);
+        users[4].discord = 0;
+        // Cancel an outgoing request; remove a Discord or a Civ13-only friend.
+        check(sdk.relation_action(RelationAction::cancel, 44, 7, ""));
+        check(last_call == "cancel_game" && call_target == 7);
+        fire_relation(true);
+        result_of(44);
+        users[3].discord = 4;
+        check(sdk.relation_action(RelationAction::cancel, 45, 3, ""));
+        check(last_call == "cancel_discord");
+        fire_relation(true);
+        result_of(45);
+        users[3].discord = 0;
+        check(sdk.relation_action(RelationAction::remove, 46, 2, ""));
+        check(last_call == "remove_both" && call_target == 2);
+        fire_relation(true);
+        result_of(46);
+        check(sdk.relation_action(RelationAction::remove, 47, 3, ""));
+        check(last_call == "remove_game" && call_target == 3);
+        fire_relation(true);
+        result_of(47);
+        check(sdk.relation_action(RelationAction::remove, 48, 7, ""));
+        check(result_of(48) == RelationOutcome::gone);
+        // Block and unblock; requests by id and by username.
+        check(sdk.relation_action(RelationAction::block, 49, 4, ""));
+        check(last_call == "block" && call_target == 4);
+        fire_relation(true);
+        result_of(49);
+        check(sdk.relation_action(RelationAction::unblock, 50, 8, ""));
+        check(last_call == "unblock" && call_target == 8);
+        fire_relation(true);
+        result_of(50);
+        check(sdk.relation_action(RelationAction::add_game_friend, 51, 2, ""));
+        check(last_call == "game_request_id" && call_target == 2);
+        fire_relation(true);
+        result_of(51);
+        check(sdk.relation_action(RelationAction::add_discord_friend, 52, 3, ""));
+        check(last_call == "discord_request_id" && call_target == 3);
+        fire_relation(true);
+        result_of(52);
+        check(sdk.relation_action(RelationAction::add_game_friend_by_name, 53, 0, "river.stone"));
+        check(last_call == "game_request_name" && call_text == "river.stone");
+        fire_relation(false);
+        check(result_of(53) == RelationOutcome::failed);
+        check(sdk.relation_action(RelationAction::add_discord_friend_by_name, 54, 0, "river.stone"));
+        check(last_call == "discord_request_name" && call_text == "river.stone");
+        fire_relation(true);
+        result_of(54);
+        // A relationship that goes away is reported with both types none.
+        users[7].game = 0;
+        fire_relationship(7, true);
+        e = sdk.take_social();
+        check(e && relation_of(*e) == std::tuple{uint64_t(7), RelationType::none, RelationType::none, false, std::string("7")});
+        // A blocked user's profile change is followed, as for friends.
+        fire_user(8);
+        e = sdk.take_social();
+        check(e && std::get<0>(relation_of(*e)) == 8 && std::get<1>(relation_of(*e)) == RelationType::blocked);
+        // Reconnecting: an action answers signed out, and the next Ready
+        // sends the whole list and the marker again.
+        fire_status(Discord_Client_Status(2));
+        while (sdk.take_social()) {
+        }
+        check(sdk.relation_action(RelationAction::block, 55, 4, ""));
+        check(result_of(55) == RelationOutcome::signed_out);
+        fire_status(Discord_Client_Status_Ready);
+        loaded = 0;
+        while (auto next = sdk.take_social())
+          loaded += next->op == Op::relations_loaded;
+        check(loaded == 1);
+        // Off: actions refuse, and no relation frames follow.
+        check(sdk.relations(false));
+        check(!sdk.relation_action(RelationAction::block, 56, 4, ""));
+        fire_relationship(8, false);
+        e = sdk.take_social();
+        check(!e);
+        sdk.stop();
+      }
+      check(handles == 0 && results == 0 && outstanding.empty() && clients == 0 && !relation_hold.cb);
+      {
+        // A launcher that never turns relations on (2.20 and older): friends
+        // only, no requests or blocks and no marker.
+        store.value = "refresh-o";
+        DiscordBackend sdk(&store);
+        check(sdk.start(42));
+        check(sdk.social(1));
+        fire_token(true, "access-o", "refresh-o2");
+        fire_update(true);
+        fire_status(Discord_Client_Status_Ready);
+        while (auto e = sdk.take_social())
+          check(e->op == Op::social_status || e->op == Op::friend_update);
+        check(!sdk.relation_action(RelationAction::block, 1, 4, ""));
+        // Turned on late: the list is sent again with requests and blocks.
+        check(sdk.relations(true));
+        int relation_frames = 0, loaded = 0;
+        while (auto e = sdk.take_social()) {
+          relation_frames += e->op == Op::relation;
+          loaded += e->op == Op::relations_loaded;
+        }
+        check(relation_frames == 5 && loaded == 1);
+        sdk.stop();
+      }
+      {
+        // A table without the relation entry points: no relations, the rest works.
+        DiscordApi no_relations = fakes;
+        no_relations.Client_UnblockUser = nullptr;
+        check(no_relations.invites_complete() && !no_relations.relations_complete());
+        set_discord_api(&no_relations);
+        DiscordBackend sdk(&store);
+        check(sdk.start(42));
+        check(sdk.social(1));
+        check(!sdk.relations(true) && !sdk.relation_action(RelationAction::block, 1, 4, ""));
+        sdk.stop();
+        set_discord_api(&fakes);
+      }
+      check(handles == 0 && results == 0 && outstanding.empty() && clients == 0);
+      {
+        // Through the peer: relation frames cross only after Relations, and a
+        // malformed action closes the session.
+        store.value = "refresh-q";
+        auto action = [](RelationAction kind, uint64_t request, uint64_t target, const std::string &name) {
+          std::vector<uint8_t> p{relation_version, uint8_t(kind)};
+          for (uint64_t v : {request, target})
+            for (int i = 0; i < 8; ++i)
+              p.push_back(uint8_t(v >> (8 * i)));
+          p.insert(p.end(), name.begin(), name.end());
+          return p;
+        };
+        auto session = [&](auto body) {
+          DiscordBackend sdk(&store);
+          Profile profile{"Civ13.com", "42", 1714};
+          Peer peer(profile, sdk, 0);
+          uint64_t id = 0;
+          auto send = [&](Op op, std::vector<uint8_t> payload) { peer.feed(encode({op, ++id, std::move(payload)}), 1); };
+          send(Op::hello, profile_bytes(profile));
+          peer.acknowledge_output();
+          body(sdk, peer, send);
+        };
+        session([&](DiscordBackend &, Peer &peer, auto &send) {
+          send(Op::social, {social_version, 1});
+          fire_token(true, "access-q", "refresh-q2");
+          fire_update(true);
+          fire_status(Discord_Client_Status_Ready);
+          std::vector<Op> seen;
+          for (int i = 0; i < 30 && !peer.closed(); ++i) {
+            peer.tick(1);
+            if (peer.output())
+              seen.push_back(peer.output()->op);
+            peer.acknowledge_output();
+          }
+          check(std::find(seen.begin(), seen.end(), Op::relation) == seen.end() &&
+                std::find(seen.begin(), seen.end(), Op::relations_loaded) == seen.end());
+          send(Op::relation_action, action(RelationAction::block, 1, 4, ""));
+          check(peer.closed());
+        });
+        session([&](DiscordBackend &, Peer &peer, auto &send) {
+          send(Op::social, {social_version, 1});
+          send(Op::relations, {relation_version, 1});
+          check(!peer.closed());
+          fire_token(true, "access-q", "refresh-q3");
+          fire_update(true);
+          fire_status(Discord_Client_Status_Ready);
+          std::vector<Op> seen;
+          for (int i = 0; i < 40 && !peer.closed(); ++i) {
+            peer.tick(1);
+            if (peer.output())
+              seen.push_back(peer.output()->op);
+            peer.acknowledge_output();
+          }
+          check(std::count(seen.begin(), seen.end(), Op::relation) == 5 && !seen.empty() && seen.back() == Op::relations_loaded);
+          send(Op::relation_action, action(RelationAction::add_discord_friend_by_name, 2, 0, "river.stone"));
+          check(!peer.closed() && last_call == "discord_request_name" && call_text == "river.stone");
+          fire_relation(true);
+          peer.tick(1);
+          check(peer.output() && peer.output()->op == Op::relation_result && peer.output()->payload[1] == 0);
+          peer.acknowledge_output();
+          send(Op::relation_action, action(RelationAction::block, 3, 8, ""));
+          check(!peer.closed() && last_call == "block" && call_target == 8);
+          fire_relation(true);
+        });
+        for (auto bad : {action(RelationAction::add_game_friend_by_name, 1, 5, "river.stone"),
+                         action(RelationAction::add_game_friend_by_name, 1, 0, "x"),
+                         action(RelationAction::add_game_friend_by_name, 1, 0, "has space"),
+                         action(RelationAction::add_game_friend_by_name, 1, 0, std::string(33, 'a')),
+                         action(RelationAction::block, 1, 4, "text"), action(RelationAction::block, 1, 0, ""),
+                         action(RelationAction::block, 0, 4, ""), action(RelationAction(11), 1, 4, ""),
+                         action(RelationAction(0), 1, 4, "")}) {
+          session([&](DiscordBackend &, Peer &peer, auto &send) {
+            send(Op::social, {social_version, 1});
+            send(Op::relations, {relation_version, 1});
+            send(Op::relation_action, bad);
+            check(peer.closed());
+          });
+          token_hold.drop();
+        }
+        session([&](DiscordBackend &, Peer &peer, auto &send) {
+          send(Op::relations, {relation_version, 2});
+          check(peer.closed());
+        });
+        token_hold.drop();
+      }
+      check(handles == 0 && results == 0 && outstanding.empty() && clients == 0 && !relation_hold.cb);
+      check(valid_username("river.stone") && valid_username("ab") && !valid_username("a") &&
+            !valid_username(std::string(33, 'a')) && !valid_username("a b") && !valid_username("caf\xc3\xa9"));
       // Encoders make text fit.
       bool cut = false;
       check(fit_text("a\x01" "b\xff", 10, &cut) == "a?b?" && !cut);

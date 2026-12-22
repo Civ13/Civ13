@@ -2063,7 +2063,7 @@ internal sealed partial class LauncherWindow : Form {
             return;
         }
         if (presence == null) {
-            presence = Social.SdkPresence.Create(presenceSettings, Console.WriteLine, intent => _ = JoinFromDiscord(intent));
+            presence = Social.SdkPresence.Create(presenceSettings, Console.WriteLine, intent => _ = JoinFromDiscord(intent), dataRoot: root);
             if (presence is Social.SdkPresence sdkPresence) {
                 AttachFriends(sdkPresence.Social);
                 presencePump.Tick -= PumpPresence;

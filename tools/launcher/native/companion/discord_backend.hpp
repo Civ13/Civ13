@@ -29,6 +29,9 @@ public:
   bool invites(bool on) override;
   bool invite_action(InviteAction action, uint64_t request, uint64_t target,
                      const std::string &text) override;
+  bool relations(bool on) override;
+  bool relation_action(RelationAction action, uint64_t request, uint64_t target,
+                       const std::string &name) override;
   void clear() noexcept override;
   void stop() noexcept override;
 

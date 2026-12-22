@@ -33,7 +33,9 @@ enum Discord_ActivityActionTypes { Discord_ActivityActionTypes_Invalid = 0, Disc
 enum Discord_ActivityGamePlatforms { Discord_ActivityGamePlatforms_Desktop = 1 };
 enum Discord_StatusType { Discord_StatusType_Online = 0, Discord_StatusType_Offline = 1,
   Discord_StatusType_Blocked = 2, Discord_StatusType_Invisible = 5, Discord_StatusType_Unknown = 7 };
-enum Discord_RelationshipType { Discord_RelationshipType_None = 0, Discord_RelationshipType_Friend = 1 };
+enum Discord_RelationshipType { Discord_RelationshipType_None = 0, Discord_RelationshipType_Friend = 1,
+  Discord_RelationshipType_Blocked = 2, Discord_RelationshipType_PendingIncoming = 3,
+  Discord_RelationshipType_PendingOutgoing = 4 };
 enum Discord_AuthorizationTokenType { Discord_AuthorizationTokenType_Bearer = 1 };
 enum Discord_Client_Status { Discord_Client_Status_Disconnected = 0, Discord_Client_Status_Ready = 3 };
 enum Discord_Client_Error { Discord_Client_Error_None = 0 };
@@ -63,13 +65,16 @@ typedef void (*Discord_Client_ActivityInviteCallback)(Discord_ActivityInvite *in
 typedef void (*Discord_Client_AcceptActivityInviteCallback)(Discord_ClientResult *result, Discord_String joinSecret,
                                                             void *userData);
 typedef void (*Discord_Client_SendActivityInviteCallback)(Discord_ClientResult *result, void *userData);
+typedef void (*Discord_Client_UpdateRelationshipCallback)(Discord_ClientResult *result, void *userData);
+typedef void (*Discord_Client_SendFriendRequestCallback)(Discord_ClientResult *result, void *userData);
 }
 
 namespace civ13::social {
 // X(name, return type, parameters): each entry is exported as Discord_<name>.
 #define CIV13_DISCORD_FUNCTIONS(X)                                                        \
   CIV13_DISCORD_CORE_FUNCTIONS(X) CIV13_DISCORD_SOCIAL_FUNCTIONS(X)                       \
-  CIV13_DISCORD_INVITE_FUNCTIONS(X) CIV13_DISCORD_LAUNCH_FUNCTIONS(X)
+  CIV13_DISCORD_INVITE_FUNCTIONS(X) CIV13_DISCORD_LAUNCH_FUNCTIONS(X)                       \
+  CIV13_DISCORD_RELATION_FUNCTIONS(X)
 
 // Presence and Join: all of these must resolve for the backend to start.
 #define CIV13_DISCORD_CORE_FUNCTIONS(X)                                                   \
@@ -206,6 +211,31 @@ namespace civ13::social {
   X(ActivityInvite_IsValid, bool, (Discord_ActivityInvite *))                             \
   X(ActivityInvite_PartyId, void, (Discord_ActivityInvite *, Discord_String *))
 
+// Friend requests, removing and blocking (relations extension): optional on
+// top of the social functions; without all of them the companion reports no
+// pending requests or blocks and refuses relation actions.
+#define CIV13_DISCORD_RELATION_ID_CALL(X, name)                                           \
+  X(name, void, (Discord_Client *, uint64_t, Discord_Client_UpdateRelationshipCallback,   \
+                 Discord_FreeFn, void *))
+#define CIV13_DISCORD_RELATION_FUNCTIONS(X)                                               \
+  X(Client_GetRelationshipHandle, void, (Discord_Client *, uint64_t, Discord_RelationshipHandle *)) \
+  X(Client_SendGameFriendRequest, void,                                                   \
+    (Discord_Client *, Discord_String, Discord_Client_SendFriendRequestCallback, Discord_FreeFn, void *)) \
+  X(Client_SendDiscordFriendRequest, void,                                                \
+    (Discord_Client *, Discord_String, Discord_Client_SendFriendRequestCallback, Discord_FreeFn, void *)) \
+  CIV13_DISCORD_RELATION_ID_CALL(X, Client_SendGameFriendRequestById)                     \
+  CIV13_DISCORD_RELATION_ID_CALL(X, Client_SendDiscordFriendRequestById)                  \
+  CIV13_DISCORD_RELATION_ID_CALL(X, Client_AcceptGameFriendRequest)                       \
+  CIV13_DISCORD_RELATION_ID_CALL(X, Client_AcceptDiscordFriendRequest)                    \
+  CIV13_DISCORD_RELATION_ID_CALL(X, Client_RejectGameFriendRequest)                       \
+  CIV13_DISCORD_RELATION_ID_CALL(X, Client_RejectDiscordFriendRequest)                    \
+  CIV13_DISCORD_RELATION_ID_CALL(X, Client_CancelGameFriendRequest)                       \
+  CIV13_DISCORD_RELATION_ID_CALL(X, Client_CancelDiscordFriendRequest)                    \
+  CIV13_DISCORD_RELATION_ID_CALL(X, Client_RemoveGameFriend)                              \
+  CIV13_DISCORD_RELATION_ID_CALL(X, Client_RemoveDiscordAndGameFriend)                    \
+  CIV13_DISCORD_RELATION_ID_CALL(X, Client_BlockUser)                                     \
+  CIV13_DISCORD_RELATION_ID_CALL(X, Client_UnblockUser)
+
 // Lets Discord start the launcher for a Join while it is closed. Optional.
 #define CIV13_DISCORD_LAUNCH_FUNCTIONS(X)                                                 \
   X(Client_RegisterLaunchCommand, bool, (Discord_Client *, uint64_t, Discord_String))
@@ -228,6 +258,11 @@ struct DiscordApi {
   bool invites_complete() const noexcept {
     bool ok = social_complete();
     CIV13_DISCORD_INVITE_FUNCTIONS(CIV13_DISCORD_PRESENT)
+    return ok;
+  }
+  bool relations_complete() const noexcept {
+    bool ok = social_complete();
+    CIV13_DISCORD_RELATION_FUNCTIONS(CIV13_DISCORD_PRESENT)
 #undef CIV13_DISCORD_PRESENT
     return ok;
   }

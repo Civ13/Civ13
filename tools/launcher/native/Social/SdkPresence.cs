@@ -32,23 +32,28 @@ public sealed class SdkPresence : ILauncherPresence {
     private Action<ILauncherPresence>? replay;
     private PresenceTransportResult? result;
     private bool publishing, disposed;
-    private readonly bool invites;
+    private readonly bool invites, relations;
     public event Action<JoinIntent>? JoinRequested;
     // Friends and DMs, when the installed companion declares social extension 1.
     public FriendsSession? Social { get; }
     public bool UsingCompanion => fallback == null && !disposed;
 
     public SdkPresence(CompanionProfile profile, ICompanionProcessFactory factory, TimeProvider clock,
-        Func<ILauncherPresence> fallbackFactory, Action<string> log, IEnumerable<ulong>? socialNoticeSenders = null, bool invites = false) {
+        Func<ILauncherPresence> fallbackFactory, Action<string> log, IEnumerable<ulong>? socialNoticeSenders = null, bool invites = false,
+        bool relations = false, IgnoreList? ignored = null) {
         ArgumentNullException.ThrowIfNull(profile); ArgumentNullException.ThrowIfNull(factory);
         ArgumentNullException.ThrowIfNull(fallbackFactory); ArgumentNullException.ThrowIfNull(log);
         this.profile = profile; this.clock = clock ?? throw new ArgumentNullException(nameof(clock));
         this.fallbackFactory = fallbackFactory; this.log = log;
         // Invites and Ask to Join need the social session and a companion that declares them.
         this.invites = invites && socialNoticeSenders != null;
+        // Friend requests, remove and block need a companion that declares level 3.
+        this.relations = relations && socialNoticeSenders != null;
         if (socialNoticeSenders != null)
             Social = new FriendsSession(socialNoticeSenders, RequestSocial, (to, text) => transport?.SendDirectMessage(to, text) ?? 0,
-                this.invites ? (action, target, text) => fallback == null ? transport?.SendInviteAction(action, target, text) ?? 0 : 0 : null);
+                this.invites ? (action, target, text) => fallback == null ? transport?.SendInviteAction(action, target, text) ?? 0 : 0 : null,
+                this.relations ? (action, target, name) => fallback == null ? transport?.SendRelationAction(action, target, name) ?? 0 : 0 : null,
+                ignored, clock);
         host = new CompanionProcessHost(profile, factory, clock);
         host.SetEnabled(true);
         if (!host.Begin()) Fail("the companion did not start");
@@ -69,8 +74,11 @@ public sealed class SdkPresence : ILauncherPresence {
     public static bool DeclaresSocial(string? launcherDirectory = null) => SocialLevel(launcherDirectory) >= 1;
     // Whether it also speaks the invites extension (Invite / Ask to join).
     public static bool DeclaresInvites(string? launcherDirectory = null) => SocialLevel(launcherDirectory) >= 2;
+    // Whether it also speaks the relations extension (friend requests, remove, block).
+    public static bool DeclaresRelations(string? launcherDirectory = null) => SocialLevel(launcherDirectory) >= 3;
 
-    // The manifest's "social" level: 0 none, 1 friends and messages, 2 also invites.
+    // The manifest's "social" level: 0 none, 1 friends and messages, 2 also
+    // invites, 3 also friend requests, remove and block.
     public static int SocialLevel(string? launcherDirectory = null) {
         try {
             var path = Path.Combine(launcherDirectory ?? AppContext.BaseDirectory, Folder, Manifest);
@@ -83,8 +91,10 @@ public sealed class SdkPresence : ILauncherPresence {
     }
 
     // The presence route for the window: the companion when opted in and
-    // installed, otherwise the RPC pipe. Logs which one and why.
-    public static ILauncherPresence Create(PresenceSettings settings, Action<string> log, Action<JoinIntent> join, string? launcherDirectory = null) {
+    // installed, otherwise the RPC pipe. Logs which one and why. dataRoot is the
+    // launcher data folder, for the ignore list (in memory only without it).
+    public static ILauncherPresence Create(PresenceSettings settings, Action<string> log, Action<JoinIntent> join, string? launcherDirectory = null,
+        string? dataRoot = null) {
         var applicationId = settings.ApplicationId ?? throw new ArgumentException("No Discord application.", nameof(settings));
         ILauncherPresence Pipe() => new DiscordPresence(applicationId);
         if (!settings.SdkPresence) return Pipe();
@@ -96,10 +106,11 @@ public sealed class SdkPresence : ILauncherPresence {
         var level = SocialLevel(launcherDirectory);
         var social = level >= 1;
         var presence = new SdkPresence(profile, new WindowsCompanionFactory(exe, TimeProvider.System, enabled: true), TimeProvider.System, Pipe, log,
-            social ? settings.NoticeSenders : null, level >= 2);
+            social ? settings.NoticeSenders : null, level >= 2, level >= 3, social && dataRoot != null ? IgnoreList.ForRoot(dataRoot) : null);
         presence.JoinRequested += join;
         log("Discord presence goes through the Social SDK companion (Join enabled" +
-            (level >= 2 ? ", friends, messages and invites available)." : social ? ", friends and messages available)." : ")."));
+            (level >= 3 ? ", friends, friend requests, messages and invites available)." :
+             level >= 2 ? ", friends, messages and invites available)." : social ? ", friends and messages available)." : ")."));
         return presence;
     }
 
@@ -151,10 +162,12 @@ public sealed class SdkPresence : ILauncherPresence {
             // Only a saved sign-in: nothing asks the player until they press Sign in.
             if (Social != null) transport.RequestSocial(SocialMode.SavedSignIn);
             if (invites) transport.RequestInvites(true);
+            if (relations) transport.RequestRelations(true);
         }
         transport.RunCallbacks();
         if (transport == null) return;
         while (Social != null && transport.TryTakeSocial(out var update)) Social.Apply(update!);
+        Social?.Tick();
         if (result is { } settled) {
             result = null; publishing = false;
             if (settled != PresenceTransportResult.Accepted) { Fail("Discord " + settled.ToString().ToLowerInvariant()); return; }

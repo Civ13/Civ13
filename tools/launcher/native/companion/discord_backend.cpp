@@ -252,6 +252,15 @@ bool DiscordBackend::invite_action(InviteAction action, uint64_t request, uint64
   state_->check();
   return state_->live && social_ && social_->act(action, request, target, text);
 }
+bool DiscordBackend::relations(bool on) {
+  state_->check();
+  return state_->live && social_ && social_->relations(on);
+}
+bool DiscordBackend::relation_action(RelationAction action, uint64_t request, uint64_t target,
+                                     const std::string &name) {
+  state_->check();
+  return state_->live && social_ && social_->relate(action, request, target, name);
+}
 std::optional<std::string> DiscordBackend::take_join() {
   auto &s = *state_;
   s.check();

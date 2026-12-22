@@ -32,6 +32,17 @@ bool adopt(Discord_ClientResult *result) noexcept {
 }
 constexpr size_t max_events = 128;
 constexpr size_t max_invites = 16;
+// The SDK's relationship type as the wire carries it; implicit and suggested
+// relationships are not shown.
+RelationType relation_type(Discord_RelationshipType t) noexcept {
+  switch (t) {
+  case Discord_RelationshipType_Friend: return RelationType::friend_;
+  case Discord_RelationshipType_Blocked: return RelationType::blocked;
+  case Discord_RelationshipType_PendingIncoming: return RelationType::pending_incoming;
+  case Discord_RelationshipType_PendingOutgoing: return RelationType::pending_outgoing;
+  default: return RelationType::none;
+  }
+}
 } // namespace
 
 struct DiscordSocial::State {
@@ -45,6 +56,10 @@ struct DiscordSocial::State {
   std::string self_name, verifier;
   std::deque<SocialEvent> events;
   std::set<uint64_t> dirty, known;
+  // Relations extension: requests and blocks are reported too, and the end of
+  // the first list after Ready is announced once (loading).
+  bool relations_on = false, loading = false;
+  std::set<uint64_t> relation_ids;
   // Invites the player may still answer, by the companion's own local id.
   // Each handle is owned here and dropped when removed. Never logged.
   struct Kept {
@@ -197,13 +212,7 @@ struct DiscordSocial::State {
           api().UserHandle_Drop(&me);
         }
         s->set(SocialState::ready);
-        Discord_RelationshipHandleSpan all{};
-        api().Client_GetRelationships(s->client, &all);
-        for (size_t i = 0; i < all.size; ++i) {
-          s->dirty.insert(api().RelationshipHandle_Id(&all.ptr[i]));
-          api().RelationshipHandle_Drop(&all.ptr[i]);
-        }
-        api().Free(all.ptr);
+        s->rescan();
       } else if (value == Discord_Client_Status_Disconnected) {
         if (s->state == SocialState::ready || s->state == SocialState::connecting)
           s->set(SocialState::failed);
@@ -211,6 +220,17 @@ struct DiscordSocial::State {
         s->set(SocialState::connecting); // Reconnecting
     } catch (...) {
     }
+  }
+  // Every relationship is described again; loading until the list is out.
+  void rescan() {
+    Discord_RelationshipHandleSpan all{};
+    api().Client_GetRelationships(client, &all);
+    for (size_t i = 0; i < all.size; ++i) {
+      dirty.insert(api().RelationshipHandle_Id(&all.ptr[i]));
+      api().RelationshipHandle_Drop(&all.ptr[i]);
+    }
+    api().Free(all.ptr);
+    loading = true;
   }
   static void related(uint64_t user, bool, void *data) noexcept {
     if (auto s = current(data, true); s && user)
@@ -220,7 +240,7 @@ struct DiscordSocial::State {
       }
   }
   static void user_updated(uint64_t user, void *data) noexcept {
-    if (auto s = current(data, true); s && s->known.count(user))
+    if (auto s = current(data, true); s && (s->known.count(user) || s->relation_ids.count(user)))
       try {
         s->dirty.insert(user);
       } catch (...) {
@@ -371,28 +391,41 @@ struct DiscordSocial::State {
       }
     wipe(value);
   }
-  // One friend's current line, or a removal when no longer a friend.
-  std::optional<SocialEvent> describe(uint64_t id) {
+  // One friend's current line, or a removal when no longer a friend. With
+  // relations on, also the user's relationship (requests and blocks), or its
+  // removal when there is none any more.
+  std::vector<SocialEvent> describe(uint64_t id) {
     Discord_UserHandle u{};
     std::optional<Friend> found;
+    std::optional<Relation> relation;
     if (api().Client_GetUser(client, id, &u) && u.opaque) {
       Discord_RelationshipHandle r{};
       api().UserHandle_Relationship(&u, &r);
       Friend f;
       f.id = id;
+      auto discord = RelationType::none, game = RelationType::none;
       if (r.opaque) {
-        if (api().RelationshipHandle_DiscordRelationshipType(&r) == Discord_RelationshipType_Friend)
+        discord = relation_type(api().RelationshipHandle_DiscordRelationshipType(&r));
+        game = relation_type(api().RelationshipHandle_GameRelationshipType(&r));
+        if (discord == RelationType::friend_)
           f.flags |= 1;
-        if (api().RelationshipHandle_GameRelationshipType(&r) == Discord_RelationshipType_Friend)
+        if (game == RelationType::friend_)
           f.flags |= 2;
         api().RelationshipHandle_Drop(&r);
       }
-      if (f.flags) {
+      const bool listed = relations_on && (discord != RelationType::none || game != RelationType::none);
+      if (f.flags || listed) {
         if (api().UserHandle_IsProvisional(&u))
           f.flags |= 4;
         Discord_String name{};
         api().UserHandle_DisplayName(&u, &name);
         f.name = own(name);
+        if (f.name.empty())
+          f.name = std::to_string(id);
+      }
+      if (listed)
+        relation = Relation{id, discord, game, (f.flags & 4) != 0, f.name};
+      if (f.flags & 3) {
         auto st = api().UserHandle_Status(&u);
         f.status = st == Discord_StatusType_Blocked || st == Discord_StatusType_Invisible
                        ? uint8_t(Discord_StatusType_Offline)
@@ -417,19 +450,34 @@ struct DiscordSocial::State {
           }
           api().Activity_Drop(&a);
         }
-        if (f.name.empty())
-          f.name = std::to_string(id);
         found = std::move(f);
       }
       api().UserHandle_Drop(&u);
     }
+    std::vector<SocialEvent> out;
     if (found) {
       known.insert(id);
-      return friend_event(*found);
+      out.push_back(friend_event(*found));
+    } else if (known.erase(id))
+      out.push_back(friend_removed_event(id));
+    if (relation) {
+      relation_ids.insert(id);
+      out.push_back(relation_event(*relation));
+    } else if (relation_ids.erase(id)) {
+      Relation gone;
+      gone.id = id;
+      out.push_back(relation_event(gone));
     }
-    if (known.erase(id))
-      return friend_removed_event(id);
-    return std::nullopt;
+    return out;
+  }
+  static void relation_done(Discord_ClientResult *result, void *data) noexcept {
+    const bool ok = adopt(result);
+    auto &h = *static_cast<Hook *>(data);
+    if (auto s = h.state.lock(); s && s->live && s->mode != 0)
+      try {
+        s->push(relation_result_event(h.request, ok ? RelationOutcome::done : RelationOutcome::failed));
+      } catch (...) {
+      }
   }
 };
 
@@ -475,6 +523,8 @@ bool DiscordSocial::mode(uint8_t value) {
     }
     s.dirty.clear();
     s.known.clear();
+    s.relation_ids.clear();
+    s.loading = false;
     s.events.clear();
     s.forget_all();
     s.mode = value == 3 ? 1 : 0; // Sign out still reports, then waits
@@ -527,10 +577,97 @@ std::optional<SocialEvent> DiscordSocial::take() {
   while (s.state == SocialState::ready && !s.dirty.empty()) {
     auto id = *s.dirty.begin();
     s.dirty.erase(s.dirty.begin());
-    if (auto e = s.describe(id))
-      return e;
+    auto lines = s.describe(id);
+    if (lines.empty())
+      continue;
+    for (size_t i = 1; i < lines.size(); ++i)
+      s.push(std::move(lines[i])); // The queue is empty here: order is kept.
+    return std::move(lines.front());
+  }
+  if (s.loading && s.state == SocialState::ready) {
+    s.loading = false;
+    if (s.relations_on)
+      return relations_loaded_event();
   }
   return std::nullopt;
+}
+
+bool DiscordSocial::relations(bool on) {
+  auto &s = *state_;
+  if (!s.live || !discord_api() || !discord_api()->relations_complete()) {
+    s.relations_on = false;
+    return false;
+  }
+  const bool was = s.relations_on;
+  s.relations_on = on;
+  if (!on)
+    s.relation_ids.clear();
+  else if (!was && s.state == SocialState::ready)
+    s.rescan(); // Turned on late: list everyone again with requests and blocks.
+  return true;
+}
+
+bool DiscordSocial::relate(RelationAction action, uint64_t request, uint64_t target, const std::string &name) {
+  auto &s = *state_;
+  if (!s.live || s.mode == 0 || !s.relations_on)
+    return false;
+  if (s.state != SocialState::ready) {
+    s.push(relation_result_event(request, RelationOutcome::signed_out));
+    return true;
+  }
+  using ById = void (*)(Discord_Client *, uint64_t, Discord_Client_UpdateRelationshipCallback, Discord_FreeFn, void *);
+  auto call = [&](ById fn) {
+    fn(s.client, target, State::relation_done, State::release, s.hook(request));
+    return true;
+  };
+  switch (action) {
+  case RelationAction::add_game_friend:
+    return call(api().Client_SendGameFriendRequestById);
+  case RelationAction::add_discord_friend:
+    return call(api().Client_SendDiscordFriendRequestById);
+  case RelationAction::add_game_friend_by_name:
+    api().Client_SendGameFriendRequest(s.client, view(name), State::relation_done, State::release, s.hook(request));
+    return true;
+  case RelationAction::add_discord_friend_by_name:
+    api().Client_SendDiscordFriendRequest(s.client, view(name), State::relation_done, State::release, s.hook(request));
+    return true;
+  case RelationAction::block:
+    return call(api().Client_BlockUser);
+  case RelationAction::unblock:
+    return call(api().Client_UnblockUser);
+  default:
+    break;
+  }
+  // The rest act on the relationship as it is now: the Discord one first.
+  Discord_RelationshipHandle r{};
+  api().Client_GetRelationshipHandle(s.client, target, &r);
+  auto discord = RelationType::none, game = RelationType::none;
+  if (r.opaque) {
+    discord = relation_type(api().RelationshipHandle_DiscordRelationshipType(&r));
+    game = relation_type(api().RelationshipHandle_GameRelationshipType(&r));
+    api().RelationshipHandle_Drop(&r);
+  }
+  auto pick = [&](RelationType wanted, ById on_discord, ById on_game) {
+    if (discord == wanted)
+      return call(on_discord);
+    if (game == wanted)
+      return call(on_game);
+    s.push(relation_result_event(request, RelationOutcome::gone));
+    return true;
+  };
+  switch (action) {
+  case RelationAction::accept:
+    return pick(RelationType::pending_incoming, api().Client_AcceptDiscordFriendRequest, api().Client_AcceptGameFriendRequest);
+  case RelationAction::decline:
+    return pick(RelationType::pending_incoming, api().Client_RejectDiscordFriendRequest, api().Client_RejectGameFriendRequest);
+  case RelationAction::cancel:
+    return pick(RelationType::pending_outgoing, api().Client_CancelDiscordFriendRequest, api().Client_CancelGameFriendRequest);
+  case RelationAction::remove:
+    // Removing a Discord friend here removes the Civ13 friendship too.
+    return pick(RelationType::friend_, api().Client_RemoveDiscordAndGameFriend, api().Client_RemoveGameFriend);
+  default:
+    return false;
+  }
 }
 
 bool DiscordSocial::invites(bool on) {
@@ -600,6 +737,7 @@ void DiscordSocial::stop() noexcept {
   s.live = false;
   s.mode = 0;
   s.invites_on = false;
+  s.relations_on = false;
   wipe(s.verifier);
   s.events.clear();
   s.forget_all();

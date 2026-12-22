@@ -174,6 +174,34 @@ SocialEvent invite_result_event(uint64_t request, InviteOutcome outcome) {
   add(b, request, 8);
   return {Op::invite_result, std::move(b)};
 }
+bool valid_username(const std::string &value) noexcept {
+  if (value.size() < min_username || !ascii(value, max_username))
+    return false;
+  return value.find(' ') == std::string::npos;
+}
+SocialEvent relation_event(const Relation &r) {
+  if (r.id == 0)
+    throw std::invalid_argument("relation");
+  auto type = [](RelationType t) {
+    return uint8_t(t) > uint8_t(RelationType::pending_outgoing) ? uint8_t(0) : uint8_t(t);
+  };
+  auto name = fit_text(r.name, max_name);
+  if (name.empty())
+    name = std::to_string(r.id);
+  std::vector<uint8_t> b{relation_version, type(r.discord), type(r.game), uint8_t(r.provisional ? 1 : 0)};
+  add(b, r.id, 8);
+  b.push_back(uint8_t(name.size()));
+  b.insert(b.end(), name.begin(), name.end());
+  return {Op::relation, std::move(b)};
+}
+SocialEvent relation_result_event(uint64_t request, RelationOutcome outcome) {
+  if (request == 0 || uint8_t(outcome) > uint8_t(RelationOutcome::signed_out))
+    throw std::invalid_argument("relation result");
+  std::vector<uint8_t> b{relation_version, uint8_t(outcome)};
+  add(b, request, 8);
+  return {Op::relation_result, std::move(b)};
+}
+SocialEvent relations_loaded_event() { return {Op::relations_loaded, {relation_version}}; }
 uint64_t application_id(const Profile &p) {
   if (p.application.empty() || p.application.size() > 20 ||
       p.application[0] == '0')
@@ -239,7 +267,7 @@ std::vector<uint8_t> profile_bytes(const Profile &p) {
 }
 std::vector<uint8_t> encode(const Frame &f) {
   if (f.id == 0 || f.payload.size() > 256 || uint8_t(f.op) < 1 ||
-      uint8_t(f.op) > uint8_t(Op::invite_result))
+      uint8_t(f.op) > uint8_t(Op::relations_loaded))
     throw std::invalid_argument("frame");
   std::vector<uint8_t> b(20 + f.payload.size());
   b[0] = 'C';
@@ -298,7 +326,7 @@ void Peer::feed(std::span<const uint8_t> bytes, int64_t now) {
         continue;
       auto b = std::span<const uint8_t>(buffer_);
       if (b[0] != 'C' || b[1] != '1' || b[2] != '3' || b[3] != 'S' ||
-          b[4] != 1 || b[5] < 1 || b[5] > uint8_t(Op::invite_result) || b[6] || b[7] ||
+          b[4] != 1 || b[5] < 1 || b[5] > uint8_t(Op::relations_loaded) || b[6] || b[7] ||
           little(b.subspan(8, 8)) == 0 || little(b.subspan(16, 4)) > 256) {
         close();
         return;
@@ -411,6 +439,40 @@ void Peer::accept(Frame f, int64_t now) {
       invites_on_ = false;
       backend_.invites(false);
     }
+    if (!social_on_ && relations_on_) {
+      relations_on_ = false;
+      backend_.relations(false);
+    }
+  } else if (f.op == Op::relations) {
+    if (!ready_ || f.payload.size() != 2 || f.payload[0] != relation_version ||
+        f.payload[1] > 1) {
+      close();
+      return;
+    }
+    // Like invites: without a social session, or a backend without the
+    // relation entry points, the launcher just sees no requests or blocks.
+    relations_on_ = f.payload[1] == 1 && social_on_ && backend_.relations(true);
+    if (!relations_on_)
+      backend_.relations(false);
+  } else if (f.op == Op::relation_action) {
+    const auto &p = f.payload;
+    if (!ready_ || !relations_on_ || p.size() < 18 || p[0] != relation_version ||
+        p[1] < uint8_t(RelationAction::add_game_friend) || p[1] > uint8_t(RelationAction::unblock)) {
+      close();
+      return;
+    }
+    auto action = RelationAction(p[1]);
+    auto request = little(std::span(p).subspan(2, 8));
+    auto target = little(std::span(p).subspan(10, 8));
+    std::string name(p.begin() + 18, p.end());
+    const bool by_name = action == RelationAction::add_game_friend_by_name ||
+                         action == RelationAction::add_discord_friend_by_name;
+    if (request == 0 || (by_name ? target != 0 || !valid_username(name) : target == 0 || !name.empty())) {
+      close();
+      return;
+    }
+    if (!backend_.relation_action(action, request, target, name))
+      close();
   } else if (f.op == Op::invites) {
     if (!ready_ || f.payload.size() != 2 || f.payload[0] != invite_version ||
         f.payload[1] > 1) {
@@ -495,7 +557,15 @@ void Peer::tick(int64_t now) {
       if (auto e = backend_.take_social()) {
         const bool invite = e->op == Op::invite || e->op == Op::invite_removed ||
                             e->op == Op::invite_result;
-        if (invite) {
+        const bool relation = e->op == Op::relation || e->op == Op::relation_result ||
+                              e->op == Op::relations_loaded;
+        if (relation) {
+          if (e->payload.empty() || e->payload.size() > 256 || e->payload[0] != relation_version)
+            throw std::logic_error("relation event");
+          // Only after the launcher turned relations on; otherwise dropped.
+          if (relations_on_)
+            queue({e->op, ++joins_, std::move(e->payload)});
+        } else if (invite) {
           if (e->payload.empty() || e->payload.size() > 256 || e->payload[0] != invite_version)
             throw std::logic_error("invite event");
           // Only after the launcher turned invites on; otherwise dropped.

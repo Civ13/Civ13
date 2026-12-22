@@ -10,13 +10,16 @@ public sealed class CompanionPresenceTransport : IDiscordPresenceTransport {
     private readonly int owner = Environment.CurrentManagedThreadId;
     private Action<PresenceTransportResult>? completion;
     private byte[]? activity;
-    private ulong sequence, helloId, publishId, peerId, dmRequest, inviteRequest;
+    private ulong sequence, helloId, publishId, peerId, dmRequest, inviteRequest, relationRequest;
     // Social extension 1: requested only for a companion that declares it.
     private SocialMode? socialWanted;
     private bool socialRequested;
     // Invites extension: requested only for a companion that declares level 2.
     private bool? invitesWanted;
     private bool invitesRequested;
+    // Relations extension: requested only for a companion that declares level 3.
+    private bool? relationsWanted;
+    private bool relationsRequested;
     private readonly Queue<SocialUpdate> social = new();
     private const int MaxSocialQueue = 512;
     private byte[]? join;
@@ -69,7 +72,7 @@ public sealed class CompanionPresenceTransport : IDiscordPresenceTransport {
                 if (frame!.Op == CompanionOp.Ready) {
                     if (frame.Id != helloId || !frame.Payload.AsSpan().SequenceEqual(profile))
                         throw new FormatException("Companion profile echo mismatch.");
-                    if (!negotiated) { negotiated = true; SendPublication(); SendSocialMode(); SendInvites(); }
+                    if (!negotiated) { negotiated = true; SendPublication(); SendSocialMode(); SendInvites(); SendRelations(); }
                 } else if (frame.Op == CompanionOp.Result) {
                     if (frame.Payload.Length != 1 || frame.Payload[0] > 2 || frame.Id > sequence)
                         throw new FormatException("Invalid companion result.");
@@ -96,6 +99,13 @@ public sealed class CompanionPresenceTransport : IDiscordPresenceTransport {
                 } else if (frame.Op is CompanionOp.Invite or CompanionOp.InviteRemoved or CompanionOp.InviteResult) {
                     // Only after this launcher turned invites on; the same peer ids.
                     if (!invitesRequested || frame.Id <= peerId) throw new FormatException("Unexpected invite frame.");
+                    peerId = frame.Id;
+                    var update = SocialWire.Decode(frame.Op, frame.Payload);
+                    if (social.Count >= MaxSocialQueue) social.Dequeue();
+                    social.Enqueue(update);
+                } else if (frame.Op is CompanionOp.Relation or CompanionOp.RelationResult or CompanionOp.RelationsLoaded) {
+                    // Only after this launcher turned relations on; the same peer ids.
+                    if (!relationsRequested || frame.Id <= peerId) throw new FormatException("Unexpected relation frame.");
                     peerId = frame.Id;
                     var update = SocialWire.Decode(frame.Op, frame.Payload);
                     if (social.Count >= MaxSocialQueue) social.Dequeue();
@@ -138,6 +148,37 @@ public sealed class CompanionPresenceTransport : IDiscordPresenceTransport {
             if (!Write(CompanionOp.Invites, Next(), SocialWire.Invites(on))) Close(PresenceTransportResult.Unavailable);
             else invitesRequested = on;
         } catch (Exception e) when (e is not OutOfMemoryException) { Close(PresenceTransportResult.Failed); }
+    }
+    // Turns relation reporting (requests, blocks) on or off. Sent after the
+    // social mode once negotiated; needs a social request first, as the peer does.
+    public void RequestRelations(bool on) {
+        Owner(); if (closed) return;
+        relationsWanted = on;
+        if (negotiated) SendRelations();
+    }
+    private void SendRelations() {
+        if (relationsWanted is not { } on || !socialRequested) return;
+        relationsWanted = null;
+        try {
+            if (!Write(CompanionOp.Relations, Next(), SocialWire.Relations(on))) Close(PresenceTransportResult.Unavailable);
+            else relationsRequested = on;
+        } catch (Exception e) when (e is not OutOfMemoryException) { Close(PresenceTransportResult.Failed); }
+    }
+    // A friend request, accept, decline, cancel, remove, block or unblock; the
+    // answer arrives as a RelationResultUpdate with the returned request id.
+    // 0 when not sent at all.
+    public ulong SendRelationAction(RelationActionKind action, ulong target, string name = "") {
+        Owner();
+        if (closed || !negotiated || !relationsRequested) return 0;
+        byte[] payload;
+        try { payload = SocialWire.RelationAction(action, relationRequest + 1, target, name); }
+        catch (FormatException) { return 0; }
+        var request = ++relationRequest;
+        try {
+            if (!channel.IsOpen) { Close(PresenceTransportResult.Unavailable); return 0; }
+            return channel.TryWrite(CompanionWire.Encode(CompanionOp.RelationAction, Next(), payload)) ? request : 0;
+        } catch (Exception e) when (e is not OutOfMemoryException) { Close(PresenceTransportResult.Failed); }
+        return 0;
     }
     // Accepts an invite or sends an invite or ask; the answer arrives as an
     // InviteResultUpdate with the returned request id. 0 when not sent at all.
