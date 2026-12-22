@@ -75,7 +75,7 @@ def python_expect(born_before=None):
 
 
 def node_expect(born_before=None):
-    """Node.js, for the chat translator service (tools/edge-translator)."""
+    """Node.js, for the chat translator (tools/edge-translator) and Civ13 inside Discord (tools/discord_activity)."""
     return Expect(NODE_IMAGES, born_before, 'Node.js')
 
 
