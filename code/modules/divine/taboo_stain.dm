@@ -68,7 +68,7 @@
 	if (!istext(divine_patron) || !length(divine_patron))
 		return
 	for (var/client/C in divine_online_operators(divine_patron)) // covenant.dm
-		to_chat(C, CHAT_TYPED(CHAT_PRAYER, "<span class='warning'>[divine_patron]: [real_name] ([ckey]) [text]</span>"))
+		to_chat(C, CHAT_TYPED(CHAT_PRAYER, "<span class='warning'>[divine_patron]: [C.divine_who(src)] [text]</span>"))
 
 // Called from taboo_add_stain() (taboo_core.dm) after Stain changes.
 /mob/living/human/proc/taboo_stain_changed(before)

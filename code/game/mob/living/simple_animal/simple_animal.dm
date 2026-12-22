@@ -552,7 +552,7 @@
 		if (npc_subtile_pet_enabled && npc_subtile_enabled)
 			npc_subtile_start_pet_walk(flee_target, "away", 7, npc_subtile_native_interval(2))
 		else if (npc_subtile_enabled || npc_subtile_continuous_legacy_ready("pet"))
-			walk_away_od(src, flee_target, 7, 2)
+			walk_away(src, flee_target, 7, 2)
 
 /mob/living/simple_animal/pet/proc/set_flee_target(atom/A)
 	if (A)

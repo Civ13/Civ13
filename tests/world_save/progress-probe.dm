@@ -15,7 +15,7 @@ var/global/world_save_progress_test_clock = 0
 /proc/world_save_progress_now()
 #ifdef WORLD_SAVE_PROGRESS_TEST_CLOCK
 #ifdef WORLD_SAVE_PROGRESS_COMPONENT_CLOCK
-	// Fixture-only reproduction of the frozen OpenDream realtime component bug.
+	// Fixture-only reproduction of a clock that only returns its decisecond component.
 	return world_save_progress_test_clock % 10
 #else
 	return world_save_progress_test_clock

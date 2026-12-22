@@ -98,6 +98,7 @@ var/global/datum/unloaded_store/lazy_ref_store = null
 /// Drops waiting links whose targets are neither live nor in the store. Runs when a world load ends.
 /// guess: first look for targets saved without an id where their links last saw them (not after a failed load).
 /proc/lazy_ref_settle_waiting(guess = TRUE)
+	lazy_fields_adopt_waiting()
 	if (lazy_ref_waiting)
 		var/datum/unloaded_store/S = lazy_ref_unloaded_store()
 		if (guess)

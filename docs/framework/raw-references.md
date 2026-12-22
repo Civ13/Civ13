@@ -9,6 +9,8 @@ alive. The goal is that every such field is a lazy field, a weak field, or marke
 | Something saved elsewhere in the world (a door, a ladder's other end, a vehicle) | `LAZY_VAR(/obj/type, name)` to declare, `SET_LAZY(name, value)` (or `SET_LAZY_ON(obj, name, value)`) to set |
 | Something only this round cares about (`tmp`, or a type with `should_save = FALSE`) | A plain field set with `SET_WEAK(name, value)`, cleared when the target is deleted |
 | Something the holder carries in its contents | A plain field with a `// carried` comment |
+| Something the holder makes and deletes itself (a HUD panel, a drawn overlay) | A plain field with an `// owned` comment |
+| Whatever carries or made this one (an organ's body, a button's action) | A plain field with a `// holder` comment |
 | A turf | Leave it; turfs are found again by place |
 
 Reading a lazy field is plain `name`: it holds the object while it is loaded, and comes back on
@@ -23,6 +25,21 @@ another level, `cross_level_field_ref()` saves a lazy reference instead, the loa
 the target loads (`lazy_ref_guard_restore_fields`), and the field is listed in
 `data/logs/raw_refs.json`. A target saved before it had a persistent id is found again on its last
 turf. List members that cross levels still save as null.
+
+## Converting a saved field
+
+A save made before the change holds the field itself and no `name_ref`. The loader still reads it
+and gives it a lazy reference when the load ends (`lazy_fields_adopt()`), so existing worlds keep
+their links. Before converting a field, check these by hand:
+
+- **Only saved because of the pointer.** A target in nullspace (`new/obj/x` without a place) is
+  saved only through the raw pointer. Move it into the holder and mark it carried instead.
+- **Saved lists.** A type that saves only its `map_storage_saved_vars` needs `name_ref` there.
+- **Region travel.** Code that copies fields by name (`vehicle_codec.dm`) must set a lazy field with
+  `set_link_field(name, value)`.
+- **Clearing.** The field is cleared the moment its target is deleted. Code that still needs the
+  target then (a fall when a tree is cut down) must run on the deletion itself.
+- **The user of a window** or anything else that only matters this round is `tmp`, not lazy.
 
 ## In CI
 

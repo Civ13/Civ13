@@ -2275,13 +2275,13 @@ class ProcessToolGuardTests(unittest.TestCase):
     # Observation only, with a timeout and an empty answer on failure (agent_runs.windows_processes); the
     # launcher's experimental WMI check, whose job is to ask WMI (WmiHealth.cs); the bot's detached start,
     # which falls back to a direct start when WMI does not answer (BotCommand.cs).
-    ALLOWED = {'scripts/shard-group/agent_runs.py', 'tools/opendream-client/native/WmiHealth.cs',
-               'tools/opendream-client/native/BotCommand.cs'}
+    ALLOWED = {'scripts/shard-group/agent_runs.py', 'tools/launcher/native/WmiHealth.cs',
+               'tools/launcher/native/BotCommand.cs'}
 
     def test_no_process_tool_calls(self):
         found = []
         for folder in ('scripts/gaia-host', 'scripts/shard-group', 'scripts/windows/host', 'scripts/nomads-lifecycle',
-                       'tools/opendream-client/native'):
+                       'tools/launcher/native'):
             for path in sorted((ROOT / folder).rglob('*')):
                 relative = path.relative_to(ROOT).as_posix()
                 if path.suffix.lower() not in ('.py', '.bat', '.cmd', '.ps1', '.cs') or relative in self.ALLOWED \

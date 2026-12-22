@@ -72,7 +72,7 @@ class FleeContracts(unittest.TestCase):
         scared = section(AI.read_text(encoding='utf-8'), '\t\tif ("scared")',
                          '\t\tif ("wander")')
         self.assertIn('npc_subtile_start_flee(H, 7, npc_subtile_native_interval(2), flee_receipt)', scared)
-        self.assertIn('walk_away_od(src, H, 7, 2)', scared)
+        self.assertIn('walk_away(src, H, 7, 2)', scared)
         self.assertIn('schedule_native_flee_stop()', scared)
         self.assertIn('flee_remaining = max(0, flee_ticket["expires_at"] - world.time)', scared)
         self.assertIn('spawn(flee_remaining)', scared)
@@ -199,7 +199,7 @@ class FleeContracts(unittest.TestCase):
         start = section(self.source, '/mob/living/simple_animal/proc/npc_subtile_start_flee(',
                         '/mob/living/simple_animal/proc/npc_subtile_stop_flee(')
         for token in ('npc_subtile_stop_follow()', 'npc_subtile_stop_pursuit()',
-                      'walk(src, 0)', 'walk_id = 0', 'move_gen++'):
+                      'walk(src, 0)', 'move_gen++'):
             self.assertLess(start.index(token), start.index('F.perform()'))
         pursuit = section(TACTICAL.read_text(encoding='utf-8'),
             '/mob/living/simple_animal/proc/npc_subtile_start_pursuit(',

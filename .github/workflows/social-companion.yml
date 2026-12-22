@@ -3,9 +3,9 @@ on:
   pull_request:
     branches: [master, codex/civ13-discord-presence-adapter, codex/civ13-social-native-core]
     paths:
-      - tools/opendream-client/native/companion/**
-      - tools/opendream-client/native/Social/**
-      - tools/opendream-client/native/tests/SocialContracts/**
+      - tools/launcher/native/companion/**
+      - tools/launcher/native/Social/**
+      - tools/launcher/native/tests/SocialContracts/**
       - .github/workflows/social-companion.yml
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
           persist-credentials: false
       - name: Compile inactive Windows provider and run injected contracts
         shell: pwsh
-        working-directory: tools/opendream-client/native/tests/SocialContracts
+        working-directory: tools/launcher/native/tests/SocialContracts
         run: |
           $env:DOTNET_CLI_HOME = Join-Path $env:RUNNER_TEMP 'civ13-provider-cli'
           $dotnet = (Get-Command dotnet -ErrorAction Stop).Source
@@ -47,12 +47,12 @@ jobs:
           persist-credentials: false
       - name: Compile native peer, host and child endpoint; run fake-backend and real-pipe child tests
         shell: pwsh
-        run: ./tools/opendream-client/native/companion/Build-Offline.ps1
+        run: ./tools/launcher/native/companion/Build-Offline.ps1
       - name: Retain bounded offline logs without executables or vendor SDK
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: native-companion-offline-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: tools/opendream-client/native/companion/build/*.log
+          path: tools/launcher/native/companion/build/*.log
           retention-days: 7
           if-no-files-found: error

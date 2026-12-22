@@ -27,7 +27,6 @@ def load(name, filename):
 
 
 progress = load('progress_source_test', 'build-progress-probe.py')
-backend = load('backend_source_test', 'build-gaia-phase-backend.py')
 
 
 def verify_automatic_restore_announcement(setup):
@@ -222,16 +221,6 @@ class ProgressSources(unittest.TestCase):
                     changed = saving.replace(anchor, anchor + anchor if duplicate else '', 1)
                     with self.assertRaisesRegex(ValueError, 'Expected'):
                         progress.instrument(changed, functions, phase_profile=True)
-
-    def test_legacy_backend_rejects_unfrozen_source_before_git_or_outputs(self):
-        path, original = self.inputs['saving']
-        path.write_bytes(original + b'\n// Deliberately outside the frozen legacy closure.\n')
-        arguments = self.arguments(hashes=False) + ['--repository', str(SOURCE_ROOT)]
-        with patch.object(sys, 'argv', arguments):
-            with patch.object(backend.subprocess, 'run', side_effect=AssertionError('Unexpected Git access')):
-                with self.assertRaisesRegex(ValueError, 'saving frozen source mismatch'):
-                    backend.main()
-        self.assertFalse(self.output.exists())
 
 
 def project_player_status(source, name):

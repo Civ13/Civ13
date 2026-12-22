@@ -129,7 +129,7 @@
 	var/list/actions = list("Name a Champion")
 	if (C)
 		actions += "Set the Champion aside"
-	var/action = input(src, C ? "Your Champion is [C["name"]] ([C["account"]])." : "You have no Champion.", "Champion") as null|anything in actions
+	var/action = input(src, C ? "Your Champion is [C["name"]][divine_staff_client(src) ? " ([C["account"]])" : ""]." : "You have no Champion.", "Champion") as null|anything in actions
 	if (!action || !divine_rights() || divine_claim_of(src) != god)
 		return
 	if (action == "Set the Champion aside")

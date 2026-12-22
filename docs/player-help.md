@@ -147,7 +147,6 @@ update/reload; it does not change or restart the game.
 The game never performs model HTTP calls. A separately supervised Python 3.10+
 worker exchanges small local files under `SQL/player-help`. This supports native
 the current BYOND 516.1688 pin without rust-g or shell execution in the game.
-OpenDream compatibility has not been established for this change.
 For a [host-managed region group](../scripts/shard-group/README.md#player-help-ask-for-help),
 run one shared worker with a separate spool per world. For a standalone game,
 run one worker for its game directory. Use the same OS user as the game or

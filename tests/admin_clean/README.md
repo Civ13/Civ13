@@ -57,5 +57,5 @@ the PR head, never a live checkout or production server:
    contents, reagent volume, ownership and durability stay unchanged.
 5. Record tested head, map and dimensions, exact steps and any genuine captures.
 
-No OpenDream, footwear submersion masking, live actions or security settings are
+No footwear submersion masking, live actions or security settings are
 part of this suite.
