@@ -475,7 +475,7 @@
 				continue
 			if (!(istype(T, /turf/floor) || (allow_sky && istype(T, /turf/sky/building))) || T.density) return null
 			if (!(T in targets))
-				for (var/atom/movable/O in T)
+				for (var/atom/movable/O in T) // any storey: it arrives with every deck, so the whole tile must be clear
 					if (!istype(O, /atom/movable/lighting_overlay) && !(ignore_ground && vehicle_storage_ground(O))) return null
 				targets += T
 		var/list/created = list()

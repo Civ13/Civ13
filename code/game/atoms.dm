@@ -58,7 +58,7 @@
 		junction = FALSE
 	for (var/checkdir in cardinal)
 		var/turf/T = get_step(A, checkdir)
-		for(var/atom/CV in T)
+		for(var/atom/CV in storey_contents(T, A))
 			if (!A.can_join_with(CV))
 				continue
 			if (update_self)
@@ -653,7 +653,7 @@
 	for (var/obj/O in range(1,user))
 		if (istype(O, /obj/structure/vehicleparts/frame))
 			return
-	for (var/obj/O in get_turf(target))
+	for (var/obj/O in storey_contents(get_turf(target), user))
 		if (O.density)
 			to_chat(user, SPAN_DANGER("You hit the [O]!"))
 			user.adjustBruteLoss(rand(2,7))

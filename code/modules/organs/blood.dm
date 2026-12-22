@@ -142,7 +142,7 @@ var/const/BLOOD_VOLUME_SURVIVE = 20
 			if(!istype(sprayloc) || sprayloc.density)
 				break
 			var/hit_mob
-			for(var/thing in sprayloc)
+			for(var/thing in storey_contents(sprayloc, src))
 				var/atom/A = thing
 				if(!A.simulated)
 					continue
@@ -326,7 +326,7 @@ proc/blood_splatter(var/target,var/datum/reagent/blood/source,var/large)
 	// Are we dripping or splattering?
 	var/list/drips = list()
 	// Only a certain number of drips (or one large splatter) can be on a given turf.
-	for (var/obj/effect/decal/cleanable/blood/drip/drop in T)
+	for (var/obj/effect/decal/cleanable/blood/drip/drop in T) // any storey: the storey is checked in the loop
 		if (decal_storey(drop) != storey)
 			continue
 		drips |= drop.drips
@@ -335,7 +335,7 @@ proc/blood_splatter(var/target,var/datum/reagent/blood/source,var/large)
 		decal_type = /obj/effect/decal/cleanable/blood/drip
 
 	// Find a blood decal on the same storey or create a new one.
-	for (var/obj/effect/decal/cleanable/blood/found in T)
+	for (var/obj/effect/decal/cleanable/blood/found in T) // any storey: the storey is checked in the loop
 		if (istype(found, decal_type) && decal_storey(found) == storey)
 			B = found
 			break

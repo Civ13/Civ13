@@ -34,7 +34,7 @@
 		if (!T)
 			return null
 		var/datum/craft/here = craft_at(T)
-		var/on_train = !!(locate(/obj/structure/trains) in T) || !!(locate(/obj/structure/train_part) in T)
+		var/on_train = !!storey_locate(/obj/structure/trains, T, src) || !!storey_locate(/obj/structure/train_part, T, src)
 		if (here && !(craft && here == craft))
 			if (C && C != here)
 				return null

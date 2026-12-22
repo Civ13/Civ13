@@ -88,7 +88,7 @@
 		if (!bridged)
 			return FALSE
 	var/obj/structure/vehicle/carriage/C = istype(leader, /obj/structure/vehicle/carriage) ? leader : null
-	for (var/obj/O in T)
+	for (var/obj/O in storey_contents(T, leader))
 		if (O == cart || O == leader || !O.density)
 			continue
 		if (C && C.is_aboard(O))

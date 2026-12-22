@@ -222,7 +222,7 @@
 /proc/aloft_restore_aboard(list/turfs)
 	var/list/aboard = null
 	for (var/turf/T in turfs)
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: only what was saved aboard the aircraft
 			if (M.aloft_saved_aboard && M.loc == T && !QDELETED(M))
 				LAZYADD(aboard, M)
 	return aboard
@@ -338,7 +338,7 @@
 	if (!to_frame.CanPass(src, here))
 		return FALSE
 	for (var/atom/movable/O in dest) // any storey: the storey is checked below
-		if (O != to_frame && O.density && O.aloft_in == A && !O.CanPass(src, here))
+		if (O != to_frame && O.density && O.aloft_in == A && !aloft_overhang(O, dest) && !O.CanPass(src, here, 1.5))
 			return FALSE
 	forceMove(dest)
 	step_x = 0

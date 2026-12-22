@@ -14,6 +14,12 @@
 		return
 	if (client || anchored || clients.len <= 0)
 		return
+	// A ridden animal goes where its rider takes it. take_rider() sets
+	// stop_automated_movement, but that still falls through to wandering below:
+	// a mount under a rider with no player walked off and left the rider behind
+	// (all modes video).
+	if (ride && rider && rider.riding_mob == src)
+		return
 	if (stop_automated_movement || !wander)
 		if (stance == HOSTILE_STANCE_ATTACK || stance == HOSTILE_STANCE_ALERT)
 			ai_tick_delay = 0
@@ -103,7 +109,7 @@
 						spawn(flee_remaining)
 							npc_subtile_stop_flee_ticket(flee_ticket)
 				else if (npc_subtile_enabled || npc_subtile_continuous_legacy_ready("flee"))
-					walk_away_od(src, H, 7, 2)
+					walk_away(src, H, 7, 2)
 					schedule_native_flee_stop()
 				return "scared"
 

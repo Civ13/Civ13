@@ -393,9 +393,9 @@ var/global/list/charcoal_unabsorbed_toxins = list("cholera", "typhus", "plague",
 
 /datum/reagent/hydrogen_peroxide/touch_turf(var/turf/T)
 	T.germ_level -= min(volume*10, T.germ_level)
-	for (var/obj/item/I in T.contents)
+	for (var/obj/item/I in storey_contents(T, holder?.my_atom))
 		I.was_bloodied = null
-	for (var/obj/effect/decal/cleanable/blood/B in T)
+	for (var/obj/effect/decal/cleanable/blood/B in storey_contents(T, holder?.my_atom))
 		qdel(B)
 
 /* Antidepressants */
@@ -751,7 +751,7 @@ var/global/list/charcoal_unabsorbed_toxins = list("cholera", "typhus", "plague",
 
 /datum/reagent/sterilizine/touch_turf(var/turf/T)
 	T.germ_level -= min(volume*20, T.germ_level)
-	for(var/obj/item/I in T.contents)
+	for(var/obj/item/I in storey_contents(T, holder?.my_atom))
 		I.was_bloodied = null
-	for(var/obj/effect/decal/cleanable/blood/B in T)
+	for(var/obj/effect/decal/cleanable/blood/B in storey_contents(T, holder?.my_atom))
 		qdel(B)

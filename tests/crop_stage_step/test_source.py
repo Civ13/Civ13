@@ -259,6 +259,8 @@ class CropStageStep(unittest.TestCase):
                         '\tif (!loc)\n\t\treturn\n')
         self.assertIn(sample_guard, restored)
         restored = restored.replace(sample_guard, '', 1).replace('if (T && T.radiation >= 5)', 'if (T.radiation >= 5)', 1)
+        # A tree's plot is clear on every storey (tools/storeys).
+        restored = restored.replace('blocker in T) // any storey: a tree needs the whole tile clear up to the sky', 'blocker in T)', 1)
         payload = restored.encode('utf-8')
         blob = hashlib.sha1(b'blob ' + str(len(payload)).encode() + b'\0' + payload).hexdigest()
         self.assertEqual(blob, PIN['reviewed_farming_projection_blob'])

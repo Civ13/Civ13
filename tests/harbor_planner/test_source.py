@@ -110,7 +110,7 @@ class HarborPlannerTest(unittest.TestCase):
         self.assertNotIn('href', world_mutation)
 
     def test_survey_cannot_infer_unseen_map_geometry_or_approval(self):
-        render = body('/datum/harbor_designer/proc/show()')
+        render = body('/datum/harbor_designer/proc/page_html()')
         self.assertIn('viewer.eye == drawer', render)
         self.assertIn('cartography_visible_turfs(drawer)', render)
         self.assertIn('seen ? harbor_depth(T) : "unseen"', render)

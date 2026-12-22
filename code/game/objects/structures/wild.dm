@@ -644,12 +644,6 @@ var/list/seed_list_jungle
 /obj/structure/wild/tree/live_tree/pine/New()
 	..()
 	icon_state = "new_pine_[rand(1,3)]"
-	if (map.ID == MAP_HUNGERGAMES)
-		spawn(6000)
-			if(prob(75))
-				qdel(src)
-			else
-				return
 
 /obj/structure/wild/tree/live_tree/pine/update_icon()
 	..()

@@ -114,11 +114,11 @@
 		if (distance >= max_range || fire_jet_blocked(T))
 			break
 		distance++
-		if (!(locate(/obj/effect/decal/cleanable/foam) in T))
+		if (!(storey_locate(/obj/effect/decal/cleanable/foam, T, user)))
 			new/obj/effect/decal/cleanable/foam(T)
-		for (var/obj/effect/fire/F in T)
+		for (var/obj/effect/fire/F in storey_contents(T, user))
 			qdel(F)
-		for (var/mob/living/L in T)
+		for (var/mob/living/L in storey_contents(T, user))
 			if (L.on_fire)
 				L.fire_stacks = 0
 				L.ExtinguishMob()

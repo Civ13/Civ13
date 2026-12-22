@@ -293,7 +293,7 @@
 			continue
 		if (loft_at(T, storey))
 			return "Something is in the way at [T.x],[T.y]."
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in T) // any storey: the storey is checked below
 			if (A == user || storey_of(A) != storey || istype(A, /obj/structure/loft))
 				continue
 			if (A.density || istype(A, /obj/structure) || isliving(A))
@@ -373,7 +373,7 @@
 	var/r = HABITAT_MODULE_RADIUS
 	var/list/tiles = block(locate(centre.x - r, centre.y - r, centre.z), locate(centre.x + r, centre.y + r, centre.z))
 	for (var/turf/T in interior())
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: the storey is checked below
 			if (O == src || istype(O, /obj/structure/loft) || istype(O, /obj/effect) || storey_of(O) != storey)
 				continue
 			if (istype(O, /obj/structure) || istype(O, /obj/machinery))
@@ -392,7 +392,7 @@
 			if (on_ring && (neighbour_through(T) || orbit_other_ring_core(T, src)))
 				continue
 			qdel(P)
-		for (var/obj/structure/simple_door/habitat_hatch/H in T)
+		for (var/obj/structure/simple_door/habitat_hatch/H in T) // any storey: the storey is checked below
 			if (H.storey_fitting == storey && !QDELETED(H))
 				if (on_ring && (neighbour_through(T) || orbit_other_ring_core(T, src)))
 					habitat_storey_hatch_sealed(T, storey)
@@ -429,7 +429,7 @@
 		return
 	var/r = HABITAT_MODULE_RADIUS
 	for (var/turf/T in block(locate(centre.x - r, centre.y - r, centre.z), locate(centre.x + r, centre.y + r, centre.z)))
-		for (var/mob/living/human/M in T)
+		for (var/mob/living/human/M in T) // any storey: the storey is checked below
 			if (storey_of(M) == storey)
 				M.orbit_deck_move(0, T)
 	centre.visible_message(SPAN_DANGER("\The [C.kind] module on the deck [storey > 0 ? "above" : "below"] breaks loose and folds shut."))

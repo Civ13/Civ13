@@ -86,7 +86,7 @@
 	for (var/turf/F in range(4, destination))
 		if (F.z != destination.z || !mission_z(F.z) || !istype(F, /turf/floor) || F.density || (F in occupied) || istype(F, /turf/floor/beach/water)) continue
 		var/blocked = FALSE
-		for (var/atom/movable/O in F)
+		for (var/atom/movable/O in storey_contents_at(F, 0))
 			if (O.density) blocked = TRUE
 		if (!blocked) return F
 	return null
@@ -227,7 +227,7 @@
 
 /// Asks H to confirm leaving the car and paying fee to extract to their own house. Returns the chosen answer.
 /obj/map_metadata/extraction_survival/proc/confirm_vehicle_return(mob/living/human/H, car_owner, fee = 0)
-	return WWinput(H, "Leave your car seat, pay [fee] game credits and extract your carried equipment to your own house? The car and boot cargo return to [car_owner]'s garage only after every rider account is committed.", "Passenger extraction", "Decline", list("Extract", "Decline")) == "Extract"
+	return WWinput(H, "Leave your car seat, pay [fee] market credits and extract your carried equipment to your own house? The car and boot cargo return to [car_owner]'s garage only after every rider account is committed.", "Passenger extraction", "Decline", list("Extract", "Decline")) == "Extract"
 
 /// Extracts a driven vehicle together with its riders through exit E. Returns TRUE when the extraction started.
 /obj/map_metadata/extraction_survival/proc/extract_vehicle_riders(mob/living/human/driver, obj/effect/extraction_exit/E, obj/structure/vehicleparts/axis/A)

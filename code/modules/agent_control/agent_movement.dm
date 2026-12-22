@@ -78,7 +78,7 @@
 	// Up on a loft storey: walk across it or down its stairs, as a player's step does (loft_storeys.dm).
 	if (ishuman(M) && M.loft_floor)
 		var/mob/living/human/loft_walker = M
-		var/loft_delay = loft_walker.loft_step_delay()
+		var/loft_delay = loft_walker.loft_step_delay(FALSE, d)
 		var/loft_moved = loft_walker.loft_step(d, loft_delay)
 		C.next_action = world.time + max(1, loft_delay)
 		return list("moved" = loft_moved ? TRUE : FALSE, "self" = character_state(C))
@@ -156,18 +156,31 @@
 			step_delay *= ROOT2_FAST
 	var/start_x = M.step_x
 	var/start_y = M.step_y
+	var/atom/movable/dragged = M.pulling
+	var/turf/dragged_from = dragged ? dragged.loc : null
+	if (H)
+		H.human_tile_walking_step = TRUE
+		H.human_tile_walk_time = max(1, step_delay)
 	M.Move(n, d)
+	if (H)
+		H.human_tile_walking_step = FALSE
 	var/moved = get_turf(M) != old
 	// Dream Seeker does not glide a whole-tile step (glide_size is ignored), so
 	// a body with no client draws the step as a slide of its own (subtile_movement.dm).
-	if (moved && H && !H.client && !H.riding && get_dist(old, M) == 1)
+	// A rider's mount follows by forceMove and is drawn on the rider's slide.
+	if (moved && H && !H.client && get_dist(old, M) == 1)
 		H.human_tile_step_slide((M.x - old.x) * 32, (M.y - old.y) * 32, max(1, step_delay))
+	// What the walker drags slides with it.
+	if (moved && H && !H.client && dragged && M.pulling == dragged && dragged.loc != dragged_from)
+		H.human_tile_drag_slide(dragged, dragged_from, step_delay)
 	if (moved && H)
 		agent_walk_costs(H)
 		if (!H.stat && !H.buckled && !H.riding && !H.throwing && terrain_steep_step(old, n))
 			terrain_completed_step(H, old, n, start_x, start_y, d, 1, delay)
 	C.next_action = world.time + max(1, step_delay)
 	M.last_movement = world.time
+	if (A.scripted)
+		return list("moved" = moved ? TRUE : FALSE)
 	game_log("AGENT", "[A.name] moved [M] ([agent_ref(M)]) [dir2text(d)] [moved ? "moved" : "blocked"] from [old.x],[old.y],[old.z]")
 	. = list("moved" = moved ? TRUE : FALSE, "self" = character_state(C))
 	if (length(keys))

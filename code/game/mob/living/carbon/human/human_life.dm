@@ -688,11 +688,12 @@
 	else if (cold_wetness <= 0 && previous_wetness > 0)
 		to_chat(src, "<span class='notice'>You have dried off completely.</span>")
 
-	loc_temp = canopy_shelter_temperature(exposure_turf, loc_temp)
+	loc_temp = canopy_shelter_temperature(exposure_turf, loc_temp, src)
 	loc_temp = umbrella_shade_temperature(loc_temp)
 	loc_temp = extreme_gear_felt_c(loc_temp) // extreme_weather_gear.dm
+	loc_temp = divine_sun_warmth(src, loc_temp) // divine_domains.dm
 	if (loc_temp < 22)
-		for (var/obj/structure/bed/bedroll/BRL in src.loc)
+		for (var/obj/structure/bed/bedroll/BRL in storey_contents(src.loc, src))
 			if (BRL.used == TRUE && BRL.buckled_mob == src)
 				if (loc_temp < 22)
 					loc_temp = 22
@@ -1441,6 +1442,7 @@
 
 	update_equipment_vision()
 	species.handle_vision(src)
+	storey_remote_sight_update()
 	update_sight_fog()
 	look_up_vision()
 

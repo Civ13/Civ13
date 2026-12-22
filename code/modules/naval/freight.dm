@@ -132,7 +132,7 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 		if (!T || T.density || istype(T, /turf/floor/beach/water))
 			continue
 		var/blocked = FALSE
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in storey_contents(T, H))
 			if (M.density)
 				blocked = TRUE
 				break
@@ -266,6 +266,8 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 /obj/structure/berth/quay/proc/contracts(with_state = null)
 	. = list()
 	for (var/obj/craft_contract/C in contents)
+		if (istype(C, /obj/craft_contract/abroad)) // listed apart (freight_abroad.dm)
+			continue
 		if (isnull(with_state) || C.state == with_state)
 			. += C
 
@@ -386,6 +388,7 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 	var/turf/T = get_turf(src)
 	for (var/obj/craft_contract/freight/F in contents)
 		F.spill(T)
+	spill_abroad(T)
 	return ..()
 
 // Contracts of this party on the board in a state, by a line to pick from.
@@ -500,12 +503,16 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 		rows += list(picker_option("Write off lost freight", "", src, value = "write_off"))
 	if (party && contract_choices(CONTRACT_RETURNED, party).len)
 		rows += list(picker_option("Collect a returned reward", "", src, value = "collect"))
+	if (handles_abroad())
+		rows += list(picker_option("Freight for other lands", "", /obj/item/freight_bale, value = "abroad"))
 	var/action = pick_option(H, freight_text(get_turf(src)), "Freight", rows)
 	if (!action || !menu.current())
 		return
 	switch (action)
 		if ("offer")
 			freight_offer_menu(menu)
+		if ("abroad")
+			abroad_menu(menu)
 		if ("take")
 			var/datum/craft/carrier = freight_crew_craft(H)
 			var/obj/craft_contract/freight/F = pick_freight_contract(menu, "Take which contract? The sealed crate is set down beside you. Hand it in unopened where it is bound to be paid.", CONTRACT_OPEN)

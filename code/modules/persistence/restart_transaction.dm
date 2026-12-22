@@ -241,11 +241,7 @@ var/global/list/persistence_freeze_notified = list()
 	message_admins("World restart transaction: [message]")
 
 /datum/persistence_restart_transaction/proc/supported()
-#ifdef OPENDREAM
-	return FALSE
-#else
 	return map && map.uses_durable_metadata() && ticker
-#endif
 
 /datum/persistence_restart_transaction/proc/save_generation()
 	return ticker.savemap(src)

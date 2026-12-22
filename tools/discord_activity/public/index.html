@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Civ13</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js" data-application="APPLICATION_ID"></script>
+</head>
+<body>
+<header>
+  <nav>
+    <button id="tab-live" aria-pressed="true">My character</button>
+    <button id="tab-plan" aria-pressed="false">Planners</button>
+  </nav>
+  <div id="character">
+    <h1 id="who"></h1>
+    <button id="play" hidden>Play</button>
+    <button id="stop" class="plain" hidden>Stop playing</button>
+    <label>Character
+      <select id="slot">
+        <option value="">My character</option>
+        <option value="1">Slot 1</option>
+        <option value="2">Slot 2</option>
+        <option value="3">Slot 3</option>
+        <option value="4">Slot 4</option>
+      </select>
+    </label>
+  </div>
+</header>
+<main id="live">
+  <div id="stage">
+    <canvas id="view" width="480" height="480" tabindex="0" role="img" aria-label="The area around your character"></canvas>
+    <p id="note" role="status">Connecting to the game</p>
+  </div>
+  <aside id="side">
+    <div id="log" role="log" aria-label="Chat"></div>
+    <form id="talk">
+      <select id="how" aria-label="Say or act"><option value="say">Say</option><option value="emote">Act</option></select>
+      <input id="words" maxlength="1024" autocomplete="off" enterkeyhint="send" aria-label="What to say or do">
+      <button>Send</button>
+    </form>
+    <div id="hands">
+      <div id="pad" role="group" aria-label="Walk">
+        <button data-dir="9" aria-label="North-west">&#8598;</button><button data-dir="1" aria-label="North">&#8593;</button><button data-dir="5" aria-label="North-east">&#8599;</button>
+        <button data-dir="8" aria-label="West">&#8592;</button><span></span><button data-dir="4" aria-label="East">&#8594;</button>
+        <button data-dir="10" aria-label="South-west">&#8601;</button><button data-dir="2" aria-label="South">&#8595;</button><button data-dir="6" aria-label="South-east">&#8600;</button>
+      </div>
+      <div id="acts">
+        <button id="wake" hidden data-press="wake">Wake up</button>
+        <button class="plain" data-press="use" title="Z">Use</button>
+        <button class="plain" data-press="swap" title="X">Swap hands</button>
+        <button class="plain" data-press="drop" title="Q">Drop</button>
+        <button class="plain" data-press="throw" title="R" aria-pressed="false">Throw</button>
+        <button class="plain" data-press="equip" title="E">Equip</button>
+        <button class="plain" data-press="resist">Resist</button>
+        <button class="plain" data-press="unpull">Stop pulling</button>
+        <button class="plain" data-press="craft">Craft</button>
+        <button class="plain" id="commands">Commands</button>
+      </div>
+    </div>
+  </aside>
+</main>
+<div id="windows"></div>
+<div id="menu" hidden></div>
+<dialog id="ask" aria-labelledby="ask-title">
+  <h2 id="ask-title"></h2>
+  <div id="ask-text"></div>
+  <form id="ask-body"></form>
+</dialog>
+<dialog id="choose" aria-labelledby="choose-title">
+  <h2 id="choose-title"></h2>
+  <div id="choose-body"></div>
+  <div class="row"><button id="choose-close" class="plain">Close</button></div>
+</dialog>
+<section id="plan" hidden>
+  <div id="shelf">
+    <div id="kinds"></div>
+    <section aria-labelledby="mine">
+      <h2 id="mine">Your designs</h2>
+      <p id="none" class="hint">Designs you save are listed here, on this device only.</p>
+      <ul id="designs"></ul>
+      <button id="paste">Open a design code</button>
+    </section>
+  </div>
+  <div id="desk" hidden>
+    <div id="bar">
+      <button id="back">Back</button>
+      <h2 id="kind"></h2>
+      <span id="said" role="status"></span>
+      <button id="fresh">Start over</button>
+      <button id="zoom">Close up</button>
+      <button id="share">Design code</button>
+    </div>
+    <div id="room"><div id="paper"></div></div>
+  </div>
+</section>
+<dialog id="code" aria-labelledby="code-title">
+  <h2 id="code-title"></h2>
+  <p id="code-help" class="hint"></p>
+  <textarea id="code-text" rows="5" spellcheck="false" autocapitalize="off" autocomplete="off" aria-labelledby="code-title"></textarea>
+  <p id="code-said" role="status"></p>
+  <div class="row"><button id="code-go"></button><button id="code-close" class="plain">Close</button></div>
+</dialog>
+</body>
+</html>

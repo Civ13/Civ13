@@ -63,7 +63,7 @@
 	if(!islist(network) || !network.len) return null
 	var/list/records = list("[S.physical_station_id()]:[S.train_endpoint_party()]:[S.x],[S.y],[S.z]")
 	for(var/turf/T in network)
-		for(var/obj/structure/rails/R in T)
+		for(var/obj/structure/rails/R in storey_contents_at(T, 0))
 			records += "[T.x],[T.y],[T.z]:[R.type]:[R.dir]:[R.switched]:[R.turn_dir]:[R.sw_direction]"
 	return md5(json_encode(sortList(records)))
 
@@ -149,7 +149,7 @@ var/global/train_route_network_cache_serial = -1
 	if(!left || !right) return FALSE
 	for(var/turf/D in list(T, left, right))
 		if(D.density) return FALSE
-		for(var/atom/movable/A in D)
+		for(var/atom/movable/A in storey_contents_at(D, 0))
 			if(isliving(A) || istype(A, /obj/structure/trains) || istype(A, /obj/structure/train_part) || (A.density && !istype(A, /obj/structure/rails))) return FALSE
 	return TRUE
 

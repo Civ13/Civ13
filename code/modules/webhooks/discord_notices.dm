@@ -7,7 +7,9 @@
 // Kinds: died, hurt (while away), restart (the land's planned shutdown or
 // restart, for owners asleep in it), order_filled (a work order the character
 // posted was filled), ai_job (an inactive-slot job ended), letter (a letter
-// from a fellow faction member arrived at the board, faction_letters.dm).
+// from a fellow faction member arrived at the board, faction_letters.dm),
+// plan_waiting (a plan or order on the board waits for the character's approval,
+// agent_control/agent_discord_requests.dm; "plan" names it for the bot's buttons).
 //
 // Every notice names only the owner's own character and land. Attackers,
 // positions and anything hidden are never sent. Delivery is the ordinary
@@ -28,8 +30,8 @@ var/global/list/discord_notice_hurt_at // owner key -> world.time of the last hu
 		return null
 	return account
 
-/// Queues one notice for the owner of owner_key. Returns TRUE when queued.
-/proc/discord_notice(owner_key, kind, text, character = null)
+/// Queues one notice for the owner of owner_key, with any further fields in more. Returns TRUE when queued.
+/proc/discord_notice(owner_key, kind, text, character = null, list/more = null)
 	if (!webhook_enabled() || !istext(kind) || !istext(text) || !length(text))
 		return FALSE
 	var/account = discord_notice_account(owner_key)
@@ -38,6 +40,8 @@ var/global/list/discord_notice_hurt_at // owner key -> world.time of the last hu
 	var/list/query = list("ckey" = account, "kind" = kind, "text" = copytext(text, 1, DISCORD_NOTICE_TEXT + 1), "slot" = owner_key_slot(owner_key))
 	if (istext(character) && length(character))
 		query["character"] = copytext(character, 1, 81)
+	for (var/field in more)
+		query[field] = more[field]
 	if (map)
 		query["land"] = copytext(land_display_name(map), 1, 81)
 	webhook_add_region(query)
@@ -86,7 +90,7 @@ var/global/list/discord_notice_hurt_at // owner key -> world.time of the last hu
 /proc/discord_notice_order_filled(obj/item/faction_work_order/O, faction)
 	if (!O || !istext(O.poster_owner))
 		return
-	var/what = faction_work_commodities()[O.commodity] || "goods"
+	var/what = O.stockpile_name ? "goods for the [O.stockpile_name] stockpile" : (faction_work_commodities()[O.commodity] || "goods")
 	discord_notice(O.poster_owner, "order_filled", "Work order #[O.order_id] ([what]) on [faction || "your faction"]'s board was filled.", O.poster_name)
 
 /// Hook (inactive_slot_jobs.dm finish_job): an AI job for an inactive character ended.

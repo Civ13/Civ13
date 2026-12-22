@@ -1409,6 +1409,11 @@
 		user.aiming.update_aiming()
 	// The camera moved: loft figures that came on screen are checked for line of sight (loft_storeys.dm).
 	loft_sight_moved(user, get_turf(user))
+	// And what storeys hide reaches as far as they look. Looking back, the wider hiding stays until the next step or Life tick, while the view slides home.
+	if (looking)
+		loft_wall_sight_update()
+		loft_under_sight_update()
+		storey_dug_water_update()
 
 	if (W && W.A_attached)
 		G = W.loc
@@ -1456,6 +1461,7 @@
 		update_directional_cover()
 		room_description_step() // room_descriptions.dm
 		water_line_step() // the water line slides over the step (water_line_slide.dm)
+		human_tile_moved(old_location) // a dodge or shove slides like a walked step (subtile_movement.dm)
 	// A step turns the body; lying down it keeps showing front or back.
 	if (posture_drawn_dir && dir != posture_drawn_dir)
 		update_posture_transform()

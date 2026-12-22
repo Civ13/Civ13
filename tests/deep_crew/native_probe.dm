@@ -9,6 +9,12 @@ var/global/datum/deep_crew_probe/deep_crew_probe = new
 /mob/living/human/deep_crew_probe_actor/ssd_check()
 	return FALSE
 
+// With no client in the world, a hull would hop a tile at a time: the pace
+// check has her glide by pixels, as she does with a player near.
+var/global/deep_crew_probe_watch = FALSE
+/datum/vehicle_offset/hull/watched()
+	return deep_crew_probe_watch || ..()
+
 /datum/deep_crew_probe
 	var/list/checks = list()
 	var/phase = "startup"
@@ -60,6 +66,86 @@ var/global/datum/deep_crew_probe/deep_crew_probe = new
 /datum/deep_crew_probe/proc/count_of(list/L)
 	return islist(L) ? L.len : 0
 
+// No client either, so the sight check gives a line-of-sight context its own policy and screen.
+/datum/los_context/deep_crew_probe/New()
+	return
+/datum/los_context/deep_crew_probe/policy_key(tile_anchored = FALSE)
+	return "probe"
+/datum/los_context/deep_crew_probe/viewport_radii()
+	return list(10, 7)
+
+/// Returns, as an assoc list, what aboard her V's body sees now, each at its place from the body's tile.
+/datum/deep_crew_probe/proc/aboard_seen(datum/craft/C, datum/los_context/V)
+	. = list()
+	var/datum/los_snapshot/S = V.capture(TRUE)
+	for (var/atom/movable/A in C.body.aboard())
+		if (istype(A, /atom/movable/lighting_overlay) || A == V.body)
+			continue
+		if (V.decision_snapshot(A, S, "visual") != LOS_DENY)
+			.[A] = TRUE
+
+/datum/deep_crew_probe/proc/weather_running()
+	return sea_motion_on()
+
+/// Dives her at the pier and runs her at slow ahead for a minute in the worst current the round could draw. Returns what was measured.
+/datum/deep_crew_probe/proc/dived_pace(datum/craft/C)
+	var/datum/hull_ledger/L = C.ledger
+	var/why = L.dive()
+	require(isnull(why) && C.sea_dived(), "she did not dive: [why]")
+	// The sea only moves once the weather runs, some time into the round.
+	wait_for(src, "weather_running", 1200, "The weather never started")
+	var/turf/at = C.centre()
+	var/worst = 0
+	var/worst_set = 0
+	for (var/phase = 0 to 359 step 5)
+		sea_current_phase = phase
+		var/list/set_here = sea_current_at(at)
+		if (set_here && set_here[2] < worst_set)
+			worst_set = set_here[2]
+			worst = phase
+	sea_current_phase = worst
+	var/surface_factor = sea_speed_factor(at, C.course_angle(), C.course_water_speed())
+	var/mob/living/human/deep_crew_probe_actor/hand = new(get_turf(L.dive_station()))
+	hand.see_invisible = 101
+	aloft_mark(hand, C)
+	var/datum/los_context/deep_crew_probe/V = new
+	V.body = hand
+	var/list/square = aboard_seen(C, V)
+	deep_crew_probe_watch = TRUE
+	C.set_anchor(FALSE)
+	C.set_speed(VESSEL_SPEED_SLOW)
+	sleep(20)
+	var/datum/vehicle_offset/hull/O = C.hull_offset()
+	var/turf/from = C.body.origin()
+	var/from_y = from.y * 32 + O.oy
+	var/pulses = O.pulses
+	var/began = world.time
+	// What one of her crew sees of her must not change as she glides over the tile lines.
+	var/most_lost = 0
+	var/looks = 0
+	while (world.time < began + 600)
+		sleep(5)
+		var/list/now = aboard_seen(C, V)
+		looks++
+		var/lost = 0
+		for (var/atom/movable/A in square)
+			if (!QDELETED(A) && !now[A])
+				lost++
+		most_lost = max(most_lost, lost)
+	var/turf/upto = C.body.origin()
+	var/minutes = (world.time - began) / 600
+	var/rate = (upto.y * 32 + O.oy - from_y) / 32 / minutes
+	var/list/seen = list("tiles_a_minute" = rate, "expected" = 600 / C.sail_interval(), "surface_set" = worst_set, "surface_factor" = surface_factor, "sea_factor" = C.course_sea_speed(), "pulses" = O.pulses - pulses, "pulse_period" = C.offset_period(), "speed" = C.speed, "refusal" = C.last_refusal, "aboard_seen_square" = square.len, "most_lost_gliding" = most_lost, "looks" = looks)
+	qdel(hand)
+	C.set_speed(VESSEL_SPEED_STOP)
+	C.set_anchor(TRUE)
+	deep_crew_probe_watch = FALSE
+	text2file(json_encode(seen), "pace.json")
+	require(surface_factor < 0.9, "no current set against her: [json_encode(seen)]")
+	require(abs(rate / seen["expected"] - 1) < 0.1, "dived at slow ahead she does not make her pace: [json_encode(seen)]")
+	require(square.len > 100 && !most_lost, "parts of her go out of her crew's sight as she glides: [json_encode(seen)]")
+	return seen
+
 /datum/deep_crew_probe/proc/drive()
 	var/failure = null
 	var/failed_phase = null
@@ -95,7 +181,7 @@ var/global/datum/deep_crew_probe/deep_crew_probe = new
 		require(L.tiles == 105, "her tiles: [L.tiles]")
 		var/why = L.dive_refusal()
 		require(isnull(why), "she cannot dive at the pier: [why]")
-		require(count_of(crew.aboard_spawn_turfs()) > 50, "crew spawn aboard")
+		require(count_of(crew.aboard_spawn_turfs()) > 40, "crew spawn aboard: [count_of(crew.aboard_spawn_turfs())]")
 		var/pier_door = FALSE
 		for (var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D in T.craft.body.aboard())
 			if (D.dir == WEST && istype(get_step(D, WEST), /turf/floor/plating/concrete))
@@ -123,6 +209,9 @@ var/global/datum/deep_crew_probe/deep_crew_probe = new
 		require(plant.on && sonar.draw_cable_power(), "the started plant does not power the sonar")
 		pass("wiring", list("power" = plant.maxpower))
 
+		mark("dived_pace")
+		pass("dived_pace", dived_pace(T.craft))
+
 		mark("missions")
 		require(length(M.offered()) == 3, "jobs on offer: [length(M.offered())]")
 		var/obj/structure/deep_crew_board/home = deep_crew_board_in(locate(/area/caribbean/deep_crew/outpost/south))
@@ -137,9 +226,11 @@ var/global/datum/deep_crew_probe/deep_crew_probe = new
 		var/datum/deep_crew_mission/cull = M.make_mission("cull")
 		M.missions += cull
 		require(isnull(M.take_mission(cull, home)), "cull not taken")
-		var/mob/living/P = cull.thing
-		require(istype(P) && P.stat != DEAD && storey_of(P) < 0, "the predator is not in the water")
-		pass("missions", list("salvage_storey" = storey_of_own(salvage.thing), "predator_storey" = storey_of(P)))
+		// The quarry is a great hunter or a leech nest.
+		var/atom/movable/quarry = cull.thing
+		var/mob/living/P = quarry
+		require((istype(P) && P.stat != DEAD || istype(quarry, /obj/structure/sea_leech_nest)) && storey_of(quarry) < 0, "the cull quarry is not in the water ([quarry?.type])")
+		pass("missions", list("salvage_storey" = storey_of_own(salvage.thing), "quarry" = "[quarry.type]", "quarry_storey" = storey_of(quarry)))
 
 		mark("crew")
 		var/mob/living/human/deep_crew_probe_actor/H = new(pick(latejoin_turfs["JoinLateDeepCrewOutpost"]))

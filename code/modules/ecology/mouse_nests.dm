@@ -197,7 +197,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 	scan_traps = list()
 	scan_baits = list()
 	for (var/turf/T in range(MOUSE_FORAGE_RANGE, src))
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in storey_contents(T, src))
 			if (istype(A, /obj/item/weapon/mousetrap) || istype(A, /obj/structure/stone_age_trap/deadfall))
 				scan_traps += A
 				continue
@@ -405,9 +405,9 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 		return "floor"
 	if (turf_is_above_ground(T)) // mice keep to the ground floor and cellars
 		return "upstairs"
-	if (locate(/obj/structure/mouse_nest) in T)
+	if (storey_locate_at(/obj/structure/mouse_nest, T, 0))
 		return "nest"
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in storey_contents_at(T, 0))
 		if (A.density)
 			return "blocked"
 	var/near = 0

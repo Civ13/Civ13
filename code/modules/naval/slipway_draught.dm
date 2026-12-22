@@ -263,7 +263,7 @@
 			return "The berth must be open ground, trench or water: [T.name] at [T.x],[T.y] is in the way."
 		if (vessel_at(T))
 			return "A ship lies on the berth."
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: a ship needs open sky over her berth
 			if (M.loc != T || !M.simulated || isliving(M))
 				continue
 			if (istype(M, /obj/structure/slipway_frame))
@@ -315,10 +315,15 @@
 		if (D)
 			qdel(D)
 		return
+	pin_draught(H, D)
+	qdel(D)
+
+/// H lays draught D out on the berth, once nothing refuses it.
+/obj/structure/slipway/proc/pin_draught(mob/living/human/H, datum/ship_draught/D)
 	lay_draught(D)
+	faction_plan_laid_by(src, draught_code, H) // faction_plans.dm
 	log_game("[key_name(H)] laid out the ship sheet [D.name] ([D.hull_tiles()] tiles) on [src] at [x],[y],[z].")
 	to_chat(H, SPAN_NOTICE("You pin the sheet to the post and mark the [D.name] out on the berth. [status_text()] Bring the materials to the post or to any marked tile; more hands build her faster."))
-	qdel(D)
 
 // Builds piece index i of the draught on the berth.
 /// Returns the placement of piece i of plan P, or null when out of range.
@@ -580,8 +585,8 @@
 /proc/slipway_dense_in(turf/T)
 	if (T.density)
 		return TRUE
-	for (var/atom/movable/M in T)
-		if (M.loc == T && M.simulated && M.density && !isliving(M))
+	for (var/atom/movable/M in T) // any storey: a building over the water is in the way, but not works under it
+		if (M.loc == T && M.simulated && M.density && !isliving(M) && !storey_in_open_water(M))
 			return TRUE
 	return FALSE
 
@@ -643,6 +648,7 @@
 	if (!moved)
 		B.set_afloat(FALSE)
 		return "The launch failed: [B.last_refusal]."
+	faction_plan_finished_at(src, draught_code)
 	design = null
 	update_icon()
 	draught_code = ""

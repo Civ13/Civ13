@@ -47,7 +47,7 @@ var/global/particle_board_timer_off
 
 // TRUE when water reaches what lies on T: floodwater, a puddle, a flooded
 // deck, open water, or rain falling on an open tile.
-/proc/particle_board_wet_at(turf/T, storey = 0)
+/proc/particle_board_wet_at(turf/T, storey = 0, atom/who = null)
 	if (!T)
 		return FALSE
 	if (istype(T, /turf/floor/beach/water))
@@ -68,7 +68,7 @@ var/global/particle_board_timer_off
 	var/look = weather_look_at(T)
 	if (!findtext(look, "rain") && look != "monsoon")
 		return FALSE
-	return !under_canopy(T)
+	return !under_canopy(T, who)
 
 // One wet check for every tracked thing.
 /proc/particle_board_tick()
@@ -78,7 +78,7 @@ var/global/particle_board_timer_off
 		if (QDELETED(O))
 			particle_board_things -= O
 			continue
-		if (!isturf(O.loc) || !particle_board_wet_at(O.loc, storey_of(O)))
+		if (!isturf(O.loc) || !particle_board_wet_at(O.loc, storey_of(O), O))
 			continue
 		O.particle_board_soak()
 

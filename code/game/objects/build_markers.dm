@@ -54,6 +54,9 @@
 			var/list/P = house_pieces[key]
 			if (P["kind"] == "brace")
 				table["brace_[key]"] = list("name" = P["name"], "state" = "peg", "type" = P["type"])
+		var/list/furniture = house_plan_furniture()
+		for (var/key in furniture)
+			table["furniture_[key]"] = list("name" = furniture[key]["name"], "state" = "peg", "furniture" = key)
 		var/list/water_parts = waterworks_parts()
 		for (var/key in water_parts)
 			var/list/P = water_parts[key]
@@ -68,6 +71,8 @@
 	if (!T)
 		return FALSE
 	var/list/row = build_marker_kinds()[kind]
+	if (row && row["furniture"])
+		return house_plan_furnished(row["furniture"], T, storey)
 	if (row && row["type"])
 		for (var/obj/structure/S in T) // any storey: the storey is checked below
 			if (S.type == row["type"] && !QDELETED(S) && S.storey_fitting == storey)
@@ -98,7 +103,7 @@
 				if (C.stairs && !QDELETED(C))
 					return TRUE
 		if ("ladder")
-			return (locate(/obj/structure/multiz/ladder) in T) ? TRUE : FALSE
+			return (locate(/obj/structure/multiz/ladder) in T) ? TRUE : FALSE // any storey: a ladder holds the whole tile
 		if ("floor")
 			// The upper face of the ceiling below is the storey's own floor,
 			// not a floor laid on it.
@@ -111,10 +116,10 @@
 			// Rock and cave-in rubble are still to dig.
 			return istype(T, /turf/floor) && !istype(T, /turf/floor/dirt/underground) && !T.density && !dug_underground_unformed(T)
 		if ("shaft")
-			return (locate(/obj/structure/multiz) in T) ? TRUE : FALSE
+			return (locate(/obj/structure/multiz) in T) ? TRUE : FALSE // any storey: a ladder holds the whole tile
 		if ("rail")
 			// Finished track only: loose sleepers are /obj/structure/rail_bed.
-			return (locate(/obj/structure/rails) in T) ? TRUE : FALSE
+			return (storey_locate_at(/obj/structure/rails, T, storey)) ? TRUE : FALSE
 	return FALSE
 
 /// Whether work of a kind stands on loft storey storey of T.
@@ -194,7 +199,7 @@
 	if (!isturf(T) || !length(set_id))
 		return null
 	var/obj/effect/build_marker/old = build_marker_at(T, set_id, storey)
-	var/old_share = old ? old.share_civ : build_markers_shared_with(set_id)
+	var/old_share = (old ? old.share_civ : build_markers_shared_with(set_id)) || faction_plan_shared_with(set_id)
 	if (old)
 		qdel(old)
 	var/list/kinds = build_marker_kinds()
@@ -339,8 +344,10 @@
 					M.look()
 				if (++looked % BUILD_MARKER_BATCH == 0)
 					sleep(1)
+			faction_plans_count_touched()
 			sleep(BUILD_MARKER_SWEEP)
 		build_markers_refresh()
+		faction_plans_count_touched()
 		running = FALSE
 
 /obj/effect/build_marker
@@ -454,6 +461,7 @@
 			left += want
 	if (!changed)
 		return
+	faction_plan_touch(set_id) // faction_plans.dm
 	if (!left.len && !length(note))
 		qdel(src)
 		return

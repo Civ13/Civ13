@@ -26,7 +26,6 @@
 /// Adds or removes this turf's fullbright cover to match whether it needs one.
 /turf/proc/sync_fullbright_coverage()
 	#if LIGHTING_COMPOSITION_V2
-	#ifndef OPENDREAM
 	var/needed = needs_fullbright_coverage()
 	var/atom/movable/lighting_fullbright/retained
 	for(var/atom/movable/lighting_fullbright/F in src)
@@ -39,16 +38,13 @@
 	if(needed && !retained)
 		new /atom/movable/lighting_fullbright(src)
 	#endif
-	#endif
 
 /// Syncs the fullbright cover on every turf in the world.
 /proc/sync_fullbright_coverage_world()
 	#if LIGHTING_COMPOSITION_V2
-	#ifndef OPENDREAM
 	var/work = 0
 	for(var/turf/T in world)
 		T.sync_fullbright_coverage()
 		if(environment_sweep_pause(++work))
 			work = 0
-	#endif
 	#endif

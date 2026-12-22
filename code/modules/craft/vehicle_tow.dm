@@ -142,8 +142,13 @@
 					bridged = TRUE
 			if (!bridged)
 				return "deep water"
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: vehicle_ground_leaves() checks the storey
 			if (M.loc != T || (M in B.transporting))
+				continue
+			// Her masts and upperworks can't pass under a building's upper storey, towed or not.
+			if (afloat && ship_storey_overhead_blocks(M))
+				return "[M.name]"
+			if (vehicle_ground_leaves(M, T, B))
 				continue
 			if (isliving(M))
 				return "[M.name]"

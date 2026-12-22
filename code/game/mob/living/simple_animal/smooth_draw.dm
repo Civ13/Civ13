@@ -48,8 +48,9 @@
 	npc_smooth_time = time
 	npc_smooth_from_x = lag_x
 	npc_smooth_from_y = lag_y
-	if (world.time < craft_drawn_until)
-		turn_swing_walked()
+	// In a craft's swing or a turned view the slide is drawn along the deck or the map instead (craft/turn_swing.dm).
+	if (step_lag_drawn(round(lag_x, 0.01), round(lag_y, 0.01), time))
+		return
 	pixel_w = round(lag_x, 0.01)
 	pixel_z = round(lag_y, 0.01)
 	animate(src, pixel_w = 0, pixel_z = 0, time = time, flags = own_step_animate_flags())
@@ -73,5 +74,10 @@
 /// After a plain Move from from: draws it as a slide when it was one whole-tile step.
 /mob/living/simple_animal/proc/npc_tile_step_moved(atom/from)
 	if (!isturf(from) || !isturf(loc) || from == loc || from.z != z || step_x || step_y || get_dist(from, loc) != 1)
+		return
+	// A walker with no player draws what it drags at its own pace, over the
+	// whole step: a diagonal drag is two moves in one tick (human_tile_drag_slide).
+	var/mob/living/human/puller = pulledby
+	if (istype(puller) && puller.human_tile_walking_step)
 		return
 	npc_tile_step_slide((x - from.x) * 32, (y - from.y) * 32)

@@ -75,8 +75,8 @@
 	if (T.density)
 		blocked = TRUE
 	else
-		for (var/obj/structure/O in T)
-			if (O.density && O != src)
+		for (var/obj/structure/O in T) // any storey: the storey is checked below
+			if (O.density && O != src && !vehicle_ground_leaves(O, T))
 				blocked = TRUE
 				break
 

@@ -202,6 +202,245 @@ var/storey_sight_filter_probe_checks = 0
 	storey_sight_filter_probe_assert(!loft_walkable(C, ann, -1), "cellar_wall_stops_the_cellar_walker")
 	storey_sight_filter_probe_assert(findtext(storey_build_refusal(ann, /obj/structure/wild/bush), "can't be built down here"), "plain_refusal_underground")
 
+	storey_sight_filter_probe_camera()
+	storey_sight_filter_probe_line_of_sight()
+	storey_sight_filter_probe_remote()
+	storey_sight_filter_probe_other_eyes()
+
+// Watching through a camera shows the storey of who or what is watched, and looking up stops at the next storey.
+/mob/living/human/storey_sight_filter_probe/var/atom/movable/probe_watching = null
+/mob/living/human/storey_sight_filter_probe/storey_remote_eye()
+	return probe_watching
+
+/proc/storey_sight_filter_probe_remote()
+	var/turf/up = locate(20, 28, 1)
+	var/obj/structure/loft/floor = new(up)
+	var/mob/living/human/storey_sight_filter_probe/desk = storey_sight_filter_probe_actor(5, 28, "Desk")
+	var/mob/living/human/storey_sight_filter_probe/scout = storey_sight_filter_probe_actor(20, 28, "Scout")
+	var/mob/living/human/storey_sight_filter_probe/street = storey_sight_filter_probe_actor(20, 28, "Street")
+	scout.loft_floor = floor
+	scout.invisibility = floor.hide_level
+	desk.update_sight()
+	storey_sight_filter_probe_assert(desk.see_invisible < floor.hide_level && !desk.storey_sight_basis(), "ground_desk_sees_the_ground")
+	desk.probe_watching = scout
+	desk.update_sight()
+	storey_sight_filter_probe_assert(desk.see_invisible >= floor.hide_level, "ground_desk_sees_the_storey_of_who_it_watches")
+	var/list/basis = desk.storey_sight_basis()
+	storey_sight_filter_probe_assert(basis && basis[1] == 1 && !basis[2], "ground_desk_filters_for_the_watched_storey")
+	storey_sight_filter_probe_assert(storey_view_hidden(desk, up, basis[1], basis[2], 3, desk.see_invisible)[street], "street_under_the_watched_floor_hidden")
+	// From upstairs, someone watched in the street is not under the upper floors.
+	scout.probe_watching = street
+	scout.update_sight()
+	storey_sight_filter_probe_assert(scout.see_invisible < floor.hide_level && !scout.storey_sight_basis(), "upstairs_desk_sees_the_street_it_watches")
+	scout.probe_watching = null
+	scout.update_sight()
+	storey_sight_filter_probe_assert(scout.see_invisible >= floor.hide_level && scout.storey_sight_basis(), "own_storey_back_after_watching")
+	// What counts as watched from elsewhere.
+	storey_sight_filter_probe_assert(storey_remote_eye_of(desk, scout) == scout && !storey_remote_eye_of(desk, desk) && !storey_remote_eye_of(desk, up) && !storey_remote_eye_of(desk, floor), "only_people_and_cameras_are_watched")
+	var/obj/structure/security_camera/camera = new(up)
+	camera.storey_fitting = 1
+	storey_sight_filter_probe_assert(storey_remote_eye_of(desk, camera) == camera && storey_eye_see_level(camera) == storey_hide_level(1) && !storey_eye_earth_bound(camera), "camera_upstairs_shows_its_storey")
+	// The squad camera's picture of someone upstairs: them and their floor, not the street.
+	scout.color = "#010203"
+	floor.color = "#040506"
+	street.color = "#070809"
+	var/list/shown = list()
+	for (var/mutable_appearance/M in squad_camera_picture(scout))
+		if (M.color)
+			shown["[M.color]"] = M.invisibility
+	storey_sight_filter_probe_assert(shown["#010203"] == 0 && shown["#040506"] == 0 && !("#070809" in shown), "squad_camera_shows_the_wearers_storey")
+	shown = list()
+	for (var/mutable_appearance/M in squad_camera_picture(street))
+		if (M.color)
+			shown["[M.color]"] = TRUE
+	storey_sight_filter_probe_assert(("#070809" in shown) && !("#010203" in shown) && !("#040506" in shown), "squad_camera_on_the_ground_shows_the_ground")
+	var/list/why = list()
+	storey_sight_filter_probe_assert(!street.look_up_target(why) && why[1] == "A floor above you blocks the view.", "upper_storey_blocks_looking_up")
+	why = list()
+	scout.look_up_target(why)
+	storey_sight_filter_probe_assert(why.len && why[1] != "A floor above you blocks the view.", "own_floor_does_not_block_looking_up")
+	qdel(camera)
+	// A running belt on the ground leaves whoever is on the floor over it alone.
+	var/obj/item/stack/rods/rods = new(up)
+	var/obj/machinery/conveyor/belt = new(up, EAST, 1)
+	belt.process()
+	sleep(3)
+	storey_sight_filter_probe_assert(rods.loc == locate(21, 28, 1), "belt_carries_what_lies_on_it")
+	storey_sight_filter_probe_assert(scout.loc == up && scout.loft_floor == floor, "belt_leaves_the_floor_above_alone")
+	qdel(belt)
+
+// A ghost seeing as the living do still sees the storey it watches, a spirit's borrowed eyes show the storey it
+// watches, and a curtain or a judas hatch upstairs works without blinding the ground.
+/proc/storey_sight_filter_probe_other_eyes()
+	var/turf/up = locate(8, 28, 1)
+	var/obj/structure/loft/floor = new(up)
+	var/mob/observer/ghost/G = new(up)
+	G.updateghostsight()
+	storey_sight_filter_probe_assert(G.see_invisible == SEE_INVISIBLE_LIVING, "ghost_sees_as_the_living_on_the_ground")
+	G.ghost_storey_step(1)
+	storey_sight_filter_probe_assert(G.see_invisible == floor.hide_level, "ghost_sees_the_storey_it_steps_up_to")
+	G.updateghostsight()
+	storey_sight_filter_probe_assert(G.see_invisible == floor.hide_level, "ghost_still_sees_its_storey_after_a_sight_update")
+	var/mob/living/human/storey_sight_filter_probe/medium = storey_sight_filter_probe_actor(6, 28, "Medium")
+	medium.probe_watching = G
+	medium.update_sight()
+	var/list/basis = medium.storey_sight_basis()
+	storey_sight_filter_probe_assert(medium.see_invisible >= floor.hide_level && basis && basis[1] == 1, "borrowed_eyes_see_the_spirits_storey")
+	G.ghost_storey_step(-1)
+	storey_sight_filter_probe_assert(G.see_invisible == SEE_INVISIBLE_LIVING, "ghost_sight_back_on_the_ground")
+	medium.update_sight()
+	storey_sight_filter_probe_assert(medium.see_invisible < floor.hide_level && !medium.storey_sight_basis(), "borrowed_eyes_back_on_the_ground")
+	// A periscope watches a surface tile, from a deck of a higher level.
+	medium.probe_watching = null
+	medium.loft_floor = floor
+	medium.update_sight()
+	storey_sight_filter_probe_assert(medium.see_invisible >= floor.hide_level, "crew_sees_its_deck")
+	medium.probe_watching = up
+	medium.storey_remote_sight_update()
+	storey_sight_filter_probe_assert(medium.see_invisible < floor.hide_level && !medium.storey_sight_basis(), "periscope_sees_the_surface")
+	medium.probe_watching = null
+	medium.storey_remote_sight_update()
+	storey_sight_filter_probe_assert(medium.see_invisible >= floor.hide_level, "crew_sees_its_deck_again")
+	// Upstairs.
+	var/obj/structure/curtain/drape = new(up)
+	drape.storey_fitting_put(1)
+	storey_sight_filter_probe_assert(!drape.opacity && drape.icon_state == "closed", "shut_curtain_upstairs_lets_the_ground_see")
+	drape.attack_hand(medium)
+	storey_sight_filter_probe_assert(!drape.opacity && drape.icon_state == "open", "curtain_upstairs_opens_at_the_first_click")
+	drape.attack_hand(medium)
+	storey_sight_filter_probe_assert(!drape.opacity && drape.icon_state == "closed", "curtain_upstairs_shuts_without_blinding_the_ground")
+	drape.storey_fitting_put(0)
+	drape.attack_hand(medium)
+	storey_sight_filter_probe_assert(!drape.opacity && drape.icon_state == "open", "curtain_on_the_ground_opens")
+	drape.attack_hand(medium)
+	storey_sight_filter_probe_assert(drape.opacity && drape.icon_state == "closed", "curtain_on_the_ground_shuts")
+	qdel(drape)
+	var/obj/structure/simple_door/key_door/anyone/wood/door = new(up)
+	door.storey_fitting_put(1)
+	door.set_judas_open(TRUE)
+	door.set_judas_open(FALSE)
+	storey_sight_filter_probe_assert(!door.opacity, "judas_hatch_upstairs_never_blinds_the_ground")
+	qdel(door)
+
+// A viewer's line of sight without a client (nobody is connected here).
+/datum/los_context/storey_sight_filter_probe/New(mob/M)
+	owner = null
+	body = M
+
+/datum/los_context/storey_sight_filter_probe/policy_key(tile_anchored = FALSE)
+	return "[revision]|probe"
+
+/datum/los_context/storey_sight_filter_probe/viewport_radii()
+	return list(7, 7)
+
+// What the ground's walls and shut doors hide from someone upstairs, over them.
+/proc/storey_sight_filter_probe_line_of_sight()
+	for (var/tx = 20 to 26)
+		new /obj/structure/loft(locate(tx, 25, 1))
+	var/mob/living/human/storey_sight_filter_probe/ann = storey_sight_filter_probe_actor(20, 25, "Ann")
+	var/mob/living/human/storey_sight_filter_probe/bea = storey_sight_filter_probe_actor(25, 25, "Bea")
+	var/mob/living/human/storey_sight_filter_probe/cal = storey_sight_filter_probe_actor(26, 25, "Cal")
+	ann.loft_floor = loft_at(locate(20, 25, 1), 1)
+	bea.loft_floor = loft_at(locate(25, 25, 1), 1)
+	var/obj/structure/partition = new /obj/structure/curtain(locate(23, 25, 1))
+	partition.set_opacity(TRUE)
+	var/datum/los_context/storey_sight_filter_probe/C = new(ann)
+	var/list/across = list(bea, get_turf(cal))
+	var/datum/los_snapshot/S = C.capture(TRUE)
+	storey_sight_filter_probe_assert(S.see_over, "BYOND's own view is not lifted past a shut curtain on the ground")
+	for (var/atom/A in across)
+		storey_sight_filter_probe_assert(C.decision_snapshot(A, S, "visual") != LOS_DENY, "a shut curtain on the ground hides [A] from upstairs")
+	partition.forceMove(ann.loc)
+	S = C.capture(TRUE)
+	for (var/atom/A in across)
+		storey_sight_filter_probe_assert(C.decision_snapshot(A, S, "visual") != LOS_DENY, "a shut curtain under their feet hides [A] from upstairs")
+	// On the ground the same curtain still hides what is behind it.
+	partition.forceMove(locate(23, 25, 1))
+	ann.loft_floor = null
+	S = C.capture(TRUE)
+	storey_sight_filter_probe_assert(!S.see_over, "the ground's own view is lifted past a shut curtain")
+	storey_sight_filter_probe_assert(C.decision_snapshot(cal, S, "visual") == LOS_DENY, "a shut curtain no longer hides the ground behind it")
+	// Out past the edge of the floor it stands in the way again.
+	ann.loft_floor = loft_at(locate(20, 25, 1), 1)
+	qdel(loft_at(locate(23, 25, 1), 1))
+	S = C.capture(TRUE)
+	storey_sight_filter_probe_assert(C.decision_snapshot(cal, S, "visual") == LOS_DENY, "a curtain that no floor covers no longer hides what is behind it")
+	qdel(partition)
+
+// How far storeys are hidden, what a login forgets, and steps up on a loft (sweep of 2026-12-21).
+/proc/storey_sight_filter_probe_camera()
+	// The hidden box reaches past the screen as far as a scope looks.
+	var/list/still = loft_sight_half("15x15")
+	var/list/scoped = loft_sight_half("15x15", 8 * world.icon_size, -40)
+	storey_sight_filter_probe_assert(still[1] == 8 && still[2] == 8, "hidden_box_covers_the_screen")
+	storey_sight_filter_probe_assert(scoped[1] == 16 && scoped[2] == 10, "hidden_box_reaches_as_far_as_a_scope")
+
+	// A loft of 5 by 2 tiles, with a wall two tiles east of Dot.
+	for (var/tx = 3 to 7)
+		for (var/ty = 25 to 26)
+			new /obj/structure/loft(locate(tx, ty, 1))
+	var/turf/start = locate(3, 25, 1)
+	var/mob/living/human/storey_sight_filter_probe/dot = storey_sight_filter_probe_actor(3, 25, "Dot")
+	dot.loft_floor = loft_at(start, 1)
+	dot.m_intent = "walk"
+	var/obj/structure/loft/wall/wall = new(locate(5, 25, 1))
+	var/turf/far = locate(14, 25, 1)
+	storey_sight_filter_probe_assert(!(far in dot.loft_walls_hidden_turfs(still[1], still[2])) && (far in dot.loft_walls_hidden_turfs(scoped[1], scoped[2])), "scope_does_not_see_through_the_loft_wall")
+
+	// A login emptied the client's images: the body forgets all it had sent.
+	dot.loft_wall_blanks = list()
+	dot.loft_wall_blanks[far] = image(null, far)
+	dot.loft_wall_key = "stale"
+	dot.loft_under_blanks = list()
+	dot.loft_under_blanks[wall] = image(null, wall)
+	dot.loft_under_key = "stale"
+	dot.storey_ladder_images = list()
+	dot.rock_dark_images = list()
+	dot.rock_dark_images[far] = image(null, far)
+	dot.rock_dark_key = "stale"
+	dot.dug_water_images = list()
+	dot.dug_water_key = "stale"
+	dot.below_deck_blinds = list()
+	dot.roofs_client = "stale"
+	dot.login_images_lost()
+	storey_sight_filter_probe_assert(!dot.loft_wall_blanks && !dot.loft_wall_key && !dot.loft_under_blanks && !dot.loft_under_key && !dot.storey_ladder_images, "login_forgets_storey_blanks")
+	storey_sight_filter_probe_assert(!dot.rock_dark_images && !dot.rock_dark_key && !dot.dug_water_images && !dot.dug_water_key && !dot.below_deck_blinds && !dot.roofs_client, "login_forgets_cave_dark_water_and_roofs")
+
+	// A step's time: longer on a diagonal, and with the body's pace and what it drags.
+	var/base = dot.loft_step_delay(TRUE, NORTH)
+	storey_sight_filter_probe_assert(abs(dot.loft_step_delay(TRUE, NORTHEAST) - base * ROOT2_FAST) < 0.001, "diagonal_loft_step_takes_longer")
+	dot.movement_speed_multiplier = 2
+	storey_sight_filter_probe_assert(abs(dot.loft_step_delay(TRUE, NORTH) - base / 2) < 0.001, "loft_step_keeps_the_bodys_pace")
+	dot.movement_speed_multiplier = 1
+	var/mob/living/human/storey_sight_filter_probe/load = storey_sight_filter_probe_actor(4, 26, "Load")
+	dot.pulling = load
+	storey_sight_filter_probe_assert(abs(dot.loft_step_delay(TRUE, NORTH) - base - 1.25) < 0.001, "dragging_slows_a_loft_step")
+	dot.pulling = null
+	qdel(load)
+
+	// Two walls corner to corner shut the diagonal; one alone does not.
+	var/obj/structure/loft/wall/north = new(locate(3, 26, 1))
+	storey_sight_filter_probe_assert(!loft_corner_shut(start, NORTHEAST, 1), "one_wall_leaves_the_corner_open")
+	var/obj/structure/loft/wall/east = new(locate(4, 25, 1))
+	storey_sight_filter_probe_assert(loft_corner_shut(start, NORTHEAST, 1) && !loft_corner_shut(start, NORTHEAST, 2) && !loft_corner_shut(start, NORTH, 1), "two_walls_shut_the_corner")
+	storey_sight_filter_probe_assert(!dot.loft_step(NORTHEAST) && dot.loc == start, "no_squeezing_between_two_loft_walls")
+	qdel(east)
+	storey_sight_filter_probe_assert(dot.loft_step(NORTHEAST) && dot.loc == locate(4, 26, 1), "past_one_wall")
+	qdel(north)
+	qdel(wall)
+
+	// Strapped to a seat at the top of the stairs, a click does not take you down them.
+	var/obj/structure/loft_stairs/stairs = new(locate(4, 27, 1))
+	stairs.set_dir(SOUTH)
+	storey_sight_filter_probe_assert(stairs.top_turf() == dot.loc, "dot_at_the_top")
+	var/obj/structure/bed/chair/seat = new(dot.loc)
+	dot.buckled = seat
+	stairs.attack_hand(dot)
+	storey_sight_filter_probe_assert(dot.loft_floor && dot.loc == seat.loc, "strapped_in_stays_up")
+	dot.buckled = null
+	stairs.attack_hand(dot)
+	storey_sight_filter_probe_assert(!dot.loft_floor && dot.loc == stairs.loc, "free_goes_down")
+
 /world/New()
 	OpenPort("none")
 	var/error = null

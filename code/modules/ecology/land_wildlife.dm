@@ -65,7 +65,7 @@
 	var/datum/ecology_species/mine = ecology_species_for_type(type)
 	if (!mine)
 		return
-	for (var/mob/living/simple_animal/A in loc)
+	for (var/mob/living/simple_animal/A in storey_contents(loc, src))
 		if (A != src && A.stat != DEAD && A.on_demand_transient && ecology_species_for_type(A.type) == mine)
 			on_demand_transient = TRUE
 			return

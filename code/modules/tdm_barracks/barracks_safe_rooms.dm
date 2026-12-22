@@ -257,7 +257,7 @@ var/global/datum/barracks_safe_rooms/barracks_safe_rooms = null
 	ready = value
 	if (!ready && door && door.state)
 		var/turf/exit = exit_turf()
-		for (var/mob/M in get_turf(door))
+		for (var/mob/M in storey_contents(get_turf(door), door))
 			if (exit)
 				M.forceMove(exit)
 		if (!door.isSwitchingStates)

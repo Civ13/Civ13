@@ -14,7 +14,8 @@ regret.
 ## The plan
 
 - 20 by 20 tiles a storey, north to the top; 6 storeys.
-- A tile of a storey holds one floor, one piece and one roofing.
+- A tile of a storey holds one floor, one roofing, and either a piece or one
+  piece of furniture.
 - Pieces: timber wall, stone wall, concrete wall, door, timber window, stone
   window, roof support, stone pillar, concrete pillar, stairs, ladder, and the
   braces: buttress, flying buttress, stone corbel, wooden corbel.
@@ -22,6 +23,11 @@ regret.
   foundation.
 - Roofing: thatch, wood, clay tile, concrete, glass. A roof is the floor of the
   storey above, as in the game.
+- Furniture (`house_plan_furniture()`): 17 kinds, from tables and beds to
+  stoves, chimneys and sinks. It holds nothing up. The plan counts its
+  materials, pegs ask for it last, and tracing reads it back. A kind stands for
+  its class (`accept`, less `not`): any table answers a table's peg. No facing
+  is kept.
 - Up to 12 notes of 80 plain characters, each pinned to a tile.
 - A cellar (storey 0) under the ground floor: see below.
 
@@ -88,7 +94,8 @@ hall whose middle only a flying buttress reaches.
 The last field is optional: the storeys (2 to 6) laid as lofts, ascending.
 
 Each run is `count` tiles eastwards holding the same three keys (floor, piece,
-roof; `-` for none). A note's spaces are underscores. Pasting works on any
+roof; `-` for none), with a fourth for furniture only where there is some, so a
+plan without furniture has the code it always had. A note's spaces are underscores. Pasting works on any
 ship's draught, like the other kinds (`draught_kinds`).
 
 ## Checks (kind `house_plan`)
@@ -111,7 +118,8 @@ plus anything upstairs drawn over a tile with no roof below it, and a blank shee
 Warnings are things the game allows: stairs or a ladder roofed over or coming
 up beside no floor, a storey nothing leads up to or tiles cut off from its
 stairs, ground-floor tiles walled in with no door, tiles inside the walls with
-no roof over them on any storey, a plan with no roof at all.
+no roof over them on any storey, a plan with no roof at all, tiles that solid
+furniture shuts off, furniture with no clear tile beside it to use it from.
 
 Notes are advice: roofed tiles not closed in by walls, windows and doors;
 stone walls on soft ground in a two-storey house (a third storey would need a
@@ -128,15 +136,40 @@ case and none has been seen.
 
 ## The window
 
-One storey at a time, drawn with plan symbols on a canvas. The storey buttons
+One storey at a time, drawn with plan symbols on a canvas. The palette shows
+one group at a time: walls, floors and roofs, or furniture. Small markers show
+what matters about a part; the only kind so far is "blocks the way". They come
+from `craft/design_marks.dm`, which other planner windows can use too. The storey buttons
 show which storeys hold something and which have a fault. Upstairs the pieces
 of the storey below show through faintly and the opening over stairs or a
 ladder is marked. "Drag a box" draws a room's outline with walls and fills with
 floors, roofing or the eraser. "Roof this storey" roofs everything inside the
 walls, wall tiles included, and leaves the tile over stairs and ladders open.
 "Copy the walls below" stands the walls, windows and pillars of the storey
-below on this one; a door becomes a window. Clicking a check rings its tiles
+below on this one; a door becomes a window. "Place pillars" stands as few
+pillars as it can find under every roof drawn, on all storeys at once and with
+what already stands there counted: roof supports, or the picked pillar. It
+never takes a tile with furniture, a tile before a door, or one that would cut
+off floor or furniture that can be reached. The search runs in the window
+(`pillarsFor()`), and the server's checks still judge the result. Clicking a check rings its tiles
 and steps to its storey.
+
+## Ready rooms
+
+"Plan a room" in the window (or "Plan a room on the sheet" on a blank sheet)
+draws a furnished room or two-storey house from a few picks: what it is for,
+its size, the way the door faces, timber or stone walls, and wooden furniture
+only (a campfire for the stove, shelves for the racks). The room replaces the
+drawing until "Cancel"; "Use this room" keeps it, as one step to undo.
+
+`code/game/objects/room_plans.json` holds 176 drawings, 4 for each kind and
+size, all with the door to the south. `room_plan()` in `room_plans.dm` turns,
+mirrors and swaps parts to make the rest. The file is made by byond-devtools
+(`node scripts/house-catalogue.js --out room_plans.json`); do not edit it by
+hand. The probe reads every layout with this planner's checks and fails on any
+error or warning, so run it after replacing the file.
+
+## Talking to the server
 
 Every change is sent to the server in parts, read as a design code and
 answered with the figures and the checks, so the window never disagrees with

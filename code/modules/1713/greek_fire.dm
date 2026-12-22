@@ -246,7 +246,7 @@
 		if (!T || T.density)
 			break
 		var/blocked = FALSE
-		for (var/obj/O in T)
+		for (var/obj/O in storey_contents(T, src))
 			if (O.density && (istype(O, /obj/covers) || istype(O, /obj/structure/window)))
 				blocked = TRUE
 		if (blocked)

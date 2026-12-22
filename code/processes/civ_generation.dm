@@ -9,11 +9,17 @@
 
 /process/civ_generation/fire()
 	var/list/shore_inlets
+	var/list/converters
 	for (var/obj/structure/civ_generator/G in civ_generators.Copy())
 		if (istype(G, /obj/structure/civ_generator/shore_port/inlet))
 			LAZYADD(shore_inlets, G)
+		else if (istype(G, /obj/structure/civ_generator/power_converter))
+			LAZYADD(converters, G)
 		else
 			G.settle_generation()
+	// A converter passes on what other sources made, so those settle first.
+	for (var/obj/structure/civ_generator/power_converter/C in converters)
+		C.settle_generation()
 	// The source grid's generators settle before any vehicle takes its share.
 	for (var/obj/structure/civ_generator/shore_port/inlet/I in shore_inlets)
 		I.settle_generation()

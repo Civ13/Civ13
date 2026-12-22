@@ -65,9 +65,11 @@ ZOMBIE_SPAWN_SELECTION_OFFLINE_TESTS = frozenset({'tests/zombie_spawn_selection/
 HELD_MOVEMENT_OFFLINE_TESTS = frozenset({'tests/held_movement/test_held_movement.py'})
 INVENTORY_DRAG_OFFLINE_TESTS = frozenset({'tests/inventory_drag/test_inventory_drag.py'})
 NOMADS_ADOPTION_OFFLINE_TESTS = frozenset({'tests/nomads_adoption/test_nomads_adoption.py'})
-SAVESTREAM_OFFLINE_TESTS = frozenset({'tests/savestream/test_helper.py', 'tests/savestream/helper_client.py'})
-# The native round trip needs gcc-multilib and BYOND; it is run by hand, not admitted to CI.
-SAVESTREAM_MANUAL_NATIVE = frozenset({'tests/savestream/run_native.py', 'tests/savestream/roundtrip/fixture.dm'})
+SAVESTREAM_OFFLINE_TESTS = frozenset({'tests/savestream/test_helper.py', 'tests/savestream/helper_client.py',
+    'tests/savestream/test_shim.py', 'tests/savestream/slow_helper.py'})
+# The native round trip and slow-disk probe need gcc-multilib and BYOND; they are run by hand, not admitted to CI.
+SAVESTREAM_MANUAL_NATIVE = frozenset({'tests/savestream/run_native.py', 'tests/savestream/roundtrip/fixture.dm',
+    'tests/async_files/run.py', 'tests/async_files/probe.dm'})
 AGENT_CONTROL_OFFLINE_TESTS = frozenset({
     'tests/agent_control/test_agent_control.py',
     'tests/agent_control/test_perception_replay.py',
@@ -78,6 +80,7 @@ AGENT_CONTROL_OFFLINE_TESTS = frozenset({
     'tests/agent_control/test_voice.py',
     'tests/agent_control/test_inactive_jobs.py',
     'tests/agent_control/test_discord_view.py',
+    'tests/agent_control/test_discord_watch.py',
 })
 # Explicitly opt-in source-bound fixture; do not admit its native runner to CI.
 AGENT_CONTROL_MANUAL_NATIVE = frozenset({
@@ -149,7 +152,7 @@ FIREMAN_CARRY_OFFLINE_TESTS = frozenset({'tests/fireman_carry/test_source.py', '
 
 # Offline source contract plus the opt-in native probe (run by hand, not CI).
 # These DM files only define optional procedures; no hosted native runner is admitted.
-DIVINE_APPROVAL_OFFLINE_TESTS = frozenset({'tests/divine_approval/test_contract.py', 'tests/divine_approval/test_divine_book.py', 'tests/divine_approval/test_journal.py', 'tests/divine_approval/test_mundane_gear.py', 'tests/divine_approval/probe.dm', 'tests/divine_approval/journal_probe.dm', 'tests/divine_approval/test_ritual.py', 'tests/divine_approval/ritual_probe.dm', 'tests/divine_approval/test_covenant.py', 'tests/divine_approval/test_taboo_core.py', 'tests/divine_approval/test_magic_era.py', 'tests/divine_approval/test_taboo_hooks.py', 'tests/divine_approval/test_taboo_thresholds.py', 'tests/divine_approval/test_god_ledger.py', 'tests/divine_approval/god_ledger_probe.dm', 'tests/divine_approval/test_repo_theft.py', 'tests/divine_approval/repo_theft_probe.dm', 'tests/divine_approval/test_faith_houses.py', 'tests/divine_approval/faith_houses_probe.dm', 'tests/divine_approval/test_holy_sites.py', 'tests/divine_approval/holy_sites_probe.dm', 'tests/divine_approval/test_faith_sanctity.py', 'tests/divine_approval/faith_sanctity_probe.dm', 'tests/divine_approval/test_god_might.py', 'tests/divine_approval/god_might_probe.dm', 'tests/divine_approval/test_faith_temples.py', 'tests/divine_approval/faith_temples_probe.dm', 'tests/divine_approval/test_faith_altars.py', 'tests/divine_approval/faith_altars_probe.dm', 'tests/divine_approval/test_taboo_law.py', 'tests/divine_approval/test_taboo_stain.py', 'tests/divine_approval/test_faith_gods.py', 'tests/divine_approval/faith_gods_probe.dm', 'tests/divine_approval/test_taboo_powers.py', 'tests/divine_approval/test_taboo_vow_fire.py', 'tests/divine_approval/test_pantheon.py', 'tests/divine_approval/pantheon_probe.dm', 'tests/divine_approval/test_divine_voice.py', 'tests/divine_approval/divine_voice_probe.dm', 'tests/divine_approval/test_divine_favour.py', 'tests/divine_approval/divine_favour_probe.dm', 'tests/divine_approval/test_divine_avatar.py', 'tests/divine_approval/divine_avatar_probe.dm', 'tests/divine_approval/test_divine_trials.py', 'tests/divine_approval/divine_trials_probe.dm', 'tests/divine_approval/test_divine_war.py', 'tests/divine_approval/divine_war_probe.dm', 'tests/divine_approval/test_divine_god_role.py', 'tests/divine_approval/divine_god_role_probe.dm', 'tests/divine_approval/test_offering.py', 'tests/divine_approval/offering_probe.dm'})
+DIVINE_APPROVAL_OFFLINE_TESTS = frozenset({'tests/divine_approval/test_contract.py', 'tests/divine_approval/test_divine_book.py', 'tests/divine_approval/test_journal.py', 'tests/divine_approval/test_mundane_gear.py', 'tests/divine_approval/probe.dm', 'tests/divine_approval/journal_probe.dm', 'tests/divine_approval/test_ritual.py', 'tests/divine_approval/ritual_probe.dm', 'tests/divine_approval/test_covenant.py', 'tests/divine_approval/test_taboo_core.py', 'tests/divine_approval/test_magic_era.py', 'tests/divine_approval/test_taboo_hooks.py', 'tests/divine_approval/test_taboo_thresholds.py', 'tests/divine_approval/test_god_ledger.py', 'tests/divine_approval/god_ledger_probe.dm', 'tests/divine_approval/test_repo_theft.py', 'tests/divine_approval/repo_theft_probe.dm', 'tests/divine_approval/test_faith_houses.py', 'tests/divine_approval/faith_houses_probe.dm', 'tests/divine_approval/test_holy_sites.py', 'tests/divine_approval/holy_sites_probe.dm', 'tests/divine_approval/test_faith_sanctity.py', 'tests/divine_approval/faith_sanctity_probe.dm', 'tests/divine_approval/test_god_might.py', 'tests/divine_approval/god_might_probe.dm', 'tests/divine_approval/test_faith_temples.py', 'tests/divine_approval/faith_temples_probe.dm', 'tests/divine_approval/test_faith_altars.py', 'tests/divine_approval/faith_altars_probe.dm', 'tests/divine_approval/test_taboo_law.py', 'tests/divine_approval/test_taboo_stain.py', 'tests/divine_approval/test_faith_gods.py', 'tests/divine_approval/faith_gods_probe.dm', 'tests/divine_approval/test_taboo_powers.py', 'tests/divine_approval/test_taboo_vow_fire.py', 'tests/divine_approval/test_pantheon.py', 'tests/divine_approval/pantheon_probe.dm', 'tests/divine_approval/test_divine_voice.py', 'tests/divine_approval/divine_voice_probe.dm', 'tests/divine_approval/test_divine_favour.py', 'tests/divine_approval/divine_favour_probe.dm', 'tests/divine_approval/test_divine_avatar.py', 'tests/divine_approval/divine_avatar_probe.dm', 'tests/divine_approval/test_divine_trials.py', 'tests/divine_approval/divine_trials_probe.dm', 'tests/divine_approval/test_divine_war.py', 'tests/divine_approval/divine_war_probe.dm', 'tests/divine_approval/test_divine_god_role.py', 'tests/divine_approval/divine_god_role_probe.dm', 'tests/divine_approval/test_divine_domains.py', 'tests/divine_approval/test_god_window.py', 'tests/divine_approval/test_divine_portents.py', 'tests/divine_approval/divine_domains_probe.dm', 'tests/divine_approval/god_window_probe.dm', 'tests/divine_approval/divine_portents_probe.dm', 'tests/divine_approval/test_offering.py', 'tests/divine_approval/offering_probe.dm'})
 
 # Exact stdlib-only mood projections, registered in the bounded offline baseline.
 MOOD_SLEEP_OFFLINE_TESTS = frozenset({'tests/mood_sleep/test_mood_sleep.py'})
@@ -604,9 +607,6 @@ def introduced_tests(base, head, event):
         suffix = PurePosixPath(path).suffix.lower()
         if len(parts) >= 2 and parts[0] == 'tests' and suffix in {'.py', '.ps1', '.dm', '.sh'}:
             suites.add('/'.join(parts[:2]))
-        elif path in {'scripts/opendream/bounded_build/test_guard.py',
-                      'scripts/opendream/bounded_build/test_windows.py'}:
-            suites.add('scripts/opendream/bounded_build')
         elif path.startswith('tools/') and (path.endswith('.test.mjs') or path.endswith('.test.js')):
             suites.add('/'.join(parts[:2]))
     return sorted(suites)

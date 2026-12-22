@@ -290,7 +290,7 @@ var/global/list/habitat_cores = list()
 /obj/structure/habitat_core/proc/hatch_at(turf/T)
 	if (storey_fitting)
 		return habitat_storey_hatch_at(T, storey_fitting)
-	return locate(/obj/structure/simple_door/habitat_hatch) in T
+	return storey_locate(/obj/structure/simple_door/habitat_hatch, T, src)
 
 /// Returns TRUE when A is in the module: on the module's own storey, so a deck built above or below it (space/orbit_decks.dm) is not.
 /obj/structure/habitat_core/proc/on_module(atom/A)
@@ -300,7 +300,7 @@ var/global/list/habitat_cores = list()
 /obj/structure/habitat_core/proc/breathers()
 	. = 0
 	for (var/turf/T in interior())
-		for (var/mob/living/human/H in T)
+		for (var/mob/living/human/H in T) // any storey: on_module() asks about the deck
 			if (H.stat != DEAD && on_module(H))
 				.++
 
@@ -316,11 +316,11 @@ var/global/list/habitat_cores = list()
 	var/dt = habitat_clamp(seconds, 0, HABITAT_MAX_STEP_SECONDS)
 	flood_step(holes, dt)
 	for (var/turf/T in interior())
-		for (var/obj/structure/hydroponics_tray/P in T)
+		for (var/obj/structure/hydroponics_tray/P in T) // any storey: on_module() asks about the deck
 			if (P.crop && P.stage > 0 && on_module(P))
 				var/turned = L.scrub_co2(HABITAT_PLANT_PER_SECOND * dt)
 				L.add_gas(turned)
-		for (var/obj/structure/life_support/M in T)
+		for (var/obj/structure/life_support/M in T) // any storey: on_module() asks about the deck
 			if (on_module(M) && M.work(L, dt))
 				orbit_machine_heat(L, M, dt)
 	orbit_module_heat(L, dt)
@@ -375,7 +375,7 @@ var/global/list/habitat_cores = list()
 /// Returns the module this airlock is docked to through a closed hatch, or null.
 /obj/structure/habitat_core/airlock/proc/pump_partner()
 	for (var/turf/T in ring())
-		var/obj/structure/simple_door/habitat_hatch/H = locate() in T
+		var/obj/structure/simple_door/habitat_hatch/H = hatch_at(T)
 		if (H && !QDELETED(H) && !H.is_open())
 			var/obj/structure/habitat_core/N = neighbour_through(T)
 			if (N)
@@ -501,7 +501,7 @@ var/global/list/habitat_cores = list()
 		return "The module would not fit here."
 	if (orbit_world() && !orbit_clear_of_seams(centre, r))
 		return "The module would cross the edge of this stretch of space."
-	if (locate(/obj/structure/habitat_core) in centre)
+	if (locate(/obj/structure/habitat_core) in centre) // any storey: a module fills its tiles, so nothing may stand over or under it
 		return "A module already stands here."
 	for (var/turf/T in block(locate(centre.x - r, centre.y - r, centre.z), locate(centre.x + r, centre.y + r, centre.z)))
 		var/on_ring = abs(T.x - centre.x) == r || abs(T.y - centre.y) == r
@@ -509,7 +509,7 @@ var/global/list/habitat_cores = list()
 			continue
 		if (T.density || istype(T, /turf/floor/habitat) || istype(T, /turf/wall/habitat_shell) || istype(T, /turf/floor/lander_deck))
 			return "Something is in the way at [T.x],[T.y]."
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in T) // any storey: a module fills its tiles, so nothing may stand over or under it
 			if (A == user)
 				if (on_ring)
 					return "Stand where the module's floor will be, not on its hull."
@@ -523,7 +523,7 @@ var/global/list/habitat_cores = list()
 /proc/habitat_shared_hull(turf/T)
 	if (istype(T, /turf/wall/habitat_shell))
 		return TRUE
-	return istype(T, /turf/floor/habitat) && (locate(/obj/structure/simple_door/habitat_hatch) in T)
+	return istype(T, /turf/floor/habitat) && (storey_locate_at(/obj/structure/simple_door/habitat_hatch, T, 0))
 
 /obj/item/habitat_kit/attack_self(mob/user as mob)
 	if (!ishuman(user) || !isturf(user.loc))
@@ -581,7 +581,7 @@ var/global/list/habitat_cores = list()
 		var/turf/far = centre
 		for (var/i in 1 to HABITAT_MODULE_SPACING)
 			far = far ? get_step(far, dir) : null
-		if (far && (locate(/obj/structure/habitat_core) in far))
+		if (far && (storey_locate_at(/obj/structure/habitat_core, far, 0)))
 			docked_dirs += dir
 	for (var/turf/T in block(locate(centre.x - r, centre.y - r, z), locate(centre.x + r, centre.y + r, z)))
 		var/on_ring = abs(T.x - centre.x) == r || abs(T.y - centre.y) == r
@@ -627,12 +627,12 @@ var/global/list/habitat_cores = list()
 
 /// Places a hatch door on turf T if none is there.
 /proc/habitat_place_hatch(turf/T)
-	if (!T || (locate(/obj/structure/simple_door/habitat_hatch) in T))
+	if (!T || (storey_locate_at(/obj/structure/simple_door/habitat_hatch, T, 0)))
 		return
 	T = T.ChangeTurf(/turf/floor/habitat, FALSE, FALSE)
 	new /obj/structure/simple_door/habitat_hatch(T)
 
-/// Adds the standard furniture for module kind around core C.
+/// Adds the standard furniture for module kind around core C. Returns the supply crate it set down, or null.
 /proc/habitat_furnish(obj/structure/habitat_core/C, kind, mob/builder)
 	var/list/bunks = list()
 	var/turf/left = locate(C.x - 1, C.y + 1, C.z)
@@ -649,12 +649,12 @@ var/global/list/habitat_cores = list()
 		if ("station")
 			bunks += new /obj/structure/bed/lander_bunk(locate(C.x - 1, C.y, C.z))
 			bunks += new /obj/structure/bed/lander_bunk(locate(C.x + 1, C.y, C.z))
-			new /obj/structure/closet/crate(locate(C.x - 1, C.y - 1, C.z))
+			. = new /obj/structure/closet/crate(locate(C.x - 1, C.y - 1, C.z))
 		if ("orbital workshop")
 			bunks += new /obj/structure/bed/lander_bunk(left)
 			bunks += new /obj/structure/bed/lander_bunk(right)
 			new /obj/structure/table(locate(C.x, C.y + 1, C.z))
-			new /obj/structure/closet/crate(locate(C.x - 1, C.y - 1, C.z))
+			. = new /obj/structure/closet/crate(locate(C.x - 1, C.y - 1, C.z))
 		if ("storage")
 			new /obj/structure/closet/crate(left)
 			new /obj/structure/closet/crate(right)
@@ -699,9 +699,9 @@ var/global/list/habitat_cores = list()
 /proc/habitat_patchable(turf/T)
 	if (!T || istype(T, /turf/wall/habitat_shell) || T.density || !habitat_ring_core(T))
 		return FALSE
-	if (locate(/obj/structure/simple_door/habitat_hatch) in T)
+	if (storey_locate_at(/obj/structure/simple_door/habitat_hatch, T, 0))
 		return FALSE
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in storey_contents_at(T, 0))
 		if (A.density || istype(A, /mob/living))
 			return FALSE
 	return TRUE

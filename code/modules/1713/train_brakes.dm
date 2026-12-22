@@ -103,7 +103,7 @@
 	for (var/obj/structure/trains/S in brake_sections())
 		S.handbrake = state
 		for (var/turf/T in S.crash_tiles())
-			for (var/obj/structure/train_brake_wheel/W in T)
+			for (var/obj/structure/train_brake_wheel/W in storey_contents(T, S))
 				W.update_icon()
 	if (isturf(loc))
 		playsound(loc, 'sound/effects/lever.ogg', 60, TRUE)

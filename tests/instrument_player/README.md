@@ -23,7 +23,7 @@ note-on events read back from it; the offline suite fails if either is stale.
 
 BYOND 516's built-in browser refuses Web MIDI (`NotAllowedError`, no prompt;
 checked 2026-11-30 on Windows with `midi_probe/`). The launcher reads the
-keyboard instead (`tools/opendream-client/native/MidiKeyboard.cs`):
+keyboard instead (`tools/launcher/native/MidiKeyboard.cs`):
 
 - When the computer has a MIDI input, each join gets a random key in the join
   link (`civ13_midi=`) and a helper copy of the launcher (`--midi`, key on

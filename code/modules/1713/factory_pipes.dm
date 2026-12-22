@@ -234,7 +234,7 @@ var/global/fluid_step_serial = 0
 	var/list/members = list()
 	var/storey = storey_of(P)
 	for (var/turf/T in list(P.loc) + P.fluid_adjacent_turfs())
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: the storey is checked below
 			if (!istype(O, /obj/structure/fluid_pipe) && !QDELETED(O) && storey_of(O) == storey && O.fluid_pipe_joinable(P) && fluid_has_role(O))
 				members |= O
 	state[4] = members
@@ -342,7 +342,7 @@ var/global/fluid_step_serial = 0
 		old_runs += V.network
 	var/list/touching = fluid_pipe_neighbours(V, TRUE)
 	// Co-located pipes do not connect, but a barrel fitting can select either.
-	for (var/obj/structure/fluid_pipe/P in V.loc)
+	for (var/obj/structure/fluid_pipe/P in storey_contents(V.loc, V))
 		if (P != V && !QDELETED(P) && P.fluid_open())
 			touching |= P
 	for (var/obj/structure/fluid_pipe/P in touching)

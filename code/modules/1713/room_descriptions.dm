@@ -248,7 +248,7 @@ var/global/list/region_look_around_cache = null
 				if (length(.) >= ROOM_DESC_EXITS)
 					return
 	for (var/turf/T in tiles)
-		var/obj/structure/multiz/climb = locate() in T
+		var/obj/structure/multiz/climb = locate() in T // any storey: a tunnel or ladder between levels takes the whole tile
 		if (!climb || QDELETED(climb))
 			continue
 		var/key = room_exit_key(T)
@@ -398,7 +398,7 @@ var/global/list/region_look_around_cache = null
 		return
 	var/list/order = list()
 	for (var/turf/T in tiles)
-		for (var/obj/structure/room_description/D in T)
+		for (var/obj/structure/room_description/D in T) // any storey: the storey is checked below
 			if (!QDELETED(D) && D.room_storey == storey)
 				order[D] = T.y * 10000 + T.x
 	while (order.len)
@@ -616,6 +616,7 @@ var/global/list/region_look_around_cache = null
 /// Shows the description of a room this human just walked into, once per visit.
 /mob/living/human/proc/room_description_step()
 	place_landmark_step() // place_landmarks.dm
+	faction_town_step() // faction_towns.dm
 	if (!room_description_index || !ckey || !client)
 		return
 	var/last = room_description_last_seen ? room_description_last_seen[ckey] : null
@@ -776,6 +777,9 @@ var/global/datum/topic_state/room_view/room_view_state = new
 		if (!found)
 			selected_detail = null
 	var/list/sections = room_view_sections(tiles, markers, refusal)
+	var/list/towns = editing ? null : faction_town_here_section(viewer) // faction_towns.dm
+	if (towns)
+		sections += list(towns)
 	open_tgui(user, ui_key, "panel.tmpl", room_view_title(markers), 460, editing ? 560 : 380, list("sections" = sections), ui, force_open, room_view_state, TRUE)
 
 /datum/room_view/ui_act(action, list/params, mob/user, datum/nanoui/ui)

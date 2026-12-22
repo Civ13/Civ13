@@ -125,7 +125,7 @@
 // Fills the chest or crate at T (or a new ship's strongbox) with lots of
 // treasure of this epoch. Returns the container.
 /proc/sea_stock_strongroom(turf/T, lots)
-	var/obj/structure/closet/box = locate(/obj/structure/closet) in T
+	var/obj/structure/closet/box = locate(/obj/structure/closet) in T // any storey: the strongroom box sits in the hold, on any storey
 	if (!box)
 		box = new /obj/structure/closet/crate/sea_strongbox(T)
 	for (var/i = 1, i <= lots, i++)
@@ -291,7 +291,7 @@
 	. = 0
 	var/list/targets = Q.body.cells()
 	for (var/turf/T in body.cells())
-		for (var/obj/structure/cannon/G in T)
+		for (var/obj/structure/cannon/G in T) // any storey: a hull carries everything on her, whatever deck it is on
 			if (!G.loaded.len || istype(G, /obj/structure/cannon/modern/tank))
 				continue
 			var/turf/aim = null

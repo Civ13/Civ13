@@ -54,7 +54,7 @@
 	if (++castor_spray_seconds < CASTOR_SPRAY_SECONDS)
 		return
 	castor_spray_seconds = 0
-	for (var/mob/living/human/H in get_turf(C))
+	for (var/mob/living/human/H in get_turf(C)) // any storey: the open cockpit is the frame's whole tile
 		castor_spray_reach(H)
 
 /// The engine's castor oil mist reaches H in an open cockpit.

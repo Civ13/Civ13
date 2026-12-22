@@ -117,7 +117,7 @@ class TileSlideContracts(unittest.TestCase):
         self.assertLess(refresh.index('update_fire(1)'), refresh.index('human_tile_slide_redraw()'))
         redraw = proc_body('human_tile_slide_redraw')
         self.assertIn('slide_elapsed(human_tile_slide_start, human_tile_slide_start_tod)', redraw)
-        self.assertIn('animate(src, pixel_w = 0, pixel_z = 0, time = left_time)', redraw)
+        self.assertIn('animate(src, pixel_w = 0, pixel_z = 0, time = left_time, flags = own_step_animate_flags())', redraw)
         self.assertIn('if (client ||', redraw)
         # Inside Move() the body is already on the next tile while the last step's slide
         # is still stored: redrawing that slide there drew the body a tile ahead.
@@ -130,6 +130,56 @@ class TileSlideContracts(unittest.TestCase):
         step = proc_body('human_tile_step_slide')
         self.assertIn('human_tile_slide_turf = loc', step)
         self.assertIn('human_tile_slide_turf = null', proc_body('human_tile_slide_release'))
+
+    def test_steps_not_walked_slide_too(self):
+        # A dodge (matt_combat.dm do_dodge, a plain step()) on a clientless body
+        # jumped a whole tile: every real one-tile step of such a body now slides.
+        moved = proc_body('human_tile_moved')
+        self.assertIn('human_tile_walking_step', moved)
+        self.assertIn('var/time = HUMAN_TILE_PUSH_SLIDE', moved)
+        self.assertIn('human_tile_step_slide((x - old_loc.x) * 32, (y - old_loc.y) * 32, time)', moved)
+        human = (ROOT / 'code/game/mob/living/carbon/human/human.dm').read_text(encoding='utf-8')
+        body = human[human.index('/mob/living/human/Move()'):]
+        body = body[:body.index('\n/', 1)]
+        self.assertIn('human_tile_moved(old_location)', body)
+        walk = (ROOT / 'code/modules/agent_control/agent_movement.dm').read_text(encoding='utf-8')
+        self.assertLess(walk.index('H.human_tile_walking_step = TRUE'), walk.index('M.Move(n, d)'))
+        self.assertLess(walk.index('M.Move(n, d)'), walk.index('H.human_tile_walking_step = FALSE'))
+
+    def test_walkers_drag_and_ride(self):
+        # A clientless walker let go of what it pulled on its first step, and
+        # its mount wandered off without it (all modes video).
+        living = (ROOT / 'code/game/mob/living/living.dm').read_text(encoding='utf-8')
+        self.assertIn('bounds_dist(src, pulling) < 32)) && ((client && client.moving) || pull_step_moving())', living)
+        self.assertIn('return human_tile_walking_step', MODULE)
+        walk = (ROOT / 'code/modules/agent_control/agent_movement.dm').read_text(encoding='utf-8')
+        self.assertIn('H.human_tile_walk_time = max(1, step_delay)', walk)
+        self.assertNotIn('!H.client && !H.riding && get_dist(old, M) == 1', walk)
+        self.assertIn('human_tile_slide_mount(round(lag_x, 0.01), round(lag_y, 0.01), time)', proc_body('human_tile_step_slide'))
+        self.assertIn('human_tile_slide_mount(lag_x, lag_y, left_time)', proc_body('human_tile_slide_redraw'))
+        self.assertNotIn('mount.pixel_w = pixel_w', proc_body('human_tile_slide_mount'))
+        # Dragged things slide at the walker's pace with carried lag; animals stand their own hook down.
+        drag = proc_body('human_tile_drag_slide')
+        self.assertIn('dragged.animate_movement = NO_STEPS', drag)
+        self.assertIn('animal.npc_smooth_slide(dx, dy, time)', drag)
+        self.assertIn('slide_elapsed(human_tile_drag_start, human_tile_drag_start_tod)', drag)
+        self.assertIn('H.human_tile_drag_slide(dragged, dragged_from, step_delay)', walk)
+        animals = (ROOT / 'code/game/mob/living/simple_animal/smooth_draw.dm').read_text(encoding='utf-8')
+        self.assertIn('if (istype(puller) && puller.human_tile_walking_step)', animals)
+        self.assertIn('puller.human_tile_walk_time', proc_body('human_tile_moved'))
+        ai = (ROOT / 'code/game/mob/living/simple_animal/simple_ai.dm').read_text(encoding='utf-8')
+        handle = ai[ai.index('/mob/living/simple_animal/proc/handle_ai()'):]
+        self.assertLess(handle.index('if (ride && rider && rider.riding_mob == src)'), handle.index('turns_since_move++'))
+
+    def test_hit_and_lunge_do_not_cut_the_step_slide(self):
+        # A plain animate replaces the walker's pixel_w slide: a fighter striking
+        # mid-step or after a dodge was drawn a tile ahead (all modes video).
+        anims = (ROOT / 'code/game/mob/animations.dm').read_text(encoding='utf-8')
+        self.assertIn('animate(src, pixel_x = pixel_x + pixel_x_diff, pixel_y = pixel_y + pixel_y_diff, time = 2, flags = ANIMATION_PARALLEL)', anims)
+        living = (ROOT / 'code/game/mob/living/living.dm').read_text(encoding='utf-8')
+        shake = living[living.index('/atom/movable/proc/receive_damage('):]
+        shake = shake[:shake.index('\n/', 1)]
+        self.assertIn('flags = ANIMATION_PARALLEL', shake)
 
     def test_old_slide_stalls_between_steps(self):
         steps = frame_steps(drawn_track(2.3, 30, carry=False))

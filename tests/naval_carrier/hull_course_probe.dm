@@ -173,6 +173,19 @@ var/passage_probe_sails = FALSE
 		P.offset_tick()
 		if (P.turning_to)
 			break
+	// Put down, laid, dragged and sat down while she is under way: square on her deck, not beside it.
+	for (var/i = 1 to 40)
+		if (O.ox && O.oy)
+			break
+		P.offset_tick()
+	var/turf/amid = plank.loc
+	var/obj/item/dropped_tool = new(amid)
+	var/obj/covers/new_plank = hull_lay(amid.x, amid.y)
+	var/mob/living/human/naval_probe/dozer = new(amid)
+	P.offset_tick()
+	naval_check((O.ox || O.oy) && dropped_tool.step_x == plank.step_x && dropped_tool.step_y == plank.step_y, "a tool put down under way lies square on her deck ([dropped_tool.step_x],[dropped_tool.step_y] on [plank.step_x],[plank.step_y])")
+	naval_check(new_plank.step_x == plank.step_x && new_plank.step_y == plank.step_y, "a plank laid under way lies square with the others ([new_plank.step_x],[new_plank.step_y])")
+	naval_check(dozer.step_x == plank.step_x && dozer.step_y == plank.step_y, "someone set down on her deck under way stands square on it ([dozer.step_x],[dozer.step_y])")
 	naval_check(skiff.x > start_x && skiff.y < start_y && P.body.heading() == EAST, "she runs east and south along her course, bow east ([skiff.x - start_x] east, [start_y - skiff.y] south)")
 	naval_check((skiff.x - start_x) >= 2 * (start_y - skiff.y), "mostly ahead, as 117 degrees runs")
 	P.offset_square()
@@ -181,9 +194,13 @@ var/passage_probe_sails = FALSE
 	CM = cargo.transform
 	naval_check(!course_turned(cargo) && CM.a == 2 && CM.e == 2 && !cargo.pixel_x && !cargo.pixel_y, "squared, things on deck go back to how they were drawn")
 	naval_check(!vehicle_deck_lean(sailor) && !course_turned(sailor), "squared, the sailor stands square again")
+	naval_check(!dropped_tool.step_x && !dropped_tool.step_y && !new_plank.step_x && !new_plank.step_y, "squared, what came aboard under way is square too")
 	qdel(rail)
 	qdel(cargo)
 	qdel(sailor)
+	qdel(dropped_tool)
+	qdel(new_plank)
+	qdel(dozer)
 
 	// ---- Past 45 degrees she comes about ----
 	P.set_rudder(2)

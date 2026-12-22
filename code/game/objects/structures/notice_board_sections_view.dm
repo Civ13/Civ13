@@ -23,6 +23,8 @@
 
 /// Returns the shown name of a work order row from work_orders_public().
 /proc/noticeboard_order_label(list/row)
+	if (row["stockpile"])
+		return "#[row["id"]] Haul [row["item"] == "anything" ? "goods" : row["item"]] to the [row["stockpile"]] stockpile"
 	var/list/labels = faction_work_commodities()
 	var/label = labels[row["item"]]
 	if (!label)
@@ -159,6 +161,9 @@
 	var/list/work = noticeboard_work_section(user, since)
 	if (work)
 		sections += list(work)
+	var/list/plans = plans_panel(user) // faction_plans.dm
+	if (plans)
+		sections += list(plans)
 	var/list/credit = noticeboard_credit_section(user)
 	if (credit)
 		sections += list(credit)

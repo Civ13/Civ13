@@ -141,7 +141,7 @@
 				moving = FALSE
 				stopmovementloop()
 				return FALSE
-			for (var/obj/item/mine/at/MAT in T)
+			for (var/obj/item/mine/at/MAT in storey_contents(T, src))
 				if (MAT.anchored)
 					MAT.trigger(FR)
 			var/turf/TT = get_turf(get_step(T, dir))
@@ -152,7 +152,7 @@
 					ship_edge_sail_on(FR, dir)
 				moving = FALSE
 				stopmovementloop()
-			for(var/mob/living/L in TT)
+			for(var/mob/living/L in TT) // any storey: vehicle_ground_leaves() checks the storey
 				if (L.loc == TT && sea_wildlife_in_water(L, TT))
 					continue
 				// Nobody up on a building's storey or down in the water storeys under her is hit (vehicle_ground.dm).
@@ -183,7 +183,7 @@
 							else
 								visible_message("<span class='warning'>\the [src] runs over \the [SA]!</span>","<span class='warning'>You run over \the [SA]!</span>")
 								SA.crush()
-			for(var/obj/structure/O in T)
+			for(var/obj/structure/O in T) // any storey: vehicle_ground_leaves() checks the storey
 				if (istype(O, /obj/structure/cable))
 					continue
 				// A building's upper storey over the water: her masts and upperworks can't pass under it.
@@ -226,7 +226,7 @@
 					moving = FALSE
 					stopmovementloop()
 					return FALSE
-			for(var/obj/item/I in TT)
+			for(var/obj/item/I in TT) // any storey: vehicle_ground_leaves() checks the storey
 				if (istype(I, /obj/item/connector) && I.anchored)
 					continue
 				if (vehicle_ground_leaves(I, TT, src))
@@ -307,7 +307,7 @@
 			components -= F
 			continue
 		var/turf/T = get_turf(F)
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: the vehicle frame carries its whole tile
 			if (M.loc != T || QDELETED(M))
 				continue
 			if (istype(M, /obj/item/weapon/grenade))

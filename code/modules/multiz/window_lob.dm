@@ -13,7 +13,7 @@
 /proc/window_lob_clear(turf/T, aperture = FALSE)
 	if (!T || T.density)
 		return FALSE
-	for (var/obj/O in T)
+	for (var/obj/O in storey_contents_at(T, 0))
 		if (QDELETED(O) || O.loc != T)
 			continue
 		if (istype(O, /obj/structure/simple_door))
@@ -36,7 +36,7 @@
 /proc/window_lob_has_opening(turf/T, mob/living/human/H)
 	if (!T)
 		return FALSE
-	for (var/obj/O in T)
+	for (var/obj/O in storey_contents_at(T, 0))
 		if (QDELETED(O) || O.loc != T || O.invisibility > H.see_invisible)
 			continue
 		if (istype(O, /obj/structure/window_frame) || istype(O, /obj/structure/window))
@@ -93,7 +93,7 @@
 	var/turf/inside = get_step(opening, direction)
 	if (!window_lob_floor(inside) || !window_lob_clear(inside))
 		return null
-	for (var/obj/structure/simple_door/D in opening)
+	for (var/obj/structure/simple_door/D in storey_contents_at(opening, 0))
 		if (!QDELETED(D) && D.is_window_door() && D.inner_dir > 0 && D.inner_dir != direction)
 			return null
 	if (window_lob_grace_blocked(H, upper_outside) || window_lob_grace_blocked(H, opening) || window_lob_grace_blocked(H, inside))
@@ -218,7 +218,7 @@
 	if (!client || client.eye != upper_eye || !isturf(ground) || !window_lob_can_hold(I, ground) || look_up_target() != upper_eye || !window_lob_open_column(ground, upper_eye.z) || orbit_world() || underground_added(ground.z))
 		to_chat(src, SPAN_WARNING("You can only throw a loose item upstairs from under open sky."))
 		return TRUE
-	for (var/obj/structure/noose/N in ground)
+	for (var/obj/structure/noose/N in ground) // any storey: the noose is found by who hangs in it
 		if (N.hanging == src)
 			return TRUE
 	var/reach = window_lob_range(getStatCoeff("strength"), I.w_class)

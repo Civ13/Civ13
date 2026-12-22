@@ -24,10 +24,11 @@ var/global/datum/sun_wall_shadows/wall_sun
 	if (istype(A, /obj/covers))
 		var/obj/covers/W = A
 		return W.wall
-	return istype(A, /obj/structure/simple_door)
+	// A door on an upper storey stands on no ground tile's wall line.
+	return istype(A, /obj/structure/simple_door) && !storey_of(A)
 
 /proc/sun_wall_caster(turf/T)
-	for (var/obj/O in T)
+	for (var/obj/O in T) // any storey: sun_wall_casting_structure() checks the storey
 		if (O.loc == T && sun_wall_casting_structure(O))
 			return TRUE
 	return FALSE
@@ -53,7 +54,7 @@ var/global/datum/sun_wall_shadows/wall_sun
 	var/area/A = T.loc
 	if (!A || A.location != AREA_OUTSIDE || istype(A, /area/caribbean/dark))
 		return FALSE
-	for (var/atom/movable/O in T)
+	for (var/atom/movable/O in T) // any storey: whatever is overhead keeps the sun off the ground
 		if (QDELETED(O))
 			continue
 		if (O.loc == T && istype(O, /obj/roof))
@@ -193,21 +194,40 @@ var/global/datum/sun_wall_shadows/wall_sun
 	if (!I)
 		I = new /obj/effect/sun_wall_shadow(null)
 		I.stamp_key = key
-		I.icon = sun_wall_stamp(mask)
+		I.overlays = sun_wall_stamp(mask)
 		stamps[key] = I
 	I.users++
 	shown[T] = I
 	T.vis_contents += I
 
+// The shadow's rectangles as overlays from a ready-made sheet
+// (tests/sprites/create_sun_wall_shadow.py). Never build an /icon here: BYOND
+// stores every generated icon in the world's resource file, and the whole
+// world waits for that disk write (58 s for 69 masks on Gaia, 2026-12-21).
+// The rectangles never overlap, so no pixel is shaded twice.
 /proc/sun_wall_stamp(list/rows)
-	var/icon/I = icon('icons/turf/floors.dmi', "white")
-	I.Blend("#00000000", ICON_MULTIPLY)
+	. = list()
 	var/cell = world.icon_size / SUN_WALL_SAMPLES
+	var/list/left = rows.Copy()
 	for (var/y in 1 to SUN_WALL_SAMPLES)
-		for (var/x in 1 to SUN_WALL_SAMPLES)
-			if (rows[y] & (1 << (x - 1)))
-				I.DrawBox("#00000055", (x - 1) * cell + 1, (y - 1) * cell + 1, x * cell, y * cell)
-	return I
+		var/x = 1
+		while (x <= SUN_WALL_SAMPLES)
+			if (!(left[y] & (1 << (x - 1))))
+				x++
+				continue
+			// The longest run in this row, then as many rows as repeat it.
+			var/width = 1
+			while (x + width <= SUN_WALL_SAMPLES && (left[y] & (1 << (x + width - 1))))
+				width++
+			var/run = ((1 << width) - 1) << (x - 1)
+			var/height = 1
+			while (y + height <= SUN_WALL_SAMPLES && (left[y + height] & run) == run)
+				left[y + height] &= ~run
+				height++
+			var/image/piece = image('icons/effects/sun_wall_shadow.dmi', "[x]-[width]-[height]")
+			piece.pixel_y = (y - 1) * cell
+			. += piece
+			x += width
 
 /datum/sun_wall_offset
 	var/x

@@ -297,7 +297,7 @@
 
 /// Fits a deck hatch with its ladder down at deck tile T. Returns it, or null when T has one.
 /proc/below_deck_hatch_fit(turf/T)
-	if (!T || below_deck_companionway_at(T) || (locate(/obj/structure/loft_stairs) in T))
+	if (!T || below_deck_companionway_at(T) || (locate(/obj/structure/loft_stairs) in T)) // any storey: one stair or hatch to a tile
 		return null
 	return new /obj/structure/loft_stairs/below_deck/hatch(T)
 
@@ -354,7 +354,7 @@
 /proc/below_deck_companionway_at(turf/T)
 	if (!T)
 		return null
-	for (var/obj/structure/loft_stairs/below_deck/S in T)
+	for (var/obj/structure/loft_stairs/below_deck/S in T) // any storey: one stair or hatch to a tile
 		if (!QDELETED(S))
 			return S
 	return null
@@ -417,7 +417,7 @@
 	if (bilge)
 		return bilge == HULL_BILGE_BUILD_OK ? null : bilge
 	if (ispath(new_type, /obj/structure/loft_stairs/below_deck))
-		if (below_deck_companionway_at(T) || (locate(/obj/structure/loft_stairs) in T))
+		if (below_deck_companionway_at(T) || (locate(/obj/structure/loft_stairs) in T)) // any storey: one stair or hatch to a tile
 			return "There is already a companionway here."
 		if (loft_at(T) && !ispath(new_type, /obj/structure/loft_stairs/below_deck/hatch))
 			return "The space below is already planked here. Build the companionway on a tile beside it."
@@ -463,7 +463,7 @@
 		if (QDELETED(F) || !isturf(F.loc))
 			continue
 		floors += F
-		for (var/atom/movable/A in F.loc)
+		for (var/atom/movable/A in F.loc) // any storey: only what stands on the hold floor counts as a lamp
 			if (below_deck_lamp(A))
 				lamps += F.loc
 				break
@@ -505,9 +505,9 @@
 	if (!C || !H.loft_floor || !isturf(H.loc))
 		return 0
 	var/turf/here = H.loc
-	var/list/size = getviewsize(C.view)
-	var/rx = round(size[1] / 2) + 1
-	var/ry = round(size[2] / 2) + 1
+	var/list/half = loft_sight_half(C.view, C.pixel_x, C.pixel_y)
+	var/rx = half[1]
+	var/ry = half[2]
 	var/list/want = below_deck_blind_offsets(here, rx, ry)
 	var/list/have = H.below_deck_blinds
 	if (!have)
@@ -596,7 +596,7 @@
 	if (istype(P, /obj/structure/loft_stairs))
 		var/obj/structure/loft_stairs/S = P
 		watch = S.top_turf()
-	for (var/mob/living/M in watch)
+	for (var/mob/living/M in watch) // any storey: the loop checks loft_floor itself
 		if (M.loft_floor && M != user)
 			to_chat(user, SPAN_WARNING("Someone is standing there below deck."))
 			return FALSE

@@ -74,14 +74,21 @@
 		return FALSE
 	if (!C[2])
 		return TRUE
-	var/list/P = ship_draught_pieces()[C[2]]
-	if (!P)
-		return TRUE
+	return !ship_draught_piece_blocks(ship_draught_pieces()[C[2]])
+
+/// Whether crew cannot walk through a piece, given its row of ship_draught_pieces().
+/proc/ship_draught_piece_blocks(list/P)
 	// A door is shut on the sheet but crew open it.
-	if (ispath(P["path"], /obj/structure/simple_door))
-		return TRUE
+	if (!P || ispath(P["path"], /obj/structure/simple_door))
+		return FALSE
 	var/atom/A = P["path"]
-	return !initial(A.density)
+	return initial(A.density) ? TRUE : FALSE
+
+/// The markers (craft/design_marks.dm) of a piece, given its row of ship_draught_pieces().
+/proc/ship_draught_marks(list/P)
+	. = list()
+	if (ship_draught_piece_blocks(P))
+		. += "blocks"
 
 // The tiles crew can walk to from her sides, where they come aboard.
 /// Returns the walkable cells that can be reached from the outside of the sheet.

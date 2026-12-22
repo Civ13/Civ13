@@ -146,7 +146,7 @@ var/global/list/orbit_pods = list()
 			continue
 		if (!istype(F, /turf/floor/space/orbit) || F.density)
 			return "hull"
-		for (var/obj/O in F)
+		for (var/obj/O in F) // any storey: a pod is as tall as a module and its decks
 			if (O != self && (O.density || istype(O, /obj/structure/habitat_core)))
 				return "hull"
 	return null
@@ -663,14 +663,14 @@ var/global/list/orbit_pods = list()
 		var/obj/structure/simple_door/habitat_hatch/H = hatch_at(T)
 		if (H && !QDELETED(H) && H.is_open())
 			return "Shut every hatch first."
-		for (var/obj/structure/cable/cable in T)
+		for (var/obj/structure/cable/cable in T) // any storey: on_module() asks about the deck
 			if (on_module(cable))
 				return "Take up the cables through the hull first."
 	for (var/turf/T in interior())
-		for (var/mob/living/M in T)
+		for (var/mob/living/M in T) // any storey: on_module() asks about the deck
 			if (M != user && M.stat != DEAD && on_module(M))
 				return "Everyone else must leave the module first."
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: on_module() asks about the deck
 			if (!on_module(O))
 				continue
 			if (istype(O, /obj/structure/cable))
@@ -699,12 +699,12 @@ var/global/list/orbit_pods = list()
 	P.set_orbit_heading(0)
 	P.party = orbit_station_party(src) || (user ? party_train_party_of(user) : null)
 	for (var/turf/T in interior())
-		for (var/obj/O in T)
-			if (O == src || O == P || istype(O, /obj/effect))
+		for (var/obj/O in T) // any storey: on_module() asks about the deck
+			if (O == src || O == P || istype(O, /obj/effect) || !on_module(O))
 				continue
 			O.forceMove(P)
 	for (var/turf/T in ring())
-		var/obj/structure/simple_door/habitat_hatch/H = locate() in T
+		var/obj/structure/simple_door/habitat_hatch/H = hatch_at(T)
 		var/obj/structure/habitat_core/N = neighbour_through(T)
 		if (H)
 			qdel(H)
@@ -766,7 +766,7 @@ var/global/list/orbit_pods = list()
 /obj/structure/habitat_core/proc/breathers_list()
 	var/list/found = list()
 	for (var/turf/T in interior())
-		for (var/mob/living/M in T)
+		for (var/mob/living/M in T) // any storey: on_module() asks about the deck
 			if (on_module(M))
 				found += M
 	return found

@@ -291,7 +291,7 @@
 			user = null
 	restart:
 	var/found_gunner = FALSE
-	for (var/obj/structure/bed/chair/gunner/G in M.loc)
+	for (var/obj/structure/bed/chair/gunner/G in storey_contents(M.loc, M))
 		found_gunner = TRUE
 	if (!found_gunner && istype(src, /obj/structure/cannon/modern/tank) && !istype(src, /obj/structure/cannon/modern/voyage))
 		to_chat(M, SPAN_WARNING("You need to be at the gunner's position to operate \the [src]."))
@@ -369,7 +369,7 @@
 
 	if (istype(src, /obj/structure/cannon/modern/tank) && !istype(src, /obj/structure/cannon/modern/voyage))
 		var/found_gunner = FALSE
-		for (var/obj/structure/bed/chair/gunner/G in user.loc)
+		for (var/obj/structure/bed/chair/gunner/G in storey_contents(user.loc, user))
 			found_gunner = TRUE
 		if (!found_gunner)
 			to_chat(user, SPAN_WARNING("You need to be at the gunner's position to operate \the [src]."))
@@ -390,7 +390,7 @@
 						return
 					// load first and only slot
 					var/found_loader = FALSE
-					for (var/obj/structure/bed/chair/loader/L in user.loc)
+					for (var/obj/structure/bed/chair/loader/L in storey_contents(user.loc, user))
 						found_loader = TRUE
 					if (!found_loader && istype(src, /obj/structure/cannon/modern/tank) && !istype(src, /obj/structure/cannon/modern/voyage))
 						to_chat(user, SPAN_WARNING("You need to be at the loader's position to load \the [src]."))
@@ -535,11 +535,11 @@
 			if (istype(map, /obj/map_metadata/voyage))
 				var/turf/onestep = get_step(loc, src.dir)
 				var/turf/twostep = get_step(onestep, src.dir)
-				for (var/obj/structure/barricade/ship/BS in onestep)
+				for (var/obj/structure/barricade/ship/BS in storey_contents(onestep, src))
 					if (BS.opacity)
 						to_chat(user, SPAN_WARNING("You have no opening to fire through!"))
 						return
-				for (var/obj/structure/barricade/ship/BS1 in twostep)
+				for (var/obj/structure/barricade/ship/BS1 in storey_contents(twostep, src))
 					if (BS1.opacity)
 						to_chat(user, SPAN_WARNING("You have no opening to fire through!"))
 						return
@@ -613,7 +613,7 @@
 								hit = TRUE
 							else if (target && !(target in range(1, get_turf(src))))
 								if (!highcheck)
-									for (var/atom/movable/AM in target)
+									for (var/atom/movable/AM in target) // any storey: a shell strikes whatever stands on the tile, on any floor
 										// go over sandbags
 										if (AM.density && !(AM.flags & ON_BORDER))
 											var/obj/structure/S = AM
@@ -1374,7 +1374,7 @@
 					hit = TRUE
 				else if (target && !(target in range(1, get_turf(src))))
 					if (!highcheck)
-						for (var/atom/movable/AM in target)
+						for (var/atom/movable/AM in target) // any storey: a shell strikes whatever stands on the tile, on any floor
 							// go over sandbags
 							if (AM.density && !(AM.flags & ON_BORDER))
 								var/obj/structure/S = AM

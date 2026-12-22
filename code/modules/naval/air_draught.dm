@@ -542,7 +542,11 @@
 		D.set_gas_cell(col, row, air_draught_cell_on(T))
 		D.set_part(col, row, air_draught_part_on(D, T))
 	for (var/turf/T in deck)
-		var/obj/structure/engine/internal/E = locate() in T
+		var/obj/structure/engine/internal/E = null
+		for (var/obj/structure/engine/internal/M in T) // any storey: cargo_rides() leaves out what is not aboard
+			if (B.cargo_rides(M))
+				E = M
+				break
 		if (!E)
 			continue
 		for (var/key in vehicle_draught_engines)
@@ -564,7 +568,7 @@
 
 /// Returns the draught gas cell key of the gas cell on T, or null if there is none.
 /proc/air_draught_cell_on(turf/T)
-	var/obj/structure/airship_gas_cell/G = locate() in T
+	var/obj/structure/airship_gas_cell/G = locate() in T // any storey: a hull or vehicle carries its whole tile
 	if (!G)
 		return null
 	for (var/key in air_draught_cells())
@@ -575,15 +579,15 @@
 // The most telling part on T: the helm, an engine, a bomb hatch, a tank.
 /// Returns the draught part key of the airship part on T, or null if there is none.
 /proc/air_draught_part_on(datum/air_draught/D, turf/T)
-	if (locate(/obj/structure/airship_helm) in T)
+	if (locate(/obj/structure/airship_helm) in T) // any storey: a hull or vehicle carries its whole tile
 		return "W"
-	if (locate(/obj/structure/engine/internal) in T)
+	if (locate(/obj/structure/engine/internal) in T) // any storey: a hull or vehicle carries its whole tile
 		return "E"
-	if (locate(/obj/structure/airship_bomb_hatch) in T)
+	if (locate(/obj/structure/airship_bomb_hatch) in T) // any storey: a hull or vehicle carries its whole tile
 		return "B"
 	for (var/key in list("X", "T", "M", "Y"))
 		var/path = air_draught_parts()[key]["path"]
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: a hull or vehicle carries its whole tile
 			if (O.type == path)
 				return key
 	return null

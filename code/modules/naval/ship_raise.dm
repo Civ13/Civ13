@@ -28,7 +28,7 @@
 		if (!istype(B) || !B.placed() || B.z == surface)
 			continue
 		// Her pivot is the tile her tiller stands on.
-		var/obj/structure/hull_tiller/T = locate(/obj/structure/hull_tiller) in locate(B.px, B.py, B.z)
+		var/obj/structure/hull_tiller/T = locate(/obj/structure/hull_tiller) in locate(B.px, B.py, B.z) // any storey: the helm is found by its craft
 		if (!T || QDELETED(T) || T.craft != C)
 			continue
 		choices["[C.name] at [T.x],[T.y],[T.z]"] = T

@@ -722,7 +722,7 @@ default behaviour is:
 	if (pulling && ishuman(src))
 		pull_walker = src
 		subtile_pull_step = !!pull_walker.human_subtile_pulse
-	if ((t7 && (pulling && ((get_dist(src, pulling) <= 1 || pulling.loc == loc || (subtile_pull_step && isturf(pulling.loc) && bounds_dist(src, pulling) < 32)) && (client && client.moving)))))
+	if ((t7 && (pulling && ((get_dist(src, pulling) <= 1 || pulling.loc == loc || (subtile_pull_step && isturf(pulling.loc) && bounds_dist(src, pulling) < 32)) && ((client && client.moving) || pull_step_moving())))))
 		var/turf/T = loc
 		if (subtile_pull_step)
 			// West/south steps change loc on the first pulse, so loc is not
@@ -805,6 +805,10 @@ default behaviour is:
 			return moved
 	living_movement_completed()
 	return moved
+
+/// Returns TRUE when a move without a moving client is still a walked step that drags what the mob pulls (/mob/living/Move); any other move lets go.
+/mob/living/proc/pull_step_moving()
+	return FALSE
 
 /// Runs the upkeep that follows a completed move, such as closing storage that is out of reach.
 /mob/living/proc/living_movement_completed()
@@ -1083,7 +1087,8 @@ default behaviour is:
 /atom/movable/proc/receive_damage(atom/A)
 	var/pixel_x_diff = rand(-3,3)
 	var/pixel_y_diff = rand(-3,3)
-	animate(src, pixel_x = pixel_x + pixel_x_diff, pixel_y = pixel_y + pixel_y_diff, time = 2)
+	// Parallel, so a hit does not cut a walker's step slide (see do_attack_animation).
+	animate(src, pixel_x = pixel_x + pixel_x_diff, pixel_y = pixel_y + pixel_y_diff, time = 2, flags = ANIMATION_PARALLEL)
 	animate(pixel_x = initial(pixel_x), pixel_y = initial(pixel_y), time = 2)
 
 /mob/living/receive_damage(atom/A)

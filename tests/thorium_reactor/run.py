@@ -25,6 +25,8 @@ CONTROLS = {
                     'FAIL: power falls as the salt heats'),
     'no-drain': (MSR, '\tif (msr_plug_open() && (salt_in_core || fill_left) && !msr_frozen())\n\t\tmsr_drain()\n', '',
                  'FAIL: an overheated core drains'),
+    'no-salt-pots': ('code/modules/1713/machinery/reactor_fuel.dm', '\tvar/list/need = salts_needed()\n\tif (!need)\n\t\treturn null\n', '\tvar/list/need = null\n\tif (!need)\n\t\treturn null\n',
+                     'FAIL: blanket salt waits for its salts'),
 }
 
 

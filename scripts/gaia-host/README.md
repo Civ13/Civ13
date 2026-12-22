@@ -5,7 +5,7 @@ that runs from a Windows scheduled task, the way live Gaia is hosted. The
 Discord bot and the launcher both call it, so there is one control path.
 
 Phones reach the same control path through the launcher's phone panel
-(`tools/opendream-client/native/WebPanel/README.md`), never through the public doorman.
+(`tools/launcher/native/WebPanel/README.md`), never through the public doorman.
 
 ```powershell
 py -3 scripts/gaia-host/gaia_host.py --config D:/private/gaia-host.json status
@@ -268,6 +268,11 @@ A region's own `data/shard-host/host.json` (written by `shard_group.py setup`)
 can be passed as `--config`: it is driven as that region (DreamDaemon started
 directly, its agent first). Point the bot's `gaia_host` option and the
 launcher's `control.config` at it once Gaia runs as a region.
+
+The scheduled service runs under `pythonw`, which has no output, so what it
+reports (helpers started, errors, a `supervise` pass over 20 seconds) goes to
+`host-service.log` in the first group's root. Past 2 MB the older part moves to
+`host-service.log.1`.
 
 ## Update and restart without saving (`update-unsaved`)
 

@@ -177,7 +177,7 @@ var/global/list/barracks_factions = null
 	sleep(10)
 	if (QDELETED(src) || !state || isSwitchingStates)
 		return
-	for (var/mob/living/L in loc)
+	for (var/mob/living/L in storey_contents(loc, src))
 		return
 	Close()
 
@@ -393,11 +393,11 @@ var/global/list/barracks_orders = null
 	for (var/turf/T in bay_turfs())
 		if (T.density)
 			return FALSE
-		for (var/obj/structure/vehicleparts/V in T)
+		for (var/obj/structure/vehicleparts/V in storey_contents(T, src))
 			return FALSE
-		for (var/obj/structure/engine/E in T)
+		for (var/obj/structure/engine/E in storey_contents(T, src))
 			return FALSE
-		for (var/mob/living/L in T)
+		for (var/mob/living/L in storey_contents(T, src))
 			return FALSE
 	return TRUE
 

@@ -445,7 +445,7 @@ var/global/list/region_edge_wagons
 					if (!region_edge_ground(cell, TRUE))
 						clear = FALSE
 						break
-					for (var/atom/movable/M in cell)
+					for (var/atom/movable/M in storey_contents_at(cell, 0))
 						if (M.density && !istype(M, /atom/movable/lighting_overlay))
 							clear = FALSE
 							break

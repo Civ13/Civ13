@@ -1,0 +1,93 @@
+# Civ13 inside Discord
+
+A [Discord Activity](https://docs.discord.com/developers/activities/overview): a
+page that opens inside Discord. **My character** shows a player the 15x15 tiles
+around their own character, live, and **Play** lets them play it from there. **Planners** opens every vehicle
+and building planner of the game, with or without a character.
+
+```
+Discord client -> Discord's proxy -> HTTPS tunnel -> server.mjs (127.0.0.1) -> each land's world/Topic
+```
+
+- **Who is asking** comes from Discord: with proxy authentication on, its proxy
+  signs every request with the application's key. There is no sign-in, password
+  or client secret. A request without a valid signature gets only the page.
+- **Who may see what** is decided by the game on every frame: a player sees the
+  characters of the BYOND keys verified to their Discord account, nobody else's
+  ([docs/agent-control.md](../../docs/agent-control.md), "Discord Activity").
+- **Its token** (`<group root>/discordplay-token.txt`) can only watch, plan and play for the player who asks. It stays
+  on the host and is never sent to the page or logged. A world that refuses it is left
+  alone for ten minutes, because five refusals lock the host's other tools out too.
+- **Discord's page rules** (the Content-Security-Policy its proxy adds, readable with
+  `curl -D - https://<application ID>.discordsays.com/`) run script files and code made
+  while running, but no script written inside a page. The game's planner pages are full of
+  those, so `page-shim.js` runs their scripts as files and wires up their `onclick`s.
+- **The view** is drawn with WebGL 2 (`scene.js` works out what lies where, `paint.js`
+  draws it), as smoothly as the device can: walks slide between the game's updates. A
+  device without it uses byond-devtools' renderer in a worker (`draw.js`). Each picture is
+  sent once, and whole icon files are never sent.
+- **Frames**: the page keeps four requests open, each answered with one frame, so frames keep
+  coming however long an answer travels. The service asks a land 20 times a second for each
+  viewer, at most 120 times for all of them together (about 15% of the world's time).
+- **Playing** ([docs/agent-control.md](../../docs/agent-control.md), `discord_play`) works for a
+  player's own saved characters while nobody plays them in the game. `play.js` sends clicks,
+  steps, the game's own keys, the right-click menu (press and hold on a phone), chat and
+  answers, and shows the chat, questions and windows. Windows are the game's own pages in a
+  sandboxed frame (`game-page.js`), because players can write what stands in them.
+- **Not possible from here**: walking over the edge of a land into the next one, what needs two
+  game clients (handing a thing over with Give), sound, the vision cone and the aiming cross.
+- **The planners** are the game's own designer pages, and the game checks each
+  design (`agent_discord_plan.dm`). `planners.mjs` leads their links to the app
+  and says "app" where they say "sheet". A design is kept in the visitor's
+  browser and leaves as its design code, which any design sheet in the game can
+  import. Nothing is built or pegged from here, the ground is not surveyed, and
+  the land's age only applies once the code is imported.
+
+## Run it
+
+Needs Node 22 or newer and a checkout of
+[byond-devtools](https://github.com/Civ13/byond-devtools), on the machine that
+hosts the group.
+
+```
+node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
+```
+
+```json
+{
+  "port": 47302,
+  "application_id": "<Discord application ID>",
+  "public_key": "<its public key, from General Information>",
+  "group_root": "D:/Civ13Regions/earth",
+  "devtools": "D:/GitHub/byond-devtools",
+  "servers": ["<Discord server ID>"]
+}
+```
+
+- `servers` lists the Discord servers whose members may use it. `players` (user
+  IDs) lets single people in anywhere, and `"everyone": true` lets in anyone who
+  can open it. With none of them it answers nobody.
+- On a host, the host service keeps it running: put
+  `"discord_activity": {"config": "D:/private/discord-activity.json"}` (optional
+  `"node"`) in the group file and run `config-apply`, so the worlds accept its
+  token. No world restart is needed. `shard_group.py discord-app-status`,
+  `discord-app-start` and `discord-app-stop` check, start and stop it, and it
+  starts again by itself when an update changes its files. Its log is
+  `<group root>/discord-app/service.log`.
+- To run it by hand instead, set `"discord_play_agent": true` in the group file.
+
+## Set up the Discord application
+
+1. In the [Developer Portal](https://discord.com/developers/applications), open
+   the application and turn on **Activities**.
+2. In the Activities settings, turn on **proxy authentication** and tick the
+   platforms it should open on.
+3. Under **URL Mappings**, point `/` at the tunnel's host name.
+4. Add that host name to the tunnel, pointing at `http://127.0.0.1:47302`.
+
+## Tests
+
+`python3 tests/agent_control/test_discord_watch.py` runs the source contracts
+and, where Node is installed,
+`tests/discord_activity/activity.test.mjs`. The
+native checks are in `tests/faction_work_orders/probe.dm`.

@@ -556,13 +556,13 @@
 		// Levels come from the vertical column, so a retired cave or the
 		// map's floor is never dug into (multiz/dug_underground.dm).
 		var/below_z = multiz_level_below(user.z)
-		if (!(locate(/obj/structure/multiz/) in user.loc) && !below_z)
+		if (!(locate(/obj/structure/multiz/) in user.loc) && !below_z) // any storey: a tunnel or ladder between levels takes the whole tile
 			var/above_z = multiz_level_above(user.z)
 			if (!above_z)
 				to_chat(user, SPAN_NOTICE(dug_underground_no_level_below_text()))
 				return
 			TB = locate(user.x,user.y,above_z)
-			for (var/obj/OB in TB)
+			for (var/obj/OB in TB) // any storey: the tile on the level above
 				if (istype(OB, /obj/covers) || OB.density == TRUE || istype(OB, /obj/structure/multiz) || istype(OB, /obj/structure/rails))
 					to_chat(user, SPAN_NOTICE("You can't dig up here, there is something blocking the way!"))
 					return
@@ -582,7 +582,7 @@
 					H.adaptStat("crafting", 1)
 					H.adaptStat("strength", 1)
 			return
-		if ((TB.is_diggable) && !(locate(/obj/structure/multiz/) in user.loc))
+		if ((TB.is_diggable) && !(locate(/obj/structure/multiz/) in user.loc)) // any storey: a tunnel or ladder between levels takes the whole tile
 			if (!below_z)
 				to_chat(user, SPAN_NOTICE(dug_underground_no_level_below_text()))
 				return
@@ -615,7 +615,7 @@
 						H.adaptStat("crafting", 1)
 						H.adaptStat("strength", 1)
 				return
-		else if (locate(/obj/structure/multiz/) in user.loc)
+		else if (locate(/obj/structure/multiz/) in user.loc) // any storey: a tunnel or ladder between levels takes the whole tile
 			to_chat(user, SPAN_WARNING("There already is something here."))
 			return
 		else if (!TB.is_diggable)
@@ -642,7 +642,7 @@
 		if (istype(TB, /turf/floor/broken_floor) || istype(TB, /turf/wall) || istype(TB, /turf/floor/wood) || istype(TB, /turf/floor/wood_broken) || istype(TB, /turf/floor/ship) || istype(TB, /turf/floor/carpet) || istype(TB, /turf/floor/plating/cobblestone) || istype(TB, /turf/floor/plating/concrete) || istype(TB, /turf/floor/plating/stone_old))
 			return
 		else
-			if (locate(/obj/structure/multiz) in user.loc)
+			if (locate(/obj/structure/multiz) in user.loc) // any storey: a tunnel or ladder between levels takes the whole tile
 				to_chat(user, "<span class='notice'>There is a tunnel entrance here!</span>")
 				return
 			user.visible_message("[user] starts digging up a grave...", "<span class='notice'>You start digging up a grave...</span>", "<span class='notice'>You hear the ground being dug nearby.</span>")
@@ -663,7 +663,7 @@
 		if (istype(TB, /turf/wall) || istype(TB, /turf/floor/wood) || istype(TB, /turf/floor/wood_broken) || istype(TB, /turf/floor/ship) || istype(TB, /turf/floor/carpet) || istype(TB, /turf/floor/broken_floor) || istype(TB, /turf/floor/plating/cobblestone) || istype(TB, /turf/floor/plating/concrete) || istype(TB, /turf/floor/plating/stone_old))
 			return
 		else
-			if (locate(/obj/structure/multiz) in user.loc)
+			if (locate(/obj/structure/multiz) in user.loc) // any storey: a tunnel or ladder between levels takes the whole tile
 				to_chat(user, SPAN_NOTICE("There is a tunnel entrance here!"))
 				return
 			user.visible_message("[user] starts digging up a pit latrine...", "<span class='notice'>You start digging up a pit latrine...</span>", "<span class='notice'>You hear the sound of dirt being excavated nearby.</span>")
@@ -748,11 +748,11 @@
 		var/turf/nT = get_step(last_turf,dir)
 		last_turf = nT
 		if (i>=2)
-			for (var/obj/structure/barricade/ship/Ship in nT)
+			for (var/obj/structure/barricade/ship/Ship in storey_contents(nT, src))
 				var/obj/covers/repairedfloor/rope/end/endpart = new/obj/covers/repairedfloor/rope/end(nT)
 				endpart.develop(src)
 				return
-			for (var/obj/structure/window/barrier/Ship in nT)
+			for (var/obj/structure/window/barrier/Ship in storey_contents(nT, src))
 				var/obj/covers/repairedfloor/rope/end/endpart = new/obj/covers/repairedfloor/rope/end(nT)
 				endpart.develop(src)
 				return

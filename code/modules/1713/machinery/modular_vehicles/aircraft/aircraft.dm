@@ -536,7 +536,7 @@ var/global/list/airborne_aircraft = list()
 
 /// Returns TRUE when a structure other than this aircraft's own parts stands on T.
 /obj/structure/vehicleparts/axis/aircraft/proc/wreck_tile_taken(turf/T)
-	for (var/obj/structure/S in T)
+	for (var/obj/structure/S in T) // any storey: a wreck takes the whole tile
 		if (S == src || (S in components))
 			continue
 		return TRUE

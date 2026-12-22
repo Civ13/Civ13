@@ -232,7 +232,8 @@ class CraftNeeds(unittest.TestCase):
         candidates = SOURCE[SOURCE.index('/proc/craft_need_candidates('):SOURCE.index('/proc/craft_need_tool(')]
         self.assertIn('slot_equipment_priority', candidates)
         self.assertIn('++visited > 64', candidates)
-        self.assertNotIn('contents', candidates)
+        self.assertNotIn('.contents', candidates)
+        self.assertNotIn('get_contents', candidates)
         self.assertIn('range(1, site)', candidates)
         self.assertIn('T.Adjacent(H)', candidates)
 
@@ -275,7 +276,7 @@ class CraftNeeds(unittest.TestCase):
             self.assertIn(condition, loose)
         candidates = SOURCE.split('/proc/craft_need_candidates(', 1)[1].split('\n/', 1)[0]
         self.assertIn('range(1, site)', candidates)
-        self.assertIn('for (var/obj/item/I in T)', candidates)
+        self.assertIn('for (var/obj/item/I in storey_contents(T, H))', candidates)
         self.assertIn('if (craft_nearby_loose_item(H, I))', candidates)
         self.assertNotIn('get_contents', candidates)
 

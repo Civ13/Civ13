@@ -63,7 +63,16 @@
 	return TRUE
 
 /datum/vehicle_offset/hull/commit(dir)
-	return craft ? craft.offset_commit(dir) : FALSE
+	if (!craft || !craft.offset_commit(dir))
+		return FALSE
+	// Her parts moved one by one: her crew's sight is worked out once more, now
+	// that all of her is there. A dived boat has done it (sea_dived_redraw).
+	if (craft && !craft.sea_dived())
+		for (var/mob/living/human/H in carried)
+			if (H.client)
+				H.client.los_dirty = TRUE
+				H.client.reconcile_geometric_los()
+	return TRUE
 
 // Carries everything aboard her and drops what has left her. Her planks come
 // first, so a newcomer is judged by the deck as it is drawn: someone whose
@@ -84,11 +93,19 @@
 		if (M in carried)
 			continue
 		if (istype(M, /obj/covers))
-			carry(M, TRUE)
+			// A plank laid while she is under way lies square on her too.
+			if (M.vehicle_offset_moved_square())
+				seat_square(M, TRUE)
+			else
+				carry(M, TRUE)
 		else
 			newcomers += M
 	var/list/deck = newcomers.len ? deck_tiles() : null
 	for (var/atom/movable/M in newcomers)
+		// Put down on her deck, or moved there by a whole tile: square on her.
+		if (M.vehicle_offset_moved_square())
+			seat_square(M)
+			continue
 		// Someone boarding mid-step goes on with it from the plank they are filed on.
 		var/mob/living/human/H = M
 		var/in_step = istype(H) && H.human_subtile_transaction && !H.human_subtile_transaction.cancelled && human_subtile_same(H.human_subtile_transaction.expected, H.human_subtile_snapshot())
@@ -109,6 +126,39 @@
 	snap()
 	for (var/atom/movable/A in carried)
 		drop(A, TRUE)
+
+// A hull under way is drawn up to half a tile off her tiles, everyone aboard
+// with her. Sight worked out with her walls there and her floor on whole tiles
+// had each wall cover the tiles beside it, and rows of her went black as she
+// glided. For those she carries, sight is worked out as if she lay square.
+/// Returns what the hull under way that carries viewer carries, as thing = list(own x, own y, ...), or null when no hull does.
+/proc/los_deck(mob/viewer)
+	var/datum/vehicle_offset/hull/O = vehicle_offset_riders[viewer]
+	return istype(O) && O.carried[viewer] ? O.carried : null
+
+/// Returns TRUE when A, carried in deck (los_deck), lies over T only because the hull is drawn off her tiles.
+/// A tile's contents list everything whose bounds overlap it, so a gliding wall is also listed on the next tile over.
+/proc/los_deck_overhang(list/deck, atom/movable/A, turf/T)
+	var/list/stand = deck ? deck[A] : null
+	if (!stand || A.loc == T)
+		return FALSE
+	var/left = (A.x - T.x) * 32 + stand[1] + A.bound_x
+	var/bottom = (A.y - T.y) * 32 + stand[2] + A.bound_y
+	return left >= 32 || left + A.bound_width <= 0 || bottom >= 32 || bottom + A.bound_height <= 0
+
+/// Returns the plank carried in deck (los_deck) that floors T, or null.
+/proc/los_deck_floor(list/deck, turf/T)
+	for (var/obj/covers/C in T)
+		if (C.loc == T && deck[C])
+			return C
+	return null
+
+/// Returns TRUE when something opaque carried in deck (los_deck) stands on T.
+/proc/los_deck_walled(list/deck, turf/T)
+	for (var/atom/movable/A in T) // any storey: a wall on any of her decks hides the water
+		if (A.opacity && A.loc == T && deck[A])
+			return TRUE
+	return FALSE
 
 /datum/craft/Destroy()
 	. = ..()

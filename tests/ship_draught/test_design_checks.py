@@ -170,7 +170,7 @@ class StationDesigner(unittest.TestCase):
         self.assertNotIn('\u2014', self.SOURCE)
         for name in ('stationPlan', 'stationStatus'):
             self.assertIn('function %s(' % name, page)
-            self.assertIn('.browser:%s"' % name, self.SOURCE)
+            self.assertIn('_DESIGNER_WINDOW, "%s"' % name, self.SOURCE)
 
     def test_the_window_draws_each_docking_airlocks_berth(self):
         # The server sends the berths that lie on the grid; the window draws them.
@@ -246,7 +246,7 @@ class SeabaseDesigner(unittest.TestCase):
         self.assertNotIn('—', self.SOURCE)
         for name in ('seabasePlan', 'seabaseStatus'):
             self.assertIn('function %s(' % name, page)
-            self.assertIn('.browser:%s"' % name, self.SOURCE)
+            self.assertIn('_DESIGNER_WINDOW, "%s"' % name, self.SOURCE)
 
     def test_the_window_picks_the_hull_rating_and_marks_outer_hatches(self):
         data = self.SOURCE.split('/proc/seabase_designer_data(', 1)[1].split('\n/proc/', 1)[0]
@@ -345,7 +345,7 @@ class SpacecraftDesigner(unittest.TestCase):
         self.assertNotIn('—', self.SOURCE)
         for name in ('craftPlan', 'craftStatus'):
             self.assertIn('function %s(' % name, page)
-            self.assertIn('.browser:%s"' % name, self.SOURCE)
+            self.assertIn('_DESIGNER_WINDOW, "%s"' % name, self.SOURCE)
         # The window's own file names, so no other designer's cached picture is shown.
         self.assertIn('"crad_[key].png"', self.SOURCE)
         self.assertIn("'crad_'+n+'.png'", page)

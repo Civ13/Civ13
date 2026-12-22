@@ -340,14 +340,14 @@ var/global/list/aqueduct_cisterns
 	// Every storey: a tile can carry a piece on the ground and others up on its storeys.
 	var/list/done = list()
 	for (var/turf/N in range(1, T))
-		for (var/obj/structure/aqueduct/P in N)
+		for (var/obj/structure/aqueduct/P in N) // any storey: every storey's channel is drawn again
 			if (P != except && !QDELETED(P) && !(P in done))
 				done += P
 				P.aqueduct_update_icon()
 		if (N == T || !aqueduct_any_fixture_at(N))
 			continue
 		for (var/turf/R in range(1, N))
-			for (var/obj/structure/aqueduct/P in R)
+			for (var/obj/structure/aqueduct/P in R) // any storey: every storey's channel is drawn again
 				if (P != except && !QDELETED(P) && !(P in done))
 					done += P
 					P.aqueduct_update_icon()
@@ -369,7 +369,7 @@ var/global/list/aqueduct_cisterns
 /proc/aqueduct_any_fixture_at(turf/T)
 	if (!T)
 		return FALSE
-	for (var/obj/structure/S in T)
+	for (var/obj/structure/S in T) // any storey: a channel feeds a fixture on any storey of its tile
 		if (!QDELETED(S) && S.aqueduct_joins())
 			return TRUE
 	return FALSE

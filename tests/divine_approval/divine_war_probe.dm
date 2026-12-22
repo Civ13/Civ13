@@ -106,6 +106,8 @@ var/divine_war_runtime_error = FALSE
 	var/obj/structure/altar_ruin/R = locate() in locate(8, 8, 1)
 	divine_war_check(R && R.ruin_religion == "Moon Faith" && R.ruin_type == "[ma.type]", "a ruin is left")
 	divine_war_check(divine_war_of(sun)["taken_a"] == 1, "the site counts as taken")
+	pantheon_data = null
+	divine_war_check(divine_at_war(sun, moon) && divine_war_of(sun)["taken_a"] == 1, "a war and its count survive a restart")
 	divine_war_check(divine_war_draw(sun, moon, 100) && !divine_war_draw(sun, null, 100), "a draw from the enemy is excused")
 	// Restore rite.
 	var/obj/item/stack/material/gold/G = new(locate(8, 7, 1))
@@ -137,6 +139,9 @@ var/divine_war_runtime_error = FALSE
 	divine_war_check(divine_war_might_bonus(sun) == 1 && divine_war_might_bonus(moon) == 0, "the winner gets +1 might score")
 	divine_war_check(divine_reserve_of(sun) - sun_before > 0 && moon_before - divine_reserve_of(moon) == round(moon_before * 0.1), "10% of the loser's reserve goes to the winner")
 	divine_war_check(pantheon_relation(sun, moon) == "feud", "both go to feud")
+	pantheon_data = null
+	pantheon_want_relation(sun, moon, "rival", "sunplayer")
+	divine_war_check(divine_war_might_bonus(sun) == 1 && divine_war_last_end(moon) > 0, "the bonus and the pause survive a restart")
 	divine_war_check(divine_war_refusal(sun, moon) != null, "no new war during the pause")
 	// Defiler marks outside war.
 	var/obj/structure/altar/stone/sa = new(locate(10, 8, 1))

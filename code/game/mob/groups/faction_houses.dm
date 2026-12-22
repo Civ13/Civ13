@@ -25,6 +25,8 @@
 
 /// Returns the house key of human H.
 /proc/faction_house_key(mob/living/human/H)
+	if (istype(H) && H.faction_barred) // faction_membership.dm
+		return null
 	return faction_house_of_key(faction_roster_account(H))
 
 // TRUE when two owner keys or accounts belong to the same house. Older

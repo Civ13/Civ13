@@ -128,7 +128,7 @@
 /proc/sea_cargo_site(turf/at, datum/craft_body/B)
 	for (var/i = 1 to 16)
 		var/turf/T = locate(at.x + rand(-4, 4), at.y + rand(-4, 4), at.z)
-		if (T && is_open_sea(T) && !T.iscovered() && !B.contains(T) && !(locate(/obj/structure/flotsam) in T))
+		if (T && is_open_sea(T) && !T.iscovered() && !B.contains(T) && !(storey_locate_at(/obj/structure/flotsam, T, 0)))
 			return T
 	return null
 
@@ -150,12 +150,12 @@
 	var/list/loose = list()
 	var/hold = B.lower_z()
 	for (var/turf/T in B.cells())
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: a hull carries everything on her, whatever deck it is on
 			if (sea_cargo_loose(O))
 				loose += O
 		var/turf/below = hold ? locate(T.x, T.y, hold) : null
 		if (below && B.carries(below))
-			for (var/obj/O in below)
+			for (var/obj/O in below) // any storey: the hold on the level below
 				if (sea_cargo_loose(O))
 					loose += O
 	var/count = min(SEA_CARGO_MAX, round(loose.len / 4))

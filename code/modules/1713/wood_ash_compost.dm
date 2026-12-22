@@ -61,6 +61,8 @@
 /obj/structure/proc/burn_structure_fuel(requested)
 	var/available = max(0, vars["fuel"])
 	var/paid = min(max(0, requested), available)
+	if (divine_blessed("fire", src)) // divine_domains.dm: it burns, and the fuel stays
+		return paid
 	var/datum/wood_fuel_residue/account = wood_residue_account()
 	vars["fuel"] = available - paid
 	// Blast-furnace firings can spend dozens of wood units at once. Drop one pile.

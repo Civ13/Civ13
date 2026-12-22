@@ -95,8 +95,8 @@
 			continue
 		if (T.density)
 			return "\the [T] is in the way"
-		for (var/atom/movable/M in T)
-			if (istype(M, /obj/effect/pseudovehicle))
+		for (var/atom/movable/M in T) // any storey: vehicle_ground_leaves() checks the storey
+			if (istype(M, /obj/effect/pseudovehicle) || vehicle_ground_leaves(M, T, A))
 				continue
 			if (istype(M, /obj/structure/vehicleparts/frame))
 				var/obj/structure/vehicleparts/frame/G = M
@@ -171,7 +171,9 @@
 	if (!T || T == from)
 		return
 	var/list/riders = list()
-	for (var/atom/movable/M in from)
+	for (var/atom/movable/M in from) // any storey: vehicle_ground_leaves() checks the storey
+		if (vehicle_ground_leaves(M, from, A))
+			continue
 		if (M == F || M == A || M.loc != from || istype(M, /obj/effect/pseudovehicle) || istype(M, /atom/movable/lighting_overlay))
 			continue
 		if (istype(M, /obj/structure/vehicleparts/frame))
@@ -378,7 +380,9 @@
 			continue
 		if (T.density)
 			return "\the [T] is in the way"
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: vehicle_ground_leaves() checks the storey
+			if (vehicle_ground_leaves(M, T, A))
+				continue
 			if (M.density && !istype(M, /obj/effect/pseudovehicle))
 				return "\the [M] is in the way"
 			if (istype(M, /obj/structure/vehicleparts/frame))
@@ -463,8 +467,8 @@
 	for (var/turf/T in feet)
 		if (T.density || istype(T, /turf/floor/beach/water))
 			return "the outriggers need firm ground on both sides"
-		for (var/atom/movable/M in T)
-			if (istype(M, /obj/effect/pseudovehicle))
+		for (var/atom/movable/M in T) // any storey: vehicle_ground_leaves() checks the storey
+			if (istype(M, /obj/effect/pseudovehicle) || vehicle_ground_leaves(M, T, A))
 				continue
 			if (M.density || istype(M, /obj/structure/vehicleparts/frame))
 				return "\the [M] is in the way of an outrigger"
@@ -472,7 +476,7 @@
 
 /// Returns the crane turntable on T fitted to a vehicle, or null.
 /proc/vehicle_crane_turntable_at(turf/T)
-	for (var/obj/structure/vehicle_joint/rotor/R in T)
+	for (var/obj/structure/vehicle_joint/rotor/R in T) // any storey: the vehicle frame carries its whole tile
 		if (R.joint_axis())
 			return R
 	return null
@@ -543,8 +547,8 @@
 /proc/vehicle_crane_deck_clear(turf/T)
 	if (!T || T.density)
 		return FALSE
-	for (var/atom/movable/M in T)
-		if (istype(M, /obj/structure/vehicleparts) || istype(M, /obj/effect/pseudovehicle))
+	for (var/atom/movable/M in T) // any storey: vehicle_ground_leaves() checks the storey
+		if (istype(M, /obj/structure/vehicleparts) || istype(M, /obj/effect/pseudovehicle) || vehicle_ground_leaves(M, T))
 			continue
 		if (M.density || isliving(M))
 			return FALSE
@@ -698,8 +702,8 @@
 /proc/wing_fold_section_refusal(obj/structure/vehicleparts/axis/A, obj/structure/vehicleparts/frame/F)
 	if (!wing_fold_section(F))
 		return "only wing, tailplane and open gear sections fold, and \the [F] is not one"
-	for (var/atom/movable/M in F.loc)
-		if (M == F || M == A || M == F.mwheel || istype(M, /obj/effect) || istype(M, /atom/movable/lighting_overlay))
+	for (var/atom/movable/M in F.loc) // any storey: vehicle_ground_leaves() checks the storey
+		if (M == F || M == A || M == F.mwheel || vehicle_ground_leaves(M, F.loc, A) || istype(M, /obj/effect) || istype(M, /atom/movable/lighting_overlay))
 			continue
 		if (istype(M, /obj/structure/vehicleparts/frame))
 			continue
@@ -745,8 +749,8 @@
 		var/turf/T = get_step(W, d)
 		if (!T || T.density)
 			return "there is no room to spread it"
-		for (var/atom/movable/M in T)
-			if (istype(M, /obj/effect) || istype(M, /atom/movable/lighting_overlay))
+		for (var/atom/movable/M in T) // any storey: vehicle_ground_leaves() checks the storey
+			if (istype(M, /obj/effect) || istype(M, /atom/movable/lighting_overlay) || vehicle_ground_leaves(M, T, A))
 				continue
 			if (M.density || istype(M, /obj/structure/vehicleparts/frame))
 				return "\the [M] is in the way"

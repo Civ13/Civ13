@@ -293,12 +293,12 @@
 	set src in view(1)
 	wall_mount_toggle(usr)
 
-/// TRUE when the tile on side of T bounds the room (a wall or window) and open air lies beyond it.
-/proc/room_climate_vents_outside(turf/T, side)
+/// TRUE when the tile on side of T bounds the room (a wall or window) on storey and open air lies beyond it.
+/proc/room_climate_vents_outside(turf/T, side, storey = 0)
 	if (!T || !side)
 		return FALSE
 	var/turf/W = get_step(T, side)
-	if (!W || !home_turf_bounds_room(W))
+	if (!W || !home_turf_bounds_room(W, storey))
 		return FALSE
 	var/turf/O = get_step(W, side)
 	return O && !O.density && !home_turf_inside(O)
@@ -312,14 +312,14 @@
 		sides -= preferred
 		sides.Insert(1, preferred)
 	for (var/side in sides)
-		if (room_climate_vents_outside(here, side))
+		if (room_climate_vents_outside(here, side, storey_fitting))
 			return side
 	return 0
 
 /obj/structure/room_climate/window_ac/wall_mount_refusal(side)
 	if (!isturf(loc))
 		return "\The [src] has to stand on the ground first."
-	if (!side || !room_climate_vents_outside(loc, side))
+	if (!side || !room_climate_vents_outside(loc, side, storey_fitting))
 		return "\The [src] has to sit in an outside wall or window, with open air beyond it."
 	for (var/obj/structure/S in storey_contents(loc, src))
 		if (S != src && S.wall_mount_dir == side)
@@ -327,7 +327,7 @@
 	return null
 
 /obj/structure/room_climate/window_ac/unit_works()
-	if (!wall_mount_dir || !room_climate_vents_outside(get_turf(src), wall_mount_dir))
+	if (!wall_mount_dir || !room_climate_vents_outside(get_turf(src), wall_mount_dir, storey_fitting))
 		release_power()
 		return FALSE
 	return ..()
@@ -335,7 +335,7 @@
 /obj/structure/room_climate/window_ac/climate_status()
 	if (!wall_mount_dir)
 		return "It has to sit in an outside wall or window: fix it to one with a hammer."
-	if (!room_climate_vents_outside(get_turf(src), wall_mount_dir))
+	if (!room_climate_vents_outside(get_turf(src), wall_mount_dir, storey_fitting))
 		return "There is no open air behind it to blow the heat into."
 	if (running)
 		return "It hums, blowing cold air."
@@ -572,7 +572,7 @@
 	var/list/cool = list()
 	var/list/target = list()
 	for (var/turf/T in R.turfs)
-		for (var/obj/structure/S in T)
+		for (var/obj/structure/S in T) // any storey: counted per storey below
 			if (istype(S, /obj/structure/room_climate))
 				var/obj/structure/room_climate/U = S
 				if (!U.running)

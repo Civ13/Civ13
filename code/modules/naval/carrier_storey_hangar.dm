@@ -73,7 +73,7 @@
 /proc/carrier_platform_deck_blocker(turf/T)
 	if (T.density)
 		return T
-	for (var/atom/movable/M in T)
+	for (var/atom/movable/M in T) // any storey: the storey is checked in the loop
 		if (M.loc != T || QDELETED(M) || vessel_storey_apart(M))
 			continue
 		if (istype(M, /obj/structure/vehicleparts/frame))

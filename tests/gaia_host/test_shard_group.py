@@ -450,6 +450,23 @@ class ShardGroupTests(unittest.TestCase):
         self.refuse_config('operator_agent must be', operator_agent='yes')
         self.refuse_config('discord_agent must be', discord_agent='yes')
         self.refuse_config('panel_agent must be', panel_agent='yes')
+        self.refuse_config('discord_play_agent must be', discord_play_agent='yes')
+
+    def test_the_discord_play_agent_is_opt_in_and_can_only_watch_and_plan(self):
+        group = self.write_group()
+        shard_group.setup(group, self.machine)
+        deep = self.base / 'regions' / 'deep' / 'config' / 'agent-control.txt'
+        self.assertNotIn('discordplay', deep.read_text())
+        self.assertFalse((self.base / 'regions' / 'discordplay-token.txt').exists())
+        self.group['discord_play_agent'] = True
+        on = self.write_group()
+        self.assertTrue(shard_group.write_operator_agent(on, deep.parent.parent))
+        token = (self.base / 'regions' / 'discordplay-token.txt').read_text().strip()
+        self.assertRegex(token, '^[0-9a-f]{48}$')
+        self.assertEqual('agent discordplay %s discord_watch,discord_plan,discord_play' % token, deep.read_text().splitlines()[-1])
+        self.group['discord_play_agent'] = False
+        self.assertTrue(shard_group.write_operator_agent(self.write_group(), deep.parent.parent))
+        self.assertNotIn('discordplay', deep.read_text(), 'turning it off takes the line away')
 
     def test_setup_creates_worktrees_and_region_config_once(self):
         group = self.write_group()
@@ -3926,6 +3943,46 @@ class MainlandBuildCeilingTests(unittest.TestCase):
         self.assertEqual(self.ahead, self.peer.latest_revision())
         self.assertEqual(self.ahead, self.peer.startup_revision(), 'TDM retains its checkout-based startup stamp')
 
+    def test_a_loaded_standby_may_finish_when_the_gateway_only_moved_forward(self):
+        # Gaia (2026-12-21): two handovers in a row loaded the save, then were thrown away because
+        # the gateway had restarted onto a newer build during the eight minutes they took.
+        group = self.builds(kind='GATEWAY', relay_port=1740)
+        wanted = self.gaia.require_loaded_build_still_wanted
+        stamp_build(self.peer, self.running)
+        wanted(group, self.running)
+        stamp_build(self.peer, self.ahead)
+        with self.assertRaisesRegex(shard_group.MainlandUpdateDeferred, 'match the gateway build'):
+            self.gaia.require_mainland_update_ready(group, self.running)
+        wanted(group, self.running)
+        self.peer.lock.write_text('restarting', encoding='utf-8')
+        wanted(group, self.running)  # the gateway is restarting onto its newer build right now
+        self.peer.lock.unlink()
+        for gateway, loaded in ((self.older, self.running), (self.diverged, self.ahead)):
+            stamp_build(self.peer, gateway)
+            with self.subTest(gateway=gateway), self.assertRaisesRegex(shard_group.MainlandUpdateDeferred, 'no longer runs'):
+                wanted(group, loaded)
+        with mock.patch.object(shard_group.RegionHost, 'built_revision', return_value=None), \
+                self.assertRaisesRegex(shard_group.MainlandUpdateDeferred, 'no longer runs'):
+            wanted(group, self.running)
+
+    def test_an_update_the_gateway_overtook_is_recorded_as_a_wait(self):
+        # North America (2026-12-21): the gateway restarted onto a newer build while the region
+        # installed the one before it, and the launcher showed the refusal as a failed update.
+        self.builds()
+        for error, waits in ((shard_group.MainlandUpdateDeferred('the candidate must match the gateway build'), True),
+                             (shard_group.OceanUpdateDeferred('coast west is not ready'), True),
+                             (RuntimeError('compile failed'), None)):
+            with self.subTest(error=str(error)):
+                self.machine.up.clear()
+                operation = self.peer.request('update')['operation']
+                with mock.patch.object(self.peer, 'do_update', side_effect=error):
+                    self.peer.work('update', operation)
+                state = self.peer.read_state()
+                self.assertEqual(('failed', str(error)), (state['phase'], state['error']))
+                self.assertEqual(waits, state.get('retryable'))
+                self.assertFalse(self.peer.lock.exists())
+                self.assertEqual(self.older, self.peer.built_revision(), 'the installed build is kept')
+
 
 class HandoverTests(unittest.TestCase):
     """handover: the staged build boots beside the running region, loads its save and takes over."""
@@ -4033,6 +4090,89 @@ class HandoverTests(unittest.TestCase):
         self.assertEqual(host.read_state()['phase'], 'done')
         self.machine.up.add(self.LIVE)
 
+    def native_files(self, host):
+        """savestream.dll and its helper differ from the staged build; git writes the new ones."""
+        repo, run = Path(host.config['repository']), self.machine.run
+        names = ('savestream.dll', 'savestream_helper.exe')
+        for name in names:
+            (repo / name).write_bytes(b'old')
+        self.seen = {}
+
+        def git(argv, cwd=None, timeout=1800, low_priority=False):
+            if argv[1:3] == ['diff', '--name-only']:
+                return 0, ''.join(n + '\n' for n in names if n.endswith(argv[-1][-4:]) and (repo / n).read_bytes() == b'old')
+            if argv[1:3] == ['checkout', '--force'] and argv[-1] in names:
+                self.assertFalse((repo / argv[-1]).exists(), 'a loaded file cannot be overwritten, only renamed')
+                (repo / argv[-1]).write_bytes(b'new')
+                return 0, ''
+            return run(argv, cwd=cwd, timeout=timeout, low_priority=low_priority)
+        self.machine.run = git
+        boot, query = self.machine.start_standby, self.machine.query
+
+        def see(step):
+            self.seen[step] = [(repo / name).read_bytes() for name in names]
+
+        def start_standby(dmb, port):
+            see('boot')
+            return boot(dmb, port)
+
+        def watched(port, token, action='status', *rest, **extra):
+            if action in ('handover_save', 'standby_load'):
+                see(action)
+            return query(port, token, action, *rest, **extra)
+        self.machine.start_standby, self.machine.query = start_standby, watched
+        return repo, names
+
+    def test_a_handover_renews_the_libraries_the_old_world_holds(self):
+        # Gaia (2026-12-21) kept a November savestream.dll: every checkout found it loaded.
+        _group, host = self.staged()
+        repo, names = self.native_files(host)
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
+        self.assertEqual(self.seen, {'boot': [b'new', b'old'], 'handover_save': [b'new', b'old'],
+                                     'standby_load': [b'new', b'new']})
+        self.assertEqual([(repo / name).read_bytes() for name in names], [b'new', b'new'])
+        self.assertEqual(list(repo.glob('*.old-*')), [])
+
+    def test_a_failed_handover_puts_the_old_libraries_back(self):
+        _group, host = self.staged(load_error='could not read the save')
+        repo, names = self.native_files(host)
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'failed', host.read_state())
+        self.assertEqual([(repo / name).read_bytes() for name in names], [b'old', b'old'])
+        self.assertEqual([p.name for p in repo.glob('*.old-*') if p.read_bytes() == b'old'], [], 'no original is left aside')
+
+    def test_a_library_the_host_supplies_is_left_alone(self):
+        group, host = self.staged()
+        repo, _names = self.native_files(host)
+        overlay = self.base / 'own files'
+        overlay.mkdir()
+        (overlay / 'savestream.dll').write_bytes(b'old')
+        region = dict(group['regions'][0], overlay=str(overlay))
+        changed = dict(group, regions=[region] + group['regions'][1:])
+        with mock.patch.object(shard_group, 'load_group', return_value=changed):
+            host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(self.seen['standby_load'], [b'old', b'new'])
+
+    def test_a_failed_comparison_is_recorded_and_the_handover_goes_on(self):
+        _group, host = self.staged()
+        run = self.machine.run
+        self.machine.run = lambda argv, **more: (128, 'bad object') if argv[1] == 'diff' else run(argv, **more)
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
+        self.assertIn('bad object', host.read_state()['library_warning'])
+
+    def test_a_library_git_cannot_write_does_not_stop_the_handover(self):
+        _group, host = self.staged()
+        repo, names = self.native_files(host)
+        git = self.machine.run
+        self.machine.run = lambda argv, **more: ((1, 'disk full') if argv[1:3] == ['checkout', '--force'] and argv[-1] in names
+                                                 else git(argv, **more))
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
+        self.assertIn('disk full', host.read_state()['library_warning'])
+        self.assertEqual([(repo / name).read_bytes() for name in names], [b'old', b'old'])
+
     def test_automatic_handover_loads_the_standby_before_releasing_mainland(self):
         group, host = self.staged()
         self.empty_live_world()
@@ -4064,6 +4204,54 @@ class HandoverTests(unittest.TestCase):
         self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
         self.assertEqual([extra for _, action, extra in self.actions if action == 'handover_save'],
                          [{'skip_save_if_unplayed': '1'}])
+
+    BARE = 'ALLOWED_GAMEMODES ALL\nSKIP_PERSISTENCE_SAVING\n'
+
+    def bare_config(self, host, checkout=0):
+        """git puts the repository's own config.txt back; the full checkout ends with the given code."""
+        config, run = Path(host.config['repository']) / 'config' / 'config.txt', self.machine.run
+
+        def git(argv, cwd=None, **more):
+            if argv[1:3] == ['checkout', '--force'] and Path(cwd) == Path(host.config['repository']):
+                config.write_text(self.BARE, encoding='utf-8')
+                if '--detach' in argv:
+                    return checkout, 'unable to unlink old savestream.dll' if checkout else ''
+                return 0, ''
+            return run(argv, cwd=cwd, **more)
+        self.machine.run = git
+        return config
+
+    def test_a_checkout_that_stops_halfway_keeps_the_region_saving(self):
+        # Gaia (2026-12-21): the file step failed on a loaded DLL after git had put the repository's
+        # config.txt back, and the next world started with saving off.
+        group, host = self.staged()
+        config = self.bare_config(host, checkout=1)
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
+        self.assertIn('savestream.dll', host.read_state()['checkout_warning'])
+        self.assertIn('ALLOWED_GAMEMODES PERSISTENCE', config.read_text(encoding='utf-8'))
+        self.assertFalse(shard_group.saving_turned_off(group, group['regions'][0], Path(host.config['repository'])))
+
+    def test_a_standby_never_starts_from_a_bare_config(self):
+        _group, host = self.staged()
+        config = self.bare_config(host)
+        config.write_text(self.BARE, encoding='utf-8')
+        boot, seen = self.machine.start_standby, []
+        self.machine.start_standby = lambda dmb, port: (seen.append(config.read_text(encoding='utf-8')), boot(dmb, port))[1]
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
+        self.assertIn('#SKIP_PERSISTENCE_SAVING', seen[0].splitlines())
+
+    def test_settings_that_turn_saving_off_stop_the_handover(self):
+        _group, host = self.staged()
+        self.bare_config(host)
+        started = []
+        self.machine.start_standby = lambda dmb, port: started.append(dmb)
+        with mock.patch.object(shard_group, 'region_mode_config'):
+            host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'failed', host.read_state())
+        self.assertEqual(started, [])
+        self.assertIn(self.LIVE, self.machine.up)
 
     def test_unplayed_world_still_saves_while_it_holds_a_level_open(self):
         # Gaia, 2026-12-04: the running world kept 2.sav open from its load, so moving the
@@ -4101,6 +4289,23 @@ class HandoverTests(unittest.TestCase):
         self.assertFalse(unplayed({'unplayed_handover': 1}))
         self.assertFalse(unplayed({'played_since_load': None, 'unplayed_handover': 1}))
         self.assertFalse(unplayed(None))
+
+    def test_the_last_check_after_the_load_decides_whether_the_standby_takes_over(self):
+        for refusal in (None, shard_group.MainlandUpdateDeferred('the gateway no longer runs this build or a newer one')):
+            with self.subTest(refusal=refusal):
+                if refusal:
+                    self.tearDown()
+                    self.setUp()
+                _group, host = self.staged()
+                self.empty_live_world()
+                with mock.patch.object(host, 'require_loaded_build_still_wanted', side_effect=refusal) as check:
+                    host.work('auto-handover', host.request('auto-handover')['operation'])
+                check.assert_called_once()
+                self.assertEqual('failed' if refusal else 'done', host.read_state()['phase'], host.read_state())
+                self.assertEqual(bool(refusal), bool(host.read_state().get('retryable')))
+                released = any(action == 'handover_release' for _, action, _ in self.actions)
+                self.assertEqual(not refusal, released)
+                self.assertIn(self.LIVE, self.machine.up)
 
     def test_automatic_handover_failed_load_keeps_old_world(self):
         group, host = self.staged(load_error='invalid save')
@@ -5348,6 +5553,91 @@ class AgentRunsTests(unittest.TestCase):
         self.assertEqual(killed, [200, 100])
         self.assertEqual(result['pid'], 555)
         self.assertEqual(launched[0][0], ['autopilot.py', '--watch'])
+
+
+class DiscordAppTests(unittest.TestCase):
+    """The host service keeps the page behind Civ13 inside Discord (tools/discord_activity) running."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+        self.source = self.base / 'repo' / 'tools' / 'discord_activity'
+        (self.source / 'public').mkdir(parents=True)
+        (self.source / 'server.mjs').write_text('// service\n')
+        (self.source / 'public' / 'app.js').write_text('// page\n')
+        self.config = self.base / 'private.json'
+        self.config.write_text('{}')
+        self.group = {'group': 'europe', 'repository': str(self.base / 'repo'), 'root': str(self.base / 'regions'),
+                      'compiler': 'DreamMaker', 'daemon': 'DreamDaemon', 'git': 'git', 'public_host': '203.0.113.5',
+                      'python': 'python.exe', 'discord_activity': {'config': str(self.config)},
+                      'regions': [{'id': 'gaia', 'name': 'Gaia', 'kind': 'SURFACE', 'port': 1720, 'map': 'maps/a.dmm'}]}
+        self.alive, self.started, self.killed = set(), [], []
+        patcher = mock.patch.object(shard_group, 'process_alive', lambda pid: pid in self.alive)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def load(self):
+        path = self.base / 'group.json'
+        path.write_text(json.dumps(self.group))
+        return shard_group.load_group(path)
+
+    def start(self, argv, cwd, log):
+        self.started.append((argv, Path(cwd), Path(log)))
+        self.alive.add(900 + len(self.started))
+        return 900 + len(self.started)
+
+    def kill(self, pid, expect=None):
+        self.killed.append((pid, expect.images))
+        self.alive.discard(pid)
+
+    def test_setting_it_up_lets_the_page_into_the_worlds(self):
+        self.assertTrue(self.load()['discord_play_agent'])
+        self.group['discord_play_agent'] = False
+        self.assertFalse(self.load()['discord_play_agent'], 'the group file still decides')
+        for bad in ('yes', {}, {'config': ''}, {'config': 'a.json', 'node': ''}):
+            self.group['discord_activity'] = bad
+            with self.assertRaisesRegex(ValueError, 'discord_activity'):
+                self.load()
+        del self.group['discord_activity'], self.group['discord_play_agent']
+        group = self.load()
+        self.assertFalse(group['discord_play_agent'])
+        self.assertEqual({'configured': False}, shard_group.discord_app_status(group))
+        with self.assertRaisesRegex(shard_group.Refused, 'not configured'):
+            shard_group.discord_app_start(group)
+
+    def test_supervise_keeps_it_running_until_stopped(self):
+        group = self.load()
+        self.assertTrue(shard_group.supervise(group, self.start)['discord_app'])
+        folder = self.base / 'regions' / 'discord-app'
+        self.assertEqual((['node', str(self.source / 'server.mjs'), '--config', str(self.config)], folder, folder / 'service.log'), self.started[0])
+        self.assertNotIn('discord_app', shard_group.supervise(group, self.start))
+        self.assertTrue(shard_group.discord_app_status(group)['running'])
+        self.alive.clear()  # it exited: started again
+        self.assertTrue(shard_group.supervise(group, self.start)['discord_app'])
+        self.assertEqual({'stopped': True}, shard_group.discord_app_stop(group, kill=self.kill))
+        self.assertEqual([(902, ('node.exe', 'node'))], self.killed, 'only a Node process is ended')
+        self.assertNotIn('discord_app', shard_group.supervise(group, self.start), 'stopped on request stays stopped')
+        self.assertEqual({'started': True}, shard_group.discord_app_start(group, self.start))
+
+    def test_an_update_to_its_files_starts_it_again(self):
+        group = self.load()
+        shard_group.ensure_discord_app(group, self.start)
+        (self.source / 'public' / 'app.js').write_text('// newer page\n')
+        refused = mock.Mock(side_effect=shard_group.Unverified('cannot tell'))
+        with self.assertRaisesRegex(OSError, 'not ended'):
+            shard_group.ensure_discord_app(group, self.start, kill=refused)
+        self.assertEqual(1, len(self.started), 'never two at once')
+        self.assertTrue(shard_group.ensure_discord_app(group, self.start, kill=self.kill))
+        self.assertEqual([901], [pid for pid, _ in self.killed])
+        self.assertFalse(shard_group.ensure_discord_app(group, self.start, kill=self.kill))
+
+    def test_a_missing_file_keeps_the_running_page_and_the_other_helpers(self):
+        group = self.load()
+        shard_group.ensure_discord_app(group, self.start)
+        self.config.unlink()
+        self.assertIn('is missing', shard_group.supervise(group, self.start)['discord_app_error'])
+        self.assertEqual({901}, self.alive & {901})
 
 
 class ChatTranslatorTests(unittest.TestCase):

@@ -965,20 +965,20 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 /// Returns the draught piece and direction found on turf T, or null.
 /proc/ship_draught_piece_on(turf/T, obj/structure/hull_tiller/helm, storey = 0)
 	// A mast with a crow's nest fitted by hand draws as one.
-	for (var/obj/structure/vehicleparts/movement/sail/S in T)
+	for (var/obj/structure/vehicleparts/movement/sail/S in T) // any storey: the storey is checked in the loop
 		if (S.crows_nest && ship_draught_piece_storey(S) == storey)
 			return list("N", S.dir)
 	for (var/key in ship_draught_pieces())
 		var/list/P = ship_draught_pieces()[key]
 		var/path = P["path"]
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: the storey is checked in the loop
 			if (M.type != path || ship_draught_piece_storey(M) != storey)
 				continue
 			if (istype(M, /obj/structure/hull_tiller) && M != helm)
 				continue
 			return list(key, M.dir)
 	// Close kin of a piece draw as that piece.
-	for (var/atom/movable/M in T)
+	for (var/atom/movable/M in T) // any storey: a hull or vehicle carries its whole tile
 		if (istype(M, /obj/structure/hull_tiller) && M != helm)
 			continue
 		if (istype(M, /obj/structure/loft) || ship_draught_piece_storey(M) != storey)
@@ -1225,6 +1225,9 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 	for (var/label in options)
 		if (label != "Cancel")
 			rows += list(picker_option(label, "", rows.len ? null : src))
+	var/place_label = build_place_label(H) // faction_plans.dm
+	if (place_label)
+		rows += list(picker_option(place_label, ""))
 	// A full report can scroll every choice out of the initial view.
 	var/report_start = findtext(summary, "<br>")
 	if (report_start)
@@ -1235,6 +1238,9 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 	if (!choice || QDELETED(H) || QDELETED(src) || H.incapacitated() || !in_reach(H))
 		return null
 	if (H.client != connection || (connection && connection.mob != H) || draught_code != expected_code || persistence_admission_changed(admission))
+		return null
+	if (place_label && choice == place_label)
+		mark_build_place(H)
 		return null
 	if (choice == "Read plan summary")
 		to_chat(H, summary)
@@ -1316,6 +1322,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 	else
 		options.Insert(2, "Draw a house on the sheet")
 		options.Insert(3, "Trace the building around me")
+		options.Insert(3, "Plan a room on the sheet")
 		options.Insert(3, "Draw a contraption on the sheet")
 		options.Insert(3, "Draw a submarine on the sheet")
 		options.Insert(4, "Draw a vehicle on the sheet")
@@ -1339,6 +1346,8 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 		open_waterworks_designer(H)
 	else if (choice == "Draw a house on the sheet" && !draught_code)
 		open_house_designer(H)
+	else if (choice == "Plan a room on the sheet" && !draught_code)
+		open_house_designer(H, 1, TRUE)
 	else if (choice == "Trace the building around me" && !draught_code)
 		house_trace_menu(H)
 	else if (choice == "Draw a contraption on the sheet" && !draught_code)

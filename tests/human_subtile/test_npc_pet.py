@@ -78,7 +78,7 @@ class PetContracts(unittest.TestCase):
         self.assertIn('npc_subtile_start_pet_walk(movement_target, "towards", 0, npc_subtile_native_interval(3))', source)
         self.assertIn('walk_to(src, movement_target, 0, 3)', source)
         self.assertIn('npc_subtile_start_pet_walk(flee_target, "away", 7, npc_subtile_native_interval(2))', source)
-        self.assertIn('walk_away_od(src, flee_target, 7, 2)', source)
+        self.assertIn('walk_away(src, flee_target, 7, 2)', source)
         cat = CAT.read_text(encoding='utf-8')
         self.assertIn('npc_subtile_start_pet_walk(movement_target, "towards", near_dist, npc_subtile_native_interval(4))', cat)
         self.assertIn('walk_to(src, movement_target, near_dist, 4)', cat)

@@ -137,7 +137,7 @@
 	var/obj/item/weapon/barrier/B = user.get_inactive_hand()
 	if (istype(B) && B != tool && !istype(B, /obj/item/weapon/barrier/sandbag))
 		return B
-	for (var/obj/item/weapon/barrier/P in T)
+	for (var/obj/item/weapon/barrier/P in storey_contents(T, user))
 		if (!istype(P, /obj/item/weapon/barrier/sandbag))
 			return P
 	return null
@@ -152,9 +152,9 @@
 	var/turf/above = above_z ? locate(T.x, T.y, above_z) : null
 	if (above && (locate(/obj/structure/multiz) in above)) // any storey: a tunnel entrance holds the whole tile
 		return "The shaft above is still open. Fill the hole from above first."
-	for (var/mob/living/M in T)
+	for (var/mob/living/M in T) // any storey: the earth packs the whole tile
 		return "[M] is in the way."
-	for (var/obj/O in T)
+	for (var/obj/O in T) // any storey: the earth packs the whole tile
 		if (istype(O, /obj/item/weapon/barrier) || istype(O, /obj/effect))
 			continue
 		return "Clear \the [O] out of the way first."

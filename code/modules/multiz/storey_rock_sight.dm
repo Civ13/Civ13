@@ -222,14 +222,14 @@
 	rock_weather_hide()
 	var/turf/here = loc
 	var/storey = loft_floor.storey
-	var/list/size = getviewsize(client.view)
-	var/key = "[here.x],[here.y],[here.z],[storey],[size[1]]x[size[2]]"
+	var/list/half = loft_sight_half(client.view, client.pixel_x, client.pixel_y)
+	var/key = "[here.x],[here.y],[here.z],[storey],[half[1]]x[half[2]]"
 	if (key == rock_dark_key && world.time < rock_dark_keyed_at + ROCK_SIGHT_REFRESH)
 		return
 	rock_dark_key = key
 	rock_dark_keyed_at = world.time
-	var/half_x = round(size[1] / 2) + 1
-	var/half_y = round(size[2] / 2) + 1
+	var/half_x = half[1]
+	var/half_y = half[2]
 	var/list/lights = rock_sight_lights(here, storey, max(half_x, half_y) + ROCK_LIGHT_REACH)
 	// Same place, rock and lights as last time: the pictures still stand.
 	// The rock dug near (storey_rock_index.dm), not all over the world: the view and
@@ -300,7 +300,6 @@
 /// Hides the weather from this human's client: their own plane master for it, and a root tree scene's copy of it.
 /mob/living/human/proc/rock_weather_hide()
 	#if LIGHTING_COMPOSITION_V2
-	#ifndef OPENDREAM
 	if (!client || !hud_used)
 		return
 	var/obj/screen/plane_master/W = hud_used.plane_masters["[LIGHTING_PLANE]"]
@@ -313,7 +312,6 @@
 			if (R.plane == ROOT_WEATHER_PLANE && R.alpha)
 				R.alpha = 0
 				LAZYDISTINCTADD(rock_weather_hidden, R)
-	#endif
 	#endif
 
 /// Shows the weather to this human again.

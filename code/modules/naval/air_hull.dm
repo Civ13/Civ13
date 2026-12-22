@@ -120,7 +120,7 @@ var/global/list/air_hull_crafts = list()
 /proc/air_deck_open(turf/T)
 	if (!istype(T, /turf/sky/building) || !building_open_turf(T))
 		return FALSE
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in T) // any storey: the whole tile of sky must be clear
 		if (A.loc != T)
 			continue
 		if (istype(A, /obj/covers) || istype(A, /obj/structure/multiz) || (A.density && !istype(A, /atom/movable/lighting_overlay)))
@@ -146,7 +146,7 @@ var/global/list/air_hull_crafts = list()
 /proc/air_hull_tree(turf/T)
 	if (!T)
 		return null
-	for (var/obj/structure/wild/W in T)
+	for (var/obj/structure/wild/W in storey_contents_at(T, 0))
 		if (bump_choppable_tree(W))
 			return W
 	return null
@@ -160,7 +160,7 @@ var/global/list/air_hull_crafts = list()
 		if (N.z != T.z || N.density || air_hull_tree(N))
 			continue
 		var/blocked = FALSE
-		for (var/atom/movable/A in N)
+		for (var/atom/movable/A in storey_contents_at(N, 0))
 			if (A.density && !ismob(A))
 				blocked = TRUE
 				break
@@ -474,7 +474,7 @@ var/global/list/air_hull_crafts = list()
 		for (var/obj/covers/C in D)
 			if (C.loc == D)
 				return "a floor in the way at [D.x],[D.y]"
-		for (var/obj/structure/multiz/L in D)
+		for (var/obj/structure/multiz/L in storey_contents_at(D, 0))
 			if (L.loc == D)
 				return "a ladder in the way at [D.x],[D.y]"
 		// Only what is on her own storey, as for a sea hull (built_body.dm's
@@ -494,7 +494,7 @@ var/global/list/air_hull_crafts = list()
 	var/list/cargo = list()
 	for (var/turf/S in old)
 		var/list/riders = list()
-		for (var/atom/movable/M in S)
+		for (var/atom/movable/M in S) // any storey: a hull or vehicle carries its whole tile
 			if (M.loc != S || QDELETED(M) || !M.craft_cargo())
 				continue
 			// Floors first, so nobody reaches open air before the deck does.
@@ -519,7 +519,7 @@ var/global/list/air_hull_crafts = list()
 /datum/craft_body/built/air/proc/lift()
 	. = 0
 	for (var/turf/T in cells())
-		for (var/obj/structure/airship_gas_cell/G in T)
+		for (var/obj/structure/airship_gas_cell/G in T) // any storey: cargo_rides() leaves out what is not aboard
 			if (cargo_rides(G))
 				. += G.lift()
 
@@ -531,10 +531,10 @@ var/global/list/air_hull_crafts = list()
 			if (cargo_rides(K))
 				. += K.air_weight
 				break
-		for (var/mob/living/L in T)
+		for (var/mob/living/L in T) // any storey: cargo_rides() leaves out what is not aboard
 			if (L.loc == T && cargo_rides(L))
 				.++
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: cargo_rides() leaves out what is not aboard
 			if (O.loc == T && cargo_rides(O))
 				. += O.air_load()
 	. += wet_load()
@@ -548,7 +548,7 @@ var/global/list/air_hull_crafts = list()
 		return 0
 	var/cells = 0
 	for (var/turf/T in C)
-		for (var/obj/structure/airship_gas_cell/G in T)
+		for (var/obj/structure/airship_gas_cell/G in T) // any storey: cargo_rides() leaves out what is not aboard
 			if (G.loc == T && cargo_rides(G))
 				cells++
 	if (!cells || !weather_precip_at(C[1]))
@@ -726,7 +726,7 @@ var/global/list/air_hull_crafts = list()
 	for (var/turf/T in deck)
 		var/dx = (T.x - min_x) * world.icon_size
 		var/dy = (T.y - min_y) * world.icon_size
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: cargo_rides() leaves out what is not aboard
 			if (M.loc != T || QDELETED(M) || !M.icon || M.invisibility || !B.cargo_rides(M))
 				continue
 			if (!istype(M, /obj/covers/airship_deck) && !istype(M, /obj/structure/airship_gas_cell))
@@ -752,7 +752,7 @@ var/global/list/air_hull_crafts = list()
 // Open air nothing stands in the way of: no floor, roof or ladder.
 /// Returns TRUE when T is open sky with no cover, roof or stairs.
 /proc/air_hull_open_air(turf/T)
-	return istype(T, /turf/sky/building) && !(locate(/obj/covers) in T) && !(locate(/obj/roof) in T) && !(locate(/obj/structure/multiz) in T)
+	return istype(T, /turf/sky/building) && !(locate(/obj/covers) in T) && !(locate(/obj/roof) in T) && !(locate(/obj/structure/multiz) in T) // any storey: the whole tile of sky must be clear
 
 // The first solid turf straight under T, through any levels of open air.
 /// Returns the first solid turf below T within the drop limit, or null.
@@ -831,7 +831,7 @@ var/global/list/air_hull_crafts = list()
 /datum/craft/air/proc/struck_by(obj/item/projectile/P, turf/D, turf/T)
 	var/datum/craft_body/built/air/B = body
 	var/list/people = list()
-	for (var/mob/living/L in D)
+	for (var/mob/living/L in D) // any storey: a hull or vehicle carries its whole tile
 		if (L.loc == D && B.cargo_rides(L))
 			people += L
 	if (people.len && prob(air_deck_crew_hit_chance(D, AIR_HULL_CREW_HIT_CHANCE)))
@@ -841,7 +841,7 @@ var/global/list/air_hull_crafts = list()
 		P.attack_mob(L, 1)
 		return L
 	var/obj/structure/airship_gas_cell/G = null
-	for (var/obj/structure/airship_gas_cell/cell in D)
+	for (var/obj/structure/airship_gas_cell/cell in D) // any storey: a hull or vehicle carries its whole tile
 		if (B.cargo_rides(cell))
 			G = cell
 			break
@@ -852,7 +852,7 @@ var/global/list/air_hull_crafts = list()
 			G.hole(P)
 		check_lift()
 		return T
-	if (air_airscrew_shot(D, P))
+	if (air_airscrew_shot(D, P, B))
 		return T
 	if (projectile_ignites_gas(P) && prob(25))
 		air_deck_catch_fire(D)
@@ -987,12 +987,13 @@ var/global/list/air_hull_crafts = list()
 /// Applies damage from trees hit at deck tile D: tears the gas cell, hurts people aboard and damages tree W.
 /datum/craft/air/proc/tear_on_tree(turf/D, obj/structure/wild/W, flatten)
 	air_deck_torn(D)
-	var/obj/structure/airship_gas_cell/G = locate() in D
-	if (G && !G.burnt)
-		G.holes++
-		G.update_icon()
-	for (var/mob/living/L in D)
-		if (L.loc == D)
+	for (var/obj/structure/airship_gas_cell/G in D) // any storey: cargo_rides() leaves out what is not aboard
+		if (body.cargo_rides(G) && !G.burnt)
+			G.holes++
+			G.update_icon()
+			break
+	for (var/mob/living/L in D) // any storey: cargo_rides() leaves out what is not aboard
+		if (L.loc == D && body.cargo_rides(L))
 			to_chat(L, SPAN_DANGER("Branches whip up through the deck!"))
 			L.adjustBruteLoss(rand(3, 8))
 	if (QDELETED(W))

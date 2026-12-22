@@ -314,7 +314,7 @@ var/global/kept_hive_cycle_count = 0
 	for (var/turf/T in range(2, home))
 		if (T == home || T.density || !ecology_outdoor_climate(T))
 			continue
-		if (locate(/obj/structure/bee_swarm_cluster) in T)
+		if (storey_locate_at(/obj/structure/bee_swarm_cluster, T, 0))
 			continue
 		sites += T
 	if (!sites.len)

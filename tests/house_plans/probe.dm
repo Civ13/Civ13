@@ -639,6 +639,84 @@ var/global/house_probe_checks = 0
 		house_assert(QDELETED(lost_peg), "a peg over open air goes")
 		house_assert(!build_marker_place(sky, list("nonsense=thing"), "probe", "x", null), "a peg asks only for work it knows")
 
+		// ---- Furniture ----
+		house_probe_clear()
+		var/list/furniture = house_plan_furniture()
+		var/turf/spot = house_probe_turf(1, 5, 5)
+		for (var/key in furniture)
+			var/list/F = furniture[key]
+			var/thing_type = F["type"]
+			var/obj/thing = new thing_type(spot)
+			house_assert(build_marker_built("furniture_[key]", spot) && !build_marker_built("furniture_[key]", spot, 1), "a built [F["name"]] answers its peg, on its own storey only")
+			house_assert(house_trace_furniture(spot) == key, "a [F["name"]] is traced as one, not [house_trace_furniture(spot)]")
+			house_assert(!thing.density == !F["solid"], "a [F["name"]] [F["solid"] ? "stands in the way" : "can be walked past"] as built")
+			house_assert(("blocks" in house_plan_marks(F)) == !!F["solid"], "a [F["name"]] carries the marker for what blocks the way")
+			qdel(thing)
+			for (var/obj/left_over in spot)
+				qdel(left_over)
+		var/list/marks = design_marks_data()
+		house_assert(length(marks) && marks[1][1] == "blocks" && marks[1][2] == "blocks the way", "the markers are listed for the windows")
+		var/window_page = house_designer_html(null, house_plan_examples()[1])
+		house_assert(!findtext(window_page, "@@") && findtext(window_page, "function drawMark"), "the window page has its data and marker script")
+		var/datum/house_plan/furnished = house_plan_examples()[1]
+		house_assert(furnished.set_furniture(1, 9, 9, "d") && furnished.set_furniture(1, 11, 9, "t"), "a bare tile takes furniture")
+		house_assert(!furnished.set_furniture(1, 8, 8, "t") && !furnished.furniture_key(1, 8, 8), "a wall's tile takes none")
+		house_assert(furnished.roof_key(1, 9, 9) == "t" && furnished.furniture_key(1, 9, 9) == "d", "furniture leaves the roofing over it")
+		var/furnished_code = furnished.to_code()
+		var/datum/house_plan/refurnished = house_plan_from_code(furnished_code)
+		house_assert(refurnished && refurnished.to_code() == furnished_code && refurnished.furniture_key(1, 11, 9) == "t", "furniture survives the design code: [furnished_code]")
+		house_assert(jointext(refurnished.tile_wants(1, 9, 9), ";") == "roof=thatch roof;furniture_d=bed", "a furnished tile's peg asks for the furniture last")
+		var/list/furnished_parts = refurnished.parts()
+		house_assert(furnished_parts["bed"] == 1 && furnished_parts["table"] == 1 && refurnished.materials()["wood"] == furnished.materials()["wood"], "furniture is counted")
+		house_assert(!length(refurnished.problems()) && !length(house_probe_texts(refurnished, DESIGN_WARNING)), "a furnished cabin draws no warning: [house_probe_texts(refurnished, DESIGN_WARNING)]")
+		refurnished.set_furniture(1, 10, 10, "c")
+		house_assert(findtext(house_probe_texts(refurnished, DESIGN_WARNING), "Furniture shuts off"), "a crate inside the door shuts the room off")
+		refurnished.set_piece(1, 10, 10, "R")
+		house_assert(refurnished.piece_key(1, 10, 10) == "R" && !refurnished.furniture_key(1, 10, 10), "a piece takes the place of furniture")
+		refurnished.set_cell(0, 9, 9, null, null, null, "l")
+		house_assert(refurnished.floor_key(0, 9, 9) == "d", "furniture in the cellar stands on a dug-out tile")
+		refurnished.set_furniture(2, 3, 3, "t")
+		house_assert(findtext(jointext(refurnished.problems(), " "), "nothing under"), "furniture upstairs needs a floor under it")
+		for (var/bad in list("-T-t", "--t-", "--tz", "----"))
+			house_assert(!house_plan_from_code("C13HOUSE/1/x/1,1,1,1,[bad]/"), "[bad] is no tile")
+		qdel(refurnished)
+		qdel(furnished)
+
+		// ---- Ready rooms ----
+		var/list/choices = room_plan_choices()
+		var/rooms_read = 0
+		for (var/list/room_kind in choices["kinds"])
+			for (var/list/size in choices["sizes"])
+				var/list/seen = list()
+				for (var/layout = 0, layout < room_plan_layouts(room_kind[1], size[1]), layout++)
+					var/side = list("S", "N", "E", "W")[layout % 4 + 1]
+					var/datum/house_plan/room = room_plan(room_kind[1], size[1], layout, side, layout % 3 == 0, layout % 3 == 1)
+					var/what = "[size[1]] [room_kind[1]] [layout] [side]"
+					house_assert(room && room.top_storey() == room_kind[3], "ready room [what] is drawn")
+					var/list/room_faults = room.problems()
+					house_assert(!length(room_faults) && !length(house_probe_texts(room, DESIGN_WARNING)), "ready room [what] draws no error or warning: [jointext(room_faults, " ")] [house_probe_texts(room, DESIGN_WARNING)]")
+					var/room_code = room.to_code()
+					house_assert(length(room_code) <= DESIGN_CODE_HOUSE_MAX && !(room_code in seen), "ready room [what] fits a design code and is no repeat")
+					seen += room_code
+					// The door is in the wall it was asked for.
+					var/list/box = room.extent()
+					var/doors = 0
+					for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
+						for (var/x = 1, x <= HOUSE_PLAN_SIDE, x++)
+							if (room.piece_key(1, x, y) != "D")
+								continue
+							doors++
+							house_assert((side == "S" && y == box[4]) || (side == "N" && y == box[2]) || (side == "E" && x == box[3]) || (side == "W" && x == box[1]), "ready room [what] has its door in the [side] wall, not at [x],[y]")
+					house_assert(doors == 1, "ready room [what] has one door")
+					rooms_read++
+					qdel(room)
+		house_assert(rooms_read == 352, "every ready room was read, not [rooms_read]")
+		var/datum/house_plan/stone_room = room_plan("kitchen", "small", 0, "S", TRUE, TRUE)
+		var/stone_code = stone_room.to_code()
+		house_assert(findtextEx(stone_code, "sSw") && !findtextEx(stone_code, "T") && !findtextEx(stone_code, "w-wh") && findtextEx(stone_code, "s-wh") && !findtextEx(stone_code, "s-wv"), "stone walls and a campfire: [stone_code]")
+		qdel(stone_room)
+		house_assert(!room_plan("throne", "small") && !room_plan("kitchen", "huge") && !room_plan("kitchen", "small", -1) && !room_plan("kitchen", "small", 0.5) && !room_plan("kitchen", "small", 0, "up") && !room_plan(null, null), "no room for a choice that is not offered")
+
 		house_probe_clear()
 		waterworks_probe()
 

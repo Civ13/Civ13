@@ -148,7 +148,7 @@
 /mob/living/human/proc/storey_stairs_walked_onto(turf/dest, direct, step_time)
 	if (!loft_floor || !client)
 		return
-	for (var/obj/structure/loft_stairs/S in dest)
+	for (var/obj/structure/loft_stairs/S in dest) // any storey: the storey is checked in the loop
 		if (!istype(S, /obj/structure/loft_stairs/built) && !istype(S, /obj/structure/loft_stairs/cellar))
 			continue
 		if (S.from_storey == loft_floor.storey && (direct & S.dir))
@@ -172,7 +172,7 @@
 
 /// Returns TRUE when something solid on T keeps mover from stepping there.
 /proc/storey_hill_step_blocked(turf/T, atom/movable/mover)
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in storey_contents_at(T, 0))
 		if (A != mover && A.density)
 			return TRUE
 	return FALSE

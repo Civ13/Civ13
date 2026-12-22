@@ -433,7 +433,7 @@ var/global/list/fishing_grounds_published = null
 	var/turf/T = get_turf(src)
 	if (!istype(T, /turf/floor/beach/water))
 		return FALSE
-	return (locate(/obj/structure/vehicleparts/frame) in T) || (locate(/obj/structure/vehicleparts/axis) in T)
+	return (locate(/obj/structure/vehicleparts/frame) in T) || (locate(/obj/structure/vehicleparts/axis) in T) // any storey: a vehicle frame holds the whole tile
 
 // Somewhere to stand over deep water: a deck, a bridge or a pier.
 /mob/living/human/proc/fishing_footing()
@@ -476,7 +476,7 @@ var/global/list/fishing_grounds_published = null
 	..()
 
 /proc/fish_cast_water_open(turf/T)
-	return !T.iscovered() && !(locate(/obj/structure/vehicleparts/frame) in T) && !(locate(/obj/structure/vehicleparts/axis) in T)
+	return !T.iscovered() && !(locate(/obj/structure/vehicleparts/frame) in T) && !(locate(/obj/structure/vehicleparts/axis) in T) // any storey: a deck or frame over the water covers the whole tile
 
 /turf/floor/beach/water/proc/fish_cast(obj/item/W, mob/living/human/H)
 	var/list/profile = fishing_tool_profile(W)

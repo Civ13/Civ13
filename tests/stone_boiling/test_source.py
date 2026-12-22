@@ -147,7 +147,7 @@ class StoneBoilingSource(unittest.TestCase):
     def test_station_searches_share_eligibility_with_fireplace_first(self):
         helper = self.source.split("/proc/stone_boil_candidate_stone(", 1)[1].split("\n/obj/", 1)[0]
         self.assertIn("var/turf/T = get_turf(candidate)", helper)
-        self.assertIn("var/obj/item/stack/material/stone/stone = locate(/obj/item/stack/material/stone) in T", helper)
+        self.assertIn("var/obj/item/stack/material/stone/stone = storey_locate(/obj/item/stack/material/stone, T, H)", helper)
         self.assertRegex(
             helper,
             r"if \(candidate\.loc == T && H\.Adjacent\(candidate\) && candidate\.stone_heat_ready\(\) "

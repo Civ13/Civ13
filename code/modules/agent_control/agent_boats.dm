@@ -113,7 +113,7 @@
 		kind = T.iscovered() ? AGENT_ROUTE_DRY : AGENT_ROUTE_DEEP
 	else if (is_open_water(T))
 		kind = AGENT_ROUTE_SHALLOW
-	for (var/atom/movable/AM in T)
+	for (var/atom/movable/AM in storey_contents_at(T, 0))
 		if (!AM.density || ismob(AM) || istype(AM, /obj/structure/vehicle))
 			continue
 		if (istype(AM, /obj/structure/simple_door))
@@ -129,8 +129,8 @@
 // Cheapest route from start to within reach of goal (same z level): dry and
 // shallow tiles always, deep water too when water is TRUE. Returns the turfs
 // in order, or null.
-/// Searches for a route from start to goal, optionally allowing water, within a node limit. Returns the path or null.
-/proc/agent_route_search(turf/start, turf/goal, reach = 0, water = FALSE, max_nodes = AGENT_ROUTE_NODES)
+/// Searches for a route from start to goal, optionally allowing water, within a node limit and never over the turfs in avoid. Returns the path or null.
+/proc/agent_route_search(turf/start, turf/goal, reach = 0, water = FALSE, max_nodes = AGENT_ROUTE_NODES, list/avoid = null)
 	if (!start || !goal || start.z != goal.z)
 		return null
 	var/x1 = max(1, min(start.x, goal.x) - AGENT_ROUTE_MARGIN)
@@ -164,7 +164,7 @@
 					continue
 				var/kind = kinds[N]
 				if (isnull(kind))
-					kind = agent_route_kind(N)
+					kind = avoid && (N in avoid) ? AGENT_ROUTE_BLOCKED : agent_route_kind(N)
 					kinds[N] = kind
 				if (kind == AGENT_ROUTE_BLOCKED || (kind == AGENT_ROUTE_DEEP && !water))
 					continue

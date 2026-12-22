@@ -50,6 +50,7 @@ The four outposts are Saltmarsh (the home port, south-west), Coldwell, Northreac
 - **Breaches:** a ram, a leech or striking the bottom tears a breach in the room it hits, and the sea comes in. Use a **shoring kit** on it to cut it to a trickle, then **weld** it shut. A diver outside can weld it too.
 - **Water and power:** water a quarter of the way up a room trips the breakers of the boards standing in it. Pump the room out, then reset the breaker. Water three quarters of the way up the reactor's room stops the reactor; pump it out and service it with a wrench.
 - **Air:** dived, the crew breathes air from her air bank. The bank refills while the diving station has power, and it always keeps back the air it takes to blow her tanks, so she can surface.
+- **Currents:** the current and the swell slow or speed the boat only on the surface. Dived, she keeps an even pace.
 - **Lock-outs:** while she is dived, a watertight door in her side lets the sea into the room behind it. Suit up in the lock-out room, close its inner doors, then open the outer one. A diving air tank goes on your back, so take your satchel off first.
 
 The season lasts 90 minutes. If the jobs are not done by then, the round ends.

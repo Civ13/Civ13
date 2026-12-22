@@ -41,7 +41,8 @@ note dizziness decrements automatically in the mob's Life() proc.
 		sleep(1)
 	//endwhile - reset the pixel offsets to zero
 	is_dizzy = FALSE
-	if (client)
+	// Someone looking far off keeps their view: the sway left it alone.
+	if (client && !dizzycheck)
 		client.pixel_x = 0
 		client.pixel_y = 0
 
@@ -166,7 +167,11 @@ note dizziness decrements automatically in the mob's Life() proc.
 		if (SOUTHWEST)
 			pixel_x_diff = -8
 			pixel_y_diff = -8
-	animate(src, pixel_x = pixel_x + pixel_x_diff, pixel_y = pixel_y + pixel_y_diff, time = 2)
+	// Parallel: a plain animate replaces every running animation of the atom,
+	// and cut a walker's own step slide (pixel_w/pixel_z, human_tile_step_slide):
+	// a fighter with no player who struck mid-step, or just after a dodge, was
+	// drawn a whole tile ahead at once (all modes video).
+	animate(src, pixel_x = pixel_x + pixel_x_diff, pixel_y = pixel_y + pixel_y_diff, time = 2, flags = ANIMATION_PARALLEL)
 	animate(pixel_x = rest_pixel_x(), pixel_y = rest_pixel_y(), time = 2)
 
 /// Where attack animations return to; a tree climber rests at the treetop.

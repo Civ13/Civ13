@@ -268,7 +268,7 @@ var/global/list/deep_crew_sub_markers
 		K.link_end_neighbors(null, FALSE)
 	// Fittings standing on the run join it, as they do on map-placed cable.
 	for (var/obj/structure/cable/K in cables)
-		for (var/obj/O in K.loc)
+		for (var/obj/O in storey_contents(K.loc, K))
 			if (O != K && !istype(O, /obj/structure/cable) && !istype(O, /obj/item))
 				O.map_cable_attach(K)
 

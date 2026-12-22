@@ -234,7 +234,7 @@ var/global/list/slipway_designs = null
 			return "The berth must be open ground, trench or water: [T.name] at [T.x],[T.y] is in the way."
 		if (vessel_at(T))
 			return "A ship lies on the berth."
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: a ship needs open sky over her berth
 			if (M.loc != T || !M.simulated || isliving(M))
 				continue
 			if (istype(M, /obj/structure/slipway_frame))
@@ -441,7 +441,7 @@ var/global/list/slipway_designs = null
 		to_chat(H, SPAN_NOTICE("The berth is marked out for a [S.name]. [status_text()] Bring the materials to the post or to any part of the hull."))
 	else if (action == "launch")
 		var/name_was = D.name
-		var/result = launch()
+		var/result = launch_by(H)
 		if (!istext(result))
 			log_game("[key_name(H)] launched a [name_was] from [src] at [x],[y],[z].")
 			to_chat(H, SPAN_NOTICE("You knock away the chocks."))
@@ -519,8 +519,8 @@ var/global/list/slipway_designs = null
 			if (T.density || (istype(T, /turf/floor/trench) && !istype(T, /turf/floor/trench/flooded)))
 				qdel(V)
 				return "[capitalize(T.name)] at [T.x],[T.y] is in the way down the ways."
-			for (var/atom/movable/M in T)
-				if (M.loc == T && M.simulated && M.density)
+			for (var/atom/movable/M in T) // any storey: a building over the water is in the way, but not works under it
+				if (M.loc == T && M.simulated && M.density && !storey_in_open_water(M))
 					qdel(V)
 					return "\The [M] at [T.x],[T.y] is in the way down the ways."
 	place += V
@@ -528,6 +528,14 @@ var/global/list/slipway_designs = null
 	return null
 
 // Launches the finished ship. Returns the vessel, or the reason she stayed.
+/// H launches the finished ship, which is recorded for the faction whose plan she was. Returns as launch() does.
+/obj/structure/slipway/proc/launch_by(mob/living/human/H)
+	var/code = draught_code
+	var/faction = faction_plan_builder(src, code) // faction_plans.dm
+	. = launch()
+	if (faction && istype(., /obj/structure/hull_tiller))
+		map.record_faction_ship(faction, ., code, H) // faction_vehicles.dm
+
 /// Launches the finished ship. Returns an error string when it cannot.
 /obj/structure/slipway/proc/launch()
 	if (draught_code)
@@ -542,7 +550,7 @@ var/global/list/slipway_designs = null
 	// Everyone and everything loose on the hull goes with her.
 	var/list/riders = list()
 	for (var/turf/T in berth)
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: a hull carries everything on her, whatever deck it is on
 			if (M.loc != T || QDELETED(M) || !M.simulated)
 				continue
 			if (istype(M, /obj/structure/slipway_frame))
@@ -917,7 +925,7 @@ var/global/list/slipway_designs = null
 	. = ..()
 	if (.)
 		for (var/turf/T in cells())
-			for (var/obj/structure/multiz/M in T)
+			for (var/obj/structure/multiz/M in T) // any storey: a hull carries everything on her, whatever deck it is on
 				M.crushable = FALSE
 				M.find_target()
 

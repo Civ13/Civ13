@@ -67,7 +67,7 @@ var/global/list/sky_air_hulls
 			return "a roof or something overhead at [D.x],[D.y]: walk her out into the open first"
 		// Everything else on her deck is hers and rises with her; another
 		// airship or plane up there is in the way.
-		for (var/atom/movable/M in D)
+		for (var/atom/movable/M in D) // any storey: only what another aircraft holds up there counts
 			if (M.loc == D && M.aloft_in && (M.density || istype(M, /obj/covers) || istype(M, /obj/structure/vehicleparts/frame)) && aloft_aboard(M))
 				return "\the [M] overhead at [D.x],[D.y]: walk her out into the open first"
 	return null
@@ -80,7 +80,7 @@ var/global/list/sky_air_hulls
 	B.sky = TRUE
 	LAZYDISTINCTADD(sky_air_hulls, src)
 	for (var/turf/T in B.cells())
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: everything on her deck rises with her
 			if (M.loc == T && !QDELETED(M) && M.craft_cargo())
 				aloft_mark(M, src)
 
@@ -164,7 +164,7 @@ var/global/list/sky_air_hulls
 		return "\the [D]"
 	if (balloon_cable_height(D))
 		return "a balloon's cable"
-	for (var/atom/movable/M in D)
+	for (var/atom/movable/M in D) // any storey: the storey is checked in the loop
 		if (M.loc != D || QDELETED(M))
 			continue
 		if (M.aloft_in)
@@ -201,10 +201,10 @@ var/global/list/sky_air_hulls
 		to_chat(src, SPAN_WARNING("It's a long way down. Bring her down to get off."))
 		return FALSE
 	for (var/atom/movable/O in here) // any storey: aloft_in picks who rides
-		if (O != src && O.aloft_in == C && (O.flags & ON_BORDER) && !O.CheckExit(src, dest))
+		if (O != src && O.aloft_in == C && (O.flags & ON_BORDER) && !aloft_overhang(O, here) && !O.CheckExit(src, dest))
 			return FALSE
 	for (var/atom/movable/O in dest) // any storey: aloft_in picks who rides
-		if (O != src && O.density && O.aloft_in == C && !O.CanPass(src, here))
+		if (O != src && O.density && O.aloft_in == C && !aloft_overhang(O, dest) && !O.CanPass(src, here, 1.5))
 			return FALSE
 	forceMove(dest)
 	step_x = 0

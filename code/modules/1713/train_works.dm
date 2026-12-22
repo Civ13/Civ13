@@ -206,7 +206,7 @@
 		for (var/turf/S in train_platform_tiles(T, heading))
 			if (!S || S.density)
 				return "The train needs a clear tile either side of the track all along it; tile [i] is blocked."
-			for (var/atom/movable/AM in S)
+			for (var/atom/movable/AM in storey_contents(S, src))
 				if (AM == src)
 					continue
 				if (istype(AM, /obj/structure/trains) || istype(AM, /obj/structure/train_part) || istype(AM, /obj/structure/train_car_kit) || (AM.density && !isliving(AM)))
@@ -260,6 +260,7 @@
 				to_chat(H, SPAN_WARNING("The works could not build the [D.name]: [result]."))
 			else
 				head = result
+				faction_plan_finished_at(src, code, H) // faction_plans.dm
 				log_game("[key_name(H)] built the train [D.name] ([D.cars.len] cars) at the rail works at [x],[y],[z].")
 				to_chat(H, SPAN_NOTICE("The [D.name] stands on the track, coupled up and heading [dir2text(heading)]. Its engines are cold and empty: fuel and water them before driving."))
 	busy = FALSE

@@ -24,12 +24,17 @@ var/global/list/car_workshop_prototypes = list()
 /proc/car_workshop_build_refusal(mob/user, result_type)
 	if (!ispath(result_type, /obj/structure/car_workshop))
 		return null
+	return car_workshop_prototype(result_type).build_refusal(user, get_turf(user))
+
+/// The unplaced press of result_type that answers questions about it.
+/proc/car_workshop_prototype(result_type)
+	RETURN_TYPE(/obj/structure/car_workshop)
 	var/obj/structure/car_workshop/P = car_workshop_prototypes[result_type]
 	if (QDELETED(P))
 		P = new result_type(null)
 		P.should_save = FALSE
 		car_workshop_prototypes[result_type] = P
-	return P.build_refusal(user, get_turf(user))
+	return P
 
 /obj/structure/car_workshop/persistence_runtime_var(key)
 	return (key in list("busy", "assembly_time", "powerneeded", "powersource", "project_frames")) || ..(key)
@@ -117,6 +122,10 @@ var/global/list/car_workshop_prototypes = list()
 /obj/structure/car_workshop/proc/bay_floor(turf/T)
 	return istype(T, /turf/floor) && !istype(T, /turf/floor/beach/water) && !T.density
 
+/// Returns TRUE when what the workshop builds is launched into deep water beside it.
+/obj/structure/car_workshop/proc/builds_afloat()
+	return FALSE
+
 /// Returns the footprint size of the largest model the workshop can build.
 /obj/structure/car_workshop/proc/largest_model_size()
 	. = 0
@@ -145,7 +154,7 @@ var/global/list/car_workshop_prototypes = list()
 			if (!bay_floor(T))
 				blocked++
 				continue
-			for (var/obj/O in T)
+			for (var/obj/O in storey_contents(T, src))
 				if (O.simulated && O.density && O.anchored)
 					blocked++
 					break

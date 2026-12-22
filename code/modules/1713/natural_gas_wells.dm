@@ -136,13 +136,13 @@
 	for (var/turf/N in range(1, T))
 		if (N.density)
 			continue
-		for (var/mob/living/L in N)
+		for (var/mob/living/L in N) // any storey: fire_reaches() checks the storey
 			if (!fire_reaches(L))
 				continue
 			L.adjustBurnLoss(N == T ? 35 : 20)
 			L.fire_stacks += rand(5, 8)
 			L.IgniteMob()
-		if (!(locate(/obj/effect/fire) in N))
+		if (!(storey_locate_at(/obj/effect/fire, N, 0)))
 			new /obj/effect/fire(N)
 
 /// Called when a bore found no oil within reach: strikes gas if a pocket lies within the bore, or reports a sign. TRUE when the bore struck gas.

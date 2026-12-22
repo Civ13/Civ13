@@ -253,7 +253,7 @@ var/global/list/orbit_docking_ports = list()
 /// Returns the direction facing outward from the airlock hatch, or 0 when it has none.
 /obj/structure/docking_port/proc/outward()
 	var/turf/T = loc
-	if (!isturf(T) || !(locate(/obj/structure/simple_door/habitat_hatch) in T))
+	if (!isturf(T) || !(storey_locate(/obj/structure/simple_door/habitat_hatch, T, src)))
 		return 0
 	for (var/d in cardinal)
 		var/turf/N = get_step(T, d)
@@ -282,7 +282,7 @@ var/global/list/orbit_docking_ports = list()
 /// Returns the capsule docked at the port's berth, or null.
 /obj/structure/docking_port/proc/docked_capsule()
 	var/turf/B = berth_turf()
-	var/obj/structure/landed_lander/capsule/C = B ? (locate() in B) : null
+	var/obj/structure/landed_lander/capsule/C = B ? (storey_locate(/obj/structure/landed_lander/capsule, B, src)) : null
 	return (C && !QDELETED(C)) ? C : null
 
 /// Returns a list of text lines describing the port's berth and bars.
@@ -409,7 +409,7 @@ var/global/list/orbit_docking_ports = list()
 	var/turf/T = centre ? get_step(get_step(centre, dir), dir) : null
 	if (!T)
 		return null
-	var/obj/structure/docking_port/P = locate() in T
+	var/obj/structure/docking_port/P = storey_locate_at(/obj/structure/docking_port, T, 0)
 	if (!P)
 		P = new(T)
 	P.dir = dir
@@ -506,7 +506,7 @@ var/global/list/orbit_docking_ports = list()
 		var/list/targets = ferry_choices(party_train_party_of(user), TRUE)
 		var/turf/T = targets[pick]
 		var/target = T ? orbit_station_party(T) : null
-		var/obj/structure/docking_port/P = T ? (locate(/obj/structure/docking_port) in T) : null
+		var/obj/structure/docking_port/P = T ? (locate(/obj/structure/docking_port) in T) : null // any storey: the port the pick names, whatever deck it is on
 		extra = orbit_point_defence_delay(P)
 		if (extra)
 			to_chat(user, SPAN_DANGER("Their point-defence fire rakes the collar; this will take longer."))

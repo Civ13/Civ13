@@ -47,7 +47,7 @@
 	// Open air with nothing to stand on (a shut trapdoor or a ladder top holds you).
 	if (building_open_turf(T) && edge_open_air(T) && !(locate(/obj/structure/multiz/ladder) in T)) // any storey: a ladder holds the whole tile
 		return TRUE
-	if (locate(/obj/effect/fire) in T)
+	if (storey_locate_at(/obj/effect/fire, T, 0))
 		return TRUE
 	return FALSE
 
@@ -62,10 +62,10 @@
 	if (!B.CanPass(M, B))
 		return FALSE
 	var/d = get_dir(A, B)
-	for (var/obj/O in A)
+	for (var/obj/O in storey_contents(A, M))
 		if (O != M && !O.CheckExit(M, B, d))
 			return FALSE
-	for (var/atom/movable/O in B)
+	for (var/atom/movable/O in storey_contents(B, M))
 		if (O == M || O == M.pulling)
 			continue
 		if (ismob(O))
@@ -101,14 +101,14 @@
 		var/turf/floor/F = T
 		if (istype(F))
 			. += F.move_delay
-	for (var/obj/structure/barbwire/W in T)
+	for (var/obj/structure/barbwire/W in storey_contents_at(T, 0))
 		. += 40 // cuts the legs: only when there is no other way
 		break
-	for (var/obj/structure/simple_door/D in T)
+	for (var/obj/structure/simple_door/D in storey_contents_at(T, 0))
 		if (D.density)
 			. += 6 // opening it takes a moment
 		break
-	for (var/mob/living/L in T)
+	for (var/mob/living/L in storey_contents_at(T, 0))
 		if (L != M && L.stat != DEAD)
 			. += 4 // someone standing there
 			break
@@ -174,8 +174,8 @@
 /// Plans a route for mob M from start to goal. Returns the path, or text saying why none exists.
 // goal_storey: the storey the goal is on (0, the ground, when null). With
 // storeys near the way, storeys_out and stairs_out are filled for each tile
-// of the route (storey_routes.dm).
-/proc/click_route_plan(mob/living/M, turf/start, turf/goal, goal_storey = null, list/storeys_out = null, list/stairs_out = null)
+// of the route (storey_routes.dm). On plain ground the route keeps off avoid.
+/proc/click_route_plan(mob/living/M, turf/start, turf/goal, goal_storey = null, list/storeys_out = null, list/stairs_out = null, turf/avoid = null)
 	if (!M || !start || !goal)
 		return "there is nowhere to go"
 	if (start.z != goal.z)
@@ -197,7 +197,7 @@
 	var/list/targets = list()
 	var/goal_standable = !goal.density && !click_route_hazard_turf(goal)
 	if (goal_standable)
-		for (var/atom/movable/O in goal)
+		for (var/atom/movable/O in storey_contents_at(goal, 0))
 			if (O != M && !ismob(O) && O.density && !istype(O, /obj/structure/simple_door) && !O.CanPass(M, goal, TRUE, FALSE))
 				goal_standable = FALSE
 				break
@@ -239,7 +239,7 @@
 			break
 		for (var/d in alldirs)
 			var/turf/N = get_step(T, d)
-			if (!N || closed[N] || N.x < minx || N.x > maxx || N.y < miny || N.y > maxy)
+			if (!N || N == avoid || closed[N] || N.x < minx || N.x > maxx || N.y < miny || N.y > maxy)
 				continue
 			if (!click_route_can_step(M, T, N))
 				continue

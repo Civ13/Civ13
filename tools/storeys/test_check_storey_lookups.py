@@ -83,15 +83,25 @@ class StoreyLookupsTest(unittest.TestCase):
         self.assertNotIn(3, found)
         self.assertIn(10, found)
 
-    def test_check_ratchets_and_flags_stale(self):
+    def test_check_ratchets_and_notes_stale(self):
         scanner = cs.Scanner(self.dme)
         counts = scanner.keys()
         first = sorted(counts)[0]
         cs.write_baseline(self.baseline, dict(counts, **{'code/gone.dm|/proc/x|for (var/a in T)': 1}))
         status, out = self.run_tool(['check'])
-        self.assertEqual(status, 1)
-        self.assertEqual([p['kind'] for p in out['problems']], ['stale'])
+        # A gone entry can come from two merges that crossed, so it is reported but fails nothing.
+        self.assertEqual((status, out['problems'], out['stale']), (0, [], ['code/gone.dm|/proc/x|for (var/a in T)']))
+        # A scan of the base branch's code lets the leftover pass, but not a lookup it once stood for.
         base = self.root / 'base.json'
+        cs.write_baseline(base, counts)
+        status, out = self.run_tool(['check', '--base-scan', str(base)])
+        self.assertEqual((status, out['problems']), (0, []))
+        cs.write_baseline(base, {k: v for k, v in counts.items() if k != first})
+        status, out = self.run_tool(['check', '--base-scan', str(base)])
+        self.assertEqual([(p['kind'], p['key']) for p in out['problems']], [('storey', first)])
+        # fix --new drops it.
+        self.run_tool(['fix', '--new'])
+        self.assertNotIn('code/gone.dm|/proc/x|for (var/a in T)', cs.load_baseline(self.baseline))
         cs.write_baseline(base, {k: v for k, v in counts.items() if k != first})
         cs.write_baseline(self.baseline, counts)
         status, out = self.run_tool(['check', '--allowed-baseline', str(base)])
@@ -130,6 +140,63 @@ class StoreyLookupsTest(unittest.TestCase):
         self.assertEqual(text[6], '\tif (locate(src) in get_step(src, 1))')
         self.assertIn('code/beds.dm:7: locate(src) looks for one thing', '\n'.join(out['manual']))
 
+    def test_loop_tiles_plain_loops_and_another_things_loc(self):
+        (self.root / 'code/beds.dm').write_text('''/proc/sweep(turf/start, mob/sleeper/S, obj/item/I)
+	for (var/turf/T in range(1, start))
+		for (var/obj/bed/B in T)
+			B.shake()
+		if (locate(/obj/table) in T)
+			return
+	for (var/obj/T in start.loc)
+		for (var/obj/item/C in T)
+			C.shake()
+	var/mob/M
+	for (M in start)
+		M.wake()
+	if (locate(/obj/bed) in S.loc)
+		return
+	if (locate(/obj/bed) in I.loc)
+		return
+''', encoding='utf-8')
+        scanner = cs.Scanner(self.dme)
+        # T is a tile in the first loop and an object in the second. S stands on its loc, an item may not.
+        self.assertEqual(sorted(l.line for l in scanner.lookups), [3, 5, 11, 13])
+        self.run_tool(['fix', '--new'])
+        text = (self.root / 'code/beds.dm').read_text(encoding='utf-8').split('\n')
+        # The global proc has no storey of its own, but S does.
+        self.assertEqual(text[12], '\tif (storey_locate(/obj/bed, S.loc, S))')
+        self.assertEqual(text[4], '\t\tif (locate(/obj/table) in T)')
+
+    def test_next_lets_a_wider_tool_past_the_older_check(self):
+        counts = cs.Scanner(self.dme).keys()
+        first = sorted(counts)[0]
+        base = self.root / 'base.json'
+        cs.write_baseline(base, {k: v for k, v in counts.items() if k != first})
+        with contextlib.redirect_stdout(io.StringIO()):
+            cs.main(['baseline', '--next', '--dme', str(self.dme), '--baseline', str(self.baseline), '--allowed-baseline', str(base)])
+        data = json.loads(self.baseline.read_text(encoding='utf-8'))
+        self.assertNotIn(first, data['lookups'])
+        self.assertEqual(data['next'], {'tool': cs.TOOL, 'lookups': {first: counts[first]}})
+        # This tool counts them all; an older one leaves "next" out.
+        self.assertEqual(self.run_tool(['check'])[0], 0)
+        data['next']['tool'] = cs.TOOL + 1
+        self.baseline.write_text(json.dumps(data), encoding='utf-8')
+        self.assertNotIn(first, cs.load_baseline(self.baseline))
+
+    def test_a_fix_keeps_the_next_part(self):
+        counts = cs.Scanner(self.dme).keys()
+        first = sorted(counts)[0]
+        listed = {k: v for k, v in counts.items() if k != first}
+        for tool in (cs.TOOL, cs.TOOL + 1):
+            with self.subTest(tool=tool):
+                # One entry is out of date, so the fix rewrites the file.
+                self.baseline.write_text(json.dumps({'schema': 1, 'lookups': dict(listed, gone=1),
+                                                     'next': {'tool': tool, 'lookups': {first: counts[first]}}}), encoding='utf-8')
+                self.run_tool(['fix', '--new', '--prefix', 'nowhere'])
+                data = json.loads(self.baseline.read_text(encoding='utf-8'))
+                self.assertEqual(data['lookups'], listed)
+                self.assertEqual(data['next'], {'tool': tool, 'lookups': {first: counts[first]}})
+
     def write_config(self, config):
         path = self.root / 'storeys.json'
         path.write_text(json.dumps(config), encoding='utf-8')
@@ -152,6 +219,21 @@ class StoreyLookupsTest(unittest.TestCase):
         # The rewritten lines no longer count; the two left are still new.
         status, out = self.run_tool(['check'])
         self.assertEqual(sorted(p['line'] for p in out['problems']), [16, 26, 30])
+
+    def test_locate_with_a_comma(self):
+        (self.root / 'code/beds.dm').write_text('''/mob/sleeper/proc/rest()
+	var/turf/T = get_step(src, 1)
+	var/list/things = list()
+	if (locate(/obj/bed, T) || locate(/obj/table, things))
+		return locate(/obj/bed, get_step(src, 2))
+	if (locate(/obj/bed, T)) // any storey: a bed anywhere will do
+		return locate(1, 2, 3)
+''', encoding='utf-8')
+        self.assertEqual([l.line for l in cs.Scanner(self.dme).lookups], [4, 5])
+        self.run_tool(['fix', '--new'])
+        text = (self.root / 'code/beds.dm').read_text(encoding='utf-8').split('\n')
+        self.assertEqual(text[3], '\tif (storey_locate(/obj/bed, T, src) || locate(/obj/table, things))')
+        self.assertEqual(text[4], '\t\treturn storey_locate(/obj/bed, get_step(src, 2), src)')
 
     def test_custom_helper_names(self):
         config = self.root / 'storeys.json'

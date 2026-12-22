@@ -43,12 +43,12 @@
 // tile takes it into its junction.
 /// Called after a cable is laid. Joins cables at a landing or interconnector station on the tile.
 /obj/structure/cable/proc/cable_laid(mob/user)
-	for (var/obj/structure/cable_landing/L in loc)
+	for (var/obj/structure/cable_landing/L in storey_contents(loc, src))
 		L.join_cables()
 		return
 	// An interconnector station is a landing station too (subsea_interconnector.dm).
-	for (var/obj/structure/civ_generator/interconnector/I in loc)
-		cable_landing_join(loc)
+	for (var/obj/structure/civ_generator/interconnector/I in storey_contents(loc, src))
+		cable_landing_join(loc, src)
 		return
 
 // ---------------------------------------------------------------- the cable
@@ -103,7 +103,7 @@
 	if (!T)
 		return FALSE
 	var/joined = FALSE
-	for (var/obj/structure/cable/subsea/N in T)
+	for (var/obj/structure/cable/subsea/N in storey_contents(T, src))
 		if (N == src || QDELETED(N))
 			continue
 		if (T == loc && !sea_storey_feed_pair(src, N))
@@ -269,7 +269,7 @@
 
 /// Returns the hull gland on turf T, or null.
 /proc/hull_gland_at(turf/T)
-	return T ? (locate(/obj/structure/hull_gland) in T) : null
+	return T ? (locate(/obj/structure/hull_gland) in T) : null // any storey: a hull panel takes one gland
 
 // Fits the gland to hull panel W from where H stands. Returns the gland.
 /// Tries to fit the gland onto hull panel W for H. Returns null when it cannot be fitted.
@@ -320,9 +320,9 @@
 	to_chat(H, SPAN_NOTICE("You start unbolting the gland..."))
 	if (!do_after(H, HULL_GLAND_FIT_TIME, src) || QDELETED(src))
 		return
-	for (var/obj/structure/cable/subsea/gland/C in T)
+	for (var/obj/structure/cable/subsea/gland/C in storey_contents(T, src))
 		qdel(C)
-	for (var/obj/structure/data_lan_cable/D in T)
+	for (var/obj/structure/data_lan_cable/D in storey_contents(T, src))
 		new D.coil_type(get_turf(H), 1)
 		qdel(D)
 	new /obj/item/hull_gland(get_turf(H))
@@ -331,7 +331,7 @@
 
 /obj/structure/hull_gland/examine(mob/user)
 	. = ..()
-	var/obj/structure/cable/subsea/gland/C = locate() in loc
+	var/obj/structure/cable/subsea/gland/C = storey_locate(/obj/structure/cable/subsea/gland, loc, src)
 	to_chat(user, C ? "Its cable carries [power_text(C.powerflow)] of supply." : "It has no cable through it.")
 
 // The piece through a gland comes out with the gland, not on its own.
@@ -372,16 +372,16 @@
 // Joins every cable on the tile to every other, both ways.
 /// Joins the cables at this landing station.
 /obj/structure/cable_landing/proc/join_cables()
-	return cable_landing_join(loc)
+	return cable_landing_join(loc, src)
 
 // Joins every cable on landing tile T to every other, both ways, and
 // returns how many there are (also used by subsea_interconnector.dm).
-/// Joins the cable pieces at landing turf T together. Returns the number joined, or 0 when T is not a turf.
-/proc/cable_landing_join(turf/T)
+/// Joins the cable pieces at landing turf T on who's storey together. Returns the number joined, or 0 when T is not a turf.
+/proc/cable_landing_join(turf/T, atom/who)
 	if (!isturf(T))
 		return 0
 	var/list/here = list()
-	for (var/obj/structure/cable/C in T)
+	for (var/obj/structure/cable/C in storey_contents(T, who))
 		if (!QDELETED(C))
 			here += C
 	for (var/obj/structure/cable/A in here)
@@ -408,16 +408,16 @@
 // "shorted", "truncated", "edge").
 /// Returns a survey of the cable run from this landing station.
 /obj/structure/cable_landing/proc/survey()
-	return cable_landing_survey(loc)
+	return cable_landing_survey(loc, 0, src)
 
 // The same for the cable on any landing tile T. "edge" is TRUE when whole
 // subsea cable on the run lies within edge_reach tiles of the world's edge.
-/// Surveys the cable network reachable from landing turf T, up to edge_reach, and reports what it connects to.
-/proc/cable_landing_survey(turf/T, edge_reach = 0)
+/// Surveys the cable network reachable from landing turf T on who's storey, up to edge_reach, and reports what it connects to.
+/proc/cable_landing_survey(turf/T, edge_reach = 0, atom/who = null)
 	var/list/pending = list()
 	var/list/seen = list()
 	var/edge = FALSE
-	for (var/obj/structure/cable/C in T)
+	for (var/obj/structure/cable/C in storey_contents(T, who))
 		pending += C
 		seen[C] = TRUE
 	var/subsea = 0
@@ -448,7 +448,7 @@
 
 /// Returns the status board text for this landing station: grid supply, demand and cable breaks.
 /obj/structure/cable_landing/proc/board_text()
-	var/obj/structure/cable/C = locate() in loc
+	var/obj/structure/cable/C = storey_locate(/obj/structure/cable, loc, src)
 	if (!C)
 		return "No cable runs into the station. Use a coil of cable or subsea cable on it."
 	C.rebuild_supply()

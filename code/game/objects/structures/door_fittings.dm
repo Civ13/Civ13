@@ -46,9 +46,9 @@
 	var/turf/T = get_turf(src)
 	if (!T)
 		return NORTH
-	if (home_turf_bounds_room(get_step(T, NORTH)) && home_turf_bounds_room(get_step(T, SOUTH)))
+	if (home_turf_bounds_room(get_step(T, NORTH), storey_fitting) && home_turf_bounds_room(get_step(T, SOUTH), storey_fitting))
 		return EAST
-	if (home_turf_bounds_room(get_step(T, EAST)) && home_turf_bounds_room(get_step(T, WEST)))
+	if (home_turf_bounds_room(get_step(T, EAST), storey_fitting) && home_turf_bounds_room(get_step(T, WEST), storey_fitting))
 		return NORTH
 	return (dir & (EAST|WEST)) ? EAST : NORTH
 

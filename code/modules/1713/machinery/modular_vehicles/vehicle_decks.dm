@@ -85,7 +85,7 @@
 /proc/vehicle_deck_at(turf/T)
 	if (!T)
 		return null
-	for (var/obj/O in T)
+	for (var/obj/O in T) // any storey: a deck piece on any storey of the tile
 		if (O.loc == T && vehicle_deck_walkable(O))
 			return O
 	return null
@@ -125,7 +125,7 @@
 	var/owner = vehicle_deck_vehicle(D)
 	if (!owner || !isturf(M.loc))
 		return FALSE
-	for (var/obj/O in M.loc)
+	for (var/obj/O in M.loc) // any storey: a vehicle's frame and a train's deck take the whole tile
 		if ((istype(O, /obj/structure/vehicleparts/frame) || train_deck_segment(O)) && vehicle_deck_vehicle(O) == owner)
 			return TRUE
 	return FALSE
@@ -174,9 +174,9 @@
 /proc/vehicle_deck_hatch(obj/structure/vehicleparts/frame/F)
 	if (!istype(F) || !F.axis)
 		return FALSE
-	if (locate(/obj/structure/vehicle_stairs) in F.loc)
+	if (storey_locate(/obj/structure/vehicle_stairs, F.loc, F))
 		return TRUE
-	if (!(locate(/obj/structure/bed/chair) in F.loc))
+	if (!(storey_locate(/obj/structure/bed/chair, F.loc, F)))
 		return FALSE
 	return F.sunroof || istype(F.axis, /obj/structure/vehicleparts/axis/heavy)
 
@@ -228,7 +228,7 @@
 		to_chat(src, SPAN_WARNING(why))
 		return FALSE
 	vehicle_deck_busy = TRUE
-	visible_message(SPAN_NOTICE("[src] starts climbing onto \the [F]."), SPAN_NOTICE("You start climbing [from_inside ? ((locate(/obj/structure/vehicle_stairs) in F.loc) ? "the stairs" : "out through the hatch") : "onto the roof"]..."))
+	visible_message(SPAN_NOTICE("[src] starts climbing onto \the [F]."), SPAN_NOTICE("You start climbing [from_inside ? ((storey_locate(/obj/structure/vehicle_stairs, F.loc, F)) ? "the stairs" : "out through the hatch") : "onto the roof"]..."))
 	var/climb_time = from_inside ? VEHICLE_DECK_DOWN_TIME : VEHICLE_DECK_CLIMB_TIME
 	var/climb_motion = body_motion_climb(TRUE, climb_time)
 	var/done = do_after(src, climb_time, F)
@@ -258,6 +258,8 @@
 	step_y = 0
 	if (loc != F.loc)
 		return FALSE
+	// Rolling, the roof is drawn at the vehicle's offset (craft/vehicle_offset.dm).
+	vehicle_offset_square_on_deck(src)
 	vehicle_deck = F
 	if (isnull(vehicle_deck_old_layer))
 		vehicle_deck_old_layer = layer
@@ -314,8 +316,8 @@
 /proc/vehicle_deck_landing_clear(turf/T)
 	if (!T || T.density)
 		return FALSE
-	for (var/atom/movable/AM in T)
-		if (AM.density && !ismob(AM))
+	for (var/atom/movable/AM in T) // any storey: vehicle_ground_leaves() checks the storey
+		if (AM.density && !ismob(AM) && !vehicle_ground_leaves(AM, T))
 			return FALSE
 	return TRUE
 
@@ -332,6 +334,7 @@
 		forceMove(dest)
 		step_x = 0
 		step_y = 0
+		vehicle_offset_square_on_deck(src)
 		vehicle_deck = next
 		pixel_y = vehicle_deck_pose_y()
 		vehicle_deck_refresh_sight()
@@ -462,7 +465,7 @@
 	for (var/obj/structure/vehicleparts/frame/F in components)
 		if (!isturf(F.loc))
 			continue
-		for (var/mob/living/human/H in F.loc)
+		for (var/mob/living/human/H in F.loc) // any storey: only those riding on this frame's roof
 			if (H.vehicle_deck == F)
 				. += H
 
@@ -492,8 +495,8 @@
 		if (!isturf(F.loc))
 			continue
 		var/roofed = !!(locate(/obj/roof) in F.loc)
-		for (var/mob/living/human/H in F.loc)
-			if (H.turned_out() && (roofed || vehicle_overhead_storey(F.loc, H)))
+		for (var/mob/living/human/H in F.loc) // any storey: vehicle_ground_leaves() checks the storey
+			if (H.turned_out() && !vehicle_ground_leaves(H, F.loc, src) && (roofed || vehicle_overhead_storey(F.loc, H)))
 				H.turn_in(SPAN_WARNING("You duck back in under the roof!"))
 
 // ---- Train car roofs (train_platforms.dm) ----
@@ -585,7 +588,7 @@ var/global/list/train_roof_segments = list()
 	var/list/want = list()
 	var/inside = null
 	if (!vehicle_deck && isturf(loc))
-		for (var/obj/O in loc)
+		for (var/obj/O in loc) // any storey: the vehicle frame carries its whole tile
 			inside = train_roof_car_id(O)
 			if (inside)
 				break

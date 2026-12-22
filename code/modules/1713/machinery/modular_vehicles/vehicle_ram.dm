@@ -130,7 +130,9 @@
 	if (hurt <= 0)
 		return
 	for (var/obj/structure/vehicleparts/frame/F in components)
-		for (var/mob/living/human/H in F.loc)
+		for (var/mob/living/human/H in F.loc) // any storey: vehicle_ground_leaves() checks the storey
+			if (vehicle_ground_leaves(H, F.loc, src))
+				continue
 			H.adjustBruteLoss(hurt)
 			if (hurt >= 10)
 				H.Weaken(2)

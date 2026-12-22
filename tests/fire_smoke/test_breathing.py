@@ -17,7 +17,7 @@ def project(source):
     operations = {
         'if (!(thickness < 2))': 'if not (ctx.thickness < 2):',
         'if (!(thickness <= 2))': 'if not (ctx.thickness <= 2):',
-        'for (var/mob/living/human/H in here)': 'for human in ctx.humans:',
+        'for (var/mob/living/human/H in here) // any storey: the smoke fills the whole tile': 'for human in ctx.humans:',
         'fire_smoke_breathe(H, thickness)': 'ctx.breathe(human, ctx.thickness)',
     }
     program = ['def run(ctx):']
@@ -68,8 +68,8 @@ class SmokeBreathingTests(unittest.TestCase):
         self.assertIn('if (thickness >= 3)\n\t\tH.adjustOxyLoss(thickness - 2)', helper)
         self.assertIn('if (prob(10 * thickness))\n\t\tH.emote("cough")', helper)
         self.candidate = project(self.source)
-        old = self.source.replace('\tif (!(thickness < 2))\n\t\tfor (var/mob/living/human/H in here)\n\t\t\tfire_smoke_breathe(H, thickness)',
-                                  '\tfor (var/mob/living/human/H in here)\n\t\tfire_smoke_breathe(H, thickness)', 1)
+        old = self.source.replace('\tif (!(thickness < 2))\n\t\tfor (var/mob/living/human/H in here) // any storey: the smoke fills the whole tile\n\t\t\tfire_smoke_breathe(H, thickness)',
+                                  '\tfor (var/mob/living/human/H in here) // any storey: the smoke fills the whole tile\n\t\tfire_smoke_breathe(H, thickness)', 1)
         self.assertNotEqual(old, self.source)
         self.original = project(old)
 

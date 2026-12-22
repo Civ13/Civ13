@@ -22,9 +22,11 @@ class DiscordViewSource(unittest.TestCase):
     def test_players_see_only_their_own_and_staff_is_checked_in_game(self):
         act = proc("/datum/agent_control/proc/act_discord_view(datum/agent_identity/A, list/req)")
         self.assertIn("agent_discord_request_id(req)", act)
-        self.assertIn("if (target && !(target in own))", act)
-        self.assertIn("if (!agent_discord_is_staff(id))", act)
-        self.assertIn('agent_fail("refused", "You can only view your own characters.")', act)
+        self.assertIn("agent_discord_view_subject(id, req)", act)
+        subject = proc("/proc/agent_discord_view_subject(id, list/req)")
+        self.assertIn("if (target && !(target in own))", subject)
+        self.assertIn("if (!agent_discord_is_staff(id))", subject)
+        self.assertIn('agent_fail("refused", "You can only view your own characters.")', subject)
         staff = proc("/proc/agent_discord_is_staff(id)")
         self.assertIn('agent_discord_accounts(id) - "d:[id]"', staff)
         self.assertIn("R_MOD | R_ADMIN", staff)
@@ -42,7 +44,7 @@ class DiscordViewSource(unittest.TestCase):
 
     def test_a_read_does_not_count_as_playing(self):
         control = (ROOT / "code/modules/agent_control/agent_control.dm").read_text(encoding="utf-8")
-        self.assertRegex(control, r'"mail_list", "discord_view"\)\) && !\(spec')
+        self.assertRegex(control, r'"mail_list", "plans_list", "discord_view", "discord_watch", "discord_plan"\)\) && !\(spec')
         self.assertIn('"discord_view" = list("scope" = "discord_bridge")', control)
 
 
@@ -84,5 +86,5 @@ class PanelViewSource(unittest.TestCase):
 
     def test_no_hud_collects_nothing_from_the_screen(self):
         view = (ROOT / "code/modules/agent_control/agent_view.dm").read_text(encoding="utf-8")
-        self.assertIn("/proc/agent_view_dump(atom/center, radius, list/extra_screen, no_hud = FALSE)", view)
+        self.assertIn("/proc/agent_view_dump(atom/center, radius, list/extra_screen, no_hud = FALSE, datum/agent_view_dump/D = null)", view)
         self.assertIn("var/list/shown = no_hud ? null : (hud ? M.client.screen : extra_screen)", view)

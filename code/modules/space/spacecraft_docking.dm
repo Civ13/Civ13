@@ -28,12 +28,12 @@
 	var/turf/T = d ? get_step(loc, d) : null
 	if (!T || !istype(T, /turf/floor/habitat))
 		return null
-	var/obj/structure/simple_door/habitat_hatch/H = locate() in T
+	var/obj/structure/simple_door/habitat_hatch/H = storey_locate(/obj/structure/simple_door/habitat_hatch, T, src)
 	if (!H || QDELETED(H))
 		return null
 	// Her hatch must face the port: its module's core lies two tiles beyond it.
 	var/turf/core = get_step(get_step(T, d), d)
-	if (!core || !(locate(/obj/structure/habitat_core) in core))
+	if (!core || !(storey_locate(/obj/structure/habitat_core, core, src)))
 		return null
 	return H
 
@@ -53,7 +53,7 @@
 /obj/structure/docking_port/proc/release_refusal()
 	if (!hard_docked())
 		return "nothing is latched to it"
-	var/obj/structure/simple_door/habitat_hatch/mine = locate() in loc
+	var/obj/structure/simple_door/habitat_hatch/mine = storey_locate(/obj/structure/simple_door/habitat_hatch, loc, src)
 	var/obj/structure/simple_door/habitat_hatch/hers = mated_hatch()
 	if ((mine && mine.is_open()) || (hers && hers.is_open()))
 		return "shut both hatches of the collar first"
@@ -89,15 +89,15 @@
 	var/turf/beyond = locate(T.x + sx, T.y + sy, T.z)
 	if (!beyond)
 		return null
-	var/obj/structure/docking_port/P = locate() in T
+	var/obj/structure/docking_port/P = storey_locate(/obj/structure/docking_port, T, C)
 	if (!P)
-		P = locate() in beyond
+		P = storey_locate(/obj/structure/docking_port, beyond, C)
 	if (!P || QDELETED(P) || !P.hard_docked())
 		return null
-	if (!(locate(/obj/structure/simple_door/habitat_hatch) in beyond))
+	if (!(storey_locate(/obj/structure/simple_door/habitat_hatch, beyond, C)))
 		return null
 	var/turf/far = locate(T.x + sx * 3, T.y + sy * 3, T.z)
-	var/obj/structure/habitat_core/N = far ? (locate() in far) : null
+	var/obj/structure/habitat_core/N = far ? (storey_locate(/obj/structure/habitat_core, far, C)) : null
 	return (N && !QDELETED(N) && N != C) ? N : null
 
 // TRUE when the far hatch of a latched collar on ring tile T of C stands open.
@@ -106,7 +106,7 @@
 	var/sx = (T.x > C.x) - (T.x < C.x)
 	var/sy = (T.y > C.y) - (T.y < C.y)
 	var/turf/beyond = locate(T.x + sx, T.y + sy, T.z)
-	var/obj/structure/simple_door/habitat_hatch/H = beyond ? (locate() in beyond) : null
+	var/obj/structure/simple_door/habitat_hatch/H = beyond ? (storey_locate(/obj/structure/simple_door/habitat_hatch, beyond, C)) : null
 	return H && !QDELETED(H) && H.is_open()
 
 // ---------------------------------------------------------------- the ship
@@ -132,7 +132,7 @@
 /obj/structure/chart_helm/orbit/proc/dock_candidate()
 	for (var/list/H in docking_hatches()) // docking_view.dm
 		var/turf/out = get_step(H[3], H[4])
-		var/obj/structure/docking_port/P = out ? (locate() in out) : null
+		var/obj/structure/docking_port/P = out ? storey_locate_at(/obj/structure/docking_port, out, H[5]) : null
 		if (P && !QDELETED(P) && docking_view_port_way(P) == turn(H[4], 180))
 			return P
 	return null

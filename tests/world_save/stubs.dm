@@ -494,6 +494,9 @@ var/datum/agent_control/agent_control = new
 
 // This persistence fixture does not include the rock-storey system.
 // The full-source storey_rock_save probe tests actual face regeneration.
+/proc/buried_sites_restore()
+	return 0
+
 /proc/rock_faces_restore_all()
 	return 0
 // The saver records the storey each movable was written on (code/modules/multiz/loft_storeys.dm); fixtures have no storeys.
@@ -515,6 +518,12 @@ var/datum/agent_control/agent_control = new
 /proc/lazy_ref_guard(datum/owner, field, value)
 	return null
 /proc/lazy_ref_guard_restore_fields(datum/D, list/fields)
+	return
+/proc/lazy_field_saved_raw(datum/D, field, list/saved_fields)
+	return FALSE
+/datum/proc/set_lazy_field(field, value)
+	return
+/proc/lazy_fields_adopt(datum/D, list/fields)
 	return
 /datum/lazy_ref_report_stub/proc/flush()
 	return

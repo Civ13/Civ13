@@ -88,13 +88,13 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 	for (var/level = multiz_level_above(T.z), level, level = multiz_level_above(level))
 		if (!istype(locate(x, y, level), /turf/sky))
 			return null
-	if (locate(/obj/effect/fire) in T)
+	if (locate(/obj/effect/fire) in T) // any storey: lightning strikes the tile from above
 		return null
 	if (lightning_rod_catching(x, y))
 		return null
 	if (!istype(T, /turf/floor/grass) && !istype(T, /turf/floor/wood))
 		var/fuel = FALSE
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: lightning strikes the tile from above
 			if (O.flammable && !QDELETED(O))
 				fuel = TRUE
 				break

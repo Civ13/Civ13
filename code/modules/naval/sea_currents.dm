@@ -125,7 +125,8 @@ var/global/sea_current_phase = null
 
 /// Returns what the sea multiplies her speed by on her course.
 /datum/craft/proc/course_sea_speed()
-	if (!course_free())
+	// Dived, she is under the current and the swell (hull_sea_storeys.dm).
+	if (!course_free() || sea_dived())
 		return 1
 	var/turf/T = centre()
 	return (T ? sea_speed_factor(T, course_angle(), course_water_speed()) : 1) * course_irons_factor()

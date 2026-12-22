@@ -125,8 +125,8 @@
 /datum/craft/proc/boardable(turf/T)
 	if (!T || T.density)
 		return FALSE
-	for (var/obj/O in T)
-		if (O.density && O.anchored)
+	for (var/obj/O in T) // any storey: only what stands on her main deck counts
+		if (O.density && O.anchored && !storey_of_own(O))
 			return FALSE
 	return TRUE
 

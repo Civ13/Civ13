@@ -20,10 +20,10 @@
 
 // The wall, gate or door standing on T that siege engines work against.
 /// Returns the siege wall found on turf T, or null if there is none.
-/proc/siege_wall_at(turf/T)
+/proc/siege_wall_at(turf/T, atom/who = null)
 	if (!T)
 		return null
-	for (var/atom/A in T)
+	for (var/atom/A in storey_contents(T, who))
 		if (QDELETED(A))
 			continue
 		if (istype(A, /obj/structure/gate) || istype(A, /obj/structure/simple_door) || istype(A, /obj/structure/barricade) || istype(A, /obj/structure/castle_gate))
@@ -110,7 +110,7 @@
 
 /// Returns the siege wall in front of the ram, if any.
 /obj/structure/siege_engine/ram/proc/target()
-	return siege_wall_at(get_step(src, dir))
+	return siege_wall_at(get_step(src, dir), src)
 
 /obj/structure/siege_engine/ram/attack_hand(mob/living/user)
 	if (!ishuman(user) || !Adjacent(user))

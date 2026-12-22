@@ -87,6 +87,37 @@ var/divine_avatar_runtime_error = FALSE
 	var/mob/living/human/V = divine_avatar_make(sun, T, null, 600)
 	divine_avatar_check(istype(V) && V.divine_avatar_god == sun && (V in divine_avatars) && V.real_name == divine_label_for(sun), "an avatar is made, named for the god ([V.real_name])")
 	divine_avatar_check(divine_avatar_of(sun) == V && divine_avatar_refusal(sun, T) == "your avatar already walks", "one avatar at a time")
+	// Its touch, and its place outside the affairs of mortals (divine_avatar_touch.dm).
+	var/mob/living/human/M = new(locate(7, 6, 1))
+	M.ckey = "p1"
+	M.real_name = "Mira"
+	human_mob_list |= M
+	divine_avatar_check(divine_touch_cost(sun, "bless") == round(divine_favour_cost(sun, 1, 1) * 0.5) && divine_touch_cost(sun, "heal") == round(magic_era_cost(30)), "a blessing by touch costs half")
+	divine_avatar_check(V.divine_touch_refusal(M, "heal", "sunplayer") == "they are neither bleeding nor in pain", "nothing to heal")
+	M.adjustHalLoss(20)
+	M.shock_stage = 10
+	var/held = divine_reserve_of(sun)
+	divine_avatar_check(V.divine_touch(M, "heal", "sunplayer") && !M.getHalLoss() && !M.shock_stage, "a touch eases pain")
+	divine_avatar_check(held - divine_reserve_of(sun) == divine_touch_cost(sun, "heal") && pantheon_daily_count(sun, "touch") == 1, "paid from the reserve and counted")
+	held = divine_reserve_of(sun)
+	divine_avatar_check(V.divine_touch(M, "bless", "sunplayer") && M.divine_favour_tier(1) == 1, "a touch blesses with the lowest favour")
+	divine_avatar_check(held - divine_reserve_of(sun) == divine_touch_cost(sun, "bless") && pantheon_daily_count(sun, "touch") == 2, "at half the price")
+	divine_avatar_check(!V.divine_touch(M, "bless", "sunplayer"), "never twice")
+	M.divine_favour = null
+	divine_avatar_check(V.divine_touch_refusal(M, "bless", "p1") == "that is your own character", "never the player's own character")
+	M.forceMove(locate(11, 11, 1))
+	divine_avatar_check(V.divine_touch_refusal(M, "bless", "sunplayer") == "they are out of reach", "only within reach")
+	M.forceMove(locate(7, 6, 1))
+	var/list/switches = god_balance("enabled")
+	switches["avatar_touch"] = FALSE
+	divine_avatar_check(findtext(V.divine_touch_refusal(M, "bless", "sunplayer"), "switched off") && divine_avatar_act_m(sun) == 1, "a kill switch")
+	switches["avatar_touch"] = TRUE
+	var/walking = divine_act_cost(sun, "sun")
+	divine_avatar_check(walking == round(magic_era_cost(120) * 0.5), "domain acts cost half while the avatar walks ([walking])")
+	divine_avatar_check(length(V.faction_enrollment_block("Anyone")) && isnull(faction_house_key(V)), "an avatar joins no faction and has no house")
+	divine_avatar_check(divine_avatar_voteless(V) && !divine_avatar_voteless(M), "nor a vote")
+	divine_avatar_check(isnull(M.faction_barred), "mortals are not barred")
+	qdel(M)
 	divine_avatar_check(!V.divine_avatar_end("time"), "it does not end before its time")
 	divine_avatar_check(!V.magic_allowed(), "an avatar takes no part in magic or repositories")
 	var/obj/item/weapon/branch/stick = new(T)
@@ -94,6 +125,7 @@ var/divine_avatar_runtime_error = FALSE
 	divine_avatar_check(stick.loc == V, "the avatar holds a stick")
 	divine_avatar_check(V.divine_avatar_end("left") && QDELETED(V) && stick.loc == T, "ending drops what it held and removes the body")
 	divine_avatar_check(!divine_avatar_of(sun), "no avatar walks now")
+	divine_avatar_check(divine_act_cost(sun, "sun") == round(magic_era_cost(120)), "and domain acts cost their full price again")
 	// Slain.
 	var/mob/living/human/K = new(locate(5, 6, 1))
 	K.ckey = "p1"

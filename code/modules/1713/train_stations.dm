@@ -89,7 +89,7 @@ var/global/list/train_lamps = list()
 	. = list()
 	for (var/obj/structure/trains/car in train_consist_list(train_head()))
 		for (var/turf/T in car.crash_tiles())
-			for (var/mob/living/human/H in T)
+			for (var/mob/living/human/H in storey_contents(T, car))
 				. |= H
 
 /////////////////////////////////////////////////////////////////////////////

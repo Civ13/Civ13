@@ -91,7 +91,7 @@ if __name__ == '__main__':
 class MidiKeyboardTest(unittest.TestCase):
     """The launcher's MIDI keyboard path (instrument_midi.dm, MidiKeyboard.cs)."""
     dm = (ROOT / 'code/game/objects/items/devices/instrument_midi.dm').read_text(encoding='utf-8')
-    cs = (ROOT / 'tools/opendream-client/native/MidiKeyboard.cs').read_text(encoding='utf-8')
+    cs = (ROOT / 'tools/launcher/native/MidiKeyboard.cs').read_text(encoding='utf-8')
 
     def test_join_key_and_cleanup_hooks(self):
         client = (ROOT / 'code/modules/client/client_procs.dm').read_text(encoding='utf-8')

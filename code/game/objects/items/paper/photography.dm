@@ -227,8 +227,13 @@ var/global/photo_count = 0
 /// Returns a text description of the humans on the_turf, including what they hold.
 /obj/item/camera/proc/get_mobs(turf/the_turf as turf)
 	var/mob_detail
-	for(var/mob/living/human/A in the_turf)
-		if(A.invisibility) continue
+	var/own = storey_of(src)
+	for(var/mob/living/human/A in the_turf) // any storey: the storey is checked below
+		// People upstairs of the camera are out of the picture, and so are those under its own floor.
+		var/floor = storey_of(A)
+		if(floor > own || (floor < own && loft_at(the_turf, own))) continue
+		// Being on a storey sets invisibility too; only more than that hides someone.
+		if(A.invisibility > (A.loft_floor ? A.loft_floor.hide_level : 0)) continue
 		var/holding = null
 		if(A.l_hand || A.r_hand)
 			if(A.l_hand) holding = "They are holding \a [A.l_hand]"
@@ -336,6 +341,14 @@ var/global/photo_count = 0
 
 	return p
 
+/// Returns TRUE when A on the_turf is in a picture taken from storey own: not on a storey above it, not under its floor, and not hidden.
+/proc/photo_shows(atom/A, turf/the_turf, own)
+	var/floor = storey_of(A)
+	if(floor > own || (floor < own && loft_at(the_turf, own)))
+		return FALSE
+	// Being on a storey sets invisibility too; only more than that hides something.
+	return A.invisibility <= storey_hide_level(floor)
+
 /*
 generate_image function generates image of specified range and location
 arguments tx, ty, tz are target coordinates (required), range defines render distance to opposite corner (required)
@@ -361,14 +374,15 @@ proc/generate_image(var/tx as num, var/ty as num, var/tz as num, var/range as nu
 					return
 	//Lines below determine what objects will be rendered
 	var/list/atoms = list()
+	var/own = storey_of(user)
 	for(var/turf/T in turfstocapture)
 		atoms.Add(T)
-		for(var/atom/A in T)
+		for(var/atom/A in T) // any storey: the storey is checked below
 			if(istype(A, /atom/movable/lighting_overlay)) //Special case for lighting
 				if (lighting && A.icon_state)
 					atoms.Add(A)
 					continue
-			else if(A.invisibility)
+			else if(!photo_shows(A, T, own))
 				continue
 			else
 				atoms.Add(A)

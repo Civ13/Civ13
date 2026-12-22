@@ -88,8 +88,7 @@ var/global/list/orbit_lab_feeds = list(
 /obj/structure/zero_g_lab/proc/work_refusal()
 	if (!orbit_world() && !open_space_eva())
 		return "It needs free fall: it only works in orbit."
-	var/turf/floor/habitat/F = get_turf(src)
-	var/obj/structure/habitat_core/C = istype(F) ? F.habitat_core() : null
+	var/obj/structure/habitat_core/C = habitat_core_of(src)
 	if (!C)
 		// A sealed station room (compartments.dm) does as well as a module.
 		var/datum/compartment/R = compartment_of(src)

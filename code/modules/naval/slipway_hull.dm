@@ -83,16 +83,16 @@
 			// Her hull and bulkheads below are the rock left around the hold.
 			if (!istype(T, /turf/wall))
 				hold += T
-			for (var/obj/structure/vessel_bunker/B in T)
+			for (var/obj/structure/vessel_bunker/B in T) // any storey: a hull carries everything on her, whatever deck it is on
 				bunker_at = T
 			continue
 		deck += T
 		if (istype(T, /turf/wall))
 			walls[T] = TRUE
-		for (var/obj/structure/vessel_helm/H in T)
+		for (var/obj/structure/vessel_helm/H in T) // any storey: a hull carries everything on her, whatever deck it is on
 			if (!helm_at)
 				helm_at = T
-		for (var/obj/structure/vessel_mast/M in T)
+		for (var/obj/structure/vessel_mast/M in T) // any storey: a hull carries everything on her, whatever deck it is on
 			mast_at += T
 	// A hold laid as a storey under her deck stands on her deck tiles already.
 	var/datum/vessel_level/low = V.lower_storey_level()
@@ -101,7 +101,7 @@
 		for (var/turf/T in deck)
 			if (vessel_lower_floor_at(T, low.storey))
 				hold_tiles++
-			for (var/obj/structure/vessel_bunker/B in T)
+			for (var/obj/structure/vessel_bunker/B in T) // any storey: a hull carries everything on her, whatever deck it is on
 				bunker_at = T
 	if (!helm_at || !deck.len || deck.len > BUILT_HULL_MAX_TILES || deck.len + hold_tiles > BUILT_HULL_MAX_DECK_TILES)
 		return null
@@ -116,11 +116,11 @@
 			hull_name = old.name
 		old.register = null
 	for (var/turf/T in deck + hold)
-		for (var/obj/structure/vessel_helm/H in T)
+		for (var/obj/structure/vessel_helm/H in T) // any storey: a hull carries everything on her, whatever deck it is on
 			qdel(H)
-		for (var/obj/structure/vessel_mast/M in T)
+		for (var/obj/structure/vessel_mast/M in T) // any storey: a hull carries everything on her, whatever deck it is on
 			qdel(M)
-		for (var/obj/structure/vessel_bunker/B in T)
+		for (var/obj/structure/vessel_bunker/B in T) // any storey: a hull carries everything on her, whatever deck it is on
 			qdel(B)
 	// A storey hold becomes her built hull's hold where it lies, before the
 	// vessel that carried it goes.

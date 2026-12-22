@@ -123,7 +123,7 @@ var/global/list/room_storey_routes = null
 		if (length(exits) >= max_exits)
 			return
 		// Their foot stands in the room.
-		for (var/obj/structure/loft_stairs/S in T)
+		for (var/obj/structure/loft_stairs/S in T) // any storey: the storey is checked below
 			if (QDELETED(S) || S.from_storey != storey)
 				continue
 			var/key = room_storey_exit_key(T, storey)
@@ -131,7 +131,7 @@ var/global/list/room_storey_routes = null
 				exits[key] = list("[S.name] [room_storey_way(storey, S.storey)]", T)
 		// Their top is in the room: they stand on this tile or lead onto it from beside it.
 		for (var/turf/C in list(T) + room_storey_neighbours(T))
-			for (var/obj/structure/loft_stairs/S in C)
+			for (var/obj/structure/loft_stairs/S in C) // any storey: the storey is checked below
 				if (QDELETED(S) || S.storey != storey || S.top_turf() != T)
 					continue
 				var/key = room_storey_exit_key(T, storey)
@@ -237,7 +237,7 @@ var/global/list/room_storey_routes = null
 		return
 	var/dir = route[1]
 	route.Cut(1, 2)
-	var/delay = max(1, loft_step_delay())
+	var/delay = max(1, loft_step_delay(FALSE, dir))
 	if (!loft_step(dir, delay) || !route.len)
 		room_storey_routes -= "\ref[src]"
 		return

@@ -186,10 +186,14 @@
 		</style>"}
 
 // One page of character cards (layout by Fable). A row is list(slot, safe
-// name, kind, summary, wait), where kind is "current", "switch", "wait" or
-// "locked", summary is the saved sheet or null, and wait is in seconds. tabs is
-// ready-made markup placed above the heading. Each card is a portrait, the
-// name and its state, the saved sheet, and the card's one button.
+// name, kind, summary, wait, away), where kind is "current", "switch", "wait"
+// or "locked", summary is the saved sheet or null, and wait is in seconds. away
+// is null (or missing) for a card with no away choice, else list(works,
+// faction_works): works is TRUE when the character works for their faction
+// while the player is logged off, and faction_works is null unless they lead a
+// faction, else whether its members may work while away. tabs is ready-made
+// markup placed above the heading. Each card is a portrait, the name and its
+// state, the saved sheet, the small away choices, and the card's one button.
 /proc/region_gateway_roster_page(list/rows, tabs = "")
 	var/list/cards = list({"<html><head><title>Characters</title>[region_gateway_style()]<style>
 		.gw-card.gw-char{align-items:flex-start}
@@ -211,8 +215,25 @@
 		.gw-bar i{display:block;height:5px;background:#b48c4d}
 		.gw-skill u{flex:0 0 34px;text-decoration:none;text-align:right;color:#eee5d3}
 		.gw-empty{font-size:11.5px;color:#a99b87}
+		.gw-away{display:flex;flex-wrap:wrap;gap:6px 24px;margin-top:9px;padding-top:8px;border-top:1px solid #54432f}
+		.gw-away-row{display:flex;align-items:center;gap:8px}
+		.gw-away-label{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#c9a25c;white-space:nowrap}
+		.gw-seg{display:inline-flex;border:1px solid #66513b;border-radius:3px;overflow:hidden;font-size:11px;line-height:18px;white-space:nowrap}
+		.gw-seg strong,.gw-seg a{display:block;padding:0 9px}
+		.gw-seg strong{font-weight:normal;background:#443623;color:#ffd985}
+		.gw-seg a{color:#9ed2ff;text-decoration:underline;cursor:pointer}
+		.gw-seg a:hover{background:#3a2e21;color:#cfe6f7}
+		@media (max-width:560px){
+			.gw-card.gw-char{flex-wrap:wrap}
+			.gw-char>.gw-port{width:64px;height:64px}
+			.gw-char>.gw-port canvas{width:64px;height:64px}
+			.gw-char>.gw-who{flex:1 1 0}
+			.gw-char>a.gw-btn{flex:1 1 100%;align-self:auto;text-align:center}
+			.gw-skills{grid-template-columns:1fr}
+		}
 		</style></head><body><div class='gw'>[tabs]<div class='gw-eyebrow'>Private &middot; your account</div><h1>Your characters</h1><p class='gw-lede'>Choose a character to continue.</p>"})
 	var/list/draws = list()
+	var/explain_away = FALSE
 	for(var/list/row in rows)
 		var/slot = row[1]
 		var/pill = ""
@@ -240,12 +261,26 @@
 		if(islist(art) && art.len == 4)
 			portrait = "<div class='gw-port'><canvas id='gwp[slot]' width='96' height='96'></canvas></div>"
 			draws += "drawArt(document.getElementById('gwp[slot]'),[art[1]],[art[2]],'[art[3]]'.split(','),unpackArt('[art[4]]',[art[1] * art[2]]),3);"
-		cards += "<div class='gw-card gw-char[row[3] == "current" ? " gw-current" : ""]'>[portrait]<div class='gw-who'><div class='gw-slot'>Slot [slot]</div><div class='gw-name'>[row[2]][pill]</div><div class='gw-detail'>[detail]</div>[region_gateway_roster_sheet(summary, row[2])]</div>[button]</div>"
+		var/list/away = row.len >= 6 ? row[6] : null
+		var/away_choices = ""
+		if(islist(away) && away.len >= 2)
+			explain_away = TRUE
+			away_choices = "<div class='gw-away'>[region_gateway_roster_away("While away", "Works", "Rests", away[1], "gateway_away=[slot]")][isnull(away[2]) ? "" : region_gateway_roster_away("Members while away", "Work", "Rest", away[2], "gateway_away=[slot]", ";whose=faction")]</div>"
+		cards += "<div class='gw-card gw-char[row[3] == "current" ? " gw-current" : ""]'>[portrait]<div class='gw-who'><div class='gw-slot'>Slot [slot]</div><div class='gw-name'>[row[2]][pill]</div><div class='gw-detail'>[detail]</div>[region_gateway_roster_sheet(summary, row[2])][away_choices]</div>[button]</div>"
+	if(explain_away)
+		cards += "<p class='gw-note'>A character who works gets up by day while you are away and hauls, farms or fells trees for their faction, then goes back to bed at night. They can be hurt or robbed while they are up.</p>"
 	cards += "<p class='gw-note'>New characters are made with Join in the land itself, not here.[region_gateway_practice_link()]</p></div>"
 	if(draws.len)
 		cards += "<script>[painting_draw_script()][jointext(draws, "")]</script>"
 	cards += "</body></html>"
 	return jointext(cards, "")
+
+// One away choice on a card: its label and two options. The option in force is
+// marked and the other is a link that sets it; the page is drawn again after.
+/proc/region_gateway_roster_away(label, on_text, off_text, on, query, tail = "")
+	var/on_part = on ? "<strong>&#10003; [on_text]</strong>" : "<a href='byond://?[query];works=1[tail]'>[on_text]</a>"
+	var/off_part = on ? "<a href='byond://?[query];works=0[tail]'>[off_text]</a>" : "<strong>&#10003; [off_text]</strong>"
+	return "<div class='gw-away-row'><span class='gw-away-label'>[label]</span><span class='gw-seg'>[on_part][off_part]</span></div>"
 
 // The saved sheet under a card's name: when it was saved, the facts line, the
 // birth sign and the skill bars. Every text value arrives html-encoded.
@@ -317,7 +352,10 @@
 		else if(region_gateway_roster_choice_allowed(C, state, slot))
 			kind = "switch"
 		// The sheet the character's land saved when they last slept in bed.
-		rows += list(list(slot, name, kind, character_summary_for(account, slot), wait))
+		var/list/summary = character_summary_for(account, slot)
+		// Works or rests while away, and the same for the faction they lead (character_away.dm).
+		var/list/away = kind == "locked" ? null : list(character_away_works(account, slot), summary?["leads"] ? character_away_faction_works(account, slot) : null)
+		rows += list(list(slot, name, kind, summary, wait, away))
 	show_browse(C, region_gateway_roster_page(rows, region_gateway_tabs(C)), "window=gateway_characters;size=700x640")
 	return TRUE
 

@@ -99,6 +99,7 @@ New to the game? Go to [Start Here](topics/Start_Here.md).
 - [Factory Automation](guides/Guide_to_Factory_Automation.md)
 - [Mechanical Power](guides/Guide_to_Mechanical_Power.md)
 - [Steam & Nuclear Power](guides/Guide_to_Steam_and_Nuclear_Power.md)
+- [Thorium Reactors](guides/Guide_to_Thorium_Reactors.md)
 - [Computers](guides/Guide_to_Computers.md)
 - [Integrated Circuits](guides/Guide_to_Integrated_Circuits.md)
 - [Smart Homes](guides/Guide_to_Smart_Homes.md)

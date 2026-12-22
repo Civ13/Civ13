@@ -190,7 +190,7 @@ var/global/list/cable_autolink_queue = list()
 		if (C.wiring_frame != modular_wiring_frame(C.loc))
 			continue
 		// Only a machine on the cable's own storey of the tile (storey_fittings.dm).
-		for (var/obj/O in C.loc)
+		for (var/obj/O in C.loc) // any storey: the storey is checked below
 			if (istype(O, /obj/structure/power_point) || storey_of(O) != storey_of(C))
 				continue
 			if (O != C && !istype(O, /obj/structure/cable) && !istype(O, /obj/item))
@@ -247,12 +247,12 @@ var/global/list/cable_autolink_queue = list()
 	var/last = level ? level : world.maxz
 	for (var/turf/T in block(locate(1, 1, first), locate(world.maxx, world.maxy, last)))
 		var/has_cable = FALSE
-		for (var/obj/structure/cable/C in T)
+		for (var/obj/structure/cable/C in T) // any storey: every storey's cable is relinked
 			queue += C
 			has_cable = TRUE
 		// A connector only matters on a tile with cable.
 		if (has_cable)
-			for (var/obj/item/connector/J in T)
+			for (var/obj/item/connector/J in T) // any storey: every storey's connector is relinked
 				if (J.anchored && J.joins_tile_cables())
 					queue += J
 		CHECK_TICK

@@ -3,12 +3,14 @@
 // ------------------------------------------------------------
 // A ship's draught can carry a house: every storey drawn on a grid of
 // HOUSE_PLAN_SIDE tiles each way, north to the top of the sheet. A tile of a
-// storey holds up to three things:
+// storey holds up to four things:
 //   a floor   on the ground, what the walls stand on (a stone floor is a
 //             foundation); upstairs, a finish laid over the upper floor
 //   a piece   a wall, door, window, pillar, roof support, stairs or a ladder
 //   a roof    the roofing over the tile, which is also the floor of the
 //             storey above
+//   furniture on a tile with no piece: what the builder means to stand there
+//             (it holds nothing up; pegs, parts and materials count it)
 // The plan builds nothing. It judges the drawing by the rules a roof builder
 // meets on the ground (building_levels.dm): how far each support reaches,
 // how many storeys timber, stone and concrete carry, soft ground, supports
@@ -35,7 +37,7 @@
 // A plan travels as a design code (design_codes.dm):
 //   C13HOUSE/1/<name>/<storey,x,y,count,floor piece roof>;.../<storey,x,y,note>;...[/<loft storey>,...]
 // Each run is count tiles eastwards from x,y holding the same three keys,
-// "-" for nothing. A note's spaces are written as underscores.
+// "-" for nothing, and a fourth key where the tiles are furnished. A note's spaces are written as underscores.
 // ============================================================
 
 #define HOUSE_PLAN_NAME_MAX 40
@@ -105,12 +107,59 @@
 		)
 	return table
 
+/// The furniture. Each stands alone on a tile with no piece.
+///   type    what it is built as, by the recipe the cost is from
+///   accept  what counts as it once built, "not" the kinds of that which do not
+///   solid   it stands in the way
+///   used    someone has to be able to stand beside it
+/proc/house_plan_furniture()
+	var/static/list/table
+	if (!table)
+		table = list(
+		"t" = list("name" = "table", "solid" = TRUE, "used" = TRUE, "type" = /obj/structure/table/wood, "accept" = /obj/structure/table, "not" = /obj/structure/table/rack, "cost" = list("wood" = 4)),
+		"e" = list("name" = "writing desk", "solid" = TRUE, "used" = TRUE, "type" = /obj/structure/writing_desk, "accept" = /obj/structure/writing_desk, "cost" = list("wood" = 6)),
+		"a" = list("name" = "chair", "solid" = FALSE, "type" = /obj/structure/bed/chair/wood, "accept" = /obj/structure/bed/chair, "cost" = list("wood" = 2)),
+		"s" = list("name" = "stool", "solid" = FALSE, "type" = /obj/item/weapon/stool/wood, "accept" = /obj/item/weapon/stool, "cost" = list("wood" = 2)),
+		"d" = list("name" = "bed", "solid" = FALSE, "used" = TRUE, "type" = /obj/structure/bed/wood, "accept" = /obj/structure/bed, "not" = /obj/structure/bed/chair, "cost" = list("wood" = 4)),
+		"w" = list("name" = "wardrobe", "solid" = TRUE, "used" = TRUE, "type" = /obj/structure/closet/cabinet, "accept" = /obj/structure/closet/cabinet, "cost" = list("wood" = 5)),
+		"n" = list("name" = "chest", "solid" = TRUE, "used" = TRUE, "type" = /obj/structure/closet/crate/chest, "accept" = /obj/structure/closet/crate/chest, "cost" = list("wood" = 7)),
+		"c" = list("name" = "crate", "solid" = TRUE, "used" = TRUE, "type" = /obj/structure/closet/crate/empty, "accept" = /obj/structure/closet/crate, "not" = /obj/structure/closet/crate/chest, "cost" = list("wood" = 5)),
+		"l" = list("name" = "barrel", "solid" = TRUE, "used" = TRUE, "type" = /obj/item/weapon/reagent_containers/glass/barrel, "accept" = /obj/item/weapon/reagent_containers/glass/barrel, "cost" = list("wood" = 5)),
+		"f" = list("name" = "wooden shelf", "solid" = TRUE, "used" = TRUE, "type" = /obj/structure/table/rack/shelf/wooden, "accept" = /obj/structure/table/rack/shelf, "cost" = list("wood" = 6)),
+		"k" = list("name" = "bookcase", "solid" = TRUE, "used" = TRUE, "type" = /obj/structure/bookcase, "accept" = /obj/structure/bookcase, "cost" = list("wood" = 6)),
+		"r" = list("name" = "rack", "solid" = TRUE, "used" = TRUE, "type" = /obj/structure/table/rack, "accept" = /obj/structure/table/rack, "not" = /obj/structure/table/rack/shelf, "cost" = list("iron" = 6)),
+		"b" = list("name" = "workbench", "solid" = TRUE, "used" = TRUE, "type" = /obj/structure/component_workbench, "accept" = /obj/structure/component_workbench, "cost" = list("wood" = 10)),
+		"h" = list("name" = "campfire", "solid" = FALSE, "used" = TRUE, "type" = /obj/structure/oven/fireplace, "accept" = /obj/structure/oven/fireplace, "cost" = list("wood" = 4)),
+		"v" = list("name" = "wood stove", "solid" = TRUE, "used" = TRUE, "type" = /obj/structure/oven/woodstove, "accept" = /obj/structure/oven/woodstove, "cost" = list("steel" = 8)),
+		"y" = list("name" = "chimney", "solid" = TRUE, "type" = /obj/structure/chimney, "accept" = /obj/structure/chimney, "cost" = list("stone" = 6)),
+		"i" = list("name" = "sink", "solid" = FALSE, "used" = TRUE, "type" = /obj/structure/sink, "accept" = /obj/structure/sink, "cost" = list("glass" = 40)),
+		)
+	return table
+
+/// The markers (design_marks.dm) of a part, given its row of house_plan_pieces()
+/// or house_plan_furniture().
+/proc/house_plan_marks(list/row)
+	. = list()
+	if (row["solid"])
+		. += "blocks"
+
+/// Whether furniture of key stands on storey storey of T (0 the room).
+/proc/house_plan_furnished(key, turf/T, storey = 0)
+	var/list/row = house_plan_furniture()[key]
+	if (!row || !T)
+		return FALSE
+	for (var/obj/O in T) // any storey: the storey is checked below
+		if (istype(O, row["accept"]) && !(row["not"] && istype(O, row["not"])) && !QDELETED(O) && storey_of(O) == storey)
+			return TRUE
+	return FALSE
+
 /datum/house_plan
 	var/name = "house"
-	// storeys[storey][HOUSE_AT(x, y)] = "<floor><piece><roof>" or null. Storey
+	// storeys[storey][HOUSE_AT(x, y)] = "<floor><piece><roof>" or null, with a
+	// fourth key on a furnished tile. Storey
 	// 1 is the ground floor; x 1 is west, y 1 north.
 	var/list/storeys
-	// cellar[HOUSE_AT(x, y)]: storey 0, the same three keys.
+	// cellar[HOUSE_AT(x, y)]: storey 0, the same keys.
 	var/list/cellar
 	// list(list(storey, x, y, text), ...)
 	var/list/notes = list()
@@ -134,7 +183,7 @@
 /datum/house_plan/proc/in_grid(s, x, y)
 	return isnum(s) && isnum(x) && isnum(y) && s == round(s) && x == round(x) && y == round(y) && s >= 0 && s <= HOUSE_PLAN_STOREYS && x >= 1 && y >= 1 && x <= HOUSE_PLAN_SIDE && y <= HOUSE_PLAN_SIDE
 
-/// The three keys of a tile, or null when it is empty or off the sheet.
+/// The keys of a tile, or null when it is empty or off the sheet.
 /datum/house_plan/proc/cell(s, x, y)
 	if (s < 0 || s > HOUSE_PLAN_STOREYS || x < 1 || y < 1 || x > HOUSE_PLAN_SIDE || y > HOUSE_PLAN_SIDE)
 		return null
@@ -165,6 +214,11 @@
 	text = copytext(text, 3, 4)
 	return text == "-" ? null : text
 
+/// Returns the furniture key at storey s, x, y, or null when empty.
+/datum/house_plan/proc/furniture_key(s, x, y)
+	var/text = cell(s, x, y)
+	return length(text) > 3 ? copytext(text, 4, 5) : null
+
 /// Returns TRUE when the tile has a roof.
 /datum/house_plan/proc/has_roof(s, x, y)
 	return !isnull(roof_key(s, x, y))
@@ -174,11 +228,12 @@
 	var/key = piece_key(s, x, y)
 	return key ? house_plan_pieces()[key] : null
 
-/// Sets a tile's three keys; null (or "-") clears one. FALSE when the tile is
+/// Sets a tile's keys; null (or "-") clears one, and leaving furniture out
+/// takes it off. FALSE when furniture is set beside a piece, when the tile is
 /// off the sheet, a key is not in its table, or the key does not belong on
 /// that storey: in the cellar every tile is dug out (a floor is laid on that),
 /// with no roofing and no stairs; above it, no dug-out floor.
-/datum/house_plan/proc/set_cell(s, x, y, floor, piece, roof)
+/datum/house_plan/proc/set_cell(s, x, y, floor, piece, roof, furniture)
 	if (!in_grid(s, x, y))
 		return FALSE
 	if (floor == "-")
@@ -187,31 +242,39 @@
 		piece = null
 	if (roof == "-")
 		roof = null
+	if (furniture == "-")
+		furniture = null
+	if (furniture && (piece || !house_plan_furniture()[furniture]))
+		return FALSE
 	if ((floor && !house_plan_floors()[floor]) || (piece && !house_plan_pieces()[piece]) || (roof && !house_plan_roofs()[roof]))
 		return FALSE
 	if (s == 0)
 		if (roof || piece == "U")
 			return FALSE
-		if (piece && !floor)
+		if ((piece || furniture) && !floor)
 			floor = "d"
 	else if (floor && house_plan_floors()[floor]["cellar"])
 		return FALSE
 	var/list/L = level(s)
-	L[HOUSE_AT(x, y)] = (floor || piece || roof) ? "[floor ? floor : "-"][piece ? piece : "-"][roof ? roof : "-"]" : null
+	L[HOUSE_AT(x, y)] = (floor || piece || roof || furniture) ? "[floor ? floor : "-"][piece ? piece : "-"][roof ? roof : "-"][furniture ? furniture : ""]" : null
 	memo = null
 	return TRUE
 
 /// Changes one of a tile's keys and keeps the others.
 /datum/house_plan/proc/set_floor(s, x, y, key)
-	return set_cell(s, x, y, key, piece_key(s, x, y), roof_key(s, x, y))
+	return set_cell(s, x, y, key, piece_key(s, x, y), roof_key(s, x, y), furniture_key(s, x, y))
 
-/// Sets the building piece at storey s, x, y to key. Returns TRUE on success.
+/// Sets the building piece at storey s, x, y to key; furniture there makes way for it. Returns TRUE on success.
 /datum/house_plan/proc/set_piece(s, x, y, key)
-	return set_cell(s, x, y, floor_key(s, x, y), key, roof_key(s, x, y))
+	return set_cell(s, x, y, floor_key(s, x, y), key, roof_key(s, x, y), key && key != "-" ? null : furniture_key(s, x, y))
 
 /// Sets the roof at storey s, x, y to key. Returns TRUE on success.
 /datum/house_plan/proc/set_roof(s, x, y, key)
-	return set_cell(s, x, y, floor_key(s, x, y), piece_key(s, x, y), key)
+	return set_cell(s, x, y, floor_key(s, x, y), piece_key(s, x, y), key, furniture_key(s, x, y))
+
+/// Sets the furniture at storey s, x, y to key. FALSE on a tile with a piece.
+/datum/house_plan/proc/set_furniture(s, x, y, key)
+	return set_cell(s, x, y, floor_key(s, x, y), piece_key(s, x, y), roof_key(s, x, y), key)
 
 /// TRUE when storey s is laid as a loft over the storey under it.
 /datum/house_plan/proc/is_loft(s)
@@ -615,6 +678,43 @@
 			if (way_up(s, x, y))
 				. += "[x],[y]"
 
+/// The tiles of storey s a builder can still walk to once the furniture
+/// stands: as reached(), but solid furniture stops the walk.
+/datum/house_plan/proc/reached_furnished(s)
+	if (!memo)
+		memo = list()
+	var/id = "rf[s]"
+	var/list/found = memo[id]
+	if (found)
+		return found
+	found = new /list(HOUSE_PLAN_SIDE * HOUSE_PLAN_SIDE)
+	memo[id] = found
+	var/list/open = reached(s)
+	var/list/below = s > 1 ? reached_furnished(s - 1) : null
+	var/list/queue = list()
+	for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
+		for (var/x = 1, x <= HOUSE_PLAN_SIDE, x++)
+			if (s > 1 ? (way_up(s - 1, x, y) && below[HOUSE_AT(x, y)]) : (x == 1 || y == 1 || x == HOUSE_PLAN_SIDE || y == HOUSE_PLAN_SIDE) && open[HOUSE_AT(x, y)] && !furniture_blocks(s, x, y))
+				queue += list(list(x, y))
+				if (s <= 1)
+					found[HOUSE_AT(x, y)] = TRUE
+	var/at = 1
+	while (at <= queue.len)
+		var/list/Q = queue[at++]
+		for (var/list/step in list(list(0, -1), list(0, 1), list(-1, 0), list(1, 0)))
+			var/x = Q[1] + step[1]
+			var/y = Q[2] + step[2]
+			if (x < 1 || y < 1 || x > HOUSE_PLAN_SIDE || y > HOUSE_PLAN_SIDE || found[HOUSE_AT(x, y)] || !open[HOUSE_AT(x, y)] || furniture_blocks(s, x, y))
+				continue
+			found[HOUSE_AT(x, y)] = TRUE
+			queue += list(list(x, y))
+	return found
+
+/// Whether solid furniture stands on a tile.
+/datum/house_plan/proc/furniture_blocks(s, x, y)
+	var/key = furniture_key(s, x, y)
+	return key && house_plan_furniture()[key]["solid"]
+
 // ---- The cellar ----
 // A dug tile of the cave level stays up when a mine support stands within 2
 // tiles of it (mine_supported(), which looks 5 seconds after the dig, so a
@@ -721,13 +821,14 @@
 
 // ---- What it takes ----
 
-/// The parts drawn: name = how many, pieces first, then floors and roofs.
+/// The parts drawn: name = how many, pieces first, then floors, roofs and furniture.
 /datum/house_plan/proc/parts()
 	. = list()
 	var/list/pieces = house_plan_pieces()
 	var/list/floors = house_plan_floors()
 	var/list/roofs = house_plan_roofs()
-	for (var/list/table in list(pieces, floors, roofs))
+	var/list/furniture = house_plan_furniture()
+	for (var/list/table in list(pieces, floors, roofs, furniture))
 		for (var/key in table)
 			.[table[key]["name"]] = 0
 	for (var/s = 0, s <= HOUSE_PLAN_STOREYS, s++)
@@ -744,6 +845,9 @@
 				key = roof_key(s, x, y)
 				if (key)
 					.[roofs[key]["name"]]++
+				key = furniture_key(s, x, y)
+				if (key)
+					.[furniture[key]["name"]]++
 	for (var/part in .)
 		if (!.[part])
 			. -= part
@@ -752,7 +856,7 @@
 /datum/house_plan/proc/materials()
 	. = list()
 	var/list/count = parts()
-	for (var/list/table in list(house_plan_pieces(), house_plan_floors(), house_plan_roofs()))
+	for (var/list/table in list(house_plan_pieces(), house_plan_floors(), house_plan_roofs(), house_plan_furniture()))
 		for (var/key in table)
 			var/list/row = table[key]
 			var/n = count[row["name"]]
@@ -784,6 +888,8 @@
 /proc/house_plan_count_text(n, name)
 	if (n == 1 || copytext(name, length(name)) == "s")
 		return "[n] [name]"
+	if (copytext(name, -5) == "shelf")
+		return "[n] [copytext(name, 1, -1)]ves"
 	return "[n] [name]s"
 
 /// Returns the list of design problems found in this plan.
@@ -915,18 +1021,18 @@
 	D.name = house_plan_clean_name(replacetext(F[1], "_", " "))
 	for (var/run in (length(F[2]) ? splittext(F[2], ";") : list()))
 		var/list/T = splittext(run, ",")
-		if (T.len != 5 || length(T[5]) != 3)
+		if (T.len != 5 || (length(T[5]) != 3 && length(T[5]) != 4))
 			qdel(D)
 			return null
 		var/s = text2num(T[1])
 		var/x = text2num(T[2])
 		var/y = text2num(T[3])
 		var/n = text2num(T[4])
-		if (!isnum(n) || n != round(n) || n < 1 || !D.in_grid(s, x, y) || !D.in_grid(s, x + n - 1, y) || T[5] == "---")
+		if (!isnum(n) || n != round(n) || n < 1 || !D.in_grid(s, x, y) || !D.in_grid(s, x + n - 1, y) || copytext(T[5], 1, 5) == "---" || copytext(T[5], 4) == "-")
 			qdel(D)
 			return null
 		for (var/i = 0, i < n, i++)
-			if (D.cell(s, x + i, y) || !D.set_cell(s, x + i, y, copytext(T[5], 1, 2), copytext(T[5], 2, 3), copytext(T[5], 3, 4)))
+			if (D.cell(s, x + i, y) || !D.set_cell(s, x + i, y, copytext(T[5], 1, 2), copytext(T[5], 2, 3), copytext(T[5], 3, 4), copytext(T[5], 4, 5)))
 				qdel(D)
 				return null
 	var/list/pinned = length(F[3]) ? splittext(F[3], ";") : list()
@@ -950,7 +1056,7 @@
 // ---- Ready-made plans ----
 
 // Draws rows of keys on storey s with its top left tile at west, north. Each
-// tile is three characters, floor piece roof, tiles split by spaces; "..."
+// tile is three characters, floor piece roof (and a fourth, furniture), tiles split by spaces; "..."
 // leaves a tile as it is.
 /// Draws text rows onto storey s starting at the west and north corner.
 /datum/house_plan/proc/draw_rows(s, west, north, list/rows)
@@ -960,7 +1066,7 @@
 			var/text = tiles[c]
 			if (text == "...")
 				continue
-			set_cell(s, west + c - 1, north + r - 1, copytext(text, 1, 2), copytext(text, 2, 3), copytext(text, 3, 4))
+			set_cell(s, west + c - 1, north + r - 1, copytext(text, 1, 2), copytext(text, 2, 3), copytext(text, 3, 4), copytext(text, 4, 5))
 
 /// Each one can be built as drawn (the probe checks).
 /proc/house_plan_examples()

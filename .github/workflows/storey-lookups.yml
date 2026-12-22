@@ -39,11 +39,26 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ env.HEAD_SHA }}
+          fetch-depth: 0
           persist-credentials: false
       - name: Storey lookup tool tests
         run: |
           python3 -B tools/storeys/test_check_storey_lookups.py
           python3 -B tools/refs/test_ci_review.py
+      - name: This branch's own tool agrees with its baseline
+        run: |
+          python3 -B tools/storeys/check_storey_lookups.py check --dme civ13.dme --config tools/storeys/storeys.json \
+            --baseline tools/storeys/storey-baseline.json
+      # A wider tool lists what it newly sees under "next"; that may only be code the base branch has.
+      # What the base branch still lists after it is gone (two merges that crossed) is a note, and can't come back.
+      - name: The baseline lists only lookups already in the base branch
+        if: github.event_name == 'pull_request'
+        run: |
+          git worktree add -q --detach "$RUNNER_TEMP/base" "$(git merge-base "$BASE_SHA" "$HEAD_SHA")"
+          python3 -B tools/storeys/check_storey_lookups.py baseline --dme "$RUNNER_TEMP/base/civ13.dme" \
+            --config tools/storeys/storeys.json --baseline "$RUNNER_TEMP/inherited.json"
+          python3 -B tools/storeys/check_storey_lookups.py check --dme civ13.dme --config tools/storeys/storeys.json \
+            --baseline tools/storeys/storey-baseline.json --base-scan "$RUNNER_TEMP/inherited.json"
 
   check:
     if: github.repository == 'Civ13/Civ13'
@@ -65,7 +80,14 @@ jobs:
           set -uo pipefail
           OUT="$RUNNER_TEMP/storey-lookups"
           mkdir -p "$OUT/tool"
-          # The base branch's tools, settings and baseline decide; the pull request can't loosen them.
+          # The base branch's tools, settings and baseline decide, as they were where this branch forked
+          # or last merged it; the pull request can't loosen them.
+          TIP_SHA="$BASE_SHA"
+          BASE_SHA="$(git merge-base "$BASE_SHA" "$HEAD_SHA")" || { echo "::error::no common commit with the base branch"; exit 1; }
+          if git cat-file -e "$TIP_SHA:tools/storeys/check_storey_lookups.py" 2>/dev/null && ! git cat-file -e "$BASE_SHA:tools/storeys/check_storey_lookups.py" 2>/dev/null; then
+            echo "::error::this branch is older than the storey lookup check; merge the base branch into it first"
+            exit 1
+          fi
           if ! git cat-file -e "$BASE_SHA:tools/storeys/check_storey_lookups.py" 2>/dev/null; then
             echo "::notice::The base branch has no storey lookup check yet; it applies once the tool is on the base branch."
             echo "found=false" >> "$GITHUB_OUTPUT"

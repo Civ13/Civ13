@@ -61,9 +61,17 @@ jobs:
           set -uo pipefail
           OUT="$RUNNER_TEMP/raw-refs"
           mkdir -p "$OUT/tool"
-          # The base branch's tools, settings and baseline decide; the pull request can't loosen them.
+          # The base branch's tools, settings and baseline decide, as they were where this branch forked
+          # or last merged it; the pull request can't loosen them.
+          TIP_SHA="$BASE_SHA"
+          BASE_SHA="$(git merge-base "$BASE_SHA" HEAD)" || { echo "::error::no common commit with the base branch"; exit 1; }
+          if git cat-file -e "$TIP_SHA:tools/refs/check_refs.py" 2>/dev/null && ! git cat-file -e "$BASE_SHA:tools/refs/check_refs.py" 2>/dev/null; then
+            echo "::error::this branch is older than the raw reference check; merge the base branch into it first"
+            exit 1
+          fi
           for f in check_refs.py ci_review.py refs.json refs-baseline.json; do
-            git show "$BASE_SHA:tools/refs/$f" > "$OUT/tool/$f" 2>/dev/null || cp "tools/refs/$f" "$OUT/tool/$f"
+            git show "$BASE_SHA:tools/refs/$f" > "$OUT/tool/$f" 2>/dev/null \
+              || git show "$TIP_SHA:tools/refs/$f" > "$OUT/tool/$f" 2>/dev/null || cp "tools/refs/$f" "$OUT/tool/$f"
           done
           set +e
           python3 -I "$OUT/tool/check_refs.py" check --dme civ13.dme --config "$OUT/tool/refs.json" \

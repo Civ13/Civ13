@@ -415,7 +415,7 @@
 					if (behind.density)
 						slammed_into = behind
 					else
-						slammed_into = (locate(/obj/structure) in behind) || (locate(/obj/covers) in behind)
+						slammed_into = (storey_locate(/obj/structure, behind, AM)) || (locate(/obj/covers) in behind)
 						if (slammed_into && !slammed_into.density) slammed_into = null
 
 					if (slammed_into)
@@ -428,7 +428,7 @@
 							if (L.client)
 								shake_camera(L, rand(2,3), rand(2,3))
 						playsound(get_turf(AM), 'sound/effects/gore/fallsmash.ogg', 100, TRUE)
-						for (var/obj/structure/window/W in get_turf(slammed_into))
+						for (var/obj/structure/window/W in storey_contents(get_turf(slammed_into), AM))
 							W.shatter()
 						break
 					else
@@ -471,7 +471,7 @@
 					if (front.density)
 						slammed_into = front
 					else
-						slammed_into = (locate(/obj/structure) in front) || (locate(/obj/covers) in front)
+						slammed_into = (storey_locate(/obj/structure, front, AM)) || (locate(/obj/covers) in front)
 						if (slammed_into && !slammed_into.density) slammed_into = null
 
 					if (slammed_into)
@@ -484,7 +484,7 @@
 							if (L.client)
 								shake_camera(L, rand(2,3), rand(2,3))
 						playsound(get_turf(AM), 'sound/effects/gore/fallsmash.ogg', 100, TRUE)
-						for (var/obj/structure/window/W in get_turf(slammed_into))
+						for (var/obj/structure/window/W in storey_contents(get_turf(slammed_into), AM))
 							W.shatter()
 						break
 					else
@@ -646,7 +646,7 @@
 			H.handle_piss()
 			H.handle_shit()
 		if (isturf(T))
-			clean_target = locate(/obj/effect/decal/cleanable, T)
+			clean_target = storey_locate(/obj/effect/decal/cleanable, T, target)
 		if (istype(target, /mob/living/human) && prob(50))
 			var/obj/item/weapon/reagent_containers/food/snacks/poo/P = new(target.loc)
 			if (P)
@@ -661,7 +661,7 @@
 	var/turf/T = get_turf(A)
 	if (T)
 		new /obj/effect/decal/cleanable/poo(T)
-		var/atom/clean_target = locate(/obj/effect/decal/cleanable, T)
+		var/atom/clean_target = storey_locate(/obj/effect/decal/cleanable, T, A)
 		if (clean_target)
 			for (var/mob/living/simple_animal/wizard/goblin_cleaner/GC in view(10, T))
 				GC.clean_target = clean_target
@@ -678,10 +678,10 @@
 	// Shatter any glass or clay bottles on the impact turf
 	var/turf/T = get_turf(A)
 	if (T)
-		for (var/obj/item/weapon/reagent_containers/food/drinks/bottle/B in T)
+		for (var/obj/item/weapon/reagent_containers/food/drinks/bottle/B in storey_contents(T, A))
 			if (B.isGlass)
 				B.shatter(B.loc, B, 0)
-		for (var/obj/item/weapon/reagent_containers/food/drinks/clay/C in T)
+		for (var/obj/item/weapon/reagent_containers/food/drinks/clay/C in storey_contents(T, A))
 			C.shatter(C.loc, C, 0)
 	return ..(A, play_sound)
 

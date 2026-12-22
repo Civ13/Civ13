@@ -10,11 +10,10 @@ Civ13's AGPL-3.0 licence. Run with Pillow from the repository root:
 It owns four sheets:
 
 - icons/mob/items/lefthand_chemistry.dmi and righthand_chemistry.dmi (4
-  directions): "stirring_rod", "extraction_kit", "saltpeter", "rope",
+  directions), one state per item in HELD_ARTS plus "stirring_rod",
   "thunderclap" and "thunderclap_lit" (two frames, the wick sputtering).
-  Colours follow each item's own inventory sprite. Size, flat colouring and
-  placement follow the game's other small held things; side on, only the
-  near hand's shows.
+  Colours follow each item's own inventory sprite. Each is gripped by the
+  hand, and whatever the hand or body would hide is left out (see below).
 - icons/effects/boil_over.dmi, state "boil_over": eight frames played once.
   Froth wells up over a vessel's rim, spills down both sides and steams.
   It is drawn where a held vessel sits and is centred for one on a bench.
@@ -25,6 +24,7 @@ It owns four sheets:
 
 To change the look, edit this script and rerun it; do not hand-edit the DMIs.
 """
+import re
 import sys
 from pathlib import Path
 from PIL import Image, PngImagePlugin
@@ -56,7 +56,9 @@ NITRE = [(255, 240, 190), (255, 206, 79), (215, 214, 189), (194, 192, 156), (132
 ROPE = [(244, 226, 184), (222, 196, 146), (192, 162, 112), (152, 122, 80), (110, 84, 54)]
 # froth and steam
 # the blasting cap's copper tube; the blasting machine's wooden box, steel plunger and brass plate
-COPPER = [(244, 170, 110), (212, 112, 60), (150, 70, 38)]
+COPPER = [(232, 150, 92), (196, 112, 60), (112, 56, 30)]
+CAP_MOUTH = (20, 16, 10)
+CAP_CLOSED = (118, 116, 112)
 BOX = [(150, 106, 62), (112, 76, 44), (78, 52, 32)]
 PLUNGER = [(196, 198, 204), (132, 134, 142)]
 BRASS = (232, 190, 74)
@@ -67,7 +69,22 @@ STEAM = (236, 240, 240)
 FROTH_EDGE = (104, 92, 72)
 FROTH_EDGE_ALPHA = 190
 
+# the radio detonator's olive case, dark face, steel aerial, lamp and buttons
+# (explosives_chemistry.dmi, a step lighter so it reads at this size)
+RADIO = [(142, 156, 108), (101, 113, 79), (58, 62, 44)]
+RADIO_FACE = (30, 28, 28)
+AERIAL = [(150, 154, 158), (62, 64, 71)]
+LAMP = [(150, 16, 20), (255, 72, 70)]
+BUTTONS = (206, 180, 62)
+# plastic explosive's green wrap and black tape (grenade.dmi, a step lighter)
+PLASTIC = [(98, 134, 88), (66, 95, 61), (42, 62, 38)]
+TAPE = (20, 20, 20)
+
 KEY = {
+    'J': RADIO[0], 'j': RADIO[1], 'i': RADIO[2], 'K': RADIO_FACE, 'A': AERIAL[0], 'E': AERIAL[1],
+    'l': LAMP[0], 'L': LAMP[1], 'M': BUTTONS,
+    'P': PLASTIC[0], 'f': PLASTIC[1], 'F': PLASTIC[2], 'O': TAPE,
+    'D': CAP_MOUTH, 'I': CAP_CLOSED,
     'H': CLAY[0], 'C': CLAY[1], 'c': CLAY[2], 'd': CLAY[3], 'e': CLAY[4],
     'p': PITCH, 'w': WICK[0], 'v': WICK[1],
     'G': KIT[0], 'b': KIT[1], 'B': KIT[2], 'n': KIT[3], 't': KIT_TOOL[0], 'T': KIT_TOOL[1],
@@ -77,79 +94,247 @@ KEY = {
     'W': BOX[0], 'X': BOX[1], 'y': BOX[2], 'S': PLUNGER[0], 'm': PLUNGER[1], 'a': BRASS,
 }
 
-# Each is drawn in the left fist of a figure facing south, at the size and in
-# the flat colours of the game's other small held things (the beaker and cable
-# coil in lefthand.dmi, the grenade in lefthand_weapons.dmi): no outline, two
-# to four colours, four or five pixels wide. (x, y, rows).
-# a round-bellied clay pot, lit from the upper left, the wick out of its neck
-THUNDERCLAP = (20, 16, (
-    '..v.',
-    '.dd.',
-    'CHcd',
-    'CCcd',
-    'Ccdd',
-    '.dd.',
-))
-THUNDERCLAP_WICK_TIP = (22, 15)
+# How a held thing is drawn. The player must look like they are holding it, and
+# each direction shows only what could be seen from there:
+#
+# - facing the viewer (south): the thing is in front of the arm, and the
+#   fingers close over the part they grip;
+# - the near hand side on (left hand facing west, right hand facing east): the
+#   back of the hand is towards the viewer, so the hand and arm cover the thing
+#   and only what sticks out past them shows. It is drawn from the side;
+# - facing away (north): the thing is in front of the arm, so the whole body
+#   covers it and only what reaches past its outline shows;
+# - the far hand side on: the body covers it, and what the hand holds out in
+#   front of the body shows.
+#
+# Covered pixels are left empty, so the skin, glove or sleeve under them shows.
+# Each thing is a pair for the left hand: (x, y, rows) facing south, and
+# (x, y, rows) side on facing west. The other views and the right hand follow.
+# The left hand covers x 20-23, y 18-21 facing south and x 16-19 facing west.
+#
+# Size and colour match the game's small held things: no outline, a few flat
+# colours, four or five pixels wide.
 
-# the measuring glass in the fist, the tool's handle standing out of it
-EXTRACTION_KIT = (20, 16, (
+# a round-bellied clay pot sitting in the hand, its wick up
+THUNDERCLAP = ((20, 13, (
+    '..v..',
+    '..dd.',
+    '.CHcd',
+    'CHCcd',
+    'CCccd',
+    '.Ccd.',
+    '.cdd.',
+)), (12, 14, (
+    '..v..',
+    '..dd.',
+    '.CHcd',
+    'CHCcd',
+    'CCccd',
+    '.Ccd.',
+)))
+THUNDERCLAP_WICK_TIP = ((22, 12), (14, 13))
+
+# the measuring glass gripped low, the tool's handle standing out of it
+EXTRACTION_KIT = ((20, 12, (
     '...T',
+    '..T.',
     'GGTG',
-    'nbB.',
-    'nB..',
-    'nb..',
-    '.n..',
-))
+    'nBBb',
+    'nBBb',
+    'nBBb',
+    '.nB.',
+)), (13, 13, (
+    'T...',
+    '.T..',
+    'GTGG',
+    'nBBb',
+    'nBBb',
+    '.nBb',
+)))
 
-SALTPETER = (20, 19, (
+# a lump of rock cupped in the fingers
+SALTPETER = ((20, 15, (
     '.NN.',
+    'NYYg',
+    'YgsN',
+    'gsxs',
+    'sxxx',
+)), (13, 16, (
+    '.NNg',
     'NYgs',
-    '.sx.',
-))
+    'Ygsx',
+    '.sxx',
+)))
 
-# A flat coil of rope held by its near side: pale turns, the dark eye of the
-# coil, the shaded underside and one loose end.
-ROPE_COIL = (19, 20, (
-    '.rrr.',
-    'rrkrr',
-    'rqkqr',
-    '.qqq.',
-    '....q',
-))
+# a coil hung from the fist: a ring from the front, its thin edge from the side
+ROPE_COIL = ((19, 19, (
+    '.rRRr.',
+    'rRRRRr',
+    'rq..rq',
+    'rq..rq',
+    'rq..rq',
+    'rrqqrq',
+    '.qrqq.',
+    '....k.',
+)), (16, 19, (
+    'Rrq',
+    'Rrq',
+    'Rrq',
+    'Rqq',
+    'Rrq',
+    'Rrq',
+    '.qk',
+)))
 
-# a short copper tube lying across the fist
-BLASTING_CAP = (20, 18, (
-    'UUuz',
-    '.uz.',
-))
+# A copper tube standing up out of the fingers. As on its icon, an empty one
+# has a dark open end; a filled one is crimped and closed.
+BLASTING_CAP = ((21, 13, (
+    'DD',
+    'Uz',
+    'uz',
+    'uz',
+    'uz',
+    'uz',
+)), (14, 14, (
+    'DD',
+    'Uz',
+    'uz',
+    'uz',
+    'uz',
+)))
+BLASTING_CAP_FILLED = ((21, 13, (
+    'II',
+    'Uz',
+    'zz',
+    'uz',
+    'uz',
+    'uz',
+)), (14, 14, (
+    'II',
+    'Uz',
+    'zz',
+    'uz',
+    'uz',
+)))
 
-# the box carried by its plunger: the T handle in the fist, the box under it
-BLASTING_MACHINE = (19, 15, (
-    '.SSm.',
-    '..S..',
-    '..m..',
+# The box hangs from its plunger: the fist round the handle, whose ends show
+# from the front, and the bare rod between the hand and the box.
+BLASTING_MACHINE = ((19, 20, (
+    'SSSSSm',
+    '..Sm..',
+    '..Sm..',
+    'WWWWWX',
+    'WXaaXy',
+    'WXXXXy',
+    'Xyyyyy',
+)), (15, 20, (
+    '..Sm.',
+    '..Sm.',
+    '..Sm.',
     'WWWWX',
-    'WXaXy',
+    'WXXXy',
     'WXXXy',
     'Xyyyy',
-))
+)))
+# the plunger pushed home: the hand down on the lid, no rod showing
+BLASTING_MACHINE_ACTIVE = ((19, 20, (
+    'SSSSSm',
+    'WWWWWX',
+    'WXaaXy',
+    'WXXXXy',
+    'Xyyyyy',
+)), (15, 20, (
+    '..Sm.',
+    'WWWWX',
+    'WXXXy',
+    'WXXXy',
+    'Xyyyy',
+)))
 
-# The rod is a one pixel line through the fist, up and outward.
-ROD_FROM = (20, 22)
-ROD_LENGTH = 9
+# A handset upright in the fist, the fingers round its grip: aerial, dark face
+# with the lamp, and buttons above them. From the side it is only as thick as
+# its edge, and its face is turned away.
+RADIO_DETONATOR = ((20, 10, (
+    '...A',
+    '...E',
+    '...E',
+    'JJJi',
+    'JKKi',
+    'JlKi',
+    'JMMi',
+    'Jjji',
+    'jjji',
+    'jjji',
+    'jjji',
+)), (13, 10, (
+    '..A.',
+    '..E.',
+    '..E.',
+    'JJji',
+    'Kjji',
+    'Kjji',
+    'Mjji',
+    'Jjji',
+    'Jjji',
+    'Jjji',
+    'jjji',
+)))
+# the button pressed: the lamp lit, its light on the face
+RADIO_DETONATOR_ACTIVE = ((20, 10, (
+    '...A',
+    '...E',
+    '...E',
+    'JJJi',
+    'JLli',
+    'JLLi',
+    'JMMi',
+    'Jjji',
+    'jjji',
+    'jjji',
+    'jjji',
+)), (13, 10, (
+    '..A.',
+    '..E.',
+    '..E.',
+    'JJji',
+    'Ljji',
+    'Ljji',
+    'Mjji',
+    'Jjji',
+    'Jjji',
+    'Jjji',
+    'jjji',
+)))
 
-# A small thing in the left fist of a figure facing south covers x 20-23 from
-# about y 16 to 21, and a hanging one reaches y 25. Where that art goes in
-# the other views, measured on the toxin bottle, beaker and cable coil in
-# lefthand.dmi and righthand.dmi: x becomes TOTAL - x when mirrored, or moves
-# by a shift. The body covers x 7-23, so its own mirror is 31 - x.
-BODY_MIRROR = 31
-LEFT_WEST_SHIFT = -5
-RIGHT_EAST_MIRROR = 36
-# A long thing leans forward when seen side on, as the rods do.
-RIGHT_EAST_SHIFT = -7
-LEFT_WEST_MIRROR = 38
+# a block of plastic explosive in its green wrap, a band of black tape round it
+PLASTIC_EXPLOSIVE = ((20, 14, (
+    'PPPOP',
+    'PffOf',
+    'PffOf',
+    'fffOF',
+    'fFFOF',
+)), (12, 15, (
+    'PPOP',
+    'PfOf',
+    'PfOf',
+    'ffOF',
+    'fFOF',
+)))
+
+# The rod is a one pixel line through the fist: up and outward from the front,
+# up and forward from the side. (x, y, step of x every other row)
+ROD_FROM = ((20, 23, 1), (17, 23, -1))
+ROD_LENGTH = 12
+
+# The body's outline facing south or north is its own mirror about x 15, and
+# the side views are each other's mirror about x 15.5.
+FRONT_MIRROR = 30
+SIDE_MIRROR = 31
+# Side on, the far hand is held this much further forward than the near one.
+FAR_HAND_FORWARD = 5
+SOUTH, NORTH, EAST, WEST = range(4)
+BODY_DMI = 'icons/mob/human_races/r_human.dmi'
+BODY_PARTS = ('head', 'torso', 'groin', 'l_arm', 'r_arm', 'l_hand', 'r_hand', 'l_leg', 'r_leg', 'l_foot', 'r_foot')
 
 
 def new():
@@ -171,21 +356,32 @@ def pixel_map(art):
     return im
 
 
+def views(art):
+    """The thing from the front, from its side, and from behind, where no plate shows."""
+    front, side = art
+    x, y, rows = front
+    return [pixel_map(front), pixel_map(side), pixel_map((x, y, [row.replace('a', 'X') for row in rows]))]
+
+
 def rod():
-    im = new()
-    x0, y0 = ROD_FROM
-    for k in range(ROD_LENGTH):
-        put(im, x0 + (k + 1) // 2, y0 - k, ROD[2] if k % 2 else ROD[1])
-    return im
+    out = []
+    for x0, y0, step in ROD_FROM:
+        im = new()
+        for k in range(ROD_LENGTH):
+            put(im, x0 + step * (k // 2), y0 - k, ROD[2] if k % 2 else ROD[1])
+        out.append(im)
+    return out + out[:1]
 
 
 def lit(base, frame):
     """The burning wick end over the pot: two frames that trade places."""
-    im = base.copy()
-    x, y = THUNDERCLAP_WICK_TIP
-    put(im, x, y, SPARK[frame])
-    put(im, x + (1 if frame else -1), y - 1, SPARK[1 - frame])
-    return im
+    out = []
+    for im, (x, y) in zip(base, THUNDERCLAP_WICK_TIP + THUNDERCLAP_WICK_TIP[:1]):
+        im = im.copy()
+        put(im, x, y, SPARK[frame])
+        put(im, x + (1 if frame else -1), y - 1, SPARK[1 - frame])
+        out.append(im)
+    return out
 
 
 def mirrored(im, total):
@@ -205,37 +401,72 @@ def moved(im, dx, dy):
     return out
 
 
-def held_dirs(base, long=False):
-    """(left hand, right hand) frames for south, north, east, west.
+def body_masks():
+    """({part: pixels per direction}, whole body per direction) of a bare man."""
+    sheet = Image.open(ROOT / BODY_DMI)
+    text = sheet.info['Description']
+    sheet = sheet.convert('RGBA')
+    starts, at = {}, 0
+    for name, dirs, frames in re.findall(r'state = "(.*?)"\n\tdirs = (\d+)\n\tframes = (\d+)', text):
+        starts.setdefault(name, at)
+        at += int(dirs) * int(frames)
+    parts = {}
+    for part in BODY_PARTS:
+        parts[part] = []
+        for d in range(4):
+            row, column = divmod(starts[part + '_m'] + d, sheet.width // S)
+            cell = sheet.crop((column * S, row * S, column * S + S, row * S + S))
+            parts[part].append({(x, y) for x in range(S) for y in range(S) if cell.getpixel((x, y))[3]})
+    return parts, [set().union(*(p[d] for p in parts.values())) for d in range(4)]
 
-    Facing the viewer or away, the thing is in its own fist. Side on, only the
-    near hand's shows; the far hand is behind the body, so its frame is empty."""
-    flip = mirrored(base, BODY_MIRROR)
-    if long:
-        west, east = mirrored(base, LEFT_WEST_MIRROR), moved(base, RIGHT_EAST_SHIFT, 0)
-    else:
-        west, east = moved(base, LEFT_WEST_SHIFT, 0), mirrored(base, RIGHT_EAST_MIRROR)
-    left = [base, flip, new(), west]
-    right = [flip, base, east, new()]
+
+def covered(im, pixels):
+    """The art without the pixels something nearer to the viewer covers."""
+    out = im.copy()
+    for xy in pixels:
+        out.putpixel(xy, (0, 0, 0, 0))
+    return out
+
+
+def held_dirs(art, masks):
+    """(left hand, right hand) frames for south, north, east, west."""
+    front, side, back = art
+    parts, body = masks
+    south = covered(front, parts['l_hand'][SOUTH])
+    north = covered(mirrored(back, FRONT_MIRROR), body[NORTH])
+    near = covered(side, parts['l_hand'][WEST] | parts['l_arm'][WEST])
+    far = covered(moved(mirrored(side, SIDE_MIRROR), FAR_HAND_FORWARD, 0), body[EAST])
+    left = [south, north, far, near]
+    right = [mirrored(south, FRONT_MIRROR), mirrored(north, FRONT_MIRROR), mirrored(near, SIDE_MIRROR), mirrored(far, SIDE_MIRROR)]
     return left, right
+
+
+HELD_ARTS = (
+    ('extraction_kit', EXTRACTION_KIT),
+    ('saltpeter', SALTPETER),
+    ('rope', ROPE_COIL),
+    ('blasting_cap', BLASTING_CAP),
+    ('blasting_cap_filled', BLASTING_CAP_FILLED),
+    ('blasting_machine', BLASTING_MACHINE),
+    ('blasting_machine_active', BLASTING_MACHINE_ACTIVE),
+    ('radio_detonator', RADIO_DETONATOR),
+    ('radio_detonator_active', RADIO_DETONATOR_ACTIVE),
+    ('plastic_explosive', PLASTIC_EXPLOSIVE),
+)
 
 
 def held_states():
     """[(state, frames, delay, [[image per dir] per frame])] for each hand."""
-    pot = pixel_map(THUNDERCLAP)
+    pot = views(THUNDERCLAP)
     arts = [
         ('stirring_rod', [rod()]),
-        ('extraction_kit', [pixel_map(EXTRACTION_KIT)]),
-        ('saltpeter', [pixel_map(SALTPETER)]),
-        ('rope', [pixel_map(ROPE_COIL)]),
         ('thunderclap', [pot]),
         ('thunderclap_lit', [lit(pot, 0), lit(pot, 1)]),
-        ('blasting_cap', [pixel_map(BLASTING_CAP)]),
-        ('blasting_machine', [pixel_map(BLASTING_MACHINE)]),
-    ]
+    ] + [(name, [views(art)]) for name, art in HELD_ARTS]
+    masks = body_masks()
     left, right = [], []
     for name, frames in arts:
-        pairs = [held_dirs(f, long=name == 'stirring_rod') for f in frames]
+        pairs = [held_dirs(f, masks) for f in frames]
         left.append((name, 4, 2 if len(frames) > 1 else 0, [p[0] for p in pairs]))
         right.append((name, 4, 2 if len(frames) > 1 else 0, [p[1] for p in pairs]))
     return left, right

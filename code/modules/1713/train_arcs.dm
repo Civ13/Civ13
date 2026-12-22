@@ -156,7 +156,7 @@
 /proc/train_arc_at(turf/T)
 	if (!T)
 		return null
-	return locate(/obj/structure/rails/arc) in T
+	return storey_locate_at(/obj/structure/rails/arc, T, 0)
 
 // A sharp corner has no wear allowance on a curve; a wide curve has its own
 // limit (train_derail.dm). 0 off a curve.
@@ -379,7 +379,7 @@
 /obj/structure/rails/arc/proc/arc_pieces()
 	. = list()
 	for (var/turf/T in arc_tiles())
-		for (var/obj/structure/rails/arc/A in T)
+		for (var/obj/structure/rails/arc/A in T) // any storey: the curve's own pieces, told by their numbers
 			if (A.arc_sx == arc_sx && A.arc_sy == arc_sy && A.arc_h1 == arc_h1 && A.arc_b == arc_b && A.arc_radius == arc_radius)
 				. += A
 
@@ -408,7 +408,7 @@
 	if (null in all)
 		return "There is no room for the corner here."
 	for (var/turf/T in all)
-		if ((locate(/obj/structure/trains) in T) || (locate(/obj/structure/train_part) in T))
+		if ((storey_locate(/obj/structure/trains, T, src)) || (storey_locate(/obj/structure/train_part, T, src)))
 			return "Move the wagons off the track first."
 		if (!(T in mine))
 			if (track_piece_at(T))

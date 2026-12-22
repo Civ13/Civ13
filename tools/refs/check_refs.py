@@ -3,7 +3,8 @@
 
 A raw reference is a field that points straight at something elsewhere in the world. It should
 be a lazy field (LAZY_VAR + SET_LAZY, core/datums/lazy_fields.dm), a weak tmp field (SET_WEAK), or
-marked as carried when it points at something the holder carries in its contents.
+marked "// carried" (it sits in the holder's contents), "// owned" (the holder makes and deletes it) or
+"// holder" (it is whatever carries or made this one).
 
     check_refs.py scan  --dme game.dme                  # counts by kind and folder
     check_refs.py check --dme game.dme --baseline refs-baseline.json [--allowed-baseline base.json] [--json]
@@ -23,11 +24,14 @@ from dataclasses import dataclass, field as dc_field
 from pathlib import Path
 
 OBJECT_ROOTS = ('obj', 'mob', 'atom')
-CARRIED_MARK = re.compile(r'//\s*carried\b')
+# What the holder carries (in its contents), owned (made and deleted by it) or its own holder (whatever carries
+# or made it): these come and go together, so a straight pointer is right.
+CARRIED_MARK = re.compile(r'//\s*(?:carried|owned|holder)(?=$|[\s:;,.])')
 PROC_DEF = re.compile(r'^(?P<path>[\w/]*?)(?P<name>\w+)\s*\((?P<args>.*)\)\s*(?:as\s+[\w|]+\s*)?$')
 VAR_DECL = re.compile(
     r'^(?P<prefix>(?:/?[\w]+/)*?)var/(?P<mods>(?:(?:tmp|global|static|const|final)/)*)(?P<type>[\w/]+?)/(?P<name>\w+)\s*(?:=\s*(?P<value>.*))?$')
 VARBLOCK_CHILD = re.compile(r'^(?P<mods>(?:(?:tmp|global|static|const|final)/)*)(?P<type>[\w/]+?)/(?P<name>\w+)\s*(?:=\s*(?P<value>.*))?$')
+LAZY_DECL = re.compile(r'^LAZY_VAR\(\s*(?P<type>[\w/]+)\s*,\s*(?P<name>\w+)\s*\)$')
 KEYWORDS = {'if', 'else', 'for', 'while', 'do', 'switch', 'spawn', 'return', 'set', 'del', 'try', 'catch', 'throw'}
 
 
@@ -62,6 +66,17 @@ class Proc:
     locals: set = dc_field(default_factory=set)
     args: set = dc_field(default_factory=set)
     types: dict = dc_field(default_factory=dict)  # local or argument name -> declared type path, when typed
+    declared: list = dc_field(default_factory=list)  # (line, name, type path or None) for each local, in order
+
+    def declare(self, line, name, type_path):
+        self.locals.add(name)
+        self.types[name] = type_path
+        self.declared.append((line, name, type_path))
+
+    def type_at(self, name, line):
+        """The type name has on a line: two loops of one proc may each declare their own variable of that name."""
+        before = [t for number, n, t in self.declared if n == name and number <= line]
+        return before[-1] if before else self.types.get(name)
 
 
 def strip_comment(line):
@@ -105,6 +120,8 @@ def is_object_type(type_path):
 
 
 def kind_of(f, unsaved=False):
+    if 'lazy/' in f.mods:
+        return None
     if f.type.strip('/').split('/')[0] == 'turf':
         return 'place'
     if not is_object_type(f.type):
@@ -138,8 +155,11 @@ class Codebase:
         self.config = config or {}
         self.overrides = {}  # type -> {var: value} set at type level
         self.fields = []
+        self.globals = {}  # typed world globals -> their type
         self.procs = []
         self.lines = {}
+        self._by_name = None
+        self._procs_naming = None
         self._weak_names = None
         self._weak_done = {}
         for path in read_includes(self.dme):
@@ -196,11 +216,9 @@ class Codebase:
                 current_proc.end = number
                 m = re.match(r'var/((?:[\w]+/)*?)(\w+)\s*(?:=|$|\bas\b|\bin\b)', body)
                 if m:
-                    current_proc.locals.add(m.group(2))
-                    current_proc.types[m.group(2)] = declared_type(m.group(1))
-                for m in re.finditer(r'for\s*\(\s*var/((?:[\w]+/)*?)(\w+)', body):
-                    current_proc.locals.add(m.group(2))
-                    current_proc.types[m.group(2)] = declared_type(m.group(1))
+                    current_proc.declare(number, m.group(2), declared_type(m.group(1)))
+                for m in re.finditer(r'for\s*\(\s*var/((?:[\w]+/)*?)(\w+)(?![\w/])', body):
+                    current_proc.declare(number, m.group(2), declared_type(m.group(1)))
                 continue
             context = ''
             context_kind = None
@@ -214,6 +232,11 @@ class Codebase:
                 m = VARBLOCK_CHILD.match(body)
                 if m:
                     self.add_field(block_path, block_mods + (m.group('mods') or ''), m, rel, number, text)
+                continue
+            m = LAZY_DECL.match(body)
+            if m and context:
+                # Converted already: kept so that chains through it (seat.gun.mount) have a type.
+                self.fields.append(Field(context, m.group('name'), '/' + m.group('type').strip('/'), 'lazy/', rel, number, '', False))
                 continue
             m = VAR_DECL.match(body)
             if m:
@@ -269,6 +292,8 @@ class Codebase:
 
     def add_field(self, owner, mods, m, rel, number, text):
         if any(x in mods for x in ('global/', 'static/', 'const/')) or not owner:
+            if not owner:
+                self.globals[m.group('name')] = '/' + m.group('type').strip('/')
             return
         value = (m.group('value') or '').strip()
         self.fields.append(Field(owner, m.group('name'), '/' + m.group('type').strip('/'), mods, rel, number, value,
@@ -283,6 +308,16 @@ class Codebase:
             if k in kinds:
                 out.append((k, f))
         return out
+
+    def procs_naming(self, name):
+        """The procs whose body names `name`, in file order (one pass over the code, then a lookup)."""
+        if self._procs_naming is None:
+            self._procs_naming = {}
+            for proc in self.procs:
+                body = '\n'.join(self.lines[proc.file][proc.start:proc.end])
+                for word in set(re.findall(r'\w+', body)):
+                    self._procs_naming.setdefault(word, []).append(proc)
+        return self._procs_naming.get(name, [])
 
     def weak_done(self, f):
         """TRUE for a weak field that is set with SET_WEAK and has no write left to rewrite."""
@@ -300,6 +335,15 @@ class Codebase:
             probe.fix_writes(f, 'weak')
             self._weak_done[f.key] = not probe.edits and not probe.manual
         return self._weak_done[f.key]
+
+    def declared_field(self, owner, name):
+        """The field a value of this declared type has under that name (its own or inherited), or None."""
+        if self._by_name is None:
+            self._by_name = {}
+            for f in self.fields:
+                self._by_name.setdefault(f.name, []).append(f)
+        found = [f for f in self._by_name.get(name, []) if owner == f.owner or owner.startswith(f.owner + '/')]
+        return max(found, key=lambda f: len(f.owner)) if found else None
 
     def find_field(self, owner, name):
         """The declaration of owner.name, looking up the type path for an inherited field."""
@@ -331,21 +375,21 @@ def write_baseline(path, keys):
 
 
 def check(code, baseline, detailed=False):
-    raw = code.raw_fields()
-    keys = {f.key for _, f in raw}
     problems = []
-    for kind, f in raw:
+    for kind, f in code.raw_fields():
         if f.key in baseline:
             continue
         hint = 'declare it with LAZY_VAR and set it with SET_LAZY' if kind == 'lazy' else 'set it with SET_WEAK'
-        message = f'{f.key} points straight at {f.type}; {hint}, or mark it "// carried" when the holder carries it (fix: check_refs.py fix --field {f.key})'
+        message = f'{f.key} points straight at {f.type}; {hint}, or mark it "// carried", "// owned" or "// holder" when the two come and go together (fix: check_refs.py fix --field {f.key})'
         problems.append({'file': f.file, 'line': f.line, 'key': f.key, 'kind': kind, 'message': message})
-    for key in sorted(baseline - keys):
-        problems.append({'file': None, 'line': None, 'key': key, 'kind': 'stale',
-                         'message': f'{key} is no longer a raw reference; remove it from the baseline'})
     if detailed:
         return problems
-    return [f"{p['file']}:{p['line']}: {p['message']}" if p['file'] else f"refs-baseline: {p['message']}" for p in problems]
+    return [f"{p['file']}:{p['line']}: {p['message']}" for p in problems]
+
+
+def stale(code, baseline):
+    """Listed fields that are gone. Two merges that cross leave these on the base branch, so they are a note, not a failure."""
+    return sorted(baseline - {f.key for _, f in code.raw_fields()})
 
 
 # ---------------------------------------------------------------------------
@@ -365,16 +409,28 @@ class Fixer:
     def set_line(self, rel, number, text):
         self.edits.setdefault(rel, {})[number - 1] = text
 
-    def receiver_type(self, proc, target):
-        """The declared type of target in proc (a typed local, argument or field of the proc's type), or None."""
+    def receiver_type(self, proc, target, line):
+        """The declared type target has on a line of proc (a typed local, argument or field of the proc's type), or None."""
+        if re.fullmatch(r'\w+(?:\.\w+)+', target):
+            # A chain (axis.engine): the declared type of each field in turn.
+            first, *rest = target.removeprefix('src.').split('.')
+            found = proc.owner if first == 'src' else self.receiver_type(proc, first, line)
+            for name in rest:
+                f = self.code.declared_field(found, name) if found else None
+                found = f.type if f else None
+            return found
         if not re.fullmatch(r'\w+', target):
             return None
+        if target == 'src':
+            return proc.owner
+        if target == 'usr':
+            return '/mob'
         if target in proc.types:
-            return proc.types[target]
+            return proc.type_at(target, line)
         if target in proc.locals or target in proc.args:
             return None
         f = self.code.find_field(proc.owner, target)
-        return f.type if f else None
+        return f.type if f else self.code.globals.get(target)
 
     def fix_field(self, f, kind):
         """Converts f whole or not at all: when any write needs a person, f is left as it was.
@@ -394,14 +450,18 @@ class Fixer:
     def fix_writes(self, f, kind):
         macro, macro_on = ('SET_LAZY', 'SET_LAZY_ON') if kind == 'lazy' else ('SET_WEAK', 'SET_WEAK_ON')
         name = re.escape(f.name)
-        bare = re.compile(rf'^(?P<lead>\s*)(?P<src>src\.)?{name}\s*=(?!=)\s*(?P<expr>.+?)\s*$')
-        other = re.compile(rf'^(?P<lead>\s*)(?P<target>[\w\[\]\.]+?)\.{name}\s*=(?!=)\s*(?P<expr>.+?)\s*$')
+        lead = r'(?P<lead>\s*(?:(?:if\s*\(.*\)|else)\s+)?)'
+        bare = re.compile(rf'^{lead}(?P<src>src\.)?{name}\s*=(?!=)\s*(?P<expr>.+?)\s*$')
+        other = re.compile(rf'^{lead}(?P<target>[\w\[\]\.]+?)\.{name}\s*=(?!=)\s*(?P<expr>.+?)\s*$')
         anywhere = re.compile(rf'(?<![\w"])(?:\.|\b){name}\s*=(?!=)')
-        for proc in self.code.procs:
+        for proc in self.code.procs_naming(f.name):
             owned = proc.owner == f.owner or proc.owner.startswith(f.owner + '/')
             for number in range(proc.start + 1, proc.end + 1):
                 text = strip_comment(self.line(proc.file, number).rstrip('\r'))
                 if not anywhere.search(text):
+                    continue
+                if re.search(rf'\w\??:{name}\s*=(?!=)', text):
+                    self.manual.append(f'{proc.file}:{number}: write to :{f.name}, whose type the tool cannot confirm')
                     continue
                 m = bare.match(text)
                 if m and not text.strip().startswith(('var/', 'for')):
@@ -412,18 +472,18 @@ class Fixer:
                     continue
                 m = other.match(text)
                 if m and m.group('target') != 'src':
-                    receiver = self.receiver_type(proc, m.group('target'))
+                    receiver = self.receiver_type(proc, m.group('target'), number)
                     if receiver and (receiver == f.owner or receiver.startswith(f.owner + '/')):
                         self.set_line(proc.file, number, f'{m.group("lead")}{macro_on}({m.group("target")}, {f.name}, {m.group("expr")})')
                     elif receiver is None or f.owner.startswith(receiver + '/'):
                         # Untyped, or typed as an ancestor: it may be another type's field of that name.
                         self.manual.append(f'{proc.file}:{number}: write to .{f.name} on {m.group("target")}, whose type the tool cannot confirm')
                     continue
-                if f'.{f.name}' in text or (owned and re.search(rf'\b{name}\s*=(?!=)', text) and f.name not in proc.locals):
+                if re.search(rf'\.{name}\s*=(?!=)', text) or (owned and re.search(rf'\b{name}\s*=(?!=)', text) and f.name not in proc.locals):
                     self.manual.append(f'{proc.file}:{number}: write to {f.name} inside an expression; rewrite it by hand')
         for rel, lines in self.code.lines.items():
             for i, text in enumerate(lines, 1):
-                if re.search(rf'vars\s*\[\s*"{name}"\s*\]\s*=(?!=)', text):
+                if f'"{f.name}"' in text and re.search(rf'vars\s*\[\s*"{name}"\s*\]\s*=(?!=)', text):
                     self.manual.append(f'{rel}:{i}: write to {f.name} through vars[]; rewrite it by hand')
 
     def fix_declaration(self, f):
@@ -515,10 +575,13 @@ def main(argv=None):
         print(f'{len(keys)} raw references written to {args.baseline}')
         return 0
     if args.command == 'check':
+        gone = stale(code, baseline)
         if args.json:
             problems = check(code, baseline, detailed=True)
-            print(json.dumps({'problems': problems}, indent=2))
+            print(json.dumps({'problems': problems, 'stale': gone}, indent=2))
             return 1 if problems else 0
+        for key in gone:
+            print(f'note: {key} is no longer a raw reference; "fix --new" drops it from the baseline')
         problems = check(code, baseline)
         for p in problems:
             print(p)

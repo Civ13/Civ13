@@ -273,12 +273,12 @@
 	for (var/turf/hit in strengths)
 		var/landed = castle_pour_storey(hit, from)
 		pour_splash_effect(hit, liquid)
-		for (var/mob/living/L in hit)
+		for (var/mob/living/L in hit) // any storey: castle_pour_reaches() checks the storey
 			if (castle_pour_reaches(L, landed))
 				pour_hit(L, liquid, hot, strengths[hit], wet_with_lime)
 		// A slick is left on the ground; a deck or walk it lands on drains it off.
 		if (!landed && (liquid == "oil" || liquid == "pitch"))
-			var/obj/effect/castle_slick/old = locate() in hit
+			var/obj/effect/castle_slick/old = storey_locate_at(/obj/effect/castle_slick, hit, 0)
 			if (old)
 				old.expires_at = world.time + 600
 			else
@@ -605,7 +605,7 @@
 	var/turf/T = get_turf(A)
 	if (!T)
 		return
-	var/obj/effect/castle_slick/S = locate() in T
+	var/obj/effect/castle_slick/S = storey_locate(/obj/effect/castle_slick, T, A)
 	if (S)
 		S.ignite()
 	var/turf/up = GetAbove(T)

@@ -230,14 +230,14 @@
 		return water
 	. = list()
 	for (var/turf/T in water)
-		var/obj/structure/strait_boom/B = locate() in T
+		var/obj/structure/strait_boom/B = locate() in T // any storey: a boom floats on the water, one to a tile
 		if (!B || B.broken)
 			. += T
 
 /// Lays or repairs the boom segments on the todo turfs.
 /obj/structure/strait_winch/proc/lay_segments(list/todo)
 	for (var/turf/T in todo)
-		var/obj/structure/strait_boom/B = locate() in T
+		var/obj/structure/strait_boom/B = locate() in T // any storey: a boom floats on the water, one to a tile
 		if (B)
 			B.broken = FALSE
 			B.lowered = FALSE
@@ -415,7 +415,7 @@
 		var/turf/N = get_step(T, heading)
 		if (!N)
 			continue
-		for (var/obj/structure/strait_boom/B in N)
+		for (var/obj/structure/strait_boom/B in N) // any storey: a hull or vehicle carries its whole tile
 			if (B.raised() && !.[B])
 				.[B] = T
 

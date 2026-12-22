@@ -174,6 +174,20 @@ var/global/list/sea_dived_hulls
 				continue
 		.[A] = TRUE
 
+// Under way she is drawn up to half a tile off her own tiles (vehicle_offset_hull.dm),
+// and sight is worked out for the ground and for the deck on it apart, so at
+// the edge of their sight her crew saw the sea's surface where her deck was
+// not shown. The ground under her is drawn as nothing to them.
+/// Returns, as an assoc list (turf = TRUE), the tiles of the dived submarine viewer is aboard within radius of centre, whose ground they should not see.
+/proc/sea_dived_floor_hidden(mob/viewer, turf/centre, radius)
+	. = list()
+	var/datum/craft/K = viewer ? viewer.aloft_in : null
+	if (!istype(K) || !K.body || !centre || !K.sea_dived())
+		return
+	for (var/turf/T in K.body.cells())
+		if (T.z == centre.z && abs(T.x - centre.x) <= radius && abs(T.y - centre.y) <= radius)
+			.[T] = TRUE
+
 /// Keeps what is aboard her drawn at her storey, and lets off what is no longer on her deck.
 /datum/craft/proc/sea_dived_redraw()
 	if (!aloft_aboard)
@@ -187,6 +201,13 @@ var/global/list/sea_dived_hulls
 			sea_dived_draw(M)
 		else
 			aloft_unmark(M)
+	// Her crew's sight goes with her at once, not at their next Life tick.
+	for (var/mob/living/human/H in aloft_aboard)
+		if (H.client)
+			H.loft_under_sight_update()
+			// Her parts moved one by one: decide what they see once more, now that all of her is there.
+			H.client.los_dirty = TRUE
+			H.client.reconcile_geometric_los()
 
 // ---- Going down and coming up ----
 
@@ -196,7 +217,7 @@ var/global/list/sea_dived_hulls
 		return
 	LAZYDISTINCTADD(sea_dived_hulls, src)
 	for (var/turf/T in body.cells())
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: everything aboard dives with her
 			if (M.loc == T && !QDELETED(M) && M.craft_cargo() && !istype(M, /atom/movable/lighting_overlay))
 				aloft_mark(M, src)
 
@@ -477,6 +498,10 @@ var/global/list/sea_dived_hulls
 	var/datum/hull_ledger/L = sea_dived_ledger_at(T)
 	return L && mover.aloft_in != L.craft && storey_of(mover) >= L.dive_storey + L.sea_lowest_deck()
 
+/// Returns TRUE when A stands on another tile and only lies over T because the vessel carrying it is drawn off her tiles: it is not in the way on T.
+/proc/aloft_overhang(atom/movable/A, turf/T)
+	return A.loc != T && A.bound_width <= world.icon_size && A.bound_height <= world.icon_size
+
 // The crew walk about her decks; the step that would take them off is refused
 // (mob_movement.dm, aloft_step).
 /// Steps this human aboard a dived submarine one tile in direct across her deck. Returns TRUE when they moved.
@@ -500,10 +525,10 @@ var/global/list/sea_dived_hulls
 		to_chat(src, SPAN_WARNING("The sea presses on her hull all round. Surface her to go out on deck."))
 		return FALSE
 	for (var/atom/movable/O in here) // any storey: aloft_in picks who rides
-		if (O != src && O.aloft_in == C && (O.flags & ON_BORDER) && !O.CheckExit(src, dest))
+		if (O != src && O.aloft_in == C && (O.flags & ON_BORDER) && !aloft_overhang(O, here) && !O.CheckExit(src, dest))
 			return FALSE
 	for (var/atom/movable/O in dest) // any storey: aloft_in picks who rides
-		if (O != src && O.density && O.aloft_in == C && !O.CanPass(src, here))
+		if (O != src && O.density && O.aloft_in == C && !aloft_overhang(O, dest) && !O.CanPass(src, here, 1.5))
 			return FALSE
 	forceMove(dest)
 	step_x = 0

@@ -32,7 +32,7 @@
 	var/obj/covers/steelplating/F = locate() in T
 	if (QDELETED(F) || F.loc != T || F.health < F.maxhealth * HULL_PRESSURE_MIN_INTEGRITY || istype(F, /obj/covers/steelplating/hold/breach))
 		return FALSE
-	if ((locate(/obj/structure/multiz) in T) || (locate(/obj/structure/cargo_hatch) in T))
+	if ((locate(/obj/structure/multiz) in T) || (locate(/obj/structure/cargo_hatch) in T)) // any storey: a ladder or hatch pierces her hull whatever deck it starts from
 		return FALSE
 	var/obj/covers/C
 	if (top)

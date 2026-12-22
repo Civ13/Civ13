@@ -52,6 +52,34 @@ class StoreySightFilterSources(unittest.TestCase):
         self.assertIn('G.ghost_updown(direction)', FILTER)
         self.assertIn('ghost_updown_buttons_refresh()', GHOST)
 
+    def test_login_forgets_the_pictures_it_emptied(self):
+        login = read('code/game/mob/login.dm')
+        images = read('code/game/mob/login_images.dm')
+        self.assertLess(login.index('client.images = null'), login.index('client.login_images_reset()'))
+        self.assertLess(login.index('client.login_images_reset()'), login.index('\tlogin_images_lost()'))
+        for kept in ('weather_chunk_shown', 'weather_tornado_shown', 'creature_depth_shown', 'item_pile_images'):
+            self.assertIn(f'\t{kept} = null\n', images)
+        for clear in ('loft_wall_sight_clear()', 'loft_under_sight_clear()', 'rock_storey_sight_clear()',
+                      'storey_dug_water_clear()', 'below_deck_sight_clear(src)', 'roofs_client = null'):
+            self.assertIn(clear, images)
+
+    def test_hiding_follows_the_scope(self):
+        for path in ('code/modules/multiz/loft_storeys.dm', 'code/modules/multiz/storey_rock_sight.dm',
+                     'code/modules/multiz/storey_dug_water.dm'):
+            self.assertIn('loft_sight_half(client.view, client.pixel_x, client.pixel_y)', read(path))
+        self.assertIn('loft_sight_half(C.view, C.pixel_x, C.pixel_y)', read('code/modules/naval/below_deck.dm'))
+
+    def test_dizziness_ending_leaves_a_scope_alone(self):
+        sway = read('code/game/mob/animations.dm').split('/mob/living/proc/dizzy_process()\n', 1)[1].split('\n/', 1)[0]
+        self.assertIn('if (client && !dizzycheck)\n\t\tclient.pixel_x = 0', sway)
+
+    def test_periscope_sees_the_surface(self):
+        sub = (ROOT / 'code/modules/1713/machinery/modular_vehicles/ships/submarine.dm').read_text(encoding='utf-8')
+        # Raising it, keeping it up under way and lowering it each set what the watcher sees.
+        self.assertEqual(sub.count('periscope_sight(user, view)'), 1)
+        self.assertEqual(sub.count('periscope_sight(M, view)'), 1)
+        self.assertEqual(sub.count('periscope_sight(user, null)'), 1)
+
 
 if __name__ == '__main__':
     unittest.main()

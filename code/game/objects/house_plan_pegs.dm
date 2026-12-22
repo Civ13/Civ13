@@ -27,7 +27,7 @@
 	var/peg_z = 0
 
 /// What a tile asks a builder for, as build marker wants: the piece first
-/// (the tag shows it), then the floor, then the roof. On a stack of lofts the
+/// (the tag shows it), then the floor, then the roof, then the furniture. On a stack of lofts the
 /// loft floor is asked for on the loft (from the roofing drawn under it) and
 /// the real roof on the room at the bottom (from the roofing drawn on top).
 /datum/house_plan/proc/tile_wants(s, x, y)
@@ -48,6 +48,7 @@
 	if (loft)
 		if (has_roof(s - 1, x, y))
 			. += "loftfloor=loft floor"
+		. += furniture_wants(s, x, y)
 		return
 	key = floor_key(s, x, y)
 	if (key && !house_plan_floors()[key]["cellar"])
@@ -57,6 +58,12 @@
 	key = s ? roof_key(stack_top(s), x, y) : null
 	if (key)
 		. += "roof=[house_plan_roofs()[key]["name"]]"
+	. += furniture_wants(s, x, y)
+
+/// The furniture want of a tile, in a list, or an empty one.
+/datum/house_plan/proc/furniture_wants(s, x, y)
+	var/key = furniture_key(s, x, y)
+	return key ? list("furniture_[key]=[house_plan_furniture()[key]["name"]]") : list()
 
 /// The level storey s of a house whose ground floor is on ground_z stands on,
 /// or 0 when no such level has been built yet.
@@ -139,6 +146,11 @@
 		parts += house_plan_count_text(left[label], label)
 	return "It is pegged out: [pegs] peg\s still ask for [english_list(parts)]."
 
+/// How long pegging a storey of D out takes.
+/proc/house_peg_time(datum/house_plan/D)
+	var/list/box = D.extent()
+	return min(HOUSE_PEG_TIME_MAX, HOUSE_PEG_TIME_BASE + (box[3] - box[1] + 1) * (box[4] - box[2] + 1) * HOUSE_PEG_TIME_TILE)
+
 /// Lets H peg out house plan D on the ground where they stand.
 /obj/item/ship_draught/proc/house_peg_menu(mob/living/human/H, datum/house_plan/D)
 	if (sketch_refused(H))
@@ -151,6 +163,8 @@
 		return
 	var/s = 1
 	var/fresh = !peg_z || !length(peg_set)
+	if (!fresh && faction_plan_redrawn(H, peg_set, draught_code))
+		return
 	var/storey = storey_of(H)
 	if (fresh && storey)
 		to_chat(H, "<span class='warning'>Peg a plan out first from the ground floor, standing in the room.</span>")
@@ -178,9 +192,8 @@
 		return
 	if (QDELETED(src) || QDELETED(H) || loc != H || get_turf(H) != here)
 		return
-	var/tiles = (box[3] - box[1] + 1) * (box[4] - box[2] + 1)
 	H.visible_message("<span class='notice'>[H] starts pegging a plan out on the ground.</span>", "<span class='notice'>You start pegging the plan out.</span>")
-	if (!do_after(H, min(HOUSE_PEG_TIME_MAX, HOUSE_PEG_TIME_BASE + tiles * HOUSE_PEG_TIME_TILE), src) || QDELETED(src) || loc != H || get_turf(H) != here)
+	if (!do_after(H, house_peg_time(D), src) || QDELETED(src) || loc != H || get_turf(H) != here)
 		return
 	var/origin_x = fresh ? here.x - box[1] : peg_x
 	var/origin_y = fresh ? here.y + box[4] : peg_y
@@ -188,7 +201,9 @@
 	if ((practice_room_z && here.z == practice_room_z && s != 1) || !tutorial_workshop_footprint(H, origin_x + box[1], origin_y - box[4], origin_x + box[3], origin_y - box[2], here.z))
 		to_chat(H, SPAN_WARNING("Keep the plan inside your practice workshop on this level."))
 		return
-	var/set_id = fresh ? "house-[H.ckey]-[world.realtime]-[rand(1000, 9999)]" : peg_set
+	// A copy of a posted plan with no site yet gives the plan its site.
+	var/planned = fresh && faction_plan_awaits_pegs(H, peg_set, draught_code)
+	var/set_id = fresh && !planned ? "house-[H.ckey]-[world.realtime]-[rand(1000, 9999)]" : peg_set
 	var/list/result = house_plan_peg_out(D, s, origin_x, origin_y, here.z, set_id, storey)
 	if (!result)
 		to_chat(H, "<span class='warning'>The plan does not fit here: it would run off the edge of the land.</span>")
@@ -209,6 +224,8 @@
 		peg_x = origin_x
 		peg_y = origin_y
 		peg_z = here.z
+		if (planned)
+			faction_plan_sited(set_id, origin_x, origin_y, here)
 	var/list/lines = list("You peg out the [house_plan_storey_name(s)] of [D.name]: [result["pegs"]] peg\s, each tagged with what to build on its tile.")
 	if (result["skipped"])
 		lines += s ? "[result["skipped"]] tile\s have no floor under them yet. Peg this storey again when the roof below is laid." : "[result["skipped"]] tile\s of the cellar lie in rock nobody has reached yet. Peg the cellar again from inside it as you dig."
@@ -235,17 +252,19 @@
 
 /// Toggles whether the peg set set_id is shared with others, if H owns it.
 /obj/item/ship_draught/proc/peg_share_toggle(mob/living/human/H, set_id)
-	if (!istype(H) || build_marker_set_owner(set_id) != H.ckey)
+	if (!istype(H) || build_marker_set_owner(set_id) != H.ckey || faction_plan_site_locked(H, set_id))
 		return
 	if (length(build_markers_shared_with(set_id)))
 		build_markers_share(set_id, "")
 		to_chat(H, SPAN_NOTICE("Only you can see these pegs now."))
 	else if (length(H.civilization) && H.civilization != "none")
 		build_markers_share(set_id, H.civilization)
-		to_chat(H, SPAN_NOTICE("Your faction can see these pegs now, and they can build to them."))
+		to_chat(H, SPAN_NOTICE("Your faction can see these pegs now, and they can build to them. Members who work while away build to them too."))
 
 /// Removes the pegs this sheet placed for H and resets the sheet's peg site.
 /obj/item/ship_draught/proc/house_pegs_forget(mob/living/human/H)
+	if (faction_plan_site_locked(H, peg_set))
+		return
 	var/n = build_markers_pull(peg_set)
 	peg_set = ""
 	peg_x = 0

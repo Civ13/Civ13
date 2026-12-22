@@ -233,8 +233,8 @@
 /obj/structure/vehicleparts/axis/car/rover_sealed/proc/cabin_occupants()
 	. = 0
 	for (var/obj/structure/vehicleparts/frame/F in cabin_frames())
-		for (var/mob/living/human/H in F.loc)
-			if (H.stat != DEAD)
+		for (var/mob/living/human/H in F.loc) // any storey: vehicle_ground_leaves() leaves out who is on another storey
+			if (H.stat != DEAD && !vehicle_ground_leaves(H, F.loc, src))
 				.++
 
 /// Returns the rover charge held in the engine's fuel tank.
@@ -315,7 +315,8 @@
 		return sheltering_cabin() // inside a sealed vehicle (naval/personal_submersible.dm)
 	for (var/obj/structure/vehicleparts/frame/F in loc)
 		var/obj/structure/vehicleparts/axis/car/rover_sealed/R = F.axis
-		if (istype(R) && !QDELETED(R))
+		// Someone on a building's storey over it is not inside.
+		if (istype(R) && !QDELETED(R) && !vehicle_ground_leaves(src, loc, R))
 			return R.cabin()
 	return null
 

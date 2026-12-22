@@ -55,7 +55,7 @@
 /// Updates the icons of all neighbouring tables.
 /obj/structure/table/proc/update_neighbor_table_icons()
 	for (var/direction in list(1,2,4,8,5,6,9,10))
-		var/obj/structure/table/neighbor = locate(/obj/structure/table, get_step(src, direction))
+		var/obj/structure/table/neighbor = storey_locate(/obj/structure/table, get_step(src, direction), src)
 		if (neighbor)
 			neighbor.update_icon()
 
@@ -72,7 +72,7 @@
 		to_chat(usr, SPAN_WARNING("You can't flip the table, it's too heavy."))
 		return
 	else
-		for (var/obj/I in get_turf(src))
+		for (var/obj/I in storey_contents(get_turf(src), src))
 			if (istype(I, /obj/structure/table))
 				var/obj/structure/table/table = I
 				if (table != src) // Check to make sure we aren't trying to flip a table onto the same table in the same flip dir.
@@ -82,7 +82,7 @@
 
 		to_chat(usr, SPAN_NOTICE("You start flipping the table..."))
 		if (do_after(usr, 12, src))
-			for (var/obj/O in get_turf(src))
+			for (var/obj/O in storey_contents(get_turf(src), src))
 				if (istype(O, /obj/structure/table))
 					var/obj/structure/table/table = O
 					if(table != src) // Re-check to make sure we aren't trying to flip a table onto the same table in the same flip dir.
@@ -121,7 +121,7 @@
 				return
 
 	// Check if there's a barrier with opposite direction facing the climbing direction
-	for (var/obj/I in T)
+	for (var/obj/I in storey_contents(T, src))
 		if (I.dir == opposite_dir && istype(I, /obj/structure/window/barrier))
 			to_chat(user, SPAN_WARNING("You can't vault this table. \A [I.name] is blocking the way."))
 			return
@@ -237,12 +237,12 @@
 						inv_direction = 6
 					if (10)
 						inv_direction = 5
-				for (var/obj/structure/window/W in get_step(src,direction))
+				for (var/obj/structure/window/W in storey_contents(get_step(src,direction), src))
 					if (W.dir == inv_direction) //So smooth tables don't go smooth through windows when the window is on the other table's tile
 						skip_sum = TRUE
 						continue
 				if (!skip_sum) //means there is a window between the two tiles in this direction
-					if (locate(/obj/structure/table,get_step(src,direction)))
+					if (storey_locate(/obj/structure/table, get_step(src,direction), src))
 						if (direction <5)
 							dir_sum += direction
 						else
@@ -268,7 +268,7 @@
 				if (dir_sum%16 == 12) //12 doesn't exist as a dir.
 					dir_sum = 4
 			if ((dir_sum%16) in list(5,6,9,10))
-				if (locate(/obj/structure/table,get_step(loc,dir_sum%16)))
+				if (storey_locate(/obj/structure/table, get_step(loc,dir_sum%16), src))
 					table_type = 3 //full table (not the TRUE tile thick one, but one of the 'tabledir' tables)
 				else
 					table_type = 2 //1 tile thick, corner table (treated the same as streight tables in code later on)

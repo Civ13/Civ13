@@ -51,9 +51,9 @@ LOUNGE = Tmpl("Crew Lounge", """
 #xy.t.xy.k#
 #.........#
 #>t<.p.>t<#
-#>t<...>t<#
-#........m#
-#T..B....m#
+#>t<...>t<G
+#.........#
+#T..B...mm#
 ##=G==S#==#
 """, floor="wood", sign="paint3", chair="comfy", table="wtable", door="gdoor", rugs=[("green", 1, 3, 9, 4)],
     L={"x": "sofa_l", "y": "sofa_r", "T": "tv", "B": "billiard"})
@@ -123,7 +123,7 @@ REC = Tmpl("Recreation Lounge", """
 #m.........#
 #..B..p..vt#
 #.....>P<..#
-#k.....^...#
+#k.....^...G
 #k.xy.T.xy.#
 #==========#
 """, floor="wood", sign="paint8", chair="comfy", table="wtable", door="gdoor", rugs=[("red", 6, 3, 9, 5), ("green", 3, 1, 9, 1), ("green", 3, 6, 9, 6)],
@@ -135,7 +135,7 @@ THEATRE = Tmpl("Theatre", """
 #.vvvv.vvvv#
 #.vvvv.vvvv#
 #.vvvv.vvvv#
-#..........#
+#..........G
 #..,,,,,,j.#
 #.ZZZZZZZZ.#
 ############
@@ -200,7 +200,7 @@ LAUNDRY = Tmpl("Laundry", """
 CAPT_QUARTERS = Tmpl("Captain's Quarters", """
 ###+=S##
 #p...dd#
-#......#
+#......+
 #bbn.xy#
 #....t.#
 ###+####
@@ -216,7 +216,7 @@ CAPT_OFFICE = Tmpl("Captain's Office", """
 #....fk#
 #.aCa.k#
 #..^..o#
-#......#
+#......+
 #.>tt<.#
 #.>tt<.#
 #p.xy.p#
@@ -240,7 +240,7 @@ TRAFFIC = Tmpl("Space Traffic Control", """
 ############
 #sKs.srs.ff#
 #.^...^....#
-#,,,,,,,,,,#
+#,,,,,,,,,,+
 #tCt.tCt.xy#
 #.^...^....#
 #,,,,,,,,,,#
@@ -320,7 +320,7 @@ ESC_POST = Tmpl("Escape Security Post", """
 #..^...#.bn#
 #e.....#..o#
 #e...wp#####
-#l..m.....i#
+#l.......mi#
 ##=+==S#####
 """, floor="dark", sign="s_sec",
     L={"g": "gunrack", "d": "decklocker", "e": "bench:4", "b": "padded", "o": "toilet"})
@@ -333,7 +333,7 @@ X....!!....=
 ##...!!....K
  #e.e,,.rxr=
  #i.ss...oo#
- ###########
+ ######+####
 """, floor="tdark", door="sdoor",
     L={"X": "airlock=EVA lock", "s": "suitlocker", "e": "bench:1", "r": "rack,rtoolbox", "x": "rack,fireext", "o": "o2tank"})
 
@@ -438,7 +438,7 @@ G..xy.t.xy..m=
 """, floor="steel", door="gdoor", chair="bchair", rugs=[("blue", 2, 1, 10, 4)], L={"x": "sofa_l", "y": "sofa_r"})
 
 ESC_SUPPLY = Tmpl("Emergency Supplies", """
-############
+##########+#
 =.rxr.,.ss.#
 +.....,.ss.=
 =.cc.r,....=
@@ -448,10 +448,17 @@ ESC_SUPPLY = Tmpl("Emergency Supplies", """
 """, floor="tdark",
     L={"r": "rack,rtoolbox", "x": "rack,firstaid", "s": "suitlocker", "c": "supply", "o": "o2tank", "u": "v_emerg"})
 
+SECTIONS = {
+    "red": ("Escape Shuttle Dock", "Departure Lounge", "Emergency Supplies", "Escape Security Post", "Emergency Operations", "Emergency Storage"),
+    "yellow": ("EVA Prep", "Docking Office", "Escape Pod Bay", "EVA Storage"),
+    "green": ("Gym", "Recreation Lounge", "Theatre", "Arcade", "Barber", "Observation Lounge", "Laundry"),
+}
+
 
 def build():
     L = Level(5, "Deck 3", "Deck 3 - Command and crew", "level-5-deck-3-command")
-    deck_skeleton(L, "Crew Hall", "Recreation Hall", "Docking Hall", "Escape Hall", "Bridge Walk West", "Bridge Walk East")
+    deck_skeleton(L, "Crew Hall", "Recreation Hall", "Docking Hall", "Escape Hall", "Bridge Walk West", "Bridge Walk East",
+                  floors={"Crew Hall": "chevron", "Recreation Hall": "fwood", "Bridge Walk West": "tdark", "Bridge Walk East": "tdark"})
     cabins_n = [cabin(i + 1, RUGS[i]) for i in range(8)]
     cabins_s = [cabin(i + 9, RUGS[i + 4], "S") for i in range(4)]
     L.strip(20, 61, "S", cabins_n + [LOUNGE, MESS, SHOWERS, ARBORETUM], end=92)
@@ -473,8 +480,9 @@ def build():
         if name == "Escape pod":
             L.outside(x - 3, y, "pod")
     for x in (40, 88):
-        outrigger(L, x, True, 7, "solar", 2)
-        outrigger(L, x, False, 7, "solar", 2)
-    dress_halls(L, "blue")
+        outrigger(L, x, True, 7, span=2)
+        outrigger(L, x, False, 7, span=2)
+    dress_halls(L, "blue", SECTIONS, mids={"Crew Hall": "blue", "Recreation Hall": "green"}, plain=("Crew Hall", "Recreation Hall"),
+                cycle=("plant", "comfy", "comfy", "plant", "v", "wcooler", "bin"))
     L.finish(LINKS, START)
     return L

@@ -3,10 +3,9 @@ on:
   pull_request:
     branches: [master]
     paths:
-      - tools/opendream-client/native/**
+      - tools/launcher/native/**
       - tools/server-management/Core/**
       - tools/byond/version.json
-      - tools/opendream-client/channel.json
       - .github/workflows/native-launcher.yml
       - .github/workflows/native-launcher-release.yml
   workflow_dispatch:
@@ -30,23 +29,23 @@ jobs:
         shell: pwsh
         run: |
           $python = (Get-Command python).Source
-          & $python -m unittest discover -s tools/opendream-client/native/tests -p test_release.py -v
+          & $python -m unittest discover -s tools/launcher/native/tests -p test_release.py -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build self-contained executable and check startup
         shell: pwsh
-        run: ./tools/opendream-client/native/Build.ps1 -Dotnet (Get-Command dotnet).Source -Python (Get-Command python).Source
+        run: ./tools/launcher/native/Build.ps1 -Dotnet (Get-Command dotnet).Source -Python (Get-Command python).Source
       - name: Verify packaged registered-instance command with a synthetic catalog
         shell: pwsh
-        run: ./tools/opendream-client/native/tests/registered-instances-packaged.ps1 -Executable ./tools/opendream-client/native/publish/Civ13.exe -FixtureParent $env:RUNNER_TEMP
+        run: ./tools/launcher/native/tests/registered-instances-packaged.ps1 -Executable ./tools/launcher/native/publish/Civ13.exe -FixtureParent $env:RUNNER_TEMP
       - name: Draw the hosting tabs from a pretend host for review
         shell: pwsh
         run: |
           $python = (Get-Command python).Source
           $fixture = Join-Path $env:RUNNER_TEMP 'launcher-fixture'
           $render = Join-Path $env:RUNNER_TEMP 'launcher-render'
-          & $python tools/opendream-client/native/tests/render/host_fixture.py make $fixture
+          & $python tools/launcher/native/tests/render/host_fixture.py make $fixture
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & ./tools/opendream-client/native/publish/Civ13.exe --render-tabs (Join-Path $fixture 'launcher') $render
+          & ./tools/launcher/native/publish/Civ13.exe --render-tabs (Join-Path $fixture 'launcher') $render
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           foreach ($tab in 'hostserver', 'civilizationbot', 'playerhelp', 'updates') {
             $png = Join-Path $render "$tab.png"
@@ -59,7 +58,7 @@ jobs:
           $render = Join-Path $env:RUNNER_TEMP 'launcher-render'
           $dark = Join-Path $render 'dark'
           Set-Content -LiteralPath (Join-Path $root 'appearance.txt') -Value 'dark' -NoNewline -Encoding utf8
-          $output = & ./tools/opendream-client/native/publish/Civ13.exe --render-tabs $root $dark
+          $output = & ./tools/launcher/native/publish/Civ13.exe --render-tabs $root $dark
           $code = $LASTEXITCODE
           $output | ForEach-Object { Write-Output $_ }
           if ($code -ne 0) { exit $code }
@@ -76,8 +75,8 @@ jobs:
       - name: Isolated updater contracts and actual executable replacement
         shell: pwsh
         run: |
-          $version = (Get-Content tools/opendream-client/native/version.json -Raw | ConvertFrom-Json).version
-          dotnet run --project tools/opendream-client/native/tests/Launcher.Tests.csproj -- tools/opendream-client/native/publish/Civ13.exe $version
+          $version = (Get-Content tools/launcher/native/version.json -Raw | ConvertFrom-Json).version
+          dotnet run --project tools/launcher/native/tests/Launcher.Tests.csproj -- tools/launcher/native/publish/Civ13.exe $version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run offline management composition, reader, registration and presentation contracts
         timeout-minutes: 6
@@ -92,10 +91,10 @@ jobs:
           $ErrorActionPreference = 'Stop'
           # Each program pins its own offline NuGet.Config; all use injected facts only.
           $programs = [ordered]@{
-            'tools/opendream-client/native/composition-tests/CompositionTests.csproj' = '^PASS \d+ composition assertions'
-            'tools/opendream-client/native/file-reader-tests/FileReaderTests.csproj' = '^\d+ file-reader assertions passed'
-            'tools/opendream-client/native/registration-tests/RegistrationTests.csproj' = '^PASS \d+ registration-provider assertions'
-            'tools/opendream-client/native/tests/ManagementPresentation/ManagementPresentation.csproj' = '^PASS \d+ launcher management presentation assertions'
+            'tools/launcher/native/composition-tests/CompositionTests.csproj' = '^PASS \d+ composition assertions'
+            'tools/launcher/native/file-reader-tests/FileReaderTests.csproj' = '^\d+ file-reader assertions passed'
+            'tools/launcher/native/registration-tests/RegistrationTests.csproj' = '^PASS \d+ registration-provider assertions'
+            'tools/launcher/native/tests/ManagementPresentation/ManagementPresentation.csproj' = '^PASS \d+ launcher management presentation assertions'
           }
           foreach ($project in $programs.Keys) {
             Push-Location (Split-Path $project)
@@ -112,12 +111,12 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Civ13-Windows-launcher-${{ github.event.pull_request.head.sha || github.sha }}
-          path: tools/opendream-client/native/publish/Civ13.exe
+          path: tools/launcher/native/publish/Civ13.exe
           if-no-files-found: error
       - name: Run offline social contracts with isolated SDK state
         id: social_contracts
         timeout-minutes: 4
-        working-directory: tools/opendream-client/native/tests/SocialContracts
+        working-directory: tools/launcher/native/tests/SocialContracts
         shell: pwsh
         env:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}

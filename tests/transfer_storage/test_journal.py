@@ -32,6 +32,12 @@ def safehouse_freight(fid):
                        'party': 'ckey:hauler', 'from': 'alpha', 'shipment': shipment})
 
 
+def pigeon_flight(fid):
+    return json.dumps({'v': 1, 'kind': 'freight', 'route': 'pigeon', 'id': fid, 'from': 'alpha', 'at': [7, 3, 1],
+                       'bird': ['/mob/living/simple_animal/pigeon', 'pigeon', 12, ['beta', 'loft1', 3, 3, 1]],
+                       'letter': 'item:{"t":"/obj/item/weapon/paper"}'})
+
+
 class FastNode(Node):
     """A world whose characters travel fast and whose loads replay the journal."""
 
@@ -384,6 +390,27 @@ class Freight(unittest.TestCase):
         self.b.crash()
         self.assertNotIn(shipment, self.a.live)
         self.assertEqual([shipment], [item for item in self.b.live if item == shipment])
+
+    def test_pigeon_flight_waits_for_its_dispatch_and_lands_once(self):
+        bird = pigeon_flight('bird1')
+        self.a.live.add(bird)
+        self.a.save()
+
+        # The first reply is lost: the bird stays, and the same bird can try again.
+        recorded = self.a.store.begin_escrow('beta', [bird])
+        run(self.a, self.b)
+        self.assertNotIn(bird, self.b.live)
+        self.assertEqual(recorded, self.a.store.begin_escrow('beta', [bird]))
+
+        self.a.live.remove(bird)
+        self.a.pending.append(recorded[1])
+        self.assertTrue(self.a.store.dispatch_safehouse_forward(recorded[1]))
+        run(self.a, self.b)
+        self.a.crash()  # The save still holds the bird; the replayed departure takes it out.
+        self.b.crash()
+        self.assertNotIn(bird, self.a.live)
+        self.assertEqual([bird], [item for item in self.b.live if item == bird])
+        self.assertEqual([], self.a.store.status()['active'])
 
     def test_safehouse_dispatch_does_not_publish_another_freight_debit(self):
         _, debit = self.a.store.begin_escrow('beta', [freight('a0')])

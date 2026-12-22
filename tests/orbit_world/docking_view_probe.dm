@@ -236,6 +236,9 @@ var/naval_runtime_error = FALSE
 	R = W.reading(TRUE)
 	T = R["target"]
 	naval_check(moved == 10 && T["dx"] == 0 && T["dy"] == 0 && probe_lamps_lit(R), "run in, she lies hatch to hatch with every lamp lit ([moved], [T["dx"]])")
+	port.storey_fitting = 1
+	naval_check(!probe_lamps_lit(helm.docking_reading(crew)) && probe_lamp(helm.docking_reading(crew), "LINED UP") == 0, "a port on another deck than her hatch does not read as lined up")
+	port.storey_fitting = 0
 	rows = R["scan"]
 	var/row = length(rows) == 33 ? rows[17] : ""
 	naval_check(R["radius"] == 16 && copytext(row, 17, 19) == "OD" && copytext(row, 16, 17) == "o" && copytext(row, 19, 20) == "_", "the scope is centred on her hatch, hard against the port ('[copytext(row, 14, 21)]')")

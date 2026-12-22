@@ -146,7 +146,7 @@
 					var byproduct = new/obj/item/stack/ore/charcoal
 					contents += byproduct
 			process()
-			for (var/obj/item/weapon/reagent_containers/glass/small_pot/I in get_turf(src))
+			for (var/obj/item/weapon/reagent_containers/glass/small_pot/I in storey_contents(get_turf(src), src))
 				if (istype(I, /obj/item/weapon/reagent_containers/glass/small_pot) && I.on_stove == TRUE)
 					I.on_stove = FALSE
 					I.reagents.del_reagent("food_poisoning")

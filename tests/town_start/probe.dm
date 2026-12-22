@@ -72,6 +72,10 @@ var/town_runtime_error = FALSE
 		town_check(listing.len == 2 && listing[1] == "City of Hillfolk in the Hills" && listing[2] == "Town of Rivermen in the Lowlands", "the bot listing names the same towns, best first")
 		town_check(town_listing_field() == "towns=City+of+Hillfolk+in+the+Hills&Town+of+Rivermen+in+the+Lowlands" && !findtext(url_encode("a;b&c"), ";") && !findtext(url_encode("a;b&c"), "&"), "the heartbeat field is url-encoded and joined by & ([town_listing_field()])")
 		town_check(town_listing(1).len == 1, "the listing is capped")
+		M.add_faction_town_place("Hillfolk", "Overlap", "", 90, 90, 110, 110, 1)
+		town_check(town_title("A") == "Town of Rivermen in the Lowlands", "another faction's town over the hall does not name the settlement")
+		M.add_faction_town_place("Rivermen", "Newport", "", 95, 95, 105, 105, 1)
+		town_check(town_start_label("A") == "Near the Town of Newport (Rivermen) in the Lowlands", "a settlement whose hall stands in a town of its faction carries its name ([town_start_label("A")])")
 		var/safe = TRUE
 		var/found = 0
 		for (var/i in 1 to 100)

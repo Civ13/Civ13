@@ -69,7 +69,7 @@
 	. = ..()
 	var/side = breakdown_bay_side()
 	for (var/turf/T in block(locate(x + 1, y + 1, z), locate(min(world.maxx, x + side), min(world.maxy, y + side), z)))
-		for (var/obj/structure/airship_helm/W in T)
+		for (var/obj/structure/airship_helm/W in storey_contents(T, src))
 			if (!W.craft || !W.craft.body)
 				continue
 			var/whole = TRUE
@@ -166,8 +166,8 @@
 			.["parts"] |= M
 		.["parts"] |= A
 	for (var/turf/T in vehicle_breakdown_cells(V))
-		for (var/atom/movable/M in T)
-			if (M.loc != T || QDELETED(M) || !M.simulated || (M in .["parts"]))
+		for (var/atom/movable/M in T) // any storey: the storey is checked below
+			if (M.loc != T || QDELETED(M) || !M.simulated || (M in .["parts"]) || vehicle_ground_leaves(M, T, A))
 				continue
 			if (isliving(M))
 				var/mob/living/L = M

@@ -32,10 +32,18 @@
 	if (!isnum(storey) || storey >= 0)
 		return FALSE
 	var/turf/T = M.loc
-	if (!isturf(T) || !sea_storey_is_water(T, storey))
+	if (!isturf(T) || !(sea_storey_is_water(T, storey) || vessel_over_water(T, storey)))
 		return FALSE
 	var/obj/structure/loft/L = loft_at(T, storey)
 	return !L || istype(L, /obj/structure/loft/sea_water)
+
+/// Returns TRUE when a turf-built vessel's deck lies over deep water at T, whose storey under it is not dug rock. Her deck turf hides the water column, so sea_storey_is_water() can't answer there.
+/proc/vessel_over_water(turf/T, storey)
+	var/datum/vessel/V = vessel_at(T)
+	var/datum/vessel_level/L = V ? V.level_for_z(T.z) : null
+	if (!L || rock_dug(T, storey))
+		return FALSE
+	return sea_column_water_type(L.originals["[T.x],[T.y]"])
 
 /// Returns T when it is deep water with a bottom storey under it and nothing frozen over it, or null.
 /proc/sea_storey_seabed_cell(turf/T)

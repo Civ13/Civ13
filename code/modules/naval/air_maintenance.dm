@@ -251,9 +251,13 @@
 	if (istype(C, /datum/craft/air))
 		wear_airscrew(AIRSCREW_WEAR_PER_HOP)
 
-/// A shot from below that hits engine E's tile may chip its airscrew. Returns TRUE when it did.
-/proc/air_airscrew_shot(turf/D, obj/item/projectile/P)
-	var/obj/structure/engine/E = locate() in D
+/// A shot from below that hits an engine's tile on hull B may chip its airscrew. Returns TRUE when it did.
+/proc/air_airscrew_shot(turf/D, obj/item/projectile/P, datum/craft_body/B)
+	var/obj/structure/engine/E = null
+	for (var/obj/structure/engine/aboard in D) // any storey: cargo_rides() leaves out what is not aboard
+		if (B.cargo_rides(aboard))
+			E = aboard
+			break
 	if (!E || E.airscrew_condition <= 0 || !prob(AIRSCREW_HIT_CHANCE))
 		return FALSE
 	E.visible_message(SPAN_DANGER("\The [P] clangs off the airscrew of \the [E]!"))
@@ -269,8 +273,8 @@
 		var/obj/covers/airship_deck/K = locate() in T
 		var/deck = K ? K.deck_condition : AIR_DECK_FULL
 		var/screw = null
-		for (var/obj/structure/engine/E in T)
-			if (E.loc == T && E.airscrew_condition < AIRSCREW_FULL)
+		for (var/obj/structure/engine/E in T) // any storey: cargo_rides() leaves out what is not aboard
+			if (E.loc == T && E.airscrew_condition < AIRSCREW_FULL && B.cargo_rides(E))
 				screw = E.airscrew_condition
 				break
 		if (deck < AIR_DECK_FULL || !isnull(screw))
@@ -303,7 +307,7 @@
 				K.deck_condition = W[3]
 				K.refresh_deck_wear()
 		if (!isnull(W[4]))
-			for (var/obj/structure/engine/E in T)
+			for (var/obj/structure/engine/E in T) // any storey: a hull or vehicle carries its whole tile
 				if (E in made)
 					E.airscrew_condition = W[4]
 
@@ -318,11 +322,12 @@
 	for (var/turf/T in B.cells())
 		switch (kind)
 			if ("cell")
-				for (var/obj/structure/airship_gas_cell/G in T)
-					. += G
+				for (var/obj/structure/airship_gas_cell/G in T) // any storey: cargo_rides() leaves out what is not aboard
+					if (B.cargo_rides(G))
+						. += G
 			if ("engine")
-				for (var/obj/structure/engine/E in T)
-					if (E.loc == T)
+				for (var/obj/structure/engine/E in T) // any storey: cargo_rides() leaves out what is not aboard
+					if (E.loc == T && B.cargo_rides(E))
 						. += E
 			if ("deck")
 				var/obj/covers/airship_deck/K = locate() in T
@@ -599,9 +604,12 @@
 	if (!istype(body))
 		return
 	for (var/turf/T in body.cells())
-		for (var/obj/item/I in T)
-			. |= I
-		for (var/obj/structure/closet/C in T)
+		for (var/obj/item/I in T) // any storey: cargo_rides() leaves out what is not aboard
+			if (body.cargo_rides(I))
+				. |= I
+		for (var/obj/structure/closet/C in T) // any storey: cargo_rides() leaves out what is not aboard
+			if (!body.cargo_rides(C))
+				continue
 			for (var/obj/item/I in C)
 				. |= I
 

@@ -104,7 +104,7 @@
 /obj/structure/hull_tiller/proc/breakup_inventory()
 	. = list("parts" = list(), "loose" = list(), "cost" = list(), "worth" = list(), "time" = 0, "refusal" = null)
 	for (var/turf/T in breakup_turfs())
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: a hull carries everything on her, whatever deck it is on
 			if (M.loc != T || QDELETED(M) || !M.simulated)
 				continue
 			if (isliving(M))
@@ -236,7 +236,7 @@
 	var/datum/craft_body/built/B = C ? C.body : null
 	if (!istype(B) || !B.placed())
 		return null
-	for (var/obj/structure/hull_tiller/T in locate(B.px, B.py, B.z))
+	for (var/obj/structure/hull_tiller/T in locate(B.px, B.py, B.z)) // any storey: the helm is found by its craft
 		if (T.craft == C)
 			return T
 	return null

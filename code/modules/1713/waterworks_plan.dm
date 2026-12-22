@@ -163,7 +163,7 @@
 			head = null
 			previous_height = null
 			continue
-		for (var/obj/structure/O in T)
+		for (var/obj/structure/O in storey_contents(T, H))
 			if (QDELETED(O))
 				continue
 			var/in_way = (O.density && O.anchored) || (mode == "A" && (istype(O, /obj/structure/aqueduct) || istype(O, /obj/structure/aqueduct_intake))) || (mode == "S" && istype(O, /obj/structure/sewer_piece))
@@ -230,7 +230,7 @@
 		var/turf/T = origin ? waterworks_turf(origin, cell) : null
 		var/built = FALSE
 		if (T && (T in seen) && waterworks_can_survey(H, T))
-			for (var/obj/structure/S in T)
+			for (var/obj/structure/S in storey_contents(T, H))
 				if (S.type == P["type"] && !QDELETED(S) && waterworks_can_survey(H, S))
 					built = TRUE
 					break
@@ -281,6 +281,8 @@
 	else if (choice == request)
 		waterworks_peg_menu(H, D)
 	else if (choice == pull)
+		if (faction_plan_site_locked(H, waterworks_peg_set))
+			return
 		var/n = build_markers_pull(waterworks_peg_set)
 		waterworks_peg_set = ""
 		to_chat(H, SPAN_NOTICE("You pull up the route's [n] remaining peg\s."))
@@ -321,7 +323,7 @@
 
 /// Shows H the menu for pegging out the waterworks plan D on the ground.
 /obj/item/ship_draught/proc/waterworks_peg_menu(mob/living/human/H, datum/waterworks_plan/D)
-	if (sketch_refused(H))
+	if (sketch_refused(H) || faction_plan_site_locked(H, waterworks_peg_set))
 		return
 	var/turf/origin = get_turf(H)
 	if (!origin || !waterworks_held(H) || persistence_admission_blocked())

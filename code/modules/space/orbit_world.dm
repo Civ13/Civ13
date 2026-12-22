@@ -247,7 +247,7 @@ var/global/obj/structure/orbit_registry/orbit_registry = null
 		var/turf/T = orbit_lot_turf(orbit_arrival_lot(), 1, 1)
 		if (!T)
 			return null
-		orbit_registry = locate(/obj/structure/orbit_registry) in T
+		orbit_registry = locate(/obj/structure/orbit_registry) in T // any storey: the one registry object on its tile
 		if (!orbit_registry)
 			orbit_registry = new /obj/structure/orbit_registry(T)
 	if (!islist(orbit_registry.owners))
@@ -347,7 +347,7 @@ var/global/obj/structure/orbit_registry/orbit_registry = null
 	for (var/turf/T in orbit_lot_turfs(lot))
 		if (!istype(T, /turf/floor/space/orbit))
 			return FALSE
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in T) // any storey: the whole stretch of space must be empty
 			if (isobserver(A) || istype(A, /obj/effect) || istype(A, /atom/movable/lighting_overlay) || istype(A, /atom/movable/lighting_fullbright))
 				continue
 			return FALSE

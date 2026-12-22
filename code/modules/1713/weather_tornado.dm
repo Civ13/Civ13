@@ -173,7 +173,7 @@ var/global/weather_tornado_cooldown_until = 0
 	for (var/obj/covers/C in T)
 		if (C.wall && C.density && !C.incomplete && C.health > 0)
 			return TRUE
-	for (var/obj/structure/simple_door/D in T)
+	for (var/obj/structure/simple_door/D in storey_contents_at(T, 0))
 		if (D.door_seals_room() && !istype(D, /obj/structure/simple_door/key_door/anyone/casement) && !istype(D, /obj/structure/simple_door/key_door/anyone/window_shutters))
 			return TRUE
 	return FALSE
@@ -243,7 +243,7 @@ var/global/weather_tornado_cooldown_until = 0
 		if (speed_squared < 256)
 			continue
 		var/tile_budget = 16
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in T) // any storey: the storey is checked below
 			if (tile_budget-- <= 0 || --scan_budget < 0)
 				break
 			if (QDELETED(A) || (A in affected))

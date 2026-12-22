@@ -251,7 +251,7 @@ var/global/list/orbit_freighters = list()
 	if (!length(payloads))
 		return FALSE
 	for (var/payload in payloads)
-		if (safehouse_forward_decode(payload)) // safehouse_forwarding.dm
+		if (safehouse_forward_decode(payload) || pigeon_flight_decode(payload)) // safehouse_forwarding.dm, pigeon_flights.dm
 			continue
 		if (!istext(payload) || length(payload) > ORBIT_FREIGHT_PAYLOAD_MAX)
 			return FALSE
@@ -296,7 +296,7 @@ var/global/list/orbit_freighters = list()
 		if (N.density || istype(N, /turf/floor/space))
 			continue
 		var/blocked = FALSE
-		for (var/atom/movable/A in N)
+		for (var/atom/movable/A in storey_contents_at(N, 0))
 			if (A.density)
 				blocked = TRUE
 				break
@@ -311,6 +311,8 @@ var/global/list/orbit_freighters = list()
 /proc/orbit_freight_arrive(list/payloads, incoming)
 	for (var/payload in payloads)
 		if (safehouse_forward_arrive(payload, incoming)) // safehouse_forwarding.dm
+			continue
+		if (pigeon_flight_arrive(payload, incoming)) // pigeon_flights.dm
 			continue
 		var/list/P = orbit_freight_decode(payload)
 		if (!P)
@@ -338,6 +340,8 @@ var/global/list/orbit_freighters = list()
 /proc/orbit_freight_replay_departure(list/payloads)
 	for (var/payload in payloads)
 		if (safehouse_forward_replay_departure(payload)) // safehouse_forwarding.dm
+			continue
+		if (pigeon_flight_replay_departure(payload)) // pigeon_flights.dm
 			continue
 		var/list/P = orbit_freight_decode(payload)
 		if (!P)

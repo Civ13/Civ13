@@ -540,6 +540,11 @@ var/global/list/loft_treads = null
 	var/centre_y = from.y + round(pan_y / world.icon_size)
 	return abs(at.x - centre_x) <= round(size[1] / 2) + 1 && abs(at.y - centre_y) <= round(size[2] / 2) + 1
 
+/// Returns list(half_x, half_y): how many tiles each way from the eye a screen of the given view size reaches, one tile of margin and the camera's pan (pan_x, pan_y pixels) included.
+/proc/loft_sight_half(view, pan_x = 0, pan_y = 0)
+	var/list/size = getviewsize(view)
+	return list(round(size[1] / 2) + 1 + ceil(abs(pan_x) / world.icon_size), round(size[2] / 2) + 1 + ceil(abs(pan_y) / world.icon_size))
+
 /// Re-checks which loft figures viewer V can see after V moved to T.
 /proc/loft_sight_moved(mob/living/V, turf/T)
 	if (!length(loft_treads) || !V.client || !T)
@@ -552,8 +557,11 @@ var/global/list/loft_treads = null
 	var/list/size = getviewsize(C.view)
 	var/half_x = round(size[1] / 2) + 1
 	var/half_y = round(size[2] / 2) + 1
+	// Where the screen's middle is: a scope moves it off the eye (as loft_view_covers has it).
+	var/centre_x = from.x + round(C.pixel_x / world.icon_size)
+	var/centre_y = from.y + round(C.pixel_y / world.icon_size)
 	for (var/obj/effect/loft_tread/tread in loft_treads)
-		if (tread.z == from.z && abs(tread.x - from.x) <= half_x && abs(tread.y - from.y) <= half_y)
+		if (tread.z == from.z && abs(tread.x - centre_x) <= half_x && abs(tread.y - centre_y) <= half_y)
 			tread.sight_for(V)
 
 // Shown to the person on the loft for as long as they are up there.
@@ -622,6 +630,10 @@ var/global/list/loft_treads = null
 		return ..()
 	var/mob/living/human/H = user
 	if (H.loft_floor && get_turf(H) == top_turf() && H.loft_floor.storey == storey)
+		// Strapped to a seat or unable to walk: no way down, as there is none up (loft_climb_refusal).
+		if (H.buckled || !H.canmove)
+			to_chat(H, SPAN_WARNING("You can't climb right now."))
+			return
 		var/why = storey_trapdoor_lid_refusal(src, FALSE) || descent_refusal(H)
 		if (why)
 			to_chat(H, SPAN_WARNING(why))
@@ -712,24 +724,29 @@ var/global/list/loft_treads = null
 /mob/living/human/proc/loft_wall_sight_update()
 	rock_storey_sight_update() // storey_rock_sight.dm: the dark of a rock storey
 	var/list/hidden = null
-	var/turf/here = get_turf(src)
-	if (client && loft_floor && !QDELETED(loft_floor) && here)
+	// Through a camera, a drone or someone else's eyes, only the walls round a person watched hide anything (storey_remote_sight.dm).
+	var/atom/movable/watched = storey_remote_eye()
+	var/mob/living/human/seer = watched ? (ishuman(watched) ? watched : null) : src
+	var/obj/structure/loft/seer_floor = seer ? seer.loft_floor : null
+	var/turf/here = get_turf(seer)
+	if (client && seer_floor && !QDELETED(seer_floor) && here)
 		// No walls anywhere: nothing to hide, and nothing to work out (under the floorboards the slats still limit sight).
 		if (!length(loft_wall_pieces))
-			if (isnull(loft_floor.peek_sight) && !loft_floor.earth_bound)
+			if (isnull(seer_floor.peek_sight) && !seer_floor.earth_bound)
 				loft_wall_sight_clear()
 				return
-		var/list/size = getviewsize(client.view)
+		// As far as they look: through a scope, past the edge of their own screen.
+		var/list/half = loft_sight_half(client.view, client.pixel_x, client.pixel_y)
 		// Same place, storey, view and walls as last time: the blanks still stand.
-		var/key = "[here.x],[here.y],[here.z],[loft_floor.storey],[size[1]]x[size[2]],[loft_wall_epoch]"
+		var/key = "[here.x],[here.y],[here.z],[seer_floor.storey],[half[1]]x[half[2]],[loft_wall_epoch]"
 		// In the rock, digs near count instead of the world's walls (storey_rock_index.dm).
-		if (loft_floor.earth_bound && rock_storey(loft_floor.storey))
-			key += ",[rock_sight_epochs_text(here.z, here.x - size[1], here.x + size[1], here.y - size[2], here.y + size[2])]"
+		if (seer_floor.earth_bound && rock_storey(seer_floor.storey))
+			key += ",[rock_sight_epochs_text(here.z, here.x - half[1], here.x + half[1], here.y - half[2], here.y + half[2])]"
 		if (key == loft_wall_key && world.time < loft_wall_keyed_at + LOFT_WALL_SIGHT_REFRESH)
 			return
 		loft_wall_key = key
 		loft_wall_keyed_at = world.time
-		hidden = loft_walls_hidden_turfs(round(size[1] / 2) + 1, round(size[2] / 2) + 1)
+		hidden = seer.loft_walls_hidden_turfs(half[1], half[2])
 	if (!hidden || !hidden.len)
 		loft_wall_sight_clear()
 		return
@@ -826,16 +843,18 @@ var/global/list/loft_treads = null
 /// Hides from this human what they should not see from their storey: the other storeys, and the ground under their floor or over their cellar (storey_sight_filter.dm).
 /mob/living/human/proc/loft_under_sight_update()
 	// Aboard a dived submarine her decks are all drawn at one level: each deck is told apart by the hull (naval/hull_sea_storeys.dm).
-	if (client && length(sea_dived_hulls) && sea_dived_hidden(src))
-		var/list/view_size = getviewsize(client.view)
+	if (client && length(sea_dived_hulls) && sea_dived_hidden(src) && !storey_remote_eye())
+		var/list/dived_half = loft_sight_half(client.view, client.pixel_x, client.pixel_y)
 		var/turf/at = get_turf(src)
-		var/dived_key = "dived,[at?.x],[at?.y],[at?.z],[sea_dived_rel_storey(src)],[view_size[1]]x[view_size[2]]"
+		var/dived_key = "dived,[at?.x],[at?.y],[at?.z],[sea_dived_rel_storey(src)],[dived_half[1]]x[dived_half[2]]"
 		if (dived_key == loft_under_key && world.time < loft_under_keyed_at + LOFT_UNDER_SIGHT_REFRESH)
 			return
 		loft_under_key = dived_key
 		loft_under_keyed_at = world.time
-		var/reach = max(round(view_size[1] / 2), round(view_size[2] / 2)) + 1
-		loft_under_blanks = storey_sight_blanks_apply(client, loft_under_blanks, sea_dived_view_hidden(src, at, reach))
+		var/reach = max(dived_half[1], dived_half[2])
+		var/list/dived_hidden = sea_dived_view_hidden(src, at, reach)
+		dived_hidden |= sea_dived_floor_hidden(src, at, reach)
+		loft_under_blanks = storey_sight_blanks_apply(client, loft_under_blanks, dived_hidden)
 		// A ladder on the one tile, under their own deck; none on the main deck.
 		var/rel = sea_dived_rel_storey(src)
 		storey_ladder_images = storey_ladder_images_apply(client, storey_ladder_images, rel ? storey_view_far_ladders(at, rel, reach) : list())
@@ -843,7 +862,12 @@ var/global/list/loft_treads = null
 	// Up on a storey, or looking into one from a hill level with it (storey_exterior.dm).
 	var/storey = 0
 	var/earth_bound = FALSE
-	if (loft_floor && !QDELETED(loft_floor))
+	// Through a camera, a drone or someone else's eyes: their storey (storey_remote_sight.dm).
+	var/atom/movable/watched = storey_remote_eye()
+	if (watched)
+		storey = storey_eye_storey(watched)
+		earth_bound = storey_eye_earth_bound(watched)
+	else if (loft_floor && !QDELETED(loft_floor))
 		storey = loft_floor.storey
 		earth_bound = loft_floor.earth_bound
 	else if (storey_hill_peek_storey > 0)
@@ -851,18 +875,19 @@ var/global/list/loft_treads = null
 	if (!client || !storey)
 		loft_under_sight_clear()
 		return
-	var/list/size = getviewsize(client.view)
+	var/list/half = loft_sight_half(client.view, client.pixel_x, client.pixel_y)
+	var/reach = max(half[1], half[2])
 	// Worked out moments ago from this very spot: nothing new to blank yet.
-	var/turf/here = get_turf(src)
-	var/key = "[here?.x],[here?.y],[here?.z],[storey],[size[1]]x[size[2]]"
+	var/turf/here = get_turf(watched || src)
+	var/key = "[here?.x],[here?.y],[here?.z],[storey],[half[1]]x[half[2]]"
 	if (key == loft_under_key && world.time < loft_under_keyed_at + LOFT_UNDER_SIGHT_REFRESH)
 		return
 	loft_under_key = key
 	loft_under_keyed_at = world.time
-	var/list/hidden = storey_view_hidden(src, here, storey, earth_bound, max(round(size[1] / 2), round(size[2] / 2)) + 1, see_invisible)
+	var/list/hidden = storey_view_hidden(src, here, storey, earth_bound, reach, see_invisible)
 	loft_under_blanks = storey_sight_blanks_apply(client, loft_under_blanks, hidden)
 	// A ladder on the one tile, under their own floor (storey_sight_filter.dm).
-	storey_ladder_images = storey_ladder_images_apply(client, storey_ladder_images, storey_view_far_ladders(here, storey, max(round(size[1] / 2), round(size[2] / 2)) + 1))
+	storey_ladder_images = storey_ladder_images_apply(client, storey_ladder_images, storey_view_far_ladders(here, storey, reach))
 
 /// Shows the loft storey to this human again.
 /mob/living/human/proc/loft_under_sight_clear()
@@ -871,7 +896,7 @@ var/global/list/loft_treads = null
 	if (!loft_under_blanks)
 		return
 	if (client)
-		for (var/atom/movable/A in loft_under_blanks)
+		for (var/atom/A in loft_under_blanks) // tiles too, under a dived submarine
 			client.images -= loft_under_blanks[A]
 	loft_under_blanks = null
 
@@ -1275,6 +1300,8 @@ var/global/list/loft_treads = null
 // person was on, and a restored person wakes back up there (loft_wake_on) when
 // the floor is still there and free, or downstairs otherwise.
 /mob/living/human/var/loft_saved_storey = 0
+// The storey a restored person could not wake on, its floor not being there yet.
+/mob/living/human/var/tmp/loft_wake_missed = 0
 
 /mob/living/human/before_save()
 	. = ..()
@@ -1284,7 +1311,8 @@ var/global/list/loft_treads = null
 	. = ..()
 	var/storey = loft_saved_storey
 	loft_saved_storey = 0
-	loft_wake_on(storey)
+	// A buried place is laid again after the people are back (persistence/buried_sites.dm): it puts them down there.
+	loft_wake_missed = loft_wake_on(storey) ? 0 : storey
 
 /// Puts this human on storey (0: the ground) on their own tile at once, with no climb; clears stale loft state left by a save. Returns TRUE when they are up there.
 /mob/living/human/proc/loft_wake_on(storey)
@@ -1351,6 +1379,19 @@ var/global/list/loft_treads = null
 	if (storey_fitting_blocks(T, floor.storey))
 		return null
 	return floor
+
+/// Returns TRUE when a diagonal step from here in direct on storey would squeeze between two walls standing corner to corner.
+/proc/loft_corner_shut(turf/here, direct, storey)
+	if (!(direct in cornerdirs))
+		return FALSE
+	return loft_wall_on(get_step(here, direct & (NORTH|SOUTH)), storey) && loft_wall_on(get_step(here, direct & (EAST|WEST)), storey)
+
+/// Returns TRUE when a wall of storey stands on T.
+/proc/loft_wall_on(turf/T, storey)
+	for (var/obj/structure/loft/L in T)
+		if (!QDELETED(L) && L.blocks && L.storey == storey)
+			return TRUE
+	return FALSE
 
 /// Returns TRUE when A is up on a loft storey.
 /proc/is_on_loft(atom/A)
@@ -1590,6 +1631,10 @@ var/global/list/loft_treads = null
 	step_y = 0
 	if (loft_tread)
 		loft_tread.follow(dest, dx, dy, time)
+	// On a deck under way their tile is drawn at her offset (craft/vehicle_offset.dm).
+	vehicle_offset_square_on_deck(src)
+	dx -= step_x
+	dy -= step_y
 	if (!time || (!dx && !dy))
 		return
 	pixel_x = base_x + dx
@@ -1936,15 +1981,15 @@ var/global/list/loft_treads = null
 		to_chat(src, SPAN_NOTICE(was_on.leave_text))
 
 // Loft boards are plain flooring: no snow, hills or terrain from the room below.
-/// Returns the time one loft step takes, paced by walk, run or stealth as on the ground.
-/mob/living/human/proc/loft_step_delay(quote_only = FALSE)
+/// Returns the time one loft step in direct takes, paced as on the ground: walk, run, sprint or stealth, what is dragged, pace traits, and further on a diagonal.
+/mob/living/human/proc/loft_step_delay(quote_only = FALSE, direct = 0)
 	. = movement_delay()
 	switch (m_intent)
 		if ("run")
 			// Running up here costs stamina as on the ground; spent, it is a walk.
 			if (getStat("stamina") <= 0)
 				if (quote_only)
-					return . + get_walk_delay() + (loft_floor?.step_slowdown || 0)
+					return loft_step_paced(. + get_walk_delay(), direct)
 				to_chat(src, SPAN_WARNING("You're too tired to keep running."))
 				m_intent = "walk"
 				if (HUDneed.Find("m_intent"))
@@ -1952,13 +1997,30 @@ var/global/list/loft_treads = null
 					I.update_icon()
 				. += get_walk_delay()
 			else
-				. += get_run_delay() / (quote_only ? running_effort_quote(1) : pay_running_effort(1))
+				var/sprint_step = is_sprinting()
+				var/cost = (sprint_step ? SPRINT_STAMINA_MULT : 1) * (find_trait("Flat Footed") ? 2 : 1)
+				. += get_run_delay() / (sprint_step ? SPRINT_SPEED_MULT : 1) / (quote_only ? running_effort_quote(cost) : pay_running_effort(cost))
+				if (sprint_step && !quote_only)
+					sprint_stamina_check()
 		if ("walk")
 			. += get_walk_delay()
 		if ("stealth")
 			. += get_stealth_delay()
+	return loft_step_paced(., direct)
+
+/// Returns delay, the bare time of a loft step in direct, with the floor, what is dragged, pace traits and a diagonal's length counted (as /client/Move does on the ground).
+/mob/living/human/proc/loft_step_paced(delay, direct = 0)
+	. = delay
 	if (loft_floor)
 		. += loft_floor.step_slowdown
+	if (ismob(pulling))
+		. += 1.25 * pull_drag_mult()
+	else if (istype(pulling, /obj/structure))
+		var/obj/structure/dragged = pulling
+		. += dragged.drag_delay(src) * pull_drag_mult()
+	. /= max(0.1, movement_check_speed_mult())
+	if (direct in cornerdirs)
+		. *= ROOT2_FAST
 
 // A movement key while on a loft: walk across it, or down the stairs.
 /// Moves this human one step in direct across the loft. Returns TRUE if they moved.
@@ -1995,7 +2057,7 @@ var/global/list/loft_treads = null
 	if (loft_floor.storey < 0 && (istype(loft_floor, /obj/structure/loft/sea_water) || loft_floor.earth_bound))
 		sea_storey_piece(dest, loft_floor.storey)
 	// A shut door or a railing on this storey's tile edge (storey_fittings.dm).
-	var/edge_blocked = storey_fitting_edge_blocks(here, dest, loft_floor.storey)
+	var/edge_blocked = storey_fitting_edge_blocks(here, dest, loft_floor.storey) || loft_corner_shut(here, direct, loft_floor.storey)
 	var/obj/structure/loft/L = edge_blocked ? null : loft_walkable(dest, src, loft_floor.storey)
 	// From the water onto a dived hull's deck only through a lock-out door (naval/hull_lockout.dm), which boards her.
 	// Water left lying where her hull now is counts as her (hull_sea_storeys.dm, sea_dived_holds_storey).
@@ -2053,14 +2115,14 @@ var/global/list/loft_treads = null
 		loft_slide_release()
 		if (loft_tread || loft_label)
 			loft_cues_clear()
-		if (loft_wall_blanks)
+		if (loft_wall_blanks && !storey_remote_watched)
 			loft_wall_sight_clear()
 		rock_storey_sight_update() // storey_rock_sight.dm: clears the dark of a rock storey
 		if (dug_water_images || dug_water_key)
 			storey_dug_water_clear()
 		if (client && length(sea_dived_hulls) && sea_dived_hidden(src))
 			loft_under_sight_update() // her other decks, aboard a dived submarine (naval/hull_sea_storeys.dm)
-		else if (loft_under_blanks && !storey_hill_peek_storey)
+		else if (loft_under_blanks && !storey_hill_peek_storey && !storey_remote_watched)
 			loft_under_sight_clear()
 		if (storey_from_hide_level(invisibility) && !sea_dived_hidden(src))
 			invisibility = initial(invisibility)

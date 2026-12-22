@@ -113,7 +113,7 @@
 		return null
 	if (!hull_storey_hull_at(T))
 		return "Build it on the deck of a commissioned hull."
-	if (locate(/obj/structure/loft_stairs) in T)
+	if (locate(/obj/structure/loft_stairs) in T) // any storey: one stair or ladder to a tile
 		return "Something already climbs from here."
 	if (ispath(new_type, /obj/structure/loft_stairs/deck_ladder/upper) && !loft_at(T, 1))
 		return "Build it on her upper deck, to climb to a second deck."
@@ -131,7 +131,7 @@
 		if (QDELETED(A) || A.loc != level_tile || istype(A, /atom/movable/lighting_overlay))
 			continue
 		if (istype(A, /obj/structure/multiz))
-			for (var/obj/structure/multiz/partner in hull_tile)
+			for (var/obj/structure/multiz/partner in hull_tile) // any storey: the tile on the retired level
 				qdel(partner)
 			qdel(A)
 			. = TRUE
@@ -149,7 +149,7 @@
 
 /// Fits a deck ladder at hull tile T up to storey (from the one under it), facing a neighbour decked on that storey. Returns it or null.
 /proc/hull_storey_ladder_fit(turf/T, storey)
-	if (!T || (locate(/obj/structure/loft_stairs) in T))
+	if (!T || (locate(/obj/structure/loft_stairs) in T)) // any storey: one stair or ladder to a tile
 		return null
 	for (var/d in cardinal)
 		if (loft_at(get_step(T, d), storey))

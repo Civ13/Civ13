@@ -211,7 +211,7 @@ var/global/list/naval_vessels = list()
 /datum/vessel/proc/crew()
 	. = list()
 	for (var/turf/T in cells())
-		for (var/mob/living/M in T)
+		for (var/mob/living/M in T) // any storey: a hull carries everything on her, whatever deck it is on
 			. += M
 
 /// Sends text to every aboard mob that has a client.
@@ -312,8 +312,8 @@ var/global/list/naval_vessels = list()
 					if (!allowed)
 						last_refusal = "[D.name] ahead at [D.x],[D.y]"
 						return FALSE
-					for (var/atom/movable/M in D)
-						if (M.loc == D && M.density && !istype(M, /atom/movable/lighting_overlay) && !sea_wildlife_in_water(M, D))
+					for (var/atom/movable/M in D) // any storey: a building over the water is in the way, but not works under it
+						if (M.loc == D && M.density && !istype(M, /atom/movable/lighting_overlay) && !sea_wildlife_in_water(M, D) && !storey_in_open_water(M))
 							last_refusal = "[M.name] in the way at [D.x],[D.y]"
 							return FALSE
 				dest_turfs[D] = spec
@@ -367,7 +367,7 @@ var/global/list/naval_vessels = list()
 		for (var/turf/S in old_cells)
 			states[S] = S.vessel_capture()
 			var/list/aboard = list()
-			for (var/atom/movable/M in S)
+			for (var/atom/movable/M in S) // any storey: a hull or vehicle carries its whole tile
 				if (M.loc != S || QDELETED(M))
 					continue
 				if (!M.craft_cargo())
@@ -452,12 +452,12 @@ var/global/list/naval_vessels = list()
 		if (turned)
 			var/datum/craft/C = craft_of_vessel(src)
 			for (var/turf/N in moved_to)
-				for (var/atom/movable/M in N)
+				for (var/atom/movable/M in N) // any storey: a hull or vehicle carries its whole tile
 					if (M.loc != N || !M.craft_cargo())
 						continue
 					M.craft_turned(C, turned)
 		for (var/turf/N in moved_to)
-			for (var/obj/O in N)
+			for (var/obj/O in N) // any storey: a hull or vehicle carries its whole tile
 				O.update_icon()
 	catch (var/exception/e)
 		relocating = FALSE
@@ -561,7 +561,7 @@ var/global/list/naval_vessels = list()
 		if (D.z != base_z || (D in old_cells))
 			continue
 		path_markers += new /obj/effect/vessel_path(D)
-		for (var/mob/living/M in D)
+		for (var/mob/living/M in storey_contents_at(D, 0))
 			if (M.client)
 				to_chat(M, SPAN_DANGER("The [name] is about to move over you. Get clear!"))
 	return path_markers.len
@@ -704,7 +704,7 @@ var/global/list/naval_vessels = list()
 /datum/vessel/proc/set_deck_lights(state)
 	deck_lights_on = state
 	for (var/turf/T in cells())
-		for (var/obj/structure/lamp/lamp_small/alwayson/deck/L in T)
+		for (var/obj/structure/lamp/lamp_small/alwayson/deck/L in T) // any storey: a hull carries everything on her, whatever deck it is on
 			L.lit = state
 			L.do_light()
 
@@ -777,7 +777,7 @@ var/global/list/naval_vessels = list()
 		if (T.z == base_z)
 			surface += T
 		var/turf/above = T.z == base_z ? T : locate(T.x, T.y, base_z)
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: a hull carries everything on her, whatever deck it is on
 			if (M.loc != T || QDELETED(M) || !M.craft_cargo())
 				continue
 			if (istype(M, /obj/structure/vehicleparts) || istype(M, /obj/effect/pseudovehicle))
@@ -862,8 +862,8 @@ var/global/list/naval_vessels = list()
 					break
 			if (!allowed)
 				return "[T.name], [tiles] tile\s ahead"
-			for (var/atom/movable/M in T)
-				if (M.loc == T && M.density && !istype(M, /atom/movable/lighting_overlay) && !sea_wildlife_in_water(M, T))
+			for (var/atom/movable/M in T) // any storey: a building over the water is in the way, but not works under it
+				if (M.loc == T && M.density && !istype(M, /atom/movable/lighting_overlay) && !sea_wildlife_in_water(M, T) && !storey_in_open_water(M))
 					return "[M.name], [tiles] tile\s ahead"
 	return null
 

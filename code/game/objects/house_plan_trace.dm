@@ -19,7 +19,7 @@
 
 /// The plan key of the piece standing on T, or null.
 /proc/house_trace_piece(turf/T)
-	for (var/obj/structure/building_brace/B in T)
+	for (var/obj/structure/building_brace/B in storey_contents_at(T, 0))
 		if (istype(B, /obj/structure/building_brace/corbel/wood))
 			return "W"
 		if (istype(B, /obj/structure/building_brace/corbel))
@@ -27,13 +27,13 @@
 		if (istype(B, /obj/structure/building_brace/flying))
 			return "F"
 		return "B"
-	for (var/obj/structure/simple_door/D in T)
+	for (var/obj/structure/simple_door/D in storey_contents_at(T, 0))
 		return "D"
-	for (var/obj/structure/window_frame/W in T)
+	for (var/obj/structure/window_frame/W in storey_contents_at(T, 0))
 		return istype(W, /obj/structure/window_frame/stone) || istype(W, /obj/structure/window_frame/stonefull) || istype(W, /obj/structure/window_frame/joined/brick) || istype(W, /obj/structure/window_frame/joined/stonebrick) ? "M" : "N"
-	for (var/obj/structure/roof_support/R in T)
+	for (var/obj/structure/roof_support/R in storey_contents_at(T, 0))
 		return "R"
-	for (var/obj/structure/mine_support/M in T)
+	for (var/obj/structure/mine_support/M in storey_contents_at(T, 0))
 		if (istype(M, /obj/structure/mine_support/stone/concrete))
 			return "Q"
 		return istype(M, /obj/structure/mine_support/stone) ? "P" : "Y"
@@ -45,7 +45,7 @@
 		if (C.wall)
 			var/tier = C.building_support_tier() - building_brace_tier_bonus(C)
 			return tier >= BUILDING_TIER_CONCRETE ? "C" : (tier >= BUILDING_TIER_CLAY ? "S" : "T")
-	for (var/obj/structure/multiz/ladder/L in T)
+	for (var/obj/structure/multiz/ladder/L in T) // any storey: a ladder holds the whole tile
 		return "H"
 	return null
 
@@ -75,6 +75,13 @@
 		return "w"
 	return null
 
+/// The plan key of the furniture on storey storey of T, or null.
+/proc/house_trace_furniture(turf/T, storey = 0)
+	for (var/key in house_plan_furniture())
+		if (house_plan_furnished(key, T, storey))
+			return key
+	return null
+
 /// Whether a dug-out tile of the cave level lies on T.
 /proc/house_trace_dug(turf/T)
 	return istype(T, /turf/floor) && !istype(T, /turf/floor/dirt/underground) && !T.density && !dug_underground_unformed(T)
@@ -83,7 +90,7 @@
 /proc/house_trace_passable(turf/T)
 	if (!T || T.density)
 		return FALSE
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in storey_contents_at(T, 0))
 		// An empty window frame lets a body through, but a tracer goes in by
 		// the door.
 		if ((A.density && !ismob(A)) || istype(A, /obj/structure/window_frame))
@@ -133,9 +140,10 @@
 				piece = null
 			if (!floor)
 				floor = "d"
-		if (!piece && !floor && !roof)
+		var/furniture = piece ? null : house_trace_furniture(T)
+		if (!piece && !floor && !roof && !furniture)
 			continue
-		if (D.set_cell(s, x, y, floor, piece, roof))
+		if (D.set_cell(s, x, y, floor, piece, roof, furniture))
 			.++
 
 /// Draws loft storey storey that the tracer H stands on as storey s of plan D
@@ -166,7 +174,7 @@
 			continue
 		if (boards)
 			D.set_roof(s - 1, x, y, "w")
-		if (D.set_cell(s, x, y, null, piece, roof))
+		if (D.set_cell(s, x, y, null, piece, roof, piece || !boards ? null : house_trace_furniture(T, storey)))
 			.++
 
 /// "Trace the building around me" on a blank sheet, or "Trace the storey I

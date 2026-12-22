@@ -21,12 +21,13 @@ address space.
 
 | Path | What |
 | --- | --- |
-| `src/savestream_shim.c` | 32-bit library loaded with `call_ext` (classic string interface). Spawns the helper and forwards framed requests over a pipe. Holds no save data. |
+| `src/savestream_shim.c` | 32-bit library loaded with `call_ext` (classic string interface). Spawns the helper and forwards framed requests over a pipe. Holds no save data. Also reads and copies whole files on threads (`savestream_file_*`) and says whether the helper has answered (`savestream_waiting`), so a slow disk does not stop the world. |
 | `src/savestream_helper.c` | 64-bit helper: `write` (stream writer, blob deduplication, structural validation), `read` (index lookups, directory listing, ordered iteration), `dump`. |
 | `src/savestream_format.h` | File format, wire tokens and pipe protocol. |
 | `code/modules/persistence/stream/save_stream.dm` | DM API: `/datum/save_stream` with `open_write`/`put`/`put_text`/`finish` and `open_read`/`get`/`dir`/`iterate`/`seek`/`subtree`. |
 | `code/modules/persistence/stream/level_stream.dm` | Level format 5: the stream writer and reader behind the format-4 segment seams. |
 | `../../savestream.dll`, `../../savestream_helper.exe` | Windows builds shipped at the repository root (like `rust_g.dll`); `shipped.json` pins their bytes and sources. |
+| `code/_helpers/async_files.dm` | DM API for the background file reads and copies. |
 | `bench/` | Converter and benchmark modes (one Dream Daemon process per mode). |
 | `diagnosis/address_space.py` | Scriptable VMMap summary for a running Dream Daemon (Windows `VirtualQueryEx`, Linux `/proc`). |
 | `diagnosis/run_bench.py` | Runs the benchmark modes and samples each process. |
@@ -45,7 +46,8 @@ writer publishes `<file>` from `<file>.tmp` only after the structure validates
 ```bash
 bash tools/savestream/build.sh linux     # needs gcc-multilib
 bash tools/savestream/build.sh windows   # needs mingw-w64; savestream.dll (x86) + savestream_helper.exe (x64)
-python3 -m unittest tests/savestream/test_helper.py   # offline, host compiler only (CI suite "savestream")
+python3 -m unittest tests/savestream/test_helper.py tests/savestream/test_shim.py   # offline, host compiler only (CI suite "savestream")
+python3 tests/async_files/run.py                      # Linux Dream Daemon against disks that do not answer
 python3 tests/savestream/run_native.py                # Linux Dream Daemon round trip (pinned BYOND)
 ```
 

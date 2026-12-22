@@ -32,7 +32,7 @@
 	for (var/obj/structure/vehicleparts/frame/F in components)
 		if (QDELETED(F) || !F.loc)
 			continue
-		for (var/obj/structure/fuel_pump/P in F.loc)
+		for (var/obj/structure/fuel_pump/P in F.loc) // any storey: store_aboard() checks the storey
 			if (store_aboard(P, F))
 				return P
 	return null

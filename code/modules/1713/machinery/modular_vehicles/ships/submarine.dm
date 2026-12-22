@@ -199,9 +199,20 @@ var/global/list/submarine_stripe_paints = list(
 	periscope_watchers[user] = station
 	user.client.perspective = EYE_PERSPECTIVE
 	user.client.eye = view
+	periscope_sight(user, view)
 	to_chat(user, SPAN_NOTICE("You put your eyes to the periscope. Step away from it to lower it."))
 	queue_periscope_check()
 	return TRUE
+
+// The surface over a dived boat is drawn under her own decks, which her crew
+// see: at the periscope they see what someone on the surface would instead.
+/// Has user see the surface at view as from the surface, or from their own deck again when view is null.
+/obj/structure/vehicleparts/axis/ship/submarine/proc/periscope_sight(mob/user, turf/view)
+	var/mob/living/human/H = user
+	if (!istype(H) || H.periscope_view == view)
+		return
+	H.periscope_view = view
+	H.storey_remote_sight_update()
 
 /// Returns user's view to normal if they were using the periscope.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/lower_periscope(mob/user)
@@ -211,6 +222,7 @@ var/global/list/submarine_stripe_paints = list(
 	if (user.client)
 		user.client.perspective = MOB_PERSPECTIVE
 		user.client.eye = user
+	periscope_sight(user, null)
 
 /// Ends every periscope view on the boat.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/end_all_periscopes()
@@ -226,6 +238,7 @@ var/global/list/submarine_stripe_paints = list(
 			lower_periscope(M)
 			continue
 		M.client.eye = view
+		periscope_sight(M, view)
 
 /// Schedules a periscope check unless one is already queued.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/queue_periscope_check()
@@ -852,6 +865,9 @@ var/global/list/submarine_layouts = submarine_layouts_table()
 
 /obj/structure/car_workshop/submarine_pen/bay_floor(turf/T)
 	return istype(T, /turf/floor/beach/water/deep/saltwater) && !T.density
+
+/obj/structure/car_workshop/submarine_pen/builds_afloat()
+	return TRUE
 
 /obj/structure/car_workshop/submarine_pen/build_refusal(mob/living/human/H, turf/origin)
 	. = ..()

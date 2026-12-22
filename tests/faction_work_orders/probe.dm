@@ -460,12 +460,24 @@ var/list/work_fixture_failures = list()
 	persistence_player_claims[exact_owner] = H
 	work_fixture_check(!!agent_control.start_inactive_slot_job(account, 1, 2, "complete_work_orders"), "an in-progress reconnect claim blocks an inactive assignment")
 	persistence_player_claims -= exact_owner
+	var/leader_owner = leader.persistence_owner_ckey
+	leader.persistence_owner_ckey = owner_key_for("restleader", 1)
+	character_away_choose("restleader", 1, FALSE, TRUE)
+	var/rest_refusal = agent_control.start_inactive_slot_job(account, 1, 2, "complete_work_orders")
+	work_fixture_check(!map.faction_away_works("Eagles") && findtext(rest_refusal, "members rest"), "a leader who has members rest stops board work from starting: [rest_refusal]")
+	character_away_choose("restleader", 1, TRUE, TRUE)
 	var/refusal = agent_control.start_inactive_slot_job(account, 1, 2, "complete_work_orders")
 	work_fixture_check(!refusal, "the verified account can grant the exact inactive slot: [refusal]")
 	if (refusal)
 		return
 	var/datum/agent_character/inactive_slot/J = agent_control.inactive_slot_jobs[account]
+	character_away_choose("restleader", 1, FALSE, TRUE)
 	J.work_order_cycle(J.queue_generation)
+	work_fixture_check(J.current() && J.status == "waiting" && findtext(J.detail, "members rest") && J.faction_work_timer, "a leader's rest choice pauses a running worker, who keeps checking: [J.detail]")
+	character_away_choose("restleader", 1, TRUE, TRUE)
+	leader.persistence_owner_ckey = leader_owner
+	J.work_order_cycle(J.queue_generation)
+	work_fixture_check(!findtext(J.detail, "members rest"), "the worker goes on when the leader lets members work again")
 	work_fixture_check(!J.faction_wood_plan && !mill.flint_blade_uses && !QDELETED(tree), "missing ordinary sawmill research prevents starting a commission")
 	H.known_recipe_nodes = list("resource_processing")
 	work_fixture_check(crafting_recipe_allowed(H, "[mill.type]") && B.work_order_find(4), "the worker now knows the ordinary recipe and the real funded order remains open")
@@ -490,6 +502,7 @@ var/list/work_fixture_failures = list()
 	var/pay_after_work = work_fixture_coins(pack)
 	if (fulfilled)
 		work_fixture_continue_orders(J, B, leader, mill, pack)
+		work_fixture_hauling(J, B, leader)
 		pay_after_work = work_fixture_coins(pack)
 	var/generation = J.queue_generation
 	persistence_player_claims[exact_owner] = H
@@ -529,6 +542,70 @@ var/list/work_fixture_failures = list()
 	work_fixture_check(B.work_orders_post(leader, "planks", 1, "copper", 1, TRUE), "the board accepts another commission on the same grant")
 	fulfilled = work_fixture_plan_until(J, B, B.work_order_serial)
 	work_fixture_check(fulfilled && QDELETED(next) && J.still_registered() && work_fixture_coins(pack) == 4 && mill.flint_blade_uses == 18, "the worker reuses its own blade for a second commission and keeps each payout")
+
+// Unpaid hauling orders: a member by hand, then the inactive worker on the same grant.
+/proc/work_fixture_hauling(datum/agent_character/inactive_slot/J, obj/structure/noticeboard/B, mob/living/human/leader)
+	var/turf/away = leader.loc
+	leader.forceMove(locate(5, 6, 1))
+	work_fixture_check(istext(B.work_orders_post_haul(leader, "Stones", 5)), "no hauling order without a stockpile")
+	map.add_faction_stockpile("Eagles", "Stones", "stone and clay", 8, 8, 1, 2, 2)
+	work_fixture_check(istext(B.work_orders_post_haul(J.body, "Stones", 5)) && istext(B.work_orders_post_haul(leader, "Stones", 0)), "a member without stores power, or an empty order, is refused")
+	B.ui_act("work_haul", list("stockpile" = "Stones", "quantity" = "9"), leader, null)
+	var/id = B.work_order_serial
+	var/obj/item/faction_work_order/O = B.work_order_find(id)
+	work_fixture_check(O?.stockpile_name == "Stones" && O.remaining == 9 && istext(B.work_orders_post_haul(leader, "Stones", 5)), "the board form posts one hauling order for a stockpile")
+	if (!O)
+		return
+	var/list/panel = B.work_orders_panel(leader)
+	work_fixture_check(findtext(json_encode(panel), "Haul stone and clay to the Stones stockpile") && !findtext(json_encode(panel["items"]), "Deliver held goods"), "the order reads as unpaid hauling with nothing to turn in at the board")
+	work_fixture_check(!length(B.work_orders_read(leader, TRUE)), "letters list paid orders only")
+
+	// By hand.
+	var/turf/store = locate(8, 8, 1)
+	var/obj/item/stack/material/stone/carried = new(locate(7, 8, 1), 2, FALSE)
+	leader.forceMove(locate(7, 8, 1))
+	leader.drop_l_hand()
+	leader.drop_r_hand()
+	carried.attack_hand(leader)
+	work_fixture_check(carried.loc == leader && carried.haul_from == locate(7, 8, 1), "picking goods up remembers where they lay")
+	leader.drop_from_inventory(carried)
+	work_fixture_check(O.remaining == 9, "putting them down outside the stockpile counts nothing")
+	carried.attack_hand(leader)
+	leader.forceMove(store)
+	leader.drop_from_inventory(carried)
+	work_fixture_check(O.remaining == 7 && carried.loc == store, "goods brought to the stockpile count by amount ([O.remaining])")
+	carried.attack_hand(leader)
+	leader.drop_from_inventory(carried)
+	work_fixture_check(O.remaining == 7, "goods lifted inside the stockpile do not count twice ([O.remaining])")
+	var/obj/item/stack/material/wood/log = new(locate(7, 8, 1), 1, FALSE)
+	leader.forceMove(locate(7, 8, 1))
+	log.attack_hand(leader)
+	leader.forceMove(store)
+	leader.drop_from_inventory(log)
+	work_fixture_check(O.remaining == 7, "goods of another kind do not count")
+	leader.forceMove(away)
+
+	// The inactive worker.
+	new /obj/item/stack/material/stone(locate(10, 7, 1), 3, FALSE)
+	new /obj/item/stack/material/stone(locate(11, 8, 1), 4, FALSE)
+	map.set_faction_work_mode("Eagles", "hauling", "nobody")
+	work_fixture_check(!J.start_faction_haul(J.queue_generation), "the leader's work details keep the worker from hauling")
+	map.set_faction_work_mode("Eagles", "hauling", "everybody")
+	var/fulfilled = work_fixture_plan_until(J, B, id)
+	var/stored = 0
+	for (var/turf/T in block(locate(8, 8, 1), locate(9, 9, 1)))
+		for (var/obj/item/stack/material/stone/S in T)
+			stored += S.amount
+	work_fixture_check(fulfilled && stored == 9 && J.still_registered(), "the inactive worker carries both loose loads to the stockpile and fills the order ([J.status], [J.detail], stored [stored])")
+
+	leader.forceMove(locate(5, 6, 1))
+	work_fixture_check(!B.work_orders_post_haul(leader, "Stones", 5) && B.work_orders_cancel(leader, B.work_order_serial) && !B.work_order_find(B.work_order_serial), "the leader cancels a hauling order")
+	map.add_faction_stockpile("Eagles", "Crops", "field", 11, 11, 1, 1, 1)
+	work_fixture_check(istext(B.work_orders_post_haul(leader, "Crops", 5)), "a field takes no hauling order")
+	B.work_orders_post_haul(leader, "Stones", 5)
+	map.remove_faction_stockpile("Eagles", map.faction_stockpile_named("Eagles", "Stones"))
+	work_fixture_check(!B.work_order_find(B.work_order_serial), "removing the stockpile takes its hauling order down")
+	leader.forceMove(away)
 
 /proc/work_fixture_reclaim_felling(obj/structure/noticeboard/B, mob/living/human/leader, mob/living/human/H, account, owner)
 	var/obj/item/stack/money/payment = H.get_inactive_hand()
@@ -624,7 +701,125 @@ var/list/work_fixture_failures = list()
 	qdel(staff)
 	var/list/demoted = work_fixture_bridge("discord_view", list("discord" = "444444444444444444", "ckey" = "workfixturemember", "slot" = 2))
 	work_fixture_check(!demoted[1] && demoted[2] == "refused", "without the rank the same account is refused")
+	work_fixture_discord_watch(first)
+	work_fixture_discord_plan()
 	work_fixture_panel_view(first)
+
+/proc/work_fixture_watch(list/req)
+	return work_fixture_bridge("discord_watch", list("discord" = "222222222222222222") + req)
+
+// The play-in-Discord view: the same rule as the view card on every frame, and each picture sent once.
+/proc/work_fixture_discord_watch(mob/living/human/first)
+	var/list/opened = work_fixture_watch(list("slot" = 2))
+	work_fixture_check(opened[1] && opened[2]["frame"] == 1 && length(opened[2]["text"]), "a player starts watching their own character")
+	if (!opened[1])
+		return
+	var/watch = opened[2]["watch"]
+	var/list/text = list(opened[2]["text"])
+	for (var/n in 2 to opened[2]["parts"])
+		var/list/more = work_fixture_watch(list("watch" = watch, "frame" = 1, "part" = n))
+		text += more[1] ? more[2]["text"] : ""
+	var/list/scene = json_decode(jointext(text, ""))
+	work_fixture_check(scene["reset"] == 1 && scene["name"] == first.real_name && length(scene["appearances"]) && !("screen" in scene), "the first frame holds its appearances and no HUD")
+	var/list/same = work_fixture_watch(list("slot" = 2, "watch" = watch))
+	work_fixture_check(same[1] && same[2]["same"] && !same[2]["text"], "nothing changed, nothing sent")
+	new /obj/item/stack/material/wood(get_turf(first))
+	var/list/next = work_fixture_watch(list("slot" = 2, "watch" = watch))
+	var/list/changed = next[1] && next[2]["parts"] == 1 ? json_decode(next[2]["text"]) : null
+	work_fixture_check(islist(changed) && !changed["reset"] && length(changed["appearances"]) < length(scene["appearances"]), "a change sends the scene with only its new appearances")
+	work_fixture_check(length(changed["cells"]) == 1, "a change sends only the tile it is on")
+	work_fixture_discord_play(first, watch)
+	var/list/other = work_fixture_watch(list("ckey" = "workfixturestaff"))
+	work_fixture_check(!other[1] && other[2] == "refused", "a player cannot watch someone else's character")
+	var/owner = first.persistence_owner_ckey
+	first.persistence_owner_ckey = "someoneelse"
+	var/list/lost = work_fixture_watch(list("slot" = 2, "watch" = watch))
+	work_fixture_check(!lost[1] && lost[2] == "absent", "a watch ends when the character is no longer theirs")
+	first.persistence_owner_ckey = owner
+	var/list/stale = work_fixture_watch(list("slot" = 2, "watch" = watch + 1))
+	work_fixture_check(!stale[1] && stale[2] == "watch_gone", "an old watch is refused")
+
+/proc/work_fixture_play(watch, op, list/req = list())
+	return work_fixture_bridge("discord_play", list("discord" = "222222222222222222", "watch" = watch, "op" = op) + req)
+
+// Playing from the page: only their own character, through the procs a game client reaches.
+/proc/work_fixture_discord_play(mob/living/human/first, watch)
+	var/list/early = work_fixture_play(watch, "input", list("inputs" = list(list("do" = "press", "key" = "help"))))
+	work_fixture_check(!early[1] && early[2] == "not_playing", "watching alone moves nothing")
+	var/owner = first.persistence_owner_ckey
+	first.persistence_owner_ckey = "someoneelse"
+	var/list/stolen = work_fixture_play(watch, "start")
+	work_fixture_check(!stolen[1] && stolen[2] == "refused" && !discord_play_session(first), "nobody plays someone else's character")
+	first.persistence_owner_ckey = owner
+	var/list/started = work_fixture_play(watch, "start")
+	work_fixture_check(started[1] && discord_play_session(first), "a player plays their own saved character")
+	if (!started[1])
+		return
+	to_chat(first, "<span class='notice'>fixture line</span>")
+	var/list/got = work_fixture_watch(list("slot" = 2, "watch" = watch))
+	var/list/scene = got[1] && got[2]["parts"] == 1 ? json_decode(got[2]["text"]) : list()
+	var/list/told = scene["play"]
+	work_fixture_check(scene["playing"] && length(scene["screen"]) > 20, "the frames then hold the HUD")
+	work_fixture_check(islist(told) && findtext(jointext(told["lines"], ""), "fixture line"), "and what the game says to them")
+	var/list/menu = work_fixture_play(watch, "menu", list("x" = first.x, "y" = first.y))
+	var/obj/item/stack/material/wood/log = locate() in get_turf(first)
+	var/log_id = 0
+	for (var/list/thing in menu[1] ? menu[2]["things"] : list())
+		if (log && thing["name"] == log.name && thing["commands"]["examinate"] && thing["commands"]["pulled"])
+			log_id = thing["id"]
+	work_fixture_check(log_id, "the right-click menu lists a thing with its commands")
+	first.next_move = 0
+	work_fixture_play(watch, "input", list("inputs" = list(list("do" = "click", "id" = log_id))))
+	work_fixture_check(log && first.get_active_hand() == log, "a click picks up what the game client's click would")
+	work_fixture_play(watch, "input", list("inputs" = list(list("do" = "press", "key" = "drop"), list("do" = "verb", "verb" = "no_such_verb", "own" = 1), list("do" = "click", "id" = 99999))))
+	work_fixture_check(log && isturf(log.loc), "a key drops it, and unknown commands and things do nothing")
+	var/list/other = work_fixture_bridge("discord_play", list("discord" = "333333333333333333", "watch" = watch, "op" = "stop"))
+	work_fixture_check(!other[1] && other[2] == "watch_gone", "another account cannot reach the play")
+	work_fixture_play(watch, "stop")
+	work_fixture_check(!discord_play_session(first) && !length(first.HUDneed), "stopping lets go of the character and its HUD")
+
+/proc/work_fixture_plan(list/req)
+	var/list/got = work_fixture_bridge("discord_plan", req)
+	if (!got[1])
+		return got
+	var/text = got[2]["text"]
+	for (var/n in 2 to got[2]["parts"])
+		var/list/more = work_fixture_bridge("discord_plan", list("answer" = got[2]["answer"], "part" = n))
+		text += more[1] ? more[2]["text"] : ""
+	return list(TRUE, json_decode(text))
+
+// The planners in Discord: every kind of sheet opens, and a design comes back as the code a sheet in the game reads.
+/proc/work_fixture_discord_plan()
+	for (var/kind in draught_kinds)
+		var/list/page = work_fixture_plan(list("op" = "page", "kind" = kind))
+		work_fixture_check(page[1] && findtext(page[2]["html"], "</html>"), "the [kind] planner opens with no sheet or character")
+		var/list/missing = list()
+		if (page[1])
+			for (var/name in page[2]["pictures"])
+				if (findtext(page[2]["pictures"][name], "icons/") != 1 || !findtext(name, ".png"))
+					missing += name
+		work_fixture_check(!missing.len, "the [kind] planner names its pictures' files in the icons folder: [jointext(missing, ", ")]")
+		var/list/row = discord_plan_row(kind)
+		var/list/examples = row["examples"] ? call(row["examples"])() : list()
+		for (var/datum/D in examples)
+			var/code = D:to_code()
+			qdel(D)
+			var/list/checked = work_fixture_plan(list("op" = "check", "kind" = kind, "code" = code, "name" = "test design", "save" = "1"))
+			var/datum/back = checked[1] ? call(draught_kinds[kind]["read"])(checked[2]["code"]) : null
+			work_fixture_check(back && back:name == "test design" && length(checked[2]["calls"]) > 1, "a [kind] design is checked, named and handed back as a code")
+			qdel(back)
+			break
+	work_fixture_check(!design_any_age, "the land's age holds again after the planners answer")
+	var/list/bad = work_fixture_plan(list("op" = "check", "kind" = "CAR", "code" = "C13CAR/1/x"))
+	work_fixture_check(!bad[1] && bad[2] == "bad_design" && !design_any_age, "an unreadable design is refused, and the age holds")
+	var/list/other = work_fixture_plan(list("op" = "page", "kind" = "CAR", "code" = "C13HOUSE/1/house//"))
+	work_fixture_check(!other[1] && other[2] == "bad_design", "a planner takes only its own kind of code")
+	var/list/room = work_fixture_plan(list("op" = "room", "kind" = "HOUSE", "room" = "bedroom", "size" = "small", "layout" = "0", "side" = "S"))
+	work_fixture_check(room[1] && room[2]["calls"][1][1] == "houseRoom", "the house planner lays out a room")
+	var/list/bell = work_fixture_plan(list("op" = "step", "kind" = "MECH", "action" = "sample", "value" = "bell"))
+	work_fixture_check(bell[1] && findtext(bell[2]["code"], "5,2,B"), "the contraption planner follows its links")
+	var/list/gone = work_fixture_bridge("discord_plan", list("answer" = 1, "part" = 2))
+	work_fixture_check(!gone[1] && gone[2] == "answer_gone", "an answer already read is gone")
 
 /proc/work_fixture_panel_call(list/req)
 	var/datum/agent_identity/A = new

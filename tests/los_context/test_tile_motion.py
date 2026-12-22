@@ -187,7 +187,7 @@ class TileMotion(unittest.TestCase):
         # Execute the production settle body with inert loc, CPU and body
         # boundaries. This counts eye changes, not native rendering or time.
         from math import floor
-        env=dict(round=floor,LOS_EYE_OFFSET_QUANTUM=16)
+        env=dict(round=floor,LOS_EYE_OFFSET_QUANTUM=16,los_deck=lambda body:None)
         for name in ('los_eye_quadrant','los_eye_quantized'):
             env[name]=A.project(TERRAIN,'/proc/'+name,'step',env)
         start=TERRAIN.index('/datum/los_context/proc/settle_eye()')
@@ -461,7 +461,7 @@ class TileMotion(unittest.TestCase):
                    los_eye_bucket=lambda b:f'{(b.step_x+8)//16*16},{(b.step_y+8)//16*16}',
                    los_up_tree=lambda b:int(getattr(b,'up_tree',False)),
                    los_on_vehicle_deck=lambda b:int(getattr(b,'on_deck',False)),
-                   los_in_roof_hatch=lambda b:int(getattr(b,'in_hatch',False)))
+                   los_upstairs_storey=lambda b:0,los_in_roof_hatch=lambda b:int(getattr(b,'in_hatch',False)))
         def expression(code):
             if code=='config ? config.disable_fov : 1':return 1
             if ' ? ' in code:
@@ -638,6 +638,9 @@ class DistanceCamera(unittest.TestCase):
         # No tree stands on the camera's tile unless a test places one.
         env['los_own_tree']=lambda body,A:False
         env['los_body_underground']=lambda body:False
+        env['los_deck']=lambda body:None
+        env['los_upstairs_storey']=lambda M:0
+        env['los_under_own_floor']=lambda M,T:False
         if '/proc/los_own_tree(' in source:
             env['root_tree_family']=lambda a:a.type.startswith('/obj/structure/wild/tree')
             P.project(source,'/proc/los_own_tree(',env)
@@ -812,9 +815,13 @@ class DistanceCamera(unittest.TestCase):
         M_adj=bare(one_liners(P.fragment(adjacent,'/atom/movable/Adjacent(')),['loc','locs'])
         movable_adjacent=A.project(M_adj,'/atom/movable/Adjacent','src, neighbor',env)
         env['locate']=lambda x,y,z:turf(x,y)
-        env['los_turf_blocks_sight']=A.project(source,'/proc/los_turf_blocks_sight','T, ignore=None',env) if '/proc/los_turf_blocks_sight(' in source else None
+        env['los_deck_overhang']=lambda deck,A,T:False
+        env['los_turf_blocks_sight']=A.project(source,'/proc/los_turf_blocks_sight','T, ignore=None, deck=None',env) if '/proc/los_turf_blocks_sight(' in source else None
         env['root_tree_family']=lambda a:a.type.startswith('/obj/structure/wild/tree')
         env['los_body_underground']=lambda body:False
+        env['los_deck']=lambda body:None
+        env['los_upstairs_storey']=lambda M:0
+        env['los_under_own_floor']=lambda M,T:False
         if '/proc/los_own_tree(' in source:
             env['los_own_tree']=A.project(source,'/proc/los_own_tree','body, A',env)
             env['los_turf_blocks_own_sight']=A.project(source,'/proc/los_turf_blocks_own_sight','body',env)

@@ -350,10 +350,23 @@ var/naval_runtime_error = FALSE
 	for (var/obj/structure/vehicleparts/frame/F in S.components)
 		if (!bow || F.x > bow.x)
 			bow = F
+	var/list/swing_arc = lookout.turn_swing_arc
+	var/arc_rx = swing_arc ? swing_arc[6] : null
+	var/arc_ry = swing_arc ? swing_arc[7] : null
+	var/list/look_from = steer_px(lookout)
 	var/list/from = steer_px(bow)
 	steer_sail(S, 20)
 	var/list/sailed = steer_px(bow)
 	naval_check(S.steer_angle() == held && sailed[1] > from[1] && sailed[2] > from[2] && S.moving, "amidships she holds her heading and sails along it ([S.steer_angle()], [sailed[1] - from[1]], [sailed[2] - from[2]])")
+	// The lookout is still in her swing: her sailing on carries him and her pivot alike, so only his own steps move him on his arc.
+	var/list/look_to = steer_px(lookout)
+	var/look_carried = abs(look_to[1] - look_from[1]) + abs(look_to[2] - look_from[2])
+	lookout.turn_swing_walked()
+	naval_check(swing_arc && swing_arc[11] && look_carried >= 8 && swing_arc[6] == arc_rx && swing_arc[7] == arc_ry, "sailing on mid-swing carries a lookout without moving him on his arc (carried [look_carried] px, [arc_rx],[arc_ry] to [swing_arc ? swing_arc[6] : null],[swing_arc ? swing_arc[7] : null])")
+	lookout.step_x += 8
+	lookout.turn_swing_walked()
+	naval_check(swing_arc && abs(swing_arc[6] - arc_rx - 0.25) < 0.032 && abs(swing_arc[7] - arc_ry) < 0.032, "a step of his own along her deck does ([swing_arc ? swing_arc[6] - arc_rx : null] tiles)")
+	lookout.step_x -= 8
 
 	// ---- Ctrl+click from the wheel: steer for a spot ----
 	var/mob/living/human/naval_probe/helmsman = new(get_turf(W))
@@ -444,25 +457,52 @@ var/naval_runtime_error = FALSE
 	var/list/P = turn_swing_progress(world.time, 40, 3)
 	naval_check(P && P[1] == 0 && length(P[2]) == 3, "a swing just begun has its three pieces to run")
 	naval_check(!turn_swing_progress(world.time - 40, 40, 3), "and none once its time is over")
+	// The step's slide is drawn along the deck as it is drawn: he starts it where he was drawn before the step, not a tile off to one side.
+	var/list/before_step = turn_swing_arc_at(arc, 0.5)
+	arc[6] += 1
+	var/list/after_step = turn_swing_arc_at(arc, 0.5, -32, 0)
+	naval_check(abs(after_step[1] + 32 - before_step[1]) <= 1 && abs(after_step[2] - before_step[2]) <= 1, "a tile step in the swing starts drawn where he stood ([before_step[1]],[before_step[2]] to [after_step[1] + 32],[after_step[2]])")
+	var/list/walk_keys = turn_swing_walk_keys(arc, turn_swing_progress(world.time - 10, 40, 3), -32, 0, 5)
+	var/list/last_key = walk_keys[walk_keys.len]
+	var/keys_time = 0
+	for (var/list/key in walk_keys)
+		keys_time += key[3]
+	naval_check(abs(keys_time - 30) < 0.01 && last_key[1] == arc[4] && last_key[2] == arc[5], "and closes it while the swing runs out on time ([keys_time] ds, to [last_key[1]],[last_key[2]])")
+	walk_keys = turn_swing_walk_keys(arc, turn_swing_progress(world.time - 38, 40, 3), -32, 0, 5)
+	last_key = walk_keys[walk_keys.len]
+	keys_time = 0
+	for (var/list/key in walk_keys)
+		keys_time += key[3]
+	naval_check(abs(keys_time - 5) < 0.01 && last_key[1] == arc[4] && last_key[2] == arc[5], "a slide that outlasts the swing still ends on his place ([keys_time] ds)")
+	// In a turned view the slide runs over the map, and a camera takes it as its own screen shows it.
+	walker.craft_drawn_until = 0
+	walker.pixel_x = 3
+	var/list/had_turned = sun_shadow_turned_clients
+	sun_shadow_turned_clients = null
+	// Kept upright on a turning view: turned before the swing's animations start, and back to his own stance as they end, also after a step.
+	walker.transform = null
+	var/matrix/stands = turn_swing_upright_start(walker, 90)
+	var/matrix/leaned = walker.transform
+	naval_check(leaned && abs(leaned.a) < 0.01 && abs(abs(leaned.b) - 1) < 0.01, "a body kept upright starts the swing turned against the view")
+	turn_swing(walker, 55, 20, 90, 40, FALSE, 2)
+	turn_swing_upright(walker, 90, 40, 2, stands)
+	leaned = walker.transform
+	naval_check(!leaned || (abs(leaned.a - 1) < 0.01 && abs(leaned.b) < 0.01), "and ends it in his own stance")
+	walker.loc = get_step(walker, NORTH)
+	walker.turn_swing_walked()
+	leaned = walker.transform
+	naval_check(walker.turn_swing_upright_arc && (!leaned || (abs(leaned.a - 1) < 0.01 && abs(leaned.b) < 0.01)), "a step in the swing leaves him ending in it too")
+	walker.craft_drawn_until = 0
+	walker.turn_swing_arc = null
+	walker.turn_swing_upright_arc = null
+	var/north_up = walker.step_lag_drawn(-32, 0, 5)
+	sun_shadow_turned_clients = list("a turned view")
+	var/turned_up = walker.step_lag_drawn(-32, 0, 5)
+	sun_shadow_turned_clients = had_turned
+	var/list/east_up = step_lag_screen(-32, 0, EAST)
+	naval_check(!north_up && turned_up && walker.pixel_x == 3 && !walker.pixel_w, "a turned view draws a step's slide over the map and leaves him on his place ([walker.pixel_x], [walker.pixel_w])")
+	naval_check(east_up[1] == 0 && east_up[2] == -32, "with east up a slide from the west comes from the bottom of the screen ([east_up[1]],[east_up[2]])")
 	qdel(walker)
-	// Carried on a deck: her carrying him along as she sails is not a step of his.
-	var/obj/structure/boat_post = new(locate(50, 25, 2))
-	var/mob/living/human/naval_probe/hand = new(locate(52, 25, 2))
-	var/datum/vehicle_offset/O = new(boat_post)
-	O.carry(hand)
-	turn_swing(hand, 50, 25, 90, 40, FALSE, 2)
-	var/list/deck_arc = hand.turn_swing_arc
-	naval_check(deck_arc && deck_arc[11], "a carried body's swing keeps his place on her deck")
-	boat_post.loc = locate(51, 26, 2)
-	hand.loc = locate(53, 26, 2)
-	hand.turn_swing_walked()
-	naval_check(deck_arc[6] == 2 && deck_arc[7] == 0, "carried a tile along with her, his arc stays laid where it was ([deck_arc[6]],[deck_arc[7]])")
-	hand.loc = locate(54, 26, 2)
-	hand.turn_swing_walked()
-	naval_check(deck_arc[6] == 3 && deck_arc[7] == 0, "a step of his own along her deck moves it ([deck_arc[6]],[deck_arc[7]])")
-	qdel(O)
-	qdel(hand)
-	qdel(boat_post)
 
 /proc/naval_run()
 	try

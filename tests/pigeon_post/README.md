@@ -4,7 +4,15 @@ With the repository's pinned BYOND:
 
 ```sh
 python3 tests/ecology_spawning/run_linux.py . tests/pigeon_post/probe.dm 240
+python3 tests/ecology_spawning/run_linux.py . tests/pigeon_post/abroad_probe.dm 240
 ```
+
+`abroad_probe.dm` covers letters between lands with a local stand-in for the
+relay: the bird's home crossing with it, range, the wait for a save and for a
+sleeping land, a lost reply, both replays, blocked lofts and refused flights.
+The relay's own side is in `tests/transfer_storage/test_journal.py`.
+
+`probe.dm` covers flights within one land.
 
 The native fixture verifies exact-home routing from the far edge of the region, the level limit,
 blocked and missing roosts, open sky at arrival and departure, retraining, and payload admission. A cellar beneath the roost does not block delivery. It also round-trips

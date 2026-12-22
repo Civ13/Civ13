@@ -33,7 +33,7 @@
 		var/turf/site = locate(S.house.x - 3, S.house.y - 4, S.house.z)
 		var/turf/wire = locate(S.house.x - 3, S.house.y - 3, S.house.z)
 		if (!site || !wire || site.density || wire.density) return FALSE
-		for (var/obj/item/extraction_generator_kit/G in site)
+		for (var/obj/item/extraction_generator_kit/G in storey_contents(site, src))
 			if (G != src) return FALSE
 		H.unEquip(src, TRUE)
 		forceMove(site)

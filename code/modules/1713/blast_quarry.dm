@@ -80,7 +80,7 @@
 		return FALSE
 	if (T.flooring?.type != T.initial_flooring || flood_douses(T))
 		return FALSE
-	return !(locate(/obj/structure) in T) && !(locate(/obj/covers) in T)
+	return !(locate(/obj/structure) in T) && !(locate(/obj/covers) in T) // any storey: a quarry needs the whole tile clear
 
 /// Breaks bedrock on T into a stone quarry cluster when charge_grade is strong enough. Returns TRUE on success.
 /proc/quarry_bedrock_break(turf/T, charge_grade)

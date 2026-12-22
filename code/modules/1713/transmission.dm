@@ -269,7 +269,7 @@
 		if (!z)
 			continue
 		var/turf/T = locate(here.x, here.y, z)
-		for (var/obj/structure/workshop_machine/transmission/gear_box/G in T)
+		for (var/obj/structure/workshop_machine/transmission/gear_box/G in T) // any storey: a gear box on another z-level
 			. += G
 	// The storey over or under it on its own tile.
 	var/own_storey = storey_of(src)
@@ -297,7 +297,7 @@
 	var/turf/T = locate(x + text2num(xy[1]), y + text2num(xy[2]), z)
 	if (!T)
 		return null
-	for (var/obj/structure/workshop_machine/transmission/rope_drive/R in T)
+	for (var/obj/structure/workshop_machine/transmission/rope_drive/R in T) // any storey: the partner may stand on another storey
 		if (R != src)
 			return R
 	return null
