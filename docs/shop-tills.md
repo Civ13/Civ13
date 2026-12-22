@@ -32,7 +32,8 @@ The Art of the Deal, Gulag 13, Pepelsibirsk and Kandahar keep the counted till.
 
 A stall keeps the stacks themselves (`product_item`), so stone keeps its land, seed its strain and
 cloth its colour. A sale splits off what was bought. A stack joins a listing only when the two could
-be piled together (`stack_compatible`); otherwise it gets its own listing. Listings saved before this
+be piled together (`stack_compatible`); otherwise it gets its own listing.
+A sold-out listing keeps a one-unit `sample`, never sold, so the same goods can restock it. Listings saved before this
 are only a count: those goods still come out as new, after any stacks added since.
 
 ## Clerks

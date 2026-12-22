@@ -2114,6 +2114,7 @@
 "/datum/data/vending_product:get_product": ["var/product_location, var/p_amount=1, var/mob/user", "Takes p_amount of this product out of the vending machine for user. Returns the item, or FALSE if unavailable."],
 "/datum/data/vending_product:hand_over_stacks": ["atom/place, count", "Moves count units to place from the kept stacks, then from any stock that is only a count."],
 "/datum/data/vending_product:keep_stack": ["obj/item/stack/S", "Puts stack S away with this listing, topping up the stacks already kept."],
+"/datum/data/vending_product:shown_stack": ["", "Returns a stack showing this listing's marks, or null when it was only ever a count."],
 "/datum/data/vending_product:stacks_alike": ["obj/item/stack/A, obj/item/stack/B", "Returns TRUE when stacks A and B have the same colour and marks (origin, strain and so on)."],
 "/datum/data/vending_product:takes_stack_of": ["obj/item/stack/I", "Returns TRUE when I may join this listing: a stack only joins stacks it could be piled with."],
 "/datum/data_network:capacity": ["", "Returns the number of hosts this network's working switches can serve."],

@@ -12,6 +12,7 @@
 	var/list/product_item = list()	//the actual objects
 	var/is_stack = FALSE
 	var/stack_color = null	// colour of stacks listed before the stall kept the stacks themselves
+	var/obj/item/stack/sample = null	// never sold: shows what a sold-out listing was, so it can be restocked
 	var/tmp/base_vending_row_key = 0
 /datum/data/vending_product/New(var/_vending_machine, var/path, var/name = null, var/_amount = 1, var/_price = 0, var/_color = null, var/_icon = null, var/_icon_state = null, var/atom/movable/M = null)
 	..()
@@ -55,13 +56,18 @@
 
 /datum/data/vending_product/Destroy()
 	vending_machine = null
+	QDEL_NULL(sample)
 	. = ..()
+
+/// Returns a stack showing this listing's marks, or null when it was only ever a count.
+/datum/data/vending_product/proc/shown_stack()
+	return (locate(/obj/item/stack) in product_item) || sample
 
 /// Returns TRUE when I may join this listing: a stack only joins stacks it could be piled with.
 /datum/data/vending_product/proc/takes_stack_of(obj/item/stack/I)
 	if (!istype(I))
 		return TRUE
-	var/obj/item/stack/kept = locate(/obj/item/stack) in product_item
+	var/obj/item/stack/kept = shown_stack()
 	if (kept)
 		return stacks_alike(I, kept)
 	// Listed as a plain count: those goods come out as new, so match that.
@@ -88,6 +94,7 @@
 			return
 	S.forceMove(vending_machine)
 	product_item += S
+	QDEL_NULL(sample)
 
 /// Moves count units to place from the kept stacks, then from any stock that is only a count.
 /datum/data/vending_product/proc/hand_over_stacks(atom/place, count)
@@ -102,6 +109,9 @@
 			kept.update_strings()
 		else
 			product_item -= kept
+			if (!product_item.len)
+				kept.amount++ // the sample is an extra unit, so the buyer still gets them all
+				sample = kept.split(1)
 		count -= sold.amount
 		sold.update_icon()
 		sold.update_strings()

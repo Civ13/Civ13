@@ -304,6 +304,13 @@ var/shop_p_runtime_error = FALSE
 	R.get_product(S.loc, 11, null)
 	shop_p_check(far.loc == S.loc && far.amount == 11 && !R.amount && !R.product_item.len, "buying the rest hands over the last stack")
 	qdel(far)
+	var/obj/item/stack/material/stone/again = new(owner, 3, FALSE)
+	again.origin = MAP_NOMADS_GAIA
+	shop_p_check(R.takes_stack_of(again) && !R.takes_stack_of(other), "a sold-out listing still takes only stone from its land")
+	shop_p_check(findtext(S.sales_display_name(R), stone_origin_name(MAP_NOMADS_GAIA)), "a sold-out listing still names the land")
+	owner.put_in_hands(again)
+	S.stock(again, R, owner)
+	shop_p_check(R.amount == 3 && R.product_item.len == 1 && !R.sample, "restocking a sold-out listing adds only what was brought")
 
 	var/obj/item/stack/farming/seeds/wheat/seed = new(owner, 6, FALSE)
 	seed.strain_name = "Probe Gold"

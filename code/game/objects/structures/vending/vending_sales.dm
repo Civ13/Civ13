@@ -915,7 +915,7 @@
 		var/obj/item/item = R.product_item[1]
 		if (R.product_name == item?.name)
 			return "[R.product_name] (older stock; design not listed)"
-	var/obj/item/stack/material/stone/stone = locate(/obj/item/stack/material/stone) in R.product_item
-	if (stone?.origin)
+	var/obj/item/stack/material/stone/stone = R.shown_stack()
+	if (istype(stone) && stone.origin)
 		return "[R.product_name] (from [stone_origin_name(stone.origin)])"
 	return R.product_name
