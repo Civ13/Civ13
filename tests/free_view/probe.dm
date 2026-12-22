@@ -163,6 +163,44 @@ var/free_view_runtime_error = FALSE
 	free_view_check(!moved.pixel_x && moved.pixel_w == 5, "an overlay's offset is kept to the screen")
 	qdel(L)
 
+	// ---- A view that goes round with a ship ----
+	var/datum/free_view/F = new(null)
+	F.set_follow(TRUE)
+	free_view_check(free_view_following == 1, "a view that goes round with a ship is counted")
+	F.aboard = TRUE
+	F.turn_from = 0
+	F.turn_to = 90
+	F.quarter = 90
+	F.turn_start = world.time
+	F.turn_time = 6
+	F.swing = list(6, 1, -2, -90)
+	var/list/bends = F.leg_angles()
+	free_view_check(bends.len > 6 && free_view_near(bends[1], -90) && free_view_near(bends[bends.len], 0), "it swings through the whole quarter ([bends[1]] to [bends[bends.len]])")
+	var/uneven = 0
+	for (var/k = 2 to bends.len)
+		free_view_check(bends[k] >= bends[k - 1], "without turning back")
+		uneven = max(uneven, abs(bends[k] - bends[k - 1] - 90 / (bends.len - 1)))
+	free_view_check(uneven > 1, "gathering way and settling as she does")
+	var/list/begins = F.pivot_at(1)
+	var/list/rest = F.pivot_at(bends.len)
+	free_view_check(free_view_near(begins[1], -96) && free_view_near(begins[2], 32) && !rest[1] && !rest[2], "about the player, who is brought round from ([begins[1]], [begins[2]]) to where they stand")
+	F.swing = null
+	LAZYINITLIST(vehicle_deck_leans)
+	vehicle_deck_leans[walker] = 12
+	free_view_check(!F.stood_person(walker), "someone on a deck that lies straight is left alone")
+	F.lean = 12
+	var/matrix/straight = matrix().Turn(12) * F.stood_person(walker)
+	free_view_check(free_view_near(straight.a, 1) && free_view_near(straight.b, 0), "someone leaning with her deck stands straight on the screen")
+	F.leaning = list()
+	F.leaning[one] = TRUE
+	one.transform = matrix().Turn(12)
+	straight = F.stood(one)
+	free_view_check(free_view_near(straight.a, 1) && free_view_near(straight.b, 0), "and so does what stands on it")
+	one.transform = null
+	vehicle_deck_leans = null
+	qdel(F)
+	free_view_check(free_view_following == 0, "and a view that is gone is not counted")
+
 	// ---- The filming camera ----
 	for (var/list/shot in list(list(90, 8, 1), list(-360, 14, 1), list(720, 30, 0), list(30, 1, 5)))
 		var/turned = 0

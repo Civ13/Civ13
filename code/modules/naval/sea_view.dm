@@ -181,6 +181,7 @@ var/global/camera_align_held_at = -1 // world.time the hold was taken: a turn is
 		if (islist(swing))
 			C.sea_view_swing(swing[1], swing[2], swing[3], FALSE)
 		C.camera_align_update(FALSE)
+		C.follow_vehicle_moved()
 	// Last of all: making the pictures for a new turn takes a while the first time.
 	for (var/client/C in held)
 		C.camera_align_apply()
@@ -502,6 +503,7 @@ var/global/list/turned_ground_cuts = null // lazy: "icon ref-state-dir" = that o
 		if (sea_view)
 			sea_view.watch(null)
 	camera_align_update()
+	follow_vehicle_update()
 
 // ---- Between the quarters: the map turned by the vessel's drawn tilt ----
 // client.dir turns the picture only in quarters. A vessel steering between
@@ -528,22 +530,29 @@ var/global/list/turned_ground_cuts = null // lazy: "icon ref-state-dir" = that o
 
 /// Updates the cameras of the people carried by offset mover O, after their vehicle was drawn turned anew while standing still.
 /proc/camera_align_carried(datum/vehicle_offset/O)
-	if (!O || !sea_bow_up_rule())
+	if (!O || !(free_view_following || sea_bow_up_rule()))
 		return
 	for (var/mob/living/L in O.carried)
-		if (L.client)
+		if (!L.client)
+			continue
+		if (sea_bow_up_rule())
 			L.client.camera_align_update()
+		else
+			L.client.follow_vehicle_moved() // free_view/follow.dm
 
 /// After a body aboard was drawn shifted anew by her lean (it crossed a tile while she leans the same): the view of a player who is that body turns about where it is drawn now.
 /proc/sea_view_rider_shifted(atom/movable/A, list/old, list/next)
 	if (!ismob(A))
 		return
 	var/mob/M = A
-	if (!M.client || !sea_bow_up_rule())
+	if (!M.client || !(free_view_following || sea_bow_up_rule()))
 		return
 	if ((old ? old[1] : 0) == (next ? next[1] : 0) && (old ? old[2] : 0) == (next ? next[2] : 0))
 		return
-	M.client.camera_align_update()
+	if (sea_bow_up_rule())
+		M.client.camera_align_update()
+	else
+		M.client.follow_vehicle_moved()
 
 var/global/list/sea_view_swing_pieces = null // probes only: rider = pieces their view's last swing was drawn in
 
@@ -604,6 +613,8 @@ var/global/list/sea_view_swing_pieces = null // probes only: rider = pieces thei
 /client/proc/sea_view_swing(angle, time, span = 0, apply = TRUE)
 	if (camera_align_held && camera_align_held_at == world.time)
 		camera_align_held[src] = list(angle, time, span)
+		return
+	if (free_view && free_view.follow_swing(angle, time, span, apply))
 		return
 	if (angle && time > 0 && camera_align_applies(mob) && camera_vehicle_at(mob))
 		// The new quarter is not drawn at rest first: the swing below draws it from its start.

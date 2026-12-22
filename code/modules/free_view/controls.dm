@@ -114,7 +114,7 @@
 	maptext = "<span style='font-family: Arial; font-size: 8pt; font-weight: bold; color: #ffffff; text-align: center; vertical-align: middle; -dm-text-outline: 1px #000000'>N</span>"
 
 /// Shows the needle, top middle of the player's own view, and turns it through the leg in hand with the map.
-/datum/free_view/proc/draw_north()
+/datum/free_view/proc/draw_north(list/angles, each)
 	// A pod or suit in orbit has a compass of its own there.
 	if (!owner || orbit_world())
 		return
@@ -125,12 +125,10 @@
 	owner.screen |= north_letter
 	var/list/seen = getviewsize(owner.shown_view())
 	var/up = seen[2] * 16 - 42
-	var/turned = turn_from - turn_to
-	var/parts = turned ? max(1, round(abs(turned) / 15, 1)) : 0
 	var/list/needle = list()
 	var/list/letter = list()
-	for (var/k = 0 to parts)
-		var/a = (parts ? turned * k / parts : 0) - turn_from
+	for (var/off in angles)
+		var/a = -(quarter + off)
 		var/matrix/A = turn(matrix(), a)
 		A.Translate(0, up)
 		needle += A
@@ -138,7 +136,6 @@
 		var/matrix/B = matrix()
 		B.Translate(sin(a) * 32, up + cos(a) * 32)
 		letter += B
-	var/each = parts ? turn_time / parts : 0
 	free_view_run(north, needle, each)
 	free_view_run(north_letter, letter, each)
 

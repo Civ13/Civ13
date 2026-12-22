@@ -1,0 +1,228 @@
+// A turned view that goes round with the vehicle under the player: her bow stays at the top of the screen, or whichever way
+// the player last turned the view on her, and the sea or road swings round her instead.
+//
+// Her facing and the lean she is drawn with (naval/hull_course.dm, craft/vehicle_free_steer_frame.dm) make the bearing the
+// view keeps to. She leans a degree at a time, and the view takes each step with her. When her body comes round a quarter
+// she is drawn swinging (craft/turn_swing.dm), and the view swings through the same angles at the same moments. The map
+// turns about where the player is drawn on her, which is off their tile while she leans, so her deck keeps still.
+
+#define FREE_VIEW_FOLLOW_PIECE 0.5 // deciseconds in one straight piece of a swing with her
+
+/client/var/tmp/follow_vehicle = FALSE // this player's view goes round with the vehicle they are on
+var/global/free_view_following = 0 // views that may be going round with a vehicle
+
+/datum/client_preference/follow_vehicle
+	description = "Turn my view with the ship or vehicle I'm on"
+	key = "FOLLOW_VEHICLE"
+	enabled_by_default = FALSE
+
+/datum/client_preference/follow_vehicle/toggled(mob/preference_mob, enabled)
+	if (preference_mob && preference_mob.client)
+		preference_mob.client.follow_vehicle_update()
+
+/client/verb/follow_vehicle_verb()
+	set name = "Turn View With Vehicle"
+	set category = "OOC"
+	set desc = "Keep the front of the ship or vehicle you're on at the top of your screen."
+	var/on = !follow_vehicle
+	if (!set_preference(/datum/client_preference/follow_vehicle, on))
+		return
+	to_chat(src, SPAN_NOTICE(on ? "Your view now turns with the ship or vehicle you're on." : "Your view no longer turns with what you're on."))
+
+/// Takes up the player's choice, at login too.
+/client/proc/follow_vehicle_update()
+	var/on = is_preference_enabled(/datum/client_preference/follow_vehicle)
+	if (on == follow_vehicle && (!on || free_view))
+		return
+	follow_vehicle = on
+	var/datum/free_view/V = on ? free_view_get() : free_view
+	if (V)
+		V.set_follow(on)
+
+/// Has a view that goes round with the vehicle underfoot look at how she lies now.
+/client/proc/follow_vehicle_moved()
+	if (free_view)
+		free_view.follow_update()
+
+/datum/free_view
+	var/follow = FALSE // the view goes round with the vehicle underfoot
+	var/follow_off = 0 // degrees the player has turned it off her bow
+	var/aboard = FALSE // it has come round to her
+	var/own_turn = FALSE // the turn in hand is the player's own: where it ends is the new follow_off
+	var/pivot_x = 0 // where the player is drawn from their tile's middle, in pixels on the screen:
+	var/pivot_y = 0 // the point the map turns about
+	var/lean = 0 // degrees she leans
+	var/list/leaning = null // and what she draws leaning
+	var/list/swing = null // while the view swings round with her: list(pieces, tiles east and north of her pivot, degrees anticlockwise)
+	var/list/swing_done = null // and how far through it, in pieces, each of leg_angles() is
+
+/// Has the view follow what the player is on, or stop.
+/datum/free_view/proc/set_follow(on)
+	if (follow == on)
+		return
+	follow = on
+	free_view_following += on ? 1 : -1
+	follow_off = 0
+	aboard = FALSE
+	own_turn = FALSE
+	if (on)
+		follow_update()
+	else if (owner)
+		turn_by(0)
+
+/// Returns the bearing the vehicle under the player is drawn lying on, or null when they are on none.
+/datum/free_view/proc/follow_bearing()
+	var/V = owner ? camera_vehicle_at(owner.mob) : null
+	var/facing = V ? sea_vessel_facing(V) : 0
+	return facing ? dir2angle(facing) + sea_vessel_tilt(V) : null
+
+/// Returns TRUE while the view is on its way somewhere.
+/datum/free_view/proc/turning()
+	return turn_time > 0 && world.time < turn_start + turn_time
+
+/// Puts the pivot where the player is drawn. Returns TRUE when that moved it.
+/datum/free_view/proc/pivot_update()
+	var/V = follow && aboard && owner ? camera_vehicle_at(owner.mob) : null
+	lean = V ? sea_vessel_tilt(V) : 0
+	leaning = null
+	if (istype(V, /datum/craft))
+		var/datum/craft/C = V
+		leaning = C.course_drawn
+	else if (istype(V, /obj/structure/vehicleparts/axis))
+		var/obj/structure/vehicleparts/axis/A = V
+		leaning = A.steer_drawn
+	var/list/at = V ? sea_map_turn_rider_at(owner.mob, angle2dir(quarter)) : list(0, 0)
+	if (at[1] == pivot_x && at[2] == pivot_y)
+		return FALSE
+	pivot_x = at[1]
+	pivot_y = at[2]
+	return TRUE
+
+/// Returns the transform of A, which stands, without the lean of the vehicle the view goes round with: on this screen she does not lean.
+/datum/free_view/proc/stood(atom/A)
+	if (!lean || !leaning || !leaning[A] || !A.transform)
+		return A.transform
+	var/matrix/M = matrix(A.transform)
+	M.Turn(-lean)
+	return M
+
+/// Returns what sets M's picture, which leans with the deck under them, straight on this screen, or null when it needs nothing.
+/datum/free_view/proc/stood_person(mob/M)
+	var/leans = lean ? vehicle_deck_lean(M) : 0
+	return leans ? matrix().Turn(-leans) : null
+
+/// Brings the view in line with the vehicle underfoot.
+/datum/free_view/proc/follow_update()
+	if (!follow || !owner || !owner.mob)
+		return
+	// She is being turned: the view goes with her once she is done.
+	if (camera_align_held && camera_align_held_at == world.time)
+		if (!camera_align_held[owner])
+			camera_align_held[owner] = TRUE
+		return
+	if (held || turning())
+		return
+	var/bearing = follow_bearing()
+	if (isnull(bearing))
+		// Ashore the view stays as it was.
+		if (aboard)
+			aboard = FALSE
+			own_turn = FALSE
+			turn_by(0)
+		return
+	if (own_turn)
+		own_turn = FALSE
+		follow_off = orbit_map_turn_fold(turn_to - bearing)
+	var/left = orbit_map_turn_fold(bearing + follow_off - turn_to)
+	if (!aboard)
+		aboard = TRUE
+		turn_by(left)
+		return
+	if (abs(left) < 0.05 && !pivot_update())
+		return
+	// A lean is drawn at once, a degree at a time, and so is the view's.
+	if (abs(left) > 20)
+		turn_by(left)
+		return
+	goal = turn_to + left
+	start_leg(goal)
+
+/// Swings the view round with the vehicle underfoot, which has just come round angle degrees anticlockwise and is drawn swinging there for time. With apply FALSE the caller gives the map its new rotation itself. Returns FALSE when the view does not follow her.
+/datum/free_view/proc/follow_swing(angle, time, span, apply = TRUE)
+	if (!follow || !aboard || !angle || time <= 0 || flat())
+		return FALSE
+	var/bearing = follow_bearing()
+	if (isnull(bearing))
+		return FALSE
+	if (leg_timer)
+		deltimer(leg_timer)
+		leg_timer = null
+	var/now = bearing_now()
+	var/end = now - angle
+	if (!held && !own_turn)
+		end += orbit_map_turn_fold(bearing + follow_off - end)
+	turn_from = now
+	turn_to = end
+	goal = end
+	turn_start = world.time
+	turn_time = time
+	var/steps = turn_swing_steps(angle, span)
+	// The camera stands on the player's tile and the map brings them to the middle as they swing round (sea_view_swing()).
+	var/list/S = owner.turn_swing_camera
+	if (S && S[1] == world.time)
+		owner.turn_swing_camera = null
+		swing = list(steps, S[6], S[7], S[8])
+	else
+		swing = list(steps, 0, 0, 0)
+	var/next = free_view_quarter(end)
+	if (next != quarter)
+		cross(next)
+	pivot_update()
+	draw()
+	if (apply)
+		owner.camera_align_apply()
+	leg_timer = addtimer(CALLBACK(src, PROC_REF(next_leg)), time, TIMER_STOPPABLE)
+	return TRUE
+
+/// The player took a step while she swings: their arc is laid again from where they now stand (mob/proc/turn_swing_walked()).
+/datum/free_view/proc/follow_walked(list/arc)
+	if (!swing || !turning() || turn_start != arc[1] || swing[1] != arc[3])
+		return
+	swing[2] = arc[6]
+	swing[3] = arc[7]
+	swing[4] = arc[8]
+	draw()
+
+/// Returns the share of the swing in hand that is done elapsed deciseconds in.
+/datum/free_view/proc/swing_share(elapsed)
+	return turn_swing_done(elapsed, turn_time, swing[1]) / swing[1]
+
+/// Returns the angles off the quarter that the rest of the swing passes through, as leg_angles().
+/datum/free_view/proc/swing_angles()
+	var/end = off_quarter(turn_to)
+	var/gone = world.time - turn_start
+	var/left = turn_time - gone
+	var/pieces = max(1, -round(-left / FREE_VIEW_FOLLOW_PIECE))
+	tip_samples(left, pieces)
+	. = list()
+	swing_done = list()
+	for (var/k = 0 to pieces)
+		var/done = turn_swing_done(gone + left * k / pieces, turn_time, swing[1])
+		swing_done += done
+		. += end - (turn_to - turn_from) * (1 - done / swing[1])
+
+/// Returns the point the map turns about at step k of the leg in hand, as list(right, up) pixels.
+/datum/free_view/proc/pivot_at(k)
+	if (!swing || !swing_done)
+		return list(pivot_x, pivot_y)
+	// They are drawn going straight between the ends of the pieces of their arc.
+	var/done = swing_done[min(k, swing_done.len)]
+	var/steps = swing[1]
+	var/first = clamp(round(done), 0, steps)
+	var/list/from = turn_swing_offset(swing[2], swing[3], -swing[4] * (steps - first) / steps)
+	var/list/to_at = turn_swing_offset(swing[2], swing[3], -swing[4] * (steps - min(first + 1, steps)) / steps)
+	var/part = done - first
+	var/list/at = sea_view_screen_vector((from[1] + (to_at[1] - from[1]) * part) * world.icon_size, (from[2] + (to_at[2] - from[2]) * part) * world.icon_size, angle2dir(quarter))
+	return list(pivot_x + at[1], pivot_y + at[2])
+
+#undef FREE_VIEW_FOLLOW_PIECE

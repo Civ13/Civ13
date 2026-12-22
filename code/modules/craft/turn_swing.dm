@@ -224,7 +224,7 @@ var/global/list/turn_swing_uprights = null
 	C.turn_swing_camera = list(world.time, time, steps, C.pixel_x, C.pixel_y, rx, ry, angle)
 	// A view turned with her carries the camera's swing on the map itself (naval/sea_view.dm, sea_view_swing()), so no tile
 	// the rider crosses mid-swing can make the client drop it; any other view swings the camera now.
-	if (!turn_swing_view_rider(rider))
+	if (!turn_swing_view_rider(rider) && !(C.free_view && C.free_view.follow && C.free_view.aboard))
 		C.turn_swing_camera_animate()
 
 /// Swings the camera round its rider's arc from the start, as kept in turn_swing_camera.
@@ -371,6 +371,17 @@ var/global/list/turn_swing_uprights = null
 		var/list/p = turn_swing_piece(next, steps, time)
 		rest += list(list(next, p[1], p[2]))
 	return list(k - 1 + turn_swing_eased(f, piece[2]), rest)
+
+/// Returns how many of its pieces a swing drawn over time in steps pieces has done elapsed deciseconds in, a fraction part-way through one.
+/proc/turn_swing_done(elapsed, time, steps)
+	if (elapsed >= time)
+		return steps
+	var/t = 0
+	for (var/k = 1, k <= steps, k++)
+		var/list/piece = turn_swing_piece(k, steps, time)
+		if (elapsed < t + piece[1] || k == steps)
+			return k - 1 + turn_swing_eased(clamp((elapsed - t) / piece[1], 0, 1), piece[2])
+		t += piece[1]
 
 /// Where the swing kept in arc (as turn_swing_arc) draws its body, in pixels, done pieces in: straight between the pieces' ends, as animate() draws it.
 /// lag_x, lag_y: the body is drawn that many pixels off its place on the deck, along the deck as it lies once round.
@@ -543,6 +554,8 @@ var/global/list/turn_swing_uprights = null
 		else
 			C.turn_swing_camera_place(TRUE)
 	// A view turned with her: the map swings round about him (naval/sea_view.dm).
+	if (C.free_view)
+		C.free_view.follow_walked(S) // free_view/follow.dm
 	var/datum/orbit_map_turn/sea/turn_now = C.orbit_map_turn
 	if (istype(turn_now))
 		turn_now.swing_walked(src, S)
