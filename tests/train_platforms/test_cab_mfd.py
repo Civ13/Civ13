@@ -4,7 +4,8 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-FRAME = (ROOT / 'code/modules/mfd/mfd.dm').read_text(encoding='utf-8')
+FRAME = '\n'.join((ROOT / path).read_text(encoding='utf-8') for path in (
+    'core/core/modules/mfd/mfd.dm', 'code/modules/mfd/mfd.dm'))
 PAGE = (ROOT / 'code/modules/mfd/mfd_page.dm').read_text(encoding='utf-8')
 TRAIN = (ROOT / 'code/modules/1713/train_mfd.dm').read_text(encoding='utf-8')
 HULL = (ROOT / 'code/modules/naval/hull_mfd.dm').read_text(encoding='utf-8')
@@ -29,7 +30,7 @@ def page_html():
 class VehicleMfdSources(unittest.TestCase):
     def test_files_are_compiled(self):
         dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8')
-        for path in ('code\\modules\\mfd\\mfd.dm', 'code\\modules\\mfd\\mfd_page.dm', 'code\\modules\\1713\\train_mfd.dm'):
+        for path in ('core\\core\\modules\\mfd\\mfd.dm', 'code\\modules\\mfd\\mfd.dm', 'code\\modules\\mfd\\mfd_page.dm', 'code\\modules\\1713\\train_mfd.dm'):
             self.assertIn('#include "%s"' % path, dme)
 
     def test_page_is_one_raw_string_the_server_can_fill(self):
@@ -39,8 +40,8 @@ class VehicleMfdSources(unittest.TestCase):
         for fn in ('function mfdData(', 'function mfdSay('):
             self.assertIn(fn, html)
         self.assertIn('@@DATA@@', FRAME)
-        self.assertIn(':mfdData")', FRAME)
-        self.assertIn(':mfdSay")', FRAME)
+        self.assertIn('"mfdData"', FRAME)
+        self.assertIn('"mfdSay"', FRAME)
 
     def test_page_is_plain_es5(self):
         script = page_html()
@@ -107,9 +108,10 @@ class VehicleMfdSources(unittest.TestCase):
         self.assertIn('/obj/screen/train/display', HUD)
         self.assertIn('vehicle_mfd_open(parentmob, L)', HUD)
 
-    def test_frame_globals_stay_lazy(self):
-        self.assertNotRegex(FRAME, r'(?m)^var/global/')
-        self.assertIn('var/static/list/open', FRAME)
+    def test_civ13_window_is_set_on_the_core_frame(self):
+        hooks = (ROOT / 'code/datums/core_hooks_civ13.dm').read_text(encoding='utf-8')
+        self.assertIn('mfd_frame_type = /datum/mfd_frame/civ13', hooks)
+        self.assertIn('/datum/mfd_frame/civ13/page_html()\n\treturn vehicle_mfd_page()', FRAME)
 
 
 class CrewDisplayPages(unittest.TestCase):

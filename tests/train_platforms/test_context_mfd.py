@@ -31,7 +31,7 @@ class ContextMfdSources(unittest.TestCase):
         self.assertIn('mfd_context_open(src)', verb)
 
     def test_orders_carry_the_token(self):
-        topic = body(CONTEXT, '/datum/vehicle_mfd/context/Topic(')
+        topic = body(CONTEXT, '/datum/mfd/context/handle(')
         self.assertIn('text2num(href_list["t"]) != token', topic)
         # The token check comes before any order is handled.
         self.assertLess(topic.index('!= token'), topic.index('if ("status")'))
@@ -39,12 +39,12 @@ class ContextMfdSources(unittest.TestCase):
         self.assertIn("(R.ctx?';t='+encodeURIComponent(R.ctx.t):'')", PAGE)
 
     def test_new_source_new_token_no_settings(self):
-        follow = body(CONTEXT, '/datum/vehicle_mfd/context/proc/follow(')
+        follow = body(CONTEXT, '/datum/mfd/context/proc/follow(')
         for line in ('token++', 'settings = null', 'page = null'):
             self.assertIn(line, follow)
 
     def test_never_opens_a_second_display(self):
-        topic = body(CONTEXT, '/datum/vehicle_mfd/context/Topic(')
+        topic = body(CONTEXT, '/datum/mfd/context/handle(')
         self.assertIn('order == "other"', topic)
 
     def test_walking_past_a_helm_is_not_working_it(self):
@@ -64,7 +64,7 @@ class ContextMfdSources(unittest.TestCase):
         self.assertIn('A.mfd_usable(src)', body(CONTEXT, '/mob/living/human/proc/mfd_worked_station('))
 
     def test_falls_back_to_status(self):
-        pick = body(CONTEXT, '/datum/vehicle_mfd/context/proc/pick_source(')
+        pick = body(CONTEXT, '/datum/mfd/context/proc/pick_source(')
         self.assertTrue(pick.rstrip().endswith('return viewer'))
         self.assertIn('pinned.mfd_usable(viewer)', pick)
 
@@ -82,7 +82,7 @@ class ContextMfdSources(unittest.TestCase):
         self.assertIn("'room/ROOM'", PAGE)
 
     def test_room_comes_after_vehicles_and_before_status(self):
-        pick = body(CONTEXT, '/datum/vehicle_mfd/context/proc/pick_source(')
+        pick = body(CONTEXT, '/datum/mfd/context/proc/pick_source(')
         self.assertLess(pick.index('mfd_context_source(viewer)'), pick.index('room.mfd_usable(viewer)'))
 
     def test_room_orders_stay_in_the_room(self):
@@ -110,7 +110,7 @@ class ContextMfdSources(unittest.TestCase):
         self.assertIn("'travel/TRAVEL'", PAGE)
 
     def test_travel_after_room(self):
-        pick = body(CONTEXT, '/datum/vehicle_mfd/context/proc/pick_source(')
+        pick = body(CONTEXT, '/datum/mfd/context/proc/pick_source(')
         self.assertLess(pick.index('room.mfd_usable(viewer)'), pick.index('travel.mfd_usable(viewer)'))
 
     def test_finds_come_only_from_what_the_character_did(self):
@@ -138,7 +138,7 @@ class ContextMfdSources(unittest.TestCase):
         self.assertIn("'work/WORK'", PAGE)
 
     def test_work_before_room(self):
-        pick = body(CONTEXT, '/datum/vehicle_mfd/context/proc/pick_source(')
+        pick = body(CONTEXT, '/datum/mfd/context/proc/pick_source(')
         self.assertLess(pick.index('work.mfd_usable(viewer)'), pick.index('room.mfd_usable(viewer)'))
 
     def test_walking_past_a_bench_is_not_working_it(self):

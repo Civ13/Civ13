@@ -49,7 +49,7 @@
 		return FALSE
 	return user == driver || (user in transporting)
 
-/obj/structure/vehicleparts/axis/aircraft/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+/obj/structure/vehicleparts/axis/aircraft/mfd_reading(page, mob/user, datum/mfd/view)
 	var/list/R
 	switch (page)
 		if ("FLIGHT")
@@ -73,7 +73,7 @@
 	var/mob/living/L = user
 	return istype(L) && L == driver && !L.incapacitated() && key_access(L)
 
-/obj/structure/vehicleparts/axis/aircraft/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+/obj/structure/vehicleparts/axis/aircraft/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	if (!mfd_pilot_ok(user))
 		return user == driver ? "You cannot work the controls like this." : "Only the pilot at the controls can do that."
 	switch (order)
@@ -360,7 +360,7 @@
 // The runways a plan can end on, kept a while: reckoning the routes over the
 // edges to every land is too dear for every half-second reading.
 /// Returns the AUTO page's list of destinations for view, reckoning it again when stale.
-/obj/structure/vehicleparts/axis/aircraft/proc/mfd_destinations(datum/vehicle_mfd/view)
+/obj/structure/vehicleparts/axis/aircraft/proc/mfd_destinations(datum/mfd/view)
 	var/at = view ? view.setting("AUTO_dests_at") : null
 	var/list/D = view ? view.setting("AUTO_dests") : null
 	if (!islist(D) || isnull(at) || world.time > at + AIRCRAFT_MFD_DEST_AGE)
@@ -371,14 +371,14 @@
 	return D
 
 /// Returns destination key from view's list, or null.
-/obj/structure/vehicleparts/axis/aircraft/proc/mfd_destination(datum/vehicle_mfd/view, key)
+/obj/structure/vehicleparts/axis/aircraft/proc/mfd_destination(datum/mfd/view, key)
 	if (!istext(key))
 		return null
 	var/list/D = mfd_destinations(view)
 	return D[key]
 
 /// Returns the AUTO page reading for view.
-/obj/structure/vehicleparts/axis/aircraft/proc/mfd_auto(datum/vehicle_mfd/view)
+/obj/structure/vehicleparts/axis/aircraft/proc/mfd_auto(datum/mfd/view)
 	var/here = flight_plan_here()
 	var/list/c = ils_centre() || list(0, 0)
 	var/list/R = list(

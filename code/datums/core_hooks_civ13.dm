@@ -9,6 +9,7 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 	world_topic_router_type = /datum/world_topic_router/civ13
 	host_countdown_type = /datum/host_countdown/civ13
 	chat_translator_type = /datum/chat_translator/civ13
+	mfd_frame_type = /datum/mfd_frame/civ13
 	return TRUE
 
 /datum/core_hooks/civ13/world_id()

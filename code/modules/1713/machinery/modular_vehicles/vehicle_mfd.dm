@@ -53,7 +53,7 @@
 /obj/structure/vehicleparts/axis/mfd_usable(mob/user)
 	return !!mfd_station(user)
 
-/obj/structure/vehicleparts/axis/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+/obj/structure/vehicleparts/axis/mfd_reading(page, mob/user, datum/mfd/view)
 	var/list/S = mfd_station(user)
 	if (!S)
 		return list()
@@ -71,7 +71,7 @@
 			return mfd_stores()
 	return list()
 
-/obj/structure/vehicleparts/axis/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+/obj/structure/vehicleparts/axis/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	var/mob/living/human/H = user
 	if (!istype(H) || H.incapacitated())
 		return "You cannot work the controls like this."

@@ -592,7 +592,7 @@
 /obj/structure/orbit_pod/mfd_title(mob/user)
 	return "[name]"
 
-/obj/structure/orbit_pod/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+/obj/structure/orbit_pod/mfd_reading(page, mob/user, datum/mfd/view)
 	if (page != "DOCK" || !mfd_usable(user))
 		return list()
 	var/list/R = docking_reading(user)
@@ -600,7 +600,7 @@
 	R["can_open"] = 1
 	return R
 
-/obj/structure/orbit_pod/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+/obj/structure/orbit_pod/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	if (page != "DOCK" || order != "open")
 		return "The pod makes nothing of that."
 	return docking_view_open(user, src) ? null : "The docking view would not open."
@@ -619,7 +619,7 @@
 	var/datum/craft/S = helm_craft()
 	return S ? "[S.name]" : "[name]"
 
-/obj/structure/chart_helm/orbit/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+/obj/structure/chart_helm/orbit/mfd_reading(page, mob/user, datum/mfd/view)
 	if (page != "DOCK" || !mfd_usable(user))
 		return list()
 	var/list/R = docking_reading(user)
@@ -628,7 +628,7 @@
 	R["can_open"] = lanes ? 0 : 1
 	return R
 
-/obj/structure/chart_helm/orbit/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+/obj/structure/chart_helm/orbit/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	if (page != "DOCK" || order != "open")
 		return "Her helm makes nothing of that."
 	if (in_lanes())

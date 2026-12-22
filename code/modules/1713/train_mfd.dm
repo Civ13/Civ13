@@ -53,12 +53,12 @@
 	var/obj/structure/trains/head = train_head()
 	return "Train of [head.name]"
 
-/obj/structure/trains/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+/obj/structure/trains/mfd_reading(page, mob/user, datum/mfd/view)
 	if (page == "TRAIN")
 		return mfd_consist(user)
 	return list()
 
-/obj/structure/trains/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+/obj/structure/trains/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	return "The list is only to read."
 
 // In the cab every page; elsewhere aboard, the TRAIN page alone.
@@ -75,7 +75,7 @@
 /obj/structure/trains/locomotive/mfd_title(mob/user)
 	return "[name]"
 
-/obj/structure/trains/locomotive/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+/obj/structure/trains/locomotive/mfd_reading(page, mob/user, datum/mfd/view)
 	if (page == "TRAIN")
 		return ..()
 	var/mob/living/human/H = user
@@ -95,7 +95,7 @@
 			return R
 	return list()
 
-/obj/structure/trains/locomotive/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+/obj/structure/trains/locomotive/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	var/mob/living/human/H = user
 	if (!istype(H) || H.incapacitated())
 		return "You cannot work the controls like this."

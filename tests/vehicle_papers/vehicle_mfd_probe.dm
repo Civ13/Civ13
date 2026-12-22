@@ -113,7 +113,7 @@ var/naval_runtime_error = FALSE
 	naval_check(("Start the engine" in keys) && ("Shift to reverse" in keys) && !("Gear up" in keys), "the driver's keys start the engine and work the lever ([json_encode(keys)])")
 	var/list/dk = tank.mfd_reading("DRIVE", dan, null)
 	naval_check(!length(dk["controls"]), "the commander reads DRIVE with no keys")
-	var/datum/vehicle_mfd/view = new
+	var/datum/mfd/view = new
 	naval_check(tank.mfd_order("DRIVE", "control", "Shift to reverse", dan, view) == "That control is not to hand where you sit." && !tank.reverse, "the commander cannot work the lever")
 	naval_check(isnull(tank.mfd_order("DRIVE", "control", "Shift to reverse", ann, view)) && tank.reverse, "the driver shifts into reverse")
 	R = tank.mfd_reading("DRIVE", ann, null)

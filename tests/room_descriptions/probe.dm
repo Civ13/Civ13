@@ -206,8 +206,8 @@ var/list/room_fixture_failures = list()
 	room_fixture_check(details && ("notches" in details) && isnull(survey.mfd_order("ROOM", "detail", "notches", owner, null)), "a detail reads from the page")
 	qdel(survey)
 
-	var/datum/vehicle_mfd/context/V = new
-	V.viewer = owner
+	var/datum/mfd/context/V = new
+	SET_WEAK_ON(V, viewer, owner)
 	V.follow()
 	var/in_room = V.source == V.room && V.reading()["ctx"]["where"] == "ROOM"
 	var/token = V.token
@@ -227,8 +227,8 @@ var/list/room_fixture_failures = list()
 // away gives the display back to the room.
 /proc/room_fixture_context_work(mob/living/human/owner)
 	owner.forceMove(locate(5, 5, 1))
-	var/datum/vehicle_mfd/context/V = new
-	V.viewer = owner
+	var/datum/mfd/context/V = new
+	SET_WEAK_ON(V, viewer, owner)
 	V.follow()
 	var/was_room = V.source == V.room
 	var/obj/structure/table/modern/table/T = new(locate(4, 4, 1))
