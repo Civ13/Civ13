@@ -53,6 +53,10 @@
 		return "weapons"
 	if (I.tool_flags)
 		return "tools"
+	if (istype(I, /obj/item/weapon/clay/advclaybricks))
+		return "stone and clay"
+	if (istype(I, /obj/item/weapon/roofbuilder))
+		return I.flammable ? "wood" : "stone and clay"
 	if (!istype(I, /obj/item/stack/material))
 		return null
 	var/list/materials = faction_stockpile_material_kinds()
@@ -68,7 +72,7 @@
 		"seeds" = /obj/item/stack/farming/seeds/wheat, "wood" = /obj/item/stack/material/wood, "stone and clay" = /obj/item/stack/material/stone, "ore" = /obj/item/stack/ore/iron, "metal" = /obj/item/stack/material/iron,
 		"cloth and hides" = /obj/item/stack/material/cloth, "tools" = /obj/item/weapon/hammer, "weapons" = /obj/item/weapon/material/spear, "clothing" = /obj/item/clothing/under/expensive, "medicine" = /obj/item/stack/medical/bruise_pack)
 	var/list/holds = list(STOCKPILE_ANYTHING = "Every kind of goods in this list.", "food" = "Anything to eat, cooked or raw.", "drink" = "Drinks and the vessels they come in.",
-		"seeds" = "Seeds for sowing.", "wood" = "Logs, planks and bamboo.", "stone and clay" = "Stone, bricks, marble, clay and concrete.", "ore" = "Ore from the ground.", "metal" = "Smelted metal.",
+		"seeds" = "Seeds for sowing.", "wood" = "Logs, planks, bamboo, and wood or thatch roofing.", "stone and clay" = "Stone, bricks, marble, clay, concrete and tile roofing.", "ore" = "Ore from the ground.", "metal" = "Smelted metal.",
 		"cloth and hides" = "Cloth, rope, wool, fibres, leather and pelts.", "tools" = "Hammers, axes, picks, shovels, knives and other hand tools.", "weapons" = "Guns, bows, swords, spears and ammunition.",
 		"clothing" = "Clothes, armour, hats and shoes.", "medicine" = "Bandages and other medical supplies.")
 	. = list()

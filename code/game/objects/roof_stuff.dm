@@ -590,6 +590,8 @@
 
 /// Asks user to confirm building a roof in direction. Returns TRUE when they continue.
 /obj/item/weapon/roofbuilder/proc/building_confirm(mob/user, direction)
+	if (user.away_worked()) // nobody is there to ask: they chose the roof from its peg (faction_away_building.dm)
+		return TRUE
 	var/turf/target = get_step(user, direction)
 	var/no_floor = hull_storey_roof_level(target, user) ? null : building_floor_above_error(target)
 	var/floor_note = no_floor ? no_floor : "A walkable floor for the next storey is added above it."

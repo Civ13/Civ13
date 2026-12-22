@@ -184,7 +184,8 @@ class ChargesAreSeen(unittest.TestCase):
     def test_spent_casing_waits_for_the_fireball(self):
         body = proc(CHARGES, '/obj/item/weapon/grenade/charge/prime()')
         tail = body[body.index('charge_blast(T, power)'):]
-        self.assertIn('filler_id = null\n\tfiller_units = 0\n\tanchored = TRUE\n\tmouse_opacity = FALSE\n\tQDEL_IN(src, CHARGE_CASING_LINGER)', tail)
+        self.assertIn('filler_id = null\n\tfiller_units = 0\n\tanchored = TRUE\n\tmouse_opacity = FALSE\n', tail)
+        self.assertTrue(tail.rstrip().endswith('QDEL_IN(src, CHARGE_CASING_LINGER)'))
         self.assertNotIn('qdel(src)', tail)
 
     def test_setting_a_charge_on_a_wall_is_not_a_blow(self):
@@ -202,7 +203,17 @@ class ChargesAreSeen(unittest.TestCase):
         self.assertIn('if (pressed_item_state)\n\t\titem_state = pressed_item_state\n\t\tupdate_held_icon()', proc(CHARGES, '/obj/item/weapon/blasting_machine/attack_self(mob/user)'))
         self.assertIn('item_state = initial(item_state)\n\tupdate_held_icon()', proc(CHARGES, '/obj/item/weapon/blasting_machine/proc/reset_icon()'))
         radio = CHARGES[CHARGES.index('/obj/item/weapon/blasting_machine/radio\n'):]
-        self.assertIn('item_state = null\n\titem_icons = null\n\tpressed_item_state = null', radio[:600])
+        # The radio detonator is its own handset in the hand, its lamp lit while pressed.
+        self.assertIn('item_state = "radio_detonator"\n\tpressed_item_state = "radio_detonator_active"', radio[:600])
+        for sheet in held:
+            for state in ('radio_detonator', 'radio_detonator_active', 'plastic_explosive'):
+                self.assertIn(state, sheet)
+        # Plastic explosive shows in the hand too.
+        self.assertIn('/obj/item/weapon/plastique\n\titem_state = "plastic_explosive"\n\titem_icons = list(', CHARGES)
+
+    def test_the_spent_casing_lies_under_its_fireball(self):
+        prime = proc(CHARGES, '/obj/item/weapon/grenade/charge/prime()')
+        self.assertIn('layer = OBJ_LAYER - 0.01\n\tQDEL_IN(src, CHARGE_CASING_LINGER)', prime)
         self.assertIn('item_state = "blasting_cap_filled"\n\t\tupdate_held_icon()', proc(CHARGES, '/obj/item/weapon/blasting_cap/attackby(obj/item/W, mob/user)'))
         self.assertIn('item_state = "blasting_cap_filled"', proc(CHARGES, '/obj/item/weapon/blasting_cap/after_load()'))
 
@@ -374,6 +385,29 @@ class CarriedSprites(unittest.TestCase):
         ('code/modules/reagents/explosive_charges.dm', 'blasting_cap'),
         ('code/modules/reagents/explosive_charges.dm', 'blasting_machine'),
     )
+
+    def test_held_things_are_covered_by_the_hand_and_body(self):
+        """The hand grips the thing: nothing is drawn over what is nearer to the viewer."""
+        import sys
+        sys.path.insert(0, str(ROOT / 'tests/sprites'))
+        try:
+            import create_chemistry_held as held
+        finally:
+            sys.path.pop(0)
+        parts, body = held.body_masks()
+        south, north, east, west = range(4)
+        nearer = (
+            {south: parts['l_hand'][south], north: body[north], east: body[east], west: parts['l_hand'][west] | parts['l_arm'][west]},
+            {south: parts['r_hand'][south], north: body[north], west: body[west], east: parts['r_hand'][east] | parts['r_arm'][east]},
+        )
+        for states, covers in zip(held.held_states(), nearer):
+            for name, _, _, frames in states:
+                for frame in frames:
+                    for direction, pixels in covers.items():
+                        drawn = {(x, y) for x in range(32) for y in range(32) if frame[direction].getpixel((x, y))[3]}
+                        self.assertFalse(drawn & pixels, (name, direction))
+                        if direction != north:
+                            self.assertTrue(drawn, (name, direction))
 
     def test_sheets_match_the_script(self):
         import subprocess

@@ -1,8 +1,9 @@
 // Away workers, after Pocket Stronghold's. A faction member whose player is
 // away and who chose Work (character_away.dm) gets up by day, looks after
 // their own needs, and does the faction's work: carries loose goods to its
-// stockpiles (faction_stockpiles.dm), farms its fields and fells its woodlots
-// (faction_away_jobs.dm), as its work details allow. At night, or when hungry, hurt or cold, they walk
+// stockpiles (faction_stockpiles.dm), farms its fields, fells its woodlots
+// (faction_away_jobs.dm) and builds what is pegged out for it
+// (faction_away_building.dm), as its work details allow. At night, or when hungry, hurt or cold, they walk
 // back to their own bed and sleep as they did before. No language model takes
 // part: it is the needs planner of disconnect protection (disconnect_needs.dm)
 // with work added.
@@ -175,13 +176,15 @@
 	SET_WEAK(meal, null)
 	SET_WEAK(tool, null)
 	SET_WEAK(seeds, null)
+	SET_WEAK(stock, null)
+	SET_WEAK(spare_stock, null)
 	SET_WEAK(work_spot, null)
 
 /// The player is in the body again: they take over at once and hear what was done.
 /datum/agent_character/disconnect/away/proc/player_back(mob/living/human/H)
 	var/trip = errand_text()
 	var/done = done_text()
-	var/obj/item/holding = haul_load && haul_load.loc == H ? haul_load : (borrowed && tool && tool.loc == H ? tool : null)
+	var/obj/item/holding = haul_load && haul_load.loc == H ? haul_load : (borrowed && tool && tool.loc == H ? tool : (stock && stock.loc == H ? stock : null))
 	stop()
 	H.away_up = FALSE
 	var/employer = H.civilization && H.civilization != "none" ? H.civilization : "your faction"
@@ -260,11 +263,11 @@
 			return TRUE
 	return FALSE
 
-/// TRUE when another worker is after A: goods, a tool, seed, a plot or a tree.
+/// TRUE when another worker is after A: goods, a tool, seed, material, a plot, a tree or a peg.
 /datum/agent_character/disconnect/away/proc/claimed(atom/A)
 	for (var/mob/living/human/H in human_mob_list)
 		var/datum/agent_character/disconnect/away/other = H.away_worker
-		if (other && other != src && (A in list(other.haul_load, other.meal, other.tool, other.seeds, other.work_spot)))
+		if (other && other != src && (A in list(other.haul_load, other.meal, other.tool, other.seeds, other.stock, other.work_spot)))
 			return TRUE
 	return FALSE
 
@@ -514,7 +517,7 @@
 	if (thinking || route_running || crossing())
 		return
 	if (busy)
-		// Felling: only danger or the player's return ends it.
+		// Felling or building: only danger or the player's return ends it.
 		var/mob/living/simple_animal/hunter = still_registered() && can_drive(controller) ? threat_animal() : null
 		if (hunter)
 			flee_from(hunter)
