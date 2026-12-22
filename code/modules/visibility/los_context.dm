@@ -888,7 +888,13 @@ var/global/list/los_active_contexts
 		return LOS_DENY
 	if (target == body)
 		return LOS_SELF
-	if ((!isturf(target) && !isturf(target.loc)) || target.z != S.eye_z || !target.alpha || target.invisibility > body.see_invisible)
+	// Someone drawn with moving limbs (dancing.dm) has their own picture see-through, but is in plain sight.
+	var/target_alpha = target.alpha
+	if (!target_alpha && ishuman(target))
+		var/mob/living/human/dancer = target
+		if (dancer.dance_rig)
+			target_alpha = dancer.dance_rig.kept_alpha
+	if ((!isturf(target) && !isturf(target.loc)) || target.z != S.eye_z || !target_alpha || target.invisibility > body.see_invisible)
 		return LOS_DENY
 	var/target_tile_x = target.x - S.eye_x
 	var/target_tile_y = target.y - S.eye_y

@@ -97,6 +97,8 @@
 	var/list/texts = list() // speech and alerts over things = TRUE, kept upright
 	var/depth_bearing = 0 // The bearing the order of standing things was last worked out for,
 	var/depth_zero = 0 // and the depth of the view's middle then, which the order is counted from.
+	var/looks = 0 // looks taken so far
+	var/images_seen = 0 // how many pictures the player had after the last one
 	var/waiting = 0 // looks left for the wider view the turned corners need
 	var/held = 0 // The way a held key turns the view: 1 clockwise, -1 anticlockwise.
 	var/held_until = 0
@@ -358,46 +360,52 @@
 	var/each = angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0
 	var/bearing = quarter + off
 	var/reorder = depth_update(bearing)
-	if (tilted)
-		lights = list()
 	if (reorder)
 		for (var/mob/M in creatures)
 			creature_picture(M)
-	others = other_pictures()
+	looks++
+	// Another system's new pictures change how many there are; the rest wait for every third look.
+	if (crossing || !(looks % 3) || owner.images.len != images_seen)
+		others = other_pictures()
 	var/list/sets = list()
 	var/list/kept = list()
 	var/list/fresh = list()
 	var/list/gone = list()
 	var/list/hidden = owner.los_presenter ? owner.los_presenter.images : list()
-	var/turfs = quarter != 0
-	for (var/atom/A as anything in range(reach, centre))
-		// What is out of sight, and ground that looks the same turned, is most of what is here: passed over before the closer look.
-		if (hidden[A] || (!turfs && isturf(A)))
-			continue
-		var/way = way_drawn(A, leaning)
-		if (!way)
-			continue
-		var/stands = way == FREE_VIEW_STANDS
-		var/list/had = shown[A]
-		if (had && had[FREE_PIC_LOOK] == A.appearance && had[FREE_PIC_DIR] == A.dir)
-			kept[A] = had
-			if (reorder && stands)
-				var/image/I = had[FREE_PIC_IMAGE]
-				I.layer = tilted ? tilt_layer(A, storey_of(A), TILT_THINGS) : depth_layer(A)
-			if (tilted && stands)
-				var/image/I = had[FREE_PIC_IMAGE]
-				var/lit = tilt_lit(A.color, tile_light(get_turf(A)))
-				if (I.color != lit)
-					I.color = lit
-			continue
-		if (had)
-			gone += had[FREE_PIC_IMAGE]
-		var/list/pic = stands ? standing_picture(A) : lying_picture(A)
-		if (stands)
-			run_upright(pic[FREE_PIC_IMAGE], angles, each, pic[FREE_PIC_RISE], A.transform, sets, lift_of(A))
-		fresh += pic[FREE_PIC_IMAGE]
-		kept[A] = pic
-		take_tree(A)
+	var/list/never = free_view_never(tilted)
+	var/list/tiles = tiles_round(reach)
+	if (tilted)
+		look_light()
+	for (var/turf/at as anything in tiles)
+		var/list/here = quarter ? at.contents + at : at.contents
+		for (var/atom/A as anything in here)
+			// What is out of sight or never drawn is most of what is here: passed over before the closer look.
+			if (hidden[A] || never[A.type] || others[A] || kept[A])
+				continue
+			var/way = way_drawn(A, leaning)
+			if (!way)
+				continue
+			var/stands = way == FREE_VIEW_STANDS
+			var/list/had = shown[A]
+			if (had && had[FREE_PIC_LOOK] == A.appearance && had[FREE_PIC_DIR] == A.dir)
+				kept[A] = had
+				if (stands && (reorder || tilted))
+					var/image/I = had[FREE_PIC_IMAGE]
+					if (reorder)
+						I.layer = tilted ? tilt_layer(A, storey_of(A), TILT_THINGS) : depth_layer(A)
+					if (tilted)
+						var/lit = tilt_lit(A.color, tile_light(at))
+						if (I.color != lit)
+							I.color = lit
+				continue
+			if (had)
+				gone += had[FREE_PIC_IMAGE]
+			var/list/pic = stands ? standing_picture(A) : lying_picture(A)
+			if (stands)
+				run_upright(pic[FREE_PIC_IMAGE], angles, each, pic[FREE_PIC_RISE], A.transform, sets, lift_of(A))
+			fresh += pic[FREE_PIC_IMAGE]
+			kept[A] = pic
+			take_tree(A)
 	for (var/atom/A as anything in shown)
 		if (!kept[A])
 			gone += shown[A][FREE_PIC_IMAGE]
@@ -406,9 +414,33 @@
 	if (fresh.len)
 		owner.images += fresh
 	shown = kept
-	if (tilted)
-		look_light()
-		look_raised(reach, angles, each, bearing, crossing)
+	// Walls and roofs change little: they are gone over again when the player moves or turns, and otherwise every third look.
+	if (tilted && (crossing || reorder || centre != raised_from || !(looks % 3)))
+		raised_from = centre
+		look_raised(tiles, reach, angles, each, bearing)
+	images_seen = owner.images.len
+
+/// Returns the tiles within reach tiles of the middle of the view: a circle, row by row, which is quicker to go through than range().
+/datum/free_view/proc/tiles_round(reach)
+	. = list()
+	for (var/y = max(1, centre.y - reach) to min(world.maxy, centre.y + reach))
+		var/half = round(sqrt(reach * reach - (y - centre.y) * (y - centre.y)))
+		. += block(locate(max(1, centre.x - half), y, centre.z), locate(min(world.maxx, centre.x + half), y, centre.z))
+
+var/global/list/free_view_never_drawn = null // lazy: kinds of thing a turned view has no picture of its own for
+var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which raises upper floors and roofs itself
+
+/// Returns type = TRUE for the kinds of thing this view never draws one by one.
+/proc/free_view_never(tilted)
+	if (!free_view_never_drawn)
+		free_view_never_drawn = list()
+		free_view_never_tilted = list()
+		for (var/path in typesof(/atom/movable/lighting_overlay) + typesof(/obj/effect/sun_tree_shadow) + typesof(/obj/effect/sun_wall_shadow))
+			free_view_never_drawn[path] = TRUE
+			free_view_never_tilted[path] = TRUE
+		for (var/path in typesof(/obj/roof) + typesof(/obj/structure/loft) + typesof(/obj/effect/loft_shade) + typesof(/obj/effect/loft_ghost))
+			free_view_never_tilted[path] = TRUE
+	return tilted ? free_view_never_tilted : free_view_never_drawn
 
 /// Takes up bearing, and where the player stands, for the order of standing things. Returns TRUE when that changes the order.
 /datum/free_view/proc/depth_update(bearing)
