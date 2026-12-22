@@ -212,6 +212,8 @@
 	var/tmp/list/tiles = null
 	/// How large the row being drawn is, 1 for the player's own.
 	var/tmp/zoom = 1
+	/// How bright the day is, for the sky and for land out of sight.
+	var/tmp/daylight = 1
 	/// The height each building stands at: tile = level, or -1 for a tile with no building.
 	var/tmp/list/levels = null
 	var/tmp/levels_at = 0
@@ -458,17 +460,38 @@
 	for (var/turf/F in found)
 		levels[F] = .
 
-/// Returns the wall next to T, for the wall that a door or window in T is set in.
-/datum/side_view/proc/wall_beside(turf/T)
+/// Returns the wall next to T on the given storey, for the wall that a door or window in T is set in.
+/datum/side_view/proc/wall_beside(turf/T, storey)
 	for (var/d in cardinal)
 		var/turf/N = get_step(T, d)
 		if (!N)
 			continue
-		if (N.density)
-			return N
-		for (var/obj/covers/C in N)
-			if (C.density && C.loc == N && !storey_of(C))
-				return C
+		var/atom/found = wall_at(N, storey)
+		if (found)
+			return found
+
+/// Returns the wall that stands on T on the given storey, or null.
+/datum/side_view/proc/wall_at(turf/T, storey)
+	if (storey)
+		for (var/obj/structure/loft/P in T)
+			if (P.blocks && P.storey == storey && P.loc == T)
+				return P
+		return null
+	if (T.density)
+		return T
+	for (var/obj/covers/C in T)
+		if (C.density && C.loc == T && !storey_of(C))
+			return C
+
+/// TRUE when T, out of sight, is the corner of walls the player does see: a corner is hidden behind the walls that meet in it.
+/datum/side_view/proc/seen_corner(turf/T, list/seen)
+	if (!wall_at(T, 0))
+		return FALSE
+	for (var/d in cardinal)
+		var/turf/N = get_step(T, d)
+		if (N && seen[N] && wall_at(N, 0))
+			return TRUE
+	return FALSE
 
 /// Returns the picture as a list of appearances, placed from its bottom left corner.
 /datum/side_view/proc/picture()
@@ -489,6 +512,7 @@
 /datum/side_view/proc/draw_shell(turf/centre, list/seen, storey)
 	. = list()
 	tiles = list()
+	daylight = clamp(daylight_lum(), 0.15, 1)
 	var/own_building = building_level(centre)
 	var/base_level = own_building
 	if (isnull(base_level))
@@ -497,7 +521,7 @@
 	var/lift = SIDE_VIEW_GROUND
 	if (storey < 0)
 		// Down in a cellar there is earth all round, not sky.
-		. += box(0, 0, SIDE_VIEW_WIDE, SIDE_VIEW_HIGH, SIDE_VIEW_EARTH, -1)
+		. += box(0, 0, SIDE_VIEW_WIDE, SIDE_VIEW_HIGH, SIDE_VIEW_EARTH, -1, 255, 0, daylight)
 	if (storey < 0)
 		lift -= storey * SIDE_VIEW_STOREY
 	else if (storey > 1)
@@ -531,10 +555,11 @@
 			var/turf/T = locate(centre.x + column * rx + row * bx, centre.y + column * ry + row * by, centre.z)
 			var/level = T && covered < SIDE_VIEW_HIGH ? building_level(T) : null
 			var/built = !isnull(level)
-			if (T && !seen[T] && built && storey >= 0 && level == own_building)
+			var/visible = T && (seen[T] || (built && storey >= 0 && level == own_building && seen_corner(T, seen)))
+			if (T && !visible && built && storey >= 0 && level == own_building)
 				// A room out of sight is only dark.
 				draw_unseen_room(., T, x, round(lift + (level - base_level) * SIDE_VIEW_LEVEL, 1), base)
-			else if (T && covered < SIDE_VIEW_HIGH && (seen[T] || (!row && storey >= 0)))
+			else if (T && covered < SIDE_VIEW_HIGH && (visible || (!row && storey >= 0)))
 				if (!built)
 					level = terrain_height_at(T)
 				var/rise = 0
@@ -546,11 +571,11 @@
 					rise = (h_east - h_west) / 2 * SIDE_VIEW_LEVEL
 					level = (h_west + 2 * level + h_east) / 4
 				var/y = round(lift + (level - base_level) * SIDE_VIEW_LEVEL, 1)
-				if (seen[T])
+				if (visible)
 					height = screen_y(draw_tile(., T, x, y, rise, base, row, covered, storey))
 				else
 					// Out of sight in the player's own row, the earth goes on.
-					draw_ground(., x, y, rise, SIDE_VIEW_EARTH, base, row, 1)
+					draw_ground(., x, y, rise, SIDE_VIEW_EARTH, base, row, daylight)
 			else if (T && covered >= SIDE_VIEW_HIGH)
 				height = covered
 			for (var/strip in first to last)
@@ -562,7 +587,6 @@
 	if (storey < 0)
 		return
 	// The sky darkens with the evening, and so does the haze.
-	var/daylight = clamp(daylight_lum(), 0.15, 1)
 	if (daylight < 1)
 		. += box(0, 0, SIDE_VIEW_WIDE, SIDE_VIEW_HIGH, SIDE_VIEW_SKY, -1, 255, 0, daylight)
 	// Distance: a thin veil of sky over each farther row.
@@ -607,16 +631,17 @@
 			openings["[storey_of(A)]"] = A
 	if (T.density)
 		walls["0"] = T
-	if (openings["0"] && !walls["0"])
-		walls["0"] = wall_beside(T)
+	for (var/s in openings)
+		if (!walls[s])
+			walls[s] = wall_beside(T, text2num(s))
 	// Down in a cellar, the room is cut out of the earth. Its dark back is behind every row, so the rows show in front of it.
 	if (storey < 0)
 		if (!floors["[storey]"])
-			L += box(x, -SIDE_VIEW_EYE, 32, SIDE_VIEW_HIGH * 2, SIDE_VIEW_EARTH, base)
+			L += box(x, -SIDE_VIEW_EYE, 32, SIDE_VIEW_HIGH * 2, SIDE_VIEW_EARTH, base, 255, 0, daylight)
 			return SIDE_VIEW_HIGH * 2
 		var/floor_y = y + storey * SIDE_VIEW_STOREY
-		L += box(x, floor_y, 32, SIDE_VIEW_STOREY - SIDE_VIEW_SLAB, SIDE_VIEW_UNSEEN, -0.5, 255, 0, 1)
-		L += box(x, floor_y - SIDE_VIEW_SLAB, 32, SIDE_VIEW_SLAB, side_view_colour(floors["[storey]"]), base + 0.7, 255, 0, 1)
+		L += box(x, floor_y, 32, SIDE_VIEW_STOREY - SIDE_VIEW_SLAB, SIDE_VIEW_UNSEEN, -0.5, 255, 0, light)
+		L += box(x, floor_y - SIDE_VIEW_SLAB, 32, SIDE_VIEW_SLAB, side_view_colour(floors["[storey]"]), base + 0.7, 255, 0, light)
 		if (!row)
 			L += box(x, y - SIDE_VIEW_SLAB, 32, SIDE_VIEW_SLAB, side_view_colour(ground), base + 0.7, 255, 0, light)
 		return 0
@@ -636,7 +661,7 @@
 			// Soft against the wall it shows in front of.
 			var/slab = side_view_colour(floors["[s]"])
 			if (wall)
-				slab = side_view_blend(slab, side_view_colour(wall), 0.6)
+				slab = side_view_blend(slab, side_view_colour(walls["[s]"] || wall), 0.6)
 			L += box(x, at - SIDE_VIEW_SLAB, 32, SIDE_VIEW_SLAB, slab, base + 2 + s * 0.1, 255, 0, light)
 	if (roof)
 		var/at = y + (top + 1) * SIDE_VIEW_STOREY
@@ -650,8 +675,8 @@
 		if (P.loc == T)
 			top = max(top, P.storey)
 	var/foot = y + SIDE_VIEW_EYE / 2
-	L += box(x, y - foot, 32, foot, SIDE_VIEW_EARTH, base)
-	L += box(x, y, 32, (top + 1) * SIDE_VIEW_STOREY, SIDE_VIEW_UNSEEN, base + 0.6)
+	L += box(x, y - foot, 32, foot, SIDE_VIEW_EARTH, base, 255, 0, daylight)
+	L += box(x, y, 32, (top + 1) * SIDE_VIEW_STOREY, SIDE_VIEW_UNSEEN, base + 0.6, 255, 0, daylight)
 
 /// Adds a tile's ground to L. Level tiles alike and side by side are drawn as one.
 /datum/side_view/proc/draw_ground(list/L, x, y, rise, colour, base, row, light)
@@ -754,7 +779,7 @@
 		rungs = S.is_ladder()
 		// From above, a way down is only a hatch in the floor.
 		if (min(bottom, top) < 0 && storey_of(viewer) >= 0)
-			L += box(x + 4, y - 3, 24, 3, SIDE_VIEW_UNSEEN, base + 2.9)
+			L += box(x + 4, y - 3, 24, 3, SIDE_VIEW_UNSEEN, base + 2.9, 255, 0, light)
 			return TRUE
 	else if (istype(A, /obj/structure/multiz))
 		var/obj/structure/multiz/Z = A

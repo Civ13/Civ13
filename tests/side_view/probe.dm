@@ -245,6 +245,12 @@ var/side_view_probe_checks = 0
 	V.fit(tinted, 1, 0.5)
 	side_view_probe_assert(rgb2num(tinted.color)[1] < 140, "own_colour_darkens")
 
+	// A window upstairs takes the colour of the wall beside it, and land out of sight darkens with the day.
+	var/obj/structure/pane = new /obj/structure/window/classic/joined(locate(6, 6, 1))
+	pane.storey_fitting = 1
+	var/obj/structure/loft/beside = side_view_probe_upstairs(/obj/structure/loft/wall, 7, 6, 1)
+	side_view_probe_assert(V.wall_beside(get_turf(pane), 1) == beside, "upstairs_window_in_its_wall")
+
 	me.blinded = TRUE
 	side_view_probe_assert(!V.can_see(), "blind_sees_nothing")
 	me.blinded = null
