@@ -50,6 +50,7 @@
 	var/tamed = FALSE
 	var/can_be_tamed = FALSE
 	var/starving = FALSE
+	var/tmp/hunting = FALSE // walking toward prey
 // things we do every life tick: by default, wander every few seconds,
 // rest every ~20 minutes. Deplete nutrition over ~30 minutes
 /// Runs once per life tick for this animal. Returns FALSE when it is dead.
@@ -88,25 +89,11 @@
 		return -1
 
 	if (!client)
-		if (starving)
-			var/targeting = FALSE
-			var/mob/living/simple_animal/targetmob = null
-			for (var/mob/living/simple_animal/SA in range(9) && !targeting)
-				if (SA.mob_size <= mob_size && !targeting && SA.faction != faction) // only attack smaller animals
-					walk_to(src, SA, TRUE, 4)
-					targeting = TRUE
-					targetmob = SA
-			if (targetmob)
-				if (get_dist(src, targetmob) <= 1)
-					if (targetmob.stat == DEAD)
-						visible_message("\The [src] eats \the [targetmob]!")
-						nutrition += targetmob.mob_size*12
-						qdel (targetmob)
-					else
-						visible_message("\The [src] attacks \the [targetmob]!")
-						do_attack_animation(targetmob)
-						targetmob.health -= rand(8,13)
-		else
+		// With nothing to hunt nearby, a starving animal wanders on.
+		if (!starving || !hunt_for_food())
+			if (hunting)
+				hunting = FALSE
+				walk(src, 0)
 			if (prob(wander_probability) && !resting && can_wander_specialcheck())
 				var/list/possible_wander_locations = list()
 				for (var/turf/T in range(1, src))
@@ -158,6 +145,50 @@
 	return TRUE
 
 	// todo: starvation
+
+/// Goes after the nearest animal this one can eat: walks to it, bites it, then eats it. Returns FALSE when there is none.
+/mob/living/simple_animal/complex_animal/proc/hunt_for_food()
+	if (!can_hunt_specialcheck())
+		return FALSE
+	var/mob/living/simple_animal/prey = null
+	var/nearest = 10
+	for (var/mob/living/simple_animal/SA in range(9, src))
+		var/dist = get_dist(src, SA)
+		if (dist < nearest && is_prey(SA))
+			prey = SA
+			nearest = dist
+	if (!prey)
+		return FALSE
+	stop_napping()
+	if (!within_reach(src, prey))
+		hunting = TRUE
+		walk_to(src, prey, 1, 4)
+		return TRUE
+	walk(src, 0)
+	hunting = FALSE
+	set_dir(get_dir(src, prey))
+	if (prey.stat == DEAD)
+		visible_message("\The [src] eats \the [prey]!")
+		nutrition += prey.mob_size*12
+		qdel(prey)
+	else
+		visible_message("\The [src] attacks \the [prey]!")
+		do_attack_animation(prey)
+		prey.adjustBruteLoss(rand(8,13))
+	return TRUE
+
+/// Returns TRUE when this animal would eat SA: an animal of another faction, no larger than itself, on its own storey.
+/mob/living/simple_animal/complex_animal/proc/is_prey(mob/living/simple_animal/SA)
+	if (SA == src || QDELETED(SA) || SA.mob_size > mob_size || SA.mob_size <= MOB_MINISCULE || SA.faction == faction)
+		return FALSE
+	if (istype(SA, /mob/living/simple_animal/hostile/human) || !same_storey(src, SA))
+		return FALSE
+	// A tame animal leaves people's animals alone.
+	return !tamed || SA.stat == DEAD || ecology_wild_animal(SA)
+
+/// Hook for subtypes to add extra conditions on hunting. Returns TRUE by default.
+/mob/living/simple_animal/complex_animal/proc/can_hunt_specialcheck()
+	return TRUE
 
 /// Hook for subtypes to add extra conditions on wandering. Returns TRUE by default.
 /mob/living/simple_animal/complex_animal/proc/can_wander_specialcheck()

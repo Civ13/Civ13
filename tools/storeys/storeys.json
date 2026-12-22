@@ -12,6 +12,7 @@
     "/obj/machinery"
   ],
   "skip_prefixes": [
+    "core/",
     "code/modules/multiz/storey_world_queries.dm",
     "code/modules/multiz/loft_storeys.dm"
   ],

@@ -1,6 +1,6 @@
 # Repositories and cache backends
 
-`code/datums/repository.dm` is the framework layer for finding objects by id.
+`core/core/datums/repository.dm` is the framework layer for finding objects by id.
 Use a repository instead of a `for (... in world)` scan or a new global list.
 
 | Piece | What it does |
@@ -12,7 +12,7 @@ Use a repository instead of a `for (... in world)` scan or a new global list.
 | `on_add(id, D)`, `on_remove(id, D)` | Hooks for a kind that reacts to entries coming and going |
 | `/datum/cache_backend/weak` | Default backend: weak references, so the cache never keeps an object alive |
 | `/datum/cache_backend/memory` | Values in a list, with optional time to live and least-recently-used size cap |
-| `atom_repository()` | World objects by persistent id, over the lazy reference registry (`code/datums/lazy_ref.dm`) |
+| `atom_repository()` | World objects by persistent id, over the lazy reference registry (`core/core/datums/lazy_ref.dm`) |
 
 A new kind overrides `id_field` or `id_of()`, and `load()` when its objects can
 live somewhere other than this world's memory (a save, an unloaded area, or

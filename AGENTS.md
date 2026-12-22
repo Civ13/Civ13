@@ -43,6 +43,11 @@ For the saved Codex Cloud checkout, see [Codex Cloud setup and debugging](CODEX.
   follow `civ13-pr-preflight`.
 - Documentation-only changes need focused documentation checks; compilation
   and gameplay checks are not applicable ([CI selection](docs/ci-selection.md)).
+- `core/` is the shared core (the civ13-core repository) as a submodule: fill it
+  with `git submodule update --init`. `civ13.dme` includes its base; the game
+  answers it in `code/datums/core_hooks_civ13.dm`. Change core code in
+  civ13-core, then move the submodule here; never edit it in place. Follow
+  `civ13-shared-core`.
 - Include order must not matter (the Dream Maker IDE re-sorts `civ13.dme`). A
   define used by another file or tested with `#if`/`#ifdef` goes in
   `code/__defines/`; file-local defines are `#undef`'d at the end of their
@@ -88,6 +93,7 @@ Keep operational restrictions distinct from missing evidence. Follow
 | [`civ13-component-recipes`](.agents/skills/civ13-component-recipes/SKILL.md) | Adding or reworking any crafting recipe: parts, benches, Atlas |
 | [`civ13-tests-and-probes`](.agents/skills/civ13-tests-and-probes/SKILL.md) | Writing or running offline tests, native probes or fixtures |
 | [`civ13-fixture-compile`](.agents/skills/civ13-fixture-compile/SKILL.md) | A native test fixture or probe build fails or warns |
+| [`civ13-shared-core`](.agents/skills/civ13-shared-core/SKILL.md) | Anything under `core/`, a missing `core_base.dme`, or a fix to datums, signals, saved references, repositories or storey helpers |
 | [`civ13-global-init-limit`](.agents/skills/civ13-global-init-limit/SKILL.md) | Adding global or static variables, or "Procedure is too large" |
 | [`civ13-real-life-parity`](.agents/skills/civ13-real-life-parity/SKILL.md) | Any access rule, owner check, trap, lock or technology that persistent worlds can reach: real-life causes, never name or faction lists |
 | [`civ13-art-and-ui`](.agents/skills/civ13-art-and-ui/SKILL.md) | Any sprite, icon, animation, visual or UI layout change |

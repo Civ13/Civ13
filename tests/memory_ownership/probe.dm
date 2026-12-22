@@ -15,11 +15,9 @@
 #define ismovable(X) istype(X, /atom/movable)
 #define isdatum(X) istype(X, /datum)
 #define isDeleted(X) (!X || X:gcDestroyed)
+// The core's datum lifecycle; run.py adds Civ13's hooks, which hand qdel() to the collector.
+#include "../../core/core_base.dme"
 #include "../../code/__defines/qdel.dm"
-/datum
-	var/gc_destroyed = 0
-/datum/proc/Destroy()
-	return QDEL_HINT_QUEUE
 /process
 	var/name
 	var/schedule_interval

@@ -8,9 +8,12 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts'))
+from source_export import populated_submodules
 WANTED = ['civ13.dme', 'code', 'icons', 'sound', 'UI', 'interface', 'config', 'tests/storey_pull']
 
 
@@ -47,7 +50,7 @@ def main():
     work = Path(tempfile.mkdtemp(prefix='civ13-storey-reach-'))
     try:
         # The working tree, so the probe checks uncommitted fixes too.
-        for name in WANTED:
+        for name in [*WANTED, *populated_submodules(ROOT)]:
             src = ROOT / name
             if name in ('icons', 'sound', 'UI', 'interface'):
                 (work / name).symlink_to(src)
