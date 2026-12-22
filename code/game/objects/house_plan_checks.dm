@@ -350,6 +350,8 @@
 		"furn_k" = list("what" = "A bookcase.", "use" = "Keeps books and papers.", "how" = "6 wood."),
 		"furn_r" = list("what" = "A rack.", "use" = "Open storage for a shop or store room.", "how" = "6 iron."),
 		"furn_b" = list("what" = "A workbench: any assembly bench.", "use" = "Where tools, weapons, armour and furniture are put together.", "how" = "10 wood. Leave a tile in front of it to work from."),
+		"furn_g" = list("what" = "A bloomery or blast furnace.", "use" = "Smelts ore into metal.", "how" = "10 clay. Leave a tile in front of it to feed it from."),
+		"furn_j" = list("what" = "An anvil: any anvil.", "use" = "Where metal is forged into tools, weapons and parts.", "how" = "20 iron, 25 steel, or 25 stone for one that works only soft metals. Leave room to walk round it."),
 		"furn_h" = list("what" = "A campfire.", "use" = "Light, warmth and cooking.", "how" = "4 wood."),
 		"furn_v" = list("what" = "A wood stove.", "use" = "Warmth and cooking.", "how" = "8 steel."),
 		"furn_y" = list("what" = "A chimney.", "use" = "Carries half the warmth of a fire below up into the room it stands in.", "how" = "6 stone. Draw it on the storey straight above the fire, then on each storey over that."),

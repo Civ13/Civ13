@@ -29,15 +29,19 @@ export class RoomGenError extends Error {
 // A larger one is laid out in groups first: `runs` stand side by side along the walls (a bench gets a
 // stool in front), and `group` repeats in rows down the middle, each a grid of rows ('T' the centre piece,
 // 's' a seat, 'r' a rack, 'W' a workbench, 'c' a crate, '.' clear floor) with `gap` tiles between them.
+// `limit` is the most of a kind the room takes, a number or as many as it has of another kind;
+// `more` is what goes in once every kind is at its limit.
 const FIT = {
   kitchen: { wall: ['stove', 'shelf', 'barrel'], centre: 'table', seats: 'stool', fill: ['barrel', 'shelf', 'crate'],
     runs: [['shelf', 'stove', 'shelf', 'barrel'], ['crate', 'barrel', 'barrel'], ['shelf', 'shelf', 'crate']], group: ['sTTs'], gap: [1, 2], most: 3 },
   living: { wall: ['shelf', 'dresser'], centre: 'table', seats: 'chair', fill: ['shelf', 'dresser'], soft: true,
     runs: [['shelf', 'shelf', 'shelf', 'dresser'], ['dresser', 'chair', 'dresser'], ['shelf', 'chair', 'shelf']], group: ['.s.', 'sTs', '.s.'], gap: [2, 1], most: 4 },
-  bedroom: { wall: ['bed', 'dresser', 'bed'], fill: ['dresser', 'shelf'], soft: true,
-    runs: [['bed', 'dresser', 'bed', 'dresser', 'bed'], ['shelf', 'dresser', 'shelf'], ['bed', 'dresser', 'bed']], centre: 'desk', seats: 'chair', bare: true, group: ['sT'], gap: [3, 2], most: 1 },
+  bedroom: { wall: ['bed', 'dresser', 'bed'], fill: ['chest', 'shelf', 'dresser', 'stool'], limit: { dresser: 'bed', chest: 'bed', stool: 1, shelf: 3 }, more: 'bed', soft: true,
+    runs: [['bed', 'dresser', 'bed', 'dresser', 'bed'], ['shelf', 'chest', 'shelf'], ['bed', 'dresser', 'bed']], centre: 'desk', seats: 'chair', bare: true, group: ['sT'], gap: [3, 2], most: 1 },
   workshop: { wall: ['workbench', 'shelf', 'workbench', 'crate'], seats: 'stool', fill: ['crate', 'barrel', 'rack', 'shelf'],
     runs: [['workbench', 'crate', 'workbench'], ['rack', 'rack', 'rack', 'barrel'], ['shelf', 'shelf', 'crate', 'crate']], group: ['WcW', 's.s'], gap: [1, 1], most: 6 },
+  smithy: { wall: ['forge', 'crate', 'workbench'], centre: 'anvil', fill: ['crate', 'barrel', 'rack', 'shelf'],
+    runs: [['crate', 'forge', 'barrel', 'crate'], ['rack', 'rack', 'shelf', 'crate'], ['workbench', 'shelf', 'workbench']], group: ['T'], gap: [3, 3], most: 0 },
   store: { wall: ['rack', 'rack', 'crate'], centre: 'table', fill: ['crate', 'barrel', 'rack'],
     runs: [['rack', 'rack', 'rack', 'rack'], ['crate', 'crate', 'barrel', 'barrel'], ['rack', 'rack', 'crate']], group: ['rrr'], gap: [1, 2], most: 12 },
   inn: { wall: ['stove', 'keg', 'shelf'], centre: 'table', seats: 'stool', fill: ['keg', 'barrel', 'shelf'], soft: true, tables: 2,
@@ -190,6 +194,10 @@ function attempt(b, r, frames) {
       for (const [, c] of pieces) { lv.items.pop(); taken.delete(key(...c)); }
       return false;
     };
+    const fire = kind => FURNITURE[kind].role === 'hearth';
+    const count = kind => lv.items.filter(i => i.kind === kind).length;
+    // what may still line the walls: a kind at its limit is left out
+    const fills = () => { const left = fit.fill.filter(kind => { const most = fit.limit?.[kind]; return most === undefined || count(kind) < (typeof most === 'number' ? most : count(most)); }); return left.length || !fit.more ? left : [fit.more]; };
     const have = role => lv.items.some(i => FURNITURE[i.kind].role === role);
     if (!small) {
       // the middle first: rows of the group, centred, with a clear walk between them and the walls
@@ -218,28 +226,31 @@ function attempt(b, r, frames) {
         const [ix, iy] = [-SIDES[side][0], -SIDES[side][1]];
         const shaded = span => span.filter((c, k) => tall(pieces[k]) && lv.windows.some(w => w[0] === c[0] - ix && w[1] === c[1] - iy)).length;
         for (const span of shuffle(spans, r).sort((p, q) => shaded(p) - shaded(q))) {
-          if (span.some((c, k) => pieces[k] === 'stove' && !flue(c))) continue;
+          if (span.some((c, k) => fire(pieces[k]) && !flue(c))) continue;
           const set = span.map((c, k) => [pieces[k], c]);
-          for (const [kind, c] of [...set]) if (kind === 'workbench') set.push([fit.seats, [c[0] + ix, c[1] + iy]]);
-          if (pieces.includes('stove') && have('hearth')) break;
-          if (placeAll(set)) { for (const [kind, c] of set) if (kind === 'stove') hearths.push(c); break; }
+          for (const [kind, c] of [...set]) if (kind === 'workbench') set.push(['stool', [c[0] + ix, c[1] + iy]]);
+          if (pieces.some(fire) && have('hearth')) break;
+          if (placeAll(set)) { for (const [kind, c] of set) if (fire(kind)) hearths.push(c); break; }
         }
       }
     }
-    for (const kind of small ? fit.wall.slice(0, fit.wall[0] === 'stove' || !fit.centre ? 2 : 1) : fit.wall) {
+    for (const kind of small ? fit.wall.slice(0, fire(fit.wall[0]) || !fit.centre ? 2 : 1) : fit.wall) {
       if (!small && have(FURNITURE[kind].role)) continue;                // a run already brought one
-      const c = place(kind, kind === 'stove' ? wallSpots.filter(flue) : wallSpots); if (!c) continue;
-      if (kind === 'stove') hearths.push(c);
+      const c = place(kind, fire(kind) ? wallSpots.filter(flue) : wallSpots); if (!c) continue;
+      if (fire(kind)) hearths.push(c);
       if (fit.seats && (kind === 'workbench')) { const s = Object.values(SIDES).map(([dx, dy]) => [c[0] + dx, c[1] + dy]).find(q => free(q) && !byWall(q)); if (s) put(fit.seats, s); }
     }
-    if (fit.centre && !(fit.bare && small) && !have('table')) {
+    if (fit.centre && !(fit.bare && small) && !count(fit.centre) && !have('table')) {
       // in the open with room round it where there is room, else nearer the wall, else against it
       const sides = q => Object.values(SIDES).filter(([dx, dy]) => free([q[0] + dx, q[1] + dy])).length;
       const open = shuffle(inside.filter(c => free(c) && !byWall(c)), r);
       for (let t = 0; t < (small ? 1 : fit.tables ?? 1); t++) {
         // a store's table is its counter, by the door
         const counter = lv.purpose === 'store' && n === 0 && !small ? inside.filter(q => sides(q) >= 3 && Math.abs(q[0] - doorIn[0]) + Math.abs(q[1] - doorIn[1]) >= 2).sort((p, q) => Math.hypot(p[0] - doorIn[0], p[1] - doorIn[1]) - Math.hypot(q[0] - doorIn[0], q[1] - doorIn[1])) : [];
-        const c = place(fit.centre, [...counter, ...open.filter(q => sides(q) >= 3), ...open.filter(q => sides(q) === 2), ...open, ...wallSpots]);
+        // an anvil stands a step from its fire
+        const near = fit.centre === 'anvil' && hearths.length ? hearths.at(-1) : null;
+        if (near) for (const list of [open, wallSpots]) list.sort((p, q) => Math.hypot(p[0] - near[0], p[1] - near[1]) - Math.hypot(q[0] - near[0], q[1] - near[1]));
+        const c = place(fit.centre, [...counter, ...(near ? open.filter(q => sides(q) >= 2) : []), ...open.filter(q => sides(q) >= 3), ...open.filter(q => sides(q) === 2), ...open, ...wallSpots]);
         if (!c) break;
         if (!fit.seats) continue;
         const beside = shuffle(Object.values(SIDES), r).map(([dx, dy]) => [c[0] + dx, c[1] + dy]);
@@ -250,7 +261,8 @@ function attempt(b, r, frames) {
     // line the walls until the room is furnished: a tenth of the floor and something in every quarter
     for (const q of ['WN', 'EN', 'WS', 'ES']) {
       if (!inside.some(c => quarter(c) === q) || !empty(q)) continue;
-      place(fit.fill[Math.floor(r() * fit.fill.length)], [...wallSpots, ...inside].filter(s => quarter(s) === q));
+      const kinds = fills(); if (!kinds.length) break;
+      place(kinds[Math.floor(r() * kinds.length)], [...wallSpots, ...inside].filter(s => quarter(s) === q));
     }
     // stored goods stand together: a new piece goes beside one already there, up to three in a run
     const storage = (x, y) => lv.items.find(i => i.x === x && i.y === y && FURNITURE[i.kind].role === 'storage');
@@ -259,7 +271,8 @@ function attempt(b, r, frames) {
     while (things() < want) {
       const spots = wallSpots.filter(free), beside = spots.filter(c => run(c) > 0 && run(c) < 3);
       const mate = beside.length && Object.values(SIDES).map(([dx, dy]) => storage(beside[0][0] + dx, beside[0][1] + dy)).find(Boolean);
-      const kind = mate && fit.fill.includes(mate.kind) && r() < 0.6 ? mate.kind : fit.fill[Math.floor(r() * fit.fill.length)];
+      const kinds = fills(); if (!kinds.length) break;
+      const kind = mate && kinds.includes(mate.kind) && r() < 0.6 ? mate.kind : kinds[Math.floor(r() * kinds.length)];
       if (!place(kind, [...beside, ...spots])) break;
     }
     // upgrades that fit: a carpet under the seating of a soft room, shutters on the ground windows

@@ -16,6 +16,7 @@ const FURNITURE = {
   t: [STRUCTURES, 'wood_table'], e: [STRUCTURES, 'good_desk'], a: [SEATS, 'chair'], s: [SEATS, 'stool_wood'], d: [SEATS, 'bed'],
   w: ['icons/obj/closet.dmi', 'cabinet_closed'], c: ['icons/obj/storage.dmi', 'crate'], l: ['icons/obj/barrel.dmi', 'barrel_wood'],
   f: [STRUCTURES, 'shelfwood'], r: [STRUCTURES, 'storeshelf'], b: ['icons/obj/assembly_benches.dmi', 'tool_bench'],
+  n: ['icons/obj/storage.dmi', 'wood_chest'], g: ['icons/obj/metallurgy.dmi', 'bloomery'], j: ['icons/obj/metallurgy.dmi', 'iron_anvil'],
   h: ['icons/obj/kitchen.dmi', 'fireplace'], v: ['icons/obj/kitchen.dmi', 'woodstove'], y: ['icons/obj/storey_fittings.dmi', 'chimney_top'],
 };
 const FLOOR = { w: ['icons/turf/flooring/wood.dmi', 'wood'], s: [FLOORS, 'cobble_vertical_dark'] };
