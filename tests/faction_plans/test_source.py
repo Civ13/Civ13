@@ -50,7 +50,8 @@ class FactionPlansSource(unittest.TestCase):
     def test_workshops_report_to_the_plan(self):
         projects = read('code/modules/craft/vehicle_sheet_projects.dm')
         slipway = read('code/modules/naval/slipway_draught.dm')
-        self.assertIn('faction_plan_laid_by(', proc(projects, 'proc/start_sheet_project'))
+        self.assertIn('faction_plan_laid_by(', proc(projects, 'proc/lay_down_sheet'))
+        self.assertIn('lay_down_sheet(', proc(projects, 'proc/start_sheet_project'))
         self.assertIn('faction_plan_laid_by(', proc(slipway, 'proc/offer_draught'))
         out = proc(projects, 'proc/roll_out_sheet_project')
         self.assertLess(out.index('faction_plan_finished_at('), out.index('end_sheet_project()'))

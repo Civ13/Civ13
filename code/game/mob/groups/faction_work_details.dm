@@ -21,7 +21,7 @@
 
 /// The jobs members can do while away.
 /proc/faction_work_jobs()
-	return list("farming", "hauling", "building", "woodcutting")
+	return list("farming", "hauling", "building", "vehicles", "woodcutting")
 
 /// The kinds of marked place that are worked in, not stored in.
 /proc/faction_work_area_kinds()
@@ -109,13 +109,14 @@
 		picker_option("farming", "Reaping ripe crops in the faction's fields and sowing them again. [faction_work_text(faction, "farming")]", /obj/item/stack/farming/seeds/wheat),
 		picker_option("hauling", "Carrying loose goods to the stockpiles. [faction_work_text(faction, "hauling")]", /obj/structure/closet/crate),
 		picker_option("building", "Building what a plan's pegs ask for, when the pegs are shown to the faction, with material from the stockpiles. [faction_work_text(faction, "building")]", /obj/item/weapon/hammer),
+		picker_option("vehicles", "Building the vehicles posted on the work board, or a truck when there is too much to carry, with material from the stockpiles. [faction_work_text(faction, "vehicles")]", /obj/structure/vehicleparts/movement),
 		picker_option("woodcutting", "Felling the trees in the faction's woodlots. [faction_work_text(faction, "woodcutting")]", /obj/item/weapon/material/hatchet))
 
 /// Verb: see, and as leader set, which members do which work while away.
 /mob/living/human/proc/faction_work_details_menu()
 	set name = "Work Details"
 	set category = "Faction"
-	set desc = "See which members farm, haul, build and fell trees while they are away."
+	set desc = "See which members farm, haul, build, make vehicles and fell trees while they are away."
 	var/faction = civilization
 	if (!map || !faction || faction == "none")
 		to_chat(src, SPAN_NOTICE("You belong to no faction."))
