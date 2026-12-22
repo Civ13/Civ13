@@ -9,7 +9,6 @@
 #define SPEECH_CAPTION_BOX_SLACK 32
 
 /client
-	var/obj/chat_text/chat_text
 	var/list/stored_chat_text = list()
 	var/list/seen_chat_text = list()
 

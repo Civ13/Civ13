@@ -20,14 +20,16 @@ ROOT = Path(__file__).resolve().parents[2]
 BEGIN, END = "// BEGIN_SELECTED_MAP", "// END_SELECTED_MAP"
 RUNTIME = re.compile(r"runtime error: (.*)\nproc name: (.*)\n\s*source file: ([^,\n]+),(\d+)")
 REQUIRED_CHECKS = ("arena", "joining", "gong", "supplies", "loot", "closing", "mutts", "fog", "feast", "cage", "sponsors", "deaths", "victory")
+MAP = "maps\\special\\hunger_games.dmm"
+PROBE = "tests\\hunger_games\\native_probe.dm"
 MODE_FILES = ("loot.dm", "hungergames.dm", "gamemaker.dm", "sponsors.dm", "tributes.dm")
 
 
 def generate(prefix):
     dme = (ROOT / "civ13.dme").read_text(encoding="utf-8-sig")
     start, stop = dme.index(BEGIN), dme.index(END)
-    dme = dme[:start] + BEGIN + '\n#include "maps\\special\\hunger_games.dmm"\n' + dme[stop:]
-    dme += '\n#include "tests\\hunger_games\\native_probe.dm"\n'
+    dme = dme[:start] + BEGIN + f'\n#include "{MAP}"\n' + dme[stop:]
+    dme += f'\n#include "{PROBE}"\n'
     path = ROOT / (prefix + ".dme")
     path.write_text(dme, encoding="utf-8")
     return path

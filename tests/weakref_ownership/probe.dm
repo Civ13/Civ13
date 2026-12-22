@@ -6,8 +6,8 @@ var/failures = 0
 /datum
     var/gc_destroyed = FALSE
     var/datum/weakref/weak_reference
+// As core/core/datums/datum.dm: the deletion marker, not Destroy(), is what stops a handle resolving.
 /datum/proc/Destroy(force = FALSE)
-    weak_reference = null
     return QDEL_HINT_QUEUE
 var/qdel_calls = 0
 /proc/qdel(datum/D)
@@ -38,9 +38,11 @@ var/qdel_calls = 0
     check(replacement != handle && replacement.resolve() == target, "fresh handle after disposal")
     target.gc_destroyed = TRUE
     check(!replacement.resolve() && !WEAKREF(target), "queued target cannot resolve")
+    // A pooled object comes back with its variables reset (ResetVars in datum_pool.dm).
     target.gc_destroyed = FALSE
-    target.Destroy()
-    check(!replacement.resolve(), "destroyed target linkage invalidated")
+    target.weak_reference = null
+    check(!replacement.resolve(), "reused target does not answer its old handle")
+    check(WEAKREF(target) != replacement, "reused target gets a fresh handle")
     del(target)
     check(!replacement.resolve(), "native deleted target cannot resolve")
     del(handle)

@@ -254,6 +254,7 @@
 	if (!H.training_has_stamina(duration))
 		return "You are out of breath and set \the [src] down."
 	var/turf/start = H.loc
+	H.limb_work_as("heave[both_hands ? "" : " one"]")
 	var/ok = lift_wait(H, LIFT_HEAVE_TIME) && H.exercise_token == token && in_hand_of(H) && H.loc == start
 	if (ok)
 		refusal = lift_refusal(H)
@@ -266,6 +267,7 @@
 		return ""
 	if (ok)
 		lift_state(TRUE)
+		H.limb_work_as("hold up[both_hands ? "" : " one"]")
 		ok = lift_wait(H, LIFT_HOLD_TIME) && H.exercise_token == token && in_hand_of(H) && H.loc == start
 	lift_state(FALSE)
 	if (H.exercise_token != token)

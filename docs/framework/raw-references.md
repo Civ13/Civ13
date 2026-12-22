@@ -14,9 +14,9 @@ alive. The goal is that every such field is a lazy field, a weak field, or marke
 | A turf | Leave it; turfs are found again by place |
 
 Reading a lazy field is plain `name`: it holds the object while it is loaded, and comes back on
-its own when the target loads. The macros live in `code/__defines/lazy_refs.dm`; the code is
-`code/datums/lazy_fields.dm` and `code/datums/lazy_ref.dm`. Both mirror the civ13-core files
-until Civ13 builds on the core submodule.
+its own when the target loads. They come from the shared core (the `core` submodule): the macros are in
+`core/core/__defines/core.dm`, the code in `core/core/datums/lazy_fields.dm` and
+`core/core/datums/lazy_ref.dm`.
 
 ## At save time
 
@@ -61,6 +61,11 @@ baseline. When it finds new raw references:
 2. Anything it can't push (a fork, a fix that doesn't compile, a rewrite it can't make with
    certainty) becomes a review from `raw-refs-review.yml`: suggestions on the changed lines, the
    rest in the review's body.
+
+The check also catches a plain write to a field that is already lazy, such as `engine = E` where
+`engine` is a `LAZY_VAR`: it compiles and works until the next save, which then loses the link.
+`fix --new` rewrites it as `SET_LAZY`. Writes inside an expression, through `vars[]` or on a receiver
+whose type the tool can't confirm are not reported.
 
 The fixer converts a field whole or not at all: a field with any write it can't rewrite with
 certainty (inside an expression, through `vars[]`, or on a receiver whose type it can't confirm)

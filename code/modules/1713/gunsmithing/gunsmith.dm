@@ -727,7 +727,7 @@
 		newgunbp.override_icon = current_gun.override_icon
 		newgunbp.cost_wood = using_wood
 		newgunbp.cost_steel = using_steel
-		last_blueprint = newgunbp
+		SET_WEAK(last_blueprint, newgunbp)
 
 		// Finish the gun
 		if (current_gun)
@@ -1429,6 +1429,9 @@
 			check_bolt--
 			return
 		bolt_open = !bolt_open
+		if (ishuman(user))
+			var/mob/living/human/H = user
+			H.limb_work_gun("bolt", src)
 		if (bolt_open)
 			if (chambered)
 				playsound(loc, 'sound/weapons/guns/interact/bolt_open.ogg', 50, TRUE)
@@ -1463,10 +1466,6 @@
 	if (receiver_type == "Revolver")
 		chamber_offset = 0
 	update_icon()
-	if (istype(A, /obj/item/ammo_magazine))
-		var/obj/item/ammo_magazine/AM = A
-		if (caliber != AM.caliber && !(AM in src.good_mags))
-			return // incompatible
 	..()
 
 /obj/item/weapon/gun/projectile/custom/unload_ammo(mob/user, var/allow_dump=1)
@@ -1549,6 +1548,9 @@
 /// Works the pump on a pump-action custom gun, ejecting the chambered shell.
 /obj/item/weapon/gun/projectile/custom/proc/pump(mob/M as mob)
 	if (receiver_type == "Pump-Action")
+		if (ishuman(M))
+			var/mob/living/human/H = M
+			H.limb_work_gun("pump", src)
 		playsound(M, 'sound/weapons/guns/interact/shotgun_pump.ogg', 60, TRUE)
 
 		if (chambered)//We have a shell in the chamber

@@ -12,7 +12,7 @@
 	H.r_facial = hex2num(copytext(hex_hair, 2, 4))
 	H.g_facial = hex2num(copytext(hex_hair, 4, 6))
 	H.b_facial = hex2num(copytext(hex_hair, 6, 8))
-	if (!H.f_style == "Shaved" && H.f_style != "Short Facial Hair" && H.f_style != "Goatee" && H.f_style != "Watson Mustache")
+	if (H.f_style != "Shaved" && H.f_style != "Short Facial Hair" && H.f_style != "Goatee" && H.f_style != "Watson Mustache")
 		H.f_style = pick("Shaved","Short Facial Hair","Goatee","Watson Mustache")
 	if(H.h_style != "Bald" && H.h_style != "Crewcut" && H.h_style != "Undercut" && H.h_style != "Short Hair" && H.h_style != "Cut Hair" && H.h_style != "Skinhead" && H.h_style != "Average Joe" && H.h_style != "Fade" && H.h_style != "Combover" && H.h_style != "Father")
 		H.h_style = pick("Bald","Crewcut","Undercut","Short Hair","Cut Hair","Skinhead","Average Joe","Fade","Combover","Father")
@@ -676,7 +676,7 @@
 		var/temp_ckey = lowertext(i)
 		temp_ckey = replacetext(temp_ckey," ", "")
 		temp_ckey = replacetext(temp_ckey,"_", "")
-		if (temp_ckey == H.client.ckey)
+		if (temp_ckey == H.ckey)
 			found = TRUE
 	if (found == TRUE)
 		var/obj/item/clothing/accessory/rank/jap_jotohei = new /obj/item/clothing/accessory/rank/jap_jotohei(null)

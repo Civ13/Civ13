@@ -138,10 +138,10 @@
 			if (current_gun)
 				bench_action(H, list("action" = "cancel"))
 			return null
-	last_blueprint = null
+	SET_WEAK(last_blueprint, null)
 	bench_action(H, list("action" = "name", "name" = G["name"]))
 	var/obj/item/blueprint/gun/made = last_blueprint
-	last_blueprint = null
+	SET_WEAK(last_blueprint, null)
 	if (!made)
 		return null
 	design_code_log(H, "gun blueprint", made.name, typed)

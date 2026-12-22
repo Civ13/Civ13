@@ -305,10 +305,10 @@
 
 /obj/structure/civ_generator/power_converter/rectenna/converter_refusal()
 	if (!enabled || !connected() || !operating_era_allowed())
-		beam_source = null
+		SET_WEAK(beam_source, null)
 		return ..()
 	var/obj/structure/power_beam_transmitter/T = beam_partner()
-	beam_source = T
+	SET_WEAK(beam_source, T)
 	if (!T)
 		return "No microwave power transmitter within [POWER_BEAM_RANGE] tiles faces it with a clear line of sight."
 	var/list/blocking = in_beam(T)

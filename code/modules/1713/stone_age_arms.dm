@@ -336,10 +336,10 @@
 	var/owns_scraper_state = FALSE
 	if (!harvesting)
 		owns_scraper_state = TRUE
-		harvest_scraper_user = (skin && holds_hide_scraper(user, tool)) ? user : null
+		SET_WEAK(harvest_scraper_user, (skin && holds_hide_scraper(user, tool)) ? user : null)
 	. = ..()
 	if (owns_scraper_state && !QDELETED(src))
-		harvest_scraper_user = null
+		SET_WEAK(harvest_scraper_user, null)
 
 /// Returns a list of the hide stack amounts found at turf site.
 /proc/hide_stack_amounts(turf/site, atom/who = null)

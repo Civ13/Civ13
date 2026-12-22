@@ -42,7 +42,7 @@ var/wall_probe_runtime_error = FALSE
 		movementMachine = new
 		map = new /obj/map_metadata/wall_refund_probe
 		map.ordinal_age = 8
-		Master.start_timer_loop()
+		start_timers()
 		wall_probe_checks()
 	catch(var/exception/e)
 		wall_probe_check(FALSE, "exception [e] [e.file]:[e.line]")

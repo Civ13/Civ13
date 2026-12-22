@@ -61,7 +61,7 @@
 	ammo_type = /obj/item/ammo_casing/a762x54
 	slot_flags = SLOT_SHOULDER
 	magazine_type = /obj/item/ammo_magazine/svt
-	good_mags = list(/obj/item/ammo_magazine/svt, /obj/item/ammo_magazine/mosin)
+	good_mags = list(/obj/item/ammo_magazine/svt, /obj/item/ammo_magazine/mosin, /obj/item/ammo_magazine/emptymagazine/rifle)
 	weight = 3.85
 	load_delay = 8
 	firemodes = list(
@@ -129,7 +129,7 @@
 	ammo_type = /obj/item/ammo_casing/a65x50
 	slot_flags = SLOT_SHOULDER
 	magazine_type = /obj/item/ammo_magazine/avtomat
-	good_mags = list(/obj/item/ammo_magazine/avtomat)
+	good_mags = list(/obj/item/ammo_magazine/avtomat, /obj/item/ammo_magazine/emptymagazine/rifle)
 	weight = 3.85
 	load_delay = 8
 	firemodes = list(
@@ -214,7 +214,7 @@
 	weight = 3.8
 	max_shells = 0
 	magazine_type = /obj/item/ammo_magazine/sksm
-	good_mags = list(/obj/item/ammo_magazine/sks, /obj/item/ammo_magazine/sksm, /obj/item/ammo_magazine/rpk47, /obj/item/ammo_magazine/rpk47/drum, /obj/item/ammo_magazine/ak47, /obj/item/ammo_magazine/ak47/makeshift)
+	good_mags = list(/obj/item/ammo_magazine/sks, /obj/item/ammo_magazine/sksm, /obj/item/ammo_magazine/rpk47, /obj/item/ammo_magazine/rpk47/drum, /obj/item/ammo_magazine/ak47, /obj/item/ammo_magazine/ak47/drum, /obj/item/ammo_magazine/ak47/makeshift, /obj/item/ammo_magazine/emptymagazine/rifle, /obj/item/ammo_magazine/emptymagazine/rifle/ak47, /obj/item/ammo_magazine/emptymagazine/rifle/ak47/filled)
 	load_method = SINGLE_CASING|SPEEDLOADER|MAGAZINE
 	cliploader = TRUE
 
@@ -233,7 +233,7 @@
 	fire_sound = 'sound/weapons/guns/fire/SVD.ogg'
 	slot_flags = SLOT_SHOULDER
 	magazine_type = /obj/item/ammo_magazine/svd
-	good_mags = list(/obj/item/ammo_magazine/svd)
+	good_mags = list(/obj/item/ammo_magazine/svd, /obj/item/ammo_magazine/emptymagazine/rifle)
 	weight = 3.85
 	cliploader = TRUE
 	firemodes = list(
@@ -315,7 +315,7 @@
 	slot_flags = SLOT_SHOULDER
 	ammo_type = /obj/item/ammo_casing/a792x57
 	magazine_type = /obj/item/ammo_magazine/g43
-	good_mags = list(/obj/item/ammo_magazine/g43, /obj/item/ammo_magazine/gewehr98)
+	good_mags = list(/obj/item/ammo_magazine/g43, /obj/item/ammo_magazine/gewehr98, /obj/item/ammo_magazine/emptymagazine/rifle)
 	weight = 4.9
 	firemodes = list(
 		list(name = "single shot",burst=1, fire_delay=2)

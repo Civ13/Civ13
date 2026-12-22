@@ -15,9 +15,13 @@
 		to_chat(src, SPAN_WARNING("You don't have anything in your hands to give to \the [target]."))
 		return
 
+	face_atom(target)
+	limb_hold("give", I, 150)
 	var/client/giver_connection = client
 	var/client/receiver_connection = target.client
 	var/answer = WWinput(target, "[src] wants to give you \a [I]. Will you accept it?", null, "Yes", list("Yes","No"))
+	if (!QDELETED(src))
+		limb_release("give")
 	if (QDELETED(src) || QDELETED(target) || QDELETED(I) || client != giver_connection || target.client != receiver_connection)
 		return
 	if (answer == "No")
@@ -53,6 +57,10 @@
 	else if (!unEquip(I) || QDELETED(I) || I.loc == src || !target.put_in_hands(I))
 		return FALSE
 	target.visible_message(SPAN_NOTICE("\The [src] handed \the [I] to \the [target]."))
+	limb_act("give", I == l_hand)
+	if (ishuman(target))
+		var/mob/living/human/receiver = target
+		receiver.limb_act("reach", I == receiver.l_hand)
 	return TRUE
 
 // Never stage stacks on a turf: Crossed() can merge a nearby stack into the gift.

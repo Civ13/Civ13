@@ -1,4 +1,4 @@
-// Repositories and cache backends (code/datums/repository.dm) in a running
+// Repositories and cache backends (core/core/datums/repository.dm) in a running
 // world: memory backend time to live and size cap, weak backend release, a
 // plain repository with a load() override, and the atom repository agreeing
 // with lazy references and the unloaded-object store.

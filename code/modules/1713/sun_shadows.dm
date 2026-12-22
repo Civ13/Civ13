@@ -163,7 +163,7 @@ var/global/daylight_level_key = null
 		daylight_level_now = sun_light_at(map.sun_latitude, season, time_of_day)
 	return daylight_level_now
 
-/// Returns TRUE when no sun stands in the sky: at night, or all day in a polar winter.
+/// Returns TRUE when no sun stands in the sky: all day in a polar winter, and at night except in a polar summer.
 /proc/sun_is_down(tod = time_of_day)
 	if (sun_enabled() && !isnull(sun_phase_day_share[tod]))
 		return !sun_angles(tod)

@@ -71,7 +71,7 @@ def main():
     env['LD_LIBRARY_PATH'] = str(args.byond_bin) + os.pathsep + env.get('LD_LIBRARY_PATH', '')
     try:
         world = (root / 'code/world.dm').read_text(encoding='utf-8')
-        if world.count('\tMaster.start_timer_loop()\n') != 1:
+        if world.count('\tstart_timers()\n') != 1:
             raise RuntimeError('world/New no longer starts the MC timer loop')
         start = world.index('/world/New()')
         parent = world.index('\n\t..()', start)

@@ -55,7 +55,7 @@
 	if (H.inactive_work_chest == src)
 		inactive_work_owner = null
 		inactive_work_intent = null
-		H.inactive_work_chest = null
+		SET_WEAK_ON(H, inactive_work_chest, null)
 		to_chat(H, SPAN_NOTICE("This chest is no longer designated for inactive work."))
 		return
 	if (host_lock(src) || (inactive_work_owner && inactive_work_owner != owner) || (!inactive_work_owner && length(stored_items())))
@@ -66,7 +66,7 @@
 		previous.inactive_work_owner = null
 		previous.inactive_work_intent = null
 	inactive_work_owner = owner
-	H.inactive_work_chest = src
+	SET_WEAK_ON(H, inactive_work_chest, src)
 	to_chat(H, SPAN_NOTICE("This character will use this chest for inactive wood and plank orders. Leave them in reach of the chest and trees. To queue planks, fit a blade in a nearby primitive sawmill while playing this character."))
 
 /datum/agent_character/inactive_slot

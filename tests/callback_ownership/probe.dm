@@ -1,5 +1,9 @@
-#define GLOBAL_PROC null
+#define GLOBAL_PROC "global"
+#define QDELETED(X) (!X || X.gc_destroyed)
 var/failures = 0
+/datum/var/gc_destroyed = null
+/proc/global_receive(prefix, value)
+    return "[prefix]-[value]"
 /datum/target
     var/calls = 0
 /datum/target/proc/receive(prefix, value)
@@ -13,7 +17,6 @@ var/failures = 0
     if(!condition)
         failures++
         world.log << "FAIL [message]"
-        del(world)
 /world/OpenPort(port)
     if(port == "none")
         return ..()
@@ -22,22 +25,28 @@ var/failures = 0
     world.OpenPort("none")
     var/datum/target/first = new
     var/datum/target/second = new
-    var/datum/callback/dynamic/C = new("receive", "stored")
-    check(C.Invoke(first, "one") == "stored-one", "dynamic invocation arguments")
-    check(!C.object, "dynamic callback releases target")
-    check(!C.Invoke() && first.calls == 1, "argumentless invocation cannot reuse stale target")
-    check(C.Invoke(second, "two") == "stored-two" && second.calls == 1, "independent invocation target")
-    check(C.arguments.len == 1 && C.arguments[1] == "stored", "stored args preserved")
     var/datum/callback/ordinary = new(first, "receive", "ordinary")
     check(ordinary.Invoke("call") == "ordinary-call" && ordinary.object == first, "ordinary reusable target preserved")
-    var/datum/callback/dynamic/async_callback = new("delayed", "async")
-    async_callback.InvokeAsync(first, "one")
-    check(!async_callback.object, "async target is local before wait completes")
-    async_callback.InvokeAsync(second, "two")
-    check(!async_callback.object, "overlapping async target remains local")
+    check(ordinary.arguments.len == 1 && ordinary.arguments[1] == "ordinary", "stored args preserved")
+    check(ordinary.Invoke("again") == "ordinary-again" && first.calls == 2, "a callback can be called again")
+    var/datum/callback/stored = new(second, "receive", "only", "stored")
+    check(stored.Invoke() == "only-stored" && second.calls == 1, "stored args are enough")
+    var/datum/callback/plain = new(second, "receive")
+    check(plain.Invoke("call", "args") == "call-args" && !plain.arguments, "call-time args are enough")
+    var/datum/callback/global_callback = new(GLOBAL_PROC, /proc/global_receive, "global")
+    check(global_callback.Invoke("call") == "global-call", "global proc callback")
+    var/datum/callback/async_callback = new(first, "delayed", "async")
+    async_callback.InvokeAsync("one")
+    async_callback.InvokeAsync("two")
+    check(first.calls == 2, "async calls return before the wait completes")
     sleep(4)
-    check(first.calls == 3 && second.calls == 2, "sleeping calls finish on their own targets")
-    check(!async_callback.InvokeAsync(), "argumentless async call ignored")
+    check(first.calls == 4 && async_callback.object == first, "sleeping calls finish on their own target")
+    // A destroyed target that something still holds.
+    second.gc_destroyed = 1
+    plain.Invoke("too", "late")
+    check(second.calls == 2, "destroyed target is not called")
+    plain.InvokeAsync("too", "late")
+    check(second.calls == 2, "destroyed target is not called later")
     if(!failures)
         world.log << "PASS callback ownership"
     shutdown()

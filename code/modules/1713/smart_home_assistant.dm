@@ -56,7 +56,7 @@
 	assistant_slot = sent["slot"]
 	assistant_id = sent["id"]
 	assistant_deadline = sent["deadline"]
-	assistant_asker = M
+	SET_WEAK(assistant_asker, M)
 	processing_objects |= src
 	return "Let me think."
 
@@ -107,7 +107,7 @@
 /obj/structure/smart_hub/proc/assistant_done()
 	assistant_slot = null
 	assistant_id = null
-	assistant_asker = null
+	SET_WEAK(assistant_asker, null)
 
 // The spoken reply to a helper response, after running at most one action.
 /// Turns an assistant response into the text the hub speaks, running any requested action.

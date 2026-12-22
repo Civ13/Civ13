@@ -190,10 +190,17 @@ var/global/list/zone_area_names = list(
 	var/zone_path = "/area/caribbean/no_mans_land/battleroyale/[artc]"
 	var/zone_type = text2path(zone_path)
 	var/inside_type = text2path("[zone_path]/inside")
-	for (var/turf/T in get_area_turfs(text2path("[zone_path]/border")))
+	// The whole border closes in one tick. Each wall would look over its whole
+	// surroundings for light to refresh, so every tile asks only for its own here;
+	// the lamps nearby notice the new walls by themselves.
+	var/list/border = get_area_turfs(text2path("[zone_path]/border")) | get_area_turfs(text2path("[zone_path]/border/inside"))
+	var/old_bulk = wall_bulk_placement
+	wall_bulk_placement = TRUE
+	for (var/turf/T in border)
 		T.ChangeTurf(/turf/wall/indestructable/black)
-	for (var/turf/T in get_area_turfs(text2path("[zone_path]/border/inside")))
-		T.ChangeTurf(/turf/wall/indestructable/black)
+		if (T.lighting_overlay) // T is the new wall: turf references are by position
+			T.lighting_overlay.queue_update()
+	wall_bulk_placement = old_bulk
 	spawn(20)
 		for(var/mob/living/human/H in player_list)
 			var/area/A = get_area(get_turf(H))

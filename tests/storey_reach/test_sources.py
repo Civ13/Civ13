@@ -16,6 +16,8 @@ def read(path):
 
 
 LOFT = read('code/modules/multiz/loft_storeys.dm')
+PLACES = read('core/core/datums/places.dm')
+HOOKS = read('code/datums/core_hooks_civ13.dm')
 GAME = read('code/_helpers/game.dm')
 ADJACENT = read('code/_onclick/adjacent.dm')
 
@@ -26,10 +28,15 @@ class StoreyReachSources(unittest.TestCase):
         self.assertIn('if (storey_out_of_reach(src, neighbor)) return FALSE', ADJACENT)
 
     def test_free_without_lofts(self):
-        body = LOFT.split('/proc/storey_out_of_reach(atom/A, atom/B)\n', 1)[1].split('\n/', 1)[0]
-        self.assertIn('!length(loft_pieces)', body.splitlines()[0])
+        # The core's reach check, with Civ13's answers to what it asks.
+        body = PLACES.split('/proc/storey_out_of_reach(atom/A, atom/B)\n', 1)[1].split('\n/', 1)[0]
         self.assertIn('isturf(A) || isturf(B)', body)
-        self.assertIn('/obj/structure/loft_stairs', body)
+        self.assertIn('joins_storeys(A, B)', body)
+        self.assertIn('!same_storey(A, B)', body)
+        same = PLACES.split('/proc/same_storey(atom/A, atom/B)\n', 1)[1].split('\n/', 1)[0]
+        self.assertIn('return !storeys_in_use() || storey_of(A) == storey_of(B)', same)
+        self.assertIn('/storeys_in_use()\n\treturn length(loft_pieces) || aloft_any()', HOOKS)
+        self.assertIn('return istype(A, /obj/structure/loft_stairs) || storey_trapdoor_reach(A, other)', HOOKS)
 
     def test_lists_are_lazy(self):
         self.assertIn('var/global/list/loft_pieces = null', LOFT)

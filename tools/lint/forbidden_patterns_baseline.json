@@ -483,7 +483,7 @@
       "code/movementMachine.dm": 1,
       "code/processes/__processScheduler.dm": 1,
       "code/processes/_process.dm": 1,
-      "code/processes/garbage.dm": 6,
+      "code/processes/garbage.dm": 5,
       "code/processes/gc_outcome_triage.dm": 1,
       "code/world.dm": 1
     },
@@ -491,6 +491,8 @@
       "code/datums/observation/observation.dm": 1,
       "code/modules/naval/sea_shadows.dm": 1
     },
+    "ambiguous_in": {},
+    "misread_comparison": {},
     "merge_marker": {}
   }
 }

@@ -115,6 +115,8 @@ public static class LocalHosting {
         return [
             Step(update.Git, "fetch", "origin", update.Branch),
             Step(update.Git, "merge", "--ff-only", "FETCH_HEAD"),
+            // A merge moves only a submodule's recorded commit; this fetches its files. Without a submodule it does nothing.
+            Step(update.Git, "submodule", "update", "--init", "--recursive"),
             Step(Path.Combine(byondBin, "dm.exe"), "-max_errors", "0", Path.ChangeExtension(host.World, ".dme")),
         ];
     }

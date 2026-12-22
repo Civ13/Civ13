@@ -24,6 +24,7 @@ WAIST = 20
 WIDE = 18         # a crinoline covers the hands from this row down
 HANDS_END = 21    # sleeves and gloves stop here; what hangs lower beside a hand is skirt
 KNEE = 26
+SEAT = 1          # side on, how far the thigh and the arm reach past their skin at the back
 FILL_SHIFT = 4    # dancing.dm draws the trunk behind the near arm from this many pixels ahead
 
 
@@ -68,6 +69,8 @@ def owners(limbs, d):
             limb = owner[best]
             if limb.endswith(('_arm', '_hand')) and y >= WIDE and (abs(best[0] - 15) >= abs(x - 15) or best[1] < y):
                 limb = 'torso'  # between the hand and the body, or under the hand: coat or skirt, not sleeve
+            if d >= 2 and limb.endswith(('_leg', '_arm', '_hand')) and y < KNEE and (best[0] - x) * (1 if d == 2 else -1) > SEAT:
+                limb = 'torso'  # a pack, behind the thigh or the hand: it leans with the back
             full[x, y] = 'torso' if far and limb != 'head' else limb
     return full
 

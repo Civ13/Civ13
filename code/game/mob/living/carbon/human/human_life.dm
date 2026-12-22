@@ -169,6 +169,8 @@
 /mob/living/human/Life()
 
 	handle_look_stuff()
+	if (prob(3) || (water_overlay && limb_afloat()))
+		limb_idle()
 	if (client)
 		update_directional_cover()
 	if (map && !map.civilizations && !map.nomads && !map.is_RP)

@@ -25,7 +25,7 @@ class Ref:
 
 class MutationHooks(unittest.TestCase):
     def setter(self, declaration, argument):
-        # lazy_ref() (code/datums/lazy_ref.dm) is the saved form of following_mob.
+        # lazy_ref() (core/core/datums/lazy_ref.dm) is the saved form of following_mob.
         return project(ANIMAL.read_text(encoding='utf-8'), declaration,
                        'src, ' + argument, {'lazy_ref': Ref})
 

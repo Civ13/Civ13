@@ -119,7 +119,9 @@ class KilnSourceTests(unittest.TestCase):
         destroy = adapter.extract(MOVABLE.read_text(encoding='utf-8'), '/atom/movable/Destroy')
         # The engine boundaries below model the inherited empty and deletion paths.
         self.assertNotIn('contents', empty)
-        self.assertIn('for (var/atom/movable/AM in contents)\n\t\tqdel(AM)', destroy)
+        self.assertIn('. = ..()', destroy)
+        held = adapter.extract((ROOT / 'core/core/datums/datum.dm').read_text(encoding='utf-8'), '/atom/movable/Destroy')
+        self.assertIn('for (var/atom/movable/held in contents)\n\t\tqdel(held)', held)
         parent_guard = adapter.project(STRUCTURE.read_text(encoding='utf-8'), DISMANTLE_GUARD, 'user', {})
         tool = refining
         for kind in ('wrench', 'hammer'):

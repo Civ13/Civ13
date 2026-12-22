@@ -104,6 +104,20 @@ class MatcherTests(unittest.TestCase):
                 '\tmine += src\n')
         self.assertEqual(self.module.unpruned_global_lists([text]), {'things'})
 
+    def test_misread_comparisons(self):
+        regex = self.module.PATTERNS['misread_comparison'][2]
+        wrong = ('if (!config.mode == "TDM")', 'if (!GM.loc == get_turf(src))', 'if (!in_range(src, usr) > 1)',
+                 'if (!get(a(b)) != c)', 'if (method & M.kind != CLIP)', 'if (H.sight == SEE_TURFS|SEE_MOBS)')
+        right = ('if (config.mode != "TDM")', 'if ((method & M.kind) != CLIP)', 'if (H.sight == (A|B))',
+                 'if (!!a == !!b)', 'if (!a != !b)', 'if (!map.war == TRUE)', 'if (!a && b == c)',
+                 'if (a == b || c)', 'if (a && b == c)', 'x &= y', 'if (!(a == b))')
+        for line in wrong:
+            with self.subTest(line=line):
+                self.assertTrue(self.module.regex_matches('\t' + line + '\n', regex, 'dm'))
+        for line in right:
+            with self.subTest(line=line):
+                self.assertFalse(self.module.regex_matches('\t' + line + '\n', regex, 'dm'))
+
     def test_merge_markers(self):
         text = '<<<<<<< HEAD\n"aa" = (/turf)\n>>>>>>> branch\n=======\n'
         found = self.module.regex_matches(text, self.module.PATTERNS['merge_marker'][2], 'any')
@@ -141,6 +155,25 @@ class RatchetTests(unittest.TestCase):
         self.assertEqual(self.module.main(['--root', str(directory), '--baseline', str(baseline)]), 1)
 
 
+class AmbiguousIn(unittest.TestCase):
+    def test_flags_tests_the_compiler_groups_differently(self):
+        check = load().is_ambiguous_in
+        for line in ('\tvar/remote = action in list("a", "b")', '\tsame = "armor" in stats(S)',
+                     '\tif (raw in a || raw in b)', '\tif (done || I in .)', '\tif (x in L && y)',
+                     '\tplan.heading = drawer.dir in cardinal ? drawer.dir : NORTH', '\tif (!x in L)',
+                     '\tif (locate(src) in T || near)'):
+            self.assertTrue(check(line), line)
+
+    def test_leaves_clear_tests_alone(self):
+        check = load().is_ambiguous_in
+        for line in ('\tvar/remote = (action in list("a", "b"))', '\tif ((raw in a) || !(raw in b))',
+                     '\tfor (var/x in L)', '\tfor (var/T in path ? list() : range(2, home))',
+                     '\tvar/obj/roof/R = locate(/obj/roof) in T', '\tif (a && locate(/obj/roof) in T)',
+                     '\tvar/x = input(usr, "Which?") as null|anything in L', '\treturn x in L',
+                     '\tC = T ? locate(/obj/x) in T : null'):
+            self.assertFalse(check(line), line)
+
+
 class RepositoryContract(unittest.TestCase):
     def test_no_file_exceeds_its_baseline(self):
         module = load()
@@ -155,6 +188,7 @@ class RepositoryContract(unittest.TestCase):
     def test_zero_tolerance_patterns_have_no_baseline_rows(self):
         baseline = json.loads(BASELINE.read_text(encoding='utf-8'))['patterns']
         self.assertEqual(baseline.get('merge_marker', {}), {})
+        self.assertEqual(baseline.get('ambiguous_in', {}), {})
 
 
 class CIReportTests(unittest.TestCase):

@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 from fixture_compiler_output import compiler_matches
 from fixture_global_initialization import isolate_global_initialization
+from source_export import populated_submodules
 
 
 def main():
@@ -26,7 +27,8 @@ def main():
     pin = json.loads((ROOT / "tools/byond/version.json").read_text())["version"]
     with tempfile.TemporaryDirectory(prefix="civ13-radio-build-") as tmp:
         build = Path(tmp)
-        for folder in ("code", "icons", "interface", "sound", "UI", "tests", "html", "config", "maps"):
+        for folder in ("code", "icons", "interface", "sound", "UI", "tests", "html", "config", "maps",
+                       *populated_submodules(ROOT)):
             (build / folder).symlink_to(ROOT / folder, target_is_directory=True)
         world = (ROOT / "code/world.dm").read_text(encoding="utf-8-sig")
         marker = "/world/New()"

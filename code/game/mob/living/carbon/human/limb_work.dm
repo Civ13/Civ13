@@ -14,6 +14,9 @@ var/global/list/limb_work_words = null
 	/// What this person last did or was told they do, and when: read by the timed action that follows.
 	var/tmp/limb_work_text = null
 	var/tmp/limb_work_text_time = -1
+	/// The kind of work the code that waits next asked for by name, and when.
+	var/tmp/limb_work_named = null
+	var/tmp/limb_work_named_time = -1
 
 /// Returns the words that tell a kind of work.
 /proc/limb_work_word_list()
@@ -30,7 +33,7 @@ var/global/list/limb_work_words = null
 			"bolt" = "wrench", "wrench" = "wrench", "tighten" = "wrench", "loosen" = "wrench", "unscrew" = "wrench", "jack" = "wrench",
 			"prying" = "pry", "pry" = "pry", "prising" = "pry", "prise" = "pry", "forcing" = "pry", "lever" = "pry",
 			"crank" = "crank", "winding" = "crank", "winch" = "crank", "turning the" = "crank", "grind" = "grind", "milling" = "grind", "churn" = "churn", "pump" = "churn", "bellows" = "churn", "pestle" = "grind", "knead" = "grind",
-			"haul" = "haul", "hoist" = "haul", "pulling" = "haul", "pull " = "haul", "drag" = "haul", "lowering" = "haul", "reel" = "haul", "rigging" = "haul", "break free" = "struggle", "resist" = "struggle", "struggl" = "struggle", "squirm" = "struggle",
+			"running up" = "haul", "works the levers" = "crank", "flashing" = "tinker", "hauls" = "haul", "haul" = "haul", "hoist" = "haul", "pulling" = "haul", "pull " = "haul", "drag" = "haul", "lowering" = "haul", "reel" = "haul", "rigging" = "haul", "break free" = "struggle", "resist" = "struggle", "struggl" = "struggle", "squirm" = "struggle",
 			"climb" = "climb", "scal" = "climb", "clamber" = "climb",
 			"scrub" = "scrub", "washing" = "scrub", "wash" = "scrub", "clean" = "scrub", "wipe" = "scrub", "wiping" = "scrub", "polish" = "scrub", "paint" = "scrub", "coating" = "scrub", "mopping" = "sweep", "sweep" = "sweep", "raking" = "sweep", "rake" = "sweep", "hoeing" = "till", "tilling" = "till", "plough" = "till",
 			"reap" = "reap", "harvest" = "gather", "scyth" = "reap", "mow" = "reap",
@@ -57,8 +60,17 @@ var/global/list/limb_work_words = null
 	limb_work_text = message
 	limb_work_text_time = world.time
 
+/// Names the kind of work the timed action that starts next looks like, for work no words or tool can tell.
+/mob/living/human/proc/limb_work_as(kind)
+	limb_work_named = kind
+	limb_work_named_time = world.time
+
 /// Returns the kind of work a timed action looks like.
 /mob/living/human/proc/limb_work_kind(atom/target, obj/item/tool)
+	if (limb_work_named && limb_work_named_time == world.time)
+		. = limb_work_named
+		limb_work_named = null
+		return
 	if (limb_work_text && limb_work_text_time == world.time)
 		var/said = replacetext(replacetext(lowertext(limb_work_text), lowertext(name), ""), lowertext(real_name), "")
 		var/list/words = limb_work_word_list()
@@ -79,6 +91,11 @@ var/global/list/limb_work_words = null
 		return istype(patient) && patient.lying ? "treat" : "dress"
 	if (istype(target, /obj/structure/anvil))
 		return "hammer"
+	if (istype(target, /obj/structure/cannon))
+		// A shell into the breech, a bomb down the tube, or the piece turned by hand.
+		return tool ? (istype(target, /obj/structure/cannon/mortar) ? "drop shell" : "shell") : "crank"
+	if (istype(target, /obj/structure/catapult))
+		return tool ? "lift" : "haul"
 	if (istype(target, /obj/structure/multiz) || istype(target, /obj/structure/wild/tree))
 		return "climb"
 	if (istype(target, /obj/structure/closet) || istype(target, /obj/item/weapon/storage))
@@ -145,25 +162,47 @@ var/global/list/limb_work_words = null
 /mob/living/human/limb_work_start(atom/target, delay)
 	if (delay < WORK_SHORTEST || lying || prone || riding || pulledby || !body_motion_watched() || !limbs_can())
 		return 0
-	if (dance_rig && (dance_rig.mode == LIMBS_DANCE || dance_rig.mode == LIMBS_ONCE))
+	if (dance_rig && (dance_rig.mode == LIMBS_DANCE || (dance_rig.mode == LIMBS_ONCE && !dance_rig.acting && !dance_rig.holding)))
 		return 0
 	var/obj/item/tool = get_active_hand()
 	if (!istype(tool))
 		tool = null
+	// Taking aim at someone is a timed action too, and the gun is up already.
+	if (tool && limb_stance == "aim" && limb_stance_item == tool && ismob(target))
+		return 0
 	var/kind = limb_work_kind(target, tool)
+	if (limb_floor_work(kind) && (dir & (NORTH | SOUTH)))
+		set_dir(pick(EAST, WEST))
 	var/obj/effect/dance_rig/R = limb_rig()
 	return R.work(kind, target, tool && tool == l_hand)
 
 /// Ends the work motion with this run number, if it is still the one going on.
 /mob/living/human/limb_work_stop(number)
 	if (number && dance_rig && dance_rig.run == number && dance_rig.mode == LIMBS_WORK)
-		dance_rig.rest(2)
+		dance_rig.work_ended()
+
+/// Rests a moment after the work ends, unless more of it begins at once: one stroke then goes on into the next.
+/obj/effect/dance_rig/proc/work_ended()
+	set waitfor = FALSE
+	var/me = ++run
+	work_over = TRUE
+	sleep(world.tick_lag)
+	if (run != me || mode != LIMBS_WORK)
+		return
+	if (owner && seat_pose && owner.limb_sits())
+		mode = LIMBS_SEAT
+		arms_free()
+	else
+		rest(2)
 
 /// Works away until something else moves the limbs. Returns the run number.
 /obj/effect/dance_rig/proc/work(kind, atom/target, left_handed)
 	leave_group()
 	. = ++run
+	if (mode == LIMBS_SEAT && !acting && !holding)
+		seat_pose = pose
 	mode = LIMBS_WORK
+	work_over = FALSE
 	grip = 1
 	dance = kind
 	face(dance_facing(owner.dir))
@@ -188,9 +227,10 @@ var/global/list/limb_work_words = null
 			if (left_handed)
 				P = limb_other_hand(P)
 			if (seated)
+				P = P.Copy()
 				for (var/k in list("r_leg", "r_knee", "l_leg", "l_knee", "hop"))
 					P[k] = 0
-			strike(P, stroke[1], stroke[2])
+			strike(P, stroke[1], stroke[2], seated && seat_pose ? "upper" : null)
 			sleep(stroke[1])
 			if (run != me)
 				return
@@ -200,7 +240,7 @@ var/global/list/limb_work_words = null
 /// Returns a pose with the arms' parts swapped, for a tool in the left hand.
 /proc/limb_other_hand(list/P)
 	. = P.Copy()
-	for (var/k in list("arm", "elbow", "ashort"))
+	for (var/k in list("arm", "elbow", "ashort", "aim", "angle"))
 		.["r_[k]"] = P["l_[k]"]
 		.["l_[k]"] = P["r_[k]"]
 
@@ -441,6 +481,6 @@ var/global/list/limb_work_words = null
 			return list(
 				list(2, "ease", (side ? dance_pose(ra = -20, re = 40, la = -26, le = 44, lean = 10 * f, head = -8 * f) : dance_pose(ra = 30, re = -40, la = 14, le = -30, lean = 9, hip = -2, head = -8)) + brace),
 				list(2, "ease", (side ? dance_pose(ra = -34, re = 20, la = -30, le = 24, lean = -8 * f, head = 10 * f) : dance_pose(ra = 14, re = -30, la = 30, le = -40, lean = -9, hip = 2, head = 8)) + brace))
-	return limb_work_strokes("tinker", facing)
+	return limb_act_moves(kind, facing, FALSE) || limb_work_strokes("tinker", facing) // limb_drills.dm
 
 #undef WORK_SHORTEST

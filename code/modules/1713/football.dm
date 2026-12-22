@@ -31,6 +31,7 @@
 		SET_WEAK_ON(FB, last_owner, src)
 		FB.throw_at(NEAR, FB.throw_range, FB.throw_speed, src)
 		src.do_attack_animation(get_step(src,src.dir))
+		limb_act("kick")
 		playsound(loc, 'sound/effects/football_kick.ogg', 100, 1)
 		visible_message("[src] passes \the [FB] to [NEAR].")
 		leisure_football(src, NEAR)
@@ -50,6 +51,7 @@
 			SET_WEAK_ON(FB, owner, null)
 			SET_WEAK(football, null)
 			do_attack_animation(get_step(src,src.dir))
+			limb_act("kick")
 			playsound(loc, 'sound/effects/football_kick.ogg', 100, 1)
 			visible_message("[src] kicks \the [FB.name].")
 			return

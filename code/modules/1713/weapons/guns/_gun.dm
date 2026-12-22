@@ -34,7 +34,6 @@
 
 	// does not need to include all organs
 
-	var/mob/living/human/firer = null
 	var/blackpowder = FALSE
 	secondary_action = TRUE
 
