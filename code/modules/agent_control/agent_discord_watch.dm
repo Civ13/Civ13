@@ -18,7 +18,7 @@
 /datum/agent_discord_watch
 	var/id
 	var/last_read = 0
-	var/mob/living/human/body // whom it shows
+	var/tmp/mob/living/human/watched_body // whom it shows
 	var/told = 0 // how much of their play it was sent (agent_discord_play.dm)
 	var/told_state
 	var/ended // why their play ended, until it was sent
@@ -101,7 +101,7 @@
 			areas[place] = area_app
 		var/key = ref(T.appearance)
 		var/list/cell = list(T.x, T.y, area_app, apps[key] || dump.app_index(T, key))
-		for (var/atom/movable/A as anything in T)
+		for (var/atom/movable/A as anything in T) // any storey: hidden leaves out what they cannot see
 			if (A.invisibility > see || (hidden && hidden[A]))
 				continue
 			key = ref(A.appearance)
@@ -227,7 +227,8 @@
 			discord_watches[id] = W
 			audit_read(A, "discord_watch", "[id] is watching [H.real_name] ([H.persistence_owner_ckey || H.ckey])")
 		W.last_read = world.time
-		W.body = H
+		if (W.watched_body != H)
+			SET_WEAK_ON(W, watched_body, H)
 		var/datum/agent_character/discord/play = discord_play_session(H)
 		if (play && play.discord != id)
 			play = null

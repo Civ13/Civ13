@@ -629,7 +629,7 @@
 	var/datum/agent_discord_watch/W = discord_watches?[id]
 	if (!W || text2num("[req["watch"]]") != W.id)
 		agent_fail("watch_gone", "That watch has ended.")
-	var/mob/living/human/H = W.body
+	var/mob/living/human/H = W.watched_body
 	var/datum/agent_character/discord/play = discord_play_session(H)
 	if (play && (play.discord != id || !play.still_playing()))
 		play = null
