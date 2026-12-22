@@ -65,6 +65,7 @@
 
 /datum/dock_autopilot/Destroy()
 	stop_timer()
+	phase = "off" // a search still running ends there
 	SET_WEAK(flown, null)
 	grid = null
 	grid_sum = null
@@ -532,6 +533,8 @@
 			if (!own["[x],[y]"] && tile_blocked(locate(x, y, z0)))
 				found[i] = TRUE
 		CHECK_TICK
+		if (QDELETED(src) || QDELETED(flown))
+			return
 	// Pods and other wide things stand on one tile and reach over more.
 	for (var/obj/structure/orbit_pod/P in orbit_pods)
 		if (!QDELETED(P) && P.z == z0 && P != flown && wide_counts(P))
@@ -619,6 +622,8 @@
 		return "she has no hatch that meets it"
 	var/list/coords = P.approach_coords(at[1], at[2])
 	read_grid(mate.x, mate.y)
+	if (!grid || QDELETED(P))
+		return "the port is gone"
 	. = search_route(P, at, mate, coords)
 	grid = null
 	grid_sum = null
@@ -675,6 +680,8 @@
 			queue += next
 		if (!(head % 200))
 			CHECK_TICK
+			if (!grid)
+				return "she is gone"
 	if (!found)
 		route = null
 		return "there is no clear way round to it"

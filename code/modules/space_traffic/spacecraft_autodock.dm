@@ -303,7 +303,7 @@
 		hatch = best
 		at = hatch_at()
 		. = ..(P, at, mate, P.approach_coords(at[1], at[2]))
-		if (!.)
+		if (!. || !grid)
 			return
 
 /datum/dock_autopilot/ship/fly_in(obj/structure/docking_port/P)

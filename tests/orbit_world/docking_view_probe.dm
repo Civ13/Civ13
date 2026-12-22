@@ -224,6 +224,8 @@ var/naval_runtime_error = FALSE
 	naval_check(R["speed"] == 2 && T["closing"] == 2 && probe_lamp(R, "REST") == 0 && !length(R["dead"]), "under way she reads her pace, all of it closing")
 	naval_check(length(W.helm_order(crew, "push", "e")), "and takes no second order until she stops")
 	naval_check(helm.thrust_one() && helm.thrust_left == 0 && helm.propellant == 59, "the tile costs a unit")
+	// She glides over the tile for as long as it took her.
+	helm.tile_at = world.time - helm.tile_took - 2
 	R = helm.docking_reading(crew)
 	T = R["target"]
 	naval_check(T["dx"] == 10 && R["speed"] == 0, "and leaves 10 m to run")
