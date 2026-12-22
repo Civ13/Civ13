@@ -78,13 +78,13 @@ var/global/list/discord_notice_hurt_at // owner key -> world.time of the last hu
 /proc/discord_notice_planned_shutdown(kind, seconds)
 	if (!webhook_enabled() || !isnum(seconds) || seconds < 60)
 		return
-	var/what = planned_shutdown_noun(kind)
+	var/what = host_countdown().noun(kind)
 	var/list/told = list()
 	for (var/mob/living/human/H in human_mob_list)
 		if (H.stat == DEAD || !H.discord_notice_away() || told[H.persistence_owner_ckey])
 			continue
 		told[H.persistence_owner_ckey] = TRUE
-		discord_notice(H.persistence_owner_ckey, "restart", "The land where [H.real_name] sleeps has a planned [what] in [planned_shutdown_time_text(seconds)]. [H.real_name] is saved with the land.", H.real_name)
+		discord_notice(H.persistence_owner_ckey, "restart", "The land where [H.real_name] sleeps has a planned [what] in [host_countdown().time_text(seconds)]. [H.real_name] is saved with the land.", H.real_name)
 
 /// Hook (faction_work_orders.dm): the last unit of a work order was delivered.
 /proc/discord_notice_order_filled(obj/item/faction_work_order/O, faction)

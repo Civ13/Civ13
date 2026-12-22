@@ -176,7 +176,7 @@ var/diving_runtime_error = FALSE
 	diving_probe_check(dk && dk.len == 1 && dk[1] == "Dive", "the station's key is Dive")
 	var/list/TR = H.mfd_reading("DIVE", diver, null)
 	diving_probe_check(TR["ballast"] == 40 && !length(TR["controls"]), "the tiller reads DIVE but has no diving keys")
-	var/datum/vehicle_mfd/view = new
+	var/datum/mfd/view = new
 	diving_probe_check(station.mfd_order("DIVE", "control", "Surface", diver, view) == "That valve is not to hand just now." && !L.dived, "a valve that is not to hand does nothing")
 
 	var/surfaced_speed = C.max_speed()

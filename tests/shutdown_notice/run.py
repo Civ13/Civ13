@@ -14,6 +14,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 NOTICE = ROOT / 'code/modules/persistence/shutdown_notice.dm'
+sys.path.insert(0, str(ROOT / 'scripts'))
+from fixture_core_base import core_includes  # noqa: E402
 
 
 def byond_bin():
@@ -31,7 +33,9 @@ class ShutdownNoticeProbe(unittest.TestCase):
             work = Path(work)
             shutil.copy(NOTICE, work / 'shutdown_notice.dm')
             shutil.copy(Path(__file__).with_name('probe.dm'), work / 'probe.dm')
-            (work / 'probe.dme').write_text('#define R_SERVER 2\n#include "shutdown_notice.dm"\n#include "probe.dm"\n')
+            core = '\n'.join(core_includes(ROOT.as_posix() + '/core/') + [
+                f'#include "{ROOT.as_posix()}/core/core/{name}"' for name in ('__defines/host.dm', 'modules/host/host_countdown.dm')])
+            (work / 'probe.dme').write_text(core + '\n#define R_SERVER 2\n#include "shutdown_notice.dm"\n#include "probe.dm"\n')
             built = subprocess.run(['DreamMaker', 'probe.dme'], cwd=work, env=env, capture_output=True, text=True, timeout=120)
             self.assertIn('0 errors, 0 warnings', built.stdout + built.stderr, built.stdout + built.stderr)
             subprocess.run(['DreamDaemon', 'probe.dmb', '0', '-invisible', '-close', '-trusted'], cwd=work, env=env,

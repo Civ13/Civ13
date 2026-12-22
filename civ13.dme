@@ -12,6 +12,11 @@
 // END_PREFERENCES
 // The shared core (a git submodule), above the sorted list so its defines come first.
 #include "core\core_timers.dme"
+#include "core\core\__defines\host.dm"
+#include "core\core\modules\chat\chat_translate.dm"
+#include "core\core\modules\host\host_countdown.dm"
+#include "core\core\modules\host\world_topic.dm"
+#include "core\core\modules\mfd\mfd.dm"
 // BEGIN_INCLUDE
 #include "code\__byond_version_compat.dm"
 #include "code\_macros.dm"

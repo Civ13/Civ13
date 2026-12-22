@@ -92,7 +92,7 @@
 	var/atom/S = owner ? owner.context_worked_station() : null
 	return S ? "[S.name]" : "Work"
 
-/obj/context_work_survey/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+/obj/context_work_survey/mfd_reading(page, mob/user, datum/mfd/view)
 	if (page != "WORK" || user != owner)
 		return list()
 	var/list/R = list()
@@ -119,7 +119,7 @@
 			"dir" = get_turf(S) == get_turf(owner) ? "here" : dir2text(get_dir(owner, S)))
 	return R
 
-/obj/context_work_survey/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+/obj/context_work_survey/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	if (page != "WORK" || user != owner)
 		return "Nothing answers."
 	if (order == "open")

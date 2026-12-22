@@ -6,6 +6,10 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 
 /proc/civ13_core_hooks_choose()
 	core_hook_type = /datum/core_hooks/civ13
+	world_topic_router_type = /datum/world_topic_router/civ13
+	host_countdown_type = /datum/host_countdown/civ13
+	chat_translator_type = /datum/chat_translator/civ13
+	mfd_frame_type = /datum/mfd_frame/civ13
 	return TRUE
 
 /datum/core_hooks/civ13/world_id()
@@ -31,6 +35,46 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 
 /datum/core_hooks/civ13/save_in_progress()
 	return persistence_save_active()
+
+// ---------------------------------------------------------------- HTTP to host helpers
+
+/datum/core_hooks/civ13/http_post(url, body, list/headers)
+	return core_http_request(RUSTG_HTTP_METHOD_POST, url, body, headers)
+
+/datum/core_hooks/civ13/http_get(url, list/headers)
+	return core_http_request(RUSTG_HTTP_METHOD_GET, url, "", headers)
+
+// Requests given up on that rust_g still holds; past the limit nothing new is sent until one ends.
+var/global/list/core_http_abandoned = null
+#define CORE_HTTP_ABANDONED_LIMIT 4
+
+/// One HTTP request through rust_g. Returns the body as text, or null when it could not be sent, did
+/// not answer within ticks deciseconds or answered with an error status. Sleeps.
+/proc/core_http_request(method, url, body, list/headers, ticks = 50)
+	for (var/datum/http_request/stale in core_http_abandoned?.Copy())
+		if (stale.is_complete())
+			LAZYREMOVE(core_http_abandoned, stale)
+	if (length(core_http_abandoned) >= CORE_HTTP_ABANDONED_LIMIT)
+		return null
+	var/datum/http_request/R = new
+	R.prepare(method, url, body, headers || list())
+	try
+		R.begin_async()
+	catch // the rust_g library is missing
+		return null
+	// Real time: a busy world's own clock would make the wait longer.
+	var/deadline = world.timeofday + ticks
+	while (!R.is_complete())
+		if (world.timeofday > deadline || world.timeofday < deadline - ticks * 2)
+			LAZYADD(core_http_abandoned, R)
+			return null
+		sleep(1)
+	var/datum/http_response/response = R.into_response()
+	if (response.error || !istext(response.body) || response.status_code < 200 || response.status_code > 299)
+		return null
+	return response.body
+
+#undef CORE_HTTP_ABANDONED_LIMIT
 
 // ---------------------------------------------------------------- destroying things (code/processes/garbage.dm)
 

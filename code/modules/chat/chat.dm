@@ -43,7 +43,7 @@
 	// Sent before the queued messages so they land below the restored lines.
 	client << output(client.ckey, "browser_chat:setChatIdentity")
 	// Load the account scope before queued lines can be translated.
-	chat_translator.announce(client)
+	chat_translator().announce(client)
 	for (var/message in message_queue)
 		send_message(message)
 	message_queue.Cut()

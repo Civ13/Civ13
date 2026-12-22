@@ -50,7 +50,7 @@
 /mob/living/human/mfd_title(mob/user)
 	return "PERSONAL STATUS - [real_name]"
 
-/mob/living/human/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+/mob/living/human/mfd_reading(page, mob/user, datum/mfd/view)
 	switch (page)
 		if ("HEALTH")
 			return mfd_health()
@@ -62,7 +62,7 @@
 			return list("list" = mfd_conditions())
 	return list()
 
-/mob/living/human/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+/mob/living/human/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	if (user != src)
 		return "That is not your display."
 	switch (order)

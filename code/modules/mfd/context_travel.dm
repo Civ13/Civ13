@@ -379,7 +379,7 @@
 			"dist" = at ? measured(get_dist(owner, at), compass) : -1,
 			"rough" = at ? context_travel_rough(get_dist(owner, at)) : ""))
 
-/obj/context_travel_survey/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+/obj/context_travel_survey/mfd_reading(page, mob/user, datum/mfd/view)
 	if (page != "TRAVEL" || user != owner || !isturf(owner.loc))
 		return list()
 	var/turf/T = owner.loc
@@ -396,7 +396,7 @@
 		"places" = places(),
 		"gear" = list("compass" = has_compass(), "radio" = has_radio(), "thermometer" = has_thermometer()))
 
-/obj/context_travel_survey/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+/obj/context_travel_survey/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	if (page != "TRAVEL" || user != owner)
 		return "Nothing answers."
 	switch (order)

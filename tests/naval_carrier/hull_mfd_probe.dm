@@ -117,7 +117,7 @@ var/naval_runtime_error = FALSE
 	var/list/keys = R["controls"]
 	naval_check(("Slow ahead" in keys) && ("All stop" in keys) && ("Head north" in keys) && ("Weigh anchor" in keys) && !("Full ahead" in keys) && !("Drop anchor" in keys), "HELM keys are the steps she can make, the headings and the anchor as it stands ([json_encode(keys)])")
 	naval_check(istext(R["summary"]) && !findtext(R["summary"], "<"), "HELM carries her drives in plain words ([R["summary"]])")
-	var/datum/vehicle_mfd/view = new
+	var/datum/mfd/view = new
 	naval_check(tiller.mfd_order("HELM", "control", "Full ahead", ann, view) == "That order is not to hand at the helm." && C.speed == VESSEL_SPEED_STOP, "a step she cannot make is no key")
 	naval_check(tiller.mfd_order("HELM", "throttle", "1", ann, view) == "The display makes nothing of that.", "an order the page does not have is refused")
 	naval_check(isnull(tiller.mfd_order("HULL", "control", "Slow ahead", ann, view)) && C.speed == VESSEL_SPEED_STOP, "a helm order pressed on the HULL page does nothing")

@@ -295,7 +295,7 @@
 	var/datum/hull_ledger/L = ledger()
 	return L ? "[L.craft.name]" : "[name]"
 
-/obj/structure/hull_sonar_station/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+/obj/structure/hull_sonar_station/mfd_reading(page, mob/user, datum/mfd/view)
 	if (page != "SONAR" || !ledger())
 		return list()
 	var/list/R = list()
@@ -313,7 +313,7 @@
 	R["controls"] = breaker_tripped ? list("Listen", "Ping", "Reset the breaker") : list("Listen", "Ping")
 	return R
 
-/obj/structure/hull_sonar_station/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+/obj/structure/hull_sonar_station/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	var/mob/living/human/H = user
 	if (!istype(H) || H.stat != CONSCIOUS || H.incapacitated())
 		return "You cannot work the sonar like this."

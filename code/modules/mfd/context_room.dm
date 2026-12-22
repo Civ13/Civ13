@@ -144,7 +144,7 @@
 		return null
 	return O
 
-/obj/context_room_survey/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+/obj/context_room_survey/mfd_reading(page, mob/user, datum/mfd/view)
 	if (page != "ROOM" || user != owner)
 		return list()
 	var/list/T = room()
@@ -188,7 +188,7 @@
 		"fixtures" = things,
 		"plan" = storey_plan_indoors(owner))
 
-/obj/context_room_survey/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+/obj/context_room_survey/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	if (page != "ROOM" || user != owner)
 		return "Nothing answers."
 	switch (order)
