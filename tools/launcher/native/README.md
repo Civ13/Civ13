@@ -39,7 +39,7 @@ must still be in the complete safe DNS answer set. DreamSeeker connects to that
 verified literal and configured port. Status reuse cannot detect a round change
 within its short freshness window. Public port overrides and
 arbitrary scans are rejected. BYOND 516.1688 prerequisite verification/installation
-remains unchanged. `Civ13.exe` no longer offers or downloads OpenDream.
+remains unchanged.
 
 Public status checks share conservative request spacing across launcher instances
 for this Windows account. A check can be deferred for up to 137 seconds after a
@@ -63,11 +63,6 @@ game. Timing state lives in `%LOCALAPPDATA%/Civ13/status-requests`, independent 
 `--root`; do not delete it to bypass spacing. Waiting cannot clear an existing
 server ban or prove server game time advanced during lag. Known blocked sources
 must wait for owner-coordinated normal eligibility before further public checks.
-
-The script ZIP and its existing shortcuts are legacy OpenDream entrypoints.
-New script-installed shortcuts include `OpenDream` in their names. They do not
-join native BYOND servers. `Civ13.exe` no longer includes an OpenDream option
-or the OpenDream-only `--server-port` operator override.
 
 ## Isolated operator verification
 
@@ -93,7 +88,7 @@ hash checks for both entry points.
 Normal BYOND settings/cache are allowed under the current storage policy. The
 launcher does not move accounts/cache or change preferences. `--root` can be any
 absolute unlinked folder chosen with measured headroom; the prepared child uses
-it for working directory and TEMP/TMP/TMPDIR. Normal launcher-owned update/client
+it for working directory and TEMP/TMP/TMPDIR. Normal launcher-owned update
 files use that root, which is retained on update restart. This does not imply
 third-party native client files stay there. The injectable strict-D source mode
 still rejects unknown or C: user-data settings; it is not the normal CLI path.
@@ -109,16 +104,11 @@ and select a server using the native player flow above. The
 menu also offers numbered Website, Wiki, Discord and GitHub links, with their
 full addresses visible. Enter 5, 6, 7 or 8 to open the selected resource in your
 default browser. If opening fails, the launcher prints the address to copy.
-The
-published client remains selected by the existing `channel.json`; this packaging
-change does not establish BYOND identity, server compatibility or game readiness.
 
-The executable embeds the original client manifest, validates HTTPS Civ13 release
-URLs and mandatory SHA-256 hashes, and installs clients side by side under
-`%LOCALAPPDATA%/Civ13`. Cached installed clients work when update checks are offline.
-Client settings and running client versions are preserved. `launcher.lock` is
-shared with the script launcher. Failed staging is retained; older clients are
-retained. No shortcuts, administrator access or machine-wide installation.
+The executable validates HTTPS Civ13 release URLs and mandatory SHA-256 hashes
+and keeps its data under `%LOCALAPPDATA%/Civ13`. `launcher.lock` there keeps two
+launchers from updating at once. The launcher needs no administrator access or
+machine-wide installation.
 
 Executable updates use `native-launcher-channel.json` on the dedicated
 `native-launcher-updates` branch. Its schema is `{ "schema": 1, "version": "1.0.1",
@@ -160,11 +150,10 @@ build does not fabricate a signing identity.
 
 Build with `Build.ps1 -Dotnet <verified SDK path>`. Run the offline production-code
 tests with `dotnet run --project tests/Launcher.Tests.csproj -- <published-exe>`.
-Tests cover successful mock updates, hashes/origins, archive traversal/duplicates,
-offline cached clients, concurrency, version/downgrade controls, account retention
-and actual executable replacement. `--version` and `--self-check` exercise the
-single-file entrypoint without network, accounts or installation. Actual live
-update-channel delivery and real client sign-in/gameplay need separate acceptance.
+Tests cover successful mock updates, hashes/origins, concurrency,
+version/downgrade controls, account retention and actual executable replacement.
+`--version` and `--self-check` exercise the single-file entrypoint without
+network, accounts or installation. Actual live update-channel delivery and real client sign-in/gameplay need separate acceptance.
 The same tests also run on Linux (`dotnet run --project tests/Launcher.Tests.csproj`,
 or `-- --hosting-only` for the hosting, process-safety and manager parts). Cases that
 depend on Windows file sharing (request-lock contention) or C:/D: drive paths (local
@@ -595,7 +584,7 @@ before retrying; never assume it failed and overwrite the feed.
 The release job has `contents: write`; PR checks have read permission. A feed
 commit created with `GITHUB_TOKEN` does not trigger another workflow, and this
 deployment does not depend on such a trigger. The workflow creates no release,
-tag, client channel change or game deployment. A release published through
+tag or game deployment. A release published through
 `GITHUB_TOKEN` does not itself trigger this workflow: publish manually, through
 the GitHub UI, or an appropriately authorized release token. The stable feed
 branch must permit the workflow's non-forced write; a protection rejection fails
@@ -661,12 +650,11 @@ run during offline verification.
 
 This prerequisite prepares the BYOND binaries. It neither logs a user into BYOND
 nor validates or implements the separate PR18 BYOND-derived identity handshake.
-The current published client's authentication flow remains unchanged.
 
 ## Player server selection and discovery
 
 Main-menu order: 1 BYOND sign-in, 2 Civ13.com, 3 ValZarGaming.com, 4 Exit,
-5-8 existing community links. Key 9 (experimental OpenDream) was removed.
+5-8 existing community links.
 
 [The direct status and rollout checklist](SERVER-DISCOVERY.md) describes
 bounded game-service queries, status details, Refresh/Back, selection revalidation,
@@ -676,9 +664,7 @@ with a 15-second monotonic lifetime. There is no port override for public choice
 No live availability is inferred from old website links,
 static mode names, DNS alone, or a cached snapshot.
 
-Legacy OpenDream
-shortcuts retain their historical packaged endpoints; they are not native BYOND
-shortcuts. Local DreamDaemon verification still uses its genuine host receipt.
+Local DreamDaemon verification still uses its genuine host receipt.
 
 ## Phone panel
 

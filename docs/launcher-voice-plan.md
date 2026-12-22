@@ -83,7 +83,7 @@ Do not store recordings. Redact tokens, lobby secrets and personal audio/logs.
 Private real-audio acceptance is a distinct step, not satisfied by a fake backend.
 
 Status (2026-11-15): source implemented as a standalone prototype,
-[`civ13-voice-proto.exe`](../tools/opendream-client/native/companion/voice/README.md),
+[`civ13-voice-proto.exe`](../tools/launcher/native/companion/voice/README.md),
 outside the companion and launcher. Its portable rules are offline tested in CI
 (`voice-tests`). The [Phase 2 acceptance update on #5122](https://github.com/Civ13/Civ13/issues/5122)
 records push-to-talk audio on two separate Windows PCs with the standalone
@@ -146,7 +146,7 @@ faction in the region hears you.
   10 tiles; volume 100 within 2 tiles, then 75, 50 and 30.
 - The launcher turns voice on when `voice\civ13-voice.exe` sits beside it,
   adds the key to the join link and hands it to that app on stdin
-  (`tools/opendream-client/native/VoiceChat.cs`,
+  (`tools/launcher/native/VoiceChat.cs`,
   `companion/voice/voice_client.cpp`). Without the app, joining is unchanged.
 - Status: game side source implemented and native-probe tested
   (`tests/voice_chat/`, `tests/action_keybindings/`). Bot side in

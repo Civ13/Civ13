@@ -300,7 +300,6 @@
 /// Hides the weather from this human's client: their own plane master for it, and a root tree scene's copy of it.
 /mob/living/human/proc/rock_weather_hide()
 	#if LIGHTING_COMPOSITION_V2
-	#ifndef OPENDREAM
 	if (!client || !hud_used)
 		return
 	var/obj/screen/plane_master/W = hud_used.plane_masters["[LIGHTING_PLANE]"]
@@ -313,7 +312,6 @@
 			if (R.plane == ROOT_WEATHER_PLANE && R.alpha)
 				R.alpha = 0
 				LAZYDISTINCTADD(rock_weather_hidden, R)
-	#endif
 	#endif
 
 /// Shows the weather to this human again.
