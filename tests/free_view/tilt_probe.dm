@@ -111,6 +111,15 @@ var/tilt_runtime_error = FALSE
 			if (piece[5] >= TILT_CREATURES)
 				covers++
 		tilt_check(rear.len == 3 && covers == 2, "and from behind, only its back does ([rear.len] pieces, [covers])")
+	// A railing is placed by the rows of its front, which the client must show from every quarter.
+	var/obj/structure/railing/built/gunwale/rail = new(here)
+	rail.dir = EAST
+	for (var/quarter in list(0, 90, 180, 270))
+		S.quarter = quarter
+		var/image/I = S.solid_piece(rail, rail, null, null, S.upright_place(15, 0, 0, 1), 0, 32, 0, 0)[1]
+		tilt_check(turn(I.dir, quarter) == SOUTH, "with [quarter] at the top a railing shows its front ([dir2text(I.dir)])")
+	S.quarter = 0
+	qdel(rail)
 	qdel(S)
 	qdel(sofa)
 	var/list/art = tilt_art('icons/effects/effects.dmi', "white", SOUTH)

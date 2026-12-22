@@ -46,12 +46,15 @@ PATTERNS = {
                      'looks up (p || a); put the membership test in its own parentheses',
                      'dm', None),
     'misread_comparison': ('!a == b compares !a, a & b == c compares b == c first and a == B|C is always '
-                           'true; write a != b, or put the flag test in its own parentheses',
+                           'true; write a != b, or put the flag test in its own parentheses. a & B|C is always true '
+                           'too, and Find() returns a position, not TRUE',
                            'dm', re.compile(
                                r'(?<![!\w])!\s*[A-Za-z_][\w.]*(?:\((?:[^()]|\([^()]*\))*\))?\s*(?:[<>=!]=|[<>])(?!=)'
                                r'(?!\s*(?:TRUE\b|FALSE\b|!))'
                                r'|(?<!&)&\s*~?[A-Za-z_][\w.]*\s*[=!]='
-                               r'|[=!]=\s*[A-Za-z_][\w.]*\s*\|(?!\|)')),
+                               r'|[=!]=\s*[A-Za-z_][\w.]*\s*\|(?!\|)'
+                               r'|(?<!&)&\s*~?[A-Za-z_][\w.]*\s*\|(?!\|)'
+                               r'|\.Find\([^()]*\)\s*[=!]=\s*TRUE\b')),
     'merge_marker': ('Unresolved merge conflict marker', 'any',
                      re.compile(r'^(<<<<<<< |>>>>>>> )')),
 }

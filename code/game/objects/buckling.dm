@@ -25,6 +25,7 @@
 	M.update_canmove()
 	SET_LAZY(buckled_mob, M)
 	post_buckle_mob(M)
+	fit_airframe() // aircraft_skin.dm, vehicle_body_art.dm
 	seat_buttons_refresh(src, M, TRUE) // vehicle_part_groups.dm
 	if (ishuman(M) && !M.lying)
 		var/mob/living/human/H = M

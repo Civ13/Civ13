@@ -546,6 +546,8 @@
 	if (added.len)
 		client.images |= added
 	client.turret_images_shown = want.len ? want : null
+	if (client.free_view)
+		client.free_view.vehicle_tops_update()
 
 /client/var/tmp/list/vehicle_roof_images_shown
 
@@ -575,17 +577,23 @@
 	var/view_loc = locate(x + view_x_offset, y + view_y_offset, z)
 
 	client.vehicle_roof_images_shown = sync_vehicle_roofs(client.images, client.vehicle_roof_images_shown, view_loc, view_dist)
+	if (client.free_view)
+		client.free_view.vehicle_tops_update()
 
 // Track the exact images this view added. A frame may replace its roof image
 // during a redraw, and an older image can still cover the cabin after boarding.
 /mob/living/human/proc/sync_vehicle_roofs(list/images, list/previous, turf/view_loc, view_dist)
 	var/list/want = list()
 	if (view_loc)
+		var/riding = vehicle_deck_axis(src)
 		var/obj/structure/vehicleparts/frame/found
 		for (var/obj/structure/vehicleparts/frame/FRL in loc)
 			found = FRL
 		for (var/obj/structure/vehicleparts/frame/FR in range(view_dist, view_loc))
 			if (found && (FR.axis == found.axis || FR == found) && !(buckled && looking))
+				// Someone up on the roof or the upper deck sees what they stand on, not the seats under it.
+				if (FR.roof && FR.axis && riding == FR.axis)
+					want[FR.roof] = TRUE
 				continue
 			if (FR.roof)
 				want[FR.roof] = TRUE

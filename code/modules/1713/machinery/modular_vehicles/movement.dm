@@ -29,7 +29,7 @@
 				src.icon_state = wconfig.icon_state
 				src.type_name = wconfig.type_name  // Set for compatibility
 				src.ntype = wconfig.type_name      // Set ntype for rendering logic
-				src.reversed = wconfig.is_reversed
+				src.reversed = wconfig.is_reversed || initial(reversed) // the legacy reversed types share a forward config
 				broken = FALSE
 
 	/// Get movement component type (wheel or track)
@@ -63,7 +63,7 @@
 			src.icon_state = wconfig.icon_state
 			src.type_name = wconfig.type_name  // Set for compatibility
 			src.ntype = wconfig.type_name      // Set ntype for rendering logic
-			src.reversed = wconfig.is_reversed
+			src.reversed = wconfig.is_reversed || initial(reversed) // the legacy reversed types share a forward config
 			broken = FALSE
 
 	update_icon()

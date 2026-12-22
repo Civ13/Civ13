@@ -26,6 +26,8 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   A floor with `deck_height` set, such as a stage, stands that many pixels up. Who and what is on any of these is lifted with it
   (`on_climb()`).
 - A trench shows the sides that face the viewer (`pits.dm`), and who is in it stands that much lower.
+- A vehicle lies on the ground like the pictures there, and so do its roof and turret (`vehicles.dm`). Seats, fuel tanks and
+  crew under a vehicle's roof lie with it, since `TILT_PLANE` would show them through the roof.
 - Hills are still flat.
 
 ## What is cut away
