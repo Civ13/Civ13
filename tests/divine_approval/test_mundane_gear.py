@@ -45,8 +45,8 @@ MAGIC_ROOTS = (
 )
 
 
-ROOT_RE = re.compile('|'.join(re.escape(r) for r in MAGIC_ROOTS) + r'(?![A-Za-z0-9_])')
-TYPE_RE = re.compile('|'.join(re.escape(p) for p in sorted(MAGIC_TYPES, key=len, reverse=True)) + r'(?![A-Za-z0-9_/])')
+ROOT_RE = re.compile('(?:' + '|'.join(re.escape(r) for r in MAGIC_ROOTS) + r')(?![A-Za-z0-9_])')
+TYPE_RE = re.compile('(?:' + '|'.join(re.escape(p) for p in sorted(MAGIC_TYPES, key=len, reverse=True)) + r')(?![A-Za-z0-9_/])')
 
 
 def mentions_magic_type(text):
@@ -90,6 +90,21 @@ class MundaneWizardGear(unittest.TestCase):
                 self.assertIn('MAP_WIZARD_BOY', guard,
                               f'{rel}:{i + 1} creates magic gear {created.group(1)} outside Wizard Boy; '
                               'persistent-world wizard gear must be an ordinary item')
+
+    def test_a_whole_type_is_matched(self):
+        self.assertTrue(mentions_magic_type('new /obj/item/clothing/head/wizard(H)'))
+        self.assertTrue(mentions_magic_type('new /obj/item/wand_part/core(H)'))
+        # Station Crew's own hat only begins like one of the magic module's.
+        self.assertIsNone(mentions_magic_type('new /obj/item/clothing/head/wizard_hat(H)'))
+
+    def test_station_wizard_stays_on_round_maps(self):
+        # The Extended station can be a persistent world (map_metadata/station_crew.dm).
+        text = (ROOT / 'code/game/objects/map_metadata/station_crew.dm').read_text(encoding='utf-8')
+        refusal = '/obj/map_metadata/station_crew/extended/station_wizard_allowed()\n\treturn FALSE\n'
+        self.assertIn(refusal, text)
+        allowed = [path for path in OTHER_FILES
+                   if re.search(r'station_wizard_allowed\(\)\n\treturn TRUE', path.read_text(encoding='utf-8', errors='replace'))]
+        self.assertEqual([path.name for path in allowed], ['station_crew.dm'])
 
     def test_gods_book_is_the_only_exception(self):
         book = (ROOT / 'code/modules/divine/divine_book.dm').read_text()

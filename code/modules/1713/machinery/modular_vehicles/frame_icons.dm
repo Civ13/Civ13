@@ -15,7 +15,10 @@
 		dir = 1
 	// A car drawn as one body (vehicle_body_art.dm).
 	var/list/body = body_look()
-	if (axis && mwheel)
+	// A tank's hull has its floor and its running gear in its own pictures (vehicle_armour_art.dm).
+	var/hull = vehicle_hull_look(body)
+	hull_floor(hull || body_has_wheels(body))
+	if (axis && mwheel && !hull)
 		if (broken)
 			icon = broken_icon
 		else
@@ -25,68 +28,19 @@
 		mwheel.add_wear_overlay(movemento)
 		if (mwheel.ntype == "track")
 			movemento.color = axis.color
-			var/_offset = 32
-			if (istype(mwheel, /obj/structure/vehicleparts/movement/tracks/mtlb/) || istype(mwheel, /obj/structure/vehicleparts/movement/tracks/m113))
-				_offset = 28
-			else if (istype(mwheel, /obj/structure/vehicleparts/movement/tracks/bmd2/))
-				_offset = 20
-			if (axis.corners[1] == src || axis.corners[2] == src)
-				switch(dir)
-					if (NORTH)
-						movemento.pixel_x = 0
-						movemento.pixel_y = _offset
-					if (SOUTH)
-						movemento.pixel_x = 0
-						movemento.pixel_y = -_offset
-					if (WEST)
-						movemento.pixel_x = -_offset
-						movemento.pixel_y = 0
-					if (EAST)
-						movemento.pixel_x = _offset
-						movemento.pixel_y = 0
-			else if (axis.corners[3] == src || axis.corners[4] == src)
-				switch(dir)
-					if (NORTH)
-						movemento.pixel_x = 0
-						movemento.pixel_y = -_offset
-					if (SOUTH)
-						movemento.pixel_x = 0
-						movemento.pixel_y = _offset
-					if (WEST)
-						movemento.pixel_x = _offset
-						movemento.pixel_y = 0
-					if (EAST)
-						movemento.pixel_x = -_offset
-						movemento.pixel_y = 0
-			overlays += movemento
-		else if (mwheel.ntype == "wheel")
-			switch(dir)
-				if (NORTH)
-					if (axis.corners[1] == src || axis.corners[3] == src) // Right side
-						movemento.pixel_x = 16
-						movemento.pixel_y = 0
-					else if (axis.corners[2] == src || axis.corners[4] == src) // Left side
-						movemento.pixel_x = -16
-						movemento.pixel_y = 0
-				if (SOUTH)
-					if (axis.corners[1] == src || axis.corners[3] == src) // Right side
-						movemento.pixel_x = -16
-						movemento.pixel_y = 0
-					else if (axis.corners[2] == src || axis.corners[4] == src) // Left side
-						movemento.pixel_x = 16
-						movemento.pixel_y = 0
-				if (WEST)
-					if (axis.corners[2] == src || axis.corners[4] == src) // Show near-side (Left) wheels
-						movemento.pixel_x = 0
-						movemento.pixel_y = body ? body_wheel_drop() : -22
-				if (EAST)
-					if (axis.corners[1] == src || axis.corners[3] == src) // Show near-side (Right) wheels
-						movemento.pixel_x = 0
-						movemento.pixel_y = body ? body_wheel_drop() : -22
-			// From the side, the wheels on the far side are out of sight behind the body.
-			if (!body || movemento.pixel_x || movemento.pixel_y)
-				overlays += movemento
-	body_floor(body ? body[3] : null)
+		// The traction engine's plates have her wheels.
+		if (mwheel.ntype == "track" || (mwheel.ntype == "wheel" && !body_has_wheels(body)))
+			var/list/places = list()
+			var/seen = FALSE
+			for (var/heading in cardinal)
+				var/list/at = running_gear_place(heading, body)
+				places += list(at)
+				if (at)
+					seen = TRUE
+			if (seen)
+				overlays += placed_image(movemento, dir, places, initial(pixel_w))
+	if (!hull && !body_has_wheels(body))
+		body_floor(body ? body[3] : null)
 	if (body)
 		draw_body(body)
 		return
@@ -441,16 +395,55 @@
 		if (overtracks)
 			overlays += overtracks
 
+/// Returns where this frame's wheel or track is drawn on a vehicle heading facing, as list(x, y) in pixels off the frame's tile, or null out of sight.
+/obj/structure/vehicleparts/frame/proc/running_gear_place(facing, list/body)
+	var/list/corners = axis.corners // right front, left front, right back, left back
+	if (mwheel.ntype == "track")
+		var/reach = 32
+		if (istype(mwheel, /obj/structure/vehicleparts/movement/tracks/mtlb/) || istype(mwheel, /obj/structure/vehicleparts/movement/tracks/m113))
+			reach = 28
+		else if (istype(mwheel, /obj/structure/vehicleparts/movement/tracks/bmd2/))
+			reach = 20
+		var/ahead = 0
+		if (corners[1] == src || corners[2] == src)
+			ahead = reach
+		else if (corners[3] == src || corners[4] == src)
+			ahead = -reach
+		switch (facing)
+			if (NORTH)
+				return list(0, ahead)
+			if (SOUTH)
+				return list(0, -ahead)
+			if (WEST)
+				return list(-ahead, 0)
+		return list(ahead, 0)
+	var/x = 0
+	var/y = 0
+	var/right = corners[1] == src || corners[3] == src
+	var/left = corners[2] == src || corners[4] == src
+	switch (facing)
+		if (NORTH)
+			x = right ? 16 : left ? -16 : 0
+		if (SOUTH)
+			x = right ? -16 : left ? 16 : 0
+		// From the side, the near wheels.
+		if (WEST)
+			y = left ? (body ? body_wheel_drop() : -22) : 0
+		if (EAST)
+			y = right ? (body ? body_wheel_drop() : -22) : 0
+	// The wheels on the far side are out of sight behind the body.
+	if (body && !x && !y)
+		return null
+	return list(x, y)
+
 /// Draws the emergency lights on the roof of this frame.
 /obj/structure/vehicleparts/frame/proc/add_roof_lights()
 	if (!lights || noroof)
 		return
 	var/image/IMG = image(icon=normal_icon, icon_state="[lights.atype]_lights[lights.on ? "_on" : ""]", layer=11.1, dir=src.dir)
-	if (!lights.centered)
-		IMG.pixel_x = lights.pixel_x
-		IMG.pixel_y = lights.pixel_y
 	IMG.color = "#FFFFFF"
-	var/matrix/M = matrix()
-	M.Scale(1.5)
-	IMG.transform = M
+	// Over the line between two frames; the picture is drawn half as large again, and its place with it.
+	var/aside = lights.centered ? 0 : 11
+	placed_image(IMG, dir, list(list(aside, 0), list(-aside, 0), list(0, -aside), list(0, aside)), initial(pixel_w) + roof.pixel_w)
+	IMG.transform = matrix(1.5, 0, 0, 0, 1.5, 0)
 	roof.overlays += IMG

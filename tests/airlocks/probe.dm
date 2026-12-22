@@ -1,12 +1,21 @@
 #define AIRLOCK_PROBE_WAIT 15
-// Airlocks and pressure shutters (code/modules/compartments/airlocks.dm) in a
-// running world: an airlock that cycles out and back in without ever opening
-// both doors, and a fire door that shuts when a breach drops its pressure.
+// Airlocks, pressure shutters and air alarms (code/modules/compartments/
+// airlocks.dm and air_alarms.dm) in a running world: an airlock that cycles out
+// and back in without ever opening both doors, a fire door that shuts when a
+// breach drops its pressure, and the alarms on the walls around them.
 /obj/map_metadata/airlock_fixture/New()
 	return
 
 /obj/map_metadata/airlock_fixture/room_compartments()
 	return TRUE
+
+// Stands in for an engineer's ears: the air alarm notices their headset gives them.
+/datum/agent_character/alarm_ear
+	var/list/heard = list()
+
+/datum/agent_character/alarm_ear/capture(message)
+	if (findtext(message, "Air alarm in"))
+		heard += message
 
 /proc/lock_check(condition, message)
 	if (!condition)
@@ -79,6 +88,21 @@
 	qdel(upstairs)
 	compartment_flush()
 
+	// An alarm on the wall of each half of the room, one in the chamber, one a
+	// storey up and one over a gap in the hull that never held air.
+	var/obj/structure/air_alarm/west_alarm = new(locate(3, 6, 1))
+	var/obj/structure/air_alarm/east_alarm = new(locate(5, 6, 1))
+	var/obj/structure/air_alarm/chamber_alarm = new(locate(7, 5, 1))
+	var/obj/structure/air_alarm/upstairs_alarm = new(locate(5, 6, 1))
+	upstairs_alarm.storey_fitting = 1
+	locate(11, 4, 1).ChangeTurf(/turf/floor/plating, FALSE, FALSE)
+	var/obj/structure/air_alarm/gap_alarm = new(locate(11, 4, 1))
+	var/mob/living/engineer = new(locate(5, 3, 1))
+	var/obj/item/weapon/radio/walkietalkie/headset/crew/headset = new(engineer)
+	headset.channels = list("Engineering")
+	var/datum/agent_character/alarm_ear/ear = new
+	agent_characters[engineer] = ear
+
 	var/datum/compartment/room = compartment_at(locate(5, 4, 1))
 	var/datum/compartment/chamber = P.chamber()
 	lock_check(room && room.turfs.len == 7 && chamber && chamber.turfs.len == 1 && chamber.air().breathable(), "the airlock chamber is its own room")
@@ -90,6 +114,8 @@
 	P.cycle_pump("outer")
 	chamber = P.chamber()
 	lock_check(chamber.air().pressure_kpa() < 1 && P.tank_oxygen > 0, "cycling out pumps the chamber into the tank")
+	var/turf/lock_floor = locate(7, 4, 1)
+	lock_floor.compartment_breath()
 	P.cycle_open("outer")
 	sleep(AIRLOCK_PROBE_WAIT)
 	lock_check(outer.state && !inner.state && !P.cycling, "the outer door opens with the inner door shut")
@@ -106,6 +132,13 @@
 	room = compartment_at(locate(5, 4, 1))
 	lock_check(inner.state && !outer.state && room.air().breathable() && room.turfs.len == 9, "cycling in closes space out and opens the inner door")
 
+	var/datum/compartment/gap = compartment_at(locate(11, 4, 1))
+	compartment_pressure_check(gap)
+	lock_check(gap.breaches && !gap_alarm.alert, "a gap that never held air sets off no alarm")
+	lock_check(!chamber_alarm.alert && !east_alarm.alert && !ear.heard.len, "cycling the airlock sets off no alarm")
+	var/list/shown = east_alarm.reading()
+	lock_check(shown.len == 1 && findtext(shown[1], "Pressure: [round(room.air().pressure_kpa())] kPa. Temperature: 20 C."), "an alarm shows the air of the room it faces ([jointext(shown, " ")])")
+
 	inner.Close()
 	sleep(AIRLOCK_PROBE_WAIT)
 	locate(2, 4, 1).ChangeTurf(/turf/floor/space/orbit, FALSE, FALSE)
@@ -114,12 +147,45 @@
 	lock_check(room.breaches == 1 && room.turfs.len == 7, "the breach opens the split room")
 	var/wake = compartment_shutter_wake(room)
 	lock_check(wake > 0 && wake < 300, "the breach sets one wake for when the pressure falls")
-	room.settled_at -= 200 // twenty seconds pass
+	lock_check(!west_alarm.alert && !ear.heard.len, "a room that still holds its air sets off no alarm")
+	lock_check(findtext(jointext(west_alarm.reading(), " "), "losing air"), "an alarm shows that its room is leaking")
+	room.settled_at -= 120 // twelve seconds pass
 	lock_check(compartment_pressure_check(room) == 1, "the pressure drop shuts the fire door")
+	lock_check(west_alarm.alert && east_alarm.alert && west_alarm.light_range, "the pressure drop sets off the alarms in the room")
+	lock_check(!upstairs_alarm.alert && !chamber_alarm.alert, "alarms in other rooms and on other storeys stay quiet")
+	lock_check(ear.heard.len == 1 && findtext(ear.heard[1], "losing air"), "Engineering is told of the leak")
 	sleep(AIRLOCK_PROBE_WAIT)
 	compartment_flush()
 	var/datum/compartment/kept = compartment_at(locate(5, 4, 1))
 	lock_check(!F.state && kept != compartment_at(locate(3, 4, 1)) && !kept.breaches, "the shut fire door seals off the breach")
+	kept.air()
+	lock_check(!east_alarm.alert && west_alarm.alert && !east_alarm.light_range, "the sealed side goes quiet and the leaking side keeps flashing")
 
-	text2file("PASS: airlocks cycle and shutters hold", "airlock_result.txt")
+	// The fire door is pulled open again: the leak reaches the far side a second time.
+	F.Open()
+	sleep(AIRLOCK_PROBE_WAIT)
+	compartment_flush()
+	room = compartment_at(locate(5, 4, 1))
+	room.settled_at -= 60
+	compartment_pressure_check(room)
+	lock_check(east_alarm.alert && west_alarm.alert && ear.heard.len == 1, "Engineering is told once")
+
+	// The hull is patched and the air made up.
+	locate(2, 4, 1).ChangeTurf(/turf/wall/sub_bulkhead/hull, FALSE, FALSE)
+	compartment_flush()
+	room = compartment_at(locate(5, 4, 1))
+	lock_check(!room.breaches && east_alarm.alert, "thin air in a patched room keeps the alarm on")
+	room.air.oxygen = 21 * room.air.volume
+	room.air.inert = 80 * room.air.volume
+	room.air()
+	lock_check(!east_alarm.alert && !west_alarm.alert, "a patched room with good air goes quiet")
+
+	// Sealed, and breathed until nobody can breathe it.
+	east_alarm.quiet_until = 0
+	room.air.oxygen = 16 * room.air.volume + 0.005
+	var/turf/standing = locate(5, 4, 1)
+	standing.compartment_breath()
+	lock_check(east_alarm.alert && ear.heard.len == 2 && findtext(ear.heard[2], "not safe to breathe"), "air breathed too thin sets off the alarm")
+
+	text2file("PASS: airlocks cycle, shutters hold and air alarms sound", "airlock_result.txt")
 	del(world)

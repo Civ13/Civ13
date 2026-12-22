@@ -235,40 +235,9 @@
 			if (storey_of(M) == deck)
 				to_chat(M, SPAN_WARNING("The station shuttle is coming through. Get clear of her path!"))
 
-/// Nobody holds her up: anyone in the tiles she steps into next is shoved a tile ahead of her, or crushed where there is no room.
+/// Nobody holds her up: anyone in the tiles she steps into next is shoved a tile ahead of her, or crushed where there is no room (craft/turf_body_way.dm).
 /datum/station_shuttle/proc/clear_way(dx)
-	for (var/turf/T in body.cells())
-		var/turf/ahead = locate(T.x + dx, T.y, T.z)
-		if (!ahead || body.contains(ahead))
-			continue
-		shove_from(ahead, locate(ahead.x + dx, ahead.y, ahead.z), dx, pace)
-
-/// Shoves everyone she would hit on tile from onto tile onto (gliding over glide ticks), or crushes them when onto has no room.
-/datum/station_shuttle/proc/shove_from(turf/from, turf/onto, dx, glide = 0)
-	for (var/mob/living/M in from) // any storey: takes_along() checks her deck
-		if (M.loc != from || QDELETED(M) || !body.takes_along(M))
-			continue
-		if (room_for(onto))
-			body.craft_step_move(M, onto, dx, 0, glide)
-			to_chat(M, SPAN_DANGER("The station shuttle slams into you and shoves you along!"))
-			log_game("Station shuttle: shoved [key_name(M)] from [from.x],[from.y] to [onto.x],[onto.y].")
-		else
-			crush(M)
-
-/// Returns TRUE when someone shoved by her can land on T: a tile outside her hull that nothing solid of her deck fills.
-/datum/station_shuttle/proc/room_for(turf/T)
-	if (!T || T.density || body.contains(T))
-		return FALSE
-	for (var/atom/movable/A in T) // any storey: takes_along() checks her deck
-		if (A.density && !isliving(A) && body.takes_along(A))
-			return FALSE
-	return TRUE
-
-/// Crushes M between her and something solid.
-/datum/station_shuttle/proc/crush(mob/living/M)
-	M.visible_message(SPAN_DANGER("[M] is crushed by the station shuttle!"), SPAN_DANGER("The station shuttle crushes you!"))
-	log_game("Station shuttle: crushed [key_name(M)] at [M.x],[M.y].")
-	M.gib()
+	body.clear_way(dx, 0, pace)
 
 /// Ends a hold: the next thing in her way starts a fresh wait, warning and admin notice.
 /datum/station_shuttle/proc/clear_hold()
@@ -310,20 +279,16 @@
 		var/turf/L = locate(T.x + dx, T.y, T.z)
 		if (!L || body.contains(L))
 			continue
-		shove_from(L, locate(rows["[L.y]"] + way, L.y, L.z), way)
+		body.shove_from(L, locate(rows["[L.y]"] + way, L.y, L.z), way, 0)
 
 /datum/station_shuttle/proc/arrived()
 	var/datum/callback/C = on_arrival
 	on_arrival = null
 	C?.Invoke()
 
-/// Returns her sealed cabin's air before a step (list of tiles, oxygen, co2, inert, temperature), or null when it is not a sealed room yet.
+/// Returns her sealed cabin's air before a step (craft/turf_body_way.dm), or null when it is not a sealed room yet.
 /datum/station_shuttle/proc/cabin_air()
-	var/datum/compartment/C = compartment_get(get_turf(marker), deck_storey()) // compartments.dm
-	if (!C || C.gone || C.breaches)
-		return null
-	C.settle()
-	return list(C.turfs.len, C.air.oxygen, C.air.co2, C.air.inert, C.air.temperature)
+	return body.cabin_air(get_turf(marker), deck_storey())
 
 /// After a step of dx: her join points follow her, the rooms she left and entered are found again, and her sealed cabin keeps its own air.
 /datum/station_shuttle/proc/moved_by(list/old, dx, list/cabin_air = null)
@@ -331,22 +296,7 @@
 	for (var/turf/T in old)
 		was[T] = TRUE
 	latejoin_points_moved(was, dx, 0)
-	for (var/turf/T in old)
-		compartment_barrier_changed(T) // compartments.dm
-	for (var/turf/T in body.cells())
-		compartment_barrier_changed(T)
-	if (!cabin_air)
-		return
-	// Rooms are found by tile, so the cabin's air would be shared out by where it was: it goes with her instead.
-	compartment_flush()
-	var/datum/compartment/C = compartment_at(get_turf(marker), deck_storey())
-	if (!C || C.breaches || C.turfs.len != cabin_air[1])
-		return
-	C.air.oxygen = cabin_air[2]
-	C.air.co2 = cabin_air[3]
-	C.air.inert = cabin_air[4]
-	C.air.temperature = cabin_air[5]
-	C.settled_at = world.time
+	body.cabin_moved(old, cabin_air, get_turf(marker), deck_storey())
 
 /// Moves every join point standing on one of the turfs in was by dx, dy, with its storey (a hull carrying them moved).
 /proc/latejoin_points_moved(list/was, dx, dy)

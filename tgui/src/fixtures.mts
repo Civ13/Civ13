@@ -247,6 +247,18 @@ const setup: CharacterSetupData = {
       { id: 'wing_chun', name: 'Wing Chun', era: 'Early Modern Age', open: 0, style: 'Striking and grappling', desc: 'Close-range chained strikes and trapping hands.' },
     ],
   },
+  crew: {
+    departments: [
+      { id: 'service', name: 'Service', colour: '#4c9a50', posts: [
+        { name: 'Bartender', value: 'service:Bartender', place: 2 }, { name: 'Cook', value: 'service:Cook', place: 1 }, { name: 'Botanist', value: 'service:Botanist', place: 0 },
+        { name: 'Janitor', value: 'service:Janitor', place: 0 }, { name: 'Curator', value: 'service:Curator', place: 0 },
+        { name: 'Chaplain', value: 'service:Chaplain', place: 0 }, { name: 'Lawyer', value: 'service:Lawyer', place: 0 }, { name: 'Clown', value: 'service:Clown', place: 0 }, { name: 'Mime', value: 'service:Mime', place: 0 }] },
+      { id: 'security', name: 'Security', colour: '#c0392b', posts: [
+        { name: 'Security Officer', value: 'security:Security Officer', place: 0 }, { name: 'Warden', value: 'security:Warden', place: 0 }, { name: 'Detective', value: 'security:Detective', place: 1 }] },
+      { id: 'engineering', name: 'Engineering', colour: '#d68910', posts: [
+        { name: 'Station Engineer', value: 'engineering:Station Engineer', place: 0 }, { name: 'Reactor Operator', value: 'engineering:Reactor Operator', place: 0 }, { name: 'Atmospheric Technician', value: 'engineering:Atmospheric Technician', place: 0 }] },
+    ],
+  },
   settings: {
     ui_style: 'ConsoleStyle', ui_styles: ['ConsoleStyle', '1713Style', 'NewStyle'], cursor: 'Default', cursors: ['Default', 'Red Crosshair', 'Green Crosshair', 'White Crosshair'],
     client_fps: 60, fps_choices: [30, 60, 100, 120, 144], tutorial: 'in progress (3 of 9 steps done)',

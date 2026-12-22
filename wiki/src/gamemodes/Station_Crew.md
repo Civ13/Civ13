@@ -1,6 +1,6 @@
 # Station Crew
 
-Station Crew is a round on a space station. You join a department, your department's head gives you a post, and the crew keeps the station running until the escape shuttle takes everyone home. Some of the crew are secretly working against the station. Pick it in the **PvE** map vote.
+Station Crew is a round on a space station. You join a department, your department's head gives you a post, and the crew keeps the station running until the escape shuttle takes everyone home. Someone is always working against the station. Pick it in the **PvE** map vote.
 
 ## Joining
 
@@ -44,11 +44,17 @@ Turbolifts (TL on the maps below) and stairs (ST) join the decks at both sides o
 
 ## Posts and tasks
 
-Your head gives you a post and tasks from a department console. If nobody gives you a post within six minutes, you take your first choice. When a head is missing, the Head of Personnel stands in, then the Captain. A head can do every job in their department.
+Your head gives you a post and tasks from a department console. To say which posts you would like, open **Character Setup** and pick them on the **Crew posts** tab, best first, for as many departments as you want. Your choices are kept for later shifts, and you can change them while you wait for a post. Your head sees them on the console.
+
+If nobody gives you a post within six minutes, the duty roster does: your best choice that nobody aboard holds, or else your first choice. Without a choice you get a post that is still free. When a head is missing, the Head of Personnel stands in, then the Captain. A head can do every job in their department.
 
 ## ID badges and doors
 
 Doors with a card reader open for badges that carry the right access. Your badge gets your department's access, and heads get more. When your post changes, your badge is rewritten. The Head of Personnel and the Captain can write badges for anyone at an ID console; other heads write badges for their own department.
+
+Your badge is also how people know you. While you wear it in the ID slot, everyone sees the name and job on it, hears that name when you speak or use a headset, and finds it on orders and records you make at a console. That holds with your face covered, and it holds when the badge is somebody else's, so check a badge against the crew manifest or the face if something seems off.
+
+Without a badge in that slot, only people who know your face see your name. Others see what you look like, such as "young brown-haired man in a jumpsuit". You learn a face by looking at someone, or talking with them, while their badge and face both show. Someone with no badge and a covered face is a stranger to almost everyone, though a voice you know still gives them away.
 
 ## Headsets and computers
 
@@ -59,6 +65,8 @@ Doors with a card reader open for badges that carry the right access. Your badge
 ## Air
 
 The station is a set of sealed rooms in open space. Each room keeps its own air. A hole to space vents the room it opens, and fire doors shut on their own when a room's pressure drops too low. Use an airlock's panel to cycle it before you go outside, and wear a pressure suit.
+
+Every room and hall has an **air alarm** on its wall. Click it to read the pressure and temperature and whether the room is losing air. It sounds and flashes red when the pressure gets dangerous or the air can no longer be breathed, and Engineering hears on its channel which room it is. It goes quiet once the room is sealed and its air is good again. An airlock that is being pumped out does not set it off.
 
 The **room status boards** list the rooms that are losing air, short of air or freezing, with their pressure or temperature. A board shows up to twelve rooms and counts the rest. A space without a name of its own is listed by the nearest room. You can find the boards in Engineering and on the Bridge.
 
@@ -127,8 +135,8 @@ The shift ends when the escape shuttle leaves.
 - Until then the station shuttle comes and goes: it docks for three minutes, then is away for two. Once the escape shuttle is called, the station shuttle stops running and comes back as the escape shuttle.
 - The escape shuttle docks at the Escape Shuttle Dock on Deck 3 and opens its hatches. It leaves three minutes later. Everyone alive aboard escapes, except anyone who joined after it docked.
 
-After it leaves, everyone sees the end of shift report: who escaped, who was left behind, who died, and how the traitors did.
+After it leaves, everyone sees the end of shift report: who escaped, who was left behind, who died, and how the traitors, raiders or wizard did.
 
-## Traitors
+## Threats
 
-A few minutes into the shift, about one crew member in six may be made a traitor. Security and the Captain never are. A traitor gets goals such as killing someone or stealing something, and has to escape on the shuttle. Traitors know a few code phrases that other agents also know. Everything a traitor needs is in their notes.
+A few minutes into the shift, someone starts working against the station: traitors among the crew, raiders in a boat of their own, or a wizard. [Threats to the Station](Station_Crew_Threats.md) covers how to play each one and how the crew can stop them. The Captain holds an **arming key** that raiders are after, so guard it.

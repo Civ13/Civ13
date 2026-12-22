@@ -24,11 +24,13 @@ var/plane_runtime_error = FALSE
 	plane_runtime_error = TRUE
 	world.log << "runtime error [e] [e.file]:[e.line]"
 
+// Every state drawn over A, however deep, with the number off the four kinds of damage.
 /proc/plane_overlay_states(atom/A)
 	. = list()
 	for (var/O in A.overlays)
 		var/image/I = O
-		. += "[I.icon_state]"
+		. += (copytext(I.icon_state, 1, 6) in list("worn_", "torn_")) ? copytext(I.icon_state, 1, 5) : "[I.icon_state]"
+		. += plane_overlay_states(I)
 
 /proc/plane_section_titles(list/sections)
 	. = list()
@@ -72,9 +74,9 @@ var/plane_runtime_error = FALSE
 	plane_check(A.airframe_damage == 50 && round(A.wing_condition()) == 33, "50 damage on the wings leaves them a third whole")
 	plane_check(A.wing_roll_factor() == 1.25 && A.takeoff_distance(TRUE) > roll, "worn wings lengthen the takeoff roll ([roll] to [A.takeoff_distance(TRUE)])")
 	plane_check(A.aircraft_ceiling() < AIRCRAFT_MAX_ALTITUDE && A.aircraft_ceiling() > AIRCRAFT_SURFACE_CEILING, "worn wings lower the ceiling")
-	plane_check("airframe_worn" in plane_overlay_states(wing), "worn wings look worn")
+	plane_check("worn" in plane_overlay_states(wing), "worn wings look worn")
 	A.damage_section("wings", 10)
-	plane_check(A.aircraft_ceiling() == AIRCRAFT_SURFACE_CEILING && ("airframe_torn" in plane_overlay_states(wing)), "failing wings keep her below cruise and look torn")
+	plane_check(A.aircraft_ceiling() == AIRCRAFT_SURFACE_CEILING && ("torn" in plane_overlay_states(wing)), "failing wings keep her below cruise and look torn")
 	plane_check(!A.flight_part_refusal(), "failing wings still fly")
 	A.damage_section("wings", 20)
 	plane_check(A.wing_condition() == 0 && findtext(A.flight_part_refusal(), "wings"), "torn-through wings refuse a takeoff")
@@ -82,7 +84,7 @@ var/plane_runtime_error = FALSE
 	var/mended = A.weld_section("wings")
 	plane_check(mended == 50 && A.airframe_damage == 30 && A.section_damages()["wings"] == 30, "a weld on a wing mends the wings first")
 	A.weld_section("tail")
-	plane_check(A.airframe_damage == 0 && A.wing_condition() == 100 && !("airframe_torn" in plane_overlay_states(wing)), "a weld on a whole section mends the worst one")
+	plane_check(A.airframe_damage == 0 && A.wing_condition() == 100 && !("torn" in plane_overlay_states(wing)), "a weld on a whole section mends the worst one")
 	A.warhead_hit(40, 0)
 	var/sum = 0
 	for (var/g in A.section_damages())
@@ -146,9 +148,7 @@ var/plane_runtime_error = FALSE
 			break
 		A.canopy_hit(C, 50)
 	plane_check(C.canopy_cracked && !C.canopy_gone, "hits on the cockpit crack the canopy")
-	var/obj/structure/vehicleparts/frame/car/aircraft/glass = A.canopy_glass_frame()
-	plane_check(glass != C && glass.blade_kind() == "propeller", "the light plane's windscreen is drawn on the nose ahead of the cockpit")
-	plane_check(("canopy_cracked" in plane_overlay_states(glass.roof)) && !("canopy_cracked" in plane_overlay_states(C.roof)), "the crack is drawn on the windscreen")
+	plane_check(("canopy_cracked" in plane_overlay_states(C.roof)) && !("canopy_cracked" in plane_overlay_states(nose.roof)), "the crack is drawn on the cockpit's own glass")
 	for (var/i = 1 to 200)
 		if (C.canopy_gone)
 			break

@@ -49,6 +49,9 @@ var/list/above_ground_level_cache = list()
 /turf/proc/destroyed_turf_type()
 	if (turf_is_above_ground(src))
 		return /turf/floor/plating
+	// A station in open space has nothing under it: its rooms' areas are ordinary buildings, whose base is earth.
+	if (istype(map) && map.open_space_eva())
+		return /turf/floor/space/orbit
 	return get_base_turf_by_area(src)
 
 // Replaces a destroyed floor or wall. Returns FALSE when nothing changes.

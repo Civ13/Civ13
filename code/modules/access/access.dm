@@ -64,6 +64,9 @@
 		I.color = department_colour
 		overlays += I
 	name = registered_name ? "[registered_name]'s ID badge[assignment ? " ([assignment])" : ""]" : initial(name)
+	if (ishuman(loc))
+		var/mob/living/human/H = loc
+		H.badge_changed() // recognition_badges.dm
 
 /obj/item/weapon/id_badge/examine(mob/user, distance = -1, infix = "", suffix = "")
 	..()

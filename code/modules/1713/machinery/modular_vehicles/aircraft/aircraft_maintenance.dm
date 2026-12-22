@@ -162,35 +162,34 @@
 	for (var/obj/structure/vehicleparts/frame/F in frames())
 		F.update_icon()
 
-/// Adds the worn or torn look and a cracked canopy to the section's drawn images.
-/obj/structure/vehicleparts/frame/car/aircraft/proc/add_airframe_overlays()
+/// Returns the images of the worn or torn look and a cracked canopy on this section, each cut to the skin it is laid over (aircraft_skin.dm).
+/obj/structure/vehicleparts/frame/car/aircraft/proc/airframe_marks()
+	. = list()
 	var/obj/structure/vehicleparts/axis/aircraft/A = aircraft()
 	if (!A)
 		return
-	var/list/marks = list()
 	var/band = vehicle_part_band(A.section_condition(airframe_group()))
-	if (band == "worn")
-		marks += "airframe_worn"
-	else if (band != "good")
-		marks += "airframe_torn"
-	var/obj/structure/vehicleparts/frame/car/aircraft/C = A.canopy_frame()
-	if (C && C.canopy_cracked && !C.canopy_gone && A.canopy_glass_frame() == src)
-		marks += "canopy_cracked"
-	for (var/state in marks)
-		// Drawn only where the section's own sprite is, so nothing hangs in the air.
-		var/image/I = image(icon='icons/obj/vehicles/vehicle_maintenance.dmi', icon_state=state)
+	if (band != "good")
+		// Four of each (create_airframe_damage.py), so sections side by side differ.
+		var/image/I = image(icon='icons/obj/vehicles/airframe_damage.dmi', icon_state="[band == "worn" ? "worn" : "torn"]_[1 + A.components.Find(src) % 4]", dir=dir)
 		I.blend_mode = BLEND_INSET_OVERLAY
-		I.appearance_flags = RESET_COLOR
-		if (!noroof && roof && roof.icon_state)
-			roof.overlays += I
-		else
-			overlays += I
+		. += I
+	var/obj/structure/vehicleparts/frame/car/aircraft/C = A.canopy_frame()
+	if (C == src && C.canopy_cracked && !C.canopy_gone)
+		var/image/I = image(icon='icons/obj/vehicles/vehicle_maintenance.dmi', icon_state="canopy_cracked")
+		I.blend_mode = BLEND_INSET_OVERLAY
+		// A plane's windscreen is toward the nose from the middle of the cockpit.
+		if (istype(src, /obj/structure/vehicleparts/frame/car/aircraft/cockpit))
+			var/list/shift = airframe_fit_shift(type, dir) // the pilot of a large plane sits to one side
+			I.pixel_x = (dir == EAST ? 7 : (dir == WEST ? -7 : 0)) + shift[1]
+			I.pixel_y = (dir == NORTH ? 7 : (dir == SOUTH ? -7 : 0)) + shift[2]
+		. += I
 
-/// Returns the image of this section's blades as they look now, or null to draw the usual ones.
+/// Returns the images of this section's broken blades, or null to draw the usual ones.
 /obj/structure/vehicleparts/frame/car/aircraft/proc/broken_blades_image()
 	if (blade_part_condition() > 0 || !prop_state)
 		return null
-	return image(icon='icons/obj/vehicles/vehicle_maintenance.dmi', icon_state="[prop_state]_broken", layer=11.2, dir=dir)
+	return skin_images("[prop_state]_broken", 11.2)
 
 // ---- Wings ----
 
@@ -406,18 +405,6 @@
 		C.canopy_cracked = TRUE
 		C.visible_message(SPAN_WARNING("The canopy of \the [C] cracks!"))
 	refresh_airframe_icons()
-
-/// Returns the section that draws the canopy's glass: on the light plane family the windscreen is drawn on the section ahead of the cockpit.
-/obj/structure/vehicleparts/axis/aircraft/proc/canopy_glass_frame()
-	var/obj/structure/vehicleparts/frame/car/aircraft/C = canopy_frame()
-	if (!istype(C, /obj/structure/vehicleparts/frame/car/aircraft/cockpit))
-		return C
-	var/list/v = inspect_dir_vector()
-	var/turf/T = locate(C.x + v[1], C.y + v[2], C.z)
-	for (var/obj/structure/vehicleparts/frame/car/aircraft/F in T)
-		if (F.axis == src)
-			return F
-	return C
 
 /// Mends a cracked canopy with a sheet of glass. Returns TRUE when it handled the item.
 /obj/structure/vehicleparts/frame/car/aircraft/proc/canopy_mend_by(obj/item/I, mob/living/human/H)
