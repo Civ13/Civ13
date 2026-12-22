@@ -60,19 +60,38 @@
 	charge_rate = 40
 	power_current = POWER_FOLLOW // its own inverter and charger suit either kind
 
+var/global/list/battery_banks = null // every battery in the world, null while there is none
+var/global/battery_banks_epoch = null
+
 /obj/structure/battery/New()
 	..()
+	LAZYADD(battery_banks, src)
 	spawn(10)
 		battery_loop()
 
 /// Runs the battery's once per second loop until it is retired.
 /obj/structure/battery/proc/battery_loop()
 	while (!retired)
-		settle_tick()
+		settle_batteries()
+		settle_tick() // one placed since the others settled this second
 		sleep(10)
+
+// The first battery to wake each second settles them all, so a bank of them
+// has its grid walked once and not once for each.
+/// Settles every battery for the current second, once per second.
+/proc/settle_batteries()
+	var/epoch = round(world.time / 10)
+	if (battery_banks_epoch == epoch)
+		return
+	battery_banks_epoch = epoch
+	grid_settle_begin()
+	for (var/obj/structure/battery/B in battery_banks)
+		B.settle_tick()
+	grid_settle_end()
 
 /obj/structure/battery/Destroy()
 	retired = TRUE
+	LAZYREMOVE(battery_banks, src)
 	mode = "off"
 	output_power = 0
 	if (powersource)
@@ -234,7 +253,7 @@
 		// never refunds it. A partial final interval publishes reduced capacity.
 		output_power = min(discharge_rate, stored_energy)
 		stored_energy -= output_power
-		output_until = world.time + 10
+		output_until = world.time + 20 // a second's leeway, see /obj/structure/civ_generator/proc/settle_generation()
 	else if (mode == "charge" && rechargeable && (supplied_current() == POWER_FOLLOW || !powersource.grid_current || powersource.grid_current == supplied_current()))
 		stored_energy += powersource.reserve_battery_charge(min(charge_rate, energy_capacity - stored_energy))
 	powersource.rebuild_supply()
@@ -284,13 +303,49 @@
 /// Reserves up to requested power from spare generation on this network. Returns the amount reserved.
 /obj/structure/cable/proc/reserve_battery_charge(requested, lend_storage = FALSE)
 	if (requested <= 0) return 0
+	// Many batteries and converters on one grid ask in one settling pass: it is searched once.
+	var/key = component_id && grid_settling() ? "[component_id] [grid_current] [lend_storage]" : null
+	var/list/network = key ? grid_settle_networks[key] : null
+	if (!network)
+		network = battery_charge_network(lend_storage)
+		if (key)
+			grid_settle_networks[key] = network
+	var/list/engines = network["engines"]
+	var/list/generators = network["generators"]
+	var/list/storage = network["storage"]
+	var/demand = network["demand"]
+	var/wire_loss = network["wire_loss"]
+	var/available = 0
+	for (var/obj/structure/engine/E in engines)
+		available += max(0, E.maxpower - E.battery_charge_power)
+	for (var/obj/structure/civ_generator/G in generators)
+		available += G.available_output()
+	for (var/obj/structure/battery/SB in storage)
+		available += SB.available_output()
+	// Leave room for the connected load after wire losses, not just against
+	// raw generation. A storage reservation must not make a running grid shed.
+	var/transfer = min(requested, max(0, cable_delivered(available, wire_loss) - demand))
+	if (transfer > 0 && cable_delivered(available - transfer, wire_loss) < demand)
+		return 0 // guard fractional demand at the delivery rounding boundary
+	var/remaining = transfer
+	for (var/obj/structure/engine/E in engines)
+		var/draw = min(remaining, max(0, E.maxpower - E.battery_charge_power))
+		E.battery_charge_power += draw
+		remaining -= draw
+	for (var/obj/structure/civ_generator/G in generators)
+		remaining -= G.reserve_charge(remaining)
+	for (var/obj/structure/battery/SB in storage)
+		remaining -= SB.lend_output(remaining)
+	return transfer
+
+/// Returns what can lend power on this network ("engines", "generators", "storage"), the "demand" of its loads and its "wire_loss".
+/obj/structure/cable/proc/battery_charge_network(lend_storage = FALSE)
 	var/epoch = round(world.time / 10)
 	var/kind = grid_current
 	var/list/engines = list()
 	var/list/generators = list()
 	var/list/storage = list()
 	var/list/loads = list()
-	var/available = 0
 	var/demand = 0
 	var/wire_loss = 0
 	for (var/obj/structure/cable/CB in battery_network())
@@ -318,36 +373,19 @@
 				if (E.battery_charge_epoch != epoch)
 					E.battery_charge_epoch = epoch
 					E.battery_charge_power = 0
-				available += max(0, E.maxpower - E.battery_charge_power)
 			else if (istype(OB, /obj/structure/civ_generator))
 				if (!isturf(OB.loc) || CB.z != OB.z || storey_blocks(CB, OB) || get_dist(CB, OB) > 1 || !CB.wiring_reaches(OB)) continue
 				var/obj/structure/civ_generator/G = OB
 				var/G_kind = G.supplied_current()
 				if (!(G in generators) && G.powersource == CB && (!kind || G_kind == kind || G_kind == POWER_FOLLOW))
 					generators += G
-					available += G.available_output()
 			else if (lend_storage && istype(OB, /obj/structure/battery))
 				var/obj/structure/battery/SB = OB
 				var/SB_kind = SB.supplied_current()
 				if (!(SB in storage) && SB.powersource == CB && isturf(SB.loc) && get_dist(CB, SB) == 0 && (!kind || SB_kind == kind || SB_kind == POWER_FOLLOW))
 					storage += SB
-					available += SB.available_output()
 			else if (!istype(OB, /obj/structure/cable) && !istype(OB, /obj/structure/battery) && OB.powersource == CB && OB.powerneeded > 0 && OB.cable_reach(CB) && !(OB in loads))
 				loads += OB
 				// Conservative reservation includes idle consumers.
 				demand += max(0, OB.powerneeded)
-	// Leave room for the connected load after wire losses, not just against
-	// raw generation. A storage reservation must not make a running grid shed.
-	var/transfer = min(requested, max(0, cable_delivered(available, wire_loss) - demand))
-	if (transfer > 0 && cable_delivered(available - transfer, wire_loss) < demand)
-		return 0 // guard fractional demand at the delivery rounding boundary
-	var/remaining = transfer
-	for (var/obj/structure/engine/E in engines)
-		var/draw = min(remaining, max(0, E.maxpower - E.battery_charge_power))
-		E.battery_charge_power += draw
-		remaining -= draw
-	for (var/obj/structure/civ_generator/G in generators)
-		remaining -= G.reserve_charge(remaining)
-	for (var/obj/structure/battery/SB in storage)
-		remaining -= SB.lend_output(remaining)
-	return transfer
+	return list("engines" = engines, "generators" = generators, "storage" = storage, "demand" = demand, "wire_loss" = wire_loss)

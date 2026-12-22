@@ -465,7 +465,10 @@ class GuardTests(unittest.TestCase):
                      list=lambda *args: tuple(args) if args else {}, pick=lambda values: values[0],
                      sound=lambda *args, **kwargs: 'whistle', to_chat=lambda *args: events.append('message'),
                      deferred=lambda delay: False)
-        reset = project(read('code/game/objects/map_metadata/football.dm'), '/obj/map_metadata/football/proc/reset_ball', 'src', f.env, True)
+        source = read('code/game/objects/map_metadata/football.dm')
+        points = project(source, '/obj/map_metadata/football/proc/goal_return_points', 'src', f.env, True)
+        f.env['goal_return_points'] = lambda: points(metadata)
+        reset = project(source, '/obj/map_metadata/football/proc/reset_ball', 'src', f.env, True)
         metadata = NS(stopped=False, stopped_until=0)
         f.begin(f.store, 'save')
         events.clear()  # distinguish match effects from the save announcement
@@ -965,7 +968,7 @@ class SourcePathTests(unittest.TestCase):
         self.assertIn('new/obj/item/cursedtreasure(locationtomove)', objective)
         self.assertNotIn('targetobjective.loc =', objective)
         goals = extract(read('code/modules/1713/weapons/football.dm'), '/obj/effect/step_trigger/goal/Trigger')
-        self.assertLess(goals.index('if (!MF.reset_ball()) return FALSE'), goals.index('MF.teams[team][2] += 1'))
+        self.assertLess(goals.index('if (!MF.stop_for_goal()) return FALSE'), goals.index('MF.teams[team][2] += 1'))
         table = extract(read('code/game/objects/structures/table.dm'), '/obj/structure/table/proc/tablepush')
         self.assertLess(table.index('if (!G.affecting.persistence_set_loc(loc)) return FALSE'), table.index('G.affecting.Weaken(2)'))
         drone = read('code/game/objects/items/devices/drone.dm')

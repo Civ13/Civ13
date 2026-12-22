@@ -140,7 +140,7 @@
 		var/area/A = get_area(src.loc)
 		if (istype(A, /area/caribbean/football/blue/goalkeeper) || istype(A, /area/caribbean/football/red/goalkeeper))
 			for(var/obj/item/football/FB in range(1,src))
-				if (!storey_out_of_reach(src, FB) && (!FB.owner || FB.owner == src || src.football == FB) && isturf(FB.loc))
+				if (!storey_out_of_reach(src, FB) && (!FB.owner || FB.owner == src || src.football == FB) && isturf(FB.loc) && !FB.in_net)
 					if (!src.put_in_active_hand(FB) || FB.loc != src)
 						return // lying down or a full hand: no catch (#6292)
 					FB.pickup(src)
@@ -152,7 +152,7 @@
 //handle hit by ball
 /// Handles a football FB hitting this human, which a goalkeeper in their area can catch.
 /mob/living/human/proc/football_hitby(obj/item/football/FB)
-	if (istype(FB, /obj/item/football))
+	if (istype(FB, /obj/item/football) && !FB.in_net)
 		if (!src.football)
 			if (gloves && istype(gloves, /obj/item/clothing/gloves/goalkeeper))
 				var/area/A = get_area(src.loc)
@@ -178,7 +178,7 @@
 /mob/living/human/proc/football_bump(atom/movable/AM)
 	if (istype(AM, /obj/item/football))
 		var/obj/item/football/FB = AM
-		if (!FB.owner && !src.football)
+		if (!FB.owner && !src.football && !FB.in_net)
 			SET_WEAK_ON(FB, owner, src)
 			SET_WEAK_ON(FB, last_owner, src)
 			SET_WEAK(football, FB)

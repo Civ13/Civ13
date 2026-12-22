@@ -199,7 +199,10 @@ var/global/list/civ_generators = list()
 		return
 	output_power = max(0, rated_output())
 	// A delayed scheduler expires output rather than backfilling missed energy.
-	output_until = world.time + 10
+	// The second's leeway keeps last second's output up until this source settles
+	// again: without it the first source to settle found all the others expired,
+	// and the grid shed its loads.
+	output_until = world.time + 20
 	powersource.rebuild_supply()
 
 /// Returns the output still available this second, or 0 when it cannot supply.

@@ -45,6 +45,28 @@
 	layer = 2.1
 	var/shored = FALSE
 
+/obj/structure/hull_breach/New()
+	..()
+	show_over_bulkhead()
+
+/obj/structure/hull_breach/after_load()
+	..()
+	show_over_bulkhead()
+
+// Her edge tiles hold bulkheads, and a hole hidden under one could not be found.
+/// Draws a breach on her main deck over the bulkhead on its tile, if there is one.
+/obj/structure/hull_breach/proc/show_over_bulkhead()
+	if (storey_fitting)
+		return
+	for (var/obj/structure/hull_bulkhead/W in loc) // any storey: the storey is checked below
+		if (!W.storey_fitting)
+			layer = W.layer + 0.01
+
+/obj/structure/hull_breach/storey_fitting_show()
+	..()
+	if (storey_fitting)
+		layer += 0.01 // over a bulkhead of its storey, too
+
 /obj/structure/hull_breach/ex_act(severity)
 	return
 
