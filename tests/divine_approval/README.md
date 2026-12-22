@@ -484,3 +484,15 @@ joining an ally's holy war, and the weekly vote of the gods with its rules.
 python3 -B -m unittest tests/divine_approval/test_divine_alliances.py -v
 python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_alliances_probe.dm 300
 ```
+
+## Rising to godhood
+
+`test_divine_rising.py` checks `code/modules/divine/divine_rising.dm`: a Champion
+who has served long enough is called by its god, answers with a name and a
+domain, and becomes a minor god only when staff approve, with one domain, a
+small reserve and no staff rights. `divine_rising_probe.dm` runs it natively:
+
+```sh
+python3 -B -m unittest tests/divine_approval/test_divine_rising.py -v
+python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_rising_probe.dm 300
+```

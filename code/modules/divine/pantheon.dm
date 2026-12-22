@@ -151,7 +151,7 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 	var/list/domains = list()
 	if (islist(row["domains"]))
 		for (var/d in row["domains"])
-			if ((d in pantheon_domains()) && !(d in domains) && domains.len < PANTHEON_MAX_DOMAINS)
+			if ((d in pantheon_domains()) && !(d in domains) && domains.len < (istext(row["patron"]) ? 1 : PANTHEON_MAX_DOMAINS))
 				domains += d
 	.["domains"] = domains
 	.["ethos"] = (row["ethos"] in pantheon_ethos_list()) ? row["ethos"] : "balanced"
@@ -182,6 +182,11 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 	var/list/trials = divine_trials_clean(row["trials"]) // divine_trials.dm
 	if (trials)
 		.["trials"] = trials
+	if (istext(row["patron"])) // divine_rising.dm: a minor god
+		.["patron"] = row["patron"]
+	var/list/rising = divine_rising_clean(row["rising"])
+	if (rising)
+		.["rising"] = rising
 	var/list/pledges = divine_pledges_clean(row["pledges"]) // divine_alliances.dm
 	if (pledges)
 		.["pledges"] = pledges
@@ -374,6 +379,10 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 	var/days = god_balance_num("domain_change_days", 30)
 	return clamp(ceil((row["domains_at"] - world.realtime) / PANTHEON_DAY + days), 0, days) // a saved time is rounded to about 17 minutes, so it can lie ahead
 
+// How many domains god may have: a minor god (divine_rising.dm) has one.
+/proc/pantheon_domain_limit(god)
+	return divine_minor_patron(god) ? 1 : PANTHEON_MAX_DOMAINS
+
 // ---- Editing a god ---------------------------------------------------------------
 
 /proc/pantheon_set(god, field, value, actor)
@@ -387,7 +396,7 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 			var/list/clean = list()
 			if (islist(value))
 				for (var/d in value)
-					if ((d in pantheon_domains()) && !(d in clean) && clean.len < PANTHEON_MAX_DOMAINS)
+					if ((d in pantheon_domains()) && !(d in clean) && clean.len < pantheon_domain_limit(key))
 						clean += d
 			if (pantheon_domains_wait(key))
 				return FALSE
@@ -438,6 +447,7 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 			to_chat(C, SPAN_WARNING("[row["name"]] has fallen. You no longer speak as it."))
 	divine_patron_claims -= key
 	divine_log_add(key, actor, "fell", null, 0, "retired from the pantheon")
+	divine_god_role_refresh_clients() // a minor god's player loses the god verbs
 	return TRUE
 
 /proc/pantheon_restore(god, actor)
@@ -451,6 +461,7 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 	row["last_played"] = world.realtime
 	pantheon_save()
 	divine_log_add(key, actor, "restored", null, 0, "returned to the pantheon")
+	divine_god_role_refresh_clients()
 	return TRUE
 
 // Passes a god to another staff member. They take its name and title; the
@@ -487,6 +498,7 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 	row["last_played"] = world.realtime
 	pantheon_save()
 	divine_log_add(key, actor, "handed over", to_ckey, 0, "now played by [to_ckey]")
+	divine_god_role_refresh_clients()
 	return TRUE
 
 // ---- Relations ---------------------------------------------------------------------
@@ -667,6 +679,8 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 		if (islist(row["domains"]) && length(row["domains"]))
 			bits += "of [english_list(row["domains"])]"
 		bits += row["ethos"]
+		if (istext(row["patron"]))
+			bits += "a minor god under [divine_label_for(row["patron"])]"
 		if (pantheon_god_asleep(key))
 			bits += "silent of late"
 		. += "<b>[divine_label_for(key)]</b>: [jointext(bits, ", ")][divine_saints_line(key)]" // divine_saints.dm

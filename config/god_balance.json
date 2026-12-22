@@ -14,6 +14,7 @@
     "relics": true,
     "alliances": true,
     "council": true,
+    "rising": true,
     "saints": true
   },
   "sleep_days": 30,
@@ -103,6 +104,11 @@
   "council_vote_days": 2,
   "council_rule_days": 7,
   "council_quorum": 2,
+  "rise_trials": 10,
+  "rise_days": 30,
+  "rise_cost": 500,
+  "minor_reserve": 400,
+  "minor_gods_max": 2,
   "act_daily": 3,
   "act_costs": {
     "sea": 60,
