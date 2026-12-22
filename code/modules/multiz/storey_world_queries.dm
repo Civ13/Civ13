@@ -5,6 +5,8 @@
 // storeys_in_use(), storey_locate(_at)(), storey_contents(_at)() and
 // same_storey() are the core's (core/datums/places.dm).
 
+var/global/storey_things_laid = FALSE // something was put on a storey with no floor of its own, such as a gun on the sea bottom
+
 /// TRUE when mover passes on thing's storey of the tile: a trap, mine, wire or puddle on the ground never touches someone walking on a loft above it, and one on a loft never touches someone below.
 /// Only mobs are sorted by storey: a dropped item crosses before it settles on its loft (loft_storeys.dm), so items cross as before.
 /proc/storey_crossed_here(atom/movable/thing, atom/movable/mover)

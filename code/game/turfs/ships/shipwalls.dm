@@ -21,6 +21,10 @@
 				layer = 4.5
 				update_icon()
 
+/obj/structure/barricade/ship/Destroy()
+	voyage_hull_hole(loc) // voyage_hull.dm
+	return ..()
+
 /obj/structure/barricade/ship/dismantle()
 	new/obj/effect/decal/cleanable/debris(loc)
 	if(prob(50))

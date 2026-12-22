@@ -350,7 +350,7 @@ bullet_act
 							W.shatter()
 				else
 					if (!map || !map.check_caribbean_block(src, behind))
-						forceMove(behind)
+						knockback_to(behind)
 						spawn (1)
 							visible_message("<span class = 'danger'>[src] flies back from the force of the blast!</span>")
 

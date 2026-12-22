@@ -6,7 +6,7 @@ Football pits two teams against each other on a pitch. Identify your team and po
 
 ## Your first match
 
-Watch the kickoff and score announcements. Spread out to give teammates passing options, and agree on who will defend while others attack. The team with more goals at the end wins; equal scores produce a draw. After a goal, play pauses and the players and ball return to their starting positions.
+Watch the kickoff and score announcements. Spread out to give teammates passing options, and agree on who will defend while others attack. The team with more goals at the end wins; equal scores produce a draw. After a goal, play stops and the ball lies in the net for a moment, where nobody can play it. Then the players and ball return to their starting positions.
 
 ## Controls
 
