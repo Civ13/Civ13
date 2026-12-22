@@ -85,6 +85,7 @@
 	. += new /obj/item/weapon/storage/backpack/civbag
 	var/supply = pick(/obj/item/stack/medical/bruise_pack/bint, /obj/item/stack/medical/bruise_pack/gauze)
 	. += new supply(null, 2, FALSE)
+	if (extraction_raid_conditions()["night"]) . += new /obj/item/flashlight
 	if (prob(50)) . += new /obj/item/weapon/reagent_containers/food/drinks/can/water
 	if (prob(20 + max(0, standing) / 2)) . += new /obj/item/clothing/head/helmet/modern/ssh_68
 
@@ -123,7 +124,7 @@
 	H.forceMove(destination)
 	H.status_flags &= ~GODMODE
 	S.transitioning = FALSE
-	to_chat(H, "You are a Scav on this raid. Leave alive to keep what you carry. Killing other Scavs lowers your Scav standing. Use Ways Out to list the extraction points.")
+	to_chat(H, "You are a Scav on this raid. Leave alive to keep what you carry. Killing other Scavs lowers your Scav standing. Use Ways Out to list the extraction points. [conditions_text()]")
 	return TRUE
 
 /// Returns text describing profile P's Scav standing and what it changes.

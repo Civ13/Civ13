@@ -425,6 +425,16 @@ checked for both: no backpack through the manhole, a free seat with the hired dr
 the second commit fails they stay in the raid. The rescue counts for the medic's task, and
 for Scav standing when the rescuer came as a Scav.
 
+## Night and rain raids
+
+`raid_conditions.dm` decides once per map load whether the round is at night
+(`EXTRACTION_NIGHT_CHANCE`, 25%) and whether it rains (`EXTRACTION_RAIN_CHANCE`, 25%).
+Raid areas have fixed light by day. On a night round they use the game's normal lighting
+with the time of day set to night, so it is dark indoors and dim in the streets. Rain
+shows in the outdoor areas only (`/area/extraction_district/outside` and
+`/area/extraction_mall/outside`, written by the map generators). `notice_range()` shortens
+how far enemies see in the dark and the rain, unless their target carries a light.
+
 ## First-access loot
 
 The industrial district closes thirty minutes after its round starts and warns
