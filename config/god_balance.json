@@ -12,6 +12,8 @@
     "omens": true,
     "prophecies": true,
     "relics": true,
+    "alliances": true,
+    "council": true,
     "saints": true
   },
   "sleep_days": 30,
@@ -95,6 +97,12 @@
   "relic_daily": 1,
   "relics_max": 3,
   "relic_war_sites": 1,
+  "pledge_max": 300,
+  "pledge_days": 7,
+  "council_days": 7,
+  "council_vote_days": 2,
+  "council_rule_days": 7,
+  "council_quorum": 2,
   "act_daily": 3,
   "act_costs": {
     "sea": 60,

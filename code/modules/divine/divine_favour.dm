@@ -125,6 +125,7 @@ var/global/divine_reserve_next_flush = 0
 		return 0
 	if (!islist(divine_reserve_pending))
 		divine_reserve_pending = list()
+	amount *= divine_council_feed_m() // divine_council.dm
 	divine_reserve_pending[god] = (divine_reserve_pending[god] || 0) + amount
 	if (world.time >= divine_reserve_next_flush)
 		divine_reserve_flush()

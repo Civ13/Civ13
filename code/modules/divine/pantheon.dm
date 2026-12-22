@@ -132,6 +132,9 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 	var/list/wars = divine_wars_clean(raw["wars"]) // divine_holy_war.dm
 	if (wars)
 		pantheon_data["wars"] = wars
+	var/list/council = divine_council_clean(raw["council"]) // divine_council.dm
+	if (council)
+		pantheon_data["council"] = council
 	return pantheon_data
 
 /proc/pantheon_save()
@@ -179,6 +182,12 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 	var/list/trials = divine_trials_clean(row["trials"]) // divine_trials.dm
 	if (trials)
 		.["trials"] = trials
+	var/list/pledges = divine_pledges_clean(row["pledges"]) // divine_alliances.dm
+	if (pledges)
+		.["pledges"] = pledges
+	var/list/joint_asks = divine_joint_clean(row["joint_asks"])
+	if (joint_asks)
+		.["joint_asks"] = joint_asks
 	var/list/relics = divine_relics_clean(row["relics"]) // divine_relics.dm
 	if (relics)
 		.["relics"] = relics
