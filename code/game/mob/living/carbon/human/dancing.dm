@@ -96,6 +96,9 @@
 	var/list/pieces = list()
 	var/dance = null
 	var/facing = SOUTH
+	/// The dancer's own front, from which the steps count every turn, and the dir it was taken from.
+	var/home = SOUTH
+	var/home_dir = 0
 	/// The dancer's own layer; of a couple, whoever stands nearer the viewer is drawn a little above it.
 	var/base_layer = MOB_LAYER
 	/// The last pose sent to the players.
@@ -887,6 +890,7 @@ var/global/list/dance_moves_kept = null
 	strut_out = 0
 	rounds = 0
 	manner = null
+	home_dir = 0
 	find_holds()
 	mark_spot()
 	// Every move ends at a time counted from the start, so a beat that is not a whole number of ticks never drifts.
@@ -898,6 +902,12 @@ var/global/list/dance_moves_kept = null
 				at = other.round_start
 				break
 	while (run == me)
+		if (crew)
+			home = crew.home
+		else if (owner && home_dir != owner.dir)
+			// Someone who turns goes on dancing the new way.
+			home_dir = owner.dir
+			home = dance_facing(home_dir)
 		var/list/steps = crew ? crew.steps_for(src) : dance_steps(dance, src)
 		round_start = at
 		round_beats = 0
