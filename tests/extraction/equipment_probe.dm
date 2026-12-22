@@ -142,6 +142,51 @@ var/equipment_completed = FALSE
 	equipment_assert(!C.encode(bar) && C.refusal == "[bar.name] cannot be stored", "an item that cannot go home is named")
 	qdel(bar)
 
+// Every find and every trader's stock can be built, saved, brought back and sold.
+/proc/equipment_goods_probe(datum/extraction_equipment_codec/C)
+	var/turf/T = locate(4,1,1)
+	var/list/tables = extraction_loot_tables()
+	var/unpriced = ""
+	for (var/kind in tables)
+		var/datum/extraction_loot_pool/P = new(kind)
+		equipment_assert(P.valid(), "[kind] loot table is valid")
+		for (var/list/outcome in P.outcomes)
+			var/path = text2path(outcome["type"])
+			var/obj/item/I = new path(null)
+			var/list/record = C.encode(I)
+			equipment_assert(record && C.validate(record), "[path] from [kind] can be taken home: [C.refusal] [C.last_error]")
+			var/obj/item/restored = C.decode(record, T)
+			equipment_assert(restored && restored.type == path && restored.icon_state && (restored.icon_state in icon_states(restored.icon)), "[path] comes back with its picture")
+			if (!extraction_currency_notes()[path] && !ispath(path, /obj/item/stack/material) && !ispath(path, /obj/item/stack/cable_coil) && !ispath(path, /obj/item/weapon/key) && !ispath(path, /obj/item/weapon/reagent_containers/glass) && !equipment_goods_price(record))
+				unpriced += "[path]: [equipment_goods_unpriced(record)]; "
+			qdel(I)
+			qdel(restored)
+	equipment_assert(!unpriced, "every find has a price: [unpriced]")
+	equipment_assert(!new /datum/extraction_loot_pool("nothing"):valid(), "an unknown container kind has no loot")
+	var/obj/item/weapon/reagent_containers/food/drinks/can/water/can = new(null)
+	equipment_assert(equipment_goods_price(C.encode(can)) == 2, "a sealed can has its price")
+	can.reagents.remove_any(10)
+	can.open(null)
+	equipment_assert(!equipment_goods_price(C.encode(can)), "an opened can is worth nothing")
+	qdel(can)
+	var/obj/item/stack/medical/bruise_pack/gauze/gauze = new(null)
+	gauze.amount = 3
+	equipment_assert(equipment_goods_price(C.encode(gauze)) == 6, "gauze is priced by the length")
+	qdel(gauze)
+
+/// Returns the full-condition value of a saved item, as the fence would count it before their cut.
+/proc/equipment_goods_price(list/record)
+	. = 0
+	if (length(equipment_goods_unpriced(record))) return 0
+	for (var/list/node in record["nodes"])
+		. += extraction_trader_policy.value(node, "legacy")
+
+/// Returns the types in a saved item that no trader has a price for, rounds aside.
+/proc/equipment_goods_unpriced(list/record)
+	. = ""
+	for (var/list/node in record["nodes"])
+		if (!extraction_goods_built_in(node) && !extraction_trader_policy.value(node, "legacy")) . += "[node["type"]] "
+
 /proc/equipment_workshop_material_probe(datum/extraction_equipment_codec/C)
 	equipment_workshop_wheel_install_probe()
 	var/obj/item/extraction_generator_kit/kit = new(null)
@@ -340,6 +385,7 @@ var/equipment_completed = FALSE
 		vehicle_key_identity_probe(C)
 		equipment_medical_stack_probe(C)
 		equipment_consumables_probe(C)
+		equipment_goods_probe(C)
 		equipment_workshop_material_probe(C)
 		equipment_workshop_reservation_probe(C)
 		var/obj/item/weapon/gun/projectile/pistol/m9beretta/G = new(locate(1,1,1))

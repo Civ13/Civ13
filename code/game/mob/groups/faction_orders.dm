@@ -94,6 +94,8 @@
 			return "submarine"
 		if ("SHIP")
 			return "slipway"
+		if ("AIR")
+			return "airship"
 		if ("CAR")
 			var/datum/vehicle_draught/D = vehicle_draught_from_code(code)
 			. = D ? (D.plane() ? "hangar" : "car") : null

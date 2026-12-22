@@ -355,6 +355,9 @@
 	if (istype(press) && press.sheet_project == code)
 		var/datum/piece_plan/P = press.sheet_project_plan()
 		return P ? list(press.project_done, P.total_pieces()) : null
+	var/obj/structure/car_workshop/airship_yard/yard = workshop
+	if (istype(yard) && yard.laying_code == code)
+		return list(0, 1) // laid in one go
 	var/obj/structure/slipway/slip = workshop
 	if (istype(slip) && slip.draught_code == code)
 		var/datum/piece_plan/P = slip.get_design()
@@ -413,7 +416,7 @@
 				return faction
 	return null
 
-/// Hook (workshops): H finished the sheet code at workshop. Counts it for the plan laid down there, else for H's faction's plan of it.
+/// Hook (workshops): H finished the sheet code at workshop. Counts it for the plan laid down there, else for H's faction's plan of it. Returns the faction whose plan it was, or null.
 /proc/faction_plan_finished_at(obj/structure/workshop, code, mob/living/human/H)
 	if (!map || !length(code))
 		return
@@ -426,13 +429,13 @@
 			var/list/at = row["at"]
 			if (row["code"] == code && islist(at) && at.len == 3 && at[1] == workshop.x && at[2] == workshop.y && at[3] == workshop.z)
 				map.faction_plan_vehicle_built(faction, row["id"])
-				return
+				return faction
 	if (!istype(H))
 		return
 	for (var/list/row in map.faction_open_plans(H.civilization))
 		if (row["code"] == code && row["kind"] != "building" && !islist(row["at"]))
 			map.faction_plan_vehicle_built(H.civilization, row["id"])
-			return
+			return H.civilization
 
 /// Hook (workshops): H laid the sheet code down at workshop.
 /proc/faction_plan_laid_by(obj/structure/workshop, code, mob/living/human/H)

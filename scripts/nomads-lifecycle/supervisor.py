@@ -653,6 +653,8 @@ class Supervisor:
         # no command checks out or edits the operator's repository.
         self.command([c['git'], 'clone', '--shared', '--no-checkout', c['repository'], str(game)], log=folder / 'clone.log', timeout=300)
         self.command([c['git'], 'checkout', '--detach', revision], game, folder / 'checkout.log', timeout=300)
+        if (game / '.gitmodules').is_file():
+            self.command([c['git'], 'submodule', 'update', '--init', '--recursive'], game, folder / 'submodules.log', timeout=300)
         self.command([c['python'], 'scripts/build-crafting-atlas.py', '--catalog-only', '--game-catalog', 'UI/crafting-atlas.json'], game, folder / 'atlas.log')
         dme = (game / 'civ13.dme').read_text(encoding='utf-8')
         dme = select_nomads_map(dme, expected_map)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the marble checkerboard floor in two close greys with broad squares.
+"""Draw the marble checkerboard in two close greys, and the pink marble floor in one shade.
 
     python3 scripts/draw_soft_checkerboard.py --repo-root . [--check] [--preview out.png]
 
@@ -11,6 +11,9 @@ CONTRAST is how far apart the greys are, as Michelson contrast of their relative
 luminance: (light - dark) / (light + dark). Both checkerboard states
 in icons/turf/floors.dmi and their wiki pictures are rewritten; the reverse
 state is the same floor moved along by one square.
+
+The pink floor has no squares at all: both of its states are one plain pink, so
+it stays comfortable in a room of any size.
 """
 import argparse
 from pathlib import Path
@@ -24,7 +27,15 @@ MEAN_LUMINANCE = 0.40
 SQUARE = TILE // 2
 WARMTH = (2, 0, -4)  # a little warmer than neutral grey, like the stock marble
 STATES = {"marble_checkerboard": 0, "marble_checkerboard_reverse": 1}
+PINK = (206, 182, 189)
+PINK_STATES = ("pink_marble_checkerboard", "pink_marble_checkerboard_reverse")
 WIKI = Path("wiki/src/images")
+# The reverse pink state is only for older maps, so the wiki does not show it.
+WIKI_NAMES = {
+    "marble_checkerboard": "floor_marble_checkerboard.png",
+    "marble_checkerboard_reverse": "floor_marble_checkerboard_reverse.png",
+    "pink_marble_checkerboard": "floor_plain_pink_marble.png",
+}
 # Faint veins, one short run in each square, drawn one step off its grey.
 VEINS = ((3, 11), (4, 10), (5, 10), (6, 9), (7, 8), (8, 8), (9, 7), (10, 6))
 
@@ -50,7 +61,9 @@ def checkerboard(parity):
 
 
 def drawn():
-    return {state: checkerboard(parity) for state, parity in STATES.items()}
+    art = {state: checkerboard(parity) for state, parity in STATES.items()}
+    art.update({state: Image.new("RGBA", (TILE, TILE), PINK + (255,)) for state in PINK_STATES})
+    return art
 
 
 def preview(path, across=5, down=3, scale=2):
@@ -73,14 +86,16 @@ def main():
         return
     sheet = Sheet(args.repo_root / FLOORS)
     for state, tile in drawn().items():
-        picture = args.repo_root / WIKI / f"floor_{state}.png"
+        picture = args.repo_root / WIKI / WIKI_NAMES[state] if state in WIKI_NAMES else None
         if args.check:
             assert sheet.get(state).tobytes() == tile.tobytes(), f"{state} is stale"
-            with Image.open(picture) as image:
-                assert image.convert("RGBA").tobytes() == tile.tobytes(), f"{picture} is stale"
+            if picture:
+                with Image.open(picture) as image:
+                    assert image.convert("RGBA").tobytes() == tile.tobytes(), f"{picture} is stale"
         else:
             sheet.put(state, tile)
-            tile.convert("RGB").save(picture)
+            if picture:
+                tile.convert("RGB").save(picture)
     if not args.check:
         (args.repo_root / FLOORS).write_bytes(sheet.encode())
     print("soft checkerboard " + ("matches" if args.check else "drawn"))

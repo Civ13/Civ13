@@ -258,6 +258,12 @@
 	for (var/list/row in map.faction_open_plans(H.civilization))
 		if (row["kind"] != "vehicle" || "C13WORKS/[faction_works_for(row["code"])]" != code)
 			continue
+		if (design_code_kind(row["code"]) == "AIR")
+			var/datum/air_draught/D = air_draught_from_code(row["code"])
+			if (D)
+				. = max(., D.width, D.length)
+				qdel(D)
+			continue
 		var/datum/piece_plan/sheet/P = sheet_project_plan_for(row["code"])
 		if (P)
 			. = max(., P.size)
@@ -291,7 +297,7 @@
 			if (by_sea)
 				if (!G.clear(T.x, T.y, T.x, T.y) || !away_deep_bay(T, size))
 					continue
-			else if (!G.clear(T.x - 1, T.y - 1, T.x + size + 1, T.y + size + 1) || !away_way_out(G, T, size))
+			else if (!G.clear(T.x - 1, T.y - 1, T.x + size + 1, T.y + size + 1) || (!istype(P, /obj/structure/car_workshop/airship_yard) && !away_way_out(G, T, size))) // an airship rises off her bay
 				continue
 			var/turf/near = away_nearest(middles, T)
 			var/score = get_dist(near, T)

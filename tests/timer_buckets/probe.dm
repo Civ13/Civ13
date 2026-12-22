@@ -35,6 +35,7 @@ var/timer_probe_runtime = FALSE
 	OpenPort("none")
 	try
 		timer_probe_drift()
+		timer_probe_unique()
 	catch(var/exception/e)
 		timer_probe_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = timer_probe_failures, "runtime_error" = timer_probe_runtime, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -83,3 +84,20 @@ var/timer_probe_runtime = FALSE
 	timer_probe_check(A.bucket_pos == -1 && (A in SStimer.second_queue), "a distant event waits in the long-run queue")
 	A.bucketEject()
 	timer_probe_check(!(A in SStimer.second_queue) && SStimer.bucket_count == 0, "ejecting it leaves the queue")
+
+/datum/timer_probe_thing
+	var/name = "open water"
+
+/proc/timer_probe_tidy(datum/timer_probe_thing/W)
+	return
+
+// Things that share a name keep a unique timer each.
+/proc/timer_probe_unique()
+	var/datum/timer_probe_thing/first = new
+	var/datum/timer_probe_thing/second = new
+	var/before = SStimer.hashes.len
+	addtimer(CALLBACK(GLOBAL_PROC, /proc/timer_probe_tidy, first), 1000, TIMER_UNIQUE | TIMER_OVERRIDE)
+	addtimer(CALLBACK(GLOBAL_PROC, /proc/timer_probe_tidy, second), 1000, TIMER_UNIQUE | TIMER_OVERRIDE)
+	timer_probe_check(SStimer.hashes.len == before + 2, "two things with one name have a timer each ([SStimer.hashes.len - before])")
+	addtimer(CALLBACK(GLOBAL_PROC, /proc/timer_probe_tidy, second), 1000, TIMER_UNIQUE | TIMER_OVERRIDE)
+	timer_probe_check(SStimer.hashes.len == before + 2, "asking again for the same thing replaces its timer ([SStimer.hashes.len - before])")

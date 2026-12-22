@@ -400,7 +400,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	is_outlaw = TRUE
 
 /datum/job/civilian/extraction_survival/equip(mob/living/human/H)
-	H.add_note("Role", "Use your private house terminal to deploy. Scavengers are neutral until provoked. Contractors are hostile. Click an extraction point and stay nearby for ten seconds to return with your equipment. Gear taken into a failed raid is lost.")
+	H.add_note("Role", "Use your private house terminal to deploy. Scavengers are neutral until provoked. Contractors are hostile. Click an extraction point and stay nearby for ten seconds to return with your equipment. Gear taken into a failed raid is lost, except what you put away with the Secure Pouch verb.")
 	H.setStat("strength", STAT_NORMAL)
 	H.setStat("rifle", STAT_NORMAL)
 	return TRUE
@@ -502,6 +502,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	H.extraction_session = S
 	H.should_save = FALSE
 	H.status_flags |= GODMODE
+	H.verbs |= /mob/living/human/proc/extraction_secure_pouch
 	H.forceMove(get_turf(house))
 	// The starter kit is granted once, durably, before its physical copy appears.
 	if (S.profile["revision"] == 0)
@@ -591,7 +592,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	H.forceMove(destination)
 	H.status_flags &= ~GODMODE
 	S.transitioning = FALSE
-	to_chat(H, "Raid [raid["sequence"]] started. Extract to keep your carried loot. Death or an interrupted server raid forfeits this loadout.")
+	to_chat(H, "Raid [raid["sequence"]] started. Extract to keep your carried loot. Death or an interrupted server raid forfeits this loadout, except what is in your secure pouch.")
 	return TRUE
 
 /// Extracts H through exit E after a wait next to it. Returns FALSE when it fails.
@@ -726,7 +727,9 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 			qdel(I)
 		S.house.session = null
 	retire_garage(S)
-	if (S.body) S.body.extraction_session = null
+	if (S.body)
+		S.body.extraction_session = null
+		S.body.verbs -= /mob/living/human/proc/extraction_secure_pouch
 	S.house = null
 	S.body = null
 	S.close()
