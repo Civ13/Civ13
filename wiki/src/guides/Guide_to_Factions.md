@@ -236,9 +236,9 @@ They won't close the last way between their bed and your stockpiles, so draw a d
 
 #### Building vehicles while away
 
-Members who work while away can build a vehicle at an automobile workshop. They take a land vehicle posted on the [work board](#the-work-board) first. If none can be built, and there are far more loose goods than they can carry on foot, they design a truck of their own.
+Members who work while away can build a vehicle at a workshop your faction built, one a posted plan names, or one in sight of your stockpiles. They take vehicles posted on the [work board](#the-work-board) first: land vehicles at an automobile workshop, planes at an aircraft hangar and submarines at a submarine pen. The board says what a plan is waiting for. If none can be built, and there are far more loose goods than they can carry on foot, they design a truck of their own. They don't fly planes or sail submarines.
 
-- **The workshop:** it needs power, a free bay and a coil of cable laid beside it. If your faction needs a truck, has fuel for it and has no workshop, a member proposes one on the work board. Nobody builds it until the leader or an officer approves it.
+- **The workshop:** it needs power, a free bay and a coil of cable laid beside it. If a posted vehicle has no workshop that can build it, a member proposes one on the work board. They also propose one when your faction needs a truck and has fuel for it. Nobody builds it until the leader or an officer approves it.
 - **Materials:** your stockpiles must hold everything the vehicle takes before they start. They make the wheels from steel, and the design sheet from planks if there is no blank one.
 - **Knowledge:** the member needs the same research and skill as a player building that vehicle.
 - **Their own truck:** it is the cheapest one that can pull a full load and burns a fuel you have in store.

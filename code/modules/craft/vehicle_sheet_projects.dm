@@ -333,16 +333,20 @@
 // other piece.
 /// Returns the engines piece index of the sheet being built makes.
 /obj/structure/car_workshop/proc/sheet_piece_engines(index)
-	. = list()
 	var/datum/piece_plan/sheet/P = sheet_project_plan()
-	if (!P || index < 1 || index > P.order.len)
+	return P ? P.piece_engines(index) : list()
+
+/// Returns the engines piece index makes, each list(path, cc).
+/datum/piece_plan/sheet/proc/piece_engines(index)
+	. = list()
+	if (index < 1 || index > order.len)
 		return
-	var/list/entry = P.order[index]
+	var/list/entry = order[index]
 	if (entry[1] == "diesel")
 		var/obj/structure/engine/internal/E = /obj/structure/engine/internal/diesel/premade/submarine
 		. += list(list(E, initial(E.enginesize)))
 	else if ((entry[1] == "part" || entry[1] == "store") && entry[4] == "E")
-		var/datum/vehicle_draught/D = P.draught
+		var/datum/vehicle_draught/D = draught
 		if (istype(D))
 			var/path = D.part_path("E")
 			if (ispath(path, /obj/structure/engine/internal))

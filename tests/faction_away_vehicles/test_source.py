@@ -35,7 +35,7 @@ class FactionAwayVehiclesSource(unittest.TestCase):
         self.assertIn('faction_plan_claimant(', wanted)
 
     def test_nothing_is_laid_down_the_stockpiles_cannot_finish(self):
-        self.assertEqual(proc(self.away, 'away/proc/wanted_design').count('stores_cover('), 2)
+        self.assertEqual(proc(self.away, 'away/proc/wanted_design').count('stores_lack('), 2)
 
     def test_a_vehicle_is_recorded_once_its_key_is_cut(self):
         out = proc(self.projects, 'proc/roll_out_sheet_project')
