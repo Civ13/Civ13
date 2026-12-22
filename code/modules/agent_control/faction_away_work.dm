@@ -252,6 +252,10 @@
 /proc/away_goods_loose(obj/item/I)
 	if (QDELETED(I) || !isturf(I.loc) || I.anchored || I.throwing || I.invisibility || I.pulledby || storey_of(I) || craft_at(I.loc))
 		return FALSE
+	// A sealed bale is on its way to somebody.
+	var/obj/item/freight_bale/bale = I
+	if (istype(bale) && !bale.delivered)
+		return FALSE
 	for (var/obj/structure/S in I.loc)
 		if (S.density || istype(S, /obj/structure/table) || istype(S, /obj/structure/bed) || istype(S, /obj/structure/closet) || istype(S, /obj/structure/shelf))
 			return FALSE
@@ -548,6 +552,10 @@
 	// Not up yet, knocked out, or the world is being saved.
 	if (!can_drive(controller))
 		settle_at = 0
+		return
+	// Just over a border at the wheel, or turned back at it.
+	if (H.buckled && on_trip_truck())
+		leave_the_wheel(work_spot)
 		return
 	var/mob/living/simple_animal/threat = threat_animal()
 	if (threat)

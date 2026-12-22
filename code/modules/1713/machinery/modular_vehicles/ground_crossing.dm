@@ -28,6 +28,8 @@
 /obj/structure/vehicleparts/axis
 	var/tmp/ground_edge_asking = FALSE
 	var/tmp/ground_edge_refused_at = -GROUND_CROSSING_RETRY
+	/// Why the last crossing was refused, for a driver who has no player to tell.
+	var/tmp/ground_edge_refused_why = null
 	// The crossing a vehicle built on arrival came by, so its crew find it.
 	var/tmp/ground_crossing = null
 	// A frame ship's way over the sea edge (ship_frame_crossing.dm):
@@ -81,6 +83,7 @@ var/global/list/ground_crossing_vehicles = null
 	var/reason = ground_crossing_refusal(driver)
 	if (reason)
 		ground_edge_refused_at = world.time
+		ground_edge_refused_why = reason
 		ground_crossing_tell(SPAN_WARNING("The land runs on into [train_edge_place(id)], but you cannot drive on: [reason]"))
 		return FALSE
 	ground_edge_asking = TRUE
@@ -117,6 +120,7 @@ var/global/list/ground_crossing_vehicles = null
 	ground_edge_asking = FALSE
 	if (result)
 		ground_edge_refused_at = world.time
+		ground_edge_refused_why = result
 		ground_crossing_tell(SPAN_WARNING("You cannot drive on: [result]"))
 
 /// Holds the vehicle and crew in place while their departure is recorded.
@@ -166,7 +170,7 @@ var/global/list/ground_crossing_vehicles = null
 	for (var/mob/living/human/M in crew)
 		if (QDELETED(M) || !isturf(M.loc) || !M.travel_held())
 			return "the crew changed before departure."
-		if (M.client ? IsGuestKey(M.client.key) : !agent_travel_account(M))
+		if (M.client ? IsGuestKey(M.client.key) : !away_crossing_account(M, id))
 			return "only players with a BYOND account can go on."
 		if (M.stat != CONSCIOUS || M.restrained())
 			return "[M.real_name] cannot travel like this."
@@ -183,7 +187,7 @@ var/global/list/ground_crossing_vehicles = null
 		if (M.client)
 			M.record_persistence_owner()
 		else
-			M.persistence_owner_ckey = agent_travel_account(M)
+			M.persistence_owner_ckey = away_crossing_account(M, id)
 		gate.crew_tiles[M] = M.loc
 	var/list/party
 	try
@@ -236,7 +240,7 @@ var/global/list/ground_crossing_vehicles = null
 	return !QDELETED(vehicle_axis) && !QDELETED(H) && H.travel_held() && isturf(H.loc) && H.loc == crew_tiles[H]
 
 /obj/structure/region_gate/ground_crossing/departure_refused(mob/living/human/H)
-	if (H.client ? IsGuestKey(H.client.key) : !agent_travel_account(H))
+	if (H.client ? IsGuestKey(H.client.key) : !away_crossing_account(H, destination))
 		return "Only players with a BYOND account can go on."
 	if (H.stat != CONSCIOUS || H.restrained())
 		return "You cannot travel like this."

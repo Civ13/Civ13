@@ -694,30 +694,14 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 
 		world.log << "ERROR BUILDING MATRIX! (Front-Left doesn't exist)"
 		return FALSE
-	for (var/obj/structure/vehicleparts/frame/FM in components)
-		var/disx = abs(FM.y-FFL.y)
-		var/disy = abs(FM.x-FFL.x)
-		switch(FFL.dir)
-			if (SOUTH)
-				matrix["[disx+1],[disy+1]"] = list(FM, disx+1, disy+1,"[disx+1],[disy+1]")
-			if (NORTH)
-				matrix["[disx+1],[disy+1]"] = list(FM, disx+1, disy+1,"[disx+1],[disy+1]")
-			if (EAST)
-				matrix["[disx+1],[disy+1]"] = list(FM, disy+1, disx+1,"[disy+1],[disx+1]")
-			if (WEST)
-				matrix["[disx+1],[disy+1]"] = list(FM, disy+1, disx+1,"[disy+1],[disx+1]")
-	for (var/obj/effect/pseudovehicle/PV in components)
-		var/disx = abs(PV.y-FFL.y)
-		var/disy = abs(PV.x-FFL.x)
-		switch(FFL.dir)
-			if (SOUTH)
-				matrix["[disx+1],[disy+1]"] = list(PV, disx+1, disy+1,"[disx+1],[disy+1]")
-			if (NORTH)
-				matrix["[disx+1],[disy+1]"] = list(PV, disx+1, disy+1,"[disx+1],[disy+1]")
-			if (EAST)
-				matrix["[disx+1],[disy+1]"] = list(PV, disy+1, disx+1,"[disy+1],[disx+1]")
-			if (WEST)
-				matrix["[disx+1],[disy+1]"] = list(PV, disy+1, disx+1,"[disy+1],[disx+1]")
+	// Rows back and columns right from the front-left corner, whichever way it faces (do_matrix() reads them so).
+	var/sideways = FFL.dir == EAST || FFL.dir == WEST
+	for (var/obj/O in components)
+		if (!istype(O, /obj/structure/vehicleparts/frame) && !istype(O, /obj/effect/pseudovehicle))
+			continue
+		var/back = abs(sideways ? O.x - FFL.x : O.y - FFL.y) + 1
+		var/right = abs(sideways ? O.y - FFL.y : O.x - FFL.x) + 1
+		matrix["[back],[right]"] = list(O, back, right, "[back],[right]")
 
 	return TRUE
 
@@ -831,6 +815,9 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		return FALSE
 	if (isemptylist(corners) && !check_corners())
 		return FALSE
+	// One saved with its rows and columns swapped, as check_matrix() once wrote them facing east or west, is built anew.
+	if (length(matrix) && islist(matrix["2,1"]) && matrix["2,1"][4] != "2,1")
+		matrix = list()
 	if (isemptylist(matrix) && !check_matrix())
 		return FALSE
 	if (maxdist < 1 || maxdist > VEHICLE_MAX_TURNING_SQUARE)
