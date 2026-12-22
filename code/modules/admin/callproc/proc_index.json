@@ -4346,6 +4346,7 @@
 "/datum/station_plan:summary_text": ["", "Returns the plan described as readable text."],
 "/datum/station_plan:to_code": ["", "Encodes the plan as a shareable design code string."],
 "/datum/station_role_offer:ask": ["mob/M", "Asks M in a window without holding up the caller. Someone who is not connected says no."],
+"/datum/station_role_offer:still_there": ["mob/M", "Returns TRUE when M, who said yes, can still take the role: they did not leave, die or become a ghost since."],
 "/datum/station_role_offer:waiting": ["", "How many of those asked have not answered yet."],
 "/datum/station_science:credit": ["amount, why", "Adds points for why, and says so when they open a new tier."],
 "/datum/station_science:tier": ["", "Returns the research tier the station has reached."],

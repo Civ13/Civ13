@@ -333,7 +333,7 @@
 /datum/wizard_spell/forcewall
 	id = "forcewall"
 	name = "Forcewall"
-	desc = "Raises a wall of force three tiles wide in front of you for twenty seconds. Nobody passes it, you included. It holds no air."
+	desc = "Raises a wall of force three tiles wide in front of you for twenty seconds. Nobody passes it, you included. Air still gets past it."
 	icon_state = "forcewall"
 	cost = 1
 	rest = 10 SECONDS
