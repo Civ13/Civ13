@@ -105,7 +105,10 @@
 
 /obj/structure/power_protection/line_switch/daylight_switch/scheduled_on(phase)
 	// A polar winter day is dark too, and a midnight sun keeps the lamps off (sun_shadows.dm).
-	return phase == "Evening" || phase == "Early Morning" || sun_is_down(phase)
+	if (sun_is_down(phase))
+		return TRUE
+	// Dusk and dawn come only on a day whose sun sets.
+	return (phase == "Evening" || phase == "Early Morning") && sun_is_down("Night")
 
 /obj/structure/power_protection/line_switch/daylight_switch/switch_schedule_examine(mob/user)
 	to_chat(user, "It is on from dusk until morning.")
