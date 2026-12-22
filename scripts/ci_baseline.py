@@ -4338,6 +4338,13 @@ SUITES = {
                   'icons/mob/screen/squad_camera_tile.dmi'),
         'shared_paths': ('code/modules/1713/cmss13_overwatch.dm', 'tests/cm_ports/probe.dm',
                          'code/modules/agent_control/agent_view.dm', 'civ13.dme')},
+    # Side view: the inset that shows hills and houses from the side.
+    'side_view': {'files': ('tests/side_view/test_sources.py',),
+        'paths': ('tests/side_view/', 'code/modules/1713/side_view.dm', 'docs/side-view.md',
+                  'tests/sprites/create_side_view.py', 'icons/mob/screen/side_view.dmi',
+                  'icons/mob/screen/side_view_backdrop.dmi', 'icons/mob/screen/side_view_frame.dmi'),
+        'shared_paths': ('code/game/mob/login.dm', 'code/modules/1713/squad_camera.dm',
+                         'tests/sprites/create_squad_camera.py', 'interface/skin.dmf', 'civ13.dme')},
     'extreme_weather_gear': {'files': ('tests/extreme_weather_gear/test_sources.py',),
         'paths': ('tests/extreme_weather_gear/', 'code/modules/1713/extreme_weather_gear.dm',
             'icons/obj/clothing/extreme_weather.dmi', 'icons/mob/extreme_weather.dmi',
