@@ -834,10 +834,17 @@ world plays on; that build is not tried again unattended, and a refused handover
 for players again after the standby boots and defers if anyone has joined; this
 status check is not atomic with the subsequent save request. A failed build leaves the world
 running (and is not retried until the revision changes or a Build update runs).
+Background builds also wait until the newest commit is `update_quiet_minutes` old
+(group key, default 10 for a group that saves and 0 otherwise; 0 turns the wait off),
+so a run of merges costs one round of compiles. Only the region that follows the
+group revision (the gateway) waits; the others build what it runs. A build a person
+asks for and the daily maintenance do not wait.
+
 An ocean can stage a build once the mainland has reached it. It only installs a different revision
-after every configured surface land bordering that ocean in the world-links table
+after every awake or asleep configured surface land bordering that ocean in the world-links table
 has a verified active build containing that revision (including islands inside
-the ocean). Other oceans, the gateway and unconfigured lands do not count. A
+the ocean). A cold or stopped land does not hold the ocean back, because it is
+brought current before it next runs. Other oceans, the gateway and unconfigured lands do not count. A
 source checkout or staged artifact is not an installed build. A blocked ocean
 keeps its current build, including when it wakes or recovers after a stop;
 ordinary land updates do not wait on oceans. After updating the mainland, daily
@@ -846,7 +853,9 @@ land updates finish. If
 a coastal update is cancelled or fails, maintenance reports why that ocean
 stayed on its current build.
 
-Asleep and cold regions are staged the same way. The mainland keeps its old
+Asleep regions are staged the same way. A cold region is not: it has no players
+next door, so its update is built when it next starts, or by the daily maintenance.
+A cold ocean is still staged, because its start keeps the build it has. The mainland keeps its old
 build while asleep or cold and automatically starts that recorded build on a
 wake or watchdog recovery; it takes an update only after an awake, empty and
 saved standby handover. An older mainland build without handover support defers
@@ -855,7 +864,7 @@ mainland likewise defers, because it has no save for the standby to validate.
 If the recorded mainland build is missing or changed, automatic recovery is
 refused for manual investigation. A rejected handover revision stays rejected
 across recovery; an explicit handover retry or a different revision can proceed.
-Non-mainland cold regions can take the build at their next start. It
+Non-mainland cold regions take the build at their next start. It
 never wipes a world. The key is read at each
 check, so the launcher's **Update when empty** toggle applies without a setup;
 turning it on also sets `fetch: origin` and `revision: origin/master` for a
