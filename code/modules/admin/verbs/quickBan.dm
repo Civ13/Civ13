@@ -57,7 +57,7 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 	var/list/fields = list() // as much storage as we need
 
 	if (option == "Manual Input")
-		fields["ckey"] = input(src, "What is the person's ckey? (optional)") as null|text
+		fields["ckey"] = input(src, "What is the person's ckey, or their Discord ID if they play from Discord? (optional)") as null|text
 		if (!quickBan_actor_current(acting_holder))
 			return
 		fields["cID"] = input(src, "What is the person's cID? (optional)") as null|text
@@ -66,7 +66,7 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 		fields["ip"] = input(src, "What is the person's IP? (optional)") as null|text
 		if (!quickBan_actor_current(acting_holder))
 			return
-		fields["ckey"] = ckey(fields["ckey"])
+		fields["ckey"] = is_discord_id(fields["ckey"]) ? "d:[fields["ckey"]]" : record_account(fields["ckey"])
 		if (!fields["ckey"] && !fields["cID"] && !fields["ip"])
 			return
 		else
@@ -373,12 +373,12 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 		M = "An admin on Discord banned [banckey]/[bancID]/[banip] (bantype = [fields["type"]] ([fields["type_specific_info"]])) for reason '[fields["reason"]]'. This ban [lowertext(expire_info)]."
 		message_admins(M, "Admin on Discord")
 	log_admin(M)
+	agent_control.discord_play_end_banned()
 	// kick whoever got banned if they're on
 	if (lowertext(fields["type"]) == "server")
 		for (var/client/C in clients)
-			if (C.ckey == banckey)
+			if (banckey in ban_accounts(C.ckey))
 				C.quickBan_kicked(fields["type"], fields["reason"], fields["expire_info"])
-				break
 	else
 		if (fields["type_specific_info"])
 			for (var/client/C in clients)
@@ -392,16 +392,26 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 					break
 	return TRUE
 
+/// Returns every account of the person behind account: their Discord account and each ckey verified to it.
+/proc/ban_accounts(account)
+	. = list(account)
+	var/id = is_account_key(account) ? copytext(account, 3) : verified_discord_id(account)
+	if (is_discord_id(id))
+		. |= agent_discord_accounts(id)
+
 // The first active ban of ban_type (with type_specific_info, unless any_info)
-// on this ckey, computer id or IP, from any region. Null when none.
+// on this person's accounts, computer id or IP, from any region. Null when none.
 /// Returns the active ban of ban_type matching the ckey, computer ID or ip, or null.
 /proc/quickBan_find_ban(ckey, cid, ip, ban_type, type_specific_info = "nil", any_info = FALSE)
+	var/list/accounts
 	for (var/list/ban in shared_records.active_bans_matching(null, quickBan_scope(ban_type)))
+		if (!accounts)
+			accounts = ckey ? ban_accounts(ckey) : list()
 		if (ban["type"] != ban_type)
 			continue
 		if (!any_info && ban["info"] != type_specific_info)
 			continue
-		if ((ckey && ban["ckey"] == ckey) || (cid && cid != "nil" && ban["cid"] == cid) || (ip && ip != "nil" && ban["ip"] == ip))
+		if ((ban["ckey"] in accounts) || (cid && cid != "nil" && ban["cid"] == cid) || (ip && ip != "nil" && ban["ip"] == ip))
 			return ban
 	return null
 

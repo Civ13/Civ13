@@ -40,7 +40,7 @@ class DiscordVerify(unittest.TestCase):
                    json_decode=lambda text: DMList(dm_json_decode(text)) if isinstance(dm_json_decode(text), dict) else dm_json_decode(text))
         self.clean = adapter.project(PROJECTED, '/proc/discord_verify_clean_code', 'code', env)
         self.parse = adapter.project(PROJECTED, '/proc/discord_verify_parse_answer', 'body', env)
-        self.endpoint = adapter.project(PROJECTED, '/proc/discord_verify_endpoint', 'address', env)
+        self.endpoint = adapter.project(PROJECTED, '/proc/discord_verify_endpoint', 'address, path="discord_verify"', env)
 
     def test_only_loopback_or_https_addresses_get_the_key_and_code(self):
         for address, url in (('http://127.0.0.1:55555/webhook/nomads', 'http://127.0.0.1:55555/webhook/nomads/discord_verify'),

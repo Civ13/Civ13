@@ -100,7 +100,9 @@ class ModeTests(unittest.TestCase):
         selected=dme[dme.index('// BEGIN_SELECTED_MAP'):dme.index('// END_SELECTED_MAP')]
         self.assertNotIn('liminal',selected.lower())
         meta="\n".join(l for l in META_DM.read_text().splitlines() if not l.lstrip().startswith("//"))
-        for hazard in ['spawn_canopy_stranglers','piranha','qdel(','extraction_timer++','gamemode_vote = TRUE']:self.assertNotIn(hazard,meta)
+        for hazard in ['spawn_canopy_stranglers','piranha','extraction_timer++','gamemode_vote = TRUE']:self.assertNotIn(hazard,meta)
+        # Nothing is deleted but the body of someone who got out of a Scattered round.
+        self.assertEqual(1,meta.count('qdel('));self.assertIn('H.ghostize(FALSE)\n\t\tqdel(H)',meta)
         self.assertIn('gamemode_vote = FALSE',meta)
         self.assertFalse((ROOT/'config/crafting/material_recipes_liminal.txt').exists())
     def test_timer_uses_elapsed_time(self):

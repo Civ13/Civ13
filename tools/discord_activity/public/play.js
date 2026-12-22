@@ -440,4 +440,12 @@ export async function start() {
   canvas.focus({ preventScroll: true });
   return '';
 }
+/** Starts the character that was set up. Answers why it can't, or ''. */
+export async function join() {
+  const answer = await link.post({ op: 'join' });
+  if (answer.error) return answer.message;
+  canvas.focus({ preventScroll: true });
+  return '';
+}
+export const openSetup = () => link.post({ op: 'setup' });
 export const stop = () => link.post({ op: 'stop' });

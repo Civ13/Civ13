@@ -195,6 +195,7 @@
 						if (ticker)
 							to_chat(world, "<big><b>Restoring the world from the last persistent save...</b></big>")
 							try
+								shared_records.refresh() // saved bodies ask whose they are (discord_adoption.dm)
 								if(ticker.loadmap(null, null, ready_ticket)) announce_restored_round_once()
 								else persistence_startup_recovery_status = "unresolved"
 							catch(var/exception/automatic_load_error)

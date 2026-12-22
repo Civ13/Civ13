@@ -21,7 +21,7 @@ export function CharacterSetup(ui: UI) {
   const locked = !!data.locked;
   const own: UI = locked ? { ...ui, interactive: false } : ui;
   return <div className="setup">
-    <div className="setup-tabs" role="tablist">{tabs.map(([key, label]) =>
+    <div className="setup-tabs" role="tablist">{tabs.filter(([key]) => key !== 'settings' || !!data.settings).map(([key, label]) =>
       <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'setup-tab setup-tab-on' : 'setup-tab'} onClick={() => setTab(key)}>
         {label}{key === 'traits' && over > 0 ? <Pill tone="warn">{over} over</Pill> : null}
         {key === 'traits' && over <= 0 && list(traits.chosen).length ? <Pill tone="muted">{list(traits.chosen).length}</Pill> : null}

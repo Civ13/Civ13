@@ -121,12 +121,17 @@ the exit room. Static exports are unchanged. The sidecar lists the gate tiles.
 In game (`code/game/objects/map_metadata/liminal_facility.dm` and
 `code/modules/1713/liminal/liminal_round.dm`) one round datum owns all state:
 PLANNED, VALIDATED, READY, EXPLORING, TASKS_DONE, EXTRACTING, then ESCAPED or
-FAILED. The first Facility Surveyor to spawn starts the clock; up to four join in
-the first 60 seconds and later arrivals cannot complete the escape. The marker
+FAILED. The first Facility Surveyor to spawn starts the clock; others join in
+the first 2 minutes, up to 12, and later arrivals cannot complete the escape. The marker
 grants FOUND_MARKER, the panel then grants SERVICE_DONE and opens the gate; both
-are shared and idempotent. A conscious participant holding the exit room for 20
-seconds of elapsed `world.time` escapes; the round fails after 15 minutes or when
+are shared and idempotent. Half of the connected living participants, conscious, holding the exit room for 20
+seconds of elapsed `world.time` escape; the round fails after 15 minutes or when
 no participant is alive. Hold, deadline and team size are bounded tunables.
+
+That is the Team Escape. With five or more players on, the vote at the start (`round_types()`)
+also offers Scattered: up to 24 people join in the first 5 minutes, each on an open tile far
+from everyone else, and whoever reaches the open exit gets out at once. It ends when nobody
+is left inside alive or at the deadline, and is lost only if nobody got out.
 
 The 1990 policy is enforced, not just labelled: the round only becomes READY if
 every object on the map is on its prop allowlist, the kit is issued only from its
@@ -169,9 +174,10 @@ light. After a 30 s arrival grace the round places one listener (`listener.dm`, 
 echofiend with its own body and art) at the
 site, but only while no living human (participant, late explorer or someone in a
 locker) is within 7 tiles of it or has an unblocked line to it within a screen
-(opacity only, so darkness does not hide it); it is placed at most once, a world
-that already holds the threat (after a restore) never gets a second, and it never
-comes back. The echofiend hunts by sound: footsteps
+(opacity only, so darkness does not hide it); a dead one never
+comes back. There is one for every four players, up to six, and in a Scattered round one more for
+every death; those after the first appear at least 30 s apart on open tiles nobody can see. A world
+that already holds threats (after a restore) counts them. The echofiend hunts by sound: footsteps
 and other sounds within 15 tiles send it to investigate, and the stealth intent
 makes no footsteps. Its own growls no longer cancel an investigation (a fix to the
 shared monster). `threat_enabled = FALSE` on the map metadata turns it off.

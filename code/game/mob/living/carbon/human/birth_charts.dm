@@ -146,6 +146,10 @@ var/list/birth_chart_stats = list("strength", "dexterity", "stamina", "crafting"
 /proc/birth_chart_choice_allowed(client/C, sign_id)
 	return C && birth_chart_valid(sign_id) && !!verified_discord_id(C.ckey)
 
+/// Returns TRUE when the user of this setup may choose sign_id. On the page inside Discord everyone may.
+/datum/preferences/proc/setup_sign_allowed(mob/user, sign_id)
+	return discord_lobby(user) ? birth_chart_valid(sign_id) : birth_chart_choice_allowed(user?.client, sign_id)
+
 // Character Setup: "random" or a sign id. Only a verified account may save a sign.
 /// Sets the birth sign preference to value, which is a sign id or random, when the user is allowed to choose.
 /datum/preferences/proc/setup_birth_chart(value, mob/user)
@@ -154,7 +158,7 @@ var/list/birth_chart_stats = list("strength", "dexterity", "stamina", "crafting"
 		return
 	if (!birth_chart_valid(value))
 		return
-	if (!user || !birth_chart_choice_allowed(user.client, value))
+	if (!setup_sign_allowed(user, value))
 		setup_notice = "Verify your Discord account to choose your sign. Until then it is drawn when you are born."
 		return
 	birth_chart = value
@@ -165,6 +169,11 @@ var/list/birth_chart_stats = list("strength", "dexterity", "stamina", "crafting"
 
 /// Sends the birth sign icons to user's client once.
 /datum/preferences/proc/send_birth_sign_icons(mob/user)
+	var/datum/agent_character/discord/lobby/L = discord_lobby(user)
+	if (L) // the page draws them itself
+		for (var/sign_id in birth_chart_signs)
+			L.show_picture("birth_sign_[sign_id].png", 'icons/misc/birth_signs.dmi', sign_id)
+		return
 	if (birth_sign_icons_sent || !user || !user.client)
 		return
 	for (var/sign_id in birth_chart_signs)
@@ -176,7 +185,7 @@ var/list/birth_chart_stats = list("strength", "dexterity", "stamina", "crafting"
 	var/list/data = list()
 	send_birth_sign_icons(user)
 	data["choice"] = birth_chart_valid(birth_chart) ? birth_chart : "random"
-	data["verified"] = (user && user.client && verified_discord_id(user.client.ckey)) ? 1 : 0
+	data["verified"] = discord_lobby(user) || (user && user.client && verified_discord_id(user.client.ckey)) ? 1 : 0
 	var/mob/living/human/H = user
 	if (istype(H) && H.stat != DEAD && birth_chart_valid(H.birth_chart))
 		data["current"] = H.birth_chart

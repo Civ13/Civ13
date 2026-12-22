@@ -489,6 +489,12 @@ button.rs-row-main { cursor: pointer; }
 .setup-columns { display: flex; align-items: flex-start; gap: 12px; }
 .setup-side { flex: 0 0 216px; position: sticky; top: 8px; display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 .setup-main { flex: 1 1 0; min-width: 0; }
+@media (max-width: 560px) { // a phone, on the page inside Discord
+  .setup-columns { flex-direction: column; align-items: stretch; }
+  .setup-side { position: static; flex: none; }
+  .setup-main { flex: none; }
+  .setup-field { max-width: 100%; }
+}
 .setup-field { padding: 4px 6px; color: inherit; background: var(--civ-inset); border: 1px solid var(--civ-line); border-radius: 3px; }
 .setup-field:disabled { color: var(--civ-faint); }
 .setup-find { width: 100%; }

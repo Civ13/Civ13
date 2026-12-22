@@ -1,6 +1,6 @@
 # Backrooms
 
-A co-op escape for up to four players, set in 1990. You have 15 minutes to find your way out of a maze of yellow rooms while a creature hunts you.
+A co-op escape for up to 24 players, set in 1990. You have 15 minutes to find your way out of a maze of yellow rooms while something hunts you.
 
 There are three maps in the PvE map vote. The way out works the same on each, but each has its own rooms and its own creature.
 
@@ -10,14 +10,25 @@ There are three maps in the PvE map vote. The way out works the same on each, bu
 | **The Car Park** | The attendant | Stay in the dark |
 | **The Birthday Party** | The guest | Keep looking at it |
 
+## Round types
+
+With five or more players on the server, a vote at the start decides the round type. With fewer, it is always Team Escape. If nobody votes, it is Team Escape for up to 12 players and Scattered for more.
+
+| Round type | Players | Start | Getting out |
+| --- | --- | --- | --- |
+| **Team Escape** | Up to 12 | All together | Half of the team holds the exit |
+| **Scattered** | Up to 24 | Everyone alone, far apart | One by one, as soon as you reach the exit |
+
 ## How a round goes
 
-1. **Join together.** The clock starts when the first player joins. Anyone who joins within the next 60 seconds is on the team, up to four players.
+1. **Join.** The clock starts when the first player joins. You can join a Team Escape for the next 2 minutes, and a Scattered round for the next 5. If you join later you can look around, but you cannot escape.
 2. **Find the route marker,** a board of hand-drawn arrows and room numbers, and use it.
-3. **Reset the service panel,** an old control console wired into the wall. It only works once the team has found the marker. Resetting it unlocks the exit.
-4. **Hold the exit for 20 seconds.** At least one conscious teammate has to stay there the whole time. If everyone leaves, the count starts again.
+3. **Reset the service panel,** an old control console wired into the wall. It only works once somebody has found the marker. Resetting it unlocks the exit.
+4. **Get out.** In a Team Escape, at least half of the living team has to stay in the exit, conscious, for 20 seconds. If too many leave, the count starts again. Teammates who have disconnected are not counted. In a Scattered round you are out as soon as you walk in, and you watch the rest.
 
-The round is lost if the 15 minutes run out or the whole team dies. Any teammate can do each step, so you can split up to search.
+Any player can do each step, so you can split up to search. A Team Escape is lost if the 15 minutes run out or the whole team dies. In a Scattered round, everyone who got out before the time ran out has escaped.
+
+In a Scattered round you can drag someone who is unconscious into the exit to get them out.
 
 ## What you carry
 
@@ -25,7 +36,7 @@ Overalls, shoes and a flashlight. You start without a weapon.
 
 ## The creatures
 
-There is one on each map. It is never there at the start: expect it from about 30 seconds in. It strikes anyone next to it, so get out of its reach instead of fighting it.
+Each map has its own kind. There is one for every four players, up to six, and in a Scattered round every death brings another. None are there at the start: expect the first from about 30 seconds in, and the others at least 30 seconds apart. They strike anyone next to them, so get out of reach instead of fighting.
 
 ### The listener
 
