@@ -295,19 +295,19 @@
 		run++
 		mode = LIMBS_MUSIC
 		grip = 1
-		face(dance_facing(owner.dir))
-		settle()
+		face_all(dance_facing(owner.dir))
 	else if (facing != dance_facing(owner.dir))
-		face(dance_facing(owner.dir))
-		settle()
+		face_all(dance_facing(owner.dir))
 	else if (!pieces["tune"] || pieces["tune"].alpha == 0)
 		find_holds()
-	var/list/poses = limb_music_poses(owner.limb_music, facing)
-	var/list/P = poses[owner.limb_music_strokes++ % poses.len + 1]
-	if (owner.buckled)
-		for (var/k in list("r_leg", "r_knee", "l_leg", "l_knee", "hop", "hip"))
-			P[k] = 0
-	strike(P, time, "out")
+	var/stroke = owner.limb_music_strokes++
+	for (var/obj/effect/dance_rig/R in rigs())
+		var/list/poses = limb_music_poses(owner.limb_music, R.facing)
+		var/list/P = poses[stroke % poses.len + 1]
+		if (owner.buckled)
+			for (var/k in list("r_leg", "r_knee", "l_leg", "l_knee", "hop", "hip"))
+				P[k] = 0
+		R.strike(P, time, "out")
 
 /// Returns TRUE while the instrument is up: during a note, between two of them, and on the march.
 /obj/effect/dance_rig/proc/playing_music()
@@ -360,7 +360,7 @@
 		P.icon = I.icon
 		P.icon_state = I.icon_state
 		P.color = I.color
-		P.dir = SOUTH
+		P.dir = turn(SOUTH, -by)
 		P.layer = layer_at
 		P.alpha = 255
 	var/list/sticks = limb_music_sticks(kind, side)
@@ -408,35 +408,7 @@
 
 /// Swings the arms once for something struck, rung or pulled: "gong", "rope", "handbell" or "tap".
 /mob/living/human/proc/limb_music_strike(kind, left_handed = FALSE)
-	var/way = dance_facing(dir)
-	var/side = way & (EAST | WEST)
-	var/f = way == WEST ? -1 : 1
-	var/list/moves = null
-	switch (kind)
-		if ("gong")
-			var/list/back = side ? dance_pose(ra = -40, re = 60, la = 20, lean = -8 * f, rl = 18, rk = -10, ll = -16) : dance_pose(ra = 96, re = 50, la = 14, lean = 7, rl = 12, ll = 12)
-			var/list/blow = side ? dance_pose(ra = 88, re = 12, la = -10, lean = 12 * f, rl = 24, rk = -16, ll = -20) : dance_pose(ra = 30, re = -70, la = 20, lean = -6, nod = 1, rl = 12, ll = 12)
-			moves = list(list(3, "ease", back), list(1.2, "in", blow), list(2, "line", blow))
-		if ("rope")
-			var/list/up = side ? dance_pose(ra = 158, re = 14, la = 150, le = 18, lean = -3 * f, head = -8 * f) : dance_pose(ra = 172, re = 14, la = 172, le = 14, nod = -1)
-			var/list/down = side ? dance_pose(ra = 40, re = 70, la = 36, le = 66, lean = 12 * f, rl = 34, rk = -48, ll = 14, lk = -44) : dance_pose(ra = 24, re = -110, la = 24, le = -110, nod = 1.5, rl = 26, rk = -46, ll = 26, lk = -46)
-			moves = list(list(2.5, "ease", up), list(2.5, "in", down), list(3.5, "ease", up), list(2.5, "in", down), list(3.5, "ease", up), list(2.5, "in", down))
-		if ("handbell")
-			var/list/swung = side ? dance_pose(ra = 74, re = 66) : dance_pose(ra = 62, re = 92)
-			var/list/back_in = side ? dance_pose(ra = 60, re = 34) : dance_pose(ra = 56, re = 44)
-			moves = list(list(2, "out", swung))
-			for (var/i = 1 to 4)
-				moves += list(list(1.4, "ease", back_in), list(1.4, "ease", swung))
-		if ("tap")
-			var/list/raised = side ? dance_pose(ra = 66, re = 30, lean = 5 * f) : dance_pose(ra = 26, re = -50, nod = 0.5)
-			var/list/tapped = side ? dance_pose(ra = 50, re = 22, lean = 7 * f) : dance_pose(ra = 18, re = -36, nod = 1.5)
-			moves = list(list(2, "ease", raised), list(0.8, "in", tapped), list(1.5, "out", raised))
-	if (!moves)
-		return FALSE
-	if (left_handed)
-		for (var/list/move in moves)
-			move[3] = limb_swap_arms(move[3], way)
-	return limb_gesture(moves)
+	return limb_act("strike [kind]", left_handed)
 
 #undef MUSIC_LOWERED
 #undef MUSIC_STROKE

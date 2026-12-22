@@ -40,6 +40,7 @@
 		var/x = way == EAST ? 16 : way == WEST ? -16 : 0
 		var/y = way == NORTH ? 16 : way == SOUTH ? -16 : 0
 		var/list/piece = solid_piece(T, 'icons/effects/effects.dmi', "white", way & (NORTH | SOUTH) ? colour : side_view_blend(colour, "#000000", 0.18), upright_place(x, y, y / 16, -x / 16), -deep, deep, 0, 0)
+		piece[3] = -deep // the hill bends this plane, and the sides with it
 		var/image/I = piece[1]
 		I.plane = T.plane
 		I.layer = T.layer + PIT_LAYER

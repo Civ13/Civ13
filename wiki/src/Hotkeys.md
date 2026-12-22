@@ -88,7 +88,7 @@ On a moving ship, a spot you click on her deck moves with her, so you still reac
 
 Hold **F7** or **F8** to turn your own view to any angle. Nobody else's screen changes. The movement keys follow your screen: up walks whichever of the eight directions is nearest the top of it, so with the view turned halfway to east you walk northeast. Keep a key held while the view turns and your walk bends with it. A needle at the top of the screen points north while the view is turned, with an N at its red end. **F9** squares the view to the nearest quarter turn, and pressing it again puts north back at the top. You can change these keys under **OOC > Keybindings**.
 
-**OOC > Tilted View** looks at the land from above at an angle: walls, doors, furniture and roofs stand up, and you can still turn the view with the same keys. Walls between you and the screen are cut low, and the building you are in is open above you. Use it again to look straight down. Everything can be clicked as before.
+**OOC > Tilted View** looks at the land from above at an angle: walls, doors, furniture and roofs stand up, hills rise and fall, and you can still turn the view with the same keys. Walls between you and the screen are cut low, and the building you are in is open above you. Use it again to look straight down. Everything can be clicked as before.
 
 You can't turn the view this way in a space pod, or on maps where the view turns with your ship.
 

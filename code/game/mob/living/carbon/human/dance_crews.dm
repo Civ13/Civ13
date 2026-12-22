@@ -132,8 +132,8 @@
 /// Returns the whole routine as steps for one dancer, each part cut to its length.
 /datum/dance_crew/proc/steps_for(obj/effect/dance_rig/R)
 	. = list()
-	var/own_x = mid_x - R.owner.x * 32
-	var/own_y = mid_y - R.owner.y * 32
+	var/way = turn(home, R.by)
+	var/list/own = free_view_screen_offset(mid_x - R.owner.x * 32, mid_y - R.owner.y * 32, R.by)
 	var/list/was = null
 	for (var/list/part in parts())
 		var/move = part[1]
@@ -141,13 +141,13 @@
 		if (part.len > 4 && part[5] && part[6] == R.slot)
 			move = part[5]
 			at = list(0, 0)
-		at = dance_turned(at[1], at[2], dir2angle(home) - 180)
-		at[1] += own_x
-		at[2] += own_y
+		at = dance_turned(at[1], at[2], dir2angle(way) - 180)
+		at[1] += own[1]
+		at[2] += own[2]
 		var/late = part[4] * (R.slot - 1)
 		var/list/steps = list()
 		if (late)
-			steps += list(list(late, "ease", home, dance_pose(rl = 6, ll = 6)))
+			steps += list(list(late, "ease", way, dance_pose(rl = 6, ll = 6)))
 		steps += dance_filled(move, R, part[2] - late)
 		// Over the first two beats of a part the dancer goes from their last spot to the new one.
 		var/gone = 0

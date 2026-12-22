@@ -118,6 +118,7 @@
 		look_timer = null
 	tip_end()
 	clear_pictures()
+	clear_hills()
 	hall_look(0)
 	for (var/image/I in texts)
 		animate(I, transform = matrix(), time = 0, flags = ANIMATION_PARALLEL)
@@ -201,6 +202,7 @@
 		centre = get_turf(owner.eye)
 		if (centre)
 			depth_update(now)
+			hill_rebase()
 		creature_depth_update() // people are drawn upright from the first frame, not from its next pass
 	var/way = sign(goal - now)
 	var/off = orbit_map_turn_fold(now - quarter)
@@ -254,11 +256,7 @@
 	var/list/angles = leg_angles()
 	var/list/ground = list()
 	for (var/k = 1 to angles.len)
-		var/matrix/G = orbit_map_turn_matrix(-angles[k])
-		if (owner.view_squash != 1)
-			G.Scale(1, squash_at(k))
-			G.Translate(0, -view_storey * TILT_STOREY * tip_of(k))
-		ground += G
+		ground += ground_matrix(angles[k], k)
 	var/each = angles.len > 1 ? turn_time / (angles.len - 1) : 0
 	for (var/obj/screen/P in planes)
 		free_view_run(P, ground, each)
@@ -272,6 +270,7 @@
 	for (var/image/I in texts)
 		run_text(I, angles, each)
 	draw_raised(angles, each)
+	draw_hills(angles, each)
 	beams_draw(angles, each)
 	draw_north()
 
@@ -296,6 +295,13 @@
 	else
 		run_upright(pic[FREE_PIC_IMAGE], angles, each, pic[FREE_PIC_RISE], A.transform, sets, lift_of(A))
 
+/// Does that for picture pic of A where A stands now, and notes the tile.
+/datum/free_view/proc/raise_picture(atom/A, list/pic, list/angles, each, list/sets)
+	run_picture(A, pic, angles, each, sets)
+	if (pic.len < FREE_PIC_AT)
+		pic.len = FREE_PIC_AT
+	pic[FREE_PIC_AT] = A.loc
+
 /// Turns picture I upright through angles, each lasting each. sets keeps the matrices, which every picture with the same foot shares: made one by one they took most of a turn's time.
 /datum/free_view/proc/run_upright(image/I, list/angles, each, rise, matrix/own, list/sets, lift = 0, list/alphas = null, list/states = null)
 	var/plain = !own || (own.a == 1 && !own.b && !own.c && !own.d && own.e == 1 && !own.f)
@@ -311,7 +317,8 @@
 
 /// Keeps text I over something upright through angles, each lasting each, beside whatever else moves or fades it.
 /datum/free_view/proc/run_text(image/I, list/angles, each)
-	var/lift = I.loc ? lift_of(I.loc) : 0
+	// Text is on a plane that isn't bent, so it is raised for the hill also where who says it isn't.
+	var/lift = I.loc ? lift_of(I.loc) + ground_of(I.loc) - hill_lift(I.loc) : 0
 	animate(I, transform = free_view_upright(angles[1], 0, null, squash_at(1), lift * tip_of(1)), time = 0, flags = ANIMATION_PARALLEL)
 	for (var/k = 2 to angles.len)
 		animate(transform = free_view_upright(angles[k], 0, null, squash_at(k), lift * tip_of(k)), time = each)
@@ -374,6 +381,7 @@
 	vehicles_clear()
 	roofs_update(list())
 	clear_raised()
+	clear_ground()
 
 /// Returns a copy of roof picture R cut to its one direction, which can be turned.
 /datum/free_view/proc/roof_copy(image/R)
@@ -442,6 +450,11 @@
 		return
 	if (held && world.time >= held_until)
 		stop()
+	if (hill_rebase())
+		// Every height is counted from another level now.
+		clear_pictures()
+		crossing = TRUE
+		draw()
 	var/datum/orbit_map_turn/free/T = owner.orbit_map_turn
 	if (istype(T))
 		T.update() // a scope or another window size changes what must be covered
@@ -502,10 +515,22 @@
 				solid_look(A, shape, seen, solid, angles, each, sets, fresh, gone, reorder)
 				if (!isturf(A) || !quarter) // a trench's floor is turned as other floors are
 					continue
-			var/stands = way == FREE_VIEW_STANDS
 			var/list/had = shown[A]
+			if (tilted && at)
+				if (tilt_floor_up(A))
+					continue // with the walls and upper floors
+				if (reader && wall_gone(A, at))
+					// It goes with the wall it hangs on.
+					if (!had || had[FREE_PIC_LOOK] != FREE_PIC_NONE)
+						if (had)
+							gone += had[FREE_PIC_IMAGE]
+						had = list(blank_piece(A)[1], FREE_PIC_NONE, A.dir, FALSE, 0, null)
+						fresh += had[FREE_PIC_IMAGE]
+					kept[A] = had
+					continue
+			var/stands = way == FREE_VIEW_STANDS
 			// What only leaned or swung since its picture was made still suits it (lying.dm). One forgotten on purpose is made again.
-			if (had && !stands && !had[FREE_PIC_STANDS] && had[FREE_PIC_LOOK] && had[FREE_PIC_LOOK] != A.appearance && had[FREE_PIC_DIR] == A.dir && lying_same(A, had[FREE_PIC_IMAGE]))
+			if (had && !stands && !had[FREE_PIC_STANDS] && had[FREE_PIC_LOOK] && had[FREE_PIC_LOOK] != FREE_PIC_NONE && had[FREE_PIC_LOOK] != A.appearance && had[FREE_PIC_DIR] == A.dir && lying_same(A, had[FREE_PIC_IMAGE]))
 				had[FREE_PIC_LOOK] = A.appearance
 			if (had && had[FREE_PIC_LOOK] == A.appearance && had[FREE_PIC_DIR] == A.dir)
 				kept[A] = had
@@ -517,12 +542,14 @@
 						var/lit = tilt_lit(A.color, tile_light(at))
 						if (I.color != lit)
 							I.color = lit
+					if (!isnull(ground_base) && (had.len < FREE_PIC_AT || had[FREE_PIC_AT] != A.loc))
+						raise_picture(A, had, angles, each, sets)
 				continue
 			if (had)
 				gone += had[FREE_PIC_IMAGE]
 			var/list/pic = stands ? standing_picture(A) : lying_picture(A, TRUE)
 			if (stands)
-				run_picture(A, pic, angles, each, sets)
+				raise_picture(A, pic, angles, each, sets)
 			fresh += pic[FREE_PIC_IMAGE]
 			kept[A] = pic
 			take_tree(A)
@@ -544,6 +571,8 @@
 	beams_update()
 	roofs_update(roofs_near)
 	vehicle_tops_update()
+	if (tilted)
+		look_hills(tiles, angles, each)
 	// Walls and roofs change little: they are gone over again when the player moves or turns, and otherwise every third look.
 	if (tilted && (crossing || reorder || centre != raised_from || !(looks % 3)))
 		raised_from = centre
@@ -911,8 +940,10 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 /// Returns this player's own live picture of creature L, upright and in depth order on their turned screen.
 /datum/free_view/proc/creature_picture(mob/living/L)
 	var/image/I = creatures[L]
+	if (I)
+		L.creature_depth_aim(I, owner.creature_depth_top())
 	if (!I)
-		I = L.creature_depth_picture()
+		I = L.creature_depth_picture(owner.creature_depth_top())
 		creatures[L] = I
 		var/list/angles = leg_angles()
 		run_upright(I, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, 0, null, list(), lift_of(L))
