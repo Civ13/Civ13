@@ -6,8 +6,8 @@ finite chapter from original room families, checks physical sockets, zones,
 footprint clearance and abstract objective/lock/exit reachability, then writes a
 reproducible JSON bundle. It is not a registered or playable Civ13 game mode.
 
-**Room-layout status:** The tool uses the furnished version-2 catalog accepted on
-2026-11-04 ([previews](../../docs/liminal/ROOM-PREVIEWS-V2.md)). A successful
+**Rooms:** the rooms and their furniture are in [rooms.py](rooms.py), with pictures in
+[ROOMS.md](../../docs/liminal/ROOMS.md). A successful
 topology check verifies the stated graph, clearance and progression rules. The
 `export` command below turns a verified chapter into a static Civ13 map; the
 finite game mode that gives it doors, objectives and an exit is separate work.
@@ -41,15 +41,13 @@ There is no silent retry/repair, world read or player-change overwrite.
 
 ## What the small recipe implements
 
-The catalog contains ten original families and five alternative office hubs.
-The recipe is arrival -> selected hub -> threshold -> service -> extraction,
-with an optional authored discovery alcove. Discovery grants FOUND_MARKER;
+The recipe is arrival -> three main-floor rooms -> stairs -> two lower-floor rooms ->
+service -> exit, with a side room on every main-floor room, one of which holds the marker.with an optional authored discovery alcove. Discovery grants FOUND_MARKER;
 service requires it and grants SERVICE_DONE; the final door edge and exit require
 service. These are monotone symbolic flags. Native interaction, locks, threat
 AI, extraction timing and player inventory are not evaluated by the tool.
 
-The authored masks are in room-archetypes-v2.json (furnished set accepted
-2026-11-04) and match the design catalog in docs/liminal. W/B cells are wall/solid-prop intentions; F is clear floor and
+W/B cells are wall/solid-prop intentions; F is clear floor and
 V is sealed void. Physical socket apertures must mate with matching facing/type/
 width; unused sockets seal. The stored blueprint must reconstruct exactly from
 the authored masks and links. The actor's full square footprint, not only a room
@@ -60,8 +58,8 @@ Config controls are documented in
 or preset, then edit the new file. Bounds and invariants are validated before
 candidate work. max_rooms is a resource cap, not a target room count. Full config,
 including budgets, is part of the seed frame; replay requires the exact config.
-The default recipe has six rooms and no general maze, return-loop or multi-level
-facility generator. Only rotation0 and HUMAN_DOOR sockets are implemented.
+The default recipe has twelve rooms and no general maze or return loop.
+Only rotation0 and HUMAN_DOOR sockets are implemented.
 Unsupported portal/service/hatch types reject explicitly.
 
 `generate --reverse` reverses room/link raster construction and retains the same
@@ -80,14 +78,12 @@ native filtering. Native readiness remains false. The powered-gateway scenario
 is owned separately and can consume the template contract without inheriting
 escape objectives, power logic or a mutable instance reset.
 
-The default semantic topology SHA-256 is
-`6e4e1946ee62525bad82681d6b7cb5b0d2b8d8c03472b8856009108a93bcad40`.
-This is a small authored topology fixture, not a seed matching a game/show scene.
+The default topology hash is pinned in `tests/liminal_maps/test_topology.py`.
 
 ## Static DMM export
 
 `export` turns a verified chapter bundle into a static map that uses existing
-Civ13 types only, listed in [native-catalog-v2.json](native-catalog-v2.json):
+the Civ13 types listed in `ASSETS` (rooms.py) and `FLOORS`/`WALLS` (native.py):
 
 ```sh
 python3 -m tools.liminal_maps export data/liminal/chapter --out data/liminal/map
@@ -98,15 +94,14 @@ The new folder holds `map.dmm`, `sidecar.json` (rooms, links, aperture tiles,
 spawn, objectives and exit in native x,y), `export-manifest.json` (plan, layout,
 catalog and exporter pins), `parse-back.json`, and `complete.json`, written last.
 The exporter reads the map back and refuses to finish unless it equals the
-intended layout. It also refuses unmapped assets, a dense object on a walkable
-tile, content on void or wall tiles (except wall-mounted notice boards), and an
-existing destination. Each blocking flag in the catalog records that type's
-density in code. A solid-prop tile may hold a non-dense asset such as the sink,
-which leaves it more open than planned and never less.
+intended layout. It also refuses a dense object on a walkable tile, furniture inside a
+wall, content on void, and an existing destination. The tests compare each asset's
+`solid` flag with that type's density in code. Wall joints and carpet wear are written
+into the map, so map editors and static renders show them too.
 
 Doors are open apertures, and the objectives, flags and exit exist only in the
-sidecar. Nothing is registered as a game mode or map choice. Wall and void tiles
-both use the cement wall. `tests/liminal_maps/native_compile.py` compiles Civ13
+sidecar. Nothing is registered as a game mode or map choice.
+`tests/liminal_maps/native_compile.py` compiles Civ13
 with the exported default chapter as the selected map (local evidence, about a
 minute, needs the pinned compiler; the real `civ13.dme` is not changed). It does
 not boot the world, so in-game appearance and collision are still unverified.
@@ -147,21 +142,19 @@ shared resource-extraction fixture.
 
 The escape export also places, from the room archetypes:
 
-- **Lights.** Every room gets steady, unpowered existing lights chosen by its
-  `light_intent`: light tubes (`lamp_big/alwayson/white`, range 4) about one per
-  16 walkable tiles in uniform, service and egress rooms and one per 40 in patchy
-  rooms; one tube in the high atrium; one small bulb (`lamp_small/alwayson/white`,
-  range 3) in threshold, alcove and low-light rooms. Lights stand on free floor
-  next to a wall or column, at least 4 tiles apart, never on an anchor, aperture
-  or furniture. The sidecar lists them under `lights`.
-- **Threat site.** One `LiminalThreat` landmark in the HUB or TRANSITION
-  room farthest (in link hops, never through a flag-gated link) from the spawns
+- **Lights.** Ceiling panels (`lamp_big/alwayson/backrooms`, unpowered, range 5) on a
+  5 x 4 tile grid; a panel that would be inside a wall moves to the open tile beside
+  it. Rooms marked `patchy` have about one dead panel in three, and `dim` rooms have a
+  single panel. Panels hang over whatever is below them. The sidecar lists the working
+  ones under `lights`.
+- **Threat site.** One `LiminalThreat` landmark in the HUB, TRANSITION
+  or LOWER room farthest (in link hops, never through a flag-gated link) from the spawns
   that holds no spawn, objective or exit, at least 12 tiles from every spawn. The sidecar records it as `threat`;
   a plan with no such room gets no site and no threat.
 
 In game the facility area is indoors (half of the night light reaches the floor),
 has BYOND's carpeted-hallway reverb and no looping ambience, and the round keeps a
-single `Night` time of day, so the tubes and the issued flashlights carry the
+single `Night` time of day, so the panels and the issued flashlights carry the
 light. After a 30 s arrival grace the round places one existing echofiend at the
 site, but only while no living human (participant, late explorer or someone in a
 locker) is within 7 tiles of it or has an unblocked line to it within a screen
@@ -172,7 +165,7 @@ and other sounds within 15 tiles send it to investigate, and the stealth intent
 makes no footsteps. Its own growls no longer cancel an investigation (a fix to the
 shared monster). `threat_enabled = FALSE` on the map metadata turns it off.
 
-Native boot of the exported escape map (pinned 516.1688, Linux, agent control,
+Native boot of an earlier exported escape map (rooms 0.2.0, pinned 516.1688, Linux, agent control,
 no client): the threat appeared at the site 30 s after the first Surveyor joined;
 measured floor light was about 0.3-0.5 near lights and 0.07 in an unlit corridor;
 a walking Surveyor 13 tiles away drew it through two room apertures in about 4 s,
@@ -197,7 +190,6 @@ python3 -I -B tests/liminal_maps/run.py --report data/liminal-tests.json
 ```
 
 Add a focused negative control for each new contract, preserve old hash vectors
-or bump content/algorithm/profile versions, and update the design/catalog mirror
-deliberately. Never mix native engine launchers or wildcard native-test discovery
+or bump content/algorithm/profile versions. Never mix native engine launchers or wildcard native-test discovery
 into this bounded offline test runner. Passing tests do not prove native
 appearance, collision, lighting/audio, threats, timers, group play or survival.
