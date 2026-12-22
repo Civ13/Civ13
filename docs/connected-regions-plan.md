@@ -30,7 +30,7 @@ the Moon, Mars. A *colony* is one region of a body, with its own generated map
 and region id. The Moon's regions are `moon`, `moon2`, `moon3` and so on; every
 id starting `moon` is lunar (`survey_region_lunar`), so Moon rules (no dust, its
 cold, terrain names, the 1969 epoch gate) apply to each colony without new code.
-Each colony is generated from its own seed with `playable --skin moon` and gets
+Each colony is generated from its own seed with `body --body moon` and gets
 its own survey map, so a probe can scout it and a lander can set down on it.
 
 Colonies are only as many as the host can keep: about 250 MB of RAM each while
@@ -83,22 +83,20 @@ mainland); and every region follows the mainland's epoch.
 2. **Done:** the body plan, `config/space/bodies/moon.json`, and
    `python3 -m tools.space_bodies colonies --plan <plan> --out <new folder>`
    (`tools/space_bodies/colonies.py`). It generates every colony not marked
-   `existing` from its seed (barren preset with its sea on the side the plan
-   names, `playable --skin moon`, `survey`), writes `maps/`, `survey/`,
+   `existing` from its seed (`python3 -m tools.procedural_maps body`), writes `maps/`, `survey/`,
    `links.json` and a `group.json` of region entries (no ports), and checks
    the links on the real maps: each linked stretch needs open ground on both
    sides (at least 8 tiles and half the stretch). Links are written once and
-   hold both ways, so they are always symmetric; a colony's sea may not face a
-   link, and links on one edge may not overlap. `--check-only` checks the plan
+   hold both ways, so they are always symmetric; links on one edge may not overlap. `--check-only` checks the plan
    and the maps that already exist. The Moon plan joins `moon` (east) to
-   `moon2`, "Mare Serenitatis", seed `moon2-1`, 200 x 200.
+   `moon2`, "Mare Serenitatis", seed `moon2-1`, 320 x 320.
 3. **Done:** edge exits. `code/modules/space/space_body_links.dm` reads the
    plans once and `region_edge_links()` falls back to them after
    `world_links`, so walkers, mounts, carts, bicycles, carriages and trains
    cross between colonies over linked edges as between the lands of the earth
    group. A link counts only while the colony beyond is a region of the same
    shard group, so the planned `moon2` opens nothing until it runs. Barren and
-   Moon maps walk their surface, z 2 (`edge_crossing_z`).
+   Moon maps walk their surface, z 1 (`edge_crossing_z`).
 4. **Done, by the general railway:** colony stations. Trains cross linked
    edges whole ([train edge crossing](train-edge-crossing.md)) and station
    boards plan journeys over them ([interregion trains](interregion-trains-plan.md)),
