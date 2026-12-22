@@ -182,6 +182,7 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 				list("label" = "Binding cord", "type" = /obj/item/stack/material/rope, "amount" = 10, "price" = 20, "level" = 1),
 				list("label" = "Steel sheets", "type" = /obj/item/stack/material/steel, "amount" = 10, "price" = 30, "level" = 2),
 				list("label" = "Kevlar fabric", "type" = /obj/item/stack/material/kevlar, "amount" = 10, "price" = 100, "level" = 3),
+				list("label" = "Flashlight", "type" = /obj/item/flashlight, "price" = 10, "level" = 1),
 				list("label" = "Can of water", "type" = /obj/item/weapon/reagent_containers/food/drinks/can/water, "price" = 4, "level" = 1),
 				list("label" = "Large bottle of water", "type" = /obj/item/weapon/reagent_containers/food/drinks/bottle/plastic/large/water, "price" = 8, "level" = 1),
 				list("label" = "British ration pack", "type" = /obj/item/weapon/reagent_containers/food/snacks/MRE/generic/british, "price" = 14, "level" = 1),

@@ -159,6 +159,25 @@ On a small or square monitor, turn on **Square game view (small monitors)** in
 your preferences to go back to a 15 by 15 view. The HUD and the side panel
 adjust as soon as you change it.
 
+## Side view
+
+The side view is a small picture in the top-left corner that shows the land
+and buildings around you from the side, so you can see how steep a hill is or
+how many storeys a house has. It is off until you turn it on with **Side View**
+in the **OOC** tab, or with **Side view of the land and buildings** in your
+preferences. Your choice is remembered.
+
+- The picture starts at the row of tiles you stand on and looks away from
+  there. The bottom corner says which way it is looking. The arrow button turns
+  it a quarter turn.
+- The window button moves the picture into a window of its own, which you can
+  resize or put on another monitor. The same button puts it back.
+- The red cross turns the side view off. So does closing its window.
+
+It shows only what you can see from where you stand. From outside a house you
+see its walls, windows, floors and roof, but not who is inside. Indoors you see
+the room you are in, with the stairs and ladders that lead out of it.
+
 ## The side panel
 
 The panel beside the map has a row of tabs that always appear in the same

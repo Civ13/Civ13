@@ -58,6 +58,7 @@
 		offset_index["[O[1]],[O[2]]"] = TRUE
 	offset_box = null
 	offset_box = box(offsets)
+	hull_shape_changed() // ships/hull_shape.dm
 
 /datum/craft_body/built/cells()
 	. = list()
@@ -763,6 +764,8 @@
 		craft.on_hop(old_origin)
 		if (angle)
 			craft.on_turn(angle)
+	if (angle)
+		hull_shape_refresh()
 	return TRUE
 
 // Adds each thing of riders that a turn carried from S to D to was_at (S is
@@ -900,6 +903,8 @@
 	for (var/turf/T in cells())
 		for (var/obj/covers/C in T)
 			C.afloat = state
+			if (!state)
+				hull_shape_clear(C)
 
 // The body as plain numbers for a saved field, and back around a pivot.
 /// Returns the hull's name, direction and cells as a list for saving.

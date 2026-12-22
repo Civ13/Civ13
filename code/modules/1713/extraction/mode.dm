@@ -141,7 +141,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 		var/obj/map_metadata/extraction_survival/M = map
 		if (!istype(M)) return
 		var/datum/extraction_session/initiating = session
-		var/choice = WWinput(H, "Carry your loadout to deploy. Insured deployment costs one workshop part per reusable equipment component, paid from parts left at home. Ammunition never returns. [M.round_briefing()] Leave equipment here before visiting the shared hub. House upgrades consume 5, 10, then 15 workshop parts. A level-two garage car costs 25 parts and has no fuel. Supplies buys spare parts and sells crafting materials, gear and fuel for roubles. Traders each deal in their own currency at real exchange rates, and the money desk holds your cash box and exchanges currencies. Rooms add storage, crafting and better trader prices.", "Private safe house", "Cancel", list("Deploy", "Deploy car", "Raid group", "Deploy as Scav", "Scav run", "Insure and deploy", "Inspect stash", "Insurance mail", "Visit hub", "Upgrade", "Buy car", "Supplies", "Traders", "Money desk", "Rooms", "Link Discord", "Save stash", "Cancel"))
+		var/choice = WWinput(H, "Carry your loadout to deploy. Insured deployment costs one workshop part per reusable equipment component, paid from parts left at home. Ammunition never returns. [M.round_briefing()] [M.conditions_text()] Leave equipment here before visiting the shared hub. House upgrades consume 5, 10, then 15 workshop parts. A level-two garage car costs 25 parts and has no fuel. Supplies buys spare parts and sells crafting materials, gear and fuel for roubles. Traders each deal in their own currency at real exchange rates, and the money desk holds your cash box and exchanges currencies. Rooms add storage, crafting and better trader prices.", "Private safe house", "Cancel", list("Deploy", "Deploy car", "Raid group", "Deploy as Scav", "Scav run", "Insure and deploy", "Inspect stash", "Insurance mail", "Visit hub", "Upgrade", "Buy car", "Supplies", "Traders", "Money desk", "Rooms", "Link Discord", "Save stash", "Cancel"))
 		if (!interaction_current(H, initiating)) return
 		switch (choice)
 			if ("Deploy") M.deploy(H)
@@ -608,7 +608,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	H.forceMove(destination)
 	H.status_flags &= ~GODMODE
 	S.transitioning = FALSE
-	to_chat(H, "Raid [raid["sequence"]] started. Extract to keep your carried loot. Death or an interrupted server raid forfeits this loadout, except what is in your secure pouch. Use Ways Out to list the extraction points.")
+	to_chat(H, "Raid [raid["sequence"]] started. Extract to keep your carried loot. Death or an interrupted server raid forfeits this loadout, except what is in your secure pouch. Use Ways Out to list the extraction points. [conditions_text()]")
 	return TRUE
 
 /// Extracts H through exit E after a wait next to it. Returns FALSE when it fails.
@@ -618,7 +618,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	if (S.transitioning || S.profile["state"] != "raid") return FALSE
 	S.transitioning = TRUE
 	var/sequence = S.profile["raid_sequence"]
-	to_chat(H, "Extracting. Stay next to this point for ten seconds.")
+	to_chat(H, "Extracting. Stay next to this point for ten seconds.[wounded_with(H) ? " Keep hold of [H.pulling] to take them with you." : ""]")
 	var/completed = wait_for_extraction(H, E)
 	if (!completed || !E.eligible(H) || S.profile["raid_sequence"] != sequence)
 		S.transitioning = FALSE
@@ -630,12 +630,14 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 		to_chat(H, "You can't extract: [refusal_reason()].")
 		return FALSE
 	E.leaving(H)
+	var/mob/living/human/wounded = wounded_with(H)
 	for (var/obj/item/I in carried) raid_items -= I
 	H.forceMove(get_turf(S.house))
 	H.status_flags |= GODMODE
 	S.transitioning = FALSE
 	E.used_by(H)
 	to_chat(H, "Extracted. Your equipment is now committed to your private stash.")
+	if (wounded) carry_out(H, wounded, E)
 	return TRUE
 
 /// Waits for H to stay at exit E for the extraction time. Returns FALSE when interrupted.
@@ -818,6 +820,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 			npc_corpses -= M
 			qdel(M)
 	population_tick()
+	boss_tick()
 
 /// Periodically spawns hostile NPCs up to the population cap.
 /obj/map_metadata/extraction_survival/proc/population_tick()
@@ -837,6 +840,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 			var/path = npcs.len % 3 == 2 ? /mob/living/simple_animal/hostile/human/extraction/contractor : /mob/living/simple_animal/hostile/human/extraction
 			var/mob/living/simple_animal/hostile/human/extraction/N = new path(spawn_turf)
 			N.pmc_contact_hostile = !N.contractor && npcs.len % 2 == 1
+			N.arm()
 			npcs += N
 
 /// Tracks item I and everything inside it as raid loot. Returns FALSE on failure.

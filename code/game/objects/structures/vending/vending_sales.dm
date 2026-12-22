@@ -26,12 +26,17 @@
 
 /** Handles payment insertion, maintenance (wrenching), and product restocking by authorized company members. */
 /obj/structure/vending/sales/attackby(obj/item/W as obj, mob/user as mob)
+	if (shop_lock_attackby(W, user)) // shop_till.dm
+		return TRUE
 	if (istype(W, /obj/item/stack/money))
 		if (accepted_currency == "standard")
 			if (istype(W, /obj/item/stack/money/fiat))
 				to_chat(user, "This vending machine does not accept fiat money.")
 				return
 			var/obj/item/stack/money/M = W
+			if (shop_company())
+				shop_insert(M, user)
+				return
 			moneyin += M.amount*M.value
 			if (map.ID == MAP_KANDAHAR)
 				to_chat(user, "You give \the [W] to the [src].")
@@ -47,6 +52,9 @@
 			var/obj/item/stack/money/fiat/F = W
 			if (F.fiat_id != accepted_currency)
 				to_chat(user, "This vending machine does not accept this currency.")
+				return
+			if (shop_company())
+				shop_insert(F, user)
 				return
 			moneyin += F.amount
 			if (map.ID == MAP_KANDAHAR)
@@ -71,18 +79,19 @@
 			return
 
 	else
-		if (owner != "Global" && company_may_operate(user,owner))
+		if (shop_may_stock(user))
 			var/stock_name = sales_listing_name(W)
 			for (var/datum/data/vending_product/R in product_records)
-				if (istype(W, R.product_path) && stock_name == R.product_name)
-					if (istype(W, /obj/item/stack))
-						R.amount += W.amount
-						qdel(W)
-						return TRUE
-					else
-						stock(W, R, user)
-						return TRUE
+				if (istype(W, R.product_path) && stock_name == R.product_name && R.takes_stack_of(W))
+					var/stocked = R.amount
+					stock(W, R, user)
+					if (R.amount > stocked)
+						shop_stocked(user, "[R.amount - stocked] [R.product_name]")
+					return TRUE
 			//if it isn't in the list yet
+			if (!company_may_operate(user, owner))
+				to_chat(user, SPAN_NOTICE("Your stock key only lets you add to goods already on sale."))
+				return FALSE
 			if (!product_slot_free())
 				to_chat(user, "<span class='notice'>This [src] has too many different products already!</span>")
 				return FALSE
@@ -123,18 +132,23 @@
 		price = 0
 	// The record consumes a stack, so read its size first.
 	var/stack_amount = 0
+	var/stack_color = null
 	if (istype(W, /obj/item/stack))
 		var/obj/item/stack/S = W
 		stack_amount = S.amount
+		stack_color = S.color
 	var/datum/data/vending_product/product = new/datum/data/vending_product(src, W.type, sales_listing_name(W), _icon = W.icon, _icon_state = W.icon_state, M = W)
 	product.price = price
 	if (stack_amount)
 		product.amount = stack_amount
+		product.stack_color = stack_color
 		if (!QDELETED(W))
 			qdel(W)
 	else if (!QDELETED(W) && W.loc != src)
 		W.forceMove(src)
 	product_records.Add(product)
+	if (user && shop_company())
+		shop_stocked(user, "[product.amount] [product.product_name]")
 	if (user)
 		to_chat(user, "<span class='notice'>You put \the [product.product_name] up for sale at [price].</span>")
 	update_icon()
@@ -151,6 +165,8 @@
 
 	if (owner != "Global" && company_may_operate(usr,owner))
 		show_management_ui(usr)
+	else if (shop_clerk_known(usr)) // shop_till.dm
+		shop_clerk_window(usr)
 	else
 		to_chat(usr, "You do not have permission to manage this vendor.")
 
@@ -174,11 +190,12 @@
 		var/datum/data/vending_product/VP = product_records[i]
 		stock += list(panel_item(sales_display_name(VP), "Price: [VP.price]", list(panel_button("Remove", "removeproduct", i))))
 		prices += list(panel_form(sales_display_name(VP), "changeprice", i, list(panel_field("price", "New price", VP.price)), "Set Price"))
+	var/list/clerks = shop_clerk_section() // shop_till.dm
 	open_panel(user, "Vendor Management - [name]", 500, 550, list(
 		panel_section("Name", forms = list(panel_form("Name", "rename", 1, list(panel_field("value", "New name", name, "text")), "Change Name"))),
 		panel_section("Products", items = stock, empty = "No products in this vendor."),
 		panel_section("Prices", forms = prices),
-		panel_section("Currency", forms = list(panel_form("Accepted currency", "changecurrency", 1, list(panel_field("value", "Paid in", accepted_currency, "choice", currencies)), "Apply")))),
+		panel_section("Currency", forms = list(panel_form("Accepted currency", "changecurrency", 1, list(panel_field("value", "Paid in", accepted_currency, "choice", currencies)), "Apply")))) + (clerks ? list(clerks) : list()),
 		ui_key = ui_key, ui = ui, force_open = force_open)
 
 // A press in the management window. A product is its row number in product_records.
@@ -193,6 +210,8 @@
 	if (!(user.contents.Find(src) || (in_range(src, user) && istype(loc, /turf))))
 		return
 	if (owner == "Global" || !company_may_operate(user, owner))
+		return
+	if (shop_clerk_act(action, params, user)) // shop_till.dm
 		return
 	var/value = params["value"]
 	var/datum/data/vending_product/VP = null
@@ -213,7 +232,7 @@
 		if ("removeproduct")
 			vend(VP, user, VP.amount)
 		if ("changecurrency")
-			if (moneyin > 0)
+			if ((shop_company() ? shop_count_tray() + shop_coins_worth(shop_till()) : moneyin) > 0)
 				to_chat(user, "<span class='warning'>You must empty the vendor of all funds before changing its accepted currency.</span>")
 				return
 			var/new_currency = "[value]"
@@ -250,18 +269,30 @@
 /obj/structure/vending/sales/ui_actions(ui_key)
 	if (ui_key == "manage")
 		var/list/management = list("rename", "changeprice", "removeproduct", "changecurrency")
-		return management
+		return management + shop_ui_actions(ui_key) // shop_till.dm
+	if (ui_key == "till" || ui_key == "clerk")
+		return shop_ui_actions(ui_key)
 	return list("vend", "cancelpurchase", "remove_money", "togglevoice")
 
 /obj/structure/vending/sales/ui_action_fields(ui_key, action)
 	if (ui_key == "manage" && action == "changeprice")
 		return list("price")
+	if (ui_key == "manage" && action == "wages_set")
+		return list("pay", "coin", "days")
 	return ..()
 
 /obj/structure/vending/sales/ui_interact(mob/user, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = TRUE)
 	if (ui_key == "manage")
 		manage_interact(user, ui_key, ui, force_open)
 		return
+	if (ui_key == "till")
+		shop_till_window(user, ui, force_open)
+		return
+	if (ui_key == "clerk")
+		shop_clerk_window(user, ui, force_open)
+		return
+	if (shop_company())
+		shop_count_tray()
 	user.set_using_object(src)
 
 	var/list/data = list()
@@ -337,6 +368,13 @@
 	if (ui && ui.ui_key == "manage")
 		manage_act(action, params, user)
 		return
+	if (ui && ui.ui_key == "till")
+		shop_till_act(action, params, user)
+		return
+	if (ui && ui.ui_key == "clerk")
+		if (action == "wages_draw" && !shop_draw_wages(user))
+			to_chat(user, SPAN_NOTICE("You have no wages to draw yet."))
+		return
 	var/value = params["value"]
 	if (isliving(user))
 		if (user.stat || user.restrained())
@@ -372,6 +410,10 @@
 					to_chat(user, SPAN_WARNING("You can't buy from a company you operate or hold shares in."))
 					return
 
+				// The stall may have sold out, or the buyer walked off, while they chose.
+				if (!inp || !vend_ready || currently_vending || !(R in product_records) || R.amount < inp || !in_range(src, user) || user.stat)
+					return
+
 				if (R.price <= 0)
 					vend(R, user, inp)
 
@@ -384,9 +426,10 @@
 			pending_amount = 0
 
 		else if (action == "remove_money")
-			if (accepted_currency != "standard")
-				if (moneyin > 0)
-					new/obj/item/stack/money/fiat(loc, moneyin, accepted_currency)
+			if (shop_company())
+				shop_return_tray(user)
+			else if (accepted_currency != "standard")
+				shop_coins_mint(loc, moneyin, accepted_currency)
 			else if (map.ID == MAP_THE_ART_OF_THE_DEAL)
 				var/obj/item/stack/money/dollar/D = new/obj/item/stack/money/dollar(loc)
 				D.amount = round(moneyin/D.value)
@@ -408,10 +451,7 @@
 				if (D.amount == 0)
 					qdel(D)
 			else
-				var/obj/item/stack/money/goldcoin/GC = new/obj/item/stack/money/goldcoin(loc)
-				GC.amount = moneyin/GC.value
-				if (GC.amount == 0)
-					qdel(GC)
+				shop_coins_mint(loc, moneyin)
 			moneyin = 0
 			GLOB.nanomanager.update_uis(src)
 			return
@@ -458,6 +498,14 @@
 	currently_vending = R
 	pending_buyer = user
 	pending_amount = inp
+	if (shop_company())
+		if (!shop_charge(user, price_with_tax*inp, salestax*inp, civ_entry ? H.civilization : null, "[inp] [R.product_name]"))
+			return FALSE
+		pending_buyer = null
+		pending_amount = 0
+		vend(R, user, inp)
+		GLOB.nanomanager.update_uis(src)
+		return TRUE
 	if (moneyin < price_with_tax*inp)
 		status_message = "Please insert [price_with_tax*inp] to pay for the item."
 		status_error = FALSE
@@ -485,8 +533,7 @@
 						civ[11] = list()
 					civ[11][accepted_currency] = (civ[11][accepted_currency] || 0) + salestax*inp
 		if (accepted_currency != "standard")
-			if (moneyin > 0)
-				new/obj/item/stack/money/fiat(loc, moneyin, accepted_currency)
+			shop_coins_mint(loc, moneyin, accepted_currency)
 		else if (map.ID == MAP_THE_ART_OF_THE_DEAL)
 			var/obj/item/stack/money/dollar/D = new/obj/item/stack/money/dollar(loc)
 			D.amount = round(moneyin/D.value)
@@ -508,21 +555,7 @@
 			if (D.amount == 0)
 				qdel(D)
 		else
-			if (moneyin > 0 && moneyin <= 3)
-				var/obj/item/stack/money/coppercoin/NM = new/obj/item/stack/money/coppercoin(loc)
-				NM.amount = moneyin/NM.value
-				if (NM.amount <= 0)
-					qdel(NM)
-			else if (moneyin > 3 && moneyin <= 40)
-				var/obj/item/stack/money/silvercoin/NM = new/obj/item/stack/money/silvercoin(loc)
-				NM.amount = moneyin/NM.value
-				if (NM.amount <= 0)
-					qdel(NM)
-			else
-				var/obj/item/stack/money/goldcoin/NM = new/obj/item/stack/money/goldcoin(loc)
-				NM.amount = moneyin/NM.value
-				if (NM.amount <= 0)
-					qdel(NM)
+			shop_coins_mint(loc, moneyin)
 		moneyin = 0
 		pending_buyer = null
 		pending_amount = 0

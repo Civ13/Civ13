@@ -50,6 +50,12 @@
 		if (discord_play_session(M))
 			.++
 
+/// Shows the people playing from Discord what every client in the game is told.
+/proc/discord_players_hear(message)
+	for (var/mob/M in agent_characters)
+		var/datum/agent_character/discord/play = discord_play_session(M)
+		play?.capture(message)
+
 /// Returns TRUE when a person is looking at M's windows: in the game or on the page inside Discord.
 /proc/window_viewer(mob/M)
 	return M && (M.client || discord_play_session(M)) ? TRUE : FALSE
@@ -617,6 +623,9 @@
 		return "You are playing this character in the game now."
 	if (!istext(H.persistence_owner_ckey) || !discord_play_owned(id, H, H.persistence_owner_ckey))
 		return "Only your own saved characters can be played here."
+	// What they did would be lost: the updated world has already been given the save, or soon will be.
+	if (world_moving)
+		return "This land is moving to an updated server, and anything you did now would be lost. You can play again in a few minutes."
 	if (persistence_sleep_transfer_blocked() || map_storage.character_recovery_unready())
 		return "The world is saving or loading. Try again in a moment."
 	for (var/account in agent_discord_accounts(id) | owner_key_account(H.persistence_owner_ckey))

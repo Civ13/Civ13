@@ -33,7 +33,7 @@
 	if (limb_helm)
 		if (limb_helm.user == src && within_reach(limb_helm, src))
 			return "helm"
-		limb_helm = null
+		SET_WEAK(limb_helm, null)
 	var/obj/seat = buckled
 	if (!seat)
 		return null
