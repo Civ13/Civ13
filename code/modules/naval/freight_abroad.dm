@@ -423,7 +423,7 @@
 	// The crate being pulled, else the nearest one with something in it.
 	var/obj/structure/closet/crate/box = null
 	for (var/obj/structure/closet/crate/C in range(FREIGHT_BALE_REACH, src))
-		if (C.opened || length(C.freight_id) || !isturf(C.loc) || storey_out_of_reach(C, src) || !(locate(/obj/item) in C.contents))
+		if (C.opened || C.locked || C.welded || length(C.freight_id) || !isturf(C.loc) || storey_out_of_reach(C, src) || !(locate(/obj/item) in C.contents))
 			continue
 		if (H.pulling == C)
 			box = C

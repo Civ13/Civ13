@@ -10,8 +10,8 @@ Freight within one land is [separate](craft-core.md#contracts-and-freight).
 post. The row shows when the group has another land in `land_stages`, or when the
 board already holds such freight.
 
-1. **Send.** The goods are the item in the sender's other hand or what a closed
-   crate within 2 tiles holds: up to 20 things and 28 size units, one person's
+1. **Send.** The goods are the item in the sender's other hand or what a closed,
+   unlocked crate within 2 tiles holds: up to 20 things and 28 size units, one person's
    load. The item in the active hand is the pay. The sender names the land, the
    person or faction it is for, a deposit in coins (0 to 500) and 3, 7 or 14
    days. Goods and pay are sealed in one `/obj/item/freight_bale`, which waits in

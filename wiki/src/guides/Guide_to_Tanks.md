@@ -384,7 +384,7 @@ On linked servers you can hire someone to carry goods to [another land](Guide_to
 
 To send goods:
 
-1. Put the goods in your other hand, or in a closed crate within **2 tiles**. A bale is one person's load: up to 20 things, and no more than a large backpack holds. Send more in several bales.
+1. Put the goods in your other hand, or in a closed, unlocked crate within **2 tiles**. A bale is one person's load: up to 20 things, and no more than a large backpack holds. Send more in several bales.
 2. Hold the haulier's pay in your active hand and choose **Send goods**.
 3. Choose the land, and write the name of the person or the faction the goods are for. Only they, or you, can collect the bale from a depot there, so spell it right.
 4. Choose the deposit the haulier must leave, up to 500 copper, silver or gold coins, and whether they have 3, 7 or 14 real days. Ask for a deposit worth more than the goods and the pay if you don't know who will take it.

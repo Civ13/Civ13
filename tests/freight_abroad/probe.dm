@@ -121,6 +121,9 @@ var/haul_runtime = FALSE
 	var/obj/item/pay = ann.get_active_hand()
 	var/list/goods = A.goods_to_send(ann)
 	haul_check(goods.len == 2 && !freight_bale_refusal(goods), "a closed crate's goods make a bale")
+	box.locked = TRUE
+	haul_check(!A.goods_to_send(ann).len, "a locked crate is left alone")
+	box.locked = FALSE
 	haul_check(!A.offer_abroad(ann, goods, pay, "yard", "Greens", "silver_coin", 20, 7) && findtext(A.freight_refusal, "cannot be sent"), "a world that is not a land takes none")
 	haul_check(!A.offer_abroad(ann, goods, pay, "europe", "  ", "silver_coin", 20, 7) && findtext(A.freight_refusal, "address"), "a bale needs an address")
 	haul_check(!A.offer_abroad(ann, goods, pay, "europe", "Greens", "silver_coin", 501, 7) && !A.offer_abroad(ann, goods, pay, "europe", "Greens", "iron", 5, 7) && !A.offer_abroad(ann, goods, pay, "europe", "Greens", "silver_coin", 5, 90), "a deposit is a bounded number of coins, for a listed time")
