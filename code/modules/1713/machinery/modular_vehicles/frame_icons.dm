@@ -15,7 +15,10 @@
 		dir = 1
 	// A car drawn as one body (vehicle_body_art.dm).
 	var/list/body = body_look()
-	if (axis && mwheel)
+	// A tank's hull has its floor and its running gear in its own pictures (vehicle_armour_art.dm).
+	var/hull = vehicle_hull_look(body)
+	hull_floor(hull || body_has_wheels(body))
+	if (axis && mwheel && !hull)
 		if (broken)
 			icon = broken_icon
 		else
@@ -84,9 +87,10 @@
 						movemento.pixel_x = 0
 						movemento.pixel_y = body ? body_wheel_drop() : -22
 			// From the side, the wheels on the far side are out of sight behind the body.
-			if (!body || movemento.pixel_x || movemento.pixel_y)
+			if (!body || (!body_has_wheels(body) && (movemento.pixel_x || movemento.pixel_y)))
 				overlays += movemento
-	body_floor(body ? body[3] : null)
+	if (!hull && !body_has_wheels(body))
+		body_floor(body ? body[3] : null)
 	if (body)
 		draw_body(body)
 		return

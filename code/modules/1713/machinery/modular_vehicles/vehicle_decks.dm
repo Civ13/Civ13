@@ -140,6 +140,14 @@
 	if (!roof || noroof || !vehicle_deck_covered(src))
 		return null
 	if (!deck_cover || deck_cover_of != roof)
+		deck_cover_of = roof
+		var/list/look = body_look()
+		deck_cover = look ? vehicle_body_cover(look, dir, override_color || axis.color) : null
+		if (deck_cover)
+			deck_cover.loc = src
+			deck_cover.layer = VEHICLE_DECK_COVER_LAYER
+			deck_cover.pixel_y = VEHICLE_DECK_PIXEL_Y
+			return deck_cover
 		deck_cover = image(roof)
 		deck_cover.appearance = roof.appearance
 		deck_cover.loc = src
@@ -157,7 +165,6 @@
 			up.color = istext(wall.color) ? BlendRGB(wall.color, "#ffffff", VEHICLE_DECK_COVER_LIGHTEN) : wall.color
 			up.appearance_flags |= RESET_COLOR
 			deck_cover.overlays += up
-		deck_cover_of = roof
 	return deck_cover
 
 // The vehicle M is riding on top of, or null.

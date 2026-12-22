@@ -238,9 +238,10 @@
 	return M
 
 /obj/structure/bed/chair/drivers/update_icon()
-	return
+	fit_airframe() // aircraft_skin.dm
 
 /obj/structure/bed/chair/drivers/post_buckle_mob()
+	fit_airframe()
 	if (axis)
 		SET_LAZY_ON(axis, driver, buckled_mob)
 	refresh_seated_vision()

@@ -581,11 +581,15 @@
 /mob/living/human/proc/sync_vehicle_roofs(list/images, list/previous, turf/view_loc, view_dist)
 	var/list/want = list()
 	if (view_loc)
+		var/riding = vehicle_deck_axis(src)
 		var/obj/structure/vehicleparts/frame/found
 		for (var/obj/structure/vehicleparts/frame/FRL in loc)
 			found = FRL
 		for (var/obj/structure/vehicleparts/frame/FR in range(view_dist, view_loc))
 			if (found && (FR.axis == found.axis || FR == found) && !(buckled && looking))
+				// Someone up on the roof or the upper deck sees what they stand on, not the seats under it.
+				if (FR.roof && FR.axis && riding == FR.axis)
+					want[FR.roof] = TRUE
 				continue
 			if (FR.roof)
 				want[FR.roof] = TRUE

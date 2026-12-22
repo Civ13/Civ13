@@ -1,15 +1,23 @@
-# How modular cars and boats are drawn
+# How modular vehicles are drawn
 
 ```bash
 python3 tests/ecology_spawning/run_linux.py . tests/vehicle_looks/probe.dm 300
 python3 tests/sprites/create_car_bodies.py --check
+python3 tests/sprites/create_special_bodies.py --check
+python3 tests/sprites/create_armour_bodies.py --check
+python3 tests/sprites/create_aircraft_skins.py --check
+python3 tests/sprites/create_airframe_fittings.py --check
+python3 tests/sprites/create_airframe_damage.py --check
 python3 tests/sprites/create_boat_hulls.py --check
 python3 tests/sprites/create_boat_frames.py --check
 ```
 
-The probe runs `modular_vehicles/vehicle_body_art.dm` and `ships/hull_shape.dm` in the shared fixture:
+The probe runs `modular_vehicles/vehicle_body_art.dm`, `vehicle_armour_art.dm`, `aircraft/aircraft_skin.dm` and `ships/hull_shape.dm` in the shared fixture:
 
 - **Cars:** every works car and truck is one whole body in all four headings, from pictures that exist; a car with a frame missing goes back to plain walls until it is mended.
+- **Buses, special trucks, rovers, traction engine:** each gets its own body, a project in the workshop too; the traction engine draws her own plates and wheels; a covered bus has her upper storey over her riders, and only a rider upstairs sees the deck.
+- **Tanks, carriers, half-tracks:** every premade one is one hull in all four headings, with a picture for each part inside and out; tracks run, stop and break; a tank with a frame missing gets plain frames back.
+- **Planes:** every hangar model has a picture for every section after each quarter turn, and gliders, twins, jets and bombers get theirs.
 - **Boats:** decks one to nine tiles wide, square or stepped at the bow, ask only for hull pieces in the sheet; the hull hangs from the outer deck tiles and is no object on the water; a side shot through shows its hole; a frame taken off leaves the hull behind.
 
 The `--check` runs fail when a sheet no longer matches the script that draws it.

@@ -88,6 +88,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 					return
 				else
 					W.update_icon()
+			hull_run(TRUE)
 			if (do_move())
 				// Every tile driven wears the running gear (vehicle_wear.dm).
 				wear_running_gear()
@@ -117,6 +118,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	moving = FALSE
 	currentspeed = 0
 	glide_rest()
+	hull_run(FALSE)
 	for (var/obj/structure/vehicleparts/movement/W in wheels)
 		W.update_icon()
 	return

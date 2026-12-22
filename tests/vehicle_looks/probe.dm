@@ -1,4 +1,5 @@
-// How modular cars and boats are drawn (vehicle_body_art.dm, ships/hull_shape.dm).
+// How modular vehicles are drawn (vehicle_body_art.dm, vehicle_armour_art.dm,
+// aircraft/aircraft_skin.dm, ships/hull_shape.dm).
 // Timers do not run here, so the checks call the refresh a timer would.
 /world
 	hub = ""
@@ -93,13 +94,22 @@ var/looks_runtime_error = FALSE
 		if (!F.body_look())
 			.++
 
-/proc/looks_scrap(obj/structure/vehicleparts/axis/A)
+/// Clears a vehicle and what stood in it away, all but keep.
+/proc/looks_scrap(obj/structure/vehicleparts/axis/A, obj/keep)
+	var/list/tiles = list()
+	for (var/obj/O in A.components)
+		tiles |= O.loc
 	for (var/obj/O in A.components.Copy())
 		qdel(O)
 	qdel(A)
+	// What stood in it, such as a bus's stairs.
+	for (var/turf/T in tiles)
+		for (var/obj/O in T)
+			if (O != keep)
+				qdel(O)
 
 /proc/looks_cars()
-	var/list/cars = list(/obj/effects/premadevehicles/asno/piccolino, /obj/effects/premadevehicles/asno/quattroporte, /obj/effects/premadevehicles/ubermacht/erstenklasse, /obj/effects/premadevehicles/smc/falcon, /obj/effects/premadevehicles/smc/wyoming, /obj/effects/premadevehicles/yamasaki/shinobu, /obj/effects/premadevehicles/yamasaki/kazoku, /obj/effects/premadevehicles/car/mercedes, /obj/effects/premadevehicles/car/tigr, /obj/effects/premadevehicles/car/toyota, /obj/effects/premadevehicles/truck/daf, /obj/effects/premadevehicles/truck/kamaz)
+	var/list/cars = list(/obj/effects/premadevehicles/asno/piccolino, /obj/effects/premadevehicles/asno/quattroporte, /obj/effects/premadevehicles/ubermacht/erstenklasse, /obj/effects/premadevehicles/smc/falcon, /obj/effects/premadevehicles/smc/wyoming, /obj/effects/premadevehicles/yamasaki/shinobu, /obj/effects/premadevehicles/yamasaki/kazoku, /obj/effects/premadevehicles/car/mercedes, /obj/effects/premadevehicles/car/tigr, /obj/effects/premadevehicles/car/toyota, /obj/effects/premadevehicles/truck/daf, /obj/effects/premadevehicles/truck/kamaz, /obj/effects/premadevehicles/isuzu/type94, /obj/effects/premadevehicles/kurogane/type95, /obj/effects/premadevehicles/rover/open, /obj/effects/premadevehicles/rover/sealed, /obj/effects/premadevehicles/traction_engine, /obj/effects/premadevehicles/bus/doubledecker, /obj/effects/premadevehicles/bus/doubledecker/covered)
 	for (var/path in cars)
 		var/bad = 0
 		var/shapes = list()
@@ -133,6 +143,174 @@ var/looks_runtime_error = FALSE
 	A.body_refresh()
 	looks_check(!looks_bare(A), "a mended car has its body back")
 	looks_scrap(A)
+
+/// Returns the vehicle a works builds from this path, heading d.
+/proc/looks_works(path, d)
+	var/obj/effects/premadevehicles/P = new path(null, TRUE)
+	return looks_spawn(P.tocreate, P.axis, P.custom_color, locate(10, 10, 1), d)
+
+/// Returns the states of sheet as a lookup list.
+/proc/looks_states(sheet)
+	. = list()
+	for (var/state in icon_states(sheet))
+		.[state] = TRUE
+
+/mob/living/human/looks_probe/New(turf/T)
+	loc = T
+
+/mob/living/human/looks_probe/Destroy()
+	return QDEL_HINT_LETMELIVE
+
+// Buses, special trucks, rovers and the traction engine.
+/proc/looks_specials()
+	var/list/makes = list(/obj/effects/premadevehicles/isuzu/type94 = "isuzu", /obj/effects/premadevehicles/kurogane/type95 = "kurogane", /obj/effects/premadevehicles/rover/open = "rover", /obj/effects/premadevehicles/rover/sealed = "rover", /obj/effects/premadevehicles/smc/wyoming = "wyoming", /obj/effects/premadevehicles/traction_engine = "traction", /obj/effects/premadevehicles/bus/doubledecker = "bus")
+	for (var/path in makes)
+		var/obj/structure/vehicleparts/axis/A = looks_works(path, SOUTH)
+		var/obj/structure/vehicleparts/frame/F = locate() in A.components
+		var/list/look = F.body_look()
+		looks_check(look && look[1] == makes[path], "[path] is drawn as [makes[path]]")
+		looks_scrap(A)
+
+	// A project in the workshop shows the same body.
+	var/obj/effects/premadevehicles/plan = new /obj/effects/premadevehicles/traction_engine(null, TRUE)
+	var/list/planned = vehicle_project_body_plan(plan.tocreate, "traction")
+	var/list/first = planned ? planned[planned[1]] : null
+	looks_check(planned && planned.len == 6 && first[1] == "traction" && length(vehicle_project_body_images(first, "#ffffff")) == 4, "a traction engine being built shows her own body")
+
+	var/obj/structure/vehicleparts/axis/A = looks_works(/obj/effects/premadevehicles/traction_engine, WEST)
+	var/list/sheet = looks_states('icons/obj/vehicles/car_bodies/traction_open.dmi')
+	var/bad = 0
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		var/list/look = F.body_look()
+		for (var/part in list("fp", "ft", "p", "t"))
+			if (!sheet["[look[2]]_[part]"] || !looks_state(F, "[look[2]]_[part]"))
+				bad++
+		if (F.icon_state != "")
+			bad++
+	looks_check(!bad, "a traction engine draws her own plates and wheels in place of the square frames")
+	var/obj/structure/bed/chair/seat = null
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		seat = seat || locate(/obj/structure/bed/chair) in F.loc
+	looks_check(seat.pixel_y > initial(seat.pixel_y), "her driver sits up over the back wheels")
+	looks_scrap(A, seat)
+	seat.fit_airframe()
+	looks_check(seat.pixel_y == initial(seat.pixel_y), "a seat off her is back at its own height")
+	qdel(seat)
+
+	A = looks_works(/obj/effects/premadevehicles/bus/doubledecker/covered, EAST)
+	bad = 0
+	var/stairs = 0
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		var/image/cover = F.deck_cover_image()
+		if (!cover || cover.icon != 'icons/obj/vehicles/car_bodies/bus_cover.dmi' || cover.layer <= F.roof.layer || cover.pixel_y <= 0)
+			bad++
+		var/list/look = F.body_look()
+		if (copytext(look[2], 6) == "s" && (locate(/obj/structure/vehicle_stairs) in F.loc))
+			stairs++
+	looks_check(!bad, "a covered bus has her upper storey over her riders")
+	looks_check(stairs == 1, "the stairs come up through the upper deck")
+	// Someone up there sees the deck, someone below sees the seats, and neither sees the cover.
+	var/obj/structure/vehicleparts/frame/under = locate() in A.components
+	var/mob/living/human/looks_probe/H = new(under.loc)
+	var/list/seen = list()
+	H.sync_vehicle_roofs(seen, null, H.loc, 5)
+	looks_check(!(under.roof in seen) && !(under.deck_cover_image() in seen), "a passenger below sees no roof")
+	H.vehicle_deck = under
+	seen = list()
+	H.sync_vehicle_roofs(seen, null, H.loc, 5)
+	looks_check((under.roof in seen) && !(under.deck_cover_image() in seen), "a rider upstairs sees the deck they stand on")
+	H.vehicle_deck = null
+	H.loc = null
+	looks_scrap(A)
+
+// Tanks, carriers and half-tracks.
+/proc/looks_tanks()
+	var/list/sheets = list()
+	for (var/path in subtypesof(/obj/effects/premadevehicles/tank) + subtypesof(/obj/effects/premadevehicles/apc))
+		var/bad = 0
+		var/list/shapes = list()
+		for (var/d in list(NORTH, SOUTH, EAST, WEST))
+			var/obj/structure/vehicleparts/axis/A = looks_works(path, d)
+			bad += looks_bare(A)
+			var/shape = ""
+			for (var/list/row in A.body_grid())
+				for (var/obj/structure/vehicleparts/frame/F in row)
+					var/list/look = F.body_look()
+					if (!look)
+						continue
+					shape += "[look[1]]:[look[2]];"
+					if (!sheets[look[1]])
+						sheets[look[1]] = list(looks_states(vehicle_hull_sheet(look[1], FALSE)), looks_states(vehicle_hull_sheet(look[1], TRUE)))
+					var/list/closed = sheets[look[1]][1]
+					var/list/open = sheets[look[1]][2]
+					var/place = "[copytext(look[2], 1, 5)]w"
+					var/list/inside = list("p", "t", "f", "fx")
+					if (copytext(look[2], 4, 5) != "m")
+						inside += list("k", "km", "kx")
+						if (!closed["[copytext(look[2], 1, 5)]o_p"])
+							bad++
+					for (var/part in inside)
+						if (!open["[place]_[part]"])
+							bad++
+					if (!closed["[look[2]]_p"] || !closed["[look[2]]_t"])
+						bad++
+			shapes |= shape
+			looks_scrap(A)
+		looks_check(!bad, "[path] is drawn as one hull in every heading")
+		looks_check(length(shapes) == 1, "[path] has the same hull whichever way it heads")
+
+	var/obj/structure/vehicleparts/axis/A = looks_works(/obj/effects/premadevehicles/tank/t34, NORTH)
+	A.hull_run(TRUE)
+	looks_check(looks_ending(A, "_km"), "a moving tank's tracks run")
+	A.hull_run(FALSE)
+	looks_check(!looks_ending(A, "_km") && looks_ending(A, "_k"), "a stopped tank's tracks stand still")
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		if (F.mwheel)
+			F.mwheel.broken = TRUE
+			F.update_icon()
+			looks_check(looks_ending(A, "_kx"), "a thrown track shows")
+			break
+	// Plates taken off leave the frames as they were.
+	var/obj/structure/vehicleparts/frame/lost = locate() in A.components
+	A.components -= lost
+	A.body_refresh()
+	var/obj/structure/vehicleparts/frame/left = locate() in A.components
+	looks_check(!A.body_looks && left.icon_state != "", "a tank with a frame missing has her plain floor and walls")
+	A.components += lost
+	looks_scrap(A)
+
+/// Returns TRUE when a frame of A draws a state ending so.
+/proc/looks_ending(obj/structure/vehicleparts/axis/A, ending)
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		for (var/entry in F.overlays)
+			var/image/I = entry
+			if (copytext("[I.icon_state]", -length(ending)) == ending)
+				return TRUE
+	return FALSE
+
+// Every plane of the hangar.
+/proc/looks_planes()
+	var/list/want = list("Glider" = "glider", "Twin-engine plane" = "twin", "Jet fighter" = "jet", "Heavy bomber" = "bomber", "Medium bomber" = "bomber", "Troop transport" = "", "Light plane" = "")
+	for (var/model in aircraft_models())
+		var/obj/structure/vehicleparts/axis/aircraft/A = build_aircraft_model(model, locate(10, 10, 1))
+		if (!A)
+			looks_check(FALSE, "[model] is built")
+			continue
+		var/list/missing = list()
+		for (var/turn in 1 to 4)
+			for (var/obj/structure/vehicleparts/frame/car/aircraft/F in A.components)
+				F.update_icon()
+				var/list/known = looks_states(F.icon)
+				var/state = F.skin_state()
+				if (!known[state])
+					missing |= state
+				if (F.roof && F.roof.icon_state != "" && F.roof.icon_state != state)
+					missing |= "roof [F.roof.icon_state]"
+			A.do_matrix(A.dir, turn(A.dir, 90), "left")
+		looks_check(!missing.len, "every section of the [model] has a picture[missing.len ? ": [jointext(missing, ", ")]" : ""]")
+		if (!isnull(want[model]))
+			looks_check(A.airframe_look() == want[model], "the [model] is drawn as [want[model] || "a plain plane"]")
+		looks_scrap(A)
 
 /proc/looks_boat(n, l, steel, d)
 	var/list/layout = list()
@@ -219,6 +397,9 @@ var/looks_runtime_error = FALSE
 		for (var/turf/T in world)
 			T.ChangeTurf(/turf/floor/plating)
 		looks_cars()
+		looks_specials()
+		looks_tanks()
+		looks_planes()
 		looks_boats()
 	catch(var/exception/e)
 		looks_check(FALSE, "exception [e] [e.file]:[e.line]")

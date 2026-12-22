@@ -422,6 +422,9 @@ var/global/list/license_plate_numbers = list()
 					else
 						pixel_x = -27
 						pixel_y = 0
+		// The far end of a double-decker is out of sight behind her upper deck.
+		var/obj/structure/vehicleparts/frame/F = locate(/obj/structure/vehicleparts/frame) in loc // any storey: a vehicle's frame takes the whole tile
+		layer = (F?.upper_deck && dir == (front ? NORTH : SOUTH)) ? 10.5 : initial(layer)
 /obj/structure/vehicleparts/license_plate/us
 	icon_state = "license_plate_us"
 /obj/structure/vehicleparts/license_plate/us/front
