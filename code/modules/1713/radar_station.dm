@@ -142,7 +142,8 @@
 /// Returns one scope line for a contact from what the radar saw of it.
 /obj/structure/radar_station/proc/radar_readout(name, distance, bearing, heading, high, list/reply, closing = null)
 	var/line = "[capitalize(name)]"
-	if (reply)
+	// A pod or a freighter may be called what she is.
+	if (reply && !(isnum(closing) && findtext(name, reply[1])))
 		line += ", [reply[1]]"
 	if (isnum(closing))
 		return "[line]: [distance] m [bearing], [space_closing_text(closing)]."

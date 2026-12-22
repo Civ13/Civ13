@@ -4573,6 +4573,8 @@ var XTA={'in':'AUTODOCK','out':'UNDOCK, FLY OUT','stop':'TAKE CONTROL'};
 function xtAuto(){if(R.kind!='spacecraft'||!R.d||!R.d.can_auto)return;go('auto');flash(R.page=='DOCK'?'dk_auto':'xk_auto');}
 function xtAnswer(v){if(R.kind=='spacecraft'&&R.page=='TRAFFIC')go('answer',v);}
 function xtXpdr(){if(R.kind=='spacecraft'&&R.page=='TRAFFIC')go('xpdr');}
+// What she is, unless her name says it already.
+function xtTy(c){return String(c.name).toLowerCase().indexOf(String(c.type).toLowerCase())<0;}
 function xtSp(n){n=Number(n)||0;return (n>0?'+':n<0?'-':'')+fig(Math.abs(n));}
 function spTraffic(d){
 var i,h='',cs=d.contacts||[],al=Number(d.alert)||0,x=d.xpdr=='on',st=$('xt_stat'),c,col;
@@ -4583,7 +4585,7 @@ $('xt_xp').className='an fix r '+(x?'cyan':'amber');$('xt_xp').innerHTML='<b>'+(
 $('xt_rng').innerHTML=num(d.range)+' M &middot; '+(x?'TRANSPONDERS':'RADAR ALONE '+num(d.near)+' M');
 xtPlot(d,cs);
 var room=Math.max(2,Math.floor(($('xt_list').clientHeight-8)/27)),more=cs.length-room,n=more>0?room-1:cs.length;
-for(i=0;i<n;i++){c=cs[i];col=tfCol(c);h+='<div class="tg sm ro" style="border-color:'+(c.level?col:'#0e2a33')+'" title="'+esc((c.bare?'Unidentified craft':c.name+', '+c.type)+(c.plan?', bound for '+c.plan:''))+'"><span class="tn" style="color:'+col+'">'+(c.bare?'UNIDENTIFIED':up(c.name)+' &middot; '+up(c.type))+'</span><span class="tw">'+xtSp(c.closing)+'</span><span class="ta">'+num(c.dist)+'</span></div>';}
+for(i=0;i<n;i++){c=cs[i];col=tfCol(c);h+='<div class="tg sm ro" style="border-color:'+(c.level?col:'#0e2a33')+'" title="'+esc((c.bare?'Unidentified craft':c.name+(xtTy(c)?', '+c.type:''))+(c.plan?', bound for '+c.plan:''))+'"><span class="tn" style="color:'+col+'">'+(c.bare?'UNIDENTIFIED':up(c.name)+(xtTy(c)?' &middot; '+up(c.type):''))+'</span><span class="tw">'+xtSp(c.closing)+'</span><span class="ta">'+num(c.dist)+'</span></div>';}
 if(more>0)h+='<div class="tg sm more"><span class="tn">'+(more+1)+' more beyond</span></div>';
 $('xt_list').innerHTML=h||'<div class="dim" style="padding:4px 2px;line-height:16px">No craft in range.</div>';
 h=d.call?'<div class="lk">TRAFFIC CONTROL CALLED</div><div id="xt_words" title="'+esc(d.call)+'">'+esc(d.call)+'</div>':'<div class="dim" style="font-size:11px;line-height:14px;padding-bottom:4px">'+(d.tower?'A traffic console has her on its picture. No call yet.':'No traffic console has her on its picture.')+'</div>';

@@ -380,10 +380,11 @@ if(k[i][3]=='sat'){g.moveTo(x-6,y);g.lineTo(x+6,y);g.stroke();g.fillRect(x-2,y-2
 // In open space the last line is her range and how fast she closes, in metres.
 function tag(c){if(!c[8])return;var x=px(c[0]),y=py(c[1]),X=c[8],l2=String(X[0]).toUpperCase()+(SP?'':'  '+(HEAD[c[2]]||'')),l3=SP?'RNG '+X[1]+'  CLS '+(X[2]>0?'+':'')+X[2]:'ALT '+X[1]+(c[3]?' HIGH':'')+'  SPD '+X[2],l4=TW&&c[10]?'TO '+String(c[10]).toUpperCase():'',w,h=l4?59:46,tx,ty,n,q;
 g.font='bold 12px Verdana,sans-serif';w=g.measureText(c[4]).width;g.font='bold 10px Verdana,sans-serif';w=Math.max(w,g.measureText(l2).width,g.measureText(l3).width,l4?g.measureText(l4).width:0)+14;
-// Beside her, clear of the other tags and aircraft where it can be: right, left, then above and below.
+// Beside her, clear of the other tags, aircraft and docking ports where it can be: right, left, then above and below.
 var at=[[x+18,y-h/2-4],[x-18-w,y-h/2-4],[x+18,y-h-14],[x+18,y+14],[x-18-w,y-h-14],[x-18-w,y+14]],k,ok,o;
 for(k=0;k<at.length;k++){tx=at[k][0];ty=at[k][1];ok=tx>=4&&tx+w<=W-4&&ty>=4&&ty+h<=H-4;
 for(n=0;ok&&n<TAGS.length;n++){q=TAGS[n];if(tx<q[0]+q[2]+3&&tx+w+3>q[0]&&ty<q[1]+q[3]+3&&ty+h+3>q[1])ok=false;}
+for(n=0;ok&&SP&&D.p&&n<D.p.length;n++){o=D.p[n];if(px(o[0])>tx-6&&px(o[0])<tx+w+6&&py(o[1])>ty-6&&py(o[1])<ty+h+6)ok=false;}
 for(n=0;ok&&n<D.c.length;n++){o=D.c[n];if(o!==c&&px(o[0])>tx-11&&px(o[0])<tx+w+11&&py(o[1])>ty-11&&py(o[1])<ty+h+11)ok=false;}
 if(ok)break;}
 if(!ok){tx=x+18;if(tx+w>W-4)tx=x-18-w;ty=Math.max(4,Math.min(H-h-4,y-h/2-4));}
@@ -412,11 +413,14 @@ for(i=0;i<D.c.length;i++){c=D.c[i];d=el('div',c[6]);d.className=(!c[8]?'u':c[5]?
 // The tower's own part: the aircraft picked, what she has filed and the calls the tower can make to her.
 function send(id){return function(){location.href='byond://?src='+REF+';call='+id+';to='+encodeURIComponent(SEL)+(RW?';rw='+encodeURIComponent(RW):'');};}
 function strips(){var n=[],i,k,s;if(SP){k=D.p||[];for(i=0;i<k.length;i++)n.push(k[i][5]);return n;}for(i=0;i<D.i.length;i++)n.push(String(D.i[i][4]));for(i=0;i<D.r.length;i++){s='RWY '+D.r[i][5];for(k=0;k<n.length;k++)if(n[k]==s)break;if(k==n.length)n.push(s);}return n;}
+// The station's ports in words, in the colours of the picture.
+function berths(I){var p=D.p||[],d,i,s;if(!p.length)return;d=el('div','Docking ports: ');d.className='d';
+for(i=0;i<p.length;i++){s=el('span',p[i][5]+' '+(p[i][4]=='dark'?'no lit beacon':p[i][4]=='assigned'?'given to a craft':p[i][4]));s.style.color=p[i][4]=='free'?'#2fd16a':p[i][4]=='dark'?'#c9ced6':'#e2a63a';s.style.marginRight='12px';d.appendChild(s);}I.appendChild(d);}
 // Two parts: what the tower knows of her, rewritten each sweep, and the runway list and call buttons, rebuilt only when the
 // aircraft picked or the land's runways change, so a sweep or an answer does not close an open list or take a button's focus.
 function panel(){if(!TW)return;var P=document.getElementById('twr'),c=picked(),I,B,i,d,b,s,o,n,sg;
 if(!P.firstChild){I=el('div');B=el('div');P.appendChild(I);P.appendChild(B);}else{I=P.firstChild;B=P.lastChild;}
-while(I.firstChild)I.removeChild(I.firstChild);n=c&&c[8]?strips():[];sg=c&&c[8]?c[9]+'~'+n.join('|'):'';
+while(I.firstChild)I.removeChild(I.firstChild);if(SP)berths(I);n=c&&c[8]?strips():[];sg=c&&c[8]?c[9]+'~'+n.join('|'):'';
 if(sg!==PSG){PSG=sg;while(B.firstChild)B.removeChild(B.firstChild);
 if(sg){b=el('div');b.className='b';
 if(n.length){s=el('select');o=el('option',SP?'no port named':'no runway named');o.value='';s.appendChild(o);for(i=0;i<n.length;i++){o=el('option',SP?'Port '+n[i]:n[i]);o.value=n[i];if(n[i]==RW)o.selected=true;s.appendChild(o);}
