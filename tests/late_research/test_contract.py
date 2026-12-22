@@ -227,8 +227,12 @@ class LateLines(unittest.TestCase):
         rows = [line.split(",") for line in self.recipes.splitlines() if line.startswith("RECIPE: ")]
         gates = dict(re.findall(r'"(/[\w/]+)" = "(\w+)"', self.nodes))
         mine = {path: node for path, node in gates.items() if node in self.NEW}
-        self.assertEqual(len(mine), 19)
+        self.assertEqual(len(mine), 20)
         by_path = {row[2]: row for row in rows}
+        # The guided bomb casing is a factory product (config/crafting/factory_recipes.txt).
+        guided = "/obj/item/weapon/aircraft_bomb/guided"
+        self.assertRegex(read("config/crafting/factory_recipes.txt"), r"(?m)^FACTORY: [^|]*\|" + guided + r"\|.*\|guided_weapons$")
+        self.assertEqual(mine.pop(guided), "guided_weapons")
         for path in mine:
             self.assertIn(path, by_path, path)
             self.assertEqual(len(by_path[path]), 13, path)

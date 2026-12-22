@@ -52,7 +52,7 @@ var/naval_runtime_error = FALSE
 
 	// ---- Codes and the ready-made sheets ----
 	var/list/examples = vehicle_draught_examples()
-	naval_check(examples.len == 5, "five ready-made sheets")
+	naval_check(examples.len == 7, "seven ready-made sheets")
 	for (var/datum/vehicle_draught/E in examples)
 		var/datum/design_report/R = E.check_design()
 		naval_check(!R.blocked(), "the [E.name] can be built as drawn ([jointext(R.texts(DESIGN_ERROR), " ")])")
