@@ -44,8 +44,7 @@ retain their existing delay and scheduler shutdown path.
 
 Manual Save Map and Load Map retain their legacy formats and behavior outside an
 active transaction or unresolved intent. Existing persistence-mode autoload skips
-its ordinary path when an intent owns startup. OpenDream is rejected before saving;
-its supervisor protocol is outside this native transaction's acceptance.
+its ordinary path when an intent owns startup.
 
 The round-start webhook and OOC log entry wait for the startup decision. Fresh
 rounds use the generated ID; an automatic, manual or intent-driven recovery sends

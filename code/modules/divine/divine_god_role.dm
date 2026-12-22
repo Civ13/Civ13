@@ -8,7 +8,8 @@
 // god staff gave them (Divine Patron > Pantheon > Give a god player a god, or
 // Hand over a god). They can't rename their god, see who plays other gods,
 // see players' keys or karma, tend repositories, list the stained, hand out
-// heteromorph forms or open the Admin Map.
+// heteromorph forms or open the Admin Map. A Champion who became a minor god
+// (divine_rising.dm) has the same role without a line in the admins file.
 //
 // Every divine tool checks divine_rights() instead of R_ADMIN: true for staff
 // with admin rights and for God-role players. Staff-only tools keep R_ADMIN.
@@ -45,9 +46,12 @@ var/global/list/divine_god_role = null
 	else if (istype(who, /client))
 		var/client/C = who
 		who = C.ckey
-	if (!istext(who) || !islist(divine_god_role))
+	if (!istext(who))
 		return FALSE
-	return divine_god_role[ckey(who)] ? TRUE : FALSE
+	who = ckey(who)
+	if (islist(divine_god_role) && divine_god_role[who])
+		return TRUE
+	return divine_minor_player(who) ? TRUE : FALSE // divine_rising.dm: a Champion staff let become a minor god
 
 // Staff with admin rights. They see keys, karma and every staff tool.
 /proc/divine_staff_client(client/C)

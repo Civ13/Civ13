@@ -457,7 +457,7 @@ nanoui is used to open and update nano browser uis
 	paper_authoring_notify(src, "close")
 	is_auto_updating = FALSE
 	GLOB.nanomanager.ui_closed(src)
-	user << browse(null, "window=[window_id]")
+	show_browse(user, null, "window=[window_id]")
 	for (var/datum/nanoui/child in children.Copy())
 		child.close()
 	children.Cut()

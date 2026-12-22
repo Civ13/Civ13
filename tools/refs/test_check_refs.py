@@ -15,6 +15,8 @@ FIXTURE = {
 	var/obj/door/door = null // the door it opens
 	var/tmp/mob/user = null
 	var/obj/item/cell/cell = null // carried
+	var/tmp/obj/screen/panel = null // owned
+	var/obj/lock/parent_lock = null // holder: the lock it sits in
 	var/obj/item/ammo_type = /obj/item/ammo
 	var/obj/item/manual = new /obj/item/manual
 	var/turf/home = null
@@ -26,7 +28,7 @@ FIXTURE = {
 	var/obj/door/other = D
 	door = D
 	src.door = other
-	if (door) door.opener = src
+	if (door) { door.opener = src }
 	D.opener = src
 
 /obj/lever/proc/press(mob/M)
@@ -45,6 +47,11 @@ FIXTURE = {
 	var/obj/lever/opener = null
 
 /obj/lever/var/obj/door/backup = null
+
+/obj/lever/proc/pass_on(obj/door/D)
+	door.opener.door = D
+	src.door.opener.door = D
+	if (D) door = D
 
 /proc/helper()
 	var/obj/door/D = null
@@ -127,6 +134,9 @@ class CheckRefsTest(unittest.TestCase):
         self.assertEqual(links[1], '\tLAZY_VAR(/obj/door, door)  // the door it opens')
         self.assertIn('\tSET_LAZY(door, D)', links)
         self.assertIn('\tSET_LAZY(door, other)', links)
+        self.assertIn('\tSET_LAZY_ON(door.opener, door, D)', links)  # a chain of typed fields
+        self.assertIn('\tif (D) SET_LAZY(door, D)', links)
+        self.assertIn('\tSET_LAZY_ON(src.door.opener, door, D)', links)
         self.assertIn('\tSET_WEAK(user, M)', links)
         self.assertIn('\tdoor = 5', links)  # a proc local of the same name is left alone
         other = (self.root / 'code/other.dm').read_text(encoding='utf-8')
@@ -136,7 +146,7 @@ class CheckRefsTest(unittest.TestCase):
         self.assertIn('\tvar/obj/lever/opener = null', links)
         manual = '\n'.join(out['manual'])
         self.assertIn('write to opener through vars[]', manual)
-        self.assertIn('links.dm:16: write to opener inside an expression', manual)
+        self.assertIn('links.dm:18: write to opener inside an expression', manual)
         self.assertIn('/obj/door.opener was left unconverted', manual)
         self.assertEqual(out['fixed'], ['/obj/lever.door', '/obj/lever.user'])
         self.assertEqual(cr.load_baseline(baseline), {'/obj/crate.door'})

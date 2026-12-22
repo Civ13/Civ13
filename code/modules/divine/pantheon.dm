@@ -129,6 +129,12 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 			var/list/row = pantheon_clean_relation(pair, raw["relations"][pair])
 			if (row)
 				rel[pair] = row
+	var/list/wars = divine_wars_clean(raw["wars"]) // divine_holy_war.dm
+	if (wars)
+		pantheon_data["wars"] = wars
+	var/list/council = divine_council_clean(raw["council"]) // divine_council.dm
+	if (council)
+		pantheon_data["council"] = council
 	return pantheon_data
 
 /proc/pantheon_save()
@@ -145,7 +151,7 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 	var/list/domains = list()
 	if (islist(row["domains"]))
 		for (var/d in row["domains"])
-			if ((d in pantheon_domains()) && !(d in domains) && domains.len < PANTHEON_MAX_DOMAINS)
+			if ((d in pantheon_domains()) && !(d in domains) && domains.len < (istext(row["patron"]) ? 1 : PANTHEON_MAX_DOMAINS))
 				domains += d
 	.["domains"] = domains
 	.["ethos"] = (row["ethos"] in pantheon_ethos_list()) ? row["ethos"] : "balanced"
@@ -170,7 +176,39 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 		if (daily.len)
 			.["daily"] = daily
 	.["status"] = row["status"] == "fallen" ? "fallen" : "active"
-	for (var/field in list("last_played", "fell_at", "since"))
+	var/list/blessings = divine_blessings_clean(row["blessings"]) // divine_domains.dm
+	if (blessings)
+		.["blessings"] = blessings
+	var/list/trials = divine_trials_clean(row["trials"]) // divine_trials.dm
+	if (trials)
+		.["trials"] = trials
+	if (istext(row["patron"])) // divine_rising.dm: a minor god
+		.["patron"] = row["patron"]
+	var/list/rising = divine_rising_clean(row["rising"])
+	if (rising)
+		.["rising"] = rising
+	var/list/pledges = divine_pledges_clean(row["pledges"]) // divine_alliances.dm
+	if (pledges)
+		.["pledges"] = pledges
+	var/list/joint_asks = divine_joint_clean(row["joint_asks"])
+	if (joint_asks)
+		.["joint_asks"] = joint_asks
+	var/list/relics = divine_relics_clean(row["relics"]) // divine_relics.dm
+	if (relics)
+		.["relics"] = relics
+	var/list/dreams = divine_dreams_clean(row["dreams"]) // divine_portents.dm
+	if (dreams)
+		.["dreams"] = dreams
+	var/list/prophecies = divine_prophecies_clean(row["prophecies"])
+	if (prophecies)
+		.["prophecies"] = prophecies
+	var/list/flock = god_flock_clean(row["flock"])
+	if (flock)
+		.["flock"] = flock
+	var/list/champion = divine_champion_clean(row["champion"]) // divine_trials.dm
+	if (champion)
+		.["champion"] = champion
+	for (var/field in list("last_played", "fell_at", "since", "domains_at", "avatar_barred", "war_ended", "war_bonus_until"))
 		if (isnum(row[field]))
 			.[field] = row[field]
 	if (istext(row["player"]))
@@ -332,6 +370,19 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 	pantheon_save()
 	return TRUE
 
+// Days until the god may change its domains again, or 0. Each domain is a power
+// (divine_domains.dm), so a god that has picked keeps its choice for a while.
+/proc/pantheon_domains_wait(god)
+	var/list/row = pantheon_god(god, FALSE)
+	if (!row || !length(row["domains"]) || !isnum(row["domains_at"]))
+		return 0
+	var/days = god_balance_num("domain_change_days", 30)
+	return clamp(ceil((row["domains_at"] - world.realtime) / PANTHEON_DAY + days), 0, days) // a saved time is rounded to about 17 minutes, so it can lie ahead
+
+// How many domains god may have: a minor god (divine_rising.dm) has one.
+/proc/pantheon_domain_limit(god)
+	return divine_minor_patron(god) ? 1 : PANTHEON_MAX_DOMAINS
+
 // ---- Editing a god ---------------------------------------------------------------
 
 /proc/pantheon_set(god, field, value, actor)
@@ -345,8 +396,12 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 			var/list/clean = list()
 			if (islist(value))
 				for (var/d in value)
-					if ((d in pantheon_domains()) && !(d in clean) && clean.len < PANTHEON_MAX_DOMAINS)
+					if ((d in pantheon_domains()) && !(d in clean) && clean.len < pantheon_domain_limit(key))
 						clean += d
+			if (pantheon_domains_wait(key))
+				return FALSE
+			if (!(row["domains"] ~= clean))
+				row["domains_at"] = world.realtime
 			row["domains"] = clean
 			value = clean.len ? jointext(clean, ", ") : "none"
 		if ("ethos")
@@ -392,6 +447,7 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 			to_chat(C, SPAN_WARNING("[row["name"]] has fallen. You no longer speak as it."))
 	divine_patron_claims -= key
 	divine_log_add(key, actor, "fell", null, 0, "retired from the pantheon")
+	divine_god_role_refresh_clients() // a minor god's player loses the god verbs
 	return TRUE
 
 /proc/pantheon_restore(god, actor)
@@ -405,6 +461,7 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 	row["last_played"] = world.realtime
 	pantheon_save()
 	divine_log_add(key, actor, "restored", null, 0, "returned to the pantheon")
+	divine_god_role_refresh_clients()
 	return TRUE
 
 // Passes a god to another staff member. They take its name and title; the
@@ -441,6 +498,7 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 	row["last_played"] = world.realtime
 	pantheon_save()
 	divine_log_add(key, actor, "handed over", to_ckey, 0, "now played by [to_ckey]")
+	divine_god_role_refresh_clients()
 	return TRUE
 
 // ---- Relations ---------------------------------------------------------------------
@@ -621,6 +679,8 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 		if (islist(row["domains"]) && length(row["domains"]))
 			bits += "of [english_list(row["domains"])]"
 		bits += row["ethos"]
+		if (istext(row["patron"]))
+			bits += "a minor god under [divine_label_for(row["patron"])]"
 		if (pantheon_god_asleep(key))
 			bits += "silent of late"
 		. += "<b>[divine_label_for(key)]</b>: [jointext(bits, ", ")][divine_saints_line(key)]" // divine_saints.dm
@@ -637,6 +697,10 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 		to_chat(usr, SPAN_NOTICE("No god is known by name here."))
 		return
 	to_chat(usr, "<b>The gods, as the faithful tell of them:</b><br>[jointext(lines, "<br>")]")
+	var/mob/living/human/H = usr
+	var/list/prophecies = H.divine_prophecy_lines() // divine_portents.dm
+	if (prophecies.len)
+		to_chat(usr, "<b>What your god has foretold:</b><br>[jointext(prophecies, "<br>")]")
 
 // A follower wakes while their god is asleep: a quiet dream, at most once a day.
 /mob/living/human/proc/pantheon_rested()

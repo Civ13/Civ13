@@ -18,6 +18,8 @@ var/global/list/zone_area_names = list(
 	// Round time before the first zone closes, and how often to check until then.
 	var/zone_first_close = 1200
 	var/zone_recheck_delay = 200
+	// How many of the six zones may close.
+	var/zone_max_closed = 5
 
 /// Closes areas of the map one by one on a schedule to shrink the playable zone.
 /obj/map_metadata/proc/closing_areas()
@@ -178,7 +180,7 @@ var/global/list/zone_area_names = list(
 
 /// Closes the area artc, or a random remaining one, up to the maximum number of closed areas.
 /obj/map_metadata/proc/close_area(var/artc = null)
-	if (closed_areas.len >= 5)
+	if (closed_areas.len >= zone_max_closed)
 		return
 	if (!artc || (artc in closed_areas))
 		return

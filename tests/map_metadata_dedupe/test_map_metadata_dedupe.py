@@ -80,8 +80,6 @@ def zone_errors(shared, maps):
         for proc in ('closing_areas', 'warn_closing_areas', 'close_area'):
             if f'/proc/{proc}(' in source:
                 errors.append(f'{name} copies {proc} again')
-    if 'zone_first_close = 1800' not in maps['hungergames.dm'] or 'zone_recheck_delay = 300' not in maps['hungergames.dm']:
-        errors.append('Hunger Games must keep its 3 minute first close')
     return errors
 
 

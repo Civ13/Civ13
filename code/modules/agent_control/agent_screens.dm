@@ -26,7 +26,14 @@
 /datum/nanoui/tgui/open()
 	if (agent_screen_viewer(user))
 		render_generation++
-		return agent_open()
+		frontend_ready = FALSE
+		frontend_acknowledged = FALSE
+		last_sent = null
+		. = agent_open()
+		var/datum/agent_character/discord/play = discord_play_session(user)
+		if (play && state && status != STATUS_CLOSE)
+			play.show_page(window_id, title, width, height, get_html(), !plain_page)
+		return
 	return ..()
 
 // open() without a browser: the status check and the manager's bookkeeping,

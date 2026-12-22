@@ -5,7 +5,7 @@ that runs from a Windows scheduled task, the way live Gaia is hosted. The
 Discord bot and the launcher both call it, so there is one control path.
 
 Phones reach the same control path through the launcher's phone panel
-(`tools/opendream-client/native/WebPanel/README.md`), never through the public doorman.
+(`tools/launcher/native/WebPanel/README.md`), never through the public doorman.
 
 ```powershell
 py -3 scripts/gaia-host/gaia_host.py --config D:/private/gaia-host.json status

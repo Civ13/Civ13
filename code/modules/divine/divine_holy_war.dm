@@ -11,7 +11,8 @@
 // drawing from the enemy's repositories are excused under the god's own taboo
 // stance (no taboo act, no stolen-power taboo), and a draw also feeds the
 // god's reserve. Every altar of one side broken by the other counts as a site
-// taken; restoring one (below) takes the count back. Members of a faith
+// taken; restoring one (below) takes the count back. A relic of the enemy held
+// by a side's followers counts too (divine_relics.dm). Members of a faith
 // whose altar falls in a war get a defender alert. Champions may call a
 // witnessed challenge (one other living person within 7 tiles) at a holy site
 // of either god: a death in it costs no death legacy loss for either side.
@@ -20,6 +21,10 @@
 // might score for "war_bonus_days" (30) and "war_spoils" (10%) of the loser's
 // reserve. A tie has no winner. Either way both gods go to feud for 30 days.
 // A god may also yield, and the other wins.
+//
+// Allies: a god allied with either side may join it (divine_alliances.dm). Its
+// followers count for that side and the enemy's for the other; only the two gods
+// who began the war win, pay, yield or go to feud.
 //
 // Defiler marks: outside war, whoever breaks an altar or holy site of a god's
 // faith (not their own), or draws from a temple of a god whose stance does not
@@ -36,6 +41,51 @@
 
 // ---- Wars in the shared pantheon file --------------------------------------------------------
 
+// The wars as read from the shared file, or null (pantheon_load).
+/proc/divine_wars_clean(list/wars)
+	if (!islist(wars))
+		return null
+	. = list()
+	for (var/list/W in wars)
+		if (!istext(W["id"]) || !istext(W["a"]) || !istext(W["b"]) || !isnum(W["until"]))
+			continue
+		var/list/clean = list("id" = W["id"], "a" = W["a"], "b" = W["b"], "until" = W["until"])
+		for (var/field in list("since", "ended"))
+			if (isnum(W[field]))
+				clean[field] = W[field]
+		for (var/field in list("taken_a", "taken_b"))
+			clean[field] = isnum(W[field]) ? max(0, W[field]) : 0
+		for (var/field in list("with_a", "with_b"))
+			if (!islist(W[field]))
+				continue
+			var/list/allies = list()
+			for (var/god in W[field])
+				if (istext(god))
+					allies |= god
+			if (allies.len)
+				clean[field] = allies
+		for (var/field in list("by", "winner"))
+			if (istext(W[field]))
+				clean[field] = W[field]
+		. += list(clean)
+	var/list/L = .
+	return L.len ? L : null
+
+// "a" or "b": the side of war W god fights on, its allies included, or null.
+/proc/divine_war_side(list/W, god)
+	if (!islist(W) || !god)
+		return null
+	for (var/side in list("a", "b"))
+		if (W[side] == god || (islist(W["with_[side]"]) && (god in W["with_[side]"])))
+			return side
+	return null
+
+// Every god on one side of W, the one who began or was declared on first.
+/proc/divine_war_gods(list/W, side)
+	. = list(W[side])
+	if (islist(W["with_[side]"]))
+		. |= W["with_[side]"]
+
 // The open war god is in (resolving one whose time is up), or null.
 /proc/divine_war_of(god)
 	god = divine_book_key(god)
@@ -43,7 +93,7 @@
 	if (!god || !islist(L["wars"]))
 		return null
 	for (var/list/W in L["wars"])
-		if (W["ended"] || (W["a"] != god && W["b"] != god))
+		if (W["ended"] || !divine_war_side(W, god))
 			continue
 		if (W["until"] <= world.realtime)
 			divine_war_end(W["id"], null, "time")
@@ -58,7 +108,8 @@
 	if (!a || !b || a == b)
 		return FALSE
 	var/list/W = divine_war_of(a)
-	return W && (W["a"] == b || W["b"] == b)
+	var/theirs = W ? divine_war_side(W, b) : null
+	return theirs && theirs != divine_war_side(W, a)
 
 /proc/divine_war_last_end(god)
 	var/list/row = pantheon_god(god, FALSE)
@@ -78,6 +129,8 @@
 		return "you must be at rival with [divine_label_for(foe)] first"
 	if (divine_war_of(god) || divine_war_of(foe))
 		return "one of you is already at war"
+	if (divine_council_rule("truce")) // divine_council.dm
+		return "the council of the gods has called a truce"
 	var/pause = god_balance_num("war_pause_days", 14) * DIVINE_WAR_DAY
 	if (world.realtime - divine_war_last_end(god) < pause || world.realtime - divine_war_last_end(foe) < pause)
 		return "one of you fought a war less than [god_balance_num("war_pause_days", 14)] days ago"
@@ -103,7 +156,7 @@
 	return W
 
 /proc/divine_war_tell_gods(list/W, text)
-	for (var/god in list(W["a"], W["b"]))
+	for (var/god in divine_war_gods(W, "a") + divine_war_gods(W, "b"))
 		for (var/who in divine_staff_for(god))
 			var/client/C = directory[who]
 			if (C)
@@ -116,8 +169,8 @@
 		return FALSE
 	var/list/L = pantheon_load(TRUE)
 	for (var/list/W in L["wars"])
-		if (!W["ended"] && (W["a"] == taker || W["b"] == taker))
-			var/field = W["a"] == taker ? "taken_a" : "taken_b"
+		if (!W["ended"] && divine_war_side(W, taker))
+			var/field = "taken_[divine_war_side(W, taker)]"
 			W[field] = max(0, W[field] + amount)
 			pantheon_save()
 			return TRUE
@@ -134,11 +187,13 @@
 	if (!W)
 		return FALSE
 	W["ended"] = world.realtime
+	var/score_a = divine_war_sites(W, "a") // divine_relics.dm
+	var/score_b = divine_war_sites(W, "b")
 	var/winner = null
 	if (yielder)
 		winner = divine_book_key(yielder) == W["a"] ? W["b"] : W["a"]
-	else if (W["taken_a"] != W["taken_b"])
-		winner = W["taken_a"] > W["taken_b"] ? W["a"] : W["b"]
+	else if (score_a != score_b)
+		winner = score_a > score_b ? W["a"] : W["b"]
 	W["winner"] = winner
 	for (var/god in list(W["a"], W["b"]))
 		var/list/row = L["gods"][god]
@@ -150,7 +205,7 @@
 	pantheon_set_feud(W["a"], W["b"], world.realtime + 30 * DIVINE_WAR_DAY, actor)
 	var/loser = winner ? (winner == W["a"] ? W["b"] : W["a"]) : null
 	var/spoils = winner ? divine_reserve_move(loser, winner, god_balance_num("war_spoils", 0.1), actor) : 0
-	var/text = winner ? "[divine_label_for(winner)] wins the holy war ([W["taken_a"]] to [W["taken_b"]] sites; [spoils] from the loser's reserve)." : "The holy war ends with no winner ([W["taken_a"]] to [W["taken_b"]] sites)."
+	var/text = winner ? "[divine_label_for(winner)] wins the holy war ([score_a] to [score_b] sites and relics; [spoils] from the loser's reserve)." : "The holy war ends with no winner ([score_a] to [score_b] sites and relics)."
 	divine_log_add(W["a"], actor, "holy war ended", W["b"], spoils, "[why]: [text]")
 	divine_log_add(W["b"], actor, "holy war ended", W["a"], spoils, "[why]: [text]")
 	divine_war_tell_gods(W, text)
@@ -261,7 +316,7 @@
 	if (god)
 		var/list/W = divine_war_of(god)
 		if (W)
-			divine_war_count(W["a"] == god ? W["b"] : W["a"], god, -1) // the site is taken back
+			divine_war_count(divine_war_side(W, god) == "a" ? W["b"] : W["a"], god, -1) // the site is taken back
 	return TRUE
 
 // ---- Champion challenges ----------------------------------------------------------------------

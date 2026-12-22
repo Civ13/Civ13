@@ -58,6 +58,7 @@
 			if (!(C in hearers))
 				to_chat(C, CHAT_TYPED(CHAT_PRAYER, divine_staff_client(C) ? text : divine_god_prayer_text(src, deity_label, answer_kind, msg)))
 			C << 'sound/effects/adminhelp.ogg'
+		god_window_prayer_heard(deity, src, msg) // god_window.dm: the god's window lists the last few
 
 	// The player's own copy, in their Prayer tab.
 	to_chat(usr, CHAT_TYPED(CHAT_PRAYER, "<span class='notice'><i>You pray to [deity_label ? deity_label : "the gods"]:</i> [msg]</span>"))

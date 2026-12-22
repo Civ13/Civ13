@@ -1956,6 +1956,8 @@ class Host:
             raise Refused('the world is busy or not ready')
         if world.get('clients'):
             raise Refused('%s client(s) are connected' % world['clients'])
+        if world.get('away_travellers'):
+            raise Refused('a character carrying freight is on the way through')
         if self.config['freeze_requires_save'] and not self.saved_since_last_client():
             raise Refused('waiting for a save newer than the last player (a frozen world must survive a power-down)')
         pid = self.platform.server_pid(self.config['port'])
@@ -2050,6 +2052,10 @@ class Host:
             except Refused as refusal:
                 self.log({'staged_install_refused': str(refusal)})
                 return None, 30
+        if world.get('away_travellers'):
+            # A character carrying freight without their player is on the way through
+            # (faction_away_travel.dm): frozen, they would never get home.
+            return idle_since, 30
         if not self.may_sleep():
             # Stays awake (the mainland, a gateway, the tutorial): an idle update above still
             # goes in, but the world is never frozen.

@@ -242,14 +242,6 @@ block uncertain replay. See tools/changelog/README.md before activation.
 Source docs publish from master via api-pages.yml to https://civ13.github.io/Civ13/.
 The generator validates emitted links and search anchors; search covers documented output only.
 
-<!-- 2026-10-12: OpenDream local controls -->
-`scripts/opendream/control.py` owns only its launched local server. OpenDream
-restart/map votes enqueue fixed requests with a ready marker; do not use shell
-or native PID discovery. Reused temporary resources can make OpenDream `fcopy`
-copy stale bytes. Write the final spool file before its marker and verify actual
-disk bytes independently of DM resource reads. `verify-dm-controls.py` exercises
-production request/reboot/whitelist bodies in a disposable OpenDream world.
-
 <!-- 2026-10-19: bot helper contention -->
 Bot control uses nonblocking flock and returns busy (75) without systemctl or
 cooldown writes under contention. The draft unit remains disabled pending

@@ -211,7 +211,7 @@ shared read-only JSON contract with gaia_host.py (Civ13 #3790) and control.php
 (Civilizationbot #66). Keep Gui/BotPage.cs and Gui/UpdatesPage.cs separate from the
 Host tab so region work there does not conflict.
 
-<!-- 2026-11-04: launcher window, OpenDream removed -->
+<!-- 2026-11-04: launcher window -->
 Civ13.exe opens a WinForms window by default; `--console` or redirected input keeps
 the numbered text menu, and every other option stays console-only. Only Build.ps1's
 `-p:Civ13Gui=true` publish targets net8.0-windows and compiles `Gui/`; test projects
@@ -219,8 +219,6 @@ reference the plain net8.0 build so offline restores never need desktop packs. O
 Linux the window build needs a Microsoft SDK (the Ubuntu source-built SDK lacks the
 WindowsDesktop SDK) plus `-p:EnableWindowsTargeting=true`. The exe stays a console
 subsystem binary for scripted exit codes; a double-clicked window frees its console.
-Val removed OpenDream from Civ13.exe (menu key 9, client install, `--server-port`);
-the legacy script ZIP is separate.
 
 <!-- 2026-10-21: direct BYOND status discovery -->
 Public native menus probe only the configured Civ13.com and ValZarGaming hostnames
@@ -237,10 +235,10 @@ duplicate Topic request during cooldown; never reconstruct it from disk cache.
 Reject changed or missing selected map/mode/round identity on new status queries;
 bounded response reuse cannot observe a round change during that short window. Bind verified
 status, literal and configured port together, validate freshness at dispatch,
-and launch only the verified BYOND client. Never add a permanent IP pin or reuse
-this query for OpenDream. Source merge does not activate the launcher feed;
+and launch only the verified BYOND client. Never add a permanent
+IP pin. Source merge does not activate the launcher feed;
 exact-head packaging/CI, independent review and a genuine public join gate release.
-See tools/opendream-client/native/SERVER-DISCOVERY.md.
+See tools/launcher/native/SERVER-DISCOVERY.md.
 A host doorman on fixed TCP 1713 (scripts/gaia-host serve) may report instances
 asleep; those are listed from its cache, never queried directly, and Wake and
 join wakes, polls the doorman, then verifies the game port directly. The
@@ -264,7 +262,7 @@ Wall time cannot prove game-time advancement or clear a server ban. Do not probe
 the known banned Desktop source until owner-coordinated normal eligibility.
 
 <!-- 2026-10-24: offline launcher social contracts -->
-tools/opendream-client/native/Social is inert; production Main stays unwired.
+tools/launcher/native/Social is inert; production Main stays unwired.
 tests/SocialContracts runs injected adapters/clocks/discovery/dispatch only,
 separate from updater replacement tests. Reuse NativeStart and existing proofs;
 dispatch is not connected gameplay or shard-travel evidence. See its README.
@@ -297,7 +295,7 @@ path. Preserve TLS validation and redact errors. Proxy IsBypassed(false) alone
 does not prove traffic used a proxy. Source changes do not activate a release.
 
 <!-- 2026-10-14: native launcher packaging -->
-`tools/opendream-client/native/Build.ps1` builds the single-file self-contained
+`tools/launcher/native/Build.ps1` builds the single-file self-contained
 Windows x64 launcher. Its offline console tests cover mock updates plus actual
 EXE replacement after parent exit and BYOND prerequisite adapters, without accounts
 or a game. Release publication builds the exact tag and verifies immutable asset

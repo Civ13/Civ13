@@ -7,11 +7,17 @@
 	var/list/kinds = divine_rite_kinds()
 	var/list/options = list()
 	for (var/kind in kinds)
-		options["[kinds[kind]] (costs [divine_rite_cost(kind)])"] = kind
+		options["[kinds[kind]] (costs [divine_rite_cost(kind, god)])"] = kind
 	var/picked = input(src, "Your reserve holds [round(divine_reserve_of(god))]. Rites left today: [max(0, god_balance_num("rite_daily", 3) - pantheon_daily_count(god, "rite"))].", "Divine rites") as null|anything in options
 	var/kind = options[picked]
-	if (!kind || !divine_rights() || divine_claim_of(src) != god)
+	if (kind)
+		divine_rite_work(god, kind)
+
+// Asks for one rite's target and works it.
+/client/proc/divine_rite_work(god, kind)
+	if (!divine_rights() || !god || divine_claim_of(src) != god)
 		return
+	var/list/kinds = divine_rite_kinds()
 	var/why = divine_rite_refusal(god, kind)
 	if (why)
 		to_chat(src, SPAN_WARNING("You can't: [why]."))
