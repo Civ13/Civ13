@@ -315,6 +315,7 @@
 		H.forceMove(get_turf(H.extraction_session.house))
 		H.status_flags |= GODMODE
 		H.extraction_session.transitioning = FALSE
+		end_raid(H.extraction_session, TRUE, "You drove out")
 	last_vehicle_return_error = null
 	return TRUE
 
