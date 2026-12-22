@@ -11,6 +11,7 @@ python3 tests/rave_venue/build_map.py --fold ../byond-devtools --byond <BYOND bi
 python3 -I -B tests/rave_venue/test_rave_venue.py
 python3 tests/sprites/create_concert.py --check
 python3 tests/sprites/create_concert_solids.py --check
+python3 tests/sprites/create_glowsticks_held.py --check
 ```
 
 - The back rig and the two sides hang at the height of the second gallery, the front rig one
@@ -21,6 +22,9 @@ python3 tests/sprites/create_concert_solids.py --check
 - The lighting desk has eight looks, from "Hold still" to "Strobe". No light flashes more
   than three times a second at the beat it is set to. When a scene is filmed in slow motion,
   set each light's `beat` to the slow beat, or it flashes too fast once the film is sped up.
+- Two confetti cannons stand at the stage front. They fire by hand or from the lighting desk, and
+  take a blank sheet of paper for each shot. The client alone moves the paper (`concert_paper.dm`), so a shot costs the
+  server nothing while it falls.
 - `create_concert_solids.py` draws the gear from sixteen sides for the 2.5D view. New gear needs
   a picture there, or a `tilt_shape`, or it lies flat; the suite says which.
 - Floors are plain and trusses dark, because checks and bold stripes can bring on migraines.

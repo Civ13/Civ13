@@ -1131,6 +1131,7 @@
 #include "code\modules\1713\hidden_runs.dm"
 #include "code\modules\1713\electric_lights.dm"
 #include "code\modules\1713\concert_gear.dm"
+#include "code\modules\1713\concert_paper.dm"
 #include "code\modules\1713\industrial_lights.dm"
 #include "code\modules\1713\navigation_instruments.dm"
 #include "code\modules\1713\greek_fire.dm"

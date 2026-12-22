@@ -5,6 +5,8 @@
 // The light hangs in the lamp's vis_contents, and a picture that takes the lamp's place does
 // not hide what hangs there. So a lamp has its light twice: the one everybody sees, and a
 // spare that only these pictures show. For this player the first is hidden.
+//
+// Bits of paper in the air (1713/concert_paper.dm) hang in their tile in the same way, but stay upright.
 
 /// Returns the lights this thing throws across the floor as list(the picture everybody sees, a spare of the whole light that hangs nowhere), or null.
 /atom/proc/view_beam()
@@ -13,6 +15,10 @@
 /// Returns where that light starts on the picture of this thing seen from shown: list(pixels right, pixels up) of its tile's middle.
 /atom/proc/view_beam_start(shown)
 	return list(0, 0)
+
+/// Returns TRUE when what it hangs out stands upright over its tile, instead of lying across the floor as light does.
+/atom/proc/view_beam_stands()
+	return FALSE
 
 /datum/free_view
 	var/list/beams = list() // thing = list(this player's picture of the light it throws, the picture that hides the one everybody sees, the spare)
@@ -28,6 +34,8 @@
 		var/list/pair = shown[A] ? A.view_beam() : null
 		if (pair && pair[2] == beams[A][3])
 			kept[A] = beams[A]
+			if (A.view_beam_stands())
+				beam_order(A, beams[A][1])
 		else
 			gone += beams[A][1]
 			gone += beams[A][2]
@@ -47,6 +55,8 @@
 	var/image/I = image('icons/effects/effects.dmi', A, "nothing")
 	I.appearance_flags = RESET_TRANSFORM | RESET_COLOR | RESET_ALPHA
 	I.vis_contents += pair[2]
+	if (A.view_beam_stands())
+		beam_order(A, I)
 	var/image/none = image(null, pair[1])
 	none.override = TRUE
 	beams[A] = list(I, none, pair[2])
@@ -54,6 +64,17 @@
 	beam_run(A, I, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0)
 	owner.images += I
 	owner.images += none
+
+/// Puts I, which A hangs out upright, before and behind the other things that stand, in the light of its tile.
+/datum/free_view/proc/beam_order(atom/A, image/I)
+	if (owner.view_squash == 1)
+		I.plane = A.plane
+		I.layer = A.layer
+		I.color = A.color
+		return
+	I.plane = TILT_PLANE
+	I.layer = tilt_layer(A, storey_of(A), TILT_THINGS)
+	I.color = tilt_lit(A.color, tile_light(get_turf(A)))
 
 /// Turns the pictures of thrown light through angles, each lasting each.
 /datum/free_view/proc/beams_draw(list/angles, each)
@@ -64,8 +85,14 @@
 /datum/free_view/proc/beam_run(atom/A, image/I, list/angles, each)
 	var/list/at = A.view_beam_start(turn(A.dir, quarter))
 	var/rise = shown[A] ? shown[A][FREE_PIC_RISE] : 0
-	var/lift = lift_of(A) - hill_lift(A) // the light lies on the ground, which is bent up the hill already
+	var/lift = lift_of(A)
 	var/list/M = list()
+	if (A.view_beam_stands())
+		for (var/k = 1 to angles.len)
+			M += free_view_upright(angles[k], 0, null, squash_at(k), lift * tip_of(k))
+		free_view_run(I, M, each)
+		return
+	lift -= hill_lift(A) // the light lies on the ground, which is bent up the hill already
 	for (var/k = 1 to angles.len)
 		M += free_view_beam(quarter, angles[k], at, rise, squash_at(k), lift * tip_of(k))
 	free_view_run(I, M, each)
