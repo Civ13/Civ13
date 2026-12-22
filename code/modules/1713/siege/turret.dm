@@ -45,6 +45,7 @@
 	var/broken = FALSE
 
 /obj/structure/turret/New()
+	LAZYSET(vehicle_turrets, src, TRUE)
 	..()
 
 	switch(dir)
@@ -58,6 +59,10 @@
 			azimuth = 270
 
 	update_icon()
+
+/obj/structure/turret/Destroy()
+	LAZYREMOVE(vehicle_turrets, src)
+	return ..()
 
 /// Removes the aiming line images from user's screen.
 /obj/structure/turret/proc/clear_aiming_line(var/mob/user)

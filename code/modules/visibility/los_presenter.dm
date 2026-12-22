@@ -316,8 +316,12 @@
 	last_refresh = world.time
 	dirty = FALSE
 	// What just came into sight is drawn turned from its first frame.
-	if(owner.free_view && stale_images)
-		for(var/image/I in stale_images)
+	for(var/image/I in stale_images)
+		if(ishuman(I.loc))
+			var/mob/living/human/H = I.loc
+			if(!images[H])
+				H.limbs_revealed()
+		if(owner.free_view)
 			owner.free_view.show_thing(I.loc)
 	return TRUE
 
@@ -352,6 +356,9 @@
 			owner.images -= old
 			owned_images -= old
 			images -= A
+			if(ishuman(A))
+				var/mob/living/human/H = A
+				H.limbs_revealed()
 			if(owner.free_view)
 				owner.free_view.show_thing(A)
 		if(inside)

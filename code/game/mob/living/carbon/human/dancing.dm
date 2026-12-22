@@ -144,9 +144,9 @@ var/global/list/limb_water_masks = null
 /obj/effect/dance_rig/body_layer()
 	return creature_depth_true_layer(dancer)
 
-// A dance nobody is near to see keeps its time, unseen.
+// A dance no player can see keeps its time, unseen.
 /obj/effect/dance_rig/watched()
-	return mode != LIMBS_DANCE || dancer.body_motion_watched()
+	return dancer.limbs_seen()
 
 /obj/effect/dance_rig/can_show()
 	return dancer && dancer.limbs_can()

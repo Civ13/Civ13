@@ -54,6 +54,23 @@
 					return TRUE
 	return body_motion_watch_cached
 
+/// Returns TRUE when a player near enough can see this human: nothing hides them on that player's screen, neither walls nor the floor of another storey.
+/mob/living/human/proc/limbs_seen()
+	if (client)
+		return TRUE
+	if (!body_motion_watched())
+		return FALSE
+	var/turf/here = get_turf(src)
+	for (var/client/C in clients)
+		var/mob/M = C.mob
+		if (!M || M.see_invisible < invisibility || (C.los_presenter && C.los_presenter.images[src]))
+			continue
+		for (var/atom/viewer in list(M, C.eye))
+			var/turf/there = get_turf(viewer)
+			if (there && here && there.z == here.z && get_dist(here, there) <= BODY_MOTION_WATCH_RANGE)
+				return TRUE
+	return FALSE
+
 /// Returns TRUE when this human is lying or prone and drawn rotated rather than with a prone icon.
 /mob/living/human/proc/body_motion_turned()
 	return (lying || prone) && !species.prone_icon

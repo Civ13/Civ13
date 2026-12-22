@@ -50,6 +50,21 @@ class RoundFaultsTest(unittest.TestCase):
         self.assertIn('cuts_for(', cut)
         self.assertNotRegex(cut, r"\bicon\(")
 
+    def test_vehicle_parts_are_known(self):
+        # Roofs and turrets are looked up in these lists, so a part that is not in them is never drawn.
+        for path, kind, known in (('machinery/modular_vehicles/frame.dm', '/obj/structure/vehicleparts/frame', 'vehicle_frames'),
+                                  ('siege/turret.dm', '/obj/structure/turret', 'vehicle_turrets')):
+            source = (ROOT / 'code/modules/1713' / path).read_text(encoding='utf-8')
+            self.assertIn(f'LAZYSET({known}, src, TRUE)', source.split(f'\n{kind}/New()')[1].split('\n/')[0])
+            self.assertIn(f'LAZYREMOVE({known}, src)', source.split(f'\n{kind}/Destroy()')[1].split('\n/')[0])
+        mosaics = (ROOT / 'code/modules/1713/mosaics.dm').read_text(encoding='utf-8')
+        self.assertIn('mosaics_laid = TRUE', mosaics.split('\n/obj/structure/mosaic_floor/New()')[1].split('\n/')[0])
+
+    def test_dancers_out_of_sight_are_brought_up_to_date(self):
+        presenter = (ROOT / 'code/modules/visibility/los_presenter.dm').read_text(encoding='utf-8')
+        for proc in ('refresh', 'refresh_targets'):
+            self.assertIn('limbs_revealed()', presenter.split(f'/proc/{proc}(')[1].split('\n/')[0])
+
     def test_job_outfits_need_no_client(self):
         wrong = []
         for path in sorted((ROOT / 'code/modules/1713/jobs').rglob('*.dm')):

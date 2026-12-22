@@ -215,6 +215,9 @@ Please contact me on #coderbus IRC. ~Carn x
 	if (riding && riding_mob)
 		riding_mob.update_icons()
 	..()
+	// A full overlay redraw mid-step dropped the step's slide on the client: a
+	// fighter hit while stepping jumped the last 8-12 px (Sekigahara trace).
+	human_tile_slide_redraw()
 
 // Prone bodies only face east or west: the head leads the crawl.
 /proc/prone_facing_dir(direction)

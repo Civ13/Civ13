@@ -19,3 +19,8 @@ ball lies in the net where nobody can take it, and goes back to its spot after
 
 A crowd that dances for minutes must not make a new limb mask at every turn: the
 source test keeps the core's `cuts_for()` working each one out once.
+
+Every vehicle frame, turret and mosaic floor must say that it exists when it is
+made: players look those up instead of going through all that lies around them. A
+dancer nobody can see rests, and must be brought up to date when they come into
+sight.
