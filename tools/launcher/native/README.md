@@ -635,9 +635,9 @@ and is never updated or replaced automatically. Nothing under
 #### Team chat (voice app)
 
 Team chat comes from the voice app, not the Social SDK companion. When
-`voice\civ13-voice.json` says `"team_chat": 1` (the released voice app ships it),
-the launcher starts `civ13-voice.exe` with `--chat 1`, keeps its stdin open and
-reads its stdout (`TeamChat.cs`, protocol in
+`voice\civ13-voice.json` says `"team_chat": 1` or more (the released voice app
+ships `2`), the launcher starts `civ13-voice.exe` with `--chat 1` (or `--chat 2`,
+below), keeps its stdin open and reads its stdout (`TeamChat.cs`, protocol in
 `companion/voice/team_chat.hpp`). While the voice app is in the player's team
 lobby, the footer shows **Team chat** (`Gui/TeamChatDialog.cs`) with an unread
 count. The window lists the team lobby's lines, including the game's Team OOC
@@ -647,6 +647,43 @@ carries them into the game. Changing teams clears the list, and the window
 closes with the game. Lines are kept in memory only and never logged. An
 older voice app without the file starts exactly as before, and the CLI join
 never asks for team chat.
+
+#### Voice controls and voice errors (voice app level 2)
+
+A voice app whose `civ13-voice.json` says `"team_chat": 2` starts with
+`--chat 2` (`VoiceControl.cs`, protocol in
+`companion/voice/voice_controls.hpp`). Its output is always read, with or
+without a team, so its errors and exit code reach the launcher. While the game
+runs, the footer shows **Voice** (`Gui/VoiceDialog.cs`) with:
+- the voice state (waiting for the game and Civ13's voice service, connecting,
+  connected, disconnected);
+- **Mute my microphone**, **Deafen (hear no one)** and **Incoming volume (%)**
+  (0 to 200), through the SDK's client-wide `SetSelfMuteAll`,
+  `SetSelfDeafAll` and `SetOutputVolume`. The launcher keeps the choices for
+  the game and sends them again when the voice app starts again;
+- **Talking now**: who is talking in region voice and on the team radio, by
+  their Discord display name, from the SDK's speaking callback. Only players
+  the player can hear are listed: region players in sight and the team radio
+  while the game opens it;
+- **Leave voice**: the voice app leaves both calls and exits; the game keeps
+  running. **Join voice** starts it again for the same game;
+- any problem, with **Retry**:
+  - exit code 8 (the Discord voice runtime is missing): "Voice chat needs
+    reinstalling". **Reinstall and retry** reinstalls through the Voice chat
+    install (`VoiceInstaller.cs`) and starts the voice app again;
+  - Civ13's voice service not answering or refusing the token request three
+    times in a row: "Voice chat could not reach Civ13's voice service" (or that
+    it gave no voice sign-in). **Retry** asks the running voice app to try
+    again at once;
+  - Discord refusing the sign-in, or dropping voice with an error;
+  - any other exit, with its code. **Retry** starts the voice app again.
+
+A restart reuses the game's voice key: the game learned it from the join link
+and knows no other. The key stays in memory for that game only and is never
+logged or written to disk. The footer link reads "Voice - problem", "Voice -
+muted" or "Voice - deafened" when that applies, and goes away with the game. A
+level 1 voice app gets `--chat 1` and no control commands; its exit code still
+shows as a problem with Retry.
 
 ## Release deployment
 

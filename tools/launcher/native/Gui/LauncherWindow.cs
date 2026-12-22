@@ -106,6 +106,10 @@ internal sealed partial class LauncherWindow : Form {
     private readonly LinkLabel teamChatLink = new() { Text = "Team chat", AutoSize = true, Visible = false, Margin = new Padding(0, 3, 14, 0) };
     private TeamChatDialog? teamChatDialog;
     private TeamChatSession? teamChat;
+    // Voice controls and voice-app errors for the running game (VoiceControl.cs); shown while there is something to show.
+    private readonly LinkLabel voiceLink = new() { Text = "Voice", AutoSize = true, Visible = false, Margin = new Padding(0, 3, 14, 0) };
+    private VoiceDialog? voiceDialog;
+    private VoiceSession? voiceSession;
     // Optional Discord sign-in for Civ13 accounts; on unless discord.json turns the sign-in service off.
     private DiscordSignIn? signIn;
     private HttpClient? signInHttp;
@@ -217,7 +221,7 @@ internal sealed partial class LauncherWindow : Form {
         if (renderTo == null) Shown += async (_, _) => await Startup();
         else Shown += async (_, _) => await RenderTabsTo(renderTo);
         FormClosing += async (_, e) => await StopBotBeforeClosing(e);
-        FormClosed += (_, _) => { phonePanel?.Dispose(); viewPictures?.Dispose(); manager?.Dispose(); waitTimer.Dispose(); hostPoll?.Dispose(); hostIdlePoll?.Dispose(); transport.Dispose(); signInHttp?.Dispose(); teamChat?.Dispose(); presencePump.Dispose(); presence?.Clear(); presence?.Dispose(); ownedBot.Dispose(); };
+        FormClosed += (_, _) => { phonePanel?.Dispose(); viewPictures?.Dispose(); manager?.Dispose(); waitTimer.Dispose(); hostPoll?.Dispose(); hostIdlePoll?.Dispose(); transport.Dispose(); signInHttp?.Dispose(); teamChat?.Dispose(); voiceSession?.Dispose(); presencePump.Dispose(); presence?.Clear(); presence?.Dispose(); ownedBot.Dispose(); };
         waitTimer.Tick += (_, _) => UpdatePendingWait();
     }
 
@@ -323,6 +327,8 @@ internal sealed partial class LauncherWindow : Form {
         tools.Controls.Add(inviteLink);
         teamChatLink.LinkClicked += (_, _) => ShowTeamChat();
         tools.Controls.Add(teamChatLink);
+        voiceLink.LinkClicked += (_, _) => ShowVoice();
+        tools.Controls.Add(voiceLink);
         var dataFolder = new LinkLabel { Text = "Launcher data folder", AutoSize = true, Margin = new Padding(0, 3, 14, 0) };
         dataFolder.LinkClicked += (_, _) => Open(new ProcessStartInfo(root) { UseShellExecute = true }, "the launcher data folder");
         manageLink.Margin = new Padding(0, 3, 0, 0);
@@ -871,7 +877,7 @@ internal sealed partial class LauncherWindow : Form {
             DormantFor(selected.Provider).Remove(selected.Target);
             KnownFor(selected.Provider)[selected.Target] = new KnownServer(verified.Status, $"Checked {verified.Status.CheckedAt:HH:mm:ss} UTC");
             Populate();
-            var game = Program.StartNativeGame(verified, byond, desktop, Console.Out, out var followed, ticket, AttachTeamChat, ageConfirmed);
+            var game = Program.StartNativeGame(verified, byond, desktop, Console.Out, out var followed, ticket, AttachVoice, ageConfirmed);
             WatchGame(game, verified.Status, followed);
             joinStatus.Text = $"Started BYOND for {selected.Name}.";
         } catch (TopicWaitException wait) {
@@ -902,7 +908,7 @@ internal sealed partial class LauncherWindow : Form {
             // The ticket comes first: the recheck's answer is only fresh for a short while.
             var ticket = await JoinTicket(selected.Target.Port);
             var verified = await discovery.Recheck(selected);
-            var game = Program.StartNativeGame(verified, byond, desktop, Console.Out, out var followed, ticket, AttachTeamChat, ageConfirmed);
+            var game = Program.StartNativeGame(verified, byond, desktop, Console.Out, out var followed, ticket, AttachVoice, ageConfirmed);
             WatchGame(game, verified.Status, followed);
             pending = null;
             if (KnownFor(selected.Provider).TryGetValue(selected.Target, out var entry)) {
@@ -2129,20 +2135,82 @@ internal sealed partial class LauncherWindow : Form {
         notesLabel.Text = text;
     }
 
-    // A new game's voice app with team chat. The previous game's session, if
-    // any, is closed: only the newest game's team is shown.
+    // A new game's voice (team chat, and controls with a level 2 voice app).
+    // The previous game's voice, if any, is closed: only the newest game's
+    // team and voice are shown.
+    private void AttachVoice(VoiceSession session) {
+        var old = voiceSession;
+        voiceSession = session;
+        voiceDialog?.Close();
+        voiceDialog = null;
+        old?.Dispose();
+        session.Arrived += () => {
+            try { BeginInvoke(() => { if (ReferenceEquals(voiceSession, session)) session.Pump(); }); }
+            catch (Exception e) when (e is InvalidOperationException or ObjectDisposedException) { }
+        };
+        // Retry starts a new run of the voice app, with a team chat of its own.
+        session.ChatStarted += chat => { if (ReferenceEquals(voiceSession, session)) AttachTeamChat(chat); };
+        session.Changed += UpdateVoiceLink;
+        if (session.Run != null) AttachTeamChat(session.Run.Chat);
+        UpdateVoiceLink();
+    }
+
+    // The current voice app run's team chat; the window's pump reads it (VoiceSession.Pump).
     private void AttachTeamChat(TeamChatSession session) {
         var old = teamChat;
         teamChat = session;
         teamChatDialog?.Close();
         teamChatDialog = null;
         old?.Dispose();
-        session.Arrived += () => {
-            try { BeginInvoke(() => { if (ReferenceEquals(teamChat, session)) session.Pump(); }); }
-            catch (Exception e) when (e is InvalidOperationException or ObjectDisposedException) { }
-        };
         session.Changed += UpdateTeamChatLink;
         UpdateTeamChatLink();
+    }
+
+    private void UpdateVoiceLink() {
+        if (IsDisposed) return;
+        var session = voiceSession;
+        // The game closed and its voice app with it: nothing more to show.
+        if (session is { GameRunning: false, Run: null or { Ended: true } }) {
+            voiceDialog?.Close();
+            session.Dispose();
+            voiceSession = session = null;
+        }
+        voiceLink.Visible = session?.Visible == true;
+        if (session == null || !voiceLink.Visible) return;
+        voiceLink.Text = session.Problem != null ? "Voice - problem" : session.Deafened ? "Voice - deafened" : session.Muted ? "Voice - muted" : "Voice";
+    }
+
+    private void ShowVoice() {
+        if (voiceSession == null) return;
+        if (voiceDialog is { IsDisposed: false }) { voiceDialog.Activate(); return; }
+        voiceDialog = new VoiceDialog(voiceSession, ReinstallVoice);
+        LauncherSkin.Apply(voiceDialog);
+        voiceDialog.FormClosed += (_, _) => voiceDialog = null;
+        voiceDialog.Show(this);
+    }
+
+    // Voice Retry after "needs reinstalling": the same install as the Voice
+    // chat box. Null when it worked, else why not.
+    private async Task<string?> ReinstallVoice() {
+        if (voiceBusy) return "the voice app is already being updated.";
+        voiceBusy = true;
+        voiceBox.Enabled = false;
+        try {
+            using var transport = new ReleaseTransport();
+            using var record = new Social.GitHubReleaseRecord();
+            Console.WriteLine(await VoiceInstaller.Install(AppContext.BaseDirectory, LauncherVersion(), transport, record));
+            return null;
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or HttpRequestException
+            or TaskCanceledException or JsonException or ArgumentException) {
+            Console.WriteLine("Voice app reinstall failed: " + e.Message);
+            return e.Message;
+        } finally {
+            if (!IsDisposed) {
+                voiceBox.Checked = VoiceChat.Installed() != null;
+                voiceBox.Enabled = true;
+            }
+            voiceBusy = false;
+        }
     }
 
     private void UpdateTeamChatLink() {
@@ -2228,6 +2296,8 @@ internal sealed partial class LauncherWindow : Form {
             }
         }
         if (!IsDisposed) presence?.Browsing();
+        // A voice app that never started leaves nothing to tell the window the game closed.
+        if (!IsDisposed) UpdateVoiceLink();
     }
 
     // Asks the world where the player is every GamePresence.Interval and updates

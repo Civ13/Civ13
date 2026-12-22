@@ -105,7 +105,7 @@ launcher's own and sends nothing. A companion without the SDK's invite entry
 points forwards no invites.
 
 Ops 22-26 are the relations extension. The launcher sends Relations only to a
-companion that declares `"social": 3` (Build-Companion writes 3 since 2.21.0),
+companion that declares `"social": 3` (Build-Companion writes 3 since 2.18.0),
 and only after Social. The peer sends relation frames only after Relations,
 sharing the peer IDs above; FriendUpdate and FriendRemoved stay as they are, so
 an older launcher sees the same friends list. Accept, decline, cancel and remove

@@ -78,9 +78,14 @@ internal static class CachedJoinTests {
                 Require(string.Join(" ", voice.ArgumentList) == "--host 72.218.249.221 --port 1714 --watch-pid 4242" && voice.RedirectStandardInput && !voice.ArgumentList.Contains(voiceKey),
                     "Voice app gets the verified address and port, and its key only on stdin");
                 Require(!voice.RedirectStandardOutput, "Without team chat the voice app's output is not read");
-                var chatVoice = ServerCatalog.VoiceStart(verified, Path.Combine(scene.Directory, "voice", VoiceChat.Executable), 4242, teamChat: true);
+                var chatVoice = ServerCatalog.VoiceStart(verified, Path.Combine(scene.Directory, "voice", VoiceChat.Executable), 4242, chat: 1);
                 Require(string.Join(" ", chatVoice.ArgumentList) == "--host 72.218.249.221 --port 1714 --watch-pid 4242 --chat 1" && chatVoice.RedirectStandardInput &&
                     chatVoice.RedirectStandardOutput && !chatVoice.ArgumentList.Contains(voiceKey), "Team chat adds --chat 1 and reads the voice app's output");
+                var controlVoice = ServerCatalog.VoiceStart(verified, Path.Combine(scene.Directory, "voice", VoiceChat.Executable), 4242, chat: 2);
+                Require(string.Join(" ", controlVoice.ArgumentList) == "--host 72.218.249.221 --port 1714 --watch-pid 4242 --chat 2" && controlVoice.RedirectStandardInput &&
+                    controlVoice.RedirectStandardOutput && !controlVoice.ArgumentList.Contains(voiceKey), "Voice controls add --chat 2 and read the voice app's output");
+                Require(ServerCatalog.VoiceStart(verified, Path.Combine(scene.Directory, "voice", VoiceChat.Executable), 4242, chat: 5).ArgumentList[^1] == "2",
+                    "A higher declared level still asks for the highest level this launcher speaks");
                 var midiKey = MidiKeyboard.NewKey();
                 Require(MidiKeyboard.ValidKey(midiKey) && midiKey.Length == 43 && midiKey != MidiKeyboard.NewKey(), "MIDI keys are random and URL-safe");
                 Require(ServerCatalog.NativeStart(verified, scene.Directory, Civ13.Launcher.Program.RequiredByond(), _ => true, scene.Now, voiceKey: voiceKey, midiKey: midiKey)
