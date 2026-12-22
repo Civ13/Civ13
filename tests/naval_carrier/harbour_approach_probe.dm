@@ -6,7 +6,7 @@
 /world
 	hub = ""
 	hub_password = ""
-	maxx = 70
+	maxx = 80
 	maxy = 60
 	maxz = 3
 	turf = /turf
@@ -70,8 +70,12 @@ var/passage_probe_sails = FALSE
 	return passage_probe_sails
 
 // Sails her by pixels until the passage ends or ticks run out. Returns the farthest she lay off the channel after she was on it.
+var/approach_turns = 0 // Times she came about a quarter,
+var/approach_tries = 0 // and times she went round again.
 /proc/approach_sail(datum/craft/P, ticks)
 	. = 0
+	approach_turns = 0
+	approach_tries = 0
 	var/datum/sea_passage/route = P.passage
 	for (var/i = 1 to ticks)
 		if (QDELETED(route) || P.passage != route)
@@ -81,13 +85,16 @@ var/passage_probe_sails = FALSE
 		P.offset_tick()
 		if (P.turning_to)
 			P.finish_turn()
+			approach_turns++
+		if (!QDELETED(route))
+			approach_tries = route.channel_tries
 		if (!QDELETED(route) && route.channel_held)
 			var/turf/at = route.start_turf()
 			. = max(., abs(at.y - 30))
 
 /proc/naval_checks()
 	naval_fixture()
-	for (var/x = 22, x <= 68, x++)
+	for (var/x = 22, x <= 78, x++)
 		for (var/y = 4, y <= 56, y++)
 			var/turf/W = locate(x, y, 2)
 			W.ChangeTurf(/turf/floor/beach/water)
@@ -167,6 +174,42 @@ var/passage_probe_sails = FALSE
 	naval_check(QDELETED(route) && !P.passage && P.anchored && P.speed == VESSEL_SPEED_STOP, "she comes in, stops and anchors ([P.passage ? "still under way at [now.x],[now.y], [P.passage.points.len] legs" : "ended"], speed [P.speed])")
 	naval_check(get_dist(locate(tiller.x, tiller.y, 2), end) <= 3 && off <= 3, "at the inner end, never far off the line on her way ([tiller.x],[tiller.y], [off] tiles)")
 
+	// ---- A long hull with her tiller right aft ----
+	P.set_anchor(TRUE)
+	for (var/x = 44, x <= 57, x++)
+		for (var/y = 48 to 50)
+			hull_lay(x, y)
+	var/obj/structure/hull_tiller/aft = new(locate(44, 49, 2))
+	naval_check(isnull(aft.commission("Longship", EAST)), "a fourteen by three hull is commissioned")
+	var/datum/craft/G = aft.craft
+	var/mob/living/human/naval_probe/bess = new(locate(45, 49, 2))
+	naval_check(G.centre() == locate(50, 49, 2), "her middle lies well ahead of her tiller ([G.centre()?.x],[G.centre()?.y])")
+	G.set_anchor(FALSE)
+	// Square across, on the slant she comes about at, and back.
+	for (var/list/place in list(list(35, 34), list(56, 15), list(40, 44), list(47, 18)))
+		G.set_speed(VESSEL_SPEED_FULL)
+		var/turf/goal = locate(place[1], place[2], 2)
+		var/turf/set_from = G.centre()
+		var/datum/sea_passage/way = sea_passage_start(G, null, bess, goal)
+		naval_check(way && way.legs()[1][1] == set_from, "the line to [place[1]],[place[2]] starts at her middle")
+		approach_sail(G, 8000)
+		var/turf/lies = G.centre()
+		naval_check(!G.passage && get_dist(lies, goal) <= 4, "and it ends with her middle there, not her tiller ([lies.x],[lies.y], [approach_turns] times about)")
+		naval_check(approach_turns <= 3, "without swinging back and forth")
+	G.channels_known = null
+	G.set_speed(VESSEL_SPEED_FULL)
+	naval_check(isnull(channel_approach(G, null, bess, "Sable Sound")), "she is sent in by the channel")
+	route = G.passage
+	var/turf/berth_end = route?.channel_in
+	off = approach_sail(G, 8000)
+	now = G.centre()
+	naval_check(!G.passage && G.anchored && berth_end && get_dist(now, berth_end) <= 3 && off <= 3 && !approach_tries, "she comes in at the first try, her middle on the line ([now.x],[now.y] for [berth_end?.x],[berth_end?.y], [off] tiles off, [approach_tries] tries)")
+	qdel(bess)
+	qdel(aft)
+	for (var/obj/covers/repairedfloor/ship/C in world)
+		if (C.z == 2 && craft_at(C.loc) != P)
+			qdel(C)
+
 	// ---- Off the line ----
 	P.set_anchor(FALSE)
 	P.channels_known = null
@@ -203,7 +246,9 @@ var/passage_probe_sails = FALSE
 	probe_reach = 5
 	naval_check(!route.channel_watch(start) && !P.passage && P.anchored, "at the seaward end without the marks in sight she anchors")
 	P.set_anchor(FALSE)
+	probe_reach = 100
 	channel_approach(P, null, ann, "Sable Sound")
+	probe_reach = 5
 	route = P.passage
 	route.goals = list(end)
 	route.points = list(end)
@@ -233,9 +278,54 @@ var/passage_probe_sails = FALSE
 		qdel(K)
 	naval_check(channel_approach(P, null, ann, "Nowhere") == "No channel of that name is on the chart.", "a channel nobody marked is not on the chart")
 
+	// ---- How far off the marks show ----
+	probe_reach = 45
+	var/list/seen_run = channels_for(P, null)
+	var/turf/out_there = seen_run[1]["start"]
+	naval_check(!seen_run[1]["why"] && out_there && get_dist(out_there, rear) <= 45 - 4 && get_dist(out_there, rear) >= 45 - 5, "she turns in no farther out than the back mark shows, a few tiles inside it ([out_there?.x] for a mark at [rear.x], [seen_run[1]["why"]])")
+	probe_reach = 22
+	seen_run = channels_for(P, null)
+	naval_check(findtext(seen_run[1]["why"], "made out") && findtext(channel_approach(P, null, ann, "Sable Sound"), "made out"), "marks that show too short a way are a refusal before she sets out ([seen_run[1]["why"]])")
+	probe_reach = 100
+	front.lead_name("")
+	rear.lead_name("")
+	var/obj/structure/leading_mark/close = new(locate(60, 25, 2))
+	var/obj/structure/leading_mark/back = new(locate(60, 58, 2))
+	close.lead_name("Long Reach")
+	back.lead_name("Long Reach")
+	naval_check(isnull(leading_line_problem("Long Reach", 2)), "two daymarks 33 tiles apart make a line ([leading_line_problem("Long Reach", 2)])")
+	close.forceMove(locate(60, 14, 2))
+	naval_check(findtext(leading_line_problem("Long Reach", 2), "within 41 tiles"), "44 apart the back one never shows from the water, and they say so ([leading_line_problem("Long Reach", 2)])")
+	qdel(close)
+	qdel(back)
+	front.lead_name("Sable Sound")
+	rear.lead_name("Sable Sound")
+
 	// ---- A berth at the end ----
 	var/obj/structure/berth/quay/post = new(locate(21, 34, 2))
 	post.dir = EAST
+	// A nearer one that would have her, with rocks where she would lie.
+	var/turf/lying = P.centre()
+	var/obj/structure/berth/quay/foul_post = new(locate(21, clamp(lying.y, 24, 31), 2))
+	foul_post.dir = EAST
+	for (var/x = 22, x <= 25, x++)
+		for (var/y = foul_post.y - 2, y <= foul_post.y + 1, y++)
+			if (craft_at(locate(x, y, 2)) != P)
+				new /obj/structure/probe_rock(locate(x, y, 2))
+	naval_check(get_dist(lying, foul_post) <= get_dist(lying, post) && !foul_post.refusal(P) && !P.order_dock(foul_post) && findtext(P.last_refusal, "foul"), "the nearer berth is foul ([P.last_refusal])")
+	P.channels_known = null
+	for (var/obj/structure/probe_rock/K in world)
+		if (K.y >= 28 && K.y <= 32 && K.x > 25)
+			qdel(K)
+	naval_check(channel_berth(P) == post, "so she makes for the next one ([P.last_refusal])")
+	P.finish_dock()
+	P.set_anchor(TRUE)
+	P.berth = null
+	P.docking = null
+	qdel(foul_post)
+	for (var/obj/structure/probe_rock/K in world)
+		qdel(K)
+	P.set_anchor(FALSE)
 	naval_check(isnull(channel_approach(P, null, ann, "Sable Sound")), "she is sent in again")
 	P.passage.arrive()
 	naval_check(!P.passage && P.docking && !P.anchored, "in from the channel she makes for the berth close by ([P.last_refusal])")

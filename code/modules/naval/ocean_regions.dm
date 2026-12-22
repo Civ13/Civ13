@@ -67,6 +67,9 @@
 	var/tmp/list/ocean_clear_offsets = null
 	var/tmp/ocean_clear_until = 0
 	var/tmp/ocean_clear_cache = FALSE
+	var/tmp/list/ocean_clear_places = null // The same for places she may sail to, by how far off they lie, "dx,dy" = result,
+	var/tmp/ocean_clear_from = null        // from where she lay then,
+	var/tmp/ocean_clear_places_until = 0   // looked at again after this world.time.
 
 // Reuse the terrain result between pixel pulses. Position, level and shape
 // changes invalidate it; stationary geometry is rechecked after one second.
@@ -82,13 +85,27 @@
 	ocean_clear_cache = ocean_cruise_check_terrain()
 	return ocean_clear_cache
 
-/// Checks the sea around the hull for terrain or map edges that rule out fast cruising.
-/datum/craft_body/built/proc/ocean_cruise_check_terrain()
+/// Returns TRUE when the hull would be clear for fast cruising dx and dy tiles from where she lies. Kept for ten seconds, as a chart asks about every leg of its line.
+/datum/craft_body/built/proc/ocean_cruise_clear_off(dx, dy)
+	if (!dx && !dy)
+		return ocean_cruise_clear()
+	var/from = "[px],[py],[z],[dir]"
+	if (!ocean_clear_places || ocean_clear_from != from || world.time >= ocean_clear_places_until)
+		ocean_clear_places = list()
+		ocean_clear_from = from
+		ocean_clear_places_until = world.time + 100
+	. = ocean_clear_places["[dx],[dy]"]
+	if (isnull(.))
+		. = ocean_cruise_check_terrain(dx, dy)
+		ocean_clear_places["[dx],[dy]"] = .
+
+/// Checks the sea around the hull, or dx and dy tiles from there, for terrain or map edges that rule out fast cruising.
+/datum/craft_body/built/proc/ocean_cruise_check_terrain(dx = 0, dy = 0)
 	var/list/B = box(offsets)
-	var/x0 = px + B[1] - OCEAN_CRUISE_BUFFER
-	var/y0 = py + B[2] - OCEAN_CRUISE_BUFFER
-	var/x1 = px + B[3] + OCEAN_CRUISE_BUFFER
-	var/y1 = py + B[4] + OCEAN_CRUISE_BUFFER
+	var/x0 = px + dx + B[1] - OCEAN_CRUISE_BUFFER
+	var/y0 = py + dy + B[2] - OCEAN_CRUISE_BUFFER
+	var/x1 = px + dx + B[3] + OCEAN_CRUISE_BUFFER
+	var/y1 = py + dy + B[4] + OCEAN_CRUISE_BUFFER
 	// All map edges are slow, including exits and wraparound passages.
 	if (x0 <= 1 || y0 <= 1 || x1 >= world.maxx || y1 >= world.maxy)
 		return FALSE
@@ -102,8 +119,10 @@
 // Any part of the hull in a moving storm loses the bonus, even bow-on or
 // before the sea is heavy enough to damage the hull. The first broad check
 // avoids walking hull tiles for systems elsewhere on a large ocean.
-/// Returns TRUE when extreme weather or a storm lies over the hull.
-/datum/craft_body/built/proc/ocean_cruise_storm()
+/// Returns TRUE when extreme weather or a storm lies over the hull, or would dx and dy tiles from there.
+/datum/craft_body/built/proc/ocean_cruise_storm(dx = 0, dy = 0)
+	var/px = src.px + dx
+	var/py = src.py + dy
 	var/area/A = get_area(locate(px, py, z))
 	if (A?.weather == WEATHER_EXTREME)
 		return TRUE
@@ -122,14 +141,17 @@
 				return TRUE
 	return FALSE
 
-/// Returns the sail step interval for the craft, shortened in clear open ocean and otherwise baseline.
-/datum/craft/proc/ocean_sail_interval(baseline)
+/// Returns the sail step interval for the craft, shortened in clear open ocean and otherwise baseline. With at, as it would be with her middle there.
+/datum/craft/proc/ocean_sail_interval(baseline, turf/at = null)
 	if (!ocean_world())
 		return baseline
 	var/datum/craft_body/built/B = body
 	if (!istype(B) || istype(B, /datum/craft_body/built/air) || !B.placed() || !B.glides || ledger?.dived || ledger?.sinking || ledger?.grounded || ledger?.depth_disabled)
 		return baseline
-	if (!B.ocean_cruise_clear() || B.ocean_cruise_storm())
+	var/turf/here = at ? centre() : null
+	var/dx = here ? at.x - here.x : 0
+	var/dy = here ? at.y - here.y : 0
+	if (!B.ocean_cruise_clear_off(dx, dy) || B.ocean_cruise_storm(dx, dy))
 		return baseline
 	return max(world.tick_lag, baseline / OCEAN_CRUISE_MULTIPLIER)
 

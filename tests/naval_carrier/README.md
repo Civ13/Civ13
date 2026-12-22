@@ -751,6 +751,19 @@ The real links between lands and a three by two built hull (`code/modules/naval/
 
 `ship_steer_probe.dm` takes a frame ship to an edge from her wheel, and `frame_ship_crossing_probe.dm` carries a plan in her record.
 
+## A frame ship's helm displays (`wheel_mfd_probe.dm`)
+
+```powershell
+./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/naval_carrier/wheel_mfd_probe.dm
+```
+
+The HELM and CHART pages of a two by three workshop ship's wheel (`code/modules/naval/wheel_mfd.dm`):
+
+- **Under sail:** no telegraph, her sails ready once hoisted, her pace against her best, her bow's swing, the wind and what it gives on each heading.
+- **The chart:** another boat in sight but not herself; a line laid, carried on, followed, left and cleared; a channel with its key.
+- **Under power:** the telegraph steps, all stop, astern, and the choice to anchor at the end of a line.
+- **Refusals:** a key she does not have, sails handled too soon, the telegraph and the line at anchor, a helmsman out cold.
+
 ## Frame ship free heading (`ship_steer_probe.dm`)
 
 ```powershell

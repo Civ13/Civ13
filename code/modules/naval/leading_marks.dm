@@ -22,6 +22,7 @@
 // ============================================================
 
 #define LEAD_MIN_APART 4      // Tiles between two marks for them to point anywhere.
+#define LEAD_RUN 4            // Tiles before the front mark from which the back one must be made out at the best of times.
 #define LEAD_MAX_APART 60     // Farther apart than this, two marks are not one channel's.
 #define LEAD_SHORE 25         // Most tiles of land or shoal between the front mark and the channel.
 #define LEAD_WATER 40         // Most tiles of open water counted before a mark.
@@ -36,6 +37,10 @@ var/global/list/leading_marks
 
 /// Hook: returns how many tiles off this mark can be made out in clear weather now, 0 when it is no leading mark or shows nothing.
 /obj/structure/proc/lead_reach()
+	return 0
+
+/// Hook: returns how many tiles off this mark can be made out at the best of times.
+/obj/structure/proc/lead_reach_most()
 	return 0
 
 /// Hook: returns TRUE when this mark is heard by radio and not seen.
@@ -111,6 +116,9 @@ var/global/list/leading_marks
 /obj/structure/leading_mark/lead_reach()
 	return sea_night() ? LEAD_UNLIT_NIGHT : 45
 
+/obj/structure/leading_mark/lead_reach_most()
+	return 45
+
 /obj/structure/leading_mark/after_load()
 	..()
 	lead_register()
@@ -162,6 +170,9 @@ var/global/list/leading_marks
 /obj/structure/leading_mark/radio/lead_reach()
 	return beacon_powered() ? 150 : 0
 
+/obj/structure/leading_mark/radio/lead_reach_most()
+	return 150
+
 /obj/structure/leading_mark/radio/examine(mob/user)
 	..()
 	to_chat(user, beacon_powered() ? "Its lamp is lit: it is sending." : "It is dark: wire it to a powered cable to send.")
@@ -170,6 +181,9 @@ var/global/list/leading_marks
 
 /obj/structure/religious/cairn/lead_reach()
 	return sea_night() ? LEAD_UNLIT_NIGHT : 30
+
+/obj/structure/religious/cairn/lead_reach_most()
+	return 30
 
 /obj/structure/religious/cairn/after_load()
 	..()
@@ -197,6 +211,9 @@ var/global/list/leading_marks
 	if (lit && sea_night())
 		return light_reach
 	return sea_night() ? LEAD_UNLIT_NIGHT : 45
+
+/obj/structure/lighthouse_beacon/lead_reach_most()
+	return max(45, light_reach)
 
 /obj/structure/lighthouse_beacon/verb/name_channel()
 	set name = "Name a Channel"
@@ -263,8 +280,15 @@ var/global/list/leading_marks
 		return "The two marks stand too close together to point anywhere: set them [LEAD_MIN_APART] tiles apart or more."
 	if (apart > LEAD_MAX_APART)
 		return "The two marks stand more than [LEAD_MAX_APART] tiles apart."
-	if (!leading_water_before(get_turf(marks[1]), get_turf(marks[2])) && !leading_water_before(get_turf(marks[2]), get_turf(marks[1])))
+	var/before_first = leading_water_before(get_turf(marks[1]), get_turf(marks[2]))
+	var/before_second = leading_water_before(get_turf(marks[2]), get_turf(marks[1]))
+	if (!before_first && !before_second)
 		return "There is no open water on the line through the two marks."
+	// Both are looked for from the water, so the back one must show well past the front one.
+	var/obj/structure/rear = before_second > before_first ? marks[1] : marks[2]
+	var/reach = rear.lead_reach_most()
+	if (apart + LEAD_RUN > reach)
+		return "The back mark cannot be made out from the water, as it shows [reach] tiles off at most: set the two within [reach - LEAD_RUN] tiles of each other, or make the back one a mark that shows farther."
 	return null
 
 /// Returns the leading line of the channel called channel on level z, or null when its marks make none.
@@ -311,6 +335,7 @@ var/global/list/leading_marks
 	return get_dist(T, M) <= reach
 
 #undef LEAD_MIN_APART
+#undef LEAD_RUN
 #undef LEAD_MAX_APART
 #undef LEAD_SHORE
 #undef LEAD_WATER
