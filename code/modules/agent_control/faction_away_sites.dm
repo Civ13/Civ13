@@ -63,6 +63,8 @@
 	return TRUE
 
 /datum/away_ground/New(turf/centre, reach, faction, wires = FALSE)
+	if (!centre) // made without a place, as a save being read does
+		return
 	x0 = max(1, centre.x - reach)
 	y0 = max(1, centre.y - reach)
 	z = centre.z

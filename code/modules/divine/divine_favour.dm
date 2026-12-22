@@ -371,8 +371,9 @@ var/global/divine_reserve_next_flush = 0
 		return "they are in custody"
 	return null
 
-// Lays the favour on H. Returns TRUE once paid and laid.
-/proc/divine_favour_lay(god, mob/living/human/H, tier, sign, actor)
+// Lays the favour on H. Returns TRUE once paid and laid. cost_m: a price
+// multiplier, below 1 when an avatar gives it by touch (divine_avatar_touch.dm).
+/proc/divine_favour_lay(god, mob/living/human/H, tier, sign, actor, cost_m = 1)
 	god = divine_book_key(god)
 	tier = clamp(round(tier), 1, 4)
 	sign = sign < 0 ? -1 : 1
@@ -380,7 +381,7 @@ var/global/divine_reserve_next_flush = 0
 		return FALSE
 	var/list/T = divine_favour_tiers()
 	var/list/row = T[tier]
-	var/cost = divine_favour_cost(god, tier, sign)
+	var/cost = round(divine_favour_cost(god, tier, sign) * cost_m)
 	if (tier >= 3 && pantheon_daily_count(god, "favour_high") >= god_balance_num("favour_high_daily", 3))
 		return FALSE
 	if (!divine_reserve_spend(god, cost, actor, sign > 0 ? "favoured" : "disfavoured", H.magic_key()))

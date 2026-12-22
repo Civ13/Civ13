@@ -33,13 +33,18 @@ const WORDS = [
 ];
 export const forApp = text => WORDS.reduce((t, [from, to]) => t.replaceAll(from, to), text);
 
-/** A planner page with its links to the game led to plan-page.js, and its pictures found under /plan/. */
-export function pageForApp(html, kind) {
-  const page = forApp(html).replace(/\b(?:window\.)?location(?:\.href)?\s*=(?!=)/g, 'civ13.go=');
-  // Discord runs no script written inside a page, so plan-page.js runs these.
-  const still = page.replace(/<script(?:\s+type=(['"])text\/javascript\1)?\s*>/gi, '<script type="text/planner">');
-  return still.replace(/<head>/i, `<head><base href="/plan/${kind}/"><script src="/plan-page.js"></script>`);
+/**
+ * A page made for a window in the game, ready for a frame here: its links to the game are led to
+ * `script`, and its pictures are found under `base`.
+ */
+export function pageForFrame(html, base, script) {
+  const page = html.replace(/\b(?:window\.)?location(?:\.href)?\s*=(?!=)/g, 'civ13.go=');
+  // Discord runs no script written inside a page, so page-shim.js runs these.
+  const still = page.replace(/<script(?:\s+type=(['"])text\/javascript\1)?\s*>/gi, '<script type="text/game">');
+  const head = `<head><base href="${base}"><script src="/page-shim.js"></script><script src="${script}"></script>`;
+  return /<head>/i.test(still) ? still.replace(/<head>/i, () => head) : `${head}</head>${still}`;
 }
+export const pageForApp = (html, kind) => pageForFrame(forApp(html), `/plan/${kind}/`, '/plan-page.js');
 
 const text = (v, max) => v === undefined || v === null ? undefined : typeof v === 'string' && v.length <= max ? v : NaN;
 

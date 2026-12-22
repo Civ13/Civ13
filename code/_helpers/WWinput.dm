@@ -33,6 +33,9 @@
 					return TRUE // a plain notice
 				var/datum/agent_character/agent = agent_character_for(asked)
 				var/list/choices = islist(toc1) ? toc1 : (islist(toc2) ? toc2 : null)
+				if (agent.waits_for_answers()) // a player on the page inside Discord
+					var/said = agent.answer_prompt(message, title, default, choices ? "anything" : toc1, choices, TRUE)
+					return isnull(said) ? FALSE : (said == "Cancel" ? null : said)
 				if (agent.pending_choice && world.time > agent.pending_choice_until)
 					agent.pending_choice = null // a stale answer never reaches a later, unrelated prompt
 				if (agent.pending_choice)

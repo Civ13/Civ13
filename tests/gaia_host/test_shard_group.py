@@ -463,7 +463,7 @@ class ShardGroupTests(unittest.TestCase):
         self.assertTrue(shard_group.write_operator_agent(on, deep.parent.parent))
         token = (self.base / 'regions' / 'discordplay-token.txt').read_text().strip()
         self.assertRegex(token, '^[0-9a-f]{48}$')
-        self.assertEqual('agent discordplay %s discord_watch,discord_plan' % token, deep.read_text().splitlines()[-1])
+        self.assertEqual('agent discordplay %s discord_watch,discord_plan,discord_play' % token, deep.read_text().splitlines()[-1])
         self.group['discord_play_agent'] = False
         self.assertTrue(shard_group.write_operator_agent(self.write_group(), deep.parent.parent))
         self.assertNotIn('discordplay', deep.read_text(), 'turning it off takes the line away')

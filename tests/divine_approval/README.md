@@ -331,7 +331,10 @@ temple or holy site of the god's faiths, lifting a sickness, or a flu on those
 the god may curse; paid from the reserve, 3 a day. It also checks the avatar's
 chosen look (`divine_avatar_look.dm`): body, skin, hair, hair colour, beard and
 eyes kept in the pantheon record, from the game's own styles.
-`divine_avatar_probe.dm` runs it natively (48 checks):
+It also covers the avatar's touch (`divine_avatar_touch.dm`): healing and
+blessing within reach at a daily cap, domain acts at half cost while it walks,
+and no faction, house or vote.
+`divine_avatar_probe.dm` runs it natively:
 
 ```sh
 python3 -B -m unittest tests/divine_approval/test_divine_avatar.py -v

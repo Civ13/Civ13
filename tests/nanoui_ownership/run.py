@@ -20,7 +20,7 @@ for anchor in ('/datum/nanoui/New(', '/datum/nanoui/proc/close()', '/datum/nanou
     match = re.search(pattern, raw)
     if not match: raise RuntimeError('Production extraction anchor missing: ' + anchor)
     source += '\n' + match.group()
-browse = '\tuser << browse(null, "window=[window_id]")'
+browse = '\tuser << browse(null, "window=[window_id]")' if a.baseline else '\tshow_browse(user, null, "window=[window_id]")'
 if source.count(browse) != 1: raise RuntimeError('Browser adapter anchor changed')
 source = source.replace(browse, '\tfixture_browse_close(src)')
 probe = Path(__file__).with_name('probe.dm').read_text()
