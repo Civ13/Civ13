@@ -135,7 +135,7 @@
 		. += "Slow astern"
 	if (craft.course_free())
 		. += HULL_RUDDER_ORDERS
-		if (craft.sails_only() && isnum(craft.tack_course()))
+		if (isnum(craft.tack_course()))
 			. += "Tack"
 	// Steering for a compass heading needs a compass aboard (naval/sea_bearings.dm).
 	if (craft.heading_known())
@@ -220,7 +220,8 @@
 	R["rudder_at"] = craft.course_rudder_now()
 	R["swing"] = round(craft.course_swing(), 0.1)
 	R["pace"] = round(craft.course_pace_now() * 60, 0.1)
-	var/list/could = craft.course_paces(list(way))
+	// Backing her is never faster than slow ahead (hull_astern.dm).
+	var/list/could = craft.course_paces(list(way), craft.astern ? VESSEL_SPEED_SLOW : null)
 	R["pace_best"] = round(could[1] * 60, 0.1)
 	var/turf/at = craft.centre()
 	var/wind_from = at ? weather_wind_dir_at(at) : null
@@ -228,7 +229,7 @@
 	R["ring"] = craft.course_wind_ring(top)
 	R["luffing"] = craft.sails_only() && craft.in_irons()
 	var/datum/sea_passage/P = craft.passage
-	var/turf/from = P ? P.start_turf() : null
+	var/turf/from = P ? P.leg_turf() : null
 	var/list/leg = from ? P.leg_place(from.x, from.y) : null
 	if (leg)
 		R["line"] = list(
@@ -427,7 +428,8 @@
 	var/datum/sea_passage/plan = craft.chart_plan
 	if (plan)
 		. += list("Follow the line", "Clear the line")
-	else if (craft.passage)
+	// She may still follow one line while another is laid.
+	if (craft.passage)
 		. += "Leave the line"
 	var/datum/sea_passage/P = plan || craft.passage
 	if (P && !P.channel)
@@ -472,6 +474,9 @@
 		return null
 	chart_laid_at = world.time
 	var/datum/sea_passage/before = more ? (craft.chart_plan || craft.passage) : null
+	// A run in by a channel or to a sea edge ends there: the place starts a new line.
+	if (before && (before.channel || before.voyage))
+		before = null
 	var/list/places = before ? before.goals.Copy() : list()
 	if (places.len >= HULL_MFD_PLACES)
 		return "The line already goes through [HULL_MFD_PLACES] places."
@@ -509,6 +514,13 @@
 			"seconds" = isnull(L[5]) ? null : round(L[5]),
 			"close" = L[6],
 			"off" = round(L[7], 0.1)))
+	// The line she still follows while this one is only laid.
+	if (P.draft && craft.passage)
+		var/list/followed = list()
+		for (var/turf/T in list(here) + craft.passage.points)
+			var/list/at = list(T.x - here.x, T.y - here.y)
+			followed += list(known ? at : sea_bow_offset(bow, at[1], at[2]))
+		R["followed"] = followed
 	var/fine = craft.heading_precision()
 	R["line"] = list(
 		"draft" = P.draft,
