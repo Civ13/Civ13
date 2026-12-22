@@ -123,9 +123,10 @@ nothing magic.
 
 ## Test
 
-`python3 tests/buried_sites/run.py --byond-bin <BYOND bin>` (about two and a half
-minutes) lists everything on every tile of a 150x150 land. For each of the six
-plans it then lays the place both ways round, checks that its gates hold, opens
+`python3 tests/buried_sites/run.py --byond-bin <BYOND bin>` runs its parts
+in four worlds side by side (under two minutes; name parts, such as `tomb maps`,
+to run only those). Each lists everything on every tile of a 150x150 land. For
+each of the six plans it then lays the place both ways round, checks that its gates hold, opens
 and works everything, takes every find, lights every lamp and closes it, once
 drained and once with its water and bad air still in it. It visits the tomb,
 leaves a body, a crate, blood and the whole treasure in it, saves and loads the
@@ -134,8 +135,7 @@ the same with the church drained and its gate open, springs every trap of the
 barrow, cistern and bunker, and deletes the steps of another site. The list must
 be the same after each.
 
-It digs a site out with a found map and records everything in it worth recording.
-
-It also walks every plan (every tile and find can be reached, every edge is
+It digs a site out with a found map and records everything in it worth recording,
+and checks how maps are found. It also walks every plan (every tile and find can be reached, every edge is
 closed in, every picture exists), and checks where sites are put and which site
 a land gets.

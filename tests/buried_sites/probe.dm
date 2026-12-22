@@ -278,7 +278,6 @@ var/list/buried_receipt = list()
 		var/datum/buried_plan/plan = plans[id]
 		for (var/row in plan.rows)
 			buried_assert(length(row) == plan.width(), "a row of the [id] is [length(row)] wide")
-	var/datum/buried_plan/P = buried_plan("tomb")
 
 	//////// 1. Laid, walked and taken away
 	var/turf/X = locate(75, 50, 1)
@@ -290,9 +289,26 @@ var/list/buried_receipt = list()
 	X = locate(75, 50, 1)
 	var/list/before = buried_print()
 	buried_receipt["things and tiles compared"] = before.len
-	for (var/id in plans)
-		buried_plan_run(plans[id], X, before)
+	// run.py starts a few worlds side by side, each with its own parts. "visit" comes last: it leaves galleries and buildings behind.
+	var/list/parts = splittext("[world.params["parts"]]", ",")
+	buried_receipt["parts"] = parts
+	for (var/part in parts)
+		X = locate(75, 50, 1)
+		if (part in plans)
+			buried_plan_run(plans[part], X, before)
+		else if (part == "works")
+			buried_works_run(X, before)
+		else if (part == "maps")
+			buried_maps_run(before)
+		else if (part == "visit")
+			buried_visit_run(X, before)
+		else
+			buried_assert(FALSE, "no part called [part]")
+	buried_receipt["finished"] = TRUE
 
+/// Checks a visit, a restart during it, the closing, other ways to lose the steps and where sites go.
+/proc/buried_visit_run(turf/X, list/before)
+	var/datum/buried_plan/P = buried_plan("tomb")
 	//////// 2. A visit: people, finds, traps, blood, a corpse, a crate
 	var/obj/structure/loft_stairs/buried/S = buried_site_open(X, "tomb")
 	var/mob/living/human/H = buried_person(locate(75, 49, 1), "Explorer")
@@ -399,11 +415,7 @@ var/list/buried_receipt = list()
 	buried_same(before, "after the next restart")
 	X = locate(75, 50, 1)
 
-	//////// 5. Water, gates and bad air, and what of them a restart keeps
-	buried_works_run(X, before)
-	X = locate(75, 50, 1)
-
-	//////// 6. Its steps deleted any other way
+	//////// 5. Its steps deleted any other way
 	S = buried_site_open(X, "tomb")
 	qdel(S)
 	buried_assert(!length(buried_sites), "gone with its steps")
@@ -419,7 +431,7 @@ var/list/buried_receipt = list()
 		buried_assert(F && F.type == /obj/structure/rock_face, "natural rock closes the gallery at [y]")
 	buried_assert(!buried_site_residue(block(locate(edge, S.min_y || 48, 1), locate(edge + 34, 84, 1)), -3).len, "and nothing else is left")
 
-	//////// 7. Where it goes: away from buildings and towns
+	//////// 6. Where it goes: away from buildings and towns
 	var/list/rows = list()
 	map.faction_recruitment = list("towns" = list("Testers" = list(list("name" = "Old Town", "places" = list(list("kind" = "town", "x1" = 40, "y1" = 40, "x2" = 60, "y2" = 60, "z" = 1))))))
 	new /obj/roof(locate(110, 110, 1))
@@ -437,7 +449,7 @@ var/list/buried_receipt = list()
 	buried_receipt["sites picked"] = rows
 	buried_receipt["nearest pick to people"] = nearest
 	buried_assert(nearest >= 20, "a site was put [nearest] tiles from people")
-	//////// 8. Which site a land gets
+	//////// 7. Which site a land gets
 	var/area/A2 = get_area(locate(75, 75, 1))
 	var/list/got = list()
 	for (var/list/try_it in list(list("desert", 0, "tomb"), list("polar", 0, "barrow"), list("jungle", 5, "mine"), list("desert", 2, "tomb")))
@@ -455,8 +467,6 @@ var/list/buried_receipt = list()
 	buried_assert(got["bunker"] && got["mine"] && got["church"] && got["cistern"], "a modern temperate land may get any of four")
 	for (var/i in 1 to 10)
 		buried_assert(buried_plan_choose("mine") != "mine", "a clue never leads to the same kind of site")
-	buried_maps_run(before)
-	buried_receipt["finished"] = TRUE
 
 // The group options that turn sites on, without a host behind them.
 /datum/transfer_bridge/enabled()
