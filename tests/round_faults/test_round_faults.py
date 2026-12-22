@@ -55,7 +55,7 @@ class RoundFaultsTest(unittest.TestCase):
         for path, kind, known in (('machinery/modular_vehicles/frame.dm', '/obj/structure/vehicleparts/frame', 'vehicle_frames'),
                                   ('siege/turret.dm', '/obj/structure/turret', 'vehicle_turrets')):
             source = (ROOT / 'code/modules/1713' / path).read_text(encoding='utf-8')
-            self.assertIn(f'LAZYSET({known}, src, TRUE)', source.split(f'\n{kind}/New()')[1].split('\n/')[0])
+            self.assertIn(f'LAZYSET({known}, src, TRUE)', re.split(rf'\n(?:{kind}/|\t)New\(\)', source)[1].split('\n\n')[0])
             self.assertIn(f'LAZYREMOVE({known}, src)', source.split(f'\n{kind}/Destroy()')[1].split('\n/')[0])
         mosaics = (ROOT / 'code/modules/1713/mosaics.dm').read_text(encoding='utf-8')
         self.assertIn('mosaics_laid = TRUE', mosaics.split('\n/obj/structure/mosaic_floor/New()')[1].split('\n/')[0])

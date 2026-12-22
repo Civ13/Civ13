@@ -42,6 +42,7 @@
 	LAZY_VAR(/obj/structure/emergency_lights, lights)
 
 	New()
+		LAZYSET(vehicle_frames, src, TRUE)
 		..()
 		walls = new()
 		roof = image(icon=icon, loc=src, icon_state="roof_steel[rand(1,4)]", layer=8)
@@ -605,11 +606,9 @@
 		if (prob(10))
 			Destroy()
 	update_icon()
-/obj/structure/vehicleparts/frame/New()
-	LAZYSET(vehicle_frames, src, TRUE)
-	..()
 
 /obj/structure/vehicleparts/frame/Destroy()
+	LAZYREMOVE(vehicle_frames, src)
 	detach_deck_wiring(get_turf(src))
 	if (!broken)
 		visible_message("<span class='danger'>The frame gets wrecked!</span>")
@@ -621,7 +620,6 @@
 			axis.frame_lost(src)
 		SET_LAZY(axis, null)
 		SET_LAZY(mwheel, null)
-		LAZYREMOVE(vehicle_frames, src)
 		..()
 
 /obj/structure/vehicleparts/frame/forceMove(atom/destination, special_event, list/throw_hop_token = null)
