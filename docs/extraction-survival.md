@@ -373,6 +373,40 @@ and an ID can't be in the stash and the pouch at once. Guns, bags, insured items
 anything larger than a small item are refused. Starting a raid or losing one clears the
 found in raid mark from everything inside.
 
+## Trader tasks and standing
+
+Traders give tasks (`tasks.dm`, one table) from the "Tasks" entry of their menu. A task
+has up to four goals: hand in items found in a raid, kill a kind of enemy, or get out of
+a raid alive, on one map or on any. Progress is in the profile under `tasks`, written in
+the same commit as the extraction it counts; a kill is credited to whoever hurt the
+enemy last. Items are handed in and rewards paid through `trader_commit`, so an item and
+its credit can't come apart. Finishing a task pays money and items, opens the next task
+of that trader and raises `standing` with them, from -100 to 100. Every 10 points take 1%
+off their prices, up to 5%, on top of the contacts desk, and some stock needs a standing.
+
+## Extraction points with a condition
+
+`exits.dm` adds three kinds beside the free, timed, locked and no-backpack ones. A
+`hired_driver` is paid in one currency with the money in hand, then takes four people
+within a minute, once per round. A `gate_guard` takes one item of a given type per
+raider and raid. A `truce` opens while a PMC and a Scav stand there together, and lets
+the second follow alone once the first is out. What they take is raid loot, so it is
+removed on the spot and no account is written until the raider extracts. They are
+`players_only`: hostile characters and cars don't use them. `refusal()` gives the
+reason a point is closed to someone, and the `Ways Out` verb lists the usable points.
+
+## Free Scav runs and Scav standing
+
+"Scav run" at the house terminal (`scav_runs.dm`) starts a raid as a Scav with a random
+kit: a gun, ammunition, a bag and a few supplies. The raider's own things stay home,
+the pouch included. `scav_run` in the profile marks the raid and `scav_ready` holds the
+minute the next one opens, both written in the commit that starts it. Scav standing is
+the profile's `standing` with the fence. As a Scav, killing a neutral Scav costs 4,
+killing a Scav raider 8, and killing contractors or PMC raiders earns 1. Coming back
+from a free run earns 2 and a truce crossing 3 for both sides. Standing changes the wait
+(20 minutes, 10 to 30), the guns in the kit and the fence's stock. At -20 Scavs attack on
+sight, and at 50 the ones who hunt PMCs leave the raider alone.
+
 ## First-access loot
 
 The industrial district closes thirty minutes after its round starts and warns

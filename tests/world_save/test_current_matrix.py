@@ -455,6 +455,11 @@ class CurrentMatrix(unittest.TestCase):
                     self.assertEqual(tail.count(before), 1, before)
                     tail = tail.replace(before, after, 1)
                 reference = marker + tail
+            else:
+                # The OpenDream receipt field went when OpenDream was removed (#10193).
+                field = "'opendream_verified': False, "
+                self.assertEqual(reference.count(field), 1)
+                reference = reference.replace(field, '', 1)
             self.assertEqual(reference.split(marker,1)[1],(ROOT/path).read_text().split(marker,1)[1])
         def function(source,name):
             return ast.dump(next(n for n in ast.parse(source).body if isinstance(n,ast.FunctionDef) and n.name==name))

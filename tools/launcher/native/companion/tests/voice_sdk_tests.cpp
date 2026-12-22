@@ -108,6 +108,10 @@ void *log_data = nullptr;
 int results_dropped = 0;
 bool next_result_ok = true;
 bool have_author_name = false, have_additional = true;
+bool mute_all = false, deaf_all = false;
+float output_volume = -1;
+Discord_Call_OnSpeakingStatusChanged speaking_cb = nullptr;
+void *speaking_data = nullptr;
 
 Discord_ClientResult *result(bool ok) { return new Discord_ClientResult{new bool(ok)}; }
 
@@ -216,6 +220,17 @@ const sdk::Api fake = [] {
   };
   a.UserHandle_Drop = [](Discord_UserHandle *u) { drop(u->opaque); };
   a.UserHandle_DisplayName = [](Discord_UserHandle *, Discord_String *out) { *out = str("Fritz"); };
+  a.Call_SetSpeakingStatusChangedCallback = [](Discord_Call *, Discord_Call_OnSpeakingStatusChanged cb, Discord_FreeFn f, void *d) {
+    speaking_cb = cb; speaking_data = d; hold(f, d);
+  };
+  a.Client_SetSelfMuteAll = [](Discord_Client *, bool on) { mute_all = on; };
+  a.Client_SetSelfDeafAll = [](Discord_Client *, bool on) { deaf_all = on; };
+  a.Client_SetOutputVolume = [](Discord_Client *, float v) { output_volume = v; };
+  a.Client_GetUser = [](Discord_Client *, uint64_t id, Discord_UserHandle *out) {
+    if (id != 9) return false;
+    out->opaque = handle();
+    return true;
+  };
   return a;
 }();
 } // namespace
@@ -275,6 +290,15 @@ int main() {
       sdk::Call moved = std::move(*call);
       moved.SetPTTActive(true);
       check(ptt, "a moved call still works");
+
+      // Speaking changes in this call reach the app with the user and state.
+      uint64_t who = 0;
+      bool talking = false;
+      moved.SetSpeakingStatusChangedCallback([&](uint64_t u, bool on) { who = u; talking = on; });
+      speaking_cb(9, true, speaking_data);
+      check(who == 9 && talking, "speaking started");
+      speaking_cb(9, false, speaking_data);
+      check(!talking, "speaking stopped");
     }
     check(!client.StartCall(99).has_value() && client.GetCall(98).has_value(), "failed start, existing call");
     client.EndCall(20);
@@ -304,11 +328,22 @@ int main() {
     m = client.GetMessage(44);
     check(m && m->name.empty(), "no name at all");
     check(!client.GetMessage(0), "an unknown message");
+
+    // The launcher's voice controls: client-wide mute, deafen and volume.
+    client.SetSelfMuteAll(true);
+    client.SetSelfDeafAll(true);
+    client.SetOutputVolume(150);
+    check(mute_all && deaf_all && output_volume == 150.0f, "mute, deafen and volume reach the client-wide calls");
+    client.SetSelfMuteAll(false);
+    client.SetSelfDeafAll(false);
+    check(!mute_all && !deaf_all, "and back off");
+    check(client.UserName(9) == "Fritz", "a speaker's display name");
+    check(client.UserName(10).empty(), "an unknown user has no name");
   }
   check(live.empty(), "every string, span and property list the SDK handed over was freed");
   check(bad_frees == 0, "nothing was freed twice or freed that the SDK did not hand over");
   check(handles.empty() && bad_drops == 0, "every handle (client, lobby, call, message, user) was dropped exactly once");
-  check(held.empty() && user_frees == 4, "the client's callback user data was released when it was dropped");
+  check(held.empty() && user_frees == 5, "the client's callback user data was released when it was dropped");
   std::printf("voice-sdk-tests: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

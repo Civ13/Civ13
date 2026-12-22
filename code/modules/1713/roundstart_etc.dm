@@ -23,6 +23,8 @@ var/GRACE_PERIOD_LENGTH = 7
 						time_of_day = "Night"
 					if (MAP_LIGHTS_OUT)
 						time_of_day = "Dark Night"
+					if (MAP_LIMINAL_FACILITY, MAP_LIMINAL_FACILITY_2, MAP_LIMINAL_FACILITY_3)
+						time_of_day = "Night" // no daylight through the walls
 			if (world_calendar_daynight())
 				time_of_day = world_calendar_phase()
 			update_lighting(time_of_day, null, FALSE)

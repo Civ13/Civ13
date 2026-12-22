@@ -4,11 +4,16 @@ A server picks a map by its file name, so each file is named after its map ID. T
 chosen so that no main-floor room appears on two of them.
 """
 from pathlib import Path
-from .native import ESCAPE_TYPES,dmm_text,mode_cells,parse_dmm
+from .native import DEAD_LIGHT,ESCAPE_TYPES,LIGHT,dmm_text,mode_cells,parse_dmm
 from .prototype import preset,generate
+from .rooms import pick
 
 FOLDER=Path(__file__).resolve().parents[2]/'maps/liminal'
 READY={'liminal_facility':('liminal-14',''),'liminal_facility_2':('liminal-45','/second'),'liminal_facility_3':('liminal-2','/third')}
+
+# One ceiling light in this many still works. The Car Park's attendant sees people only in
+# the light, so that map needs places to hide.
+WORKING_LIGHTS={'liminal_facility_2':4}
 
 
 def ready_document(name):
@@ -22,6 +27,10 @@ def ready_text(name):
     doc=ready_document(name);cells,_,_=mode_cells(doc,'escape')
     base=ESCAPE_TYPES['metadata']
     cells={p:tuple(base+READY[name][1] if part==base else part for part in entry) for p,entry in cells.items()}
+    if name in WORKING_LIGHTS:
+        lights=sorted(p for p,entry in cells.items() if LIGHT in entry)
+        for p in lights:
+            if pick('working',doc['seed'],*p)%WORKING_LIGHTS[name]:cells[p]=tuple(DEAD_LIGHT if part==LIGHT else part for part in cells[p])
     width,height=doc['blueprint']['width'],doc['blueprint']['height']
     text=dmm_text(cells,width,height)
     if parse_dmm(text)!=(cells,width,height):raise ValueError('READY_MAP: parsed map differs for '+name)

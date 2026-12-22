@@ -28,9 +28,10 @@
 	not_disassemblable = TRUE
 	var/list/stock = list("iron" = 0, "steel" = 0, "wood" = 0, "glass" = 0, "cloth" = 0)
 	var/tmp/busy = FALSE
+	var/tmp/laying_code = null // the sheet whose train is being built now
 
 /obj/structure/rail_works/persistence_runtime_var(key)
-	return key == "busy" || ..(key)
+	return key == "busy" || key == "laying_code" || ..(key)
 
 /obj/structure/rail_works/after_load()
 	..()
@@ -82,15 +83,22 @@
 	var/key = stock_key(I)
 	if (key)
 		var/obj/item/stack/ST = I
-		var/payment = min(ST.amount, stock_cap(key) - (stock[key] || 0))
-		if (payment <= 0)
+		if ((stock[key] || 0) >= stock_cap(key))
 			to_chat(H, SPAN_WARNING("\The [src] holds all the [key] it can."))
 			return
-		if (ST.use(payment))
-			stock[key] = (stock[key] || 0) + payment
+		var/payment = take_stock(ST, key)
+		if (payment)
 			to_chat(H, SPAN_NOTICE("You stock \the [src] with [payment] [key]. It holds [stock_text()]."))
 		return
 	return ..()
+
+/// Puts up to most of the stack S into the stock as key, as far as there is room. Returns the amount taken.
+/obj/structure/rail_works/proc/take_stock(obj/item/stack/S, key, most = INFINITY)
+	var/payment = min(S.amount, stock_cap(key) - (stock[key] || 0), most)
+	if (payment <= 0 || !S.use(payment))
+		return 0
+	stock[key] = (stock[key] || 0) + payment
+	return payment
 
 /obj/structure/rail_works/attack_hand(mob/living/human/H)
 	var/datum/vehicle_bay_use/use = new(src, H)
@@ -151,8 +159,8 @@
 			. += "[costs[key] - (stock[key] || 0)] more [key]"
 
 // Why the works will not take on this sheet at all, or null.
-/// Returns text saying why the sheet cannot be built by H, or null when it can.
-/obj/structure/rail_works/proc/sheet_refusal(mob/living/human/H, datum/train_draught/D)
+/// Returns text saying why the sheet cannot be built by H whatever is in stock, or null when it can.
+/obj/structure/rail_works/proc/draught_refusal(mob/living/human/H, datum/train_draught/D)
 	if (istype(src, /obj/structure/rail_works/practice) && !tutorial_workshop_access(H, src))
 		return "Only your own practice rail works can build here."
 	if (!D)
@@ -169,6 +177,13 @@
 	var/list/research = missing_research(H, D)
 	if (research.len)
 		return "[english_list(research)] research [research.len == 1 ? "is" : "are"] required to build the [D.name]."
+	return null
+
+/// Returns text saying why the sheet cannot be built by H, or null when it can.
+/obj/structure/rail_works/proc/sheet_refusal(mob/living/human/H, datum/train_draught/D)
+	. = draught_refusal(H, D)
+	if (.)
+		return
 	var/list/short = shortages(D)
 	if (short.len)
 		return "The [D.name] costs [D.costs_text()]. The works needs [english_list(short)]."
@@ -233,19 +248,32 @@
 	var/cost = "Build the [D.name], [D.cars.len] car\s and [D.total_tiles()] tiles long, for [D.costs_text()]?"
 	var/heading_help = "Its front car is built on the rail tile in front of the works and the rest of it behind, along the line, coupled up and with its engines cold and empty."
 	var/heading = pick_option(H, "Build [D.name], [D.cars.len] car\s and [D.total_tiles()] tiles?\n[D.costs_text()].", name, rows, classic_message = "[cost] [heading_help]")
-	if (!heading || !use.current() || busy || dir != facing || QDELETED(S) || S.loc != H || S.draught_code != code)
-		qdel(D)
+	qdel(D)
+	if (!heading || !use.current() || dir != facing || QDELETED(S) || S.draught_code != code)
 		return null
-	refusal = sheet_refusal(H, D) || track_problem(D, heading)
+	return lay_train_sheet(H, S, heading)
+
+/// Has H build the train on sheet S, in hand, heading in heading without asking. Returns its front car, or null when refused.
+/obj/structure/rail_works/proc/lay_train_sheet(mob/living/human/H, obj/item/ship_draught/S, heading)
+	var/datum/vehicle_bay_use/use = new(src, H)
+	if (busy || !use.current() || QDELETED(S) || S.loc != H)
+		return null
+	var/facing = dir
+	var/code = S.draught_code
+	var/datum/train_draught/D = S.train_draught()
+	var/refusal = sheet_refusal(H, D) || track_problem(D, heading)
 	if (refusal)
 		to_chat(H, SPAN_WARNING(refusal))
 		qdel(D)
 		return null
 	busy = TRUE
+	laying_code = code
+	faction_plan_laid_by(src, code, H) // faction_plans.dm
 	icon_state = "rail_works_on"
 	H.visible_message("[H] sets the rail works to building \the [D.name]...", "You set the works to building the [D.name]...")
 	var/completed = do_after(H, trade_time(H, 60 + 20 * D.cars.len, "mechanic"), src)
 	icon_state = initial(icon_state)
+	laying_code = null
 	if (QDELETED(src))
 		qdel(D)
 		return null
@@ -260,7 +288,9 @@
 				to_chat(H, SPAN_WARNING("The works could not build the [D.name]: [result]."))
 			else
 				head = result
-				faction_plan_finished_at(src, code, H) // faction_plans.dm
+				var/faction = faction_plan_finished_at(src, code, H) // faction_plans.dm
+				if (faction)
+					map.record_faction_train(faction, head, D.name, code, H) // faction_vehicles.dm
 				log_game("[key_name(H)] built the train [D.name] ([D.cars.len] cars) at the rail works at [x],[y],[z].")
 				to_chat(H, SPAN_NOTICE("The [D.name] stands on the track, coupled up and heading [dir2text(heading)]. Its engines are cold and empty: fuel and water them before driving."))
 	busy = FALSE

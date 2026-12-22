@@ -1,6 +1,6 @@
 # Bank exchange desk
 
-Code: `code/modules/1713/bank_exchange.dm`, on the bank counter of `code/modules/1713/banking.dm`
+Code: `code/modules/1713/bank_exchange.dm` and `exchange_board.dm`, on the bank counter of `code/modules/1713/banking.dm`
 (`docs/banking.md`). Printed currency: `code/modules/1713/fiatcurrency.dm`.
 Tests: `python3 tests/bank_exchange/test_source.py`; native probe
 `python3 tests/ecology_spawning/run_linux.py . tests/bank_exchange/probe.dm`.
@@ -35,6 +35,19 @@ the same id for a different currency. Such notes don't stack together either.
 
 A counter within two tiles of a telegraph can read the posted rates of every bank whose telegraph is
 on the same line of poles. The wire carries rates, not what a vault holds.
+
+## The exchange board
+
+`code/modules/1713/exchange_board.dm`. A cable network terminal or land data terminal has an
+**Exchange board** page. It gathers every bank with a powered terminal within two tiles of its counter
+on the same network.
+
+- Rates: for each currency, the market rate and the best bank to sell to and buy from. The market rate
+  is the average of the last 3 days' trades weighted by their silver worth. With no trades there is none.
+- Past trades: one point a day for up to 14 days. A bank keeps its last 100 trade sides.
+- Offers between banks: a keeper at a terminal beside their own counter can post up to 5. They are
+  notices only. Banks settle by moving the money, for example with hired hauling
+  (`docs/freight-abroad.md`).
 
 ## Saved currencies
 
