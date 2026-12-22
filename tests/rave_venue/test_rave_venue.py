@@ -9,7 +9,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(1, str(ROOT / "tests/sprites"))
 import build_map  # noqa: E402
+import create_concert as gear  # noqa: E402
 
 GEAR = ROOT / "code/modules/1713/concert_gear.dm"
 
@@ -58,6 +60,24 @@ class Venue(unittest.TestCase):
             self.assertLessEqual(abs((aim - out + 180) % 360 - 180), 30, (storey, x, y))
             seen += 1
         self.assertGreater(seen, 30)
+
+    def test_light_starts_at_the_lens(self):
+        """A beam that starts beside its lamp shows at once, so the numbers in the game are held against the pictures from every side."""
+        code, drawn = GEAR.read_text(), (gear.mover, gear.laser, gear.strobe, gear.par, gear.light_stand, gear.follow_spot)
+        for draw in drawn:
+            name = draw.__name__
+            path = {"par": "", "light_stand": "/stand"}.get(name, "/" + name)
+            spots = re.search(r"\n/obj/structure/concert/light" + path + r"(?:/proc)?/lens_spots\(\)\n\treturn list\(([^)]*)\)", code).group(1)
+            numbers = [int(n) for n in spots.split(",")]
+            self.assertEqual(tuple(zip(numbers[::2], numbers[1::2])), gear.LENS[name], name)
+            for way, (right, up) in zip(("S", "SE", "E", "NE", "N"), gear.LENS[name]):
+                dark, lit = draw(False, way).im, draw(True, way).im
+                at = [(x, y) for y in range(lit.height) for x in range(lit.width) if lit.getpixel((x, y)) != dark.getpixel((x, y)) and sum(lit.getpixel((x, y))[:3]) > 600]
+                box = lit.getbbox()
+                self.assertTrue(box[0] <= 16 + right <= box[2] and box[1] <= lit.height - 16 - up <= box[3], (name, way))
+                if at:
+                    self.assertLessEqual(abs(sum(x + 0.5 for x, _ in at) / len(at) - 16 - right), 1.5, (name, way))
+                    self.assertLessEqual(abs(lit.height - 16 - sum(y + 0.5 for _, y in at) / len(at) - up), 1.5, (name, way))
 
     def test_sofas_have_an_arm_at_each_end(self):
         """The l and r pieces are the left and right arms of whoever sits there, so facing south r is the west end."""

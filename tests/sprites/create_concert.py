@@ -200,6 +200,20 @@ def yoke(c, cx, top, bottom, reach, way, front):
                 c.box(x, top, x + 3, bottom + (1 if ay > 0.3 else 0), CASE_HI)
 
 
+def turned_box(c, wide, deep, y0, y1, way, body=CASE):
+    """A box turned halfway between two directions, so that two of its sides show. -> (first, last) column of the side that is `wide`,
+    the front when way is SE or SW and the back when it is NE or NW."""
+    a, b = round(wide * 0.7), round(deep * 0.7)
+    left = 16 - (a + b) // 2
+    wide_left = way in ("SW", "NE")
+    split = left + (a if wide_left else b)
+    c.box(left, y0, left + a + b - 1, y1, body)
+    side = (split, left + a + b - 2) if wide_left else (left + 1, split - 1)
+    c.rect(side[0], y0 + 1, side[1], y1 - 1, sh(body, 0.78))
+    c.rect(split, y0, split, y0, sh(body, 1.45))
+    return (left + 1, split - 1) if wide_left else (split, left + a + b - 2)
+
+
 def par(on, way="S"):
     """A round floor can on a yoke, tipped up."""
     c = Pic()
@@ -524,12 +538,25 @@ def mic_stand():
 def strobe(on, way="S"):
     """A wide flash lamp on a short bracket."""
     c = Pic()
+    glass = LAMP_ON if on else (118, 124, 138)
+    if len(way) == 2:
+        c.rect(9, 26, 22, 28, INK)
+        c.rect(10, 26, 21, 26, STEEL_LO)
+        a, b = turned_box(c, 24, 11, 14, 25, way)
+        if way in ("SE", "SW"):
+            c.rect(a, 16, b, 23, INK)
+            c.rect(a + 1, 17, b - 1, 22, glass)
+            c.rect(a + 2, 19, b - 2, 20, (255, 255, 252) if on else (168, 174, 186))
+        else:
+            for y in (17, 19, 21):
+                c.rect(a + 2, y, b - 2, y, CASE_LO)
+        c.shadow(6, 25, 29)
+        return c
     side = way in ("E", "W")
     a, b = (11, 20) if side else (4, 27)
     c.rect(max(a, 8), 26, min(b, 23), 28, INK)
     c.rect(max(a, 8) + 1, 26, min(b, 23) - 1, 26, STEEL_LO)
     c.box(a, 14, b, 25, CASE)
-    glass = LAMP_ON if on else (118, 124, 138)
     if way == "S":
         c.rect(6, 16, 25, 23, INK)
         c.rect(7, 17, 24, 22, glass)
@@ -551,10 +578,21 @@ def laser(on, way="S"):
     """A small laser projector hung from a clamp, with a slit it throws a fan of thin beams from."""
     c = Pic()
     c.rect(14, 5, 17, 8, STEEL_LO)
+    glow = (214, 255, 226) if on else (62, 84, 74)
+    if len(way) == 2:
+        a, b = turned_box(c, 18, 14, 9, 21, way)
+        if way in ("SE", "SW"):
+            c.rect(a + 1, 12, a + 4, 12, CASE_LO)
+            c.rect(b - 4, 12, b - 1, 13, INK)
+            c.rect(a + 1, 17, b - 1, 19, INK)
+            c.rect(a + 2, 18, b - 2, 18, glow)
+        else:
+            c.disc((a + b) / 2, 15, 3, INK, 3.4)
+            c.disc((a + b) / 2, 15, 2, CASE_LO, 2.4)
+        return c
     side = way in ("E", "W")
     a, b = (9, 22) if side else (7, 24)
     c.box(a, 9, b, 21, CASE)
-    glow = (214, 255, 226) if on else (62, 84, 74)
     if way == "S":
         for y in (12, 14):
             c.rect(9, y, 14, y, CASE_LO)
@@ -658,7 +696,13 @@ def light_stand(on, way="S"):
     c.line(15, 48, 6, 61, STEEL_LO)
     c.line(16, 48, 25, 61, STEEL_LO)
     dx, dy = AIM[way]
-    if dy:
+    if dx and dy:  # the bar runs away from the viewer, so the far lamp stands a little higher and is drawn first
+        c.line(8, 17 - (dx * dy > 0) - 1, 23, 17 - (dx * dy < 0) - 1, STEEL_LO)
+        c.line(8, 17 - (dx * dy > 0), 23, 17 - (dx * dy < 0), STEEL_LO)
+        near = -1 if dx * dy > 0 else 1
+        for at in (-near, near):
+            can(c, 15.5 + 5.5 * at, 20 + (1.5 if at == near else -1.5), 4.4, 6, way, 18, on, CASE_HI)
+    elif dy:
         c.rect(3, 16, 28, 17, STEEL_LO)
         can(c, 8, 20, 4.4, 6, way, 18, on, CASE_HI)
         can(c, 23, 20, 4.4, 6, way, 18, on, CASE_HI)
@@ -894,6 +938,19 @@ def pool():
     return im
 
 
+# Where the light leaves each lamp, in pixels right of and above the middle of its tile, for a lamp that points south, south-east, east,
+# north-east and north; the west side mirrors the east. A lens that points away is hidden: its light starts at the far edge of the lamp.
+# lens_spots() in concert_gear.dm has the same numbers; tests/rave_venue checks both against the pictures.
+LENS = {
+    "mover": ((0, -5), (3, -5), (4, -4), (8, -4), (0, 4)),
+    "laser": ((0, -2), (4, -2), (6, -2), (4, 7), (0, 7)),
+    "strobe": ((0, -4), (4, -4), (4, -4), (4, 2), (0, 2)),
+    "par": ((0, -4), (4, -4), (5, 0), (6, 5), (0, 8)),
+    "light_stand": ((0, 25), (2, 25), (6, 26), (9, 28), (0, 31)),
+    "follow_spot": ((0, 20), (7, 21), (10, 23), (12, 26), (0, 33)),
+}
+
+
 def sheets():
     """-> {path: (width, height, [(state, dirs, [images])])}"""
     one = lambda name, pic: (name, 1, [pic.im])
@@ -914,13 +971,13 @@ def sheets():
             one("mirror_ball", mirror_ball()), one("confetti", confetti()),
             one("glow_stick", glow_stick(False)), one("glow_stick_on", glow_stick(True)), one("headphones", headphones()),
             one("electric_bass", electric_bass()), one("mic_stand", mic_stand()),
-            *aimed("strobe", strobe, 4), *aimed("laser", laser, 4),
+            *aimed("strobe", strobe, 8), *aimed("laser", laser, 8),
             ("led_strip", 4, led_strip(False)), ("led_strip_on", 4, led_strip(True)),
         ]),
         "icons/obj/concert_tall.dmi": (32, 64, [
             one("tower", tower()), one("line_array", line_array()),
             *[one(f"screen_{p}{'_on' if on else ''}", screen(p, on)) for on in (False, True) for p in "lmr"],
-            *aimed("light_stand", light_stand, 4),
+            *aimed("light_stand", light_stand, 8),
             *aimed("follow_spot", follow_spot, 8),
             one("amp_rack", amp_rack(False)), one("amp_rack_on", amp_rack(True)), one("truss_leg", truss_leg()),
         ]),

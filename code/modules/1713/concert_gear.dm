@@ -54,14 +54,14 @@
 	appearance_flags = PIXEL_SCALE
 	var/obj/effect/concert_glow/glow = null // owned
 
-/obj/effect/concert_beam/New(loc, state, x_shift, y_shift)
+/obj/effect/concert_beam/New(loc, state, list/lens)
 	..(null)
 	glow = new(null)
 	glow.icon_state = state
 	vis_contents += glow
 	// Not pixel_x and pixel_y: the client turns those with the map, and the beam would leave its lamp.
-	pixel_w = x_shift
-	pixel_z = y_shift
+	pixel_w = lens[1]
+	pixel_z = lens[2]
 
 /obj/effect/concert_beam/Destroy()
 	vis_contents.Cut()
@@ -339,9 +339,6 @@
 	var/base_state = "par"
 	/// The state of concert_light.dmi it throws.
 	var/throws = "pool"
-	/// Where the light leaves the lamp, in pixels from the middle of the tile.
-	var/lamp_x = 0
-	var/lamp_y = 0
 	/// Degrees the beam rests at, turned clockwise from straight down, and swings to either side.
 	var/rest_angle = 0
 	var/swing = 0
@@ -384,6 +381,25 @@
 /obj/structure/concert/light/proc/aim_dir()
 	return angle2dir(rest_angle + 180)
 
+/// Returns where its light starts in each picture, in pixels right of and above the middle of its tile: facing south, south-east,
+/// east, north-east and north. A lens that faces away is hidden, so the light starts at the lamp's far edge.
+/// These are the numbers of LENS in tests/sprites/create_concert.py, which draws the pictures.
+/obj/structure/concert/light/proc/lens_spots()
+	return list(0,-4, 4,-4, 5,0, 6,5, 0,8)
+
+/// Returns where its light starts as list(right, up) when it is seen facing this way. A turned view asks for the turned direction.
+/obj/structure/concert/light/proc/lens_at(shown = dir)
+	var/list/spots = lens_spots()
+	var/sideways = shown & (EAST | WEST)
+	var/i
+	if (shown & SOUTH)
+		i = sideways ? 3 : 1
+	else if (sideways)
+		i = shown & NORTH ? 7 : 5
+	else
+		i = 9
+	return list(shown & WEST ? -spots[i] : spots[i], spots[i + 1])
+
 /obj/structure/concert/light/update_icon()
 	icon_state = on ? "[base_state]_on" : base_state
 
@@ -418,7 +434,7 @@
 	update_icon()
 	drop_beam()
 	var/list/fade = palette()
-	beam = new(null, throws, lamp_x, lamp_y)
+	beam = new(null, throws, lens_at())
 	vis_contents += beam
 	beam.alpha = 0
 	beam.transform = turn(matrix(), rest_angle + start_angle())
@@ -545,7 +561,6 @@
 	name = "floor light"
 	desc = "A round stage light on a low bracket. It washes the wall or the people in front of it with colour."
 	icon_state = "par"
-	lamp_y = 10
 
 /obj/structure/concert/light/mover
 	name = "moving light"
@@ -553,11 +568,13 @@
 	icon_state = "mover"
 	base_state = "mover"
 	throws = "beam"
-	lamp_y = -4
 	swing = 26
 	lit_range = 6
 	lit_power = 0.8
 	layer = LIGHT_FIXTURE_CEILING_LAYER
+
+/obj/structure/concert/light/mover/lens_spots()
+	return list(0,-5, 3,-5, 4,-4, 8,-4, 0,4)
 
 /obj/structure/concert/light/stand
 	name = "light stand"
@@ -566,7 +583,9 @@
 	icon_state = "light_stand"
 	base_state = "light_stand"
 	density = TRUE
-	lamp_y = 27
+
+/obj/structure/concert/light/stand/lens_spots()
+	return list(0,25, 2,25, 6,26, 9,28, 0,31)
 
 /obj/structure/concert/light/follow_spot
 	name = "follow spot"
@@ -576,8 +595,10 @@
 	base_state = "follow_spot"
 	throws = "beam"
 	density = TRUE
-	lamp_y = 20
 	colours = list("#FFE9C4")
+
+/obj/structure/concert/light/follow_spot/lens_spots()
+	return list(0,20, 7,21, 10,23, 12,26, 0,33)
 
 /// The steady lamp of a bar, lounge or back room. It has no beam, so a desk's cues leave it alone.
 /obj/structure/concert/light/house
@@ -664,8 +685,10 @@
 	desc = "A wide, very bright flash lamp. It stays dark until the lighting desk calls for it."
 	icon_state = "strobe"
 	base_state = "strobe"
-	lamp_y = -4
 	colours = list("#FFFFFF")
+
+/obj/structure/concert/light/strobe/lens_spots()
+	return list(0,-4, 4,-4, 4,-4, 4,2, 0,2)
 
 /obj/structure/concert/light/strobe/update_icon()
 	icon_state = on && look == CONCERT_LOOK_STROBE ? "strobe_on" : "strobe"
@@ -674,7 +697,7 @@
 	on = TRUE
 	update_icon()
 	drop_beam()
-	beam = new(null, throws, lamp_x, lamp_y)
+	beam = new(null, throws, lens_at())
 	vis_contents += beam
 	beam.glow.color = "#000000"
 	begin_loops()
@@ -695,12 +718,14 @@
 	icon_state = "laser"
 	base_state = "laser"
 	throws = "laser"
-	lamp_y = -2
 	swing = 22
 	lit_range = 2
 	lit_power = 0.4
 	colours = list("#3CFF8A", "#38E6FF")
 	layer = LIGHT_FIXTURE_CEILING_LAYER
+
+/obj/structure/concert/light/laser/lens_spots()
+	return list(0,-2, 4,-2, 6,-2, 4,7, 0,7)
 
 /obj/structure/concert/light_desk
 	name = "lighting desk"
