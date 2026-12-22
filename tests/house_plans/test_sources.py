@@ -181,7 +181,7 @@ class HouseDesignerPage(unittest.TestCase):
     def test_page_answers_the_server(self):
         for name in ('houseAck', 'housePlan', 'houseStatus', 'houseSaved'):
             self.assertIn('function %s(' % name, self.page)
-            self.assertIn('browser:%s"' % name, DESIGNER)
+            self.assertIn('HOUSE_DESIGNER_WINDOW, "%s"' % name, DESIGNER)
         for word in ('begin', 'part', 'end'):
             self.assertIn("house=%s" % word, self.page)
             self.assertIn('if ("%s")' % word, DESIGNER)

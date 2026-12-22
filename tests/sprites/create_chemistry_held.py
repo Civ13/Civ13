@@ -56,7 +56,7 @@ NITRE = [(255, 240, 190), (255, 206, 79), (215, 214, 189), (194, 192, 156), (132
 ROPE = [(244, 226, 184), (222, 196, 146), (192, 162, 112), (152, 122, 80), (110, 84, 54)]
 # froth and steam
 # the blasting cap's copper tube; the blasting machine's wooden box, steel plunger and brass plate
-COPPER = [(244, 170, 110), (212, 112, 60), (150, 70, 38)]
+COPPER = [(255, 176, 84), (196, 92, 30), (104, 46, 20)]
 BOX = [(150, 106, 62), (112, 76, 44), (78, 52, 32)]
 PLUNGER = [(196, 198, 204), (132, 134, 142)]
 BRASS = (232, 190, 74)
@@ -118,10 +118,17 @@ ROPE_COIL = (19, 20, (
     '....q',
 ))
 
-# a short copper tube lying across the fist
-BLASTING_CAP = (20, 18, (
-    'UUuz',
-    '.uz.',
+# a copper tube lying across the fist, its bright side up; filled, the open
+# end shows the dark cap compound
+BLASTING_CAP = (19, 18, (
+    'UUUUz',
+    'uuuuz',
+    '.zzz.',
+))
+BLASTING_CAP_FILLED = (19, 18, (
+    'UUUpp',
+    'uuupp',
+    '.zzz.',
 ))
 
 # the box carried by its plunger: the T handle in the fist, the box under it
@@ -129,6 +136,16 @@ BLASTING_MACHINE = (19, 15, (
     '.SSm.',
     '..S..',
     '..m..',
+    'WWWWX',
+    'WXaXy',
+    'WXXXy',
+    'Xyyyy',
+))
+# the plunger pushed home, the handle down on the box
+BLASTING_MACHINE_ACTIVE = (19, 15, (
+    '.....',
+    '.....',
+    '.SSm.',
     'WWWWX',
     'WXaXy',
     'WXXXy',
@@ -231,7 +248,9 @@ def held_states():
         ('thunderclap', [pot]),
         ('thunderclap_lit', [lit(pot, 0), lit(pot, 1)]),
         ('blasting_cap', [pixel_map(BLASTING_CAP)]),
+        ('blasting_cap_filled', [pixel_map(BLASTING_CAP_FILLED)]),
         ('blasting_machine', [pixel_map(BLASTING_MACHINE)]),
+        ('blasting_machine_active', [pixel_map(BLASTING_MACHINE_ACTIVE)]),
     ]
     left, right = [], []
     for name, frames in arts:

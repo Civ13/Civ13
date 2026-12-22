@@ -192,6 +192,12 @@ var/global/pc_failures = 0
 		LI.output_until = world.time + 10
 		s1.rebuild_supply()
 		pc_check("lithium bank adds to the AC grid", s1.powerflow, 60)
+		// The alternator stops: the bank keeps its AC grid up by itself, and gives DC only on a cable of its own.
+		ac2.on = FALSE
+		s1.rebuild_supply()
+		pc_check("lithium bank keeps the AC grid alive", s1.grid_current == POWER_AC ? s1.powerflow : 0, 20)
+		pc_check("a bank by itself gives DC", power_grid_current(0, 0, 0, 20, 0), POWER_DC)
+		ac2.on = TRUE
 		// ---------------- voltage tiers (power_voltage.dm), row 14
 		var/obj/structure/cable/lv1 = pc_cable(2, 14)
 		var/obj/structure/cable/lv2 = pc_cable(3, 14)

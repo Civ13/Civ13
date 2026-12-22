@@ -29,6 +29,8 @@
 	var/tmp/turf/human_tile_slide_turf
 	// TRUE while agent_walk_step moves this body: it draws that step's slide itself.
 	var/tmp/human_tile_walking_step = FALSE
+	// That step's time, so a body it drags slides at the same pace (human_tile_moved).
+	var/tmp/human_tile_walk_time = 0
 	var/tmp/human_tile_follow_loop = FALSE
 	// Probe switch: TRUE skips the per-tick camera redraw (the old one-shot camera slide).
 	var/tmp/human_tile_follow_oneshot = FALSE
@@ -286,6 +288,7 @@
 	pixel_w = round(lag_x, 0.01)
 	pixel_z = round(lag_y, 0.01)
 	animate(src, pixel_w = 0, pixel_z = 0, time = time, flags = own_step_animate_flags())
+	human_tile_slide_mount(time)
 	// The following camera's redraw (human_tile_follow_resync) reads the same slide.
 	human_tile_slide_start = world.time
 	human_tile_slide_start_tod = world.timeofday
@@ -323,6 +326,16 @@
 	pixel_w = round(-human_tile_slide_dx * left, 0.01)
 	pixel_z = round(-human_tile_slide_dy * left, 0.01)
 	animate(src, pixel_w = 0, pixel_z = 0, time = left_time, flags = own_step_animate_flags())
+	human_tile_slide_mount(left_time)
+
+/// Draws a ridden mount on the same slide as its rider, which it follows by forceMove.
+/mob/living/human/proc/human_tile_slide_mount(time)
+	var/mob/living/mount = riding ? riding_mob : null
+	if (!istype(mount) || isDeleted(mount) || mount.client || !isturf(mount.loc) || mount.loc != loc)
+		return
+	mount.pixel_w = pixel_w
+	mount.pixel_z = pixel_z
+	animate(mount, pixel_w = 0, pixel_z = 0, time = time)
 
 // A clientless body hands its step drawing to human_tile_step_slide, so a
 // step it did not walk itself (a dodge, a shove) was drawn as a jump of a
@@ -334,7 +347,29 @@
 		return
 	if (!isturf(old_loc) || !isturf(loc) || old_loc.z != z || get_dist(old_loc, loc) != 1)
 		return
-	human_tile_step_slide((x - old_loc.x) * 32, (y - old_loc.y) * 32, HUMAN_TILE_PUSH_SLIDE)
+	// Dragged by a walker: keep its pace.
+	var/time = HUMAN_TILE_PUSH_SLIDE
+	var/mob/living/human/puller = pulledby
+	if (istype(puller) && puller.human_tile_walking_step && puller.human_tile_walk_time > 0)
+		time = puller.human_tile_walk_time
+	human_tile_step_slide((x - old_loc.x) * 32, (y - old_loc.y) * 32, time)
+
+/// Returns TRUE while agent_walk_step moves this body, so it drags what it pulls (/mob/living/Move).
+/mob/living/human/pull_step_moving()
+	return human_tile_walking_step
+
+// A thing dragged by a clientless walker moved a whole tile in one frame
+// (all modes video: logs, crates, barrels). Bodies slide themselves
+// (human_tile_moved, npc_tile_step_moved); anything else is slid here.
+/// Draws an object a clientless walker dragged dx, dy pixels as a slide over time.
+/proc/tile_drag_slide(atom/movable/dragged, dx, dy, time)
+	if (!istype(dragged) || ismob(dragged) || !isturf(dragged.loc) || (!dx && !dy) || time <= 0)
+		return
+	var/base_w = dragged.pixel_w
+	var/base_z = dragged.pixel_z
+	dragged.pixel_w = base_w - dx
+	dragged.pixel_z = base_z - dy
+	animate(dragged, pixel_w = base_w, pixel_z = base_z, time = time, flags = ANIMATION_PARALLEL)
 
 /// The clients whose camera follows this clientless body.
 /mob/living/human/proc/human_tile_followers()

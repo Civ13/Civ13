@@ -82,6 +82,8 @@ def _routes(store, radio, lobby=None, travel_refusal=None, vehicle_lock_root=Non
         snapshot['pending_vehicle_locks'] = {
             tid: proof for tid in snapshot['pending_transfers'] if (proof := store.committed_vehicle_lock(tid))
         }
+        # The world only sends homing pigeons through an agent that says this.
+        snapshot['pigeon_route'] = True
         applied = body.get('freight_applied') if isinstance(body, dict) else None
         # Other /status callers receive the usual summary. The world's poll
         # may request one missing receipt, with the current save capture limit.

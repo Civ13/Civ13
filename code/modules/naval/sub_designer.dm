@@ -220,17 +220,17 @@ load(START);tool('h');draw();
 
 /// Shows a status line in the user's submarine designer window.
 /proc/sub_designer_status(mob/user, text)
-	user << output(list2params(list(text)), "[SUB_DESIGNER_WINDOW].browser:subStatus")
+	design_window_call(user, SUB_DESIGNER_WINDOW, "subStatus", text)
 
 /// Sends the summary and design check results of draught D to the user's designer window.
 /proc/sub_designer_stats(mob/user, datum/sub_draught/D)
-	user << output(list2params(list(D.summary_text(FALSE))), "[SUB_DESIGNER_WINDOW].browser:subStats")
+	design_window_call(user, SUB_DESIGNER_WINDOW, "subStats", D.summary_text(FALSE))
 	// What she will do: rows of label, value and hint (sub_figures.dm).
-	user << output(list2params(list(json_encode(D.figures()))), "[SUB_DESIGNER_WINDOW].browser:subFigures")
+	design_window_call(user, SUB_DESIGNER_WINDOW, "subFigures", json_encode(D.figures()))
 	// The same findings as fields, for the window's checks panel to lay out
 	// and light up ("col,row" cells).
 	var/datum/design_report/R = D.check_design()
-	user << output(list2params(list(json_encode(R.data()))), "[SUB_DESIGNER_WINDOW].browser:subChecks")
+	design_window_call(user, SUB_DESIGNER_WINDOW, "subChecks", json_encode(R.data()))
 	qdel(R)
 
 /datum/sub_designer/Topic(href, list/href_list)

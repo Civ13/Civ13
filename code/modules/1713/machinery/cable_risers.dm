@@ -101,6 +101,18 @@
 	if (anchored && isturf(loc))
 		connect_cables()
 
+// Placed in a map already secured: it pairs with the risers over and under it
+// once the map's cables are joined (autolink_queued_cables in cable_shapes.dm).
+/obj/item/connector/riser/secured
+	anchored = TRUE
+
+/obj/item/connector/riser/secured/on_runtime_spawn()
+	..()
+	if (cable_autolink_holds)
+		cable_autolink_queue += src
+	else
+		connect_cables()
+
 /obj/item/connector/riser/examine(mob/user)
 	. = ..()
 	if (!anchored)

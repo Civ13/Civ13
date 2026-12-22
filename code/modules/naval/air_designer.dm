@@ -191,14 +191,14 @@
 
 /// Shows a status text in the airship designer window of user.
 /proc/air_designer_status(mob/user, text)
-	user << output(list2params(list(text)), "[AIR_DESIGNER_WINDOW].browser:airStatus")
+	design_window_call(user, AIR_DESIGNER_WINDOW, "airStatus", text)
 
 /// Sends the summary and design check results for draught D to the airship designer window of user.
 /proc/air_designer_stats(mob/user, datum/air_draught/D)
-	user << output(list2params(list(D.summary_text())), "[AIR_DESIGNER_WINDOW].browser:airStats")
-	user << output(list2params(list(json_encode(D.figures()))), "[AIR_DESIGNER_WINDOW].browser:airFigures")
+	design_window_call(user, AIR_DESIGNER_WINDOW, "airStats", D.summary_text())
+	design_window_call(user, AIR_DESIGNER_WINDOW, "airFigures", json_encode(D.figures()))
 	var/datum/design_report/R = D.check_design()
-	user << output(list2params(list(json_encode(R.data()))), "[AIR_DESIGNER_WINDOW].browser:airChecks")
+	design_window_call(user, AIR_DESIGNER_WINDOW, "airChecks", json_encode(R.data()))
 	qdel(R)
 
 /datum/air_designer/Topic(href, list/href_list)

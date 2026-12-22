@@ -2569,8 +2569,10 @@ SUITES = {
             'tests/agent_control/test_voice.py',
             'tests/agent_control/test_inactive_jobs.py',
             'tests/agent_control/test_discord_view.py',
+            'tests/agent_control/test_discord_watch.py',
             'tools/agent-control/benchmarks/test_gateway_benchmark.py'),
-        'paths': ('tests/agent_control/', 'tools/agent-control/', 'code/modules/agent_control/'), 'shared_paths': (
+        'paths': ('tests/agent_control/', 'tools/agent-control/', 'code/modules/agent_control/',
+            'tools/discord_activity/', 'tests/discord_activity/'), 'shared_paths': (
             'code/_helpers/admin.dm', 'code/world.dm', '.gitignore')},
     # Map and sprite review git/summary logic on a temporary repository; the
     # byond-devtools parts skip here and run in the map-review workflow.

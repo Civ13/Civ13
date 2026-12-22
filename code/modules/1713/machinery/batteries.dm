@@ -18,6 +18,7 @@
 	var/electrode_cost = 1
 	var/electrolyte_cost = 10
 	var/tmp/mode = "off"
+	var/tmp/starts_live = FALSE // set on a map: it discharges as soon as the map's cables reach it
 	var/tmp/output_power = 0
 	var/tmp/output_until = 0
 	var/tmp/last_tick = -1
@@ -111,6 +112,7 @@
 /obj/structure/battery/after_load()
 	..()
 	mode = "off"
+	starts_live = FALSE
 	output_power = 0
 	output_until = 0
 	powersource = restored_port_cable(src)
@@ -224,6 +226,9 @@
 	if (!connected() || !commissioned)
 		mode = "off"
 		return
+	if (starts_live)
+		starts_live = FALSE
+		mode = "discharge"
 	if (mode == "discharge")
 		// Prepay one second. Even idle output is consumed; disconnect/toggle
 		// never refunds it. A partial final interval publishes reduced capacity.

@@ -137,6 +137,9 @@ By design, d1 is the smallest direction and d2 is the highest
 // FALSE while the cable carries nothing (subsea_cable.dm).
 /// Returns TRUE when the cable is not shorted out and so carries power.
 /obj/structure/cable/proc/conducts()
+	// Loose cable on the ground or above it is never in open water.
+	if (!wiring_frame && storey_fitting >= 0)
+		return !protection_open
 	return (!wiring_frame || mounted_axis()) && !cable_shorted(src) && !protection_open
 
 
@@ -277,6 +280,9 @@ By design, d1 is the smallest direction and d2 is the highest
 // only a pair of cable risers joins storeys (cable_risers.dm), so their links
 // pass across_storeys.
 /obj/structure/cable/proc/same_wiring_domain(obj/structure/cable/other, across_storeys = FALSE)
+	// Every traversal asks this of every link: loose cables on one storey need no more.
+	if (!wiring_frame && !other.wiring_frame && !aloft_in && !other.aloft_in && storey_fitting == other.storey_fitting)
+		return TRUE
 	// Cables on the bottom of neighbouring tiles meet where it drops a storey (storey_sea_works.dm).
 	if (!across_storeys && storey_of(other) != storey_of(src) && !seabed_storeys_meet(loc, storey_of(src), other.loc, storey_of(other)))
 		return FALSE
@@ -347,6 +353,8 @@ var/global/cable_identity_sequence = 0
 /obj/structure/cable/var/tmp/rebuild_time = -1
 // Engines that powered the last traversal, shared by every cable it reached.
 /obj/structure/cable/var/tmp/list/rebuild_engines = null
+// Engines the last traversal found stopped, shared the same way.
+/obj/structure/cable/var/tmp/list/rebuild_idle_engines = null
 // Local refusals and the shared component snapshot. Neither reserves power.
 /obj/structure/cable/var/tmp/list/grid_denials = null
 /obj/structure/cable/var/tmp/list/component_denials = null
@@ -364,7 +372,7 @@ var/global/cable_identity_sequence = 0
 
 /obj/structure/cable/persistence_runtime_var(key)
 	// Leads are redrawn from the restored attachments (update_power_leads).
-	if (key in list("overlays", "grid_serial", "component_id", "component_size", "rebuild_visits", "rebuild_time", "rebuild_engines", "riser_links", "grid_wire_loss", "grid_denials", "component_denials", "grid_current", "grid_mixed_idle", "grid_storage_idle", "grid_rating", "grid_overload_since", "protection_open", "grid_frequency", "grid_inertia", "grid_sag_since"))
+	if (key in list("overlays", "grid_serial", "component_id", "component_size", "rebuild_visits", "rebuild_time", "rebuild_engines", "rebuild_idle_engines", "riser_links", "grid_wire_loss", "grid_denials", "component_denials", "grid_current", "grid_mixed_idle", "grid_storage_idle", "grid_rating", "grid_overload_since", "protection_open", "grid_frequency", "grid_inertia", "grid_sag_since"))
 		return TRUE
 	return ..()
 
@@ -525,6 +533,7 @@ var/global/cable_identity_sequence = 0
 	var/present = 0 // kinds connected at all, live or not
 	var/list/ac_engines = list()
 	var/list/dc_engines = list()
+	var/list/idle_engines = null
 	var/list/restricted = null // consumer => cable, for consumers of one kind only
 	// power_protection.dm: the weakest cable rates the grid; devices may trip.
 	var/rating = 0
@@ -534,12 +543,23 @@ var/global/cable_identity_sequence = 0
 	var/line_loss = 0 // power_voltage.dm: every cable loses with its length and the load
 	var/index = 1
 	var/identity = 0 // the lowest identity among cables that conduct
+	// A run is mostly one kind of cable: its figures are worked out once per kind.
+	var/kind_tier = null
+	var/kind_color = null
+	var/kind_wire_loss = 0
+	var/kind_line_loss = 0
+	var/kind_rating = 0
 	while (index <= pending.len)
 		var/obj/structure/cable/CB = pending[index++]
 		cables[CB] = TRUE
-		if (cable_wire_materials[CB.cable_color])
-			wire_loss += cable_wire_loss(CB.cable_color)
-		line_loss += power_tier_loss(CB.voltage_tier)
+		if (CB.voltage_tier != kind_tier || CB.cable_color != kind_color)
+			kind_tier = CB.voltage_tier
+			kind_color = CB.cable_color
+			kind_wire_loss = cable_wire_materials[kind_color] ? cable_wire_loss(kind_color) : 0
+			kind_line_loss = power_tier_loss(kind_tier)
+			kind_rating = CB.cable_rating()
+		wire_loss += kind_wire_loss
+		line_loss += kind_line_loss
 		if (!isturf(CB.loc))
 			continue
 		// Bare cable on the open seabed shorts out, and a cut subsea cable
@@ -550,12 +570,12 @@ var/global/cable_identity_sequence = 0
 			CB.power_consumers.Cut()
 			continue
 		// A cut cable joins neither side, so it never merges their identities.
-		identity = identity ? min(identity, CB.grid_identity()) : CB.grid_identity()
-		var/cable_rating = CB.cable_rating()
-		if (!weakest || cable_rating < rating)
-			rating = cable_rating
+		var/serial = CB.grid_serial || CB.grid_identity()
+		identity = identity ? min(identity, serial) : serial
+		if (!weakest || kind_rating < rating)
+			rating = kind_rating
 			weakest = CB
-		for (var/obj/consumer in CB.power_consumers.Copy())
+		for (var/obj/consumer in (CB.power_consumers.len ? CB.power_consumers.Copy() : null))
 			if (consumer.powersource != CB || !(consumer in CB.connections) || !consumer.cable_reach(CB))
 				CB.power_consumers -= consumer
 			else
@@ -565,11 +585,9 @@ var/global/cable_identity_sequence = 0
 						restricted = list()
 					restricted[consumer] = CB
 		for (var/obj/OB in CB.connections)
-			if (!isturf(OB.loc) || get_dist(CB, OB) > 1 || CB.z != OB.z || !CB.wiring_reaches(OB) || storey_of(OB) != storey_of(CB))
+			if (istype(OB, /obj/structure/cable) || !isturf(OB.loc) || get_dist(CB, OB) > 1 || CB.z != OB.z || !CB.wiring_reaches(OB) || storey_of(OB) != storey_of(CB))
 				continue
-			if (istype(OB, /obj/structure/cable))
-				continue
-			else if (istype(OB, /obj/structure/power_protection))
+			if (istype(OB, /obj/structure/power_protection))
 				var/obj/structure/power_protection/PD = OB
 				if (PD.powersource == CB)
 					if (!protections)
@@ -589,6 +607,8 @@ var/global/cable_identity_sequence = 0
 						else
 							dc_capacity += max(0, EN.maxpower - charging)
 							dc_engines += EN
+					else
+						LAZYADD(idle_engines, EN)
 			else if (istype(OB, /obj/structure/civ_generator))
 				var/obj/structure/civ_generator/G = OB
 				if (!(G in generators) && G.powersource == CB)
@@ -691,6 +711,7 @@ var/global/cable_identity_sequence = 0
 		CB.rebuild_visits = cables.len
 		CB.rebuild_time = world.time
 		CB.rebuild_engines = running_engines
+		CB.rebuild_idle_engines = idle_engines
 		CB.grid_current = current
 		CB.grid_mixed_idle = mixed_idle
 		CB.grid_storage_idle = storage_idle
@@ -706,6 +727,11 @@ var/global/cable_identity_sequence = 0
 /// Records or clears the power draw of a consumer on this cable and optionally rechecks the supply.
 /obj/structure/cable/proc/update_power(var/powerval = 0, var/recheck = 0, obj/consumer)
 	if (consumer)
+		// An idle machine letting go of power it never held changes nothing the last traversal, under a second ago, published.
+		if (powerval <= 0 && !power_consumers[consumer] && !(grid_denials && grid_denials[consumer]) && rebuild_time >= 0 && world.time - rebuild_time < 10)
+			if (consumer.powersource == src)
+				consumer.grid_power_request_until = 0
+			return powerflow
 		if (powerval > 0 && consumer.powersource == src && (consumer in connections))
 			power_consumers[consumer] = powerval
 		else
@@ -739,6 +765,14 @@ var/global/cable_identity_sequence = 0
 	if (powersource.power_consumers[src] == need && runs_on_current(powersource.grid_current) && powersource.rebuild_time >= 0 && world.time - powersource.rebuild_time < 10 && powersource.powerflow > 0 && powersource.currentflow <= powersource.powerflow && powersource.reservation_engines_running())
 		grid_power_request_until = world.time + 50 // renew recent-demand telemetry on the fast path, too
 		return TRUE
+	// The same for a refusal: while that traversal's totals still leave no room
+	// for this load, an overloaded or dead grid is not walked again for every
+	// machine that asks. A priority load that others could make way for always
+	// gets a traversal.
+	if (powersource.grid_denials && powersource.grid_denials[src] == need && powersource.rebuild_time >= 0 && world.time - powersource.rebuild_time < 10 && powersource.powerflow - powersource.currentflow < need && (!grid_power_priority || powersource.powerflow < need) && powersource.idle_engines_still_stopped())
+		grid_power_request_until = world.time + 50
+		powered = FALSE
+		return FALSE
 	// Validate capacity and publish the reservation atomically in one traversal.
 	return powersource.rebuild_supply(src, need)
 
@@ -748,6 +782,13 @@ var/global/cable_identity_sequence = 0
 /obj/structure/cable/proc/reservation_engines_running()
 	for (var/obj/structure/engine/EN in rebuild_engines)
 		if (!EN.on || EN.broken || !EN.loc)
+			return FALSE
+	return TRUE
+
+/// Returns TRUE while every engine the last rebuild found stopped is still stopped.
+/obj/structure/cable/proc/idle_engines_still_stopped()
+	for (var/obj/structure/engine/EN in rebuild_idle_engines)
+		if (EN.on)
 			return FALSE
 	return TRUE
 

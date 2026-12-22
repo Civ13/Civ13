@@ -54,6 +54,24 @@ var/global/list/draught_kinds = draught_kinds_list()
 		var/list/K = draught_kinds[kind]
 		. = max(., K["max"])
 
+// Where a designer page's answers go when it is open outside the game (agent_discord_plan.dm).
+/datum/design_desk
+	var/list/calls = list() // list(function, text) in the order they were made
+
+/// Calls page function fn with text in user's designer window, or notes the call when user is a design desk.
+/proc/design_window_call(user, window, fn, text)
+	if (istype(user, /datum/design_desk))
+		var/datum/design_desk/desk = user
+		desk.calls += list(list(fn, text))
+		return
+	user << output(isnull(text) ? null : list2params(list(text)), "[window].browser:[fn]")
+
+var/global/design_any_age = FALSE // set only while a page outside the game is answered
+
+/// Returns the age designs are checked against: the land's, or a late one for a page open outside the game.
+/proc/design_age()
+	return design_any_age || !map ? 99 : map.ordinal_age
+
 // The kind row for the code on the sheet, or null.
 /// Returns the kind table row for the drawn design code, or null when nothing is drawn.
 /obj/item/ship_draught/proc/draught_kind_row()
