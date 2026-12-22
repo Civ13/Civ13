@@ -85,13 +85,14 @@
 /datum/free_view/proc/beam_run(atom/A, image/I, list/angles, each)
 	var/list/at = A.view_beam_start(turn(A.dir, quarter))
 	var/rise = shown[A] ? shown[A][FREE_PIC_RISE] : 0
-	var/lift = lift_of(A) - hill_lift(A) // the light lies on the ground, which is bent up the hill already
+	var/lift = lift_of(A)
 	var/list/M = list()
 	if (A.view_beam_stands())
 		for (var/k = 1 to angles.len)
 			M += free_view_upright(angles[k], 0, null, squash_at(k), lift * tip_of(k))
 		free_view_run(I, M, each)
 		return
+	lift -= hill_lift(A) // the light lies on the ground, which is bent up the hill already
 	for (var/k = 1 to angles.len)
 		M += free_view_beam(quarter, angles[k], at, rise, squash_at(k), lift * tip_of(k))
 	free_view_run(I, M, each)
