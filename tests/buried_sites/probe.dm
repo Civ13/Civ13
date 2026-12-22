@@ -1,0 +1,410 @@
+// Full-source probe of buried sites (persistence/buried_sites.dm): a tomb is
+// laid under open ground, visited, saved and loaded while someone is inside,
+// and taken away, and the land is compared with what it was before, thing by
+// thing (buried_print), each time.
+/world
+	maxx = 150
+	maxy = 150
+	maxz = 1
+	turf = /turf/floor/dirt
+	area = /area/caribbean
+	sleep_offline = FALSE
+	hub = ""
+	hub_password = ""
+
+/world/OpenPort(port)
+	return ..("none")
+
+/world/IsBanned(key, address, computer_id, type, real_bans_only)
+	return list("reason" = "Isolated buried site fixture")
+
+var/buried_checks = 0
+var/buried_error = null
+var/list/buried_receipt = list()
+
+/proc/buried_assert(ok, label)
+	buried_checks++
+	if (!ok)
+		if (!buried_error)
+			buried_error = label
+		throw EXCEPTION(label)
+
+/// Returns a line for every thing on every tile, every turf's type and rock marks: "line" = how many.
+/proc/buried_print()
+	. = list()
+	for (var/turf/T in block(locate(1, 1, 1), locate(world.maxx, world.maxy, 1)))
+		var/list/lines = list("[T.type] [T.icon_state] [T.density] [T.rock_dug_lo] [T.rock_dug_hi] [T.rock_face_lo] [T.rock_face_hi] [T.luminosity]")
+		for (var/atom/movable/A in T)
+			if (QDELETED(A) || istype(A, /atom/movable/lighting_overlay) || istype(A, /atom/movable/lighting_fullbright) || istype(A, /obj/map_metadata))
+				continue
+			var/extra = ""
+			if (istype(A, /obj/structure/rock_face))
+				var/obj/structure/rock_face/F = A
+				extra = "[F.vein] [F.bedrock] [F.rubble]"
+			lines += "[A.type] [A.name] [A.icon_state] storey [storey_of(A)] [A.invisibility] [A.density] [extra]"
+		for (var/line in lines)
+			var/entry = "[T.x],[T.y]: [line]"
+			.[entry] = (.[entry] || 0) + 1
+
+/// Fails unless the land now matches print before.
+/proc/buried_same(list/before, label)
+	var/list/after = buried_print()
+	var/list/odd = list()
+	for (var/line in after)
+		if (after[line] != before[line])
+			odd += "+ [line]"
+	for (var/line in before)
+		if (after[line] != before[line])
+			odd += "- [line]"
+	buried_receipt["[label] differences"] = odd.len
+	if (odd.len)
+		buried_receipt["[label] first"] = odd.Copy(1, min(odd.len, 12) + 1)
+	buried_assert(!odd.len, "[label]: the land differs in [odd.len] places")
+
+/// Returns the turfs a person can walk to from start on storey: turf = TRUE.
+/proc/buried_reach(turf/start, storey)
+	. = list()
+	var/list/queue = list(start)
+	.[start] = TRUE
+	for (var/i = 1, i <= queue.len, i++)
+		var/turf/T = queue[i]
+		for (var/way in cardinal)
+			var/turf/N = get_step(T, way)
+			if (!N || .[N] || !loft_walkable(N, null, storey))
+				continue
+			.[N] = TRUE
+			queue += N
+
+/// Opens every shut cell of S, as an explorer would.
+/proc/buried_open_all(obj/structure/loft_stairs/buried/S)
+	. = 0
+	for (var/obj/structure/rock_face/buried/W in S.pieces.Copy())
+		if (istype(W, /obj/structure/rock_face/buried/hidden) || istype(W, /obj/structure/rock_face/buried/blocked))
+			S.open_wall(W)
+			.++
+
+/// Returns how many things on the finds list of S someone standing in reach can touch.
+/proc/buried_check_plan(obj/structure/loft_stairs/buried/S, label)
+	var/list/reach = buried_reach(S.top_turf(), S.storey)
+	var/walls = 0
+	for (var/obj/structure/rock_face/buried/W in S.pieces)
+		walls++
+		buried_assert(!findtext(W.icon_state, "rock") || istype(W, /obj/structure/rock_face/buried/rough), "[label]: a dressed wall has no picture at [W.cell_x],[W.cell_y]")
+		buried_assert(W.icon_state in icon_states(W.icon), "[label]: no picture [W.icon_state] at [W.cell_x],[W.cell_y]")
+	var/list/shut = list()
+	for (var/turf/T in block(locate(S.min_x, S.min_y, 1), locate(S.max_x, S.max_y, 1)))
+		var/obj/structure/loft/F = loft_at(T, S.storey)
+		if (!F)
+			continue
+		buried_assert(F.icon_state in icon_states(F.icon), "[label]: no floor picture [F.icon_state]")
+		// Every floor is closed in by floor or wall.
+		for (var/turf/N in orange(1, T))
+			buried_assert(loft_at(N, S.storey) || rock_face_at(N, S.storey), "[label]: an open edge at [N.x],[N.y]")
+		if (!reach[T] && !storey_fitting_blocks(T, S.storey))
+			var/datum/buried_plan/P = buried_plan(S.plan_id)
+			shut += "[P.entry_x + (T.x - S.x) * (S.flip ? -1 : 1)],[P.entry_y - (T.y - S.y)]"
+	buried_assert(!shut.len, "[label]: these tiles are shut in: [jointext(shut, " ")]")
+	. = 0
+	for (var/obj/structure/buried_piece/B in S.pieces)
+		buried_assert(!B.icon_state || (B.icon_state in icon_states(B.icon)), "[label]: no picture [B.icon_state] for [B.piece]")
+		if (!istype(B, /obj/structure/buried_piece/find) && !istype(B, /obj/structure/buried_piece/brazier))
+			continue
+		var/near = FALSE
+		for (var/turf/N in range(1, B))
+			if (reach[N])
+				near = TRUE
+		buried_assert(near, "[label]: [B.piece] at [B.cell_x],[B.cell_y] is out of reach")
+		.++
+	buried_receipt["[label] walls"] = walls
+
+/proc/buried_person(turf/T, name)
+	var/mob/living/human/H = new(T)
+	H.real_name = name
+	H.name = name
+	// Driven by an agent, as someone with a client would be (loft_walker_driven).
+	var/datum/agent_character/C = new
+	C.body = H
+	agent_characters[H] = C
+	return H
+
+/// Returns the text of every file of the world save.
+/proc/buried_save_text()
+	. = ""
+	for (var/name in flist("map_saves/"))
+		if (copytext(name, length(name)) != "/")
+			var/savefile/S = null
+			var/raw = file2text("map_saves/[name]")
+			if (!raw || findtext(raw, "\n") == 0)
+				S = new("map_saves/[name]")
+				raw = S.ExportText("/")
+			. += raw
+
+/proc/buried_roundtrip(label)
+	buried_assert(map_storage.Save_World(), "save [label]: [map_storage.last_error]")
+	. = buried_save_text()
+	buried_receipt["[label] save characters"] = length(.)
+	var/datum/persistence_world_operation/operation = begin_persistence_operation(map_storage, "load")
+	buried_assert(operation && map_storage.validate_world_save(), "preflight [label]: [map_storage.last_error]")
+	map_storage.suspend_durable_world()
+	map_storage.ClearMap()
+	buried_assert(!length(buried_sites), "cleared [label]")
+	buried_assert(map_storage.run_world_operation("load", operation), "levels [label]: [map_storage.last_error]")
+	buried_assert(map_storage.load_map_metadata(), "metadata [label]")
+	map_storage.restore_durable_world()
+	map_storage.restore_rock_faces_after_load()
+	buried_assert(operation.finish(TRUE), "ownership released [label]")
+
+/// Deletes what came up from a site, so the land can be compared.
+/proc/buried_clear_raised(turf/X)
+	. = 0
+	for (var/atom/movable/A in range(2, X))
+		if (istype(A, /obj/item) || istype(A, /obj/structure/closet) || istype(A, /mob/living) || istype(A, /obj/effect/decal))
+			buried_assert(storey_of(A) == 0, "[A] came up to storey [storey_of(A)]")
+			qdel(A)
+			.++
+
+/proc/buried_run()
+	season = "SPRING"
+	map = new /obj/map_metadata/nomads(locate(1, 1, 1))
+	map.durable_timer_queue().cancel_all()
+	map.persistence = TRUE
+	map.ordinal_age = 3
+	map.rock_caverns = FALSE
+	var/area/A = get_area(locate(75, 75, 1))
+	A.location = AREA_OUTSIDE
+	buried_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
+	var/datum/buried_plan/P = buried_plan("tomb")
+	for (var/row in P.rows)
+		buried_assert(length(row) == P.width(), "a plan row is [length(row)] wide")
+
+	//////// 1. Laid, walked and taken away
+	var/turf/X = locate(75, 50, 1)
+	// A miner's gallery ends right at the edge of where the tomb will be.
+	for (var/x in 40 to 53)
+		rock_storey_open(locate(x, 60, 1), -3)
+	// The land as a restart leaves it, so a later restart changes nothing by itself.
+	buried_roundtrip("untouched")
+	X = locate(75, 50, 1)
+	var/list/before = buried_print()
+	buried_receipt["things and tiles compared"] = before.len
+	for (var/turn in 1 to 2)
+		var/obj/structure/loft_stairs/buried/S
+		if (turn == 1)
+			S = buried_site_open(X, "tomb")
+			buried_assert(S && S.storey == -3 && !S.flip, "laid at the first storey")
+		else
+			// The same tomb turned over, a storey further down.
+			S = new(X)
+			S.storey = -4
+			S.flip = TRUE
+			S.owner = "Test"
+			S.lay()
+		buried_receipt["pieces [turn]"] = S.laid
+		var/label = "turn [turn]"
+		var/turf/burial = buried_cell_turf(P, X, 19, 6, S.flip)
+		var/list/reach = buried_reach(S.top_turf(), S.storey)
+		buried_assert(!reach[burial], "[label]: the burial is shut at first")
+		buried_assert(rock_storey_dig_refusal(buried_cell_turf(P, X, 28, 28, S.flip), S.storey), "[label]: no digging into the box")
+		buried_assert(!isnull(rock_storey_dig_refusal(locate(S.min_x, S.min_y, 1), S.storey)), "[label]: nor at its edge")
+		buried_assert(isnull(rock_storey_dig_refusal(locate(S.min_x - 1, S.min_y, 1), S.storey)), "[label]: digging goes on outside")
+		buried_assert(buried_open_all(S) == 5, "[label]: five shut cells")
+		reach = buried_reach(S.top_turf(), S.storey)
+		buried_assert(reach[burial], "[label]: the burial is reached")
+		buried_receipt["[label] finds and braziers"] = buried_check_plan(S, label)
+		for (var/obj/structure/buried_piece/brazier/B in S.pieces)
+			B.set_light(4, 1, "#FCDA7C")
+		S.close("test")
+		buried_assert(!length(buried_sites), "[label]: no site left on the list")
+		buried_same(before, label)
+
+	//////// 2. A visit: people, finds, traps, blood, a corpse, a crate
+	var/obj/structure/loft_stairs/buried/S = buried_site_open(X, "tomb")
+	var/mob/living/human/H = buried_person(locate(75, 49, 1), "Explorer")
+	H.dir = NORTH
+	H.forceMove(X)
+	H.loft_climb(S)
+	sleep(10)
+	buried_assert(H.loft_floor && H.loft_floor.storey == S.storey && get_turf(H) == S.top_turf(), "climbed down")
+	sleep(10)
+	buried_assert(H.loft_step(NORTH) && S.entered, "walked in")
+	sleep(5)
+	H.loft_step(SOUTH)
+	sleep(10)
+	H.loft_step(SOUTH)
+	sleep(10)
+	buried_assert(!H.loft_floor && get_turf(H) == X, "walked out again")
+	H.loft_climb(S)
+	sleep(10)
+	buried_assert(H.loft_floor, "and down again")
+	buried_open_all(S)
+	var/taken = 0
+	for (var/obj/structure/buried_piece/find/F in S.pieces.Copy())
+		var/list/found = F.give_finds(get_turf(H), S.storey)
+		buried_assert(found.len, "[F.piece] holds something")
+		S.cell_mark(F.cell_x, F.cell_y)
+		F.was_done()
+		taken++
+	buried_receipt["finds opened"] = taken
+	var/list/loot = list()
+	for (var/obj/item/I in get_turf(H))
+		buried_assert(storey_of(I) == S.storey, "[I] was found on storey [storey_of(I)]")
+		loot += "[I.name]"
+	buried_receipt["loot"] = loot
+	var/obj/item/clothing/head/circlet/circlet = locate() in get_turf(H)
+	buried_assert(circlet && circlet.engraving == S.owner, "the circlet bears its owner's name")
+	H.m_intent = "run"
+	for (var/obj/structure/buried_piece/trap/trap in S.pieces)
+		var/hurt = H.getBruteLoss()
+		trap.stepped_on(H)
+		buried_assert(H.getBruteLoss() > hurt, "[trap.piece] hurts")
+		hurt = H.getBruteLoss()
+		H.m_intent = "walk"
+		trap.stepped_on(H)
+		buried_assert(H.getBruteLoss() == hurt, "[trap.piece] is safe afterwards, walking")
+		H.m_intent = "run"
+	var/mob/living/human/dead = buried_person(S.top_turf(), "Dead")
+	dead.loft_wake_on(S.storey)
+	buried_assert(dead.loft_floor, "a second person is below")
+	dead.death()
+	var/obj/structure/closet/crate/crate = new(get_step(S.top_turf(), NORTH))
+	crate.storey_fitting_put(S.storey)
+	new /obj/item/stack/material/wood(crate, 5)
+	var/obj/effect/decal/cleanable/blood/blood = new(S.top_turf())
+	blood.storey_fitting_put(S.storey)
+	// While someone awake is below, the site stays.
+	for (var/i in 1 to 30)
+		S.minute()
+	buried_assert(!QDELETED(S) && S.laid, "it stays open while someone is below")
+
+	//////// 3. Saved and loaded with people inside
+	S.cell_mark(1, 1)
+	var/pieces = S.laid
+	var/owner = S.owner
+	var/save_text = buried_roundtrip("open")
+	var/count = 0
+	var/at = 1
+	while ((at = findtext(save_text, "/buried", at)))
+		count++
+		at++
+	buried_receipt["buried types named in the save while open"] = count
+	buried_assert(!findtext(save_text, "rock/buried") && !findtext(save_text, "rock_face/buried") && !findtext(save_text, "buried_piece"), "no piece of the site is in the save")
+	S = length(buried_sites) ? buried_sites[1] : null
+	buried_assert(S && S.laid == pieces && S.owner == owner && S.cell_done(1, 1), "laid again as it was: [S ? S.laid : 0] of [pieces]")
+	H = null
+	for (var/mob/living/human/M in world)
+		if (M.name == "Explorer" && !QDELETED(M))
+			H = M
+	buried_assert(H && H.loft_floor && H.loft_floor.storey == S.storey, "the explorer is back below")
+	X = get_turf(S)
+	buried_assert(X.x == 75 && X.y == 50, "the steps are where they were")
+
+	//////// 4. Everyone gone: it closes by itself, and brings up what was left
+	S.entered = TRUE
+	agent_characters -= H
+	for (var/i in 1 to 9)
+		S.minute()
+	buried_assert(!QDELETED(S) && S.laid, "still open after nine minutes")
+	S.minute()
+	buried_assert(QDELETED(S) && !length(buried_sites), "closed after ten")
+	buried_assert(!H.loft_floor && get_dist(H, X) <= 1 && !H.invisibility, "the explorer is out")
+	var/corpse = FALSE
+	var/chest = FALSE
+	for (var/atom/movable/thing in range(1, X))
+		if (thing.name == "Dead")
+			corpse = TRUE
+		if (istype(thing, /obj/structure/closet/crate) && (locate(/obj/item/stack/material/wood) in thing))
+			chest = TRUE
+	buried_assert(corpse, "the body came up")
+	buried_assert(chest, "the crate came up with what was in it")
+	buried_receipt["things brought up"] = buried_clear_raised(X)
+	buried_same(before, "after a visit and a restart")
+	save_text = buried_roundtrip("closed")
+	buried_assert(!findtext(save_text, "/buried"), "nothing of the site is in the next save")
+	buried_same(before, "after the next restart")
+	X = locate(75, 50, 1)
+
+	//////// 5. Its steps deleted any other way
+	S = buried_site_open(X, "tomb")
+	qdel(S)
+	buried_assert(!length(buried_sites), "gone with its steps")
+	buried_same(before, "after its steps were deleted")
+	// A miner digs up to its edge while it is open: natural rock closes the gallery afterwards.
+	S = buried_site_open(X, "tomb")
+	var/edge = S.min_x
+	for (var/y in 40 to 45)
+		rock_storey_open(locate(edge - 1, y, 1), S.storey)
+	S.close("test")
+	for (var/y in 39 to 46)
+		var/obj/structure/rock_face/F = rock_face_at(locate(edge, y, 1), -3)
+		buried_assert(F && F.type == /obj/structure/rock_face, "natural rock closes the gallery at [y]")
+	buried_assert(!buried_site_residue(block(locate(edge, S.min_y || 48, 1), locate(edge + 34, 84, 1)), -3).len, "and nothing else is left")
+
+	//////// 6. Where it goes: away from buildings and towns
+	var/list/rows = list()
+	map.faction_recruitment = list("towns" = list("Testers" = list(list("name" = "Old Town", "places" = list(list("kind" = "town", "x1" = 40, "y1" = 40, "x2" = 60, "y2" = 60, "z" = 1))))))
+	new /obj/roof(locate(110, 110, 1))
+	new /obj/covers/wood_wall(locate(112, 110, 1))
+	buried_assert(buried_settlement_distance(locate(50, 50, 1)) == 0, "in the town")
+	buried_assert(buried_settlement_distance(locate(70, 50, 1)) == 10, "ten tiles from the town")
+	buried_assert(buried_settlement_distance(locate(117, 110, 1)) <= 5, "five tiles from a building")
+	var/nearest = 1000
+	for (var/i in 1 to 12)
+		var/turf/T = buried_site_pick(P)
+		buried_assert(T && buried_site_fit(P, T), "a site was found")
+		var/away = buried_settlement_distance(T, 1000)
+		nearest = min(nearest, away)
+		rows += "[T.x],[T.y]: [away]"
+	buried_receipt["sites picked"] = rows
+	buried_receipt["nearest pick to people"] = nearest
+	buried_assert(nearest >= 20, "a site was put [nearest] tiles from people")
+	buried_receipt["finished"] = TRUE
+
+var/buried_done = FALSE
+
+// The save and load sleep, so the run reports through buried_done.
+/proc/buried_main()
+	set waitfor = FALSE
+	config = new
+	config.webhook_can_fire = FALSE
+	config.ToRban = FALSE
+	ticker = new /datum/controller/gameticker
+	processes.time_of_day = new
+	processes.weather = new
+	processes.garbage = new
+	processes.garbage.setup()
+	time_of_day = "Morning"
+	times_of_day = list("Morning")
+	game_hour = 9
+	global.game_id = "buried-site-fixture"
+	makeDatumRefLists()
+	GLOB.all_observable_events = list()
+	GLOB.moved_event = new
+	GLOB.dir_set_event = new
+	GLOB.destroyed_event = new
+	GLOB.stat_set_event = new
+	GLOB.name_set_event = new
+	movementMachine = new
+	buried_run()
+	buried_done = TRUE
+
+// An error past a sleep reaches no catch: it ends the run here.
+/world/Error(exception/e)
+	if (!buried_error)
+		buried_error = "[e.name] ([e.file]:[e.line]) [e.desc]"
+
+/world/New()
+	OpenPort("none")
+	buried_main()
+	var/waited = 0
+	while (!buried_done && !buried_error && waited < 2400)
+		sleep(1)
+		waited++
+	var/error = buried_error
+	if (!error && !buried_receipt["finished"])
+		error = "probe did not finish"
+	text2file(error ? "FAIL [error]" : "PASS", "result.txt")
+	buried_receipt["checks"] = buried_checks
+	buried_receipt["error"] = error
+	buried_receipt["byond_build"] = world.byond_build
+	text2file(json_encode(buried_receipt), "receipt.json")
+	del(world)

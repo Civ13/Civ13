@@ -19,6 +19,11 @@
 //   a mine's. Once explored the ruin never opens again, and the stair falls
 //   in once its entrance store is empty.
 //
+// - A map found in play now leads to a buried site instead (buried_sites.dm):
+//   a place cut into the rock right under the X, with no world of its own,
+//   taken away again after the visit. The stair and its ruin world are only
+//   reached by a map made with a tier.
+//
 // Nothing here runs unless the host turned on the group options mines and ruins.
 
 #define RUIN_MAP_DAILY 3
@@ -39,12 +44,14 @@
 /obj/item/sea_treasure_map/ruin
 	name = "old treasure map"
 	desc = "A brittle chart of this land with an X inked on it, and a few words about what lies under it. Use it in hand to read it; stand at the X with a shovel in your other hand to dig."
-	map_storage_saved_vars = "density;icon_state;dir;name;pixel_x;pixel_y;land;mark_x;mark_y;mark_z;tier;epoch;dug"
+	map_storage_saved_vars = "density;icon_state;dir;name;pixel_x;pixel_y;land;mark_x;mark_y;mark_z;tier;epoch;dug;buried"
 	var/land = "" // the region whose ground holds the X
 	var/mark_x = 0
 	var/mark_y = 0
 	var/mark_z = 0
 	var/tier = "ruin_survey"
+	// The plan of the buried site under the X (buried_sites.dm), or null for a ruin of its own world.
+	var/buried = null
 
 /obj/item/sea_treasure_map/ruin/site()
 	return null
@@ -56,7 +63,8 @@
 	return locate(mark_x, mark_y, mark_z)
 
 /obj/item/sea_treasure_map/ruin/read_text(mob/user)
-	var/what = "[ruin_map_promise(tier)]"
+	var/datum/buried_plan/P = buried ? buried_plan(buried) : null
+	var/what = P ? P.map_note : "[ruin_map_promise(tier)]"
 	if(dug)
 		return "The X on this map has been dug out."
 	var/turf/X = spot()
@@ -110,7 +118,32 @@
 	H.visible_message(SPAN_NOTICE("[H] starts digging where the map says."), SPAN_NOTICE("You start digging where the X is..."))
 	if(!do_after(H, RUIN_MAP_DIG_TIME, get_turf(H)) || QDELETED(M) || ruin_map_dig_refusal(M, H))
 		return null
+	if(M.buried)
+		return ruin_map_open_site(M, H)
 	return ruin_map_open_stair(M, H)
+
+// The dig is done at the X of a buried site: its steps are cleared and the map is
+// used up. When someone has built, dug or flooded the ground since the map was
+// found, there is no room for it, and the map gets another X instead.
+/proc/ruin_map_open_site(obj/item/sea_treasure_map/ruin/M, mob/living/human/H)
+	var/turf/X = M.spot()
+	var/obj/structure/loft_stairs/buried/S = buried_site_open(X, M.buried)
+	if(!S)
+		var/turf/other = buried_site_pick(buried_plan(M.buried))
+		if(!other)
+			to_chat(H, SPAN_WARNING("You dig down and find only disturbed earth. The ground here has been built on or dug since the map was drawn."))
+			return null
+		M.mark_x = other.x
+		M.mark_y = other.y
+		M.mark_z = other.z
+		to_chat(H, SPAN_WARNING("You dig down and find only disturbed earth. Looking at the map again, its landmarks fit another place better."))
+		return null
+	M.dug = TRUE
+	M.name = "spent treasure map"
+	log_game("[key_name(H)] opened a buried [M.buried] at [X.x],[X.y],[X.z] on storey [S.storey].")
+	H.visible_message(SPAN_NOTICE("[H]'s shovel strikes stone: old steps lead down into the dark!"), SPAN_NOTICE("Your shovel strikes stone: old steps lead down into the dark. Take a light."))
+	qdel(M)
+	return S
 
 // The dig is done: the stair stands at the X and the map is used up.
 /proc/ruin_map_open_stair(obj/item/sea_treasure_map/ruin/M, mob/living/human/H)
@@ -125,7 +158,7 @@
 	return S
 
 // A new map of this land at loc, or null when there is none to give today.
-// tier: forced for admins and tests; otherwise 60/30/10 Survey/Expedition/Deep.
+// tier: a ruin of its own world, for admins and tests; otherwise a buried site.
 /proc/ruin_map_issue(atom/loc, tier = null, counted = TRUE)
 	if(!loc || !map || !ruins_enabled() || shard_group.kind == "EXPEDITION" || istype(map, /obj/map_metadata/nomads/mine))
 		return null
@@ -135,7 +168,9 @@
 		map.ruin_map_issued = 0
 	if(counted && map.ruin_map_issued >= RUIN_MAP_DAILY)
 		return null
-	var/turf/X = ruin_map_pick_site()
+	// A tier asks for a ruin of its own world; a map found in play leads to a buried site.
+	var/buried = tier ? null : "tomb"
+	var/turf/X = buried ? buried_site_pick(buried_plan(buried)) : ruin_map_pick_site()
 	if(!X)
 		return null
 	var/obj/item/sea_treasure_map/ruin/M = new(loc)
@@ -144,13 +179,12 @@
 	M.mark_y = X.y
 	M.mark_z = X.z
 	M.epoch = map.ordinal_age
-	if(!tier)
-		var/roll = rand(1, 100)
-		tier = roll <= 60 ? "ruin_survey" : (roll <= 90 ? "ruin_expedition" : "ruin_deep")
-	M.tier = tier
+	M.buried = buried
+	if(tier)
+		M.tier = tier
 	if(counted)
 		map.ruin_map_issued++
-	log_game("A [tier] ruin map was found on [M.land], its X at [X.x],[X.y],[X.z].")
+	log_game("A [buried || tier] ruin map was found on [M.land], its X at [X.x],[X.y],[X.z].")
 	return M
 
 // Open ground on this land's surface, out of buildings and away from its edges, or null.

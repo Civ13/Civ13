@@ -937,6 +937,13 @@ SUITES = {
             'code/modules/multiz/storey_rock_props.dm',
             'code/modules/persistence/functions.dm',
             'docs/rock-storeys.md')},
+    # Tombs and other lost places laid under a treasure map's X and taken away after the visit.
+    'buried_sites': {'files': ('tests/buried_sites/test_sources.py',),
+        'paths': ('tests/buried_sites/', 'code/modules/persistence/buried_sites.dm', 'code/modules/persistence/buried_tomb.dm',
+            'docs/buried-sites.md'), 'shared_paths': (
+            'code/modules/multiz/storey_rock.dm',
+            'code/modules/persistence/ruin_maps.dm',
+            'code/modules/persistence/functions.dm')},
     # Storeys seen from outside: roof shadows and looking in from a hill.
     'storey_exterior': {'files': ('tests/storey_exterior/test_sources.py',),
         'paths': ('tests/storey_exterior/', 'code/modules/multiz/storey_exterior.dm'), 'shared_paths': (
