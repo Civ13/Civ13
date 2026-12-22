@@ -4,6 +4,7 @@
 Native probes, a minute or two each:
     python3 tests/ecology_spawning/run_linux.py . tests/faction_away_building/probe.dm 280
     python3 tests/ecology_spawning/run_linux.py . tests/faction_away_building/pen_probe.dm 100
+    python3 tests/ecology_spawning/run_linux.py . tests/faction_away_building/plan_probe.dm 100
 """
 import unittest
 from pathlib import Path
@@ -27,6 +28,10 @@ class FactionAwayBuildingSource(unittest.TestCase):
     def test_only_pegs_shared_with_the_faction(self):
         for body in ('away/proc/find_building', 'away/proc/building_wanted'):
             self.assertIn('M.share_civ', proc(self.build, body))
+
+    def test_the_work_board_sets_the_order(self):
+        for body in ('away/proc/find_building', 'away/proc/building_wanted'):
+            self.assertIn('map.faction_plan_rank(H.civilization, M.set_id)', proc(self.build, body))
 
     def test_pieces_are_made_by_the_ordinary_recipes(self):
         # Nothing is placed by hand: research, skill, time and price all stay the recipe's.

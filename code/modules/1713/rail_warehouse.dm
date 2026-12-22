@@ -147,7 +147,7 @@
 	var/list/units = list()
 	var/list/seen = list()
 	for (var/turf/T in bay)
-		for (var/obj/structure/trains/TR in T)
+		for (var/obj/structure/trains/TR in storey_contents(T, src))
 			if (seen[TR])
 				continue
 			var/list/unit = rail_warehouse_unit(TR)
@@ -178,7 +178,7 @@
 	if (unit.len > bay.len)
 		return "\The [unit[1]] is too long for the warehouse."
 	for (var/turf/T in bay)
-		for (var/obj/structure/trains/TR in T)
+		for (var/obj/structure/trains/TR in storey_contents(T, src))
 			if (TR.automovement)
 				return "Stop the train first."
 	for (var/obj/structure/trains/S in unit)
@@ -195,7 +195,7 @@
 			if (P.braced)
 				return "Raise the outriggers of \the [P] first."
 		for (var/turf/T in rail_warehouse_unit_tiles(S))
-			for (var/mob/living/L in T)
+			for (var/mob/living/L in storey_contents(T, S))
 				return "Get everyone off \the [S] first."
 	return null
 
@@ -297,7 +297,7 @@
 		for (var/turf/S in check)
 			if (!S || S.density)
 				return "The bay must be clear either side of the track."
-			for (var/atom/movable/AM in S)
+			for (var/atom/movable/AM in storey_contents(S, src))
 				if (istype(AM, /obj/structure/trains) || istype(AM, /obj/structure/train_part))
 					return "\The [AM] is in the way."
 				if (AM.density && !isliving(AM) && !istype(AM, /obj/structure/rails))
@@ -407,7 +407,7 @@
 /obj/structure/rail_warehouse/proc/stock_snapshot()
 	. = list()
 	for (var/turf/T in bay())
-		for (var/obj/structure/trains/TR in T)
+		for (var/obj/structure/trains/TR in storey_contents(T, src))
 			if (TR.loc == T && !QDELETED(TR))
 				.[TR] = list(T, TR.train_heading(), TR.connected, TR.automovement)
 

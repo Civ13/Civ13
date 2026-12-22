@@ -1115,7 +1115,7 @@
 			E.dehydrator_save_storey = null
 			E.loft_item_lift()
 	if (collect_loose_food)
-		for (S in src.loc)
+		for (S in src.loc) // any storey: the storey is checked below
 			if (!(S in displaced) && !findtext(S.name, "ON_DEHYDRATOR") && storey_of(S) == storey_fitting)
 				attackby(S, null)
 	update_icon()
@@ -2784,7 +2784,7 @@
 		P.customcolor2 = wood_customcolor2
 		P.customname = wood_customname
 		// Looped cuts pile onto one matching plank stack instead of one stack per log.
-		for (var/obj/item/stack/material/woodplank/existing in site)
+		for (var/obj/item/stack/material/woodplank/existing in storey_contents(site, src))
 			if (existing != P && !existing.onfire && existing.type == P.type && existing.amount < existing.max_amount && existing.color == P.color && existing.customcolor == P.customcolor && existing.customcolor1 == P.customcolor1 && existing.customcolor2 == P.customcolor2 && existing.customname == P.customname)
 				P.merge(existing)
 				break

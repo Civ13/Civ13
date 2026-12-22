@@ -250,7 +250,7 @@
 			var/turf/near = get_step(T, direction)
 			if (!near || near.density) continue
 			var/blocked = FALSE
-			for (var/atom/movable/A in near)
+			for (var/atom/movable/A in storey_contents_at(near, 0))
 				if (A.density && !ismob(A)) blocked = TRUE
 			if (!blocked) approachable = TRUE
 		if (!approachable) return FALSE
@@ -262,7 +262,7 @@
 				if ("table") expected = text2path("/obj/structure/table/extraction_mall")
 				if ("register") expected = text2path("/obj/structure/extraction_mall_fixture/register")
 		if (!expected || S.support_type != expected) return FALSE
-		for (var/obj/structure/support in T)
+		for (var/obj/structure/support in storey_contents_at(T, 0))
 			if (support.type == expected && support.anchored) return TRUE
 		return FALSE
 	proc/ensure_epoch()

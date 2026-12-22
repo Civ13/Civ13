@@ -206,7 +206,7 @@
 		for (var/turf/S in train_platform_tiles(T, heading))
 			if (!S || S.density)
 				return "The train needs a clear tile either side of the track all along it; tile [i] is blocked."
-			for (var/atom/movable/AM in S)
+			for (var/atom/movable/AM in storey_contents(S, src))
 				if (AM == src)
 					continue
 				if (istype(AM, /obj/structure/trains) || istype(AM, /obj/structure/train_part) || istype(AM, /obj/structure/train_car_kit) || (AM.density && !isliving(AM)))

@@ -200,7 +200,7 @@
 		owner.lay_tutorial_ground(slot, props[key])
 	// Sheets and pencils left on the supply floor.
 	for (var/turf/T in supply_floor())
-		for (var/obj/item/I in T)
+		for (var/obj/item/I in T) // any storey: the whole supply floor is cleared
 			qdel(I)
 	props["workshop_selected"] = null
 	props["workshop_kind"] = null

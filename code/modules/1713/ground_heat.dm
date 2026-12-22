@@ -43,7 +43,7 @@
 	var/list/tubes = list()
 	var/list/pumps = list()
 	for (var/turf/T in R.turfs)
-		for (var/obj/structure/S in T)
+		for (var/obj/structure/S in T) // any storey: counted per storey below
 			var/storey = "[S.storey_fitting]"
 			if (istype(S, /obj/structure/earth_tube))
 				var/obj/structure/earth_tube/ET = S

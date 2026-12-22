@@ -230,7 +230,7 @@
 			return TRUE //resolving attack
 
 /obj/item/weapon/barrier/attack_self(mob/user)
-	for(var/obj/O in user.loc) // Checking if there's another dense object to prevent stacking barricades
+	for(var/obj/O in storey_contents(user.loc, user)) // Checking if there's another dense object to prevent stacking barricades
 		if(O.density)
 			if(O.flags & ON_BORDER)
 				if(O.dir == user.dir)
@@ -318,7 +318,7 @@
 	if (sand_amount <= 0)
 		to_chat(user, SPAN_NOTICE("You need to fill the sandbag with sand first!"))
 		return
-	for(var/obj/O in user.loc) // Checking if there's another dense object to prevent stacking barricades
+	for(var/obj/O in storey_contents(user.loc, user)) // Checking if there's another dense object to prevent stacking barricades
 		if(O.density)
 			if(O.flags & ON_BORDER)
 				if(O.dir == user.dir)
@@ -339,7 +339,7 @@
 		else if (current_direction & WEST)
 			current_direction = WEST
 		// Recheck user's direction before creating the sandbag/incomplete
-		for (var/obj/O in user.loc) // Checking user's direction again
+		for (var/obj/O in storey_contents(user.loc, user)) // Checking user's direction again
 			if (O.density && O.flags & ON_BORDER && O.dir == current_direction)
 				to_chat(user, SPAN_WARNING("There is already \a [O.name] in this direction!"))
 				return

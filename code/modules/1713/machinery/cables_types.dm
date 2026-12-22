@@ -72,7 +72,7 @@
 	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !H.item_is_in_hands(src) || anchored || !isturf(H.loc))
 		return
 	var/obj/structure/vehicleparts/frame/mount = modular_wiring_frame(H.loc)
-	for (var/obj/item/connector/other in H.loc)
+	for (var/obj/item/connector/other in H.loc) // any storey: the storey is checked below
 		if (other != src && other.anchored && other.wiring_frame == mount && storey_of(other) == storey_of(H))
 			to_chat(H, "There is already a secured connector here.")
 			return

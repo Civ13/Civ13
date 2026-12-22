@@ -172,7 +172,7 @@
 	if (!center)
 		return null
 	for (var/turf/T in range(POWER_STRIP_REACH, center))
-		for (var/obj/structure/power_point/power_strip/S in T)
+		for (var/obj/structure/power_point/power_strip/S in T) // any storey: storey_blocks() checks the storey
 			if (S != point && S.anchored && S.registered && !QDELETED(S) && !storey_blocks(S, O))
 				return S
 	return null

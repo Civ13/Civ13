@@ -272,7 +272,7 @@ var/global/list/wheeled_load_types = list(
 	for (var/turf/T in range(reach, centre))
 		if (!haul_below_column(T))
 			continue
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: these are on the level below
 			if (!sling_problem(O) && haul_below_load(O, T))
 				found["[O.name] ([length(found) + 1])"] = O
 	return found

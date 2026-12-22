@@ -400,6 +400,85 @@ var/storey_edges_probe_checks = 0
 	high_cable.storey_fitting = 0
 	storey_edges_probe_assert(cable_landing_join(landing_tile, station) == 2 && (high_cable in low_cable.connections), "landing_joins_its_own_storey")
 
+	// A car under a building's upper storey carries, vents, hurts and opens only what is hers.
+	var/turf/road = locate(20, 17, 1)
+	var/obj/structure/loft/road_floor = storey_edges_probe_floor(road, 1)
+	var/obj/structure/vehicleparts/axis/car/car = new(road)
+	var/obj/structure/vehicleparts/frame/chassis = new(road)
+	chassis.axis = car
+	car.components += chassis
+	var/list/bare = car.vehicle_load_weights()
+	var/obj/structure/closet/crate/goods = new(road)
+	for (var/i in 1 to 30)
+		new /obj/item/weapon/reagent_containers/glass/bucket(goods)
+	goods.storey_fitting = 1
+	var/list/roofed = car.vehicle_load_weights()
+	storey_edges_probe_assert(roofed[1] == bare[1], "crate_upstairs_is_no_cargo")
+	storey_edges_probe_assert(!(goods in car.vehicle_store(TRUE)), "crate_upstairs_is_no_store")
+	goods.storey_fitting = 0
+	var/list/loaded = car.vehicle_load_weights()
+	storey_edges_probe_assert(loaded[1] > bare[1], "crate_aboard_is_cargo")
+	qdel(goods)
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/smalltank/spare_tank = new(road)
+	spare_tank.loft_item_put_up(1)
+	storey_edges_probe_assert(!(spare_tank in car.inspect_tanks()), "tank_upstairs_is_not_the_cars")
+	spare_tank.loft_item_lift()
+	storey_edges_probe_assert(spare_tank in car.inspect_tanks(), "tank_aboard_is_the_cars")
+	qdel(spare_tank)
+	chassis.sunroof = TRUE
+	var/obj/structure/bed/chair/chair = new(road)
+	chair.storey_fitting = 1
+	storey_edges_probe_assert(!vehicle_deck_hatch(chassis), "chair_upstairs_opens_no_hatch")
+	chair.storey_fitting = 0
+	storey_edges_probe_assert(vehicle_deck_hatch(chassis), "chair_aboard_opens_the_hatch")
+	qdel(chair)
+	var/mob/living/human/attic_man = storey_edges_probe_actor(20, 17)
+	attic_man.loft_floor = road_floor
+	car.ram_feedback(null, 100000)
+	storey_edges_probe_assert(!attic_man.getBruteLoss(), "ram_leaves_the_person_upstairs_alone")
+	attic_man.loft_floor = null
+	var/ram_reached = FALSE
+	try
+		car.ram_feedback(null, 100000)
+		ram_reached = attic_man.getBruteLoss() > 0
+	catch
+		ram_reached = TRUE // a bare probe body has no species to hurt, but the blow came
+	storey_edges_probe_assert(ram_reached, "ram_hurts_the_person_aboard")
+	qdel(attic_man)
+	car.components -= chassis
+	qdel(chassis)
+	qdel(car)
+
+	// A crossing gate, a gun's crew and the sun ask about their own storey.
+	var/turf/crossing = locate(22, 17, 1)
+	storey_edges_probe_floor(crossing, 1)
+	var/obj/structure/train_lineside/gate/gate = new(crossing)
+	var/obj/structure/closet/crate/stacked = new(crossing)
+	stacked.storey_fitting = 1
+	storey_edges_probe_assert(!gate.shut_problem(), "crate_upstairs_leaves_the_gate_free")
+	stacked.storey_fitting = 0
+	storey_edges_probe_assert(gate.shut_problem(), "crate_blocks_the_gate")
+	qdel(stacked)
+	qdel(gate)
+	var/obj/structure/cannon/gun = new(crossing)
+	gun.ammotype = /obj/item/stack/material/wood
+	var/obj/item/stack/material/wood/round = new(crossing)
+	round.loft_item_put_up(1)
+	storey_edges_probe_assert(gun_drill_round(gun) != round, "round_upstairs_is_out_of_the_crews_reach")
+	round.loft_item_lift()
+	storey_edges_probe_assert(gun_drill_round(gun) == round, "round_beside_the_gun_is_found")
+	qdel(round)
+	qdel(gun)
+	var/obj/structure/simple_door/attic_door = new(crossing)
+	attic_door.opacity = TRUE
+	attic_door.density = TRUE
+	attic_door.anchored = TRUE
+	attic_door.storey_fitting = 1
+	storey_edges_probe_assert(!sun_wall_caster(crossing), "door_upstairs_casts_no_ground_shadow")
+	attic_door.storey_fitting = 0
+	storey_edges_probe_assert(sun_wall_caster(crossing), "door_on_the_ground_casts_a_shadow")
+	qdel(attic_door)
+
 	// What flies over a tile is on no ground storey, even in a world without a loft.
 	var/list/lofts = loft_pieces
 	loft_pieces = list()

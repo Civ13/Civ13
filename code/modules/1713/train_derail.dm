@@ -142,7 +142,7 @@
 	var/turf/ahead = get_step(lead, heading)
 	if (!ahead || rail_at(ahead))
 		return FALSE // something else stopped it
-	if (locate(/obj/structure/rails/end) in lead.loc)
+	if (storey_locate(/obj/structure/rails/end, lead.loc, lead))
 		return FALSE // a buffer stop
 	return leave_rails(1, 0.5 * rail_speed / TRAIN_OVERRUN_SPEED, "\The [lead] runs off the end of the rails!") > 0
 

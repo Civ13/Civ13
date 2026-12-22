@@ -18,7 +18,7 @@
 /proc/canal_level(turf/T)
 	if (!T)
 		return 0
-	for (var/obj/structure/canal_lock/L in T)
+	for (var/obj/structure/canal_lock/L in T) // any storey: a lock takes the whole tile
 		return L.chamber_level
 	var/turf/floor/trench/flooded/F = T
 	if (istype(F) && !isnull(F.trench_water_level))
@@ -31,13 +31,13 @@
 /proc/canal_flood_source_level(turf/T)
 	if (!is_open_water(T) || istype(T, /turf/floor/beach/water/deep/saltwater/underwater))
 		return null
-	if (locate(/obj/structure/canal_lock) in T)
+	if (locate(/obj/structure/canal_lock) in T) // any storey: a lock takes the whole tile
 		return null
 	return canal_level(T)
 
 /// Returns TRUE when turf T is a flooded trench or canal lock.
 /proc/canal_tile(turf/T)
-	return istype(T, /turf/floor/trench/flooded) || (locate(/obj/structure/canal_lock) in T)
+	return istype(T, /turf/floor/trench/flooded) || (locate(/obj/structure/canal_lock) in T) // any storey: a lock takes the whole tile
 
 // TRUE when a boat tries to cross closed lock gates or unequal water levels
 // in a canal. Natural rivers and seas run down their own slopes and are not
@@ -48,10 +48,10 @@
 		return FALSE
 	if (!canal_tile(from) && !canal_tile(to_turf))
 		return FALSE
-	for (var/obj/structure/canal_lock/L in from)
+	for (var/obj/structure/canal_lock/L in from) // any storey: a lock takes the whole tile
 		if (L.busy)
 			return TRUE
-	for (var/obj/structure/canal_lock/L in to_turf)
+	for (var/obj/structure/canal_lock/L in to_turf) // any storey: a lock takes the whole tile
 		if (L.busy)
 			return TRUE
 	return canal_level(from) != canal_level(to_turf)

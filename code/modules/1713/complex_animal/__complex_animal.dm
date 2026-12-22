@@ -111,7 +111,7 @@
 				var/list/possible_wander_locations = list()
 				for (var/turf/T in range(1, src))
 					if (!T.density && !istype(T, /turf/wall))
-						for (var/atom/movable/AM in T.contents)
+						for (var/atom/movable/AM in storey_contents(T, src))
 							if (AM.density)
 								continue
 						if (get_area(T) != get_area(src))

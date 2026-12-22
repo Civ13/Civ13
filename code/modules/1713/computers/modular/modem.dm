@@ -22,7 +22,7 @@
 		var/obj/structure/phoneline/P = .[cursor++]
 		var/list/near = list()
 		for (var/turf/T in list(locate(P.x - 3, P.y, P.z), locate(P.x + 3, P.y, P.z), locate(P.x, P.y - 3, P.z), locate(P.x, P.y + 3, P.z)))
-			for (var/obj/structure/phoneline/L in T)
+			for (var/obj/structure/phoneline/L in T) // any storey: poles link over the roofs, whatever storey they stand on
 				near += L
 		for (var/obj/structure/phoneline/L in range(1, P))
 			near += L
