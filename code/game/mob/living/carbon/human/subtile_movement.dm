@@ -367,6 +367,11 @@
 		return
 	if (!isturf(old_loc) || !isturf(loc) || old_loc.z != z || get_dist(old_loc, loc) != 1)
 		return
+	// One step reported twice (Move, then knockback_drawn after a forceMove) slid
+	// it twice: drawn a tile back for a picture (all modes video trace). A slide
+	// to this tile started this tick already draws it.
+	if (human_tile_slide_turf == loc && human_tile_slide_start == world.time)
+		return
 	// Dragged by a walker: keep its pace.
 	var/time = HUMAN_TILE_PUSH_SLIDE
 	var/mob/living/human/puller = pulledby
