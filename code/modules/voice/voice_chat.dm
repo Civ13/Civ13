@@ -8,6 +8,13 @@
 //   gives each ckey a Discord provisional account (or the player's linked
 //   account), hands the launcher its token over HTTPS when it shows the voice
 //   key, and answers with the Discord user ID of every ckey.
+// - Discord social features (each voice player gets a Discord provisional
+//   account) only go to players who meet Discord's minimum age. The launcher
+//   (2.18.0 and later) asks the player and, only when they confirm, adds
+//   civ13_age=1 to the join link beside civ13_voice. The roster sends "age": 1
+//   for those players and omits the field for everyone else; the bot refuses a
+//   member without it, so launchers before 2.18.0 (or players who did not
+//   confirm) get no voice.
 // - The bot keeps one Discord voice lobby per region and one per team, with
 //   members set from that roster. Nobody outside it can join either call.
 // - In the region call, a player hears only voice players their character can
@@ -31,6 +38,7 @@
 #define VOICE_EMPTY_LINGER (60 SECONDS) // keep serving empty rosters for bots with the old grace policy
 
 /client/var/tmp/voice_key = null // the launcher's voice secret, never logged
+/client/var/tmp/voice_age = FALSE // TRUE when the join link confirmed Discord's minimum age (civ13_age=1)
 
 // The voice key from a join link's topic, or null. Anything malformed is ignored.
 /// Returns the voice session key from a topic request if it is well formed, otherwise null.
@@ -42,6 +50,16 @@
 	var/static/regex/urlsafe = regex(@"^[A-Za-z0-9_-]+$")
 	if(!urlsafe.Find(key)) return null
 	return key
+
+// Whether a join link's topic confirms the player meets Discord's minimum age.
+// Only the exact value "1" counts; anything else, or nothing, is FALSE.
+/// Returns TRUE when a topic request carries civ13_age=1, otherwise FALSE.
+/proc/voice_age_from_topic(topic)
+	if(!istext(topic) || !length(topic) || length(topic) > 2048) return FALSE
+	var/list/params = params2list(topic)
+	var/age = params["civ13_age"]
+	if(!istext(age) || age != "1") return FALSE
+	return TRUE
 
 // What the launcher sends when it polls: sha1 of a label and its key, so the
 // key itself never crosses the network after the join (the bot seals the
@@ -276,15 +294,20 @@ var/global/datum/voice_chat/voice_chat = new
 	hold_action("voice_team", FALSE)
 
 // One entry per eligible voice player in this world: ckey, the launcher's
-// voice key (so the bot can hand that launcher its token) and team ("" for none).
-/// Returns the list of eligible voice clients with their ckey, key and team.
+// voice key (so the bot can hand that launcher its token), team ("" for none)
+// and "age" = 1 only when the join link confirmed Discord's minimum age. The
+// field is left out otherwise (never 0); the bot refuses members without it.
+/// Returns the list of eligible voice clients with their ckey, key, team and, when confirmed, age.
 /datum/voice_chat/proc/roster()
 	var/list/members = list()
 	for(var/key in clients_by_key)
 		var/client/C = clients_by_key[key]
 		if(!eligible(C)) continue
 		var/team = voice_can_hear(C.mob) ? voice_team(C.mob) : null
-		members += list(list("ckey" = C.ckey, "key" = key, "team" = team ? team : ""))
+		var/list/member = list("ckey" = C.ckey, "key" = key, "team" = team ? team : "")
+		if(C.voice_age)
+			member["age"] = 1
+		members += list(member)
 	return members
 
 // Where to POST the roster: WEBHOOK_ADDRESS + "/voice_roster", only when that

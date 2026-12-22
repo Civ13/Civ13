@@ -21,5 +21,8 @@ then empties it, that a re-joined looping event leaves the bucket being
 fired, and that a distant event enters and leaves the long-run queue. Four of
 the seven checks fail on the old ejection code.
 
+It also checks that two things with the same name each keep their own unique
+timer, and that asking again for one of them replaces only its own.
+
 Headless Gaia reproduction (2-second `TIMER_LOOP`, 25 fps): the storm began
 at the third bucket lap (about 220 s after start).

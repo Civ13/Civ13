@@ -27,12 +27,24 @@ def densities():
 class RoomTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):cls.dense=densities()
-    def test_assets_exist_with_the_density_they_have_in_code(self):
+    def test_assets_exist_and_are_solid_where_the_game_stops_a_walker(self):
+        # Props stop every walker, dense or not: /obj/structure/props/CanPass lets nobody through.
+        self.assertIn('/obj/structure/props/CanPass(',(ROOT/'code/modules/1713/structures.dm').read_text(encoding='utf-8'))
         for name,(path,solid) in rooms.ASSETS.items():
             self.assertIn(path,self.dense,name)
             parent=path
             while parent and self.dense.get(parent) is None:parent=parent.rpartition('/')[0]
-            if name not in rooms.WALL_LOOKS:self.assertEqual(solid,bool(parent and self.dense[parent]),name)
+            if name not in rooms.WALL_LOOKS:self.assertEqual(solid,path.startswith('/obj/structure/props/') or bool(parent and self.dense[parent]),name)
+    def test_big_pieces_fill_the_tiles_their_collision_box_covers(self):
+        code=(ROOT/'code/modules/1713/structures.dm').read_text(encoding='utf-8')
+        for name,(w,h) in rooms.SPANS.items():
+            path=rooms.ASSETS[name][0].replace('/van','')
+            block=code.split('\n'+path+'\n')[1].split('\n/')[0]
+            self.assertIn(f'bound_width = {w*32}\n',block+'\n',name);self.assertIn(f'bound_height = {h*32}\n',block+'\n',name)
+        self.assertIn('bound_x = 0',furniture(dict(asset='boiler',position=[0,0],direction=2)))
+        for name,plan in PLANS.items():
+            for o in plan['objects']:
+                for x,y in rooms.covered(o):self.assertEqual('X',plan['mask'][y][x],name)
     def test_every_asset_is_used(self):
         self.assertEqual(set(rooms.ASSETS),{o['asset'] for p in PLANS.values() for o in p['objects']})
     def test_main_floor_rooms_have_a_twin_as_walkable_as_they_are(self):

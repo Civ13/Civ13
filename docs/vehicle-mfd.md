@@ -128,6 +128,15 @@ display of M shows. It returns null when the window opened, or a refusal.
   traverse, range, weapon, breech and fire and the loader the breech, under
   `vehicle_fitting_refusal`. HULL and CREW only read. No keyboard.
 
+## Design sheets
+
+A train, land vehicle or airship sheet opens the page that draws the built
+one, from the button in its designer window: TRAIN, HULL or GAS
+(`code/modules/naval/draught_mfd.dm`). The sheet is the display's source and
+`draught_display()` makes the reading from the drawing, with the same keys as
+`mfd_consist()`, `mfd_hull()` and `mfd_gas()`: change both together. Planes,
+ships and submarines have no page that draws them.
+
 ## Aircraft
 
 `code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_mfd.dm`. The

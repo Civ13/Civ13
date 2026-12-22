@@ -55,7 +55,10 @@
 		G = C.decode(raid["issued"][1]["equipment"], H)
 		O = G.scope
 		H.r_hand = G
-		equipment_assert(O && O.extraction_insurance_token && G.remove_configuration(O, H) && O.loc == T && !G.scope, "native scope removal preserves covered identity")
+		equipment_assert(O && O.extraction_insurance_token && G.remove_configuration(O, H) && (O.loc == T || O.loc == H) && !G.scope, "native scope removal preserves covered identity")
+		// A removed part goes to a free hand; set it down for the rest of the check.
+		H.l_hand = null
+		O.forceMove(T)
 		O.health = 41
 		var/obj/item/weapon/attachment/scope/adjustable/sniper_scope/pso1/later = new(T)
 		equipment_assert(G.install_configuration(later, H, TRUE) && !later.extraction_insurance_token, "post-purchase attachment receives no coverage")
@@ -76,7 +79,7 @@
 		H.corpse_probe_receipt = corpse_receipt
 		H.corpse_probe_weapon = G
 		H.retire_corpse()
-		equipment_assert(corpse_receipt["count"] == 1 && corpse_receipt["hand_clear"] && corpse_receipt["weapon_at_site"] && !H && G.loc == T, "corpse retirement releases the actual configured insured weapon")
+		equipment_assert(corpse_receipt["count"] == 1 && corpse_receipt["hand_clear"] && corpse_receipt["weapon_at_site"] && QDELETED(H) && G.loc == T, "corpse retirement releases the actual configured insured weapon")
 		equipment_assert(json_encode(C.encode(G)) == json_encode(corpse_graph) && O.extraction_item_id == scope_id && O.health == 41, "physical retirement preserves component IDs, insurance tokens, FIR and condition")
 		equipment_assert(A.profile["revision"] == corpse_revision && A.profile["state"] == "raid" && !equipment_mail_entries(S, A.owner).len, "corpse retirement alone cannot settle the raid or credit insurance")
 		var/list/roots = list()

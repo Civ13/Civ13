@@ -53,6 +53,7 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 1
           persist-credentials: false
+          submodules: true
       - name: Bind exact manual source before preparation
         shell: pwsh
         run: |

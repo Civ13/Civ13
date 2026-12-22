@@ -352,6 +352,16 @@ Accelerated native tests and an absent-player negative control cover settlement;
 six-hour live behavior, connected clients, survival balance and video acceptance
 remain unverified.
 
+## Gear that can be taken home
+
+`equipment.dm` saves whole families of guns, clothing, bags and tools, plus exact
+item types. Medicine, food, drink, grenades and dog tags are listed one by one in
+`extraction_consumables()` (`consumables.dm`) with how each is saved: a stack by
+its amount, a container by its chemicals and whether it is open, a grenade only
+while it is safe, everything else by its own fields. Add a type there to let
+raiders carry it home. One item that cannot be saved still refuses the whole
+extraction, and the player is told which item it was. A live grenade is refused.
+
 ## First-access loot
 
 The industrial district closes thirty minutes after its round starts and warns
@@ -375,14 +385,24 @@ the separate long-running Nomads version remain pending.
 
 The original district has 27 persistent container journals. Untouched containers
 have no generated contents or journal directory. Workshop, ammunition and armory
-tables use integer basis-point appearance chances (75%, 80% and 35% per slot),
+tables use integer basis-point appearance chances (75%, 80% and 45% per slot),
 explicit common/rare/exceptional weighted outcomes, one to four slots and one or
 two items per outcome. A validated plan commits before constructors run; full
 equipment records commit before the list becomes visible. Partial construction
 retries that plan rather than rolling again. Empty results persist too.
 
-Each warehouse also has a finite supplies container: three slots at 85%
-appearance, with weighted cloth, binding cord, steel, wood and gasoline cans.
+The tables are in `goods.dm` (`extraction_loot_tables()`), one per container kind:
+`workshop`, `ammunition`, `armory`, `supplies`, `medical`, `food` and `valuables`.
+Every building in the district and the city has a third container whose kind is set
+by `STORES` in `tests/extraction/build_map.py`. An outcome must be something the
+equipment codec can save; the `equipment` probe builds, saves and restores all of
+them and checks that each can be sold.
+
+`extraction_goods_values()` in the same file gives the base value of one item in
+euros. Traders charge at least twice that and pay half. Rounds, iron sights and the
+pockets of a vest count as part of the item that holds them. Opened or used
+medicine, food and drink is worth nothing.
+
 The private terminal's Supplies action exchanges one actual uninsured workshop
 part for the rouble value of ten euros. Fixed offers sell tool heads and handles, ten-unit
 material bundles, ammunition, an AKM, PASGT helmet, carrier vest and gasoline.

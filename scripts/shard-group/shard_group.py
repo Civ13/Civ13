@@ -78,6 +78,7 @@ from byond_topic import frame_query  # noqa: E402
 from gaia_host import Host, Platform, Refused  # noqa: E402
 import process_safety  # noqa: E402
 from process_safety import Unverified  # noqa: E402
+import source_modules  # noqa: E402
 sys.path.insert(0, str(HERE))
 import expedition_slots  # noqa: E402
 import ps13_slots  # noqa: E402
@@ -2102,7 +2103,7 @@ class RegionHost(Host):
             ready = True
         except Exception as error:  # stage.json is the only place a detached worker can report
             self.stage_record(phase='failed', error=str(error)[:500],
-                              retryable=isinstance(error, MainlandUpdateDeferred))
+                              retryable=isinstance(error, (MainlandUpdateDeferred, source_modules.ModulesUnavailable)))
         finally:
             install = self.install_marker.exists()
             gaia_host.remove_file(self.install_marker)
@@ -3351,7 +3352,7 @@ class RegionHost(Host):
         self.write_player_changelog(revision)
         self.record(phase='checking out', revision=revision)
         try:  # the sources beside the new build; the world itself needs nothing from them
-            prepare_tree(group, region, self.repo, revision, self.platform, self.config['git'])
+            prepare_tree(group, region, self.repo, revision, self.platform, self.config['git'], compiles=False)
         except (OSError, RuntimeError) as error:
             self.record(checkout_warning=str(error)[:300])
         self.record(phase='handed over', revision=revision, generation=generation, build=spare, staged=True)
@@ -3577,7 +3578,7 @@ class RegionHost(Host):
             group = load_group(self.config['group_config'])
             region = next(r for r in group['regions'] if r['id'] == self.config['region'])
             self.record(phase='installing the staged build', revision=staged)
-            prepare_tree(group, region, self.repo, staged, self.platform, self.config['git'])
+            prepare_tree(group, region, self.repo, staged, self.platform, self.config['git'], compiles=False)
             if self.platform.listening(self.config['port']):
                 raise RuntimeError('the region started during the update; not installing')
             if self.install_staged(staged):
@@ -3608,7 +3609,7 @@ class RegionHost(Host):
             self.require_mainland_update_ready(group, revision)
             if self.staged_revision() != revision:
                 raise MainlandUpdateDeferred('the mainland target changed while waiting for the staged build; try the update again')
-        prepare_tree(group, region, path, revision, self.platform, git)
+        prepare_tree(group, region, path, revision, self.platform, git, compiles=False)
         if self.platform.listening(self.config['port']):
             raise RuntimeError('the region started during the update; not compiling')
         if self.install_staged(revision):
@@ -3627,6 +3628,8 @@ class RegionHost(Host):
             if shared_compiles(group):
                 build = shared_compile_tree(group, revision, self.platform, git)
                 prepare_tree(group, region, build, revision, self.platform, git)
+            else:
+                fill_modules(build, self.platform, git)
             if game_profile(group).get('prebuild'):
                 self.record(phase='building %s' % ' and '.join(game_profile(group)['prebuild']), revision=revision)
                 prebuild_tree(group, build, self.platform)
@@ -3719,6 +3722,12 @@ def checkout_revision(path, revision, platform, git):
     return code, out
 
 
+def fill_modules(path, platform, git):
+    """The submodules of a group worktree at their recorded commits; nothing without any."""
+    if (path / '.gitmodules').is_file():
+        source_modules.populate(path, platform.run, git, force=True, sleep=platform.sleep)
+
+
 def shared_compile_tree(group, revision, platform, git):
     """Prepare the one disposable source checkout. The caller holds the group compile slot."""
     staging = Path(group['root']).absolute().resolve() / '.staging'
@@ -3782,16 +3791,19 @@ def publish_compile_outputs(source, destination, slot=DMB_SLOTS[0], validate=Non
             temporary.unlink(missing_ok=True)
 
 
-def prepare_tree(group, region, path, revision, platform, git, live=False):
+def prepare_tree(group, region, path, revision, platform, git, live=False, compiles=True):
     """Check a region's worktree (or its staging worktree) out at revision and write
-    everything its compile needs: overlays, the persistent config, rust_g and region.dme.
+    everything its compile needs: submodules, overlays, the persistent config, rust_g and
+    region.dme.
 
     live: the world is still running from this worktree (a TDM battle taking an update
-    between rounds), so rust_g, which it has loaded, is replaced only when it changed."""
+    between rounds), so rust_g, which it has loaded, is replaced only when it changed.
+    compiles=False: the build comes from another tree, so a submodule that cannot be
+    fetched is reported and does not hold up a start or an install."""
     config = path / game_profile(group)['config_dir'] / 'config.txt'
     before = config.read_bytes() if config.is_file() else None
     try:
-        write_tree(group, region, path, revision, platform, git, live)
+        write_tree(group, region, path, revision, platform, git, live, compiles)
     except BaseException:
         # A checkout that stops halfway (a file Windows holds) has already put the repository's
         # config.txt back, which never saves. The next world here would start with it: Gaia ran
@@ -3829,12 +3841,18 @@ def saving_turned_off(group, region, path):
     return 'SKIP_PERSISTENCE_SAVING' in [config_key(line) for line in lines]
 
 
-def write_tree(group, region, path, revision, platform, git, live):
+def write_tree(group, region, path, revision, platform, git, live, compiles=True):
     """The steps of prepare_tree."""
     # --force: the region's config/config.txt override below is rewritten every update.
     code, out = checkout_revision(path, revision, platform, git)
     if code != 0:
         raise RuntimeError('checkout failed: ' + out.strip()[-300:])
+    try:
+        fill_modules(path, platform, git)
+    except source_modules.ModulesUnavailable as error:
+        if compiles and not live:
+            raise
+        print(json.dumps({'region': region['id'], 'submodules': str(error)[:300]}), file=sys.stderr, flush=True)
     apply_overlays(group, region, path)
     if group.get('game', 'civ13') == 'ps13':
         prepare_ps13_tree(group, region, path)
