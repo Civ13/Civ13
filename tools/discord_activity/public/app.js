@@ -3,6 +3,7 @@
 import { Painter, unpack } from './paint.js';
 import { showPlanners, hidePlanners } from './planners.js';
 import { connect, hear, isPlaying, join, openSetup, quiet, start, stop } from './play.js';
+import { startVerify } from './verify.js';
 import { asDump, Scene, TILES, VIEW } from './scene.js';
 
 const applicationId = document.querySelector('script[data-application]').dataset.application;
@@ -14,7 +15,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // Discord keeps its loading screen up.
 const params = new URLSearchParams(location.search), frame = params.get('frame_id');
 if (frame && window.parent !== window) {
-  (window.parent.opener ?? window.parent).postMessage([0, { v: 1, encoding: 'json', client_id: applicationId, frame_id: frame, ...(params.get('platform') === 'desktop' ? { sdk_version: '2.5.0' } : {}) }], document.referrer || '*');
+  discord([0, { v: 1, encoding: 'json', client_id: applicationId, frame_id: frame, ...(params.get('platform') === 'desktop' ? { sdk_version: '2.5.0' } : {}) }]);
+}
+function discord(message) { (window.parent.opener ?? window.parent).postMessage(message, document.referrer || '*'); }
+/** Opens a web page in the player's browser. Only Discord may leave this page. */
+function browse(url) {
+  if (frame && window.parent !== window) discord([1, { cmd: 'OPEN_EXTERNAL_LINK', args: { url }, nonce: crypto.randomUUID() }]);
+  else window.open(url, '_blank', 'noopener');
 }
 
 // --- Drawing -----------------------------------------------------------------------------
@@ -230,6 +237,7 @@ $('join').onclick = async () => {
 $('setup').onclick = () => openSetup();
 $('leave').onclick = async () => { await stop(); follow(); };
 slot.onchange = async () => { if (isPlaying()) await stop(); follow(); };
+startVerify({ post, browse });
 $('tab-live').onclick = () => show('live');
 $('tab-plan').onclick = () => show('plan');
 show('live');

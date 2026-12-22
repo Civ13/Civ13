@@ -12,6 +12,7 @@ LOGIN = (ROOT / "code/game/mob/living/login.dm").read_text(encoding="utf-8")
 PLAN = (AGENT / "agent_discord_plan.dm").read_text(encoding="utf-8")
 PLAY = (AGENT / "agent_discord_play.dm").read_text(encoding="utf-8")
 ENTRY = (AGENT / "agent_discord_entry.dm").read_text(encoding="utf-8")
+LINK = (AGENT / "agent_discord_link.dm").read_text(encoding="utf-8")
 LOBBY = (AGENT / "agent_discord_lobby.dm").read_text(encoding="utf-8")
 ADOPTION = (ROOT / "code/modules/accounts/discord_adoption.dm").read_text(encoding="utf-8")
 CONTROL = (AGENT / "agent_control.dm").read_text(encoding="utf-8")
@@ -20,7 +21,7 @@ CONTROL = (AGENT / "agent_control.dm").read_text(encoding="utf-8")
 class DiscordWatchSource(unittest.TestCase):
     def test_included_once_and_defines_are_local(self):
         dme = (ROOT / "civ13.dme").read_text(encoding="utf-8")
-        for file, source in (("agent_discord_watch", WATCH), ("agent_discord_play", PLAY), ("agent_discord_plan", PLAN), ("agent_discord_entry", ENTRY), ("agent_discord_lobby", LOBBY)):
+        for file, source in (("agent_discord_watch", WATCH), ("agent_discord_play", PLAY), ("agent_discord_plan", PLAN), ("agent_discord_entry", ENTRY), ("agent_discord_link", LINK), ("agent_discord_lobby", LOBBY)):
             self.assertEqual(dme.count(f'#include "code\\modules\\agent_control\\{file}.dm"'), 1)
             for name in re.findall(r"(?m)^#define (\w+)", source):
                 self.assertIn(f"#undef {name}", source)

@@ -273,6 +273,24 @@ const play = async (body, headers = signed()) => { const r = await fetch(base + 
 const plan = async (body, headers = signed()) => { const r = await fetch(base + '/api/plan', { method: 'POST', headers, body: JSON.stringify(body) }); return { status: r.status, ...await r.json() }; };
 const planned = body => ({ ok: 1, result: { answer: '1', part: 1, parts: 1, text: JSON.stringify(body) } });
 
+const verify = async (body, headers = signed()) => { const r = await fetch(base + '/api/verify', { method: 'POST', headers, body: JSON.stringify(body) }); return { status: r.status, ...await r.json() }; };
+
+test("a BYOND account is verified through the land that answers, which waits for the bot's word", async () => {
+  assert.equal((await verify({}, {})).status, 401);
+  assert.equal((await verify({ name: 'x'.repeat(65) })).status, 400);
+  answer = () => ({ ok: 1, result: { linked: 'ada', busy: 0 } });
+  assert.equal((await verify({})).linked, 'ada');
+  assert.deepEqual(asked.map(a => [a.action, a.args]), [['discord_play', { discord: ADA, op: 'verify' }]]);
+  asked = [];
+  answer = args => ({ ok: 1, result: args.name ? { busy: 1 } : { busy: 0, answer: { ok: 0, message: '', code: 'abc' } } });
+  const [first, second] = await Promise.all([verify({ name: 'Ada L', check: true, discord: TOM }), new Promise(r => setTimeout(r, 200)).then(() => verify({ name: 'Ada L' }))]);
+  assert.equal(first.answer.code, 'abc');
+  assert.equal(second.status, 409);
+  assert.deepEqual(asked.map(a => a.args), [{ discord: ADA, op: 'verify', name: 'Ada L', check: 1 }, { discord: ADA, op: 'verify' }]);
+  answer = () => ({ ok: 0, error: 'banned', detail: 'You are banned from playing.' });
+  assert.equal((await verify({ name: 'ada' })).message, 'You are banned from playing.');
+});
+
 test('a planner opens for anyone let in, and only the pictures it names are served', async () => {
   await writeFile(path.join(root, 'gaia', 'icons', 'wheel.png'), 'png');
   answer = () => planned({ html: "<html><head></head><script>location.href='byond://?src='+REF;</script></html>", calls: [['carStatus', 'Saved on the sheet.']], pictures: { 'vehd_wheel.png': 'icons/wheel.png', 'bad.png': '../discordplay-token.txt' } });
