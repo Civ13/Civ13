@@ -119,7 +119,7 @@
 	// Whether the room below sees a figure of each person up here.
 	var/shows_walkers = TRUE
 	// The see-through picture of this piece that the room below sees.
-	var/tmp/obj/effect/loft_ghost/ghost = null
+	var/tmp/obj/effect/loft_ghost/ghost = null // owned
 
 /obj/structure/loft/persistence_runtime_var(key)
 	return key == "ghost" || ..()
@@ -270,7 +270,7 @@ var/global/loft_wall_epoch = 0
 	anchored = TRUE
 	simulated = FALSE
 	should_save = FALSE
-	var/tmp/obj/structure/loft/piece = null
+	var/tmp/obj/structure/loft/piece = null // holder
 
 /obj/effect/loft_ghost/Destroy()
 	if (piece)
@@ -325,7 +325,7 @@ var/global/loft_wall_epoch = 0
 	simulated = FALSE
 	should_save = FALSE
 	// A person, or a hostile human NPC (storey_npcs.dm).
-	var/tmp/mob/living/walker = null
+	var/tmp/mob/living/walker = null // holder
 	// The walker's appearance as last copied: a changed look is a new appearance.
 	var/tmp/seen_look = null
 	var/tmp/base_x = 0
@@ -1291,8 +1291,8 @@ var/global/list/loft_treads = null
 /mob/living/human/var/tmp/loft_warned_at = 0
 // The stairs tile this person is coming onto, while the climb waits for them.
 /mob/living/human/var/tmp/turf/loft_stairs_watch = null
-/mob/living/var/tmp/obj/effect/loft_tread/loft_tread = null
-/mob/living/human/var/tmp/obj/screen/loft_label/loft_label = null
+/mob/living/var/tmp/obj/effect/loft_tread/loft_tread = null // owned
+/mob/living/human/var/tmp/obj/screen/loft_label/loft_label = null // owned
 // Saved so a loft item stays up there over a save.
 /obj/item/var/loft_item = FALSE
 
@@ -1835,8 +1835,8 @@ var/global/list/loft_treads = null
 		O.storey_fitting_put(floor ? floor.storey : 0)
 	else
 		return
-	pulling = load
-	load.pulledby = src
+	SET_LAZY(pulling, load)
+	SET_LAZY_ON(load, pulledby, src)
 
 // Walking across a storey drags what this person pulls onto the tile they
 // left, on the same storey (a person pulled gets that storey's floor), as on

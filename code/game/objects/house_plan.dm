@@ -129,6 +129,8 @@
 		"k" = list("name" = "bookcase", "solid" = TRUE, "used" = TRUE, "type" = /obj/structure/bookcase, "accept" = /obj/structure/bookcase, "cost" = list("wood" = 6)),
 		"r" = list("name" = "rack", "solid" = TRUE, "used" = TRUE, "type" = /obj/structure/table/rack, "accept" = /obj/structure/table/rack, "not" = /obj/structure/table/rack/shelf, "cost" = list("iron" = 6)),
 		"b" = list("name" = "workbench", "solid" = TRUE, "used" = TRUE, "type" = /obj/structure/component_workbench, "accept" = /obj/structure/component_workbench, "cost" = list("wood" = 10)),
+		"g" = list("name" = "bloomery", "solid" = TRUE, "used" = TRUE, "type" = /obj/structure/furnace, "accept" = /obj/structure/furnace, "not" = list(/obj/structure/furnace/kiln, /obj/structure/furnace/lime_kiln), "cost" = list("clay" = 10)),
+		"j" = list("name" = "anvil", "solid" = TRUE, "used" = TRUE, "type" = /obj/structure/anvil, "accept" = /obj/structure/anvil, "cost" = list("iron" = 20)),
 		"h" = list("name" = "campfire", "solid" = FALSE, "used" = TRUE, "type" = /obj/structure/oven/fireplace, "accept" = /obj/structure/oven/fireplace, "cost" = list("wood" = 4)),
 		"v" = list("name" = "wood stove", "solid" = TRUE, "used" = TRUE, "type" = /obj/structure/oven/woodstove, "accept" = /obj/structure/oven/woodstove, "cost" = list("steel" = 8)),
 		"y" = list("name" = "chimney", "solid" = TRUE, "type" = /obj/structure/chimney, "accept" = /obj/structure/chimney, "cost" = list("stone" = 6)),
@@ -148,8 +150,11 @@
 	var/list/row = house_plan_furniture()[key]
 	if (!row || !T)
 		return FALSE
+	var/list/refused = row["not"]
+	if (refused && !islist(refused))
+		refused = list(refused)
 	for (var/obj/O in T) // any storey: the storey is checked below
-		if (istype(O, row["accept"]) && !(row["not"] && istype(O, row["not"])) && !QDELETED(O) && storey_of(O) == storey)
+		if (istype(O, row["accept"]) && !(refused && is_type_in_list(O, refused)) && !QDELETED(O) && storey_of(O) == storey)
 			return TRUE
 	return FALSE
 

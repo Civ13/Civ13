@@ -122,7 +122,7 @@ var/global/list/factory_active_fast_belts = list()
 	not_movable = FALSE
 	not_disassemblable = FALSE
 	var/max_storage = 20
-	var/obj/item/weapon/storage/internal/storage
+	var/obj/item/weapon/storage/internal/storage // carried
 	// A lock on the lid (fitted_locks.dm): nobody opens it, loads it or unbolts it while it holds.
 	var/datum/lock/fitted_lock = null
 	var/tmp/image/lock_image = null

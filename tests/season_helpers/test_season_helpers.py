@@ -37,8 +37,11 @@ class SeasonHelpersTest(unittest.TestCase):
     def test_rain_soaks_ground_for_mud_and_oil_fires(self):
         text = (ROOT / 'code/_helpers/seasons.dm').read_text(encoding='utf-8')
         self.assertIn('/proc/rain_soaks_ground(area/A)\n'
-                      '\tif (!A || !(A.climate in list("semiarid", "jungle", "desert", "savanna")))\n'
-                      '\t\treturn TRUE\n\treturn season == SEASON_WINTER || season_is_wet()\n', text)
+                      '\tif (!A || !(A.climate in list("semiarid", "desert", "savanna")))\n'
+                      '\t\treturn TRUE\n'
+                      '\tif (A.climate == "savanna")\n'
+                      '\t\treturn season == SEASON_SUMMER || season == SEASON_FALL || findtext(season, "Wet")\n'
+                      '\treturn season == SEASON_WINTER || season_is_wet()\n', text)
         # Mud and oil fires share the rule; the oil-fire check used to be
         # `climate != a || climate != b ...`, which was always true.
         self.assertIn('if (rain_soaks_ground(F_area))', (ROOT / 'code/game/mob/mob_movement.dm').read_text(encoding='utf-8'))

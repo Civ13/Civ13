@@ -416,7 +416,7 @@
 		return
 	power_point_forget_owner()
 	power_point_unlink_source()
-	powersource = C
+	SET_LAZY(powersource, C)
 	powersource.connections |= src
 	powersource.update_icon()
 	// place_turf already links these edges; this idempotent pass retains the

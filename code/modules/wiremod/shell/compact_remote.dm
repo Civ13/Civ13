@@ -6,7 +6,7 @@
 	w_class = ITEM_SIZE_TINY
 	// The circuit it holds is live graph state and is not written to saves.
 	should_save = FALSE
-	var/obj/item/circuit_component/compact_remote/remote_input
+	var/obj/item/circuit_component/compact_remote/remote_input // owned
 
 // The remote brings its own signal source. It stays with the shell while no
 // circuit is fitted and is attached to whichever circuit is inserted.

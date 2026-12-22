@@ -16,7 +16,7 @@
 #define NOMAD_RAID_CHASE_RANGE 30 // farthest from the target a fleeing foe is chased
 
 /mob/living/simple_animal/hostile/human/nomad_raider
-	var/tmp/obj/item/weapon/handcuffs/cuffs // unsaved until they are on someone
+	var/tmp/obj/item/weapon/handcuffs/cuffs // carried: unsaved until they are on someone
 
 /datum/nomad_raid
 	var/tmp/list/captives = list() // member = the person they bound and are stripping

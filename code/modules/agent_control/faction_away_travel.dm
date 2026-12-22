@@ -5,7 +5,8 @@
 // Travel takes it as anyone else would, deposit and all, walks to the shared map
 // edge and over it, hands the bale in at a depot there, brings the receipt back
 // and goes to bed. They use the ordinary crossing (persistence/region_edge.dm),
-// with its refusals, and only on foot.
+// with its refusals. A bale asked for by truck goes with one of the faction's
+// vehicles instead (faction_away_haulage.dm).
 //
 // The trip is kept on the body (away_errand) and in its travel record, so the next
 // land, a restart or a later log off carries on with it. What comes next is read
@@ -36,6 +37,7 @@
 	var/turf/errand_border // the border tile they are about to step on
 
 /obj/craft_contract/abroad/var/ordered_by = "" // the faction whose away members are asked to carry it
+/obj/craft_contract/abroad/var/by_truck = FALSE // with one of the faction's vehicles
 
 // --- The player's choice --------------------------------------------------------
 
@@ -79,6 +81,7 @@
 		.[field] = value
 	.["turned"] = errand["turned"] ? 1 : 0
 	.["since"] = isnum(errand["since"]) ? errand["since"] : 0
+	. += away_haul_clean(errand)
 
 /// The account H travels under while at work without their player, or null.
 /proc/away_travel_account(mob/living/human/H)
@@ -86,10 +89,14 @@
 		return null
 	return H.persistence_owner_ckey == H.away_worker.owner ? H.persistence_owner_ckey : null
 
-/// TRUE when the land id reads a trip that arrives there.
-/proc/away_travel_peer_ready(id)
+/// TRUE when the land id reads a trip that arrives there, on foot or by truck.
+/proc/away_travel_peer_ready(id, by_truck = FALSE)
 	var/list/peer = shard_group.enabled ? shard_group.peers[id] : null
-	return islist(peer) && (peer["state"] != "UP" || peer["away_travel"])
+	return islist(peer) && (peer["state"] != "UP" || (by_truck ? peer["away_truck"] : peer["away_travel"]))
+
+/// The account H drives to the land id under without a player, or null.
+/proc/away_crossing_account(mob/living/human/H, id)
+	return agent_travel_account(H) || (away_travel_peer_ready(id, TRUE) ? away_travel_account(H) : null)
 
 /// How many characters are travelling through this land while their players are away. The host keeps such a land awake.
 /proc/away_travellers()
@@ -143,7 +150,9 @@
 		if (Q.z != H.z || storey_of(Q) || !within_leash(Q) || has_failed(Q))
 			continue
 		for (var/obj/craft_contract/abroad/C in Q.abroad_contracts(CONTRACT_OPEN))
-			if (C.ordered_by != H.civilization || away_travel_order_refusal(C) || !away_travel_peer_ready(C.dest_region) || (C.deposit && !errand_deposit(C)) || errand_claimed(C))
+			if (C.ordered_by != H.civilization || away_travel_order_refusal(C) || !away_travel_peer_ready(C.dest_region, C.by_truck) || (C.deposit && !errand_deposit(C)) || errand_claimed(C))
+				continue
+			if (C.by_truck && !find_haul_truck(C))
 				continue
 			SET_WEAK(errand_offer, C)
 			return TRUE
@@ -160,35 +169,54 @@
 /datum/agent_character/disconnect/away/proc/fetch_errand()
 	var/mob/living/human/H = body
 	// A drive with the faction's truck, or a job with something in hand, is finished first.
-	if ((haul_load && haul_load.loc == H) || tool || seeds || stock || (task == "trip" && work_spot) || !find_errand())
+	if ((haul_load && haul_load.loc == H) || tool || seeds || (stock && task != "errand") || (task == "trip" && work_spot) || !find_errand())
 		return FALSE
 	var/obj/craft_contract/abroad/C = errand_offer
 	var/obj/structure/berth/quay/Q = C.loc
 	if (!istype(Q) || !hand_free())
 		SET_WEAK(errand_offer, null)
+		haul_cancel()
 		return FALSE
+	if (C.by_truck)
+		var/ready = haul_ready(C, Q)
+		if (!ready)
+			return TRUE
+		if (ready < 0)
+			SET_WEAK(errand_offer, null)
+			haul_cancel()
+			return FALSE
 	if (!at_board(Q))
 		if (errand_tries >= 3)
 			errand_tries = 0
 			note_failed(Q)
 			SET_WEAK(errand_offer, null)
+			haul_cancel()
 			return FALSE
 		walk_far(get_turf(Q), 1)
 		return TRUE
 	SET_WEAK(errand_offer, null)
+	if (!take_offer(C))
+		note_failed(Q)
+		haul_cancel()
+		return FALSE
+	H.away_errand = list("contract" = C.contract_id, "seal" = C.seal_code, "origin" = freight_abroad_here(), "dest" = C.dest_region, "turned" = 0, "since" = world.realtime)
+	if (C.by_truck)
+		haul_begin()
+	errand_tries = 0
+	log_game("Away travel: [owner]'s character [H.real_name] took freight [C.contract_id] for [C.dest_region] at [Q.x],[Q.y],[Q.z].")
+	return TRUE
+
+/// Takes the bale of C at its board against the deposit. Returns TRUE when it is in hand.
+/datum/agent_character/disconnect/away/proc/take_offer(obj/craft_contract/abroad/C)
+	var/mob/living/human/H = body
 	var/asked = C.ordered_by
 	if (!count_out_deposit(C) || !C.take(H))
-		note_failed(Q)
 		return FALSE
 	for (var/obj/item/freight_bale/B in storey_contents(get_turf(H), H))
 		// It slipped to the ground: no trip without the bale, so it goes back on offer.
 		if (C.bring_back(H, B))
 			C.ordered_by = asked
-			note_failed(Q)
 			return FALSE
-	H.away_errand = list("contract" = C.contract_id, "seal" = C.seal_code, "origin" = freight_abroad_here(), "dest" = C.dest_region, "turned" = 0, "since" = world.realtime)
-	errand_tries = 0
-	log_game("Away travel: [owner]'s character [H.real_name] took freight [C.contract_id] for [C.dest_region] at [Q.x],[Q.y],[Q.z].")
 	return TRUE
 
 /// Takes the deposit of C in the active hand and leaves the other hand, or this one afterwards, free for the bale.
@@ -221,13 +249,14 @@
 	if (!H.away_errand)
 		return null
 	// Their player was here since and holds neither bale nor receipt: they ended the trip themselves.
-	if (H.last_played_realtime > H.away_errand["since"] && !H.away_errand_goods())
+	var/obj/structure/vehicleparts/axis/truck = H.away_errand_truck()
+	if (H.last_played_realtime > H.away_errand["since"] && !H.away_errand_goods() && !length(H.away_errand_aboard(truck)))
 		H.away_errand = null
 		return null
 	// Someone in the lobby takes their own arrival (region_travel_offer()).
 	var/pending = H.region_arrival_pending
 	H.region_arrival_pending = FALSE
-	if (!away_body_free(H, owner) || !away_on_ground(H) || H.inducedSSD && (!away_work_hours() || !H.release_protected_sleep_buckle() || !H.finish_wake_up()))
+	if (!away_body_free(H, owner) || !(away_on_ground(H) || H.away_errand_riding(truck)) || H.inducedSSD && (!away_work_hours() || !H.release_protected_sleep_buckle() || !H.finish_wake_up()))
 		H.region_arrival_pending = pending
 		return null
 	var/datum/agent_character/disconnect/away/W = new
@@ -239,6 +268,7 @@
 	W.controller.name = "away work"
 	W.controller.scripted = TRUE
 	H.away_worker = W
+	W.errand_truck()
 	W.old_intent = H.m_intent
 	H.m_intent = "walk"
 	H.sleeping = 0
@@ -254,11 +284,25 @@
 /// The whole bale of the trip H is on, or else its signed receipt, if they still have it.
 /mob/living/human/proc/away_errand_goods()
 	for (var/obj/item/freight_bale/B in contents)
-		if (!B.delivered && B.contract_id == away_errand["contract"] && B.seal_code == away_errand["seal"])
+		if (away_errand_due(B))
 			return B
 	for (var/obj/item/weapon/paper/freight_receipt/R in GetAllContents())
-		if (R.contract_id == away_errand["contract"] && R.seal_code == away_errand["seal"])
+		if (away_errand_due(R))
 			return R
+
+/// TRUE when I is a whole bale of this trip, or a signed receipt for one.
+/mob/living/human/proc/away_errand_due(obj/item/I)
+	var/obj/item/freight_bale/B = I
+	var/obj/item/weapon/paper/freight_receipt/R = I
+	if (istype(B))
+		return !B.delivered && away_errand_seal(B.contract_id) == B.seal_code
+	return istype(R) && away_errand_seal(R.contract_id) == R.seal_code
+
+/// The seal of a contract carried on this trip, or null.
+/mob/living/human/proc/away_errand_seal(contract)
+	if (contract == away_errand["contract"])
+		return away_errand["seal"]
+	return length(away_errand["more"]) ? away_errand["more"][contract] : null
 
 /// Hook (decide()): one step of the trip. Returns FALSE when they are on none.
 /datum/agent_character/disconnect/away/proc/travel_errand()
@@ -274,6 +318,10 @@
 		if (!away_travel_allowed(H))
 			E["turned"] = 1
 	var/here = freight_abroad_here()
+	var/obj/structure/vehicleparts/axis/truck = errand_truck()
+	if (truck && (here in list(E["origin"], E["dest"])))
+		haul_errand(truck, here)
+		return TRUE
 	var/obj/item/due = H.away_errand_goods()
 	var/obj/item/freight_bale/B = istype(due, /obj/item/freight_bale) ? due : null
 	if (B && errand_tries >= AWAY_TRIP_TRIES && !E["turned"])
@@ -291,21 +339,24 @@
 	if (B && !E["turned"])
 		go_over(E["dest"])
 		return TRUE
-	var/obj/structure/berth/quay/Q = due && errand_tries < AWAY_TRIP_TRIES ? errand_board() : null
+	var/obj/structure/berth/quay/Q = due && errand_tries < AWAY_TRIP_TRIES ? errand_board(due) : null
 	if (Q)
 		visit_board(Q, due)
 	else
 		go_home()
 	return TRUE
 
-/// The board of this land that holds the contract of the trip, or null.
-/datum/agent_character/disconnect/away/proc/errand_board()
+/// The board of this land that holds the contract of due, a bale or receipt, or null.
+/datum/agent_character/disconnect/away/proc/errand_board(obj/item/due)
+	var/obj/item/freight_bale/B = due
+	var/obj/item/weapon/paper/freight_receipt/R = due
+	var/contract = istype(B) ? B.contract_id : R.contract_id
 	var/mob/living/human/H = body
 	for (var/obj/structure/berth/quay/Q in sea_harbours)
 		if (Q.z != H.z || storey_of(Q))
 			continue
 		for (var/obj/craft_contract/abroad/C in Q.abroad_contracts(CONTRACT_TAKEN))
-			if (C.contract_id == H.away_errand["contract"])
+			if (C.contract_id == contract)
 				return Q
 
 /// The nearest board that can be walked to, or null.
@@ -347,15 +398,27 @@
 	pocket_earnings()
 	// Pay that did not fit in their hands lies at their feet.
 	for (var/obj/item/P in earned)
-		if (P.loc == get_turf(H) && H.put_in_hands(P))
+		if (P.loc == get_turf(H) && !join_coins(P) && H.put_in_hands(P))
 			pocket_earnings()
+
+/// Adds the coins S to a stack of the same kind in hand or pocket. Returns TRUE when all of them went.
+/datum/agent_character/disconnect/away/proc/join_coins(obj/item/stack/money/S)
+	var/mob/living/human/H = body
+	if (!istype(S))
+		return FALSE
+	for (var/obj/item/stack/money/own in list(H.l_store, H.r_store, H.get_active_hand(), H.get_inactive_hand()))
+		if (own != S && own.type == S.type)
+			S.transfer_to(own)
+			if (QDELETED(S) || !S.amount)
+				return TRUE
+	return FALSE
 
 /// Puts the coins and the receipt in hand away, so the hands are free and nothing is left lying about.
 /datum/agent_character/disconnect/away/proc/pocket_earnings()
 	var/mob/living/human/H = body
 	for (var/obj/item/I in list(H.get_active_hand(), H.get_inactive_hand()))
 		if (istype(I, /obj/item/stack/money) || istype(I, /obj/item/weapon/paper/freight_receipt))
-			if (!H.equip_to_slot_if_possible(I, slot_l_store, FALSE, TRUE))
+			if (!join_coins(I) && !H.equip_to_slot_if_possible(I, slot_l_store, FALSE, TRUE))
 				H.equip_to_slot_if_possible(I, slot_r_store, FALSE, TRUE)
 
 /// Notes that this step did not work and waits a while.
@@ -422,14 +485,18 @@
 		errand_border = null
 		errand_failed()
 
+/// Notes the bed they go home to, when it stands in this land.
+/datum/agent_character/disconnect/away/proc/find_own_bed()
+	if (bed)
+		return
+	var/obj/structure/bed/B = persistence_assigned_return_bed(owner)
+	if (B && B.z == body.z && !storey_of(B))
+		SET_WEAK(bed, B)
+
 /// Walks to their bed, where the trip ends and the ordinary worker takes over.
 /datum/agent_character/disconnect/away/proc/go_home()
-	var/mob/living/human/H = body
-	if (!bed)
-		var/obj/structure/bed/B = persistence_assigned_return_bed(owner)
-		if (B && B.z == H.z && !storey_of(B))
-			SET_WEAK(bed, B)
-	if (!bed || errand_tries >= AWAY_TRIP_TRIES * 2 || get_turf(H) == get_turf(bed))
+	find_own_bed()
+	if (!bed || errand_tries >= AWAY_TRIP_TRIES * 2 || get_turf(body) == get_turf(bed))
 		end_errand()
 		return
 	walk_far(get_turf(bed), 0)
@@ -448,6 +515,9 @@
 	var/list/E = H.away_errand
 	if (!length(E))
 		return ""
+	var/hauling = haul_text()
+	if (hauling)
+		return hauling
 	var/obj/item/due = H.away_errand_goods()
 	var/obj/item/freight_bale/B = istype(due, /obj/item/freight_bale) ? due : null
 	var/what = B ? "You are carrying a bale for [B.address], [B.dest_name]." : (due ? "You are bringing a signed receipt back to [safehouse_forward_land_name(E["origin"])]." : "You were on your way home from a trip with a bale.")
@@ -529,7 +599,7 @@
 // --- The board's order -------------------------------------------------------------------------
 
 /// Asks the members of H's faction who may travel to carry C, or calls that off. Returns TRUE on success.
-/obj/structure/berth/quay/proc/order_abroad(mob/living/human/H, obj/craft_contract/abroad/C)
+/obj/structure/berth/quay/proc/order_abroad(mob/living/human/H, obj/craft_contract/abroad/C, by_truck = FALSE)
 	freight_refusal = ""
 	if (!map.can_manage_stockpiles(H, H.civilization) || !istype(C) || C.loc != src)
 		freight_refusal = "only the leader or an officer with the stockpiles power can ask that"
@@ -541,7 +611,8 @@
 	if (freight_refusal)
 		return FALSE
 	C.ordered_by = H.civilization
-	log_game("[key_name(H)] asked [H.civilization]'s away members to carry freight [C.contract_id] to [C.dest_region].")
+	C.by_truck = by_truck
+	log_game("[key_name(H)] asked [H.civilization]'s away members to carry freight [C.contract_id] to [C.dest_region][by_truck ? " by truck" : ""].")
 	return TRUE
 
 #undef AWAY_TRIP_LEG

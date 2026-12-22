@@ -77,6 +77,8 @@
 	client.apply_action_keybindings()
 	// The camera that follows the vessel underfoot, where the map turns it on (naval/sea_view.dm).
 	client.camera_align_login()
+	// The side view of the land and buildings, for players who have it on (1713/side_view.dm).
+	client.side_view_login()
 	// Joined or arrived while this level is being saved, or while the world moves (restart_transaction.dm).
 	if(persistence_frozen_levels.len || persistence_handover_arrivals) persistence_freeze_notice(client)
 

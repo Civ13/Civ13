@@ -104,6 +104,87 @@ var/global/datum/liminal_round_probe/liminal_round_probe = new
 		if (open_floor(T) && T.Adjacent(O))
 			. += T
 
+/// Returns TRUE when a scattered round has all the creatures it should.
+/datum/liminal_round_probe/proc/threats_out()
+	var/obj/map_metadata/liminal_facility/M = map
+	return M.liminal.threats >= M.liminal.threats_wanted(M.survey()[1])
+
+/// The vote offers both round types, and Scattered only with enough people.
+/datum/liminal_round_probe/proc/check_vote()
+	require(vote.initiate_vote("gamemode", "probe", TRUE, list(processes.gamemode, "swap")), "no vote on the round type")
+	require(vote.choices.len == 2 && vote.choices[1] == "Team Escape" && vote.choices[2] == "Scattered", "choices: [jointext(vote.choices, ", ")]")
+	require(vote.disabled["Scattered"] && !vote.disabled["Team Escape"] && vote.default == "Team Escape", "with nobody here the default is [vote.default]")
+	for (var/i = 1 to 2)
+		require(vote.choice_desc(i) || processes.gamemode.gamemode_desc[vote.choices[i]], "no description of [vote.choices[i]]")
+	vote.reset()
+	require(map.default_round_type(12) == "Team Escape" && map.default_round_type(13) == "Scattered", "wrong default for a crowd")
+	processes.gamemode.swap("Scattered")
+	require(map.gamemode == "Scattered", "the vote left the round at [map.gamemode]")
+
+/// Eight people wake up apart; one dies, more creatures come, and the others get out one by one.
+/datum/liminal_round_probe/proc/drive_scattered(obj/map_metadata/liminal_facility/M)
+	var/datum/liminal_round/R = M.liminal
+	require(R.scattered, "the round is not scattered")
+	phase = "join"
+	var/list/people = list()
+	var/apart = 1000
+	for (var/i = 1 to 8)
+		var/mob/living/human/H = surveyor(locate(1, 1, M.z), "probe[i]")
+		job_master.relocate(H)
+		H.status_flags |= GODMODE
+		require(open_floor(get_turf(H)) && !istype(get_area(H), /area/caribbean/liminal/extraction), "someone started at [H.x],[H.y]")
+		for (var/mob/living/human/O in people)
+			apart = min(apart, get_dist(H, O))
+		people += H
+	require(R.joined == 8 && apart >= 4, "[R.joined] joined, the closest two [apart] tiles apart")
+	pass("apart", apart)
+
+	phase = "creatures"
+	var/mob/living/human/victim = people[8]
+	victim.status_flags &= ~GODMODE
+	victim.death()
+	require(R.threats_wanted(M.survey()[1]) == 3, "[R.threats_wanted(M.survey()[1])] creatures wanted for eight people and one death")
+	wait_for("threats_out", 1800, "[R.threats] creatures came")
+	var/count = 0
+	for (var/mob/living/simple_animal/L in mob_list)
+		if (istype(L, M.threat_type) && L.stat != DEAD)
+			count++
+			require(!istype(get_area(L), /area/caribbean/liminal/extraction), "a creature behind the sealed door")
+			L.death()
+	require(count == 3, "[count] creatures")
+	pass("creatures", count)
+
+	phase = "leave"
+	var/obj/structure/liminal_marker/marker
+	var/obj/structure/liminal_marker/service/panel
+	for (var/obj/structure/liminal_marker/O in world)
+		if (istype(O, /obj/structure/liminal_marker/service))
+			panel = O
+		else
+			marker = O
+	var/list/exits = list()
+	for (var/turf/T in block(locate(1, 1, M.z), locate(world.maxx, world.maxy, M.z)))
+		if (istype(T.loc, /area/caribbean/liminal/extraction) && open_floor(T))
+			exits += T
+	var/mob/living/human/first = people[1]
+	for (var/i = 2 to 7)
+		require(route(get_turf(people[i]), beside(marker)), "person [i] is cut off")
+	walk_way(first, beside(marker), "the marker")
+	marker.attack_hand(first)
+	walk_way(first, beside(panel), "the panel")
+	panel.attack_hand(first)
+	require(R.state == "TASKS_DONE", "state [R.state]")
+	walk_way(first, exits, "the exit")
+	sleep(20)
+	require(R.left.len == 1 && QDELETED(first) && !ticker.finished, "[R.left.len] got out, finished [ticker.finished]")
+	pass("one_out")
+	for (var/i = 2 to 7)
+		var/mob/living/human/H = people[i]
+		H.forceMove(pick(exits))
+	wait_for("round_over", 600, "the round did not end ([R.state])")
+	require(R.state == "ESCAPED" && R.left.len == 7, "ended [R.state] with [R.left.len] out")
+	pass("all_out", R.left.len)
+
 /datum/liminal_round_probe/proc/surveyor(turf/T, key)
 	var/mob/living/human/liminal_round_actor/H = new(T)
 	H.mind = new /datum/mind(key)
@@ -264,6 +345,11 @@ var/global/datum/liminal_round_probe/liminal_round_probe = new
 		wait_for("scheduler_ready", 9000, "scheduler never became ready")
 		var/obj/map_metadata/liminal_facility/M = map
 		require(istype(M), "map is [map ? map.type : "null"]")
+		var/scattered = world.params["round"] == "scattered"
+		if (scattered)
+			phase = "vote"
+			check_vote()
+			pass("vote")
 		ticker.admin_started = TRUE
 		if (ticker.pregame_timeleft > 1)
 			ticker.pregame_timeleft = 1
@@ -275,6 +361,9 @@ var/global/datum/liminal_round_probe/liminal_round_probe = new
 		require(job_master.GetJob("Facility Surveyor"), "no surveyor job on this map")
 		wait_for("night", 300, "daylight in the facility: [time_of_day]")
 		pass("ready", M.title)
+		if (scattered)
+			drive_scattered(M)
+			throw EXCEPTION("done")
 
 		phase = "join"
 		var/list/spawns = latejoin_turfs["JoinLateLiminal"]
@@ -283,6 +372,9 @@ var/global/datum/liminal_round_probe/liminal_round_probe = new
 		var/mob/living/human/second = surveyor(spawns[spawns.len], "probesecond")
 		require(R.participants.len == 2 && R.state == "EXPLORING", "[R.participants.len] joined, [R.state]")
 		require(first.w_uniform && first.shoes && first.belt, "kit not issued")
+		job_master.relocate(first)
+		job_master.relocate(second)
+		require(get_turf(first) != get_turf(second) && get_dist(first, second) <= 3, "two teammates start [get_dist(first, second)] tiles apart")
 		pass("joined")
 
 		phase = "sealed"
@@ -356,7 +448,8 @@ var/global/datum/liminal_round_probe/liminal_round_probe = new
 		require(R.state == "ESCAPED", "ended [R.state] [R.end_reason]")
 		pass("escaped", (world.time - R.started_at) / 10)
 	catch (var/exception/e)
-		failure = "[phase]: [e.name] ([e.file]:[e.line])"
+		if (e.name != "done")
+			failure = "[phase]: [e.name] ([e.file]:[e.line])"
 	text2file(json_encode(list("passed" = isnull(failure), "failure" = failure, "checks" = checks)), "result.json")
 	world.log << (failure ? "FAIL: [failure]" : "PASS")
 	sleep(5)

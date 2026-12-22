@@ -45,14 +45,17 @@ const CIV13 = {
     stool: { icon: 'icons/obj/bed_chair.dmi', state: 'stool_wood', role: 'seat', blocks: false },
     bed: { icon: 'icons/obj/bed_chair.dmi', state: 'bed', role: 'bed', blocks: false },
     dresser: { icon: 'icons/obj/closet.dmi', state: 'dresser', role: 'storage', blocks: true },
+    chest: { icon: 'icons/obj/storage.dmi', state: 'wood_chest', role: 'storage', blocks: true },
     shelf: { icon: 'icons/obj/structures.dmi', state: 'shelfwood', role: 'storage', blocks: true },
     rack: { icon: 'icons/obj/structures.dmi', state: 'storeshelf', role: 'storage', blocks: true },
     crate: { icon: 'icons/obj/storage.dmi', state: 'crate', role: 'storage', blocks: true },
     barrel: { icon: 'icons/obj/barrel.dmi', state: 'barrel_wood', role: 'storage', blocks: true },
     keg: { icon: 'icons/obj/barrel.dmi', state: 'barrel_wood_drinks1', role: 'storage', blocks: true },
     workbench: { icon: 'icons/obj/structures.dmi', state: 'workbench', role: 'work', blocks: true },
+    anvil: { icon: 'icons/obj/metallurgy.dmi', state: 'iron_anvil', role: 'work', blocks: true },
     loom: { icon: 'icons/obj/structures.dmi', state: 'new_loom', role: 'work', blocks: true },
     stove: { icon: 'icons/obj/kitchen.dmi', state: 'potbelly_stove', role: 'hearth', blocks: true },
+    forge: { icon: 'icons/obj/metallurgy.dmi', state: 'bloomery', role: 'hearth', blocks: true },
     oven: { icon: 'icons/obj/kitchen.dmi', state: 'oven', role: 'hearth', blocks: true },
     pot: { icon: 'icons/obj/kitchen.dmi', state: 'stew_pot', role: 'cooking', blocks: true },
     lamp: { icon: 'icons/obj/lighting.dmi', state: 'lampdesk_on', role: 'light', blocks: false },
@@ -80,17 +83,17 @@ const CIV13 = {
   },
   // style: purposes it fits (null = any) and whether it may only be a street entrance
   doors: { plain: { fits: null, streetOnly: false }, glazed: { fits: ['kitchen', 'living', 'inn'], streetOnly: true },
-    shop: { fits: ['store'], streetOnly: true }, gate: { fits: ['workshop', 'store'], streetOnly: true } },
+    shop: { fits: ['store'], streetOnly: true }, gate: { fits: ['workshop', 'smithy', 'store'], streetOnly: true } },
   purposes: { bedroom: ['bed', 'storage'], kitchen: ['hearth', 'table', 'seat', 'storage'], living: ['table', 'seat', 'storage'],
     washroom: ['plumbing', 'storage'], hall: ['table', 'seat', 'storage'], ward: ['bed', 'storage'],
-    workshop: ['work', 'storage'], store: ['storage', 'table'], inn: ['hearth', 'table', 'seat', 'storage'] },
+    workshop: ['work', 'storage'], smithy: ['hearth', 'work', 'storage'], store: ['storage', 'table'], inn: ['hearth', 'table', 'seat', 'storage'] },
   used: ['bed', 'table', 'work', 'hearth', 'storage'],          // roles a person must be able to stand beside (R4)
   soft: ['living', 'bedroom', 'inn'],                            // rooms that take carpet and paintings (U5, U6)
-  doubleDoors: ['workshop', 'store', 'inn'],                     // U2
-  windowRows: ['living', 'workshop', 'store', 'inn'],            // U3
+  doubleDoors: ['workshop', 'smithy', 'store', 'inn'],           // U2
+  windowRows: ['living', 'workshop', 'smithy', 'store', 'inn'],  // U3
   sinkRooms: ['kitchen', 'inn'],                                 // P3: ground rooms that need a sink
-  underCarpet: ['stove', 'oven', 'pot', 'workbench', 'barrel', 'keg', 'crate', 'rack', 'engine', 'chimney', 'fridge'],   // U5
-  tall: ['shelf', 'rack', 'dresser', 'fridge', 'chimney', 'stove'],                     // U6: hides a painting behind it
+  underCarpet: ['stove', 'oven', 'forge', 'pot', 'workbench', 'anvil', 'barrel', 'keg', 'crate', 'rack', 'engine', 'chimney', 'fridge'],   // U5
+  tall: ['shelf', 'rack', 'dresser', 'fridge', 'chimney', 'stove', 'forge'],            // U6: hides a painting behind it
   electric: ['lamp', 'fridge', 'cooler', 'tv', 'ventilator', 'monitor', 'switchboard', 'pendant', 'chandelier'],   // E1
   ceiling: { pendant: 8, chandelier: 10 },                       // ceiling lights and the tiles each serves each way (L1)
   chandelierRooms: ['living', 'inn'],                            // L3: chandeliers here, pendants elsewhere

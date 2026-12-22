@@ -4,7 +4,7 @@
 	icon_state = ""
 	layer = MOB_LAYER + 1.0
 	anchored = TRUE
-	var/mob/living/human/hanging = null
+	LAZY_VAR(/mob/living/human, hanging)
 	flammable = TRUE
 	not_movable = TRUE
 	not_disassemblable = TRUE
@@ -94,7 +94,7 @@
 		if (!QDELETED(src) && !hanging)
 			if (!target.persistence_set_loc(get_turf(src))) return FALSE
 			visible_message("<span class = 'danger'>[hangman] hangs [target == hangman ? "themselves" : target]!</span>")
-			hanging = target
+			SET_LAZY(hanging, target)
 			punishment_wake()
 			target.dir = SOUTH
 			fire()
@@ -119,7 +119,7 @@
 			hanging.pixel_x = 0
 			hanging.pixel_y = 0
 			hanging.anchored = FALSE
-			hanging = null
+			SET_LAZY(hanging, null)
 			density = FALSE
 			icon_state = ""
 
@@ -129,7 +129,7 @@
 	icon_state = "gallows0"
 	layer = MOB_LAYER + 1.0
 	anchored = TRUE
-	var/mob/living/human/hanging = null
+	LAZY_VAR(/mob/living/human, hanging)
 	var/roped = FALSE
 	not_movable = FALSE
 	not_disassemblable = FALSE
@@ -230,7 +230,7 @@
 			if (!QDELETED(src) && !hanging)
 				if (!target.persistence_set_loc(get_turf(src))) return FALSE
 				visible_message("<span class = 'danger'>[hangman] hangs [target == hangman ? "themselves" : target]!</span>")
-				hanging = target
+				SET_LAZY(hanging, target)
 				punishment_wake()
 				target.dir = SOUTH
 				fire()
@@ -264,7 +264,7 @@
 				hanging.pixel_x = 0
 				hanging.pixel_y = 0
 				hanging.anchored = 0
-				hanging = null
+				SET_LAZY(hanging, null)
 				density = FALSE
 				icon_state = "gallows1"
 
@@ -278,7 +278,7 @@
 					hanging.pixel_x = 0
 					hanging.pixel_y = 0
 					hanging.anchored = 0
-					hanging = null
+					SET_LAZY(hanging, null)
 					density = FALSE
 					icon_state = "gallows0"
 					roped = FALSE
@@ -311,7 +311,7 @@
 	var/base_icon = "greekcross"
 	layer = MOB_LAYER - 0.1
 	anchored = TRUE
-	var/mob/living/human/hanging = null
+	LAZY_VAR(/mob/living/human, hanging)
 	var/image/crossoverlay
 	not_movable = FALSE
 	not_disassemblable = FALSE
@@ -384,7 +384,7 @@
 		if (!QDELETED(src) && !hanging)
 			if (!target.persistence_set_loc(get_turf(src))) return FALSE
 			visible_message("<span class = 'danger'>[hangman] nails [target == hangman ? "themselves" : target] to the cross!</span>")
-			hanging = target
+			SET_LAZY(hanging, target)
 			punishment_wake()
 			target.dir = SOUTH
 			var/dam_zone = list("l_foot", "r_foot", "l_hand", "r_hand")
@@ -414,7 +414,7 @@
 			hanging.pixel_x = 0
 			hanging.pixel_y = 0
 			hanging.anchored = 0
-			hanging = null
+			SET_LAZY(hanging, null)
 			density = FALSE
 			overlays.Cut()
 
@@ -427,7 +427,7 @@
 	icon_state = "pillory"
 	layer = MOB_LAYER - 0.1
 	anchored = TRUE
-	var/mob/living/human/hanging = null
+	LAZY_VAR(/mob/living/human, hanging)
 	var/image/poverlay
 	var/icon/hoverlay
 	not_movable = FALSE
@@ -495,7 +495,7 @@
 		if (!QDELETED(src) && !hanging)
 			if (!target.persistence_set_loc(get_turf(src))) return FALSE
 			visible_message("<span class = 'danger'>[hangman] places [target == hangman ? "themselves" : target] in the pollory!</span>")
-			hanging = target
+			SET_LAZY(hanging, target)
 			punishment_wake()
 			target.dir = SOUTH
 			spawn(10)
@@ -526,7 +526,7 @@
 			hanging.pixel_x = 0
 			hanging.pixel_y = 0
 			hanging.anchored = 0
-			hanging = null
+			SET_LAZY(hanging, null)
 			overlays.Cut()
 			desc = "A wood stock with three holes, for both hands and the head. Used to display criminals to the public."
 
@@ -557,7 +557,7 @@
 	icon_state = "post_execution"
 	layer = MOB_LAYER - 0.11
 	anchored = TRUE
-	var/mob/living/human/hanging = null
+	LAZY_VAR(/mob/living/human, hanging)
 	var/image/poverlay
 	var/icon/hoverlay
 	not_movable = FALSE
@@ -625,7 +625,7 @@
 		if (!QDELETED(src) && !hanging)
 			if (!target.persistence_set_loc(get_turf(src))) return FALSE
 			visible_message("<span class = 'danger'>[hangman] ties [target == hangman ? "themselves" : target] to the post!</span>")
-			hanging = target
+			SET_LAZY(hanging, target)
 			punishment_wake()
 			target.dir = NORTH
 			spawn(10)
@@ -656,5 +656,5 @@
 			hanging.pixel_x = 0
 			hanging.pixel_y = 0
 			hanging.anchored = 0
-			hanging = null
+			SET_LAZY(hanging, null)
 			overlays.Cut()

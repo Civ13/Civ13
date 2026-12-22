@@ -435,7 +435,9 @@
 		"Kills"                          = "A direct confrontation where teams compete for the most eliminations.",
 		"After the Fall"                 = "Survival in a desolate, post-apocalyptic world.",
 		"Nuclear"                        = "Survival mode where a nuclear strike is imminent.",
-		"Zombie Apocalypse"              = "Survive against the undead horde in a fallen society."
+		"Zombie Apocalypse"              = "Survive against the undead horde in a fallen society.",
+		"Team Escape"                    = "Up to 12 players start together and hold the exit together.",
+		"Scattered"                      = "Up to 24 players start apart and get out one by one. Every death brings another creature."
 	)
 
 /process/gamemode/setup()

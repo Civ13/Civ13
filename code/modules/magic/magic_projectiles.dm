@@ -653,7 +653,7 @@
 				clean_target = P
 		if (clean_target)
 			for (var/mob/living/simple_animal/wizard/goblin_cleaner/GC in view(10, T))
-				GC.clean_target = clean_target
+				SET_WEAK_ON(GC, clean_target, clean_target)
 				if (GC.loc && clean_target.loc)
 					walk_towards(GC, clean_target, 6)
 
@@ -664,7 +664,7 @@
 		var/atom/clean_target = storey_locate(/obj/effect/decal/cleanable, T, A)
 		if (clean_target)
 			for (var/mob/living/simple_animal/wizard/goblin_cleaner/GC in view(10, T))
-				GC.clean_target = clean_target
+				SET_WEAK_ON(GC, clean_target, clean_target)
 				if (GC.loc && clean_target.loc)
 					walk_towards(GC, clean_target, 6)
 	return ..(A)

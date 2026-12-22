@@ -23,8 +23,9 @@ their own) and `code/modules/accounts/discord_accounts.dm` provide:
 | `account_discord_id(client)` | The client's Discord ID: from its redeemed join ticket, else from the verified list for a real BYOND key, else null |
 | `account_key(client)` | `d:<id>` when a Discord ID is known, the ckey for an unlinked BYOND key, null for a guest who has not signed in |
 
-Durable stores (home ledger, save owner, preferences, reputation) still use
-ckeys. Moving them to `account_key()` is the next phase.
+A character made in Discord by someone without a BYOND key is saved under this key
+([discord-play.md](discord-play.md)). Its save owner and home ledger entry use that key too. For BYOND characters every other durable
+store (home ledger, save owner, preferences, reputation) still uses ckeys. Moving them to `account_key()` is the next phase.
 
 ## Where a Discord ID comes from
 

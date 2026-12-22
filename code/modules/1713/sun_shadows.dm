@@ -4,20 +4,22 @@
 // season: it rises in the east, stands highest at Midday (south of overhead in
 // the northern hemisphere, north of it in the southern) and sets in the west.
 // Summer suns climb higher and stay up longer; near the poles a winter sun may
-// not rise at all. Night has no sun.
+// not rise at all, and a summer one may stay up through the night.
 //
 // The sun colours daylight and gives trees, bushes and rocks a ground shadow
 // pointing away from it, long when it is low and short when it is high. Maps opt in with
 // sun_latitude (the continent maps set it; see map_metadata).
 
 // Daylight phase -> share of the day from sunrise (0) to sunset (1) at which
-// that phase's sun is drawn. Phases not listed are sunless.
+// that phase's sun is drawn. Night stands at the end of the day, so its sun is
+// on the horizon or below unless it never sets. Phases not listed are sunless.
 var/global/list/sun_phase_day_share = list(
 	"Early Morning" = 0.1,
 	"Morning" = 0.3,
 	"Midday" = 0.5,
 	"Afternoon" = 0.7,
-	"Evening" = 0.9)
+	"Evening" = 0.9,
+	"Night" = 0)
 
 // Tilt of the earth's axis: the sun's declination at midsummer.
 #define SUN_AXIAL_TILT 23.44
@@ -89,13 +91,96 @@ var/global/list/sun_angles_cache = list()
 	sun_angles_cache[key] = angles
 	return angles
 
+// ---- Daylight strength ----
+// The phase table (time_of_day2luminosity) is the light of a spring day at 45
+// degrees. On a map with a sun, a lower sun than that dims its phase a little,
+// a phase whose sun is below the horizon gets only twilight, and a sun that
+// never sets lights the night.
+// The least share of its table light a phase keeps while the sun is up.
+#define SUN_LIGHT_FLOOR 0.7
+// Light with the sun on the horizon, fading to the night's by SUN_TWILIGHT_DEPTH degrees below it.
+#define SUN_TWILIGHT_LIGHT 0.25
+#define SUN_TWILIGHT_DEPTH 12
+// Light of a phase whose sun should have set but has not.
+#define SUN_MIDNIGHT_LIGHT 0.5
+
+// Phase -> sine of the sun's height at 45 degrees on a spring day.
+var/global/list/sun_phase_usual_height = list(
+	"Early Morning" = 0.22,
+	"Morning" = 0.57,
+	"Midday" = 0.71,
+	"Afternoon" = 0.57,
+	"Evening" = 0.22,
+	"Night" = 0.22)
+
+// Degrees above (or, negative, below) the horizon, or null for a phase with no
+// sun. Where the sun never rises or never sets the phases spread over 24 hours.
+/// Returns the sun's height in degrees for the latitude, season and time of day tod, negative below the horizon.
+/proc/sun_height_at(latitude, season_name, tod)
+	var/share = sun_phase_day_share[tod]
+	if (isnull(share))
+		return null
+	var/declination = sun_declination(latitude, season_name)
+	var/hour = 180
+	if (tod != "Night")
+		var/rise = -tan(latitude) * tan(declination)
+		var/half_day = abs(rise) >= 1 ? 180 : arccos(rise)
+		hour = -half_day + 2 * half_day * share
+	return arcsin(clamp(sin(latitude) * sin(declination) + cos(latitude) * cos(declination) * cos(hour), -1, 1))
+
+/// Returns the share (0 to 1) of its usual strength the sun has at tod, 0 when it is below the horizon.
+/proc/sun_strength_at(latitude, season_name, tod)
+	var/height = sun_height_at(latitude, season_name, tod)
+	if (isnull(height) || height <= 0)
+		return 0
+	return min(1, sin(height) / sun_phase_usual_height[tod])
+
+/// Returns the daylight (0 to 1) for the latitude, season and time of day tod.
+/proc/sun_light_at(latitude, season_name, tod)
+	var/usual = time_of_day2luminosity[tod]
+	var/height = sun_height_at(latitude, season_name, tod)
+	if (isnull(height))
+		return usual
+	if (height <= 0)
+		var/night = time_of_day2luminosity["Night"]
+		return round(night + (SUN_TWILIGHT_LIGHT - night) * max(0, 1 + height / SUN_TWILIGHT_DEPTH), 0.01)
+	if (tod == "Night")
+		usual = SUN_MIDNIGHT_LIGHT
+	return round(usual * (SUN_LIGHT_FLOOR + (1 - SUN_LIGHT_FLOOR) * sun_strength_at(latitude, season_name, tod)), 0.01)
+
+var/global/daylight_level_now = 0
+var/global/daylight_level_key = null
+
+// Every daylight reader asks here. The server's own daylight is baked into each
+// tile, so there a new season waits for the next phase, when every tile is redone.
+/// Returns the daylight (0 to 1) on open ground now.
+/proc/daylight_level()
+	if (!sun_enabled())
+		return time_of_day2luminosity[time_of_day]
+	var/key = daylight_on_client() ? "[map.sun_latitude]|[time_of_day]|[season]" : "[map.sun_latitude]|[time_of_day]"
+	if (key != daylight_level_key)
+		daylight_level_key = key
+		daylight_level_now = sun_light_at(map.sun_latitude, season, time_of_day)
+	return daylight_level_now
+
+/// Returns TRUE when no sun stands in the sky: at night, or all day in a polar winter.
+/proc/sun_is_down(tod = time_of_day)
+	if (sun_enabled() && !isnull(sun_phase_day_share[tod]))
+		return !sun_angles(tod)
+	return tod == "Night" || tod == "Dark Night"
+
+#undef SUN_LIGHT_FLOOR
+#undef SUN_TWILIGHT_LIGHT
+#undef SUN_TWILIGHT_DEPTH
+#undef SUN_MIDNIGHT_LIGHT
+
 // ---- Daylight colour ----
 // list(red, green, blue) multipliers on the daylight term, used by both
 // daylight paths (lighting_overlay.dm on the server, plane_master.dm on the
 // client). The colour follows the sun's height, not the phase's name: a high
 // sun is neutral white and the light warms as the sun sinks, so dawn and dusk
-// glow, a winter noon is a little warmer than a summer one, and a daylight
-// phase with no sun (polar night) gets no warm cast. Kept close to 1 so the
+// glow, a winter noon is a little warmer than a summer one, and a phase with
+// no sun (night, a polar winter day) is cool. Kept close to 1 so the
 // ground and the water stay readable.
 // The sun is neutral from this many degrees up.
 #define SUN_TINT_NEUTRAL_ELEVATION 40
@@ -126,10 +211,8 @@ var/global/list/sun_tint_cache = list()
 /proc/sun_daylight_tint(tod = time_of_day)
 	if (!sun_enabled())
 		return null
-	if (tod == "Night")
-		return sun_night_tint
 	var/list/angles = sun_angles(tod)
-	return angles ? sun_elevation_tint(angles[2]) : null
+	return angles ? sun_elevation_tint(angles[2]) : sun_night_tint
 
 // ---- Tree, bush and rock shadows ----
 // Bushes, ferns, bamboo, stumps and rocks cast their own outline instead (the
@@ -579,7 +662,7 @@ var/global/list/sun_shadow_turned_clients = null
 
 /// Brings this client's shadows in line with its map's turn (client.dir): call after the turn changes.
 /client/proc/sun_shadow_turn_update()
-	var/a = dir2angle(dir) || 0
+	var/a = dir2angle(camera_align_top()) || 0
 	if (a == sun_shadow_turn)
 		return
 	sun_shadow_turned_take()

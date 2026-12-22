@@ -5,7 +5,7 @@
 	icon_state = "webbing"
 	slot = "utility"
 	var/slots = 3
-	var/obj/item/weapon/storage/internal/hold
+	var/obj/item/weapon/storage/internal/hold // carried
 	w_class = ITEM_SIZE_NORMAL
 
 /obj/item/clothing/accessory/storage/New()

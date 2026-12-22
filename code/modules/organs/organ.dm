@@ -4,7 +4,7 @@
 	icon = 'icons/obj/surgery.dmi'
 	value = 0
 	var/dead_icon
-	var/mob/living/human/owner = null
+	var/mob/living/human/owner = null // holder
 	var/status = 0
 	var/vital //Lose a vital limb, die immediately.
 	var/damage = 0 // amount of damage to the organ

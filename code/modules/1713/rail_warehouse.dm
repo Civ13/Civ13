@@ -215,13 +215,13 @@
 /obj/structure/rail_warehouse/proc/store_unit(list/unit)
 	var/obj/structure/trains/leader = rail_warehouse_leader(unit)
 	if (leader)
-		leader.connected = null
+		SET_LAZY_ON(leader, connected, null)
 	var/obj/structure/trains/front = unit[1]
 	// A car is put away front first, whichever way it stood in its train.
 	for (var/i in 1 to unit.len)
 		var/obj/structure/trains/S = unit[i]
 		S.reversed = FALSE
-		S.connected = (i < unit.len) ? unit[i + 1] : null
+		SET_LAZY_ON(S, connected, (i < unit.len) ? unit[i + 1] : null)
 	var/obj/structure/rail_stored_unit/U = new(src)
 	U.unit_name = rail_warehouse_unit_name(unit)
 	U.heading = front.dir
@@ -344,7 +344,7 @@
 	var/obj/structure/trains/coupled = place[3]
 	// It couples on only where both drawbars still carry a sound coupling.
 	if (coupled && front && coupled.coupling_at(coupled.reversed) > 0 && front.coupling_at(TRUE) > 0)
-		coupled.connected = front
+		SET_LAZY_ON(coupled, connected, front)
 	for (var/obj/structure/trains/S in segments + coupled)
 		S.update_couplers()
 	qdel(U)

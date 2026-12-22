@@ -313,7 +313,7 @@ Current Defines (_defines/attachment.dm)
 	ergonomics = 1.5
 
 /obj/item/weapon/gun
-	var/obj/item/weapon/attachment/silencer/silencer = null
+	var/obj/item/weapon/attachment/silencer/silencer = null // carried
 
 
 /////////////////SILENCERS//////////////////////////////

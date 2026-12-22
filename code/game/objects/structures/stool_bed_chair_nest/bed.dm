@@ -306,7 +306,7 @@
 		if (buckled_mob.buckled == src)
 			buckled_mob.persistence_set_loc(loc)
 		else
-			buckled_mob = null
+			SET_LAZY(buckled_mob, null)
 
 	return .
 
@@ -368,7 +368,7 @@
 	icon = 'icons/obj/rollerbed.dmi'
 	icon_state = "folded"
 	slot_flags = SLOT_BACK
-	var/obj/item/roller/held
+	var/obj/item/roller/held // carried
 	flags = CONDUCT
 
 /obj/item/roller_holder/New()

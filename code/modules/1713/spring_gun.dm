@@ -20,7 +20,7 @@
 	not_disassemblable = FALSE
 	flammable = TRUE
 	layer = 3.1
-	var/obj/item/weapon/gun/projectile/held_gun = null
+	var/obj/item/weapon/gun/projectile/held_gun = null // carried
 	var/setter = null // ckey of whoever set the weapon, for the shot log
 
 /obj/structure/spring_gun/New()

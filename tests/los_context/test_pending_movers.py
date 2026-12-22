@@ -122,7 +122,7 @@ class RefreshTargets(unittest.TestCase):
         context = N(body=body, revision=3, eligible=lambda: True, policy_key=lambda: 'p',
                     begin_snapshot_pass=lambda S: None, end_snapshot_pass=lambda: None)
         context.decision_snapshot = lambda A, S, op: 0 if A in deny else 1
-        owner = N(images=Images(), los_context=context)
+        owner = N(images=Images(), los_context=context, free_view=None)
         P = N(retired=False, dirty=False, last_policy='p', owner=owner, context=context,
               images=Keyed(), owned_images=Keyed(), visible_targets=Keyed(), invalidated=0)
         owner.los_presenter = P
@@ -152,6 +152,17 @@ class RefreshTargets(unittest.TestCase):
         self.assertNotIn(mask, P.owner.images)
         self.assertNotIn(mask, P.owned_images)
         self.assertTrue(P.visible_targets[mover])
+
+    def test_revealed_mover_is_drawn_again_on_a_turned_view(self):
+        mover = Atom(opacity=0, loc=self.turf(55, 55))
+        P, S, refresh = self.model(deny={mover})
+        drawn = []
+        P.owner.free_view = N(show_thing=drawn.append)
+        self.assertTrue(refresh([mover]))
+        self.assertEqual(drawn, [])
+        P.context.decision_snapshot = lambda A, S, op: 1
+        self.assertTrue(refresh([mover]))
+        self.assertEqual(drawn, [mover])
 
     def test_mover_leaving_the_ring_or_level_is_neither_masked_nor_visible(self):
         far = Atom(opacity=0, loc=self.turf(90, 50))

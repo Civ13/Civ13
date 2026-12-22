@@ -134,6 +134,8 @@ A faction can make one notice board its **work board**. The leader or a treasure
 - **Notices** holds everything else that is pinned. Officers can mark a notice **Members only**. Outsiders see a sealed notice that they can't read or take down.
 - **Work orders** are jobs paid from the strongbox. A treasurer posts an order for logs, sawmill planks, unworked flint or a research good, with a number of units and a coin price per unit. The coins are set aside when the order goes up. Anyone at the board can read the orders, but only members can deliver: hold the goods and press **Deliver held goods** to be paid at once. Officers collect what was delivered from the board.
 
+Companies can post [jobs that anyone can do](Guide_to_Companies.md#company-jobs) on the same board. A treasurer can take one down, and the company then collects its coins from the board.
+
 Officers here are members with the treasury, land register or hall and fixtures power, and the leader. Only they can pin a notice under Start Here, seal one for members, or take down a Start Here note.
 
 Posts and orders put up since your last look are marked **New**. The board remembers each player house's visit separately.
@@ -216,9 +218,16 @@ Your character can work for your faction while you are logged off. It is off unt
 
 Your character can also carry a bale to a neighbouring land and come back, on linked servers. This has its own choice, which starts off: choose **Travel** under **While Away** on the **Faction tab**, as well as **Work**. **Stay in this land** turns it off again.
 
-The leader, or an officer with the stockpiles power, picks the bale at a freight depot or mooring post: **Freight**, **Freight for other lands**, **Ask a member to carry one**. Picking the same bale again calls it off. It must be bound for a land that can be [reached on foot](Guide_to_Travel.md).
+The leader, or an officer with the stockpiles power, picks the bale at a freight depot or mooring post: **Freight**, **Freight for other lands**, **Ask a member to carry one**, then **On foot** or **By truck**. Picking the same bale again calls it off. It must be bound for a land that can be [reached on foot](Guide_to_Travel.md).
 
 By day, one member who may travel takes the bale. They need a hand free, and the [deposit](Guide_to_Tanks.md#freight-for-other-lands) in coins in their hands or pockets. The depot must be within 28 tiles of their bed. They walk to the border and over it, hand the bale in at the nearest depot, keep the pay, bring the receipt back for the deposit, and go to bed. Work details for hauling decide who may be sent.
+
+**By truck:** they take one of the [faction's trucks](#building-vehicles-while-away) and up to four bales bound for the same land, as many as their coins cover the deposits for.
+
+- Keep the truck's key in a stockpile, with a barrel of fuel its engine burns.
+- The truck needs clear ground to the depot and to the border in both lands, and no trailer hitched.
+- They must be allowed both the vehicles and the hauling job.
+- They drive it home again and put the key back. If it gets stuck they leave it and finish on foot.
 
 - They are out in the open the whole way, day and night, and can be hurt or robbed.
 - If you come back during the trip, you play them where they are, even in the other land, and are told what they were carrying. When you leave again they carry on.

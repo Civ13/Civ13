@@ -102,7 +102,7 @@ class StoneAgeTrapsSource(unittest.TestCase):
         )
 
     def test_pit_hold_not_saved(self):
-        self.assertIn('key == "buckled_mob" || ..()', self.text)
+        self.assertIn('key == "buckled_mob_ref" || ..()', self.text)
         self.assertIn('unbuckle_mob()', proc_body(self.text, '/obj/structure/stone_age_trap/pit/after_load()'))
         self.assertIn('..()', proc_body(self.text, '/obj/structure/stone_age_trap/pit/after_load()'))
 

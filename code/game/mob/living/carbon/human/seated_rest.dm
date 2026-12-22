@@ -12,7 +12,7 @@
 #define SEAT_PADDED_STAMINA 1   // extra recovery on a padded seat (+100%)
 
 /mob/living/human
-	var/obj/structure/bed/seat_rest_noted = null // seat the player was last told they are resting in
+	var/tmp/obj/structure/bed/seat_rest_noted = null // seat the player was last told they are resting in
 
 /// Returns the seat this human is resting in, or null when they are not sitting in one.
 /mob/living/human/proc/resting_seat()
@@ -33,7 +33,7 @@
 /mob/living/human/proc/seat_recover_stamina()
 	var/obj/structure/bed/B = resting_seat()
 	if (!B)
-		seat_rest_noted = null
+		SET_WEAK(seat_rest_noted, null)
 		return
 	if (!islist(stats["stamina"]))
 		return
@@ -42,7 +42,7 @@
 	if (current >= cap || current <= 0)
 		return
 	if (seat_rest_noted != B)
-		seat_rest_noted = B
+		SET_WEAK(seat_rest_noted, B)
 		to_chat(src, SPAN_NOTICE("You rest in \the [B] and catch your breath[B.seat_rest_bonus() >= SEAT_PADDED_STAMINA ? "; the padding helps" : ""]."))
 	stats["stamina"][1] = clamp(current + stats["stamina"][2] * 0.02 * diet_recovery_factor() * B.seat_rest_bonus(), 0, cap)
 

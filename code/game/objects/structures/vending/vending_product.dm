@@ -11,6 +11,7 @@
 	var/image/product_image			//an image to be used as an overlay in the vending machine
 	var/list/product_item = list()	//the actual objects
 	var/is_stack = FALSE
+	var/stack_color = null	// dyed stacks keep their colour while they are only a count
 	var/tmp/base_vending_row_key = 0
 /datum/data/vending_product/New(var/_vending_machine, var/path, var/name = null, var/_amount = 1, var/_price = 0, var/_color = null, var/_icon = null, var/_icon_state = null, var/atom/movable/M = null)
 	..()
@@ -58,6 +59,17 @@
 	vending_machine = null
 	. = ..()
 
+/// Returns TRUE when I may join this listing: a stack only joins stacks of its own colour.
+/datum/data/vending_product/proc/takes_stack_of(obj/item/I)
+	if (!istype(I, /obj/item/stack))
+		return TRUE
+	if (!stack_color)
+		// Listed before colours were kept, or undyed: goods come out as new, so match that.
+		var/obj/item/fresh = new product_path
+		stack_color = fresh.color
+		qdel(fresh)
+	return I.color == stack_color
+
 /// Takes p_amount of this product out of the vending machine for user. Returns the item, or FALSE if unavailable.
 /datum/data/vending_product/proc/get_product(var/product_location, var/p_amount=1, var/mob/user)
 	if (istype(vending_machine, /obj/structure/vending/craftable))
@@ -81,6 +93,9 @@
 			var/obj/item/stack/product = new product_path
 			if (product)
 				product.amount = p_amount
+				if (stack_color)
+					product.color = stack_color
+				product.update_icon()
 				product.forceMove(product_location)
 				amount -= p_amount
 		else

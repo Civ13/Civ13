@@ -12,7 +12,6 @@
 	throw_speed = TRUE
 	attack_verb = list("bapped")
 	flammable = TRUE
-	var/mob/living/human/owner = null
 	var/document_name = ""
 	var/list/document_details = list()
 	var/list/guardnotes = list()
@@ -23,7 +22,6 @@
 			if (ishuman(loc))
 				var/mob/living/human/H = loc
 				document_name = H.real_name
-				owner = H
 				name = "[document_name] documents"
 				desc = "The identification papers of <b>[document_name]</b>."
 				var/crimereason = "Criminal Behaviour"

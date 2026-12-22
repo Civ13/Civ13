@@ -481,7 +481,7 @@
 									map.custom_civs[H.civilization][11][fid] = 0
 								map.custom_civs[H.civilization][11][fid] += businesstax
 							new/obj/item/stack/money/fiat(loc, paid, fid)
-							fiat_profits[fid] = 0
+							fiat_profits[fid] = price_without_tax - paid // the fraction waits for the next withdrawal
 							to_chat(H, "<span class='notice'>You withdraw [paid] [fiat.currency_list[fid][1]] in profit, paying [businesstax] [fiat.currency_list[fid][1]] in Business Tax.</span>")
 							withdrew_something = TRUE
 				if (!withdrew_something)

@@ -239,8 +239,8 @@ class Trees(unittest.TestCase):
         body = proc(FARM, '/proc/tree_planting_error(')
         lines = ['def admission(T, seedling=None):']
         for raw in body.splitlines()[1:]:
-            text = raw.strip()
-            if not text or text.startswith('//'):
+            text = re.sub(r'(?:^|\s)//.*$', '', raw).strip()
+            if not text:
                 continue
             depth = len(raw) - len(raw.lstrip('\t'))
             text = re.sub(r'^var/area/A', 'A', text)

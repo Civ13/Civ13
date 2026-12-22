@@ -232,6 +232,15 @@ var/global/datum/controller/occupations/job_master
 			birth_area.play_ambience(H)
 		return TRUE
 
+	// The map picks the spot, such as a tile of one's own (liminal_facility.dm).
+	var/turf/spot = map ? map.join_spot(H) : null
+	if (spot)
+		H.forceMove(spot)
+		var/area/spot_area = get_area(H)
+		if (spot_area)
+			spot_area.play_ambience(H)
+		return TRUE
+
 	// Broadside ships sail: a crewman joins his ship wherever she is now.
 	if (broadside_spawn_aboard(H))
 		var/area/ship_area = get_area(H)
@@ -676,10 +685,10 @@ var/global/datum/controller/occupations/job_master
 			var/obj/item/organ/external/r_foot = H.get_organ("r_foot")
 			if ((!l_foot || l_foot.status & ORGAN_DESTROYED) && (!r_foot || r_foot.status & ORGAN_DESTROYED))
 				var/obj/structure/bed/chair/wheelchair/W = new /obj/structure/bed/chair/wheelchair(H.loc)
-				H.buckled = W
+				SET_LAZY_ON(H, buckled, W)
 				H.update_canmove()
 				W.set_dir(H.dir)
-				W.buckled_mob = H
+				SET_LAZY_ON(W, buckled_mob, H)
 				W.add_fingerprint(H)
 
 		if (!istype(H, /mob/living/human/corpse))

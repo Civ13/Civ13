@@ -73,8 +73,8 @@ class IdleFixtureWake(unittest.TestCase):
                 type_path = '/obj/structure/' + frame
                 self.assertIn('punishment_wake()', body(source, type_path + '/New()'))
                 self.assertIn('punishment_wake()', body(source, type_path + '/after_load()'))
-        self.assertEqual(source.count('hanging = target\n'), len(FRAMES))
-        self.assertEqual(len(re.findall(r'hanging = target\n\t+punishment_wake\(\)', source)), len(FRAMES))
+        self.assertEqual(source.count('SET_LAZY(hanging, target)\n'), len(FRAMES))
+        self.assertEqual(len(re.findall(r'SET_LAZY\(hanging, target\)\n\t+punishment_wake\(\)', source)), len(FRAMES))
         self.assertEqual(source.count('return PROCESS_KILL'), len(FRAMES))
 
 

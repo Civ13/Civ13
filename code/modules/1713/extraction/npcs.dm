@@ -17,7 +17,7 @@
 	var/contractor = FALSE
 	// Assigned once at spawn. Neutral contacts become hostile only on attack.
 	var/pmc_contact_hostile = FALSE
-	var/tmp/obj/item/extraction_salvage/carried_salvage
+	var/tmp/obj/item/extraction_salvage/carried_salvage // carried
 	var/tmp/mob/living/aggressor
 	var/tmp/list/hostile_entities = list()
 	var/tmp/next_decision = 0
@@ -125,27 +125,34 @@
 			if (aggressor && (!aggressor.loc || aggressor.stat == DEAD)) aggressor = null
 			if (!aggressor && hostile_entities.len) aggressor = hostile_entities[1]
 			if (aggressor && aggressor.z == z && storey_connected(src, aggressor)) chosen = aggressor
-			if (!chosen && (contractor || pmc_contact_hostile))
+			if (!chosen)
 				var/best_distance = 13
 				for (var/owner in M.accounts.sessions)
 					var/datum/extraction_session/S = M.accounts.sessions[owner]
 					var/mob/living/human/H = S.body
 					if (S.profile["state"] != "raid" || !H || H.stat == DEAD || H.z != z || storey_blocks(src, H) || !extraction_mission_z(H.z)) continue
-					if (!contractor && S.profile["raid_faction"] != "PMC" && !extraction_scavs_hate(S.profile)) continue
-					if (!contractor && extraction_scavs_like(S.profile)) continue
+					// Every scavenger attacks someone Scavs hate; the ones who hunt PMCs spare those they like.
+					if (!contractor && !extraction_scavs_hate(S.profile) && (!pmc_contact_hostile || S.profile["raid_faction"] != "PMC" || extraction_scavs_like(S.profile))) continue
+					if (get_dist(src, H) > M.notice_range(H)) continue
 					var/distance = get_dist(src, H)
 					if (distance < best_distance && (H in view(12, src)))
 						chosen = H
 						best_distance = distance
 				for (var/mob/living/simple_animal/hostile/human/extraction/N in M.npcs)
+					if (!contractor && !pmc_contact_hostile) break
 					if (N == src || N.stat == DEAD || N.z != z || storey_blocks(src, N) || !extraction_mission_z(N.z) || (contractor ? N.contractor : !N.contractor)) continue
+					if (get_dist(src, N) > M.notice_range(N)) continue
 					var/distance = get_dist(src, N)
 					if (distance < best_distance && (N in view(12, src)))
 						chosen = N
 						best_distance = distance
 			if (chosen != target_mob) route = list()
 			target_mob = chosen
-			if (chosen && chosen.z == z && (chosen in view(12, src)) && get_dist(src, chosen) > 6) route = cirrAstar(get_turf(src), get_turf(chosen), 5, 64)
+			// Out of ammunition, it closes in to fight by hand instead of standing off.
+			var/keep = shots > 0 ? 5 : 1
+			if (chosen && chosen.z == z && (chosen in view(12, src)) && get_dist(src, chosen) > (shots > 0 ? 6 : 1)) route = cirrAstar(get_turf(src), get_turf(chosen), keep, 64)
+			// The route starts with the tile it stands on.
+			if (route?.len && route[1] == get_turf(src)) route.Cut(1, 2)
 		if (!target_mob)
 			if (extraction_tick(M) || !loc || extraction_retired) return
 			scavenge_tick(M)

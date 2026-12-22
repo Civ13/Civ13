@@ -172,9 +172,9 @@
 	..()
 	if (buckled_mob)
 		var/mob/living/occupant = buckled_mob
-		occupant.buckled = null
+		SET_LAZY_ON(occupant, buckled, null)
 		occupant.Move(loc)
-		occupant.buckled = src
+		SET_LAZY_ON(occupant, buckled, src)
 		if (occupant && (loc != occupant.loc))
 			if (propelled)
 				for (var/mob/O in storey_contents(loc, src))

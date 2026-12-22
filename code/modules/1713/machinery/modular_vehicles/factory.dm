@@ -145,7 +145,7 @@ var/global/datum/vehicle_factory/vehicle_factory = new()
 				
 				if (istype(O, /obj/structure/vehicleparts/frame))
 					var/obj/structure/vehicleparts/frame/F = O
-					F.axis = axis
+					SET_LAZY_ON(F, axis, axis)
 					if (!(F in axis.components))
 						axis.components += F
 					F.anchored = TRUE
@@ -155,14 +155,14 @@ var/global/datum/vehicle_factory/vehicle_factory = new()
 					spawned_movement += O
 
 				else if (istype(O, /obj/structure/engine/internal))
-					axis.engine = O
+					SET_LAZY_ON(axis, engine, O)
 					O.anchored = TRUE
 
 				else if (istype(O, /obj/structure/bed/chair/drivers))
 					var/obj/structure/bed/chair/drivers/D = O
-					axis.wheel = D.wheel
+					SET_LAZY_ON(axis, wheel, D.wheel)
 					if (axis.wheel)
-						axis.wheel.control = O // or frame? usually it's the seat or frame
+						SET_LAZY_ON(axis.wheel, control, O)
 					O.anchored = TRUE
 
 		// Initialise axis geometry first; MouseDrop() depends on corners

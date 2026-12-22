@@ -273,9 +273,47 @@ var/list/asay_lines = list()
 	write_json("../shared-records/index.json", list("version" = 1, "pulled" = list("gaia" = "1900000000"), "players" = list()))
 	refresh_now(S)
 	check("refused never dropped", length(S.journal) == 1)
+	check_adoption(S)
 	fdel("../shared-records/")
 	if (async_files_ready())
 		check_slow_disk(S)
+
+// A character made in Discord keeps its owner key when it becomes a ckey's (discord_adoption.dm).
+/proc/check_adoption(datum/shared_records/S)
+	var/ada = "d:123456789012345678"
+	var/tom = "d:223456789012345678"
+	check("an unlinked Discord character stands alone", owner_key_account(ada) == ada && owner_key_slot(ada) == 1 && owner_key_for(ada) == ada)
+	var/list/adopted = S.add("amy", "character_adopted", list("slot" = 2, "owner" = ada), "", "")
+	check("adopted: it is the ckey's slot", owner_key_for("amy", 2) == ada && owner_key_account(ada) == "amy" && owner_key_slot(ada) == 2 && isnull(owner_key_for(ada)))
+	check("adopted: the other slots stay", owner_key_for("amy", 1) == "amy" && owner_key_for("amy", 3) == "@3amy" && owner_key_account("@3amy") == "amy")
+	S.add("amy", "character_retired", list("owner" = ada), "", "")
+	S.add("amy", "character_adopted", list("slot" = 2, "owner" = tom), "", "")
+	check("replaced: the later one has the slot", owner_key_for("amy", 2) == tom && owner_keys_retired[ada] && owner_key_account(ada) == "amy")
+	S.revoke(adopted)
+	S.add("amy", "character_retired", list("owner" = tom), "", "")
+	check("given up: the key names nobody", isnull(owner_key_for(tom)) && owner_key_for("amy", 2) == "@2amy")
+	write_json("../shared-records/index.json", list("version" = 1, "players" = list(), "adopted" = list("d:323456789012345678" = list("zed", 1)), "retired" = list("zed")))
+	refresh_now(S)
+	check("known from another land's records", owner_key_for("zed") == "d:323456789012345678" && owner_keys_retired["zed"])
+	var/jan = "d:323456789012345678"
+	S.revoke(list("id" = character_slot_record_id("character_adopted", "zed", jan), "ckey" = "zed", "kind" = "character_adopted"))
+	S.revoke(list("id" = character_slot_record_id("character_retired", "zed", "zed"), "ckey" = "zed", "kind" = "character_retired"))
+	check("a revoke not sent yet frees what only the index holds", owner_key_for("zed") == "zed" && !owner_keys_adopted?[jan] && !owner_keys_retired?["zed"])
+	// One choice, two records: both are written or neither.
+	var/list/choice = list(list("character_adopted", list("slot" = 1, "owner" = "d:423456789012345678")), list("character_retired", list("owner" = "bob")))
+	var/before = length(S.journal)
+	fdel("data/player_records.json")
+	shell("ln -s /nowhere/records.json data/player_records.json")
+	check("a choice that can't be written is not made", !discord_character_record("bob", choice) && length(S.journal) == before && owner_key_for("bob") == "bob" && !owner_keys_retired?["bob"])
+	shell("rm data/player_records.json")
+	check("a choice is recorded whole", discord_character_record("bob", choice) && length(S.journal) == before + 2 && owner_key_for("bob") == "d:423456789012345678" && owner_keys_retired["bob"])
+	check("and once", discord_character_record("bob", choice) && length(S.journal) == before + 2)
+	// Another land's word came with the index that also holds these records.
+	for (var/list/record in S.journal)
+		record["sent"] = "1800000000"
+	write_json("../shared-records/index.json", list("version" = 1, "pulled" = list("gaia" = "1900000000"), "players" = list(), "adopted" = list(), "retired" = list()))
+	refresh_now(S)
+	check("what the index dropped is dropped here", !length(S.journal) && owner_key_for("bob") == "bob" && !owner_keys_retired)
 
 // A named pipe nobody writes to stands in for a disk that does not answer: a
 // waiting read of it would hold this world for good.

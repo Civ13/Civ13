@@ -646,6 +646,8 @@ var/global/list/vehicle_project_wheel_cache = list() // wheel and seat looks by 
 	if (ispath(model_path, /obj/effects/premadevehicles))
 		look_color = model_path
 		tint = initial(look_color.custom_color)
+	// The finished body, drawn as one car (vehicle_body_art.dm).
+	var/list/body_plan = reach["body"] ? vehicle_project_body_plan(layout) : null
 	for (var/coords in layout)
 		var/list/C = splittext(coords, ",")
 		var/turf/T = locate(x + text2num(C[1]), y + text2num(C[2]), z)
@@ -694,7 +696,8 @@ var/global/list/vehicle_project_wheel_cache = list() // wheel and seat looks by 
 			if (shown)
 				fitted += vehicle_project_image(path, part, side)
 		if (body_done && frame_path)
-			fitted += vehicle_project_body(frame_path, tint)
+			var/list/look = body_plan?[coords]
+			fitted += look ? vehicle_project_body_images(look, tint) : vehicle_project_body(frame_path, tint)
 		F.overlays += fitted
 
 // Which stage shows a part that is not a frame, or null for none.

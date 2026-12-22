@@ -140,7 +140,7 @@
 	icon_state = "ccharger0"
 	anchored = TRUE
 	density = FALSE
-	var/obj/item/weapon/cell/charging = null
+	var/obj/item/weapon/cell/charging = null // carried
 	var/chargelevel = -1
 	var/charge_rate = 20 //This is the power drawn when charging, given in Watts (may need to be adjusted)
 

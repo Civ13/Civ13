@@ -416,6 +416,56 @@ comes in. It then picks an `/obj/effect/extraction_boss_marker` with no raider w
 tiles and spawns the leader with two or three guards, who stay near that place. Markers
 are written by `build_map.py` and, for the mall, from `BOSSES` in `mall_layout.py`.
 
+## Carrying out the wounded
+
+`rescue.dm` takes an unconscious raider home with whoever leaves the raid while dragging
+them. `extract_player()` commits the rescuer first, then `carry_out()` commits the wounded
+raider's own account and moves them to their house, treated. The exit's conditions are
+checked for both: no backpack through the manhole, a free seat with the hired driver. If
+the second commit fails they stay in the raid. The rescue counts for the medic's task, and
+for Scav standing when the rescuer came as a Scav.
+
+## Night and rain raids
+
+`raid_conditions.dm` decides once per map load whether the round is at night
+(`EXTRACTION_NIGHT_CHANCE`, 25%) and whether it rains (`EXTRACTION_RAIN_CHANCE`, 25%).
+Raid areas have fixed light by day. On a night round they use the game's normal lighting
+with the time of day set to night, so it is dark indoors and dim in the streets. Rain
+shows in the outdoor areas only (`/area/extraction_district/outside` and
+`/area/extraction_mall/outside`, written by the map generators). `notice_range()` shortens
+how far enemies see in the dark and the rain, unless their target carries a light.
+
+## Generator, kitchen, water collector and shooting range
+
+Four more rooms in `extraction_safehouse_rooms()`. The generator shortens the jobs of the
+other rooms (`extraction_room_minutes()`, 25/40/50%) and burns one unit of
+`generator_fuel` per job it shortens; a full can of petrol adds 10, up to
+`EXTRACTION_GENERATOR_TANK` (30). The kitchen and the water collector have recipes of their
+own, and `room_raid_benefits()` fills a raider's stomach and thirst when they deploy. The
+range adds 10 per level to the pistol, rifle and machine gun skills. Recipes can now use
+items that aren't stacks; those are matched by exact type.
+
+## Roads between the raid maps
+
+`/obj/effect/extraction_exit/road` leads to the raid map in `destination_map`. The server
+runs one raid map at a time, so a raider who takes one goes home as with any exit, and the
+account's `travel` keeps the maps they left (`from`) and are heading for (`to`).
+`chosen_next_map()` gives the next round's map: the voted one, or else the one most
+raiders took a road to. When an account deploys alone on its `to` map,
+`road_arrival_turf()` puts them beside the road back and uninsured finds keep their
+found-in-raid mark. That road is closed to them for the raid. Any deployment clears
+`travel`. Groups, cars and Scav runs start at the ordinary arrival points.
+
+## Raid experience, skills and results
+
+`raid_results.dm` keeps `xp` and `skills` in the account. `start_raid_log()` runs on every
+deployment: it adds the earned skills and the shooting range to the raider's own and notes
+where they start. `end_raid()` runs after the raid's own commit, whether the raider got
+out, was carried out, drove out, died or was inside when the district closed. It turns the
+log into XP, keeps half after a death, saves what the skills grew by (in tenths, 500 at
+most) and shows the results. Level n needs 50 * n * (n - 1) XP. A crash between the two
+commits loses only that raid's XP.
+
 ## First-access loot
 
 The industrial district closes thirty minutes after its round starts and warns

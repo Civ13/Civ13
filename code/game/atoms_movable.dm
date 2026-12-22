@@ -57,7 +57,7 @@
 	var/throw_speed = 2
 	var/throw_range = 7
 	var/moved_recently = FALSE
-	var/mob/pulledby = null
+	LAZY_VAR(/mob, pulledby)
 	var/item_state = null // Used to specify the item state for the on-mob overlays.
 
 	var/auto_init = TRUE
@@ -97,8 +97,8 @@
 	. = ..() // the core's /atom/movable/Destroy() destroys what it still holds
 	if (pulledby)
 		if (pulledby.pulling == src)
-			pulledby.pulling = null
-		pulledby = null
+			SET_LAZY_ON(pulledby, pulling, null)
+		SET_LAZY(pulledby, null)
 	forceMove(null)
 
 /// called by mobs when e.g. having the atom as their machine, pulledby, loc (AKA mob being inside the atom) or buckled var set.

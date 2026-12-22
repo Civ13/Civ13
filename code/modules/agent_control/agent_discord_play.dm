@@ -21,6 +21,9 @@
 /datum/agent_character/discord
 	var/discord // the player's Discord user id
 	var/owner // the character's durable slot
+	var/device // the page's device id (agent_discord_entry.dm)
+	var/tmp/next_recheck = 0
+	var/datum/preferences/setup_choices // what a character born from the page was made with (agent_discord_lobby.dm)
 	var/datum/agent_identity/hands // acts with no rights and writes no log for each step
 	var/tmp/page_seen = 0
 	var/walk_dir = 0
@@ -74,17 +77,29 @@
 		finish("Your character has died.")
 	else if (body.client)
 		finish("You joined the game with this character.")
-	else if (!agent_control.discord_play_owned(discord, body, owner))
+	else if (!agent_control.discord_play_owned(discord, body, owner) && !linking())
 		finish("This character is no longer yours to play here.")
-	else if (world.time - page_seen > DISCORD_PLAY_GONE)
+	else if (page_away())
 		finish("You were away for a while.")
 	else
 		return TRUE
 	return FALSE
 
+/// Whether a BYOND account was linked while they play, and the character has no slot of it yet (discord_adoption.dm).
+/datum/agent_character/discord/proc/linking()
+	var/mob/living/human/H = body
+	return owner == "d:[discord]" && ishuman(H) && H.persistence_owner_ckey == owner && !discord_character_settled(owner)
+
+/// Whether the page has been silent for too long.
+/datum/agent_character/discord/proc/page_away()
+	return world.time - page_seen > DISCORD_PLAY_GONE
+
 /datum/agent_character/discord/proc/watch_page()
-	if (still_playing())
-		addtimer(CALLBACK(src, PROC_REF(watch_page)), DISCORD_PLAY_CHECK)
+	if (!still_playing())
+		return
+	if (world.time > next_recheck)
+		recheck_entry()
+	addtimer(CALLBACK(src, PROC_REF(watch_page)), DISCORD_PLAY_CHECK)
 
 /// Lets go of the character. Whatever the game was still asking is left unanswered.
 /datum/agent_character/discord/proc/finish(reason)
@@ -95,10 +110,12 @@
 	if (!QDELETED(H))
 		if (!H.client)
 			GLOB.nanomanager.user_logout(H)
-			H.s_active?.close(H)
-			H.click_route_cancel()
-			H.destroy_HUD()
-		H.note_played_now()
+		if (ishuman(H))
+			if (!H.client)
+				H.s_active?.close(H)
+				H.click_route_cancel()
+				H.destroy_HUD()
+			H.note_played_now()
 	agent_characters -= body
 	asks.Cut()
 	pages.Cut()
@@ -615,10 +632,10 @@
 
 /// Whether the character in this durable slot belongs to Discord user id.
 /datum/agent_control/proc/discord_play_owned(id, mob/living/human/H, owner)
-	return ishuman(H) && H.persistence_owner_ckey == owner && (owner_key_account(owner) in agent_discord_accounts(id))
+	return ishuman(H) && H.persistence_owner_ckey == owner && (owner_key_account(owner) in agent_discord_player_accounts(id))
 
-/// Returns why Discord user id can't play H now, or null.
-/datum/agent_control/proc/discord_play_refusal(id, mob/living/human/H)
+/// Returns why Discord user id can't play H now from the page on device, or null.
+/datum/agent_control/proc/discord_play_refusal(id, mob/living/human/H, device)
 	if (H.client)
 		return "You are playing this character in the game now."
 	if (!istext(H.persistence_owner_ckey) || !discord_play_owned(id, H, H.persistence_owner_ckey))
@@ -628,10 +645,9 @@
 		return "This land is moving to an updated server, and anything you did now would be lost. You can play again in a few minutes."
 	if (persistence_sleep_transfer_blocked() || map_storage.character_recovery_unready())
 		return "The world is saving or loading. Try again in a moment."
-	for (var/account in agent_discord_accounts(id) | owner_key_account(H.persistence_owner_ckey))
-		for (var/ban in list("Server", "Playing"))
-			if (quickBan_find_ban(account, null, null, ban))
-				return "You are banned from playing here."
+	var/list/ban = discord_ban(id, device)
+	if (ban)
+		return discord_ban_text(ban)
 	var/datum/agent_character/driver = agent_character_for(H)
 	if (driver && !istype(driver, /datum/agent_character/discord))
 		return "The server is moving this character now. Try again later."
@@ -639,14 +655,51 @@
 		return "This character is leaving for another land."
 	return null
 
+/// Ends whatever Discord user id plays or sets up here.
+/datum/agent_control/proc/discord_play_end(id, reason)
+	for (var/mob/M in agent_characters.Copy())
+		var/datum/agent_character/discord/other = agent_characters[M]
+		if (istype(other) && other.discord == id)
+			other.finish(reason)
+
+/// Gives body M to Discord user id under session play.
+/datum/agent_control/proc/discord_play_register(datum/agent_character/discord/play, id, mob/M, owner, device)
+	play.discord = id
+	play.owner = owner
+	play.device = device
+	play.body = M
+	play.hands = new
+	play.hands.name = "discord"
+	play.hands.scripted = TRUE
+	play.page_seen = world.time
+	agent_characters[M] = play
+	if (device)
+		shared_records.note_connection("d:[id]", "", device)
+	play.watch_page()
+
+/// Starts Discord user id's play of their character H and returns the session.
+/datum/agent_control/proc/discord_play_begin(id, mob/living/human/H, owner, device)
+	RETURN_TYPE(/datum/agent_character/discord)
+	for (var/mob/M in agent_characters.Copy())
+		var/datum/agent_character/discord/other = agent_characters[M]
+		if (istype(other) && other.discord == id && !istype(other, /datum/agent_character/discord/lobby))
+			other.finish("You are playing another character now.")
+	var/datum/agent_character/discord/play = new
+	discord_play_register(play, id, H, owner, device)
+	H.human_tile_slide_claim()
+	H.note_played_now()
+	return play
+
 /// Agent action: starts, feeds and ends a player's control of their own character from the page.
 /datum/agent_control/proc/act_discord_play(datum/agent_identity/A, list/req)
 	var/id = agent_discord_request_id(req)
+	if (req["op"] == "verify")
+		return discord_link(id, req)
 	var/datum/agent_discord_watch/W = discord_watches?[id]
 	if (!W || text2num("[req["watch"]]") != W.id)
 		agent_fail("watch_gone", "That watch has ended.")
 	var/mob/living/human/H = W.watched_body
-	var/datum/agent_character/discord/play = discord_play_session(H)
+	var/datum/agent_character/discord/play = discord_play_session(H) || discord_lobby_of(id)
 	if (play && (play.discord != id || !play.still_playing()))
 		play = null
 	switch (req["op"])
@@ -655,30 +708,19 @@
 				return list("playing" = 1)
 			if (QDELETED(H) || H.stat == DEAD)
 				agent_fail("absent", "That character is not living in this land.")
-			var/why = discord_play_refusal(id, H)
+			var/why = discord_entry_refusal(id, H.persistence_owner_ckey, W.device) || discord_play_refusal(id, H, W.device)
 			if (why)
 				agent_fail("refused", why)
-			for (var/mob/M in agent_characters.Copy())
-				var/datum/agent_character/discord/other = agent_characters[M]
-				if (istype(other) && other.discord == id)
-					other.finish("You are playing another character now.")
+			if (discord_watches?[id] != W)
+				agent_fail("watch_gone", "That watch has ended.")
+			if (QDELETED(H) || H.stat == DEAD || W.watched_body != H || discord_play_session(H)) // the check above may have taken a while
+				agent_fail("absent", "That character is not living in this land.")
 			// Whatever kept the character busy or safe while its player was away ends, as on joining.
 			reclaim_inactive_slot(H.persistence_owner_ckey)
 			revoke_disconnect_protection(owner_key_account(H.persistence_owner_ckey), disconnect_character(H))
 			H.away_worker?.player_back(H)
-			play = new
-			play.discord = id
-			play.owner = H.persistence_owner_ckey
-			play.body = H
-			play.hands = new
-			play.hands.name = "discord"
-			play.hands.scripted = TRUE
-			play.page_seen = world.time
-			agent_characters[H] = play
-			H.human_tile_slide_claim()
-			H.note_played_now()
+			play = discord_play_begin(id, H, H.persistence_owner_ckey, W.device)
 			play.build_hud()
-			play.watch_page()
 			W.told = 0
 			W.ended = null
 			audit(A, "discord_play", "[id] is playing [H.real_name] ([H.persistence_owner_ckey]) from Discord", FALSE)
@@ -690,6 +732,20 @@
 		agent_fail("not_playing", W.ended || "You are not playing this character.")
 	play.page_seen = world.time
 	switch (req["op"])
+		if ("join")
+			var/datum/agent_character/discord/lobby/L = play
+			if (!istype(L))
+				agent_fail("invalid_args", "This character is already in the game.")
+			var/why = L.join()
+			if (why)
+				agent_fail("refused", why)
+			return list("playing" = 1)
+		if ("setup")
+			var/datum/agent_character/discord/lobby/L = play
+			if (istype(L))
+				usr = L.body
+				L.setup.ui_interact(L.body)
+			return list("playing" = 1)
 		if ("input")
 			var/list/inputs = req["inputs"]
 			if (!islist(inputs) || inputs.len > DISCORD_PLAY_INPUTS)
@@ -702,7 +758,7 @@
 			return list("things" = play.menu(W, req))
 		if ("commands")
 			return list("tabs" = play.own_commands())
-	agent_fail("invalid_args", "op must be start, stop, input, menu or commands")
+	agent_fail("invalid_args", "op must be start, stop, join, setup, input, menu, commands or verify")
 
 #undef DISCORD_PLAY_GONE
 #undef DISCORD_PLAY_CHECK

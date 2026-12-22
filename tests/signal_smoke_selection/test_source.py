@@ -64,7 +64,7 @@ class SignalSmokeSelection(unittest.TestCase):
             self.assertIn('There is no sufficient visibility for a supply drop!', body)
         helper = self.source.split('/obj/item/weapon/grenade/smokebomb/signal/proc/finish_supply_selection(', 1)[1]
         helper = helper.split('\n/obj/', 1)[0]
-        actions = ('to_chat(user,', 'firer = user', 'activate(user)', 'add_fingerprint(user)',
+        actions = ('to_chat(user,', 'SET_LAZY(firer, user)', 'activate(user)', 'add_fingerprint(user)',
                    'H.throw_mode_on()', 'triggered = TRUE')
         offsets = [helper.index(action) for action in actions]
         self.assertEqual(offsets, sorted(offsets))

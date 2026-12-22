@@ -47,18 +47,18 @@
 	icon_state = "forklift"
 	health = 200
 	vehicle_m_delay = 5
-	var/obj/structure/closet/crate/load = null
+	var/obj/structure/closet/crate/load = null // carried
 
 /obj/structure/vehicle/motorcycle/forklift/New()
 	..()
-	fueltank = new /obj/item/weapon/reagent_containers/glass/barrel/fueltank/bike
-	engine = new /obj/structure/engine/internal/diesel
+	fueltank = new /obj/item/weapon/reagent_containers/glass/barrel/fueltank/bike(src)
+	engine = new /obj/structure/engine/internal/diesel(src)
 	engine.enginesize = 1500
 	engine.weight = 20 * (engine.enginesize / 1000)
 	engine.name = "1500cc diesel engine"
 	engine.maxpower *= (engine.enginesize / 1000)
 	engine.fuelefficiency *= (engine.enginesize / 1000)
-	engine.fueltank = fueltank
+	SET_LAZY_ON(engine, fueltank, fueltank)
 	engine.connections += axis
 	dwheel.forceMove(src)
 
@@ -134,7 +134,7 @@
 	density = TRUE
 	flags = CONDUCT
 	powerneeded = 0
-	var/obj/structure/closet/crate/held = null
+	var/obj/structure/closet/crate/held = null // carried
 
 /obj/structure/container_crane/Destroy()
 	if (held)

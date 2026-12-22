@@ -148,7 +148,7 @@
 		for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/K in tank_turf) // any storey: her tank may sit in the hold
 			if (K.anchored)
 				continue
-			E.fueltank = K
+			SET_LAZY_ON(E, fueltank, K)
 			K.anchored = TRUE
 			.++
 			break

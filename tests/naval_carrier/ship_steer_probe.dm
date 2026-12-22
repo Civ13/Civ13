@@ -256,6 +256,19 @@ var/naval_runtime_error = FALSE
 				drawn_before[A] = list(A.x * world.icon_size + A.step_x + A.pixel_x, A.y * world.icon_size + A.step_y + A.pixel_y, AT ? arctan(AT.a, AT.b) : 0, A.dir)
 		ticks++
 		steer_sail(S, 1)
+	// The views aboard are held while she turns and turned once she is done, so none is left held after it.
+	naval_check(isnull(camera_align_held) && camera_align_held_at == world.time, "her quarter turn holds the views aboard and lets them go when it is done")
+	naval_check(camera_align_hold() && !camera_align_hold(), "a hold inside another is not the one that ends it")
+	camera_align_held_at = world.time - 1
+	naval_check(camera_align_hold(), "a hold left from an earlier tick is dropped")
+	camera_align_release()
+	naval_check(isnull(camera_align_held), "ending a hold clears it")
+	// The turn squares her and lets go of everyone; they are taken up again before she rolls on, or a step begun now leaves the walker out of line.
+	var/undrawn = 0
+	for (var/obj/structure/vehicleparts/frame/F in S.components)
+		if (F.step_x != S.offset_mover.ox || F.step_y != S.offset_mover.oy)
+			undrawn++
+	naval_check((S.offset_mover.ox || S.offset_mover.oy) && !undrawn && S.offset_mover.carried[lookout], "on the tick she turns her deck and the people on it roll on together ([undrawn] frames behind at [S.offset_mover.ox],[S.offset_mover.oy])")
 	// Each part's swing starts where it was drawn and turned as she lay before the quarter turn: no deck split, no snap.
 	var/worst_px = 0
 	var/worst_deg = 0
@@ -436,9 +449,37 @@ var/naval_runtime_error = FALSE
 	var/before = S.dir
 	S.do_matrix(S.dir, turn(S.dir, -90), "right")
 	naval_check(S.dir != before && isnull(S.steer_heading), "a wheel or tow turn squares her heading on her new facing ([S.dir], [S.steer_heading])")
+	naval_rail_checks()
 	naval_walker_swing_checks()
 
 /// A body that steps while a swing draws him round with her has his arc laid again from where he now stands.
+/// A rail standing off its tile, as a deck under way carries it: someone a little out of line walks along it, and cannot walk into it.
+/proc/naval_rail_checks()
+	for (var/off in list(1, 10))
+		var/mob/living/human/naval_probe/walker = new(locate(8, 8, 2))
+		walker.human_subtile_enabled = TRUE
+		walker.human_subtile_offset_owned = TRUE
+		walker.step_x = 6
+		walker.step_y = 5 - off
+		var/obj/structure/railing/built/gunwale/rail = new(locate(9, 7, 2))
+		rail.dir = SOUTH
+		rail.step_x = 6
+		rail.step_y = 5
+		var/list/from = steer_px(walker)
+		walker.human_subtile_travel(get_step(walker, EAST), EAST, world.time + 4)
+		var/list/reached = steer_px(walker)
+		naval_check(reached[1] - from[1] == 26 && reached[2] == from[2], "[off] pixels out of line beside a gunwale under way, a sailor walks along it ([reached[1] - from[1]],[reached[2] - from[2]])")
+		rail.dir = WEST
+		walker.loc = locate(8, 7, 2)
+		walker.step_x = 6
+		walker.step_y = 5
+		from = steer_px(walker)
+		walker.human_subtile_travel(get_step(walker, EAST), EAST, world.time + 4)
+		reached = steer_px(walker)
+		naval_check(reached[1] == from[1], "and is stopped by one across his way ([reached[1] - from[1]])")
+		qdel(walker)
+		qdel(rail)
+
 /proc/naval_walker_swing_checks()
 	var/mob/living/human/naval_probe/walker = new(locate(60, 20, 2))
 	turn_swing(walker, 55, 20, 90, 40, FALSE, 2)

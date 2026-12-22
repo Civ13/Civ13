@@ -4,11 +4,11 @@
 	icon = 'icons/obj/vehicles/vehicleparts_boats.dmi'
 	icon_state = "ship_wheel"
 	layer = 2.99
-	var/obj/structure/vehicleparts/axis/ship = null
+	LAZY_VAR(/obj/structure/vehicleparts/axis, ship)
 	var/spamtimer = 0
 	var/lastdirchange = 0
 	var/sails_on = FALSE
-	var/mob/living/user = null
+	var/tmp/mob/living/user = null
 	var/reversed = FALSE
 
 /// Opens the ship wheel interface for m.
@@ -52,17 +52,17 @@
 /obj/structure/vehicleparts/shipwheel/interact(var/mob/m)
 	if (user)
 		if (!within_reach(src, user))
-			user = null
+			SET_WEAK(user, null)
 	if (!anchored)
 		to_chat(user, "<span class = 'danger'>You need to fix it to the floor before using.</span>")
-		user = null
+		SET_WEAK(user, null)
 	if (user && user != m)
 		if (user.client)
 			return
 		else
-			user = null
+			SET_WEAK(user, null)
 	else
-		user = m
+		SET_WEAK(user, m)
 		if (ishuman(user))
 			var/mob/living/human/H = user
 			SET_WEAK_ON(H, limb_helm, src)

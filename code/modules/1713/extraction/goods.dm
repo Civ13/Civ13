@@ -71,6 +71,7 @@
 /// Builds the table of base values.
 /proc/extraction_goods_values_table()
 	. = list()
+	extraction_goods_value(., "tools", list(/obj/item/flashlight = 5))
 	extraction_goods_value(., "weapons", list(
 		/obj/item/weapon/gun/projectile/pistol/makarov = 25,
 		/obj/item/weapon/gun/projectile/pistol/mp443 = 40,
@@ -154,6 +155,10 @@
 		/obj/item/weapon/reagent_containers/food/drinks/can/monster = 3,
 		/obj/item/weapon/reagent_containers/food/drinks/bottle/plastic/water = 2,
 		/obj/item/weapon/reagent_containers/food/drinks/bottle/plastic/large/water = 4,
+		/obj/item/weapon/reagent_containers/food/snacks/rice = 1,
+		/obj/item/weapon/reagent_containers/food/snacks/driedmeat = 2,
+		/obj/item/weapon/reagent_containers/food/snacks/boiledrice = 3,
+		/obj/item/weapon/reagent_containers/food/snacks/pemmican = 6,
 		/obj/item/weapon/reagent_containers/food/snacks/MRE/generic/british = 6,
 		/obj/item/weapon/reagent_containers/food/snacks/MRE/generic/french = 6,
 		/obj/item/weapon/reagent_containers/food/snacks/MRE/generic/american = 6,
@@ -229,6 +234,7 @@
 			extraction_loot(/obj/item/weapon/grenade/modern/f1, 80, "rare"),
 			extraction_loot(/obj/item/weapon/grenade/flashbang/m84, 60, "rare"))),
 		"workshop" = list("slots" = 3, "chance" = 7500, "outcomes" = list(
+			extraction_loot(/obj/item/flashlight, 80),
 			extraction_loot(/obj/item/extraction_salvage, 900),
 			extraction_loot(/obj/item/weapon/attachment/scope/adjustable/advanced/reddot, 60, "rare"),
 			extraction_loot(/obj/item/stack/money/modern/rub500, 120, amount = 3),
@@ -275,6 +281,7 @@
 			extraction_loot(/obj/item/weapon/attachment/silencer/rifle, 30, "exceptional"),
 			extraction_loot(/obj/item/weapon/grenade/coldwar/m67, 80, "rare"))),
 		"supplies" = list("slots" = 3, "chance" = 8500, "outcomes" = list(
+			extraction_loot(/obj/item/flashlight, 120),
 			extraction_loot(/obj/item/stack/material/cloth, 200, quantity = 2),
 			extraction_loot(/obj/item/stack/material/rope, 150, quantity = 2),
 			extraction_loot(/obj/item/stack/material/steel, 120, quantity = 2),
@@ -312,6 +319,8 @@
 			extraction_loot(/obj/item/weapon/reagent_containers/syringe/combat, 12, "exceptional"),
 			extraction_loot(/obj/item/weapon/storage/firstaid/ifak, 40, "rare"))),
 		"food" = list("slots" = 3, "chance" = 8500, "outcomes" = list(
+			extraction_loot(/obj/item/weapon/reagent_containers/food/snacks/rice, 150),
+			extraction_loot(/obj/item/weapon/reagent_containers/food/snacks/driedmeat, 150),
 			extraction_loot(/obj/item/weapon/reagent_containers/food/drinks/can/water, 250, quantity = 2),
 			extraction_loot(/obj/item/weapon/reagent_containers/food/drinks/can/cola, 150),
 			extraction_loot(/obj/item/weapon/reagent_containers/food/drinks/can/ice_tea, 100),

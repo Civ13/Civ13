@@ -13,6 +13,7 @@ Every land has its own climate: temperate, coast, taiga, tundra, semi-arid, dese
 - **Through the year** temperatures change smoothly, coldest in mid-winter and warmest in mid-summer.
 - **Through the day** it is coldest at early morning and warmest in the afternoon. Water warms and cools slowly, so the coast and the sea swing less than inland. Cloud and rain bring day and night closer together.
 - **High ground** is colder: about 6.5 C for every kilometre you climb.
+- **Rainy seasons** differ by land. Savanna gets its rain in summer and fall and is dry in winter and spring. Jungle gets its heaviest rain and its monsoons in summer and fall, and light rain the rest of the year. Taiga gets rain or snow all year.
 - **The south** has its seasons the other way round, and each land keeps its own [local time](Guide_to_Survival.md#time-zones-and-seasons-across-the-lands).
 
 ## The air

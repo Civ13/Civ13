@@ -60,7 +60,7 @@ var/global/list/root_tree_presenters
 	var/list/lease_targets = list()
 	var/obj/screen/plane_master/game_plane
 	var/list/original_filters
-	var/obj/screen/root_scene_master/scene_plane
+	var/obj/screen/root_scene_master/scene_plane // owned
 	var/retired = FALSE
 	var/scene_active = FALSE
 	var/fallback_reason
@@ -345,7 +345,7 @@ var/global/list/root_tree_presenters
 	// term to the sampled colour, and let the key follow the time of day.
 	var/client_daylight = daylight_on_client()
 	if(client_daylight)
-		key += "|[time_of_day]"
+		key += "|[time_of_day]|[daylight_lum()]"
 	if(light_keys[T] == key)
 		return light_values[T]
 	var/rgb = root_light_rgb(root, context.body, TRUE, sample)

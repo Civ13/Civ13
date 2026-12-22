@@ -23,7 +23,7 @@ export const HOUSE_PLAN_SIDE = 20;
 const NAME_MAX = 40, SEEDS = 40, SOFT_STOREYS = 2;
 const FURNITURE = resolveRoomProfile('civ13').furniture, USED = new Set(resolveRoomProfile('civ13').used);
 /** Set furniture -> plan furniture. A sink becomes a barrel of water: a plan has no pipes. */
-const KEYS = { table: 't', desk: 'e', chair: 'a', stool: 's', bed: 'd', dresser: 'w', crate: 'c', barrel: 'l', keg: 'l', shelf: 'f', rack: 'r', workbench: 'b', stove: 'v', chimney: 'y', sink: 'l' };
+const KEYS = { table: 't', desk: 'e', chair: 'a', stool: 's', bed: 'd', dresser: 'w', crate: 'c', barrel: 'l', keg: 'l', shelf: 'f', rack: 'r', workbench: 'b', stove: 'v', forge: 'g', anvil: 'j', chest: 'n', chimney: 'y', sink: 'l' };
 const LEFT_OUT = new Set(['lamp']);
 const STEPS = [[0, -1], [0, 1], [1, 0], [-1, 0]];
 const at = (x, y) => `${x},${y}`;

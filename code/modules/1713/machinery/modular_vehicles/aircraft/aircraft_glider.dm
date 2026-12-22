@@ -314,7 +314,7 @@
 	..()
 	if (wheel)
 		qdel(wheel)
-	wheel = new /obj/item/vehicleparts/wheel/modular/aircraft/glider(src)
+	SET_LAZY(wheel, new /obj/item/vehicleparts/wheel/modular/aircraft/glider(src))
 	wheel.drivingchair = src
 
 /obj/item/vehicleparts/wheel/modular/aircraft/glider

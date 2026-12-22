@@ -73,6 +73,7 @@
 				if (stat == DEAD) // a corpse keeps its sprite
 					return
 				babydeer = FALSE
+				gait_stop()
 				icon_state = initial(icon_state)
 				icon_living = initial(icon_living)
 				icon_dead = initial(icon_dead)
@@ -229,12 +230,14 @@
 					return
 				if (female)
 					babydeer = FALSE
+					gait_stop()
 					icon_state = "dikdik_female"
 					icon_living = "dikdik_female"
 					icon_dead = "dikdik_dead"
 					mob_size = MOB_SMALL
 				else
 					babydeer = FALSE
+					gait_stop()
 					icon_state = "dikdik_male"
 					icon_living = "dikdik_male"
 					icon_dead = "dikdik_dead"

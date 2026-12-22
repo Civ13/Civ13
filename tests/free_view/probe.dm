@@ -1,0 +1,103 @@
+// A view turned to any angle (code/modules/free_view/), without a client: what stands and what lies, the angles, the
+// matrices that keep things upright, the depth order and the held movement keys.
+/world
+	hub = ""
+	visibility = 0
+	maxx = 12
+	maxy = 12
+	maxz = 1
+
+/obj/map_metadata/free_view_probe/New()
+	map = src
+
+var/free_view_failures = 0
+var/free_view_runtime_error = FALSE
+
+/proc/free_view_check(condition, label)
+	if (!condition)
+		free_view_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+
+/world/Error(exception/e)
+	free_view_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+
+/mob/living/human/free_view_probe/New()
+	return
+
+/// Returns where matrix M takes the point (x, y).
+/proc/free_view_point(matrix/M, x, y)
+	return list(M.a * x + M.b * y + M.c, M.d * x + M.e * y + M.f)
+
+/proc/free_view_near(a, b)
+	return abs(a - b) < 0.01
+
+/proc/free_view_checks()
+	// ---- What lies and what stands ----
+	for (var/kind in list(/obj/structure/table/wood, /obj/structure/simple_door/key_door/anyone/wood, /obj/structure/window, /obj/structure/bed/wood, /obj/structure/railing/built, /obj/structure/loft/built, /obj/covers/brick_wall, /obj/covers/wood))
+		free_view_check(!view_type_stands(kind), "[kind] turns with the ground")
+	for (var/kind in list(/obj/structure/bed/chair/wood, /obj/structure/closet/cabinet, /obj/structure/bookcase, /obj/structure/wild/tree/live_tree, /obj/structure/lamp, /mob/living/human, /obj/item/weapon/wrench))
+		free_view_check(view_type_stands(kind), "[kind] stands")
+	var/turf/here = locate(5, 5, 1)
+	var/obj/structure/closet/crate/wide = new(here)
+	free_view_check(wide.view_stands(), "a crate stands")
+	wide.bound_width = 64
+	free_view_check(!wide.view_stands(), "a thing two tiles wide keeps to its tiles")
+	free_view_check(!here.view_stands(), "a floor lies")
+
+	// ---- Angles ----
+	free_view_check(free_view_quarter(0) == 0 && free_view_quarter(44) == 0 && free_view_quarter(46) == 90 && free_view_quarter(181) == 180 && free_view_quarter(300) == 270 && free_view_quarter(316) == 0 && free_view_quarter(-20) == 0, "the nearest quarter to a bearing")
+	for (var/quarter in list(0, 90, 180, 270))
+		var/list/fast = free_view_screen_offset(7, 3, quarter)
+		var/list/slow = sea_view_screen_vector(7, 3, angle2dir(quarter))
+		free_view_check(fast[1] == slow[1] && fast[2] == slow[2], "a world offset on a screen with [quarter] at its top ([fast[1]],[fast[2]])")
+
+	// ---- Upright ----
+	// The ground turns off degrees anticlockwise about the view's middle; a picture 10 pixels over its foot must end 10 pixels straight up from where its foot went.
+	for (var/off in list(-45, -10, 30, 45))
+		var/matrix/ground = orbit_map_turn_matrix(-off)
+		var/matrix/own = free_view_upright(off, 10)
+		var/list/foot = free_view_point(ground, 100, 40)
+		var/list/moved = free_view_point(own, 0, 0) // the picture's middle, from where it was
+		var/list/middle = free_view_point(ground, 100 + moved[1], 50 + moved[2])
+		free_view_check(free_view_near(middle[1], foot[1]) && free_view_near(middle[2], foot[2] + 10), "turned [off] degrees, a tall picture stands straight up from its foot ([middle[1] - foot[1]], [middle[2] - foot[2]])")
+		var/matrix/both = own * ground
+		free_view_check(free_view_near(both.a, 1) && free_view_near(both.b, 0), "turned [off] degrees, a standing picture is upright")
+
+	// ---- Depth ----
+	var/turf/north = locate(5, 9, 1)
+	var/turf/east = locate(9, 5, 1)
+	free_view_check(view_depth_key(here, 0) > view_depth_key(north, 0) && view_depth_key(here, 90) > view_depth_key(east, 90) && view_depth_key(here, 180) < view_depth_key(north, 180), "what is lower on the screen is nearer, whichever way it is turned")
+	free_view_check(view_depth_key(here, 45) > view_depth_key(north, 45) && view_depth_key(here, 45) > view_depth_key(east, 45), "between two quarters both count")
+	for (var/d in cardinal)
+		free_view_check(free_view_near(view_depth_key(east, dir2angle(d)), creature_depth_key(east, d)), "the depth at a quarter is the creatures' own ([dir2text(d)])")
+
+	// ---- A creature hidden for a turned view gets its look back ----
+	var/mob/living/human/free_view_probe/walker = new(here)
+	var/flags = walker.appearance_flags
+	walker.creature_depth_hide()
+	free_view_check((walker.appearance_flags & KEEP_TOGETHER) && walker.render_target, "a creature drawn through its pictures is kept in one piece")
+	walker.creature_depth_show()
+	free_view_check(walker.appearance_flags == flags && !walker.render_target, "and is as it was afterwards")
+
+	// ---- Held keys ----
+	walker.movement_northsouth = NORTH
+	walker.movement_eastwest = null
+	camera_align_turn_keys(walker, NORTH, EAST)
+	free_view_check(walker.movement_eastwest == EAST && !walker.movement_northsouth, "a key held up the screen walks east once east is at the top")
+	free_view_check(sea_view_key_world_dir(NORTH, EAST) == walker.movement_eastwest, "and its release stops the same way")
+	walker.movement_northsouth = NORTH
+	walker.movement_eastwest = EAST
+	camera_align_turn_keys(walker, EAST, SOUTH)
+	free_view_check(walker.movement_northsouth == SOUTH && walker.movement_eastwest == EAST, "two held keys both turn")
+
+/world/New()
+	OpenPort("none")
+	try
+		config = new
+		map = new /obj/map_metadata/free_view_probe
+		free_view_checks()
+	catch (var/exception/e)
+		free_view_check(FALSE, "exception [e] [e.file]:[e.line]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = free_view_failures, "runtime_error" = free_view_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)

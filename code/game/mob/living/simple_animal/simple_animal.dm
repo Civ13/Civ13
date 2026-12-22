@@ -68,7 +68,7 @@
 	var/friendly = "nuzzles"
 	var/environment_smash = FALSE
 	var/resistance		  = FALSE	// Damage reduction
-	var/obj/origin = null
+	LAZY_VAR(/obj, origin)
 	var/mob/living/following_mob = null
 	var/datum/lazy_ref/following_ref = null // saved form of following_mob (npc_set_following)
 
@@ -742,14 +742,14 @@
 	if (origin != null)
 		if (istype(origin, /obj/effect/spawner/mobspawner))
 			var/obj/effect/spawner/mobspawner/O = origin
-			origin = null
+			SET_LAZY(origin, null)
 			O.unregister_spawned(src)
 		else if (istype(origin, /obj/structure/sink))
 			var/obj/structure/sink/O = origin
 			O.mosquito_count--
 			if (O.mosquito_count < 0)
 				O.mosquito_count = 0
-			origin = null
+			SET_LAZY(origin, null)
 
 /mob/living/simple_animal/Destroy()
 	// A native Move may never return to its DM wrapper after src is deleted.
@@ -762,7 +762,7 @@
 	npc_subtile_pending_intent = null
 	if (!QDELETED(rider) && rider.riding_mob == src)
 		rider.riding = FALSE
-		rider.riding_mob = null
+		SET_LAZY_ON(rider, riding_mob, null)
 	unregisterSpawner()
 	..()
 
@@ -770,6 +770,7 @@
 	npc_subtile_pending_intent = null
 	if (stat == DEAD)
 		return FALSE // Matches the parent guard; a corpse never schedules a second decay.
+	gait_stop()
 	icon_state = icon_dead
 	density = FALSE
 

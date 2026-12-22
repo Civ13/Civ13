@@ -29,7 +29,7 @@ class MosquitoSwatTests(unittest.TestCase):
         unregister = proc(animal, '/mob/living/simple_animal/proc/unregisterSpawner()')
         self.assertEqual(cleanup.count('unregisterSpawner()'), 1)
         self.assertIn('O.mosquito_count--', unregister)
-        self.assertIn('origin = null', unregister)
+        self.assertIn('SET_LAZY(origin, null)', unregister)
 
     def test_item_swat_behavior(self):
         mosquito = (ROOT / 'code/game/mob/living/simple_animal/hostile/mosquitoes.dm').read_text()

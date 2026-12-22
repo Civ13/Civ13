@@ -419,7 +419,7 @@
 
 /datum/npc_subtile_pursuit
 	should_save = FALSE
-	var/mob/living/simple_animal/actor
+	var/mob/living/simple_animal/actor // holder
 	var/mob/living/target
 	var/generation
 	var/expected_stance

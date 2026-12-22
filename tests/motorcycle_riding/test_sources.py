@@ -33,7 +33,7 @@ class RidingSources(unittest.TestCase):
 
     def test_buckling_settles_before_seating(self):
         body = proc(self.b, '/obj/proc/buckle_mob')
-        self.assertLess(body.index('M.settle_on_tile()'), body.index('M.buckled = src'))
+        self.assertLess(body.index('M.settle_on_tile()'), body.index('SET_LAZY_ON(M, buckled, src)'))
         self.assertLess(body.index('(M.loc != loc)'), body.index('M.settle_on_tile()'))
 
     def test_every_boarding_move_settles(self):
@@ -58,7 +58,7 @@ class RidingSources(unittest.TestCase):
 
     def test_involuntary_exit_clears_driver_before_refreshing_covers(self):
         body = proc(self.t, '/obj/structure/vehicle/motorcycle/do_vehicle_check')
-        transition = ('driver = null', 'update_overlay()')
+        transition = ('SET_LAZY(driver, null)', 'update_overlay()')
         events = [line for line in map(str.strip, body.splitlines()) if line in transition]
         self.assertEqual(events, list(transition) * 2)
 
