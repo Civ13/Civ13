@@ -73,6 +73,12 @@ class Venue(unittest.TestCase):
                 ends += end is not None
         self.assertGreater(ends, 40)
 
+    def test_both_pieces_of_a_flight_face_the_way_it_climbs(self):
+        """The view draws the steps by the direction of the pieces, so the upper one has to match the lower one."""
+        for (storey, x, y), way in build_map.FLIGHTS.items():
+            for level, piece in ((storey, "stairsup"), (storey + 1, "stairsdown")):
+                self.assertIn(f"/ww2/{piece}{{dir = {way}}}", " ".join(self.levels[level].things[x, y]), (level, x, y))
+
     def test_the_band_stands_where_it_can_play(self):
         """Whoever plays the drums or the keyboard faces them from the tile behind."""
         stage = self.levels[0]

@@ -86,6 +86,14 @@ K = {
     "g": ["ahu"], "G": ["watertank"], "Y": ["dish"], "F": ["bench"], "M": ["=" + S + "lamp/lamp_big/alwayson"],
     ".": [], "_": [], ",": [], ":": [],
 }
+# The way each flight climbs, by its lower storey and tile. Both of its pieces face that way: the view draws the steps by it.
+NORTH, SOUTH, EAST, WEST = 1, 2, 4, 8
+STEP = {NORTH: (0, 1), SOUTH: (0, -1), EAST: (1, 0), WEST: (-1, 0)}
+FLIGHTS = {
+    (0, 32, 14): WEST, (0, 17, 29): EAST, (0, 44, 29): WEST,
+    (1, 17, 26): WEST, (1, 44, 26): EAST,
+    (2, 44, 7): EAST, (2, 44, 33): EAST,
+}
 WAYS_OUT_OF_FLOOR = {".", ",", ":", "b", "^", "u", "F", "R", "r", "s", "S", "z", "1", "2", "3", "w", "h", "i", "E", "Z", "_", "(", ")", ";", "%", "|", "?"}
 
 # ---------------------------------------------------------------- storey 0: the street, the floor and the stage
@@ -173,7 +181,7 @@ BACK_2 = [  # rehearsal room | store | workshop
     ("#..(.h.a.#", "f...6.....f", "#..6......#"),
     ("#P^.i..a.#", "ff..kk..ff.", "+..yyy..6f#"),
     ("#.....;..#", "ff..kk..ff6", "#..uuu...f#"),
-    ("#.sz..t..+", "....66.....", "#........R#"),
+    ("#.sz..t..+", "....66.....", "#.......R.#"),
     ("#p......p#", "p..ff....ap", "#aa6..ll.v#"),
 ]
 SIDE_2 = ["p..", "t.!", ".r.", "^.H", "t.b", "u..", "..H", "j.!", "..b", "t.H", "u.b", "p.H", "k.!", "u.b", "t.H"]
@@ -190,12 +198,12 @@ FRONT_2 = [
     "#D.CC...WW..e...WW..@...1223..u#",
     "#J..Cb...........p......p..p..t#",
     "#K..Cb...tut..tut..tut...H..H..#",
-    "#CCC..p...u....u....u...b..b..R#",
+    "#CCC..p...u....u....u...b..b.R.#",
 ]
 
 # ---------------------------------------------------------------- storey 3: the roof
 ROOF_N = ["~" * 32] + ["~gg..GG..gg...YY...GG..gg...GG.~", "~..............................~", "~gg..GG..gg...yy...GG..gg...GG.~",
-                       "~..............................~", "~..ff....kk....ff.....kk......r~", "~..............................~"] + ["~" * 32]
+                       "~..............................~", "~..ff....kk....ff.....kk.....r.~", "~..............................~"] + ["~" * 32]
 ROOF_S = [
     "~" * 32,
     "~p.sSSz.p..sSSz..p..sSSz..p.pp.~",
@@ -203,7 +211,7 @@ ROOF_S = [
     "~KD..C.........................~",
     "~J...Cb..H..H..p..H..H..p......~",
     "~K...Cb..b..b.....b..b.......p.~",
-    "~CCCC..p...1223..p..1223..p...r~",
+    "~CCCC..p...1223..p..1223..p..r.~",
     "~" * 32,
 ]
 
@@ -297,7 +305,14 @@ def special(level, ch, c, y, finish=None):
         return out + [thing("=" + C + "light/follow_spot", on=1, rest_angle=turn, swing=14, head_start=round((c * 7 + y * 3) % 10 / 10, 1))]
     if ch not in K:
         raise SystemExit(f"no legend for {ch!r}")
-    return out + [thing(k) for k in K[ch]]
+    return out + pieces(level, ch, BX + c, y)
+
+
+def pieces(level, ch, x, y):
+    """The things a character stands for. Stairs are turned the way their flight climbs."""
+    if ch in "Rr":
+        return [thing(K[ch][0], dir=FLIGHTS[level.z - (1 if ch == "R" else 2), x, y])]
+    return [thing(k) for k in K[ch]]
 
 
 def rails(level, xs, ys, kind):
@@ -470,7 +485,7 @@ def build():
                 if ch == "~":
                     roof.put(x, y, FLOOR["concrete"], OUTSIDE, char="~")
                 else:
-                    roof.put(x, y, FLOOR["wood" if y < 14 else "concrete"], OUTSIDE, [FINISH["wood"]] * (y < 14) + [thing(k) for k in K[ch]], ch)
+                    roof.put(x, y, FLOOR["wood" if y < 14 else "concrete"], OUTSIDE, [FINISH["wood"]] * (y < 14) + pieces(roof, ch, x, y), ch)
     # A parapet rail round each part of it.
     for (x, y), ch in list(roof.char.items()):
         if ch == "~":
@@ -512,6 +527,10 @@ def problems(levels):
         for (x, y), ch in level.char.items():
             if ch == "R" and levels[level.z].char.get((x, y)) != "r":
                 out.append(f"storey {level.z - 1}: the stairs at {x},{y} lead nowhere")
+            elif ch == "R":
+                dx, dy = STEP[FLIGHTS[level.z - 1, x, y]]
+                if not (ok(level.z, x - dx, y - dy) and ok(level.z + 1, x + dx, y + dy)):
+                    out.append(f"storey {level.z - 1}: the stairs at {x},{y} have no floor at their foot or head")
             if ch == "+":
                 sides = [(level.char.get((x - 1, y)), level.char.get((x + 1, y))), (level.char.get((x, y - 1)), level.char.get((x, y + 1)))]
                 if not any(a in walk and b in walk for a, b in sides):
