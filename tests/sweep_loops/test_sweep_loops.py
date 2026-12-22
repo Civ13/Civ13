@@ -61,7 +61,7 @@ class ClientTintNativeSight(unittest.TestCase):
         self.update = proc_body(self.overlay, '/atom/movable/lighting_overlay/proc/update_overlay(')
 
     def test_mask_luminosity_counts_daylight_under_client_tint(self):
-        self.assertIn('return time_of_day2luminosity[time_of_day] > 0', self.overlay)
+        self.assertIn('return daylight_level() > 0', self.overlay)
         self.assertIn('light_lit = anylums > 0', self.update)
         self.assertIn('var/new_luminosity = light_lit || (client_tint && daylight_reveals_turfs())', self.update)
         self.assertIn('luminosity = new_luminosity', self.update)
