@@ -119,6 +119,11 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 			if (t == /obj/screen/plane_master/light_mask && !LIGHTING_COMPOSITION_V2)
 				continue
 			var/obj/screen/plane_master/P = new t()
+			// A plane drawn only for a filter to use ("*name", the roof mask) never shows on
+			// screen. Its things are almost clear by themselves; its master makes them solid.
+			if (findtext(P.render_target, "*") == 1)
+				qdel(P)
+				continue
 			P.backdrop(null)
 			agent_view_plane_masters += P
 	return agent_view_plane_masters

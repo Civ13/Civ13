@@ -31,6 +31,10 @@ class DiscordWatchSource(unittest.TestCase):
         self.assertLess(act.index("agent_discord_view_subject(id, req)"), act.index("W.next_frame(H)"))
         self.assertIn("agent_view_dump(H, DISCORD_WATCH_RADIUS, null, TRUE, dump)", WATCH)  # no HUD collected
 
+    def test_the_roof_mask_never_whitens_the_view(self):
+        masters = (AGENT / "agent_view.dm").read_text(encoding="utf-8").split("/proc/agent_view_masters()", 1)[1].split("\n/", 1)[0]
+        self.assertRegex(masters, r'findtext\(P\.render_target, "\*"\) == 1\)\n\t+qdel\(P\)\n\t+continue')
+
     def test_every_kind_of_design_sheet_has_a_planner_in_the_app(self):
         table = (ROOT / "code/modules/naval/draught_kinds.dm").read_text(encoding="utf-8").split("/proc/draught_kinds_list()", 1)[1].split("\n\t)\n", 1)[0]
         kinds = re.findall(r'(?m)^\t\t"([A-Z]+)" = list\(', table)
