@@ -1,13 +1,14 @@
 // Station Crew: a traditional station round. The crew join a department,
 // their head gives them a post, and the shift runs until the escape shuttle
-// leaves (code/modules/station_shift). A few crew members are secretly
-// traitors (code/modules/station_traitor). The station is a sealed set of
+// leaves (code/modules/station_shift). A few minutes in, one threat is drawn
+// against the crew: usually traitors among them (code/modules/station_traitor),
+// see code/modules/station_crew/station_threats.dm. The station is a sealed set of
 // rooms in open space (compartments, open_space_eva), built by
 // tests/station_crew/build_map.py into maps/EFT/station_crew.dmm.
 // In the PvE map vote (code/processes/mapswap.dm). Not in civ13.dme: the map
 // switch puts it there. Extended below is selected by name.
 
-#define STATION_CREW_TRAITOR_DELAY (5 MINUTES)
+#define STATION_CREW_THREAT_DELAY (5 MINUTES)
 
 /obj/map_metadata/station_crew
 	ID = MAP_STATION_CREW
@@ -27,6 +28,8 @@
 	no_time_of_day_cycle = TRUE
 	var/tmp/shift_started = FALSE
 	var/tmp/rooms_found = FALSE
+	// The /datum/station_threat under way this shift, or null.
+	var/tmp/datum/station_threat/threat = null
 
 /obj/map_metadata/station_crew/New()
 	..()
@@ -47,24 +50,33 @@
 		return
 	start_shift()
 
-/// Starts the shift and, a few minutes in, picks the traitors from whoever has joined.
+/// Starts the shift and, a few minutes in, draws a threat against whoever has joined.
 /obj/map_metadata/station_crew/proc/start_shift()
 	shift_started = TRUE
 	station_shift_start()
 	station_events_start()
-	addtimer(CALLBACK(src, PROC_REF(pick_traitors)), STATION_CREW_TRAITOR_DELAY)
+	addtimer(CALLBACK(src, PROC_REF(pick_threat)), STATION_CREW_THREAT_DELAY)
 	to_chat(world, "<font size=3>The shift has begun. Report to your department.</font>")
 
-/// Makes traitors from the crew on board: one per six.
-/obj/map_metadata/station_crew/proc/pick_traitors()
-	var/datum/crew_roster/R = crew_roster()
-	if (!R)
-		return list()
-	var/count = 0
-	for (var/datum/crew_member/M in R.members)
-		if (crew_member_present(M))
-			count++
-	return traitor_pick(traitor_count_for(count), TRUE)
+/// Draws this shift's threat and starts it, trying another when one cannot start and again later when none can. Returns the threat.
+/obj/map_metadata/station_crew/proc/pick_threat()
+	var/datum/station_shift/S = station_shift()
+	if (threat || !S || S.shuttle == "gone")
+		return threat
+	var/list/tried = list()
+	while (TRUE)
+		var/crew = station_crew_aboard()
+		var/datum/station_threat/T = station_threat_draw(crew, tried) // station_threats.dm
+		if (!T)
+			break
+		tried += T.type
+		if (T.begin(crew))
+			threat = T
+			message_admins(T.admin_note())
+			log_game(T.admin_note())
+			return T
+	addtimer(CALLBACK(src, PROC_REF(pick_threat)), STATION_CREW_THREAT_DELAY)
+	return null
 
 // Maintenance A and B (storeys 1 and 3) lie between the decks, out of a radiation storm.
 /obj/map_metadata/station_crew/station_storm_shelter(storey)
@@ -100,8 +112,8 @@
 	station_events_start()
 	to_chat(world, "<font size=3>The station is open. Report to your department to be hired.</font>")
 
-/obj/map_metadata/station_crew/extended/pick_traitors()
-	return list()
+/obj/map_metadata/station_crew/extended/pick_threat()
+	return null
 
 /obj/map_metadata/station_crew/extended/update_win_condition()
 	return FALSE
@@ -229,4 +241,4 @@
 	title = "Supply crew"
 	department_id = "supply"
 
-#undef STATION_CREW_TRAITOR_DELAY
+#undef STATION_CREW_THREAT_DELAY
