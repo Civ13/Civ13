@@ -474,7 +474,7 @@ mob/living/simple_animal/hostile/wizard/moldy_man/lieutenant/death()
 	wander = FALSE
 	stop_automated_movement = TRUE
 	faction = "School"
-	var/mob/living/human/active_student = null
+	LAZY_VAR(/mob/living/human, active_student)
 	var/phase = 1
 	var/blocks_done = 0
 	var/spell_cooldown = 0
@@ -486,7 +486,7 @@ mob/living/simple_animal/hostile/wizard/moldy_man/lieutenant/death()
 	if (stat || !loc)
 		return
 	if (!active_student || active_student.stat || get_dist(src, active_student) > 10)
-		active_student = null
+		SET_LAZY(active_student, null)
 		phase = 1
 		blocks_done = 0
 		if (l_hand) qdel(l_hand)
@@ -566,7 +566,7 @@ mob/living/simple_animal/hostile/wizard/moldy_man/lieutenant/death()
 		return
 	if (!r_hand && !l_hand)
 		var/mob/living/human/H = active_student
-		active_student = null
+		SET_LAZY(active_student, null)
 		phase = 1
 		blocks_done = 0
 		
@@ -588,7 +588,7 @@ mob/living/simple_animal/hostile/wizard/moldy_man/lieutenant/death()
 		qdel(src)
 		return
 	var/mob/living/human/H = active_student
-	active_student = null
+	SET_LAZY(active_student, null)
 	phase = 1
 	blocks_done = 0
 	if (l_hand)

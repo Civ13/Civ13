@@ -8,8 +8,8 @@
 	crushable = FALSE
 	var/broken = FALSE
 	var/reversed = FALSE
-	var/obj/structure/vehicleparts/axis/axis = null
-	var/obj/structure/vehicleparts/frame/connected = null
+	LAZY_VAR(/obj/structure/vehicleparts/axis, axis)
+	LAZY_VAR(/obj/structure/vehicleparts/frame, connected)
 	var/ntype = "wheel"
 	var/base_icon = ""
 	var/movement_icon = ""
@@ -113,9 +113,9 @@
 				dir = VP.axis.dir
 
 				VP.axis.wheels += src
-				axis = VP.axis
-				connected = VP
-				VP.mwheel = src
+				SET_LAZY(axis, VP.axis)
+				SET_LAZY(connected, VP)
+				SET_LAZY_ON(VP, mwheel, src)
 				forceMove(VP)
 				playsound(loc, 'sound/effects/lever.ogg', 80, TRUE)
 				return
@@ -152,9 +152,9 @@
 			while (src in axis.masts)
 				axis.masts -= src
 		if (connected && connected.mwheel == src)
-			connected.mwheel = null
-		axis = null
-		connected = null
+			SET_LAZY_ON(connected, mwheel, null)
+		SET_LAZY(axis, null)
+		SET_LAZY(connected, null)
 		..()
 
 

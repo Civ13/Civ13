@@ -40,13 +40,13 @@
 
 	var/use_me = TRUE //Allows all mobs to use the me verb by default, will have to manually specify they cannot
 	var/damageoverlaytemp = FALSE
-	var/atom/movable/using_object = null
-	var/obj/item/drone_controller/using_drone = null
+	var/tmp/atom/movable/using_object = null
+	var/obj/item/drone_controller/using_drone = null // carried
 	var/poll_answer = 0.0
 	var/sdisabilities = FALSE	//Carbon
 	var/disabilities = FALSE	//Carbon
 
-	var/atom/movable/pulling = null
+	LAZY_VAR(/atom/movable, pulling)
 	var/other_mobs = null
 	var/next_move = null
 	var/transforming = null	//Carbon
@@ -89,15 +89,15 @@
 	var/a_intent = I_HELP//Living
 	var/defense_intent = I_DODGE//Living. For dodging and parrying.
 	var/m_intent = "walk"//Living
-	var/obj/buckled = null//Living
+	LAZY_VAR(/obj, buckled)  //Living
 	var/middle_click_intent = "kick" //For doing different things with middle click.
-	var/obj/item/shoulder = null//Living
-	var/obj/item/eyes = null//Living
-	var/obj/item/l_hand = null//Living
-	var/obj/item/r_hand = null//Living
-	var/obj/item/weapon/back = null//Human/Monkey
+	var/obj/item/shoulder = null // carried: Living
+	var/obj/item/eyes = null // carried: Living
+	var/obj/item/l_hand = null // carried: Living
+	var/obj/item/r_hand = null // carried: Living
+	var/obj/item/weapon/back = null // carried: Human/Monkey
 	var/obj/item/weapon/storage/s_active = null//Carbon
-	var/obj/item/clothing/mask/wear_mask = null//Carbon
+	var/obj/item/clothing/mask/wear_mask = null // carried: Carbon
 
 	var/datum/hud/hud_used = null
 

@@ -26,11 +26,12 @@
 	if (NEAR)
 		var/obj/item/football/FB = src.football
 		src.do_attack_animation(src.football)
-		src.football = null
-		FB.owner = null
-		FB.last_owner = src
+		SET_WEAK(football, null)
+		SET_WEAK_ON(FB, owner, null)
+		SET_WEAK_ON(FB, last_owner, src)
 		FB.throw_at(NEAR, FB.throw_range, FB.throw_speed, src)
 		src.do_attack_animation(get_step(src,src.dir))
+		limb_act("kick")
 		playsound(loc, 'sound/effects/football_kick.ogg', 100, 1)
 		visible_message("[src] passes \the [FB] to [NEAR].")
 		leisure_football(src, NEAR)
@@ -42,15 +43,15 @@
 		if (football)
 			var/obj/item/football/FB = football
 			src.do_attack_animation(football)
-			limb_act("kick")
-			FB.last_owner = src
+			SET_WEAK_ON(FB, last_owner, src)
 			if (A)
 				FB.throw_at(A, FB.throw_range, FB.throw_speed, src)
 			else
 				football_shoot_target(FB)
-			FB.owner = null
-			football = null
+			SET_WEAK_ON(FB, owner, null)
+			SET_WEAK(football, null)
 			do_attack_animation(get_step(src,src.dir))
+			limb_act("kick")
 			playsound(loc, 'sound/effects/football_kick.ogg', 100, 1)
 			visible_message("[src] kicks \the [FB.name].")
 			return
@@ -84,10 +85,10 @@
 					do_attack_animation(get_step(src,src.dir))
 					HM.Weaken(1)
 					if (HM.football)
-						HM.football.last_owner = HM
-						HM.football.owner = null
+						SET_WEAK_ON(HM.football, last_owner, HM)
+						SET_WEAK_ON(HM.football, owner, null)
 						HM.football.throw_at(get_step(HM.loc,HM.dir), 1, 1, HM)
-						HM.football = null
+						SET_WEAK_ON(HM, football, null)
 					return
 				else
 					visible_message("<font color='yellow'>[src] tries to tackle [HM] but fails!</font>")
@@ -121,10 +122,10 @@
 				if (prob(35) && opponent_has_ball)
 					src.visible_message("<font color='red'>[src] takes the ball from [A]!</font>")
 					playsound(src.loc, 'sound/weapons/punch1.ogg', 50, 1)
-					A.football = null
-					opponent_has_ball.last_owner = src
-					opponent_has_ball.owner = src
-					src.football = opponent_has_ball
+					SET_WEAK_ON(A, football, null)
+					SET_WEAK_ON(opponent_has_ball, last_owner, src)
+					SET_WEAK_ON(opponent_has_ball, owner, src)
+					SET_WEAK(football, opponent_has_ball)
 					opponent_has_ball.forceMove(src.loc)
 				else
 					src.visible_message("<font color='yellow'>[src] pressures [A]!</font>")
@@ -143,8 +144,8 @@
 					if (!src.put_in_active_hand(FB) || FB.loc != src)
 						return // lying down or a full hand: no catch (#6292)
 					FB.pickup(src)
-					src.football = null
-					FB.owner = null
+					SET_WEAK(football, null)
+					SET_WEAK_ON(FB, owner, null)
 					visible_message("<font color='yellow'>[src] picks up the ball!</font>")
 					return
 
@@ -160,16 +161,16 @@
 						return // lying down or a full hand: the ball is not caught (#6292)
 					visible_message("<font color='yellow'>[src] blocks and picks up the ball!</font>")
 					if (FB.owner)
-						FB.owner.football = null
-						FB.owner = null
-					FB.last_owner = src
+						SET_WEAK_ON(FB.owner, football, null)
+						SET_WEAK_ON(FB, owner, null)
+					SET_WEAK_ON(FB, last_owner, src)
 					FB.pickup(src)
 					src.do_attack_animation(get_step(loc,src.dir))
 					return
 			else
-				src.football = FB
-				FB.owner = src
-				FB.last_owner = src
+				SET_WEAK(football, FB)
+				SET_WEAK_ON(FB, owner, src)
+				SET_WEAK_ON(FB, last_owner, src)
 				FB.update_movement()
 
 //bumping into people in football mode
@@ -178,20 +179,20 @@
 	if (istype(AM, /obj/item/football))
 		var/obj/item/football/FB = AM
 		if (!FB.owner && !src.football)
-			FB.owner = src
-			FB.last_owner = src
-			src.football = FB
+			SET_WEAK_ON(FB, owner, src)
+			SET_WEAK_ON(FB, last_owner, src)
+			SET_WEAK(football, FB)
 			FB.update_movement()
 	else if (istype(AM, /mob/living/human))
 		var/mob/living/human/HM = AM
 		if (HM.civilization != src.civilization && (HM.dir == OPPOSITE_DIR(src.dir) || findtext(HM.original_job_title, "goalkeeper") || findtext(src.original_job_title, "goalkeeper")))
 			if (src.football)
-				src.football.last_owner = src
-				src.football.owner = null
-				src.football = null
+				SET_WEAK_ON(src.football, last_owner, src)
+				SET_WEAK_ON(src.football, owner, null)
+				SET_WEAK(football, null)
 				visible_message("[src] bumps into [HM] and loses control of the ball!")
 			else if (HM.football)
-				HM.football.last_owner = HM
-				HM.football.owner = null
-				HM.football = null
+				SET_WEAK_ON(HM.football, last_owner, HM)
+				SET_WEAK_ON(HM.football, owner, null)
+				SET_WEAK_ON(HM, football, null)
 				visible_message("[HM] bumps into [src] and loses control of the ball!")

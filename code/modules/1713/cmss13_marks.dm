@@ -322,7 +322,7 @@ var/global/list/field_marks = list()
 	mouse_opacity = 0
 	anchored = TRUE
 	invisibility = 101
-	var/tmp/obj/structure/searchlight/source
+	var/tmp/obj/structure/searchlight/source // holder
 
 /obj/effect/searchlight_beam/persistence_runtime_var(key)
 	return key == "source" || ..()
@@ -343,7 +343,7 @@ var/global/list/field_marks = list()
 	density = TRUE
 	dir = NORTH
 	var/on = FALSE
-	var/tmp/obj/effect/searchlight_beam/beam
+	var/tmp/obj/effect/searchlight_beam/beam // owned
 
 /obj/structure/searchlight/persistence_runtime_var(key)
 	return key == "beam" || ..()

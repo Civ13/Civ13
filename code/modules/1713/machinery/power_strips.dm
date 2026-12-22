@@ -57,7 +57,7 @@
 			if (feed_ok(P))
 				feed = P
 				best_dist = distance
-	powersource = feed ? feed.powersource : null
+	SET_LAZY(powersource, feed ? feed.powersource : null)
 	return feed ? TRUE : FALSE
 
 // Kept cheap: only the remembered outlet is checked here. find_feed() looks
@@ -66,7 +66,7 @@
 	if (QDELETED(src) || !registered || !anchored || !isturf(loc) || !switched_on || !feed_ok(feed))
 		return FALSE
 	if (powersource != feed.powersource)
-		powersource = feed.powersource
+		SET_LAZY(powersource, feed.powersource)
 	return TRUE
 
 /obj/structure/power_point/power_strip/attach_cable()
@@ -80,7 +80,7 @@
 	var/list/previous = served.Copy()
 	release_all()
 	feed = null
-	powersource = null
+	SET_LAZY(powersource, null)
 	update_icon()
 	for (var/obj/O in previous)
 		if (!QDELETED(O) && !O.power_point && !O.powersource)
@@ -93,7 +93,7 @@
 	if (powersource)
 		powersource.connections -= src
 	feed = null
-	powersource = null
+	SET_LAZY(powersource, null)
 	update_icon()
 	// Outlets come back on load too; plug in once they have.
 	addtimer(CALLBACK(src, PROC_REF(plug_in_after_load)), 10)

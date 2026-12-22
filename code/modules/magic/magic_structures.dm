@@ -292,7 +292,7 @@
 			to_chat(H, SPAN_WARNING("Failed to spawn the training dummy. Please try again."))
 			return
 
-		TD.active_student = H
+		SET_LAZY_ON(TD, active_student, H)
 		TD.phase = 1
 		TD.blocks_done = 0
 		TD.dir = get_dir(TD, H)
@@ -302,10 +302,13 @@
 
 		// Monitor student position - abort if they leave the dueling square
 		spawn(0)
-			while (TD && !isnull(TD.loc) && TD.active_student == H)
+			while (TD && !isnull(TD.loc) && (TD.active_student == H || QDELETED(H)))
 				sleep(5) // check every 0.5 seconds
 				if (!TD || isnull(TD.loc))
 					break // trial already finished naturally
+				if (QDELETED(H)) // the student is gone, which also cleared active_student
+					TD.abort_trial()
+					break
 				if (TD.active_student != H)
 					break // trial ended another way
 				if (get_turf(H) != gem_turf || H.stat)

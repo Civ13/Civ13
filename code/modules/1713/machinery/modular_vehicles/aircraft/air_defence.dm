@@ -169,7 +169,7 @@
 	weight = 8
 	slot_flags = SLOT_SHOULDER
 	flags = NOBLUDGEON
-	var/obj/item/guided_missile/loaded = null
+	var/obj/item/guided_missile/loaded = null // carried
 
 /obj/item/weapon/sam_launcher/loaded/New()
 	..()

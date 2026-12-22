@@ -629,7 +629,7 @@ var/global/list/air_hull_crafts = list()
 
 /datum/craft/air
 	name = "airship"
-	var/tmp/obj/effect/air_hull_shadow/shadow
+	var/tmp/obj/effect/air_hull_shadow/shadow // owned
 	var/tmp/turf/shadow_anchor
 
 /datum/craft/air/New(datum/craft_body/new_body)

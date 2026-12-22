@@ -22,6 +22,14 @@
 	for (var/key in (islist(index["retired"]) ? index["retired"] : null))
 		retired[key] = TRUE
 	var/list/revoked = shared_records.pending_revokes()
+	// A revoke the coordinator does not have yet, of a record only its snapshot still holds.
+	for (var/target in revoked)
+		var/list/revoke = revoked[target]
+		var/kind = revoke["body"]["target_kind"]
+		var/list/settled = kind == "character_adopted" ? adopted : (kind == "character_retired" ? retired : null)
+		for (var/key in settled?.Copy())
+			if (character_slot_record_id(kind, revoke["ckey"], key) == target)
+				settled -= key
 	for (var/list/record in shared_records.load_journal())
 		var/list/body = record["body"]
 		if (!(record["kind"] in list("character_adopted", "character_retired")) || !istext(body?["owner"]))
@@ -106,7 +114,9 @@ var/global/list/discord_characters_settling // ckeys whose slots are being looke
 		if ("wait")
 			return unsure
 		if ("none")
-			discord_character_retire(ckey, key, name) // it died, so there is nothing to keep
+			if (discord_character_retire(ckey, key, name) && processes.client) // it died, so there is nothing to keep but the wait
+				var/list/waits = processes.client.logged_next_normal_respawns
+				waits[ckey] = max(waits[ckey], waits[key])
 			return null
 	var/list/state = character_slot_state(ckey, TRUE)
 	var/list/names = state["names"]
@@ -128,10 +138,31 @@ var/global/list/discord_characters_settling // ckeys whose slots are being looke
 		return null
 	return "You made [name] in Discord before you linked this BYOND account, and all your character slots are taken. Choose which character to keep in OOC > Characters."
 
-/// Puts the character under key in slot of ckey. Returns TRUE when it was recorded.
-/proc/discord_character_adopt(ckey, key, name, slot)
-	if (!shared_records.add(ckey, "character_adopted", list("slot" = slot, "owner" = key, "name" = name), "", "", character_slot_record_id("character_adopted", ckey, key)))
+/// Adds records under ckey, each list(kind, body), in one write: all of them or none. body has the "owner" key. Returns TRUE when they are on disk.
+/proc/discord_character_record(ckey, list/rows)
+	var/before = length(shared_records.load_journal())
+	var/done = TRUE
+	shared_records.hold_save = TRUE
+	for (var/list/row in rows)
+		var/list/body = row[2]
+		if (!shared_records.add(ckey, row[1], body, "", "", character_slot_record_id(row[1], ckey, body["owner"])))
+			done = FALSE
+	shared_records.hold_save = FALSE
+	if (done && shared_records.save_journal())
+		return TRUE
+	shared_records.journal.Cut(before + 1)
+	owner_keys_refresh()
+	return FALSE
+
+/// Puts the character under key in slot of ckey, in place of the one under lost_owner when given. Returns TRUE when it was recorded.
+/proc/discord_character_adopt(ckey, key, name, slot, lost_owner, lost_name)
+	var/list/rows = list(list("character_adopted", list("slot" = slot, "owner" = key, "name" = name)))
+	if (lost_owner)
+		rows += list(list("character_retired", list("owner" = lost_owner, "name" = lost_name)))
+	if (!discord_character_record(ckey, rows))
 		return FALSE
+	if (lost_owner)
+		log_game("Character slots: [ckey] gave up [lost_name] ([lost_owner]).")
 	shared_records.add(ckey, "character_named", list("slot" = slot, "name" = name))
 	character_slot_forget(ckey)
 	log_game("Character slots: [name], made in Discord ([key]), is now slot [slot] of [ckey].")
@@ -139,7 +170,7 @@ var/global/list/discord_characters_settling // ckeys whose slots are being looke
 
 /// Records that ckey's player gave up the character under owner. Returns TRUE when it was recorded.
 /proc/discord_character_retire(ckey, owner, name)
-	if (!shared_records.add(ckey, "character_retired", list("owner" = owner, "name" = name), "", "", character_slot_record_id("character_retired", ckey, owner)))
+	if (!discord_character_record(ckey, list(list("character_retired", list("owner" = owner, "name" = name)))))
 		return FALSE
 	log_game("Character slots: [ckey] gave up [name] ([owner]).")
 	return TRUE
@@ -196,7 +227,10 @@ var/global/list/discord_characters_settling // ckeys whose slots are being looke
 	why = discord_character_lose_refusal(owner, lost)
 	if (why)
 		return why
-	if (!discord_character_retire(ckey, owner, lost) || slot && !discord_character_adopt(ckey, key, name, slot))
+	// The check above may have taken a while.
+	if (!C || discord_character_waiting(ckey) != key || slot && owner_key_for(ckey, slot) != owner)
+		return "That is already settled."
+	if (slot ? !discord_character_adopt(ckey, key, name, slot, owner, lost) : !discord_character_retire(ckey, owner, lost))
 		return "Your choice could not be recorded. Try again in a minute."
 	to_chat(C, SPAN_NOTICE(slot ? "[name] is now your character [slot]." : "You gave up [name]."))
 	character_retired_sweep()
@@ -207,8 +241,11 @@ var/global/list/discord_characters_settling // ckeys whose slots are being looke
 
 /// Returns why the character under owner can't be given up now, or null.
 /proc/discord_character_lose_refusal(owner, name)
-	if (owner_key_whereabouts(owner) == "wait")
-		return "[name] is still travelling, or the world is saving. Try again in a minute."
+	switch (owner_key_whereabouts(owner))
+		if ("wait")
+			return "[name] is still travelling, or the world is saving. Try again in a minute."
+		if ("away") // only that land knows whether they are hurt, held or wanted
+			return "[name] is in another land. You can only give them up in the land where they are."
 	var/mob/living/human/H = region_home_living_body(owner)
 	var/why = H?.character_slot_body_refusal()
 	return why ? "[name] [why], so you can't give them up now." : null

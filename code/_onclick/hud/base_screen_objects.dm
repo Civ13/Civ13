@@ -18,8 +18,8 @@
 	layer = 20.0
 	plane = HUD_PLANE
 
-	var/obj/master = null //A reference to the object in the slot. Grabs or items, generally.
-	var/mob/living/parentmob
+	var/obj/master = null // holder: A reference to the object in the slot. Grabs or items, generally.
+	var/mob/living/parentmob // holder
 	var/process_flag = FALSE
 	var/hideflag = FALSE
 

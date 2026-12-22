@@ -104,7 +104,7 @@
 	vis_flags = VIS_INHERIT_PLANE | VIS_INHERIT_LAYER
 	mouse_opacity = 0
 	// The spinning sprite it carries.
-	var/obj/screen/orbit_sky_rock_body/body
+	var/obj/screen/orbit_sky_rock_body/body // owned
 	// When its crossing (and the pause after it) is over.
 	var/next_cross = 0
 

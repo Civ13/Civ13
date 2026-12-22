@@ -54,7 +54,7 @@ By design, d1 is the smallest direction and d2 is the highest
 	var/currentflow = 0 //reserved demand in this connected component
 	var/tilepos = "under"
 	var/tiledir = "horizontal" // "horizontal", "vertical" or "corner" (cable_shapes.dm)
-	var/obj/structure/vehicleparts/frame/wiring_frame
+	LAZY_VAR(/obj/structure/vehicleparts/frame, wiring_frame)
 
 /obj/structure/cable/verb/hiding()
 	set category = null
@@ -314,13 +314,13 @@ By design, d1 is the smallest direction and d2 is the highest
 		if (J.wiring_frame != src)
 			continue
 		J.disconnect_cables()
-		J.wiring_frame = null
+		SET_LAZY_ON(J, wiring_frame, null)
 		J.anchored = FALSE
 	for (var/obj/structure/cable/C in site) // any storey: matched by the frame they are wired to
 		if (C.wiring_frame != src)
 			continue
 		C.disconnect()
-		C.wiring_frame = null
+		SET_LAZY_ON(C, wiring_frame, null)
 
 // A consumer reaches its cable when it stands on or next to it, or when a
 // power point on that cable serves it from further away (power_points.dm).
@@ -454,7 +454,7 @@ var/global/cable_identity_sequence = 0
 
 /// Clears this object's power source and marks it unpowered.
 /obj/proc/clear_cable_connection()
-	powersource = null
+	SET_LAZY(powersource, null)
 	powered = FALSE
 
 // One graph for delivery and storage. Ordinary cable links require local
@@ -806,7 +806,7 @@ var/global/cable_identity_sequence = 0
 	var/atom/previous_location = loc
 	. = ..()
 	if (. && loc != previous_location)
-		wiring_frame = null
+		SET_LAZY(wiring_frame, null)
 		disconnect()
 
 /obj/structure/cable/forceMove(atom/destination, var/special_event)
@@ -814,7 +814,7 @@ var/global/cable_identity_sequence = 0
 	. = ..()
 	// A craft carries its wiring whole (craft/rigid_move.dm).
 	if (. && loc != previous_location && !craft_carrying())
-		wiring_frame = null
+		SET_LAZY(wiring_frame, null)
 		disconnect()
 
 // Plastic insulation and copper are both paid before cable is created.

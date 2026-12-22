@@ -244,7 +244,7 @@
 			continue
 		dead.on = FALSE
 		dead.update_icon()
-		engine = E
+		SET_LAZY(engine, E)
 		pilot_message(SPAN_DANGER("An engine has stopped. She flies on with what is left."))
 		return TRUE
 	return FALSE

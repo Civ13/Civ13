@@ -25,7 +25,7 @@
 	var/max_water = FIRE_PUMP_MAX_WATER
 	var/hose_length = FIRE_PUMP_HOSE // how far from here the nozzle reaches
 	var/nozzle_type = /obj/item/weapon/fire_nozzle
-	var/tmp/obj/item/weapon/fire_nozzle/nozzle
+	var/tmp/obj/item/weapon/fire_nozzle/nozzle // owned
 
 /obj/structure/fire_pump/persistence_runtime_var(key)
 	return key == "nozzle" || ..()
@@ -180,7 +180,7 @@
 	throwforce = WEAPON_FORCE_HARMLESS
 	w_class = ITEM_SIZE_LARGE
 	should_save = FALSE // the engine makes a fresh one when it is next needed
-	var/tmp/obj/structure/fire_pump/pump
+	var/tmp/obj/structure/fire_pump/pump // holder
 	var/tmp/next_spray = 0
 
 /obj/item/weapon/fire_nozzle/persistence_runtime_var(key)

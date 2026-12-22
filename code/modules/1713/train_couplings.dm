@@ -19,8 +19,8 @@
 /obj/structure/trains
 	var/front_coupling = TRAIN_COUPLING_HEALTH
 	var/rear_coupling = TRAIN_COUPLING_HEALTH
-	var/tmp/obj/effect/train_coupler/coupler_f = null
-	var/tmp/obj/effect/train_coupler/coupler_r = null
+	var/tmp/obj/effect/train_coupler/coupler_f = null // owned
+	var/tmp/obj/effect/train_coupler/coupler_r = null // owned
 
 /obj/structure/trains/on_runtime_spawn()
 	..()
@@ -146,9 +146,9 @@
 	var/way = motion ? travel_way(motion) : null
 	var/other_way = motion ? other.travel_way(motion) : null
 	if (coupling_end_ahead(front))
-		other.connected = null
+		SET_LAZY_ON(other, connected, null)
 	else
-		connected = null
+		SET_LAZY(connected, null)
 	settle_train_order()
 	other.settle_train_order()
 	update_couplers()

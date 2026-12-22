@@ -126,7 +126,7 @@
 		keyed_vehicle_id = null
 		key_generation = 0
 		if (N.engine)
-			N.engine.key_axis = N
+			SET_LAZY_ON(N.engine, key_axis, N)
 	name = initial(name)
 	color = initial(color)
 	if (GLOB.nanomanager)

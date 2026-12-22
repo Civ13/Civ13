@@ -234,13 +234,13 @@
 		if (!(riding_mob in range(1,src)))
 			var/mob/living/simple_animal/old_mount = riding_mob
 			riding = FALSE
-			riding_mob = null
+			SET_LAZY(riding_mob, null)
 			var/mob/living/human/H = src
 			forceMove(H.loc)
 			if (!QDELETED(old_mount) && old_mount.rider == src && riding_mob != old_mount)
 				old_mount.npc_subtile_pending_intent = null
 				old_mount.ride = FALSE
-				old_mount.rider = null
+				SET_LAZY_ON(old_mount, rider, null)
 				old_mount.update_icons()
 				if (!QDELETED(old_mount) && !old_mount.ride && isnull(old_mount.rider) && riding_mob != old_mount)
 					old_mount.stop_automated_movement = FALSE

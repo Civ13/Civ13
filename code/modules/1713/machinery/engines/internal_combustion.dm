@@ -67,7 +67,7 @@
 		return TRUE
 	if (istype(W, /obj/item/weapon/reagent_containers/glass/barrel) && fueltank == null)
 		user.drop_from_inventory(W)
-		fueltank = W
+		SET_LAZY(fueltank, W)
 		W.anchored = TRUE
 		to_chat(user, "You connect \the [W] to the [src].")
 		user.setClickCooldown(DEFAULT_ATTACK_COOLDOWN)
@@ -93,7 +93,7 @@
 				power_off_connections()
 				fueltank.anchored = FALSE
 				to_chat(usr, "You disconnect the fuel tank from the [src].")
-				fueltank = null
+				SET_LAZY(fueltank, null)
 				update_icon()
 				return
 			else
@@ -104,7 +104,7 @@
 		power_off_connections()
 		fueltank.anchored = FALSE
 		to_chat(usr, "You disconnect the fuel tank from the [src].")
-		fueltank = null
+		SET_LAZY(fueltank, null)
 		update_icon()
 		return
 

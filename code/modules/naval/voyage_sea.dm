@@ -21,7 +21,7 @@
 
 /datum/voyage_sea
 	should_save = FALSE
-	var/obj/structure/hull_tiller/tiller
+	var/obj/structure/hull_tiller/tiller // holder
 	var/heading = 0
 	var/list/images = list()   // One override image per water tile round her.
 	var/list/watchers = list() // Clients that see them.

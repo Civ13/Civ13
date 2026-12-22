@@ -37,13 +37,13 @@ var/global/list/car_workshop_prototypes = list()
 	return P
 
 /obj/structure/car_workshop/persistence_runtime_var(key)
-	return (key in list("busy", "assembly_time", "powerneeded", "powersource", "project_frames")) || ..(key)
+	return (key in list("busy", "assembly_time", "powerneeded", "powersource_ref", "project_frames")) || ..(key)
 
 /obj/structure/car_workshop/after_load()
 	..()
 	busy = FALSE
 	powerneeded = 0
-	powersource = null
+	SET_LAZY(powersource, null)
 	// A press saved before it had its own art comes back with it.
 	icon = initial(icon)
 	icon_state = initial(icon_state)
@@ -232,7 +232,7 @@ var/global/list/car_workshop_prototypes = list()
 		if (powersource)
 			powersource.update_power(0, 1, src)
 			powersource.connections -= src
-		powersource = O
+		SET_LAZY(powersource, O)
 		powersource.connections |= src
 		to_chat(H, SPAN_NOTICE("You connect \the [src] to the power cable."))
 		return
@@ -400,7 +400,7 @@ var/global/list/car_workshop_prototypes = list()
 	power_point_forget_owner()
 	if (powersource)
 		power_point_unlink_source()
-	powersource = best
+	SET_LAZY(powersource, best)
 	best.connections |= src
 
 // The cable a press picked (or kept from an earlier pick) can be a dead stub
@@ -422,7 +422,7 @@ var/global/list/car_workshop_prototypes = list()
 		power_point_forget_owner()
 		if (powersource)
 			power_point_unlink_source()
-		powersource = C
+		SET_LAZY(powersource, C)
 		C.connections |= src
 		if (..())
 			return TRUE
@@ -504,17 +504,17 @@ var/global/list/car_workshop_prototypes = list()
 			O.anchored = TRUE
 			if (istype(O, /obj/structure/vehicleparts/frame))
 				var/obj/structure/vehicleparts/frame/F = O
-				F.axis = A
+				SET_LAZY_ON(F, axis, A)
 				A.components += F
 			if (istype(O, /obj/structure/engine/internal))
-				A.engine = O
-				A.engine.key_axis = A
+				SET_LAZY_ON(A, engine, O)
+				SET_LAZY_ON(A.engine, key_axis, A)
 				A.engine.engineclass = istype(A, /obj/structure/vehicleparts/axis/car) ? "carengine" : "engine"
 				A.engine.icon = 'icons/obj/vehicles/vehicleparts.dmi'
 			// A traction engine's steam engine keeps its own look (traction_engine.dm).
 			else if (istype(O, /obj/structure/engine) && A.runs_on_steam())
-				A.engine = O
-				A.engine.key_axis = A
+				SET_LAZY_ON(A, engine, O)
+				SET_LAZY_ON(A.engine, key_axis, A)
 			if (istype(O, /obj/structure/bed/chair/drivers))
 				D = O
 	if (!D || !A.engine)
@@ -524,19 +524,19 @@ var/global/list/car_workshop_prototypes = list()
 		return null
 	A.check_corners()
 	A.loc = A.corners[2]
-	D.axis = A
-	A.wheel = D.wheel
-	A.wheel.control = locate(/obj/structure/vehicleparts/frame) in D.loc
+	SET_LAZY_ON(D, axis, A)
+	SET_LAZY_ON(A, wheel, D.wheel)
+	SET_LAZY_ON(A.wheel, control, locate(/obj/structure/vehicleparts/frame) in D.loc)
 	for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/F in parts)
-		A.engine.fueltank = F
+		SET_LAZY_ON(A.engine, fueltank, F)
 		F.icon_state = "fueltank_incar"
 	for (var/obj/structure/vehicleparts/movement/W in parts)
 		var/obj/structure/vehicleparts/frame/F = locate() in W.loc
 		W.MouseDrop(F)
 	for (var/obj/structure/lamp/lamp_small/tank/L in parts)
-		L.connection = A.engine
+		SET_LAZY_ON(L, connection, A.engine)
 	for (var/obj/structure/vehicleparts/license_plate/P in parts)
-		P.axis = A
+		SET_LAZY_ON(P, axis, A)
 		P.reg_number = A.reg_number
 		P.name = A.reg_number
 	// The turning matrix is square, including empty space alongside the body.
@@ -545,7 +545,7 @@ var/global/list/car_workshop_prototypes = list()
 			var/turf/T = locate(x + dx, y + dy, z)
 			if (!(locate(/obj/structure/vehicleparts/frame) in T))
 				var/obj/effect/pseudovehicle/P = new(T)
-				P.link = A
+				SET_LAZY_ON(P, link, A)
 				P.dir = SOUTH
 				A.components += P
 	A.check_matrix()

@@ -49,7 +49,8 @@ first. Once the accounts are linked, the character made in Discord:
 
 It is settled when the player logs in to a persistent land or opens the page. A character that is
 travelling, or a land that is saving, puts it off. Injury, restraint, custody and warrants stop a
-character from being given up, as they stop a switch.
+character from being given up, as they stop a switch. Only the land they are in knows, so a character
+can only be given up there. Replacing one is a single write of both records.
 
 Nothing saved is renamed. An adopted character keeps `d:<Discord ID>` as its owner key, and
 `owner_key_for`, `owner_key_slot` and `owner_key_account` read it as that slot of the ckey. Two
@@ -70,4 +71,5 @@ character and the account's others.
 ## Hosts
 
 Update the host scripts (transfer agents and coordinator) before the worlds: older agents
-refuse `d:` keys in records, bans and home requests.
+refuse `d:` keys in records, bans and home requests. Never go back to such a coordinator once
+someone has played without a ckey: it acknowledges the `d:` records without storing them.

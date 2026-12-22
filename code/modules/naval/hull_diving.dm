@@ -363,7 +363,7 @@
 		var/obj/item/stack/cable_coil/CC = W
 		var/obj/structure/cable/CB = CC.place_turf(get_turf(src), user, turn(get_dir(user, src), 180))
 		if (CB)
-			powersource = CB
+			SET_LAZY(powersource, CB)
 			CB.connections |= src
 			to_chat(user, SPAN_NOTICE("You cable \the [src]."))
 		return

@@ -7,7 +7,7 @@
 
 /datum/divine_covenant_runtime
 	should_save = FALSE
-	var/mob/caster
+	var/mob/caster // holder
 	var/client/caster_client
 	var/deity_id
 	var/list/operator_ckeys = list()

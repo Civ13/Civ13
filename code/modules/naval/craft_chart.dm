@@ -73,7 +73,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 
 /datum/chart_token/harbour
 	kind = "harbour"
-	var/obj/structure/berth/quay/quay
+	var/obj/structure/berth/quay/quay // holder
 
 /datum/chart_token/harbour/place()
 	return (quay && !QDELETED(quay)) ? get_turf(quay) : null

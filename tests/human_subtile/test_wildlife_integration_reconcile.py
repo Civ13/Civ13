@@ -62,7 +62,7 @@ class IntegratedOwnership(unittest.TestCase):
   destroy=body(text,'/mob/living/simple_animal/Destroy()\n','/mob/living/simple_animal/death(')
   self.assertIn('if (F && F.actor == src)',destroy)
   self.assertLess(destroy.index('F.retire()'),destroy.index('if (!QDELETED(rider) && rider.riding_mob == src)'))
-  self.assertIn('rider.riding_mob = null',destroy)
+  self.assertIn('SET_LAZY_ON(rider, riding_mob, null)',destroy)
   self.assertIn('npc_subtile_pending_intent = null',destroy)
  def test_existing_swap_veto_and_los_context_are_retained(self):
   living=read('code/game/mob/living/living.dm')

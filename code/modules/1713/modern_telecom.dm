@@ -132,7 +132,7 @@ var/global/civ_telecom_cursor = 1
 	if (powersource)
 		powersource.update_power(-powerneeded, 1, src)
 		powersource.connections -= src
-	powersource = O
+	SET_LAZY(powersource, O)
 	powersource.connections |= src
 	if (previous && previous != powersource)
 		previous.update_power_leads()

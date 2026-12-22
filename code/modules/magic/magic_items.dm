@@ -386,7 +386,7 @@
 	armor = list(melee = 5, arrow = 0, gun = FALSE, energy = 0, bomb = 0, bio = 0, rad = 0)
 	slot_flags = SLOT_OCLOTHING
 	value = 200
-	var/mob/living/human/wearer = null
+	var/mob/living/human/wearer = null // holder
 	var/last_x = 0
 	var/last_y = 0
 	var/last_z = 0

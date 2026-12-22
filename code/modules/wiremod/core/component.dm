@@ -9,7 +9,7 @@
 
 	var/display_name = "Component"
 	var/category = COMPONENT_DEFAULT_CATEGORY
-	var/obj/item/integrated_circuit/parent
+	var/obj/item/integrated_circuit/parent // holder
 	// The number the editor names this component by while it is in a circuit.
 	// The circuit hands out a new one on every insertion and never reuses one,
 	// so a request for a removed component can never reach another.

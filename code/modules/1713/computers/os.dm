@@ -46,7 +46,7 @@
 	if (!console_operator_ready(m))
 		return
 	// A fresh physical interaction can take over a console whose browser closed.
-	user = m
+	SET_WEAK(user, m)
 	active_console_program = null
 	console_session_generation++
 	boot(operatingsystem)
@@ -65,7 +65,7 @@
 			active_console_program = loadedprogram
 			console_session_generation++
 			loadedprogram.origin = src
-			loadedprogram.user = H
+			SET_WEAK_ON(loadedprogram, user, H)
 			loadedprogram.do_html(H)
 			return
 

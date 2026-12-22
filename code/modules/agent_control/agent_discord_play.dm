@@ -711,6 +711,8 @@
 			var/why = discord_entry_refusal(id, H.persistence_owner_ckey, W.device) || discord_play_refusal(id, H, W.device)
 			if (why)
 				agent_fail("refused", why)
+			if (discord_watches?[id] != W)
+				agent_fail("watch_gone", "That watch has ended.")
 			if (QDELETED(H) || H.stat == DEAD || W.watched_body != H || discord_play_session(H)) // the check above may have taken a while
 				agent_fail("absent", "That character is not living in this land.")
 			// Whatever kept the character busy or safe while its player was away ends, as on joining.

@@ -12,10 +12,11 @@ with no messages between servers:
 - **The seed.** A region's lows, highs and storms for each 5-minute calendar slot come
   from `md5` of the region id and the slot, so every world works out the same systems.
   A slot brings a low or high 45% of the time, a low more often in winter and less often
-  in summer. Each storm place (one per 40,000 tiles, up to six) brings a storm at 21% of
-  the season's wet share: 2/3 in winter and spring, with half of those severe, and 1/2
-  in summer and fall. On a large map that comes to about one storm every eight minutes,
-  much as before. A storm forms on the front of the region's deepest low, or anywhere if
+  in summer. Each storm place (one per 40,000 tiles, up to `WEATHER_STORM_PLACES_MAX`, 26) brings a storm at 21% of
+  the season's wet share: 2/3 in the stormy half of the year, with half of those severe, and 1/2
+  in the other. The stormy half is winter and spring, or summer and fall in the tropics
+  (`weather_stormy_season`), where the rain follows the high sun. Rain therefore covers
+  about the same share of a continent as of Gaia. A storm forms on the front of the region's deepest low, or anywhere if
   there is none. Sizes, depths and lifetimes keep the old ranges.
 - **Courses.** Systems drift with the prevailing winds of their latitude: east between
   30 and 60 degrees, west in the tropics and near the poles, 40 degrees either way. They

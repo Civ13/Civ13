@@ -17,7 +17,7 @@ from source_adapter import extract
 SOURCE = (ROOT / 'code/modules/1713/punishment.dm').read_text(encoding='utf-8')
 FAMILIES = ('noose', 'gallows', 'cross', 'pillory', 'post_execution')
 GUARD = 'if (!QDELETED(src) && !hanging)'
-EFFECTS = ('target.persistence_set_loc(', 'hanging = target')
+EFFECTS = ('target.persistence_set_loc(', 'SET_LAZY(hanging, target)')
 
 
 def depth(line):

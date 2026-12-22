@@ -63,7 +63,7 @@ var/global/list/vehicle_offset_riders = list()
 				. |= T
 
 /datum/vehicle_offset
-	var/atom/movable/owner = null  // The vehicle (an axis, a one-object vehicle).
+	var/atom/movable/owner = null // holder: The vehicle (an axis, a one-object vehicle).
 	var/ox = 0                     // Shared offset, -16 to 15.
 	var/oy = 0
 	var/speed_x = 0                // Pixels per pulse, signed.

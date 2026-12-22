@@ -12,7 +12,7 @@
 	var/datatype = PORT_TYPE_ANY
 	var/value
 	var/datum/circuit_datatype/datatype_handler
-	var/obj/item/circuit_component/connected_component
+	var/obj/item/circuit_component/connected_component // holder
 
 /datum/port/New(obj/item/circuit_component/component, port_name, port_type = PORT_TYPE_ANY)
 	connected_component = component

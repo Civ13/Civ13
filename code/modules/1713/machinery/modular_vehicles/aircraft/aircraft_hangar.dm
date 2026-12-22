@@ -122,7 +122,7 @@
 		var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank/empty = new(old.loc)
 		empty.anchored = TRUE
 		empty.icon_state = "fueltank_incar"
-		E.fueltank = empty
+		SET_LAZY_ON(E, fueltank, empty)
 		qdel(old)
 	var/list/required = costs(model)
 	for (var/key in required)

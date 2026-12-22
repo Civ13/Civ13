@@ -384,7 +384,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 
 /// Connects object O to power through cable C.
 /proc/orbit_station_attach(obj/O, obj/structure/cable/C)
-	O.powersource = C
+	SET_LAZY_ON(O, powersource, C)
 	C.connections |= O
 
 // ---------------------------------------------------------------- layout

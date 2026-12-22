@@ -72,7 +72,7 @@
 
 /// Returns TRUE when it is night.
 /proc/sea_night()
-	return time_of_day == "Night" || time_of_day == "Dark Night"
+	return sun_is_down()
 
 // How far her lookout sees where she lies.
 /// Returns how far the craft's lookout can see, reduced by murk.

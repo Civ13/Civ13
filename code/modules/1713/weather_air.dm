@@ -125,9 +125,10 @@ var/global/datum/weather_air_grid/weather_air = null
 	if (!isnum(rh))
 		rh = 70
 	if (climate == "savanna")
-		if (season == SEASON_WET)
+		// The same wet and dry halves as its rain (climate_weather_state).
+		if (season == SEASON_WET || season == SEASON_SUMMER || season == SEASON_FALL)
 			rh = 80
-		else if (season == SEASON_DRY)
+		else
 			rh = 35
 	return rh
 
@@ -145,12 +146,14 @@ var/global/datum/weather_air_grid/weather_air = null
 	return clamp(100 * (WEATHER_AIR_E ** (17.62 * dew_c / (243.12 + dew_c) - 17.62 * temp_c / (243.12 + temp_c))), 0, 100)
 
 // Strongest storm and heat system over a point, as list(storm, heat, severe).
-/// Returns the strongest storm, heat and severity values of weather systems at x, y.
-/proc/weather_air_systems_at(x, y)
+/// Returns the strongest storm, heat and severity values of the weather systems in near at x, y.
+/proc/weather_air_systems_at(x, y, list/near = weather_systems)
 	var/storm = 0
 	var/heat = 0
 	var/severe = FALSE
-	for (var/datum/weather_system/S in weather_systems)
+	for (var/datum/weather_system/S in near)
+		if (abs(x - S.origin_x - S.vel_x * (world.time - S.origin_time)) >= S.radius_x * 1.1)
+			continue
 		var/strength = S.strength_at(x, y)
 		if (S.kind == WEATHER_SYSTEM_HEAT)
 			heat = max(heat, strength)
@@ -165,11 +168,16 @@ var/global/datum/weather_air_grid/weather_air = null
 	var/fraction = climate_season_fraction()
 	for (var/row = 0, row < rows, row++)
 		var/y = row * WEATHER_AIR_CELL + WEATHER_AIR_CELL / 2
+		// Only the systems that reach this row; strength_at() is 0 past 1.1 radii.
+		var/list/near = list()
+		for (var/datum/weather_system/S in weather_systems)
+			if (abs(y - S.centre_y()) < S.radius_y * 1.1)
+				near += S
 		for (var/col = 0, col < cols, col++)
 			var/x = col * WEATHER_AIR_CELL + WEATHER_AIR_CELL / 2
 			var/i = index(col, row)
 			var/climate = climates[i]
-			var/list/sky = weather_air_systems_at(x, y)
+			var/list/sky = weather_air_systems_at(x, y, near)
 			var/storm = sky[1]
 			var/heat = sky[2]
 			// Cloud: a storm's own cover, or a grey sky in near-saturated air.
