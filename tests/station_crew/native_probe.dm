@@ -218,6 +218,8 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		require(!(T.owner in list(captain.mind, officer.mind)), "picked the Captain or security")
 		require(istype(T.objectives[T.objectives.len], /datum/objective/escape), "traitor not told to escape")
 		pass("traitor_picked", list("traitor" = T.owner.name))
+		mark("wizard")
+		wizard_checks(M, dock, list(captain, officer, cook, tech, medic, clerk))
 		mark("shuttle")
 		require(!S.call_shuttle(captain.real_name), "shuttle refused the call")
 		deltimer(S.timer_id)
@@ -237,7 +239,7 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		cook.forceMove(inside)
 		cook.loft_wake_on(dock.storey_fitting)
 		require(S.shuttle_departs(), "shuttle did not leave")
-		require((cook.mind in S.escaped) && !(captain.mind in S.escaped), "escapees wrong: [S.escaped.len]")
+		require((cook.mind in S.escaped) && !(captain.mind in S.escaped), "escapees wrong: [S.escaped.len]; the cook at [cook.x],[cook.y] storey [storey_of(cook)], stat [cook.stat], hurt [cook.getBruteLoss()]/[cook.getBurnLoss()]/[cook.getOxyLoss()]/[cook.getToxLoss()]")
 		require(M.update_win_condition() && ticker.finished, "round did not end")
 		require(findtext(S.report, "Escaped: 1"), "report wrong")
 		pass("shuttle_round_end")
@@ -480,6 +482,7 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 /datum/station_crew_probe/proc/extended_checks(obj/map_metadata/station_crew/M, datum/station_shift/S, datum/crew_roster/R, obj/structure/escape_dock/dock, list/dock_turfs, mob/living/human/captain, mob/living/human/cook)
 	var/datum/station_threat/drawn = M.pick_threat()
 	require(!drawn && !antagonist_roles().len && R.hire_only, "extended: threat [drawn?.name], antagonists [antagonist_roles().len], hire_only [R.hire_only]")
+	require(!M.station_wizard_allowed() && !(new /datum/station_threat/wizard).can_run(20), "a wizard can come aboard the Extended station")
 	pass("no_traitors")
 	mark("station shuttle")
 	require(S.extended && S.shuttle == "idle" && S.ferry == "docked", "extended shift shuttles [S.shuttle], [S.ferry]")
@@ -618,6 +621,7 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 	var/datum/compartment/cabin_room = compartment_of(rider)
 	var/datum/compartment/dock_room = compartment_at(dock_room_tile, deck)
 	require(cabin_room && dock_room && cabin_room != dock_room && !cabin_room.breaches && !dock_room.breaches, "the shut hatches did not seal her cabin and the dock room apart")
+	rider.revive() // the thinned air out there half suffocated them
 	rider.forceMove(hall_tile)
 	rider.loft_wake_on(dock.storey_fitting)
 	pass("shuttle_flight", list("lane" = F.lane))
@@ -687,3 +691,156 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 /datum/station_crew_probe/proc/shuttle_home()
 	var/datum/station_shuttle/F = station_shuttle()
 	return F && F.at_dock()
+
+/// Runs proc_name of target with the arguments given and notes how long it took, in ms, under what in costs.
+/datum/station_crew_probe/proc/timed(list/costs, what, datum/target, proc_name, list/arguments = null)
+	var/before = world.tick_usage
+	. = call(target, proc_name)(arglist(arguments || list()))
+	costs[what] = max(costs[what] || 0, round((world.tick_usage - before) * world.tick_lag, 0.01)) // tick_lag is in ds: 1% of a tick of 1 ds is 1 ms
+
+/// Someone standing beside or near a wizard for a spell to work on.
+/datum/station_crew_probe/proc/bystander(turf/T, storey)
+	var/mob/living/human/station_crew_probe_actor/B = new(T)
+	require(station_put(B, T, storey), "no bystander at [T.x],[T.y] storey [storey]")
+	return B
+
+/// A landing in place with none of the crew near enough to be hurt.
+/datum/station_crew_probe/proc/quiet_landing(place, mob/living/mover)
+	for (var/i in 1 to 40)
+		var/list/landing = station_wizard_landing(place, mover)
+		if (!landing)
+			return null
+		. = landing
+		for (var/mob/living/L in trange(10, landing[1]))
+			if (L != mover && L.mind && storey_of(L) == landing[2])
+				. = null
+		if (.)
+			return
+
+/// The Wizard on the real station: every room the travel spells name, the den, each spell cast and timed, and nothing left behind.
+/datum/station_crew_probe/proc/wizard_checks(obj/map_metadata/station_crew/M, obj/structure/escape_dock/dock, list/crew)
+	var/list/names = list()
+	for (var/obj/structure/room_description/D in room_description_markers)
+		names |= D.room_name
+	var/list/places = station_wizard_places()
+	var/list/landings = list()
+	for (var/place in places)
+		for (var/room in places[place])
+			require(room in names, "the wizard's [place] names no such room: [room]")
+		for (var/i in 1 to 10)
+			var/list/landing = station_wizard_landing(place)
+			require(landing && station_cell_safe(landing[1], landing[2]), "no safe landing in [place]")
+			landings["[place]"] = landing[2]
+	var/pieces = length(loft_pieces)
+	var/list/around = list() // what it costs in ms to bring a wizard in, and any spoken line
+	var/list/costs = list() // and each spell, without its words
+	var/mob/living/human/station_crew_probe_actor/volunteer = new(dock.loc)
+	volunteer.mind = new /datum/mind("probewizard")
+	volunteer.mind.current = volunteer
+	var/datum/station_threat/wizard/threat = new
+	require(threat.can_run(7) && !threat.can_run(6), "the wizard's crew size")
+	require(timed(around, "arrival and den", threat, "arrive", list(volunteer)), "the wizard did not arrive")
+	var/datum/antagonist/wizard/W = null
+	for (var/datum/antagonist/wizard/A in antagonist_roles())
+		W = A
+	var/mob/living/human/H = W.owner.current
+	var/datum/station_wizard_den/den = W.den
+	require(den && den.holds(H), "the wizard is not in the den")
+	require(length(loft_pieces) == pieces + 99, "den pieces: [length(loft_pieces) - pieces]")
+	for (var/turf/T in den.tiles)
+		require(istype(T, /turf/floor/space) && abs(T.y - dock.y) > 12, "the den stands near the shuttle's lane at [T.x],[T.y]")
+	require(!length(station_hull_spots(dock.z, STATION_WIZARD_DEN_STOREY)), "debris could hit the den")
+	require(M.station_storm_shelter(storey_of(H)), "a radiation storm reaches the den")
+	W.points = 100
+	for (var/id in wizard_spell_catalogue())
+		W.learn(id)
+	require(W.spells.len == 12, "spells learnt: [W.spells.len]")
+	var/list/landing = station_wizard_landing("Medical", H)
+	require(wizard_travel(H, landing[1], landing[2]), "the wizard did not leave the den")
+	timed(around, "den closing", den, "poll")
+	require(QDELETED(den) && !W.den && length(loft_pieces) == pieces, "the den was not taken down")
+	timed(around, "any spoken line", H, "say", list("Good evening."))
+	// Each spell five times, in halls of different decks, with two people near. Everything wrong is listed at once.
+	var/list/problems = list()
+	for (var/id in W.spells)
+		var/datum/wizard_spell/S = W.spells[id]
+		for (var/place in list("Medical", "Engineering", "Science", "Crew deck", "Maintenance"))
+			landing = quiet_landing(place, H)
+			if (!(landing && station_put(H, landing[1], landing[2])))
+				problems += "no way to [place]"
+			H.revive()
+			H.sleeping = 0 // nobody plays this body
+			H.lying = FALSE
+			if (!wizard_robed(H)) // burnt away
+				wizard_equip(H)
+			S.ready_at = 0
+			// The words cost what any spoken line costs; timed apart, above.
+			var/words = S.words
+			S.words = null
+			var/storey = storey_of(H)
+			var/turf/here = H.loc
+			var/list/near = list()
+			for (var/turf/T in station_cells_reached(here, storey, 3))
+				if (T != here && near.len < 2 && station_cell_free(T, storey))
+					near += bystander(T, storey)
+			if (istype(S, /datum/wizard_spell/aimed))
+				var/datum/wizard_spell/aimed/F = S
+				for (var/obj/item/I in list(H.l_hand, H.r_hand))
+					H.drop_from_inventory(I)
+				if (!(F.cast(H)))
+					problems += "[S.name] did not light in [place]: [S.refusal(H)]"
+				if (!(timed(costs, S.name, F, "throw_at_target", list(H, near.len ? get_turf(near[1]) : get_step(H, H.dir)))))
+					problems += "[S.name] did not fly in [place]"
+			else if (istype(S, /datum/wizard_spell/teleport))
+				var/datum/wizard_spell/teleport/way = S
+				if (!(timed(costs, "[S.name] (finding a room)", way, "find_way", list(H, "Security"))))
+					problems += "no way to Security"
+				timed(costs, S.name, way, "effect", list(H))
+			else if (istype(S, /datum/wizard_spell/recall))
+				var/obj/item/weapon/wizard_spellbook/B = new(H.loc)
+				H.put_in_active_hand(B)
+				S.cast(H)
+				H.drop_from_inventory(B)
+				B.forceMove(dock.loc)
+				if (!(timed(costs, S.name, S, "cast", list(H)) && B.loc == H))
+					problems += "[S.name] did not bring it back in [place]"
+				qdel(B)
+			else
+				timed(costs, S.name, S, "cast", list(H))
+				if (!(S.ready_at || istype(S, /datum/wizard_spell/forcewall) || istype(S, /datum/wizard_spell/magic_missile)))
+					problems += "[S.name] was not cast in [place]: [S.refusal(H)]"
+			S.words = words
+			if (istype(H.loc, /obj/structure/wizard_jaunt))
+				var/obj/structure/wizard_jaunt/J = H.loc
+				for (var/d in list(EAST, NORTH, EAST, SOUTH, EAST))
+					J.next_step = 0
+					J.relaymove(H, d)
+				timed(costs, "[S.name] (coming back)", J, "give_back")
+			if (!(isturf(H.loc) && station_cell_safe(H.loc, storey_of(H), H)))
+				problems += "[S.name] in [place] left the wizard at [H.loc?.x],[H.loc?.y] storey [storey_of(H)] without air"
+			sleep(12)
+			for (var/mob/living/human/B in near)
+				if (!(isturf(B.loc) && !compartment_cell_vacuum(B.loc, storey_of(B)) && storey_of(B) == storey))
+					problems += "[S.name] in [place] put someone out of the station"
+				qdel(B)
+	for (var/mob/living/human/C in crew)
+		if (C.stat)
+			problems += "[C.mind?.key], far from every spell, ended with stat [C.stat], hurt [C.getBruteLoss()]/[C.getBurnLoss()]/[C.getOxyLoss()]"
+	require(!problems.len, jointext(problems, "; "))
+	// Everything Disable Technology put out comes back.
+	require(length(station_tech_dark), "Disable Technology darkened nothing aboard")
+	for (var/key in station_tech_dark)
+		station_tech_dark[key] = world.time - 1
+	station_tech_restore(list())
+	require(isnull(station_tech_dark), "machines stay dark after Disable Technology")
+	// The station's rooms kept their air through all of it.
+	for (var/place in places)
+		require(station_wizard_landing(place), "[place] lost its air to the wizard's spells")
+	W.on_removal()
+	qdel(H)
+	var/slowest = null
+	for (var/what in costs)
+		if (!slowest || costs[what] > costs[slowest])
+			slowest = what
+	require(costs[slowest] < 100, "[slowest] takes [costs[slowest]] ms")
+	pass("wizard", list("spell_ms" = costs, "slowest" = slowest, "around_ms" = around, "landings" = landings))
