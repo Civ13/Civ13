@@ -1,5 +1,6 @@
-/mob/living/var/obj/aiming_overlay/aiming
-/mob/living/var/list/aimed = list()
+// Not saved: a save keeps no owner for the overlay, so a restored one could never aim again.
+/mob/living/var/tmp/obj/aiming_overlay/aiming
+/mob/living/var/tmp/list/aimed = list()
 
 /// Verb that begins or stops aiming with the held gun.
 /mob/verb/toggle_gun_mode()

@@ -142,7 +142,7 @@
 	if (!user.aiming)
 		user.aiming = new(user)
 
-	if (user && user.client && user.aiming && user.aiming.active && user.aiming.aiming_at != A)
+	if (user && window_viewer(user) && user.aiming && user.aiming.active && user.aiming.aiming_at != A)
 		PreFire(A,user,params) //They're using the new gun system, locate what they're aiming at.
 		return
 
