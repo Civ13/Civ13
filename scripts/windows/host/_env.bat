@@ -6,6 +6,8 @@ if not exist "%~dp0settings.bat" (
     exit /b 2
 )
 call "%~dp0settings.bat"
+rem The launcher names another group of this host here (the persistent station) for one script run.
+if defined CIV13_GROUP_CONFIG set "CIV13_GROUP=%CIV13_GROUP_CONFIG%"
 if not defined CIV13_PYTHON set "CIV13_PYTHON=py -3"
 set "CIV13_SHARD=%CIV13_REPO%\scripts\shard-group\shard_group.py"
 set "CIV13_HOST=%CIV13_REPO%\scripts\gaia-host\gaia_host.py"

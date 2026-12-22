@@ -334,6 +334,7 @@
 
 /client/MouseEntered(atom/object, location, control, params)
 	UpdateMouseScreenLoc(params)
+	object = pointed_on_hill(object, params)
 	mouse_x = object ? object.x : 0
 	mouse_y = object ? object.y : 0
 	update_hover_name(object)
@@ -369,11 +370,13 @@
 
 /client/MouseMove(object, location, control, params)
 	UpdateMouseScreenLoc(params)
+	object = pointed_on_hill(object, params)
 	update_hover_name(object)
 	..()
 
 /client/MouseDrag(src_object,over_object,src_location,over_location,src_control,over_control,params)
 	UpdateMouseScreenLoc(params)
+	over_object = pointed_on_hill(over_object, params)
 	update_hover_name(over_object)
 	..()
 

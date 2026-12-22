@@ -161,15 +161,26 @@
 		return
 	storey_things_laid = TRUE // storey_world_queries.dm
 	var/obj/structure/loft/L = loft_at(get_turf(src), storey_fitting)
-	invisibility = L ? L.hide_level : storey_hide_level(storey_fitting)
+	invisibility = seen_from_below() ? 0 : L ? L.hide_level : storey_hide_level(storey_fitting)
 	layer = STOREY_FITTING_LAYER
 	// Opaque, it would darken and blind the other storeys of its tile too.
 	if (opacity)
 		set_opacity(FALSE)
 
+/// Returns whether this fitting of a storey hangs in the open, in sight from the storeys below it as well.
+/obj/proc/seen_from_below()
+	return FALSE
+
 /// Takes this fitting's look back after a load or a crossing.
 /obj/proc/storey_fitting_loaded()
 	storey_fitting_show()
+
+// A load makes it on the ground and then says its storey: only now can it join
+// the tables beside it there, and they it.
+/obj/structure/table/storey_fitting_loaded()
+	..()
+	update_icon()
+	update_neighbor_table_icons()
 
 // A chest on a storey lets its things out onto that storey.
 /// Puts I, just let out of closet K, on K's storey.

@@ -1,6 +1,7 @@
 // Elevation temperature coupling (docs/elevation.md). Hills from a terrain
-// height file always cool the air. Authored geographic elevation is opt-in:
-// every map's lapse rate is 0 until it sets one, typically 6.5 C per km. Rain
+// height file always cool the air. On a map without one, authored geographic
+// elevation is opt-in: the lapse rate is 0 until the map sets one, typically
+// 6.5 C per km. Rain
 // over cold enough high ground then settles as snow there through the same
 // local resolver.
 
@@ -28,14 +29,17 @@
 #undef TERRAIN_LAPSE_C_PER_KM
 
 // Celsius to subtract at this atom's physical turf; negative below sea level.
-// Hills always count; authored geographic elevation counts on maps that set a
-// lapse rate.
-/// Returns the total temperature drop of atom A from terrain height and the map's elevation lapse rate.
+// A map has one ground, so only one source counts: its hills when it has a
+// height file, otherwise the authored geographic elevation on maps that set a
+// lapse rate. Expedition lands carry both, drawn from the same relief.
+/// Returns the temperature drop of atom A from its height, by the map's hills or else its elevation lapse rate.
 /proc/elevation_temperature_drop(atom/A)
-	. = terrain_temperature_drop(A)
+	if (map && map.terrain_height_file && map.terrain_heights())
+		return terrain_temperature_drop(A)
+	. = 0
 	if (!map || !elevation_lapse_valid(map.elevation_lapse_c_per_km) || map.elevation_lapse_c_per_km == 0)
 		return
-	. += map.elevation_lapse_c_per_km * get_elevation(A) / 1000
+	return map.elevation_lapse_c_per_km * get_elevation(A) / 1000
 
 // Shared geographic precipitation resolver for one turf: "snow" when the area
 // is snowing, or when it is raining but elevation has cooled this spot to the

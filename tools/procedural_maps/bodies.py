@@ -29,18 +29,26 @@ import re
 from . import survey
 from .io import json_text, new_output, read_json
 from .land_noise import HEADINGS, Fields
-from .playable import ROCK, elevation_profile, metadata_atom, write_text
+from .playable import ROCK, write_text
 from .repo_source import read_source
 from .source_audit import parse_classic
+from .terrain_files import _scripts
 from .validator import canonical_hash, stable_u64
 
-ALGORITHM_VERSION = "body-offline/1.0.0"
+ALGORITHM_VERSION = "body-offline/1.0.0"  # seeds every draw: changing it changes every world
 CONFIG_SCHEMA = "civ13-body-config/1"
 WORLD_SCHEMA = "civ13-body-world/1"
 MIN_SIDE, MAX_SIDE = 64, 400
 MARGIN = 3                  # no rock this near an edge
 START_SPACING = 12
-RELIEF_BLOCK = 8            # tiles a side that share one height
+HEIGHTS_DIR = "maps/heights"  # where the game reads a body map's hill levels
+# Hill levels, counted in halves (docs/terrain-height.md). `metres` is the
+# height the drawing gives the large features; the rest is laid over it.
+METRES_PER_HALF_LEVEL = 38
+HILL_SWELL = 3.0            # half levels the open ground rolls up or down
+LOW, TOP = 0, 30            # aircraft clear level 15, so no ground stands higher
+SOFTEN = 3                  # tiles a wall's foot and lip are drawn out over
+OPEN_STEP = 4               # half levels between neighbouring tiles, at most
 GROUND, DARK, BRIGHT, FLOOR, CHANNEL, ICE, RIDGE = ".", "d", "b", "o", "~", "*", "^"
 KINDS = (GROUND, DARK, BRIGHT, FLOOR, CHANNEL, ICE, RIDGE)
 RIDGE_ATOMS = "/obj/structure/wild/rock/basalt,/turf/floor/dirt/underground"
@@ -57,13 +65,13 @@ BODIES = {
         turfs={GROUND: _REGOLITH + "/lunar", DARK: _REGOLITH + "/lunar/mare", BRIGHT: _REGOLITH + "/lunar/ejecta",
                FLOOR: _REGOLITH + "/lunar/crater", CHANNEL: _REGOLITH + "/lunar/crater/rille"},
         craters=[(95, 125, 2), (45, 70, 6), (18, 32, 22), (8, 14, 60), (4, 7, 130)],
-        rim_pct=62, dark_pct=34, lapse=0),
+        rim_pct=62, dark_pct=34, plain=12),
     "mars": dict(
         source=_MARS, metadata="/obj/map_metadata/nomads/barren", area="/area/caribbean/nomads/barren",
         turfs={GROUND: _REGOLITH, DARK: _REGOLITH + "/dark", BRIGHT: _REGOLITH + "/dune",
                FLOOR: _REGOLITH + "/crater", CHANNEL: _REGOLITH + "/crater/channel"},
         craters=[(85, 105, 1), (40, 58, 4), (17, 28, 10), (8, 13, 24), (4, 6, 45)],
-        rim_pct=42, dark_pct=16, lapse=2.5),
+        rim_pct=42, dark_pct=16, plain=17),
 }
 
 
@@ -496,6 +504,7 @@ def generate(config):
     return dict(schema=WORLD_SCHEMA, algorithm_version=ALGORITHM_VERSION, config=dict(config),
                 rows=["".join(world.kind[y * w:(y + 1) * w]) for y in range(world.h)],
                 metres=[world.metres[y * w:(y + 1) * w] for y in range(world.h)],
+                levels=_levels(world),
                 rocks=sorted([i % w, i // w] for i in world.rocks), starts=[list(p) for p in starts],
                 craters=world.craters, gaps_opened=opened)
 
@@ -513,29 +522,72 @@ def verify_types(body, catalog_root=None):
     return True
 
 
-def _relief(world):
-    """Heights by blocks of tiles, each its most common one, so a crater or
-    canyon is a few rectangles of the map's elevation profile."""
-    metres, size = world["metres"], RELIEF_BLOCK
-    out = [list(row) for row in metres]
-    for y in range(0, len(metres), size):
-        for x in range(0, len(metres[0]), size):
-            tiles = [m for row in metres[y:y + size] for m in row[x:x + size]]
-            common = max(sorted(set(tiles)), key=tiles.count)
-            for row in out[y:y + size]:
-                row[x:x + size] = [common] * len(row[x:x + size])
-    return out
+def _soften(values, w, h, reach):
+    """Each tile's mean over a square of 2 x reach + 1 tiles, cut off at the map's edge."""
+    for _ in range(2):              # along the rows, then turned over and along the columns
+        out = []
+        for y in range(h):
+            row = values[y * w:(y + 1) * w]
+            sums = [0.0]
+            for v in row:
+                sums.append(sums[-1] + v)
+            out.append([(sums[min(w, x + reach + 1)] - sums[max(0, x - reach)]) / (min(w, x + reach + 1) - max(0, x - reach))
+                        for x in range(w)])
+        values = [out[y][x] for x in range(w) for y in range(h)]
+        w, h = h, w
+    return values
+
+
+def _levels(world):
+    """Hill levels in halves, flat rows from the south up: basins, rims and the
+    canyon from `metres`, a bowl for every small crater, and rolling ground."""
+    w, h, n = world.w, world.h, world.n
+    swell = world.field.layered("swell", 44)
+    high = [m / METRES_PER_HALF_LEVEL for m in world.metres]
+    for i, kind in enumerate(world.kind):
+        if kind == CHANNEL and not world.metres[i]:
+            high[i] -= 3            # a rille or a dry valley is cut into the plain
+        elif kind == RIDGE:
+            high[i] += 3
+    for x, y, r in world.craters:
+        if 4 <= r < 12:
+            for i, distance in world.around(x, y, r):
+                high[i] -= r * 0.7 * (1 - distance * distance / (r * r))
+    high = _soften(high, w, h, SOFTEN)
+    out = [max(LOW, min(TOP, int(world.body["plain"] + a + b * HILL_SWELL + 0.5))) for a, b in zip(high, swell)]
+    # Lower whatever stands too far over a neighbour, until nothing does.
+    todo = deque(range(n))
+    while todo:
+        i = todo.popleft()
+        for j in world.near(i):
+            if out[j] > out[i] + OPEN_STEP:
+                out[j] = out[i] + OPEN_STEP
+                todo.append(j)
+    return [out[y * w:(y + 1) * w] for y in range(h)]
+
+
+def heights_name(config):
+    """The hill level file a world's map names. Every colony is a map of the
+    same type, so the file goes by the seed."""
+    return "space_%s.txt" % re.sub(r"[^a-z0-9_-]+", "-", config["seed"].lower())
+
+
+def heights_text(world):
+    """The world's hill levels as the game reads them (scripts/terrain_heights.py)."""
+    terrain_heights = _scripts()[0]
+    config = world["config"]
+    rows = ["".join(terrain_heights.DIGITS[v] for v in row) for row in reversed(world["levels"])]
+    return "\n".join([terrain_heights.HEADER, "size %d %d" % (config["width"], config["height"]), "z 1"] + rows) + "\n"
 
 
 def map_text(world):
-    """(DMM text, elevation profile) of a world: one level, the surface."""
+    """The DMM text of a world: one level, the surface."""
     config = world["config"]
     spec = BODIES[config["body"]]
     w, h = config["width"], config["height"]
     rocks = {tuple(p) for p in world["rocks"]}
     starts = {tuple(p) for p in world["starts"]}
-    cells = [[dict(elevation_m=m) for m in row] for row in _relief(world)]
-    profile = elevation_profile(dict(layers=dict(SURFACE=dict(native_z=1, cells=cells))), spec["lapse"])
+    metadata = '%s{terrain_height_file = "%s/%s"}' % (spec["metadata"], HEIGHTS_DIR, heights_name(config))
     layout = {}
     for y, row in enumerate(world["rows"]):
         for x, kind in enumerate(row):
@@ -544,21 +596,21 @@ def map_text(world):
                 atoms.append(START)
             ground = RIDGE_ATOMS if kind == RIDGE else ICE_TURF if kind == ICE else spec["turfs"][kind]
             if x == 0 and y == 0:
-                atoms.append(metadata_atom(profile, spec["metadata"]))
+                atoms.append(metadata)
             layout[(x + 1, y + 1, 1)] = ",".join(atoms + [ground, spec["area"]])
     text = write_text(dict(width=w, height=h), layout, (1,))
     _, parsed, dims = parse_classic(text, (1,))
     if parsed != layout or sorted(dims) != [[w, h, 1]]:
         raise ValueError("BODY_LAYOUT_MISMATCH")
-    return text, profile
+    return text
 
 
 def build(config, catalog_root=None):
-    """(DMM text, survey map, manifest, report) of a configuration."""
+    """(DMM text, hill levels, survey map, manifest, report) of a configuration."""
     if type(config) is dict and config.get("body") in BODIES:
         verify_types(config["body"], catalog_root)
     world = generate(config)
-    text, profile = map_text(world)
+    text, heights = map_text(world), heights_text(world)
     sha256 = canonical_hash(world)
     manifest = dict(schema="civ13-seed-manifest/1", algorithm_version=ALGORITHM_VERSION, configuration=dict(config),
                     configuration_sha256=canonical_hash(config), generation_result=dict(ir_sha256=sha256))
@@ -569,15 +621,17 @@ def build(config, catalog_root=None):
                   gaps_opened=world["gaps_opened"],
                   tiles={name: counts[k] for name, k in (("ground", GROUND), ("dark", DARK), ("bright", BRIGHT),
                                                          ("crater", FLOOR), ("channel", CHANNEL), ("ice", ICE), ("ridge", RIDGE))},
-                  elevation=dict(regions=len(profile["regions"]), step_m=profile["step_m"], dropped=profile["dropped"]))
-    return text, survey.build(world, sha256), manifest, report
+                  heights=dict(file=HEIGHTS_DIR + "/" + heights_name(config), lowest=min(map(min, world["levels"])) / 2,
+                               highest=max(map(max, world["levels"])) / 2))
+    return text, heights, survey.build(world, sha256), manifest, report
 
 
 def write(config, out, catalog_root=None):
-    """Write map.dmm, survey.json, seed.manifest.json and report.json into a new folder."""
-    text, coarse, manifest, report = build(config, catalog_root)
+    """Write map.dmm, heights.txt, survey.json, seed.manifest.json and report.json into a new folder."""
+    text, heights, coarse, manifest, report = build(config, catalog_root)
     folder = new_output(Path(out), True)
     (folder / "map.dmm").write_text(text, encoding="utf-8", newline="\n")
+    (folder / "heights.txt").write_text(heights, encoding="ascii", newline="\n")
     (folder / "survey.json").write_text(survey.text(coarse), encoding="utf-8", newline="\n")
     (folder / "seed.manifest.json").write_text(json_text(manifest), encoding="utf-8", newline="\n")
     (folder / "report.json").write_text(json.dumps(report, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
@@ -588,11 +642,13 @@ def verify(folder, catalog_root=None):
     """Generate a folder's world again from its manifest and compare every byte."""
     folder = Path(folder)
     manifest = read_json(folder / "seed.manifest.json")
-    text, coarse, again, _ = build(manifest.get("configuration"), catalog_root)
+    text, heights, coarse, again, _ = build(manifest.get("configuration"), catalog_root)
     if manifest != again:
         raise ValueError("BODY_MANIFEST_MISMATCH")
     if (folder / "map.dmm").read_text(encoding="utf-8") != text:
         raise ValueError("BODY_MAP_MISMATCH")
+    if (folder / "heights.txt").read_text(encoding="ascii") != heights:
+        raise ValueError("BODY_HEIGHTS_MISMATCH")
     if (folder / "survey.json").read_text(encoding="utf-8") != survey.text(coarse):
         raise ValueError("BODY_SURVEY_MISMATCH")
     return manifest

@@ -142,6 +142,19 @@
 	R.clear_done_tasks(S)
 	crew_check(S.tasks.len == 11, "clearing removes done tasks")
 
+	// Alarms write their own tasks (alarm_tasks.dm).
+	crew_check(!crew_alarm_task("Nobody", "air:Dock", "Find the leak", "Air alarm"), "an alarm for a department that is not aboard posts nothing")
+	var/list/leak = crew_alarm_task("Security", "air:Dock", "Find the leak", "Air alarm")
+	crew_check(leak && S.tasks.len == 12 && leak["by"] == "Air alarm", "an alarm posts its task")
+	crew_check(crew_alarm_task("Security", "air:Dock", "Find the leak", "Air alarm") && S.tasks.len == 12, "the same alarm posts one task")
+	crew_check(!crew_alarm_task("Security", "air:Brig", "Find the leak", "Air alarm"), "a board full of open tasks has no room for another")
+	R.finish_task(S, 12, "Newcomer")
+	leak = crew_alarm_task("Security", "air:Dock", "Find the leak", "Air alarm")
+	crew_check(S.tasks.len == 12 && !leak["done"], "a task marked done too soon is written anew")
+	R.finish_task(S, 1, "Newcomer")
+	crew_check(crew_alarm_task("Security", "air:Brig", "Find the leak", "Air alarm") && S.tasks.len == 12, "done tasks make room for an alarm")
+	crew_check(crew_alarm_over("Security", "air:Dock") == 1 && !crew_alarm_over("Security", "air:Dock") && S.tasks.len == 11, "the task goes when the fault is over")
+
 	// The manifest and leaving.
 	var/manifest = R.manifest_html()
 	crew_check(findtext(manifest, "Captain Kirk") && findtext(manifest, "Detective") && findtext(manifest, "(absent)") && findtext(manifest, "Nobody."), "the crew manifest lists departments, posts and absent crew")

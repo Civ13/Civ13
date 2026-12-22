@@ -72,6 +72,9 @@ What is the naming convention for planes or layers?
 /// The dark of a rock storey (storey_rock_sight.dm): over the world, its roofs and its weather, and never clicked, so a click goes to what is under it.
 #define STOREY_DARK_PLANE 11
 
+/// Beams of stage light (concert_gear.dm): added over the lit world, so that they show in a dark hall.
+#define CONCERT_LIGHT_PLANE 12
+
 #define ROOF_PLANE 2
 
 #define GAME_PLANE 1

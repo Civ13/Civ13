@@ -1,20 +1,24 @@
 name: Discord PR changelog
 # Runs on the push a PR merge makes to master. pull_request_target is blocked
 # by default on public repositories from 2026-12-02 and is not needed here.
+# One run posts the line of every recent merge that has no receipt yet, so only
+# the newest waiting run matters. GitHub cancels the older waiting ones, which is
+# expected: a long runner queue delays lines but never loses them.
 on:
   push:
     branches: [master]
+  schedule:
+    - cron: '41 */6 * * *' # Picks up lines left by a failed last run.
 permissions:
   contents: read
 concurrency:
-  group: discord-changelog
+  group: discord-changelog-merge
   cancel-in-progress: false
-  queue: max
 jobs:
   publish:
     if: github.repository == 'Civ13/Civ13'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 45
     environment: discord-changelog
     permissions:
       contents: write
@@ -28,7 +32,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24'
-      - name: Publish explicit PR changelog line
+      - name: Publish PR changelog lines not posted yet
         run: node tools/changelog/publish.mjs
         env:
           GITHUB_TOKEN: ${{ github.token }}

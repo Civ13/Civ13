@@ -1024,6 +1024,7 @@ Hold the gun, then right-click it and choose **Inspect Weapon** (or **Gun Parts*
 
 - An SKS can be fitted with the SKS-M magazine well to take SKS-M and AK-47 magazines, and an SKS-M can go back to the fixed ten-round magazine loaded from clips.
 - A Gewehr 41 and a Gewehr 43 swap between the fixed clip-loaded magazine and the detachable Gewehr 43 magazine the same way.
+- A Volkssturmkarabiner 98 keeps its magazine in while you load a five-round 7.92x33mm clip into it.
 - Lever-action barrels and tube magazines come in .44-40, .357 Magnum and .45-70. The tube keeps the rifle's own length, so a Winchester M1873 rebarrelled to .45-70 still holds 14 rounds.
 
 **Pistols** have a slide, a barrel, a magazine well and a grip; **revolvers** have lockwork, a barrel, a cylinder and a grip. The bare core is called a frame. Some convert between cartridges by swapping the barrel and the magazine well or cylinder:

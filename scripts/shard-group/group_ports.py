@@ -271,6 +271,11 @@ def build_plan(sg, group, kind, changes, gate, platform, bot_profile):
     except ValueError as error:
         problems.append(str(error))
     if new_group:
+        for other in sg.companions(new_group):  # the host service would refuse to load the clash
+            try:
+                sg.check_groups_together([new_group, other])
+            except ValueError as error:
+                problems.append(str(error))
         door = doorman_port(sg, new_group)
         for region in new_group['regions']:
             for key in ('port', 'transfer_port'):

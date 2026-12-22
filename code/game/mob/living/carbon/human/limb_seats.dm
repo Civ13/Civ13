@@ -15,6 +15,10 @@
 #define SEAT_MOVE_SHOWS 14
 #define SEAT_SHOT_SHOWS 4
 
+/obj/effect/dance_rig
+	/// What a sitter does at the control: list(kind, going, turning, lift, shot, hands that hold something of their own, time of one round of the movement).
+	var/list/seated_at = null
+
 /mob/living/human
 	/// Whether the loop below runs for this person.
 	var/tmp/limb_seat_on = FALSE
@@ -219,22 +223,28 @@
 	grip = armed ? 1 : -1
 	leave_group()
 	if (facing != way)
-		face(way)
-		settle()
-	var/start = limb_seat_pose(kind, 0, way, going, turn_now, lift, shot, armed)
-	strike(start, SEAT_LOOK, "ease")
+		face_all(way)
+	seated_at = list(kind, going, turn_now, lift, shot, armed, round_time)
+	for (var/obj/effect/dance_rig/R in rigs())
+		R.strike(R.limb_seat_shape(0), SEAT_LOOK, "ease")
 	if (!round_time)
 		return
 	sleep(SEAT_LOOK)
 	if (run != me || QDELETED(src))
 		return
+	for (var/obj/effect/dance_rig/R in rigs())
+		R.seat_loop()
+
+/// Returns the pose at the control this rig sits at, at an angle of its movement.
+/obj/effect/dance_rig/proc/limb_seat_shape(angle)
+	return limb_seat_pose(seated_at[1], angle, facing, seated_at[2], seated_at[3], seated_at[4], seated_at[5], seated_at[6])
+
+/// Goes round the movement at the control again and again.
+/obj/effect/dance_rig/proc/seat_loop()
 	var/list/tracks = list()
 	for (var/i = 0 to 7)
-		tracks += list(pose_matrices(limb_seat_pose(kind, i * 45, way, going, turn_now, lift, shot, armed)))
-	for (var/part in pieces)
-		var/obj/effect/dance_piece/P = pieces[part]
-		loop_piece(P, part, tracks, P.joint, 0, round_time / 8)
-	loop_piece(body, "body", tracks, "body", 0, round_time / 8)
+		tracks += list(pose_matrices(limb_seat_shape(i * 45)))
+	loop_all(tracks, 0, seated_at[7] / 8)
 
 // "steady" 2 keeps the trunk where the seat's own picture has it, so a head never
 // leaves its place in a cockpit, and the bent legs hang from the hips.

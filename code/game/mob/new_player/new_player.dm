@@ -794,6 +794,8 @@ var/global/redirect_all_players = null
 					return TRUE
 			WWalert(src, "Because you died in combat, you must wait [wait] more minutes to respawn.", "Error")
 			return FALSE
+		if (map.lobby_returns(src))
+			return TRUE
 		if (map.ID == MAP_ROTSTADT)
 			LateChoicesRotstadt()
 		else

@@ -72,8 +72,9 @@ var/global/battery_banks_epoch = null
 /// Runs the battery's once per second loop until it is retired.
 /obj/structure/battery/proc/battery_loop()
 	while (!retired)
-		settle_batteries()
-		settle_tick() // one placed since the others settled this second
+		if (!world_stands_still()) // persistence/map_record.dm
+			settle_batteries()
+			settle_tick() // one placed since the others settled this second
 		sleep(10)
 
 // The first battery to wake each second settles them all, so a bank of them
@@ -126,7 +127,9 @@ var/global/battery_banks_epoch = null
 // so loading cannot replay prepaid output. The cable link is not saved either,
 // but the cable still lies on the battery's tile, so after_load rejoins it.
 /obj/structure/battery/get_saved_vars()
-	return list("name", "dir", "anchored", "stored_energy", "assembled", "commissioned", "electrodes_ready")
+	. = list("name", "dir", "anchored", "stored_energy", "assembled", "commissioned", "electrodes_ready")
+	if (storey_fitting) // multiz/storey_fittings.dm
+		. += "storey_fitting"
 
 /obj/structure/battery/after_load()
 	..()

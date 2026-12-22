@@ -80,8 +80,10 @@ unnecessary. This is a source/lifetime argument, not a measured native GC result
 ## Scope and verification
 
 Hills from a map's terrain height file always cool the air (6.5 C per km, 50 m
-a level; see [climate-normals.md](climate-normals.md)). Coupling to these
-authored metres is opt-in per map. `elevation_lapse_c_per_km` on the map
+a level; see [climate-normals.md](climate-normals.md)). A map has one ground, so
+where it has a height file only the hills count: expedition lands carry both,
+drawn from the same relief, and used to be cooled twice. On a map without hills
+the coupling to these authored metres is opt-in. `elevation_lapse_c_per_km` on the map
 metadata defaults to 0, which leaves the authored metres out of `get_temp()` and
 snowfall on every existing map. A map with elevation regions can set it (0 to 10; 6.5 is the
 standard atmosphere); `get_temp()` then subtracts `lapse * metres / 1000` before

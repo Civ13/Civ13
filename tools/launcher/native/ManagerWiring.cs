@@ -188,9 +188,28 @@ public static class ManageCommand {
             return 3;
         }
         output.WriteLine("Manager: records in " + ManagerPaths.Folder(session.StateDir));
-        if (once) await session.Tick(cancel);
-        else await session.Run(cancel);
-        if (ManagerView.TryRead(session.StateDir) is { } state) foreach (var line in ManagerAdvice.Lines(state)) output.WriteLine(line);
+        // The groups beside the main one get a manager each; one that cannot start is reported and changes nothing here.
+        var sessions = new List<ManagerSession> { session };
+        try {
+            var (groups, problems) = LocalHosting.ServedGroups(control.Group);
+            foreach (var problem in problems) output.WriteLine("Manager: " + problem);
+            foreach (var served in groups.Where(served => served.Group.Beside)) {
+                try {
+                    if (ManagerSession.Open(control with { Group = served.Group }, clock, run) is not { } beside) {
+                        output.WriteLine($"Manager: another manager already runs for {served.Name}.");
+                        continue;
+                    }
+                    sessions.Add(beside);
+                    output.WriteLine($"Manager: records of {served.Name} in " + ManagerPaths.Folder(beside.StateDir));
+                } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException) {
+                    output.WriteLine($"Manager: {served.Name} is left out: " + e.Message);
+                }
+            }
+            if (once) foreach (var each in sessions) await each.Tick(cancel);
+            else await Task.WhenAll(sessions.Select(each => each.Run(cancel)));
+            foreach (var each in sessions)
+                if (ManagerView.TryRead(each.StateDir) is { } state) foreach (var line in ManagerAdvice.Lines(state)) output.WriteLine(line);
+        } finally { foreach (var beside in sessions.Skip(1)) beside.Dispose(); }
         return 0;
     }
 }

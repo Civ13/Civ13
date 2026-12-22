@@ -28,7 +28,7 @@
 #define TILT_UNSEEN -1
 #define TILT_SEEN 1
 #define TILT_REC_KEY 1
-#define TILT_REC_PIECES 2 // list(list(image, side, up, layer part, storey))
+#define TILT_REC_PIECES 2 // list(list(image, side, up, layer part, storey)); side "laid" is a flat floor with a picture of its own
 
 /// How much of its height the ground is drawn at: 1 looks straight down.
 /client/var/tmp/view_squash = 1
@@ -53,6 +53,10 @@
 	var/list/lights = list() // turf = the colour of its light, as of the last look
 	var/lights_at = 0 // when that was
 	var/lights_sky = null // and the daylight then
+	var/day_red = null // and how much of each colour full daylight has
+	var/day_green = 0
+	var/day_blue = 0
+	var/list/shade_corners = list() // quarter and side = piece_corners()
 	var/turf/raised_from = null // where the player stood when walls and roofs were last gone over
 	var/in_hall = FALSE // whether they are in an indoor hall that is open to its roof
 	var/hall_top = 0 // the highest storey of the galleries that they see across that hall from its floor, or 0
@@ -61,7 +65,7 @@
 
 /// Returns how far up the screen A stands off the ground.
 /datum/free_view/proc/lift_of(atom/A)
-	return owner.view_squash == 1 ? 0 : TILT_FOOT + storey_of(A) * TILT_STOREY + tilt_on_table(A) + tilt_on_seat(A) + on_climb(A) - tilt_in_pit(A)
+	return owner.view_squash == 1 ? 0 : TILT_FOOT + hill_lift(A) + storey_of(A) * TILT_STOREY + tilt_on_table(A) + tilt_on_seat(A) + tilt_hang(A) + on_climb(A) - tilt_in_pit(A)
 
 /// Returns the layer of a picture of A on this screen.
 /datum/free_view/proc/tilt_layer(atom/A, storey, part)
@@ -117,6 +121,66 @@
 	// In whole steps, so a flicker too small to see sends nothing.
 	return rgb(round(clamp(red, 0, 1) * 255, 5), round(clamp(green, 0, 1) * 255, 5), round(clamp(blue, 0, 1) * 255, 5))
 
+/// Returns which corners of its tile (get_corner()) a raised piece on side runs between: its picture's lower left, lower right, upper left and upper right. A wall's side has only the two along its foot.
+/datum/free_view/proc/piece_corners(side)
+	var/list/at
+	switch (side)
+		if ("laid")
+			return list(3, 2, 4, 1) // turned with the ground
+		if ("front")
+			at = list(3, 2)
+		if ("left")
+			at = list(4, 3)
+		if ("right")
+			at = list(2, 1)
+		else
+			at = list(3, 2, 4, 1)
+	for (var/k = 1 to at.len)
+		at[k] = (at[k] - 1 + quarter / 90) % 4 + 1
+	return at
+
+/// Returns the colour matrix that draws a raised piece (raised_piece()) in the light of its tile's corners. Tiles share those, so the light runs on from one piece to the next without a step.
+/datum/free_view/proc/piece_shade(list/piece)
+	var/image/I = piece[1]
+	var/turf/T = get_turf(I.loc)
+	var/turf/lit_by = piece[8]
+	var/list/colour = rgb2num(piece[7])
+	var/red = colour[1] / 255
+	var/green = colour[2] / 255
+	var/blue = colour[3] / 255
+	if (!T || !lit_by || !lit_by.lighting_overlay || !T.corner_ne)
+		return list(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,1, red,green,blue,0)
+	var/key = "[quarter][piece[2]]"
+	var/list/at = shade_corners[key]
+	if (!at)
+		at = piece_corners(piece[2])
+		shade_corners[key] = at
+	if (isnull(day_red))
+		look_day()
+	var/day = lit_by.get_window_coeff()
+	// The light at the four corners of the picture, up to 1, as red, green and blue in a row.
+	var/list/L = list()
+	for (var/k = 1 to at.len)
+		var/datum/lighting_corner/C = T.get_corner(at[k])
+		var/r = C ? C.lum_r + day * day_red : 1
+		var/g = C ? C.lum_g + day * day_green : 1
+		var/b = C ? C.lum_b + day * day_blue : 1
+		var/share = 1 / max(1, r, g, b)
+		L += list(max(0, r) * share * red, max(0, g) * share * green, max(0, b) * share * blue)
+	// The picture's red grows to the right, its green upward, and its blue is the two multiplied. What lies on the piece resets the colours but takes on whatever this does with opacity, so that row stays plain.
+	if (at.len == 2)
+		return list(L[4] - L[1], L[5] - L[2], L[6] - L[3], 0, 0,0,0,0, 0,0,0,0, 0,0,0,1, L[1], L[2], L[3], 0)
+	return list(L[4] - L[1], L[5] - L[2], L[6] - L[3], 0, L[7] - L[1], L[8] - L[2], L[9] - L[3], 0,\
+		L[1] + L[10] - L[4] - L[7], L[2] + L[11] - L[5] - L[8], L[3] + L[12] - L[6] - L[9], 0, 0,0,0,1, L[1], L[2], L[3], 0)
+
+/// Takes up the colour of full daylight now.
+/datum/free_view/proc/look_day()
+	var/day = daylight_lum()
+	var/list/sun = sun_daylight_tint()
+	day_red = sun ? day * sun[1] : day
+	day_green = sun ? day * sun[2] : day
+	day_blue = sun ? day * sun[3] : day
+
 /// Returns colour as it looks in light.
 /proc/tilt_lit(colour, light)
 	if (light == "#ffffff")
@@ -138,6 +202,7 @@
 	// Every tile afresh when the daylight changes, and now and then for what else lets it in; between, those whose own light has.
 	var/afresh = sky != lights_sky || !(looks % 20)
 	lights_sky = sky
+	look_day()
 	for (var/turf/T as anything in lights)
 		var/atom/movable/lighting_overlay/O = T.lighting_overlay
 		if (!afresh && (!O || O.changed_at < lights_at))
@@ -166,7 +231,15 @@
 		var/light = lights[piece[8]]
 		piece[9] = light
 		var/image/I = piece[1]
-		I.color = tilt_lit(piece[7], light)
+		if (piece.len > 9)
+			I.color = tilt_lit(piece[7], light)
+			continue
+		I.color = piece_shade(piece)
+		if (piece[2] != "laid" && I.overlays.len)
+			// A door or window in a wall.
+			var/mutable_appearance/M = new(I.overlays[1])
+			M.color = light
+			I.overlays = list(M)
 
 /// Returns the matrix of a raised piece on ground turned off by off degrees: side is "top" (flat, up pixels up), or "front", "left" or "right" (that side of the tile, from up to up + tall pixels).
 /proc/tilt_matrix(side, off, squash, up, tall)
@@ -194,7 +267,13 @@
 			var/tip = tip_of(k)
 			var/up = piece[3] * tip
 			var/tall = piece[4] * max(tip, 0.01) // a face with no height at all has no matrix
-			M += piece.len > 9 ? tilt_face_matrix(piece[10], angles[k], squash_at(k), up, tall) : tilt_matrix(piece[2], angles[k], squash_at(k), up, tall)
+			if (piece[2] == "laid")
+				// Turned to lie as it does in the world.
+				var/matrix/laid = matrix()
+				laid.Turn(-quarter)
+				M += laid * tilt_matrix("top", angles[k], squash_at(k), up, 0)
+			else
+				M += piece.len > 9 ? tilt_face_matrix(piece[10], angles[k], squash_at(k), up, tall) : tilt_matrix(piece[2], angles[k], squash_at(k), up, tall)
 		sets[key] = M
 	// From indoors, the storeys over the player were not there in the flat view.
 	var/list/alphas = null
@@ -286,7 +365,7 @@
 				unseen += T
 			continue
 		var/cut = tilt_cut(T)
-		var/key = "[cut]"
+		var/key = "[cut],[ground_of(T)]"
 		for (var/way in near_ways)
 			var/turf/N = get_step(T, way)
 			key += N ? ",[tilt_cut(N)]" : ","
@@ -515,7 +594,7 @@
 	var/obj/roof/roof = parts[5]
 	// What lies flat over the tile in a square view: the upper floors and the roof.
 	for (var/obj/A in T) // any storey
-		if (A.loc == T && (istype(A, /obj/roof) || istype(A, /obj/effect/loft_shade) || istype(A, /obj/effect/loft_ghost) || (istype(A, /obj/structure/loft) && storey_of(A) > 0)))
+		if (A.loc == T && (istype(A, /obj/roof) || istype(A, /obj/effect/loft_shade) || istype(A, /obj/effect/loft_ghost) || (istype(A, /obj/structure/loft) && storey_of(A) > 0) || tilt_floor_up(A)))
 			. += list(blank_piece(A))
 	// The walls beside it, and how high those are left: a side is only drawn where it shows.
 	var/list/next = list()
@@ -528,7 +607,7 @@
 	for (var/s = 0 to min(top, round(cut)))
 		var/up = s * TILT_STOREY
 		if (s && floors["[s]"] && !walls["[s]"])
-			. += list(raised_piece(T, null, side_view_colour(floors["[s]"]), "top", up, 0, TILT_TOP, s))
+			. += list(floor_piece(T, floors["[s]"], up, s))
 		var/atom/opening = openings["[s]"]
 		var/atom/wall = walls["[s]"] || opening
 		if (!wall)
@@ -547,6 +626,73 @@
 	if (roof && cut > top + 1)
 		. += list(raised_piece(T, null, side_view_colour(roof), "top", (top + 1) * TILT_STOREY, 0, TILT_CREATURES, top))
 
+/// Returns the raised piece for upper floor boards on storey s of T, with the picture of what is laid there.
+/datum/free_view/proc/floor_piece(turf/T, obj/boards, up, s)
+	var/obj/top = boards
+	for (var/obj/covers/C in T) // any storey
+		if (storey_of(C) == s && tilt_floor_up(C))
+			top = C
+	. = raised_piece(T, null, "#ffffff", "laid", up, 0, TILT_TOP, s)
+	var/mutable_appearance/M = new
+	M.icon = tilt_floor_picture(top)
+	M.color = top.color
+	M.appearance_flags = RESET_COLOR
+	M.blend_mode = BLEND_MULTIPLY // on the light, which is the piece itself
+	M.plane = FLOAT_PLANE
+	M.layer = FLOAT_LAYER
+	var/image/I = .[1]
+	I.overlays += M
+
+var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its holes filled
+/// Returns the picture of floor A with something dark in its holes, as a grating has: light falls on the whole tile, and would shine through them.
+/proc/tilt_floor_picture(atom/A)
+	LAZYINITLIST(tilt_floor_pictures)
+	var/icon/cut = turned_ground_cut(A.icon, A.icon_state, A.dir)
+	. = tilt_floor_pictures[cut]
+	if (.)
+		return
+	var/icon/whole = icon('icons/effects/effects.dmi', "white")
+	whole.Blend("#181818", ICON_MULTIPLY)
+	whole.Blend(cut, ICON_OVERLAY)
+	tilt_floor_pictures[cut] = whole
+	return whole
+
+/// Returns whether A is a floor laid on an upper storey, which is drawn as that storey's floor (floor_piece()).
+/proc/tilt_floor_up(atom/A)
+	return istype(A, /obj/covers) && !A.density && storey_of(A) > 0 && !tilt_solid(A)
+
+/// Returns whether A is a light on the wall beside its tile, the way it faces.
+/proc/tilt_wall_light(obj/A)
+	if (istype(A, /obj/structure/light_fixture))
+		var/obj/structure/light_fixture/F = A
+		return F.mount == "wall"
+	return istype(A, /obj/structure/lamp/lamp_small) || istype(A, /obj/structure/lamp/lamp_big)
+
+/// Returns how far up A hangs from the ceiling: the top of its picture is just under the floor above.
+/proc/tilt_hang(atom/A)
+	if (!isobj(A) || tilt_model(A))
+		return 0
+	var/ceiling = initial(A.layer) == LIGHT_FIXTURE_CEILING_LAYER // its layer now depends on its storey
+	if (istype(A, /obj/structure/light_fixture))
+		var/obj/structure/light_fixture/F = A
+		ceiling = F.mount == "ceiling"
+	return ceiling ? TILT_STOREY - 34 : 0
+
+/// Returns whether A hangs on a wall that is cut away for the player.
+/datum/free_view/proc/wall_gone(obj/A, turf/T)
+	if (!isobj(A) || A.density)
+		return FALSE
+	var/s = max(0, storey_of(A))
+	if (!walled(T, s))
+		if (!tilt_wall_light(A))
+			return FALSE
+		T = get_step(T, A.dir)
+		if (!T || !walled(T, s))
+			return FALSE
+	else if (reader.is_opening(A) || istype(A, /obj/covers))
+		return FALSE
+	return tilt_cut(T) <= s
+
 /// Returns a piece that hides A's own picture.
 /datum/free_view/proc/blank_piece(atom/A)
 	var/image/free_view_picture/I = new(null, A)
@@ -555,12 +701,22 @@
 
 /// Returns one raised piece, hung on atom hung: plain in colour, or with opening's own picture on it. over: it stands in for the atom's own picture.
 /datum/free_view/proc/raised_piece(atom/hung, atom/opening, colour, side, up, tall, part, storey, over = FALSE, turf/lit_by = null)
-	var/image/I = new /image/free_view_picture('icons/effects/effects.dmi', hung, "white")
+	var/image/I = new /image/free_view_picture('icons/effects/tilt_ground.dmi', hung, "light")
+	if (!isnull(ground_base))
+		var/high = ground_of(get_turf(hung))
+		if (side != "top" && !storey)
+			// A wall on a slope goes down to the lowest corner of its tile.
+			var/list/C = ground_corners[get_turf(hung)]
+			var/low = min(C[1], C[2], C[3], C[4])
+			tall += high - low
+			high = low
+		up += high
 	if (!lit_by)
 		lit_by = get_turf(hung)
 	var/light = tile_light(lit_by)
-	I.color = tilt_lit(colour, light)
-	I.appearance_flags = RESET_TRANSFORM | RESET_COLOR | RESET_ALPHA | KEEP_TOGETHER
+	. = list(I, side, up, tall, part, storey, colour, lit_by, light)
+	I.color = piece_shade(.)
+	I.appearance_flags = RESET_TRANSFORM | RESET_COLOR | RESET_ALPHA // not kept together: the light's colours would run over what lies on it
 	I.plane = TILT_PLANE
 	I.layer = tilt_layer(hung, storey, part)
 	I.override = over
@@ -581,7 +737,6 @@
 		fit.Translate(0, (pane ? TILT_SILL * 32 / tall : 0) - size[2] / 2 * (1 - part_of))
 		M.transform = fit
 		I.overlays += M
-	return list(I, side, up, tall, part, storey, colour, lit_by, light)
 
 /datum/orbit_map_turn/free/planes()
 	. = ..()

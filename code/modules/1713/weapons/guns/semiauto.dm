@@ -341,7 +341,7 @@
 	item_state = "vg5"
 	base_icon = "vg5"
 	w_class = ITEM_SIZE_LARGE
-	load_method = MAGAZINE
+	load_method = SPEEDLOADER|MAGAZINE
 	max_shells = 30
 	load_delay = 10
 	caliber = "a792x33"

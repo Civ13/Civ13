@@ -187,20 +187,22 @@ var/global/list/limb_axis_cache = null
 /obj/effect/dance_rig/proc/held_moving(s)
 	return owner && (acting || holding || world.time < lowered || (mode == LIMBS_WORK && findtext(dance, "forms ") == 1)) && !shield_on(s)
 
-/// Puts what is held in the hands at once, after the pictures were turned over or back.
-/obj/effect/dance_rig/proc/held_snap()
-	var/list/at = pose_matrices(pose)
-	for (var/s in list("r", "l"))
-		place_piece(pieces["[s]_held"], "[s]_held", at["[s]_held"])
-
-/// Finds the holds again as an act or a stance begins or ends.
+/// Finds the holds again as an act or a stance begins or ends, for every side the dancer is seen from.
 /obj/effect/dance_rig/proc/held_again()
+	for (var/obj/effect/dance_rig/R in rigs())
+		R.held_turned()
+
+/// Finds the holds again, and puts what is held in the hands at once if its picture was turned over or back.
+/obj/effect/dance_rig/proc/held_turned()
 	var/obj/effect/dance_piece/R = pieces["r_held"]
 	var/obj/effect/dance_piece/L = pieces["l_held"]
 	var/was = "[R.dir][L.dir]"
-	find_holds()
-	if (was != "[R.dir][L.dir]")
-		held_snap()
+	note_holds()
+	if (was == "[R.dir][L.dir]")
+		return
+	var/list/at = pose_matrices(pose)
+	for (var/s in list("r", "l"))
+		place_piece(pieces["[s]_held"], "[s]_held", at["[s]_held"])
 
 /// Returns the transform of a held thing pointed at an angle, part of the way from the turn the arm gives it.
 /obj/effect/dance_rig/proc/held_pointed(s, list/hold, list/at, turn, amount, angle, sign)
@@ -254,18 +256,19 @@ var/global/list/limb_axis_cache = null
 	M.Translate(at[1], at[2])
 	return M
 
-/// Plays one movement, a list of list(time, easing, pose), over whatever the legs do.
-/obj/effect/dance_rig/proc/act(list/moves, hold = 1)
+/// Plays a named act for the right or left hand over whatever the legs do. hold is the grip on held things.
+/obj/effect/dance_rig/proc/act(name, left, hold = 1)
 	set waitfor = FALSE
 	var/me = ++act_run
 	acting = TRUE
 	act_began = world.time
 	if (mode == LIMBS_GAIT)
 		if (!holding)
-			pose = limb_gait_pose(gait, gait_phase() * 45, facing)
+			for (var/obj/effect/dance_rig/R in rigs())
+				R.pose = limb_gait_pose(gait, gait_phase() * 45, R.facing)
 	else if (mode == LIMBS_SEAT)
 		if (!holding)
-			seat_pose = pose
+			keep_seat()
 		grip = 1
 	else
 		run++
@@ -273,11 +276,15 @@ var/global/list/limb_axis_cache = null
 		grip = hold
 		leave_group()
 		if (facing != dance_facing(owner.dir))
-			face(dance_facing(owner.dir))
-			settle()
+			face_all(dance_facing(owner.dir))
 	held_again()
-	for (var/list/move in moves)
-		strike(move[3], move[1], move[2], mode == LIMBS_ONCE ? null : "upper")
+	var/list/moves = limb_act_moves(name, facing, left)
+	for (var/i = 1 to moves.len)
+		var/list/move = moves[i]
+		for (var/obj/effect/dance_rig/R in rigs())
+			var/list/seen = limb_act_moves(name, R.facing, left)
+			seen = seen[i]
+			R.strike(seen[3], move[1], move[2], mode == LIMBS_ONCE ? null : "upper")
 		sleep(move[1])
 		if (me != act_run || !owner)
 			return
@@ -296,10 +303,16 @@ var/global/list/limb_axis_cache = null
 		arms_walk_on()
 	else if (mode == LIMBS_SEAT)
 		lowered = world.time + 3
-		strike(seat_pose, 3, "out", "upper")
+		for (var/obj/effect/dance_rig/R in rigs())
+			R.strike(R.seat_pose, 3, "out", "upper")
 	else if (mode == LIMBS_ONCE)
 		lowered = world.time + 3
 		rest(3)
+
+/// Remembers how the sitter sits, for when the arms are done with something else.
+/obj/effect/dance_rig/proc/keep_seat()
+	for (var/obj/effect/dance_rig/R in rigs())
+		R.seat_pose = R.pose
 
 /// The walker turned: an act for the old facing ends, and a stance is struck again.
 /obj/effect/dance_rig/proc/turned_away()
@@ -314,7 +327,7 @@ var/global/list/limb_axis_cache = null
 	set waitfor = FALSE
 	var/me = ++hold_run
 	if (mode == LIMBS_SEAT && !holding && !acting)
-		seat_pose = pose
+		keep_seat()
 	holding = TRUE
 	held_again()
 	hold_shown = null
@@ -332,12 +345,12 @@ var/global/list/limb_axis_cache = null
 		var/key = "[owner.limb_stance_act()]-[way]-[owner.hand]"
 		if (!acting && hold_shown != key)
 			if (mode == LIMBS_ONCE && facing != way)
-				face(way)
-				settle()
+				face_all(way)
 			if (facing == way)
 				if (mode == LIMBS_SEAT)
 					grip = 1
-				strike(owner.limb_stance_pose(way), 2, "out", mode == LIMBS_ONCE ? null : "upper")
+				for (var/obj/effect/dance_rig/R in rigs())
+					R.strike(owner.limb_stance_pose(R.facing), 2, "out", mode == LIMBS_ONCE ? null : "upper")
 				hold_shown = key
 		sleep(STANCE_LOOK)
 	if (me != hold_run)
@@ -388,7 +401,7 @@ var/global/list/limb_act_cache = null
 	var/key = "[act]-[way]-[!!left]"
 	LAZYINITLIST(limb_act_cache)
 	if (isnull(limb_act_cache[key]))
-		var/list/written = limb_fight_moves(act) || limb_gun_moves(act) || limb_gesture_moves(act) || limb_handling_moves(act) || limb_drill_moves(act)
+		var/list/written = limb_fight_moves(act) || limb_gun_moves(act) || limb_gesture_moves(act) || limb_handling_moves(act) || limb_drill_moves(act) || limb_struck_moves(act)
 		var/list/moves = list()
 		for (var/list/move in written)
 			moves += list(list(move[1], move[2], limb_faced(move[3], move[4], move.len > 4 ? move[5] : null, way, left)))
@@ -435,16 +448,15 @@ var/global/list/limb_act_cache = null
 		P["l_angle"] = other_angle
 	return P
 
-/// Plays a named act with the active hand, or the hand asked for. Returns TRUE when it plays.
-/mob/living/human/proc/limb_act(act, left = hand)
+/// Plays a named act with the active hand, or the hand asked for. hold is the grip on held things. Returns TRUE when it plays.
+/mob/living/human/proc/limb_act(act, left = hand, hold = 1)
 	if (!limbs_free())
 		return FALSE
-	var/list/moves = limb_act_moves(act, dance_facing(dir), left)
-	if (!moves)
+	if (!limb_act_moves(act, dance_facing(dir), left))
 		return FALSE
 	limb_release("hands up")
 	var/obj/effect/dance_rig/R = limb_rig()
-	R.act(moves)
+	R.act(act, left, hold)
 	return TRUE
 
 /// Returns TRUE while the stance kept up still has its reason.
