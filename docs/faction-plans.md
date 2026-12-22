@@ -88,6 +88,12 @@ the plans power who are playing, and as a Discord notice to those who are away a
 turned it on. They can approve it or take it down from Discord
 ([Discord bridge](agent-control.md)) with the same standing as at the board.
 
+## Runways
+
+A runway order (`faction_runways.dm`) is a building plan with no sheet: its code is
+`C13RUNWAY/<across>x<long>`, and its pegs are of the kind `runway`. A worker's
+`find_runway_site()` and `peg_out_runway()` give it a place; the building job lays it.
+
 ## For away workers
 
 `find_building()` (`faction_away_building.dm`) works through the building plans in
