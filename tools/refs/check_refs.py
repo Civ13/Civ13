@@ -3,7 +3,8 @@
 
 A raw reference is a field that points straight at something elsewhere in the world. It should
 be a lazy field (LAZY_VAR + SET_LAZY, core/datums/lazy_fields.dm), a weak tmp field (SET_WEAK), or
-marked as carried when it points at something the holder carries in its contents.
+marked "// carried" (it sits in the holder's contents), "// owned" (the holder makes and deletes it) or
+"// holder" (it is whatever carries or made this one).
 
     check_refs.py scan  --dme game.dme                  # counts by kind and folder
     check_refs.py check --dme game.dme --baseline refs-baseline.json [--allowed-baseline base.json] [--json]
@@ -23,7 +24,9 @@ from dataclasses import dataclass, field as dc_field
 from pathlib import Path
 
 OBJECT_ROOTS = ('obj', 'mob', 'atom')
-CARRIED_MARK = re.compile(r'//\s*carried\b')
+# What the holder carries (in its contents), owned (made and deleted by it) or its own holder (whatever carries
+# or made it): these come and go together, so a straight pointer is right.
+CARRIED_MARK = re.compile(r'//\s*(?:carried|owned|holder)(?=$|[\s:;,.])')
 PROC_DEF = re.compile(r'^(?P<path>[\w/]*?)(?P<name>\w+)\s*\((?P<args>.*)\)\s*(?:as\s+[\w|]+\s*)?$')
 VAR_DECL = re.compile(
     r'^(?P<prefix>(?:/?[\w]+/)*?)var/(?P<mods>(?:(?:tmp|global|static|const|final)/)*)(?P<type>[\w/]+?)/(?P<name>\w+)\s*(?:=\s*(?P<value>.*))?$')
@@ -151,6 +154,7 @@ class Codebase:
         self.fields = []
         self.procs = []
         self.lines = {}
+        self._procs_naming = None
         self._weak_names = None
         self._weak_done = {}
         for path in read_includes(self.dme):
@@ -293,6 +297,16 @@ class Codebase:
                 out.append((k, f))
         return out
 
+    def procs_naming(self, name):
+        """The procs whose body names `name`, in file order (one pass over the code, then a lookup)."""
+        if self._procs_naming is None:
+            self._procs_naming = {}
+            for proc in self.procs:
+                body = '\n'.join(self.lines[proc.file][proc.start:proc.end])
+                for word in set(re.findall(r'\w+', body)):
+                    self._procs_naming.setdefault(word, []).append(proc)
+        return self._procs_naming.get(name, [])
+
     def weak_done(self, f):
         """TRUE for a weak field that is set with SET_WEAK and has no write left to rewrite."""
         if self._weak_names is None:
@@ -345,7 +359,7 @@ def check(code, baseline, detailed=False):
         if f.key in baseline:
             continue
         hint = 'declare it with LAZY_VAR and set it with SET_LAZY' if kind == 'lazy' else 'set it with SET_WEAK'
-        message = f'{f.key} points straight at {f.type}; {hint}, or mark it "// carried" when the holder carries it (fix: check_refs.py fix --field {f.key})'
+        message = f'{f.key} points straight at {f.type}; {hint}, or mark it "// carried", "// owned" or "// holder" when the two come and go together (fix: check_refs.py fix --field {f.key})'
         problems.append({'file': f.file, 'line': f.line, 'key': f.key, 'kind': kind, 'message': message})
     if detailed:
         return problems
@@ -406,7 +420,7 @@ class Fixer:
         bare = re.compile(rf'^(?P<lead>\s*)(?P<src>src\.)?{name}\s*=(?!=)\s*(?P<expr>.+?)\s*$')
         other = re.compile(rf'^(?P<lead>\s*)(?P<target>[\w\[\]\.]+?)\.{name}\s*=(?!=)\s*(?P<expr>.+?)\s*$')
         anywhere = re.compile(rf'(?<![\w"])(?:\.|\b){name}\s*=(?!=)')
-        for proc in self.code.procs:
+        for proc in self.code.procs_naming(f.name):
             owned = proc.owner == f.owner or proc.owner.startswith(f.owner + '/')
             for number in range(proc.start + 1, proc.end + 1):
                 text = strip_comment(self.line(proc.file, number).rstrip('\r'))
@@ -432,7 +446,7 @@ class Fixer:
                     self.manual.append(f'{proc.file}:{number}: write to {f.name} inside an expression; rewrite it by hand')
         for rel, lines in self.code.lines.items():
             for i, text in enumerate(lines, 1):
-                if re.search(rf'vars\s*\[\s*"{name}"\s*\]\s*=(?!=)', text):
+                if f'"{f.name}"' in text and re.search(rf'vars\s*\[\s*"{name}"\s*\]\s*=(?!=)', text):
                     self.manual.append(f'{rel}:{i}: write to {f.name} through vars[]; rewrite it by hand')
 
     def fix_declaration(self, f):

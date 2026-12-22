@@ -35,6 +35,24 @@
 /obj/structure/lazy_ref_fixture/declared
 	LAZY_VAR(/obj, lazy_partner)
 
+// The same holder saved as it was before its field became a lazy field: the field itself, no lazy_partner_ref.
+var/global/lazy_ref_fixture_old_save = FALSE
+/obj/structure/lazy_ref_fixture/declared/converted/persistence_runtime_var(key)
+	if (lazy_ref_fixture_old_save && key == "lazy_partner")
+		return FALSE
+	if (lazy_ref_fixture_old_save && key == "lazy_partner_ref")
+		return TRUE
+	return ..()
+
+/proc/lazy_ref_converted(x, y, z, obj/target)
+	var/obj/structure/lazy_ref_fixture/declared/converted/H = new(locate(x, y, z))
+	SET_LAZY_ON(H, lazy_partner, target)
+	return H
+
+/proc/lazy_ref_converted_ok(x, y, z, obj/target)
+	var/obj/structure/lazy_ref_fixture/declared/converted/H = locate(/obj/structure/lazy_ref_fixture/declared/converted) in locate(x, y, z)
+	return target && H && H.lazy_partner == target && H.lazy_partner_ref && H.lazy_partner_ref.resolve() == target
+
 // A store holding one unloaded object, as unloading parts of a world will.
 /datum/unloaded_store/lazy_ref_fixture
 	var/kept_id = null
@@ -178,12 +196,28 @@
 	SET_LAZY_ON(H, lazy_partner, C)
 	lazy_ref_check(H.lazy_partner == C && H.lazy_partner_ref && !issaved(H.lazy_partner) && !D2.persistent_id && !K.persistent_id, "a lazy field reads as its target and raw targets start without ids")
 
+	// Fields converted since the save: V1 -> A (has an id), V2 -> N (its id was never saved),
+	// V3 (z1) -> K on z2, V4 (z2) -> N2 on z1, written before it had an id. V5 lost its target.
+	var/obj/item/weapon/hammer/N = new(locate(4,3,1))
+	var/obj/item/weapon/hammer/N2 = new(locate(6,2,1))
+	lazy_ref_converted(1, 1, 1, A)
+	lazy_ref_converted(2, 1, 1, N)
+	lazy_ref_converted(2, 4, 1, K)
+	lazy_ref_converted(4, 1, 2, N2)
+	lazy_ref_converted(3, 4, 1, null)
+	N.persistent_id = null
+	N2.persistent_id = null
+	K.persistent_id = null
+
 	var/id_a = A.persistent_id
 	var/id_leader = leader.persistent_id
 	lazy_ref_check(id_a && id_leader && id_a != id_leader, "linked objects get distinct persistent ids")
 
+	lazy_ref_fixture_old_save = TRUE
 	lazy_ref_check(map_storage.Save_World(), "production whole-world export succeeds: [map_storage.last_error]")
 	lazy_ref_check(map_storage.validate_world_save(), "production preflight accepts the save: [map_storage.last_error]")
+	lazy_ref_fixture_old_save = FALSE
+	persistence_runtime_var_cache.Cut()
 	map_storage.ClearMap()
 	sleep(1)
 	lazy_ref_check(!lazy_ref_live_object(id_a), "cleared objects leave the registry")
@@ -228,9 +262,17 @@
 	lazy_ref_check(G.raw_partner == D2, "a raw field to an object saved before it had an id comes back after load")
 	lazy_ref_check(G3.raw_partner == A, "a raw field to an object on its own level still saves as before")
 	lazy_ref_check(H.lazy_partner == C, "a lazy field binds after load on its own")
+	N = locate(/obj/item/weapon/hammer) in locate(4,3,1)
+	N2 = locate(/obj/item/weapon/hammer) in locate(6,2,1)
+	lazy_ref_check(lazy_ref_converted_ok(1, 1, 1, A), "a field converted since the save keeps its link")
+	lazy_ref_check(lazy_ref_converted_ok(2, 1, 1, N), "a converted field keeps its link to an object saved without an id")
+	lazy_ref_check(lazy_ref_converted_ok(2, 4, 1, K), "a converted field keeps its link to another level")
+	lazy_ref_check(lazy_ref_converted_ok(4, 1, 2, N2), "a converted field keeps its link to an object on another level saved before it had an id")
+	var/obj/structure/lazy_ref_fixture/declared/converted/empty = locate(/obj/structure/lazy_ref_fixture/declared/converted) in locate(3,4,1)
+	lazy_ref_check(empty && !empty.lazy_partner && !empty.lazy_partner_ref && !lazy_fields_to_adopt, "a converted field that was empty stays empty")
 	var/datum/lazy_ref_report/raw_report = lazy_ref_report()
 	var/list/raw_entry = raw_report.entries ? raw_report.entries["/obj/structure/lazy_ref_fixture/raw|raw_partner"] : null
-	lazy_ref_check(raw_entry && raw_entry["count"] == 2 && raw_report.entries.len == 1 && findtext(file2text("data/logs/raw_refs.json"), "raw_partner"), "the save guard reports the raw field once, with a count, in data/logs/raw_refs.json")
+	lazy_ref_check(raw_entry && raw_entry["count"] == 2 && raw_report.entries.len == 2 && findtext(file2text("data/logs/raw_refs.json"), "raw_partner"), "the save guard reports the raw field once, with a count, in data/logs/raw_refs.json")
 	qdel(D2)
 	qdel(C)
 	sleep(1)

@@ -15,6 +15,8 @@ FIXTURE = {
 	var/obj/door/door = null // the door it opens
 	var/tmp/mob/user = null
 	var/obj/item/cell/cell = null // carried
+	var/tmp/obj/screen/panel = null // owned
+	var/obj/lock/parent_lock = null // holder: the lock it sits in
 	var/obj/item/ammo_type = /obj/item/ammo
 	var/obj/item/manual = new /obj/item/manual
 	var/turf/home = null
@@ -136,7 +138,7 @@ class CheckRefsTest(unittest.TestCase):
         self.assertIn('\tvar/obj/lever/opener = null', links)
         manual = '\n'.join(out['manual'])
         self.assertIn('write to opener through vars[]', manual)
-        self.assertIn('links.dm:16: write to opener inside an expression', manual)
+        self.assertIn('links.dm:18: write to opener inside an expression', manual)
         self.assertIn('/obj/door.opener was left unconverted', manual)
         self.assertEqual(out['fixed'], ['/obj/lever.door', '/obj/lever.user'])
         self.assertEqual(cr.load_baseline(baseline), {'/obj/crate.door'})
