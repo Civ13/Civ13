@@ -1,5 +1,6 @@
 """Optional bounded local spool worker. Never launched by the game; no game admin API."""
 import argparse
+import base64
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 import json
@@ -9,8 +10,10 @@ import html
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
 import socket
+import subprocess
 import time
 import threading
 import urllib.parse
@@ -28,6 +31,15 @@ DISCORD_SPOOL = '_discord'
 MAX_TOOL_CALLS = 3
 TOOL_RESULT_CHARS = 3000
 SOURCE_SEARCH_ROOTS = (('code', 'code', '.dm'), ('wiki', 'wiki/src', '.md'))
+# The bot may also ask for a room: tools/room-planner in the region's checkout lays it out and draws it
+# (Node), the model only fills in the form. The config's "room_planner": false turns it off.
+ROOM_PLANNER = 'tools/room-planner/room-planner.js'
+ROOM_PLANNER_SECONDS = 20
+ROOM_PLANNER_NODE = (22, 2)  # node:zlib's crc32
+ROOM_PICTURE_BYTES = 1024 * 1024
+ROOM_NUM_PREDICT = 300
+# Another layout needs no model, so rooms have an allowance of their own, apart from questions.
+ROOM_LIMITS = {'cooldown_seconds': 2, 'burst_requests': 12, 'window_requests': 40}
 MAX_REQUEST_ID = 100
 HISTORY_BYTES = 4096
 HISTORY_PAIRS = 3
@@ -1572,6 +1584,8 @@ def load_config(path):
     token_env = config.get('auth_token_env', '')
     if not isinstance(token_env, str) or (token_env and not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,100}', token_env)):
         raise ValueError('Invalid auth_token_env name')
+    if not isinstance(config.get('node', ''), str):
+        raise ValueError('node must be the path of a Node program')
     # Optional: fewer evidence characters per question. The model reads the
     # whole evidence block for every new question (it changes with the
     # question, so the prompt cache rarely helps), and prompt reading is the
@@ -2018,6 +2032,20 @@ def tool_call(call):
     return (function['name'], arguments) if isinstance(arguments, dict) else None
 
 
+def room_planner_node(game_root, config):
+    """The Node that can run the checkout's room planner, or None when there is no planner or no Node new enough."""
+    if game_root is None or config.get('room_planner', True) is False or not (Path(game_root) / ROOM_PLANNER).is_file():
+        return None
+    node = shutil.which(config.get('node') or 'node')
+    try:
+        version = subprocess.run([node, '--version'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10,
+                                 creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0), check=True).stdout.decode('ascii')
+        found = re.fullmatch(r'v([0-9]+)\.([0-9]+)\..*', version.strip())
+        return node if found and (int(found[1]), int(found[2])) >= ROOM_PLANNER_NODE else None
+    except Exception:  # no Node here, or one that does not start
+        return None
+
+
 class Bridge:
     def __init__(self, root, config, corpus, transport=network, wiki_status=None, executor=None, queue_wait=None,
                  discord=False, game_root=None):
@@ -2028,6 +2056,8 @@ class Bridge:
         if discord and game_root is not None and config.get('discord_tools', True) is not False:
             # Read the code once in the background, so the first staff search is quick.
             threading.Thread(target=self.warm_source, name='player-help-source', daemon=True).start()
+        self.room_node = room_planner_node(game_root, config) if discord else None
+        self.room_limiter = RequestLimiter(dict(config, limits=ROOM_LIMITS))
         self.wiki_status = dict(wiki_status) if wiki_status is not None else None
         self._weights = None
         self.active = {}
@@ -2078,13 +2108,75 @@ class Bridge:
                 not re.fullmatch(r'[a-f0-9]{32}', account) or
                 not isinstance(question, str) or not question.strip() or len(question) > 500):
             return {'id': request.get('id'), 'status': 'unavailable'}
-        status, retry = self.limiter.acquire(account)
+        room = 'room_plan' in request
+        if room and self.room_node is None:
+            return {'id': request.get('id'), 'status': 'unavailable'}
+        limiter = self.room_limiter if room else self.limiter
+        status, retry = limiter.acquire(account)
         if status:
             return {'id': request['id'], 'status': status, 'retry_seconds': retry}
         try:
-            return self._answer(request, selected_format)
+            return self.plan_room(request) if room else self._answer(request, selected_format)
         finally:
-            self.limiter.release(account)
+            limiter.release(account)
+
+    def run_planner(self, request):
+        """One JSON request to the room planner, one JSON answer. It reads the checkout's icons and writes nothing."""
+        done = subprocess.run([self.room_node, str(Path(self.game_root) / ROOM_PLANNER)], input=json.dumps(request).encode('utf-8'),
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=ROOM_PLANNER_SECONDS,
+                              creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0), check=True)
+        answer = json.loads(done.stdout)
+        if not isinstance(answer, dict) or not isinstance(answer.get('ok'), bool):
+            raise ValueError('Unreadable planner answer')
+        return answer
+
+    def plan_room(self, request):
+        """A room for the Discord bot: {room_plan: {seed}} from the question's words, or {room_plan: {seed, room}} as picked.
+
+        The words go to the model with the planner's own form and prompt, and nothing else does. The plan comes back in
+        `room`, its pictures as files beside the response (they outgrow it), named for the slot in the request id."""
+        try:
+            wanted = request['room_plan']
+            if not isinstance(wanted, dict) or not set(wanted) <= {'seed', 'room'}:
+                raise ValueError('Unknown room request')
+            job = {'op': 'room', 'seed': str(wanted.get('seed', 1))[:40], 'root': str(self.game_root)}
+            if 'room' in wanted:
+                job['room'] = wanted['room']
+            else:
+                ask = self.run_planner({'op': 'ask', 'request': request['question']})
+                if not ask['ok']:
+                    return self.room_answer(request, ask)
+                headers = {'Content-Type': 'application/json'}
+                token = os.environ.get(self.config.get('auth_token_env', ''))
+                if token:
+                    headers['Authorization'] = 'Bearer ' + token
+                reply = self.transport(self.config['endpoint'], {
+                    'model': self.config['model'], 'stream': False, 'think': False, 'format': ask['schema'], 'messages': ask['messages'],
+                    'keep_alive': self.config.get('keep_alive', DEFAULT_KEEP_ALIVE),
+                    'options': {'num_predict': ROOM_NUM_PREDICT, 'num_ctx': self.config.get('num_ctx', DEFAULT_NUM_CTX), 'temperature': 0}},
+                    headers, self.config['timeout_seconds'])
+                job['answer'] = reply.get('message', {}).get('content')
+            return self.room_answer(request, self.run_planner(job))
+        except Exception:
+            # As for a question: nothing about the endpoint or the host reaches the asker or a log.
+            return {'id': request['id'], 'status': 'unavailable'}
+
+    def room_answer(self, request, plan):
+        if not plan['ok']:
+            return {'id': request['id'], 'status': 'ok', 'room': {key: plan.get(key) for key in ('ok', 'reason', 'message')}}
+        room = {key: plan[key] for key in ('ok', 'room', 'said', 'cannot', 'seed', 'code')}
+        slot, room['pictures'] = int(request['id'].rsplit('-', 1)[1]), []
+        for picture in plan['pictures'][:4]:
+            data = base64.b64decode(picture['png'], validate=True)
+            if not 1 <= slot <= 8 or len(data) > ROOM_PICTURE_BYTES:
+                raise ValueError('Unusable picture')
+            name = f"{slot}.room-{int(picture['storey'])}.png"
+            (self.root / name).write_bytes(data)
+            room['pictures'].append({'storey': int(picture['storey']), 'purpose': picture['purpose'], 'file': name, 'bytes': len(data)})
+        result = {'id': request['id'], 'status': 'ok', 'room': room}
+        if len(json.dumps(result)) > DISCORD_RESPONSE_BYTES:
+            raise ValueError('Oversized room')
+        return result
 
     def _answer(self, request, selected_format):
         question = request['question']
@@ -2477,8 +2569,11 @@ class Bridge:
         atomic_json(self.root / 'limits.json', self.limiter.limits)
         timeout = self.config.get('timeout_seconds', 45)
         budget = timeout * 8 / self.config.get('workers', 1) if self.queue_wait is None else timeout + self.queue_wait
-        atomic_json(self.root / 'health.json', {'enabled': enabled, 'sequence': uuid.uuid4().hex,
-                    'conversation_protocol': 1, 'request_timeout_seconds': min(600, max(60, math.ceil(budget) + 15))})
+        health = {'enabled': enabled, 'sequence': uuid.uuid4().hex,
+                  'conversation_protocol': 1, 'request_timeout_seconds': min(600, max(60, math.ceil(budget) + 15))}
+        if self.room_node is not None:
+            health['room_planner'] = 1
+        atomic_json(self.root / 'health.json', health)
         return True
 
     def expire_queued_requests(self, now):
@@ -2589,6 +2684,8 @@ def prepare_bridge(bridge):
     for slot in range(1, 9):
         for suffix in ('ready', 'request.json', 'response.json'):
             (bridge.root / f'{slot}.{suffix}').unlink(missing_ok=True)
+        for picture in bridge.root.glob(f'{slot}.room-*.png'):
+            picture.unlink(missing_ok=True)
 
 
 class GroupBridge:

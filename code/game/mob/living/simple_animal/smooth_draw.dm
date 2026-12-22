@@ -75,4 +75,9 @@
 /mob/living/simple_animal/proc/npc_tile_step_moved(atom/from)
 	if (!isturf(from) || !isturf(loc) || from == loc || from.z != z || step_x || step_y || get_dist(from, loc) != 1)
 		return
+	// A walker with no player draws what it drags at its own pace, over the
+	// whole step: a diagonal drag is two moves in one tick (human_tile_drag_slide).
+	var/mob/living/human/puller = pulledby
+	if (istype(puller) && puller.human_tile_walking_step)
+		return
 	npc_tile_step_slide((x - from.x) * 32, (y - from.y) * 32)

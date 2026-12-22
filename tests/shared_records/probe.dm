@@ -8,6 +8,16 @@ var/list/failed = list()
 	if (!ok)
 		failed += label
 
+// A forced refresh, waiting for the reads that run in the background when the
+// stream save library is there (async_files.dm).
+/proc/refresh_now(datum/shared_records/S)
+	S.refresh(TRUE)
+	for (var/name in S.watches)
+		var/datum/async_file_watch/watch = S.watches[name]
+		while (watch.looking())
+			sleep(world.tick_lag)
+	S.refresh()
+
 /datum/shard_group
 	var/enabled = FALSE
 	var/region = "gaia"
@@ -188,12 +198,12 @@ var/list/asay_lines = list()
 	var/list/file_ban = S.add("@nockey", "ban", list("scope" = "game", "type" = "Server", "info" = "nil", "uid" = "917273280",
 		"reason" = "grief; again|||", "banned_by" = "Val", "ban_date" = "today", "expire_info" = "Expires in 1 day(s)",
 		"cid" = "77", "ip" = "10.0.0.9", "until" = "2435870080"), "val", "Host")
-	S.refresh(TRUE)
+	refresh_now(S)
 	var/bans_file = file2text("SQL/bans.txt")
 	check("bans file written", findtext(bans_file, "Server;nil;917273280;grief  again   ;Val;today;14891852800;Expires in 1 day(s);nil;77;10.0.0.9|||\n"))
 	check("bans file lists every active ban", length(splittext(bans_file, "|||\n")) - 1 == length(S.active_bans_matching(null, "any")))
 	var/list/file_lift = S.revoke(file_ban, "val", "Host", "appealed")
-	S.refresh(TRUE)
+	refresh_now(S)
 	check("lifted ban leaves the bans file", fexists("SQL/bans.txt") && !findtext(file2text("SQL/bans.txt"), "917273280"))
 	S.journal -= list(file_ban, file_lift) // the checks below count the journal
 	S.save_journal()
@@ -242,12 +252,12 @@ var/list/asay_lines = list()
 		"bans" = list(), "hours" = 12.5, "kinds" = list("note" = 1)))))
 	write_json("../shared-records/bans.json", list("version" = 1, "bans" = list(list("id" = "ffffffffffffffffffffffffffffffff", "ckey" = "zed",
 		"scope" = "game", "until" = "0"))))
-	S.refresh(TRUE)
+	refresh_now(S)
 	check("not dropped at the same second", length(S.journal) && length(S.journal) == length(transfer_bridge.received))
 	write_json("../shared-records/index.json", list("version" = 1, "pulled" = list("gaia" = "1800000063"),
 		"accounts" = list("d:42" = "amy"), "players" = list("bobsmith" = list("notes" = 1, "warnings" = 0, "watch" = FALSE,
 		"bans" = list(), "hours" = 12.5, "kinds" = list("note" = 1)))))
-	S.refresh(TRUE)
+	refresh_now(S)
 	check("dropped once pulled", !length(S.journal))
 	sum = S.summary("bobsmith")
 	check("summary from snapshot", sum["notes"] == 1 && sum["hours"] == 12.5)
@@ -261,6 +271,30 @@ var/list/asay_lines = list()
 	S.tick()
 	check("refused kept", length(S.journal) == 1 && S.journal[1]["sent"] == -1)
 	write_json("../shared-records/index.json", list("version" = 1, "pulled" = list("gaia" = "1900000000"), "players" = list()))
-	S.refresh(TRUE)
+	refresh_now(S)
 	check("refused never dropped", length(S.journal) == 1)
+	fdel("../shared-records/")
+	if (async_files_ready())
+		check_slow_disk(S)
+
+// A named pipe nobody writes to stands in for a disk that does not answer: a
+// waiting read of it would hold this world for good.
+/proc/check_slow_disk(datum/shared_records/S)
+	var/list/ban = list("id" = "ffffffffffffffffffffffffffffffff", "ckey" = "zed", "scope" = "game", "until" = "0")
+	write_json("../shared-records/bans.json", list("version" = 1, "bans" = list(ban)))
+	refresh_now(S)
+	fdel("../shared-records/bans.json")
+	shell("mkfifo ../shared-records/bans.json")
+	S.refresh(TRUE)
+	sleep(5)
+	S.refresh(TRUE)
+	var/datum/async_file_watch/watch = S.watches["bans"]
+	check("world runs while the disk does not answer", watch.looking())
+	check("the last bans hold meanwhile", length(S.active_bans("zed")) == 1)
+	shell("(exec 3<>../shared-records/bans.json; sleep 0.3); rm ../shared-records/bans.json")
+	ban["ckey"] = "amy"
+	write_json("../shared-records/bans.json", list("version" = 1, "bans" = list(ban)))
+	refresh_now(S)
+	refresh_now(S)
+	check("new bans arrive once the disk answers", length(S.active_bans("amy")) == 1 && !length(S.active_bans("zed")))
 	fdel("../shared-records/")

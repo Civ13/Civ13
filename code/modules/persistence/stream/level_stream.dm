@@ -76,6 +76,16 @@
 /datum/save_stream/level/between_pieces()
 	if(storage && !storage.moving_save_chunk) storage.save_work_check()
 
+// Only between tiles and at the end of a level (waits): a read-back in the
+// middle of an entry must answer at once.
+/datum/save_stream/level/var/waits = FALSE
+
+/datum/save_stream/level/may_wait()
+	return waits && storage && !storage.moving_save_chunk && helper_can_wait()
+
+/datum/save_stream/level/disk_wait()
+	storage.save_disk_wait()
+
 /datum/level_segment_writer/stream
 	var/datum/save_stream/level/stream
 	var/stream_path
@@ -145,6 +155,7 @@
 // and type paths and lists in the syntax the converter path (put_text) has
 // always used.
 /datum/level_segment_writer/stream/proc/drain(savefile/S, list/native_paths)
+	stream.waits = TRUE
 	S.cd = "/"
 	var/list/top = S.dir.Copy()
 	for(var/key in top)
@@ -156,6 +167,7 @@
 		if(!stream.put(path, native_paths[path])) throw EXCEPTION("Stream save of level [z] failed: [stream.last_error]")
 	S.cd = "/"
 	if(!stream.flush()) throw EXCEPTION("Stream save of level [z] failed: [stream.last_error]")
+	stream.waits = FALSE
 
 // Node-by-node drain (the previous path): kept for the converter and tests.
 /datum/level_segment_writer/stream/proc/drain_nodes(savefile/S)
@@ -200,6 +212,7 @@
 	if(late_file) drain(late_file, list()) // Late writes rewrite content lists: no text.
 	late_file = null
 	late_loaded = list()
+	stream.waits = TRUE
 	var/list/summary = stream.finish()
 	var/error = stream.last_error
 	stream = null

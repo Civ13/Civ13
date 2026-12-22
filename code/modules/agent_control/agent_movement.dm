@@ -171,8 +171,8 @@
 	if (moved && H && !H.client && get_dist(old, M) == 1)
 		H.human_tile_step_slide((M.x - old.x) * 32, (M.y - old.y) * 32, max(1, step_delay))
 	// What the walker drags slides with it.
-	if (moved && H && !H.client && dragged && M.pulling == dragged && isturf(dragged_from) && isturf(dragged.loc) && dragged.loc != dragged_from)
-		tile_drag_slide(dragged, (dragged.x - dragged_from.x) * 32, (dragged.y - dragged_from.y) * 32, max(1, step_delay))
+	if (moved && H && !H.client && dragged && M.pulling == dragged && dragged.loc != dragged_from)
+		H.human_tile_drag_slide(dragged, dragged_from, step_delay)
 	if (moved && H)
 		agent_walk_costs(H)
 		if (!H.stat && !H.buckled && !H.riding && !H.throwing && terrain_steep_step(old, n))
