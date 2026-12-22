@@ -154,7 +154,7 @@ var/global/building_collapse_running = FALSE
 				continue
 			C.structure_impact(BUILDING_DEBRIS_FORCE * weight, IMPACT_CRUSH)
 			break
-	if (weight < 1 || T.density || (locate(/obj/structure/rubble) in T))
+	if (weight < 1 || T.density || (storey_locate_at(/obj/structure/rubble, T, 0)))
 		return
 	new /obj/structure/rubble(T, salvage ? salvage[1] : null, salvage ? salvage[2] : 0)
 
@@ -240,7 +240,7 @@ var/global/building_collapse_running = FALSE
 
 /// Spawns collapse dust on T unless some is already there.
 /proc/building_collapse_dust(turf/T)
-	if (T && !(locate(/obj/effect/collapse_dust) in T))
+	if (T && !(locate(/obj/effect/collapse_dust) in T)) // any storey: one puff of dust fills the whole tile
 		new /obj/effect/collapse_dust(T)
 
 /obj/structure/rubble/attack_hand(mob/living/user)

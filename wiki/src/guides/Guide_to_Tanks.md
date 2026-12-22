@@ -378,6 +378,28 @@ To take freight, bring a vehicle that is registered in its [vehicle papers](#veh
 
 **Freight** works exactly like the [freight contracts](Guide_to_Boats.md#freight-contracts) of a harbour: one faction leaves a sealed crate and a reward, another carries the crate to the depot or harbour it is bound for and is paid there. Freight can go from depot to depot, or between a depot and a harbour's mooring post.
 
+#### Freight for other lands
+
+On linked servers you can hire someone to carry goods to [another land](Guide_to_Travel.md). Click a freight depot or a mooring post, choose **Freight**, then **Freight for other lands**.
+
+To send goods:
+
+1. Put the goods in your other hand, or in a closed, unlocked crate within **2 tiles**. A bale is one person's load: up to 20 things, and no more than a large backpack holds. Send more in several bales.
+2. Hold the haulier's pay in your active hand and choose **Send goods**.
+3. Choose the land, and write the name of the person or the faction the goods are for. Only they, or you, can collect the bale from a depot there, so spell it right.
+4. Choose the deposit the haulier must leave, up to 500 copper, silver or gold coins, and whether they have 3, 7 or 14 real days. Ask for a deposit worth more than the goods and the pay if you don't know who will take it.
+
+To carry a bale:
+
+1. Hold the deposit in your active hand and choose **Take a bale**. You need no vehicle papers.
+2. Take it to the other land any way you like: in your hands, on a cart, or aboard a vehicle, a ship or a train. Leave it sealed.
+3. Hand it in at any freight depot or mooring post in that land, or click the person it is for with the bale in hand. You get the pay and a **signed receipt**.
+4. Bring the receipt to the depot the bale came from and choose **Hand in a receipt** to get the deposit. Whoever holds the receipt is given it, so you can also send it back with another traveller or by [homing pigeon](Guide_to_Communications.md#letters-between-lands).
+
+If you can't deliver a bale, bring it back sealed to the depot it came from: you get the deposit, and the bale is on offer again. Using a sealed bale in your hand breaks the seal. The goods and the pay fall out, and no receipt can be signed for it.
+
+If no receipt comes back in time, the sender can choose **Keep an overdue deposit**. A sender can also **withdraw** a bale nobody has taken. A delivered bale waits at the depot until it is collected; use it in your hand to unpack it.
+
 #### Standing requests
 
 A depot also holds **standing requests**: wanted notices for gasoline, diesel, steel sheets, rubber sheets, brass ingots or cloth. Click the depot and choose **Standing requests**.

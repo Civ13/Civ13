@@ -68,18 +68,20 @@
 	for (var/obj/covers/C in T)
 		if (C.wall && C.loc == T)
 			return TRUE
-	if (locate(/obj/structure/window_frame) in T)
-		return TRUE
-	if (locate(/obj/structure/simple_door) in T)
-		return TRUE
+	for (var/obj/structure/window_frame/W in T) // any storey: only her main deck counts
+		if (!W.storey_fitting)
+			return TRUE
+	for (var/obj/structure/simple_door/D in T) // any storey: only her main deck counts
+		if (!D.storey_fitting)
+			return TRUE
 	return FALSE
 
 // TRUE when a railing (a gunwale, a bulwark or any built railing) runs
 // along side direction of T.
 /// Returns TRUE when turf T has a railing facing the given direction.
 /proc/hull_side_railed(turf/T, direction)
-	for (var/obj/structure/railing/R in T)
-		if (!QDELETED(R) && R.loc == T && R.dir == direction)
+	for (var/obj/structure/railing/R in T) // any storey: only her main deck counts
+		if (!QDELETED(R) && R.loc == T && !R.storey_fitting && R.dir == direction)
 			return TRUE
 	return FALSE
 
@@ -118,7 +120,7 @@
 /proc/hull_mark_open_sides(list/open)
 	for (var/list/side in open)
 		var/turf/T = side[1]
-		if (locate(/obj/effect/vessel_path/open_side) in T)
+		if (locate(/obj/effect/vessel_path/open_side) in T) // any storey: an effect has no storey
 			continue
 		var/obj/effect/vessel_path/open_side/P = new(T)
 		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(qdel), P), HULL_SIDE_MARK_TIME)

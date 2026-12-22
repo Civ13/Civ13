@@ -107,7 +107,7 @@ var/global/list/furniture_joinery_specs
 	if (spec["base_type"])
 		// At most 32 movable atoms at the actor's feet, as for tools.
 		var/scanned = 0
-		for (var/obj/item/B in site)
+		for (var/obj/item/B in storey_contents(site, H))
 			if (++scanned > 32)
 				break
 			if (furniture_joinery_base_ok(B, spec, site))
@@ -122,7 +122,7 @@ var/global/list/furniture_joinery_specs
 		if (!tools[role])
 			// At most 32 movable atoms at the actor's feet; no containers or range scan.
 			var/visited = 0
-			for (var/atom/movable/A in site)
+			for (var/atom/movable/A in storey_contents(site, H))
 				if (++visited > 32)
 					break
 				var/obj/item/I = A
@@ -149,7 +149,7 @@ var/global/list/furniture_joinery_specs
 	var/node = get_recipe_node_req("[recipe.result_type]")
 	if (!map || (node && !crafting_node_allowed(actor, node)))
 		return FALSE
-	if (recipe.one_per_turf && (locate(recipe.result_type) in site))
+	if (recipe.one_per_turf && (storey_locate(recipe.result_type, site, actor)))
 		return FALSE
 	for (var/role in spec["tools"])
 		var/obj/item/I = tools[role]

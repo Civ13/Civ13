@@ -120,7 +120,7 @@
 		if ((S.connected && S.connected.car_id != car_id) || (ahead && ahead.car_id != car_id))
 			return "Uncouple \the [src] first."
 		for (var/turf/T in train_platform_tiles(S.loc, S.dir))
-			for (var/atom/movable/AM in T)
+			for (var/atom/movable/AM in storey_contents(T, S))
 				if (AM.loc == T && train_platform_carries(AM))
 					return "Clear everything off \the [src] first, including \the [AM]."
 	return null

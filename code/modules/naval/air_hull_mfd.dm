@@ -131,8 +131,8 @@
 	var/list/cells = list()
 	var/hydrogen = 0
 	for (var/turf/T in B.cells())
-		for (var/obj/structure/airship_gas_cell/G in T)
-			if (G.loc != T)
+		for (var/obj/structure/airship_gas_cell/G in T) // any storey: cargo_rides() leaves out what is not aboard
+			if (G.loc != T || !B.cargo_rides(G))
 				continue
 			// Where it hangs from the helm, bow up.
 			var/dx = T.x - at.x

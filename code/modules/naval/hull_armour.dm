@@ -45,7 +45,7 @@
 /proc/hull_armour_at(turf/T)
 	if (!T)
 		return null
-	for (var/obj/structure/hull_armour/A in T)
+	for (var/obj/structure/hull_armour/A in T) // any storey: a plate covers her side from the keel up
 		if (!QDELETED(A))
 			return A
 	if (!istype(T, /turf/floor/plating/ship_hold))
@@ -54,7 +54,7 @@
 	var/turf/U = above ? locate(T.x, T.y, above) : null
 	if (!U)
 		return null
-	for (var/obj/structure/hull_armour/A in U)
+	for (var/obj/structure/hull_armour/A in U) // any storey: the deck is on the level above
 		if (!QDELETED(A))
 			return A
 	return null
@@ -92,7 +92,7 @@
 		if (!edge)
 			continue
 		edges++
-		if (locate(/obj/structure/hull_armour) in T)
+		if (locate(/obj/structure/hull_armour) in T) // any storey: a plate covers her side from the keel up
 			plated++
 	return list(plated, edges)
 

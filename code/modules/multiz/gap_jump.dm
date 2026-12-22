@@ -312,7 +312,7 @@ var/edge_grab_roll
 			var/turf/T = get_step(prev, direction)
 			if (!T)
 				break
-			var/blocked = storey > 0 ? storey_fitting_edge_blocks(prev, T, storey) : (railing_climb_delay(prev, direction) || railing_climb_delay(T, turn(direction, 180)))
+			var/blocked = storey > 0 ? storey_fitting_edge_blocks(prev, T, storey) : (railing_climb_delay(prev, direction, H) || railing_climb_delay(T, turn(direction, 180), H))
 			if (!blocked && gap_jump_open(T, storey))
 				if ((map && map.check_caribbean_block(H, T)) || !persistence_movement_allowed(H, T))
 					problem = "You can't jump there right now."

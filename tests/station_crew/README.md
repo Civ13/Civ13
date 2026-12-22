@@ -9,13 +9,29 @@
   level). `--storey-renders DIR --label DIR` renders and labels each storey.
   Commit both maps together. Room templates live in `deck1.py`,
   `deck2.py`, `deck3.py` and `maint.py`, the palette in `station_kit.py`.
+- `deck_skeleton()` draws the halls. Deck 3 and the maintenance levels keep the
+  whole ring; Decks 1 and 2 leave its west and east sides out and stamp a
+  department there. A hall's edge lines take the colour of the department
+  behind the wall (`SECTIONS` in each deck file).
+- `wiring.py` lays the power grid and the steam line after the rooms are
+  placed: solar arrays through an inverter, the battery bank and three steam
+  turbines on a low-voltage bus; three transformers up to a medium-voltage
+  trunk through both maintenance levels; risers to a distribution panel in
+  reach of every powered machine. It routes everything, links the cables the
+  way the game does and stops the build when a net is broken, two nets touch
+  or a machine has no panel. Move rooms freely and rerun the generator.
 - `python3 tests/station_crew/native_probe.py --byond-bin <BYOND bin> --output <fresh dir>`
   (developer evidence, not CI) builds the game with the map selected, boots
   it headless and checks: the round mode object, seven join landmarks, the
   escape dock box (110 tiles) and its doors, one communications console,
   station rooms and open space on; one level with the decks as storeys, the
-  join points on Deck 3's floor (storey 4), the ring hall of every storey a
-  sealed breathable room and the floor trims kept on their storeys; the shift starting on green; six crew
+  join points on Deck 3's floor (storey 4), a hall of every storey (Deck 1:
+  the freight floor) a sealed breathable room, a cell door for each of the
+  seven brig and prison timers and the floor trims kept on their storeys; the power grid: every
+  powered machine on a panel, the panels live on all five storeys, life
+  support and the reactor's pumps running, the battery bank carrying the
+  trunk with the arrays off, and the running reactor turning all three
+  turbines; the shift starting on green; six crew
   joining through their jobs with badges and kit; one traitor picked who is
   neither the Captain nor security and must escape; and the shuttle docking,
   leaving with the one crew member inside the dock and ending the round.

@@ -150,7 +150,7 @@
 	var/list/loose = list()
 	var/hold = B.lower_z()
 	for (var/turf/T in B.cells())
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: a hull carries everything on her, whatever deck it is on
 			if (sea_cargo_loose(O))
 				loose += O
 		var/turf/below = hold ? locate(T.x, T.y, hold) : null

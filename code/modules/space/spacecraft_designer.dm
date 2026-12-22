@@ -201,11 +201,11 @@
 
 /// Sends a status message text to the spacecraft designer window of user.
 /proc/spacecraft_designer_status(mob/user, text)
-	user << output(list2params(list(text)), "[SPACECRAFT_DESIGNER_WINDOW].browser:craftStatus")
+	design_window_call(user, SPACECRAFT_DESIGNER_WINDOW, "craftStatus", text)
 
 /// Sends the stats of spacecraft plan D to the spacecraft designer window of user.
 /proc/spacecraft_designer_stats(mob/user, datum/spacecraft_plan/D)
-	user << output(list2params(list(json_encode(spacecraft_designer_answer(D)))), "[SPACECRAFT_DESIGNER_WINDOW].browser:craftPlan")
+	design_window_call(user, SPACECRAFT_DESIGNER_WINDOW, "craftPlan", json_encode(spacecraft_designer_answer(D)))
 
 /datum/spacecraft_designer/Topic(href, list/href_list)
 	var/mob/living/human/H = usr

@@ -41,14 +41,18 @@
 	return istype(A, /obj/structure/castle_trapdoor) || istype(A, /obj/structure/castle_winch) || istype(A, /obj/structure/bell) || istype(A, /obj/structure/rock_drop) || istype(A, /obj/structure/workshop_machine/transmission/line_shaft/clutch) || istype(A, /obj/structure/workshop_machine/mover/counterweight) || istype(A, /obj/structure/workshop_machine/mover/windmill) || istype(A, /obj/structure/mechanism_relay) || istype(A, /obj/item/circuit_shell/mechanism_port) || istype(A, /obj/structure/workshop_machine/hopper) || istype(A, /obj/structure/sluice_gate) || istype(A, /obj/structure/spring_gun)
 
 // The first thing on T a cord can work, or null.
-/// Returns the first actuatable object on turf T, or null.
-/proc/mechanism_actuator_on(turf/T)
+/// Returns the first actuatable object on turf T, or null. One on trigger's own storey comes before one on another.
+/proc/mechanism_actuator_on(turf/T, atom/trigger)
 	if (!T)
 		return null
-	for (var/atom/movable/A in T)
-		if (!QDELETED(A) && mechanism_actuatable(A))
+	. = null
+	for (var/atom/movable/A in T) // any storey: a cord can run up or down, but its own storey comes first
+		if (QDELETED(A) || !mechanism_actuatable(A))
+			continue
+		if (same_storey(A, trigger))
 			return A
-	return null
+		if (!.)
+			. = A
 
 // "3 north, 2 east" from origin to T.
 /// Returns a text such as 3 north, 2 east describing where T lies relative to origin.
@@ -136,7 +140,7 @@
 /proc/mechanism_pull_links(atom/origin, links, state)
 	. = 0
 	for (var/turf/T in mechanism_link_turfs(origin, links))
-		var/atom/A = mechanism_actuator_on(T)
+		var/atom/A = mechanism_actuator_on(T, origin)
 		if (A && mechanism_actuate(A, state))
 			.++
 
@@ -244,7 +248,7 @@
 	var/list/choices = list()
 	var/list/cuts = list()
 	for (var/turf/T in tied)
-		var/atom/A = mechanism_actuator_on(T)
+		var/atom/A = mechanism_actuator_on(T, trigger)
 		var/label = "Cut the cord to [A ? A.name : "nothing"] ([mechanism_offset_words(trigger, T)])"
 		choices[label] = T
 		cuts += label
@@ -283,7 +287,7 @@
 		return TRUE
 	offsets += entry
 	trigger.vars["links"] = jointext(offsets, ";")
-	var/atom/A = mechanism_actuator_on(target)
+	var/atom/A = mechanism_actuator_on(target, trigger)
 	to_chat(user, SPAN_NOTICE("You tie the cord from \the [trigger] to \the [A ? A.name : "spot"] ([mechanism_offset_words(trigger, target)])."))
 	return TRUE
 
@@ -306,7 +310,7 @@
 		if (!low || !high)
 			continue
 		for (var/turf/T in block(low, high))
-			var/atom/A = mechanism_actuator_on(T)
+			var/atom/A = mechanism_actuator_on(T, trigger)
 			if (A && A != trigger)
 				. += A
 
@@ -315,7 +319,7 @@
 /proc/mechanism_links_examine(atom/trigger, mob/user)
 	var/list/names = list()
 	for (var/turf/T in mechanism_link_turfs(trigger, trigger.vars["links"]))
-		var/atom/A = mechanism_actuator_on(T)
+		var/atom/A = mechanism_actuator_on(T, trigger)
 		names += "[A ? A.name : "nothing"] ([mechanism_offset_words(trigger, T)])"
 	if (names.len)
 		to_chat(user, SPAN_NOTICE("Cords run from it to: [english_list(names)]."))

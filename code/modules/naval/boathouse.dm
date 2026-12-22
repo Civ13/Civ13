@@ -221,7 +221,7 @@
 					break
 			if (whole)
 				. += A
-		for (var/obj/structure/vehicle/V in T)
+		for (var/obj/structure/vehicle/V in storey_contents(T, src))
 			if (V.loc != T || seen[V] || !boathouse_is_small_boat(V))
 				continue
 			seen[V] = TRUE
@@ -359,7 +359,7 @@
 		for (var/obj/structure/battery/cell in movers)
 			if (!cell.anchored || cell.powersource)
 				continue
-			for (var/obj/structure/cable/lead in cell.loc)
+			for (var/obj/structure/cable/lead in cell.loc) // any storey: only the cable already joined to this cell counts
 				if ((cell in lead.connections) && lead.mounted_axis() == A)
 					cell.powersource = lead
 					break

@@ -118,11 +118,21 @@
 	var/want = max(0, requested - others) + last_charge + max(0.5, rating * CONVERTER_IDLE_SHARE)
 	return clamp(want, 0, rating)
 
+/// Settles the converters that feed this one's input grid, so a chain of them passes power on within the second.
+/obj/structure/civ_generator/power_converter/proc/settle_feeders()
+	var/obj/structure/cable/IN = enabled ? converter_input() : null
+	if (!IN || !IN.component_id)
+		return
+	for (var/obj/structure/civ_generator/power_converter/C in power_converters())
+		if (C != src && C.enabled && C.powersource && C.powersource.component_id == IN.component_id)
+			C.settle_generation()
+
 /obj/structure/civ_generator/power_converter/settle_generation()
 	var/epoch = round(world.time / 10)
 	if (retired || output_epoch == epoch)
 		return
 	output_epoch = epoch
+	settle_feeders()
 	var/last_charge = charge_power
 	last_output = output_power
 	charge_power = 0
@@ -140,7 +150,8 @@
 			if (output_power <= 0)
 				status = "Its input grid has no spare power."
 		IN.rebuild_supply()
-	if (connected())
+	// One that gave nothing last second and gives nothing now leaves its output grid as it was.
+	if (connected() && (output_power > 0 || last_output > 0))
 		powersource.rebuild_supply()
 	update_icon()
 

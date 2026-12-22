@@ -222,7 +222,7 @@ var/global/list/orbit_satellites = null
 			if (!istype(N, /turf/floor/space/orbit))
 				clear = FALSE
 				break
-			for (var/atom/movable/A in N)
+			for (var/atom/movable/A in N) // any storey: a satellite needs clear space above and below
 				if (A.density || istype(A, /obj/structure))
 					clear = FALSE
 					break

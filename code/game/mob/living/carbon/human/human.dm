@@ -1461,6 +1461,7 @@
 		update_directional_cover()
 		room_description_step() // room_descriptions.dm
 		water_line_step() // the water line slides over the step (water_line_slide.dm)
+		human_tile_moved(old_location) // a dodge or shove slides like a walked step (subtile_movement.dm)
 	// A step turns the body; lying down it keeps showing front or back.
 	if (posture_drawn_dir && dir != posture_drawn_dir)
 		update_posture_transform()

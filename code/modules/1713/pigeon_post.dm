@@ -1,5 +1,6 @@
 // One physical dispatch, one living bird, one fixed home. No tick processor,
-// world scan, pending mail, or references to other atoms in persistence.
+// world scan, or references to other atoms in persistence. A bird whose home is
+// in another land flies there through persistence/pigeon_flights.dm.
 #define PIGEON_POST_TRAIN_TIME (5 SECONDS)
 #define PIGEON_POST_RELEASE_TIME (3 SECONDS)
 
@@ -51,9 +52,10 @@
 	if (!do_after(H, PIGEON_POST_TRAIN_TIME, src, needhand = FALSE) || H.client != handler || handler.mob != H || QDELETED(P) || loc != training_site || !H.Adjacent(src) || !P.Adjacent(src) || !P.pigeon_post_handler(H) || !pigeon_loft_open())
 		return
 	P.pigeon_post_train(src)
-	to_chat(H, SPAN_NOTICE("The pigeon now recognizes this loft as home. Take it somewhere else to send a letter back here."))
+	to_chat(H, SPAN_NOTICE("The pigeon now recognizes this loft as home. Take it somewhere else, even to a neighboring land, to send a letter back here."))
 
 /mob/living/simple_animal/pigeon
+	var/pigeon_home_region // the land of its home loft; null for one trained before birds flew between lands
 	var/pigeon_home_id
 	var/pigeon_home_x
 	var/pigeon_home_y
@@ -67,6 +69,7 @@
 /mob/living/simple_animal/pigeon/proc/pigeon_post_train(obj/structure/pigeon_loft/L)
 	if (!L.pigeon_loft_id)
 		L.pigeon_loft_id = new_extraction_item_id()
+	pigeon_home_region = pigeon_flight_region()
 	pigeon_home_id = L.pigeon_loft_id
 	pigeon_home_x = L.x
 	pigeon_home_y = L.y
@@ -74,7 +77,7 @@
 
 /// Returns the open home loft this pigeon can fly to from here, or null.
 /mob/living/simple_animal/pigeon/proc/pigeon_post_destination()
-	if (!pigeon_home_id || !isturf(loc) || z != pigeon_home_z)
+	if (!pigeon_home_id || !isturf(loc) || z != pigeon_home_z || pigeon_home_abroad())
 		return null
 	var/turf/destination = locate(pigeon_home_x, pigeon_home_y, pigeon_home_z)
 	// The saved coordinates resolve only in this region; flight has no distance cap.
@@ -107,15 +110,29 @@
 	if (!pigeon_post_letter(I))
 		to_chat(H, SPAN_WARNING("The pigeon can carry one sheet of paper, loose or in a closed envelope."))
 		return TRUE
+	var/abroad = pigeon_home_abroad()
 	var/obj/structure/pigeon_loft/L = pigeon_post_destination()
 	var/turf/release_site = loc
-	if (!L || !pigeon_post_open_ground(release_site))
+	var/refusal = abroad ? pigeon_flight_refusal(abroad) : null
+	if (refusal)
+		to_chat(H, SPAN_WARNING(refusal))
+		return TRUE
+	if (!(abroad || L) || !pigeon_post_open_ground(release_site))
 		to_chat(H, SPAN_WARNING("The pigeon needs a trained home loft on this level and clear ground to take off and land."))
 		return TRUE
 
 	var/client/handler = H.client
 	to_chat(H, SPAN_NOTICE("You secure the letter and ready the pigeon for release."))
-	if (!do_after(H, PIGEON_POST_RELEASE_TIME, src) || H.client != handler || handler.mob != H || H.a_intent != I_HELP || !pigeon_post_handler(H) || loc != release_site || !pigeon_post_open_ground(release_site) || pigeon_post_destination() != L || !pigeon_post_letter(I) || !H.item_is_in_hands(I))
+	if (!do_after(H, PIGEON_POST_RELEASE_TIME, src) || H.client != handler || handler.mob != H || H.a_intent != I_HELP || !pigeon_post_handler(H) || loc != release_site || !pigeon_post_open_ground(release_site) || pigeon_home_abroad() != abroad || pigeon_post_destination() != L || !pigeon_post_letter(I) || !H.item_is_in_hands(I))
+		return TRUE
+	if (abroad)
+		// The bird is deleted as it leaves: keep its name for the message.
+		var/bird = "\The [src]"
+		var/stayed = pigeon_flight_leave(H, I)
+		if (stayed)
+			to_chat(H, SPAN_WARNING(stayed))
+		else
+			H.visible_message(SPAN_NOTICE("[bird] climbs, circles once and flies off."), SPAN_NOTICE("[bird] climbs, circles once and flies off toward its loft in [shard_group.region_name(abroad)] with your letter."))
 		return TRUE
 	if (!pigeon_post_deliver(H, I, L))
 		to_chat(H, SPAN_WARNING("The pigeon couldn't take the letter."))

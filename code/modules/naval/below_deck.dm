@@ -463,7 +463,7 @@
 		if (QDELETED(F) || !isturf(F.loc))
 			continue
 		floors += F
-		for (var/atom/movable/A in F.loc)
+		for (var/atom/movable/A in F.loc) // any storey: only what stands on the hold floor counts as a lamp
 			if (below_deck_lamp(A))
 				lamps += F.loc
 				break

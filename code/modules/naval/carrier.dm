@@ -264,7 +264,7 @@
 	. = ..()
 	if (.)
 		for (var/turf/T in cells())
-			for (var/obj/structure/multiz/M in T)
+			for (var/obj/structure/multiz/M in T) // any storey: a hull carries everything on her, whatever deck it is on
 				M.crushable = FALSE
 				M.find_target()
 

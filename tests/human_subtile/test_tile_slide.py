@@ -131,6 +131,38 @@ class TileSlideContracts(unittest.TestCase):
         self.assertIn('human_tile_slide_turf = loc', step)
         self.assertIn('human_tile_slide_turf = null', proc_body('human_tile_slide_release'))
 
+    def test_steps_not_walked_slide_too(self):
+        # A dodge (matt_combat.dm do_dodge, a plain step()) on a clientless body
+        # jumped a whole tile: every real one-tile step of such a body now slides.
+        moved = proc_body('human_tile_moved')
+        self.assertIn('human_tile_walking_step', moved)
+        self.assertIn('var/time = HUMAN_TILE_PUSH_SLIDE', moved)
+        self.assertIn('human_tile_step_slide((x - old_loc.x) * 32, (y - old_loc.y) * 32, time)', moved)
+        human = (ROOT / 'code/game/mob/living/carbon/human/human.dm').read_text(encoding='utf-8')
+        body = human[human.index('/mob/living/human/Move()'):]
+        body = body[:body.index('\n/', 1)]
+        self.assertIn('human_tile_moved(old_location)', body)
+        walk = (ROOT / 'code/modules/agent_control/agent_movement.dm').read_text(encoding='utf-8')
+        self.assertLess(walk.index('H.human_tile_walking_step = TRUE'), walk.index('M.Move(n, d)'))
+        self.assertLess(walk.index('M.Move(n, d)'), walk.index('H.human_tile_walking_step = FALSE'))
+
+    def test_walkers_drag_and_ride(self):
+        # A clientless walker let go of what it pulled on its first step, and
+        # its mount wandered off without it (all modes video).
+        living = (ROOT / 'code/game/mob/living/living.dm').read_text(encoding='utf-8')
+        self.assertIn('bounds_dist(src, pulling) < 32)) && ((client && client.moving) || pull_step_moving())', living)
+        self.assertIn('return human_tile_walking_step', MODULE)
+        walk = (ROOT / 'code/modules/agent_control/agent_movement.dm').read_text(encoding='utf-8')
+        self.assertIn('H.human_tile_walk_time = max(1, step_delay)', walk)
+        self.assertIn('tile_drag_slide(dragged,', walk)
+        self.assertNotIn('!H.client && !H.riding && get_dist(old, M) == 1', walk)
+        self.assertIn('human_tile_slide_mount(time)', proc_body('human_tile_step_slide'))
+        self.assertIn('human_tile_slide_mount(left_time)', proc_body('human_tile_slide_redraw'))
+        self.assertIn('puller.human_tile_walk_time', proc_body('human_tile_moved'))
+        ai = (ROOT / 'code/game/mob/living/simple_animal/simple_ai.dm').read_text(encoding='utf-8')
+        handle = ai[ai.index('/mob/living/simple_animal/proc/handle_ai()'):]
+        self.assertLess(handle.index('if (ride && rider && rider.riding_mob == src)'), handle.index('turns_since_move++'))
+
     def test_old_slide_stalls_between_steps(self):
         steps = frame_steps(drawn_track(2.3, 30, carry=False))
         self.assertGreater(sum(1 for s in steps if s < 0.05), 5)

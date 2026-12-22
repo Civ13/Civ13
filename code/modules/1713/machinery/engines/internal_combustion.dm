@@ -480,7 +480,7 @@
 	if (!ispath(path, /obj/structure/engine/internal))
 		return TRUE
 	var/obj/structure/engine/internal/E = path
-	return !map || map.ordinal_age >= initial(E.min_age)
+	return design_age() >= initial(E.min_age)
 
 // "the 1943 era" for an engine type's earliest era.
 /// Returns text naming the era in which the engine type path becomes available.

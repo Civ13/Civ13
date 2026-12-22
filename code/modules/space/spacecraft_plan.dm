@@ -436,9 +436,9 @@
 	if (!S)
 		return
 	for (var/turf/T in S.body.cells())
-		for (var/obj/item/habitat_kit/K in T)
+		for (var/obj/item/habitat_kit/K in T) // any storey: a kit may lie on any of her decks
 			. |= K
-		for (var/obj/structure/closet/C in T)
+		for (var/obj/structure/closet/C in T) // any storey: a kit may lie on any of her decks
 			for (var/obj/item/habitat_kit/K in C)
 				. |= K
 

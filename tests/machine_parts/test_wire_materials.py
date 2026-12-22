@@ -76,9 +76,11 @@ class WireMaterials(unittest.TestCase):
 
     def test_the_grid_walk_adds_losses_once(self):
         walk = proc(CABLES, '/obj/structure/cable/proc/rebuild_supply(')
-        self.assertEqual(walk.count('wire_loss += cable_wire_loss(CB.cable_color)'), 1)
+        # each cable adds its loss once; the loss itself is worked out only when the kind of cable changes along the run
+        self.assertEqual(walk.count('wire_loss += kind_wire_loss'), 1)
+        self.assertIn('if (CB.voltage_tier != kind_tier || CB.cable_color != kind_color)', walk)
         # copper pays one list lookup and no call
-        self.assertIn('if (cable_wire_materials[CB.cable_color])\n\t\t\twire_loss += cable_wire_loss(CB.cable_color)', walk)
+        self.assertIn('kind_wire_loss = cable_wire_materials[kind_color] ? cable_wire_loss(kind_color) : 0', walk)
         cut = walk.index('if (wire_loss > 0)\n\t\tcapacity = cable_delivered(capacity, wire_loss)')
         # the loss comes off before any consumer's request is judged
         self.assertLess(cut, walk.index('var/accepted = FALSE'))

@@ -248,6 +248,7 @@ var/global/datum/shard_group/shard_group = new
 			peer["stamina_effort_records"] = FALSE
 			peer["airship_voyages"] = FALSE
 			peer["sea_berth_passage"] = FALSE
+			peer["pigeon_post"] = FALSE
 			peer["vehicle_lock_handoffs"] = FALSE
 	if(istext(settings["mainland"]) && (settings["mainland"] in found))
 		mainland = settings["mainland"]
@@ -302,6 +303,7 @@ var/global/datum/shard_group/shard_group = new
 	.["stamina_effort_records"] = TRUE
 	.["airship_voyages"] = TRUE
 	.["sea_berth_passage"] = TRUE
+	.["pigeon_post"] = TRUE
 	.["vehicle_lock_handoffs"] = save_minutes > 0 && !reset_minutes
 	// Nothing can arrive while the agent here is on hold (transfer_bridge.dm).
 	if(transfer_bridge && transfer_bridge.held())
@@ -365,6 +367,7 @@ var/global/datum/shard_group/shard_group = new
 	peer["stamina_effort_records"] = (reply["stamina_effort_records"] == TRUE)
 	peer["airship_voyages"] = (reply["airship_voyages"] == TRUE)
 	peer["sea_berth_passage"] = (reply["sea_berth_passage"] == TRUE)
+	peer["pigeon_post"] = (reply["pigeon_post"] == TRUE)
 	peer["vehicle_lock_handoffs"] = (reply["vehicle_lock_handoffs"] == TRUE)
 	peer["players"] = isnum(reply["players"]) ? reply["players"] : null
 	peer["free_berths"] = isnum(reply["free_berths"]) ? reply["free_berths"] : null

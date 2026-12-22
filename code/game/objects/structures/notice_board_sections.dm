@@ -193,7 +193,7 @@
 	var/list/rows = list()
 	for (var/obj/item/faction_work_order/O in contents)
 		if (O.order_id > 0 && O.remaining > 0 && !QDELETED(O))
-			rows += list(list("id" = O.order_id, "item" = O.commodity, "remaining" = O.remaining, "pay" = O.unit_pay, "coin" = O.denomination, "urgent" = O.urgent, "posted_tick" = O.posted_tick))
+			rows += list(list("id" = O.order_id, "item" = O.commodity, "remaining" = O.remaining, "pay" = O.unit_pay, "coin" = O.denomination, "urgent" = O.urgent, "stockpile" = O.stockpile_name, "posted_tick" = O.posted_tick))
 	return rows
 
 #undef NOTICEBOARD_VISITS_MAX

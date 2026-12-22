@@ -776,6 +776,14 @@ static class LocalHostingTests {
                 && card.Problem == "Update waiting: the mainland did not confirm its active build; try again when it is ready."
                 && card.Problems.Single().Severity == ProblemSeverity.Waiting, "mainland wait row: " + card.Describe());
         }
+        // An update refused because the gateway moved on meanwhile waits too; any other refused update still failed.
+        const string movedOn = "{\"state\":\"cold\",\"operation\":{\"action\":\"update\",\"phase\":\"failed\",\"retryable\":true,\"error\":\"the candidate must match the gateway build\"}}";
+        var movedCard = BuildCard(movedOn);
+        Require(movedCard.Problem == "Update waiting: the candidate must match the gateway build."
+            && movedCard.Problems.Single().Severity == ProblemSeverity.Waiting, "gateway wait row: " + movedCard.Describe());
+        var failedCard = BuildCard(movedOn.Replace("\"retryable\":true,", ""));
+        Require(failedCard.Problem == "Update failed: the candidate must match the gateway build."
+            && failedCard.Problems.Single().Severity == ProblemSeverity.NeedsYou, "failed update row: " + failedCard.Describe());
         var revisionCard = BuildCard(buildReport);
         var commitTime = DateTimeOffset.FromUnixTimeSeconds(1795831200);
         Require(revisionCard.Build == RegionBuild.Built && revisionCard.Revision?.Sha == liveSha

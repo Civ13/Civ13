@@ -160,7 +160,7 @@ var/global/list/air_hull_crafts = list()
 		if (N.z != T.z || N.density || air_hull_tree(N))
 			continue
 		var/blocked = FALSE
-		for (var/atom/movable/A in N)
+		for (var/atom/movable/A in storey_contents_at(N, 0))
 			if (A.density && !ismob(A))
 				blocked = TRUE
 				break
@@ -474,7 +474,7 @@ var/global/list/air_hull_crafts = list()
 		for (var/obj/covers/C in D)
 			if (C.loc == D)
 				return "a floor in the way at [D.x],[D.y]"
-		for (var/obj/structure/multiz/L in D)
+		for (var/obj/structure/multiz/L in storey_contents_at(D, 0))
 			if (L.loc == D)
 				return "a ladder in the way at [D.x],[D.y]"
 		// Only what is on her own storey, as for a sea hull (built_body.dm's
@@ -519,7 +519,7 @@ var/global/list/air_hull_crafts = list()
 /datum/craft_body/built/air/proc/lift()
 	. = 0
 	for (var/turf/T in cells())
-		for (var/obj/structure/airship_gas_cell/G in T)
+		for (var/obj/structure/airship_gas_cell/G in T) // any storey: cargo_rides() leaves out what is not aboard
 			if (cargo_rides(G))
 				. += G.lift()
 
@@ -531,10 +531,10 @@ var/global/list/air_hull_crafts = list()
 			if (cargo_rides(K))
 				. += K.air_weight
 				break
-		for (var/mob/living/L in T)
+		for (var/mob/living/L in T) // any storey: cargo_rides() leaves out what is not aboard
 			if (L.loc == T && cargo_rides(L))
 				.++
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: cargo_rides() leaves out what is not aboard
 			if (O.loc == T && cargo_rides(O))
 				. += O.air_load()
 	. += wet_load()
@@ -548,7 +548,7 @@ var/global/list/air_hull_crafts = list()
 		return 0
 	var/cells = 0
 	for (var/turf/T in C)
-		for (var/obj/structure/airship_gas_cell/G in T)
+		for (var/obj/structure/airship_gas_cell/G in T) // any storey: cargo_rides() leaves out what is not aboard
 			if (G.loc == T && cargo_rides(G))
 				cells++
 	if (!cells || !weather_precip_at(C[1]))
@@ -726,7 +726,7 @@ var/global/list/air_hull_crafts = list()
 	for (var/turf/T in deck)
 		var/dx = (T.x - min_x) * world.icon_size
 		var/dy = (T.y - min_y) * world.icon_size
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: cargo_rides() leaves out what is not aboard
 			if (M.loc != T || QDELETED(M) || !M.icon || M.invisibility || !B.cargo_rides(M))
 				continue
 			if (!istype(M, /obj/covers/airship_deck) && !istype(M, /obj/structure/airship_gas_cell))
@@ -852,7 +852,7 @@ var/global/list/air_hull_crafts = list()
 			G.hole(P)
 		check_lift()
 		return T
-	if (air_airscrew_shot(D, P))
+	if (air_airscrew_shot(D, P, B))
 		return T
 	if (projectile_ignites_gas(P) && prob(25))
 		air_deck_catch_fire(D)
@@ -987,12 +987,13 @@ var/global/list/air_hull_crafts = list()
 /// Applies damage from trees hit at deck tile D: tears the gas cell, hurts people aboard and damages tree W.
 /datum/craft/air/proc/tear_on_tree(turf/D, obj/structure/wild/W, flatten)
 	air_deck_torn(D)
-	var/obj/structure/airship_gas_cell/G = locate() in D
-	if (G && !G.burnt)
-		G.holes++
-		G.update_icon()
-	for (var/mob/living/L in D)
-		if (L.loc == D)
+	for (var/obj/structure/airship_gas_cell/G in D) // any storey: cargo_rides() leaves out what is not aboard
+		if (body.cargo_rides(G) && !G.burnt)
+			G.holes++
+			G.update_icon()
+			break
+	for (var/mob/living/L in D) // any storey: cargo_rides() leaves out what is not aboard
+		if (L.loc == D && body.cargo_rides(L))
 			to_chat(L, SPAN_DANGER("Branches whip up through the deck!"))
 			L.adjustBruteLoss(rand(3, 8))
 	if (QDELETED(W))

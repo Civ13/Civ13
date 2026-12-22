@@ -147,8 +147,8 @@
 		return TRUE
 	if (pier && (locate(/obj/covers) in T))
 		return TRUE
-	for (var/atom/movable/A in T)
-		if (A.loc != T || QDELETED(A) || isliving(A) || istype(A, /atom/movable/lighting_overlay))
+	for (var/atom/movable/A in T) // any storey: a building over the water is in the way, but not works under it
+		if (A.loc != T || QDELETED(A) || isliving(A) || istype(A, /atom/movable/lighting_overlay) || storey_in_open_water(A))
 			continue
 		if (A.density || istype(A, /obj/structure/slipway_frame) || (pier && (istype(A, /obj/structure/vehicleparts) || istype(A, /obj/structure/vehicle))))
 			return TRUE
@@ -413,6 +413,10 @@
 
 /// Shows the harbor planner window with the plan, survey and design report.
 /datum/harbor_designer/proc/show()
+	show_browse(drawer, page_html(), "window=[HARBOR_WINDOW];size=850x750")
+
+/// Returns the harbor planner page. Without a drawer (outside the game) there is no site to survey.
+/datum/harbor_designer/proc/page_html()
 	var/datum/harbor_plan/P = plan
 	P.survey_seen = list()
 	if (P.site && drawer.loc == P.site && viewer.eye == drawer)
@@ -463,7 +467,7 @@
 		if (P.part == "dock")
 			page += " &nbsp; Width [P.width]: [control("-", "width", "-2")] [control("+", "width", "2")]"
 		page += "</p>"
-	page += "<p>[control("Rotate", "rotate")] [control("Survey from here", "survey")] [control("Save on sheet", "save")] [control("Export", "export")] [control("Import", "import")]</p>"
+	page += "<p>[drawer ? "[control("Rotate", "rotate")] [control("Survey from here", "survey")] " : ""][control("Save on sheet", "save")] [control("Export", "export")] [control("Import", "import")]</p>"
 	page += "<div class='sheet'><h3>[html_encode(P.summary_text())]</h3><p>[html_encode(entry["use"])] [html_encode(entry["how"])]</p>"
 	if (P.part == "timber")
 		page += "<p>Materials: [P.length] timber spans ([P.length * 8] wood before any spans already laid), plus a pile driver.</p>"
@@ -506,6 +510,8 @@
 		page += "<p class='hint'>Unseen tiles are neither clear nor blocked. Deep and shallow are game terrain classes, not measured depths. Row numbers count tiles away from the [site_label]. Hover a tile to read its terrain.</p>"
 		if (P.part == "slip")
 			page += "<p class='hint'>Dashed rows with gold numbers are the surveyed launch corridor beyond the berth.</p>"
+	else if (!drawer)
+		page += "<p class='hint'>In the game, stand at the site to check the ground.</p>"
 	else
 		page += "<p class='hint'>No site surveyed yet. Stand on the starting tile, face the way the work should run, and press Survey from here.</p>"
 	page += "<h3>Checks</h3>"
@@ -517,7 +523,7 @@
 	page += "</div></body></html>"
 	qdel(R)
 	P.survey_seen = null
-	show_browse(drawer, jointext(page, ""), "window=[HARBOR_WINDOW];size=850x750")
+	return jointext(page, "")
 
 /datum/harbor_designer/Topic(href, list/href_list)
 	var/mob/living/human/H = usr
@@ -544,6 +550,25 @@
 			import_pending = FALSE
 		return
 	switch (action)
+		if ("rotate")
+			plan.heading = turn(plan.heading, -90)
+		if ("survey")
+			survey_here()
+		if ("save", "export")
+			sheet.take_harbor(plan)
+			saved_code = sheet.draught_code
+			to_chat(H, SPAN_NOTICE("You save the relative harbor plan on the sheet, without site coordinates."))
+			if (action == "export")
+				sheet.draught_export(H, plan.name)
+		else
+			if (!work_plan(action, value))
+				return
+	if (!QDELETED(src) && can_edit(H))
+		show()
+
+/// Changes the plan for one of the window's part, hull and size links. Returns TRUE when it was one of them.
+/datum/harbor_designer/proc/work_plan(action, value)
+	switch (action)
 		if ("part")
 			if (!(value in harbor_parts()))
 				return
@@ -560,20 +585,9 @@
 			if (!(value in list("-2", "2")) || plan.part != "dock")
 				return
 			plan.width = clamp(plan.width + text2num(value), 3, 11)
-		if ("rotate")
-			plan.heading = turn(plan.heading, -90)
-		if ("survey")
-			survey_here()
-		if ("save", "export")
-			sheet.take_harbor(plan)
-			saved_code = sheet.draught_code
-			to_chat(H, SPAN_NOTICE("You save the relative harbor plan on the sheet, without site coordinates."))
-			if (action == "export")
-				sheet.draught_export(H, plan.name)
 		else
 			return
-	if (!QDELETED(src) && can_edit(H))
-		show()
+	return TRUE
 
 #undef HARBOR_SLIDE
 #undef HARBOR_WINDOW

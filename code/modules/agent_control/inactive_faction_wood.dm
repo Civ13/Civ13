@@ -139,7 +139,7 @@
 		return
 	// The checked tile had no logs at the end of the wait. The ordinary
 	// felling action places its yield before returning, without another wait.
-	var/obj/item/stack/material/wood/yielded = locate() in site
+	var/obj/item/stack/material/wood/yielded = storey_locate(/obj/item/stack/material/wood, site, H)
 	if (!ready_at_commit || !QDELETED(tree) || !yielded || yielded.amount < 1)
 		job.faction_wood_plan = null
 		backoff("Felling was interrupted. No stock was collected.")
@@ -176,7 +176,7 @@
 	wait_target = null
 	if (!still_authorized() || !job.current())
 		return
-	var/obj/item/stack/material/woodplank/plank = locate() in site
+	var/obj/item/stack/material/woodplank/plank = storey_locate(/obj/item/stack/material/woodplank, site, H)
 	if (!cut || !ready_at_commit || !plank || plank.amount != 1 || !H.put_in_hands(plank))
 		job.faction_wood_plan = null
 		backoff("The cut was interrupted or its plank could not be picked up.")

@@ -73,6 +73,13 @@ class StoreySightFilterSources(unittest.TestCase):
         sway = read('code/game/mob/animations.dm').split('/mob/living/proc/dizzy_process()\n', 1)[1].split('\n/', 1)[0]
         self.assertIn('if (client && !dizzycheck)\n\t\tclient.pixel_x = 0', sway)
 
+    def test_periscope_sees_the_surface(self):
+        sub = (ROOT / 'code/modules/1713/machinery/modular_vehicles/ships/submarine.dm').read_text(encoding='utf-8')
+        # Raising it, keeping it up under way and lowering it each set what the watcher sees.
+        self.assertEqual(sub.count('periscope_sight(user, view)'), 1)
+        self.assertEqual(sub.count('periscope_sight(M, view)'), 1)
+        self.assertEqual(sub.count('periscope_sight(user, null)'), 1)
+
 
 if __name__ == '__main__':
     unittest.main()

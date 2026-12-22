@@ -210,11 +210,11 @@
 
 /// Shows text as the status line in user's rocket designer window.
 /proc/rocket_designer_status(mob/user, text)
-	user << output(list2params(list(text)), "[ROCKET_DESIGNER_WINDOW].browser:rocketStatus")
+	design_window_call(user, ROCKET_DESIGNER_WINDOW, "rocketStatus", text)
 
 /// Sends the stats of plan D to user's rocket designer window.
 /proc/rocket_designer_stats(mob/user, datum/rocket_plan/D)
-	user << output(list2params(list(json_encode(rocket_designer_answer(D)))), "[ROCKET_DESIGNER_WINDOW].browser:rocketPlan")
+	design_window_call(user, ROCKET_DESIGNER_WINDOW, "rocketPlan", json_encode(rocket_designer_answer(D)))
 
 /datum/rocket_designer/Topic(href, list/href_list)
 	var/mob/living/human/H = usr

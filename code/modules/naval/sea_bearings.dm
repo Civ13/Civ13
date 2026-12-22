@@ -37,10 +37,10 @@
 /// Returns TRUE when a heading instrument lies on one of these turfs or is carried by someone standing there.
 /proc/sea_heading_instrument_on(list/turfs)
 	for (var/turf/T in turfs)
-		for (var/obj/item/I in T)
+		for (var/obj/item/I in T) // any storey: anyone aboard may have it, whatever deck they are on
 			if (sea_heading_instrument(I) || sea_carries_heading_instrument(I))
 				return TRUE
-		for (var/mob/living/L in T)
+		for (var/mob/living/L in T) // any storey: anyone aboard may have it, whatever deck they are on
 			if (sea_carries_heading_instrument(L))
 				return TRUE
 	return FALSE

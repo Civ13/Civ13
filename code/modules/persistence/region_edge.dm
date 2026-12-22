@@ -416,7 +416,7 @@ var/global/list/region_edge_spans = list()
 	var/took_mount = gate.mount && istype(steed)
 	// So is an animal led by hand.
 	var/mob/living/simple_animal/beast = pulling
-	gate.led = region_edge_led_record(src)
+	gate.led = region_edge_led_record(src, id)
 	var/took_led = gate.led && istype(beast)
 	// A bicycle is wheeled over: its rider gets off here and it goes along.
 	var/obj/structure/vehicle/bicycle/ridden = driver_vehicle
@@ -484,6 +484,10 @@ var/global/list/region_edge_spans = list()
 	var/mob/living/simple_animal/A = path
 	return ispath(path, /mob/living/simple_animal) && initial(A.can_ride)
 
+// The animal's own name when it is safe to send, else what its kind is called.
+/proc/region_edge_animal_label(mob/living/simple_animal/A)
+	return (istext(A.name) && length(A.name) <= 40 && !findtext(A.name, "<") && !findtext(A.name, "\"")) ? A.name : initial(A.name)
+
 // list(type, name, health) for the animal H rides, or null when it cannot cross.
 /proc/region_edge_mount_record(mob/living/human/H)
 	var/mob/living/simple_animal/A = H.riding_mob
@@ -492,27 +496,34 @@ var/global/list/region_edge_spans = list()
 	// Saddlebags and the like would be lost; an animal carrying anything walks with nobody.
 	for (var/atom/movable/M in A)
 		return null
-	var/label = (istext(A.name) && length(A.name) <= 40 && !findtext(A.name, "<") && !findtext(A.name, "\"")) ? A.name : initial(A.name)
-	return list("[A.type]", label, clamp(round(A.health), 1, A.maxHealth))
+	return list("[A.type]", region_edge_animal_label(A), clamp(round(A.health), 1, A.maxHealth))
 
 // The same record for the one animal H leads by hand: any living animal that
 // is not wild (it would arrive tame), carries nothing and that nobody rides. It crosses as a new one of its kind
-// with its name and health, like a mount.
-/proc/region_edge_led_record(mob/living/human/H)
+// with its name and health, like a mount. A pigeon going to destination also
+// takes the record of its home loft (pigeon_flights.dm).
+/proc/region_edge_led_record(mob/living/human/H, destination = null)
 	var/mob/living/simple_animal/A = H.pulling
 	if (!istype(A) || QDELETED(A) || A.pulledby != H || A.stat == DEAD || A.wild || A.rider || A == H.riding_mob || !isturf(A.loc) || !within_reach(A, H, 2))
 		return null
 	for (var/atom/movable/M in A)
 		return null
-	var/label = (istext(A.name) && length(A.name) <= 40 && !findtext(A.name, "<") && !findtext(A.name, "\"")) ? A.name : initial(A.name)
-	var/list/record = list("[A.type]", label, clamp(round(A.health), 1, A.maxHealth))
+	var/list/record = list("[A.type]", region_edge_animal_label(A), clamp(round(A.health), 1, A.maxHealth))
+	// A homing pigeon remembers its loft, in a land whose build can read it.
+	var/mob/living/simple_animal/pigeon/P = A
+	if (istype(P) && destination && pigeon_flight_peer_ready(destination))
+		var/list/home = P.pigeon_home_record()
+		if (home)
+			record += list(home)
 	return region_edge_mount_valid(record, TRUE) ? record : null
 
 /proc/region_edge_mount_valid(list/M, led = FALSE)
-	if (!islist(M) || M.len != 3 || !istext(M[1]) || !istext(M[2]) || !length(M[2]) || length(M[2]) > 40 || findtext(M[2], "<") || !isnum(M[3]))
+	if (!islist(M) || !(M.len == 3 || (led && M.len == 4)) || !istext(M[1]) || !istext(M[2]) || !length(M[2]) || length(M[2]) > 40 || findtext(M[2], "<") || !isnum(M[3]))
 		return FALSE
 	var/mob/living/simple_animal/path = text2path(M[1])
 	if (led ? !ispath(path, /mob/living/simple_animal) : !region_edge_mount_ok(path))
+		return FALSE
+	if (M.len == 4 && !(ispath(path, /mob/living/simple_animal/pigeon) && pigeon_home_valid(M[4])))
 		return FALSE
 	return M[3] >= 1 && M[3] <= initial(path.maxHealth) && M[3] == round(M[3])
 
@@ -524,6 +535,9 @@ var/global/list/region_edge_spans = list()
 	var/mob/living/simple_animal/A = new path(T)
 	A.name = M[2]
 	A.health = M[3]
+	if (M.len == 4)
+		var/mob/living/simple_animal/pigeon/P = A
+		P.pigeon_home_apply(M[4])
 	return A
 
 // ---------------------------------------------------------------- carts
@@ -775,7 +789,7 @@ var/global/list/region_edge_spans = list()
 /proc/region_edge_arrival_free(turf/T)
 	if (!region_edge_ground(T, TRUE))
 		return FALSE
-	for (var/atom/movable/M in T)
+	for (var/atom/movable/M in storey_contents_at(T, 0))
 		if (M.density && !istype(M, /atom/movable/lighting_overlay))
 			return FALSE
 	return TRUE

@@ -465,7 +465,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 /proc/orbit_station_truss(list/turfs)
 	for (var/turf/T in turfs)
 		var/taken = FALSE
-		for (var/obj/O in T)
+		for (var/obj/O in storey_contents_at(T, 0))
 			if (O.density || istype(O, /obj/structure/orbit_truss))
 				taken = TRUE
 				break
@@ -752,7 +752,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 		if (candidate.density || istype(candidate, /turf/floor/space/orbit))
 			continue
 		var/blocked = FALSE
-		for (var/atom/movable/A in candidate)
+		for (var/atom/movable/A in storey_contents_at(candidate, 0))
 			if (A.density)
 				blocked = TRUE
 				break

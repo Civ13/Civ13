@@ -221,19 +221,19 @@
 
 /// Tells the designer window of user that update n was received.
 /proc/house_designer_ack(mob/user, n)
-	user << output(list2params(list("[n]")), "[HOUSE_DESIGNER_WINDOW].browser:houseAck")
+	design_window_call(user, HOUSE_DESIGNER_WINDOW, "houseAck", "[n]")
 
 /// Shows status text in the designer window of user.
 /proc/house_designer_status(mob/user, text)
-	user << output(list2params(list(text)), "[HOUSE_DESIGNER_WINDOW].browser:houseStatus")
+	design_window_call(user, HOUSE_DESIGNER_WINDOW, "houseStatus", text)
 
 /// Sends the statistics of plan D to the designer window of user.
 /proc/house_designer_stats(mob/user, datum/house_plan/D)
-	user << output(list2params(list(json_encode(house_designer_answer(D)))), "[HOUSE_DESIGNER_WINDOW].browser:housePlan")
+	design_window_call(user, HOUSE_DESIGNER_WINDOW, "housePlan", json_encode(house_designer_answer(D)))
 
 /// Tells the window its drawing is the one on the sheet now.
 /proc/house_designer_saved(mob/user)
-	user << output(null, "[HOUSE_DESIGNER_WINDOW].browser:houseSaved")
+	design_window_call(user, HOUSE_DESIGNER_WINDOW, "houseSaved")
 
 /datum/house_designer/Topic(href, list/href_list)
 	var/mob/living/human/H = usr
@@ -300,6 +300,10 @@
 		house_designer_status(H, "One moment, then try again.")
 		return
 	last_room = world.time
+	house_designer_room(H, href_list)
+
+/// Sends user's designer window the ready room that href_list asks for.
+/proc/house_designer_room(user, list/href_list)
 	var/kind = href_list["kind"]
 	var/size = href_list["size"]
 	var/layout = text2num(href_list["layout"])
@@ -309,7 +313,7 @@
 		var/layouts = room_plan_layouts(kind, size)
 		answer = list("sheet" = house_designer_sheet(D), "layout" = layout % layouts, "layouts" = layouts)
 		qdel(D)
-	H << output(list2params(list(json_encode(answer))), "[HOUSE_DESIGNER_WINDOW].browser:houseRoom")
+	design_window_call(user, HOUSE_DESIGNER_WINDOW, "houseRoom", json_encode(answer))
 
 // Reads a drawing sent from the window. A preview answers with the figures;
 // a save keeps it on the sheet. Returns a status line, or null when the

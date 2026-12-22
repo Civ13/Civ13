@@ -29,8 +29,19 @@
 
 /obj/structure/curtain/attack_hand(mob/user)
 	playsound(get_turf(loc), "rustle", 50, TRUE, -5)
-	toggle()
+	draw_curtain()
 	..()
+
+// Upstairs a curtain is never opaque, shut or not: it would blind the ground
+// under it (storey_fittings.dm). Its picture tells whether it is drawn there.
+/// Opens the curtain if it is shut and shuts it if it is open, on any storey.
+/obj/structure/curtain/proc/draw_curtain()
+	if (!storey_fitting)
+		toggle()
+	else if (icon_state == "open")
+		icon_state = "closed"
+	else
+		icon_state = "open"
 
 /// Opens or closes the curtain, changing whether it blocks sight, and refreshes lighting.
 /obj/structure/curtain/proc/toggle()

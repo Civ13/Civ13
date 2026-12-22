@@ -46,12 +46,12 @@
 		R.error("Boosters strap on in pairs, up to six.")
 	if (map)
 		var/list/frame = rocket_plan_frames()[D.frame]
-		if (frame && map.ordinal_age < frame["age"])
+		if (frame && design_age() < frame["age"])
 			R.error("Nobody in this age can build a [frame["name"]] frame.")
 		var/list/late = list()
 		for (var/i = 1, i <= D.stack.len, i++)
 			var/list/P = rocket_plan_pieces()[D.stack[i]]
-			if (P && map.ordinal_age < P["age"])
+			if (P && design_age() < P["age"])
 				late += "[i]"
 		if (late.len)
 			R.error("[late.len] piece\s cannot be built in this age yet.", late)
@@ -108,7 +108,7 @@
 		switch (key)
 			if ("G")
 				if (!(i in top) && !(i in first))
-					R.error("Landing legs belong on the top stage, for whatever lands on the Moon[map && map.ordinal_age >= ROCKET_FLYBACK_AGE ? ", or on the first stage to fly it back to the stand" : ""].", list("[i]"), key)
+					R.error("Landing legs belong on the top stage, for whatever lands on the Moon[map && design_age() >= ROCKET_FLYBACK_AGE ? ", or on the first stage to fly it back to the stand" : ""].", list("[i]"), key)
 			if ("C", "K", "Q", "M")
 				if (!(i in top))
 					R.error("The [P["name"]] must ride above the last decoupler: anything below it drops away on the way up.", list("[i]"), key)

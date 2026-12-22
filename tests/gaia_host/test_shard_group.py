@@ -450,6 +450,23 @@ class ShardGroupTests(unittest.TestCase):
         self.refuse_config('operator_agent must be', operator_agent='yes')
         self.refuse_config('discord_agent must be', discord_agent='yes')
         self.refuse_config('panel_agent must be', panel_agent='yes')
+        self.refuse_config('discord_play_agent must be', discord_play_agent='yes')
+
+    def test_the_discord_play_agent_is_opt_in_and_can_only_watch_and_plan(self):
+        group = self.write_group()
+        shard_group.setup(group, self.machine)
+        deep = self.base / 'regions' / 'deep' / 'config' / 'agent-control.txt'
+        self.assertNotIn('discordplay', deep.read_text())
+        self.assertFalse((self.base / 'regions' / 'discordplay-token.txt').exists())
+        self.group['discord_play_agent'] = True
+        on = self.write_group()
+        self.assertTrue(shard_group.write_operator_agent(on, deep.parent.parent))
+        token = (self.base / 'regions' / 'discordplay-token.txt').read_text().strip()
+        self.assertRegex(token, '^[0-9a-f]{48}$')
+        self.assertEqual('agent discordplay %s discord_watch,discord_plan' % token, deep.read_text().splitlines()[-1])
+        self.group['discord_play_agent'] = False
+        self.assertTrue(shard_group.write_operator_agent(self.write_group(), deep.parent.parent))
+        self.assertNotIn('discordplay', deep.read_text(), 'turning it off takes the line away')
 
     def test_setup_creates_worktrees_and_region_config_once(self):
         group = self.write_group()
@@ -3926,6 +3943,24 @@ class MainlandBuildCeilingTests(unittest.TestCase):
         self.assertEqual(self.ahead, self.peer.latest_revision())
         self.assertEqual(self.ahead, self.peer.startup_revision(), 'TDM retains its checkout-based startup stamp')
 
+    def test_an_update_the_gateway_overtook_is_recorded_as_a_wait(self):
+        # North America (2026-12-21): the gateway restarted onto a newer build while the region
+        # installed the one before it, and the launcher showed the refusal as a failed update.
+        self.builds()
+        for error, waits in ((shard_group.MainlandUpdateDeferred('the candidate must match the gateway build'), True),
+                             (shard_group.OceanUpdateDeferred('coast west is not ready'), True),
+                             (RuntimeError('compile failed'), None)):
+            with self.subTest(error=str(error)):
+                self.machine.up.clear()
+                operation = self.peer.request('update')['operation']
+                with mock.patch.object(self.peer, 'do_update', side_effect=error):
+                    self.peer.work('update', operation)
+                state = self.peer.read_state()
+                self.assertEqual(('failed', str(error)), (state['phase'], state['error']))
+                self.assertEqual(waits, state.get('retryable'))
+                self.assertFalse(self.peer.lock.exists())
+                self.assertEqual(self.older, self.peer.built_revision(), 'the installed build is kept')
+
 
 class HandoverTests(unittest.TestCase):
     """handover: the staged build boots beside the running region, loads its save and takes over."""
@@ -5348,6 +5383,91 @@ class AgentRunsTests(unittest.TestCase):
         self.assertEqual(killed, [200, 100])
         self.assertEqual(result['pid'], 555)
         self.assertEqual(launched[0][0], ['autopilot.py', '--watch'])
+
+
+class DiscordAppTests(unittest.TestCase):
+    """The host service keeps the page behind Civ13 inside Discord (tools/discord_activity) running."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+        self.source = self.base / 'repo' / 'tools' / 'discord_activity'
+        (self.source / 'public').mkdir(parents=True)
+        (self.source / 'server.mjs').write_text('// service\n')
+        (self.source / 'public' / 'app.js').write_text('// page\n')
+        self.config = self.base / 'private.json'
+        self.config.write_text('{}')
+        self.group = {'group': 'europe', 'repository': str(self.base / 'repo'), 'root': str(self.base / 'regions'),
+                      'compiler': 'DreamMaker', 'daemon': 'DreamDaemon', 'git': 'git', 'public_host': '203.0.113.5',
+                      'python': 'python.exe', 'discord_activity': {'config': str(self.config)},
+                      'regions': [{'id': 'gaia', 'name': 'Gaia', 'kind': 'SURFACE', 'port': 1720, 'map': 'maps/a.dmm'}]}
+        self.alive, self.started, self.killed = set(), [], []
+        patcher = mock.patch.object(shard_group, 'process_alive', lambda pid: pid in self.alive)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def load(self):
+        path = self.base / 'group.json'
+        path.write_text(json.dumps(self.group))
+        return shard_group.load_group(path)
+
+    def start(self, argv, cwd, log):
+        self.started.append((argv, Path(cwd), Path(log)))
+        self.alive.add(900 + len(self.started))
+        return 900 + len(self.started)
+
+    def kill(self, pid, expect=None):
+        self.killed.append((pid, expect.images))
+        self.alive.discard(pid)
+
+    def test_setting_it_up_lets_the_page_into_the_worlds(self):
+        self.assertTrue(self.load()['discord_play_agent'])
+        self.group['discord_play_agent'] = False
+        self.assertFalse(self.load()['discord_play_agent'], 'the group file still decides')
+        for bad in ('yes', {}, {'config': ''}, {'config': 'a.json', 'node': ''}):
+            self.group['discord_activity'] = bad
+            with self.assertRaisesRegex(ValueError, 'discord_activity'):
+                self.load()
+        del self.group['discord_activity'], self.group['discord_play_agent']
+        group = self.load()
+        self.assertFalse(group['discord_play_agent'])
+        self.assertEqual({'configured': False}, shard_group.discord_app_status(group))
+        with self.assertRaisesRegex(shard_group.Refused, 'not configured'):
+            shard_group.discord_app_start(group)
+
+    def test_supervise_keeps_it_running_until_stopped(self):
+        group = self.load()
+        self.assertTrue(shard_group.supervise(group, self.start)['discord_app'])
+        folder = self.base / 'regions' / 'discord-app'
+        self.assertEqual((['node', str(self.source / 'server.mjs'), '--config', str(self.config)], folder, folder / 'service.log'), self.started[0])
+        self.assertNotIn('discord_app', shard_group.supervise(group, self.start))
+        self.assertTrue(shard_group.discord_app_status(group)['running'])
+        self.alive.clear()  # it exited: started again
+        self.assertTrue(shard_group.supervise(group, self.start)['discord_app'])
+        self.assertEqual({'stopped': True}, shard_group.discord_app_stop(group, kill=self.kill))
+        self.assertEqual([(902, ('node.exe', 'node'))], self.killed, 'only a Node process is ended')
+        self.assertNotIn('discord_app', shard_group.supervise(group, self.start), 'stopped on request stays stopped')
+        self.assertEqual({'started': True}, shard_group.discord_app_start(group, self.start))
+
+    def test_an_update_to_its_files_starts_it_again(self):
+        group = self.load()
+        shard_group.ensure_discord_app(group, self.start)
+        (self.source / 'public' / 'app.js').write_text('// newer page\n')
+        refused = mock.Mock(side_effect=shard_group.Unverified('cannot tell'))
+        with self.assertRaisesRegex(OSError, 'not ended'):
+            shard_group.ensure_discord_app(group, self.start, kill=refused)
+        self.assertEqual(1, len(self.started), 'never two at once')
+        self.assertTrue(shard_group.ensure_discord_app(group, self.start, kill=self.kill))
+        self.assertEqual([901], [pid for pid, _ in self.killed])
+        self.assertFalse(shard_group.ensure_discord_app(group, self.start, kill=self.kill))
+
+    def test_a_missing_file_keeps_the_running_page_and_the_other_helpers(self):
+        group = self.load()
+        shard_group.ensure_discord_app(group, self.start)
+        self.config.unlink()
+        self.assertIn('is missing', shard_group.supervise(group, self.start)['discord_app_error'])
+        self.assertEqual({901}, self.alive & {901})
 
 
 class ChatTranslatorTests(unittest.TestCase):

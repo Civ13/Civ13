@@ -150,20 +150,20 @@
 
 /// Tells the designer window of user that drawing number n was received.
 /proc/rail_designer_ack(mob/user, n)
-	user << output(list2params(list("[n]")), "[RAIL_DESIGNER_WINDOW].browser:railAck")
+	design_window_call(user, RAIL_DESIGNER_WINDOW, "railAck", "[n]")
 
 /// Shows a status text in the designer window of user.
 /proc/rail_designer_status(mob/user, text)
-	user << output(list2params(list(text)), "[RAIL_DESIGNER_WINDOW].browser:railStatus")
+	design_window_call(user, RAIL_DESIGNER_WINDOW, "railStatus", text)
 
 /// Sends the statistics of plan D to the designer window of user.
 /proc/rail_designer_stats(mob/user, datum/rail_plan/D)
-	user << output(list2params(list(json_encode(rail_designer_answer(D)))), "[RAIL_DESIGNER_WINDOW].browser:railPlan")
+	design_window_call(user, RAIL_DESIGNER_WINDOW, "railPlan", json_encode(rail_designer_answer(D)))
 
 // Tells the window its drawing is the one on the sheet now.
 /// Tells the designer window of user that the drawing was saved.
 /proc/rail_designer_saved(mob/user)
-	user << output(null, "[RAIL_DESIGNER_WINDOW].browser:railSaved")
+	design_window_call(user, RAIL_DESIGNER_WINDOW, "railSaved")
 
 /datum/rail_designer/Topic(href, list/href_list)
 	var/mob/living/human/H = usr

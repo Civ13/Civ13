@@ -74,19 +74,21 @@
 			return "AC or DC"
 	return "no current"
 
-// Live output decides the kind; ties go to AC. With nothing live, storage
-// decides (DC), then whichever kind is connected at all, then the last kind.
+// Live output decides the kind; ties go to AC. With nothing live, DC storage
+// decides, then whichever kind is connected at all, then the last kind. A bank
+// with its own inverter keeps up the kind its grid was built for, so AC
+// machinery still runs off it when every generator stops; alone, it gives DC.
 /// Returns the current kind a grid carries from its live output by kind and the kinds connected.
 /proc/power_grid_current(ac_capacity, dc_capacity, storage_capacity, follow_capacity, present, previous = 0)
 	if (ac_capacity > 0 || dc_capacity > 0)
 		return ac_capacity >= dc_capacity ? POWER_AC : POWER_DC
-	if (storage_capacity > 0 || follow_capacity > 0)
+	if (storage_capacity > 0)
 		return POWER_DC
 	if (present == POWER_AC || present == POWER_DC)
 		return present
 	if (present == POWER_ANY)
 		return previous ? previous : POWER_AC
-	return 0
+	return follow_capacity > 0 ? POWER_DC : 0
 
 /// Tells user what current a source supplies.
 /obj/proc/source_current_examine(mob/user)

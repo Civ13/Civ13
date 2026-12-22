@@ -263,7 +263,7 @@
 			return "The berth must be open ground, trench or water: [T.name] at [T.x],[T.y] is in the way."
 		if (vessel_at(T))
 			return "A ship lies on the berth."
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: a ship needs open sky over her berth
 			if (M.loc != T || !M.simulated || isliving(M))
 				continue
 			if (istype(M, /obj/structure/slipway_frame))
@@ -580,8 +580,8 @@
 /proc/slipway_dense_in(turf/T)
 	if (T.density)
 		return TRUE
-	for (var/atom/movable/M in T)
-		if (M.loc == T && M.simulated && M.density && !isliving(M))
+	for (var/atom/movable/M in T) // any storey: a building over the water is in the way, but not works under it
+		if (M.loc == T && M.simulated && M.density && !isliving(M) && !storey_in_open_water(M))
 			return TRUE
 	return FALSE
 

@@ -49,17 +49,27 @@
 	A.sheet = src
 	A.source_code = draught_code
 	editors[H] = A
+	show_browse(H, waterworks_designer_html(A, D), "window=[WATERWORKS_DESIGNER_WINDOW];size=840x680")
+	onclose(H, WATERWORKS_DESIGNER_WINDOW, A)
+	qdel(D)
+
+/// Returns the waterworks designer page for editor A (null outside the game) and plan D.
+/proc/waterworks_designer_html(datum/waterworks_designer/A, datum/waterworks_plan/D)
 	var/list/dimensions = waterworks_dimensions()
 	var/list/parts = list()
 	var/list/table = waterworks_parts()
 	for (var/key in table)
 		var/list/P = table[key]
 		parts[key] = list("name" = P["name"], "mode" = P["mode"], "use" = P["use"], "role" = P["role"], "research" = P["research"], "cost" = "[P["units"]] [P["stock"]]")
-	var/list/data = list("ref" = "\ref[A]", "side" = dimensions[1], "limit" = dimensions[2], "parts" = parts, "route" = D.route, "name" = D.name, "mode" = D.mode)
+	var/list/data = list("ref" = A ? "\ref[A]" : "", "side" = dimensions[1], "limit" = dimensions[2], "parts" = parts, "route" = D.route, "name" = D.name, "mode" = D.mode)
 	var/list/halves = splittext(waterworks_designer_page(), "@@DATA@@")
-	show_browse(H, halves[1] + json_encode(data) + halves[2], "window=[WATERWORKS_DESIGNER_WINDOW];size=840x680")
-	onclose(H, WATERWORKS_DESIGNER_WINDOW, A)
-	qdel(D)
+	return halves[1] + json_encode(data) + halves[2]
+
+/// Answers user's window with the layout checks and materials of D alone, no ground looked at.
+/proc/waterworks_designer_layout(user, message, datum/waterworks_plan/D)
+	var/datum/design_report/R = D.check_design()
+	design_window_call(user, WATERWORKS_DESIGNER_WINDOW, "waterworksAnswer", json_encode(list("message" = message, "checks" = R.data(), "materials" = D.materials(null, null, null), "site" = "")))
+	qdel(R)
 
 /// Sends H's designer window a message and, when plan D is given, its checks, materials and site.
 /datum/waterworks_designer/proc/answer(mob/living/human/H, message, datum/waterworks_plan/D)
@@ -73,7 +83,7 @@
 		data["materials"] = D.materials(T, seen, H)
 		data["site"] = T ? "[T.x], [T.y], level [T.z]" : "no ground"
 		qdel(R)
-	H << output(list2params(list(json_encode(data))), "[WATERWORKS_DESIGNER_WINDOW].browser:waterworksAnswer")
+	design_window_call(H, WATERWORKS_DESIGNER_WINDOW, "waterworksAnswer", json_encode(data))
 
 /datum/waterworks_designer/Topic(href, list/href_list)
 	var/mob/living/human/H = usr
@@ -173,7 +183,7 @@ href+=';code='+encodeURIComponent('C13WATER/1/'+n+'/'+el('mode').value+'/'+(rout
 window.location=href;}
 function waterworksAnswer(raw){var a=JSON.parse(raw),ch=el('checks'),m=el('materials'),items=[],k,i,f,li;el('status').textContent=a.message;
 if(!a.checks||D.sent!==rev)return;
-highlight([]);ch.textContent='';el('site').textContent=a.site==='no ground'?'No ground to survey here.':'Checked with the south-west grid corner on the tile where you stand.';
+highlight([]);ch.textContent='';el('site').textContent=!a.site?'Only the layout is checked here. The ground is checked in the game, at the site.':a.site==='no ground'?'No ground to survey here.':'Checked with the south-west grid corner on the tile where you stand.';
 for(k in a.materials)items.push(a.materials[k]+' '+k);
 m.textContent=items.join(', ')||'No unbuilt parts on this drawing.';
 if(!a.checks.length)ch.textContent='No planner findings at this site.';

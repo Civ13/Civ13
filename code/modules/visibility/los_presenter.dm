@@ -18,6 +18,10 @@
 	var/dirty = TRUE
 	var/last_policy
 	var/last_refresh = -1
+	// What the hull under the viewer carries (los_deck), or null. Her deck is
+	// drawn off her tiles, so black laid on the tiles would stand still while
+	// she slides over it: the hidden parts of her deck are black themselves.
+	var/list/deck
 
 /datum/los_presenter/New(client/C, datum/los_context/V)
 	..()
@@ -118,17 +122,23 @@
 	I.override = TRUE
 	I.mouse_opacity = 0
 	I.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM
+	var/black = isturf(A)
 	if(isturf(A))
+		// Weather is drawn on the lighting plane, over the turf's own plane,
+		// so the black alone would leave rain and snow falling on a tile the
+		// viewer cannot see. This piece of the roof mask cuts it away there.
+		I.overlays += los_weather_cut()
+		if(deck && los_deck_floor(deck, A))
+			black = FALSE
+	else if(deck && istype(A, /obj/covers) && deck[A])
+		black = TRUE
+	if(black)
 		I.icon = 'icons/turf/areas.dmi'
 		I.icon_state = "black"
 		I.plane = A.plane
 		I.layer = A.layer
 		I.alpha = 255
 		I.color = "#000000"
-		// Weather is drawn on the lighting plane, over the turf's own plane,
-		// so the black alone would leave rain and snow falling on a tile the
-		// viewer cannot see. This piece of the roof mask cuts it away there.
-		I.overlays += los_weather_cut()
 	// A blank override keeps the real atom's interaction identity, but removes
 	// its icon and all nested appearances for this viewer only.
 	return I
@@ -187,6 +197,10 @@
 		// black out the screen or publish a partial fresh geometry decision.
 		dirty = TRUE
 		return FALSE
+	// Masks made for a deck at rest do not fit one under way, nor the reverse.
+	if((deck && !S.deck) || (S.deck && !deck))
+		images = list()
+	deck = S.deck
 	var/list/next = list()
 	var/list/next_owned = list()
 	// Keyed set: membership is checked for every movable in the viewport, so a
