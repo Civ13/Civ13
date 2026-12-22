@@ -65,7 +65,7 @@
 		user = m
 		if (ishuman(user))
 			var/mob/living/human/H = user
-			H.limb_helm = src
+			SET_WEAK_ON(H, limb_helm, src)
 			H.limb_seat()
 		do_html(user)
 
