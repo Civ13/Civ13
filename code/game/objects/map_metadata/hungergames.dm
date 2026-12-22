@@ -26,6 +26,8 @@
 	var/list/unshown_fallen = list()
 	// TRUE: tributes of one district win together. FALSE: only the last tribute alive wins.
 	var/district_victory = TRUE
+	// Loot table name -> its entries not drawn yet (code/modules/hunger_games/loot.dm).
+	var/list/loot_left = list()
 	var/waiting_told = FALSE
 	var/games_over = FALSE
 	// Sponsor account key -> list("points", "next" playtime of the next point).

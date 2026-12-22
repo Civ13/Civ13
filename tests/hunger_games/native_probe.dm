@@ -105,7 +105,7 @@ var/global/datum/hunger_games_probe/hunger_games_probe = new
 
 	phase = "arena"
 	require(length(latejoin_turfs["JoinLateDM"]) == 40, "pedestals: [length(latejoin_turfs["JoinLateDM"])]")
-	require(length(arena_spots) == 6 && length(arena_gates) == 3, "feast spots [length(arena_spots)], shutters [length(arena_gates)]")
+	require(length(arena_spots) == 43 && length(arena_gates) == 3, "crate and feast spots [length(arena_spots)], shutters [length(arena_gates)]")
 	require(M.arena_z == 2, "arena level [M.arena_z]")
 	require(length(M.open_zones()) == 6, "zones open: [json_encode(M.open_zones())]")
 	pass("arena", null)
@@ -155,6 +155,38 @@ var/global/datum/hunger_games_probe/hunger_games_probe = new
 	tick(M, 2 MINUTES + 2 SECONDS)
 	require(crates() == before + 18, "supply crates: [crates() - before]")
 	pass("supplies", null)
+
+	phase = "loot"
+	var/list/found = list()
+	for (var/obj/effect/arena_spot/S in arena_spots)
+		if (S.kind == "feast")
+			continue
+		var/obj/structure/closet/crate/C = locate() in get_turf(S)
+		require(C && length(C.contents) >= (S.kind == "food" ? 6 : 1), "an empty [S.kind] crate at [S.x],[S.y]")
+		if (S.kind == "weapons")
+			var/obj/item/I = C.contents[1]
+			require(!(I.type in found), "two crates hold [I.type]")
+			found += I.type
+	require(length(found) == 12, "weapons crates: [length(found)]")
+	// Every entry of every table comes up once before any comes up again, and the order changes.
+	for (var/table in arena_loot_tables())
+		var/size = length(arena_loot_tables()[table])
+		var/list/orders = list()
+		for (var/round in 1 to 6)
+			M.loot_left[table] = null
+			var/list/drawn = list()
+			for (var/i in 1 to size)
+				var/list/paths = M.draw_loot(table)
+				require(length(paths), "[table] drew nothing")
+				drawn += jointext(paths, "+")
+				for (var/path in paths)
+					var/obj/item/I = new path(null)
+					require(istype(I), "[table] holds [path]")
+					qdel(I)
+			require(length(list() | drawn) == size, "[table] repeats before it runs out")
+			orders |= jointext(drawn, ";")
+		require(length(orders) > 1, "[table] always comes in the same order")
+	pass("loot", list("weapons" = found))
 
 	phase = "mutts"
 	before = wolves()

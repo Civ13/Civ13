@@ -6,7 +6,8 @@
 #define ARENA_FOG_WAVES 4
 #define ARENA_FOG_CLOUDS 10
 
-// Map marker: "feast" is where the feast's crates appear.
+// Map marker: "feast" is where the feast's crates appear. Any other kind names
+// the loot table (loot.dm) of the crate it lies under.
 /obj/effect/arena_spot
 	name = "arena spot"
 	icon = 'icons/mob/screen/effects.dmi'
@@ -177,6 +178,7 @@ var/global/list/arena_gates
 /obj/map_metadata/battleroyale/hunger_games/proc/run_step(step)
 	switch (step)
 		if ("supplies")
+			fill_cornucopia()
 			scatter_supplies()
 		if ("close")
 			start_closing()
@@ -247,11 +249,7 @@ var/global/list/arena_gates
 /obj/map_metadata/battleroyale/hunger_games/proc/scatter_supplies()
 	for (var/zone in open_zones())
 		for (var/turf/T in zone_ground(zone, ARENA_SUPPLY_PER_ZONE))
-			var/list/paths = list(
-				pick(/obj/item/weapon/reagent_containers/food/snacks/bun, /obj/item/weapon/reagent_containers/food/snacks/grown/apple),
-				pick(/obj/item/stack/medical/bruise_pack/bint, /obj/item/weapon/flame/lighter, /obj/item/weapon/reagent_containers/food/drinks/drinkingglass/waterskin),
-				pick(/obj/item/weapon/material/kitchen/utensil/knife/survival, /obj/item/weapon/material/hatchet, /obj/item/weapon/storage/backpack/satchel, /obj/item/clothing/mask/gas/modern))
-			arena_crate(T, /obj/structure/closet/crate/empty, paths)
+			arena_crate(T, /obj/structure/closet/crate/empty, draw_loot("food") + draw_loot("gear") + draw_loot("gear"))
 
 /// Warns everyone that a random open zone closes in a minute, then closes it.
 /obj/map_metadata/battleroyale/hunger_games/proc/start_closing()
@@ -330,22 +328,8 @@ var/global/list/arena_gates
 	for (var/obj/effect/arena_spot/S in arena_spots)
 		if (S.kind != "feast")
 			continue
-		var/list/paths
-		switch (number++ % 3)
-			if (0)
-				paths = list(
-					pick(/obj/item/weapon/material/sword/longsword, /obj/item/weapon/material/sword/broadsword, /obj/item/weapon/material/spear/halberd, /obj/item/weapon/melee/mace),
-					/obj/item/weapon/reagent_containers/food/snacks/sausage/salted/salami)
-			if (1)
-				paths = list(
-					pick(/obj/item/clothing/suit/armor/medieval/chainmail, /obj/item/clothing/suit/armor/medieval/iron_chestplate),
-					pick(/obj/item/clothing/head/helmet/medieval/coif_helmet, /obj/item/clothing/head/helmet/medieval/helmet2))
-			if (2)
-				paths = list(
-					/obj/item/stack/medical/advanced/bruise_pack,
-					/obj/item/weapon/pill_pack/antitox,
-					/obj/item/weapon/pill_pack/tramadol)
-		arena_crate(get_turf(S), /obj/structure/closet/crate/chest, paths)
+		var/table = list("feast weapons", "feast armor", "feast medicine")[number++ % 3 + 1]
+		arena_crate(get_turf(S), /obj/structure/closet/crate/chest, draw_loot(table))
 	return number
 
 /// The finale: the mutt cage in the middle of the arena opens.

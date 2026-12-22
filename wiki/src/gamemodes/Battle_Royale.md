@@ -43,7 +43,7 @@ You start on a pedestal in a ring around the Cornucopia, with nothing but your c
 
 | Time after the gong | What happens |
 | --- | --- |
-| 0 | Supply crates appear in all six outer areas. The best weapons are at the Cornucopia. |
+| 0 | The Cornucopia's crates are filled, and supply crates appear in all six outer areas. |
 | 4, 8, 11, 14, 17 and 20 minutes | One outer area is announced, and closes a minute later. Anyone still inside is crushed. |
 | 6 and 16 minutes | Wolves are let loose in one area. Everyone hears which. |
 | 9:30, then 10:30 | A feast is called, then served in the middle: weapons, armor and medicine. |
@@ -51,6 +51,8 @@ You start on a pedestal in a ring around the Cornucopia, with nothing but your c
 | 5, 11, 16, 21 and 26 minutes | The names of the fallen are shown. |
 | 23 minutes | The wolf cage beside the Cornucopia opens. |
 | 30 minutes | The games end without a winner if more than one district is left. |
+
+What the crates hold is drawn at random every round. The chests at the Cornucopia always hold a weapon, the small crates there hold gear such as knives, bags, bandages or armor, and the large ones hold food. Each crate in the outer areas has food and two pieces of gear.
 
 A cannon fires for every death, with the number of tributes left. The name comes later, with the fallen. If you disconnect, you have 3 minutes to come back before your tribute dies.
 
@@ -73,6 +75,6 @@ A tribute can get one gift every 90 seconds, and only outdoors on the ground, no
 ### Tips
 
 1. **Decide before the gong** whether you run for the Cornucopia or for the trees. Stopping halfway is the worst choice.
-2. **Take a crate in the woods if you skip the middle.** Each outer area has three with food and a small tool or knife.
+2. **Take a crate in the woods if you skip the middle.** Each outer area has three.
 3. **Stay near the middle after 15 minutes.** The outer areas are closing fast by then.
 4. **Clear the ground by the cage before 23 minutes.**

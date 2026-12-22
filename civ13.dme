@@ -1984,6 +1984,7 @@
 #include "code\modules\compartments\airlocks.dm"
 #include "code\modules\compartments\compartments.dm"
 #include "code\modules\hunger_games\gamemaker.dm"
+#include "code\modules\hunger_games\loot.dm"
 #include "code\modules\hunger_games\sponsors.dm"
 #include "code\modules\hunger_games\tributes.dm"
 #include "code\modules\hull_construction\hull_construction.dm"

@@ -19,8 +19,8 @@ import uuid
 ROOT = Path(__file__).resolve().parents[2]
 BEGIN, END = "// BEGIN_SELECTED_MAP", "// END_SELECTED_MAP"
 RUNTIME = re.compile(r"runtime error: (.*)\nproc name: (.*)\n\s*source file: ([^,\n]+),(\d+)")
-REQUIRED_CHECKS = ("arena", "joining", "gong", "supplies", "closing", "mutts", "fog", "feast", "cage", "sponsors", "deaths", "victory")
-MODE_FILES = ("hungergames.dm", "gamemaker.dm", "sponsors.dm", "tributes.dm")
+REQUIRED_CHECKS = ("arena", "joining", "gong", "supplies", "loot", "closing", "mutts", "fog", "feast", "cage", "sponsors", "deaths", "victory")
+MODE_FILES = ("loot.dm", "hungergames.dm", "gamemaker.dm", "sponsors.dm", "tributes.dm")
 
 
 def generate(prefix):

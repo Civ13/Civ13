@@ -74,7 +74,7 @@ class HungerGamesArena(unittest.TestCase):
             self.assertEqual(zone_of(tile), zone_of(self.grid[x, y, 1]), (x, y, z))
 
     def test_feast_and_cage_are_in_the_middle(self):
-        feast = self.places('/obj/effect/arena_spot')
+        feast = self.places('/obj/effect/arena_spot,')
         self.assertEqual(len(feast), 6)
         gates = self.places('/obj/structure/arena_gate')
         self.assertEqual(len(gates), 3)
@@ -83,6 +83,19 @@ class HungerGamesArena(unittest.TestCase):
         for x, y in feast | gates | wolves:
             self.assertIsNone(zone_of(self.grid[x, y, 2]))
             self.assertTrue(60 <= x <= 90 and 60 <= y <= 90, (x, y))
+
+    def test_cornucopia_crates_name_a_loot_table(self):
+        source = (ROOT / 'code/modules/hunger_games/loot.dm').read_text(encoding='utf-8')
+        tables = set(re.findall(r'^\t\t"([\w ]+)" = list\($', source, re.M))
+        kinds = {}
+        for tile in self.grid.values():
+            match = re.search(r'arena_spot\{kind = "([\w ]+)"\}', tile)
+            if match:
+                self.assertIn('/obj/structure/closet/crate/', tile)
+                self.assertNotIn('/obj/item/', tile)
+                kinds[match.group(1)] = kinds.get(match.group(1), 0) + 1
+        self.assertEqual(kinds, {'weapons': 12, 'gear': 16, 'food': 9})
+        self.assertLessEqual(set(kinds), tables)
 
     def test_the_vote_can_load_the_map(self):
         defines = (ROOT / 'code/__defines/maps.dm').read_text(encoding='utf-8')
