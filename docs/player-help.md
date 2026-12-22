@@ -274,7 +274,7 @@ over several messages.
 ### Rooms for Discord
 
 The bot's `/civ design` asks this spool for a room. A request with `room_plan` is not a question: the worker
-runs `tools/room-planner/room-planner.js` from the region's checkout with Node, which lays the room out, checks it
+runs `tools/room-planner/room-planner.js` from its own checkout (a region may be behind it) with Node, which lays the room out, checks it
 and draws each storey from the checkout's own icons. With `{"seed": "3"}` the model first turns the `question` into
 the planner's form (Ollama's `format` holds it to that form, and it gets no game context); with
 `{"seed": "3", "room": {...}}` the room was picked and no model is called. The answer has `room` in place of

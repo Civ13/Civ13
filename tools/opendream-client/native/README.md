@@ -151,8 +151,11 @@ The updater stages and verifies the EXE, starts a copied native helper, and exit
 The helper waits for the original process identity to exit, reacquires the update
 lock, rechecks the hash/version, and uses same-volume atomic `File.Replace` beside
 the original launcher. It preserves `Civ13.exe.previous` and restarts the launcher.
-A read-only launch directory or timeout leaves the original file intact. Staging
-is preserved for manual diagnosis. Unsigned binary warnings are possible; this
+A read-only launch directory or timeout leaves the original file intact. A failed
+update's staging stays for manual diagnosis until a later check finds no newer
+release. That check deletes used `launcher-stage-*` folders and, when no other
+launcher runs, the runtime files older versions unpacked under the data folder's
+`.net`. Files in use, links and every other folder are left alone. Unsigned binary warnings are possible; this
 build does not fabricate a signing identity.
 
 Build with `Build.ps1 -Dotnet <verified SDK path>`. Run the offline production-code

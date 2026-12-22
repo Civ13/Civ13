@@ -9,6 +9,9 @@ import path from 'node:path';
 
 export const AGENT = 'discordplay';
 const TIMEOUT_MS = 5000, MAX_REPLY = 65540, STATUS_MAX_AGE_S = 120;
+// Five refused logins lock every tool on this machine out of a world for ten minutes, so a world
+// that refused ours is left alone this long.
+const REFUSED_MS = { unauthorized: 600000, locked_out: 60000 };
 const PER_SECOND = 25; // the world allows an agent 30 requests a second
 
 /** A refusal with the world's error code (`absent`, `not_found`, `watch_gone`, ...) or our own. */
@@ -59,6 +62,8 @@ function topic(port, query) {
 
 export class Game {
   #token = null; #next = 0;
+  #refused = new Map(); // port -> {code, until}
+  #known = new Map(); // port -> the first login there, which the others wait for
   /** root: the shard group's root folder, holding discordplay-token.txt and launcher-host-status.json. */
   constructor(root) { this.root = root; }
 
@@ -81,8 +86,23 @@ export class Game {
     return this.#token = text;
   }
 
-  /** One request, spaced so that all visitors together stay under the world's limit. */
+  /** One request. Until a world has accepted the login once, only one request at a time tries it. */
   async ask(port, action, args) {
+    while (this.#known.get(port) instanceof Promise) await this.#known.get(port);
+    if (this.#known.get(port)) return this.#send(port, action, args);
+    let settle;
+    this.#known.set(port, new Promise(r => settle = r));
+    try { return await this.#send(port, action, args); }
+    finally {
+      if (this.#known.get(port) instanceof Promise) this.#known.delete(port);
+      settle();
+    }
+  }
+
+  /** Spaced so that all visitors together stay under the world's limit. */
+  async #send(port, action, args) {
+    const refused = this.#refused.get(port);
+    if (refused?.until > Date.now()) throw new GameError(refused.code);
     const token = await this.#readToken(), now = Date.now(), at = Math.max(now, this.#next);
     this.#next = at + 1000 / PER_SECOND;
     if (at > now) await new Promise(r => setTimeout(r, at - now));
@@ -90,8 +110,14 @@ export class Game {
     let reply;
     try { reply = JSON.parse(await topic(port, query.toString())); }
     catch (error) { throw error instanceof GameError ? error : new GameError('no_reply'); }
+    if (Object.hasOwn(REFUSED_MS, reply?.error)) {
+      this.#token = null; // a new token is read next time
+      this.#known.delete(port);
+      this.#refused.set(port, { code: reply.error, until: Date.now() + REFUSED_MS[reply.error] });
+      throw new GameError(reply.error);
+    }
+    if (reply?.ok || reply?.error) this.#known.set(port, true);
     if (reply?.ok) return reply.result; // BYOND writes TRUE as 1
-    if (reply?.error === 'unauthorized') this.#token = null; // a new token is read next time
     throw new GameError(typeof reply?.error === 'string' ? reply.error : 'no_reply', typeof reply?.detail === 'string' ? reply.detail : '');
   }
 

@@ -193,7 +193,7 @@ Your character can work for your faction while you are logged off. It is off unt
 
 **Turning it on.** Choose **Works** beside your character on the gateway's **Characters** screen, or **Work** under **While Away** on the **Faction tab**. Each character has their own choice. A faction's leader can also decide whether members may work at all, in the same two places. The leader's choice appears on the Characters screen after they have slept in their bed. While members rest, an inactive character's **Complete Work Orders** job stops too.
 
-**What they do.** About two minutes after you leave, if it is day and there is work to do, your character gets out of bed. They farm the faction's fields, carry loose goods to a stockpile that takes them, build what is pegged out for the faction, and fell the trees in its woodlots, in that order. They eat and drink safe food and drink that they carry or that lies in your stockpiles, warm up at a lit fire in sight, and run from hunting animals. They never fight. At night, or when there is nothing left to do, they go back to their own bed and sleep.
+**What they do.** About two minutes after you leave, if it is day and there is work to do, your character gets out of bed. They farm the faction's fields, carry loose goods to a stockpile that takes them, build what is pegged out for the faction, build vehicles, and fell the trees in its woodlots. They eat and drink safe food and drink that they carry or that lies in your stockpiles, warm up at a lit fire in sight, and run from hunting animals. They never fight. At night, or when there is nothing left to do, they go back to their own bed and sleep.
 
 **What to know first:**
 
@@ -218,7 +218,7 @@ By day, one member who may travel takes the bale. They need a hand free, and the
 
 ### Work details
 
-Work details decide which members farm, haul, build and fell trees while they are away. They never bind a character someone is playing.
+Work details decide which members farm, haul, build, make vehicles and fell trees while they are away. They never bind a character someone is playing.
 
 **Fields and woodlots.** Mark them out like a stockpile, with **Mark out a stockpile here**, and pick **field** or **woodlot** as what it is for.
 
@@ -237,6 +237,25 @@ Peg a house plan out on the ground and choose **Show the pegs to my faction** on
 - **Left to you:** cellars, lofts, ladders, buttresses, corbels, and things that stand loose, such as stools and barrels.
 
 They won't close the last way between their bed and your stockpiles, so draw a door.
+
+#### Building vehicles while away
+
+Members who work while away can build a vehicle at an automobile workshop. They take a land vehicle posted on the [work board](#the-work-board) first. If none can be built, and there are far more loose goods than they can carry on foot, they design a truck of their own.
+
+- **The workshop:** it needs power, a free bay and a coil of cable laid beside it.
+- **Materials:** your stockpiles must hold everything the vehicle takes before they start. They make the wheels from steel, and the design sheet from planks if there is no blank one.
+- **Knowledge:** the member needs the same research and skill as a player building that vehicle.
+- **Their own truck:** it is the cheapest one that can pull a full load and burns a fuel you have in store.
+- **When it is done:** the key goes into a stockpile.
+
+**Fetching goods by truck.** When at least 8 loose loads lie together 12 or more tiles from your stockpiles, a member takes one of the faction's trucks to fetch them. They must be allowed both the vehicles and the hauling job.
+
+- **Key and fuel:** keep the truck's key in a stockpile, with a barrel of a fuel its engine burns. They fuel it before setting out and put the key back afterwards.
+- **The way:** they need clear ground as wide as the truck. They won't drive over goods, crops, water or your stockpiles.
+- **People and animals:** they stay in first gear and stop when anyone is close to the way ahead.
+- **If you come back while they drive:** the truck stops and you are in the driver's seat.
+
+**Faction Vehicles** on the **Faction tab** lists these vehicles, and any built from a posted plan at an automobile workshop, aircraft hangar or submarine pen. It shows who built each one and where it was last seen.
 
 **Setting them.** Any member can read **Work Details** on the **Faction tab**. The leader, or an officer with the stockpiles power, picks a job there and who does it:
 

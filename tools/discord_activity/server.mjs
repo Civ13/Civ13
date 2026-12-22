@@ -23,14 +23,19 @@ const FRAME_MS = 200;     // at most five frames a second for one viewer
 const HOLD_MS = 15000;    // how long a request waits for something to change
 const IDLE_MS = 60000;
 const MAX_VIEWERS = 20;
+const SLOTS = [1, 2, 3, 4]; // character_slots_max in the game
+const REJOIN_MS = 10000;  // how often a view of a saved character looks for one being played
 const MAX_BODY = 1024, MAX_DESIGN = 32768;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 const MESSAGES = {
-  absent: "Your character isn't in a land that is awake now. Join the game, then come back here.",
+  absent: "None of your characters is in the open in a land that is awake now.",
+  absent_slot: "That character isn't in the open in a land that is awake now. They may be inside something, away or dead.",
   not_found: 'Your Discord account has no verified BYOND key. Use Verify Discord in the game first.',
   offline: "The game isn't answering right now.",
   no_reply: "The game isn't answering right now.",
   unconfigured: "The game isn't set up for Discord yet.",
+  unauthorized: "The game isn't letting this app in right now. It will try again in a few minutes.",
+  locked_out: "The game isn't letting this app in right now. It will try again in a few minutes.",
   bad_design: "That design code couldn't be read.",
   too_large: 'There is too much in view to show here.',
 };
@@ -67,16 +72,17 @@ export const publicKey = hex => createPublicKey({ key: Buffer.concat([Buffer.fro
 /** One person's live view. Each answer carries what is new since the last one they confirmed. */
 class Viewer {
   constructor(app, user, slot) {
-    Object.assign(this, { app, user, slot, id: randomBytes(16).toString('hex'), number: 0, last: null, land: null, watch: null, icons: [], sent: new Set(), polled: 0, used: Date.now(), busy: false, closed: false });
+    Object.assign(this, { app, user, slot, at: slot, tried: 0, id: randomBytes(16).toString('hex'), number: 0, last: null, land: null, watch: null, icons: [], sent: new Set(), polled: 0, used: Date.now(), busy: false, closed: false });
   }
 
-  async #find() {
-    const args = { discord: this.user, ...(this.slot ? { slot: this.slot } : {}) };
+  /** The character in one slot, or with none the one being played, in whichever land holds them. */
+  async #look(slot) {
+    const args = { discord: this.user, ...(slot ? { slot } : {}) };
     let last = new GameError('absent');
     for (const land of await this.app.game.lands()) {
       try {
         const got = await this.app.game.frame(land.port, args);
-        this.land = land; this.watch = got.watch;
+        this.land = land; this.watch = got.watch; this.at = slot;
         return got.frame;
       } catch (error) {
         if (error.code === 'not_found' || error.code === 'unconfigured') throw error;
@@ -87,13 +93,31 @@ class Viewer {
     throw last;
   }
 
+  /** The slot that was picked. With none, the character being played, or else the first saved one. */
+  async #find() {
+    this.tried = Date.now();
+    if (this.slot) return this.#look(this.slot);
+    let last = new GameError('absent');
+    for (const slot of [null, ...SLOTS]) {
+      try { return await this.#look(slot); } catch (error) {
+        if (error.code === 'not_found' || error.code === 'unconfigured') throw error;
+        if (last.code === 'absent') last = error;
+      }
+    }
+    throw last;
+  }
+
   async #read() {
     const wait = this.polled + FRAME_MS - Date.now();
     if (wait > 0) await new Promise(r => setTimeout(r, wait));
     this.polled = Date.now();
     if (!this.land) return this.#find();
+    if (!this.slot && this.at && Date.now() - this.tried > REJOIN_MS) {
+      this.tried = Date.now();
+      try { return await this.#look(null); } catch { /* still playing none: keep watching this one */ }
+    }
     try {
-      return (await this.app.game.frame(this.land.port, { discord: this.user, watch: this.watch, ...(this.slot ? { slot: this.slot } : {}) })).frame;
+      return (await this.app.game.frame(this.land.port, { discord: this.user, watch: this.watch, ...(this.at ? { slot: this.at } : {}) })).frame;
     } catch (error) {
       // Travelled, logged off, or the land restarted: look for them again.
       this.land = this.watch = null;
@@ -189,7 +213,7 @@ export async function createApp(raw, { game } = {}) {
         return send(req, res, 200, await viewer.next(Number(url.searchParams.get('after')) || 0, () => viewer.closed || res.destroyed));
       } catch (error) {
         if (!(error instanceof GameError)) throw error;
-        return send(req, res, 200, { waiting: error.code, message: MESSAGES[error.code] ?? MESSAGES.offline });
+        return send(req, res, 200, { waiting: error.code, message: MESSAGES[error.code === 'absent' && viewer.slot ? 'absent_slot' : error.code] ?? MESSAGES.offline });
       } finally { viewer.busy = false; }
     }
     if (req.method === 'POST' && url.pathname === '/api/plan') {
@@ -202,7 +226,7 @@ export async function createApp(raw, { game } = {}) {
         return send(req, res, 200, await planners.answer(ask));
       } catch (error) {
         if (!(error instanceof GameError)) throw error;
-        return send(req, res, 200, { error: error.code, message: error.code === 'bad_design' ? MESSAGES.bad_design : MESSAGES.offline });
+        return send(req, res, 200, { error: error.code, message: error.code !== 'absent' && MESSAGES[error.code] || MESSAGES.offline });
       } finally { planning.delete(user); }
     }
     return send(req, res, 404, { error: 'not_found' });

@@ -33,6 +33,8 @@ private card that only you can see, with buttons for whatever comes next.
 | `/civ mail view` | Letters waiting for your characters at their faction's board |
 | `/civ mail send` | Write a letter to a fellow member of your faction |
 | `/civ notify settings` | Choose which notices reach you while you are away |
+| `/civ ask` | Answers a question about playing, like Ask for help in the game |
+| `/civ design` | Designs a furnished room or house from your own words and draws each storey |
 
 ## Work orders
 
@@ -51,6 +53,20 @@ Officers can also run the board from Discord:
 
 If the land is only sleeping, press **Wake** and it will come back. A land that has
 been shut down starts again only when a player travels there.
+
+## Room designs
+
+`/civ design` takes a plain request, such as "a small stone smithy with a bedroom
+upstairs", and answers with a picture of each storey and a design code. It tells
+you when you asked for something a house plan cannot hold.
+
+- **Another layout** keeps the room and moves the furniture around.
+- **Change it** adds to your request, such as "make it bigger".
+- **Share in this channel** posts the design for everyone.
+
+To build it, hold a design sheet and a pen in game, choose **Import a design code**
+and paste the code. See
+[Planning a house on paper](Guide_to_Construction.md#planning-a-house-on-paper).
 
 ## Letters
 

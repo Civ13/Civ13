@@ -35,11 +35,22 @@ class RoomTests(unittest.TestCase):
         return dict({'id': ident, 'account': 'a' * 32, 'question': 'a big stone smithy with a bedroom above', 'room_plan': plan}, **extra)
 
     def test_without_the_planner_or_node_a_room_is_refused_and_health_says_nothing(self):
-        for made in (self.make(discord=False), self.make(room_planner=False), self.make(node='/no/such/node'), self.make(game_root=Path('/nowhere'))):
+        for made in (self.make(discord=False), self.make(room_planner=False), self.make(node='/no/such/node')):
             self.assertEqual({'id': '1-2-3', 'status': 'unavailable'}, made[0].answer(self.request({'seed': '1'})))
             self.assertEqual([], made[1])
             made[0].heartbeat()
             self.assertNotIn('room_planner', json.loads((made[0].root / 'health.json').read_text()))
+
+    def test_the_planner_is_the_bridges_own_and_a_region_behind_it_does_not_matter(self):
+        with tempfile.TemporaryDirectory() as folder:
+            old = Path(folder)
+            self.assertEqual(ROOT, bridge.room_planner_root(old))
+            self.assertEqual(ROOT, bridge.room_planner_root(None))
+            self.assertIsNone(bridge.room_planner_root(old, own=old))
+            self.assertEqual(ROOT, bridge.room_planner_root(ROOT, own=old))
+            self.assertIsNone(bridge.room_planner_node(None, {}))
+            instance, _ = self.make(game_root=old)
+            self.assertEqual((ROOT, NODE), (instance.room_root, instance.room_node))
 
     @unittest.skipUnless(NODE, 'needs Node 22.2 or newer')
     def test_words_become_a_room_with_a_picture_of_each_storey(self):

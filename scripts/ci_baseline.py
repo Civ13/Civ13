@@ -2224,7 +2224,8 @@ SUITES = {
             'code/game/objects/house_plan_pegs.dm', 'code/game/objects/build_markers.dm',
             'code/__defines/build_markers.dm', 'icons/obj/build_markers.dmi',
             'code/modules/naval/draught_kinds.dm', 'code/modules/naval/ship_draught.dm',
-            'code/modules/paintings/design_codes.dm', 'config/crafting/material_recipes_global.txt')},
+            'code/modules/paintings/design_codes.dm', 'code/game/objects/room_plans.json',
+            'code/__defines/building_tiers.dm', 'config/crafting/material_recipes_global.txt')},
     # Contraptions Planner source wiring; native design behavior is in the mechanisms probe.
     'contraption_plans': {'files': ('tests/contraption_plans/test_sources.py',),
         'paths': ('tests/contraption_plans/',), 'shared_paths': (
@@ -2384,6 +2385,14 @@ SUITES = {
             'code/modules/agent_control/faction_away_work.dm', 'code/modules/agent_control/faction_away_jobs.dm',
             'code/game/objects/build_markers.dm', 'code/game/objects/house_plan.dm',
             'code/game/objects/roof_stuff.dm', 'code/modules/1713/click_route.dm')},
+    # Away workers who build vehicles (the native probe is in the same folder).
+    'faction_away_vehicles': {'files': ('tests/faction_away_vehicles/test_source.py',),
+        'paths': ('tests/faction_away_vehicles/', 'code/modules/agent_control/faction_away_vehicles.dm',
+            'code/modules/agent_control/faction_away_driving.dm', 'code/modules/agent_control/faction_away_trips.dm',
+            'code/game/mob/groups/faction_vehicles.dm'), 'shared_paths': (
+            'code/modules/agent_control/faction_away_jobs.dm', 'code/modules/craft/vehicle_sheet_projects.dm',
+            'code/game/mob/groups/faction_plans.dm', 'code/game/mob/groups/faction_recruitment.dm',
+            'code/game/mob/groups/factions.dm')},
     # Faction plans (the native probe is tests/faction_plans/probe.dm).
     'faction_plans': {'files': ('tests/faction_plans/test_source.py',),
         'paths': ('tests/faction_plans/', 'code/game/mob/groups/faction_plans.dm'), 'shared_paths': (

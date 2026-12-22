@@ -146,7 +146,12 @@ ladder is marked. "Drag a box" draws a room's outline with walls and fills with
 floors, roofing or the eraser. "Roof this storey" roofs everything inside the
 walls, wall tiles included, and leaves the tile over stairs and ladders open.
 "Copy the walls below" stands the walls, windows and pillars of the storey
-below on this one; a door becomes a window. Clicking a check rings its tiles
+below on this one; a door becomes a window. "Place pillars" stands as few
+pillars as it can find under every roof drawn, on all storeys at once and with
+what already stands there counted: roof supports, or the picked pillar. It
+never takes a tile with furniture, a tile before a door, or one that would cut
+off floor or furniture that can be reached. The search runs in the window
+(`pillarsFor()`), and the server's checks still judge the result. Clicking a check rings its tiles
 and steps to its storey.
 
 ## Ready rooms
