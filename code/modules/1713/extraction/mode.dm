@@ -818,6 +818,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 			npc_corpses -= M
 			qdel(M)
 	population_tick()
+	boss_tick()
 
 /// Periodically spawns hostile NPCs up to the population cap.
 /obj/map_metadata/extraction_survival/proc/population_tick()
@@ -837,6 +838,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 			var/path = npcs.len % 3 == 2 ? /mob/living/simple_animal/hostile/human/extraction/contractor : /mob/living/simple_animal/hostile/human/extraction
 			var/mob/living/simple_animal/hostile/human/extraction/N = new path(spawn_turf)
 			N.pmc_contact_hostile = !N.contractor && npcs.len % 2 == 1
+			N.arm()
 			npcs += N
 
 /// Tracks item I and everything inside it as raid loot. Returns FALSE on failure.

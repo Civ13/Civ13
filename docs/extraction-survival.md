@@ -407,6 +407,15 @@ from a free run earns 2 and a truce crossing 3 for both sides. Standing changes 
 (20 minutes, 10 to 30), the guns in the kit and the fence's stock. At -20 Scavs attack on
 sight, and at 50 the ones who hunt PMCs leave the raider alone.
 
+## Contractor leaders and enemy weapons
+
+`bosses.dm` holds the enemy gun table (`extraction_enemy_guns()`) and the leaders.
+Enemies spawn with a gun, its magazine and spares through `arm()`, reload from them and
+drop them. `boss_tick()` decides once per round, with `boss_chance` (50), whether a leader
+comes in. It then picks an `/obj/effect/extraction_boss_marker` with no raider within 15
+tiles and spawns the leader with two or three guards, who stay near that place. Markers
+are written by `build_map.py` and, for the mall, from `BOSSES` in `mall_layout.py`.
+
 ## First-access loot
 
 The industrial district closes thirty minutes after its round starts and warns
