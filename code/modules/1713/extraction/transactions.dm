@@ -62,6 +62,7 @@
 	// An old raid cannot be reconstructed as a free second copy of issued gear.
 	if (P["state"] == "raid")
 		P["state"] = "home"
+		extraction_pouch_unmark(P)
 		if (!store.commit_profile(owner, P))
 			last_error = store.last_error
 			return null
@@ -223,6 +224,7 @@
 	candidate["raid_sequence"]++
 	candidate["state"] = "raid"
 	candidate["raid_faction"] = raid_faction
+	extraction_pouch_unmark(candidate)
 	return list("candidate" = candidate, "sequence" = candidate["raid_sequence"], "issued" = issued)
 
 /// Starts a raid with the selected items and saves the profile. Returns the raid sequence and issued items, or null on failure.
@@ -280,6 +282,8 @@
 	if (!active() || profile["state"] != "raid" || sequence != profile["raid_sequence"]) return FALSE
 	var/list/candidate = copy_profile()
 	candidate["state"] = "home"
+	// The pouch survives, but nothing in it was carried out of the raid.
+	extraction_pouch_unmark(candidate)
 	return commit(candidate)
 
 // Credit shipped roots while keeping the raid active. Stable node identities in
