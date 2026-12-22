@@ -110,7 +110,7 @@
 
 /obj/item/weapon/wizard_draught/examine(mob/user)
 	..()
-	to_chat(user, SPAN_NOTICE("It smells of mint. Whoever drinks it feels better."))
+	to_chat(user, SPAN_NOTICE("It smells of mint and closes the wounds of whoever drinks it."))
 
 /obj/item/weapon/wizard_draught/attack_self(mob/living/human/user)
 	if (!istype(user))

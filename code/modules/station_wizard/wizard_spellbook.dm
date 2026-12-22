@@ -23,7 +23,7 @@
 /datum/wizard_good/scroll
 	id = "scroll"
 	name = "Scroll of passage"
-	desc = "Read it to go to a department of your choice, twice. It needs no robe, and no rest."
+	desc = "Read it to go to a department of your choice, twice. It needs no robe and no rest."
 	icon_state = "scroll"
 	paths = list(/obj/item/weapon/wizard_scroll)
 
@@ -220,7 +220,7 @@
 	if (!user.client)
 		return
 	send_rsc(user, 'UI/images/wizard_book.png', "wizard_book.png")
-	show_browse(user, book_html(W), "window=[SPELLBOOK_WINDOW];size=860x670;can_resize=1")
+	show_browse(user, book_html(W), "window=[SPELLBOOK_WINDOW];size=860x700;can_resize=1")
 
 /// The whole book as a page: the contents on the left leaf, the open entry on the right.
 /obj/item/weapon/wizard_spellbook/proc/book_html(datum/antagonist/wizard/W)
@@ -286,7 +286,7 @@
 	else
 		html += "<h1>The Book</h1><p>Choose a page on the left to read it.</p>"
 		html += "<p>Most spells need your robe and hat on, your hands free and your voice. Each one rests after you cast it.</p>"
-		html += "<p>[W.can_refund() ? "While you are in the den you can give up a spell and take its points back." : "What you learn now is yours for good."]</p>"
+		html += "<p>[W.can_refund() ? "While you are in the den you can give up a spell and take its points back." : "You have left the den, so you cannot give a spell up any more."]</p>"
 	if (note)
 		html += "<div class='note'>[note]</div>"
 	return html.Join()
@@ -302,11 +302,11 @@
 html,body{height:100%;margin:0}
 body{background:#10131f;font:15px/1.4 Georgia,'Times New Roman',serif;color:#33241a;padding:14px}
 .book{display:flex;height:100%;background:#26305a;border:3px solid #141a36;border-radius:10px;padding:10px;box-shadow:inset 0 0 0 2px #b9c3dc}
-.leaf{flex:1 1 50%;height:100%;overflow-y:auto;scrollbar-width:thin;background:#efe2c2;padding:16px 20px}
+.leaf{flex:1 1 50%;height:100%;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#a58d5c transparent;background:#efe2c2;padding:12px 20px}
 .left{border-radius:6px 0 0 6px;box-shadow:inset -18px 0 22px -14px #7a6238}
 .right{border-radius:0 6px 6px 0;box-shadow:inset 18px 0 22px -14px #7a6238;padding-left:28px}
 h1{font-size:25px;margin:2px 0 8px;color:#26305a;font-weight:normal}
-h2{font-size:15px;margin:12px 0 3px;color:#7b2d26;border-bottom:1px solid #b89f6c;font-weight:normal;letter-spacing:1px}
+h2{font-size:15px;margin:9px 0 2px;color:#7b2d26;border-bottom:1px solid #b89f6c;font-weight:normal;letter-spacing:1px}
 p{margin:0 0 10px}
 .points{font-size:16px;color:#26305a}
 .points b{font-size:24px}

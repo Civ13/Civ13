@@ -46,7 +46,7 @@
 
 /obj/structure/loft/wall/wizard_den
 	name = "stone wall"
-	desc = "Old stones, fitted close. There is no door."
+	desc = "Old stones, fitted close."
 	icon_state = "b_cobbled_stone_wall"
 	storey = STATION_WIZARD_DEN_STOREY
 	hide_level = 43
@@ -90,7 +90,7 @@
 	return
 
 /obj/structure/bookcase/wizard_den/attack_hand(mob/user)
-	to_chat(user, SPAN_NOTICE("You look along the shelves. Nothing here helps you today."))
+	to_chat(user, SPAN_NOTICE("You look along the shelves but find nothing of use."))
 
 // The way out: anywhere aboard the wizard names, without a word.
 /obj/structure/wizard_circle
@@ -156,7 +156,7 @@
 	if (!far)
 		return FALSE
 	for (var/turf/T in block(corner, far))
-		if (!istype(T, /turf/floor/space) || (locate(/obj/structure) in T))
+		if (!istype(T, /turf/floor/space) || (locate(/obj/structure) in T)) // any storey: a den of its own storey would be in the way too
 			return FALSE
 	return TRUE
 
@@ -190,7 +190,8 @@
 	put(/obj/structure/wizard_circle, corner, 6, 4)
 	for (var/dx in 1 to 3)
 		put(/obj/structure/bookcase/wizard_den, corner, dx, 7)
-	put(/obj/structure/mirror, corner, 7, 7)
+	var/obj/structure/mirror/glass = put(/obj/structure/mirror, corner, 7, 7)
+	glass.pixel_y = 28 // hung on the wall
 	put(/obj/structure/table/wood, corner, 1, 4)
 	put(/obj/structure/table/wood, corner, 1, 3)
 	var/obj/structure/bed/chair/wood/chair = put(/obj/structure/bed/chair/wood, corner, 2, 3)

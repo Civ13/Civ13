@@ -22,7 +22,7 @@
 // A spell thrown by hand. Pressing its button lights it in a free hand, or puts it out again; it is spent when thrown.
 /datum/wizard_spell/aimed
 	chapter = WIZARD_CHAPTER_ATTACK
-	var/obj/item/wizard_fire/held = null
+	var/obj/item/wizard_fire/held = null // carried: the wizard holds it, and it clears this when it goes
 
 /datum/wizard_spell/aimed/Destroy()
 	if (held)
@@ -132,15 +132,18 @@
 	var/list/cells = station_cells_reached(here, storey, REPULSE_REACH)
 	var/obj/effect/wizard_magic/ring = wizard_flash(here, storey, "ring")
 	animate(ring, transform = matrix() * (REPULSE_REACH * 2 + 1), time = 7)
+	// Everyone first, then the throws: someone thrown lands on another of these cells.
+	var/list/thrown = list()
 	for (var/turf/T in cells)
 		for (var/mob/living/M in station_living_on(T, storey))
-			if (M == H)
-				continue
-			var/way = get_dir(here, T) || pick(cardinal)
-			M.Weaken(3)
-			to_chat(M, SPAN_DANGER("A blast of force throws you back!"))
-			log_attack("[key_name(M)] was thrown back by [key_name(H)]'s repulse.")
-			station_shove(M, way, REPULSE_REACH + 1 - cells[T])
+			if (M != H)
+				thrown[M] = T
+	for (var/mob/living/M in thrown)
+		var/turf/T = thrown[M]
+		M.Weaken(3)
+		to_chat(M, SPAN_DANGER("A blast of force throws you back!"))
+		log_attack("[key_name(M)] was thrown back by [key_name(H)]'s repulse.")
+		station_shove(M, get_dir(here, T) || pick(cardinal), REPULSE_REACH + 1 - cells[T])
 
 // ---------------------------------------------------------------- passage
 
@@ -178,7 +181,7 @@
 /datum/wizard_spell/teleport
 	id = "teleport"
 	name = "Teleport"
-	desc = "Takes you to a department of your choice, to a random room there with air in it. You say its name aloud, so whoever hears you knows where you went."
+	desc = "Takes you to a department of your choice, to a random room there with air in it. You say its name aloud."
 	chapter = WIZARD_CHAPTER_TRAVEL
 	icon_state = "teleport"
 	cost = 2

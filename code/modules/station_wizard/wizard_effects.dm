@@ -206,7 +206,7 @@
 
 /obj/structure/wizard_force
 	name = "wall of force"
-	desc = "The air here is as hard as steel. It will not last."
+	desc = "The air here is as hard as steel."
 	icon = 'icons/effects/wizard_magic.dmi'
 	icon_state = "force"
 	anchored = TRUE
