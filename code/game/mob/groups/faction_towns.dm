@@ -8,7 +8,8 @@
 //   "registry" power (faction_offices.dm). An area is the rectangle between two
 //   corners, both walked to. A building is the roofed rooms around whoever
 //   marks it with their walls, found from the tiles once and kept, so it is
-//   marked again after rebuilding.
+//   marked again after rebuilding. An area grows later by standing outside it
+//   and stretching it to that spot.
 // - A mark covers its ground on every storey: a cellar and a loft belong to the
 //   building over and under them.
 // - Reading: walking onto a mark shows its name once in the Flavor chat tab,
@@ -29,7 +30,7 @@
 #define TOWN_NAME_MAX 32
 #define TOWNS_PER_FACTION 8
 #define TOWN_PLACES_MAX 40
-#define TOWN_AREA_MAX_SIDE 64
+#define TOWN_AREA_MAX_SIDE 128
 #define TOWN_BUILDING_MAX_TILES 900
 #define TOWN_CELL 16
 #define TOWN_BORDER_RANGE 30
@@ -199,6 +200,21 @@ var/global/list/faction_town_index_of = null
 	places[++places.len] = place
 	faction_towns_changed()
 	return place
+
+/// Stretches an area so its rectangle takes in x, y. Returns null, or why not.
+/proc/expand_faction_town_area(list/place, x, y)
+	var/x1 = min(place["x1"], x)
+	var/y1 = min(place["y1"], y)
+	var/x2 = max(place["x2"], x)
+	var/y2 = max(place["y2"], y)
+	if (x2 - x1 >= TOWN_AREA_MAX_SIDE || y2 - y1 >= TOWN_AREA_MAX_SIDE)
+		return "An area can be at most [TOWN_AREA_MAX_SIDE] tiles on a side. Mark the new ground as another area of the town."
+	place["x1"] = x1
+	place["y1"] = y1
+	place["x2"] = x2
+	place["y2"] = y2
+	faction_towns_changed()
+	return null
 
 /// Takes a mark away, and its town with it when it was the last.
 /obj/map_metadata/proc/remove_faction_town_place(faction, list/town, list/place)
@@ -480,6 +496,8 @@ var/global/list/faction_town_index_of = null
 			to_chat(src, SPAN_NOTICE("This is the first corner. Walk to the opposite corner and choose Finish the area here."))
 		if ("Finish the area here")
 			faction_town_mark_area(faction)
+		if ("Expand an area to here")
+			faction_town_expand(faction)
 		if ("Name this building")
 			faction_town_mark_building(faction)
 		if ("Change a name or mark here")
@@ -491,6 +509,7 @@ var/global/list/faction_town_index_of = null
 	if (corner)
 		. += list(picker_option("Finish the area here", "You stand at the corner opposite [corner.x], [corner.y].", /obj/item/flashlight/torch))
 	. += list(
+		picker_option("Expand an area to here", "Stretch one of your faction's areas to take in the spot where you stand.", /obj/structure/boundary_stone),
 		picker_option("Name this building", "The rooms and walls around you become part of a town. Name it again after rebuilding.", /obj/structure/simple_door/key_door/custom),
 		picker_option("Change a name or mark here", "Rename or remove what your faction has marked where you stand.", /obj/item/weapon/pen))
 
@@ -559,6 +578,43 @@ var/global/list/faction_town_index_of = null
 		return
 	var/list/box = faction_town_runs(found)
 	faction_town_mark(faction, box[1], box[2], box[3], box[4], T.z, box[5])
+
+/// Lets src stretch one of the faction's areas on this level to where they stand.
+/mob/living/human/proc/faction_town_expand(faction)
+	var/turf/T = get_turf(src)
+	if (!T || !faction_town_storey(storey_of(src)))
+		to_chat(src, SPAN_WARNING("Stand on the ground first."))
+		return
+	var/list/options = list()
+	var/list/marks = list()
+	for (var/list/town in map.faction_towns(faction))
+		for (var/list/place in town["places"])
+			if (place["kind"] != "area" || place["z"] != T.z || faction_town_place_covers(place, T.x, T.y))
+				continue
+			var/key = "[marks.len + 1]"
+			marks[key] = list(town, place)
+			options += list(picker_option("[place["name"]], [town["name"]]", "Now [place["x2"] - place["x1"] + 1]x[place["y2"] - place["y1"] + 1].", /obj/structure/boundary_stone, null, null, key))
+	if (!options.len)
+		to_chat(src, SPAN_WARNING("Stand outside one of [faction]'s areas, where its new edge should be."))
+		return
+	var/list/mark = marks[pick_option(src, "Expand which area to where you stand?", "Towns", options)]
+	if (!mark)
+		return
+	var/list/town = mark[1]
+	var/list/place = mark[2]
+	// The prompt above blocks: they may have moved, or the mark may be gone.
+	if (!faction_town_recheck(faction) || !(place in town["places"]))
+		return
+	if (get_turf(src) != T)
+		to_chat(src, SPAN_WARNING("You moved, so the area stays as it was."))
+		return
+	var/problem = expand_faction_town_area(place, T.x, T.y)
+	if (problem)
+		to_chat(src, SPAN_WARNING(problem))
+		return
+	log_game("[key_name(src)] expanded [place["name"]] in the town [town["name"]] of [faction] to ([place["x1"]],[place["y1"]])-([place["x2"]],[place["y2"]],[T.z]).")
+	to_chat(src, SPAN_NOTICE("[html_encode(place["name"])] now reaches here: [place["x2"] - place["x1"] + 1]x[place["y2"] - place["y1"] + 1]."))
+	faction_town_show_borders(client)
 
 /// Lets src rename or remove a mark here: their own faction's, or one left by a faction with nobody alive.
 /mob/living/human/proc/faction_town_change(faction)

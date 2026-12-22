@@ -95,7 +95,7 @@ var/town_m_runtime_error = FALSE
 	town_m_check(islist(map.add_faction_town_place("Rivermen", "Oldport", "Harbour", 10, 10, 20, 20, 1)), "another faction may mark the same ground")
 	town_m_check(town_m_names(locate(11, 11, 1)) == "Eagles/Newport/Newport Rivermen/Oldport/Harbour", "both names are read where they overlap ([town_m_names(locate(11, 11, 1))])")
 	town_m_check(map.faction_town_name_at("Rivermen", locate(11, 11, 1)) == "Oldport" && !map.faction_town_name_at("Rivermen", locate(4, 4, 1)), "each faction's own name is found")
-	town_m_check(istext(map.add_faction_town_place("Eagles", "Newport", "Wide", 1, 1, 70, 5, 1)), "an area too wide is refused")
+	town_m_check(istext(map.add_faction_town_place("Eagles", "Newport", "Wide", 1, 1, 130, 5, 1)), "an area too wide is refused")
 	town_m_check(istext(map.add_faction_town_place("Eagles", "newport", "NEWPORT", 1, 1, 2, 2, 1)) && length(map.faction_towns("Eagles")) == 1, "names are told apart without their case")
 	town_m_check(!map.land_plot_at(locate(5, 5, 1)), "a mark registers no land")
 
@@ -130,6 +130,13 @@ var/town_m_runtime_error = FALSE
 	var/list/section = faction_town_here_section(L)
 	town_m_check(section && length(section["items"]) == 2, "Look Around lists both towns")
 	town_m_check(length(map.faction_town_sections("Eagles", L)) == 2 && length(map.faction_town_sections("none", L)) == 1, "the panel lists the reader's own towns")
+
+	// Growing an area, and back for the checks below.
+	var/list/district = map.faction_town_named("Eagles", "Newport")["places"][1]
+	town_m_check(isnull(expand_faction_town_area(district, 15, 8)) && district["x1"] == 4 && district["x2"] == 15 && district["y1"] == 4 && district["y2"] == 12 && town_m_names(locate(15, 8, 1)) == "Eagles/Newport/Newport", "an area stretches to a spot outside it and keeps its other sides")
+	town_m_check(istext(expand_faction_town_area(district, 200, 8)) && district["x2"] == 15, "an area is not stretched past its limit")
+	district["x2"] = 12
+	faction_towns_changed()
 
 	// Renames, saves and removal.
 	var/list/town = map.faction_town_named("Eagles", "Newport")

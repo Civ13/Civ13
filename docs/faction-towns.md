@@ -14,7 +14,7 @@ building permits, and nothing refuses a mark for lying over another faction's.
 
 | kind | made from | stored as |
 | --- | --- | --- |
-| area | two opposite corners, both walked to, at most 64 tiles on a side | its rectangle |
+| area | two opposite corners, both walked to, at most 128 tiles on a side | its rectangle |
 | building | the roofed rooms around the marker, through inner doors, with their walls, at most 900 tiles | its box and the runs of tiles in it |
 
 - **Who:** `can_manage_towns()`, the leader or an office with the registry power.
@@ -22,6 +22,8 @@ building permits, and nothing refuses a mark for lying over another faction's.
   not in it.
 - **Limits:** 8 towns a faction, 40 marks a town. A town begins with its first mark and ends with
   its last.
+- **Growing:** **Expand an area to here** stretches an area's rectangle to take in the spot where the
+  marker stands. New areas can be added to a town at any time.
 - **Rebuilding:** a building keeps the shape it had when marked. Marking it again under the same
   name replaces the old shape.
 - **Dead factions:** a registrar standing on a mark whose faction has nobody alive may remove it.

@@ -257,7 +257,8 @@ A faction can name its towns and mark the ground and buildings that belong to th
 
 **A town is a name, not a claim.** Marking ground locks no doors, stops nobody from building there and adds nothing to your [stake](#stake-and-leading). Two factions can mark the same ground, and both names are shown there. To own land, register it as a [plot](Guide_to_Money.md#land-and-deeds).
 
-- **An area:** stand at one corner and choose **Start an area here**. Walk to the opposite corner and choose **Finish the area here**. Pick a town or name a new one, then name the area, such as *Harbour*. Leave the area's name empty to use the town's name. An area can be up to 64 by 64 tiles, so mark a large town as several.
+- **An area:** stand at one corner and choose **Start an area here**. Walk to the opposite corner and choose **Finish the area here**. Pick a town or name a new one, then name the area, such as *Harbour*. Leave the area's name empty to use the town's name. An area can be up to 128 by 128 tiles.
+- **Growing a town:** stand outside an area, where its new edge should be, and choose **Expand an area to here**. The area stretches to take in that spot. You can also add new areas to the same town at any time.
 - **A building:** stand inside, under its roof, and choose **Name this building**. The rooms joined by inner doors and their walls are marked, with any cellar and upper floors. After rebuilding, name it again with the same name to mark its new shape.
 - **Changes:** stand on the mark and choose **Change a name or mark here** to rename it, rename its town or remove it. A town is gone when its last mark is removed. You can also remove marks left by a faction with nobody alive.
 
