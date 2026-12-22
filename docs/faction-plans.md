@@ -103,6 +103,9 @@ workshops of `faction_presses()`: those members built (kept in
 `recruitment_state()["works"]`), those a plan names, and those in sight of a stockpile.
 A ship (`SHIP`) is built and launched at a slipway of `faction_slipways()` by
 `faction_away_ships.dm`; `slipway_way()` finds the way the post must face for her.
+An airship (`AIR`) is built by `faction_away_airships.dm` at an airship yard of
+`faction_presses()`: `take_stock()` loads what she costs, and `lay_air_sheet()` builds
+her in one go, as after a player's **Build her**.
 `note` on the row says what a plan is waiting for.
 
 | proc on `map` | use |

@@ -7,25 +7,15 @@
 	var/tmp/list/test_rolls
 	New(kind)
 		..()
-		switch (kind)
-			if ("ammunition")
-				slots = 2
-				chance = 8000
-				outcomes = list(list("type" = "/obj/item/ammo_magazine/m9beretta", "rarity" = "common", "weight" = 900, "quantity" = 2), list("type" = "/obj/item/weapon/key/extraction_room", "rarity" = "rare", "weight" = 100, "quantity" = 1), list("type" = "/obj/item/stack/money/modern/rub1000", "rarity" = "common", "weight" = 120, "quantity" = 1, "amount" = 1), list("type" = "/obj/item/stack/money/modern/usd20", "rarity" = "rare", "weight" = 40, "quantity" = 1, "amount" = 1))
-			if ("workshop")
-				slots = 3
-				chance = 7500
-				outcomes = list(list("type" = "/obj/item/extraction_salvage", "rarity" = "common", "weight" = 900, "quantity" = 1), list("type" = "/obj/item/weapon/attachment/scope/adjustable/advanced/reddot", "rarity" = "rare", "weight" = 100, "quantity" = 1), list("type" = "/obj/item/stack/money/modern/rub500", "rarity" = "common", "weight" = 120, "quantity" = 1, "amount" = 3), list("type" = "/obj/item/stack/money/modern/gold", "rarity" = "rare", "weight" = 25, "quantity" = 1, "amount" = 1))
-			if ("armory")
-				slots = 1
-				chance = 3500
-				outcomes = list(list("type" = "/obj/item/weapon/gun/projectile/pistol/m9beretta", "rarity" = "rare", "weight" = 950, "quantity" = 1), list("type" = "/obj/item/weapon/attachment/scope/adjustable/advanced/reddot", "rarity" = "exceptional", "weight" = 50, "quantity" = 1), list("type" = "/obj/item/stack/money/modern/usd50", "rarity" = "rare", "weight" = 150, "quantity" = 1, "amount" = 2), list("type" = "/obj/item/stack/money/modern/rub5000", "rarity" = "rare", "weight" = 150, "quantity" = 1, "amount" = 2), list("type" = "/obj/item/stack/money/modern/gold", "rarity" = "rare", "weight" = 60, "quantity" = 1, "amount" = 2), list("type" = "/obj/item/stack/money/modern/bitcoin", "rarity" = "exceptional", "weight" = 15, "quantity" = 1, "amount" = 1))
-			if ("supplies")
-				slots = 3
-				chance = 8500
-				outcomes = list(list("type" = "/obj/item/stack/material/cloth", "rarity" = "common", "weight" = 250, "quantity" = 2), list("type" = "/obj/item/stack/material/rope", "rarity" = "common", "weight" = 200, "quantity" = 2), list("type" = "/obj/item/stack/material/steel", "rarity" = "common", "weight" = 200, "quantity" = 2), list("type" = "/obj/item/stack/material/wood", "rarity" = "common", "weight" = 200, "quantity" = 2), list("type" = "/obj/item/weapon/reagent_containers/glass/barrel/jerrycan/gasoline", "rarity" = "rare", "weight" = 150, "quantity" = 1), list("type" = "/obj/item/stack/money/modern/rub100", "rarity" = "common", "weight" = 150, "quantity" = 1, "amount" = 6), list("type" = "/obj/item/stack/money/modern/rub1000", "rarity" = "rare", "weight" = 60, "quantity" = 1, "amount" = 2))
+		var/list/table = extraction_loot_tables()[kind]
+		if (!table) return
+		slots = table["slots"]
+		chance = table["chance"]
+		outcomes = list()
+		for (var/list/outcome in table["outcomes"])
+			outcomes += list(outcome.Copy())
 	proc/valid()
-		if (!isnum(slots) || round(slots) != slots || slots < 1 || slots > 4 || !isnum(chance) || round(chance) != chance || chance < 0 || chance > 10000 || !islist(outcomes) || outcomes.len < 1 || outcomes.len > 16) return FALSE
+		if (!isnum(slots) || round(slots) != slots || slots < 1 || slots > 4 || !isnum(chance) || round(chance) != chance || chance < 0 || chance > 10000 || !islist(outcomes) || outcomes.len < 1 || outcomes.len > 40) return FALSE
 		var/datum/extraction_equipment_codec/C = new
 		var/total = 0
 		for (var/outcome_index in 1 to outcomes.len)
@@ -177,7 +167,7 @@
 			return result
 		return rand(0, maximum - 1)
 	proc/add_key_bonus(list/plan)
-		if (keyed() || !(pool_kind in list("ammunition", "workshop", "armory", "supplies")) || (test_pool && !test_key_rolls)) return TRUE
+		if (keyed() || !extraction_loot_tables()[pool_kind] || (test_pool && !test_key_rolls)) return TRUE
 		var/roll = key_bonus_roll(10000)
 		if (roll < 0 || roll >= 10000) return FALSE
 		if (roll >= 100) return TRUE

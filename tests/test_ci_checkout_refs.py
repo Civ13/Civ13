@@ -838,7 +838,7 @@ class AtlasPRComparisonTests(unittest.TestCase):
                 proof=refs.atlas_pr_comparison(base,head,fetch=True,cwd=clone)
             fetches=[c for c in commands.call_args_list if 'fetch' in c.args]
             self.assertEqual(len(fetches),1)
-            self.assertEqual(fetches[0].args,('--no-replace-objects','fetch','--no-tags','--depth=32','origin',base,head))
+            self.assertEqual(fetches[0].args,('--no-replace-objects','fetch','--no-tags','--no-recurse-submodules','--depth=32','origin',base,head))
             self.assertEqual(proof,expected);self.assertEqual(g('rev-parse','HEAD',cwd=clone),head)
 
     def test_shallow_older_pr_deepens_and_returns_the_same_proof(self):
@@ -871,7 +871,7 @@ class AtlasPRComparisonTests(unittest.TestCase):
                     proof = refs.atlas_pr_comparison(base, head, fetch=True, cwd=clone)
                 fetches = [call for call in commands.call_args_list if 'fetch' in call.args]
                 expected_calls = [
-                    ('--no-replace-objects', 'fetch', '--no-tags', f'--depth={depth}', 'origin', base, head)
+                    ('--no-replace-objects', 'fetch', '--no-tags', '--no-recurse-submodules', f'--depth={depth}', 'origin', base, head)
                     for depth in expected_depths
                 ]
                 self.assertLessEqual(len(interrupted), 1)

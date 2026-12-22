@@ -38,6 +38,9 @@ python3 tests/ecology_spawning/run_linux.py . tests/<area>/probe.dm 300
 
 - Keep the probe next to its offline tests and document the command in the
   area README (see `tests/accolades/README.md`).
+- A runner that copies the committed game to a temporary folder uses
+  `export_commit` from `scripts/source_export.py`; plain `git archive` leaves
+  submodules out.
 - Probes add their own globals; `civ13-global-init-limit` keeps headroom for them.
 - Fixtures disable outbound hooks and shell effects through their startup
   adapters, use temporary saves, and never touch live data.

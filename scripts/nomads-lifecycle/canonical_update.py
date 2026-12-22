@@ -178,14 +178,17 @@ class CanonicalUpdater:
                           '--branch', 'master', str(self.game), str(stage)],
                          log=self.root / 'updates' / (self.transaction['operation'] + '-clone.log'), timeout=300)
         self.sup.command([self.config['git'], 'checkout', '--detach', revision], stage, timeout=300)
+        master_guard.fill_submodules(stage, lambda *arguments: self.sup.command(
+            [self.config['git'], *arguments], stage,
+            self.root / 'updates' / (self.transaction['operation'] + '-submodules.log'), timeout=300))
         self.verify_stage_source(stage, allowed=set())
         text = (stage / 'civ13.dme').read_text(encoding='utf-8')
         selected = stage / 'maps/nomads' / MAPS[self.config['map']]
         require(selected.is_file(), 'Selected map is missing')
         expected_dme = core.select_nomads_map(text, self.config['map']).replace('\n', os.linesep).encode('utf-8')
         (stage / 'civ13.dme').write_bytes(expected_dme)
-        raw = self.sup.command([self.config['git'], '--no-optional-locks', 'ls-files', '-z'], stage)
-        before_atlas = {name: core.digest(stage / name) for name in raw.split('\0') if name}
+        tracked = self.tracked_files(stage)
+        before_atlas = {name: core.digest(stage / name) for name in tracked}
         atlas_output = self.root / 'updates' / (self.transaction['operation'] + '-atlas-output.json')
         with atlas_output.open('xb'):
             pass
@@ -214,7 +217,7 @@ class CanonicalUpdater:
                 (stage / 'civ13.dme').read_bytes() == expected_dme,
                 'Staged DME or atlas changed before freeze')
         self.verify_stage_source(stage, allowed={'civ13.dme', 'UI/crafting-atlas.json'})
-        inputs = {name: core.digest(stage / name) for name in raw.split('\0') if name}
+        inputs = {name: core.digest(stage / name) for name in tracked}
         output = self.sup.command([self.config['compiler'], '-max_errors', '0', 'civ13.dme'],
                                   stage, self.root / 'updates' / (self.transaction['operation'] + '-compile.log'), timeout=180)
         require(re.search(r'(?<![0-9])0 errors,\s+0 warnings\b', output),
@@ -237,6 +240,18 @@ class CanonicalUpdater:
         core.verify_binaries(stage, manifest, revision, self.config['map'])
         core.write_json(stage / 'build.json', manifest)
         return stage, manifest
+
+    def tracked_files(self, tree, prefix=''):
+        """Every tracked file under tree. A submodule is one entry in its parent, a folder;
+        its files are compiled too, so they are listed from the submodule itself."""
+        raw = self.sup.command([self.config['git'], '--no-optional-locks', 'ls-files', '-z'], tree)
+        names = []
+        for name in filter(None, raw.split('\0')):
+            if (tree / name).is_dir() and not (tree / name).is_symlink():
+                names += self.tracked_files(tree / name, prefix + name + '/')
+            else:
+                names.append(prefix + name)
+        return names
 
     def verify_stage_source(self, stage, *, allowed):
         git = self.config['git']

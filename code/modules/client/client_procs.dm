@@ -127,6 +127,7 @@
 	// before the topic is dropped (code/modules/accounts/discord_accounts.dm).
 	account_ticket = account_ticket_from_topic(TopicData)
 	var/voice_topic_key = voice_key_from_topic(TopicData) // code/modules/voice/voice_chat.dm
+	voice_age = voice_age_from_topic(TopicData) // civ13_age=1: the launcher confirmed Discord's minimum age
 	var/midi_topic_key = midi_key_from_topic(TopicData) // code/game/objects/items/devices/instrument_midi.dm
 	var/presence_topic_key = presence_key_from_topic(TopicData) // code/modules/launcher_presence/launcher_presence.dm
 	TopicData = null							//Prevent calls to client.Topic from connect
