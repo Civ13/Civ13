@@ -643,7 +643,7 @@
 	else if (faction_plan_unsited(row) && row["status"] != PLAN_DONE)
 		lines += row["kind"] == "building" ? "No site yet. Peg it out from a copy of the sheet, or members who work while away will choose one." : "No site yet. Build it anywhere, or members who work while away will choose one."
 	if (row["auto"] && row["status"] == PLAN_PROPOSED)
-		lines += "The faction has more goods to fetch than its members can carry on foot, and no workshop to build a truck in."
+		lines += row["auto"]
 	if (row["note"] && row["status"] != PLAN_DONE)
 		lines += row["note"]
 	if (row["kind"] == "building")

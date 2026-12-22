@@ -65,7 +65,6 @@ class RecoveryContracts(unittest.TestCase):
         request = section(self.source, '/mob/living/simple_animal/proc/npc_subtile_request_recovery()\n',
                           '/datum/npc_subtile_recovery\n')
         self.assertLess(request.index('walk(src, 0)'), request.index('R.perform()'))
-        self.assertLess(request.index('walk_id = 0'), request.index('R.perform()'))
         self.assertIn('move_gen++', request)
         ai = (ROOT / 'code/game/mob/living/simple_animal/simple_ai.dm').read_text(encoding='utf-8')
         self.assertNotIn('if (npc_subtile_recovery)\n\t\treturn', ai)

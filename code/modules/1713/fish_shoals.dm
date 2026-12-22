@@ -57,6 +57,10 @@ var/global/fish_shoal_clock = null
 		var/away = max(abs(at[1] - T.x), abs(at[2] - T.y))
 		if (!best || away < best[3])
 			best = list(at[1], at[2], away)
+	for (var/list/B in divine_blessings_of("sea")) // divine_domains.dm: a shoal that was called
+		var/away = max(abs(B["x"] - T.x), abs(B["y"] - T.y))
+		if (B["z"] == T.z && away < best[3])
+			best = list(B["x"], B["y"], away)
 	return best
 
 // TRUE while a shoal is passing through the salt water at T.

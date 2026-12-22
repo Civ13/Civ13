@@ -27,7 +27,6 @@
 	var/desired_job = null // job title. This is for join queues.
 	var/datum/job/delayed_spawning_as_job = null // job title. Self explanatory.
 
-	var/pregameBrowserLoaded = FALSE
 
 	universal_speak = TRUE
 
@@ -264,9 +263,6 @@ var/global/redirect_all_players = null
 			src << sound(null, repeat = FALSE, wait = FALSE, volume = 85, channel = TRUE) // MAD JAMS can't last forever yo
 
 			observer.started_as_observer = TRUE
-			#ifdef OPENDREAM
-			client?.unload_pregame()
-			#endif
 			close_spawn_windows()
 			var/turf/T = spirit_observer_start_turf() // spirit_observe.dm
 			if (!T)
@@ -1762,12 +1758,9 @@ var/global/redirect_all_players = null
 /mob/new_player/Move()
 	return FALSE
 
-/// Closes player setup and unloads the pregame screen when the client provides one.
+/// Closes the player setup window.
 /mob/new_player/proc/close_spawn_windows()
 	show_browse(src, null, "window=playersetup") //closes the player setup window)
-	#ifdef OPENDREAM
-	client?.unload_pregame()
-	#endif
 /// Returns TRUE when this player has admin rights.
 /mob/new_player/proc/has_admin_rights()
 	return check_rights(R_ADMIN, FALSE, src)

@@ -109,7 +109,7 @@
 						spawn(flee_remaining)
 							npc_subtile_stop_flee_ticket(flee_ticket)
 				else if (npc_subtile_enabled || npc_subtile_continuous_legacy_ready("flee"))
-					walk_away_od(src, H, 7, 2)
+					walk_away(src, H, 7, 2)
 					schedule_native_flee_stop()
 				return "scared"
 

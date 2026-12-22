@@ -34,6 +34,9 @@
 // The fog a cell calls for now, 0 to 1.
 /// Returns the fog amount grid cell i is heading toward, from air spread, wind, cloud and time of day.
 /datum/weather_air_grid/proc/fog_target(i)
+	var/called = divine_fog_at(((i - 1) % cols + 0.5) * world.maxx / cols, (round((i - 1) / cols) + 0.5) * world.maxy / rows) // divine_domains.dm
+	if (called)
+		return called
 	var/spread = temp[i] - dew[i]
 	var/wind = sqrt(wind_x[i] * wind_x[i] + wind_y[i] * wind_y[i])
 	if (wind >= WEATHER_FOG_WIND_CLEAR || cloud[i] >= 0.8)

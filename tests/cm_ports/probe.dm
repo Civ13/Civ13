@@ -1238,6 +1238,16 @@ var/floor_probe_waits = 0
 	var/datum/squad_camera/cam = viewer.squad_camera
 	probe_check(length(cam.feed.overlays) && cam.frame.icon_state == "frame" && findtext(cam.frame.maptext, "ZED SQUADMATE"), "the inset shows the picture and the wearer's name: [cam.frame.maptext]")
 	probe_check(findtext(cam.frame.maptext, squad_colour_hex(2)), "a squadmate's name takes the squad colour")
+	// Overlays read 0 for a lost direction, which draws as the holder's own: south.
+	var/list/faced = list()
+	for (var/d in cardinal)
+		zed.set_dir(d)
+		cam.draw()
+		for (var/entry in cam.feed.overlays)
+			var/mutable_appearance/M = new(entry)
+			if (M.name == zed.name && M.pixel_x == 4 * 32 + zed.pixel_x && M.pixel_y == 3 * 32 + zed.pixel_y && length(M.overlays) == length(zed.overlays))
+				faced += (M.dir || cam.feed.dir) == d ? "right" : "wrong"
+	probe_check(jointext(faced, " ") == "right right right right", "the watched teammate faces the way they do on the map: [jointext(faced, " ")]")
 	probe_check(cam.step_feed(1) == abe && cam.step_feed(1) == zed && cam.step_feed(-1) == abe, "stepping goes round the cameras both ways")
 	var/obj/item/clothing/head/AH = abe.head
 	AH.helmet_camera_fitted = FALSE

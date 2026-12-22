@@ -31,10 +31,10 @@ save/import or cleanup.
 
 ## Keeping the launcher current
 
-The standalone launcher (`tools/opendream-client/`) must support every new
+The standalone launcher (`tools/launcher/`) must support every new
 server-management feature. When a PR adds or changes one, update the launcher
 in the same or a follow-up PR, bump its version in both
-`tools/opendream-client/native/version.json` and `native/Civ13.Launcher.csproj`,
+`tools/launcher/native/version.json` and `native/Civ13.Launcher.csproj`,
 and give the maintainer numbered release steps; the maintainer publishes
 releases. Launcher internals: [Launcher guide](../../../docs/agent-guides/launcher/README.md).
 

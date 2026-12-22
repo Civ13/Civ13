@@ -18,7 +18,7 @@ class Heteromorph(unittest.TestCase):
     def test_built_and_reachable_from_divine_patron(self):
         dme = (ROOT / 'civ13.dme').read_text()
         self.assertIn('#include "code\\modules\\divine\\heteromorph.dm"', dme)
-        verb = body(VERB, '/client/proc/cmd_admin_divine_patron()')
+        verb = body(VERB, '/client/proc/divine_patron_act(')
         self.assertIn('divine_heteromorph_menu()', verb)
         menu = body(VERB, '/client/proc/divine_heteromorph_menu()')
         self.assertLess(menu.index('check_rights(R_ADMIN)'), menu.index('input('))

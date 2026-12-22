@@ -29,8 +29,8 @@ class AwayOrdersSource(unittest.TestCase):
         self.assertIn('map.faction_open_plans(', proc(self.sites, 'proc/open_order'))
 
     def test_a_worker_may_only_propose(self):
-        calls = re.findall(r'order_faction_works\(([^\n]*)\)', self.sites)
-        self.assertEqual(calls, ['H.civilization, "car", 1, FALSE, H.real_name, owner'])
+        calls = re.findall(r'order_faction_works\(([^()\n]*)\)', self.sites)
+        self.assertEqual(calls, ['H.civilization, need[1], 1, FALSE, H.real_name, owner, need[2]'])
 
     def test_every_built_workshop_is_counted(self):
         stack = read('code/game/objects/items/stacks/stack.dm')

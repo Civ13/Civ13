@@ -267,7 +267,7 @@ commits, pending shared projections, actual escrow digest/root binding, sharded
 mail graph/index reconciliation, mismatched active mail indices and a retired snapshot
 loaded after restart. They are UNRUN until native testing is released. Compile-only
 success does not establish successful world restoration, multi-account inventory,
-garage/mail conservation, runtime performance or OpenDream acceptance.
+garage/mail conservation or runtime performance.
 
 Discovery and custody reconciliation use the codec's explicit no-new-IDs mode.
 Missing loaded item identities fail rather than being minted during inspection;
