@@ -426,7 +426,9 @@ def main(argv):
                 stray = set(im.getdata()) - palette
                 if stray:
                     sys.exit('FAIL: %s uses colours outside the sheet: %s' % (name, sorted(stray)))
-    states = original + new
+    # Ahead of the jet_* and twin_* states, so those scripts' --check keeps passing.
+    cut = next(i for i, s in enumerate(original) if s[0].startswith(('jet_', 'twin_')))
+    states = original[:cut] + new + original[cut:]
     if '--check' in argv:
         if not same_states(on_disk, states):
             sys.exit('FAIL: %s does not match this script; run it without --check' % SHEET)
