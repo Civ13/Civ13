@@ -25,22 +25,15 @@
 // interface/skin.dmf), as the squad camera's does.
 // Sprites: tests/sprites/create_side_view.py. See docs/side-view.md.
 
-// Tiles that fit each side of the player in their own row, tiles looked at each
-// side (farther rows are smaller, so more of them fit), rows behind them, and
-// the picture's height.
-#define SIDE_VIEW_HALF 7
+// What this and the 2.5D view (tilted_view.dm) share is in code/__defines/side_view.dm.
+
+// Tiles looked at each side of the player (farther rows are smaller, so more of
+// them fit), rows behind them, and the picture's height.
 #define SIDE_VIEW_REACH 10
 #define SIDE_VIEW_DEPTH 7
 #define SIDE_VIEW_HIGH 224
-#define SIDE_VIEW_WIDE ((SIDE_VIEW_HALF * 2 + 1) * 32)
 // Where the player's own ground is drawn, from the bottom.
 #define SIDE_VIEW_GROUND 70
-// Pixels from one storey's floor to the next, and to one height level.
-#define SIDE_VIEW_STOREY 40
-#define SIDE_VIEW_LEVEL (SIDE_VIEW_STOREY / STOREY_HEIGHT_LEVELS)
-#define SIDE_VIEW_SLAB 5
-// Layers kept for each row, so a nearer row always covers a farther one.
-#define SIDE_VIEW_ROW 10
 #define SIDE_VIEW_THINGS 120
 // Deciseconds between looks at whether to redraw, between copies of the people
 // and things, and between fresh looks at the ground and buildings.
@@ -52,9 +45,6 @@
 #define SIDE_VIEW_BUILDING 1000
 // Someone who has touched nothing for this long gets no new pictures until they do.
 #define SIDE_VIEW_AWAY 1200
-#define SIDE_VIEW_SKY "#7f97a3"
-#define SIDE_VIEW_EARTH "#5b4a3a"
-#define SIDE_VIEW_UNSEEN "#2a2622"
 #define SIDE_VIEW_HAZE 26
 // Someone on a tile lit less than this is lost in the dark.
 #define SIDE_VIEW_DARK 0.3
@@ -80,6 +70,8 @@
 /client/var/tmp/datum/side_view/side_view = null
 // Whether the picture was last in its own window, so it opens the same way again.
 /client/var/tmp/side_view_popout = FALSE
+// Whether the picture is seen from above at an angle (the 2.5D view) and not from the side.
+/client/var/tmp/side_view_tilted = FALSE
 
 /// Starts or stops this client's side view to match their preference and the body they are in.
 /client/proc/side_view_sync()
@@ -87,7 +79,8 @@
 	if (side_view && (!on || side_view.viewer != mob))
 		qdel(side_view)
 	if (on && !side_view)
-		side_view = new(mob, src)
+		var/kind = side_view_tilted ? /datum/side_view/tilted : /datum/side_view
+		side_view = new kind(mob, src)
 
 /// Called at each login: the new body's screen starts empty, so the picture is made again.
 /client/proc/side_view_login()
@@ -177,6 +170,23 @@
 	if (view && usr == view.viewer)
 		view.set_popout(!view.popout)
 
+/obj/screen/side_view/button/tilt
+	name = "look from above at an angle"
+	icon = 'icons/mob/screen/side_view_buttons.dmi'
+	icon_state = "tilt"
+	screen_loc = "WEST+5:18,NORTH:9"
+
+/obj/screen/side_view/button/tilt/Click()
+	if (!view || usr != view.viewer || !usr.client)
+		return
+	var/client/C = usr.client
+	var/look = view.look
+	C.side_view_tilted = !C.side_view_tilted
+	qdel(view)
+	C.side_view_sync()
+	if (C.side_view)
+		C.side_view.look_to(look)
+
 /obj/screen/side_view/button/close
 	name = "turn the side view off"
 	icon_state = "close"
@@ -196,6 +206,10 @@
 	/// The way the picture looks: NORTH, SOUTH, EAST or WEST.
 	var/look = NORTH
 	var/popout = FALSE
+	/// The picture's height in pixels, a whole number of tiles, and the sheets of its backdrop and of the inset's frame.
+	var/high = SIDE_VIEW_HIGH
+	var/backdrop = 'icons/mob/screen/side_view_backdrop.dmi'
+	var/edge = 'icons/mob/screen/side_view_frame.dmi'
 	var/obj/screen/side_view/picture/screen = null // owned
 	var/obj/screen/side_view/frame/frame = null // owned
 	var/obj/screen/side_view/button/window/window_button = null // owned
@@ -217,6 +231,8 @@
 	/// The height each building stands at: tile = level, or -1 for a tile with no building.
 	var/tmp/list/levels = null
 	var/tmp/levels_at = 0
+	/// The building each tile belongs to: tile = the tile it was first met at.
+	var/tmp/list/buildings = null
 	/// Level ground gathered so far: list(x, width, y, colour, layer base, row, light, rise).
 	var/tmp/list/ground_run = null
 	/// People and things in the last picture.
@@ -230,7 +246,7 @@
 	screen = new
 	frame = new
 	window_button = new
-	parts = list(screen, frame, new /obj/screen/side_view/button/turn, window_button, new /obj/screen/side_view/button/close)
+	parts = list(screen, frame, new /obj/screen/side_view/button/tilt, new /obj/screen/side_view/button/turn, window_button, new /obj/screen/side_view/button/close)
 	for (var/obj/screen/side_view/S in parts)
 		S.view = src
 		S.parentmob = M
@@ -268,6 +284,8 @@
 	shell = null
 	shell_seen = null
 	tiles = null
+	levels = null
+	buildings = null
 	return ..()
 
 /// Places every part for the inset or for the pop-out window.
@@ -276,17 +294,22 @@
 		S.screen_loc = initial(S.screen_loc)
 	window_button.icon_state = popout ? "popin" : "popout"
 	window_button.name = popout ? "put the side view back in the corner" : initial(window_button.name)
-	frame.icon = popout ? null : initial(frame.icon)
+	screen.icon = backdrop
+	frame.icon = popout ? null : edge
 	if (popout)
 		screen.transform = null
 		screen.screen_loc = "[SIDE_VIEW_MAP]:1,1"
 		frame.screen_loc = "[SIDE_VIEW_MAP]:1,1"
-		var/at = 10
+		var/at = -6
 		for (var/obj/screen/side_view/button/B in parts)
-			B.screen_loc = "[SIDE_VIEW_MAP]:14:[at],7:12"
+			B.screen_loc = "[SIDE_VIEW_MAP]:14:[at],[high / 32]:12"
 			at += 16
 	else
-		screen.transform = matrix(0.5, 0, 4 - SIDE_VIEW_WIDE / 4, 0, 0.5, 108 - SIDE_VIEW_HIGH / 4)
+		// The inset's top edge is four pixels under the view's.
+		screen.screen_loc = "WEST,NORTH-[high / 32 - 1]"
+		screen.transform = matrix(0.5, 0, 4 - SIDE_VIEW_WIDE / 4, 0, 0.5, high / 4 - 4)
+		var/rows = ceil((high / 2 + 4) / 32)
+		frame.screen_loc = "WEST:4,NORTH-[rows - 1]:[rows * 32 - high / 2 - 4]"
 	label()
 
 /// Writes which way the picture looks.
@@ -306,7 +329,11 @@
 
 /// Turns the picture to look a quarter turn further round.
 /datum/side_view/proc/turn_view()
-	look = turn(look, -90)
+	look_to(turn(look, -90))
+
+/// Turns the picture to look the given way.
+/datum/side_view/proc/look_to(direction)
+	look = direction
 	label()
 	tick()
 
@@ -427,6 +454,7 @@
 /datum/side_view/proc/building_level(turf/T)
 	if (!levels || world.time >= levels_at + SIDE_VIEW_LEVELS_KEPT)
 		levels = list()
+		buildings = list()
 		levels_at = world.time
 	. = levels[T]
 	if (!isnull(.))
@@ -459,6 +487,7 @@
 	. = doors ? door_total / doors : total / found.len
 	for (var/turf/F in found)
 		levels[F] = .
+		buildings[F] = T
 
 /// Returns the wall next to T on the given storey, for the wall that a door or window in T is set in.
 /datum/side_view/proc/wall_beside(turf/T, storey)
@@ -593,11 +622,8 @@
 	for (var/row in 1 to SIDE_VIEW_DEPTH)
 		. += box(0, 0, SIDE_VIEW_WIDE, SIDE_VIEW_HIGH, SIDE_VIEW_SKY, (SIDE_VIEW_DEPTH - row) * SIDE_VIEW_ROW + 9, SIDE_VIEW_HAZE, 0, daylight)
 
-/// Adds tile T to L with its ground at y. Returns the height up to which it hides the rows behind it.
-/datum/side_view/proc/draw_tile(list/L, turf/T, x, y, rise, base, row, covered, storey)
-	. = y - abs(rise) / 2
-	var/light = 1 - squad_camera_shade(T) / 255
-	tiles[++tiles.len] = list(T, x, y, base, covered, light, zoom)
+/// Returns what stands on T: list(walls, openings, floors, top storey, roof, ground). The first three are by storey.
+/datum/side_view/proc/tile_parts(turf/T, storey)
 	var/atom/ground = T
 	var/list/walls = list() // storey -> what walls it
 	var/list/openings = list() // storey -> the door or window in that wall
@@ -634,6 +660,20 @@
 	for (var/s in openings)
 		if (!walls[s])
 			walls[s] = wall_beside(T, text2num(s))
+	return list(walls, openings, floors, top, roof, ground)
+
+/// Adds tile T to L with its ground at y. Returns the height up to which it hides the rows behind it.
+/datum/side_view/proc/draw_tile(list/L, turf/T, x, y, rise, base, row, covered, storey)
+	. = y - abs(rise) / 2
+	var/light = 1 - squad_camera_shade(T) / 255
+	tiles[++tiles.len] = list(T, x, y, base, covered, light, zoom)
+	var/list/parts = tile_parts(T, storey)
+	var/list/walls = parts[1]
+	var/list/openings = parts[2]
+	var/list/floors = parts[3]
+	var/top = parts[4]
+	var/obj/roof/roof = parts[5]
+	var/atom/ground = parts[6]
 	// Down in a cellar, the room is cut out of the earth. Its dark back is behind every row, so the rows show in front of it.
 	if (storey < 0)
 		if (!floors["[storey]"])
@@ -764,8 +804,13 @@
 			M.pixel_x += x
 			M.pixel_y += at - 3
 			shrink(M)
+			finish(M, A, tile)
 			. += length(A.overlays) ? hold(M, A.layer) : M
 	zoom = 1
+
+/// Last changes to M, the copy of A, which stands on the given tile of the picture.
+/datum/side_view/proc/finish(mutable_appearance/M, atom/movable/A, list/tile)
+	return
 
 /// Adds A to L as a ladder or stairs from its floor to the next, seen from the side. Returns FALSE when it is neither.
 /datum/side_view/proc/draw_climb(list/L, atom/A, x, y, base, light)
@@ -912,9 +957,7 @@
 	stretch(M, x, y, w, h, 32, 32, rise)
 	return M
 
-#undef SIDE_VIEW_HALF
 #undef SIDE_VIEW_REACH
-#undef SIDE_VIEW_UNSEEN
 #undef SIDE_VIEW_DARK
 #undef SIDE_VIEW_LEVELS_KEPT
 #undef SIDE_VIEW_BUILDING
@@ -922,12 +965,7 @@
 #undef SIDE_VIEW_EYE
 #undef SIDE_VIEW_DEPTH
 #undef SIDE_VIEW_HIGH
-#undef SIDE_VIEW_WIDE
 #undef SIDE_VIEW_GROUND
-#undef SIDE_VIEW_STOREY
-#undef SIDE_VIEW_LEVEL
-#undef SIDE_VIEW_SLAB
-#undef SIDE_VIEW_ROW
 #undef SIDE_VIEW_THINGS
 #undef SIDE_VIEW_CHECK
 #undef SIDE_VIEW_REDRAW
@@ -936,6 +974,4 @@
 #undef SIDE_VIEW_WINDOW
 #undef SIDE_VIEW_MAP
 #undef SIDE_VIEW_KEY
-#undef SIDE_VIEW_SKY
-#undef SIDE_VIEW_EARTH
 #undef SIDE_VIEW_HAZE
