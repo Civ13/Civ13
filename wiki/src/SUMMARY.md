@@ -227,6 +227,7 @@
         - [Antarctica (PvE scenario)](maps/Antarctica.md)
         - [Lights Out](maps/Lights_Out.md)
         - [Cursed Island](maps/Cursed_Island.md)
+        - [Backrooms](maps/Backrooms.md)
     - [Battle Royale]()
         - [Battleroyale](maps/Battleroyale.md)
     - [Not in Rotation]()

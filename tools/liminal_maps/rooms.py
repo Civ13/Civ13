@@ -8,7 +8,7 @@ gone into the walls. Standard library only.
 """
 import hashlib
 
-VERSION='liminal-authored-rooms/0.3.0'
+VERSION='liminal-authored-rooms/0.3.1'
 S='/obj/structure/'
 # asset: (type, solid). solid is the type's density in code.
 ASSETS={
@@ -23,15 +23,15 @@ ASSETS={
     'filing':(S+'filingcabinet',True),'tall_file':(S+'filingcabinet/filingcabinet',True),'drawers':(S+'filingcabinet/chestdrawer',True),
     'bookcase':(S+'bookcase',True),'locker':(S+'closet',True),'wardrobe':(S+'closet/cabinet',True),'rack':(S+'table/rack/shelf',True),
     'fridge':(S+'closet/fridge',True),'crate':(S+'closet/crate',True),'big_crate':(S+'largecrate',True),'bin':(S+'closet/crate/bin',True),
-    'terminal':(S+'telecom/terminal',False),'control_desk':(S+'props/computerprops/machine',False),
+    'terminal':(S+'telecom/terminal',False),'control_desk':(S+'props/computerprops/machine',True),
     'tv':(S+'TV/active',True),'jukebox':(S+'postwar_appliance/music_player/jukebox',True),
     'camera':(S+'postwar_appliance/film_projector',False),'long_clock':(S+'TV/grandfather',True),
-    'stove':(S+'props/stove',True),'coatrack':(S+'props/coatrack',False),
+    'stove':(S+'props/stove',True),'coatrack':(S+'props/coatrack',True),
     'snacks':(S+'vending/sales/food/snacks',True),'coffee':(S+'vending/sales/drinks/hot',True),'cola':(S+'vending/sales/drinks/cola',True),
     'sink':(S+'sink',False),'toilet':(S+'toilet',False),
     'plant':(S+'potted_plant',False),
     'boiler':(S+'props/engineprops/waterpump',True),'transformer':(S+'props/power_transformer',True),'barrel':(S+'props/barrel',True),
-    'pipe':(S+'props/piping/pipe',False),'pipe_up':(S+'props/piping/pipe_up',False),
+    'pipe':(S+'props/piping/pipe',True),'pipe_up':(S+'props/piping/pipe_up',True),
     'wreck':(S+'props/car_wreck',True),'van':(S+'props/car_wreck/van',True),
     'rug':(S+'sign/wide/carpet',False),'red_rug':(S+'sign/wide/carpet/red',False),
     'phone':('/obj/item/weapon/telephone/landline',False),'paper':('/obj/item/weapon/paper',False),
@@ -46,6 +46,7 @@ ASSETS={
     'false_window':(S+'window/classic',False),
 }
 WALL_LOOKS={'false_door','fire_door','false_window'}  # drawn through /obj/structure/swallowed, never the working type
+SPANS={'boiler':(3,3),'wreck':(3,2),'van':(3,2)}  # tiles a big piece fills, east and north of the one it is drawn on
 CHAIRS={'^':1,'v':2,'>':4,'<':8}
 PALETTE={
     'D':['desk'],'T':['desk','terminal'],'P':['desk','paper'],'O':['round_table'],'G':['glass_table'],'N':['nightstand'],
@@ -402,8 +403,8 @@ room('pipe_gallery','LOWER','''
      legend={'i':['pipe'],'u':['pipe_up'],'X':['control_desk']},hang=[(10,0,'warning_sign')],light='patchy',note='Pipes that come out of the floor and go back in.')
 room('car_park','LOWER','''
 %%%%%%%%%%%%%%%%%%%%%%%
-%.w...w...m...w...m...%
 %.....................%
+%.w...w...m...w...m...%
 %.....................%
 %..%%.....%%.....%%...%
 %.....................%
@@ -422,7 +423,7 @@ room('car_park','LOWER','''
 # ---------------------------------------------------------------- service and exits
 room('boiler_room','SERVICE','''
 %%%%%%%%%%%%%%%%%
-%u.u...X.D.....C%
+%u.u...XD......C%
 %...........i.CC%
 %...........i...%
 %..w....w.......%
@@ -486,6 +487,12 @@ def pick(*parts):
     return int.from_bytes(hashlib.sha256('|'.join(map(str,parts)).encode()).digest()[:4],'big')
 
 
+def covered(o):
+    """The other tiles a big piece fills."""
+    x,y=o['position'];w,h=SPANS.get(o['asset'],(1,1))
+    return [(x+i,y+j) for i in range(w) for j in range(h) if (i,j)!=(0,0)]
+
+
 def parse(name,spec):
     """{'mask','floor','wall','objects'} with y counted from the south."""
     rows=spec['rows'];h,w=len(rows),len(rows[0])
@@ -511,6 +518,9 @@ def parse(name,spec):
             floor[(x,y)]=key
             for i,asset in enumerate(stack):objects.append(dict(asset=asset,position=[x,y],direction=turn,raised=i>0))
             mask[y][x]='X' if any(ASSETS[a][1] for a in stack) else '.'
+    for x,y in [q for o in objects for q in covered(o)]:
+        if mask[y][x]!='.' or any(o['position']==[x,y] for o in objects):raise ValueError(f'{name}: a big piece needs clear floor at {x},{h-1-y}')
+        mask[y][x]='X'
     for x,top,asset,*turn in spec['hang']:
         y=h-1-top
         if (x,y) not in walls or (x,y-1) not in floor:raise ValueError(f'{name}: {asset} needs a wall front at {x},{top}')
