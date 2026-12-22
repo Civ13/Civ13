@@ -223,7 +223,7 @@
 /proc/faction_plan_place_fits(list/row, obj/structure/car_workshop/W)
 	if (row["x"] == W.x && row["y"] == W.y && row["z"] == W.z)
 		return TRUE
-	return row["z"] == W.z && !(locate(/obj/structure/car_workshop) in locate(row["x"], row["y"], row["z"]))
+	return row["z"] == W.z && !(locate(/obj/structure/car_workshop) in locate(row["x"], row["y"], row["z"])) // any storey: a marked workshop is a workshop on any storey
 
 /// Works out the next step at the faction's workshop. Returns TRUE when site is set.
 /datum/agent_character/disconnect/away/proc/find_vehicle_work()
@@ -443,7 +443,7 @@
 
 /// Takes up the new vehicle's key, for the nearest stockpile, where the next driver finds it.
 /datum/agent_character/disconnect/away/proc/take_vehicle_key(obj/structure/vehicleparts/axis/A, turf/T)
-	for (var/obj/item/vehicle_key/K in T)
+	for (var/obj/item/vehicle_key/K in storey_contents(T, body))
 		if (K.vehicle_id == A.keyed_vehicle_id && bring_to_hand(K))
 			stash_anywhere(K)
 			return
