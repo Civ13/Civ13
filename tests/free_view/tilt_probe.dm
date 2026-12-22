@@ -77,7 +77,7 @@ var/tilt_runtime_error = FALSE
 	tilt_check(tilt_lit("#ff8040", "#808080") == rgb(128, 64, 32) && tilt_lit("#ff8040", "#ffffff") == "#ff8040" && tilt_lit(null, "#102030") == "#102030", "a colour in the light of its tile")
 
 	// ---- Furniture ----
-	for (var/kind in list(/obj/structure/table/wood, /obj/structure/closet/cabinet, /obj/structure/railing/built, /obj/structure/barricade/velvet_rope, /obj/structure/bed/chair/comfy/fancy_sofa/l, /obj/structure/bed/chair/wood, /obj/structure/bed/wood))
+	for (var/kind in list(/obj/structure/table/wood, /obj/structure/closet/cabinet, /obj/structure/railing/built, /obj/structure/barricade/velvet_rope, /obj/structure/bed/chair/comfy/fancy_sofa/l, /obj/structure/bed/chair/wood/bleacher, /obj/structure/bed/wood))
 		var/obj/O = new kind(here)
 		tilt_check(tilt_solid(O), "[kind] has a shape")
 		qdel(O)
@@ -91,12 +91,69 @@ var/tilt_runtime_error = FALSE
 	var/list/named = icon_states('icons/effects/tilt_models.dmi')
 	var/list/models = tilt_models()
 	for (var/kind in models)
+		if (!models[kind] || models[kind][1] == "*")
+			continue
 		for (var/k = 0 to 15)
 			if (!("[models[kind][1]]-[k]" in named))
 				tilt_check(FALSE, "[kind] has picture [k]")
 	var/obj/structure/toilet/seen_round = new(here)
 	tilt_check(tilt_model(seen_round) && !tilt_solid(seen_round), "a toilet is drawn from every side")
 	qdel(seen_round)
+	// Chairs name theirs by how they look now.
+	var/list/chairs = list(
+		/obj/structure/bed/chair = "chair",
+		/obj/structure/bed/chair/stone = "chair",
+		/obj/structure/bed/chair/comfy/red = "chair_padding",
+		/obj/structure/bed/chair/steel = "steelchair",
+		/obj/structure/bed/chair/steel/alt = "metalchair",
+		/obj/structure/bed/chair/steel/alt/green = "metalchair_green",
+		/obj/structure/bed/chair/steel/alt/blue = "metalchair_blue",
+		/obj/structure/bed/chair/steel/alt/yellow = "metalchair_yellow",
+		/obj/structure/bed/chair/steel/alt/red = "metalchair_red",
+		/obj/structure/bed/chair/wood = "wooden_chair",
+		/obj/structure/bed/chair/wood/another = "wooden_chair_alt",
+		/obj/structure/bed/chair/wood/wings = "wooden_chair_wings",
+		/obj/structure/bed/chair/wood/red = "wooden_chair_red",
+		/obj/structure/bed/chair/office/light = "officechair_white",
+		/obj/structure/bed/chair/office/dark = "officechair_dark",
+		/obj/structure/bed/chair/throne = "throne",
+		/obj/structure/bed/chair/luxury = "regalchair",
+		/obj/structure/bed/chair/executive = "bosschair",
+		/obj/structure/bed/chair/barber = "barberchair")
+	for (var/kind in chairs)
+		var/obj/structure/bed/chair/C = new kind(here)
+		var/list/model = tilt_model(C)
+		tilt_check(model && model[2] == chairs[kind] && !tilt_solid(C), "[kind] is drawn from every side ([model ? model[2] : "not"])")
+		for (var/k = 0 to 15)
+			if (!("[chairs[kind]]-[k]" in named))
+				tilt_check(FALSE, "[kind] has picture [k]")
+		qdel(C)
+	for (var/kind in list(/obj/structure/bed/chair/wheelchair, /obj/structure/bed/chair/wood/bleacher, /obj/structure/bed/chair/comfy/fancy_sofa, /obj/structure/bed/chair/carseat))
+		var/obj/structure/bed/chair/C = new kind(here)
+		tilt_check(!tilt_model(C), "[kind] is not")
+		qdel(C)
+	var/obj/structure/bed/chair/seat = new(here)
+	var/wooden = seat.material.icon_colour
+	tilt_check(tilt_colour(seat) == wooden, "a plain chair takes the colour of what it is made of ([tilt_colour(seat)])")
+	seat.padding_material = get_material_by_name("leather")
+	seat.update_icon()
+	tilt_check(tilt_model(seat)[2] == "chair_padding" && tilt_colour(seat) == seat.padding_shade(), "a padded one that of its padding ([tilt_colour(seat)])")
+	seat.modular_furniture_shape = "chair"
+	tilt_check(!tilt_model(seat), "and one built from parts keeps its own look")
+	seat.modular_furniture_shape = null
+	var/mob/living/human/tilt_probe/sitter = new(here)
+	var/datum/free_view/round = new(null)
+	for (var/d in cardinal)
+		seat.dir = d
+		var/hides = ""
+		for (var/bearing in list(0, 90, 180, 270))
+			round.depth_bearing = bearing
+			if (round.standing_layer(seat) > round.tilt_layer(sitter, 0, TILT_CREATURES))
+				hides += "[bearing] "
+		tilt_check(hides == "[dir2angle(d)] ", "a chair facing [dir2text(d)] hides its sitter from behind only ([hides])")
+	qdel(round)
+	qdel(sitter)
+	qdel(seat)
 	var/obj/structure/bed/chair/comfy/fancy_sofa/sofa = new(here)
 	var/datum/free_view/S = new(null)
 	S.quarter = 0
@@ -520,6 +577,62 @@ var/tilt_runtime_error = FALSE
 	V.centre = locate(21, 18, 1)
 	tilt_check(V.tilt_inside().len == 1 && !V.hall_tile(), "the room under a gallery is no hall")
 	qdel(V)
+
+	// ---- Doors ----
+	var/datum/free_view/D = new(null)
+	D.reader = new /datum/side_view(null, null)
+	D.centre = locate(4, 4, 1)
+	D.quarter = 0
+	var/turf/doorway = locate(4, 27, 1)
+	var/turf/window_at = locate(5, 27, 1)
+	for (var/turf/T in block(locate(2, 27, 1), locate(6, 27, 1)))
+		for (var/atom/movable/A in T)
+			qdel(A)
+		new /obj/roof/wood/zombie_city(T)
+		if (T != doorway && T != window_at)
+			new /obj/covers/brick_wall(T)
+	new /obj/structure/window(window_at)
+	var/obj/structure/simple_door/key_door/anyone/wood/door = new(doorway)
+	tilt_check(tilt_solid(door) == TILT_SHAPE_DOOR, "a door has a shape")
+	for (var/gone in list(FALSE, TRUE))
+		for (var/turf/T in block(locate(2, 27, 1), locate(6, 27, 1)))
+			D.cuts[T] = gone ? 0 : 99
+		var/list/own = D.door_pieces(door, SOUTH, 0, 0)
+		var/list/round_it = list()
+		for (var/list/piece in D.raised_pieces(doorway, D.cuts[doorway]))
+			if (piece[8] && piece[5] < TILT_CREATURES) // not what hides the roof's own picture, nor the roof
+				round_it += list(piece)
+		var/list/beside_it = list()
+		for (var/list/piece in D.raised_pieces(locate(3, 27, 1), D.cuts[doorway]))
+			beside_it += piece[2]
+		var/list/pane = list()
+		for (var/list/piece in D.raised_pieces(window_at, D.cuts[doorway]))
+			if (piece[8])
+				pane += list(piece)
+		var/image/face = own[1][1]
+		if (gone)
+			tilt_check(own.len == 1 && own[1][4] == TILT_DOOR && face.override && face.icon_state == door.icon_state, "in a wall that is cut away a door stands by itself")
+			tilt_check(!round_it.len && ("right" in beside_it), "between the ends of what is left of the wall ([round_it.len], [json_encode(beside_it)])")
+			var/image/sill = pane[1][1]
+			tilt_check(pane.len == 3 && !sill.overlays.len, "which runs on under a window, up to the door ([pane.len])")
+		else
+			tilt_check(own.len == 1 && !own[1][8] && face.override, "a shut door in a whole wall is drawn with the wall")
+			var/image/front = round_it[1][1]
+			tilt_check(round_it[1][4] == TILT_STOREY && front.overlays.len == 1 && !("right" in beside_it), "which joins the wall beside it ([json_encode(beside_it)])")
+	for (var/turf/T in block(locate(2, 27, 1), locate(6, 27, 1)))
+		D.cuts[T] = 99
+	tilt_check(D.door_way(door) == SOUTH, "a door faces across its wall ([dir2text(D.door_way(door))])")
+	door.density = FALSE
+	var/list/open = D.door_pieces(door, SOUTH, 0, 0)
+	tilt_check(open.len == 1 && open[1][4] == TILT_DOOR && open[1][8], "an open one stands in its doorway")
+	tilt_check(D.walled(doorway, 0) && !D.room(doorway), "which is still a part of its wall")
+	var/list/over = D.raised_pieces(doorway, 99)
+	var/lintel = 0
+	for (var/list/piece in over)
+		if (piece[2] == "front" && piece[3] == TILT_DOOR && piece[4] == TILT_STOREY - TILT_DOOR)
+			lintel++
+	tilt_check(lintel == 1, "and the wall goes on over it ([lintel])")
+	qdel(D)
 
 /world/New()
 	OpenPort("none")

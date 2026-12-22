@@ -12,6 +12,8 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
 - A storey is 64 pixels (`TILT_STOREY`), two tiles, so a picture 64 pixels tall stays under the floor above.
   Walls and roofs are plain in colour. Doors and windows keep their own picture on the wall's side, and an upper floor shows
   the picture of what is laid on it (`floor_piece()`).
+- A door that is open, or in a wall that is cut away for the player, stands by itself in the middle of its wall
+  (`door_pieces()`). Over an open one the wall goes on.
 - Everything with a height is on `TILT_PLANE`, over the light and in order of depth (`tilt_layer()`). Walls, upper floors and
   roofs blend the light of their tile's corners (`piece_shade()`), so it runs on from tile to tile without a step. Furniture takes
   the mean light of its tile. What lies on a raised piece resets its colour, but BYOND still hands it the opacity row of the
@@ -22,7 +24,7 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
 - `tip.dm` tips the view from flat to tilted in one movement: `client.tilt_tip(how_far, time, stay)`, with 0 flat and 1 tilted.
   With `stay` it can be held part of the way or go back and forth, for filming. The flat pictures of walls, roofs and
   furniture lie on the raised ones and fade by half way.
-- Tables, beds, sofas, chairs, boxes (lockers, machines), railings and ropes have a shape made from their own icon
+- Tables, beds, sofas, benches, boxes (lockers, machines), railings and ropes have a shape made from their own icon
   (`tilt_solid_types()`), so they turn with the ground. A structure defined elsewhere asks for one with `tilt_shape`.
 - A structure that runs on from tile to tile, such as a truss or a video wall, sets `tilt_shape = TILT_SHAPE_OWN` and lists its
   own upright and flat faces in `tilt_faces()`. They meet at every bearing; pictures from sixteen sides show steps between tiles.
@@ -30,6 +32,10 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   `icons/effects/tilt_models.dmi`), and the one that suits the bearing is shown. A structure defined elsewhere sets `tilt_icon`
   and `tilt_state`. `tests/sprites/create_solid_models.py` draws them from solid models coloured by the 2D pictures. A thing
   with neither faces the viewer.
+- Chairs have such pictures too, named after the state of their 2D one. `tilt_look()` says which suits a chair as it is now, and
+  `tilt_colour()` gives it the colour of its material or padding. Seen from behind, a chair is drawn over whoever sits in it
+  (`standing_layer()`). A new kind of chair needs a model in `SEATS` in `create_solid_models.py`; until then it is a flat seat
+  with a back, made from its own icon.
 - A light keeps its own colour in the dark with `tilt_glows`. One whose colour keeps changing also returns an object from
   `tilt_shine()`: it hangs in each picture of the light, takes that picture's shape, and runs through the colours itself.
 - What a thing hangs in its `vis_contents` is not replaced by the turned picture, so it comes twice (`view_beam()` in
