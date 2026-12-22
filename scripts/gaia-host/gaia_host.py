@@ -2048,6 +2048,10 @@ class Host:
             except Refused as refusal:
                 self.log({'staged_install_refused': str(refusal)})
                 return None, 30
+        if world.get('away_travellers'):
+            # A character carrying freight without their player is on the way through
+            # (faction_away_travel.dm): frozen, they would never get home.
+            return idle_since, 30
         if not self.may_sleep():
             # Stays awake (the mainland, a gateway, the tutorial): an idle update above still
             # goes in, but the world is never frozen.

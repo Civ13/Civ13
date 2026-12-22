@@ -202,6 +202,18 @@ Your character can work for your faction while you are logged off. It is off unt
 - They leave goods on tables, shelves and beds, in containers, and close to anyone who is playing.
 - If you come back while they are up, you take over where they stand and are told how much they carried.
 
+#### Carrying goods to another land
+
+Your character can also carry a bale to a neighbouring land and come back, on linked servers. This has its own choice, which starts off: choose **Travel** under **While Away** on the **Faction tab**, as well as **Work**. **Stay in this land** turns it off again.
+
+The leader, or an officer with the stockpiles power, picks the bale at a freight depot or mooring post: **Freight**, **Freight for other lands**, **Ask a member to carry one**. Picking the same bale again calls it off. It must be bound for a land that can be [reached on foot](Guide_to_Travel.md).
+
+By day, one member who may travel takes the bale. They need a hand free, and the [deposit](Guide_to_Tanks.md#freight-for-other-lands) in coins in their hands or pockets. The depot must be within 28 tiles of their bed. They walk to the border and over it, hand the bale in at the nearest depot, keep the pay, bring the receipt back for the deposit, and go to bed. Work details for hauling decide who may be sent.
+
+- They are out in the open the whole way, day and night, and can be hurt or robbed.
+- If you come back during the trip, you play them where they are, even in the other land, and are told what they were carrying. When you leave again they carry on.
+- If they can't get there, or you turn Travel off, they bring the bale back and the deposit is returned.
+
 ### Work details
 
 Work details decide which members farm, haul and fell trees while they are away. They never bind a character someone is playing.

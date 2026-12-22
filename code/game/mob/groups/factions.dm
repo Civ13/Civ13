@@ -194,6 +194,9 @@
 	if (map && map.faction_research_director[civilization] == src)
 		map.faction_research_director[civilization] = null
 	civilization = "none"
+	// Whoever leaves for good does not travel as a member any more (colony_charter.dm).
+	colony_origin = null
+	colony_origin_leader = FALSE
 	clear_faction_privileges()
 	return TRUE
 
