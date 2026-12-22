@@ -51,7 +51,7 @@ class DivineDomainSources(unittest.TestCase):
             self.assertIn(gate, refusal)
         pay = body(ACTS, '/proc/divine_act_pay(')
         self.assertIn('pantheon_daily_use(god, "act"', pay)
-        self.assertIn('divine_reserve_spend(', pay)
+        self.assertIn('divine_spend_shared(', pay)
         for proc in ('at_site', 'lightning', 'wind', 'on_person', 'on_pair'):
             work = body(ACTS, '/proc/divine_act_%s(' % proc)
             self.assertIn('divine_act_refusal(god', work)

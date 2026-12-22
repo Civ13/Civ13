@@ -1,7 +1,8 @@
 """Away workers' orders: source contract checks.
 
     python3 tests/faction_away_orders/test_source.py
-Native probe: python3 tests/ecology_spawning/run_linux.py . tests/faction_away_orders/probe.dm 280
+Native probes: python3 tests/ecology_spawning/run_linux.py . tests/faction_away_orders/probe.dm 280
+(and runway_probe.dm)
 """
 import re
 import unittest
@@ -39,6 +40,11 @@ class AwayOrdersSource(unittest.TestCase):
     def test_pegging_out_takes_the_players_time(self):
         self.assertIn('house_peg_time(D)', proc(self.sites, 'proc/peg_out_order'))
         self.assertIn('house_peg_time(D)', proc(read('code/game/objects/house_plan_pegs.dm'), 'proc/house_peg_menu'))
+
+    def test_a_runway_is_pegged_and_laid_as_a_player_would(self):
+        self.assertIn('house_peg_time_for(', proc(self.sites, 'proc/peg_out_runway'))
+        recipes = read('config/crafting/material_recipes_global.txt')
+        self.assertRegex(recipes, r'(?m)^RECIPE: [^,]+,[^,]+,/obj/covers/roads/modern/runway,')
 
     def test_ordered_workshops_have_a_recipe(self):
         recipes = read('config/crafting/material_recipes_global.txt')

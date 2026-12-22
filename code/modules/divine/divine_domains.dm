@@ -147,7 +147,7 @@ var/global/list/divine_blessings_here = null
 		return 0
 	var/list/costs = god_balance("act_costs")
 	var/base = islist(costs) && isnum(costs[act]) ? costs[act] : row[4]
-	return max(0, round(magic_era_cost(base) * divine_ethos_mult(god, row[3]) * divine_avatar_act_m(god))) // divine_avatar_touch.dm
+	return max(0, round(magic_era_cost(base) * divine_ethos_mult(god, row[3]) * divine_avatar_act_m(god) * divine_council_act_m())) // divine_avatar_touch.dm, divine_council.dm
 
 // Why god can't work this act now, or null.
 /proc/divine_act_refusal(god, act)
@@ -162,7 +162,7 @@ var/global/list/divine_blessings_here = null
 	var/cap = god_balance_num("act_daily", 3)
 	if (pantheon_daily_count(god, "act") >= cap)
 		return "you have worked [cap] domain acts today already"
-	if (divine_reserve_of(god) < divine_act_cost(god, act))
+	if (divine_means_of(god) < divine_act_cost(god, act)) // divine_alliances.dm
 		return "your reserve holds less than [divine_act_cost(god, act)]"
 	return null
 
@@ -172,7 +172,7 @@ var/global/list/divine_blessings_here = null
 		return FALSE
 	if (!pantheon_daily_use(god, "act", god_balance_num("act_daily", 3)))
 		return FALSE
-	return divine_reserve_spend(god, divine_act_cost(god, act), actor, lowertext(divine_act_name(act)), target)
+	return divine_spend_shared(god, divine_act_cost(god, act), actor, lowertext(divine_act_name(act)), target)
 
 // ---- Blessings on a place -----------------------------------------------------------
 
