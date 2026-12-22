@@ -149,7 +149,11 @@
 /// How long pegging a storey of D out takes.
 /proc/house_peg_time(datum/house_plan/D)
 	var/list/box = D.extent()
-	return min(HOUSE_PEG_TIME_MAX, HOUSE_PEG_TIME_BASE + (box[3] - box[1] + 1) * (box[4] - box[2] + 1) * HOUSE_PEG_TIME_TILE)
+	return house_peg_time_for((box[3] - box[1] + 1) * (box[4] - box[2] + 1))
+
+/// How long pegging this many tiles out takes.
+/proc/house_peg_time_for(tiles)
+	return min(HOUSE_PEG_TIME_MAX, HOUSE_PEG_TIME_BASE + tiles * HOUSE_PEG_TIME_TILE)
 
 /// Lets H peg out house plan D on the ground where they stand.
 /obj/item/ship_draught/proc/house_peg_menu(mob/living/human/H, datum/house_plan/D)
