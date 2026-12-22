@@ -738,6 +738,10 @@
 
 // Wild predators only go for a person who is too close, who hurt them, or when starving.
 /mob/living/simple_animal/proc/predator_will_hunt(mob/living/L)
+	if (ishuman(L) && L != provoked_by && uses_paced_bites())
+		var/mob/living/human/H = L
+		if (H.divine_gift("wilds")) // divine_domains.dm
+			return FALSE
 	if (!ishuman(L) || !is_natural_predator() || L == provoked_by)
 		return TRUE
 	// Busy with thrown meat: people are left alone until it is eaten or gone.

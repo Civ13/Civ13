@@ -50,10 +50,13 @@ class DivineFavourSources(unittest.TestCase):
     def test_refusals(self):
         refusal = body(FAVOUR, '/proc/divine_favour_refusal(')
         for needle in ('magic_access_applies()', 'god_feature_enabled("favour")', 'pantheon_god_awake(god)',
-                       'magic_key_allowed(key)', 'divine_identity_is_staff(key)', 'computer_id', 'address',
-                       'justice_custody_kind', 'H.divine_favour_now()', 'divine_renounced_by', 'arcane_apostate_of',
+                       'divine_person_refusal(H, player_ckey)', 'H.divine_favour_now()', 'divine_renounced_by', 'arcane_apostate_of',
                        'divine_marked_by(god)'):
             self.assertIn(needle, refusal)
+        person = body(FAVOUR, '/proc/divine_person_refusal(')
+        for needle in ('magic_key_allowed(key)', 'divine_identity_is_staff(key)', 'computer_id', 'address',
+                       'justice_custody_kind'):
+            self.assertIn(needle, person)
 
     def test_menus_are_staff_and_claim_checked(self):
         for path in ('/client/proc/divine_favour_menu(', '/client/proc/divine_favour_lift_menu('):
@@ -98,7 +101,7 @@ class DivineFavourSources(unittest.TestCase):
         refusal = body(rites, '/proc/divine_rite_refusal(')
         for gate in ('magic_access_applies()', 'god_feature_enabled("rites")', 'pantheon_god_awake(god)', 'rite_daily'):
             self.assertIn(gate, refusal)
-        self.assertIn('divine_reserve_spend(god, divine_rite_cost(kind)', body(rites, '/proc/divine_rite_pay('))
+        self.assertIn('divine_reserve_spend(god, divine_rite_cost(kind, god)', body(rites, '/proc/divine_rite_pay('))
         sickness = body(rites, '/proc/divine_rite_sickness_refusal(')
         self.assertIn('divine_favour_refusal(god, H, -1, player_ckey)', sickness)  # who may be cursed
         self.assertIn('H.disease_type = "flu"', rites)  # never a deadly plague

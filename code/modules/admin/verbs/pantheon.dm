@@ -41,13 +41,17 @@
 				lines += divine_log_line(row, staff)
 			to_chat(src, "<b>Divine log, newest first ([picked]):</b><br>[lines.len ? jointext(lines, "<br>") : "nothing yet"]")
 		if ("Set my domains")
+			var/wait = pantheon_domains_wait(god)
+			if (wait)
+				to_chat(src, SPAN_WARNING("You chose your domains recently. You can change them again in [wait] day\s."))
+				return
 			var/list/row = pantheon_god(god)
 			var/list/domains = islist(row["domains"]) ? row["domains"].Copy() : list()
 			while (TRUE)
 				var/list/options = list("Done")
 				for (var/d in pantheon_domains())
 					options["[(d in domains) ? "\[x\]" : "\[ \]"] [d]"] = d
-				var/picked = input(src, "Pick up to 3 domains. Players see them beside your name when they pray. Now: [domains.len ? english_list(domains) : "none"].", "Domains") as null|anything in options
+				var/picked = input(src, "Pick up to 3 domains. Each gives you an act no other domain has, and you keep your choice for [god_balance_num("domain_change_days", 30)] days. Players see them beside your name when they pray. Now: [domains.len ? english_list(domains) : "none"].", "Domains") as null|anything in options
 				if (!picked || !divine_rights())
 					return
 				if (picked == "Done")
@@ -64,7 +68,7 @@
 		if ("Set my ethos", "Set my sigil", "Set my colour")
 			var/field = action == "Set my ethos" ? "ethos" : (action == "Set my sigil" ? "sigil" : "colour")
 			var/list/options = field == "ethos" ? pantheon_ethos_list() : (field == "sigil" ? pantheon_sigils() : pantheon_colours())
-			var/picked = input(src, field == "ethos" ? "Players see your ethos at altars. Malign gods may still be worshipped." : "Shown to staff and in the god's own windows.", "Pantheon") as null|anything in options
+			var/picked = input(src, field == "ethos" ? "Players see your ethos at altars. A benevolent god pays less to help and more to harm, a malign god the reverse." : "Shown to staff and in the god's own windows.", "Pantheon") as null|anything in options
 			if (picked && divine_rights() && pantheon_set(god, field, picked, ckey))
 				to_chat(src, SPAN_NOTICE("Your [field] is now [picked]."))
 		if ("Set my avatar look")
