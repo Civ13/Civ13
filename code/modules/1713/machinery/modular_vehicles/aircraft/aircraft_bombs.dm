@@ -433,13 +433,13 @@
 		return null
 	if (!I)
 		I = image('icons/obj/aircraft_bombs.dmi', T, state)
-		I.plane = HUD_PLANE
 		I.layer = 1
 		I.mouse_opacity = 0
 		I.appearance_flags |= RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM
 		C.images += I
 	else
 		I.loc = T
+	I.plane = C.map_mark_plane()
 	return I
 
 /// Takes the sight and mark images off the pilot's screen.

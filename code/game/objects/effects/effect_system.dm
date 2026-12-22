@@ -95,7 +95,8 @@ steam.start() -- spawns the effect
 
 /obj/effect/effect/steam/New()
 	effect_lifetime = list()
-	return ..()
+	. = ..()
+	free_view_passing(src)
 
 /datum/effect/effect/system/steam_spread
 
@@ -150,6 +151,7 @@ steam.start() -- spawns the effect
 	effect_lifetime = list()
 	..()
 	playsound(loc, "sparks", 100, TRUE)
+	free_view_passing(src)
 
 /obj/effect/sparks/initialize()
 	..()
@@ -239,6 +241,7 @@ steam.start() -- spawns the effect
 	// Smoke from a gun, grenade or shell up on a loft fills that storey (storey_world_queries.dm).
 	smoke_storey = storey_made_by(src)
 	..()
+	free_view_passing(src)
 	if (processes.callproc)
 		processes.callproc.queue(src, /datum/proc/qdeleted, null, time_to_live)
 	else

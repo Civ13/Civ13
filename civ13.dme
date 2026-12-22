@@ -200,6 +200,7 @@
 #include "code\modules\free_view\hills.dm"
 #include "code\modules\free_view\lying.dm"
 #include "code\modules\free_view\models.dm"
+#include "code\modules\free_view\passing.dm"
 #include "code\modules\free_view\pits.dm"
 #include "code\modules\free_view\solid.dm"
 #include "code\modules\free_view\standing.dm"

@@ -22,6 +22,8 @@
 
 /// Returns whether A keeps its own colour on a tilted screen, whatever the light on its tile.
 /proc/tilt_own_light(atom/A)
+	if (istype(A, /obj/effect))
+		return istype(A, /obj/effect/sparks) || istype(A, /obj/effect/explosion) || istype(A, /obj/effect/expl_particles) || istype(A, /obj/effect/fire)
 	var/obj/structure/S = A
 	return istype(S) && S.tilt_glows
 

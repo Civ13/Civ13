@@ -197,6 +197,8 @@ the HUD updates properly! */
 	var/list/want
 	if (can_process_hud(viewer) && viewer.original_job && viewer.base_faction)
 		want = faction_hud_visible_images(viewer, Alt)
+	if (want && viewer_client.free_view)
+		want = viewer_client.free_view.badges(want)
 	if (previous)
 		var/list/removed = want ? previous - want : previous
 		if (removed.len)
