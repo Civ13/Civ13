@@ -1914,7 +1914,7 @@ else if(key=='train/TRAIN')t='The train from the front, as the guard\'s journal 
 else if(key=='hull/HELM')t=d.summary||'';
 else if(key=='hull/HULL')t='The water in her bilge against what she holds, with the mark where she goes awash. Her compartments are drawn in profile, the bow to the left, with the water standing in each.';
 else if(key=='hull/WATCH')t='Everyone aboard and where they stand. A lookout stands in her bow, clear of the helm and the oars, and calls what lies on her course.';
-else if(key=='hull/CHART')t=d.horizon||(d.lays?'Click the chart to lay a line there. ':'')+(d.relative?'Her bow':'North')+' is up. The dashed square is as far as her lookout sees; whatever lies beyond the plot is pinned to its edge.';
+else if(key=='hull/CHART')t=(d.voyage?d.voyage+'. ':'')+(d.horizon||(d.lays?'Click the chart to lay a line there. ':'')+(d.relative?'Her bow':'North')+' is up. The dashed square is as far as her lookout sees; whatever lies beyond the plot is pinned to its edge.');
 else if(key=='aircraft/FLIGHT')t='The tape reads her height against the ground under her, the highest ground ahead, the height she is set to hold and her ceiling.'+(d.heli?'':' In the air she stalls under gear '+fig(d.stall)+'; she lands at gear '+fig(d.land)+' or under.');
 else if(key=='aircraft/ILS')t='The needles show where the beam and the glide path lie from her: fly toward them. Each dot is a tile off the centreline or a level off the path.';
 else if(key=='aircraft/AUTO')t=d.pick&&d.pick.summary?d.pick.summary:'The land from above, north up: her, the runways with the way each is landed on, and the edge or runway the plan flies for. Pick a runway to reckon the trip, then set the plan.';
@@ -2782,7 +2782,7 @@ if(d.dark)h+=cell('LIGHTS','DOUSED','amb','wide');}
 $('c_pos').innerHTML=h;
 lineH(d);
 var os=d.controls||[];h=d.line?'<button class="'+(ADDING?'on wide':'')+'" onclick="adding()" title="The next places pressed carry this line on">'+(ADDING?'Adding places: click the chart':'Add places')+'</button>':'';
-for(i=0;i<os.length;i++)h+='<button id="cb_h'+i+'"'+(/^Come /.test(os[i])?' class="wide"':'')+' onclick="ord('+i+')" title="'+esc(os[i])+'">'+(os[i]=='Make for a berth'?'<u>B</u>':'')+esc(os[i])+'</button>';
+for(i=0;i<os.length;i++)h+='<button id="cb_h'+i+'"'+(/^(Come|Sail) /.test(os[i])?' class="wide"':'')+' onclick="ord('+i+')" title="'+esc(os[i])+'">'+(os[i]=='Make for a berth'?'<u>B</u>':'')+esc(os[i])+'</button>';
 $('cctl').innerHTML=h||'<div class="watch">No order to give from the chart.</div>';
 var cb=$('c_con'),hb=$('c_har');
 h='';for(i=0;i<ct.length;i++){var m=ct[i],what=m.kind=='ship'?String(m.state||''):m.kind=='unknown'?'':String(m.kind)+(m.state?', '+m.state:'');

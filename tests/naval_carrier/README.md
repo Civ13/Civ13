@@ -734,6 +734,23 @@ Two marks ashore and a three by two built hull (`code/modules/naval/leading_mark
 
 `ship_steer_probe.dm` brings a frame ship in along a channel from her wheel.
 
+## Voyage plans (`voyage_plan_probe.dm`)
+
+```powershell
+./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/naval_carrier/voyage_plan_probe.dm
+```
+
+The real links between lands and a three by two built hull (`code/modules/naval/voyage_plan.dm`):
+
+- **The way:** fewest crossings, only through lands open to ships, an island only through its ocean, never round the world.
+- **To the edge:** she sails to a stretch of edge that leads on, or to an island's breakers, and stops against it with the plan kept.
+- **Over it:** her crew's rest and refusals hold her there; when she goes the plan is in her record, which is checked, and no other crossing takes it.
+- **In the next land:** she waits for her crew and the harbour's record, then carries on, comes in by the channel she was given or lies at anchor.
+- **Dropped:** by a rudder order, from the chart, or when she is turned back.
+- **The helm:** left empty, a passage ends after a short while; a steering engine holds it from the industrial age on.
+
+`ship_steer_probe.dm` takes a frame ship to an edge from her wheel, and `frame_ship_crossing_probe.dm` carries a plan in her record.
+
 ## Frame ship free heading (`ship_steer_probe.dm`)
 
 ```powershell

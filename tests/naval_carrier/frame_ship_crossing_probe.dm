@@ -75,8 +75,13 @@ var/fs_runtime_error = FALSE
 	var/obj/structure/vehicleparts/axis/ship/back
 	if (check_arrival_search)
 		var/list/vehicle = list("v" = 1, "record" = wire, "name" = label,
-			"dir" = wire["dir"], "gear" = 0, "from" = list(5, 5, 1),
-			"edge" = list("west", 0.5, "beyond"), "sea" = list("west", 0.5))
+			"dir" = wire["dir"] || EAST, "gear" = 0, "from" = list(5, 5, 1),
+			"edge" = list("west", 0.5, "beyond"), "sea" = list("west", 0.5),
+			"plan" = list("to" = "europe", "channel" = "Sable Sound", "speed" = 2))
+		fs_check(ground_crossing_vehicle_ok(vehicle), "a voyage plan rides in the record")
+		vehicle["plan"]["to"] = "nowhere"
+		fs_check(!ground_crossing_vehicle_ok(vehicle), "a plan for no known land is refused")
+		vehicle["plan"]["to"] = "europe"
 		var/list/offsets = ship_frame_crossing_offsets(wire)
 		var/turf/preferred = sea_edge_anchorage(offsets, vehicle["sea"], "beyond")
 		if (!fs_check(preferred && ship_frame_crossing_anchorage(vehicle, "beyond") == preferred, "an empty approach keeps the preferred landing"))
@@ -89,6 +94,8 @@ var/fs_runtime_error = FALSE
 		var/turf/arrival = ground_crossing_arrival_turf(list("from" = "beyond", "ground_trip" = trip, "vehicle" = vehicle), TRUE)
 		back = ground_crossing_find(trip)
 		fs_check(arrival && arrival != preferred && istype(back) && get_turf(back) == arrival, "production arrival searches past a blocked footprint and rebuilds the ship")
+		var/datum/voyage_plan/plan = back ? back.voyage_plan : null
+		fs_check(plan && plan.frame_ship == back && plan.goal == "europe" && plan.channel == "Sable Sound" && plan.speed == 2, "she carries on with her voyage plan")
 		fs_check(blocker.loc == occupied, "the arrival leaves the loose cargo in place")
 		qdel(blocker)
 		return back

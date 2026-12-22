@@ -38,6 +38,8 @@ var/global/list/crafts = list()
 
 /datum/craft/Destroy()
 	crafts -= src
+	if (voyage_plan) // naval/voyage_plan.dm
+		qdel(voyage_plan)
 	if (passage)
 		passage.finish(null)
 	chart_clear() // naval/sea_passage.dm

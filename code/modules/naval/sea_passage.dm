@@ -37,6 +37,9 @@
 #define SEA_PASSAGE_ON_IT 0.75   // Tiles off the line that still count as on it.
 #define SEA_PASSAGE_PASSED 4     // Tiles off a turning point that still count once she has run past it.
 #define SEA_PASSAGE_SHARPEST 130 // Degrees: a sharper turn is begun no earlier than this one.
+#define SEA_PASSAGE_HELM_LOOK 20  // Deciseconds between looks for somebody at the helm.
+#define SEA_PASSAGE_HELM_LEFT 200 // Deciseconds she holds the line with nobody there.
+#define SEA_PASSAGE_STEAM_AGE 4   // The first age (map.ordinal_age) with steering engines.
 #define SEA_PASSAGE_EASE 8       // Tiles from the end where a built hull eases to slow ahead.
 
 /datum/sea_passage
@@ -57,6 +60,9 @@
 	var/best_at = 0              // world.time of that.
 	var/replans = 0
 	var/backing_until = 0
+	var/helm_look_at = 0
+	var/helm_left_at = null      // world.time the helm was found empty, or a time still to come before which it may be.
+	var/tmp/datum/voyage_plan/voyage = null // The voyage plan this is a leg of (voyage_plan.dm): it ends at a sea edge.
 
 /datum/sea_passage/Destroy()
 	unshow()
@@ -286,7 +292,8 @@
 	var/list/ahead = list()
 	var/turf/at = from
 	for (var/turf/T in goals)
-		var/list/legs = plot(at, T)
+		// The last run of a voyage's leg goes straight at the sea edge, closer than a passage is plotted.
+		var/list/legs = (voyage && T == goals[goals.len]) ? list(T) : plot(at, T)
 		if (!legs)
 			return FALSE
 		// She lies there already.
@@ -327,8 +334,12 @@
 	if (!from || !points || !points.len || (craft && (craft.anchored || !craft.course_free())))
 		finish(null)
 		return null
+	if (!helm_watch())
+		return null
 	if (world.time < backing_until)
 		return points[1]
+	if (voyage && voyage.at_edge(from))
+		return null
 	// Coming in along leading marks she is watched against the line (harbour_approach.dm).
 	if (channel && !channel_watch(from))
 		return null
@@ -353,7 +364,7 @@
 		T = points[1]
 		dist = get_dist(from, T)
 	// She comes up on the end at slow ahead (harbour_approach.dm). Rung faster again, she stays so.
-	if (!eased && points.len == 1 && dist <= SEA_PASSAGE_EASE)
+	if (!eased && !voyage && points.len == 1 && dist <= SEA_PASSAGE_EASE)
 		ease()
 	if (isnull(best) || dist < best)
 		best = dist
@@ -388,6 +399,43 @@
 			C.set_anchor(TRUE)
 	else if (S)
 		S.passage_stop(anchor)
+
+/// Returns TRUE while somebody works the helm, or a steering engine does. She holds the line a few moments without, then the passage ends.
+/datum/sea_passage/proc/helm_watch()
+	if (world.time < helm_look_at)
+		return TRUE
+	helm_look_at = world.time + SEA_PASSAGE_HELM_LOOK
+	if (steers_herself() || helm_held())
+		helm_left_at = null
+		return TRUE
+	if (isnull(helm_left_at))
+		helm_left_at = world.time
+		tell(SPAN_NOTICE("Nobody is at the helm. She holds the line a few moments more."))
+	if (world.time - helm_left_at < SEA_PASSAGE_HELM_LEFT)
+		return TRUE
+	finish(SPAN_WARNING("With nobody at the helm she leaves the line and holds this heading."))
+	return FALSE
+
+/// Returns TRUE when she has a steering engine to hold her on the line: a vessel under engine, from the age of steam on.
+/datum/sea_passage/proc/steers_herself()
+	if (!map || map.ordinal_age < SEA_PASSAGE_STEAM_AGE)
+		return FALSE
+	if (frame_ship)
+		return frame_ship.engine && frame_ship.engine.on
+	for (var/datum/craft_drive/fitted/engine/E in craft.drives)
+		if (E.ready())
+			return TRUE
+	return FALSE
+
+/// Returns TRUE when somebody awake and on their feet is within reach of her helm.
+/datum/sea_passage/proc/helm_held()
+	var/atom/movable/helm = craft ? craft.sea_approach_tiller() : frame_ship.ship_wheel()
+	if (!helm)
+		return FALSE
+	for (var/mob/living/human/H in range(1, helm))
+		if (H.stat == CONSCIOUS && !H.lying && !H.sleeping && within_reach(H, helm))
+			return TRUE
+	return FALSE
 
 /// Returns list(tiles along the leg, tiles off it, starboard positive, the leg's length, its bearing) for the place x, y, or null when she sails no leg.
 /datum/sea_passage/proc/leg_place(x, y)
@@ -494,6 +542,8 @@
 /datum/sea_passage/proc/finish(message)
 	if (message)
 		tell(message)
+	var/datum/voyage_plan/V = voyage
+	voyage = null
 	if (craft && craft.passage == src)
 		craft.passage = null
 		craft.steer_spot = null
@@ -502,6 +552,8 @@
 		frame_ship.passage = null
 		frame_ship.steer_goal = null
 		frame_ship.steer_align = null
+	if (V)
+		V.leg_over()
 	qdel(src)
 
 // ---- What the chart shows of it (hull_mfd.dm) ----
@@ -605,9 +657,10 @@
 	if (chart_plan)
 		qdel(chart_plan)
 
-/// Plots a passage to T, or through each of a list of turfs, for a built hull or frame ship, steered by H. Returns the passage, or null when none is found.
-/proc/sea_passage_start(datum/craft/C, obj/structure/vehicleparts/axis/ship/S, mob/living/human/H, T)
+/// Plots a passage to T, or through each of a list of turfs, for a built hull or frame ship, steered by H. A leg of voyage plan V ends at a sea edge. Returns the passage, or null when none is found.
+/proc/sea_passage_start(datum/craft/C, obj/structure/vehicleparts/axis/ship/S, mob/living/human/H, T, datum/voyage_plan/V = null)
 	var/datum/sea_passage/P = new
+	P.voyage = V
 	P.craft = C
 	SET_LAZY_ON(P, frame_ship, S)
 	SET_LAZY_ON(P, helmsman, H)
@@ -619,10 +672,13 @@
 		P.clearance = max(1, round(S.maxdist / 2))
 	if (!P.replot())
 		P.craft = null
+		P.voyage = null
 		SET_LAZY_ON(P, frame_ship, null)
 		qdel(P)
 		return null
 	if (C)
+		// The helm points her bow along the line, so she goes ahead.
+		C.astern = FALSE
 		if (C.passage)
 			C.passage.finish(null)
 		C.passage = P
@@ -643,4 +699,7 @@
 #undef SEA_PASSAGE_ON_IT
 #undef SEA_PASSAGE_PASSED
 #undef SEA_PASSAGE_EASE
+#undef SEA_PASSAGE_HELM_LOOK
+#undef SEA_PASSAGE_HELM_LEFT
+#undef SEA_PASSAGE_STEAM_AGE
 #undef SEA_PASSAGE_SHARPEST

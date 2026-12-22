@@ -265,6 +265,8 @@
 	var/own_claim = expedition_personal_claim_option(expedition_personal_claimant(H))
 	if (own_claim)
 		options.Insert(2, own_claim)
+	// Over the sea edges to another land, the helm steering (voyage_plan.dm).
+	options.Insert(2, voyage_plan_orders())
 	// A refit to a draught at a berth (berth_refit.dm).
 	options += refit_options(H)
 	var/best = craft.max_speed()
@@ -378,6 +380,8 @@
 		return
 	if (choice == "Sail over the horizon")
 		sea_edge_continue(H)
+		return
+	if (voyage_plan_order(H, choice))
 		return
 	if (choice == "Settle this land")
 		settle_menu(H)

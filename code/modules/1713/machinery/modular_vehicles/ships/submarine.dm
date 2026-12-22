@@ -306,6 +306,10 @@ var/global/list/ship_axes = list()
 
 /obj/structure/vehicleparts/axis/ship/Destroy()
 	ship_axes -= src
+	if (voyage_plan) // naval/voyage_plan.dm
+		qdel(voyage_plan)
+	if (passage)
+		passage.finish(null)
 	return ..()
 
 /// Prints the boat's contacts to user.

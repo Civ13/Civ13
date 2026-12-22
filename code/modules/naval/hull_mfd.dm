@@ -413,6 +413,7 @@
 	mfd_chart_channels(R, here)
 	mfd_chart_line(R, here)
 	var/ahead = craft.sea_approach_line()
+	R["voyage"] = craft.voyage_plan ? craft.voyage_plan.describe() : null
 	R["horizon"] = ahead ? trim(strip_html_properly("[ahead]")) : null
 	return R
 
@@ -432,6 +433,7 @@
 	if (P && !P.channel)
 		. += (P.anchor_at_end ? "Only stop at the end" : "Anchor at the end")
 	. += "Make for a berth"
+	. += voyage_plan_orders()
 	if (craft.course_free())
 		for (var/name in channel_names(craft.channels()))
 			if (!craft.passage || craft.passage.channel != name)
