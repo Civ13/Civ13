@@ -608,7 +608,7 @@
 	base_icon = "madsenm47"
 	caliber = "a765x53"
 	weight = 3.8
-	ammo_type = /obj/item/ammo_casing/a762x51
+	ammo_type = /obj/item/ammo_casing/a765x53
 	magazine_type = /obj/item/ammo_magazine/gewehr71
 	good_mags = list(/obj/item/ammo_magazine/gewehr71)
 	bolt_safety = FALSE

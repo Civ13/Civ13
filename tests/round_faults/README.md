@@ -1,0 +1,14 @@
+# Round faults found while filming
+
+`test_round_faults.py` (offline, CI suite `round_faults`) checks that every gun is
+loaded with cartridges and that job outfits do not read a player's client.
+
+`native_probe.py` plays the Wild West Battle Royale map without a client and
+checks the same in the game, that closing a zone does not hold the server and
+leaves no tile showing old light, and that a walking character without a
+player keeps the football:
+
+```bash
+bash scripts/cloud_byond_setup.sh   # once per container
+python3 tests/round_faults/native_probe.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
+```

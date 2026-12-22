@@ -676,7 +676,7 @@
 		var/temp_ckey = lowertext(i)
 		temp_ckey = replacetext(temp_ckey," ", "")
 		temp_ckey = replacetext(temp_ckey,"_", "")
-		if (temp_ckey == H.client.ckey)
+		if (temp_ckey == H.ckey)
 			found = TRUE
 	if (found == TRUE)
 		var/obj/item/clothing/accessory/rank/jap_jotohei = new /obj/item/clothing/accessory/rank/jap_jotohei(null)

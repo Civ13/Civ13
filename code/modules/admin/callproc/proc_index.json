@@ -12,6 +12,7 @@
 "/area:weather_roof_mask": ["", "Gives this area the weather roof mask look when indoors, and restores it otherwise."],
 "/atom/movable/lighting_overlay:lighting_overlay_register": ["", "Adds this overlay to the global lighting overlay list if it is not already there."],
 "/atom/movable/lighting_overlay:lighting_overlay_unregister": ["", "Removes this overlay from the global lighting overlay list."],
+"/atom/movable/lighting_overlay:queue_update": ["", "Queues this overlay for the lighting process, once however often it is asked."],
 "/atom/movable/lighting_overlay:update_overlay": ["", "Recomputes this overlay's colour and alpha from the light at its turf's corners."],
 "/atom/movable:Move": ["", "Entered() typically lifts the moved event, but in the case of null-space we'll have to handle it."],
 "/atom/movable:allows_smooth_movement_ui": ["mob/living/human/user", "Returns TRUE when user may keep using this object's UI while moving smoothly. Returns FALSE by default."],
