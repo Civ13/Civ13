@@ -4,8 +4,9 @@
 A boat is laid as square deck tiles. These pieces are drawn on the water
 outside the deck: a pointed bow as wide as the deck, planked sides, a transom
 with a rudder. code/modules/1713/machinery/modular_vehicles/ships/hull_shape.dm
-picks the pieces for each tile. Every state is 64x64: the 32x32 square is the
-tile outside the deck, with 16 pixels round it.
+picks the pieces for each tile. Every state is 128x128 with the deck tile in
+the middle and the piece in its place beside it, one for each direction: drawn
+so, it holds to a deck that is drawn leaning and in a view that is turned.
 
     bow<n>_<i>        a pointed bow n tiles wide, tile i from the left side
     blunt_l1..3, blunt_m, blunt_r1..3   the same for a deck wider than 6 tiles
@@ -17,7 +18,9 @@ tile outside the deck, with 16 pixels round it.
     corner            the corner between two sides, by the diagonal's place:
                       SOUTH south-east, NORTH north-west, EAST north-east,
                       WEST south-west
-    rudder            hung on the transom
+    rudder            hung on the middle of the transom
+    rudder_left       the same half a tile to the left of the way its face looks,
+                      for a boat an even number of tiles wide
 
 Each has a wooden (w_) and a steel (m_) version and a picture for the four
 directions its face looks to. Drawn by this file, no outside art.
@@ -36,7 +39,8 @@ from PIL.PngImagePlugin import PngInfo
 ROOT = Path(__file__).resolve().parents[2]
 SHEET = ROOT / 'icons' / 'obj' / 'vehicles' / 'boat_hulls.dmi'
 T, PAD = 32, 16
-SIZE = T + 2 * PAD
+SIZE = T + 2 * PAD               # a piece as it is drawn, round the tile outside the deck
+FULL = SIZE + 2 * T              # a picture in the sheet, round the deck tile
 DIRS = ('S', 'N', 'E', 'W')      # the order a DMI stores them in
 RIM = 3                          # the wale outside the deck, seen from above
 FACE = 8                         # the height of her side, seen from the south
@@ -301,11 +305,21 @@ def rudder(d, look):
     return tile
 
 
+def placed(art, d, aside=0):
+    """A piece in its place outside the deck's side d, moved aside pixels to the left as one looks that way."""
+    dy, dx = {'S': (1, 0), 'N': (-1, 0), 'E': (0, 1), 'W': (0, -1)}[d]
+    y, x = T + dy * T - dx * aside, T + dx * T + dy * aside
+    out = np.zeros((FULL, FULL, 4), np.uint8)
+    ys, xs = np.nonzero(art[..., 3])
+    out[ys + y, xs + x] = art[ys, xs]
+    return out
+
+
 def states():
     out = {}
     for look in LOOKS:
-        def add(name, d, art):
-            out.setdefault(f'{look}_{name}', {})[d] = art
+        def add(name, d, art, side_of=None, aside=0):
+            out.setdefault(f'{look}_{name}', {})[d] = placed(art, side_of or d, aside)
         for d in DIRS:
             for n in range(1, 7):
                 for i, art in enumerate(front('bow', n, d, look), 1):
@@ -322,11 +336,12 @@ def states():
             add('ramp', d, side(d, look, True))
             add('side', d, side(d, look))
             add('rudder', d, rudder(d, look))
-            add('corner', d, corner({'S': (1, 1), 'N': (-1, -1), 'E': (-1, 1), 'W': (1, -1)}[d], look))
+            add('rudder_left', d, rudder(d, look), aside=T // 2)
+            add('corner', d, corner({'S': (1, 1), 'N': (-1, -1), 'E': (-1, 1), 'W': (1, -1)}[d], look), {'S': 'S', 'N': 'N', 'E': 'N', 'W': 'S'}[d])
     return out
 
 
-def save(art, check, path=SHEET, size=SIZE):
+def save(art, check, path=SHEET, size=FULL):
     names = sorted(art)
     wide = 24
     sheet = np.zeros((math.ceil(len(names) * 4 / wide) * size, wide * size, 4), np.uint8)

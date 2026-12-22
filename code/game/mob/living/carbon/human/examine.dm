@@ -45,14 +45,15 @@
 	if (ishuman(user) && user != src && names_masked())
 		var/mob/living/human/looker = user
 		looker.note_seen(src, TRUE)
-	msg += "<EM>[user.known_name_of(src)]</EM>"
+		looker.read_badge(src) // recognition_badges.dm
+	msg += "<EM>[user.known_title_of(src)]</EM>"
 	if (species.name != "Human")
 		msg += ", a <b><font color='[species.flesh_color]'>[species.name]</font></b>"
 	msg += "!\n"
 	if (names_masked() && user != src)
 		if (user.client?.holder)
 			msg += "<span class='notice'>(Admin: [real_name], [ckey ? ckey : "no account"])</span>\n"
-		if (ishuman(user) && !face_hidden() && !user.recalled_name_of(src))
+		if (ishuman(user) && !face_hidden() && !badge_name() && !user.recalled_name_of(src))
 			msg += "<i>You don't know [T.his] name.</i>\n"
 
 	//uniform

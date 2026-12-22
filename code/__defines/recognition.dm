@@ -1,5 +1,6 @@
-// Character recognition (code/modules/recognition): on persistent worlds a
-// character's name is shown only to people who learned it in character.
+// Character recognition (code/modules/recognition): on persistent worlds, and
+// on round maps with ID badges, a character's name is shown only to people who
+// learned it in character.
 
 /// Most people one character remembers; the least useful entry goes first.
 #define RECOGNITION_MEMORY_MAX 200

@@ -143,11 +143,11 @@
 	if (action == "Set status")
 		var/status = player_input(user, "New status for [who]:", name, null, "anything", SECURITY_STATUSES, TRUE)
 		if (status && within_reach(user, src) && access_allows(user, list("security")))
-			office.set_status(who, status, user.real_name)
+			office.set_status(who, status, badge_signature(user))
 		return
 	var/crime = player_input(user, "Crime:", name, "", "text", null, TRUE)
 	if (!isnull(crime) && within_reach(user, src) && access_allows(user, list("security")))
-		office.add_crime(who, crime, user.real_name)
+		office.add_crime(who, crime, badge_signature(user))
 
 // ---------------------------------------------------------------- brig cells
 
@@ -289,7 +289,7 @@
 	if (release_at)
 		var/choice = player_input(user, "[prisoner || "The cell"] is held for [round(max(0, release_at - world.time) / 600, 0.1)] more minutes.", name, null, "anything", list("Let them out now"), TRUE)
 		if (choice && within_reach(user, src) && access_allows(user, list("security")) && release_at && gen == hold_gen)
-			release("Ended early by [user.real_name].")
+			release("Ended early by [badge_signature(user)].")
 		return
 	var/minutes = player_input(user, "Hold the cell for how many minutes (1 - [BRIG_MAX_MINUTES])?", name, 5, "num", null, TRUE)
 	if (isnull(minutes) || !within_reach(user, src))
@@ -298,7 +298,7 @@
 	if (isnull(who) || !within_reach(user, src) || !access_allows(user, list("security")) || gen != hold_gen || release_at)
 		return
 	who = trim(sanitize(who))
-	var/refusal = start(minutes, length(who) ? who : null, user.real_name)
+	var/refusal = start(minutes, length(who) ? who : null, badge_signature(user))
 	if (refusal)
 		to_chat(user, SPAN_WARNING(refusal))
 

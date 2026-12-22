@@ -70,6 +70,10 @@ var/global/datum/weather_air_grid/weather_air = null
 /datum/weather_air_grid/proc/index(col, row)
 	return row * cols + col + 1
 
+/// Returns the list index of the cell that holds turf T.
+/datum/weather_air_grid/proc/cell_of(turf/T)
+	return index(clamp(round((T.x - 1) / WEATHER_AIR_CELL), 0, cols - 1), clamp(round((T.y - 1) / WEATHER_AIR_CELL), 0, rows - 1))
+
 // The climate and the water share of a cell, read from the highest open-sky
 // ground at nine points across it (centre, corners and edge middles).
 /// Samples the terrain of grid cell col, row to record its climate, wetness and height.
@@ -228,6 +232,7 @@ var/global/datum/weather_air_grid/weather_air = null
 		return
 	weather_air.settle()
 	weather_hail_step() // weather_precip.dm
+	cloud_shadows_step() // cloud_shadows.dm
 
 /// Returns the global weather air grid, creating it if needed.
 /proc/weather_air_grid()

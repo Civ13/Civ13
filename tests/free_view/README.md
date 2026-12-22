@@ -12,3 +12,5 @@ depth order and the held movement keys. How a turned view is drawn is seen in a 
 
 `tilt_probe.dm` does the same for the tilted (2.5D) view: that a wall's side, a table's top and a person's feet meet the
 ground at every angle, the drawing order, which furniture has a shape, and that a straight wall is cut away as a whole.
+
+Vehicles in both views are checked by `tests/vehicle_looks/probe.dm`.

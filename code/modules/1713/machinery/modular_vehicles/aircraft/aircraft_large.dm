@@ -3,7 +3,7 @@
 // ------------------------------------------------------------
 // The same airframe sections as the smaller planes, laid wider: a cabin three
 // sections across between wings seven or nine sections wide (art:
-// tests/sprites/create_large_plane.py). A seven-section wing is 6 to 8 long and
+// tests/sprites/create_aircraft_skins.py). A seven-section wing is 6 to 8 long and
 // carries two engines; a nine-section wing is 7 to 9 long and carries four.
 // The hangar builds the models at the end of this file, and a builder can lay
 // one out by hand (aircraft_assembly.dm) or on a vehicle sheet
@@ -300,6 +300,7 @@
 		for (var/obj/structure/vehicleparts/frame/F in T) // any storey: a vehicle's parts share its frame's tile
 			if (F.axis == A)
 				new /obj/item/aircraft_bomb_bay(F)
+	A.refresh_skin() // a bomber once it has its bays
 	var/obj/structure/vehicleparts/frame/nose = A.nose_frame()
 	if (!nose)
 		return

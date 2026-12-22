@@ -110,7 +110,7 @@
 		//check client/X is an admin and isn't the sender or recipient
 		if (X == C || X == src)
 			continue
-		if (X.key != key && X.key != C.key && (X.holder.rights & R_ADMIN|R_MOD|R_MENTOR))
+		if (X.key != key && X.key != C.key && (X.holder.rights & (R_ADMIN|R_MOD|R_MENTOR)))
 			to_chat(X, "<span class='pm'><span class='other'>" + create_text_tag("pm_other", "PM:", X) + " <span class='name'>[key_name(src, X, FALSE)]</span> to <span class='name'>[key_name(C, X, FALSE)]</span>: <span class='message'>[msg]</span></span></span>")
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -149,7 +149,7 @@
 	for (var/client/X in admins)
 		//check client/X is an admin and isn't the sender or recipient
 
-		if ((X.holder.rights & R_ADMIN|R_MOD|R_MENTOR))
+		if ((X.holder.rights & (R_ADMIN|R_MOD|R_MENTOR)))
 			X.pm_sender = sender_name
 			to_chat(X, "<span class='pm'><span class='other'>" + create_text_tag("pm_other", "PM:", X) + " <span class='name'><a href='?priv_msg_discord=\ref[sender_name]'>[sender_name] (discord)</span></a> to <span class='name'>[key_name(C, X, FALSE)]</span>: <span class='message'>[msg]</span></span></span>")
 
@@ -187,5 +187,5 @@
 		//check client/X is an admin and isn't the sender or recipient
 		if ( X == src)
 			continue
-		if (X.key != key && (X.holder.rights & R_ADMIN|R_MOD|R_MENTOR))
+		if (X.key != key && (X.holder.rights & (R_ADMIN|R_MOD|R_MENTOR)))
 			to_chat(X, "<span class='pm'><span class='other'>" + create_text_tag("pm_other", "PM:", X) + " <span class='name'>[key_name(src, X, FALSE)]</span> to <span class='name'>[target] (discord)</span>: <span class='message'>[msg]</span></span></span>")

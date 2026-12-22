@@ -152,6 +152,7 @@
 	maxpower = 1100
 	speedlist = alist(1=7,2=5.5,3=4.5)
 	turntimer = 9
+	body_make = "rover"
 	// Cabin air as plain numbers, and the oxygen reserve. No time stamps.
 	var/cabin_oxygen = 0
 	var/cabin_co2 = 0
@@ -329,13 +330,17 @@
 /obj/structure/vehicleparts/frame/car/wyoming/lbc/rover
 	noroof = FALSE
 
+// The open rover's drive is a truck's; only its body is not.
+/obj/structure/vehicleparts/axis/car/wyoming/rover
+	body_make = "rover"
+
 /obj/effects/premadevehicles/rover
 	icon_state = "4x4"
 	custom_color = "#c9c3b5"
 
 /obj/effects/premadevehicles/rover/open
 	name = "open rover"
-	axis = /obj/structure/vehicleparts/axis/car/wyoming
+	axis = /obj/structure/vehicleparts/axis/car/wyoming/rover
 	tocreate = list(
 	"1,1" = list(/obj/item/weapon/reagent_containers/glass/barrel/fueltank/rover_battery/charged, /obj/structure/vehicleparts/movement, /obj/structure/vehicleparts/frame/car/wyoming/rf),
 	"2,1" = list(/obj/structure/vehicleparts/frame/car/wyoming/lf, /obj/structure/engine/internal/electric_drive, /obj/structure/vehicleparts/movement),
