@@ -443,20 +443,22 @@ def build():
 
     # The rig. Truss runs along both sides of the front catwalk, along the front of the back one, over the top of the
     # video screen, and down the edge of each side gallery, so every lamp has a walkway next to it. Every lamp faces out
-    # from the walkway beside it: the stage side of the front catwalk lights the band, the other side the crowd. The
-    # lighting cage opens onto the front catwalk, so there is no truss between the two.
+    # from the walkway beside it: the stage side of the front catwalk lights the band, the other side the back rows. The
+    # lounge windows are close behind those, so the beams there are short and no laser points that way. The lighting cage
+    # opens onto the front catwalk, so there is no truss between the two.
     back, front = (second, 27, 14), CATWALKS[1]
     for (level, y, up), run, movers, lasers, strobes in (
         (back, range(4, 28), (5, 7, 10, 12, 19, 21, 24, 26), (9, 22), (14, 17)),
-        ((first, front + 1, -12), range(7, 25), (7, 9, 11, 13, 18, 20, 22, 24), (15, 16), ()),
-        ((first, front - 1, 12), (*range(7, 14), *range(18, 25)), (7, 9, 11, 13, 18, 20, 22, 24), (8, 23), (10, 12, 19, 21)),
+        ((first, front + 1, -12), range(7, 25), (7, 9, 11, 13, 18, 20, 22, 24), (8, 15, 16, 23), ()),
+        ((first, front - 1, 12), (*range(7, 14), *range(18, 25)), (7, 9, 11, 13, 18, 20, 22, 24), (), (10, 12, 19, 21)),
     ):
         for c in run:
             level.add(BX + c, y, thing("=" + C + "truss", pixel_y=up))
+        short = {"beam_length": 0.45} if y == front - 1 else {}
         ahead = (lambda fan: 180 - fan) if y == front + 1 else (lambda fan: fan)
         for i, c in enumerate(movers):
             pair = (VIOLET, SEA) if i % 2 == (y == front - 1) else (ROSE, INDIGO)
-            level.add(BX + c, y, lamp("mover", round((i * 3 + y) % 8 / 8, 3), *pair, rest_angle=ahead(round((15.5 - c) * -1.6)), pixel_y=up))
+            level.add(BX + c, y, lamp("mover", round((i * 3 + y) % 8 / 8, 3), *pair, rest_angle=ahead(round((15.5 - c) * -1.6)), pixel_y=up, **short))
         for c in lasers:
             level.add(BX + c, y, thing("=" + C + "light/laser", on=1, head_start=0.25 if c < 16 else 0.75, rest_angle=ahead((15 - c) * -2), pixel_y=up))
         for c in strobes:

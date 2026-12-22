@@ -51,6 +51,8 @@
 	should_save = FALSE
 	mouse_opacity = 0
 	plane = CONCERT_LIGHT_PLANE
+	// Movables inherit their holder's plane by default, and on the lamp's plane floors and people cover the beam.
+	vis_flags = VIS_INHERIT_ID
 	appearance_flags = PIXEL_SCALE
 	var/obj/effect/concert_glow/glow = null // owned
 
@@ -342,6 +344,8 @@
 	/// Degrees the beam rests at, turned clockwise from straight down, and swings to either side.
 	var/rest_angle = 0
 	var/swing = 0
+	/// How long its beam is, as a share of the picture. A lamp that points steeply down has a short one.
+	var/beam_length = 1
 	/// How far through its sweep and wash it starts, 0 to 1, so that lamps in a row don't move alike.
 	var/head_start = 0
 	/// The colours it fades through.
@@ -403,6 +407,10 @@
 /obj/structure/concert/light/update_icon()
 	icon_state = on ? "[base_state]_on" : base_state
 
+/// Returns the transform that turns its beam this many degrees clockwise from straight down.
+/obj/structure/concert/light/proc/aimed(angle)
+	return turn(matrix(1, 0, 0, 0, beam_length, 0), angle)
+
 /// Returns the colours this light fades through.
 /obj/structure/concert/light/proc/palette()
 	return length(colours) ? colours : list("#6A5CFF", "#22A6C8", "#C64B9A")
@@ -437,7 +445,7 @@
 	beam = new(null, throws, lens_at())
 	vis_contents += beam
 	beam.alpha = 0
-	beam.transform = turn(matrix(), rest_angle + start_angle())
+	beam.transform = aimed(rest_angle + start_angle())
 	beam.glow.color = tint(fade[first_colour()], CONCERT_DIMMEST)
 	animate(beam, alpha = 255, time = slow(CONCERT_FADE_BEATS), easing = SINE_EASING)
 	set_light(lit_range, lit_power, blend_colours(fade))
@@ -481,7 +489,7 @@
 		return
 	var/list/fade = palette()
 	var/time = lead_in()
-	animate(beam, transform = turn(matrix(), rest_angle + start_angle()), alpha = 255, time = time, easing = SINE_EASING)
+	animate(beam, transform = aimed(rest_angle + start_angle()), alpha = 255, time = time, easing = SINE_EASING)
 	animate(beam.glow, color = tint(fade[first_colour()], CONCERT_DIMMEST), time = time, easing = SINE_EASING)
 	addtimer(CALLBACK(src, PROC_REF(begin_loops), ++cue_run), time)
 
@@ -494,9 +502,9 @@
 		var/start = start_angle()
 		var/way = head_start < 0.25 || head_start >= 0.75 ? 1 : -1
 		var/quarter = look == CONCERT_LOOK_FAST ? 2 * max(beat, CONCERT_BEAT_MIN) : slow(8)
-		animate(beam, transform = turn(matrix(), rest_angle + swing * way), time = quarter * abs(way - start / swing), easing = SINE_EASING, loop = -1, flags = ANIMATION_PARALLEL)
-		animate(transform = turn(matrix(), rest_angle - swing * way), time = quarter * 2, easing = SINE_EASING)
-		animate(transform = turn(matrix(), rest_angle + start), time = quarter * abs(way + start / swing), easing = SINE_EASING)
+		animate(beam, transform = aimed(rest_angle + swing * way), time = quarter * abs(way - start / swing), easing = SINE_EASING, loop = -1, flags = ANIMATION_PARALLEL)
+		animate(transform = aimed(rest_angle - swing * way), time = quarter * 2, easing = SINE_EASING)
+		animate(transform = aimed(rest_angle + start), time = quarter * abs(way + start / swing), easing = SINE_EASING)
 	play_steps(beam.glow, colour_steps())
 
 /// Runs a list of list(colour, time) on A over and over.
