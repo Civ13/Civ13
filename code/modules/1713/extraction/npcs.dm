@@ -130,7 +130,8 @@
 					var/datum/extraction_session/S = M.accounts.sessions[owner]
 					var/mob/living/human/H = S.body
 					if (S.profile["state"] != "raid" || !H || H.stat == DEAD || H.z != z || storey_blocks(src, H) || !extraction_mission_z(H.z)) continue
-					if (!contractor && S.profile["raid_faction"] != "PMC") continue
+					if (!contractor && S.profile["raid_faction"] != "PMC" && !extraction_scavs_hate(S.profile)) continue
+					if (!contractor && extraction_scavs_like(S.profile)) continue
 					var/distance = get_dist(src, H)
 					if (distance < best_distance && (H in view(12, src)))
 						chosen = H
