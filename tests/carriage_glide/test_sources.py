@@ -278,6 +278,9 @@ class Sources(unittest.TestCase):
         for hooked, legacy in storey_hooks:
             self.assertEqual(s.count(hooked), 1)
             s = s.replace(hooked, legacy)
+        # Project out the lazy fields (code/datums/lazy_fields.dm).
+        s = re.sub(r'SET_LAZY_ON\((dwheel|engine), (origin|fueltank), (\w+)\)', r'\1.\2 = \3', s)
+        s = re.sub(r' // (?:carried|owned|holder)$', '', s, flags=re.M)
         for part in ('engine/internal/diesel', 'fueltank/small', 'engine/internal/gasoline', 'fueltank/smalltank'):
             s = s.replace(part + '(src)\n', part + '\n')
         b=s.encode();self.assertEqual(hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest(),'a2916e33f2d5228ae2774344fc3c7966bf903781')
