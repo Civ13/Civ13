@@ -391,7 +391,7 @@
 		if (why)
 			end("Her voyage plan ends: [edge_approach_clause(why)].")
 		else
-			go()
+			look_leg()
 		return
 	var/late = world.time - waiting_since > VOYAGE_EDGE_WAIT
 	var/place = sea_edge_place(next)
@@ -463,15 +463,21 @@
 			return
 		leg.helm_grace_until = world.time + VOYAGE_HELM_GRACE
 		tell(SPAN_NOTICE("The helm carries on for [sea_edge_place(goal)][next == goal ? "" : ", by way of [sea_edge_place(next)]"]."))
-		go()
+		look_leg()
 		return
 	if (!channel)
 		lie_at_anchor()
 		end("She has come to [sea_edge_place(goal)] and lies at anchor: her voyage plan is done.")
 		return
-	// In by the channel: a passage of its own from here on (harbour_approach.dm).
+	// In by the channel: a passage of its own from here on (harbour_approach.dm), once something can drive her.
 	var/way_in = channel
-	var/why = channel_approach(craft, frame_ship, H, way_in)
+	var/why = undriven()
+	if (why && world.time - waiting_since <= VOYAGE_LANDFALL_WAIT)
+		tell_wait(why)
+		wait("landfall")
+		return
+	if (!why)
+		why = channel_approach(craft, frame_ship, H, way_in)
 	if (why)
 		lie_at_anchor()
 		end("She has come to [sea_edge_place(goal)] and lies at anchor. [why]")
@@ -482,6 +488,12 @@
 	go()
 	end(null)
 
+/// Returns why a frame ship has nothing to drive her, or null. A hull's helm rings her on and her crew see to the rest.
+/datum/voyage_plan/proc/undriven()
+	if (!frame_ship || frame_ship.passage_driven())
+		return null
+	return frame_ship.masts.len ? "Her sails are down." : "Her engine is off."
+
 /// Gets her under way at the speed her helm had rung, or slow ahead. A frame ship with nothing to drive her waits for it.
 /datum/voyage_plan/proc/go()
 	if (craft)
@@ -491,10 +503,11 @@
 		craft.set_speed(clamp(speed, VESSEL_SPEED_SLOW, max(VESSEL_SPEED_SLOW, craft.max_speed())))
 		craft.steer_spot_update()
 		return
-	if (frame_ship.passage_driven())
-		frame_ship.passage_go(speed)
+	var/why = undriven()
+	if (why)
+		tell_wait(why)
 	else
-		tell_wait(frame_ship.masts.len ? "Her sails are down." : "Her engine is off.")
+		frame_ship.passage_go(speed)
 
 /// Lifts her anchor and gets her under way in gear, or under the sails she carries.
 /obj/structure/vehicleparts/axis/ship/proc/passage_go(gear)

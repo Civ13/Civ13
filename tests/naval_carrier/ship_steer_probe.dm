@@ -603,6 +603,28 @@ var/naval_runtime_error = FALSE
 		V.look()
 		naval_check(QDELETED(V) && !S.passage && (order != "rudder" || (S.rudder == 1 && S.anchor)), "an order there ([order]) drops the plan and stands")
 
+	// In by a channel at the end of a voyage, once something can drive her.
+	naval_lie_still(S)
+	var/obj/structure/leading_mark/front = new(locate(18, 30, 2))
+	var/obj/structure/leading_mark/rear = new(locate(10, 30, 2))
+	front.lead_name("Sable Sound")
+	rear.lead_name("Sable Sound")
+	S.channels_known = null
+	for (var/obj/structure/vehicleparts/movement/sail/M in S.masts)
+		M.sails_on = FALSE
+	map.winddirection = "East"
+	V = new /datum/voyage_plan(null, S, shard_group.region, "Sable Sound")
+	V.landed(H, TRUE)
+	V.look()
+	naval_check(!QDELETED(V) && !S.passage && !S.moving && V.told, "with her sails down she waits off the channel ([V.told])")
+	for (var/obj/structure/vehicleparts/movement/sail/M in S.masts)
+		M.sails_on = TRUE
+	V.look()
+	naval_check(QDELETED(V) && S.passage && S.passage.channel == "Sable Sound" && S.moving, "and goes in once they are hoisted ([json_encode(S.channels())])")
+	naval_lie_still(S)
+	qdel(front)
+	qdel(rear)
+
 	// The driver's seat is a helm too.
 	naval_lie_still(S)
 	S.steer_any_driver = TRUE

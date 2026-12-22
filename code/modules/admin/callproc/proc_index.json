@@ -5363,6 +5363,7 @@
 "/datum/voyage_plan:taken": ["", "Returns TRUE when somebody has rung her on, steered her or worked her anchor while she waited."],
 "/datum/voyage_plan:tell": ["message", "Tells her crew message."],
 "/datum/voyage_plan:tell_wait": ["why", "Tells her crew why she waits, once for each reason."],
+"/datum/voyage_plan:undriven": ["", "Returns why a frame ship has nothing to drive her, or null. A hull's helm rings her on and her crew see to the rest."],
 "/datum/voyage_plan:wait": ["what, delay = VOYAGE_TICK", "Has her lie still for what (an edge or a landfall), looked at again in delay deciseconds."],
 "/datum/voyage_sea:build": ["", "Builds the sea overlay images shown around the tiller's ship."],
 "/datum/voyage_sea:clear": ["", "Clears the sea images and forgets all watchers."],
