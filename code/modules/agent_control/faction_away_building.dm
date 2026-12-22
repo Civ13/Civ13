@@ -31,7 +31,7 @@
 /// When a kind of work comes in the order of building, or 0 for work left to players.
 /proc/away_build_order(kind)
 	switch (kind)
-		if ("floor")
+		if ("floor", "runway")
 			return 1
 		if ("wall", "window", "pillar")
 			return 2
@@ -48,6 +48,8 @@
 	var/kind = build_marker_want_kind(want)
 	if (copytext(kind, 1, 11) == "furniture_")
 		return house_plan_furniture()[copytext(kind, 11)]
+	if (kind == "runway")
+		return list("name" = "runway tile", "type" = /obj/covers/roads/modern/runway)
 	var/label = build_marker_want_label(want)
 	var/list/table = kind == "floor" ? house_plan_floors() : (kind == "roof" ? house_plan_roofs() : house_plan_pieces())
 	for (var/key in table)

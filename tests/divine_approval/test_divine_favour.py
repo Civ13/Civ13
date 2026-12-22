@@ -101,7 +101,7 @@ class DivineFavourSources(unittest.TestCase):
         refusal = body(rites, '/proc/divine_rite_refusal(')
         for gate in ('magic_access_applies()', 'god_feature_enabled("rites")', 'pantheon_god_awake(god)', 'rite_daily'):
             self.assertIn(gate, refusal)
-        self.assertIn('divine_reserve_spend(god, divine_rite_cost(kind, god)', body(rites, '/proc/divine_rite_pay('))
+        self.assertIn('divine_spend_shared(god, divine_rite_cost(kind, god)', body(rites, '/proc/divine_rite_pay('))
         sickness = body(rites, '/proc/divine_rite_sickness_refusal(')
         self.assertIn('divine_favour_refusal(god, H, -1, player_ckey)', sickness)  # who may be cursed
         self.assertIn('H.disease_type = "flu"', rites)  # never a deadly plague

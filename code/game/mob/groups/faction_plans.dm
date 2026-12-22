@@ -57,6 +57,8 @@
 /proc/faction_plan_kind(code)
 	if (faction_works_key(code))
 		return "works"
+	if (faction_runway_size(code))
+		return "building"
 	var/kind = design_code_kind(code)
 	if (!kind || !draught_kinds[kind])
 		return null
@@ -278,6 +280,12 @@
 							n++
 		qdel(D)
 		row["total"] = total
+	else if (faction_runway_size(row["code"]) && !row["z"])
+		// Nothing is marked out yet (faction_runways.dm).
+		var/list/R = faction_runway_size(row["code"])
+		n = R[1] * R[2]
+		left["runway tile"] = n
+		row["total"] = n
 	else
 		left = build_markers_left(row["id"])
 		for (var/label in left)
@@ -333,6 +341,8 @@
 			for (var/material in cost)
 				sum[material] += cost[material] * n
 	var/list/words = list()
+	if (left["runway tile"])
+		sum["stone"] += left["runway tile"]
 	for (var/material in sum)
 		words += "[CEILING(sum[material], 1)] [material]"
 	return words.len ? english_list(words) : ""
@@ -584,11 +594,13 @@
 			to_chat(H, SPAN_NOTICE(map.can_manage_plans(H, work_order_faction) ? "You post the plan for your faction." : "You post the plan. It waits for the leader or an officer to approve it."))
 		return TRUE
 	var/faction = work_order_faction
-	if (action == "plan_room" || action == "plan_works")
+	if (action == "plan_room" || action == "plan_runway" || action == "plan_works")
 		if (persistence_admission_blocked())
 			refusal = "This land is saving or closing. Try again later."
 		else if (action == "plan_room")
 			refusal = plans_order_room(H, "[params["room"]]", "[params["size"]]", "[params["style"]]")
+		else if (action == "plan_runway")
+			refusal = plans_order_runway(H, "[params["size"]]") // faction_runways.dm
 		else
 			var/wanted = text2num("[params["wanted"]]")
 			var/list/ordered = isnum(wanted) && wanted == round(wanted) && wanted >= 1 && wanted <= PLAN_WANTED_MAX ? map.order_faction_works(faction, "[params["works"]]", wanted, map.can_manage_plans(H, faction), H.real_name, H.persistence_owner_ckey) : "The number to build must be a whole number from 1 to [PLAN_WANTED_MAX]."
@@ -653,7 +665,10 @@
 	if (row["z"])
 		lines += "Site: [row["x"]], [row["y"]][row["picked"] ? ", chosen by [row["picked"]]" : ""]."
 	else if (faction_plan_unsited(row) && row["status"] != PLAN_DONE)
-		lines += row["kind"] == "building" ? "No site yet. Peg it out from a copy of the sheet, or members who work while away will choose one." : "No site yet. Build it anywhere, or members who work while away will choose one."
+		if (faction_runway_size(row["code"]))
+			lines += "No site yet. Members who work while away will choose one."
+		else
+			lines += row["kind"] == "building" ? "No site yet. Peg it out from a copy of the sheet, or members who work while away will choose one." : "No site yet. Build it anywhere, or members who work while away will choose one."
 	if (row["auto"] && row["status"] == PLAN_PROPOSED)
 		lines += row["auto"]
 	if (row["note"] && row["status"] != PLAN_DONE)
@@ -701,7 +716,7 @@
 		var/id = row["id"]
 		var/status = row["status"]
 		var/list/buttons = list()
-		if (row["kind"] != "works")
+		if (row["kind"] != "works" && !faction_runway_size(row["code"]))
 			buttons += list(panel_button("Copy the sheet", "plan_copy", id))
 		if (row["z"])
 			buttons += list(panel_button("Walk there", "plan_walk", id))

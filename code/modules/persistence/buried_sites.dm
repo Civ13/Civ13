@@ -24,7 +24,8 @@
 //
 // Plans are /datum/buried_plan, one file each: buried_tomb.dm, buried_barrow.dm,
 // buried_cistern.dm, buried_church.dm, buried_mine.dm and buried_bunker.dm. Gates,
-// water, bad air and the other working parts are in buried_works.dm.
+// water, bad air and the other working parts are in buried_works.dm; written records
+// of what is there and the maps from one site to the next in buried_records.dm.
 // tests/buried_sites/ compares a land before a site and after it, in the world
 // and in its save.
 
@@ -59,8 +60,8 @@ var/global/buried_sites_ticking = FALSE
 
 // A land only holds what people could have left there before its own time: no
 // bunker lies under a land that has not reached the age of one.
-/// Returns the id of a site for a new map of this land: one that belongs in its climate and is no younger than its age.
-/proc/buried_plan_choose()
+/// Returns the id of a site for a new map of this land, other than not_id: one that belongs in its climate and is no younger than its age.
+/proc/buried_plan_choose(not_id = null)
 	var/z = underground_surface_z()
 	var/list/climates = list()
 	for (var/i = 1 to BURIED_CLIMATE_SAMPLES)
@@ -73,7 +74,7 @@ var/global/buried_sites_ticking = FALSE
 	var/list/plans = buried_plans()
 	for (var/id in plans)
 		var/datum/buried_plan/P = plans[id]
-		if (map && map.ordinal_age < P.min_age)
+		if (id == not_id || (map && map.ordinal_age < P.min_age))
 			continue
 		possible += id
 		for (var/climate in P.climates)
@@ -101,6 +102,8 @@ var/global/buried_sites_ticking = FALSE
 	var/list/rough = null // letters dug through bare rock, with no dressed wall round them
 	var/list/things = null // list(x, y, key), each laid by its key
 	var/owner_marks = TRUE // its finds bear its owner's name
+	var/list/records = null // furnishing key = the discipline a written record of it belongs to (buried_records.dm)
+	var/clue = null // the find that may hold a map to another site
 	var/rubble_tint = null // the colour of its fallen stone
 	var/list/climates = null // where it belongs; null: anywhere
 	var/min_age = 0 // the age a land must have reached to hold it
@@ -933,6 +936,11 @@ var/global/buried_sites_ticking = FALSE
 		buried_antique(I, in_site.owner, P)
 		I.loft_item_put_up(on_storey)
 		. += "\a [I]"
+	if (piece == P.clue)
+		var/obj/item/sea_treasure_map/ruin/M = buried_clue(T, P)
+		if (M)
+			M.loft_item_put_up(on_storey)
+			. += "\a [M]"
 
 /obj/structure/buried_piece/find/coffin
 	open_time = 80

@@ -199,7 +199,7 @@ An airframe **7 wide** and **6 to 8 long**, or **9 wide** and **7 to 9 long**, b
 
 ## Laying a runway
 
-Runway is a road cover crafted from **1 stone per tile** in the roads category, like a modern road. A take-off needs **8 tiles** of straight runway in front of the plane at full throttle, against **16 tiles** of open ground without one, after pressing **Climb** to line up. A runway is not needed to land: flat, smooth ground works too. A long runway is just the easiest target. Lay it three tiles wide so the whole plane is over tarmac, and keep the ends clear of walls, trees and vehicles.
+Runway is a road cover crafted from **1 stone per tile** in the roads category, like a modern road. A take-off needs **8 tiles** of straight runway in front of the plane at full throttle, against **16 tiles** of open ground without one, after pressing **Climb** to line up. A runway is not needed to land: flat, smooth ground works too. A long runway is just the easiest target. Lay it three tiles wide so the whole plane is over tarmac, and keep the ends clear of walls, trees and vehicles. A faction can also [order a runway](Guide_to_Factions.md#plans-what-to-build-next) on its work board, for members who work while away to lay.
 
 ## Taxiing
 
