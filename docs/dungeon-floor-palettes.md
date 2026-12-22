@@ -83,6 +83,15 @@ slabs share their edge crossings, so the random pick per tile never shows a
 break. The eleven wood patterns carry descriptive names (narrow plank,
 basketweave, herringbone, parquet and so on) in place of numbers.
 
+## Soft checkerboard
+
+`scripts/draw_soft_checkerboard.py` draws the marble checkerboard floor and its
+reverse, with their wiki pictures. High-contrast checks can set off migraines, so
+the two greys are close in brightness (about 8% contrast), each square is half a
+tile wide, and there are no joint lines. Keep any redraw at or under that
+contrast; `--level` draws the stronger versions for comparison and `--check`
+compares the default with the sheet.
+
 ## Iron floors
 
 `/obj/covers/iron_plate` and `/obj/covers/iron_grating` are laid from iron
