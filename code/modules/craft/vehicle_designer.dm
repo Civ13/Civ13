@@ -219,7 +219,8 @@ var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()
 		sheet.draught_import_in_window(H, VEHICLE_DESIGNER_WINDOW)
 		return
 	var/export = href_list["car"] == "export"
-	var/save = export || href_list["car"] == "save"
+	var/display = href_list["car"] == "display"
+	var/save = export || display || href_list["car"] == "save"
 	if (!save)
 		if (!isnull(last_preview) && world.time < last_preview + VEHICLE_DESIGNER_PREVIEW_GAP)
 			return
@@ -236,7 +237,7 @@ var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()
 	vehicle_designer_stats(H, D)
 	if (save)
 		sheet.take_vehicle(D)
-		vehicle_designer_status(H, "Saved on the sheet.")
+		vehicle_designer_status(H, display ? sheet.open_display(H) : "Saved on the sheet.")
 		if (export)
 			sheet.draught_export(H, D.name)
 	qdel(D)
@@ -379,7 +380,7 @@ img.pic{image-rendering:pixelated;-ms-interpolation-mode:nearest-neighbor;vertic
 <div class='ph'>Parts <span class='hint'>- one stands on a frame</span></div><div class='pal' id='pp'></div>
 <div class='row' style='margin-top:4px'><button onclick='undo()' style='margin-right:8px'>Undo</button><span class='hint'>Start from&nbsp;</span><select id='ex' style='flex:1 1 auto;min-width:0;margin-right:4px'><option value=''>-</option></select><button onclick='loadExample()'>Load</button></div>
 <div class='row'><button class='go' onclick='send(1)'>Save to the sheet</button><span id='st'></span></div>
-<div class='row' style='margin-bottom:0'><button class='cd' onclick='exportCode()' title='Save the drawing on the sheet and show its design code to copy'>Export code</button><button class='cd' onclick='importCode()' title='Paste a design code; it replaces what is drawn on this sheet'>Import code</button></div>
+<div class='row' style='margin-bottom:0'><button class='cd' onclick='exportCode()' title='Save the drawing on the sheet and show its design code to copy'>Export code</button><button class='cd' onclick='importCode()' title='Paste a design code; it replaces what is drawn on this sheet'>Import code</button><button class='cd' id='bm' onclick='send(&quot;display&quot;)' title='Save the drawing and show the vehicle as its driver&#39;s HULL display shows it'>Hull display</button></div>
 <div class='hint' style='margin-top:7px'>Click a tile to draw on it with the picked tool. Right-click takes its part off, then its wheel or track. The boxes beside the plan are where the corner frames' wheels or tracks run.</div>
 </div>
 
@@ -513,7 +514,7 @@ return 'C13CAR/1/'+nm+'/'+AX+'/'+EN+'/'+CC+'/'+W+'/'+L+'/'+t.join(';');}
 function exportCode(){send('export');}
 function importCode(){if(timer){clearTimeout(timer);timer=null;}location.href='byond://?src='+REF+';car=import';}
 function send(save){if(timer){clearTimeout(timer);timer=null;}lastSent=new Date().getTime();if(save)status('Saving...');
-location.href='byond://?src='+REF+';car='+(save=='export'?'export':save?'save':'preview')+';code='+encodeURIComponent(code())+';name='+encodeURIComponent($('nm').value);}
+location.href='byond://?src='+REF+';car='+(save==1?'save':save||'preview')+';code='+encodeURIComponent(code())+';name='+encodeURIComponent($('nm').value);}
 // The server answers one summary per 0.3 s: wait out the gap, so the last
 // change is never the one it skips.
 function changed(){if(timer)clearTimeout(timer);var wait=Math.max(300,450-(new Date().getTime()-lastSent));timer=setTimeout(function(){timer=null;send(0);},wait);}
@@ -584,6 +585,7 @@ if(k!=peek){peek=k;part();}};
 function fit(){var h=(window.innerHeight||document.documentElement.clientHeight||640),c=$('checks'),top=c.getBoundingClientRect().top;c.style.height=Math.max(120,h-top-9)+'px';}
 window.onresize=fit;
 (function(){var e=$('ex'),j,o;for(j=0;j<EXAMPLES.length;j++){o=document.createElement('option');o.value=j;o.innerHTML=esc(EXAMPLES[j][0]);e.appendChild(o);}
+if(!REF)$('bm').style.display='none';
 cur='x:x';load(DATA.START);cur='f:'+firstFrame();refresh();fit();changed();})();
 </script></body></html>"}
 

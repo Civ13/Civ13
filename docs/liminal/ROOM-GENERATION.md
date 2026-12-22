@@ -14,7 +14,7 @@ Masks are collision plans, not an image or a native visual acceptance result. Th
 [version-1 asset-mask previews](ROOM-PREVIEWS.md) are rejected historical evidence,
 not accepted room-layout examples.
 
-The current canonical catalog is liminal-authored-rooms/0.3.0 (0.1.0 and 0.2.0 are
+The current canonical catalog is liminal-authored-rooms/0.3.1 (0.1.0 and 0.2.0 are
 historical); its hash is pinned in `tests/liminal_maps/test_topology.py`.
 Changing any geometry, socket, anchor or intent requires a new content version
 and reviewed goldens. Rarity is a positive bounded integer selection weight,

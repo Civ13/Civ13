@@ -2324,6 +2324,11 @@ SUITES = {
         'paths': ('tests/banking/',), 'shared_paths': (
             'code/modules/1713/banking.dm', 'code/modules/naval/hull_ledger.dm',
             'config/crafting/material_recipes_global.txt')},
+    # A bank's exchange desk and the saved currency list (the native probe is tests/bank_exchange/probe.dm).
+    'bank_exchange': {'files': ('tests/bank_exchange/test_source.py',),
+        'paths': ('tests/bank_exchange/',), 'shared_paths': (
+            'code/modules/1713/bank_exchange.dm', 'code/modules/1713/banking.dm',
+            'code/modules/1713/fiatcurrency.dm')},
     # Building permits and trading licences (the native probe is tests/faction_permits/probe.dm).
     'faction_permits': {'files': ('tests/faction_permits/test_source.py',),
         'paths': ('tests/faction_permits/',), 'shared_paths': (

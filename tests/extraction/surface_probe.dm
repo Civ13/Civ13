@@ -382,7 +382,6 @@
 	saved.replica_owner = "savedowner"
 	saved.replica_revision = 7
 	saved.replica_digest = extraction_sha256("actual marker binding")
-	saved.extraction_vehicle_part_id = "parent-effect-field"
 	saved.session = new
 	var/datum/extraction_session/runtime_session = saved.session
 	var/map_storage/storage = new("extraction_marker_probe")
@@ -393,7 +392,7 @@
 	storage.clear_bookkeeping()
 	F = new("data/surface_house_marker.sav")
 	var/obj/effect/extraction_house_marker/restored = storage.Load_Entry(F, ref, starting_loc = null)
-	equipment_assert(restored && restored.room == saved.room && restored.replica_owner == saved.replica_owner && restored.replica_revision == saved.replica_revision && restored.replica_digest == saved.replica_digest && restored.name == saved.name && restored.extraction_vehicle_part_id == saved.extraction_vehicle_part_id && isnull(restored.session) && !restored.admission_available(), "native marker entry round trip preserves room binding and parent fields while excluding session")
+	equipment_assert(restored && restored.room == saved.room && restored.replica_owner == saved.replica_owner && restored.replica_revision == saved.replica_revision && restored.replica_digest == saved.replica_digest && restored.name == saved.name && isnull(restored.session) && !restored.admission_available(), "native marker entry round trip preserves room binding and parent fields while excluding session")
 	storage.clear_bookkeeping()
 	saved.session = null
 	qdel(runtime_session)

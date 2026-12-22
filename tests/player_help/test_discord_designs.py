@@ -81,6 +81,20 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(1, len(sent))
 
     @unittest.skipUnless(NODE, 'needs Node 22.2 or newer')
+    def test_a_train_has_the_seats_asked_for(self):
+        troops = {'role': 'troop train', 'size': 'unsaid', 'power': 'unsaid', 'people': 50, 'cannot': []}
+        instance, sent = self.make(troops)
+        design = self.ask(instance, 'A train capable of transporting 50 soldiers and their equipment.')['design']
+        self.assertIn('people', sent[0]['format']['properties'])
+        self.assertIn('Room: 60 seats.', design['facts'])
+        self.assertEqual([], design['left'])
+        self.assertEqual(['', 'On the cab display'], [picture['caption'] for picture in design['pictures']])
+        # A train too short for them says so.
+        instance, _ = self.make(dict(troops, role='armoured train'))
+        design = self.ask(instance, 'an armoured train for 50 soldiers')['design']
+        self.assertEqual(['you asked for room for 50, this one takes 0'], design['left'])
+
+    @unittest.skipUnless(NODE, 'needs Node 22.2 or newer')
     def test_a_house_is_laid_out_by_the_room_planner(self):
         instance, sent = self.make(HOUSE)
         design = self.ask(instance, 'a big stone smithy with a bedroom above')['design']
@@ -108,7 +122,7 @@ class DesignTests(unittest.TestCase):
 
     def test_every_design_is_whole(self):
         designs = json.loads((FOLDER / 'designs.json').read_text(encoding='utf-8'))
-        used = {file for design in designs for _, file in design['pictures']}
+        used = {file for design in designs for _, file in design['pictures'] + design.get('screen', [])}
         self.assertEqual(used, {path.name for path in (FOLDER / 'pictures').iterdir()})
         self.assertEqual(len(designs), len({design['code'] for design in designs}))
         words = (FOLDER / 'words.js').read_text(encoding='utf-8')
