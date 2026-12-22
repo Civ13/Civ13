@@ -127,7 +127,7 @@ var/global/list/limb_gait_tracks = null
 	for (var/s in holds)
 		var/list/hold = holds[s]
 		if (hold)
-			key += "-[s][hold[1]],[hold[2]],[istype(s == "r" ? owner.r_hand : owner.l_hand, /obj/item/weapon/shield)]"
+			key += "-[s][hold[1]],[hold[2]],[shield_on(s)]"
 	LAZYINITLIST(limb_gait_tracks)
 	if (!limb_gait_tracks[key])
 		var/list/tracks = list()

@@ -25,6 +25,8 @@
 #define DANCE_KNEE_Y -10
 #define DANCE_FOOT_Y -16
 #define DANCE_HAND_Y -7
+/// The middle of the closed hand, where things are held.
+#define DANCE_FIST_Y -4
 #define DANCE_CROWN_Y 14
 /// Tenths of a second in a beat when nobody sets a tempo.
 #define DANCE_BEAT 4
@@ -123,8 +125,8 @@
 	var/turf/spot = null
 	var/spot_x = 0
 	var/spot_y = 0
-	/// How far a held thing turns with the forearm: 1 fully (tools), less in a dance, so a sword stays by the hand
-	/// instead of lying across the chest. -1 leaves it where the body has it: a wheel or reins in front of the driver.
+	/// How far a held thing turns with the forearm: 1 fully (tools), less in a dance seen from the side. From the
+	/// front the wrist turns it the other way (pose_matrices), so a sword never lies across the face. -1 leaves it where the body has it: a wheel or reins in front of the driver.
 	var/grip = 1
 	/// "r" and "l" = list(x, y) of where the held thing is taken hold of, for the way the dancer faces; none for an empty hand.
 	var/list/holds = list()
@@ -312,7 +314,7 @@ var/global/list/dance_hold_cache = null
 
 // Side on, the thing in the far hand is drawn up to nine pixels from that hand, so
 // it has to be turned about its own handle and brought to the hand as the arm moves.
-/// Returns list(x, y) from the middle of the tile of the spot in a held picture nearest to the point hand_x, hand_y, or null.
+/// Returns list(x, y) from the middle of the tile of where a held picture is held: the hand at hand_x, hand_y if it reaches that, else its nearest spot, or null.
 /proc/dance_hold(image/I, facing, hand_x, hand_y)
 	if (!I.icon)
 		return null
@@ -333,9 +335,39 @@ var/global/list/dance_hold_cache = null
 					if (far < best && at_x + dx > 0 && at_y + dy > 0 && held.GetPixel(at_x + dx, at_y + dy))
 						best = far
 						found = list(at_x + dx - 16.5 + I.pixel_x, at_y + dy - 16.5 + I.pixel_y)
+		// Pictures leave out the part of the handle inside the fist, so one this near is held right where the hand is.
+		if (best <= 12)
+			found = list(hand_x, hand_y)
 		dance_hold_cache[key] = found
 	var/list/found = dance_hold_cache[key]
 	return found.len ? found : null
+
+// A shield is strapped to the forearm behind its middle, so it is carried by that
+// and not by its rim, which is what lies nearest the hand.
+/// Returns list(x, y) from the middle of the tile of the middle of a held picture, or null.
+/proc/dance_hold_middle(image/I, facing)
+	if (!I.icon)
+		return null
+	var/key = "middle-\ref[I.icon]-[I.icon_state]-[facing]-[I.pixel_x]-[I.pixel_y]"
+	LAZYINITLIST(dance_hold_cache)
+	if (isnull(dance_hold_cache[key]))
+		var/icon/held = icon(I.icon, I.icon_state, facing, 1)
+		var/sum_x = 0
+		var/sum_y = 0
+		var/many = 0
+		for (var/px = 1 to 32)
+			for (var/py = 1 to 32)
+				if (held.GetPixel(px, py))
+					sum_x += px
+					sum_y += py
+					many++
+		dance_hold_cache[key] = many ? list(round(sum_x / many, 0.5) - 16.5 + I.pixel_x, round(sum_y / many, 0.5) - 16.5 + I.pixel_y) : list()
+	var/list/found = dance_hold_cache[key]
+	return found.len ? found : null
+
+/// Returns TRUE when a shield is on this arm, "r" or "l".
+/obj/effect/dance_rig/proc/shield_on(s)
+	return istype(s == "r" ? owner.r_hand : owner.l_hand, /obj/item/weapon/shield)
 
 /// Notes where each held thing is taken hold of, for the way the dancer faces, and hides what a dance needs the hands free of.
 /obj/effect/dance_rig/proc/find_holds()
@@ -353,7 +385,7 @@ var/global/list/dance_hold_cache = null
 	for (var/s in list("r", "l"))
 		var/image/I = owner.dance_held_overlay(s == "r")
 		if (istype(I))
-			holds[s] = dance_hold(I, facing, side ? -3 * mirror : -0.5 + (s == "r" ? -6.5 : 6.5) * mirror, DANCE_HAND_Y)
+			holds[s] = shield_on(s) ? dance_hold_middle(I, facing) : dance_hold(I, facing, side ? -3 * mirror : -0.5 + (s == "r" ? -6.5 : 6.5) * mirror, DANCE_FIST_Y)
 
 /// Sets every piece's masks for the way the dancer faces.
 /obj/effect/dance_rig/proc/cut()
@@ -496,12 +528,20 @@ var/global/list/dance_hold_cache = null
 		if (grip < 0)
 			out["[s]_held"] = out["torso"]
 		else
-			var/list/hold = holds[s] || list(elbow_x, DANCE_HAND_Y)
+			var/list/hold = holds[s] || list(elbow_x, DANCE_FIST_Y)
 			// At rest it hangs where the standing picture has it, and is in the hand once the arm has moved a little.
 			var/apart = max(0, 1 - (abs(P["[s]_arm"]) + abs(P["[s]_elbow"])) / 40)
-			// A shield stays upright on the arm.
-			var/turn = istype(s == "r" ? owner.r_hand : owner.l_hand, /obj/item/weapon/shield) ? 0 : fore * grip
-			out["[s]_held"] = dance_joint_matrix(hold[1], hold[2], list(elbow[1] + shoulder[1] + hand[1] + (hold[1] - elbow_x) * apart, elbow[2] + shoulder[2] + hand[2] + (hold[2] - DANCE_HAND_Y) * apart), turn)
+			if (shield_on(s))
+				// It stays upright, its middle on the forearm, wherever the arm goes.
+				var/list/strap = dance_turned((hold[1] - elbow_x) * apart, (DANCE_FIST_Y - DANCE_ELBOW_Y) * (1 - apart) + (hold[2] - DANCE_ELBOW_Y) * apart, fore)
+				out["[s]_held"] = dance_joint_matrix(hold[1], hold[2], list(elbow[1] + shoulder[1] + strap[1], elbow[2] + shoulder[2] + strap[2]), 0)
+			else
+				var/turn = fore * grip
+				if (!side && (mode == LIMBS_DANCE || mode == LIMBS_ONCE))
+					// The wrist keeps a blade or a cup up and away from the face as the arm rises. A blow at the shield brings it across.
+					turn = mode == LIMBS_DANCE && sign[s] * fore < 0 ? 0 : fore * -0.3
+				var/list/fist = dance_turned(0, (DANCE_FIST_Y - DANCE_ELBOW_Y) * arm_length, fore)
+				out["[s]_held"] = dance_joint_matrix(hold[1], hold[2], list(elbow[1] + shoulder[1] + fist[1] + (hold[1] - elbow_x) * apart, elbow[2] + shoulder[2] + fist[2] + (hold[2] - DANCE_FIST_Y) * apart), turn)
 		ends += list(shoulder, list(elbow[1] + shoulder[1] + hand[1], elbow[2] + shoulder[2] + hand[2]))
 	// The whole body: turned about the waist, then set down so whatever is lowest touches the ground.
 	var/spin = P["spin"]
