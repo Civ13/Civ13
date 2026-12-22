@@ -513,8 +513,8 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	if (!isnull(S.profile["home_replica"]))
 		S.close()
 		return FALSE
-	S.body = H
-	S.house = house
+	SET_WEAK_ON(S, body, H)
+	SET_WEAK_ON(S, house, house)
 	house.session = S
 	H.extraction_session = S
 	H.should_save = FALSE
@@ -755,8 +755,8 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	if (S.body)
 		S.body.extraction_session = null
 		S.body.verbs -= list(/mob/living/human/proc/extraction_secure_pouch, /mob/living/human/proc/extraction_ways_out)
-	S.house = null
-	S.body = null
+	SET_WEAK_ON(S, house, null)
+	SET_WEAK_ON(S, body, null)
 	S.close()
 	return TRUE
 

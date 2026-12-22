@@ -62,6 +62,11 @@ baseline. When it finds new raw references:
    certainty) becomes a review from `raw-refs-review.yml`: suggestions on the changed lines, the
    rest in the review's body.
 
+The check also catches a plain write to a field that is already lazy, such as `engine = E` where
+`engine` is a `LAZY_VAR`: it compiles and works until the next save, which then loses the link.
+`fix --new` rewrites it as `SET_LAZY`. Writes inside an expression, through `vars[]` or on a receiver
+whose type the tool can't confirm are not reported.
+
 The fixer converts a field whole or not at all: a field with any write it can't rewrite with
 certainty (inside an expression, through `vars[]`, or on a receiver whose type it can't confirm)
 is left as it was and listed for a person. `fix --new`, `--prefix` and `--from-report` convert only

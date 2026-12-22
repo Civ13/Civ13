@@ -90,6 +90,25 @@
 		return 0
 	return row[5]
 
+/// Returns the silver still owed on a judgment, or 0 when it is paid or gone.
+/obj/map_metadata/proc/justice_judgment_owed(court, id)
+	var/list/row = justice_record(court)["judgments"][id]
+	return islist(row) ? row[5] : 0
+
+// Pays toward a judgment in goods or shares the creditor already has: the debt
+// falls, and the court holds no coin for it.
+/// Settles worth of a judgment without holding coins for the creditor. Returns the silver credited.
+/obj/map_metadata/proc/justice_judgment_settle(court, id, worth)
+	var/list/row = justice_record(court)["judgments"][id]
+	if (!islist(row) || worth <= 0)
+		return 0
+	. = min(worth, row[5])
+	justice_judgment_pay(court, id, .)
+	var/list/held = justice_record(court)["held"]
+	held[row[3]] = round(held[row[3]] - ., 0.1)
+	if (held[row[3]] <= 0)
+		held -= row[3]
+
 // Pays out what the court holds for an account. Returns the silver handed over.
 /obj/map_metadata/proc/justice_collect(court, account, atom/where)
 	var/list/R = justice_record(court)
@@ -160,15 +179,18 @@
 			if (order[1] != listing[7])
 				continue
 			R["garnish"] -= list(order)
-			// The market credited the seller; the price is the creditor's.
+			// The market credited the seller; the creditor gets the price up to
+			// what is still owed, and the seller keeps the rest.
+			var/taken = min(price, map.justice_judgment_owed(court, order[6]))
+			if (taken <= 0)
+				map.justice_log(court, "A garnished stake of [order[2]] sold for [price] silver. The judgment was already paid, so the seller keeps it.")
+				return
 			for (var/list/row in map.custom_company[order[2]])
 				if (row[1] == seller)
-					row[3] = max(0, row[3] - price)
+					row[3] = max(0, row[3] - taken)
 					break
-			var/left = map.justice_judgment_pay(court, order[6], price)
-			if (left < 0)
-				R["held"][order[5]] = (isnum(R["held"][order[5]]) ? R["held"][order[5]] : 0) + price
-			map.justice_log(court, "A garnished stake of [order[2]] sold for [price] silver, held for the creditor.")
+			map.justice_judgment_pay(court, order[6], taken)
+			map.justice_log(court, "A garnished stake of [order[2]] sold for [price] silver, [taken] of it held for the creditor.")
 			return
 
 // Garnished stakes unsold after JUSTICE_GARNISH_DAYS pass to the creditor's
@@ -185,6 +207,12 @@
 		if (!listing || !listing[5])
 			R["garnish"] -= list(order) // withdrawn or gone
 			continue
+		var/worth = min(order[7], justice_judgment_owed(court, order[6]))
+		if (worth <= 0) // paid some other way: the debtor keeps the stake
+			sales_registry -= list(listing)
+			R["garnish"] -= list(order)
+			justice_log(court, "The garnished stake of [order[2]] is off the market: its judgment is paid.")
+			continue
 		if (order[8] > recruitment_now() - JUSTICE_GARNISH_DAYS * 864000)
 			continue
 		var/mob/living/human/creditor = justice_character_of(order[5])
@@ -193,12 +221,11 @@
 			continue
 		sales_registry -= list(listing)
 		R["garnish"] -= list(order)
-		if (company_move_stake(order[2], debtor, order[3], creditor))
-			justice_judgment_pay(court, order[6], order[7])
-			R["held"][order[5]] -= order[7] // paid in stake, not coin
-			if (R["held"][order[5]] <= 0)
-				R["held"] -= order[5]
-			justice_log(court, "An unsold garnished stake of [order[3]]% of [order[2]] passed to [creditor.real_name].")
+		// Only as much of the stake as the debt still calls for.
+		var/share = min(order[3], ceil(order[3] * worth / order[7]))
+		if (company_move_stake(order[2], debtor, share, creditor))
+			justice_judgment_settle(court, order[6], worth)
+			justice_log(court, "An unsold garnished stake of [share]% of [order[2]] passed to [creditor.real_name].")
 
 // --- Suits -------------------------------------------------------------------------------------
 
@@ -411,15 +438,14 @@
 		if (!(pick in options) || !within_reach(src, box))
 			break
 		var/obj/item/I = options[pick]
+		if (!islist(R["judgments"][id])) // paid while they chose
+			break
 		if (QDELETED(I) || I.loc != box)
 			continue
 		var/worth = min(justice_item_worth(I), row[5])
 		I.forceMove(get_turf(src))
 		put_in_hands(I)
-		map.justice_judgment_pay(court, id, worth)
-		R["held"][row[3]] -= worth // paid in goods, not coin
-		if (R["held"][row[3]] <= 0)
-			R["held"] -= row[3]
+		map.justice_judgment_settle(court, id, worth)
 		map.justice_log(court, "[real_name] distrained [I.name] ([worth] silver) from [row[2]] toward judgment [id].")
 		log_game("[key_name(src)] distrained [I] from [box] for [court] judgment [id].")
 		if (!islist(R["judgments"][id]))

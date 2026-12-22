@@ -42,7 +42,7 @@
 		carried_salvage.should_save = FALSE
 		projectiletype = /obj/item/projectile/bullet/pistol/a9x19
 	Destroy()
-		extraction_target = null
+		SET_WEAK(extraction_target, null)
 		extraction_started = null
 		aggressor = null
 		target_mob = null
@@ -50,7 +50,7 @@
 		hostile_entities.Cut()
 		route.Cut()
 		carried_salvage = null
-		loot_target = null
+		SET_WEAK(loot_target, null)
 		var/obj/map_metadata/extraction_survival/M = map
 		if (istype(M))
 			M.npcs -= src
@@ -64,7 +64,7 @@
 		var/held = 0
 		for (var/obj/item/I in contents) held++
 		if (held >= 8) return FALSE
-		if (loot_target && (!isturf(loot_target.loc) || loot_target.z != z || loot_target.anchored || !M.raid_items[loot_target])) loot_target = null
+		if (loot_target && (!isturf(loot_target.loc) || loot_target.z != z || loot_target.anchored || !M.raid_items[loot_target])) SET_WEAK(loot_target, null)
 		if (!loot_target)
 			var/best_distance = 13
 			var/inspected = 0
@@ -75,12 +75,12 @@
 				if (distance >= best_distance) continue
 				// Unsupported graphs remain physically present for other actors.
 				if (!M.codec.encode(I)) continue
-				loot_target = I
+				SET_WEAK(loot_target, I)
 				best_distance = distance
 		if (!loot_target) return FALSE
 		if (Adjacent(loot_target))
 			loot_target.forceMove(src)
-			loot_target = null
+			SET_WEAK(loot_target, null)
 			route.Cut()
 			return TRUE
 		route = cirrAstar(get_turf(src), get_turf(loot_target), 5, 64)
@@ -175,13 +175,13 @@
 	death()
 		if (stat == DEAD) return
 		..()
-		extraction_target = null
+		SET_WEAK(extraction_target, null)
 		extraction_started = null
 		aggressor = null
 		hostile_entities.Cut()
 		target_mob = null
 		route = list()
-		loot_target = null
+		SET_WEAK(loot_target, null)
 		var/obj/map_metadata/extraction_survival/M = map
 		if (istype(M) && !death_registered)
 			death_registered = TRUE

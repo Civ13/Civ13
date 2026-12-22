@@ -574,6 +574,24 @@
 
 // --- Fines at the strongbox ------------------------------------------------------------
 
+/// Takes just enough coins from the stack M in user's hand to cover owed silver, and returns them.
+/proc/justice_take_coins(obj/item/stack/money/M, owed, mob/living/human/user)
+	var/count = max(1, ceil(owed / M.value - 0.001))
+	if (count >= M.amount)
+		user.drop_from_inventory(M)
+		return M
+	. = M.split(count)
+	M.update_icon()
+
+/// Drops worth silver of change at where, in whole silver and copper coins.
+/proc/justice_pay_change(atom/where, worth)
+	var/coppers = round(worth * 10 + 0.5)
+	company_pay_coins(where, round(coppers / 10))
+	if (coppers % 10)
+		var/obj/item/stack/money/coppercoin/C = new(where)
+		C.amount = coppers % 10
+		C.update_icon()
+
 /// Lets user pay a faction fine with the coins held in their hand.
 /obj/structure/closet/crate/faction_strongbox/proc/pay_fine(mob/living/human/user)
 	var/obj/item/stack/money/M = user.get_active_hand()
@@ -596,9 +614,12 @@
 		return
 	if (islist(R["judgments"][options[pick]]))
 		var/list/J = R["judgments"][options[pick]]
-		var/jworth = round(M.amount * M.value, 0.1)
-		user.drop_from_inventory(M)
-		qdel(M) // the court holds the sum for the creditor
+		var/obj/item/stack/money/given = justice_take_coins(M, J[5], user)
+		var/jworth = round(given.amount * given.value, 0.1)
+		qdel(given) // the court holds the sum for the creditor
+		if (jworth > J[5])
+			justice_pay_change(get_turf(user), jworth - J[5])
+			jworth = J[5]
 		var/jleft = map.justice_judgment_pay(faction, options[pick], jworth)
 		map.justice_log(faction, "[user.real_name] paid [weighed_silver_text(jworth)] toward [J[2]]'s judgment to [J[4]].")
 		to_chat(user, SPAN_NOTICE("You pay [weighed_silver_text(jworth)] toward [J[2]]'s judgment. [jleft > 0 ? "[jleft] silver is still owed." : "It is paid."]"))
@@ -607,9 +628,12 @@
 	if (!islist(row))
 		return
 	var/name = row[1]
-	var/worth = round(M.amount * M.value, 0.1)
-	user.drop_from_inventory(M)
-	M.forceMove(opened ? loc : src)
+	var/owed = row[2]
+	var/obj/item/stack/money/coins = justice_take_coins(M, owed, user)
+	var/worth = round(coins.amount * coins.value, 0.1)
+	coins.forceMove(opened ? loc : src)
+	if (worth > owed) // change comes out of the box, as far as its coins allow
+		worth = round(worth - pay_out(worth - owed, user), 0.1)
 	var/left = map.justice_pay_fine(faction, options[pick], worth)
 	map.treasury_log(faction, "[user.real_name] paid [weighed_silver_text(worth)] toward [name]'s fine.")
 	map.justice_log(faction, "[user.real_name] paid [weighed_silver_text(worth)] toward [name]'s fine.")

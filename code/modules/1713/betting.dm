@@ -163,7 +163,8 @@
 		else if (BB.bettingon == (result == "red" ? "blue" : "red"))
 			losing_total += BB.process_totals()
 	for (var/obj/structure/betting_box/BB in boxes)
-		BB.process_results(result, winning_total, losing_total)
+		if (result != "none") // no winner: the bets stay in for the next match
+			BB.process_results(result, winning_total, losing_total)
 		BB.match_running = FALSE
 	last_red_player = red_player
 	last_blue_player = blue_player
@@ -177,6 +178,17 @@
 /// Checks the running match and declares a winner when a fighter is down or surrenders.
 /obj/effect/bet_processor/proc/process_match()
 	if (match_running)
+		// A fighter who no longer exists loses, or the boxes would stay shut.
+		if (QDELETED(red_player) || QDELETED(blue_player))
+			if (!QDELETED(blue_player))
+				blue_player.visible_message("<big>The <font color='blue'>Blue Player</font> ([blue_player.real_name]) wins!</big>")
+				settle_match("blue")
+			else if (!QDELETED(red_player))
+				red_player.visible_message("<big>The <font color='red'>Red Player</font> ([red_player.real_name]) wins!</big>")
+				settle_match("red")
+			else
+				settle_match("none")
+			return
 		for(var/mob/living/human/H in curr_area)
 			if (H.stat != CONSCIOUS || H.surrendered)
 				if (H == red_player)
