@@ -159,7 +159,8 @@
 /// Hook (work()): goes for a bale the faction wants carried. Returns TRUE while that is the work.
 /datum/agent_character/disconnect/away/proc/fetch_errand()
 	var/mob/living/human/H = body
-	if ((haul_load && haul_load.loc == H) || tool || seeds || !find_errand())
+	// A drive with the faction's truck, or a job with something in hand, is finished first.
+	if ((haul_load && haul_load.loc == H) || tool || seeds || stock || (task == "trip" && work_spot) || !find_errand())
 		return FALSE
 	var/obj/craft_contract/abroad/C = errand_offer
 	var/obj/structure/berth/quay/Q = C.loc
