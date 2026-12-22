@@ -89,10 +89,29 @@ class ShippedWorldTests(unittest.TestCase):
     def test_shipped_files_are_the_generated_worlds(self):
         for body, (region, seed) in SHIPPED.items():
             with self.subTest(body=body):
-                text, coarse, _, report = bodies.build(bodies.body_config(body, seed))
+                config = bodies.body_config(body, seed)
+                text, heights, coarse, _, report = bodies.build(config)
                 self.assertEqual(text, (ROOT / "maps/space" / (region + ".dmm")).read_text(encoding="utf-8"))
                 self.assertEqual(survey.text(coarse), (ROOT / "config/space/survey" / (region + ".json")).read_text(encoding="utf-8"))
-                self.assertEqual(0, report["elevation"]["dropped"])
+                shipped = ROOT / "maps/heights" / bodies.heights_name(config)
+                self.assertEqual(heights, shipped.read_text(encoding="ascii"))
+                self.assertIn('{terrain_height_file = "maps/heights/%s"}' % shipped.name, text)
+                self.assertLessEqual(report["heights"]["highest"], 15)     # aircraft clear level 15
+
+    def test_basins_lie_below_the_plain_and_slopes_can_be_walked(self):
+        for body, (region, seed) in SHIPPED.items():
+            with self.subTest(body=body):
+                world = bodies.generate(bodies.body_config(body, seed))
+                levels = world["levels"]
+                plain = bodies.BODIES[body]["plain"]
+                for x, y, r in world["craters"]:
+                    if r >= 17 and world["rows"][y + r // 2][x] in (bodies.FLOOR, bodies.DARK):
+                        self.assertLess(levels[y + r // 2][x], plain - 2, (x, y, r))
+                for line in levels + [list(column) for column in zip(*levels)]:
+                    self.assertLessEqual(max(abs(a - b) for a, b in zip(line, line[1:])), bodies.OPEN_STEP)
+                for x, y in world["starts"]:
+                    around = [levels[y + j][x + i] for i in (-1, 0, 1) for j in (-1, 0, 1)]
+                    self.assertLessEqual(max(around) - min(around), 2)     # people arrive on easy ground
 
     def test_shipped_maps_are_one_bare_level(self):
         for body, (region, _) in SHIPPED.items():

@@ -162,8 +162,8 @@ python3 -m tools.procedural_maps body --body moon --seed moon-1 --out data/proce
 python3 -m tools.procedural_maps body --body mars --seed barren-1 --out data/procedural_maps/barren
 ```
 
-The new folder holds `map.dmm` (the region map), `survey.json` (its survey
-map), `report.json` and `seed.manifest.json`. A world is one level, 320 x 320
+The new folder holds `map.dmm` (the region map), `heights.txt` (its hill
+levels), `survey.json` (its survey map), `report.json` and `seed.manifest.json`. A world is one level, 320 x 320
 unless `--width` and `--height` say otherwise (64 to 400), with six arrival
 marks. A seed gives the same world on every machine.
 
@@ -191,6 +191,13 @@ marks. A seed gives the same world on every machine.
   open tile can be walked to from every other.
 - No rock stands within 3 tiles of the map's edge, because colonies are joined
   over it ([connected regions plan](connected-regions-plan.md)).
+- The ground has [hill levels](terrain-height.md): crater basins and bowls,
+  raised rims, a rille and valleys cut into rolling plains, and the Martian
+  canyon some eight levels deep. No step between neighbouring tiles is over two
+  levels, so every way in is a slope that can be walked, and nothing stands
+  above level 15. The map's metadata names the file by the world's seed
+  (`maps/heights/space_moon-1.txt`), because every colony is a map of the same
+  type. Habitat modules and lander decks are built level.
 - Regolith has no breathable air and a cold ambient temperature (-60 C on Mars,
   -100 C on the Moon), and nothing grows on it: the round-start plants skip it.
 - The areas are `/area/caribbean/nomads/barren` and `barren/moon`, the map
@@ -200,7 +207,7 @@ marks. A seed gives the same world on every machine.
 The repository ships the Moon (seed `moon-1`) as `maps/space/moon.dmm` and Mars
 (seed `barren-1`) as `maps/space/barren.dmm`. `tests/procedural_maps/test_bodies.py`
 builds both again and compares them, so after a generator change rebuild both
-maps and their survey maps. Both replaced smaller worlds on 2026-12-22. A saved
+maps, their survey maps and their height files. Both replaced smaller worlds on 2026-12-22. A saved
 world belongs to the map it was played on: archive the old save and start fresh
 when a region moves to a new map.
 
