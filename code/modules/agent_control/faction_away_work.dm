@@ -177,6 +177,7 @@
 	SET_WEAK(stock, null)
 	SET_WEAK(spare_stock, null)
 	SET_WEAK(work_spot, null)
+	SET_WEAK(trip_key, null)
 
 /// The player is in the body again: they take over at once and hear what was done.
 /datum/agent_character/disconnect/away/proc/player_back(mob/living/human/H)
@@ -511,8 +512,8 @@
 	if (thinking || route_running)
 		return
 	if (busy)
-		// Felling or building: only danger or the player's return ends it.
-		var/mob/living/simple_animal/hunter = still_registered() && can_drive(controller) ? threat_animal() : null
+		// Felling, building or driving: only danger or the player's return ends it. At the wheel they drive on.
+		var/mob/living/simple_animal/hunter = !body.buckled && still_registered() && can_drive(controller) ? threat_animal() : null
 		if (hunter)
 			flee_from(hunter)
 		return
@@ -529,7 +530,7 @@
 	var/mob/living/human/H = body
 	if (!still_registered())
 		return
-	if (!away_body_free(H, owner) || H.inducedSSD || !away_on_ground(H))
+	if (!away_body_free(H, owner) || H.inducedSSD || !(away_on_ground(H) || on_trip_truck()))
 		stop()
 		return
 	// Not up yet, knocked out, or the world is being saved.

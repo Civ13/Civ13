@@ -1874,6 +1874,8 @@
 #include "code\modules\agent_control\disconnect_protection.dm"
 #include "code\modules\agent_control\faction_away_building.dm"
 #include "code\modules\agent_control\faction_away_vehicles.dm"
+#include "code\modules\agent_control\faction_away_driving.dm"
+#include "code\modules\agent_control\faction_away_trips.dm"
 #include "code\modules\agent_control\faction_away_jobs.dm"
 #include "code\modules\agent_control\faction_away_work.dm"
 #include "code\modules\agent_control\inactive_slot_jobs.dm"

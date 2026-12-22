@@ -1,7 +1,8 @@
 """Away workers who build vehicles, and the faction's vehicle record: source contract checks.
 
     python3 tests/faction_away_vehicles/test_source.py
-Native probe: python3 tests/ecology_spawning/run_linux.py . tests/faction_away_vehicles/probe.dm 280
+Native probes: python3 tests/ecology_spawning/run_linux.py . tests/faction_away_vehicles/<probe>.dm 280
+(probe, driving_probe and trip_probe)
 """
 import unittest
 from pathlib import Path
@@ -48,6 +49,36 @@ class FactionAwayVehiclesSource(unittest.TestCase):
 
     def test_members_can_read_the_record(self):
         self.assertEqual(read('code/game/mob/groups/factions.dm').count('verbs += /mob/living/human/proc/faction_vehicles_menu'), 2)
+
+
+class FactionAwayDrivingSource(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.driving = read('code/modules/agent_control/faction_away_driving.dm')
+        cls.trips = read('code/modules/agent_control/faction_away_trips.dm')
+
+    def test_the_way_is_checked_before_and_during_every_tile(self):
+        moves = proc(self.driving, 'away/proc/drive_moves')
+        self.assertLess(moves.index('away_drive_safe('), moves.rindex('wheel.attack_self(H)'))
+        rolling = moves.split('while (!QDELETED(A) && A.away_drive_front() == from)', 1)[1]
+        self.assertIn('!at_the_wheel(A) || !away_drive_safe(A, move, cells)', rolling)
+
+    def test_it_looks_further_than_a_vehicle_crushes(self):
+        # do_vehicle_check() (axis.dm) crushes people and goods up to two tiles ahead.
+        look = int(self.driving.split('#define AWAY_DRIVE_LOOK ', 1)[1].split()[0])
+        self.assertGreater(look, 2)
+        self.assertIn('if (ahead <= 2)', proc(self.driving, '/proc/away_drive_safe'))
+
+    def test_the_wheel_needs_the_key_and_an_absent_player(self):
+        wheel = proc(self.driving, 'away/proc/at_the_wheel')
+        self.assertIn('can_drive(controller)', wheel)
+        self.assertIn('A.key_access(H)', wheel)
+
+    def test_a_trip_asks_both_work_details(self):
+        wanted = proc(self.trips, 'away/proc/trip_wanted')
+        choose = proc(read('code/modules/agent_control/faction_away_jobs.dm'), 'away/proc/choose_work')
+        for source in (wanted, choose.split('find_trip()', 1)[0]):
+            self.assertIn('may_do("vehicles") && may_do("hauling")', source)
 
 
 if __name__ == '__main__':
