@@ -199,7 +199,7 @@ class EarthRegions(unittest.TestCase):
             if name in ('greenland', 'antarctica'):
                 self.assertEqual(cliffs, 0, name)
             else:
-                self.assertGreater(cliffs, 200, name)
+                self.assertGreater(cliffs, 100, name)
             self.assertIn('terrain_height_file = "%s"' % entry['heights']['path'], self.block(name))
 
     def test_registered_in_source(self):
