@@ -1364,7 +1364,7 @@
 		var/turf/front = get_step(actor, front_direction)
 		if (map && front && map.check_caribbean_block(actor, front))
 			return FALSE
-	for (var/obj/structure/noose/N in actor.loc)
+	for (var/obj/structure/noose/N in actor.loc) // any storey: a noose knows who hangs from it
 		if (N.hanging == actor)
 			return FALSE
 	var/datum/npc_subtile_pulse/P = new

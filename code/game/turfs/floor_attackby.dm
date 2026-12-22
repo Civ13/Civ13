@@ -1271,7 +1271,7 @@
 	var/turf/floor/TO = get_turf(src)
 	if (user.ant && dug_underground_tunnel(user))
 		return
-	if (TO && user.ant && (TO.is_diggable) && !(locate(/obj/structure/multiz/) in user.loc))
+	if (TO && user.ant && (TO.is_diggable) && !(locate(/obj/structure/multiz/) in user.loc)) // any storey: a tunnel takes the whole tile
 		var/below_z = multiz_level_below(user.z)
 		if (!below_z)
 			var/above_z = multiz_level_above(user.z)
@@ -1279,7 +1279,7 @@
 				to_chat(user, SPAN_NOTICE("You can't dig a tunnel here, there is no level to dig to."))
 				return
 			var/turf/TB = locate(user.x,user.y,above_z)
-			for (var/obj/OB in TB)
+			for (var/obj/OB in TB) // any storey: the tile is on the level above
 				if (istype(OB, /obj/covers) || OB.density == TRUE || istype(OB, /obj/structure/multiz) || istype(OB, /obj/structure/rails))
 					to_chat(user, SPAN_NOTICE("You can't dig up here, there is something blocking the way!"))
 					return
@@ -1294,7 +1294,7 @@
 			digging_tunnel_time /= (user.getStatCoeff("crafting") * user.getStatCoeff("crafting"))
 			user.visible_message("<span class='danger'>[user] starts digging a tunnel entrance!</span>", "<span class='danger'>You start digging a tunnel entrance.</span>")
 			if (do_after(user, digging_tunnel_time, user.loc))
-				if (!TB.is_diggable || (locate(/obj/structure/multiz) in user.loc) || (locate(/obj/structure/multiz) in TB))
+				if (!TB.is_diggable || (locate(/obj/structure/multiz) in user.loc) || (locate(/obj/structure/multiz) in TB)) // any storey: a tunnel takes the whole tile
 					return // another digger finished this entrance during the wait
 				new/obj/structure/multiz/ladder/ww2/tunneltop/pit(TB)
 				user.visible_message("<span class='danger'>[user] finishes digging the tunnel entrance.</span>", "<span class='danger'>You finish digging the tunnel entrance.</span>")
@@ -1313,7 +1313,7 @@
 			user.visible_message("<span class='danger'>[user] starts digging a tunnel entrance!</span>", "<span class='danger'>You start digging a tunnel entrance.</span>")
 			if (do_after(user, digging_tunnel_time, user.loc))
 				var/turf/below = locate(user.x, user.y, below_z)
-				if (!TO.is_diggable || (locate(/obj/structure/multiz) in user.loc) || (below && (locate(/obj/structure/multiz) in below)))
+				if (!TO.is_diggable || (locate(/obj/structure/multiz) in user.loc) || (below && (locate(/obj/structure/multiz) in below))) // any storey: a tunnel takes the whole tile
 					return // another digger finished this entrance during the wait
 				new/obj/structure/multiz/ladder/ww2/tunneltop/pit(user.loc)
 				var/turf/BL = get_turf(locate(user.x, user.y, below_z))
@@ -1325,7 +1325,7 @@
 					H.adaptStat("crafting", 1)
 					H.adaptStat("strength", 1)
 			return
-	else if (locate(/obj/structure/multiz/) in user.loc)
+	else if (locate(/obj/structure/multiz/) in user.loc) // any storey: a tunnel takes the whole tile
 		to_chat(user, "<span class='warning'>There already is something here.</span>")
 		return
 	else if (!TO.is_diggable)

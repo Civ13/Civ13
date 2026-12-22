@@ -99,7 +99,7 @@
 
 /proc/persistence_character_turf_safe(turf/T, mob/living/human/H, storey = null)
 	if(!persistence_character_floor_usable(T)) return FALSE
-	for(var/atom/movable/A in T)
+	for(var/atom/movable/A in T) // any storey: the storey is checked below
 		// A modular ship's frame is the floor a character stands on, not an obstacle.
 		if(istype(A, /obj/structure/vehicleparts/frame)) continue
 		// Given a storey, only what is on that storey of the tile is in the way.

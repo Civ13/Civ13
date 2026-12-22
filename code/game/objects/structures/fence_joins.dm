@@ -85,7 +85,7 @@
 		if (N)
 			tiles += N
 	for (var/turf/N in tiles)
-		for (var/obj/structure/grille/G in N)
+		for (var/obj/structure/grille/G in N) // any storey: each fence redraws itself
 			if (G.fence_join_style && !QDELETED(G))
 				G.update_icon()
 

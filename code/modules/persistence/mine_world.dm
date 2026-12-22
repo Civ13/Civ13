@@ -487,7 +487,7 @@ var/global/mine_world_admissions
 	var/admissions = mine_world_admissions
 	for(var/z = 1 to world.maxz)
 		for(var/turf/T in block(locate(1, 1, z), locate(world.maxx, world.maxy, z)))
-			for(var/atom/movable/M in T)
+			for(var/atom/movable/M in T) // any storey: everything in the world is gathered
 				mine_world_spill_add(M, items, unrecorded)
 			CHECK_TICK
 	// Somebody came in while it was gathered (it yields): it is gathered again later.

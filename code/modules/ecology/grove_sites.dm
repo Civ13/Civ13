@@ -46,7 +46,7 @@
 		return "ground"
 	if (!grove_site_tree_type(ecology_outdoor_climate(T)))
 		return "habitat"
-	if ((locate(/obj/roof) in T) || ecology_site_blocked(T) || (locate(/obj/item) in T))
+	if ((locate(/obj/roof) in T) || ecology_site_blocked(T) || (locate(/obj/item) in T)) // any storey: nothing wild grows under a building
 		return "occupied"
 	if (tree_site_crowded(T))
 		return "crowded"

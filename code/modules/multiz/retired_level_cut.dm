@@ -147,7 +147,7 @@ var/global/retired_level_cut_pending = FALSE
 			turfs["[T.type]"] = (turfs["[T.type]"] || 0) + 1
 			if (where.len < 20)
 				where += "[T.x],[T.y],[T.z] [T.type]"
-		for (var/atom/movable/AM in T)
+		for (var/atom/movable/AM in T) // any storey: the tile is on an old level
 			if (storey_migration_ignored(AM) || istype(AM, /obj/caves_retired_marker) || underground_drop_discardable(AM))
 				continue
 			things["[AM.type]"] = (things["[AM.type]"] || 0) + 1
@@ -350,7 +350,7 @@ var/global/retired_level_cut_pending = FALSE
 	report["underground"] = underground_levels().Copy()
 	report["surface_things"] = 0
 	for (var/turf/T in block(locate(1, 1, 1), locate(world.maxx, world.maxy, 1)))
-		for (var/atom/movable/AM in T)
+		for (var/atom/movable/AM in T) // any storey: everything on the surface is counted
 			if (!storey_migration_ignored(AM))
 				report["surface_things"]++
 		TICK_CHECK

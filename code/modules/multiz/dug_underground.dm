@@ -843,7 +843,7 @@ var/global/dug_underground_forming = FALSE
 /proc/underground_shaft_blocked(turf/T)
 	if (!T || T.quarry_hardness() || dug_underground_unformed(T) || istype(T, /turf/wall) || istype(T, /turf/floor/dirt/underground/hot))
 		return TRUE
-	for (var/obj/O in T)
+	for (var/obj/O in T) // any storey: a shaft needs the whole tile clear
 		if (O.density || istype(O, /obj/structure/multiz))
 			return TRUE
 	return FALSE

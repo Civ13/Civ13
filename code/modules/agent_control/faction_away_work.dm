@@ -237,7 +237,7 @@
 		if (!(row["kind"] in faction_work_area_kinds()))
 			continue
 		for (var/turf/T as anything in faction_stockpile_turfs(row))
-			for (var/obj/item/I in T)
+			for (var/obj/item/I in T) // any storey: away_goods_loose() keeps to the ground
 				if (!(I in goods) && away_goods_loose(I) && faction_stockpile_wanted(rows, I, 0, z))
 					goods += I
 	if (looked)
@@ -281,7 +281,7 @@
 			continue
 		var/count = 0
 		var/same = FALSE
-		for (var/obj/item/other in T)
+		for (var/obj/item/other in T) // any storey: the storey is checked below
 			if (storey_of(other))
 				continue
 			count++
@@ -449,7 +449,7 @@
 			var/dist = get_dist(T, H)
 			if (dist >= best || get_dist(T, home) > AWAY_LEASH)
 				continue
-			for (var/obj/item/I in T)
+			for (var/obj/item/I in T) // any storey: away_goods_loose() keeps to the ground
 				if (istype(I, type) && away_goods_loose(I) && consumable(I) && !claimed(I))
 					best = dist
 					. = I

@@ -2139,7 +2139,7 @@ var/global/world_save_notice_started = null
 /map_storage/proc/sparse_baseline_cell(turf/T, baseline_type, area/baseline_area)
 	if(!T || T.type != baseline_type || !baseline_area || T.loc != baseline_area) return FALSE
 	if(!sparse_turf_at_baseline(T)) return FALSE
-	for(var/atom/movable/M in T)
+	for(var/atom/movable/M in T) // any storey: the save covers the whole tile
 		if(M.loc != T || !M.should_save) continue
 		var/ignored = FALSE
 		for(var/type in ignore_types)

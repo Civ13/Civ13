@@ -146,12 +146,12 @@
 			var/list/storey_dists = null
 			if (length(loft_pieces) && loft_at(T))
 				storey_dists = list()
-				for (var/atom/movable/S in T)
+				for (var/atom/movable/S in T) // any storey: each thing takes the blast by its own storey
 					storey_dists[S] = storey_blast_severity(T, real_dist, data.storey, S, devastation_range, heavy_impact_range, light_impact_range)
 			if (turf_dist && !data.aloft)
 				T.ex_act(turf_dist)
 			if (T && !data.objects_with_immunity.Find(T))
-				for (var/something in T.contents)	//bypass type checking since only atom/movable can be contained by turfs anyway
+				for (var/something in T.contents)	//bypass type checking since only atom/movable can be contained by turfs anyway // any storey: each thing takes the blast by its own storey
 					var/atom/movable/AM = something
 					if (data.objects_with_immunity.Find(AM))
 						continue
@@ -220,7 +220,7 @@
 		T.ex_act(severity)
 		if (!T)
 			T = locate(x,y,z)
-		for (var/something in T.contents)
+		for (var/something in T.contents) // any storey: this blast fills the whole tile
 			var/atom/movable/AM = something
 			AM.ex_act(severity)
 
@@ -236,7 +236,7 @@
 
 	var/spread_power = power - s.explosion_resistance //This is the amount of power that will be spread to the tile in the direction of the blast
 
-	for (var/obj/O in s)
+	for (var/obj/O in s) // any storey: this blast fills the whole tile
 		if (O.explosion_resistance)
 			spread_power -= O.explosion_resistance
 
