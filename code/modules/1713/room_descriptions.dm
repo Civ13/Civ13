@@ -40,6 +40,8 @@
 // Lazy runtime indexes (never an eager global list, see civ13-global-init-limit).
 /// room_place_key() (the tile on the ground, "x,y,z,storey" up or down a storey) -> the room descriptions covering it, in room_description_all() order (one shared list per room).
 var/global/list/room_description_index = null
+/// Every room description there is, whether or not its room is closed now.
+var/global/list/room_description_markers = null
 /// Player ckey -> room_description_key() of the room they last walked into.
 var/global/list/room_description_last_seen = null
 /// Descriptions whose room is not closed right now (a wall is down); retried as people walk near.
@@ -105,6 +107,8 @@ var/global/list/region_look_around_cache = null
 		room_storey = storey
 	..()
 	name = "room description"
+	LAZYINITLIST(room_description_markers)
+	room_description_markers |= src
 
 /obj/structure/room_description/initialize()
 	..()
@@ -116,6 +120,8 @@ var/global/list/region_look_around_cache = null
 	reindex()
 
 /obj/structure/room_description/Destroy()
+	if (room_description_markers)
+		room_description_markers -= src
 	if (room_description_unplaced)
 		room_description_unplaced -= src
 	var/list/others = room_description_index ? room_description_index[room_place_key(loc, room_storey)] : null

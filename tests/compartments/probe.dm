@@ -111,6 +111,7 @@
 	compartment_flush()
 	B = compartment_at(locate(8, 4, 1))
 	room_check(B && !B.breaches && !B.air().breathable(), "a patched room stays airless until refilled")
+	room_check(A.held_air && B.held_air, "a room that lost its air is still known as one that held some")
 
 	var/obj/structure/life_support/electrolyser/probe/E = new(locate(8, 3, 1))
 	E.water = E.water_max

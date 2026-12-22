@@ -82,6 +82,8 @@
 	// world.time the air was last brought up to date.
 	var/settled_at = 0
 	var/gone = FALSE
+	// TRUE once it or a room it was cut from held air: a gap in the hull never did.
+	var/held_air = FALSE
 	// TRUE once its fire doors shut against a pressure drop (airlocks.dm).
 	var/shuttered = FALSE
 	// Life support units working on this room's air; null until looked for.
@@ -420,6 +422,7 @@
 		R.air.inert = 0
 		R.air.temperature = orbit_ambient_c()
 	else
+		R.held_air = TRUE
 		R.air.oxygen = COMPARTMENT_FRESH_OXYGEN * R.turfs.len
 		R.air.inert = COMPARTMENT_FRESH_INERT * R.turfs.len
 	R.air.clamp_contents()
@@ -428,7 +431,7 @@
 	return R
 
 /// cells: the turfs and the storey of each. vents: list(turf, storey, vacuum cells beside it) for each cell that meets vacuum.
-/datum/compartment/New(list/cell_turfs, list/cell_storeys, list/cell_vents)
+/datum/compartment/New(list/cell_turfs = list(), list/cell_storeys = list(), list/cell_vents = list())
 	settled_at = world.time
 	turfs = cell_turfs
 	storeys = cell_storeys
@@ -449,6 +452,7 @@
 	air.co2 = 0
 	air.inert = COMPARTMENT_FRESH_INERT * held
 	var/heat = air.temperature * held
+	held_air = held > 0
 	machines = list()
 	for (var/datum/compartment/old in side.olds)
 		var/cells = side.olds[old]
@@ -458,6 +462,8 @@
 		air.inert += old.air.inert * share
 		heat += old.air.temperature * cells
 		held += cells
+		if (old.held_air)
+			held_air = TRUE
 		// room_machines() drops the units of its cells that went to another room.
 		if (machines && old.machines)
 			machines |= old.machines
@@ -471,6 +477,7 @@
 	else if (breaches)
 		air.temperature = orbit_ambient_c()
 	else
+		held_air = TRUE
 		air.oxygen = COMPARTMENT_FRESH_OXYGEN * turfs.len
 		air.inert = COMPARTMENT_FRESH_INERT * turfs.len
 	air.clamp_contents()

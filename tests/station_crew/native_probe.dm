@@ -352,12 +352,19 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 				board_ms = (world.timeofday - clock) * 100
 				require(board_ms < 100, "reading the room board takes [board_ms] ms")
 			continue
+		// Without power its screen goes dark when someone tries it, and lights again after.
+		var/need = C.powerneeded
+		C.powerneeded = 1e9
+		require(!C.has_power() && !C.overlays.len, "the console at [C.x],[C.y] has a lit screen and no power")
+		C.powerneeded = need
+		require(C.has_power() && C.overlays.len == 1, "the console at [C.x],[C.y] stays dark with its power back")
 		lines = C.console_lines(null)
 		require(length(lines) >= 2, "the console at [C.x],[C.y] shows [json_encode(lines)]")
 		if (istype(C, /obj/structure/station_console/reactor))
 			var/obj/structure/station_console/reactor/R = C
 			require(R.reactor() == core && findtext(lines[1], "running"), "a reactor console reads [json_encode(lines)]")
 	require(length(board) == 1, "rooms short of air at the start of the shift: [json_encode(board)]")
+	board_checks()
 	require(kinds.len == 3, "consoles: [json_encode(kinds)], room board [json_encode(board)]")
 	// A table joins only tables on its own deck.
 	for (var/obj/structure/table/T in world)
@@ -370,6 +377,50 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		require(beside, "the table at [T.x],[T.y] storey [storey_of(T)] is drawn joined to nothing")
 	pass("consoles", list("workstations" = computers, "consoles" = kinds, "room_board" = board, "room_board_ms" = board_ms))
 	air_checks()
+
+/// The room board names a faulty room whatever its size or shape, calls a part with no marker after its neighbour, and leaves out gaps in the hull.
+/datum/station_crew_probe/proc/board_checks()
+	var/obj/structure/station_console/rooms/board = null
+	for (var/obj/structure/station_console/rooms/C in world)
+		board = C
+	var/list/lost = list()
+	var/datum/compartment/hall = null
+	var/datum/compartment/small = null
+	var/list/names = board.room_names()
+	for (var/obj/structure/room_description/D in room_description_markers)
+		if (length(D.room_name) && !compartment_get(D.loc, D.room_storey))
+			lost += "[D.room_name] at [D.x],[D.y] storey [D.room_storey]"
+	require(!lost.len, "room names that stand in no room: [json_encode(lost)]")
+	for (var/datum/compartment/R in names)
+		if (R.turfs.len > 400)
+			hall = R
+		else if (!small && R.turfs.len > 20)
+			small = R
+	require(hall && small, "no named hall and room among [names.len] named rooms")
+	for (var/datum/compartment/R in list(hall, small))
+		var/oxygen = R.air.oxygen
+		var/inert = R.air.inert
+		R.air.oxygen = 0
+		R.air.inert = 0
+		var/list/lines = board.console_lines(null)
+		require(lines.len == 2 && findtext(lines[2], names[R][1]) == 1, "the board shows [json_encode(lines)] for [names[R][1]] without air")
+		// Its marker cut off from it.
+		var/list/moved = list()
+		for (var/obj/structure/room_description/D in room_description_markers)
+			if (compartment_get(D.loc, D.room_storey) == R)
+				moved[D] = D.room_name
+				D.room_name = ""
+		lines = board.console_lines(null)
+		require(lines.len == 2 && findtext(lines[2], "Near ") == 1, "the board shows [json_encode(lines)] for a part with no name")
+		R.held_air = FALSE
+		lines = board.console_lines(null)
+		require(lines.len == 1, "the board lists a gap in the hull: [json_encode(lines)]")
+		R.held_air = TRUE
+		for (var/obj/structure/room_description/D in moved)
+			D.room_name = moved[D]
+		R.air.oxygen = oxygen
+		R.air.inert = inert
+	require(length(board.console_lines(null)) == 1, "the board still shows a fault: [json_encode(board.console_lines(null))]")
 
 /// Every room was found in the lobby, sealed, and a door between a hall and a room costs little.
 /datum/station_crew_probe/proc/air_checks()

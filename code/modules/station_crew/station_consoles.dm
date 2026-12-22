@@ -9,14 +9,16 @@
 // - the reactor console works the nearest crewed reactor (reactor_crewed.dm);
 // - the room status board lists rooms that have lost air (compartments.dm);
 // - the grid console reads the cable that feeds it.
-// The consoles draw their power through a distribution panel, and a console
-// with no power has a dark screen and does nothing.
+// The consoles draw their power through a distribution panel. Like any other
+// machine a console finds out whether it has power when someone uses it: with
+// none its screen goes dark and it does nothing.
 // ============================================================
 
 #define STATION_REACTOR_REACH 30 // tiles from a reactor console to its reactor, on any storey
 #define STATION_ROOM_LOW_KPA 80 // the fire doors' own line (airlocks.dm)
 #define STATION_ROOM_COLD_C 0
 #define STATION_ROOMS_SHOWN 12
+#define STATION_ROOM_NAMES 3 // names shown for rooms joined by open doors
 
 // ---------------------------------------------------------------- workstation
 
@@ -49,10 +51,27 @@
 	flammable = FALSE
 	powerneeded = 1
 	var/screen = "command_generic" // icon state drawn on the terminal
+	var/tmp/image/screen_lit // the screen as drawn, null while dark
 
 /obj/structure/station_console/New()
 	..()
-	overlays += image(icon, screen)
+	light_screen(TRUE)
+
+/// Lights the screen or turns it dark.
+/obj/structure/station_console/proc/light_screen(on)
+	if (on == !!screen_lit)
+		return
+	if (on)
+		screen_lit = image(icon, screen)
+		overlays += screen_lit
+	else
+		overlays -= screen_lit
+		screen_lit = null
+
+/// Returns TRUE when the console has power, and lights or darkens its screen to match.
+/obj/structure/station_console/proc/has_power()
+	. = draw_cable_power() ? TRUE : FALSE
+	light_screen(.)
 
 /// Returns the console's lines for user, first line first.
 /obj/structure/station_console/proc/console_lines(mob/user)
@@ -62,7 +81,7 @@
 /obj/structure/station_console/proc/console_read(mob/living/user)
 	if (!istype(user) || user.incapacitated() || !within_reach(user, src))
 		return FALSE
-	if (!draw_cable_power())
+	if (!has_power())
 		to_chat(user, SPAN_WARNING("\The [src] has no power."))
 		return FALSE
 	to_chat(user, SPAN_NOTICE(jointext(console_lines(user), "<br>")))
@@ -109,7 +128,7 @@
 	if (!length(keys))
 		return
 	var/key = player_input(user, "Work which control?", "Reactor controls", null, "anything", keys, TRUE)
-	if (!key || QDELETED(R) || user.incapacitated() || !within_reach(user, src) || !draw_cable_power())
+	if (!key || QDELETED(R) || user.incapacitated() || !within_reach(user, src) || !has_power())
 		return
 	var/why = R.crewed_reactor_order(key, user)
 	to_chat(user, why ? SPAN_WARNING(why) : SPAN_NOTICE("[key]: done."))
@@ -118,19 +137,47 @@
 
 /obj/structure/station_console/rooms
 	name = "room status board"
-	desc = "Lists every room that is losing air, short of air or freezing."
+	desc = "Lists the rooms that are losing air, short of air or freezing."
 	screen = "shields-on"
 
-/// Returns the name a room of the map was given (room_descriptions.dm), or null.
-/obj/structure/station_console/rooms/proc/place_name(datum/compartment/C)
-	for (var/n in 1 to C.turfs.len)
-		for (var/obj/structure/room_description/D in room_description_index?[room_place_key(C.turfs[n], C.storeys[n])])
-			if (length(D.room_name))
-				return D.room_name
-	return null
+// A marker names the room it stands in now, so a room keeps its name when a
+// breach or a new wall changes its shape (the tile index of
+// room_descriptions.dm drops rooms that are open or very large).
+/// Returns room = the names the markers standing in it give it. Open doors join rooms, so one can have several.
+/obj/structure/station_console/rooms/proc/room_names()
+	. = list()
+	for (var/obj/structure/room_description/D in room_description_markers)
+		if (!length(D.room_name) || !isturf(D.loc))
+			continue
+		var/datum/compartment/R = compartment_get(D.loc, D.room_storey)
+		if (!R)
+			continue
+		if (!.[R])
+			.[R] = list()
+		.[R] |= D.room_name
+
+/// Returns what the board calls room C, or null for a gap in the hull that never held air. names: from room_names().
+/obj/structure/station_console/rooms/proc/place_name(datum/compartment/C, list/names)
+	var/list/here = names[C]
+	if (here)
+		if (here.len <= STATION_ROOM_NAMES)
+			return jointext(here, ", ")
+		return "[jointext(here, ", ", 1, STATION_ROOM_NAMES + 1)] and [here.len - STATION_ROOM_NAMES] more"
+	if (!C.held_air)
+		return null
+	// A part walled off from its marker, or a room built since: called after the nearest name on its storey.
+	var/turf/first = C.turfs[1]
+	var/obj/structure/room_description/nearest = null
+	for (var/obj/structure/room_description/D in room_description_markers)
+		if (!length(D.room_name) || !isturf(D.loc) || D.z != first.z || D.room_storey != C.storeys[1])
+			continue
+		if (!nearest || get_dist(D, first) < get_dist(nearest, first))
+			nearest = D
+	return nearest ? "Near [nearest.room_name]" : "Unnamed room"
 
 /obj/structure/station_console/rooms/console_lines(mob/user)
 	var/list/bad = list()
+	var/list/names = null
 	// Only rooms already found (the map finds them all in the lobby): reading the board never searches the station.
 	for (var/datum/compartment/C in compartment_rooms())
 		// A sealed room's air gets no worse unread, so only one with a fault is worked out up to now.
@@ -140,9 +187,11 @@
 		var/kpa = air.pressure_kpa()
 		if (kpa >= STATION_ROOM_LOW_KPA && !C.breaches && air.temperature >= STATION_ROOM_COLD_C)
 			continue
-		var/place = place_name(C)
+		if (!names)
+			names = room_names()
+		var/place = place_name(C, names)
 		if (!place)
-			continue // a gap in the hull, not a room anyone works in
+			continue
 		if (C.breaches && kpa > 1)
 			bad += "[place]: [round(kpa)] kPa, losing air"
 		else if (kpa < STATION_ROOM_LOW_KPA)
@@ -160,7 +209,7 @@
 
 /obj/structure/station_console/grid
 	name = "grid console"
-	desc = "Shows how much power the station's grid can supply and how much is in use."
+	desc = "Shows how much power the grid it is wired to can supply and how much is in use. A part of the station cut off from that grid is not counted."
 	screen = "power_screen"
 
 /obj/structure/station_console/grid/console_lines(mob/user)
@@ -170,3 +219,4 @@
 #undef STATION_ROOM_LOW_KPA
 #undef STATION_ROOM_COLD_C
 #undef STATION_ROOMS_SHOWN
+#undef STATION_ROOM_NAMES

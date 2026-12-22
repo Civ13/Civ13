@@ -826,7 +826,9 @@ class Level:
                         part.add(o)
                         queue.append(o)
             done |= part
-            self.room_marks[min(part, key=lambda t: (-t[1], t[0]))] = self.area[c]
+            # Not under a machine wider than its tile: a solid one leaves no room air there to name.
+            clear = [t for t in part if all(k != "_" for k, _d in self.objs.get(t, []))]
+            self.room_marks[min(clear or part, key=lambda t: (-t[1], t[0]))] = self.area[c]
         # 9. every room is reachable on foot
         seen, queue = {start}, deque([start])
         if not self.walkable(*start):
