@@ -56,6 +56,8 @@ rem Pulling first means a pull that cannot fast-forward stops the deploy before 
 rem The regions run from their own worktrees, so the running worlds do not notice the pull.
 echo [1/5] Updating the source checkout %CIV13_REPO% (local edits are kept)...
 git -C "%CIV13_REPO%" pull --ff-only --autostash || goto :failed
+rem The regions copy their submodules from this checkout, so a failed download stops here too.
+if exist "%CIV13_REPO%\.gitmodules" git -C "%CIV13_REPO%" submodule update --init --recursive || goto :failed
 
 rem Persistence: deploy the selected mainland first, then stage the other selected regions.
 rem Without a mainland in the selection, each region's host uses the live mainland build.

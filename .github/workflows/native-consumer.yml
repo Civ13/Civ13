@@ -11,6 +11,8 @@ on:
       # Game sources the offline contracts hash-pin or read, so a PR that
       # changes one runs these checks before merge instead of after it.
       - civ13.dme
+      - core # the submodule's pointer
+      - .gitmodules
       - code/_onclick/click.dm
       - code/_helpers/text.dm
       - code/datums/vote.dm
@@ -27,6 +29,8 @@ on:
       # Game sources the offline contracts hash-pin or read, so a PR that
       # changes one runs these checks before merge instead of after it.
       - civ13.dme
+      - core # the submodule's pointer
+      - .gitmodules
       - code/_onclick/click.dm
       - code/_helpers/text.dm
       - code/datums/vote.dm
@@ -49,6 +53,8 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          submodules: true
       - name: Verify consumer source identity
         shell: pwsh
         env:

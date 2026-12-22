@@ -32,6 +32,11 @@ if [ ! -x "$bin/DreamMaker" ]; then
     (cd "$target" && unzip -q -o pinned.zip && cd byond && make here >/dev/null)
 fi
 
+# A clone without --recurse-submodules leaves the submodule folders empty.
+if [ -f "$repo_root/.gitmodules" ] && git -C "$repo_root" submodule status | grep -q '^-'; then
+    git -C "$repo_root" submodule update --init --recursive
+fi
+
 # shellcheck disable=SC1091
 source "$bin/byondsetup"
 banner="$(DreamMaker 2>&1 | head -n 1 || true)"
