@@ -66,7 +66,8 @@ def build(directory, control):
             '/obj/map_metadata/proc/colony_rename(', '/obj/map_metadata/proc/colony_named_for(')) + '\n' +
             proc_text(read(PARTY, control), '/proc/party_train_valid_party('),
         'owner_key.dm': '/client/var/tmp/character_slot = 1\nvar/list/owner_keys_adopted\nvar/list/owner_keys_in_slot\nvar/list/owner_keys_retired\n/proc/record_account(who)\n\treturn ckey(who)\n' + '\n'.join(proc_text(read(RECLAIM, control), name) for name in (
-            '/proc/owner_key_slot(', '/proc/owner_key_account(', '/proc/owner_key_for(', '/client/proc/owner_key(')),
+            '/proc/persistence_guest_account(', '/proc/is_discord_id(', '/proc/is_account_key(', '/proc/is_agent_account(',
+            '/proc/is_managed_player_account(', '/proc/persistence_owner_valid(', '/proc/owner_key_slot(', '/proc/owner_key_account(', '/proc/owner_key_for(', '/client/proc/owner_key(')),
     }
     for name, text in parts.items():
         (directory / name).write_text(text, encoding='utf-8')

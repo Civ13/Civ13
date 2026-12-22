@@ -94,7 +94,7 @@
 			. += dance_sides(list(list(1, "ease", SOUTH, out_l), list(1, "ease", 0, in_l)))
 		if ("strut")
 			// Two steps to a tile, on the beat: three tiles the way the dancer faces, a pose, and back to the start.
-			var/way = R.facing
+			var/way = R.home
 			for (var/leg in list(way, turn(way, 180)))
 				for (var/i = 1 to 3)
 					. += dance_strut(leg, leg == way ? "stride" : "stride back")
@@ -104,9 +104,9 @@
 			. += list(list(0.001, "line", way, list()))
 		if ("conga")
 			// One, two, three, kick: a tile every four beats, straight on the way the dancer faces.
-			var/side = R.facing & (EAST | WEST)
+			var/side = R.home & (EAST | WEST)
 			var/list/kick = side ? dance_pose(ra = 60, re = 50, la = 60, le = 50, rl = 62, rk = -4, ll = 4, lk = -10, lean = -4) : dance_pose(ra = 44, re = -70, la = 44, le = -70, rl = 58, rk = -4, ll = 2, lk = -8, hip = -3, lean = 5)
-			var/list/walk = dance_strut(R.facing, "stride on")
+			var/list/walk = dance_strut(R.home, "stride on")
 			// The hands ride on the hips of whoever is in front.
 			for (var/list/move in walk)
 				var/list/P = move[4]
@@ -117,7 +117,7 @@
 			// The second half walks the same way, not back.
 			for (var/list/move in .)
 				if (move[3])
-					move[3] = R.facing
+					move[3] = R.home
 		if ("spin north", "spin east", "spin south", "spin west")
 			var/list/ways = list(SOUTH, WEST, NORTH, EAST)
 			var/last = ways.Find(list("spin north" = NORTH, "spin east" = EAST, "spin south" = SOUTH, "spin west" = WEST)[dance])
@@ -252,7 +252,7 @@
 			. += list(list(0.4, "in", 0, dance_pose(ra = 60, la = 60, rl = 46, rk = -78, ll = 46, lk = -78), "dust"))
 			. += list(list(0.5, "out", 0, dance_pose(ra = 150, la = 150, rl = 10, ll = 10)), list(1.5, "line", 0, dance_pose(ra = 150, la = 150, rl = 10, ll = 10)))
 		if ("march")
-			var/way = R.facing & (EAST | WEST) ? R.facing : 0
+			var/way = R.home & (EAST | WEST) ? R.home : 0
 			var/list/A = way ? dance_pose(ra = -40, re = 6, la = 46, le = 6, rl = 60, rk = -64) : dance_pose(ra = 8, la = 20, le = 30, rl = 30, rk = -56)
 			. += dance_again(list(list(0.5, "ease", way, A), list(0.5, "ease", 0, dance_mirrored(A))), 4)
 		if ("swagger")
@@ -310,7 +310,7 @@
 			var/list/sal = dance_pose(la = 82, le = 122)
 			. += list(list(0.15, "out", SOUTH, sal), list(1.85, "line", 0, sal), list(0.15, "out", 0, att), list(0.85, "line", 0, att), list(0.5, "out", 0, dance_pose(rl = 34, rk = -58)), list(0.5, "in", 0, att, "dust"))
 		if ("bow")
-			var/way = R.facing & (EAST | WEST) ? R.facing : EAST
+			var/way = R.home & (EAST | WEST) ? R.home : EAST
 			var/list/A = dance_pose(ra = -30, re = -40, la = 40, le = -120, lean = way == EAST ? 52 : -52, head = way == EAST ? 14 : -14, rl = -14, ll = 14, lk = -10)
 			. += list(list(1, "ease", way, dance_pose(ra = 100, re = 10, la = 20, rl = -14, ll = 14)), list(0.8, "ease", 0, A), list(1.2, "line", 0, A), list(1, "ease", 0, dance_pose()))
 		if ("money rain")
@@ -397,8 +397,8 @@
 			var/list/A = dance_pose(ra = 152, re = 12, la = 152, le = 12, lean = 6, head = 4)
 			. += dance_again(list(list(1, "ease", 0, A), list(1, "ease", 0, dance_mirrored(A))), 2)
 		if ("row")
-			var/side = R.facing & (EAST | WEST)
-			var/f = R.facing == WEST ? -1 : 1
+			var/side = R.home & (EAST | WEST)
+			var/f = R.home == WEST ? -1 : 1
 			var/list/reach = side ? dance_pose(ra = 84, re = 4, la = 84, le = 4, lean = f * 16) : dance_pose(ra = 40, re = -60, la = 40, le = -60, nod = 2, squash = 0.06)
 			var/list/pull = side ? dance_pose(ra = 10, re = 92, la = 10, le = 92, lean = f * -12) : dance_pose(ra = 64, re = -96, la = 64, le = -96, nod = -1)
 			. += dance_again(list(list(1.2, "ease", 0, reach), list(0.8, "out", 0, pull)), 2)
@@ -547,6 +547,7 @@
 	step(owner, backwards ? turn(facing, 180) : facing)
 	if (backwards)
 		owner.set_dir(facing)
+	home_dir = owner.dir
 	mark_spot()
 	if (owner.loc == from)
 		striding = FALSE

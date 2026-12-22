@@ -1,25 +1,3 @@
-/*
- * Contains
- * /obj/item/rig_module/vision
- * /obj/item/rig_module/vision/thermal
- * /obj/item/rig_module/vision/nvg
- */
-
-/datum/rig_vision
-	var/mode
-	var/obj/item/clothing/glasses/glasses
-
-/datum/rig_vision/nvg
-	mode = "night vision"
-/datum/rig_vision/nvg/New()
-	glasses = new /obj/item/clothing/glasses/nvg
-
-/datum/rig_vision/thermal
-	mode = "thermal scanner"
-/datum/rig_vision/thermal/New()
-	glasses = new /obj/item/clothing/glasses/thermal
-
-
 /obj/item/clothing/glasses/nvg
 	name = "Night Vision Goggles"
 	desc = "Enhances vision in low-light conditions, allowing you to see clearly in the dark."

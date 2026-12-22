@@ -173,7 +173,7 @@
 				for (var/owner in P.members) accounts.sessions[owner]:locked = TRUE
 				return FALSE
 			var/datum/extraction_session/driver = leader.extraction_session
-			driver.raid_vehicle = transfer.axis
+			SET_WEAK_ON(driver, raid_vehicle, transfer.axis)
 			driver.raid_vehicle_parts = transfer.parts - transfer.cargo
 			raid_vehicles[transfer.axis] = driver.raid_vehicle_parts.Copy()
 			driver.garage_vehicle = null

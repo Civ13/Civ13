@@ -8,7 +8,6 @@
 	flags = NOBLUDGEON | CONDUCT
 	w_class = ITEM_SIZE_SMALL
 	var/timer = 10
-	var/atom/target = null
 	var/open_panel = FALSE
 	var/image_overlay = null
 
@@ -45,7 +44,6 @@
 		var/turf/planted_turf = get_turf(target)
 		if (!planted_turf) return FALSE
 		if (!commit_planting(user)) return FALSE
-		target = target
 
 		if (ismob(target))
 			add_logs(user, target, "planted [name] on")

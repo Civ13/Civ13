@@ -239,7 +239,7 @@ var/wc_runtime_error = FALSE
 	var/list/timers = json_decode(json_encode(Q.snapshot()))
 	var/list/old_callback = Q.pending["season_loop"]
 	config = new /datum/configuration
-	map.season_loop_scheduled = "season_loop" in timers
+	map.season_loop_scheduled = ("season_loop" in timers)
 	Q.restore(timers)
 	var/list/restored_callback = Q.pending["season_loop"]
 	var/list/restored_timers = Q.snapshot()
