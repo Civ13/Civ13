@@ -17,7 +17,7 @@ The probe runs `modular_vehicles/vehicle_body_art.dm`, `vehicle_armour_art.dm`, 
 
 - **Cars:** every works car and truck is one whole body in all four headings, from pictures that exist; a car with a frame missing goes back to plain walls until it is mended.
 - **Buses, special trucks, rovers, traction engine:** each gets its own body, a project in the workshop too; the traction engine draws her own plates and wheels; a covered bus has her upper storey over her riders, and only a rider upstairs sees the deck.
-- **Tanks, carriers, half-tracks:** every premade one is one hull in all four headings, with a picture for each part inside and out; tracks run, stop and break; a tank with a frame missing gets plain frames back.
+- **Tanks, carriers, half-tracks:** every premade one is one hull in all four headings, with a picture for each part inside and out; tracks run, stop and break; a tank with a frame missing gets plain frames back. A driver stays in the seat as she comes round, and it is drawn further in by the near and the far wall.
 - **Planes:** every hangar model has a picture for every section after each quarter turn, and gliders, twins, jets and bombers get theirs.
 - **Turned views and leaning:** nothing on a car, bus, tank, plane or boat hangs on a pixel offset or on an offset in its transform, so it all stays on when the player's view is turned (bow-up at sea, Free View) and when the vehicle leans through a turn. `placed_pictures.dm` says how such a picture is placed.
 - **Free View and the tilted (2.5D) view:** roofs, turrets and the biggest tank hulls turn with the ground, each once and about its own tile, and the player's own pictures come back afterwards; what is under a roof is not drawn through it.

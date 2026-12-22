@@ -274,7 +274,7 @@ var/looks_runtime_error = FALSE
 	// A seat by the near wall is drawn higher, but a turret places its own crew.
 	var/obj/structure/vehicleparts/frame/near = null
 	for (var/obj/structure/vehicleparts/frame/F in A.components)
-		if (vehicle_body_seat_lift(F.body_look(), F.dir))
+		if (vehicle_body_seat_lift(F.body_look(), F.dir) > 0)
 			near = F
 			break
 	if (near)
@@ -291,6 +291,27 @@ var/looks_runtime_error = FALSE
 		qdel(gun)
 	else
 		looks_check(FALSE, "a tank has a near wall")
+	// Her driver goes up and down with the seat as she comes round, and shows neither feet nor head past her hull.
+	var/obj/structure/bed/chair/drivers/tank/wheel_seat = null
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		wheel_seat = wheel_seat || locate(/obj/structure/bed/chair/drivers/tank) in F.loc
+	var/mob/living/human/looks_probe/driver = new(wheel_seat.loc)
+	SET_LAZY_ON(wheel_seat, buckled_mob, driver)
+	SET_LAZY_ON(driver, buckled, wheel_seat)
+	var/list/heights = list()
+	var/together = TRUE
+	for (var/k in 1 to 4)
+		A.do_matrix(A.dir, turn(A.dir, 90), "left")
+		var/obj/structure/vehicleparts/frame/under = locate() in wheel_seat.loc
+		heights["[vehicle_body_seat_lift(under.body_look(), under.dir)]"] = TRUE
+		if (driver.pixel_y != wheel_seat.pixel_y || wheel_seat.pixel_y != initial(wheel_seat.pixel_y) + vehicle_body_seat_lift(under.body_look(), under.dir))
+			together = FALSE
+	looks_check(together && heights["6"] && heights["-8"], "a driver stays in the seat, up by the near wall and down by the far one, as the tank comes round ([json_encode(heights)])")
+	SET_LAZY_ON(wheel_seat, buckled_mob, null)
+	SET_LAZY_ON(driver, buckled, null)
+	wheel_seat.airframe_shifted = TRUE
+	wheel_seat.airframe_unfit()
+	qdel(driver)
 	for (var/obj/structure/vehicleparts/frame/F in A.components)
 		if (F.mwheel)
 			F.mwheel.broken = TRUE

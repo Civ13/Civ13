@@ -294,6 +294,9 @@
 	airframe_shifted = FALSE
 	pixel_x = initial(pixel_x)
 	pixel_y = initial(pixel_y)
+	if (buckled_mob)
+		buckled_mob.pixel_x = pixel_x
+		buckled_mob.pixel_y = pixel_y
 
 /obj/structure/bed/chair/carseat/airframe_fit(obj/structure/vehicleparts/frame/car/aircraft/F)
 	icon = AIRFRAME_FITTINGS

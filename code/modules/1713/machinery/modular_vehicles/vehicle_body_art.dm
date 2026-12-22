@@ -24,6 +24,7 @@
 #define VEHICLE_BODY_PLATED 20
 #define VEHICLE_BODY_FOOTPLATE 9       // how far up a traction engine's driver sits, over the back wheels
 #define VEHICLE_BODY_NEAR_SEAT 6       // how far in a tank's near seats are, so no feet show under her rounded ends
+#define VEHICLE_BODY_FAR_SEAT -8       // and her far ones, so no heads show over a hull that ends short of its tile
 
 // What a frame draws, by index.
 #define BODY_STYLE 1
@@ -395,9 +396,14 @@
 	if (body_has_wheels(look))
 		return VEHICLE_BODY_FOOTPLATE
 	if (vehicle_hull_look(look))
+		. = 0
 		for (var/side in look[BODY_OUTER])
-			if (vehicle_body_side_dir(side, heading) == SOUTH)
-				return VEHICLE_BODY_NEAR_SEAT
+			switch (vehicle_body_side_dir(side, heading))
+				if (SOUTH)
+					return VEHICLE_BODY_NEAR_SEAT
+				if (NORTH)
+					. = VEHICLE_BODY_FAR_SEAT
+		return
 	return 0
 
 /obj/structure/bed/chair/fit_airframe()
@@ -563,6 +569,7 @@
 #undef VEHICLE_BODY_PLATED
 #undef VEHICLE_BODY_FOOTPLATE
 #undef VEHICLE_BODY_NEAR_SEAT
+#undef VEHICLE_BODY_FAR_SEAT
 #undef BODY_STYLE
 #undef BODY_STATE
 #undef BODY_CORNER
