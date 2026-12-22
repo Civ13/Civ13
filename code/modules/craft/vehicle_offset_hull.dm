@@ -62,17 +62,24 @@
 	craft.mark_path(hop[1], hop[2], craft.body.heading())
 	return TRUE
 
+// Her parts move one by one. Worked out in between, her crew's sight dropped the
+// black off the water under the walls beside them and put new black there, and a
+// strip of sea could be left showing: it is worked out once, when all of her is there.
 /datum/vehicle_offset/hull/commit(dir)
-	if (!craft || !craft.offset_commit(dir))
+	if (!craft)
 		return FALSE
-	// Her parts moved one by one: her crew's sight is worked out once more, now
-	// that all of her is there. A dived boat has done it (sea_dived_redraw).
-	if (craft && !craft.sea_dived())
-		for (var/mob/living/human/H in carried)
-			if (H.client)
-				H.client.los_dirty = TRUE
-				H.client.reconcile_geometric_los()
-	return TRUE
+	var/list/crew = list()
+	for (var/mob/living/human/H in carried)
+		if (H.client)
+			crew += H.client
+			H.client.los_held_at = world.time
+	. = craft.offset_commit(dir)
+	for (var/client/C in crew)
+		C.los_held_at = -1
+		if (.)
+			C.los_dirty = TRUE
+		if (C.los_dirty)
+			C.reconcile_geometric_los()
 
 // Carries everything aboard her and drops what has left her. Her planks come
 // first, so a newcomer is judged by the deck as it is drawn: someone whose
