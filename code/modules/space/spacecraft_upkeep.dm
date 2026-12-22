@@ -63,7 +63,7 @@
 		return "nothing to refit"
 	if (in_lanes())
 		return "her lying off a station or a site: thrusters are refitted from outside"
-	if (thrust_left > 0)
+	if (thrust_left > 0 || autodock_running())
 		return "her thrusters quiet"
 	return null
 

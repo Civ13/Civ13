@@ -16,6 +16,14 @@
 // TRAFFIC page (aircraft_traffic.dm), where the pilot can answer. A call is
 // only words: nothing takes her controls.
 //
+// In open space (space_traffic/traffic_contacts.dm) the same console runs a
+// station's traffic. In the orbit region it links the radars of the station
+// it stands on, not every radar of the region, and its picture is the space
+// round that station with the docking ports and corridors in it. The calls
+// there are space_tower_calls() (space_traffic/space_tower.dm): a port to use,
+// cleared to dock, hold, wave off, cleared to depart. A craft flying on her
+// autopilot obeys them; one flown by hand only hears them.
+//
 // Cost: nothing but a power check every RADAR_SWEEP while it is on. The
 // picture is built only for an open window, once a sweep; the ground is
 // sampled when a window opens and kept for TOWER_TERRAIN_TURNS turns. Only
@@ -30,7 +38,7 @@
 
 /obj/structure/control_tower
 	name = "control tower console"
-	desc = "A controller's desk with a wide scope and a radio set. Wire it to a powered cable and switch it on: it shows the aircraft seen by every running radar station in the land on one picture, with the runway any that carries a transponder has filed to land on, and can call her."
+	desc = "A controller's desk with a wide scope and a radio set. Wire it to a powered cable and switch it on: it shows the aircraft seen by every running radar station in the land on one picture, with the runway any that carries a transponder has filed to land on, and can call her. On a space station it does the same for the craft around it and the docking ports."
 	icon = 'icons/obj/structures/control_tower.dmi'
 	icon_state = "tower_off"
 	anchored = TRUE
@@ -44,6 +52,7 @@
 	var/tmp/list/tower_viewers // humans with the picture open
 	var/tmp/list/tower_terrain // list(terrain text, turn it was sampled on)
 	var/tmp/list/tower_replies // aircraft = the last answer her pilot gave this tower
+	var/tmp/list/tower_orders // craft in open space = list(call id, port id) this console last gave her
 	var/tmp/tower_runs = 0 // times it has gone dark: a call made before then no longer stands
 
 // The consoles that are running. A proc with a static list, not a global:
@@ -136,6 +145,8 @@
 /////////////////////////////////////////////////////////////////////////////
 // The picture
 
+// Every station of the orbit region shares one level, so a console there
+// links the radars of its own station.
 /// Returns the running radar stations of this console's land.
 /obj/structure/control_tower/proc/tower_stations()
 	. = list()
@@ -145,8 +156,7 @@
 	for (var/obj/structure/radar_station/S in radar_stations())
 		if (QDELETED(S) || !S.on)
 			continue
-		var/turf/mast = get_turf(S)
-		if (mast && mast.z == here.z)
+		if (space_same_station(S, src))
 			. += S
 
 // Each contact with the station that has the longest track of it:
@@ -157,7 +167,7 @@
 	for (var/obj/structure/radar_station/S in stations)
 		if (!S.scope_tracks || !S.scope_seen)
 			continue
-		for (var/obj/structure/vehicleparts/axis/aircraft/A in S.scope_tracks)
+		for (var/obj/structure/A in S.scope_tracks)
 			var/list/track = S.scope_tracks[A]
 			if (QDELETED(A) || !track || track.len < 2 || !S.scope_seen[A])
 				continue
@@ -167,22 +177,11 @@
 				.[A] = list(S, track)
 
 /// Returns TRUE when aircraft A is on this console's picture.
-/obj/structure/control_tower/proc/tower_sees(obj/structure/vehicleparts/axis/aircraft/A)
+/obj/structure/control_tower/proc/tower_sees(obj/structure/A)
 	if (!on || !A)
 		return FALSE
 	var/list/tracked = tower_tracked(tower_stations())
 	return !!tracked[A]
-
-// What a transponder tells the tower of where she is bound.
-/// Returns the runway aircraft A is bound for as text, or "".
-/obj/structure/control_tower/proc/tower_plan(obj/structure/vehicleparts/axis/aircraft/A)
-	if (A.flight_plan)
-		return A.flight_plan["to"] == flight_plan_here() ? "[A.flight_plan["runway"]]" : "[A.flight_plan["runway"]], [A.flight_plan["place"]]"
-	if (A.ils_coupled)
-		var/datum/ils_approach/P = A.ils_tuned_approach()
-		if (P)
-			return P.approach_name()
-	return ""
 
 // Each contact as the station's scope lists it (radar_scope.dm), in the
 // land's own tiles, then: 10 = the key the page calls her by, 11 = where she
@@ -194,7 +193,8 @@
 	if (!here)
 		return
 	var/list/tracked = tower_tracked(stations)
-	for (var/obj/structure/vehicleparts/axis/aircraft/A in tracked)
+	var/space = open_space_eva()
+	for (var/obj/structure/A in tracked)
 		var/list/best = tracked[A]
 		var/obj/structure/radar_station/S = best[1]
 		var/list/from_mast = best[2]
@@ -209,25 +209,34 @@
 		var/x = track[track.len - 1]
 		var/y = track[track.len]
 		var/list/reply = seen[3]
-		var/datum/craft/vehicle/C = A.craft
-		var/ours = (reply && party && C && !QDELETED(C) && C.register && C.register.party == party) ? 1 : 0
-		var/plan = reply ? tower_plan(A) : ""
-		var/doing = reply ? A.mfd_autopilot_status() : ""
-		if (doing == "OFF")
-			doing = ""
-		var/readout = S.radar_readout(reply ? sea_contact_name(A, party) : "unidentified aircraft", max(abs(x - here.x), abs(y - here.y)), submarine_bearing(here, locate(x, y, here.z)), seen[1], seen[2], reply)
+		var/ours = (reply && party && A.traffic_side() == party) ? 1 : 0
+		var/plan = reply ? A.traffic_plan() : ""
+		var/doing = reply ? A.traffic_doing() : ""
+		var/readout = space ? S.scope_readout(A, from_mast[from_mast.len - 1], from_mast[from_mast.len], seen, from_mast, party) : S.radar_readout(reply ? A.traffic_name(party) : "unidentified aircraft", max(abs(x - here.x), abs(y - here.y)), submarine_bearing(here, locate(x, y, here.z)), seen[1], seen[2], reply)
 		if (plan)
 			readout += " Bound for [plan]."
 		var/answer = tower_replies ? tower_replies[A] : null
-		. += list(list(x, y, seen[1], reply ? seen[2] : 0, reply ? sea_contact_name(A, null) : "", ours, readout, track, reply, "\ref[A]", plan, doing, answer || ""))
+		. += list(list(x, y, seen[1], reply ? seen[2] : 0, reply ? A.traffic_name(null) : "", ours, readout, track, S.scope_tag(reply, from_mast), "\ref[A]", plan, doing, answer || ""))
+
+// The whole land, or in the orbit region the space round its station that a
+// radar there covers: the region is thousands of tiles across.
+/// Returns the ground of this console's picture as list(west edge, south edge, tiles wide, tiles tall).
+/obj/structure/control_tower/proc/tower_box()
+	var/turf/here = get_turf(src)
+	if (!here || !orbit_world())
+		return list(1, 1, world.maxx, world.maxy)
+	var/x0 = max(1, here.x - SPACE_RADAR_RANGE)
+	var/y0 = max(1, here.y - SPACE_RADAR_RANGE)
+	return list(x0, y0, min(world.maxx, here.x + SPACE_RADAR_RANGE) - x0 + 1, min(world.maxy, here.y + SPACE_RADAR_RANGE) - y0 + 1)
 
 // How the picture covers the land: list(tiles a terrain cell, cells east,
 // cells north, canvas pixels a tile).
 /// Returns the scale of this console's picture.
 /obj/structure/control_tower/proc/tower_scale()
-	var/longest = max(world.maxx, world.maxy, 1)
+	var/list/box = tower_box()
+	var/longest = max(box[3], box[4], 1)
 	var/step = max(1, -round(-longest / TOWER_PICTURE_CELLS))
-	return list(step, -round(-world.maxx / step), -round(-world.maxy / step), min(TOWER_TILE_PX, TOWER_PICTURE_PX / longest))
+	return list(step, -round(-box[3] / step), -round(-box[4] / step), min(TOWER_TILE_PX, TOWER_PICTURE_PX / longest))
 
 // The ground of the whole land, one cartography character per cell, rows from
 // the south. Buildings and floors read as open ground, as on a station's scope.
@@ -239,12 +248,15 @@
 	if (tower_terrain && turns - tower_terrain[2] < TOWER_TERRAIN_TURNS && tower_terrain[3] == here.z)
 		return tower_terrain[1]
 	var/list/scale = tower_scale()
+	var/list/box = tower_box()
+	var/space = open_space_eva()
 	var/step = scale[1]
 	var/list/chars = list()
 	var/z0 = here.z
 	for (var/cy = 0 to scale[3] - 1)
 		for (var/cx = 0 to scale[2] - 1)
-			var/c = cartography_terrain(locate(min(world.maxx, 1 + cx * step + round(step / 2)), min(world.maxy, 1 + cy * step + round(step / 2)), z0))
+			var/turf/T = locate(min(world.maxx, box[1] + cx * step + round(step / 2)), min(world.maxy, box[2] + cy * step + round(step / 2)), z0)
+			var/c = space ? space_terrain_char(T) : cartography_terrain(T)
 			chars += c == "b" ? "d" : c
 		CHECK_TICK
 	tower_terrain = list(jointext(chars, ""), turns, z0)
@@ -257,6 +269,8 @@
 	var/list/runways = list()
 	var/list/beams = list()
 	var/turf/here = get_turf(src)
+	if (open_space_eva())
+		return list(runways, space_corridors(src))
 	if (here)
 		for (var/datum/ils_approach/runway/A in aircraft_runway_approaches())
 			if (A.z != here.z)
@@ -287,7 +301,9 @@
 		if (S.alarm > 0)
 			alarm = 1
 	var/turf/here = get_turf(src)
-	return list("c" = tower_contacts(stations, tower_party(H)), "r" = strips[1], "i" = strips[2], "a" = alarm, "m" = masts, "o" = here ? list(here.x, here.y) : null)
+	. = list("c" = tower_contacts(stations, tower_party(H)), "r" = strips[1], "i" = strips[2], "a" = alarm, "m" = masts, "o" = here ? list(here.x, here.y) : null)
+	if (open_space_eva())
+		tower_space_data(.)
 
 // The party whose craft are marked as ours: the reader's faction.
 /// Returns the party H belongs to, or null.
@@ -306,13 +322,16 @@
 /// Returns the HTML page of the picture for reader H.
 /obj/structure/control_tower/proc/tower_page(mob/living/human/H, terrain)
 	var/list/scale = tower_scale()
-	var/list/view = list("x0" = 1, "y0" = 1, "nx" = scale[2], "ny" = scale[3], "st" = scale[1], "k" = scale[4], "r" = RADAR_RANGE, "t" = 1)
+	var/list/box = tower_box()
+	var/space = open_space_eva()
+	var/range = orbit_world() ? SPACE_RADAR_RANGE : (space ? SPACE_RADAR_RANGE_ROUND : RADAR_RANGE)
+	var/list/view = list("x0" = box[1], "y0" = box[2], "nx" = scale[2], "ny" = scale[3], "st" = scale[1], "k" = scale[4], "r" = range, "t" = 1, "sp" = space ? 1 : 0)
 	var/list/buttons = list()
-	var/list/calls = tower_calls()
+	var/list/calls = tower_call_list()
 	for (var/id in calls)
 		var/list/entry = calls[id]
 		buttons += list(list(id, entry[1]))
-	return radar_scope_page("Control tower", "\ref[src]", view, terrain, tower_data(H), buttons)
+	return radar_scope_page(space ? "Traffic control" : "Control tower", "\ref[src]", view, terrain, tower_data(H), buttons)
 
 /// Opens the picture window for H.
 /obj/structure/control_tower/proc/tower_open(mob/living/human/H)
@@ -350,6 +369,7 @@
 /// Closes every open picture window and forgets the answers.
 /obj/structure/control_tower/proc/tower_shut()
 	tower_replies = null
+	tower_orders = null
 	tower_runs++
 	if (tower_viewers)
 		for (var/mob/living/human/H in tower_viewers)
@@ -380,9 +400,17 @@
 			"leave" = list("Leave airspace", "leave this airspace"))
 	return calls
 
-/// Returns the names of the runways and ILS approaches a call can name.
+/// Returns the calls this console can make where it stands.
+/obj/structure/control_tower/proc/tower_call_list()
+	return open_space_eva() ? space_tower_calls() : tower_calls()
+
+/// Returns the names of the runways and ILS approaches a call can name, or in open space the docking ports.
 /obj/structure/control_tower/proc/tower_runway_names()
 	. = list()
+	if (open_space_eva())
+		for (var/list/port in tower_ports())
+			. += "[port[6]]"
+		return
 	var/list/strips = tower_strips()
 	for (var/list/beam in strips[2])
 		. |= "[beam[5]]"
@@ -401,30 +429,38 @@
 /obj/structure/control_tower/proc/tower_send(id, key, runway, who)
 	if (!on)
 		return "The console is off."
-	var/list/entry = tower_calls()[id]
+	var/list/entry = tower_call_list()[id]
 	if (!entry)
 		return "The set has no such call."
 	if (call_wait)
 		return "Let the last call finish first."
-	var/obj/structure/vehicleparts/axis/aircraft/A = null
+	var/quarry = open_space_eva() ? "craft" : "aircraft"
+	var/obj/structure/A = null
 	var/list/tracked = tower_tracked(tower_stations())
-	for (var/obj/structure/vehicleparts/axis/aircraft/X in tracked)
+	for (var/obj/structure/X in tracked)
 		if ("\ref[X]" == key)
 			A = X
 			break
 	if (!A)
-		return "That aircraft has left the picture."
+		return "That [quarry] has left the picture."
 	if (!A.transponder())
 		return "She carries no transponder: there is no name to call her by."
 	var/words = entry[2]
 	if (id == "land" && runway && (runway in tower_runway_names()))
 		words = "cleared to land, [runway]"
+	if (open_space_eva())
+		var/refused = tower_space_refusal(id, A, runway)
+		if (refused)
+			return refused
+		words = tower_space_words(id, words, runway)
 	A.tower_hail(src, words)
 	if (tower_replies)
 		tower_replies -= A
 	call_wait = TRUE
 	addtimer(CALLBACK(src, PROC_REF(tower_call_done)), TOWER_CALL_PAUSE)
 	tower_tell("[who || "Someone"] calls on the tower set: \"[A.tower_call]\"")
+	if (open_space_eva())
+		tower_space_order(id, A, runway)
 	tower_push()
 	return null
 
@@ -434,12 +470,12 @@
 
 // Her pilot's answer, from the TRAFFIC page.
 /// Takes aircraft A's answer to this tower.
-/obj/structure/control_tower/proc/tower_hear(obj/structure/vehicleparts/axis/aircraft/A, words)
+/obj/structure/control_tower/proc/tower_hear(obj/structure/A, words)
 	if (!on || !A)
 		return
 	LAZYINITLIST(tower_replies)
 	tower_replies[A] = words
-	tower_tell("The tower set crackles: \"[capitalize(sea_contact_name(A, null))]: [words].\"")
+	tower_tell("The tower set crackles: \"[capitalize(A.traffic_name(null))]: [words].\"")
 	tower_push()
 
 /// Tells everyone at the console a line.

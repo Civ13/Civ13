@@ -9,7 +9,7 @@ Everything here is in the crafting menu's **spaceflight** section.
 | Node (Industrial) | Unlocks |
 | --- | --- |
 | **Crewed Flight** | Launch pad, crewed lander |
-| **Orbital Flight** (after Crewed Flight) | Rockets, launch complex office, orbit console, truss, safety tether, orbital workshop kit, node module kit, orbital helm, sector beacon, reboost thruster, solar wings and arrays, radioisotope generator, fuel cell, radiator, cargo freighter, freight dispatcher, satellite launcher, ground station, satellites, GPS receiver, docking port, microgravity lab, orbital refinery, orbital battery, orbital shell, target designator, hull armour plate, point-defence turret |
+| **Orbital Flight** (after Crewed Flight) | Rockets, launch complex office, orbit console, truss, safety tether, orbital workshop kit, node module kit, orbital helm, sector beacon, reboost thruster, solar wings and arrays, radioisotope generator, fuel cell, radiator, cargo freighter, freight dispatcher, satellite launcher, ground station, satellites, GPS receiver, docking port, docking beacon, microgravity lab, orbital refinery, orbital battery, orbital shell, target designator, hull armour plate, point-defence turret |
 | **Sealed Habitats** (after Crewed Flight) | Habitat, greenhouse, workshop, storage and airlock module kits, hull patch kit |
 | **Life Support** (after Sealed Habitats) | CO2 scrubber, heater, electrolyser, water recycler, oxygen reclaimer, sorbent cartridge |
 | **Pressure Suits** (after Sealed Habitats) | Pressure suit, helmet, suit air tank, suit patch kit |
@@ -122,7 +122,8 @@ A **safety tether** (1 steel) clips you to a handhold: use it beside one to clip
 An **orbital helm** (electronics) turns habitat modules into a ship. Set it on the floor of a module: that module and every module docked to it fly together, with everything and everyone aboard. Pour **rocket propellant** into the helm to fill her tank (120 units).
 
 - **Thrusters.** Lying off a station or the arrival beacon, choose **Thrusters** at the helm to move her up to 8 tiles in one direction, a unit of propellant a tile. She stays inside the area she lies in.
-- **Docking view.** Choose **Docking view** at the helm for a scope centred on one of her outer hatches, with range, offset and closing speed to the docking ports near her and a lamp for each thing a dock needs. Its buttons, the arrow keys or WASD fire her thrusters a tile at a time.
+- **Docking view.** Choose **Docking view** at the helm for a scope centred on one of her outer hatches, with range, offset and closing speed to the docking ports near her and a lamp for each thing a dock needs. Its buttons, the arrow keys or WASD fire her thrusters a tile at a time, and **F** changes their pace between 2, 1 and 0.5 metres a second.
+- **Docking by herself.** At a port with a lit **docking beacon** the docking view also shows the way in and your safe closing speed, and **AUTODOCK** flies her in and docks her. See [Space Traffic](Guide_to_Space_Traffic.md).
 - **Instrument panel.** Standing at the helm you also get a small panel on screen: propellant, range to the nearest port, the state of her thrusters, a docking lamp, four arrows that fire her thrusters a tile a click, and a button for the docking view.
 - **Hard docking.** Bring one of her outer hatches onto the tile outside a docking port's hatch, facing it, until every lamp is lit. Then choose **Hard dock** at the helm (or press it in the docking view). The port must welcome your party and the station must be steady. The two hatches become a sealed collar: open both and crews walk across without suits. While docked she cannot fire her thrusters or leave. To leave, shut both hatches and choose **Undock**; the station's owners can also release her at the port.
 - **Travel.** Lay a course on the helm's chart to cross to another station, the arrival beacon or a site you have found. She burns propellant on the way. Another party's station takes her in only if one of its docking ports welcomes your party.
@@ -146,6 +147,8 @@ A **docking port** (30 steel) lets other parties visit. Set it up on your statio
 - **Ferry.** At any docking port, choose **Ferry to another station** to cross to a station that welcomes your party. You arrive beside its port. To come home, use that port again and pick **Home: your station**. You land at your own port, or at your station's return hatch if you have no port.
 - **Parcels.** Holding an item at a port that welcomes you, choose **Leave a parcel** to leave it for that station's owners. Owners can leave parcels at their own port for any guest party. Each party collects its own parcels at that port.
 - **Boarding raids.** A station that does not welcome you can still be boarded by force, but only while some of its owners are online. At any docking port, choose **Force a docking** and stay in the collar for 30 seconds. The owners are warned as soon as you start. You arrive beside their port and ferry home the usual way.
+
+With a radar station and a control tower console you can direct the ships that call: see [Space Traffic](Guide_to_Space_Traffic.md).
 
 Visitors cannot fire your thruster, steer your pods, build decks or sectors, or use your orbit console's winch.
 
@@ -245,7 +248,7 @@ The **reusable rocket** (120 electronics) carries eight crew and a ten-item hold
 
 The **cargo freighter** (60 electronics) is a rocket with no crew. It flies a hold of up to 20 items to another world for your party. Build it beside a launch pad set for its destination and load the hold by using items on it. The hold takes the same goods as a lander's hold. Fill it with 200 units of rocket propellant or methalox, then use it and choose **Launch**. The freighter is used up.
 
-- **To orbit**, the cargo lands in a crate beside your station's return hatch.
+- **To orbit**, the freighter flies in to a free docking port on your station's main deck and unloads through its hatch (see [Freighters](Guide_to_Space_Traffic.md#freighters)). With no free port, or nobody near it, the cargo lands in a crate beside your station's return hatch.
 - **To another world**, it lands beside your party's launch complex office there, or at that world's usual arrival point.
 - If the other world turns the flight away, the crate comes back to where the freighter stood.
 
