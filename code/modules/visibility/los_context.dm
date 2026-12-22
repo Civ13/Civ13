@@ -830,7 +830,7 @@ var/global/list/los_active_contexts
 				owner_count++
 				if (terrain)
 					cell_height = los_target_top(T)
-			for (var/atom/A in T)
+			for (var/atom/A in T) // any storey: nothing up on a storey is opaque
 				if (A.opacity && A != body)
 					if (ismovable(A))
 						var/atom/movable/AM = A
@@ -984,7 +984,7 @@ var/global/list/los_active_contexts
 	if (!target.opacity && !los_body_underground(body) && !los_under_own_floor(body, T))
 		if (T.opacity)
 			return FALSE
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in T) // any storey: nothing up on a storey is opaque
 			if (A.opacity && A != target && !los_deck_overhang(deck, A, T))
 				return FALSE
 	// Adjacent() reaches a diagonal past non-dense blockers such as closed
@@ -1040,7 +1040,7 @@ var/global/list/los_active_contexts
 	if (T.opacity)
 		return TRUE
 	var/list/deck = los_deck(body)
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in T) // any storey: nothing up on a storey is opaque
 		if (A.opacity && A != body && !los_own_tree(body, A) && !los_deck_overhang(deck, A, T))
 			return TRUE
 	return FALSE
@@ -1048,7 +1048,7 @@ var/global/list/los_active_contexts
 /proc/los_turf_blocks_sight(turf/T, atom/ignore = null, list/deck = null)
 	if (!T || T.opacity)
 		return TRUE
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in T) // any storey: nothing up on a storey is opaque
 		if (A.opacity && A != ignore && !los_deck_overhang(deck, A, T))
 			return TRUE
 	return FALSE

@@ -257,7 +257,7 @@ var/global/list/crafts = list()
 /datum/craft_body/proc/aboard()
 	. = list()
 	for (var/turf/T in cells())
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: cargo_rides() leaves out what is not aboard
 			if (M.loc != T || QDELETED(M))
 				continue
 			if (!M.craft_cargo() || !cargo_rides(M))

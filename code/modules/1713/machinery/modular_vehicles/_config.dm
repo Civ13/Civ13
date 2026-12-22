@@ -89,8 +89,8 @@ var/global/datum/vehicle_constants/VEHICLE_CONSTANTS = new()
 		),
 	)
 
-/// The largest square a vehicle can turn in (the Explorer submarine is 7 long).
-#define VEHICLE_MAX_TURNING_SQUARE 7
+/// The largest square a vehicle can turn in (the heavy bomber is 9 by 9).
+#define VEHICLE_MAX_TURNING_SQUARE 9
 
 /// The cell "x,y" of a size x size turning square that the cell at key moves
 /// to in a quarter turn. Squares up to 5 use the tables below; larger ones

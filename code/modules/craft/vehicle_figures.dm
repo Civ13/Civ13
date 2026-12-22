@@ -115,13 +115,46 @@
 /// Returns the tenths of a second a tile takes at full throttle in low flight or at cruise.
 /datum/vehicle_draught/proc/flight_interval(cruise = FALSE)
 	var/ground = top_interval()
-	return (plane() && ground) ? aircraft_flight_interval(ground, cruise, aircraft_load_scale(1)) : 0
+	return (plane() && ground) ? aircraft_flight_interval(ground * thrust_pace(), cruise, aircraft_load_scale(1)) : 0
+
+// Lift and drag from the sections the plane is built of (aircraft_aero.dm).
+/// Returns the plane's wing loading with full tanks and every seat filled.
+/datum/vehicle_draught/proc/loading()
+	var/list/S = aircraft_airframe_sections(width, length)
+	return aircraft_wing_loading(crewed_weight(), S[1])
+
+/// Returns the plane's drag with its drawn stores.
+/datum/vehicle_draught/proc/drag()
+	var/list/S = aircraft_airframe_sections(width, length)
+	var/stores = 0
+	for (var/key in store_cells())
+		var/list/C = cells[key]
+		var/list/P = vehicle_draught_parts[C[3]]
+		if (P["hung"])
+			stores += aircraft_store_size(null)
+	return aircraft_drag(S[2], S[1], stores)
+
+/// Returns how much longer the plane's power against its drag makes a tile.
+/datum/vehicle_draught/proc/thrust_pace()
+	return aircraft_thrust_pace(engine_power() * engines_run(), drag())
+
+/// Returns the tiles the plane glides for each level of height with its engines stopped.
+/datum/vehicle_draught/proc/glide_tiles()
+	var/list/S = aircraft_airframe_sections(width, length)
+	return aircraft_glide_tiles(S[1], drag())
+
+/// Returns list(slowest gear it flies at, fastest gear it lands at).
+/datum/vehicle_draught/proc/slow_gears()
+	var/obj/structure/vehicleparts/axis/aircraft/airframe/P = /obj/structure/vehicleparts/axis/aircraft/airframe
+	var/stall = clamp(initial(P.stall_gear) + aircraft_stall_shift(loading()), 1, initial(P.speeds))
+	return list(stall, max(initial(P.landing_gear), stall))
 
 /// Returns list(runway tiles, open ground tiles) of the plane's takeoff roll at full throttle.
 /datum/vehicle_draught/proc/takeoff_rolls()
 	var/obj/structure/vehicleparts/axis/aircraft/airframe/P = /obj/structure/vehicleparts/axis/aircraft/airframe
 	var/extra = aircraft_airframe_extra_roll(frame_count())
-	return list(max(3, initial(P.takeoff_roll) + extra), max(3, initial(P.rough_takeoff_roll) + extra * 2))
+	var/heavy = aircraft_loading_roll(loading())
+	return list(max(3, round((initial(P.takeoff_roll) + extra) * heavy, 1)), max(3, round((initial(P.rough_takeoff_roll) + extra * 2) * heavy, 1)))
 
 /// Returns seconds as words: seconds under two minutes, else minutes.
 /proc/vehicle_figure_time(seconds)
@@ -177,6 +210,9 @@
 			. += list(list("Flight time", "[vehicle_figure_time(flight_seconds(FALSE, pilot))] low, [vehicle_figure_time(flight_seconds(TRUE, pilot))] cruise", "On a full tank. The pilot is told the same at liftoff."))
 		var/list/rolls = takeoff_rolls()
 		. += list(list("Takeoff roll", "[rolls[1]] runway, [rolls[2]] open ground", "Tiles at full throttle with a normal load."))
+		var/list/slow = slow_gears()
+		. += list(list("Slow flight", "stalls under gear [slow[1]], lands at gear [slow[2]]", "Wing loading [round(loading(), 0.01)]; 1 is normal. More weight on the same wings stalls sooner[count_parts("V") ? "; its flaps lower the first by one and raise the second" : ""]."))
+		. += list(list("Glides", "[glide_tiles()] tiles a level", "With its engines stopped."))
 		if (ground)
 			. += list(list("Speed", "[vehicle_figure_speed(flight_interval(FALSE))] low, [vehicle_figure_speed(flight_interval(TRUE))] cruise tiles/s", "At full throttle. It taxis at [vehicle_figure_speed(ground)]."))
 			if (capacity)

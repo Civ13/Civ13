@@ -27,7 +27,7 @@
 	var/flat = starting ? get_dist(starting, T) : 0
 	var/aim = round(flat * STOREY_FIRE_RANGE_SHARE)
 	forceMove(below)
-	for (var/mob/living/L in below)
+	for (var/mob/living/L in below) // any storey: attack_mob checks the storey
 		if (L == firer || L.stat == DEAD || isobserver(L))
 			continue
 		L.pre_bullet_act(src)

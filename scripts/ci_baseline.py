@@ -48,6 +48,9 @@ SUITES = {
     'hull_storm': {'files': ('tests/hull_storm/test_storm.py',), 'paths': ('tests/hull_storm/', 'code/modules/naval/hull_storm.dm')},
     'hull_waterlogging': {'files': ('tests/hull_waterlogging/test_sources.py',), 'paths': ('tests/hull_waterlogging/', 'code/modules/naval/hull_drives.dm')},
     'flight_save_risk': {'files': ('tests/flight_save_risk/test_sources.py',), 'paths': ('tests/flight_save_risk/', 'code/modules/naval/flight_save_risk.dm')},
+    'voyage_islands': {'files': ('tests/voyage_islands/test_source.py',),
+        'paths': ('tests/voyage_islands/', 'code/game/objects/map_metadata/voyage.dm',
+                  'code/game/objects/map_metadata/voyage_islands.dm', 'maps/zones/voyage/')},
     'voyage_navigation': {'files': ('tests/voyage_navigation/test_source.py',),
         'paths': ('tests/voyage_navigation/', 'code/game/objects/map_metadata/voyage.dm')},
     'voyage_storm': {'files': ('tests/voyage_storm/test_source.py',), 'paths': ('tests/voyage_storm/', 'code/modules/naval/voyage_provisions.dm')},
@@ -2413,6 +2416,7 @@ SUITES = {
     # Away workers who build vehicles (the native probe is in the same folder).
     'faction_away_vehicles': {'files': ('tests/faction_away_vehicles/test_source.py',),
         'paths': ('tests/faction_away_vehicles/', 'code/modules/agent_control/faction_away_vehicles.dm',
+            'code/modules/agent_control/faction_away_repairs.dm',
             'code/modules/agent_control/faction_away_ships.dm', 'code/modules/naval/slipway.dm',
             'code/modules/agent_control/faction_away_driving.dm', 'code/modules/agent_control/faction_away_trips.dm',
             'code/game/mob/groups/faction_vehicles.dm'), 'shared_paths': (

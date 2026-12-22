@@ -30,6 +30,9 @@
 			var/turf/T = locate(x, y, 2)
 			if (!istype(T, /turf/sky/building))
 				new /turf/sky/building(T)
+			// What earlier checks left up here.
+			for (var/obj/O in T) // any storey: clears the fixture's tiles
+				qdel(O)
 	for (var/model in aircraft_models())
 		var/obj/structure/vehicleparts/axis/aircraft/A = build_aircraft_model(model, locate(12, 30, 2))
 		aircraft_check(A, "[model] builds")
@@ -50,6 +53,13 @@
 		first.blade_condition = 35
 		first.canopy_cracked = TRUE
 		var/wings = length(A.wing_engines())
+		// What hangs in her racks and rides in her sections comes along.
+		for (var/obj/structure/vehicleparts/frame/car/aircraft/rack in A.components)
+			if (rack.rack_room() - rack.rack_used() >= 2)
+				var/obj/item/weapon/aircraft_bomb/heavy/bomb = new(rack)
+				bomb.filled = TRUE
+				break
+		var/fitted = aircraft_models_fitted(A)
 		var/list/rec = aircraft_models_pack(A, list(pilot))
 		aircraft_check(islist(rec), "[model] packs for a crossing ([islist(rec) ? "ok" : rec])")
 		if (islist(rec))
@@ -58,6 +68,7 @@
 			C.allow_sky = TRUE
 			var/obj/structure/vehicleparts/axis/aircraft/B = C.decode(rec, locate(10, 46, 2))
 			aircraft_check(B && B.components.len == A.components.len && !!B.engine == !!A.engine, "[model] is rebuilt with all [A.components.len] frames")
+			aircraft_check(B && aircraft_models_fitted(B) == fitted, "[model] keeps what is fitted and hung ([B ? aircraft_models_fitted(B) : "gone"] against [fitted], record [length(json_encode(rec))])")
 			aircraft_check(B && length(B.wing_engines()) == wings, "[model] keeps her [wings] wing engines")
 			aircraft_check(B && B.airframe_damage == 7 && B.target_altitude == 3, "[model] keeps airframe damage and set altitude")
 			var/obj/structure/vehicleparts/frame/car/aircraft/first_back = B ? B.components[1] : null
@@ -125,3 +136,14 @@
 	qdel(crate)
 	qdel(gp)
 	aircraft_models_clear(G)
+
+// The kinds of items inside her sections and whether bombs are filled, in order.
+/proc/aircraft_models_fitted(obj/structure/vehicleparts/axis/A)
+	var/list/kinds = list()
+	for (var/obj/structure/vehicleparts/frame/car/aircraft/F in A.components)
+		for (var/obj/item/I in F)
+			if (I == A.wheel)
+				continue
+			var/obj/item/weapon/aircraft_bomb/bomb = I
+			kinds += "[I.type][istype(bomb) && bomb.filled ? " filled" : ""]"
+	return jointext(sortList(kinds), ", ")

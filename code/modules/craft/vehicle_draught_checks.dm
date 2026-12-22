@@ -44,7 +44,7 @@
 	if (!at.len)
 		R.error("It has no engine. Stand the engine on a frame.", null, "E")
 		return
-	var/most = (D.plane() && D.width == 5) ? 3 : 1
+	var/most = D.engines_max()
 	if (at.len > most)
 		R.warning("It has [at.len] engines; only [most == 1 ? "one is" : "[most] are"] connected. The rest ride as dead weight.", at, "E")
 
@@ -56,7 +56,7 @@
 	if (!at.len)
 		R.error("It has no fuel tank. Stand one on a frame; the engine draws from it.", null, "T")
 		return
-	if (at.len > 1 && !(D.plane() && D.width == 5))
+	if (at.len > 1 && D.engines_max() == 1)
 		R.warning("It has [at.len] fuel tanks; the engine is connected to only one.", at, "T")
 	var/list/E = vehicle_draught_engines[D.engine]
 	if (E && !engine_age_allowed(E["path"]))
@@ -78,7 +78,7 @@
 	if (D.plane())
 		var/list/xy = splittext(at[1], ",")
 		if (text2num(xy[2]) != 2)
-			R.warning("The pilot's seat is not in the wing row (the second from the front), so the plane gets no cockpit around it.", list(at[1]), "D")
+			R.warning("The pilot's seat is not in the second row from the front, so the plane gets no cockpit around it.", list(at[1]), "D")
 
 // The assembly fits a wheel or track only on the four corner frames.
 /datum/design_check/vehicle_sheet/corners
@@ -170,10 +170,24 @@
 			off_wing += key
 	if (off_wing.len)
 		var/list/first = D.cells[off_wing[1]]
-		R.error("[off_wing.len == 1 ? "\A [D.part_name(first[3])] is" : "[off_wing.len] stores are"] not under a wing: a store hangs only under a wing section, in the second row from the front beside the fuselage.", off_wing, first[3])
+		R.error("[off_wing.len == 1 ? "\A [D.part_name(first[3])] is" : "[off_wing.len] stores are"] not under a wing: a store hangs only under a wing section, in the row the wings cross beside the fuselage.", off_wing, first[3])
 	else if (hung.len)
 		var/list/first = D.cells[hung[1]]
 		R.note("The works hangs [hung.len == 1 ? "its store" : "its [hung.len] stores"] under the wings as the plane is built. A rocket pod leaves empty: fill it with nitroglycerin. A hopper wants pesticide or fertilizer. The pilot uses both from the control column in low flight.", hung, first[3])
+	var/list/bays = D.part_cells("B")
+	var/list/no_room = list()
+	for (var/key in bays)
+		var/list/xy = splittext(key, ",")
+		if (!D.bay_cell(text2num(xy[1]), text2num(xy[2])))
+			no_room += key
+	if (no_room.len)
+		R.error("[no_room.len == 1 ? "A bomb bay has" : "[no_room.len] bomb bays have"] no room: a bay goes into the middle of the fuselage behind the cockpit, or any cabin section of a plane 7 or 9 wide.", no_room, "B")
+	else if (bays.len)
+		R.note("Its [bays.len] bomb bay\s keep[bays.len == 1 ? "s" : ""] bombs out of the wind. [D.count_parts("S") ? "They leave empty." : "They leave empty; a bombsight helps from high up."]", bays, "B")
+	for (var/key in list("S", "V"))
+		var/list/spare = D.part_cells(key)
+		if (spare.len > 1)
+			R.warning("It has [spare.len] [D.part_name(key)]s; a plane uses only one.", spare, key)
 	var/list/flares = D.part_cells("F")
 	if (flares.len > 1)
 		R.warning("It has [flares.len] flare dispensers; a plane uses only one.", flares, "F")
@@ -203,7 +217,7 @@
 		// Axes
 		"car" = list("what" = "A light axis: the steering, springs and drive shafts of a car.", "use" = "Bears up to 800 weight. Enough for cars, small trucks and light carriers.", "how" = "Craft it from 10 steel. Set it on any frame of the laid-out vehicle, clip the sheet to it, then click it to see what is left and to assemble."),
 		"heavy" = list("what" = "A heavy axis: the running gear of trucks and tanks.", "use" = "Bears up to 2500 weight, for armour, turrets and heavy loads.", "how" = "Craft it from 30 steel and use it like a light axis."),
-		"plane" = list("what" = "Airframe controls: control runs, trim and instruments.", "use" = "The axis of a hand-built plane. It bears 800 weight (a twin's wings carry 1400, and 100 more for each section past 4 long).", "how" = "Craft it from 12 steel. Lay airframe sections 3 wide and 3 to 6 long (or 5 wide and 4 to 6 long for a twin), set the controls on one and assemble with the nose along the long side."),
+		"plane" = list("what" = "Airframe controls: control runs, trim and instruments.", "use" = "The axis of a hand-built plane. It bears 800 weight (a twin's wings carry 1400, and 100 more for each section past 4 long; a plane 7 wide 2800 and one 9 wide 5200, and 200 more for each section past the shortest).", "how" = "Craft it from 12 steel. Lay airframe sections 3 wide and 3 to 6 long (5 wide and 4 to 6 long for a twin, 7 wide and 6 to 8 long or 9 wide and 7 to 9 long for a large plane), set the controls on one and assemble with the nose where you want it."),
 		// Frames and tools
 		"s" = list("what" = "A steel vehicle frame: one tile of chassis.", "use" = "Every tile of a vehicle is a frame; together they are its body and carry its parts.", "how" = "Craft it from 2 steel. Lay the frames side by side to fill the drawn rectangle exactly."),
 		"w" = list("what" = "A wood vehicle frame.", "use" = "A cheaper, lighter chassis tile for carts and early cars. It burns.", "how" = "Craft it from 2 softwood and lay it like a steel frame; both mix on one vehicle."),
@@ -218,7 +232,7 @@
 		"M" = list("what" = "A medium fuel tank holding 180 units.", "use" = "Feeds the engine for longer trips.", "how" = "Craft it from 15 steel and stand it on a frame."),
 		"T" = list("what" = "A large fuel tank holding 250 units.", "use" = "Feeds a truck's or a plane's engine on long runs.", "how" = "Craft it from 20 steel and stand it on a frame."),
 		"X" = list("what" = "A huge fuel tank holding 450 units.", "use" = "Feeds a thirsty tank or truck engine for a long time.", "how" = "Craft it from 36 steel and stand it on a frame."),
-		"D" = list("what" = "The driver's seat (a pilot's seat in a plane), with the wheel or column.", "use" = "Where the vehicle is driven or flown from, and where its papers are opened.", "how" = "Craft it from 8 steel and stand it on its frame facing the front. A plane's goes in the wing row, where the cockpit is made around it."),
+		"D" = list("what" = "The driver's seat (a pilot's seat in a plane), with the wheel or column.", "use" = "Where the vehicle is driven or flown from, and where its papers are opened.", "how" = "Craft it from 8 steel and stand it on its frame facing the front. A plane's goes in the second row from the front, where the cockpit is made around it."),
 		"G" = list("what" = "A gunner's seat.", "use" = "A crew seat. In a turret, the gunner aims and fires its gun from it.", "how" = "Craft it from 6 steel and stand it on its frame."),
 		"L" = list("what" = "A loader's seat.", "use" = "Seats the crewman who loads a tank's cannon, so the gunner can keep firing.", "how" = "Craft it from 6 steel and stand it near the turret."),
 		"C" = list("what" = "A commander's seat.", "use" = "Seats the commander, who keeps the vehicle's papers, or a passenger.", "how" = "Craft it from 10 steel and stand it on its frame."),
@@ -227,6 +241,9 @@
 		"P" = list("what" = "A crop duster hopper: a steel spray hopper.", "use" = "In low flight the pilot sprays the crops behind the plane with what it holds.", "how" = "Draw it on a wing section of a plane; the works hangs it there. Fill it with pesticide or fertilizer. By hand, craft it from 10 steel and use it on the wing. Needs Crop Breeding research."),
 		"F" = list("what" = "A flare dispenser.", "use" = "Loaded with flares, it throws them out to draw a guided missile off the plane.", "how" = "Draw it on any spare section of a plane, one a plane; the works fits it inside that section. Load it with flares. By hand, craft it from 4 steel and use it on a section. Needs Missiles research."),
 		"J" = list("what" = "An ejection seat.", "use" = "Throws the pilot clear of a stricken plane.", "how" = "Draw it on any spare section of a plane; the works fits it under the pilot's seat. By hand, craft it from 12 steel and use it on the pilot's section. Needs Aviation & Rocketry research."),
+		"B" = list("what" = "A bomb bay: racks and folding doors in the belly.", "use" = "Carries bombs inside the plane, where they do not slow it.", "how" = "Draw it in the middle of the fuselage behind the cockpit, or in any cabin section of a plane 7 or 9 wide, with nothing else on that section. By hand, craft it from 16 steel and use it on the section. Needs Aviation & Rocketry research."),
+		"S" = list("what" = "A bombsight.", "use" = "Shows the pilot where the next bomb will land, and keeps bombs dropped from high up close together.", "how" = "Draw it on any spare section of a plane, one a plane. By hand, craft it from 3 steel and use it on a section. Needs Powered Flight research."),
+		"V" = list("what" = "A wing flap kit.", "use" = "With the flaps down a plane takes off in a shorter roll, and flies and lands slower.", "how" = "Draw it on any spare section of a plane, one a plane. By hand, craft it from 8 steel and use it on a section. Needs Aviation & Rocketry research."),
 		"H" = list("what" = "A cargo hold: a steel box bolted to the bed.", "use" = "Carries twenty items, bulky ones too, and feeder arms can load it.", "how" = "Craft it from 8 steel, stand it on a frame and bolt it down with a wrench."),
 		// Engines
 		"gasoline" = list("what" = "A 4-stroke gasoline engine: 100 power per 1000 cc.", "use" = "The usual car and truck engine. Burns gasoline.", "how" = "The engine maker makes it for 50 steel per 1000 cc, from 80 to 30000 cc."),

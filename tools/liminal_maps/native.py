@@ -17,7 +17,7 @@ import re
 from .catalog import ARCHETYPES,PLANS
 from .common import canonical_hash
 from .io import read_json,new_output,json_text
-from .rooms import ASSETS,VERSION as ROOMS_VERSION,WALL_LOOKS,pick
+from .rooms import ASSETS,covered,VERSION as ROOMS_VERSION,WALL_LOOKS,pick
 
 EXPORTER_VERSION='liminal-dmm-export/0.2.0'
 KEY_LETTERS='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
@@ -67,6 +67,8 @@ def furniture(o,solid=False):
     if fate and o.get('raised') and fate['into']==2:return _object(path,dir=o['direction'],pixel_y=lift-fate['depth'])  # goes down with its desk
     if o['asset'] in WALL_LOOKS and not fate:return _object(SWALLOWED,prop=path)  # a door that is only a picture on the wall
     if fate:return _object(SWALLOWED,prop=path,into=fate['into'],depth=fate['depth'],dir=o['direction'],turned=fate.get('turned',0),pixel_y=0 if o.get('hung') else lift,density=int(solid))
+    # The big pump's own collision box stands a tile east of its picture.
+    if o['asset']=='boiler':return _object(path,dir=o['direction'],bound_x=0)
     return _object(path,dir=o['direction'],pixel_y=lift)
 
 
@@ -84,7 +86,7 @@ def build_cells(doc):
     if doc['content_version']!=ROOMS_VERSION:raise ExportError('VERSION','the plan was made from other rooms')
     blueprint=doc['blueprint'];width,height=blueprint['width'],blueprint['height'];rows=blueprint['rows']
     if blueprint.get('row_zero')!='SOUTH' or len(rows)!=height or any(len(r)!=width for r in rows):raise ExportError('BLUEPRINT','shape')
-    owner={};floor={};walls={};objects={}
+    owner={};floor={};walls={};objects={};filled=set()
     for room in doc['rooms']:
         if room['rotation']!=0:raise ExportError('ROTATION','only unrotated rooms are exported')
         plan=PLANS[room['archetype']];ox,oy=room['origin']
@@ -95,7 +97,9 @@ def build_cells(doc):
                 owner[p]=room['id']
         for (lx,ly),key in plan['floor'].items():floor[(ox+lx,oy+ly)]=(key,room['id'],(lx,ly))
         for (lx,ly),key in plan['walls'].items():walls[(ox+lx,oy+ly)]=key
-        for o in plan['objects']:objects.setdefault((ox+o['position'][0],oy+o['position'][1]),[]).append(o)
+        for o in plan['objects']:
+            objects.setdefault((ox+o['position'][0],oy+o['position'][1]),[]).append(o)
+            filled.update((ox+x,oy+y) for x,y in covered(o))
     cells={};apertures=[]
     for y in range(height):
         for x in range(width):
@@ -116,7 +120,7 @@ def build_cells(doc):
                 elif solid:raise ExportError('WALKABLE_BLOCKED','blocking asset on walkable '+str(p))
                 else:turf=_floor(*floor[p])
             elif sem=='B':
-                if not solid:raise ExportError('UNMAPPED_SOLID','solid cell without an asset '+str(p))
+                if not solid and p not in filled:raise ExportError('UNMAPPED_SOLID','solid cell without an asset '+str(p))
                 turf=_floor(*floor[p])
             else:raise ExportError('BLUEPRINT','unknown cell '+repr(sem))
             cells[p]=(*(furniture(o,ASSETS[o['asset']][1] and not o.get('hung')) for o in here),turf,AREA)
