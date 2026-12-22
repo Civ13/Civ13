@@ -23313,6 +23313,7 @@
 ":squad_camera_picture": ["atom/center", "Returns the picture of the tiles round center as a list of appearances."],
 ":squad_camera_rank": ["mob/living/human/viewer, mob/living/human/H", "Returns the order group of teammate H for viewer: 1 fire team, 2 squad, 3 the rest of the side."],
 ":squad_camera_shade": ["turf/T", "Returns how black (0 to SQUAD_CAMERA_DARKEST) the camera draws turf T for its light."],
+":squad_camera_show_body": ["mutable_appearance/M, atom/A", "Shows copy M of A although a limb rig (dancing.dm) hides A under pieces that a copy doesn't have."],
 ":squad_camera_viewer_ok": ["mob/living/human/H", "Returns TRUE when H can have the squad camera inset up: awake, in the body and wearing a helmet camera."],
 ":squad_colour_hex": ["squad", "Returns the hex colour for squad number squad, or null when invalid."],
 ":squad_colour_name": ["squad", "Returns the colour name for squad number squad, or null when invalid."],

@@ -731,6 +731,7 @@
 			var/mutable_appearance/M = new(image(A, dir = facing(A.dir)))
 			if (ismob(A) && A:creature_depth_hidden)
 				M.render_target = null
+			squad_camera_show_body(M, A)
 			fit(M, tile[4] + 4 + min(0.99, max(0, creature_depth_true_layer(A)) / 100), tile[6])
 			// Where a trunk stands inside its tile is not height.
 			if (istype(A, /obj/structure/wild))

@@ -161,6 +161,15 @@ var/side_view_probe_checks = 0
 			side_view_probe_assert(body.layer < MOB_LAYER + 0.5 && drawn.layer > 20 && drawn.blend_mode == BLEND_INSET_OVERLAY, "clothes_over_the_body")
 	side_view_probe_assert(worn == 1, "clothed_person_drawn_once")
 
+	// Someone whose limbs are drawn by a rig is hidden on the map, and still shows here and in the squad camera.
+	var/obj/effect/dance_rig/rig = new(null, walker)
+	side_view_probe_assert(walker.alpha == 0, "rig_hides_the_body")
+	picture = V.picture()
+	found = side_view_probe_find(picture, "human_f_s")
+	side_view_probe_assert(found.len == 1 && found[1]:alpha == 255, "rigged_person_shows")
+	side_view_probe_assert(squad_camera_copy(walker, 0, 0, 4).alpha == 255, "rigged_person_in_the_squad_camera")
+	qdel(rig)
+
 	// A house on a slope stands level, at its door.
 	new /obj/roof/wood(locate(4, 20, 1))
 	new /obj/roof/wood(locate(5, 20, 1))
