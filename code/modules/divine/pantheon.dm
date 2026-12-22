@@ -129,6 +129,9 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 			var/list/row = pantheon_clean_relation(pair, raw["relations"][pair])
 			if (row)
 				rel[pair] = row
+	var/list/wars = divine_wars_clean(raw["wars"]) // divine_holy_war.dm
+	if (wars)
+		pantheon_data["wars"] = wars
 	return pantheon_data
 
 /proc/pantheon_save()
@@ -173,7 +176,13 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 	var/list/blessings = divine_blessings_clean(row["blessings"]) // divine_domains.dm
 	if (blessings)
 		.["blessings"] = blessings
-	for (var/field in list("last_played", "fell_at", "since", "domains_at", "avatar_barred"))
+	var/list/trials = divine_trials_clean(row["trials"]) // divine_trials.dm
+	if (trials)
+		.["trials"] = trials
+	var/list/champion = divine_champion_clean(row["champion"]) // divine_trials.dm
+	if (champion)
+		.["champion"] = champion
+	for (var/field in list("last_played", "fell_at", "since", "domains_at", "avatar_barred", "war_ended", "war_bonus_until"))
 		if (isnum(row[field]))
 			.[field] = row[field]
 	if (istext(row["player"]))

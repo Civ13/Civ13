@@ -61,6 +61,19 @@ class GodWindowSources(unittest.TestCase):
         self.assertIn('god_window_refresh(god)', body(read('code/modules/divine/faith_gods.dm'), '/proc/faith_god_tell('))
         self.assertIn('god_window_prayer_heard(deity, src, msg)', read('code/game/mob/pray.dm'))
 
+    def test_record_keeps_what_the_gods_store(self):
+        # Everything written into a god's row must be read back, or a restart loses it.
+        clean = body(read('code/modules/divine/pantheon.dm'), '/proc/pantheon_clean_god(')
+        written = set()
+        for path in sorted((ROOT / 'code/modules/divine').glob('*.dm')):
+            source = path.read_text(encoding='utf-8')
+            for proc in source.split('\n/')[1:]:
+                if 'L["gods"][' in proc:
+                    written |= set(re.findall(r'\brow\["(\w+)"\] = ', proc))
+        self.assertTrue({'trials', 'champion', 'war_ended', 'war_bonus_until', 'saints', 'blessings'} <= written)
+        self.assertEqual({f for f in written if '"%s"' % f not in clean}, set())
+        self.assertIn('divine_wars_clean(raw["wars"])', read('code/modules/divine/pantheon.dm'))
+
 
 if __name__ == '__main__':
     unittest.main()

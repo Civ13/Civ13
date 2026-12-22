@@ -297,7 +297,7 @@ var/global/list/god_window_prayers = null
 		for (var/act in row["domains"])
 			var/why = divine_act_refusal(claim, act)
 			items += list(panel_item("[divine_act_name(act)] ([act])", "[divine_act_about(act)] Costs [divine_act_cost(claim, act)].[why ? " Not now: [why]." : ""]", list(panel_button("Work it", "act", act, disabled = !!why))))
-	. += list(panel_section("Domain acts, [god_window_left(claim, "act", "act_daily", 3)] left today", notes = list("Your reserve holds [round(divine_reserve_of(claim))]."), items = items, empty = "Choose your domains first, in Today under Pantheon. Each gives you one act."))
+	. += list(panel_section("Domain acts, [god_window_left(claim, "act", "act_daily", 3)] left today", notes = list("Your reserve holds [round(divine_reserve_of(claim))]."), items = items, empty = "Choose your domains first, in Today under Pantheon, to get one act for each."))
 	var/list/rites = list()
 	var/list/kinds = divine_rite_kinds()
 	for (var/kind in kinds)
