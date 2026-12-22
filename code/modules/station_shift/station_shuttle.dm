@@ -159,6 +159,12 @@
 /datum/station_shuttle/proc/deck_storey()
 	return marker.storey_fitting
 
+/// Returns the box she sweeps between her dock and her holding point, a tile over on every side, as list(west, south, east, north), or null.
+/datum/station_shuttle/proc/lane_box()
+	if (!marker || QDELETED(marker) || !body)
+		return null
+	return list(marker.dock_x + min(0, lane) - 1, marker.dock_y - 1, marker.dock_x + max(0, lane) + marker.width, marker.dock_y + marker.height)
+
 /// Flies her out to the holding point, then calls back. She waits for her hatches to shut first.
 /datum/station_shuttle/proc/fly_out(datum/callback/arrival)
 	fly_to(marker.dock_x + lane, arrival, 2 SECONDS)

@@ -15,6 +15,9 @@
 
 #define CARGO_START_BUDGET 3000
 #define CARGO_FREIGHTER_DELAY 3000 // deciseconds from the first order to the freighter
+#define CARGO_FREIGHTER_LEAD (60 SECONDS) // before that it comes into sight
+#define CARGO_FREIGHTER_LATE (90 SECONDS) // it waits this long past its time for the way in to clear
+#define CARGO_PORT_RANGE 14 // tiles from a pad to the docking port it flies in to
 #define CARGO_EMPTY_CRATE 50 // credits for an empty crate sent back
 #define CARGO_SHEET_VALUE 2 // credits per sheet of building material
 #define CARGO_MAX_REQUESTS 30
@@ -98,6 +101,7 @@
 	var/list/displays = list()
 	var/freighter_timer
 	var/freighter_due = 0 // world.time it calls
+	var/tmp/datum/weakref/freighter_craft // the freighter flying in, where one can
 	var/list/log = list() // the last few lines of what happened
 
 /// Returns the station's cargo office, made on first use.
@@ -155,8 +159,46 @@
 	if (freighter_timer)
 		return FALSE
 	freighter_due = world.time + CARGO_FREIGHTER_DELAY
-	freighter_timer = addtimer(CALLBACK(src, PROC_REF(freighter_arrives)), CARGO_FREIGHTER_DELAY, TIMER_STOPPABLE)
+	freighter_timer = addtimer(CALLBACK(src, PROC_REF(freighter_in_sight)), CARGO_FREIGHTER_DELAY - CARGO_FREIGHTER_LEAD, TIMER_STOPPABLE)
 	return TRUE
+
+// The freighter flies in to a docking port on the pads' deck
+// (space_traffic/space_freighter.dm) and calls when she has docked. With no
+// free port near the pads, or when something keeps her out, she calls anyway:
+// at the time she was due, or CARGO_FREIGHTER_LATE after it.
+/// The freighter comes into sight a minute before she is due.
+/datum/station_cargo/proc/freighter_in_sight()
+	freighter_timer = null
+	var/obj/structure/docking_port/P = freighter_port()
+	var/obj/structure/space_freighter/F = P ? space_freighter_send(P, "Cargo freighter", null, CALLBACK(src, PROC_REF(freighter_docked))) : null
+	freighter_craft = F ? WEAKREF(F) : null
+	if (F)
+		note("The freighter is flying in to port [P.approach_label()].")
+	freighter_timer = addtimer(CALLBACK(src, PROC_REF(freighter_arrives)), CARGO_FREIGHTER_LEAD + (F ? CARGO_FREIGHTER_LATE : 0), TIMER_STOPPABLE)
+
+/// Called when the freighter has docked: she calls now.
+/datum/station_cargo/proc/freighter_docked()
+	// Late, it has called without her, and the desk may have sent for the next one.
+	if (!freighter_timer || world.time < freighter_due - CARGO_FREIGHTER_LEAD)
+		return
+	deltimer(freighter_timer)
+	freighter_arrives()
+
+/// Returns the free docking port on the pads' storey nearest to a pad, or null. Only a map with open space round its station has one.
+/datum/station_cargo/proc/freighter_port()
+	if (!open_space_eva())
+		return null
+	var/best = CARGO_PORT_RANGE + 1
+	for (var/obj/structure/cargo_pad/pad in pads)
+		if (QDELETED(pad) || !isturf(pad.loc))
+			continue
+		for (var/obj/structure/docking_port/P in orbit_docking_ports)
+			if (QDELETED(P) || !isturf(P.loc) || P.z != pad.z || !same_storey(P, pad) || !P.approach_way() || P.approach_busy())
+				continue
+			var/dist = get_dist(P, pad)
+			if (dist < best)
+				best = dist
+				. = P
 
 /// Returns the seconds until the freighter calls, or null when it is not coming.
 /datum/station_cargo/proc/freighter_eta()
@@ -373,6 +415,9 @@
 
 #undef CARGO_START_BUDGET
 #undef CARGO_FREIGHTER_DELAY
+#undef CARGO_FREIGHTER_LEAD
+#undef CARGO_FREIGHTER_LATE
+#undef CARGO_PORT_RANGE
 #undef CARGO_EMPTY_CRATE
 #undef CARGO_SHEET_VALUE
 #undef CARGO_MAX_REQUESTS

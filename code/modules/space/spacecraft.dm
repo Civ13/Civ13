@@ -247,6 +247,9 @@ var/global/list/spacecraft_helms = list()
 	var/lot = berth_lot || orbit_lot_of(origin())
 	if (lot && !orbit_lot_inside(D, lot, 1))
 		return "the edge of the space she lies in"
+	// A freighter stands on one tile and covers more (space_traffic/space_freighter.dm).
+	if (space_freighter_hull_at(D))
+		return "a freighter in the way at [D.x],[D.y]"
 	return ..()
 
 // Clear space for her in a lot, nearest its middle: list(x, y, level) for

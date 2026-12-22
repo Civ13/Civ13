@@ -68,6 +68,15 @@
 	var/way = approach_way()
 	return way ? get_step(loc, way) : null
 
+/// Returns the first tile inside the station behind this port's hatch, or null.
+/obj/structure/docking_port/proc/approach_inside()
+	var/way = approach_way()
+	if (!way)
+		return null
+	var/turf/T = get_step(loc, turn(way, 180))
+	// Set outside the hatch, the hatch is the tile between.
+	return docking_view_port_way(src) ? T : get_step(T, turn(way, 180))
+
 // along: tiles out from the tile she docks on. cross: tiles right of the
 // centre line, looking the way she comes in.
 /// Returns where a point lies in this port's corridor as list(along, cross), or null.

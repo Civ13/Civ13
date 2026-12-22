@@ -108,6 +108,8 @@
 		. += O
 	for (var/obj/structure/orbit_pod/P in orbit_pods)
 		. += P
+	. += station_shuttle_hulls()
+	. += space_freighters()
 	. += space_traffic_others()
 	. -= null
 	var/list/all = .

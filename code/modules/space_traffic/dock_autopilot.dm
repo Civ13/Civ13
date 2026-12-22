@@ -46,6 +46,7 @@
 	var/reason = "" // why she last broke off or stopped
 	var/slowed = FALSE // a controller told her to slow down
 	var/list/route // the ways of the tiles still to go to the corridor, first at the end
+	var/joins_at = 0 // how far out on the centre line the route ends
 	var/replans = 0
 	var/back_left = 0
 	var/timer
@@ -83,6 +84,14 @@
 /// Returns the craft's hull as list(dx, dy) offsets from her docking hatch.
 /datum/dock_autopilot/proc/hull()
 	return list()
+
+/// Returns the tiles of hull() that are the craft's own ground now. A craft not yet in sight has none.
+/datum/dock_autopilot/proc/own_tiles()
+	return hull()
+
+/// Returns TRUE when a pod or satellite S, which reaches over more tiles than it stands on, is in the craft's way there.
+/datum/dock_autopilot/proc/wide_counts(obj/structure/S)
+	return TRUE
 
 /// Returns what stands on tile T in the craft's way, or null when it is clear.
 /datum/dock_autopilot/proc/tile_blocked(turf/T)
@@ -343,7 +352,8 @@
 		next_turn(1)
 		return
 	var/dir = route[route.len]
-	var/delay = tile_time(DOCK_SLOW_RANGE + 1)
+	// Slow only where the route ends hard by the port.
+	var/delay = tile_time(min(DOCK_SLOW_RANGE + 1, joins_at + route.len))
 	why = blocked_ahead(dir, 1) || step_craft(dir, delay)
 	if (phase != "lineup")
 		return
@@ -490,8 +500,10 @@
 				return
 			// A pod stands on one tile and reaches over more (orbit_pods.dm).
 			var/obj/structure/orbit_pod/P = orbit_pod_hull_at(T, craft)
-			if (P)
+			if (P && wide_counts(P))
 				return "[P.name] in the way at [T.x],[T.y]"
+			if (space_freighter_hull_at(T, craft))
+				return "a freighter in the way at [T.x],[T.y]"
 
 // The room round her and the port, one entry a tile: TRUE where something
 // other than she herself stands. grid_sum holds the running sums, so that a
@@ -506,7 +518,7 @@
 	grid_w = min(edge[3], max(at[1], px) + DOCK_SEARCH_EDGE) - grid_x + 1
 	grid_h = min(edge[4], max(at[2], py) + DOCK_SEARCH_EDGE) - grid_y + 1
 	var/list/own = list()
-	for (var/list/O in hull())
+	for (var/list/O in own_tiles())
 		own["[at[1] + O[1]],[at[2] + O[2]]"] = TRUE
 	var/list/found = list()
 	var/list/sums = list()
@@ -522,11 +534,17 @@
 		CHECK_TICK
 	// Pods and other wide things stand on one tile and reach over more.
 	for (var/obj/structure/orbit_pod/P in orbit_pods)
-		if (!QDELETED(P) && P.z == z0 && P != craft)
+		if (!QDELETED(P) && P.z == z0 && P != craft && wide_counts(P))
 			mark_wide(found, P.x, P.y, 2)
 	for (var/obj/structure/orbit_satellite/S in orbit_satellites)
-		if (!QDELETED(S) && S.z == z0)
+		if (!QDELETED(S) && S.z == z0 && wide_counts(S))
 			mark_wide(found, S.x, S.y, 1)
+	for (var/obj/structure/space_freighter/F in space_freighters())
+		if (QDELETED(F) || !F.density || F.z != z0 || F == craft)
+			continue
+		for (var/ty in max(grid_y, F.y) to min(grid_y + grid_h - 1, F.y + F.high() - 1))
+			for (var/tx in max(grid_x, F.x) to min(grid_x + grid_w - 1, F.x + F.wide() - 1))
+				found[(ty - grid_y) * grid_w + (tx - grid_x) + 1] = TRUE
 	i = 0
 	for (var/row in 0 to grid_h - 1)
 		var/line = 0
@@ -615,6 +633,7 @@
 	route = list()
 	// On the clear centre line already.
 	if (!coords[2] && coords[1] >= 0 && coords[1] <= run)
+		joins_at = coords[1]
 		return null
 	var/way = P.approach_way()
 	var/bx = (way == EAST) - (way == WEST)
@@ -642,6 +661,7 @@
 			var/along = dx * bx + dy * by
 			if (along >= least && along <= run)
 				found = cell
+				joins_at = along
 				break
 		for (var/d in dirs)
 			var/nx = cx + (d == EAST) - (d == WEST)
