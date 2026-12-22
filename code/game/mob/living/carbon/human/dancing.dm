@@ -11,7 +11,7 @@
 // own picture is see-through (alpha 0), which the pieces do not inherit.
 //
 // One rig does one thing at a time: a dance (dance_steps.dm, dance_moves.dm,
-// dance_crews.dm), a way of moving (limb_gaits.dm) or work (limb_work.dm).
+// dance_crews.dm), a way of moving (limb_gaits.dm), work (limb_work.dm) or music (limb_music.dm).
 //
 // A pose is a list of numbers, all 0 when standing still; see DANCE_POSE below.
 // The steps of each dance are in dance_steps.dm.
@@ -386,6 +386,7 @@ var/global/list/dance_hold_cache = null
 		var/image/I = owner.dance_held_overlay(s == "r")
 		if (istype(I))
 			holds[s] = shield_on(s) ? dance_hold_middle(I, facing) : dance_hold(I, facing, side ? -3 * mirror : -0.5 + (s == "r" ? -6.5 : 6.5) * mirror, DANCE_FIST_Y)
+	place_music()
 
 /// Sets every piece's masks for the way the dancer faces.
 /obj/effect/dance_rig/proc/cut()
@@ -437,6 +438,7 @@ var/global/list/dance_hold_cache = null
 		// Side on, the far arm and leg are copies of the near ones, a little darker.
 		P.color = (new_dir & (EAST | WEST)) && i <= 5 && P.mask ? "#c4c4c4" : null
 	cut()
+	place_music()
 
 /// Turns point x, y clockwise by degrees about 0, 0 and returns list(x, y).
 /proc/dance_turned(x, y, degrees)
@@ -542,7 +544,12 @@ var/global/list/dance_hold_cache = null
 					turn = mode == LIMBS_DANCE && sign[s] * fore < 0 ? 0 : fore * -0.3
 				var/list/fist = dance_turned(0, (DANCE_FIST_Y - DANCE_ELBOW_Y) * arm_length, fore)
 				out["[s]_held"] = dance_joint_matrix(hold[1], hold[2], list(elbow[1] + shoulder[1] + fist[1] + (hold[1] - elbow_x) * apart, elbow[2] + shoulder[2] + fist[2] + (hold[2] - DANCE_FIST_Y) * apart), turn)
+		if (pieces["tune"])
+			var/list/at = dance_turned(0, (DANCE_FIST_Y - DANCE_ELBOW_Y) * arm_length, fore)
+			out["[s]_stick"] = playing_music() ? stick_matrix(s, list(elbow[1] + shoulder[1] + at[1], elbow[2] + shoulder[2] + at[2])) : matrix()
 		ends += list(shoulder, list(elbow[1] + shoulder[1] + hand[1], elbow[2] + shoulder[2] + hand[2]))
+	if (pieces["tune"])
+		out["tune"] = playing_music() ? music_matrix(out) : matrix()
 	// The whole body: turned about the waist, then set down so whatever is lowest touches the ground.
 	var/spin = P["spin"]
 	var/tall = 1 - P["squash"]

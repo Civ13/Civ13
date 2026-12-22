@@ -83,6 +83,8 @@ var/global/list/limb_gait_tracks = null
 		find_holds()
 	if (facing != way)
 		face(way)
+	if (owner.limb_music)
+		find_holds()
 	gait = new_gait
 	gait_round = length
 	gait_start = world.time - phase * length / GAIT_KEYS
@@ -113,7 +115,10 @@ var/global/list/limb_gait_tracks = null
 	var/me = ++run
 	while (run == me)
 		if (world.time >= gait_until)
-			rest(2)
+			if (owner && owner.limb_music && owner.limbs_can())
+				play_stroke(2)
+			else
+				rest(2)
 			return
 		if (!owner || !owner.limbs_can())
 			qdel(src)
@@ -128,11 +133,15 @@ var/global/list/limb_gait_tracks = null
 		var/list/hold = holds[s]
 		if (hold)
 			key += "-[s][hold[1]],[hold[2]],[shield_on(s)]"
+	// The instrument's piece stays on the rig once it has been played.
+	if (pieces["tune"])
+		key += "-tune[playing_music() ? "[owner.limb_music][limb_music_lie(owner.limb_music_from)]" : ""]"
 	LAZYINITLIST(limb_gait_tracks)
 	if (!limb_gait_tracks[key])
 		var/list/tracks = list()
 		for (var/i = 0 to GAIT_KEYS - 1)
-			tracks += list(pose_matrices(limb_gait_pose(which, i * 360 / GAIT_KEYS, facing)))
+			var/list/P = limb_gait_pose(which, i * 360 / GAIT_KEYS, facing)
+			tracks += list(pose_matrices(playing_music() ? gait_with_music(P, i * 360 / GAIT_KEYS) : P))
 		limb_gait_tracks[key] = tracks
 	return limb_gait_tracks[key]
 
