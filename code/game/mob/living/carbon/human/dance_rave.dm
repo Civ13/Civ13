@@ -226,10 +226,10 @@
 			// Both hands on the rail in front, the knees going, the head going with them.
 			for (var/i = 1 to 4)
 				var/f = i % 2 ? 1 : -1
-				var/list/down = dance_pose(ra = 58, re = 16, la = 54, le = 20, rl = 26, rk = -54, ll = 4, lk = -46, lean = 13, head = 10)
-				var/list/down_f = dance_pose(ra = 30, re = -20, la = 30, le = -20, rl = 24, rk = -44, ll = 24, lk = -44, hip = f * 1.5, head = f * 5, nod = 2.5)
-				var/list/up = dance_pose(ra = 44, re = 6, la = 40, le = 10, rl = 4, rk = -12, ll = -12, lk = -6, lean = 15, head = -8)
-				var/list/up_f = dance_pose(ra = 24, re = -14, la = 24, le = -14, rl = 8, rk = -10, ll = 8, lk = -10, hip = f * 0.5, head = f * -2, nod = 0.5)
+				var/list/down = dance_pose(ra = 74, re = 12, la = 68, le = 16, rl = 38, rk = -74, ll = 14, lk = -64, lean = 14, head = 12, x = 5)
+				var/list/down_f = dance_pose(ra = 36, re = -10, la = 36, le = -10, rl = 34, rk = -64, ll = 34, lk = -64, hip = f * 2, lean = f * 2, head = f * 7, nod = 3.5, y = -8)
+				var/list/up = dance_pose(ra = 54, re = 4, la = 50, le = 8, rl = 4, rk = -10, ll = -12, lk = -6, lean = 15, head = -10, x = 5, hop = 1.5)
+				var/list/up_f = dance_pose(ra = 22, re = -8, la = 22, le = -8, rl = 8, rk = -8, ll = 8, lk = -8, hip = f * 0.5, head = f * -3, nod = -0.5, y = -7, hop = 1.5)
 				. += list(list(0.45, "in", down, down_f), list(0.55, "out", up, up_f))
 		if ("dj decks")
 			// One hand on the headphones, one on the mixer, the head on every beat; hands change over half way.
