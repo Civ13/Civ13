@@ -55,11 +55,12 @@
 			world.log << "step [worker.trip_step] at [world.time / 10]s: [W.x],[W.y], truck [A.x],[A.y]"
 		var/aboard = 0
 		for (var/obj/structure/cargo_hold/hold in away_truck_holds(A, W))
-			aboard += hold.storage.contents.len
+			for (var/obj/item/stack/S in hold.storage)
+				aboard += S.amount
 		most = max(most, aboard)
 		quiet = (worker.busy || worker.route_running || worker.work_spot || worker.haul_load) ? 0 : quiet + 1
 		sleep(2)
-	build_p_check(most >= 8, "the logs ride in the hold: [most] at most")
+	build_p_check(most == 200, "all the logs ride in the hold: [most]")
 	build_p_check(jointext(steps, " ") == "key fuel out load home unload", "the trip goes step by step: [jointext(steps, " ")]")
 	var/home = 0
 	var/left = 0

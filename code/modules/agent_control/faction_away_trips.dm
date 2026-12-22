@@ -97,6 +97,7 @@
 /// Finds a truck and something to do with it. Returns TRUE when the trip is set.
 /datum/agent_character/disconnect/away/proc/find_trip()
 	var/mob/living/human/H = body
+	var/obj/item/vehicle_key/carried_key = trip_key?.loc == H ? trip_key : null
 	SET_WEAK(work_spot, null)
 	for (var/list/row in map.faction_vehicles(H.civilization))
 		var/obj/structure/vehicleparts/axis/A = row["z"] == H.z ? faction_vehicle_axis(row) : null
@@ -111,7 +112,8 @@
 		SET_WEAK(work_spot, A)
 		task = "trip"
 		return TRUE
-	SET_WEAK(trip_key, null)
+	// A key from the last trip is still to be put back (put_away_key()).
+	SET_WEAK(trip_key, carried_key)
 	return FALSE
 
 /// Sets trip_step for A. Returns FALSE when the trip is over or cannot go on.
@@ -126,6 +128,10 @@
 		at_goal = FALSE
 	if (!trip_goal && !cargo.len)
 		return FALSE
+	// Nobody sets out for the key of a truck they could not fuel.
+	var/short = trip_goal && !at_goal && !cargo.len && A.drive_range_tiles() < trip_range(A)
+	if (short && !find_trip_fuel(A))
+		return FALSE
 	if (trip_key.loc != body)
 		trip_step = "key"
 		return TRUE
@@ -133,8 +139,8 @@
 		if (at_goal)
 			trip_step = "load"
 			return TRUE
-		trip_step = A.drive_range_tiles() < trip_range(A) ? "fuel" : "out"
-		return trip_step == "out" || find_trip_fuel(A)
+		trip_step = short ? "fuel" : "out"
+		return TRUE
 	var/turf/place = trip_store_turf(cargo[1])
 	if (!place)
 		return FALSE
