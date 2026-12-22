@@ -16017,6 +16017,7 @@
 "/obj/structure/vehicleparts/axis:body_changed": ["", "Notes that the car's frames or walls changed: its body is worked out again in a moment, once a moving car's frames all stand in place."],
 "/obj/structure/vehicleparts/axis:body_grid": ["", "Returns the car's frames as rows from the front, each from its left side, or null when they are not a full rectangle."],
 "/obj/structure/vehicleparts/axis:body_refresh": ["", "Works out what every frame draws and redraws those that changed."],
+"/obj/structure/vehicleparts/axis:body_refresh_due": ["", "Works the body out again unless a turn has already done so: it is drawn swinging round by now."],
 "/obj/structure/vehicleparts/axis:body_rows": ["side, walled_only = FALSE", "Returns the window rows for the outer walls on side of every frame; walled_only leaves out open sides."],
 "/obj/structure/vehicleparts/axis:body_side_frames": ["side", "Returns the frames in reading order for side: front to rear along a flank, left to right across the front or rear."],
 "/obj/structure/vehicleparts/axis:break_off": ["list/section", "Unbinds section's frames and parts from this vehicle and makes them a wreck. Returns its axis, or the loose frames."],

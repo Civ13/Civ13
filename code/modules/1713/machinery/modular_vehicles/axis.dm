@@ -111,6 +111,9 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			movementloop()
 			return
 	else
+		// Braked to a stop, or the driver left the wheel.
+		if (!moving)
+			hull_run(FALSE)
 		return
 
 /// Stops the vehicle, resets its speed and updates its wheel icons.

@@ -1250,7 +1250,7 @@ Both double-decker buses are longer than the usual bay: their projects need a cl
 
 Tracked models take **tank tracks** in place of wheels: craft them from steel in the vehicle parts category and drag each one onto the workshop or the vehicle. A rubber wheel will not do for a track. The turret and gun are the last piece of a tank.
 
-Like cars, they roll out with a key and an **empty fuel tank**. Shell racks come empty and no machine guns, ammunition or supplies are included, so bring your own shells and fuel before you take a tank out.
+Like cars, they roll out with a key and an **empty fuel tank**. The traction engine has no fuel tank: it runs on the fire in its furnace. Shell racks come empty and no machine guns, ammunition or supplies are included, so bring your own shells and fuel before you take a tank out.
 
 A tank's turret is the same **tank turret** players craft, already fitted with a tank cannon and a gunner's and a loader's seat. Every vehicle in this table counts as hand-built, so its owners can click the axis to pick a **Turret style**, **Fit new parts** such as a commander's seat stood on the turret's tile, or **Take it apart** and rebuild it, as described under [Modular tanks](#modular-tanks).
 

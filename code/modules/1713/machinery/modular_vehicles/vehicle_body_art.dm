@@ -304,7 +304,12 @@
 	if (body_pending || QDELETED(src))
 		return
 	body_pending = TRUE
-	addtimer(CALLBACK(src, PROC_REF(body_refresh)), 1)
+	addtimer(CALLBACK(src, PROC_REF(body_refresh_due)), 1)
+
+/// Works the body out again unless a turn has already done so: it is drawn swinging round by now.
+/obj/structure/vehicleparts/axis/proc/body_refresh_due()
+	if (body_pending)
+		body_refresh()
 
 /// Works out what every frame draws and redraws those that changed.
 /obj/structure/vehicleparts/axis/proc/body_refresh()
@@ -406,6 +411,19 @@
 	if (buckled_mob)
 		buckled_mob.pixel_x = pixel_x
 		buckled_mob.pixel_y = pixel_y
+
+// A turret keeps its own seats where its crew stands (wheels.dm).
+/obj/structure/bed/chair/gunner/fit_airframe()
+	if (!turret)
+		return ..()
+
+/obj/structure/bed/chair/loader/fit_airframe()
+	if (!turret)
+		return ..()
+
+/obj/structure/bed/chair/commander/fit_airframe()
+	if (!turret)
+		return ..()
 
 /// Returns the closed upper storey of a covered bus over a frame that draws look, or null when it is no bus.
 /proc/vehicle_body_cover(list/look, heading, tint)

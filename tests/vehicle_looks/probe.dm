@@ -264,6 +264,31 @@ var/looks_runtime_error = FALSE
 	looks_check(looks_ending(A, "_km"), "a moving tank's tracks run")
 	A.hull_run(FALSE)
 	looks_check(!looks_ending(A, "_km") && looks_ending(A, "_k"), "a stopped tank's tracks stand still")
+	// The brakes and a driver who leaves the wheel only clear moving; the loop sees it.
+	A.hull_run(TRUE)
+	A.moving = FALSE
+	A.movementloop()
+	looks_check(!looks_ending(A, "_km"), "a tank braked to a stop has still tracks")
+	// A seat by the near wall is drawn higher, but a turret places its own crew.
+	var/obj/structure/vehicleparts/frame/near = null
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		if (vehicle_body_seat_lift(F.body_look(), F.dir))
+			near = F
+			break
+	if (near)
+		var/obj/structure/turret/gun = new(near.loc)
+		for (var/path in list(/obj/structure/bed/chair/gunner, /obj/structure/bed/chair/loader, /obj/structure/bed/chair/commander))
+			var/obj/structure/bed/chair/gunner/seat = new path(near.loc)
+			seat.fit_airframe()
+			looks_check(seat.pixel_y > initial(seat.pixel_y), "a loose [seat] is drawn higher by the near wall")
+			seat.setup(gun)
+			var/at = "[seat.pixel_x],[seat.pixel_y]"
+			seat.fit_airframe()
+			looks_check("[seat.pixel_x],[seat.pixel_y]" == at, "the turret keeps its [seat] in place")
+			qdel(seat)
+		qdel(gun)
+	else
+		looks_check(FALSE, "a tank has a near wall")
 	for (var/obj/structure/vehicleparts/frame/F in A.components)
 		if (F.mwheel)
 			F.mwheel.broken = TRUE
@@ -428,6 +453,13 @@ var/looks_runtime_error = FALSE
 		if (want ? !(want in F.vis_contents) : length(F.vis_contents))
 			wrong++
 	looks_check(!wrong, "her hull is drawn for the new heading before the turn starts to swing")
+	var/list/drawn = A.body_looks
+	A.body_looks = list("kept")
+	A.body_count = -1
+	A.body_refresh_due()
+	looks_check(A.body_count == -1, "the wait that the turn overtook draws nothing more")
+	A.body_looks = drawn
+	A.body_count = A.components.len
 	looks_scrap(A)
 	for (var/turf/W in block(locate(4, 4, 1), locate(18, 18, 1)))
 		W.ChangeTurf(/turf/floor/plating)
