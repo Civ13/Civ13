@@ -47,11 +47,17 @@
 #define SIDE_VIEW_CHECK 5
 #define SIDE_VIEW_REDRAW 10
 #define SIDE_VIEW_REBUILD 50
+// Deciseconds the floor heights of buildings are kept, and the most tiles taken as one building.
+#define SIDE_VIEW_LEVELS_KEPT 300
+#define SIDE_VIEW_BUILDING 1000
 // Someone who has touched nothing for this long gets no new pictures until they do.
 #define SIDE_VIEW_AWAY 1200
 #define SIDE_VIEW_SKY "#7f97a3"
 #define SIDE_VIEW_EARTH "#5b4a3a"
+#define SIDE_VIEW_UNSEEN "#2a2622"
 #define SIDE_VIEW_HAZE 26
+// Someone on a tile lit less than this is lost in the dark.
+#define SIDE_VIEW_DARK 0.3
 // How much smaller each farther row is, and the height everything closes in on.
 #define SIDE_VIEW_SHRINK 0.05
 #define SIDE_VIEW_EYE (SIDE_VIEW_GROUND + 60)
@@ -129,12 +135,12 @@
 	view = null
 	return ..()
 
-// The picture at full scale, drawn at half size in the inset. The anchor stays
-// inside the view: one outside it would make the game view larger.
+// The picture at full scale, drawn at half size in the inset. The whole of it
+// must fit in the view before it is made smaller, or the game view grows.
 /obj/screen/side_view/picture
 	icon = 'icons/mob/screen/side_view_backdrop.dmi'
 	icon_state = "backdrop"
-	screen_loc = "WEST:4,NORTH-3:12"
+	screen_loc = "WEST,NORTH-6"
 	appearance_flags = KEEP_TOGETHER
 	// Full-screen effects (pain, blacking out) draw over it, as over the squad camera.
 	layer = 0.005
@@ -146,7 +152,7 @@
 	maptext_x = 6
 	maptext_y = 3
 	maptext_width = 120
-	maptext_height = 12
+	maptext_height = 14
 
 /obj/screen/side_view/button
 	icon = 'icons/mob/screen/squad_camera_buttons.dmi'
@@ -206,6 +212,9 @@
 	var/tmp/list/tiles = null
 	/// How large the row being drawn is, 1 for the player's own.
 	var/tmp/zoom = 1
+	/// The height each building stands at: tile = level, or -1 for a tile with no building.
+	var/tmp/list/levels = null
+	var/tmp/levels_at = 0
 	/// Level ground gathered so far: list(x, width, y, colour, layer base, row, light, rise).
 	var/tmp/list/ground_run = null
 	/// People and things in the last picture.
@@ -275,7 +284,7 @@
 			B.screen_loc = "[SIDE_VIEW_MAP]:14:[at],7:12"
 			at += 16
 	else
-		screen.transform = matrix(0.5, 0, -SIDE_VIEW_WIDE / 4, 0, 0.5, -SIDE_VIEW_HIGH / 4)
+		screen.transform = matrix(0.5, 0, 4 - SIDE_VIEW_WIDE / 4, 0, 0.5, 108 - SIDE_VIEW_HIGH / 4)
 	label()
 
 /// Writes which way the picture looks.
@@ -402,6 +411,65 @@
 /datum/side_view/proc/level_ground(turf/T)
 	return T.density || (locate(/obj/covers) in T)
 
+/// TRUE when T is part of a building: it has a roof or an upper storey.
+/datum/side_view/proc/is_building(turf/T)
+	if (locate(/obj/roof) in T)
+		return TRUE
+	for (var/obj/structure/loft/P in T)
+		if (P.loc == T && P.storey > 0)
+			return TRUE
+	return FALSE
+
+/// The height, in levels, of the ground floor of the building at T, or null when there is none. A building on a slope
+/// stands level, at the height of the ground at its outer doors, or at its middle height when it has none.
+/datum/side_view/proc/building_level(turf/T)
+	if (!levels || world.time >= levels_at + SIDE_VIEW_LEVELS_KEPT)
+		levels = list()
+		levels_at = world.time
+	. = levels[T]
+	if (!isnull(.))
+		return . < 0 ? null : .
+	if (!is_building(T))
+		levels[T] = -1
+		return null
+	var/list/found = list(T)
+	found[T] = TRUE
+	var/total = 0
+	var/door_total = 0
+	var/doors = 0
+	for (var/i = 1, i <= found.len, i++)
+		var/turf/F = found[i]
+		var/height = terrain_height_at(F)
+		total += height
+		var/outer = FALSE
+		for (var/d in cardinal)
+			var/turf/N = get_step(F, d)
+			if (!N || found[N])
+				continue
+			if (!is_building(N))
+				levels[N] = -1
+				outer = TRUE
+			else if (found.len < SIDE_VIEW_BUILDING)
+				found[N] = TRUE
+		if (outer && (locate(/obj/structure/simple_door) in F))
+			door_total += height
+			doors++
+	. = doors ? door_total / doors : total / found.len
+	for (var/turf/F in found)
+		levels[F] = .
+
+/// Returns the wall next to T, for the wall that a door or window in T is set in.
+/datum/side_view/proc/wall_beside(turf/T)
+	for (var/d in cardinal)
+		var/turf/N = get_step(T, d)
+		if (!N)
+			continue
+		if (N.density)
+			return N
+		for (var/obj/covers/C in N)
+			if (C.density && C.loc == N && !storey_of(C))
+				return C
+
 /// Returns the picture as a list of appearances, placed from its bottom left corner.
 /datum/side_view/proc/picture()
 	var/turf/centre = get_turf(viewer)
@@ -421,7 +489,10 @@
 /datum/side_view/proc/draw_shell(turf/centre, list/seen, storey)
 	. = list()
 	tiles = list()
-	var/base_level = terrain_height_at(centre)
+	var/own_building = building_level(centre)
+	var/base_level = own_building
+	if (isnull(base_level))
+		base_level = terrain_height_at(centre)
 	// The floor the player stands on stays at the same height in the picture when they go up or down past the edge of it.
 	var/lift = SIDE_VIEW_GROUND
 	if (storey < 0)
@@ -458,10 +529,16 @@
 				covered = min(covered, hides[strip])
 			var/height = 0
 			var/turf/T = locate(centre.x + column * rx + row * bx, centre.y + column * ry + row * by, centre.z)
-			if (T && seen[T] && covered < SIDE_VIEW_HIGH)
-				var/level = terrain_height_at(T)
+			var/level = T && covered < SIDE_VIEW_HIGH ? building_level(T) : null
+			var/built = !isnull(level)
+			if (T && !seen[T] && built && storey >= 0 && level == own_building)
+				// A room out of sight is only dark.
+				draw_unseen_room(., T, x, round(lift + (level - base_level) * SIDE_VIEW_LEVEL, 1), base)
+			else if (T && covered < SIDE_VIEW_HIGH && (seen[T] || (!row && storey >= 0)))
+				if (!built)
+					level = terrain_height_at(T)
 				var/rise = 0
-				if (!level_ground(T))
+				if (!built && !level_ground(T))
 					var/turf/west = locate(T.x - rx, T.y - ry, T.z)
 					var/turf/east = locate(T.x + rx, T.y + ry, T.z)
 					var/h_west = height_of(west, level)
@@ -469,7 +546,11 @@
 					rise = (h_east - h_west) / 2 * SIDE_VIEW_LEVEL
 					level = (h_west + 2 * level + h_east) / 4
 				var/y = round(lift + (level - base_level) * SIDE_VIEW_LEVEL, 1)
-				height = screen_y(draw_tile(., T, x, y, rise, base, row, covered, storey))
+				if (seen[T])
+					height = screen_y(draw_tile(., T, x, y, rise, base, row, covered, storey))
+				else
+					// Out of sight in the player's own row, the earth goes on.
+					draw_ground(., x, y, rise, SIDE_VIEW_EARTH, base, row, 1)
 			else if (T && covered >= SIDE_VIEW_HIGH)
 				height = covered
 			for (var/strip in first to last)
@@ -526,6 +607,8 @@
 			openings["[storey_of(A)]"] = A
 	if (T.density)
 		walls["0"] = T
+	if (openings["0"] && !walls["0"])
+		walls["0"] = wall_beside(T)
 	if (storey < 0)
 		walls = list()
 		openings = list()
@@ -536,14 +619,14 @@
 	// Down in a cellar, the room is cut out of the earth.
 	if (storey < 0 && floors["[storey]"])
 		var/floor_y = y + storey * SIDE_VIEW_STOREY
-		L += box(x, floor_y, 32, SIDE_VIEW_STOREY - SIDE_VIEW_SLAB, "#2a2622", base + 0.6, 255, 0, 1)
+		L += box(x, floor_y, 32, SIDE_VIEW_STOREY - SIDE_VIEW_SLAB, SIDE_VIEW_UNSEEN, base + 0.6, 255, 0, 1)
 		L += box(x, floor_y - SIDE_VIEW_SLAB, 32, SIDE_VIEW_SLAB, side_view_colour(floors["[storey]"]), base + 0.7, 255, 0, 1)
 	for (var/s in 0 to top)
 		var/at = y + s * SIDE_VIEW_STOREY
 		var/atom/wall = openings["[s]"] || walls["[s]"]
 		if (wall)
 			if (screen_y(at + SIDE_VIEW_STOREY) > covered)
-				draw_wall(L, wall, x, at, base + 1 + s * 0.1, light)
+				draw_wall(L, wall, x, at, base + 1 + s * 0.1, light, walls["[s]"])
 			if (. >= at - SIDE_VIEW_SLAB - 1)
 				. = at + SIDE_VIEW_STOREY
 		if (s && floors["[s]"] && screen_y(at) > covered)
@@ -556,6 +639,16 @@
 		var/at = y + (top + 1) * SIDE_VIEW_STOREY
 		if (screen_y(at + SIDE_VIEW_SLAB) > covered)
 			L += box(x, at, 32, SIDE_VIEW_SLAB, side_view_colour(roof), base + 3, 255, 0, light)
+
+/// Adds a room of a building at T that the player can't see into, with its floor at y, to L.
+/datum/side_view/proc/draw_unseen_room(list/L, turf/T, x, y, base)
+	var/top = 0
+	for (var/obj/structure/loft/P in T)
+		if (P.loc == T)
+			top = max(top, P.storey)
+	var/foot = y + SIDE_VIEW_EYE / 2
+	L += box(x, y - foot, 32, foot, SIDE_VIEW_EARTH, base)
+	L += box(x, y, 32, (top + 1) * SIDE_VIEW_STOREY, SIDE_VIEW_UNSEEN, base + 0.6)
 
 /// Adds a tile's ground to L. Level tiles alike and side by side are drawn as one.
 /datum/side_view/proc/draw_ground(list/L, x, y, rise, colour, base, row, light)
@@ -615,6 +708,8 @@
 				continue
 			if (istype(A, /obj/effect) || istype(A, /obj/roof) || istype(A, /obj/covers) || istype(A, /obj/structure/loft) || istype(A, /atom/movable/lighting_overlay) || is_opening(A))
 				continue
+			if (tile[6] < SIDE_VIEW_DARK && A != viewer && ismob(A))
+				continue
 			var/at = y + storey_of(A) * SIDE_VIEW_STOREY
 			if (screen_y(at + 64) <= covered)
 				continue
@@ -640,7 +735,7 @@
 			M.pixel_x += x
 			M.pixel_y += at - 3
 			shrink(M)
-			. += M
+			. += length(A.overlays) ? hold(M, A.layer) : M
 	zoom = 1
 
 /// Adds A to L as a ladder or stairs from its floor to the next, seen from the side. Returns FALSE when it is neither.
@@ -702,6 +797,19 @@
 	M.pixel_y = floor(move_y)
 	M.transform = matrix((flip ? -wide : wide) / icon_w, 0, move_x - M.pixel_x, rise * zoom / icon_w, tall / icon_h, move_y - M.pixel_y)
 
+/// Puts copy M, with clothes and held things of their own layers, on its map layer inside a holder that takes M's place in
+/// the picture. On M's own high layer its clothes would be drawn behind it.
+/datum/side_view/proc/hold(mutable_appearance/M, own_layer)
+	var/mutable_appearance/H = new
+	H.plane = FLOAT_PLANE
+	H.layer = M.layer
+	H.blend_mode = BLEND_INSET_OVERLAY
+	H.appearance_flags = KEEP_TOGETHER
+	M.layer = own_layer
+	M.blend_mode = BLEND_OVERLAY
+	H.overlays += M
+	return H
+
 /// Makes copy M part of the picture, on the given layer and as dark as its tile.
 /datum/side_view/proc/fit(mutable_appearance/M, layer, light = 1)
 	M.plane = FLOAT_PLANE
@@ -713,8 +821,8 @@
 	if (light < 1 && !M.color)
 		M.color = rgb(255 * light, 255 * light, 255 * light)
 
-/// Adds wall W, or the door or window in it, to L, one storey tall.
-/datum/side_view/proc/draw_wall(list/L, atom/W, x, y, layer, light)
+/// Adds wall W, or the door or window in the wall around it, to L, one storey tall.
+/datum/side_view/proc/draw_wall(list/L, atom/W, x, y, layer, light, atom/around)
 	var/window = istype(W, /obj/structure/window)
 	var/framed = istype(W, /obj/structure/simple_door) || istype(W, /obj/structure/window_frame)
 	if (!window)
@@ -725,7 +833,7 @@
 	if (framed)
 		return
 	// A wall's pattern is softened towards its own colour.
-	L += box(x, y, 32, SIDE_VIEW_STOREY, side_view_colour(W), layer + 0.05, window ? 255 : 225, 0, light)
+	L += box(x, y, 32, SIDE_VIEW_STOREY, side_view_colour(around || W), layer + 0.05, window ? 255 : 225, 0, light)
 	if (window)
 		var/mutable_appearance/M = new
 		M.icon = 'icons/mob/screen/side_view.dmi'
@@ -764,6 +872,10 @@
 
 #undef SIDE_VIEW_HALF
 #undef SIDE_VIEW_REACH
+#undef SIDE_VIEW_UNSEEN
+#undef SIDE_VIEW_DARK
+#undef SIDE_VIEW_LEVELS_KEPT
+#undef SIDE_VIEW_BUILDING
 #undef SIDE_VIEW_SHRINK
 #undef SIDE_VIEW_EYE
 #undef SIDE_VIEW_DEPTH

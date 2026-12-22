@@ -62,7 +62,10 @@ var/side_view_probe_checks = 0
 /// Returns the copies in picture drawn from icon_state (and icon when given).
 /proc/side_view_probe_find(list/picture, icon_state, icon)
 	. = list()
-	for (var/mutable_appearance/M in picture)
+	for (var/mutable_appearance/drawn in picture)
+		var/mutable_appearance/M = drawn
+		if (!M.icon && length(M.overlays)) // someone with clothes, inside a holder
+			M = new /mutable_appearance(M.overlays[1])
 		if (M.icon_state == icon_state && (!icon || M.icon == icon))
 			. += M
 
@@ -145,6 +148,31 @@ var/side_view_probe_checks = 0
 	side_view_probe_assert(abs(abs(heights[2] - heights[1]) - abs(heights[3] - heights[2])) <= 1 && abs(heights[2] - heights[1]) < 40, "farther_storeys_are_smaller")
 	side_view_probe_assert(self.transform.a == 1 && M.transform.a < 1, "farther_people_are_smaller")
 
+	// Clothes keep their place over the body: the copy stays on its map layer, inside a holder.
+	walker.overlays += image(icon = 'icons/mob/uniform.dmi', icon_state = "civuni3", layer = MOB_LAYER + 0.5)
+	picture = V.picture()
+	var/worn = 0
+	for (var/mutable_appearance/drawn in picture)
+		if (drawn.icon || !length(drawn.overlays))
+			continue
+		var/mutable_appearance/body = new(drawn.overlays[1])
+		if (body.icon_state == "human_f_s")
+			worn++
+			side_view_probe_assert(body.layer < MOB_LAYER + 0.5 && drawn.layer > 20 && drawn.blend_mode == BLEND_INSET_OVERLAY, "clothes_over_the_body")
+	side_view_probe_assert(worn == 1, "clothed_person_drawn_once")
+
+	// A house on a slope stands level, at its door.
+	new /obj/roof/wood(locate(4, 20, 1))
+	new /obj/roof/wood(locate(5, 20, 1))
+	new /obj/roof/wood(locate(6, 20, 1))
+	side_view_probe_assert(terrain_height_at(locate(4, 20, 1)) != terrain_height_at(locate(6, 20, 1)), "slope_under_the_house")
+	V.levels = null
+	var/stands = V.building_level(locate(4, 20, 1))
+	side_view_probe_assert(stands == V.building_level(locate(6, 20, 1)) && isnull(V.building_level(locate(8, 20, 1))), "house_stands_level")
+	new /obj/structure/simple_door/key_door/anyone/wood(locate(6, 20, 1))
+	V.levels = null
+	side_view_probe_assert(V.building_level(locate(4, 20, 1)) == terrain_height_at(locate(6, 20, 1)), "house_stands_at_its_door")
+
 	// Looking the other way, the house is behind the camera.
 	V.look = SOUTH
 	picture = V.picture()
@@ -192,6 +220,7 @@ var/side_view_probe_checks = 0
 
 	// Inset and window.
 	side_view_probe_assert(findtext(V.screen.screen_loc, "WEST") == 1, "inset_in_the_corner")
+	side_view_probe_assert(V.screen.screen_loc == "WEST,NORTH-6", "picture_fits_the_view_before_scaling")
 	V.set_popout(TRUE)
 	side_view_probe_assert(findtext(V.screen.screen_loc, "side_view_map") == 1 && !V.frame.icon, "picture_in_its_window")
 	V.set_popout(FALSE)
