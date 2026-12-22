@@ -24,7 +24,7 @@ REACH = 5  # /obj/structure/power_point/outlet/panel
 CABLE = {"mv": S + "cable/medium_voltage", "lv": S + "cable/yellow", "dc": S + "cable/orange"}
 TIER = {"mv": "mv", "lv": "lv", "dc": "lv"}  # cables of one tier join wherever they meet
 # Rooms where the wiring and the steam line are meant to be seen.
-SHOWN = ("Turbine Hall", "Power Storage", "Electrical Substation", "Auxiliary Power", "Reactor Core", "Backup Batteries")
+SHOWN = ("Turbine Hall", "Power Storage", "Electrical Substation", "Auxiliary Power", "Reactor Core", "Reactor Hall", "Backup Batteries")
 # What draws power on the station (powerneeded > 0). native_probe.dm fails on any left without a panel.
 POWERED = tuple(S + t for t in (
     "centrifuge", "closet/fridge", "conversion_plant", "data_", "drill", "factory_arm", "factory_fabricator", "fax_machine",
