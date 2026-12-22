@@ -169,7 +169,9 @@
 	if(counted && map.ruin_map_issued >= RUIN_MAP_DAILY)
 		return null
 	// A tier asks for a ruin of its own world; a map found in play leads to a buried site.
-	var/buried = tier ? null : "tomb"
+	var/buried = tier ? null : buried_plan_choose()
+	if(!tier && !buried)
+		return null
 	var/turf/X = buried ? buried_site_pick(buried_plan(buried)) : ruin_map_pick_site()
 	if(!X)
 		return null

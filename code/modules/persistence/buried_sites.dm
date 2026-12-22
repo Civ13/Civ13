@@ -22,7 +22,9 @@
 //   on that storey. The result is logged, and anything found is deleted and
 //   reported to admins.
 //
-// Plans are /datum/buried_plan (buried_tomb.dm holds the first).
+// Plans are /datum/buried_plan, one file each: buried_tomb.dm, buried_barrow.dm,
+// buried_cistern.dm, buried_church.dm, buried_mine.dm and buried_bunker.dm. Gates,
+// water, bad air and the other working parts are in buried_works.dm.
 // tests/buried_sites/ compares a land before a site and after it, in the world
 // and in its save.
 
@@ -33,21 +35,52 @@
 #define BURIED_PICK_WANTED 12 // spots that fit, out of which the most remote is taken
 #define BURIED_FAR 60 // an X this far from towns and buildings is far enough
 #define BURIED_BUILT_LOOK 30 // how far round a spot built things are looked for
+#define BURIED_CLIMATE_SAMPLES 60 // spots looked at to learn a land's climates
 
 // The open sites, or null while there are none.
 var/global/list/buried_sites = null
 // TRUE while the minute step is scheduled.
 var/global/buried_sites_ticking = FALSE
 
-/// Returns the plan called id ("tomb"), or null.
-/proc/buried_plan(id)
+/// Returns every plan: id = plan.
+/proc/buried_plans()
 	var/static/list/plans
 	if (!plans)
 		plans = list()
 		for (var/path in subtypesof(/datum/buried_plan))
 			var/datum/buried_plan/P = new path
 			plans[P.id] = P
+	return plans
+
+/// Returns the plan called id ("tomb"), or null.
+/proc/buried_plan(id)
+	var/list/plans = buried_plans()
 	return plans[id]
+
+// A land only holds what people could have left there before its own time: no
+// bunker lies under a land that has not reached the age of one.
+/// Returns the id of a site for a new map of this land: one that belongs in its climate and is no younger than its age.
+/proc/buried_plan_choose()
+	var/z = underground_surface_z()
+	var/list/climates = list()
+	for (var/i = 1 to BURIED_CLIMATE_SAMPLES)
+		var/turf/T = locate(rand(1, world.maxx), rand(1, world.maxy), z)
+		var/area/A = T ? get_area(T) : null
+		if (A && A.location == AREA_OUTSIDE)
+			climates[A.climate] = TRUE
+	var/list/suited = list()
+	var/list/possible = list()
+	var/list/plans = buried_plans()
+	for (var/id in plans)
+		var/datum/buried_plan/P = plans[id]
+		if (map && map.ordinal_age < P.min_age)
+			continue
+		possible += id
+		for (var/climate in P.climates)
+			if (climates[climate])
+				suited += id
+				break
+	return suited.len ? pick(suited) : (possible.len ? pick(possible) : null)
 
 //////// Plans ////////
 
@@ -67,7 +100,22 @@ var/global/buried_sites_ticking = FALSE
 	var/list/blocks = null // letter = the wall piece that shuts that tile until it is opened
 	var/list/rough = null // letters dug through bare rock, with no dressed wall round them
 	var/list/things = null // list(x, y, key), each laid by its key
-	var/list/dry_climates = null // climates it is looked for first
+	var/owner_marks = TRUE // its finds bear its owner's name
+	var/rubble_tint = null // the colour of its fallen stone
+	var/list/climates = null // where it belongs; null: anywhere
+	var/min_age = 0 // the age a land must have reached to hold it
+	var/age_word = "ancient" // what its finds are called
+	var/steps_name = "old stone steps"
+	var/steps_desc = "A long flight of worn steps going down into the dark. The roof over them is cracked right across."
+	var/steps_icon = 'icons/obj/stairs.dmi'
+	var/steps_state = "sandstone_stairs"
+	var/steps_leave = "You climb the old steps back into the open."
+	var/list/other_walls = null // letter = list(wall state, name, description): the walls round those floors
+	// Working parts (buried_works.dm).
+	var/list/water = null // letter = share of the height under water (1: to the ceiling)
+	var/water_desc = "Cold, still water. It can be pumped out or bailed."
+	var/list/bad_air = null // letter = "blackdamp" or "firedamp"
+	var/list/works = null // key of a thing to work = list(seconds, what is seen, letters it dries or airs and keys it opens or lights...)
 
 /// Returns the letter at cell x, y, or "." outside the plan.
 /datum/buried_plan/proc/letter(x, y)
@@ -80,7 +128,7 @@ var/global/buried_sites_ticking = FALSE
 /datum/buried_plan/proc/width()
 	return length(rows[1])
 
-/// Returns the type, name, description, icon, icon state, density, tint and top state of the furnishing called key.
+/// Returns the type, name, description, icon, icon state, density, tint, top state and, if it changes, the state it has afterwards, of the furnishing called key.
 /datum/buried_plan/proc/thing(key)
 	return null
 
@@ -207,8 +255,8 @@ var/global/buried_sites_ticking = FALSE
 		if (!buried_site_fit(P, T))
 			continue
 		var/away = buried_settlement_distance(T)
-		var/fits = P.dry_climates && (A.climate in P.dry_climates)
-		if (away >= BURIED_FAR && (fits || !P.dry_climates))
+		var/fits = !P.climates || (A.climate in P.climates)
+		if (away >= BURIED_FAR && fits)
 			return T
 		// Distance from people counts first; the right climate only settles near ties.
 		var/score = away + (fits ? 5 : 0)
@@ -295,6 +343,10 @@ var/global/buried_sites_ticking = FALSE
 	if (!P || !X || laid)
 		return 0
 	dir = NORTH
+	name = P.steps_name
+	desc = P.steps_desc
+	icon = P.steps_icon
+	icon_state = P.steps_state
 	pieces = list()
 	var/turf/one = buried_cell_turf(P, X, -1, -1, flip)
 	var/turf/two = buried_cell_turf(P, X, P.width(), P.rows.len, flip)
@@ -308,6 +360,7 @@ var/global/buried_sites_ticking = FALSE
 			lay_cell(P, X, x, y)
 	for (var/list/entry in P.things)
 		lay_thing(P, X, entry[1], entry[2], entry[3])
+	lay_water_and_air(P, X)
 	for (var/turf/T in block(locate(min_x, min_y, z), locate(max_x, max_y, z)))
 		rock_sight_bump(T)
 	laid = pieces.len
@@ -352,6 +405,7 @@ var/global/buried_sites_ticking = FALSE
 	R.name = look[2]
 	R.desc = look[3]
 	R.site = src
+	R.leave_text = P.steps_leave
 	R.rock_floor_on(storey)
 	pieces += R
 	return R
@@ -385,6 +439,8 @@ var/global/buried_sites_ticking = FALSE
 	B.icon_state = look[5]
 	B.density = look[6]
 	B.color = look[7]
+	if (look.len > 8)
+		B.after_state = look[9]
 	B.storey_fitting_put(storey)
 	if (look[8])
 		var/image/top = image(look[4], look[8])
@@ -449,6 +505,7 @@ var/global/buried_sites_ticking = FALSE
 			exploring++
 			entered = TRUE
 	open_minutes++
+	note_dry_water()
 	empty_minutes = exploring ? 0 : empty_minutes + 1
 	if (entered && empty_minutes >= BURIED_EMPTY_MINUTES)
 		close("its explorers left")
@@ -659,9 +716,10 @@ var/global/buried_sites_ticking = FALSE
 
 /// Gives this wall its look from plan P, joined to the walls round it.
 /obj/structure/rock_face/buried/proc/wall_look(datum/buried_plan/P)
-	name = P.wall_name
-	desc = P.wall_desc
-	icon_state = "[P.wall_state][wall_joins(P)]"
+	var/list/look = P.wall_look_at(cell_x, cell_y)
+	name = look[2]
+	desc = look[3]
+	icon_state = "[look[1]][wall_joins(P)]"
 
 /// Returns the number of the wall picture that joins the walls round this one: 1 north, 2 south, 4 east, 8 west.
 /obj/structure/rock_face/buried/proc/wall_joins(datum/buried_plan/P)
@@ -671,6 +729,16 @@ var/global/buried_sites_ticking = FALSE
 		var/list/step = ways[bit]
 		if (P.wall_at(cell_x + step[1] * (step[1] && site.flip ? -1 : 1), cell_y + step[2]))
 			. += text2num(bit)
+
+/// Returns the state, name and description of the wall at cell x, y: that of the first floor beside it with walls of its own, or the plan's.
+/datum/buried_plan/proc/wall_look_at(x, y)
+	if (other_walls)
+		for (var/dy in list(0, 1, -1))
+			for (var/dx in list(0, 1, -1))
+				var/list/look = other_walls[letter(x + dx, y + dy)]
+				if (look)
+					return look
+	return list(wall_state, wall_name, wall_desc)
 
 /// TRUE when cell x, y is a wall: rock beside a floor.
 /datum/buried_plan/proc/wall_at(x, y)
@@ -708,10 +776,10 @@ var/global/buried_sites_ticking = FALSE
 
 // The foot of the steps, seen from below.
 /obj/structure/rock_face/buried/steps/wall_look(datum/buried_plan/P)
-	name = "old stone steps"
-	desc = "The steps up to the open air."
-	icon = 'icons/obj/stairs.dmi'
-	icon_state = "sandstone_stairs"
+	name = P.steps_name
+	desc = "The way up to the open air."
+	icon = P.steps_icon
+	icon_state = P.steps_state
 	dir = NORTH
 
 /obj/structure/rock_face/buried/steps/attackby(obj/item/W, mob/user)
@@ -721,7 +789,7 @@ var/global/buried_sites_ticking = FALSE
 	if (!istype(user) || !site || !Adjacent(user))
 		return
 	if (get_turf(user) != site.top_turf())
-		to_chat(user, SPAN_NOTICE("Stand at the foot of the steps to climb them."))
+		to_chat(user, SPAN_NOTICE("Stand at the foot of \the [src] to climb."))
 		return
 	if (user.buckled || !user.canmove)
 		to_chat(user, SPAN_WARNING("You can't climb right now."))
@@ -741,11 +809,11 @@ var/global/buried_sites_ticking = FALSE
 	desc = "The roof came down here long ago. It can be dug clear by hand, or faster with a shovel or a pickaxe."
 	icon = 'icons/obj/structures.dmi'
 	icon_state = "debris1"
-	color = "#ebc88c"
 	var/tmp/clear_time = 200
 
 /obj/structure/rock_face/buried/blocked/wall_look(datum/buried_plan/P)
 	icon_state = pick("debris1", "debris2", "debris4")
+	color = P.rubble_tint
 
 /obj/structure/rock_face/buried/blocked/attackby(obj/item/W, mob/user)
 	if (ishuman(user))
@@ -790,6 +858,7 @@ var/global/buried_sites_ticking = FALSE
 	not_disassemblable = TRUE
 	should_save = FALSE
 	var/piece = "" // its key in the plan
+	var/after_state = null // its picture once opened, lit or worked
 	var/tmp/obj/structure/loft_stairs/buried/site = null
 	var/tmp/cell_x = 0
 	var/tmp/cell_y = 0
@@ -851,12 +920,17 @@ var/global/buried_sites_ticking = FALSE
 	for (var/list/lot in P.finds(piece))
 		var/path = lot[1]
 		var/obj/item/I
+		if (path == "book")
+			I = buried_book(T, lot[2], lot[3], lot[4])
+			I.loft_item_put_up(on_storey)
+			. += "\a [I]"
+			continue
 		if (ispath(path, /obj/item/stack))
 			I = rock_storey_drop(T, on_storey, path, lot[2])
 			. += "[lot[2]] [I.name]"
 			continue
 		I = lot.len > 1 ? new path(T, lot[2]) : new path(T)
-		buried_antique(I, site.owner, P.name)
+		buried_antique(I, site.owner, P)
 		I.loft_item_put_up(on_storey)
 		. += "\a [I]"
 
@@ -885,29 +959,45 @@ var/global/buried_sites_ticking = FALSE
 		site.laid = site.pieces.len
 		qdel(src)
 		return
-	icon_state = open_state
+	icon_state = after_state || open_state
 	if (empty_name)
 		name = empty_name
 	desc = "Opened and emptied."
 
-/// Marks I as something owned by owner and found in place: jewellery by its engraving, anything else by its name and description.
-/proc/buried_antique(obj/item/I, owner, place)
+/// Marks I as something owned by owner and found in a site of plan P: jewellery by its engraving, anything else by its name and description.
+/proc/buried_antique(obj/item/I, owner, datum/buried_plan/P)
 	if (istype(I, /obj/item/clothing/accessory/jewellery))
 		var/obj/item/clothing/accessory/jewellery/J = I
-		J.engraving = owner
+		if (P.owner_marks)
+			J.engraving = owner
 		J.update_icon()
 		return
 	if (istype(I, /obj/item/clothing/head/circlet))
 		var/obj/item/clothing/head/circlet/C = I
-		C.engraving = owner
+		if (P.owner_marks)
+			C.engraving = owner
 		C.update_icon()
 		return
-	I.name = "ancient [I.name]"
-	I.desc = "[I.desc] It comes from the [place] of [owner]."
+	I.name = "[P.age_word] [I.name]"
+	// "an old watch", "some old binoculars"
+	I.gender = istype(I, /obj/item/weapon/attachment/scope) ? PLURAL : NEUTER
+	I.desc = "[I.desc] [P.owner_marks ? "It comes from the [P.name] of [owner]." : "It was found in \a [P.name] under the ground."]"
 
 // Lit with any open flame. The light goes out with the piece.
 /obj/structure/buried_piece/brazier
-	var/lit_state = "sandstone_brazier1"
+	after_state = "sandstone_brazier1"
+	var/fuel = "oil" // what still burns in it
+	var/reach = 4
+	var/glow = "#FCDA7C"
+
+/obj/structure/buried_piece/brazier/candles
+	fuel = "wax"
+	reach = 3
+
+/// Lights it.
+/obj/structure/buried_piece/brazier/proc/light_up()
+	set_light(reach, 1, glow)
+	icon_state = after_state
 
 /obj/structure/buried_piece/brazier/attackby(obj/item/W, mob/user)
 	if (light_range)
@@ -915,14 +1005,13 @@ var/global/buried_sites_ticking = FALSE
 		return TRUE
 	if (!isflamesource(W))
 		return ..()
-	set_light(4, 1, "#FCDA7C")
-	icon_state = lit_state
-	user.visible_message(SPAN_NOTICE("[user] lights the old oil in \the [src]."), SPAN_NOTICE("You touch \the [W] to the old oil and it catches."))
+	light_up()
+	user.visible_message(SPAN_NOTICE("[user] lights the old [fuel] in \the [src]."), SPAN_NOTICE("You touch \the [W] to the old [fuel] and it catches."))
 	return TRUE
 
 /obj/structure/buried_piece/brazier/attack_hand(mob/user)
 	if (!light_range)
-		to_chat(user, SPAN_NOTICE("There is still oil in the bowl. An open flame would light it."))
+		to_chat(user, SPAN_NOTICE("There is still [fuel] in it. An open flame would light it."))
 
 // Traps are told by the floor under them when someone steps there (storey_stepped).
 /obj/structure/buried_piece/trap/piece_ready()
@@ -972,12 +1061,20 @@ var/global/buried_sites_ticking = FALSE
 // A loose slab that lets stones go from the roof. A wedge under it stops it.
 /obj/structure/buried_piece/trap/slab
 	var/set_to_fall = TRUE
+	var/safe_state = "pressure_plate_pressed"
+	var/safe_name = "slab"
+	var/safe_desc = "A slab that no longer moves."
+	var/fall_seen = "The slab sinks under %WHO% and stones crash down from the roof!"
+	var/fall_felt = "The slab sinks under your foot and stones crash down on you!"
+	var/wedge_text = "A piece of wood or stone would wedge it."
+	var/wedged_text = "You wedge the slab in place."
+	var/touch_text = "It shifts a little under your hand, and something grates in the roof. A piece of wood or stone would wedge it."
 
 /obj/structure/buried_piece/trap/slab/was_done()
 	set_to_fall = FALSE
-	icon_state = "pressure_plate_pressed"
-	name = "slab"
-	desc = "A slab that no longer moves."
+	icon_state = safe_state
+	name = safe_name
+	desc = safe_desc
 
 /obj/structure/buried_piece/trap/slab/stepped_on(mob/living/human/H)
 	if (!set_to_fall)
@@ -985,7 +1082,7 @@ var/global/buried_sites_ticking = FALSE
 	site.cell_mark(cell_x, cell_y)
 	was_done()
 	playsound(get_turf(src), 'sound/effects/rocksfalling.ogg', 75, TRUE)
-	H.visible_message(SPAN_DANGER("The slab sinks under [H] and stones crash down from the roof!"), SPAN_DANGER("The slab sinks under your foot and stones crash down on you!"))
+	H.visible_message(SPAN_DANGER(replacetext(fall_seen, "%WHO%", "[H]")), SPAN_DANGER(fall_felt))
 	var/zone = pick("head", "chest")
 	H.apply_damage(25, BRUTE, zone, H.run_armor_check(zone, "melee"), used_weapon = "falling stones")
 	H.Weaken(3)
@@ -994,19 +1091,19 @@ var/global/buried_sites_ticking = FALSE
 	if (!set_to_fall || !ishuman(user))
 		return TRUE
 	if (!istype(W, /obj/item/stack/material/wood) && !istype(W, /obj/item/stack/material/stone))
-		to_chat(user, SPAN_NOTICE("A piece of wood or stone would wedge it."))
+		to_chat(user, SPAN_NOTICE(wedge_text))
 		return TRUE
 	var/obj/item/stack/S = W
 	if (!do_after(user, 40, src) || QDELETED(src) || !set_to_fall || !S.use(1))
 		return TRUE
 	site.cell_mark(cell_x, cell_y)
 	was_done()
-	to_chat(user, SPAN_NOTICE("You wedge the slab in place."))
+	to_chat(user, SPAN_NOTICE(wedged_text))
 	return TRUE
 
 /obj/structure/buried_piece/trap/slab/attack_hand(mob/user)
 	if (set_to_fall)
-		to_chat(user, SPAN_WARNING("It shifts a little under your hand, and something grates in the roof. A piece of wood or stone would wedge it."))
+		to_chat(user, SPAN_WARNING(touch_text))
 
 #undef BURIED_EMPTY_MINUTES
 #undef BURIED_OPEN_MINUTES
@@ -1015,3 +1112,4 @@ var/global/buried_sites_ticking = FALSE
 #undef BURIED_PICK_WANTED
 #undef BURIED_FAR
 #undef BURIED_BUILT_LOOK
+#undef BURIED_CLIMATE_SAMPLES

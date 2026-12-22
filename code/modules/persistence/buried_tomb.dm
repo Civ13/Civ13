@@ -20,7 +20,8 @@
 	wall_state = "new_egyptian"
 	wall_name = "painted wall"
 	wall_desc = "Plastered stone, painted in bands of red and black. The dry air has kept the colours."
-	dry_climates = list("desert", "semiarid", "savanna")
+	rubble_tint = "#ebc88c"
+	climates = list("desert", "semiarid", "savanna")
 	rows = list(
 		".................................",
 		".................................",

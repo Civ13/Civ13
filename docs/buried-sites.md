@@ -9,8 +9,27 @@ was. Off until the host turns on the group option `ruins`.
 | Piece | Where |
 | --- | --- |
 | The site: fit, choice of place, laying, closing, restore | `code/modules/persistence/buried_sites.dm` |
-| The first plan, a rock tomb | `code/modules/persistence/buried_tomb.dm` |
+| Gates, water, bad air, later traps, old books | `code/modules/persistence/buried_works.dm` |
+| The plans, one file each | `code/modules/persistence/buried_{tomb,barrow,cistern,church,mine,bunker}.dm` |
 | The map that leads to it | `code/modules/persistence/ruin_maps.dm` (`buried` on the map) |
+
+## The sites
+
+| Id | Place | Belongs in | From age | In the way |
+| --- | --- | --- | --- | --- |
+| `tomb` | Rock tomb of a desert official | desert, semiarid, savanna | 0 | a hidden wall, a staked pit, a slab with stones over it |
+| `barrow` | Ship burial in a mound | tundra, taiga, polar | 0 | bad air in the burial chamber, a cracked roof timber, a hidden room |
+| `cistern` | Roman cistern | semiarid, savanna, temperate | 2 | knee-deep water over drain shafts, a tunnel flooded to the roof |
+| `church` | Crypt of a lost abbey | temperate, taiga | 3 | a portcullis, a cistern flooded to the roof, a walled-up room |
+| `mine` | Silver mine shut after a fall | all but desert and polar | 4 | firedamp, bad air, a flooded level, a roof fall |
+| `bunker` | Command bunker | temperate, taiga, tundra, desert, semiarid | 6 | a rusted door, bad air, a grenade on a wire, a vault that needs current |
+
+`buried_plan_choose` picks for a new map: it samples the land's climates, leaves
+out plans younger than the land's age (`min_age`), and takes any plan that
+belongs there, or any plan old enough when none does.
+
+Each site can be solved from what is written in it: a rune stone, a dead monk's
+tablet, an inscription, a painted board or an order says what to work and why.
 
 ## Where a site goes
 
@@ -41,6 +60,25 @@ No one can dig into the box or cut steps into or out of it while it is open
 Nothing can be built in it. So everything on that storey inside the box belongs
 to the site or was brought there by its visitors.
 
+## Water, air, gates and books
+
+- A plan's `works` are the things to turn, crank or pull. Working one opens the
+  gates and lights the lamps of its keys, and drains or airs the cells of its
+  letters. What was worked is kept on the steps like any opened cell.
+- `water` is the flooded passage of the rock storeys (`storey_rock_floods.dm`):
+  waded when it is shallow, without air when it reaches the ceiling. A cellar
+  pump or a bucket empties it too; `note_dry_water` keeps that over a restart.
+  Water only partly pumped out is back at its level after one.
+- `bad_air` is the mines' damp (`mine_damp.dm`), which here does not clear by
+  itself. A safety lamp and a canary show it, a gas mask or a mine fan answers
+  it, and a flame sets firedamp off.
+- An old book holds one research chapter, never past the land's age nor the one
+  that starts a new age, written in the language of the people who left it. It
+  is studied by someone who reads that language, or copied out into another
+  (`research_tree/book_language.dm`).
+
+All of it is made of pieces that are never saved and go when the site closes.
+
 ## How it goes
 
 A site closes:
@@ -60,17 +98,26 @@ removed and left; anything left is deleted and reported to admins.
 ## Adding a plan
 
 Make a `/datum/buried_plan` with its rows (one letter a tile), floors, blocked
-cells and furnishings, and point maps at its id in `ruin_map_issue`. Finds are
+cells, furnishings, climates and `min_age`; `buried_plan_choose` finds it by itself. Finds are
 made when their piece is opened (`finds`), so nothing unopened exists to be left
-behind. Dangers are pits, falling stones and the dark: nothing undead, nothing
-magic.
+behind. No more than one thing that changes (a find, a trap, a gate, a lamp)
+stands on a cell, because what was done is kept by cell. Dangers are real ones:
+water, bad air, falling stones, old munitions and the dark. Nothing undead,
+nothing magic.
 
 ## Test
 
-`python3 tests/buried_sites/run.py --byond-bin <BYOND bin>` lists everything on
-every tile of a 150x150 land, then lays and closes the tomb both ways up, visits
-it, leaves a body, a crate, blood and the whole treasure in it, saves and loads
-the world with someone inside, lets it close by itself, restarts again, and
-deletes the steps of another. The list must be the same after each. It also
-walks the plan (every tile and find can be reached, every edge is closed in, the
-burial is shut until the hidden wall is found) and checks where sites are put.
+`python3 tests/buried_sites/run.py --byond-bin <BYOND bin>` (about two and a half
+minutes) lists everything on every tile of a 150x150 land. For each of the six
+plans it then lays the place both ways round, checks that its gates hold, opens
+and works everything, takes every find, lights every lamp and closes it, once
+drained and once with its water and bad air still in it. It visits the tomb,
+leaves a body, a crate, blood and the whole treasure in it, saves and loads the
+world with someone inside, lets it close by itself and restarts again. It does
+the same with the church drained and its gate open, springs every trap of the
+barrow, cistern and bunker, and deletes the steps of another site. The list must
+be the same after each.
+
+It also walks every plan (every tile and find can be reached, every edge is
+closed in, every picture exists), and checks where sites are put and which site
+a land gets.

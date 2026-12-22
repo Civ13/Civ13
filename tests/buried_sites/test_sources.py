@@ -15,7 +15,9 @@ def read(path):
 
 
 SITES = read('code/modules/persistence/buried_sites.dm')
-TOMB = read('code/modules/persistence/buried_tomb.dm')
+WORKS = read('code/modules/persistence/buried_works.dm')
+PLANS = {name: read('code/modules/persistence/buried_%s.dm' % name)
+         for name in ('tomb', 'barrow', 'cistern', 'church', 'mine', 'bunker')}
 MAPS = read('code/modules/persistence/ruin_maps.dm')
 ROCK = read('code/modules/multiz/storey_rock.dm')
 PERSIST = read('code/modules/persistence/functions.dm')
@@ -33,7 +35,13 @@ class NothingIsSaved(unittest.TestCase):
             self.assertIn('should_save = FALSE', body(SITES, path + '\n'), path)
         # A rock face turns saving on for itself when it differs from the seed's: these never do.
         self.assertIn('should_save = FALSE', body(SITES, '/obj/structure/rock_face/buried/rock_face_kept_update()'))
-        self.assertNotIn('should_save = TRUE', SITES + TOMB)
+        self.assertIn('should_save = FALSE', body(WORKS, '/obj/structure/cave_floodwater/buried\n'))
+        self.assertNotIn('should_save = TRUE', SITES + WORKS + ''.join(PLANS.values()))
+
+    def test_every_type_a_site_makes_is_one_of_its_own(self):
+        for made in re.findall(r'(?:= new|\+= new) (/obj/\S+?)\(', SITES + WORKS):
+            if not made.startswith('/obj/item/'):
+                self.assertIn('/buried', made)
 
     def test_saved_steps_hold_no_piece(self):
         runtime = body(SITES, '/obj/structure/loft_stairs/buried/persistence_runtime_var(')
@@ -74,29 +82,52 @@ class WhereItGoes(unittest.TestCase):
         self.assertLess(dig.index('M.mark_x = other.x'), dig.index('qdel(M)'))
 
 
-class ThePlan(unittest.TestCase):
-    def setUp(self):
-        self.rows = re.findall(r'^\t\t"([.\w]+)",$', TOMB, re.M)
+class ThePlans(unittest.TestCase):
+    def each(self):
+        for name, text in PLANS.items():
+            with self.subTest(plan=name):
+                rows = re.findall(r'^\t\t"([.\w]+)",$', text, re.M)
+                things = [(int(x), int(y), key) for x, y, key in re.findall(r'list\((\d+), (\d+), "(\w+)"\)', text)]
+                kinds = dict(re.findall(r'^\t\t"(\w+)" = list\((plain|find|/obj/structure/buried_piece[\w/]*), "', text, re.M))
+                yield name, text, rows, things, kinds
 
-    def test_rows_are_even(self):
-        self.assertEqual(1, len({len(row) for row in self.rows}))
+    def test_rows_are_even_and_every_letter_has_a_floor(self):
+        for name, text, rows, _, _ in self.each():
+            self.assertEqual(1, len({len(row) for row in rows}))
+            floors = re.findall(r'"(\w)" = list\("', text[text.index('floors = list('):text.index('blocks = list(')])
+            self.assertLessEqual(set(''.join(rows)) - {'.'}, set(floors))
 
     def test_every_furnishing_stands_on_a_floor_and_is_known(self):
-        things = re.findall(r'list\((\d+), (\d+), "(\w+)"\)', TOMB)
-        self.assertGreater(len(things), 80)
-        known = set(re.findall(r'^\t\t"(\w+)" = list\((?:plain|find|/obj)', TOMB, re.M))
-        cells = set()
-        for x, y, key in things:
-            self.assertNotEqual('.', self.rows[int(y)][int(x)], key)
-            self.assertIn(key, known)
-            if key != 'pitcher_altar':  # set on the table it shares a tile with
-                self.assertNotIn((x, y), cells, (x, y, key))
-                cells.add((x, y))
+        for name, text, rows, things, kinds in self.each():
+            self.assertGreater(len(things), 80)
+            cells = set()
+            for x, y, key in things:
+                self.assertNotEqual('.', rows[y][x], key)
+                self.assertIn(key, kinds)
+                if not kinds[key].endswith('/find/raised'):  # set on the table it shares a tile with
+                    self.assertNotIn((x, y), cells, (x, y, key))
+                    cells.add((x, y))
+            self.assertEqual(set(kinds), {key for _, _, key in things}, 'a furnishing no one placed')
 
     def test_every_find_holds_something(self):
-        finds = body(TOMB, '/datum/buried_plan/tomb/finds(')
-        for key in re.findall(r'^\t\t"(\w+)" = list\((?:find|/obj/structure/buried_piece/find)', TOMB, re.M):
-            self.assertIn('"%s"' % key, finds)
+        for name, text, _, _, kinds in self.each():
+            finds = body(text, '/datum/buried_plan/%s/finds(' % name)
+            for key, kind in kinds.items():
+                if kind == 'find' or '/find' in kind:
+                    self.assertIn('"%s"' % key, finds)
+
+    def test_everything_worked_stands_in_the_plan_and_does_something(self):
+        for name, text, rows, _, kinds in self.each():
+            worked = {key for key, kind in kinds.items() if kind.endswith('/works')}
+            table = re.search(r'\tworks = list\(\n(.*?)\n\t\)', text, re.S)
+            entries = re.findall(r'"(\w+)" = list\(\d+, ".*?", (.*)\),', table.group(1)) if table else []
+            self.assertEqual(worked, {key for key, _ in entries})
+            for _, targets in entries:
+                for target in re.findall(r'"(\w+)"', targets):
+                    self.assertTrue(target in kinds or target in ''.join(rows), target)
+            for key, kind in kinds.items():
+                if kind.endswith('/gate'):
+                    self.assertTrue(any('"%s"' % key in targets for _, targets in entries), key)
 
 
 if __name__ == '__main__':

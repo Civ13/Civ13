@@ -1,7 +1,7 @@
-// Full-source probe of buried sites (persistence/buried_sites.dm): a tomb is
-// laid under open ground, visited, saved and loaded while someone is inside,
-// and taken away, and the land is compared with what it was before, thing by
-// thing (buried_print), each time.
+// Full-source probe of buried sites (persistence/buried_sites.dm): every plan is
+// laid under open ground both ways round, opened, emptied and taken away, and one
+// is visited, saved and loaded while someone is inside. The land is compared with
+// what it was before, thing by thing (buried_print), each time.
 /world
 	maxx = 150
 	maxy = 150
@@ -107,15 +107,47 @@ var/list/buried_receipt = list()
 	. = 0
 	for (var/obj/structure/buried_piece/B in S.pieces)
 		buried_assert(!B.icon_state || (B.icon_state in icon_states(B.icon)), "[label]: no picture [B.icon_state] for [B.piece]")
-		if (!istype(B, /obj/structure/buried_piece/find) && !istype(B, /obj/structure/buried_piece/brazier))
+		if (!istype(B, /obj/structure/buried_piece/find) && !istype(B, /obj/structure/buried_piece/brazier) && !istype(B, /obj/structure/buried_piece/works))
 			continue
 		var/near = FALSE
 		for (var/turf/N in range(1, B))
 			if (reach[N])
 				near = TRUE
+		buried_assert(!B.after_state || (B.after_state in icon_states(B.icon)), "[label]: no picture [B.after_state] for [B.piece]")
 		buried_assert(near, "[label]: [B.piece] at [B.cell_x],[B.cell_y] is out of reach")
 		.++
 	buried_receipt["[label] walls"] = walls
+
+/// Returns how many tiles of standing water and of bad air there are.
+/proc/buried_water_and_air()
+	var/water = 0
+	var/air = 0
+	for (var/obj/structure/cave_floodwater/W in world)
+		if (!QDELETED(W))
+			water++
+	for (var/obj/effect/mine_damp/D in world)
+		if (!QDELETED(D))
+			air++
+	return list(water, air)
+
+/// Works everything there is to work in S.
+/proc/buried_work_all(obj/structure/loft_stairs/buried/S, datum/buried_plan/P)
+	. = 0
+	for (var/obj/structure/buried_piece/works/W in S.pieces.Copy())
+		S.cell_mark(W.cell_x, W.cell_y)
+		W.was_done()
+		S.work_done(P.works[W.piece])
+		.++
+
+/// Opens every find of S for the ground at T. Returns the names of what came out.
+/proc/buried_take_all(obj/structure/loft_stairs/buried/S, turf/T)
+	. = list()
+	for (var/obj/structure/buried_piece/find/F in S.pieces.Copy())
+		var/list/found = F.give_finds(T, S.storey)
+		buried_assert(found.len, "[S.plan_id]: [F.piece] holds something")
+		. += found
+		S.cell_mark(F.cell_x, F.cell_y)
+		F.was_done()
 
 /proc/buried_person(turf/T, name)
 	var/mob/living/human/H = new(T)
@@ -163,6 +195,70 @@ var/list/buried_receipt = list()
 			qdel(A)
 			.++
 
+/// Lays plan P under X both ways round, opens and empties it, and checks that the land is then as before.
+/proc/buried_plan_run(datum/buried_plan/P, turf/X, list/before)
+	for (var/turn in 1 to 2)
+		var/obj/structure/loft_stairs/buried/S
+		if (turn == 1)
+			S = buried_site_open(X, P.id)
+			buried_assert(S && S.storey == -3 && !S.flip, "[P.id] laid at the first storey")
+		else
+			// The same place turned over, a storey further down.
+			S = new(X)
+			S.plan_id = P.id
+			S.storey = -4
+			S.flip = TRUE
+			S.owner = "Test"
+			S.lay()
+		var/label = "[P.id] [turn]"
+		buried_receipt["[label] pieces"] = S.laid
+		buried_assert(rock_storey_dig_refusal(buried_cell_turf(P, X, P.width() - 2, P.rows.len - 2, S.flip), S.storey), "[label]: no digging into the box")
+		buried_assert(!isnull(rock_storey_dig_refusal(locate(S.min_x, S.min_y, 1), S.storey)), "[label]: nor at its edge")
+		buried_assert(isnull(rock_storey_dig_refusal(locate(S.min_x - 1, S.min_y, 1), S.storey)), "[label]: digging goes on outside")
+		var/list/first = buried_reach(S.top_turf(), S.storey)
+		var/list/wet = buried_water_and_air()
+		buried_receipt["[label] water and bad air"] = wet
+		buried_assert(!!wet[1] == !!length(P.water) && !!wet[2] == !!length(P.bad_air), "[label]: water and bad air as planned")
+		buried_assert(buried_open_all(S) >= 1, "[label]: something is shut")
+		var/gates = 0
+		for (var/obj/structure/buried_piece/gate/G in S.pieces)
+			gates++
+			buried_assert(!buried_reach(S.top_turf(), S.storey)[get_step(G, P.id == "church" ? SOUTH : NORTH)], "[label]: the gate holds")
+		buried_assert(gates == (P.id == "church" || P.id == "bunker"), "[label]: [gates] gates")
+		buried_assert(buried_work_all(S, P) == length(P.works), "[label]: everything in works stands in the plan")
+		for (var/obj/structure/buried_piece/gate/G in S.pieces)
+			buried_assert(!G.density, "[label]: the gate opened")
+		// What no works drain, a pump does.
+		for (var/letter in P.water)
+			rock_flood_take(S.water_passage(letter), 1000000)
+		S.note_dry_water()
+		wet = buried_water_and_air()
+		buried_assert(!wet[1] && !wet[2], "[label]: drained and aired, but [wet[1]] wet and [wet[2]] foul tiles are left")
+		var/list/reach = buried_reach(S.top_turf(), S.storey)
+		buried_assert(reach.len > first.len, "[label]: opening it leads further")
+		buried_receipt["[label] finds, lamps and works"] = buried_check_plan(S, label)
+		for (var/obj/structure/buried_piece/brazier/B in S.pieces)
+			B.light_up()
+		if (turn == 1)
+			var/list/found = buried_take_all(S, S.top_turf())
+			buried_receipt["[P.id] finds"] = found
+			for (var/obj/item/I in S.top_turf())
+				buried_assert(storey_of(I) == S.storey, "[label]: [I] was found on storey [storey_of(I)]")
+				qdel(I)
+		else
+			// Closed as it was found, with its water and air in it.
+			for (var/letter in P.water)
+				S.done -= letter
+			for (var/letter in P.bad_air)
+				S.done -= letter
+			S.lay_water_and_air(P, X)
+		S.close("test")
+		buried_assert(!length(buried_sites), "[label]: no site left on the list")
+		wet = buried_water_and_air()
+		buried_assert(!wet[1] && !wet[2] && !length(rock_flood_passages), "[label]: no water or bad air left")
+		buried_same(before, label)
+		sleep(1)
+
 /proc/buried_run()
 	season = "SPRING"
 	map = new /obj/map_metadata/nomads(locate(1, 1, 1))
@@ -173,9 +269,13 @@ var/list/buried_receipt = list()
 	var/area/A = get_area(locate(75, 75, 1))
 	A.location = AREA_OUTSIDE
 	buried_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
+	var/list/plans = buried_plans()
+	buried_assert(plans.len == 6, "six plans")
+	for (var/id in plans)
+		var/datum/buried_plan/plan = plans[id]
+		for (var/row in plan.rows)
+			buried_assert(length(row) == plan.width(), "a row of the [id] is [length(row)] wide")
 	var/datum/buried_plan/P = buried_plan("tomb")
-	for (var/row in P.rows)
-		buried_assert(length(row) == P.width(), "a plan row is [length(row)] wide")
 
 	//////// 1. Laid, walked and taken away
 	var/turf/X = locate(75, 50, 1)
@@ -187,35 +287,8 @@ var/list/buried_receipt = list()
 	X = locate(75, 50, 1)
 	var/list/before = buried_print()
 	buried_receipt["things and tiles compared"] = before.len
-	for (var/turn in 1 to 2)
-		var/obj/structure/loft_stairs/buried/S
-		if (turn == 1)
-			S = buried_site_open(X, "tomb")
-			buried_assert(S && S.storey == -3 && !S.flip, "laid at the first storey")
-		else
-			// The same tomb turned over, a storey further down.
-			S = new(X)
-			S.storey = -4
-			S.flip = TRUE
-			S.owner = "Test"
-			S.lay()
-		buried_receipt["pieces [turn]"] = S.laid
-		var/label = "turn [turn]"
-		var/turf/burial = buried_cell_turf(P, X, 19, 6, S.flip)
-		var/list/reach = buried_reach(S.top_turf(), S.storey)
-		buried_assert(!reach[burial], "[label]: the burial is shut at first")
-		buried_assert(rock_storey_dig_refusal(buried_cell_turf(P, X, 28, 28, S.flip), S.storey), "[label]: no digging into the box")
-		buried_assert(!isnull(rock_storey_dig_refusal(locate(S.min_x, S.min_y, 1), S.storey)), "[label]: nor at its edge")
-		buried_assert(isnull(rock_storey_dig_refusal(locate(S.min_x - 1, S.min_y, 1), S.storey)), "[label]: digging goes on outside")
-		buried_assert(buried_open_all(S) == 5, "[label]: five shut cells")
-		reach = buried_reach(S.top_turf(), S.storey)
-		buried_assert(reach[burial], "[label]: the burial is reached")
-		buried_receipt["[label] finds and braziers"] = buried_check_plan(S, label)
-		for (var/obj/structure/buried_piece/brazier/B in S.pieces)
-			B.set_light(4, 1, "#FCDA7C")
-		S.close("test")
-		buried_assert(!length(buried_sites), "[label]: no site left on the list")
-		buried_same(before, label)
+	for (var/id in plans)
+		buried_plan_run(plans[id], X, before)
 
 	//////// 2. A visit: people, finds, traps, blood, a corpse, a crate
 	var/obj/structure/loft_stairs/buried/S = buried_site_open(X, "tomb")
@@ -323,7 +396,11 @@ var/list/buried_receipt = list()
 	buried_same(before, "after the next restart")
 	X = locate(75, 50, 1)
 
-	//////// 5. Its steps deleted any other way
+	//////// 5. Water, gates and bad air, and what of them a restart keeps
+	buried_works_run(X, before)
+	X = locate(75, 50, 1)
+
+	//////// 6. Its steps deleted any other way
 	S = buried_site_open(X, "tomb")
 	qdel(S)
 	buried_assert(!length(buried_sites), "gone with its steps")
@@ -339,7 +416,7 @@ var/list/buried_receipt = list()
 		buried_assert(F && F.type == /obj/structure/rock_face, "natural rock closes the gallery at [y]")
 	buried_assert(!buried_site_residue(block(locate(edge, S.min_y || 48, 1), locate(edge + 34, 84, 1)), -3).len, "and nothing else is left")
 
-	//////// 6. Where it goes: away from buildings and towns
+	//////// 7. Where it goes: away from buildings and towns
 	var/list/rows = list()
 	map.faction_recruitment = list("towns" = list("Testers" = list(list("name" = "Old Town", "places" = list(list("kind" = "town", "x1" = 40, "y1" = 40, "x2" = 60, "y2" = 60, "z" = 1))))))
 	new /obj/roof(locate(110, 110, 1))
@@ -357,7 +434,102 @@ var/list/buried_receipt = list()
 	buried_receipt["sites picked"] = rows
 	buried_receipt["nearest pick to people"] = nearest
 	buried_assert(nearest >= 20, "a site was put [nearest] tiles from people")
+	//////// 8. Which site a land gets
+	var/area/A2 = get_area(locate(75, 75, 1))
+	var/list/got = list()
+	for (var/list/try_it in list(list("desert", 0, "tomb"), list("polar", 0, "barrow"), list("jungle", 5, "mine"), list("desert", 2, "tomb")))
+		A2.climate = try_it[1]
+		map.ordinal_age = try_it[2]
+		for (var/i in 1 to 10)
+			buried_assert(buried_plan_choose() == try_it[3], "a [try_it[1]] land of age [try_it[2]] gets a [try_it[3]]")
+	A2.climate = "temperate"
+	for (var/i in 1 to 60)
+		map.ordinal_age = 3
+		var/id = buried_plan_choose()
+		buried_assert(id == "church" || id == "cistern", "a temperate land of age 3 got a [id]")
+		map.ordinal_age = 7
+		got[buried_plan_choose()] = TRUE
+	buried_assert(got["bunker"] && got["mine"] && got["church"] && got["cistern"], "a modern temperate land may get any of four")
 	buried_receipt["finished"] = TRUE
+
+/// Checks water, gates, bad air, the traps of the later sites and the old books.
+/proc/buried_works_run(turf/X, list/before)
+	var/obj/structure/loft_stairs/buried/S = buried_site_open(X, "church")
+	var/datum/buried_plan/P = buried_plan("church")
+	var/turf/deep = buried_cell_turf(P, X, 27, 17, S.flip)
+	buried_assert(storey_water_share(deep, S.storey) == 1, "the cistern is full to the roof")
+	var/mob/living/human/H = buried_person(deep, "Swimmer")
+	H.loft_wake_on(S.storey)
+	storey_water_tick(H, H.loft_floor)
+	buried_assert(H.getOxyLoss() > 0, "there is no air under the water")
+	H.adjustOxyLoss(-100)
+	for (var/obj/structure/buried_piece/works/W in S.pieces)
+		if (W.piece == "winch")
+			S.cell_mark(W.cell_x, W.cell_y)
+			W.was_done()
+			S.work_done(P.works["winch"])
+	buried_assert(storey_water_share(deep, S.storey) == 1, "opening the gate drains nothing")
+	// Pumped dry by an explorer's own pump.
+	rock_flood_take(S.water_passage("W"), 1000000)
+	S.minute()
+	buried_assert(S.done["W"] && !buried_water_and_air()[1], "pumped dry, and noted")
+	var/save_text = buried_roundtrip("church open")
+	buried_assert(!findtext(save_text, "cave_floodwater") && !findtext(save_text, "mine_damp") && !findtext(save_text, "buried_piece"), "no water or air of the site is in the save")
+	S = buried_sites[1]
+	X = get_turf(S)
+	buried_assert(!buried_water_and_air()[1], "it stays dry after a restart")
+	for (var/obj/structure/buried_piece/gate/G in S.pieces)
+		buried_assert(!G.density, "and the gate stays open")
+	for (var/mob/living/human/M in world)
+		if (M.name == "Swimmer" && !QDELETED(M))
+			H = M
+	if (!research_nodes.len)
+		build_research_tree()
+	var/obj/item/weapon/book/B = buried_book(get_turf(H), "old book", "Latin", "Old.")
+	buried_receipt["old book"] = list(B.name, B.research_chapters, B.chapter_languages, map.book_research_enabled())
+	if (map.book_research_enabled())
+		buried_assert(length(B.research_chapter_list()) == 1 && findtext(B.chapter_languages, "Latin"), "an old book teaches one subject, in Latin")
+	qdel(B)
+	S.close("test")
+	qdel(H)
+	buried_same(before, "after the church was drained and the land restarted")
+
+	S = buried_site_open(X, "barrow")
+	P = buried_plan("barrow")
+	H = buried_person(buried_cell_turf(P, X, 13, 11, S.flip), "Mourner")
+	H.loft_wake_on(S.storey)
+	var/obj/effect/mine_damp/buried/D = locate() in get_turf(H)
+	buried_assert(D && D.kind == "blackdamp", "bad air in the mound")
+	D.process()
+	buried_assert(H.getOxyLoss() > 0, "it can't be breathed")
+	buried_assert(!QDELETED(D), "and does not clear by itself")
+	S.close("test")
+	qdel(H)
+	buried_same(before, "after the mound")
+
+	// The grenade's wire, a rotten beam and a drain shaft.
+	for (var/id in list("bunker", "barrow", "cistern"))
+		S = buried_site_open(X, id)
+		H = buried_person(S.top_turf(), "Tripper")
+		H.loft_wake_on(S.storey)
+		for (var/obj/structure/buried_piece/trap/trap in S.pieces)
+			H.m_intent = "run"
+			var/hurt = H.getBruteLoss()
+			H.forceMove(get_turf(trap))
+			H.loft_wake_on(S.storey)
+			trap.stepped_on(H)
+			buried_assert(H.getBruteLoss() > hurt, "[trap.piece] of the [id] hurts")
+			H.m_intent = "walk"
+			hurt = H.getBruteLoss()
+			trap.stepped_on(H)
+			buried_assert(H.getBruteLoss() == hurt, "[trap.piece] of the [id] is safe afterwards, walking")
+			buried_assert(trap.icon_state in icon_states(trap.icon), "no picture [trap.icon_state] for a sprung [trap.piece]")
+			H.revive()
+		S.close("test")
+		qdel(H)
+		for (var/obj/effect/decal/E in range(2, X))
+			qdel(E)
+		buried_same(before, "after the traps of the [id]")
 
 var/buried_done = FALSE
 
@@ -396,7 +568,7 @@ var/buried_done = FALSE
 	OpenPort("none")
 	buried_main()
 	var/waited = 0
-	while (!buried_done && !buried_error && waited < 2400)
+	while (!buried_done && !buried_error && waited < 3000)
 		sleep(1)
 		waited++
 	var/error = buried_error
