@@ -17,7 +17,7 @@ It then compiles the production game with normal startup disabled plus
 - moving the rider through `Move()` takes the horse along and leaves dust where
   the horse was.
 
-`--negative-control no-timer-loop` skips `Master.start_timer_loop()` and must
+`--negative-control no-timer-loop` skips `start_timers()` and must
 fail (the dust never settles).
 
 Not covered: a real client riding and the look of the dust on screen. The

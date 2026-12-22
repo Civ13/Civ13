@@ -38,7 +38,7 @@ var/stamina_travel_runtime_error = FALSE
 		GLOB.name_set_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/stamina_travel_probe
-		Master.start_timer_loop()
+		start_timers()
 		stamina_travel_checks()
 	catch(var/exception/e)
 		stamina_travel_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")

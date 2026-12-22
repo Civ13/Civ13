@@ -1,4 +1,4 @@
-// Hold-to-fire on SStimer, headless. A fake client stands in for the real
+// Hold-to-fire on timers, headless. A fake client stands in for the real
 // one (owner.mob and owner.Click() are looked up by name at runtime), so the
 // probe drives /datum/autofire without a connected player. run.py compiles it
 // into the production game with normal startup disabled.
@@ -45,7 +45,7 @@ var/af_fired = 0
 /proc/af_run()
 	var/fps_before = world.fps
 	if (!fexists("skip_start.txt"))
-		Master.start_timer_loop()
+		start_timers()
 	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(af_mark)), 3)
 	var/cancel = addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(af_mark)), 5, TIMER_STOPPABLE)
 	deltimer(cancel)

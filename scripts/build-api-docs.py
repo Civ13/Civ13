@@ -123,7 +123,7 @@ def main():
         text = inject(text, '</head>', '<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head>', relative)
         text = inject(text, '</header>', ' - <a href="index.html#search">Search</a></header>', relative)
         path.write_text(text, encoding='utf-8')
-    for query in ('callback/proc/Invoke', 'datum/var', 'code/__defines/MC.dm'):
+    for query in ('callback/proc/Invoke', 'datum/var', 'code/__defines/_tick.dm'):
         if not any(query.lower() in entry['label'].lower() for entry in entries):
             raise SystemExit('Missing search coverage: ' + query)
     (output / 'search-index.json').write_text(json.dumps(entries), encoding='utf-8')

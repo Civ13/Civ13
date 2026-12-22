@@ -1,4 +1,4 @@
-// Huey air assault on SStimer, headless (run.py).
+// Huey air assault on timers, headless (run.py).
 /world
 	maxx = 60
 	maxy = 60
@@ -41,7 +41,7 @@ var/hp_failures = 0
 	return TRUE
 
 /proc/hp_run()
-	Master.start_timer_loop()
+	start_timers()
 	try
 		hp_cases()
 	catch (var/exception/e)

@@ -248,8 +248,7 @@ var/preserve_runtime_error = FALSE
 /proc/preserve_run_timers_until(deadline)
 	while (world.time < deadline)
 		sleep(world.tick_lag)
-		SStimer.state = SS_RUNNING
-		SStimer.fire()
+		timer_subsystem().fire()
 
 /proc/preserve_reseal_checks()
 	var/turf/stand = locate(15, 15, 1)

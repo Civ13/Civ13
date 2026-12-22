@@ -40,7 +40,7 @@ def prepare(output, control=None):
     (output / 'icons/turf').mkdir(parents=True)
     shutil.copy(ROOT / 'icons/turf/beach.dmi', output / 'icons/turf/beach.dmi')
     timing_sources = ('code/__byond_version_compat.dm', 'code/__defines/time.dm',
-                      'core/core/__defines/callback.dm', 'code/__defines/subsystem.dm',
+                      'core/core/__defines/callback.dm', 'core/core/__defines/scheduler.dm',
                       'code/__defines/_globals.dm', 'core/core/datums/callback.dm')
     (output / 'timing.dm').write_text(
         '\n'.join((ROOT / path).read_text(encoding='utf-8') for path in timing_sources),
