@@ -244,6 +244,13 @@ var/global/datum/persistent_station_probe/persistent_station_probe = new
 		if (!istype(I, /obj/item/organ))
 			. += "[I.type]"
 
+// How many tasks on Engineering's board alarm wrote.
+/datum/persistent_station_probe/proc/alarm_tasks(obj/structure/air_alarm/alarm)
+	. = 0
+	for (var/list/task in crew_roster().department("engineering").tasks)
+		if (task["alarm"] == "air:[alarm.place_name()]")
+			.++
+
 // A floor of the ring hall on the shuttle's deck.
 /datum/persistent_station_probe/proc/hall()
 	var/obj/structure/escape_dock/dock = world_escape_docks()[1]
@@ -427,7 +434,7 @@ var/global/datum/persistent_station_probe/persistent_station_probe = new
 	result["clerk_access"] = clerk_access(clerk)
 	result["head_post"] = R.member(head.mind)?.post
 	var/datum/department/D = M.department
-	D.tasks += "Count the crates."
+	check(!!R.add_task(D, "Count the crates.", "Ada Probe"), "a task on the board")
 	var/datum/station_cargo/C = station_cargo()
 	check(!C.request("steel", "Ben Probe", "hull work"), "a crate asked for")
 	check(!C.approve(C.requests[1], "Ada Probe"), "a crate paid for")
@@ -465,6 +472,7 @@ var/global/datum/persistent_station_probe/persistent_station_probe = new
 	room.alarm_check()
 	var/obj/structure/air_alarm/alarm = room.room_alarms()[1]
 	check(alarm.alert && alarm.light_range, "its air alarm sounds")
+	check(alarm_tasks(alarm) == 1, "and posts its task")
 	result["room"] = list(room.turfs[1]:x, room.turfs[1]:y, room.storeys[1], room.air.oxygen, room.turfs.len)
 
 /datum/persistent_station_probe/proc/clerk_access(mob/living/human/H)
@@ -492,7 +500,8 @@ var/global/datum/persistent_station_probe/persistent_station_probe = new
 	check(door && door.health == before["door"][4] && !door.isSwitchingStates && !door.state, "a door saved half way through its swing works")
 	var/list/freighter = station.clock_left["freighter"]
 	check(islist(freighter) && freighter[1] < freighter[2] && freighter[2] > 3 MINUTES, "the freighter is still to come into sight and then to call ([json_encode(freighter)])")
-	check("Count the crates." in M?.department?.tasks, "the department's task board")
+	var/list/tasks = M?.department?.tasks
+	check(length(tasks) == 1 && tasks[1]["text"] == "Count the crates." && tasks[1]["by"] == "Ada Probe" && !tasks[1]["done"], "the department's task board ([json_encode(tasks)])")
 	var/datum/station_cargo/C = station_cargo()
 	equal(C.budget, before["budget"], "the budget")
 	check(C.approved.len == 1 && C.approved[1]:pack:id == "steel" && C.requests.len == 1 && C.requests[1]:pack:id == "cable", "the paid order and the open request")
@@ -507,10 +516,12 @@ var/global/datum/persistent_station_probe/persistent_station_probe = new
 	check(room && room.turfs.len == place[5] && abs(room.air.oxygen - place[4]) < 0.01 * place[4], "the air of a room that had lost half ([room?.air.oxygen], not [place[4]])")
 	var/obj/structure/air_alarm/alarm = room.room_alarms()[1]
 	check(alarm.alert && alarm.light_range, "its air alarm sounds again")
+	check(alarm_tasks(alarm) == 1, "with its one task on the board")
 	var/lost = room.air.oxygen
 	room.air.oxygen *= 2
 	room.alarm_check()
 	check(!alarm.alert && !alarm.light_range && alarm.icon_state == initial(alarm.icon_state), "and goes quiet once the air is good")
+	check(!alarm_tasks(alarm), "which takes its task off the board")
 	room.air.oxygen = lost
 	room.alarm_check()
 
