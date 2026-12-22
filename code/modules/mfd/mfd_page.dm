@@ -2782,7 +2782,7 @@ if(d.dark)h+=cell('LIGHTS','DOUSED','amb','wide');}
 $('c_pos').innerHTML=h;
 lineH(d);
 var os=d.controls||[];h=d.line?'<button class="'+(ADDING?'on wide':'')+'" onclick="adding()" title="The next places pressed carry this line on">'+(ADDING?'Adding places: click the chart':'Add places')+'</button>':'';
-for(i=0;i<os.length;i++)h+='<button id="cb_h'+i+'"'+(/^Come in by /.test(os[i])?' class="wide"':'')+' onclick="ord('+i+')" title="'+esc(os[i])+'">'+(os[i]=='Make for a berth'?'<u>B</u>':'')+esc(os[i])+'</button>';
+for(i=0;i<os.length;i++)h+='<button id="cb_h'+i+'"'+(/^Come /.test(os[i])?' class="wide"':'')+' onclick="ord('+i+')" title="'+esc(os[i])+'">'+(os[i]=='Make for a berth'?'<u>B</u>':'')+esc(os[i])+'</button>';
 $('cctl').innerHTML=h||'<div class="watch">No order to give from the chart.</div>';
 var cb=$('c_con'),hb=$('c_har');
 h='';for(i=0;i<ct.length;i++){var m=ct[i],what=m.kind=='ship'?String(m.state||''):m.kind=='unknown'?'':String(m.kind)+(m.state?', '+m.state:'');

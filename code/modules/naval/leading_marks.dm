@@ -61,8 +61,8 @@ var/global/list/leading_marks
 	if (lead_channel && !QDELETED(src))
 		LAZYINITLIST(leading_marks)
 		leading_marks |= src
-	else
-		LAZYREMOVE(leading_marks, src)
+	else if (leading_marks)
+		leading_marks -= src
 
 /// Asks user which channel this mark leads into.
 /obj/structure/proc/lead_ask(mob/living/human/user)
