@@ -99,7 +99,7 @@ var/global/list/arcane_apostate_keepable = list("mercy", "affliction")
 	divine_refresh_verbs()
 	to_chat(src, CHAT_TYPED(CHAT_PRAYER, SPAN_NOTICE("<i>It is done. [label] is gone from you[kept.len ? ", but something remains" : ""].</i>")))
 	for (var/client/C in divine_online_operators(former))
-		to_chat(C, CHAT_TYPED(CHAT_PRAYER, SPAN_WARNING("[real_name] ([ckey]) has renounced [label].")))
+		to_chat(C, CHAT_TYPED(CHAT_PRAYER, SPAN_WARNING("[C.divine_who(src)] has renounced [label].")))
 	var/list/names = list()
 	for (var/spell in kept)
 		names += divine_invocation_names[spell]
@@ -255,7 +255,7 @@ var/global/list/arcane_apostate_keepable = list("mercy", "affliction")
 		var/turf/T = get_turf(H)
 		var/area/A = T ? T.loc : null
 		var/days = round(max(0, world.realtime - H.arcane_apostate_at) / 864000)
-		lines += "[H.real_name] ([H.ckey ? H.ckey : "no player"])[H.stat == DEAD ? ", dead" : ""], at [A ? A.name : "nowhere"] ([T ? "[T.x], [T.y], [T.z]" : "?"]), renounced [days] days ago: [kept.len ? english_list(kept) : "nothing kept"]"
+		lines += "[divine_who(H)][H.stat == DEAD ? ", dead" : ""], at [A ? A.name : "nowhere"] ([T ? "[T.x], [T.y], [T.z]" : "?"]), renounced [days] days ago: [kept.len ? english_list(kept) : "nothing kept"]"
 	to_chat(src, "<b>Apostates of [divine_label_for(claim)] in this world:</b><br>[lines.len ? jointext(lines, "<br>") : "none"]")
 
 #undef ARCANE_APOSTATE_KNEEL

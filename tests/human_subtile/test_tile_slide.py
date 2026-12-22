@@ -171,6 +171,16 @@ class TileSlideContracts(unittest.TestCase):
         handle = ai[ai.index('/mob/living/simple_animal/proc/handle_ai()'):]
         self.assertLess(handle.index('if (ride && rider && rider.riding_mob == src)'), handle.index('turns_since_move++'))
 
+    def test_hit_and_lunge_do_not_cut_the_step_slide(self):
+        # A plain animate replaces the walker's pixel_w slide: a fighter striking
+        # mid-step or after a dodge was drawn a tile ahead (all modes video).
+        anims = (ROOT / 'code/game/mob/animations.dm').read_text(encoding='utf-8')
+        self.assertIn('animate(src, pixel_x = pixel_x + pixel_x_diff, pixel_y = pixel_y + pixel_y_diff, time = 2, flags = ANIMATION_PARALLEL)', anims)
+        living = (ROOT / 'code/game/mob/living/living.dm').read_text(encoding='utf-8')
+        shake = living[living.index('/atom/movable/proc/receive_damage('):]
+        shake = shake[:shake.index('\n/', 1)]
+        self.assertIn('flags = ANIMATION_PARALLEL', shake)
+
     def test_old_slide_stalls_between_steps(self):
         steps = frame_steps(drawn_track(2.3, 30, carry=False))
         self.assertGreater(sum(1 for s in steps if s < 0.05), 5)

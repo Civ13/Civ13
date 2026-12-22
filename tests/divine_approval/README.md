@@ -416,3 +416,31 @@ nothing returns to the account.
 python3 -B -m unittest tests/divine_approval/test_offering.py -v
 python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/offering_probe.dm 300
 ```
+
+## Domain acts
+
+`test_divine_domains.py` checks `code/modules/divine/divine_domains.dm`: one act
+for each of the eighteen domains, priced in `config/god_balance.json`
+("act_costs", 3 a day, kill switch "domains"); every act refused, paid and
+logged through one path; ethos prices; matching domains halving the old rites;
+domains kept for 30 days; and each hook in the weather, crop, fire, fishing,
+fight, craft, study, carry, name and corpse code. `divine_domains_probe.dm`
+runs it natively:
+
+```sh
+python3 -B -m unittest tests/divine_approval/test_divine_domains.py -v
+python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_domains_probe.dm 300
+```
+
+## The god's window
+
+`test_god_window.py` checks `code/modules/divine/god_window.dm`, the panel that
+Divine Patron opens: every tool the old list had is still reachable, staff
+tools stay staff-only, buttons are matched against what is really there now
+(followers, waiting requests, gods), and prayers and news redraw it without a
+timer. `god_window_probe.dm` builds every tab natively, without a client:
+
+```sh
+python3 -B -m unittest tests/divine_approval/test_god_window.py -v
+python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/god_window_probe.dm 300
+```
