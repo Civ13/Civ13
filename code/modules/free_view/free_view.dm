@@ -634,7 +634,7 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 	tell = FALSE
 	var/list/edges = null // the four covers round the player's own view
 	var/covered_view = null // the wider view they were placed for
-	var/obj/screen/free_view_edge/ahead = null // Holds pictures the client will need, under one of the covers.
+	var/obj/screen/free_view_edge/ahead = null // owned: holds pictures the client will need, under one of the covers.
 
 /datum/orbit_map_turn/free/update(time = 0)
 	if (!owner)
