@@ -3111,6 +3111,7 @@
 #include "code\modules\1713\extraction\surface_inventory.dm"
 #include "code\modules\1713\extraction\home_replica.dm"
 #include "code\modules\1713\extraction\consumables.dm"
+#include "code\modules\1713\extraction\goods.dm"
 #include "code\modules\1713\extraction\container_keys.dm"
 #include "code\modules\1713\extraction\npcs.dm"
 #include "code\modules\1713\extraction\npc_extraction.dm"

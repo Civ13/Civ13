@@ -89,7 +89,7 @@
 			var/turf/T = locate(x, y, anchor.z)
 			if (!istype(T, /turf/floor/plating/extraction_house) || get_dist(T, S.house) > 4) return FALSE
 			for (var/atom/movable/O in T) // any storey: it arrives with every deck, so the whole tile must be clear
-				if (!istype(O, /atom/movable/lighting_overlay)) return FALSE
+				if (!extraction_light_drawing(O)) return FALSE
 	return TRUE
 
 /// Asks H to confirm buying a car with workshop parts. Returns the chosen answer.

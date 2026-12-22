@@ -161,7 +161,7 @@
 		for (var/obj/O in T.parts)
 			if ((O in T.cargo) || (O in T.structures) || (O in T.turrets) || (O in T.turret_seats)) continue
 			for (var/obj/child in O.contents)
-				if (!istype(child, /atom/movable/lighting_overlay) && !(child in T.fitted)) objects |= child
+				if (!extraction_light_drawing(child) && !(child in T.fitted)) objects |= child
 		// A mast's sail lies rolled inside it.
 		for (var/obj/structure/vehicleparts/movement/sail/S in objects.Copy())
 			if (S.sails && S.sails.loc == S) objects |= S.sails
@@ -494,7 +494,7 @@
 			if (!(istype(T, /turf/floor) || (allow_sky && istype(T, /turf/sky/building))) || T.density) return null
 			if (!(T in targets))
 				for (var/atom/movable/O in T) // any storey: it arrives with every deck, so the whole tile must be clear
-					if (!istype(O, /atom/movable/lighting_overlay) && !(ignore_ground && vehicle_storage_ground(O))) return null
+					if (!extraction_light_drawing(O) && !(ignore_ground && vehicle_storage_ground(O))) return null
 				targets += T
 		var/list/created = list()
 		for (var/list/N in nodes)
@@ -503,7 +503,7 @@
 			created += O
 			O.should_save = FALSE
 			for (var/atom/movable/child in O.contents.Copy())
-				if (!istype(child, /atom/movable/lighting_overlay)) qdel(child)
+				if (!extraction_light_drawing(child)) qdel(child)
 		for (var/i in 1 to nodes.len)
 			var/list/N = nodes[i]
 			var/obj/O = created[i]
