@@ -494,6 +494,9 @@ var/datum/agent_control/agent_control = new
 
 // This persistence fixture does not include the rock-storey system.
 // The full-source storey_rock_save probe tests actual face regeneration.
+/proc/buried_sites_restore()
+	return 0
+
 /proc/rock_faces_restore_all()
 	return 0
 // The saver records the storey each movable was written on (code/modules/multiz/loft_storeys.dm); fixtures have no storeys.
