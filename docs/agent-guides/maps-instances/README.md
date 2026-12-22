@@ -27,8 +27,9 @@ no live map, saved world or native engine is read/applied/launched by this tool.
 static or escape-bound DMMs; run the explicit `tests/liminal_maps/run.py` offline
 suite and the `tests/liminal_mode/probe.dm` native probe. Preserve catalog/helper
 pins, typed sockets, clearance/progression guards and design docs. The Liminal
-Facility round (MAP_LIMINAL_FACILITY) is reachable only by compiling an exported
-map as the selected map; no vote or map list offers it. Do not reuse the Lights
+Facility round (MAP_LIMINAL_FACILITY, _2 and _3; maps in `maps/liminal`, written by
+`python3 -m tools.liminal_maps ready`) is in the PvE map vote
+and takes four players. Do not reuse the Lights
 Out constructor or its poll-count timer. Slice 5 (lights, one echofiend threat,
 indoor sound) was booted natively without a client; attacks, what clients see
 and hear, and group play are unproven (slice 6). To boot an export, swap the

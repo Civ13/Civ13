@@ -21,6 +21,10 @@ if [ -n "${BYOND_MINOR:-}" ] && [ "$BYOND_MINOR" != "${byond_version#*.}" ]; the
     echo 'BYOND build differs from selected toolchain' >&2; exit 2
 fi
 
+if [ -f .gitmodules ] && git submodule status | grep -q '^-'; then
+    echo 'A submodule is not checked out; run git submodule update --init' >&2; exit 1
+fi
+
 # BEGIN compiler status contract
 compile_game() {
     timeout -k 5 300 DreamMaker -max_errors 0 civ13.dme 2>&1 | tee result.log

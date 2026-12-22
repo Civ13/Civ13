@@ -15,7 +15,8 @@ ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = Path(__file__).with_name('collision_overrides.json')
 DECLARATION = re.compile(r'^\s*(?:(?:/[A-Za-z0-9_]+)+/)?(?:proc/)?(CanPass|CheckExit)\s*\(')
 PARENT = re.compile(r'^\s*parent_type\s*=')
-INCLUDE = re.compile(r'^\s*#include\s+"([^"]+\.dm)"', re.I | re.M)
+INCLUDE = re.compile(r'^\s*#include\s+"([^"]+\.dme?)"', re.I | re.M)
+FOLDERS = ('code', 'interface', 'core')  # core is the framework submodule, when the game has it
 
 
 def inventory(root):
@@ -23,14 +24,16 @@ def inventory(root):
     dme = (root / 'civ13.dme').read_text(encoding='utf-8')
     for include in INCLUDE.findall(dme):
         parts = include.replace('\\', '/').split('/')
-        if len(parts) < 2 or parts[0].lower() not in ('code', 'interface') or '..' in parts:
+        if len(parts) < 2 or parts[0].lower() not in FOLDERS or '..' in parts:
             raise ValueError('Production DM include outside collision inventory roots: ' + include)
-    paths = [path for folder in ('code', 'interface') for path in (root / folder).rglob('*.dm')]
+        if parts[0].lower() == 'core' and not root.joinpath(*parts).is_file():
+            raise ValueError('Missing submodule source, run git submodule update --init: ' + include)
+    paths = [path for folder in FOLDERS for path in (root / folder).rglob('*.dm')]
     for path in sorted(paths):
         content = path.read_text(encoding='utf-8', errors='replace')
         for include in INCLUDE.findall(content):
             resolved = (path.parent / include.replace('\\', '/')).resolve()
-            if not any(resolved.is_relative_to((root / folder).resolve()) for folder in ('code', 'interface')):
+            if not any(resolved.is_relative_to((root / folder).resolve()) for folder in FOLDERS):
                 raise ValueError('Nested DM include outside collision inventory roots: ' + include)
         lines = content.splitlines()
         hits = []
