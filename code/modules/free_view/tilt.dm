@@ -50,6 +50,7 @@
 	var/lights_at = 0 // when that was
 	var/lights_sky = null // and the daylight then
 	var/turf/raised_from = null // where the player stood when walls and roofs were last gone over
+	var/in_hall = FALSE // whether they are in an indoor hall that is open to its roof
 	var/view_storey = 0 // the storey the player stands on
 	var/view_ceiling = 1 // and the next one up that has a floor or roof over them
 
@@ -211,10 +212,11 @@
 		if (!inside)
 			inside = T
 		own[reader.buildings[T]] = TRUE
+	in_hall = inside && inside != centre
 	var/list/over = reader.tile_parts(centre, 0)
 	var/list/over_floors = over[3]
 	view_ceiling = storey + 1
-	if (inside && inside != centre)
+	if (in_hall)
 		// Open right up to the roof, as high as the galleries round it go.
 		over = reader.tile_parts(inside, 0)
 		view_ceiling = max(view_ceiling, istype(over[3]["[over[4]]"], /obj/structure/loft/built/roof_top) ? over[4] : over[4] + 1)
@@ -414,7 +416,7 @@
 	if (building && cut_own[building])
 		// Their own building is open above them. Under a high ceiling the storeys behind and beside them show as far up as it goes.
 		. = view_ceiling - 0.5
-		if (walled(T, view_storey) ? (hides_room(T) && (view_ceiling <= view_storey + 1 || ahead(T))) : ahead(T))
+		if (!in_hall && walled(T, view_storey) ? hides_room(T) : ahead(T))
 			. = view_storey
 	else if (cut_whole[building || T])
 		. = view_storey

@@ -122,8 +122,8 @@ var/global/list/tilt_table_cache = null // lazy: picture = list(top, legs)
 	. = list(x1, x2, y1, y2, side, copytext(lid, 1, 8))
 	tilt_art_cache[key] = .
 
-/// Returns a table's picture in two: list(its top, filling the tile, and its legs). With legs FALSE the whole picture is top, since a table in front of it stands where its legs would be.
-/proc/tilt_table_art(from, state, dir, legs)
+/// Returns a table's picture in two: list(its top, filling the tile, and its legs). alone: the picture of such a table with none beside it, whose legs show where the floor is. With legs FALSE the whole picture is top, since a table in front of it stands where its legs would be.
+/proc/tilt_table_art(from, state, dir, legs, alone)
 	LAZYINITLIST(tilt_table_cache)
 	var/key = "\ref[from]|[state]|[dir]|[legs]"
 	. = tilt_table_cache[key]
@@ -133,7 +133,8 @@ var/global/list/tilt_table_cache = null // lazy: picture = list(top, legs)
 	var/icon/skirt = null
 	if (legs)
 		var/list/art = tilt_art(from, state, dir)
-		var/first = art ? art[3] : 1
+		var/list/single = tilt_art(from, alone, SOUTH) || art
+		var/first = single ? single[3] : 1
 		skirt = icon(from, state, dir, 1)
 		skirt.Crop(1, first, 32, first + SOLID_LEGS - 1)
 		skirt.Scale(32, 32)
@@ -221,7 +222,7 @@ var/global/list/tilt_table_cache = null // lazy: picture = list(top, legs)
 	switch (shape)
 		if (SOLID_TABLE)
 			var/front = tilt_joined(A, SOUTH, /obj/structure/table)
-			var/list/art = tilt_table_art(A.icon, A.icon_state, A.dir, !front)
+			var/list/art = tilt_table_art(A.icon, A.icon_state, A.dir, !front, initial(A.icon_state))
 			. += list(solid_piece(A, art[1], "", null, flat_place(0, 0), lift + SOLID_TABLE_UP, 0, storey, 0, 0, TRUE))
 			for (var/way in cardinal)
 				if (!(seen & way) || (way == SOUTH ? front : tilt_joined(A, way, /obj/structure/table)))
@@ -279,12 +280,15 @@ var/global/list/tilt_table_cache = null // lazy: picture = list(top, legs)
 
 /// Brings solid thing A's pieces up to date and marks it kept. seen: the sides that face the viewer (sides_seen()).
 /datum/free_view/proc/solid_look(atom/A, shape, seen, list/kept, list/angles, each, list/sets, list/fresh, list/gone, reorder)
+	var/list/had = solids[A]
 	var/key = "[seen],[quarter],[A.dir],[A.x],[A.y]"
-	if (shape == SOLID_TABLE || shape == SOLID_FACE)
-		// Its neighbours decide where it ends.
+	if ((shape == SOLID_TABLE || shape == SOLID_FACE) && had && looks % 3 && findtext(had[SOLID_REC_KEY], key, 1, length(key) + 1))
+		key = had[SOLID_REC_KEY]
+	else if (shape == SOLID_TABLE || shape == SOLID_FACE)
+		// Its neighbours decide where it ends. They are asked every third look.
+		key += ","
 		for (var/way in cardinal)
 			key += tilt_joined(A, way, shape == SOLID_TABLE ? /obj/structure/table : A.type) ? "1" : "0"
-	var/list/had = solids[A]
 	if (had && had[SOLID_REC_LOOK] == A.appearance && had[SOLID_REC_KEY] == key)
 		kept[A] = had
 		if (reorder)
