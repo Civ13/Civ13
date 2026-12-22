@@ -24,7 +24,7 @@
 	vehicle_exit_allowed(obj/effect/extraction_exit/E)
 		return ..() && istype(E, /obj/effect/extraction_exit/highway) && E.z == 1
 	round_briefing()
-		return "Thirty-minute mall raid: parking below, retail and upper gallery via signed stairs. Cars arrive on highways and can return only at West/East highway evacuation. Rail embankment and service footgate are on foot; drain access also forbids backpacks."
+		return "Thirty-minute mall raid. Stairs join the car park, the shops and the upper gallery. Cars leave by the west or north highway. The rail embankment and the service footgate are for people on foot, and the storm drain is too narrow for a backpack."
 	hub_map_catalog()
 		var/list/catalog = ..()
 		catalog[MAP_EXTRACTION_MALL] = 0
@@ -43,9 +43,9 @@
 
 /obj/effect/extraction_mall_sign
 	name = "Mall directory"
-	desc = "Use the signed stairs for parking, retail and upper gallery. Highway exits admit cars; pedestrian exits do not."
+	desc = "Stairs to the car park, the shops and the upper gallery. Cars leave by the west or north highway."
 	icon = 'icons/obj/decals.dmi'
-	icon_state = "securearea"
+	icon_state = "direction"
 	anchored = TRUE
 	density = FALSE
 	opacity = FALSE
@@ -227,6 +227,38 @@
 	attack_hand(mob/user)
 		return
 
+// Set dressing. The map generator (tests/extraction/mall_props.py) sets the name,
+// sprite and density of each one, so a shop can use any sprite the game has
+// without bringing in that object's storage, stock, power or materials.
+/obj/structure/extraction_mall_fixture/prop
+	name = "shop fitting"
+	icon = 'icons/obj/structures.dmi'
+	icon_state = "shelf0"
+	density = FALSE
+	opacity = FALSE
+	flammable = FALSE
+	attack_hand(mob/user)
+		return
+	ex_act(severity)
+		return
+
+// Goods standing on a shelf or counter. Clicks go to what they stand on.
+/obj/structure/extraction_mall_fixture/prop/goods
+	name = "shop goods"
+	layer = OBJ_LAYER + 0.2
+	mouse_opacity = 0
+
+// Signs, lamps and cabinets hung on the wall beside their tile.
+/obj/structure/extraction_mall_fixture/prop/fitting
+	name = "wall fitting"
+	layer = OBJ_LAYER + 0.1
+
+// Paint, rugs and litter that people walk on.
+/obj/structure/extraction_mall_fixture/prop/marking
+	name = "floor marking"
+	layer = TURF_LAYER + 0.1
+	mouse_opacity = 0
+
 /obj/structure/sink/extraction_mall
 	parent_type = /obj/structure/extraction_mall_fixture
 	name = "disused sink"
@@ -246,6 +278,9 @@
 /obj/covers/generic_wall/extraction_mall
 	not_movable = TRUE
 	amount = 0
+	// Every mall wall joins every other, whatever it is faced with.
+	can_join_with(atom/W)
+		return istype(W, /obj/covers/generic_wall/extraction_mall)
 	attackby(obj/item/I, mob/user)
 		return
 	try_destroy()
