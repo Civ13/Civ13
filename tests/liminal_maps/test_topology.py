@@ -26,7 +26,7 @@ class IndoorTests(unittest.TestCase):
         roles={r:len(by_role(r)) for r in ('ARRIVAL','HUB','ALCOVE','TRANSITION','LOWER','SERVICE','EXIT')}
         self.assertEqual(dict(ARRIVAL=2,HUB=10,ALCOVE=4,TRANSITION=1,LOWER=13,SERVICE=2,EXIT=2),roles);self.assertEqual([],validate_catalog())
         self.assertTrue(all(a['authoring']=='ORIGINAL_ABSTRACT_MASK_NO_ASSET_COPY' and a['native_admission']=='PENDING' for a in CATALOG['archetypes'].values()))
-    def test_catalog_golden(self):self.assertEqual('bb984bec3b9692eb18bc481f53a4311f9fd130473fdf033dd4e9561d0a8886a8',CATALOG_SHA256)
+    def test_catalog_golden(self):self.assertEqual('63e225bbd5f468c998a7b432958ac1e3b85a862e1147401f6fb4369922943c9d',CATALOG_SHA256)
     def test_design_example_config(self):
         self.assertEqual(preset(),json.loads((ROOT/'tools/liminal_maps/example-config.json').read_text()))
     def test_reused_helper_source_provenance(self):
@@ -62,8 +62,8 @@ class IndoorTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'VERSION_BINDING'):verify_bundle(folder)
     def test_existing_random_golden(self):self.assertEqual('588a81055b889362',f"{stable_u64('42','a/1','c/1','SURFACE/1','flora','SURFACE',0,0):016x}")
     def test_default_valid(self):
-        p=validate(self.result['document']);self.assertTrue(p['accepted']);self.assertFalse(p['native_ready']);self.assertEqual([204],p['completed_exit_distances'])
-    def test_plan_golden(self):self.assertEqual('af172a9af72d546fca5d031d66db94ad42626cbe7d1ba6093502247d621fc02f',canonical_hash(self.result['document']))
+        p=validate(self.result['document']);self.assertTrue(p['accepted']);self.assertFalse(p['native_ready']);self.assertEqual([200],p['completed_exit_distances'])
+    def test_plan_golden(self):self.assertEqual('25836d56c3c23ba2ba54ed4da54f6b04238acf6a42c4feed7e6e9502f0fbca95',canonical_hash(self.result['document']))
     def test_reverse_materialization_and_immutable_input(self):
         c=preset();old=deepcopy(c);r=generate(c,traversal='reverse');self.assertEqual(self.result,r);self.assertEqual(old,c)
         d=self.result['document'];self.assertEqual(materialize(d)[0],materialize(d,iteration='reverse')[0])

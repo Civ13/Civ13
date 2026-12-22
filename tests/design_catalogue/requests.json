@@ -1,4 +1,5 @@
 {"practice": [
+{"request": "A train capable of transporting 50 soldiers and their equipment.", "designer": "train", "wish": {"role": "troop train", "people": 50}},
 {"request": "a tracked truck to move supplies through mud", "designer": "tank", "wish": {"role": "tracked truck"}},
 {"request": "a diesel truck for 100 crates", "designer": "car", "wish": {"role": "truck", "power": "diesel", "cargo": 100}},
 {"request": "something to haul coal by rail", "designer": "train", "wish": {"role": "coal train"}},
