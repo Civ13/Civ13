@@ -235,7 +235,10 @@
 	icon_state = "truss"
 	density = FALSE
 	layer = LIGHT_FIXTURE_CEILING_LAYER
-	tilt_state = "truss"
+	tilt_shape = TILT_SHAPE_OWN
+
+/obj/structure/concert/truss/tilt_faces()
+	return list(list("truss_side", "both", 0, -17, 20), list("truss_lid", "lid", 0, -1, 31), list("truss_side", "both", 0, -6, 20))
 
 /obj/structure/concert/truss_leg
 	name = "truss tower"
@@ -737,27 +740,31 @@
 	desc = "A panel of a large video screen. It fades from one colour to the next."
 	icon = 'icons/obj/concert_tall.dmi'
 	icon_state = "screen_m"
-	tilt_state = "screen_m"
+	tilt_shape = TILT_SHAPE_OWN
 	density = TRUE
 	lit_range = 3
 	lit_power = 0.7
 
+/obj/structure/concert/light/panel/screen/tilt_faces()
+	return list(list(icon_state, "front", 0, -3, 0), list("screen_back", "back", 0, 1, 0))
+
 /obj/structure/concert/light/panel/screen/left
 	icon_state = "screen_l"
-	tilt_state = "screen_l"
 
 /obj/structure/concert/light/panel/screen/right
 	icon_state = "screen_r"
-	tilt_state = "screen_r"
 
 /// A line of small lamps along one edge of a floor. In a chase the head start sets which gallery lights first.
 /obj/structure/concert/light/panel/strip
 	name = "light strip"
 	desc = "A line of small coloured lamps along the front of a gallery."
 	icon_state = "led_strip"
-	tilt_state = "led_strip"
+	tilt_shape = TILT_SHAPE_OWN
 	plane = CONCERT_LIGHT_PLANE
 	lit_range = 0
+
+/obj/structure/concert/light/panel/strip/tilt_faces()
+	return list(list("led_strip_side", "both", 0, -15, 0))
 
 /obj/structure/concert/light/strobe
 	name = "strobe light"

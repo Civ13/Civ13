@@ -120,6 +120,48 @@ var/tilt_runtime_error = FALSE
 		tilt_check(turn(I.dir, quarter) == SOUTH, "with [quarter] at the top a railing shows its front ([dir2text(I.dir)])")
 	S.quarter = 0
 	qdel(rail)
+	// ---- Things that list their own faces ----
+	var/obj/structure/concert/truss/length = new(here)
+	tilt_check(tilt_solid(length) == TILT_SHAPE_OWN, "a truss lists its own faces")
+	for (var/d in cardinal)
+		length.dir = d
+		for (var/quarter in list(0, 90, 180, 270))
+			S.quarter = quarter
+			var/list/right = free_view_screen_offset(d & (NORTH | SOUTH) ? 32 : 0, d & (EAST | WEST) ? 32 : 0, quarter)
+			if (d & (NORTH | WEST)) // its pictures run the other way there
+				right = list(-right[1], -right[2])
+			var/meet = 0
+			var/hidden = 0
+			var/list/pieces = S.own_pieces(length, d, 0, 0)
+			for (var/list/piece in pieces)
+				var/image/I = piece[1]
+				hidden += I.override
+				for (var/off in list(-40, 0, 17, 40))
+					var/matrix/M = tilt_face_matrix(piece[10], off, TILT_SQUASH, piece[3], piece[4]) * tilt_ground(off)
+					var/list/end = tilt_point(M, 16, 0)
+					var/list/start = tilt_point(M, -16, 0)
+					var/list/next = tilt_point(tilt_ground(off), right[1], right[2])
+					meet += tilt_near(end, list(start[1] + next[1], start[2] + next[2]))
+			tilt_check(pieces.len == 3 && meet == 12, "with [quarter] at the top, lengths of truss facing [dir2text(d)] meet at every angle ([meet] of 12)")
+			tilt_check(hidden == 1, "and its flat picture is hidden once ([hidden])")
+	S.quarter = 0
+	qdel(length)
+	var/obj/structure/concert/light/panel/screen/video = new(here)
+	video.dir = SOUTH
+	var/list/from_front = S.own_pieces(video, SOUTH, 0, 0)
+	var/list/from_rear = S.own_pieces(video, NORTH | EAST, 0, 0)
+	var/list/from_side = S.own_pieces(video, EAST, 0, 0)
+	var/image/lit_front = from_front[1][1]
+	var/image/dark_back = from_rear[1][1]
+	tilt_check(from_front.len == 1 && lit_front.icon_state == video.icon_state && lit_front.vis_contents.len == 1 && isnull(from_front[1][7]), "a video wall shows its picture in front, in its own light")
+	tilt_check(from_rear.len == 1 && dark_back.icon_state == "screen_back" && !dark_back.vis_contents.len && dark_back.override, "and a dark back behind")
+	tilt_check(from_side.len, "and seen edge on its flat picture is still hidden")
+	var/obj/covers/dance_floor/deck = new(here)
+	deck.deck_height = 14
+	var/deck_part = S.climb_pieces(deck, tilt_climb(deck), SOUTH, 0, 0)[1][5]
+	tilt_check(from_front[1][5] > deck_part && from_rear[1][5] > deck_part && from_front[1][5] < TILT_THINGS, "it is drawn over the raised floor it stands on and behind what stands before it ([from_front[1][5]], [from_rear[1][5]], floor [deck_part])")
+	qdel(deck)
+	qdel(video)
 	qdel(S)
 	qdel(sofa)
 	var/list/art = tilt_art('icons/effects/effects.dmi', "white", SOUTH)
