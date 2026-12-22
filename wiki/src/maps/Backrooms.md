@@ -15,14 +15,15 @@ The round is lost if the 15 minutes run out or the whole team dies. Any teammate
 
 ## What you carry
 
-Overalls, shoes and a flashlight. You have no weapon, and you cannot craft one.
+Overalls, shoes and a flashlight. You start without a weapon.
 
 ## The listener
 
 The listener is very tall and has no eyes. It hunts by sound and turns towards every noise it hears.
 
 - It is never there at the start. Expect it from about 30 seconds in.
-- It hears sounds up to 15 tiles away and walks to where they came from, so do not stay where you made a noise.
+- Sneak when you can. It hears running from 12 tiles away and walking from 6, but it cannot hear sneaking.
+- Other sounds carry 15 tiles. It goes to where a sound came from, so do not stay where you made a noise.
 - It attacks anyone next to it, and gives up the chase once you are more than six tiles away.
 
 ## Lower floors
