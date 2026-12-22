@@ -182,6 +182,17 @@ var/global/last_persistence_save_vote_time = 0
 				push_tally()
 
 	proc/autogamemode()
+		// A map with round types of its own asks once enough people are here to choose.
+		var/list/types = map.persistence ? null : map.round_types()
+		if (types)
+			var/open = 0
+			for (var/round_type in types)
+				if (clients.len >= types[round_type])
+					open++
+			if (open > 1 && autogamemode_triggered == FALSE)
+				autogamemode_triggered = TRUE
+				initiate_vote("gamemode", "the server", TRUE)
+			return
 		if (!map.gamemode_vote)
 			return
 		if (map.persistence)
@@ -500,7 +511,15 @@ var/global/last_persistence_save_vote_time = 0
 						choices.Add("No")
 				if ("gamemode")
 					var/list/options = list()
-					if (map.ID == MAP_CAPITOL_HILL || map.ID == MAP_YELTSIN)
+					var/list/types = map.round_types()
+					if (types)
+						for (var/round_type in types)
+							options += round_type
+							if (clients.len < types[round_type])
+								disabled[round_type] = "[types[round_type]] players needed"
+						if (!default)
+							default = map.default_round_type(clients.len)
+					else if (map.ID == MAP_CAPITOL_HILL || map.ID == MAP_YELTSIN)
 						options = list("Protect the VIP", "Siege",/* "Area Capture",*/ "Kills")
 						if (!default)
 							default = "Siege"

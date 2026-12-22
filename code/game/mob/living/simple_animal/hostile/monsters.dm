@@ -503,6 +503,8 @@ var/global/list/echofiend_list = list()
 /proc/echofiends_hear(turf/T, reach)
 	if (!T || !echofiend_list.len)
 		return
+	if (locate(/mob/living/simple_animal/hostile/echofiend) in T)
+		return // they do not hunt one another's steps and growls
 	for (var/mob/living/simple_animal/hostile/echofiend/EF in echofiend_list)
 		if (!isturf(EF.loc) || EF.z != T.z || get_dist(EF, T) > reach)
 			continue
