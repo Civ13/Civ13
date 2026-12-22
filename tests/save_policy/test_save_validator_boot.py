@@ -31,7 +31,7 @@ class SaveValidatorBootTest(unittest.TestCase):
 
     def test_topics_are_refused(self):
         body = proc_body(WORLD, '/world/Topic(')
-        self.assertLess(body.index('if (persistence_validate_only)\n\t\treturn'), body.index('bannedsourceaddrs[addr]'))
+        self.assertLess(body.index('if (persistence_validate_only)\n\t\treturn'), body.index('handle_topic('))
 
     def test_duration_uses_the_wall_clock_across_the_validation_walk(self):
         body = proc_body(VALIDATOR, '/proc/persistence_run_validate_only()')

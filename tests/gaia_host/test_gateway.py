@@ -383,5 +383,13 @@ class StatusHubTests(unittest.TestCase):
         self.assertNotIn('out["hub"]', topic)
         self.assertNotIn('hub_visibility', topic)
 
+    def test_status_keeps_the_fields_the_launcher_and_bot_read(self):
+        root = Path(__file__).resolve().parents[2]
+        topic = (root / 'code' / 'datums' / 'world_topic.dm').read_text(encoding='utf-8')
+        for field in ('players', 'map_name', 'map_age', 'map_gamemode', 'game_id', 'round_duration_in_ticks', 'launcher_presence', 'gateway', 'group_players'):
+            self.assertIn(f'out["{field}"] = ', topic)
+        hooks = (root / 'code' / 'datums' / 'core_hooks_civ13.dm').read_text(encoding='utf-8')
+        self.assertIn('world_topic_router_type = /datum/world_topic_router/civ13', hooks)
+
 if __name__ == '__main__':
     unittest.main()

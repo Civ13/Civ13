@@ -8,8 +8,9 @@ description: Work with the shared core submodule (core/, the civ13-core reposito
 `core/` is a Git submodule: the civ13-core repository at one pinned commit.
 Civ13 includes `core/core_timers.dme`: datum lifecycle, signals, callbacks,
 saved references, repositories, storey helpers, text, Markdown, the scheduler
-and `addtimer()`. The rest of the core (its other subsystems and services, in
-`core/core.dme`) is not part of Civ13 until its Civ13 counterpart is retired.
+and `addtimer()`. Below it, `civ13.dme` adds single core modules as their Civ13
+counterparts retire: `world_topic.dm`, which routes `/world/Topic` requests to
+their handlers. The rest of `core/core.dme` is not part of Civ13 yet.
 Civ13's own `/datum/controller/process` list still runs beside the scheduler.
 
 ## Fill it
