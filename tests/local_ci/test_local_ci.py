@@ -199,7 +199,7 @@ class WaiverTests(unittest.TestCase):
         self.assertEqual((verdict['skip'], verdict['mode']), (True, 'waived'))
 
     def test_waiver_refused_for_game_files(self):
-        for path in ('code/x.dm', 'maps/x.dmm', 'icons/x.dmi', 'civ13.dme'):
+        for path in ('code/x.dm', 'maps/x.dmm', 'icons/x.dmi', 'civ13.dme', 'core', '.gitmodules'):
             with self.subTest(path=path):
                 self.assertFalse(decide(plan(paths=[path]), labels=[self.label], label_events=self.events())['skip'])
 

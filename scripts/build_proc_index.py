@@ -22,9 +22,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
+from dme_sources import included_files
 OUTPUT = ROOT / 'code/modules/admin/callproc/proc_index.json'
 
-INCLUDE = re.compile(r'^#include\s+"([^"]+\.dm)"', re.M)
 # A full-path definition at column 0: /type/proc/name(, /type/verb/name(, /type/name( or /proc/name(
 FULL_DEF = re.compile(r'^(/\w[\w/]*?)?/(?:(proc|verb)/)?(\w+)\s*\((.*)$')
 GLOBAL_DEF = re.compile(r'^/(proc|verb)/(\w+)\s*\((.*)$')
@@ -33,14 +34,6 @@ NESTED_DEF = re.compile(r'^(?:(proc|verb)/)?(\w+)\s*\((.*)$')
 SET_DESC = re.compile(r'^\s+set\s+desc\s*=\s*"((?:[^"\\]|\\.)*)"')
 SET_NAME = re.compile(r'^\s+set\s+name\s*=\s*"((?:[^"\\]|\\.)*)"')
 KEYWORDS = {'if', 'for', 'while', 'switch', 'return', 'spawn', 'del', 'sleep', 'else', 'do', 'try', 'catch', 'set', 'var', 'new'}
-
-
-def source_files():
-    dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8', errors='replace')
-    for rel in INCLUDE.findall(dme):
-        path = ROOT / rel.replace('\\', '/')
-        if path.is_file():
-            yield path
 
 
 def split_args(rest, lines, index):
@@ -209,7 +202,7 @@ def scan(path, entries, totals):
 
 def build():
     entries, totals = {}, {'all': 0, 'documented': 0}
-    for path in source_files():
+    for path in included_files(ROOT / 'civ13.dme'):
         scan(path, entries, totals)
     return entries, totals
 

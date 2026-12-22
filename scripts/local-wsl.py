@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -14,6 +15,8 @@ _pin_spec = importlib.util.spec_from_file_location('wsl_byond_pin', Path(__file_
 _pin = importlib.util.module_from_spec(_pin_spec)
 _pin_spec.loader.exec_module(_pin)
 REQUIREMENT = _pin.load()
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from source_export import export_submodules
 BIN = Path('/opt/civ13-byond-' + REQUIREMENT['version'] + '/byond/bin')
 PORTS = {'nomads': 1715, 'tdm': 1714}
 
@@ -60,8 +63,7 @@ def build(source, runtime, env):
                         '--no-recurse-submodules', '--depth=1', str(source), sha], env=env, check=True)
         subprocess.run(['git', '-C', str(stage), '-c', 'core.hooksPath=' + str(stage / '.git/no-hooks'),
                         'checkout', '--quiet', '--detach', sha], env=env, check=True)
-        if (stage / '.gitmodules').is_file():
-            subprocess.run(['git', '-C', str(stage), 'submodule', 'update', '--init', '--recursive'], env=env, check=True)
+        export_submodules(source, stage, sha)
         subprocess.run(['python3', 'scripts/build-crafting-atlas.py', '--catalog-only', '--game-catalog', 'UI/crafting-atlas.json'], cwd=stage, check=True, env=env)
         result = subprocess.run([str(BIN / 'DreamMaker'), '-max_errors', '0', 'civ13.dme'], cwd=stage, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         print(result.stdout)

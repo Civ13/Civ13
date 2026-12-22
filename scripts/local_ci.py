@@ -42,6 +42,8 @@ CONTROL_PATHS = ('.github/', 'scripts/select-ci.py', 'scripts/ci_baseline.py',
                  'scripts/ci_skill_prose.py', 'scripts/ci_checkout_refs.py', 'scripts/local_ci.py',
                  'scripts/byond_toolchain.py', 'tools/byond/', 'tools/ci/')
 GAME_SUFFIXES = {'.dm', '.dme', '.dmm', '.dmi', '.rsc'}
+# The core submodule's pointer and address: a change there changes the game's source.
+GAME_PATHS = {'core', '.gitmodules'}
 WAIVER_PREFIX = 'skip-ci:'
 SHA = re.compile(r'[0-9a-f]{40}')
 
@@ -71,7 +73,7 @@ def control_paths(paths):
 
 
 def game_paths(paths):
-    return sorted(p for p in paths if PurePosixPath(p).suffix.lower() in GAME_SUFFIXES)
+    return sorted(p for p in paths if p in GAME_PATHS or PurePosixPath(p).suffix.lower() in GAME_SUFFIXES)
 
 
 def load_attesters(path):
@@ -299,6 +301,9 @@ def local_run(args):
     out.mkdir(parents=True)
     fill_submodules()
     require_clean()
+    sys.path.insert(0, str(ROOT / 'scripts'))
+    import source_export
+    source_export.populated_submodules(ROOT)  # git calls an empty submodule folder clean
     head, tree = git('rev-parse', 'HEAD'), git('rev-parse', 'HEAD^{tree}')
     branch = args.branch or git('rev-parse', '--abbrev-ref', 'HEAD')
     if branch == 'HEAD':
@@ -353,7 +358,6 @@ def local_run(args):
     code, _ = run_logged([python, '-B', 'scripts/check_forbidden_patterns.py'], out / 'forbidden_patterns.log', env)
     forbidden = dict(status='passed' if code == 0 else 'ratchet_failed', advisory=True)
 
-    sys.path.insert(0, str(ROOT / 'scripts'))
     import byond_toolchain
     version = byond_toolchain.load()['version']
     compile_row = dict(status='skipped', reason='Selection did not admit compilation')
