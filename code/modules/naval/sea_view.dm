@@ -521,8 +521,12 @@ var/global/list/sea_view_swing_pieces = null // probes only: rider = pieces thei
 /// The camera's own swing round with him (craft/turn_swing.dm) is carried by the map's swing; if the map does not swing, the camera swings itself.
 /client/proc/sea_view_swing(angle, time, span = 0)
 	if (angle && time > 0 && camera_align_applies(mob) && camera_vehicle_at(mob))
-		camera_align_update()
+		// The new quarter is not drawn at rest first: the swing below draws it from its start.
 		var/datum/orbit_map_turn/sea/turn_now = orbit_map_turn
+		if (istype(turn_now))
+			turn_now.swing_until = world.time + time
+		camera_align_update()
+		turn_now = orbit_map_turn
 		if (istype(turn_now))
 			turn_now.swing(mob, angle, time, -sea_vessel_tilt(camera_vehicle_at(mob)), span)
 	if (turn_swing_camera && turn_swing_camera[1] == world.time)
@@ -553,9 +557,12 @@ var/global/list/sea_view_swing_pieces = null // probes only: rider = pieces thei
 		for (var/k = 0, k <= steps, k++)
 			arc[k + 1] = list(0, 0)
 	var/list/first = arc[1]
-	draw(M, end - angle, 0, at[1] + first[1], at[2] + first[2], 0, 0)
-	draw(M, end, time, at[1], at[2], 0, 0)
+	draw(M, end - angle, 0, at[1] + first[1], at[2] + first[2], 0, 0, TRUE)
+	var/matrix/start = matrix_at(orbit_map_turn_fold(end - angle), at[1] + first[1], at[2] + first[2], back_x, back_y)
+	draw(M, end, time, at[1], at[2], 0, 0, TRUE)
 	for (var/obj/screen/P in turned)
+		// Put there before its one animation starts: started from another animation's end, the view was drawn unturned for a frame or two (filmed 2026-12-22).
+		P.transform = start
 		for (var/k = 1, k <= steps, k++)
 			var/list/piece = turn_swing_piece(k, steps, time)
 			var/list/o = arc[k + 1]

@@ -400,23 +400,8 @@
 /// Draws the truck on a design sheet, made from the planks in hand if need be, and lays it down.
 /datum/agent_character/disconnect/away/proc/draw_and_lay_down(obj/structure/car_workshop/W)
 	var/mob/living/human/H = body
-	var/obj/item/ship_draught/S = stock
-	if (!istype(S))
-		var/obj/item/stack/wood = stock
-		var/datum/stack_recipe/R = build_recipe(wood, /obj/item/ship_draught)
-		if (!R || !hand_free())
-			return FALSE
-		wood.produce_recipe(R, 1, H)
-		for (var/obj/item/ship_draught/made in list(H.get_active_hand(), H.get_inactive_hand()) + H.loc.contents)
-			if (!made.draught_code && (made.loc == H || bring_to_hand(made)))
-				S = made
-				break
-		if (!istype(S))
-			return FALSE
-		if (!QDELETED(wood))
-			SET_WEAK(spare_stock, wood)
-		SET_WEAK(stock, S)
-	if (S.loc != H || W.sheet_project_refusal(H, works_code))
+	var/obj/item/ship_draught/S = blank_sheet_in_hand()
+	if (!S || S.loc != H || W.sheet_project_refusal(H, works_code))
 		return FALSE
 	if (!S.draught_code)
 		var/datum/vehicle_draught/D = vehicle_draught_from_code(works_code)
@@ -426,6 +411,24 @@
 	SET_WEAK(stock, null)
 	stash_anywhere(S)
 	return TRUE
+
+/// The design sheet in hand, made from the planks in hand if need be, or null.
+/datum/agent_character/disconnect/away/proc/blank_sheet_in_hand()
+	var/mob/living/human/H = body
+	if (istype(stock, /obj/item/ship_draught))
+		return stock
+	var/obj/item/stack/wood = stock
+	var/datum/stack_recipe/R = build_recipe(wood, /obj/item/ship_draught)
+	if (!R || !hand_free())
+		return null
+	wood.produce_recipe(R, 1, H)
+	for (var/obj/item/ship_draught/made in list(H.get_active_hand(), H.get_inactive_hand()) + H.loc.contents)
+		if (!made.draught_code && (made.loc == H || bring_to_hand(made)))
+			if (!QDELETED(wood))
+				SET_WEAK(spare_stock, wood)
+			SET_WEAK(stock, made)
+			return made
+	return null
 
 /// Makes one wheel from the steel in hand and fits it.
 /datum/agent_character/disconnect/away/proc/fit_wheel(obj/structure/car_workshop/W)
