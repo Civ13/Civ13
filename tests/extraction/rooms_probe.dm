@@ -38,7 +38,7 @@
 			for (var/buyer in traders)
 				var/value = 0
 				for (var/list/node in graph["nodes"])
-					value += extraction_trader_policy.value(node, traders[buyer]["policy"])
+					value += traders[buyer]["policy"] ? extraction_trader_policy.value(node, traders[buyer]["policy"]) : 0
 				equipment_assert(round(value * (traders[buyer]["spread_bps"] + 1500) / 10000) <= entry["price"] * 0.85, "with a level 3 desk, [buyer] still pays less than [seller] charges for [entry["label"]]")
 			qdel(product)
 	for (var/recipe_id in extraction_safehouse_recipes())
@@ -47,12 +47,8 @@
 		equipment_assert(output_graph && M.codec.validate(output_graph), "[recipe_id] makes supported stash equipment")
 		qdel(output)
 
-	var/old = extraction_fx
-	var/datum/extraction_fx/fx = new
-	fx.fetching = FALSE
-	fx.cache_loaded = TRUE
-	fx.accept(fx.parse(traders_ecb_xml(time2text(world.realtime, "YYYY-MM-DD"), "0.87710"), "probe"), FALSE)
-	extraction_fx = fx
+	var/old = exchange_rates
+	exchange_rates = traders_rates()
 	var/mob/living/human/H = new(locate(3,3,1))
 	H.m_intent = "stealth"
 	M.test_owners[H] = "roombuilder"
@@ -102,4 +98,4 @@
 	equipment_assert(M.release(S), "room fixture releases its account")
 	M.round_participants -= "roombuilder"
 	qdel(H)
-	extraction_fx = old
+	exchange_rates = old
