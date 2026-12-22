@@ -427,7 +427,7 @@ class CatalogSyncTests(unittest.TestCase):
         scopes = re.search(r"/proc/agent_control_scopes\(\)\n\treturn list\(([^)]*)\)", source).group(1)
         self.assertEqual(tuple(re.findall(r'"([^"]+)"', scopes)), SCOPES)
         for name in ACTIONS:
-            self.assertRegex(source + dm_source("agent_actions.dm") + dm_source("agent_characters.dm") + dm_source("agent_boats.dm") + dm_source("agent_visits.dm") + dm_source("agent_view.dm") + dm_source("agent_travel.dm") + dm_source("agent_discord_bridge.dm") + dm_source("agent_discord_view.dm") + dm_source("agent_discord_plan.dm") + dm_source("agent_discord_watch.dm") + dm_source("agent_panel_view.dm"), rf"/datum/agent_control/proc/act_{name}\(")
+            self.assertRegex(source + dm_source("agent_actions.dm") + dm_source("agent_characters.dm") + dm_source("agent_boats.dm") + dm_source("agent_visits.dm") + dm_source("agent_view.dm") + dm_source("agent_travel.dm") + dm_source("agent_discord_bridge.dm") + dm_source("agent_discord_view.dm") + dm_source("agent_discord_plan.dm") + dm_source("agent_discord_watch.dm") + dm_source("agent_discord_play.dm") + dm_source("agent_panel_view.dm"), rf"/datum/agent_control/proc/act_{name}\(")
 
 
 class SecurityContractTests(unittest.TestCase):
@@ -633,7 +633,7 @@ class HumanControlInputTests(unittest.TestCase):
         hover = client.split("/client/MouseMove(", 1)[1].split("\n/", 1)[0]
         self.assertNotIn("agent_human_input", hover)
         ui = (ROOT / "code/modules/nano/tgui.dm").read_text()
-        self.assertIn('if (copytext(message_type, 1, 5) == "act/")\n\t\tuser.client.agent_human_input()', ui)
+        self.assertIn('if (copytext(message_type, 1, 5) == "act/")\n\t\tuser.client?.agent_human_input()', ui)
         self.assertLess(client.index("agent_control?.player_reconnected(ckey)"), client.index("directory[ckey] = src"))
         teardown = client.split("/client/Del()", 1)[1].split("\n/", 1)[0]
         self.assertLess(teardown.index("begin_agent_disconnect_protection()"), teardown.index("directory -= ckey"))

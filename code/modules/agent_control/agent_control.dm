@@ -12,6 +12,10 @@
 #define AGENT_CONTROL_MAX_FAILURES 5
 #define AGENT_CONTROL_LOCKOUT 6000
 #define AGENT_CONTROL_RATE_PER_SECOND 30
+#define AGENT_CONTROL_RATE_PLAY 240 // the page inside Discord reads each viewer's next frame 20 times a second
+// BYOND keeps a reply of up to 4096 bytes back for a tenth of a second before sending it, and
+// sends a longer one at once. A request with swift=1 has its short replies filled up with blanks.
+#define AGENT_CONTROL_SWIFT_BYTES 4200
 #define AGENT_CONTROL_MAX_JOBS 64
 #define AGENT_CONTROL_MAX_TEXT 4096
 // Agent control list cap: code/__defines/agent_control.dm
@@ -44,6 +48,8 @@ var/global/list/agent_characters = list()
 
 /datum/agent_control
 	var/config_text
+	var/swift = FALSE // whether the request being answered asked for its reply at once
+	var/swift_blanks
 	var/list/agents = list()
 	var/list/allowed_addresses = list("127.0.0.1")
 	var/allow_handover = FALSE
@@ -232,7 +238,7 @@ var/global/list/agent_characters = list()
 
 /// Returns the list of scope names an agent can be given.
 /proc/agent_control_scopes()
-	return list("*", "observe", "vars_read", "vars_write", "call_proc", "admin_verbs", "message", "moderation", "server", "spawn", "characters", "managed_character", "visits", "ooc", "bug_report", "discord_bridge", "discord_watch", "discord_plan")
+	return list("*", "observe", "vars_read", "vars_write", "call_proc", "admin_verbs", "message", "moderation", "server", "spawn", "characters", "managed_character", "visits", "ooc", "bug_report", "discord_bridge", "discord_watch", "discord_plan", "discord_play")
 
 /// Returns TRUE when name is a valid agent name (1 to 32 letters, digits, dashes or underscores).
 /proc/agent_control_valid_name(name)
@@ -297,6 +303,8 @@ var/global/list/agent_characters = list()
 		if (request_id)
 			short["request_id"] = request_id
 		text = json_encode(short)
+	if (swift && length(text) < AGENT_CONTROL_SWIFT_BYTES)
+		text += copytext(swift_blanks, length(text) + 1)
 	return text
 
 /// Returns the JSON text of an error response with the given code and detail.
@@ -312,6 +320,9 @@ var/global/list/agent_characters = list()
 	var/request_id = input["request_id"]
 	if (!istext(request_id) || length(request_id) > 64)
 		request_id = null
+	swift = input["swift"] ? TRUE : FALSE
+	if (swift && !swift_blanks)
+		swift_blanks = jointext(new /list(AGENT_CONTROL_SWIFT_BYTES + 1), " ")
 	if (!enabled())
 		return error("disabled", null, request_id)
 	var/list/peer = istext(addr) ? splittext(addr, ":") : list("")
@@ -338,7 +349,7 @@ var/global/list/agent_characters = list()
 	if (now - A.rate_window >= 10 || now < A.rate_window)
 		A.rate_window = now
 		A.rate_count = 0
-	if (++A.rate_count > AGENT_CONTROL_RATE_PER_SECOND)
+	if (++A.rate_count > (("discord_play" in A.scopes) ? AGENT_CONTROL_RATE_PLAY : AGENT_CONTROL_RATE_PER_SECOND))
 		return error("rate_limited", null, request_id)
 
 	var/action = input["action"]
@@ -466,6 +477,7 @@ var/global/list/agent_characters = list()
 		"discord_view" = list("scope" = "discord_bridge"),
 		"discord_watch" = list("scope" = "discord_watch"),
 		"discord_plan" = list("scope" = "discord_plan"),
+		"discord_play" = list("scope" = "discord_play"),
 		"panel_view" = list("scope" = "observe"),
 	)
 
@@ -521,6 +533,7 @@ var/global/list/agent_characters = list()
 		if ("discord_view") return act_discord_view(A, req)
 		if ("discord_watch") return act_discord_watch(A, req)
 		if ("discord_plan") return act_discord_plan(A, req)
+		if ("discord_play") return act_discord_play(A, req)
 		if ("panel_view") return act_panel_view(A, req)
 	agent_fail("unknown_action")
 
@@ -778,4 +791,6 @@ var/global/list/agent_characters = list()
 #undef AGENT_CONTROL_MAX_FAILURES
 #undef AGENT_CONTROL_LOCKOUT
 #undef AGENT_CONTROL_RATE_PER_SECOND
+#undef AGENT_CONTROL_RATE_PLAY
+#undef AGENT_CONTROL_SWIFT_BYTES
 #undef AGENT_CONTROL_MAX_JOBS
