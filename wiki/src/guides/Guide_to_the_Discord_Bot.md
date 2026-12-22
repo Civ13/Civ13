@@ -35,7 +35,7 @@ private card that only you can see, with buttons for whatever comes next.
 | `/civ mail send` | Write a letter to a fellow member of your faction |
 | `/civ notify settings` | Choose which notices reach you while you are away |
 | `/civ ask` | Answers a question about playing, like Ask for help in the game |
-| `/civ design` | Designs a furnished room or house from your own words and draws each storey |
+| `/civ design` | Designs a building, vehicle, ship or anything else a design sheet can draw, from your own words |
 
 ## Work orders
 
@@ -66,13 +66,19 @@ request off the board.
 To hear about a new request while you are logged out, turn on **A request needs my
 approval** in `/civ notify settings`. That notice has the same two buttons.
 
-## Room designs
+## Designs
 
 `/civ design` takes a plain request, such as "a small stone smithy with a bedroom
-upstairs", and answers with a picture of each storey and a design code. It tells
-you when you asked for something a house plan cannot hold.
+upstairs", "a diesel truck for 100 crates" or "a steam train for coal", and answers
+with a picture and a design code. It tells you what you asked for that is not in the
+design.
 
-- **Another layout** keeps the room and moves the furniture around.
+It can design a house or room, car, truck or bus, tank, plane, airship, ship or boat,
+submarine, train, railway, rocket, spacecraft, space station, underwater base,
+aqueduct or sewer, harbor, or contraption. Your words decide which. To choose it
+yourself, use the **designer** option.
+
+- **Another layout** or **Another design** shows a different one for the same request.
 - **Change it** adds to your request, such as "make it bigger".
 - **Share in this channel** posts the design for everyone.
 

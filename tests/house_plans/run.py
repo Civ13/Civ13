@@ -20,7 +20,7 @@ PROBE = 'tests/house_plans/probe.dm'
 EXPECTED = 'PASS: house plans'
 
 
-def main():
+def main(probe=PROBE, expected=EXPECTED, files=('designer.json',), count=r'HOUSE CHECKS: (\d+)'):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--byond-bin', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True, help='an empty directory for the logs')
@@ -56,7 +56,7 @@ def main():
                 raise RuntimeError('Include changed: ' + old)
             source = source.replace(old, new)
         source = re.sub(r'^#include ".*\.dmm".*$', '', source, flags=re.M)
-        generated[0].write_text(source + '\n#include "' + PROBE + '"\n', encoding='utf-8')
+        generated[0].write_text(source + '\n#include "' + probe + '"\n', encoding='utf-8')
         build = subprocess.run([str(compiler), '-max_errors', '0', str(generated[0])],
                                cwd=ROOT, capture_output=True, text=True, timeout=300, creationflags=flags)
         output = build.stdout + build.stderr
@@ -75,7 +75,7 @@ def main():
                                      '-trusted', '-log', 'runtime.log'], cwd=work,
                                     capture_output=True, text=True, timeout=180, creationflags=flags)
             diagnostics = result.stdout + result.stderr
-            for filename in ('runtime.log', 'result.txt', 'designer.json'):
+            for filename in ('runtime.log', 'result.txt', *files):
                 path = work / filename
                 if path.exists():
                     shutil.copy2(path, args.output / filename)
@@ -83,9 +83,9 @@ def main():
                         diagnostics += path.read_text(encoding='utf-8', errors='replace')
             (args.output / 'daemon.log').write_text(result.stdout + result.stderr, encoding='utf-8')
             actual = (work / 'result.txt').read_text(encoding='utf-8').strip() if (work / 'result.txt').exists() else ''
-            if result.returncode or actual != EXPECTED or any(mark in diagnostics.lower() for mark in ('runtime error:', 'bug:', '## error:')):
-                raise RuntimeError(f'Expected {EXPECTED!r}, got {actual!r}; diagnostics: {diagnostics[-3000:]}')
-            checks = re.findall(r'HOUSE CHECKS: (\d+)', diagnostics)
+            if result.returncode or actual != expected or any(mark in diagnostics.lower() for mark in ('runtime error:', 'bug:', '## error:')):
+                raise RuntimeError(f'Expected {expected!r}, got {actual!r}; diagnostics: {diagnostics[-3000:]}')
+            checks = re.findall(count, diagnostics)
             print(actual + (f' ({checks[-1]} checks)' if checks else ''))
     finally:
         for path in generated:
