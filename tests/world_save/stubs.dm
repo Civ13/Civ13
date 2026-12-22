@@ -518,6 +518,8 @@ var/datum/agent_control/agent_control = new
 	return
 /proc/lazy_field_saved_raw(datum/D, field, list/saved_fields)
 	return FALSE
+/datum/proc/set_lazy_field(field, value)
+	return
 /proc/lazy_fields_adopt(datum/D, list/fields)
 	return
 /datum/lazy_ref_report_stub/proc/flush()

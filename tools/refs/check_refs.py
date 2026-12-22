@@ -31,6 +31,7 @@ PROC_DEF = re.compile(r'^(?P<path>[\w/]*?)(?P<name>\w+)\s*\((?P<args>.*)\)\s*(?:
 VAR_DECL = re.compile(
     r'^(?P<prefix>(?:/?[\w]+/)*?)var/(?P<mods>(?:(?:tmp|global|static|const|final)/)*)(?P<type>[\w/]+?)/(?P<name>\w+)\s*(?:=\s*(?P<value>.*))?$')
 VARBLOCK_CHILD = re.compile(r'^(?P<mods>(?:(?:tmp|global|static|const|final)/)*)(?P<type>[\w/]+?)/(?P<name>\w+)\s*(?:=\s*(?P<value>.*))?$')
+LAZY_DECL = re.compile(r'^LAZY_VAR\(\s*(?P<type>[\w/]+)\s*,\s*(?P<name>\w+)\s*\)$')
 KEYWORDS = {'if', 'else', 'for', 'while', 'do', 'switch', 'spawn', 'return', 'set', 'del', 'try', 'catch', 'throw'}
 
 
@@ -119,6 +120,8 @@ def is_object_type(type_path):
 
 
 def kind_of(f, unsaved=False):
+    if 'lazy/' in f.mods:
+        return None
     if f.type.strip('/').split('/')[0] == 'turf':
         return 'place'
     if not is_object_type(f.type):
@@ -152,8 +155,10 @@ class Codebase:
         self.config = config or {}
         self.overrides = {}  # type -> {var: value} set at type level
         self.fields = []
+        self.globals = {}  # typed world globals -> their type
         self.procs = []
         self.lines = {}
+        self._by_name = None
         self._procs_naming = None
         self._weak_names = None
         self._weak_done = {}
@@ -228,6 +233,11 @@ class Codebase:
                 if m:
                     self.add_field(block_path, block_mods + (m.group('mods') or ''), m, rel, number, text)
                 continue
+            m = LAZY_DECL.match(body)
+            if m and context:
+                # Converted already: kept so that chains through it (seat.gun.mount) have a type.
+                self.fields.append(Field(context, m.group('name'), '/' + m.group('type').strip('/'), 'lazy/', rel, number, '', False))
+                continue
             m = VAR_DECL.match(body)
             if m:
                 owner = join_path(context, m.group('prefix').rstrip('/')) if m.group('prefix') else context
@@ -282,6 +292,8 @@ class Codebase:
 
     def add_field(self, owner, mods, m, rel, number, text):
         if any(x in mods for x in ('global/', 'static/', 'const/')) or not owner:
+            if not owner:
+                self.globals[m.group('name')] = '/' + m.group('type').strip('/')
             return
         value = (m.group('value') or '').strip()
         self.fields.append(Field(owner, m.group('name'), '/' + m.group('type').strip('/'), mods, rel, number, value,
@@ -323,6 +335,15 @@ class Codebase:
             probe.fix_writes(f, 'weak')
             self._weak_done[f.key] = not probe.edits and not probe.manual
         return self._weak_done[f.key]
+
+    def declared_field(self, owner, name):
+        """The field a value of this declared type has under that name (its own or inherited), or None."""
+        if self._by_name is None:
+            self._by_name = {}
+            for f in self.fields:
+                self._by_name.setdefault(f.name, []).append(f)
+        found = [f for f in self._by_name.get(name, []) if owner == f.owner or owner.startswith(f.owner + '/')]
+        return max(found, key=lambda f: len(f.owner)) if found else None
 
     def find_field(self, owner, name):
         """The declaration of owner.name, looking up the type path for an inherited field."""
@@ -390,14 +411,26 @@ class Fixer:
 
     def receiver_type(self, proc, target, line):
         """The declared type target has on a line of proc (a typed local, argument or field of the proc's type), or None."""
+        if re.fullmatch(r'\w+(?:\.\w+)+', target):
+            # A chain (axis.engine): the declared type of each field in turn.
+            first, *rest = target.removeprefix('src.').split('.')
+            found = proc.owner if first == 'src' else self.receiver_type(proc, first, line)
+            for name in rest:
+                f = self.code.declared_field(found, name) if found else None
+                found = f.type if f else None
+            return found
         if not re.fullmatch(r'\w+', target):
             return None
+        if target == 'src':
+            return proc.owner
+        if target == 'usr':
+            return '/mob'
         if target in proc.types:
             return proc.type_at(target, line)
         if target in proc.locals or target in proc.args:
             return None
         f = self.code.find_field(proc.owner, target)
-        return f.type if f else None
+        return f.type if f else self.code.globals.get(target)
 
     def fix_field(self, f, kind):
         """Converts f whole or not at all: when any write needs a person, f is left as it was.
@@ -417,14 +450,18 @@ class Fixer:
     def fix_writes(self, f, kind):
         macro, macro_on = ('SET_LAZY', 'SET_LAZY_ON') if kind == 'lazy' else ('SET_WEAK', 'SET_WEAK_ON')
         name = re.escape(f.name)
-        bare = re.compile(rf'^(?P<lead>\s*)(?P<src>src\.)?{name}\s*=(?!=)\s*(?P<expr>.+?)\s*$')
-        other = re.compile(rf'^(?P<lead>\s*)(?P<target>[\w\[\]\.]+?)\.{name}\s*=(?!=)\s*(?P<expr>.+?)\s*$')
+        lead = r'(?P<lead>\s*(?:(?:if\s*\(.*\)|else)\s+)?)'
+        bare = re.compile(rf'^{lead}(?P<src>src\.)?{name}\s*=(?!=)\s*(?P<expr>.+?)\s*$')
+        other = re.compile(rf'^{lead}(?P<target>[\w\[\]\.]+?)\.{name}\s*=(?!=)\s*(?P<expr>.+?)\s*$')
         anywhere = re.compile(rf'(?<![\w"])(?:\.|\b){name}\s*=(?!=)')
         for proc in self.code.procs_naming(f.name):
             owned = proc.owner == f.owner or proc.owner.startswith(f.owner + '/')
             for number in range(proc.start + 1, proc.end + 1):
                 text = strip_comment(self.line(proc.file, number).rstrip('\r'))
                 if not anywhere.search(text):
+                    continue
+                if re.search(rf'\w\??:{name}\s*=(?!=)', text):
+                    self.manual.append(f'{proc.file}:{number}: write to :{f.name}, whose type the tool cannot confirm')
                     continue
                 m = bare.match(text)
                 if m and not text.strip().startswith(('var/', 'for')):
@@ -442,7 +479,7 @@ class Fixer:
                         # Untyped, or typed as an ancestor: it may be another type's field of that name.
                         self.manual.append(f'{proc.file}:{number}: write to .{f.name} on {m.group("target")}, whose type the tool cannot confirm')
                     continue
-                if f'.{f.name}' in text or (owned and re.search(rf'\b{name}\s*=(?!=)', text) and f.name not in proc.locals):
+                if re.search(rf'\.{name}\s*=(?!=)', text) or (owned and re.search(rf'\b{name}\s*=(?!=)', text) and f.name not in proc.locals):
                     self.manual.append(f'{proc.file}:{number}: write to {f.name} inside an expression; rewrite it by hand')
         for rel, lines in self.code.lines.items():
             for i, text in enumerate(lines, 1):

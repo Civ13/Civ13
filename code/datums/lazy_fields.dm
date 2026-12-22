@@ -85,8 +85,11 @@ var/global/list/lazy_fields_to_adopt = null
 	for (var/list/row in rows)
 		var/datum/D = row[1]
 		var/field = row[2]
-		// A link the object set again as it was rebuilt stays as it is.
-		if (QDELETED(D) || !D.vars[field] || D.vars["[field]_ref"])
+		if (QDELETED(D) || !D.vars[field])
+			continue
+		// A link the object set again as it was rebuilt stays; one its New() made is replaced by the saved target.
+		var/datum/lazy_ref/R = D.vars["[field]_ref"]
+		if (istype(R) && R.names(D.vars[field]))
 			continue
 		D.set_lazy_field(field, istype(D.vars[field], /atom/movable) ? D.vars[field] : null)
 

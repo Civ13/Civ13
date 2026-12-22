@@ -44,6 +44,12 @@ var/global/lazy_ref_fixture_old_save = FALSE
 		return TRUE
 	return ..()
 
+// Its New() links something of its own first, as a turret makes its seats: the saved target must win.
+/obj/structure/lazy_ref_fixture/declared/converted/New()
+	..()
+	if (x != 3) // the one that is saved empty
+		SET_LAZY(lazy_partner, src)
+
 /proc/lazy_ref_converted(x, y, z, obj/target)
 	var/obj/structure/lazy_ref_fixture/declared/converted/H = new(locate(x, y, z))
 	SET_LAZY_ON(H, lazy_partner, target)

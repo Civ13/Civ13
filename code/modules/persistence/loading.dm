@@ -412,7 +412,8 @@ var/global/list/persistence_removed_fields_logged = list()
 		for(var/v in savefile.dir)
 			savefile.cd = entry_dir
 			if(lazy_field_saved_raw(object, v, savefile.dir))
-				LAZYADD(legacy_lazy_fields, v)
+				legacy_lazy_fields = (legacy_lazy_fields || list()) + v
+				object.set_lazy_field(v, null) // drops a link its New() made
 			else if(object.persistence_runtime_var(v))
 #ifdef CIV13_VARIABLE_OBSERVABILITY
 				variable_observability_skipped(null, TRUE)
