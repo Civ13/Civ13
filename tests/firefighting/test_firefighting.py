@@ -192,7 +192,7 @@ class FirefightingSourceTests(unittest.TestCase):
         start = tools.index('/obj/item/weapon/reagent_containers/glass/fire_extinguisher\n')
         ext = tools[start:tools.index(' * Screwdriver', start)]
         self.assertIn('fire_jet_blocked(T)', ext)
-        self.assertIn('for (var/mob/living/L in T)', ext)
+        self.assertIn('for (var/mob/living/L in storey_contents(T, user))', ext)
         self.assertIn('!isturf(target) && !isturf(target.loc)', ext)
         self.assertNotIn('spawn', ext)
 

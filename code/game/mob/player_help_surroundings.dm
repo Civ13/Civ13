@@ -65,7 +65,7 @@
 			truncated |= player_help_surround_add(rows, "[T.name]", "wall", dist)
 		else if ((!in_room || in_room[T]) && T.name && (ground.len < PLAYER_HELP_SURROUND_GROUND || ground["[T.name]"]))
 			ground["[T.name]"] = (ground["[T.name]"] || 0) + 1
-		for (var/atom/movable/AM in T)
+		for (var/atom/movable/AM in storey_contents(T, H))
 			if (AM == H || AM.invisibility > H.see_invisible || !AM.mouse_opacity || !AM.name)
 				continue
 			if (ismob(AM))

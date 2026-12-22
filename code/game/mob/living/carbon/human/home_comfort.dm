@@ -131,10 +131,10 @@ var/list/home_comfort_categories = list(
 
 // The roofed room around a tile: list("turfs" = list, "walls" = list).
 /// Surveys the enclosed room around start and returns its floor tiles and bounding walls.
-/proc/home_room_survey(turf/start)
+/proc/home_room_survey(turf/start, storey = 0)
 	var/list/turfs = list()
 	var/list/walls = list()
-	if (!home_turf_inside(start) || home_turf_bounds_room(start))
+	if (!home_turf_inside(start) || home_turf_bounds_room(start, storey))
 		return list("turfs" = turfs, "walls" = walls)
 	var/list/seen = list()
 	seen[start] = TRUE
@@ -148,8 +148,10 @@ var/list/home_comfort_categories = list(
 			if (!N || seen[N])
 				continue
 			seen[N] = TRUE
-			if (home_turf_bounds_room(N))
+			if (home_turf_bounds_room(N, storey))
 				walls += N
+			else if (storey && !storey_structural_at(N, storey))
+				continue // the floor up there ends
 			else if (home_turf_inside(N))
 				turfs += N
 				if (turfs.len >= HOME_ROOM_LIMIT)
@@ -162,8 +164,15 @@ var/list/home_comfort_categories = list(
 	return FALSE
 
 // Whether a floor tile is covered by something laid down on purpose.
-/// Returns TRUE when the floor at T is covered by carpet, wood, a rug or similar.
-/proc/home_floor_covered(turf/T)
+/// Returns TRUE when the floor at T is covered by carpet, wood, a rug or similar, on who's storey when who is up on one.
+/proc/home_floor_covered(turf/T, atom/who = null)
+	var/storey = who ? storey_of(who) : 0
+	if (storey)
+		// Boards and finishes count as a wooden floor does; bare rock does not.
+		var/obj/structure/loft/L = storey_structural_at(T, storey)
+		if (L && (L.finish_type || !istype(L, /obj/structure/loft/cellar/rock)))
+			return TRUE
+		return woven_rug_covers(T, who) || mosaic_covers(T, who) || !!storey_locate(/obj/structure/pelt_rug, T, who)
 	if (istype(T, /turf/floor/carpet) || istype(T, /turf/floor/wood) || woven_rug_covers(T) || pelt_rug_covers(T) || mosaic_covers(T))
 		return TRUE
 	for (var/obj/covers/C in T)
@@ -196,9 +205,10 @@ var/list/home_comfort_categories = list(
 		return !istype(A, /obj/structure/oven/fireplace)
 	return istype(A, /obj/structure/anvil) || istype(A, /obj/structure/loom) || istype(A, /obj/structure/furnace) || istype(A, /obj/structure/dehydrator) || istype(A, /obj/structure/repair/workbench) || istype(A, /obj/structure/component_workbench)
 
-/// Judges the room around start for comfort. Returns its tier, the features it has and those it lacks.
-/proc/home_comfort_judge(turf/start)
-	var/list/room = home_room_survey(start)
+/// Judges the room around start for comfort, on who's storey (the ground when null). Returns its tier, the features it has and those it lacks.
+/proc/home_comfort_judge(turf/start, atom/who = null)
+	var/storey = who ? storey_of(who) : 0
+	var/list/room = home_room_survey(start, storey)
 	var/list/turfs = room["turfs"]
 	var/list/walls = room["walls"]
 	var/list/have = list()
@@ -213,9 +223,9 @@ var/list/home_comfort_categories = list(
 		var/loose = 0
 		var/work = FALSE
 		for (var/turf/T in turfs)
-			if (home_floor_covered(T))
+			if (home_floor_covered(T, who))
 				covered++
-			for (var/atom/movable/A in T)
+			for (var/atom/movable/A in storey_contents_at(T, storey))
 				if (istype(A, /mob))
 					continue
 				if (istype(A, /obj/effect/decal/cleanable) || istype(A, /obj/item/trash))
@@ -249,7 +259,7 @@ var/list/home_comfort_categories = list(
 		if (bed && seat && table)
 			have["furniture"] = TRUE
 		// A bedroom on a storey of its own, away from the kitchen and the workshop.
-		if (bed && !work && turf_is_above_ground(start))
+		if (bed && !work && (storey > 0 || turf_is_above_ground(start)))
 			have["upstairs"] = TRUE
 		if (mess <= HOME_MESS_ALLOWED && !foul)
 			have["clean"] = TRUE
@@ -259,7 +269,7 @@ var/list/home_comfort_categories = list(
 		var/finished_walls = 0
 		var/sound = TRUE
 		for (var/turf/W in walls)
-			for (var/obj/O in W)
+			for (var/obj/O in storey_contents_at(W, storey))
 				if (home_is_named_sign(O))
 					have["name"] = TRUE
 				else if (mood_is_art(O))
@@ -303,7 +313,7 @@ var/list/home_comfort_categories = list(
 	if (home_slept_judged)
 		return
 	home_slept_judged = TRUE
-	var/list/judged = home_comfort_judge(get_turf(src))
+	var/list/judged = home_comfort_judge(get_turf(src), src)
 	home_comfort = judged["tier"]
 	home_slept_missing = judged["missing"]
 
@@ -362,7 +372,7 @@ var/list/home_comfort_categories = list(
 		to_chat(src, "<span class='warning'>You are still looking around.</span>")
 		return
 	home_judge_next = world.time + HOME_JUDGE_GAP
-	var/list/judged = home_comfort_judge(get_turf(src))
+	var/list/judged = home_comfort_judge(get_turf(src), src)
 	if (!judged["tiles"])
 		to_chat(src, "<span class='warning'>You need to be under a roof, inside a room.</span>")
 		return

@@ -197,7 +197,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 	scan_traps = list()
 	scan_baits = list()
 	for (var/turf/T in range(MOUSE_FORAGE_RANGE, src))
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in storey_contents(T, src))
 			if (istype(A, /obj/item/weapon/mousetrap) || istype(A, /obj/structure/stone_age_trap/deadfall))
 				scan_traps += A
 				continue

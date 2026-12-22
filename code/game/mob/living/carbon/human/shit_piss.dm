@@ -476,7 +476,7 @@
 		return
 
 	//Poo in the loo.
-	var/obj/structure/toilet/T = locate() in src.loc
+	var/obj/structure/toilet/T = storey_locate(/obj/structure/toilet, src.loc, src)
 	var/mob/living/M = excrement_target_mob()
 	var/in_outhouse = istype(loc, /obj/structure/toilet/outhouse)
 	if ((T && T.open) || in_outhouse)
@@ -536,10 +536,10 @@
 		return
 
 	var/in_outhouse = istype(loc, /obj/structure/toilet/outhouse)
-	var/obj/structure/toilet/T = locate() in src.loc
-	var/obj/structure/sink/S = locate() in src.loc
-	var/obj/structure/urinal/U = locate() in src.loc
-	var/obj/item/weapon/reagent_containers/RC = locate() in src.loc
+	var/obj/structure/toilet/T = storey_locate(/obj/structure/toilet, src.loc, src)
+	var/obj/structure/sink/S = storey_locate(/obj/structure/sink, src.loc, src)
+	var/obj/structure/urinal/U = storey_locate(/obj/structure/urinal, src.loc, src)
+	var/obj/item/weapon/reagent_containers/RC = storey_locate(/obj/item/weapon/reagent_containers, src.loc, src)
 
 	if((U) && gender != FEMALE)//In the urinal.
 		message = "<B>[src]</B> urinates into \the [U]."

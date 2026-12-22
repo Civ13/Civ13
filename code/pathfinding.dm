@@ -139,7 +139,7 @@
 	if(!T || T.density)
 		return FALSE
 	if(T.iscovered())
-		for(var/obj/O in T)
+		for(var/obj/O in T) // any storey: storey_apart() leaves out the other storeys
 			if(O.density && !storey_apart(O, null))
 				if(istype(O, /obj/structure/simple_door))
 					var/obj/structure/simple_door/D = O
@@ -158,7 +158,7 @@
 		return FALSE
 	if(istype(T, /turf/floor/beach/water/deep))
 		return FALSE
-	for(var/obj/O in T)
+	for(var/obj/O in T) // any storey: storey_apart() leaves out the other storeys
 		if(O.density && !storey_apart(O, null))
 			if(istype(O, /obj/structure/simple_door))
 				var/obj/structure/simple_door/D = O
@@ -171,7 +171,7 @@
 					return FALSE
 				continue
 			return FALSE
-	for(var/mob/M in T)
+	for(var/mob/M in storey_contents_at(T, 0))
 		if(M.density && M.anchored)
 			return FALSE
 	return TRUE

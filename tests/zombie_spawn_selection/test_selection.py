@@ -95,7 +95,8 @@ def execute(source, turfs):
         return turf.kind == path or turf.kind.startswith(path + '/')
 
     env = dict(typed_iter=typed_iter, range=get_range, view=view, pick=pick,
-               istype=istype, new_operation=DMList, DEAD=2, max_range=9)
+               istype=istype, new_operation=DMList, DEAD=2, max_range=9,
+               storey_contents_at=lambda turf, storey: turf)
     proc = adapter.project(DECL + '()\n' + body + '\n', DECL, 'src', env)
     result = proc(object())
     return (None if result is None else result.name), observations

@@ -780,7 +780,7 @@
 	if (!vehicle)
 		return
 	for (var/turf/T in vehicle.locs)
-		for (var/obj/item/I in T)
+		for (var/obj/item/I in storey_contents(T, worker))
 			. |= I
 
 /datum/vehicle_jobs/single/missing(list/job)

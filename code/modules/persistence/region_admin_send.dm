@@ -174,7 +174,7 @@ var/global/region_admin_send_running = FALSE
 	var/datum/craft_body/built/B = C ? C.body : null
 	if(!istype(B)) return null
 	for(var/turf/T in B.cells())
-		var/obj/structure/hull_tiller/tiller = locate(/obj/structure/hull_tiller) in T
+		var/obj/structure/hull_tiller/tiller = locate(/obj/structure/hull_tiller) in T // any storey: her tiller names her craft
 		if(tiller && tiller.craft == C) return tiller
 	return null
 
@@ -345,8 +345,8 @@ var/global/region_admin_send_running = FALSE
 	var/datum/craft_body/built/B = tiller ? tiller.craft.body : null
 	if(!istype(B)) return
 	for(var/turf/T in B.cells())
-		for(var/mob/living/human/M in T)
-			. |= M
+		for(var/mob/living/human/M in T) // any storey: cargo_rides() leaves out who is not aboard
+			if(B.cargo_rides(M)) . |= M
 
 // Pressing Send: holds everyone it would move, then runs the checks again so
 // nothing they did since the dry run slips through. Those who no longer pass

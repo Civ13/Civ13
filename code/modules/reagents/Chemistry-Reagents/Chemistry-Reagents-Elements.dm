@@ -937,7 +937,7 @@
 
 /datum/reagent/radium/touch_turf(var/turf/T)
 	if(volume >= 5)
-		var/obj/effect/decal/cleanable/greenglow/glow = locate(/obj/effect/decal/cleanable/greenglow, T)
+		var/obj/effect/decal/cleanable/greenglow/glow = storey_locate(/obj/effect/decal/cleanable/greenglow, T, holder?.my_atom)
 		if(!glow)
 			new /obj/effect/decal/cleanable/greenglow(T)
 		return
@@ -994,7 +994,7 @@
 
 /datum/reagent/uranium/touch_turf(var/turf/T)
 	if(volume >= 10)
-		var/obj/effect/decal/cleanable/greenglow/glow = locate(/obj/effect/decal/cleanable/greenglow, T)
+		var/obj/effect/decal/cleanable/greenglow/glow = storey_locate(/obj/effect/decal/cleanable/greenglow, T, holder?.my_atom)
 		if(!glow)
 			new /obj/effect/decal/cleanable/greenglow(T)
 		return
@@ -1029,7 +1029,7 @@
 
 /datum/reagent/plutonium/touch_turf(var/turf/T)
 	if(volume >= 3)
-		var/obj/effect/decal/cleanable/greenglow/glow = locate(/obj/effect/decal/cleanable/greenglow, T)
+		var/obj/effect/decal/cleanable/greenglow/glow = storey_locate(/obj/effect/decal/cleanable/greenglow, T, holder?.my_atom)
 		if(!glow)
 			new /obj/effect/decal/cleanable/greenglow(T)
 		return

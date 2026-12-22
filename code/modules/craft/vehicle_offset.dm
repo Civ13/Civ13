@@ -415,8 +415,8 @@ var/global/list/vehicle_offset_riders = list()
 /proc/craft_turn_barrels(list/deck, ox = 0, oy = 0)
 	. = list()
 	for (var/turf/T in deck)
-		for (var/obj/item/weapon/reagent_containers/glass/barrel/B in T)
-			if (!QDELETED(B) && craft_barrel_footing(B, ox, oy) == T)
+		for (var/obj/item/weapon/reagent_containers/glass/barrel/B in T) // any storey: the storey is checked below
+			if (!QDELETED(B) && craft_barrel_footing(B, ox, oy) == T && !vehicle_ground_leaves(B, T))
 				.[B] = T
 
 // One pulse at the current speed: x first, then y. Returns TRUE if anything moved.

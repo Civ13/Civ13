@@ -109,7 +109,7 @@ var/global/list/craft_need_input_names = list(
 				sites += T
 	var/visited = 0
 	for (var/turf/T in sites)
-		for (var/obj/item/I in T)
+		for (var/obj/item/I in storey_contents(T, H))
 			if (++visited > 64)
 				break
 			if (craft_nearby_loose_item(H, I))

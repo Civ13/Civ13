@@ -220,6 +220,21 @@ class StoreyLookupsTest(unittest.TestCase):
         status, out = self.run_tool(['check'])
         self.assertEqual(sorted(p['line'] for p in out['problems']), [16, 26, 30])
 
+    def test_locate_with_a_comma(self):
+        (self.root / 'code/beds.dm').write_text('''/mob/sleeper/proc/rest()
+	var/turf/T = get_step(src, 1)
+	var/list/things = list()
+	if (locate(/obj/bed, T) || locate(/obj/table, things))
+		return locate(/obj/bed, get_step(src, 2))
+	if (locate(/obj/bed, T)) // any storey: a bed anywhere will do
+		return locate(1, 2, 3)
+''', encoding='utf-8')
+        self.assertEqual([l.line for l in cs.Scanner(self.dme).lookups], [4, 5])
+        self.run_tool(['fix', '--new'])
+        text = (self.root / 'code/beds.dm').read_text(encoding='utf-8').split('\n')
+        self.assertEqual(text[3], '\tif (storey_locate(/obj/bed, T, src) || locate(/obj/table, things))')
+        self.assertEqual(text[4], '\t\treturn storey_locate(/obj/bed, get_step(src, 2), src)')
+
     def test_custom_helper_names(self):
         config = self.root / 'storeys.json'
         config.write_text(json.dumps({'locate': 'floor_locate', 'contents': 'floor_contents'}), encoding='utf-8')

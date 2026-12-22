@@ -300,14 +300,6 @@
 		if (user.loc != next_turf)  
 			to_chat(user, SPAN_WARNING("You can't vault this barrier. You must be directly next to it."))
 			return
-/*
-	// Check if there's a barrier with opposite direction facing the climbing direction
-	for (var/obj/I in T)
-		if (I.dir == opposite_dir && istype(I, /obj/structure/window/barrier))
-			user.face_atom(T)
-			to_chat(user, SPAN_WARNING("You can't vault this barrier. \A [I.name] is blocking the way."))
-			return
-*/
 	// Check the next turf in the climbing direction for a barrier or table
 	// var/turf/next_turf_climb = get_step(next_turf, climb_dir)
 	for (var/obj/I in storey_contents(T, src)) // Used to be (next_turf_climb); but that was giving one explicit bug, as it got two tiles infront of the climb-dir, instead of one. T is [target-turf] and does this better.
