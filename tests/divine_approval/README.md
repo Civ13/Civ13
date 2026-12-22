@@ -472,3 +472,15 @@ holy war. `divine_relics_probe.dm` runs it natively:
 python3 -B -m unittest tests/divine_approval/test_divine_relics.py -v
 python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_relics_probe.dm 300
 ```
+
+## Alliances and the council
+
+`test_divine_alliances.py` checks `code/modules/divine/divine_alliances.dm` and
+`divine_council.dm`: pledges that pay half of an ally's acts, joint trials,
+joining an ally's holy war, and the weekly vote of the gods with its rules.
+`divine_alliances_probe.dm` runs them natively:
+
+```sh
+python3 -B -m unittest tests/divine_approval/test_divine_alliances.py -v
+python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_alliances_probe.dm 300
+```

@@ -22,6 +22,10 @@
 // reserve. A tie has no winner. Either way both gods go to feud for 30 days.
 // A god may also yield, and the other wins.
 //
+// Allies: a god allied with either side may join it (divine_alliances.dm). Its
+// followers count for that side and the enemy's for the other; only the two gods
+// who began the war win, pay, yield or go to feud.
+//
 // Defiler marks: outside war, whoever breaks an altar or holy site of a god's
 // faith (not their own), or draws from a temple of a god whose stance does not
 // allow it, carries that god's mark for "defiler_mark_days" (14). Members of
@@ -51,12 +55,36 @@
 				clean[field] = W[field]
 		for (var/field in list("taken_a", "taken_b"))
 			clean[field] = isnum(W[field]) ? max(0, W[field]) : 0
+		for (var/field in list("with_a", "with_b"))
+			if (!islist(W[field]))
+				continue
+			var/list/allies = list()
+			for (var/god in W[field])
+				if (istext(god))
+					allies |= god
+			if (allies.len)
+				clean[field] = allies
 		for (var/field in list("by", "winner"))
 			if (istext(W[field]))
 				clean[field] = W[field]
 		. += list(clean)
 	var/list/L = .
 	return L.len ? L : null
+
+// "a" or "b": the side of war W god fights on, its allies included, or null.
+/proc/divine_war_side(list/W, god)
+	if (!islist(W) || !god)
+		return null
+	for (var/side in list("a", "b"))
+		if (W[side] == god || (islist(W["with_[side]"]) && (god in W["with_[side]"])))
+			return side
+	return null
+
+// Every god on one side of W, the one who began or was declared on first.
+/proc/divine_war_gods(list/W, side)
+	. = list(W[side])
+	if (islist(W["with_[side]"]))
+		. |= W["with_[side]"]
 
 // The open war god is in (resolving one whose time is up), or null.
 /proc/divine_war_of(god)
@@ -65,7 +93,7 @@
 	if (!god || !islist(L["wars"]))
 		return null
 	for (var/list/W in L["wars"])
-		if (W["ended"] || (W["a"] != god && W["b"] != god))
+		if (W["ended"] || !divine_war_side(W, god))
 			continue
 		if (W["until"] <= world.realtime)
 			divine_war_end(W["id"], null, "time")
@@ -80,7 +108,8 @@
 	if (!a || !b || a == b)
 		return FALSE
 	var/list/W = divine_war_of(a)
-	return W && (W["a"] == b || W["b"] == b)
+	var/theirs = W ? divine_war_side(W, b) : null
+	return theirs && theirs != divine_war_side(W, a)
 
 /proc/divine_war_last_end(god)
 	var/list/row = pantheon_god(god, FALSE)
@@ -100,6 +129,8 @@
 		return "you must be at rival with [divine_label_for(foe)] first"
 	if (divine_war_of(god) || divine_war_of(foe))
 		return "one of you is already at war"
+	if (divine_council_rule("truce")) // divine_council.dm
+		return "the council of the gods has called a truce"
 	var/pause = god_balance_num("war_pause_days", 14) * DIVINE_WAR_DAY
 	if (world.realtime - divine_war_last_end(god) < pause || world.realtime - divine_war_last_end(foe) < pause)
 		return "one of you fought a war less than [god_balance_num("war_pause_days", 14)] days ago"
@@ -125,7 +156,7 @@
 	return W
 
 /proc/divine_war_tell_gods(list/W, text)
-	for (var/god in list(W["a"], W["b"]))
+	for (var/god in divine_war_gods(W, "a") + divine_war_gods(W, "b"))
 		for (var/who in divine_staff_for(god))
 			var/client/C = directory[who]
 			if (C)
@@ -138,8 +169,8 @@
 		return FALSE
 	var/list/L = pantheon_load(TRUE)
 	for (var/list/W in L["wars"])
-		if (!W["ended"] && (W["a"] == taker || W["b"] == taker))
-			var/field = W["a"] == taker ? "taken_a" : "taken_b"
+		if (!W["ended"] && divine_war_side(W, taker))
+			var/field = "taken_[divine_war_side(W, taker)]"
 			W[field] = max(0, W[field] + amount)
 			pantheon_save()
 			return TRUE
@@ -285,7 +316,7 @@
 	if (god)
 		var/list/W = divine_war_of(god)
 		if (W)
-			divine_war_count(W["a"] == god ? W["b"] : W["a"], god, -1) // the site is taken back
+			divine_war_count(divine_war_side(W, god) == "a" ? W["b"] : W["a"], god, -1) // the site is taken back
 	return TRUE
 
 // ---- Champion challenges ----------------------------------------------------------------------

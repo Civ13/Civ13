@@ -94,8 +94,10 @@ var/global/list/divine_relics_here = null // the relics in this world, null unti
 
 // What one side of holy war W has taken: sites, and the enemy's relics it holds.
 /proc/divine_war_sites(list/W, side)
-	var/other = side == "a" ? "b" : "a"
-	return W["taken_[side]"] + divine_relics_taken(W[side], W[other]) * god_balance_num("relic_war_sites", 1)
+	. = W["taken_[side]"]
+	for (var/god in divine_war_gods(W, side)) // divine_holy_war.dm: allies too
+		for (var/foe in divine_war_gods(W, side == "a" ? "b" : "a"))
+			. += divine_relics_taken(god, foe) * god_balance_num("relic_war_sites", 1)
 
 // ---- Making one ----------------------------------------------------------------------------
 

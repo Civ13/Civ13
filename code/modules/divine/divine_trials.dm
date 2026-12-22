@@ -56,6 +56,10 @@ var/global/list/divine_voice_last = null // god -> list("msg", "at", "echoed" = 
 			return "a deed your god will judge"
 	return "an unknown trial"
 
+// ", set together with <god>" for a joint trial (divine_alliances.dm), else nothing.
+/proc/divine_trial_joint_text(list/T)
+	return T["joint"] ? ", set together with [divine_label_for(T["joint"])]" : ""
+
 /proc/divine_trial_reward_text(list/T)
 	var/list/R = T["reward"]
 	if (!islist(R))
@@ -85,7 +89,7 @@ var/global/list/divine_voice_last = null // god -> list("msg", "at", "echoed" = 
 			"posted" = isnum(T["posted"]) ? T["posted"] : T["until"])
 		var/list/reward = T["reward"]
 		clean["reward"] = islist(reward) && (reward["kind"] in list("points", "favour", "rank")) ? list("kind" = reward["kind"], "amount" = isnum(reward["amount"]) ? reward["amount"] : 0) : list("kind" = "none")
-		for (var/field in list("place", "by"))
+		for (var/field in list("place", "by", "joint")) // joint: the ally god who set it too (divine_alliances.dm)
 			if (istext(T[field]))
 				clean[field] = T[field]
 		if (T["closed"])
@@ -297,7 +301,7 @@ var/global/list/divine_voice_last = null // god -> list("msg", "at", "echoed" = 
 		var/list/progress = T["progress"]
 		var/mine = islist(progress) ? (progress[account] || 0) : 0
 		var/count = (T["kind"] == "judged" || T["kind"] == "house") ? "" : "you: [mine] of [T["need"]]; "
-		text += "<br>- [T["story"] ? "<i>[html_encode(T["story"])]</i> " : ""]([divine_trial_kind_text(T)]; [count]reward: [divine_trial_reward_text(T)])"
+		text += "<br>- [T["story"] ? "<i>[html_encode(T["story"])]</i> " : ""]([divine_trial_kind_text(T)][divine_trial_joint_text(T)]; [count]reward: [divine_trial_reward_text(T)])"
 	to_chat(src, text)
 	return TRUE
 
