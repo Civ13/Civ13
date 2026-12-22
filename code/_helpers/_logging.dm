@@ -77,7 +77,7 @@
 
 /// Lifts the ban on the ckey banned on behalf of banner, as requested from Discord, and logs it.
 /proc/discord_admin_unban(banner,banned)
-	banned = ckey(banned)
+	banned = record_account(banned)
 	if (!banned)
 		return
 	quickBan_lift_ckey(banned, banner)

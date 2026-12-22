@@ -73,13 +73,22 @@
 	gait_moved(dx, dy, max(world.tick_lag, interval))
 	npc_smooth_slide(dx, dy, clamp(interval, world.tick_lag, NPC_TILE_STEP_REST) + NPC_SMOOTH_BUFFER * world.tick_lag)
 
-/// After a plain Move from from: draws it as a slide when it was one whole-tile step.
-/mob/living/simple_animal/proc/npc_tile_step_moved(atom/from)
-	if (!isturf(from) || !isturf(loc) || from == loc || from.z != z || step_x || step_y || get_dist(from, loc) != 1)
+/// After a plain Move from from, where its step offset was from_step_x, from_step_y: draws it as a slide when it was one whole-tile step.
+/mob/living/simple_animal/proc/npc_tile_step_moved(atom/from, from_step_x = 0, from_step_y = 0)
+	if (!isturf(from) || !isturf(loc) || from == loc || from.z != z)
+		return
+	// The engine files a body whose bounds start off its tile (a mammoth's, a
+	// tyrannosaur's) under the tile where the bounds start, and keeps it at minus
+	// that start: there it stands on whole tiles too.
+	if ((step_x && step_x != -bound_x) || (step_y && step_y != -bound_y))
+		return
+	var/dx = (x - from.x) * 32 + step_x - from_step_x
+	var/dy = (y - from.y) * 32 + step_y - from_step_y
+	if ((!dx && !dy) || abs(dx) >= 64 || abs(dy) >= 64)
 		return
 	// A walker with no player draws what it drags at its own pace, over the
 	// whole step: a diagonal drag is two moves in one tick (human_tile_drag_slide).
 	var/mob/living/human/puller = pulledby
 	if (istype(puller) && puller.human_tile_walking_step)
 		return
-	npc_tile_step_slide((x - from.x) * 32, (y - from.y) * 32)
+	npc_tile_step_slide(dx, dy)

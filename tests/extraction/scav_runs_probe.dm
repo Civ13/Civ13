@@ -37,7 +37,19 @@
 	equipment_assert(M.credit_kill(S, "raider", "Scav") && extraction_standing(S.profile, "fence") == -12, "killing a Scav raider costs more")
 	equipment_assert(M.credit_kill(S, "raider", "PMC") && M.credit_kill(S, "contractor") && extraction_standing(S.profile, "fence") == -10, "PMCs and contractors earn a little")
 	equipment_assert(!extraction_scavs_hate(S.profile) && M.change_scav_standing(S, -10) && extraction_scavs_hate(S.profile), "at -20 Scavs turn on you")
+	var/turf/beside
+	for (var/turf/T in range(1, H))
+		if (T != H.loc && !is_blocked_turf(T)) beside = T
+	var/mob/living/simple_animal/hostile/human/extraction/neutral = new(beside)
+	M.npcs += neutral
+	neutral.next_shot = INFINITY
+	neutral.handle_ai()
+	equipment_assert(neutral.target_mob == H, "also the Scavs who leave everyone else alone")
 	equipment_assert(M.change_scav_standing(S, 20) && !extraction_scavs_hate(S.profile), "and forgive you later")
+	neutral.next_decision = 0
+	neutral.handle_ai()
+	equipment_assert(!neutral.target_mob, "and they stop when forgiven")
+	qdel(neutral)
 	var/kept = carried.len
 	equipment_assert(S.extract(S.profile["raid_sequence"], M.records(carried)) && !S.profile["scav_run"] && extraction_standing(S.profile, "fence") == 2 && length(S.profile["stash"]) == kept + had, "coming back alive keeps the kit and earns standing")
 	H.forceMove(room)

@@ -35,7 +35,7 @@ import time
 
 RECORD_ID = re.compile(r'^[0-9a-f]{32}$')
 KIND = re.compile(r'^[a-z][a-z0-9_]{0,31}$')
-CKEY = re.compile(r'^[a-z0-9@]{1,32}$')
+CKEY = re.compile(r'^(?:[a-z0-9@]{1,32}|d:[1-9][0-9]{16,19})$')  # a ckey, or a Discord account without one
 REGION = re.compile(r'^[a-z0-9_-]{1,64}$')
 MAX_BODY = 16 * 1024
 MAX_RANK = 64
@@ -288,6 +288,7 @@ def build_index(db, now, hours=None, accounts=None):
         return players.setdefault(ckey, {'notes': 0, 'warnings': 0, 'watch': False, 'bans': [], 'hours': 0,
                                          'kinds': {}})
     bans = []
+    adopted, retired = {}, []  # owner keys of characters made in Discord (discord_adoption.dm)
     for row in _rows(db, 'WHERE kind != ?', ('revoke',)):
         if row['id'] in revoked:
             continue
@@ -301,6 +302,10 @@ def build_index(db, now, hours=None, accounts=None):
             e['watch'] = True
         elif row['kind'] == 'unwatch':
             e['watch'] = False
+        elif row['kind'] == 'character_adopted' and row['body'].get('owner') and row['body'].get('slot') in (1, 2, 3, 4):
+            adopted[row['body']['owner']] = [row['ckey'], row['body']['slot']]
+        elif row['kind'] == 'character_retired' and row['body'].get('owner'):
+            retired.append(row['body']['owner'])
         elif row['kind'] == 'ban' and ban_active(row, now):
             body = row['body']
             until = unix_text(body.get('until', 0))
@@ -313,7 +318,7 @@ def build_index(db, now, hours=None, accounts=None):
     pulls = {r: unix_text(t) for r, t in db.execute('SELECT region, at FROM record_pull')}
     seq = db.execute('SELECT COALESCE(MAX(seq), 0) FROM player_record').fetchone()[0]
     index = {'version': INDEX_VERSION, 'generated': unix_text(now), 'seq': seq, 'pulled': pulls,
-             'accounts': accounts or {}, 'players': players}
+             'accounts': accounts or {}, 'players': players, 'adopted': adopted, 'retired': retired}
     return index, {'version': INDEX_VERSION, 'generated': unix_text(now), 'bans': bans}
 
 
@@ -368,7 +373,8 @@ class Snapshots:
         self.connections_dirty = True  # rewritten on the first pass and when one is stored
 
     def player_path(self, ckey):
-        return os.path.join(self.root, 'players', ckey[0], ckey + '.json')
+        name = ckey.replace(':', '-')  # no file name may hold a colon
+        return os.path.join(self.root, 'players', name[0], name + '.json')
 
     def write(self, now=None, force=False):
         """Write what changed. Returns the number of files written."""
@@ -412,7 +418,9 @@ JOURNAL = ('data', 'player_records.json')
 
 
 def canonical_ckey(text):
-    """A BYOND key as ckey() makes it: lower case letters, digits and @."""
+    """A BYOND key as ckey() makes it: lower case letters, digits and @. A Discord account key stays as it is."""
+    if ckey_valid(text):
+        return text
     return re.sub(r'[^a-z0-9@]', '', str(text or '').lower())[:32]
 
 

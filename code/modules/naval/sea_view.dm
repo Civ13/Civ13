@@ -214,8 +214,13 @@ var/global/camera_align_held_at = -1 // world.time the hold was taken: a turn is
 			want = sea_heading_quarter_dir(sea_view.camera_up(mob))
 		else
 			want = camera_align_top()
+	else if (free_view)
+		want = angle2dir(free_view.quarter)
 	if (camera_align_top() != want)
-		camera_align_let_go(mob)
+		if (free_view)
+			camera_align_turn_keys(mob, camera_align_top(), want)
+		else
+			camera_align_let_go(mob)
 		camera_align_next = want
 	// Shadows lie on the map, not the screen: a turned view is sent them turned with it (1713/sun_shadows.dm).
 	sun_shadow_turn_update()
@@ -349,6 +354,23 @@ var/global/list/turned_ground_cuts = null // lazy: "icon ref-state-dir" = that o
 		return
 	M.movement_northsouth = null
 	M.movement_eastwest = null
+
+/// Carries M's held movement keys over to a view whose top turned from was to now: a walker keeps going the way the key points on the screen, and its release still matches.
+/proc/camera_align_turn_keys(mob/M, was, now)
+	if (!M || camera_drives_free(M))
+		return
+	var/by = dir2angle(was) - dir2angle(now)
+	var/list/held = list()
+	if (M.movement_northsouth)
+		held += turn(M.movement_northsouth, by)
+	if (M.movement_eastwest)
+		held += turn(M.movement_eastwest, by)
+	camera_align_let_go(M)
+	for (var/d in held)
+		if (d & (NORTH | SOUTH))
+			M.movement_northsouth = d
+		else
+			M.movement_eastwest = d
 
 /// Updates the camera of M's client, if any, under the camera rule.
 /proc/camera_align_update(mob/M)
