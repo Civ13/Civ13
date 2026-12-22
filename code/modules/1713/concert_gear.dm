@@ -653,7 +653,7 @@
 /obj/structure/concert/light/follow_spot/lens_spots()
 	return list(0,20, 7,21, 10,23, 12,26, 0,33)
 
-/// The steady lamp of a bar, lounge or back room. It has no beam, so a desk's cues leave it alone.
+/// The steady lamp of a bar, lounge or back room. It has no beam, and a lighting desk leaves it alone.
 /obj/structure/concert/light/house
 	name = "house light"
 	desc = "A soft, warm lamp hung from the ceiling. It stays on through the show, so that people can find the bar."
@@ -820,11 +820,12 @@
 	var/beat = CONCERT_BEAT
 	tilt_state = "light_desk"
 
-/// Returns the stage lights this desk runs, on every storey.
+/// Returns the stage lights this desk runs, on every storey. House lights are not among them: they stay on through the show.
 /obj/structure/concert/light_desk/proc/lights()
 	. = list()
 	for (var/obj/structure/concert/light/L in range(CONCERT_DESK_REACH, get_turf(src)))
-		. += L
+		if (!istype(L, /obj/structure/concert/light/house))
+			. += L
 
 /// Gives every light the look and the beat. Returns how many there were.
 /obj/structure/concert/light_desk/proc/cue(new_look, new_beat)

@@ -344,6 +344,9 @@ var/global/op_blasts = 0
 	op_check(length(S.escaped) == 2 && !(raider.mind in S.escaped), "those aboard the boat got away, the one left behind did not")
 	var/datum/objective/raiders_away/away = locate() in T.objectives
 	op_check(!away.check_completion(), "a raider alive and left behind fails the second objective")
+	S.escaped |= raider.mind
+	op_check(!away.check_completion(), "and so does one who left on the crew's shuttle")
+	S.escaped -= raider.mind
 	raider.death()
 	op_check(away.check_completion(), "with every living raider away the second objective is met")
 
