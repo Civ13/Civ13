@@ -467,6 +467,13 @@ var/global/datum/station_wizard_den/wz_first_den = null
 	J.give_back()
 	wz_check(storey_of(H) == 2 && station_cell_safe(H.loc, 2, H), "back upstairs, in air")
 	wz_rest(W)
+	// Pulled out of it by something else, they can be hurt again.
+	wz_check(ghost.cast(H) && (H.status_flags & GODMODE), "a third jaunt")
+	J = H.loc
+	station_put(H, locate(HALL_X + 1, HALL_Y + 1, 1), 0)
+	wz_check(isturf(H.loc) && !(H.status_flags & GODMODE) && (!H.client || H.client.eye == H), "leaving a jaunt any other way ends its protection")
+	J.give_back()
+	wz_rest(W)
 
 /proc/wz_craft()
 	var/datum/antagonist/wizard/W = wz_role
@@ -561,6 +568,25 @@ var/global/datum/station_wizard_den/wz_first_den = null
 	B.forceMove(bag)
 	wz_check(recall.cast(H) && (B in list(H.l_hand, H.r_hand)), "Recall brings it back out of another person's bag on another deck")
 	qdel(thief)
+	var/obj/structure/safe/safe = new(locate(HALL_X + 2, HALL_Y + 1, 1))
+	H.drop_from_inventory(B)
+	B.forceMove(safe)
+	safe.space = B.w_class
+	recall.ready_at = 0
+	wz_check(recall.cast(H) && (B in list(H.l_hand, H.r_hand)) && !safe.space, "and out of a safe, which has its room back")
+	H.drop_from_inventory(B)
+	qdel(safe)
+	var/obj/item/weapon/gun/projectile/submachinegun/mp40/gun = new(H.loc)
+	if (gun.ammo_magazine)
+		qdel(gun.ammo_magazine)
+	var/obj/item/ammo_magazine/clip = new(gun)
+	gun.ammo_magazine = clip
+	recall.marked = WEAKREF(clip)
+	recall.ready_at = 0
+	wz_check(recall.cast(H) && (clip in list(H.l_hand, H.r_hand)) && !gun.ammo_magazine, "a magazine brought back leaves the gun empty")
+	H.drop_from_inventory(clip)
+	qdel(gun)
+	qdel(clip)
 	wz_rest(W)
 
 /proc/wz_disable()
@@ -582,6 +608,10 @@ var/global/datum/station_wizard_den/wz_first_den = null
 	sleep(15)
 	wz_check(!lamp.on && machine.smart_power_cut() && !radio.receiver_on && !radio.transmitter_on, "lights, machines and radios go dark")
 	wz_check(upstairs.on, "but not on another storey")
+	// A second cast holds the radio longer than the first one's end.
+	var/list/first = list(list(WEAKREF(radio), TRUE, TRUE))
+	station_tech_restore(first)
+	wz_check(!radio.receiver_on, "a radio that a later spell still holds stays off")
 	for (var/key in station_tech_dark)
 		station_tech_dark[key] = world.time - 1
 	station_tech_restore(list(list(WEAKREF(radio), TRUE, TRUE)))

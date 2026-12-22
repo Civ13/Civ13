@@ -13,6 +13,7 @@
 // ============================================================
 
 #define ARMING_KEY_OFFICE "Captain's Office"
+#define ARMING_KEY_SAFE_LISTEN 450 // the crew's safe is no bank vault: quicker than any other to listen open
 
 /// TRUE when this map's Captain holds an arming key.
 /obj/map_metadata/proc/arming_keys()
@@ -77,6 +78,7 @@
 	if (!S)
 		log_game("Station Crew: no safe in the [ARMING_KEY_OFFICE] for the spare arming key.")
 		return null
+	S.listen_time = ARMING_KEY_SAFE_LISTEN
 	var/obj/item/arming_key/K = new(S)
 	S.space += K.w_class
 	S.spin_dial()
@@ -97,3 +99,4 @@
 	return places.len ? "[jointext(places, ", and ")].[arming_key_safe() ? " Listen at the safe with the stethoscope from the tool crate to open it." : ""]" : "Nobody aboard is known to have one."
 
 #undef ARMING_KEY_OFFICE
+#undef ARMING_KEY_SAFE_LISTEN

@@ -441,17 +441,44 @@
 	if (hand)
 		to_chat(H, SPAN_NOTICE("You are holding it."))
 		return FALSE
+	if (!can_take(I))
+		to_chat(H, SPAN_WARNING("\The [I] is held fast in \the [I.loc]."))
+		return FALSE
 	return TRUE
+
+/// TRUE when I lies free, or is held by something take_out() can take it from.
+/datum/wizard_spell/recall/proc/can_take(obj/item/I)
+	var/atom/holder = I.loc
+	if (isturf(holder) || ismob(holder) || istype(holder, /obj/item/weapon/storage) || istype(holder, /obj/structure/closet) || istype(holder, /obj/structure/safe))
+		return TRUE
+	var/obj/item/weapon/gun/projectile/G = holder
+	return istype(G) && G.ammo_magazine == I
+
+/// Takes I from whatever holds it, which then no longer counts it as its own.
+/datum/wizard_spell/recall/proc/take_out(obj/item/I, mob/living/human/H)
+	var/atom/holder = I.loc
+	if (ismob(holder))
+		var/mob/M = holder
+		M.drop_from_inventory(I)
+		to_chat(M, SPAN_WARNING("\The [I] vanishes from your hands!"))
+	else if (istype(holder, /obj/item/weapon/storage))
+		var/obj/item/weapon/storage/bag = holder
+		bag.remove_from_storage(I, get_turf(H))
+	else if (istype(holder, /obj/structure/safe))
+		var/obj/structure/safe/S = holder
+		S.space -= I.w_class
+	else if (istype(holder, /obj/item/weapon/gun/projectile))
+		var/obj/item/weapon/gun/projectile/G = holder
+		if (G.ammo_magazine == I)
+			G.ammo_magazine = null
+			G.update_icon()
 
 /datum/wizard_spell/recall/effect(mob/living/human/H)
 	var/obj/item/I = marked?.resolve()
 	if (!I)
 		return
-	var/mob/holder = I.loc
-	if (istype(holder))
-		holder.drop_from_inventory(I)
-		to_chat(holder, SPAN_WARNING("\The [I] vanishes from your hands!"))
 	wizard_flash(get_turf(I), storey_of(I), "sparkle")
+	take_out(I, H)
 	I.loft_item_lift()
 	I.forceMove(H)
 	if (!H.put_in_hands(I))
@@ -487,7 +514,7 @@ var/global/list/station_tech_dark = null
 				if (prob(30))
 					wizard_flash(N, storey, "sparkle")
 			else if (isitem(A) || isliving(A))
-				. += station_tech_switch_off(A, radios)
+				. += station_tech_switch_off(A, radios, time)
 	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(station_tech_restore), radios), time + 1)
 
 /// Shows at once that this device lost or got its power. Most look at their power by themselves.
@@ -501,7 +528,7 @@ var/global/list/station_tech_dark = null
 	update_icon()
 
 /// Switches off the radios and stun batons in A, down to things in bags. Radios that were on go in radios. Returns how many.
-/proc/station_tech_switch_off(atom/movable/A, list/radios, depth = 4)
+/proc/station_tech_switch_off(atom/movable/A, list/radios, time, depth = 4)
 	. = 0
 	if (istype(A, /obj/item/weapon/radio))
 		var/obj/item/weapon/radio/R = A
@@ -510,6 +537,9 @@ var/global/list/station_tech_dark = null
 			R.receiver_on = FALSE
 			R.transmitter_on = FALSE
 			.++
+		else if (!station_tech_out(R)) // its owner has it switched off
+			return
+		station_tech_dark["\ref[R]"] = world.time + time
 	else if (istype(A, /obj/item/weapon/melee/stunbaton))
 		var/obj/item/weapon/melee/stunbaton/B = A
 		if (B.on)
@@ -517,16 +547,25 @@ var/global/list/station_tech_dark = null
 			.++
 	if (depth > 0)
 		for (var/atom/movable/inside in A.contents)
-			. += station_tech_switch_off(inside, radios, depth - 1)
+			. += station_tech_switch_off(inside, radios, time, depth - 1)
 
-/// Turns the radios back on as they were and forgets devices that work again.
+/// Turns the radios back on as they were and forgets devices that work again. A radio that a later spell still holds waits for that one.
 /proc/station_tech_restore(list/radios)
+	var/list/held = list()
+	var/wait = 0
 	for (var/list/entry in radios)
 		var/datum/weakref/W = entry[1]
 		var/obj/item/weapon/radio/R = W.resolve()
-		if (R)
-			R.receiver_on = entry[2]
-			R.transmitter_on = entry[3]
+		if (!R)
+			continue
+		if (station_tech_out(R))
+			held += list(entry)
+			wait = max(wait, station_tech_dark["\ref[R]"] - world.time + 1)
+			continue
+		R.receiver_on = entry[2]
+		R.transmitter_on = entry[3]
+	if (held.len)
+		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(station_tech_restore), held), wait)
 	for (var/key in station_tech_dark)
 		if (station_tech_dark[key] > world.time)
 			continue
