@@ -47,6 +47,8 @@ class BodyMotionSources(unittest.TestCase):
         self.assertNotRegex(code, r'\bpixel_[xywz]\s*=')
         self.assertNotRegex(code, r'\bstep_[xy]\s*=')
         for call in re.findall(r'animate\(([^\n]*)\)', code):
+            if call == 'src, flags = ANIMATION_END_NOW':
+                continue  # ends a finished animation before a fall (body_motion_posture_draw)
             if call.startswith('src'):
                 self.assertIn('flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG', call)
             self.assertIn('transform = ', call)
@@ -151,6 +153,9 @@ class BodyMotionSources(unittest.TestCase):
         self.assertIn('SINE_EASING | EASE_OUT', fall)
         flush = read('code/game/mob/living/carbon/human/subtile_movement.dm')
         self.assertIn('H.body_motion_posture_draw(H.body_motion_posture_from, H.body_motion_posture_to, kind)', flush)
+        # A finished animation still on the body doubled the fall's turn: end it first, unless a slide still runs.
+        self.assertLess(fall.index('animate(src, flags = ANIMATION_END_NOW)'), fall.index('if (kind == 2)'))
+        self.assertLess(flush.index('H.body_motion_posture_draw('), flush.index('H.attack_lunge_draw('))
         recoil = proc_body(MOTION, '/mob/living/human/proc/body_motion_recoil(')
         self.assertIn('BODY_MOTION_PRIORITY_COMBAT, 3 + delay, rest', recoil)
         self.assertIn('dx * 3, dy * 3, dx * 8', proc_body(MOTION, '/mob/living/human/proc/body_motion_away('))
