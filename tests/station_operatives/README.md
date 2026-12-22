@@ -22,8 +22,8 @@ station in open space with a station shuttle. It checks
   counts down, stops for the key or for a crowbar and wirecutters, and can be
   spliced and wired round its lock for a longer countdown;
 - an armed charge keeps the shift open when the escape shuttle leaves; the
-  blast destroys the reactor, leaves open space and not earth, and ends the
-  shift with the raid in the report;
+  blast goes off once though somebody dies in it, destroys the reactor, leaves
+  open space and not earth, and ends the shift with the raid in the report;
 - the boat comes apart again with nothing left of her.
 
 Work on the charge takes a tenth of its real time in the probe; the real times
@@ -31,5 +31,6 @@ are checked.
 
 Negative controls: `lone-raider` (one person is enough), `across-the-lane` (the
 shuttle's lane is not kept clear), `clamps-anywhere` (the charge clamps down
-away from the reactor) and `shuttle-ends-it` (the shuttle ends the shift with
-the charge still armed) must each fail their own check.
+away from the reactor), `shuttle-ends-it` (the shuttle ends the shift with the
+charge still armed) and `blast-twice` (a blast stays queued while it goes off)
+must each fail their own check.

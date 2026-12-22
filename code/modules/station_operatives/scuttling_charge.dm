@@ -334,6 +334,10 @@
 	if (T)
 		T.scuttled = TRUE
 	explosion(src, CHARGE_BLAST_DEVASTATION, CHARGE_BLAST_HEAVY, CHARGE_BLAST_LIGHT, CHARGE_BLAST_LIGHT)
+	// The reactor it is clamped to is lost whatever the blast meets on its way.
+	var/obj/structure/reactor_core/R = scuttling_reactor(z)
+	if (R && get_dist(src, R) <= 1 && storey_of(R) == storey_of(src))
+		R.ex_act(1)
 	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(scuttling_charge_aftermath)), CHARGE_AFTERMATH)
 	qdel(src)
 

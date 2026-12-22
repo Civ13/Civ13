@@ -21,6 +21,12 @@
 	last_work = delay
 	return ..(user, delay / 10, text)
 
+/// How many blasts have gone off.
+var/global/op_blasts = 0
+/process/explosion/explosion(datum/explosiondata/data)
+	op_blasts++
+	return ..()
+
 /proc/op_done(result)
 	text2file(result, "station_operatives_result.txt")
 	del(world)
@@ -316,7 +322,17 @@
 	sleep(2) // the blast is queued for the next tick
 	processes.callproc.fire()
 	op_check(processes.explosion.work_queue.len == 1, "one blast is queued")
+	// A death in the blast sleeps, and the scheduler runs the process again meanwhile.
+	op_person("Bystander Fir", R.x + 1, R.y)
+	op_blasts = 0
+	spawn(0)
+		processes.explosion.fire()
 	processes.explosion.fire()
+	for (var/i in 1 to 50)
+		sleep(1)
+		if (!processes.explosion.nomads_work_active)
+			break
+	op_check(op_blasts == 1, "the blast goes off once though somebody dies in it ([op_blasts] times)")
 	op_check(QDELETED(R) && !scuttling_reactor(1), "the blast destroys the reactor")
 	op_check(istype(locate(31, 25, 1), /turf/floor/space), "the blast holes the hall to open space, not to earth")
 	for (var/i in 1 to 100)

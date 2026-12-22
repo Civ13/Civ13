@@ -20,6 +20,7 @@ OPERATIVES = 'code/modules/station_operatives/operatives.dm'
 BOAT = 'code/modules/station_operatives/raider_boat.dm'
 CHARGE = 'code/modules/station_operatives/scuttling_charge.dm'
 SHIFT = 'code/modules/station_shift/station_shift.dm'
+BLASTS = 'code/processes/explosion.dm'
 # Each control removes one part and must fail its own assertion.
 CONTROLS = {
     'lone-raider': (OPERATIVES, '\tif (able.len < OPERATIVE_LEAST)\n', '\tif (!able.len)\n',
@@ -30,6 +31,8 @@ CONTROLS = {
                         'FAIL: the charge clamps down only beside the reactor core'),
     'shuttle-ends-it': (SHIFT, '\tif (scuttling_charge_armed()) //', '\tif (FALSE) //',
                         'FAIL: an armed charge keeps the shift open when the escape shuttle leaves'),
+    'blast-twice': (BLASTS, '\t\tif (!work_queue.Remove(data))\n\t\t\tcontinue\n', '',
+                    'FAIL: the blast goes off once though somebody dies in it'),
 }
 
 
