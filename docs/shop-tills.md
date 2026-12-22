@@ -28,6 +28,13 @@ Money an old stall had counted becomes coins once, when its till is first used. 
 payments, which nothing could reach, move into its till the same way. Stalls owned by "Global" and
 The Art of the Deal, Gulag 13, Pepelsibirsk and Kandahar keep the counted till.
 
+## Stacks on a stall
+
+A stall keeps the stacks themselves (`product_item`), so stone keeps its land, seed its strain and
+cloth its colour. A sale splits off what was bought. A stack joins a listing only when the two could
+be piled together (`stack_compatible`); otherwise it gets its own listing. Listings saved before this
+are only a count: those goods still come out as new, after any stacks added since.
+
 ## Clerks
 
 A stock key, cut from Manage, lets whoever carries it add to goods already on sale. It opens nothing

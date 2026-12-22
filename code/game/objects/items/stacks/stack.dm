@@ -24,6 +24,7 @@
 	var/customcolor2 = "#FFFFFF"
 	var/customname = ""
 	var/tmp/landing_sequence = 0
+	var/tmp/put_away = FALSE // on its way from a hand into something: it passes piles on the floor
 
 /obj/item/stack/New(var/loc, var/_amount=0, var/merge = can_stack)
 	..()
@@ -46,7 +47,7 @@
 	if(istype(AM, /obj/item/stack))
 		var/obj/item/stack/S = AM
 		//Checking if stack types match and if it isn't thrown to avoid scooping up stacks in flight.
-		if(amount > 0 && S.amount > 0 && istype(S, stacktype) && !S.throwing)
+		if(amount > 0 && S.amount > 0 && istype(S, stacktype) && !S.throwing && !S.put_away)
 			var/turf/T = get_turf(src)
 			var/obj/structure/vehicleparts/axis/moving_axis = T?.vehicle_transforming
 			// Aircraft cargo moves before its frame reaches the new tile.

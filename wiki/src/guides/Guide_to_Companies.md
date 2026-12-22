@@ -27,7 +27,7 @@ Current stewards of a company's controlling house can build, stock and manage it
 | Vending machine | 12 steel | |
 | Fuel pump | 15 steel | Several styles |
 
-To stock a stall, use an item on it and set its price. A price of 0 gives the item away free. Stacks add to an existing product line. An authorised operator can use a wrench to secure or unsecure a stall. You cannot buy from a company vending stall if you hold shares in the company or operate it as a steward.
+To stock a stall, use an item on it and set its price. A price of 0 gives the item away free. A stack adds to a product line of the same goods. Stone from different lands, different seed strains and different colours are listed separately, and buyers receive exactly what you stocked. An authorised operator can use a wrench to secure or unsecure a stall. You cannot buy from a company vending stall if you hold shares in the company or operate it as a steward.
 
 Customers put coins (or the stall's fiat currency) into the stall, then pick a product. If you pick a product before putting in enough money, the stall waits; put in the rest and the purchase completes. If the customer belongs to a faction, its **sales tax** is added on top of the price and goes to that faction's treasury. The rest stays in the stall's till.
 
