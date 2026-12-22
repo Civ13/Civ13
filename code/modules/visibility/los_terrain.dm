@@ -89,6 +89,10 @@ var/global/los_eye_offsets_paused = FALSE
 		return V.eye_qx
 	if (!M || !los_eye_offsets_allowed())
 		return 0
+	var/list/deck = los_deck(M)
+	if (deck)
+		var/list/stand = deck[M]
+		return los_eye_quantized(stand[1])
 	return los_eye_quantized(M.step_x)
 
 /proc/los_eye_y(mob/M)
@@ -98,6 +102,10 @@ var/global/los_eye_offsets_paused = FALSE
 		return V.eye_qy
 	if (!M || !los_eye_offsets_allowed())
 		return 0
+	var/list/deck = los_deck(M)
+	if (deck)
+		var/list/stand = deck[M]
+		return los_eye_quantized(stand[2])
 	return los_eye_quantized(M.step_y)
 
 // Presented eye offset (pixels) and the body position it was chosen at.
@@ -113,10 +121,18 @@ var/global/los_eye_offsets_paused = FALSE
 	if (!body)
 		return
 	var/atom/where = body.loc
-	if (where == eye_loc && body.step_x == eye_step_x && body.step_y == eye_step_y)
+	// Carried by a hull under way, the eye stands still on her deck (los_deck).
+	var/at_x = body.step_x
+	var/at_y = body.step_y
+	var/list/deck = los_deck(body)
+	if (deck)
+		var/list/stand = deck[body]
+		at_x = stand[1]
+		at_y = stand[2]
+	if (where == eye_loc && at_x == eye_step_x && at_y == eye_step_y)
 		return
-	eye_step_x = body.step_x
-	eye_step_y = body.step_y
+	eye_step_x = at_x
+	eye_step_y = at_y
 	var/qx = los_eye_quadrant(eye_step_x)
 	var/qy = los_eye_quadrant(eye_step_y)
 	// Recheck load only on a physical quadrant or turf transition. A small

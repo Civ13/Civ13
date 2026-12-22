@@ -1082,6 +1082,9 @@ class BlockingTreeSurface(unittest.TestCase):
         _offline.project(source,'/proc/los_own_tree(',env)
         # Every fixture body stands on the ground (a cellar viewer captures no blockers).
         env['los_body_underground']=lambda M:False
+        # Nobody here rides a hull under way.
+        env['los_deck']=lambda M:None
+        snapshot.deck=None
         env['los_upstairs_storey']=lambda M:0
         env['los_under_own_floor']=lambda M,T:False
         env['los_up_tree']=lambda M:getattr(M,'up_tree',False)
@@ -1541,7 +1544,7 @@ def model(source=None):
     body=atom(10,10);owner=N(images=List(),item_pile_images=List(),root_tree_presenter=None)
     context=N(body=body,revision=1,policy_key=lambda:'fresh',eligible=lambda:True,
               verified_snapshot=None,verified_snapshot_time=-1,clear_audit_scene=lambda:None)
-    presenter=N(owner=owner,context=context,retired=False,dirty=True,
+    presenter=N(owner=owner,context=context,retired=False,dirty=True,deck=None,
                 images=List(),owned_images=List(),visible_targets=List(),tree_images=List(),tree_appearances=List())
     owner.los_presenter=presenter;owner.los_context=context
     outcomes={};grid={};allocations=[]
@@ -1566,7 +1569,7 @@ def model(source=None):
         # Restore qualified proc name if field matching altered the declaration.
         text=text.replace('/proc/self.','/proc/')
         text=re.sub(r'\bsrc\b','self',text)
-        for path in ['/obj/screen','/atom/movable/lighting_overlay','/atom/movable/lighting_fullbright']:
+        for path in ['/obj/screen','/atom/movable/lighting_overlay','/atom/movable/lighting_fullbright','/obj/covers']:
             text=text.replace(path,repr(path))
         text=re.sub(r'= ([^\n]+) \? "visual_tree" : "visual"',
                     r'= ("visual_tree" if \1 else "visual")',text)
@@ -1585,7 +1588,7 @@ def model(source=None):
             text=re.sub(r'(?<![\w./])'+field+r'\b','self.'+field,text)
         f=adapter.project(text,declaration,'self'+(', '+args if args else ''),env)
         setattr(context,name,lambda *a,_f=f:_f(context,*a))
-    S=N(policy='fresh',revision=1,eye_z=1,radius_x=4,radius_y=4)
+    S=N(policy='fresh',revision=1,eye_z=1,radius_x=4,radius_y=4,deck=None)
     context.capture=lambda presentation:S
     context.decision_snapshot=lambda a,s,op:outcomes.get(a,1)
     def include(A):
@@ -1618,6 +1621,36 @@ class FallbackTreeSource(unittest.TestCase):
         self.assertIsNone(m.P.images[upstairs])
         self.assertIn(ground, decided)
         self.assertIsNotNone(m.P.images[ground])
+
+    def test_hidden_deck_under_way_is_black_itself_not_its_tile(self):
+        m = model()
+        plank = atom(12, 10)
+        plank.type = '/obj/covers/steelplating'
+        shore = atom(13, 10)
+        for target in (plank, shore):
+            m.include(target)
+            target.loc.plane, target.loc.layer = 0, 2
+        m.env['los_deck_floor'] = lambda deck, T: plank if T is plank.loc and deck[plank] else None
+        m.env['los_weather_cut'] = lambda: 'cut'
+        make = m.env['image']
+
+        def image(*args):
+            made = make(*args)
+            made.overlays = List()
+            return made
+        m.env['image'] = image
+        m.V.decision_snapshot = lambda target, snapshot, operation: 0
+        black = lambda target: getattr(m.P.images[target], 'icon_state', None) == 'black'
+        self.assertTrue(m.P.refresh(m.S))
+        self.assertEqual([black(a) for a in (plank.loc, plank, shore.loc, shore)], [True, False, True, False])
+        # Under way her masks are made anew: the black rides on her own deck.
+        m.S.deck = List()
+        m.S.deck[plank] = [0, 0]
+        self.assertTrue(m.P.refresh(m.S))
+        self.assertEqual([black(a) for a in (plank.loc, plank, shore.loc, shore)], [False, True, True, False])
+        m.S.deck = None
+        self.assertTrue(m.P.refresh(m.S))
+        self.assertEqual([black(a) for a in (plank.loc, plank, shore.loc, shore)], [True, False, True, False])
 
     def test_refresh_classifies_only_opaque_movables_as_tree_candidates(self):
         m = model()
