@@ -266,6 +266,14 @@ Members who work while away can build a vehicle at a workshop your faction built
 - **People and animals:** they stay in first gear and stop when anyone is close to the way ahead.
 - **If you come back while they drive:** the truck stops and you are in the driver's seat.
 
+### Mending vehicles while away
+
+Members with the vehicles job also mend the vehicles your faction built, those listed under **Faction Vehicles**. A vehicle must stand parked and empty within reach of their bed.
+
+- **What they mend:** broken engines, worn wheels and tracks, holed fuel tanks, damaged walls and glass, and a plane's airframe, landing gear, blades and canopy.
+- **What it takes:** the same tools, material and time as the [Inspect window](Guide_to_Vehicle_Maintenance.md#the-inspect-window). Keep a welding tool, a wrench, steel, glass and cloth in your stockpiles. They put the tools back when they are done.
+- **What they leave to you:** fitting missing parts, spare wheels, lights and upgrades, and all work on ships and trains.
+
 **Faction Vehicles** on the **Faction tab** lists these vehicles, and any built from a posted plan at an automobile workshop, aircraft hangar, submarine pen or slipway. It shows who built each one and where it was last seen.
 
 ##### Building ships while away
