@@ -381,7 +381,7 @@
 	else if (isnull(still_since))
 		still_since = world.time
 	else if (world.time - still_since > VOYAGE_EDGE_WAIT)
-		leg.finish(SPAN_NOTICE("She has had no way on for two minutes."))
+		leg.finish(SPAN_NOTICE("She has lain stopped for two minutes."))
 
 /// She lies against the edge: crosses it when she may.
 /datum/voyage_plan/proc/look_edge()
@@ -494,7 +494,7 @@
 	if (frame_ship.passage_driven())
 		frame_ship.passage_go(speed)
 	else
-		tell_wait(frame_ship.masts.len ? "Her sails are not set." : "Her engine is off.")
+		tell_wait(frame_ship.masts.len ? "Her sails are down." : "Her engine is off.")
 
 /// Lifts her anchor and gets her under way in gear, or under the sails she carries.
 /obj/structure/vehicleparts/axis/ship/proc/passage_go(gear)

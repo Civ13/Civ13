@@ -42,7 +42,7 @@
 	var/turf/wall/W = loc
 	if (dir != SOUTH || !istype(W) || W.layer >= WALL_LIGHT_LAYER)
 		return
-	for (var/obj/O in W)
+	for (var/obj/O in W) // any storey: only ground-floor things count below
 		if (O.layer >= WALL_LIGHT_LAYER && O.layer < layer && !storey_of(O))
 			return
 	layer = WALL_LIGHT_LAYER
