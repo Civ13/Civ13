@@ -388,7 +388,7 @@
         {
           "owner": "",
           "declaration": "/turf/CanPass(atom/movable/mover, turf/target, height=1.5,air_group=0)",
-          "sha256_body": "3184b29b8578a9efd5e8a2962f813911306d6fae1f26e48d2cf4d4fabed87282"
+          "sha256_body": "cd67446676b0eac100f69d5d44a49a10fe7df50d69107261d11bd8622a11e39d"
         }
       ]
     },

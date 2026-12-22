@@ -71,7 +71,7 @@
 		for (var/turf/T in block(locate(1, 1, z), locate(world.maxx, world.maxy, z)))
 			if (!building_open_turf(T))
 				turfs["[T.type]"] = (turfs["[T.type]"] || 0) + 1
-			for (var/atom/movable/AM in T)
+			for (var/atom/movable/AM in T) // any storey: the tile is on an old upper level
 				if (!storey_migration_ignored(AM))
 					things["[AM.type]"] = (things["[AM.type]"] || 0) + 1
 					if (where.len < 20)

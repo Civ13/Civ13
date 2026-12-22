@@ -967,7 +967,7 @@
 		stopmovementloop()
 		return FALSE
 	var/blocked = 0
-	for (var/obj/structure/O in T)
+	for (var/obj/structure/O in T) // any storey: the storey is checked below
 		// What is built up on a building's storey or down in its cellar is not in the way (vehicle_ground.dm).
 		if (O.density == TRUE && !vehicle_ground_leaves(O, T))
 			blocked = 1
@@ -979,7 +979,7 @@
 		if (CV.density == TRUE)
 			blocked = 1
 			visible_message("<span class='warning'>\The [src] hits \the [CV]!</span>","<span class='warning'>You hit \the [CV]!</span>")
-	for (var/mob/living/L in T)
+	for (var/mob/living/L in T) // any storey: the storey is checked below
 		// A rider's body can reach into the tile ahead; never hit our own.
 		if (L == driver || (L in ontop))
 			continue
@@ -1013,7 +1013,7 @@
 				var/invalid = FALSE
 				if (istype(TT, /turf/wall) || istype(TT, /turf/floor/dirt/underground) || istype (TT, /turf/floor/beach/water))
 					invalid = TRUE
-				for(var/obj/structure/OB in TT)
+				for(var/obj/structure/OB in TT) // any storey: the storey is checked below
 					if (!vehicle_ground_leaves(OB, TT))
 						invalid = TRUE
 				for(var/obj/covers/OB in TT)

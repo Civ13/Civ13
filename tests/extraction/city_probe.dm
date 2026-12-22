@@ -36,17 +36,13 @@
 	equipment_assert(extraction_city_recipe(cloth.recipes, /obj/item/clothing/under/customuniform), "earned specialist study unlocks the production Modern uniform recipe")
 	var/material/kevlar = new /material/kevlar
 	kevlar.generate_recipes_civs(list(210,210,210), "global", faction)
-	equipment_assert(!extraction_city_recipe(kevlar.recipes, /obj/item/clothing/accessory/armor/nomads/civiliankevlar), "paid kevlar does not bypass Modern Armor research")
+	equipment_assert(extraction_city_recipe(kevlar.recipes, /obj/item/clothing/accessory/armor/nomads/civiliankevlar) && !M.is_node_done(faction, "modern_armor"), "the Modern baseline knows composite armour but not Modern Armor tailoring")
 	for (var/node_id in list("mail_plate", "trench_warfare", "modern_armor"))
 		var/datum/research_node/N = get_research_node(node_id)
-		if (node_id == "modern_armor")
-			B.tier = 5
-			equipment_assert(!B.can_assign_node(node_id), "Modern Armor rejects a tier-five research station")
-			B.tier = 6
 		equipment_assert(N && B.can_assign_node(node_id) && M.add_research_ticks(faction, node_id, N.cost_ticks), "earned armor prerequisite [node_id] completes at the proper station")
 	kevlar.generate_recipes_civs(list(210,210,210), "global", faction)
 	var/datum/stack_recipe/armor_recipe = extraction_city_recipe(kevlar.recipes, /obj/item/clothing/accessory/armor/nomads/civiliankevlar)
-	equipment_assert(armor_recipe && armor_recipe.req_amount == 10, "earned Modern Armor unlocks the actual ten-kevlar armor recipe")
+	equipment_assert(armor_recipe && armor_recipe.req_amount == 10, "the armor vest costs ten kevlar")
 	B.faction = null
 /obj/map_metadata/extraction_survival/modern_city
 	var/test_city_time

@@ -62,12 +62,12 @@
 /// Returns filth within reach of turf T, or null if it is clean.
 /proc/sickroom_filth_near(turf/T, reach = SICKROOM_REACH, storey = 0)
 	for (var/turf/near in range(reach, T))
-		for (var/obj/effect/decal/cleanable/C in near)
+		for (var/obj/effect/decal/cleanable/C in near) // any storey: the storey is checked below
 			if (length(loft_pieces) && decal_storey(C) != storey)
 				continue // filth on another storey (loft_storeys.dm)
 			if (istype(C, /obj/effect/decal/cleanable/blood) || istype(C, /obj/effect/decal/cleanable/vomit) || istype(C, /obj/effect/decal/cleanable/mucus) || istype(C, /obj/effect/decal/cleanable/urine) || istype(C, /obj/effect/decal/cleanable/dirt))
 				return C
-		for (var/obj/item/weapon/reagent_containers/food/snacks/poo/dung in near)
+		for (var/obj/item/weapon/reagent_containers/food/snacks/poo/dung in near) // any storey: the storey is checked below
 			if (!length(loft_pieces) || storey_of(dung) == storey)
 				return dung
 	return null

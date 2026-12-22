@@ -2,8 +2,8 @@
   "schema": "civ13-liminal-config/1",
   "profile": "INDOOR_LIMINAL",
   "seed": "liminal-0",
-  "catalog_version": "liminal-authored-rooms/0.3.0",
-  "catalog_sha256": "bb984bec3b9692eb18bc481f53a4311f9fd130473fdf033dd4e9561d0a8886a8",
+  "catalog_version": "liminal-authored-rooms/0.3.1",
+  "catalog_sha256": "63e225bbd5f468c998a7b432958ac1e3b85a862e1147401f6fb4369922943c9d",
   "hub_allowlist": [
     "birthday_room",
     "canteen",

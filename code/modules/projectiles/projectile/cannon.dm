@@ -83,7 +83,7 @@
 	firedfrom = launcher
 
 	if(user.buckled)
-		for (var/obj/structure/turret/T in curloc)
+		for (var/obj/structure/turret/T in curloc) // any storey: a turret fills its vehicle's tile
 			fired_from_turret = TRUE
 		for (var/obj/structure/vehicleparts/frame/F in curloc)
 			fired_from_axis = F.axis
@@ -152,7 +152,7 @@
 				P.range_step = 2
 				P.shot_from = name
 				P.launch_fragment(locate(x + target_x + rand(-4,4), y + target_y + rand(-4,4), z), loft_storey)
-				for (var/mob/living/L in T)
+				for (var/mob/living/L in T) // any storey: the storey is checked below
 					// Only those on the storey the shell burst on (loft_storeys.dm).
 					if (P.loft_shot_reaches(L))
 						P.attack_mob(L, 0, 0)
@@ -182,7 +182,7 @@
 				P.range_step = 2
 				P.shot_from = name
 				P.launch_fragment(locate(x + target_x + rand(-3,3), y + target_y + rand(-3,3), z), loft_storey)
-				for (var/mob/living/L in T)
+				for (var/mob/living/L in T) // any storey: the storey is checked below
 					// Only those on the storey the shell burst on (loft_storeys.dm).
 					if (P.loft_shot_reaches(L))
 						P.attack_mob(L, 0, 0)

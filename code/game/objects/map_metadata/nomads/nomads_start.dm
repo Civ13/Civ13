@@ -35,7 +35,7 @@
 	// Bound work even on a tile with a pathological pile of objects.
 	if (T.contents.len > START_SPAWN_CONTENT_LIMIT)
 		return FALSE
-	for (var/atom/movable/AM in T)
+	for (var/atom/movable/AM in T) // any storey: a new player starts on ground with nothing built over it
 		if (AM.density || AM.radiation || istype(AM, /mob/living) || istype(AM, /obj/structure) || istype(AM, /obj/covers) || istype(AM, /obj/roof) || istype(AM, /obj/effect/fire) || istype(AM, /obj/item/mine) || istype(AM, /obj/item/weapon/beartrap))
 			return FALSE
 	return TRUE

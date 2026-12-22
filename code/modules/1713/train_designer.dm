@@ -31,8 +31,10 @@
 //   EXAMPLES  ready-made sheets in the same form
 //   PICS      the pictures the server sends (train_designer_sprites())
 //   LOOK      what a stock kind is drawn with: kind -> list(body, centre
-//             deck state, side deck state, roof state), "" for none; a kind
-//             with a body is a locomotive or tender drawn as "body_<body>"
+//             deck state, side deck state, roof state, inside), "" for none; a
+//             kind with a body is a locomotive or tender drawn as
+//             "body_<body>". inside is train_designer_inside()'s, and a kind
+//             with an "over_<kind>" picture wears that on top
 //   HELP      the part book: key -> list(what, use, how); stock kinds by
 //             kind, "custom", "x", and "floor_<key>", "roof_<key>",
 //             "edge_<key>", "fit_<key>"
@@ -54,6 +56,7 @@
 //   edge_<style>          a side on the left, right, front and back edge
 //   body_<body>           a whole locomotive or tender body, three tiles wide
 //   fit_<key>             a fitting
+//   over_<kind>           what a drawn car can't have: a whole car's gun, crane, tank or lever
 // No two names differ only by case: Windows serves the browser's cache
 // without it.
 /// Returns the table of sprites used by the train designer.
@@ -83,6 +86,8 @@
 		"edge_door" = 'icons/train_designer/edge_door.png',
 		"edge_drop_door" = 'icons/train_designer/edge_drop_door.png',
 		"edge_freight_door" = 'icons/train_designer/edge_freight_door.png',
+		"edge_hopper" = 'icons/train_designer/edge_hopper.png',
+		"edge_inner_door" = 'icons/train_designer/edge_inner_door.png',
 		"edge_partition" = 'icons/train_designer/edge_partition.png',
 		"edge_plank" = 'icons/train_designer/edge_plank.png',
 		"edge_rail" = 'icons/train_designer/edge_rail.png',
@@ -113,6 +118,10 @@
 		"fit_T" = 'icons/train_designer/fit_T.png',
 		"fit_W" = 'icons/train_designer/fit_W.png',
 		"fit_X" = 'icons/train_designer/fit_X.png',
+		"over_crane_car" = 'icons/train_designer/over_crane_car.png',
+		"over_hopper" = 'icons/train_designer/over_hopper.png',
+		"over_railgun" = 'icons/train_designer/over_railgun.png',
+		"over_tank_car" = 'icons/train_designer/over_tank_car.png',
 		)
 	return table
 
@@ -188,6 +197,37 @@
 		return "passenger"
 	return "goods"
 
+// Each section of a stock car: list(fitting keys left, middle and right, "" for
+// none, then its edges as list(tile across 0 to 2, piece of the edge picture 0
+// to 3, style)). A fitting that a drawn car can't have is on the "over_<kind>"
+// picture instead.
+/// Returns what stands on each section of a stock car kind, front first.
+/proc/train_designer_inside(kind)
+	. = list()
+	var/list/L = train_car_layout(kind)
+	var/list/table = train_draught_fittings()
+	for (var/list/seg in L["segments"])
+		var/list/fits = list("", "", "")
+		var/list/placed = seg["fit"]
+		for (var/i in 1 to length(placed))
+			for (var/key in table)
+				if (placed[i] && table[key]["path"] == placed[i])
+					fits[i] = key
+		var/list/edges = list()
+		for (var/list/E in seg["edges"])
+			if (E[3] == "cab_end") // on the body's own picture
+				continue
+			var/piece = E[1] == TRAIN_LEFT ? 0 : 1
+			switch (E[2])
+				if ("in")
+					piece = 1 - piece
+				if ("front")
+					piece = 2
+				if ("back")
+					piece = 3
+			edges += list(list(E[1] + 1, piece, E[3]))
+		. += list(list(fits, edges))
+
 /// Builds the data sent to the train designer page for session A and draught D.
 /proc/train_designer_data(datum/train_designer/A, datum/train_draught/D)
 	var/list/stock = list()
@@ -198,7 +238,7 @@
 		if (!L)
 			continue
 		stock += list(list(kind, L["name"], train_car_length(kind), train_designer_group(kind), train_draught_costs_text(stock_table[kind]["cost"])))
-		look[kind] = list(L["body"] || "", L["center"] || "", L["side"] || "", L["roof"] || "")
+		look[kind] = list(L["body"] || "", L["center"] || "", L["side"] || "", L["roof"] || "", train_designer_inside(kind))
 	var/list/floors = list()
 	var/list/floor_table = train_draught_floors()
 	for (var/key in floor_table)
@@ -275,7 +315,8 @@
 		sheet.draught_import_in_window(H, TRAIN_DESIGNER_WINDOW)
 		return
 	var/export = href_list["train"] == "export"
-	var/save = export || href_list["train"] == "save"
+	var/display = href_list["train"] == "display"
+	var/save = export || display || href_list["train"] == "save"
 	if (!save)
 		if (!isnull(last_preview) && world.time < last_preview + TRAIN_DESIGNER_PREVIEW_GAP)
 			return
@@ -291,7 +332,7 @@
 	train_designer_stats(H, D)
 	if (save)
 		sheet.take_train(D)
-		train_designer_status(H, "Saved on the sheet.")
+		train_designer_status(H, display ? sheet.open_display(H) : "Saved on the sheet.")
 		if (export)
 			sheet.draught_export(H, D.name)
 	qdel(D)
@@ -423,7 +464,7 @@ img.pic{vertical-align:middle}
 <div id='topbar'><div class='sec'><h2>Train<span id='tot'></span></h2><div class='in'>
 <div class='row'><label for='nm'>Name</label><input id='nm' maxlength='40' style='flex:0 0 200px;width:200px;margin-right:12px' onchange='changed()' onkeyup='changed()'><button onclick='undo()' style='margin-right:3px'>Undo</button><button onclick='redo()' style='margin-right:12px'>Redo</button><span class='hint' style='white-space:nowrap'>Start from&nbsp;</span><select id='ex' style='flex:0 0 190px;width:190px;margin-right:4px'><option value=''>-</option></select><button onclick='loadExample()' style='margin-right:12px'>Load</button><button class='go' onclick='send(1)'>Save to the sheet</button><button class='cd' onclick='exportCode()' title='Save the drawing on the sheet and show its design code to copy'>Export code</button><button class='cd' onclick='importCode()' title='Paste a design code; it replaces what is drawn on this sheet'>Import code</button><span id='st'></span></div>
 <div id='strip'></div>
-<div class='row' style='margin-bottom:0'><span class='hint' style='margin-right:6px'>front</span><button id='bf' onclick='move(-1)' title='Move the picked car one place towards the front' style='margin-right:3px'>&lt; Forward</button><button id='bb' onclick='move(1)' title='Move the picked car one place towards the back' style='margin-right:3px'>Back &gt;</button><button id='bd' onclick='dup()' title='Add a copy of the picked car behind it' style='margin-right:3px'>Duplicate</button><button id='br' onclick='takeOff()' title='Take the picked car off the train'>Remove</button><span id='selname'></span><span class='hint'>back</span></div>
+<div class='row' style='margin-bottom:0'><span class='hint' style='margin-right:6px'>front</span><button id='bf' onclick='move(-1)' title='Move the picked car one place towards the front' style='margin-right:3px'>&lt; Forward</button><button id='bb' onclick='move(1)' title='Move the picked car one place towards the back' style='margin-right:3px'>Back &gt;</button><button id='bd' onclick='dup()' title='Add a copy of the picked car behind it' style='margin-right:3px'>Duplicate</button><button id='br' onclick='takeOff()' title='Take the picked car off the train' style='margin-right:12px'>Remove</button><button id='bo' onclick='roofs()' title='Draw the cars with their roofs on, or as they are inside'>Show the roofs</button><button id='bm' onclick='send(&quot;display&quot;)' title='Save the drawing and show the train as its cab display shows it' style='margin-left:3px'>Cab display</button><span id='selname'></span><span class='hint'>back</span></div>
 </div></div></div>
 
 <div id='wrap'>
@@ -456,7 +497,7 @@ var REF=DATA.REF,STOCK=DATA.STOCK||[],FLOORS=DATA.FLOORS||[],ROOFS=DATA.ROOFS||[
 var DECKCOL={wood:'#7a5230',boards:'#6b5138',floor:'#b9ad8c',carpet:'#7c2630',steel:'#7b848c',straw:'#a8904a',hopper:'#4e555c'};
 var GROUPS=[['engine','Engines and tenders'],['passenger','Passenger stock'],['goods','Goods stock'],['war','Wartime stock']];
 var FRAME={4:'12 iron +',8:'22 iron +'};
-var cars=[],sel=-1,cur='e:w',hist=[],fut=[],timer=null,lastSent=0,T=40,G=16;
+var cars=[],sel=-1,cur='e:w',hist=[],fut=[],timer=null,lastSent=0,T=40,G=16,ROOFED=false;
 var CHK=[],lit=-1,pin=-1,peek=null,stroke=false,stroked=false;
 var LEVEL={error:['Fix','#ff6f3c'],warning:['Warning','#ffd23f'],note:['Note','#fff6dc']};
 function $(i){return document.getElementById(i);}
@@ -551,24 +592,29 @@ function fromHelp(p){var m=/^(floor|roof|edge|fit)_(.*)$/.exec(p);if(p=='x')retu
 // What a car is drawn with: its body, centre and side deck and roof states.
 function look(c){var f,r;if(!drawn(c))return LOOK[c]||['','','',''];f=row(FLOORS,c.fl);r=c.rf=='.'?null:row(ROOFS,c.rf);return ['',f?f[2]:'wood',f?f[3]:'wood',r?r[2]:''];}
 // A car heading up the page, t pixels a tile. On the plan every tile can
-// be clicked and the roof is left off; elsewhere a roofed car shows its roof.
-function carHtml(c,t,onPlan){var L=look(c),n=len(c),d=drawn(c),h='',r,col,st,e,k,i,inside,roofed=!onPlan&&L[3]&&hasPic('roof_'+L[3]);
-if(L[0])return '<i class="q" style="left:0;top:0;width:'+(3*t)+'px;height:'+(n*t)+'px;'+(hasPic('body_'+L[0])?url('body_'+L[0])+'background-size:100% 100%':'background-color:#3d4a3a')+'"></i>';
+// be clicked; elsewhere the inside shows until the roofs are asked for.
+function carHtml(c,t,onPlan){var L=look(c),n=len(c),d=drawn(c),S=L[4]||[],h='',r,col,st,e,k,i,g,inside,shut=!onPlan&&ROOFED,roofed=shut&&!L[0]&&L[3]&&hasPic('roof_'+L[3]);
+if(L[0])h='<i class="q" style="left:0;top:0;width:'+(3*t)+'px;height:'+(n*t)+'px;'+(hasPic('body_'+L[0])?url('body_'+L[0])+'background-size:100% 100%':'background-color:#3d4a3a')+'"></i>';
 for(r=0;r<n;r++)for(col=0;col<3;col++){
-st='left:'+(col*t)+'px;top:'+(r*t)+'px;width:'+t+'px;height:'+t+'px;';inside='';
+st='left:'+(col*t)+'px;top:'+(r*t)+'px;width:'+t+'px;height:'+t+'px;';inside='';g=S[r]||[[],[]];
 if(roofed)st+=roofBg(L[3],r==0?0:(r==n-1?2:1),col);
-else{st+=deckBg(L[1]||'wood',L[2]||'wood',col);
-if(d){k=c.s[r][col+2];
-if(k!='.'&&(onPlan||t>=12))inside+=hasPic('fit_'+k)?'<img class="pic p" src="traind_fit_'+k+'.png" alt="'+esc(k)+'" data-c="chip pl" onerror="noPic(this)">':(onPlan?chip(esc(k),'pl'):'');
-e=[];if(col==0)e.push([c.s[r][0],0]);if(col==2)e.push([c.s[r][1],1]);if(r==0)e.push([c.fr[col],2]);if(r==n-1)e.push([c.bk[col],3]);
-for(i=0;i<e.length;i++){k=row(EDGES,e[i][0]);if(k&&hasPic('edge_'+k[2]))inside+='<i class="q" style="left:0;top:0;width:100%;height:100%;pointer-events:none;'+edgeBg(k[2],e[i][1])+'"></i>';}}}
+else{if(!L[0])st+=deckBg(L[1]||'wood',L[2]||'wood',col);
+if(!(shut&&L[0])){k=d?c.s[r][col+2]:g[0][col]||'.';
+if(k!='.'&&(onPlan||t>=8))inside+=hasPic('fit_'+k)?'<img class="pic p" src="traind_fit_'+k+'.png" alt="'+esc(k)+'" data-c="chip pl" onerror="noPic(this)">':(onPlan?chip(esc(k),'pl'):'');
+e=[];
+if(d){if(col==0)e.push([edgeOf(c.s[r][0]),0]);if(col==2)e.push([edgeOf(c.s[r][1]),1]);if(r==0)e.push([edgeOf(c.fr[col]),2]);if(r==n-1)e.push([edgeOf(c.bk[col]),3]);}
+else for(i=0;i<g[1].length;i++)if(g[1][i][0]==col)e.push([g[1][i][2],g[1][i][1]]);
+for(i=0;i<e.length;i++)if(e[i][0]&&hasPic('edge_'+e[i][0]))inside+='<i class="q" style="left:0;top:0;width:100%;height:100%;pointer-events:none;'+edgeBg(e[i][0],e[i][1])+'"></i>';}}
 if(onPlan)h+='<div class="t" id="p_'+r+'_'+col+'" style="'+st+'" onmousedown="pd(\'T\','+r+','+col+',event)" onmouseover="po(\'T\','+r+','+col+',event)" oncontextmenu="apply(\'T\','+r+','+col+',1,0);return false;">'+inside+'</div>';
 else h+='<i class="q" style="'+st+'">'+inside+'</i>';}
+if(!d&&!shut&&hasPic('over_'+c))h+='<i class="q" style="left:0;top:0;width:'+(3*t)+'px;height:'+(n*t)+'px;'+url('over_'+c)+'background-size:100% 100%"></i>';
 return h;}
+function edgeOf(k){var r=row(EDGES,k);return r?r[2]:'';}
+function roofs(){ROOFED=!ROOFED;$('bo').innerHTML=ROOFED?'Show the inside':'Show the roofs';strip();controls();}
 
 // ---- Drawing ----
-function strip(){var s=$('strip'),h='',n=tiles(),W=(s.clientWidth||1080)-10,t,i,c,w,k;
-t=Math.max(4,Math.min(18,Math.floor((W-cars.length*4)/Math.max(n,1))));
+function strip(big){var s=$('strip'),h='',n=tiles(),W=(s.clientWidth||1080)-10,t,i,c,w,k;
+t=big||Math.max(4,Math.min(18,Math.floor((W-cars.length*4)/Math.max(n,1))));
 for(i=0;i<cars.length;i++){c=cars[i];w=len(c)*t;k=(i+1)+'. '+carName_(c);
 h+='<div class="car'+(i==sel?' sel':'')+'" id="k_'+i+'" style="width:'+w+'px" title="'+esc(cap(k))+'" onclick="pick('+i+')"><div class="cv" style="width:'+w+'px;height:'+(3*t)+'px"><div class="rot" style="top:'+(3*t)+'px;width:'+(3*t)+'px;height:'+w+'px">'+carHtml(c,t,0)+'</div><span class="ring"></span></div><div class="no">'+(i+1)+'</div></div>';}
 s.innerHTML=h||'<span class="none">No cars yet: add a locomotive from the list below.</span>';
@@ -620,7 +666,7 @@ function enc(s){return encodeURIComponent(s).replace(/%3A/g,':').replace(/%2C/g,
 function exportCode(){send('export');}
 function importCode(){if(timer){clearTimeout(timer);timer=null;}location.href='byond://?src='+REF+';train=import';}
 function send(save){if(timer){clearTimeout(timer);timer=null;}lastSent=new Date().getTime();if(save)status('Saving...');
-location.href='byond://?src='+REF+';train='+(save=='export'?'export':save?'save':'preview')+';code='+enc(code());}
+location.href='byond://?src='+REF+';train='+(save==1?'save':save||'preview')+';code='+enc(code());}
 // The server answers one summary per 0.3 s: wait out the gap, so the last
 // change is never the one it skips.
 function changed(){if(timer)clearTimeout(timer);var wait=Math.max(300,450-(new Date().getTime()-lastSent));timer=setTimeout(function(){timer=null;send(0);},wait);}
@@ -688,5 +734,6 @@ function fit(){var h=(window.innerHeight||document.documentElement.clientHeight|
 c.style.height=Math.max(100,h-c.getBoundingClientRect().top-9)+'px';s.style.height=Math.max(100,h-s.getBoundingClientRect().top-9)+'px';b.style.height=Math.max(100,h-b.getBoundingClientRect().top-9)+'px';b.style.boxSizing='border-box';b.style.overflow='auto';}
 window.onresize=function(){fit();strip();};
 (function(){var e=$('ex'),j,o;for(j=0;j<EXAMPLES.length;j++){o=document.createElement('option');o.value=j;o.innerHTML=esc(EXAMPLES[j][0]);e.appendChild(o);}
+if(!REF)$('bm').style.display='none';
 load(DATA.START);cur='e:'+(row(EDGES,'w')?'w':(EDGES.length?EDGES[0][0]:'w'));stockList();refresh();fit();changed();})();
 </script></body></html>"}

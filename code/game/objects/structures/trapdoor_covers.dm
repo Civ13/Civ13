@@ -58,7 +58,7 @@
 /proc/trapdoor_heavy_cover(obj/structure/D, atom/leaving = null)
 	if (QDELETED(D) || !isturf(D.loc) || istype(D, /obj/structure/castle_trapdoor))
 		return null
-	for (var/obj/structure/S in D.loc)
+	for (var/obj/structure/S in D.loc) // any storey: the storey is checked below
 		if (S != D && S != leaving && !QDELETED(S) && S.storey_fitting == D.storey_fitting && trapdoor_heavy_cover_type(S))
 			return S
 	return null
@@ -121,7 +121,7 @@
 			var/turf/spot = locate(T.x + dx, T.y + dy, T.z)
 			if (!spot)
 				continue
-			for (var/obj/structure/S in spot)
+			for (var/obj/structure/S in spot) // any storey: each trapdoor works out its own cover
 				if (trapdoor_coverable(S))
 					trapdoor_cover_refresh(S, leaving)
 
@@ -213,7 +213,7 @@
 		return
 	var/storey = storey_of(H)
 	for (var/turf/T in range(1, here))
-		for (var/obj/structure/S in T)
+		for (var/obj/structure/S in T) // any storey: the storey is checked below
 			if (S.cover_hidden && S.storey_fitting == storey && trapdoor_coverable(S))
 				. += S
 

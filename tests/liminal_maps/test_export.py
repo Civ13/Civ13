@@ -12,7 +12,7 @@ from tools.liminal_maps.rooms import ASSETS
 
 ROOT=Path(__file__).resolve().parents[2]
 # Update together with an intended change to the rooms, turfs or exporter.
-DEFAULT_MAP_SHA256='e776a42e677959a903592c25d006fd781037f957ccfc44a6b0ae63f0588b02be'
+DEFAULT_MAP_SHA256='a3528742b17f6da9a2b872f755c08ae8d343353a95b715be35dea40309bc14b0'
 
 
 def defined_types():
@@ -39,7 +39,7 @@ class ExportTests(unittest.TestCase):
         report=verify_export(self.root/'export',self.doc)
         self.assertEqual('VERIFIED_STATIC_DMM',report['status']);self.assertFalse(report['native_ready'])
         proof=json.loads((self.root/'export/parse-back.json').read_text())
-        self.assertEqual('PARSED_BACK_EQUAL',proof['status']);self.assertEqual(89*45,proof['tiles']);self.assertEqual(66,proof['apertures'])
+        self.assertEqual('PARSED_BACK_EQUAL',proof['status']);self.assertEqual(87*45,proof['tiles']);self.assertEqual(66,proof['apertures'])
     def test_every_type_exists_in_the_codebase(self):
         known=defined_types();paths=[AREA,*FLOORS.values(),*WALLS.values(),*(t for t,_ in ASSETS.values())]
         self.assertEqual([],[p for p in paths if p not in known])
@@ -83,7 +83,7 @@ class ExportTests(unittest.TestCase):
             with self.assertRaises(ExportError) as caught:build_cells(doc)
             self.assertIn(code,str(caught.exception))
     def test_parser_rejects_malformed_maps(self):
-        cells,_=build_cells(self.doc);text=dmm_text(cells,89,45)
+        cells,_=build_cells(self.doc);text=dmm_text(cells,87,45)
         for broken in [text.replace('/area/caribbean/roofed)','/area/caribbean/roofed,/obj/structure/sink)',1),
                        text.replace('(1,1,1) = {"\n','(1,1,1) = {"\nzz\n',1),
                        text.replace('"}\n','')]:

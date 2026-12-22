@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'tools/design-planner'
 # The figures worth a line on a Discord card, by design kind; the rest are in the designer window.
 FIGURES = {'CAR': ('Top speed', 'Speed', 'Full tank lasts', 'Flight time', 'Takeoff roll'), 'AIR': ('Best speed', 'Full tank lasts', 'Lifting gas'), 'SHIP': ('Pace', 'Fuel lasts', 'Aboard'),
-           'SUB': ('Top speed', 'Submerged', 'Air'), 'TRAIN': ('Top speed', 'Fuel', 'Water'), 'CRAFT': ('Full speed', 'Thrusters')}
+           'SUB': ('Top speed', 'Submerged', 'Air'), 'TRAIN': ('Room', 'Top speed', 'Fuel', 'Water'), 'CRAFT': ('Full speed', 'Thrusters')}
 LETTERED = {'CAR', 'AIR', 'STATION', 'CRAFT', 'SEABASE', 'MECH'}  # kinds whose picture shows each part's letter
 KEPT = ('planner', 'role', 'size', 'power', 'made', 'people', 'cargo', 'name', 'code')
 BUILDABLE = re.compile(r'^(As drawn (?:it|she) can .*)$', re.M)
@@ -79,14 +79,14 @@ def main():
         if name not in wrote:
             image.quantize(96, dither=Image.Dither.NONE).save(folder / name, optimize=True)
             wrote.add(name)
-        shots.setdefault(shot['line'], []).append([shot['caption'], name])
+        shots.setdefault(shot['line'], {}).setdefault('screen' if shot.get('screen') else 'pictures', []).append([shot['caption'], name])
     for path in folder.glob('*.png'):
         if path.name not in wrote:
             path.unlink()
     rows = []
     for line, design in enumerate(designs):
         said, built = facts(design)
-        rows.append({**{key: design[key] for key in KEPT if design[key]}, 'facts': said, 'parts': parts(design), 'built': built, 'pictures': shots[line]})
+        rows.append({**{key: design[key] for key in KEPT if design[key]}, 'facts': said, 'parts': parts(design), 'built': built, **shots[line]})
     text = '[\n' + ',\n'.join(json.dumps(row, ensure_ascii=False, separators=(',', ':')) for row in rows) + '\n]\n'
     (OUT / 'designs.json').write_text(text, encoding='utf-8')
     print(f'{len(rows)} designs, {len(wrote)} pictures, {sum(p.stat().st_size for p in folder.glob("*.png")) // 1024} KB of pictures, {len(text) // 1024} KB of designs')

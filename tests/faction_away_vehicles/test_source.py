@@ -2,8 +2,9 @@
 
     python3 tests/faction_away_vehicles/test_source.py
 Native probes: python3 tests/ecology_spawning/run_linux.py . tests/faction_away_vehicles/<probe>.dm 280
-(probe, driving_probe, trip_probe, plane_probe, submarine_probe and ship_probe)
+(probe, driving_probe, trip_probe, plane_probe, submarine_probe, ship_probe and repair_probe)
 """
+import re
 import unittest
 from pathlib import Path
 
@@ -89,6 +90,14 @@ class FactionAwayDrivingSource(unittest.TestCase):
         choose = proc(read('code/modules/agent_control/faction_away_jobs.dm'), 'away/proc/choose_work')
         for source in (wanted, choose.split('find_trip()', 1)[0]):
             self.assertIn('may_do("vehicles") && may_do("hauling")', source)
+
+    def test_repairs_are_the_inspect_windows_jobs(self):
+        repairs = read('code/modules/agent_control/faction_away_repairs.dm')
+        window = read('code/modules/1713/machinery/modular_vehicles/vehicle_inspection.dm')
+        self.assertIn('A.all_jobs(H)', repairs)
+        self.assertIn('Q.do_job(repair_job)', repairs)
+        kinds = set(re.findall(r'"(\w+)"', proc(repairs, '/proc/away_repair_kinds')))
+        self.assertLessEqual(kinds, set(re.findall(r'"(\w+)"', proc(window, '/proc/vehicle_job_kinds'))))
 
 
 if __name__ == '__main__':

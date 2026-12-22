@@ -23,6 +23,8 @@ side, and the window shows the piece it wants:
                         body (loco_<body>_<n><l|c|r>)
   fit_<key>             32x32: a fitting, as its own object looks, with a
                         one-pixel pale outline
+  over_<kind>           96 wide, 32 a section: what stands on a stock car that
+                        a drawn car can't have (a gun, crane, tank or lever)
 
 A fitting's file is named by its key. The keys are capital letters and the
 other names are lower case words, and no two names differ only by case:
@@ -62,7 +64,8 @@ DECKS = [
 ROOFS = ['coach', 'boxcar', 'stock', 'reefer', 'steel', 'armor']
 # train_draught_edges() styles.
 EDGES = ['rail', 'wall', 'window', 'door', 'plank', 'freight_door', 'side', 'drop_door',
-         'slat', 'slat_door', 'cold', 'cold_door', 'armor', 'armor_door', 'partition']
+         'slat', 'slat_door', 'cold', 'cold_door', 'armor', 'armor_door', 'partition',
+        'hopper', 'inner_door']  # the hopper wagon, the sleeping and storage cars
 # Locomotive and tender bodies and how many sections long each is.
 BODIES = {'steam': 4, 'mainline': 6, 'tender': 4, 'diesel': 4, 'dieselmain': 6,
           'electric': 4, 'tram': 4, 'armored': 4}
@@ -97,6 +100,19 @@ FITTINGS = {
     'I': [(CARS, 'ice_bunker', SOUTH, None)],
     # /obj/structure/closet/ice_house/cold_locker
     'L': [(CARS, 'cold_locker', SOUTH, None)],
+}
+
+LOADS = 'icons/obj/vehicles/train_loads.dmi'
+# Stock kind -> how many sections long it is, and what stands on it:
+# (dmi, state, section from the front, tile across). A 96x96 picture is
+# centred on its tile, as pixel_x and pixel_y -32 put it in the game.
+OVER = {
+    'railgun': (4, [(CARS, 'brace_up', 1, 0), ('icons/obj/structures.dmi', 'shellrack0', 1, 2),
+                    ('icons/obj/vehicles/railway_gun.dmi', 'railway_gun', 2, 1)]),
+    'crane_car': (4, [(CARS, 'brace_up', 1, 0), (LOADS, 'rail_crane', 2, 1)]),
+    'hopper': (6, [(CARS, 'brace_up', 1, 0)]),
+    'tank_car': (6, [(CARS, 'tank_valve', 1, 0), (LOADS, 'tank_f', 2, 1), (LOADS, 'tank_d', 3, 1),
+                     (LOADS, 'tank_m', 4, 1), (LOADS, 'tank_b', 5, 1)]),
 }
 
 
@@ -136,6 +152,14 @@ def pictures():
             img = cut(path, state, facing, colour)
             out = img if out is None else Image.alpha_composite(out, img)
         made['fit_' + key] = outline(out)
+    for kind, (length, pieces) in OVER.items():
+        out = Image.new('RGBA', (TILE * 3, TILE * length), (0, 0, 0, 0))
+        for path, state, section, across in pieces:
+            img = frame(path, state, NORTH)[0].convert('RGBA')
+            layer = Image.new('RGBA', out.size, (0, 0, 0, 0))
+            layer.paste(img, (across * TILE + (TILE - img.width) // 2, (section - 1) * TILE + (TILE - img.height) // 2))
+            out = Image.alpha_composite(out, layer)
+        made['over_' + kind] = out
     return made
 
 

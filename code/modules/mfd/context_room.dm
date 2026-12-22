@@ -109,7 +109,7 @@
 		return
 	var/list/by_name = list()
 	for (var/turf/R in T)
-		for (var/obj/O in R)
+		for (var/obj/O in R) // any storey: context_room_fixture() checks the storey
 			if (!context_room_fixture(O, storey))
 				continue
 			var/d = get_dist(owner, O)
