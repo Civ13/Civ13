@@ -25,7 +25,7 @@
 /obj/structure/chart_helm/orbit
 	var/tmp/datum/dock_autopilot/ship/autodock
 	var/tmp/thrust_pace = 1 // index into spacecraft_paces()
-	var/tmp/tile_at = -1000 // when she last moved a tile on her thrusters
+	var/tmp/thrust_tile_at = -1000 // when she last moved a tile on her thrusters
 	var/tmp/tile_took = 0 // how long that tile takes, in deciseconds
 	var/tmp/fly_to_dock = FALSE // she docks by herself when this passage ends
 
@@ -47,7 +47,7 @@
 /// Returns the speed the ship moves at on her thrusters as list(east, north) in tiles a second.
 /obj/structure/chart_helm/orbit/proc/thruster_velocity()
 	var/speed = 0
-	if (tile_took > 0 && world.time <= tile_at + tile_took + 1)
+	if (tile_took > 0 && world.time <= thrust_tile_at + tile_took + 1)
 		speed = 10 / tile_took
 	else if (thrust_left > 0)
 		speed = 10 / thrust_delay()

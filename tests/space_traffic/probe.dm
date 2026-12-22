@@ -140,7 +140,7 @@ var/traffic_probe_beacon_power = TRUE
 	st_check(G["in"] && G["fast"] && G["limit"] == 1, "on the line, 2 m/s is too fast 6 m out")
 	st_check(dock_speed_limit(2) == 0.5 && dock_speed_limit(10) == 1 && dock_speed_limit(11) == 2, "the safe closing speed falls on the way in")
 	st_check(st_put(helm, port, -6, 0), "she lies on the centre line")
-	helm.tile_at = world.time
+	helm.thrust_tile_at = world.time
 	helm.tile_took = 5
 	helm.thrust_dir = EAST
 	var/list/reading = helm.docking_reading(crew)
@@ -236,7 +236,7 @@ var/traffic_probe_beacon_power = TRUE
 	st_check(st_put(helm, port, -16, 0) && isnull(helm.autodock_in(crew)), "sent in from the centre line")
 	st_fly(pilot, "approach")
 	st_turn(pilot)
-	helm.tile_at = world.time
+	helm.thrust_tile_at = world.time
 	helm.tile_took = 3
 	st_turn(pilot)
 	st_check(pilot.phase == "backoff" && findtext(pilot.reason, "too fast"), "coming in too fast she breaks off")

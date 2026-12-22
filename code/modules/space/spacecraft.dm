@@ -720,7 +720,7 @@ var/global/list/spacecraft_helms = list()
 	if (!.)
 		tile_took = 0
 		return
-	tile_at = world.time
+	thrust_tile_at = world.time
 	tile_took = delay
 	var/cost = thruster_tile_cost()
 	propellant = max(0, propellant - cost)

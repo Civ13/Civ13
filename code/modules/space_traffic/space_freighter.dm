@@ -81,7 +81,7 @@
 	var/tmp/datum/callback/on_docked // called once, when she has docked and unloads
 	var/tmp/tries = 0
 	var/tmp/patience_timer
-	var/tmp/stepped_at = -1000
+	var/tmp/freighter_step_at = -1000
 	var/tmp/step_took = 10
 	var/tmp/step_dir = 0
 	var/tmp/puffing = FALSE
@@ -176,9 +176,9 @@
 	pixel_y = rest_y() - dy * world.icon_size
 	animate(src, pixel_x = rest_x(), pixel_y = rest_y(), time = delay)
 	// Her thrusters fire when she sets off, turns aside or slows down.
-	if (way != step_dir || delay != step_took || world.time > stepped_at + step_took + 5)
+	if (way != step_dir || delay != step_took || world.time > freighter_step_at + step_took + 5)
 		puff()
-	stepped_at = world.time
+	freighter_step_at = world.time
 	step_took = delay
 	step_dir = way
 	return TRUE
@@ -340,7 +340,7 @@
 	return list(x + (wide() - 1) / 2, y + (high() - 1) / 2)
 
 /obj/structure/space_freighter/traffic_velocity()
-	if (!step_dir || world.time > stepped_at + step_took + 2)
+	if (!step_dir || world.time > freighter_step_at + step_took + 2)
 		return list(0, 0)
 	var/speed = round(10 / step_took, 0.1)
 	return list(((step_dir == EAST) - (step_dir == WEST)) * speed, ((step_dir == NORTH) - (step_dir == SOUTH)) * speed)
