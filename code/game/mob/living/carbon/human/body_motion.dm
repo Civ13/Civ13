@@ -155,6 +155,14 @@
 
 /// Plays the posture change queued this tick (body_motion_posture_change), from from to rest.
 /mob/living/human/proc/body_motion_posture_draw(matrix/from, matrix/rest, kind)
+	// Dream Seeker keeps a finished animation (a step slide, a lunge, a recoil)
+	// on the body for a while, and a PARALLEL fall started over it added the
+	// lying turn twice from its second leg on: head down, then a snap to lying
+	// (video thread side-by-side test, 2026-12-22: wrong every time, 63 of 63
+	// clean with this). With a step slide still running the fall was already
+	// clean, and ending it would cut the slide.
+	if (!isnum(human_tile_slide_start) || slide_elapsed(human_tile_slide_start, human_tile_slide_start_tod) >= human_tile_slide_time)
+		animate(src, flags = ANIMATION_END_NOW)
 	if (kind == 2)
 		// Lying down on purpose (resting, sleeping, a bed) lowers the body
 		// slowly through the same lean instead of toppling: 6 ds, no bump.
