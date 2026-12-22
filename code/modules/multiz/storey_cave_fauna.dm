@@ -104,7 +104,7 @@
 		if (!istype(C) || !loft_walkable(T, null, storey))
 			continue
 		var/taken = FALSE
-		for (var/mob/living/L in T)
+		for (var/mob/living/L in T) // any storey: the storey is checked below
 			if (storey_of(L) == storey)
 				taken = TRUE
 				break

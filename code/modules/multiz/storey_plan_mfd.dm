@@ -731,7 +731,7 @@ var/global/storey_plan_epoch = 0
 		var/tier = T.building_support_tier()
 		if (tier)
 			supports[++supports.len] = list(col, row, level, 0, building_support_reach(T), tier)
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in T) // any storey: each support is listed with its storey
 			if (ismob(A))
 				continue
 			tier = A.building_support_tier()

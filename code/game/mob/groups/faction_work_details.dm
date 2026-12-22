@@ -109,7 +109,7 @@
 		picker_option("farming", "Reaping ripe crops in the faction's fields and sowing them again. [faction_work_text(faction, "farming")]", /obj/item/stack/farming/seeds/wheat),
 		picker_option("hauling", "Carrying loose goods to the stockpiles. [faction_work_text(faction, "hauling")]", /obj/structure/closet/crate),
 		picker_option("building", "Building what a plan's pegs ask for, when the pegs are shown to the faction, with material from the stockpiles. [faction_work_text(faction, "building")]", /obj/item/weapon/hammer),
-		picker_option("vehicles", "Building the vehicles posted on the work board, or a truck when there is too much to carry, with material from the stockpiles. With hauling, also fetching far goods by truck. [faction_work_text(faction, "vehicles")]", /obj/structure/vehicleparts/movement),
+		picker_option("vehicles", "Building the vehicles posted on the work board, or a truck when there is too much to carry, with material from the stockpiles. Also mending the faction's parked vehicles. With hauling, also fetching far goods by truck. [faction_work_text(faction, "vehicles")]", /obj/structure/vehicleparts/movement),
 		picker_option("woodcutting", "Felling the trees in the faction's woodlots. [faction_work_text(faction, "woodcutting")]", /obj/item/weapon/material/hatchet))
 
 /// Verb: see, and as leader set, which members do which work while away.

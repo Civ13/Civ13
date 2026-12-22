@@ -29,38 +29,48 @@ ranges and arrival spots, not the same few stretched.
 
 - **Coasts**: every coast side of the template is open sea, with bays, headlands
   and offshore islets. The other sides are land that runs to the map edge. One
-  coast side makes about a seventh of the map sea, four sides a little under
-  half.
-- **Land type** shapes the relief:
+  coast side makes about a sixth of the map sea, four sides a little under
+  half. The outer 14 tiles of a sea side stay deep, where ships arrive;
+  shallows and reefs lie nearer the shore, and every land has a **harbour**: a
+  landing with deep water beside it and a clear channel out.
+- **Land type** gives the land its character (shares are of the land):
 
-  | Land type | Mountains | Hills | Rivers | Else |
-  | --- | --- | --- | --- | --- |
-  | Coastal plain | 2% of land for each chart ridge, none without | 3-6% | 1.4-2.0% | |
-  | River delta | as coastal plain | 1-3% | 2.6-3.4% | 1-3% wetland |
-  | Marsh | as coastal plain | 1-3% | 1.8-2.6% | 4-8% wetland, more lakes |
-  | Highlands | 8-12% | 12-18% | 1.4-2.0% | |
-  | Plateau | 3-5% | 16-22% | 1.0-1.6% | smooth coast |
-  | Fjord coast | 6-10% | 8-12% | 1.4-2.0% | broken coast |
-  | Archipelago | 1-3% | 4-8% | 1.0-1.6% | 3 to 5 islands when tiny, 9 to 11 at 690 x 690 |
-  | Volcanic isle | 7-11% | 10-14% | 1.0-1.6% | 1-2 islands, 2-3 on a large map |
+  | Land type | Mountains | Rivers | What you find |
+  | --- | --- | --- | --- |
+  | Coastal plain | up to 1%, more for chart ridges | 1.4-2.0% | open ground, woods and a few low hills |
+  | River delta | as chart ridges | 1.8-2.6% | the largest river splits into branches before the sea; 5-9% wetland |
+  | Marsh | as chart ridges | 2.0-2.8% | many lakes, 16-24% wetland |
+  | Highlands | 13-18% | 1.4-2.0% | long ranges with passes through them |
+  | Plateau | 5-7% | 1.0-1.6% | a tableland ringed by a scarp with gaps |
+  | Fjord coast | 14-19% | 1.4-2.0% | deep inlets between rock walls |
+  | Archipelago | 4-7% | 1.0-1.6% | separate islands with sounds between them: 4 when tiny, up to 13 at 690 x 690 |
+  | Volcanic isle | 7-11% | 1.2-1.8% | a cone with a crater open on one side and old lava running down, 2 to 6 islands |
 
+  A valley shut in by rock gets a pass, so the whole of an island can be walked.
 - **Rivers** rise at springs and lakes, gather tributaries and run downhill to
-  the sea or a lake; they cut gorges through ranges. Hollows fill into lakes
-  that spill by a river. Desert and ice-sheet lands get half the rivers and a
-  third of the lakes; a swamp biome always has wetland.
-- **Biome** sets the generator's climate and biome mix, and then the land is
-  reskinned: the surface area (which sets the in-game climate: ice, tundra,
-  taiga, forest, grassland, desert, savanna, jungle), ground turfs (snow,
-  desert sand, dust, jungle grass) and trees (pines, cacti and palms, jungle
-  trees, or fewer trees on open land).
+  the sea or a lake; they cut gorges through ranges. Large rivers have a deep
+  channel with fords. Hollows fill into lakes that spill by a river. Desert,
+  savanna and ice-sheet lands get a third of the rivers; a swamp biome always
+  has wetland.
+- **Biome** sets the generator's climate and forest share, and then
+  `tools/procedural_maps/land_dressing.py` dresses the land: the surface area
+  (which sets the in-game climate: ice, tundra, taiga, forest, grassland,
+  desert, savanna, jungle), its ground, its trees, and the plants and stones
+  between them. Forests have dense hearts and thin edges, undergrowth lies
+  under trees, scree under mountains and green banks along desert water.
+  The report says `"planted": true`, and the slot world then scatters no plants
+  of its own (`seeds_plants()` in `code/modules/persistence/expedition_land.dm`).
+  A land made before this has no such flag and is seeded as before.
 - **Size** sets the tiles a side. Smaller lands get more stone and supply sites
   per land tile; larger lands get more forage sites. Arrival spots are one per
   5,000 tiles of map, 6 to 48.
 - **Seed**: the same template always builds the same land. A rejected candidate
   (for example too few safe arrival spots near fresh water) is retried with a
   derived seed, at most 8 times; the report lists the rejected attempts. In a
-  test of 288 lands (every biome with every land type, four sizes) 287 built
-  on the first attempt and one on the second.
+  test of 40 lands (every land type in five biomes, at 120 and 200 tiles) all
+  built on the first attempt.
+
+Lands already built keep the map they were built with.
 
 ## Grove
 
@@ -92,14 +102,14 @@ a 690 x 690 land and well under a second to a tiny one.
 
 ## Timings and sizes
 
-Measured in a cloud container, one run each:
+Measured in a cloud container with other lands building beside it, one run each:
 
 | Size | Tiles | Total | Python memory |
 | --- | --- | --- | --- |
-| Tiny | 200 x 200 | about 2 s | 89 MB |
-| Small | 300 x 300 | about 4 s | 179 MB |
-| Medium (Gaia) | 500 x 350 | about 11 s | 324 MB |
-| Massive, at its largest | 690 x 690 | about 41 s | 864 MB |
+| Tiny | 200 x 200 | about 6 s | 90 MB |
+| Small | 300 x 300 | about 14 s | 180 MB |
+| Medium (Gaia) | 500 x 350 | about 27 s | 340 MB |
+| Massive, at its largest | 690 x 690 | about 75 s | 823 MB |
 
 The host will be faster or slower; the expedition slots will measure the time
 on Val's host before a crew waits on it.

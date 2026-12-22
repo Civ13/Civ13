@@ -19,6 +19,8 @@ Every bank has an id written on its papers, so a note is good only at the counte
 Days are real days (`world.realtime`), so terms run across restarts. The books are a few lists of
 plain numbers and text on the counter, saved with it.
 
+The counter also changes coin and printed currency at rates the keeper posts: `docs/bank-exchange.md`.
+
 ## Deposits and bank notes
 
 - Anyone uses struck metal coin on the counter and picks Deposit. The coin goes in the vault and they

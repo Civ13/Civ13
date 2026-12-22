@@ -84,6 +84,8 @@ SOURCES = {
     CAVE_FLOOR_TURF: "code/game/turfs/flooring/flooring_premade.dm",
 }
 
+SURFACE_AREA = "/area/caribbean/nomads/forest"
+
 # Shares of eligible cells, from the classic nomads map (about 3% each of tall
 # grass and small bushes over its land).
 GRASS_SHARE = 0.03
@@ -222,8 +224,11 @@ def _rectangles(grid, default):
     return [{"x1": a + 1, "x2": b + 1, "y1": c + 1, "y2": d + 1, "metres": m} for a, b, c, d, m in done]
 
 
-def elevation_profile(doc, lapse=DEFAULT_LAPSE):
+def elevation_profile(doc, lapse=DEFAULT_LAPSE, levels=None):
     """Return the metadata elevation profile for an IR document.
+
+    levels maps the layers to profile to the map level each is written on
+    (every layer on its own native level by default).
 
     Elevations are rounded to the finest band that fits in the DM limit of 256
     rectangles; of the three most common bands, the one needing the fewest
@@ -235,8 +240,10 @@ def elevation_profile(doc, lapse=DEFAULT_LAPSE):
     for step in ELEVATION_STEPS:
         planes, counts = {}, {}
         for layer, level in doc["layers"].items():
+            if levels is not None and layer not in levels:
+                continue
             grid = [[int(round(c["elevation_m"] / step)) * step for c in row] for row in level["cells"]]
-            planes[level["native_z"]] = grid
+            planes[level["native_z"] if levels is None else levels[layer]] = grid
             for row in grid:
                 for value in row:
                     counts[value] = counts.get(value, 0) + 1
@@ -280,12 +287,12 @@ def metadata_atom(profile, metadata=METADATA):
     return metadata + ("{" + "; ".join(fields) + "}" if fields else "")
 
 
-def apply_elevation(layout, profile):
+def apply_elevation(layout, profile, metadata=METADATA):
     keys = [k for k, recipe in layout.items() if METADATA in recipe.split(",")]
     if len(keys) != 1:
         raise ValueError("PLAYABLE_METADATA")
     atoms = layout[keys[0]].split(",")
-    atoms[atoms.index(METADATA)] = metadata_atom(profile)
+    atoms[atoms.index(METADATA)] = metadata_atom(profile, metadata)
     layout[keys[0]] = ",".join(atoms)
     return keys[0]
 

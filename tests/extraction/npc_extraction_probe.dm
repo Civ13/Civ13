@@ -53,7 +53,10 @@
 	var/scope_token = O.extraction_insurance_token
 	equipment_assert(gun_token && scope_token, "paid deployment stamps original gun and optic insurance tokens")
 	H.r_hand = G
-	equipment_assert(G.remove_configuration(O, H) && O.loc == T, "insured optic detached as actual independent component")
+	equipment_assert(G.remove_configuration(O, H) && (O.loc == T || O.loc == H), "insured optic detached as actual independent component")
+	// A removed part goes to a free hand; set it down for the NPC to find.
+	H.l_hand = null
+	O.forceMove(T)
 	equipment_assert(O.extraction_item_id == scope_id && G.extraction_item_id == gun_id && G.extraction_insurance_token == gun_token && O.extraction_insurance_token == scope_token, "NPC theft preserves original detached component identities")
 	// Mixed fixture values verify preservation, not the raid provenance policy.
 	G.extraction_found_in_raid = FALSE

@@ -104,7 +104,7 @@
 		return
 	var/turf/feet = get_turf(leader)
 	// Payments.
-	for (var/obj/item/I in feet)
+	for (var/obj/item/I in feet) // any storey: the storey is checked below
 		if (payment_ignore[I] == I.loc || (I in goods) || storey_out_of_reach(leader, I))
 			continue
 		var/worth = nomad_raid_worth(I)

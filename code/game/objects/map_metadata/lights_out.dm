@@ -39,7 +39,7 @@
 			if (zone_path != picked_path)
 				var/list/turfs = get_area_turfs(zone_path)
 				for (var/turf/T in turfs)
-					for (var/obj/O in T)
+					for (var/obj/O in T) // any storey: the whole tile is cleared
 						qdel(O)
 	spawn(120) // Start checking victory condition after a short delay
 		src.check_victory_condition()

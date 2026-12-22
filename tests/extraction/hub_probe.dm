@@ -1,4 +1,6 @@
 /proc/extraction_hub_probe(obj/map_metadata/extraction_survival/M)
+	// World setup is skipped here, and the workbench asks the research tree.
+	if (!research_nodes.len) build_research_tree()
 	var/mob/living/human/H = new(locate(3,3,1))
 	var/mob/living/human/visitor = new(locate(3,3,1))
 	H.m_intent = "stealth"

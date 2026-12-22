@@ -352,6 +352,16 @@ Accelerated native tests and an absent-player negative control cover settlement;
 six-hour live behavior, connected clients, survival balance and video acceptance
 remain unverified.
 
+## Gear that can be taken home
+
+`equipment.dm` saves whole families of guns, clothing, bags and tools, plus exact
+item types. Medicine, food, drink, grenades and dog tags are listed one by one in
+`extraction_consumables()` (`consumables.dm`) with how each is saved: a stack by
+its amount, a container by its chemicals and whether it is open, a grenade only
+while it is safe, everything else by its own fields. Add a type there to let
+raiders carry it home. One item that cannot be saved still refuses the whole
+extraction, and the player is told which item it was. A live grenade is refused.
+
 ## First-access loot
 
 The industrial district closes thirty minutes after its round starts and warns

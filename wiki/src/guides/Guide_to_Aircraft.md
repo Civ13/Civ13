@@ -1,6 +1,6 @@
 # Aircraft
 
-Light planes are the first things in Civ13 that leave the ground. There are nine hangar models: the two-seat **light plane**, the four-seat **cabin plane**, the small two-seat **trainer**, the **cargo plane**, the bigger **twin-engine plane**, the **airliner**, the **jet fighter**, the **helicopter** and the two-seat **early helicopter**, and planes can also be built by hand or from a vehicle sheet. Every plane takes off and lands best on a **runway**. Airborne, it flies high over the land it took off from: people, trees and low walls on the ground pass under it, its shadow falls on the ground below, and only what was aboard when it lifted off flies with it. Nobody on the ground can reach anyone or anything aboard, and the crew can walk about the plane but cannot step off it in the air.
+Light planes are the first things in Civ13 that leave the ground. There are thirteen powered hangar models: the two-seat **light plane**, the four-seat **cabin plane**, the small two-seat **trainer**, the **cargo plane**, the bigger **twin-engine plane**, the **airliner**, the **jet fighter**, the **helicopter**, the two-seat **early helicopter** and four large planes (the **troop transport**, **medium bomber**, **heavy bomber** and **heavy transport**), and planes can also be built by hand or from a vehicle sheet. Every plane takes off and lands best on a **runway**. Airborne, it flies high over the land it took off from: people, trees and low walls on the ground pass under it, its shadow falls on the ground below, and only what was aboard when it lifted off flies with it. Nobody on the ground can reach anyone or anything aboard, and the crew can walk about the plane but cannot step off it in the air.
 
 ![Two light planes on a tarmac runway laid across grass, one parked and one with its propeller spinning](../images/civ13-light-plane-sprites.png)
 
@@ -19,6 +19,10 @@ Two light planes on a runway, nose to the east.
 | Twin-engine plane | 64 aluminium, 26 steel, 8 glass, 6 cloth, 14 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
 | Airliner | 90 aluminium, 26 steel, 14 glass, 12 cloth, 16 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
 | Jet fighter | 70 aluminium, 40 steel, 6 glass, 2 cloth, 16 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
+| Troop transport | 150 aluminium, 40 steel, 18 glass, 22 cloth, 24 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
+| Medium bomber | 140 aluminium, 60 steel, 20 glass, 8 cloth, 28 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
+| Heavy bomber | 220 aluminium, 110 steel, 26 glass, 10 cloth, 44 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
+| Heavy transport | 220 aluminium, 80 steel, 24 glass, 36 cloth, 40 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
 | Helicopter | 80 aluminium, 34 steel, 12 glass, 8 cloth, 20 cable, 4 unattached wheels (its skids) | Built at the hangar, after Rotorcraft | Built at the hangar |
 | Early helicopter | 30 aluminium, 20 steel, 8 glass, 10 cloth, 12 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
 | Radar station | 25 steel | Powered Flight | None |
@@ -28,6 +32,13 @@ Two light planes on a runway, nose to the east.
 | ILS localizer | 10 electronics | Powered Flight | Industrial 126 |
 | ILS glide slope antenna | 8 electronics | Powered Flight | Industrial 126 |
 | Aircraft bomb casing | 8 steel | Powered Flight | Industrial 126 |
+| Light bomb casing | 4 steel | Powered Flight | Industrial 126 |
+| Bombsight | 3 steel, 2 glass, 1 gear | Powered Flight | Industrial 126 |
+| Heavy bomb casing | 20 steel | Aviation & Rocketry | None |
+| Incendiary bomb casing | 6 steel | Aviation & Rocketry | None |
+| Cluster bomb casing | 10 steel | Aviation & Rocketry | None |
+| Bomb bay kit | 16 steel, 2 gears, 1 shaft | Aviation & Rocketry | None |
+| Wing flap kit | 8 steel, 1 shaft, 4 cable | Aviation & Rocketry | None |
 | Airframe section | 4 steel | Powered Flight | Industrial 126 |
 | Airframe controls | 12 steel | Powered Flight | Industrial 126 |
 | Pilot's seat | 8 steel | Powered Flight | Industrial 126 |
@@ -37,7 +48,7 @@ Two light planes on a runway, nose to the east.
 | Gasbag | 4 leather | Lighter-than-Air Flight | Industrial 126 |
 | Airship yard | 40 wood | Lighter-than-Air Flight | Industrial 126 |
 
-**Powered Flight** is an Early Modern (1903) node in the Vehicles line. It needs **Combustion Engine**; **Aviation & Rocketry** (World War II, 1943) is researched after it, and **Rotorcraft** (Cold War, 1969) after that. The hangar is in the **production** crafting category and runway in **roads**. The hangar only assembles planes for a faction that has finished the Powered Flight node. With Powered Flight alone it builds the wood-and-cloth **trainer** and **light plane**. The all-metal **cabin**, **cargo** and **twin-engine** planes, the **airliner**, the **jet fighter** and the **early helicopter** also need **Aviation & Rocketry**, and so does a twin-engine plane built by hand. The **helicopter** needs **Rotorcraft**.
+**Powered Flight** is an Early Modern (1903) node in the Vehicles line. It needs **Combustion Engine**; **Aviation & Rocketry** (World War II, 1943) is researched after it, and **Rotorcraft** (Cold War, 1969) after that. The hangar is in the **production** crafting category and runway in **roads**. The hangar only assembles planes for a faction that has finished the Powered Flight node. With Powered Flight alone it builds the wood-and-cloth **trainer** and **light plane**. The all-metal **cabin**, **cargo** and **twin-engine** planes, the **airliner**, the **jet fighter**, the **early helicopter** and the four large planes also need **Aviation & Rocketry**, and so does a plane with engines on its wings built by hand. The **helicopter** needs **Rotorcraft**.
 
 ## Building the hangar and the plane
 
@@ -63,6 +74,21 @@ The **twin-engine plane** is **5 tiles** across the wings and 4 long, with an en
 The **airliner** is the twin-engine plane with a long cabin: 5 tiles across and **6** long, with the pilot and **six passenger seats** either side of an aisle you can walk down, and a door on each cabin row. The hangar builds it in a **6x6** square northeast of the press. Like the twin it has an engine and a fuel tank on each wing. It needs **16 tiles** of runway, 5 wide, or **30** of open ground, and more when it is loaded. It is too big to hangar.
 
 The **jet fighter** uses the twin-engine plane's airframe, 5 tiles across and 4 long, with a **turbojet** under each wing instead of propellers and room for the **pilot only**. Both turbojets burn **diesel**, and they burn a lot of it. Each one has its own tank, so fill both. They start and stop together, like the twin's engines, and their nozzles glow while they run. It needs a long roll: **16 tiles** of runway, 5 wide, or **32** of open ground. In the air it is the fastest plane there is. It is too big to hangar.
+
+### Large planes
+
+![Render using Civ13 sprites: the seven-tile-wide troop transport with two engines beside the nine-tile-wide heavy bomber with four](../images/civ13-large-planes.png)
+
+The large planes have a cabin three tiles across that the crew can walk about in, doors along its right side, and [wing flaps](#flaps) fitted. Every engine has its own fuel tank, so fill them all.
+
+| Plane | Size | Engines | Carries | Clear square | Runway | Open ground |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Troop transport** | 7 wide, 8 long | 2 | Pilot, co-pilot and 10 soldiers | 8x8 | 14 tiles | 26 tiles |
+| **Medium bomber** | 7 wide, 7 long | 2 | Crew of 4, 2 bomb bays, a bombsight | 7x7 | 16 tiles | 30 tiles |
+| **Heavy bomber** | 9 wide, 9 long | 4 | Crew of 5, 4 bomb bays, a bombsight | 9x9 | 20 tiles | 38 tiles |
+| **Heavy transport** | 9 wide, 9 long | 4 | Pilot, co-pilot and 16 soldiers | 9x9 | 18 tiles | 34 tiles |
+
+The rolls are with the flaps up; lowering them for take-off cuts a quarter off. A runway must be as wide as the plane. When one engine stops, the plane flies on with those that still run. Large planes are too big to hangar.
 
 ## The helicopter
 
@@ -131,15 +157,17 @@ It fires at every aircraft in reach, yours included, unless you set its **IFF co
 
 ## Designing your own plane
 
-Hold a blank **design sheet** and a pen or pencil, use the sheet and choose **Draw a plane on the sheet**. The designer opens on a light plane you can change tile by tile: the size, the engine, where the tanks, the pilot and the seats go. The **Checks** list says what would keep it on the ground. The **Figures** panel shows, for a full tank, how much fuel the plane burns a minute, how long it stays up in low flight and at cruise, its takeoff roll on a runway and on open ground, its flying speeds and its range, and they change as you swap the engine or the tank. The flight time is the same figure you are told at liftoff. The [crafting guide](Guide_to_Crafting.md#drawing-a-vehicle-sheet) covers the window itself.
+Hold a blank **design sheet** and a pen or pencil, use the sheet and choose **Draw a plane on the sheet**. The designer opens on a light plane you can change tile by tile: the size, the engine, where the tanks, the pilot and the seats go. The **Checks** list says what would keep it on the ground. The **Figures** panel shows, for a full tank, how much fuel the plane burns a minute, how long it stays up in low flight and at cruise, its takeoff roll on a runway and on open ground, its flying speeds and its range, and they change as you swap the engine or the tank. It also shows the gears a plane stalls under and lands at, and its glide in tiles. The flight time is the same figure you are told at liftoff. The [crafting guide](Guide_to_Crafting.md#drawing-a-vehicle-sheet) covers the window itself.
 
 A single-engine airframe is **3 wide** and **3 to 6 long**. A twin-engine airframe is **5 wide** and **4 to 6 long**: every row past the fourth is one more cabin row behind the wings, so a 5 by 6 design has the airliner's body. Under **Start from**, the **twin transport** is a ready-made 5 by 5 twin with a pilot and four seats.
 
-A longer plane carries more and pays for it on the ground. The wings of a twin bear more weight with each cabin row, and every two sections past the light plane's twelve add a tile to the take-off roll (two on open ground). A heavy load still lengthens the roll, slows the climb and burns more fuel, so check the figures before filling every tile with seats and tanks.
+A large airframe is **7 wide** and **6 to 8 long** with two engines, or **9 wide** and **7 to 9 long** with four. **Start from** has a ready-made **medium bomber** and **troop transport**.
+
+A longer plane carries more and pays for it on the ground. The wings of a twin bear more weight with each cabin row, and every two sections past the light plane's twelve add a tile to the take-off roll (two on open ground); past thirty sections it takes eight more to add a tile. A heavy load still lengthens the roll, slows the climb and burns more fuel, so check the figures before filling every tile with seats and tanks.
 
 ## Building a plane from a sheet
 
-A plane drawn on a [vehicle sheet](Guide_to_Crafting.md#drawing-a-vehicle-sheet) can be built at the hangar: use the sheet on the hangar, with the square northeast of it clear as far as the plane's longest side (6x6 for a 6-long plane). A twin's sheet needs **Aviation & Rocketry**. See the crafting guide for what it costs. The hangar can also build the sheet [piece by piece](Guide_to_Crafting.md#drawing-a-vehicle-sheet), the way a slipway builds a ship.
+A plane drawn on a [vehicle sheet](Guide_to_Crafting.md#drawing-a-vehicle-sheet) can be built at the hangar: use the sheet on the hangar, with the square northeast of it clear as far as the plane's longest side (6x6 for a 6-long plane, 9x9 for the largest). A sheet with engines on the wings needs **Aviation & Rocketry**. See the crafting guide for what it costs. The hangar can also build the sheet [piece by piece](Guide_to_Crafting.md#drawing-a-vehicle-sheet), the way a slipway builds a ship.
 
 **Stores and fittings on a sheet.** The designer's parts list also offers what a plane is [fitted with](#rockets-missiles-and-flares) once she is built, and the hangar fits them as it builds her:
 
@@ -149,6 +177,9 @@ A plane drawn on a [vehicle sheet](Guide_to_Crafting.md#drawing-a-vehicle-sheet)
 | Crop duster hopper | 10 | Crop Breeding | On a wing section, like a rocket pod. |
 | Flare dispenser | 4 | Missiles | On any spare section. One is enough for a plane. |
 | Ejection seat | 12 | Aviation & Rocketry | On any spare section. The hangar fits it under the pilot's seat. |
+| Bomb bay | 16 | Aviation & Rocketry | In the middle of the fuselage behind the cockpit, or on any cabin section of a plane 7 or 9 wide, with nothing else on it. |
+| Bombsight | 3 | Powered Flight | On any spare section. |
+| Wing flap kit | 8 | Aviation & Rocketry | On any spare section. |
 
 The hangar won't build a sheet with one of these unless you know its research. A store drawn off the wings, or any of them drawn on a car or a tank, fails the sheet's checks. Each one adds its weight to her, and the figures count it. If you assemble the plane by hand from a clipped sheet, fit them yourself afterwards.
 
@@ -163,6 +194,8 @@ Without a hangar, a plane can be put together from loose parts like a [hand-buil
 Every section takes the shape its place calls for: the front row becomes the nose, the second row the wings with the cockpit under the pilot, the last row the tail and anything between the fuselage. A **3 by 3** plane is a short trainer, **3 by 4** has the light plane's shape, and **3 by 5** or **3 by 6** is a long transport. Planes longer than the light plane need a longer take-off roll, one more runway tile for every two extra sections, and a 5-long plane does not fit a 4x4 hangar bay. Parts stood on it later are fitted with **Fit new parts**, and its builders can **Take it apart** again. Fill the tank and it flies like any other plane.
 
 An airframe **5 wide** and **4 to 6 long** becomes a **twin-engine plane** instead, with the 5 sections as the wingspan: point the nose along the 5-section side. Stand an engine and a fuel tank on the second and fourth sections of the front row, the pilot's seat in the middle of the second row, and wheels on the four corners. The front corners and the outer sections of the third row are open air beside the nose and cabin. A 5 by 4 twin takes the same 12 and 24 tile rolls as the hangar's twin. A 5 or 6 long one has one or two more cabin rows between the wings and the tail, carries more, and needs a longer roll. Taking it apart loosens both engines.
+
+An airframe **7 wide** and **6 to 8 long**, or **9 wide** and **7 to 9 long**, becomes a [large plane](#large-planes). Point the nose along the wide side, put the pilot's seat in the second row and wheels on the four corners. The wings are in the third row, or the fourth when the plane is 8 or 9 long. Stand the engines, each with a fuel tank, in the row ahead of the wings: on the second and sixth sections of a 7-wide plane, and on the second, third, seventh and eighth of a 9-wide one. The three middle columns become the cabin.
 
 ## Laying a runway
 
@@ -190,10 +223,26 @@ The HUD shows the plane's height while you are in the pilot's seat, such as **LO
 - **Height:** a plane's height uses the same 0 to 15 scale as the hills. It climbs 2 levels for every tile it flies (1 when heavily loaded) and sinks 2, toward the height you set with Climb and Descend.
 - **Low flight (height 15 and below):** the plane flies among the hills. Anything ahead that reaches its height is flown into: a hillside, a tree or a wall (3 levels above the ground it stands on), or an upper storey. A **Terrain ahead** warning tells you the height of ground within 5 tiles in front of you that you would hit, so climb above it in time. A plane that flies into a building hits it with its loaded weight and speed: a light plane knocks a hole in a wooden house, a heavy one at speed goes through it, and stone mostly holds. The plane breaks up where it hit, and a fuelled plane sets wood and thatch alight. A plane that breaks up over a building comes down on its roof. Anyone can shoot at a plane in low flight.
 - **Cruise (above 15):** past the top of the hill scale the plane cruises over every hill, tree and rooftop, and only heavy weapons reach it. It cannot sink back into low flight over an upper storey or the highest peaks, and you have to come down to low flight before you can land. The pilot sees the ground below from the cockpit, and people on the ground see the plane's shadow pass over them.
-- **Stalling:** a plane that flies slower than **second gear** for 3 seconds, or whose engine stops, stalls and crash-lands on the nearest clear ground below. You get one warning to throttle up first.
+- **Stalling:** a plane that flies too slowly for 3 seconds stalls: under **second gear** for most planes with a normal load. You get one warning to throttle up first. A stalling plane drops its nose and falls 4 levels, which gives it back its speed. Within 5 levels of the ground there is no room for that, and it crash-lands on the nearest clear ground below.
 - **Map edge:** where another land or an ocean lies beyond, the plane flies on over the edge (see [Flying to another continent](#flying-to-another-continent)). Where nothing lies that way, it stops at the edge and warns you. Turn back at once, because a plane that stays there stalls.
 - **Speed:** on the ground a plane taxis at a car's pace. In low flight it is a little faster than a car, and at cruise it flies **twice as fast as a car** at full throttle.
 - **Fuel:** planes burn fuel by the distance flown, at real-world economy: a tile is a metre and a unit of fuel a litre. A light plane burns about 16 units every 100 km at cruise and twice that in low flight, and a heavier load burns more, so a full small tank keeps a kit plane up for many hours. A hand-built plane burns no more in the air than a hangar-built one, whatever engine you fit. The vehicle designer shows the flight time of a plane you draw before you build it. A plane's flight panel has a **fuel gauge** under Climb: it shows how full the tank is, turns amber when it runs low, and when clicked tells you the fuel left, what you burn a minute and every 100 km, and how far and how long the fuel takes you at this height and at cruise. As you lift off you are told how long and how far the tank takes you, and with about 20 seconds left you are warned to land. An engine that runs dry in the air is a stall.
+
+### Lift, drag and power
+
+How a plane flies comes from the airframe it was built with, so a design of your own has its own manners.
+
+- **Lift:** wing sections carry the plane, and so does the cabin between them. A plane with too much weight on its wings needs one gear more to stay in the air and a longer take-off roll. One that is light on its wings stays up a gear slower.
+- **Drag and power:** the fuselage, wings, wheels, lowered flaps and anything hung under the wings hold the plane back. Strong engines on a clean airframe fly faster, and weak engines on a big one fly slower. Bombs in a [bomb bay](#arming-the-plane) add no drag.
+- **Wind:** a headwind shortens the take-off roll and a tailwind lengthens it, so take off into the wind.
+
+### Flaps
+
+A **wing flap kit** fits any section of a plane; the large planes come with one. Choose **Flaps** on the control column or press **FLAPS** on the FLIGHT display to lower them. With the flaps down the plane stalls one gear lower, can land a gear faster and lifts off in three quarters of the roll, but it flies no faster than third gear. Slow to third gear before you lower them in the air.
+
+### Gliding
+
+A plane whose engines all stop glides. It sinks one level every 2 to 4 tiles, and you are told about how many tiles that leaves you. Use the control column to put the nose down, trading a level of height for speed, or right-click it to ease the nose up and slow down. It cannot climb without power. Pick a runway or flat ground, slow to landing gear and **Descend** as usual. Helicopters without power come down their own way.
 
 ### Seeing further in the air
 
@@ -267,32 +316,50 @@ Once the plane is in the air the autopilot flies the plan. In each land it climb
 
 ### Cockpit displays
 
-The cockpit has optional multi-function displays: bigger windows for the flight instruments, the ILS and the autopilot. Click the display key on the HUD, left of the turn buttons, to open one. Each display is its own window, so you can drag it onto a second monitor. Click the key again to open a second display on another page. The keys along the bottom of a display turn its pages, or press 1, 2 or 3.
+The cockpit has optional multi-function displays: bigger windows for the flight instruments, the ILS and the autopilot. Click the display key on the HUD, left of the turn buttons, to open one. Each display is its own window, so you can drag it onto a second monitor. Click the key again to open a second display on another page. The keys along the bottom of a display turn its pages, or press the number on the key.
 
-- **FLIGHT:** a height tape showing your height, the height you are set to hold, the ground under you, the highest ground ahead and your ceiling. It also shows your heading, the throttle against the gears you stall under and land at, ground speed, fuel and minutes of flight left, and every warning. Its keys work the throttle, turns, Climb and Descend. While the window has focus, **W**/**S** work the throttle, **A**/**D** turn, and **Q**/**E** climb and descend.
+- **FLIGHT:** a height tape showing your height, the height you are set to hold, the ground under you, the highest ground ahead and your ceiling. It also shows your heading, the throttle against the gears you stall under and land at, ground speed, fuel and minutes of flight left, the glide left, the head- or tailwind, and every warning. Its keys work the throttle, turns, Climb, Descend, the flaps and the [paratroop light](#dropping-paratroops). While the window has focus, **W**/**S** work the throttle, **A**/**D** turn, and **Q**/**E** climb and descend.
 - **ILS:** a large cross-pointer for the tuned approach, the distance to touchdown, the marker lamps and approach mode's lamps: armed, localizer and glide slope captured, flare, and go-arounds. Click an approach in the list to tune it. **APPR** arms approach mode and **DISC** disconnects it, **ILS OFF** switches the receiver off, and **SEND WORD** sends word ahead to a land over the edge.
+- **WEAPONS:** what hangs under each wing and in each bomb bay, the kind of bomb to drop, how bombs are released, where the next one would land, and keys for the bombs, guns, rockets, missiles and flares.
 - **AUTO:** what the autopilot is doing, a map of the land showing your plane, its runways and the edge your plan flies for, your plan's legs, and the runways a plan can end on. Click a runway to see how far it is and how much fuel it takes against your tank, then press **SET PLAN**. If the tank falls short, **SET ANYWAY** sets it regardless. **CANCEL** ends the plan.
 
 - **TRAFFIC:** the aircraft in the air within **40 tiles** of you, north up, with you in the middle. Your plane needs a [transponder](#transponder) for this page to work, and it shows other aircraft that carry one: a diamond with the name and how many levels it flies above or below you. While a running radar station has you in range, aircraft without transponders show too, as rings. An aircraft within 12 tiles and near your height lights **TRAFFIC NEAR**, and within 5 tiles **TRAFFIC CLOSE**; the FLIGHT page shows the same warnings. A ring has no height to go by, so one within 12 tiles lights TRAFFIC NEAR whatever its height. The **TOWER** box shows the last call from a [control tower](#control-tower), and the pilot answers with **WILCO**, **UNABLE**, **SAY AGAIN** or **REQ LAND** (ask to land). The first three answer a call; if the tower that called switches off, its call leaves the page.
 
 ![The TRAFFIC page: a square plot with an aircraft close by in amber, a jet far above and an unidentified ring, the list of aircraft and a tower call with the answer keys](../images/civ13-aircraft-traffic-page.png)
 
-Passengers can open a display with **Cockpit display** on the airframe to watch. Only the pilot can work the controls. Helicopters have the FLIGHT, ILS and TRAFFIC pages.
+Passengers can open a display with **Cockpit display** on the airframe to watch. Only the pilot can work the controls. Helicopters have the FLIGHT, ILS, TRAFFIC and WEAPONS pages.
 
 ## Arming the plane
 
-A light plane can carry a gun and two bombs:
+A light plane can carry a gun and bombs under its wings:
 
 - **Nose gun:** take any light machine gun, such as a Madsen or a Type 99, and use it on the **nose** section of the plane to bolt it in. Use a magazine on the nose section to load it, and a **wrench** to take the gun out again. Examine the nose to see what is mounted and how many rounds are left.
 - **Firing:** with the control column in one hand and the other free, choose **Fire guns** on the column. The burst goes straight along the plane's heading from the nose: down the runway on the ground, or onto the ground ahead of the nose in low flight, so you strafe by flying low over the target. From cruise height you are too high to aim.
-- **Bombs:** craft an **aircraft bomb casing** from steel (in the **weapons** menu, after Powered Flight) and fill it with ten units of [nitroglycerin](Guide_to_Chemistry.md) from any container. Use the filled bomb on a **wing** section to hang it; each wing takes one. A wrench takes a bomb down again.
-- **Bombing:** in the air, choose **Drop bomb** on the column. The bomb falls onto the ground directly under the middle of the plane and bursts there, so fly low and straight over the target. Bombs cannot be dropped on the ground.
+- **Bombs:** craft a casing, fill it from any container and use it on a **wing** section to hang it. A wrench takes a bomb down again.
+- **Bombing:** in the air, choose **Drop bomb** on the column or use the **WEAPONS** page of the [cockpit display](#cockpit-displays). Bombs cannot be dropped on the ground.
+
+| Bomb | Room | Filling | Research | What it does |
+| --- | --- | --- | --- | --- |
+| Light bomb | 1 | 5 units of high explosive | Powered Flight | A small blast |
+| Aircraft bomb | 2 | 10 units of high explosive | Powered Flight | A blast |
+| Heavy bomb | 4 | 30 units of high explosive | Aviation & Rocketry | A great blast |
+| Incendiary bomb | 2 | 20 units of napalm or another incendiary | Aviation & Rocketry | Sets the ground on fire |
+| Cluster bomb | 2 | 15 units of high explosive | Aviation & Rocketry | Scatters 8 bomblets around where it falls |
+| Guided bomb | 2 | 15 units of high explosive | Guided Missiles | Steers for the spot the pilot marked |
+
+[TNT or nitroglycerin](Guide_to_Chemistry.md) will do as the high explosive. Casings are in the **weapons** menu; the guided bomb casing is made in a factory from 12 steel and 3 electronics.
+
+**Room.** A small wing has room for **2**, and a wing with an engine or a jet on it, or a large plane's wing, has room for **4**. A **bomb bay** has room for **8** and holds only bombs. Fit a **bomb bay kit** to the middle of the fuselage behind the cockpit, or to any cabin section of a large plane, with no seat or cargo on it. Bombs weigh the plane down, so check the roll before you take off with a full load.
+
+**How a bomb falls.** It keeps some of the plane's speed and lands ahead of where it was let go, further the higher and faster you fly. A strong wind carries it aside, and from high up it scatters. A **bombsight**, fitted to any section, shows the pilot where the next bomb would land and tightens the scatter to a third.
+
+**Releasing.** **Set bomb release** on the column drops bombs one at a time, two together, in train (one for each tile you fly) or all at once. For a **guided bomb**, click the target on the ground with the control column first: the bomb steers up to 7 tiles to reach it.
 
 Filled bombs go off when a heavy blast reaches them, on the plane or in a store, so keep them apart from anything else that explodes. An empty casing is harmless.
 
 ### Rockets, missiles and flares
 
-Once your society knows **Missiles**, a plane's wings carry more than bombs. Each wing (and each cabin side of a Huey) is a hardpoint that takes **one store**: a bomb, a rocket pod, a missile or a crop duster hopper.
+Once your society knows **Missiles**, a plane's wings carry more than bombs. Each wing (and each cabin side of a Huey) is a hardpoint that also takes a rocket pod, a missile or a crop duster hopper, as long as it has [room](#arming-the-plane) left.
 
 - **Aircraft rocket pod** (8 steel): hang it on a hardpoint and fill it with [nitroglycerin](Guide_to_Chemistry.md), 2 units per rocket, for 8 rockets. In low flight, **Fire rockets** on the column fires them in pairs at the ground ahead of the nose.
 - **Air-to-air missile:** an **anti-aircraft missile** from a factory (steel, electronics and saltpeter) hangs on a hardpoint too. Choose **Fire missile** on the column and pick another aircraft within 20 tiles; it hits **70%** of the time.
@@ -313,6 +380,14 @@ Anyone aboard a plane in the air can right-click the floor they stand on and cho
 - Flying with the canopy off is an open cockpit. If the engine was last greased with castor oil, it throws a fine mist of it back over the cockpit every half minute or so. Anyone there without a mask, a helmet that covers the face or a scarf swallows some and soon feels sick.
 
 An **ejection seat** (12 steel, **Aviation & Rocketry**) is fitted to the cockpit. Bailing out from it is instant and you come down under the seat's own parachute, with or without a pack of your own. The seat is spent after one use.
+
+### Dropping paratroops
+
+Passengers with a parachute pack can go out together from any plane with a door:
+
+1. Each one right-clicks the floor under them and chooses **Hook up**. Choosing it again unhooks them.
+2. In the air, the pilot turns the light green with **Jump light** on the control column or the **JUMP** key of the FLIGHT display, which shows how many are ready.
+3. They leave in the order they hooked up, one for each tile the plane flies, and land in a line along its course. The pilot can turn the light red to stop.
 
 ## Damage and repair
 
@@ -344,7 +419,7 @@ A missile hit badly damages the airframe and can stop the engine. Pilots can spo
 The aircraft hangar also stores up to **2 planes** off the map. A plane in the hangar is not on the airfield, so it cannot be shot, stolen or caught by a save while it is in the air.
 
 1. Land, then taxi the plane into the 4x4 bay to the northeast of the hangar, where planes are built. The whole airframe has to be inside the bay. Runway under the bay is fine.
-2. Switch the engine off, get everyone out and take loose items off it.
+2. Switch the engine off, get everyone out and take loose items off it. Bombs, stores and fitted kits can stay on.
 3. Click the hangar and choose **Hangar the parked aircraft**. Stay next to it for a few seconds.
 4. To fly again, clear the bay and choose **Roll out a hangared aircraft**. The plane comes back where it was parked, with the same fuel and damage.
 
@@ -475,7 +550,7 @@ The **airship bomb hatch** (steel, vehicle parts) is built on the deck. Load it 
 
 Instead of laying her plank by plank, you can draw an airship on a design sheet and have an **airship yard** (wood, **production** category, after Lighter-than-Air Flight) build her.
 
-1. Hold a blank **design sheet** and a pen or pencil, use the sheet and choose **Draw an airship on the sheet** (see [Drawing a vehicle sheet](Guide_to_Crafting.md#drawing-a-vehicle-sheet)). The designer shows her deck plan: pick planks, frames, gas cells, a helm, an engine and its fuel tanks, and bomb hatches, and click or drag over the tiles. Choose the engine kind and size and how many people she should carry. The figures show her weight with full tanks against her lift, her cost and her engine push. Beside the palette the designer also lists, for full tanks, her best speed, the fuel tank each engine draws from, what an engine burns a minute, and how long and how far a full tank takes her at slow, half and full ahead. The checks list anything that would stop her flying, and warn when a full tank would last under five minutes. One note marks her centre of mass, and a warning says when it sits well ahead of, behind or beside the middle of her gas cells, so she would hang bow-down, stern-down or over to one side. Click a finding to see the tiles it means. **Save to the sheet** when she is ready. To copy an airship you already built, choose **Draw her lines** at her helm while holding a blank sheet of paper. Airship sheets export and import as design codes like every other plan (see [Sharing plans as design codes](Guide_to_Boats.md#sharing-plans-as-design-codes)).
+1. Hold a blank **design sheet** and a pen or pencil, use the sheet and choose **Draw an airship on the sheet** (see [Drawing a vehicle sheet](Guide_to_Crafting.md#drawing-a-vehicle-sheet)). The designer shows her deck plan: pick planks, frames, gas cells, a helm, an engine and its fuel tanks, and bomb hatches, and click or drag over the tiles. Choose the engine kind and size and how many people she should carry. The figures show her weight with full tanks against her lift, her cost and her engine push. Beside the palette the designer also lists, for full tanks, her best speed, the fuel tank each engine draws from, what an engine burns a minute, and how long and how far a full tank takes her at slow, half and full ahead. The checks list anything that would stop her flying, and warn when a full tank would last under five minutes. One note marks her centre of mass, and a warning says when it sits well ahead of, behind or beside the middle of her gas cells, so she would hang bow-down, stern-down or over to one side. Click a finding to see the tiles it means. **Gas display** shows her gas cells, lift and load as the display at her helm will. **Save to the sheet** when she is ready. To copy an airship you already built, choose **Draw her lines** at her helm while holding a blank sheet of paper. Airship sheets export and import as design codes like every other plan (see [Sharing plans as design codes](Guide_to_Boats.md#sharing-plans-as-design-codes)).
 2. Feed the yard its stock: wood, aluminium, steel, cloth, and plastic or rubber sheets for rubberised cells and sausage casings for goldbeater's skin cells, as the sheet needs. Cable it to a supply with 20 power to spare.
 3. Clear the ground northeast of the yard, as many tiles east as she is wide and north as she is long. It must be dry, level and open, with nothing on it.
 4. Use the sheet on the yard. It refuses a sheet whose checks fail, one your faction lacks the research for, ground that is not clear, or stock it does not have, and says why. You must also have the metal [machine parts](Guide_to_Tool_Materials.md#machine-parts) for her engines held, worn or at your feet, as for the [engine maker](Guide_to_Crafting.md#construction); they are used up when she is built.

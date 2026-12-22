@@ -1,10 +1,10 @@
-// Liminal Facility finite escape round. Reached only by compiling the exported
-// Liminal map as the selected map; no map list or vote offers MAP_LIMINAL_FACILITY.
+// Liminal Facility finite escape round, played on the maps in maps/liminal
+// (python3 -m tools.liminal_maps ready). The PvE map vote offers all three.
 // Deliberately does not reuse the Lights Out constructor (jungle hazards,
 // piranhas, extraction-area deletion) or its poll-count extraction timer.
 /obj/map_metadata/liminal_facility
 	ID = MAP_LIMINAL_FACILITY
-	title = "Liminal Facility"
+	title = "Backrooms: The Pool Hall"
 	description = "Find the route marker, reset the service panel and leave through the egress before the facility closes in."
 	no_winner = "The team is still inside."
 	faction_organization = list(CIVILIAN)
@@ -33,12 +33,20 @@
 	var/team_cap = 4
 	var/scenario_year = 1990
 	var/threat_enabled = TRUE
-	var/threat_type = /mob/living/simple_animal/hostile/echofiend
+	var/threat_type = /mob/living/simple_animal/hostile/echofiend/listener
 	var/threat_clearance = 7 // no participant this close to the site, or seeing it
 	var/mob/living/threat
 	var/datum/liminal_round/liminal
 	var/datum/liminal_era_policy/era_policy
 	var/announced = FALSE
+
+/obj/map_metadata/liminal_facility/second
+	ID = MAP_LIMINAL_FACILITY_2
+	title = "Backrooms: The Car Park"
+
+/obj/map_metadata/liminal_facility/third
+	ID = MAP_LIMINAL_FACILITY_3
+	title = "Backrooms: The Birthday Party"
 
 /obj/map_metadata/liminal_facility/New()
 	..()
@@ -179,7 +187,7 @@
 	loadout_preview = FALSE // equip() issues kit through the facility's era policy
 	title = "Facility Surveyor"
 	spawn_location = "JoinLateLiminal"
-	allowed_maps = list(MAP_LIMINAL_FACILITY)
+	allowed_maps = list(MAP_LIMINAL_FACILITY, MAP_LIMINAL_FACILITY_2, MAP_LIMINAL_FACILITY_3)
 	min_positions = 4
 	max_positions = 4
 	can_be_female = TRUE

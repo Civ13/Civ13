@@ -358,7 +358,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	var/list/entry = record_item(I)
 	if (!entry || !S.deposit(S.profile["raid_sequence"], list(entry)))
 		S.transitioning = FALSE
-		to_chat(H, "Shipment rejected: full stash, unsupported gear, replay or account recovery lock.")
+		to_chat(H, "The box won't send that: [refusal_reason()].")
 		return FALSE
 	// The account credit is authoritative before retiring the materialized copy.
 	H.unEquip(I, TRUE)
@@ -427,6 +427,10 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	I.should_save = FALSE
 	return list("id" = I.extraction_item_id, "equipment" = graph, "salvage" = istype(I, /obj/item/extraction_salvage), "secure" = I.extraction_secure_stored)
 
+/// Returns why the last items could not be saved, for a message to their owner.
+/obj/map_metadata/extraction_survival/proc/refusal_reason()
+	return codec.refusal || "your stash is full or your account is locked for recovery"
+
 /// Returns the items directly carried by H, excluding organs.
 /obj/map_metadata/extraction_survival/proc/player_roots(mob/living/human/H)
 	var/list/items = list()
@@ -455,6 +459,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 
 /// Returns the records for the given items, or null if there are too many or one cannot be recorded.
 /obj/map_metadata/extraction_survival/proc/records(list/items)
+	codec.refusal = null
 	if (items.len > 64) return null
 	var/list/result = list()
 	var/total_nodes = 0
@@ -539,7 +544,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	var/list/snapshot = records(home_roots(S))
 	var/list/garage = garage_snapshot(S)
 	if (!snapshot || isnull(garage) || !S.checkpoint_home(snapshot, garage))
-		to_chat(S.body, "Your stash could not be saved: unsupported gear, no room, or a frozen account. Nothing was moved.")
+		to_chat(S.body, "Your stash could not be saved: [refusal_reason()]. Nothing was moved.")
 		return FALSE
 	return TRUE
 
@@ -605,7 +610,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	var/list/loot = records(carried)
 	if (!loot || !S.extract(sequence, loot, E.extraction_fee))
 		S.transitioning = FALSE
-		to_chat(H, "Extraction rejected: unsupported equipment, full stash or recovery lock.")
+		to_chat(H, "You can't extract: [refusal_reason()].")
 		return FALSE
 	for (var/obj/item/I in carried) raid_items -= I
 	H.forceMove(get_turf(S.house))

@@ -605,10 +605,10 @@ var/global/persistence_empty_since = 0
 var/global/persistence_reboot_due = FALSE
 #define PERSISTENCE_EMPTY_SAVE_DELAY 3000 /// 5 minutes empty before the catch-up save
 
-/// Clients other than the host (config/host.txt or the hosting key).
+/// Clients other than the host (config/host.txt or the hosting key), and people playing from Discord.
 /proc/persistence_active_players()
 	var/host = fexists("config/host.txt") ? ckey(file2text("config/host.txt")) : null
-	var/count = 0
+	var/count = discord_players()
 	for (var/client/C in clients)
 		if (C.ckey && C.ckey != host && C.key != world.host)
 			count++

@@ -107,7 +107,7 @@ var/global/list/map_variation_notes = list() // player-facing lines for this rou
 /// Clears the objects on turf T that a variation with the given model replaces.
 /proc/map_variation_clear_cell(turf/T, model)
 	var/clear_covers = findtext(model, "/obj/covers") ? TRUE : FALSE
-	for (var/obj/O in T)
+	for (var/obj/O in T) // any storey: an insert replaces the whole tile
 		if (!map_variation_cleared(O, clear_covers))
 			continue
 		// Never delete a mob together with its container.
@@ -123,7 +123,7 @@ var/global/list/map_variation_notes = list() // player-facing lines for this rou
 	if (!T)
 		return
 	T.dmm_preloader = null
-	for (var/obj/structure/window/barrier/B in T)
+	for (var/obj/structure/window/barrier/B in T) // any storey: each barrier sets its own layer
 		switch (B.dir)
 			if (NORTH)
 				B.layer = MOB_LAYER - 1.01

@@ -155,7 +155,7 @@
 		var/turf/T = locate(V.x + dx, V.y + dy, V.z)
 		if (!site_ok(T, K) || ecology_visible_to_players(T, view_margin))
 			continue
-		for (var/mob/living/L in T)
+		for (var/mob/living/L in T) // any storey: nothing wild appears where someone is
 			T = null
 			break
 		if (T)
