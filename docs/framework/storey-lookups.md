@@ -35,6 +35,8 @@ falling wall, a building's paired floor) is not about the asker's storey either,
 `tools/storeys/storey-baseline.json` lists the lookups Civ13 already had; it only shrinks. Its
 `next` part lists what only a newer tool sees: an older check ignores it. CI checks
 that both parts hold only lookups the base branch already has.
+An entry whose lookup is already gone is a note, not a failure: two merges that cross can leave
+one on master. `fix --new` drops it.
 Settings are in `tools/storeys/storeys.json`.
 
     python3 tools/storeys/check_storey_lookups.py check --dme civ13.dme --config tools/storeys/storeys.json --baseline tools/storeys/storey-baseline.json

@@ -339,6 +339,11 @@ var/global/regex/save_stream_child_break = regex(@"\n(?!\t)")
 	if(batch.len)
 		segments += jointext(batch, "")
 		batch.Cut()
+	// The helper takes a batch only after it wrote the one before.
+	wait_for_helper()
+	if(!id)
+		last_error = "the session was closed while it waited for the disk"
+		return FALSE
 	var/list/arguments = list(id) + segments
 	segments.Cut()
 	batch_bytes = 0
@@ -349,7 +354,17 @@ var/global/regex/save_stream_child_break = regex(@"\n(?!\t)")
 /datum/save_stream/proc/finish(force = FALSE)
 	if(mode != "write") CRASH("save stream is not writing")
 	var/flushed = flush()
-	var/reply = lib_call("savestream_finish", list(id, force ? "1" : "0"))
+	var/reply
+	if(!id)
+		reply = "ERR:[last_error]"
+	else if(may_wait())
+		wait_for_helper()
+		reply = lib_call("savestream_finish_begin", list(id, force ? "1" : "0"))
+		if(reply == "OK")
+			wait_for_helper()
+			reply = lib_call("savestream_finish_result", list(id))
+	else
+		reply = lib_call("savestream_finish", list(id, force ? "1" : "0"))
 	close()
 	if(!flushed) return null
 	if(failed(reply)) return null
@@ -357,6 +372,29 @@ var/global/regex/save_stream_child_break = regex(@"\n(?!\t)")
 	if(!summary["published"])
 		last_error = "stream save was not published: [reply]"
 	return summary
+
+// TRUE when this stream may sleep until the helper has answered, so a slow disk
+// holds up the save and not the world. An older library cannot be asked.
+/datum/save_stream/proc/may_wait()
+	return FALSE
+
+// TRUE when the library can say whether the helper has answered.
+/datum/save_stream/var/library_can_wait = null
+/datum/save_stream/proc/helper_can_wait()
+	if(isnull(library_can_wait))
+		library_can_wait = findtext(lib_call("savestream_version", list()), "files=1") ? TRUE : FALSE
+	return library_can_wait
+
+// Sleeps while the helper still owes the reply to the last request.
+/datum/save_stream/proc/wait_for_helper()
+	if(!may_wait()) return
+	while(id && lib_call("savestream_waiting", list(id)) == "1")
+		disk_wait()
+		sleep(world.tick_lag)
+
+// Called before each sleep of wait_for_helper(); may throw to give up.
+/datum/save_stream/proc/disk_wait()
+	return
 
 /datum/save_stream/proc/abort()
 	if(id)

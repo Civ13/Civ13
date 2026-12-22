@@ -28,6 +28,8 @@ var/global/invalidated = 0
 // The terrain probe has no vehicles or occupied roof hatches.
 /proc/los_in_roof_hatch(mob/M)
 	return FALSE
+/proc/los_deck(mob/viewer)
+	return null
 /proc/ishuman(A)
 	return istype(A, /mob/living/human)
 /mob/living/human

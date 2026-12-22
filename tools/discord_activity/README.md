@@ -50,8 +50,14 @@ node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
 - `servers` lists the Discord servers whose members may use it. `players` (user
   IDs) lets single people in anywhere, and `"everyone": true` lets in anyone who
   can open it. With none of them it answers nobody.
-- Set `"discord_play_agent": true` in the group file and run `config-apply`, so
-  the worlds accept its token. No restart is needed.
+- On a host, the host service keeps it running: put
+  `"discord_activity": {"config": "D:/private/discord-activity.json"}` (optional
+  `"node"`) in the group file and run `config-apply`, so the worlds accept its
+  token. No world restart is needed. `shard_group.py discord-app-status`,
+  `discord-app-start` and `discord-app-stop` check, start and stop it, and it
+  starts again by itself when an update changes its files. Its log is
+  `<group root>/discord-app/service.log`.
+- To run it by hand instead, set `"discord_play_agent": true` in the group file.
 
 ## Set up the Discord application
 

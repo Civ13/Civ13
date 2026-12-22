@@ -338,7 +338,7 @@
 	if (!to_frame.CanPass(src, here))
 		return FALSE
 	for (var/atom/movable/O in dest) // any storey: the storey is checked below
-		if (O != to_frame && O.density && O.aloft_in == A && !O.CanPass(src, here))
+		if (O != to_frame && O.density && O.aloft_in == A && !O.CanPass(src, here, 1.5))
 			return FALSE
 	forceMove(dest)
 	step_x = 0

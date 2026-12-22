@@ -65,9 +65,11 @@ ZOMBIE_SPAWN_SELECTION_OFFLINE_TESTS = frozenset({'tests/zombie_spawn_selection/
 HELD_MOVEMENT_OFFLINE_TESTS = frozenset({'tests/held_movement/test_held_movement.py'})
 INVENTORY_DRAG_OFFLINE_TESTS = frozenset({'tests/inventory_drag/test_inventory_drag.py'})
 NOMADS_ADOPTION_OFFLINE_TESTS = frozenset({'tests/nomads_adoption/test_nomads_adoption.py'})
-SAVESTREAM_OFFLINE_TESTS = frozenset({'tests/savestream/test_helper.py', 'tests/savestream/helper_client.py'})
-# The native round trip needs gcc-multilib and BYOND; it is run by hand, not admitted to CI.
-SAVESTREAM_MANUAL_NATIVE = frozenset({'tests/savestream/run_native.py', 'tests/savestream/roundtrip/fixture.dm'})
+SAVESTREAM_OFFLINE_TESTS = frozenset({'tests/savestream/test_helper.py', 'tests/savestream/helper_client.py',
+    'tests/savestream/test_shim.py', 'tests/savestream/slow_helper.py'})
+# The native round trip and slow-disk probe need gcc-multilib and BYOND; they are run by hand, not admitted to CI.
+SAVESTREAM_MANUAL_NATIVE = frozenset({'tests/savestream/run_native.py', 'tests/savestream/roundtrip/fixture.dm',
+    'tests/async_files/run.py', 'tests/async_files/probe.dm'})
 AGENT_CONTROL_OFFLINE_TESTS = frozenset({
     'tests/agent_control/test_agent_control.py',
     'tests/agent_control/test_perception_replay.py',

@@ -2552,11 +2552,18 @@ SUITES = {
         'paths': ('tests/nomads_adoption/',), 'shared_paths': (
             'code/game/mob/living/carbon/human/nomads_adoption.dm',
             'code/_helpers/unsorted.dm', 'civ13.dme')},
-    # Stream save helper (tools/savestream): compiles the 64-bit helper with the
-    # host C compiler and drives its pipe protocol; no BYOND runtime.
-    'savestream': {'files': ('tests/savestream/test_helper.py',),
-        'paths': ('tests/savestream/', 'tools/savestream/'), 'shared_paths': (
+    # Stream save helper and shim (tools/savestream): compiles both with the
+    # host C compiler and drives the helper's pipe protocol and the shim's
+    # background file jobs; no BYOND runtime. tests/async_files/run.py, the
+    # native slow-disk probe, runs by hand.
+    'savestream': {'files': ('tests/savestream/test_helper.py', 'tests/savestream/test_shim.py'),
+        'paths': ('tests/savestream/', 'tests/async_files/', 'tools/savestream/', 'code/_helpers/async_files.dm'), 'shared_paths': (
             'code/modules/persistence/stream/save_stream.dm', 'savestream.dll', 'savestream_helper.exe')},
+    # Wall shadow sheet against its generator and the DM grid; no BYOND runtime.
+    # tests/sun_wall_shadows/probe.py runs by hand.
+    'sun_wall_shadows': {'files': ('tests/sun_wall_shadows/test_sheet.py',),
+        'paths': ('tests/sun_wall_shadows/', 'tests/sprites/create_sun_wall_shadow.py', 'icons/effects/sun_wall_shadow.dmi'),
+        'shared_paths': ('code/modules/1713/sun_wall_shadows.dm',)},
     # Agent control client/MCP/catalog and DM source contracts; loopback fake
     # Topic server only, no BYOND runtime.
     'agent_control': {'files': ('tests/agent_control/test_agent_control.py',
@@ -4387,7 +4394,7 @@ BASELINE_WEIGHTS = {
     'river_flow': 27,
     'root_tree_presentation': 10,
     'save_policy': 22,
-    'savestream': 12,
+    'savestream': 60,
     'sawmill': 146,
     'sleep_resting': 10,
     'tanning_rack_appearance': 14,

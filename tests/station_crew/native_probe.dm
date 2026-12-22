@@ -119,6 +119,14 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 			consoles++
 		require(consoles == 1, "comms consoles: [consoles]")
 		require(room_compartments_on() && open_space_eva(), "station rooms and open space are off")
+		// Brig and prison wing: every cell timer holds one cell door of its own, on its own deck.
+		var/list/timers = station_security().brig_timers
+		require(timers.len == 7, "cell timers: [timers.len]")
+		for (var/obj/structure/brig_timer/BT in timers)
+			var/list/held = BT.cell_doors()
+			require(held.len == 1, "[BT.name] holds [held.len] doors")
+			var/obj/structure/cell_door = held[1]
+			require(cell_door.storey_fitting == BT.storey_fitting, "[BT.name] is on storey [BT.storey_fitting], its door on [cell_door.storey_fitting]")
 		pass("map_objects", list("dock_tiles" = dock_turfs.len, "doors" = doors.len))
 		mark("storeys")
 		// One level: the decks and maintenance levels are storeys 1-4 of Deck 1.
@@ -129,7 +137,7 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		for (var/turf/J in latejoin_turfs["JoinLateStation"])
 			require(latejoin_storey_at("JoinLateStation", J) == 4 && loft_walkable(J, null, 4), "join point [J.x],[J.y] not on Deck 3's floor")
 			require(J in dock_box, "join point [J.x],[J.y] is not aboard the shuttle at the dock")
-		// The ring hall of each storey is one sealed room holding breathable air.
+		// A hall of each storey (Deck 1: the freight floor) is one sealed room holding breathable air.
 		var/list/halls = list()
 		for (var/s in 0 to 4)
 			var/datum/compartment/hall = null
@@ -140,7 +148,7 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 						break
 				if (hall)
 					break
-			require(hall, "no room on the ring hall of storey [s]")
+			require(hall, "no room on the hall tiles of storey [s]")
 			require(!hall.breaches && hall.air().breathable(), "storey [s] hall: [hall.breaches] breaches, [hall.turfs.len] tiles")
 			halls["[s]"] = hall.turfs.len
 		// Floor trims up on a storey stay objects on its boards (floor_decal.dm).

@@ -5385,6 +5385,91 @@ class AgentRunsTests(unittest.TestCase):
         self.assertEqual(launched[0][0], ['autopilot.py', '--watch'])
 
 
+class DiscordAppTests(unittest.TestCase):
+    """The host service keeps the page behind Civ13 inside Discord (tools/discord_activity) running."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+        self.source = self.base / 'repo' / 'tools' / 'discord_activity'
+        (self.source / 'public').mkdir(parents=True)
+        (self.source / 'server.mjs').write_text('// service\n')
+        (self.source / 'public' / 'app.js').write_text('// page\n')
+        self.config = self.base / 'private.json'
+        self.config.write_text('{}')
+        self.group = {'group': 'europe', 'repository': str(self.base / 'repo'), 'root': str(self.base / 'regions'),
+                      'compiler': 'DreamMaker', 'daemon': 'DreamDaemon', 'git': 'git', 'public_host': '203.0.113.5',
+                      'python': 'python.exe', 'discord_activity': {'config': str(self.config)},
+                      'regions': [{'id': 'gaia', 'name': 'Gaia', 'kind': 'SURFACE', 'port': 1720, 'map': 'maps/a.dmm'}]}
+        self.alive, self.started, self.killed = set(), [], []
+        patcher = mock.patch.object(shard_group, 'process_alive', lambda pid: pid in self.alive)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def load(self):
+        path = self.base / 'group.json'
+        path.write_text(json.dumps(self.group))
+        return shard_group.load_group(path)
+
+    def start(self, argv, cwd, log):
+        self.started.append((argv, Path(cwd), Path(log)))
+        self.alive.add(900 + len(self.started))
+        return 900 + len(self.started)
+
+    def kill(self, pid, expect=None):
+        self.killed.append((pid, expect.images))
+        self.alive.discard(pid)
+
+    def test_setting_it_up_lets_the_page_into_the_worlds(self):
+        self.assertTrue(self.load()['discord_play_agent'])
+        self.group['discord_play_agent'] = False
+        self.assertFalse(self.load()['discord_play_agent'], 'the group file still decides')
+        for bad in ('yes', {}, {'config': ''}, {'config': 'a.json', 'node': ''}):
+            self.group['discord_activity'] = bad
+            with self.assertRaisesRegex(ValueError, 'discord_activity'):
+                self.load()
+        del self.group['discord_activity'], self.group['discord_play_agent']
+        group = self.load()
+        self.assertFalse(group['discord_play_agent'])
+        self.assertEqual({'configured': False}, shard_group.discord_app_status(group))
+        with self.assertRaisesRegex(shard_group.Refused, 'not configured'):
+            shard_group.discord_app_start(group)
+
+    def test_supervise_keeps_it_running_until_stopped(self):
+        group = self.load()
+        self.assertTrue(shard_group.supervise(group, self.start)['discord_app'])
+        folder = self.base / 'regions' / 'discord-app'
+        self.assertEqual((['node', str(self.source / 'server.mjs'), '--config', str(self.config)], folder, folder / 'service.log'), self.started[0])
+        self.assertNotIn('discord_app', shard_group.supervise(group, self.start))
+        self.assertTrue(shard_group.discord_app_status(group)['running'])
+        self.alive.clear()  # it exited: started again
+        self.assertTrue(shard_group.supervise(group, self.start)['discord_app'])
+        self.assertEqual({'stopped': True}, shard_group.discord_app_stop(group, kill=self.kill))
+        self.assertEqual([(902, ('node.exe', 'node'))], self.killed, 'only a Node process is ended')
+        self.assertNotIn('discord_app', shard_group.supervise(group, self.start), 'stopped on request stays stopped')
+        self.assertEqual({'started': True}, shard_group.discord_app_start(group, self.start))
+
+    def test_an_update_to_its_files_starts_it_again(self):
+        group = self.load()
+        shard_group.ensure_discord_app(group, self.start)
+        (self.source / 'public' / 'app.js').write_text('// newer page\n')
+        refused = mock.Mock(side_effect=shard_group.Unverified('cannot tell'))
+        with self.assertRaisesRegex(OSError, 'not ended'):
+            shard_group.ensure_discord_app(group, self.start, kill=refused)
+        self.assertEqual(1, len(self.started), 'never two at once')
+        self.assertTrue(shard_group.ensure_discord_app(group, self.start, kill=self.kill))
+        self.assertEqual([901], [pid for pid, _ in self.killed])
+        self.assertFalse(shard_group.ensure_discord_app(group, self.start, kill=self.kill))
+
+    def test_a_missing_file_keeps_the_running_page_and_the_other_helpers(self):
+        group = self.load()
+        shard_group.ensure_discord_app(group, self.start)
+        self.config.unlink()
+        self.assertIn('is missing', shard_group.supervise(group, self.start)['discord_app_error'])
+        self.assertEqual({901}, self.alive & {901})
+
+
 class ChatTranslatorTests(unittest.TestCase):
     """The host service keeps the Edge chat translator (tools/edge-translator) running and
     gives every region its address; the launcher's Translator tab stops and starts it."""

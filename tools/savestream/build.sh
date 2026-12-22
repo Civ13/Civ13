@@ -15,7 +15,7 @@ mkdir -p "$out"
 cflags=(-O2 -Wall -Wextra -std=c99 -D_DEFAULT_SOURCE -D_GNU_SOURCE)
 case "$target" in
 linux)
-	gcc "${cflags[@]}" -m32 -shared -fPIC -fvisibility=hidden -o "$out/libsavestream.so" "$src/savestream_shim.c" -ldl
+	gcc "${cflags[@]}" -m32 -shared -fPIC -fvisibility=hidden -o "$out/libsavestream.so" "$src/savestream_shim.c" -ldl -pthread
 	gcc "${cflags[@]}" -o "$out/savestream_helper" "$src/savestream_helper.c" -lm
 	;;
 windows)
