@@ -22033,6 +22033,7 @@
 ":lazy_ref_report": ["", "The raw reference report, made on first use."],
 ":lazy_ref_settle_waiting": ["guess = TRUE", "Drops waiting links whose targets are neither live nor in the store. Runs when a world load ends. guess: first look for targets saved without an id where their links last saw them (not after a failed load)."],
 ":leach_field_fouls_near": ["atom/A", "Returns TRUE when a working leach field is close enough to foul A."],
+":lead_name_text": ["text", "Returns text as a channel's name is kept, or null when nothing is left of it."],
 ":leader_order_effect_text": ["order", "Returns text describing the effect of the given leader order."],
 ":leader_order_replaces": ["now, old_strength, old_until, strength, until", "Returns TRUE when a new order replaces the one currently in effect."],
 ":leader_order_shout": ["order", "Returns a random shout of the given leader order."],
