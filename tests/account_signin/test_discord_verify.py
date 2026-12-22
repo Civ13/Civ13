@@ -34,6 +34,11 @@ class DiscordVerify(unittest.TestCase):
             source = (ROOT / f'code/modules/agent_control/{name}.dm').read_text(encoding='utf-8')
             self.assertIn('discord_link().endpoint_for(config.webhook_address, "', source)
 
+    def test_no_type_shadows_the_link_service(self):
+        # Inside a type that has its own discord_link(), a bare discord_link() calls that one.
+        for path in (ROOT / 'code').rglob('*.dm'):
+            self.assertNotIn('/proc/discord_link(', path.read_text(encoding='utf-8', errors='replace'), path)
+
     def test_verb_refuses_before_asking_and_escapes_the_answer(self):
         verb = proc(GAME, '/client/verb/verify_discord(')
         ask = verb.index('input(src')
