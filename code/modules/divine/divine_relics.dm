@@ -205,7 +205,13 @@ var/global/list/divine_relics_here = null // the relics in this world, null unti
 /obj/item/proc/divine_relic_end()
 	relic_id = null
 	relic_god = null
-	LAZYREMOVE(divine_relics_here, src)
+	divine_relic_forget()
+
+// Also from Destroy (items.dm).
+/obj/item/proc/divine_relic_forget()
+	if (divine_relics_here)
+		divine_relics_here -= src
+		UNSETEMPTY(divine_relics_here)
 
 // Who carries it, in hand, worn or in a bag, or null.
 /obj/item/proc/divine_relic_carrier()

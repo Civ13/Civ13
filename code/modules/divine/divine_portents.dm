@@ -49,7 +49,7 @@ var/global/divine_omen_next = 0        // world.time the sky here is free again
 	alpha = 0
 	should_save = FALSE
 
-/client/var/tmp/obj/screen/divine_omen/divine_omen_view
+/client/var/tmp/obj/screen/divine_omen/divine_omen_view // carried
 
 // ---- Reading and paying ------------------------------------------------------------
 

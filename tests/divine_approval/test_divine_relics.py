@@ -48,7 +48,7 @@ class DivineRelicSources(unittest.TestCase):
 
     def test_hooks(self):
         items = read('code/game/objects/items.dm')
-        for needle in ('divine_relic_handled()', 'divine_relic_examine(user)', 'LAZYREMOVE(divine_relics_here, src)'):
+        for needle in ('divine_relic_handled()', 'divine_relic_examine(user)', 'divine_relic_forget()'):
             self.assertIn(needle, items)
         self.assertIn('divine_relic_loaded()', read('code/processes/abandoned_items.dm'))
         held = body(read('code/modules/persistence/region_travel_gear.dm'), '/proc/region_travel_held_kind(')

@@ -111,7 +111,7 @@
 	unregister_abandoned_item()
 	arcane_enchant_forget() // arcane_enchant.dm
 	if (relic_id)
-		LAZYREMOVE(divine_relics_here, src) // divine_relics.dm
+		divine_relic_forget() // divine_relics.dm
 	actions = list()
 	if (ismob(loc))
 		var/mob/m = loc
