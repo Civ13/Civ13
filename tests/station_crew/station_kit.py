@@ -52,6 +52,9 @@ FLOORS = {
     "pink": "/turf/floor/carpet/pinkcarpet",
     "wcarpet": "/turf/floor/carpet/whitecarpet",
     "delivery": "/turf/floor/delivery",
+    "weave": "/turf/floor/wood/alt/two",  # the walks beside the bar
+    "chevron": "/turf/floor/wood/alt/four",  # crew hall
+    "ornate": "/turf/floor/plating/marble/ornate",
 }
 
 
@@ -267,6 +270,9 @@ P = {
     "cdoor": S + "simple_door/cell",
     "cell1": S + "simple_door/cell{brig_cell = \"cell1\"}", "cell2": S + "simple_door/cell{brig_cell = \"cell2\"}",
     "cell3": S + "simple_door/cell{brig_cell = \"cell3\"}",
+    **{f"cell{n}": S + f"simple_door/cell{{brig_cell = \"cell{n}\"}}" for n in (4, 5, 6, 7)},
+    # The prison wing's cells: two open downwards (timer on the wall above it), two upwards (on the wall below).
+    **{f"timer{n}": S + f"brig_timer{{cell_id = \"cell{n}\"; name = \"cell {n} timer\"; pixel_y = {y}}}" for n, y in ((4, 32), (5, 32), (6, -32), (7, -32))},
     "timer1": S + "brig_timer{cell_id = \"cell1\"; name = \"cell 1 timer\"; pixel_y = 32}",
     "timer2": S + "brig_timer{cell_id = \"cell2\"; name = \"cell 2 timer\"; pixel_y = 32}",
     "timer3": S + "brig_timer{cell_id = \"cell3\"; name = \"cell 3 timer\"; pixel_y = 32}",
@@ -325,7 +331,7 @@ WALKABLE = {
     "folder_r", "folder_y", "book", "whiskey", "wine", "gin", "vodka", "rum", "cognac", "glass", "mug", "beermug",
     "shaker", "teapot", "beaker", "lbeaker", "bucket", "fireext", "box", "donuts", "plate", "bowl", "tray_i",
 }
-WALKABLE |= {"medbed", "jl", "escdock", "shuttlebox", "shuttlehull", "briefcase", "satchel", "backpack"} | {k for k in P if k.startswith(("s_", "paint", "poster", "flag_", "logo_", "edge_"))} | {"menu"}
+WALKABLE |= {f"timer{n}" for n in range(1, 8)} | {"camera", "medbed", "jl", "escdock", "shuttlebox", "shuttlehull", "briefcase", "satchel", "backpack"} | {k for k in P if k.startswith(("s_", "paint", "poster", "flag_", "logo_", "edge_"))} | {"menu"}
 # Markings that do not count as furnishing in the bare-floor figure.
 MARKS_ONLY = {"light", "bulb", "redbulb", "cable", "cable_v", "hvcable", "dirt", "cobweb", "cobweb2", "jl", "escdock", "shuttlebox", "shuttlehull"} | {k for k in P if k.startswith("edge_")}
 
@@ -959,25 +965,35 @@ TUBE_W = Tmpl("Jefferies tube closet", "############\n#########..H\n############
 TUBE_E = Tmpl("Jefferies tube closet", "############\nH..#########\n############", floor="plate", label=False)
 
 
-def deck_skeleton(L, north, south, west, east, crossw, crosse, floor="steel"):
-    L.hall(north, 21, 58, 107, 60, floor, label=(30, 58, 44, 60))
-    L.hall(south, 21, 38, 107, 40, floor, label=(84, 38, 98, 40))
-    L.hall(west, 21, 41, 23, 57, floor, label=(21, 44, 23, 54))
-    L.hall(east, 105, 41, 107, 57, floor, label=(105, 44, 107, 54))
-    L.hall(crossw, 50, 41, 51, 57, floor, label=(50, 46, 51, 52))
-    L.hall(crosse, 77, 41, 78, 57, floor, label=(77, 46, 78, 52))
+def deck_skeleton(L, north, south, west, east, crossw, crosse, floor="steel", floors=None, south_from=21):
+    """The halls of one level. west or east None leaves that side of the ring out: a
+    department takes the strip over (a room stamped at x 20-24 or 104-108). floors gives
+    a hall a floor of its own by name."""
+    f = lambda name: (floors or {}).get(name, floor)
+    L.hall(north, 21, 58, 107, 60, f(north), label=(30, 58, 44, 60))
+    L.hall(south, south_from, 38, 107, 40, f(south), label=(84, 38, 98, 40))
+    if west:
+        L.hall(west, 21, 41, 23, 57, f(west), label=(21, 44, 23, 54))
+    if east:
+        L.hall(east, 105, 41, 107, 57, f(east), label=(105, 44, 107, 54))
+    L.hall(crossw, 50, 41, 51, 57, f(crossw), label=(50, 46, 51, 52))
+    L.hall(crosse, 77, 41, 78, 57, f(crosse), label=(77, 46, 78, 52))
     L.stamp(CORE_W_N, 46, 57)
     L.stamp(CORE_W_S, 46, 49)
     L.stamp(CORE_E_N, 79, 57)
     L.stamp(CORE_E_S, 79, 49)
 
 
-def dress_halls(L, colour="blue"):
-    """Centre stripe, coloured edge lines and hallway furniture along blank walls."""
+def dress_halls(L, colour="blue", sections=None, mids=None, plain=(), cycle=("plant", "v", "bin", "plant", "wcooler", "v")):
+    """Centre stripe, coloured edge lines and hallway furniture along blank walls.
+
+    sections maps a palette colour to the rooms whose frontage wears it, so a hall's
+    edge lines show which department is behind the wall. mids gives a hall's centre
+    stripe a floor of its own; halls in plain have no edge lines (wood and carpet)."""
+    front = {f"{L.short} - {room}": c for c, rooms in (sections or {}).items() for room in rooms}
     n4 = {1: (0, 1), 2: (0, -1), 4: (1, 0), 8: (-1, 0)}
     hall_areas = {f"{L.short} - {h[0]}" for h in L.halls}
     is_hall = lambda c: L.kind.get(c) == "floor" and L.area.get(c) in hall_areas
-    cycle = ["plant", "v", "bin", "plant", "wcooler", "v"]
     n = 0
     for (name, x1, y1, x2, y2) in L.halls:
         wide = min(x2 - x1, y2 - y1) + 1
@@ -992,15 +1008,19 @@ def dress_halls(L, colour="blue"):
                 if wide >= 3 and not walls and not doors and all(is_hall((x + dx, y + dy)) for dx, dy in n4.values()):
                     mid = (y == (y1 + y2) // 2) if horizontal else (x == (x1 + x2) // 2)
                     if mid:
-                        L.turf[c] = FLOORS["dark"]
+                        L.turf[c] = FLOORS[(mids or {}).get(name, "dark")]
                     continue
                 if len(walls) != 1 or doors:
                     continue
                 d = walls[0]
-                L.objs[c].append((f"edge_{colour}", d))
+                dx, dy = n4[d]
+                if name not in plain:
+                    # past a dividing wall, the room on one side of it
+                    look = [(x + dx * k + dy * s, y + dy * k + dx * s) for s in (0, 1, -1) for k in (1, 2)]
+                    behind = next((front[L.area[c2]] for c2 in look if L.area.get(c2) in front), colour)
+                    L.objs[c].append((f"edge_{behind}", d))
                 if wide < 3 or L.in_easement(x, y):
                     continue
-                dx, dy = n4[d]
                 along = (1, 0) if dy else (0, 1)
                 clear = all(L.kind.get((x + dx + along[0] * k, y + dy + along[1] * k)) in ("wall", "window") and
                             is_hall((x + along[0] * k, y + along[1] * k)) for k in (-1, 0, 1))
