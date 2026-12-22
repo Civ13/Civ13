@@ -60,7 +60,7 @@ Use the capstan to raise and lower the anchor. Raising it during an encounter as
 The map shows you the current known islands and ships.
 
 ### Sails, Rigging and Maintenance
-Sail, rigging and mast condition affect travel speed. Inspect damage after an encounter and arrange repairs before setting off again. Hull damage and flooding threaten the ship; monitor the sextant's sinking progress and prioritise damage control when it rises. Carry repair supplies rather than using all available material on other projects.
+Sail, rigging and mast condition affect travel speed. Inspect damage after an encounter and arrange repairs before setting off again. Hull damage and flooding threaten the ship; monitor the sextant's sinking progress and prioritise damage control when it rises. A gun, anchor or crate on a deck plank that is shot away over the water is lost with it. Carry repair supplies rather than using all available material on other projects.
 
 ### Log Books
 The **crew log** lists crew members and their assigned jobs. The Boatswain, Captain and Deputy Boatswain can use it to coordinate assignments.

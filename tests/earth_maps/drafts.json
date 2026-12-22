@@ -2,7 +2,7 @@
  "africa": {
   "flood": {
    "path": "maps/heights/nomads_earth_africa.flood.txt",
-   "sha256": "4f614e03744b7e8034956693ab2cee535b45957085d0d4947d4e483c54903b33"
+   "sha256": "8c254d56885dd0ea77d4d9cba7cf91f67a8af7647af83290681b78113697fc9f"
   },
   "flow": {
    "path": "maps/heights/nomads_earth_africa.flow.txt",
@@ -10,7 +10,7 @@
   },
   "heights": {
    "path": "maps/heights/nomads_earth_africa.txt",
-   "sha256": "7ab9e286f0daae93fe975c3429921b0942a2c803dcc091f0e2ea53f051212340"
+   "sha256": "7e33e96a09723510ba50cc0962ff91808d66ca94ce93fb69f2c1ca2b51553bf6"
   },
   "path": "maps/nomads/nomads_earth_africa.dmm",
   "sha256": "c9dcd7289c8853066a3bb0f3549ed17dc20de3d45891980a5a655e9aa86d50f7",
@@ -42,7 +42,7 @@
  "asia": {
   "flood": {
    "path": "maps/heights/nomads_earth_asia.flood.txt",
-   "sha256": "c58978d5063e48b3009f35c7d66cf89ff9a096d26a0ed111cf5874e98394d82c"
+   "sha256": "938904a7b74bc7026c8dd29ef1c600fdc0d38c4397934f75db32791979dce330"
   },
   "flow": {
    "path": "maps/heights/nomads_earth_asia.flow.txt",
@@ -50,7 +50,7 @@
   },
   "heights": {
    "path": "maps/heights/nomads_earth_asia.txt",
-   "sha256": "05d0790fcb585a270af8f9dfc56a74df6a19cb19c2e7f5406693aa35d464bbe7"
+   "sha256": "cd5841eaefb945e3daee4cee9f3531b0ce349694cb3edbad57e01444bfc3010f"
   },
   "path": "maps/nomads/nomads_earth_asia.dmm",
   "sha256": "67e1bf2bca17a7981da38cb75b220f08134894f6989757d734f5ea2b618362c6",
@@ -62,7 +62,7 @@
  "europe": {
   "flood": {
    "path": "maps/heights/nomads_earth_europe.flood.txt",
-   "sha256": "dee87fff4a7a6a19268255138daa476cc731ac56586c27e54437641161476489"
+   "sha256": "09177a1cbe9fbe010a8628ff4a4fc8aaf39c72c6aa456d780ee735a2fcd52661"
   },
   "flow": {
    "path": "maps/heights/nomads_earth_europe.flow.txt",
@@ -70,7 +70,7 @@
   },
   "heights": {
    "path": "maps/heights/nomads_earth_europe.txt",
-   "sha256": "913e846c68b5dfc2a5caf8dc7a6832ffecd03c755fc58e09c62f808e7cbe2297"
+   "sha256": "2e3d24f5ddae7474118663095529280174f19808a4619ad8a0dbac07177c1ec6"
   },
   "path": "maps/nomads/nomads_earth_europe.dmm",
   "sha256": "a4aedb3d18b367f02abb6c064dfceedfb69e8834289c8133d2f750627c9b562a",
@@ -102,7 +102,7 @@
  "mediterranean": {
   "flood": {
    "path": "maps/heights/nomads_earth_mediterranean.flood.txt",
-   "sha256": "17f4fee0c038112ea4c940cc0be8569820f04fa782acdaea3ccdac84f480bdb4"
+   "sha256": "447f71ebd59e87ce6e0ca6ffacb207dbe3abbd359630738556d6b7ca12aea318"
   },
   "flow": {
    "path": "maps/heights/nomads_earth_mediterranean.flow.txt",
@@ -110,7 +110,7 @@
   },
   "heights": {
    "path": "maps/heights/nomads_earth_mediterranean.txt",
-   "sha256": "7ef2ccc61ac1c3da4f3054bad2a3a216a14b3610a545d4c0d3406e5c1debd887"
+   "sha256": "612ba9fc444f30235a86598527cb0f7db7d9ab64e67406d5b2f95d61dc052159"
   },
   "path": "maps/nomads/nomads_earth_mediterranean.dmm",
   "sha256": "6db02b6b432434542c6bdbb436a35fe07b41ac5ba65ad8fab7794318540629a3",
@@ -122,7 +122,7 @@
  "oceania": {
   "flood": {
    "path": "maps/heights/nomads_earth_oceania.flood.txt",
-   "sha256": "0a10d5b4f0d58802d93738befb8fd174cd6da2300c988a359792b4175011b694"
+   "sha256": "1f14104041a47fc588105e57092358a367199073bd522c15607df085ff6009e3"
   },
   "flow": {
    "path": "maps/heights/nomads_earth_oceania.flow.txt",
@@ -130,7 +130,7 @@
   },
   "heights": {
    "path": "maps/heights/nomads_earth_oceania.txt",
-   "sha256": "07c17af02214be4acd19c78c2fa484d0dc7253c6475e77678ee02bda89933983"
+   "sha256": "89327e6da6e263d347e0d15ebc5f76a158018e1321eca64b930b585e73f8c4ff"
   },
   "path": "maps/nomads/nomads_earth_oceania.dmm",
   "sha256": "b926185c34127fbc17f7424b693353a7c37ccabfc7816762395e86f61f98b16a",
