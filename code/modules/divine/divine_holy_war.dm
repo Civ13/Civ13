@@ -11,7 +11,8 @@
 // drawing from the enemy's repositories are excused under the god's own taboo
 // stance (no taboo act, no stolen-power taboo), and a draw also feeds the
 // god's reserve. Every altar of one side broken by the other counts as a site
-// taken; restoring one (below) takes the count back. Members of a faith
+// taken; restoring one (below) takes the count back. A relic of the enemy held
+// by a side's followers counts too (divine_relics.dm). Members of a faith
 // whose altar falls in a war get a defender alert. Champions may call a
 // witnessed challenge (one other living person within 7 tiles) at a holy site
 // of either god: a death in it costs no death legacy loss for either side.
@@ -155,11 +156,13 @@
 	if (!W)
 		return FALSE
 	W["ended"] = world.realtime
+	var/score_a = divine_war_sites(W, "a") // divine_relics.dm
+	var/score_b = divine_war_sites(W, "b")
 	var/winner = null
 	if (yielder)
 		winner = divine_book_key(yielder) == W["a"] ? W["b"] : W["a"]
-	else if (W["taken_a"] != W["taken_b"])
-		winner = W["taken_a"] > W["taken_b"] ? W["a"] : W["b"]
+	else if (score_a != score_b)
+		winner = score_a > score_b ? W["a"] : W["b"]
 	W["winner"] = winner
 	for (var/god in list(W["a"], W["b"]))
 		var/list/row = L["gods"][god]
@@ -171,7 +174,7 @@
 	pantheon_set_feud(W["a"], W["b"], world.realtime + 30 * DIVINE_WAR_DAY, actor)
 	var/loser = winner ? (winner == W["a"] ? W["b"] : W["a"]) : null
 	var/spoils = winner ? divine_reserve_move(loser, winner, god_balance_num("war_spoils", 0.1), actor) : 0
-	var/text = winner ? "[divine_label_for(winner)] wins the holy war ([W["taken_a"]] to [W["taken_b"]] sites; [spoils] from the loser's reserve)." : "The holy war ends with no winner ([W["taken_a"]] to [W["taken_b"]] sites)."
+	var/text = winner ? "[divine_label_for(winner)] wins the holy war ([score_a] to [score_b] sites and relics; [spoils] from the loser's reserve)." : "The holy war ends with no winner ([score_a] to [score_b] sites and relics)."
 	divine_log_add(W["a"], actor, "holy war ended", W["b"], spoils, "[why]: [text]")
 	divine_log_add(W["b"], actor, "holy war ended", W["a"], spoils, "[why]: [text]")
 	divine_war_tell_gods(W, text)

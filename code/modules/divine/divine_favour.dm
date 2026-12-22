@@ -269,6 +269,7 @@ var/global/divine_reserve_next_flush = 0
 
 // collect_mood_rest_parts (via faith_uplift_mood, faith_worship.dm).
 /mob/living/human/proc/divine_favour_mood(list/parts)
+	divine_relic_mood(parts) // divine_relics.dm
 	var/list/F = divine_favour_now()
 	if (!F)
 		return
@@ -281,9 +282,10 @@ var/global/divine_reserve_next_flush = 0
 // trait_skill_gain_mult and trait_scholarship_gain_mult (playstyle_traits.dm).
 /mob/living/human/proc/divine_favour_learning_m()
 	var/list/F = divine_favour_now()
+	. = divine_relic_learning_m() // divine_relics.dm
 	if (!F || F["tier"] < 2)
-		return 1
-	return 1 + F["sign"] * min(0.25, 0.1 * F["power"])
+		return
+	return . * (1 + F["sign"] * min(0.25, 0.1 * F["power"]))
 
 // justice_ward_hunger_m (faction_magic_law.dm): food and water drain.
 /mob/living/human/proc/divine_favour_hunger_m()

@@ -460,3 +460,15 @@ date. `divine_portents_probe.dm` runs it natively:
 python3 -B -m unittest tests/divine_approval/test_divine_portents.py -v
 python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_portents_probe.dm 300
 ```
+
+## Relics
+
+`test_divine_relics.py` checks `code/modules/divine/divine_relics.dm`: one lasting
+object in a follower's hand made holy, its history kept by name in the shared
+record, a small favour for its bearer, whole-item travel, and its count in a
+holy war. `divine_relics_probe.dm` runs it natively:
+
+```sh
+python3 -B -m unittest tests/divine_approval/test_divine_relics.py -v
+python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_relics_probe.dm 300
+```

@@ -11,6 +11,7 @@
     "dreams": true,
     "omens": true,
     "prophecies": true,
+    "relics": true,
     "saints": true
   },
   "sleep_days": 30,
@@ -90,6 +91,10 @@
   "prophecy_daily": 1,
   "prophecies_open": 3,
   "prophecy_days_max": 30,
+  "relic_cost": 200,
+  "relic_daily": 1,
+  "relics_max": 3,
+  "relic_war_sites": 1,
   "act_daily": 3,
   "act_costs": {
     "sea": 60,

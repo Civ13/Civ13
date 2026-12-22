@@ -197,7 +197,7 @@ var/global/list/god_window_prayers = null
 /proc/god_window_war_text(god, list/W)
 	var/first = W["a"] == god
 	var/hours = max(0, round((W["until"] - world.realtime) / 36000, 0.1))
-	return "against [divine_label_for(first ? W["b"] : W["a"])], sites taken [first ? W["taken_a"] : W["taken_b"]] to [first ? W["taken_b"] : W["taken_a"]], [hours] h left"
+	return "against [divine_label_for(first ? W["b"] : W["a"])], sites and relics taken [divine_war_sites(W, first ? "a" : "b")] to [divine_war_sites(W, first ? "b" : "a")], [hours] h left"
 
 // Uses waiting for this viewer's answer as god (covenant.dm).
 /proc/god_window_requests(god, viewer_ckey)
@@ -352,6 +352,11 @@ var/global/list/god_window_prayers = null
 		var/list/done = T["done"]
 		trials += list(panel_item("[capitalize(divine_trial_kind_text(T))]", "Set to [T["faith"]]. Reward: [divine_trial_reward_text(T)]. [length(done)] of [T["winners"]] fulfilled it."))
 	. += list(panel_section("Open trials", items = trials, empty = "You have set no trial."))
+	var/why = divine_relic_refusal(claim)
+	var/list/relics = list()
+	for (var/list/R in divine_relics_of(claim))
+		relics += list(panel_item(R["name"], "[R["was"] ? "Once \a [R["was"]]. " : ""][divine_relic_history(R)][R["holder_god"] && R["holder_god"] != claim ? " In the hands of a follower of [divine_label_for(R["holder_god"])]." : ""]", list(panel_button("Let it go", "unrelic", R["id"]))))
+	. += list(panel_section("Relics", notes = list("Its bearer is in better spirits and learns a little faster, unless they follow another god. Costs [divine_relic_cost()].[why ? " Not now: [why]." : ""]"), items = relics, empty = "You have no relic.", buttons = list(panel_button("Make a relic", "relic", 1, disabled = !!why))))
 
 /datum/god_window/proc/god_sections(claim)
 	. = list()
@@ -379,7 +384,7 @@ var/global/list/god_window_prayers = null
 // ---- Buttons --------------------------------------------------------------------------
 
 /datum/god_window/ui_actions(ui_key)
-	return list("tab", "tool", "grant", "refuse", "answer", "invite", "favour", "disfavour", "teach", "act", "rite", "dream", "omen", "prophecy", "fulfil", "ledger", "stand_allied", "stand_neutral", "stand_rival", "stand_feud")
+	return list("tab", "tool", "grant", "refuse", "answer", "invite", "favour", "disfavour", "teach", "act", "rite", "dream", "omen", "prophecy", "fulfil", "relic", "unrelic", "ledger", "stand_allied", "stand_neutral", "stand_rival", "stand_feud")
 
 /datum/god_window/ui_act(action, list/params, mob/user, datum/nanoui/ui)
 	if (!viewer || !user || user.client != viewer || !divine_rights(user))
@@ -456,6 +461,10 @@ var/global/list/god_window_prayers = null
 			C.divine_prophecy_menu(claim)
 		if ("fulfil")
 			C.divine_prophecy_fulfil_menu(claim, value)
+		if ("relic")
+			C.divine_relic_menu(claim)
+		if ("unrelic")
+			C.divine_relic_release_menu(claim, value)
 		if ("ledger")
 			C.god_ledger_open(claim)
 		if ("stand_allied", "stand_neutral", "stand_rival", "stand_feud")
