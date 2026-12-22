@@ -230,7 +230,7 @@ var/global/item_pile_flush_pending = FALSE
 	// Do not replace an existing viewer-specific disguise or visibility mask.
 	var/list/overridden = list()
 	for (var/image/other in C.images)
-		if (other.override && other.loc?.loc == site && !istype(other, /image/item_pile_label))
+		if (other.override && other.loc?.loc == site && !istype(other, /image/item_pile_label) && !(C.free_view && C.free_view.shown[other.loc]))
 			overridden[other.loc] = TRUE
 	return overridden
 
@@ -258,9 +258,12 @@ var/global/item_pile_flush_pending = FALSE
 
 /// Removes this viewer's counted item appearances.
 /client/proc/clear_item_pile_images()
-	for (var/obj/item/I in item_pile_images)
-		images -= item_pile_images[I]
+	var/list/before = item_pile_images
 	item_pile_images = null
+	for (var/obj/item/I in before)
+		images -= before[I]
+		if (free_view)
+			free_view.show_thing(I)
 
 /// Tracks the direct map tile under this viewer's pointer for native item menu names.
 /client/proc/set_item_pile_pointer(atom/target)
@@ -301,11 +304,17 @@ var/global/item_pile_flush_pending = FALSE
 		if (!shown || shown.source_appearance != I.appearance || shown.name != "[I.name] ([count_text])")
 			shown = item_pile_named_image(I, count_text)
 			images += shown
+			if (free_view)
+				free_view.stand_for(I, shown)
 		next[I] = shown
-	for (var/obj/item/I in item_pile_images)
-		if (item_pile_images[I] != next[I])
-			images -= item_pile_images[I]
+	var/list/before = item_pile_images
 	item_pile_images = length(next) ? next : null
+	for (var/obj/item/I in before)
+		if (before[I] == next[I])
+			continue
+		images -= before[I]
+		if (free_view)
+			free_view.show_thing(I)
 
 /// Returns the list of items H can choose from on turf site, keyed by display label.
 /proc/item_pile_options(mob/living/human/H, turf/site)
