@@ -126,8 +126,8 @@
 	// A launcher join link carries a one-use Discord sign-in ticket; keep it
 	// before the topic is dropped (code/modules/accounts/discord_accounts.dm).
 	account_ticket = account_ticket_from_topic(TopicData)
-	var/voice_topic_key = voice_key_from_topic(TopicData) // code/modules/voice/voice_chat.dm
-	voice_age = voice_age_from_topic(TopicData) // civ13_age=1: the launcher confirmed Discord's minimum age
+	var/voice_topic_key = discord_voice().key_from_topic(TopicData) // code/modules/voice/voice_chat.dm
+	var/voice_age = discord_voice().age_from_topic(TopicData) // civ13_age=1: the launcher confirmed Discord's minimum age
 	var/midi_topic_key = midi_key_from_topic(TopicData) // code/game/objects/items/devices/instrument_midi.dm
 	var/presence_topic_key = presence_key_from_topic(TopicData) // code/modules/launcher_presence/launcher_presence.dm
 	TopicData = null							//Prevent calls to client.Topic from connect
@@ -200,7 +200,7 @@
 		account_signin.redeem(src) // returns at once; see set waitfor there
 
 	if (voice_topic_key)
-		voice_chat.attach(src, voice_topic_key)
+		discord_voice().attach(src, voice_topic_key, voice_age)
 
 	if (midi_topic_key)
 		midi_keyboards().attach(src, midi_topic_key)
@@ -396,7 +396,7 @@
 			paired_move.lifecycle_stop("controller_deleted", TRUE)
 	if (player_help_service)
 		player_help_service.reset_conversation(src)
-	voice_chat.detach(src)
+	discord_voice().detach(src)
 	if (midi_key)
 		midi_keyboards().detach(src)
 	if (presence_key)

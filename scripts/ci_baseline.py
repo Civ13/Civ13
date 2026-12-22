@@ -2937,6 +2937,7 @@ SUITES = {
         'paths': ('tests/account_signin/', 'tools/account_signin/'),
         'shared_paths': ('code/modules/accounts/discord_accounts.dm', 'code/modules/client/discord_verify.dm', 'code/modules/client/client_procs.dm',
                          'code/modules/persistence/player_reclaim.dm', 'code/modules/persistence/region_travel.dm',
+                         'code/modules/agent_control/agent_discord_link.dm', 'code/modules/agent_control/agent_discord_entry.dm',
                          'tests/save_movement/source_adapter.py')},
 
     'ecology_visibility': {'files': ('tests/ecology_spawning/test_visibility.py',),
@@ -4008,7 +4009,7 @@ SUITES = {
     'launcher_presence': {'files': ('tests/launcher_presence/test_launcher_presence.py',),
         'paths': ('tests/launcher_presence/', 'code/modules/launcher_presence/')},
     'ahelp_tickets': {'files': ('tests/ahelp_tickets/test_ahelp_tickets.py',),
-        'paths': ('tests/ahelp_tickets/', 'code/modules/admin/verbs/ahelp_tickets.dm', 'code/modules/admin/verbs/adminhelp.dm',
+        'paths': ('tests/ahelp_tickets/', 'code/modules/webhooks/', 'code/modules/admin/verbs/ahelp_tickets.dm', 'code/modules/admin/verbs/adminhelp.dm',
                   'code/modules/admin/verbs/mentorhelp.dm', 'code/modules/admin/verbs/adminpm.dm', 'code/modules/admin/admin_verbs.dm')},
     'lobby_relay': {'files': ('tests/lobby_relay/test_lobby_relay.py',),
         'paths': ('tests/lobby_relay/', 'code/modules/webhooks/', 'code/game/mob/new_player/new_player.dm')},

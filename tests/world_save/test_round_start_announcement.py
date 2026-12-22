@@ -206,11 +206,13 @@ class RoundAnnouncementTests(unittest.TestCase):
         # spawn(); one IC say line is one request (2026-11-07).
         sender = proc(self.webhooks, '/proc/webhook_send(method, data)')
         self.assertNotIn('world.Export', sender)
-        self.assertIn('webhook_dispatcher.enqueue(query)', sender)
-        deliver = proc(self.webhooks, '/datum/webhook_dispatcher/proc/deliver(query)')
-        self.assertIn('R.begin_async()', deliver)
-        self.assertIn('R.is_complete()', deliver)
-        self.assertLess(deliver.index('if (blocking)'), deliver.index('R.begin_async()'))
+        self.assertIn('discord_bridge().send(method, data)', sender)
+        deliver = proc(self.webhooks, '/datum/discord_bridge/civ13/deliver(query)')
+        self.assertIn('core_http_request(', deliver)
+        request = source('code/datums/core_hooks_civ13.dm').split('/proc/core_http_request(', 1)[1]
+        self.assertIn('R.begin_async()', request)
+        self.assertIn('R.is_complete()', request)
+        self.assertNotIn('world.Export', request)
         tor = proc(source('code/modules/admin/ToRban.dm'), '/proc/ToRban_update()')
         self.assertLess(tor.index('R.begin_async()'), tor.index('world.Export(TOR_EXIT_LIST_URL)'))
 
