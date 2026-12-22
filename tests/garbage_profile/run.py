@@ -6,7 +6,10 @@ import os
 import re
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
+from fixture_core_base import civ13_hooks, core_includes  # noqa: E402
 # Compile checks follow the canonical compiler pin.
 PINNED_BYOND = __import__('json').loads((__import__('pathlib').Path(__file__).resolve().parents[2] / 'tools/byond/version.json').read_text(encoding='utf-8'))['version']
 
@@ -24,6 +27,8 @@ def main():
         raise RuntimeError('Use fresh evidence storage')
     source = (root/'tests/memory_ownership/probe.dm').read_text().split('/world/New()')[0]
     source = source.replace('../../code/', root.as_posix()+'/code/')
+    source = source.replace('#include "../../core/core_base.dme"', '\n'.join(core_includes(root.as_posix()+'/core/')))
+    source += '\n' + civ13_hooks('qdel_destroy', 'qdel_finish')
     source += '\n' + (root/'tests/memory_ownership/collector.dm').read_text()
     source += '\n' + (root/'tests/garbage_profile/probe.dm').read_text()
     garbage = (root/'code/processes/garbage.dm').read_text()

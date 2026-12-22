@@ -108,13 +108,14 @@ PARSER_LINES = [
 def prepare(output):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
-    paths = [HELPER, RUST_G, SAY, WHISPER, 'code/_helpers/text.dm', 'code/__defines/__game.dm',
+    paths = [HELPER, RUST_G, SAY, WHISPER, 'code/_helpers/text.dm', 'core/core/datums/text.dm', 'code/__defines/__game.dm',
              'config/dictionary.txt', 'tests/dictionary_era/probe.dm',
              'tests/dictionary_era/legacy/dictionary.dm', 'tests/dictionary_era/legacy/dictionary.txt']
     sources = {path: read(path) for path in paths}
     text = sources['code/_helpers/text.dm']
     helpers = '\n'.join(proc(text, name) for name in
-                        ('sanitize', 'replace_characters', 'trim_left', 'trim_right', 'trim', 'capitalize'))
+                        ('sanitize', 'replace_characters', 'capitalize'))
+    helpers += '\n' + proc(sources['core/core/datums/text.dm'], 'trim')
     max_message = re.search(r'^#define MAX_MESSAGE_LEN [0-9]+$', sources['code/__defines/__game.dm'], re.M)
     if not max_message:
         raise ValueError('Missing production message-length define')

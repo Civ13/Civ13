@@ -17,7 +17,7 @@ import subprocess
 import tempfile
 import uuid
 
-REPOSITORY = 'code/datums/repository.dm'
+REPOSITORY = 'core/core/datums/repository.dm'
 # Each control removes one part of the layer and must fail its own assertion.
 CONTROLS = {
     'no-load-cache': (REPOSITORY, '\tif (istype(D) && !QDELETED(D))\n\t\tadd(D)\n',
@@ -40,6 +40,12 @@ _global_spec = importlib.util.spec_from_file_location(
 _global_initialization = importlib.util.module_from_spec(_global_spec)
 _global_spec.loader.exec_module(_global_initialization)
 isolate_global_initialization = _global_initialization.isolate_global_initialization
+
+_core_spec = importlib.util.spec_from_file_location(
+    'fixture_core_base', Path(__file__).resolve().parents[2] / 'scripts/fixture_core_base.py')
+_core_base = importlib.util.module_from_spec(_core_spec)
+_core_spec.loader.exec_module(_core_base)
+expand_core_base = _core_base.expand_core_base
 
 
 def main():
@@ -69,6 +75,8 @@ def main():
         replacements = [('code\\world.dm', '_world.dm'), ('code\\controllers\\mc\\globals.dm', '_globals.dm')]
         if args.negative_control:
             target, old, new, _ = CONTROLS[args.negative_control]
+            if target.startswith('core/'):
+                source = expand_core_base(source)
             helpers = (root / target).read_text(encoding='utf-8')
             if helpers.count(old) != 1:
                 raise RuntimeError('Negative-control target missing or ambiguous')

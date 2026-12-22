@@ -45,6 +45,13 @@ PATTERNS = {
     'ambiguous_in': ('"in" binds looser than =, ||, && and ?:, so x = a in L stores a and (p || a in L) '
                      'looks up (p || a); put the membership test in its own parentheses',
                      'dm', None),
+    'misread_comparison': ('!a == b compares !a, a & b == c compares b == c first and a == B|C is always '
+                           'true; write a != b, or put the flag test in its own parentheses',
+                           'dm', re.compile(
+                               r'(?<![!\w])!\s*[A-Za-z_][\w.]*(?:\((?:[^()]|\([^()]*\))*\))?\s*(?:[<>=!]=|[<>])(?!=)'
+                               r'(?!\s*(?:TRUE\b|FALSE\b|!))'
+                               r'|(?<!&)&\s*~?[A-Za-z_][\w.]*\s*[=!]='
+                               r'|[=!]=\s*[A-Za-z_][\w.]*\s*\|(?!\|)')),
     'merge_marker': ('Unresolved merge conflict marker', 'any',
                      re.compile(r'^(<<<<<<< |>>>>>>> )')),
 }

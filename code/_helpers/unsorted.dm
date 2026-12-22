@@ -55,22 +55,6 @@ GLOBAL_DATUM_INIT(has_discord_embeddable_links, /regex, regex("(https?://\[^\\s|
 /proc/stack_trace(msg)
 	CRASH(msg)
 
-// \ref behaviour got changed in 512 so this is necessary to replicate old behaviour.
-// If it ever becomes necessary to get a more performant REF(), this lies here in wait
-// #define REF(thing) (thing && istype(thing, /datum) && (thing:datum_flags & DF_USE_TAG) && thing:tag ? "[thing:tag]" : "\ref[thing]")
-/// Returns a reference text for input, using its tag when the datum is flagged to use one.
-/proc/REF(input)
-	if(istype(input, /datum))
-		var/datum/thing = input
-		if(thing.datum_flags & DF_USE_TAG)
-			if(!thing.tag)
-				stack_trace("A ref was requested of an object with DF_USE_TAG set but no tag: [thing]")
-				thing.datum_flags &= ~DF_USE_TAG
-			else
-				return "\[[url_encode(thing.tag)]\]"
-	return "\ref[input]"
-
-
 /// Returns TRUE when movement from turf A to adjacent turf B is blocked by a wall, window or door.
 /proc/LinkBlocked(turf/A, turf/B)
 	if (A == null || B == null) return TRUE
