@@ -310,6 +310,15 @@
 /obj/item/weapon/gun/projectile/proc/on_internal_casings_loaded()
 	return
 
+/// Returns TRUE when this gun is made for magazine, clip or speedloader AM: its own kind or one in good_mags, in its caliber.
+/obj/item/weapon/gun/projectile/proc/takes_magazine(obj/item/ammo_magazine/AM)
+	if (!(load_method & AM.mag_type) || caliber != AM.caliber || bad_magazine_types.Find(AM.type))
+		return FALSE
+	if (AM.type in good_mags)
+		return TRUE
+	// Many revolvers name a loose bullet pouch as their ammunition; its rounds go in one at a time.
+	return AM.type == magazine_type && !AM.pouch
+
 //Attempts to load A into src, depending on the type of thing being loaded and the load_method
 //Maybe this should be broken up into separate procs for each load method?
 /mob/var/next_load = -1
@@ -344,11 +353,7 @@
 	else if (istype(A, /obj/item/ammo_magazine))
 		var/obj/item/ammo_magazine/AM = A
 
-		if (!(load_method & AM.mag_type) || (caliber != AM.caliber && !(AM in src.good_mags)))
-			return // incompatible
-		if (bad_magazine_types.Find(AM.type))
-			return //incompatible
-		else if (!(load_method & AM.mag_type != SPEEDLOADER) && !good_mags.Find(AM.type))
+		if (!takes_magazine(AM))
 			return // incompatible
 
 		switch(AM.mag_type)

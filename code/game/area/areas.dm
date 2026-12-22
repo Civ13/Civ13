@@ -11,8 +11,6 @@
 
 */
 
-#define AREA_INSIDE 0
-#define AREA_OUTSIDE 1
 
 /// A named group of tiles that share properties such as being indoors or outdoors, weather exposure, ambient sound and lighting.
 /area

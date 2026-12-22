@@ -21,6 +21,7 @@ Nomads and TDM host modes and maps selected through votes. For organised rounds,
 | Wizard Boy | Get sorted into a house and follow the student quickstart. | [Quickstart](wizard_boy_quickstart.md), [Wizard Boy](wizard_boy.md) |
 | Deep Crew | Take jobs from the outpost boards, run the reactor and keep the submarine afloat. | [Deep Crew](Deep_Crew.md) |
 | Backrooms | Find the marker, reset the service panel and leave together before time runs out. | [Backrooms](../maps/Backrooms.md) |
+| Station Crew | Join a department, take a post from its head and keep the space station running until the escape shuttle leaves. | [Station Crew](Station_Crew.md) |
 | Pocket Stronghold | Join or found a dwarf fortress from the Fortress Mode lobby. | [Pocket Stronghold](Pocket_Stronghold.md), [its own wiki](https://valgorithms.github.io/Pocket-Stronghold-13/wiki/) |
 
 ## Survival scenarios

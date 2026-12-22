@@ -29,6 +29,11 @@
 	/// The tile that names the building the player is in, or null.
 	var/tmp/turf/own = null
 
+/datum/side_view/tilted/lay_out()
+	..()
+	for (var/obj/screen/side_view/button/tilt/B in parts)
+		B.name = "look straight from the side"
+
 /datum/side_view/tilted/Destroy()
 	own = null
 	return ..()
@@ -119,7 +124,9 @@
 			L += box(x, floor_y + TILTED_DEPTH, 32, SIDE_VIEW_STOREY, SIDE_VIEW_UNSEEN, -0.5, 255, 0, light)
 			draw_face(L, x, floor_y, side_view_colour(floors["[storey]"]), base + 0.7, light)
 		return 0
-	draw_ground(L, x, y, rise, side_view_colour(walls["0"] || openings["0"] || ground), base, row, light)
+	// A door or window cut away in front of the player leaves the floor showing, not the wall.
+	var/gap = row < 0 && openings["0"] && !(storey > 0 && own && buildings[T] == own)
+	draw_ground(L, x, y, rise, side_view_colour(gap ? ground : (walls["0"] || openings["0"] || ground)), base, row, light)
 	// The building the player is in is open above their storey, and whatever stands in front of them is cut low.
 	var/inside = own && buildings[T] == own
 	if (inside)
