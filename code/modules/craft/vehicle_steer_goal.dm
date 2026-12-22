@@ -94,7 +94,9 @@
 	if (abs(dx) <= world.icon_size && abs(dy) <= world.icon_size)
 		steer_goal_end(SPAN_NOTICE("You reach the spot."))
 		return null
-	steer_align = orbit_heading_normal(round(90 - arctan(dx, dy), 1))
+	steer_align = steer_goal_line(mid[1], mid[2])
+	if (isnull(steer_align))
+		steer_align = orbit_heading_normal(round(90 - arctan(dx, dy), 1))
 	return steer_align
 
 /// Stops heading for the spot, telling whoever asked message if given.
@@ -140,6 +142,13 @@
 	if (T && !sea_passage_start(null, src, H, T))
 		steer_goal = T
 		to_chat(H, SPAN_NOTICE("No clear passage is seen, so she steers straight for it."))
+
+/// Hook: returns the heading a plotted passage steers from the place px, py (world pixels), or null when it heads straight for its spot.
+/obj/structure/vehicleparts/axis/proc/steer_goal_line(px, py)
+	return null
+
+/obj/structure/vehicleparts/axis/ship/steer_goal_line(px, py)
+	return passage ? passage.course_to_make(px / world.icon_size, py / world.icon_size) : null
 
 /// Hook: lets a plotted passage point steer_goal at its next turning point first.
 /obj/structure/vehicleparts/axis/proc/steer_goal_passage()

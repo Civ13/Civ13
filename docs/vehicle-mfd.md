@@ -63,7 +63,13 @@ display of M shows. It returns null when the window opened, or a refusal.
   own orders, so its refusals stand; HULL and WATCH only read. On HELM, W/S
   or up/down move the telegraph a step, Q/E or left/right bring her round to
   port or starboard and A drops or weighs the anchor; on CHART, B makes for
-  a berth.
+  a berth. HELM also reads how she sails (`course_reckoning.dm`): her pace
+  against the best she could make on her heading, a ring of how this wind
+  drives her on each heading, the rudder, the swing of her bow and how far she
+  is off the line she follows. A press on the CHART plot orders `lay` (or
+  `add`) with the place in tiles from her as the page is plotted; it lays a
+  draft passage (`sea_passage.dm`, `craft.chart_plan`) that "Follow the line"
+  hands to the helm.
 - Diving hulls (`code/modules/naval/hull_diving.dm`, `hull_mfd.dm`): DIVE,
   a fifth page on the tiller of a hull with ballast tanks or a diving
   station, where it only reads, and the one page of the diving station

@@ -79,7 +79,8 @@
 		return 0
 	var/turf/at = craft && craft.body ? craft.body.origin() : null
 	// The wind stands to her course, which may lie at any angle (hull_course.dm).
-	var/angle = craft ? craft.course_way_angle() : 0
+	// or to the way asked about while her pace there is reckoned (course_reckoning.dm).
+	var/angle = !craft ? 0 : isnum(craft.reckon_angle) ? craft.reckon_angle : craft.course_way_angle()
 	return round(thrust / sail_point_delay_factor(point_of_sail_angle(angle, at ? weather_wind_dir_at(at) : null)))
 
 /datum/craft_drive/fitted/sail/under_way(state)
