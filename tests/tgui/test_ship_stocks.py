@@ -19,9 +19,9 @@ class ShipStocksContract(unittest.TestCase):
         self.assertIn(f'galley = istype(storage, {area}/kitchen)', tally)
         self.assertIn(f'if (!galley && storage.type != {area})\n\t\t\t\tcontinue', tally)
         self.assertIn('tally_provisions(sel_turf, galley, tally)', tally)
-        self.assertIn('for (var/obj/structure/closet/crate/S in sel_turf)\n'
+        self.assertIn('for (var/obj/structure/closet/crate/S in sel_turf) // any storey: the whole hold is counted\n'
                       '\t\t\t\ttally_provisions(S, galley, tally)', tally)
-        self.assertIn('for (var/obj/structure/reagent_dispensers/largebarrel/L in sel_turf)\n'
+        self.assertIn('for (var/obj/structure/reagent_dispensers/largebarrel/L in sel_turf) // any storey: the whole hold is counted\n'
                       '\t\t\t\ttally["water"] += tally_barrel_water(L.reagents)', tally)
         map_text = (ROOT / 'maps/special/voyage.dmm').read_text()
         self.assertRegex(map_text, rf'barrel/water,[^\n]+,{area}\)')

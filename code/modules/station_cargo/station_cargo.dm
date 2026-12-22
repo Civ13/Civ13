@@ -177,7 +177,7 @@
 	var/earned = 0
 	var/sold = 0
 	for (var/obj/structure/cargo_pad/P in live)
-		for (var/atom/movable/A in P.loc)
+		for (var/atom/movable/A in storey_contents(P.loc, P))
 			if (A == P || A.anchored || ismob(A) || istype(A, /obj/effect) || cargo_holds_mob(A))
 				continue
 			var/value = cargo_sale_value(A)

@@ -47,6 +47,15 @@ function over(img, pic, px, py, shade = 1) {
   }
 }
 
+/**
+ * The way the stairs at x,y of storey n (from 0) climb. A plan doesn't store it, so: a way with clear floor to walk
+ * on from and clear floor above to step off onto, the generator's own (east, then south) first.
+ */
+export function stairsClimb(storeys, n, x, y) {
+  const clear = (level, dx, dy) => { const c = level?.get(`${x + dx},${y + dy}`); return !!c && c.piece === '-' && ['', 'a', 's'].includes(c.furniture); };
+  return ([STEPS[2], STEPS[1], STEPS[3], STEPS[0]].find(([, dx, dy]) => clear(storeys[n], -dx, -dy) && clear(storeys[n + 1], dx, dy)) ?? STEPS[2])[0];
+}
+
 /** [{storey, width, height, rgba}, ...]: each storey, with one tile of ground (or dark, upstairs) round the house. */
 export function drawHousePlan(code, sprite) {
   const storeys = readHousePlan(code), cells = storeys.flatMap(s => [...s.keys()].map(k => k.split(',').map(Number)));
@@ -62,13 +71,13 @@ export function drawHousePlan(code, sprite) {
     const tiles = [...level].map(([k, c]) => [...k.split(',').map(Number), c]);
     for (const [x, y, c] of tiles) put(x, y, ...(FLOOR[c.floor] ?? FLOOR.w));
     // the stairwell: the top of the flight, seen through the opening
-    for (const [k, c] of storeys[n - 1] ?? []) if (c.piece === 'U') { const [x, y] = k.split(',').map(Number); put(x, y, 'icons/obj/stairs.dmi', 'wood_stairs', S, 0.55); }
+    for (const [k, c] of storeys[n - 1] ?? []) if (c.piece === 'U') { const [x, y] = k.split(',').map(Number); put(x, y, 'icons/obj/stairs.dmi', 'wood_stairs', stairsClimb(storeys, n - 1, x, y), 0.55); }
     for (const [x, y, c] of tiles.sort((a, b) => a[1] - b[1] || a[0] - b[0])) {
       const family = FAMILY[c.piece];
       if (family && WINDOW.has(c.piece)) put(x, y, WINDOWS, `${family}_window${joins(x, y)}`);
       else if (family) put(x, y, WALLS, `${family}${joins(x, y)}`);
       else if (c.piece === 'D') put(x, y, 'icons/obj/doors/material_doors_leonister.dmi', 'wood', joins(x, y) & (N | S) ? E : S);
-      else if (c.piece === 'U') put(x, y, 'icons/obj/stairs.dmi', 'wood_stairs');
+      else if (c.piece === 'U') put(x, y, 'icons/obj/stairs.dmi', 'wood_stairs', stairsClimb(storeys, n, x, y));
       else if (c.piece === 'R') put(x, y, STRUCTURES, 'support_h');
       if (c.furniture === 'a') {
         // a chair faces the table beside it

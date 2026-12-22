@@ -274,7 +274,7 @@
 					update_transparency(1)
 			else if (is_window_opening(S))
 				var/found = FALSE
-				for(var/obj/structure/SS in S.loc)
+				for(var/obj/structure/SS in storey_contents(S.loc, S))
 					if (istype(SS, /obj/structure/simple_door) || istype(SS, /obj/structure/curtain))
 						if (SS.opacity)
 							update_transparency(0)

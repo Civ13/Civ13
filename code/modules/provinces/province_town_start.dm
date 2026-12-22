@@ -32,12 +32,20 @@
 		return null
 	return seat
 
-// One town's name, e.g. "Town of Rome in the Lowlands".
+// One town's name, e.g. "Town of Rivermen in the Lowlands", or "Town of Newport
+// (Rivermen) in the Lowlands" once its faction has named it.
 /// Returns the display title of the town in province c, with its rank and holder.
 /proc/town_title(c)
 	var/datum/province_map/P = map.province_map()
 	var/where = P && P.names[c] ? " in the [P.names[c]]" : ""
-	return "[province_rank_name(province_rank_effective(c))] of [province_group_name(province_holder_of(c))][where]"
+	var/group = province_holder_of(c)
+	var/called = province_group_name(group)
+	// The name its faction gave the town the hall stands in (faction_towns.dm).
+	var/obj/structure/faction_hall/seat = province_seat(c, group)
+	var/own_name = seat ? map.faction_town_name_at(seat.faction, get_turf(seat)) : null
+	if (own_name && own_name != called)
+		called = "[own_name] ([called])"
+	return "[province_rank_name(province_rank_effective(c))] of [called][where]"
 
 // The lobby label for one town, e.g. "Near the Town of Rome in the Lowlands".
 /// Returns the lobby label for starting near the town in province c.

@@ -222,7 +222,9 @@
 			var/turf/T = locate(cx, cy, S.eye_z)
 			if(!T)
 				continue
-			if(context.decision_snapshot(T, S, "visual") == LOS_DENY)
+			// The water under a wall of a hull under way is hidden with what lies
+			// beyond: the wall slides off it by up to half a tile.
+			if(context.decision_snapshot(T, S, "visual") == LOS_DENY || (deck && los_deck_walled(deck, T)))
 				var/image/turf_mask = hidden_image(T)
 				next[T] = turf_mask
 				next_owned[turf_mask] = TRUE

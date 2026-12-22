@@ -34,7 +34,7 @@
 		// Only the map's startup pass takes same-tile papers as initial posts.
 		if (!world_setup_finished)
 			var/count = noticeboard_post_count()
-			for (var/obj/item/weapon/paper/P in loc)
+			for (var/obj/item/weapon/paper/P in storey_contents(loc, src))
 				if (count >= NOTICEBOARD_MAX_POSTS)
 					break
 				if (P.forceMove(src) && P.loc == src)
@@ -103,11 +103,11 @@
 	if (!isturf(T) || T.density || !(facing in cardinal) || !painting_is_wall_turf(get_step(T, facing)))
 		to_chat(user, SPAN_WARNING("Face a solid wall beside the board to hang it."))
 		return
-	for (var/obj/structure/noticeboard/B in T)
+	for (var/obj/structure/noticeboard/B in storey_contents(T, src))
 		if (B != src && B.board_mount_dir == facing)
 			to_chat(user, SPAN_WARNING("A noticeboard already hangs there."))
 			return
-	for (var/obj/structure/banner/B in T)
+	for (var/obj/structure/banner/B in storey_contents(T, src))
 		if (B.banner_mount_dir == facing)
 			to_chat(user, SPAN_WARNING("A banner already hangs there."))
 			return

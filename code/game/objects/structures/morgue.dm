@@ -76,7 +76,7 @@
 
 /obj/structure/morgue/attack_hand(mob/user as mob)
 	if (connected)
-		for (var/atom/movable/A as mob|obj in connected.loc)
+		for (var/atom/movable/A as mob|obj in storey_contents(connected.loc, connected))
 			if (!( A.anchored ))
 				A.forceMove(src)
 		playsound(loc, 'sound/items/Deconstruct.ogg', 50, TRUE)

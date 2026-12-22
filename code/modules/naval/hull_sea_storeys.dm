@@ -498,6 +498,10 @@ var/global/list/sea_dived_hulls
 	var/datum/hull_ledger/L = sea_dived_ledger_at(T)
 	return L && mover.aloft_in != L.craft && storey_of(mover) >= L.dive_storey + L.sea_lowest_deck()
 
+/// Returns TRUE when A stands on another tile and only lies over T because the vessel carrying it is drawn off her tiles: it is not in the way on T.
+/proc/aloft_overhang(atom/movable/A, turf/T)
+	return A.loc != T && A.bound_width <= world.icon_size && A.bound_height <= world.icon_size
+
 // The crew walk about her decks; the step that would take them off is refused
 // (mob_movement.dm, aloft_step).
 /// Steps this human aboard a dived submarine one tile in direct across her deck. Returns TRUE when they moved.
@@ -521,10 +525,10 @@ var/global/list/sea_dived_hulls
 		to_chat(src, SPAN_WARNING("The sea presses on her hull all round. Surface her to go out on deck."))
 		return FALSE
 	for (var/atom/movable/O in here) // any storey: aloft_in picks who rides
-		if (O != src && O.aloft_in == C && (O.flags & ON_BORDER) && !O.CheckExit(src, dest))
+		if (O != src && O.aloft_in == C && (O.flags & ON_BORDER) && !aloft_overhang(O, here) && !O.CheckExit(src, dest))
 			return FALSE
 	for (var/atom/movable/O in dest) // any storey: aloft_in picks who rides
-		if (O != src && O.density && O.aloft_in == C && !O.CanPass(src, here, 1.5))
+		if (O != src && O.density && O.aloft_in == C && !aloft_overhang(O, dest) && !O.CanPass(src, here, 1.5))
 			return FALSE
 	forceMove(dest)
 	step_x = 0

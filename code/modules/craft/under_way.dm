@@ -182,7 +182,7 @@
 		.++
 		if (marks)
 			path_markers += new /obj/effect/vessel_path(D)
-		for (var/mob/living/M in D)
+		for (var/mob/living/M in storey_contents_at(D, 0))
 			path_warned++
 			if (M.client)
 				to_chat(M, SPAN_DANGER("The [name] is about to move over you. Get clear!"))

@@ -503,6 +503,14 @@ class DoormanTests(base.GaiaHostTests):
             door.step()
         self.assertEqual(['broken', 'ok', 'broken', 'ok'], calls)
 
+    def test_a_long_supervise_pass_is_written_down(self):
+        def slow():
+            self.clock[0] += doorman.SLOW_SUPERVISE_SECONDS
+        door = doorman.Doorman([self.host], self.machine, clock=lambda: self.clock[0], wall=lambda: self.clock[0], supervisors=[slow])
+        with mock.patch('builtins.print') as said:
+            door.step()
+        self.assertIn('"supervise_slow_seconds": %d' % doorman.SLOW_SUPERVISE_SECONDS, said.call_args_list[0].args[0])
+
     def test_meminfo(self):
         self.assertEqual(gaia_host.parse_meminfo('MemTotal: 16000000 kB\nMemAvailable:    2097152 kB\n'), 2048)
         self.assertIsNone(gaia_host.parse_meminfo('MemTotal: 16000000 kB\n'))

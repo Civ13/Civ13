@@ -6184,6 +6184,34 @@ def ingest_player_activity(group, now=None):
     return read
 
 
+_activity_reads = {}  # group root -> the thread reading its player activity
+
+
+def start_player_activity(group, read=ingest_player_activity):
+    """Runs ingest_player_activity in a thread of its own, one per group. On a busy disk a read
+    has taken 11 minutes, and the host service watches every world from the thread that asks."""
+    root = str(group['root'])
+    running = _activity_reads.get(root)
+    if running and running.is_alive():
+        return running
+
+    def work():
+        said = {'time': int(time.time())}
+        try:
+            count = read(group)
+            if count is None:
+                return
+            said['player_activity'] = count
+        except Exception as error:  # a side job: said, and tried again on the next pass
+            said['player_activity_error'] = str(error)[:300]
+        said['seconds'] = round(time.time() - said['time'])
+        print(json.dumps(said), flush=True)
+
+    _activity_reads[root] = threading.Thread(target=work, name='player-activity', daemon=True)
+    _activity_reads[root].start()
+    return _activity_reads[root]
+
+
 def player_activity_module():
     if str(TRANSFER_TOOLS.parents[1]) not in sys.path:
         sys.path.insert(0, str(TRANSFER_TOOLS.parents[1]))
@@ -6289,14 +6317,9 @@ def supervise(group, start=detach):
             started['expeditions'] = opened
     except (OSError, RuntimeError, ValueError, KeyError) as error:
         started['expeditions_error'] = str(error)[:300]
-    # Player activity (docs/player-activity.md) is read into the host database
-    # every PLAYER_ACTIVITY_MINUTES; a side job that never touches the helpers.
-    try:
-        read = ingest_player_activity(group)
-        if read is not None:
-            started['player_activity'] = read
-    except (OSError, ValueError, KeyError, sqlite3.Error) as error:
-        started['player_activity_error'] = str(error)[:300]
+    # Player activity (docs/player-activity.md) is read into the host database every
+    # PLAYER_ACTIVITY_MINUTES, beside this pass so a slow disk holds nothing else up.
+    start_player_activity(group)
     # Daily maintenance (daily_maintenance.py): today's run starts at its time; a side job too.
     try:
         day = daily_maintenance.ensure(_THIS, group, start)

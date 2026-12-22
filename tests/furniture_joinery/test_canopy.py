@@ -49,6 +49,7 @@ class World:
                         typed=lambda site, path: [obj for obj in (site.contents if hasattr(site, 'contents') else site)
                                                   if obj.type.startswith(path)],
                         range=lambda radius, site: list(self.site.contents) + list(self.neighbor.contents),
+                        storey_contents=lambda site, who: site,  # all on one storey here
                         construct=self.new, qdel=self.delete, to_chat=lambda *args: None,
                         do_after=lambda *args: self.wait(), AREA_OUTSIDE=1)
         self.ready = project('/proc/canopy_actor_ready(', 'user,site,save_epoch', self.env)
