@@ -24,6 +24,9 @@ WAIST = 20
 WIDE = 18         # a crinoline covers the hands from this row down
 HANDS_END = 21    # sleeves and gloves stop here; what hangs lower beside a hand is skirt
 KNEE = 26
+CAP = 2           # rows a forearm and a shin reach past their joint, rounded off, so a bent limb stays whole
+NECK = 2          # rows of collar that go with the head, so a lifted chin shows no gap
+HIP_TOP = 19      # a thigh starts this high under the trunk, so a raised leg stays joined to it
 SEAT = 1          # side on, how far the thigh and the arm reach past their skin at the back
 FILL_SHIFT = 4    # dancing.dm draws the trunk behind the near arm from this many pixels ahead
 
@@ -75,7 +78,15 @@ def owners(limbs, d):
     return full
 
 
-def part_masks(full):
+def capped(limbs, limb, d, x, rows):
+    """Whether column x is in the rounded end of a limb, this many rows past its joint."""
+    if not 1 <= rows <= CAP:
+        return False
+    columns = [px for px, _ in limbs[limb, d]]
+    return bool(columns) and min(columns) + rows - 1 <= x <= max(columns) - rows + 1
+
+
+def part_masks(full, limbs, d):
     masks = {part: set() for part in PARTS}
     for (x, y), limb in full.items():
         p = (x, y)
@@ -88,22 +99,28 @@ def part_masks(full):
         if limb == 'head':
             masks['head'].add(p)
         elif limb.endswith(('_arm', '_hand')):
-            if y <= ELBOW:
+            if y <= ELBOW or capped(limbs, side + '_arm', d, x, y - ELBOW):
                 masks[side + '_upper'].add(p)
-            if ELBOW - 1 <= y <= HANDS_END:
+            if ELBOW - 1 <= y <= HANDS_END or capped(limbs, side + '_arm', d, x, ELBOW - 1 - y):
                 masks[side + '_fore'].add(p)
             if y <= SHOULDER or y > HANDS_END:
                 masks['torso'].add(p)
         elif limb.endswith(('_leg', '_foot')):
             if y <= KNEE:
                 masks[side + '_thigh'].add(p)
-            if y >= KNEE - 1:
+            if y >= KNEE - 1 or capped(limbs, side + '_leg', d, x, KNEE - 1 - y):
                 masks[side + '_shin'].add(p)
             masks['lower'].add(p)
         else:
             masks['torso'].add(p)
             if y >= WAIST:
                 masks['lower'].add(p)
+        if limb == 'torso' and abs(x - 15) <= 2 and any((x, y - up) in limbs['head', d] for up in range(1, NECK + 1)):
+            masks['head'].add(p)
+        if limb in ('torso', 'groin') and HIP_TOP <= y < KNEE:
+            for leg in ('r', 'l'):
+                if capped(limbs, leg + '_leg', d, x, 1):
+                    masks[leg + '_thigh'].add(p)
     return masks
 
 
@@ -135,7 +152,7 @@ def main():
     limbs = limb_pixels()
     sheet = Image.new('RGBA', (32 * 8, 32 * 8))
     lines = ['# BEGIN DMI', 'version = 4.0', '\twidth = 32', '\theight = 32']
-    by_dir = [side_view(part_masks(owners(limbs, d)), d, limbs) for d in range(4)]
+    by_dir = [side_view(part_masks(owners(limbs, d), limbs, d), d, limbs) for d in range(4)]
     index = 0
     for part in PARTS:
         lines += [f'state = "{part}"', '\tdirs = 4', '\tframes = 1']
