@@ -16,7 +16,7 @@
 
 /// Tells the page whether Discord user id has a verified BYOND account. With a name in req it asks the bot for a
 /// code, or with check to look for it; the page asks again until the answer is there.
-/datum/agent_control/proc/discord_link(id, list/req)
+/datum/agent_control/proc/discord_account_link(id, list/req)
 	if (!agent_player_links_current())
 		agent_fail("wait", "Linked accounts can't be checked right now. Try again in a minute.")
 	var/linked = discord_linked_ckey(id)
