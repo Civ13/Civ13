@@ -36,6 +36,10 @@ STEEL_LO = (92, 95, 106)
 CONE = (24, 24, 30)
 CONE_HI = (66, 68, 80)
 LAMP_OFF = (92, 104, 124)
+# Truss is painted black, as stage truss often is: bright tubes with lacing between them make a bold zigzag.
+TUBE = (62, 64, 74)
+TUBE_HI = (84, 87, 99)
+LACE = (46, 48, 56)
 LAMP_ON = (255, 246, 214)
 
 
@@ -182,18 +186,17 @@ def mover(on):
 
 
 def truss(vertical=False):
-    """Aluminium box truss with a diagonal lacing, see-through between the tubes."""
+    """Black box truss with a diagonal lacing, see-through between the tubes."""
     c = Pic()
+    for x0, x1 in ((0, 8), (16, 24)):
+        for up in (0, 1):
+            c.line(x0, 19 - up, x1, 13 - up, LACE)
+            c.line(x1, 13 - up, x0 + 15, 19 - up, LACE)
     for y in (10, 21):
-        c.rect(0, y - 1, 31, y + 1, STEEL)
-        c.rect(0, y - 1, 31, y - 1, STEEL_HI)
+        c.rect(0, y - 1, 31, y + 1, TUBE)
+        c.rect(0, y - 1, 31, y - 1, TUBE_HI)
         c.rect(0, y + 2, 31, y + 2, INK)
         c.rect(0, y - 2, 31, y - 2, INK)
-    for x0, x1 in ((0, 8), (16, 24)):
-        c.line(x0, 19, x1, 13, STEEL_LO)
-        c.line(x1, 13, x0 + 15, 19, STEEL_LO)
-        c.line(x0, 18, x1, 12, sh(STEEL, 0.9))
-        c.line(x1, 12, x0 + 15, 18, sh(STEEL, 0.9))
     if vertical:
         c.im = c.im.transpose(Image.ROTATE_90)
         c.px = c.im.load()
@@ -201,13 +204,12 @@ def truss(vertical=False):
 
 
 def truss_corner():
+    """A plain plate that joins four lengths of truss, with a bolt at each corner."""
     c = Pic()
-    c.box(7, 7, 24, 24, STEEL_LO)
-    c.box(10, 10, 21, 21, STEEL)
-    for x in (9, 22):
-        for y in (9, 22):
-            c.p(x, y, STEEL_HI)
-    c.disc(15.5, 15.5, 2.4, INK)
+    c.box(7, 7, 24, 24, TUBE)
+    for x in (10, 21):
+        for y in (10, 21):
+            c.p(x, y, STEEL_LO)
     return c
 
 
@@ -257,9 +259,9 @@ def cable_ramp():
     c.rect(0, 10, 31, 21, INK)
     c.rect(0, 11, 31, 20, (62, 62, 68))
     c.rect(0, 11, 31, 11, (92, 92, 98))
-    c.rect(0, 14, 31, 17, (176, 142, 46))
-    c.rect(0, 14, 31, 14, (206, 172, 70))
-    c.rect(0, 17, 31, 17, (134, 106, 34))
+    c.rect(0, 14, 31, 17, (92, 82, 56))
+    c.rect(0, 14, 31, 14, (108, 97, 68))
+    c.rect(0, 17, 31, 17, (78, 70, 50))
     c.rect(0, 20, 31, 20, (44, 44, 50))
     return c
 
@@ -296,6 +298,44 @@ def club_carpet():
     return c
 
 
+def gallery_front(piece):
+    """-> four pictures of the solid front of a gallery, in the pieces railing_built.dm joins:
+    the front itself ("mid"), its posts at end "a" and "b", or all of it."""
+    face, rail, post = (54, 56, 68), (96, 100, 114), (72, 75, 88)
+    out = []
+    for d in "SNEW":
+        c = Pic()
+        if d in "SN":
+            top = 19 if d == "S" else 0
+            tone = face if d == "S" else sh(face, 0.82)
+            if piece in ("mid", "all"):
+                c.rect(0, top, 31, top + 11, tone)
+                c.rect(0, top, 31, top + 1, rail)
+                c.rect(0, top + 2, 31, top + 2, sh(tone, 0.72))
+                c.rect(0, top + 11, 31, top + 11, INK)
+            # End a is the east end of a south front and the west end of a north one.
+            for end, x in (("a", 28 if d == "S" else 0), ("b", 0 if d == "S" else 28)):
+                if piece in (end, "all"):
+                    c.rect(x, top, x + 3, top + 12 - (d == "S"), post)
+                    c.rect(x, top, x + 3, top + 1, rail)
+                    c.rect(x, top + 11, x + 3, top + 11, INK)
+        else:
+            x = 28 if d == "E" else 0
+            if piece in ("mid", "all"):
+                c.rect(x, 0, x + 3, 31, face)
+                c.rect(x if d == "W" else x + 2, 0, x + 1 if d == "W" else x + 3, 31, rail)
+            # The north end of a side is only its top; the south end stands at full height.
+            north, south = ("a", "b") if d == "E" else ("b", "a")
+            if piece in (north, "all"):
+                c.rect(x, 0, x + 3, 1, rail)
+            if piece in (south, "all"):
+                c.rect(x, 20, x + 3, 31, post)
+                c.rect(x, 20, x + 3, 21, rail)
+                c.rect(x, 31, x + 3, 31, INK)
+        out.append(c.im)
+    return out
+
+
 def crowd_barrier():
     """The barrier in front of a stage: one solid panel with a padded top, no bars."""
     c = Pic()
@@ -322,7 +362,7 @@ def stage_lip():
 
 
 def mirror_ball():
-    """A hung mirror ball: small facets shaded round, no hard contrast between them."""
+    """A hung mirror ball, shaded round. A net of facets would be a checker, so it only has a few glints."""
     c = Pic()
     c.rect(15, 0, 16, 5, STEEL_LO)
     c.disc(15.5, 16, 10.6, INK)
@@ -334,9 +374,10 @@ def mirror_ball():
                 continue
             lit = 0.62 + 0.5 * max(0, -dx * 0.55 - dy * 0.65 + math.sqrt(1 - r) * 0.5)
             tone = mix((112, 122, 142), (196, 204, 218), min(1, max(0, lit - 0.4)))
-            if (x + (y // 3)) % 3 == 0 or y % 3 == 0:
-                tone = sh(tone, 0.9)
             c.p(x, y, tone)
+    for x, y in ((14, 9), (19, 13), (9, 16), (15, 18), (21, 19), (12, 22), (18, 23)):
+        c.rect(x, y, x + 1, y, sh(c.px[x, y][:3], 1.12))
+        c.rect(x, y + 1, x + 1, y + 1, sh(c.px[x, y][:3], 0.95))
     c.p(11, 11, (244, 246, 250))
     c.p(12, 11, (244, 246, 250))
     c.p(11, 12, (244, 246, 250))
@@ -502,14 +543,14 @@ def amp_rack(on):
 def truss_leg():
     c = Pic(32, 64)
     for x in (10, 20):
-        c.rect(x - 1, 0, x + 1, 58, STEEL)
-        c.rect(x - 1, 0, x - 1, 58, STEEL_HI)
+        c.rect(x - 1, 0, x + 1, 58, TUBE)
+        c.rect(x - 1, 0, x - 1, 58, TUBE_HI)
         c.rect(x + 2, 0, x + 2, 58, INK)
         c.rect(x - 2, 0, x - 2, 58, INK)
     for y in range(0, 56, 14):
-        c.line(12, y, 18, y + 7, STEEL_LO)
-        c.line(18, y + 7, 12, y + 13, STEEL_LO)
-    c.box(4, 57, 26, 61, STEEL_LO)
+        c.line(12, y, 18, y + 7, LACE)
+        c.line(18, y + 7, 12, y + 13, LACE)
+    c.box(4, 57, 26, 61, TUBE)
     c.shadow(5, 25, 62)
     return c
 
@@ -617,6 +658,8 @@ def sheets():
             one("flight_case", flight_case()), one("cable_ramp", cable_ramp()),
             one("stage_deck", stage_deck()), one("stage_lip", stage_lip()), one("dance_floor", dance_floor()),
             one("club_carpet", club_carpet()), one("crowd_barrier", crowd_barrier()),
+            ("gallery_front", 4, gallery_front("all")), ("gallery_front_mid", 4, gallery_front("mid")),
+            ("gallery_front_post_a", 4, gallery_front("a")), ("gallery_front_post_b", 4, gallery_front("b")),
             one("mirror_ball", mirror_ball()), one("confetti", confetti()),
             one("glow_stick", glow_stick(False)), one("glow_stick_on", glow_stick(True)), one("headphones", headphones()),
         ]),

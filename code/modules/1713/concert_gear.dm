@@ -129,7 +129,7 @@
 
 /obj/structure/concert/truss
 	name = "lighting truss"
-	desc = "Light aluminium framework that lamps and speakers hang from."
+	desc = "Black aluminium framework that lamps and speakers hang from."
 	icon_state = "truss"
 	density = FALSE
 	layer = LIGHT_FIXTURE_CEILING_LAYER
@@ -142,7 +142,7 @@
 
 /obj/structure/concert/truss_leg
 	name = "truss tower"
-	desc = "An upright of aluminium framework that holds up a lighting truss."
+	desc = "An upright of black aluminium framework that holds up a lighting truss."
 	icon = 'icons/obj/concert_tall.dmi'
 	icon_state = "truss_leg"
 
@@ -233,6 +233,19 @@
 	name = "stage barrier"
 	desc = "A steel barrier with a solid front and a padded top, for a crowd to lean on."
 	icon_state = "crowd_barrier"
+
+/// The front of a gallery. It is one plain panel: glass panes with a glint each, or bars, make stripes along a whole hall.
+/obj/structure/railing/built/gallery_front
+	name = "gallery front"
+	desc = "A solid, waist-high panel with a steel rail on top along the edge of a gallery."
+	icon = 'icons/obj/concert.dmi'
+	icon_state = "gallery_front"
+	railing_style = "gallery_front"
+	railing_post_width = 4
+	material_name = "steel"
+	health = 300
+	maxhealth = 300
+	flammable = FALSE
 
 /obj/structure/concert/cable_ramp
 	name = "cable ramp"
@@ -442,6 +455,25 @@
 	density = TRUE
 	lamp_y = 20
 	colours = list("#FFE9C4")
+
+/// The steady lamp of a bar, lounge or back room. It has no beam, so a desk's cues leave it alone.
+/obj/structure/concert/light/house
+	name = "house light"
+	desc = "A soft, warm lamp hung from the ceiling. It stays on through the show, so that people can find the bar."
+	icon = 'icons/obj/light_fixtures.dmi'
+	icon_state = "electric_pendant"
+	base_state = "electric_pendant"
+	throws = null
+	lit_range = 6
+	lit_power = 0.7
+	colours = list("#FFD9AE")
+	layer = LIGHT_FIXTURE_CEILING_LAYER
+	alpha = LIGHT_FIXTURE_CEILING_ALPHA
+
+/obj/structure/concert/light/house/switch_on()
+	on = TRUE
+	update_icon()
+	set_light(lit_range, lit_power, blend_colours(palette()))
 
 /obj/structure/concert/light/screen
 	name = "video screen"

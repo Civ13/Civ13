@@ -52,7 +52,7 @@ CARPET = "/obj/covers/club_carpet"
 FINISH = {"wood": CARPET + "/umber", "steel": "/obj/covers/dance_floor", "purple": CARPET + "/plum", "blue": CARPET + "/navy", "red": CARPET + "/wine",
           "teal": CARPET + "/teal", "black": CARPET}
 DANCE, DECK, LIP = "/obj/covers/dance_floor", "/obj/covers/stage_deck", "/obj/covers/stage_deck/lip"
-GLASS = "/obj/structure/railing/built/glass"
+FRONT = "/obj/structure/railing/built/gallery_front"
 PIPE = "/obj/structure/railing/built/steel_pipe"
 VIOLET, SEA, ROSE, AMBER, INDIGO = "#7A5CFF", "#22A6C8", "#C64B9A", "#E0934A", "#4A62E0"
 
@@ -315,10 +315,20 @@ def wall_lights(level):
         inside = lambda dx, dy: level.char.get((x + dx, y + dy), "#") not in "#=+ ~"
         if y > 6 and not 14 <= y <= 30 and x % 4 == 1 and inside(0, -1):
             level.add(x, y, thing("light:2"))
+        if y == 31 and x % 6 == 2 and inside(0, 1):
+            level.add(x, y, thing("light:1"))
         elif y == 6 and x % 5 == 0 and inside(0, 1):
             level.add(x, y, thing("light:1"))
         elif x in (BX, BX + 31) and y % 6 == 3 and inside(1 if x == BX else -1, 0):
             level.add(x, y, thing("light:4" if x == BX else "light:8"))
+
+
+def house_lights(level):
+    """Warm lamps over the bars, lounges and back rooms, which the stage lights don't reach."""
+    for c in (4, 7, 13, 18, 24, 28):
+        for y in (34, 9):
+            if level.char.get((BX + c, y), "#") not in "#=+ ":
+                level.add(BX + c, y, thing("=" + C + "light/house", on=1))
 
 
 def street(level):
@@ -397,22 +407,24 @@ def build():
     rows(second, 30, FLOOR_2, lambda c, y: "steel" if y >= 29 else "wood", INSIDE)
     rows(second, 13, [DOORS_S2] + FRONT_2 + [STREET_1], lambda c, y: "black" if c > 6 and y >= 9 else "wood", INSIDE)
 
-    # Truss, hung over the open middle at the height of the second gallery, with its lamps.
-    for y in (24, 18):
+    # Truss, hung over the open middle at the height of the second gallery, with its lamps. The back one hangs over the
+    # top of the video screen and the front one over the crowd, so neither crosses the DJ, from above or from the side.
+    for y, up in ((27, 14), (18, 0)):
         for c in range(4, 28):
-            second.add(BX + c, y, thing("=" + C + "truss"))
+            second.add(BX + c, y, thing("=" + C + "truss", pixel_y=up))
         for i, c in enumerate((5, 8, 11, 14, 17, 20, 23, 26)):
             pair = (VIOLET, SEA) if i % 2 == (y == 18) else (ROSE, INDIGO)
-            second.add(BX + c, y, lamp("mover", round((i * 3 + (y == 18) * 4) % 8 / 8, 3), *pair, rest_angle=round((3.5 - i) * -5)))
+            second.add(BX + c, y, lamp("mover", round((i * 3 + (y == 18) * 4) % 8 / 8, 3), *pair, rest_angle=round((3.5 - i) * -5), pixel_y=up))
     for c in (6, 25):
-        second.add(BX + c, 24, thing("=" + C + "line_array"))
+        second.add(BX + c, 25, thing("=" + C + "line_array", pixel_y=16))
     second.add(BX + 15, 21, thing("=" + C + "mirror_ball", pixel_x=16))
 
     hall_x, hall_y = range(BX + 1, BX + 31), range(14, 31)
-    rails(first, hall_x, hall_y, GLASS)
-    rails(second, hall_x, hall_y, GLASS)
+    rails(first, hall_x, hall_y, FRONT)
+    rails(second, hall_x, hall_y, FRONT)
     for level in (ground, first, second):
         wall_lights(level)
+        house_lights(level)
 
     # The roof: a terrace in front, plant behind, glass over the hall (open here, so that cameras see in).
     for top, lines in ((BTOP, ROOF_N), (13, ROOF_S)):
