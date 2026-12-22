@@ -3,8 +3,8 @@
 24 rooms, drawn as text in [`rooms.py`](../../tools/liminal_maps/rooms.py), furniture
 included. A generated map takes twelve of them: an arrival room, three main-floor
 rooms with a side room each, the stairs, two lower-floor rooms, a service room and
-an exit. The two pictures are renders of two booted worlds, with every main-floor
-room and most of the others.
+an exit. The two pictures are renders of two booted worlds, with
+most of the rooms in them.
 
 ![Main floor](rooms/main-floor.png)
 

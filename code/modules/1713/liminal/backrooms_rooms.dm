@@ -3,7 +3,7 @@
 
 /turf/wall/backrooms
 	name = "papered wall"
-	desc = "Yellow wallpaper, printed with small arrows. They all point up."
+	desc = "Yellow wallpaper, printed with small arrows that all point up."
 	icon = 'icons/turf/backrooms_walls.dmi'
 	icon_state = "paper0"
 	/// First part of the icon state; the junction with the walls around it (0-15) follows.
@@ -41,7 +41,7 @@
 
 /turf/wall/backrooms/tile
 	name = "tiled wall"
-	desc = "Clean white tiles. The grout is still wet."
+	desc = "Clean white tiles with wet grout."
 	icon_state = "tile0"
 	skin = "tile"
 
@@ -61,7 +61,7 @@
 
 /turf/floor/carpet/backrooms/damp
 	name = "damp carpet"
-	desc = "It squelches. The water has no smell."
+	desc = "Mono-yellow carpet, soaked through. It squelches underfoot."
 	icon_state = "damp0"
 
 /turf/floor/carpet/backrooms/office
@@ -89,7 +89,7 @@
 
 /obj/structure/lamp/lamp_big/alwayson/backrooms
 	name = "ceiling light"
-	desc = "A fluorescent panel set into the ceiling. It hums."
+	desc = "A humming fluorescent panel set into the ceiling."
 	icon = 'icons/obj/backrooms_light.dmi'
 	icon_state = "panel_on"
 	base_icon = "panel"
@@ -101,7 +101,7 @@
 	layer = LIGHT_FIXTURE_CEILING_LAYER
 
 /obj/structure/lamp/lamp_big/alwayson/backrooms/dead
-	desc = "A fluorescent panel set into the ceiling. It is dark."
+	desc = "A dark fluorescent panel set into the ceiling."
 	icon_state = "panel_broken"
 	lamp_broken = TRUE
 	on = FALSE
@@ -153,7 +153,7 @@
 	return made[key]
 
 /obj/structure/swallowed/attack_hand(mob/user)
-	to_chat(user, SPAN_NOTICE("You pull at \the [src]. It might as well be part of the building."))
+	to_chat(user, SPAN_NOTICE("You pull at \the [src], but it is part of the building now."))
 
 /obj/structure/swallowed/attackby(obj/item/W, mob/user)
 	return attack_hand(user)
