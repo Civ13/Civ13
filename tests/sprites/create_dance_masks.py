@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'icons/mob/human_races/r_human.dmi'
 OUT = ROOT / 'icons/effects/dance_masks.dmi'
 LIMBS = ('head', 'torso', 'groin', 'r_arm', 'l_arm', 'r_hand', 'l_hand', 'r_leg', 'l_leg', 'r_foot', 'l_foot')
-PARTS = ('torso', 'lower', 'lower_wide', 'head', 'r_upper', 'r_fore', 'l_upper', 'l_fore', 'r_thigh', 'r_shin', 'l_thigh', 'l_shin', 'fill', 'solid')
+PARTS = ('torso', 'lower', 'lower_wide', 'head', 'r_upper', 'r_fore', 'l_upper', 'l_fore', 'r_thigh', 'r_shin', 'l_thigh', 'l_shin', 'fill', 'solid', 'shadow')
 GROW = 3          # how far a limb reaches past its skin
 SHOULDER = 13     # arm rows down to here also stay on the torso, so a raised arm leaves no notch
 ELBOW = 16
@@ -24,6 +24,7 @@ WAIST = 20
 WIDE = 18         # a crinoline covers the hands from this row down
 HANDS_END = 21    # sleeves and gloves stop here; what hangs lower beside a hand is skirt
 KNEE = 26
+FILL_SHIFT = 4    # dancing.dm draws the trunk behind the near arm from this many pixels ahead
 
 
 def limb_pixels():
@@ -76,6 +77,8 @@ def part_masks(full):
     for (x, y), limb in full.items():
         p = (x, y)
         masks['solid'].add(p)
+        if ((x - 15.5) / 8) ** 2 + ((y - 29.5) / 2.2) ** 2 <= 1:
+            masks['shadow'].add(p)
         side = limb[0]
         if y >= WIDE:
             masks['lower_wide'].add(p)
@@ -101,7 +104,7 @@ def part_masks(full):
     return masks
 
 
-def side_view(masks, d):
+def side_view(masks, d, limbs):
     """Side on, one arm and one leg are drawn for both: the far ones are copies of the near ones.
     'fill' is the trunk the near arm covers, drawn from the pixels in front of it."""
     if d < 2:
@@ -115,14 +118,21 @@ def side_view(masks, d):
         both = masks['r' + joint] | masks['l' + joint]
         masks['r' + joint], masks['l' + joint] = both, set(both)
     masks['torso'] -= masks['fill']
+    # Only the trunk behind the arm, and a pixel of cloth at its back, and never from the arm itself.
+    ahead = FILL_SHIFT if d == 2 else -FILL_SHIFT
+    trunk = limbs['torso', d] | limbs['groin', d]
+    arm = limbs[near + '_arm', d] | limbs[near + '_hand', d]
+    step = 1 if d == 2 else -1
+    masks['fill'] = {(x, y) for x, y in masks['fill']
+                     if ((x, y) in trunk or (x + step, y) in trunk) and (x + ahead, y) in trunk and (x + ahead, y) not in arm}
     return masks
 
 
 def main():
     limbs = limb_pixels()
-    sheet = Image.new('RGBA', (32 * 8, 32 * 7))
+    sheet = Image.new('RGBA', (32 * 8, 32 * 8))
     lines = ['# BEGIN DMI', 'version = 4.0', '\twidth = 32', '\theight = 32']
-    by_dir = [side_view(part_masks(owners(limbs, d)), d) for d in range(4)]
+    by_dir = [side_view(part_masks(owners(limbs, d)), d, limbs) for d in range(4)]
     index = 0
     for part in PARTS:
         lines += [f'state = "{part}"', '\tdirs = 4', '\tframes = 1']

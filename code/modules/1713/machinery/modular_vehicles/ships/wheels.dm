@@ -63,6 +63,10 @@
 			user = null
 	else
 		user = m
+		if (ishuman(user))
+			var/mob/living/human/H = user
+			H.limb_helm = src
+			H.limb_seat()
 		do_html(user)
 
 /obj/structure/vehicleparts/shipwheel/Topic(href, href_list, hsrc)

@@ -152,6 +152,8 @@ Proc for attack log creation, because really why not
 	var/workload = user.survival_action_started(target)
 
 	var/holding = user.get_active_hand()
+	var/mob/living/human/worker = ishuman(user) ? user : null
+	var/work_motion = worker ? worker.limb_work_start(target, time) : 0 // limb_work.dm
 	var/datum/progressbar/progbar
 	if (progress)
 		progbar = new(user, time, target)
@@ -182,6 +184,8 @@ Proc for attack log creation, because really why not
 	if (. && handover && !handover.handover_current(generation, TRUE))
 		. = FALSE
 	user.may_do_mob = TRUE
+	if (work_motion && worker)
+		worker.limb_work_stop(work_motion)
 	user.survival_action_finished(workload)
 
 	if (progbar)
@@ -232,6 +236,9 @@ Proc for attack log creation, because really why not
 	var/original_step_y = user.step_y
 
 	var/holding = user.get_active_hand()
+
+	var/mob/living/human/worker = ishuman(user) ? user : null
+	var/work_motion = worker ? worker.limb_work_start(target, delay) : 0 // limb_work.dm
 
 	var/datum/progressbar/progbar
 	if (progress)
@@ -289,6 +296,8 @@ Proc for attack log creation, because really why not
 		. = FALSE
 	if (mining_context && !mining_context.valid(user, target))
 		. = FALSE
+	if (work_motion && worker)
+		worker.limb_work_stop(work_motion)
 	if (user)
 		if (check_for_repeats)
 			user.may_do_after = TRUE

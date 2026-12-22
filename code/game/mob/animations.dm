@@ -286,6 +286,10 @@ note dizziness decrements automatically in the mob's Life() proc.
 /// Draws one tool strike image on the target and shows it to nearby viewers.
 /datum/resource_work_animation/proc/show_strike()
 	clear_strike()
+	if (ishuman(actor))
+		var/mob/living/human/worker = actor
+		if (worker.dance_rig && worker.dance_rig.mode == LIMBS_WORK)
+			return // the tool in their hand does the striking (limb_work.dm)
 	strike = image(tool.icon, target, tool.icon_state, target.layer + 1)
 	strike.transform *= 0.75
 	// The worker's body leans into the strike (body_motion.dm, transform

@@ -64,11 +64,11 @@ var/list/vocal_emotes = list(
 		switch(act)
 			if ("dance")
 				// "dance-jig" starts a dance; "dance" alone stops one, or sways.
-				if (dance_rig && !param)
+				if (dance_rig && dance_rig.mode == LIMBS_DANCE && !param)
 					start_dance(null)
 					message = "stops dancing."
 				else if (start_dance(param || "sway"))
-					message = dance_rig.partner ? "waltzes with [dance_rig.partner.owner]." : "dances: [dance_rig.dance]."
+					message = dance_rig.partner ? "dances the [dance_rig.dance] with [dance_rig.partner.owner]." : "dances: [dance_rig.dance]."
 				else
 					to_chat(src, "<span class = 'notice'>You can't dance like that here. Dances: [jointext(dance_names(), ", ")].</span>")
 				m_type = 1
