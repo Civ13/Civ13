@@ -95,6 +95,8 @@ this order, then the shared pegs nobody posted. Vehicle
 plans (`CAR`, planes included, and `SUB`) are built by `faction_away_vehicles.dm` at the
 workshops of `faction_presses()`: those members built (kept in
 `recruitment_state()["works"]`), those a plan names, and those in sight of a stockpile.
+A ship (`SHIP`) is built and launched at a slipway of `faction_slipways()` by
+`faction_away_ships.dm`; `slipway_way()` finds the way the post must face for her.
 `note` on the row says what a plan is waiting for.
 
 | proc on `map` | use |
