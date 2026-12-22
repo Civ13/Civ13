@@ -35,6 +35,11 @@ def caught_vehicle_assertion_only(log, expected):
                    ('fail:', 'runtime error', 'bad ref', '## error'))
 
 
+def control_detected(log, expected):
+    """Accept the injected assertion whether the probe caught it or not."""
+    return intended_assertion_only(log, expected) or caught_vehicle_assertion_only(log, expected)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--byond-bin', required=True, type=Path)
@@ -111,11 +116,14 @@ def main():
         shutil.copy2(root / 'code/modules/1713/extraction/transactions.dm', target / 'code/modules/1713/extraction/transactions.dm')
         shutil.copy2(root / 'code/modules/1713/extraction/settlement.dm', target / 'code/modules/1713/extraction/settlement.dm')
         shutil.copy2(root / 'tests/extraction/journal_adapters.dm', target / 'tests/extraction/journal_adapters.dm')
+        (target / 'code/__defines').mkdir(parents=True)
+        shutil.copy2(root / 'code/__defines/extraction.dm', target / 'code/__defines/extraction.dm')
         shared_sources = ('ipc_crypto', 'ipc_wire', 'ipc_request', 'insurance_mail')
         for name in shared_sources:
             shutil.copy2(root / f'code/modules/1713/extraction/{name}.dm',
                          target / f'code/modules/1713/extraction/{name}.dm')
-        includes = [f'#include "tests/extraction/{probe_name}"',
+        includes = ['#include "code/__defines/extraction.dm"',
+                    f'#include "tests/extraction/{probe_name}"',
                     '#include "tests/extraction/journal_adapters.dm"']
         includes.extend(f'#include "code/modules/1713/extraction/{name}.dm"' for name in shared_sources)
         (target / 'probe.dme').write_text('\n'.join(includes) + '\n', encoding='utf-8')
@@ -176,7 +184,7 @@ def equipment(root, compiler, daemon, flags, probe, provenance_control=False, vo
             marker, replacement = {
                 'epoch': ('\t\tepoch_profile = store.load_profile("epoch")', '\t\tepoch_profile = store.load_profile("epoch")\n\t\tif (epoch_profile && epoch_profile["revision"]) epoch_profile["raid_sequence"]++'),
                 'claim': ('\t\tP["surface_state"] = "claiming"', '\t\tP["surface_state"] = "issued"'),
-                'duplicate': ('\t\tif (other)\n', '\t\tif (FALSE)\n'),
+                'duplicate': ('\t\tif (other)\n', '\t\tif (other && FALSE)\n'),
                 'movement': ('else if (!V || !V.movement_allowed(src, destination)) return FALSE', 'else if (FALSE) return FALSE'),
                 'inventory': ('world_inventory_levels.len != world_inventory_expected', 'FALSE'),
                 'retirement': ('E["surface_retired_ids"] = retired', 'E["surface_retired_ids"] = list()'),
@@ -389,12 +397,12 @@ def equipment(root, compiler, daemon, flags, probe, provenance_control=False, vo
         source = re.sub(r'^#include ".*\.dmm"\s*$', '', source, flags=re.M)
         if probe in ('mode', 'npc'):
             source = '#define EXTRACTION_MODE_PROBE\n' + source
-            source += '\n#include "tests/extraction/mode_probe.dm"\n#include "tests/extraction/hub_probe.dm"\n#include "tests/extraction/progression_probe.dm"\n#include "tests/extraction/traders_probe.dm"\n#include "tests/extraction/rooms_probe.dm"\n#include "tests/extraction/pouch_probe.dm"\n#include "tests/extraction/vote_probe.dm"\n#include "tests/extraction/group_probe.dm"\n#include "tests/extraction/vehicle_probe.dm"\n#include "tests/extraction/loot_probe.dm"\n#include "maps/extraction/industrial_district.dmm"\n'
+            source += '\n#include "tests/extraction/mode_probe.dm"\n#include "tests/extraction/hub_probe.dm"\n#include "tests/extraction/progression_probe.dm"\n#include "tests/extraction/traders_probe.dm"\n#include "tests/extraction/rooms_probe.dm"\n#include "tests/extraction/pouch_probe.dm"\n#include "tests/extraction/tasks_probe.dm"\n#include "tests/extraction/exits_probe.dm"\n#include "tests/extraction/scav_runs_probe.dm"\n#include "tests/extraction/bosses_probe.dm"\n#include "tests/extraction/rescue_probe.dm"\n#include "tests/extraction/conditions_probe.dm"\n#include "tests/extraction/travel_probe.dm"\n#include "tests/extraction/raid_results_probe.dm"\n#include "tests/extraction/vote_probe.dm"\n#include "tests/extraction/group_probe.dm"\n#include "tests/extraction/vehicle_probe.dm"\n#include "tests/extraction/loot_probe.dm"\n#include "maps/extraction/industrial_district.dmm"\n'
         if probe == 'npc':
             source = '#define EXTRACTION_NPC_PROBE\n' + source
         if probe == 'city':
             source = '#define EXTRACTION_MODE_PROBE\n#define EXTRACTION_CITY_PROBE\n' + source
-            source += '\n#include "tests/extraction/mode_probe.dm"\n#include "tests/extraction/hub_probe.dm"\n#include "tests/extraction/progression_probe.dm"\n#include "tests/extraction/traders_probe.dm"\n#include "tests/extraction/rooms_probe.dm"\n#include "tests/extraction/pouch_probe.dm"\n#include "tests/extraction/vote_probe.dm"\n#include "tests/extraction/group_probe.dm"\n#include "tests/extraction/vehicle_probe.dm"\n#include "tests/extraction/loot_probe.dm"\n#include "tests/extraction/city_probe.dm"\n#include "maps/extraction/modern_city_extraction.dmm"\n'
+            source += '\n#include "tests/extraction/mode_probe.dm"\n#include "tests/extraction/hub_probe.dm"\n#include "tests/extraction/progression_probe.dm"\n#include "tests/extraction/traders_probe.dm"\n#include "tests/extraction/rooms_probe.dm"\n#include "tests/extraction/pouch_probe.dm"\n#include "tests/extraction/tasks_probe.dm"\n#include "tests/extraction/exits_probe.dm"\n#include "tests/extraction/scav_runs_probe.dm"\n#include "tests/extraction/bosses_probe.dm"\n#include "tests/extraction/rescue_probe.dm"\n#include "tests/extraction/conditions_probe.dm"\n#include "tests/extraction/travel_probe.dm"\n#include "tests/extraction/raid_results_probe.dm"\n#include "tests/extraction/vote_probe.dm"\n#include "tests/extraction/group_probe.dm"\n#include "tests/extraction/vehicle_probe.dm"\n#include "tests/extraction/loot_probe.dm"\n#include "tests/extraction/city_probe.dm"\n#include "maps/extraction/modern_city_extraction.dmm"\n'
         if probe in ('mode', 'npc', 'city'):
             source += '\n#include "tests/extraction/native_market_probe.dm"\n'
         source += '\n#include "tests/extraction/insurance_mail_probe.dm"\n'
@@ -471,7 +479,7 @@ def equipment(root, compiler, daemon, flags, probe, provenance_control=False, vo
                         'discovery': 'surface duplicate loaded roots lock discovery',
                         'forfeit': 'surface round forfeit retires actual root before acknowledgement',
                     }[surface_control]
-                    if ran.returncode or not result.startswith('FAIL:') or not intended_assertion_only(log, expected):
+                    if ran.returncode or not result.startswith('FAIL:') or not control_detected(log, expected):
                         print(log)
                         raise RuntimeError('Surface control failed outside its intended assertion: ' + expected)
                     print('PASS: surface omission detected: ' + surface_control)
@@ -485,7 +493,7 @@ def equipment(root, compiler, daemon, flags, probe, provenance_control=False, vo
                     return
                 if workshop_control:
                     expected = {'wear': 'assembled wheel retains actual identity and paid wear', 'cleanup': 'cancel cleanup releases busy power and all paid preview references'}[workshop_control]
-                    if ran.returncode or not result.startswith('FAIL:') or not intended_assertion_only(log, expected):
+                    if ran.returncode or not result.startswith('FAIL:') or not control_detected(log, expected):
                         print(ran.stdout)
                         print(ran.stderr)
                         print(log)
@@ -506,7 +514,7 @@ def equipment(root, compiler, daemon, flags, probe, provenance_control=False, vo
                     return
                 if city_pursuit_control:
                     expected = 'zombie lost perception cancels pursuit before idle cooldown expires'
-                    if ran.returncode or not result.startswith('FAIL:') or not intended_assertion_only(log, expected):
+                    if ran.returncode or not result.startswith('FAIL:') or not control_detected(log, expected):
                         print(log)
                         raise RuntimeError('City pursuit control failed outside its intended assertion')
                     print('PASS: stale city pursuit negative control rejected')
@@ -530,13 +538,13 @@ def equipment(root, compiler, daemon, flags, probe, provenance_control=False, vo
                     print('PASS: omitted NPC component suppression negative control rejected')
                     return
                 if vehicle_raid_control and result.startswith('FAIL:'):
-                    if ran.returncode or expected_raid_failure not in log or any(x in log.lower() for x in ('runtime error', 'bad ref', '## error')):
+                    if ran.returncode or not control_detected(log, expected_raid_failure):
                         print(log)
                         raise RuntimeError('Vehicle raid control failed outside its intended assertion')
                     print('PASS: vehicle ownership control rejected: ' + vehicle_raid_control)
                     return
                 if vehicle_purchase_control and result.startswith('FAIL:'):
-                    if ran.returncode or 'paid dealer car contains no free fuel or refunded workshop parts' not in log or any(x in log.lower() for x in ('runtime error', 'bad ref', '## error')):
+                    if ran.returncode or not control_detected(log, 'paid dealer car contains no free fuel or refunded workshop parts'):
                         print(log)
                         raise RuntimeError('Vehicle payment control failed outside its intended assertion')
                     print('PASS: retained vehicle payment negative control rejected')

@@ -163,6 +163,8 @@
 		return slipway_usable(W) // faction_away_ships.dm
 	if (istype(W, /obj/structure/car_workshop/airship_yard))
 		return airship_yard_usable(W) // faction_away_airships.dm
+	if (istype(W, /obj/structure/rail_works))
+		return rail_works_usable(W) // faction_away_trains.dm
 	var/mob/living/human/H = body
 	if (QDELETED(W) || W.busy || storey_of(W) || !W.piece_projects || !(length(W.sheet_axes()) || W.sub_sheets()) || W.project || !W.allowed(H) || !site_open(W) || !length(workshop_stands(W)))
 		return FALSE
@@ -173,6 +175,9 @@
 	. = fireside_tiles(W)
 	if (istype(W, /obj/structure/slipway))
 		. -= get_step(W, W.dir)
+		return
+	if (istype(W, /obj/structure/rail_works)) // its front row is under the train's deck
+		. -= list(get_step(W, W.dir), get_step(W, turn(W.dir, 45)), get_step(W, turn(W.dir, -45)))
 		return
 	for (var/turf/T in .)
 		if (T.x > W.x && T.y > W.y)
@@ -282,12 +287,12 @@
 		return TRUE
 	var/turf/marked = locate(row["x"], row["y"], row["z"])
 	// any storey: a marked workshop is a workshop on any storey
-	return row["z"] == W.z && !(locate(/obj/structure/car_workshop) in marked) && !(locate(/obj/structure/slipway) in marked) // any storey: as above
+	return row["z"] == W.z && !faction_works_on(marked)
 
 /// Works out the next step at the faction's workshops. Returns TRUE when site is set.
 /datum/agent_character/disconnect/away/proc/find_vehicle_work()
 	SET_WEAK(work_spot, null)
-	for (var/obj/structure/W as anything in faction_presses() + faction_slipways())
+	for (var/obj/structure/W as anything in faction_presses() + faction_slipways() + faction_rail_works())
 		if (!workshop_usable(W) || !workshop_step(W))
 			continue
 		SET_WEAK(work_spot, W)
@@ -301,6 +306,8 @@
 		return slipway_step(W)
 	if (istype(W, /obj/structure/car_workshop/airship_yard))
 		return airship_yard_step(W)
+	if (istype(W, /obj/structure/rail_works))
+		return rail_works_step(W)
 	works_step = null
 	works_want = null
 	if (!W.sheet_project)
@@ -360,7 +367,7 @@
 		if ("parts")
 			return away_metal_part(I, works_want)
 		if ("load")
-			return away_airship_material(I) == works_want
+			return away_stock_key(works_type, I) == works_want
 		if ("pay")
 			if (works_want == "wheels")
 				return !!build_recipe(I, /obj/structure/vehicleparts/movement)
@@ -453,6 +460,8 @@
 		return slipway_action(W)
 	if (istype(W, /obj/structure/car_workshop/airship_yard))
 		return airship_yard_action(W)
+	if (istype(W, /obj/structure/rail_works))
+		return rail_works_action(W)
 	switch (works_step)
 		if ("sheet")
 			return draw_and_lay_down(W)

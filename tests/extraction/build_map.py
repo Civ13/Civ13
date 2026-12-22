@@ -60,6 +60,11 @@ def build(city=False):
     if city:
         put(48, 91, '/obj/effect/extraction_exit/scheduled{station_id = "north"; name = "North railway evacuation"}')
         put(48, 5, '/obj/effect/extraction_exit/scheduled{station_id = "south"; name = "South bus evacuation"}')
+        put(91, 48, '/obj/effect/extraction_exit/hired_driver{price = 400}')
+        put(5, 48, '/obj/effect/extraction_exit/gate_guard{wanted = /obj/item/weapon/pill_pack; wanted_name = "a pack of pills"}')
+        put(73, 71, '/obj/effect/extraction_boss_marker{boss_name = "Captain Voss"}')
+        put(5, 30, '/obj/effect/extraction_exit/road{destination_map = "INDUSTRIAL_DISTRICT"}')
+        put(91, 66, '/obj/effect/extraction_exit/road')
         for y in range(43, 55):
             for x in range(20, 78):
                 if 44 <= x <= 52:
@@ -77,6 +82,13 @@ def build(city=False):
     else:
         for x, y, kind in ((48, 5, ''), (48, 91, '/pmc'), (5, 48, '/scav'), (91, 48, '/manhole')):
             put(x, y, '/obj/effect/extraction_exit' + kind)
+        put(38, 38, '/obj/effect/extraction_exit/hired_driver')
+        put(5, 62, '/obj/effect/extraction_exit/gate_guard')
+        put(91, 62, '/obj/effect/extraction_exit/truce')
+        put(5, 34, '/obj/effect/extraction_exit/road')
+        put(91, 34, '/obj/effect/extraction_exit/road{destination_map = "MODERN_CITY_EXTRACTION"}')
+        for x, y in ((71, 77), (47, 53)):
+            put(x, y, '/obj/effect/extraction_boss_marker')
         put(2, 2, '/obj/map_metadata/extraction_survival')
     put(3, 3, '/obj/effect/landmark{name = "JoinLateExtraction"}')
     put(48, 10, '/obj/effect/extraction_drop_box')
@@ -136,6 +148,14 @@ def build(city=False):
     else:
         put(22, 24, '/obj/effect/extraction_loot_marker/keyed/industrial_tool_cage{container_id = 61}')
         put(46, 48, '/obj/effect/extraction_loot_marker/keyed/industrial_dispatch{container_id = 62}')
+    # Streets lie under the sky; the buildings and the secure room don't.
+    inside = [(left, bottom, 16) for left in ((16, 42, 68) if city else (18, 42, 66)) for bottom in ((18, 60) if city else (18, 42, 66))]
+    values = {key: value for value, key in definitions.items()}
+    for y in range(1, SIZE + 1):
+        for x in range(1, SIZE + 1):
+            value = values[raid[y-1][x-1]]
+            if value.endswith(f',{district})') and not any(left <= x <= left + n and bottom <= y <= bottom + n for left, bottom, n in inside):
+                raid[y-1][x-1] = tile(*value[1:-1].rsplit(',', 1)[:1], district + '/outside')
     result = [f'"{key}" = {value}' for value, key in definitions.items()]
     for z, layer in enumerate(layers, 1):
         result += ['', f'(1,1,{z}) = {{"', *(''.join(row) for row in reversed(layer)), '"}']

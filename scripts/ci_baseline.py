@@ -1056,6 +1056,16 @@ SUITES = {
                   'code/__defines/martial.dm'),
         'shared_paths': ('code/modules/research_tree/research_node.dm',
                          'code/modules/persistence/region_travel.dm')},
+    # Walking animals: the gait sheets, and pictures changed in mid-walk.
+    'animal_gaits': {'files': ('tests/animal_gaits/test_sources.py',),
+        'paths': ('tests/animal_gaits/', 'tests/sprites/create_animal_gaits.py', 'tests/sprites/jointed_gaits.py', 'tests/sprites/skinned_gaits.py',
+                  'icons/mob/gaits/',
+                  'code/game/mob/living/simple_animal/gaits.dm'),
+        'shared_paths': ('code/game/mob/living/simple_animal/', 'code/modules/1713/complex_animal/',
+                         'code/modules/1713/horse_breeding.dm',
+                         'icons/mob/animal.dmi', 'icons/mob/animal_64.dmi', 'icons/mob/animal_big.dmi',
+                         'icons/mob/animal_128.dmi', 'icons/mob/animal_192.dmi', 'icons/mob/animals_32x64.dmi',
+                         'icons/mob/critter.dmi')},
     # Whole-body motion: transform-only channel, posture handshake, hit recoil hooks, config.
     'body_motion': {'files': ('tests/body_motion/test_sources.py',),
         'paths': ('tests/body_motion/', 'code/game/mob/living/carbon/human/body_motion.dm', 'code/__defines/body_motion.dm'),
@@ -1547,6 +1557,13 @@ SUITES = {
     'supply_order_payout': {'files': ('tests/supply_order_payout/test_checkout.py',),
         'paths': ('tests/supply_order_payout/', 'code/game/objects/structures/vending/supplier.dm'),
         'shared_paths': ('tests/save_movement/source_adapter.py', 'code/game/objects/items/stacks/money.dm')},
+    # Company tills, clerks and company jobs (the native probe is tests/shop_till/probe.dm).
+    'shop_till': {'files': ('tests/shop_till/test_source.py',),
+        'paths': ('tests/shop_till/', 'code/modules/1713/shop_till.dm',
+                  'code/game/objects/structures/company_jobs.dm'),
+        'shared_paths': ('civ13.dme', 'code/game/objects/structures/noticeboard.dm',
+            'code/game/objects/structures/vending/vending_sales.dm',
+            'code/game/objects/structures/vending/fuel_pump.dm')},
     'company_stock': {'files': ('tests/company_stock/test_company_stock.py',),
         'paths': ('tests/company_stock/', 'code/game/mob/groups/companies.dm',
                   'code/modules/1713/marketplace.dm'),
@@ -2322,8 +2339,9 @@ SUITES = {
     # A bank's exchange desk and the saved currency list (the native probe is tests/bank_exchange/probe.dm).
     'bank_exchange': {'files': ('tests/bank_exchange/test_source.py',),
         'paths': ('tests/bank_exchange/',), 'shared_paths': (
-            'code/modules/1713/bank_exchange.dm', 'code/modules/1713/banking.dm',
-            'code/modules/1713/fiatcurrency.dm')},
+            'code/modules/1713/bank_exchange.dm', 'code/modules/1713/exchange_board.dm',
+            'code/modules/1713/banking.dm', 'code/modules/1713/modern_terminal.dm',
+            'code/modules/1713/physical_data_lan.dm', 'code/modules/1713/fiatcurrency.dm')},
     # Building permits and trading licences (the native probe is tests/faction_permits/probe.dm).
     'faction_permits': {'files': ('tests/faction_permits/test_source.py',),
         'paths': ('tests/faction_permits/',), 'shared_paths': (
@@ -2427,6 +2445,7 @@ SUITES = {
             'code/modules/agent_control/faction_away_repairs.dm',
             'code/modules/agent_control/faction_away_ships.dm', 'code/modules/naval/slipway.dm',
             'code/modules/agent_control/faction_away_airships.dm', 'code/modules/naval/airship_yard.dm',
+            'code/modules/agent_control/faction_away_trains.dm', 'code/modules/1713/train_works.dm',
             'code/modules/agent_control/faction_away_driving.dm', 'code/modules/agent_control/faction_away_trips.dm',
             'code/game/mob/groups/faction_vehicles.dm'), 'shared_paths': (
             'code/modules/agent_control/faction_away_jobs.dm', 'code/modules/craft/vehicle_sheet_projects.dm',
@@ -3121,7 +3140,7 @@ SUITES = {
     # test_wiki_answers reads the wiki guides under wiki/src and the question
     # set; both belong to this suite alone (wiki.yml also runs it).
     'help_wiki_guides': {'files': ('tests/player_help/test_wiki_guides.py', 'tests/player_help/test_wiki_answers.py',
-                                   'tests/player_help/test_hillclimb_eval.py'),
+                                   'tests/player_help/test_hillclimb_eval.py', 'tests/player_help/test_reviewed_notes.py'),
         'paths': ('wiki/src/', 'tests/player_help/wiki_eval/'), 'shared_paths': (
             'code/game/mob/living/carbon/human/shit_piss.dm',
             'code/game/mob/living/carbon/human/emotes/emote.dm',
@@ -4330,6 +4349,13 @@ SUITES = {
                   'icons/mob/screen/squad_camera_tile.dmi'),
         'shared_paths': ('code/modules/1713/cmss13_overwatch.dm', 'tests/cm_ports/probe.dm',
                          'code/modules/agent_control/agent_view.dm', 'civ13.dme')},
+    # Side view: the inset that shows hills and houses from the side.
+    'side_view': {'files': ('tests/side_view/test_sources.py',),
+        'paths': ('tests/side_view/', 'code/modules/1713/side_view.dm', 'docs/side-view.md',
+                  'tests/sprites/create_side_view.py', 'icons/mob/screen/side_view.dmi',
+                  'icons/mob/screen/side_view_backdrop.dmi', 'icons/mob/screen/side_view_frame.dmi'),
+        'shared_paths': ('code/game/mob/login.dm', 'code/modules/1713/squad_camera.dm',
+                         'tests/sprites/create_squad_camera.py', 'interface/skin.dmf', 'civ13.dme')},
     'extreme_weather_gear': {'files': ('tests/extreme_weather_gear/test_sources.py',),
         'paths': ('tests/extreme_weather_gear/', 'code/modules/1713/extreme_weather_gear.dm',
             'icons/obj/clothing/extreme_weather.dmi', 'icons/mob/extreme_weather.dmi',

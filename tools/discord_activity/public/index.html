@@ -28,16 +28,38 @@
     </label>
   </div>
 </header>
+<div id="unverified" hidden><p>Your BYOND account isn't verified. You could lose your progress.</p><button id="verify" class="plain">Verify</button></div>
 <main id="live">
   <div id="stage">
     <canvas id="view" width="480" height="480" tabindex="0" role="img" aria-label="The area around your character"></canvas>
     <p id="note" role="status">Connecting to the game</p>
+    <form id="linking" class="notice" hidden>
+      <h2>Verify your BYOND account</h2>
+      <div id="link-name">
+        <label>BYOND name <input id="byond" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="next"></label>
+        <p class="hint">No account yet? Making one at byond.com is free.</p>
+      </div>
+      <div id="link-code" hidden>
+        <p>Save this code as the description in your BYOND profile, then check. You can remove it afterwards.</p>
+        <div class="row"><input id="code" readonly aria-label="Code"><button type="button" id="copy" class="plain">Copy</button></div>
+      </div>
+      <p id="link-said" role="status"></p>
+      <div class="row"><button id="link-next">Next</button><button type="button" id="byond-site" class="plain">Open byond.com</button><button type="button" id="link-close" class="plain">Close</button></div>
+    </form>
+    <div id="birth" class="notice" hidden>
+      <h2>New character</h2>
+      <p>Set up your character in the window, then start. Its body and traits stay the same for its whole life.</p>
+      <p id="risk"><strong>You could lose this character's progress without a verified BYOND account.</strong></p>
+      <p id="birth-said" role="alert"></p>
+      <div class="row"><button id="join">Start playing</button><button id="setup" class="plain">Character setup</button><button id="leave" class="plain">Cancel</button></div>
+    </div>
   </div>
   <aside id="side">
     <div id="log" role="log" aria-label="Chat"></div>
     <form id="talk">
-      <select id="how" aria-label="Say or act"><option value="say">Say</option><option value="emote">Act</option></select>
-      <input id="words" maxlength="1024" autocomplete="off" enterkeyhint="send" aria-label="What to say or do">
+      <div id="fits" role="listbox" aria-label="Commands" hidden></div>
+      <select id="how" aria-label="Say, emote or command"><option value="say">Say</option><option value="emote">Emote</option><option value="command">Command</option></select>
+      <input id="words" maxlength="1024" autocomplete="off" enterkeyhint="send" aria-controls="fits">
       <button>Send</button>
     </form>
     <div id="hands">

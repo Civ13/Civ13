@@ -142,6 +142,9 @@
 /proc/to_chat_wrapper(target, message, direct = TRUE)
 	if (!target || !message)
 		return
+	if (ishuman(target))
+		var/mob/living/human/worker = target
+		worker.limb_work_said(message, TRUE) // limb_work.dm
 
 	if (istype(target, /client))
 		var/client/C = target
@@ -181,6 +184,8 @@
 	if (target == world)
 		for (var/client/C in clients)
 			to_chat_wrapper(C, message)
+		if (agent_characters.len)
+			discord_players_hear(message)
 		return
 
 	// Final fallback

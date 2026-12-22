@@ -21,7 +21,7 @@ class TerrainFileTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.doc = generate(land.land_config(template(), 0))["document"]
-        cls.layout, _ = playable_layout(cls.doc, "native")
+        cls.layout, _ = playable_layout(cls.doc)
         cls.tmp = tempfile.TemporaryDirectory()
         cls.folder = Path(cls.tmp.name)
         cls.summary = terrain_files.write_terrain_files(cls.folder, cls.doc, cls.layout)

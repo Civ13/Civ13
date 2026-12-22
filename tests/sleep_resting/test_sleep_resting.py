@@ -67,6 +67,8 @@ class Actor:
     def get_active_hand(self): return self.hand
     def survival_action_started(self, target=None, mining_context=None): self.started+=1; return 2
     def survival_action_finished(self, workload): self.finished+=1
+    def limb_work_start(self, target=None, delay=0): return 0  # Drawing only (limb_work.dm).
+    def limb_work_stop(self, number): pass
 
 
 class Harness:

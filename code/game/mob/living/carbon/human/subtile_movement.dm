@@ -177,6 +177,7 @@
 /mob/living/human/proc/human_subtile_smooth_pulse(dx, dy, spacing)
 	if (!dx && !dy)
 		return
+	limb_moved(dx, dy, spacing) // legs and arms (limb_gaits.dm)
 	// What the client still has to draw of the last pulses. Pulses in the same
 	// tick reach it as one move, so they simply add up here.
 	var/lag_x = 0
@@ -271,6 +272,7 @@
 	if (client || (!dx && !dy))
 		return
 	human_tile_slide_claim()
+	limb_moved(dx, dy, time) // legs and arms (limb_gaits.dm)
 	// The next step comes when the agent's queue wakes after next_action: up to
 	// a tick late from rounding, later when the server is busy. A slide that
 	// ended exactly at the step's time left the body standing still at every
@@ -390,6 +392,7 @@
 	if (istype(dragged, /mob/living/simple_animal))
 		// Its own step hook stands down while it is dragged (npc_tile_step_moved).
 		var/mob/living/simple_animal/animal = dragged
+		animal.gait_moved(dx, dy, time)
 		animal.npc_smooth_slide(dx, dy, time)
 		return
 	if (ismob(dragged))
@@ -1871,6 +1874,8 @@
 	return .
 
 /mob/living/human/before_save()
+	if (dance_rig)
+		qdel(dance_rig) // a save must never keep the see-through body (dancing.dm)
 	. = ..()
 	if(persistence_owner_ckey && stat != DEAD)
 		ensure_scholar_life_id()

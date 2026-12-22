@@ -143,6 +143,7 @@
 			return
 	next_call = world.time + BROADSIDE_COOLDOWN
 	playsound(get_turf(user), whistle_sound, 100, FALSE, 5)
+	limb_music_tune(src, user, 12, 4)
 	user.visible_message(SPAN_DANGER("[user] blows the boatswain's call: \"Fire!\""))
 	broadside_fire(sides[key])
 

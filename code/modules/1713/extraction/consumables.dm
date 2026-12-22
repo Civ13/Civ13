@@ -67,7 +67,11 @@
 		/obj/item/weapon/reagent_containers/food/snacks/MRE/generic/american,
 		/obj/item/weapon/reagent_containers/food/snacks/MRE/generic/russian,
 		/obj/item/weapon/reagent_containers/food/snacks/MRE/generic/russian/modern,
-		/obj/item/weapon/reagent_containers/food/snacks/MRE/generic/idf))
+		/obj/item/weapon/reagent_containers/food/snacks/MRE/generic/idf,
+		/obj/item/weapon/reagent_containers/food/snacks/rice,
+		/obj/item/weapon/reagent_containers/food/snacks/boiledrice,
+		/obj/item/weapon/reagent_containers/food/snacks/driedmeat,
+		/obj/item/weapon/reagent_containers/food/snacks/pemmican))
 		.[path] = EXTRACTION_CARRY_REAGENTS
 	for (var/path in list(
 		/obj/item/weapon/grenade/modern/f1,
@@ -80,6 +84,7 @@
 		/obj/item/weapon/grenade/smokebomb/rdg2))
 		.[path] = EXTRACTION_CARRY_GRENADE
 	for (var/path in list(
+		/obj/item/flashlight,
 		/obj/item/weapon/dogtag,
 		/obj/item/weapon/generic_MRE_trash,
 		/obj/item/weapon/pill_pack,
@@ -99,6 +104,7 @@
 /// Returns the extra variable names saved for a consumable of this path.
 /proc/extraction_consumable_fields(path)
 	if (path == /obj/item/weapon/dogtag) return list("tag_name", "tag_faction")
+	if (path == /obj/item/flashlight) return list("fuel")
 	if (ispath(path, /obj/item/weapon/reagent_containers/syringe)) return list("mode", "used")
 	if (ispath(path, /obj/item/weapon/reagent_containers/food/snacks)) return list("bitecount", "bitesize", "biteamount")
 	return list()

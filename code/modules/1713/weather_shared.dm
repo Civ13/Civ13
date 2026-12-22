@@ -20,6 +20,7 @@
 #define WEATHER_SHARED_LOOKBACK 13 // slots back: longer than any system lives
 #define WEATHER_SHARED_CENTRES 5 // the most lows and highs kept over a map
 #define WEATHER_SHARED_CENTRE_CHANCE 0.45 // a new low or high per region per slot
+#define WEATHER_TROPICS 23.5 // degrees either side of the equator
 #define WEATHER_SHARED_STORM_CHANCE 0.21 // per storm place per slot, times the wet share
 
 /obj/map_metadata
@@ -122,6 +123,18 @@ var/global/weather_shared_last_slot = null
 		index = (index + 2) % 4
 	return world_calendar_seasons[index + 1]
 
+/// Returns TRUE when latitude lies between the tropics; FALSE for a map with none.
+/proc/weather_in_tropics(latitude)
+	return isnum(latitude) && abs(latitude) < WEATHER_TROPICS
+
+// The half of the year with the most and the worst storms: winter and spring,
+// but summer and fall in the tropics, where the rain follows the high sun.
+/// Returns TRUE when season_name is the stormy half of the year at latitude.
+/proc/weather_stormy_season(latitude, season_name)
+	if (weather_in_tropics(latitude))
+		return season_name == SEASON_SUMMER || season_name == SEASON_FALL
+	return season_name == SEASON_WINTER || season_name == SEASON_SPRING
+
 // Unit vector a system drifts along: east in the middle latitudes, west in
 // the tropics and near the poles, give or take 40 degrees.
 /// Returns a unit direction vector for storms at latitude, with a seeded random spread.
@@ -149,10 +162,10 @@ var/global/weather_shared_last_slot = null
 	// Storms: as many places as the map holds storms, each a wet roll of the season.
 	var/wet_share = 0.5
 	var/severe_share = 0
-	if (season_name == SEASON_WINTER || season_name == SEASON_SPRING)
+	if (weather_stormy_season(frame[3], season_name))
 		wet_share = 2 / 3
 		severe_share = 0.5
-	var/places = clamp(round((width * height) / 40000), 1, WEATHER_SYSTEM_MAX)
+	var/places = clamp(round((width * height) / 40000), 1, WEATHER_STORM_PLACES_MAX)
 	for (var/i = 1 to places)
 		if (R.next() >= WEATHER_SHARED_STORM_CHANCE * wet_share)
 			continue
@@ -528,5 +541,6 @@ var/global/weather_shared_last_slot = null
 #undef WEATHER_SHARED_SLOT
 #undef WEATHER_SHARED_LOOKBACK
 #undef WEATHER_SHARED_CENTRES
+#undef WEATHER_TROPICS
 #undef WEATHER_SHARED_CENTRE_CHANCE
 #undef WEATHER_SHARED_STORM_CHANCE

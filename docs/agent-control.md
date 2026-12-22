@@ -800,8 +800,7 @@ A view card shows the 15x15 tiles around a character
   also returns `name`; ask for `part` 2 and on with the `view` number it gave.
   Each part has `view`, `part`, `parts`, `chars` (the whole dump's length) and
   `text`; join the texts in order.
-  It fails with `not_found` when no key is verified to the account and with
-  `absent` when the character is not living in this land, so the bot asks the
+  It fails with `absent` when the character is not living in this land, so the bot asks the
   next land. It is a read, and the admin log names the asker and the character.
 
 ### Discord Activity
@@ -820,7 +819,12 @@ into every region, with the token in `<root>/discordplay-token.txt`.
 - `discord_watch` takes `discord`, `slot` and `ckey` like `discord_view`, with
   the same rule about who may see whom, checked again on every frame. Without
   `watch` it starts one (one per Discord account, ended after 30 seconds
-  without a request) and returns the first frame.
+  without a request) and returns the first frame. `device` is the page's device
+  ID, for bans. With `new` it opens character setup for a new character
+  instead ([accounts/discord-play.md](accounts/discord-play.md)); `ask` puts
+  the player's case to staff. Frames then carry `lobby` until the character is
+  made. It fails with `banned`, `review`, `refused`, `closed`, `wait`, or with
+  `elsewhere` and the region the character starts in.
 - With `watch` it returns `{watch, same: true}` when nothing in view changed,
   otherwise `watch`, `frame`, `part`, `parts` and `text`; ask for `part` 2 and
   on with that `watch` and `frame`, and join the texts in order.
@@ -837,14 +841,21 @@ into every region, with the token in `<root>/discordplay-token.txt`.
   connection can carry any number of requests.
 - `discord_play` lets that Discord user play the character of their `watch` when
   it is their own saved one (staff rank gives nothing here), alive, not banned
-  and not being played in the game. `op` is `start`, `stop`, `input`, `menu` or
-  `commands`. While it runs, frames also carry `screen` (the HUD: appearance,
+  and not being played in the game. `op` is `start`, `stop`, `input`, `menu`,
+  `commands`, or during character setup `setup` (open its window again) and `join`. While it runs, frames also carry `screen` (the HUD: appearance,
   screen_loc, number, name) and `play` (chat lines, questions, windows and
   their data). Clicks, steps, keys and commands go through the procs a game
   client reaches, so reach, cooldowns and access stay the game's. It ends on
   `stop`, after 30 seconds without a request, on death and when the player joins
   the game with that character; the character then stays as one whose player
-  logged off. A frame with `ended` says why.
+  logged off. A frame with `ended` says why. `start` is refused while the land
+  moves to an updated server, because the save it moves is already taken; a
+  player who started before that hears the warning every client gets.
+- `discord_play` with `op` `verify` needs no `watch`. It returns `linked` (the ckey verified to that
+  Discord user, or null). With `name`, and `check` once the code is in the BYOND profile, it asks the
+  bot; the reply has `busy` until a later `verify` without `name` returns `answer`
+  (`ok`, `message`, `ckey`, `code`).
+- It fails with `died` when the character on view has died, with their name in the text.
 - It fails with `watch_gone` when the watch ended or the frame was replaced,
   and otherwise like `discord_view`.
 - `discord_plan` serves every kind of design sheet in `draught_kinds` with no

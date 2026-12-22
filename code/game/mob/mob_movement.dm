@@ -343,6 +343,8 @@
 								step(src, SOUTH)
 	else
 		var/atom/A = loc
+		var/from_step_x = step_x
+		var/from_step_y = step_y
 
 		var/olddir = dir //we can't override this without sacrificing the rest of movable/New()
 		if (subtile_pulse)
@@ -361,14 +363,20 @@
 				if (dx || dy)
 					subtile_actor.human_subtile_offset_owned = TRUE
 		else
-			. = ..()
+			var/mob/living/simple_animal/wide = src
+			if (istype(wide) && !isnull(wide.wide_bound_left) && (args.len < 3 || isnull(args[3])))
+				// Keeps the offset its bounds need (wide_bodies.dm).
+				wide.wide_body_stand()
+				. = ..(newloc, direct, step_x, step_y)
+			else
+				. = ..()
 			// A pulled body slid by the rope stands on its centre tile too.
 			if (subtile_actor && !isDeleted(subtile_actor))
 				subtile_actor.human_subtile_anchor()
 			// Animals draw their whole-tile steps as slides (smooth_draw.dm).
 			else if (istype(src, /mob/living/simple_animal))
 				var/mob/living/simple_animal/stepper = src
-				stepper.npc_tile_step_moved(A)
+				stepper.npc_tile_step_moved(A, from_step_x, from_step_y)
 		if (direct != olddir)
 			dir = olddir
 			set_dir(direct)

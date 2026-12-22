@@ -30,6 +30,7 @@
 /mob/living/simple_animal/proc/set_juvenile_sprites(living_state, dead_state)
 	icon_living = living_state
 	icon_dead = dead_state
+	gait_stop()
 	icon_state = stat == DEAD ? icon_dead : icon_living
 
 /mob/living/simple_animal/cattle
@@ -164,6 +165,7 @@
 				if (stat == DEAD) // a corpse keeps its sprite
 					return
 				calf = FALSE
+				gait_stop()
 				icon_state = "bull"
 				icon_living = "bull"
 				icon_dead = "bull_dead"
@@ -184,6 +186,7 @@
 				if (stat == DEAD) // a corpse keeps its sprite
 					return
 				calf = FALSE
+				gait_stop()
 				icon_state = "cow"
 				icon_living = "cow"
 				icon_dead = "cow_dead"
@@ -225,6 +228,7 @@
 					if (NR.amount <= 0)
 						qdel(NR)			//When dealing with stack amount, it could stay as object with 0 amount
 					qdel(O)
+					gait_stop()
 					if(cattle_gender == "female")
 						icon_state = "cow_plough"
 					else if(cattle_gender == "male")
@@ -272,6 +276,7 @@
 	if (!plough || stat == DEAD)
 		return FALSE
 	plough = FALSE
+	gait_stop()
 	if (cattle_gender == "female")
 		icon_state = "cow"
 	else if (cattle_gender == "male")
@@ -389,9 +394,11 @@
 	if (!stat && M.a_intent == I_DISARM && icon_state != icon_dead)
 		M.visible_message(SPAN_NOTICE("[M] tips over [src]."), SPAN_NOTICE("You tip over [src]."))
 		Weaken(30)
+		gait_stop()
 		icon_state = icon_dead
 		spawn(rand(20,50))
 			if (!stat && M)
+				gait_stop()
 				if ( plough )
 					icon_state = "cow_plough"
 				else								//For some reason, updating the cow_work to icon_living doesn't work properly
@@ -505,6 +512,7 @@
 				if (stat == DEAD) // a corpse keeps its sprite
 					return
 				piglet = FALSE
+				gait_stop()
 				icon_state = "pig_boar"
 				icon_living = "pig_boar"
 				icon_dead = "pig_boar_dead"
@@ -525,6 +533,7 @@
 				if (stat == DEAD) // a corpse keeps its sprite
 					return
 				piglet = FALSE
+				gait_stop()
 				icon_state = "pig_gilt"
 				icon_living = "pig_gilt"
 				icon_dead = "pig_gilt_dead"
@@ -622,6 +631,7 @@
 	if (stat == DEAD)
 		return
 	piglet = TRUE
+	gait_stop()
 	icon_state = "boar_piglet"
 	icon_living = "boar_piglet"
 	icon_dead = "pig_piglet_dead"
@@ -633,6 +643,7 @@
 	if (!piglet || stat == DEAD)
 		return
 	piglet = FALSE
+	gait_stop()
 	icon_state = initial(icon_state)
 	icon_living = initial(icon_living)
 	icon_dead = initial(icon_dead)
@@ -704,6 +715,7 @@
 				if (stat == DEAD) // a corpse keeps its sprite
 					return
 				piglet = FALSE
+				gait_stop()
 				icon_state = "boar_gilt"
 				icon_living = "boar_gilt"
 				icon_dead = "boar_dead"
@@ -815,6 +827,7 @@
 				if (stat == DEAD) // a corpse keeps its sprite
 					return
 				lamb = FALSE
+				gait_stop()
 				icon_state = "goat_ram"
 				icon_living = "goat_ram"
 				icon_dead = "goat_ram_dead"
@@ -853,6 +866,7 @@
 				if (stat == DEAD) // a corpse keeps its sprite
 					return
 				lamb = FALSE
+				gait_stop()
 				icon_state = "goat_ewe"
 				icon_living = "goat_ewe"
 				icon_dead = "goat_ewe_dead"
@@ -958,6 +972,7 @@
 		icon_living = adult_sheep_state()
 	icon_dead = "[icon_living]_dead"
 	if (stat != DEAD)
+		gait_stop()
 		icon_state = icon_living
 	..()
 
@@ -1159,6 +1174,7 @@
 		..()
 /mob/living/simple_animal/camel/update_icons()
 	if (stat != DEAD)
+		gait_stop()
 		icon_state = packed ? "pack_camel" : "camel"
 	..() // a dead camel shows icon_dead
 

@@ -123,6 +123,8 @@
 
 /obj/structure/fuelpump/attackby(obj/item/weapon/W as obj, mob/user as mob)
 
+	if (shop_lock_attackby(W, user)) // shop_till.dm
+		return TRUE
 	if (istype(W, /obj/item/stack/money))
 		show_purchase_quote(user, W)
 		return
@@ -266,19 +268,27 @@
 	if (!user.transfer_held_item_to(money, src))
 		to_chat(user, SPAN_NOTICE("The pump could not accept your payment."))
 		return
-	money.forceMove(null)
-	storedval += money
+	if (shop_company()) // shop_till.dm
+		shop_pump_sale(money, quote)
+	else
+		money.forceMove(null)
+		storedval += money
 	unlockedvol = quote.units
 	unlocked = TRUE
 	to_chat(user, SPAN_NOTICE("You can now withdraw [unlockedvol] units of [fueltype] from this pump."))
 
 // Every button sends "action" with the name of what it does.
 /obj/structure/fuelpump/ui_actions(ui_key)
+	if (ui_key == "till")
+		return shop_ui_actions(ui_key) // shop_till.dm
 	return list("action")
 
 // Three small windows: "buy" and "confirm" ask before a sale starts or ends,
 // "manage" is the owner's settings.
 /obj/structure/fuelpump/ui_interact(mob/user, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = TRUE, var/datum/topic_state/default/fuel_pump_purchase/quote = null)
+	if (ui_key == "till")
+		shop_till_window(user, ui, force_open)
+		return
 	var/list/sections
 	var/height = 240
 	switch (ui_key)
@@ -330,6 +340,8 @@
 	show_manage_ui(user)
 
 /obj/structure/fuelpump/ui_act(action, list/params, mob/user, datum/nanoui/ui)
+	if (ui && ui.src_object == src && ui.ui_key == "till")
+		return shop_till_act(action, params, user)
 	if (action != "action" || !ui || ui.src_object != src || ui.ui_key != "buy")
 		return FALSE
 	var/mob/living/human/buyer = user

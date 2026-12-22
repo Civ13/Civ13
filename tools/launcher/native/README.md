@@ -496,9 +496,40 @@ Join, their launcher receives that secret and runs the normal Refresh, select an
 Join path for that server, so the usual verification and sign-in ticket apply.
 It uses the Discord desktop app over RPC: no login, OAuth scope or token. If
 the setting is off, the companion is missing, or it fails at any point, the
-launcher uses the RPC pipe above for the rest of the session. Starting the
-launcher from a Join click when it is closed (`RegisterLaunchCommand`) is not
-done yet.
+launcher uses the RPC pipe above for the rest of the session.
+
+When the companion starts, it registers the launcher beside it with Discord
+(`RegisterLaunchCommand`: `"<folder>\Civ13.exe" --from-discord`, where
+`<folder>` holds `social\`). A Join clicked in Discord while the launcher is
+closed then starts it. Once the companion is running, the join arrives through
+the same callback and takes the Join path above. If Discord starts the launcher
+before the minimum-age question is answered yes, or with **Show Join button on
+Discord** off, the launcher says why the join cannot arrive instead of
+joining.
+
+#### The Discord entry and Discord's minimum age
+
+The footer's **Discord** link is always shown (`DiscordLink.cs`,
+`Gui/DiscordDialog.cs`). It first asks whether the player meets Discord's
+minimum age: 13, or older where their country sets a higher age
+(`DiscordAge.cs`). The answer stays in `discord-age.json` in the launcher data
+folder and nowhere else; "Change my age answer" asks again. Until the answer is
+yes, **Show on Discord**, **Show Join button on Discord** and **Voice chat**
+are hidden, presence and the companion are off, joins carry no Discord sign-in
+ticket, and the voice app (and with it team chat) does not start. A "no" also
+unlinks everything below. When voice starts, the join link carries
+`civ13_age=1` beside `civ13_voice`; the game reports it in the voice roster and
+the Civilizationbot refuses to give a player a voice account without it.
+
+After a yes, the window explains what linking does and offers **Sign in with
+Discord** or **Not now**. One sign-in links both the Civ13 account sign-in (the
+browser page, for join tickets) and, when the companion runs, friends and
+messages (Discord's own prompt). Cancelling on Discord's page, Discord not
+connecting or the companion not running each get a plain message and
+**Retry**. **Unlink** asks Discord to revoke both grants, forgets them here and
+clears friends and messages at once. If Discord or the companion cannot be
+reached, the local sign-ins are still removed and the window says to remove
+Civ13 under Discord Settings > Authorized Apps.
 
 #### Friends and messages
 
@@ -516,6 +547,72 @@ launcher says an admin replied and lists it under "Civ13 tickets"
 (`discord.json` `"ticket_notice_senders": ["<user id>", ...]` replaces the two
 built-in bot ids). Without the manifest, with `sdk_presence` off or with the
 companion missing, nothing here appears.
+
+The list says "Loading friends..." while the companion connects and until its
+first full list arrives, and "Couldn't load friends." with **Retry** when the
+connection fails (Retry signs in again). Friends are grouped: **Discord
+friends**, **Civ13 friends** (game friends who are not Discord friends; a
+provisional account is marked "(Civ13 only)"), others you have messages with,
+and **Blocked**. A conversation says "This conversation syncs with Discord.",
+or "This conversation stays in Civ13." for a provisional account.
+
+Outgoing messages have a state. While Discord connects or reconnects, a message
+shows "Waiting to send" and is sent in order once it is back (at most 20 wait,
+in memory only, never logged). One that Discord refuses, or that waited two
+minutes, shows "Not sent" with **Retry**, which sends the same text again. If
+Discord signs the player out by itself, waiting messages become "Not sent"; the
+player's own Sign out or Unlink forgets them with everything else.
+
+#### Friend requests, remove, block and ignore
+
+A companion whose manifest says `"social": 3` also lists pending friend
+requests under "Friend requests:" with **Accept** / **Decline** (incoming) and
+**Cancel request** (outgoing). Friends then offers:
+- **Add friend...**: a Discord username, sent as a Discord friend request
+  (they become friends on Discord too) or a Civ13 friend request.
+- **Add as Civ13 friend** for a Discord friend, **Add on Discord** for a Civ13
+  friend who is not provisional.
+- **Remove friend** and **Block** / **Unblock**. Remove and Block ask first;
+  removing a Discord friend removes them on Discord too. A blocked person's
+  compose box is off with "You can't message this person."
+- **Ignore** / **Unignore**. The Social SDK has no ignore, so this is the
+  launcher's own: the ignored user's new messages, invites and friend requests
+  are hidden in Civ13 and raise no notification. Discord is not told. The list
+  of ignored user ids is kept in `%LOCALAPPDATA%\Civ13\discord-ignored.json`
+  (`{"schema":1,"ignored":["<user id>", ...]}`, at most 1000) and never logged.
+  Ignore works with any companion that has friends and messages.
+
+Each action shows its outcome in words, and the buttons for that person wait
+until Discord answers. A level 1 or 2 companion keeps working without these
+buttons.
+
+#### Invites and Ask to Join
+
+A companion whose manifest says `"social": 2` also handles Discord invites,
+once the player is linked:
+- **Incoming.** An invite to a friend's game ("Alex invited you to Civ13 on
+  civ13.com:1714") or a friend asking to join ("Alex asks to join you") shows
+  in Friends and in the footer with **Accept** / **Decline**.
+  - Accept on a join request answers Discord
+    (`SendActivityJoinRequestReply`), and Discord then sends the friend an
+    invite.
+  - Accept on an invite accepts it (`AcceptActivityInvite`). Discord's join
+    secret then takes the same Join path as a Join click, so only catalog
+    servers are joined.
+  - Decline only dismisses the invite in the launcher.
+  - An invite Discord marks invalid (the sender left) is removed, and so is
+    an older invite from the same friend.
+- **Outgoing.** While the player is in a listed server, Friends offers
+  **Invite** for the selected friend: it sends "Join me in Civ13!" with the
+  invite. **Ask to join** is offered for a friend whose game has a party. The
+  result is shown in words. A friend who is offline or not playing "will see
+  the invite in Discord; Discord opens Civ13 for them if it is closed". If the
+  friend's game ended in the meantime, the launcher says there is nothing to
+  join right now.
+
+The companion keeps each invite under its own local number and sends the
+launcher only the sender's id and name, the kind and the sender's party id.
+Join secrets come back only as join frames and are never logged.
 
 #### Voice chat install and updates
 
@@ -538,9 +635,9 @@ and is never updated or replaced automatically. Nothing under
 #### Team chat (voice app)
 
 Team chat comes from the voice app, not the Social SDK companion. When
-`voice\civ13-voice.json` says `"team_chat": 1` (the released voice app ships it),
-the launcher starts `civ13-voice.exe` with `--chat 1`, keeps its stdin open and
-reads its stdout (`TeamChat.cs`, protocol in
+`voice\civ13-voice.json` says `"team_chat": 1` or more (the released voice app
+ships `2`), the launcher starts `civ13-voice.exe` with `--chat 1` (or `--chat 2`,
+below), keeps its stdin open and reads its stdout (`TeamChat.cs`, protocol in
 `companion/voice/team_chat.hpp`). While the voice app is in the player's team
 lobby, the footer shows **Team chat** (`Gui/TeamChatDialog.cs`) with an unread
 count. The window lists the team lobby's lines, including the game's Team OOC
@@ -550,6 +647,43 @@ carries them into the game. Changing teams clears the list, and the window
 closes with the game. Lines are kept in memory only and never logged. An
 older voice app without the file starts exactly as before, and the CLI join
 never asks for team chat.
+
+#### Voice controls and voice errors (voice app level 2)
+
+A voice app whose `civ13-voice.json` says `"team_chat": 2` starts with
+`--chat 2` (`VoiceControl.cs`, protocol in
+`companion/voice/voice_controls.hpp`). Its output is always read, with or
+without a team, so its errors and exit code reach the launcher. While the game
+runs, the footer shows **Voice** (`Gui/VoiceDialog.cs`) with:
+- the voice state (waiting for the game and Civ13's voice service, connecting,
+  connected, disconnected);
+- **Mute my microphone**, **Deafen (hear no one)** and **Incoming volume (%)**
+  (0 to 200), through the SDK's client-wide `SetSelfMuteAll`,
+  `SetSelfDeafAll` and `SetOutputVolume`. The launcher keeps the choices for
+  the game and sends them again when the voice app starts again;
+- **Talking now**: who is talking in region voice and on the team radio, by
+  their Discord display name, from the SDK's speaking callback. Only players
+  the player can hear are listed: region players in sight and the team radio
+  while the game opens it;
+- **Leave voice**: the voice app leaves both calls and exits; the game keeps
+  running. **Join voice** starts it again for the same game;
+- any problem, with **Retry**:
+  - exit code 8 (the Discord voice runtime is missing): "Voice chat needs
+    reinstalling". **Reinstall and retry** reinstalls through the Voice chat
+    install (`VoiceInstaller.cs`) and starts the voice app again;
+  - Civ13's voice service not answering or refusing the token request three
+    times in a row: "Voice chat could not reach Civ13's voice service" (or that
+    it gave no voice sign-in). **Retry** asks the running voice app to try
+    again at once;
+  - Discord refusing the sign-in, or dropping voice with an error;
+  - any other exit, with its code. **Retry** starts the voice app again.
+
+A restart reuses the game's voice key: the game learned it from the join link
+and knows no other. The key stays in memory for that game only and is never
+logged or written to disk. The footer link reads "Voice - problem", "Voice -
+muted" or "Voice - deafened" when that applies, and goes away with the game. A
+level 1 voice app gets `--chat 1` and no control commands; its exit code still
+shows as a problem with Retry.
 
 ## Release deployment
 

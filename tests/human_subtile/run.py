@@ -12,10 +12,14 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 import tarfile
+import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts'))
+from source_export import write_tar
 DIAGNOSTICS = re.compile(
     r'infinite[ _]loop|switching proc to background|runtime error|unexpected runtime|'
     r'\bBad ref\b|\bBad loc\b|Cannot read null|Cannot execute null|\bBUG:|'
@@ -71,12 +75,11 @@ def prepare(root, out, suite, control='none'):
     out.mkdir(parents=True)
     stage = out / 'stage'
     stage.mkdir()
-    proc = subprocess.Popen(['git', '-C', str(root), 'archive', '--format=tar', head,
-                             '--', *wanted], stdout=subprocess.PIPE)
     originals = {}
     total = 0
-    try:
-        with tarfile.open(fileobj=proc.stdout, mode='r|') as archive:
+    with tempfile.TemporaryFile() as stream:
+        write_tar(root, stream, wanted, head)
+        with tarfile.open(fileobj=stream, mode='r:') as archive:
             for member in archive:
                 if member.isdir():
                     continue
@@ -94,14 +97,6 @@ def prepare(root, out, suite, control='none'):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(raw)
                 originals[member.name] = {'bytes': len(raw), 'sha256': digest(raw)}
-        if proc.wait(timeout=30):
-            raise ValueError('Git archive failed')
-    finally:
-        if proc.poll() is None:
-            proc.terminate()
-            proc.wait(timeout=10)
-        if proc.stdout:
-            proc.stdout.close()
     adaptations = {}
     if suite in ('human', 'mining'):
         for rel in ('code/world.dm', 'code/controllers/mc/globals.dm'):

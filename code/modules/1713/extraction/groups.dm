@@ -203,6 +203,7 @@
 					return FALSE
 			else H.forceMove(destination)
 			H.status_flags &= ~GODMODE
+			room_raid_benefits(H)
 			S.transitioning = FALSE
 			to_chat(H, "Group raid started. Extract before district closure to keep your loadout and loot.")
 		disband_party(P)

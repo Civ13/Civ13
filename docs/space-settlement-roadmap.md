@@ -152,11 +152,11 @@ Val chose phase 0 then phase 1 on 2026-11-05.
   compartments (SUBCOM13) are the first ledger users, one ledger per compartment.
 - The Spaceflight research branch moves to phase 1, where its first nodes
   unlock the probe recipes, so players never see empty nodes.
-- Barren region maps: `preset --barren` and `playable --skin barren` in
-  `tools/procedural_maps` turn the validated surface family into regolith
-  plains, frozen lakes and sea, dry channels and bare ridges, with rocks only
-  ([procedural maps guide](procedural-maps.md#barren-worlds)). A region
-  runs one with `kind` `OTHER`, never as the mainland.
+- Mars and Moon region maps: `body` in `tools/procedural_maps` draws craters,
+  maria, a canyon, dunes and ice with bare rock ridges
+  ([procedural maps guide](procedural-maps.md#the-moon-and-mars)). A region
+  runs one with `kind` `OTHER`, never as the mainland. It replaced the
+  recoloured surface family on 2026-12-22.
 - Memory measurement of a 200 x 200 x 2 barren world on the pinned compiler.
 
 Measured 2026-11-05 with the headless memory probe (fresh round, no save, no
@@ -164,7 +164,7 @@ clients, pinned 516.1688 on Linux, same build for both maps):
 
 | Map | Turfs | Objects | Map loaded | Playing, +3 min |
 | --- | --- | --- | --- | --- |
-| Barren, 200 x 200 x 2 (`preset --barren`, seed `barren-0`) | 80,000 | 45,752 | 197 MB | 231 MB |
+| The first Mars map, 200 x 200 x 2 (seed `barren-0`) | 80,000 | 45,752 | 197 MB | 231 MB |
 | Gaia, 500 x 350 x 2 | 350,000 | 9,568 | 256 MB | 423 MB |
 
 The barren world adds about 86 MB to the 145 MB both runs used at global init,
@@ -179,8 +179,8 @@ come with phase 3, when there is something to save.
 
 - Craft a small lander probe and a launch rail; the probe departs and lands
   on the survey map.
-- A mission console shows a survey map of the barren world (drawn from a
-  barren bundle's terrain, no extra level); the player drives the probe across
+- A mission console shows a survey map of the barren world (drawn from
+  the generated map, no extra level); the player drives the probe across
   it, photographs sites and takes samples. Batteries and comms range limit
   each sortie.
 - Samples return as research material for the Spaceflight branch and mark
@@ -196,7 +196,7 @@ come with phase 3, when there is something to save.
   bundle. Region groups ship `.dmm` maps, not bundles, so the game cannot see
   the bundle; whoever generates a barren region runs `survey-check` on its
   bundle before admins approve launch pads to it.
-- Driving: moves cost 1 battery on plains, 2 in channels and 3 on ice, ridges
+- Driving: moves cost 1 battery on plains, 2 on crater floors and in channels and 3 on ice, ridges
   block, and the probe stays within 12 cells of its landing site. Solar panels
   give back one point every 3 seconds (a tmp clock, so no backlog after a
   restart). Each move risks an 8% relay dropout that loses the command and 1

@@ -3,6 +3,10 @@
 /client/var/tmp/los_dirty = TRUE
 /client/var/tmp/los_last_policy
 /client/var/tmp/los_next_audit = 0
+// The tick in which a hull under way moves its parts one by one under this
+// viewer: what they see is decided once, when all of her is there. It lapses
+// with the tick, so an interrupted move cannot leave it on.
+/client/var/tmp/los_held_at = -1
 /client/var/tmp/los_last_error
 /client/var/tmp/los_camera_radius_x = 0
 /client/var/tmp/los_camera_radius_y = 0
@@ -73,6 +77,9 @@
 /client/proc/root_tree_compositor_enabled()
 	if(!CIV13_ROOT_TREE_PRESENTATION)
 		return FALSE
+	// Its planes and relays stay square; a freely turned view draws trees itself.
+	if(free_view)
+		return FALSE
 	if(!prefs)
 		return TRUE
 	return is_preference_enabled(/datum/client_preference/root_lit_trees)
@@ -98,6 +105,9 @@
 	return istype(G) && G.admin_body_sight()
 
 /client/proc/reconcile_geometric_los()
+	if(los_held_at == world.time)
+		los_dirty = TRUE
+		return TRUE
 	if(!CIV13_GEOMETRIC_LOS_CORE || !los_enabled || !los_sight_body(mob))
 		if(los_context)
 			los_context.retire()

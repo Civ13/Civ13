@@ -8,8 +8,8 @@ Nothing walks, sails or flies there from Earth. The only way up is a rocket from
 
 | World | Opens | Conditions |
 | --- | --- | --- |
-| The Moon | 1969 (Cold War) | No air, no weather, -100 C in the open, darker crater floors, shadowed ice |
-| Mars | 2026 (Digital Age) | Thin unbreathable air, -60 C, dust storms |
+| The Moon | 1969 (Cold War) | No air, no weather, -100 C in the open, dark lava plains, craters with broken rims, a winding rille, ice in the shadowed craters of the south |
+| Mars | 2026 (Digital Age) | Thin unbreathable air, -60 C, dust storms, a deep canyon, dry valleys, dunes, an ice cap in the north |
 
 Your world has to reach the era first, and the research below needs a tier 7 research bench. A bench can't be upgraded past the current era. A flight home is never closed by the era.
 
@@ -42,7 +42,7 @@ A probe maps a world from the mission console without anyone leaving home.
 1. Build a **mission console** (20 electronics) and a **launch rail** (30 electronics) within 7 tiles of it.
 2. Load a **survey probe** (25 electronics) or an **advanced survey probe** (35 electronics) onto the rail and fill the rail with 60 units of rocket propellant.
 3. Use the console. While no probe is flying it lists every rail in reach. Choose **Destination** to pick the Moon (or Mars), **Aim** to pick a landing cell, then **Launch**. An aimed probe lands on flat ground within 2 cells of the aim; with no aim it lands anywhere flat. You can also do all of this at the rail itself.
-4. Drive the probe from the console. Moving costs battery: 1 on plains, 2 in channels (rilles on the Moon), 3 on ice, and ridges block the way. The battery slowly recharges while the mission runs. The probe must stay within relay range of its landing site.
+4. Drive the probe from the console. Moving costs battery: 1 on plains, 2 on crater floors and in channels (rilles on the Moon), 3 on ice, and ridges block the way. The battery slowly recharges while the mission runs. The probe must stay within relay range of its landing site.
 5. **Photograph** new sites and **Sample** the ground. **Ascend** from the landing site to bring the samples home as items, then hand them to the console to turn them into research notes.
 
 | Probe | Battery | Relay range | Samples | Sight |

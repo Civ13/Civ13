@@ -536,6 +536,8 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 			max_cover = 0
 			exchange = list()
 			exchange_reserve = 0
+			exchange_trades = list()
+			exchange_offers = list()
 			locked = FALSE
 
 /// Shows the lending menu so user can lend to a borrower at the counter.

@@ -359,8 +359,8 @@ Code: `code/modules/provinces/province_rich.dm`.
 | nomads_earth_africa | North-east Sands (sulphur); East Jungle (tin); Central Jungle (sulphur) |
 | nomads_earth_asia | Central Riverlands (saltpeter); North-west Lowlands (silver); South Riverlands (saltpeter) |
 | nomads_earth_oceania | Central Plains (bauxite); Central Lowlands (uranium); North-west Jungle (bauxite) |
-| nomads_earth_greenland | South Lowlands (zinc); North-west Coast (lead); North-east Lowlands (gold) |
-| nomads_earth_antarctica | Central Coast (coal); South-east Plains (coal); North Lowlands (coal) |
+| nomads_earth_greenland | South-west Lowlands (zinc); North-east Coast (lead); North-west Coast (gold) |
+| nomads_earth_antarctica | East Coast (coal); South-east Lowlands (coal); North Lowlands (coal) |
 
 Still to come from the plan: an air cargo cap, rubber trees, land oil only in
 the Desert, Gaia's crop bonus.

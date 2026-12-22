@@ -16,7 +16,9 @@
 //
 // With --chat 1 (a launcher that read voice\civ13-voice.json) it also carries
 // the team lobby's text chat to and from the launcher over stdin and stdout
-// (voice/team_chat.hpp). Older launchers never pass it.
+// (voice/team_chat.hpp). With --chat 2 it also takes the launcher's voice
+// controls (mute, deafen, volume, leave, retry) and reports its state, who is
+// talking and errors (voice/voice_controls.hpp). Older launchers never pass it.
 //
 // Nothing is recorded or logged beyond status lines; the access token, voice
 // key, audio and chat text never reach a log.
@@ -32,6 +34,7 @@
 
 #include "region_voice.hpp"
 #include "team_chat.hpp"
+#include "voice_controls.hpp"
 #include "win_crypto.hpp"
 
 #include <atomic>
@@ -56,7 +59,7 @@ using namespace civ13::voice::region;
 
 namespace {
 
-enum class Exit : int { closed = 0, arguments = 2, token_failed = 4, game_gone = 7, sdk_missing = 8 };
+using Exit = controls::AppExit;
 
 int64_t now_ms() {
   return std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -74,7 +77,7 @@ struct Arguments {
   std::string host;
   uint16_t port = 0;
   DWORD watch_pid = 0;
-  bool chat = false;
+  int chat = 0; // 0 none, 1 team chat, 2 team chat and voice controls
 };
 
 std::optional<Arguments> parse_arguments(int argc, char **argv) {
@@ -88,8 +91,8 @@ std::optional<Arguments> parse_arguments(int argc, char **argv) {
       out.port = static_cast<uint16_t>(port);
     } else if (name == "--watch-pid") {
       out.watch_pid = static_cast<DWORD>(std::strtoul(value.c_str(), nullptr, 10));
-    } else if (name == "--chat" && value == "1") {
-      out.chat = true;
+    } else if (name == "--chat" && (value == "1" || value == "2")) {
+      out.chat = value[0] - '0';
     } else return std::nullopt;
   }
   if (argc % 2 != 1 || out.host.empty() || !out.port) return std::nullopt;
@@ -182,9 +185,13 @@ private:
 };
 
 // ---------------------------------------------------------------- bot token
-// POST {"id": token id} to the bot. Returns the body of a 200 or 202.
-std::optional<std::string> http_post(const HttpUrl &url, const std::string &body) {
-  std::optional<std::string> out;
+// POST {"id": token id} to the bot. status 0: no answer at all.
+struct HttpAnswer {
+  int status = 0;
+  std::string body;
+};
+HttpAnswer http_post(const HttpUrl &url, const std::string &body) {
+  HttpAnswer out;
   HINTERNET session = WinHttpOpen(L"Civ13-Voice/1", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                                   WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
   if (!session) return out;
@@ -215,7 +222,8 @@ std::optional<std::string> http_post(const HttpUrl &url, const std::string &body
       if (!WinHttpReadData(request, chunk.data(), available, &read) || read == 0) break;
       text.append(chunk.data(), read);
     }
-    if (status == 200 || status == 202) out = text;
+    out.status = static_cast<int>(status);
+    if (status == 200 || status == 202) out.body = std::move(text);
   }
   if (request) WinHttpCloseHandle(request);
   if (connection) WinHttpCloseHandle(connection);
@@ -228,12 +236,19 @@ public:
   // Starts one request in the background.
   TokenFetch(HttpUrl url, std::string key, std::string id)
       : thread_([this, url = std::move(url), key = std::move(key), id = std::move(id)] {
-          auto body = http_post(url, "{\"id\":\"" + id + "\"}");
-          auto answer = body ? parse_token_answer(*body) : std::nullopt;
-          if (answer && answer->ready) {
-            auto raw = base64_decode(answer->sealed);
-            auto plain = raw ? crypto::open_sealed(key, id, *raw) : std::nullopt;
-            result_ = plain ? parse_token(*plain) : std::nullopt;
+          const auto answer_bytes = http_post(url, "{\"id\":\"" + id + "\"}");
+          status_ = answer_bytes.status;
+          outcome_ = controls::classify_status(answer_bytes.status);
+          if (outcome_ == controls::Fetch::token) {
+            auto answer = parse_token_answer(answer_bytes.body);
+            if (!answer) outcome_ = controls::Fetch::unreadable;
+            else if (!answer->ready) outcome_ = controls::Fetch::pending;
+            else {
+              auto raw = base64_decode(answer->sealed);
+              auto plain = raw ? crypto::open_sealed(key, id, *raw) : std::nullopt;
+              result_ = plain ? parse_token(*plain) : std::nullopt;
+              if (!result_) outcome_ = controls::Fetch::unreadable;
+            }
           }
           done_ = true;
         }) {}
@@ -245,14 +260,22 @@ public:
     if (thread_.joinable()) thread_.join();
     return result_;
   }
+  // After result(): what the voice service answered.
+  controls::Fetch outcome() const { return outcome_; }
+  int status() const { return status_; }
 
 private:
   std::optional<Token> result_;
+  controls::Fetch outcome_ = controls::Fetch::unreachable;
+  int status_ = 0;
   std::atomic<bool> done_{false};
   std::thread thread_;
 };
 
 // ---------------------------------------------------------------- Discord
+// Lines for the launcher (--chat 2 only; a no-op otherwise).
+using Emit = std::function<void(const std::string &)>;
+
 struct Voice {
   std::unique_ptr<sdk::Client> client;
   bool ready = false;
@@ -264,19 +287,54 @@ struct Voice {
     CallMixState mix;
   };
   std::map<uint64_t, ActiveCall> calls; // one mixer per SDK call
+  // Voice controls (--chat 2).
+  Emit emit = [](const std::string &) {};
+  controls::Settings settings;
+  controls::Speakers speakers;
+  std::map<uint64_t, std::string> names; // Discord ID -> display name, this run only
 
   void connect(const Token &token) {
     server = token.server;
     me = token.user;
+    speakers.set_me(me);
     client->SetApplicationId(token.application);
     connecting = true;
+    emit(controls::state_event(controls::State::connecting));
     client->UpdateToken(token.access_token, [this](bool ok, std::string error) {
       if (ok) client->Connect();
       else {
         connecting = false;
         std::cout << "Voice sign-in failed: " << error << "\n";
+        emit(controls::error_event("signin", error));
       }
     });
+  }
+
+  const std::string &name(uint64_t user) {
+    auto found = names.find(user);
+    if (found != names.end() && !found->second.empty()) return found->second;
+    return names[user] = client->UserName(user);
+  }
+
+  // A speaking change in one call: passed on only for players this player hears.
+  void speaking(uint64_t lobby, uint64_t user, bool on) {
+    auto found = calls.find(lobby);
+    if (found == calls.end()) return;
+    const auto &mix = found->second.mix;
+    const bool audible = !settings.deafened && mix.hears(user);
+    const bool team = mix.kind == LobbyKind::team;
+    if (auto line = speakers.update(lobby, team, user, on, audible, on ? name(user) : std::string{})) emit(*line);
+  }
+
+  // A speaker who went out of sight, or a radio the game closed, is no
+  // longer shown as talking.
+  void check_speakers() {
+    for (const auto &[lobby, user] : speakers.shown()) {
+      auto found = calls.find(lobby);
+      const bool audible = found != calls.end() && !settings.deafened && found->second.mix.hears(user);
+      if (!audible && user != me)
+        if (auto line = speakers.quiet(lobby, user)) emit(*line);
+    }
   }
 
   void start_call(uint64_t lobby, LobbyKind kind, const std::string &team) {
@@ -288,7 +346,9 @@ struct Voice {
     call.SetPTTReleaseDelay(20);
     CallMixState mix{kind, kind == LobbyKind::team ? team : std::string{}};
     mix.initialize(call);
+    call.SetSpeakingStatusChangedCallback([this, lobby](uint64_t user, bool on) { speaking(lobby, user, on); });
     calls.emplace(lobby, ActiveCall{std::move(call), std::move(mix)});
+    settings.reapply(*client);
     std::cout << (kind == LobbyKind::region ? "Joined region voice.\n" : "Joined team radio.\n");
   }
 
@@ -298,6 +358,7 @@ struct Voice {
     found->second.mix.close(found->second.call);
     client->EndCall(lobby);
     calls.erase(found);
+    for (const auto &line : speakers.clear_lobby(lobby)) emit(line);
   }
 
   // Joins the bot's lobbies for this world and team; leaves any that no
@@ -328,8 +389,27 @@ struct Voice {
       active.mix.apply(active.call, ready ? state : unavailable, at, now);
   }
 
+  // One launcher control. Returns false for leave (the caller quits).
+  bool control(const controls::Command &command) {
+    if (command.kind == controls::Kind::leave) return false;
+    const bool was_deaf = settings.deafened;
+    if (settings.apply(command, *client)) {
+      if (was_deaf && !settings.deafened)
+        for (auto &[lobby, active] : calls) active.mix.restore(active.call);
+      if (settings.deafened)
+        for (const auto &line : speakers.clear_all()) emit(line);
+    }
+    emit(settings.event());
+    return true;
+  }
+
   void close_microphones() {
     for (auto &[lobby, active] : calls) active.mix.close(active.call);
+  }
+
+  void drop_calls() {
+    calls.clear();
+    for (const auto &line : speakers.clear_all()) emit(line);
   }
 
   // The team radio lobby joined now, or 0.
@@ -338,10 +418,9 @@ struct Voice {
       if (active.mix.kind == LobbyKind::team) return lobby;
     return 0;
   }
-
 };
 
-// Launcher commands after the key line (--chat 1 only). Read on a thread of
+// Launcher commands after the key line (--chat 1 or 2). Read on a thread of
 // its own; the main loop takes them. End of input just ends the reading.
 class Commands {
 public:
@@ -381,7 +460,7 @@ std::optional<std::string> read_key() {
 int main(int argc, char **argv) {
   auto args = parse_arguments(argc, argv);
   if (!args) {
-    std::cerr << "usage: civ13-voice --host <address> --port <port> [--watch-pid <pid>]"
+    std::cerr << "usage: civ13-voice --host <address> --port <port> [--watch-pid <pid>] [--chat 1|2]"
                  " (voice key on stdin)\n";
     return static_cast<int>(Exit::arguments);
   }
@@ -410,32 +489,42 @@ int main(int argc, char **argv) {
   }
   Voice voice;
   voice.client = std::make_unique<sdk::Client>(*api);
+  const bool controlled = args->chat >= controls::version;
+  if (controlled) voice.emit = chat_out;
   voice.client->AddLogCallback([](std::string message) { std::cerr << "[discord] " << message << "\n"; });
   voice.client->SetStatusChangedCallback([&voice](int status, int error) {
     voice.ready = status == Discord_Client_Status_Ready;
     if (status == Discord_Client_Status_Ready) {
       voice.connecting = false;
       std::cout << "Voice connected.\n";
+      voice.emit(controls::state_event(controls::State::connected));
+      voice.settings.reapply(*voice.client);
     } else if (status == Discord_Client_Status_Disconnected) {
       voice.connecting = false;
       voice.close_microphones();
-      voice.calls.clear();
-      if (error != Discord_Client_Error_None)
-        std::cout << "Voice disconnected: " << voice.client->ErrorToString(error) << "\n";
+      voice.drop_calls();
+      voice.emit(controls::state_event(controls::State::disconnected));
+      if (error != Discord_Client_Error_None) {
+        const auto reason = voice.client->ErrorToString(error);
+        std::cout << "Voice disconnected: " << reason << "\n";
+        voice.emit(controls::error_event("discord", reason));
+      }
     }
   });
   bool token_wanted = true;
   voice.client->SetTokenExpirationCallback([&token_wanted]() { token_wanted = true; });
 
-  // Team chat (--chat 1): lines of the team lobby to the launcher, and its
-  // sends to that lobby. The Commands object outlives the detached reader.
+  // Team chat (--chat 1 or 2): lines of the team lobby to the launcher, and
+  // its sends to that lobby. The Commands object outlives the detached reader.
   static Commands commands;
   std::unique_ptr<chat::Session> team_chat;
   if (args->chat) {
-    team_chat = std::make_unique<chat::Session>(chat_out, [&voice](uint64_t lobby, const std::string &text,
-                                                                   chat::Session::Done done) {
-      voice.client->SendLobbyMessage(lobby, text, [done](bool ok) { done(ok); });
-    });
+    team_chat = std::make_unique<chat::Session>(
+        chat_out,
+        [&voice](uint64_t lobby, const std::string &text, chat::Session::Done done) {
+          voice.client->SendLobbyMessage(lobby, text, [done](bool ok) { done(ok); });
+        },
+        args->chat);
     voice.client->SetMessageCreatedCallback([&voice, &team_chat](uint64_t id) {
       if (!team_chat) return;
       auto message = voice.client->GetMessage(id);
@@ -451,16 +540,21 @@ int main(int argc, char **argv) {
     });
     commands.start();
   }
+  if (controlled) {
+    voice.emit(controls::state_event(controls::State::waiting));
+    voice.emit(voice.settings.event());
+  }
 
   GamePoller game(args->host, args->port, *poll);
   std::unique_ptr<TokenFetch> fetch;
+  controls::TokenHealth token_health;
   int64_t next_fetch = 0, next_reconcile = 0, refresh_at = 0;
   int64_t fetch_delay = 2000;
-  bool signed_in = false;
+  bool signed_in = false, left = false;
   const int64_t started = now_ms();
   int exit_code = static_cast<int>(Exit::closed);
 
-  while (!quit_requested) {
+  while (!quit_requested && !left) {
     api->RunCallbacks();
     const int64_t now = now_ms();
     if (watched && WaitForSingleObject(watched, 0) == WAIT_OBJECT_0) break; // the game closed
@@ -483,6 +577,7 @@ int main(int argc, char **argv) {
     }
     if (fetch && fetch->done()) {
       auto token = fetch->result();
+      if (auto line = token_health.record(fetch->outcome(), fetch->status())) voice.emit(*line);
       fetch.reset();
       if (token) {
         token_wanted = false;
@@ -507,18 +602,34 @@ int main(int argc, char **argv) {
       if (team_chat) team_chat->set_lobby(voice.team_lobby(), team);
     }
     if (team_chat)
-      for (const auto &line : commands.take()) team_chat->command(line, now);
+      for (const auto &line : commands.take()) {
+        if (auto command = controlled ? controls::parse_command(line) : std::nullopt) {
+          if (command->kind == controls::Kind::retry) {
+            // Ask the voice service again now; the next failure is reported at once.
+            token_health.retry();
+            next_fetch = now;
+            fetch_delay = 2000;
+          } else if (!voice.control(*command)) {
+            left = true;
+          }
+        } else {
+          team_chat->command(line, now);
+        }
+      }
     voice.apply(state, at, now);
+    if (controlled) voice.check_speakers();
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
   }
 
   voice.close_microphones();
+  for (auto it = voice.calls.begin(); it != voice.calls.end();) voice.end_call((it++)->first);
   voice.client->Disconnect();
   for (int i = 0; i < 30; ++i) {
     api->RunCallbacks();
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
   }
-  voice.calls.clear();
+  voice.drop_calls();
+  if (left) voice.emit(controls::state_event(controls::State::left));
   team_chat.reset();
   voice.client.reset();
   if (watched) CloseHandle(watched);

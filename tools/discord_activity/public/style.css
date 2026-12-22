@@ -32,10 +32,15 @@ canvas.stale { opacity: .35; }
 #log { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px; overflow-wrap: anywhere; font-size: 14px; }
 #log > div { margin-bottom: 3px; }
 #log h1, #log h2, #log h3 { font-size: 15px; }
-#talk { display: flex; gap: 6px; padding: 6px 8px; border-top: 1px solid #3b3025; }
+#talk { position: relative; display: flex; gap: 6px; padding: 6px 8px; border-top: 1px solid #3b3025; }
 input { font: inherit; min-width: 0; min-height: 36px; padding: 0 8px; color: #e9dfc8; background: #171310; border: 1px solid #66513b; border-radius: 4px; }
 input:focus-visible { outline: 2px solid #ffd985; outline-offset: 1px; }
 #words { flex: 1; }
+#words::placeholder { color: #a08f70; }
+#fits { position: absolute; z-index: 2; left: 8px; right: 8px; bottom: 100%; max-height: min(264px, 40vh); overflow: auto; padding: 4px; background: #211c16; border: 1px solid #806040; border-radius: 4px; }
+#fits .item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 10px; }
+#fits .item[aria-selected="true"] { background: #3b3025; color: #ffd985; }
+#fits small { color: #c5b48e; }
 #hands { display: flex; gap: 10px; padding: 0 8px 8px; }
 #pad { display: none; }
 #acts { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; }
@@ -95,6 +100,19 @@ input:focus-visible { outline: 2px solid #ffd985; outline-offset: 1px; }
 #note { z-index: 1; max-width: 32ch; padding: 10px 14px; text-align: center; background: #171310dd; border-radius: 6px; }
 #note:empty { display: none; }
 #note button { margin-top: 8px; }
+
+.notice { z-index: 1; max-width: 44ch; margin: 12px; padding: 14px 16px; background: #211c16; border: 1px solid #806040; border-radius: 6px; }
+.notice > * + *, #link-name > p, #link-code > .row { margin-top: 10px; }
+.notice .row { flex-wrap: wrap; }
+#linking { z-index: 2; width: min(44ch, 100cqw - 24px); }
+#linking input { flex: 1; width: 100%; }
+#link-said:empty { display: none; }
+#unverified { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px; background: #3a2a12; border-bottom: 1px solid #806040; }
+#unverified button { flex: none; }
+#birth-said { color: #ff8a7a; }
+#birth-said:empty { display: none; }
+.lobby #talk, .lobby #hands, .lobby #character label { display: none !important; }
+.lobby canvas { visibility: hidden; }
 
 #plan { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 #shelf { flex: 1; overflow: auto; padding: 14px 12px 24px; }

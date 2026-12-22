@@ -87,7 +87,7 @@ class ModeTests(unittest.TestCase):
         self.assertNotIn('new /obj/item',META_DM.read_text())
     def test_only_the_pve_vote_offers_the_mode_and_avoids_lights_out_hazards(self):
         users=sorted(p.relative_to(ROOT).as_posix() for p in (ROOT/'code').rglob('*.dm') if 'MAP_LIMINAL_FACILITY' in p.read_text(encoding='utf-8',errors='ignore'))
-        self.assertEqual(['code/__defines/maps.dm','code/game/objects/map_metadata/liminal_facility.dm','code/processes/mapswap.dm'],users)
+        self.assertEqual(['code/__defines/maps.dm','code/game/objects/map_metadata/liminal_facility.dm','code/modules/1713/roundstart_etc.dm','code/processes/mapswap.dm'],users)
         defines=(ROOT/'code/__defines/maps.dm').read_text(encoding='utf-8')
         ids=re.findall(r'#define (MAP_LIMINAL_FACILITY\w*) "(\w+)"',defines)
         self.assertEqual(3,len(ids))
@@ -100,7 +100,9 @@ class ModeTests(unittest.TestCase):
         selected=dme[dme.index('// BEGIN_SELECTED_MAP'):dme.index('// END_SELECTED_MAP')]
         self.assertNotIn('liminal',selected.lower())
         meta="\n".join(l for l in META_DM.read_text().splitlines() if not l.lstrip().startswith("//"))
-        for hazard in ['spawn_canopy_stranglers','piranha','qdel(','extraction_timer++','gamemode_vote = TRUE']:self.assertNotIn(hazard,meta)
+        for hazard in ['spawn_canopy_stranglers','piranha','extraction_timer++','gamemode_vote = TRUE']:self.assertNotIn(hazard,meta)
+        # Nothing is deleted but the body of someone who got out of a Scattered round.
+        self.assertEqual(1,meta.count('qdel('));self.assertIn('H.ghostize(FALSE)\n\t\tqdel(H)',meta)
         self.assertIn('gamemode_vote = FALSE',meta)
         self.assertFalse((ROOT/'config/crafting/material_recipes_liminal.txt').exists())
     def test_timer_uses_elapsed_time(self):

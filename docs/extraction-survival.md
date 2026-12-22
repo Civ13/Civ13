@@ -373,6 +373,99 @@ and an ID can't be in the stash and the pouch at once. Guns, bags, insured items
 anything larger than a small item are refused. Starting a raid or losing one clears the
 found in raid mark from everything inside.
 
+## Trader tasks and standing
+
+Traders give tasks (`tasks.dm`, one table) from the "Tasks" entry of their menu. A task
+has up to four goals: hand in items found in a raid, kill a kind of enemy, or get out of
+a raid alive, on one map or on any. Progress is in the profile under `tasks`, written in
+the same commit as the extraction it counts; a kill is credited to whoever hurt the
+enemy last. Items are handed in and rewards paid through `trader_commit`, so an item and
+its credit can't come apart. Finishing a task pays money and items, opens the next task
+of that trader and raises `standing` with them, from -100 to 100. Every 10 points take 1%
+off their prices, up to 5%, on top of the contacts desk, and some stock needs a standing.
+
+## Extraction points with a condition
+
+`exits.dm` adds three kinds beside the free, timed, locked and no-backpack ones. A
+`hired_driver` is paid in one currency with the money in hand, then takes four people
+within a minute, once per round. A `gate_guard` takes one item of a given type per
+raider and raid. A `truce` opens while a PMC and a Scav stand there together, and lets
+the second follow alone once the first is out. What they take is raid loot, so it is
+removed on the spot and no account is written until the raider extracts. They are
+`players_only`: hostile characters and cars don't use them. `refusal()` gives the
+reason a point is closed to someone, and the `Ways Out` verb lists the usable points.
+
+## Free Scav runs and Scav standing
+
+"Scav run" at the house terminal (`scav_runs.dm`) starts a raid as a Scav with a random
+kit: a gun, ammunition, a bag and a few supplies. The raider's own things stay home,
+the pouch included. `scav_run` in the profile marks the raid and `scav_ready` holds the
+minute the next one opens, both written in the commit that starts it. Scav standing is
+the profile's `standing` with the fence. As a Scav, killing a neutral Scav costs 4,
+killing a Scav raider 8, and killing contractors or PMC raiders earns 1. Coming back
+from a free run earns 2 and a truce crossing 3 for both sides. Standing changes the wait
+(20 minutes, 10 to 30), the guns in the kit and the fence's stock. At -20 Scavs attack on
+sight, and at 50 the ones who hunt PMCs leave the raider alone.
+
+## Contractor leaders and enemy weapons
+
+`bosses.dm` holds the enemy gun table (`extraction_enemy_guns()`) and the leaders.
+Enemies spawn with a gun, its magazine and spares through `arm()`, reload from them and
+drop them. `boss_tick()` decides once per round, with `boss_chance` (50), whether a leader
+comes in. It then picks an `/obj/effect/extraction_boss_marker` with no raider within 15
+tiles and spawns the leader with two or three guards, who stay near that place. Markers
+are written by `build_map.py` and, for the mall, from `BOSSES` in `mall_layout.py`.
+
+## Carrying out the wounded
+
+`rescue.dm` takes an unconscious raider home with whoever leaves the raid while dragging
+them. `extract_player()` commits the rescuer first, then `carry_out()` commits the wounded
+raider's own account and moves them to their house, treated. The exit's conditions are
+checked for both: no backpack through the manhole, a free seat with the hired driver. If
+the second commit fails they stay in the raid. The rescue counts for the medic's task, and
+for Scav standing when the rescuer came as a Scav.
+
+## Night and rain raids
+
+`raid_conditions.dm` decides once per map load whether the round is at night
+(`EXTRACTION_NIGHT_CHANCE`, 25%) and whether it rains (`EXTRACTION_RAIN_CHANCE`, 25%).
+Raid areas have fixed light by day. On a night round they use the game's normal lighting
+with the time of day set to night, so it is dark indoors and dim in the streets. Rain
+shows in the outdoor areas only (`/area/extraction_district/outside` and
+`/area/extraction_mall/outside`, written by the map generators). `notice_range()` shortens
+how far enemies see in the dark and the rain, unless their target carries a light.
+
+## Generator, kitchen, water collector and shooting range
+
+Four more rooms in `extraction_safehouse_rooms()`. The generator shortens the jobs of the
+other rooms (`extraction_room_minutes()`, 25/40/50%) and burns one unit of
+`generator_fuel` per job it shortens; a full can of petrol adds 10, up to
+`EXTRACTION_GENERATOR_TANK` (30). The kitchen and the water collector have recipes of their
+own, and `room_raid_benefits()` fills a raider's stomach and thirst when they deploy. The
+range adds 10 per level to the pistol, rifle and machine gun skills. Recipes can now use
+items that aren't stacks; those are matched by exact type.
+
+## Roads between the raid maps
+
+`/obj/effect/extraction_exit/road` leads to the raid map in `destination_map`. The server
+runs one raid map at a time, so a raider who takes one goes home as with any exit, and the
+account's `travel` keeps the maps they left (`from`) and are heading for (`to`).
+`chosen_next_map()` gives the next round's map: the voted one, or else the one most
+raiders took a road to. When an account deploys alone on its `to` map,
+`road_arrival_turf()` puts them beside the road back and uninsured finds keep their
+found-in-raid mark. That road is closed to them for the raid. Any deployment clears
+`travel`. Groups, cars and Scav runs start at the ordinary arrival points.
+
+## Raid experience, skills and results
+
+`raid_results.dm` keeps `xp` and `skills` in the account. `start_raid_log()` runs on every
+deployment: it adds the earned skills and the shooting range to the raider's own and notes
+where they start. `end_raid()` runs after the raid's own commit, whether the raider got
+out, was carried out, drove out, died or was inside when the district closed. It turns the
+log into XP, keeps half after a death, saves what the skills grew by (in tenths, 500 at
+most) and shows the results. Level n needs 50 * n * (n - 1) XP. A crash between the two
+commits loses only that raid's XP.
+
 ## First-access loot
 
 The industrial district closes thirty minutes after its round starts and warns

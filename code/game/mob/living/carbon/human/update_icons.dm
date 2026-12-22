@@ -211,6 +211,8 @@ Please contact me on #coderbus IRC. ~Carn x
 		overlays += overlays_standing[FIRE_LAYER]
 
 	update_posture_transform()
+	if (dance_rig)
+		dance_rig.dress()
 	if (riding && riding_mob)
 		riding_mob.update_icons()
 	..()
@@ -1431,6 +1433,10 @@ var/global/list/human_face_icon_cache = list()
 		if (t_icon != r_hand.icon_override)
 			t_state = r_hand.sprite_state_for(t_icon, t_state)
 
+		if (istype(r_hand, /obj/item/weapon/reagent_containers/food/drinks) && !icon_has_state(t_icon, t_state))
+			t_icon = held_drink_icon(r_hand, TRUE)
+			t_state = ""
+
 		//apply color
 		var/image/standing = image(icon = t_icon, icon_state = t_state, layer = layer+0.02)
 		standing.color = r_hand.color
@@ -1479,6 +1485,10 @@ var/global/list/human_face_icon_cache = list()
 			t_icon = INV_L_HAND_DEF_ICON
 		if (t_icon != l_hand.icon_override)
 			t_state = l_hand.sprite_state_for(t_icon, t_state)
+
+		if (istype(l_hand, /obj/item/weapon/reagent_containers/food/drinks) && !icon_has_state(t_icon, t_state))
+			t_icon = held_drink_icon(l_hand, FALSE)
+			t_state = ""
 
 		//apply color
 		var/image/standing = image(icon = t_icon, icon_state = t_state, layer = layer+0.02)
@@ -1722,6 +1732,25 @@ var/global/list/human_face_icon_cache = list()
 				sheet.Blend(getFlatIcon(I, dirs[d], always_use_defdir = TRUE), ICON_OVERLAY, x, 33)
 	return sheet
 
+
+/// Returns which piece of a dancing body (dancing.dm) standing overlay number n is drawn with: "head", "l_fore", "r_fore", or "body" for what is cut up with the body.
+/proc/dance_overlay_part(n)
+	switch (n)
+		if (EYES_LAYER, GLASSES_LAYER, HAIR_LAYER, EARS_LAYER, FACEMASK_LAYER, HEAD_LAYER)
+			return "head"
+		if (L_HAND_LAYER)
+			return "l_fore"
+		if (R_HAND_LAYER)
+			return "r_fore"
+	return "body"
+
+/// Returns the picture of what this person holds in their right or left hand, or null.
+/mob/living/human/proc/dance_held_overlay(right)
+	return overlays_standing[right ? R_HAND_LAYER : L_HAND_LAYER]
+
+/// Returns the uniform and suit overlays, the ones that can hang down as a skirt.
+/mob/living/human/proc/dance_skirt_overlays()
+	return list(overlays_standing[UNIFORM_LAYER], overlays_standing[SUIT_LAYER])
 
 #undef MUTATIONS_LAYER
 #undef DAMAGE_LAYER

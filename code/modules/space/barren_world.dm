@@ -50,6 +50,27 @@
 	desc = "Dark, packed grit at the bottom of an old impact."
 	color = "#8f5c45"
 
+// Ground the generated worlds are drawn with (tools/procedural_maps/bodies.py).
+/turf/floor/dirt/dust/regolith/crater/channel
+	name = "dry channel floor"
+	desc = "Dark silt and rounded stones where water ran long ago."
+	color = "#805442"
+
+/turf/floor/dirt/dust/regolith/dark
+	name = "dark plain"
+	desc = "Dark volcanic sand blown thin over bare rock."
+	color = "#a57054"
+
+/turf/floor/dirt/dust/regolith/dune
+	name = "dune sand"
+	desc = "Fine, pale sand heaped up by the wind."
+	color = "#d6a070"
+
+// The map is seeded with the desert climate's plants at round start
+// (roundstart_etc.dm). None of them live here.
+/turf/floor/dirt/dust/regolith/plant()
+	return
+
 /turf/floor/dirt/dust/regolith/outside_air_breathable()
 	return FALSE
 

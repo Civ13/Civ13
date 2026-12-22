@@ -2,7 +2,8 @@
 
 A [Discord Activity](https://docs.discord.com/developers/activities/overview): a
 page that opens inside Discord. **My character** shows a player the 15x15 tiles
-around their own character, live, and **Play** lets them play it from there. **Planners** opens every vehicle
+around their own character, live, and **Play** lets them play it from there. Beside the chat line they pick Say, Emote or Command; Command runs one of the
+character's own commands by its name (`commands.js`). **Planners** opens every vehicle
 and building planner of the game, with or without a character.
 
 ```
@@ -15,6 +16,9 @@ Discord client -> Discord's proxy -> HTTPS tunnel -> server.mjs (127.0.0.1) -> e
 - **Who may see what** is decided by the game on every frame: a player sees the
   characters of the BYOND keys verified to their Discord account, nobody else's
   ([docs/agent-control.md](../../docs/agent-control.md), "Discord Activity").
+- **Someone without a BYOND key** can make one character here, once the bot vouches for their Discord
+  account ([docs/accounts/discord-play.md](../../docs/accounts/discord-play.md)). The page keeps a random device ID in
+  a cookie, which bans follow.
 - **Its token** (`<group root>/discordplay-token.txt`) can only watch, plan and play for the player who asks. It stays
   on the host and is never sent to the page or logged. A world that refuses it is left
   alone for ten minutes, because five refusals lock the host's other tools out too.

@@ -184,6 +184,7 @@ class PurchaseQuoteTests(unittest.TestCase):
             'istype': lambda value: value is not None,
             'QDELETED': lambda value: value is None or value.deleted,
             'SPAN_NOTICE': str,
+            'shop_company': lambda: None,  # a "Global" pump; company tills: tests/shop_till
         })
 
     def setup_payment(self):

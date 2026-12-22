@@ -304,6 +304,16 @@ def build(name, width=None, height=None):
     drawn = p.field()
     coast = blur(drawn, 2.2 * scale) + 0.20 * fbm(rng, w, h, 30 * scale) + 0.09 * value_noise(rng, w, h, 6)
     land = coast > 0.5
+    if spec.get('ragged_coast'):
+        # Bays and headlands: the drawn shore wanders this many times further,
+        # but only near it, so no land rises out at sea. Small islands keep
+        # the shape above.
+        labels, sizes = components(drawn > 0.5)
+        islet = grow(np.array([0 < s < 1500 for s in sizes])[labels], 4)
+        soft = blur(drawn, 8 * scale)
+        near_shore = np.clip(5.0 * soft * (1.0 - soft), 0.0, 1.0)
+        bays = soft + near_shore * (spec['ragged_coast'] * 0.20 * fbm(rng, w, h, 30 * scale, 4) + 0.09 * value_noise(rng, w, h, 6))
+        land = np.where(islet, land, bays > 0.5)
     p = Painter(w, h)
     for pts, width_tiles in spec.get('land_strokes', []):
         p.stroke(fr.pts(pts), width_tiles)
@@ -312,6 +322,19 @@ def build(name, width=None, height=None):
     for pts, width_tiles in spec.get('sea_strokes', []):
         p.stroke(fr.pts(pts), width_tiles)
     land &= ~(p.field() > 0.5)
+    fjord_walls = arms = None
+    if spec.get('fjords'):
+        # Arms of the sea cut back into the land, each winding and narrowing
+        # to its head, with steep ground along both sides.
+        p, walls = Painter(w, h), Painter(w, h)
+        for pts, w0, w1 in spec['fjords']:
+            line = meander(rng, fr.pts(pts), amplitude=4.5, wavelength=30.0)
+            p.stroke(line, w0, w1)
+            walls.stroke(line, w0 + 15, w1 + 9)
+        arms = (p.field() + 0.16 * value_noise(rng, w, h, 5)) > 0.45
+        land &= ~arms
+        fjord_walls = blur(walls.field(), 2) * 0.62 + 0.42 * fbm(rng, w, h, 12, 3)
+        fjord_walls[grow(arms, 1)] = 0.0
     # Drop specks of land and fill specks of water.
     labels, sizes = components(land)
     small = np.array([s < 10 for s in sizes])
@@ -386,6 +409,14 @@ def build(name, width=None, height=None):
     for poly in spec.get('massifs', []):
         p.polygon(fr.pts(poly))
     ridge = blur(p.field(), 2.6 * scale) + 0.30 * fbm(rng, w, h, 13 * scale, 3) + 0.07 * value_noise(rng, w, h, 4)
+    if fjord_walls is not None:
+        ridge = np.maximum(ridge, fjord_walls)
+    if spec.get('nunataks'):
+        # Peaks that stand out of an ice cap: small knots of rock well inland.
+        inside = np.clip(distance(~land, 40) / 40.0, 0.0, 1.0)
+        knots = fbm(rng, w, h, 15 * scale, 3) + 0.55 * fbm(rng, w, h, 90 * scale, 2)
+        level = np.quantile(knots[land], 1.0 - spec['nunataks'])
+        ridge = np.maximum(ridge, np.clip(0.56 + (knots - level) * 1.6, 0.0, 1.2) * (inside > 0.35))
     p = Painter(w, h)
     for pts, width_tiles in spec['passes']:
         p.stroke(meander(rng, fr.pts(pts), amplitude=2.2, wavelength=14.0), width_tiles)
@@ -397,6 +428,9 @@ def build(name, width=None, height=None):
     inland = np.clip((blur(land.astype(np.float32), 30 * scale) - 0.5) * 2.0, 0.0, 1.0)
     elev = 15.0 + 200.0 * inland ** 0.9
     elev += 170.0 * np.clip(fbm(rng, w, h, 26 * scale, 3), 0.0, None) + 50.0 * fbm(rng, w, h, 9 * scale, 2)
+    # An ice cap is a dome: its height keeps rising to the middle of the land.
+    if spec.get('dome'):
+        elev += spec['dome'] * np.clip((blur(land.astype(np.float32), 95 * scale) - 0.5) * 2.0, 0.0, 1.0)
     # Foothills spread wide of each range; the range itself climbs to its crest.
     elev += 260.0 * np.clip(blur(np.clip(ridge, 0.0, 1.0), 10 * scale) - 0.15, 0.0, 1.0)
     high = 950.0 * np.clip(ridge - 0.45, 0.0, 1.2) ** 1.2
@@ -541,9 +575,16 @@ def build(name, width=None, height=None):
     shallows = sea & (d_land <= shallow_w)
     put(shallows, T_SHALLOW)
     lat = fr.lat_n - yy / fr.dy
+    if spec.get('ice_wander'):  # degrees the edge of the pack wanders by
+        lat = lat + spec['ice_wander'] * fbm(rng, w, h, 60 * scale, 4)
     ice_n, ice_s = spec['ice']  # sea ice only north / south of these latitudes
     polar = sea & b['tundra'] & ((lat > ice_n) | (lat < ice_s))
     ice = polar & ((d_land <= 7) | (n_a > 0.3)) & (n_b > -0.72)
+    if spec.get('ice_wander'):
+        # Fast ice of uneven width along the shore, and fjords kept open.
+        ice &= (d_land > 7) | (d_land <= 4.5 + 7.0 * n_a) | (n_a > 0.3)
+        if arms is not None:
+            ice &= ~grow(arms, 1)
     ice |= sea & b['taiga'] & (d_land <= 2) & (n_a > 0.2) & ((lat > ice_n) | (lat < ice_s))
     put(ice, T_ICE)
     area[ice & b['tundra']] = AREAS['tundra']

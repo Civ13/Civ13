@@ -61,6 +61,8 @@ This is a list of hotkeys for when the game is on **Hotkey Mode**. Use **Tab** t
 | F1 | Adminhelp |
 | F2 | Mentorhelp |
 | F3 | Emote (/me) |
+| F7, F8 (hold) | Turn your view left, right |
+| F9 | Square your view, then turn it back to north |
 | F12 | Change HUD / Cursor style |
 | Numpad 1 | Select Right Leg (targeting) |
 | Numpad 2 | Select Groin (targeting) |
@@ -81,6 +83,12 @@ You walk or run at your usual pace and pull anything you were already pulling. Y
 On a moving ship, a spot you click on her deck moves with her, so you still reach it while she sails.
 
 **From the driver's seat** of a motorcycle, bicycle, raft or canoe, a car or a tank, or standing at a ship's wheel or tiller, Ctrl+click a spot off the vehicle and it turns to keep that spot ahead. You still set the speed yourself. A turn key, a rudder order or a compass heading takes the steering back, and it stops steering when it reaches the spot.
+
+## Turning your view
+
+Hold **F7** or **F8** to turn your own view to any angle. Nobody else's screen changes. The movement keys follow your screen: up walks along whichever of north, east, south or west is nearest the top of it. **F9** squares the view to the nearest quarter turn, and pressing it again puts north back at the top. You can change these keys under **OOC > Keybindings**.
+
+You can't turn the view this way in a space pod, or on maps where the view turns with your ship.
 
 ## Opening worn storage
 
