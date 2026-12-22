@@ -206,8 +206,9 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 
 /obj/effect/extraction_exit
 	name = "extraction point"
-	icon = 'icons/obj/metallurgy.dmi'
-	icon_state = "anvil"
+	desc = "A way out of the raid. Click it and stay beside it for ten seconds to leave."
+	icon = 'icons/obj/decals.dmi'
+	icon_state = "exit"
 	anchored = TRUE
 	var/allowed_faction = "all"
 	var/forbid_backpack = FALSE
@@ -215,6 +216,16 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	var/opens_after = 0
 	var/extraction_fee = 0
 	var/requires_vehicle = FALSE
+	// Its condition is for raiders: hostile characters and cars don't use it.
+	var/players_only = FALSE
+	New()
+		..()
+		var/list/exits = extraction_exits()
+		exits |= src
+	Destroy()
+		var/list/exits = extraction_exits()
+		exits -= src
+		return ..()
 	proc/available()
 		var/obj/map_metadata/extraction_survival/M = map
 		return istype(M) && M.round_id && !M.round_closing && world.time < M.round_deadline && world.time >= M.round_deadline - M.round_duration + opens_after
@@ -240,6 +251,10 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 		var/mob/living/human/H = user
 		var/obj/map_metadata/extraction_survival/M = map
 		if (!istype(H) || !istype(M) || !Adjacent(H)) return
+		var/refused = refusal(H)
+		if (refused)
+			to_chat(H, refused)
+			return
 		var/obj/structure/vehicleparts/axis/parked = M.nearby_raid_vehicle(H, src)
 		if (parked && M.vehicle_exit_allowed(src))
 			var/choice = WWinput(H, "Extract on foot or claim the parked [parked.name] and its boot cargo? Vehicle extraction requires the engine off, empty seats and a clear private bay.", "Extraction", "Cancel", list("Extract car", "On foot", "Cancel"))
@@ -502,7 +517,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	H.extraction_session = S
 	H.should_save = FALSE
 	H.status_flags |= GODMODE
-	H.verbs |= /mob/living/human/proc/extraction_secure_pouch
+	H.verbs |= list(/mob/living/human/proc/extraction_secure_pouch, /mob/living/human/proc/extraction_ways_out)
 	H.forceMove(get_turf(house))
 	// The starter kit is granted once, durably, before its physical copy appears.
 	if (S.profile["revision"] == 0)
@@ -592,7 +607,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	H.forceMove(destination)
 	H.status_flags &= ~GODMODE
 	S.transitioning = FALSE
-	to_chat(H, "Raid [raid["sequence"]] started. Extract to keep your carried loot. Death or an interrupted server raid forfeits this loadout, except what is in your secure pouch.")
+	to_chat(H, "Raid [raid["sequence"]] started. Extract to keep your carried loot. Death or an interrupted server raid forfeits this loadout, except what is in your secure pouch. Use Ways Out to list the extraction points.")
 	return TRUE
 
 /// Extracts H through exit E after a wait next to it. Returns FALSE when it fails.
@@ -613,10 +628,12 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 		S.transitioning = FALSE
 		to_chat(H, "You can't extract: [refusal_reason()].")
 		return FALSE
+	E.leaving(H)
 	for (var/obj/item/I in carried) raid_items -= I
 	H.forceMove(get_turf(S.house))
 	H.status_flags |= GODMODE
 	S.transitioning = FALSE
+	E.used_by(H)
 	to_chat(H, "Extracted. Your equipment is now committed to your private stash.")
 	return TRUE
 
@@ -729,7 +746,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	retire_garage(S)
 	if (S.body)
 		S.body.extraction_session = null
-		S.body.verbs -= /mob/living/human/proc/extraction_secure_pouch
+		S.body.verbs -= list(/mob/living/human/proc/extraction_secure_pouch, /mob/living/human/proc/extraction_ways_out)
 	S.house = null
 	S.body = null
 	S.close()
