@@ -3,8 +3,8 @@
 `build_map.py` generates a concert hall for filming: `maps/WIP/rave_venue_levels.dmm`
 (street, two galleries and roof as z-levels) and `maps/WIP/rave_venue.dmm` (the same
 folded onto storeys by byond-devtools). Each gallery stands three tiles further back than
-the one below, so every storey's front row shows at once. It is a candidate: no vote list
-or round mode uses it.
+the one below, so every storey's front row shows at once, from above and in a tilted view.
+It is a candidate: no vote list or round mode uses it.
 
 ```text
 python3 tests/rave_venue/build_map.py --fold ../byond-devtools --byond <BYOND bin>
@@ -12,6 +12,15 @@ python3 -I -B tests/rave_venue/test_rave_venue.py
 python3 tests/sprites/create_concert.py --check
 ```
 
-Keep every floor plain and every light slow: checks, bold stripes and flashes can bring on
-migraines. The suite checks both. It does not check movement, storeys or how the lights
-look in play.
+- The lighting rig hangs at the height of the second gallery. Every truss has a catwalk or
+  a gallery beside it. The front rig hangs over the dance floor: nearer the stage, a tilted
+  view would put it in front of the singer.
+- The band has a drum kit, stage keyboard, guitars, violin, cornet, microphone and DJ decks.
+  Its players' hands follow `limb_music.dm`.
+- The lighting desk has eight looks, from "Hold still" to "Strobe". No light flashes more
+  than three times a second at the beat it is set to. When a scene is filmed in slow motion,
+  set each light's `beat` to the slow beat, or it flashes too fast once the film is sped up.
+- Floors are plain and trusses dark, because checks and bold stripes can bring on migraines.
+
+The suite checks the floors, the flash rate, the walkways and that the band can play. It
+does not check movement, storeys or how the lights look in play.

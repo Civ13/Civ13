@@ -66,8 +66,8 @@ K = {
     # bars
     "K": ["=" + S + "table/rack/shelf/store", "whiskey", "gin", "rum"], "J": ["=" + S + "table/rack/shelf/store", "wine", "vodka", "cognac"],
     "D": ["booze"], "C": ["mtable", "glass"], "b": ["=" + I + "weapon/barstool/black"], "H": ["=" + S + "table/marble", "beermug", "glass"],
-    # lounges
-    "s": ["fsofa_l:2"], "S": ["fsofa:2"], "z": ["fsofa_r:2"], "1": ["fsofa_r:1"], "2": ["fsofa:1"], "3": ["fsofa_l:1"],
+    # lounges: a sofa is its end, middles and other end, and "l" and "r" are the sides of whoever sits in it
+    "s": ["fsofa_r:2"], "S": ["fsofa:2"], "z": ["fsofa_l:2"], "1": ["fsofa_l:1"], "2": ["fsofa:1"], "3": ["fsofa_r:1"],
     "T": ["gtable", "wine"], "t": ["gtable", "glass"], "p": ["plant"], "W": ["billiard"], "j": ["jukebox"], "e": ["arcade"],
     "m": ["v_drinks:2"], "c": ["v_snack:2"], "V": ["rope"], "^": ["chair:1"], "u": ["chair:2"],
     # rooms
@@ -93,7 +93,7 @@ BACK = [  # dressing room | crew room | loading dock
     ("#nnnnoool#", "mDT.kk.lll/", "#ff.fXffaa#"),
     ("#^^^^...l#", ".c.........", "#f.......f#"),
     ("#....t...#", ".(TT)(@)...", "+..XU..;..G"),
-    ("#pSSSS.i.#", ".(TT)(@)a.f", "#..XU..;..G"),
+    ("#psSSz.i.#", ".(TT)(@)a.f", "#..XU..;..G"),
     ("#.(tt)P..+", "......@...f", "#f.....;fa#"),
     ("#p.sSz..p#", "p.sSz..ff.p", "#ff6..;.dy#"),
 ]
@@ -173,7 +173,7 @@ BACK_2 = [  # rehearsal room | store | workshop
     ("#..(.h.a.#", "f...6.....f", "#..6......#"),
     ("#P^.i..a.#", "ff..kk..ff.", "+..yyy..6f#"),
     ("#.....;..#", "ff..kk..ff6", "#..uuu...f#"),
-    ("#.SS..t..+", "....66.....", "#........R#"),
+    ("#.sz..t..+", "....66.....", "#........R#"),
     ("#p......p#", "p..ff....ap", "#aa6..ll.v#"),
 ]
 SIDE_2 = ["p..", "t.!", ".r.", "^.H", "t.b", "u..", "..H", "j.!", "..b", "t.H", "u.b", "p.H", "k.!", "u.b", "t.H"]

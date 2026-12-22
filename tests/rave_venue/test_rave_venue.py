@@ -49,6 +49,19 @@ class Venue(unittest.TestCase):
             beside = {rig.char.get((x + dx, y + dy), " ") for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0))}
             self.assertTrue(beside - set(" #="), (x, y))
 
+    def test_sofas_have_an_arm_at_each_end(self):
+        """The l and r pieces are the left and right arms of whoever sits there, so facing south r is the west end."""
+        ends = 0
+        for level in self.levels:
+            sofas = {at: re.search(r"fancy_sofa(?:/([lr]))?(?:\{dir = (\d)\})?$", thing).groups()
+                     for at, things in level.things.items() for thing in things if "/fancy_sofa" in thing}
+            for (x, y), (end, facing) in sofas.items():
+                west_end = "l" if facing == "1" else "r"
+                beside = {side: sofas.get((x + side, y), (None, None))[1] == facing for side in (-1, 1)}
+                self.assertEqual(beside, {-1: end != west_end, 1: end is None or end == west_end}, (level.title, x, y))
+                ends += end is not None
+        self.assertGreater(ends, 40)
+
     def test_the_band_stands_where_it_can_play(self):
         """Whoever plays the drums or the keyboard faces them from the tile behind."""
         stage = self.levels[0]

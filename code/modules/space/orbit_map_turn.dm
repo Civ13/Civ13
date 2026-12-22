@@ -327,7 +327,7 @@
 
 /// Returns the planes of the world scene, which all turn together.
 /proc/orbit_map_turn_planes()
-	return list(SPACE_PLANE, OPENSPACE_PLANE, OVER_OPENSPACE_PLANE, UNDERFLOOR_PLANE, FLOOR_PLANE, GAME_PLANE, ROOF_PLANE, LIGHTING_PLANE, LIGHTING_MASK_PLANE, CHAT_PLANE)
+	return list(SPACE_PLANE, OPENSPACE_PLANE, OVER_OPENSPACE_PLANE, UNDERFLOOR_PLANE, FLOOR_PLANE, GAME_PLANE, ROOF_PLANE, LIGHTING_PLANE, LIGHTING_MASK_PLANE, CONCERT_LIGHT_PLANE, CHAT_PLANE)
 
 /// Returns what lies under screen pixel (sx, sy) of a view whose map is drawn turned angle degrees clockwise about the point pivot pixels from its middle, which is left back pixels from the middle (orbit_map_turn_matrix()), as list(tiles east of the eye, tiles north of it, icon-x, icon-y). Pixels count from 1 at the lower left of view, which is the whole view the client is sent; cam is how far the camera stands from the eye's tile (the client's pixel_x and pixel_y, and the eye's own offset where the camera follows it).
 /proc/orbit_map_turn_tile(sx, sy, view, angle = 0, cam_x = 0, cam_y = 0, pivot_x = 0, pivot_y = 0, back_x = 0, back_y = 0)
