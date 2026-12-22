@@ -115,7 +115,7 @@ def main():
         raise RuntimeError(f'Unexpected probe result {actual!r}; expected {expected!r}')
     (output / 'summary.json').write_text(json.dumps({
         'scope': __doc__, 'result': actual, 'negative_control': args.negative_control,
-        'sources_sha256': hashes, 'processes': processes, 'opendream_verified': False,
+        'sources_sha256': hashes, 'processes': processes,
         'representative_pause_measured': False, 'peak_memory_measured': False,
         'world_cohort_verified': False, 'durable_generation_verified': False,
         'crash_rpo_verified': False, 'clean_shutdown_verified': False}, indent=2), encoding='utf-8')
