@@ -362,6 +362,17 @@ while it is safe, everything else by its own fields. Add a type there to let
 raiders carry it home. One item that cannot be saved still refuses the whole
 extraction, and the player is told which item it was. A live grenade is refused.
 
+## Secure pouch
+
+Every account has a pouch (`pouch.dm`) for two small items, four or six after its
+upgrades in the safe house rooms. The `Secure Pouch` verb puts the held item away or
+takes one out, at home or in a raid. The pouch is not an object: each item is held as
+its saved record under `pouch` in the profile, in the same commit that removes it from
+the raid or the stash. A death, a disconnect or a crash therefore never touches it,
+and an ID can't be in the stash and the pouch at once. Guns, bags, insured items and
+anything larger than a small item are refused. Starting a raid or losing one clears the
+found in raid mark from everything inside.
+
 ## First-access loot
 
 The industrial district closes thirty minutes after its round starts and warns
