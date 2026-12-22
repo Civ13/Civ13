@@ -4445,7 +4445,7 @@ BASELINE_WEIGHTS = {
     'grinder': 28,
     'help_mood_history': 98,
     'help_toxin_context': 39,
-    'help_wiki_guides': 131,
+    'help_wiki_guides': 125,
     'hud_layout': 187,
     'los_context': 91,
     'map_tools': 68,

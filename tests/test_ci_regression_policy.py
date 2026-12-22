@@ -509,7 +509,8 @@ class PlayerHelpLinkAdmissionTests(unittest.TestCase):
         offline = 'tests/player_help/test_help_links.py'
         wiki_offline = 'tests/player_help/test_wiki_guides.py'
         toxin_offline = 'tests/player_help/test_toxin_context.py'
-        self.assertEqual(selection.PLAYER_HELP_OFFLINE_TESTS, frozenset({offline, wiki_offline, toxin_offline}))
+        self.assertEqual(selection.PLAYER_HELP_OFFLINE_TESTS, frozenset({
+            offline, wiki_offline, toxin_offline, 'tests/player_help/test_reviewed_notes.py'}))
         for added, expected in (([offline], []),
                                 ([wiki_offline], []),
                                 ([toxin_offline], []),
