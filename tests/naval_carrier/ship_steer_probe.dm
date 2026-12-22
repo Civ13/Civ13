@@ -479,6 +479,22 @@ var/naval_runtime_error = FALSE
 	walker.pixel_x = 3
 	var/list/had_turned = sun_shadow_turned_clients
 	sun_shadow_turned_clients = null
+	// Kept upright on a turning view: turned before the swing's animations start, and back to his own stance as they end, also after a step.
+	walker.transform = null
+	var/matrix/stands = turn_swing_upright_start(walker, 90)
+	var/matrix/leaned = walker.transform
+	naval_check(leaned && abs(leaned.a) < 0.01 && abs(abs(leaned.b) - 1) < 0.01, "a body kept upright starts the swing turned against the view")
+	turn_swing(walker, 55, 20, 90, 40, FALSE, 2)
+	turn_swing_upright(walker, 90, 40, 2, stands)
+	leaned = walker.transform
+	naval_check(!leaned || (abs(leaned.a - 1) < 0.01 && abs(leaned.b) < 0.01), "and ends it in his own stance")
+	walker.loc = get_step(walker, NORTH)
+	walker.turn_swing_walked()
+	leaned = walker.transform
+	naval_check(walker.turn_swing_upright_arc && (!leaned || (abs(leaned.a - 1) < 0.01 && abs(leaned.b) < 0.01)), "a step in the swing leaves him ending in it too")
+	walker.craft_drawn_until = 0
+	walker.turn_swing_arc = null
+	walker.turn_swing_upright_arc = null
 	var/north_up = walker.step_lag_drawn(-32, 0, 5)
 	sun_shadow_turned_clients = list("a turned view")
 	var/turned_up = walker.step_lag_drawn(-32, 0, 5)
