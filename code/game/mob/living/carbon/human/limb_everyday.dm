@@ -381,8 +381,10 @@
 			var/list/swung_f = dance_pose(ra = 44, re = -20, nod = 0.4)
 			return list(list(1.5, "out", P, P_f, P_n), list(1.5, "ease", swung, swung_f), list(1.5, "line", swung, swung_f))
 		if ("knock", "bang")
-			var/list/off = list(dance_pose(ra = 86, re = 66), dance_pose(ra = 60, re = 70), dance_pose(ra = 104, re = 64))
-			var/list/hit = list(dance_pose(ra = 88, re = 34, lean = 2), dance_pose(ra = 60, re = 40, nod = 0.4), dance_pose(ra = 116, re = 30))
+			// From the front the fist is up before the shoulder, and comes down and nearer as it knocks.
+			var/list/off = list(dance_pose(ra = 86, re = 66), dance_pose(ra = 30, re = 142), dance_pose(ra = 104, re = 64))
+			var/list/hit = list(dance_pose(ra = 88, re = 34, lean = 2), dance_pose(ra = 24, re = 176, nod = 0.4), dance_pose(ra = 116, re = 30))
+			hit[2]["r_ashort"] = 2.5
 			return list(list(1.5, "out") + off) + limb_swings(hit, off, 3, 1, "in")
 		if ("press")
 			var/list/P = dance_pose(ra = 80, re = 10, lean = 2)
