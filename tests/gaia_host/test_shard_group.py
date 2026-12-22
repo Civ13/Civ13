@@ -4090,6 +4090,69 @@ class HandoverTests(unittest.TestCase):
         self.assertEqual(host.read_state()['phase'], 'done')
         self.machine.up.add(self.LIVE)
 
+    def native_files(self, host):
+        """savestream.dll and its helper differ from the staged build; git writes the new ones."""
+        repo, run = Path(host.config['repository']), self.machine.run
+        names = ('savestream.dll', 'savestream_helper.exe')
+        for name in names:
+            (repo / name).write_bytes(b'old')
+        self.seen = {}
+
+        def git(argv, cwd=None, timeout=1800, low_priority=False):
+            if argv[1:3] == ['diff', '--name-only']:
+                return 0, ''.join(n + '\n' for n in names if n.endswith(argv[-1][-4:]) and (repo / n).read_bytes() == b'old')
+            if argv[1:3] == ['checkout', '--force'] and argv[-1] in names:
+                self.assertFalse((repo / argv[-1]).exists(), 'a loaded file cannot be overwritten, only renamed')
+                (repo / argv[-1]).write_bytes(b'new')
+                return 0, ''
+            return run(argv, cwd=cwd, timeout=timeout, low_priority=low_priority)
+        self.machine.run = git
+        boot, query = self.machine.start_standby, self.machine.query
+
+        def see(step):
+            self.seen[step] = [(repo / name).read_bytes() for name in names]
+
+        def start_standby(dmb, port):
+            see('boot')
+            return boot(dmb, port)
+
+        def watched(port, token, action='status', *rest, **extra):
+            if action in ('handover_save', 'standby_load'):
+                see(action)
+            return query(port, token, action, *rest, **extra)
+        self.machine.start_standby, self.machine.query = start_standby, watched
+        return repo, names
+
+    def test_a_handover_renews_the_libraries_the_old_world_holds(self):
+        # Gaia (2026-12-21) kept a November savestream.dll: every checkout found it loaded.
+        _group, host = self.staged()
+        repo, names = self.native_files(host)
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
+        self.assertEqual(self.seen, {'boot': [b'new', b'old'], 'handover_save': [b'new', b'old'],
+                                     'standby_load': [b'new', b'new']})
+        self.assertEqual([(repo / name).read_bytes() for name in names], [b'new', b'new'])
+        self.assertEqual(list(repo.glob('*.old-*')), [])
+
+    def test_a_failed_handover_puts_the_old_libraries_back(self):
+        _group, host = self.staged(load_error='could not read the save')
+        repo, names = self.native_files(host)
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'failed', host.read_state())
+        self.assertEqual([(repo / name).read_bytes() for name in names], [b'old', b'old'])
+        self.assertEqual(list(repo.glob('*.old-*')), [])
+
+    def test_a_library_git_cannot_write_does_not_stop_the_handover(self):
+        _group, host = self.staged()
+        repo, names = self.native_files(host)
+        git = self.machine.run
+        self.machine.run = lambda argv, **more: ((1, 'disk full') if argv[1:3] == ['checkout', '--force'] and argv[-1] in names
+                                                 else git(argv, **more))
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
+        self.assertIn('disk full', host.read_state()['library_warning'])
+        self.assertEqual([(repo / name).read_bytes() for name in names], [b'old', b'old'])
+
     def test_automatic_handover_loads_the_standby_before_releasing_mainland(self):
         group, host = self.staged()
         self.empty_live_world()
