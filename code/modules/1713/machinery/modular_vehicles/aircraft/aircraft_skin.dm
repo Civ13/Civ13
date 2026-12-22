@@ -259,7 +259,7 @@
 	airframe_engine = "turbo"
 
 /obj/item/weapon/reagent_containers/glass/barrel/fueltank/airframe_fit(obj/structure/vehicleparts/frame/car/aircraft/F)
-	if (!anchored || !(locate(/obj/structure/engine) in F.loc))
+	if (!anchored || !(storey_locate(/obj/structure/engine, F.loc, F)))
 		airframe_unfit()
 		return
 	dir = F.dir
