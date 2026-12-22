@@ -41,6 +41,7 @@
 	var/tmp/datum/sea_passage/leg = null // The passage to the edge, while she sails it.
 	var/waiting = null                   // "edge" or "landfall" while she lies still.
 	var/waiting_since = 0
+	var/anchored_there = FALSE           // Her anchor was already down as she stopped at the edge.
 	var/told = null                      // The last reason for waiting the crew heard.
 	var/setting_out = FALSE              // Her crossing is being made: the plan goes in the record.
 	var/timer = null
@@ -258,6 +259,7 @@
 	else
 		speed = frame_ship.currentspeed
 		frame_ship.passage_stop(FALSE)
+	anchored_there = craft ? craft.anchored : frame_ship.anchor
 	wait("edge", 5)
 	return TRUE
 
@@ -319,11 +321,23 @@
 		return null
 	return (helmsman in crew) ? helmsman : crew[1]
 
-/// Returns TRUE when somebody has rung her on or steered her while she waited.
+/// Returns TRUE when somebody has rung her on, steered her or, at an edge, dropped her anchor while she waited.
 /datum/voyage_plan/proc/taken()
+	if (craft ? (craft.speed > 0 || craft.passage) : (frame_ship.moving || frame_ship.passage))
+		return TRUE
+	if (waiting != "edge")
+		return FALSE
 	if (craft)
-		return craft.speed > 0 || craft.passage
-	return frame_ship.moving || frame_ship.passage
+		return craft.rudder || (craft.anchored && !anchored_there)
+	return frame_ship.rudder || (frame_ship.anchor && !anchored_there)
+
+/// Drops her anchor off the land she has come to, if it is not down already.
+/datum/voyage_plan/proc/lie_at_anchor()
+	if (craft)
+		if (!craft.anchored)
+			craft.set_anchor(TRUE)
+	else if (!frame_ship.anchor)
+		frame_ship.passage_stop(TRUE)
 
 /// Looks at whether she can go on yet.
 /datum/voyage_plan/proc/look()
@@ -421,12 +435,14 @@
 		go()
 		return
 	if (!channel)
+		lie_at_anchor()
 		end("She has come to [sea_edge_place(goal)] and lies at anchor: her voyage plan is done.")
 		return
 	// In by the channel: a passage of its own from here on (harbour_approach.dm).
 	var/way_in = channel
 	var/why = channel_approach(craft, frame_ship, H, way_in)
 	if (why)
+		lie_at_anchor()
 		end("She has come to [sea_edge_place(goal)] and lies at anchor. [why]")
 		return
 	var/datum/sea_passage/P = craft ? craft.passage : frame_ship.passage

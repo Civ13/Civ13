@@ -142,6 +142,13 @@ var/probe_refuse = null
 	naval_check(probe_crossed && !QDELETED(V) && V.waiting == "edge" && !V.setting_out, "refused, she waits and keeps the plan")
 	probe_refuse = null
 	probe_crossed = null
+	naval_check(!V.taken(), "lying at the edge, nobody has taken the helm")
+	P.set_anchor(TRUE)
+	naval_check(V.taken(), "dropping the anchor there takes it")
+	P.set_anchor(FALSE)
+	P.rudder = 1
+	naval_check(V.taken(), "and so does the rudder")
+	P.rudder = 0
 	V.look()
 	var/list/carried = probe_crossed ? probe_crossed[4] : null
 	var/list/record = islist(carried) ? carried["record"] : null
@@ -196,7 +203,8 @@ var/probe_refuse = null
 	V = P.voyage_plan
 	V.landed(ann, FALSE)
 	naval_check(QDELETED(V), "turned back from a crossing she drops it too")
-	naval_check(isnull(voyage_plan_start(P, null, ann, "europe")), "a new plan is taken under way")
+	P.astern = TRUE
+	naval_check(isnull(voyage_plan_start(P, null, ann, "europe")) && !P.astern, "a new plan is taken under way, and she goes ahead for it")
 	tiller.voyage_plan_order(ann, "Drop the voyage")
 	naval_check(!P.voyage_plan && !P.passage, "and dropped from the chart")
 

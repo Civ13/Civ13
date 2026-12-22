@@ -677,6 +677,8 @@
 		qdel(P)
 		return null
 	if (C)
+		// The helm points her bow along the line, so she goes ahead.
+		C.astern = FALSE
 		if (C.passage)
 			C.passage.finish(null)
 		C.passage = P

@@ -459,6 +459,12 @@ var/naval_runtime_error = FALSE
 	naval_check(!QDELETED(V) && V.leg && V.next == "arctic" && S.passage == V.leg && S.moving && !S.anchor, "come out in the next sea, she lifts her anchor and carries on ([QDELETED(V) ? "plan gone" : "[V.waiting], [V.next]"], moving [S.moving])")
 	if (!QDELETED(V))
 		V.drop()
+	S.anchor = FALSE
+	V = new /datum/voyage_plan(null, S, shard_group.region)
+	S.moving = FALSE
+	V.landed(helmsman, TRUE)
+	V.look()
+	naval_check(QDELETED(V) && S.anchor && !S.moving, "come to the land she was bound for with no channel to take, she anchors and the plan is done")
 	map.winddirection = wind_was
 	S.anchor = FALSE
 	S.moving = TRUE
