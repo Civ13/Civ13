@@ -110,6 +110,7 @@
 		if (islist(rate))
 			post_rate(key, rate["buy"], rate["sell"], rate["hold"])
 	exchange_reserve = isnum(exchange_reserve) ? max(0, exchange_reserve) : 0
+	clean_board()
 
 // ---- Changing money ----
 
@@ -181,6 +182,9 @@
 		M.update_icon()
 	else if (user)
 		user.drop_from_inventory(M)
+	var/worth = quote["take"] * exchange_piece(given) * exchange_rate(in_key, "buy") / 100
+	note_trade(in_key, exchange_rate(in_key, "buy"), worth) // exchange_board.dm
+	note_trade(out_key, exchange_rate(out_key, "sell"), worth)
 	// Paid out first, so the bank never hands back what it was just given.
 	if (exchange_is_note(out_key))
 		pay_notes(out_key, quote["pay"], user)
