@@ -10,4 +10,4 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'house_plans'))
 import run as house  # noqa: E402
 
 if __name__ == '__main__':
-    house.main('tests/design_catalogue/catalogue.dm', 'PASS: design catalogue', ('designs.txt', 'rejects.txt', 'pages.txt'), r'DESIGNS KEPT: (\d+)')
+    house.main('tests/design_catalogue/catalogue.dm', 'PASS: design catalogue', ('designs.txt', 'rejects.txt', 'pages.txt', 'display.txt'), r'DESIGNS KEPT: (\d+)')

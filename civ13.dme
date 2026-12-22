@@ -2415,6 +2415,7 @@
 #include "code\modules\naval\drydock.dm"
 #include "code\modules\naval\design_sketches.dm"
 #include "code\modules\naval\draught_kinds.dm"
+#include "code\modules\naval\draught_mfd.dm"
 #include "code\modules\naval\draught_checks.dm"
 #include "code\modules\naval\draught_part_help.dm"
 #include "code\modules\naval\freight.dm"
