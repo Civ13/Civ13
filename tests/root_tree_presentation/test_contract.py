@@ -67,6 +67,7 @@ def compile_proc(text,signature,args,env,method=False):
                               'f"{id(root)}|{L.icon}|{L.icon_state}|{L.dir}|{json_encode(sample)}"')
             line=line.replace('"|[time_of_day]"', 'f"|{time_of_day}"').replace('rgb = rgb(', 'rgb = dm_rgb(')
         line=line.replace('"phase-[phase].ready.json"','f"phase-{phase}.ready.json"')
+        line=re.sub(r'\s*// any storey: .*$','',line)
         line=re.sub(r'([\w.]+)\.len',r'len(\1)',line)
         line=line.replace('/turf/floor/plating',repr('/turf/floor/plating'))
         line=line.replace('/matrix',repr('/matrix'))

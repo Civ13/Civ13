@@ -38,7 +38,7 @@
 	return istype(I, /obj/item/weapon/paper) || istype(I, /obj/item/weapon/paper_bundle) || istype(I, /obj/item/weapon/folder)
 
 /obj/structure/filingcabinet/initialize()
-	for (var/obj/item/I in loc)
+	for (var/obj/item/I in storey_contents(loc, src))
 		if (is_fileable_document(I))
 			I.loc = src
 

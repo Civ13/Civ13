@@ -290,10 +290,10 @@ var/global/list/province_rank_checks = list()
 	for (var/turf/G in gates)
 		var/strong = FALSE
 		for (var/turf/T in range(1, G))
-			if (locate(/obj/structure/castle_gate/portcullis) in T)
+			if (storey_locate_at(/obj/structure/castle_gate/portcullis, T, 0))
 				strong = TRUE
 				break
-			for (var/obj/structure/murder_hole/M in T)
+			for (var/obj/structure/murder_hole/M in T) // any storey: the storey is checked below
 				if (storey_of(M) > 0)
 					strong = TRUE
 					break
@@ -302,7 +302,7 @@ var/global/list/province_rank_checks = list()
 		var/up = multiz_level_above(G.z)
 		if (!strong && up)
 			for (var/turf/T in range(1, locate(G.x, G.y, up)))
-				if (locate(/obj/structure/murder_hole) in T)
+				if (locate(/obj/structure/murder_hole) in T) // any storey: the tile is on the level above
 					strong = TRUE
 					break
 		if (strong)

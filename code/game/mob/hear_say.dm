@@ -66,13 +66,13 @@
 			for(var/obj/structure/vehicleparts/frame/F2 in src.loc)
 				if (F1.axis == F2.axis)
 					speaker_name = "<font color='yellow'>[speaker_name] (CREW)</font>"
-					for (var/obj/structure/bed/chair/commander/D in speaker.loc)
+					for (var/obj/structure/bed/chair/commander/D in storey_contents(speaker.loc, speaker))
 						speaker_name = "<big><font color='yellow'>[speaker_name] (COMMANDER)</font></big>"
-					for (var/obj/structure/bed/chair/drivers/D in speaker.loc)
+					for (var/obj/structure/bed/chair/drivers/D in storey_contents(speaker.loc, speaker))
 						speaker_name = "<font color='yellow'>[speaker_name] (DRIVER)</font>"
-					for (var/obj/structure/bed/chair/gunner/D in speaker.loc)
+					for (var/obj/structure/bed/chair/gunner/D in storey_contents(speaker.loc, speaker))
 						speaker_name = "<font color='yellow'>[speaker_name] (GUNNER)</font>"
-					for (var/obj/structure/bed/chair/loader/D in speaker.loc)
+					for (var/obj/structure/bed/chair/loader/D in storey_contents(speaker.loc, speaker))
 						speaker_name = "<font color='yellow'>[speaker_name] (LOADER)</font>"
 	// Capitalize here when a language formats it: format_message() would
 	// otherwise only see the marker's tag.

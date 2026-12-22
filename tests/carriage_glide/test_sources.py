@@ -274,6 +274,7 @@ class Sources(unittest.TestCase):
             ('\t\t\t\tfor(var/obj/structure/OB in TT)\n\t\t\t\t\tif (!vehicle_ground_leaves(OB, TT))\n\t\t\t\t\t\tinvalid = TRUE\n',
              '\t\t\t\tfor(var/obj/structure/OB in TT)\n\t\t\t\t\tinvalid = TRUE\n'),
         )
+        s = re.sub(r' // any storey: the storey is checked below$', '', s, flags=re.M)
         for hooked, legacy in storey_hooks:
             self.assertEqual(s.count(hooked), 1)
             s = s.replace(hooked, legacy)

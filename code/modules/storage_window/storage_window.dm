@@ -265,8 +265,8 @@
 	if (!here)
 		return
 	for (var/turf/T in range(1, here))
-		for (var/atom/movable/A in T)
-			if (A == H)
+		for (var/atom/movable/A in T) // any storey: the storey is checked below
+			if (A == H || storey_out_of_reach(A, H))
 				continue
 			if (istype(A, /obj/structure))
 				var/obj/item/weapon/storage/internal/IS = storage_window_structure_holder(A)
@@ -331,7 +331,7 @@
 	if (!here)
 		return
 	for (var/turf/T in range(1, here))
-		for (var/obj/item/I in T)
+		for (var/obj/item/I in T) // any storey: the storey is checked below
 			if (I.anchored || istype(I, /obj/item/weapon/storage))
 				continue
 			// Not what lies on a loft above or a cellar below (reachable() would refuse it).

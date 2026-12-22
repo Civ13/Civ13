@@ -341,6 +341,14 @@ var/global/photo_count = 0
 
 	return p
 
+/// Returns TRUE when A on the_turf is in a picture taken from storey own: not on a storey above it, not under its floor, and not hidden.
+/proc/photo_shows(atom/A, turf/the_turf, own)
+	var/floor = storey_of(A)
+	if(floor > own || (floor < own && loft_at(the_turf, own)))
+		return FALSE
+	// Being on a storey sets invisibility too; only more than that hides something.
+	return A.invisibility <= storey_hide_level(floor)
+
 /*
 generate_image function generates image of specified range and location
 arguments tx, ty, tz are target coordinates (required), range defines render distance to opposite corner (required)
@@ -366,14 +374,15 @@ proc/generate_image(var/tx as num, var/ty as num, var/tz as num, var/range as nu
 					return
 	//Lines below determine what objects will be rendered
 	var/list/atoms = list()
+	var/own = storey_of(user)
 	for(var/turf/T in turfstocapture)
 		atoms.Add(T)
-		for(var/atom/A in T)
+		for(var/atom/A in T) // any storey: the storey is checked below
 			if(istype(A, /atom/movable/lighting_overlay)) //Special case for lighting
 				if (lighting && A.icon_state)
 					atoms.Add(A)
 					continue
-			else if(A.invisibility)
+			else if(!photo_shows(A, T, own))
 				continue
 			else
 				atoms.Add(A)

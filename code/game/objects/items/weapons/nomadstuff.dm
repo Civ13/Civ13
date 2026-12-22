@@ -162,7 +162,7 @@
 	var/area/A = get_area(site)
 	if (!A || A.location != AREA_OUTSIDE)
 		return FALSE
-	for (var/obj/structure/tent/T in site)
+	for (var/obj/structure/tent/T in storey_contents(site, user))
 		if (!QDELETED(T))
 			return FALSE
 	for (var/obj/roof/R in site)
@@ -215,7 +215,7 @@
 			return null
 		visible_message("[user] finishes folding the [src].","You finish folding the [src].")
 		var/other_canopy = FALSE
-		for (var/obj/structure/tent/T in site)
+		for (var/obj/structure/tent/T in storey_contents(site, src))
 			if (T != src && !QDELETED(T))
 				other_canopy = TRUE
 		// Retire this instance before roof callbacks or output construction can reenter.
@@ -234,55 +234,55 @@
 	..()
 	icon_state = initial(icon_state)
 
-	for (var/obj/structure/tent/TTT in locate(x,y-1,z))
+	for (var/obj/structure/tent/TTT in storey_contents(locate(x,y-1,z), src))
 		icon_state = "tent_s"
 
 
-	for (var/obj/structure/tent/T in locate(x,y+1,z))
+	for (var/obj/structure/tent/T in storey_contents(locate(x,y+1,z), src))
 		icon_state = "tent_n"
 
-		for (var/obj/structure/tent/TT in locate(x,y-1,z))
+		for (var/obj/structure/tent/TT in storey_contents(locate(x,y-1,z), src))
 			icon_state = "tent_ns"
 
 
 
-	for (var/obj/structure/tent/T in locate(x+1,y,z))
+	for (var/obj/structure/tent/T in storey_contents(locate(x+1,y,z), src))
 		icon_state = "tent_e"
 
-		for (var/obj/structure/tent/TT in locate(x,y-1,z))
+		for (var/obj/structure/tent/TT in storey_contents(locate(x,y-1,z), src))
 			icon_state = "tent_es"
 
-		for (var/obj/structure/tent/TT in locate(x,y+1,z))
+		for (var/obj/structure/tent/TT in storey_contents(locate(x,y+1,z), src))
 			icon_state = "tent_en"
 
-			for (var/obj/structure/tent/TTT in locate(x,y-1,z))
+			for (var/obj/structure/tent/TTT in storey_contents(locate(x,y-1,z), src))
 				icon_state = "tent_esn"
 
 
 
 
-	for (var/obj/structure/tent/T1 in locate(x-1,y,z))
+	for (var/obj/structure/tent/T1 in storey_contents(locate(x-1,y,z), src))
 		icon_state = "tent_w"
 
-		for (var/obj/structure/tent/T2 in locate(x,y-1,z))
+		for (var/obj/structure/tent/T2 in storey_contents(locate(x,y-1,z), src))
 			icon_state = "tent_sw"
 
-			for (var/obj/structure/tent/TT in locate(x+1,y,z))
+			for (var/obj/structure/tent/TT in storey_contents(locate(x+1,y,z), src))
 				icon_state = "tent_swe"
 
-		for (var/obj/structure/tent/T3 in locate(x,y+1,z))
+		for (var/obj/structure/tent/T3 in storey_contents(locate(x,y+1,z), src))
 			icon_state = "tent_nw"
 
-			for (var/obj/structure/tent/TT in locate(x,y-1,z))
+			for (var/obj/structure/tent/TT in storey_contents(locate(x,y-1,z), src))
 				icon_state = "tent_nws"
 
-		for (var/obj/structure/tent/TT in locate(x+1,y,z))
+		for (var/obj/structure/tent/TT in storey_contents(locate(x+1,y,z), src))
 			icon_state = "tent_ew"
 
-			for (var/obj/structure/tent/TTT in locate(x,y+1,z))
+			for (var/obj/structure/tent/TTT in storey_contents(locate(x,y+1,z), src))
 				icon_state = "tent_enw"
 
-				for (var/obj/structure/tent/TTTT in locate(x,y-1,z))
+				for (var/obj/structure/tent/TTTT in storey_contents(locate(x,y-1,z), src))
 					icon_state = "tent_c"
 
 /obj/item/weapon/leash

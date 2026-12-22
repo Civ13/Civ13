@@ -13,7 +13,7 @@ storey: storey_locate(type, T, who) and storey_contents(T, who).
 
 A lookup is flagged when it searches a tile: get_turf(), get_step(), locate(x, y, z), a typed turf
 variable (loop variables too), or loc in a proc of a type that stands on a tile, or X.loc with X of
-such a type (config "loc_is_tile"). Types that belong
+such a type (config "loc_is_tile"). locate(type, T) counts as locate(type) in T. Types that belong
 to the whole tile (roofs, lighting; config "any_storey_types") are never flagged. A lookup that
 must see every storey (an explosion, deleting a tile) says so with "// any storey" on its line.
 
@@ -39,7 +39,7 @@ for candidate in (HERE, HERE.parent / 'refs'):
         break
 from check_refs import Codebase, strip_comment  # noqa: E402
 
-TOOL = 2  # raise when the tool starts to see lookups it missed before
+TOOL = 3  # raise when the tool starts to see lookups it missed before
 DEFAULTS = {
     'locate': 'storey_locate',
     'contents': 'storey_contents',
@@ -51,6 +51,8 @@ DEFAULTS = {
 MARK = re.compile(r'//\s*any storey\b', re.I)
 TILE_CALL = re.compile(r'^(?:get_turf|get_step|get_step_towards|get_step_away|get_ranged_target_turf)\s*\(')
 LOCATE_IN = re.compile(r'\blocate\s*\((?P<type>[^()]*?)\)\s+in\s+(?P<expr>[\w.]+(?:\([^()]*(?:\([^()]*\)[^()]*)*\))?)')
+# locate(type, T) is the same search written with a comma.
+LOCATE_COMMA = re.compile(r'\blocate\s*\((?P<type>\s*/[\w/]+?/?)\s*,\s*(?P<expr>[\w.]+(?:\([^()]*(?:\([^()]*\)[^()]*)*\))?)\s*\)')
 FOR_IN = re.compile(r'\bfor\s*\(\s*var/(?:(?P<type>[\w/]+)/)?\w+(?:\s+as\s+[\w|]+)?\s+in\s+(?P<expr>[\w.]+(?:\([^()]*(?:\([^()]*\)[^()]*)*\))?)\s*\)')
 
 FOR_PLAIN = re.compile(r'\bfor\s*\(\s*(?P<var>\w+)\s+in\s+(?P<expr>[\w.]+(?:\([^()]*(?:\([^()]*\)[^()]*)*\))?)\s*\)')
@@ -141,12 +143,15 @@ class Scanner:
                 if MARK.search(original):
                     continue
                 text = strip_comment(original)
-                if ' in ' not in text:
+                if ' in ' not in text and 'locate' not in text:
                     continue
                 code = mask_strings(text)
                 for m in LOCATE_IN.finditer(code):
                     looked = m.group('type').strip() or inferred_type(text, m.start())
                     if self.is_tile(proc, m.group('expr'), number) and not self.any_storey(looked):
+                        self.lookups.append(Lookup(proc, number, 'locate', m, text))
+                for m in LOCATE_COMMA.finditer(code):
+                    if self.is_tile(proc, m.group('expr'), number) and not self.any_storey(m.group('type')):
                         self.lookups.append(Lookup(proc, number, 'locate', m, text))
                 for m in FOR_IN.finditer(code):
                     if self.is_tile(proc, m.group('expr'), number) and not self.any_storey(m.group('type')):
