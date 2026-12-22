@@ -58,6 +58,9 @@ FLOORS = {
 }
 
 
+HULL_TOP = FLOORS["plate"]  # the outside of a deck's roof
+
+
 def _n(path, name):
     return f'{path}{{name = "{name}"}}'
 
@@ -79,6 +82,7 @@ P = {
     "fsofa": S + "bed/chair/comfy/fancy_sofa", "fsofa_l": S + "bed/chair/comfy/fancy_sofa/l",
     "fsofa_r": S + "bed/chair/comfy/fancy_sofa/r", "csofa": S + "bed/custsofa", "csofa_c": S + "bed/custsofa/corner",
     "cmd": S + "bed/chair/commander", "wheelchair": S + "bed/chair/wheelchair", "barber": S + "bed/chair/barber",
+    "pew_l": _n(S + "bed/chair/wood/bleacher/l", "pew"), "pew_r": _n(S + "bed/chair/wood/bleacher/r", "pew"),
     # beds
     "bed": S + "bed", "bunk": S + "bed/bunk", "lbunk": S + "bed/lander_bunk", "padded": S + "bed/padded",
     "psych": S + "bed/psych", "roller": S + "bed/roller", "fieldbed": S + "bed/fieldbed",
@@ -112,7 +116,9 @@ P = {
     "arcade": _n(S + "props/slot_machine", "arcade cabinet"), "dj": S + "props/dj", "mic": S + "props/micstand",
     "amp": S + "postwar_appliance/guitar_amp", "screen": S + "cinema_screen", "projector": S + "postwar_appliance/film_projector",
     "easel": S + "easel", "rug": S + "sign/wide/carpet", "rug2": S + "sign/wide/carpet/red", "pelt": S + "pelt_rug",
-    "mat": S + "martial_gear/wrestling_mat", "rope": S + "barricade/velvet_rope", "altar": S + "altar/marble",
+    "mat": S + "martial_gear/wrestling_mat", "weights": S + "fitness/weightlifter", "punchbag": S + "fitness/punchingbag",
+    "treadmill": S + "treadwheel/treadmill", "heavybag": S + "martial_gear/heavy_bag", "wooddummy": S + "martial_gear/wooden_dummy",
+    "rope": S + "barricade/velvet_rope", "altar": S + "altar/marble",
     "crowd": S + "barricade/steel_crowd", "barrier": S + "barricade/steel",
     # wall-mounted
     "light": S + "lamp/lamp_big/alwayson", "bulb": S + "lamp/lamp_small/alwayson", "redbulb": S + "lamp/lamp_small/alwayson/red",
@@ -137,11 +143,11 @@ P = {
     "flag_b": S + "sign/flag/blue", "flag_r": S + "sign/flag/red", "flag_un": S + "sign/flag/un", "flag_med": S + "sign/flag/medical",
     "logo_b": S + "sign/logo/blue", "logo_y": S + "sign/logo/yellow", "menu": S + "vending/sales/menu",
     # computers and electronics
-    "pc": _n(S + "props/computerprops/enclave", "workstation"), "console": S + "station_prop",
+    "pc": S + "modular_computer/desktop/workstation", "gridc": S + "station_console/grid",
     "helm": S + "station_prop/attitude", "radar": S + "station_prop/radar",
-    "radioc": S + "station_prop/radio", "reactorc": S + "station_prop/reactor_monitor",
+    "radioc": S + "station_prop/radio", "reactorc": S + "station_console/reactor",
     "sonar": _n(S + "station_prop/scope", "traffic scope"), "weapons": _n(S + "station_prop/defence", "point-defence console"),
-    "compc": S + "station_prop/compartments", "miscc": S + "station_prop/auxiliary",
+    "compc": S + "station_console/rooms", "miscc": S + "station_prop/auxiliary",
     "orbitc": S + "orbit_console", "survey": S + "survey_console", "habcore": S + "habitat_core",
     "lab": _n(S + "props/computerprops/lab", "lab terminal"), "lunar": _n(S + "props/computerprops/lunar", "analysis rack"),
     "lunar2": _n(S + "props/computerprops/lunar2", "data rack"), "panel": _n(S + "props/computerprops/machine", "control panel"),
@@ -318,7 +324,7 @@ for _key, _path in P.items():
 # Palette entries a person can walk through (everything else blocks a tile in the reachability check).
 WALKABLE = {
     "chair", "bchair", "rchair", "ochair", "lchair", "exec", "comfy", "wchair", "booth_l", "booth_r", "bench", "sofa",
-    "sofa_l", "sofa_r", "fsofa", "fsofa_l", "fsofa_r", "csofa", "csofa_c", "cmd", "wheelchair", "barber", "bed", "bunk",
+    "sofa_l", "sofa_r", "fsofa", "fsofa_l", "fsofa_r", "csofa", "csofa_c", "cmd", "wheelchair", "barber", "pew_l", "pew_r", "bed", "bunk",
     "lbunk", "padded", "psych", "roller", "fieldbed", "rug", "rug2", "pelt", "mat", "light", "bulb", "redbulb", "ext",
     "aid", "defib", "notice", "wclock", "speaker", "vent", "thermo", "mapdisp", "info", "liquor", "wallcab", "mirror",
     "curtain", "curtain_s", "curtain_m", "curtain_b", "conveyor", "truss", "dock", "lift", "liftcall", "stair_up",
@@ -390,7 +396,7 @@ class Level:
         self.z, self.short, self.title, self.slug, self.deck = z, short, title, slug, deck
         self.kind, self.turf, self.area, self.objs = {}, {}, {}, {}
         self.bare_ok, self.walltype, self.exterior = {}, {}, set()
-        self.shell, self.mounts = {}, {}
+        self.shell, self.mounts, self.roofs = {}, {}, set()
         self.rooms, self.notes, self.airlocks, self.warnings = [], [], [], []
         self.halls, self.seeds, self.out, self.soft = [], [], {}, set()
         self.cable_run = set()
@@ -588,6 +594,11 @@ class Level:
         self.out.setdefault((x, y), []).append(self._obj(key, d))
         if mount:
             self.mounts[x, y] = FLOORS[mount]
+
+    def roof_over(self, below):
+        """Lays the hull top of the level below wherever this level has nothing over it. Folded, it
+        is an open rooftop: it keeps that level's air in and gives a spacewalk something to stand on."""
+        self.roofs = {c for c in below.kind if self.kind.get(c) is None and not below.area[c].endswith(" shaft")}
 
     # -- queries
     def blocked(self, x, y):
@@ -856,7 +867,7 @@ class Level:
         k = self.kind.get((x, y))
         if k is None:
             objs = self.out.get((x, y), [])
-            return ",".join([_fmt(o) for o in objs] + [self.mounts.get((x, y), SPACE), SPACE_AREA])
+            return ",".join([_fmt(o) for o in objs] + [self.mounts.get((x, y), HULL_TOP if (x, y) in self.roofs else SPACE), SPACE_AREA])
         objs = [_fmt(o, self.z - 1) for o in self.objs.get((x, y), []) if o[0] != "_"]
         if (x, y) in self.room_marks:
             objs.append(f'{ROOM_MARK}{{room_name = "{self.room_marks[x, y]}"; room_storey = {self.z - 1}}}')

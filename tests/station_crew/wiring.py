@@ -29,8 +29,8 @@ SHOWN = ("Turbine Hall", "Power Storage", "Electrical Substation", "Auxiliary Po
 POWERED = tuple(S + t for t in (
     "centrifuge", "closet/fridge", "conversion_plant", "data_", "drill", "factory_arm", "factory_fabricator", "fax_machine",
     "fluid_pump", "gas_blending_panel", "gene_lab", "heavy_water_plant", "hvac_unit/air_handler", "hydroponics_tray",
-    "lamp/grow_light", "life_support", "orbit_gyroscope", "oven/fryer", "oven/griddle", "oven/microwave", "oven/stove",
-    "postwar_appliance", "recompression_chamber", "telex", "uranium_mill", "zero_g_lab"))
+    "lamp/grow_light", "life_support", "modular_computer", "orbit_gyroscope", "oven/fryer", "oven/griddle", "oven/microwave", "oven/stove",
+    "postwar_appliance", "recompression_chamber", "station_console", "telex", "uranium_mill", "zero_g_lab"))
 UNPOWERED = (S + "postwar_appliance/music_player/record_player",)
 
 

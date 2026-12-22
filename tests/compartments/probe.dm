@@ -85,6 +85,14 @@
 	A = compartment_at(locate(4, 4, 1))
 	B = compartment_at(locate(8, 4, 1))
 	room_check(A != B && A.turfs.len == 12 && B.turfs.len == 16 && A.air().breathable() && B.air().breathable(), "closing the door splits them with the same air")
+	var/oxygen_both = A.air().oxygen + B.air().oxygen
+	for (var/i in 1 to 100)
+		D.density = !D.density
+		power_point_barrier_changed(doorway, D.storey_fitting)
+		compartment_flush()
+	A = compartment_at(locate(4, 4, 1))
+	B = compartment_at(locate(8, 4, 1))
+	room_check(abs(A.air().oxygen + B.air().oxygen - oxygen_both) < 0.5, "a door opened and shut 50 times loses no air")
 
 	var/oxygen_before = A.air().oxygen
 	A.settled_at -= 36000 // an hour passes with nobody reading
@@ -153,6 +161,8 @@
 	up_east = compartment_at(locate(8, 4, 1), 1)
 	room_check(up_east && up_east.breaches == 1 && compartment_at(locate(8, 4, 1)) != up_east, "an open rooftop beside a deck room vents it, not the room below")
 
+	random_changes()
+
 	text2file("PASS: rooms hold, mix, split and vent", "room_result.txt")
 	del(world)
 
@@ -164,3 +174,141 @@
 
 /obj/structure/life_support/scrubber/probe/has_power()
 	return TRUE
+
+// ---------------------------------------------------------------- rooms found again against a plain search
+
+/// The slow, plain rule for one cell: returns 0 closed, 1 open, 2 vacuum.
+/proc/plain_cell(turf/T, storey)
+	var/obj/structure/loft/piece = null
+	if (storey)
+		for (var/obj/structure/loft/L in T)
+			if (!QDELETED(L) && L.storey == storey)
+				piece = L
+				if (L.blocks)
+					return 0
+		if (!piece)
+			return 0
+		if (piece.compartment_vacuum())
+			return 2
+	else if (T.compartment_vacuum())
+		return 2
+	else if (T.density)
+		return 0
+	for (var/obj/O in T)
+		if (O.storey_fitting == storey && compartment_seals(O))
+			return 0
+	return 1
+
+/proc/plain_floor(turf/T, storey)
+	for (var/obj/structure/loft/L in T)
+		if (!QDELETED(L) && L.storey == storey)
+			return TRUE
+	return FALSE
+
+/proc/plain_window(turf/A, turf/B, storey)
+	for (var/obj/structure/window/W in A)
+		if (W.density && !W.is_fulltile() && W.storey_fitting == storey && W.dir == get_dir(A, B))
+			return TRUE
+	return FALSE
+
+/// Every cell of the room at T, storey, by the plain rule: "x,y,storey" = TRUE, with "breaches".
+/proc/plain_room(turf/T, storey)
+	var/list/cells = list("[T.x],[T.y],[storey]" = TRUE)
+	var/list/queue = list(list(T, storey))
+	var/list/edges = list()
+	for (var/i = 1, i <= queue.len, i++)
+		var/list/cell = queue[i]
+		var/turf/at = cell[1]
+		var/level = cell[2]
+		while (TRUE)
+			for (var/d in cardinal)
+				var/turf/N = get_step(at, d)
+				if (!N || plain_window(at, N, level) || plain_window(N, at, level))
+					continue
+				var/landing = level
+				while (landing > 0 && !plain_floor(N, landing))
+					landing--
+				var/key = "[N.x],[N.y],[landing]"
+				switch (plain_cell(N, landing))
+					if (1)
+						if (!cells[key])
+							cells[key] = TRUE
+							queue[++queue.len] = list(N, landing)
+					if (2)
+						edges["[at.x],[at.y],[cell[2]]>[key]"] = TRUE
+			if (level >= 4 || plain_floor(at, level + 1))
+				break
+			level++
+	return list(cells, edges.len)
+
+/// 400 random changes (walls, holes to space, doors, thin windows, decks and rooftops), each compared cell by cell with the plain search.
+/proc/random_changes()
+	rand_seed(1984)
+	var/list/tiles = block(locate(2, 2, 1), locate(11, 7, 1))
+	var/obj/structure/simple_door/D = locate() in locate(6, 4, 1)
+	var/list/windows = list()
+	for (var/turf/T in block(locate(1, 1, 1), locate(world.maxx, world.maxy, 1)))
+		compartment_at(T)
+		compartment_at(T, 1)
+	for (var/n in 1 to 400)
+		for (var/again in 1 to pick(1, 1, 1, 3))
+			var/turf/T = pick(tiles)
+			switch (rand(1, 8))
+				if (1 to 2)
+					if (D)
+						D.density = !D.density
+						power_point_barrier_changed(get_turf(D), D.storey_fitting)
+				if (3)
+					if (T != get_turf(D))
+						T.ChangeTurf(T.density ? /turf/floor/plating : /turf/wall/sub_bulkhead, FALSE, FALSE)
+				if (4)
+					if (T != get_turf(D))
+						T.ChangeTurf(T.compartment_vacuum() ? /turf/floor/plating : /turf/floor/space/orbit, FALSE, FALSE)
+				if (5 to 6)
+					var/storey = rand(1, 2)
+					var/found = FALSE
+					for (var/obj/structure/loft/L in T)
+						if (L.storey == storey)
+							found = TRUE
+							qdel(L)
+					if (!found)
+						var/kind = pick(/obj/structure/loft, /obj/structure/loft/wall, /obj/structure/loft/built/roof_top)
+						var/obj/structure/loft/made = new kind(T)
+						made.storey = storey
+						compartment_barrier_changed(T)
+				if (7 to 8)
+					if (windows.len > 6)
+						var/obj/structure/window/old = pick(windows)
+						windows -= old
+						var/turf/was = get_turf(old)
+						qdel(old)
+						power_point_barrier_changed(was)
+					else
+						var/obj/structure/window/W = new(T)
+						W.density = TRUE
+						W.set_dir(pick(cardinal))
+						W.storey_fitting = rand(0, 1)
+						windows += W
+						power_point_barrier_changed(T)
+		compartment_flush()
+		var/list/checked = list()
+		for (var/turf/T in block(locate(1, 1, 1), locate(world.maxx, world.maxy, 1)))
+			for (var/storey in 0 to 2)
+				var/datum/compartment/R = compartment_get(T, storey)
+				if (plain_cell(T, storey) != 1)
+					room_check(!R, "change [n]: the closed cell [T.x],[T.y] on storey [storey] is in no room")
+					continue
+				if (!R)
+					// Only a cell no room was ever found for, or one far from any room, waits to be asked.
+					R = compartment_at(T, storey)
+				room_check(R && !R.gone, "change [n]: the open cell [T.x],[T.y] on storey [storey] is in a room")
+				if (checked[R])
+					continue
+				checked[R] = TRUE
+				var/list/plain = plain_room(T, storey)
+				var/list/cells = plain[1]
+				room_check(cells.len == R.turfs.len && R.air.volume == R.turfs.len, "change [n]: the room at [T.x],[T.y] on storey [storey] has [R.turfs.len] cells, a plain search finds [cells.len]")
+				for (var/i in 1 to R.turfs.len)
+					var/turf/C = R.turfs[i]
+					room_check(cells["[C.x],[C.y],[R.storeys[i]]"] && compartment_get(C, R.storeys[i]) == R, "change [n]: the cell [C.x],[C.y] on storey [R.storeys[i]] is in the wrong room")
+				room_check(R.breaches == plain[2], "change [n]: the room at [T.x],[T.y] on storey [storey] has [R.breaches] breaches, a plain search finds [plain[2]]")

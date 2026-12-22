@@ -54,10 +54,18 @@
 
 /// Updates the icons of all neighbouring tables.
 /obj/structure/table/proc/update_neighbor_table_icons()
-	for (var/direction in list(1,2,4,8,5,6,9,10))
-		var/obj/structure/table/neighbor = locate(/obj/structure/table, get_step(src, direction))
+	for (var/direction in alldirs)
+		var/obj/structure/table/neighbor = table_beside(direction)
 		if (neighbor)
 			neighbor.update_icon()
+
+/// Returns the table on the tile in direction that this one draws as one top with: a joining table of the same look on the same storey, or null.
+/obj/structure/table/proc/table_beside(direction)
+	var/own = storey_of(src)
+	for (var/obj/structure/table/T in get_step(src, direction)) // any storey: the storey is checked below
+		if (!T.fixedsprite && T.icon == icon && initial(T.icon_state) == initial(icon_state) && storey_of(T) == own)
+			return T
+	return null
 
 /obj/structure/table/verb/Flip()
 	set category = null
@@ -242,7 +250,7 @@
 						skip_sum = TRUE
 						continue
 				if (!skip_sum) //means there is a window between the two tiles in this direction
-					if (locate(/obj/structure/table,get_step(src,direction)))
+					if (table_beside(direction))
 						if (direction <5)
 							dir_sum += direction
 						else
@@ -268,7 +276,7 @@
 				if (dir_sum%16 == 12) //12 doesn't exist as a dir.
 					dir_sum = 4
 			if ((dir_sum%16) in list(5,6,9,10))
-				if (locate(/obj/structure/table,get_step(loc,dir_sum%16)))
+				if (table_beside(dir_sum%16))
 					table_type = 3 //full table (not the TRUE tile thick one, but one of the 'tabledir' tables)
 				else
 					table_type = 2 //1 tile thick, corner table (treated the same as streight tables in code later on)

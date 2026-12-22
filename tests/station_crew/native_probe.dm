@@ -324,8 +324,99 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 	for (var/i in 1 to 50)
 		C.rebuild_supply()
 	pass("power", list("machines" = machines, "on_battery_kw" = on_battery, "panels" = panels, "running_life_support" = running, "turbine_kw" = output, "trunk_kw" = C.powerflow, "trunk_demand" = C.currentflow, "bus_loss" = core.powersource.grid_wire_loss, "rebuild_ms" = (world.timeofday - clock) * 2))
+	console_checks(core)
 	core.rods = 100
 	core.salt_in_core = FALSE
+
+/// The fitted workstations and consoles: every one has power, the crew programs are on the computers, and each console reads its system.
+/datum/station_crew_probe/proc/console_checks(obj/structure/reactor_core/molten_salt/core)
+	var/computers = 0
+	for (var/obj/structure/modular_computer/desktop/workstation/W in world)
+		computers++
+		require(W.operational(), "the workstation at [W.x],[W.y] storey [storey_of(W)] does not run: [W.fault()]")
+		require(W.modules().len == 2, "the workstation at [W.x],[W.y] storey [storey_of(W)] has [W.modules().len] parts")
+		var/list/programs = W.installed_programs()
+		require(("manifest" in programs) && ("messenger" in programs), "a workstation has no crew programs: [json_encode(programs)]")
+	require(computers >= 50, "workstations: [computers]")
+	var/list/kinds = list()
+	var/list/board = null
+	var/board_ms = 0
+	for (var/obj/structure/station_console/C in world)
+		kinds["[C.type]"]++
+		require(C.draw_cable_power(), "the console at [C.x],[C.y] storey [storey_of(C)] has no power")
+		var/list/lines = null
+		if (istype(C, /obj/structure/station_console/rooms))
+			if (!board)
+				var/clock = world.timeofday
+				board = C.console_lines(null)
+				board_ms = (world.timeofday - clock) * 100
+				require(board_ms < 100, "reading the room board takes [board_ms] ms")
+			continue
+		lines = C.console_lines(null)
+		require(length(lines) >= 2, "the console at [C.x],[C.y] shows [json_encode(lines)]")
+		if (istype(C, /obj/structure/station_console/reactor))
+			var/obj/structure/station_console/reactor/R = C
+			require(R.reactor() == core && findtext(lines[1], "running"), "a reactor console reads [json_encode(lines)]")
+	require(length(board) == 1, "rooms short of air at the start of the shift: [json_encode(board)]")
+	require(kinds.len == 3, "consoles: [json_encode(kinds)], room board [json_encode(board)]")
+	// A table joins only tables on its own deck.
+	for (var/obj/structure/table/T in world)
+		if (T.fixedsprite || T.flipped || !isturf(T.loc) || T.icon_state == initial(T.icon_state))
+			continue
+		var/beside = FALSE
+		for (var/direction in alldirs)
+			if (T.table_beside(direction))
+				beside = TRUE
+		require(beside, "the table at [T.x],[T.y] storey [storey_of(T)] is drawn joined to nothing")
+	pass("consoles", list("workstations" = computers, "consoles" = kinds, "room_board" = board, "room_board_ms" = board_ms))
+	air_checks()
+
+/// Every room was found in the lobby, sealed, and a door between a hall and a room costs little.
+/datum/station_crew_probe/proc/air_checks()
+	var/rooms = 0
+	for (var/datum/compartment/R in compartment_rooms())
+		rooms++
+	require(rooms > 150, "rooms found by the start of the shift: [rooms]")
+	var/obj/structure/simple_door/door = null
+	for (var/obj/structure/simple_door/D in world)
+		if (!D.density || D.storey_fitting != 2)
+			continue
+		var/halls = 0
+		var/others = 0
+		for (var/d in cardinal)
+			var/datum/compartment/R = compartment_get(get_step(D, d), 2)
+			if (R)
+				if (R.turfs.len > 400)
+					halls++
+				else
+					others++
+		if (halls && others)
+			door = D
+			break
+	require(door, "no shut door between a hall and a room on Deck 2")
+	var/turf/T = get_turf(door)
+	var/oxygen = 0
+	for (var/datum/compartment/R in compartment_rooms())
+		oxygen += R.air().oxygen
+	var/clock = world.timeofday
+	for (var/i in 1 to 100)
+		door.density = !door.density
+		power_point_barrier_changed(T, door.storey_fitting)
+		compartment_flush()
+	var/toggle_ms = world.timeofday - clock
+	var/oxygen_after = 0
+	for (var/datum/compartment/R in compartment_rooms())
+		oxygen_after += R.air().oxygen
+	require(door.density && toggle_ms < 100, "opening or shutting a door takes [toggle_ms] ms")
+	require(abs(oxygen_after - oxygen) < oxygen * 0.001, "a door opened and shut 50 times changed the station's oxygen from [oxygen] to [oxygen_after]")
+	// Finding the whole station again, as the map does in the lobby.
+	for (var/datum/compartment/R in compartment_rooms().Copy())
+		R.dissolve()
+	clock = world.timeofday
+	compartments_find_all()
+	var/find_ms = (world.timeofday - clock) * 100
+	require(length(compartment_rooms()) == rooms, "the station has [rooms] rooms, found again it has [length(compartment_rooms())]")
+	pass("air", list("rooms" = rooms, "door_ms" = toggle_ms, "find_all_ms" = find_ms))
 
 /// TRUE when this map's rooms hold air (compartments.dm).
 /datum/station_crew_probe/proc/room_compartments_on()

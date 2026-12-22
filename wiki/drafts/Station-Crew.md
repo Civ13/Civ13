@@ -42,11 +42,13 @@ Doors with a card reader open for badges that carry the right access. Your badge
 
 - Start a message with **;** to talk to the whole crew.
 - Start it with **:** and a department's key to talk on that department's channel: **c** Command, **v** Service, **s** Security, **e** Engineering, **m** Medical, **n** Science, **u** Supply. You can only use your own department's channel. Heads also hear and use Command's channel, and the Captain uses every channel.
-- Every crew computer runs **Crew Manifest** (every department, its head and its crew) and **Messenger** (short messages to anyone in the crew; the person you write to hears a beep).
+- Every crew computer runs **Crew Manifest** (every department, its head and its crew) and **Messenger** (short messages to anyone in the crew; the person you write to hears a beep). There are working computers in offices and work rooms on every deck.
 
 ## Air
 
 The station is a set of sealed rooms in open space. Each room keeps its own air. A hole to space vents the room it opens, and fire doors shut on their own when a room's pressure drops too low. Use an airlock's panel to cycle it before you go outside, and wear a pressure suit.
+
+The **room status boards** list every room that is losing air, short of air or freezing, with its pressure or temperature. You can find them in Engineering and on the Bridge.
 
 ## Power
 
@@ -54,6 +56,8 @@ The station makes its own power on Deck 1. The reactor stands in a glazed cell i
 
 - At the start of a shift the solar arrays and the battery bank in Power Storage carry the station. The batteries last about 20 minutes, so start the reactor before then.
 - To start it, press **Fill core** on the reactor and draw its control rods. Steam from its generators turns the three turbines in the Turbine Hall, which give up to 600 kW together.
+- The **reactor consoles** in the Reactor Control Room show the reactor's gauges and work the same controls from there.
+- The **grid consoles** show how much power the station can supply and how much is in use.
 - Once the turbines run, click each battery until it is set to charge.
 - The Electrical Substation steps the power up and sends it along the cables in the maintenance levels. Risers take it to a **distribution panel** on the wall of each room, which feeds the machines within five tiles that it can see.
 - When power runs short, life support is the last thing to be cut.
