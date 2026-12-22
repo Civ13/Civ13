@@ -99,8 +99,11 @@ def status(config):
 def apply_mainland(config, region, timeout, skip_warning=False):
     """Finish the launcher-selected mainland first without inheriting an automatic empty-world guard.
     skip_warning asks for the handover without the players' countdown (deploy.bat skip-warning)."""
-    if deploy_plan(read_deploy_config(config), [region])[0] != region:
+    group = read_deploy_config(config)
+    if deploy_plan(group, [region])[0] != region:
         raise ValueError('this action requires the persistent group mainland')
+    # The persistent station is alone in its group, so nothing waits for its build.
+    station = any(r['id'] == region and r['kind'] == 'STATION' for r in group['regions'])
     deadline = time.monotonic() + timeout
     target = requested = competing_auto = None
     last = None
@@ -141,6 +144,8 @@ def apply_mainland(config, region, timeout, skip_warning=False):
             phase = 'waiting for the automatic handover to finish or defer'
         elif entry.get('busy'):
             return 1, 'another mainland action is still running: %s' % action
+        elif station and entry.get('state') == 'stopped':
+            return 0, 'stopped; its next start installs the staged build'
         elif entry.get('state') != 'awake':
             return 1, 'the mainland must be awake before other regions can update'
         elif world.get('busy'):

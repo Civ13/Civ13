@@ -6846,5 +6846,181 @@ class Ps13HostTests(Ps13GroupTests):
         self.assertIsNotNone(host.last_save())
 
 
+class StationBesideTests(unittest.TestCase):
+    """The persistent station as a second group of one host (add-station, also_serve): set up and
+    served beside the main world, which behaves as before without it."""
+    setUp, tearDown, write_group = ShardGroupTests.setUp, ShardGroupTests.tearDown, ShardGroupTests.write_group
+
+    def live(self, **changes):
+        self.group.update({'group': 'earth', 'live': True, 'fetch': 'origin', 'revision': 'origin/master', 'save_minutes': 0,
+                           'doorman_port': 1713, 'relay_port': 1730, 'gate': 'gaia'}, **changes)
+        self.group['regions'][0].update(port=1714, public=True)
+        return self.write_group()
+
+    def add(self, group=None, **kwargs):
+        return shard_group.add_station(group or shard_group.load_group(self.path), platform=self.machine, **kwargs)
+
+    def raw(self, name='group.json'):
+        return json.loads((self.base / name).read_text())
+
+    def test_the_plan_changes_nothing(self):
+        group = self.live()
+        before = self.path.read_bytes()
+        answer = self.add(group)
+        self.assertFalse(answer['accepted'])
+        plan = answer['plan']
+        self.assertEqual(('station', 'Extended Station', 1901, False, []),
+                         (plan['region'], plan['name'], plan['port'], plan['already'], plan['problems']))
+        self.assertIn('port 1901', ' '.join(plan['steps']))
+        self.assertIn('forward that port', plan['warnings'][0])
+        self.assertEqual(before, self.path.read_bytes())
+        self.assertEqual(['cave.dmm', 'group.json', 'repo'], sorted(p.name for p in self.base.iterdir()))
+
+    def test_apply_writes_a_group_of_its_own_and_leaves_it_stopped(self):
+        (self.base / 'regions' / 'gaia' / 'SQL').mkdir(parents=True)
+        (self.base / 'regions' / 'gaia' / 'SQL' / 'admins.txt').write_text('someone;Host\n')
+        self.live(bot_profile='/srv/bot/profile.json', player_help={'config': '/srv/help.json'},
+                  maintenance={'time': '23:30', 'warning_minutes': 5})
+        answer = self.add(apply=True)
+        self.assertTrue(answer['accepted'])
+        station = self.raw('station.json')
+        self.assertEqual(('station', True, True, 60, 'origin/master', 'origin', 1713),
+                         tuple(station[key] for key in ('group', 'live', 'persistent', 'save_minutes', 'revision', 'fetch', 'doorman_port')))
+        self.assertEqual([{'id': 'station', 'name': 'Extended Station', 'kind': 'STATION', 'port': 1901, 'standby_port': 1911,
+                           'map': 'maps/EFT/station_extended.dmm', 'public': True,
+                           'overlay': (self.base / 'overlay' / 'station').as_posix()}], station['regions'])
+        self.assertEqual('SERVER_NAME Civilization 13 - Extended Station\n',
+                         (self.base / 'overlay' / 'station' / 'config' / 'config.local.txt').read_text())
+        self.assertEqual({'time': '00:30', 'warning_minutes': 5}, station['maintenance'], 'an hour after the main world')
+        self.assertFalse({'bot_profile', 'player_help', 'relay_port', 'gate', 'transfers'} & set(station))
+        self.assertEqual((self.base / 'station').as_posix(), station['root'])
+        self.assertTrue((self.base / 'station' / 'station' / '.git').exists())
+        self.assertFalse(self.machine.detached, 'nothing is started')
+        self.assertEqual('someone;Host\n', (self.base / 'station' / 'front-door' / 'SQL' / 'admins.txt').read_text())
+        settings = json.loads((self.base / 'station' / 'station' / 'config' / 'shard_region.json').read_text())
+        self.assertEqual(('station', 60, 'station'), (settings['group'], settings['save_minutes'], settings['mainland']))
+        # The main group's file only gained the one key, and the old file is kept beside it.
+        raw = self.raw()
+        self.assertEqual([(self.base / 'station.json').as_posix()], raw.pop('also_serve'))
+        self.assertEqual(self.group, raw)
+        self.assertEqual(1, len(list(self.base.glob('group.json.bak-*'))))
+        again = self.add(apply=True)
+        self.assertEqual((False, True), (again['accepted'], again['plan']['already']))
+        self.assertEqual(['Extended Station is already set up on port 1901.'], again['plan']['steps'])
+        # A station file someone deleted is written again, and named once.
+        (self.base / 'station.json').unlink()
+        self.assertTrue(self.add(apply=True)['accepted'])
+        self.assertEqual(1, len(self.raw()['also_serve']))
+
+    def test_a_setup_that_fails_leaves_the_main_group_and_carries_on_later(self):
+        self.live()
+        run = self.machine.run
+        self.machine.run = lambda argv, **kwargs: (1, 'disk full') if argv[1:3] == ['worktree', 'add'] else run(argv, **kwargs)
+        with self.assertRaisesRegex(shard_group.Refused, 'disk full'):
+            self.add(apply=True, port=1950)
+        self.assertNotIn('also_serve', self.raw())
+        self.machine.run = run
+        answer = self.add(apply=True)
+        self.assertTrue(answer['accepted'])
+        self.assertEqual(1950, answer['plan']['port'], 'the file of the first run is used')
+        self.assertIn('also_serve', self.raw())
+
+    def test_refusals(self):
+        self.live()
+        self.machine.up = {1950}
+        for port in (1721, 1713, 1730, 1950):  # a region, the doorman, the relay, another program
+            with self.subTest(port=port), self.assertRaisesRegex(shard_group.Refused, 'already in use'):
+                self.add(port=port)
+        run = self.machine.run
+        self.machine.run = lambda argv, **kwargs: (128, '') if argv[1] == 'cat-file' else run(argv, **kwargs)
+        self.assertIn('no station map', self.add()['plan']['problems'][0])
+        with self.assertRaisesRegex(shard_group.Refused, 'no station map'):
+            self.add(apply=True)
+        self.assertFalse((self.base / 'station.json').exists())
+        self.machine.run = run
+        self.add(apply=True)
+        with self.assertRaisesRegex(shard_group.Refused, 'main group'):
+            self.add(shard_group.load_group(self.base / 'station.json'))
+        with self.assertRaisesRegex(shard_group.Refused, 'already set up on port 1901'):
+            self.add(port=1902)
+        self.group['persistent'] = False
+        with self.assertRaisesRegex(shard_group.Refused, 'that saves'):
+            self.add(self.write_group())
+
+    def test_an_overlay_with_the_bot_link_stays_with_the_main_world(self):
+        overlay = self.base / 'overlay'
+        (overlay / 'config').mkdir(parents=True)
+        self.live(overlay=str(overlay))
+        planned = lambda: shard_group.plan_station(shard_group.load_group(self.path), self.base / 'station.json', None, self.machine)
+        self.assertEqual(str(overlay), planned()[0]['overlay'])
+        self.assertEqual([], planned()[1])
+        (overlay / 'config' / 'config.local.txt').write_text('WEBHOOK_KEY secret\n')
+        station, warnings = planned()
+        self.assertNotIn('overlay', station)
+        self.assertIn('bot link', warnings[0])
+        self.assertNotIn('secret', json.dumps([station, warnings]))
+
+    def test_the_command_line(self):
+        self.live()
+        out = io.StringIO()
+        with mock.patch.object(shard_group, 'Platform', lambda: self.machine), mock.patch('sys.stdout', out):
+            self.assertEqual(0, shard_group.main(['--config', str(self.path), 'add-station', '--port', '1960']))
+            self.assertEqual(1, shard_group.main(['--config', str(self.path), 'add-station', '--region', 'gaia']))
+        plan, refused = (json.loads(line) for line in out.getvalue().splitlines())
+        self.assertEqual((True, 1960), (plan['ok'], plan['plan']['port']))
+        self.assertIn('leave out --region', refused['refused'])
+
+    def test_the_host_service_runs_both_and_nothing_changes_without_it(self):
+        self.live()
+        group_hosts = shard_group.gaia_host.group_hosts
+        hosts, supervisors, watches = group_hosts([str(self.path)])
+        self.assertEqual(([1714, 1721], 1, 1), (sorted(h.config['port'] for h in hosts), len(supervisors), len(watches)))
+        self.assertEqual(set(), shard_group.companion_ports(watches[0].group))
+        self.add(apply=True)
+        hosts, supervisors, watches = group_hosts([str(self.path)])
+        self.assertEqual(([1714, 1721, 1901], 2), (sorted(h.config['port'] for h in hosts), len(supervisors)))
+        self.assertEqual('gaia', hosts[0].config['region'], 'the main world stays first')
+        self.assertTrue(all(w.others == watches and not w.left_out for w in watches))
+        # Named on the command line as well: served once.
+        self.assertEqual(3, len(group_hosts([str(self.path), str(self.base / 'station.json')])[0]))
+
+    def test_a_broken_station_never_keeps_the_main_world_down(self):
+        self.live()
+        self.add(apply=True)
+        good = (self.base / 'station.json').read_text()
+        for text, error in ((good.replace('1901', '1721'), 'port 1721 is both'), ('{"half": ', ''), (None, 'No such file')):
+            with self.subTest(error=error):
+                if text is None:
+                    (self.base / 'station.json').unlink()
+                else:
+                    (self.base / 'station.json').write_text(text)
+                hosts, _supervisors, watches = shard_group.gaia_host.group_hosts([str(self.path)])
+                self.assertEqual([1714, 1721], sorted(h.config['port'] for h in hosts))
+                self.assertIn(error, watches[0].left_out[0]['error'])
+
+    def test_new_ports_keep_off_the_stopped_station(self):
+        self.live()
+        self.add(apply=True, port=1722)
+        self.assertEqual({1722, 1733}, shard_group.companion_ports(shard_group.load_group(self.path)), 'its standby port too')
+        raw = self.raw()
+        raw['port_base'] = 1722
+        raw['regions'].append({'id': 'far', 'name': 'Far', 'kind': 'SURFACE', 'map': 'maps/small/tiny.dmm'})
+        self.path.write_text(json.dumps(raw))
+        far = shard_group.load_group(self.path)['regions'][2]
+        self.assertEqual((1723, 1734), (far['port'], far['standby_port']))
+        plan = lambda path, region, port: shard_group.group_ports.plan_port(
+            shard_group, shard_group.load_group(path), region, port, platform=self.machine)['problems']
+        self.assertIn('port 1722 is both', plan(self.path, 'far', 1722)[0])
+        self.assertIn('port 1721 is both', plan(self.base / 'station.json', 'station', 1721)[0])
+        self.assertEqual([], plan(self.base / 'station.json', 'station', 1970))
+
+    def test_config_rules(self):
+        for bad in ('station.json', ['station.json'], [3]):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, 'also_serve must be a list'):
+                self.live(also_serve=bad)
+        with self.assertRaisesRegex(ValueError, 'served_by must be'):
+            self.live(also_serve=[], served_by='group.json')
+
+
 def gaia_host_module():
     return shard_group.gaia_host

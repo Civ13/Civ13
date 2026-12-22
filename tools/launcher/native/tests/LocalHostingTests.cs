@@ -988,6 +988,42 @@ static class LocalHostingTests {
         Reject(() => { Write(new { schema = 1, game_directory = game, world = "civ13.dmb", port = 1714, bot = new { php, root = game, profile } }); LocalHosting.Load(launcher); }, "bot root without control.php");
         File.WriteAllText(profile, "{}");
         Reject(() => { Write(new { schema = 1, game_directory = game, world = "civ13.dmb", port = 1714, bot = new { php, root = bot, profile } }); LocalHosting.Load(launcher); }, "bot profile without http_port");
+
+        // The persistent station: a group of its own that the main group's config names in also_serve.
+        var mainGroup = host.Control!.Group!;
+        var alone = LocalHosting.ServedGroups(mainGroup);
+        Require(alone.Problems.Count == 0 && alone.Groups.Single() == new ServedGroup(LocalHosting.MainWorld, mainGroup), "a host without also_serve lists only its own group");
+        Require(ReferenceEquals(LocalHosting.Showing(host, alone.Groups[0].Group), host), "the main world acts through host.json's own profile");
+        foreach (var groupBat in new[] { "deploy", "restart-host", "start-host" })
+            Require(!LocalHosting.GroupScriptStep(host.Control!, groupBat).Environment.ContainsKey("CIV13_GROUP_CONFIG"), groupBat + " of the main group names no other group");
+        var stationConfig = Path.Combine(dir, "station.json");
+        var brokenConfig = Path.Combine(dir, "broken.json");
+        File.WriteAllText(stationConfig, "{\"group\": \"station\", \"regions\": [{\"id\": \"station\", \"name\": \"Extended Station\", \"kind\": \"STATION\", \"port\": 1901}]}");
+        File.WriteAllText(brokenConfig, "{\"regions\": []}");
+        File.WriteAllText(groupConfig, JsonSerializer.Serialize(new { regions = new[] { new { id = "gaia", name = "Gaia" }, new { id = "mars", name = "Mars" } },
+            also_serve = new object[] { stationConfig, stationConfig, groupConfig, 7, "station.json", Path.Combine(dir, "missing.json"), brokenConfig } }));
+        var (served, servedProblems) = LocalHosting.ServedGroups(mainGroup);
+        Require(served.Select(group => group.Name).SequenceEqual([LocalHosting.MainWorld, "Extended Station"]) && served[0].Group == mainGroup
+            && served[1].Group == mainGroup with { Config = stationConfig, Beside = true }, "the station is listed once, through the same checkout: " + string.Join(", ", served));
+        Require(servedProblems.Count == 3 && servedProblems[0].Contains("absolute path") && servedProblems[1].Contains("missing.json") && servedProblems[2].Contains("broken.json"),
+            "a group that cannot be read is named and holds nothing back: " + string.Join(" | ", servedProblems));
+        var stationHost = LocalHosting.Showing(host, served[1].Group);
+        Require(stationHost.Control == host.Control! with { Group = served[1].Group } && stationHost with { Control = host.Control } == host, "the station's profile differs only in its group");
+        Require(LocalHosting.GroupStep(stationHost.Control!, "stop").ArgumentList.SequenceEqual(new[] { "-I", "-B", shard, "--config", stationConfig, "stop" }), "station stop argv");
+        var stationDeploy = LocalHosting.GroupScriptStep(stationHost.Control!, "deploy", regions: ["station"]);
+        Require(stationDeploy.ArgumentList.SequenceEqual(new[] { "/d", "/c", deploy, "station" }) && stationDeploy.Environment["CIV13_GROUP_CONFIG"] == stationConfig
+            && LocalHosting.LimitOf(stationDeploy) == LocalHosting.DeployLimit, "station deploy names its group and its region");
+        try { LocalHosting.GroupScriptStep(stationHost.Control!, "deploy"); throw new Exception("station deploy without regions accepted"); } catch (ArgumentException) { assertions++; }
+        // Setting it up: a plan first, then --apply, both on the main group's config.
+        Require(GroupPorts.Step(host.Control!, "add-station").ArgumentList.SequenceEqual(new[] { "-I", "-B", shard, "--config", groupConfig, "add-station" })
+            && GroupPorts.Step(host.Control!, "add-station", null, null, true).ArgumentList.SequenceEqual(new[] { "-I", "-B", shard, "--config", groupConfig, "add-station", "--apply" })
+            && LocalHosting.LimitOf(GroupPorts.Step(host.Control!, "add-station")) == LocalHosting.LongLimit, "add-station argv");
+        foreach (var unsafeStep in new Action[] { () => GroupPorts.Step(host.Control!, "add-station", "gaia"), () => GroupPorts.Step(host.Control!, "add-station", null, null, true, @"D:\bot\profile.json") })
+            try { unsafeStep(); throw new Exception("unsafe add-station step accepted"); } catch (ArgumentException) { assertions++; }
+        var stationPlan = GroupPorts.RunAddStation(host.Control!, false, _ => (0, "{\"ok\": true, \"accepted\": false, \"plan\": {\"already\": false, \"steps\": [\"Write station.json.\"], \"problems\": [], \"warnings\": [\"Forward port 1901.\"]}}"));
+        Require(stationPlan is { Ok: true, Accepted: false, Already: false } && stationPlan.Steps.Count == 1 && stationPlan.Warnings.Single() == "Forward port 1901.", "add-station plan parsed");
+        var oldCheckout = GroupPorts.RunAddStation(host.Control!, false, _ => (2, "shard_group.py: error: argument action: invalid choice: 'add-station' (choose from 'setup')"));
+        Require(!oldCheckout.Ok && oldCheckout.Error!.Contains("older than the station server"), "an older checkout says to update first");
         File.WriteAllText(profile, "[]");
         Reject(() => LocalHosting.Load(launcher), "bot profile array instead of an object");
         Console.WriteLine($"PASS local hosting: {assertions} assertions; opt-in host.json, menu visibility, DreamDaemon/bot supervisor starts only when absent, strict profile validation, fast-forward update and 0-warning rebuild before start, shared control script.");

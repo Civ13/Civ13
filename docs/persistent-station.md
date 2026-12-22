@@ -98,8 +98,42 @@ it is gone. People and things holding people never drift.
 
 ## Hosting
 
-The station is a region group of its own with one region. An example is
-[scripts/shard-group/station.example.json](../scripts/shard-group/station.example.json);
+The station is a region group of its own with one region, beside the main
+world's group on the same machine. A host who does nothing has no station.
+
+**Turning it on.** In the launcher: Host server > All regions > More > **Station
+server…**. It says what it will do, asks, and leaves the station stopped; **Start**
+then builds and starts it. Without the launcher:
+
+```
+python shard_group.py --config earth.json add-station [--port N] [--apply]
+```
+
+and restart the host service (`restart-host.bat`). Without `--apply` it only
+prints the plan. It writes `station.json` beside the main group's file, makes
+the folder `station` beside the main group's root, and adds that file to the
+main group's `also_serve`, which makes the host service run both
+([one host service](../scripts/gaia-host/README.md#one-host-service-for-gaia-and-region-groups)).
+Running worlds are left alone. Run again it carries on from what is there, and
+changes nothing once the station is set up. Afterwards:
+
+- Forward the station's port on the router. The first free port from 1901 is
+  taken unless `--port` names one.
+- Its hub name, sleep, update and maintenance settings are its own. Daily
+  maintenance is set one hour after the main world's.
+- The main world's admin list is copied once; later changes to one list do not
+  reach the other.
+- The shared overlay is used too, unless it holds the bot's link: the bot
+  belongs to the main world.
+- A station someone stopped stays stopped through daily maintenance and
+  deploys. Its next start installs the newest build.
+
+**Turning it off.** Stop the station, remove its line from `also_serve` in the
+main group's file and restart the host service. Its folder and saves stay; run
+`add-station` again to bring it back.
+
+A group file can also be written by hand, from
+[scripts/shard-group/station.example.json](../scripts/shard-group/station.example.json).
 `shard_group.py setup` writes `ALLOWED_GAMEMODES PERSISTENCE`, turns
 `SKIP_PERSISTENCE_SAVING` off and selects the map, as for every persistent
 group.
@@ -110,15 +144,15 @@ group.
 | `persistent` | `true` | saves, and `ALLOWED_GAMEMODES PERSISTENCE` |
 | `regions` | one: `"id": "station"`, `"kind": "STATION"`, `"map": "maps/EFT/station_extended.dmm"` | it is also the mainland |
 | `port` | any free port | the example's 1761 is only an example |
+| `served_by` | the main group's file | lets the port checks see both groups; the main file names this one in `also_serve` |
 | `save_minutes` | `60` | an empty group region otherwise saves every 15 minutes |
 | `transfers`, `relay_port`, `gate`, `links` | leave out | nobody travels to or from the station yet |
 | `freeze_idle_minutes` | any | the group's mainland is never frozen; the game stops the station's time itself |
 
-What the host scripts and the launcher must do:
+What the host scripts and the launcher rely on:
 
-1. Accept the kind `STATION` (`KINDS` in `shard_group.py` has it) and offer the
-   station as a server of its own, with its own port, root, backups and
-   start/stop, beside the main world's group.
+1. The kind `STATION` (`KINDS` in `shard_group.py`) makes the station a server
+   of its own, with its own port, root, backups and start/stop.
 2. Start it without asking for a round start: with the kind `STATION` the world
    starts its round by itself, without a countdown.
 3. Load only by starting a process. A load into a world people have played on is

@@ -19,7 +19,10 @@ public sealed record HostControl(string Python, string Script, string Config, Ho
 // acts on every region at once, and scripts/windows/host's deploy.bat and restart-host.bat run the
 // whole save, pull, compile and start sequence and restart the host service. All three come from the
 // same checkout as control.script, so host.json names only the group config.
-public sealed record HostGroup(string Config, string ShardScript, string Deploy, string RestartHost);
+// Beside: not host.json's group but one its config names in also_serve (ServedGroups).
+public sealed record HostGroup(string Config, string ShardScript, string Deploy, string RestartHost, bool Beside = false);
+// A group the host service runs, as the Host server tab lists it.
+public sealed record ServedGroup(string Name, HostGroup Group);
 public sealed record HostProfile(string GameDirectory, string World, int Port, HostBot? Bot, HostUpdate? Update = null, HostControl? Control = null);
 // One answer from the control script. Busy means an action is still running in its worker.
 public sealed record ControlAnswer(bool Ok, string Message, bool Busy);
@@ -356,15 +359,53 @@ public static class LocalHosting {
         if ((resume || regions is { Count: > 0 } || skipWarning) && script != "deploy")
             throw new ArgumentException("Only deploy can continue, choose regions or skip the players' countdown.", nameof(script));
         if (regions != null && regions.Any(region => !RegionId.IsMatch(region))) throw new ArgumentException("Not a region id.", nameof(regions));
+        // Scripts from before CIV13_GROUP_CONFIG act on the group in settings.bat. Naming the regions makes such a
+        // deploy.bat stop ("no region station in the group") instead of deploying the main world.
+        if (group.Beside && script == "deploy" && regions is not { Count: > 0 })
+            throw new ArgumentException("A deploy of a group beside the main one names its regions.", nameof(regions));
         var step = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe")) { UseShellExecute = false, CreateNoWindow = true,
             WorkingDirectory = Path.GetDirectoryName(path)!, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var argument in new[] { "/d", "/c", path }) step.ArgumentList.Add(argument);
         if (resume) step.ArgumentList.Add("continue");
         if (skipWarning) step.ArgumentList.Add("skip-warning");
         if (script == "start-host") step.ArgumentList.Add("start");
+        // The .bat files read the main group from settings.bat; _env.bat takes this one instead.
+        if (group.Beside) step.Environment["CIV13_GROUP_CONFIG"] = group.Config;
         foreach (var region in regions ?? []) step.ArgumentList.Add(region);
         return step.WithLimit(GroupScriptLimit(script));
     }
+
+    public const string MainWorld = "Main world";
+
+    // The groups the host service runs: host.json's own, then each group config its "also_serve" names (the
+    // persistent station, shard_group.py add-station). They use the same checkout, scripts and host service.
+    // Problems: one line for each that cannot be read, which never holds the main group back.
+    public static (IReadOnlyList<ServedGroup> Groups, IReadOnlyList<string> Problems) ServedGroups(HostGroup main) {
+        var groups = new List<ServedGroup> { new(MainWorld, main) };
+        var problems = new List<string>();
+        var paths = new List<string>();
+        try {
+            using var document = JsonDocument.Parse(File.ReadAllText(main.Config));
+            if (document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("also_serve", out var list) && list.ValueKind == JsonValueKind.Array)
+                paths.AddRange(list.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.String).Select(item => item.GetString()!));
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { } // reported where its regions are read
+        foreach (var path in paths) {
+            try {
+                if (!Path.IsPathFullyQualified(path)) throw new InvalidDataException("also_serve needs an absolute path.");
+                var group = main with { Config = Path.GetFullPath(path), Beside = true };
+                if (groups.Any(known => string.Equals(known.Group.Config, group.Config, StringComparison.OrdinalIgnoreCase))) continue;
+                var regions = GroupRegions(group);
+                groups.Add(new ServedGroup(regions.Count == 1 ? regions[0].Name : Path.GetFileNameWithoutExtension(group.Config), group));
+            } catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or ArgumentException or NotSupportedException) {
+                problems.Add("The server in " + path + " is not shown: " + e.Message);
+            }
+        }
+        return (groups, problems);
+    }
+
+    // The profile the Host server tab acts through while it shows that group.
+    public static HostProfile Showing(HostProfile main, HostGroup group) =>
+        group.Beside && main.Control is { } control ? main with { Control = control with { Group = group } } : main;
 
     // Port and TransferPort are the region's game and travel agent ports from the group config (0 when absent).
     public sealed record GroupRegion(string Id, string Name, bool Mainland, int Port = 0, int TransferPort = 0);
