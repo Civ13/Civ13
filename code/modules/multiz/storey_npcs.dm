@@ -160,9 +160,9 @@
 	loft_floor = L
 	npc_loft_moved_at = world.time
 	if (isnull(npc_loft_old_layer))
-		npc_loft_old_layer = layer
-	layer = LOFT_WALKER_LAYER
-	appearance_flags |= KEEP_TOGETHER
+		npc_loft_old_layer = creature_depth_true_layer(src)
+	creature_depth_set_layer(LOFT_WALKER_LAYER)
+	creature_depth_keep_together(TRUE)
 	npc_loft_cues()
 	if (was_on)
 		invisibility = L.hide_level
@@ -185,9 +185,9 @@
 	var/from_storey = loft_floor.storey
 	loft_floor = null
 	npc_loft_moved_at = world.time
-	layer = isnull(npc_loft_old_layer) ? initial(layer) : npc_loft_old_layer
+	creature_depth_set_layer(isnull(npc_loft_old_layer) ? initial(layer) : npc_loft_old_layer)
 	npc_loft_old_layer = null
-	appearance_flags = (appearance_flags & ~KEEP_TOGETHER) | (initial(appearance_flags) & KEEP_TOGETHER)
+	creature_depth_keep_together(initial(appearance_flags) & KEEP_TOGETHER)
 	invisibility = initial(invisibility)
 	npc_loft_cues_clear()
 	if (dest && dest != loc)
@@ -311,9 +311,9 @@
 	loft_floor = L
 	npc_loft_moved_at = world.time
 	if (isnull(npc_loft_old_layer))
-		npc_loft_old_layer = layer == LOFT_WALKER_LAYER ? initial(layer) : layer
-	layer = LOFT_WALKER_LAYER
-	appearance_flags |= KEEP_TOGETHER
+		npc_loft_old_layer = creature_depth_true_layer(src) == LOFT_WALKER_LAYER ? initial(layer) : creature_depth_true_layer(src)
+	creature_depth_set_layer(LOFT_WALKER_LAYER)
+	creature_depth_keep_together(TRUE)
 	invisibility = L.hide_level
 	npc_loft_cues()
 
@@ -325,8 +325,8 @@
 			npc_loft_cues_clear()
 		if (invisibility && storey_from_hide_level(invisibility))
 			invisibility = initial(invisibility)
-		if (layer == LOFT_WALKER_LAYER)
-			layer = isnull(npc_loft_old_layer) ? initial(layer) : npc_loft_old_layer
+		if (creature_depth_true_layer(src) == LOFT_WALKER_LAYER)
+			creature_depth_set_layer(isnull(npc_loft_old_layer) ? initial(layer) : npc_loft_old_layer)
 			npc_loft_old_layer = null
 		return
 	if (QDELETED(loft_floor) || get_turf(loft_floor) != loc || !isturf(loc))

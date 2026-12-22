@@ -22,10 +22,12 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 from fixture_compiler_output import compiler_matches
 from fixture_global_initialization import isolate_global_initialization
+from source_export import populated_submodules
 sys.path.insert(0, str(ROOT / "tests" / "probe_support"))
 import client_desktop  # noqa: E402
 
-FOLDERS = ("code", "icons", "interface", "sound", "UI", "tests", "html", "config", "maps")
+FOLDERS = ("code", "icons", "interface", "sound", "UI", "tests", "html", "config", "maps",
+           *populated_submodules(ROOT))
 
 
 def link_folder(target, source):

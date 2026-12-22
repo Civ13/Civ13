@@ -18,6 +18,8 @@ Dogs appear on some maps, either wild or already belonging to a faction. Wild do
 
 A tamed dog joins your faction or civilization. Only fresh meat counts; other food is sniffed and ignored.
 
+Dogs get hungry. A dog or Wild Wolf that goes too long without meat starts hunting animals its own size or smaller and eats what it kills. A wild one also goes for livestock. A tame one only hunts wild animals, and not while it follows someone.
+
 ### Commands
 
 Dogs obey spoken commands. Say the command so the dog can see you (within seven tiles) and **end it with an exclamation mark**, for example `follow!` The message must start with the command word.

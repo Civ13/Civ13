@@ -178,7 +178,7 @@ var/global/list/ground_crossing_vehicles = null
 	var/obj/structure/region_gate/ground_crossing/gate = new(null)
 	gate.destination = id
 	gate.vehicle_axis = src
-	gate.driver = H
+	SET_WEAK_ON(gate, driver, H)
 	gate.crossing_edge = edge
 	gate.sea_route = ground_sea_route
 	gate.trip = "[ckey(shard_group.region) || "world"]-[num2text(world.realtime, 20)]-[rand(1000, 9999)]"

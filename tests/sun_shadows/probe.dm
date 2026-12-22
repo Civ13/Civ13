@@ -137,6 +137,16 @@ var/list/sun_shadows_probe_latitudes = list(35, -20, 45, 50, 25, 2, 40)
 	sun_shadows_probe_assert(sun_is_down("Midday") && sun_is_down("Night"), "polar_winter_sun_down")
 	season = SEASON_SUMMER
 	sun_shadows_probe_assert(!sun_is_down("Night") && sun_angles("Night"), "midnight_sun_up")
+	var/obj/structure/power_protection/line_switch/daylight_switch/lamp_switch = new(locate(7, 7, 1))
+	for (var/tod in list("Early Morning", "Midday", "Evening", "Night"))
+		sun_shadows_probe_assert(!lamp_switch.scheduled_on(tod), "midnight_sun_lamps_off_[tod]")
+	season = SEASON_WINTER
+	sun_shadows_probe_assert(lamp_switch.scheduled_on("Midday") && lamp_switch.scheduled_on("Evening"), "polar_winter_lamps_on")
+	map.sun_latitude = 45
+	sun_shadows_probe_assert(lamp_switch.scheduled_on("Evening") && lamp_switch.scheduled_on("Early Morning") && !lamp_switch.scheduled_on("Midday"), "ordinary_dusk_and_dawn")
+	map.sun_latitude = 75
+	season = SEASON_SUMMER
+	qdel(lamp_switch)
 	time_of_day = "Night"
 	sun_shadows_probe_assert(daylight_level() == sun_light_at(75, SEASON_SUMMER, "Night") && daylight_lum(0.5) == daylight_level() * 0.5, "readers_share_the_level")
 	time_of_day = "Midday"

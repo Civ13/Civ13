@@ -154,6 +154,7 @@ class Network:
                    typed_iter=self.typed_iter,
                    dd_hasprefix=lambda text, prefix: text.startswith(prefix),
                    ishuman=lambda value: isinstance(value, Human),
+                   QDELETED=lambda value: value is None or value in self.withdrawn,
                    to_chat=lambda user, msg: self.trace.append(('chat', self.now, user.uid if user else None, msg)),
                    playsound=lambda loc, sample, volume, *rest: self.trace.append(
                        ('sound', self.now, str(loc), sample, volume, rest)),

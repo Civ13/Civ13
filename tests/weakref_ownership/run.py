@@ -12,7 +12,8 @@ PINNED_BANNER = 'DM compiler version ' + PINNED_BYOND
 
 BASELINE = 'f556e39b93fc97f41020b2d8c5f2abed63fab497'
 SUITE = 'weakref_ownership'
-SOURCE = 'code/datums/weakref.dm'
+SOURCE = 'core/core/datums/weakref.dm'
+BASELINE_SOURCE = 'code/datums/weakref.dm'
 PATTERNS = []
 EXPECTED_FAILURES = set(['nonforced disposal preserves target'])
 parser = argparse.ArgumentParser()
@@ -23,7 +24,7 @@ args = parser.parse_args()
 repo = Path(__file__).resolve().parents[2]
 source = (repo / SOURCE).read_text()
 if args.baseline:
-    source = subprocess.run(['git', 'show', BASELINE + ':' + SOURCE], cwd=repo,
+    source = subprocess.run(['git', 'show', BASELINE + ':' + BASELINE_SOURCE], cwd=repo,
                             check=True, capture_output=True, text=True).stdout
 if PATTERNS:
     source = '\n'.join(re.search(pattern, source).group() for pattern in PATTERNS)

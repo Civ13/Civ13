@@ -1,5 +1,8 @@
 {
   "unsaved_when": {
     "should_save": "FALSE"
-  }
+  },
+  "read_only": [
+    "core"
+  ]
 }

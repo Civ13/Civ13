@@ -39,7 +39,7 @@ var/travel_faith_runtime_error = FALSE
 		GLOB.name_set_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/travel_faith_probe
-		Master.start_timer_loop()
+		start_timers()
 		travel_faith_checks()
 	catch(var/exception/e)
 		travel_faith_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")

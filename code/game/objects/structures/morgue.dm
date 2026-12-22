@@ -268,7 +268,7 @@
 		var/t = WWinput(user, "What would you like the label to be?", text("[]", name), null, "text")
 		if (user.get_active_hand() != P)
 			return
-		if ((!in_range(src, usr) > 1 && loc != user))
+		if (!in_range(src, user))
 			return
 		t = sanitizeSafe(t, MAX_NAME_LEN)
 		if (t)

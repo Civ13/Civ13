@@ -17,7 +17,7 @@ adapter.FIELDS += ("client", "incapacitated", "get_active_hand", "get_inactive_h
 class GivePrompt(unittest.TestCase):
     def exercise(self, answer, change=None, *, stack=True):
         offered = SimpleNamespace(nodrop=False, nodrop_special_check=lambda: False, stack=stack)
-        giver = SimpleNamespace(client=object(), disabled=False, held=offered, near=True, can_remove=True)
+        giver = SimpleNamespace(client=object(), disabled=False, held=offered, near=True, can_remove=True, l_hand=None)
         other = SimpleNamespace(client=object(), disabled=False, full=False)
         offered.loc = giver
         changes = []
@@ -57,7 +57,10 @@ class GivePrompt(unittest.TestCase):
         env = {"QDELETED": lambda obj: obj is None or getattr(obj, "deleted", False),
                "istype": lambda value, kind=None: value is not None if kind is None else value.stack,
                "list": lambda *opts: opts, "STACK": object(), "WWinput": prompt,
-               "to_chat": lambda *args: None, "SPAN_WARNING": str, "SPAN_NOTICE": str}
+               "to_chat": lambda *args: None, "SPAN_WARNING": str, "SPAN_NOTICE": str,
+               # The arms' movements: no part in who holds what.
+               "face_atom": lambda *args: None, "limb_hold": lambda *args: None, "limb_release": lambda *args: None,
+               "limb_act": lambda *args: None, "ishuman": lambda *args: False}
         source = SOURCE.replace("istype(I, /obj/item/stack)", "istype(I, STACK)")
         held = adapter.project(source, "/mob/living/human/proc/give_held_item", "src, I, target", env, method=True)
         giver.give_held_item = lambda item, target: held(giver, item, target)

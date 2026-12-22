@@ -71,7 +71,7 @@ class SpeechMarkers(unittest.TestCase):
         self.assertIn('return custom_emote(type, message, null, typed)', SAY)
         self.assertIn('if ("^") return custom_emote(1, copytext(message,2), null, TRUE)', LIVING_SAY)
         self.assertIn('return custom_emote(m_type, message, null, typed)', HUMAN_EMOTE)
-        self.assertIn('custom_emote(m_type,message)\n\t\t\tbody_motion_emote(act)', HUMAN_EMOTE)
+        self.assertIn('custom_emote(m_type,message)\n\t\t\tbody_motion_emote(act, together)', HUMAN_EMOTE)
 
     def test_ooc_bodies_are_marked(self):
         self.assertIn('chat_translate_mark(msg, TRUE, target == src ? null : public_sender, TRUE)', VERBS)

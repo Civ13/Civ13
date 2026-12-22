@@ -42,7 +42,7 @@ var/fwm_runtime_error = FALSE
 		GLOB.name_set_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/fwm_probe
-		Master.start_timer_loop()
+		start_timers()
 		fwm_probe_run()
 	catch(var/exception/e)
 		fwm_check(FALSE, "exception [e] [e.file]:[e.line]")

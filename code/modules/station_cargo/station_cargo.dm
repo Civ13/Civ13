@@ -370,7 +370,7 @@
 	var/reason = player_input(user, "What is it for?", name, "", "text", null, TRUE)
 	if (isnull(reason) || !within_reach(user, src))
 		return
-	var/why = station_cargo().request(names[pick], user.real_name, sanitize(reason, 120))
+	var/why = station_cargo().request(names[pick], badge_signature(user), sanitize(reason, 120))
 	if (why)
 		to_chat(user, SPAN_WARNING(why))
 		return
@@ -393,10 +393,10 @@
 	if (!verdict || !within_reach(user, src) || !access_allows(user, approve_access) || !(R in office.requests))
 		return
 	if (verdict == "Turn down")
-		office.deny(R, user.real_name)
+		office.deny(R, badge_signature(user))
 		to_chat(user, SPAN_NOTICE("Request turned down."))
 		return
-	var/why = office.approve(R, user.real_name)
+	var/why = office.approve(R, badge_signature(user))
 	if (why)
 		to_chat(user, SPAN_WARNING(why))
 		return

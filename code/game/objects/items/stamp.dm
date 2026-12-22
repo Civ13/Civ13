@@ -112,23 +112,20 @@
 
 // "Syndicate stamp to forge documents." Was the orrigional comments for the orrigional item. Its a fancy adujustable stamp now, nothing sinister yet. - siro
 /obj/item/weapon/stamp/chameleon/attack_self(mob/user as mob)
-
-	var/list/stamp_types = typesof((/obj/item/weapon/stamp) && !(/obj/item/weapon/stamp/mail)) - type // Get all stamp types except our own
-	var/list/stamps = list()
-
-	// Generate them into a list
-	for (var/stamp_type in stamp_types)
-		var/obj/item/weapon/stamp/S = new stamp_type
-		stamps[capitalize(S.name)] = S
-
-	var/list/show_stamps = list("EXIT" = null) + sortList(stamps) // the list that will be shown to the user to pick from
+	var/list/stamps = disguises()
+	var/list/show_stamps = list("EXIT") + sortList(stamps) // the list that will be shown to the user to pick from
 
 	var/input_stamp = WWinput(user, "Choose a stamp to change to.", "Choose a stamp.", show_stamps[1], show_stamps)
 
-	if (user && (src in user.contents))
-
-		var/obj/item/weapon/stamp/chosen_stamp = stamps[capitalize(input_stamp)]
-
+	if (user && input_stamp && (src in user.contents))
+		var/obj/item/weapon/stamp/chosen_stamp = stamps[input_stamp]
 		if (chosen_stamp)
-			name = chosen_stamp.name
-			icon_state = chosen_stamp.icon_state
+			name = initial(chosen_stamp.name)
+			icon_state = initial(chosen_stamp.icon_state)
+
+/// Returns the stamps this one can pass for, name to type. Envelope seals and faction seals can't be copied.
+/obj/item/weapon/stamp/chameleon/proc/disguises()
+	. = list()
+	for (var/stamp_type in typesof(/obj/item/weapon/stamp) - typesof(/obj/item/weapon/stamp/mail) - typesof(/obj/item/weapon/stamp/faction_seal) - type)
+		var/obj/item/weapon/stamp/S = stamp_type
+		.[capitalize(initial(S.name))] = stamp_type

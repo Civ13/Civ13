@@ -40,7 +40,7 @@ var/god_window_runtime_error = FALSE
 		movementMachine = new
 		GLOB.nanomanager = new
 		map = new /obj/map_metadata/god_window_probe
-		Master.start_timer_loop()
+		start_timers()
 		god_window_checks()
 	catch(var/exception/e)
 		god_window_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")

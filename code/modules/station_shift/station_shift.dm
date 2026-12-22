@@ -652,7 +652,7 @@
 	var/pick = player_input(user, "What do you want to do?", name, null, "anything", choices, TRUE)
 	if (!pick || !within_reach(user, src) || !access_allows(user, list("bridge", "command_head")))
 		return
-	var/who = user.real_name
+	var/who = badge_signature(user)
 	var/why = null
 	switch (pick)
 		if ("Call the shuttle")

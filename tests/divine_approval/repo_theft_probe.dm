@@ -39,7 +39,7 @@ var/repo_theft_runtime_error = FALSE
 		GLOB.name_set_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/repo_theft_probe
-		Master.start_timer_loop()
+		start_timers()
 		repo_theft_checks()
 	catch(var/exception/e)
 		repo_theft_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")

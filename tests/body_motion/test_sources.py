@@ -76,7 +76,7 @@ class BodyMotionSources(unittest.TestCase):
         self.assertIn('if (H.body_motion_work(target))\n\t\t\treach = 8', strike)
         self.assertNotRegex(strike, r'pixel_[xyz] = -?16')
         self.assertIn('\t\tH.body_motion_settle()', proc_body(BUCKLING, '/obj/proc/buckle_mob('))
-        self.assertIn('custom_emote(m_type,message)\n\t\t\tbody_motion_emote(act)', EMOTE)
+        self.assertIn('custom_emote(m_type,message)\n\t\t\tbody_motion_emote(act, together)', EMOTE)
 
     def test_combat_hooks(self):
         self.assertIn('/mob/living/human/do_attack_animation(atom/A)\n\t..()\n\tbody_motion_swing(A, get_active_hand())', MOTION)

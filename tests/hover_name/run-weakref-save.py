@@ -44,7 +44,7 @@ storage_helper = declaration('code/modules/visibility/los_context.dm', '/proc/lo
 storage_helper = storage_helper.replace('var/client/C', 'var/datum/hover_client/C')
 storage_helper = storage_helper.replace('user.client', 'user.hover_client')
 adapter = (Path(__file__).with_name('weakref_save_probe.dm').read_text() + '\n'
-           + (repo / 'code/datums/weakref.dm').read_text() + '\n' + widget + '\n' + storage_helper + '\n'
+           + (repo / 'core/core/datums/weakref.dm').read_text() + '\n' + widget + '\n' + storage_helper + '\n'
            + declaration('code/_helpers/view.dm', '/proc/getviewsize(')
            + declaration('code/game/mob/living/carbon/human/human.dm',
                          '/mob/living/human/proc/get_visible_name('))
@@ -78,7 +78,7 @@ elif args.negative_control == 'import':
 
 inputs = ['tests/hover_name/run-weakref-save.py', 'tests/hover_name/weakref_save_probe.dm',
           'tests/world_save/run-string-path.py', 'code/_onclick/hud/hover_name.dm',
-          'code/datums/weakref.dm', 'code/game/mob/living/carbon/human/human.dm',
+          'core/core/datums/weakref.dm', 'code/game/mob/living/carbon/human/human.dm',
           'code/modules/visibility/los_context.dm', 'tools/byond/version.json']
 manifest = json.loads((root / 'source-inputs.json').read_text())
 manifest['original'].update({name: hashlib.sha256((repo / name).read_bytes()).hexdigest() for name in inputs})

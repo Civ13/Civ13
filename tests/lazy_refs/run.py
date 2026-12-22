@@ -18,7 +18,7 @@ import tempfile
 import uuid
 
 LOADING = 'code/modules/persistence/loading.dm'
-LAZY_REF = 'code/datums/lazy_ref.dm'
+LAZY_REF = 'core/core/datums/lazy_ref.dm'
 MULTIZ = 'code/modules/multiz/structures.dm'
 SAVING = 'code/modules/persistence/saving.dm'
 # Each control removes one part of the fix and must fail its own assertion.
@@ -32,7 +32,8 @@ CONTROLS = {
     'no-save-guard': (SAVING, '\t\t\tvar/datum/lazy_ref/guarded = cross_level_field_ref(value)\n',
                       '\t\t\tvar/datum/lazy_ref/guarded = null\n',
                       'FAIL: a raw field to an object on another level comes back after load'),
-    'no-last-place': (LAZY_REF, '\t\t\t\tlazy_ref_find_at_last_place(id)\n', '\t\t\t\tcontinue\n',
+    'no-last-place': (LAZY_REF, 'var/atom/movable/candidate = lazy_ref_last_place_candidate(id)\n',
+                      'var/atom/movable/candidate = null\n',
                       'FAIL: a raw field to an object saved before it had an id comes back after load'),
     'no-adoption': (LOADING, '\t\t\tif(lazy_field_saved_raw(object, v, savefile.dir))\n', '\t\t\tif(FALSE)\n',
                     'FAIL: a field converted since the save keeps its link'),
@@ -50,6 +51,12 @@ _global_spec = importlib.util.spec_from_file_location(
 _global_initialization = importlib.util.module_from_spec(_global_spec)
 _global_spec.loader.exec_module(_global_initialization)
 isolate_global_initialization = _global_initialization.isolate_global_initialization
+
+_core_spec = importlib.util.spec_from_file_location(
+    'fixture_core_base', Path(__file__).resolve().parents[2] / 'scripts/fixture_core_base.py')
+_core_base = importlib.util.module_from_spec(_core_spec)
+_core_spec.loader.exec_module(_core_base)
+expand_core_base = _core_base.expand_core_base
 
 
 def main():
@@ -79,6 +86,8 @@ def main():
         replacements = [('code\\world.dm', '_world.dm'), ('code\\controllers\\mc\\globals.dm', '_globals.dm')]
         if args.negative_control:
             target, old, new, _ = CONTROLS[args.negative_control]
+            if target.startswith('core/'):
+                source = expand_core_base(source)
             helpers = (root / target).read_text(encoding='utf-8')
             if helpers.count(old) != 1:
                 raise RuntimeError('Negative-control target missing or ambiguous')

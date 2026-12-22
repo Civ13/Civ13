@@ -623,7 +623,7 @@ var/global/list/postwar_air_conditioners
 
 /// Begins playing record R and refreshes the listeners.
 /obj/structure/postwar_appliance/music_player/proc/begin_track(obj/item/vinyl_record/R)
-	now_playing = R
+	SET_WEAK(now_playing, R)
 	track_started = world.time
 	visible_message(SPAN_NOTICE("\The [src] starts to play \"[R.track_title]\"."))
 	refresh_listeners(TRUE)
@@ -688,7 +688,7 @@ var/global/list/postwar_air_conditioners
 		if (C)
 			C << sound(null, channel = POSTWAR_MUSIC_CHANNEL)
 	listeners = null
-	now_playing = null
+	SET_WEAK(now_playing, null)
 	play_index = 0
 	running = FALSE
 	processing_objects -= src

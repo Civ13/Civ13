@@ -28,7 +28,7 @@ events = ''.join(proc('code/modules/client/client_procs.dm', name) for name in [
     '/client/MouseEntered(', '/client/MouseMove(', '/client/MouseDrag(', '/client/proc/UpdateMouseScreenLoc('])
 viewsize = proc('code/_helpers/view.dm', '/proc/getviewsize(')
 identity = proc('code/game/mob/living/carbon/human/human.dm', '/mob/living/human/proc/get_visible_name(')
-weakref = (repo / 'code/datums/weakref.dm').read_text()
+weakref = (repo / 'core/core/datums/weakref.dm').read_text()
 runtime = ''.join(proc('code/modules/persistence/functions.dm', name) for name in (
     '/datum/proc/persistence_runtime_var(',
     'var/global/list/persistence_builtin_tmp_vars =',

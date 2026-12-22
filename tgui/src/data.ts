@@ -77,7 +77,7 @@ export type PeopleFamily = { name?: string; language?: string; land?: string; li
 export type SetupTrait = { name?: string; cost?: number; desc?: string; note?: string; block?: string; taken?: Flag; conflicts?: string[] };
 export type SetupColor = { name?: string; hex?: string };
 export type CharacterSetupData = {
-  // tab: the tab a newly opened window starts on (character, traits, chart, martial or settings).
+  // tab: the tab a newly opened window starts on (character, traits, chart, martial, crew or settings).
   tab?: string; locked?: Flag; notice?: string | null;
   character?: {
     name?: string; name_max?: number; random_name?: Flag; random_body?: Flag; summary?: string; gender?: string;
@@ -100,6 +100,10 @@ export type CharacterSetupData = {
   martial?: {
     choice?: string; era?: string; current?: string; current_text?: string;
     schools?: { id?: string; name?: string; era?: string; open?: Flag; style?: string; desc?: string }[];
+  };
+  // crew: the posts the player would like on a crew round; absent on any other. place is 1 for the first choice in a department, 0 for none.
+  crew?: {
+    departments?: { id?: string; name?: string; colour?: string; posts?: { name?: string; value?: string; place?: number }[] }[];
   };
   settings?: {
     ui_style?: string; ui_styles?: string[]; cursor?: string; cursors?: string[]; client_fps?: number; fps_choices?: number[]; tutorial?: string;

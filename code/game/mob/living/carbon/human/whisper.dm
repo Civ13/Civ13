@@ -49,6 +49,7 @@
 		to_chat(src, "<span class='danger'>You're muzzled and cannot speak!</span>")
 		return
 
+	limb_speak(message, TRUE)
 	var/message_range = TRUE
 	var/eavesdropping_range = 2
 	var/watching_range = 5

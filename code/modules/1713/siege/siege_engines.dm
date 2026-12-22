@@ -382,7 +382,7 @@
 		else
 			. += G
 	for (var/obj/structure/gate/I in range(2, src))
-		if (QDELETED(I) || !I.is_iron_grid_gate() || I in .)
+		if (QDELETED(I) || !I.is_iron_grid_gate() || (I in .))
 			continue
 		. |= I.iron_grid_run()
 

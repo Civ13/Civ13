@@ -38,22 +38,22 @@ def admission_function():
     Profiling, Destroy dispatch and finalization are outside this prefix. The
     test dispatcher invokes the projected Destroy only after admission succeeds.
     """
-    body = extract((ROOT / 'code/processes/garbage.dm').read_text(), '/proc/qdel')
-    marker = '\tvar/profile_type = '
+    body = extract((ROOT / 'core/core/datums/datum.dm').read_text(), '/proc/qdel')
+    marker = '\tSEND_SIGNAL(D, COMSIG_QDELETING, force)'
     if body.count(marker) != 1:
         raise AssertionError('Ambiguous qdel admission boundary')
     prefix = body.split(marker)[0]
-    if not prefix.rstrip().endswith('A.gc_destroyed = GC_CURRENTLY_BEING_QDELETED'):
+    if not prefix.rstrip().endswith('D.gc_destroyed = GC_CURRENTLY_BEING_QDELETED'):
         raise AssertionError('Admission must finish at the retirement marker')
-    prefix = prefix.replace('\t\tdel(A)', '\t\tnative_del(A)')
+    prefix = prefix.replace('\t\tdel(D)', '\t\tnative_del(D)')
     value = int(re.search(r'^#define GC_CURRENTLY_BEING_QDELETED (-?\d+)$', DEFINES, re.M)[1])
 
     def unexpected(*_):
         raise AssertionError('Invalid-target boundary is outside this fixture')
 
-    return project('/admit()\n' + prefix + '\treturn TRUE\n', '/admit', 'A', dict(
-        istype=lambda obj: isinstance(obj, Animal), warning=unexpected,
-        crash_with=unexpected, native_del=unexpected, processes=N(garbage=None),
+    return project('/admit()\n' + prefix + '\treturn TRUE\n', '/admit', 'D', dict(
+        istype=lambda obj: isinstance(obj, Animal),
+        core_hooks=unexpected, native_del=unexpected,
         GC_CURRENTLY_BEING_QDELETED=value))
 
 

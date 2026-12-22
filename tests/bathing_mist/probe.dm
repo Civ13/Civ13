@@ -40,7 +40,7 @@ var/bm_engine_fault = FALSE
 		GLOB.name_set_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/bathing_mist_probe
-		Master.start_timer_loop()
+		start_timers()
 		bm_cases()
 		bm_temperature_cases()
 	catch(var/exception/e)

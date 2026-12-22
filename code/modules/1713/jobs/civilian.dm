@@ -1899,7 +1899,7 @@
 		var/temp_ckey = lowertext(i)
 		temp_ckey = replacetext(temp_ckey," ", "")
 		temp_ckey = replacetext(temp_ckey,"_", "")
-		if (temp_ckey == H.client.ckey)
+		if (temp_ckey == H.ckey)
 			found = TRUE
 	if (found == TRUE)
 		H.equip_to_slot_or_del(new /obj/item/clothing/under/modern2(H), slot_w_uniform)

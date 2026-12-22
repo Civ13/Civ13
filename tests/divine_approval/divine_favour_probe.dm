@@ -39,7 +39,7 @@ var/divine_favour_runtime_error = FALSE
 		GLOB.name_set_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/divine_favour_probe
-		Master.start_timer_loop()
+		start_timers()
 		divine_favour_checks()
 	catch(var/exception/e)
 		divine_favour_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")

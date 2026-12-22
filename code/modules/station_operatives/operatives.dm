@@ -83,6 +83,7 @@
 		var/mob/living/human/H = station_outsider_body(M, berths[(turn - 1) % berths.len + 1])
 		if (H)
 			T.recruit(H)
+	T.acquaint()
 	return T
 
 // ---------------------------------------------------------------- the team
@@ -119,6 +120,14 @@
 		return null
 	log_game("Boarding Operatives: [key_name(H)] is a raider[leader ? " and leads them" : ""].")
 	return A
+
+/// Raiders wear no badge: each knows the others by name, helmets on or off.
+/datum/team/operatives/proc/acquaint()
+	var/list/bodies = list()
+	for (var/datum/mind/M in members)
+		if (ishuman(M.current))
+			bodies += M.current
+	recognition_acquaint(bodies) // recognition_badges.dm
 
 // The raid is won when the station is lost, whoever gets away.
 /datum/team/operatives/succeeded()
@@ -209,6 +218,7 @@
 	if (!H || !T.recruit(H, src))
 		to_chat(admin, SPAN_WARNING("[who] could not be made a [name]."))
 		return FALSE
+	T.acquaint()
 	message_admins("[key_name_admin(admin)] made [who] a [name].")
 	log_admin("[key_name(admin)] made [key_name(H)] a [name].")
 	return TRUE

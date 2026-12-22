@@ -94,6 +94,20 @@ var/list/global/phone_numbers = list()
 		desc = "Used to communicate with other telephones. Number: [phonenumber]."
 		return
 
+/obj/item/weapon/telephone/Destroy()
+	var/obj/item/weapon/telephone/other = origincall
+	origincall = null
+	connected = FALSE
+	ringing = FALSE
+	if (other && other.origincall == src)
+		other.origincall = null
+		if (other.connected)
+			to_chat(ishuman(other.loc) ? other.loc : viewers(other), "<b><font size=2 color=#FFAE19>\icon[getFlatIcon(other)] [other]:</b> </font>The line goes dead.")
+		other.connected = FALSE
+		other.ringing = FALSE
+		other.ringingnum = FALSE
+	return ..()
+
 /// Starts the phone ringing for the call from origin and rings it a few times.
 /obj/item/weapon/telephone/proc/ringproc(var/origin,var/obj/item/weapon/telephone/ocall)
 	ringing = TRUE
@@ -218,6 +232,11 @@ var/list/global/phone_numbers = list()
 			origincall = null
 	else if (ringing && ringingnum)
 		ringing = FALSE
+		if (origincall && QDELETED(origincall)) // the calling phone is gone
+			origincall = null
+			ringingnum = FALSE
+			to_chat(user, "<b><font size=2 color=#FFAE19>\icon[getFlatIcon(src)] [src]:</b> </font>The line is dead.")
+			return
 		connected = ringingnum
 		if (origincall)
 			origincall.connected = phonenumber

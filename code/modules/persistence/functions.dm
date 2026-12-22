@@ -291,9 +291,6 @@ var/global/list/persistence_field_allowlists = list()
 		persistence_field_allowlists[map_storage_saved_vars] = allowlist
 	return allowlist
 
-// Saved identity a lazy reference names (code/datums/lazy_ref.dm).
-/atom/movable/var/persistent_id = null
-
 /datum/proc/get_saved_vars()
 	var/list/to_save = list()
 	var/partial = FALSE
@@ -304,7 +301,7 @@ var/global/list/persistence_field_allowlists = list()
 		partial = FALSE
 	if (partial)
 		to_save |= params2list(map_storage_saved_vars)
-		// Something holds a lazy reference to it (code/datums/lazy_ref.dm).
+		// Something holds a lazy reference to it (core/core/datums/lazy_ref.dm).
 		if (istype(src, /atom/movable))
 			var/atom/movable/linked = src
 			if (linked.persistent_id)

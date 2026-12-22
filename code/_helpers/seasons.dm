@@ -11,8 +11,8 @@
 	return season == SEASON_SPRING || findtext(season, "Wet")
 
 /// Rain soaks the ground here: always outside dry climates, and in dry climates
-/// during winter, spring or the wet season. Jungle is always soaked, and savanna
-/// in its rainy half, summer and fall. Rain then makes mud and can put out an oil fire.
+/// during winter, spring or the wet season, except savanna, whose rainy half is
+/// summer and fall. Rain then makes mud and can put out an oil fire.
 /proc/rain_soaks_ground(area/A)
 	if (!A || !(A.climate in list("semiarid", "desert", "savanna")))
 		return TRUE

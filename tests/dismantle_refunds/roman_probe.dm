@@ -42,7 +42,7 @@ var/roman_probe_runtime_error = FALSE
 		map = new /obj/map_metadata/roman_salvage_probe
 		map.ordinal_age = 8
 		load_recipes()
-		Master.start_timer_loop()
+		start_timers()
 		roman_probe_checks()
 	catch(var/exception/e)
 		roman_probe_check(FALSE, "exception [e] [e.file]:[e.line]")

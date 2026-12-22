@@ -136,7 +136,7 @@
 		tree_climb_from = null
 		return FALSE
 	climbed_tree = M
-	M.tree_climber = src
+	SET_WEAK_ON(M, tree_climber, src)
 	masts_aloft |= M
 	tree_climb_pose(M)
 	tree_climb_apply_pose(4)

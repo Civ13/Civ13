@@ -51,7 +51,7 @@
 		return
 
 	// Stair/ladder pairs link across levels by design. The pair is saved as a
-	// lazy reference (target_ref, code/datums/lazy_ref.dm), which restores the
+	// lazy reference (target_ref, core/core/datums/lazy_ref.dm), which restores the
 	// exact paired object instead of re-deriving it from load order; target is
 	// the live pointer it binds. Set target only through set_target().
 	persistence_runtime_var(key)

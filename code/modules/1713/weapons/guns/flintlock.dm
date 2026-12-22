@@ -49,6 +49,9 @@
 			check_cocked--
 			return
 	else return
+	if (ishuman(user))
+		var/mob/living/human/H = user
+		H.limb_work_gun("cock", src)
 	if (!cocked)
 		playsound(loc, 'sound/weapons/guns/interact/bolt_open.ogg', 50, TRUE)
 		to_chat(user, SPAN_WARNING("You cock \the [src]!"))

@@ -83,6 +83,9 @@ var/movementMachine/movementMachine = null
 	// A click-to-move route steers the held axes (click_route.dm).
 	if (M && M.click_route)
 		M.click_route.steer()
+	// A walk held through a turn of the view bends with the screen (free_view/controls.dm).
+	if (M && M.client && M.client.free_view)
+		M.client.free_view.walk_turned()
 	return M && M.client && (M.movement_eastwest || M.movement_northsouth) && M.client.canmove && !M.client.moving && world.time >= M.client.move_delay && (!M.movement_fine || world.time >= M.client.fine_offset_glide_at)
 
 /// Works out the direction of mob M's held keys, including diagonals, and starts the step.
