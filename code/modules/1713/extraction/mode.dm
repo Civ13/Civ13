@@ -618,7 +618,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	if (S.transitioning || S.profile["state"] != "raid") return FALSE
 	S.transitioning = TRUE
 	var/sequence = S.profile["raid_sequence"]
-	to_chat(H, "Extracting. Stay next to this point for ten seconds.")
+	to_chat(H, "Extracting. Stay next to this point for ten seconds.[wounded_with(H) ? " Keep hold of [H.pulling] to take them with you." : ""]")
 	var/completed = wait_for_extraction(H, E)
 	if (!completed || !E.eligible(H) || S.profile["raid_sequence"] != sequence)
 		S.transitioning = FALSE
@@ -630,12 +630,14 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 		to_chat(H, "You can't extract: [refusal_reason()].")
 		return FALSE
 	E.leaving(H)
+	var/mob/living/human/wounded = wounded_with(H)
 	for (var/obj/item/I in carried) raid_items -= I
 	H.forceMove(get_turf(S.house))
 	H.status_flags |= GODMODE
 	S.transitioning = FALSE
 	E.used_by(H)
 	to_chat(H, "Extracted. Your equipment is now committed to your private stash.")
+	if (wounded) carry_out(H, wounded, E)
 	return TRUE
 
 /// Waits for H to stay at exit E for the extraction time. Returns FALSE when interrupted.

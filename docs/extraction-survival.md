@@ -416,6 +416,15 @@ comes in. It then picks an `/obj/effect/extraction_boss_marker` with no raider w
 tiles and spawns the leader with two or three guards, who stay near that place. Markers
 are written by `build_map.py` and, for the mall, from `BOSSES` in `mall_layout.py`.
 
+## Carrying out the wounded
+
+`rescue.dm` takes an unconscious raider home with whoever leaves the raid while dragging
+them. `extract_player()` commits the rescuer first, then `carry_out()` commits the wounded
+raider's own account and moves them to their house, treated. The exit's conditions are
+checked for both: no backpack through the manhole, a free seat with the hired driver. If
+the second commit fails they stay in the raid. The rescue counts for the medic's task, and
+for Scav standing when the rescuer came as a Scav.
+
 ## First-access loot
 
 The industrial district closes thirty minutes after its round starts and warns
