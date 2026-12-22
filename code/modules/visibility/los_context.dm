@@ -8,6 +8,9 @@
 #endif
 // Visibility verdicts: code/__defines/visibility.dm
 
+// Deciseconds between whole redos of a scene in which only looks change.
+#define LOS_AUDIT_WHOLE 100
+
 /client/var/tmp/datum/los_context/los_context
 var/global/list/los_active_contexts
 
@@ -547,6 +550,9 @@ var/global/list/los_active_contexts
 	var/list/audit_appearances
 	var/audit_image_count = -1
 	var/audit_screen_count = -1
+	var/audit_trees = FALSE // the audited scene holds root trees
+	var/audit_reach // what stood in arm's reach (audit_reach_key)
+	var/audit_recorded_at = -1
 
 /datum/los_context/New(client/C)
 	..()
@@ -705,9 +711,11 @@ var/global/list/los_active_contexts
 // that have no central setter. Almost every audit finds the scene unchanged,
 // yet it repaid the whole presenter refresh (about 25 ms per idle Gaia client).
 // A fresh capture plus this scan costs a small fraction of that. It is only a
-// skip condition for an already published presentation: any new, removed or
-// changed atom, blocker, tree bound, client image or screen object, or any
-// policy change, still takes the full refresh.
+// skip condition for an already published presentation: any new or removed
+// atom, any changed turf, tree, blocker, tree bound or screen object, or any
+// policy change, still takes the full refresh. A see-through thing or person
+// that only looks different hides nothing else, so it alone is decided again:
+// a room of dancers changes its looks every second.
 /datum/los_context/proc/audit_scene_radius(datum/los_snapshot/S)
 	return max(S.radius_x, S.radius_y) + 6
 
@@ -723,6 +731,18 @@ var/global/list/los_active_contexts
 	audit_appearances = null
 	audit_image_count = -1
 	audit_screen_count = -1
+	audit_trees = FALSE
+	audit_reach = null
+
+/// Returns a key of the dense things in arm's reach: they decide whether a diagonal neighbour can be touched (los_reach_admits).
+/datum/los_context/proc/audit_reach_key()
+	var/key = ""
+	for (var/turf/T in range(1, body))
+		key += "[T.density],"
+		for (var/obj/O in T) // any storey: reach works out the storeys itself
+			if (O.density)
+				key += "\ref[O][O.dir],[O.flags & ON_BORDER],[O.throwpass];"
+	return key
 
 /datum/los_context/proc/record_audit_scene(datum/los_snapshot/S)
 	clear_audit_scene()
@@ -732,6 +752,10 @@ var/global/list/los_active_contexts
 	for (var/atom/A in range(audit_scene_radius(S), body))
 		if (audit_scene_member(A))
 			appearances[A] = A.appearance
+			if (root_tree_family(A))
+				audit_trees = TRUE
+	audit_reach = audit_reach_key()
+	audit_recorded_at = world.time
 	audit_snapshot = S
 	audit_appearances = appearances
 	audit_image_count = length(owner.images)
@@ -741,18 +765,56 @@ var/global/list/los_active_contexts
 /datum/los_context/proc/audit_scene_unchanged(datum/los_snapshot/S)
 	if (!S || !S.presentation || !audit_snapshot || !audit_appearances || retired || !owner || !body)
 		return FALSE
-	if (length(owner.images) != audit_image_count || length(owner.screen) != audit_screen_count)
+	// Other systems' pictures only matter to the trees' own lighting (composition_conflict).
+	if (length(owner.screen) != audit_screen_count || (audit_trees && owner.root_tree_presenter && length(owner.images) != audit_image_count))
 		return FALSE
 	if (!S.same_geometry(audit_snapshot))
 		return FALSE
 	var/count = 0
+	var/list/changed = list()
 	for (var/atom/A in range(audit_scene_radius(S), body))
 		if (!audit_scene_member(A))
 			continue
-		if (audit_appearances[A] != A.appearance)
-			return FALSE
 		count++
-	return count == audit_appearances.len
+		if (audit_appearances[A] == A.appearance)
+			continue
+		if (!audit_appearances[A] || !audit_look_only(A))
+			return FALSE
+		changed += A
+	if (count != audit_appearances.len || audit_reach != audit_reach_key())
+		return FALSE
+	return !changed.len || audit_new_looks(S, changed)
+
+/// Returns TRUE when a new look of A can change no verdict but its own.
+/datum/los_context/proc/audit_look_only(atom/A)
+	return ismovable(A) && !A.opacity && !root_tree_family(A)
+
+/// Decides again only what looks different since the last audit. FALSE asks for the full refresh.
+/datum/los_context/proc/audit_new_looks(datum/los_snapshot/S, list/changed)
+	var/datum/los_presenter/P = owner.los_presenter
+	// The parts of a hull under way have masks of their own (los_presenter.dm hidden_image).
+	if (!P || S.deck || audit_snapshot.deck)
+		return FALSE
+	// Code that writes a thing's place directly tells nobody: a busy scene is still redone whole now and then.
+	if (world.time >= audit_recorded_at + LOS_AUDIT_WHOLE)
+		return FALSE
+	// Among trees, a new look can end or allow their own lighting.
+	var/datum/root_tree_presenter/R = owner.root_tree_presenter
+	if (audit_trees && R && !R.retired)
+		var/list/roots = list()
+		var/conflict = R.composition_conflict(S, roots)
+		if (R.scene_active != (!conflict && roots.len > 0))
+			return FALSE
+	var/list/near = list()
+	for (var/atom/movable/A in changed)
+		audit_appearances[A] = A.appearance
+		// Beyond the ring refresh() covers nothing is masked for its look.
+		if (abs(A.x - body.x) <= S.radius_x + 2 && abs(A.y - body.y) <= S.radius_y + 2)
+			near += A
+	if (near.len && !P.refresh_targets(S, near))
+		return FALSE
+	audit_image_count = length(owner.images)
+	return TRUE
 
 // A focus (one read's target, never a presentation) limits the walk to the
 // box spanning the eye and that target plus three tiles: every blocker the
@@ -1115,3 +1177,5 @@ var/global/list/los_active_contexts
 	if (!C || !C.eligible())
 		return TRUE
 	return C.decision(user, target, operation) != LOS_DENY
+
+#undef LOS_AUDIT_WHOLE

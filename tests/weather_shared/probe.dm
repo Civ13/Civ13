@@ -205,6 +205,64 @@ var/ws_runtime_error = FALSE
 	var/before = weather_systems.len
 	weather_roll(WEATHER_WET)
 	ws_check(weather_systems.len == before, "a weather roll sends no local storm where storms are shared")
+	// Heat waves come with some deep summer highs, and cross edges with them.
+	var/highs = 0
+	var/waves = 0
+	var/out_of_season = 0
+	for (var/s = 2840000 to 2840999)
+		for (var/list/rec in weather_shared_centres_only("europe", s))
+			var/list/heat = weather_shared_heat(rec)
+			if (weather_shared_season("europe", s) != SEASON_SUMMER)
+				if (heat)
+					out_of_season++
+			else if (rec[3] == WEATHER_CENTRE_HIGH && rec[4] >= 15)
+				highs++
+				if (heat)
+					waves++
+	ws_check(!out_of_season && waves > highs * 0.3 && waves < highs * 0.7, "about half the deep summer highs bring heat, and no others ([waves] of [highs], [out_of_season] out of season)")
+	var/usual_season = season
+	var/heat_synced = 0
+	var/heat_wrong = 0
+	var/heat_shared = 0
+	season = SEASON_SUMMER
+	for (var/s = 2840000 to 2840400 step 2)
+		ws_at(s, 1500)
+		weather_shared_sync_heat(weather_shared_systems("europe"))
+		var/list/asia = null
+		for (var/datum/weather_system/S in weather_systems)
+			if (S.kind != WEATHER_SYSTEM_HEAT)
+				continue
+			heat_synced++
+			var/high_key = copytext(S.shared_key, 3)
+			var/list/X = ws_find(weather_shared_systems("europe"), high_key)
+			if (!X || abs(S.centre_x() - (X[5] + X[7] * X[4])) > 0.01 || !weather_shared_heat(X[3]))
+				heat_wrong++
+			asia ||= weather_shared_systems("asia")
+			if (ws_find(asia, high_key))
+				heat_shared++
+	ws_check(heat_synced > 0 && !heat_wrong, "each heat wave rides its high ([heat_synced] seen, [heat_wrong] wrong)")
+	ws_check(heat_shared > 0, "and some are over Asia's edge at the same time ([heat_shared])")
+	var/storms_before = weather_storm_count
+	weather_shared_sync_storms(list())
+	var/heat_left = 0
+	for (var/datum/weather_system/S in weather_systems)
+		if (S.kind == WEATHER_SYSTEM_STORM && S.shared_key)
+			heat_left = -100
+	ws_check(!heat_left && weather_storm_count <= storms_before, "storms and heat waves are kept apart")
+	for (var/datum/weather_system/S in weather_systems.Copy())
+		if (S.kind == WEATHER_SYSTEM_HEAT)
+			weather_system_end(S)
+	season = SEASON_WINTER
+	for (var/s = 2840000 to 2840400 step 5)
+		ws_at(s, 1500)
+		weather_shared_sync_heat(weather_shared_systems("europe"))
+	var/winter_heat = 0
+	for (var/datum/weather_system/S in weather_systems)
+		if (S.kind == WEATHER_SYSTEM_HEAT)
+			winter_heat++
+	ws_check(!winter_heat, "a land in winter gets none")
+	season = usual_season
+
 	// Storms are off where the map has no wet weather.
 	map.valid_weather_types = list(WEATHER_NONE)
 	weather_centres_step()

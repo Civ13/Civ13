@@ -228,9 +228,9 @@ def glaze_frame():
             if wave > 1.05:
                 f.put(x, y, ICE, 15)
             elif wave > 0.6:
-                f.put(x, y, ICE, 10 if (x + y) % 2 else 8)
-            elif wave > 0.25 and (x + 2 * y) % 3 == 0:
-                f.put(x, y, ICE, 6)
+                f.put(x, y, ICE, 9)
+            elif wave > 0.25:
+                f.put(x, y, ICE, 4)
     for x, y, alphas in GLAZE_GLINTS:
         for i, alpha in enumerate(alphas):
             f.put(x - i, y + i, GLINT, alpha)

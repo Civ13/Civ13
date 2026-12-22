@@ -155,7 +155,7 @@
 	for (var/datum/mind/M in get_owners())
 		if (!objective_mind_alive(M))
 			continue
-		if (!S || !(M in S.escaped))
+		if (!S || !(M in S.boat_escaped))
 			return FALSE
 		away++
 	return away > 0

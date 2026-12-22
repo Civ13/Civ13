@@ -132,82 +132,26 @@ var/global/round_start_announced = FALSE
     var/list/query = list("ckey" = ckey)
     webhook_send("logout", query)
 
-// Webhooks leave the game loop (2026-11-07). world.Export blocks the whole
-// server until the bot answers, spawn() or not, and one IC say line is one
-// Export, so a busy table stalled every tick on the bot's round trip. Requests
-// queue here and go out through rust_g's asynchronous HTTP, one at a time in
-// order, checked once a tick. The game never waits on the bot again.
-#define WEBHOOK_QUEUE_LIMIT 500
-#define WEBHOOK_REQUEST_TICKS 100 // ticks one request may take before it is abandoned
+// The queue, the pace and the reading of the bot's record files are the shared
+// core's (core/core/modules/discord/discord_bridge.dm): requests go out one at a
+// time, in order, and the game never waits on the bot.
+#define WEBHOOK_REQUEST_TICKS 100 // deciseconds one request may take before it is abandoned
 
-var/global/datum/webhook_dispatcher/webhook_dispatcher = new
+/datum/discord_bridge/civ13
 
-/datum/webhook_dispatcher
-	var/list/queue = list()
-	var/running = FALSE
-	var/sent = 0
-	var/failed = 0
-	var/dropped = 0 // oldest requests discarded because the bot fell too far behind
-	var/blocking = FALSE // rust_g refused: fall back to world.Export, as before 2026-11-07
+// Config is read on every call, so a reloaded or withdrawn address holds at once.
+/datum/discord_bridge/civ13/enabled()
+	address = webhook_enabled() ? config.webhook_address : null
+	key = address ? config.webhook_key : null
+	return ..()
 
-/// Adds a request to the send queue, dropping the oldest when full. Returns TRUE when queued.
-/datum/webhook_dispatcher/proc/enqueue(query)
-	if (!istext(query) || !length(query))
-		return FALSE
-	if (queue.len >= WEBHOOK_QUEUE_LIMIT)
-		queue.Cut(1, 2)
-		dropped++
-		if (dropped == 1 || !(dropped % 100))
-			world.log << "Webhooks: the bot is not keeping up; [dropped] requests dropped so far."
-	queue += query
-	if (!running)
-		running = TRUE
-		drain()
-	return TRUE
+// Most senders name the region themselves; a ticket's sender is the core.
+/datum/discord_bridge/civ13/context(list/data, method)
+	return method == "ticket" ? webhook_add_region(data) : data
 
-/// Sends queued requests one after another and counts successes and failures.
-/datum/webhook_dispatcher/proc/drain()
-	set waitfor = FALSE
-	while (queue.len)
-		var/query = queue[1]
-		queue.Cut(1, 2)
-		if (deliver(query))
-			sent++
-		else
-			failed++
-	running = FALSE
+/datum/discord_bridge/civ13/deliver(query)
+	return !isnull(core_http_request(RUSTG_HTTP_METHOD_GET, query, "", null, WEBHOOK_REQUEST_TICKS, "webhooks"))
 
-// TRUE when the bot answered. Only the request in flight is checked, once a
-// tick; a request the bot has not answered after WEBHOOK_REQUEST_TICKS is
-// abandoned so one hung bot cannot hold the queue.
-/// Sends one request, asynchronously unless blocking. Returns TRUE when it was sent.
-/datum/webhook_dispatcher/proc/deliver(query)
-	if (blocking)
-		return islist(world.Export(query))
-	var/datum/http_request/R = new
-	R.prepare(RUSTG_HTTP_METHOD_GET, query, "", list())
-	try
-		R.begin_async()
-	catch
-		// No rust_g at all: deliver the way webhooks always were, and say so once.
-		blocking = TRUE
-		world.log << "Webhooks: rust_g is unavailable; webhooks block the server again."
-		return islist(world.Export(query))
-	for (var/i in 1 to WEBHOOK_REQUEST_TICKS)
-		if (R.is_complete())
-			break
-		sleep(1)
-	if (!R.is_complete())
-		return FALSE
-	var/datum/http_response/response = R.into_response()
-	return !response.error
-
-// One line for the Debug Controller and the status probe.
-/// Returns a one line text of queue, sent, failed and dropped counts.
-/datum/webhook_dispatcher/proc/summary()
-	return "queued [queue.len], sent [sent], failed [failed], dropped [dropped][blocking ? ", blocking fallback" : ""]"
-
-#undef WEBHOOK_QUEUE_LIMIT
 #undef WEBHOOK_REQUEST_TICKS
 
 // TRUE when this world posts to CivilizationBot (WEBHOOK_CAN_FIRE with an address and key).
@@ -217,8 +161,4 @@ var/global/datum/webhook_dispatcher/webhook_dispatcher = new
 
 /// Queues a webhook call with the given method and data. Does nothing when webhooks are disabled.
 /proc/webhook_send(method, data)
-	if (!webhook_enabled())
-		return
-
-	var/query = "[config.webhook_address]?key=[config.webhook_key]&method=[method]&data=[url_encode(json_encode(data))]"
-	webhook_dispatcher.enqueue(query)
+	discord_bridge().send(method, data)

@@ -29,9 +29,7 @@
 // Page settings of the old source are dropped with it. Nothing here is saved.
 // ============================================================
 
-#define MFD_CONTEXT_SLOT 3 // the context display's key in vehicle_mfds(), clear of the two ordinary displays
-#define MFD_CONTEXT_STEP 5 // deciseconds between readings, as the ordinary displays
-#define MFD_CONTEXT_SIZE "900x640"
+#define MFD_CONTEXT_SLOT 3 // the context display's own slot, clear of the two ordinary displays
 
 // The tiller, helm or diving station this character last worked, as a weak
 // reference: kept only while they stand at it.
@@ -96,12 +94,12 @@
 
 // ---------------------------------------------------------------- the display
 
-/datum/vehicle_mfd/context
+/datum/mfd/context
 	slot = MFD_CONTEXT_SLOT
 	// Bumped each time the source changes; orders must carry the current one.
 	var/token = 1
 	// The source held in place of the context while it lasts; the viewer for STATUS.
-	var/atom/pinned = null
+	var/tmp/atom/pinned = null
 	// The WORK page's source, made the first time the character works.
 	var/obj/context_work_survey/work = null // owned
 	// The ROOM page's source, made the first time the character stands in a room.
@@ -109,8 +107,8 @@
 	// The TRAVEL page's source, made the first time the character is out on foot.
 	var/obj/context_travel_survey/travel = null // owned
 
-/datum/vehicle_mfd/context/Destroy()
-	pinned = null
+/datum/mfd/context/Destroy()
+	SET_WEAK(pinned, null)
 	QDEL_NULL(work)
 	QDEL_NULL(room)
 	QDEL_NULL(travel)
@@ -118,22 +116,22 @@
 
 /// Returns the context display M has open, or null.
 /proc/mfd_context_of(mob/M)
-	var/datum/vehicle_mfd/context/C = vehicle_mfd_of(M, MFD_CONTEXT_SLOT)
+	var/datum/mfd/context/C = vehicle_mfd_of(M, MFD_CONTEXT_SLOT)
 	return istype(C) ? C : null
 
 /// Returns TRUE while the viewer may keep the context display open, whatever it shows.
-/datum/vehicle_mfd/context/proc/viewer_ok()
+/datum/mfd/context/proc/viewer_ok()
 	return viewer && !QDELETED(viewer) && viewer.client && viewer.stat == CONSCIOUS
 
 // The source to show now: the pin while it lasts, else the context, else the
 // character's own status.
 /// Returns the source the context display shows now.
-/datum/vehicle_mfd/context/proc/pick_source()
+/datum/mfd/context/proc/pick_source()
 	if (pinned)
 		var/list/P = !QDELETED(pinned) && pinned.mfd_usable(viewer) ? pinned.mfd_pages(viewer) : null
 		if (islist(P) && P.len)
 			return pinned
-		pinned = null
+		SET_WEAK(pinned, null)
 	var/atom/A = mfd_context_source(viewer)
 	if (A)
 		var/list/P = A.mfd_pages(viewer)
@@ -156,17 +154,17 @@
 // Follows the character: a new source gets a new token, its first page and
 // no settings, so nothing of the old one carries over.
 /// Moves the display to the source the character works now. Returns TRUE when it changed.
-/datum/vehicle_mfd/context/proc/follow()
+/datum/mfd/context/proc/follow()
 	var/atom/A = pick_source()
 	if (A == source)
 		return FALSE
-	source = A
+	SET_WEAK(source, A)
 	token++
 	settings = null
 	page = null
 	return TRUE
 
-/datum/vehicle_mfd/context/reading()
+/datum/mfd/context/reading()
 	var/list/R = ..()
 	R["slot"] = "CTX"
 	R["other"] = FALSE
@@ -178,7 +176,7 @@
 	return R
 
 /// Returns one word for what the context display follows now.
-/datum/vehicle_mfd/context/proc/mfd_context_word()
+/datum/mfd/context/proc/mfd_context_word()
 	if (pinned)
 		return pinned == viewer ? "STATUS" : "PINNED"
 	if (source == viewer)
@@ -189,18 +187,17 @@
 		return "ROOM"
 	return source == travel ? "TRAVEL" : "VEHICLE"
 
-/datum/vehicle_mfd/context/tick()
+/datum/mfd/context/tick()
 	timer = null
 	if (!viewer_ok())
 		close()
 		return
 	follow()
 	send(FALSE)
-	timer = addtimer(CALLBACK(src, PROC_REF(tick)), MFD_CONTEXT_STEP, TIMER_STOPPABLE)
+	timer = addtimer(CALLBACK(src, PROC_REF(tick)), mfd_frame().step, TIMER_STOPPABLE)
 
-/datum/vehicle_mfd/context/Topic(href, list/href_list)
-	var/mob/living/M = usr
-	if (M != viewer || mfd_context_of(M) != src)
+/datum/mfd/context/handle(mob/M, list/href_list)
+	if (!M || M != viewer || mfd_context_of(M) != src)
 		return
 	if (href_list["close"])
 		qdel(src)
@@ -213,12 +210,12 @@
 		return
 	switch (order)
 		if ("status")
-			pinned = pinned == viewer ? null : viewer
+			SET_WEAK(pinned, pinned == viewer ? null : viewer)
 			follow()
 			send()
 			return
 		if ("pin")
-			pinned = pinned ? null : source
+			SET_WEAK(pinned, pinned ? null : source)
 			follow()
 			send()
 			return
@@ -228,19 +225,13 @@
 /proc/mfd_context_open(mob/living/human/M)
 	if (!istype(M) || !M.client)
 		return "There is nothing to show."
-	var/datum/vehicle_mfd/context/old = mfd_context_of(M)
+	var/datum/mfd/context/old = mfd_context_of(M)
 	if (old)
 		qdel(old)
-	var/datum/vehicle_mfd/context/V = new
-	V.viewer = M
+	var/datum/mfd/context/V = new
+	SET_WEAK_ON(V, viewer, M)
 	V.follow()
-	vehicle_mfds()["\ref[M]#[MFD_CONTEXT_SLOT]"] = V
-	var/list/data = list("REF" = "\ref[V]", "FIRST" = V.reading())
-	// Names are players' words: no "<" may close the page's script block.
-	var/json = replacetext(json_encode(data), "<", "\\u003c")
-	show_browse(M, replacetext(vehicle_mfd_page(), "@@DATA@@", json), "window=[V.window()];size=[MFD_CONTEXT_SIZE]")
-	onclose(M, V.window(), V)
-	V.timer = addtimer(CALLBACK(V, TYPE_PROC_REF(/datum/vehicle_mfd, tick)), MFD_CONTEXT_STEP, TIMER_STOPPABLE)
+	mfd_frame().show_display(M, V, MFD_CONTEXT_SLOT)
 	return null
 
 /// Player verb: opens the context display.
@@ -299,5 +290,3 @@
 	return TRUE
 
 #undef MFD_CONTEXT_SLOT
-#undef MFD_CONTEXT_STEP
-#undef MFD_CONTEXT_SIZE

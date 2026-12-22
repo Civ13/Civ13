@@ -6,6 +6,9 @@
 // colour of its top. Each piece hangs on the thing itself, so clicking it clicks the thing.
 //
 // Only pictures of one tile are made this way; taller and wider ones still stand facing the viewer (free_view_upright()).
+//
+// A thing that runs on from tile to tile, such as a truss, can list its own faces (tilt_faces()). They meet at every
+// bearing, where pictures from sixteen sides (models.dm) would show a step between two tiles.
 
 #define SOLID_SEAT_UP 9 // pixels from the floor to a sofa's seat
 #define SOLID_SOFA_FRONT 12 // pixels from the tile's middle to a sofa's front
@@ -19,6 +22,12 @@
 #define SOLID_REC_PIECES 3
 
 /obj/structure/var/tilt_shape = null // Its shape on a tilted screen (TILT_SHAPE_...), over what tilt_solid_types() says; 0 for none.
+
+/// Returns the faces of a thing with TILT_SHAPE_OWN, each as list(icon_state, how it stands: "lid" flat, "front" or "back" seen from that side only or "both", x, y, up), or null.
+/// x and y are the middle of its foot from the tile's middle, and up its height over the floor, when the thing faces south.
+/// Pictures are drawn at their own size: a flat one covers the tile, an upright one has its foot in its lowest row.
+/obj/structure/proc/tilt_faces()
+	return null
 
 /// Returns type = its shape for the things that have one; a type below them has the same unless it is listed too.
 /proc/tilt_solid_types()
@@ -101,6 +110,8 @@ var/global/list/tilt_solid_cache = null // lazy: type = its shape, or 0
 		tilt_solid_cache[A.type] = .
 	if (!. || (. == TILT_SHAPE_CLIMB && !tilt_climb(A)))
 		return 0
+	if (. == TILT_SHAPE_OWN)
+		return
 	var/list/size = free_view_icon_size(A.icon)
 	if (size[1] != 32 || size[2] != 32)
 		return 0
@@ -394,6 +405,8 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 			. += pit_pieces(A, seen)
 		if (TILT_SHAPE_SOFA, TILT_SHAPE_CHAIR, TILT_SHAPE_STOOL)
 			. += seat_pieces(A, shape, seen, lift, storey)
+		if (TILT_SHAPE_OWN)
+			. += own_pieces(A, seen, lift, storey)
 		if (TILT_SHAPE_FACE, TILT_SHAPE_EDGE)
 			var/way = A.dir
 			if (shape == TILT_SHAPE_FACE)
@@ -412,6 +425,48 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 			var/turned = way & (NORTH | SOUTH) ? (seen & SOUTH ? 1 : -1) : (seen & EAST ? 1 : -1)
 			var/list/place = way & (NORTH | SOUTH) ? upright_place(x, y, turned, 0) : upright_place(x, y, 0, turned)
 			. += list(solid_piece(A, A, null, null, place, up, 32, storey, 0, shape == TILT_SHAPE_EDGE ? (seen & way ? 0.45 : -0.45) : 0, TRUE))
+
+/// Returns the pieces of A that it lists itself (tilt_faces()).
+/datum/free_view/proc/own_pieces(obj/structure/A, seen, lift, storey)
+	. = list()
+	var/way = A.dir & (A.dir - 1) ? A.dir & (NORTH | SOUTH) : A.dir
+	var/fx = way == EAST ? 1 : way == WEST ? -1 : 0 // the way it faces
+	var/fy = way == NORTH ? 1 : way == SOUTH ? -1 : 0
+	var/ax = -fy // and the way its pictures run, seen from the front
+	var/ay = fx
+	var/list/along = free_view_screen_offset(ax, ay, quarter)
+	var/list/far = free_view_screen_offset(-fx, -fy, quarter)
+	var/list/size = free_view_icon_size(A.icon)
+	var/first = TRUE // that one takes the place of the thing's flat picture
+	for (var/list/face in A.tilt_faces())
+		var/stands = face[2]
+		if ((stands == "front" && !(seen & way) && (seen & turn(way, 180))) || (stands == "back" && (seen & way) && !(seen & turn(way, 180))))
+			continue
+		var/x = ax * face[3] - fx * face[4]
+		var/y = ay * face[3] - fy * face[4]
+		// The side nearer to the viewer is drawn over the farther one, and all of it over a raised floor and behind what else is in the tile.
+		var/part = (seen & way ? -face[4] : face[4]) / 100 - 0.5
+		var/list/piece
+		if (stands == "lid")
+			var/list/at = free_view_screen_offset(x, y, quarter)
+			piece = solid_piece(A, A.icon, face[1], null, at + list(along[1], far[1], along[2], far[2]), lift + face[5], 0, storey, part, 0, first)
+		else
+			var/turned = stands == "back" ? -1 : 1
+			piece = solid_piece(A, A.icon, face[1], null, upright_place(x, y, ax * turned, ay * turned), lift + face[5] + (size[2] - 32) / 2, 32, storey, part, 0, first)
+		var/image/I = piece[1]
+		I.pixel_w = 16 - size[1] / 2
+		I.pixel_z = 16 - size[2] / 2
+		// Where it stands in its tile is in the faces.
+		I.pixel_x = -A.pixel_x
+		I.pixel_y = -A.pixel_y
+		if (A.tilt_glows && stands != "back")
+			piece[7] = null // the light of its tile doesn't change it
+			var/obj/shine = A.tilt_shine()
+			I.color = shine ? null : A.color
+			if (shine)
+				I.vis_contents += shine
+		. += list(piece)
+		first = FALSE
 
 /// Returns whether another sofa stands to one side of A.
 /proc/tilt_sofa_beside(atom/A, way)

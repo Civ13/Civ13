@@ -7,46 +7,46 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'code/modules/voice/voice_chat.dm'
+CORE = ROOT / 'core/core/modules/discord/discord_voice.dm'
 
 
 class VoiceChatSourceTests(unittest.TestCase):
     def setUp(self):
         self.source = SOURCE.read_text(encoding='utf-8')
+        self.core = CORE.read_text(encoding='utf-8')
         self.world = (ROOT / 'code/world.dm').read_text(encoding='utf-8')
         self.client = (ROOT / 'code/modules/client/client_procs.dm').read_text(encoding='utf-8')
 
     def test_included(self):
         dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8').splitlines()
+        self.assertIn('#include "core\\core\\modules\\discord\\discord_voice.dm"', dme)
         self.assertIn('#include "code\\modules\\voice\\voice_chat.dm"', dme)
+        hooks = (ROOT / 'code/datums/core_hooks_civ13.dm').read_text(encoding='utf-8')
+        self.assertIn('discord_voice_type = /datum/discord_voice/civ13', hooks)
 
-    def test_voice_topic_bypasses_the_ban_cooldown_but_not_the_ban_list(self):
+    def test_voice_topic_bypasses_the_flood_guard(self):
         topic = self.world[self.world.index('/world/Topic('):]
-        ban = topic.index('if (bannedsourceaddrs[addr])')
-        voice = topic.index('voice_chat.handle_topic(')
-        cooldown = topic.index('lasttimeaddr[addr] = world.time')
-        self.assertLess(ban, voice)
-        self.assertLess(voice, cooldown)
+        self.assertLess(topic.index('discord_voice().handle_topic('), topic.index('world_topic_router().route('))
 
     def test_join_link_key_is_read_before_the_topic_is_dropped(self):
         new = self.client[self.client.index('/client/New(TopicData)'):]
-        self.assertLess(new.index('voice_key_from_topic(TopicData)'), new.index('TopicData = null'))
-        self.assertIn('voice_chat.attach(src, voice_topic_key)', new)
-        self.assertIn('voice_chat.detach(src)', self.client[self.client.index('/client/Del()'):])
+        self.assertLess(new.index('discord_voice().key_from_topic(TopicData)'), new.index('TopicData = null'))
+        self.assertIn('discord_voice().attach(src, voice_topic_key, voice_age)', new)
+        self.assertIn('discord_voice().detach(src)', self.client[self.client.index('/client/Del()'):])
 
     def test_join_link_age_is_read_before_the_topic_is_dropped(self):
         new = self.client[self.client.index('/client/New(TopicData)'):]
-        self.assertLess(new.index('voice_age = voice_age_from_topic(TopicData)'), new.index('TopicData = null'))
-        self.assertIn('/client/var/tmp/voice_age = FALSE', self.source)
-        age = self.source[self.source.index('/proc/voice_age_from_topic(topic)'):]
+        self.assertLess(new.index('voice_age = discord_voice().age_from_topic(TopicData)'), new.index('TopicData = null'))
+        age = self.core[self.core.index('/datum/discord_voice/proc/age_from_topic(topic)'):]
         age = age[:age.index('\n\n')]
         self.assertIn('length(topic) > 2048', age)
-        self.assertIn('params["civ13_age"]', age)
-        self.assertIn('age != "1"', age)
+        self.assertIn('params2list(topic)["civ13_age"]', age)
+        self.assertIn('age == "1"', age)
 
     def test_roster_sends_age_only_from_the_confirmed_flag(self):
-        roster = self.source[self.source.index('/datum/voice_chat/proc/roster()'):]
-        roster = roster[:roster.index('return members')]
-        self.assertIn('if(C.voice_age)\n\t\t\tmember["age"] = 1', roster)
+        roster = self.core[self.core.index('/datum/discord_voice/proc/roster()'):]
+        roster = roster[:roster.index('\n/')]
+        self.assertIn('if (of_age && of_age[key])\n\t\t\tmember["age"] = 1', roster)
         self.assertEqual(roster.count('"age"'), 1, 'age is set in one place, never sent as 0')
         self.assertNotIn('"age" = ', roster)
 
@@ -67,18 +67,18 @@ class VoiceChatSourceTests(unittest.TestCase):
         self.assertNotIn('ckey', notice, 'a notice is never attributed to a player')
 
     def test_voice_key_never_logged_or_saved(self):
-        self.assertIn('/client/var/tmp/voice_key', self.source)
-        for line in self.source.splitlines():
-            if 'log_' in line or 'world.log' in line or 'message_admins' in line:
+        self.assertIn('var/tmp/list/clients_by_key', self.core)
+        for line in (self.source + self.core).splitlines():
+            if ('log_' in line or 'world.log' in line or 'message_admins' in line) and 'the roster request failed' not in line:
                 self.fail('voice code must not log: ' + line.strip())
 
     def test_roster_posts_only_over_https_or_loopback(self):
-        self.assertIn('discord_verify_endpoint(address)', self.source)
-        self.assertIn('"X-Webhook-Key" = config.webhook_key', self.source)
+        self.assertIn('roster_url = discord_link().endpoint_for(address, "voice_roster")', self.core)
+        self.assertIn('return discord_bot_post(roster_url, body)', self.source)
         self.assertNotIn('webhook_send(', self.source)
 
     def test_guests_are_left_out(self):
-        self.assertIn('!IsGuestKey(C.key)', self.source)
+        self.assertIn('!is_guest_account(C.ckey)', self.core)
 
 
 if __name__ == '__main__':

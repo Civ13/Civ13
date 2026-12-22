@@ -1,6 +1,4 @@
 #define RESTART_COUNTER_PATH "data/round_counter.txt"
-#define MAX_TOPIC_LEN 100
-#define TOPIC_BANNED 1
 /*
 	The initialization of the game happens roughly like this:
 
@@ -198,8 +196,6 @@ var/world_is_open = TRUE
 
 	return
 
-var/world_topic_spam_protect_ip = "0.0.0.0"
-var/world_topic_spam_protect_time = world.timeofday
 
 // todo: add aspect to this
 /// Returns text T with hub placeholders such as the client, player and mob counts replaced by current values.
@@ -234,79 +230,26 @@ var/world_topic_spam_protect_time = world.timeofday
 	return T
 
 /world/Topic(T, addr, master, key)
-// Пока без тгс
-//	TGS_TOPIC	//redirect to server tools if necessary
-
-	var/static/list/bannedsourceaddrs
-	if(!bannedsourceaddrs)
-		bannedsourceaddrs = list()
-
-	var/static/list/lasttimeaddr
-	if(!lasttimeaddr)
-		lasttimeaddr = list()
-	var/static/list/topic_handlers = TopicHandlers()
-
 	if (persistence_validate_only)
 		return
 
-	//LEAVE THIS COOLDOWN HANDLING IN PLACE, OR SO HELP ME I WILL MAKE YOU SUFFER
-	if (bannedsourceaddrs[addr])
-		return
-
 	// Launcher voice polls about twice a second with its own limiter
-	// (code/modules/voice/voice_chat.dm); it never touches the ban list below.
+	// (code/modules/voice/voice_chat.dm); it never reaches the router's flood guard below.
 	// Launcher MIDI keyboard notes, with their own limiter
 	// (code/game/objects/items/devices/instrument_midi.dm).
 	if (findtext(T, "civ13_midi=") && length(T) <= 160)
 		return midi_keyboards().handle_topic(params2list(T))
 
 	if (findtext(T, "civ13_voice_state=") && length(T) <= 128)
-		return voice_chat.handle_topic(params2list(T), addr)
+		return discord_voice().handle_topic(params2list(T))
 
 	// Launcher Discord presence asks, with their own limiter
 	// (code/modules/launcher_presence/launcher_presence.dm).
 	if (findtext(T, "civ13_presence=") && length(T) <= 128)
 		return launcher_presence().handle_topic(params2list(T))
 
-	var/list/filtering_whitelist = config.topic_filtering_whitelist
-	var/host = splittext_char(addr, ":")
-	if(!(host[1] in filtering_whitelist)) // Supports the configured positional host list and associative keys.
-		if(length_char(T) >= MAX_TOPIC_LEN)
-			/*log_admin_private("*/
-			diary << "TOPIC: [addr] banned from topic calls for a round for too long status message"
-			bannedsourceaddrs[addr] = TOPIC_BANNED
-			return
-
-		if(lasttimeaddr[addr])
-			var/lasttime = lasttimeaddr[addr]
-			if(world.time < lasttime)
-				/*log_admin_private("*/
-				diary << "TOPIC: [addr] banned from topic calls for a round for too frequent messages"
-				bannedsourceaddrs[addr] = TOPIC_BANNED
-				return
-
-		lasttimeaddr[addr] = world.time + 1200 //2 секунды
-
-	var/list/input = params2list(T)
-	// Lifecycle credentials never enter generic Topic logging or dispatch.
-	if("nomads_lifecycle" in input)
-		return nomads_lifecycle.handle(input, addr)
-	if("agent_control" in input)
-		return agent_control.handle(input, addr)
-	var/datum/world_topic/handler
-	for(var/I in topic_handlers)
-		if(I in input)
-			handler = topic_handlers[I]
-			break
-
-	if((!handler || initial(handler.log)) && config) //&& CONFIG_GET(flag/log_world_topic))
-		diary << "TOPIC: \"[T]\", from:[addr], master:[master], key:[key]"
-
-	if(!handler)
-		return
-
-	handler = new handler()
-	return handler.TryRun(input)
+	// Everything else has a keyword and a /datum/world_topic handler (code/datums/world_topic.dm).
+	return world_topic_router().route(T, addr)
 
 
 /world/Reboot(var/reason, recovery_generation)
@@ -680,105 +623,12 @@ var/global/persistence_reboot_due = FALSE
 		planned_shutdown_clear()
 		message_admins("Scheduled maintenance reboot aborted: the map save did not complete. The server keeps running, but memory will not be reclaimed until it is manually saved and rebooted.")
 
-/// Starts the loop that reads queued Discord messages and relays them to OOC chat.
+/// Starts the loop that reads what the Discord bot sent (code/modules/webhooks/discord_records.dm).
 /proc/start_messaging_loop()
+	discord_tickets() // Made now, so ticket closes from Discord are read from the start.
 	spawn while (1)
-		var/F = file("SQL/discord2ooc.txt")
-		if (fexists(F))
-			var/list/messages_read = splittext(file2text(F), "\n")
-			for(var/msg in messages_read)
-				var/list/tempmsg = splittext(msg, ":::")
-				if (tempmsg.len == 2)
-					// Discord text is untrusted: escape it like in-game OOC (45/1024 chars; the length defines load after world.dm).
-					var/dsender = sanitize(copytext_char(tempmsg[1], 1, 46), 0)
-					var/dtext = sanitize(copytext_char(tempmsg[2], 1, 1025), 0)
-					if (!dsender || !dtext)
-						continue
-					discord_ooc_show(dsender, dtext)
-					// The bot writes this file for one world only; that world hands the line on (region_ooc.dm).
-					region_ooc_outbound_discord(dsender, dtext)
-					//to_chat(world, "<span class = 'ping'><small>["\["]DISCORD["\]"]</small></span> <span class='deadsay'><b>[tempmsg[1]]</b>:</span> [tempmsg[2]]")
-			fdel(F)
-			to_chat(F, "")
-
-		var/L = file("SQL/discord2lobby.txt")
-		if (fexists(L))
-			var/list/messages_read = splittext(file2text(L), "\n")
-			for(var/msg in messages_read)
-				var/list/tempmsg = splittext(msg, ":::")
-				if (tempmsg.len == 2)
-					// Discord lobby channel (lobby_relay.dm): escaped like Discord OOC, shown on the join screen only.
-					var/lsender = sanitize(copytext_char(tempmsg[1], 1, 46), 0)
-					var/ltext = sanitize(copytext_char(tempmsg[2], 1, 1025), 0)
-					if (!lsender || !ltext)
-						continue
-					discord_lobby_show(lsender, ltext)
-			fdel(L)
-			to_chat(L, "")
-
+		discord_bridge().poll()
 		team_ooc_poll_discord()
-
-		var/G = file("SQL/discord2admin.txt")
-		if (fexists(G))
-			var/list/messages_read = splittext(file2text(G), "\n")
-			for(var/msg in messages_read)
-				var/list/tempmsg = splittext(msg, ":::")
-				if (tempmsg.len == 2)
-					// Escaped like Discord OOC; shown to every admin, like in-game ASAY (adminsay.dm).
-					var/asender = sanitize(copytext_char(tempmsg[1], 1, 46), 0)
-					var/atext = sanitize(copytext_char(tempmsg[2], 1, 1025), 0)
-					if (!asender || !atext)
-						continue
-					admin_say_show(asender, atext, "", "", TRUE)
-					log_discord_asay(msg)
-					// The bot writes this file for one world only; that world hands the line on (region_asay.dm).
-					region_asay_outbound_discord(asender, atext)
-			fdel(G)
-			to_chat(G, "")
-
-		var/H = file("SQL/discord2dm.txt")
-		if (fexists(H))
-			var/list/messages_read = splittext(file2text(H), "\n")
-			for(var/msg in messages_read)
-				var/list/tempmsg = splittext(msg, ":::")
-				if (tempmsg.len == 3)
-					var/temp_ckey = lowertext(tempmsg[2])
-					temp_ckey = replacetext(temp_ckey," ", "")
-					temp_ckey = replacetext(temp_ckey,"_", "")
-					for(var/client/C in clients)
-						if (C.ckey == temp_ckey)
-							cmd_admin_pm_fromdiscord(C, tempmsg[3], tempmsg[1])
-			fdel(H)
-			to_chat(H, "")
-
-		ahelp_ticket_read_discord() // Discord ticket closes (ahelp_tickets.dm)
-
-		var/I = file("SQL/discord2ban.txt")
-		if (fexists(I))
-			var/list/messages_read = splittext(file2text(I), "\n")
-			for(var/msg in messages_read)
-				var/list/tempmsg = splittext(msg, ":::")
-				if (tempmsg.len == 4)
-					var/temp_ckey = lowertext(tempmsg[2])
-					temp_ckey = replacetext(temp_ckey," ", "")
-					temp_ckey = replacetext(temp_ckey,"_", "")
-					//ckey to ban, duration, ban reason, who banned
-					if (quickBan_discord(temp_ckey, tempmsg[3], tempmsg[4], tempmsg[1]) == "successful.")
-						discord_admin_ban(tempmsg[1],temp_ckey,tempmsg[3],tempmsg[4])
-			fdel(I)
-			to_chat(I, "")
-		var/J = file("SQL/discord2unban.txt")
-		if (fexists(J))
-			var/list/messages_read = splittext(file2text(J), "\n")
-			for(var/msg in messages_read)
-				var/list/tempmsg = splittext(msg, ":::")
-				if (tempmsg.len == 2)
-					var/temp_ckey = lowertext(tempmsg[2])
-					temp_ckey = replacetext(temp_ckey," ", "")
-					temp_ckey = replacetext(temp_ckey,"_", "")
-					discord_admin_unban(tempmsg[1],temp_ckey)
-			fdel(J)
-			to_chat(J, "")
 		sleep (100)
 
 /// Starts the loop that keeps the process scheduler running and handles server swap checks.

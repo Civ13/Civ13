@@ -1,6 +1,8 @@
 # Vehicle displays (MFDs)
 
-`code/modules/mfd/mfd.dm` (the frame) and `mfd_page.dm` (the window). An
+The frame is the shared core's (`core/core/modules/mfd/mfd.dm`).
+`code/modules/mfd/mfd.dm` gives it Civ13's window (`mfd_page.dm`) and the
+`vehicle_mfd_*` procs Civ13 calls. An
 optional multi-function display for whoever works a vehicle: what its small
 HUD panel shows and more, laid out large, with soft keys along the foot of
 the screen. Each display is a window of its own, so it can be dragged onto a
@@ -26,7 +28,7 @@ and a page's keys and orders work only under its own kind. A kind or page
 with no layout is drawn as the table described below.
 
 `mfd_title(user)` names the display (the obj's name by default). `view` is
-the `/datum/vehicle_mfd`; `view.setting(key, default)` and
+the `/datum/mfd`; `view.setting(key, default)` and
 `view.set_setting(key, value)` keep a page's own settings, such as a range,
 while the window stays open.
 
@@ -273,7 +275,7 @@ that tile up, or on the other pages what stands, runs or stands in water there).
 
 `code/modules/mfd/context_mfd.dm`. The IC verb **Context Display** opens one
 display that follows the character instead of the thing it was opened from.
-It is a `/datum/vehicle_mfd/context` kept beside the two ordinary displays
+It is a `/datum/mfd/context` kept beside the two ordinary displays
 (its own window, never one of their slots), and every half second it asks
 `mfd_context_source()` what the character is working now and shows that
 source's own pages:

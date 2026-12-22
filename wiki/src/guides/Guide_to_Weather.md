@@ -34,7 +34,7 @@ Neighbouring patches blend into one another, so the weather changes gradually as
 The big weather comes from **lows** and **highs**, wide areas of low and high pressure that form at the edge of the land and drift across it with the wind, more slowly than the wind itself. A low lasts from half an hour to an hour.
 
 - **A low** brings unsettled weather. Storms gather along its front, a little ahead of its heart. The air ahead of a low turns milder, and colder air follows behind it. You feel both, and so do your crops and stored food: a cold front can take 4 C off the day. A falling barometer is the first sign that one is coming.
-- **A high** brings settled, clear weather. In summer a strong high can stall and turn into a **heat wave**.
+- **A high** brings settled, clear weather. In summer a strong high can bring a **heat wave**, which drifts with it and can cross from one land into the next.
 - **Thunderstorms** can also build on their own on a hot, humid afternoon. They bring heavy rain and lightning, and blow themselves out in a quarter of an hour or so.
 
 ### Tornadoes
@@ -67,7 +67,7 @@ The wind can come from any of eight directions and turns an eighth of the way at
 What falls from a storm depends on how cold the air is where you stand, not on the season's name:
 
 - **Rain** above about 3 C, **sleet** just above freezing, and **snow** below it. A winter storm may snow at night and rain on a mild afternoon, and hilltops may get snow while the valley gets rain.
-- **Freezing rain** falls when milder air arrives ahead of a low over frozen ground. It glazes the ground with ice for about ten minutes.
+- **Freezing rain** falls when milder air arrives ahead of a low over frozen ground. It glazes the ground with ice for about ten minutes; watch for its pale sheen, because you can slip on it.
 - **Hail** falls from the heart of a violent summer thunderstorm, and hurts unless you wear a helmet. It also bruises smaller animals left outside and beats growing crops back (see [Hail](Guide_to_Farming.md#hail)).
 - **Hills** catch more rain and snow on the side facing the wind; the far side lies in a drier **rain shadow**.
 - **In the desert** a storm raises sand instead.

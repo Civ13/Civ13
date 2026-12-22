@@ -22,6 +22,8 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   furniture lie on the raised ones and fade by half way.
 - Tables, beds, sofas, chairs, boxes (lockers, machines), railings and ropes have a shape made from their own icon
   (`tilt_solid_types()`), so they turn with the ground. A structure defined elsewhere asks for one with `tilt_shape`.
+- A structure that runs on from tile to tile, such as a truss or a video wall, sets `tilt_shape = TILT_SHAPE_OWN` and lists its
+  own upright and flat faces in `tilt_faces()`. They meet at every bearing; pictures from sixteen sides show steps between tiles.
 - Things that flat faces don't suit, such as barrels and toilets, have sixteen pictures from all round (`models.dm`,
   `icons/effects/tilt_models.dmi`), and the one that suits the bearing is shown. A structure defined elsewhere sets `tilt_icon`
   and `tilt_state`. `tests/sprites/create_solid_models.py` draws them from solid models coloured by the 2D pictures. A thing

@@ -80,8 +80,9 @@ every language pair reports "unavailable" and there is no switch a server can
 flip for its players, so Val asked for a workaround. Val then ruled out Ollama
 as the translator and asked for Edge: the world translates through a local
 service that drives Microsoft Edge's own on-device Translator
-(`tools/edge-translator`, see its README), and `code/modules/chat/chat_translate.dm`
-talks to it.
+(`tools/edge-translator`, see its README). The shared core keeps the queue, cache
+and limits (`core/core/modules/chat/chat_translate.dm`), and
+`code/modules/chat/chat_translate.dm` talks to the service.
 
 - Off unless `CHAT_TRANSLATE_URL` (the service, e.g. `http://127.0.0.1:55581`)
   is set. On a region group the host service runs the service and sets it for

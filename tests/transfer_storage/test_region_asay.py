@@ -66,10 +66,10 @@ class AdminSay(unittest.TestCase):
             self.assertIn(field, hooks)
 
     def test_discord_admin_messages_are_escaped_and_handed_on(self):
-        loop = proc(read('code/world.dm'), '/proc/start_messaging_loop')
-        block = loop[loop.index('SQL/discord2admin.txt'):loop.index('SQL/discord2dm.txt')]
-        self.assertLess(block.index('sanitize(copytext_char(tempmsg[1]'), block.index('admin_say_show(asender, atext, "", "", TRUE)'))
-        self.assertLess(block.index('admin_say_show(asender, atext'), block.index('region_asay_outbound_discord(asender, atext)'))
+        record = proc(read('code/modules/webhooks/discord_records.dm'), '/proc/discord_record_admin')
+        self.assertLess(record.index('sender = discord_record_name(sender)'), record.index('admin_say_show(sender, text, "", "", TRUE)'))
+        self.assertLess(record.index('text = discord_record_text(text)'), record.index('admin_say_show(sender, text'))
+        self.assertLess(record.index('admin_say_show(sender, text'), record.index('region_asay_outbound_discord(sender, text)'))
 
     def test_agent_asay_reaches_the_admins(self):
         # act_asay only wrote an audit line before; nobody saw the message.

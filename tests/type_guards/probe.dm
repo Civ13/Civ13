@@ -56,6 +56,8 @@ var/type_guard_runtime_error = FALSE
 		type_guard_reversed_tracks()
 		type_guard_quick_reload()
 		type_guard_magazine_lists()
+		type_guard_light_desk()
+		type_guard_raider_boat_hatch()
 	catch(var/exception/e)
 		type_guard_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = type_guard_failures + type_guard_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -286,3 +288,17 @@ var/type_guard_runtime_error = FALSE
 				wrong += "[gun_type]: [mag_type]"
 			qdel(M)
 	type_guard_check(checked > 100 && !wrong.len, "every listed magazine fits its gun ([checked] checked) [jointext(wrong, ", ")]")
+
+/proc/type_guard_light_desk()
+	var/turf/T = locate(20, 5, 1)
+	var/obj/structure/concert/light_desk/desk = new(T)
+	var/obj/structure/concert/light/house/lamp = new(T)
+	type_guard_check(!desk.cue(desk.look, desk.beat), "a lighting desk counts no house lights")
+	var/obj/structure/concert/light/par/par = new(T)
+	var/list/run = desk.lights()
+	type_guard_check(desk.cue(desk.look, desk.beat) == 1 && (par in run) && !(lamp in run), "and runs the stage lights only")
+
+/proc/type_guard_raider_boat_hatch()
+	var/list/plan = raider_boat_plan()
+	var/offset = round(length(plan[1]) / 2)
+	type_guard_check(offset == findtext(plan[1], "H") - 1 && offset == findtext(plan[plan.len], "H") - 1, "boarding places are checked at the raider boat's own hatches")
