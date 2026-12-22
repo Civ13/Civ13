@@ -1,5 +1,5 @@
 // Boarding Operatives on the real station: native_probe.py --operatives appends
-// this after native_probe.dm. A crew of nine takes the threat, players from
+// this after native_probe.dm. A crew of ten takes the threat, players from
 // among them become the raiders (mock players say yes to the offer), the boat
 // flies to every boarding place, and the charge ends the round. It measures
 // what the boat's build, a step of her flight and the blast cost.
@@ -12,6 +12,18 @@ var/global/station_crew_probe_accepts = FALSE
 		return ..()
 	asked[M] = "Yes"
 	accepted |= M
+
+// Nobody is connected here: the raiders' new bodies would fall asleep as the disconnected do.
+/mob/living/human/ssd_check()
+	return FALSE
+
+/// How often a blast as big as the scuttling charge's went off.
+var/global/station_crew_probe_blasts = 0
+
+/process/explosion/explosion(datum/explosiondata/data)
+	if (data.devastation_range >= 5)
+		station_crew_probe_blasts++
+	return ..()
 
 /// Returns the milliseconds since tick usage was usage, in this same tick.
 /proc/station_crew_probe_ms(usage)
@@ -142,8 +154,13 @@ var/global/station_crew_probe_accepts = FALSE
 		for (var/obj/structure/closet/crate/raider_breaching/K in D)
 			C4 = locate() in K
 	require(C4, "no plastic explosive aboard")
+	// They stand well back, on the other side of the cabin.
+	for (var/mob/living/human/H in raiders)
+		H.forceMove(locate(B.body.px + 5, B.body.py + (up ? 1 : 5), 1))
 	C4.explode(wall)
 	sleep(20)
+	for (var/mob/living/human/H in raiders)
+		require(!H.incapacitated(), "[H.real_name] was hurt by the blast across the cabin (stat [H.stat], stunned [H.stunned], weakened [H.weakened], asleep [H.sleeping], health [H.health])")
 	wall = locate(wall.x, wall.y, 1)
 	compartment_flush()
 	var/datum/compartment/room = compartment_at(inside)
@@ -160,7 +177,7 @@ var/global/station_crew_probe_accepts = FALSE
 	var/mob/living/human/raider = raiders[1]
 	var/turf/spot = null
 	for (var/turf/D in orange(1, core))
-		if (!spot && loft_walkable(D, null, 0) && !D.density)
+		if (!spot && !D.density)
 			var/clear = TRUE
 			for (var/atom/movable/A in D) // any storey: the storey is checked below
 				if (A.density && !storey_of(A))
@@ -171,11 +188,11 @@ var/global/station_crew_probe_accepts = FALSE
 	charge.forceMove(spot)
 	require(!charge.clamp_refusal(), "the charge will not clamp at [spot.x],[spot.y]: [charge.clamp_refusal()]")
 	for (var/turf/D in orange(1, charge))
-		if (loft_walkable(D, null, 0) && !D.density && !(locate(/obj/structure/reactor_core) in D))
+		if (!D.density && !(locate(/obj/structure/reactor_core) in D))
 			raider.forceMove(D)
 			raider.loft_wake_on(0)
 	charge.attack_hand(raider)
-	require(charge.anchored, "the charge did not clamp down")
+	require(charge.anchored, "the charge did not clamp down ([raider.stat], [raider.incapacitated()], [raider.x],[raider.y] and [charge.x],[charge.y])")
 	var/obj/item/arming_key/key = locate() in safe
 	charge.attackby(key, raider)
 	require(charge.armed && charge.tick_timer && charge.seconds_left() >= 265, "the arming key did not arm the charge")
@@ -190,14 +207,16 @@ var/global/station_crew_probe_accepts = FALSE
 	space = open_tiles()
 	var/rooms = length(compartment_rooms())
 	charge.goes_off_at = world.time
+	world.Profile(PROFILE_RESTART) // a blast sleeps at each death, so only the profiler can tell its cost
 	charge.tick()
 	require(QDELETED(charge) && T.scuttled, "the charge did not go off")
-	sleep(2) // the blast is queued for the next tick
-	usage = world.tick_usage
-	processes.callproc.fire()
-	processes.explosion.fire()
-	var/blast_ms = station_crew_probe_ms(usage)
-	sleep(world.tick_lag)
+	wait_for(src, "blast_done", 200, "the blast never came")
+	var/blast_ms = 0
+	for (var/list/row in json_decode(world.Profile(PROFILE_REFRESH, "json")))
+		if (row["name"] in list("/process/explosion/proc/explosion", "/process/explosion/explosion"))
+			blast_ms = max(blast_ms, round(row["total"] * 1000, 0.1))
+	world.Profile(PROFILE_STOP)
+	require(blast_ms > 0 && station_crew_probe_blasts == 1, "the charge's blast went off [station_crew_probe_blasts] times, [blast_ms] ms")
 	usage = world.tick_usage
 	compartment_flush()
 	var/rooms_ms = station_crew_probe_ms(usage)
@@ -219,6 +238,9 @@ var/global/station_crew_probe_accepts = FALSE
 
 /datum/station_crew_probe/proc/boat_out()
 	return !raider_boat()?.under_way()
+
+/datum/station_crew_probe/proc/blast_done()
+	return station_crew_probe_blasts && !processes.explosion.nomads_work_active && !length(processes.explosion.work_queue)
 
 /datum/station_crew_probe/proc/shift_over()
 	return station_shift().over
