@@ -137,26 +137,37 @@
 // from its feet instead of spinning about its middle. Fall: 4 ds, ease-in,
 // 1px settle. Stand-up: 6 ds, ease-out.
 /// Plays the animation for changing posture, such as lying down or getting up, ending at rest.
+// A body struck down in melee was redrawn again in the same tick (a second
+// update_icons, a hit), and Dream Seeker added the fall to the already lying
+// transform: it turned head down, then snapped back to lying (Sekigahara trace,
+// 2026-12-22; a body shot dead had no second redraw and fell cleanly). The claim
+// is made at once; the animation starts at the end of the tick (/world/Tick),
+// after every other change to the body that tick.
 /mob/living/human/proc/body_motion_posture_change(matrix/rest, turned)
 	limb_posture_changed(turned) // arms and legs (limb_gaits.dm)
-	if (turned && body_motion_lying_by_choice())
+	var/choice = turned && body_motion_lying_by_choice()
+	body_motion_claim(BODY_MOTION_PRIORITY_POSTURE, (turned && !choice) ? 4 : 6, rest)
+	body_motion_posture_from = matrix(transform)
+	body_motion_posture_to = rest
+	body_motion_posture_kind = turned ? (choice ? 2 : 1) : 3
+	LAZYINITLIST(human_tile_slides_pending)
+	human_tile_slides_pending[src] = TRUE
+
+/// Plays the posture change queued this tick (body_motion_posture_change), from from to rest.
+/mob/living/human/proc/body_motion_posture_draw(matrix/from, matrix/rest, kind)
+	if (kind == 2)
 		// Lying down on purpose (resting, sleeping, a bed) lowers the body
 		// slowly through the same lean instead of toppling: 6 ds, no bump.
-		var/matrix/upright = matrix(transform)
 		var/lean = rest.b >= 0 ? 45 : -45
-		body_motion_claim(BODY_MOTION_PRIORITY_POSTURE, 6, rest)
-		animate(src, transform = body_motion_matrix(upright, 0, 0, lean), time = 3, easing = SINE_EASING, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
+		animate(src, transform = body_motion_matrix(from, 0, 0, lean), time = 3, easing = SINE_EASING, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
 		animate(transform = rest, time = 3, easing = SINE_EASING | EASE_OUT)
-	else if (turned)
-		var/matrix/upright = matrix(transform)
+	else if (kind == 1)
 		var/lean = rest.b >= 0 ? 45 : -45 // the side the lying turn goes
-		body_motion_claim(BODY_MOTION_PRIORITY_POSTURE, 4, rest)
-		animate(src, transform = body_motion_matrix(upright, 0, 0, lean), time = 2, easing = QUAD_EASING | EASE_IN, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
+		animate(src, transform = body_motion_matrix(from, 0, 0, lean), time = 2, easing = QUAD_EASING | EASE_IN, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
 		animate(transform = body_motion_matrix(rest, 0, -1), time = 1)
 		animate(transform = rest, time = 1)
 	else
-		var/lean = transform.b >= 0 ? 45 : -45
-		body_motion_claim(BODY_MOTION_PRIORITY_POSTURE, 6, rest)
+		var/lean = from.b >= 0 ? 45 : -45
 		animate(src, transform = body_motion_matrix(rest, 0, 0, lean), time = 3, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
 		animate(transform = rest, time = 3, easing = SINE_EASING | EASE_OUT)
 
