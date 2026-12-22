@@ -121,6 +121,20 @@
 	// The see-through picture of this piece that the room below sees.
 	var/tmp/obj/effect/loft_ghost/ghost = null // owned
 
+/// Returns TRUE when the room below sees a figure of each person up here.
+/obj/structure/loft/proc/walkers_seen_below()
+	return shows_walkers && !decks_hidden_from_below()
+
+// A loft roofs part of a room, so the room sees it faintly. A station's deck
+// roofs the whole deck below: the picture would only dim everything there.
+/// Returns TRUE when this map's upper decks are whole ceilings that show nothing to the deck below.
+/proc/decks_hidden_from_below()
+	return istype(map) && map.decks_hidden_from_below()
+
+/// Returns TRUE when this map's upper decks show nothing to the deck below. Station maps answer TRUE.
+/obj/map_metadata/proc/decks_hidden_from_below()
+	return FALSE
+
 /obj/structure/loft/persistence_runtime_var(key)
 	return key == "ghost" || ..()
 
@@ -221,7 +235,7 @@ var/global/loft_wall_epoch = 0
 		return
 	// Under the ground (a wall built in a cellar, a gallery wall in the rock):
 	// the room never sees it, the earth is in the way.
-	if (storey < 0)
+	if (storey < 0 || decks_hidden_from_below())
 		if (ghost)
 			qdel(ghost)
 			ghost = null
@@ -1679,7 +1693,7 @@ var/global/list/loft_treads = null
 // For the room below, a figure overhead; for this person, a label on screen.
 /// Shows the signs that this human is up on a loft, making them if needed.
 /mob/living/human/proc/loft_cues_show()
-	if (loft_floor && !loft_floor.shows_walkers)
+	if (loft_floor && !loft_floor.walkers_seen_below())
 		if (loft_tread)
 			var/obj/effect/loft_tread/old = loft_tread
 			loft_tread = null
@@ -2143,7 +2157,7 @@ var/global/list/loft_treads = null
 	if (see_invisible < loft_floor.hide_level)
 		update_sight()
 	// A lost figure or a client that came back gets its signs again.
-	var/wants_tread = loft_floor.shows_walkers
+	var/wants_tread = loft_floor.walkers_seen_below()
 	if ((wants_tread ? (!loft_tread || QDELETED(loft_tread)) : !!loft_tread) || !loft_label || (client && !(loft_label in client.screen)))
 		loft_cues_show()
 	// Clothes, facing or posture changed since the last step, or it strayed.

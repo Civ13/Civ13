@@ -23,6 +23,10 @@
 - Where a level sticks out from under the one above it, the level above gets
   its hull top there (`Level.roof_over`): an open rooftop once folded, which
   keeps the rooms below it airtight.
+- `python3 tests/station_crew/power_load_probe.py --byond-bin <BYOND bin> --output <fresh dir>`
+  (developer evidence, not CI) counts the walks of the wiring in ten seconds of
+  the round, checks that machines and wired lamps hold their power, that lamps
+  go out on a dead grid, and that no deck shows a picture of the deck above.
 - `python3 tests/station_crew/native_probe.py --byond-bin <BYOND bin> --output <fresh dir>`
   (developer evidence, not CI) builds the game with the map selected, boots
   it headless and checks: the round mode object, seven join landmarks, the

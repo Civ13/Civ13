@@ -38,6 +38,9 @@
 /obj/map_metadata/station_crew/open_space_eva()
 	return TRUE
 
+/obj/map_metadata/station_crew/decks_hidden_from_below()
+	return TRUE
+
 /obj/map_metadata/station_crew/tick()
 	// Every room is found while people are still in the lobby, not as they walk into it.
 	if (!rooms_found)
