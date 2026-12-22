@@ -287,7 +287,8 @@ def build():
                 if point not in m.floor:
                     row.append(outside)
                 else:
-                    row.append('(' + ','.join([*markers.get(point, ()), *m.objs.get(point, ()), m.floor[point], area]) + ')')
+                    outdoors = z == 1 and not (BUILDING[0] <= x <= BUILDING[2] and BUILDING[1] <= y <= BUILDING[3])
+                    row.append('(' + ','.join([*markers.get(point, ()), *m.objs.get(point, ()), m.floor[point], '/area/extraction_mall/outside' if outdoors else area]) + ')')
             rows.append(row)
         layers[z] = rows
     grids = {z: [''.join(key(tile) for tile in row) for row in reversed(layers[z])] for z in sorted(layers)}

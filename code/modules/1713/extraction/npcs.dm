@@ -133,12 +133,14 @@
 					if (S.profile["state"] != "raid" || !H || H.stat == DEAD || H.z != z || storey_blocks(src, H) || !extraction_mission_z(H.z)) continue
 					if (!contractor && S.profile["raid_faction"] != "PMC" && !extraction_scavs_hate(S.profile)) continue
 					if (!contractor && extraction_scavs_like(S.profile)) continue
+					if (get_dist(src, H) > M.notice_range(H)) continue
 					var/distance = get_dist(src, H)
 					if (distance < best_distance && (H in view(12, src)))
 						chosen = H
 						best_distance = distance
 				for (var/mob/living/simple_animal/hostile/human/extraction/N in M.npcs)
 					if (N == src || N.stat == DEAD || N.z != z || storey_blocks(src, N) || !extraction_mission_z(N.z) || (contractor ? N.contractor : !N.contractor)) continue
+					if (get_dist(src, N) > M.notice_range(N)) continue
 					var/distance = get_dist(src, N)
 					if (distance < best_distance && (N in view(12, src)))
 						chosen = N
