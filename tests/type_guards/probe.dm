@@ -54,6 +54,8 @@ var/type_guard_runtime_error = FALSE
 		type_guard_dark_vision()
 		type_guard_ammo_box()
 		type_guard_reversed_tracks()
+		type_guard_quick_reload()
+		type_guard_magazine_lists()
 	catch(var/exception/e)
 		type_guard_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = type_guard_failures + type_guard_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -224,3 +226,63 @@ var/type_guard_runtime_error = FALSE
 	var/obj/structure/vehicleparts/movement/tracks/left/forward = new(T)
 	var/obj/structure/vehicleparts/movement/tracks/left/reversed/back = new(T)
 	type_guard_check(!forward.reversed && forward.icon_state == back.icon_state, "left tracks face forward and share their art")
+
+/// Uses magazine A on gun G as a player does, with no reload wait.
+/proc/type_guard_reload(obj/item/weapon/gun/projectile/G, obj/item/A, mob/user)
+	G.load_delay = 0
+	user.next_load = 0
+	G.attackby(A, user)
+
+/proc/type_guard_quick_reload()
+	var/turf/T = locate(5, 5, 1)
+	var/mob/living/human/type_guard_probe/H = new(T)
+	var/obj/item/weapon/gun/projectile/semiautomatic/laser/e11/G = new(T)
+	var/obj/item/ammo_magazine/first = new /obj/item/ammo_magazine/tibannagas/e11(T)
+	var/obj/item/ammo_magazine/second = new /obj/item/ammo_magazine/tibannagas/e11(T)
+	var/obj/item/ammo_magazine/wrong = new /obj/item/ammo_magazine/tibannagas/dc15a(T)
+	G.ammo_magazine = null
+	type_guard_reload(G, first, H)
+	type_guard_check(G.ammo_magazine == first, "an empty E-11 takes its cartridge")
+	type_guard_reload(G, wrong, H)
+	type_guard_check(G.ammo_magazine == first && wrong.loc != G, "a DC-15A cartridge leaves the loaded one in")
+	G.good_mags += wrong.type
+	type_guard_reload(G, wrong, H)
+	type_guard_check(G.ammo_magazine == first, "even when the gun lists it")
+	H.next_load = world.time + 10
+	G.attackby(second, H)
+	type_guard_check(G.ammo_magazine == first, "a reload too soon after the last leaves the loaded one in")
+	type_guard_reload(G, second, H)
+	type_guard_check(G.ammo_magazine == second && first.loc != G, "a second E-11 cartridge swaps with the first")
+
+	var/obj/item/weapon/gun/projectile/semiautomatic/vg5/V = new(T)
+	var/obj/item/ammo_magazine/stg/mag = new(T)
+	var/obj/item/ammo_magazine/vgclip/clip = new(T)
+	mag.stored_ammo.Cut(1, 11)
+	var/before = mag.stored_ammo.len
+	V.ammo_magazine = null
+	type_guard_reload(V, mag, H)
+	type_guard_reload(V, clip, H)
+	type_guard_check(V.ammo_magazine == mag && mag.stored_ammo.len == before + 5 && !clip.stored_ammo.len, "a clip tops up the magazine in a Volkssturmkarabiner")
+
+/// Every detachable magazine a gun lists must fit that gun.
+/proc/type_guard_magazine_lists()
+	var/turf/T = locate(5, 5, 1)
+	var/checked = 0
+	var/list/wrong = list()
+	for (var/gun_type in typesof(/obj/item/weapon/gun/projectile) - typesof(/obj/item/weapon/gun/projectile/custom))
+		var/obj/item/weapon/gun/projectile/G = new gun_type(T)
+		for (var/mag_type in G.good_mags)
+			if (!mag_type)
+				wrong += "[gun_type]: empty entry"
+				continue
+			if (!ispath(mag_type, /obj/item/ammo_magazine))
+				continue
+			var/obj/item/ammo_magazine/M = mag_type
+			if (initial(M.mag_type) != MAGAZINE || !initial(M.caliber))
+				continue
+			checked++
+			M = new mag_type(T)
+			if (!G.takes_magazine(M))
+				wrong += "[gun_type]: [mag_type]"
+			qdel(M)
+	type_guard_check(checked > 100 && !wrong.len, "every listed magazine fits its gun ([checked] checked) [jointext(wrong, ", ")]")
