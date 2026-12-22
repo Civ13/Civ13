@@ -64,7 +64,7 @@ var/list/vocal_emotes = list(
 		switch(act)
 			if ("dance")
 				// "dance-jig" starts a dance; "dance" alone stops one, or sways.
-				if (dance_rig && dance_rig.mode == LIMBS_DANCE && !param)
+				if (!param && dancing())
 					start_dance(null)
 					message = "stops dancing."
 				else if (start_dance(param || "sway"))

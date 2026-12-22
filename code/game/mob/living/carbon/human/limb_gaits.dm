@@ -32,6 +32,8 @@ var/global/list/limb_gait_tracks = null
 			"jog" = list(36, 36, 4),
 			"sprint" = list(48, 50, 3.2),
 			"sneak" = list(20, 18, 8),
+			"stroll" = list(22, 24, 6),
+			"panic run" = list(44, 44, 3.2),
 			"crawl" = list(30, 18, 7),
 			"scramble" = list(26, 16, 8))
 	return limb_gait_sizes[gait]
@@ -68,6 +70,11 @@ var/global/list/limb_gait_tracks = null
 
 /// Goes on with a gait at a speed in pixels per tenth of a second, or starts it.
 /obj/effect/dance_rig/proc/stepped(new_gait, speed, time)
+	// A stroll or a panic goes on in the walk.
+	if (mode != LIMBS_GAIT)
+		manner = mode == LIMBS_DANCE && !crew && (dance in dance_walks()) ? dance : null
+	if (manner && (new_gait == "walk" || new_gait == "jog" || new_gait == "sprint"))
+		new_gait = manner
 	var/list/size = limb_gait_size(new_gait)
 	var/length = min(16, max(size[3], round(size[2] / speed, 0.5)))
 	var/way = dance_facing(owner.dir)
@@ -120,6 +127,9 @@ var/global/list/limb_gait_tracks = null
 		if (world.time >= gait_until)
 			if (owner && owner.limb_music && owner.limbs_can())
 				play_stroke(2)
+			else if (manner && owner && owner.dance_can())
+				dance = manner
+				perform()
 			else
 				rest(2)
 			return
@@ -136,6 +146,9 @@ var/global/list/limb_gait_tracks = null
 		var/list/hold = holds[s]
 		if (hold)
 			key += "-[s][hold[1]],[hold[2]],[shield_on(s)]"
+	var/cup = cup_side()
+	if (cup)
+		key += "-cup[cup]"
 	// The instrument's piece stays on the rig once it has been played.
 	if (pieces["tune"])
 		key += "-tune[playing_music() ? "[owner.limb_music][limb_music_lie(owner.limb_music_from)]" : ""]"
@@ -143,13 +156,15 @@ var/global/list/limb_gait_tracks = null
 	if (!limb_gait_tracks[key])
 		var/list/tracks = list()
 		for (var/i = 0 to GAIT_KEYS - 1)
-			var/list/P = limb_gait_pose(which, i * 360 / GAIT_KEYS, facing)
+			var/list/P = limb_gait_pose(which, i * 360 / GAIT_KEYS, facing, cup)
 			tracks += list(pose_matrices(playing_music() ? gait_with_music(P, i * 360 / GAIT_KEYS) : P))
 		limb_gait_tracks[key] = tracks
 	return limb_gait_tracks[key]
 
-/// Returns the pose of a gait at an angle of its round. The right leg is forward at 90 and lifted at 0.
-/proc/limb_gait_pose(which, angle, facing)
+/// Returns the pose of a gait at an angle of its round. The right leg is forward at 90 and lifted at 0. cup is the hand with a drink in it.
+/proc/limb_gait_pose(which, angle, facing, cup)
+	if (which == "stroll" || which == "panic run")
+		return limb_manner_pose(which, angle, facing, cup)
 	var/s = sin(angle)
 	var/c = cos(angle)
 	var/r_up = max(0, c)
@@ -202,6 +217,43 @@ var/global/list/limb_gait_tracks = null
 	if (which != "sneak")
 		P["steady"] = 1
 	return P
+
+/// Returns the pose of a walk with a manner of its own, at an angle of its round.
+/proc/limb_manner_pose(which, angle, facing, cup)
+	var/side = facing & (EAST | WEST)
+	var/ahead = facing == EAST ? 1 : -1
+	var/s = sin(angle)
+	var/roll = sin(angle * 2)
+	if (which == "panic run")
+		// Both arms wave over the head, whatever the legs do.
+		var/list/P = limb_gait_pose("sprint", angle, facing)
+		P["r_arm"] = 150 + 18 * s
+		P["l_arm"] = 150 - 18 * s
+		P["r_elbow"] = 14 + 26 * roll
+		P["l_elbow"] = 14 - 26 * roll
+		P["r_ashort"] = 0
+		P["l_ashort"] = 0
+		P["head"] = side ? ahead * -8 : 6 * s
+		return P
+	// Leaning back a little, loose in the arms, a roll of the shoulders and a nod on every step.
+	var/list/P = limb_gait_pose("walk", angle, facing)
+	if (side)
+		P["r_leg"] = 22 * s
+		P["l_leg"] = -22 * s
+		P["r_arm"] = -26 * s - 4
+		P["l_arm"] = 26 * s - 4
+		P["r_elbow"] = 20
+		P["l_elbow"] = 20
+		P["lean"] = ahead * (-4 + 2.5 * roll)
+		P["head"] = ahead * (3 - 4 * roll)
+	else
+		P["r_arm"] = 12 + 5 * s
+		P["l_arm"] = 12 - 5 * s
+		P["hip"] = 1.4 * s
+		P["lean"] = 3 * s
+		P["head"] = -5 * s
+	P["nod"] = 0.5 + 0.5 * roll
+	return dance_keep_cup(P, cup, side)
 
 // Single movements. The body's own fall, lean or rise is drawn by
 // body_motion_posture_change(); this moves the arms and legs with it.
