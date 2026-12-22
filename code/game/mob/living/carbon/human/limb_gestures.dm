@@ -96,7 +96,11 @@
 	else
 		C.layer = holder.layer + 0.02
 	way = limb_facing(way)
-	C.pixel_w = (way & (EAST | WEST)) ? (way == WEST ? -8 : 8) : (left ? 3 : -3) * (way == NORTH ? -1 : 1)
+	var/hand = (way & (EAST | WEST)) ? (way == WEST ? -8 : 8) : (left ? 3 : -3) * (way == NORTH ? -1 : 1)
+	if (istype(R))
+		C.pixel_w = hand // across the picture
+	else
+		C.pixel_x = hand // across the map
 	var/matrix/flat = matrix() * 0.7
 	var/matrix/edge = matrix(0.7, 0, 0, 0, 0.08, 0)
 	var/matrix/over = matrix(0.7, 0, 0, 0, -0.7, 0)
@@ -126,6 +130,7 @@
 		T.maptext_x = -8
 		T.maptext_y = 24
 		T.pixel_w = C.pixel_w
+		T.pixel_x = C.pixel_x
 		holder.vis_contents += T
 		animate(C, pixel_z = 24, transform = heads ? matrix() : matrix(1, 0, 0, 0, -1, 0), time = 3, easing = QUAD_EASING | EASE_OUT)
 		animate(T, pixel_z = 24, time = 3, easing = QUAD_EASING | EASE_OUT)
