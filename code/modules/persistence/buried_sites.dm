@@ -414,7 +414,7 @@ var/global/buried_sites_ticking = FALSE
 /obj/structure/loft_stairs/buried/proc/people()
 	. = list()
 	for (var/turf/T in block(locate(min_x, min_y, z), locate(max_x, max_y, z)))
-		for (var/mob/M in T)
+		for (var/mob/M in storey_contents(T, src))
 			if (storey_of(M) == storey)
 				. += M
 
@@ -523,7 +523,7 @@ var/global/buried_sites_ticking = FALSE
 		own[A] = TRUE
 	var/things = 0
 	for (var/turf/T in area)
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in storey_contents(T, src))
 			// Natural rock stays: a gallery dug up to the site's edge made it.
 			if (A == src || own[A] || QDELETED(A) || A.type == /obj/structure/rock_face || storey_of(A) != storey)
 				continue
