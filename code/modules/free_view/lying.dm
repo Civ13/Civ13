@@ -1,0 +1,60 @@
+// What lies on something that moves, on a view turned past a quarter: a ship's deck leans as she steers and swings round as
+// she turns. A picture that only copied her planks' transform showed where they were at the last look, so the deck broke up
+// into loose planks. Such a picture takes the thing's own transform as it is drawn, like an overlay, and only adds the
+// quarter: it leans and swings with it, and is not made anew for every degree she leans.
+
+/image/free_view_picture
+	var/core = null // for one that takes its thing's own transform: the thing's appearance, whatever its transform and offsets
+
+/// Returns TRUE when a picture on a thing with transform T can take that transform and add a turn of its own to it: turning and growing evenly come out the same in either order.
+/proc/free_view_rides(matrix/T)
+	return !T || (abs(T.a - T.e) < 0.001 && abs(T.b + T.d) < 0.001 && !T.c && !T.f)
+
+/// Returns A's appearance as it would be unturned and where its tile puts it.
+/proc/free_view_core(atom/A)
+	var/mutable_appearance/M = new(A)
+	M.transform = null
+	M.pixel_x = 0
+	M.pixel_y = 0
+	return M.appearance
+
+/// Returns TRUE when lying thing A has only leaned or shifted since picture I of it was made, which the picture does by itself.
+/datum/free_view/proc/lying_same(atom/A, image/free_view_picture/I)
+	return I.core && free_view_rides(A.transform) && I.core == free_view_core(A)
+
+/// Has every turned screen show things in was_at, which a vehicle has just turned with it, as they lie now: at the next look they would be drawn the old way round for a frame or two of its swing.
+/proc/free_view_swung(list/was_at)
+	for (var/client/C in clients)
+		if (C.free_view)
+			C.free_view.swung(was_at)
+
+/// Makes the pictures of those of things that lie and have turned anew.
+/datum/free_view/proc/swung(list/things)
+	if (!quarter || !owner || !shown.len)
+		return
+	var/list/gone = list()
+	var/list/fresh = list()
+	for (var/atom/movable/A as anything in things)
+		var/list/had = shown[A]
+		if (!had || had[FREE_PIC_STANDS])
+			continue
+		lay_hung(A)
+		if (had[FREE_PIC_DIR] == A.dir || QDELETED(A))
+			continue
+		gone += had[FREE_PIC_IMAGE]
+		var/list/pic = lying_picture(A, TRUE)
+		fresh += pic[FREE_PIC_IMAGE]
+		shown[A] = pic
+	if (gone.len)
+		owner.images -= gone
+		owner.images += fresh
+
+/// Returns the looks of A facing the other three ways, for turned_ahead(): a vehicle may turn before the player has seen it from there, and its deck would be gone until they came.
+/datum/free_view/proc/turns_ahead(atom/movable/A)
+	. = list()
+	if (!A.turn_swing_turns())
+		return
+	for (var/way in cardinal)
+		if (way != A.dir)
+			var/image/I = image(turned_ground_cut(A.icon, A.icon_state, way))
+			. += I.appearance

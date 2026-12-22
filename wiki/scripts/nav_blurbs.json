@@ -181,6 +181,7 @@
     "developers/Storeys_Conversion.md": "For map makers: draw upper floors as z-levels, then fold them into storeys with the converter.",
     "developers/Civ13_MCP.md": "For developers: the local MCP server for reading and searching the Civ13 source.",
     "guides/Guide_to_Friends_and_Grudges.md": "How friendships and grudges grow from talking, and how they move your mood.",
-    "guides/Guide_to_Needs_and_Focus.md": "Nine personal needs, what meets each one, and how focus changes your skills."
+    "guides/Guide_to_Needs_and_Focus.md": "Nine personal needs, what meets each one, and how focus changes your skills.",
+    "guides/Guide_to_Space_Traffic.md": "Transponders, radar, traffic control, docking beacons and autopilots in orbit."
   }
 }

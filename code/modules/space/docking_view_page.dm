@@ -11,7 +11,13 @@
 // offset east and north, drift, heading, propellant), a lamp for each thing a
 // dock asks for with the fault of the first dark one written under them, and
 // the thruster pad. The arrow keys or WASD push, Q and E turn, the space bar
-// brakes and F switches fine pushes.
+// brakes and F switches fine pushes. On a spacecraft F changes the pace of
+// her thrusters and P hands her to her docking autopilot or takes her back.
+//
+// At a port with a lit docking beacon the scope draws the corridor out from
+// the port, a needle for how far she is off its centre line and a gauge of
+// how fast she closes, with the safe speed marked. Over the limit or outside
+// the corridor an alert stands at the top of the scope.
 //
 // One block of data at @@DATA@@: REF, this view's ref for the links, and
 // FIRST, the first reading (docking_view.dm reading()). The server calls
@@ -120,6 +126,10 @@ $('fault').innerHTML=all?"<span style='color:#8fe9ad'>"+(pod?'Ready. Let go of t
 if(all&&w)$('fault').innerHTML+="<br><span class='bad'>"+esc(w)+".</span>";
 $('cost').innerHTML=pod?(FINE?'fine':'full')+' push':(R.burn+' a tile');
 if($('b_dk')){$('b_dk').innerHTML=R.docked?'UNDOCK':'HARD DOCK';$('b_dk').className=R.docked?'on':'';}
+if($('b_au')){$('b_au').innerHTML=R.auto?'TAKE OVER':R.docked?'FLY OUT':'AUTODOCK';$('b_au').className=R.auto?'stop':'';}
+if($('b_pc')&&R.pace)$('b_pc').innerHTML=R.pace[0].toUpperCase();
+if(!pod&&R.auto)$('fault').innerHTML="<span style='color:#8fe9ad'>Autopilot: "+esc(R.auto)+".</span>"+(w?"<br><span class='bad'>"+esc(w)+".</span>":'');
+else if(!pod&&R.auto_why)$('fault').innerHTML+="<br>Autopilot off: "+esc(R.auto_why)+'.';
 if(R.dead)$('say').innerHTML=esc(R.dead);else if(new Date().getTime()-lastSay>4000)$('say').innerHTML='';
 }
 function b(id,label,call,cls){return "<button id='"+id+"' class='"+(cls||'')+"' onclick='"+call+"'>"+label+"</button>";}
@@ -132,16 +142,30 @@ var pod=R.kind=='pod';
 $('pad').innerHTML=(pod?b('b_q','&#8634; 15&deg;','go(\"turn\",-15)'):sp())+b('b_n','&#9650; N','push(\"n\")')+(pod?b('b_e2','15&deg; &#8635;','go(\"turn\",15)'):sp())
 +b('b_w','&#9664; W','push(\"w\")')+(pod?b('b_b','BRAKE','go(\"brake\")','stop'):sp())+b('b_e','E &#9654;','push(\"e\")')
 +(pod?b('b_q1','&#8634; 1&deg;','go(\"turn\",-1)'):sp())+b('b_s','&#9660; S','push(\"s\")')+(pod?b('b_e1','1&deg; &#8635;','go(\"turn\",1)'):sp());
-$('extra').innerHTML=pod?b('b_a','AHEAD','push(\"f\")')+b('b_sq','SQUARE','go(\"square\")')+b('b_f','FINE','fine()')+"<i>turn to</i><input id='deg' maxlength='3' placeholder='0-359'>"+b('b_fc','FACE','face()'):b('b_dk',R.docked?'UNDOCK':'HARD DOCK','go(\"dock\")',R.docked?'on':'');
-$('keys').innerHTML=pod?'arrows or WASD push &middot; Q E turn &middot; space brakes &middot; F fine':'arrows or WASD: one tile on her thrusters';
+$('extra').innerHTML=pod?b('b_a','AHEAD','push(\"f\")')+b('b_sq','SQUARE','go(\"square\")')+b('b_f','FINE','fine()')+"<i>turn to</i><input id='deg' maxlength='3' placeholder='0-359'>"+b('b_fc','FACE','face()'):b('b_dk',R.docked?'UNDOCK':'HARD DOCK','go(\"dock\")',R.docked?'on':'')+b('b_pc','FULL','go(\"pace\")')+b('b_au','AUTODOCK','go(\"auto\")');
+$('keys').innerHTML=pod?'arrows or WASD push &middot; Q E turn &middot; space brakes &middot; F fine':'arrows or WASD: one tile &middot; F pace &middot; P autodock';
 }
 function flash(id){var e=$(id);if(!e)return;e.className+=' hit';setTimeout(function(){e.className=e.className.replace(' hit','');},120);}
 document.onkeydown=function(e){e=e||window.event;var t=e.target||e.srcElement;if(t&&t.tagName=='INPUT'){if(e.keyCode==13)face();return;}
 var k=e.keyCode,pod=R.kind=='pod';
 if(k==38||k==87){push('n');flash('b_n');}else if(k==40||k==83){push('s');flash('b_s');}else if(k==37||k==65){push('w');flash('b_w');}else if(k==39||k==68){push('e');flash('b_e');}
 else if(pod&&k==81){go('turn',FINE?-1:-15);flash(FINE?'b_q1':'b_q');}else if(pod&&k==69){go('turn',FINE?1:15);flash(FINE?'b_e1':'b_e2');}
-else if(pod&&k==32){go('brake');flash('b_b');}else if(pod&&k==70){fine();}else return;
+else if(pod&&k==32){go('brake');flash('b_b');}else if(pod&&k==70){fine();}
+else if(!pod&&k==70){go('pace');flash('b_pc');}else if(!pod&&k==80){go('auto');flash('b_au');}else return;
 if(e.preventDefault)e.preventDefault();return false;};
+function needles(g,G,W,H){
+var bw=220,bx=W/2-bw/2,by=H-74,k,x,lim=G.width,hw=bw/2-10;
+g.fillStyle='rgba(4,8,6,0.82)';g.fillRect(bx,by,bw,40);g.strokeStyle=C.ring;g.lineWidth=1;g.strokeRect(bx+0.5,by+0.5,bw,40);
+g.strokeStyle=C.dim;for(k=-2;k<=2;k++){x=W/2+k*hw/2;g.beginPath();g.moveTo(x,by+(k?14:8));g.lineTo(x,by+(k?22:28));g.stroke();}
+x=W/2-Math.max(-1,Math.min(1,G.cross/(lim||1)))*hw;g.fillStyle=G.off?C.red:C.amber;g.fillRect(x-2,by+5,4,26);
+g.fillStyle=C.dim;g.font='10px Consolas,monospace';g.textAlign='left';g.fillText('PORT '+G.label,bx+5,by+37);g.textAlign='right';
+g.fillText(G.cross==0?'ON CENTRE':(Math.abs(G.cross)+' m '+(G.cross>0?'RIGHT':'LEFT')),bx+bw-5,by+37);
+var gx=W-74,gy=H/2-110,gh=220,top=3,y;g.fillStyle='rgba(4,8,6,0.82)';g.fillRect(gx-8,gy-22,66,gh+46);g.strokeStyle=C.ring;g.strokeRect(gx-7.5,gy-21.5,66,gh+46);
+y=gy+gh-Math.min(1,G.limit/top)*gh;g.fillStyle='rgba(255,93,74,0.28)';g.fillRect(gx,gy,16,y-gy);g.strokeStyle=C.dim;g.strokeRect(gx+0.5,gy+0.5,16,gh);
+k=Math.max(0,Math.min(1,G.closing/top))*gh;g.fillStyle=G.fast?C.red:C.own;g.fillRect(gx+1,gy+gh-k,15,k);
+g.strokeStyle=C.amber;g.lineWidth=2;g.beginPath();g.moveTo(gx-4,y);g.lineTo(gx+22,y);g.stroke();
+g.textAlign='left';g.fillStyle=C.amber;g.fillText('MAX '+G.limit,gx+18,y-4);g.fillStyle=C.dim;g.fillText('CLOSING',gx-3,gy-9);g.fillStyle=G.fast?C.red:C.vec;g.fillText(fix(G.closing,1)+' m/s',gx-3,gy+gh+15);
+if(G.fast||G.off){g.font='bold 15px Consolas,monospace';g.textAlign='center';g.fillStyle=C.red;g.fillText(G.fast?'TOO FAST':'OFF CORRIDOR',W/2,46);}}
 function draw(){
 var cv=$('scope'),g=cv.getContext('2d'),W=cv.width,H=cv.height,cx=W/2,cy=H/2,vr=viewR(),S=(W/2-26)/vr,pod=R.kind=='pod',t=R.target,i,j;
 $('zoom').innerHTML=(ZOOM?'':'auto ')+vr+' m';
@@ -168,6 +192,12 @@ if(bd[0]=='sat'){g.beginPath();g.moveTo(-half*2,0);g.lineTo(half*2,0);g.stroke()
 g.lineWidth=1;g.strokeStyle=C.ring;g.fillStyle=C.dim;g.font='10px Consolas,monospace';g.textAlign='left';
 for(i=1;i<=4;i++){g.beginPath();g.arc(cx,cy,vr*S*i/4,0,Math.PI*2);g.stroke();g.fillText((vr*i/4)+' m',cx+4,cy-vr*S*i/4+11);}
 g.strokeStyle=C.grid;g.beginPath();g.moveTo(cx,6);g.lineTo(cx,H-6);g.moveTo(6,cy);g.lineTo(W-6,cy);g.stroke();
+// The corridor of a lit beacon: a funnel out from the port along its centre line.
+var G=R.guide&&R.guide.lit?R.guide:null;
+if(G&&t){var cvx=(t.side==8)-(t.side==4),cvy=(t.side==2)-(t.side==1),c0x=cx+t.dx*S,c0y=cy-t.dy*S,gl=G.length,w0=1.5,w1=1.5+gl/5;
+g.strokeStyle='rgba(255,181,61,0.55)';g.lineWidth=1;if(g.setLineDash)g.setLineDash([2,4]);
+for(i=-1;i<=1;i+=2){g.beginPath();g.moveTo(c0x-cvy*i*w0*S,c0y-cvx*i*w0*S);g.lineTo(c0x+(cvx*gl-cvy*i*w1)*S,c0y-(cvy*gl+cvx*i*w1)*S);g.stroke();}
+g.beginPath();g.moveTo(c0x,c0y);g.lineTo(c0x+cvx*gl*S,c0y-cvy*gl*S);g.stroke();if(g.setLineDash)g.setLineDash([]);}
 // Where she must come to rest, and the lead to it.
 if(t){var tx=cx+t.dx*S,ty=cy-t.dy*S,th=(pod?2.5:0.5)*S,far=Math.sqrt(t.dx*t.dx+t.dy*t.dy)>vr;
 g.strokeStyle=C.amber;g.fillStyle=C.amber;g.lineWidth=1;
@@ -194,6 +224,8 @@ g.beginPath();g.moveTo(cx+vx+ux*7,cy+vy+uy*7);g.lineTo(cx+vx-uy*4,cy+vy+ux*4);g.
 if(t&&Math.sqrt(t.dx*t.dx+t.dy*t.dy)>vr){var a=Math.atan2(t.dx,t.dy),rr=W/2-16,ax=cx+Math.sin(a)*rr,ay=cy-Math.cos(a)*rr;
 g.save();g.translate(ax,ay);g.rotate(a);g.fillStyle=C.amber;g.beginPath();g.moveTo(0,-9);g.lineTo(-7,6);g.lineTo(7,6);g.closePath();g.fill();g.restore();
 g.fillStyle=C.amber;g.textAlign='center';g.fillText(fix(t.range,1)+' m',cx+Math.sin(a)*(rr-22),cy-Math.cos(a)*(rr-22)+4);}
+// The needle, the closing gauge and the alerts.
+if(G)needles(g,G,W,H);
 // The rim and north.
 g.strokeStyle=C.hull;g.lineWidth=2;g.beginPath();g.arc(cx,cy,W/2-6,0,Math.PI*2);g.stroke();
 g.fillStyle=C.own;g.font='12px Consolas,monospace';g.textAlign='center';g.fillText('N',cx,20);

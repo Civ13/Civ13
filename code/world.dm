@@ -6,7 +6,7 @@
 
 	1. All global variables are initialized; the global_init instance is created last.
 	2. The map is initialized, and map objects are created.
-	3. world/New() runs, creating the process scheduler (and the old master controller) and spawning their setup.
+	3. world/New() runs, creating the process scheduler, starting the core's timers and spawning their setup.
 	4. processScheduler/setup() runs, creating all the processes. game_controller/setup() runs, calling initialize() on all movable atoms in the world.
 	5. The gameticker is created.
 
@@ -143,7 +143,7 @@ var/world_is_open = TRUE
 	if (!region_gateway_here())
 		build_spawn_catalog()
 	processScheduler = new
-	// SStimer: addtimer() callbacks such as full-auto fire.
+	// addtimer() callbacks such as full-auto fire.
 	start_timers()
 
 	var/datum/persistence_area_startup/area_startup = new
@@ -814,11 +814,7 @@ var/global/persistence_reboot_due = FALSE
 
 		sleep(10)
 
-/// Called when the tick rate changes. Resets the timer subsystem buckets.
-/world/proc/on_tickrate_change()
-	SStimer.reset_buckets()
-
-/// Sets the world fps to new_value and updates dependent systems. Crashes if new_value is not positive.
+/// Sets the world fps to new_value. Crashes if new_value is not positive.
 /world/proc/change_fps(new_value = 20)
 	if(new_value <= 0)
 		CRASH("change_fps() called with [new_value] new_value.")
@@ -826,4 +822,3 @@ var/global/persistence_reboot_due = FALSE
 		return //No change required.
 
 	fps = new_value
-	on_tickrate_change()

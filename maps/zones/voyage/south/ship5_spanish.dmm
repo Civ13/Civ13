@@ -119,7 +119,6 @@
 "oR" = (/obj/structure/window/barrier/ship/blue/bport0,/obj/covers/repairedfloor/ship,/turf/floor/broken_floor,/area/caribbean/sea/bottom)
 "sH" = (/obj/covers/repairedfloor/ship,/obj/structure/window/barrier/ship/blue/bport3,/obj/structure/cannon/modern/voyage/autofire,/turf/floor/broken_floor,/area/caribbean/sea/bottom)
 "tW" = (/obj/covers/repairedfloor/ship,/obj/structure/closet/cabinet,/turf/floor/broken_floor,/area/caribbean/sea/bottom/roofed)
-"uR" = (/obj/structure/ship_bow,/turf/floor/beach/water/deep/saltwater,/area/caribbean/sea/bottom)
 "EU" = (/obj/structure/voyage/grid/middle,/turf/floor/broken_floor,/area/caribbean/sea/bottom)
 "Ht" = (/obj/covers/repairedfloor/ship,/obj/structure/window/barrier/ship/wood/portl2,/obj/structure/window/barrier/ship/blue/bport0,/turf/floor/broken_floor,/area/caribbean/sea/bottom)
 "Hx" = (/obj/structure/voyage/grid{dir = 8},/turf/floor/broken_floor,/area/caribbean/sea/bottom)
@@ -172,7 +171,7 @@ aaaaaaaaaaaaaaaaaaaabKbrbrbLbMbrcobrcpbubQbNcqbubububububucrYGcsbubububububububu
 aaaaaaaaaaaaaaaaaaaabKbrbrbrbPbrbrbrcpbubQbNcqbuctbubububuHxEUlkbuctbubWbubububuctbubWbubububububububububucuaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaabKbrbrbSbSbrbrbrbUbubVbNbubububububububXYwbYbubububububJbubububububububububububububububOaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaabKbrbrbrbrbrbrbrbhbububNbWbububububububububububububububububububububububububububububububOaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaacwcybrbrbrbrbrbrbUbububvbububububububWbubububububububububububWbububububububWbubububuczcAuRaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaacwcybrbrbrbrbrbrbUbububvbububububububWbubububububububububububWbububububububWbubububuczcAaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaacjtWbrbrbdbrbrbSbUbububvbububububububububububububububububububububububububububububuczcAaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaacfcgbrbrbrbrbrbSbUbububGbBbububuccbubJbubububBbuccbububJbububububuccbububBbububuczcAaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaackhPOphPhPhPOpPaRZRZHtoRoRQOoRoRPZoRoRPZoRoRQOoRoRPZoRoRsHTmoRsHoRoRogoRoRoRoRcAaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

@@ -159,7 +159,7 @@ review. Each rule below names the check that guards it; run those checks with
   `tests/persistence_pointers` and [the pointer audit](docs/persistence-pointer-audit.md).
 - **Do not store `\ref[]`/`REF()` strings, timer ids or client/ckey-bound
   objects as durable data.** Refs are recycled after a reboot and timers are
-  not saved (`active_timers` is excluded), so a timer-driven loop stops after a
+  not saved (`_timers` is a `tmp` var), so a timer-driven loop stops after a
   load. Restart it in `after_load()`.
 - **Keep first-spawn work out of `New()`.** A load builds each saved atom with
   `new type(loc)` before its fields arrive, and the saver omits fields still

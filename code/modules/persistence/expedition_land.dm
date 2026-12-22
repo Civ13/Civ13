@@ -26,6 +26,7 @@ var/global/list/expedition_land_info = null
 	if(info)
 		title = "A New Land ([expedition_land_text(info)])"
 		grove_sites = expedition_land_groves(info)
+		sun_latitude = expedition_land_latitude(info["key"])
 	// A free slot and a land made without them stay flat.
 	if(fexists(EXPEDITION_HEIGHT_FILE))
 		terrain_height_file = EXPEDITION_HEIGHT_FILE
@@ -65,6 +66,25 @@ var/global/list/expedition_land_info = null
 			. += list(list(G[1], G[2], 1, G[3]))
 	if(!length(.))
 		return null
+
+// The chart's middle row is the equator, where its biomes are warmest, and its
+// top and bottom rows lie this many degrees north and south.
+#define EXPEDITION_CHART_ROWS 32 // CHART_HEIGHT in tools/transfer_storage/world_chart.py
+#define EXPEDITION_CHART_LATITUDE 75
+
+/// Returns the latitude of the land on chart tile key ("x,y", y counted from the south), or null for a land off the chart.
+/proc/expedition_land_latitude(key)
+	var/list/xy = istext(key) ? splittext(key, ",") : null
+	if(length(xy) != 2)
+		return null
+	var/y = text2num(xy[2])
+	if(!isnum(y) || y < 0 || y >= EXPEDITION_CHART_ROWS)
+		return null
+	var/half = (EXPEDITION_CHART_ROWS - 1) / 2
+	return round((y - half) / half * EXPEDITION_CHART_LATITUDE, 1)
+
+#undef EXPEDITION_CHART_ROWS
+#undef EXPEDITION_CHART_LATITUDE
 
 // "small temperate forest coastal plain"
 /proc/expedition_land_text(list/info)

@@ -42,7 +42,7 @@ var/wt_runtime_error = FALSE
 		GLOB.name_set_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/wt_probe
-		Master.start_timer_loop()
+		start_timers()
 		wt_probe_checks()
 	catch(var/exception/e)
 		wt_check(FALSE, "exception [e] [e.file]:[e.line]")

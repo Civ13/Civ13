@@ -49,8 +49,7 @@
 /proc/training_probe_run_timers_until(deadline)
 	while (world.time < deadline)
 		sleep(world.tick_lag)
-		SStimer.state = SS_RUNNING
-		SStimer.fire()
+		timer_subsystem().fire()
 
 var/training_probe_checks = 0
 var/training_probe_waits = 0

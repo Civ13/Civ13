@@ -513,6 +513,7 @@ var/storey_edges_probe_checks = 0
 	// What flies over a tile is on no ground storey, even in a world without a loft.
 	var/list/lofts = loft_pieces
 	loft_pieces = list()
+	storey_things_laid = FALSE // the fittings put up on storeys above
 	var/turf/field = locate(3, 20, 1)
 	var/obj/item/stack/material/wood/ground_wood = new(field)
 	var/obj/structure/vehicle/bicycle/airship/blimp = new(field)

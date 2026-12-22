@@ -703,10 +703,11 @@ def accumulate(parent, order, rain):
     return np.array(acc, dtype=np.float32).reshape(rain.shape)
 
 
-def write_sidecars(name, turf, elev, base=None):
+def write_sidecars(name, turf, elev, base=None, cliffs=True):
     """Hill levels, river currents and flood reaches for one map, by the rules
     generated lands use (tools/procedural_maps/terrain_files.py): water is
-    level 0, the ground climbs out of it and follows the relief."""
+    level 0, the ground climbs out of it and follows the relief. With cliffs the
+    mountains then get steep fronts (terrain_files.sharpen_mountains)."""
     sys.path.insert(0, str(ROOT))
     from tools.procedural_maps import terrain_files
     terrain_heights, river_flow, river_flood = terrain_files._scripts()
@@ -717,7 +718,10 @@ def write_sidecars(name, turf, elev, base=None):
     cells = [[{'elevation_m': metres[y][x], 'terrain': 'WATER' if wet[y][x] else 'LAND'} for x in range(w)]
              for y in range(h - 1, -1, -1)]
     doc = {'width': w, 'height': h, 'active_layer': 0, 'layers': [{'cells': cells}]}
-    levels = [[v / 2 for v in row] for row in reversed(terrain_files.land_levels(doc))]
+    half = terrain_files.land_levels(doc)
+    if cliffs:
+        half = terrain_files.sharpen_mountains(half)
+    levels = [[v / 2 for v in row] for row in reversed(half)]
     base = ROOT / (base or 'maps/heights/nomads_americas_%s' % name)
     terrain_heights.write_heights(str(base) + '.txt', w, h, {1: levels})
     flow = river_flow.build(rows, heights=levels)

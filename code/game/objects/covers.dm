@@ -63,6 +63,7 @@
 	severity = hull_armour_soften(src, severity)
 	switch(severity)
 		if (1.0)
+			spill_deck() // naval/hull_lost_deck.dm
 			Destroy(src)
 			return
 		if (2.0)
@@ -214,6 +215,7 @@
 		// burning plain upper floor opens the hole (a stone slab does not burn).
 		if (!wall && !is_subfloor() && building_slab_face() && revert_to_subfloor())
 			return
+		spill_deck()
 		qdel(src)
 
 /obj/covers/CanPass(var/atom/movable/mover)
@@ -329,6 +331,7 @@
 			var/refund = crafted_refund_stack(type, /obj/item/stack/material/wood)
 			if (ispath(refund, /obj/item/stack/material/wood) || ispath(refund, /obj/item/stack/material/woodplank))
 				new refund(get_turf(src))
+		spill_deck()
 		qdel(src)
 		return
 
@@ -345,11 +348,13 @@
 			var/obj/item/projectile/shell/S = proj
 			if (S.atype == "HE" || S.atype == "cannonball")
 				visible_message("<span class='danger'>\The [src] is broken into pieces!</span>")
+				spill_deck()
 				qdel(src)
 				return
 			else
 				if (prob(60))
 					visible_message("<span class='danger'>\The [src] is broken into pieces!</span>")
+					spill_deck()
 					qdel(src)
 		else
 			if (wall)

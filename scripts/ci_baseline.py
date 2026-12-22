@@ -51,6 +51,9 @@ SUITES = {
     'voyage_islands': {'files': ('tests/voyage_islands/test_source.py',),
         'paths': ('tests/voyage_islands/', 'code/game/objects/map_metadata/voyage.dm',
                   'code/game/objects/map_metadata/voyage_islands.dm', 'maps/zones/voyage/')},
+    'voyage_hulls': {'files': ('tests/voyage_hulls/test_source.py',),
+        'paths': ('tests/voyage_hulls/', 'tests/sprites/create_voyage_hulls.py', 'icons/obj/vehicles/voyage_hulls.dmi',
+                  'code/game/objects/map_metadata/voyage_hull.dm', 'maps/special/voyage.dmm', 'maps/zones/voyage/')},
     'voyage_navigation': {'files': ('tests/voyage_navigation/test_source.py',),
         'paths': ('tests/voyage_navigation/', 'code/game/objects/map_metadata/voyage.dm')},
     'voyage_storm': {'files': ('tests/voyage_storm/test_source.py',), 'paths': ('tests/voyage_storm/', 'code/modules/naval/voyage_provisions.dm')},
@@ -547,14 +550,14 @@ SUITES = {
         'shared_paths': tuple(f'tests/{name}/run.py' for name in (
             'ammo_casing_load', 'berry_load', 'construction_weathering_load', 'custom_clothing_load',
             'animal_dead_states', 'gun_icon_states', 'load_construction', 'roof_support_load', 'trench_save',
-            'vending_load', 'lazy_refs', 'repositories', 'antagonists', 'crew_round', 'open_space', 'compartments', 'hull_construction', 'airlocks', 'access', 'badge_names', 'thorium_reactor', 'station_cargo', 'station_science', 'crew_comms', 'station_security', 'station_traitor', 'station_operatives', 'station_wizard', 'station_shift', 'cable_reload', 'station_events'))},
+            'vending_load', 'lazy_refs', 'repositories', 'antagonists', 'crew_round', 'open_space', 'compartments', 'hull_construction', 'airlocks', 'access', 'badge_names', 'thorium_reactor', 'station_cargo', 'station_science', 'crew_comms', 'station_security', 'station_traitor', 'station_operatives', 'station_wizard', 'station_shift', 'cable_reload', 'station_events', 'space_traffic'))},
     'fixture_compiler_output': {'files': ('tests/fixture_compiler_output/test_compiler_output.py',
                                           'tests/fixture_compiler_output/test_linux_probe.py'),
         'paths': ('tests/fixture_compiler_output/', 'scripts/fixture_compiler_output.py'),
         'shared_paths': ('scripts/fixture_global_initialization.py', 'tests/ecology_spawning/run_linux.py') + tuple(f'tests/{name}/run.py' for name in (
             'ammo_casing_load', 'berry_load', 'construction_weathering_load', 'custom_clothing_load',
             'animal_dead_states', 'gun_icon_states', 'load_construction', 'roof_support_load', 'trench_save',
-            'vending_load', 'lazy_refs', 'repositories', 'antagonists', 'crew_round', 'open_space', 'compartments', 'hull_construction', 'airlocks', 'access', 'badge_names', 'thorium_reactor', 'station_cargo', 'station_science', 'crew_comms', 'station_security', 'station_traitor', 'station_operatives', 'station_wizard', 'station_shift', 'cable_reload', 'station_events'))},
+            'vending_load', 'lazy_refs', 'repositories', 'antagonists', 'crew_round', 'open_space', 'compartments', 'hull_construction', 'airlocks', 'access', 'badge_names', 'thorium_reactor', 'station_cargo', 'station_science', 'crew_comms', 'station_security', 'station_traitor', 'station_operatives', 'station_wizard', 'station_shift', 'cable_reload', 'station_events', 'space_traffic'))},
     # Offline mocked runner contracts; the native irrigation workflow remains opt-in.
     'irrigation_ci_runner': {'files': ('tests/irrigation_persistence/test_ci_runner.py',),
         'paths': ('tests/irrigation_persistence/', 'tests/trench_save/', 'code/world.dm',
@@ -1661,6 +1664,12 @@ SUITES = {
             'code/game/objects/random.dm',
             'code/game/objects/effects/spawners/loot.dm',
             'code/game/objects/map_metadata/eft_factory.dm', 'civ13.dme')},
+    # Generated rave venue map (routes, furnishing, stepped galleries, plain
+    # floors) and the slow-fade rule of its stage lights; no BYOND runtime.
+    'rave_venue': {'files': ('tests/rave_venue/test_rave_venue.py',),
+        'paths': ('tests/rave_venue/', 'maps/WIP/rave_venue.dmm', 'maps/WIP/rave_venue_levels.dmm',
+                  'code/modules/1713/concert_gear.dm'), 'shared_paths': (
+            'tests/station_crew/station_kit.py',)},
     # Generated Americas region maps (north and south continent): DMM parse,
     # land share, starts, the isthmus edge, file digests and source registration; no BYOND runtime.
     'americas_maps': {'files': ('tests/americas_maps/test_americas_maps.py',), 'timeout': 120,
@@ -1974,7 +1983,7 @@ SUITES = {
         'paths': ('tests/use_hints/', 'code/game/objects/structures/use_hints.dm'), 'shared_paths': (
             'code/game/objects/structures/wild.dm',)},
     'log_runtimes': {'files': ('tests/log_runtimes/test_log_runtimes.py',),
-        'paths': ('tests/log_runtimes/', 'code/modules/statpanel/statpanel.dm', 'code/controllers/subsystem/timer.dm'), 'shared_paths': ()},
+        'paths': ('tests/log_runtimes/', 'code/modules/statpanel/statpanel.dm'), 'shared_paths': ()},
     'statue_design': {'files': ('tests/statue_design/test_statue_design.py',),
         'paths': ('tests/statue_design/', 'code/modules/1713/statue_design.dm', 'icons/obj/statue_poses.dmi'),
         'shared_paths': ('code/game/objects/structures/religious.dm',)},

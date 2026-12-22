@@ -44,7 +44,7 @@ var/wade_runtime_error = FALSE
 			movementMachine = new
 		map = new /obj/map_metadata/wading_probe
 		// The end of a slide is a timer.
-		Master.start_timer_loop()
+		start_timers()
 		wading_line_checks()
 	catch(var/exception/e)
 		wade_check(FALSE, "exception [e] [e.file]:[e.line]")

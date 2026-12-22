@@ -101,8 +101,7 @@ var/list/haul_contracts
 		if (!H?.away_worker)
 			return FALSE
 		H.away_worker.think()
-		SStimer.state = SS_RUNNING
-		SStimer.fire() // no master controller here
+		timer_subsystem().fire() // the scheduler isn't started here
 		H.nutrition = H.max_nutrition
 		H.water = H.max_water
 		sleep(2)

@@ -33,6 +33,10 @@ Some of the latitudes (the map files in `nomads/` hold them all):
 | Jungle | 2 |
 | Asia | 40 |
 
+An expedition land takes its latitude from its row on the [world chart](world-chart.md) (`expedition_land_latitude()`): the middle row is the equator and the top and bottom rows are 75 degrees north and south. A free slot and a land off the chart have no sun.
+
+Mars (25) and the Moon (45) have their own `sun_axial_tilt`, 25.19 and 1.54 degrees, so the Moon's sun takes the same path all year, and their own `sun_sky`. `SUN_SKY_DUST` makes Martian daylight butterscotch with a bluish dawn and dusk. `SUN_SKY_NONE` keeps the Moon's sunlight white at any height and never fades its shadows under cloud. A Martian winter sun gives solar panels about a tenth less at noon.
+
 Other maps leave `sun_latitude` null and keep the old grey daylight with no sun shadows. `sun_latitude` is map data and is never saved.
 
 ## What the sun changes

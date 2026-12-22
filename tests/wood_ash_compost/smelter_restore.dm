@@ -19,8 +19,7 @@
 	var/deadline = world.time + 13 SECONDS
 	while ((restored_furnace.on || restored_smelter.on) && world.time < deadline)
 		sleep(world.tick_lag)
-		SStimer.state = SS_RUNNING
-		SStimer.fire()
+		timer_subsystem().fire()
 	sleep(world.tick_lag) // Timer callbacks run asynchronously.
 
 	var/obj/item/stack/ore/iron_pig/iron = locate() in furnace_site

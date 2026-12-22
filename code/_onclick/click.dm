@@ -633,7 +633,7 @@
 /////AUTOMATIC CLICKS//////
 ///////////////////////////
 // Holding the mouse on a full-auto gun or a manned machine gun repeats the
-// click on SStimer, one cycle per burst_delay, until the button comes up or the
+// click on a timer, one cycle per burst_delay, until the button comes up or the
 // shooter can no longer fire. Each client owns one /datum/autofire.
 /client/MouseDown(object, location, control, params)
 	agent_human_input()

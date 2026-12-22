@@ -357,7 +357,11 @@
 /// Moves mob L to destination after a climb, aligning it first.
 /proc/trench_climb_place(mob/living/L, atom/destination)
 	trench_climb_align(L)
+	var/atom/old_loc = L.loc
 	. = L.forceMove(destination)
+	// forceMove skips Move: a clientless climber slides like a step (all modes video).
+	if (.)
+		L.knockback_drawn(old_loc)
 
 // A free-movement climb lands at an offset on its tile, keeping the body's
 // sideways position (human_subtile_trench_climb picks a spot that fits).

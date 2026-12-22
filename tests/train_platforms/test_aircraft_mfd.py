@@ -66,8 +66,10 @@ class AircraftMfdSources(unittest.TestCase):
         self.assertIn('traffic_alert()', AIR[AIR.index('proc/mfd_flight_warnings('):])
         self.assertIn('proc/mfd_traffic()', traffic)
         html = page_html()
+        # The radio is every craft's: space_traffic/traffic_radio.dm.
+        radio = (ROOT / 'code/modules/space_traffic/traffic_radio.dm').read_text(encoding='utf-8')
         for answer in ('wilco', 'unable', 'again', 'land'):
-            self.assertIn('"%s" = ' % answer, traffic)
+            self.assertIn('"%s" = ' % answer, radio)
             self.assertIn("tfAnswer(\\'%s\\')" % answer, html)
         self.assertNotRegex(traffic, r'(?m)^var/global/')
 
