@@ -24507,6 +24507,8 @@
 ":sea_person_in": ["n", "Returns a living or connected human in cell n, or null."],
 ":sea_person_side_words": ["facing_angle, angle", "Returns where angle lies from someone facing facing_angle: ahead, to your right, behind you."],
 ":sea_piracy_act": ["mob/living/human/H, datum/craft/victim, datum/craft/from = null, what = \"attacked\"", "Records H attacking victim craft, as piracy unless covered by a marque. Returns TRUE when it counted."],
+":sea_pixel_place": ["atom/A", "Returns where A stands on the map in pixels, as list(x, y); something held or stored stands with its holder."],
+":sea_pixels_apart": ["atom/A, atom/B", "Returns how many pixels apart A and B stand, by whichever axis is further. Things on one deck keep it as she sails."],
 ":sea_pool": ["", "Returns the sea plane pool, creating it on first use, or null off the open sea."],
 ":sea_radio_bearings": ["turf/T, range = SEA_RDF_RANGE", "Returns the stations a direction finder at T can hear: list of list(frequency, bearing, distance), nearest first."],
 ":sea_rdf_heard": ["obj/R", "Notes that radio R has just transmitted, so a direction finder can take its bearing (radio_broadcast calls it)."],

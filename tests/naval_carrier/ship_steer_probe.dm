@@ -603,6 +603,11 @@ var/naval_runtime_error = FALSE
 			steer_sail(S, 1)
 			sleep(world.tick_lag)
 	naval_check(!hull_wait(topman, 40, get_turf(topman)), "work on something she sails away from is broken off")
+	var/turf/water = get_turf(topman)
+	var/apart = sea_pixels_apart(topman, water)
+	var/water_wait = hull_wait(topman, 8, water)
+	var/slipped = sea_pixels_apart(topman, water) - apart
+	naval_check(slipped > 16 && !water_wait, "even when it is still only a tile or two off ([slipped] pixels further, [get_dist(topman, water)] tiles)")
 	var/list/sailed_from = steer_px(S)
 	naval_check(topman.climb_mast(M) && topman.climbed_tree == M, "climbed while she sails")
 	var/list/sailed_to = steer_px(S)
