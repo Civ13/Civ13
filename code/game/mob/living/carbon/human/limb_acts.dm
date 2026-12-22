@@ -37,7 +37,7 @@
 
 /// Returns TRUE for the joints an act moves while the legs walk.
 /proc/limb_upper(joint)
-	return !(joint in list("r_thigh", "l_thigh", "r_shin", "l_shin", "skirt"))
+	return !(joint in list("r_thigh", "l_thigh", "r_shin", "l_shin", "r_skirt", "l_skirt"))
 
 /// Returns the pose now with one half of the body from another pose.
 /obj/effect/dance_rig/proc/half_pose(list/target, half)
@@ -396,6 +396,17 @@ var/global/list/limb_act_cache = null
 	var/list/found = limb_act_cache[key]
 	return found.len ? found : null
 
+/// Turns the bent legs of a pose seen from the front or back so that the knees point at the viewer, not out to the sides: a short thigh with the shin upright under it.
+/proc/limb_knees_ahead(list/P)
+	for (var/s in list("r", "l"))
+		var/thigh = P["[s]_leg"]
+		var/shin = thigh + P["[s]_knee"]
+		if (thigh < 4 || P["[s]_knee"] > -18 || P["[s]_lift"])
+			continue
+		P["[s]_lift"] = round(5 * (1 - cos(thigh)) + 6 * (1 - cos(shin)) + thigh * 0.05, 0.5)
+		P["[s]_leg"] = 10
+		P["[s]_knee"] = -10
+
 /// Returns whichever pose suits a facing, for the hand that acts.
 /proc/limb_faced(list/side, list/front, list/behind, way, left)
 	var/list/P
@@ -408,15 +419,7 @@ var/global/list/limb_act_cache = null
 		return left ? limb_other_hand(P) : P
 	P = way == NORTH && behind ? behind : front
 	P = P.Copy()
-	// A bent knee points at the viewer, not out to the side: the thigh is short and the shin upright under it.
-	for (var/s in list("r", "l"))
-		var/thigh = P["[s]_leg"]
-		var/shin = thigh + P["[s]_knee"]
-		if (thigh < 4 || P["[s]_knee"] > -18 || P["[s]_lift"])
-			continue
-		P["[s]_lift"] = round(5 * (1 - cos(thigh)) + 6 * (1 - cos(shin)) + thigh * 0.05, 0.5)
-		P["[s]_leg"] = 10
-		P["[s]_knee"] = -10
+	limb_knees_ahead(P)
 	if (way == NORTH)
 		// Seen from behind, left and right of the screen change places; limbs are told by side, leans by the screen.
 		for (var/k in list("lean", "head", "hip"))

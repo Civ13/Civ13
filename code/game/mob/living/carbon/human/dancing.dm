@@ -158,7 +158,7 @@
 	shadow = new(null)
 	shadow.layer = base_layer - 0.001
 	vis_contents += list(shadow, body)
-	for (var/part in list("fill", "torso", "skirt", "head", "gear", "r_upper", "r_fore", "r_held", "l_upper", "l_fore", "l_held", "r_thigh", "r_shin", "l_thigh", "l_shin"))
+	for (var/part in list("fill", "torso", "l_skirt", "r_skirt", "head", "gear", "r_upper", "r_fore", "r_held", "l_upper", "l_fore", "l_held", "r_thigh", "r_shin", "l_thigh", "l_shin"))
 		var/obj/effect/dance_piece/P = new(null)
 		P.joint = part
 		switch (part)
@@ -166,7 +166,7 @@
 				P.joint = "head"
 			if ("r_held", "l_held")
 				P.joint = part
-			if ("skirt")
+			if ("l_skirt", "r_skirt")
 				P.mask = "lower"
 			else
 				P.mask = part
@@ -309,6 +309,10 @@
 		hem = new_hem
 		wide = !!over_hands.len
 		cut()
+		if (hem)
+			var/list/at = pose_matrices(pose)
+			for (var/part in list("r_skirt", "l_skirt"))
+				place_piece(pieces[part], part, at[part])
 
 /// Water mask state = the same mask three tiles wide and high.
 var/global/list/limb_water_masks = null
@@ -464,7 +468,8 @@ var/global/list/dance_hold_cache = null
 		var/side = facing & (EAST | WEST)
 		// The near arm's gap in the trunk is filled from the clothes just in front of it.
 		var/shift = part == "fill" && side ? (facing == EAST ? 4 : -4) : 0
-		var/state = part == "skirt" && wide ? "lower_wide" : P.mask
+		var/skirt = part == "r_skirt" || part == "l_skirt"
+		var/state = skirt && wide ? "lower_wide" : P.mask
 		var/list/cuts = list(filter(type = "alpha", icon = icon('icons/effects/dance_masks.dmi', state, facing), x = shift))
 		if (part == "r_fore" || part == "l_fore")
 			P.render_source = wide ? bare_source.render_target : source.render_target
@@ -472,9 +477,13 @@ var/global/list/dance_hold_cache = null
 		// Legs show under the hem, the skirt over it.
 		if (hem && (part == "r_thigh" || part == "l_thigh" || part == "r_shin" || part == "l_shin"))
 			cuts += filter(type = "alpha", icon = icon('icons/effects/dance_masks.dmi', "solid", SOUTH), y = -hem)
-		else if (part == "skirt")
+		else if (skirt)
+			if (!hem)
+				P.render_source = null
+				P.filters = null
+				continue
+			P.render_source = source.render_target
 			cuts += filter(type = "alpha", icon = icon('icons/effects/dance_masks.dmi', "solid", SOUTH), y = 32 - hem)
-			P.alpha = hem ? 255 : 0
 		else if (part == "torso" && wide)
 			// The skirt piece has everything from the hands down.
 			cuts += filter(type = "alpha", icon = icon('icons/effects/dance_masks.dmi', "solid", SOUTH), y = 11)
@@ -497,18 +506,20 @@ var/global/list/dance_hold_cache = null
 	var/list/order
 	switch (new_dir)
 		if (NORTH)
-			order = list("r_held", "l_held", "r_fore", "l_fore", "r_upper", "l_upper", "r_thigh", "l_thigh", "r_shin", "l_shin", "fill", "torso", "skirt", "head", "gear")
+			order = list("r_held", "l_held", "r_fore", "l_fore", "r_upper", "l_upper", "r_thigh", "l_thigh", "r_shin", "l_shin", "fill", "torso", "l_skirt", "r_skirt", "head", "gear")
 		if (EAST)
-			order = list("l_thigh", "l_shin", "l_held", "l_upper", "l_fore", "r_thigh", "r_shin", "fill", "torso", "skirt", "head", "gear", "r_upper", "r_fore", "r_held")
+			order = list("l_thigh", "l_shin", "l_held", "l_upper", "l_fore", "r_thigh", "r_shin", "fill", "torso", "l_skirt", "r_skirt", "head", "gear", "r_upper", "r_fore", "r_held")
 		if (WEST)
-			order = list("r_thigh", "r_shin", "r_held", "r_upper", "r_fore", "l_thigh", "l_shin", "fill", "torso", "skirt", "head", "gear", "l_upper", "l_fore", "l_held")
+			order = list("r_thigh", "r_shin", "r_held", "r_upper", "r_fore", "l_thigh", "l_shin", "fill", "torso", "r_skirt", "l_skirt", "head", "gear", "l_upper", "l_fore", "l_held")
 		else
-			order = list("r_thigh", "l_thigh", "r_shin", "l_shin", "fill", "torso", "skirt", "head", "gear", "r_upper", "l_upper", "r_fore", "l_fore", "r_held", "l_held")
+			order = list("r_thigh", "l_thigh", "r_shin", "l_shin", "fill", "torso", "l_skirt", "r_skirt", "head", "gear", "r_upper", "l_upper", "r_fore", "l_fore", "r_held", "l_held")
 	for (var/i = 1 to order.len)
 		var/obj/effect/dance_piece/P = pieces[order[i]]
 		P.layer = base_layer + i * 0.0001
 		// Side on, the far arm and leg are copies of the near ones, a little darker.
 		P.color = (new_dir & (EAST | WEST)) && i <= 5 && P.mask ? "#c4c4c4" : null
+		if (order[i] == (new_dir == EAST ? "l_skirt" : (new_dir == WEST ? "r_skirt" : null)))
+			P.color = "#dcdcdc"
 	cut()
 	place_music()
 
@@ -571,7 +582,6 @@ var/global/list/dance_hold_cache = null
 	var/sway_turn = arcsin(max(-0.9, min(0.9, sway / 11)))
 	var/list/legs = list()
 	var/low = 1000
-	var/spread = 0
 	for (var/s in list("r", "l"))
 		var/hip_x = side ? -0.5 * mirror : mid + (s == "r" ? -2.5 : 2.5) * mirror
 		var/thigh = sign[s] * P["[s]_leg"] + sway_turn
@@ -585,7 +595,6 @@ var/global/list/dance_hold_cache = null
 		knee[2] += DANCE_HIP_Y
 		var/list/foot = dance_turned(0, (DANCE_FOOT_Y - DANCE_KNEE_Y) * length, shin)
 		low = min(low, knee[2] + foot[2])
-		spread += thigh * sign[s]
 		legs[s] = list(hip_x, thigh, shin, knee, list(knee[1] + foot[1], knee[2] + foot[2]), length, max(0.2, thigh_length))
 	var/drop = P["steady"] ? 0 : (DANCE_FOOT_Y - low) * (1 - P["float"])
 	var/list/ends = list()
@@ -599,7 +608,24 @@ var/global/list/dance_hold_cache = null
 	var/lean = P["lean"]
 	out["torso"] = dance_joint_matrix(mid, DANCE_WAIST_Y, waist, lean)
 	out["fill"] = out["torso"]
-	out["skirt"] = dance_joint_matrix(mid, DANCE_WAIST_Y, waist, sway_turn + lean * 0.3 + P["swish"], 1 + max(P["flare"] * 0.35, min(0.3, abs(spread) * 0.003)))
+	// A skirt is drawn twice, one over each leg: the waist stays put and the hem goes the way that leg does, so a stride spreads it.
+	for (var/s in legs)
+		var/list/L = legs[s]
+		var/hang = tan(lean * 0.3 + P["swish"])
+		if (hem)
+			var/list/knee = L[4]
+			var/list/foot = L[5]
+			var/slope = (L[1] + sway - knee[1]) / max(2, DANCE_HIP_Y - knee[2])
+			if (hem > 27)
+				// Down to the ankles it hangs from the knee and is pushed by the foot.
+				slope = (slope + (L[1] + sway - foot[1]) / max(4, DANCE_HIP_Y - foot[2])) / 2
+			hang += max(-0.8, min(0.8, slope)) * (wide ? 0.3 : 0.9)
+		var/matrix/M = matrix()
+		M.Translate(-mid, -DANCE_WAIST_Y)
+		M.Scale(1 + P["flare"] * 0.35, 1)
+		M.Multiply(matrix(1, hang, 0, 0, 1, 0))
+		M.Translate(waist[1], waist[2])
+		out["[s]_skirt"] = M
 	var/list/neck = dance_turned(0, DANCE_NECK_Y - DANCE_WAIST_Y, lean)
 	var/list/crown = dance_turned(0, DANCE_CROWN_Y - DANCE_NECK_Y, lean + P["head"])
 	ends += list(list(neck[1] + waist[1] + crown[1], neck[2] + waist[2] + crown[2]))
@@ -711,7 +737,7 @@ var/global/list/dance_moves_kept = null
 /obj/effect/dance_rig/proc/pose_holder_key(list/P, list/other)
 	if (pieces["tune"] || !owner)
 		return null
-	var/key = "[facing] [mode] [grip] "
+	var/key = "[facing] [mode] [grip] [hem ? (hem > 27 ? "long" : "short") : null][wide] "
 	for (var/s in list("r", "l"))
 		var/list/hold = holds[s]
 		if (!hold)
@@ -758,6 +784,9 @@ var/global/list/dance_moves_kept = null
 		var/obj/effect/dance_piece/P = pieces[part]
 		if ((part == "r_held" && !holds["r"]) || (part == "l_held" && !holds["l"]))
 			struck[part] = 0 // an empty hand: find_holds() places what it takes up
+			continue
+		if (!hem && (part == "r_skirt" || part == "l_skirt"))
+			struck[part] = 0
 			continue
 		if (!only || limb_upper(P.joint) == (only == "upper"))
 			play_track(P, part, tracks[P.joint], time, kind)
