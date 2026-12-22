@@ -61,7 +61,7 @@
 
 /// Returns how far up the screen A stands off the ground.
 /datum/free_view/proc/lift_of(atom/A)
-	return owner.view_squash == 1 ? 0 : TILT_FOOT + ground_of(A) + storey_of(A) * TILT_STOREY + tilt_on_table(A) + tilt_on_seat(A) + on_climb(A) - tilt_in_pit(A)
+	return owner.view_squash == 1 ? 0 : TILT_FOOT + hill_lift(A) + storey_of(A) * TILT_STOREY + tilt_on_table(A) + tilt_on_seat(A) + on_climb(A) - tilt_in_pit(A)
 
 /// Returns the layer of a picture of A on this screen.
 /datum/free_view/proc/tilt_layer(atom/A, storey, part)

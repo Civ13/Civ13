@@ -318,11 +318,17 @@ var/global/list/turned_ground_cuts = null // lazy: "icon ref-state-dir" = that o
 	var/icon/cut = turned_ground_cuts[key]
 	if (!cut)
 		cut = icon(from, state, facing)
-		// A state with only one direction comes back empty when asked for another.
-		if (facing != SOUTH && turned_ground_blank(cut))
+		// A state with only one direction comes back empty when asked for another. One that is out of sight from this side is empty too, but not from every other.
+		if (facing != SOUTH && turned_ground_blank(cut) && turned_ground_one_way(from, state))
 			cut = icon(from, state, SOUTH)
 		turned_ground_cuts[key] = cut
 	return cut
+
+/// Returns TRUE when this state is made of one direction only. A dot drawn on a copy of the state comes out in every direction it has.
+/proc/turned_ground_one_way(from, state)
+	var/icon/whole = icon(from, state)
+	whole.DrawBox("#ffffff", 1, 1)
+	return !whole.GetPixel(1, 1, null, EAST)
 
 /// Returns TRUE when picture I has nothing drawn on it.
 /proc/turned_ground_blank(icon/I)

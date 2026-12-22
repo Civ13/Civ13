@@ -10,8 +10,9 @@ turfs above the ground.
 - `run.py --static-only` checks that the production callers use the helpers.
 - `run.py --byond-bin <BYOND-516.1688-bin>` runs the production helpers in a
   16x16x4 offline world. `--negative-control dirt` (earth remains above the
-  ground) and `--negative-control sky` (no open-air guards) must fail their
-  named assertions.
+  ground), `--negative-control sky` (no open-air guards) and
+  `--negative-control space` (earth under a station in open space) must fail
+  their named assertions.
 - `map_audit.py` prints how every multi-level map's levels classify, using the
   same sampling as the game (every 4th tile, at least 1/20 open air). `--check`
   only verifies the known maps.

@@ -128,9 +128,11 @@ Art by Fable 5.2 in `vehicle_maintenance.dmi`: items `snow_chains`, `mud_tyre`, 
   with Airframe and Blades and canopy sections and only walled body sides. In
   flight it shows condition only.
 - **Art (Fable 5.2):** `vehicle_maintenance.dmi` gained `propeller`,
-  `rotor_blades`, `airframe_worn`, `airframe_torn`, `canopy_cracked` (all
-  drawn inset to the section's own sprite) and `prop_broken`,
-  `twin_prop_left_broken`, `twin_prop_right_broken`; `huey_rotor.dmi` and
+  `rotor_blades` and `canopy_cracked`; worn and torn skin is
+  `airframe_damage.dmi` (`tests/sprites/create_airframe_damage.py`), four of
+  each, cut to the section's own sprite; the broken propellers are in
+  `lightplane.dmi` with the turning ones
+  (`tests/sprites/create_aircraft_skins.py`); `huey_rotor.dmi` and
   `r4_rotor.dmi` gained `rotor_broken` (`scripts/draw_huey.py`,
   `tests/sprites/create_r4_helicopter.py`).
 - **Drawing fixes:** headlights, the fuel drip and the jacked corner draw at

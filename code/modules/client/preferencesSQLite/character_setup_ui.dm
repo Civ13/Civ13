@@ -22,7 +22,7 @@
 	return user.client ? user.client.prefs == src : discord_lobby(user)?.setup == src
 
 /datum/preferences/ui_actions(ui_key)
-	return list("name", "random_name", "always_random_name", "gender", "age", "blood", "skin_tone", "hair_style", "hair_color", "facial_style", "facial_color", "eye_color", "randomize", "always_random_body", "trait_add", "trait_swap", "trait_remove", "trait_random", "trait_clear", "ui_style", "cursor", "client_fps", "reset_tutorial", "toggle_on", "toggle_off", "tap_step", "context_display_login", "hover_text", "hover_text_scale", "hud_scale", "edit_hud_layout", "reset_hud_layout", "keybindings", "birth_chart", "martial_school", "verify_discord")
+	return list("name", "random_name", "always_random_name", "gender", "age", "blood", "skin_tone", "hair_style", "hair_color", "facial_style", "facial_color", "eye_color", "randomize", "always_random_body", "trait_add", "trait_swap", "trait_remove", "trait_random", "trait_clear", "ui_style", "cursor", "client_fps", "reset_tutorial", "toggle_on", "toggle_off", "tap_step", "context_display_login", "hover_text", "hover_text_scale", "hud_scale", "edit_hud_layout", "reset_hud_layout", "keybindings", "crew_post", "birth_chart", "martial_school", "verify_discord")
 
 /datum/preferences/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
 	if (!setup_viewer(user))
@@ -149,6 +149,9 @@
 	data["martial"] = martial_setup_data(user)
 	if (!user.client) // the page inside Discord has none of the game window's settings
 		return data
+	var/list/crew = crew_posts_setup_data() // post_wishes.dm, on crew rounds only
+	if (crew)
+		data["crew"] = crew
 
 	var/list/settings = list()
 	settings["ui_style"] = UI_style
@@ -471,6 +474,11 @@
 			return TRUE
 		if ("reset_hud_layout")
 			user.client.reset_hud_layout()
+			return TRUE
+		// Open to a living character too, who may still be waiting for a post.
+		if ("crew_post")
+			if (setup_crew_post(value, user)) // post_wishes.dm
+				save_preferences()
 			return TRUE
 		if ("keybindings")
 			user.client.configure_action_keybindings()

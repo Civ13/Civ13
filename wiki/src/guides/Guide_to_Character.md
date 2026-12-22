@@ -56,7 +56,7 @@ P.S. 20 is a lie, it is 2**<u>.</u>**0
 
 ## Traits
 
-You choose traits in **Character Setup** before you join: press **Setup Character & Preferences** in the lobby, or **Character Preferences Setup** in the OOC tab. The window has four tabs.
+You choose traits in **Character Setup** before you join: press **Setup Character & Preferences** in the lobby, or **Character Preferences Setup** in the OOC tab. These are its main tabs. A [Station Crew](../gamemodes/Station_Crew.md#posts-and-tasks) round adds a **Crew posts** tab.
 
 - **Character**: your name, gender, age, blood type, skin tone, eyes, hair and facial hair, with a preview you can turn around. **Randomise appearance** rolls a new look.
 - **Traits**: every trait as a card with what it does and what it costs.

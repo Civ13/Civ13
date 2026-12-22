@@ -302,6 +302,7 @@
 	if (!H.drop_from_inventory(W, src))
 		return TRUE
 	W.forceMove(src)
+	A.refresh_skin()
 	H.visible_message(SPAN_NOTICE("[H] fits \the [W] to \the [src]."), SPAN_NOTICE("You fit \the [W] to \the [src]."))
 	return TRUE
 

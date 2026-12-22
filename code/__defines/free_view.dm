@@ -37,6 +37,7 @@
 // The record of a picture this view sends, list(FREE_PIC_...).
 #define FREE_PIC_IMAGE 1
 #define FREE_PIC_LOOK 2 // the thing's appearance it was made from
+#define FREE_PIC_NONE "none" // in place of that: nothing is drawn of it
 #define FREE_PIC_DIR 3
 #define FREE_PIC_STANDS 4
 #define FREE_PIC_RISE 5 // pixels from the foot tile's middle up to the picture's middle

@@ -473,12 +473,13 @@
 		return											//We go ahead and process them 5 times for HUD images and other stuff though.
 
 	//Update our name based on whether our face is obscured/disfigured
-	// On persistent worlds the shared name is only what can be seen (recognition.dm).
+	// On persistent worlds the shared name is only what can be seen (recognition.dm),
+	// and on a station also what the badge says (recognition_badges.dm).
 	if (names_masked())
 		var/hidden = face_hidden()
 		if (hidden != face_was_hidden)
 			recognition_face_changed(hidden)
-		name = appearance_name()
+		name = badge_name() || appearance_name()
 	else
 		name = get_visible_name()
 

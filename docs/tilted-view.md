@@ -35,6 +35,8 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   (`look_ledges()`), to hide the feet of what stands behind it. A tile with things lying on it is left out.
 - The client's pointer goes by the unbent ground. For what lies on a hill, `hill_pointed()` works the tile out from the heights,
   for clicks, drags and the name label.
+- A vehicle lies on the ground like the pictures there, and so do its roof and turret (`vehicles.dm`). Seats, fuel tanks and
+  crew under a vehicle's roof lie with it, since `TILT_PLANE` would show them through the roof.
 
 ## What is cut away
 

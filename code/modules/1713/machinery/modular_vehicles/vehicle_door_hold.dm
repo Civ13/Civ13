@@ -121,6 +121,10 @@
 	return door_hold
 
 /obj/structure/vehicleparts/frame/attack_hand(mob/living/human/user)
+	// The stairs of a double-decker are out of sight under her upper deck: a click on the deck over them goes down.
+	if (ishuman(user) && user.vehicle_deck == src && storey_locate(/obj/structure/vehicle_stairs, loc, src))
+		user.start_vehicle_deck_down()
+		return
 	if (!ishuman(user) || user.vehicle_deck || !Adjacent(user) || !has_hand_door())
 		return ..()
 	if (user.stat != CONSCIOUS || user.restrained())

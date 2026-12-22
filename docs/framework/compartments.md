@@ -108,10 +108,36 @@ do the change; `attackby` adds the tools and timing. Sprites:
   the panel's tank (going out) or filled back from it and topped up to fresh
   air (coming in), then the door opens. Clicking the panel cycles it too.
 - `compartment_pressure_check(room)`, woken at the computed moment, shuts the
-  open fire doors of a breached room below 80 kPa, once per room.
+  open fire doors of a breached room below 80 kPa, once per room, and sets off
+  its air alarms.
 - Sprites: `icons/obj/structures/airlock_panel.dmi` from
   `tests/sprites/create_airlock_panel.py`. Keycard access comes with the access
   wave.
+
+## Air alarms (`code/modules/compartments/air_alarms.dm`)
+
+`/obj/structure/air_alarm` hangs on a wall tile and watches the room it faces
+(`dir`), or stands in a room and watches that one, always on its own storey.
+Used or examined, it shows the pressure, the temperature and whether the room
+leaks. Nothing ticks; `/datum/compartment/proc/alarm_check()` runs where a
+room's air can have changed for the worse:
+
+- at the fire-door wake (`compartment_pressure_check`);
+- when rooms are found again after a door, wall or hull changed
+  (`compartment_flush`);
+- after a breath (`compartment_breath`), for oxygen used up or CO2 built up.
+
+`air_bad()` (nobody can breathe it, or under 80 kPa while leaking, 70 kPa while
+sealed) calls `raise_alarm()`: the room's quiet alarms flash, sound once and
+tell the "Engineering" crew channel which rooms they are in. The same alarm
+tells the channel nothing more for three minutes. `air_good()` (sealed, and a
+little better than the least that can be breathed) calls `calm_alarm()`, also
+from `air()`.
+
+A room alarms only while `alarm_ready`: it, or a room it was cut from, held good
+air. A pumped-out airlock chamber and a gap in the hull that never held air stay
+silent. Code that empties a room on purpose sets `alarm_ready = FALSE`, as
+`cycle_pump` does.
 
 ## Other air owners
 

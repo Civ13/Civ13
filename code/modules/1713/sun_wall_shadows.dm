@@ -16,6 +16,7 @@ var/global/datum/sun_wall_shadows/wall_sun
 	anchored = TRUE
 	should_save = FALSE
 	var/stamp_key
+	var/list/rows // the mask it shows
 	var/users = 0
 
 /proc/sun_wall_casting_structure(atom/movable/A)
@@ -177,7 +178,8 @@ var/global/datum/sun_wall_shadows/wall_sun
 
 /datum/sun_wall_shadows/proc/show(turf/T, list/mask)
 	var/obj/effect/sun_wall_shadow/old = shown[T]
-	var/key = mask ? jointext(mask, ",") : null
+	var/cloud = mask ? cloud_shadow_step_at(T) : 0 // cloud_shadows.dm
+	var/key = mask ? "[jointext(mask, ",")][cloud ? "|[cloud]" : ""]" : null
 	if (old && old.stamp_key == key)
 		if (!(old in T.vis_contents))
 			T.vis_contents += old
@@ -194,6 +196,8 @@ var/global/datum/sun_wall_shadows/wall_sun
 	if (!I)
 		I = new /obj/effect/sun_wall_shadow(null)
 		I.stamp_key = key
+		I.rows = mask
+		I.alpha = cloud_shadow_alpha(255, cloud)
 		I.overlays = sun_wall_stamp(mask)
 		stamps[key] = I
 	I.users++

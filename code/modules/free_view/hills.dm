@@ -406,6 +406,10 @@
 		G.Scale(1, squash_at(k))
 		G.Translate(0, -(view_storey * TILT_STOREY + view_ground) * tip_of(k))
 
+/// Returns how far A's own picture is raised for the ground under it: not at all under a vehicle's roof, where it lies on the ground's planes and is bent with them.
+/datum/free_view/proc/hill_lift(atom/A)
+	return under_vehicle_roof(A) ? 0 : ground_of(A)
+
 /// Raises or lowers whoever has walked up or down, and the whole view with the player.
 /datum/free_view/proc/hill_walk()
 	if (!owner || isnull(ground_base) || !hills.len)
@@ -429,7 +433,7 @@
 				animate(P, transform = ground[1], time = hill_pace(owner.eye))
 	var/list/moved = list()
 	for (var/mob/M as anything in creatures)
-		var/high = ground_of(M)
+		var/high = hill_lift(M)
 		if (walked[M] == high)
 			continue
 		var/first = isnull(walked[M])

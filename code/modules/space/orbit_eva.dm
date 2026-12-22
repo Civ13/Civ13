@@ -42,6 +42,8 @@ var/global/list/orbit_eva_notices = list()
 	for (var/obj/O in contents)
 		if (O == except || O.invisibility >= 101 || istype(O, /obj/effect) || istype(O, /obj/item))
 			continue
+		if (storey_of(O) == STATION_WIZARD_DEN_STOREY) // out of sight and reach (wizard_den.dm)
+			continue
 		if (istype(O, /obj/structure/orbit_truss) || O.anchored || O.density)
 			return TRUE
 	// A module pod's hull covers its whole footprint (orbit_pods.dm).

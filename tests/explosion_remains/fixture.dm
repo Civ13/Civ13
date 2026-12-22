@@ -23,6 +23,7 @@ var/global/building_allocating_z = 0
 /turf/floor/plating
 /turf/floor/plating/steel
 /turf/floor/beach
+/turf/floor/space/orbit
 /turf/floor/broken_floor
 /turf/floor/broken_floor/sky
 /turf/floor/ex_act(severity)
@@ -35,6 +36,11 @@ var/global/building_allocating_z = 0
 /turf/proc/ChangeTurf(path)
     var/turf/T = new path(src)
     return T
+/obj/map_metadata
+    var/in_space = FALSE
+/obj/map_metadata/proc/open_space_eva()
+    return in_space
+var/global/obj/map_metadata/map = new
 /proc/orbit_world()
     return FALSE
 /proc/multiz_level_below(z)
@@ -99,6 +105,14 @@ var/global/building_allocating_z = 0
     var/turf/wall/W = new(locate(12, 2, 3))
     W.become_destroyed_turf()
     check(locate(12, 2, 3):type == /turf/floor/plating, "upper wall leaves plating")
+
+    map.in_space = TRUE
+    T = locate(6, 3, 1)
+    T.ex_act(1)
+    check(locate(6, 3, 1):type == /turf/floor/space/orbit, "ground floor of a station in open space leaves space")
+    T = locate(10, 12, 3)
+    T.ex_act(1)
+    check(locate(10, 12, 3):type == /turf/floor/plating, "its upper floors still leave plating")
 
     if (!assertion_failures.len)
         world.log << "PASS explosion remains"

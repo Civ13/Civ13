@@ -1,4 +1,5 @@
-// Character recognition. On persistent worlds nobody sees a stranger's name:
+// Character recognition. On persistent worlds, and on round maps with
+// masked_names (recognition_badges.dm), nobody sees a stranger's name:
 // a human's `name` is what can be seen ("old bearded man"), and each character
 // keeps their own memory of the people they met, keyed by a hidden identity
 // token that travels with the body. A name is learned in character: an
@@ -26,7 +27,7 @@
 
 /// Returns TRUE when this world hides names until they are learned in character.
 /proc/names_masked()
-	return map && map.persistence
+	return map && (map.persistence || map.masked_names)
 
 /// Returns TRUE when this mob sees everyone's real name on a masked world: admin ghosts only.
 /mob/proc/sees_real_names()
@@ -113,6 +114,9 @@
 		return H.get_visible_name()
 	if (H == src || sees_real_names())
 		return H.titled_name(H.real_name)
+	var/on_badge = H.badge_name() // recognition_badges.dm
+	if (on_badge)
+		return on_badge
 	if (!H.face_hidden() || saw_masking(H))
 		var/known = recalled_name_of(H)
 		if (known)
@@ -160,7 +164,7 @@
 	var/mob/living/human/H = speaker
 	if (H == src || sees_real_names())
 		return H.real_name
-	var/known = recalled_name_of(H)
+	var/known = H.badge_name() || recalled_name_of(H)
 	if (known)
 		return known
 	var/false_name = H.divine_false_name() // divine_domains.dm
@@ -178,7 +182,7 @@
 	if (!istext(message) || !subjects || !subjects.len)
 		return message
 	for (var/mob/living/human/H in subjects)
-		if (H == src || (H.face_hidden() && !saw_masking(H)))
+		if (H == src || (H.face_hidden() && !saw_masking(H)) || (H.badge_name() && !sees_real_names()))
 			continue
 		var/known = sees_real_names() ? H.real_name : recalled_name_of(H)
 		if (!known)
@@ -238,7 +242,7 @@
 		acquaintances[H.get_identity_token()] = entry
 		prune_acquaintances()
 	entry["s"] = recognition_now()
-	entry["a"] = copytext(H.name, 1, RECOGNITION_NAME_MAX + 1)
+	entry["a"] = copytext(H.badge_name() ? H.appearance_name() : H.name, 1, RECOGNITION_NAME_MAX + 1)
 	recognition_note_place(entry, H)
 	return entry
 
@@ -253,13 +257,14 @@
 	return
 
 /mob/living/human/refresh_sighting(mob/living/human/H)
+	read_badge(H) // recognition_badges.dm
 	var/list/entry = acquaintance_entry(H)
 	if (entry && recognition_fresh(entry) && !H.face_hidden())
 		entry["s"] = recognition_now()
 		recognition_note_place(entry, H)
 
-/// Learns that H goes by value. part is "f" (first), "l" (last) or "n" (full). Returns TRUE when it changed anything.
-/mob/living/human/proc/learn_name(mob/living/human/H, part, value)
+/// Learns that H goes by value, saying so unless quiet. part is "f" (first), "l" (last) or "n" (full). Returns TRUE when it changed anything.
+/mob/living/human/proc/learn_name(mob/living/human/H, part, value, quiet = FALSE)
 	if (!names_masked() || !istype(H) || H == src || !(part in list("f", "l", "n")))
 		return FALSE
 	value = recognition_clean_name(value)
@@ -280,7 +285,8 @@
 			entry -= list("l", "lt")
 	var/after = recognition_entry_name(entry)
 	if (after != before)
-		to_chat(src, SPAN_NOTICE("You will remember [H.titled_name(after)]."))
+		if (!quiet)
+			to_chat(src, SPAN_NOTICE("You will remember [H.titled_name(after)]."))
 		return TRUE
 	return FALSE
 
@@ -412,7 +418,7 @@
 	if (!(H in view(src)))
 		return capitalize(voice_name_of(H))
 	. = capitalize(known_name_of(H))
-	if (H.face_hidden() && !saw_masking(H))
+	if (H.face_hidden() && !H.badge_name() && !saw_masking(H))
 		var/voice = recalled_name_of(H)
 		if (voice)
 			. += " (sounds like [voice])"
