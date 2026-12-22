@@ -25,7 +25,7 @@
 /atom/movable/lighting_overlay
 	name			 = ""
 
-	icon			 = 'icons/effects/icon.png'
+	icon			 = 'icons/effects/lighting_corners.dmi' // four directions, so the light turns with a turned map (tests/sprites/create_lighting_corners.py)
 	color			= LIGHTING_BASE_MATRIX
 
 	mouse_opacity	= FALSE
