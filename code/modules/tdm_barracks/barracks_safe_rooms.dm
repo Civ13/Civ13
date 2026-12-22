@@ -248,7 +248,7 @@ var/global/datum/barracks_safe_rooms/barracks_safe_rooms = null
 /datum/barracks_safe_room/proc/players_inside()
 	. = list()
 	for (var/turf/T in turfs())
-		for (var/mob/M in T)
+		for (var/mob/M in T) // any storey: everyone in the room counts
 			if (counts_as_player(M))
 				. += M
 
@@ -268,7 +268,7 @@ var/global/datum/barracks_safe_rooms/barracks_safe_rooms = null
 /datum/barracks_safe_room/proc/stored_items()
 	. = list()
 	for (var/turf/T in turfs())
-		for (var/obj/item/I in T)
+		for (var/obj/item/I in T) // any storey: everything in the room is stored
 			if (I.loc == T && !I.anchored)
 				. += I
 
@@ -422,7 +422,7 @@ var/global/datum/barracks_safe_rooms/barracks_safe_rooms = null
 		return FALSE // keep it loaded: nothing is lost, the next look tries again
 	var/turf/exit = R.exit_turf()
 	for (var/turf/T in R.turfs())
-		for (var/mob/M in T)
+		for (var/mob/M in T) // any storey: the whole room is emptied
 			if (exit)
 				M.forceMove(exit)
 	for (var/obj/item/I in R.stored_items())

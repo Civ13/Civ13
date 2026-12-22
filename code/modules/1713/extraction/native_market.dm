@@ -1,5 +1,7 @@
 // Server-local callers share economic planning and the actual conservation
 // journal. This response adapter has no transport, linking or enabled spool.
+// The journal settles in account credits (one euro of base value each); players
+// see and handle roubles, moved in and out of credits around each trade.
 /datum/extraction_ipc_service/native_market
 	New()
 		..(null)
@@ -55,7 +57,7 @@
 	if (!admit(H))
 		to_chat(H, "Your market result is [result?["status"]]: [result?["reason"]]. Your private storage is frozen until staff sort it out.")
 		return result
-	to_chat(H, "Market result [result?["status"]]: [result?["reason"]]. Receipt [request["request_id"]]. Balance [game_credits(H.extraction_session)] game credits.")
+	to_chat(H, "Market result [result?["status"]]: [result?["reason"]]. Receipt [request["request_id"]].")
 	return result
 
 /// Returns one page of the market catalog for H, or null when H cannot reach the terminal or page is invalid.
@@ -78,10 +80,10 @@
 	for (var/list/entry in H.extraction_session.profile["stash"])
 		if (!economy.eligible(entry, require_fir) || !economy.price(entry)) continue
 		var/obj/item/prototype = text2path(entry["equipment"]["nodes"][1]["type"])
-		options["[initial(prototype.name)] - [entry["id"]], [economy.price(entry) * (require_fir ? 2 : 1)] credits"] = entry["id"]
+		options["[initial(prototype.name)] - [entry["id"]], [currency_text("RUB", exchange_rates.payout("RUB", economy.price(entry) * (require_fir ? 2 : 1)))]"] = entry["id"]
 	var/list/selected = list()
 	while (options.len && selected.len < 16)
-		var/choice = WWinput(H, "Pick up to sixteen items. [require_fir ? "Listings require found-in-raid gear." : "The vendor pays from its finite game-credit treasury."]", "Market items", "Cancel", options + list("Review quote", "Cancel"))
+		var/choice = WWinput(H, "Pick up to sixteen items. [require_fir ? "Listings require found-in-raid gear." : "The vendor has a limited treasury."]", "Market items", "Cancel", options + list("Review quote", "Cancel"))
 		if (!supply_access(H) || choice == "Cancel") return null
 		if (choice == "Review quote") break
 		if (!options[choice]) return null
@@ -89,24 +91,53 @@
 		options -= choice
 	return selected.len ? selected : null
 
-/// Requests a quote for payload, shows its price to H and commits it on confirmation. Returns TRUE when the trade was committed.
-/obj/map_metadata/extraction_survival/proc/review_native_market(mob/living/human/H, list/payload)
+// A purchase is paid in roubles. They become the credits the
+// journal settles in just before the quote, and go back if the sale falls through.
+/// Requests a quote for payload, shows its price to H in roubles and commits it on confirmation. Returns TRUE when the trade was committed.
+/obj/map_metadata/extraction_survival/proc/review_native_market(mob/living/human/H, list/payload, price = 0)
+	var/paid = 0
+	if (payload["sale_kind"] == "player_purchase")
+		if (!trader_ready(H) || !isnum(price) || price < 1) return FALSE
+		// Credits still waiting for a payout would be spent by the purchase.
+		if (game_credits(H.extraction_session))
+			to_chat(H, "Money from the market is still on its way. Try again shortly.")
+			return FALSE
+		paid = exchange_rates.charge("RUB", price)
+		var/list/plan = paid ? money_payment(H.extraction_session, "RUB", paid) : null
+		if (!plan)
+			to_chat(H, paid ? "That costs [currency_text("RUB", paid)]. You have [currency_text("RUB", money_total(H.extraction_session, "RUB"))]." : "The market has no rouble prices yet. Try again shortly.")
+			return FALSE
+		if (!trader_commit(H.extraction_session, plan["take"], list(), list(), price, null, plan["money"])) return FALSE
+	. = finish_native_market(H, payload, paid)
+	// Sales pay out now. A purchase that fell through gets its exact roubles back.
+	if (owned(H) && save_home(H.extraction_session)) settle_credits(H.extraction_session, . ? 0 : paid)
+
+/// Shows a market quote to H and commits it on confirmation. Returns TRUE when the trade was committed.
+/obj/map_metadata/extraction_survival/proc/finish_native_market(mob/living/human/H, list/payload, paid)
 	var/datum/extraction_native_market_offer/offer = native_market_quote(H, payload)
 	if (!offer?.result) return FALSE
 	if (offer.result["reason"] != "quote_created")
 		to_chat(H, "Market quote [offer.result["status"]]: [offer.result["reason"]].")
 		return FALSE
 	var/list/data = offer.result["data"]
-	var/choice = WWinput(H, "[data["confirm_action"]]: [data["price"]["amount"]] game credits. Selected IDs: [jointext(data["item_ids"], ", ")]. Quote expires at [data["expires_at"]]. Your gear goes back to private storage. Accept this quote?", "Market quote", "Cancel", list("Confirm", "Cancel"))
-	if (choice != "Confirm") return FALSE
+	var/roubles = currency_text("RUB", paid ? paid : exchange_rates.payout("RUB", data["price"]["amount"]))
+	var/list/questions = list("trade.confirm" = "Sell [data["item_ids"].len] item\s to the vendor for [roubles]?", "market.list" = "List [data["item_ids"].len] item\s for [roubles]?", "market.buy" = "Buy this listing for [roubles]?", "market.cancel" = "Take this listing back?")
+	if (!confirm_market(H, "[questions[data["confirm_action"]]] This quote holds until [data["expires_at"]]. Your gear is put away and brought back while the trade settles.")) return FALSE
 	var/list/result = native_market_confirm(H, offer)
 	if (!result) to_chat(H, "Market confirmation rejected; check terminal access and quote freshness.")
 	return result?["status"] == "committed"
 
+/// Asks H to confirm a market trade. Returns TRUE when accepted.
+/obj/map_metadata/extraction_survival/proc/confirm_market(mob/living/human/H, text)
+	return WWinput(H, text, "Market quote", "Cancel", list("Confirm", "Cancel")) == "Confirm"
+
 /// Opens the market menu for H to sell gear, list gear, browse listings or inspect a receipt. Returns TRUE when an action completed.
 /obj/map_metadata/extraction_survival/proc/manage_native_market(mob/living/human/H)
 	if (!supply_access(H) || !save_home(H.extraction_session)) return FALSE
-	var/choice = WWinput(H, "Sell owned gear to the finite vendor treasury, list found-in-raid gear, browse listings or inspect a saved receipt. Online counterparties are busy until their private equipment is released.", "Safe-house market", "Cancel", list("Sell to vendor", "List gear", "Browse listings", "Inspect receipt", "Cancel"))
+	if (!exchange_rates.rate("RUB"))
+		to_chat(H, "The market has no rouble prices yet. Try again shortly.")
+		return FALSE
+	var/choice = WWinput(H, "Sell gear to the vendor, list found-in-raid gear for other players, browse listings or inspect a saved receipt. Online counterparties are busy until their private equipment is released.", "Safe-house market", "Cancel", list("Sell to vendor", "List gear", "Browse listings", "Inspect receipt", "Cancel"))
 	if (!supply_access(H)) return FALSE
 	if (choice in list("Sell to vendor", "List gear"))
 		var/list/ids = choose_market_items(H, choice == "List gear")
@@ -130,7 +161,7 @@
 			return FALSE
 		var/list/options = list()
 		for (var/list/listing in catalog["data"]["listings"])
-			options["[listing["listing_id"]] - [listing["price"]["amount"]] credits, [listing["item_count"]] items"] = listing["listing_id"]
+			options["[listing["listing_id"]] - [currency_text("RUB", exchange_rates.charge("RUB", listing["price"]["amount"]))], [listing["item_count"]] items"] = listing["listing_id"]
 		var/list/navigation = list("Cancel")
 		if (!isnull(catalog["data"]["next_page"])) navigation += "Next page"
 		var/selected = WWinput(H, "Choose a listing to buy or cancel your own listing. Page [page + 1].", "Player listings", "Cancel", options + navigation)
@@ -139,11 +170,13 @@
 			page = catalog["data"]["next_page"]
 			continue
 		if (!options[selected]) return FALSE
+		var/price = 0
 		for (var/list/listing in catalog["data"]["listings"])
 			if (listing["listing_id"] != options[selected]) continue
+			price = listing["price"]["amount"]
 			for (var/list/projection in listing["roots"])
 				if (islist(projection["root"])) to_chat(H, stash_node_text(projection["root"]))
 		var/action = WWinput(H, "Buy this listing, or cancel it if you own it. The server checks ownership and price before payment.", "Listing action", "Cancel", list("Buy", "Cancel own listing", "Cancel"))
 		if (!supply_access(H) || !(action in list("Buy", "Cancel own listing"))) return FALSE
-		return review_native_market(H, list("sale_kind" = action == "Buy" ? "player_purchase" : "listing_cancel", "listing_id" = options[selected]))
+		return review_native_market(H, list("sale_kind" = action == "Buy" ? "player_purchase" : "listing_cancel", "listing_id" = options[selected]), price)
 	return FALSE

@@ -233,6 +233,7 @@
 /proc/justice_magic_struck(mob/living/human/attacker, mob/living/human/victim)
 	if (!istype(attacker) || !istype(victim) || attacker == victim)
 		return
+	divine_oath_struck(attacker, victim) // divine_domains.dm
 	if (!victim.justice_struck_at)
 		victim.justice_struck_at = list()
 	victim.justice_struck_at["\ref[attacker]"] = world.time

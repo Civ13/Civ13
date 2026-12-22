@@ -37,7 +37,7 @@
 			var/turf/S = locate(T.x + dx, T.y + dy, T.z)
 			if (!S || S.density)
 				return FALSE
-			for (var/atom/movable/A in S)
+			for (var/atom/movable/A in storey_contents_at(S, 0))
 				if (A != ignore && A.density && !(ignore && A.loc == ignore))
 					return FALSE
 	return TRUE
@@ -58,7 +58,7 @@
 /mob/living/simple_animal/heteromorph_form/proc/heteromorph_tile_open(turf/S)
 	if (!S || S.density)
 		return FALSE
-	for (var/atom/movable/A in S)
+	for (var/atom/movable/A in storey_contents_at(S, 0))
 		if (A != src && A.density)
 			return FALSE
 	return TRUE

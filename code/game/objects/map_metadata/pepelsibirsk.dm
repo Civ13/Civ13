@@ -854,9 +854,9 @@ var/global/datum/external_relations/external_relations = new()
 	var/list/t_turfs = get_area_turfs(/area/caribbean/pirates/ship/voyage/lower/storage)
 	for(var/turf/sel_turf in t_turfs)
 		// Goods left on the floor, such as those dropped by opening a crate, are still in the warehouse.
-		for(var/obj/item/I in sel_turf)
+		for(var/obj/item/I in sel_turf) // any storey: the whole warehouse is counted
 			supplies[I.name] += I.amount
-		for(var/obj/structure/closet/crate/S in sel_turf)
+		for(var/obj/structure/closet/crate/S in sel_turf) // any storey: the whole warehouse is counted
 			for(var/obj/item/I in S)
 				supplies[I.name] += I.amount
 	return supplies

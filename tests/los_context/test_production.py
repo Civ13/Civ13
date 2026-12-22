@@ -1668,6 +1668,8 @@ class FallbackTreeSource(unittest.TestCase):
             made.overlays = List()
             return made
         m.env['image'] = image
+        walled = []
+        m.env['los_deck_walled'] = lambda deck, T: T in walled
         m.V.decision_snapshot = lambda target, snapshot, operation: 0
         black = lambda target: getattr(m.P.images[target], 'icon_state', None) == 'black'
         self.assertTrue(m.P.refresh(m.S))
@@ -1677,6 +1679,16 @@ class FallbackTreeSource(unittest.TestCase):
         m.S.deck[plank] = [0, 0]
         self.assertTrue(m.P.refresh(m.S))
         self.assertEqual([black(a) for a in (plank.loc, plank, shore.loc, shore)], [False, True, True, False])
+        # The water under a wall of hers is hidden even where the wall is seen.
+        m.V.decision_snapshot = lambda target, snapshot, operation: 1
+        self.assertTrue(m.P.refresh(m.S))
+        self.assertIsNone(m.P.images[plank.loc])
+        walled.append(plank.loc)
+        self.assertTrue(m.P.refresh(m.S))
+        self.assertIsNotNone(m.P.images[plank.loc])
+        self.assertFalse(black(plank.loc))
+        self.assertIsNone(m.P.images[plank])
+        m.V.decision_snapshot = lambda target, snapshot, operation: 0
         m.S.deck = None
         self.assertTrue(m.P.refresh(m.S))
         self.assertEqual([black(a) for a in (plank.loc, plank, shore.loc, shore)], [True, False, True, False])

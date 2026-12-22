@@ -499,14 +499,7 @@ var/global/list/turn_swing_uprights = null
 	pixel_z = 0
 	pixel_x = now[1]
 	pixel_y = now[2]
-	var/first = TRUE
-	for (var/list/key in turn_swing_walk_keys(S, P, lag_x, lag_y, lag_time))
-		if (first)
-			animate(src, pixel_x = key[1], pixel_y = key[2], time = key[3], easing = key[4])
-			first = FALSE
-		else
-			animate(pixel_x = key[1], pixel_y = key[2], time = key[3], easing = key[4])
-	// That animation replaced every other one running on him: his upright turn goes on from where it has got to.
+	// So is his upright turn, at where it has got to: the animation below replaces every other one running on him.
 	var/list/up_arc = turn_swing_upright_arc
 	var/list/up_now = null
 	if (up_arc)
@@ -514,11 +507,24 @@ var/global/list/turn_swing_uprights = null
 	if (up_now)
 		var/matrix/T = matrix(up_arc[5])
 		T.Turn(up_arc[4] * (up_arc[3] - up_now[1]) / up_arc[3])
-		animate(src, transform = T, time = 0, flags = ANIMATION_PARALLEL)
+		transform = T
+	var/first = TRUE
+	for (var/list/key in turn_swing_walk_keys(S, P, lag_x, lag_y, lag_time))
+		if (first)
+			animate(src, pixel_x = key[1], pixel_y = key[2], time = key[3], easing = key[4])
+			first = FALSE
+		else
+			animate(pixel_x = key[1], pixel_y = key[2], time = key[3], easing = key[4])
+	if (up_now)
+		first = TRUE
 		for (var/list/part in up_now[2])
 			var/matrix/R = matrix(up_arc[5])
 			R.Turn(up_arc[4] * (up_arc[3] - part[1]) / up_arc[3])
-			animate(transform = R, time = part[2], easing = part[3])
+			if (first)
+				animate(src, transform = R, time = part[2], easing = part[3], flags = ANIMATION_PARALLEL)
+				first = FALSE
+			else
+				animate(transform = R, time = part[2], easing = part[3])
 	var/client/C = client
 	if (!C || C.eye != src)
 		return
@@ -610,11 +616,12 @@ var/global/list/turn_swing_uprights = null
 		var/own_spin = 0 // how far its picture is drawn turned back at the swing's start
 		if (view_swings && !M.turn_swing_turns() && !turn_swing_faces_with(M, was_dir))
 			turned = FALSE
+			var/matrix/stands = turn_swing_upright_start(M, view_turn)
 			if (lean)
 				turn_swing(M, lean[1], lean[2], lean[3], time, FALSE, span, TRUE)
 			else
 				turn_swing(M, px, py, a, time, FALSE, span)
-			turn_swing_upright(M, view_turn, time, span)
+			turn_swing_upright(M, view_turn, time, span, stands)
 		else if (lean)
 			var/spin = null
 			if (!turned && lean_turns_with(M))
@@ -652,25 +659,34 @@ var/global/list/turn_swing_uprights = null
 /proc/turn_swing_faces_with(atom/movable/M, was_dir)
 	return !isnull(was_dir) && was_dir != M.dir && vehicle_turns_with_floor(M) && turn_swing_faces(M, was_dir)
 
-/// Keeps M upright on the screen of a rider whose view swings angle degrees with her over time: its picture is turned against the view's swing and comes back as the swing ends.
-/proc/turn_swing_upright(atom/movable/M, angle, time, span = 0)
+/// Draws M turned against the angle degrees a rider's view is about to swing, and returns the transform it comes back to.
+/// Called before the swing's animations start: turned by an animation started after them, or by one of no length, he was drawn for a frame
+/// as he ends, tipped over on the turned screen (filmed 2026-12-22).
+/proc/turn_swing_upright_start(atom/movable/M, angle)
 	var/matrix/rest_t = matrix(M.transform)
 	var/matrix/T = matrix(rest_t)
 	T.Turn(angle)
+	M.transform = T
+	return rest_t
+
+/// Keeps M upright on the screen of a rider whose view swings angle degrees with her over time: its picture, turned against the view's swing by turn_swing_upright_start(), comes back to rest_t as the swing ends.
+/proc/turn_swing_upright(atom/movable/M, angle, time, span, matrix/rest_t)
 	if (turn_swing_uprights)
 		turn_swing_uprights[M] = angle
 	craft_drawing_mob(M, time)
+	var/steps = turn_swing_steps(angle, span)
 	if (ismob(M))
 		var/mob/rider = M
-		rider.turn_swing_upright_arc = list(world.time, time, turn_swing_steps(angle, span), angle, rest_t)
-	animate(M, transform = T, time = 0, flags = ANIMATION_PARALLEL)
+		rider.turn_swing_upright_arc = list(world.time, time, steps, angle, rest_t)
 	// Back in the same pieces and easing as the swing, so it stays upright the whole way and does not rock.
-	var/steps = turn_swing_steps(angle, span)
 	for (var/k = 1, k <= steps, k++)
 		var/list/piece = turn_swing_piece(k, steps, time)
 		var/matrix/S = matrix(rest_t)
 		S.Turn(angle * (steps - k) / steps)
-		animate(transform = S, time = piece[1], easing = piece[2])
+		if (k == 1)
+			animate(M, transform = S, time = piece[1], easing = piece[2], flags = ANIMATION_PARALLEL)
+		else
+			animate(transform = S, time = piece[1], easing = piece[2])
 
 /// TRUE for a thing drawn turned with the floor it stands on (not people, not aimed guns).
 /proc/lean_turns_with(atom/movable/M)

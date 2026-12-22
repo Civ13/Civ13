@@ -15,8 +15,9 @@ is a slot the host lends to one fortress at a time. Every host service pass
    fortress record (data/fortresses/<id>/save/), the lobby hears "parked" and the slot
    is free again.
 4. While fewer fortresses run than the lobby's limit, the first fortress in the queue
-   gets a free slot: the slot's cfg/fortress.json from its record (site, roster,
-   public, lobby port), its save copied in, the slot started, and the lobby told
+   gets a free slot: the slot's cfg/fortress.json from what the lobby wrote for it
+   (slot.json beside the record: site, first wagon, home civilization, neighbours and
+   so on) with the roster, public and lobby port, its save copied in, the slot started, and the lobby told
    "loading" with the port. Lowering the limit never stops a running fortress.
 
 Slot records: <root>/fortress-slots/<region>.json
@@ -37,7 +38,7 @@ PARK_EMPTY_MINUTES = 10
 LOAD_MINUTES = 20
 FORTRESS_MB = 700  # what one running fortress world takes (measured 2026-12-15)
 FORTRESS_ID = re.compile(r'^[0-9a-f]{8}$')
-SITE_KEYS = ('seed', 'relief', 'trees', 'river', 'lakes', 'temperature', 'evil', 'savagery')
+SLOT_CONFIG = 'slot.json'  # the lobby's own cfg/fortress.json for the slot, beside the record
 
 
 def slots_dir(group):
@@ -80,10 +81,31 @@ def read_fortress(store, fortress_id):
     return record if isinstance(record, dict) and record.get('id') == fortress_id else None
 
 
-def slot_config(record, lobby_port, allow_private):
-    """cfg/fortress.json for the slot: the site plus who may come in (PS13's slot_config)."""
-    site = record.get('site') if isinstance(record.get('site'), dict) else {}
-    config = {key: site[key] for key in SITE_KEYS if key in site}
+def read_slot_config(store, fortress_id):
+    """What the lobby wrote for the slot (PS13's slot_config), or None from an older lobby."""
+    try:
+        config = json.loads((store / fortress_id / SLOT_CONFIG).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    return config if isinstance(config, dict) and config.get('fortress_id') == fortress_id else None
+
+
+def slot_config(record, lobby_port, allow_private, written=None):
+    """cfg/fortress.json for the slot: the site plus who may come in.
+
+    PS13 owns the format. Everything the lobby wrote in slot.json, or in the record's site
+    when there is none, goes through as it is: the slot checks it and ignores what it does
+    not know. Only who may come in and the lobby's port are set here."""
+    if written is not None:
+        config = dict(written)
+    else:
+        config = dict(record['site']) if isinstance(record.get('site'), dict) else {}
+        if isinstance(record.get('embark'), dict):
+            config['embark'] = record['embark']
+        config['banned'] = [key for key in record.get('banned') or [] if isinstance(key, str)]
+        for key in ('ai_work', 'ai_rest'):
+            if record.get(key) is not None:
+                config[key] = record[key]
     owner = record.get('owner')
     roster = []
     for key in [owner] + list(record.get('members') or []) + list(record.get('whitelist') or []):
@@ -278,7 +300,7 @@ def serve(group, hosts, now=None):
             repo = Path(host.repo)
             site = repo / 'cfg' / 'fortress.json'
             site.parent.mkdir(parents=True, exist_ok=True)
-            site.write_text(json.dumps(slot_config(record, lobby_region['port'], allow_private), indent=2) + '\n', encoding='utf-8')
+            site.write_text(json.dumps(slot_config(record, lobby_region['port'], allow_private, read_slot_config(store, fortress_id)), indent=2) + '\n', encoding='utf-8')
             saved = repo / WORLD_SAVE
             shutil.rmtree(saved, ignore_errors=True)
             if (store / fortress_id / 'save' / 'complete.txt').is_file():

@@ -227,7 +227,7 @@
 	// Fired from on top of a vehicle: its own walls never stop the shot.
 	fired_from_deck_axis = vehicle_deck_axis(user)
 	if(user.buckled)
-		for (var/obj/structure/turret/T in curloc)
+		for (var/obj/structure/turret/T in curloc) // any storey: a turret fills its vehicle's tile
 			fired_from_turret = TRUE
 			layer = 11
 		for (var/obj/structure/vehicleparts/frame/F in curloc)
@@ -944,12 +944,10 @@
 		before_move()
 		forceMove(location.return_turf())
 		update_icon()
-		#ifndef OPENDREAM
 		if (!did_muzzle_effect)
 			muzzle_effect()
 		else if (!bumped && loc)
 			tracer_effect()
-		#endif
 // A turf's contents include every body overlapping it, however slightly. One
 // filed under a neighbouring tile is hit only where this shot's line crosses
 // its box inside T: a shot hits a body where it is drawn.
@@ -980,7 +978,7 @@
 /// Returns the mobs and objects on turf T in the order the projectile should hit them.
 /obj/item/projectile/proc/projectile_tile_order(turf/T)
 	var/list/riders = null
-	for (var/mob/living/L in T)
+	for (var/mob/living/L in T) // any storey: each hit checks the storey
 		if ((L == original || fired_from_deck_axis) && (los_on_vehicle_deck(L) || los_in_roof_hatch(L)))
 			if (!riders)
 				riders = list()

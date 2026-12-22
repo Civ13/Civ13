@@ -118,7 +118,7 @@
 	var/loaded = 0
 	var/room = FLETCHING_MAX_SHAFTS - stored_shafts().len
 	for (var/turf/T in list(get_turf(src), get_turf(H)))
-		for (var/obj/item/I in T)
+		for (var/obj/item/I in storey_contents(T, src))
 			if (room <= 0) break
 			if (!is_shaft(I) || I.anchored) continue
 			I.forceMove(src)

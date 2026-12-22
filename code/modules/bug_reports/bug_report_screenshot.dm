@@ -78,7 +78,7 @@
 	var/list/movables = list()
 	for (var/turf/T in turfs)
 		bug_report_draw(canvas, T, left, bottom, flats)
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in T) // any storey: what this viewer sees decides
 			if (A.loc != T || A.invisibility > see || istype(A, /atom/movable/lighting_overlay))
 				continue
 			movables += A

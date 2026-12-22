@@ -171,7 +171,7 @@
 	if (!isturf(O.loc))
 		return FALSE
 	for (var/turf/T in range(FAITH_TEMPLE_RANGE, O)) // by turf: range() skips an altar still hidden while it is set up
-		for (var/obj/structure/altar/A in T)
+		for (var/obj/structure/altar/A in storey_contents(T, O))
 			if (A.arcane_altar_fixed() && A.arcane_altar_live())
 				return TRUE
 	return FALSE

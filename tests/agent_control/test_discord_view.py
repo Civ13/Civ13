@@ -44,7 +44,7 @@ class DiscordViewSource(unittest.TestCase):
 
     def test_a_read_does_not_count_as_playing(self):
         control = (ROOT / "code/modules/agent_control/agent_control.dm").read_text(encoding="utf-8")
-        self.assertRegex(control, r'"mail_list", "discord_view", "discord_watch", "discord_plan"\)\) && !\(spec')
+        self.assertRegex(control, r'"mail_list", "plans_list", "discord_view", "discord_watch", "discord_plan"\)\) && !\(spec')
         self.assertIn('"discord_view" = list("scope" = "discord_bridge")', control)
 
 

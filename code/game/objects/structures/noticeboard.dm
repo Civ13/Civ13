@@ -34,7 +34,7 @@
 		// Only the map's startup pass takes same-tile papers as initial posts.
 		if (!world_setup_finished)
 			var/count = noticeboard_post_count()
-			for (var/obj/item/weapon/paper/P in loc)
+			for (var/obj/item/weapon/paper/P in storey_contents(loc, src))
 				if (count >= NOTICEBOARD_MAX_POSTS)
 					break
 				if (P.forceMove(src) && P.loc == src)
@@ -103,11 +103,11 @@
 	if (!isturf(T) || T.density || !(facing in cardinal) || !painting_is_wall_turf(get_step(T, facing)))
 		to_chat(user, SPAN_WARNING("Face a solid wall beside the board to hang it."))
 		return
-	for (var/obj/structure/noticeboard/B in T)
+	for (var/obj/structure/noticeboard/B in storey_contents(T, src))
 		if (B != src && B.board_mount_dir == facing)
 			to_chat(user, SPAN_WARNING("A noticeboard already hangs there."))
 			return
-	for (var/obj/structure/banner/B in T)
+	for (var/obj/structure/banner/B in storey_contents(T, src))
 		if (B.banner_mount_dir == facing)
 			to_chat(user, SPAN_WARNING("A banner already hangs there."))
 			return
@@ -228,13 +228,19 @@
 		..()
 
 /obj/structure/noticeboard/ui_actions(ui_key)
-	return list("read", "remove", "cover", "mark_start", "mark_members", "work_designate", "work_post", "work_research_post", "work_deliver", "work_cancel", "work_collect", "work_haul", "credit_price", "credit_redeem", "landmark_walk", "plan_post", "plan_copy", "plan_walk", "plan_claim", "plan_release", "plan_built", "plan_open", "plan_pause", "plan_up", "plan_remove")
+	return list("read", "remove", "cover", "mark_start", "mark_members", "work_designate", "work_post", "work_research_post", "work_deliver", "work_cancel", "work_collect", "work_haul", "credit_price", "credit_redeem", "landmark_walk", "plan_post", "plan_copy", "plan_walk", "plan_claim", "plan_release", "plan_built", "plan_open", "plan_pause", "plan_up", "plan_remove", "plan_move", "plan_room", "plan_runway", "plan_works")
 
 /obj/structure/noticeboard/ui_action_fields(ui_key, action)
 	if (action == "work_post" || action == "work_research_post")
 		return list("commodity", "quantity", "denomination", "pay", "priority")
 	if (action == "plan_post")
-		return list("wanted")
+		return list("wanted", "site")
+	if (action == "plan_room")
+		return list("room", "size", "style")
+	if (action == "plan_runway")
+		return list("size")
+	if (action == "plan_works")
+		return list("works", "wanted")
 	if (action == "work_haul")
 		return list("stockpile", "quantity")
 	if (action == "credit_price")
@@ -257,7 +263,7 @@
 			if (istype(L) && (L in noticeboard_landmarks()))
 				place_landmark_walk(H, L)
 			return TRUE
-		if ("plan_post", "plan_copy", "plan_walk", "plan_claim", "plan_release", "plan_built", "plan_open", "plan_pause", "plan_up", "plan_remove")
+		if ("plan_post", "plan_copy", "plan_walk", "plan_claim", "plan_release", "plan_built", "plan_open", "plan_pause", "plan_up", "plan_remove", "plan_move", "plan_room", "plan_runway", "plan_works")
 			return plans_act(H, action, params) // faction_plans.dm
 		if ("credit_price") // faction_credit.dm
 			succeeded = credit_set_price(H, params["commodity"], text2num("[params["price"]]"))

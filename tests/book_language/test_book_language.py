@@ -64,7 +64,7 @@ class Reading(unittest.TestCase):
         self.assertLess(study.index('language_reading_problem('), study.index('H.knows_recipe_node(node_id)'))
         self.assertIn('research_chapter_study_time(H, N, written_in, tutor)', study)
         timing = proc(RESEARCH, '/proc/research_chapter_study_time(')
-        self.assertIn('round(H.scholar_study_time(N.era_tier, N.id) * language_study_factor(H, written_in))', timing)
+        self.assertIn('round(H.scholar_study_time(N.era_tier, N.id) * language_study_factor(H, written_in) * H.divine_study_time_m())', timing)
         self.assertIn('tutor ? round(time / tutor.tutor_rate()) : time', timing)
         self.assertIn('H.timed_study(node_id, time, anchor, permission)', study)
         self.assertIn('loose.chapter_language', study)

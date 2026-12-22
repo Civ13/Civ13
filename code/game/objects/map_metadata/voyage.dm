@@ -74,10 +74,10 @@
 	var/tally = 0
 	var/list/t_turfs = get_area_turfs(/area/caribbean/pirates/ship/voyage/upper/inside/treasury)
 	for(var/turf/sel_turf in t_turfs)
-		for(var/obj/structure/closet/crate/chest/treasury/ship/S in sel_turf)
+		for(var/obj/structure/closet/crate/chest/treasury/ship/S in sel_turf) // any storey: the whole treasury is counted
 			for(var/obj/item/stack/money/M in S)
 				tally += M.value*M.amount
-			for(var/obj/item/stack/money/M1 in S.loc)
+			for(var/obj/item/stack/money/M1 in storey_contents(S.loc, S))
 				tally += M1.value*M1.amount
 	to_chat(world, "<font size=4 color='yellow'>Total Treasure: [tally]</font>")
 	to_chat(world, "<font size=4 color='yellow'>Islands Visited: [statistics[2]]</font>")
@@ -238,10 +238,7 @@
 		AC.update_icon()
 	to_chat(world, "<font size=4 color='yellow'>The ship arrives at the destination.</font>")
 	if (kind == "island")
-		if (prob(50))
-			load_map(pick("island1","island2","island3","piratetown","cursed_island"),"north")
-		else
-			load_map(pick("island1","island2","island3","piratetown"),"south")
+		load_place(island_place(latitude, longitude)) // voyage_islands.dm
 		return
 	else if (kind == "fort")
 		load_map(pick("islandfort1","islandfort2"),"south")
@@ -296,9 +293,9 @@
 /obj/map_metadata/voyage/proc/clear_map()
 	//North
 	for(var/turf/T in get_area_turfs(/area/caribbean/sea/top))
-		for (var/mob/living/M in T)
+		for (var/mob/living/M in T) // any storey: the whole tile is cleared
 			qdel(M)
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: the whole tile is cleared
 			qdel(O)
 		if (!istype(T,/turf/floor/beach/water/deep/saltwater))
 			for(var/atom/movable/lighting_overlay/LO in T)
@@ -312,9 +309,9 @@
 			LO.update_overlay()
 	sleep(1)
 	for(var/turf/T1 in get_area_turfs(/area/caribbean/sea/top/roofed))
-		for (var/mob/living/M in T1)
+		for (var/mob/living/M in T1) // any storey: the whole tile is cleared
 			qdel(M)
-		for (var/obj/O in T1)
+		for (var/obj/O in T1) // any storey: the whole tile is cleared
 			qdel(O)
 		if (!istype(T1,/turf/floor/beach/water/deep/saltwater))
 			for(var/atom/movable/lighting_overlay/LO in T1)
@@ -330,9 +327,9 @@
 	sleep(1)
 	//South
 	for(var/turf/T2 in get_area_turfs(/area/caribbean/sea/bottom))
-		for (var/mob/living/M in T2)
+		for (var/mob/living/M in T2) // any storey: the whole tile is cleared
 			qdel(M)
-		for (var/obj/O in T2)
+		for (var/obj/O in T2) // any storey: the whole tile is cleared
 			qdel(O)
 		if (!istype(T2,/turf/floor/beach/water/deep/saltwater))
 			for(var/atom/movable/lighting_overlay/LO in T2)
@@ -346,9 +343,9 @@
 			LO.update_overlay()
 	sleep(1)
 	for(var/turf/T3 in get_area_turfs(/area/caribbean/sea/bottom/roofed))
-		for (var/mob/living/M in T3)
+		for (var/mob/living/M in T3) // any storey: the whole tile is cleared
 			qdel(M)
-		for (var/obj/O in T3)
+		for (var/obj/O in T3) // any storey: the whole tile is cleared
 			qdel(O)
 		if (!istype(T3,/turf/floor/beach/water/deep/saltwater))
 			for(var/atom/movable/lighting_overlay/LO in T3)
@@ -440,10 +437,10 @@
 			var/area/AR = get_area(T)
 			if (istype(AR,/area/caribbean/sea/bottom/roofed) || istype(AR,/area/caribbean/sea/top/roofed))
 				text2file("AREA;[T.x];[T.y];[T.z];[AR.type]",F3)
-			for (var/mob/living/A in T)
+			for (var/mob/living/A in T) // any storey: the whole tile is saved
 				if (A.loc == T)
 					text2file("MOB;[A.x];[A.y];[A.z];[A.type];[A.stat]",F)
-			for (var/obj/O in T)
+			for (var/obj/O in T) // any storey: the whole tile is saved
 				if (O.loc == T)
 					if (!istype(O,/obj/screen) && !istype(O,/atom/movable/lighting_overlay) && !istype(O,/obj/map_metadata) && !istype(O,/obj/effect))
 						if(istype(O, /obj/structure/closet) && (istype(O, /obj/structure/closet/crate/empty) || !istype(O, /obj/structure/closet/crate)))
@@ -473,6 +470,7 @@
 					islands += list(list(pick("island1","island2","island3","island4","island5"),lat, lon, 0))
 			else
 				sea += list(list("sea",lat,lon))
+	chart_islands() // voyage_islands.dm
 	gen_ship(sfaction = "pirates", ssize = 1, slat = 0, slon = 0)
 	gen_ship(sfaction = "spanish", ssize = 1, slat = 0, slon = 0)
 	gen_ship(sfaction = "pirates", ssize = 1, slat = 0, slon = 0)
@@ -717,10 +715,10 @@
 		var/tally = 0
 		var/list/t_turfs = get_area_turfs(/area/caribbean/pirates/ship/voyage/upper/inside/treasury)
 		for(var/turf/sel_turf in t_turfs)
-			for(var/obj/structure/closet/crate/chest/treasury/ship/S in sel_turf)
+			for(var/obj/structure/closet/crate/chest/treasury/ship/S in sel_turf) // any storey: the whole treasury is counted
 				for(var/obj/item/stack/money/M in S)
 					tally += M.value*M.amount
-			for(var/obj/item/stack/money/M1 in sel_turf)
+			for(var/obj/item/stack/money/M1 in sel_turf) // any storey: the whole treasury is counted
 				tally += M1.value*M1.amount
 		return tally
 
@@ -728,18 +726,18 @@
 		var/list/tally = list("cloth" = 0, "wood" = 0, "rope" = 0)
 		var/list/t_turfs = get_area_turfs(/area/caribbean/pirates/ship/voyage/lower/storage)
 		for(var/turf/sel_turf in t_turfs)
-			for(var/obj/structure/closet/crate/S in sel_turf)
+			for(var/obj/structure/closet/crate/S in sel_turf) // any storey: the whole hold is counted
 				for(var/obj/item/stack/material/cloth/M in S)
 					tally["cloth"] += M.amount
 				for(var/obj/item/stack/material/rope/M1 in S)
 					tally["rope"] += M1.amount
 				for(var/obj/item/stack/material/wood/M2 in S)
 					tally["wood"] += M2.amount
-			for(var/obj/item/stack/material/cloth/M in sel_turf)
+			for(var/obj/item/stack/material/cloth/M in sel_turf) // any storey: the whole hold is counted
 				tally["cloth"] += M.amount
-			for(var/obj/item/stack/material/rope/M1 in sel_turf)
+			for(var/obj/item/stack/material/rope/M1 in sel_turf) // any storey: the whole hold is counted
 				tally["rope"] += M1.amount
-			for(var/obj/item/stack/material/wood/M2 in sel_turf)
+			for(var/obj/item/stack/material/wood/M2 in sel_turf) // any storey: the whole hold is counted
 				tally["wood"] += M2.amount
 		return tally
 
@@ -770,9 +768,9 @@
 			if (!galley && storage.type != /area/caribbean/pirates/ship/voyage/lower/storage)
 				continue // Not the galley or general supply hold (e.g. the magazine).
 			tally_provisions(sel_turf, galley, tally)
-			for (var/obj/structure/closet/crate/S in sel_turf)
+			for (var/obj/structure/closet/crate/S in sel_turf) // any storey: the whole hold is counted
 				tally_provisions(S, galley, tally)
-			for (var/obj/structure/reagent_dispensers/largebarrel/L in sel_turf)
+			for (var/obj/structure/reagent_dispensers/largebarrel/L in sel_turf) // any storey: the whole hold is counted
 				tally["water"] += tally_barrel_water(L.reagents)
 		return tally
 
@@ -780,7 +778,7 @@
 		var/list/tally = list("musket" = 0, "pistol" = 0, "blunderbuss" = 0, "cannonballs" = 0)
 		var/list/t_turfs = get_area_turfs(/area/caribbean/pirates/ship/voyage/lower/storage/magazine)
 		for(var/turf/sel_turf in t_turfs)
-			for(var/obj/structure/closet/crate/S in sel_turf)
+			for(var/obj/structure/closet/crate/S in sel_turf) // any storey: the whole hold is counted
 				for(var/obj/item/ammo_casing/musketball/MB in S)
 					tally["musket"]++
 				for(var/obj/item/ammo_casing/musketball_pistol/MBP in S)
@@ -789,13 +787,13 @@
 					tally["blunderbuss"]++
 				for(var/obj/item/cannon_ball/CB in S)
 					tally["cannonballs"]++
-			for(var/obj/item/ammo_casing/musketball/MB in sel_turf)
+			for(var/obj/item/ammo_casing/musketball/MB in sel_turf) // any storey: the whole hold is counted
 				tally["musket"]++
-			for(var/obj/item/ammo_casing/musketball_pistol/MBP in sel_turf)
+			for(var/obj/item/ammo_casing/musketball_pistol/MBP in sel_turf) // any storey: the whole hold is counted
 				tally["pistol"]++
-			for(var/obj/item/ammo_casing/blunderbuss/MBB in sel_turf)
+			for(var/obj/item/ammo_casing/blunderbuss/MBB in sel_turf) // any storey: the whole hold is counted
 				tally["blunderbuss"]++
-			for(var/obj/item/cannon_ball/CB in sel_turf)
+			for(var/obj/item/cannon_ball/CB in sel_turf) // any storey: the whole hold is counted
 				tally["cannonballs"]++
 		return tally
 
@@ -1006,7 +1004,7 @@
 				else
 					new/area/caribbean/pirates/ship/voyage/lower(TF)
 			if(istype(S.loc, /turf/floor/broken_floor) && S.opened)
-				for(var/atom/movable/AT in S.loc)
+				for(var/atom/movable/AT in storey_contents(S.loc, S))
 					S.loc.Entered(AT)
 		playsound(loc, "sound/effects/lever.ogg",100, TRUE)
 		return
@@ -1216,6 +1214,6 @@
 		var/turf/neighbor = get_step(T, dir)
 		if (!neighbor)
 			continue
-		for (var/obj/effect/flooding/F in neighbor)
+		for (var/obj/effect/flooding/F in neighbor) // any storey: each patch of water redraws itself
 			if (F != except && !QDELETED(F))
 				F.update_icon()

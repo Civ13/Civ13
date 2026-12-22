@@ -217,7 +217,7 @@
 		var/invalid = FALSE
 		if (istype(T, /turf/wall) || istype(T, /turf/floor/dirt/underground) || istype (T, /turf/floor/beach/water))
 			invalid = TRUE
-		for(var/obj/structure/OB in T)
+		for(var/obj/structure/OB in storey_contents_at(T, 0))
 			invalid = TRUE
 		for(var/obj/covers/OB in T)
 			invalid = TRUE
@@ -949,7 +949,7 @@
 		var/invalid = FALSE
 		if (istype(T, /turf/wall) || istype(T, /turf/floor/dirt/underground) || istype (T, /turf/floor/beach/water))
 			continue
-		for(var/obj/structure/OB in T)
+		for(var/obj/structure/OB in storey_contents_at(T, 0))
 			invalid = TRUE
 			break
 		if (invalid)

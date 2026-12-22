@@ -80,7 +80,7 @@ var/global/list/aloft_pedal_airships = list()
 /proc/pedal_airship_open_air(turf/T)
 	if (!istype(T, /turf/sky/building) || (locate(/obj/covers) in T))
 		return FALSE
-	for (var/obj/O in T)
+	for (var/obj/O in storey_contents_at(T, 0))
 		if (O.density && !istype(O, /obj/structure/vehicle/bicycle/airship))
 			return FALSE
 	return TRUE

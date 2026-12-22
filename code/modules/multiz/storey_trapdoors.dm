@@ -32,7 +32,7 @@
 	var/obj/structure/simple_door/D = A
 	if (D.storey_fitting <= 0 || D.loc != B.loc || !D.is_trapdoor())
 		return FALSE
-	for (var/obj/structure/loft_stairs/S in D.loc)
+	for (var/obj/structure/loft_stairs/S in D.loc) // any storey: the storey is checked below
 		if (S.storey == D.storey_fitting && S.from_storey == storey_of(B))
 			return TRUE
 	return FALSE
@@ -44,7 +44,7 @@
 		return UP
 	if (get_turf(A) != D.loc)
 		return 0
-	for (var/obj/structure/loft_stairs/S in D.loc)
+	for (var/obj/structure/loft_stairs/S in D.loc) // any storey: the storey is checked below
 		if (S.storey == D.storey_fitting && S.from_storey == s)
 			return DOWN
 	return 0

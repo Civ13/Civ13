@@ -1362,12 +1362,28 @@
       "why": "Hull construction rebuilds the physical ground tile (vacuum, lattice, plating, girder, wall); the attackby paths refuse a user on a nonzero storey (hull_on_ground), verified by tests/hull_construction/run.py."
     },
     {
+      "path": "code/modules/hunger_games/gamemaker.dm",
+      "scope": "/obj/map_metadata/battleroyale/hunger_games/proc/seal_zone",
+      "source": "T.ChangeTurf(/turf/wall/indestructable/black)",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "Walls a closed Hunger Games zone on every z-level of its own map, which has no storeys, as close_area does."
+    },
+    {
       "path": "code/modules/station_events/station_events.dm",
       "scope": "/proc/station_hull_hole",
       "source": "T = T.ChangeTurf(/turf/floor/plating, FALSE, FALSE)",
       "count": 1,
       "class": "physical-terrain",
       "why": "Debris holes a ground-storey hull wall turf to plating with a girder; storey hull spots are loft wall pieces removed with qdel instead, verified by tests/station_events/run.py."
+    },
+    {
+      "path": "code/game/objects/map_metadata/voyage_islands.dm",
+      "scope": "/datum/voyage_island/proc/build",
+      "source": "T.ChangeTurf(path)",
+      "count": 1,
+      "class": "world-initialization",
+      "why": "A generated Voyage island is laid on open sea before anyone can reach it, as the map loader lays the hand-made ones."
     }
   ]
 }

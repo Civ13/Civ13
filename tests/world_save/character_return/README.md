@@ -65,7 +65,7 @@ topology, round-v2 full-world startup or real Gaia/Europe/TDM map acceptance.
 
 Human construction, physiology, one medical datum and client handoff are explicit
 adapters. No real account, Login/HUD, timed Sleep verb, real-client reconnect,
-full organ/wound gameplay, OpenDream, live saves or server activation is tested.
+full organ/wound gameplay, live saves or server activation is tested.
 Existing full-source wound/limb coverage is not duplicated. Runtime networking
 inherits the existing closed-port/client-denial fixture hooks; source preparation
 does not establish native startup listener behavior or OS containment.

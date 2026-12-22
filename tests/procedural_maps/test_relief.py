@@ -77,7 +77,7 @@ class ReliefGenerationTests(unittest.TestCase):
                             other["manifest"]["generation_result"]["ir_sha256"])
 
     def test_the_same_land_on_every_platform(self):
-        # Integer arithmetic only: this hash must not depend on the machine.
+        # Whole numbers and plain float sums only, no maths library: this hash must not depend on the machine.
         self.assertEqual(GOLDEN_96, self.small["manifest"]["generation_result"]["ir_sha256"])
 
     def test_features_grow_with_the_land(self):
@@ -116,7 +116,7 @@ class ReliefGenerationTests(unittest.TestCase):
         grid, ids = cells(doc), {r["id"] for r in doc["rivers"]}
         lakes = {l["id"] for l in doc["lakes"]}
         for river in doc["rivers"]:
-            self.assertIn(river["source"]["kind"], ("SPRING", "LAKE"))
+            self.assertIn(river["source"]["kind"], ("SPRING", "LAKE", "RIVER"))
             self.assertIn(river["sink"]["kind"], ("SEA", "LAKE", "RIVER"))
             if river["sink"]["kind"] == "RIVER":
                 self.assertIn(river["sink"]["target"], ids - {river["id"]})
@@ -166,7 +166,7 @@ class ReliefLandTests(unittest.TestCase):
         self.assertEqual([0, 0], flat["mountain_pct"])
         self.assertGreater(high["mountain_pct"][0], 5)
         self.assertGreater(marsh["swamp_pct"][0], 0)
-        self.assertEqual(3, fjord["coast_roughness"])
+        self.assertEqual("FJORDS", fjord["character"])
         dry = land.land_config(template("DESERT", "COASTAL_PLAIN", 200, 200))["relief_layout"]
         wet = land.land_config(template("GRASSLAND", "COASTAL_PLAIN", 200, 200))["relief_layout"]
         self.assertLess(dry["river_permille"][1], wet["river_permille"][0])
@@ -195,8 +195,54 @@ class ReliefLandTests(unittest.TestCase):
         marsh = census(generate(land.land_config(template("SWAMP", "MARSH", 128, 128)))["document"])
         self.assertGreater(marsh.get("SWAMP", 0), 100)
 
+    def test_every_land_type_has_its_own_character(self):
+        def sketch(kind, biome="GRASSLAND", size=160):
+            result = generate(land.land_config(template(biome, kind, size, size)))
+            self.assertIsNotNone(result["document"], (kind, result["reasons"]))
+            return result
+        volcano = sketch("VOLCANIC_ISLE")
+        self.assertIsNotNone(volcano["sketch"]["volcano"])
+        self.assertTrue(volcano["sketch"]["lava"], "old lava runs down from the crater")
+        delta = sketch("RIVER_DELTA")
+        self.assertTrue(delta["sketch"]["delta"])
+        self.assertTrue(any(r["source"]["kind"] == "RIVER" for r in delta["document"]["rivers"]), "the river splits")
+        fjords = sketch("FJORD_COAST")
+        self.assertTrue(fjords["sketch"]["fjords"])
+        isles = sketch("ARCHIPELAGO", size=200)
+        self.assertGreaterEqual(isles["manifest"]["generated_topology"]["lands"], 3, "separate islands, not one")
 
-GOLDEN_96 = "8d69b8791964c09a4571b8afdcbe6222c60a2161dd3aa700bd362de1a6c0df1e"
+    def test_ships_find_deep_water_a_harbour_and_shallows(self):
+        for kind in ("COASTAL_PLAIN", "ARCHIPELAGO"):
+            result = generate(land.land_config(template("TEMPERATE_FOREST", kind, 160, 160)))
+            grid = cells(result["document"])
+            x, y = result["sketch"]["harbour"][:2]
+            near = [grid[j][i] for j in range(max(0, y - 6), min(160, y + 7)) for i in range(max(0, x - 6), min(160, x + 7))]
+            self.assertTrue(any(c["water"] == "SEA" for c in near) and any(c["water"] == "NONE" for c in near), kind)
+            self.assertTrue(all(c["depth_cm"] >= 200 for c in grid[0]), "ships arrive in deep water at the edge")
+            shallow = sum(c["water"] == "SEA" and c["depth_cm"] < 200 for row in grid for c in row)
+            self.assertGreater(shallow, 100, kind)
+
+    def test_mountains_do_not_shut_the_land_off(self):
+        for kind in ("HIGHLANDS", "PLATEAU"):
+            grid = cells(generate(land.land_config(template("GRASSLAND", kind, 160, 160)))["document"])
+            open_ground = {(x, y) for y, row in enumerate(grid) for x, c in enumerate(row)
+                           if c["water"] != "SEA" and c["terrain"] != "MOUNTAIN"}
+            left, largest = set(open_ground), 0
+            while left:
+                front = [left.pop()]
+                size = 0
+                while front:
+                    x, y = front.pop()
+                    size += 1
+                    for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                        if q in left:
+                            left.remove(q)
+                            front.append(q)
+                largest = max(largest, size)
+            self.assertGreater(largest, 0.93 * len(open_ground), kind)
+
+
+GOLDEN_96 = "a0d346049243e283a0761afbf40467a728363e8b1838e2b9fbab8e8abf0d47ee"
 
 if __name__ == "__main__":
     unittest.main()

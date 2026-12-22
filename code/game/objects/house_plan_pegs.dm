@@ -146,6 +146,15 @@
 		parts += house_plan_count_text(left[label], label)
 	return "It is pegged out: [pegs] peg\s still ask for [english_list(parts)]."
 
+/// How long pegging a storey of D out takes.
+/proc/house_peg_time(datum/house_plan/D)
+	var/list/box = D.extent()
+	return house_peg_time_for((box[3] - box[1] + 1) * (box[4] - box[2] + 1))
+
+/// How long pegging this many tiles out takes.
+/proc/house_peg_time_for(tiles)
+	return min(HOUSE_PEG_TIME_MAX, HOUSE_PEG_TIME_BASE + tiles * HOUSE_PEG_TIME_TILE)
+
 /// Lets H peg out house plan D on the ground where they stand.
 /obj/item/ship_draught/proc/house_peg_menu(mob/living/human/H, datum/house_plan/D)
 	if (sketch_refused(H))
@@ -187,9 +196,8 @@
 		return
 	if (QDELETED(src) || QDELETED(H) || loc != H || get_turf(H) != here)
 		return
-	var/tiles = (box[3] - box[1] + 1) * (box[4] - box[2] + 1)
 	H.visible_message("<span class='notice'>[H] starts pegging a plan out on the ground.</span>", "<span class='notice'>You start pegging the plan out.</span>")
-	if (!do_after(H, min(HOUSE_PEG_TIME_MAX, HOUSE_PEG_TIME_BASE + tiles * HOUSE_PEG_TIME_TILE), src) || QDELETED(src) || loc != H || get_turf(H) != here)
+	if (!do_after(H, house_peg_time(D), src) || QDELETED(src) || loc != H || get_turf(H) != here)
 		return
 	var/origin_x = fresh ? here.x - box[1] : peg_x
 	var/origin_y = fresh ? here.y + box[4] : peg_y
@@ -197,7 +205,9 @@
 	if ((practice_room_z && here.z == practice_room_z && s != 1) || !tutorial_workshop_footprint(H, origin_x + box[1], origin_y - box[4], origin_x + box[3], origin_y - box[2], here.z))
 		to_chat(H, SPAN_WARNING("Keep the plan inside your practice workshop on this level."))
 		return
-	var/set_id = fresh ? "house-[H.ckey]-[world.realtime]-[rand(1000, 9999)]" : peg_set
+	// A copy of a posted plan with no site yet gives the plan its site.
+	var/planned = fresh && faction_plan_awaits_pegs(H, peg_set, draught_code)
+	var/set_id = fresh && !planned ? "house-[H.ckey]-[world.realtime]-[rand(1000, 9999)]" : peg_set
 	var/list/result = house_plan_peg_out(D, s, origin_x, origin_y, here.z, set_id, storey)
 	if (!result)
 		to_chat(H, "<span class='warning'>The plan does not fit here: it would run off the edge of the land.</span>")
@@ -218,6 +228,8 @@
 		peg_x = origin_x
 		peg_y = origin_y
 		peg_z = here.z
+		if (planned)
+			faction_plan_sited(set_id, origin_x, origin_y, here)
 	var/list/lines = list("You peg out the [house_plan_storey_name(s)] of [D.name]: [result["pegs"]] peg\s, each tagged with what to build on its tile.")
 	if (result["skipped"])
 		lines += s ? "[result["skipped"]] tile\s have no floor under them yet. Peg this storey again when the roof below is laid." : "[result["skipped"]] tile\s of the cellar lie in rock nobody has reached yet. Peg the cellar again from inside it as you dig."

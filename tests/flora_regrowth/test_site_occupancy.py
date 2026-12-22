@@ -24,7 +24,7 @@ def project(source):
         if not raw.strip():
             continue
         depth = len(raw) - len(raw.lstrip("\t"))
-        line = raw.strip()
+        line = re.sub(r"\s*// any storey: .*$", "", raw.strip())
         if line == "for (var/atom/movable/AM in T)":
             line = "for AM in T:"
         elif line == "if (AM == ignored)":

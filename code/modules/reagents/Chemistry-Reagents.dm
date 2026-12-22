@@ -54,7 +54,7 @@
 
 /datum/reagent/proc/touch_turf(var/turf/T, var/amount) // Cleaner cleaning, lube lubbing, etc, all go here
 	if(radioactive && volume >= 10)
-		var/obj/effect/decal/cleanable/greenglow/glow = locate(/obj/effect/decal/cleanable/greenglow, T)
+		var/obj/effect/decal/cleanable/greenglow/glow = storey_locate(/obj/effect/decal/cleanable/greenglow, T, holder?.my_atom)
 		if(!glow)
 			new /obj/effect/decal/cleanable/greenglow(T)
 	return

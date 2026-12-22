@@ -225,13 +225,15 @@
 			var/turf/T = locate(cx, cy, S.eye_z)
 			if(!T)
 				continue
-			if(context.decision_snapshot(T, S, "visual") == LOS_DENY)
+			// The water under a wall of a hull under way is hidden with what lies
+			// beyond: the wall slides off it by up to half a tile.
+			if(context.decision_snapshot(T, S, "visual") == LOS_DENY || (deck && los_deck_walled(deck, T)))
 				var/image/turf_mask = hidden_image(T)
 				next[T] = turf_mask
 				next_owned[turf_mask] = TRUE
 			else
 				next_visible[T] = TRUE
-			for(var/atom/movable/A in T)
+			for(var/atom/movable/A in T) // any storey: every storey the client may draw is masked
 				// Native contents repeats atoms whose bounds overlap turfs.
 				if(next_visible[A] || next[A])
 					continue
@@ -266,7 +268,7 @@
 				var/turf/T = locate(cx, cy, S.eye_z)
 				if(!T)
 					continue
-				for(var/atom/movable/A in T)
+				for(var/atom/movable/A in T) // any storey: every storey the client may draw is masked
 					if(!A.opacity || !root_tree_family(A) || next_visible[A] || next[A] || !owns_atom(A))
 						continue
 					if(context.decision_snapshot(A, S, "visual_tree") == LOS_DENY)

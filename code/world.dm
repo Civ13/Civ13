@@ -129,8 +129,6 @@ var/world_is_open = TRUE
 //	load_mods()
 	//end-emergency fix
 
-	lobby_titlecard = new /datum/titlecard()
-	lobby_titlecard.set_pregame_html()
 	
 	update_status()
 
@@ -315,22 +313,13 @@ var/world_topic_spam_protect_time = world.timeofday
 	if(recovery_generation)
 		if(!persistence_restart.busy || persistence_restart.startup_hold || recovery_generation != persistence_restart.expected_generation || trim(file2text("map_saves/save_complete.txt")) != recovery_generation)
 			return FALSE
-#ifndef OPENDREAM
 		// Parent reboot performs native shutdown/relogin. Do not stop the
 		// scheduler here: a returned/rejected restart must leave it running.
 		player_activity.world_stopping("restart")
 		return ..(reason)
-#else
-		return FALSE
-#endif
 	if(persistence_restart.busy || persistence_restart.startup_hold)
 		message_admins("Reboot blocked by save/restart recovery; inspect the recovery transaction first.")
 		return FALSE
-	#ifdef OPENDREAM
-	if (!opendream_control_request("restart"))
-		log_debug("OpenDream restart rejected: no available local supervisor.")
-	return
-	#endif
 
 	/* Wait for serverswap to do its magic
 	 * this was 50 but now it's 70 to let the entire JOJO meme play even when the server restarts quickly
@@ -616,10 +605,10 @@ var/global/persistence_empty_since = 0
 var/global/persistence_reboot_due = FALSE
 #define PERSISTENCE_EMPTY_SAVE_DELAY 3000 /// 5 minutes empty before the catch-up save
 
-/// Clients other than the host (config/host.txt or the hosting key).
+/// Clients other than the host (config/host.txt or the hosting key), and people playing from Discord.
 /proc/persistence_active_players()
 	var/host = fexists("config/host.txt") ? ckey(file2text("config/host.txt")) : null
-	var/count = 0
+	var/count = discord_players()
 	for (var/client/C in clients)
 		if (C.ckey && C.ckey != host && C.key != world.host)
 			count++

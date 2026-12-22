@@ -128,9 +128,12 @@
 	var/list/C = divine_champion_of(god)
 	var/list/actions = list("Name a Champion")
 	if (C)
-		actions += "Set the Champion aside"
-	var/action = input(src, C ? "Your Champion is [C["name"]] ([C["account"]])." : "You have no Champion.", "Champion") as null|anything in actions
+		actions += list("Set the Champion aside", "Raise to godhood")
+	var/action = input(src, C ? "Your Champion is [C["name"]][divine_staff_client(src) ? " ([C["account"]])" : ""]. Served so far: [divine_rising_progress(god)]." : "You have no Champion.", "Champion") as null|anything in actions
 	if (!action || !divine_rights() || divine_claim_of(src) != god)
+		return
+	if (action == "Raise to godhood")
+		divine_rising_menu(god) // divine_rising.dm
 		return
 	if (action == "Set the Champion aside")
 		if (divine_champion_set(god, null, ckey))

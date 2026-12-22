@@ -15,7 +15,7 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ROOM_ASK_SCHEMA, RoomAskError, readRoomAsk, roomAskMessages } from './room-ask.js';
+import { RoomAskError, readRoomAsk, roomAskMessages, roomAskSchema } from './room-ask.js';
 import { ROOM_GEN_PURPOSES, RoomGenError } from './room-gen.js';
 import { generateHousePlan } from './house-plan.js';
 import { drawHousePlan } from './plan-picture.js';
@@ -56,7 +56,7 @@ function pickedRoom(room) {
 /** One request -> one answer (see the top of the file). */
 export function planRoom(request, sprites = checkoutSprites) {
   try {
-    if (request?.op === 'ask') return { ok: true, messages: roomAskMessages(request.request), schema: ROOM_ASK_SCHEMA };
+    if (request?.op === 'ask') return { ok: true, messages: roomAskMessages(request.request), schema: roomAskSchema(request.request) };
     if (request?.op !== 'room') throw new RoomAskError('Unknown request');
     const asked = request.room ? pickedRoom(request.room) : readRoomAsk(request.answer);
     if (!asked) return { ok: false, reason: 'not-a-building', message: 'That is not a room or a building' };

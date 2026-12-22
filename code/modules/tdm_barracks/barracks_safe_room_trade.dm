@@ -27,7 +27,7 @@ var/global/list/barracks_safe_room_trades = null
 		return
 	var/list/options = list()
 	for (var/turf/T in R.turfs())
-		for (var/mob/living/human/other in T)
+		for (var/mob/living/human/other in storey_contents(T, H))
 			if (other != H && other.client && other.stat == CONSCIOUS)
 				options[other.name] = other
 	if (!options.len)

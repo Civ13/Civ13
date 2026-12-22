@@ -35,6 +35,7 @@
 
 /obj/structure/car_workshop
 	var/sheet_project = null    // design code of the sheet being built piece by piece
+	var/sheet_project_faction = null // the faction it is being built for, when away workers may build it
 	var/tmp/datum/piece_plan/sheet/sheet_plan_cache
 
 // A sheet as a piece plan. order[i] is the i-th piece: list(what, col, row,
@@ -289,7 +290,6 @@
 		return FALSE
 	var/datum/piece_plan/sheet/P = sheet_project_plan_for(code)
 	var/text = "Lay down the [P.name] in the bay? It takes [P.total_pieces()] pieces: [piece_cost_text(P.total_cost())] in all. Anyone may bring them to \the [src] or to the jig[P.kind == "car" && P.total_cost()["wheels"] ? "; drag the wheels onto either" : ""]. Each piece is set in its place as soon as it is paid."
-	var/name_text = P.name
 	qdel(P)
 	if (WWinput(H, text, name, "No", list("Yes", "No")) != "Yes" || busy || !Adjacent(H))
 		return FALSE
@@ -297,14 +297,21 @@
 	if (refusal)
 		to_chat(H, SPAN_WARNING(refusal))
 		return FALSE
+	lay_down_sheet(H, code)
+	return TRUE
+
+/// Sets up the jig for the sheet with code, for faction if given. The caller has checked sheet_project_refusal().
+/obj/structure/car_workshop/proc/lay_down_sheet(mob/living/human/H, code, faction = null)
 	sheet_project = code
+	sheet_project_faction = faction
 	project_done = 0
 	project_paid = list()
 	update_project_frames()
-	faction_plan_laid_by(src, code, H) // faction_plans.dm
-	log_game("[key_name(H)] laid down a [name_text] from a sheet at [x],[y],[z].")
-	to_chat(H, SPAN_NOTICE("The jig is set up for the [name_text]. [project_status()]"))
-	return TRUE
+	if (faction_plan_laid_by(src, code, H)) // faction_plans.dm
+		sheet_project_faction = H.civilization
+	var/datum/piece_plan/sheet/P = sheet_project_plan()
+	log_game("[key_name(H)] laid down a [P?.name] from a sheet at [x],[y],[z].")
+	to_chat(H, SPAN_NOTICE("The jig is set up for the [P?.name]. [project_status()]"))
 
 // Using a sheet on the press: a vehicle sheet can still be built in one go
 // from the stock; a submarine sheet is laid down piece by piece.
@@ -326,16 +333,20 @@
 // other piece.
 /// Returns the engines piece index of the sheet being built makes.
 /obj/structure/car_workshop/proc/sheet_piece_engines(index)
-	. = list()
 	var/datum/piece_plan/sheet/P = sheet_project_plan()
-	if (!P || index < 1 || index > P.order.len)
+	return P ? P.piece_engines(index) : list()
+
+/// Returns the engines piece index makes, each list(path, cc).
+/datum/piece_plan/sheet/proc/piece_engines(index)
+	. = list()
+	if (index < 1 || index > order.len)
 		return
-	var/list/entry = P.order[index]
+	var/list/entry = order[index]
 	if (entry[1] == "diesel")
 		var/obj/structure/engine/internal/E = /obj/structure/engine/internal/diesel/premade/submarine
 		. += list(list(E, initial(E.enginesize)))
 	else if ((entry[1] == "part" || entry[1] == "store") && entry[4] == "E")
-		var/datum/vehicle_draught/D = P.draught
+		var/datum/vehicle_draught/D = draught
 		if (istype(D))
 			var/path = D.part_path("E")
 			if (ispath(path, /obj/structure/engine/internal))
@@ -469,6 +480,7 @@
 					fit_sheet_project_stores(P)
 				faction_plan_finished_at(src, code, H)
 				vehicle_key_service.issue_constructed(A, get_turf(src))
+				map?.record_faction_vehicle(sheet_project_faction, A, H) // faction_vehicles.dm
 				log_game("[key_name(H)] [P.kind == "sub" ? "launched" : "rolled out"] a [P.name] built piece by piece from a sheet at [x],[y],[z].")
 				var/flies = FALSE
 				if (P.kind == "car")
@@ -485,6 +497,7 @@
 /// Ends the sheet project and clears the jig.
 /obj/structure/car_workshop/proc/end_sheet_project()
 	sheet_project = null
+	sheet_project_faction = null
 	project_done = 0
 	project_paid = list()
 	if (sheet_plan_cache)

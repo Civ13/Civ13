@@ -51,7 +51,8 @@ coordinates or character names are written.
 ## The host database
 
 `tools/player_activity/aggregate.py` reads every region's files into one SQLite
-database. The host service does this every 15 minutes from `supervise()` into
+database. The host service does this every 15 minutes, in a thread of its own so a
+slow disk never holds up the worlds' checks, into
 `<group root>/player-activity.sqlite` (stamp file `player-activity.stamp`). It
 never opens `coordinator.sqlite` or a transfer agent's store.
 

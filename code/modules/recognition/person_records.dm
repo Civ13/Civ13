@@ -328,7 +328,7 @@
 			found |= R
 	if (center)
 		for (var/turf/T in range(1, get_turf(center)))
-			for (var/obj/O in T)
+			for (var/obj/O in storey_contents(T, center))
 				if (istype(O, /obj/item/weapon/person_record))
 					found |= O
 				else if (O.contents.len && !ismob(O))

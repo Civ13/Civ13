@@ -394,7 +394,7 @@ var/global/list/forage_prototypes = null // path -> unplaced patch used to judge
 	if (!istype(T, /turf/floor))
 		return "ground"
 	var/turf/floor/F = T
-	if (!F.isemptyfloor() || (locate(/mob/living) in T) || (locate(/obj/item) in T) || (locate(/obj/roof) in T))
+	if (!F.isemptyfloor() || (locate(/mob/living) in T) || (locate(/obj/item) in T) || (locate(/obj/roof) in T)) // any storey: nothing wild grows under a building
 		return "occupied"
 	if (ecology_visible_to_players(T, FORAGE_VIEW_MARGIN))
 		return "seen"

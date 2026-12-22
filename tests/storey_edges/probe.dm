@@ -479,6 +479,37 @@ var/storey_edges_probe_checks = 0
 	storey_edges_probe_assert(sun_wall_caster(crossing), "door_on_the_ground_casts_a_shadow")
 	qdel(attic_door)
 
+	// A blocked tile, a cosy floor, a photo and a window's wall are each judged on one storey.
+	var/turf/spot = locate(22, 20, 1)
+	storey_edges_probe_floor(spot, 1)
+	var/obj/structure/closet/crate/chest = new(spot)
+	storey_edges_probe_assert(is_blocked_turf(spot) && !is_blocked_turf(spot, 1), "crate_below_leaves_the_floor_above_free")
+	chest.storey_fitting = 1
+	storey_edges_probe_assert(!is_blocked_turf(spot) && is_blocked_turf(spot, 1), "crate_above_leaves_the_ground_free")
+	storey_edges_probe_assert(is_blocked_turf(locate(23, 20, 1), 1), "no_floor_is_blocked_upstairs")
+	storey_edges_probe_assert(!photo_shows(chest, spot, 0) && photo_shows(chest, spot, 1), "photo_leaves_out_the_storey_above")
+	chest.storey_fitting = 0
+	storey_edges_probe_assert(photo_shows(chest, spot, 0) && !photo_shows(chest, spot, 1), "photo_leaves_out_what_is_under_the_floor")
+	storey_edges_probe_assert(photo_shows(chest, locate(23, 20, 1), 1), "photo_looks_down_past_the_edge")
+	qdel(chest)
+	var/mob/living/human/storey_edges_probe/tenant = storey_edges_probe_actor(22, 20)
+	storey_edges_probe_assert(!home_floor_covered(spot, tenant), "bare_ground_is_not_covered")
+	storey_edges_probe_assert(tenant.loft_wake_on(1) && home_floor_covered(spot, tenant), "boards_upstairs_are_covered")
+	var/obj/structure/loft/attic_piece = loft_at(spot, 1)
+	storey_edges_probe_assert(!joined_window_joins("woodwall", attic_piece), "window_does_not_join_a_floor")
+	attic_piece.blocks = TRUE
+	storey_edges_probe_assert(joined_window_joins("woodwall", attic_piece), "window_joins_the_wall_upstairs")
+	attic_piece.blocks = FALSE
+
+	// Someone in a room built over the line does not ride the train.
+	var/obj/structure/trains/platform/carriage = new(spot)
+	storey_edges_probe_assert(!(tenant in train_edge_aboard(list(carriage))), "tenant_over_the_line_stays_behind")
+	qdel(attic_piece)
+	tenant.loft_check()
+	storey_edges_probe_assert(storey_of(tenant) == 0 && (tenant in train_edge_aboard(list(carriage))), "rider_on_the_deck_goes_along")
+	qdel(carriage)
+	qdel(tenant)
+
 	// What flies over a tile is on no ground storey, even in a world without a loft.
 	var/list/lofts = loft_pieces
 	loft_pieces = list()

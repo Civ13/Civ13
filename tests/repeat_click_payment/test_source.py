@@ -28,7 +28,7 @@ def proc(path, declaration):
 class RepeatClickPayment(unittest.TestCase):
     def test_grille_repair_requires_payment_and_restores_subtype_defaults(self):
         body = proc('code/game/objects/items/stacks/rods.dm', '/obj/item/stack/rods/attack_self')
-        branch = body[body.index('\t\tfor (var/obj/structure/grille/G in user.loc)'):
+        branch = body[body.index('\t\tfor (var/obj/structure/grille/G in storey_contents(user.loc, user))'):
                       body.index('\n\telse if (!in_use)')]
 
         declaration = '/obj/structure/grille/update_icon'

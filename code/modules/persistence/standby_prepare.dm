@@ -68,7 +68,7 @@
 	var/cleared = 0
 	for(var/z = 1, z <= world.maxz, z++)
 		for(var/turf/T in block(locate(1, 1, z), locate(world.maxx, world.maxy, z)))
-			for(var/atom/movable/thing in T)
+			for(var/atom/movable/thing in T) // any storey: the whole tile is cleared
 				if(ismob(thing))
 					if(istype(thing, /mob/new_player) || thing == dview_mob) continue
 				else if(!isobj(thing) || istype(thing, /obj/map_metadata) || istype(thing, /atom/movable/lighting_overlay) || istype(thing, /atom/movable/lighting_fullbright))
@@ -105,7 +105,7 @@
 					// The load clears the map again; keep what this turf made, as
 					// the load's own turf pass would have made it after its clear.
 					if(T)
-						for(var/atom/movable/made in T)
+						for(var/atom/movable/made in T) // any storey: the save covers the whole tile
 							if(isobj(made) || ismob(made)) kept[made] = TRUE
 				TICK_CHECK
 	catch(var/exception/e)

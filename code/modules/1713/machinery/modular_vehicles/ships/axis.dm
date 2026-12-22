@@ -303,7 +303,7 @@
 	prune_turning_placeholders()
 	var/turf/here = get_turf(src)
 	for (var/obj/structure/vehicleparts/frame/F in components)
-		if (!F || F.axis != src || !here || F.z != here.z || get_dist(F, here) > 7)
+		if (!F || F.axis != src || !here || F.z != here.z || get_dist(F, here) >= VEHICLE_MAX_TURNING_SQUARE)
 			components -= F
 			continue
 		var/turf/T = get_turf(F)
