@@ -2372,6 +2372,12 @@ SUITES = {
             'code/modules/agent_control/faction_away_jobs.dm'), 'shared_paths': (
             'code/modules/agent_control/faction_away_work.dm', 'code/game/mob/groups/faction_stockpiles.dm',
             'code/game/mob/groups/faction_recruitment.dm', 'code/game/mob/groups/factions.dm')},
+    # Away workers who build from pegs (the native probes are in the same folder).
+    'faction_away_building': {'files': ('tests/faction_away_building/test_source.py',),
+        'paths': ('tests/faction_away_building/', 'code/modules/agent_control/faction_away_building.dm'), 'shared_paths': (
+            'code/modules/agent_control/faction_away_work.dm', 'code/modules/agent_control/faction_away_jobs.dm',
+            'code/game/objects/build_markers.dm', 'code/game/objects/house_plan.dm',
+            'code/game/objects/roof_stuff.dm', 'code/modules/1713/click_route.dm')},
     # Land registry, boundary stones and deeds (the native probe is tests/land_registry/probe.dm).
     'land_registry': {'files': ('tests/land_registry/test_source.py',),
         'paths': ('tests/land_registry/',), 'shared_paths': (

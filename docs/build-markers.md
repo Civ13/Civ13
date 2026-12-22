@@ -42,6 +42,8 @@ and one player's pegs must not limit anyone else.
   in the set_id, saved with the peg) and, when shared, to living members of
   `share_civ`. The sheet's menu offers **Show the pegs to my faction** /
   **Hide the pegs from my faction** to the owner (`peg_share_toggle`).
+- Shared pegs on the ground storey are also work for the faction's away workers
+  (`faction_away_building.dm`), who read `wants` and `share_civ`.
 - `build_markers_refresh()` runs with each sweep and shows or hides each
   marking-out for whoever logged in, logged out, joined or left the faction.
 - Each player may have `BUILD_MARKER_PLAYER_MAX` pegs standing

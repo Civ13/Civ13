@@ -37,7 +37,7 @@ class FactionWorkDetailsSource(unittest.TestCase):
 
     def test_every_job_asks_the_work_details(self):
         choose = proc(self.jobs, 'away/proc/choose_work')
-        for job in ('farming', 'hauling', 'woodcutting'):
+        for job in ('farming', 'hauling', 'building', 'woodcutting'):
             self.assertIn(f'may_do("{job}")', choose)
         self.assertIn('may_do(', proc(self.jobs, 'away/proc/site_wanted'))
 

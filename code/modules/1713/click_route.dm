@@ -174,8 +174,8 @@
 /// Plans a route for mob M from start to goal. Returns the path, or text saying why none exists.
 // goal_storey: the storey the goal is on (0, the ground, when null). With
 // storeys near the way, storeys_out and stairs_out are filled for each tile
-// of the route (storey_routes.dm).
-/proc/click_route_plan(mob/living/M, turf/start, turf/goal, goal_storey = null, list/storeys_out = null, list/stairs_out = null)
+// of the route (storey_routes.dm). On plain ground the route keeps off avoid.
+/proc/click_route_plan(mob/living/M, turf/start, turf/goal, goal_storey = null, list/storeys_out = null, list/stairs_out = null, turf/avoid = null)
 	if (!M || !start || !goal)
 		return "there is nowhere to go"
 	if (start.z != goal.z)
@@ -239,7 +239,7 @@
 			break
 		for (var/d in alldirs)
 			var/turf/N = get_step(T, d)
-			if (!N || closed[N] || N.x < minx || N.x > maxx || N.y < miny || N.y > maxy)
+			if (!N || N == avoid || closed[N] || N.x < minx || N.x > maxx || N.y < miny || N.y > maxy)
 				continue
 			if (!click_route_can_step(M, T, N))
 				continue

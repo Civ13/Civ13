@@ -93,7 +93,7 @@ A saved plan can be marked out on the ground, so that you build from pegs and no
 4. For the next storey, lay the roof below it, climb up, stand on that storey and choose **Peg out the storey I stand on**. It lands exactly over the ground floor. Tiles with no floor under them yet get no peg, so peg the storey again as more of the roof below is laid.
 
 - Pegs block nothing. You walk over them, and a click on a pegged tile goes to the tile, so you build on it as usual.
-- Only you can see your pegs. To let the rest of your faction see them and build with you, use the sheet and choose **Show the pegs to my faction**, and **Hide the pegs from my faction** to make them private again. Other players never see them.
+- Only you can see your pegs. To let the rest of your faction see them and build with you, use the sheet and choose **Show the pegs to my faction**, and **Hide the pegs from my faction** to make them private again. Other players never see them. Members who [work while they are away](Guide_to_Factions.md#building-while-away) build to shared pegs too.
 - Notes pinned to tiles are on the drawing: open the sheet to read them.
 - Using the sheet again shows how much the pegs still ask for. Pegging a storey a second time is safe: its old pegs are pulled and only what is not yet built is pegged again, which is also how you bring the pegs up to date after changing the drawing.
 - A tile with a note keeps its peg after it is built, until you pull up the plan's pegs.
