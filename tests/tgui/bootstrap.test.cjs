@@ -72,12 +72,12 @@ const actionGuard = dm.match(/if \((status != STATUS_INTERACTIVE[^\n]+)\)/)?.[1]
 const completeTransfer = dm.split('/datum/nanoui/tgui/proc/complete_user_transfer', 2)[1]?.split('/datum/nanoui/tgui/proc/show_plain_page', 1)[0];
 const transferGuards = [...(completeTransfer || '').matchAll(/if \((.+)\)/g)].map(m => m[1]);
 function server(options = {}) {
-  assert.equal(plainGuard, 'plain_page || !has_plain_page() || !user || !user.client || !src_object || !state');
+  assert.equal(plainGuard, 'plain_page || !has_plain_page() || !window_viewer(user) || !src_object || !state');
   const client = {}, owner = { client }; client.mob = owner;
   const s = { user: owner, render_generation: 1, plain_page: false, frontend_ready: false, frontend_acknowledged: false, pending_transfer_client: null, src_object: {}, state: {}, status: 2, fallbacks: 0, actions: [] };
   let env;
   const fallback = () => {
-    if (vm.runInNewContext(plainGuard.replace('user.client', 'user?.client'), { ...s, has_plain_page: () => !!options.plainPage }) || s.status === -1) return;
+    if (vm.runInNewContext(plainGuard, { ...s, has_plain_page: () => !!options.plainPage, window_viewer: viewer => !!viewer?.client }) || s.status === -1) return;
     s.plain_page = true; s.fallbacks++; open();
   };
   const receive = (url, caller) => {

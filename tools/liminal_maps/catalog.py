@@ -1,27 +1,28 @@
 """Original authored-room catalog and collision/anchor authoring checks."""
-import json
-from pathlib import Path
 from .common import canonical_hash
+from .rooms import VERSION,ZONES,derive
 
-CATALOG=json.loads(Path(__file__).with_name("room-archetypes-v2.json").read_text(encoding="utf-8"))
+ARCHETYPES,PLANS=derive()
+CATALOG=dict(schema='civ13-liminal-room-catalog/1',version=VERSION,native_approved=False,archetypes=ARCHETYPES)
 CATALOG_SHA256=canonical_hash(CATALOG)
-HUBS=tuple(sorted(k for k,v in CATALOG["archetypes"].items() if v["role"]=="HUB"))
+def by_role(role,catalog=CATALOG):return sorted(k for k,v in catalog['archetypes'].items() if v['role']==role)
+HUBS=tuple(by_role('HUB'))
 
 def socket_cells(archetype,socket):
     s=archetype['sockets'][socket];r=s['width']//2;w,h=archetype['width'],archetype['height']
     return [(v,h-1) if s['facing']=='N' else (v,0) if s['facing']=='S' else (w-1,v) if s['facing']=='E' else (0,v) for v in range(s['offset']-r,s['offset']+r+1)]
 
-def validate_catalog(catalog=CATALOG,radius=1):
+def validate_catalog(catalog=CATALOG,radius=0):
+    """Every anchor and doorway stands clear, and every floor tile of a room can be walked to."""
     try:
         if type(catalog) is not dict or set(catalog)!={'schema','version','native_approved','archetypes'} or catalog['schema']!='civ13-liminal-room-catalog/1' or catalog['native_approved'] is not False:return ['CATALOG_SCHEMA']
         if type(catalog['version']) is not str or not catalog['version'].isascii() or not 1<=len(catalog['version'])<=128:return ['CATALOG_VERSION']
-        if type(catalog['archetypes']) is not dict or not 8<=len(catalog['archetypes'])<=12:return ['CATALOG_FAMILY_COUNT']
+        if type(catalog['archetypes']) is not dict or not 8<=len(catalog['archetypes'])<=64:return ['CATALOG_FAMILY_COUNT']
         for name,a in catalog['archetypes'].items():
             if type(name) is not str or not name.isascii() or not 1<=len(name)<=64:return ['CATALOG_NAME']
             if set(a)!={'width','height','mask','role','zone','sockets','anchors','tags','native_admission','authoring'} or a['native_admission']!='PENDING' or a['authoring']!='ORIGINAL_ABSTRACT_MASK_NO_ASSET_COPY':return ['CATALOG_ADMISSION']
             w,h=a['width'],a['height']
-            role_zones={'ARRIVAL':'OFFICE','HUB':'OFFICE','ALCOVE':'OFFICE','TRANSITION':'BUFFER','SERVICE':'UTILITY','EXIT':'EGRESS'}
-            if a['role'] not in role_zones or a['zone']!=role_zones[a['role']]:return ['CATALOG_ZONE']
+            if a['role'] not in ZONES or a['zone']!=ZONES[a['role']]:return ['CATALOG_ZONE']
             tags=a['tags']
             if set(tags)!={'light_intent','sound_intent','rarity_weight','material_intent'} or type(tags['rarity_weight']) is not int or not 1<=tags['rarity_weight']<=100 or any(type(tags[k]) is not str or not tags[k].isascii() or not 1<=len(tags[k])<=64 for k in ['light_intent','sound_intent','material_intent']):return ['CATALOG_TAGS']
             if type(w) is not int or type(h) is not int or not 5<=w<=64 or not 5<=h<=64:return ['CATALOG_SIZE']

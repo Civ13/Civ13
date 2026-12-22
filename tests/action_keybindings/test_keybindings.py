@@ -220,7 +220,7 @@ class Keybindings(unittest.TestCase):
         window = read('code/game/objects/items/stacks/crafting_window.dm')
         self.assertIn('set name = "craft-within-reach"', window)
         opener = window.split('/mob/living/human/proc/open_crafting_within_reach()')[1].split('\n/')[0]
-        self.assertLess(opener.index('!client || stat || restrained()'), opener.index('crafting_stacks_within_reach()'))
+        self.assertLess(opener.index('!window_viewer(src) || stat || restrained()'), opener.index('crafting_stacks_within_reach()'))
         for action in ('put_in_hands', 'drop', 'produce_recipe', '.use('):
             self.assertNotIn(action, opener)
         reach = window.split('/mob/living/human/proc/crafting_stacks_within_reach()')[1].split('\n/')[0]
