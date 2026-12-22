@@ -5,7 +5,9 @@ the sprite below the belly line; its rows are shifted sideways, more the lower
 they are, so the hoof swings while the top of the leg stays on the body, and a
 lifted leg is drawn a little shorter. The trunk stays level. Where the standing
 sprite shows only one leg of a pair, the other is a darker copy behind it.
-Horses, foals and camels are drawn on jointed legs instead, by jointed_gaits.py.
+Horses, foals and camels are drawn on jointed legs instead, by jointed_gaits.py,
+and the other large animals keep their own legs, cut at the joints, by
+skinned_gaits.py.
 Animals without such legs hop, waddle, scuttle or wind along instead.
 
 The game plays the cycles from code/game/mob/living/simple_animal/gaits.dm:
@@ -18,11 +20,14 @@ its animals stand in.
 from math import cos, pi, sin
 from pathlib import Path
 import re
+import struct
 import sys
+import zlib
 
-from PIL import Image, PngImagePlugin
+from PIL import Image
 
 from jointed_gaits import CAMEL, FOAL, HORSE, beside, views as jointed_views
+import skinned_gaits as skin
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'icons/mob'
@@ -37,7 +42,8 @@ FAR = 0.72       # brightness of a leg copied for the far side
 # How an animal moves: kind, then settings.
 #   legs    walks on the legs found below the belly; "run" is a trot, or a gallop with gallop=True
 #   jointed legs drawn anew with knees and hocks, see jointed_gaits.py; it needs a plan of the animal
-#   biped   the same with two legs
+#   skinned the animal's own legs cut and turned at the joints, see skinned_gaits.py; it needs a plan too
+#   biped   the same as legs with two legs
 #   hop     the whole animal leaves the ground
 #   waddle  leans from foot to foot
 #   scuttle legs beside the body flicker
@@ -50,21 +56,31 @@ SMALL = (4, 2.8)
 TINY = (2.8, 2)
 SHEETS = {
     'animal': [
-        (r'cow|bull', 'legs', dict(round=BIG, length=9)),
-        (r'(cow|bull)_plough', 'legs', dict(round=BIG, length=9, tail=True)),
-        (r'calf', 'legs', dict(round=MIDDLE)),
+        (r'cow|bull', 'skinned', dict(round=BIG, length=9, plan=skin.CATTLE)),
+        (r'(cow|bull)_plough', 'skinned', dict(round=BIG, length=9, tail=True, plan=skin.PLOUGH_CATTLE)),
+        (r'calf', 'skinned', dict(round=MIDDLE, plan=skin.CALF)),
         (r'sheep_(ewe|ram)(_sheared)?', 'legs', dict(round=MIDDLE)),
-        (r'sheep_lamb|goat_lamb', 'legs', dict(round=SMALL, gallop=True)),
-        (r'goat_(ewe|ram)', 'legs', dict(round=MIDDLE, gallop=True)),
+        (r'sheep_lamb', 'legs', dict(round=SMALL, gallop=True)),
+        (r'goat_lamb', 'skinned', dict(round=SMALL, plan=skin.GOAT_KID)),
+        (r'goat_ewe', 'skinned', dict(round=MIDDLE, plan=skin.GOAT_EWE)),
+        (r'goat_ram', 'skinned', dict(round=MIDDLE, plan=skin.GOAT_RAM)),
         (r'(pig|boar)_(gilt|boar)|boar_(fe)?male', 'legs', dict(round=MIDDLE)),
         (r'(pig|boar)_piglet', 'legs', dict(round=SMALL)),
-        (r'(deer|reindeer|elk)_[fm]', 'legs', dict(round=BIG, gallop=True)),
-        (r'babydeer|reindeer_baby|dikdik_(fe)?male|babydikdik', 'legs', dict(round=MIDDLE, gallop=True)),
+        (r'deer_[fm]|reindeer_m', 'skinned', dict(round=BIG, plan=skin.DEER)),
+        (r'reindeer_f', 'skinned', dict(round=BIG, plan=skin.REINDEER_COW)),
+        (r'elk_[fm]', 'skinned', dict(round=BIG, plan=skin.ELK)),
+        (r'babydeer|reindeer_baby', 'skinned', dict(round=MIDDLE, plan=skin.FAWN)),
+        (r'dikdik_female', 'skinned', dict(round=MIDDLE, plan=skin.DIKDIK)),
+        (r'dikdik_male', 'skinned', dict(round=MIDDLE, plan=skin.DIKDIK_MALE)),
+        (r'babydikdik', 'skinned', dict(round=SMALL, plan=skin.DIKDIK_FAWN)),
         (r'rabbit(white|black|grey)', 'hop', dict(round=(4.4, 3), high=(3, 5))),
         (r'mouse_(brown|gray|white|black)', 'legs', dict(round=TINY, length=2)),
         (r'possum|raccoon', 'legs', dict(round=SMALL, gallop=True, tail=True)),
         (r'cat[234]?|kitten|(arctic)?fox|corgi|beagle|pug', 'legs', dict(round=SMALL, gallop=True)),
-        (r'german_shepherd|bullterrier|samoyed|(grey|white)wolf(_cub)?', 'legs', dict(round=MIDDLE, gallop=True)),
+        (r'german_shepherd|(grey|white)wolf', 'skinned', dict(round=MIDDLE, plan=skin.WOLF)),
+        (r'samoyed', 'skinned', dict(round=MIDDLE, plan=skin.SAMOYED)),
+        (r'(grey|white)wolf_cub', 'skinned', dict(round=MIDDLE, plan=skin.WOLF_CUB)),
+        (r'bullterrier', 'skinned', dict(round=MIDDLE, plan=skin.BULL_TERRIER)),
         (r'(brown|black|polar)bear(_cub)?', 'biped', dict(round=BIG, length=7)),
         (r'(black|grey|brown|white)(rooster|hen)|chicken_(brown|black|white)', 'biped', dict(round=SMALL)),
         (r'chick|turkey-chick', 'biped', dict(round=TINY, length=2)),
@@ -85,21 +101,27 @@ SHEETS = {
         (r'camel', 'jointed', dict(round=(6.6, 5.5), plan=CAMEL)),
         (r'pack_camel', 'jointed', dict(round=(6.6, 5.5), plan=beside(CAMEL, -3))),
         (r'giantgroundsloth_living', 'legs', dict(round=BIG, tail=True)),
-        (r'buffalo|bisonbull|bison_(cow|calf)', 'legs', dict(round=BIG, gallop=True)),
-        (r'sabertooth_(white|brown)', 'legs', dict(round=MIDDLE, gallop=True)),
-        (r'(brown|grey|black|blonde|polar|darkbrown)bear|(polar|black|brown)bear_cub', 'legs', dict(round=BIG, gallop=True)),
+        (r'buffalo', 'skinned', dict(round=BIG, plan=skin.BUFFALO)),
+        (r'bisonbull|bison_cow', 'skinned', dict(round=BIG, plan=skin.BISON)),
+        (r'bison_calf', 'skinned', dict(round=BIG, plan=skin.BISON_CALF)),
+        (r'sabertooth_(white|brown)', 'skinned', dict(round=MIDDLE, plan=skin.SABERTOOTH)),
+        (r'(brown|grey|black|blonde|darkbrown)bear', 'skinned', dict(round=BIG, plan=skin.BEAR)),
+        (r'polarbear', 'skinned', dict(round=BIG, plan=skin.POLAR_BEAR)),
+        (r'(polar|black|brown)bear_cub', 'skinned', dict(round=BIG, plan=skin.BEAR_CUB)),
     ],
     'animal_big': [
         (r'alligator|dimetrodon', 'legs', dict(round=BIG)),
         (r'velociraptor|pachycephalosaurus', 'biped', dict(round=MIDDLE)),
-        (r'panther|jaguar|lion|sabertoothcat_(brown|white)', 'legs', dict(round=MIDDLE, gallop=True)),
+        (r'panther', 'skinned', dict(round=MIDDLE, plan=skin.BIG_CAT)),
+        (r'jaguar|lion', 'skinned', dict(round=MIDDLE, plan=skin.SHADED_CAT)),
+        (r'sabertoothcat_(brown|white)', 'skinned', dict(round=MIDDLE, plan=skin.SABERTOOTH_CAT)),
         (r'boa', 'wind', dict(round=MIDDLE)),
     ],
     'animal_128': [
         (r'rex', 'biped', dict(round=BIG)),
     ],
     'animal_192': [
-        (r'mammoth', 'legs', dict(round=(9, 6), length=26)),
+        (r'mammoth', 'skinned', dict(round=(9, 6), length=26, plan=skin.MAMMOTH)),
     ],
     'animals_32x64': [
         (r'gorilla_crawling', 'legs', dict(round=MIDDLE, length=8)),
@@ -378,12 +400,12 @@ def shadow(cell):
     return out
 
 
-def walk_cycle(cells, d, look, run, biped, legs_from=None):
+def walk_cycle(cells, d, look, run, biped, legs_from=None, count=FRAMES):
     """The frames of an animal on legs. legs_from: the whole animal, for a picture of only a part of it."""
     whole = solid((legs_from or cells)[d])
     cell = cells[d]
     if not cell:
-        return [{} for _ in range(FRAMES)]
+        return [{} for _ in range(count)]
     heading = side_facing(legs_from or cells, d)
     rows = look.get('length') or leg_rows(whole, biped, heading != 0)
     top = bounds(whole)[3] - rows + 1
@@ -400,7 +422,7 @@ def walk_cycle(cells, d, look, run, biped, legs_from=None):
     moving = set().union(*[set(leg[0]) for leg in legs]) if legs else set()
     # The top of each leg also stays on the body, so no gap opens where two legs part.
     still = {p: c for p, c in cell.items() if p not in moving or p[1] < top + rows * 0.18}
-    for i in range(FRAMES):
+    for i in range(count):
         frame = shadow(cell)
         behind, before = {}, {}
         for leg in legs:
@@ -408,11 +430,11 @@ def walk_cycle(cells, d, look, run, biped, legs_from=None):
             if not pixels:
                 continue
             if heading:
-                ahead, up = foot_at(i / FRAMES + 1 - order[leg[2], leg[1]], reach, lift)
+                ahead, up = foot_at(i / count + 1 - order[leg[2], leg[1]], reach, lift)
                 knee = up * (0.5 if leg[2] == 'fore' else 0.3)
                 (before if leg[1] else behind).update(bent(pixels, ahead * heading, up, knee * heading))
             else:
-                up = max(0, sin(2 * pi * (i / FRAMES + (0 if leg[1] == 'left' else 0.5)))) * lift
+                up = max(0, sin(2 * pi * (i / count + (0 if leg[1] == 'left' else 0.5)))) * lift
                 before.update(bent(pixels, 0, up, 0))
         frame.update(behind)
         frame.update({p: c for p, c in still.items() if c[3] >= SOLID})
@@ -526,6 +548,10 @@ def cycle(states, name, kind, look, run):
     if kind == 'jointed':
         views = jointed_views(cells, look['plan'], run, SMOOTH)
         return [[views[d][f] for d in range(4)] for f in range(SMOOTH)]
+    if kind == 'skinned':
+        views = skin.views(cells, look['plan'], run, SMOOTH, [side_facing(cells, d) for d in range(4)],
+                           lambda d: walk_cycle(cells, d, look, run, False, count=SMOOTH))
+        return [[views[d][f] for d in range(4)] for f in range(SMOOTH)]
     if kind in ('legs', 'biped'):
         views = [walk_cycle(cells, d, look, run, kind == 'biped') for d in range(4)]
     else:
@@ -596,6 +622,17 @@ def moving_snakes(path):
     return found
 
 
+def save(sheet, text, path):
+    """Writes a DMI. Its rows are left unfiltered, which packs flat pixel art a third smaller than Pillow does."""
+    def chunk(name, data):
+        return struct.pack('>I', len(data)) + name + data + struct.pack('>I', zlib.crc32(name + data))
+    raw, row = sheet.tobytes(), sheet.width * 4
+    pixels = b''.join(b'\0' + raw[y * row:(y + 1) * row] for y in range(sheet.height))
+    path.write_bytes(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', *sheet.size, 8, 6, 0, 0, 0))
+                     + chunk(b'zTXt', b'Description\0\0' + zlib.compress(text.encode(), 9))
+                     + chunk(b'IDAT', zlib.compress(pixels, 9)) + chunk(b'IEND', b''))
+
+
 def main():
     stale = []
     OUT.mkdir(exist_ok=True)
@@ -607,9 +644,7 @@ def main():
             if not old or old.info.get('Description') != text or old.convert('RGBA').tobytes() != sheet.tobytes():
                 stale.append(path.name)
             continue
-        info = PngImagePlugin.PngInfo()
-        info.add_text('Description', text, zip=True)
-        sheet.save(path, 'PNG', pnginfo=info, optimize=True)
+        save(sheet, text, path)
         print(path.relative_to(ROOT), sheet.size, text.count('state ='), 'states')
     if stale:
         sys.exit(f'Out of date, run {Path(__file__).name}: {", ".join(stale)}')
