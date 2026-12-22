@@ -138,6 +138,7 @@
 			var/mob/living/human/H = S.body
 			if (S.profile["state"] == "raid")
 				if (!S.forfeit(S.profile["raid_sequence"])) return FALSE
+				end_raid(S, FALSE, "The district closed with you inside")
 				if (H)
 					H.death()
 					H.do_rotting()
