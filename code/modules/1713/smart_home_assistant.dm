@@ -92,7 +92,8 @@
 		return
 	var/list/response = player_help().matching_response(assistant_slot, assistant_id)
 	if (islist(response))
-		var/reply = assistant_answer(response)
+		// A hub that has gone dark since it was asked does nothing with the answer.
+		var/reply = operational() ? assistant_answer(response) : null
 		player_help().clear_slot(assistant_slot)
 		assistant_done()
 		if (reply && operational())

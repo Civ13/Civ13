@@ -288,7 +288,7 @@
 		var/list/off = free_view_screen_offset(H.x - dancer.x, H.y - dancer.y, by)
 		if (!off[1] && !off[2])
 			return "under"
-		var/list/seen = limb_turned(off[1], off[2], dir2angle(home) - 180)
+		var/list/seen = limb_turned(off[1], off[2], 180 - dir2angle(home))
 		seen[1] = round(seen[1], 1)
 		seen[2] = round(seen[2], 1)
 		// In front of somebody facing south is down the screen, their left hand to the right.
@@ -303,18 +303,21 @@
 	if (!stride(time) || !hands)
 		rest(time)
 
+/// Returns how much higher than others on their tile this human is drawn: SURF_LAYER on raised hands, or else 0.
+/mob/living/human/proc/crowd_lift()
+	return dance_rig && dance_rig.mode == LIMBS_DANCE && dance_rig.dance == "crowd surf" ? SURF_LAYER : 0
+
 /// Draws somebody on raised hands over everybody on their tile until this dance ends.
 /obj/effect/dance_rig/proc/surf_above()
 	set waitfor = FALSE
 	var/me = run
 	var/mob/living/human/H = dancer
-	var/was = creature_depth_true_layer(H)
-	H.creature_depth_set_layer(was + SURF_LAYER)
+	H.layer_update()
 	face_all(facing)
 	while (run == me && !QDELETED(src))
 		sleep(1)
 	if (!QDELETED(H))
-		H.creature_depth_set_layer(was)
+		H.layer_update()
 
 // ---- Behind the stage ----
 /// Walks on a tile, pushing whatever loose thing stands ahead. Returns TRUE when it went.

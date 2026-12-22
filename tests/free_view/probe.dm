@@ -110,6 +110,25 @@ var/free_view_runtime_error = FALSE
 	free_view_check(shown.render_source == walker.render_target, "and is shown as before when the dance ends")
 	walker.creature_depth_show()
 
+	// ---- Somebody carried over a crowd ----
+	var/mob/living/human/free_view_probe/surfer = new(locate(here.x + 1, here.y, here.z))
+	var/obj/effect/dance_rig/carried = surfer.limbs()
+	var/obj/effect/dance_rig/under = walker.limbs()
+	carried.mode = LIMBS_DANCE
+	carried.dance = "crowd surf"
+	for (var/list/way in list(list(EAST, "ahead"), list(WEST, "behind"), list(NORTH, "left"), list(SOUTH, "right")))
+		under.home = way[1]
+		// Somebody to the east is on the right of a dancer facing north, which is drawn on the left of one facing us.
+		free_view_check(under.hands_reach() == way[2], "facing [dir2text(way[1])], hands find who is carried to the east [way[2]] ([under.hands_reach()])")
+	surfer.layer_update()
+	free_view_check(surfer.layer > RIDER_LAYER, "they stay over everybody on their tile as they live on")
+	carried.mode = LIMBS_IDLE
+	surfer.layer_update()
+	free_view_check(surfer.layer == MOB_LAYER, "and are back among them once they are let down")
+	qdel(under)
+	qdel(carried)
+	qdel(surfer)
+
 	// ---- The light of a lamp ----
 	for (var/list/lamp in list(list(0, 0, 0), list(0, 30, 0), list(90, -40, 0), list(270, 45, 16)))
 		var/off = lamp[2]

@@ -285,6 +285,19 @@ var/smart_failures = 0
 		hub.timer_left.len = timers_before
 		hub.timer_names.len = timers_before
 		smart_check(findtext(hub.assistant_answer(list("status" = "ok", "answer" = "Okay.", "action" = list("name" = "heating", "value" = 19))), "Heating to 19 C") && hub.heating_target == 19, "the model sets the heating")
+		// The answer comes in after the hub was switched off.
+		var/datum/player_help/helper = player_help()
+		lamp.smart_off = FALSE
+		for (var/on in list(FALSE, TRUE))
+			hub.assistant_slot = 1
+			hub.assistant_id = "late"
+			hub.assistant_deadline = world.time + 600
+			fdel("[helper.root]1.response.json")
+			text2file(json_encode(list("id" = "late", "status" = "ok", "answer" = "Sure.", "action" = list("name" = "switch_off", "target" = "kitchen light"))), "[helper.root]1.response.json")
+			hub.enabled = on
+			hub.assistant_poll()
+			smart_check(!hub.assistant_slot && lamp.smart_off == on, on ? "one that is on does what the answer says" : "a hub switched off meanwhile does nothing with the answer")
+			hub.assistant_asker = resident
 		hub.assistant_asker = guest
 		smart_check(findtext(hub.assistant_answer(list("status" = "ok", "answer" = "Okay.", "action" = list("name" = "switch_on", "target" = "kitchen light"))), "Only residents") && lamp.smart_off, "a guest's question never switches anything")
 		smart_check(findtext(hub.assistant_answer(list("status" = "busy")), "busy") && findtext(hub.assistant_answer(list("status" = "unavailable")), "Ask for help"), "busy and failed answers")
