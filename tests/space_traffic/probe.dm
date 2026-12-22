@@ -201,7 +201,19 @@ var/traffic_probe_beacon_power = TRUE
 	var/list/hatch = pilot.hatch_at()
 	var/list/at = port.approach_coords(hatch[1], hatch[2])
 	st_check(pilot.phase == "approach" && at[2] == 0 && at[1] >= 10, "she joins the centre line with room to slow down ([at[1]] m out)")
+	while (pilot.phase == "approach" && at[1] > 6)
+		st_turn(pilot)
+		hatch = pilot.hatch_at()
+		at = port.approach_coords(hatch[1], hatch[2])
 	st_check(!port.latched, "and is not docked yet")
+	// What the game sends its windows, to picture them with (README.md).
+	var/datum/docking_view/view = new
+	view.viewer = crew
+	view.helm = helm
+	helm.set_ship_name("Morning Star")
+	text2file(json_encode(view.reading(TRUE)), "reading_docking_view.json")
+	view.viewer = null
+	qdel(view)
 	var/turns = st_fly(pilot)
 	st_check(port.latched && port.hard_docked() && !pilot.running(), "she flies in and hard docks ([turns] turns)")
 	st_check(helm.tile_took == 20 && helm.propellant < tank, "at half a metre a second for the last tiles, on her own propellant")
@@ -240,6 +252,8 @@ var/traffic_probe_beacon_power = TRUE
 	var/obj/structure/traffic_probe_rock/rock = new(orbit_lot_turf(beta, 40, 41))
 	st_fly(pilot, "backoff", 12)
 	st_check(pilot.phase == "backoff" && findtext(pilot.reason, "probe rock"), "something in the corridor makes her break off ([pilot.phase], [pilot.reason])")
+	hatch = pilot.hatch_at()
+	st_check(rock.x - hatch[1] >= 3, "she sees it ahead and stops short of it ([rock.x - hatch[1]] m)")
 	st_fly(pilot)
 	qdel(rock)
 
@@ -284,6 +298,13 @@ var/traffic_probe_beacon_power = TRUE
 	st_fly(F.pilot, "approach")
 	st_check(isnull(st_call(tower, "hold", F)) && F.tower_answer == "wilco" && F.pilot.phase == "hold", "she answers traffic control by herself")
 	st_check(isnull(st_call(tower, "dock", F, "W1")) && F.pilot.phase == "approach", "and goes on when she is cleared")
+	st_turn(F.pilot)
+	st_turn(F.pilot)
+	st_sweep(radar)
+	st_call(tower, "hold", helm)
+	helm.traffic_answer("wilco", crew)
+	text2file(json_encode(helm.space_traffic_reading()), "reading_traffic.json")
+	text2file(tower.tower_page(crew, tower.tower_terrain_text()), "traffic_console.html")
 	st_fly(F.pilot)
 	st_check(space_freighter_at(port) == F && findtext(port.approach_busy(), "freighter is docked"), "she docks, and the port is taken")
 	st_check(findtext(helm.autodock_in(crew), "freighter is docked"), "so the ship may not come in")

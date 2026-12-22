@@ -24,5 +24,9 @@ port. It checks `code/modules/space_traffic/` (`docs/space-traffic.md`):
 
 The autopilot's turns are taken one after another instead of on their timers.
 
+Beside its result it writes `reading_docking_view.json`, `reading_traffic.json`
+and `traffic_console.html`: what the game sends the docking view, the TRAFFIC
+page and the console, to open in a browser and picture them.
+
 Negative controls: `always-named`, `no-speed-check`, `blind-corridor`,
 `keeps-control` and `deaf-to-wave-off` must each fail their own check.

@@ -27,7 +27,7 @@ CONTROLS = {
     'no-speed-check': (PILOT, '\tif (closing > dock_speed_limit(at[1]) * 1.25)\n', '\tif (closing < 0 && at[1] < 0)\n',
                        'FAIL: coming in too fast she breaks off'),
     'blind-corridor': (PILOT, '\twhy = blocked_ahead(in_dir, min(DOCK_LOOK_AHEAD, at[1]))\n', '\twhy = null\n',
-                       'FAIL: something in the corridor makes her break off'),
+                       'FAIL: she sees it ahead and stops short of it'),
     'keeps-control': ('code/modules/space_traffic/spacecraft_autodock.dm', '\t\tautodock.hand_back()\n', '\t\tautodock.stop_timer()\n',
                       'FAIL: any order at the helm takes her back at once'),
     'deaf-to-wave-off': (PILOT, '\t\tif ("around", "leave")\n', '\t\tif ("nobody says this")\n',
