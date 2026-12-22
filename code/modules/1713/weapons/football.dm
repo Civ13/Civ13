@@ -386,7 +386,6 @@
 	flammable = FALSE
 	not_movable = TRUE
 	not_disassemblable = TRUE
-	var/mob/living/user = null
 	var/list/pending = list()
 /obj/structure/submitter/attack_hand(mob/living/human/mob as mob)
 	if (!ishuman(mob))
