@@ -175,6 +175,7 @@ var/global/list/persistence_world_time_stamps = persistence_world_time_stamps_ta
 	"credit_settled_at" = list(/obj/structure/life_support/water_recycler),
 	"next_call" = list(/obj/item/weapon/whistle/broadside),
 	"voyage" = list(/obj/structure/hull_tiller),
+	"chart_laid_at" = list(/obj/structure/hull_tiller),
 	"landfall_at" = list(/obj/structure/hull_tiller),
 	"air_crossing_hold" = list(/obj/structure/vehicleparts/axis/aircraft),
 	"hold_started" = list(/obj/item/car_door_hold),

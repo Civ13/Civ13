@@ -37,8 +37,9 @@
 		rudder = 0
 		crew_message(SPAN_NOTICE("She comes up on the spot the helm steered for."))
 		return FALSE
-	var/bearing = steer_spot_bearing(from, T)
-	if (orbit_heading_normal(course_angle()) == bearing)
+	// Along a passage she is held on the line between its turning points.
+	var/bearing = passage ? passage.course_to_make(from.x, from.y) : steer_spot_bearing(from, T)
+	if (isnull(bearing) || orbit_heading_normal(course_angle()) == bearing)
 		steer_to = null
 	else
 		steer_to = bearing
@@ -50,18 +51,9 @@
 		return FALSE
 	if (craft_at(T) == craft || !craft.course_free() || !craft.body?.placed())
 		return FALSE
-	if (voyage || crossing_hold_current())
-		to_chat(H, SPAN_WARNING("She is out on the world chart; nobody steers her from here until she is back."))
-		return TRUE
-	var/why = craft.gangplank_refusal() || (craft.grapple ? craft.grapple_refusal() : null)
+	var/why = steer_spot_refusal(H)
 	if (why)
 		to_chat(H, SPAN_WARNING(why))
-		return TRUE
-	if (craft.anchored)
-		to_chat(H, SPAN_WARNING("Weigh anchor before steering for a spot."))
-		return TRUE
-	if (craft.helm_access(H) != CRAFT_HELM_FREE)
-		to_chat(H, SPAN_WARNING("The [craft.name] is registered to another crew. Take the tiller by hand first."))
 		return TRUE
 	reclaim_agent_approach(H)
 	craft.rudder = 0
@@ -80,6 +72,43 @@
 	else
 		craft.crew_message(SPAN_NOTICE("[H] at the tiller: steer for that spot, [dir2text(get_dir(src, T))] of us. No clear passage is seen, so she steers straight for it.[craft.course_still_note() ? " [craft.course_still_note()]" : ""]"))
 	return TRUE
+
+/// Returns why H cannot have the helm steer for a spot or along a line now, or null.
+/obj/structure/hull_tiller/proc/steer_spot_refusal(mob/living/human/H)
+	if (!craft || !craft.course_free() || !craft.body?.placed())
+		return "She is not afloat."
+	if (voyage || crossing_hold_current())
+		return "She is out on the world chart; nobody steers her from here until she is back."
+	var/why = craft.gangplank_refusal() || (craft.grapple ? craft.grapple_refusal() : null)
+	if (why)
+		return why
+	if (craft.anchored)
+		return "Weigh anchor before steering for a spot."
+	if (craft.helm_access(H) != CRAFT_HELM_FREE)
+		return "The [craft.name] is registered to another crew. Take the tiller by hand first."
+	return null
+
+/// H at this tiller has the helm follow the line laid on her chart. Returns a refusal, or null.
+/obj/structure/hull_tiller/proc/follow_chart(mob/living/human/H)
+	var/datum/sea_passage/plan = craft ? craft.chart_plan : null
+	if (!plan)
+		return "No line is laid on the chart."
+	var/why = steer_spot_refusal(H)
+	if (why)
+		return why
+	reclaim_agent_approach(H)
+	craft.rudder = 0
+	craft.course_last = world.time
+	var/anchor = plan.anchor_at_end
+	var/datum/sea_passage/P = sea_passage_start(craft, null, H, plan.goals)
+	if (!P)
+		return "No clear way along that line is seen from here."
+	P.anchor_at_end = anchor
+	craft.chart_clear()
+	craft.ledger?.note_storm_pilot(H)
+	craft.crew_message(SPAN_NOTICE("[H] at the tiller: along the line on the chart, [P.points.len] leg\s.[craft.course_still_note() ? " [craft.course_still_note()]" : ""]"))
+	craft.steer_spot_update()
+	return null
 
 /// Returns the commissioned tiller within H's reach, or null.
 /proc/steer_spot_tiller_near(mob/living/human/H)
