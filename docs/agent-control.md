@@ -793,7 +793,7 @@ A view card shows the 15x15 tiles around a character
 [agent_discord_watch.dm](../code/modules/agent_control/agent_discord_watch.dm),
 [agent_discord_plan.dm](../code/modules/agent_control/agent_discord_plan.dm)).
 Each has a scope of its own, so that page's token can do nothing else. With the
-group key `discord_play_agent` set to true (default false),
+group key `discord_play_agent` set to true (the default only with `discord_activity`),
 `scripts/shard-group/shard_group.py` writes
 `agent discordplay <token> discord_watch,discord_plan`
 into every region, with the token in `<root>/discordplay-token.txt`.

@@ -347,12 +347,13 @@ class Run:
 
     def start_services(self):
         """Whatever the run's outcome, end with the group's services up (Val, 2026-12-07:
-        maintenance leaves everything running at 100%). Player Help and the chat translator
-        are started, clearing any stop on request; the launcher starts Civilizationbot when it
+        maintenance leaves everything running at 100%). Player Help, the chat
+        translator and Civ13 inside Discord are started, clearing any stop on request; the launcher starts Civilizationbot when it
         sees the run finished (services.bot)."""
         services = {}
         for name, key, starter in (('player_help', 'player_help', 'help_start'),
-                                   ('translator', 'chat_translator', 'translator_start')):
+                                   ('translator', 'chat_translator', 'translator_start'),
+                                   ('discord_app', 'discord_activity', 'discord_app_start')):
             start = getattr(self.this, starter, None)
             if not self.group.get(key) or start is None:
                 continue
