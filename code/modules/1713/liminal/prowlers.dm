@@ -22,9 +22,6 @@
 	var/tmp/turf/heading = null // where it is going while it has nobody to hunt
 	var/tmp/heading_until = 0 // world.time stamp: never saved
 
-/mob/living/simple_animal/hostile/prowler/persistence_runtime_var(key)
-	return (key in list("heading", "heading_until")) || ..()
-
 /mob/living/simple_animal/hostile/prowler/Destroy()
 	heading = null
 	return ..()
