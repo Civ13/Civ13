@@ -103,6 +103,9 @@ class ChartTests(unittest.TestCase):
                     self.assertEqual('OCEAN', a.terrain(mx + dx, my + dy))
         rows = a.text_rows()
         self.assertEqual((wc.CHART_HEIGHT, wc.CHART_WIDTH), (len(rows), len(rows[0])))
+        # The game turns a chart row into a latitude and keeps its own copy of the row count.
+        land_code = (Path(__file__).resolve().parents[2] / 'code/modules/persistence/expedition_land.dm').read_text(encoding='utf-8')
+        self.assertIn('#define EXPEDITION_CHART_ROWS %d ' % wc.CHART_HEIGHT, land_code)
         land = sum(ch not in '.@' for row in rows for ch in row) / float(wc.CHART_WIDTH * wc.CHART_HEIGHT)
         self.assertTrue(0.1 < land < 0.6, land)
 

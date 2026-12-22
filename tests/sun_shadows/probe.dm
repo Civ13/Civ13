@@ -79,6 +79,35 @@ var/list/sun_shadows_probe_latitudes = list(35, -20, 45, 50, 25, 2, 40)
 		if (O:icon_state == "pool")
 			return O
 
+// The Moon, Mars and the expedition lands have a sun of their own.
+/proc/sun_shadows_probe_other_worlds()
+	var/obj/map_metadata/home = map
+	var/moon_type = /obj/map_metadata/nomads/barren/moon
+	var/mars_type = /obj/map_metadata/nomads/barren
+	var/obj/map_metadata/nomads/barren/moon/moon = moon_type
+	var/obj/map_metadata/nomads/barren/mars = mars_type
+	map = new /obj/map_metadata/sun_shadows_probe
+	map.sun_latitude = initial(moon.sun_latitude)
+	map.sun_axial_tilt = initial(moon.sun_axial_tilt)
+	map.sun_sky = initial(moon.sun_sky)
+	sun_shadows_probe_assert(abs(sun_height_at(map.sun_latitude, SEASON_SUMMER, "Midday") - sun_height_at(map.sun_latitude, SEASON_WINTER, "Midday")) < 4, "moon_has_no_seasons")
+	for (var/tod in list("Early Morning", "Midday", "Evening"))
+		var/list/tint = sun_daylight_tint(tod)
+		sun_shadows_probe_assert(sun_angles(tod) && tint[1] == 1 && tint[2] == 1 && tint[3] == 1, "moon_sun_white_[tod]")
+	map.sun_latitude = initial(mars.sun_latitude)
+	map.sun_axial_tilt = initial(mars.sun_axial_tilt)
+	map.sun_sky = initial(mars.sun_sky)
+	var/list/noon = sun_elevation_tint(60)
+	var/list/dusk = sun_elevation_tint(5)
+	sun_shadows_probe_assert(noon[1] > 1 && noon[3] < 1 && dusk[1] < 1 && dusk[3] > 1, "mars_blue_sunset")
+	for (var/s in list(SEASON_SPRING, SEASON_SUMMER, SEASON_FALL, SEASON_WINTER))
+		sun_shadows_probe_assert(sun_strength_at(map.sun_latitude, s, "Midday") > 0.85, "mars_panels_[s]")
+	map = home
+	sun_shadows_probe_assert(expedition_land_latitude("24,31") == 75 && expedition_land_latitude("24,0") == -75, "chart_poles")
+	sun_shadows_probe_assert(abs(expedition_land_latitude("3,16")) < 3 && expedition_land_latitude("3,20") > 15, "chart_equator")
+	for (var/bad in list(null, "", "24", "24,99", "24,-1", "a,b", 7))
+		sun_shadows_probe_assert(isnull(expedition_land_latitude(bad)), "off_chart_[bad]")
+
 /proc/sun_shadows_probe_run()
 	// Equinox at 45 north: due south at noon, 45 degrees up.
 	var/list/A = sun_position(45, 0, 0.5)
@@ -167,7 +196,8 @@ var/list/sun_shadows_probe_latitudes = list(35, -20, 45, 50, 25, 2, 40)
 	season = SEASON_WINTER
 	map.sun_latitude = 45
 	season = SEASON_SPRING
-	sun_shadows_probe_assert(map.persistence_runtime_var("sun_latitude"), "latitude_not_saved")
+	sun_shadows_probe_assert(map.persistence_runtime_var("sun_latitude") && map.persistence_runtime_var("sun_sky") && map.persistence_runtime_var("sun_axial_tilt"), "latitude_not_saved")
+	sun_shadows_probe_other_worlds()
 
 	// Trees: one shared image per sun, swapped on phase changes, gone at night.
 	var/obj/structure/wild/sun_shadows_probe_tree/T1 = new(locate(2, 2, 1))
