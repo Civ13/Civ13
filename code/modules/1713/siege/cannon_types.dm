@@ -485,11 +485,18 @@
 	name = "Type 89 Mortar"
 	icon_state = "type89"
 	anchored = TRUE
-	ammotype = /obj/item/cannon_ball/mortar_shell/type89 || /obj/item/weapon/grenade/ww2/type91
+	ammotype = /obj/item/cannon_ball/mortar_shell/type89
 	explosion = TRUE
 	maxrange = 30
 	firedelay = 8
 	path = /obj/item/weapon/foldable/type89_mortar
+
+// The Type 89 also fires Type 91 hand grenades. A burning fuse is refused.
+/obj/structure/cannon/mortar/foldable/type89/accepts_round(obj/item/I)
+	if (istype(I, /obj/item/weapon/grenade/ww2/type91))
+		var/obj/item/weapon/grenade/ww2/type91/G = I
+		return !G.active
+	return ..()
 
 /obj/structure/cannon/mortar/foldable/generic
 	name = "foldable mortar"
@@ -512,7 +519,7 @@
 		return
 	usr.face_atom(src)
 	visible_message(SPAN_WARNING("[usr] starts to get \the [src] from the ground."))
-	for (var/obj/item/cannon_ball/mortar_shell/I in loaded)
+	for (var/obj/item/I in loaded)
 		I.loc = get_turf(src)
 		loaded -= I
 		visible_message(SPAN_WARNING("[usr] unloads \the [src]."))
@@ -526,13 +533,13 @@
 	return
 
 /obj/structure/cannon/mortar/foldable/attackby(obj/item/I as obj, mob/M as mob)
-	if (istype(I, ammotype))
+	if (accepts_round(I))
 		if (loaded.len)
 			to_chat(M, "<span class = 'warning'>There's already a [loaded[1]] loaded.</span>")
 			return
 		// load first and only slot
 		if (do_after(M, 45, src, can_move = TRUE))
-			if (M && in_range(src, M))
+			if (M && in_range(src, M) && !loaded.len && I.loc == M && accepts_round(I))
 				M.remove_from_mob(I)
 				I.loc = src
 				loaded += I

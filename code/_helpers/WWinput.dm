@@ -122,7 +122,7 @@
 							if (thing == toc1 || ispath(thing, toc1) || istype(thing, toc1))
 								pass()
 							else
-								toc2 -= toc1
+								toc2 -= thing
 
 			if (default)
 				. = input(C, message, title, default) in toc2

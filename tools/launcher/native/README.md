@@ -181,7 +181,8 @@ with a message.
 An optional `"update": {"git": "C:/Program Files/Git/cmd/git.exe", "branch": "master"}`
 updates the server before starting it: `git fetch origin <branch>`, then
 `git merge --ff-only FETCH_HEAD` (local uncommitted edits are kept; a diverged
-checkout stops), then the verified BYOND `dm.exe -max_errors 0 <world>.dme`, which
+checkout stops), then `git submodule update --init --recursive` for the shared
+code a game pins, then the verified BYOND `dm.exe -max_errors 0 <world>.dme`, which
 must report `0 errors, 0 warnings`. Any failed step leaves DreamDaemon unstarted.
 A server already listening on `port` is never updated, because it holds its `.dmb`.
 

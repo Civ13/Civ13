@@ -10,6 +10,8 @@
 // BEGIN_PREFERENCES
 #define DEBUG
 // END_PREFERENCES
+// The shared core (a git submodule), above the sorted list so its defines come first.
+#include "core\core_base.dme"
 // BEGIN_INCLUDE
 #include "code\__byond_version_compat.dm"
 #include "code\_macros.dm"
@@ -46,7 +48,6 @@
 #include "code\__defines\birth_charts.dm"
 #include "code\__defines\body_motion.dm"
 #include "code\__defines\calories.dm"
-#include "code\__defines\callback.dm"
 #include "code\__defines\castle_defences.dm"
 #include "code\__defines\chat.dm"
 #include "code\__defines\chemistry.dm"
@@ -63,7 +64,6 @@
 #include "code\__defines\gun.dm"
 #include "code\__defines\inventory_sizes.dm"
 #include "code\__defines\items_clothing.dm"
-#include "code\__defines\lazy_refs.dm"
 #include "code\__defines\maps.dm"
 #include "code\__defines\martial.dm"
 #include "code\__defines\material_roles.dm"
@@ -100,7 +100,6 @@
 #include "code\__defines\wiremod.dm"
 #include "code\__defines\world_z.dm"
 #include "code\__defines\WWinput.dm"
-#include "code\__defines\dcs\helpers.dm"
 #include "code\__defines\dcs\signals.dm"
 #include "code\__defines\agent_control.dm"
 #include "code\__defines\cooking.dm"
@@ -181,6 +180,7 @@
 #include "code\_onclick\hud\hover_name.dm"
 #include "code\_onclick\hud\hover_name_bottom.dm"
 #include "code\modules\visibility\creature_depth.dm"
+#include "code\modules\free_view\filming.dm"
 #include "code\modules\free_view\free_view.dm"
 #include "code\modules\free_view\standing.dm"
 #include "code\modules\visibility\los_context.dm"
@@ -212,9 +212,9 @@
 #include "code\controllers\mc\subsystem.dm"
 #include "code\controllers\subsystem\timer.dm"
 #include "code\datums\browser.dm"
-#include "code\datums\callback.dm"
 #include "code\datums\category.dm"
 #include "code\datums\configuration.dm"
+#include "code\datums\core_hooks_civ13.dm"
 #include "code\datums\datum.dm"
 #include "code\datums\deadline_queue.dm"
 #include "code\datums\http.dm"
@@ -223,10 +223,6 @@
 #include "code\datums\character_notes_ui.dm"
 #include "code\datums\progressbar.dm"
 #include "code\datums\vote.dm"
-#include "code\datums\lazy_fields.dm"
-#include "code\datums\lazy_ref.dm"
-#include "code\datums\repository.dm"
-#include "code\datums\weakref.dm"
 #include "code\datums\win_condition.dm"
 #include "code\datums\world_topic.dm"
 #include "code\datums\extensions\_defines.dm"
