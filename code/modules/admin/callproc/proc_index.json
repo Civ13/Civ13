@@ -14028,6 +14028,7 @@
 "/obj/structure/survey_console:take_sample": ["", "Drills a sample at the probe's cell, using battery. Returns a status message."],
 "/obj/structure/survey_console:try_move": ["dir", "Moves the probe one step in dir, using battery. Returns a status message."],
 "/obj/structure/survey_console:ui_html": ["message = null", "Returns the HTML for the console window, with an optional message."],
+"/obj/structure/swallowed:swallowed_icon": ["base_icon, base_state", "Returns the picture of a piece with the swallowed part cut off, made once per piece, side and depth."],
 "/obj/structure/synchroscope:read_out": ["mob/user", "Tells user what the synchroscope reads."],
 "/obj/structure/synchroscope:watched_device": ["", "Returns the switching device this synchroscope reads, or null."],
 "/obj/structure/table/glass:shatter": ["", "Shatters the glass table, dropping its frame and a shard and knocking down anyone on it."],

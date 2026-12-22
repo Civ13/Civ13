@@ -1,16 +1,16 @@
-"""Small finite authored-chapter topology prototype, not a native generator.
+"""Finite authored-chapter topology, not a native generator.
 
 It proves typed socket assembly and monotone abstract progression on an authored
 mask raster. It does not model native doors, sound, lighting, enemies or art.
 """
 from collections import Counter,deque
 from copy import deepcopy
-from .catalog import CATALOG,CATALOG_SHA256,HUBS,socket_cells,validate_catalog
+from .catalog import CATALOG,CATALOG_SHA256,HUBS,by_role,socket_cells,validate_catalog
 from .common import canonical_hash,stable_u64
 
 CONFIG='civ13-liminal-config/1';IR='civ13-liminal-topology/1'
-ALGORITHM='liminal-authored-chapter/0.1.0';PROFILE='INDOOR_LIMINAL-offline/1'
-CONFIG_KEYS={'schema','profile','seed','catalog_version','catalog_sha256','hub_allowlist','branch_alcove','actor_radius_tiles','min_spawn_exit_tiles','max_rooms','max_blueprint_tiles','max_candidates','max_search_states'}
+ALGORITHM='liminal-authored-chapter/0.2.0';PROFILE='INDOOR_LIMINAL-offline/1'
+CONFIG_KEYS={'schema','profile','seed','catalog_version','catalog_sha256','hub_allowlist','hub_count','lower_count','branch_alcove','actor_radius_tiles','min_spawn_exit_tiles','max_rooms','max_blueprint_tiles','max_candidates','max_search_states'}
 ZONES={frozenset(p) for p in [('OFFICE','BUFFER'),('BUFFER','UTILITY'),('UTILITY','EGRESS')]}
 OPPOSITE={'N':'S','S':'N','E':'W','W':'E'}
 
@@ -21,8 +21,8 @@ class Reject(ValueError):
 
 def preset(seed='liminal-0'):
     return dict(schema=CONFIG,profile='INDOOR_LIMINAL',seed=seed,catalog_version=CATALOG['version'],catalog_sha256=CATALOG_SHA256,
-                hub_allowlist=list(HUBS),branch_alcove=True,actor_radius_tiles=1,min_spawn_exit_tiles=16,
-                max_rooms=6,max_blueprint_tiles=4096,max_candidates=3,max_search_states=20000)
+                hub_allowlist=list(HUBS),branch_alcove=True,hub_count=3,lower_count=2,actor_radius_tiles=0,min_spawn_exit_tiles=60,
+                max_rooms=12,max_blueprint_tiles=8192,max_candidates=3,max_search_states=20000)
 
 
 def _validate_config(config,catalog=CATALOG):
@@ -34,9 +34,10 @@ def _validate_config(config,catalog=CATALOG):
     if c['catalog_version']!=catalog.get('version') or c['catalog_sha256']!=canonical_hash(catalog):return bad('catalog version/hash binding')
     if type(c['hub_allowlist']) is not list or not c['hub_allowlist'] or len(c['hub_allowlist'])!=len(set(c['hub_allowlist'])) or any(type(v) is not str or v not in HUBS for v in c['hub_allowlist']):return bad('nonempty unique authored HUB allowlist')
     if type(c['branch_alcove']) is not bool:return bad('branch_alcove must be boolean')
-    for key,lo,hi in [('actor_radius_tiles',0,1),('min_spawn_exit_tiles',1,256),('max_rooms',5,8),('max_blueprint_tiles',256,16384),('max_candidates',1,4),('max_search_states',1,100000)]:
+    for key,lo,hi in [('actor_radius_tiles',0,1),('min_spawn_exit_tiles',1,256),('hub_count',1,4),('lower_count',1,4),('max_rooms',6,16),('max_blueprint_tiles',256,16384),('max_candidates',1,4),('max_search_states',1,100000)]:
         if type(c[key]) is not int or not lo<=c[key]<=hi:return bad(key+' bounds')
-    if c['max_rooms']<5+int(c['branch_alcove']):return bad('authored chapter cannot fit max_rooms')
+    if c['hub_count']>len(c['hub_allowlist']):return bad('hub_count needs that many different hubs')
+    if c['max_rooms']<4+c['hub_count']*(1+int(c['branch_alcove']))+c['lower_count']:return bad('authored chapter cannot fit max_rooms')
     return []
 
 
@@ -98,7 +99,7 @@ def _schema(plan,catalog):
     if plan['algorithm_version']!=ALGORITHM or plan['profile_version']!=PROFILE or plan['content_version']!=catalog['version'] or plan['catalog_sha256']!=canonical_hash(catalog):raise Reject('VERSION','algorithm/profile/catalog identity mismatch')
     errors=validate_config(plan['configuration'],catalog)
     if errors or plan['seed']!=plan['configuration']['seed']:raise Reject('CONFIG','configuration identity/schema mismatch')
-    for name,cap in [('rooms',8),('links',12),('sealed_sockets',32),('spawns',4),('objectives',8),('exits',4)]:
+    for name,cap in [('rooms',16),('links',16),('sealed_sockets',32),('spawns',4),('objectives',8),('exits',4)]:
         if type(plan[name]) is not list or not (0 if name=='sealed_sockets' else 1)<=len(plan[name])<=cap:raise Reject('SCHEMA',name+' list bounds')
     if len(plan['rooms'])>plan['configuration']['max_rooms']:raise Reject('ROOM_BUDGET','too many rooms')
     room_ids=set();definitions=catalog['archetypes']
@@ -143,8 +144,8 @@ def validate(plan,catalog=CATALOG):
             for other in adjacency[rid]:
                 if r['zone']!=rooms[other]['zone'] and frozenset((r['zone'],rooms[other]['zone'])) not in ZONES:raise Reject('ZONE_ADJACENCY','unbuffered zone transition')
         roles=Counter(definitions[r['archetype']]['role'] for r in rooms.values())
-        expected=Counter({'ARRIVAL':1,'HUB':1,'TRANSITION':1,'SERVICE':1,'EXIT':1})
-        if c['branch_alcove']:expected['ALCOVE']=1
+        expected=Counter({'ARRIVAL':1,'HUB':c['hub_count'],'TRANSITION':1,'LOWER':c['lower_count'],'SERVICE':1,'EXIT':1})
+        if c['branch_alcove']:expected['ALCOVE']=c['hub_count']
         if roles!=expected:raise Reject('ROOM_PROGRAM','prototype requires exact authored chapter roles, not arbitrary corridor nodes')
         reached=set();todo=[plan['spawns'][0]['room']]
         while todo:
@@ -197,26 +198,50 @@ def validate(plan,catalog=CATALOG):
 
 def candidate(config,index,catalog=CATALOG,*,traversal='forward'):
     """Authored chapter grammar, deliberately not a general maze/level generator."""
-    definitions=catalog['archetypes'];cfg_hash=canonical_hash(config)
-    weights=[(name,definitions[name]['tags']['rarity_weight']) for name in sorted(config['hub_allowlist'])]
-    value=stable_u64(config['seed'],ALGORITHM,catalog['version'],PROFILE+':'+cfg_hash,'hub-choice','INDOOR_0',0,0,index)%sum(w for _,w in weights)
-    hub=None
-    for name,weight in weights:
-        if value<weight:hub=name;break
-        value-=weight
-    types=['arrival_vestibule',hub,'threshold_buffer','utility_gallery','extraction_airlock'];ids=['arrival','hub','threshold','service','exit']
-    axis=max(definitions[t]['height']//2 for t in types)+1;x=1;rooms=[]
-    for rid,archetype in zip(ids,types):
-        a=definitions[archetype];rooms.append(dict(id=rid,archetype=archetype,origin=[x,axis-a['height']//2],rotation=0,zone=a['zone']));x+=a['width']
-    links=[]
-    for a,b in zip(ids,ids[1:]):links.append(dict(id=a+'--'+b,a=dict(room=a,socket='E'),b=dict(room=b,socket='W'),kind='HUMAN_DOOR',width=3,requires_flags=['SERVICE_DONE'] if b=='exit' else [],native_admission='PENDING'))
-    if config['branch_alcove']:
-        r=rooms[1];a=definitions[hub];n=a['sockets']['N'];alcove=definitions['maintenance_alcove']
-        rooms.append(dict(id='alcove',archetype='maintenance_alcove',origin=[r['origin'][0]+n['offset']-alcove['sockets']['S']['offset'],r['origin'][1]+a['height']],rotation=0,zone='OFFICE'))
-        links.append(dict(id='hub--alcove',a=dict(room='hub',socket='N'),b=dict(room='alcove',socket='S'),kind='HUMAN_DOOR',width=3,requires_flags=[],native_admission='PENDING'))
+    definitions=catalog['archetypes'];cfg_hash=canonical_hash(config);hubs_wanted=config['hub_count']
+    def draw(stage,slot,names):
+        weights=[(name,definitions[name]['tags']['rarity_weight']) for name in sorted(names)]
+        value=stable_u64(config['seed'],ALGORITHM,catalog['version'],PROFILE+':'+cfg_hash,stage,'INDOOR_0',slot,0,index)%sum(w for _,w in weights)
+        for name,weight in weights:
+            if value<weight:return name
+            value-=weight
+    def several(stage,count,names):
+        """Different rooms while there are enough of them, then repeats."""
+        left=list(names);out=[]
+        for slot in range(count):
+            left=left or list(names);out.append(draw(stage,slot,left));left.remove(out[-1])
+        return out
+    hubs=several('hub-choice',hubs_wanted,config['hub_allowlist'])
+    # Below, the first room is one the players have just walked through.
+    twins=[h+'_below' for h in hubs];own=[n for n in by_role('LOWER',catalog) if not n.endswith('_below')]
+    lowers=[draw('lower-twin',0,twins)];lowers+=several('lower-choice',config['lower_count']-1,[n for n in twins+own if n!=lowers[0]])
+    stairs=draw('stairs-choice',0,by_role('TRANSITION',catalog))
+    top=[('arrival',draw('arrival-choice',0,by_role('ARRIVAL',catalog)))]+[(f'hub{i+1}',h) for i,h in enumerate(hubs)]
+    bottom=[(f'lower{i+1}',n) for i,n in enumerate(lowers)]+[('service',draw('service-choice',0,by_role('SERVICE',catalog))),('exit',draw('exit-choice',0,by_role('EXIT',catalog)))]
+    rooms=[];links=[];placed={}
+    def put(rid,archetype,x,y):
+        placed[rid]=dict(id=rid,archetype=archetype,origin=[x,y],rotation=0,zone=definitions[archetype]['zone']);rooms.append(placed[rid])
+    def join(a,sa,b,sb,flags=()):
+        links.append(dict(id=a+'--'+b,a=dict(room=a,socket=sa),b=dict(room=b,socket=sb),kind='HUMAN_DOOR',width=3,requires_flags=list(flags),native_admission='PENDING'))
+    # The upper row runs east to the stairs; the lower row comes back west beneath it.
+    x=0
+    for rid,name in top:
+        put(rid,name,x,-definitions[name]['sockets']['E']['offset']);x+=definitions[name]['width']
+    flight=definitions[stairs]['sockets'];put('stairs',stairs,x,-flight['W']['offset']);under=flight['W2']['offset']-flight['W']['offset']
+    for a,b in zip([r for r,_ in top],[r for r,_ in top][1:]):join(a,'E',b,'W')
+    join(top[-1][0],'E','stairs','W');before=('stairs','W2')
+    for rid,name in bottom:
+        x-=definitions[name]['width'];put(rid,name,x,under-definitions[name]['sockets']['E']['offset'])
+        join(*before,rid,'E',['SERVICE_DONE'] if rid=='exit' else []);before=(rid,'W')
+    alcoves=several('alcove-choice',hubs_wanted,by_role('ALCOVE',catalog)) if config['branch_alcove'] else []
+    for i,name in enumerate(alcoves):
+        hub=f'hub{i+1}';r=placed[hub];a=definitions[r['archetype']]
+        put(f'alcove{i+1}',name,r['origin'][0]+a['sockets']['N']['offset']-definitions[name]['sockets']['S']['offset'],r['origin'][1]+a['height']);join(hub,'N',f'alcove{i+1}','S')
+    west,south=(min(r['origin'][axis] for r in rooms)-1 for axis in (0,1))
+    for r in rooms:r['origin']=[r['origin'][0]-west,r['origin'][1]-south]
     by_id={r['id']:r for r in rooms};used={(e['room'],e['socket']) for link in links for e in [link['a'],link['b']]}
     sealed=sorted([dict(room=r['id'],socket=s) for r in rooms for s in definitions[r['archetype']]['sockets'] if (r['id'],s) not in used],key=lambda e:(e['room'],e['socket']))
-    first='alcove' if config['branch_alcove'] else 'hub'
+    first=('alcove' if alcoves else 'hub')+str(1+stable_u64(config['seed'],ALGORITHM,catalog['version'],PROFILE+':'+cfg_hash,'marker-room','INDOOR_0',0,0,index)%hubs_wanted)
     def anchor(rid,kind):return deepcopy(definitions[by_id[rid]['archetype']]['anchors'][kind][0])
     plan=dict(schema=IR,profile='INDOOR_LIMINAL',algorithm_version=ALGORITHM,profile_version=PROFILE,content_version=catalog['version'],catalog_sha256=canonical_hash(catalog),
               seed=config['seed'],logical_layer='INDOOR_0',native_z=None,configuration=deepcopy(config),rooms=rooms,links=links,sealed_sockets=sealed,
