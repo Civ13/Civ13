@@ -471,6 +471,7 @@
 #include "code\game\mob\living\simple_animal\simple_animal.dm"
 #include "code\game\mob\living\simple_animal\smooth_draw.dm"
 #include "code\game\mob\living\simple_animal\subtile_movement.dm"
+#include "code\game\mob\living\simple_animal\wide_bodies.dm"
 #include "code\game\mob\living\simple_animal\friendly\bats.dm"
 #include "code\game\mob\living\simple_animal\friendly\birds.dm"
 #include "code\game\mob\living\simple_animal\friendly\cat.dm"

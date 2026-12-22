@@ -398,3 +398,5 @@ listing was retained. These limits are not waived by a green workflow.
 `create_fire_haze.py` owns `icons/effects/fire_haze.dmi` ("haze", 64x64, four frames): the round feathered wisp fire smoke uses under the open sky, where the square indoor smoke state showed its edges. `--check` compares the committed sheet; `--preview` shows a lone wisp and a row of three.
 
 `create_modern_money.py` owns `icons/obj/modern_money.dmi`: the dollar and rouble notes, the ten rouble, one-gram gold and Bitcoin coins and their piles for `code/game/objects/items/stacks/money_modern.dm`. `--preview <png>` writes a review sheet.
+
+`create_animal_gaits.py` owns `icons/mob/gaits/`, the walk and run of every animal, made from the standing sprites in the `icons/mob` sheet of the same name. Run it again after changing an animal's standing sprite; `--check` verifies the committed sheets (it runs in `tests/animal_gaits/test_sources.py`). `jointed_gaits.py` draws the legs of horses, foals and camels anew on joints. `skinned_gaits.py` cuts the legs of the other large animals at the joints and turns the pieces; each has a plan there with the places of its joints in the standing sprite.

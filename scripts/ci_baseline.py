@@ -1058,7 +1058,7 @@ SUITES = {
                          'code/modules/persistence/region_travel.dm')},
     # Walking animals: the gait sheets, and pictures changed in mid-walk.
     'animal_gaits': {'files': ('tests/animal_gaits/test_sources.py',),
-        'paths': ('tests/animal_gaits/', 'tests/sprites/create_animal_gaits.py', 'tests/sprites/jointed_gaits.py',
+        'paths': ('tests/animal_gaits/', 'tests/sprites/create_animal_gaits.py', 'tests/sprites/jointed_gaits.py', 'tests/sprites/skinned_gaits.py',
                   'icons/mob/gaits/',
                   'code/game/mob/living/simple_animal/gaits.dm'),
         'shared_paths': ('code/game/mob/living/simple_animal/', 'code/modules/1713/complex_animal/',
