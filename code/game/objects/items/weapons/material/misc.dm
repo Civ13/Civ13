@@ -209,7 +209,7 @@
 						W.shatter()
 			else
 				if (!map || !map.check_caribbean_block(TARGETMOB, behind))
-					TARGETMOB.forceMove(behind)
+					TARGETMOB.knockback_to(behind)
 		for (var/obj/structure/ST in storey_contents(get_step(loc, user.dir), src))
 			if (ST.density == TRUE)
 				return
@@ -890,7 +890,7 @@
 								W.shatter()
 					else
 						if (!map || !map.check_caribbean_block(TARGETMOB, behind))
-							TARGETMOB.forceMove(behind)
+							TARGETMOB.knockback_to(behind)
 
 		for (var/mob/living/TARGETMOB in storey_contents(get_step(get_step(loc, ownerdir),ownerdir), src))
 			for (var/obj/structure/ST in storey_contents(get_step(loc, ownerdir), src))
@@ -925,7 +925,7 @@
 								W.shatter()
 					else
 						if (!map || !map.check_caribbean_block(TARGETMOB, behind))
-							TARGETMOB.forceMove(behind)
+							TARGETMOB.knockback_to(behind)
 							TARGETMOB.adjustBruteLoss(rand(2,4))
 
 /obj/item/weapon/material/spear/sarissa/update_icon()
