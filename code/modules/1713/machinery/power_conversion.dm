@@ -91,10 +91,10 @@
 	if ((IN in powersource.connections) || (powersource in IN.connections))
 		IN.connections -= powersource
 		powersource.connections -= IN
-		IN.rebuild_supply()
-		powersource.rebuild_supply()
+		IN.rebuild_supply(at_once = TRUE)
+		powersource.rebuild_supply(at_once = TRUE)
 	if (IN.rebuild_time < 0 || world.time - IN.rebuild_time >= 10)
-		IN.rebuild_supply()
+		IN.rebuild_supply(at_once = TRUE)
 	if (IN.component_id && IN.component_id == powersource.component_id)
 		return "Its input and output are one grid: another cable run joins them."
 	if (!IN.grid_current)
@@ -135,6 +135,7 @@
 	settle_feeders()
 	var/last_charge = charge_power
 	last_output = output_power
+	var/lapsed = world.time >= output_until
 	charge_power = 0
 	output_power = 0
 	output_until = 0
@@ -146,13 +147,15 @@
 		if (want > 0)
 			input_draw = IN.reserve_battery_charge(want / efficiency, TRUE)
 			output_power = round(input_draw * efficiency, 0.1)
-			output_until = world.time + 10
+			output_until = world.time + 20 // a second's leeway, see /obj/structure/civ_generator/proc/settle_generation()
 			if (output_power <= 0)
 				status = "Its input grid has no spare power."
 		IN.rebuild_supply()
-	// One that gave nothing last second and gives nothing now leaves its output grid as it was.
+	// One that gives what it gave last second leaves its output grid as it was.
+	// A change is published at once: the next converter on that grid works from it.
 	if (connected() && (output_power > 0 || last_output > 0))
-		powersource.rebuild_supply()
+		if (output_power != last_output || last_charge > 0 || lapsed || world.time - powersource.rebuild_time >= 10)
+			powersource.rebuild_supply(at_once = TRUE)
 	update_icon()
 
 /obj/structure/civ_generator/power_converter/stop_generation()

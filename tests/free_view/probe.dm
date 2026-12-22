@@ -108,6 +108,40 @@ var/free_view_runtime_error = FALSE
 	free_view_check(shown.render_source == walker.render_target, "and is shown as before when the dance ends")
 	walker.creature_depth_show()
 
+	// ---- The light of a lamp ----
+	for (var/list/lamp in list(list(0, 0, 0), list(0, 30, 0), list(90, -40, 0), list(270, 45, 16)))
+		var/off = lamp[2]
+		var/rise = lamp[3]
+		var/matrix/lies = free_view_beam(lamp[1], off, list(6, 26), rise)
+		// The map's planes turn the other way by off; what is drawn on them ends up here on the screen.
+		var/list/start = free_view_point(orbit_map_turn_matrix(-off), lies.c, lies.f)
+		free_view_check(free_view_near(start[1], 6) && free_view_near(start[2], 26), "turned to [lamp[1]] and [off] more, light starts on the lens ([start[1]], [start[2]])")
+		var/list/far = free_view_point(lies, 0, -100)
+		var/list/way = free_view_screen_offset(0, -100, lamp[1])
+		free_view_check(free_view_near(far[1] - lies.c, way[1]) && free_view_near(far[2] - lies.f, way[2]), "and falls on the same tiles")
+
+	// ---- Pictures of what lies ----
+	var/datum/free_view/L = new(null)
+	L.quarter = 90
+	var/obj/item/one = new(here)
+	var/obj/item/two = new(here)
+	var/image/first = L.lying_picture(one)[FREE_PIC_IMAGE]
+	var/image/second = L.lying_picture(two)[FREE_PIC_IMAGE]
+	free_view_check(first.appearance == second.appearance && second.loc == two && second.override, "two equal things on the ground share one look, each on its own")
+	two.color = "#FF0000"
+	second = L.lying_picture(two)[FREE_PIC_IMAGE]
+	free_view_check(first.appearance != second.appearance, "a thing that looks different has a look of its own")
+	L.quarter = 180
+	second = L.lying_picture(one)[FREE_PIC_IMAGE]
+	free_view_check(first.appearance != second.appearance, "and so has the same thing on another quarter")
+	var/image/bit = image(one.icon, one.icon_state)
+	free_view_check(!L.standing_overlays(list(bit)), "overlays without an offset stay as they are")
+	bit.pixel_x = 5
+	var/list/bits = L.standing_overlays(list(bit))
+	var/image/moved = bits[1]
+	free_view_check(!moved.pixel_x && moved.pixel_w == 5, "an overlay's offset is kept to the screen")
+	qdel(L)
+
 	// ---- The filming camera ----
 	for (var/list/shot in list(list(90, 8, 1), list(-360, 14, 1), list(720, 30, 0), list(30, 1, 5)))
 		var/turned = 0

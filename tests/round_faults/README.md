@@ -12,3 +12,7 @@ player keeps the football:
 bash scripts/cloud_byond_setup.sh   # once per container
 python3 tests/round_faults/native_probe.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
 ```
+
+`goal_probe.py` runs the same way on the football map: a goal counts once, the
+ball lies in the net where nobody can take it, and goes back to its spot after
+2.5 seconds, or later when a save holds it.

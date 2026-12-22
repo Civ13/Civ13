@@ -407,6 +407,15 @@
       "/obj/item/stack/material/copper": 40
     }
   },
+  "/obj/structure/ils/docking_beacon": {
+    "tools": [
+      "wrench"
+    ],
+    "inputs": {
+      "/obj/item/stack/material/copper": 2,
+      "/obj/item/stack/material/glass": 1
+    }
+  },
   "/obj/structure/grid_panel": {
     "tools": [],
     "inputs": {

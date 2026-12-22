@@ -77,7 +77,6 @@
 "bC" = (/obj/covers/wood_ship,/mob/living/simple_animal/hostile/human/voyage/spanish,/turf/floor/broken_floor,/area/caribbean/sea/bottom)
 "bD" = (/obj/covers/wood_ship,/obj/structure/barricade/ship/blue/b9,/turf/floor/broken_floor,/area/caribbean/sea/bottom/roofed)
 "if" = (/obj/covers/wood_ship,/obj/structure/window/barrier/ship/blue/bport9,/turf/floor/broken_floor,/area/caribbean/sea/bottom)
-"kV" = (/obj/structure/ship_bow,/turf/floor/beach/water/deep/saltwater,/area/caribbean/sea/bottom)
 "Ly" = (/obj/covers/wood_ship,/obj/structure/window/barrier/ship/blue/bport3/south,/obj/structure/cannon/modern/voyage/autofire,/turf/floor/broken_floor,/area/caribbean/sea/bottom)
 "YJ" = (/obj/covers/wood_ship,/obj/structure/barricade/ship/blue/b10,/turf/floor/broken_floor,/area/caribbean/sea/bottom/roofed)
 
@@ -118,7 +117,7 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabgbaaZbababcbdbdbdbdbdbdbdbdbebdbdbdbdbdbdbdbd
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabgbabababjbkbdbdbdbvbdbdbdbdbdbdbdbvbdbdbdbdbdbdbdbdbfaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabgbababababnbwbdbdbdbCbdbdbdbdbdbdbdbCbdbdbdbdbdbdbdbfaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabxbybzbabAbnbdbdbdbpbdbBbdbdbdbdbdbdbBbpbdbdbdbdbdaWbfaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabxbDbDbDYJbqbqLybqbqbqbqbqLybqbqbqbqbqLybqbqbqbqbqifkVaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabxbDbDbDYJbqbqLybqbqbqbqbqLybqbqbqbqbqLybqbqbqbqbqifaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

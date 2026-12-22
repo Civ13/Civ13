@@ -145,14 +145,13 @@
 /proc/vehicle_hull_look(list/look)
 	return look && vehicle_hull_sheet(look[1], FALSE) != null
 
-/// Sets whether the hull's tracks run, redrawing the frames between the ends when that changes.
+/// Sets whether the hull's tracks run, redrawing her frames when that changes.
 /obj/structure/vehicleparts/axis/proc/hull_run(running)
 	if (hull_running == running)
 		return
 	hull_running = running
 	for (var/obj/structure/vehicleparts/frame/F in body_looks)
-		// The ends are redrawn with what is mounted on them.
-		if (!F.mwheel && vehicle_hull_look(body_looks[F]))
+		if (vehicle_hull_look(body_looks[F]))
 			F.update_icon()
 
 /// Hides the frame's own floor picture while its hull draws one, or puts it back.

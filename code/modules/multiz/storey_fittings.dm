@@ -159,6 +159,7 @@
 /obj/proc/storey_fitting_show()
 	if (!storey_fitting)
 		return
+	storey_things_laid = TRUE // storey_world_queries.dm
 	var/obj/structure/loft/L = loft_at(get_turf(src), storey_fitting)
 	invisibility = seen_from_below() ? 0 : L ? L.hide_level : storey_hide_level(storey_fitting)
 	layer = STOREY_FITTING_LAYER

@@ -231,7 +231,7 @@
 
 /// Gives this NPC its figure overhead for the room below, when its storey shows walkers; takes it away when not.
 /mob/living/simple_animal/proc/npc_loft_cues()
-	if (!loft_floor || !loft_floor.shows_walkers)
+	if (!loft_floor || !loft_floor.walkers_seen_below())
 		npc_loft_cues_clear()
 		return
 	if (loft_tread && !QDELETED(loft_tread))
@@ -335,7 +335,7 @@
 	if (npc_subtile_pursuit)
 		npc_subtile_stop_pursuit()
 	// A lost figure gets made again; one that strayed follows.
-	if (loft_floor.shows_walkers ? (!loft_tread || QDELETED(loft_tread)) : !!loft_tread)
+	if (loft_floor.walkers_seen_below() ? (!loft_tread || QDELETED(loft_tread)) : !!loft_tread)
 		npc_loft_cues()
 	if (loft_tread)
 		if (loft_tread.loc != loc)
