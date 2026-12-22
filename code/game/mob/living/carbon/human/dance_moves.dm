@@ -556,7 +556,12 @@
 /obj/effect/dance_rig/proc/stride(time, backwards = FALSE)
 	var/turf/from = owner.loc
 	striding = TRUE
+	// The slide below draws this step, as one walked at that pace (agent_movement.dm); without
+	// this Move() draws another one first, and the dancer jumps back a tile at every step.
+	owner.human_tile_walking_step = TRUE
+	owner.human_tile_walk_time = time
 	step(owner, backwards ? turn(facing, 180) : facing)
+	owner.human_tile_walking_step = FALSE
 	if (backwards)
 		owner.set_dir(facing)
 	home_dir = owner.dir
