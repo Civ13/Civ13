@@ -89,3 +89,9 @@ There are 6 ship classes ingame. The starting player's ship is a **Flute** (size
 
 ### Islands
 Use the ship's map to plan visits and approach an encounter through the wheel's available choices. Take supplies and communicate with the crew remaining aboard. Plan the return journey before departure is announced.
+
+Every chart is different, but an island stays the same for the whole round, so you can sail back to one you know. The mark on the chart shows its shape: a single island, a cove between two capes, two islands, three islets, or an island with small ones beside it. Wade along the sandbars to cross between them.
+
+There are palm islands, jungles, dry scrub, marshes, rocky crags and volcanoes. Jungles and crags have a stream of fresh water, and palm and scrub islands have a pool. Expect wild animals, and sometimes people who do not want you there. One pirate town is somewhere on every chart.
+
+A beach always lies straight across from the ship's grappling hooks. What you take from an island is gone when you come back.
