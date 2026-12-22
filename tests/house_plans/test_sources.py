@@ -3,7 +3,11 @@ house_designer.dm): every part the planner offers is described and costs what
 its recipe says, the sheet reads the code and the window's page is sound.
 The rules themselves are proved by the native probe (run.py). Stdlib only.
 """
+import json
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -194,6 +198,83 @@ class HouseDesignerPage(unittest.TestCase):
         data = DESIGNER.split('/proc/house_designer_data(', 1)[1].split('\n\t)\n', 1)[0]
         for key in re.findall(r'^\t\t"(\w+)" = ', data, re.M):
             self.assertIn('DATA.' + key, self.page, key)
+
+
+def page_data():
+    """What the server gives the window of its parts, read from the tables."""
+    def text(body, field):
+        found = re.search(r'"%s" = "?([^",)]+)' % field, body)
+        return found.group(1) if found else ''
+    tiers = dict(re.findall(r'^#define (BUILDING_TIER_\w+) (\d+)', (ROOT / 'code/__defines/building_tiers.dm').read_text(encoding='utf-8'), re.M))
+    number = lambda value: int(tiers.get(value, value or 0))
+    def rows(name):
+        block = PLAN.split('/proc/%s()' % name, 1)[1].split('\treturn table', 1)[0]
+        return re.findall(r'^\t\t"(\w)" = list\((.*)\),$', block, re.M)
+    marks = lambda body: ['blocks'] if '"solid" = TRUE' in body else []
+    return {
+        'REF': '', 'SIDE': 20, 'STOREYS': 6, 'PART': 900, 'MAX': 20000, 'NOTES': 10, 'NOTELEN': 80, 'START': ['house', [], [], []], 'FIRST': 1,
+        'PIECES': [[key, text(body, 'name'), text(body, 'kind'), number(text(body, 'tier')), number(text(body, 'reach')), int('"masonry" = TRUE' in body),
+                    number(text(body, 'distance')), number(text(body, 'plus')), number(text(body, 'brace_reach')), marks(body)] for key, body in rows('house_plan_pieces')],
+        'FLOORS': [[key, text(body, 'name'), 0, int('"cellar" = TRUE' in body)] for key, body in rows('house_plan_floors')],
+        'ROOFS': [[key, text(body, 'name')] for key, body in rows('house_plan_roofs')],
+        'FURN': [[key, text(body, 'name'), marks(body)] for key, body in rows('house_plan_furniture')],
+        'MARKS': [['blocks', 'blocks the way']],
+    }
+
+
+def empty_house(width, height, storeys):
+    """Bare walls round width by height tiles of floor, roofed, with a door to the south."""
+    return [[s, x, y, 'w', ('D' if s == 1 and y == height + 2 and x == (width + 3) // 2 else 'T') if x in (1, width + 2) or y in (1, height + 2) else '', 'w', '']
+            for s in range(1, storeys + 1) for y in range(1, height + 3) for x in range(1, width + 3)]
+
+
+@unittest.skipUnless(shutil.which('node'), 'node not installed')
+class PlacePillars(unittest.TestCase):
+    """The window's "Place pillars", run by pillars_check.js on bare houses and on every ready room without its supports."""
+
+    def place(self, plans):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'data.json'
+            path.write_text(json.dumps({'data': page_data(), 'plans': plans}), encoding='utf-8')
+            run = subprocess.run(['node', str(ROOT / 'tests/house_plans/pillars_check.js'), str(OBJECTS / 'house_designer.dm'), str(path)],
+                                 capture_output=True, text=True, timeout=120)
+        self.assertEqual(run.returncode, 0, run.stderr[-2000:])
+        result = json.loads(run.stdout)
+        self.assertEqual(result['faults'], [])
+        return result
+
+    def test_bare_houses_take_the_fewest(self):
+        # One storey: the least there can be. Two: no more than byond-devtools' own layouts, which stand the same on both.
+        sizes = [(3, 2, 1, 0), (5, 5, 1, 1), (10, 8, 1, 2), (9, 9, 1, 1), (18, 9, 1, 3), (18, 18, 1, 9), (8, 7, 2, 6), (10, 10, 2, 8), (12, 11, 2, 12), (17, 11, 2, 18)]
+        result = self.place([{'name': '%d by %d, %d' % (w, h, s), 'tiles': empty_house(w, h, s), 'most': most} for w, h, s, most in sizes])
+        for (_, _, storeys, most), count in zip(sizes, result['pillars']):
+            if storeys == 1:
+                self.assertEqual(count, most)
+        self.assertEqual(result['said'][0], 'Every roof is held up already.')
+        self.assertEqual(result['said'][2], 'Placed 2 roof supports.')
+
+    def test_picked_pillar_and_what_cannot_be_held(self):
+        bare = [tile[:5] + ['', ''] for tile in empty_house(5, 5, 1)]
+        result = self.place([{'name': 'stone', 'tiles': empty_house(9, 9, 1), 'piece': 'P'}, {'name': 'no roof', 'tiles': bare},
+                             {'name': 'full', 'tiles': [tile[:6] + ['' if tile[4] else 't'] for tile in empty_house(5, 5, 1)], 'open': True}])
+        self.assertIn('stone pillars', result['said'][0])
+        self.assertEqual(result['said'][1:], ['Draw the roofing first: pillars go where a roof needs them.', '9 roof tiles still need holding up: see the checks.'])
+
+    def test_every_ready_room_is_held_and_stays_open(self):
+        rooms = json.loads((OBJECTS / 'room_plans.json').read_text(encoding='utf-8'))
+        plans = []
+        for kind, sizes in rooms['plans'].items():
+            for size, drawings in sizes.items():
+                for number, runs in enumerate(drawings):
+                    tiles = []
+                    for run in runs.split(';'):
+                        s, x, y, count, keys = run.split(',')
+                        floor, piece, roof, furniture = (keys + '-')[:4].replace('-', ' ')
+                        for step in range(int(count)):
+                            tiles.append([int(s), int(x) + step, int(y), floor.strip(), '' if piece == 'R' else piece.strip(), roof.strip(), furniture.strip()])
+                    plans.append({'name': '%s %s %d' % (kind, size, number), 'tiles': tiles})
+        self.assertGreater(len(plans), 100)
+        self.place(plans)
 
 
 if __name__ == '__main__':

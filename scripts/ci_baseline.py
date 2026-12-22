@@ -2224,7 +2224,8 @@ SUITES = {
             'code/game/objects/house_plan_pegs.dm', 'code/game/objects/build_markers.dm',
             'code/__defines/build_markers.dm', 'icons/obj/build_markers.dmi',
             'code/modules/naval/draught_kinds.dm', 'code/modules/naval/ship_draught.dm',
-            'code/modules/paintings/design_codes.dm', 'config/crafting/material_recipes_global.txt')},
+            'code/modules/paintings/design_codes.dm', 'code/game/objects/room_plans.json',
+            'code/__defines/building_tiers.dm', 'config/crafting/material_recipes_global.txt')},
     # Contraptions Planner source wiring; native design behavior is in the mechanisms probe.
     'contraption_plans': {'files': ('tests/contraption_plans/test_sources.py',),
         'paths': ('tests/contraption_plans/',), 'shared_paths': (
