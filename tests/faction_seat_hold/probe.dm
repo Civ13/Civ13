@@ -17,6 +17,8 @@ var/global/list/probe_failures = list()
 var/global/datum/probe_activity/player_activity = new
 
 /mob/living/human
+	var/colony_origin = null
+	var/colony_origin_leader = FALSE
 	var/civilization = "none"
 	var/leader = FALSE
 	var/list/faction_perms = list(0,0,0,0)

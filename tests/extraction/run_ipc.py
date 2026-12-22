@@ -71,7 +71,9 @@ def main():
         # This historical linking fixture deliberately contains opaque legacy
         # equipment. Production graph projection is covered by the full-source
         # equipment/economics runners; here it reports detail unavailable.
-        (target / 'adapters.dm').write_text('/datum/extraction_equipment_codec/proc/validate(list/graph)\n\treturn FALSE\n')
+        (target / 'adapters.dm').write_text('/datum/extraction_equipment_codec/proc/validate(list/graph)\n\treturn FALSE\n'
+            + '#define EXTRACTION_GENERATOR_TANK 30\n'
+            + ''.join(f'/proc/extraction_{part}_valid(list/P)\n\treturn TRUE\n' for part in ('pouch', 'tasks', 'travel', 'progress')))
         (target / 'probe.dme').write_text(''.join(f'#include "{name}"\n' for name in ['adapters.dm'] + files + ['probe.dm']))
         built = current.run_compiler([str(compiler), '-max_errors', '0', 'probe.dme'], cwd=target,
                                capture_output=True, text=True, timeout=60, creationflags=flags)

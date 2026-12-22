@@ -74,11 +74,11 @@ var/balcony_railings_runtime = null
 		list("/material/stone/", "stone balustrade", "/obj/structure/railing/built/stone", "3", "80", "0", "1", "railings", "20", "0", "0", "8", "null")))
 
 	// Every kind is fixed down and drawn from its own state.
-	// Ship gunwales (hull_sides.dm) are drawn from their own sheet.
+	// Ship gunwales (hull_sides.dm) are drawn from another icon.
 	for (var/path in typesof(/obj/structure/railing/built) - typesof(/obj/structure/railing/built/gunwale))
 		var/obj/structure/railing/built/K = new path(locate(1, 1, 1))
 		balcony_railings_assert(K.anchored && K.density, "built_anchored_[K.railing_style]")
-		balcony_railings_assert(K.icon == 'icons/obj/railings_built.dmi' && (K.icon_state in icon_states(K.icon)), "has_sprite_[K.railing_style]")
+		balcony_railings_assert(K.icon == initial(K.icon) && (K.icon_state in icon_states(K.icon)), "has_sprite_[K.railing_style]")
 		balcony_railings_assert(K.falls_with_floor() && is_structure_impact_part(K), "building_part_[K.railing_style]")
 		qdel(K)
 

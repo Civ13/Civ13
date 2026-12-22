@@ -75,8 +75,8 @@ var/telecom_failures = 0
 		S.prepared = TRUE
 		S.program = "medical"
 		R.enabled = TRUE
-		S.powersource = C
-		R.powersource = C
+		SET_LAZY_ON(S, powersource, C)
+		SET_LAZY_ON(R, powersource, C)
 		C.connections |= S
 		C.connections |= R
 		var/mob/living/human/telecom_fixture/listener = new(locate(4,4,1))
@@ -101,7 +101,7 @@ var/telecom_failures = 0
 		map.ordinal_age = 8
 		var/obj/structure/telecom/relay/course_relay = new(locate(3,4,1))
 		course_relay.enabled = TRUE
-		course_relay.powersource = C
+		SET_LAZY_ON(course_relay, powersource, C)
 		C.connections |= course_relay
 		R.enabled = FALSE
 		listener.station_heard = 0
@@ -185,8 +185,8 @@ var/telecom_failures = 0
 		qdel(listener)
 		var/obj/item/weapon/telephone/landline/P = new(locate(3,3,1))
 		var/obj/item/weapon/telephone/landline/Q = new(locate(4,3,1))
-		P.powersource = C
-		Q.powersource = C
+		SET_LAZY_ON(P, powersource, C)
+		SET_LAZY_ON(Q, powersource, C)
 		P.name = "saved phone P"
 		Q.name = "saved phone Q"
 		C.connections |= P
@@ -222,7 +222,7 @@ var/telecom_failures = 0
 		D.connections |= other_supply
 		other_supply.connections |= D
 		C.connections -= Q
-		Q.powersource = D
+		SET_LAZY_ON(Q, powersource, D)
 		D.connections |= Q
 		C.connections |= D
 		D.connections |= C
@@ -258,8 +258,8 @@ var/telecom_failures = 0
 		long_supply.connections |= left
 		var/obj/item/weapon/telephone/landline/long_phone = new(locate(1,6,1))
 		var/obj/item/weapon/telephone/landline/far_phone = new(locate(200,6,1))
-		long_phone.powersource = left
-		far_phone.powersource = right
+		SET_LAZY_ON(long_phone, powersource, left)
+		SET_LAZY_ON(far_phone, powersource, right)
 		left.connections |= long_phone
 		right.connections |= far_phone
 		telecom_check(long_phone.dial(far_phone.phonenumber) && far_phone.answer() && left.component_size == 200, "200-cable route has no telecom cable-count cutoff")
@@ -273,8 +273,8 @@ var/telecom_failures = 0
 		var/obj/structure/telecom/terminal/U = new(locate(4,3,1))
 		T.enabled = TRUE
 		U.enabled = TRUE
-		T.powersource = C
-		U.powersource = C
+		SET_LAZY_ON(T, powersource, C)
+		SET_LAZY_ON(U, powersource, C)
 		C.connections |= T
 		C.connections |= U
 		telecom_check(T.send_network_message("local test") == 1 && !T.send_network_message("rate limited"), "terminals share power cable and rate limit")
@@ -304,7 +304,7 @@ var/telecom_failures = 0
 		telecom_check(shard_group.configure(fixture_group) && ("beta" in shard_group.peers), "fixture region group with one peer")
 		var/obj/structure/telecom/relay/relay = new(locate(2,4,1))
 		relay.enabled = TRUE
-		relay.powersource = C
+		SET_LAZY_ON(relay, powersource, C)
 		C.connections |= relay
 		telecom_check(civ_relay_key_valid("village-1") && !civ_relay_key_valid("Village") && !civ_relay_key_valid("") && !civ_relay_key_valid("abcdefghijklmnopq"), "network key charset and length")
 		telecom_check(relay.running() && !relay.on_air(), "powered relay with antenna runs but is off the air without a key")
