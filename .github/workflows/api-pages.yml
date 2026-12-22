@@ -17,8 +17,9 @@ permissions:
 concurrency:
   group: api-pages
   cancel-in-progress: false
-# Publishes to the gh-pages branch (scripts/publish_pages.py): this workflow owns
-# everything except wiki/, which wiki.yml publishes. GitHub Pages serves that branch.
+# This workflow owns everything on the site except wiki/, which wiki.yml publishes.
+# scripts/publish_pages.py stages builds on gh-pages-next and promotes them to
+# gh-pages, the branch GitHub Pages serves, when no deployment is under way.
 jobs:
   build:
     if: github.repository == 'Civ13/Civ13' && (github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch')
@@ -139,8 +140,11 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      actions: read
     concurrency:
-      group: pages
+      # One group per part: a waiting publish is only ever replaced by a newer
+      # build of the same part.
+      group: pages-root
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -152,5 +156,9 @@ jobs:
         with:
           name: pages-root-${{ github.sha }}-${{ github.run_id }}
           path: ${{ runner.temp }}/pages-root
-      - name: Publish to gh-pages (everything except wiki/)
+      - name: Stage on gh-pages-next (everything except wiki/)
         run: python3 -B scripts/publish_pages.py --part root --source "$RUNNER_TEMP/pages-root"
+      - name: Put it live unless a deployment is under way
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/publish_pages.py --promote

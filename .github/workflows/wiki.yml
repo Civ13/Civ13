@@ -1,10 +1,10 @@
 name: Wiki
 
 # Builds and checks the player wiki (wiki/) and, on master, publishes it to the
-# wiki/ folder of the gh-pages branch (https://civ13.github.io/Civ13/wiki/).
-# The API reference and Crafting Atlas publish to the rest of that branch from
-# api-pages.yml; both share the "pages" concurrency group. Wiki-only changes do
-# not compile the game (scripts/select-ci.py).
+# wiki/ folder of the site (https://civ13.github.io/Civ13/wiki/). The API reference
+# and Crafting Atlas publish to the rest of it from api-pages.yml. Both stage on
+# gh-pages-next; scripts/publish_pages.py --promote puts that live. Wiki-only
+# changes do not compile the game (scripts/select-ci.py).
 
 on:
   push:
@@ -79,8 +79,11 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      actions: read
     concurrency:
-      group: pages
+      # One group per part: a waiting publish is only ever replaced by a newer
+      # build of the same part.
+      group: pages-wiki
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -91,8 +94,12 @@ jobs:
         with:
           name: wiki-html-${{ github.sha }}
           path: ${{ runner.temp }}/wiki-html
-      - name: Publish to gh-pages/wiki
+      - name: Stage on gh-pages-next/wiki
         run: python3 -B scripts/publish_pages.py --part wiki --source "$RUNNER_TEMP/wiki-html"
+      - name: Put it live unless a deployment is under way
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/publish_pages.py --promote
 
   markdownlint:
     # Advisory: reports style problems in the job log without failing the PR.
