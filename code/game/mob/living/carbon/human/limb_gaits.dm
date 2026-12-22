@@ -52,6 +52,9 @@ var/global/list/limb_gait_tracks = null
 /mob/living/human/proc/limb_moved(dx, dy, time)
 	if ((!dx && !dy) || time <= 0)
 		return
+	var/mob/living/simple_animal/mount = riding ? riding_mob : null
+	if (istype(mount) && !isDeleted(mount))
+		mount.gait_moved(dx, dy, time) // the horse's legs, not the rider's
 	if (dance_rig && dance_rig.striding)
 		return // the dance steps
 	if (buckled || riding || pulledby || !body_motion_watched() || !limbs_can())

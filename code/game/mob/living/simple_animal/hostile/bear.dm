@@ -58,6 +58,7 @@
 	..()
 	if(src.cub && !src.growing)
 		growing = TRUE //No need to set it all again if its already growing
+		gait_stop()
 		icon = 'icons/mob/animal_64.dmi'
 		icon_state = "[btype]bear_cub"
 		icon_living = "[btype]bear_cub"
@@ -71,6 +72,7 @@
 		spawn(4500)
 			cub = FALSE
 			growing = FALSE
+			gait_stop()
 			icon_state = "[btype]bear"
 			icon_living = "[btype]bear"
 			icon_dead = "[btype]bear_dead"

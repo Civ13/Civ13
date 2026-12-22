@@ -392,6 +392,7 @@
 	if (istype(dragged, /mob/living/simple_animal))
 		// Its own step hook stands down while it is dragged (npc_tile_step_moved).
 		var/mob/living/simple_animal/animal = dragged
+		animal.gait_moved(dx, dy, time)
 		animal.npc_smooth_slide(dx, dy, time)
 		return
 	if (ismob(dragged))

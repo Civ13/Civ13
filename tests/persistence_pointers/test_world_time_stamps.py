@@ -35,6 +35,7 @@ REVIEWED = {
     'limb_work_text_time': 'declared var/tmp on humans (limb_work.dm), so never saved; when they last said what they are doing',
     'limb_music_note': 'declared var/tmp on humans (limb_music.dm), so never saved; when the last note was played',
     'limb_music_ready': 'declared var/tmp on humans (limb_music.dm), so never saved; when the next stroke may start',
+    'gait_until': 'declared var/tmp on animals (gaits.dm), so never saved; when a walking animal next stands still',
     'water_step_time': 'declared var/tmp on humans (water_line_slide.dm), so never saved',
     'loft_under_keyed_at': 'declared var/tmp on humans (loft_storeys.dm), so never saved',
     'hvac_next_crawl': 'declared var/tmp on humans (hvac_ducts.dm), so never saved',
