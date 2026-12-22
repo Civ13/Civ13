@@ -2749,6 +2749,7 @@
 #include "code\modules\space\water_scarcity.dm"
 #include "code\modules\station_cargo\station_cargo.dm"
 #include "code\modules\station_events\station_events.dm"
+#include "code\modules\station_persistence\station_characters.dm"
 #include "code\modules\station_science\station_science.dm"
 #include "code\modules\station_security\station_security.dm"
 #include "code\modules\station_shift\station_shift.dm"
