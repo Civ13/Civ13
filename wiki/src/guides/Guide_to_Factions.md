@@ -148,7 +148,7 @@ Members can post design sheets on the work board, so everyone knows what the fac
 
 **Ordering a room.** **Order a room** needs no sheet. Pick the room (living room, bedroom, kitchen, workshop, store, tavern or meeting hall), its size, and timber or stone. It has no site until someone chooses one, as above.
 
-**Ordering a workshop.** **Order a workshop** asks for an automobile workshop, aircraft hangar, airship yard, submarine pen, shipyard office or slipway. It counts as built when any member builds one.
+**Ordering a workshop.** **Order a workshop** asks for an automobile workshop, aircraft hangar, airship yard, submarine pen, shipyard office, slipway or rail works. It counts as built when any member builds one.
 
 **Ordering a runway.** **Order a runway** asks for a strip 3 by 16, 5 by 24 or 5 by 32 tiles, at 1 stone a tile. A member [working while away](#building-while-away) chooses the ground and pegs it out. Then anyone in the faction can lay the tiles. To choose the ground yourself, [lay it by hand](Guide_to_Aircraft.md#laying-a-runway) without an order.
 
@@ -251,7 +251,7 @@ They won't close the last way between their bed and your stockpiles, so draw a d
 
 #### Building vehicles while away
 
-Members who work while away can build a vehicle at a workshop your faction built, one a posted plan names, or one in sight of your stockpiles. They take vehicles posted on the [work board](#the-work-board) first: land vehicles at an automobile workshop, planes at an aircraft hangar, submarines at a submarine pen and ships at a [slipway](#building-ships-while-away). The board says what a plan is waiting for. If none can be built, and there are far more loose goods than they can carry on foot, they design a truck of their own. They don't fly planes or sail ships and submarines.
+Members who work while away can build a vehicle at a workshop your faction built, one a posted plan names, or one in sight of your stockpiles. They take vehicles posted on the [work board](#the-work-board) first: land vehicles at an automobile workshop, planes at an aircraft hangar, submarines at a submarine pen, ships at a [slipway](#building-ships-while-away), [airships](#building-airships-while-away) at an airship yard and [trains](#building-trains-while-away) at a rail works. The board says what a plan is waiting for. If none can be built, and there are far more loose goods than they can carry on foot, they design a truck of their own. They don't fly planes and airships, sail ships and submarines, or drive trains.
 
 - **The workshop:** it needs power, a free bay and a coil of cable laid beside it. If a posted vehicle has no workshop that can build it, a member proposes one on the work board. They also propose one when your faction needs a truck and has fuel for it. Nobody builds it until the leader or an officer approves it.
 - **Materials:** your stockpiles must hold everything the vehicle takes before they start. They make the wheels from steel, and the design sheet from planks if there is no blank one.
@@ -272,9 +272,9 @@ Members with the vehicles job also mend the vehicles your faction built, those l
 
 - **What they mend:** broken engines, worn wheels and tracks, holed fuel tanks, damaged walls and glass, and a plane's airframe, landing gear, blades and canopy.
 - **What it takes:** the same tools, material and time as the [Inspect window](Guide_to_Vehicle_Maintenance.md#the-inspect-window). Keep a welding tool, a wrench, steel, glass and cloth in your stockpiles. They put the tools back when they are done.
-- **What they leave to you:** fitting missing parts, spare wheels, lights and upgrades, and all work on ships and trains.
+- **What they leave to you:** fitting missing parts, spare wheels, lights and upgrades, and all work on ships, airships and trains.
 
-**Faction Vehicles** on the **Faction tab** lists these vehicles, and any built from a posted plan at an automobile workshop, aircraft hangar, submarine pen or slipway. It shows who built each one and where it was last seen.
+**Faction Vehicles** on the **Faction tab** lists these vehicles, and any built from a posted plan at an automobile workshop, aircraft hangar, submarine pen, slipway, airship yard or rail works. It shows who built each one and where it was last seen.
 
 ##### Building ships while away
 
@@ -282,6 +282,19 @@ Members with the vehicles job also mend the vehicles your faction built, those l
 - **The berth:** the slipway must face open water with room for the ship. If it faces the wrong way, they turn it with a wrench from a stockpile.
 - **The ship:** your stockpiles must hold everything she takes, engine parts included. They fit her piece by piece from the slipway.
 - **The launch:** they launch her once nobody is aboard or standing close by.
+
+##### Building airships while away
+
+- **The yard:** they use an airship yard your faction built, one the plan names, or one in sight of your stockpiles. If there is none, a member proposes one on the work board. It needs a cable that carries 20 power, and clear, level ground to the northeast as large as the airship.
+- **Materials:** once your stockpiles hold everything she takes, they load the yard with it, and only as much as she costs. They set the engine's machine parts down beside the yard.
+- **When it is done:** she stands on the ground by the yard, held in place. Fill her gas cells and fuel tanks before you [cast off](Guide_to_Aircraft.md#crewed-airships).
+
+##### Building trains while away
+
+- **The rail works:** they use one your faction built or one the plan names. If there is none, a member proposes one on the work board.
+- **The track:** lay it yourself. It must be straight, as long as the longest train on the board, with a clear tile either side. An ordered rail works goes beside track like that near your stockpiles.
+- **Materials:** once your stockpiles hold everything the train takes, they load the works with it, and only as much as it costs.
+- **When it is done:** the train stands on the track, coupled up. Fuel and water its engines before you [drive](Guide_to_Trains.md). Nobody may stand where it is to be built.
 
 **Setting them.** Any member can read **Work Details** on the **Faction tab**. The leader, or an officer with the stockpiles power, picks a job there and who does it:
 

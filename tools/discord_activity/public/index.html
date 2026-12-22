@@ -36,8 +36,9 @@
   <aside id="side">
     <div id="log" role="log" aria-label="Chat"></div>
     <form id="talk">
-      <select id="how" aria-label="Say or act"><option value="say">Say</option><option value="emote">Act</option></select>
-      <input id="words" maxlength="1024" autocomplete="off" enterkeyhint="send" aria-label="What to say or do">
+      <div id="fits" role="listbox" aria-label="Commands" hidden></div>
+      <select id="how" aria-label="Say, emote or command"><option value="say">Say</option><option value="emote">Emote</option><option value="command">Command</option></select>
+      <input id="words" maxlength="1024" autocomplete="off" enterkeyhint="send" aria-controls="fits">
       <button>Send</button>
     </form>
     <div id="hands">

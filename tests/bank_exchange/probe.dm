@@ -28,6 +28,14 @@
 	return FALSE
 /mob/living/human/exch_probe/put_in_hands(obj/item/W)
 	return FALSE
+/obj/structure/telecom/terminal/exch_probe
+	var/list/linked
+/obj/structure/telecom/terminal/exch_probe/operational()
+	return TRUE
+/obj/structure/telecom/terminal/exch_probe/linked_terminals()
+	return linked
+/mob/living/human/exch_probe/can_use_hands()
+	return TRUE
 var/exch_p_failures = 0
 var/exch_p_runtime_error = FALSE
 /proc/exch_p_check(condition, label)
@@ -189,6 +197,59 @@ var/exch_p_runtime_error = FALSE
 	exch_p_check(findtext(jointext(Far.exchange_lines(FALSE), " "), "at 80%") && !findtext(jointext(Far.exchange_lines(FALSE), " "), "vault"), "the wire carries rates, not what the vault holds")
 	qdel(T2)
 	exch_p_check(!B.banks_by_wire().len, "a bank without a telegraph can't be read")
+
+	// The board
+	var/obj/structure/telecom/terminal/exch_probe/Near = new(locate(11, 10, 1))
+	var/obj/structure/telecom/terminal/exch_probe/Away = new(locate(26, 28, 1))
+	for (var/obj/structure/telecom/terminal/exch_probe/T in list(Near, Away))
+		T.linked = list(Near, Away)
+	exch_p_check((B in Near.board_banks()) && (Far in Near.board_banks()) && Near.board_banks().len == 2, "the board gathers every bank on the network")
+	var/list/both = Near.board_banks()
+	B.exchange_trades = list()
+	B.post_rate("note:wol", 40, 50, 100000)
+	exch_p_coins(/obj/item/stack/money/silvercoin, 100, "Eagles", B)
+	var/obj/item/stack/money/fiat/Sold = exch_p_notes("wol", 110, feet)
+	B.exchange_money(Sold, "coin:Eagles", C)
+	exch_p_check(B.exchange_trades.len == 2 && board_market_rate(both, "note:wol") == 40 && board_market_rate(both, "coin:Eagles") == 110, "a trade is noted for both moneys at the rates paid")
+	Far.note_trade("note:wol", 60, 132)
+	exch_p_check(board_market_rate(both, "note:wol") == 55, "the market rate is weighted by size")
+	var/list/old_trade = Far.exchange_trades[1]
+	old_trade[4] = bank_today() - 5
+	exch_p_check(board_market_rate(both, "note:wol") == 40, "old trades leave the market rate")
+	var/list/points = board_history(both, "note:wol")
+	exch_p_check(points.len == 6 && points[1] == 60 && points[5] == 60 && points[6] == 40, "the chart has one point a day from the first trade")
+	var/list/best = board_best(both, "coin:Eagles", "buy")
+	exch_p_check(best[1] == 90 && best[2] == B, "the best bank to sell to is found")
+	best = board_best(both, "coin:Eagles", "sell")
+	exch_p_check(best[1] == 110 && best[2] == B, "the best bank to buy from is found")
+	for (var/i = 1 to 120)
+		Far.note_trade("coin:Eagles", 100, 1)
+	exch_p_check(Far.exchange_trades.len == 100, "a bank keeps only its last trades")
+	exch_p_check(B.post_offer("note:wol", 100, "coin:Eagles", 45) && !B.post_offer("note:wol", 100, "note:wol", 45) && !B.post_offer("note:wol", 0, "coin:Eagles", 45), "offers are posted and bad ones refused")
+	for (var/i = 1 to 9)
+		B.post_offer("note:wol", 100, "coin:Eagles", 45)
+	B.clean_board()
+	exch_p_check(B.exchange_offers.len == 5 && B.exchange_trades.len == 2, "offers are capped, and good books survive a load")
+	B.exchange_offers.Cut(1, 3)
+	B.post_offer("note:wol", 7, "coin:Eagles", 3)
+	B.post_offer("note:wol", 8, "coin:Eagles", 4)
+	var/seven = offer_mark(B.exchange_offers[4])
+	Near.ui_act("takedown", list("value" = seven), C)
+	exch_p_check(B.exchange_offers.len == 5, "only the keeper takes an offer down")
+	persistence_save_in_progress = TRUE
+	Near.ui_act("takedown", list("value" = seven), K)
+	persistence_save_in_progress = FALSE
+	exch_p_check(B.exchange_offers.len == 5 && length(Near.board_message), "offers don't change during a save")
+	Near.ui_act("takedown", list("value" = seven), K)
+	var/list/last_offer = B.exchange_offers[4]
+	exch_p_check(B.exchange_offers.len == 4 && last_offer[2] == 8, "the keeper can take an offer down")
+	Near.ui_act("takedown", list("value" = seven), K)
+	exch_p_check(B.exchange_offers.len == 4 && length(Near.board_message), "an old page can't take down another offer")
+	Near.ui_act("chart", list("value" = "note:wol"), C)
+	var/page = json_encode(Near.board_sections(K))
+	exch_p_check(findtext(page, "Wolf Crowns: low 40, high 40") && findtext(page, "gives 100 Wolf Crowns") && findtext(page, "Post an offer"), "the page shows rates, a chart and offers")
+	exch_p_check(!findtext(json_encode(Near.board_sections(C)), "Post an offer"), "a visitor can't post an offer")
+	exch_p_clear(feet)
 
 	// The currency list comes back from saved printers and notes
 	var/obj/item/stack/money/fiat/Kept = exch_p_notes("eag", 7, feet)
