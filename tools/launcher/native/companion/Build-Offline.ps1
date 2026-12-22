@@ -37,6 +37,8 @@ $commands += "cl $flags /Fe:`"$build/team-chat-tests.exe`" `"$root/tests/team_ch
 $commands += 'if errorlevel 1 exit /b 1'
 $commands += "cl $flags /Fe:`"$build/voice-sdk-tests.exe`" `"$root/tests/voice_sdk_tests.cpp`""
 $commands += 'if errorlevel 1 exit /b 1'
+$commands += "cl $flags /Fe:`"$build/voice-controls-tests.exe`" `"$root/tests/voice_controls_tests.cpp`""
+$commands += 'if errorlevel 1 exit /b 1'
 # The release voice app compiles here too, with no vendor file (it loads the
 # SDK DLL at run time); it is not run.
 $commands += "cl $flags /I`"$root/voice`" /Fe:`"$build/civ13-voice.exe`" `"$root/voice/voice_client.cpp`" `"$root/voice/voice_sdk_loader.cpp`" ws2_32.lib winhttp.lib bcrypt.lib"
@@ -75,5 +77,6 @@ Invoke-Bounded (Join-Path $build 'voice-tests.exe') '' 'voice-tests'
 Invoke-Bounded (Join-Path $build 'region-voice-tests.exe') '' 'region-voice-tests'
 Invoke-Bounded (Join-Path $build 'team-chat-tests.exe') '' 'team-chat-tests'
 Invoke-Bounded (Join-Path $build 'voice-sdk-tests.exe') '' 'voice-sdk-tests'
+Invoke-Bounded (Join-Path $build 'voice-controls-tests.exe') '' 'voice-controls-tests'
 Invoke-Bounded (Join-Path $build 'child-tests.exe') ('"' + (Join-Path $build 'loopback-companion.exe') + '" "' + (Join-Path $build 'civ13-social-companion.exe') + '" "' + (Join-Path $build 'discord-companion.exe') + '"') 'child-tests'
 Invoke-Bounded (Join-Path $build 'sdk-tests.exe') '' 'sdk-tests'
