@@ -23,8 +23,8 @@ regret.
   foundation.
 - Roofing: thatch, wood, clay tile, concrete, glass. A roof is the floor of the
   storey above, as in the game.
-- Furniture (`house_plan_furniture()`): 17 kinds, from tables and beds to
-  stoves, chimneys and sinks. It holds nothing up. The plan counts its
+- Furniture (`house_plan_furniture()`): 19 kinds, from tables and beds to
+  stoves, bloomeries, anvils and sinks. It holds nothing up. The plan counts its
   materials, pegs ask for it last, and tracing reads it back. A kind stands for
   its class (`accept`, less `not`): any table answers a table's peg. No facing
   is kept.
@@ -159,10 +159,11 @@ and steps to its storey.
 "Plan a room" in the window (or "Plan a room on the sheet" on a blank sheet)
 draws a furnished room or two-storey house from a few picks: what it is for,
 its size, the way the door faces, timber or stone walls, and wooden furniture
-only (a campfire for the stove, shelves for the racks). The room replaces the
+only (a campfire for the stove, shelves for the racks; a smithy keeps its anvil,
+and a stone one answers it). The room replaces the
 drawing until "Cancel"; "Use this room" keeps it, as one step to undo.
 
-`code/game/objects/room_plans.json` holds 176 drawings, 4 for each kind and
+`code/game/objects/room_plans.json` holds 208 drawings, 4 for each kind and
 size, all with the door to the south. `room_plan()` in `room_plans.dm` turns,
 mirrors and swaps parts to make the rest. The file is made by byond-devtools
 (`node scripts/house-catalogue.js --out room_plans.json`); do not edit it by
