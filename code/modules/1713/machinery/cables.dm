@@ -513,7 +513,7 @@ var/global/cable_identity_sequence = 0
 // of the pass walks each noted grid once. A pass never outlives its tick.
 var/global/list/grid_settle_waiting = null // cables of the grids to walk, while a pass is open
 var/global/list/grid_settle_networks = null // what reserve_battery_charge found on each grid this pass
-var/global/grid_settle_tick = -1
+var/global/grid_settle_tick = null
 
 /// Opens a settling pass: grids are walked once each when it ends.
 /proc/grid_settle_begin()

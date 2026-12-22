@@ -61,7 +61,7 @@
 	power_current = POWER_FOLLOW // its own inverter and charger suit either kind
 
 var/global/list/battery_banks = null // every battery in the world, null while there is none
-var/global/battery_banks_epoch = -1
+var/global/battery_banks_epoch = null
 
 /obj/structure/battery/New()
 	..()

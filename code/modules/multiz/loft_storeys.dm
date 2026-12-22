@@ -231,11 +231,11 @@ var/global/loft_wall_epoch = 0
 // Call again after changing how the piece looks (icon, facing, overlays).
 /// Makes or redraws the see-through picture of this piece for the room below.
 /obj/structure/loft/proc/loft_ghost_show()
-	if (QDELETED(src) || !isturf(loc))
+	if (QDELETED(src) || !isturf(loc) || decks_hidden_from_below())
 		return
 	// Under the ground (a wall built in a cellar, a gallery wall in the rock):
 	// the room never sees it, the earth is in the way.
-	if (storey < 0 || decks_hidden_from_below())
+	if (storey < 0)
 		if (ghost)
 			qdel(ghost)
 			ghost = null

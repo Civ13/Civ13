@@ -1,3 +1,5 @@
+#define FOOTBALL_GOAL_CELEBRATION 25 // how long the ball lies in the net after a goal
+
 /obj/map_metadata/football
 	ID = MAP_FOOTBALL
 	title = "Football Match"
@@ -200,25 +202,46 @@
 /obj/map_metadata/football/reverse_cross_message(faction)
 	return ""
 
-/// Returns the ball and players to their starting positions after a goal.
-/obj/map_metadata/football/proc/reset_ball()
-	// Admit the complete batch before changing ownership or match state.
-	// Ordinary same-z resets remain available while saving.
-	var/list/return_points = list()
-	for (var/mob/living/human/H in player_list)
-		var/turf/target = pick(latejoin_turfs[H.original_job.spawn_location])
-		if (!target || !persistence_movement_allowed(H, target)) return FALSE
-		return_points[H] = target
-	for (var/obj/item/football/FB in world)
-		var/turf/target = pick(latejoin_turfs["football"])
-		if (!target || !persistence_movement_allowed(FB, target)) return FALSE
-		return_points[FB] = target
+/// Stops play for a goal: the ball lies in the net for a moment before everyone goes back. Returns FALSE when nobody could be moved back now.
+/obj/map_metadata/football/proc/stop_for_goal()
+	if (!goal_return_points()) return FALSE
 	stopped = TRUE
-	stopped_until = world.time + 200
+	stopped_until = world.time + FOOTBALL_GOAL_CELEBRATION + 200
 	to_chat(world, "<font size=3 color='yellow'><b>Goal! Play stopped - returning to positions...</b></font>")
 	var/whistle = sound("sound/effects/football_whistle.ogg", repeat = FALSE, wait = TRUE, channel = 777)
 	for (var/mob/M in player_list)
 		M.client << whistle
+	for (var/obj/item/football/FB in world)
+		FB.rest_in_net()
+	addtimer(CALLBACK(src, PROC_REF(return_after_goal)), FOOTBALL_GOAL_CELEBRATION)
+	return TRUE
+
+/// Sends the ball and players back after a goal, trying again each second while a save holds them.
+/obj/map_metadata/football/proc/return_after_goal()
+	if (!reset_ball())
+		addtimer(CALLBACK(src, PROC_REF(return_after_goal)), 1 SECOND)
+
+/// Returns where each player and ball goes back to after a goal (mover => turf), or null when one of them cannot be moved now.
+/obj/map_metadata/football/proc/goal_return_points()
+	var/list/return_points = list()
+	for (var/mob/living/human/H in player_list)
+		var/turf/target = pick(latejoin_turfs[H.original_job.spawn_location])
+		if (!target || !persistence_movement_allowed(H, target)) return null
+		return_points[H] = target
+	for (var/obj/item/football/FB in world)
+		var/turf/target = pick(latejoin_turfs["football"])
+		if (!target || !persistence_movement_allowed(FB, target)) return null
+		return_points[FB] = target
+	return return_points
+
+/// Returns the ball and players to their starting positions after a goal.
+/obj/map_metadata/football/proc/reset_ball()
+	// Admit the complete batch before changing ownership or match state.
+	// Ordinary same-z resets remain available while saving.
+	var/list/return_points = goal_return_points()
+	if (!return_points) return FALSE
+	stopped = TRUE
+	stopped_until = world.time + 200
 	for (var/mob/living/human/H in player_list)
 		var/turf/spawnpoint = return_points[H]
 		if (!H.persistence_set_loc(spawnpoint)) return FALSE
@@ -230,6 +253,7 @@
 			SET_WEAK_ON(FB, last_owner, FB.owner)
 			SET_WEAK_ON(FB, owner, null)
 		if (!FB.persistence_set_loc(spawnpoint)) return FALSE
+		FB.in_net = FALSE
 	spawn(200)
 		stopped = FALSE
 		to_chat(world, "<font size=3 color='yellow'><b>Play resumes!</b></font>")
@@ -385,3 +409,5 @@
 	..()
 	// Restore default teams for the campaign
 	teams = initial(teams)
+
+#undef FOOTBALL_GOAL_CELEBRATION

@@ -35,7 +35,7 @@ class BelowDeckSources(unittest.TestCase):
     def test_loft_hooks(self):
         self.assertIn('loft_floor.storey_tick(src)', LOFT)
         self.assertIn('return S.climb_refusal(src)', LOFT)
-        self.assertIn('if (loft_floor && !loft_floor.shows_walkers)', LOFT)
+        self.assertIn('if (loft_floor && !loft_floor.walkers_seen_below())', LOFT)
         self.assertIn('loft_label.set_text(loft_floor.label_text)', LOFT)
         self.assertIn('/obj/item/proc/loft_item_put_up(storey = null)', LOFT)
 
