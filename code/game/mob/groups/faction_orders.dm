@@ -33,7 +33,8 @@
 			"hangar" = list("aircraft hangar", /obj/structure/car_workshop/hangar),
 			"airship" = list("airship yard", /obj/structure/car_workshop/airship_yard),
 			"submarine" = list("submarine pen", /obj/structure/car_workshop/submarine_pen),
-			"shipyard" = list("shipyard office", /obj/structure/car_workshop/shipyard))
+			"shipyard" = list("shipyard office", /obj/structure/car_workshop/shipyard),
+			"slipway" = list("slipway", /obj/structure/slipway))
 	return kinds
 
 /// The key of the workshop a plan's code orders, or null.
@@ -89,13 +90,15 @@
 	switch (design_code_kind(code))
 		if ("SUB")
 			return "submarine"
+		if ("SHIP")
+			return "slipway"
 		if ("CAR")
 			var/datum/vehicle_draught/D = vehicle_draught_from_code(code)
 			. = D ? (D.plane() ? "hangar" : "car") : null
 			qdel(D)
 
-/// The workshops still standing that members of the faction built.
-/obj/map_metadata/proc/faction_works_standing(faction)
+/// The workshops of type still standing that members of the faction built.
+/obj/map_metadata/proc/faction_works_standing(faction, type = /obj/structure/car_workshop)
 	. = list()
 	var/list/S = recruitment_state()
 	var/list/works = S["works"]
@@ -104,10 +107,11 @@
 		return
 	for (var/place in places.Copy())
 		var/list/at = splittext(place, ",")
-		var/obj/structure/car_workshop/W = locate() in locate(text2num(at[1]), text2num(at[2]), text2num(at[3])) // any storey: a workshop is known by its place
-		if (W)
+		var/turf/T = locate(text2num(at[1]), text2num(at[2]), text2num(at[3]))
+		var/obj/structure/W = (locate(/obj/structure/car_workshop) in T) || (locate(/obj/structure/slipway) in T) // any storey: a workshop is known by its place
+		if (istype(W, type))
 			. += W
-		else
+		else if (!W)
 			places -= place
 
 /// Keeps in mind that the faction took down the proposal row.
@@ -122,8 +126,8 @@
 	S["works_refused"][faction][faction_works_key(row["code"])] = world.realtime
 
 /// Hook (stack.dm): H built O. Keeps a workshop as the faction's and counts it for H's faction's order of it, one ordered for this place first.
-/proc/faction_works_built(mob/living/human/H, obj/structure/car_workshop/O)
-	if (!istype(O) || QDELETED(O) || !istype(H) || !map || !length(H.civilization) || H.civilization == "none")
+/proc/faction_works_built(mob/living/human/H, obj/structure/O)
+	if (!(istype(O, /obj/structure/car_workshop) || istype(O, /obj/structure/slipway)) || QDELETED(O) || !istype(H) || !map || !length(H.civilization) || H.civilization == "none")
 		return
 	var/list/S = map.recruitment_state()
 	if (!islist(S["works"]))

@@ -114,6 +114,12 @@ identity, logs, credentials, lease key, or production map origin.
 
 ## As built
 
+**Since 2026-12-22 a map found in play leads to a [buried site](../buried-sites.md)
+instead:** a place laid in the land's own rock under the X, with no slot, no
+countdown and no world of its own. The ruin worlds below are only reached by a
+map made with a tier (`ruin_map_issue(loc, tier)`), and go once the buried sites
+replace them.
+
 Buried Ruins ride the [deep mines](../multi-depth-mining.md) slots instead of a
 lease system of their own: a ruin is a mine record of flavor `ruin_survey`,
 `ruin_expedition` or `ruin_deep` (`scripts/shard-group/mine_records.py`), held

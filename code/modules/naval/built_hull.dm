@@ -25,6 +25,7 @@
 	// the crew register, as text.
 	var/hull_state = ""
 	var/register_state = ""
+	var/faction_ship_id // her row in the record of the faction she was built for (faction_vehicles.dm)
 
 /obj/structure/hull_tiller/Destroy()
 	var/obj/item/weapon/cartography_map/M = sea_chart()
