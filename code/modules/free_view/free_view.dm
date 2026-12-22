@@ -18,6 +18,9 @@
 #define FREE_VIEW_LOOK 3 // deciseconds between looks over the things around a turned view
 #define FREE_VIEW_COAST 4 // degrees a turn runs on once its key is let go
 #define FREE_VIEW_HOLD_MAX 300 // deciseconds a turn key can be held for, should its release never arrive
+// How a thing is drawn on a turned screen (way_drawn()).
+#define FREE_VIEW_LIES 1
+#define FREE_VIEW_STANDS 2
 #define FREE_VIEW_DEPTH 0.0005 // layers from the back of a screen to its front, between things on the same layer
 // Places in a picture's record (free_view.shown).
 #define FREE_PIC_IMAGE 1
@@ -114,6 +117,9 @@
 			qdel(T)
 		C.creature_depth_refresh()
 		C.camera_align_update()
+		// The lit trees come back.
+		C.los_dirty = TRUE
+		C.reconcile_geometric_los()
 	return ..()
 
 /// Returns the bearing at the top of the screen now. The client began its animation as late as it will get any answer to this, so the two agree.
@@ -126,10 +132,9 @@
 /datum/free_view/proc/off_quarter(bearing)
 	return flat() ? 0 : orbit_map_turn_fold(bearing - quarter)
 
-/// Returns TRUE while only whole quarters can be drawn: the lit trees' own drawing holds the ground square, or the screen is being arranged.
+/// Returns TRUE while only whole quarters can be drawn: the screen is being arranged.
 /datum/free_view/proc/flat()
-	var/datum/root_tree_presenter/trees = owner ? owner.root_tree_presenter : null
-	return (trees && trees.scene_active) || (owner && owner.hud_edit_mode)
+	return owner && owner.hud_edit_mode
 
 /// Turns the view by degrees (clockwise is positive: the bearing at the top grows) from where it is, at speed degrees a decisecond.
 /datum/free_view/proc/turn_by(degrees, speed = FREE_VIEW_RATE)
@@ -311,27 +316,11 @@
 	var/list/kept = list()
 	var/list/fresh = list()
 	var/list/gone = list()
-	var/sees = owner.mob.see_invisible
-	var/list/through_depth = owner.creature_depth_shown
-	var/mob/living/human/H = ishuman(owner.mob) ? owner.mob : null
 	for (var/atom/A as anything in range(reach, centre))
-		if (!A.icon || A.invisibility > sees || !A.alpha || A.plane >= CHAT_PLANE)
+		var/way = way_drawn(A, leaning)
+		if (!way)
 			continue
-		var/stands
-		if (isturf(A))
-			// Joined floors are sent turned by turned_ground_update() (naval/sea_view.dm); of the rest, only laid ones show which way they lie.
-			if (!quarter || !free_view_turf_shows(A))
-				continue
-			stands = FALSE
-		else
-			if (!ismovable(A) || (through_depth && through_depth[A]) || free_view_drawn_elsewhere(A))
-				continue
-			// What the storey filter hides from this player stays hidden.
-			if (H && ((H.loft_under_blanks && H.loft_under_blanks[A]) || (H.loft_wall_blanks && H.loft_wall_blanks[A])))
-				continue
-			stands = A.view_stands()
-			if (stands ? !(leaning || (quarter && !isitem(A))) : !quarter)
-				continue
+		var/stands = way == FREE_VIEW_STANDS
 		var/list/had = shown[A]
 		if (had && had[FREE_PIC_LOOK] == A.appearance && had[FREE_PIC_DIR] == A.dir)
 			kept[A] = had
@@ -343,6 +332,7 @@
 			run_upright(pic[FREE_PIC_IMAGE], angles, each, pic[FREE_PIC_RISE], A.transform, sets)
 		fresh += pic[FREE_PIC_IMAGE]
 		kept[A] = pic
+		take_tree(A)
 	for (var/atom/A as anything in shown)
 		if (!kept[A])
 			gone += shown[A][FREE_PIC_IMAGE]
@@ -351,6 +341,68 @@
 	if (fresh.len)
 		owner.images += fresh
 	shown = kept
+
+/// Returns how A must be drawn on this turned screen: FREE_VIEW_LIES, FREE_VIEW_STANDS, or 0 when its own picture will do or it is not to be seen. leaning is whether the map is drawn off its quarter, or about to be.
+/datum/free_view/proc/way_drawn(atom/A, leaning)
+	if (!A.icon || A.invisibility > owner.mob.see_invisible || !A.alpha || A.plane >= CHAT_PLANE)
+		return 0
+	// What this player's sight does not reach stays hidden: a picture would show it again.
+	if (owner.los_presenter && owner.los_presenter.images[A])
+		return 0
+	if (isturf(A))
+		// Joined floors are sent turned by turned_ground_update() (naval/sea_view.dm); of the rest, only laid ones show which way they lie.
+		return quarter && free_view_turf_shows(A) ? FREE_VIEW_LIES : 0
+	if (!ismovable(A) || (owner.creature_depth_shown && owner.creature_depth_shown[A]) || free_view_drawn_elsewhere(A))
+		return 0
+	if (owner.item_pile_images && owner.item_pile_images[A])
+		return 0
+	// Nor what the storey filter hides from them.
+	if (ishuman(owner.mob))
+		var/mob/living/human/H = owner.mob
+		if ((H.loft_under_blanks && H.loft_under_blanks[A]) || (H.loft_wall_blanks && H.loft_wall_blanks[A]))
+			return 0
+	if (!A.view_stands())
+		return quarter ? FREE_VIEW_LIES : 0
+	return leaning || (quarter && !isitem(A)) ? FREE_VIEW_STANDS : 0
+
+/// Takes the picture of A off the player: their sight no longer reaches it, or another picture of it is shown.
+/datum/free_view/proc/hide_thing(atom/A)
+	var/list/pic = shown[A]
+	if (!pic)
+		return
+	shown -= A
+	if (owner)
+		owner.images -= pic[FREE_PIC_IMAGE]
+
+/// Draws A at once, without waiting for the next look: it has just come into sight.
+/datum/free_view/proc/show_thing(atom/A)
+	if (!owner || !owner.mob || QDELETED(A) || shown[A])
+		return
+	var/list/angles = leg_angles()
+	var/off = off_quarter(bearing_now())
+	var/way = way_drawn(A, off || angles.len > 1)
+	if (!way)
+		return
+	var/list/pic = way == FREE_VIEW_STANDS ? standing_picture(A, quarter + off) : lying_picture(A)
+	if (way == FREE_VIEW_STANDS)
+		run_upright(pic[FREE_PIC_IMAGE], angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, pic[FREE_PIC_RISE], A.transform, list())
+	owner.images += pic[FREE_PIC_IMAGE]
+	shown[A] = pic
+	take_tree(A)
+
+/// Stands another system's picture I of A up in place of this view's own.
+/datum/free_view/proc/stand_for(atom/A, image/I)
+	hide_thing(A)
+	var/list/angles = leg_angles()
+	if (angles.len < 2 && !angles[1])
+		return
+	var/list/size = free_view_icon_size(A.icon)
+	run_upright(I, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, (size[2] - 32) / 2, A.transform, list())
+
+/// Drops the sight code's own copy of tree A, which would lean beside the one drawn here.
+/datum/free_view/proc/take_tree(atom/A)
+	if (owner.los_presenter && owner.los_presenter.tree_images[A])
+		owner.los_presenter.withdraw_tree_image(A)
 
 /// Returns TRUE for things whose pictures for each player are sent by the code that owns them.
 /proc/free_view_drawn_elsewhere(atom/A)
@@ -377,6 +429,9 @@
 	I.pixel_w = 0
 	I.pixel_z = 0
 	I.appearance_flags |= RESET_TRANSFORM | RESET_COLOR | RESET_ALPHA
+	// A seen tree is drawn whole, over the hidden tiles its crown reaches (visibility/los_presenter.dm).
+	if (A.opacity && root_tree_family(A))
+		I.appearance_flags &= ~TILE_BOUND
 	if (ismovable(A))
 		var/atom/movable/AM = A
 		if (AM.vis_contents.len)
@@ -563,6 +618,9 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 		return null
 	if (!free_view)
 		free_view = new(src)
+		// The lit trees' drawing holds the map square: trees are drawn one by one until the view is square again (root_tree_compositor_enabled()).
+		los_dirty = TRUE
+		reconcile_geometric_los()
 	return free_view
 
 /// Turns the view while a key is held: way 1 clockwise, -1 anticlockwise; 0 when it is let go.
@@ -636,6 +694,8 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 #undef FREE_VIEW_COAST
 #undef FREE_VIEW_HOLD_MAX
 #undef FREE_VIEW_DEPTH
+#undef FREE_VIEW_LIES
+#undef FREE_VIEW_STANDS
 #undef FREE_PIC_IMAGE
 #undef FREE_PIC_LOOK
 #undef FREE_PIC_DIR

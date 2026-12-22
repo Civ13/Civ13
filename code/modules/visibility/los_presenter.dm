@@ -118,6 +118,9 @@
 		owner.images -= owner.item_pile_images[A]
 		owner.item_pile_images -= A
 	withdraw_tree_image(A)
+	// A turned view's own picture of it would show it again.
+	if(owner && owner.free_view)
+		owner.free_view.hide_thing(A)
 	var/image/I = images[A]
 	if(I)
 		return I
@@ -246,7 +249,7 @@
 					next_owned[atom_mask] = TRUE
 				else
 					next_visible[A] = TRUE
-					if(visual_operation == "visual_tree")
+					if(visual_operation == "visual_tree" && !(owner.free_view && owner.free_view.shown[A]))
 						var/image/tree_image = native_tree_image(A)
 						next_trees[A] = tree_image
 						next_appearances[A] = A.appearance
@@ -277,6 +280,8 @@
 						next_owned[edge_mask] = TRUE
 					else
 						next_visible[A] = TRUE
+						if(owner.free_view && owner.free_view.shown[A])
+							continue
 						var/image/edge_tree = native_tree_image(A)
 						next_trees[A] = edge_tree
 						next_appearances[A] = A.appearance
@@ -310,6 +315,10 @@
 	last_policy = S.policy
 	last_refresh = world.time
 	dirty = FALSE
+	// What just came into sight is drawn turned from its first frame.
+	if(owner.free_view && stale_images)
+		for(var/image/I in stale_images)
+			owner.free_view.show_thing(I.loc)
 	return TRUE
 
 // Re-decide only these atoms against a fresh capture: transparent movers,
@@ -343,6 +352,8 @@
 			owner.images -= old
 			owned_images -= old
 			images -= A
+			if(owner.free_view)
+				owner.free_view.show_thing(A)
 		if(inside)
 			visible_targets[A] = TRUE
 		else
