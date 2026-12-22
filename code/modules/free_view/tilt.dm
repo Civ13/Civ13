@@ -19,7 +19,10 @@
 #define TILT_FOOT 10 // how far a standing picture is raised, so its feet are on the middle of its tile
 #define TILT_RESCAN 20 // deciseconds a tile's walls and floors are kept for
 #define TILT_HALL 20 // tiles to the walls round a hall that is open to its roof
-#define TILT_CUT 3 // rows in front of the player in which other buildings are cut away
+#define TILT_CUT 3 // rows in front of the player in which a building or wall of one storey hides them,
+#define TILT_CUT_STOREYS 3 // and the storeys more that are looked for, at two rows each
+#define TILT_RUN 40 // tiles a wall is cut away along
+#define TILT_SIDE 0.25 // how far a side must face the viewer to count, as the sine of its angle
 // Places in a raised tile's record.
 #define TILT_UNSEEN -1
 #define TILT_SEEN 1
@@ -38,7 +41,11 @@
 /datum/free_view
 	var/list/raised = list() // turf = list(TILT_REC_...), the walls, upper floors and roofs drawn
 	var/list/scanned = list() // turf = when its walls and floors are to be read again
-	var/list/sites = list() // turf = TRUE where a tile has any walls, upper floors or roof, seen or not
+	var/list/sites = list() // turf = what tile_parts() reads there, where a tile has any walls, upper floors or roof, seen or not
+	var/list/cuts = list() // turf = the storey it is cut away from, as of the last look
+	var/list/cut_whole = list() // buildings and walls that would hide the player = TRUE
+	var/list/cut_own = list() // the building the player is in, or those round their hall = TRUE
+	var/list/near_ways = list() // the sides of a tile that face the viewer
 	var/datum/side_view/reader = null // owned
 	var/raised_for = null // the bearing and middle the pieces were last ordered for
 	var/list/lights = list() // turf = the colour of its light, as of the last look
@@ -187,8 +194,12 @@
 	if (storey != view_storey)
 		view_storey = storey
 		draw()
-	var/turf/inside = tilt_inside()
-	var/own = inside ? reader.buildings[inside] : null
+	var/turf/inside = null
+	var/list/own = list()
+	for (var/turf/T in tilt_inside())
+		if (!inside)
+			inside = T
+		own[reader.buildings[T]] = TRUE
 	var/list/over = reader.tile_parts(centre, 0)
 	var/list/over_floors = over[3]
 	view_ceiling = storey + 1
@@ -199,7 +210,6 @@
 	else
 		while (view_ceiling < over[4] && !over_floors["[view_ceiling]"])
 			view_ceiling++
-	var/here = view_depth_key(centre, bearing)
 	var/list/sets = list()
 	var/list/fresh = list()
 	var/list/gone = list()
@@ -209,6 +219,7 @@
 	var/list/known = list() // the buildings the player sees some part of
 	var/list/unseen = list() // the tiles of buildings that are out of sight
 	raised_for = order
+	cut_update(bearing, own)
 	for (var/turf/T in raised)
 		if (get_dist(T, centre) > reach)
 			for (var/list/piece in raised[T][TILT_REC_PIECES])
@@ -223,8 +234,9 @@
 		if (stale)
 			// Spread out, so the tiles are not all read again in one tick.
 			scanned[T] = world.time + TILT_RESCAN + (T.x * 3 + T.y * 7) % 10
-			if (tilt_site(T))
-				sites[T] = TRUE
+			var/list/parts = tilt_site(T)
+			if (parts)
+				sites[T] = parts
 			else
 				sites -= T
 		var/list/had = raised[T]
@@ -242,26 +254,30 @@
 			if (!isnull(reader.building_level(T)))
 				unseen += T
 			continue
-		var/cut = tilt_cut(T, bearing, here, own)
-		if (!stale && had && had[TILT_REC_KEY] == cut)
+		var/cut = tilt_cut(T)
+		var/key = "[cut]"
+		for (var/way in near_ways)
+			var/turf/N = get_step(T, way)
+			key += N ? ",[tilt_cut(N)]" : ","
+		if (!stale && had && had[TILT_REC_KEY] == key)
 			if (reorder)
 				for (var/list/piece in had[TILT_REC_PIECES])
 					var/image/I = piece[1]
 					I.layer = tilt_layer(T, piece[6], piece[5])
 			continue
-		var/list/pieces = raised_pieces(T, cut, own, bearing, here)
+		var/list/pieces = raised_pieces(T, cut)
 		if (had)
 			for (var/list/piece in had[TILT_REC_PIECES])
 				gone += piece[1]
 			raised -= T
-		raised[T] = list(cut, pieces)
+		raised[T] = list(key, pieces)
 		for (var/list/piece in pieces)
 			run_raised(piece, angles, each, sets)
 			fresh += piece[1]
 	// A building in sight shows its whole roof: only the part over the tiles in sight would leave holes in it.
 	for (var/turf/T in unseen)
 		var/list/had = raised[T]
-		if (!known[reader.buildings[T]] || reader.buildings[T] == own || tilt_cut(T, bearing, here, own) != 99)
+		if (!known[reader.buildings[T]] || own[reader.buildings[T]] || tilt_cut(T) != 99)
 			if (had)
 				for (var/list/piece in had[TILT_REC_PIECES])
 					gone += piece[1]
@@ -284,29 +300,30 @@
 	if (fresh.len)
 		owner.images += fresh
 
-/// Returns the tile that names the building the player is in: their own, or the nearest one of the building round an indoor hall that is open to its roof. Null out of doors.
+/// Returns the player's own tile when it is in a building. In an indoor hall that is open to its roof, the nearest tiles of the building on each side of it. An empty list out of doors.
 /datum/free_view/proc/tilt_inside()
 	if (!isnull(reader.building_level(centre)))
-		return centre
+		return list(centre)
+	. = list()
 	var/area/A = get_area(centre)
 	if (!A || A.location != AREA_INSIDE)
-		return null
+		return
 	var/list/ways = list(centre, centre, centre, centre)
 	for (var/i = 1 to TILT_HALL)
 		for (var/k = 1 to 4)
 			var/turf/T = ways[k]
 			T = T ? get_step(T, cardinal[k]) : null
-			ways[k] = T
 			if (T && !isnull(reader.building_level(T)))
-				return T
-	return null
+				. += T
+				T = null
+			ways[k] = T
 
-/// Returns whether T has walls, openings, upper floors or a roof.
+/// Returns the walls, openings, upper floors and roof of T as the side view reads them, or null when it has none.
 /datum/free_view/proc/tilt_site(turf/T)
 	var/list/parts = reader.tile_parts(T, 0)
 	var/list/walls = parts[1]
 	var/list/openings = parts[2]
-	return walls.len || openings.len || parts[4] || parts[5]
+	return walls.len || openings.len || parts[4] || parts[5] ? parts : null
 
 /// Returns whether the player sees T, or the wall that stands on it, by the pictures their line of sight hides.
 /proc/tilt_sight(turf/T, list/hidden)
@@ -321,23 +338,96 @@
 
 /// Returns the raised piece for the roof of T, or null when it has none.
 /datum/free_view/proc/roof_piece(turf/T)
-	var/list/parts = reader.tile_parts(T, 0)
-	if (!parts[5])
+	var/list/parts = site_parts(T)
+	if (!parts || !parts[5])
 		return null
 	return raised_piece(T, null, side_view_colour(parts[5]), "top", (parts[4] + 1) * TILT_STOREY, 0, TILT_CREATURES, parts[4])
 
+/// Works out what is cut away for the player this look: the sides of a tile that face the viewer, and the buildings and walls that would hide the player.
+/datum/free_view/proc/cut_update(bearing, list/own)
+	cut_own = own
+	cuts = list()
+	near_ways = list()
+	var/x = -sin(bearing) // the way to the viewer, along the map
+	var/y = -cos(bearing)
+	if (abs(x) > TILT_SIDE)
+		near_ways += x > 0 ? EAST : WEST
+	if (abs(y) > TILT_SIDE)
+		near_ways += y > 0 ? NORTH : SOUTH
+	cut_whole = list()
+	for (var/k = 1 to TILT_CUT + 2 * TILT_CUT_STOREYS)
+		for (var/across = -1 to 1)
+			var/turf/T = locate(round(centre.x + x * k + y * across, 1), round(centre.y + y * k - x * across, 1), centre.z)
+			if (!T || T == centre)
+				continue
+			var/list/parts = site_parts(T)
+			if (!parts)
+				continue
+			if (k > TILT_CUT + 2 * parts[4])
+				continue
+			if (!isnull(reader.building_level(T)))
+				cut_whole[reader.buildings[T]] = TRUE
+				continue
+			if (!walled(T, view_storey))
+				continue
+			// A wall with no building behind it goes down along its whole straight length, not tile by tile.
+			cut_whole[T] = TRUE
+			for (var/way in cardinal)
+				var/turf/N = get_step(T, way)
+				for (var/i = 1 to TILT_RUN)
+					if (!N || !walled(N, view_storey))
+						break
+					cut_whole[N] = TRUE
+					N = get_step(N, way)
+
+/// Returns what tile T has raised, as the side view's tile_parts() does, or null when it has nothing.
+/datum/free_view/proc/site_parts(turf/T)
+	return scanned[T] ? sites[T] : tilt_site(T)
+
+/// Returns whether T has a wall, door or window on storey s.
+/datum/free_view/proc/walled(turf/T, s)
+	var/list/parts = site_parts(T)
+	if (!parts)
+		return FALSE
+	var/list/walls = parts[1]
+	var/list/openings = parts[2]
+	return !!(walls["[s]"] || openings["[s]"])
+
 /// Returns the lowest storey of T whose walls are cut away so the player is not hidden, or a storey above every roof.
-/datum/free_view/proc/tilt_cut(turf/T, bearing, here, own)
-	var/near = view_depth_key(T, bearing) - here
-	var/same = own && !isnull(reader.building_level(T)) && reader.buildings[T] == own
-	if (same)
+/datum/free_view/proc/tilt_cut(turf/T)
+	. = cuts[T]
+	if (!isnull(.))
+		return
+	. = 99
+	var/building = isnull(reader.building_level(T)) ? null : reader.buildings[T]
+	if (building && cut_own[building])
 		// Their own building is open above them. Under a high ceiling the storeys behind and beside them show as far up as it goes.
-		return near > 0.5 ? view_storey : view_ceiling - 0.5
-	if (near > 0.5 && near <= TILT_CUT + 0.5)
-		var/across = abs((T.x - centre.x) * cos(bearing) - (T.y - centre.y) * sin(bearing))
-		if (across <= 2)
-			return view_storey
-	return 99
+		. = view_ceiling - 0.5
+		if (walled(T, view_storey) ? (hides_room(T) && (view_ceiling <= view_storey + 1 || ahead(T))) : ahead(T))
+			. = view_storey
+	else if (cut_whole[building || T])
+		. = view_storey
+	cuts[T] = .
+
+/// Returns whether T lies on the viewer's side of the player. It goes by whole rows of the map, so what is cut ends in a straight line.
+/datum/free_view/proc/ahead(turf/T)
+	for (var/way in near_ways)
+		if (way & (EAST | WEST) ? (way == EAST ? T.x > centre.x : T.x < centre.x) : (way == NORTH ? T.y > centre.y : T.y < centre.y))
+			return TRUE
+	return FALSE
+
+/// Returns whether a wall on T stands between the viewer and a room of the player's building. This is the same along a straight wall, wherever the player stands.
+/datum/free_view/proc/hides_room(turf/T)
+	var/corner = 0
+	for (var/way in near_ways)
+		corner |= way
+		if (room(get_step(T, turn(way, 180))))
+			return TRUE
+	return near_ways.len > 1 && room(get_step(T, turn(corner, 180)))
+
+/// Returns whether T is open floor in the player's building.
+/datum/free_view/proc/room(turf/T)
+	return T && !isnull(reader.building_level(T)) && cut_own[reader.buildings[T]] && !walled(T, view_storey)
 
 /// Returns the turf one tile to a side of T on this screen.
 /datum/free_view/proc/beside(turf/T, side)
@@ -345,16 +435,16 @@
 	return get_step(T, angle2dir(way % 360))
 
 /// Returns what a tile shows raised, as list(list(image, side, up, tall, part, storey, colour, the turf whose light it takes, that light)): its walls up to storey cut (a half: whole up to there, and open above), its upper floors and its roof.
-/datum/free_view/proc/raised_pieces(turf/T, cut, own, bearing, here)
+/datum/free_view/proc/raised_pieces(turf/T, cut)
 	. = list()
-	var/list/parts = reader.tile_parts(T, 0)
+	var/list/parts = site_parts(T)
+	if (!parts)
+		return
 	var/list/walls = parts[1]
 	var/list/openings = parts[2]
 	var/list/floors = parts[3]
 	var/top = parts[4]
 	var/obj/roof/roof = parts[5]
-	if (!walls.len && !openings.len && !top && !roof)
-		return
 	// What lies flat over the tile in a square view: the upper floors and the roof.
 	for (var/obj/A in T) // any storey
 		if (A.loc == T && (istype(A, /obj/roof) || istype(A, /obj/effect/loft_shade) || istype(A, /obj/effect/loft_ghost) || (istype(A, /obj/structure/loft) && storey_of(A) > 0)))
@@ -364,8 +454,9 @@
 	var/list/next_cut = list()
 	for (var/side in list("front", "left", "right"))
 		var/turf/N = beside(T, side)
-		next[side] = N ? reader.tile_parts(N, 0)[1] : list()
-		next_cut[side] = N ? tilt_cut(N, bearing, here, own) : 0
+		var/list/beyond = N ? site_parts(N) : null
+		next[side] = beyond ? beyond[1] : list()
+		next_cut[side] = N ? tilt_cut(N) : 0
 	for (var/s = 0 to min(top, round(cut)))
 		var/up = s * TILT_STOREY
 		if (s && floors["[s]"] && !walls["[s]"])
@@ -456,6 +547,9 @@
 #undef TILT_FOOT
 #undef TILT_RESCAN
 #undef TILT_CUT
+#undef TILT_CUT_STOREYS
+#undef TILT_RUN
+#undef TILT_SIDE
 #undef TILT_HALL
 #undef TILT_UNSEEN
 #undef TILT_SEEN
