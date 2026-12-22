@@ -395,6 +395,18 @@ removed on the spot and no account is written until the raider extracts. They ar
 `players_only`: hostile characters and cars don't use them. `refusal()` gives the
 reason a point is closed to someone, and the `Ways Out` verb lists the usable points.
 
+## Free Scav runs and Scav standing
+
+"Scav run" at the house terminal (`scav_runs.dm`) starts a raid as a Scav with a random
+kit: a gun, ammunition, a bag and a few supplies. The raider's own things stay home,
+the pouch included. `scav_run` in the profile marks the raid and `scav_ready` holds the
+minute the next one opens, both written in the commit that starts it. Scav standing is
+the profile's `standing` with the fence. As a Scav, killing a neutral Scav costs 4,
+killing a Scav raider 8, and killing contractors or PMC raiders earns 1. Coming back
+from a free run earns 2 and a truce crossing 3 for both sides. Standing changes the wait
+(20 minutes, 10 to 30), the guns in the kit and the fence's stock. At -20 Scavs attack on
+sight, and at 50 the ones who hunt PMCs leave the raider alone.
+
 ## First-access loot
 
 The industrial district closes thirty minutes after its round starts and warns

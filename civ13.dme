@@ -3107,6 +3107,7 @@
 #include "code\modules\1713\extraction\hub_maps.dm"
 #include "code\modules\1713\extraction\safehouse_hub.dm"
 #include "code\modules\1713\extraction\safehouse_rooms.dm"
+#include "code\modules\1713\extraction\scav_runs.dm"
 #include "code\modules\1713\extraction\pouch.dm"
 #include "code\modules\1713\extraction\tasks.dm"
 #include "code\modules\1713\extraction\progression.dm"

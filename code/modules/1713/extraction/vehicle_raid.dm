@@ -56,7 +56,7 @@
 	if (!record_insurance_recovery(candidate, loot) || !record_insurance_recovery(candidate, vehicle["cargo"])) return FALSE
 	if (!service.store.recovery_ownership_clear(owner, candidate)) return FALSE
 	candidate["state"] = "home"
-	extraction_tasks_advance(candidate, "extract", map?.ID)
+	extraction_left_alive(candidate, map?.ID)
 	candidate["vehicle_returned"] = list("id" = vehicle["id"], "sequence" = sequence)
 	return commit(candidate)
 

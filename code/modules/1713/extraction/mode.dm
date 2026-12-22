@@ -141,13 +141,14 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 		var/obj/map_metadata/extraction_survival/M = map
 		if (!istype(M)) return
 		var/datum/extraction_session/initiating = session
-		var/choice = WWinput(H, "Carry your loadout to deploy. Insured deployment costs one workshop part per reusable equipment component, paid from parts left at home. Ammunition never returns. [M.round_briefing()] Leave equipment here before visiting the shared hub. House upgrades consume 5, 10, then 15 workshop parts. A level-two garage car costs 25 parts and has no fuel. Supplies buys spare parts and sells crafting materials, gear and fuel for roubles. Traders each deal in their own currency at real exchange rates, and the money desk holds your cash box and exchanges currencies. Rooms add storage, crafting and better trader prices.", "Private safe house", "Cancel", list("Deploy", "Deploy car", "Raid group", "Deploy as Scav", "Insure and deploy", "Inspect stash", "Insurance mail", "Visit hub", "Upgrade", "Buy car", "Supplies", "Traders", "Money desk", "Rooms", "Link Discord", "Save stash", "Cancel"))
+		var/choice = WWinput(H, "Carry your loadout to deploy. Insured deployment costs one workshop part per reusable equipment component, paid from parts left at home. Ammunition never returns. [M.round_briefing()] Leave equipment here before visiting the shared hub. House upgrades consume 5, 10, then 15 workshop parts. A level-two garage car costs 25 parts and has no fuel. Supplies buys spare parts and sells crafting materials, gear and fuel for roubles. Traders each deal in their own currency at real exchange rates, and the money desk holds your cash box and exchanges currencies. Rooms add storage, crafting and better trader prices.", "Private safe house", "Cancel", list("Deploy", "Deploy car", "Raid group", "Deploy as Scav", "Scav run", "Insure and deploy", "Inspect stash", "Insurance mail", "Visit hub", "Upgrade", "Buy car", "Supplies", "Traders", "Money desk", "Rooms", "Link Discord", "Save stash", "Cancel"))
 		if (!interaction_current(H, initiating)) return
 		switch (choice)
 			if ("Deploy") M.deploy(H)
 			if ("Deploy car") M.deploy_vehicle(H)
 			if ("Raid group") M.manage_party(H)
 			if ("Deploy as Scav") M.deploy(H, "Scav")
+			if ("Scav run") M.offer_scav_run(H)
 			if ("Insure and deploy") M.deploy(H, "PMC", TRUE)
 			if ("Insurance mail") M.manage_insurance_mail(H)
 			if ("Inspect stash") M.inspect_home_stash(H)
@@ -769,6 +770,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	for (var/owner in accounts.sessions.Copy())
 		var/datum/extraction_session/S = accounts.sessions[owner]
 		if (!S.body || S.body.stat == DEAD)
+			if (S.profile["state"] == "raid" && S.body) credit_raider_kill(S.body)
 			if (S.profile["state"] == "raid") S.forfeit(S.profile["raid_sequence"])
 			if (S.body && S.body.stat == DEAD && extraction_mission_z(S.body.z)) S.body.do_rotting()
 			release(S, FALSE)
