@@ -10,6 +10,7 @@
 /proc/view_flat_types()
 	return list(
 		/obj/machinery/conveyor,
+		/obj/structure/air_alarm,
 		/obj/structure/airlock_panel,
 		/obj/structure/aqueduct,
 		/obj/structure/aqueduct_bath,

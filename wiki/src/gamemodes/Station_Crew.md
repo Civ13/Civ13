@@ -66,6 +66,8 @@ Without a badge in that slot, only people who know your face see your name. Othe
 
 The station is a set of sealed rooms in open space. Each room keeps its own air. A hole to space vents the room it opens, and fire doors shut on their own when a room's pressure drops too low. Use an airlock's panel to cycle it before you go outside, and wear a pressure suit.
 
+Every room and hall has an **air alarm** on its wall. Click it to read the pressure and temperature and whether the room is losing air. It sounds and flashes red when the pressure gets dangerous or the air can no longer be breathed, and Engineering hears on its channel which room it is. It goes quiet once the room is sealed and its air is good again. An airlock that is being pumped out does not set it off.
+
 The **room status boards** list the rooms that are losing air, short of air or freezing, with their pressure or temperature. A board shows up to twelve rooms and counts the rest. A space without a name of its own is listed by the nearest room. You can find the boards in Engineering and on the Bridge.
 
 ## Power
