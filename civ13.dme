@@ -25,6 +25,7 @@
 #include "core\core\modules\discord\discord_voice.dm"
 #include "core\core\modules\limbs\limb_poses.dm"
 #include "core\core\modules\limbs\limb_rig.dm"
+#include "core\core\modules\limbs\limb_cuts.dm"
 #include "core\core\modules\limbs\limb_gaits.dm"
 #include "core\core\modules\limbs\limb_views.dm"
 #include "core\core\modules\mfd\mfd.dm"

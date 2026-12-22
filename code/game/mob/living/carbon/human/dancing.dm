@@ -18,25 +18,31 @@
 /obj/effect/limb_piece
 	anchored = TRUE
 	simulated = FALSE
+	should_save = FALSE
 
 /obj/effect/limb_source
 	anchored = TRUE
 	simulated = FALSE
+	should_save = FALSE
 
 /obj/effect/limb_body
 	anchored = TRUE
 	simulated = FALSE
+	should_save = FALSE
 
 /obj/effect/limb_shadow
 	anchored = TRUE
 	simulated = FALSE
+	should_save = FALSE
+
+/obj/effect/limb_rig
+	anchored = TRUE
+	simulated = FALSE
+	should_save = FALSE
 
 /obj/effect/dance_rig
 	parent_type = /obj/effect/limb_rig
 	name = "dancer"
-	anchored = TRUE
-	simulated = FALSE
-	should_save = FALSE
 	linger = 15
 	/// The owner as a person.
 	var/tmp/mob/living/human/dancer = null // holder
