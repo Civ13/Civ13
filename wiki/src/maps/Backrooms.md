@@ -62,6 +62,18 @@ Somebody wrapped in red gift paper, with a party hat. It follows the nearest per
 - With a team, one player can watch it while the others search.
 - On your own, get well away before you turn your back.
 
+### Playing a creature
+
+If you die in a Scattered round, a line in the chat offers to bring you back as one of the creatures. Click it to take over a creature that no other player has. If they are all taken, you are asked again when one is free. If you are killed as a creature, you can come back as another.
+
+You follow the same rules as the creatures the server runs, and strike by clicking somebody next to you:
+
+- **The listener** sees no people until they are right beside it. A ring shows where each sound came from, or which way it was if that is off your screen.
+- **The attendant** sees people only where there is light, or right beside it. Its lamps come on when it spots one.
+- **The guest** cannot move or strike while anyone is looking at it.
+
+Creatures cannot talk or drag people.
+
 ## Lower floors
 
 Stairs lead down to the lower rooms, where furniture has sunk into the walls and floors. It is part of the building there and cannot be pulled out.
