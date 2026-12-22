@@ -70,6 +70,7 @@
 	var/list/pic = passing_picture(A, way == FREE_VIEW_STANDS, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, list())
 	owner.images += pic[FREE_PIC_IMAGE]
 	shown[A] = pic
+	straight_at[A] = free_view_place(A)
 
 /// Returns the record of a picture of A that fades as A does and, on a tilted screen, is raised to where A flies.
 /datum/free_view/proc/passing_picture(atom/A, stands, list/angles, each, list/sets)
@@ -91,7 +92,7 @@
 	var/list/M = list()
 	for (var/k = 1 to angles.len)
 		M += free_view_aloft(lies, up * tip_of(k), angles[k], squash_at(k))
-	free_view_run(I, M, each)
+	run_shown(I, M, angles, each)
 
 /// Returns matrix lies of a picture flat on the ground, raised up pixels on a screen that is off degrees off its quarter.
 /proc/free_view_aloft(matrix/lies, up, off, squash)

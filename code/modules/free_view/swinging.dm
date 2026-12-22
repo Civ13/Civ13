@@ -17,6 +17,7 @@
 	for (var/atom/movable/A as anything in things)
 		if (!solids[A] || QDELETED(A) || !dirs || !dirs[A] || dirs[A] == A.dir)
 			continue
+		straight_hold()
 		swings[A] = list(world.time, time, steps, angle)
 		solid_look(A, tilt_solid(A), seen, solids, angles, each, list(), fresh, gone, FALSE)
 	if (gone.len)

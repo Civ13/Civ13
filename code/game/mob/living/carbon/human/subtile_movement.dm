@@ -410,6 +410,8 @@ var/global/list/human_tile_slides_pending = null
 
 /world/Tick()
 	human_tile_slides_flush()
+	if (free_view_straights)
+		free_view_straight_tick()
 	..()
 
 // The lag comes in as arguments: animate() leaves its end values on the rider at once, so his pixel_w already reads 0 here.

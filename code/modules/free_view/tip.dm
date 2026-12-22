@@ -5,6 +5,7 @@
 // sides grow, and the storeys over a player who is indoors fade in.
 
 #define TIP_PIECE 0.7 // deciseconds between two steps of the movement, which the client joins
+#define TIP_PIECES 12 // most steps of one: in a slow one more would show nothing, and every step of every picture costs the server time
 #define TIP_COVER 0.5 // how far tipped the view is when the pictures from above are gone
 #define TIP_FADE 1.7 // how much sooner than the movement the storeys above are whole
 #define TIP_WAIT 20 // ticks to wait for the wider view at most
@@ -92,7 +93,7 @@
 
 /// Returns how many steps a leg with left deciseconds to go needs for the movement in hand.
 /datum/free_view/proc/tip_pieces(left)
-	return tip_left() ? -round(-left / TIP_PIECE) : 1
+	return tip_left() ? min(TIP_PIECES, -round(-left / TIP_PIECE)) : 1
 
 /// Works out how far the view is tipped at each of the pieces + 1 steps of the next left deciseconds.
 /datum/free_view/proc/tip_samples(left, pieces)
@@ -206,7 +207,7 @@
 				laid.Turn(-quarter)
 				M += laid * tilt_matrix("top", angles[k], squash_at(k), piece[3] * tip_of(k), 0)
 			sets["[piece[3]]"] = M
-		free_view_run(cover[2], M, each, alphas)
+		run_shown(cover[2], M, angles, each, alphas)
 
 /// Takes the flat pictures off the player.
 /datum/free_view/proc/clear_covers()
@@ -220,6 +221,7 @@
 	covers = list()
 
 #undef TIP_PIECE
+#undef TIP_PIECES
 #undef TIP_COVER
 #undef TIP_FADE
 #undef TIP_WAIT

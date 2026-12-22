@@ -15,6 +15,8 @@
 
 #define FREE_VIEW_RATE 6 // degrees a decisecond while a turn key is held
 #define FREE_VIEW_PIECE 22.5 // most degrees in one straight tween: the corners of a turn cut inside its arc
+#define FREE_VIEW_STRAIGHT_PIECE 15 // the same while standing pictures are drawn straight onto the screen (straight.dm), where the ground cuts inside it too
+#define FREE_VIEW_FILM_PIECE 5 // the same for a film camera, whose server may take its time
 #define FREE_VIEW_LOOK 3 // deciseconds between looks over the things around a turned view
 #define FREE_VIEW_COAST 4 // degrees a turn runs on once its key is let go
 #define FREE_VIEW_HOLD_MAX 300 // deciseconds a turn key can be held for, should its release never arrive
@@ -126,6 +128,7 @@
 	for (var/image/I in texts)
 		animate(I, transform = matrix(), time = 0, flags = ANIMATION_PARALLEL)
 	texts = null
+	straight_end()
 	planes = null
 	creatures = null
 	var/client/C = owner
@@ -267,12 +270,9 @@
 	var/datum/orbit_map_turn/free/T = owner.orbit_map_turn
 	planes = istype(T) ? T.turned_planes(-off_quarter(turn_to), turn_time) : list()
 	var/list/angles = leg_angles()
-	var/list/ground = list()
-	for (var/k = 1 to angles.len)
-		ground += ground_matrix(angles[k], k)
+	straight_begin(angles)
 	var/each = angles.len > 1 ? turn_time / (angles.len - 1) : 0
-	for (var/obj/screen/P in planes)
-		free_view_run(P, ground, each)
+	run_planes(angles, each)
 	var/list/sets = list()
 	for (var/atom/A in shown)
 		var/list/pic = shown[A]
@@ -298,7 +298,8 @@
 		return swing_angles()
 	var/begin = end - (turn_to - turn_from) * (1 - (world.time - turn_start) / turn_time)
 	var/left = turn_start + turn_time - world.time
-	var/pieces = max(1, -round(-abs(end - begin) / FREE_VIEW_PIECE), tip_pieces(left))
+	var/piece = owner.film_camera ? FREE_VIEW_FILM_PIECE : straight_fits() ? FREE_VIEW_STRAIGHT_PIECE : FREE_VIEW_PIECE
+	var/pieces = max(1, -round(-abs(end - begin) / piece), tip_pieces(left))
 	tip_samples(left, pieces)
 	. = list()
 	for (var/k = 0 to pieces)
@@ -331,7 +332,7 @@
 			M += free_view_upright(angles[k], rise, plain ? null : own, squash_at(k), lift * tip_of(k))
 		if (plain)
 			sets[key] = M
-	free_view_run(I, M, each, alphas || (tips && I.loc && storey_of(I.loc) > view_storey ? tip_fade() : null), states)
+	run_shown(I, M, angles, each, alphas || (tips && I.loc && storey_of(I.loc) > view_storey ? tip_fade() : null), states)
 
 /// Keeps text I over something upright through angles, each lasting each, beside whatever else moves or fades it.
 /datum/free_view/proc/run_text(image/I, list/angles, each)
@@ -470,6 +471,8 @@
 	centre = get_turf(owner.eye)
 	if (!centre)
 		return
+	if (!straight && planes.len && straight_fits())
+		draw()
 	if (held && world.time >= held_until)
 		stop()
 	if (!crossing)
@@ -568,13 +571,15 @@
 			if (tilted && at)
 				if (floor_up(A))
 					continue // with the walls and upper floors
-				if (reader && wall_gone(A, at))
-					// It goes with the wall it hangs on.
+				if (reader && (wall_gone(A, at) || (tilt_hang(A) && floor_hides(A, at))))
+					// It goes with the wall it hangs on, and a lamp hung under a floor is not seen from above.
 					if (!had || had[FREE_PIC_LOOK] != FREE_PIC_NONE)
 						if (had)
 							gone += had[FREE_PIC_IMAGE]
 						had = list(blank_piece(A)[1], FREE_PIC_NONE, A.dir, FALSE, 0, null)
 						fresh += had[FREE_PIC_IMAGE]
+						if (A.view_beam())
+							lamps_due += A
 					kept[A] = had
 					continue
 			var/stands = way == FREE_VIEW_STANDS
@@ -1016,6 +1021,7 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 		var/list/angles = leg_angles() // gone up or down a storey
 		run_upright(I, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, 0, stood_person(L), list(), lift_of(L))
 	lifts[L] = lift_of(L)
+	straight_at[L] = free_view_place(L)
 	var/raised = owner.view_squash != 1 && !under_vehicle_roof(L)
 	var/want = raised ? tilt_layer(L, storey_of(L), TILT_CREATURES) : creature_depth_layer_at(L, depth_of(L) * (FREE_VIEW_DEPTH_TILES - 1))
 	if (I.layer != want)
@@ -1236,6 +1242,8 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 
 #undef FREE_VIEW_RATE
 #undef FREE_VIEW_PIECE
+#undef FREE_VIEW_STRAIGHT_PIECE
+#undef FREE_VIEW_FILM_PIECE
 #undef FREE_VIEW_LOOK
 #undef FREE_VIEW_COAST
 #undef FREE_VIEW_HOLD_MAX

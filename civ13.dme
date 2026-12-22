@@ -215,6 +215,7 @@
 #include "code\modules\free_view\pits.dm"
 #include "code\modules\free_view\solid.dm"
 #include "code\modules\free_view\standing.dm"
+#include "code\modules\free_view\straight.dm"
 #include "code\modules\free_view\swinging.dm"
 #include "code\modules\free_view\tilt.dm"
 #include "code\modules\free_view\tip.dm"

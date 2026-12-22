@@ -1,0 +1,314 @@
+// What stands on a tilted screen is drawn straight onto it.
+//
+// The ground's planes are turned and squashed (tilt.dm). If TILT_PLANE were too, a standing picture would be resampled twice: into the
+// plane by its own matrix, which turns it back, and with the plane onto the screen. That smears its pixels at every bearing between
+// two quarters. So that plane is only moved, never turned, and each picture on it gets the matrix it needs on the screen.
+//
+// With P the ground's turn and squash, a picture's own matrix M (which every file here still makes for a turned plane) becomes
+// M then P, moved by (P - 1) times how far its thing is from a point on the map (straight_x, straight_y). The plane is moved by
+// (P - 1) times how far that point is from the middle of the view. So nothing has to be sent again when the player walks but the
+// plane's own move; and when something else moves, only its own picture's. free_view_straight_tick() does both every tick.
+//
+// While a vehicle with cabins turns or leans, her pieces go through moments of their own (swinging.dm, carried.dm). The plane is
+// turned like the others then.
+
+#define STRAIGHT_FAR 384 // pixels the middle of the view may be from the point before that is moved: the client leaves out what lies far off its screen
+#define STRAIGHT_PARTS 4 // steps the ground takes for one of a picture's
+#define STRAIGHT_REST 20 // deciseconds a vehicle's cabins must have been at rest
+
+/datum/free_view
+	var/straight = FALSE // whether TILT_PLANE is only moved now
+	var/straight_x = 0 // the point its pictures are placed from, in pixels of the map
+	var/straight_y = 0
+	var/list/straight_eye = null // where the middle of the view was put last
+	var/straight_view = null // the view straight_size is for
+	var/list/straight_size = null // that size, as list(wide, high)
+	var/straight_until = 0 // when it may be drawn so again
+	var/list/straight_turns = null // the ground's matrix at each of straight_angles
+	var/list/straight_angles = null
+	var/list/straight_since = null // lazy: thing that moved this tick = where it was when its pictures were put in place later in the tick
+	var/list/straight_at = list() // creature or thing that flies by = where its picture was put last
+
+/// Returns where A is drawn on the map, as list(x, y) in pixels.
+/proc/free_view_place(atom/A)
+	var/turf/T = get_turf(A)
+	if (!T)
+		return list(0, 0)
+	var/x = T.x * 32
+	var/y = T.y * 32
+	if (ismovable(A) && A.loc == T)
+		var/atom/movable/M = A
+		x += M.step_x
+		y += M.step_y
+	return list(x, y)
+
+/// Returns the point of the map in the middle of the view, as list(x, y) in pixels.
+/datum/free_view/proc/straight_middle()
+	if (straight_view != owner.view)
+		straight_view = owner.view
+		straight_size = getviewsize(straight_view)
+	. = free_view_place(owner.eye)
+	var/list/map_size = list(world.maxx, world.maxy)
+	for (var/k = 1 to 2)
+		if (straight_size[k] > map_size[k])
+			.[k] = (map_size[k] + 1) * 16 // the client shows the whole map then, which doesn't move with the player
+		else if (!(straight_size[k] % 2))
+			.[k] -= 16 // a view of even size has no tile in its middle
+
+/// Returns whether TILT_PLANE can be drawn straight now.
+/datum/free_view/proc/straight_fits()
+	return owner && owner.view_squash != 1 && world.time >= straight_until && !swings.len && !swing_tiles.len && !swing
+
+/// Has TILT_PLANE turn with the ground for a while.
+/datum/free_view/proc/straight_hold()
+	straight_until = world.time + STRAIGHT_REST
+	if (straight)
+		draw()
+
+/// Puts TILT_PLANE back as it was before this view.
+/datum/free_view/proc/straight_end()
+	straight = FALSE
+	free_view_straight_gone(src)
+	for (var/obj/screen/P in planes)
+		if (P.plane == TILT_PLANE)
+			P.appearance_flags &= ~PIXEL_SCALE
+
+/// Decides how TILT_PLANE is drawn, before everything on it is run through angles.
+/datum/free_view/proc/straight_begin(list/angles)
+	straight = straight_fits()
+	straight_angles = null
+	if (!straight)
+		free_view_straight_gone(src)
+		return
+	straight_eye = straight_middle()
+	straight_x = straight_eye[1]
+	straight_y = straight_eye[2]
+	LAZYINITLIST(free_view_straights)
+	free_view_straights |= src
+
+/// Returns the ground's matrix at each of angles.
+/datum/free_view/proc/straight_grounds(list/angles)
+	if (straight_angles != angles)
+		straight_angles = angles
+		straight_turns = list()
+		for (var/k = 1 to angles.len)
+			straight_turns += ground_matrix(angles[k], k)
+	return straight_turns
+
+/// Runs the planes, which are turned as ground, through the leg in hand.
+/datum/free_view/proc/run_planes(list/angles, each)
+	var/list/ground = list()
+	for (var/k = 1 to angles.len)
+		ground += ground_matrix(angles[k], k)
+	var/list/under = ground
+	var/under_each = each
+	if (straight && ground.len > 1)
+		under = free_view_between(ground, STRAIGHT_PARTS)
+		under_each = each / STRAIGHT_PARTS
+	for (var/obj/screen/P in planes)
+		if (P.plane != TILT_PLANE)
+			free_view_run(P, under, under_each)
+			continue
+		if (straight)
+			P.appearance_flags |= PIXEL_SCALE
+		else
+			P.appearance_flags &= ~PIXEL_SCALE
+		free_view_run(P, straight ? straight_plane(ground, each, straight_slide_of(owner.eye)) : ground, each)
+
+/// Returns matrices with the steps between two of them cut into parts, each straight on from one to the next.
+/// The client swings a turning matrix round, but the pictures on a straight plane only move, in straight lines: the ground is made to go the same way, or things would slip over it in the middle of each step.
+/proc/free_view_between(list/matrices, parts)
+	. = list()
+	for (var/k = 1 to matrices.len - 1)
+		var/matrix/A = matrices[k]
+		var/matrix/B = matrices[k + 1]
+		for (var/n = 0 to parts - 1)
+			. += A + (B - A) * (n / parts)
+	. += matrices[matrices.len]
+
+/// Returns the matrices that move TILT_PLANE where the ground goes by those in grounds. each: the time between two. slide: the one the player's body is in (straight_slide_of()); with only one matrix, the start and the end of that are returned.
+/datum/free_view/proc/straight_plane(list/grounds, each = 0, list/slide = null)
+	var/list/from = free_view_screen_offset(straight_x - straight_eye[1], straight_y - straight_eye[2], quarter)
+	if (slide && grounds.len == 1)
+		each = slide[3] + slide[4] - world.time
+		grounds = list(grounds[1], grounds[1])
+	. = list()
+	for (var/k = 1 to grounds.len)
+		var/matrix/G = grounds[k]
+		var/x = from[1]
+		var/y = from[2]
+		if (slide)
+			var/left = straight_slide_left(slide, each * (k - 1))
+			x -= slide[1] * left
+			y -= slide[2] * left
+		. += matrix(1, 0, (G.a - 1) * x + G.b * y + G.c, 0, 1, G.d * x + (G.e - 1) * y + G.f)
+
+/// Puts picture I, which is on the map, at the first matrix and runs it through the rest, one for each of angles. alphas and states as in free_view_run().
+/datum/free_view/proc/run_shown(image/I, list/matrices, list/angles, each, list/alphas = null, list/states = null)
+	if (!straight || I.plane != TILT_PLANE)
+		free_view_run(I, matrices, each, alphas, states)
+		return
+	var/list/grounds = straight_grounds(angles)
+	var/list/slide = straight_slide_of(I.loc)
+	if (slide && matrices.len == 1 && !alphas && !states)
+		// Nothing turns, but its thing is still on its way to where it is.
+		each = slide[3] + slide[4] - world.time
+		matrices = list(matrices[1], matrices[1])
+		grounds = list(grounds[1], grounds[1])
+	free_view_run(I, straight_matrices(I, matrices, grounds, each, slide), each, alphas, states)
+
+/// Returns these matrices of picture I, made for a plane that is turned by grounds, for one that isn't. each: the time between two. slide: what straight_slide_of() returns for its thing.
+/datum/free_view/proc/straight_matrices(image/I, list/matrices, list/grounds, each = 0, list/slide = null)
+	var/atom/A = I.loc
+	var/list/at = free_view_place(A)
+	if (straight_at[A])
+		straight_at[A] = at
+	if (free_view_moved?[A])
+		LAZYSET(straight_since, A, at)
+	var/x = at[1] - straight_x + I.pixel_x
+	var/y = at[2] - straight_y + I.pixel_y
+	var/right = I.pixel_w
+	var/up = I.pixel_z
+	if (ismovable(A))
+		var/atom/movable/M = A
+		x += M.pixel_x
+		y += M.pixel_y
+		right += M.pixel_w
+		up += M.pixel_z
+	if (I.icon)
+		var/list/size = free_view_icon_size(I.icon)
+		right += (size[1] - 32) / 2
+		up += (size[2] - 32) / 2
+	var/list/from = free_view_screen_offset(x, y, quarter)
+	from[1] += right
+	from[2] += up
+	. = list()
+	for (var/k = 1 to matrices.len)
+		x = from[1]
+		y = from[2]
+		if (slide)
+			var/left = straight_slide_left(slide, each * (k - 1))
+			x += slide[1] * left
+			y += slide[2] * left
+		var/matrix/M = matrices[k]
+		var/matrix/G = grounds[k]
+		. += matrix(G.a * M.a + G.b * M.d, G.a * M.b + G.b * M.e, G.a * M.c + G.b * M.f + (G.a - 1) * x + G.b * y,\
+			G.d * M.a + G.e * M.d, G.d * M.b + G.e * M.e, G.d * M.c + G.e * M.f + G.d * x + (G.e - 1) * y)
+
+// ---- What moves ----
+// A step is drawn as a slide from where the body was (mob/proc/step_lag_drawn()): the client moves the picture, and the camera
+// with the player, by offsets that run out. Those go across the screen, so each picture here is moved by what the ground would
+// have made of the same offset, over the same time.
+
+var/global/list/free_view_straights = null // views whose TILT_PLANE is drawn straight; null when there are none
+var/global/list/free_view_moved = null // things that moved this tick, while there are any
+/mob/living/var/tmp/list/straight_slide = null // the slide this body is drawn in: list(pixels east and north off its place at the start, when that was, how long it takes)
+
+/mob/living/step_lag_drawn(lag_x, lag_y, time)
+	if (free_view_straights)
+		straight_slide = list(lag_x, lag_y, world.time, time)
+	return ..()
+
+/// Returns the slide A is in as list(pixels right and up on this screen at the start, when that was, how long it takes), or null.
+/datum/free_view/proc/straight_slide_of(atom/A)
+	if (!isliving(A))
+		return null
+	var/mob/living/M = A
+	var/list/S = M.straight_slide
+	if (!S || world.time >= S[3] + S[4])
+		return null
+	return free_view_screen_offset(S[1], S[2], quarter) + list(S[3], S[4])
+
+/// Returns how much of the offset of slide is left in later deciseconds.
+/datum/free_view/proc/straight_slide_left(list/slide, later = 0)
+	return clamp(1 - (world.time + later - slide[3]) / slide[4], 0, 1)
+
+/// Takes view V off the list of those that are drawn straight.
+/proc/free_view_straight_gone(datum/free_view/V)
+	LAZYREMOVE(free_view_straights, V)
+	if (!free_view_straights)
+		free_view_moved = null // nobody goes through it now, and what is in it would be old when somebody does again
+
+/// Takes every straight plane along with its player, and the pictures with whoever moved. Runs at the end of every tick.
+/proc/free_view_straight_tick()
+	var/list/moved = free_view_moved
+	free_view_moved = list()
+	for (var/datum/free_view/V as anything in free_view_straights)
+		V.straight_step(moved)
+
+/// Does that for this view.
+/datum/free_view/proc/straight_step(list/moved)
+	var/list/since = straight_since
+	straight_since = null
+	if (!straight || !owner || !owner.eye || !planes.len)
+		return
+	var/list/now = straight_middle()
+	if (abs(now[1] - straight_x) > STRAIGHT_FAR || abs(now[2] - straight_y) > STRAIGHT_FAR)
+		draw()
+		return
+	var/list/angles = leg_angles()
+	var/each = leg_each(angles)
+	var/list/slide = straight_slide_of(owner.eye)
+	if (now[1] != straight_eye[1] || now[2] != straight_eye[2] || (slide && slide[3] == world.time))
+		var/time = slide ? slide[3] + slide[4] - world.time : world.tick_lag
+		straight_eye = now
+		var/list/moves = straight_plane(straight_grounds(angles), each, slide)
+		for (var/obj/screen/P in planes)
+			if (P.plane != TILT_PLANE)
+				continue
+			if (angles.len > 1)
+				free_view_run(P, moves, each)
+				continue
+			if (slide)
+				P.transform = moves[1]
+			animate(P, transform = moves[moves.len], time = time)
+	for (var/atom/movable/A as anything in straight_at)
+		var/image/I = creatures[A] || shown[A]?[FREE_PIC_IMAGE]
+		if (!I)
+			straight_at -= A
+			continue
+		var/list/was = straight_at[A]
+		now = free_view_place(A)
+		slide = straight_slide_of(A)
+		if (now[1] != was[1] || now[2] != was[2] || (slide && slide[3] == world.time))
+			straight_at[A] = now
+			straight_shift(I, now[1] - was[1], now[2] - was[2], slide, angles, each)
+	for (var/atom/movable/A as anything in moved)
+		if (straight_at[A] || QDELETED(A))
+			continue
+		var/list/was = since?[A] || moved[A]
+		now = free_view_place(A)
+		if (now[1] == was[1] && now[2] == was[2])
+			continue
+		var/list/pic = shown[A]
+		if (pic)
+			straight_shift(pic[FREE_PIC_IMAGE], now[1] - was[1], now[2] - was[2], null, angles, each)
+		if (beams[A])
+			straight_shift(beams[A][1], now[1] - was[1], now[2] - was[2], null, angles, each)
+		if (solids[A])
+			for (var/list/piece as anything in solids[A][3])
+				straight_shift(piece[1], now[1] - was[1], now[2] - was[2], null, angles, each)
+
+/// Moves picture I, whose thing went x, y pixels across the map and is drawn in slide.
+/datum/free_view/proc/straight_shift(image/I, x, y, list/slide, list/angles, each)
+	if (I.plane != TILT_PLANE)
+		return
+	var/mob/M = I.loc
+	if (angles.len > 1 && ismob(M) && creatures[M] == I)
+		run_upright(I, angles, each, 0, stood_person(M), list(), lift_of(M))
+		return
+	var/list/grounds = straight_grounds(angles)
+	var/matrix/G = grounds[grounds.len]
+	var/list/by = free_view_screen_offset(x, y, quarter)
+	var/matrix/end = matrix(I.transform)
+	end.Translate((G.a - 1) * by[1] + G.b * by[2], G.d * by[1] + (G.e - 1) * by[2])
+	if (slide)
+		var/left = straight_slide_left(slide)
+		var/matrix/start = matrix(end)
+		start.Translate(((G.a - 1) * slide[1] + G.b * slide[2]) * left, (G.d * slide[1] + (G.e - 1) * slide[2]) * left)
+		I.transform = start
+	animate(I, transform = end, time = slide ? slide[3] + slide[4] - world.time : world.tick_lag)
+
+#undef STRAIGHT_FAR
+#undef STRAIGHT_PARTS
+#undef STRAIGHT_REST

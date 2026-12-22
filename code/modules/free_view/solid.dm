@@ -346,6 +346,7 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 	var/image/I = null
 	if (source == A)
 		I = picture_of(A)
+		I.appearance_flags |= KEEP_TOGETHER | PIXEL_SCALE // an end post has a layer of its own, which would lift it over the floors above
 		I.dir = turn(SOUTH, -quarter) // the client turns it back to its front, whose rows the piece is placed by
 	else
 		I = new /image/free_view_picture(source, A, state)

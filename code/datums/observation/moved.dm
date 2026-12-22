@@ -49,6 +49,8 @@ GLOBAL_DATUM_INIT(moved_event, /decl/observ/moved, new)
 	if (craft_glide_was)
 		craft_glide_drop()
 	var/old_loc = loc
+	if (free_view_moved && !free_view_moved[src])
+		free_view_moved[src] = free_view_place(src) // free_view/straight.dm
 	. = ..()
 	if(. && !loc)
 		GLOB.moved_event.raise_event(src, old_loc, null)
@@ -60,6 +62,8 @@ GLOBAL_DATUM_INIT(moved_event, /decl/observ/moved, new)
 	if (craft_glide_was)
 		craft_glide_drop()
 	var/old_loc = loc
+	if (free_view_moved && !free_view_moved[src])
+		free_view_moved[src] = free_view_place(src) // free_view/straight.dm
 	. = ..()
 	if(. && !loc)
 		GLOB.moved_event.raise_event(src, old_loc, null)

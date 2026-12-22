@@ -302,7 +302,7 @@
 		var/matrix/laid = matrix()
 		laid.Turn(-quarter)
 		M += laid * tilt_hill_matrix(piece[2], piece[3], piece[4], piece[5], piece[6], piece[7], angles[k], squash_at(k), tip_of(k))
-	free_view_run(piece[1], M, each)
+	run_shown(piece[1], M, angles, each)
 
 /// Returns the pieces of the ground on T, whose corners are C. whole: only one, as near as it comes.
 /datum/free_view/proc/hill_pieces(turf/T, list/C, whole = FALSE)
@@ -424,14 +424,13 @@
 	var/mine = ground_of(owner.eye)
 	if (mine != view_ground)
 		view_ground = mine
-		var/list/ground = list()
-		for (var/k = 1 to angles.len)
-			ground += ground_matrix(angles[k], k)
-		for (var/obj/screen/P in planes)
-			if (turning)
-				free_view_run(P, ground, each)
-			else
-				animate(P, transform = ground[1], time = hill_pace(owner.eye))
+		straight_angles = null
+		if (turning)
+			run_planes(angles, each)
+		else
+			var/matrix/ground = ground_matrix(angles[1], 1)
+			for (var/obj/screen/P in planes)
+				animate(P, transform = straight && P.plane == TILT_PLANE ? straight_plane(list(ground))[1] : ground, time = hill_pace(owner.eye))
 	var/list/moved = list()
 	for (var/mob/M as anything in creatures)
 		var/high = hill_lift(M)
@@ -446,7 +445,11 @@
 		if (turning)
 			run_upright(creatures[M], angles, each, 0, null, list(), lifts[M])
 		else
-			animate(creatures[M], transform = free_view_upright(angles[1], 0, null, squash_at(1), lifts[M] * tip_of(1)), time = hill_pace(M))
+			var/image/I = creatures[M]
+			var/list/stands = list(free_view_upright(angles[1], 0, null, squash_at(1), lifts[M] * tip_of(1)))
+			if (straight && I.plane == TILT_PLANE)
+				stands = straight_matrices(I, stands, straight_grounds(angles))
+			animate(I, transform = stands[1], time = hill_pace(M))
 	if (moved.len)
 		for (var/image/I as anything in texts)
 			if (moved[I.loc])
