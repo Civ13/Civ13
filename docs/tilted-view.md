@@ -65,7 +65,8 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   a room lies behind it. Outside, the building or wall that would hide the player goes down. What hangs on such a wall goes
   with it (`wall_gone()`).
 - In an indoor hall that is open to its roof, everything on the viewer's side of the player goes down, and the galleries on the
-  other sides show whole, with who and what is on them (`hall_look()`).
+  other sides show whole, with who and what is on them (`hall_look()`). Somebody under a walkway across the hall is still in it
+  (`hall_tile()`); a room under a gallery is a room of its own.
 - What the line of sight hides stays hidden. A building partly in sight shows its whole roof, and never what is inside.
 
 ## Cost
