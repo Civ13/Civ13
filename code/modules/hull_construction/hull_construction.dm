@@ -233,6 +233,16 @@
 		return
 	return ..()
 
+// A blast that breaks the wall takes it down: to bare plating right beside the charge, to its girder further off.
+/turf/wall/sub_bulkhead/hull/ex_act(severity)
+	..()
+	if (health > 0)
+		return
+	if (severity == 1)
+		ChangeTurf(/turf/floor/plating)
+	else
+		hull_strip_to_girder()
+
 /// Bolts reinforcement over this wall. Returns the reinforced wall.
 /turf/wall/sub_bulkhead/hull/proc/hull_reinforce()
 	return ChangeTurf(/turf/wall/sub_bulkhead/hull/reinforced)
