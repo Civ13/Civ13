@@ -59,7 +59,8 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   same way (`carried.dm`).
 - People whose limbs move (walking, dancing, work, blows) are drawn from a rig for each quarter some player near has turned to
   (`limb_views.dm` in the [shared core](../core/docs/limbs.md); Civ13's part is `code/game/mob/living/carbon/human/dance_views.dm`), so everybody sees the right side of the body. A side nobody has looked at
-  for ten seconds goes. With 120 dancers, each further side costs about as much as the dancing itself.
+  for ten seconds goes. When the whole body is pushed, kicked back or leans a way on the map (`body_motion.dm`), `lean()` makes each
+  rig go the way that is on its own screen: pass the direction as `way` to `body_motion_play()`. With 120 dancers, each further side costs about as much as the dancing itself.
 
 ## What is cut away
 

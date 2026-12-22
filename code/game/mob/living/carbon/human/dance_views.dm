@@ -27,3 +27,22 @@
 		settle()
 		if (seated_at[7])
 			seat_loop()
+
+/obj/effect/dance_rig
+	/// world.time until which lean() moves this rig apart from the body it hangs on.
+	var/tmp/lean_until = 0
+
+/// Moves this rig of a turned map by the difference between how the body leans on the map and how these players should see it lean. moves is a list of list(transform, time, easing), starting after delay.
+/obj/effect/dance_rig/proc/lean(list/moves, delay = 0)
+	lean_until = world.time + delay
+	animate(src, transform = matrix(), time = delay, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
+	for (var/list/move in moves)
+		lean_until += move[2]
+		animate(transform = move[1], time = move[2], easing = move[3])
+
+/// Puts this rig straight on the body again when a motion of the whole body is cut short.
+/obj/effect/dance_rig/proc/lean_end()
+	if (world.time >= lean_until)
+		return
+	lean_until = 0
+	animate(src, transform = matrix(), time = 1, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
