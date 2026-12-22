@@ -83,7 +83,7 @@
 // Different currencies never merge either.
 /obj/item/stack/money/fiat/stack_compatible(obj/item/stack/S)
 	var/obj/item/stack/money/fiat/F = S
-	return istype(F) && F.fiat_id == fiat_id
+	return istype(F) && F.fiat_id == fiat_id && F.name == name // another land may use the same id
 
 /obj/item/stack/merge(obj/item/stack/S)
 	if (!S || !stack_compatible(S) || !S.stack_compatible(src))

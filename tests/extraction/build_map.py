@@ -2,6 +2,11 @@
 from pathlib import Path
 
 SIZE = 96
+# What the third container of each building holds, by building number.
+STORES = {
+    False: ('supplies', 'medical', 'food', 'supplies', 'valuables', 'supplies', 'medical', 'food', 'valuables'),
+    True: ('medical', 'food', 'valuables', 'supplies', 'food', 'valuables'),
+}
 
 
 def build(city=False):
@@ -49,7 +54,7 @@ def build(city=False):
             put(left+12, bottom+12, f'/obj/effect/extraction_loot_marker{{container_id = {number*2+2}; pool_kind = "{kind}"}}')
             put(left+8, bottom+8, '/obj/effect/extraction_npc_marker')
             put(left+5, bottom+4, '/obj/structure/component_workbench')
-            put(left+12, bottom+4, f'/obj/effect/extraction_loot_marker{{container_id = {19+number}; pool_kind = "supplies"}}')
+            put(left+12, bottom+4, f'/obj/effect/extraction_loot_marker{{container_id = {19+number}; pool_kind = "{STORES[city][number]}"}}')
     for x, y in ((8, 8), (88, 8), (8, 88), (88, 88)):
         put(x, y, '/obj/effect/extraction_raid_marker')
     if city:

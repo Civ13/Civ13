@@ -93,6 +93,9 @@ contrast. A tester with migraine aura found it comfortable in a furnished room b
 not when it filled the picture, so use a plain floor in large bare rooms. `--check`
 compares the drawing with the sheet.
 
+The pink checkerboard and its reverse are both one plain pink, named "plain pink
+marble floor". The reverse has no recipe; its type stays for maps that place it.
+
 ## Iron floors
 
 `/obj/covers/iron_plate` and `/obj/covers/iron_grating` are laid from iron

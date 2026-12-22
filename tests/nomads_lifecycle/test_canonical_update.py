@@ -2,6 +2,7 @@
 import json
 import hashlib
 import io
+import os
 import struct
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -544,6 +545,26 @@ class CanonicalUpdateTests(unittest.TestCase):
         self.assertFalse((self.root / 'builds').exists())
         self.assertEqual(self.git('branch', '--show-current').strip(), 'master')
         self.assertEqual(self.git('status', '--porcelain'), ' M config/host.txt\n')
+
+    def test_the_staged_build_has_the_submodule_and_records_its_files(self):
+        local = {'GIT_CONFIG_COUNT': '1', 'GIT_CONFIG_KEY_0': 'protocol.file.allow', 'GIT_CONFIG_VALUE_0': 'always'}
+        core = self.base / 'core'
+        core.mkdir()
+        self.git('init', '-b', 'master', cwd=core)
+        (core / 'core.dm').write_text('// core')
+        self.git('add', '.', cwd=core)
+        self.git('commit', '-m', 'core', cwd=core)
+        with patch.dict(os.environ, local):  # its address is a local folder here
+            self.git('submodule', 'add', str(core), 'core', cwd=self.dev)
+            self.git('commit', '-m', 'use the core', cwd=self.dev)
+            self.git('push', cwd=self.dev)
+            result = self.updater.run()
+        self.assertEqual(result['phase'], 'ready')
+        self.assertEqual((self.game / 'core/core.dm').read_text(), '// core')
+        stage = next((self.root / 'updates').glob('*-stage'))
+        source = json.loads((stage / 'build.json').read_text())['source']
+        self.assertEqual(source['core/core.dm'], m.core.digest(core / 'core.dm'))
+        self.assertNotIn('core', source)
 
     def test_v2_restart_preserves_pinned_binaries_and_never_updates(self):
         self.config['canonical_bot_enabled'] = True

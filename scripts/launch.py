@@ -24,30 +24,32 @@ os.chdir("{}civ13-git".format(mdir))
 os.system("sudo git pull")
 os.system("sudo git reset --hard origin/master")
 
-print("Rebuilding binaries...")
+if os.path.isfile(".gitmodules") and os.system("sudo timeout 600 git submodule update --init --recursive --force") != 0:
+    print("git submodule update failed; not building. Starting the installed build.")
+else:
+    print("Rebuilding binaries...")
 
-subprocess.run([sys.executable, "scripts/build-crafting-atlas.py", "--catalog-only", "--game-catalog", "UI/crafting-atlas.json"], check=True)
-os.system("sudo DreamMaker civ13.dme")
+    subprocess.run([sys.executable, "scripts/build-crafting-atlas.py", "--catalog-only", "--game-catalog", "UI/crafting-atlas.json"], check=True)
+    os.system("sudo DreamMaker civ13.dme")
 
-os.system("cd")
+    os.system("cd")
 
-print("Copying configuration settings...")
+    print("Copying configuration settings...")
 
-os.system("sudo python3 {}{}scripts/copyconfigfiles.py".format(mdir, cdir))
+    os.system("sudo python3 {}{}scripts/copyconfigfiles.py".format(mdir, cdir))
 
-print("Copying binaries...")
+    print("Copying binaries...")
 
-dmb = os.path.join(mdir, 'civ13-git/civ13.dmb')
-rsc = os.path.join(mdir, 'civ13-git/civ13.rsc')
+    dmb = os.path.join(mdir, 'civ13-git/civ13.dmb')
+    rsc = os.path.join(mdir, 'civ13-git/civ13.rsc')
 
-shutil.copyfile(dmb, '{}{}civ13.dmb'.format(mdir, cdir))
+    shutil.copyfile(dmb, '{}{}civ13.dmb'.format(mdir, cdir))
 
+    shutil.copyfile(rsc, '{}{}civ13.rsc'.format(mdir, cdir))
 
-shutil.copyfile(rsc, '{}{}civ13.rsc'.format(mdir, cdir))
+    t2 = time.time() - t1
 
-t2 = time.time() - t1
-
-print("Finished updating all directories in {} seconds".format(t2))
+    print("Finished updating all directories in {} seconds".format(t2))
 
 print("Started server on port {}.".format(port))
 os.system("sudo DreamDaemon {}{}civ13.dmb {} -trusted -logself -webclient &".format(mdir, cdir, port))

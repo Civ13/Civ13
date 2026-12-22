@@ -125,6 +125,27 @@ class SupervisorTests(unittest.TestCase):
         self.assertEqual(run_git('rev-parse', 'HEAD'), revision)
         self.assertIn('nomads_europe.dmm', (build / 'game/civ13.dme').read_text())
 
+    def test_staging_fills_the_submodules_before_the_catalog_is_generated(self):
+        self.supervisor.config.update(git='git', repository='source', python='python', compiler='injected-compiler')
+        for tracked in ('', '[submodule "core"]\n'):
+            order = []
+
+            def command(arguments, cwd=None, log=None, timeout=1800):
+                order.append(arguments[1])
+                if arguments[1] == 'checkout':
+                    (Path(cwd) / 'code/modules/persistence').mkdir(parents=True)
+                    (Path(cwd) / 'code/modules/persistence/nomads_lifecycle.dm').write_text('// fixture')
+                    (Path(cwd) / 'civ13.dme').write_text('#include "maps/original.dmm"\n')
+                    if tracked:
+                        (Path(cwd) / '.gitmodules').write_text(tracked)
+                for name in ('civ13.dmb', 'civ13.rsc') if arguments[0] == 'injected-compiler' else ():
+                    (Path(cwd) / name).write_bytes(b'fixture output')
+                return '0 errors, 0 warnings'
+            with patch.object(self.supervisor, 'command', side_effect=command):
+                self.supervisor.build(('b' if tracked else 'a') * 40)
+            self.assertEqual(order, ['clone', 'checkout'] + (['submodule'] if tracked else []) +
+                             ['scripts/build-crafting-atlas.py', '-max_errors'])
+
     def test_save_failure_never_starts_replacement(self):
         self.running()
         with patch.object(self.supervisor, 'candidate', return_value='c' * 40), patch.object(self.supervisor, 'alive', return_value=True), patch.object(self.supervisor, 'status', return_value={'ready': 1}), patch.object(self.supervisor, 'build', return_value=self.root), patch.object(self.supervisor, 'stop_saved', side_effect=RuntimeError('save failed')), patch.object(self.supervisor, 'start') as start:

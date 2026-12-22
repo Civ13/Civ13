@@ -1458,8 +1458,7 @@ RECIPE: /material/marble/,decorative pink marble tile,/obj/covers/decorative_mar
 RECIPE: /material/marble/,marble grid tile floor,/obj/covers/marble_grid,1,25,1,1,floors,102,0,0,8,null
 RECIPE: /material/marble/,marble checkerboard floor,/obj/covers/marble_checkerboard,1,25,1,1,floors,102,0,0,8,null
 RECIPE: /material/marble/,reverse marble checkerboard floor,/obj/covers/marble_checkerboard/reverse,1,25,1,1,floors,102,0,0,8,null
-RECIPE: /material/marble/,pink marble checkerboard floor,/obj/covers/marble_checkerboard/pink,1,25,1,1,floors,102,0,0,8,null
-RECIPE: /material/marble/,reverse pink marble checkerboard floor,/obj/covers/marble_checkerboard/pink/reverse,1,25,1,1,floors,102,0,0,8,null
+RECIPE: /material/marble/,plain pink marble floor,/obj/covers/marble_checkerboard/pink,1,25,1,1,floors,102,0,0,8,null
 
 //*************| MARBLE DECORATIONS |***************
 
