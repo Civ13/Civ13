@@ -95,13 +95,18 @@
 	var/list/accepted = list()
 	var/closed = FALSE
 
-/// Asks M in a window without holding up the caller.
+/// Asks M in a window without holding up the caller. Someone who is not connected says no.
 /datum/station_role_offer/proc/ask(mob/M)
 	set waitfor = FALSE
 	asked[M] = "asked"
-	var/answer = player_alert(M, question, title, list("Yes", "No"))
+	var/connected = !!M.client
+	var/answer = "No"
+	if (connected || agent_character_for(M))
+		answer = player_alert(M, question, title, list("Yes", "No"))
 	if (QDELETED(M) || !(M in asked))
 		return
+	if (connected && !M.client) // left while the window was up: BYOND answers a window nobody sees with its first button
+		answer = "No"
 	asked[M] = answer
 	if (answer != "Yes")
 		return
