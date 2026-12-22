@@ -1442,6 +1442,9 @@ var/global/list/loft_treads = null
 	// Crawling in an air duct: what is on the duct's storey (hvac_ducts.dm).
 	if (M && istype(M.loc, /obj/structure/hvac_duct))
 		. = hvac_duct_see_level(M.loc) || .
+	// A wizard without a body: what is on the storey they drift along.
+	if (M && istype(M.loc, /obj/structure/wizard_jaunt))
+		. = storey_hide_level(storey_of_own(M)) || .
 	// Aboard a dived submarine: her decks are hidden from the surface, not from her crew (naval/hull_sea_storeys.dm).
 	if (M && M.aloft_in && length(sea_dived_hulls))
 		. = max(., sea_dived_see_level(M))
@@ -1481,6 +1484,10 @@ var/global/list/loft_treads = null
 		if (istype(M.loc, /obj/structure/hvac_duct))
 			var/obj/structure/hvac_duct/duct = M.loc
 			return duct.storey_fitting
+		// A wizard without a body: the storey they drift along (station_wizard/wizard_effects.dm).
+		if (istype(M.loc, /obj/structure/wizard_jaunt))
+			var/obj/structure/wizard_jaunt/jaunt = M.loc
+			return jaunt.storey_fitting
 		return M.loft_floor ? M.loft_floor.storey : 0
 	if (istype(A, /obj/structure/loft))
 		var/obj/structure/loft/P = A

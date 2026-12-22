@@ -17,5 +17,25 @@
 - `/obj/structure/id_console`: insert a badge and register it to a crew member.
   The personnel and top heads may write anyone's; other heads their own
   department's (`may_register`, `register_inserted`).
+- Names: `masked_names = TRUE` on a round map's metadata (Station Crew and
+  Extended) turns on character recognition there, and
+  `recognition/recognition_badges.dm` adds what a badge does to it. A badge in
+  the ID slot names its wearer to everyone, face covered or not: `badge_name()`
+  is read by `known_name_of`, `voice_name_of`, `recognition_speaker_name`, the
+  shared `name` and `GetVoice()`; `known_title_of()` adds the job and is what
+  hover text and examine show. Without a badge the usual rules hold: a face you
+  know, else how they look. `read_badge()` puts the badge's name to a bare face
+  the first time someone looks at or listens to its wearer, and never renames a
+  face already known. Ghosts of players see the same names; admin ghosts see
+  real ones.
+- `badge_signature(user)` is the name to put on an order or record a person
+  makes at a console. The roster, manifest, Messenger, security records and the
+  end of shift report use the mind's name, which is the real one.
+- `recognition_acquaint(people)` makes an outside crew with no badges (the
+  raiders) know each other.
+- All of it answers null or does nothing where `masked_names` is off, so
+  persistent worlds never read a name off a badge.
 - Sprites: `icons/obj/structures/station_access.dmi` from
   `tests/sprites/create_station_access.py`.
+- Probes: `tests/access/run.py` (doors, roster, console) and
+  `tests/badge_names/run.py` (names).

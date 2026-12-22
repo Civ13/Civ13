@@ -2,9 +2,9 @@
 // them a post (Station Crew, Deep Crew). The head can do every job in the
 // department; posts are handed out by the head, or when the head is absent by
 // the next authority up the chain (for Station Crew the Head of Personnel,
-// then the Captain). Anyone still without a post after the grace time takes
-// their first choice, unless the roster is hire_only and someone aboard can
-// hire them.
+// then the Captain). Anyone still without a post after the grace time gets one
+// from the duty roster, by their own wishes (post_wishes.dm), unless the roster
+// is hire_only and someone aboard can hire them.
 //
 // Game-neutral framework code: a mode declares its departments as
 // /datum/department subtypes and calls crew_roster_start(types). Jobs in the
@@ -43,7 +43,8 @@
 	var/head = FALSE
 	var/joined_at = 0
 	var/assigned_by = null
-	var/list/preferences = null
+	// The posts they would like, best first, as "department id:post" (post_wishes.dm).
+	var/list/wishes = null
 	var/grace_warned = FALSE
 
 /// Returns the running crew roster, or null when this round is not a crew round.
@@ -97,8 +98,8 @@
 			return M
 	return null
 
-/// Adds mind to department id, as its head when head is TRUE. Returns the member record.
-/datum/crew_roster/proc/join(datum/mind/mind, id, head = FALSE, list/preferences = null)
+/// Adds mind to department id, as its head when head is TRUE, with the posts they would like. Returns the member record.
+/datum/crew_roster/proc/join(datum/mind/mind, id, head = FALSE, list/wishes = null)
 	var/datum/department/D = departments[id]
 	if (!istype(mind) || !D)
 		return null
@@ -111,7 +112,7 @@
 	M.head = head
 	M.joined_at = world.time
 	M.grace_warned = FALSE
-	M.preferences = preferences
+	M.wishes = wishes ? wishes.Copy() : null
 	M.assigned_by = null
 	if (head)
 		M.post = D.head_title
@@ -226,10 +227,29 @@
 	var/datum/crew_member/decider = deciding_member(target.department)
 	var/mob/living/L = decider?.mind?.current
 	if (L)
-		to_chat(L, SPAN_NOTICE("[target.mind?.name] is still waiting for a [target.department.name] post. Use a [target.department.name] console to give them one."))
+		var/list/wished = target.wished_posts()
+		to_chat(L, SPAN_NOTICE("[target.mind?.name] is still waiting for a [target.department.name] post[wished.len ? " and would like [english_list(wished, and_text = " or ")]" : ""]. Use a [target.department.name] console to give them one."))
 	return TRUE
 
-/// After the auto time, gives target their first choice (or the department's first post).
+/// Returns the post the duty roster gives target: their best wish that nobody aboard holds, else their first wish, else a post nobody holds, else the department's first.
+/datum/crew_roster/proc/duty_post(datum/crew_member/target)
+	var/list/posts = target.department.posts
+	var/list/held = list()
+	for (var/datum/crew_member/M in members)
+		if (M != target && M.department == target.department && M.post && crew_member_present(M))
+			held |= M.post
+	var/list/wished = target.wished_posts()
+	for (var/post in wished)
+		if (!(post in held))
+			return post
+	if (wished.len)
+		return wished[1]
+	for (var/post in posts)
+		if (!(post in held))
+			return post
+	return posts.len ? posts[1] : null
+
+/// After the auto time, gives target a post from the duty roster.
 /datum/crew_roster/proc/auto_assign(datum/crew_member/target)
 	if (QDELETED(src) || !(target in members) || target.post || target.head)
 		return FALSE
@@ -238,13 +258,7 @@
 		grace_check(target)
 		addtimer(CALLBACK(src, PROC_REF(auto_assign), target), CREW_ASSIGN_AUTO)
 		return FALSE
-	var/post = null
-	for (var/wanted in target.preferences)
-		if (wanted in target.department.posts)
-			post = wanted
-			break
-	if (!post && target.department.posts.len)
-		post = target.department.posts[1]
+	var/post = duty_post(target)
 	return post ? assign(target, post, "the duty roster") : FALSE
 
 /// Adds a task to department D's board. Returns the task, or null when the board is full.
@@ -302,17 +316,15 @@
 	title = "Crew"
 	var/department_id = null
 	var/head = FALSE
-	// The posts a newcomer would like, best first (from their preferences once those exist).
-	var/list/post_preferences = null
 
 /// Puts H on the crew roster in this job's department. Call from equip().
 /datum/job/civilian/crew_round/proc/join_roster(mob/living/human/H)
 	var/datum/crew_roster/R = crew_roster()
 	if (!R || !H?.mind)
 		return null
-	var/datum/crew_member/M = R.join(H.mind, department_id, head, post_preferences)
+	var/datum/crew_member/M = R.join(H.mind, department_id, head, H.client?.prefs?.crew_posts)
 	if (M && !head)
-		H.add_note("Department", "You are in [M.department.name]. Its head ([M.department.head_title]) gives you a post from a [M.department.name] console; if nobody does within [CREW_ASSIGN_AUTO / (1 MINUTE)] minutes, you take your first choice.")
+		H.add_note("Department", "You are in [M.department.name]. Its head ([M.department.head_title]) gives you a post from a [M.department.name] console; if nobody does within [CREW_ASSIGN_AUTO / (1 MINUTE)] minutes, the duty roster gives you one. Pick the posts you would like under Crew posts in Character Setup.")
 	else if (M)
 		H.add_note("Department", "You head [M.department.name]. You can do every job in it. Give your crew their posts and tasks from a [M.department.name] console.")
 	return M

@@ -12,7 +12,8 @@
 // Emergency shutters: fire doors standing open in a room that loses pressure
 // through a breach close on their own, so the breach takes only its own
 // section. When the breach opens the room works out when it will cross the
-// line and sets one wake for then (compartment_shutter_wake).
+// line and sets one wake for then (compartment_shutter_wake). The same wake
+// sets off the room's air alarms (air_alarms.dm).
 // ============================================================
 
 #define AIRLOCK_PUMP_TIME 30
@@ -137,6 +138,7 @@
 			A.oxygen = 0
 			A.co2 = 0
 			A.inert = 0
+			R.alarm_ready = FALSE // emptied on purpose (air_alarms.dm)
 		else
 			A.oxygen = max(A.oxygen + tank_oxygen, 21 * A.volume)
 			A.co2 += tank_co2
@@ -145,6 +147,7 @@
 			tank_oxygen = 0
 			tank_co2 = 0
 			tank_inert = 0
+			R.alarm_ready = TRUE
 		A.clamp_contents()
 	addtimer(CALLBACK(src, PROC_REF(cycle_open), side), AIRLOCK_PUMP_TIME)
 
@@ -158,15 +161,6 @@
 
 // ---------------------------------------------------------------- shutters
 
-/obj/structure/pressure_alarm
-	name = "pressure alarm"
-	desc = "Flashes when the section it watches loses pressure."
-	icon = 'icons/obj/structures/airlock_panel.dmi'
-	icon_state = "pressure_alarm"
-	anchored = TRUE
-	density = FALSE
-	not_movable = TRUE
-
 // Called by compartments.dm when a room with a breach is found.
 /// Sets one wake for when breached room R falls below the shutter pressure. Returns the delay in deciseconds, or null when none is needed.
 /proc/compartment_shutter_wake(datum/compartment/R)
@@ -179,7 +173,7 @@
 	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(compartment_pressure_check), R), delay)
 	return delay
 
-/// Shuts the open fire doors in room R when a breach has dropped its pressure. Returns how many doors began to close.
+/// Shuts the open fire doors in room R and sets off its air alarms when a breach has dropped its pressure. Returns how many doors began to close.
 /proc/compartment_pressure_check(datum/compartment/R)
 	if (!R || R.gone || !R.breaches || R.shuttered)
 		return 0
@@ -187,6 +181,7 @@
 		compartment_shutter_wake(R) // still above the mark (a breach was patched and reopened, or air was added): look again later
 		return 0
 	R.shuttered = TRUE
+	R.alarm_check() // air_alarms.dm
 	. = 0
 	for (var/n in 1 to R.turfs.len)
 		var/turf/T = R.turfs[n]

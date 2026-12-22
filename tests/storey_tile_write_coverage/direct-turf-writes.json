@@ -1384,6 +1384,30 @@
       "count": 1,
       "class": "world-initialization",
       "why": "A generated Voyage island is laid on open sea before anyone can reach it, as the map loader lays the hand-made ones."
+    },
+    {
+      "path": "code/modules/hull_construction/hull_construction.dm",
+      "scope": "/proc/hull_wall_falls",
+      "source": "W.ChangeTurf(/turf/floor/plating)",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "A blast that breaks a ground hull wall leaves the plating under it; storey hull walls are loft pieces with their own damage. Verified by tests/station_operatives/run.py."
+    },
+    {
+      "path": "code/modules/station_operatives/raider_boat.dm",
+      "scope": "/datum/raider_boat/proc/build",
+      "source": "T = T.ChangeTurf(mark == ? /turf/wall/sub_bulkhead/sub_shielding/raider_boat : /turf/floor/plating/dark/raider_boat, FALSE, FALSE)",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "The raider boat is a turf body on the ground storey: these write only her own tiles out in open space, checked clear of every structure before she is built; verified by tests/station_operatives/run.py."
+    },
+    {
+      "path": "code/modules/station_operatives/raider_boat.dm",
+      "scope": "/datum/raider_boat/proc/scrap",
+      "source": "T.ChangeTurf(body.open_turf, FALSE, FALSE)",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "The raider boat is a turf body on the ground storey: these write only her own tiles out in open space, checked clear of every structure before she is built; verified by tests/station_operatives/run.py."
     }
   ]
 }
