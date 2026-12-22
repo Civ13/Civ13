@@ -115,6 +115,10 @@
 		return
 	accepted |= M
 
+/// Returns TRUE when M, who said yes, can still take the role: they did not leave, die or become a ghost since.
+/datum/station_role_offer/proc/still_there(mob/M)
+	return (M.client || agent_character_for(M)) && !(ishuman(M) && M.stat == DEAD)
+
 /// How many of those asked have not answered yet.
 /datum/station_role_offer/proc/waiting()
 	. = 0
@@ -143,10 +147,8 @@
 	O.closed = TRUE
 	. = list()
 	for (var/mob/M in O.accepted)
-		// Someone who left, died or became a ghost since saying yes is not there to play it.
-		if (length(.) >= wanted || QDELETED(M) || !(M.client || agent_character_for(M)) || (ishuman(M) && M.stat == DEAD))
-			continue
-		. += M
+		if (length(.) < wanted && !QDELETED(M) && O.still_there(M))
+			. += M
 
 /// Gives M's player a new body at T for a role from outside the station. A crew member gives up their post, as if they had left on the shuttle. Returns the body.
 /proc/station_outsider_body(mob/M, turf/T)
