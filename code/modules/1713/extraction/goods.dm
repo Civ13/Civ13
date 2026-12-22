@@ -94,6 +94,7 @@
 		/obj/item/weapon/attachment/scope/adjustable/advanced/holographic = 70,
 		/obj/item/weapon/attachment/scope/adjustable/sniper_scope/acog = 120,
 		/obj/item/weapon/attachment/scope/adjustable/sniper_scope/pso1 = 90,
+		/obj/item/weapon/attachment/scope/adjustable/advanced/nvs = 250,
 		/obj/item/weapon/attachment/silencer/pistol = 45,
 		/obj/item/weapon/attachment/silencer/rifle = 80,
 		/obj/item/weapon/attachment/under/foregrip = 20,

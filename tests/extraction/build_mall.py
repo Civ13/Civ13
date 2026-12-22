@@ -25,7 +25,7 @@ import mall_homes
 import mall_retail
 from build_map import build as build_homes
 from mall_kit import WRECK, AREAS, REGISTER, SHELF, SOLID, TABLE, VOID, Mall, Room
-from mall_layout import (BUILDING, CONCOURSE, DRAIN_EXIT, DROP_BOX, FOOT_ENTRIES, FOOT_EXITS, H, HIGHWAY_EXITS, KEYED,
+from mall_layout import (BOSSES, BUILDING, CONCOURSE, CONDITIONAL_EXITS, DRAIN_EXIT, DROP_BOX, FOOT_ENTRIES, FOOT_EXITS, H, HIGHWAY_EXITS, KEYED,
                          ROAD_ENTRIES, ROOMS, STAIRS, VOIDS, W)
 from mall_props import FLOORS as MADE_FLOORS
 
@@ -167,7 +167,7 @@ def plan():
                 for dy in (-1, 0, 1):
                     if dx in (0, 2) or dy == 0 or dx in (-1, 1, 3) and dy == -1:
                         m.keep.add((x + dx, y + dy, z))
-    placed = [(1, *DROP_BOX), *((1, x, y) for x, y in (*ROAD_ENTRIES, *FOOT_ENTRIES)), *((1, x, y) for x, y, _ in (*HIGHWAY_EXITS, *FOOT_EXITS)), (1, *DRAIN_EXIT)]
+    placed = [(1, *DROP_BOX), *((1, x, y) for x, y in (*ROAD_ENTRIES, *FOOT_ENTRIES)), *((1, x, y) for x, y, _ in (*HIGHWAY_EXITS, *FOOT_EXITS)), (1, *DRAIN_EXIT), *((1, x, y) for x, y in CONDITIONAL_EXITS.values()), *((z, x, y) for z, x, y, _ in BOSSES)]
     for z, x, y in placed:
         m.keep.add((x, y, z))
     for z, x, y, _ in KEYED.values():
@@ -237,6 +237,10 @@ def build():
     for x, y, name in FOOT_EXITS:
         mark((x, y, 1), f'/obj/effect/extraction_exit/mall_foot{{name = "{name} - foot only"}}')
     mark((*DRAIN_EXIT, 1), '/obj/effect/extraction_exit/manhole{name = "Drain access - no backpacks or cars"}')
+    for kind, (x, y) in CONDITIONAL_EXITS.items():
+        mark((x, y, 1), f'/obj/effect/extraction_exit/{kind}')
+    for z, x, y, name in BOSSES:
+        mark((x, y, z), f'/obj/effect/extraction_boss_marker{{boss_name = "{name}"}}')
     mark((*DROP_BOX, 1), '/obj/effect/extraction_drop_box')
     mark((2, 2, 1), '/obj/map_metadata/extraction_survival/mall')
     mark((3, 3, 1), '/obj/effect/landmark{name = "JoinLateExtraction"}')

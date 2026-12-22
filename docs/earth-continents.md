@@ -61,6 +61,25 @@ repository until the host has switched.
 - Continent riches and provinces (`continent_resources.dm`, `maps/provinces/`,
   [provinces.md](provinces.md)) are keyed by these map types.
 
+## The ice lands
+
+Greenland and Antarctica were redrawn on 2026-12-22, before anyone had settled
+them. Their designs set options no other land uses, so the other maps come out
+byte for byte the same (`tests/americas_maps/build.py`, `generate.py`):
+
+| Option | What it does |
+| --- | --- |
+| `ragged_coast` | breaks up the drawn shore, only near it |
+| `fjords` | arms of the sea, narrowing inland |
+| `glaciers` | rivers of fresh ice, from the cap to a fjord or shelf |
+| `cap_inland` | bare snow and frozen streams from so many tiles in from the sea |
+| `shelves` | floating ice over a bay |
+| `oases` | bare ground the ice has left |
+| `nunataks`, `dome`, `ice_wander` | peaks through the ice, the height of the cap, and its uneven edge |
+
+Changing a shore moves the provinces: run `scripts/provinces.py` again and
+correct the rich provinces in [provinces.md](provinces.md).
+
 ## Crossings and sea lanes
 
 - Land links ([world-links.md](world-links.md), kind `both`: walked where dry,

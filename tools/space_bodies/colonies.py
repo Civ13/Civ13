@@ -7,7 +7,7 @@ region of its own, and the map edges that join them (docs/connected-regions-plan
     python3 -m tools.space_bodies colonies --plan config/space/bodies/moon.json --check-only
 
 For every colony not marked "existing" the generator writes, from its seed, a
-moon-skinned region map, its survey map and its bundle report
+region map, its survey map and its report
 (tools/procedural_maps). Then every link is checked on the real maps: each
 linked stretch must have open ground to walk onto on both sides. Links are
 written once and hold both ways, so they are always symmetric. The output
@@ -26,9 +26,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 SIDES = {'north': 'south', 'south': 'north', 'east': 'west', 'west': 'east'}
-COAST = {'north': 'N', 'south': 'S', 'east': 'E', 'west': 'W'}
 ID = re.compile(r'^[a-z][a-z0-9_]{0,31}$')
-# The level walked over at an edge on generated barren maps (z 1 is rock).
+# The level walked over at an edge on generated barren maps.
 SURFACE_Z = 1  # barren-family maps hold the surface alone (docs/retired-level-cut.md)
 # Open ground a linked stretch needs on each side, as a share of its tiles.
 MIN_OPEN_SHARE = 0.5
@@ -53,10 +52,8 @@ def plan_errors(plan):
             if not isinstance(colony.get('seed'), str) or not colony['seed']:
                 errors.append('%s needs a seed to be generated' % cid)
             for key in ('width', 'height'):
-                if not isinstance(colony.get(key), int) or not 32 <= colony[key] <= 400:
-                    errors.append('%s %s must be 32 to 400 tiles' % (cid, key))
-            if colony.get('sea', 'south') not in SIDES:
-                errors.append('%s sea must be a side' % cid)
+                if not isinstance(colony.get(key), int) or not 64 <= colony[key] <= 400:
+                    errors.append('%s %s must be 64 to 400 tiles' % (cid, key))
     used = {}
     for link in plan.get('links', []):
         if not isinstance(link, dict):
@@ -77,9 +74,6 @@ def plan_errors(plan):
             if not 0 <= lo < hi <= 1:
                 errors.append('link %s -> %s %s must be [from, to] within 0..1' % (a, b, key))
                 continue
-            colony = colonies[cid]
-            if not colony.get('existing') and colony.get('sea', 'south') == edge:
-                errors.append('%s has its sea on the %s side, which links to another colony' % (cid, edge))
             for other in used.setdefault((cid, edge), []):
                 if lo < other[1] and other[0] < hi:
                     errors.append('%s %s edge has overlapping links' % (cid, edge))
@@ -162,15 +156,10 @@ def run_generator(args):
         raise ValueError('procedural_maps %s failed: %s' % (args[0], (result.stdout + result.stderr)[-600:]))
 
 
-def generate_colony(cid, colony, work):
+def generate_colony(cid, colony, work, world):
     folder = work / cid
-    folder.mkdir()
-    config = folder / 'config.json'
-    run_generator(['preset', '--barren', '--seed', colony['seed'], '--width', colony['width'],
-                   '--height', colony['height'], '--coast', COAST[colony.get('sea', 'south')], '--out', config])
-    run_generator(['generate', '--config', config, '--out', folder / 'bundle', '--no-preview'])
-    run_generator(['playable', folder / 'bundle', '--out', folder / 'map.dmm', '--skin', 'moon'])
-    run_generator(['survey', folder / 'bundle', '--out', folder / 'survey.json'])
+    run_generator(['body', '--body', world, '--seed', colony['seed'], '--width', colony['width'],
+                   '--height', colony['height'], '--out', folder])
     return folder
 
 
@@ -197,7 +186,7 @@ def colonies(plan, out=None, check_only=False):
         for cid, colony in plan['colonies'].items():
             if colony.get('existing'):
                 continue
-            folder = generate_colony(cid, colony, work)
+            folder = generate_colony(cid, colony, work, plan.get('world', 'moon'))
             shutil.copyfile(folder / 'map.dmm', out / 'maps' / (cid + '.dmm'))
             shutil.copyfile(folder / 'survey.json', out / 'survey' / (cid + '.json'))
             maps[cid] = out / 'maps' / (cid + '.dmm')

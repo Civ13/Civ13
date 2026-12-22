@@ -62,6 +62,7 @@
 	H.riding = TRUE
 	H.riding_mob = src
 	H.layer = RIDER_LAYER
+	H.limb_seat()
 	src.pixel_x = src.ride_pixel_x
 	src.pixel_y = src.ride_pixel_y
 	update_icons()

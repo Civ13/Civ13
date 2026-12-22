@@ -36,6 +36,7 @@
 		return
 	next_play = world.time + 5 SECONDS
 	user.visible_message(SPAN_NOTICE("[user] [play_verb] [pick(tunes)] on \the [src]."), SPAN_NOTICE("You play [pick(tunes)] on \the [src]."))
+	limb_music_tune(src, user, 48, 4)
 	cheer_listeners(user)
 
 /// Cheers up conscious listeners near player, giving them a mood boost. Returns how many were cheered.

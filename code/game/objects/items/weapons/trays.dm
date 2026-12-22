@@ -114,9 +114,8 @@
 /obj/item/weapon/tray/attackby(obj/item/weapon/W as obj, mob/user as mob)
 	if (istype(W, /obj/item/weapon/material/kitchen/rollingpin))
 		if (cooldown < world.time - 25)
-			user.visible_message("<span class='warning'>[user] bashes [src] with [W]!</span>")
-			playsound(user.loc, 'sound/effects/shieldbash.ogg', 50, TRUE)
 			cooldown = world.time
+			beat_shield(user, 'sound/effects/shieldbash.ogg', 50, "[user] bashes [src] with [W]!") // shields.dm
 	else
 		..()
 

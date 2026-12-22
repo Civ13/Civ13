@@ -83,6 +83,7 @@
 		return 0
 	ready_at = world.time + FIELD_MUSIC_RELAY_COOLDOWN
 	playsound(get_turf(user), call_sound, 100, FALSE, 5)
+	limb_music_tune(src, user, 24, 2)
 	user.visible_message(SPAN_NOTICE("[user] [call_word] the call to [order] on \the [src]!"))
 	var/remaining = user.order_heard_until - world.time
 	var/strength = user.order_heard_strength

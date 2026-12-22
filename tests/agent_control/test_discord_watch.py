@@ -35,12 +35,16 @@ class DiscordWatchSource(unittest.TestCase):
 
     def test_only_an_owner_plays_and_never_beside_the_game(self):
         refusal = PLAY.split("/proc/discord_play_refusal(id, mob/living/human/H)", 1)[1].split("\n/", 1)[0]
-        for check in ("if (H.client)", "discord_play_owned(id, H, H.persistence_owner_ckey)", "quickBan_find_ban(", "persistence_sleep_transfer_blocked()", "H.travel_held()", "agent_character_for(H)"):
+        for check in ("if (H.client)", "discord_play_owned(id, H, H.persistence_owner_ckey)", "quickBan_find_ban(", "if (world_moving)", "persistence_sleep_transfer_blocked()", "H.travel_held()", "agent_character_for(H)"):
             self.assertIn(check, refusal)
         start = PLAY.split('if ("start")', 1)[1].split('if ("stop")', 1)[0]
         self.assertLess(start.index("discord_play_refusal(id, H)"), start.index("play = new"))
         self.assertRegex(LOGIN, r"(?s)finish\(.*\n\t\.\.\(\)")
         self.assertNotIn(".rights", PLAY)
+
+    def test_a_player_hears_what_the_whole_world_is_told(self):
+        world = (ROOT / "code/modules/chat/chat.dm").read_text(encoding="utf-8").split("if (target == world)", 1)[1].split("// Final fallback", 1)[0]
+        self.assertIn("discord_players_hear(message)", world)
 
     def test_the_menu_offers_what_the_game_would(self):
         """An item's or person's command is shown to someone beside it only when its own `set src` says so."""

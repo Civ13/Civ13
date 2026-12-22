@@ -60,6 +60,9 @@ def build(city=False):
     if city:
         put(48, 91, '/obj/effect/extraction_exit/scheduled{station_id = "north"; name = "North railway evacuation"}')
         put(48, 5, '/obj/effect/extraction_exit/scheduled{station_id = "south"; name = "South bus evacuation"}')
+        put(91, 48, '/obj/effect/extraction_exit/hired_driver{price = 400}')
+        put(5, 48, '/obj/effect/extraction_exit/gate_guard{wanted = /obj/item/weapon/pill_pack; wanted_name = "a pack of pills"}')
+        put(73, 71, '/obj/effect/extraction_boss_marker{boss_name = "Captain Voss"}')
         for y in range(43, 55):
             for x in range(20, 78):
                 if 44 <= x <= 52:
@@ -77,6 +80,11 @@ def build(city=False):
     else:
         for x, y, kind in ((48, 5, ''), (48, 91, '/pmc'), (5, 48, '/scav'), (91, 48, '/manhole')):
             put(x, y, '/obj/effect/extraction_exit' + kind)
+        put(38, 38, '/obj/effect/extraction_exit/hired_driver')
+        put(5, 62, '/obj/effect/extraction_exit/gate_guard')
+        put(91, 62, '/obj/effect/extraction_exit/truce')
+        for x, y in ((71, 77), (47, 53)):
+            put(x, y, '/obj/effect/extraction_boss_marker')
         put(2, 2, '/obj/map_metadata/extraction_survival')
     put(3, 3, '/obj/effect/landmark{name = "JoinLateExtraction"}')
     put(48, 10, '/obj/effect/extraction_drop_box')

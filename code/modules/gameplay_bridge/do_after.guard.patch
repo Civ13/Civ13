@@ -1,6 +1,6 @@
 --- a/code/_helpers/mobs.dm
 +++ b/code/_helpers/mobs.dm
-@@ -188,9 +188,27 @@
+@@ -194,9 +194,27 @@
  		qdel(progbar)
  
  /mob/var/may_do_after = TRUE
@@ -28,7 +28,7 @@
  	if (!isnull(mining_context) && (!istype(mining_context, /datum/pickaxe_mining_action) || !mining_context.claim(user, target)))
  		return FALSE
  	var/datum/agent_character/handover = agent_handover_in_progress(user)
-@@ -226,6 +244,11 @@
+@@ -234,6 +252,11 @@
  	. = TRUE
  	while (world.time < endtime)
  		sleep(0.1)
@@ -40,7 +40,7 @@
  		if (handover && !handover.handover_current(generation))
  			. = FALSE
  			break
-@@ -277,6 +300,10 @@
+@@ -286,6 +309,10 @@
  
  	if (progbar)
  		qdel(progbar)

@@ -58,6 +58,12 @@ def restore_crafting_projection(path, source):
             ('\n\tvar/original_step_x = user.step_x\n\tvar/original_step_y = user.step_y', ''),
             ('\t\t\t// A stationary action also stops on physical movement within its tile.\n\t\t\t// Explicit can_move actions retain their existing contract.\n', ''),
             ('user.loc != original_loc || user.step_x != original_step_x || user.step_y != original_step_y', 'user.loc != original_loc'),
+            # Timed actions move the worker's limbs (limb_work.dm); drawing only.
+            ('/mob/proc/limb_work_start(atom/target, delay)\n\treturn 0\n/mob/proc/limb_work_stop(number)\n\treturn\n', ''),
+            ('\tvar/work_motion = user.limb_work_start(target, time) // limb_work.dm\n', ''),
+            ('\tvar/work_motion = user.limb_work_start(target, delay) // limb_work.dm\n\n', ''),
+            ('\tuser.limb_work_stop(work_motion)\n\tuser.survival_action_finished', '\tuser.survival_action_finished'),
+            ('\t\tuser.limb_work_stop(work_motion)\n', ''),
             # Hunger by workload (tests/idle_metabolism): timed actions report their target.
             ('/mob/proc/survival_action_started(atom/target, datum/pickaxe_mining_action/mining_context)\n\treturn 0\n',
              '/mob/proc/survival_action_started(atom/target, datum/pickaxe_mining_action/mining_context)\n\treturn\n'),

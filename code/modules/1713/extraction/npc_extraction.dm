@@ -110,7 +110,7 @@
 	if (!isnum(extraction_fee) || extraction_fee < 0 || extraction_fee > 1000000 || round(extraction_fee) != extraction_fee || N.extraction_credits < extraction_fee) return FALSE
 	// NPCs have no private vehicle bay or secured-room owner. These exits are
 	// unavailable rather than creating ownership, keys or a free vehicle.
-	if (requires_vehicle || istype(src, /obj/effect/extraction_exit/locked_room) || istype(src, /obj/effect/extraction_exit/scheduled)) return FALSE
+	if (requires_vehicle || players_only || istype(src, /obj/effect/extraction_exit/locked_room) || istype(src, /obj/effect/extraction_exit/scheduled)) return FALSE
 	if (forbid_backpack)
 		var/list/pending = N.contents.Copy()
 		var/list/seen = list()
@@ -137,7 +137,7 @@
 			var/checked = 0
 			for (var/obj/effect/extraction_exit/E in view(12, src))
 				if (++checked > 16) break
-				if (!E.available() || E.requires_vehicle || istype(E, /obj/effect/extraction_exit/locked_room) || istype(E, /obj/effect/extraction_exit/scheduled)) continue
+				if (!E.available() || E.requires_vehicle || E.players_only || istype(E, /obj/effect/extraction_exit/locked_room) || istype(E, /obj/effect/extraction_exit/scheduled)) continue
 				if (E.allowed_faction != "all" && E.allowed_faction != (contractor ? "PMC" : "Scav")) continue
 				if (E.extraction_fee > extraction_credits) continue
 				extraction_target = E
