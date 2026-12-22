@@ -541,6 +541,7 @@
 	var/angle = craft_turn_angle(dir, heading)
 	moving = TRUE
 	var/list/carry = null
+	var/views_held = FALSE
 	// A step of one tile without a turn is shown as a glide (glide.dm).
 	var/gliding = (glides && glide_time > 0 && !angle && abs(P[1] - px) + abs(P[2] - py) == 1) ? glide_time : 0
 	try
@@ -629,6 +630,9 @@
 		// A turn is drawn swinging round (turn_swing.dm): the engine shows
 		// the moves themselves at once, and the facings before it are kept.
 		var/list/swing_dirs = null
+		// The views aboard turn once she has (naval/sea_view.dm).
+		if (angle)
+			views_held = camera_align_hold()
 		if (glides && angle)
 			if (!glide_was)
 				glide_was = list()
@@ -756,7 +760,11 @@
 	catch (var/exception/e)
 		moving = FALSE
 		craft_rigid_settle(carry)
+		if (views_held)
+			camera_align_release()
 		throw e
+	if (views_held)
+		camera_align_release()
 	moving = FALSE
 	last_move_ms = (world.timeofday - started) * 100
 	if (craft)

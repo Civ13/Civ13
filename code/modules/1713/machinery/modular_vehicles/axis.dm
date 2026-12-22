@@ -997,6 +997,8 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	for (var/turf/T in turn_turfs)
 		T.vehicle_transforming = src
 	var/list/wiring_carry = craft_rigid_begin(was_at)
+	// The views aboard turn once she has (naval/sea_view.dm).
+	var/views_held = camera_align_hold()
 	try
 		for (var/obj/item/weapon/reagent_containers/glass/barrel/B in turn_barrels)
 			if (B.loc != turn_barrels[B])
@@ -1080,6 +1082,8 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		craft_glide_holder = was_glide_holder
 		release_transform_tiles(turn_turfs)
 		craft_rigid_settle(wiring_carry)
+		if (views_held)
+			camera_align_release()
 		throw e
 	craft_glide_holder = was_glide_holder
 	release_transform_tiles(turn_turfs)
@@ -1089,6 +1093,8 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	// Crew cameras turn with her (naval/sea_view.dm).
 	for (var/mob/living/rider in transporting)
 		camera_align_update(rider)
+	if (views_held)
+		camera_align_release()
 	// A hard turn at speed can fling riders off the outside of the turn.
 	if (currentspeed >= 3)
 		deck_jolt((currentspeed - 2) * 35, turn(olddir, tdir == "left" ? -90 : 90), "The turn flings you off!")

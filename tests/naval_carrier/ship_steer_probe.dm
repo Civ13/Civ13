@@ -256,6 +256,13 @@ var/naval_runtime_error = FALSE
 				drawn_before[A] = list(A.x * world.icon_size + A.step_x + A.pixel_x, A.y * world.icon_size + A.step_y + A.pixel_y, AT ? arctan(AT.a, AT.b) : 0, A.dir)
 		ticks++
 		steer_sail(S, 1)
+	// The views aboard are held while she turns and turned once she is done, so none is left held after it.
+	naval_check(isnull(camera_align_held) && camera_align_held_at == world.time, "her quarter turn holds the views aboard and lets them go when it is done")
+	naval_check(camera_align_hold() && !camera_align_hold(), "a hold inside another is not the one that ends it")
+	camera_align_held_at = world.time - 1
+	naval_check(camera_align_hold(), "a hold left from an earlier tick is dropped")
+	camera_align_release()
+	naval_check(isnull(camera_align_held), "ending a hold clears it")
 	// Each part's swing starts where it was drawn and turned as she lay before the quarter turn: no deck split, no snap.
 	var/worst_px = 0
 	var/worst_deg = 0
