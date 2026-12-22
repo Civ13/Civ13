@@ -70,7 +70,7 @@ Full game, 19,968 x 16,128 tiles, Linux cloud machine, BYOND 516.1693, 2026-12-2
 | Loading one square | about 40 ms |
 | Unloading one square | about 30 ms when nothing changed, up to 90 ms otherwise |
 | 30 players standing still | full speed, 4% of a tick |
-| 20 players travelling alone, 5 of them at 15 tiles a second | @@20@@ |
+| 20 players travelling alone, 5 of them at 15 tiles a second | 89% of full speed, nobody ahead of the ground |
 | 100 players travelling alone, 25 of them at 15 tiles a second | game at about 40% speed, 0.6% of steps ahead of the ground |
 
 The last rows are a worst case: nobody shares ground, and every player crosses new ground all the time.
