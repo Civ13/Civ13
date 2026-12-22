@@ -15,3 +15,14 @@ on the way. It takes about a minute. Two live lands and the menus are not covere
 
 `hands_probe.dm` covers full hands and pockets, a locked door on the only way, and
 a land that cannot take a trip. It takes about fifteen seconds.
+
+## By truck
+
+Each plays one part of a trip with a truck built from a sheet, on top of
+`truck_fixture.dm`, and takes 20 to 45 seconds.
+
+- `truck_probe.dm`: the key, the fuel, loading and the drive over the border; the
+  hold comes through with its padlock and contents.
+- `truck_far_probe.dm`: the drive to the far depot, both deliveries and the drive back.
+- `truck_home_probe.dm`: the receipts, parking and the key.
+- `truck_stuck_probe.dm`: a truck that cannot go on, and the rest of the trip on foot.

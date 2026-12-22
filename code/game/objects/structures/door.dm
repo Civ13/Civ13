@@ -175,6 +175,9 @@
 /obj/structure/simple_door/proc/door_rattle(mob/user)
 	if (!door_noise_ready())
 		return FALSE
+	if (ishuman(user))
+		var/mob/living/human/H = user
+		H.limb_act("open door")
 	user.visible_message(SPAN_NOTICE("[user] tries to open the door, but it's locked."), SPAN_WARNING("You try to open the door, but it's locked."))
 	playsound(src, 'sound/machines/door_locked.ogg', 75, TRUE)
 	return TRUE
@@ -183,6 +186,9 @@
 /obj/structure/simple_door/proc/door_knock(mob/user)
 	if (!door_noise_ready())
 		return FALSE
+	if (ishuman(user))
+		var/mob/living/human/H = user
+		H.limb_act("knock")
 	user.visible_message(SPAN_NOTICE("[user] knocks at the door."), SPAN_NOTICE("You knock at the door."))
 	for (var/mob/living/L in view(7, src))
 		if (L != user && !viewers(7, L).Find(user))
@@ -194,6 +200,9 @@
 /obj/structure/simple_door/proc/door_kick(mob/user)
 	if (!door_noise_ready())
 		return FALSE
+	if (ishuman(user))
+		var/mob/living/human/H = user
+		H.limb_act("kick")
 	user.visible_message(SPAN_DANGER("[user] kicks the door!"), SPAN_DANGER("You kick the door!"))
 	if (istype(material, /material/wood))
 		playsound(src, 'sound/effects/wooddoorhit.ogg', 100)
@@ -224,6 +233,7 @@
 			if (ishuman(M))
 				var/mob/living/human/C = M
 				if (!C.handcuffed)
+					C.limb_act("open door")
 					SwitchState()
 			else
 				SwitchState()
@@ -295,7 +305,7 @@
 		for(var/obj/roof/R in range(1,src))
 			R.update_transparency(1)
 		door_opened()
-		power_point_barrier_changed(get_turf(src))
+		power_point_barrier_changed(get_turf(src), storey_fitting)
 
 /// Plays the door's closing sound.
 /obj/structure/simple_door/proc/door_close_sound()
@@ -334,7 +344,7 @@
 		for(var/obj/roof/R in range(1,src))
 			R.update_transparency(TRUE, recheck_openings = TRUE)
 		door_closed()
-		power_point_barrier_changed(get_turf(src))
+		power_point_barrier_changed(get_turf(src), storey_fitting)
 		if (automatic_closer)
 			door_close_sound()
 			door_announce_auto_closed(automatic_closer)

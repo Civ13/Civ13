@@ -162,6 +162,7 @@
 				M.visible_message("<span class='notice'>[M] takes [src]'s [parse_zone(grab_zone)].</span>", "<span class='notice'>You take [src]'s [parse_zone(grab_zone)].</span>")
 				to_chat(src, SPAN_NOTICE("[M] is holding your hand. Drop it to let go."))
 				return TRUE
+			H.limb_hold("grip")
 			var/grab_part = grab_zone_description(grab_zone, src)
 			if (grab_part)
 				M.visible_message("<span class='warning'>[M] has grabbed [src] by the [grab_part]!</span>", "<span class='notice'>You have grabbed [src] by the [grab_part].</span>")
@@ -275,6 +276,7 @@
 			if (!attack)
 				return FALSE
 
+			H.limb_blow_next = attack.limb_blow
 			H.do_attack_animation(src)
 			if (!attack_message)
 				attack.show_attack(H, src, hit_zone, rand_damage)

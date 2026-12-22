@@ -11,6 +11,9 @@ var/global/list/sparring_attack_cache = list()
 	var/sharp = FALSE
 	var/edge = FALSE
 
+	/// The blow it is shown as (limb_fight.dm).
+	var/limb_blow = "jab"
+
 	var/deal_halloss
 	var/sparring_variant_type = /datum/unarmed_attack/light_strike
 
@@ -119,6 +122,7 @@ var/global/list/sparring_attack_cache = list()
 	to_chat(target, SPAN_DANGER("You experience[(target.species.flags & NO_PAIN)? "" : " immense pain as you feel "][eye_attack_text_victim] being pressed into your [eyes.name][(target.species.flags & NO_PAIN)? "." : "!"]"))
 
 /datum/unarmed_attack/bite
+	limb_blow = "bite"
 	attack_verb = list("bit")
 	attack_sound = 'sound/weapons/bite.ogg'
 	shredding = FALSE
@@ -184,6 +188,7 @@ var/global/list/sparring_attack_cache = list()
 		user.visible_message("<span class='danger'>[user] [pick("punched", "threw a punch against", "struck", "slammed their [pick(attack_noun)] into")] [target]'s [organ]!</span>") //why do we have a separate set of verbs for lying targets?
 
 /datum/unarmed_attack/kick
+	limb_blow = "kick"
 	attack_verb = list("kicked", "kicked", "kicked", "kneed")
 	attack_noun = list("kick", "kick", "kick", "knee strike")
 	attack_sound = "swing_hit"
@@ -232,6 +237,7 @@ var/global/list/sparring_attack_cache = list()
 		if (5)		user.visible_message("<span class='danger'>[user] landed a strong [pick(attack_noun)] against [target]'s [organ]!</span>")
 
 /datum/unarmed_attack/stomp
+	limb_blow = "stomp"
 	attack_verb = null
 	attack_noun = list("stomp")
 	attack_sound = "swing_hit"

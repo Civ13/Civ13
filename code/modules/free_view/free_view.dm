@@ -91,6 +91,7 @@
 	var/list/planes = list() // the plane masters turned
 	var/turf/centre = null
 	var/list/others = list() // thing = TRUE where another system draws its own picture in place of it for this player, or hides it from them
+	var/list/roofs = list() // roof picture = this player's copy of it, turned to lie as the roof does
 	var/list/texts = list() // speech and alerts over things = TRUE, kept upright
 	var/depth_bearing = 0 // The bearing the order of standing things was last worked out for,
 	var/depth_zero = 0 // and the depth of the view's middle then, which the order is counted from.
@@ -314,6 +315,57 @@
 			gone += shown[A][FREE_PIC_IMAGE]
 		owner.images -= gone
 	shown = list()
+	roofs_update(list())
+
+/// Returns a copy of roof picture R cut to its one direction, which can be turned.
+/datum/free_view/proc/roof_copy(image/R)
+	var/image/I = new
+	I.appearance = R.appearance
+	I.icon = turned_ground_cut(R.icon, R.icon_state, SOUTH)
+	I.icon_state = ""
+	return I
+
+/// Shows the player their turned copies of the roof pictures in near, in place of the roofs' own, and gives back the rest. Without near, only takes off the copies of roofs no longer to be seen.
+/datum/free_view/proc/roofs_update(list/near = null)
+	if (!owner || (!length(near) && !roofs.len))
+		return
+	var/list/hidden = null
+	var/list/lifted = null
+	if (ishuman(owner.mob))
+		var/mob/living/human/H = owner.mob
+		hidden = H.roofs_hidden
+		lifted = H.rock_roofs_lifted
+	var/list/had = list()
+	for (var/image/R in (near ? near & owner.images : null))
+		had[R] = TRUE
+	var/list/own = list() // roof pictures the copies stand in for
+	var/list/back = list()
+	var/list/gone = list()
+	var/list/fresh = list()
+	for (var/image/R in (near || roofs))
+		if ((hidden && hidden[R]) || (lifted && lifted[R]) || !(roofs[R] || had[R]))
+			continue
+		var/list/copy = roofs[R]
+		if (!copy || copy[2] != R.appearance)
+			if (copy)
+				gone += copy[1]
+			var/image/I = roof_copy(R)
+			I.loc = R.loc
+			var/matrix/T = matrix()
+			T.Turn(-quarter)
+			I.transform = T
+			fresh += I
+			copy = list(I, R.appearance)
+		own[R] = copy
+	for (var/image/R in roofs)
+		if (own[R])
+			continue
+		gone += roofs[R][1]
+		if (!QDELETED(R.loc) && !(hidden && hidden[R]) && !(lifted && lifted[R]))
+			back += R
+	owner.images -= gone + own
+	owner.images += fresh + back
+	roofs = own
 
 /// Brings the pictures in line with what is around the player: new things, changed ones and those left behind. Runs while the view is turned.
 /datum/free_view/proc/look_over(crossing = FALSE)
@@ -354,7 +406,18 @@
 	var/list/kept = list()
 	var/list/fresh = list()
 	var/list/gone = list()
-	for (var/atom/A as anything in range(reach, centre))
+	var/list/roofs_near = list()
+	var/list/around = range(reach, centre)
+	if (leaning)
+		var/list/areas = list()
+		for (var/turf/T2 in around)
+			areas[T2.loc] = TRUE
+		around += areas // for the rain and snow they draw
+	for (var/atom/A as anything in around)
+		if (quarter && istype(A, /obj/roof))
+			var/obj/roof/R = A
+			if (R.roof_overlay)
+				roofs_near += R.roof_overlay
 		var/way = way_drawn(A, leaning)
 		if (!way)
 			continue
@@ -382,6 +445,7 @@
 	if (fresh.len)
 		owner.images += fresh
 	shown = kept
+	roofs_update(roofs_near)
 
 /// Takes up bearing, and where the player stands, for the order of standing things. Returns TRUE when that changes the order.
 /datum/free_view/proc/depth_update(bearing)
@@ -398,7 +462,7 @@
 
 /// Returns the layer of a standing picture of A: its own, and among things on the same layer the nearer over the farther.
 /datum/free_view/proc/depth_layer(atom/A)
-	return isitem(A) ? A.layer : A.layer + FREE_VIEW_DEPTH * depth_of(A)
+	return isitem(A) || isarea(A) ? A.layer : A.layer + FREE_VIEW_DEPTH * depth_of(A)
 
 /// Returns thing = TRUE for everything another system draws its own picture in place of for this player, or hides from them.
 /datum/free_view/proc/other_pictures()
@@ -425,6 +489,13 @@
 	var/list/size = getviewsize(owner.shown_view())
 	var/list/seen = list()
 	for (var/atom/A as anything in range(round(sqrt(size[1] * size[1] + size[2] * size[2]) / 2) + 1, at))
+		if (istype(A, /obj/roof))
+			var/obj/roof/R = A
+			if (R.roof_overlay && !seen[R.roof_overlay.appearance])
+				seen[R.roof_overlay.appearance] = TRUE
+				var/image/copy = roof_copy(R.roof_overlay)
+				. += copy.appearance
+			continue
 		if (!A.icon || seen[A.appearance] || seen.len >= FREE_VIEW_AHEAD)
 			continue
 		if (istype(A, /turf/floor) && A.overlays.len)
@@ -445,6 +516,8 @@
 	// What this player's sight does not reach stays hidden: a picture would show it again.
 	if (others[A] || (owner.los_presenter && owner.los_presenter.images[A]))
 		return 0
+	if (isarea(A))
+		return leaning && is_wet_weather_icon(A.icon_state) ? FREE_VIEW_STANDS : 0
 	if (isturf(A))
 		// Joined floors are sent turned by turned_ground_update() (naval/sea_view.dm); of the rest, only laid ones show which way they lie.
 		return quarter && free_view_turf_shows(A) ? FREE_VIEW_LIES : 0
