@@ -74,6 +74,9 @@ var/global/list/shipyard_models = shipyard_models_table()
 
 // Why an office on origin could never lay a ship down, or null. Any heading
 // that fits will do; the refusal names the last heading's problem.
+/obj/structure/car_workshop/shipyard/builds_afloat()
+	return TRUE
+
 /obj/structure/car_workshop/shipyard/build_refusal(mob/living/human/H, turf/origin)
 	if (!isturf(origin))
 		return "The [name] must be built on the ground."
