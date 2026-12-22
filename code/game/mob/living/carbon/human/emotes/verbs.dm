@@ -41,7 +41,12 @@
 /// Emote verb that makes you perform the dance emote.
 /mob/living/human/verb/dance()
 	set category = "Emote"
-	emote("dance")
+	if (dance_rig)
+		emote("dance")
+		return
+	var/choice = input(usr, "Which dance?", "Dance") as null|anything in dance_names()
+	if (choice)
+		emote("dance-[choice]")
 
 /// Emote verb that makes you perform the eyebrow emote.
 /mob/living/human/verb/eyebrow()

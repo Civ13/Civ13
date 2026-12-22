@@ -1,0 +1,142 @@
+"""Build icons/effects/dance_masks.dmi: which pixels of a standing person belong to which moving part.
+
+The dance rig (code/game/mob/living/carbon/human/dancing.dm) draws a whole dressed
+person once, then shows it through these masks, one piece per part. The masks come
+from the limbs in icons/mob/human_races/r_human.dmi, grown outwards a few pixels so
+loose sleeves, boots and trousers go with the limb they cover.
+
+    python3 tests/sprites/create_dance_masks.py
+"""
+from pathlib import Path
+import re
+
+from PIL import Image, PngImagePlugin
+
+ROOT = Path(__file__).resolve().parents[2]
+SOURCE = ROOT / 'icons/mob/human_races/r_human.dmi'
+OUT = ROOT / 'icons/effects/dance_masks.dmi'
+LIMBS = ('head', 'torso', 'groin', 'r_arm', 'l_arm', 'r_hand', 'l_hand', 'r_leg', 'l_leg', 'r_foot', 'l_foot')
+PARTS = ('torso', 'lower', 'lower_wide', 'head', 'r_upper', 'r_fore', 'l_upper', 'l_fore', 'r_thigh', 'r_shin', 'l_thigh', 'l_shin', 'fill', 'solid')
+GROW = 3          # how far a limb reaches past its skin
+SHOULDER = 13     # arm rows down to here also stay on the torso, so a raised arm leaves no notch
+ELBOW = 16
+WAIST = 20
+WIDE = 18         # a crinoline covers the hands from this row down
+HANDS_END = 21    # sleeves and gloves stop here; what hangs lower beside a hand is skirt
+KNEE = 26
+
+
+def limb_pixels():
+    sheet = Image.open(SOURCE)
+    text = sheet.info['Description']
+    sheet = sheet.convert('RGBA')
+    cols = sheet.width // 32
+    found, index = {}, 0
+    for name, dirs, frames in re.findall(r'state = "([^"]*)"\n\tdirs = (\d+)\n\tframes = (\d+)', text):
+        for limb in LIMBS:
+            if name == limb + '_m':
+                for d in range(4):
+                    k = index + d
+                    tile = sheet.crop(((k % cols) * 32, (k // cols) * 32, (k % cols) * 32 + 32, (k // cols) * 32 + 32))
+                    found[limb, d] = {(x, y) for y in range(32) for x in range(32) if tile.getpixel((x, y))[3]}
+        index += int(dirs) * int(frames)
+    return found
+
+
+def owners(limbs, d):
+    """Every pixel's limb: its own skin's, else the nearest arm or leg within GROW, else the trunk."""
+    owner = {}
+    order = LIMBS if d < 2 else ('head', 'torso', 'groin', 'l_leg', 'r_leg', 'l_foot', 'r_foot', 'l_arm', 'r_arm', 'l_hand', 'r_hand')
+    for limb in order:
+        for p in limbs[limb, d]:
+            owner[p] = limb
+    if d >= 2:
+        # Side on, the near arm lies over the trunk: east shows the right arm, west the left.
+        near = 'r' if d == 2 else 'l'
+        for limb in (near + '_arm', near + '_hand'):
+            for p in limbs[limb, d]:
+                owner[p] = limb
+    full = {}
+    for y in range(32):
+        for x in range(32):
+            if (x, y) in owner:
+                full[x, y] = owner[x, y]
+                continue
+            best = min(owner, key=lambda p: (p[0] - x) ** 2 + (p[1] - y) ** 2)
+            far = (best[0] - x) ** 2 + (best[1] - y) ** 2 > GROW ** 2
+            limb = owner[best]
+            if limb.endswith(('_arm', '_hand')) and y >= WIDE and (abs(best[0] - 15) >= abs(x - 15) or best[1] < y):
+                limb = 'torso'  # between the hand and the body, or under the hand: coat or skirt, not sleeve
+            full[x, y] = 'torso' if far and limb != 'head' else limb
+    return full
+
+
+def part_masks(full):
+    masks = {part: set() for part in PARTS}
+    for (x, y), limb in full.items():
+        p = (x, y)
+        masks['solid'].add(p)
+        side = limb[0]
+        if y >= WIDE:
+            masks['lower_wide'].add(p)
+        if limb == 'head':
+            masks['head'].add(p)
+        elif limb.endswith(('_arm', '_hand')):
+            if y <= ELBOW:
+                masks[side + '_upper'].add(p)
+            if ELBOW - 1 <= y <= HANDS_END:
+                masks[side + '_fore'].add(p)
+            if y <= SHOULDER or y > HANDS_END:
+                masks['torso'].add(p)
+        elif limb.endswith(('_leg', '_foot')):
+            if y <= KNEE:
+                masks[side + '_thigh'].add(p)
+            if y >= KNEE - 1:
+                masks[side + '_shin'].add(p)
+            masks['lower'].add(p)
+        else:
+            masks['torso'].add(p)
+            if y >= WAIST:
+                masks['lower'].add(p)
+    return masks
+
+
+def side_view(masks, d):
+    """Side on, one arm and one leg are drawn for both: the far ones are copies of the near ones.
+    'fill' is the trunk the near arm covers, drawn from the pixels in front of it."""
+    if d < 2:
+        return masks
+    near = 'r' if d == 2 else 'l'
+    far = 'l' if near == 'r' else 'r'
+    for joint in ('_upper', '_fore'):
+        masks['fill'] |= masks[near + joint]
+        masks[far + joint] = set(masks[near + joint])
+    for joint in ('_thigh', '_shin'):
+        both = masks['r' + joint] | masks['l' + joint]
+        masks['r' + joint], masks['l' + joint] = both, set(both)
+    masks['torso'] -= masks['fill']
+    return masks
+
+
+def main():
+    limbs = limb_pixels()
+    sheet = Image.new('RGBA', (32 * 8, 32 * 7))
+    lines = ['# BEGIN DMI', 'version = 4.0', '\twidth = 32', '\theight = 32']
+    by_dir = [side_view(part_masks(owners(limbs, d)), d) for d in range(4)]
+    index = 0
+    for part in PARTS:
+        lines += [f'state = "{part}"', '\tdirs = 4', '\tframes = 1']
+        for d in range(4):
+            tile = Image.new('RGBA', (32, 32))
+            for p in by_dir[d][part]:
+                tile.putpixel(p, (255, 255, 255, 255))
+            sheet.paste(tile, ((index % 8) * 32, (index // 8) * 32))
+            index += 1
+    lines += ['# END DMI', '']
+    info = PngImagePlugin.PngInfo()
+    info.add_text('Description', '\n'.join(lines), zip=True)
+    sheet.save(OUT, format='PNG', pnginfo=info)
+
+
+if __name__ == '__main__':
+    main()

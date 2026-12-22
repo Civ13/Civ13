@@ -378,6 +378,8 @@
 #include "code\game\mob\living\carbon\human\birth_charts.dm"
 #include "code\game\mob\living\carbon\human\body_motion.dm"
 #include "code\game\mob\living\carbon\human\corpse.dm"
+#include "code\game\mob\living\carbon\human\dance_steps.dm"
+#include "code\game\mob\living\carbon\human\dancing.dm"
 #include "code\game\mob\living\carbon\human\death.dm"
 #include "code\game\mob\living\carbon\human\dormant_sleepers.dm"
 #include "code\game\mob\living\carbon\human\examine.dm"
