@@ -1198,6 +1198,8 @@ Research **Automobiles** and **Electricity**, then craft an automobile workshop 
 
 Feed the material stacks into the workshop. Drag four unused, unbroken, unattached wheels onto it, and give it a network with **20 available power**: it connects by itself to a laid cable on or next to its tile, or to a transformer or outlet in reach. Click the workshop, choose a model and stay adjacent during assembly. Clear loose objects and occupants from the bay. Interrupted work, a blocked bay or lost power leaves assembly inputs unspent; **Unload inputs** returns unused stock.
 
+![Piccolino, Quattroporte, Erstenklasse, Falcon and Wyoming seen from the front and the side](../images/civ13-workshop-cars.png)
+
 The workshop offers all nine layouts: Piccolino, Quattroporte, Erstenklasse, Falcon, Falcon Unmarked, Wyoming, Shinobu, Police Shinobu and Kazoku. Finished cars have **empty fuel tanks** and need fuel accepted by their engine; manufacturing does not supply loose map accessories. Stock survives saves, but reconnect cable power after loading.
 
 #### Building a car piece by piece
