@@ -32,19 +32,23 @@ public sealed class SdkPresence : ILauncherPresence {
     private Action<ILauncherPresence>? replay;
     private PresenceTransportResult? result;
     private bool publishing, disposed;
+    private readonly bool invites;
     public event Action<JoinIntent>? JoinRequested;
     // Friends and DMs, when the installed companion declares social extension 1.
     public FriendsSession? Social { get; }
     public bool UsingCompanion => fallback == null && !disposed;
 
     public SdkPresence(CompanionProfile profile, ICompanionProcessFactory factory, TimeProvider clock,
-        Func<ILauncherPresence> fallbackFactory, Action<string> log, IEnumerable<ulong>? socialNoticeSenders = null) {
+        Func<ILauncherPresence> fallbackFactory, Action<string> log, IEnumerable<ulong>? socialNoticeSenders = null, bool invites = false) {
         ArgumentNullException.ThrowIfNull(profile); ArgumentNullException.ThrowIfNull(factory);
         ArgumentNullException.ThrowIfNull(fallbackFactory); ArgumentNullException.ThrowIfNull(log);
         this.profile = profile; this.clock = clock ?? throw new ArgumentNullException(nameof(clock));
         this.fallbackFactory = fallbackFactory; this.log = log;
+        // Invites and Ask to Join need the social session and a companion that declares them.
+        this.invites = invites && socialNoticeSenders != null;
         if (socialNoticeSenders != null)
-            Social = new FriendsSession(socialNoticeSenders, RequestSocial, (to, text) => transport?.SendDirectMessage(to, text) ?? 0);
+            Social = new FriendsSession(socialNoticeSenders, RequestSocial, (to, text) => transport?.SendDirectMessage(to, text) ?? 0,
+                this.invites ? (action, target, text) => fallback == null ? transport?.SendInviteAction(action, target, text) ?? 0 : 0 : null);
         host = new CompanionProcessHost(profile, factory, clock);
         host.SetEnabled(true);
         if (!host.Begin()) Fail("the companion did not start");
@@ -62,15 +66,20 @@ public sealed class SdkPresence : ILauncherPresence {
     }
 
     // Whether the installed companion speaks social extension 1.
-    public static bool DeclaresSocial(string? launcherDirectory = null) {
+    public static bool DeclaresSocial(string? launcherDirectory = null) => SocialLevel(launcherDirectory) >= 1;
+    // Whether it also speaks the invites extension (Invite / Ask to join).
+    public static bool DeclaresInvites(string? launcherDirectory = null) => SocialLevel(launcherDirectory) >= 2;
+
+    // The manifest's "social" level: 0 none, 1 friends and messages, 2 also invites.
+    public static int SocialLevel(string? launcherDirectory = null) {
         try {
             var path = Path.Combine(launcherDirectory ?? AppContext.BaseDirectory, Folder, Manifest);
-            if (!File.Exists(path) || new FileInfo(path).Length > 4096) return false;
+            if (!File.Exists(path) || new FileInfo(path).Length > 4096) return 0;
             using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
             return json.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object &&
                 json.RootElement.TryGetProperty("social", out var v) && v.ValueKind == System.Text.Json.JsonValueKind.Number &&
-                v.TryGetInt32(out var level) && level >= 1;
-        } catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or System.Text.Json.JsonException) { return false; }
+                v.TryGetInt32(out var level) && level >= 1 ? level : 0;
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or System.Text.Json.JsonException) { return 0; }
     }
 
     // The presence route for the window: the companion when opted in and
@@ -84,22 +93,27 @@ public sealed class SdkPresence : ILauncherPresence {
             return Pipe();
         }
         var profile = new CompanionProfile(new GameTarget("Civ13.com", 1714), applicationId);
-        var social = DeclaresSocial(launcherDirectory);
+        var level = SocialLevel(launcherDirectory);
+        var social = level >= 1;
         var presence = new SdkPresence(profile, new WindowsCompanionFactory(exe, TimeProvider.System, enabled: true), TimeProvider.System, Pipe, log,
-            social ? settings.NoticeSenders : null);
+            social ? settings.NoticeSenders : null, level >= 2);
         presence.JoinRequested += join;
-        log("Discord presence goes through the Social SDK companion (Join enabled" + (social ? ", friends and messages available)." : ")."));
+        log("Discord presence goes through the Social SDK companion (Join enabled" +
+            (level >= 2 ? ", friends, messages and invites available)." : social ? ", friends and messages available)." : ")."));
         return presence;
     }
 
-    public void Browsing() => Set(new LauncherPresence("In the launcher", "Choosing a server"), p => p.Browsing());
+    public void Browsing() { Social?.SetPlaying(false); Set(new LauncherPresence("In the launcher", "Choosing a server"), p => p.Browsing()); }
 
     public void Playing(GameServer server, DateTimeOffset since, GamePresence.Place? place = null) {
         ArgumentNullException.ThrowIfNull(server);
-        Set(Activity(server, place), p => p.Playing(server, since, place));
+        var activity = Activity(server, place);
+        // Friends can be invited only into a game with a party (a catalog server).
+        Social?.SetPlaying(activity.Party != null);
+        Set(activity, p => p.Playing(server, since, place));
     }
 
-    public void Clear() => Set(null, p => p.Clear());
+    public void Clear() { Social?.SetPlaying(false); Set(null, p => p.Clear()); }
 
     // Party size is the server's player count. Discord shows Join only while the
     // party has room and servers have no fixed cap, so the reported maximum is
@@ -136,6 +150,7 @@ public sealed class SdkPresence : ILauncherPresence {
             transport = new CompanionPresenceTransport(profile, channel, clock);
             // Only a saved sign-in: nothing asks the player until they press Sign in.
             if (Social != null) transport.RequestSocial(SocialMode.SavedSignIn);
+            if (invites) transport.RequestInvites(true);
         }
         transport.RunCallbacks();
         if (transport == null) return;

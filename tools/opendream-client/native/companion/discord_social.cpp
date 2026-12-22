@@ -1,6 +1,7 @@
 #include "discord_social.hpp"
 #include <algorithm>
 #include <deque>
+#include <map>
 #include <set>
 
 namespace civ13::social {
@@ -30,6 +31,7 @@ bool adopt(Discord_ClientResult *result) noexcept {
   return ok;
 }
 constexpr size_t max_events = 128;
+constexpr size_t max_invites = 16;
 } // namespace
 
 struct DiscordSocial::State {
@@ -43,6 +45,17 @@ struct DiscordSocial::State {
   std::string self_name, verifier;
   std::deque<SocialEvent> events;
   std::set<uint64_t> dirty, known;
+  // Invites the player may still answer, by the companion's own local id.
+  // Each handle is owned here and dropped when removed. Never logged.
+  struct Kept {
+    Discord_ActivityInvite handle{};
+    uint64_t sender = 0, message = 0;
+    InviteKind kind = InviteKind::join;
+  };
+  bool invites_on = false;
+  uint64_t next_invite = 0;
+  std::map<uint64_t, Kept> invites;
+  std::optional<std::string> join; // An accepted invite's secret, at most one.
 
   struct Hook {
     std::weak_ptr<State> state;
@@ -248,6 +261,116 @@ struct DiscordSocial::State {
       } catch (...) {
       }
   }
+  void forget(std::map<uint64_t, Kept>::iterator at, bool report) {
+    if (report)
+      push(invite_removed_event(at->first));
+    api().ActivityInvite_Drop(&at->second.handle);
+    invites.erase(at);
+  }
+  void forget_all() noexcept {
+    for (auto &[id, kept] : invites)
+      api().ActivityInvite_Drop(&kept.handle);
+    invites.clear();
+    if (join)
+      wipe(*join);
+    join.reset();
+  }
+  // Adopts an invite handed over by the SDK: kept and forwarded, or dropped.
+  // One invite per sender and kind: a newer one replaces the older.
+  void adopt_invite(Discord_ActivityInvite owned, bool updated) {
+    const auto sender = api().ActivityInvite_SenderId(&owned);
+    const auto message = api().ActivityInvite_MessageId(&owned);
+    const auto type = api().ActivityInvite_Type(&owned);
+    const bool valid = api().ActivityInvite_IsValid(&owned);
+    const auto kind = type == Discord_ActivityActionTypes_JoinRequest ? InviteKind::join_request
+                                                                       : InviteKind::join;
+    auto same = std::find_if(invites.begin(), invites.end(), [&](const auto &e) {
+      return e.second.sender == sender && e.second.kind == kind;
+    });
+    if (updated && same != invites.end() && same->second.message == message) {
+      if (valid) { // Still answerable: keep the newer handle, nothing to report.
+        api().ActivityInvite_Drop(&same->second.handle);
+        same->second.handle = owned;
+      } else {
+        forget(same, true);
+        api().ActivityInvite_Drop(&owned);
+      }
+      return;
+    }
+    if (!valid || sender == 0 || state != SocialState::ready ||
+        (type != Discord_ActivityActionTypes_Join && type != Discord_ActivityActionTypes_JoinRequest)) {
+      api().ActivityInvite_Drop(&owned);
+      return;
+    }
+    if (same != invites.end())
+      forget(same, true);
+    if (invites.size() >= max_invites)
+      forget(invites.begin(), true); // The oldest
+    Invite shown;
+    shown.id = ++next_invite;
+    shown.sender = sender;
+    shown.kind = kind;
+    Discord_String party{};
+    api().ActivityInvite_PartyId(&owned, &party);
+    shown.party = own(party);
+    Discord_UserHandle u{};
+    if (api().Client_GetUser(client, sender, &u) && u.opaque) {
+      Discord_String name{};
+      api().UserHandle_DisplayName(&u, &name);
+      shown.name = own(name);
+      api().UserHandle_Drop(&u);
+    }
+    invites[shown.id] = Kept{owned, sender, message, kind};
+    push(invite_event(shown));
+  }
+  static void invite_arrived(Discord_ActivityInvite *invite, void *data, bool updated) noexcept {
+    if (!invite)
+      return;
+    auto owned = *invite; // Ours to drop, as the wrapper adopts it as Owned.
+    auto s = current(data, true);
+    if (!s || !s->invites_on) {
+      api().ActivityInvite_Drop(&owned);
+      return;
+    }
+    try {
+      s->adopt_invite(owned, updated);
+    } catch (...) {
+    }
+  }
+  static void invite_created(Discord_ActivityInvite *invite, void *data) noexcept {
+    invite_arrived(invite, data, false);
+  }
+  static void invite_updated(Discord_ActivityInvite *invite, void *data) noexcept {
+    invite_arrived(invite, data, true);
+  }
+  static void invite_sent(Discord_ClientResult *result, void *data) noexcept {
+    const bool ok = adopt(result);
+    auto &h = *static_cast<Hook *>(data);
+    if (auto s = h.state.lock(); s && s->live && s->mode != 0)
+      try {
+        s->push(invite_result_event(h.request, ok ? InviteOutcome::done : InviteOutcome::failed));
+      } catch (...) {
+      }
+  }
+  // The join secret goes the same way as a Join clicked in Discord.
+  static void invite_accepted(Discord_ClientResult *result, Discord_String secret, void *data) noexcept {
+    const bool ok = adopt(result);
+    std::string value;
+    try {
+      value = own(secret);
+    } catch (...) {
+    }
+    auto &h = *static_cast<Hook *>(data);
+    if (auto s = h.state.lock(); s && s->live && s->mode != 0)
+      try {
+        const bool joined = ok && valid_join_secret(value);
+        if (joined)
+          s->join = value;
+        s->push(invite_result_event(h.request, joined ? InviteOutcome::done : InviteOutcome::failed));
+      } catch (...) {
+      }
+    wipe(value);
+  }
   // One friend's current line, or a removal when no longer a friend.
   std::optional<SocialEvent> describe(uint64_t id) {
     Discord_UserHandle u{};
@@ -330,6 +453,10 @@ bool DiscordSocial::mode(uint8_t value) {
     api().Client_SetRelationshipDeletedCallback(s.client, State::related, State::release, s.hook());
     api().Client_SetUserUpdatedCallback(s.client, State::user_updated, State::release, s.hook());
     api().Client_SetMessageCreatedCallback(s.client, State::message, State::release, s.hook());
+    if (discord_api()->invites_complete()) {
+      api().Client_SetActivityInviteCreatedCallback(s.client, State::invite_created, State::release, s.hook());
+      api().Client_SetActivityInviteUpdatedCallback(s.client, State::invite_updated, State::release, s.hook());
+    }
   }
   if (value == 0 || value == 3) {
     const bool was = s.state == SocialState::ready || s.state == SocialState::connecting;
@@ -349,6 +476,7 @@ bool DiscordSocial::mode(uint8_t value) {
     s.dirty.clear();
     s.known.clear();
     s.events.clear();
+    s.forget_all();
     s.mode = value == 3 ? 1 : 0; // Sign out still reports, then waits
     s.set(value == 3 ? SocialState::signed_out : SocialState::off);
     return true;
@@ -405,6 +533,64 @@ std::optional<SocialEvent> DiscordSocial::take() {
   return std::nullopt;
 }
 
+bool DiscordSocial::invites(bool on) {
+  auto &s = *state_;
+  if (!s.live || !discord_api() || !discord_api()->invites_complete()) {
+    s.invites_on = false;
+    return false;
+  }
+  s.invites_on = on;
+  if (!on)
+    s.forget_all();
+  return true;
+}
+
+bool DiscordSocial::act(InviteAction action, uint64_t request, uint64_t target, const std::string &text) {
+  auto &s = *state_;
+  if (!s.live || s.mode == 0 || !s.invites_on)
+    return false;
+  if (s.state != SocialState::ready) {
+    s.push(invite_result_event(request, InviteOutcome::signed_out));
+    return true;
+  }
+  switch (action) {
+  case InviteAction::accept: {
+    auto at = s.invites.find(target);
+    if (at == s.invites.end()) {
+      s.push(invite_result_event(request, InviteOutcome::gone));
+      return true;
+    }
+    // The SDK copies what it needs from the handle during the call.
+    if (at->second.kind == InviteKind::join_request)
+      api().Client_SendActivityJoinRequestReply(s.client, &at->second.handle, State::invite_sent,
+                                                State::release, s.hook(request));
+    else
+      api().Client_AcceptActivityInvite(s.client, &at->second.handle, State::invite_accepted,
+                                        State::release, s.hook(request));
+    s.forget(at, false);
+    return true;
+  }
+  case InviteAction::send_invite:
+    api().Client_SendActivityInvite(s.client, target, view(text), State::invite_sent, State::release,
+                                    s.hook(request));
+    return true;
+  case InviteAction::ask_to_join:
+    api().Client_SendActivityJoinRequest(s.client, target, State::invite_sent, State::release,
+                                         s.hook(request));
+    return true;
+  }
+  return false;
+}
+
+std::optional<std::string> DiscordSocial::take_join() {
+  auto &s = *state_;
+  if (!s.live)
+    return std::nullopt;
+  auto join = std::move(s.join);
+  s.join.reset();
+  return join;
+}
+
 void DiscordSocial::stop() noexcept {
   auto &s = *state_;
   if (!s.live)
@@ -413,7 +599,9 @@ void DiscordSocial::stop() noexcept {
     api().Client_Disconnect(s.client);
   s.live = false;
   s.mode = 0;
+  s.invites_on = false;
   wipe(s.verifier);
   s.events.clear();
+  s.forget_all();
 }
 } // namespace civ13::social

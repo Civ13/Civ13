@@ -37,6 +37,12 @@ public:
   bool mode(uint8_t value);
   bool send(uint64_t to, const std::string &text, uint64_t request);
   std::optional<SocialEvent> take();
+  // Invites and Ask to Join. invites(true) forwards incoming invites (false
+  // without the SDK's invite entry points); act() answers with an
+  // invite_result event. An accepted invite's join secret waits in take_join.
+  bool invites(bool on);
+  bool act(InviteAction action, uint64_t request, uint64_t target, const std::string &text);
+  std::optional<std::string> take_join();
   // Disconnects; callbacks registered on the client stay harmless until the
   // client is dropped and frees them.
   void stop() noexcept;

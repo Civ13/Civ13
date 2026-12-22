@@ -141,6 +141,39 @@ SocialEvent dm_event(const Dm &d) {
   b.insert(b.end(), shown.begin(), shown.end());
   return {Op::dm, std::move(b)};
 }
+bool valid_invite_text(const std::string &value) noexcept {
+  return value.empty() || text(value, max_invite_text);
+}
+SocialEvent invite_event(const Invite &v) {
+  if (v.id == 0 || v.sender == 0 || uint8_t(v.kind) > uint8_t(InviteKind::join_request))
+    throw std::invalid_argument("invite");
+  auto name = fit_text(v.name, max_name);
+  if (name.empty())
+    name = std::to_string(v.sender);
+  std::string party = ascii(v.party, max_party_id) ? v.party : std::string();
+  std::vector<uint8_t> b{invite_version, uint8_t(v.kind)};
+  add(b, v.id, 8);
+  add(b, v.sender, 8);
+  b.push_back(uint8_t(name.size()));
+  b.push_back(uint8_t(party.size()));
+  b.insert(b.end(), name.begin(), name.end());
+  b.insert(b.end(), party.begin(), party.end());
+  return {Op::invite, std::move(b)};
+}
+SocialEvent invite_removed_event(uint64_t id) {
+  if (id == 0)
+    throw std::invalid_argument("invite");
+  std::vector<uint8_t> b{invite_version};
+  add(b, id, 8);
+  return {Op::invite_removed, std::move(b)};
+}
+SocialEvent invite_result_event(uint64_t request, InviteOutcome outcome) {
+  if (request == 0 || uint8_t(outcome) > uint8_t(InviteOutcome::signed_out))
+    throw std::invalid_argument("invite result");
+  std::vector<uint8_t> b{invite_version, uint8_t(outcome)};
+  add(b, request, 8);
+  return {Op::invite_result, std::move(b)};
+}
 uint64_t application_id(const Profile &p) {
   if (p.application.empty() || p.application.size() > 20 ||
       p.application[0] == '0')
@@ -206,7 +239,7 @@ std::vector<uint8_t> profile_bytes(const Profile &p) {
 }
 std::vector<uint8_t> encode(const Frame &f) {
   if (f.id == 0 || f.payload.size() > 256 || uint8_t(f.op) < 1 ||
-      uint8_t(f.op) > uint8_t(Op::dm))
+      uint8_t(f.op) > uint8_t(Op::invite_result))
     throw std::invalid_argument("frame");
   std::vector<uint8_t> b(20 + f.payload.size());
   b[0] = 'C';
@@ -265,7 +298,7 @@ void Peer::feed(std::span<const uint8_t> bytes, int64_t now) {
         continue;
       auto b = std::span<const uint8_t>(buffer_);
       if (b[0] != 'C' || b[1] != '1' || b[2] != '3' || b[3] != 'S' ||
-          b[4] != 1 || b[5] < 1 || b[5] > uint8_t(Op::dm) || b[6] || b[7] ||
+          b[4] != 1 || b[5] < 1 || b[5] > uint8_t(Op::invite_result) || b[6] || b[7] ||
           little(b.subspan(8, 8)) == 0 || little(b.subspan(16, 4)) > 256) {
         close();
         return;
@@ -374,6 +407,39 @@ void Peer::accept(Frame f, int64_t now) {
       social_on_ = false;
       social_refused_ = true; // tick reports unsupported
     }
+    if (!social_on_ && invites_on_) {
+      invites_on_ = false;
+      backend_.invites(false);
+    }
+  } else if (f.op == Op::invites) {
+    if (!ready_ || f.payload.size() != 2 || f.payload[0] != invite_version ||
+        f.payload[1] > 1) {
+      close();
+      return;
+    }
+    // Without a social session, or a backend without invites, nothing is
+    // forwarded; the launcher just never sees an invite.
+    invites_on_ = f.payload[1] == 1 && social_on_ && backend_.invites(true);
+    if (!invites_on_)
+      backend_.invites(false);
+  } else if (f.op == Op::invite_action) {
+    const auto &p = f.payload;
+    if (!ready_ || !invites_on_ || p.size() < 18 || p[0] != invite_version ||
+        p[1] < uint8_t(InviteAction::accept) || p[1] > uint8_t(InviteAction::ask_to_join)) {
+      close();
+      return;
+    }
+    auto action = InviteAction(p[1]);
+    auto request = little(std::span(p).subspan(2, 8));
+    auto target = little(std::span(p).subspan(10, 8));
+    std::string message(p.begin() + 18, p.end());
+    if (request == 0 || target == 0 || !valid_invite_text(message) ||
+        (action != InviteAction::send_invite && !message.empty())) {
+      close();
+      return;
+    }
+    if (!backend_.invite_action(action, request, target, message))
+      close();
   } else if (f.op == Op::send_dm) {
     const auto &p = f.payload;
     if (!ready_ || !social_on_ || p.size() < 18 || p[0] != social_version) {
@@ -427,11 +493,21 @@ void Peer::tick(int64_t now) {
     }
     if (!closed_ && ready_ && !output_ && social_on_) {
       if (auto e = backend_.take_social()) {
-        if (e->op < Op::social_status || e->op > Op::dm || e->op == Op::send_dm ||
-            e->payload.empty() || e->payload.size() > 256 ||
-            e->payload[0] != social_version)
-          throw std::logic_error("social event");
-        queue({e->op, ++joins_, std::move(e->payload)});
+        const bool invite = e->op == Op::invite || e->op == Op::invite_removed ||
+                            e->op == Op::invite_result;
+        if (invite) {
+          if (e->payload.empty() || e->payload.size() > 256 || e->payload[0] != invite_version)
+            throw std::logic_error("invite event");
+          // Only after the launcher turned invites on; otherwise dropped.
+          if (invites_on_)
+            queue({e->op, ++joins_, std::move(e->payload)});
+        } else {
+          if (e->op < Op::social_status || e->op > Op::dm || e->op == Op::send_dm ||
+              e->payload.empty() || e->payload.size() > 256 ||
+              e->payload[0] != social_version)
+            throw std::logic_error("social event");
+          queue({e->op, ++joins_, std::move(e->payload)});
+        }
       }
     }
   } catch (...) {

@@ -85,7 +85,18 @@ std::map<uint64_t, std::tuple<uint64_t, uint64_t, std::string>> messages; // aut
 std::set<void *> outstanding;
 int handles = 0, connects = 0, disconnects = 0;
 Hold authorize_hold, token_hold, update_hold, revoke_hold, send_hold, status_hook, created_hook,
-    deleted_hook, updated_hook, message_hook;
+    deleted_hook, updated_hook, message_hook, invite_created_hook, invite_updated_hook, accept_hold,
+    invite_send_hold;
+// Invites: each fake invite handle is a heap FakeInvite until ActivityInvite_Drop.
+struct FakeInvite {
+  uint64_t sender = 0, message = 0;
+  Discord_ActivityActionTypes type = Discord_ActivityActionTypes_Join;
+  bool valid = true;
+  std::string party;
+};
+int live_invites = 0, launch_registrations = 0;
+uint64_t call_sender = 0, call_target = 0, launch_app = 0;
+std::string last_call, call_text, launch_registered;
 std::string auth_scopes, auth_challenge, verifier_given, token_code, token_verifier,
     token_redirect, refresh_used, update_token, revoked_token, sent_text;
 uint64_t auth_client = 0, sent_to = 0;
@@ -105,8 +116,30 @@ Discord_ClientResult outcome(bool ok) {
 }
 void drop_social_hooks() {
   for (auto *h : {&status_hook, &created_hook, &deleted_hook, &updated_hook, &message_hook,
-                  &authorize_hold, &token_hold, &update_hold, &revoke_hold, &send_hold})
+                  &authorize_hold, &token_hold, &update_hold, &revoke_hold, &send_hold,
+                  &invite_created_hook, &invite_updated_hook, &accept_hold, &invite_send_hold})
     h->drop();
+}
+// Hands the companion a new invite handle, as the SDK does: the callee owns it.
+void fire_invite(bool updated, const FakeInvite &value) {
+  auto &h = updated ? invite_updated_hook : invite_created_hook;
+  Discord_ActivityInvite invite{new FakeInvite(value)};
+  ++live_invites;
+  reinterpret_cast<Discord_Client_ActivityInviteCallback>(h.cb)(&invite, h.data);
+}
+void fire_accept(bool ok, const std::string &secret) {
+  auto h = accept_hold;
+  accept_hold = {};
+  auto r = outcome(ok);
+  reinterpret_cast<Discord_Client_AcceptActivityInviteCallback>(h.cb)(&r, give(secret), h.data);
+  h.drop();
+}
+void fire_invite_sent(bool ok) {
+  auto h = invite_send_hold;
+  invite_send_hold = {};
+  auto r = outcome(ok);
+  reinterpret_cast<Discord_Client_SendActivityInviteCallback>(h.cb)(&r, h.data);
+  h.drop();
 }
 void fire_authorize(bool ok, const std::string &code) {
   auto h = authorize_hold;
@@ -490,6 +523,60 @@ bool Discord_Activity_Party(Discord_Activity *self, Discord_ActivityParty *out) 
   return true;
 }
 void Discord_ActivityParty_Id(Discord_ActivityParty *, Discord_String *out) { *out = give(party_id); }
+// Invite fakes.
+FakeInvite &invite_of(Discord_ActivityInvite *self) {
+  check(self && self->opaque);
+  return *static_cast<FakeInvite *>(self->opaque);
+}
+void Discord_Client_SetActivityInviteCreatedCallback(Discord_Client *, Discord_Client_ActivityInviteCallback cb,
+                                                     Discord_FreeFn f, void *d) {
+  invite_created_hook.set(reinterpret_cast<void *>(cb), f, d);
+}
+void Discord_Client_SetActivityInviteUpdatedCallback(Discord_Client *, Discord_Client_ActivityInviteCallback cb,
+                                                     Discord_FreeFn f, void *d) {
+  invite_updated_hook.set(reinterpret_cast<void *>(cb), f, d);
+}
+void Discord_Client_AcceptActivityInvite(Discord_Client *, Discord_ActivityInvite *invite,
+                                         Discord_Client_AcceptActivityInviteCallback cb, Discord_FreeFn f, void *d) {
+  last_call = "accept";
+  call_sender = invite_of(invite).sender;
+  accept_hold.set(reinterpret_cast<void *>(cb), f, d);
+}
+void Discord_Client_SendActivityInvite(Discord_Client *, uint64_t to, Discord_String content,
+                                       Discord_Client_SendActivityInviteCallback cb, Discord_FreeFn f, void *d) {
+  last_call = "invite";
+  call_target = to;
+  call_text = read(content);
+  invite_send_hold.set(reinterpret_cast<void *>(cb), f, d);
+}
+void Discord_Client_SendActivityJoinRequest(Discord_Client *, uint64_t to, Discord_Client_SendActivityInviteCallback cb,
+                                            Discord_FreeFn f, void *d) {
+  last_call = "ask";
+  call_target = to;
+  invite_send_hold.set(reinterpret_cast<void *>(cb), f, d);
+}
+void Discord_Client_SendActivityJoinRequestReply(Discord_Client *, Discord_ActivityInvite *invite,
+                                                 Discord_Client_SendActivityInviteCallback cb, Discord_FreeFn f, void *d) {
+  last_call = "reply";
+  call_sender = invite_of(invite).sender;
+  invite_send_hold.set(reinterpret_cast<void *>(cb), f, d);
+}
+void Discord_ActivityInvite_Drop(Discord_ActivityInvite *self) {
+  delete static_cast<FakeInvite *>(self->opaque);
+  self->opaque = nullptr;
+  --live_invites;
+}
+uint64_t Discord_ActivityInvite_SenderId(Discord_ActivityInvite *self) { return invite_of(self).sender; }
+uint64_t Discord_ActivityInvite_MessageId(Discord_ActivityInvite *self) { return invite_of(self).message; }
+Discord_ActivityActionTypes Discord_ActivityInvite_Type(Discord_ActivityInvite *self) { return invite_of(self).type; }
+bool Discord_ActivityInvite_IsValid(Discord_ActivityInvite *self) { return invite_of(self).valid; }
+void Discord_ActivityInvite_PartyId(Discord_ActivityInvite *self, Discord_String *out) { *out = give(invite_of(self).party); }
+bool Discord_Client_RegisterLaunchCommand(Discord_Client *, uint64_t application, Discord_String command) {
+  ++launch_registrations;
+  launch_app = application;
+  launch_registered = read(command);
+  return true;
+}
 }
 const DiscordApi fakes = [] {
   DiscordApi table;
@@ -720,6 +807,42 @@ int main() {
       check(results == 0);
       check(data == nullptr);
     }
+    {
+      // RegisterLaunchCommand: the launcher beside social\, quoted, with the
+      // flag that tells it Discord started it.
+      check(launch_command("C:\\Games\\Civ 13\\social\\civ13-social-companion.exe") ==
+            "\"C:\\Games\\Civ 13\\Civ13.exe\" --from-discord");
+      check(launch_command("D:/Civ13/SOCIAL/civ13-social-companion.exe") == "\"D:/Civ13/Civ13.exe\" --from-discord");
+      check(launch_command("C:\\Games\\civ13-social-companion.exe").empty());
+      check(launch_command("C:\\Games\\other\\civ13-social-companion.exe").empty());
+      check(launch_command("C:\\Bad\"Path\\social\\civ13-social-companion.exe").empty());
+      check(launch_command("civ13-social-companion.exe").empty() && launch_command("").empty());
+      const std::string command = "\"C:\\Games\\Civ 13\\Civ13.exe\" --from-discord";
+      {
+        DiscordBackend sdk(nullptr, command);
+        check(sdk.start(42));
+        check(launch_registrations == 1 && launch_app == 42 && launch_registered == command);
+        sdk.stop();
+      }
+      {
+        DiscordBackend sdk; // No command: nothing registered.
+        check(sdk.start(42));
+        check(launch_registrations == 1);
+        sdk.stop();
+      }
+      {
+        // An SDK without the entry point still starts presence.
+        DiscordApi no_launch = fakes;
+        no_launch.Client_RegisterLaunchCommand = nullptr;
+        set_discord_api(&no_launch);
+        DiscordBackend sdk(nullptr, command);
+        check(sdk.start(42));
+        check(launch_registrations == 1);
+        sdk.stop();
+        set_discord_api(&fakes);
+      }
+      check(clients == 0);
+    }
     // Social extension: friends, presence and DMs through the real adapter.
     {
       auto u64 = [](const std::vector<uint8_t> &p, size_t at) {
@@ -902,6 +1025,184 @@ int main() {
         check(last == SocialState::signed_out);
       }
       check(handles == 0 && results == 0 && outstanding.empty() && clients == 0);
+      {
+        // Invites and Ask to Join through the real adapter. Signed in from a
+        // saved refresh token first.
+        store.value = "refresh-i";
+        DiscordBackend sdk(&store);
+        check(sdk.start(42));
+        check(sdk.social(1));
+        fire_token(true, "access-i", "refresh-i2");
+        fire_update(true);
+        fire_status(Discord_Client_Status_Ready);
+        while (sdk.take_social()) {
+        }
+        auto take_invite = [&](Op op) {
+          auto e = sdk.take_social();
+          check(e && e->op == op && e->payload[0] == invite_version);
+          return e->payload;
+        };
+        // Off until the launcher asks: an invite is dropped, not forwarded.
+        fire_invite(false, {2, 500, Discord_ActivityActionTypes_Join, true, "civ13-official-1714"});
+        check(live_invites == 0 && !sdk.take_social());
+        check(sdk.invites(true));
+        fire_invite(false, {2, 501, Discord_ActivityActionTypes_Join, true, "civ13-official-1714"});
+        auto p = take_invite(Op::invite);
+        const auto invite_id = u64(p, 2);
+        check(p[1] == uint8_t(InviteKind::join) && invite_id != 0 && u64(p, 10) == 2);
+        size_t n = p[18], q = p[19];
+        check(p.size() == 20 + n + q && std::string(p.begin() + 20, p.begin() + 20 + n) == "Ada");
+        check(std::string(p.begin() + 20 + n, p.end()) == "civ13-official-1714");
+        check(live_invites == 1);
+        // A friend asks to join this player.
+        fire_invite(false, {3, 502, Discord_ActivityActionTypes_JoinRequest, true, ""});
+        p = take_invite(Op::invite);
+        const auto request_id = u64(p, 2);
+        check(p[1] == uint8_t(InviteKind::join_request) && u64(p, 10) == 3 && request_id != invite_id);
+        check(p[18] == 2 && p[19] == 0 && std::string(p.begin() + 20, p.end()) == "Bo");
+        // Invalid when created, or another action type: dropped at once.
+        fire_invite(false, {3, 503, Discord_ActivityActionTypes_Invalid, true, ""});
+        fire_invite(false, {4, 504, Discord_ActivityActionTypes_Join, false, ""});
+        check(!sdk.take_social() && live_invites == 2);
+        // Updated but still valid: the newer handle is kept quietly.
+        fire_invite(true, {3, 502, Discord_ActivityActionTypes_JoinRequest, true, ""});
+        check(!sdk.take_social() && live_invites == 2);
+        // Accept on a join request answers with SendActivityJoinRequestReply.
+        check(sdk.invite_action(InviteAction::accept, 21, request_id, ""));
+        check(last_call == "reply" && call_sender == 3 && live_invites == 1);
+        fire_invite_sent(true);
+        p = take_invite(Op::invite_result);
+        check(p[1] == uint8_t(InviteOutcome::done) && u64(p, 2) == 21);
+        // The same invite again is gone.
+        check(sdk.invite_action(InviteAction::accept, 22, request_id, ""));
+        p = take_invite(Op::invite_result);
+        check(p[1] == uint8_t(InviteOutcome::gone) && u64(p, 2) == 22);
+        // Accept on an invite: AcceptActivityInvite, whose secret then joins
+        // exactly like a Join clicked in Discord.
+        check(sdk.invite_action(InviteAction::accept, 23, invite_id, ""));
+        check(last_call == "accept" && call_sender == 2 && live_invites == 0);
+        const std::string secret = "{\"v\":1,\"target\":\"official-1714\"}";
+        fire_accept(true, secret);
+        p = take_invite(Op::invite_result);
+        check(p[1] == uint8_t(InviteOutcome::done) && u64(p, 2) == 23);
+        check(sdk.take_join() == std::optional<std::string>(secret));
+        check(!sdk.take_join());
+        // A refused accept gives no secret.
+        fire_invite(false, {2, 505, Discord_ActivityActionTypes_Join, true, ""});
+        p = take_invite(Op::invite);
+        check(sdk.invite_action(InviteAction::accept, 24, u64(p, 2), ""));
+        fire_accept(false, "");
+        p = take_invite(Op::invite_result);
+        check(p[1] == uint8_t(InviteOutcome::failed) && !sdk.take_join());
+        // An invite that stops being valid (the sender left) is removed.
+        fire_invite(false, {2, 506, Discord_ActivityActionTypes_Join, true, ""});
+        const auto expiring = u64(take_invite(Op::invite), 2);
+        fire_invite(true, {2, 506, Discord_ActivityActionTypes_Join, false, ""});
+        p = take_invite(Op::invite_removed);
+        check(u64(p, 1) == expiring && live_invites == 0 && p.size() == 9);
+        // A newer invite from the same sender replaces the older one.
+        fire_invite(false, {2, 507, Discord_ActivityActionTypes_Join, true, ""});
+        const auto older = u64(take_invite(Op::invite), 2);
+        fire_invite(false, {2, 508, Discord_ActivityActionTypes_Join, true, ""});
+        check(u64(take_invite(Op::invite_removed), 1) == older);
+        check(u64(take_invite(Op::invite), 2) > older && live_invites == 1);
+        // Outgoing: an invite with a short message, and an ask to join.
+        check(sdk.invite_action(InviteAction::send_invite, 25, 2, "Come play Civ13 with me"));
+        check(last_call == "invite" && call_target == 2 && call_text == "Come play Civ13 with me");
+        fire_invite_sent(true);
+        p = take_invite(Op::invite_result);
+        check(p[1] == uint8_t(InviteOutcome::done) && u64(p, 2) == 25);
+        check(sdk.invite_action(InviteAction::ask_to_join, 26, 3, ""));
+        check(last_call == "ask" && call_target == 3);
+        fire_invite_sent(false);
+        p = take_invite(Op::invite_result);
+        check(p[1] == uint8_t(InviteOutcome::failed) && u64(p, 2) == 26);
+        // Turning invites off forgets the kept handles; actions then refuse.
+        check(sdk.invites(false) && live_invites == 0);
+        check(!sdk.invite_action(InviteAction::ask_to_join, 27, 3, ""));
+        // Reconnecting: an action answers signed out, and sign-out forgets.
+        check(sdk.invites(true));
+        fire_invite(false, {3, 509, Discord_ActivityActionTypes_JoinRequest, true, ""});
+        take_invite(Op::invite);
+        fire_status(Discord_Client_Status(2));
+        while (sdk.take_social()) {
+        }
+        check(sdk.invite_action(InviteAction::ask_to_join, 28, 3, ""));
+        p = take_invite(Op::invite_result);
+        check(p[1] == uint8_t(InviteOutcome::signed_out) && u64(p, 2) == 28);
+        check(sdk.social(0) && live_invites == 0);
+        sdk.stop();
+      }
+      check(live_invites == 0 && handles == 0 && results == 0 && outstanding.empty() && clients == 0);
+      {
+        // A table without the invite entry points: no invites, social still works.
+        DiscordApi no_invites = fakes;
+        no_invites.Client_SendActivityJoinRequest = nullptr;
+        check(no_invites.social_complete() && !no_invites.invites_complete());
+        set_discord_api(&no_invites);
+        DiscordBackend sdk(&store);
+        check(sdk.start(42));
+        check(sdk.social(1));
+        check(!sdk.invites(true) && !invite_created_hook.cb);
+        sdk.stop();
+        set_discord_api(&fakes);
+      }
+      {
+        // Through the peer: nothing about invites crosses until the launcher
+        // turns them on, and an action before that is a protocol error.
+        store.value = "refresh-p";
+        DiscordBackend sdk(&store);
+        Profile profile{"Civ13.com", "42", 1714};
+        Peer peer(profile, sdk, 0);
+        uint64_t id = 0;
+        auto send = [&](Op op, std::vector<uint8_t> payload) { peer.feed(encode({op, ++id, std::move(payload)}), 1); };
+        send(Op::hello, profile_bytes(profile));
+        peer.acknowledge_output();
+        send(Op::social, {social_version, 1});
+        fire_token(true, "access-p", "refresh-p2");
+        fire_update(true);
+        fire_status(Discord_Client_Status_Ready);
+        for (int i = 0; i < 20 && !peer.closed(); ++i) {
+          peer.tick(1);
+          peer.acknowledge_output();
+        }
+        fire_invite(false, {2, 600, Discord_ActivityActionTypes_JoinRequest, true, ""});
+        peer.tick(1);
+        check(!peer.output() && live_invites == 0);
+        std::vector<uint8_t> action{invite_version, uint8_t(InviteAction::ask_to_join)};
+        for (uint64_t v : {uint64_t(31), uint64_t(3)})
+          for (int i = 0; i < 8; ++i)
+            action.push_back(uint8_t(v >> (8 * i)));
+        send(Op::invites, {invite_version, 1});
+        check(!peer.closed());
+        fire_invite(false, {2, 601, Discord_ActivityActionTypes_JoinRequest, true, ""});
+        peer.tick(1);
+        check(peer.output() && peer.output()->op == Op::invite && peer.output()->payload[1] == 1);
+        peer.acknowledge_output();
+        send(Op::invite_action, action);
+        check(!peer.closed() && last_call == "ask" && call_target == 3);
+        fire_invite_sent(true);
+        peer.tick(1);
+        check(peer.output() && peer.output()->op == Op::invite_result && peer.output()->payload[1] == 0);
+        peer.acknowledge_output();
+        // Text only on send_invite, within 100 bytes.
+        auto with_text = action;
+        with_text.push_back('x');
+        send(Op::invite_action, with_text);
+        check(peer.closed());
+      }
+      {
+        DiscordBackend sdk(&store);
+        Profile profile{"Civ13.com", "42", 1714};
+        Peer peer(profile, sdk, 0);
+        peer.feed(encode({Op::hello, 1, profile_bytes(profile)}), 0);
+        peer.acknowledge_output();
+        std::vector<uint8_t> action{invite_version, 2};
+        action.resize(18, 1);
+        peer.feed(encode({Op::invite_action, 2, action}), 0);
+        check(peer.closed());
+      }
+      check(live_invites == 0 && handles == 0 && results == 0 && outstanding.empty() && clients == 0);
       // Encoders make text fit.
       bool cut = false;
       check(fit_text("a\x01" "b\xff", 10, &cut) == "a?b?" && !cut);

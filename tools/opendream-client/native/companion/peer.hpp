@@ -31,7 +31,17 @@ enum class Op : uint8_t {
   friend_removed, // Peer: [v, id u64]
   send_dm,        // Launcher: [v, recipient u64, request u64, text]
   dm_result,      // Peer: [v, ok, request u64]
-  dm              // Peer: [v, flags, author u64, other u64, sent ms u64, text]
+  dm,             // Peer: [v, flags, author u64, other u64, sent ms u64, text]
+  // Invites extension (civ13-social.json "social": 2). The launcher sends
+  // invites only to a companion that declares level 2, after social, and the
+  // peer sends nothing below until the launcher has turned invites on. Every
+  // payload starts with invite_version. Invite ids are the peer's own local
+  // numbers: never a Discord secret, message id or party secret.
+  invites,        // Launcher: [v, on] 0 off, 1 forward invites
+  invite,         // Peer: [v, kind, local id u64, sender u64, name length, party length, name, party]
+  invite_removed, // Peer: [v, local id u64] expired, no longer valid or replaced
+  invite_action,  // Launcher: [v, action, request u64, target u64, text]
+  invite_result   // Peer: [v, outcome, request u64]
 };
 // publish_join payload: version byte 1, Details length, State length, party
 // id length, join secret length, party size uint16 LE, party max uint16 LE,
@@ -40,6 +50,19 @@ inline constexpr uint8_t join_version = 1;
 inline constexpr size_t max_party_id = 32, max_join_secret = 64;
 inline constexpr uint8_t social_version = 1;
 inline constexpr size_t max_dm = 200, max_name = 64, max_place = 96;
+inline constexpr uint8_t invite_version = 1;
+inline constexpr size_t max_invite_text = 100;
+// Invite kinds: Discord's activity invite to join someone (Join), or a friend
+// asking to join this player (JoinRequest).
+enum class InviteKind : uint8_t { join = 0, join_request = 1 };
+// invite_action: accept takes the local invite id (a join request is answered
+// with SendActivityJoinRequestReply, an invite with AcceptActivityInvite, whose
+// join secret then arrives as an ordinary join frame); send_invite and
+// ask_to_join take a Discord user id. Only send_invite carries text (0-100
+// UTF-8 bytes, no controls). Decline is the launcher's own: nothing is sent.
+enum class InviteAction : uint8_t { accept = 1, send_invite = 2, ask_to_join = 3 };
+// invite_result outcome. gone: the invite expired or is not known any more.
+enum class InviteOutcome : uint8_t { done = 0, failed = 1, gone = 2, signed_out = 3 };
 enum class Result : uint8_t { accepted, unavailable, failed };
 enum class SocialState : uint8_t {
   off,         // Not started, or stopped by the launcher
@@ -64,6 +87,11 @@ struct Dm {
   bool outgoing = false;
   std::string text;
 };
+struct Invite {
+  uint64_t id = 0, sender = 0;
+  InviteKind kind = InviteKind::join;
+  std::string name, party; // party: the sender's party id (display data), or empty
+};
 struct SocialEvent {
   Op op;
   std::vector<uint8_t> payload;
@@ -76,6 +104,10 @@ SocialEvent friend_event(const Friend &value);
 SocialEvent friend_removed_event(uint64_t id);
 SocialEvent dm_result_event(uint64_t request, bool ok);
 SocialEvent dm_event(const Dm &value);
+SocialEvent invite_event(const Invite &value);
+SocialEvent invite_removed_event(uint64_t id);
+SocialEvent invite_result_event(uint64_t request, InviteOutcome outcome);
+bool valid_invite_text(const std::string &value) noexcept;
 std::string fit_text(const std::string &value, size_t limit, bool *shortened = nullptr);
 bool valid_dm_text(const std::string &value) noexcept;
 struct Profile {
@@ -120,6 +152,11 @@ public:
   virtual bool social(uint8_t) { return false; }
   virtual bool send_dm(uint64_t, const std::string &, uint64_t) { return false; }
   virtual std::optional<SocialEvent> take_social() { return std::nullopt; }
+  // Invites extension: invites(true) starts forwarding invite frames through
+  // take_social; false means this backend has none. invite_action answers
+  // through an invite_result event with the same request id.
+  virtual bool invites(bool) { return false; }
+  virtual bool invite_action(InviteAction, uint64_t, uint64_t, const std::string &) { return false; }
   virtual void clear() noexcept = 0;
   virtual void stop() noexcept = 0;
 };
@@ -149,7 +186,7 @@ private:
   int64_t previous_, lease_;
   uint64_t sequence_ = 0, publication_ = 0, joins_ = 0;
   bool started_ = false, ready_ = false, pending_ = false, closed_ = false;
-  bool social_on_ = false, social_refused_ = false;
+  bool social_on_ = false, social_refused_ = false, invites_on_ = false;
   std::optional<Frame> output_;
 };
 } // namespace civ13::social

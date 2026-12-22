@@ -97,6 +97,11 @@ internal sealed partial class LauncherWindow : Form {
     private readonly LinkLabel friendsLink = new() { Text = "Friends", AutoSize = true, Visible = false, Margin = new Padding(0, 3, 14, 0) };
     private FriendsDialog? friendsDialog;
     private Social.FriendsSession? friendsSession;
+    // The newest incoming Discord invite or join request, with Accept / Decline links.
+    private readonly LinkLabel inviteLink = new() { AutoSize = true, Visible = false, Margin = new Padding(0, 3, 14, 0) };
+    private ulong shownInvite;
+    // Discord started this launcher for a Join (--from-discord, RegisterLaunchCommand).
+    private bool startedByDiscord;
     // Team chat through the voice app; shown only while it is in a team lobby.
     private readonly LinkLabel teamChatLink = new() { Text = "Team chat", AutoSize = true, Visible = false, Margin = new Padding(0, 3, 14, 0) };
     private TeamChatDialog? teamChatDialog;
@@ -138,7 +143,7 @@ internal sealed partial class LauncherWindow : Form {
     private long? seenMaintenanceFinished;
     private Func<string>? chosenRegion;
 
-    public static int Run(string root, Version version) {
+    public static int Run(string root, Version version, bool fromDiscord = false) {
         var thread = new Thread(() => {
             ConsoleWindow.ReleaseIfOwned();
             Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
@@ -147,7 +152,7 @@ internal sealed partial class LauncherWindow : Form {
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             // Start-menu entry so Windows search (and computer use) can open the portable launcher.
             if (StartMenuShortcut.Ensure() is { } shortcutProblem) Console.WriteLine(shortcutProblem);
-            using var window = new LauncherWindow(root, version);
+            using var window = new LauncherWindow(root, version) { startedByDiscord = fromDiscord };
             Application.ThreadException += (_, e) => window.ReportError("Unexpected error", e.Exception);
             Application.Run(window);
         });
@@ -313,7 +318,9 @@ internal sealed partial class LauncherWindow : Form {
         voiceBox.CheckedChanged += async (_, _) => await SetVoice(voiceBox.Checked);
         tools.Controls.Add(voiceBox);
         friendsLink.LinkClicked += (_, _) => ShowFriends();
+        inviteLink.LinkClicked += (_, e) => AnswerInvite(e.Link?.LinkData as string);
         tools.Controls.Add(friendsLink);
+        tools.Controls.Add(inviteLink);
         teamChatLink.LinkClicked += (_, _) => ShowTeamChat();
         tools.Controls.Add(teamChatLink);
         var dataFolder = new LinkLabel { Text = "Launcher data folder", AutoSize = true, Margin = new Padding(0, 3, 14, 0) };
@@ -663,6 +670,11 @@ internal sealed partial class LauncherWindow : Form {
         if (!ageConfirmed && DiscordAge.Load(root) == DiscordAgeAnswer.Unknown &&
             (signIn?.SignedIn == true || VoiceChat.Installed() != null || presenceSettings.SdkPresence || presenceSettings.ShowActivity && presenceSettings.ApplicationId != null))
             notesLabel.Text = "Discord features (presence, Join button, friends, voice and team chat) wait for one question: click Discord at the bottom.";
+        // Discord started the launcher for a Join: say why nothing happens when the join cannot arrive.
+        if (startedByDiscord) {
+            if (!ageConfirmed) notesLabel.Text = Social.InviteText.StartedForJoinWithoutAge;
+            else if (presence is not Social.SdkPresence) notesLabel.Text = Social.InviteText.StartedForJoinWithoutCompanion;
+        }
         startupDone = true;
         if (hostPage != null) manageLink.Text = "Server management";
         manageLink.Enabled = true;
@@ -2063,17 +2075,21 @@ internal sealed partial class LauncherWindow : Form {
     }
 
     private void AttachFriends(Social.FriendsSession? session) {
-        if (friendsSession != null) { friendsSession.Changed -= UpdateFriendsLink; friendsSession.TicketNotice -= ShowTicketNotice; }
+        if (friendsSession != null) {
+            friendsSession.Changed -= UpdateFriendsLink; friendsSession.TicketNotice -= ShowTicketNotice;
+            friendsSession.InviteNotice -= ShowInviteNotice;
+        }
         friendsDialog?.Close();
         friendsDialog = null;
         friendsSession = session;
-        if (session != null) { session.Changed += UpdateFriendsLink; session.TicketNotice += ShowTicketNotice; }
+        if (session != null) { session.Changed += UpdateFriendsLink; session.TicketNotice += ShowTicketNotice; session.InviteNotice += ShowInviteNotice; }
         UpdateFriendsLink();
     }
 
     private void UpdateFriendsLink() {
         var session = friendsSession;
         friendsLink.Visible = session != null && session.State != Social.SocialState.Unsupported;
+        UpdateInviteLink();
         if (session == null) return;
         var online = session.Friends.Count(f => f.Online);
         var unread = session.TotalUnread;
@@ -2085,6 +2101,32 @@ internal sealed partial class LauncherWindow : Form {
     private void ShowTicketNotice(Social.DirectMessage message) {
         if (IsDisposed) return;
         notesLabel.Text = "An admin replied to your ticket. Open Friends or Discord to read it.";
+    }
+
+    // "Alex asks to join you - Accept / Decline" for the newest invite; the rest wait in Friends.
+    private void UpdateInviteLink() {
+        if (IsDisposed) return;
+        var invite = friendsSession is { InvitesAvailable: true } s ? s.Invites.LastOrDefault() : null;
+        inviteLink.Visible = invite != null;
+        if (invite == null) { shownInvite = 0; return; }
+        if (invite.Id == shownInvite) return;
+        shownInvite = invite.Id;
+        var text = Social.InviteText.Incoming(invite) + " - ";
+        inviteLink.Text = text + "Accept / Decline";
+        inviteLink.Links.Clear();
+        inviteLink.Links.Add(text.Length, "Accept".Length, "accept");
+        inviteLink.Links.Add(text.Length + "Accept / ".Length, "Decline".Length, "decline");
+    }
+
+    private void AnswerInvite(string? answer) {
+        if (friendsSession is not { } session || session.Invite(shownInvite) is not { } invite) return;
+        if (answer == "accept") notesLabel.Text = session.Accept(invite.Id);
+        else if (answer == "decline") session.Decline(invite.Id);
+    }
+
+    private void ShowInviteNotice(string text) {
+        if (IsDisposed) return;
+        notesLabel.Text = text;
     }
 
     // A new game's voice app with team chat. The previous game's session, if

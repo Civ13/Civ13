@@ -23,6 +23,7 @@ public static class Program {
         output.WriteLine("  --local-dreamdaemon <absolute host receipt>");
         output.WriteLine("      Join the verified local host; requires --root.");
         output.WriteLine("  --console                      Use the text menu instead of the launcher window.");
+        output.WriteLine("  --from-discord                 Started by Discord for a Join (the Social SDK companion registers this).");
         output.WriteLine("  --bot status|check-update|start|stop|restart|update|repair [--root <absolute folder>]");
         output.WriteLine("  --wmi check  (experimental: is Windows' WMI service answering? read-only, lists the repair steps)");
         output.WriteLine("  --bot log-level [debug|info|notice|warning|error] [--root <absolute folder>]  (show or set; info by default, used from the next start)");
@@ -129,8 +130,10 @@ public static class Program {
             string? explicitRoot = null;
             string? localReceipt = null;
             var textMenu = false;
+            var fromDiscord = false;
             for (var index = 0; index < args.Length; index++) {
                 if (args[index] == "--console" && !textMenu) textMenu = true;
+                else if (args[index] == "--from-discord" && !fromDiscord) fromDiscord = true;
                 else if (args[index] == "--root" && explicitRoot == null && index + 1 < args.Length)
                     explicitRoot = LocalDreamDaemon.RequirePath(args[++index]);
                 else if (args[index] == "--local-dreamdaemon" && localReceipt == null && index + 1 < args.Length)
@@ -162,7 +165,7 @@ public static class Program {
             }
 #if CIV13_GUI
             // The window is the normal entrypoint; --console or redirected input keeps the text menu.
-            if (!textMenu && !Console.IsInputRedirected) return Gui.LauncherWindow.Run(root, version);
+            if (!textMenu && !Console.IsInputRedirected) return Gui.LauncherWindow.Run(root, version, fromDiscord);
 #endif
             using var owner = Updater.Lock(root);
             using var transport = new ReleaseTransport(new HttpClientHandler { AllowAutoRedirect = false }, Console.WriteLine);

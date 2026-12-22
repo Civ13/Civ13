@@ -18,6 +18,7 @@ struct Discord_AuthorizationCodeChallenge { void *opaque; };
 struct Discord_UserHandle { void *opaque; };
 struct Discord_RelationshipHandle { void *opaque; };
 struct Discord_MessageHandle { void *opaque; };
+struct Discord_ActivityInvite { void *opaque; };
 struct Discord_RelationshipHandleSpan {
   Discord_RelationshipHandle *ptr;
   size_t size;
@@ -27,6 +28,8 @@ struct Discord_String {
   size_t size;
 };
 enum Discord_ActivityTypes { Discord_ActivityTypes_Playing = 0 };
+enum Discord_ActivityActionTypes { Discord_ActivityActionTypes_Invalid = 0, Discord_ActivityActionTypes_Join = 1,
+  Discord_ActivityActionTypes_JoinRequest = 5 };
 enum Discord_ActivityGamePlatforms { Discord_ActivityGamePlatforms_Desktop = 1 };
 enum Discord_StatusType { Discord_StatusType_Online = 0, Discord_StatusType_Offline = 1,
   Discord_StatusType_Blocked = 2, Discord_StatusType_Invisible = 5, Discord_StatusType_Unknown = 7 };
@@ -56,11 +59,17 @@ typedef void (*Discord_Client_UserUpdatedCallback)(uint64_t userId, void *userDa
 typedef void (*Discord_Client_SendUserMessageCallback)(Discord_ClientResult *result, uint64_t messageId,
                                                        void *userData);
 typedef void (*Discord_Client_MessageCreatedCallback)(uint64_t messageId, void *userData);
+typedef void (*Discord_Client_ActivityInviteCallback)(Discord_ActivityInvite *invite, void *userData);
+typedef void (*Discord_Client_AcceptActivityInviteCallback)(Discord_ClientResult *result, Discord_String joinSecret,
+                                                            void *userData);
+typedef void (*Discord_Client_SendActivityInviteCallback)(Discord_ClientResult *result, void *userData);
 }
 
 namespace civ13::social {
 // X(name, return type, parameters): each entry is exported as Discord_<name>.
-#define CIV13_DISCORD_FUNCTIONS(X) CIV13_DISCORD_CORE_FUNCTIONS(X) CIV13_DISCORD_SOCIAL_FUNCTIONS(X)
+#define CIV13_DISCORD_FUNCTIONS(X)                                                        \
+  CIV13_DISCORD_CORE_FUNCTIONS(X) CIV13_DISCORD_SOCIAL_FUNCTIONS(X)                       \
+  CIV13_DISCORD_INVITE_FUNCTIONS(X) CIV13_DISCORD_LAUNCH_FUNCTIONS(X)
 
 // Presence and Join: all of these must resolve for the backend to start.
 #define CIV13_DISCORD_CORE_FUNCTIONS(X)                                                   \
@@ -170,6 +179,37 @@ namespace civ13::social {
   X(Activity_Party, bool, (Discord_Activity *, Discord_ActivityParty *))                  \
   X(ActivityParty_Id, void, (Discord_ActivityParty *, Discord_String *))
 
+// Invites and Ask to Join (invites extension): optional on top of the social
+// functions; without all of them the companion forwards no invites. An invite
+// handed to the created/updated callback belongs to the callee (it is dropped
+// with ActivityInvite_Drop), as the generated wrapper adopts it as Owned.
+#define CIV13_DISCORD_INVITE_FUNCTIONS(X)                                                 \
+  X(Client_SetActivityInviteCreatedCallback, void,                                        \
+    (Discord_Client *, Discord_Client_ActivityInviteCallback, Discord_FreeFn, void *))    \
+  X(Client_SetActivityInviteUpdatedCallback, void,                                        \
+    (Discord_Client *, Discord_Client_ActivityInviteCallback, Discord_FreeFn, void *))    \
+  X(Client_AcceptActivityInvite, void,                                                    \
+    (Discord_Client *, Discord_ActivityInvite *, Discord_Client_AcceptActivityInviteCallback, \
+     Discord_FreeFn, void *))                                                             \
+  X(Client_SendActivityInvite, void,                                                      \
+    (Discord_Client *, uint64_t, Discord_String, Discord_Client_SendActivityInviteCallback, \
+     Discord_FreeFn, void *))                                                             \
+  X(Client_SendActivityJoinRequest, void,                                                 \
+    (Discord_Client *, uint64_t, Discord_Client_SendActivityInviteCallback, Discord_FreeFn, void *)) \
+  X(Client_SendActivityJoinRequestReply, void,                                            \
+    (Discord_Client *, Discord_ActivityInvite *, Discord_Client_SendActivityInviteCallback, \
+     Discord_FreeFn, void *))                                                             \
+  X(ActivityInvite_Drop, void, (Discord_ActivityInvite *))                                \
+  X(ActivityInvite_SenderId, uint64_t, (Discord_ActivityInvite *))                        \
+  X(ActivityInvite_MessageId, uint64_t, (Discord_ActivityInvite *))                       \
+  X(ActivityInvite_Type, Discord_ActivityActionTypes, (Discord_ActivityInvite *))         \
+  X(ActivityInvite_IsValid, bool, (Discord_ActivityInvite *))                             \
+  X(ActivityInvite_PartyId, void, (Discord_ActivityInvite *, Discord_String *))
+
+// Lets Discord start the launcher for a Join while it is closed. Optional.
+#define CIV13_DISCORD_LAUNCH_FUNCTIONS(X)                                                 \
+  X(Client_RegisterLaunchCommand, bool, (Discord_Client *, uint64_t, Discord_String))
+
 struct DiscordApi {
 #define CIV13_DISCORD_MEMBER(name, ret, params) ret(*name) params = nullptr;
   CIV13_DISCORD_FUNCTIONS(CIV13_DISCORD_MEMBER)
@@ -183,6 +223,11 @@ struct DiscordApi {
   bool social_complete() const noexcept {
     bool ok = complete();
     CIV13_DISCORD_SOCIAL_FUNCTIONS(CIV13_DISCORD_PRESENT)
+    return ok;
+  }
+  bool invites_complete() const noexcept {
+    bool ok = social_complete();
+    CIV13_DISCORD_INVITE_FUNCTIONS(CIV13_DISCORD_PRESENT)
 #undef CIV13_DISCORD_PRESENT
     return ok;
   }

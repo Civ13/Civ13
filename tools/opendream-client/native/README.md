@@ -507,9 +507,16 @@ Join, their launcher receives that secret and runs the normal Refresh, select an
 Join path for that server, so the usual verification and sign-in ticket apply.
 It uses the Discord desktop app over RPC: no login, OAuth scope or token. If
 the setting is off, the companion is missing, or it fails at any point, the
-launcher uses the RPC pipe above for the rest of the session. Starting the
-launcher from a Join click when it is closed (`RegisterLaunchCommand`) is not
-done yet.
+launcher uses the RPC pipe above for the rest of the session.
+
+When the companion starts, it registers the launcher beside it with Discord
+(`RegisterLaunchCommand`: `"<folder>\Civ13.exe" --from-discord`, where
+`<folder>` holds `social\`). A Join clicked in Discord while the launcher is
+closed then starts it. Once the companion is running, the join arrives through
+the same callback and takes the Join path above. If Discord starts the launcher
+before the minimum-age question is answered yes, or with **Show Join button on
+Discord** off, the launcher says why the join cannot arrive instead of
+joining.
 
 #### The Discord entry and Discord's minimum age
 
@@ -551,6 +558,34 @@ launcher says an admin replied and lists it under "Civ13 tickets"
 (`discord.json` `"ticket_notice_senders": ["<user id>", ...]` replaces the two
 built-in bot ids). Without the manifest, with `sdk_presence` off or with the
 companion missing, nothing here appears.
+
+#### Invites and Ask to Join
+
+A companion whose manifest says `"social": 2` also handles Discord invites,
+once the player is linked:
+- **Incoming.** An invite to a friend's game ("Alex invited you to Civ13 on
+  civ13.com:1714") or a friend asking to join ("Alex asks to join you") shows
+  in Friends and in the footer with **Accept** / **Decline**.
+  - Accept on a join request answers Discord
+    (`SendActivityJoinRequestReply`), and Discord then sends the friend an
+    invite.
+  - Accept on an invite accepts it (`AcceptActivityInvite`). Discord's join
+    secret then takes the same Join path as a Join click, so only catalog
+    servers are joined.
+  - Decline only dismisses the invite in the launcher.
+  - An invite Discord marks invalid (the sender left) is removed, and so is
+    an older invite from the same friend.
+- **Outgoing.** While the player is in a listed server, Friends offers
+  **Invite** for the selected friend: it sends "Join me in Civ13!" with the
+  invite. **Ask to join** is offered for a friend whose game has a party. The
+  result is shown in words. A friend who is offline or not playing "will see
+  the invite in Discord; Discord opens Civ13 for them if it is closed". If the
+  friend's game ended in the meantime, the launcher says there is nothing to
+  join right now.
+
+The companion keeps each invite under its own local number and sends the
+launcher only the sender's id and name, the kind and the sender's party id.
+Join secrets come back only as join frames and are never logged.
 
 #### Voice chat install and updates
 

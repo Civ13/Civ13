@@ -76,6 +76,11 @@ ships with.
 | 14 | SendDm | Launcher: recipient id, the launcher's request id, then 1-200 UTF-8 bytes of text |
 | 15 | DmResult | Peer: 1=sent or 0=failed, request id |
 | 16 | Dm | Peer: flags (1 outgoing, 2 shortened to 200 bytes), author id, other party's id, sent time (Unix ms), text |
+| 17 | Invites | Launcher: 1=forward invites, 0=off |
+| 18 | Invite | Peer: kind (0 invite to join the sender, 1 the sender asks to join), local invite id, sender id, name/party lengths, name, party id |
+| 19 | InviteRemoved | Peer: local invite id (no longer valid, or replaced by a newer one from the same sender) |
+| 20 | InviteAction | Launcher: action (1 accept, 2 send invite, 3 ask to join), the launcher's request id, target (local invite id for accept, otherwise a user id), then 0-100 UTF-8 bytes of invite text (send invite only) |
+| 21 | InviteResult | Peer: outcome (0 done, 1 failed, 2 invite gone, 3 not signed in), request id |
 
 The launcher sends Social only to a companion whose `social\civ13-social.json`
 declares `"social": 1` (Build-Companion writes it), and the peer sends social
@@ -85,6 +90,14 @@ places 96 and party ids 32; the peer shortens names, places and messages on a
 UTF-8 boundary and replaces control characters. A companion without the SDK's
 social entry points answers SocialStatus unsupported. The launcher asks for mode
 1 by itself and mode 2 only when the player presses Sign in.
+
+Ops 17-21 are the invites extension. The launcher sends Invites only to a
+companion that declares `"social": 2`, and only after Social. The peer sends
+invite frames only after Invites, and they share the peer IDs above. Accepting
+an invite hands its join secret over as an ordinary Join frame; an accepted
+join request is answered with `SendActivityJoinRequestReply`. Declining is the
+launcher's own and sends nothing. A companion without the SDK's invite entry
+points forwards no invites.
 
 Sign-in happens inside the companion with the SDK's public-client OAuth flow
 (PKCE, `Client::Authorize`, then `GetToken`/`RefreshToken`); the launcher never

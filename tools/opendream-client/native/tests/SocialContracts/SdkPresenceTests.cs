@@ -389,9 +389,251 @@ internal static class SdkPresenceTests {
         } finally { Directory.Delete(folder, true); }
     }
 
+    // Invites extension payloads, laid out as peer.cpp encodes them.
+    private static byte[] InviteFrame(ulong id, InviteKind kind, ulong sender, string name, string party = "") {
+        var n = Encoding.UTF8.GetBytes(name); var q = Encoding.ASCII.GetBytes(party);
+        return [SocialWire.InviteVersion, (byte)kind, .. U64(id), .. U64(sender), (byte)n.Length, (byte)q.Length, .. n, .. q];
+    }
+    private static byte[] InviteResultFrame(ulong request, InviteOutcome outcome) => [SocialWire.InviteVersion, (byte)outcome, .. U64(request)];
+
+    private static void InvitesWire() {
+        Check(SocialWire.Invites(true).SequenceEqual(new byte[] { 1, 1 }) && SocialWire.Invites(false).SequenceEqual(new byte[] { 1, 0 }), "Invites layout changed.");
+        var invite = SocialWire.InviteAction(InviteActionKind.SendInvite, 7, 9, InviteText.Message);
+        Check(invite[0] == 1 && invite[1] == 2 && BinaryPrimitives.ReadUInt64LittleEndian(invite.AsSpan(2)) == 7 &&
+              BinaryPrimitives.ReadUInt64LittleEndian(invite.AsSpan(10)) == 9 && Encoding.UTF8.GetString(invite, 18, invite.Length - 18) == InviteText.Message,
+              "SendInvite layout changed.");
+        var accept = SocialWire.InviteAction(InviteActionKind.Accept, 1, 4);
+        Check(accept.Length == 18 && accept[1] == 1, "Accept layout changed.");
+        Check(SocialWire.InviteAction(InviteActionKind.AskToJoin, 1, 4)[1] == 3, "AskToJoin layout changed.");
+        Check(SocialWire.ValidInviteText("") && SocialWire.ValidInviteText(new string('x', 100)) && !SocialWire.ValidInviteText(new string('x', 101)) &&
+              !SocialWire.ValidInviteText("a\nb"), "Invite text bounds changed.");
+        Refused(() => SocialWire.InviteAction(InviteActionKind.Accept, 0, 4)); Refused(() => SocialWire.InviteAction(InviteActionKind.Accept, 1, 0));
+        Refused(() => SocialWire.InviteAction(InviteActionKind.AskToJoin, 1, 4, "text")); Refused(() => SocialWire.InviteAction((InviteActionKind)9, 1, 4));
+        var update = ((InviteUpdate)SocialWire.Decode(CompanionOp.Invite, InviteFrame(3, InviteKind.Join, 5, "Alex", "civ13-official-1714"))).Invite;
+        Check(update.Id == 3 && update.Kind == InviteKind.Join && update.Sender == 5 && update.Name == "Alex" &&
+              update.JoinTarget?.Target == new GameTarget("Civ13.com", 1714), "Invite decode changed.");
+        var ask = ((InviteUpdate)SocialWire.Decode(CompanionOp.Invite, InviteFrame(4, InviteKind.JoinRequest, 6, "Sam"))).Invite;
+        Check(ask.Kind == InviteKind.JoinRequest && ask.Party == "" && ask.JoinTarget == null, "Join request decode changed.");
+        Check(((InviteRemovedUpdate)SocialWire.Decode(CompanionOp.InviteRemoved, [1, .. U64(3)])).Id == 3, "Invite removal decode changed.");
+        var result = (InviteResultUpdate)SocialWire.Decode(CompanionOp.InviteResult, InviteResultFrame(8, InviteOutcome.Gone));
+        Check(result.Request == 8 && result.Outcome == InviteOutcome.Gone, "Invite result decode changed.");
+        foreach (var (op, payload) in new (CompanionOp, byte[])[] {
+            (CompanionOp.Invite, InviteFrame(0, InviteKind.Join, 5, "x")), (CompanionOp.Invite, InviteFrame(3, InviteKind.Join, 0, "x")),
+            (CompanionOp.Invite, InviteFrame(3, (InviteKind)2, 5, "x")), (CompanionOp.Invite, InviteFrame(3, InviteKind.Join, 5, "")),
+            (CompanionOp.Invite, InviteFrame(3, InviteKind.Join, 5, "a\u0001")), (CompanionOp.Invite, InviteFrame(3, InviteKind.Join, 5, "x", new string('p', 33))),
+            (CompanionOp.Invite, [.. InviteFrame(3, InviteKind.Join, 5, "x"), 0]), (CompanionOp.InviteRemoved, [1, .. U64(0)]),
+            (CompanionOp.InviteResult, InviteResultFrame(0, InviteOutcome.Done)), (CompanionOp.InviteResult, [1, 4, .. U64(1)]),
+            (CompanionOp.Invite, [2, .. InviteFrame(3, InviteKind.Join, 5, "x")[1..]]) })
+            Refused(() => SocialWire.Decode(op, payload));
+    }
+
+    private static void InvitesTransport() {
+        var clock = new Clock();
+        // A launcher that never turns invites on gets no invite frames: one arriving closes.
+        var plain = new Channel(); var plainTransport = new CompanionPresenceTransport(Profile(), plain, clock);
+        plainTransport.RequestSocial(SocialMode.SavedSignIn); plainTransport.Publish(new("D", "S"), _ => { });
+        for (var i = 0; i < 3; i++) plainTransport.RunCallbacks();
+        Check(!plain.Sent.Any(f => f.Op == CompanionOp.Invites) && plainTransport.SendInviteAction(InviteActionKind.AskToJoin, 5) == 0,
+              "Invites were used without being asked.");
+        plain.Reply(CompanionOp.Invite, 1, InviteFrame(1, InviteKind.Join, 5, "Alex")); plainTransport.RunCallbacks();
+        Check(!plain.Open, "An unrequested invite frame was accepted.");
+
+        // Invites need social: without it, nothing is sent.
+        var lone = new Channel(); var loneTransport = new CompanionPresenceTransport(Profile(), lone, clock);
+        loneTransport.RequestInvites(true); loneTransport.Publish(new("D", "S"), _ => { });
+        for (var i = 0; i < 3; i++) loneTransport.RunCallbacks();
+        Check(!lone.Sent.Any(f => f.Op == CompanionOp.Invites), "Invites were requested without a social session.");
+
+        var channel = new Channel(); var transport = new CompanionPresenceTransport(Profile(), channel, clock);
+        transport.RequestSocial(SocialMode.SavedSignIn); transport.RequestInvites(true);
+        transport.Publish(new("D", "S"), _ => { });
+        for (var i = 0; i < 3; i++) transport.RunCallbacks();
+        var order = channel.Sent.Select(f => f.Op).Where(o => o is CompanionOp.Social or CompanionOp.Invites).ToList();
+        Check(order.SequenceEqual([CompanionOp.Social, CompanionOp.Invites]) && channel.Sent.Last(f => f.Op == CompanionOp.Invites).Payload.SequenceEqual(new byte[] { 1, 1 }),
+              "Invites were not requested once, after the social mode.");
+        channel.Reply(CompanionOp.SocialStatus, 1, StatusFrame(SocialState.Ready, 7, "Me"));
+        channel.Reply(CompanionOp.Invite, 2, InviteFrame(1, InviteKind.JoinRequest, 5, "Alex"));
+        channel.Join(3, "j");
+        channel.Reply(CompanionOp.InviteRemoved, 4, [1, .. U64(1)]);
+        transport.RunCallbacks();
+        var updates = new List<SocialUpdate>();
+        while (transport.TryTakeSocial(out var u)) updates.Add(u!);
+        Check(updates.Count == 3 && updates[1] is InviteUpdate && updates[2] is InviteRemovedUpdate && transport.TryTakeJoin(out _),
+              "Invite frames did not share the peer's ids with social and join frames.");
+        var request = transport.SendInviteAction(InviteActionKind.SendInvite, 5, InviteText.Message);
+        var sent = channel.Sent.Last();
+        Check(request == 1 && sent.Op == CompanionOp.InviteAction && BinaryPrimitives.ReadUInt64LittleEndian(sent.Payload.AsSpan(2)) == request &&
+              BinaryPrimitives.ReadUInt64LittleEndian(sent.Payload.AsSpan(10)) == 5, "InviteAction did not carry its request and target.");
+        Check(transport.SendInviteAction(InviteActionKind.AskToJoin, 5, "text") == 0 && transport.SendInviteAction(InviteActionKind.Accept, 0) == 0 &&
+              transport.SendInviteAction(InviteActionKind.SendInvite, 5, new string('x', 101)) == 0, "An invalid invite action was sent.");
+        Check(transport.SendInviteAction(InviteActionKind.Accept, 1) == 2, "Invite request ids did not increase.");
+        channel.Reply(CompanionOp.InviteResult, 4, InviteResultFrame(1, InviteOutcome.Done)); transport.RunCallbacks();
+        Check(!channel.Open, "A replayed invite frame id was accepted.");
+    }
+
+    private sealed class Acts { internal ulong Next = 0; internal readonly List<(InviteActionKind, ulong, string)> Sent = []; internal bool Refuse; }
+    private static FriendsSession InviteSession(Acts acts) => new([], _ => true, (_, _) => 1,
+        (action, target, text) => { if (acts.Refuse) return 0; acts.Sent.Add((action, target, text)); return ++acts.Next; });
+
+    private static void InvitesModel() {
+        var acts = new Acts(); var session = InviteSession(acts);
+        var arrived = new List<InviteInfo>(); var notices = new List<string>();
+        session.InviteArrived += arrived.Add; session.InviteNotice += notices.Add;
+        // Nothing before the player is linked (signed in).
+        Check(!session.InvitesAvailable && session.AskToJoin(5) == InviteText.NotReady && acts.Sent.Count == 0, "Invites worked before sign-in.");
+        session.Apply(new SocialStatusUpdate(SocialState.Ready, 7, "Me"));
+        var alex = new FriendInfo(5, true, false, false, FriendStatus.Online, "Alex", "Civ13.com 1714", "civ13-official-1714");
+        var sam = new FriendInfo(6, true, false, false, FriendStatus.Offline, "Sam", "", "");
+        session.Apply(new FriendUpdate(alex)); session.Apply(new FriendUpdate(sam));
+        Check(session.InvitesAvailable && session.CanAskToJoin(5) && !session.CanAskToJoin(6), "Ask to join was not offered for a friend with a party only.");
+        Check(!session.CanInvite(5) && session.InviteFriend(5) == InviteText.NotPlaying && acts.Sent.Count == 0, "Invite was offered outside a game.");
+        // Incoming: a join request and an invite.
+        var request = new InviteInfo(1, InviteKind.JoinRequest, 5, "Alex", "");
+        var invite = new InviteInfo(2, InviteKind.Join, 6, "Sam", "civ13-vzg-1714");
+        session.Apply(new InviteUpdate(request)); session.Apply(new InviteUpdate(invite));
+        Check(session.Invites.Count == 2 && arrived.SequenceEqual([request, invite]), "Incoming invites were not kept.");
+        Check(InviteText.Incoming(request) == "Alex asks to join you", "Join request words changed.");
+        Check(InviteText.Incoming(invite) == "Sam invited you to Civ13 on " + new GameTarget("ValZarGaming", 1714).Name, "Invite words changed.");
+        Check(InviteText.Incoming(invite with { Party = "" }) == "Sam invited you to Civ13", "An invite without a party named a server.");
+        // Decline only dismisses here.
+        session.Decline(1);
+        Check(session.Invites.Count == 1 && session.Invite(1) == null && acts.Sent.Count == 0, "Decline told Discord or kept the request.");
+        // Accept an invite: the companion accepts, the join then arrives as a Join frame.
+        Check(session.Accept(2) == "Accepting Sam's invite..." && acts.Sent.Single() == (InviteActionKind.Accept, 2UL, "") && session.Invites.Count == 0,
+              "Accept did not reach the companion.");
+        session.Apply(new InviteResultUpdate(1, InviteOutcome.Done));
+        Check(notices.Last() == "Joining Sam's game...", "Accepted invite words changed.");
+        session.Apply(new InviteResultUpdate(1, InviteOutcome.Done));
+        Check(notices.Count == 1, "An invite result was reported twice.");
+        Check(session.Accept(2) == InviteText.Expired, "Accepting a gone invite did not say so.");
+        // Accept a join request: answered, and an expired one says so.
+        session.Apply(new InviteUpdate(request));
+        session.Accept(1);
+        session.Apply(new InviteResultUpdate(2, InviteOutcome.Done));
+        Check(notices.Last() == "Alex can join you now: Discord sends them an invite.", "Answered join request words changed.");
+        session.Apply(new InviteUpdate(request with { Id = 3 }));
+        session.Accept(3);
+        session.Apply(new InviteResultUpdate(3, InviteOutcome.Gone));
+        Check(notices.Last() == InviteText.Expired, "An expired request did not say so.");
+        // An invite that expires or becomes invalid disappears.
+        session.Apply(new InviteUpdate(invite with { Id = 4 }));
+        session.Apply(new InviteRemovedUpdate(4));
+        Check(session.Invites.Count == 0, "An expired invite stayed listed.");
+        // A newer invite from the same friend replaces the older one; the list is bounded.
+        session.Apply(new InviteUpdate(invite with { Id = 5 })); session.Apply(new InviteUpdate(invite with { Id = 6 }));
+        Check(session.Invites.Single().Id == 6, "A repeated invite was listed twice.");
+        for (ulong i = 0; i < FriendsSession.MaxInvites + 4; i++) session.Apply(new InviteUpdate(invite with { Id = 100 + i, Sender = 1000 + i }));
+        Check(session.Invites.Count == FriendsSession.MaxInvites && session.Invites.First().Id == 104,
+              "Invites were not bounded to the newest.");
+        // Outgoing while playing: online in Civ13, or Discord holds it for a closed game.
+        session.SetPlaying(true);
+        Check(session.CanInvite(5) && session.InviteFriend(5) == "Inviting Alex...", "Invite was not offered in a game.");
+        Check(acts.Sent.Last() == (InviteActionKind.SendInvite, 5UL, InviteText.Message), "Invite did not carry the short message.");
+        session.Apply(new InviteResultUpdate(acts.Next, InviteOutcome.Done));
+        Check(notices.Last() == "Invite sent to Alex.", "Sent invite words changed.");
+        session.InviteFriend(6);
+        session.Apply(new InviteResultUpdate(acts.Next, InviteOutcome.Done));
+        Check(notices.Last() == "Sam will see the invite in Discord; Discord opens Civ13 for them if it is closed.", "Closed-game invite words changed.");
+        session.InviteFriend(6);
+        session.Apply(new InviteResultUpdate(acts.Next, InviteOutcome.Failed));
+        Check(notices.Last() == "Discord did not send the invite to Sam.", "Failed invite words changed.");
+        // Ask to join: sent, refused, and a friend whose game ended meanwhile.
+        Check(session.AskToJoin(5) == "Asking Alex to let you join...", "Ask to join words changed.");
+        session.Apply(new InviteResultUpdate(acts.Next, InviteOutcome.Done));
+        Check(notices.Last() == "Asked Alex to let you join. You join when they accept.", "Sent ask words changed.");
+        session.AskToJoin(5);
+        session.Apply(new FriendUpdate(alex with { Party = "", Place = "" }));
+        session.Apply(new InviteResultUpdate(acts.Next, InviteOutcome.Failed));
+        Check(notices.Last() == "Alex's game has ended; there is nothing to join right now.", "Ended-game words changed.");
+        Check(session.AskToJoin(5) == "Alex's game has ended; there is nothing to join right now." && !session.CanAskToJoin(5), "Ask to join was offered into an ended game.");
+        session.Apply(new FriendUpdate(alex));
+        session.AskToJoin(5);
+        session.Apply(new InviteResultUpdate(acts.Next, InviteOutcome.Failed));
+        Check(notices.Last() == "Discord did not send your request to Alex.", "Failed ask words changed.");
+        // A busy companion refuses the action now.
+        acts.Refuse = true;
+        Check(session.AskToJoin(5) == InviteText.NotNow, "A refused action was not reported.");
+        acts.Refuse = false;
+        session.SetPlaying(false);
+        Check(!session.CanInvite(5), "Invite stayed offered after the game.");
+        // Signing out forgets invites and outstanding requests.
+        session.Apply(new InviteUpdate(request with { Id = 900 }));
+        session.AskToJoin(5);
+        session.Apply(new SocialStatusUpdate(SocialState.SignedOut, 0, ""));
+        var before = notices.Count;
+        session.Apply(new InviteResultUpdate(acts.Next, InviteOutcome.Done));
+        Check(session.Invites.Count == 0 && notices.Count == before && !session.InvitesAvailable, "Sign out kept invites.");
+        // A companion without the invites extension offers none of this.
+        var plain = new FriendsSession([], _ => true, (_, _) => 1);
+        plain.Apply(new SocialStatusUpdate(SocialState.Ready, 7, "Me"));
+        plain.Apply(new FriendUpdate(alex));
+        Check(!plain.InvitesAvailable && !plain.CanAskToJoin(5) && plain.AskToJoin(5) == InviteText.NotReady, "Invites appeared without the extension.");
+    }
+
+    private static void InvitesRoute() {
+        var clock = new Clock(); var channel = new Channel(); var joins = new List<JoinIntent>();
+        var presence = new SdkPresence(Profile(), new Factory(channel), clock, () => new Pipe(), _ => { }, [], invites: true);
+        presence.JoinRequested += joins.Add;
+        presence.Browsing();
+        for (var i = 0; i < 5; i++) presence.Pump();
+        Check(channel.Sent.Count(f => f.Op == CompanionOp.Invites) == 1, "A level-2 companion was not asked for invites.");
+        channel.Reply(CompanionOp.SocialStatus, 1, StatusFrame(SocialState.Ready, 7, "Me"));
+        channel.Reply(CompanionOp.FriendUpdate, 2, FriendFrame(5, 1, 0, "Alex", "Civ13.com 1714", "civ13-official-1714"));
+        channel.Reply(CompanionOp.Invite, 3, InviteFrame(1, InviteKind.Join, 5, "Alex", "civ13-official-1714"));
+        presence.Pump();
+        var social = presence.Social!;
+        Check(social.Invites.Single().Name == "Alex" && !social.Playing, "An invite did not reach the window model.");
+        presence.Playing(Server(), DateTimeOffset.UnixEpoch);
+        Check(social.Playing && social.CanInvite(5), "Playing a catalog server did not allow invites.");
+        presence.Playing(Server("Civ13.com", 1716), DateTimeOffset.UnixEpoch);
+        Check(!social.Playing, "A game without a party allowed invites.");
+        presence.Browsing();
+        Check(!social.Playing, "Browsing kept invites on.");
+        // Accept: the companion answers and hands over the join secret, which takes the existing Join path.
+        social.Accept(1);
+        var action = channel.Sent.Last();
+        Check(action.Op == CompanionOp.InviteAction && action.Payload[1] == (byte)InviteActionKind.Accept &&
+              BinaryPrimitives.ReadUInt64LittleEndian(action.Payload.AsSpan(10)) == 1, "Accept did not reach the companion.");
+        channel.Reply(CompanionOp.InviteResult, 4, InviteResultFrame(1, InviteOutcome.Done));
+        channel.Join(5, JoinIntent.SecretFor(new("Civ13.com", 1714))!);
+        presence.Pump();
+        Check(joins.Single().Target == new GameTarget("Civ13.com", 1714), "An accepted invite did not join through the Join path.");
+        // A secret naming an unlisted server is still refused.
+        channel.Join(6, "{\"v\":1,\"target\":\"elsewhere-1714\"}");
+        presence.Pump();
+        Check(joins.Count == 1, "An accepted invite joined an unlisted server.");
+        presence.Dispose();
+        // A level-1 companion: friends, but no invites op and no invite actions.
+        var plain = new Channel();
+        var plainPresence = new SdkPresence(Profile(), new Factory(plain), clock, () => new Pipe(), _ => { }, []);
+        plainPresence.Browsing();
+        for (var i = 0; i < 5; i++) plainPresence.Pump();
+        plain.Reply(CompanionOp.SocialStatus, 1, StatusFrame(SocialState.Ready, 7, "Me")); plainPresence.Pump();
+        Check(!plain.Sent.Any(f => f.Op == CompanionOp.Invites) && !plainPresence.Social!.InvitesAvailable, "A level-1 companion got invite requests.");
+        plainPresence.Dispose();
+    }
+
+    private static void InvitesSettings() {
+        var folder = Path.Combine(Path.GetTempPath(), "civ13-invites-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(folder, SdkPresence.Folder));
+        try {
+            var manifest = Path.Combine(folder, SdkPresence.Folder, SdkPresence.Manifest);
+            Check(SdkPresence.SocialLevel(folder) == 0 && !SdkPresence.DeclaresInvites(folder), "A missing manifest declared invites.");
+            File.WriteAllText(manifest, "{\"schema\":1,\"social\":1}");
+            Check(SdkPresence.DeclaresSocial(folder) && !SdkPresence.DeclaresInvites(folder), "Level 1 declared invites.");
+            File.WriteAllText(manifest, "{\"schema\":1,\"social\":2}");
+            Check(SdkPresence.SocialLevel(folder) == 2 && SdkPresence.DeclaresSocial(folder) && SdkPresence.DeclaresInvites(folder), "Level 2 was not read.");
+        } finally { Directory.Delete(folder, true); }
+        // The words for a launcher Discord started for a join it cannot take.
+        Check(InviteText.StartedForJoinWithoutAge.Contains("age question") && InviteText.StartedForJoinWithoutCompanion.Contains("Show Join button on Discord"),
+              "Started-by-Discord words changed.");
+        Check(!InviteText.Message.Any(char.IsControl) && Encoding.UTF8.GetByteCount(InviteText.Message) <= SocialWire.MaxInviteText, "The invite message does not fit.");
+    }
+
     internal static int Run() {
         assertions = 0; Secrets(); Wire(); Transport(); Route(); SettingsAndText();
         FriendsWire(); FriendsTransport(); FriendsModel(); FriendsRoute(); FriendsSettings();
+        InvitesWire(); InvitesTransport(); InvitesModel(); InvitesRoute(); InvitesSettings();
         return assertions;
     }
 }

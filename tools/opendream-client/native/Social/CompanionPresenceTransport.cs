@@ -10,10 +10,13 @@ public sealed class CompanionPresenceTransport : IDiscordPresenceTransport {
     private readonly int owner = Environment.CurrentManagedThreadId;
     private Action<PresenceTransportResult>? completion;
     private byte[]? activity;
-    private ulong sequence, helloId, publishId, peerId, dmRequest;
+    private ulong sequence, helloId, publishId, peerId, dmRequest, inviteRequest;
     // Social extension 1: requested only for a companion that declares it.
     private SocialMode? socialWanted;
     private bool socialRequested;
+    // Invites extension: requested only for a companion that declares level 2.
+    private bool? invitesWanted;
+    private bool invitesRequested;
     private readonly Queue<SocialUpdate> social = new();
     private const int MaxSocialQueue = 512;
     private byte[]? join;
@@ -66,7 +69,7 @@ public sealed class CompanionPresenceTransport : IDiscordPresenceTransport {
                 if (frame!.Op == CompanionOp.Ready) {
                     if (frame.Id != helloId || !frame.Payload.AsSpan().SequenceEqual(profile))
                         throw new FormatException("Companion profile echo mismatch.");
-                    if (!negotiated) { negotiated = true; SendPublication(); SendSocialMode(); }
+                    if (!negotiated) { negotiated = true; SendPublication(); SendSocialMode(); SendInvites(); }
                 } else if (frame.Op == CompanionOp.Result) {
                     if (frame.Payload.Length != 1 || frame.Payload[0] > 2 || frame.Id > sequence)
                         throw new FormatException("Invalid companion result.");
@@ -86,6 +89,13 @@ public sealed class CompanionPresenceTransport : IDiscordPresenceTransport {
                            or CompanionOp.DmResult or CompanionOp.Dm) {
                     // Only after this launcher asked; the same increasing peer ids as Join.
                     if (!socialRequested || frame.Id <= peerId) throw new FormatException("Unexpected social frame.");
+                    peerId = frame.Id;
+                    var update = SocialWire.Decode(frame.Op, frame.Payload);
+                    if (social.Count >= MaxSocialQueue) social.Dequeue();
+                    social.Enqueue(update);
+                } else if (frame.Op is CompanionOp.Invite or CompanionOp.InviteRemoved or CompanionOp.InviteResult) {
+                    // Only after this launcher turned invites on; the same peer ids.
+                    if (!invitesRequested || frame.Id <= peerId) throw new FormatException("Unexpected invite frame.");
                     peerId = frame.Id;
                     var update = SocialWire.Decode(frame.Op, frame.Payload);
                     if (social.Count >= MaxSocialQueue) social.Dequeue();
@@ -113,6 +123,36 @@ public sealed class CompanionPresenceTransport : IDiscordPresenceTransport {
             if (!Write(CompanionOp.Social, Next(), SocialWire.Mode(mode))) Close(PresenceTransportResult.Unavailable);
             else socialRequested = true;
         } catch (Exception e) when (e is not OutOfMemoryException) { Close(PresenceTransportResult.Failed); }
+    }
+    // Turns invite forwarding on or off. Sent after the social mode once
+    // negotiated; needs a social request first, as the peer does.
+    public void RequestInvites(bool on) {
+        Owner(); if (closed) return;
+        invitesWanted = on;
+        if (negotiated) SendInvites();
+    }
+    private void SendInvites() {
+        if (invitesWanted is not { } on || !socialRequested) return;
+        invitesWanted = null;
+        try {
+            if (!Write(CompanionOp.Invites, Next(), SocialWire.Invites(on))) Close(PresenceTransportResult.Unavailable);
+            else invitesRequested = on;
+        } catch (Exception e) when (e is not OutOfMemoryException) { Close(PresenceTransportResult.Failed); }
+    }
+    // Accepts an invite or sends an invite or ask; the answer arrives as an
+    // InviteResultUpdate with the returned request id. 0 when not sent at all.
+    public ulong SendInviteAction(InviteActionKind action, ulong target, string text = "") {
+        Owner();
+        if (closed || !negotiated || !invitesRequested || target == 0) return 0;
+        byte[] payload;
+        try { payload = SocialWire.InviteAction(action, inviteRequest + 1, target, text); }
+        catch (FormatException) { return 0; }
+        var request = ++inviteRequest;
+        try {
+            if (!channel.IsOpen) { Close(PresenceTransportResult.Unavailable); return 0; }
+            return channel.TryWrite(CompanionWire.Encode(CompanionOp.InviteAction, Next(), payload)) ? request : 0;
+        } catch (Exception e) when (e is not OutOfMemoryException) { Close(PresenceTransportResult.Failed); }
+        return 0;
     }
     // Queues a direct message; the result arrives as a DirectMessageResult with
     // the returned request id. 0 when it could not be sent at all.

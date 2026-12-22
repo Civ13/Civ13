@@ -57,8 +57,9 @@ Get-Content -LiteralPath $log
 if ($code -ne 0) { throw "Companion compile failed with exit $code." }
 Remove-Item -Path (Join-Path $out '*.obj'), $batch -ErrorAction SilentlyContinue
 # The launcher reads this to know which wire extensions the companion speaks;
-# a companion without it gets presence and Join only.
-Set-Content -LiteralPath (Join-Path $out 'civ13-social.json') -Value '{"schema":1,"social":1}' -Encoding ascii -NoNewline
+# a companion without it gets presence and Join only. Level 2 adds invites
+# and Ask to Join on top of friends and messages (level 1).
+Set-Content -LiteralPath (Join-Path $out 'civ13-social.json') -Value '{"schema":1,"social":2}' -Encoding ascii -NoNewline
 Write-Output "Built $(Join-Path $out 'civ13-social-companion.exe')"
 if (!$dll) { Write-Output 'No SDK runtime given: compiled only, not packed.'; exit 0 }
 Copy-Item -LiteralPath $dll -Destination $out -Force

@@ -34,9 +34,13 @@ public interface ICompanionPresenceChannel : IDisposable {
 // SDK session; an older peer closes on them. Social extension 1 (Social through
 // Dm) is sent only to a companion whose civ13-social.json declares it, and the
 // peer sends social frames only after Social: neither side changes otherwise.
+// The invites extension (Invites through InviteResult) likewise goes only to a
+// companion that declares "social": 2, and the peer sends invite frames only
+// after Invites.
 internal enum CompanionOp : byte {
     Hello = 1, Ready, Publish, Result, Clear, Pulse, Stop, PublishJoin, Join,
-    Social, SocialStatus, FriendUpdate, FriendRemoved, SendDm, DmResult, Dm
+    Social, SocialStatus, FriendUpdate, FriendRemoved, SendDm, DmResult, Dm,
+    Invites, Invite, InviteRemoved, InviteAction, InviteResult
 }
 internal sealed record CompanionFrame(CompanionOp Op, ulong Id, byte[] Payload);
 internal static class CompanionWire {

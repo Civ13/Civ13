@@ -334,7 +334,7 @@ internal static class Program {
             assertions += CompanionTransportTests.Run(); Console.WriteLine("PASS bounded companion protocol/negotiation/lifetime contracts");
             assertions += CompanionHostTests.Run(); Console.WriteLine("PASS private channel/process startup and settlement contracts");
             assertions += WindowsProviderTests.Run(); Console.WriteLine("PASS inactive concrete Windows provider with injected OS lifecycle");
-            assertions += SdkPresenceTests.Run(); Console.WriteLine("PASS SDK presence join wire, transport joins, companion/pipe route, friends and DMs");
+            assertions += SdkPresenceTests.Run(); Console.WriteLine("PASS SDK presence join wire, transport joins, companion/pipe route, friends and DMs, invites and Ask to Join");
             assertions += CompanionInstallerTests.Run(); Console.WriteLine("PASS one-click companion install: release digest, download check, zip contents, swap and removal");
             assertions += VoiceInstallerTests.Run(); Console.WriteLine("PASS voice app install: release digest, zip contents, stamp, updates of launcher installs only, removal");
             assertions += TeamChatTests.Run(); Console.WriteLine("PASS team chat: voice app protocol, session and declaration");
