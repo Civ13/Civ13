@@ -1715,12 +1715,12 @@ var/global/list/sea_crossing_marked = list()
 	var/obj/structure/region_gate/sea_crossing/gate = new(get_turf(src))
 	gate.destination = id
 	gate.admin_sent = admin_crossing
-	gate.helm = src
+	SET_WEAK_ON(gate, helm, src)
 	gate.course_hold = hold
 	gate.chart_voyage = chart_voyage
 	gate.managed_passage = passage
 	gate.berth_order = berth_order
-	gate.berth_pilot = berth_pilot
+	SET_WEAK_ON(gate, berth_pilot, berth_pilot)
 	gate.agent_order = agent_order
 	gate.crew_tiles = list()
 	gate.pending = list()

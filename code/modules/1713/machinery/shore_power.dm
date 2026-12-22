@@ -69,8 +69,8 @@
 	P.update_shore_tether()
 	var/obj/structure/civ_generator/shore_port/inlet/I = istype(src, /obj/structure/civ_generator/shore_port/inlet) ? src : P
 	if (I.docked_axis?.shore_inlet == I)
-		I.docked_axis.shore_inlet = null
-	I.docked_axis = null
+		SET_WEAK_ON(I.docked_axis, shore_inlet, null)
+	SET_WEAK_ON(I, docked_axis, null)
 	I.enabled = FALSE
 	I.output_power = 0
 	I.output_until = 0
@@ -175,8 +175,8 @@
 		return
 	peer = O
 	O.peer = src
-	docked_axis = shore_axis()
-	docked_axis.shore_inlet = src
+	SET_WEAK(docked_axis, shore_axis())
+	SET_WEAK_ON(docked_axis, shore_inlet, src)
 	enabled = TRUE
 	update_shore_tether()
 	O.update_shore_tether()

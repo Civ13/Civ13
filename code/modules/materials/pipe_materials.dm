@@ -191,14 +191,14 @@ var/global/list/pipe_pressure_cache = list()
 		return
 	if (!machine_hand_work(src, H)) // machine_upkeep.dm
 		return
-	pumper = H
+	SET_WEAK(pumper, H)
 	H.visible_message(SPAN_NOTICE("[H] starts working the handle of \the [src]."), SPAN_NOTICE("You start working the handle of \the [src]. Stay beside it to keep pumping."))
 	while (!QDELETED(src) && anchored && !QDELETED(H) && !H.stat)
 		pumped_until = world.time + HAND_PUMP_RUN
 		if (!do_after(H, HAND_PUMP_STROKE, src))
 			break
 	if (!QDELETED(src) && pumper == H)
-		pumper = null
+		SET_WEAK(pumper, null)
 
 /obj/structure/fluid_pump/hand/attackby(obj/item/W, mob/user)
 	if (istype(W, /obj/item/stack/cable_coil))

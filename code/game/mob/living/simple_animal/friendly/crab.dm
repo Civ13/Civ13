@@ -17,8 +17,6 @@
 	response_harm   = "stomps"
 	stop_automated_movement = TRUE
 	friendly = "pinches"
-	var/obj/item/inventory_head
-	var/obj/item/inventory_mask
 	possession_candidate = TRUE
 
 /mob/living/simple_animal/crab/small

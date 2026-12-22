@@ -89,7 +89,7 @@
 				return FALSE
 		N.gun = null
 		N.carried_salvage = null
-		N.extraction_target = null
+		SET_WEAK_ON(N, extraction_target, null)
 		M.npcs -= N
 		qdel(N)
 		if (test_fail_at == "retired")
@@ -140,7 +140,7 @@
 				if (!E.available() || E.requires_vehicle || E.players_only || istype(E, /obj/effect/extraction_exit/locked_room) || istype(E, /obj/effect/extraction_exit/scheduled)) continue
 				if (E.allowed_faction != "all" && E.allowed_faction != (contractor ? "PMC" : "Scav")) continue
 				if (E.extraction_fee > extraction_credits) continue
-				extraction_target = E
+				SET_WEAK(extraction_target, E)
 				break
 		if (!extraction_target) return FALSE
 		if (extraction_target.npc_eligible(src))
@@ -151,10 +151,10 @@
 			return TRUE
 		extraction_started = null
 		if (Adjacent(extraction_target))
-			extraction_target = null
+			SET_WEAK(extraction_target, null)
 			return FALSE
 		if (!extraction_target.available() || extraction_target.z != z || storey_blocks(src, extraction_target) || get_dist(src, extraction_target) > 12)
-			extraction_target = null
+			SET_WEAK(extraction_target, null)
 			return FALSE
 		if (world.time >= next_step)
 			next_step = world.time + 1 SECOND

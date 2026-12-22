@@ -3587,7 +3587,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 /obj/item/weapon/gun/proc/firearm_panel(mob/living/human/H, obj/item/weapon/gun_component/pending_salvage = null)
 	if (!istype(H))
 		return
-	inspect_pending_salvage = pending_salvage
+	SET_WEAK(inspect_pending_salvage, pending_salvage)
 	weapon_inspect(H)
 
 // Panel links. Every action re-checks access itself; the link is only a request.
