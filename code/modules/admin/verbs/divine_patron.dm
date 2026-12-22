@@ -7,27 +7,15 @@
 	set desc = "Speak as a god: initiate followers, teach invocations and answer their prayers."
 	if (!divine_rights())
 		return
-	var/claim = divine_claim_of(src)
-	var/list/actions = list()
-	if (claim)
-		actions += list("Initiate a follower", "Teach an invocation", "Take back an invocation", "Release a follower", "Renounce a follower", "Permissions", "Permission policy", "Recent uses", "List followers", "List apostates", "Set customs", "Faiths", "Taboo stances", "Set rites", "List enchantments", "Strip enchantment", "Pending prayers", "Speak to the faithful", "Grant favour", "Send disfavour", "Lift a favour", "Divine reserve", "Rites", "Trials", "Promote or demote", "Champion", "Saints", "Holy war", "Stop speaking as a god")
-	else
-		actions += "Speak as a god"
-	var/staff = divine_staff_client(src) // divine_god_role.dm: God-role players get only their own god's tools
-	if (staff)
-		actions += "Set my divine name"
-	actions += "Pantheon" // pantheon.dm, admin/verbs/pantheon.dm
-	actions += "Pantheon channel" // divine_voice.dm
-	if (staff)
-		actions += "Tend repositories"
-		actions += "List the stained"
-		actions += "Heteromorph forms"
-		actions += "Offerings of the self" // faith_offering.dm: list and kill switch
-	var/label = divine_identity_label(divine_identity_of(ckey))
-	var/action = input(usr, claim ? "You speak as [divine_label_for(claim)]." : "You are not speaking as any god.[label ? " Players see you as [label]." : (staff ? " Set your divine name first." : " Staff have not given you a god yet.")]", "Divine Patron") as null|anything in actions
+	god_window_open() // god_window.dm
+
+// Carries out one tool of the god's window (god_window.dm). chosen is a follower
+// already picked there; without one the tool asks. The window only offers what
+// god_window_tools() lists, and every tool checks its own rights again.
+/client/proc/divine_patron_act(action, mob/living/human/chosen = null)
 	if (!action || !divine_rights())
 		return
-	claim = divine_claim_of(src)
+	var/claim = divine_claim_of(src)
 	var/claim_label = divine_label_for(claim)
 	if (claim)
 		pantheon_touch(claim, ckey) // pantheon.dm: acting as the god keeps it awake
@@ -41,15 +29,17 @@
 		if ("Speak to the faithful")
 			divine_speak_faithful(claim) // divine_voice.dm
 		if ("Grant favour")
-			divine_favour_menu(claim, 1) // divine_favour.dm
+			divine_favour_menu(claim, 1, chosen) // divine_favour.dm
 		if ("Send disfavour")
-			divine_favour_menu(claim, -1)
+			divine_favour_menu(claim, -1, chosen)
 		if ("Lift a favour")
 			divine_favour_lift_menu(claim)
 		if ("Divine reserve")
 			divine_reserve_page(claim)
 		if ("Rites")
 			divine_rites_menu(claim) // divine_rites.dm
+		if ("Domain acts")
+			divine_domains_menu(claim) // divine_domains.dm
 		if ("Trials")
 			divine_trials_menu(claim) // divine_trials.dm
 		if ("Promote or demote")
@@ -124,7 +114,7 @@
 			log_admin("[key_name(usr)] initiated [key_name(H)] as a follower of [claim].")
 		if ("Teach an invocation", "Take back an invocation")
 			var/teaching = action == "Teach an invocation"
-			var/mob/living/human/H = divine_pick_human("[teaching ? "Teach" : "Take back from"] which follower?", claim)
+			var/mob/living/human/H = chosen || divine_pick_human("[teaching ? "Teach" : "Take back from"] which follower?", claim)
 			if (!H || (teaching && !magic_access_admit(H)))
 				return
 			var/list/options = list()
@@ -167,7 +157,7 @@
 			to_chat(usr, SPAN_NOTICE("[teaching ? "Taught" : "Took back"] [picked] [teaching ? "to" : "from"] [H.real_name]."))
 			log_admin("[key_name(usr)] as [claim] [teaching ? "taught" : "took back"] [spell] [teaching ? "to" : "from"] [key_name(H)][teaching ? " ([mode])" : ""].")
 		if ("Release a follower")
-			var/mob/living/human/H = divine_pick_human("Release which follower of [claim_label]?", claim)
+			var/mob/living/human/H = chosen || divine_pick_human("Release which follower of [claim_label]?", claim)
 			if (!H || divine_claim_of(src) != claim)
 				return
 			if (H.divine_covenant)
@@ -447,5 +437,5 @@
 	if (H.magic_allowed())
 		return TRUE
 	var/key = H.magic_key()
-	to_chat(usr, SPAN_WARNING("[H.real_name] ([length(key) ? key : "no player"]) has not verified a Discord account, so they can't follow a god or learn magic yet. They can verify with the Verify Discord verb."))
+	to_chat(usr, SPAN_WARNING("[H.real_name][divine_staff_client(src) ? " ([length(key) ? key : "no player"])" : ""] has not verified a Discord account, so they can't follow a god or learn magic yet. They can verify with the Verify Discord verb."))
 	return FALSE

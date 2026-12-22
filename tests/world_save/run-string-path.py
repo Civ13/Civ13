@@ -1,4 +1,4 @@
-"""Bounded native semantic-adapter regression; not OpenDream recovery acceptance."""
+"""Bounded native semantic-adapter regression."""
 import argparse
 import hashlib
 import importlib.util
@@ -706,7 +706,7 @@ def main():
         'phase_profile_clock_contract': args.phase_profile_clock_contract,
         'phase_profile_attribution_negative_control': args.phase_profile_attribution_negative_control,
         'sources_sha256': hashes, 'generated_sha256': generated, 'processes': processes,
-        'opendream_verified': False, 'fresh_process_recovery_verified': False,
+        'fresh_process_recovery_verified': False,
         'crash_rpo_verified': False, 'clean_shutdown_verified': False}, indent=2), encoding='utf-8')
     control = (args.publication_negative_control or args.input_runtime_negative_control or args.round_state_negative_control or args.player_ui_negative_control or args.player_reclaim_negative_control
                or args.hud_negative_control or args.progress_negative_control

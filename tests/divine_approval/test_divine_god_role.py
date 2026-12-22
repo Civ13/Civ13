@@ -77,10 +77,12 @@ class GodRoleSources(unittest.TestCase):
         self.assertIn('check_rights(R_ADMIN)', body(read('code/modules/admin/verbs/taboo_admin.dm'), '/client/proc/taboo_list_stained()'))
         edit = body(read('code/modules/divine/identity.dm'), '/client/proc/divine_edit_identity()')
         self.assertIn('check_rights(R_ADMIN)', edit)  # God-role players can't rename their god
-        menu = body(PATRON, '/client/proc/cmd_admin_divine_patron()')
-        self.assertIn('var/staff = divine_staff_client(src)', menu)
-        for item in ('"Set my divine name"', '"Tend repositories"', '"List the stained"', '"Heteromorph forms"'):
-            self.assertLess(menu.index('if (staff)'), menu.index('actions += ' + item))
+        tools = body(read('code/modules/divine/god_window.dm'), '/proc/god_window_tools(')
+        staff = tools.split('if ("staff")', 1)[1]
+        self.assertIn('return staff ? list(', staff)
+        for item in ('"Set my divine name"', '"Tend repositories"', '"List the stained"', '"Heteromorph forms"', '"Offerings of the self"'):
+            self.assertEqual(tools.count(item), 1)
+            self.assertIn(item, staff)
 
     def test_god_role_sees_only_its_own_god(self):
         menu = body(PANTHEON_MENU, '/client/proc/pantheon_menu()')
@@ -99,6 +101,8 @@ class GodRoleSources(unittest.TestCase):
         self.assertLess(verb.index('divine_staff_client(src)'), verb.index('admin_ghost()'))
 
     def test_no_keys_or_karma_for_god_role(self):
+        admit = body(PATRON, '/client/proc/magic_access_admit(')
+        self.assertIn('divine_staff_client(src) ? " ([length(key)', admit)
         who = body(ROLE, '/client/proc/divine_who(')
         self.assertIn('divine_staff_client(src)', who)
         self.assertIn('divine_staff_client(src)', body(ROLE, '/client/proc/divine_karma_badge('))

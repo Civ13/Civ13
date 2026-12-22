@@ -95,6 +95,8 @@ var/divine_trials_runtime_error = FALSE
 	// Offer trial: points past the daily cap.
 	divine_trials_check(!divine_trial_note(U, "offer", 50, alt), "unverified members make no progress")
 	divine_trials_check(!divine_trial_note(A, "offer", 6, alt), "progress counts")
+	pantheon_data = null
+	divine_trials_check(divine_trials_open(sun, "Sun Faith").len == 3, "trials and progress survive a restart")
 	var/before = A.faith_points_now()
 	divine_trials_check(divine_trial_note(A, "offer", 5, alt) == 1 && A.faith_points_now() - before == 30, "a fulfilled trial pays its points past the daily cap ([A.faith_points_now() - before])")
 	divine_trials_check(!divine_trial_note(B, "offer", 50, alt), "a trial with all its winners is closed")
@@ -118,6 +120,8 @@ var/divine_trials_runtime_error = FALSE
 	// Champion.
 	divine_trials_check(divine_champion_refusal(sun, U) == "they are not Discord-verified", "a Champion must be verified")
 	divine_trials_check(divine_champion_set(sun, A, "sunplayer") && A.divine_champion_god() == sun && !B.divine_champion_god(), "the god names a Champion")
+	pantheon_data = null
+	divine_trials_check(A.divine_champion_god() == sun, "a Champion survives a restart")
 	divine_trials_check(/mob/living/human/proc/divine_champion_echo in A.verbs, "only the Champion gets Echo your god")
 	divine_trials_check(!(/mob/living/human/proc/divine_champion_echo in B.verbs), "others do not")
 	divine_trials_check(findtext(A.divine_champion_examine(B), "Champion"), "members see the title on examine")

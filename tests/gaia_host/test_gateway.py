@@ -353,7 +353,7 @@ class GatewayTests(unittest.TestCase):
         self.assertIn('#define SHARD_MAX_REGIONS %d' % shard_group.MAX_REGIONS,
                       (root / 'code/modules/persistence/shard_group.dm').read_text(encoding='utf-8'))
         self.assertIn('public const int MaxRegions = %d;' % shard_group.MAX_REGIONS,
-                      (root / 'tools/opendream-client/native/LocalHosting.cs').read_text(encoding='utf-8'))
+                      (root / 'tools/launcher/native/LocalHosting.cs').read_text(encoding='utf-8'))
 
     def test_add_gateway_needs_the_relay(self):
         with self.assertRaisesRegex(shard_group.Refused, 'routing relay'):

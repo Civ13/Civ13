@@ -61,6 +61,12 @@ var/global/divine_reserve_next_flush = 0
 	var/list/row = T[clamp(tier, 1, 4)]
 	return sign < 0 ? replacetextEx(replacetextEx(row["name"], "Favour", "Disfavour"), "favour", "disfavour") : row["name"]
 
+// What a tier costs god now. Ethos changes it (divine_domains.dm).
+/proc/divine_favour_cost(god, tier, sign)
+	var/list/T = divine_favour_tiers()
+	var/list/row = T[clamp(tier, 1, 4)]
+	return round(magic_era_cost(row["cost"]) * divine_ethos_mult(god, sign))
+
 // ---- Reserve -----------------------------------------------------------------------
 
 /proc/divine_reserve_path()
@@ -334,6 +340,22 @@ var/global/divine_reserve_next_flush = 0
 		return "favour is switched off in config/god_balance.json"
 	if (!pantheon_god_awake(god))
 		return "your god is [pantheon_status(god)]"
+	var/why = divine_person_refusal(H, player_ckey)
+	if (why)
+		return why
+	if (H.divine_favour_now())
+		return "they already carry a [H.divine_favour["sign"] > 0 ? "favour" : "disfavour"]"
+	if (sign < 0)
+		var/theirs = divine_book_key(H.divine_patron)
+		if (theirs != god && divine_book_key(H.divine_renounced_by) != god && divine_book_key(H.arcane_apostate_of) != god && !H.divine_marked_by(god))
+			return "a god may curse only its own followers, those it renounced, its apostates and those who carry its mark"
+	return null
+
+// Why no god played by player_ckey may touch H at all, or null. Every act on a
+// person asks this (divine_domains.dm too).
+/proc/divine_person_refusal(mob/living/human/H, player_ckey)
+	if (!istype(H) || QDELETED(H))
+		return "they are not alive"
 	var/key = H.magic_key()
 	if (!key || !magic_key_allowed(key))
 		return "they are not Discord-verified"
@@ -347,14 +369,7 @@ var/global/divine_reserve_next_flush = 0
 			return "they share a computer or address with you"
 	if (H.justice_custody_kind)
 		return "they are in custody"
-	if (H.divine_favour_now())
-		return "they already carry a [H.divine_favour["sign"] > 0 ? "favour" : "disfavour"]"
-	if (sign < 0)
-		var/theirs = divine_book_key(H.divine_patron)
-		if (theirs != god && divine_book_key(H.divine_renounced_by) != god && divine_book_key(H.arcane_apostate_of) != god && !H.divine_marked_by(god))
-			return "a god may curse only its own followers, those it renounced, its apostates and those who carry its mark"
 	return null
-
 
 // Lays the favour on H. Returns TRUE once paid and laid.
 /proc/divine_favour_lay(god, mob/living/human/H, tier, sign, actor)
@@ -365,7 +380,7 @@ var/global/divine_reserve_next_flush = 0
 		return FALSE
 	var/list/T = divine_favour_tiers()
 	var/list/row = T[tier]
-	var/cost = round(magic_era_cost(row["cost"]))
+	var/cost = divine_favour_cost(god, tier, sign)
 	if (tier >= 3 && pantheon_daily_count(god, "favour_high") >= god_balance_num("favour_high_daily", 3))
 		return FALSE
 	if (!divine_reserve_spend(god, cost, actor, sign > 0 ? "favoured" : "disfavoured", H.magic_key()))

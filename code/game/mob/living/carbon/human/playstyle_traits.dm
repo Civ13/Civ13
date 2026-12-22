@@ -167,7 +167,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 			addtimer(CALLBACK(src, PROC_REF(npc_subtile_stop_flee_ticket), flee_ticket), max(1, flee_remaining))
 			return TRUE
 	else if (npc_subtile_enabled || npc_subtile_continuous_legacy_ready("flee"))
-		walk_away_od(src, M, 7, 2)
+		walk_away(src, M, 7, 2)
 		addtimer(CALLBACK(src, PROC_REF(stop_startled_walk)), 50)
 		return TRUE
 	return FALSE

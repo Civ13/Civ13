@@ -39,7 +39,7 @@ recovery. A final explicit reconnect is not automatic waiting-client reclaim pro
 
 Check all native logs for engine/runtime diagnostics. Preserve any diagnostic and
 report recovery facts separately from clean acceptance. No save speed, public
-Nomads1714 availability, ordinary launcher menu dispatch or OpenDream acceptance
+Nomads1714 availability, or ordinary launcher menu dispatch
 follows from this probe. Do not start it alongside another native host/compiler;
 only the newly owned handle may be stopped, and retain its evidence/storage.
 
