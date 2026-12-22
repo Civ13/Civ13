@@ -231,7 +231,7 @@ var/global/buried_sites_ticking = FALSE
 /proc/buried_built_on(turf/T)
 	if (istype(T, /turf/floor/dirt/ploughed) || (locate(/obj/covers) in T) || (locate(/obj/roof) in T))
 		return TRUE
-	for (var/obj/structure/S in T)
+	for (var/obj/structure/S in T) // any storey
 		if (S.anchored && !buried_wild(S))
 			return TRUE
 	return FALSE
@@ -404,7 +404,7 @@ var/global/buried_sites_ticking = FALSE
 	R.icon_state = look[1]
 	R.name = look[2]
 	R.desc = look[3]
-	R.site = src
+	SET_WEAK_ON(R, in_site, src)
 	R.leave_text = P.steps_leave
 	R.rock_floor_on(storey)
 	pieces += R
@@ -416,7 +416,7 @@ var/global/buried_sites_ticking = FALSE
 	if (F)
 		qdel(F)
 	var/obj/structure/rock_face/buried/W = new path(T)
-	W.site = src
+	SET_WEAK_ON(W, in_site, src)
 	W.cell_x = x
 	W.cell_y = y
 	W.storey_fitting_put(storey)
@@ -429,7 +429,7 @@ var/global/buried_sites_ticking = FALSE
 	var/turf/T = buried_cell_turf(P, X, x, y, flip)
 	var/path = look[1]
 	var/obj/structure/buried_piece/B = new path(T)
-	B.site = src
+	SET_WEAK_ON(B, in_site, src)
 	B.cell_x = x
 	B.cell_y = y
 	B.piece = key
@@ -470,7 +470,7 @@ var/global/buried_sites_ticking = FALSE
 /obj/structure/loft_stairs/buried/proc/people()
 	. = list()
 	for (var/turf/T in block(locate(min_x, min_y, z), locate(max_x, max_y, z)))
-		for (var/mob/M in T)
+		for (var/mob/M in T) // any storey
 			if (storey_of(M) == storey)
 				. += M
 
@@ -580,7 +580,7 @@ var/global/buried_sites_ticking = FALSE
 		own[A] = TRUE
 	var/things = 0
 	for (var/turf/T in area)
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in T) // any storey
 			// Natural rock stays: a gallery dug up to the site's edge made it.
 			if (A == src || own[A] || QDELETED(A) || A.type == /obj/structure/rock_face || storey_of(A) != storey)
 				continue
@@ -624,7 +624,7 @@ var/global/buried_sites_ticking = FALSE
 /proc/buried_site_residue(list/area, storey)
 	. = list()
 	for (var/turf/T in area)
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in T) // any storey
 			if (QDELETED(A) || storey_of(A) != storey)
 				continue
 			if (A.type == /obj/structure/rock_face)
@@ -655,7 +655,7 @@ var/global/buried_sites_ticking = FALSE
 			continue
 		.++
 		for (var/turf/T in block(locate(S.min_x, S.min_y, S.z), locate(S.max_x, S.max_y, S.z)))
-			for (var/mob/living/human/H in T)
+			for (var/mob/living/human/H in T) // any storey
 				if (H.loft_wake_missed == S.storey)
 					H.loft_wake_missed = 0
 					H.loft_wake_on(S.storey)
@@ -672,37 +672,37 @@ var/global/buried_sites_ticking = FALSE
 	climb_text = "You go down the old steps, a long way, into the dark."
 	leave_text = "You climb the old steps back into the open."
 	edge_text = "Dressed stone, set too tight to get a hand behind."
-	var/tmp/obj/structure/loft_stairs/buried/site = null
+	var/tmp/obj/structure/loft_stairs/buried/in_site = null
 	var/tmp/obj/structure/buried_piece/trap/trap = null
 
 /obj/structure/loft/cellar/rock/buried/persistence_runtime_var(key)
-	return key == "site" || key == "trap" || ..()
+	return key == "in_site" || key == "trap" || ..()
 
 /obj/structure/loft/cellar/rock/buried/ex_act(severity)
 	return
 
 /obj/structure/loft/cellar/rock/buried/storey_stepped(mob/living/human/H)
 	..()
-	if (site && site.explorer(H))
-		site.entered = TRUE
-		site.empty_minutes = 0
+	if (in_site && in_site.explorer(H))
+		in_site.entered = TRUE
+		in_site.empty_minutes = 0
 	if (trap && ishuman(H))
 		trap.stepped_on(H)
 
 /obj/structure/loft/cellar/rock/buried/Destroy()
-	site = null
-	trap = null
+	SET_WEAK(in_site, null)
+	SET_WEAK(trap, null)
 	return ..()
 
 /obj/structure/rock_face/buried
 	name = "stone wall"
 	natural = FALSE
-	var/tmp/obj/structure/loft_stairs/buried/site = null
+	var/tmp/obj/structure/loft_stairs/buried/in_site = null
 	var/tmp/cell_x = 0
 	var/tmp/cell_y = 0
 
 /obj/structure/rock_face/buried/persistence_runtime_var(key)
-	return key == "site" || key == "cell_x" || key == "cell_y" || ..()
+	return key == "in_site" || key == "cell_x" || key == "cell_y" || ..()
 
 /obj/structure/rock_face/buried/rock_face_kept_update()
 	should_save = FALSE
@@ -711,7 +711,7 @@ var/global/buried_sites_ticking = FALSE
 	return
 
 /obj/structure/rock_face/buried/Destroy()
-	site = null
+	SET_WEAK(in_site, null)
 	return ..()
 
 /// Gives this wall its look from plan P, joined to the walls round it.
@@ -727,7 +727,7 @@ var/global/buried_sites_ticking = FALSE
 	var/list/ways = list("1" = list(0, -1), "2" = list(0, 1), "4" = list(1, 0), "8" = list(-1, 0))
 	for (var/bit in ways)
 		var/list/step = ways[bit]
-		if (P.wall_at(cell_x + step[1] * (step[1] && site.flip ? -1 : 1), cell_y + step[2]))
+		if (P.wall_at(cell_x + step[1] * (step[1] && in_site.flip ? -1 : 1), cell_y + step[2]))
 			. += text2num(bit)
 
 /// Returns the state, name and description of the wall at cell x, y: that of the first floor beside it with walls of its own, or the plan's.
@@ -762,7 +762,7 @@ var/global/buried_sites_ticking = FALSE
 		return
 	mining = TRUE
 	to_chat(user, SPAN_NOTICE("You run your hands over \the [src]..."))
-	if (do_after(user, 25, src) && !QDELETED(src) && site)
+	if (do_after(user, 25, src) && !QDELETED(src) && in_site)
 		wall_searched(user)
 	mining = FALSE
 
@@ -786,22 +786,22 @@ var/global/buried_sites_ticking = FALSE
 	return attack_hand(user)
 
 /obj/structure/rock_face/buried/steps/attack_hand(mob/living/human/user)
-	if (!istype(user) || !site || !Adjacent(user))
+	if (!istype(user) || !in_site || !Adjacent(user))
 		return
-	if (get_turf(user) != site.top_turf())
+	if (get_turf(user) != in_site.top_turf())
 		to_chat(user, SPAN_NOTICE("Stand at the foot of \the [src] to climb."))
 		return
 	if (user.buckled || !user.canmove)
 		to_chat(user, SPAN_WARNING("You can't climb right now."))
 		return
-	user.loft_descend(site)
+	user.loft_descend(in_site)
 
 // Shut until someone finds it. It looks like the wall it stands in.
 /obj/structure/rock_face/buried/hidden/wall_searched(mob/living/human/user)
 	user.visible_message(SPAN_NOTICE("[user] leans on the wall and a block of it grinds back into the dark!"), SPAN_NOTICE("Cold air blows through a crack no wider than a hair. You lean on the block and it grinds back into the dark!"))
 	playsound(get_turf(src), 'sound/effects/rocksfalling.ogg', 50, TRUE)
-	log_game("[key_name(user)] found the hidden way of the buried site at [site.x],[site.y],[site.z].")
-	site.open_wall(src)
+	log_game("[key_name(user)] found the hidden way of the buried site at [in_site.x],[in_site.y],[in_site.z].")
+	in_site.open_wall(src)
 
 // Fallen stone, or a way walled up: cleared by hand, quicker with a tool.
 /obj/structure/rock_face/buried/blocked
@@ -832,11 +832,11 @@ var/global/buried_sites_ticking = FALSE
 	mining = TRUE
 	user.visible_message(SPAN_NOTICE("[user] starts clearing \the [src]."), SPAN_NOTICE("You start clearing \the [src]."))
 	playsound(get_turf(src), 'sound/effects/pickaxe.ogg', 60, TRUE)
-	if (!do_after(user, clear_time * share, src) || QDELETED(src) || !site)
+	if (!do_after(user, clear_time * share, src) || QDELETED(src) || !in_site)
 		mining = FALSE
 		return
 	to_chat(user, SPAN_NOTICE("You clear a way through."))
-	site.open_wall(src)
+	in_site.open_wall(src)
 
 /obj/structure/rock_face/buried/blocked/sealed
 	name = "sealed doorway"
@@ -847,7 +847,7 @@ var/global/buried_sites_ticking = FALSE
 	clear_time = 300
 
 /obj/structure/rock_face/buried/blocked/sealed/wall_look(datum/buried_plan/P)
-	desc = "A doorway bricked up with mud brick. The plaster is stamped all over with one seal: [site.owner]."
+	desc = "A doorway bricked up with mud brick. The plaster is stamped all over with one seal: [in_site.owner]."
 
 //////// Furnishings ////////
 
@@ -859,19 +859,19 @@ var/global/buried_sites_ticking = FALSE
 	should_save = FALSE
 	var/piece = "" // its key in the plan
 	var/after_state = null // its picture once opened, lit or worked
-	var/tmp/obj/structure/loft_stairs/buried/site = null
+	var/tmp/obj/structure/loft_stairs/buried/in_site = null
 	var/tmp/cell_x = 0
 	var/tmp/cell_y = 0
 	var/tmp/busy = FALSE
 
 /obj/structure/buried_piece/persistence_runtime_var(key)
-	return key == "site" || key == "cell_x" || key == "cell_y" || key == "busy" || ..()
+	return key == "in_site" || key == "cell_x" || key == "cell_y" || key == "busy" || ..()
 
 /obj/structure/buried_piece/ex_act(severity)
 	return
 
 /obj/structure/buried_piece/Destroy()
-	site = null
+	SET_WEAK(in_site, null)
 	return ..()
 
 /obj/structure/buried_piece/attackby(obj/item/W, mob/user)
@@ -896,27 +896,27 @@ var/global/buried_sites_ticking = FALSE
 	var/empty_name = null
 
 /obj/structure/buried_piece/find/attack_hand(mob/living/human/user)
-	if (!istype(user) || !Adjacent(user) || busy || !site || site.closing)
+	if (!istype(user) || !Adjacent(user) || busy || !in_site || in_site.closing)
 		return
-	if (site.cell_done(cell_x, cell_y))
+	if (in_site.cell_done(cell_x, cell_y))
 		to_chat(user, SPAN_NOTICE("It has been emptied."))
 		return
 	busy = TRUE
 	user.visible_message(SPAN_NOTICE("[user] reaches for \the [src]."), SPAN_NOTICE(open_state ? "You work \the [src] open..." : "You lift \the [src] with care..."))
 	var/ok = do_after(user, open_time, src)
 	busy = FALSE
-	if (!ok || QDELETED(src) || !site || site.closing || site.cell_done(cell_x, cell_y))
+	if (!ok || QDELETED(src) || !in_site || in_site.closing || in_site.cell_done(cell_x, cell_y))
 		return
-	site.cell_mark(cell_x, cell_y)
+	in_site.cell_mark(cell_x, cell_y)
 	var/list/found = give_finds(get_turf(user), storey_of(user))
-	log_game("[key_name(user)] took [english_list(found)] from the buried site at [site.x],[site.y],[site.z].")
+	log_game("[key_name(user)] took [english_list(found)] from the buried site at [in_site.x],[in_site.y],[in_site.z].")
 	to_chat(user, SPAN_GREEN_BOLD("You find [english_list(found)]!"))
 	was_done()
 
 /// Makes what this find holds on storey at T. Returns their names.
 /obj/structure/buried_piece/find/proc/give_finds(turf/T, on_storey)
 	. = list()
-	var/datum/buried_plan/P = buried_plan(site.plan_id)
+	var/datum/buried_plan/P = buried_plan(in_site.plan_id)
 	for (var/list/lot in P.finds(piece))
 		var/path = lot[1]
 		var/obj/item/I
@@ -930,7 +930,7 @@ var/global/buried_sites_ticking = FALSE
 			. += "[lot[2]] [I.name]"
 			continue
 		I = lot.len > 1 ? new path(T, lot[2]) : new path(T)
-		buried_antique(I, site.owner, P)
+		buried_antique(I, in_site.owner, P)
 		I.loft_item_put_up(on_storey)
 		. += "\a [I]"
 
@@ -955,8 +955,8 @@ var/global/buried_sites_ticking = FALSE
 
 /obj/structure/buried_piece/find/was_done()
 	if (!open_state)
-		site.pieces -= src
-		site.laid = site.pieces.len
+		in_site.pieces -= src
+		in_site.laid = in_site.pieces.len
 		qdel(src)
 		return
 	icon_state = after_state || open_state
@@ -1017,7 +1017,7 @@ var/global/buried_sites_ticking = FALSE
 /obj/structure/buried_piece/trap/piece_ready()
 	var/obj/structure/loft/cellar/rock/buried/R = loft_at(get_turf(src), storey_fitting)
 	if (istype(R))
-		R.trap = src
+		SET_WEAK_ON(R, trap, src)
 
 /obj/structure/buried_piece/trap/proc/stepped_on(mob/living/human/H)
 	return
@@ -1042,7 +1042,7 @@ var/global/buried_sites_ticking = FALSE
 		to_chat(H, SPAN_NOTICE("You climb down into the pit and out the other side."))
 		return
 	if (covered)
-		site.cell_mark(cell_x, cell_y)
+		in_site.cell_mark(cell_x, cell_y)
 		was_done()
 	H.visible_message(SPAN_DANGER("[H] falls into the pit!"), SPAN_DANGER("The floor goes from under you and you fall into a pit!"))
 	playsound(get_turf(src), 'sound/effects/thud.ogg', 70, TRUE)
@@ -1054,7 +1054,7 @@ var/global/buried_sites_ticking = FALSE
 		return
 	if (!do_after(user, 15, src) || QDELETED(src) || !covered)
 		return
-	site.cell_mark(cell_x, cell_y)
+	in_site.cell_mark(cell_x, cell_y)
 	was_done()
 	to_chat(user, SPAN_NOTICE("You pull the matting aside. There is a deep pit under it."))
 
@@ -1079,7 +1079,7 @@ var/global/buried_sites_ticking = FALSE
 /obj/structure/buried_piece/trap/slab/stepped_on(mob/living/human/H)
 	if (!set_to_fall)
 		return
-	site.cell_mark(cell_x, cell_y)
+	in_site.cell_mark(cell_x, cell_y)
 	was_done()
 	playsound(get_turf(src), 'sound/effects/rocksfalling.ogg', 75, TRUE)
 	H.visible_message(SPAN_DANGER(replacetext(fall_seen, "%WHO%", "[H]")), SPAN_DANGER(fall_felt))
@@ -1096,7 +1096,7 @@ var/global/buried_sites_ticking = FALSE
 	var/obj/item/stack/S = W
 	if (!do_after(user, 40, src) || QDELETED(src) || !set_to_fall || !S.use(1))
 		return TRUE
-	site.cell_mark(cell_x, cell_y)
+	in_site.cell_mark(cell_x, cell_y)
 	was_done()
 	to_chat(user, SPAN_NOTICE(wedged_text))
 	return TRUE

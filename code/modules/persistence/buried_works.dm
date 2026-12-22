@@ -85,25 +85,25 @@
 //////// Things to work ////////
 
 /obj/structure/buried_piece/works/attack_hand(mob/living/human/user)
-	if (!istype(user) || !Adjacent(user) || busy || !site || site.closing)
+	if (!istype(user) || !Adjacent(user) || busy || !in_site || in_site.closing)
 		return
-	if (site.cell_done(cell_x, cell_y))
+	if (in_site.cell_done(cell_x, cell_y))
 		to_chat(user, SPAN_NOTICE("It has turned as far as it will go."))
 		return
-	var/datum/buried_plan/P = buried_plan(site.plan_id)
+	var/datum/buried_plan/P = buried_plan(in_site.plan_id)
 	var/list/work = P.works[piece]
 	busy = TRUE
 	user.visible_message(SPAN_NOTICE("[user] puts their weight against \the [src]."), SPAN_NOTICE("You put your weight against \the [src]..."))
 	playsound(get_turf(src), 'sound/effects/lever.ogg', 60, TRUE)
 	var/ok = do_after(user, work[1] SECONDS, src)
 	busy = FALSE
-	if (!ok || QDELETED(src) || !site || site.closing || site.cell_done(cell_x, cell_y))
+	if (!ok || QDELETED(src) || !in_site || in_site.closing || in_site.cell_done(cell_x, cell_y))
 		return
-	site.cell_mark(cell_x, cell_y)
+	in_site.cell_mark(cell_x, cell_y)
 	was_done()
-	log_game("[key_name(user)] worked [name] in the buried site at [site.x],[site.y],[site.z].")
+	log_game("[key_name(user)] worked [name] in the buried site at [in_site.x],[in_site.y],[in_site.z].")
 	visible_message(SPAN_NOTICE(work[2]))
-	site.work_done(work)
+	in_site.work_done(work)
 
 /obj/structure/buried_piece/works/was_done()
 	if (after_state)
@@ -215,13 +215,13 @@
 	if (H.m_intent == "walk" && !H.lying)
 		to_chat(H, SPAN_WARNING("You see a wire at ankle height and step over it."))
 		return
-	site.cell_mark(cell_x, cell_y)
+	in_site.cell_mark(cell_x, cell_y)
 	was_done()
 	var/turf/T = get_turf(src)
 	playsound(T, 'sound/effects/Explosion1.ogg', 80, TRUE)
 	H.visible_message(SPAN_DANGER("[H] trips a wire and a grenade goes off!"), SPAN_DANGER("Your foot catches a wire and a grenade goes off!"))
 	for (var/mob/living/L in range(2, T))
-		if (storey_of(L) != site.storey)
+		if (storey_of(L) != in_site.storey)
 			continue
 		var/dist = get_dist(L, T)
 		L.apply_damage(round(40 / (dist + 1)), BRUTE, pick("l_leg", "r_leg", "groin"), L.run_armor_check("groin", "bomb"), used_weapon = "a grenade")
@@ -235,7 +235,7 @@
 		return TRUE
 	if (!do_after(user, 30, src) || QDELETED(src) || !set_to_blow)
 		return TRUE
-	site.cell_mark(cell_x, cell_y)
+	in_site.cell_mark(cell_x, cell_y)
 	was_done()
 	to_chat(user, SPAN_NOTICE("You hold the wire still and cut it."))
 	return TRUE
