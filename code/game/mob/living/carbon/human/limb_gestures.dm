@@ -4,54 +4,62 @@
 /// Tenths of a second from the flick of a coin to the catch.
 #define COIN_FLIGHT 12
 
-/// Plays one short movement, unless the limbs are busy or cannot be seen. moves is a list of list(time, easing, pose); hold is the rig's grip on held things. Returns TRUE when it plays.
-/mob/living/human/proc/limb_gesture(list/moves, hold = 1)
-	if (lying || prone || riding || buckled || pulledby || !body_motion_watched() || !limbs_can())
-		return FALSE
-	if (dance_rig && dance_rig.mode != LIMBS_IDLE && dance_rig.mode != LIMBS_GAIT && dance_rig.mode != LIMBS_ONCE)
-		return FALSE
-	if (limb_music)
-		return FALSE
-	var/obj/effect/dance_rig/R = limb_rig()
-	R.act(moves, hold)
-	return TRUE
+/// Returns the moves for something struck, rung or pulled, a shield beaten or a coin flipped.
+/proc/limb_struck_moves(act)
+	switch (act)
+		if ("strike gong")
+			var/list/blow = list(dance_pose(ra = 88, re = 12, la = -10, lean = 12, rl = 24, rk = -16, ll = -20), dance_pose(ra = 30, re = -70, la = 20, lean = -6, nod = 1, rl = 12, ll = 12))
+			return list(
+				list(3, "ease", dance_pose(ra = -40, re = 60, la = 20, lean = -8, rl = 18, rk = -10, ll = -16), dance_pose(ra = 96, re = 50, la = 14, lean = 7, rl = 12, ll = 12)),
+				list(1.2, "in") + blow,
+				list(2, "line") + blow)
+		if ("strike rope")
+			var/list/up = list(dance_pose(ra = 158, re = 14, la = 150, le = 18, lean = -3, head = -8), dance_pose(ra = 172, re = 14, la = 172, le = 14, nod = -1))
+			var/list/down = list(dance_pose(ra = 40, re = 70, la = 36, le = 66, lean = 12, rl = 34, rk = -48, ll = 14, lk = -44), dance_pose(ra = 24, re = -110, la = 24, le = -110, nod = 1.5, rl = 26, rk = -46, ll = 26, lk = -46))
+			. = list(list(2.5, "ease") + up, list(2.5, "in") + down)
+			for (var/i = 1 to 2)
+				. += list(list(3.5, "ease") + up, list(2.5, "in") + down)
+			return
+		if ("strike handbell")
+			var/list/swung = list(dance_pose(ra = 74, re = 66), dance_pose(ra = 62, re = 92))
+			var/list/back_in = list(dance_pose(ra = 60, re = 34), dance_pose(ra = 56, re = 44))
+			return list(list(2, "out") + swung) + limb_swings(back_in, swung, 4, 1.4)
+		if ("strike tap")
+			var/list/raised = list(dance_pose(ra = 66, re = 30, lean = 5), dance_pose(ra = 26, re = -50, nod = 0.5))
+			return list(
+				list(2, "ease") + raised,
+				list(0.8, "in", dance_pose(ra = 50, re = 22, lean = 7), dance_pose(ra = 18, re = -36, nod = 1.5)),
+				list(1.5, "out") + raised)
+		if ("beat shield")
+			// The shield is on the left arm.
+			var/list/struck = list(dance_pose(ra = 74, re = 34, la = 76, le = 26, rl = 22, rk = -26, ll = -16, lk = -14, lean = 7, nod = 0.5), dance_pose(ra = 40, re = -112, la = 38, le = -84, rl = 16, rk = -26, ll = 16, lk = -26, lean = 4, nod = 1))
+			var/list/shout = list(dance_pose(ra = 104, re = 40, la = 70, le = 20, rl = 16, rk = -14, ll = -14, lk = -10, lean = -4, head = -8), dance_pose(ra = 66, re = 24, la = 34, le = -54, rl = 14, rk = -16, ll = 14, lk = -16, head = -4))
+			return list(
+				list(2.5, "ease", dance_pose(ra = 118, re = 50, la = 62, le = 22, rl = 16, rk = -14, ll = -14, lk = -10, lean = -6), dance_pose(ra = 74, re = 30, la = 30, le = -62, rl = 14, rk = -16, ll = 14, lk = -16, lean = -5, head = 3)),
+				list(1, "in") + struck,
+				list(1, "line") + struck,
+				list(2.5, "out") + shout,
+				list(2, "line") + shout)
+		if ("flip coin")
+			var/list/watching = list(dance_pose(ra = 44, re = 52, la = 4, le = 10, lean = -2, head = -10), dance_pose(ra = 28, re = -96, la = 6, nod = -1))
+			var/list/shown = list(dance_pose(ra = 46, re = 48, la = 4, le = 10, head = 6), dance_pose(ra = 30, re = -100, la = 6, nod = 1))
+			return list(
+				list(2, "ease", dance_pose(ra = 40, re = 62, la = 4, le = 10, head = 4), dance_pose(ra = 26, re = -98, la = 6, nod = 1)),
+				list(1, "out", dance_pose(ra = 58, re = 70, la = 4, le = 10, lean = -2, head = -8), dance_pose(ra = 36, re = -118, la = 6, nod = -1)),
+				list(3, "ease") + watching,
+				list(COIN_FLIGHT - 4, "line") + watching,
+				list(1, "in", dance_pose(ra = 34, re = 60, la = 4, le = 10, rl = 6, rk = -10, ll = 4, lk = -8, head = 8), dance_pose(ra = 24, re = -92, la = 6, rl = 5, rk = -10, ll = 5, lk = -10, nod = 1.5)),
+				list(3, "ease") + shown,
+				list(10, "line") + shown)
+	return null
 
 /// Beats a shield, or a tray, with whatever is in the other hand: a wind-up and one blow. Returns the time until the blow lands, or 0 when nothing plays.
 /mob/living/human/proc/limb_beat_shield(obj/item/shield)
-	var/way = dance_facing(dir)
-	var/side = way & (EAST | WEST)
-	var/f = way == WEST ? -1 : 1
-	// The shield is on the left arm here; swapped below when it is on the right.
-	var/list/wound = side ? dance_pose(ra = 118, re = 50, la = 62, le = 22, rl = 16, rk = -14, ll = -14, lk = -10, lean = -6 * f) : dance_pose(ra = 74, re = 30, la = 30, le = -62, rl = 14, rk = -16, ll = 14, lk = -16, lean = -5, head = 3)
-	var/list/struck = side ? dance_pose(ra = 74, re = 34, la = 76, le = 26, rl = 22, rk = -26, ll = -16, lk = -14, lean = 7 * f, nod = 0.5) : dance_pose(ra = 40, re = -112, la = 38, le = -84, rl = 16, rk = -26, ll = 16, lk = -26, lean = 4, nod = 1)
-	var/list/shout = side ? dance_pose(ra = 104, re = 40, la = 70, le = 20, rl = 16, rk = -14, ll = -14, lk = -10, lean = -4 * f, head = -8 * f) : dance_pose(ra = 66, re = 24, la = 34, le = -54, rl = 14, rk = -16, ll = 14, lk = -16, head = -4)
-	if (shield == r_hand)
-		wound = limb_swap_arms(wound, way)
-		struck = limb_swap_arms(struck, way)
-		shout = limb_swap_arms(shout, way)
-	if (!limb_gesture(list(list(2.5, "ease", wound), list(1, "in", struck), list(1, "line", struck), list(2.5, "out", shout), list(2, "line", shout)), 0.25))
-		return 0
-	return 3.5
-
-/// Returns a pose for the other hand: mirrored seen from the front or back, only the arms swapped side on.
-/proc/limb_swap_arms(list/P, way)
-	return (way & (EAST | WEST)) ? limb_other_hand(P) : dance_mirrored(P)
+	return limb_act("beat shield", shield == r_hand, 0.25) ? 3.5 : 0
 
 /// Flicks a coin off the thumb, watches it and catches it.
 /mob/living/human/proc/limb_flip_coin(obj/item/coin)
-	var/way = dance_facing(dir)
-	var/side = way & (EAST | WEST)
-	var/f = way == WEST ? -1 : 1
-	var/list/ready = side ? dance_pose(ra = 40, re = 62, la = 4, le = 10, head = 4 * f) : dance_pose(ra = 26, re = -98, la = 6, nod = 1)
-	var/list/flicked = side ? dance_pose(ra = 58, re = 70, la = 4, le = 10, lean = -2 * f, head = -8 * f) : dance_pose(ra = 36, re = -118, la = 6, nod = -1)
-	var/list/watching = side ? dance_pose(ra = 44, re = 52, la = 4, le = 10, lean = -2 * f, head = -10 * f) : dance_pose(ra = 28, re = -96, la = 6, nod = -1)
-	var/list/caught = side ? dance_pose(ra = 34, re = 60, la = 4, le = 10, rl = 6, rk = -10, ll = 4, lk = -8, head = 8 * f) : dance_pose(ra = 24, re = -92, la = 6, rl = 5, rk = -10, ll = 5, lk = -10, nod = 1.5)
-	var/list/shown = side ? dance_pose(ra = 46, re = 48, la = 4, le = 10, head = 6 * f) : dance_pose(ra = 30, re = -100, la = 6, nod = 1)
-	var/list/moves = list(list(2, "ease", ready), list(1, "out", flicked), list(3, "ease", watching), list(COIN_FLIGHT - 4, "line", watching), list(1, "in", caught), list(3, "ease", shown), list(10, "line", shown))
-	if (coin == l_hand)
-		for (var/list/move in moves)
-			move[3] = limb_swap_arms(move[3], way)
-	return limb_gesture(moves)
+	return limb_act("flip coin", coin == l_hand)
 
 /// A coin in the air above somebody, turning over as it goes.
 /obj/effect/flipped_coin

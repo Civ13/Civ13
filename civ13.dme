@@ -396,6 +396,7 @@
 #include "code\game\mob\living\carbon\human\dance_scenes.dm"
 #include "code\game\mob\living\carbon\human\dance_steps.dm"
 #include "code\game\mob\living\carbon\human\dance_turned.dm"
+#include "code\game\mob\living\carbon\human\dance_views.dm"
 #include "code\game\mob\living\carbon\human\dancing.dm"
 #include "code\game\mob\living\carbon\human\death.dm"
 #include "code\game\mob\living\carbon\human\dormant_sleepers.dm"
