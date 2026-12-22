@@ -40,7 +40,7 @@ var/vr_runtime_error = FALSE
 		GLOB.name_set_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/roller_movement_probe
-		Master.start_timer_loop()
+		start_timers()
 		roller_movement_checks()
 	catch(var/exception/e)
 		vr_check(FALSE, "exception [e] [e.file]:[e.line]")

@@ -43,7 +43,7 @@ var/vr_runtime_error = FALSE
 		GLOB.name_set_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/floor_drain_probe
-		Master.start_timer_loop()
+		start_timers()
 		vr_checks()
 		vr_drain_stack()
 		vr_craft_drain_stack()

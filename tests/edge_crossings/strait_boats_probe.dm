@@ -128,7 +128,7 @@ var/strait_runtime_error = FALSE
 		map = new /obj/map_metadata/strait_boats_probe
 		ticker = new /datum/controller/gameticker
 		ticker.current_state = GAME_STATE_PLAYING
-		Master.start_timer_loop()
+		start_timers()
 	catch(var/exception/e)
 		strait_check(FALSE, "exception [e] [e.file]:[e.line]")
 	spawn(0)

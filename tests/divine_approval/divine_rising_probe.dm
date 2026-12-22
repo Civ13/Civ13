@@ -40,7 +40,7 @@ var/divine_rising_runtime_error = FALSE
 		movementMachine = new
 		GLOB.nanomanager = new
 		map = new /obj/map_metadata/divine_rising_probe
-		Master.start_timer_loop()
+		start_timers()
 		divine_rising_checks()
 	catch(var/exception/e)
 		divine_rising_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")

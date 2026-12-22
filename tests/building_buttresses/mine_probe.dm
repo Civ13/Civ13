@@ -42,7 +42,7 @@ var/mine_brace_probe_runtime_error = FALSE
 		map = new /obj/map_metadata/mine_brace_probe
 		map.ordinal_age = 8
 		load_recipes()
-		Master.start_timer_loop()
+		start_timers()
 		mine_brace_probe_checks()
 	catch(var/exception/e)
 		mine_brace_probe_check(FALSE, "exception [e] [e.file]:[e.line]")

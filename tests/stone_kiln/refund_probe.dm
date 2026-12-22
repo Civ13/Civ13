@@ -49,7 +49,7 @@ var/kiln_probe_competing_starts = 0
 		map = new /obj/map_metadata/kiln_refund_probe
 		map.ordinal_age = 8
 		map.persistence = TRUE
-		Master.start_timer_loop()
+		start_timers()
 		var/list/rows = list()
 		for (var/line in splittext(file2text("config/crafting/material_recipes_global.txt"), "\n"))
 			if (findtext(line, "RECIPE: ") == 1 && (findtext(line, ",stone kiln,") || findtext(line, ",sandstone kiln,")))

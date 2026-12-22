@@ -39,7 +39,7 @@ var/faith_altars_runtime_error = FALSE
 		GLOB.name_set_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/faith_altars_probe
-		Master.start_timer_loop()
+		start_timers()
 		faith_altars_checks()
 	catch(var/exception/e)
 		faith_altars_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")

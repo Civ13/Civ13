@@ -24005,6 +24005,7 @@
 ":start_persistence_loop": ["", "Starts the loop that schedules periodic persistence saves while a persistent round is running."],
 ":start_serverdata_loop": ["", "Starts the loop that periodically refreshes the hub status and publishes server data."],
 ":start_serverswap_loop": ["", "Starts the loop that keeps the process scheduler running and handles server swap checks."],
+":start_timers": ["", "Starts the loop that fires addtimer() callbacks. Later calls do nothing."],
 ":start_wall_clock_watch": ["", "Starts a loop that samples the real clock once per second. Does nothing if already running."],
 ":station_alert_levels": ["", "Returns the alert levels and what each means."],
 ":station_announce": ["heading, text", "Tells everyone playing: a heading and a line."],

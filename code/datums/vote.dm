@@ -992,7 +992,7 @@ voteShowLeft(); votePaint();
 					if (config.vote_no_dead && usr.stat == DEAD && !usr.client.holder)
 						to_chat(usr, "You can't start restart votes if you are not playing.")
 						return FALSE
-					if (!config.allowedgamemodes == "TDM")
+					if (config.allowedgamemodes != "TDM")
 						if (map.nomads && clients.len < 5 && ((world.time-round_start_time)>108000) && !usr.client.holder)
 							to_chat(usr, "You can't start restart votes if the server population is lower than <b>five</b> and the round has been going for over <b>three</b> hours.")
 							return FALSE

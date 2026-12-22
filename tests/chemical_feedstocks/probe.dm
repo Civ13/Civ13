@@ -46,7 +46,7 @@ var/fs_runtime_error = FALSE
 		initialize_chemical_reactions()
 		build_research_tree()
 		GLOB.nanomanager = new /datum/nanomanager // globals are skipped in this harness
-		Master.start_timer_loop()
+		start_timers()
 		fs_checks()
 	catch(var/exception/e)
 		fs_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")

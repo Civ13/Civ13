@@ -218,6 +218,7 @@
 #include "code\controllers\mc\master.dm"
 #include "code\controllers\mc\subsystem.dm"
 #include "code\controllers\subsystem\timer.dm"
+#include "code\controllers\timers.dm"
 #include "code\datums\browser.dm"
 #include "code\datums\category.dm"
 #include "code\datums\configuration.dm"
