@@ -85,9 +85,17 @@ class ModeTests(unittest.TestCase):
         issued=set(re.findall(r'P\.issue\((/[a-z0-9_/]+)',META_DM.read_text()))
         self.assertTrue(issued);self.assertLessEqual(issued,equipment)
         self.assertNotIn('new /obj/item',META_DM.read_text())
-    def test_mode_is_not_selectable_and_avoids_lights_out_hazards(self):
+    def test_only_the_pve_vote_offers_the_mode_and_avoids_lights_out_hazards(self):
         users=sorted(p.relative_to(ROOT).as_posix() for p in (ROOT/'code').rglob('*.dm') if 'MAP_LIMINAL_FACILITY' in p.read_text(encoding='utf-8',errors='ignore'))
-        self.assertEqual(['code/__defines/maps.dm','code/game/objects/map_metadata/liminal_facility.dm'],users)
+        self.assertEqual(['code/__defines/maps.dm','code/game/objects/map_metadata/liminal_facility.dm','code/processes/mapswap.dm'],users)
+        defines=(ROOT/'code/__defines/maps.dm').read_text(encoding='utf-8')
+        ids=re.findall(r'#define (MAP_LIMINAL_FACILITY\w*) "(\w+)"',defines)
+        self.assertEqual(3,len(ids))
+        pve=(ROOT/'code/processes/mapswap.dm').read_text(encoding='utf-8').split('if ("PvE (Voyage, Antarctica, etc)")')[1].split('if ("')[0]
+        for name,map_id in ids:
+            self.assertRegex(pve,rf'(?m)^\t+{name} = 0,')
+            # scripts/mapswap.py finds the map by its file name.
+            self.assertTrue((ROOT/'maps/liminal'/(map_id.lower()+'.dmm')).is_file(),map_id)
         dme=(ROOT/'civ13.dme').read_text()
         selected=dme[dme.index('// BEGIN_SELECTED_MAP'):dme.index('// END_SELECTED_MAP')]
         self.assertNotIn('liminal',selected.lower())

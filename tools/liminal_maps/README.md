@@ -132,8 +132,9 @@ The 1990 policy is enforced, not just labelled: the round only becomes READY if
 every object on the map is on its prop allowlist, the kit is issued only from its
 equipment allowlist (overalls, lace-up shoes, a flashlight), research is off and
 the `liminal` recipe list is empty, so material crafting offers only utensils.
-The Lights Out constructor and timer are not reused. No vote or rotation offers the
-maps: the round runs only when one is compiled as the selected map
+The Lights Out constructor and timer are not reused. The PvE map vote
+(`code/processes/mapswap.dm`) offers the three ready-made maps; any other export runs
+only when it is compiled as the selected map
 (`native_compile.py --mode escape` checks that build).
 
 `python3 -m tools.liminal_maps ready` writes the three ready-made maps in `maps/liminal`

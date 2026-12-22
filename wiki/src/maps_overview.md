@@ -85,6 +85,7 @@ The lands of the persistent worlds, such as Gaia, the Americas and Europe, have 
 - [Antarctica (PvE scenario)](maps/Antarctica.md)
 - [Lights Out](maps/Lights_Out.md)
 - [Cursed Island](maps/Cursed_Island.md)
+- [Backrooms](maps/Backrooms.md)
 
 ## Battle Royale
 

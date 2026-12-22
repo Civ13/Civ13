@@ -1,6 +1,5 @@
 // Liminal Facility finite escape round, played on the maps in maps/liminal
-// (python3 -m tools.liminal_maps ready). A server runs it only with one of them as
-// the selected map; no map list or vote offers them.
+// (python3 -m tools.liminal_maps ready). The PvE map vote offers all three.
 // Deliberately does not reuse the Lights Out constructor (jungle hazards,
 // piranhas, extraction-area deletion) or its poll-count extraction timer.
 /obj/map_metadata/liminal_facility
