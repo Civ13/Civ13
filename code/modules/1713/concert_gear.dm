@@ -52,7 +52,7 @@
 	mouse_opacity = 0
 	plane = CONCERT_LIGHT_PLANE
 	appearance_flags = PIXEL_SCALE
-	var/obj/effect/concert_glow/glow = null
+	var/obj/effect/concert_glow/glow = null // owned
 
 /obj/effect/concert_beam/New(loc, state, x_shift, y_shift)
 	..(null)
@@ -354,7 +354,7 @@
 	var/look = CONCERT_LOOK_BOTH
 	/// Tenths of a second in a beat.
 	var/beat = CONCERT_BEAT
-	var/tmp/obj/effect/concert_beam/beam = null
+	var/tmp/obj/effect/concert_beam/beam = null // owned
 	/// Raised with each cue, so that only the newest one starts its loops.
 	var/tmp/cue_run = 0
 
