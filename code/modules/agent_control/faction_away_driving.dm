@@ -101,7 +101,7 @@
 // --- The way there -------------------------------------------------------------------
 
 /// The moves that bring a frame of A within near tiles of goal: a list of "F", "B", "L" and "R", empty when it is there, or null when there is no way.
-/proc/away_drive_plan(obj/structure/vehicleparts/axis/A, turf/goal, near = 2)
+/proc/away_drive_plan(obj/structure/vehicleparts/axis/A, turf/goal, near = 2, list/keep_off = null)
 	var/turf/front = A.away_drive_front()
 	var/list/cells = A.away_drive_cells()
 	if (!front || !length(cells) || !goal || goal.z != front.z)
@@ -109,15 +109,23 @@
 	var/size = A.maxdist
 	var/list/dirs = list(NORTH, EAST, SOUTH, WEST)
 	var/list/ground = list() // turf number = 1 clear, 2 not
-	var/list/open = list(list(front.x, front.y, dirs.Find(A.dir), 0, null, null))
-	var/list/seen = list()
-	seen["[front.x],[front.y],[dirs.Find(A.dir)],0"] = TRUE
-	var/at = 0
-	while (at < open.len && at < AWAY_DRIVE_STATES)
-		at++
-		if (!(at % 50))
+	for (var/turf/T as anything in keep_off)
+		ground["[T.x],[T.y]"] = 2
+	// Places still to look at, in rows by the tiles driven to them and still to go.
+	var/list/open = list(list(list(front.x, front.y, dirs.Find(A.dir), 0, null, null, 0)))
+	var/list/best = list()
+	var/row = 1
+	var/looked = 0
+	while (looked < AWAY_DRIVE_STATES)
+		while (row <= open.len && !length(open[row]))
+			row++
+		if (row > open.len)
+			return null
+		if (!(++looked % 20))
 			CHECK_TICK
-		var/list/state = open[at]
+		var/list/places = open[row]
+		var/list/state = places[places.len]
+		places.len--
 		var/x = state[1]
 		var/y = state[2]
 		var/way = state[3]
@@ -169,7 +177,8 @@
 					ny += on[2] * 2
 					moves = list(move, "F", "F")
 			var/key = "[nx],[ny],[nway],[move != "B"]"
-			if (seen[key])
+			var/cost = state[7] + (move == "F" ? 1 : (move == "B" ? 2 : 4))
+			if (best[key] && best[key] <= cost)
 				continue
 			var/clear = TRUE
 			var/back = move == "B"
@@ -179,8 +188,12 @@
 					break
 			if (!clear)
 				continue
-			seen[key] = TRUE
-			open += list(list(nx, ny, nway, !back, state, moves))
+			best[key] = cost
+			var/into = max(row, 1 + cost + max(0, abs(nx - goal.x) + abs(ny - goal.y) - abs(front.x - goal.x) - abs(front.y - goal.y) + size))
+			while (open.len < into)
+				open += list(list())
+			var/list/later = open[into]
+			later += list(list(nx, ny, nway, !back, state, moves, cost))
 	return null
 
 /// TRUE when every turf is clear, remembering each in ground.
@@ -312,10 +325,16 @@
 
 /// Drives A, from its wheel, until it stands within near tiles of goal. Plans again when something came into the way. Returns TRUE when it got there.
 /datum/agent_character/disconnect/away/proc/drive_to(obj/structure/vehicleparts/axis/A, turf/goal, near = 2)
+	var/mob/living/human/H = body
+	// Never over the faction's stockpiles, where it would stand on their goods' places.
+	var/list/keep_off = list()
+	for (var/list/row in map.faction_stockpiles(H.civilization))
+		if (row["z"] == A.z && !row["storey"] && !(row["kind"] in faction_work_area_kinds()))
+			keep_off += faction_stockpile_turfs(row)
 	for (var/try_again in 1 to 4)
 		if (!at_the_wheel(A))
 			return FALSE
-		var/list/moves = away_drive_plan(A, goal, near)
+		var/list/moves = away_drive_plan(A, goal, near, keep_off)
 		if (!moves)
 			return FALSE
 		if (!moves.len || drive_moves(A, moves))
