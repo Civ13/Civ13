@@ -542,7 +542,7 @@ var/global/list/divine_blessings_here = null
 	weather_lightning(x, y)
 	. = 0
 	var/turf/T = locate(x, y, z)
-	for (var/mob/living/human/H in T)
+	for (var/mob/living/human/H in T) // any storey
 		if (H.stat == DEAD || storey_of(H) || H.divine_is_own_god() || (H.ckey && admin_datums[H.ckey]))
 			continue
 		H.Weaken(3)
