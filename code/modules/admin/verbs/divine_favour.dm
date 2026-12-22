@@ -19,7 +19,7 @@
 	var/high_left = god_balance_num("favour_high_daily", 3) - pantheon_daily_count(god, "favour_high")
 	for (var/i in 1 to 4)
 		var/list/row = T[i]
-		var/cost = round(magic_era_cost(row["cost"]))
+		var/cost = divine_favour_cost(god, i, sign)
 		options["[divine_favour_name(i, sign)]: [row["hours"]] h, costs [cost][i >= 3 ? " ([max(0, high_left)] high left today)" : ""]"] = i
 	var/picked = input(src, "[H.real_name]: which [sign > 0 ? "favour" : "disfavour"]? Your reserve holds [reserve].", "Divine Patron") as null|anything in options
 	if (!picked || !divine_rights() || divine_claim_of(src) != god)

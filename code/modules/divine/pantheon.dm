@@ -170,7 +170,10 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 		if (daily.len)
 			.["daily"] = daily
 	.["status"] = row["status"] == "fallen" ? "fallen" : "active"
-	for (var/field in list("last_played", "fell_at", "since"))
+	var/list/blessings = divine_blessings_clean(row["blessings"]) // divine_domains.dm
+	if (blessings)
+		.["blessings"] = blessings
+	for (var/field in list("last_played", "fell_at", "since", "domains_at", "avatar_barred"))
 		if (isnum(row[field]))
 			.[field] = row[field]
 	if (istext(row["player"]))
@@ -332,6 +335,15 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 	pantheon_save()
 	return TRUE
 
+// Days until the god may change its domains again, or 0. Each domain is a power
+// (divine_domains.dm), so a god that has picked keeps its choice for a while.
+/proc/pantheon_domains_wait(god)
+	var/list/row = pantheon_god(god, FALSE)
+	if (!row || !length(row["domains"]) || !isnum(row["domains_at"]))
+		return 0
+	var/days = god_balance_num("domain_change_days", 30)
+	return clamp(ceil((row["domains_at"] - world.realtime) / PANTHEON_DAY + days), 0, days) // a saved time is rounded to about 17 minutes, so it can lie ahead
+
 // ---- Editing a god ---------------------------------------------------------------
 
 /proc/pantheon_set(god, field, value, actor)
@@ -347,6 +359,10 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 				for (var/d in value)
 					if ((d in pantheon_domains()) && !(d in clean) && clean.len < PANTHEON_MAX_DOMAINS)
 						clean += d
+			if (pantheon_domains_wait(key))
+				return FALSE
+			if (!(row["domains"] ~= clean))
+				row["domains_at"] = world.realtime
 			row["domains"] = clean
 			value = clean.len ? jointext(clean, ", ") : "none"
 		if ("ethos")

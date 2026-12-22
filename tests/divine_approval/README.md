@@ -416,3 +416,18 @@ nothing returns to the account.
 python3 -B -m unittest tests/divine_approval/test_offering.py -v
 python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/offering_probe.dm 300
 ```
+
+## Domain acts
+
+`test_divine_domains.py` checks `code/modules/divine/divine_domains.dm`: one act
+for each of the eighteen domains, priced in `config/god_balance.json`
+("act_costs", 3 a day, kill switch "domains"); every act refused, paid and
+logged through one path; ethos prices; matching domains halving the old rites;
+domains kept for 30 days; and each hook in the weather, crop, fire, fishing,
+fight, craft, study, carry, name and corpse code. `divine_domains_probe.dm`
+runs it natively:
+
+```sh
+python3 -B -m unittest tests/divine_approval/test_divine_domains.py -v
+python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_domains_probe.dm 300
+```

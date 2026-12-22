@@ -99,6 +99,8 @@ class GodRoleSources(unittest.TestCase):
         self.assertLess(verb.index('divine_staff_client(src)'), verb.index('admin_ghost()'))
 
     def test_no_keys_or_karma_for_god_role(self):
+        admit = body(PATRON, '/client/proc/magic_access_admit(')
+        self.assertIn('divine_staff_client(src) ? " ([length(key)', admit)
         who = body(ROLE, '/client/proc/divine_who(')
         self.assertIn('divine_staff_client(src)', who)
         self.assertIn('divine_staff_client(src)', body(ROLE, '/client/proc/divine_karma_badge('))
