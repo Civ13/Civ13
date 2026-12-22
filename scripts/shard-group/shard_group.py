@@ -3081,7 +3081,69 @@ class RegionHost(Host):
                 session = before.get('session', '')
                 if not gaia_host.HEX32.match(session or '') or not guards_empty_handover(before):
                     raise RuntimeError('the world no longer supports a safe handover')
-            self.handover_work(operation, group, region, revision, port, spare_port, token, before, session, automatic)
+            self.renewed_natives = []
+            # Files the host supplies itself (rust_g, overlays): prepare_tree puts those in place.
+            self.own_natives = {os.path.normcase(item.name) for source in (group.get('overlay'), region.get('overlay'))
+                                if source and Path(source).is_dir() for item in Path(source).iterdir()}
+            self.own_natives.add(os.path.normcase(Path(group.get('rust_g') or '').name))
+            try:
+                self.handover_work(operation, group, region, revision, port, spare_port, token, before, session, automatic)
+            except BaseException:
+                self.restore_natives()  # the old build stays the region, so its own files go back
+                raise
+
+    def renew_natives(self, operation, revision, pattern):
+        """Put revision's tracked top-level files matching pattern in place while the old world runs.
+
+        Windows refuses to delete or overwrite a library a world has loaded, but lets it be
+        renamed. A handover's checkout ran with the new world already up on the old file, so
+        savestream.dll never changed on a region that only updates by handover (Gaia, 2026-12-21).
+        Best effort: a file that cannot be renewed keeps the old one, as before."""
+        git = self.config['git']
+        code, out = self.platform.run([git, 'diff', '--name-only', '--diff-filter=MD', revision, '--', ':(glob)' + pattern],
+                                      cwd=self.repo, timeout=120)
+        if code != 0:
+            self.record(library_warning='could not compare %s: %s' % (pattern, out.strip()[-250:]))
+            return
+        for name in out.split('\n'):
+            name = name.strip()
+            if not name or Path(name).name != name or os.path.normcase(name) in self.own_natives:
+                continue
+            target, aside = self.repo / name, self.repo / ('%s.old-%s' % (name, operation))
+            try:
+                if target.exists():
+                    os.rename(target, aside)
+                self.renewed_natives.append((target, aside))
+                failed, out = self.platform.run([git, 'checkout', '--force', revision, '--', name], cwd=self.repo, timeout=120)
+                if failed or not target.is_file():
+                    raise OSError('git did not write it: ' + out.strip()[-200:])
+            except OSError as error:
+                self.record(library_warning='%s: %s' % (name, str(error)[:250]))
+                if self.renewed_natives and self.renewed_natives[-1][0] == target:
+                    self.restore_natives(self.renewed_natives.pop())
+
+    def restore_natives(self, *renewed):
+        """Undo renew_natives for the given files, or for every one of this handover."""
+        if not renewed:
+            renewed, self.renewed_natives = self.renewed_natives, []
+        for target, aside in renewed:
+            try:
+                if aside.exists():
+                    if target.exists():  # a standby that did not end may hold it: rename, never overwrite
+                        os.rename(target, aside.with_name(aside.name + '-new'))
+                    os.rename(aside, target)
+            except OSError as error:
+                self.record(library_warning='%s was not put back: %s' % (target.name, str(error)[:250]))
+
+    def drop_old_natives(self):
+        """Delete the renamed files, this handover's and any an earlier one could not."""
+        self.renewed_natives = []
+        for pattern in ('*.dll.old-*', '*.exe.old-*'):
+            for aside in self.repo.glob(pattern):
+                try:
+                    aside.unlink()
+                except OSError:
+                    pass  # still loaded; the next handover deletes it
 
     def handover_work(self, operation, group, region, revision, port, spare_port, token, before, session, automatic=False):
         try:
@@ -3116,6 +3178,7 @@ class RegionHost(Host):
                  and self.read_json(self.staged_file) != staged_record))):
             self.record(retryable=True)
             raise RuntimeError('the staged build changed before the standby boot')
+        self.renew_natives(operation, revision, '*.dll')  # before the standby loads them
         self.record(phase='booting the standby')
         standby_pid = self.platform.start_standby(spare, spare_port)
         # A standby prepares the whole map before it waits, so a large land
@@ -3178,6 +3241,8 @@ class RegionHost(Host):
                     break
                 self.platform.sleep(2)
             generation = gaia_host.check_save(saves)
+            # The old world saved with its own helper programs; the standby loads with the new ones.
+            self.renew_natives(operation, revision, '*.exe')
             backups = self.state_dir / 'backups'
             # The backup copies while the standby loads (Val, 2026-11-13: the copy before the
             # load added to the pause). Both only read map_saves; the switch waits for it.
@@ -3278,6 +3343,7 @@ class RegionHost(Host):
                 raise RuntimeError('the new world did not open port %d; %s' % (port, STANDBY_ENDED))
             self.platform.sleep(2)
         self.stop_if_killed(operation)  # a forced stop now must not leave running.json for the watchdog
+        self.drop_old_natives()  # the new world is the region now, whatever a later step does
         self.mark_running()
         gaia_host.remove_file(self.freeze_file)
         gaia_host.remove_file(self.cold_file)
