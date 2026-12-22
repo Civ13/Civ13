@@ -120,7 +120,7 @@ var/free_view_runtime_error = FALSE
 
 	// ---- Keys at in-between angles ----
 	free_view_check(free_view_world_dir(NORTH, 20) == NORTH && free_view_world_dir(NORTH, 30) == NORTHEAST && free_view_world_dir(NORTH, 70) == EAST && free_view_world_dir(NORTH, 350) == NORTH, "up the screen walks the nearest of eight ways")
-	free_view_check(free_view_world_dir(NORTHEAST, 45) == EAST && free_view_world_dir(SOUTHWEST, 225) == NORTH && free_view_world_dir(WEST, 90) == NORTH && !free_view_world_dir(0, 45), "two keys at once, and any way round")
+	free_view_check(free_view_world_dir(NORTHEAST, 45) == EAST && free_view_world_dir(SOUTHWEST, 225) == EAST && free_view_world_dir(WEST, 90) == NORTH && !free_view_world_dir(0, 45), "two keys at once, and any way round")
 	var/datum/free_view/W = new(null)
 	W.walk_top = 45
 	W.walk_keys = NORTH
