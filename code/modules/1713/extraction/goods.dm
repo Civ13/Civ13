@@ -71,6 +71,7 @@
 /// Builds the table of base values.
 /proc/extraction_goods_values_table()
 	. = list()
+	extraction_goods_value(., "tools", list(/obj/item/flashlight = 5))
 	extraction_goods_value(., "weapons", list(
 		/obj/item/weapon/gun/projectile/pistol/makarov = 25,
 		/obj/item/weapon/gun/projectile/pistol/mp443 = 40,
@@ -229,6 +230,7 @@
 			extraction_loot(/obj/item/weapon/grenade/modern/f1, 80, "rare"),
 			extraction_loot(/obj/item/weapon/grenade/flashbang/m84, 60, "rare"))),
 		"workshop" = list("slots" = 3, "chance" = 7500, "outcomes" = list(
+			extraction_loot(/obj/item/flashlight, 80),
 			extraction_loot(/obj/item/extraction_salvage, 900),
 			extraction_loot(/obj/item/weapon/attachment/scope/adjustable/advanced/reddot, 60, "rare"),
 			extraction_loot(/obj/item/stack/money/modern/rub500, 120, amount = 3),
@@ -275,6 +277,7 @@
 			extraction_loot(/obj/item/weapon/attachment/silencer/rifle, 30, "exceptional"),
 			extraction_loot(/obj/item/weapon/grenade/coldwar/m67, 80, "rare"))),
 		"supplies" = list("slots" = 3, "chance" = 8500, "outcomes" = list(
+			extraction_loot(/obj/item/flashlight, 120),
 			extraction_loot(/obj/item/stack/material/cloth, 200, quantity = 2),
 			extraction_loot(/obj/item/stack/material/rope, 150, quantity = 2),
 			extraction_loot(/obj/item/stack/material/steel, 120, quantity = 2),

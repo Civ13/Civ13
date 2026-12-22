@@ -57,8 +57,12 @@ var/global/list/faction_work_boards
 		if ("gold")
 			return /obj/item/stack/money/goldcoin
 
+/// Returns TRUE when an item is stuck to its holder or tied up in other work, so no board may take it.
+/proc/work_goods_unfit(obj/item/I)
+	return QDELETED(I) || I.anchored || I.nodrop || I.nodrop_special_check() || I.extraction_surface_source || I.magic_repo_id || I.woodwork_owner
+
 /proc/faction_work_item_units(obj/item/I, commodity)
-	if (QDELETED(I) || I.anchored || I.nodrop || I.nodrop_special_check() || I.extraction_surface_source || I.magic_repo_id || I.woodwork_owner)
+	if (work_goods_unfit(I))
 		return 0
 	var/obj/item/stack/material/wood/logs = I
 	if (istype(logs) && (logs.onfire || logs.splitting_in_progress))

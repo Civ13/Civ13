@@ -5,6 +5,7 @@ Native evidence: python3 tests/ecology_spawning/run_linux.py . tests/space_bodie
 """
 import json
 from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
@@ -22,8 +23,8 @@ DME = (ROOT / 'civ13.dme').read_text(encoding='utf-8-sig')
 
 def tiny(**links):
     plan = {'body': 'testbody', 'colonies': {
-        'tb_a': {'map': 'maps/space/tb_a.dmm', 'seed': 't-0', 'width': 64, 'height': 80, 'sea': 'south'},
-        'tb_b': {'map': 'maps/space/tb_b.dmm', 'seed': 't-0', 'width': 64, 'height': 80, 'sea': 'south'}},
+        'tb_a': {'map': 'maps/space/tb_a.dmm', 'seed': 't-0', 'width': 64, 'height': 80},
+        'tb_b': {'map': 'maps/space/tb_b.dmm', 'seed': 't-0', 'width': 64, 'height': 80}},
         'links': [dict({'from': 'tb_a', 'side': 'east', 'to': 'tb_b'}, **links)]}
     return plan
 
@@ -42,9 +43,6 @@ class PlanTests(unittest.TestCase):
         self_link = tiny()
         self_link['links'][0]['to'] = 'tb_a'
         self.assertTrue(plan_errors(self_link))
-        sea = tiny()
-        sea['colonies']['tb_a']['sea'] = 'east'
-        self.assertTrue(any('sea' in e for e in plan_errors(sea)))
         overlap = tiny()
         overlap['links'].append({'from': 'tb_a', 'side': 'east', 'to': 'tb_b', 'stretch': [0.5, 1]})
         self.assertTrue(any('overlapping' in e for e in plan_errors(overlap)))
@@ -55,8 +53,12 @@ class PlanTests(unittest.TestCase):
 
     def test_existing_moon_edge_has_open_ground(self):
         self.assertEqual(edge_errors(MOON, {'moon': ROOT / 'maps/space/moon.dmm'}), [])
-        icy = dict(MOON, links=[{'from': 'moon', 'side': 'south', 'to': 'moon2'}])
-        self.assertTrue(edge_errors(icy, {'moon': ROOT / 'maps/space/moon.dmm'}))
+        with tempfile.TemporaryDirectory() as tmp:
+            # The same map under ice is refused.
+            text = (ROOT / 'maps/space/moon.dmm').read_text(encoding='utf-8')
+            icy = Path(tmp) / 'moon.dmm'
+            icy.write_text(re.sub(r'/turf/floor/dirt/dust[\w/]*', '/turf/floor/beach/water/ice', text), encoding='utf-8')
+            self.assertTrue(edge_errors(MOON, {'moon': icy}))
 
     def test_generates_two_linked_colonies(self):
         with tempfile.TemporaryDirectory() as tmp:

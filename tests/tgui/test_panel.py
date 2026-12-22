@@ -24,7 +24,8 @@ def owners():
 
 
 def undeclared(source):
-    declared = set(re.findall(r'"([A-Za-z_]+)"', ''.join(re.findall(r'/ui_actions\([^)]*\)\n((?:\t.*\n)+)', source))))
+    # A shared set of windows (shop_till.dm) declares its buttons in its own x_ui_actions().
+    declared = set(re.findall(r'"([A-Za-z_]+)"', ''.join(re.findall(r'/(?:\w+_)?ui_actions\([^)]*\)\n((?:\t.*\n)+)', source))))
     used = set(ACTION.findall(source))
     # The shared document row adds an open action of the caller's choice plus rename and remove.
     rows = re.findall(r'paper_document_container_row\(\w+, "([A-Za-z_]+)"', source)

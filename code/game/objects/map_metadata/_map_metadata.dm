@@ -344,6 +344,10 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 						new kind(G)
 						placed++
 
+/// Returns the time of day this map starts at, or null for the usual pick.
+/obj/map_metadata/proc/starting_time_of_day()
+	return null
+
 /// Retired: faith points are gone. Kept only so a saved world whose timer queue
 /// still holds the old "religion" callback loads; it fires once and stops.
 /obj/map_metadata/proc/religious_timer()

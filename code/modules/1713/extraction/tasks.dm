@@ -20,6 +20,14 @@
 /proc/extraction_goal_extract(text, count, map_id)
 	return list("kind" = "extract", "text" = text, "count" = count, "map" = map_id)
 
+/// Returns one goal of coming back alive from count free Scav runs.
+/proc/extraction_goal_scav_runs(text, count)
+	return list("kind" = "scav_run", "text" = text, "count" = count)
+
+/// Returns one goal of carrying count unconscious raiders out of a raid.
+/proc/extraction_goal_rescue(text, count)
+	return list("kind" = "rescue", "text" = text, "count" = count)
+
 /// Builds the table of trader tasks. "after" is a task that must be finished first; "money" and "items" are what it pays.
 /proc/extraction_tasks_table()
 	return list(
@@ -62,6 +70,9 @@
 		"medic_city" = list("trader" = "medic", "name" = "House calls", "after" = "medic_painkillers", "text" = "There are people left in Modern City. Go and see if anyone can still leave, and bring back injectors for me.", "standing" = 16,
 			"goals" = list(extraction_goal_extract("Extract alive from Modern City", 1, MAP_EXTRACTION_CITY), extraction_goal_items("Hand in injectors", /obj/item/weapon/reagent_containers/syringe/autoinjector, 2)),
 			"money" = list("RUB" = 30000)),
+		"medic_rescue" = list("trader" = "medic", "name" = "Nobody left behind", "after" = "medic_painkillers", "text" = "Too many raiders bleed out where they fall. If you find one unconscious, drag them to an exit and leave with them.", "standing" = 20,
+			"goals" = list(extraction_goal_rescue("Carry out an unconscious raider", 1)),
+			"money" = list("RUB" = 25000), "items" = list(list("type" = /obj/item/weapon/reagent_containers/syringe/combat))),
 		"dealer_phones" = list("trader" = "dealer", "name" = "Lost phones", "text" = "I repair phones. Bring me some to repair.", "standing" = 8,
 			"goals" = list(extraction_goal_items("Hand in smartphones", /obj/item/extraction_valuable/phone, 3)),
 			"money" = list("EUR" = 140)),
@@ -76,7 +87,16 @@
 			"money" = list("XAU" = 1)),
 		"collector_tags" = list("trader" = "collector", "name" = "Names", "after" = "collector_watch", "text" = "Bring me the dog tags of raiders. Their families are looking for them.", "standing" = 16,
 			"goals" = list(extraction_goal_items("Hand in dog tags", /obj/item/weapon/dogtag, 3)),
-			"money" = list("XAU" = 2)))
+			"money" = list("XAU" = 2)),
+		"fence_runs" = list("trader" = "fence", "name" = "One of us", "text" = "Go out as a Scav and come back with something. Then we can talk.", "standing" = 6,
+			"goals" = list(extraction_goal_scav_runs("Come back alive from Scav runs", 2)),
+			"money" = list("RUB" = 8000)),
+		"fence_goods" = list("trader" = "fence", "name" = "No questions", "after" = "fence_runs", "text" = "Bring me electronics or jewellery. I won't ask where you got it.", "standing" = 8,
+			"goals" = list(extraction_goal_items("Hand in valuables", /obj/item/extraction_valuable, 4)),
+			"money" = list("RUB" = 25000)),
+		"fence_raiders" = list("trader" = "fence", "name" = "Keep them out", "after" = "fence_goods", "text" = "Raiders treat this place as their own. Kill some of them.", "standing" = 12,
+			"goals" = list(extraction_goal_kills("Kill raiders", "raider", 2)),
+			"money" = list("RUB" = 40000)))
 
 /// Returns TRUE when profile P has no task or standing records, or well formed ones.
 /proc/extraction_tasks_valid(list/P)
@@ -148,12 +168,16 @@
 		if (i > counts.len || counts[i] < goals[i]["count"]) return FALSE
 	return TRUE
 
-/// Credits session S with a kill of the given target and saves it.
-/obj/map_metadata/extraction_survival/proc/credit_kill(datum/extraction_session/S, target)
+/// Credits session S with a kill of the given target, a raider on target_faction's side for "raider", and saves it.
+/obj/map_metadata/extraction_survival/proc/credit_kill(datum/extraction_session/S, target, target_faction)
 	if (!S || !S.active() || S.profile["state"] != "raid") return FALSE
+	var/before = extraction_standing(S.profile, "fence")
+	var/standing = extraction_kill_standing(S.profile["raid_faction"], target, target_faction)
 	var/list/candidate = S.copy_profile()
+	if (standing) extraction_change_standing(candidate, "fence", standing)
 	var/list/moved = extraction_tasks_advance(candidate, "kills", target)
-	if (!moved.len || !S.commit(candidate)) return FALSE
+	if ((!moved.len && !standing) || !S.commit(candidate)) return FALSE
+	tell_standing(S.body, before)
 	for (var/line in moved) to_chat(S.body, "[line].")
 	return TRUE
 

@@ -25,6 +25,8 @@ var/GRACE_PERIOD_LENGTH = 7
 						time_of_day = "Dark Night"
 					if (MAP_LIMINAL_FACILITY, MAP_LIMINAL_FACILITY_2, MAP_LIMINAL_FACILITY_3)
 						time_of_day = "Night" // no daylight through the walls
+				var/starting = map.starting_time_of_day()
+				if (starting) time_of_day = starting
 			if (world_calendar_daynight())
 				time_of_day = world_calendar_phase()
 			update_lighting(time_of_day, null, FALSE)

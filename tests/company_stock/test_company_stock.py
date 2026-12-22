@@ -155,7 +155,8 @@ class StockMarket(unittest.TestCase):
         guard = fiat.index('if (paid < 1)\n\t\t\t\t\t\t\t\tcontinue')
         self.assertLess(guard, fiat.index('+= businesstax'))
         self.assertLess(guard, fiat.index('new/obj/item/stack/money/fiat'))
-        self.assertLess(guard, fiat.index('fiat_profits[fid] = 0'))
+        self.assertLess(guard, fiat.index('fiat_profits[fid] = price_without_tax - paid'))
+        self.assertNotIn('fiat_profits[fid] = 0', fiat)  # the fraction waits, like silver's
 
 
     def test_former_proceeds_are_collected_before_the_sell_section(self):

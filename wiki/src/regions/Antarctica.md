@@ -3,8 +3,8 @@
 Antarctica is a land of the persistent worlds drawn after the frozen continent around the southern pole: ice, a long mountain chain and a cold sea full of drifting ice. It is the hardest land to live in. Nothing grows on the ice and its fresh water is frozen solid, so food has to come from the sea, the hunt or a ship's hold. Those who make it there find things no other land has: meteorites lying on its blue ice, and the only place to run a polar research station.
 
 <figure>
-<img class="pixelated" style="image-rendering: pixelated; height: auto" src="../images/regions/antarctica.png" width="1024" height="1024" loading="lazy" alt="Overview of Antarctica seen from above the pole: a round white continent with a long dark mountain chain across it and a peninsula reaching to the upper left, ringed by sea and drifting ice, with a few small green islands far off">
-<figcaption>Antarctica, seen from above the pole, one pixel per tile. White is ice, grey ridges are mountains, and the pale patches in the sea are drifting ice.</figcaption>
+<img class="pixelated" style="image-rendering: pixelated; height: auto" src="../images/regions/antarctica.png" width="1024" height="1024" loading="lazy" alt="Overview of Antarctica seen from above the pole: a round white continent with two great bays of pale floating ice, a long dark mountain chain across it cut by glaciers, and a peninsula reaching to the upper left, ringed by sea and drifting ice, with a few small green islands far off">
+<figcaption>Antarctica, seen from above the pole, one pixel per tile. White is ice, grey ridges are mountains, pale blue is glacier and shelf ice, and the pale patches in the sea are drifting ice.</figcaption>
 </figure>
 
 ## At a glance
@@ -28,6 +28,8 @@ Antarctica is surrounded by sea: no walk leads there.
 ## The land
 
 - **The ice** is deadly cold all year, and blizzards make it worse. Furs, a fire and a roof are not optional (see [Winter & Long Rounds](../guides/Guide_to_Survival.md)).
+- **The ice shelves** are flat ice floating over two great bays and along the coast. They can be walked, and they are the way inland from the sea.
+- **Glaciers and dry valleys.** Rivers of ice cut through the ranges, and a few valleys and coastal hills are bare rock and gravel.
 - **The mountains** run across the continent and along the peninsula. Mined-out mountain floor keeps giving stone and regrowing ore seams (see [Old mountain floor and ore seams](../guides/Guide_to_Resource_Extraction.md#old-mountain-floor-and-ore-seams)).
 - **Food is the hard part.** Lakes and rivers are frozen, so no crop has water to grow, and only the fringes give seeds when you forage. Fish, hunt and bring supplies by sea.
 - **Diving.** The sea goes down storey by storey to its bottom, and divers and submarines go down through the water itself (see [Diving down through the sea](../guides/Guide_to_Boats.md#diving-down-through-the-sea)).

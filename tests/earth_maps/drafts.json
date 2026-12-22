@@ -22,18 +22,18 @@
  "antarctica": {
   "flood": {
    "path": "maps/heights/nomads_earth_antarctica.flood.txt",
-   "sha256": "5fc54991748fffd1d40819a74b4ba85a164ab7a725fb7c8ec3005f0e674984de"
+   "sha256": "1d1ce35dfaccf153a48716ed57c54c9ffd181d7683b0afbc0075039ad29f16ea"
   },
   "flow": {
    "path": "maps/heights/nomads_earth_antarctica.flow.txt",
-   "sha256": "9d7b7e8b27bdedba29da33ae353bf82ab9b1f32ebc329ab8e04c98888731add4"
+   "sha256": "2bc0e3b7324984d05fd2526d1ffe9730a09e9f76bb8f9476291af50c5ba447ea"
   },
   "heights": {
    "path": "maps/heights/nomads_earth_antarctica.txt",
-   "sha256": "8214f38428c2708f93c15c8143027f416b5377ee08d920e086e61002ed0d274e"
+   "sha256": "50ca6d396ac1cc8634fd3610c79432077c823a45408f84d00fde44c25c029f1d"
   },
   "path": "maps/nomads/nomads_earth_antarctica.dmm",
-  "sha256": "2ba260c8fe16f8f0d905286caa51e5e643811c5da5b05429bd8f4c0b757673fb",
+  "sha256": "560f1f0b00f74aba38fc6954ec0fb79cdb657943708652eecaa2eb85bd099251",
   "size": [
    1024,
    1024
@@ -82,18 +82,18 @@
  "greenland": {
   "flood": {
    "path": "maps/heights/nomads_earth_greenland.flood.txt",
-   "sha256": "31dcf49b3c1dae96da83fb7a2f9c0c3f35deeb65dbe4676a04b12db5205de25b"
+   "sha256": "4dcce6393e6f91749436b31d9f840b8c283cc62bfc696570f08a12f86ccf20ad"
   },
   "flow": {
    "path": "maps/heights/nomads_earth_greenland.flow.txt",
-   "sha256": "18d6575dfff9a25d9a5ea878c4c9e8fb655d48ba7c37fac2cc74b8b3f2a6740f"
+   "sha256": "4fb7ff51888add25671816df754ca80597bc011168bc0d35445bc202da0374a8"
   },
   "heights": {
    "path": "maps/heights/nomads_earth_greenland.txt",
-   "sha256": "b5ee2939c5f51eaf9dfff7f7c7f84bc3cfebdd6e16db691cba8caa10b0dbd53e"
+   "sha256": "a1a2cd1e5a0e0bbb7153e33bf3bf948a07a78a0c2b3b0fb3aae0cf33831521b5"
   },
   "path": "maps/nomads/nomads_earth_greenland.dmm",
-  "sha256": "bd493e321697ec345acf86640663a21fa8c2a7e1243966ac10dfd732c546c806",
+  "sha256": "9b0057afb70352603d2ce62f26eb0b8e394b90143b71ed9f3e56866aa866056a",
   "size": [
    760,
    816

@@ -563,7 +563,7 @@
 	for (var/end = world.time + time * 0.5, world.time < end, sleep(world.tick_lag))
 		if (run != me || !owner)
 			return
-		if (!(locate(/mob/living) in get_step(owner, facing)))
+		if (!storey_locate(/mob/living, get_step(owner, facing), owner))
 			stride(time)
 			return
 

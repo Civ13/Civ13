@@ -395,6 +395,46 @@ removed on the spot and no account is written until the raider extracts. They ar
 `players_only`: hostile characters and cars don't use them. `refusal()` gives the
 reason a point is closed to someone, and the `Ways Out` verb lists the usable points.
 
+## Free Scav runs and Scav standing
+
+"Scav run" at the house terminal (`scav_runs.dm`) starts a raid as a Scav with a random
+kit: a gun, ammunition, a bag and a few supplies. The raider's own things stay home,
+the pouch included. `scav_run` in the profile marks the raid and `scav_ready` holds the
+minute the next one opens, both written in the commit that starts it. Scav standing is
+the profile's `standing` with the fence. As a Scav, killing a neutral Scav costs 4,
+killing a Scav raider 8, and killing contractors or PMC raiders earns 1. Coming back
+from a free run earns 2 and a truce crossing 3 for both sides. Standing changes the wait
+(20 minutes, 10 to 30), the guns in the kit and the fence's stock. At -20 Scavs attack on
+sight, and at 50 the ones who hunt PMCs leave the raider alone.
+
+## Contractor leaders and enemy weapons
+
+`bosses.dm` holds the enemy gun table (`extraction_enemy_guns()`) and the leaders.
+Enemies spawn with a gun, its magazine and spares through `arm()`, reload from them and
+drop them. `boss_tick()` decides once per round, with `boss_chance` (50), whether a leader
+comes in. It then picks an `/obj/effect/extraction_boss_marker` with no raider within 15
+tiles and spawns the leader with two or three guards, who stay near that place. Markers
+are written by `build_map.py` and, for the mall, from `BOSSES` in `mall_layout.py`.
+
+## Carrying out the wounded
+
+`rescue.dm` takes an unconscious raider home with whoever leaves the raid while dragging
+them. `extract_player()` commits the rescuer first, then `carry_out()` commits the wounded
+raider's own account and moves them to their house, treated. The exit's conditions are
+checked for both: no backpack through the manhole, a free seat with the hired driver. If
+the second commit fails they stay in the raid. The rescue counts for the medic's task, and
+for Scav standing when the rescuer came as a Scav.
+
+## Night and rain raids
+
+`raid_conditions.dm` decides once per map load whether the round is at night
+(`EXTRACTION_NIGHT_CHANCE`, 25%) and whether it rains (`EXTRACTION_RAIN_CHANCE`, 25%).
+Raid areas have fixed light by day. On a night round they use the game's normal lighting
+with the time of day set to night, so it is dark indoors and dim in the streets. Rain
+shows in the outdoor areas only (`/area/extraction_district/outside` and
+`/area/extraction_mall/outside`, written by the map generators). `notice_range()` shortens
+how far enemies see in the dark and the rain, unless their target carries a light.
+
 ## First-access loot
 
 The industrial district closes thirty minutes after its round starts and warns
