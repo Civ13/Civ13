@@ -256,6 +256,41 @@ public static class Updater {
         (validate ?? ValidateExecutable)(candidate, channel.Version);
         return candidate;
     }
+    // Removes what finished updates leave in the data folder: used launcher-stage-* downloads and the
+    // runtime files older versions unpacked under .net. The caller holds Lock(root), so no download or
+    // replacement is under way. Anything open, linked or not named like the launcher's own folders stays;
+    // a folder that cannot go now is tried again at the next check. Returns the number removed.
+    public static int CleanUpdateLeftovers(string root, bool otherLauncherRunning, string? runtimeFolders = null) {
+        runtimeFolders ??= AppContext.GetData("NATIVE_DLL_SEARCH_DIRECTORIES") as string ?? "";
+        var inUse = runtimeFolders.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Select(path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var removed = 0;
+        foreach (var stage in PlainFolders(root, "launcher-stage-*"))
+            if (Guid.TryParseExact(Path.GetFileName(stage)["launcher-stage-".Length..], "N", out _) && RemoveUnused(stage)) removed++;
+        // Another launcher may load a file from its folder later, so its runtime files are not judged by open files alone.
+        if (otherLauncherRunning) return removed;
+        foreach (var runtime in PlainFolders(root, ".net"))
+            foreach (var name in new[] { "Civ13", "UpdateHelper" })
+                foreach (var program in PlainFolders(runtime, name))
+                    foreach (var unpacked in PlainFolders(program, "*"))
+                        if (!inUse.Contains(Path.GetFullPath(unpacked)) && RemoveUnused(unpacked)) removed++;
+        return removed;
+    }
+    private static string[] PlainFolders(string parent, string pattern) {
+        try {
+            return new DirectoryInfo(parent).GetDirectories(pattern)
+                .Where(folder => !folder.Attributes.HasFlag(FileAttributes.ReparsePoint)).Select(folder => folder.FullName).ToArray();
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
+    }
+    private static bool RemoveUnused(string folder) {
+        try {
+            // A running program or loaded library refuses this open, so a folder in use is kept whole.
+            foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+                using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+            Directory.Delete(folder, true);
+            return true;
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
     public static void ReplaceLauncher(string candidate, string target, string expected, string version) {
         CheckHash(candidate, expected);
         ValidateExecutable(candidate, version);
