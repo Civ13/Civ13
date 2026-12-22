@@ -361,7 +361,9 @@
 // calls this after every real step.
 /// Draws a one-tile step this clientless body did not walk itself as a short slide.
 /mob/living/human/proc/human_tile_moved(atom/old_loc)
-	if (client || !human_tile_slide_owned || human_tile_walking_step || riding || throwing)
+	// A one-tile stagger from a heavy thrown hit (hitby) is a throw of range 1:
+	// it slides like a push. Longer throws keep the thrown look.
+	if (client || !human_tile_slide_owned || human_tile_walking_step || riding || (throwing && range > 1))
 		return
 	if (!isturf(old_loc) || !isturf(loc) || old_loc.z != z || get_dist(old_loc, loc) != 1)
 		return
