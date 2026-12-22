@@ -401,7 +401,7 @@ def street(level):
     for x, y in ((4, 34), (9, 29), (2, 28), (7, 24), (11, 19), (4, 18), (9, 13), (3, 8), (12, 28), (5, 15), (10, 7), (8, 21)):
         at(x, y, "flowers", ch=".")
     for x, y in ((14, 36), (14, 21), (14, 9), (1, 30), (1, 18), (1, 8)):
-        at(x, y, "=" + S + "lamp/lamp_big/alwayson", ch=".")
+        at(x, y, "=" + S + "lamp/streetlight/alwayson", ch=".")
     # East: the yard where the show is unloaded and powered.
     for x, y in ((49, 37), (52, 37), (55, 37)):
         at(x, y, "container")
@@ -420,7 +420,7 @@ def street(level):
     for x, y in ((57, 12), (57, 7), (47, 7)):
         at(x, y, "dumpster")
     for x, y in ((53, 13), (55, 14), (50, 14), (47, 27), (47, 19)):
-        at(x, y, "=" + S + "lamp/lamp_big/alwayson" if x % 2 else "barrel")
+        at(x, y, "=" + S + "lamp/streetlight/alwayson" if x % 2 else "barrel")
 
 
 def build():

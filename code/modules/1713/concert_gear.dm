@@ -405,7 +405,7 @@
 
 /// Returns how long the lamp takes to go over to a new look: the slow looks ease in, the fast ones start on the next beat.
 /obj/structure/concert/light/proc/lead_in()
-	return look in list(CONCERT_LOOK_FAST, CONCERT_LOOK_BEAT, CONCERT_LOOK_CHASE, CONCERT_LOOK_STROBE) ? max(beat, CONCERT_BEAT_MIN) : slow(CONCERT_FADE_BEATS)
+	return (look in list(CONCERT_LOOK_FAST, CONCERT_LOOK_BEAT, CONCERT_LOOK_CHASE, CONCERT_LOOK_STROBE)) ? max(beat, CONCERT_BEAT_MIN) : slow(CONCERT_FADE_BEATS)
 
 /// Returns TRUE when the lamp's look moves it from side to side.
 /obj/structure/concert/light/proc/sweeps()
