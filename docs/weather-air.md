@@ -40,7 +40,7 @@ Each reader blends the four nearest cells, so values change smoothly:
 | `weather_dew_point_at(atom)` | dew point, C |
 | `weather_humidity_at(atom)` | relative humidity, % |
 | `weather_pressure_at(atom)` | sea-level pressure, hPa |
-| `weather_cloud_at(atom)` | cloud cover, 0 to 1 |
+| `weather_cloud_at(atom)` | cloud cover, 0 to 1; the sun's shadows fade with the same grid ([sun and shadows](sun-and-shadows.md)) |
 
 `weather_dew_point(temp, rh)` and `weather_relative_humidity(temp, dew)` use
 the Magnus formula.

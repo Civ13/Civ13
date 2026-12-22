@@ -388,9 +388,9 @@
 	if (ishuman(target))
 		var/mob/living/human/H = target
 		label = H.get_visible_name()
-		// On persistent worlds each viewer sees the name they know (recognition.dm).
+		// On masked worlds each viewer sees the name they know (recognition.dm).
 		if (names_masked())
-			label = parentmob.known_name_of(H, FALSE)
+			label = parentmob.known_title_of(H, FALSE)
 			parentmob.refresh_sighting(H)
 	if (!length(label))
 		clear_target()

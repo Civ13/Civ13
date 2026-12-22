@@ -52,6 +52,8 @@ var/type_guard_runtime_error = FALSE
 		type_guard_hunting()
 		type_guard_magazines()
 		type_guard_dark_vision()
+		type_guard_ammo_box()
+		type_guard_reversed_tracks()
 	catch(var/exception/e)
 		type_guard_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = type_guard_failures + type_guard_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -176,3 +178,49 @@ var/type_guard_runtime_error = FALSE
 	H.process_glasses(goggles)
 	S.handle_vision(H)
 	type_guard_check(H.see_in_dark == 8, "and 8 with night-vision goggles ([H.see_in_dark])")
+
+/proc/type_guard_ammo_box()
+	var/turf/T = locate(5, 5, 1)
+	var/mob/living/human/type_guard_probe/H = new(T)
+	for (var/kind in list("", "/ap"))
+		var/obj/item/weapon/gun/projectile/boltaction/singleshot/ptrd/rifle = new(T)
+		var/box_type = text2path("/obj/item/ammo_magazine/ptrd_box[kind]")
+		var/obj/item/ammo_magazine/box = new box_type(T)
+		rifle.loaded.Cut()
+		rifle.load_delay = 0
+		rifle.bolt_open = TRUE
+		H.next_load = 0
+		var/before = box.stored_ammo.len
+		rifle.load_ammo(box, H)
+		var/obj/item/ammo_casing/C = rifle.loaded.len ? rifle.loaded[1] : null
+		type_guard_check(C && C.loc == rifle && istype(C, box.ammo_type) && box.stored_ammo.len == before - 1 && !(C in box.stored_ammo), "a PTRD takes one round from [box]")
+		H.next_load = 0
+		rifle.load_ammo(box, H)
+		type_guard_check(rifle.loaded.len == 1 && box.stored_ammo.len == before - 1, "and no second one while it is full")
+		rifle.loaded.Cut()
+		box.stored_ammo.Cut()
+		H.next_load = 0
+		rifle.load_ammo(box, H)
+		type_guard_check(!rifle.loaded.len, "an empty box loads nothing")
+	var/obj/item/weapon/gun/projectile/boltaction/singleshot/ptrd/other = new(T)
+	var/obj/item/ammo_magazine/mosinbox/wrong = new(T)
+	other.loaded.Cut()
+	other.load_delay = 0
+	other.bolt_open = TRUE
+	H.next_load = 0
+	other.load_ammo(wrong, H)
+	type_guard_check(!other.loaded.len, "a box of another caliber loads nothing")
+
+/proc/type_guard_reversed_tracks()
+	var/turf/T = locate(5, 5, 1)
+	var/tracks = "/obj/structure/vehicleparts/movement/tracks"
+	for (var/kind in typesof(text2path(tracks)))
+		var/obj/structure/vehicleparts/movement/M = kind
+		var/wanted = initial(M.reversed)
+		if (!wanted)
+			continue
+		M = new kind(T)
+		type_guard_check(M.reversed, "[kind] stays reversed")
+	var/obj/structure/vehicleparts/movement/tracks/left/forward = new(T)
+	var/obj/structure/vehicleparts/movement/tracks/left/reversed/back = new(T)
+	type_guard_check(!forward.reversed && forward.icon_state == back.icon_state, "left tracks face forward and share their art")

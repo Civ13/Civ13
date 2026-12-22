@@ -8,10 +8,10 @@
 /obj/structure/vehicleparts/frame/car/aircraft
 	name = "aircraft frame"
 	desc = "A light metal airframe section."
-	// Every airframe section draws its own piece of the plane from this sheet:
-	// hull_state is what the plane looks like from outside (the roof image,
-	// hidden from those aboard) and "[hull_state]_floor" is the deck seen from
-	// inside. The sheet's silhouettes also give the plane its shadow shape.
+	// Every airframe section draws its own piece of the plane from this sheet
+	// (aircraft_skin.dm): hull_state is what the plane looks like from outside
+	// (the roof image, hidden from those aboard) and "[hull_state]_floor" is the
+	// deck seen from inside. The silhouettes also give the plane its shadow shape.
 	icon = 'icons/obj/vehicles/lightplane.dmi'
 	icon_state = "fuselage_center_floor"
 	var/hull_state = "fuselage_center"
@@ -29,17 +29,7 @@
 	if (!axis)
 		dir = 1
 	icon = hull_icon
-	if (noroof)
-		// A wing is the same from inside and out.
-		icon_state = hull_state
-		roof = image(icon=icon, loc=src, icon_state="", layer=1)
-	else
-		icon_state = "[hull_state]_floor"
-		roof = image(icon=icon, loc=src, icon_state=hull_state, layer=11, dir=dir)
-		if (override_color)
-			roof.color = override_color
-		else if (axis && axis.color)
-			roof.color = axis.color
+	draw_skin() // aircraft_skin.dm
 	if (prop_state)
 		var/spinning = FALSE
 		for (var/obj/structure/engine/E in loc) // any storey: a vehicle's parts share its frame's tile
@@ -48,9 +38,11 @@
 				break
 		// Broken blades are drawn stopped and splintered (aircraft_maintenance.dm).
 		var/image/broken = broken_blades_image()
-		overlays += broken ? broken : image(icon=icon, icon_state=spinning ? prop_spin_state : prop_state, layer=11.2, dir=dir)
-	// Worn or torn skin and a cracked canopy (aircraft_maintenance.dm).
-	add_airframe_overlays()
+		if (broken)
+			overlays += broken
+		else
+			overlays += skin_images(spinning ? prop_spin_state : prop_state, 11.2)
+	fit_contents()
 
 /obj/structure/vehicleparts/frame/car/aircraft/nose
 	engine_section = TRUE

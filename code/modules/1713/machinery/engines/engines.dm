@@ -260,11 +260,11 @@
 				pixel_y = -16
 	if (broken)
 		icon_state = "[engineclass]_broken"
-		return
-	if (on)
+	else if (on)
 		icon_state = "[engineclass]_on"
 	else
 		icon_state = "[engineclass]_static"
+	fit_airframe() // aircraft_skin.dm
 
 /// Marks everything connected to the engine as unpowered.
 /obj/structure/engine/proc/power_off_connections()

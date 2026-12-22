@@ -1,0 +1,136 @@
+// Cloud over the sun (docs/sun-and-shadows.md, "Cloud"). The storms' own drawn
+// shadow already darkens the ground under them (weather_chunks.dm). Here the cloud
+// cover of the air grid (weather_air.dm) fades the shadows the sun casts there.
+//
+// Shadows are shared by every viewer, so they fade on the ground: every tile
+// takes one of a few steps from the cloud over it, and only the shadows near a
+// cell whose cloud changed are looked at again.
+
+// Cover up to the first is broken cloud and changes nothing; from the second it is overcast.
+#define CLOUD_THIN 0.2
+#define CLOUD_THICK 0.8
+// Steps from a crisp shadow (0) to one under an overcast sky.
+#define CLOUD_SHADOW_STEPS 4
+// Share an overcast sky takes from a cast shadow, and from the shade pooled under a crown.
+#define CLOUD_SHADOW_LOSS 0.9
+#define CLOUD_POOL_LOSS 0.5
+// A cell's shadows follow its cloud once it has changed by this much.
+#define CLOUD_SHADOW_CHANGE 0.1
+#define CLOUD_SHADOW_INTERVAL (30 SECONDS)
+
+var/global/cloud_shadows_next = 0
+// TRUE while a change of cloud is being drawn into the shadows.
+var/global/cloud_shadows_busy = FALSE
+
+/datum/weather_air_grid
+	/// The cloud over each cell that the shadows are drawn for.
+	var/tmp/list/shadow_cloud = null
+
+/obj/effect/sun_tree_shadow/var/tmp/list/sun_soft_twins = null // lazy: this shadow at each cloud step
+
+/// Returns how overcast cloud cover from 0 to 1 is: 0 for broken cloud, 1 for a closed sky.
+/proc/cloud_thickness(cover)
+	return clamp((cover - CLOUD_THIN) / (CLOUD_THICK - CLOUD_THIN), 0, 1)
+
+/// Returns how far cloud fades the shadows on T, from 0 (crisp) to CLOUD_SHADOW_STEPS.
+/proc/cloud_shadow_step_at(turf/T)
+	if (!T || !weather_air || !weather_air.shadow_cloud || orbit_world())
+		return 0
+	return round(CLOUD_SHADOW_STEPS * cloud_thickness(weather_air.value_at(weather_air.shadow_cloud, T.x, T.y)), 1)
+
+/// Returns the alpha a cast shadow of this alpha keeps at a cloud step.
+/proc/cloud_shadow_alpha(alpha, step)
+	return round(alpha * (1 - CLOUD_SHADOW_LOSS * step / CLOUD_SHADOW_STEPS))
+
+/// Returns shared shadow S as cloud on turf T fades it. S may be null.
+/proc/cloud_softened_shadow(obj/effect/sun_tree_shadow/S, turf/T)
+	return S ? S.cloud_softened(cloud_shadow_step_at(T)) : null
+
+/// Returns this shadow faded to a cloud step, shared by every caster of it at that step.
+/obj/effect/sun_tree_shadow/proc/cloud_softened(step)
+	if (!step)
+		return src
+	if (!sun_soft_twins)
+		sun_soft_twins = new /list(CLOUD_SHADOW_STEPS)
+	var/obj/effect/sun_tree_shadow/D = sun_soft_twins[step]
+	if (D)
+		return D
+	D = new /obj/effect/sun_tree_shadow(null)
+	D.appearance = appearance
+	D.dir = dir // an atom's appearance copy leaves its own dir
+	D.alpha = cloud_shadow_alpha(alpha, step)
+	D.sun_cast_by(list(sun_az, sun_el), list("cloud", src, step))
+	// The overlays keep an alpha of their own. The pool under a crown is shade from the whole sky, so more of it stays.
+	D.overlays.Cut()
+	for (var/O in overlays)
+		var/image/P = new
+		P.appearance = O
+		if (P.icon_state == "pool")
+			P.alpha = round(P.alpha * (1 - CLOUD_POOL_LOSS * step / CLOUD_SHADOW_STEPS))
+		else
+			P.alpha = cloud_shadow_alpha(P.alpha, step)
+		D.overlays += P
+	sun_soft_twins[step] = D
+	return D
+
+/// Takes up the cloud cells that have changed. Returns the cells whose shadows may differ, as a list of flags by cell, or null.
+/datum/weather_air_grid/proc/shadow_cloud_take()
+	if (!shadow_cloud)
+		shadow_cloud = new /list(cloud.len)
+		for (var/i in 1 to cloud.len)
+			shadow_cloud[i] = 0
+	. = null
+	for (var/row = 0, row < rows, row++)
+		for (var/col = 0, col < cols, col++)
+			var/i = index(col, row)
+			if (abs(cloud[i] - shadow_cloud[i]) < CLOUD_SHADOW_CHANGE)
+				continue
+			shadow_cloud[i] = cloud[i]
+			if (!.)
+				. = new /list(cloud.len)
+			// A tile's cloud is blended from the cells round it (blend_at).
+			for (var/c in max(col - 1, 0) to min(col + 1, cols - 1))
+				for (var/r in max(row - 1, 0) to min(row + 1, rows - 1))
+					.[index(c, r)] = TRUE
+
+/// Fades or sharpens the ground shadows where the cloud has changed (weather_air_step() calls it).
+/proc/cloud_shadows_step()
+	set waitfor = FALSE
+	if (!weather_air || !sun_enabled() || cloud_shadows_busy || sun_shadows_busy || world.time < cloud_shadows_next)
+		return
+	cloud_shadows_next = world.time + CLOUD_SHADOW_INTERVAL
+	var/list/changed = weather_air.shadow_cloud_take()
+	if (!sun_tree_angles)
+		return // no sun: the next one casts its shadows under this cloud
+	cloud_shadows_busy = TRUE
+	if (changed)
+		for (var/obj/structure/wild/W in sun_shadow_casters.Copy())
+			if (!QDELETED(W) && isturf(W.loc) && changed[weather_air.cell_of(W.loc)])
+				W.sun_shadow_update()
+			CHECK_TICK
+		if (wall_sun)
+			wall_sun.cloud_changed(changed)
+	// Masts sail from one cloud to the next, so each is looked at.
+	if (sun_mast_casters)
+		for (var/obj/structure/vehicleparts/movement/sail/S in sun_mast_casters.Copy())
+			if (!QDELETED(S))
+				S.sun_mast_shadow_update()
+			CHECK_TICK
+	cloud_shadows_busy = FALSE
+
+/// Shows the wall shadows in the changed cells again under the cloud there now.
+/datum/sun_wall_shadows/proc/cloud_changed(list/changed)
+	for (var/turf/T in shown.Copy())
+		if (changed[weather_air.cell_of(T)])
+			var/obj/effect/sun_wall_shadow/I = shown[T]
+			if (I)
+				show(T, I.rows)
+		CHECK_TICK
+
+#undef CLOUD_THIN
+#undef CLOUD_THICK
+#undef CLOUD_SHADOW_STEPS
+#undef CLOUD_SHADOW_LOSS
+#undef CLOUD_POOL_LOSS
+#undef CLOUD_SHADOW_CHANGE
+#undef CLOUD_SHADOW_INTERVAL

@@ -11,6 +11,10 @@
 // report of who escaped, who was left behind, who died, and how each
 // antagonist did.
 //
+// Every ending goes through finish(). Boarding operatives add a second one,
+// the reactor blown up, and their armed charge keeps the shift open when the
+// escape shuttle leaves (code/modules/station_operatives).
+//
 // Alert levels: green (normal), blue (a known threat; heads can set it) and
 // red (an emergency; only the Captain can set it).
 //
@@ -41,6 +45,10 @@
 	var/alert = "green"
 	// "idle", "called", "docked" or "gone".
 	var/shuttle = "idle"
+	// TRUE once the shift has ended and the report is out.
+	var/over = FALSE
+	// How the shift ended when it was not by the escape shuttle, for the report, or null.
+	var/ending = null
 	var/called_by = null
 	// Central Command calls cannot be recalled.
 	var/central_call = FALSE
@@ -167,7 +175,7 @@
 
 /// Docks the escape shuttle (the station shuttle's cabin) and opens the hatches.
 /datum/station_shift/proc/shuttle_arrives()
-	if (shuttle != "called")
+	if (shuttle != "called" || over)
 		return FALSE
 	// The shuttle flies in from her holding point first (station_shuttle.dm).
 	var/datum/station_shuttle/F = station_shuttle()
@@ -338,7 +346,6 @@
 		lobby.key = H.key
 	qdel(H)
 
-/// Closes the dock, counts who escaped and ends the round with the report.
 /// Returns the storey someone leaves on: their own on a floor, else that of the outermost locker or crate holding them.
 /proc/escape_storey_of(mob/living/human/H)
 	var/atom/holder = H
@@ -346,8 +353,9 @@
 		holder = holder.loc
 	return storey_of(holder)
 
+/// Closes the dock, counts who escaped and ends the shift, unless a scuttling charge still counts down.
 /datum/station_shift/proc/shuttle_departs()
-	if (shuttle != "docked")
+	if (shuttle != "docked" || over)
 		return FALSE
 	timer_id = null
 	escape_hatches_open(FALSE)
@@ -356,8 +364,23 @@
 	escaped = list()
 	for (var/mob/living/human/H in aboard_dock())
 		escaped |= H.mind
+	if (scuttling_charge_armed()) // scuttling_charge.dm: the shift ends when it goes off or is stopped
+		station_announce("ESCAPE SHUTTLE AWAY", "The escape shuttle has left with [escaped.len] aboard. The scuttling charge on the reactor is still counting down.")
+		return TRUE
+	return finish("THE SHIFT IS OVER", "The escape shuttle has left with [escaped.len] aboard.")
+
+/// Ends the shift: announces heading and text, then sends everyone the report. Returns FALSE when it is over already.
+/datum/station_shift/proc/finish(heading, text)
+	if (over)
+		return FALSE
+	over = TRUE
+	if (timer_id)
+		deltimer(timer_id)
+		timer_id = null
+	for (var/datum/mind/M in raider_boat_escapees()) // raider_boat.dm: those who got away in the raiders' boat
+		escaped |= M
 	report = station_roundend_report(src)
-	station_announce("THE SHIFT IS OVER", "The escape shuttle has left with [escaped.len] aboard.")
+	station_announce(heading, text)
 	for (var/client/C in clients)
 		to_chat(C, report)
 	if (ticker)
@@ -510,9 +533,11 @@
 				dead++
 		lines += "[M.mind.name], [M.head ? M.department.head_title : (M.post || M.department.name)]: [fate]"
 	lines.Insert(2, "Escaped: [escaped]. Left behind: [stranded]. Dead or gone: [dead].")
+	if (S?.ending)
+		lines.Insert(2, "<b>[S.ending]</b>")
 	var/goal_line = station_goal_report_line() // station_events.dm
 	if (goal_line)
-		lines.Insert(3, goal_line)
+		lines.Insert(S?.ending ? 4 : 3, goal_line)
 	var/list/categories = list()
 	for (var/datum/antagonist/A in antagonist_roles())
 		if (!A.show_in_roundend)
@@ -525,7 +550,14 @@
 		lines += "<b>[capitalize(category)]</b>"
 		for (var/entry in categories[category])
 			lines += entry
-	if (!categories.len)
+	// Teams have a block of their own with every member in it.
+	var/teams = 0
+	for (var/datum/team/T in antagonist_team_repository().all())
+		var/block = T.roundend_report()
+		if (block)
+			teams++
+			lines += block
+	if (!categories.len && !teams)
 		lines += "No antagonists this shift."
 	return lines.Join("<br>")
 
@@ -610,7 +642,7 @@
 	var/pick = player_input(user, "What do you want to do?", name, null, "anything", choices, TRUE)
 	if (!pick || !within_reach(user, src) || !access_allows(user, list("bridge", "command_head")))
 		return
-	var/who = user.real_name
+	var/who = badge_signature(user)
 	var/why = null
 	switch (pick)
 		if ("Call the shuttle")

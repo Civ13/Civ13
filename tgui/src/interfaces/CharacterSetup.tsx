@@ -9,29 +9,32 @@ import { Choice, Pill, Row, Rows } from './kit';
 // Character setup: who you are, the traits you take and your own settings.
 // Every control sends one action at once; the server answers with the new state.
 type UI = ScreenProps<CharacterSetupData>;
-const tabs = [['character', 'Character'], ['traits', 'Traits'], ['chart', 'Birth chart'], ['martial', 'Martial school'], ['settings', 'Settings']] as const;
+const tabs = [['character', 'Character'], ['traits', 'Traits'], ['chart', 'Birth chart'], ['martial', 'Martial school'], ['crew', 'Crew posts'], ['settings', 'Settings']] as const;
 type Tab = typeof tabs[number][0];
 
 export function CharacterSetup(ui: UI) {
   const { data } = ui;
-  const [tab, setTab] = useState<Tab>(tabs.some(([key]) => key === data.tab) ? data.tab as Tab : 'character');
+  const shown = tabs.filter(([key]) => (key !== 'settings' || !!data.settings) && (key !== 'crew' || !!data.crew));
+  const [picked, setTab] = useState<Tab>(tabs.some(([key]) => key === data.tab) ? data.tab as Tab : 'character');
+  const tab = shown.some(([key]) => key === picked) ? picked : 'character';
   const traits = data.traits ?? {};
   const over = Number(traits.spent ?? 0) - Number(traits.earned ?? 0);
-  // A living character keeps its body and traits; settings stay open.
+  // A living character keeps its body and traits; settings and wished posts stay open.
   const locked = !!data.locked;
   const own: UI = locked ? { ...ui, interactive: false } : ui;
   return <div className="setup">
-    <div className="setup-tabs" role="tablist">{tabs.filter(([key]) => key !== 'settings' || !!data.settings).map(([key, label]) =>
+    <div className="setup-tabs" role="tablist">{shown.map(([key, label]) =>
       <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'setup-tab setup-tab-on' : 'setup-tab'} onClick={() => setTab(key)}>
         {label}{key === 'traits' && over > 0 ? <Pill tone="warn">{over} over</Pill> : null}
         {key === 'traits' && over <= 0 && list(traits.chosen).length ? <Pill tone="muted">{list(traits.chosen).length}</Pill> : null}
       </button>)}</div>
     {!!data.notice && <NoticeBox danger>{str(data.notice)}</NoticeBox>}
-    {locked && tab !== 'settings' && tab !== 'chart' && tab !== 'martial' && <NoticeBox>You can change your character and traits once this one has died.</NoticeBox>}
+    {locked && (tab === 'character' || tab === 'traits') && <NoticeBox>You can change your character and traits once this one has died.</NoticeBox>}
     {tab === 'character' && <Character ui={own} />}
     {tab === 'traits' && <Traits ui={own} />}
     {tab === 'chart' && <Chart ui={own} />}
     {tab === 'martial' && <Martial ui={own} />}
+    {tab === 'crew' && <CrewPosts ui={ui} />}
     {tab === 'settings' && <Settings ui={ui} />}
   </div>;
 }
@@ -283,6 +286,18 @@ function Martial({ ui }: { ui: UI }) {
       </div>;
     })}</div>
   </>;
+}
+
+// The posts a player would like in each department, numbered in the order they were picked.
+function CrewPosts({ ui }: { ui: UI }) {
+  return <Section title="Crew posts">
+    <p className="kit-hint">Pick the posts you would like in each department, best first. Press one again to take it off. Your head of department sees them when handing out posts. If nobody gives you a post, the duty roster gives you your best choice that is still free.</p>
+    <Rows>{list(ui.data.crew?.departments).map(department => <Row key={str(department.id)} label={str(department.name)}>
+      <span className="kit-choice" role="group" aria-label={`${str(department.name)} posts`}>{list(department.posts).map(post => {
+        const place = Number(post.place ?? 0);
+        return <Action key={str(post.value)} ui={ui} action="crew_post" value={str(post.value)} selected={place > 0}>{place > 0 ? `${place}. ` : ''}{str(post.name)}</Action>;
+      })}</span></Row>)}</Rows>
+  </Section>;
 }
 
 function Settings({ ui }: { ui: UI }) {

@@ -74,7 +74,7 @@
 // Only the calls hover text makes: this fixture's players know every name (code/modules/recognition/recognition.dm).
 /proc/names_masked()
 	return FALSE
-/mob/proc/known_name_of(mob/living/human/H, article = TRUE)
+/mob/proc/known_title_of(mob/living/human/H, article = TRUE)
 	return H.name
 /mob/proc/refresh_sighting(mob/living/human/H)
 	return

@@ -371,6 +371,7 @@
 		owner.images -= gone
 	shown = kept
 	beams_update()
+	vehicles_clear()
 	roofs_update(list())
 	clear_raised()
 
@@ -475,6 +476,7 @@
 	var/list/tiles = tiles_round(reach)
 	if (tilted)
 		look_light()
+		vehicle_roofs_note()
 	var/list/roofs_near = list()
 	var/list/areas = list()
 	var/list/solid = list()
@@ -496,7 +498,7 @@
 			if (!way)
 				continue
 			var/shape = tilted ? tilt_solid(A) : 0
-			if (shape)
+			if (shape && !under_vehicle_roof(A))
 				solid_look(A, shape, seen, solid, angles, each, sets, fresh, gone, reorder)
 				if (!isturf(A) || !quarter) // a trench's floor is turned as other floors are
 					continue
@@ -521,6 +523,8 @@
 			fresh += pic[FREE_PIC_IMAGE]
 			kept[A] = pic
 			take_tree(A)
+			if (!stands)
+				lay_hung(A)
 	for (var/atom/A as anything in shown)
 		if (!kept[A])
 			gone += shown[A][FREE_PIC_IMAGE]
@@ -536,6 +540,7 @@
 	shown = kept
 	beams_update()
 	roofs_update(roofs_near)
+	vehicle_tops_update()
 	// Walls and roofs change little: they are gone over again when the player moves or turns, and otherwise every third look.
 	if (tilted && (crossing || reorder || centre != raised_from || !(looks % 3)))
 		raised_from = centre
@@ -612,6 +617,7 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 		return
 	var/list/size = getviewsize(owner.shown_view())
 	var/list/seen = list()
+	. += vehicle_tops_ahead(seen)
 	for (var/atom/A as anything in range(round(sqrt(size[1] * size[1] + size[2] * size[2]) / 2) + 1, at))
 		if (istype(A, /obj/roof))
 			var/obj/roof/R = A
@@ -629,6 +635,8 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 			var/list/pic = lying_picture(A)
 			var/image/L = pic[FREE_PIC_IMAGE]
 			. += L.appearance
+			if (ismovable(A))
+				. += hung_ahead(A, seen)
 		else
 			continue
 		seen[A.appearance] = TRUE
@@ -656,6 +664,8 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 			return 0
 	if (!A.view_stands() && !(owner.view_squash != 1 && tilt_model(A)))
 		return quarter || (owner.view_squash != 1 && tilt_solid(A)) ? FREE_VIEW_LIES : 0
+	if (owner.view_squash != 1 && under_vehicle_roof(A))
+		return 0
 	return leaning || (quarter && !isitem(A)) ? FREE_VIEW_STANDS : 0
 
 /// Takes the picture of A off the player: their sight no longer reaches it, or another picture of it is shown.
@@ -690,6 +700,8 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 	shown[A] = pic
 	beams_update()
 	take_tree(A)
+	if (way == FREE_VIEW_LIES)
+		lay_hung(A)
 
 /// Stands another system's picture I of A up in place of this view's own.
 /datum/free_view/proc/stand_for(atom/A, image/I)
@@ -768,6 +780,7 @@ var/global/free_view_lying_count = 0 // looks kept in it
 			same.loc = A
 			return list(same, look, facing, FALSE, 0, null)
 	var/image/I = picture_of(A)
+	I.vis_contents.Cut() // they are still drawn on A itself (lay_hung())
 	I.icon = turned_ground_cut(A.icon, A.icon_state, A.dir)
 	I.icon_state = ""
 	I.dir = SOUTH
@@ -776,9 +789,11 @@ var/global/free_view_lying_count = 0 // looks kept in it
 	var/list/size = free_view_icon_size(A.icon)
 	if (size[1] != 32 || size[2] != 32)
 		// A picture hangs from its lower left corner, which stays the lower left on a turned screen: its middle is put where the world has it.
-		var/list/mid = free_view_screen_offset((size[1] - 32) / 2, (size[2] - 32) / 2, quarter)
-		I.pixel_w = mid[1] - (size[1] - 32) / 2
-		I.pixel_z = mid[2] - (size[2] - 32) / 2
+		var/right = (size[1] - 32) / 2 + A.pixel_w
+		var/up = (size[2] - 32) / 2 + A.pixel_z
+		var/list/mid = free_view_screen_offset(right, up, quarter)
+		I.pixel_w = mid[1] - right
+		I.pixel_z = mid[2] - up
 	var/matrix/T = A.transform ? matrix(A.transform) : matrix()
 	T.Turn(-quarter)
 	I.transform = T
@@ -790,12 +805,18 @@ var/global/free_view_lying_count = 0 // looks kept in it
 			looks[look] = I.appearance
 	return list(I, look, facing, FALSE, 0, null)
 
+/// Has A drawn again at the next look: something the player sees of it has changed that its own appearance does not tell.
+/datum/free_view/proc/forget_look(atom/A)
+	var/list/pic = shown[A]
+	if (pic)
+		pic[FREE_PIC_LOOK] = null
+
 /// Returns these overlays cut to the way they lie, their offsets turned with the picture they are on.
 /datum/free_view/proc/lying_overlays(list/pieces, facing)
 	. = list()
 	for (var/piece in pieces)
 		var/mutable_appearance/P = new(piece)
-		var/way = P.dir || facing
+		var/way = picture_dir(piece, facing)
 		if (P.icon)
 			P.icon = turned_ground_cut(P.icon, P.icon_state, way)
 			P.icon_state = ""
@@ -824,8 +845,9 @@ var/global/free_view_lying_count = 0 // looks kept in it
 		I.turns = TRUE
 		if (quarter)
 			// A wide picture is set back to stand over the middle of its tile; that offset is the world's, and turned with it.
-			var/list/mid = free_view_screen_offset((size[1] - 32) / 2, 0, quarter)
-			I.pixel_w = mid[1] - (size[1] - 32) / 2
+			var/right = (size[1] - 32) / 2 + A.pixel_w
+			var/list/mid = free_view_screen_offset(right, 0, quarter)
+			I.pixel_w = mid[1] - right
 			I.pixel_z = mid[2]
 	if (A.overlays.len)
 		var/list/pieces = standing_overlays(A.overlays)
@@ -883,10 +905,11 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 		var/list/angles = leg_angles() // gone up or down a storey
 		run_upright(I, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, 0, null, list(), lift_of(L))
 	lifts[L] = lift_of(L)
-	var/want = owner.view_squash != 1 ? tilt_layer(L, storey_of(L), TILT_CREATURES) : creature_depth_layer_at(L, depth_of(L) * (FREE_VIEW_DEPTH_TILES - 1))
+	var/raised = owner.view_squash != 1 && !under_vehicle_roof(L)
+	var/want = raised ? tilt_layer(L, storey_of(L), TILT_CREATURES) : creature_depth_layer_at(L, depth_of(L) * (FREE_VIEW_DEPTH_TILES - 1))
 	if (I.layer != want)
 		I.layer = want
-	var/on = owner.view_squash != 1 ? TILT_PLANE : L.plane
+	var/on = raised ? TILT_PLANE : L.plane
 	if (I.plane != on)
 		I.plane = on
 	return I

@@ -4,6 +4,8 @@ SAFES
 FLOOR SAFES
 */
 
+#define SAFE_DIAL_TIME 30
+
 //SAFES
 /obj/structure/safe
 	name = "safe"
@@ -20,6 +22,7 @@ FLOOR SAFES
 	var/dial = FALSE		//where is the dial pointing?
 	var/space = FALSE		//the combined w_class of everything in the safe
 	var/maxspace = 24	//the maximum combined w_class of stuff in the safe
+	var/tmp/listen_time = 3000	//how long finding the combination with a stethoscope takes
 	not_movable = FALSE
 	not_disassemblable = TRUE
 
@@ -90,14 +93,51 @@ FLOOR SAFES
 /obj/structure/safe/attack_hand(mob/user as mob)
 	ui_interact(user)
 
+/// Returns the combination as its two dial readings, such as "115-260".
+/obj/structure/safe/proc/combination()
+	return "[tumbler_1_open * 5]-[tumbler_2_open * 5]"
+
+/// Returns TRUE when text gives the safe's two dial readings, parted by a dash or spaces.
+/obj/structure/safe/proc/is_combination(text)
+	var/list/numbers = list()
+	for (var/part in splittext(replacetext("[text]", " ", "-"), "-"))
+		if (part != "")
+			numbers += text2num(part)
+	return numbers.len == 2 && numbers[1] == tumbler_1_open * 5 && numbers[2] == tumbler_2_open * 5
+
+/// Dials the combination, so the door can be opened.
+/obj/structure/safe/proc/dial_combination()
+	tumbler_1_pos = tumbler_1_open
+	tumbler_2_pos = tumbler_2_open
+	dial = tumbler_2_open
+
+/// Spins the dial, so a shut door needs the combination again.
+/obj/structure/safe/proc/spin_dial()
+	dial = rand(0, 71)
+	tumbler_1_pos = (tumbler_1_open + rand(1, 71)) % 72
+	tumbler_2_pos = rand(0, 71)
+
+/// Returns TRUE when user holds a stethoscope to hear the tumblers with.
+/obj/structure/safe/proc/hears_tumblers(mob/user)
+	return istype(user.get_active_hand(), /obj/item/clothing/accessory/stethoscope) || istype(user.get_inactive_hand(), /obj/item/clothing/accessory/stethoscope)
+
 /obj/structure/safe/ui_actions(ui_key)
-	return list("open", "decrement", "increment", "retrieve")
+	return list("open", "decrement", "increment", "retrieve", "combination", "listen", "spin")
 
 /obj/structure/safe/ui_interact(mob/user, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = TRUE)
-	var/list/sections = list(panel_section("Lock", rows = list(
+	var/list/rows = list(
 		panel_row("Dial", dial * 5, buttons = list(panel_button("-", "decrement"), panel_button("+", "increment"))),
-		panel_row("Door", open ? "Open" : "Shut", open ? "good" : "muted")),
-		buttons = list(panel_button("[open ? "Close" : "Open"] the safe", "open"))))
+		panel_row("Door", open ? "Open" : "Shut", open ? "good" : "muted"))
+	var/list/buttons = list(panel_button("[open ? "Close" : "Open"] the safe", "open"))
+	var/list/notes = null
+	var/list/forms = null
+	if (open)
+		rows += list(panel_row("Combination", combination()))
+	else
+		buttons += list(panel_button("Spin the dial", "spin"), panel_button("Listen to the tumblers", "listen"))
+		notes = list("Spinning the dial locks a shut safe. With a stethoscope in your hand you can listen for the combination.")
+		forms = list(panel_form("Combination", "combination", 1, list(panel_field("value", "Two numbers, as 90-215", "", "text")), "Dial"))
+	var/list/sections = list(panel_section("Lock", notes = notes, rows = rows, buttons = buttons, forms = forms))
 	if (open)
 		var/list/items = list()
 		for (var/i = contents.len, i>=1, i--)
@@ -111,10 +151,7 @@ FLOOR SAFES
 	if (!ishuman(usr))	return
 	var/mob/living/human/user = usr
 
-	var/canhear = FALSE
-
-	/*if (istype(user.l_hand, /obj/item/clothing/accessory/stethoscope) || istype(user.r_hand, /obj/item/clothing/accessory/stethoscope))
-		canhear = TRUE*/
+	var/canhear = hears_tumblers(user)
 
 	if (href_list["open"])
 		if (check_unlocked())
@@ -129,6 +166,32 @@ FLOOR SAFES
 
 	if (href_list["decrement"] || href_list["increment"])
 		turn_dial(user, canhear, href_list["decrement"] ? -1 : 1)
+		updateUsrDialog()
+		return
+
+	if (href_list["combination"] && !open)
+		if (!is_combination(href_list["combination"]))
+			to_chat(user, SPAN_WARNING("You dial it, and the lock stays shut."))
+		else if (do_after(user, SAFE_DIAL_TIME, src) && !open)
+			dial_combination()
+			to_chat(user, SPAN_NOTICE("You dial the combination and the lock clicks open."))
+			updateUsrDialog()
+		return
+
+	if (href_list["listen"] && !open)
+		if (!canhear)
+			to_chat(user, SPAN_WARNING("Hold a stethoscope to hear the tumblers."))
+			return
+		user.visible_message(SPAN_WARNING("[user] holds a stethoscope to [src] and turns the dial slowly."), SPAN_NOTICE("You listen to [src] and turn the dial slowly."))
+		if (do_after(user, listen_time, src) && !open && hears_tumblers(user))
+			dial_combination()
+			to_chat(user, SPAN_NOTICE("The lock clicks open. The combination is [combination()]."))
+			updateUsrDialog()
+		return
+
+	if (href_list["spin"] && !open)
+		spin_dial()
+		to_chat(user, SPAN_NOTICE("You spin the dial and the lock catches."))
 		updateUsrDialog()
 		return
 
@@ -155,10 +218,6 @@ FLOOR SAFES
 		else
 			to_chat(user, "<span class='notice'>[I] won't fit in [src].</span>")
 			return
-/*	else
-		if (istype(I, /obj/item/clothing/accessory/stethoscope))
-			to_chat(user, "Hold [I] in one of your hands while you manipulate the dial.")
-			return*/
 
 
 obj/structure/safe/ex_act(severity)
@@ -184,3 +243,5 @@ obj/structure/safe/ex_act(severity)
 
 /obj/structure/safe/floor/hides_under_flooring()
 	return TRUE
+
+#undef SAFE_DIAL_TIME

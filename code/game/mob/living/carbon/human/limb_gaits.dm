@@ -277,7 +277,7 @@ var/global/list/limb_gait_tracks = null
 	var/arms = which == "walk" ? 1 : 1.8
 	P["r_ashort"] = arms * (1 + near * s) * 0.8
 	P["l_ashort"] = arms * (1 - near * s) * 0.8
-	P["swish"] = 2 * s
+	P["swish"] = (which == "walk" || which == "sneak" ? 6 : 9) * sin(angle - 40) // the hem swings after the step
 	if (which != "sneak")
 		P["steady"] = 1
 	return P

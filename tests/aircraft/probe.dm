@@ -786,7 +786,12 @@ var/aircraft_runtime_error = FALSE
 		aircraft_check(twin.frames().len == 20 && twin.maxdist == 5 && wseats == 4 && twin.takeoff_roll == 12, "the twin has twenty frames, four seats and a long roll ([twin.frames().len] frames, maxdist [twin.maxdist], [wseats] seats)")
 		aircraft_check(twin.engine && other && twin.engine.fueltank && other.fueltank && twin.engine.fueltank != other.fueltank && get_turf(other.fueltank) == get_turf(other), "each wing engine has its own tank")
 		var/obj/structure/vehicleparts/frame/car/aircraft/twin_nose = locate(/obj/structure/vehicleparts/frame/car/aircraft/nose/center/twin) in twin.frames()
-		aircraft_check(twin_nose && !twin_nose.overlays.len, "the twin's nose has no propeller")
+		var/nose_props = 0
+		for (var/O in twin_nose?.overlays)
+			var/image/I = O
+			if (findtext(I.icon_state, "prop"))
+				nose_props++
+		aircraft_check(twin_nose && !nose_props, "the twin's nose has no propeller")
 		twin.engine.on = TRUE
 		twin.engine.update_icon()
 		aircraft_check(twin.check_engine() && other && other.on, "starting the pilot's engine runs the other engine too (weight [twin.get_weight()], one engine lifts [twin.engine.maxpower * 2])")
@@ -865,7 +870,8 @@ var/aircraft_runtime_error = FALSE
 		for (var/obj/structure/vehicleparts/frame/car/aircraft/twin_nacelle/jet/JN in jet.frames())
 			for (var/O in JN.overlays)
 				var/image/I = O
-				if (findtext(I.icon_state, "jet_exhaust_"))
+				// The part of the flame past the tile is an image of its own.
+				if (I.icon == JN.icon && findtext(I.icon_state, "jet_exhaust_"))
 					glowing++
 		aircraft_check(glowing == 2, "both nozzles glow while the turbojets run ([glowing])")
 		var/ground_step = jet.aircraft_step_delay()
@@ -889,7 +895,8 @@ var/aircraft_runtime_error = FALSE
 		for (var/obj/structure/vehicleparts/frame/car/aircraft/twin_nacelle/jet/JN in jet.frames())
 			for (var/O in JN.overlays)
 				var/image/I = O
-				if (findtext(I.icon_state, "jet_exhaust_"))
+				// The part of the flame past the tile is an image of its own.
+				if (I.icon == JN.icon && findtext(I.icon_state, "jet_exhaust_"))
 					still_glowing++
 		aircraft_check(!still_glowing, "the nozzles go dark when the turbojets stop ([still_glowing])")
 		for (var/atom/movable/part in jet.components.Copy())
