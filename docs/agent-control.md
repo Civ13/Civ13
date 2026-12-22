@@ -1530,6 +1530,9 @@ returns TRUE when it got there. The
 faction's work details (`faction_work_details.dm`) say which members do each; ask
 `map.faction_job_allowed(faction, job, owner)`.
 
+`faction_away_travel.dm` sends a worker to a neighbouring land with a bale an officer picked
+([freight](freight-abroad.md#carried-by-away-members)).
+
 #### Short-term disconnect protection
 
 A player can separately opt into the host's LLM guiding their own character
