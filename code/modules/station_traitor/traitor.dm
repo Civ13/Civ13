@@ -100,7 +100,7 @@
 		return
 	var/list/pool = list()
 	for (var/datum/crew_member/C in R.members)
-		if (traitor_candidate(C.mind) && (!present_only || crew_member_present(C)))
+		if (traitor_candidate(C.mind) && (!present_only || crew_member_present(C)) && antagonist_roles_wanted(C.mind.current)) // station_threats.dm
 			pool += C.mind
 	while (count > 0 && pool.len)
 		var/datum/mind/M = pick_n_take(pool)

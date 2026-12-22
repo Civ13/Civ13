@@ -2757,6 +2757,7 @@
 #include "code\modules\station_crew\departments.dm"
 #include "code\modules\station_crew\station_consoles.dm"
 #include "code\modules\station_crew\station_props.dm"
+#include "code\modules\station_crew\station_threats.dm"
 #include "code\modules\storage_window\closet_storage.dm"
 #include "code\modules\storage_window\false_bottom.dm"
 #include "code\modules\storage_window\storage_admin.dm"

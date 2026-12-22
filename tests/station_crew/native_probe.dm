@@ -209,7 +209,10 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		if (istype(M, /obj/map_metadata/station_crew/extended))
 			extended_checks(M, S, R, dock, dock_turfs, captain, cook)
 			throw EXCEPTION("extended done")
-		var/list/traitors = M.pick_traitors()
+		var/datum/station_threat/drawn = M.pick_threat()
+		require(istype(drawn, /datum/station_threat/traitors) && M.threat == drawn, "threat drawn for a crew of six: [drawn?.name]")
+		require(M.pick_threat() == drawn, "a second threat was drawn in one shift")
+		var/list/traitors = antagonist_roles()
 		require(traitors.len == 1, "traitors picked: [traitors.len]")
 		var/datum/antagonist/traitor/T = traitors[1]
 		require(!(T.owner in list(captain.mind, officer.mind)), "picked the Captain or security")
@@ -475,8 +478,8 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 
 /// The Extended station: no traitors, hiring, and the station shuttle that never ends the round.
 /datum/station_crew_probe/proc/extended_checks(obj/map_metadata/station_crew/M, datum/station_shift/S, datum/crew_roster/R, obj/structure/escape_dock/dock, list/dock_turfs, mob/living/human/captain, mob/living/human/cook)
-	var/list/traitors = M.pick_traitors()
-	require(!traitors.len && R.hire_only, "extended: traitors [traitors.len], hire_only [R.hire_only]")
+	var/datum/station_threat/drawn = M.pick_threat()
+	require(!drawn && !antagonist_roles().len && R.hire_only, "extended: threat [drawn?.name], antagonists [antagonist_roles().len], hire_only [R.hire_only]")
 	pass("no_traitors")
 	mark("station shuttle")
 	require(S.extended && S.shuttle == "idle" && S.ferry == "docked", "extended shift shuttles [S.shuttle], [S.ferry]")
