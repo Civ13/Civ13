@@ -111,6 +111,23 @@ class GodRoleSources(unittest.TestCase):
         self.assertIn('divine_god_prayer_text(src, deity_label, answer_kind, msg)', read('code/game/mob/pray.dm'))
         self.assertIn('divine_who(H)', body(PATRON, '/client/proc/divine_pick_human('))
 
+    def test_god_notices_and_pages_hide_keys(self):
+        # Every line a god's own player reads names the character; keys are for staff.
+        divine = 'code/modules/divine/'
+        verbs = 'code/modules/admin/verbs/'
+        self.assertIn('[C.divine_who(src)] has renounced', read(divine + 'arcane_apostate.dm'))
+        self.assertIn('lines += "[divine_who(H)]', body(read(divine + 'arcane_apostate.dm'), '/client/proc/arcane_list_apostates('))
+        self.assertIn('[C.divine_who(src)] [text]', read(divine + 'taboo_stain.dm'))
+        self.assertIn('[C.divine_who(src)] has taken', read(divine + 'taboo_thresholds.dm'))
+        note = body(read(divine + 'divine_permissions.dm'), '/proc/divine_note_free_use(')
+        self.assertIn('divine_staff_client(C) ? staff_line : god_line', note)
+        for line in note.splitlines():
+            if 'god_line' in line and 'staff_line' not in line:
+                self.assertNotIn('ckey', line)
+        self.assertIn('divine_staff_client(src) ? "staff" : "god"', read(verbs + 'divine_permissions.dm'))
+        self.assertIn('divine_staff_client(src) ? " ([C["account"]])" : ""', read(verbs + 'divine_trials.dm'))
+        self.assertIn('divine_staff_client(src) ? " ([key])" : ""', PATRON)
+
     def test_pray_list_keeps_names(self):
         choices = body(read('code/modules/divine/identity.dm'), '/proc/divine_god_choices()')
         self.assertIn('sorted[label] = .[label]', choices)  # sortList drops merged values
