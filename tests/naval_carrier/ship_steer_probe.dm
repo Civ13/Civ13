@@ -655,6 +655,37 @@ var/naval_runtime_error = FALSE
 	S.steer_any_driver = FALSE
 	naval_lie_still(S)
 
+	// An engine fitted but not running: her sails drive her, so she tacks into the wind and anchors at the end.
+	map.winddirection = "West"
+	S.engine = new /obj/structure/engine/internal/diesel(get_turf(W))
+	S.engine.on = FALSE
+	S.speeds = 3
+	S.speedlist = list(12, 8, 6)
+	S.moving = TRUE
+	P = sea_passage_start(null, S, H, far)
+	naval_check(P && P.under_sail && P.points.len > 1 && P.anchors_at_end(), "with her engine off she tacks up to a spot in the wind's eye and anchors there ([P ? P.points.len : "no"] legs)")
+	S.engine.on = TRUE
+	P.update()
+	naval_check(S.passage == P && !P.under_sail && P.points.len == 1 && !P.anchors_at_end() && S.steer_goal == P.points[1], "her engine started, she steers straight for it and only stops ([P.points.len] legs)")
+	S.engine.on = FALSE
+	P.update()
+	naval_check(S.passage == P && P.under_sail && P.points.len > 1, "and stopped again, she tacks ([P.points.len] legs)")
+	P.arrive()
+	naval_check(S.anchor && !S.moving && !S.passage, "at the end she drops anchor")
+	S.currentspeed = 0
+	S.passage_go(2)
+	naval_check(!S.anchor && S.moving && S.currentspeed < 2, "and sets off again at the pace of her sails, not a gear of her engine ([S.currentspeed])")
+	naval_lie_still(S)
+	S.engine.on = TRUE
+	S.moving = TRUE
+	P = sea_passage_start(null, S, H, far)
+	P.arrive()
+	naval_check(!S.anchor && !S.moving && !S.passage, "under engine she only stops there")
+	qdel(S.engine)
+	S.engine = null
+	map.winddirection = "East"
+	naval_lie_still(S)
+
 /// A body that steps while a swing draws him round with her has his arc laid again from where he now stands.
 /// A rail standing off its tile, as a deck under way carries it: someone a little out of line walks along it, and cannot walk into it.
 /proc/naval_rail_checks()
