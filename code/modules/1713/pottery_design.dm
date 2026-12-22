@@ -207,7 +207,7 @@ var/global/list/pottery_band_cache = list()
 		qdel(band_canvas)
 	var/list/rect = pottery_shapes[shape]["band"]
 	var/obj/item/canvas/pottery_band/C = new(null)
-	C.target = src
+	SET_WEAK_ON(C, target, src)
 	C.shape_at_open = shape
 	C.canvas_w = rect[3]
 	C.canvas_h = rect[4]

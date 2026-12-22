@@ -16,7 +16,7 @@
 			var/datum/extraction_session/S = accounts.sessions[owner]
 			if (S.body?.z == T.z && extraction_mission_z(S.body?.z) && get_dist(S.body, T) < 12) return
 		var/mob/living/simple_animal/hostile/human/zombie/extraction_city/Z = new(T)
-		Z.city = src
+		SET_WEAK_ON(Z, city, src)
 		city_zombies += Z
 
 /mob/living/simple_animal/hostile/human/zombie/extraction_city
@@ -89,7 +89,7 @@
 		if (city)
 			city.city_zombies -= src
 			city.npc_corpses -= src
-		city = null
+		SET_WEAK(city, null)
 		wander_goal = null
 		target_mob = null
 		city_pursuing = FALSE

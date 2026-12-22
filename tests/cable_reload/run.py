@@ -21,6 +21,8 @@ CABLES = 'code/modules/1713/machinery/cables.dm'
 CONNECTORS = 'code/modules/1713/machinery/cables_types.dm'
 # Each control removes one part of the fix and must fail its own assertion.
 CONTROLS = {
+    'no-cable-count': ('code/modules/1713/telegraph.dm', '\t\tfound = TRUE\n', '',
+                       'FAIL: after load, the gap still has one cable'),
     'no-relink': (CABLES, '\tlink_end_neighbors(notify = FALSE)\n', '',
                   'FAIL: the straight run is joined end to end after load'),
     'no-junction-relink': (CONNECTORS, '\t\t\tturflist |= C\n', '\t\t\tcontinue\n',

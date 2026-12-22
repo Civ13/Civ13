@@ -59,7 +59,7 @@
 /proc/limb_drill_moves(act)
 	if (findtext(act, "forms ") == 1)
 		var/school = copytext(act, 7)
-		var/armed = school in list("spear", "shield_sword", "longsword", "fencing", "bayonet", "knife", "archery")
+		var/armed = (school in list("spear", "shield_sword", "longsword", "fencing", "bayonet", "knife", "archery"))
 		// On guard between blows: fists by the chin, or the weapon ahead.
 		var/list/guard = dance_pose(ra = armed ? 44 : 40, re = armed ? 50 : 104, la = armed ? 24 : 58, le = armed ? 60 : 84, rl = 18, rk = -20, ll = -16, lk = -14, lean = 3)
 		var/list/guard_f = dance_pose(ra = armed ? 30 : 26, re = armed ? -70 : -138, la = armed ? 24 : 26, le = armed ? -80 : -138, rl = 10, rk = -14, ll = 10, lk = -14, nod = 0.8)

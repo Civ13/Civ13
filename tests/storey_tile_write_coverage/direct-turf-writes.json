@@ -437,7 +437,7 @@
       "path": "code/game/objects/map_metadata/shrinking_zone.dm",
       "scope": "/obj/map_metadata/proc/close_area",
       "source": "T.ChangeTurf(/turf/wall/indestructable/black)",
-      "count": 2,
+      "count": 1,
       "class": "legacy-unreviewed",
       "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
     },

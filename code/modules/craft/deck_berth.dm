@@ -217,7 +217,7 @@ var/global/list/deck_berths = list()
 		return null
 	if (now.berth && now.berth != src)
 		now.cast_off()
-	A.cradle = src
+	SET_WEAK_ON(A, cradle, src)
 	occupant = now
 	now.berth = src
 	if (!parent.take_aboard(now))
@@ -410,7 +410,7 @@ var/global/list/deck_berths = list()
 		return plan
 	if (!A.shift_vehicle_level(plan[3], plan[1], plan[2]))
 		return "the falls foul and the boat stays where it is"
-	A.cradle = null
+	SET_WEAK_ON(A, cradle, null)
 	refresh()
 	return null
 
@@ -624,11 +624,11 @@ var/global/list/deck_berths = list()
 /// Returns the deck davit cradle this vehicle currently sits in, or null.
 /obj/structure/vehicleparts/axis/proc/in_cradle()
 	if (cradle && (QDELETED(cradle) || cradle.held() != src))
-		cradle = null
+		SET_WEAK(cradle, null)
 	if (!cradle && deck_berths.len)
 		for (var/obj/structure/berth/deck/D in deck_berths)
 			if (D.z == z && get_dist(D, src) <= DECK_BERTH_MAX + 1 && D.held() == src)
-				cradle = D
+				SET_WEAK(cradle, D)
 				break
 	return cradle
 

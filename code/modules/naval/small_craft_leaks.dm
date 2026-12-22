@@ -109,7 +109,7 @@
 	if (!swamped())
 		return FALSE
 	if (driver && swamp_told != driver)
-		swamp_told = driver
+		SET_WEAK(swamp_told, driver)
 		to_chat(driver, SPAN_WARNING("\The [src] is swamped. Bail her with an empty bucket."))
 	return TRUE
 
@@ -197,7 +197,7 @@
 			break
 		var/out = min(bilge, SMALL_CRAFT_BAIL)
 		bilge -= out
-		swamp_told = null
+		SET_WEAK(swamp_told, null)
 		. += out
 		playsound(get_turf(src), 'sound/effects/slosh.ogg', 25, TRUE)
 	if (. && !QDELETED(src))

@@ -95,6 +95,20 @@ var/exchange_probe_runtime = FALSE
 	A.attack_self(op)
 	B.check_patch()
 	exchange_probe_check(!B.held_caller && !T.origincall && !A.connected, "a caller hanging up while holding drops the patch")
+	// A phone destroyed mid-call frees the one at the other end.
+	A.ringing = FALSE
+	A.ringproc(T.phonenumber, T)
+	T.origincall = A
+	A.attack_self(op)
+	exchange_probe_check(A.connected && T.connected && A.origincall == T, "the two phones are on a call")
+	qdel(T)
+	exchange_probe_check(!A.connected && !A.origincall && !A.ringing, "destroying one phone ends the call at the other")
+	// Answering a phone whose caller is gone leaves it free.
+	var/obj/item/weapon/telephone/gone = new(locate(8, 6, 1))
+	A.ringproc(gone.phonenumber, gone)
+	qdel(gone)
+	A.attack_self(op)
+	exchange_probe_check(!A.connected && !A.origincall && !A.ringing, "answering a destroyed caller finds a dead line")
 	// An unfastened board serves nothing.
 	B.anchored = FALSE
 	exchange_probe_check(!B.exchange_phones().len, "an unfastened board serves no lines")

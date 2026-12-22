@@ -175,7 +175,7 @@
 	return null
 
 /datum/research_work_catalog/proc/add_recipe_input(raw, list/resources)
-	if (raw in recipe_paths || raw in non_inventory || raw in unresolved)
+	if ((raw in recipe_paths) || (raw in non_inventory) || (raw in unresolved))
 		return
 	var/key
 	var/typepath = text2path(raw)

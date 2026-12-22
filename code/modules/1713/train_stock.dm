@@ -63,14 +63,14 @@
 /obj/structure/closet/ice_house/cold_locker/proc/bunker()
 	if (feed && !QDELETED(feed) && feed.z == z && get_dist(src, feed) <= COLD_LOCKER_REACH)
 		return feed
-	feed = null
+	SET_WEAK(feed, null)
 	var/obj/structure/trains/platform/car = train_ice_car(src)
 	if (!car)
 		return null
 	for (var/obj/structure/closet/ice_house/reefer/B in range(COLD_LOCKER_REACH, src))
 		var/obj/structure/trains/platform/other = train_ice_car(B)
 		if (other && other.car_id == car.car_id)
-			feed = B
+			SET_WEAK(feed, B)
 			break
 	return feed
 

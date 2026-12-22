@@ -491,6 +491,7 @@
       "code/datums/observation/observation.dm": 1,
       "code/modules/naval/sea_shadows.dm": 1
     },
+    "ambiguous_in": {},
     "merge_marker": {}
   }
 }
