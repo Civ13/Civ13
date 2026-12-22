@@ -13,6 +13,7 @@ Every land has its own climate: temperate, coast, taiga, tundra, semi-arid, dese
 - **Through the year** temperatures change smoothly, coldest in mid-winter and warmest in mid-summer.
 - **Through the day** it is coldest at early morning and warmest in the afternoon. Water warms and cools slowly, so the coast and the sea swing less than inland. Cloud and rain bring day and night closer together.
 - **High ground** is colder: about 6.5 C for every kilometre you climb.
+- **Rainy seasons** differ by land. Savanna gets its rain in summer and fall and is dry in winter and spring. Jungle gets its heaviest rain and its monsoons in summer and fall, and light rain the rest of the year. Taiga gets rain or snow all year.
 - **The south** has its seasons the other way round, and each land keeps its own [local time](Guide_to_Survival.md#time-zones-and-seasons-across-the-lands).
 
 ## The air
@@ -32,7 +33,7 @@ Neighbouring patches blend into one another, so the weather changes gradually as
 
 The big weather comes from **lows** and **highs**, wide areas of low and high pressure that form at the edge of the land and drift across it with the wind, more slowly than the wind itself. A low lasts from half an hour to an hour.
 
-- **A low** brings unsettled weather. Storms gather along its front, a little ahead of its heart. The air ahead of a low turns milder, and colder air follows behind it. A falling barometer is the first sign that one is coming.
+- **A low** brings unsettled weather. Storms gather along its front, a little ahead of its heart. The air ahead of a low turns milder, and colder air follows behind it. You feel both, and so do your crops and stored food: a cold front can take 4 C off the day. A falling barometer is the first sign that one is coming.
 - **A high** brings settled, clear weather. In summer a strong high can stall and turn into a **heat wave**.
 - **Thunderstorms** can also build on their own on a hot, humid afternoon. They bring heavy rain and lightning, and blow themselves out in a quarter of an hour or so.
 

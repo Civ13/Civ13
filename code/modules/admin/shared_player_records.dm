@@ -183,7 +183,7 @@ var/global/datum/shared_records/shared_records = new
 	return journal
 
 // Written whole: a temporary file first, then copied over the journal.
-/// Saves the pending record list to disk, logging an admin message if it fails.
+/// Saves the pending record list to disk. Returns FALSE, and tells the admin log, when that fails.
 /datum/shared_records/proc/save_journal()
 	var/temp = "[SHARED_RECORDS_JOURNAL].tmp"
 	if (fexists(temp))
@@ -191,8 +191,9 @@ var/global/datum/shared_records/shared_records = new
 	text2file(json_encode(load_journal()), temp)
 	if (fcopy(temp, SHARED_RECORDS_JOURNAL))
 		fdel(temp)
-	else
-		log_admin("Shared player records: could not write [SHARED_RECORDS_JOURNAL].")
+		return TRUE
+	log_admin("Shared player records: could not write [SHARED_RECORDS_JOURNAL].")
+	return FALSE
 
 // -- writing ------------------------------------------------------------------
 
@@ -366,6 +367,7 @@ var/global/datum/shared_records/shared_records = new
 			changed = TRUE
 	if (changed)
 		save_journal()
+		owner_keys_refresh() // the snapshot has the last word on what was dropped
 
 // Called once a second by the cross-region radio process: sends journal
 // records the agent does not have yet, and re-reads the snapshot files.

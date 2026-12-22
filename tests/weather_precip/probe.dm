@@ -181,5 +181,27 @@ var/wp_runtime_error = FALSE
 	var/down = weather_orographic_at(48, 32)
 	var/dry_side = weather_storm_strength(48, 32)
 	wp_check(up > 1.1 && down < 0.9, "air pushed up a slope drops more, air coming down drops less ([up], [down])")
+	// Rain seasons: wet weather is always seen, and falls in the right half of the year.
+	G.survey_wind()
+	wp_air(24, 15)
+	map.winddirection = "West"
+	var/datum/weather_system/R = wp_storm(48, 32)
+	var/area/caribbean/place = field.loc
+	var/list/falls = list()
+	for (var/climate in list("tundra", "taiga", "temperate", "sea", "semiarid", "desert", "savanna", "jungle"))
+		place.climate = climate
+		for (var/s in list(SEASON_WINTER, SEASON_SPRING, SEASON_SUMMER, SEASON_FALL, SEASON_WET, SEASON_DRY))
+			season = s
+			weather_sample_time = -1
+			falls["[climate] [s]"] = weather_precip_at(field) != ""
+			if ((weather_at(field) == WEATHER_WET) != falls["[climate] [s]"])
+				wp_check(FALSE, "a wet sky over [climate] in [s] shows its rain ([weather_at(field)], '[weather_look_at(field)]')")
+	wp_check(falls["taiga [SEASON_SPRING]"] && falls["taiga [SEASON_SUMMER]"], "northern forest gets rain in the warm half of the year")
+	wp_check(falls["jungle [SEASON_SUMMER]"] && falls["jungle [SEASON_WINTER]"], "jungle gets rain all year")
+	wp_check(falls["savanna [SEASON_SUMMER]"] && falls["savanna [SEASON_FALL]"] && !falls["savanna [SEASON_WINTER]"] && !falls["savanna [SEASON_SPRING]"], "savanna rains under the high sun and is dry the rest of the year")
+	place.climate = "temperate"
+	season = "SPRING"
+	weather_system_end(R)
+
 	wp_check(wet_side > dry_side, "so the same storm is heavier on the windward side ([wet_side] vs [dry_side])")
 	weather_system_end(S)

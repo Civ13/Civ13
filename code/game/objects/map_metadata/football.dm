@@ -226,9 +226,9 @@
 		var/turf/spawnpoint = return_points[FB]
 		if (!persistence_movement_allowed(FB, spawnpoint)) return FALSE
 		if (FB.owner)
-			FB.owner.football = null
-			FB.last_owner = FB.owner
-			FB.owner = null
+			SET_WEAK_ON(FB.owner, football, null)
+			SET_WEAK_ON(FB, last_owner, FB.owner)
+			SET_WEAK_ON(FB, owner, null)
 		if (!FB.persistence_set_loc(spawnpoint)) return FALSE
 	spawn(200)
 		stopped = FALSE

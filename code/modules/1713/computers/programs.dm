@@ -24,8 +24,8 @@
 	var/mainmenu = "---"
 	var/does_checks = FALSE //If the computer should check regularly, i.e., check for new emails to announce them.
 
-	var/mob/living/human/user //who is using the computer, from origin
-	var/obj/structure/computer/origin //where the program is located
+	var/tmp/mob/living/human/user //who is using the computer, from origin
+	var/obj/structure/computer/origin // holder: where the program is located
 
 /// Runs the program's checks, if it has any.
 /datum/program/proc/does_checks_proc()
@@ -1573,7 +1573,7 @@
 				for(var/obj/item/weapon/paper/police/warrant/SW in map.pending_warrants)
 					if (SW.arn == text2num(tcode))
 						var/obj/item/weapon/paper/police/warrant/NW = new/obj/item/weapon/paper/police/warrant(origin.loc)
-						NW.tgt_mob = SW.tgt_mob
+						SET_LAZY_ON(NW, tgt_mob, SW.tgt_mob)
 						NW.tgt = SW.tgt
 						NW.tgtcmp = SW.tgtcmp
 						NW.reason = SW.reason
@@ -1660,14 +1660,14 @@
 							var/obj/item/weapon/paper_bin/police/PAR = first_police_paper_bin()
 							if (PAR)
 								var/obj/item/weapon/paper/police/warrant/RW = new /obj/item/weapon/paper/police/warrant(PAR.loc)
-								RW.tgt_mob = U
+								SET_LAZY_ON(RW, tgt_mob, U)
 								RW.tgt = U.real_name
 								RW.tgtcmp = U.civilization
 								RW.reason = crimechoice
 								RW.info = "<center>DEPARTMENT OF JUSTICE<hr><large><b>Arrest Warrant No. [RW.arn]</b></large><hr><br>Law Enforcement Agencies are hereby authorized and directed to detain <b>[RW.tgt]</b>, working for <b><i>[RW.tgtcmp]</i></b>, for the following reasons:<br><br><i>- [RW.reason]</i><br><br>They will disregard any claims of immunity or privilege by the Suspect or agents acting on the Suspect's behalf. Law Enforcement Agencies shall bring <b>[RW.tgt]</b> forthwith to the local station.<br><br><small><center><i>Form Model 13-B</i><center></small><hr>"
 								RW.spawntimer = 12000
 							var/obj/item/weapon/paper/police/warrant/RW2 = new /obj/item/weapon/paper/police/warrant(null)
-							RW2.tgt_mob = U
+							SET_LAZY_ON(RW2, tgt_mob, U)
 							RW2.tgt = U.real_name
 							RW2.tgtcmp = U.civilization
 							RW2.reason = crimechoice

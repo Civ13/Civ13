@@ -506,7 +506,7 @@ class RepeatClickPayment(unittest.TestCase):
                          '/obj/item/weapon/grenade/antitank/proc/place_as_antitank_mine')
         self.assert_order(placement, 'if (secondary_action)', 'WWinput(', 'if (inp == "Yes")',
                           'if (do_after(user, 60, src))', 'if (!QDELETED(src) && loc == user)',
-                          'BT = new', 'BT.origin = src.type', 'firer = user', 'qdel(src)')
+                          'BT = new', 'BT.origin = src.type', 'SET_LAZY(firer, user)', 'qdel(src)')
         shells = proc('code/modules/projectiles/ammo_crafting.dm', '/obj/item/stack/ammopart/casing/tank/attack_self')
         self.assert_order(shells, 'if (crafting_shells)', 'crafting_shells = TRUE', 'Which type of shell',
                           'if (QDELETED(src) || loc != user)', 'new/obj/item/cannon_ball/shell/tank', 'crafting_shells = FALSE\n\t\tto_chat', 'qdel(src)')

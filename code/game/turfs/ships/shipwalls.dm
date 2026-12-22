@@ -695,7 +695,7 @@
 /obj/structure/barricade/ship/mast/large
 	icon = 'icons/turf/64x64.dmi'
 	icon_state = "large_mast"
-	var/obj/effect/mast/mast_overlay
+	var/obj/effect/mast/mast_overlay // owned
 	bound_height = 64
 	bound_width = 64
 	opacity = FALSE

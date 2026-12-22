@@ -80,7 +80,7 @@
 	carnivore = 1
 	layer = 6
 	var/constricting = FALSE
-	var/mob/living/cons_target = null
+	LAZY_VAR(/mob/living, cons_target)
 
 /mob/living/simple_animal/hostile/poison/snake/constrictor/update_icons()
 	..()
@@ -132,7 +132,7 @@
 	if (L && loc != L.loc)
 		forceMove(L.loc)
 		update_icons()
-	cons_target = L
+	SET_LAZY(cons_target, L)
 	if (L)
 		Paralyse(100)
 		L.adjustOxyLoss(25)
@@ -170,5 +170,5 @@
 		cons_target.canmove = TRUE
 		if (cons_target.client)
 			cons_target.client.canmove = TRUE
-		cons_target = null
+		SET_LAZY(cons_target, null)
 	update_icons()

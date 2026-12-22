@@ -64,7 +64,30 @@ details let them haul.
 - **Turning back.** Twelve walks in a row that fail, or Travel turned off, set
   `turned`: they bring the bale back whole and get the deposit.
 
-They go on foot only, over edges `region_edge_destinations()` lists.
+They cross at edges `region_edge_destinations()` lists.
+
+### By truck
+
+Code: `code/modules/agent_control/faction_away_haulage.dm`. Probe:
+`tests/faction_away_travel/truck_probe.dm`.
+
+The officer chooses **On foot** or **By truck** (`by_truck` on the contract). The
+worker takes one of the faction's trucks, as for a
+[trip for goods](agent-control.md#away-workers), and up to `AWAY_HAUL_BALES` bales
+bound for the same land that were asked for by truck, as far as their coins cover
+the deposits.
+
+- **Before anything is taken** the key, the fuel, a clear way to the depot and to the
+  border are all found. The key comes from a stockpile and goes back to it.
+- **The errand names the truck** by its `keyed_vehicle_id`, so the trip goes on after a
+  restart, a crossing or a visit by their player.
+- **Bales** too big for a cargo hold lie on an open tile of the truck. Receipts they
+  have no hand for go in a hold.
+- **The crossing** is a player's: `drive_over()` drives off the edge and
+  `ground_crossing.dm` does the rest. A refusal is logged and tried again.
+- **Stuck.** After three failed drives the truck is left where it stands, and they
+  finish on foot with what they can carry.
+- **Both lands need it.** A land says `away_truck` in its shard group description.
 
 ## Why it is built this way
 

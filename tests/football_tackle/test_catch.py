@@ -22,11 +22,11 @@ class GoalkeeperCatchTest(unittest.TestCase):
 
     def test_pickup_verb_needs_the_ball_in_hand(self):
         self.assert_guarded('/mob/living/human/proc/football_gk_pickup',
-                            ('FB.pickup(src)', 'FB.owner = null', 'picks up the ball!'))
+                            ('FB.pickup(src)', 'SET_WEAK_ON(FB, owner, null)', 'picks up the ball!'))
 
     def test_shot_catch_needs_the_ball_in_hand(self):
         self.assert_guarded('/mob/living/human/proc/football_hitby',
-                            ('blocks and picks up the ball!', 'FB.owner.football = null', 'FB.last_owner = src', 'FB.pickup(src)'))
+                            ('blocks and picks up the ball!', 'SET_WEAK_ON(FB.owner, football, null)', 'SET_WEAK_ON(FB, last_owner, src)', 'FB.pickup(src)'))
 
 
 if __name__ == '__main__':

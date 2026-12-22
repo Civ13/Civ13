@@ -3,7 +3,7 @@
 	desc = "A shell for an integrated circuit. Use an integrated circuit on it to install one, and a screwdriver to take it out."
 	// The circuit inside is live graph state and is not written to saves.
 	should_save = FALSE
-	var/obj/item/integrated_circuit/circuit
+	var/obj/item/integrated_circuit/circuit // carried
 	// The 512 KiB the circuit's memory components share, created on first use.
 	// Volatile: it is wiped when the circuit leaves or the shell is deleted.
 	var/datum/wiremod_memory_pool/memory_pool

@@ -115,13 +115,13 @@ bullet_act
 					var/obj/item/weapon/paper_bin/police/PAR = first_police_paper_bin()
 					if (PAR)
 						var/obj/item/weapon/paper/police/warrant/SW = new /obj/item/weapon/paper/police/warrant(PAR.loc)
-						SW.tgt_mob = H
+						SET_LAZY_ON(SW, tgt_mob, H)
 						SW.tgt = H.real_name
 						SW.tgtcmp = H.civilization
 						SW.reason = reason
 						SW.spawntimer = 12000
 					var/obj/item/weapon/paper/police/warrant/SW2 = new /obj/item/weapon/paper/police/warrant(null)
-					SW2.tgt_mob = H
+					SET_LAZY_ON(SW2, tgt_mob, H)
 					SW2.tgt = H.real_name
 					SW2.tgtcmp = H.civilization
 					SW2.reason = reason
@@ -187,13 +187,13 @@ bullet_act
 					var/obj/item/weapon/paper_bin/police/PAR = first_police_paper_bin()
 					if (PAR)
 						var/obj/item/weapon/paper/police/warrant/SW = new /obj/item/weapon/paper/police/warrant(PAR.loc)
-						SW.tgt_mob = Huser
+						SET_LAZY_ON(SW, tgt_mob, Huser)
 						SW.tgt = Huser.real_name
 						SW.tgtcmp = Huser.civilization
 						SW.reason = reason
 						SW.spawntimer = 12000
 					var/obj/item/weapon/paper/police/warrant/SW2 = new /obj/item/weapon/paper/police/warrant(null)
-					SW2.tgt_mob = Huser
+					SET_LAZY_ON(SW2, tgt_mob, Huser)
 					SW2.tgt = Huser.real_name
 					SW2.tgtcmp = Huser.civilization
 					SW2.reason = reason
@@ -972,11 +972,9 @@ bullet_act
 /mob/living/human/proc/bloody_hands(var/mob/living/source, var/amount = 2)
 	if (gloves)
 		gloves.add_blood(source)
-		gloves:bloody_hands_mob = source
 	else
 		add_blood(source)
 		bloody_hands = amount
-		bloody_hands_mob = source
 	update_inv_gloves()		//updates on-mob overlays for bloody hands and/or bloody gloves
 
 /mob/living/human/proc/bloody_body(var/mob/living/source)

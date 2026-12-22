@@ -40,7 +40,7 @@
 	apply_bulb_kind()
 
 /obj/structure/light_fixture/electric/persistence_runtime_var(key)
-	return key == "powersource" || key == "lit" || ..()
+	return key == "powersource_ref" || key == "lit" || ..()
 
 /obj/structure/light_fixture/electric/after_load()
 	..()
@@ -98,7 +98,7 @@
 		release_feed()
 	if (!C)
 		return null
-	powersource = C
+	SET_LAZY(powersource, C)
 	if (!(src in C.connections))
 		C.connections += src
 	return C
@@ -111,7 +111,7 @@
 	if (!QDELETED(C))
 		C.update_power(0, 1, src)
 		C.connections -= src
-	powersource = null
+	SET_LAZY(powersource, null)
 
 /// TRUE when a working bulb is fitted and the feeding cable powers it.
 /obj/structure/light_fixture/electric/proc/power_ok()

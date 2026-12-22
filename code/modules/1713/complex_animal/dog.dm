@@ -49,7 +49,7 @@
 
 	var/next_bork = -1
 
-	var/atom/walking_to = null
+	LAZY_VAR(/atom, walking_to)
 
 	var/race = "corgi"
 	maxHealth = 55
@@ -364,7 +364,7 @@
 	attack_mode = -1
 	bite_order_epoch++
 	enemies = list()
-	walking_to = following
+	SET_LAZY(walking_to, following)
 	onModeChange()
 	if (H && !following)
 		follow(H)
@@ -381,15 +381,15 @@
 	if (following)
 		stop_following(H, FALSE)
 	else
-		walking_to = null
-	walking_to = H
+		SET_LAZY(walking_to, null)
+	SET_LAZY(walking_to, H)
 	following = H
 
 /mob/living/simple_animal/complex_animal/dog/proc/stop_following(var/mob/living/human/H, var/message = TRUE)
 	if (following)
 		if (message)
 			visible_message("<span class = 'notice'>\The [src] stops following [following].</span>")
-		walking_to = null
+		SET_LAZY(walking_to, null)
 		following = null
 
 /mob/living/simple_animal/complex_animal/dog/proc/prioritize_following(var/mob/living/human/H)
@@ -628,7 +628,7 @@
 				if (!within_reach(src, H) && H.stat != DEAD)
 					if (prioritizes == "attacking" && following)
 						stop_following()
-					walking_to = H
+					SET_LAZY(walking_to, H)
 					
 					/*
 					if (get_dist(src, H) <= pounce_range)
@@ -639,9 +639,9 @@
 				else
 					shred(H)
 	else if (following)
-		walking_to = following
+		SET_LAZY(walking_to, following)
 	else if (stat != CONSCIOUS || resting)
-		walking_to = null
+		SET_LAZY(walking_to, null)
 
 /mob/living/simple_animal/complex_animal/dog/Move()
 	. = ..()
@@ -650,7 +650,7 @@
 			if (assess_hostility(H) && shouldGoAfter(H) && !client)
 				shred(H)
 			else if (client)
-				walking_to = null
+				SET_LAZY(walking_to, null)
 
 /mob/living/simple_animal/complex_animal/dog/onEveryBaseTypeMovement(var/mob/living/simple_animal/complex_animal/C)
 	return

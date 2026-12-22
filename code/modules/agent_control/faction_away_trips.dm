@@ -197,7 +197,7 @@
 
 /// TRUE when they stand on the truck of the trip they are making.
 /datum/agent_character/disconnect/away/proc/on_trip_truck()
-	if (task != "trip" || QDELETED(work_spot) || !isturf(body.loc))
+	if (!(task in list("trip", "errand")) || QDELETED(work_spot) || !isturf(body.loc))
 		return FALSE
 	for (var/obj/structure/vehicleparts/frame/F in body.loc)
 		if (F.axis == work_spot)

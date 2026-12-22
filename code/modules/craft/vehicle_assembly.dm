@@ -299,7 +299,7 @@
 	if (S.refusal)
 		return
 	if (S.engine && engine != S.engine)
-		engine = S.engine
+		SET_LAZY(engine, S.engine)
 		engine.anchored = TRUE
 		if (istype(engine, /obj/structure/engine/internal))
 			engine.icon = 'icons/obj/vehicles/vehicleparts.dmi'
@@ -311,7 +311,7 @@
 			engine.update_icon()
 		.++
 	if (engine && S.tank && engine.fueltank != S.tank)
-		engine.fueltank = S.tank
+		SET_LAZY_ON(engine, fueltank, S.tank)
 		S.tank.anchored = TRUE
 		if (istype(src, /obj/structure/vehicleparts/axis/car))
 			S.tank.icon_state = "fueltank_incar"
@@ -319,20 +319,20 @@
 	if (S.seat && S.seat.wheel && wheel != S.seat.wheel)
 		S.seat.anchored = TRUE
 		S.seat.dir = dir
-		S.seat.axis = src
-		wheel = S.seat.wheel
-		wheel.control = vehicle_assembly_frame(get_turf(S.seat), src)
+		SET_LAZY_ON(S.seat, axis, src)
+		SET_LAZY(wheel, S.seat.wheel)
+		SET_LAZY_ON(wheel, control, vehicle_assembly_frame(get_turf(S.seat), src))
 		.++
 	if (S.helm && S.helm.ship != src)
 		S.helm.anchored = TRUE
 		S.helm.dir = dir
-		S.helm.ship = src
+		SET_LAZY_ON(S.helm, ship, src)
 		.++
 	for (var/obj/structure/vehicleparts/movement/sail/M in S.masts)
 		if (M in masts)
 			continue
 		masts += M
-		M.axis = src
+		SET_LAZY_ON(M, axis, src)
 		M.anchored = TRUE
 		M.dir = dir
 		M.update_icon()
@@ -350,11 +350,11 @@
 		. += B.fit()
 	for (var/obj/structure/vehicleparts/frame/F in S.frames)
 		for (var/obj/structure/lamp/lamp_small/tank/L in get_turf(F)) // any storey: a hull or vehicle carries its whole tile
-			L.connection = engine
+			SET_LAZY_ON(L, connection, engine)
 		for (var/obj/structure/vehicleparts/license_plate/P in get_turf(F)) // any storey: a hull or vehicle carries its whole tile
 			if (reg_number == "000")
 				new_number()
-			P.axis = src
+			SET_LAZY_ON(P, axis, src)
 			P.reg_number = reg_number
 			P.name = "[reg_number]"
 
@@ -371,7 +371,7 @@
 		return S.refusal
 	dir = facing
 	for (var/obj/structure/vehicleparts/frame/F in S.frames)
-		F.axis = src
+		SET_LAZY_ON(F, axis, src)
 		F.wreck_since = 0 // rebuilt into a vehicle, no longer a wreck (vehicle_wrecks.dm)
 		F.anchored = TRUE
 		F.dir = facing
@@ -390,7 +390,7 @@
 		if (vehicle_assembly_frame(T, src) in components)
 			continue
 		var/obj/effect/pseudovehicle/P = new(T)
-		P.link = src
+		SET_LAZY_ON(P, link, src)
 		P.dir = facing
 		components += P
 	check_matrix()
@@ -432,23 +432,23 @@
 		var/obj/structure/vehicleparts/frame/F = M.connected
 		if (istype(F))
 			if (F.mwheel == M)
-				F.mwheel = null
+				SET_LAZY_ON(F, mwheel, null)
 			M.forceMove(get_turf(F))
-		M.axis = null
-		M.connected = null
+		SET_LAZY_ON(M, axis, null)
+		SET_LAZY_ON(M, connected, null)
 		M.update_icon()
 	wheels = list()
 	for (var/obj/structure/turret/built/B in built_turrets())
 		B.release()
 	for (var/obj/structure/vehicleparts/movement/sail/M in masts)
-		M.axis = null
+		SET_LAZY_ON(M, axis, null)
 		M.anchored = FALSE
 		M.update_icon()
 	masts = list()
 	for (var/obj/O in components)
 		for (var/obj/structure/vehicleparts/shipwheel/W in get_turf(O)) // any storey: a hull or vehicle carries its whole tile
 			if (W.ship == src)
-				W.ship = null
+				SET_LAZY_ON(W, ship, null)
 				W.anchored = FALSE
 	for (var/obj/O in components)
 		if (istype(O, /obj/effect/pseudovehicle))
@@ -456,25 +456,25 @@
 			continue
 		var/obj/structure/vehicleparts/frame/F = O
 		if (istype(F) && F.axis == src)
-			F.axis = null
+			SET_LAZY_ON(F, axis, null)
 			F.name = initial(F.name)
 			F.update_icon()
 	components = list()
 	if (engine)
 		if (engine.fueltank)
 			engine.fueltank.anchored = FALSE
-			engine.fueltank = null
+			SET_LAZY_ON(engine, fueltank, null)
 		engine.on = FALSE
 		engine.anchored = FALSE
-		engine = null
+		SET_LAZY(engine, null)
 	if (wheel)
 		var/obj/structure/bed/chair/drivers/D = wheel.drivingchair
-		wheel.control = null
+		SET_LAZY_ON(wheel, control, null)
 		if (D)
-			D.axis = null
+			SET_LAZY_ON(D, axis, null)
 			D.anchored = FALSE
-		wheel = null
-	driver = null
+		SET_LAZY(wheel, null)
+	SET_LAZY(driver, null)
 	transporting = list()
 	corners = list(null, null, null, null)
 	matrix = list()

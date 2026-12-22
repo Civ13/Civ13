@@ -103,6 +103,10 @@
 
 /// Returns why this new character can't start here now, or null.
 /datum/agent_character/discord/lobby/proc/join_refusal()
+	if (!agent_player_links_current())
+		return "Linked accounts can't be checked right now. Try again in a minute."
+	if (discord_new_owner(discord) != owner || discord_entry_needed(owner) && discord_character_settled(owner))
+		return "Your linked BYOND account or character slot changed. Go back and open character setup again."
 	if (!lobby_join_round_open())
 		return "New characters can't start right now. Try again in a minute."
 	var/error = get_trait_selection_error(setup.traits)
@@ -254,12 +258,13 @@
 /// Returns the preferences a new character of owner starts from: a linked player's own, or fresh ones.
 /proc/discord_setup(owner)
 	var/datum/preferences/P = new
-	P.discord_made = TRUE
 	var/account = owner_key_account(owner)
 	if (!is_account_key(account))
 		P.client_ckey = account
 		if (P.load_preferences())
+			P.discord_made = TRUE // after loading, which starts every variable afresh
 			return P
+	P.discord_made = TRUE
 	P.client_ckey = null
 	P.randomize_appearance_for()
 	P.real_name = random_name(P.gender, P.species)

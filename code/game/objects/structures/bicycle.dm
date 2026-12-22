@@ -135,7 +135,7 @@ var/global/list/region_edge_bikes
 	// Creating a second set here would leave duplicate handlebars after load.
 	if (!persistence_saved_atom_construction)
 		dwheel = new control_type(src)
-		dwheel.origin = src
+		SET_LAZY_ON(dwheel, origin, src)
 
 /obj/structure/vehicle/bicycle/on_runtime_spawn()
 	..()
@@ -160,7 +160,7 @@ var/global/list/region_edge_bikes
 	update_overlay()
 	if (!istype(dwheel, control_type))
 		dwheel = new control_type(src)
-	dwheel.origin = src
+	SET_LAZY_ON(dwheel, origin, src)
 	if (!pedal_safety_timer)
 		safety_check()
 
@@ -212,9 +212,9 @@ var/global/list/region_edge_bikes
 		user.remove_from_mob(dwheel)
 		dwheel.forceMove(src)
 		return
-	driver = user
+	SET_LAZY(driver, user)
 	user.driver = TRUE
-	user.driver_vehicle = src
+	SET_LAZY_ON(user, driver_vehicle, src)
 	ontop += user
 	update_overlay()
 	update_icon()
@@ -347,9 +347,9 @@ var/global/list/region_edge_bikes
 			H.remove_from_mob(dwheel)
 			dwheel.forceMove(src)
 		H.driver = FALSE
-		H.driver_vehicle = null
+		SET_LAZY_ON(H, driver_vehicle, null)
 		ontop -= H
-		driver = null
+		SET_LAZY(driver, null)
 		H.pixel_y = 0
 		update_overlay()
 	return ..()

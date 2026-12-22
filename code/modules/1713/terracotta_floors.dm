@@ -75,7 +75,7 @@
 	var/tile_design_palette = null
 	var/tile_design_pixels = null
 	var/tile_design_author = null
-	var/tmp/obj/item/canvas/floor_tile/tile_design_editor = null
+	var/tmp/obj/item/canvas/floor_tile/tile_design_editor = null // owned
 
 /obj/covers/stone/slab/decorative/terracotta/persistence_runtime_var(key)
 	return key == "tile_design_editor" || ..()

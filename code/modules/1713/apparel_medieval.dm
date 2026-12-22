@@ -1787,7 +1787,7 @@
 	armor = list(melee = 5, arrow = 3, gun = FALSE, energy = 5, bomb = 5, bio = 5, rad = FALSE)
 	item_flags = NOSLIP
 	siemens_coefficient = 0.6
-	var/obj/item/weapon/handcuffs/chained = null
+	var/obj/item/weapon/handcuffs/chained = null // carried
 
 /// Attaches handcuffs cuffs to the geta from user, slowing the wearer.
 /obj/item/clothing/shoes/geta/proc/attach_cuffs(var/obj/item/weapon/handcuffs/cuffs, mob/user as mob)

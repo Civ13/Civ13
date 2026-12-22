@@ -280,7 +280,7 @@ WIKI_GUIDES = {
     'gamemodes/TDM_Barracks.md': 'tdm barracks loadout class classes kit unlock team deathmatch',
     'gamemodes/The_Art_of_the_Deal.md': 'art of the deal business corporation corporations disks money mode',
     'gamemodes/Deep_Crew.md': 'deep crew submarine sub mode outpost mission board reactor sonar crew',
-    'maps/Backrooms.md': 'backrooms liminal facility listener attendant guest marker service panel escape pool hall car park birthday party team scattered round type vote',
+    'maps/Backrooms.md': 'backrooms liminal facility listener attendant guest marker service panel escape pool hall car park birthday party team scattered round type vote dead play as creature come back',
     'regions/Europe.md': 'europe european land region continent climate resources coal calamine',
     'regions/Africa.md': 'africa african land region continent climate resources desert savanna',
     'regions/Asia.md': 'asia asian land region continent climate resources steppe',

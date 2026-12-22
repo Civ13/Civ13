@@ -58,6 +58,9 @@ class DiscordWatchSource(unittest.TestCase):
             self.assertLess(opened.index(check), opened.index("L = new"), check)
         self.assertIn("agent_control.discord_new_refusal(discord, owner, device)", LOBBY.split("/proc/join_refusal()", 1)[1].split("\n/", 1)[0])
         self.assertIn("recheck_entry()", PLAY.split("/proc/watch_page()", 1)[1].split("\n/", 1)[0])
+        # The slot must still be theirs when the character is made, and a ban ends a view that is open.
+        self.assertIn("discord_new_owner(discord) != owner", LOBBY.split("/proc/join_refusal()", 1)[1].split("\n/", 1)[0])
+        self.assertIn("world.time >= W.next_bans", WATCH)
         # An answer that never came, or makes no sense, is never a yes.
         asked = ENTRY.split("/datum/agent_control/proc/discord_entry(", 1)[1].split("\n/", 1)[0]
         self.assertIn('return list("no", ', asked)
@@ -69,6 +72,8 @@ class DiscordWatchSource(unittest.TestCase):
         choose = ADOPTION.split("/proc/discord_character_choose(", 1)[1].split("\n/", 1)[0]
         self.assertEqual(choose.count("discord_character_lose_refusal(owner, lost)"), 2)  # before and after the question
         self.assertLess(choose.index("WWinput("), choose.index("discord_character_retire("))
+        # Only the land a character is in knows whether they may be given up.
+        self.assertIn('if ("away")', ADOPTION.split("/proc/discord_character_lose_refusal(", 1)[1].split("\n/", 1)[0])
         slots = (ROOT / "code/modules/accolades/character_slots.dm").read_text(encoding="utf-8")
         restore = slots.split("/client/proc/character_slot_restore()", 1)[1].split("\n/", 1)[0]
         self.assertLess(restore.index("discord_character_settle(ckey, src)"), restore.index("character_slot_state(ckey)"))

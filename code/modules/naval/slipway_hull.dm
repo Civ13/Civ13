@@ -158,7 +158,7 @@
 		var/obj/item/weapon/reagent_containers/glass/barrel/tank = new(bunker_at)
 		tank.loft_item_put_up(-1)
 		tank.anchored = TRUE
-		E.fueltank = tank
+		SET_LAZY_ON(E, fueltank, tank)
 		if (fuel > 0)
 			tank.reagents.add_reagent("diesel", min(fuel, tank.volume))
 	// She comes off the ways with her sides closed (hull_sides.dm).

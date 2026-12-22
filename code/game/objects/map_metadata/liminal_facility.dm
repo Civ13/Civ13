@@ -286,6 +286,7 @@
 			prepare()
 			place_threat(world.time)
 			advance(world.time)
+			offer_creatures()
 	finish()
 
 /obj/map_metadata/liminal_facility/update_win_condition()

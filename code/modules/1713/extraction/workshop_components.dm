@@ -5,7 +5,7 @@
 	icon = 'icons/obj/vehicles/vehicleparts.dmi'
 	icon_state = "wheel_t_dark"
 	w_class = ITEM_SIZE_HUGE
-	var/tmp/obj/structure/vehicleparts/movement/wheel
+	var/tmp/obj/structure/vehicleparts/movement/wheel // carried
 	New()
 		..()
 		wheel = new(src)

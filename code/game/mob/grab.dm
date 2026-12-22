@@ -16,9 +16,9 @@
 	icon = 'icons/mob/screen/1713Style.dmi'
 	icon_state = "reinforce"
 	flags = FALSE
-	var/obj/screen/grab/hud = null
+	var/obj/screen/grab/hud = null // owned
 	var/mob/living/affecting = null
-	var/mob/living/human/assailant = null
+	var/mob/living/human/assailant = null // holder
 	var/state = GRAB_PASSIVE
 	var/allow_upgrade = TRUE
 	var/last_action = FALSE

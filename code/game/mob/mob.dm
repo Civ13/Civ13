@@ -652,8 +652,8 @@
 	set category = "IC"
 
 	if (pulling)
-		pulling.pulledby = null
-		pulling = null
+		SET_LAZY_ON(pulling, pulledby, null)
+		SET_LAZY(pulling, null)
 		/*if (pullin)
 			pullin.icon_state = "pull0"*/
 
@@ -716,8 +716,8 @@
 		if (pulling_old == AM)
 			return
 
-	pulling = AM
-	AM.pulledby = src
+	SET_LAZY(pulling, AM)
+	SET_LAZY_ON(AM, pulledby, src)
 
 	/*if (pullin)
 		pullin.icon_state = "pull1"*/

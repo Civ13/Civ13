@@ -17,7 +17,7 @@
 	var/contractor = FALSE
 	// Assigned once at spawn. Neutral contacts become hostile only on attack.
 	var/pmc_contact_hostile = FALSE
-	var/tmp/obj/item/extraction_salvage/carried_salvage
+	var/tmp/obj/item/extraction_salvage/carried_salvage // carried
 	var/tmp/mob/living/aggressor
 	var/tmp/list/hostile_entities = list()
 	var/tmp/next_decision = 0

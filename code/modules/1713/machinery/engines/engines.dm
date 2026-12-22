@@ -46,7 +46,7 @@
 	var/enginetype = "external" //internal or external. External requires a separate combustion source.
 	var/list/connections = list() // what this engine is connected to. cam be an axis, oil well, etc.
 
-	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank //only used for internal combustion, but needs to be here because its checked by vehicles
+	LAZY_VAR(/obj/item/weapon/reagent_containers/glass/barrel, fueltank)  //only used for internal combustion, but needs to be here because its checked by vehicles
 	var/on = FALSE
 	var/waterlogged = FALSE // saved; pumping out the hull does not service an engine
 	var/tmp/run_generation = 0
@@ -353,10 +353,10 @@
 			if (F.axis)
 				if (anchored)
 					if (!F.axis.engine)
-						F.axis.engine = src
+						SET_LAZY_ON(F.axis, engine, src)
 				else
 					if (F.axis && F.axis.engine && F.axis.engine == src)
-						F.axis.engine = null
+						SET_LAZY_ON(F.axis, engine, null)
 		return
 	else if (istype(W, /obj/item/stack/cable_coil))
 		if (!anchored)

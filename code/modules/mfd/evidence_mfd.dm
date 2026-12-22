@@ -24,7 +24,7 @@
 #define EVIDENCE_LINKS 40
 #define EVIDENCE_NOTE_MAX 80
 
-/mob/living/human/var/tmp/obj/evidence_board/evidence_board = null
+/mob/living/human/var/tmp/obj/evidence_board/evidence_board = null // owned
 // The case board: list("pins" = list(list("k" = "p"|"t", "id" = token or memory id, "n" = note)), "links" = list(list("a" = pin id, "b" = pin id, "n" = label)))
 /mob/living/human/var/list/case_board = null
 

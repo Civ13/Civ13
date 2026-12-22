@@ -250,7 +250,7 @@
 				I.connections |= C
 				I.turflist |= C
 			if ("lamp", "sump", "dive_station", "sonar", "reactor_desk")
-				D.powersource = C
+				SET_LAZY_ON(D, powersource, C)
 	for (var/obj/structure/cable/C in resolved)
 		C.power_consumers.Cut()
 		C.rebuild_supply()

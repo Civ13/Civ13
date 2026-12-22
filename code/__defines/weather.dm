@@ -16,7 +16,8 @@
 #define WEATHER_SMOG 4
 
 // Moving weather systems (code/modules/1713/weather_systems.dm).
-#define WEATHER_SYSTEM_MAX 6
+#define WEATHER_SYSTEM_MAX 48 // everything over a map, neighbours' storms included
+#define WEATHER_STORM_PLACES_MAX 26 // storms a land makes itself: one per 40,000 tiles up to this
 #define WEATHER_SYSTEM_STORM "storm"
 #define WEATHER_SYSTEM_HEAT "heat"
 /// Pressure centres (code/modules/1713/weather_fronts.dm).

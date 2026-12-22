@@ -37,7 +37,7 @@
 	var/tmp/charging = FALSE
 
 /obj/structure/inductive_pad/persistence_runtime_var(key)
-	return key == "charging" || key == "powersource" || ..()
+	return key == "charging" || key == "powersource_ref" || ..()
 
 /obj/structure/inductive_pad/update_icon()
 	icon_state = charging ? "inductive_pad_on" : "inductive_pad"
@@ -49,14 +49,14 @@
 	var/obj/structure/cable/C = restored_port_cable(src, TRUE)
 	if (!C)
 		return FALSE
-	powersource = C
+	SET_LAZY(powersource, C)
 	C.connections |= src
 	return TRUE
 
 /// Leaves the cable on this tile and drops its reservation.
 /obj/structure/inductive_pad/proc/detach_cable()
 	var/obj/structure/cable/C = powersource
-	powersource = null
+	SET_LAZY(powersource, null)
 	charging = FALSE
 	update_icon()
 	if (C && !QDELETED(C))
@@ -65,7 +65,7 @@
 
 /obj/structure/inductive_pad/after_load()
 	..()
-	powersource = null
+	SET_LAZY(powersource, null)
 	attach_cable()
 
 /obj/structure/inductive_pad/Destroy()
