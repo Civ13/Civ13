@@ -678,9 +678,7 @@ var/global/list/postwar_air_conditioners
 	if (!C || !now_playing || !now_playing.track)
 		return
 	var/sound/S = sound(file(now_playing.track), FALSE, FALSE, POSTWAR_MUSIC_CHANNEL, POSTWAR_MUSIC_VOLUME)
-#ifndef OPENDREAM
 	S.offset = max(0, (world.time - track_started) / 10) // someone walking in hears it from where it is
-#endif
 	C << S
 
 /// Stops the music for all listeners and powers the player down, showing message.

@@ -79,7 +79,7 @@ side (absolute compiler and daemon paths, no PATH change, no install over OLD).
    - New `docs/byond-<major><build>.md` with pinned bytes, release-note
      summary, Kestrel identity and the rehearsal result.
 4. Launcher and DLL package audit: run the launcher tests in
-   `tools/opendream-client/native/tests/` and its `test_release.py`. The
+   `tools/launcher/native/tests/` and its `test_release.py`. The
    launcher always embeds the pin at build time, so a re-pin only reaches
    installed launchers in a new release: bump the launcher version (both
    `native/version.json` and `native/Civ13.Launcher.csproj`) in the launcher

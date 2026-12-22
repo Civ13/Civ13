@@ -139,4 +139,4 @@ bundle with `scripts/check-game-evidence.py` under its existing schema. A bundle
 validator proves consistency, not gameplay acceptance. Refresh affected checks
 for changed implementation bytes; reuse unchanged browser evidence with its
 original head. Missing native evidence is a report limit, not an invented source
-merge gate. OpenDream remains out of scope.
+merge gate.

@@ -21,7 +21,7 @@ independent verification record.
   There are **12 `.tmpl` files: 10 screens and two layouts**; the thirteenth
   directory entry is `TemplatesGuide.txt`, not an interface.
 - Scope is those ten screens and their reusable UI foundation. Ordinary
-  `browse()` windows, chat, HUD, launcher and OpenDream runtime are not migrated.
+  `browse()` windows, chat, HUD and launcher are not migrated.
   No gameplay, map, persistence, or /tg/ machine implementation is imported.
 - The converted producers instantiate the modern adapter by default. Browser
   capability checks select classic fallback when needed; this is not an opt-in
@@ -108,7 +108,7 @@ NanoUI otherwise; a manual fallback remains available if load/render fails.
 Browser capability negotiation must not grant additional server permissions.
 Test unsupported/unknown UA, failed bundles and missing modern APIs, without
 silently presenting a blank window or falsely claiming modern compatibility.
-Native BYOND and OpenDream remain unverified; browser automation is not proof.
+Native BYOND remains unverified; browser automation is not proof.
 
 Test startup updates before scripts load, malformed data, Unicode and HTML-like
 names, empty lists, large inventories, repeated actions, Cancel/Close/reopen,
@@ -142,8 +142,8 @@ or security-setting changes are authorized.
 - [ ] Source/lint/build tests pass; generated assets match source.
 - [ ] Current-head hosted compilation and applicable CI results are recorded.
 - [ ] Independent review findings are resolved and reported.
-- [ ] Native BYOND 516.1688/in-game rendering, focus, cache, logout/transfer and
-      OpenDream compatibility are explicitly reported as not run unless separately
+- [ ] Native BYOND 516.1688/in-game rendering, focus, cache and logout/transfer
+      are explicitly reported as not run unless separately
       authorized and actually exercised. They are not inferred from browser tests.
 
 Rollback is to select the retained legacy renderer or revert the migration
@@ -183,7 +183,7 @@ show research, faction creation, chemistry and warehouse using fictional data.
 Reuse the [gallery and provenance](../screenshots/README.md): captures came from
 `9bc71d86c38a1560bd3c23e80acacd7ba6a1c282` with unchanged production assets,
 and were committed at the reviewed head. These are cloud browser screenshots,
-not native BYOND/OpenDream screenshots or acceptance of all ten screens.
+not native BYOND screenshots or acceptance of all ten screens.
 
 Independent review found a research ancestor-highlighting mismatch and a
 bootstrap-outage fallback gap; both were corrected with focused regressions.
@@ -197,8 +197,7 @@ Native BYOND 516.1688 acceptance is **not run**: actual ready -> snapshot ->
 action -> update delivery, automatic/manual fallback and classic reopen,
 cold/warm cache, focus, close/logout/mob transfer, stale generations and
 multi-chunk faction stroke/undo ordering remain unverified. Compilation and
-browser results do not prove these behaviors. OpenDream compatibility is also
-unverified and is not included in the native plan. See the bounded
+browser results do not prove these behaviors. See the bounded
 [native acceptance scene plan](native-acceptance.md), which prepares future work
 without launching a compiler, daemon or client. Current-master integration
 requires reconciliation and refreshed evidence if implementation bytes change.

@@ -2,7 +2,9 @@
 // Hidden mechanic: keep it out of changelog lines and the wiki.
 
 /client/proc/divine_recent_uses_page(claim)
-	var/list/lines = islist(divine_recent_uses) ? divine_recent_uses[claim] : null
+	var/list/lines = list()
+	for (var/list/row in (islist(divine_recent_uses) ? divine_recent_uses[claim] : null))
+		lines += row[divine_staff_client(src) ? "staff" : "god"] // divine_god_role.dm: no keys for God-role players
 	to_chat(src, "<b>Recent free uses by followers of [divine_label_for(claim)] in this world:</b><br>[length(lines) ? jointext(lines, "<br>") : "none"]")
 
 /client/proc/divine_follower_permissions(claim)
