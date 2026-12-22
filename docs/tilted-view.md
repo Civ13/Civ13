@@ -52,8 +52,9 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
 - A vehicle lies on the ground like the pictures there, and so do its roof and turret (`vehicles.dm`). Seats, fuel tanks and
   crew under a vehicle's roof lie with it, since `TILT_PLANE` would show them through the roof.
 - While a vehicle's turn is drawn (`craft/turn_swing.dm`), the solid things that turn with it are turned about their tile's
-  middle by their foot only (`swinging.dm`), and so are those on a ship that leans on her course. Walls and upper floors
-  (`raised_pieces()`) don't do that yet.
+  middle by their foot only (`swinging.dm`), and so are those on a ship that leans on her course. The walls, upper decks
+  and roofs of a ship's cabins hang on her deck and not on the tile, are kept with her from tile to tile, and turn and lean the
+  same way (`carried.dm`).
 - People whose limbs move (walking, dancing, work, blows) are drawn from a rig for each quarter some player near has turned to
   (`code/game/mob/living/carbon/human/dance_views.dm`), so everybody sees the right side of the body. A side nobody has looked at
   for ten seconds goes. With 120 dancers, each further side costs about as much as the dancing itself.

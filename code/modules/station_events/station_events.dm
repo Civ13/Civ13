@@ -31,6 +31,8 @@
 	var/datum/station_goal/goal = null
 	var/tmp/timer_id = null
 	var/tmp/storm_until = 0
+	var/tmp/storm_left = null // how long the storm had to run when the station's time stopped
+	var/tmp/list/waiting = list() // strikes and storms booked: list(timer id, or null while time stands still; callback; time left)
 
 /proc/station_events()
 	var/static/datum/station_events/events = null
@@ -55,6 +57,40 @@
 	if (timer_id)
 		deltimer(timer_id)
 	timer_id = addtimer(CALLBACK(src, PROC_REF(fire)), delay, TIMER_STOPPABLE)
+
+/// Runs what after delay of the station's own time: pause() holds it and resume() books it again.
+/datum/station_events/proc/book(datum/callback/what, delay)
+	var/list/wait = list(null, what, delay)
+	waiting += list(wait)
+	book_wait(wait)
+
+/datum/station_events/proc/book_wait(list/wait)
+	wait[1] = addtimer(CALLBACK(src, PROC_REF(wait_over), wait), wait[3], TIMER_STOPPABLE)
+
+/datum/station_events/proc/wait_over(list/wait)
+	waiting -= list(wait)
+	var/datum/callback/what = wait[2]
+	what.Invoke()
+
+/// Holds a warned strike or storm, and a storm under way, where it stands. Called again, it holds only what was booked since.
+/datum/station_events/proc/pause()
+	for (var/list/wait in waiting)
+		if (wait[1])
+			wait[3] = max(1, timeleft(wait[1]) || 1)
+			deltimer(wait[1])
+			wait[1] = null
+	if (storm_until)
+		storm_left = max(0, storm_until - world.time)
+		storm_until = 0
+
+/// Goes on from where pause() left off.
+/datum/station_events/proc/resume()
+	if (!isnull(storm_left))
+		storm_until = world.time + storm_left
+		storm_left = null
+	for (var/list/wait in waiting)
+		if (!wait[1])
+			book_wait(wait)
 
 /// Returns the events to draw from: kind -> weight.
 /proc/station_event_kinds()
@@ -149,7 +185,7 @@
 		if (A != first && get_dist(A, first) <= STATION_DEBRIS_SPREAD)
 			hits += A
 	station_announce("DEBRIS ALERT", "A debris field will cross our orbit in one minute. Expect hull strikes on [station_hull_deck(first, storey)]. Suit up and stand clear of the outer rooms.")
-	addtimer(CALLBACK(src, PROC_REF(debris_strike), hits, storey), STATION_EVENT_WARNING)
+	book(CALLBACK(src, PROC_REF(debris_strike), hits, storey), STATION_EVENT_WARNING)
 	return TRUE
 
 /// Hits each spot on storey unless a point defence shoots the debris down. Returns the number of holes made.
@@ -225,7 +261,7 @@
 	if (storm_until > world.time)
 		return FALSE
 	station_announce("RADIATION STORM", "A radiation storm will reach the station in one minute and last three minutes. Get into maintenance or a suit until it passes.")
-	addtimer(CALLBACK(src, PROC_REF(storm_begin)), STATION_EVENT_WARNING)
+	book(CALLBACK(src, PROC_REF(storm_begin)), STATION_EVENT_WARNING)
 	return TRUE
 
 /datum/station_events/proc/storm_begin()
@@ -235,6 +271,7 @@
 /// Doses everyone the storm reaches and books the next pulse until it passes. Returns the number dosed.
 /datum/station_events/proc/storm_pulse()
 	if (world.time >= storm_until)
+		storm_until = 0
 		station_announce("RADIATION STORM", "The radiation storm has passed. It is safe to leave shelter.")
 		return 0
 	. = 0
@@ -246,7 +283,7 @@
 			continue
 		H.rad_act(STATION_STORM_DOSE)
 		.++
-	addtimer(CALLBACK(src, PROC_REF(storm_pulse)), STATION_STORM_PULSE)
+	book(CALLBACK(src, PROC_REF(storm_pulse)), STATION_STORM_PULSE)
 
 // ---------------------------------------------------------------- station goal
 

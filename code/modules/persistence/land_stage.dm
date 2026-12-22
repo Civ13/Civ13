@@ -38,12 +38,12 @@ var/global/list/land_suggestions_told = list() // region id -> the suggestion ad
 	// within a minute, with no restart. config/shard_region.json catches up at the
 	// next config-apply or setup.
 	var/main = result["mainland"]
-	if(istext(main) && main != shard_group.mainland && shard_id_valid(main) && (main == shard_group.region || (main in shard_group.peers)))
+	if(istext(main) && main != shard_group.mainland && region_id_valid(main) && (main == shard_group.region || (main in shard_group.peers)))
 		log_game("Region group: the mainland is now [main] (was [shard_group.mainland]).")
 		shard_group.mainland = main
 	// The host can move the start region while worlds run (launcher Start region).
 	var/start = result["start_region"]
-	if(istext(start) && shard_id_valid(start) && (start == shard_group.region || (start in shard_group.peers)))
+	if(istext(start) && region_id_valid(start) && (start == shard_group.region || (start in shard_group.peers)))
 		shard_group.start_region = start
 	var/list/lands = result["lands"]
 	if(!islist(lands))
@@ -51,7 +51,7 @@ var/global/list/land_suggestions_told = list() // region id -> the suggestion ad
 	var/list/clean = list()
 	for(var/id in lands)
 		var/list/entry = lands[id]
-		if(!shard_id_valid(id) || !islist(entry) || !((entry["stage"] in land_stage_names()) || entry["stage"] == "MAINLAND"))
+		if(!region_id_valid(id) || !islist(entry) || !((entry["stage"] in land_stage_names()) || entry["stage"] == "MAINLAND"))
 			continue
 		clean[id] = list("stage" = entry["stage"], "paused" = entry["paused"] ? TRUE : FALSE,
 			"by" = istext(entry["by"]) ? ckey(entry["by"]) : null, "at" = isnum(entry["at"]) ? entry["at"] : 0,
@@ -59,7 +59,7 @@ var/global/list/land_suggestions_told = list() // region id -> the suggestion ad
 	var/list/waiting = list()
 	if(islist(result["pending"]))
 		for(var/list/request in result["pending"])
-			if(islist(request) && shard_id_valid(request["region"]) && (request["stage"] in land_stage_names()))
+			if(islist(request) && region_id_valid(request["region"]) && (request["stage"] in land_stage_names()))
 				waiting += list(list("region" = request["region"], "stage" = request["stage"], "paused" = request["paused"] ? TRUE : FALSE))
 	land_stages = clean
 	land_stage_pending = waiting

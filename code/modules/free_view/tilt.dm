@@ -145,6 +145,8 @@
 			at = list(4, 3)
 		if ("right")
 			at = list(2, 1)
+		if ("back")
+			at = list(1, 4)
 		else
 			at = list(3, 2, 4, 1)
 	for (var/k = 1 to at.len)
@@ -263,6 +265,8 @@
 	var/k = tall / 32
 	var/mid = up + tall / 2
 	switch (side)
+		if ("back")
+			return matrix(-1, k * qx, mid * qx, 0, k * qy, mid * qy + 16)
 		if ("left")
 			return matrix(0, k * qx, mid * qx - 16, -1, k * qy, mid * qy)
 		if ("right")
@@ -273,8 +277,19 @@
 /datum/free_view/proc/run_raised(list/piece, list/angles, each, list/sets)
 	if (run_later || !piece[8]) // one that only hides a thing (blank_piece()) shows nothing
 		return
-	if (swings.len && piece.len > 9 && run_swinging(piece, angles, each))
+	if ((piece.len > 9 ? swings.len : swing_tiles.len) && run_swinging(piece, angles, each))
 		return
+	if (piece.len == 9)
+		var/image/I = piece[1]
+		var/lean = isturf(I.loc) ? 0 : leaning_tiles[get_turf(I.loc)]
+		if (lean)
+			run_leaning(piece, lean, angles, each)
+			return
+		if (piece[2] == "back")
+			I.alpha = 0 // of a vehicle that lies square again
+			return
+		if (ismovable(I.loc))
+			I.alpha = 255
 	var/key = "[piece[2]],[piece[3]],[piece[4]]"
 	var/list/M = sets[key]
 	if (!M)
@@ -387,11 +402,14 @@
 				unseen += T
 			continue
 		var/cut = tilt_cut(T)
-		var/key = "[cut],[ground_of(T)]"
+		var/list/turned = swing_tiles[T]
+		var/atom/movable/carrier = free_view_carrier(T)
+		var/lean = carrier == T ? 0 : tilt_lean(carrier)
+		var/key = "[cut],[ground_of(T)],[turned ? turned[1] : null],[!!lean]"
 		for (var/way in near_ways)
 			var/turf/N = get_step(T, way)
 			key += N ? ",[tilt_cut(N)]" : ","
-		var/same = had && had[TILT_REC_KEY] == key
+		var/same = had && had[TILT_REC_KEY] == key && !(reorder && turned)
 		var/made_from = stale || !same ? site_marks(T) : null
 		if (same && stale && had[TILT_REC_MARKS] == made_from && had[TILT_REC_AGE] < TILT_REMAKE)
 			// Nothing changed on it or beside it, and pictures made again would all have to be sent again.
@@ -399,10 +417,15 @@
 			stale = FALSE
 		if (same && !stale)
 			if (reorder)
+				var/more = lean ? lean_layers(carrier) : 0
 				for (var/list/piece in had[TILT_REC_PIECES])
 					var/image/I = piece[1]
-					I.layer = tilt_layer(T, piece[6], piece[5])
+					I.layer = tilt_layer(T, piece[6], piece[5]) + more
 			continue
+		if (carrier == T)
+			leaning_tiles -= T
+		else
+			leaning_tiles[T] = lean
 		var/list/pieces = raised_pieces(T, cut)
 		if (had)
 			for (var/list/piece in had[TILT_REC_PIECES])
@@ -482,7 +505,7 @@
 /// Returns a text for what the raised pieces of T are made from: T, and the tiles its sides face with how far those are cut away.
 /datum/free_view/proc/site_marks(turf/T)
 	. = "[marks[T]]"
-	for (var/side in list("front", "left", "right"))
+	for (var/side in list("front", "left", "right", "back"))
 		var/turf/N = beside(T, side)
 		. += N ? ",[marks[N]] [tilt_cut(N)]" : ","
 
@@ -500,9 +523,14 @@
 /// Returns the raised piece for the roof of T, or null when it has none.
 /datum/free_view/proc/roof_piece(turf/T)
 	var/list/parts = site_parts(T)
-	if (!parts || !parts[5])
+	if (!parts)
 		return null
-	return raised_piece(T, null, side_view_colour(parts[5]), "top", (parts[4] + 1) * TILT_STOREY, 0, TILT_CREATURES, parts[4])
+	var/top = parts[4]
+	if (parts[5])
+		return raised_piece(free_view_carrier(T), null, side_view_colour(parts[5]), "top", (top + 1) * TILT_STOREY, 0, TILT_CREATURES, top)
+	// A ship's cabin has her upper deck for a roof.
+	var/obj/deck = parts[3]["[top]"]
+	return istype(deck, /obj/structure/loft/upper_deck) ? floor_piece(T, deck, top * TILT_STOREY, top) : null
 
 /// Works out what is cut away for the player this look: the sides of a tile that face the viewer, and the buildings and walls that would hide the player.
 /datum/free_view/proc/cut_update(bearing, list/own)
@@ -627,7 +655,7 @@
 
 /// Returns the turf one tile to a side of T on this screen.
 /datum/free_view/proc/beside(turf/T, side)
-	var/way = quarter + (side == "front" ? 180 : side == "right" ? 90 : 270)
+	var/way = quarter + (side == "front" ? 180 : side == "right" ? 90 : side == "left" ? 270 : 0)
 	return get_step(T, angle2dir(way % 360))
 
 /// Returns what a tile shows raised, as list(list(image, side, up, tall, part, storey, colour, the turf whose light it takes, that light)): its walls up to storey cut (a half: whole up to there, and open above), its upper floors and its roof.
@@ -648,7 +676,8 @@
 	// The walls beside it, and how high those are left: a side is only drawn where it shows.
 	var/list/next = list()
 	var/list/next_cut = list()
-	for (var/side in list("front", "left", "right"))
+	var/atom/base = free_view_carrier(T)
+	for (var/side in swing_tiles[T] || leaning_tiles[T] ? list("front", "left", "right", "back") : list("front", "left", "right"))
 		var/turf/N = beside(T, side)
 		var/list/beyond = N ? site_parts(N) : null
 		next[side] = beyond ? beyond[1] : list()
@@ -666,14 +695,14 @@
 			continue
 		var/tall = stub ? TILT_STUB : TILT_STOREY
 		var/colour = side_view_colour(wall)
-		var/atom/hung = s ? T : (opening || wall)
+		var/atom/hung = s ? base : (opening || wall)
 		for (var/side in next)
 			if (next[side]["[s]"] && (stub || next_cut[side] > s))
 				continue
 			. += list(raised_piece(hung, opening, side_view_blend(colour, "#000000", side == "front" ? 0.1 : 0.3), side, up, tall, TILT_FACE, s, FALSE, beside(T, side) || T))
 		. += list(raised_piece(hung, null, side_view_blend(colour, "#000000", 0.4), "top", up + tall, 0, TILT_TOP, s, !s))
 	if (roof && cut > top + 1)
-		. += list(raised_piece(T, null, side_view_colour(roof), "top", (top + 1) * TILT_STOREY, 0, TILT_CREATURES, top))
+		. += list(raised_piece(base, null, side_view_colour(roof), "top", (top + 1) * TILT_STOREY, 0, TILT_CREATURES, top))
 
 /// Returns the raised piece for upper floor boards on storey s of T, with the picture of what is laid there.
 /datum/free_view/proc/floor_piece(turf/T, obj/boards, up, s)
@@ -681,7 +710,7 @@
 	for (var/obj/covers/C in T) // any storey
 		if (floor_up(C) && storey_of(C) == s)
 			top = C
-	. = raised_piece(T, null, "#ffffff", "laid", up, 0, TILT_TOP, s)
+	. = raised_piece(free_view_carrier(T), null, "#ffffff", "laid", up, 0, TILT_TOP, s)
 	var/mutable_appearance/M = new
 	M.icon = tilt_floor_picture(top)
 	M.color = top.color

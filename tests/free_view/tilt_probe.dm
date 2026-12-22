@@ -317,6 +317,70 @@ var/tilt_runtime_error = FALSE
 	map.terrain_height_file = null
 	map.terrain_heights_cache = null
 
+	// ---- A ship's cabin: two tiles of deck, the first with a wall, an upper deck and a wall on that ----
+	var/turf/stern = locate(22, 5, 1)
+	var/turf/bow = locate(22, 6, 1)
+	var/turf/ahead = locate(22, 7, 1)
+	var/list/aboard = list()
+	for (var/turf/T in list(stern, bow))
+		var/obj/covers/repairedfloor/ship/plank = new(T)
+		plank.afloat = TRUE
+		aboard += list(plank, new /obj/covers/brick_wall(T), new /obj/roof/wood(T), new /obj/structure/loft/upper_deck(T), new /obj/structure/loft/wall/built(T))
+	var/datum/free_view/ship = new(null)
+	ship.reader = new /datum/side_view(null, null)
+	ship.centre = stern
+	tilt_check(free_view_carrier(ahead) == ahead && istype(free_view_carrier(stern), /obj/covers/repairedfloor/ship), "what stands on a ship hangs on her deck, and elsewhere on the ground")
+	tilt_check(!ship.reader.tile_parts(stern, 0)[5], "the roof under an upper deck is not drawn over it")
+	for (var/turf/T in list(stern, bow, ahead))
+		ship.scanned[T] = 1000
+	for (var/turf/T in list(stern, bow))
+		ship.sites[T] = ship.tilt_site(T)
+		ship.reader.building_level(T)
+		ship.raised[T] = list("kept", ship.raised_pieces(T, 99))
+	var/list/kept = ship.raised[bow]
+	var/hung = 0
+	var/above_deck = 0
+	for (var/list/piece in kept[2])
+		if (piece[3] >= TILT_STOREY && piece[6])
+			above_deck++
+			var/image/I = piece[1]
+			hung += I.loc == aboard[6]
+	tilt_check(above_deck && hung == above_deck, "her upper walls go where her deck goes ([hung] of [above_deck])")
+	ship.swing_tiles[stern] = list(0, 10, 3, 90, 0, 0)
+	var/list/sides = list()
+	for (var/list/piece in ship.raised_pieces(stern, 99))
+		sides[piece[2]] = TRUE
+	tilt_check(!sides["back"] && sides["front"], "a wall that turns has no side toward the wall behind it")
+	ship.swing_tiles = list()
+	ship.swing_tiles[bow] = list(0, 10, 3, 90, 0, 1)
+	sides = list()
+	for (var/list/piece in ship.raised_pieces(bow, 99))
+		sides[piece[2]] = TRUE
+	tilt_check(sides["back"] && !sides["front"], "and one that is open behind has a back")
+	ship.swing_tiles = list()
+	for (var/obj/O in aboard)
+		O.loc = get_step(O, NORTH)
+	ship.carried(list(stern, bow, null), list(bow, ahead, null))
+	tilt_check(ship.raised[ahead] == kept && ship.raised[bow] && !ship.raised[stern] && !ship.scanned[stern] && ship.sites[ahead], "when she moves on, her cabin is kept with its new tiles")
+	tilt_check(!isnull(ship.reader.building_level(ahead)) && ship.reader.buildings[ahead] == ship.reader.buildings[bow] && isnull(ship.reader.building_level(stern)), "and is still one building")
+	var/lit = 0
+	for (var/list/piece in kept[2])
+		var/turf/by_light = piece[8]
+		if (by_light && get_dist(by_light, ahead) <= 1 && by_light.y >= bow.y)
+			lit++
+		else if (!by_light)
+			lit++
+	tilt_check(lit == length(kept[2]), "in the light of where she is ([lit] of [length(kept[2])])")
+	for (var/side in list("front", "left", "right", "back", "top"))
+		var/list/place = ship.raised_place(side)
+		var/matrix/A = tilt_face_matrix(place, 25, TILT_SQUASH, 10, side == "top" ? 0 : 64)
+		var/matrix/B = tilt_matrix(side, 25, TILT_SQUASH, 10, side == "top" ? 0 : 64)
+		tilt_check(tilt_near(list(A.a, A.b), list(B.a, B.b)) && tilt_near(list(A.d, A.e), list(B.d, B.e)) && tilt_near(list(A.c, A.f), list(B.c, B.f)), "the [side] of a wall is in the same place turning and at rest")
+	tilt_check(tilt_faces_viewer(ship.raised_place("front"), 0) && !tilt_faces_viewer(ship.raised_place("back"), 0) && tilt_faces_viewer(tilt_place_turned(ship.raised_place("back"), 180), 0), "a wall's back comes into sight as it turns round")
+	tilt_check(tilt_faces_viewer(ship.raised_place("left"), 30) != tilt_faces_viewer(ship.raised_place("right"), 30), "of its two ends one is in sight")
+	QDEL_LIST(aboard)
+	qdel(ship)
+
 	// ---- What is cut away: a house of two rooms, x 10 to 18, y 10 to 16, with a wall between at x 14 ----
 	for (var/x = 10 to 18)
 		for (var/y = 10 to 16)

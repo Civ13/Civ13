@@ -33,11 +33,11 @@ test('actual edited PR event CLI rejects the incident and accepts corrected same
 });
 
 test('publisher queue guard keeps the manifest queue and the self-emptying merge queue', () => {
-  const manifest = 'concurrency:\n  group: discord-changelog\n  cancel-in-progress: false\n  queue: max\njobs:\n';
+  const manifest = 'concurrency:\n  group: discord-changelog-shipped\n  cancel-in-progress: false\n  queue: max\njobs:\n';
   const merge = 'concurrency:\n  group: discord-changelog-catch-up\n  cancel-in-progress: false\njobs:\n';
   const files = { 'changelog.yml': manifest, 'changelog-merge.yml': merge };
   checkQueues(files);
-  for (const invalid of [manifest.replace('max', 'single'), manifest.replace('false', 'true'), manifest.replace('  queue: max\n', ''), manifest.replace('discord-changelog', 'another-group')]) assert.throws(() => checkQueues({ ...files, 'changelog.yml': invalid }));
+  for (const invalid of [manifest.replace('max', 'single'), manifest.replace('false', 'true'), manifest.replace('  queue: max\n', ''), manifest.replace('discord-changelog-shipped', 'another-group')]) assert.throws(() => checkQueues({ ...files, 'changelog.yml': invalid }));
   for (const invalid of [manifest, merge.replace('false', 'true'), merge.replace('jobs:', '  queue: max\njobs:'), merge.replace('-catch-up', '')]) assert.throws(() => checkQueues({ ...files, 'changelog-merge.yml': invalid }));
   assert.throws(() => checkQueues({ ...files, 'other.yml': 'concurrency:\n  queue: nonsense\n' }));
 });

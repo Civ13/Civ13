@@ -23,7 +23,7 @@ var/list/failed = list()
 	var/region = "gaia"
 var/datum/shard_group/shard_group = new
 
-/proc/shard_id_valid(value)
+/proc/region_id_valid(value)
 	return istext(value) && length(value)
 
 /datum/transfer_bridge

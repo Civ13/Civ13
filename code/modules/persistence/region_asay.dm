@@ -48,7 +48,7 @@ var/global/region_asay_next_poll = 0
 	var/source = envelope["source"]
 	var/name = envelope["name"]
 	var/msg = envelope["message"]
-	if (!shard_id_valid(source) || source == shard_group.region || !istext(name) || !length(name) || !istext(msg) || !length(msg))
+	if (!region_id_valid(source) || source == shard_group.region || !istext(name) || !length(name) || !istext(msg) || !length(msg))
 		return FALSE
 	// The sender sanitized the line; anything with raw markup did not come from it.
 	if (findtext(msg, "<") || findtext(msg, ">"))

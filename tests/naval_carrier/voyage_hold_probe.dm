@@ -57,7 +57,7 @@ var/list/probe_polls = list()
 	return FALSE
 /proc/probe_wakes_to(id)
 	var/list/peer = shard_group.peers[id]
-	return probe_wakes["[shard_address_port(peer["address"])]"] || 0
+	return probe_wakes["[region_address_port(peer["address"])]"] || 0
 
 // The transfer agent: every course asked, and what it answers.
 var/list/probe_requests = list()

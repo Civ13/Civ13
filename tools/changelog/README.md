@@ -54,7 +54,7 @@ fails validation is reported as a warning in the run and skipped. Reconcile a
 pending receipt as described below; never copy the announcement into a new
 manifest or delete receipts to work around a failed run.
 
-The manifest publisher keeps up to 100 waiting runs in the `discord-changelog`
+The manifest publisher keeps up to 100 waiting runs in the `discord-changelog-shipped`
 group (`queue: max`).
 
 Released actionlint 1.7.12 predates `concurrency.queue`. CI uses

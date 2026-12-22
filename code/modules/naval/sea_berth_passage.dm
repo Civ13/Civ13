@@ -74,7 +74,7 @@
 		return TRUE
 	var/list/entry = P["sea_berth"]
 	var/list/ship = P["ship"]
-	if (!islist(entry) || entry.len != 6 || !islist(ship) || !islist(P["sea_edge"]) || !shard_id_valid(entry["to"]) || entry["to"] == P["from"])
+	if (!islist(entry) || entry.len != 6 || !islist(ship) || !islist(P["sea_edge"]) || !region_id_valid(entry["to"]) || entry["to"] == P["from"])
 		return FALSE
 	if (entry["owner"] != P["owner"] || !agent_memory_incarnation_valid(entry["life"]) || is_agent_account(owner_key_account(entry["owner"])))
 		return FALSE

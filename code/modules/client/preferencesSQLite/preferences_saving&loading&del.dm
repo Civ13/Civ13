@@ -9,7 +9,7 @@ var/list/forbidden_pref_save_varnames = list("client_ckey", "last_id", "last_ip"
 /proc/shared_prefs_path(account)
 	if (!istext(account) || !length(account) || account != ckey(account))
 		return null
-	if (!shard_group || !shard_group.enabled || !shard_id_valid(shard_group.region))
+	if (!shard_group || !shard_group.enabled || !region_id_valid(shard_group.region))
 		return null
 	return "../shared-prefs/[copytext(account, 1, 2)]/[account].txt"
 

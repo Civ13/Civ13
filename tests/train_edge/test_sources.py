@@ -48,7 +48,7 @@ class TrainEdgeContracts(unittest.TestCase):
     def test_journeys_ride_with_the_train(self):
         journeys = (ROOT / 'code/modules/persistence/train_journeys.dm').read_text(encoding='utf-8')
         self.assertIn('#include "code\\modules\\persistence\\train_journeys.dm"', DME)
-        self.assertIn('.["rail_journeys"] = rail_journey_advert()', SHARD)
+        self.assertIn('answer["rail_journeys"] = rail_journey_advert()', SHARD)
         self.assertIn('rail_journey_clean_advert(reply["rail_journeys"], peer["railheads"])', SHARD)
         self.assertIn('lead["rail_journey"] = journey_engine.rail_journey.Copy()', EDGE)
         self.assertIn('rail_journey_arrived(head, P["rail_journey"], H)', EDGE)
@@ -58,7 +58,7 @@ class TrainEdgeContracts(unittest.TestCase):
             self.assertNotIn(operation, journeys)
 
     def test_railheads_are_advertised_and_cleaned(self):
-        self.assertIn('.["railheads"] = train_edge_railheads()', SHARD)
+        self.assertIn('answer["railheads"] = train_edge_railheads()', SHARD)
         self.assertIn('peer["railheads"] = train_edge_clean_railheads(reply["railheads"])', SHARD)
         heads = body(EDGE, '/proc/train_edge_railheads()', '/proc/train_edge_clean_railheads(')
         self.assertIn('train_edge_railheads_serial == rail_network_serial', heads)

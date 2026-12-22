@@ -10,7 +10,7 @@
 // the other lands'; never the gateway's, which only passes players on.
 
 /proc/account_files_shared()
-	return shard_group && shard_group.enabled && shard_id_valid(shard_group.region)
+	return shard_group && shard_group.enabled && region_id_valid(shard_group.region)
 
 /proc/account_file_account_valid(account)
 	return istext(account) && length(account) && length(account) <= 64 && account == ckey(account)
@@ -26,13 +26,13 @@
 	var/list/paths = list()
 	if (!account_files_shared())
 		return paths
-	if (shard_id_valid(shard_group.mainland) && shard_group.mainland != shard_group.region)
+	if (region_id_valid(shard_group.mainland) && shard_group.mainland != shard_group.region)
 		paths += "../[shard_group.mainland]/[relative]"
 	if (shard_group.kind != "GATEWAY")
 		paths += relative
 	for (var/id in shard_group.order)
 		var/list/peer = shard_group.peers[id]
-		if (id == shard_group.mainland || !shard_id_valid(id) || !islist(peer) || peer["kind"] == "GATEWAY")
+		if (id == shard_group.mainland || !region_id_valid(id) || !islist(peer) || peer["kind"] == "GATEWAY")
 			continue
 		paths += "../[id]/[relative]"
 	return paths
