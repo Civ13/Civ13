@@ -563,8 +563,8 @@
 	var/share = orbit_map_turn_share(at, at_x, at_y, to_x, to_y)
 	return orbit_map_turn_matrix(at, at_x * share, at_y * share, to_x * share, to_y * share)
 
-/// Turns the map to want degrees clockwise about the point (at_x, at_y) pixels from the middle of the view, leaving that point (to_x, to_y) from the middle, over time deciseconds, for M's screen. Returns TRUE when anything changed.
-/datum/orbit_map_turn/proc/draw(mob/M, want, time = 0, at_x = 0, at_y = 0, to_x = 0, to_y = 0)
+/// Turns the map to want degrees clockwise about the point (at_x, at_y) pixels from the middle of the view, leaving that point (to_x, to_y) from the middle, over time deciseconds, for M's screen. Returns TRUE when anything changed. With noted_only set the turn is only kept note of: the caller draws it on the planes itself.
+/datum/orbit_map_turn/proc/draw(mob/M, want, time = 0, at_x = 0, at_y = 0, to_x = 0, to_y = 0, noted_only = FALSE)
 	want = orbit_map_turn_fold(want)
 	var/from = angle_now()
 	var/turning = (want != angle)
@@ -584,6 +584,8 @@
 	var/delta = orbit_map_turn_fold(want - from)
 	var/matrix/mid = (time > 0 && abs(delta) > ORBIT_MAP_TURN_SPLIT) ? matrix_at(from + delta / 2, at_x, at_y, to_x, to_y) : null
 	for (var/obj/screen/P in now)
+		if (noted_only)
+			break
 		if (!(P in turned))
 			// A master met for the first time (a new HUD, the sky switched on) joins at once.
 			animate(P, transform = goal, time = 0)
