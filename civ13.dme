@@ -12,6 +12,7 @@
 // END_PREFERENCES
 // The shared core (a git submodule), above the sorted list so its defines come first.
 #include "core\core_timers.dme"
+#include "core\core\modules\host\world_topic.dm"
 // BEGIN_INCLUDE
 #include "code\__byond_version_compat.dm"
 #include "code\_macros.dm"

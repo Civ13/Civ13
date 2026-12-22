@@ -377,8 +377,10 @@ class StatusHubTests(unittest.TestCase):
         # The status topic read a global nothing ever set, so every world (the
         # gateway too) reported hub=0 while listed (2026-11-21).
         root = Path(__file__).resolve().parents[2]
+        core = (root / 'core' / 'core' / 'modules' / 'host' / 'world_topic.dm').read_text(encoding='utf-8')
+        self.assertIn('"hub" = world.visibility ? 1 : 0', core)
         topic = (root / 'code' / 'datums' / 'world_topic.dm').read_text(encoding='utf-8')
-        self.assertIn('.["hub"] = world.visibility ? 1 : 0', topic)
+        self.assertNotIn('out["hub"]', topic)
         self.assertNotIn('hub_visibility', topic)
 
 if __name__ == '__main__':
