@@ -55,6 +55,7 @@ class BankExchangeSource(unittest.TestCase):
         act = body(board, '/terminal/ui_act(')
         self.assertLess(act.index('if (!board_ready(user))'), act.index('switch (action)'))
         self.assertEqual(act.count('board_own_bank(user)'), 2)
+        self.assertLess(act.index('persistence_save_in_progress'), act.index('switch (action)'))
         for path in ('modern_terminal.dm', 'physical_data_lan.dm'):
             self.assertIn('open_board(H)', read('code/modules/1713/' + path), path)
 

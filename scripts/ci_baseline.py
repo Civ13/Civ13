@@ -2322,7 +2322,7 @@ SUITES = {
         'paths': ('tests/bank_exchange/',), 'shared_paths': (
             'code/modules/1713/bank_exchange.dm', 'code/modules/1713/exchange_board.dm',
             'code/modules/1713/banking.dm', 'code/modules/1713/modern_terminal.dm',
-            'code/modules/1713/fiatcurrency.dm')},
+            'code/modules/1713/physical_data_lan.dm', 'code/modules/1713/fiatcurrency.dm')},
     # Building permits and trading licences (the native probe is tests/faction_permits/probe.dm).
     'faction_permits': {'files': ('tests/faction_permits/test_source.py',),
         'paths': ('tests/faction_permits/',), 'shared_paths': (

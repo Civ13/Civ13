@@ -52,6 +52,18 @@
 	exchange_offers += list(list(give_key, give, want_key, want))
 	return TRUE
 
+/// Takes down the first offer written as mark. Returns FALSE when the bank has none.
+/obj/structure/closet/crate/bank_counter/proc/remove_offer(mark)
+	for (var/i = 1 to exchange_offers.len)
+		if (offer_mark(exchange_offers[i]) == mark)
+			exchange_offers.Cut(i, i + 1)
+			return TRUE
+	return FALSE
+
+/// Returns an offer's terms as one text. Another open page may show the list as it was, so buttons name the offer and not its place.
+/proc/offer_mark(list/offer)
+	return "[offer[1]]|[num2text(offer[2], 7)]|[offer[3]]|[num2text(offer[4], 7)]"
+
 // ---- The network ----
 
 /// Returns this terminal and every other powered terminal it can reach.
@@ -210,9 +222,8 @@
 	var/obj/structure/closet/crate/bank_counter/own = board_own_bank(H)
 	var/list/offers = list()
 	for (var/obj/structure/closet/crate/bank_counter/B in banks)
-		for (var/i = 1 to B.exchange_offers.len)
-			var/list/offer = B.exchange_offers[i]
-			offers += list(panel_item("[capitalize(B.bank_title())] gives [exchange_amount_text(offer[1], offer[2])]", "Wants [exchange_amount_text(offer[3], offer[4])]. Kept by [B.owner_name].", B == own ? list(panel_button("Take down", "takedown", i)) : null))
+		for (var/list/offer in B.exchange_offers)
+			offers += list(panel_item("[capitalize(B.bank_title())] gives [exchange_amount_text(offer[1], offer[2])]", "Wants [exchange_amount_text(offer[3], offer[4])]. Kept by [B.owner_name].", B == own ? list(panel_button("Take down", "takedown", offer_mark(offer))) : null))
 	. += list(panel_section("Offers between banks", list("To take an offer, bring or send the money to that bank."), items = offers, empty = "No offers."))
 	if (own && own.exchange.len > 1)
 		var/list/options = list()
@@ -239,6 +250,9 @@
 	if (!board_ready(user))
 		return TRUE
 	board_message = ""
+	if ((action in list("offer", "takedown")) && (persistence_save_in_progress || persistence_active_operation || persistence_load_recovery_required))
+		board_message = "Offers can't be changed while the world is being saved or loaded."
+		return TRUE
 	switch (action)
 		if ("chart")
 			var/key = "[params["value"]]"
@@ -256,9 +270,8 @@
 				board_message = "Pick two different currencies and enter whole amounts."
 		if ("takedown")
 			var/obj/structure/closet/crate/bank_counter/own = board_own_bank(user)
-			var/i = text2num("[params["value"]]")
-			if (own && isnum(i) && i >= 1 && i <= own.exchange_offers.len)
-				own.exchange_offers.Cut(i, i + 1)
+			if (own && !own.remove_offer("[params["value"]]"))
+				board_message = "That offer is already gone."
 	return TRUE
 
 #undef BOARD_TRADES_MAX
