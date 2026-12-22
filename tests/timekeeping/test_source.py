@@ -67,9 +67,11 @@ class TimekeepingSource(unittest.TestCase):
                 restore = adapter.project(
                     proc + '()\n' + body + '\n', proc, '',
                     {'lit': lit, 'parent': lambda: calls.append('parent'),
+                     'lead_register': lambda: calls.append('lead_register'),
                      'light_up': lambda: calls.append('light_up')})
                 restore()
-                self.assertEqual(calls, ['parent', 'light_up'] if lit else ['parent'])
+                # Lit or not, a beacon that marks a channel goes back on the chart.
+                self.assertEqual(calls, ['parent', 'lead_register', 'light_up'] if lit else ['parent', 'lead_register'])
 
 
 if __name__ == '__main__':
