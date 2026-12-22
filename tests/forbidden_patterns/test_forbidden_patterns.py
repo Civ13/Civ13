@@ -107,10 +107,11 @@ class MatcherTests(unittest.TestCase):
     def test_misread_comparisons(self):
         regex = self.module.PATTERNS['misread_comparison'][2]
         wrong = ('if (!config.mode == "TDM")', 'if (!GM.loc == get_turf(src))', 'if (!in_range(src, usr) > 1)',
-                 'if (!get(a(b)) != c)', 'if (method & M.kind != CLIP)', 'if (H.sight == SEE_TURFS|SEE_MOBS)')
+                 'if (!get(a(b)) != c)', 'if (method & M.kind != CLIP)', 'if (H.sight == SEE_TURFS|SEE_MOBS)',
+                 'if (X.rights & R_ADMIN|R_MOD)', 'if (A.vars.Find("x") == TRUE)')
         right = ('if (config.mode != "TDM")', 'if ((method & M.kind) != CLIP)', 'if (H.sight == (A|B))',
                  'if (!!a == !!b)', 'if (!a != !b)', 'if (!map.war == TRUE)', 'if (!a && b == c)',
-                 'if (a == b || c)', 'if (a && b == c)', 'x &= y', 'if (!(a == b))')
+                 'if (a == b || c)', 'if (a && b == c)', 'x &= y', 'if (X.rights & (R_ADMIN|R_MOD))', 'if (a & b || c)', 'if (L.Find(x))', 'if (!(a == b))')
         for line in wrong:
             with self.subTest(line=line):
                 self.assertTrue(self.module.regex_matches('\t' + line + '\n', regex, 'dm'))
