@@ -55,7 +55,7 @@ LOUNGE = Tmpl("Crew Lounge", """
 #.........#
 #T..B...mm#
 ##=G==S#==#
-""", floor="wood", sign="paint3", chair="comfy", table="wtable", door="gdoor", rugs=[("green", 1, 3, 9, 4)],
+""", floor="wood", sign="paint3", chair="comfy", table="wtable", door="gdoor", rugs=[("green", 1, 2, 9, 5)],
     L={"x": "sofa_l", "y": "sofa_r", "T": "tv", "B": "billiard"})
 
 MESS = Tmpl("Mess Hall", """
@@ -74,23 +74,23 @@ MESS = Tmpl("Mess Hall", """
 
 SHOWERS = Tmpl("Showers and Heads", """
 #########
-#y.y#o.o#
-#...#...#
-#y.y+.u.#
-#,,,#.u.#
-#l.l#o.o#
+#y,y#o:o#
+#,,,#:::#
+#y,y+:u:#
+#,,,#:u:#
+#l.l#o:o#
 ##+#S#+##
-""", floor="marble", sign="s_wc", L={"y": "shower", "o": "toilet", "u": "sink"})
+""", floor="marble", f2="mgrid", sign="s_wc", L={"y": "shower,curtain_s", "o": "toilet,curtain", "u": "sink"})
 
 ARBORETUM = Tmpl("Arboretum", """
  ##======##
 ##gggggggg##
-#gY..__..Yg#
-#g.e.F_.h.g#
-#f........f#
-#gf..pp..fg#
+#gYe:__:hYg#
+#g:::F_:::g#
+#fe::::::hf#
+#gf..gg..fg#
 #==GG===S==#
-""", floor="marble", sign="s_green", door="gdoor",
+""", floor="marble", f2="deco", sign="s_green", door="gdoor",
     L={"g": "~grass,fern", "f": "~grass,flowers", "Y": "~grass,cherry", "F": "fountain", "e": "bench:4", "h": "bench:8"})
 
 HEADS = Tmpl("Heads' Quarters", """
@@ -108,14 +108,14 @@ HEADS = Tmpl("Heads' Quarters", """
 # ---------------------------------------------------------------- south strip (doors on the top row)
 GYM = Tmpl("Gym", """
 ###=G=S#######
-#ll..e..,llll#
+#lTT..WW,llll#
 =..MMMM.,....#
-#..MMMM.,eeee#
+#H.MMMM.,eeee#
 =..MMMM.,....#
-#p......,yyyy#
-#i.e.e.e,l..w#
+#H......,yyyy#
+#iK.U.p.,l..w#
 #=====########
-""", floor="tdark", sign="poster3", door="gdoor", L={"M": "mat", "e": "bench:1", "y": "shower"})
+""", floor="tdark", sign="poster3", door="gdoor", L={"M": "mat", "e": "bench:1", "y": "shower,curtain_s", "T": "treadmill", "W": "weights", "H": "heavybag", "K": "wooddummy", "U": "punchbag"})
 
 REC = Tmpl("Recreation Lounge", """
 ##=G=S######
@@ -126,7 +126,7 @@ REC = Tmpl("Recreation Lounge", """
 #k.....^...G
 #k.xy.T.xy.#
 #==========#
-""", floor="wood", sign="paint8", chair="comfy", table="wtable", door="gdoor", rugs=[("red", 6, 3, 9, 5), ("green", 3, 1, 9, 1), ("green", 3, 6, 9, 6)],
+""", floor="wood", sign="paint8", chair="comfy", table="wtable", door="gdoor", rugs=[("red", 6, 3, 9, 5), ("green", 2, 1, 10, 2), ("green", 2, 6, 9, 6)],
     L={"x": "sofa_l", "y": "sofa_r", "B": "billiard", "P": "poker", "T": "tv"})
 
 THEATRE = Tmpl("Theatre", """
@@ -151,18 +151,18 @@ ARCADE = Tmpl("Arcade", """
 #.......#
 #m.B..wi#
 #########
-""", floor="tdarker", sign="poster1", chair="rchair", rugs=[("purple", 2, 3, 6, 4)],
+""", floor="tdarker", sign="poster1", chair="rchair", rugs=[("purple", 2, 2, 6, 5)],
     L={"x": "arcade", "z": "slots", "P": "poker", "B": "billiard"})
 
 BARBER = Tmpl("Barber", """
 ##+=S##
 #B.Bts#
-#.....#
-#y...e#
+#:.:::#
+#y::.e#
 #t.p.e#
-#l.w.i#
+#lsw.i#
 #######
-""", floor="marble", sign="s_barber", top="box", L={"B": "barber", "s": "shelf,box", "y": "sink", "e": "bench:8"})
+""", floor="marble", f2="mgrid", sign="s_barber", top="box", L={"B": "barber", "s": "shelf,box", "y": "sink", "e": "bench:8"})
 
 OBS = Tmpl("Observation Lounge", """
 ###=GG=S###
@@ -317,10 +317,10 @@ ESC_POST = Tmpl("Escape Security Post", """
 #lll.gg.ddf#
 #,,,,,,,,,,#
 #.aCa..#J###
-#..^...#.bn#
+#,,^,,.#.bn#
 #e.....#..o#
-#e...wp#####
-#l.......mi#
+#e,,,wp#####
+#l......fmi#
 ##=+==S#####
 """, floor="dark", sign="s_sec",
     L={"g": "gunrack", "d": "decklocker", "e": "bench:4", "b": "padded", "o": "toilet"})
@@ -328,14 +328,14 @@ ESC_POST = Tmpl("Escape Security Post", """
 # ---------------------------------------------------------------- west cap
 EVA_PREP = Tmpl("EVA Prep", """
  ###########
-##ss.!!.sss#
-X....!!....=
-##...!!....K
+##ss!!!!sss#
+X...!!!!...=
+##.e!!!!...K
  #e.e,,.rxr=
- #i.ss...oo#
+ #iTss...oo#
  ######+####
 """, floor="tdark", door="sdoor",
-    L={"X": "airlock=EVA lock", "s": "suitlocker", "e": "bench:1", "r": "rack,rtoolbox", "x": "rack,fireext", "o": "o2tank"})
+    L={"X": "airlock=EVA lock", "s": "suitlocker", "e": "bench:1", "r": "rack,rtoolbox", "x": "rack,fireext", "o": "o2tank", "T": "toolrack"})
 
 DOCK_OFFICE = Tmpl("Docking Office", """
 ############
@@ -349,16 +349,16 @@ DOCK_OFFICE = Tmpl("Docking Office", """
 
 POD_BAY = Tmpl("Escape Pod Bay", """
  #############
-##ss.!!!.e.rp#
-X....!!!.e.r.#
-##...!!!.....=
+##ss!!!!.e.rp#
+X..!!!!!.e.r.#
+##.!!!!!,,,,,=
  #uu..,..aC..G
- #cc.p,..^...G
+ #cc.p,...^..G
  #cc.p,......=
  #uu..,..e.e.#
-##...!!!.....#
-X....!!!.e.r.#
-##ss.!!!.e.ri#
+##.!!!!!,,,,,#
+X..!!!!!.e.r.#
+##ss!!!!.e.ri#
  #############
 """, floor="steel", door="gdoor", top="rtoolbox",
     L={"X": "airlock=Escape pod", "s": "suitlocker", "e": "bench:8", "r": "rack,rtoolbox", "u": "v_emerg", "c": "supply"})
@@ -439,11 +439,11 @@ G..xy.t.xy..m=
 
 ESC_SUPPLY = Tmpl("Emergency Supplies", """
 ##########+#
-=.rxr.,.ss.#
-+.....,.ss.=
-=.cc.r,....=
-#.cc..,.oo.#
-#iuu..,.oo.#
+=.rxrr,.ss.#
++,,,,,,.ss.=
+=.ccrr,....=
+#.ccl.,.ooo#
+#iuul.,.ooo#
 ############
 """, floor="tdark",
     L={"r": "rack,rtoolbox", "x": "rack,firstaid", "s": "suitlocker", "c": "supply", "o": "o2tank", "u": "v_emerg"})
