@@ -213,6 +213,24 @@ class TileSlideContracts(unittest.TestCase):
         flush = flush[:flush.index('\n/', 1)]
         self.assertIn('animate(H, pixel_w = 0, pixel_z = 0, time = H.human_tile_slide_pending_time, flags = H.human_tile_slide_pending_flags)', flush)
         self.assertIn('/world/Tick()\n\thuman_tile_slides_flush()', slide)
+        # A lunge in the same tick is drawn after the slide; a lag a little over
+        # the limit is capped, not dropped (Sekigahara trace).
+        self.assertIn('H.attack_lunge_draw(H.human_tile_lunge_x, H.human_tile_lunge_y)', flush)
+        self.assertIn('lag_x = clamp(lag_x, -HUMAN_TILE_SLIDE_MAX, HUMAN_TILE_SLIDE_MAX)', slide)
+
+    def test_a_dance_step_is_slid_once(self):
+        # A dancer's step is drawn by stride() alone: Move() sliding it as well
+        # drew every step from two tiles back.
+        moves = (ROOT / 'code/game/mob/living/carbon/human/dance_moves.dm').read_text(encoding='utf-8')
+        stride = moves[moves.index('/obj/effect/dance_rig/proc/stride('):]
+        stride = stride[:stride.index('\n/', 1)]
+        step = stride.index('\tstep(owner')
+        self.assertLess(stride.index('owner.human_tile_walking_step = TRUE'), step)
+        self.assertLess(step, stride.index('owner.human_tile_walking_step = FALSE'))
+        self.assertLess(stride.index('owner.human_tile_walking_step = FALSE'), stride.index('human_tile_step_slide('))
+        dancing = (ROOT / 'code/game/mob/living/carbon/human/dancing.dm').read_text(encoding='utf-8')
+        perform = dancing[dancing.index('/obj/effect/dance_rig/proc/perform('):]
+        self.assertLess(perform.index('owner.human_tile_slide_claim()'), perform.index('while (run == me)'))
 
     def test_old_slide_stalls_between_steps(self):
         steps = frame_steps(drawn_track(2.3, 30, carry=False))

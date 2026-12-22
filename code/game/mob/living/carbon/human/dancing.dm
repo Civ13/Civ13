@@ -1007,6 +1007,7 @@ var/global/list/dance_moves_kept = null
 	home_dir = 0
 	find_holds()
 	mark_spot()
+	owner.human_tile_slide_claim() // before the first step of a dance that walks, which would jump otherwise
 	// Every move ends at a time counted from the start, so a beat that is not a whole number of ticks never drifts.
 	var/at = start_at || (!crew && !partner ? join_clock() : 0) || world.time
 	if (!crew && dance == "crowd surf")

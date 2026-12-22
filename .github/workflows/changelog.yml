@@ -28,7 +28,7 @@ concurrency:
 jobs:
   publish:
     if: github.repository == 'Civ13/Civ13' && (github.event_name == 'workflow_dispatch' || (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'production' && github.event.deployment.production_environment == true && github.event.deployment.ref == 'master'))
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: discord-changelog
     permissions:
