@@ -497,7 +497,7 @@
 					var/image/I = had[FREE_PIC_IMAGE]
 					if (reorder)
 						I.layer = tilted ? tilt_layer(A, storey_of(A), TILT_THINGS) : depth_layer(A)
-					if (tilted)
+					if (tilted && !tilt_own_light(A))
 						var/lit = tilt_lit(A.color, tile_light(at))
 						if (I.color != lit)
 							I.color = lit

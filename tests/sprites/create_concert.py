@@ -614,9 +614,9 @@ def laser(on, way="S"):
     return c
 
 
-def led_strip(on):
-    """-> four pictures of a line of small lamps along an edge of the tile, white, tinted in game."""
-    tone, rim = ((244, 244, 250), (196, 196, 208)) if on else ((84, 86, 96), (56, 58, 66))
+def led_strip():
+    """-> four pictures of a line of small lamps along an edge of the tile, lit white: the game's colour tints it, or takes it to near black."""
+    tone, rim = (244, 244, 250), (196, 196, 208)
     out = []
     for d in "SNEW":
         c = Pic()
@@ -665,8 +665,8 @@ def line_array():
     return c
 
 
-def screen(piece, on):
-    """One panel of a video wall. Lit, it is an even white the game tints and fades."""
+def screen(piece):
+    """One panel of a video wall, lit an even white: the game's colour tints it, or takes it to near black."""
     c = Pic(32, 64)
     x0 = 1 if piece == "l" else 0
     x1 = 30 if piece == "r" else 31
@@ -677,7 +677,7 @@ def screen(piece, on):
     right = x1 - 2 if piece == "r" else 31
     for y in range(6, 56):
         t = (y - 6) / 49
-        tone = mix((236, 236, 242), (176, 176, 186), t) if on else mix((36, 38, 48), (26, 27, 35), t)
+        tone = mix((236, 236, 242), (176, 176, 186), t)
         c.rect(left, y, right, y, tone)
     if piece == "l":
         c.rect(1, 3, 2, 58, CASE)
@@ -962,7 +962,7 @@ def sheets():
             ("wedge", 4, [wedge(d).im for d in "SNEW"]),
             *aimed("par", par, 8),
             *aimed("mover", mover, 8),
-            one("truss", truss()), one("truss_v", truss(True)), one("truss_corner", truss_corner()),
+            ("truss", 4, [truss(d in "EW").im for d in "SNEW"]), one("truss_corner", truss_corner()),
             one("hazer", hazer(False)), one("hazer_on", hazer(True)),
             one("flight_case", flight_case()), one("cable_ramp", cable_ramp()),
             one("stage_deck", stage_deck()), one("stage_lip", stage_lip()), one("dance_floor", dance_floor()),
@@ -973,11 +973,11 @@ def sheets():
             one("glow_stick", glow_stick(False)), one("glow_stick_on", glow_stick(True)), one("headphones", headphones()),
             one("electric_bass", electric_bass()), one("mic_stand", mic_stand()),
             *aimed("strobe", strobe, 8), *aimed("laser", laser, 8),
-            ("led_strip", 4, led_strip(False)), ("led_strip_on", 4, led_strip(True)),
+            ("led_strip", 4, led_strip()),
         ]),
         "icons/obj/concert_tall.dmi": (32, 64, [
             one("tower", tower()), one("line_array", line_array()),
-            *[one(f"screen_{p}{'_on' if on else ''}", screen(p, on)) for on in (False, True) for p in "lmr"],
+            *[one(f"screen_{p}", screen(p)) for p in "lmr"],
             *aimed("light_stand", light_stand, 8),
             *aimed("follow_spot", follow_spot, 8),
             one("amp_rack", amp_rack(False)), one("amp_rack_on", amp_rack(True)), one("truss_leg", truss_leg()),

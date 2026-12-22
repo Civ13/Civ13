@@ -453,7 +453,7 @@ def build():
         ((first, front - 1, 12), (*range(7, 14), *range(18, 25)), (7, 9, 11, 13, 18, 20, 22, 24), (), (10, 12, 19, 21)),
     ):
         for c in run:
-            level.add(BX + c, y, thing("=" + C + "truss", pixel_y=up))
+            level.add(BX + c, y, thing("=" + C + "truss", dir=1 if up > 0 else 2, pixel_y=up))
         short = {"beam_length": 0.45} if y == front - 1 else {}
         ahead = (lambda fan: 180 - fan) if y == front + 1 else (lambda fan: fan)
         for i, c in enumerate(movers):
@@ -465,7 +465,7 @@ def build():
             level.add(BX + c, y, thing("=" + C + "light/strobe", on=1, pixel_y=up))
     for c, side in ((4, -1), (27, 1)):
         for y in range(17, 27):
-            second.add(BX + c, y, thing("=" + C + "truss/vertical", pixel_x=side * 12))
+            second.add(BX + c, y, thing("=" + C + "truss", dir=4 if side > 0 else 8, pixel_x=side * 12))
         for i, y in enumerate((18, 21, 23, 25)):
             second.add(BX + c, y, lamp("mover", round((i * 3 + c) % 8 / 8, 3), AMBER, ROSE, rest_angle=side * 75, pixel_x=side * 12))
     for c in (6, 25):
