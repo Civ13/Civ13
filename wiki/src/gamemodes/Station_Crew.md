@@ -1,6 +1,6 @@
 # Station Crew
 
-Station Crew is a round on a space station. You join a department, your department's head gives you a post, and the crew keeps the station running until the escape shuttle takes everyone home. Some of the crew are secretly working against the station.
+Station Crew is a round on a space station. You join a department, your department's head gives you a post, and the crew keeps the station running until the escape shuttle takes everyone home. Some of the crew are secretly working against the station. Pick it in the **PvE** map vote.
 
 ## Joining
 
@@ -28,7 +28,19 @@ You arrive aboard the station shuttle with your department's clothes, an ID badg
 
 The lines along a hall's walls show whose rooms are behind them: red for security, pale blue for medical, purple for science, yellow for engineering and brown for supply. On Deck 1 red marks the rooms that handle reactor fuel.
 
-Turbolifts and stairs join the decks at both sides of the middle block. Many rooms of one department also open into each other, so staff can go between them without using the hall.
+Turbolifts (TL on the maps below) and stairs (ST) join the decks at both sides of the middle block. Jefferies tubes (JT) are ladders between the decks and the maintenance levels that lie between them. Green squares are airlocks. Many rooms of one department also open into each other, so staff can go between them without using the hall.
+
+**Deck 1**
+
+![Map of Deck 1: engineering in the north, the reactor in the middle, supply in the south and west](../images/station_crew/deck_1.webp)
+
+**Deck 2**
+
+![Map of Deck 2: security in the west, the bar and kitchen in the middle, science in the east, medical in the south](../images/station_crew/deck_2.webp)
+
+**Deck 3**
+
+![Map of Deck 3: crew cabins in the north, the bridge in the middle, recreation in the south, the station shuttle in the east](../images/station_crew/deck_3.webp)
 
 ## Posts and tasks
 
@@ -66,7 +78,7 @@ The station makes its own power on Deck 1. The reactor stands in a glazed cell i
 
 ## Departments at work
 
-- **Engineering** runs the thorium reactor that powers the station. See [Thorium Reactor](Thorium-Reactor.md).
+- **Engineering** runs the thorium reactor that powers the station. The [thorium reactor guide](../guides/Guide_to_Thorium_Reactors.md) explains its gauges and what to do when something goes wrong.
 - **Supply** orders crates for the station's budget at the cargo console. A freighter brings them to the cargo pads, and goods left on the pads are sold.
 - **Science** earns research points by analysing samples. Points unlock better cargo crates.
 - **Security** keeps records at the security records console, holds prisoners with brig cell timers (one to thirty minutes), three cells in the Brig and four in the Prison Wing, watches the station's cameras from the camera console and carries stun batons.
@@ -120,12 +132,3 @@ After it leaves, everyone sees the end of shift report: who escaped, who was lef
 ## Traitors
 
 A few minutes into the shift, about one crew member in six may be made a traitor. Security and the Captain never are. A traitor gets goals such as killing someone or stealing something, and has to escape on the shuttle. Traitors know a few code phrases that other agents also know. Everything a traitor needs is in their notes.
-
-## Extended Station
-
-The Extended Station is the same station with no traitors and no end of shift.
-
-- When you join a department, its head hires you into a post at the department console. If the department has no head aboard, the Head of Personnel hires you, then the Captain. Only when nobody aboard can hire you does the duty roster give you your first choice.
-- There is no escape shuttle. The station shuttle keeps coming and going: it docks at the Escape Shuttle Dock for three minutes with the hatches open, then is away for two.
-- To leave the station, board the station shuttle while it is docked. Everyone aboard when it leaves goes with it and returns to the lobby, except anyone who joined after it docked.
-- Station hazards still happen, and the station still has a goal.

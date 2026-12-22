@@ -51,6 +51,8 @@
 	// one overlay per lit turf (about a million on Gaia), and `list -= src`
 	// scanned it: about 1 ms per destroyed overlay, seconds per season sweep.
 	var/tmp/registry_index = 0
+	/// When its colour last changed, for screens that colour what stands by its tile's light (free_view/tilt.dm).
+	var/tmp/changed_at = 0
 
 /atom/movable/lighting_overlay/pre_bullet_act(var/obj/item/projectile/P)
 	return FALSE
@@ -243,4 +245,5 @@
 	last_luminosity = new_luminosity
 	color = L
 	color_committed = TRUE
+	changed_at = world.time
 	luminosity = new_luminosity

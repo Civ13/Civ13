@@ -52,7 +52,7 @@
 	H.known_recipe_nodes = list("resource_processing")
 	observe_work_tree(14, 25)
 	var/obj/structure/wild/tree/live_tree/spare_tree = observe_work_tree(16, 25)
-	Master.start_timer_loop()
+	start_timers()
 	transfer_bridge.process_one_inactive_dispatch()
 	poll_inactive_dispatch(transfer_bridge)
 	if (!observe_workshop_checkpoint(peer, "ready", 12 SECONDS))
@@ -204,7 +204,7 @@
 	H.inactive_work_chest = C // supplies the verified player's ordinary re-designation
 	var/obj/item/stack/material/stone/new_block = new(H.loc, 1, FALSE)
 	observe_check(H.put_in_inactive_hand(new_block), "the returning player supplies one more real block")
-	Master.start_timer_loop()
+	start_timers()
 	transfer_bridge.process_one_inactive_dispatch()
 	poll_inactive_dispatch(transfer_bridge)
 	text2file("ready", "resume-ready")

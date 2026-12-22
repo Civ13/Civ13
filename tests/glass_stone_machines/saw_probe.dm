@@ -49,7 +49,7 @@ var/saw_probe_runtime_error = FALSE
 		map = new /obj/map_metadata/masons_saw_probe
 		map.persistence = FALSE
 		map.ordinal_age = 8
-		Master.start_timer_loop()
+		start_timers()
 		saw_probe_check(!world.port, "the fixture closed its listening port")
 		saw_probe_cut(3, /obj/item/stack/material/stone, /obj/item/stack/material/stonebrick, 2, 0, 4)
 		saw_probe_cut(5, /obj/item/stack/material/stone, /obj/item/stack/material/stonebrick, 2, 5, 4)

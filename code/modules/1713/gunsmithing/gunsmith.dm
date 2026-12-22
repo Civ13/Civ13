@@ -1466,10 +1466,6 @@
 	if (receiver_type == "Revolver")
 		chamber_offset = 0
 	update_icon()
-	if (istype(A, /obj/item/ammo_magazine))
-		var/obj/item/ammo_magazine/AM = A
-		if (caliber != AM.caliber && !(AM in src.good_mags))
-			return // incompatible
 	..()
 
 /obj/item/weapon/gun/projectile/custom/unload_ammo(mob/user, var/allow_dump=1)

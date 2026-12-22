@@ -40,7 +40,7 @@ var/vr_runtime_error = FALSE
 		GLOB.name_set_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/building_defences_probe
-		Master.start_timer_loop()
+		start_timers()
 		vr_fence_sight_checks()
 		vr_checks()
 		vr_grille_checks()

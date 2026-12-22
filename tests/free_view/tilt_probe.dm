@@ -1,0 +1,227 @@
+// The tilted view (code/modules/free_view/tilt.dm, solid.dm) without a client: where raised pieces meet the ground, the
+// drawing order, which furniture has a shape and what is cut away.
+/world
+	hub = ""
+	visibility = 0
+	maxx = 30
+	maxy = 30
+	maxz = 1
+	turf = /turf/floor/grass
+
+/obj/map_metadata/tilt_probe/New()
+	map = src
+
+var/tilt_failures = 0
+var/tilt_runtime_error = FALSE
+
+/proc/tilt_check(condition, label)
+	if (!condition)
+		tilt_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+
+/world/Error(exception/e)
+	tilt_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+
+/mob/living/human/tilt_probe/New()
+	return
+
+/// Returns where matrix M takes the point (x, y).
+/proc/tilt_point(matrix/M, x, y)
+	return list(M.a * x + M.b * y + M.c, M.d * x + M.e * y + M.f)
+
+/proc/tilt_near(list/a, list/b)
+	return abs(a[1] - b[1]) < 0.01 && abs(a[2] - b[2]) < 0.01
+
+/// The ground's matrix in a view off degrees off its quarter.
+/proc/tilt_ground(off)
+	var/matrix/G = orbit_map_turn_matrix(-off)
+	G.Scale(1, TILT_SQUASH)
+	return G
+
+/proc/tilt_checks()
+	// ---- Joined to the ground ----
+	for (var/off in list(-40, 0, 25, 45))
+		var/matrix/ground = tilt_ground(off)
+		// The front of a wall on this tile: its lower corners are the tile's own, its upper ones a storey straight up from them.
+		var/matrix/front = tilt_matrix("front", off, TILT_SQUASH, 0, TILT_STOREY) * ground
+		var/list/corner = tilt_point(ground, 16, -16)
+		tilt_check(tilt_near(tilt_point(front, 16, -16), corner), "off [off], a wall's front stands on the tile's edge")
+		tilt_check(tilt_near(tilt_point(front, 16, 16), list(corner[1], corner[2] + TILT_STOREY)), "off [off], and goes straight up from it")
+		var/matrix/right = tilt_matrix("right", off, TILT_SQUASH, 0, TILT_STOREY) * ground
+		tilt_check(tilt_near(tilt_point(right, -16, 16), tilt_point(front, 16, 16)), "off [off], its right side meets its front")
+		var/matrix/top = tilt_matrix("top", off, TILT_SQUASH, TILT_STOREY, 0) * ground
+		tilt_check(tilt_near(tilt_point(top, 16, -16), tilt_point(front, 16, 16)), "off [off], and its top lies on both")
+		// A table's top 9 pixels over the same tile, and the skirt under its edge.
+		var/matrix/flat = tilt_face_matrix(list(0, 0, 1, 0, 0, 1), off, TILT_SQUASH, 9, 0) * ground
+		var/matrix/skirt = tilt_face_matrix(list(0, -16, 1, 0), off, TILT_SQUASH, 0, 9) * ground
+		tilt_check(tilt_near(tilt_point(flat, -16, -16), tilt_point(skirt, -16, 16)), "off [off], a table's skirt meets its top")
+		// Someone upstairs: a storey straight up from where they would stand on the ground, and upright.
+		var/matrix/low = free_view_upright(off, 0, null, TILT_SQUASH, 0) * ground
+		var/matrix/high = free_view_upright(off, 0, null, TILT_SQUASH, TILT_STOREY) * ground
+		tilt_check(tilt_near(list(high.c, high.f), list(low.c, low.f + TILT_STOREY)), "off [off], a storey up is straight up")
+		tilt_check(tilt_near(list(high.a, high.b), list(1, 0)) && tilt_near(list(high.d, high.e), list(0, 1)), "off [off], and they stand upright at their own size")
+
+	// ---- Order ----
+	var/turf/here = locate(15, 15, 1)
+	var/turf/behind = locate(15, 16, 1)
+	tilt_check(view_depth_layer(here, 0, 0, TILT_FACE) > view_depth_layer(behind, 0, 3, TILT_CREATURES), "a nearer row is drawn over all the storeys of the one behind")
+	tilt_check(view_depth_layer(here, 0, 1, TILT_FACE) > view_depth_layer(here, 0, 0, TILT_CREATURES), "an upper storey is drawn over who is under it")
+	tilt_check(view_depth_layer(here, 180, 0, TILT_FACE) < view_depth_layer(behind, 180, 0, TILT_FACE), "seen from the other side the order turns round")
+
+	// ---- Light ----
+	tilt_check(tilt_lit("#ff8040", "#808080") == rgb(128, 64, 32) && tilt_lit("#ff8040", "#ffffff") == "#ff8040" && tilt_lit(null, "#102030") == "#102030", "a colour in the light of its tile")
+
+	// ---- Furniture ----
+	for (var/kind in list(/obj/structure/table/wood, /obj/structure/closet/cabinet, /obj/structure/railing/built, /obj/structure/barricade/velvet_rope, /obj/structure/bed/chair/comfy/fancy_sofa/l, /obj/structure/bed/chair/wood, /obj/structure/bed/wood))
+		var/obj/O = new kind(here)
+		tilt_check(tilt_solid(O), "[kind] has a shape")
+		qdel(O)
+	for (var/kind in list(/obj/structure/bed/chair/wheelchair, /obj/structure/bed/hammock, /obj/structure/oven/fireplace, /obj/item/weapon/wrench))
+		var/obj/O = new kind(here)
+		tilt_check(!tilt_solid(O), "[kind] has none")
+		qdel(O)
+	// ---- Things drawn from every side ----
+	tilt_check(tilt_model_side(0, 0) == 0 && tilt_model_side(90, 0) == 4 && tilt_model_side(350, 0) == 0 && tilt_model_side(-90, 0) == 12, "the picture follows the bearing round")
+	tilt_check(tilt_model_side(0, 90) == 4 && tilt_model_side(-10, 180) == 8, "and the way the thing faces")
+	var/list/named = icon_states('icons/effects/tilt_models.dmi')
+	var/list/models = tilt_models()
+	for (var/kind in models)
+		for (var/k = 0 to 15)
+			if (!("[models[kind][1]]-[k]" in named))
+				tilt_check(FALSE, "[kind] has picture [k]")
+	var/obj/structure/toilet/seen_round = new(here)
+	tilt_check(tilt_model(seen_round) && !tilt_solid(seen_round), "a toilet is drawn from every side")
+	qdel(seen_round)
+	var/obj/structure/bed/chair/comfy/fancy_sofa/sofa = new(here)
+	var/datum/free_view/S = new(null)
+	S.quarter = 0
+	for (var/d in cardinal)
+		sofa.dir = d
+		var/list/front = S.seat_pieces(sofa, TILT_SHAPE_SOFA, d, 0, 0)
+		var/list/rear = S.seat_pieces(sofa, TILT_SHAPE_SOFA, turn(d, 180), 0, 0)
+		// Its record has the picture first and the part of the drawing order fifth.
+		var/covers = 0
+		for (var/list/piece in front)
+			if (piece[5] >= TILT_CREATURES)
+				covers++
+		tilt_check(front.len == 4 && !covers, "a sofa facing [dir2text(d)], seen from the front, covers nobody on it ([front.len] pieces, [covers])")
+		covers = 0
+		for (var/list/piece in rear)
+			if (piece[5] >= TILT_CREATURES)
+				covers++
+		tilt_check(rear.len == 3 && covers == 2, "and from behind, only its back does ([rear.len] pieces, [covers])")
+	qdel(S)
+	qdel(sofa)
+	var/list/art = tilt_art('icons/effects/effects.dmi', "white", SOUTH)
+	tilt_check(art && art[1] == 1 && art[2] == 32 && art[3] == 1 && art[4] == 32 && lowertext(art[6]) == "#ffffff", "a full white picture is measured whole")
+
+
+	// ---- Stairs, ramps and raised floors ----
+	var/datum/free_view/C = new(null)
+	C.quarter = 0
+	var/obj/structure/loft_stairs/built/flight = new(locate(3, 3, 1))
+	flight.dir = NORTH
+	var/list/steps = C.climb_pieces(flight, tilt_climb(flight), SOUTH, 0, 0)
+	tilt_check(steps.len == 12, "stairs seen from their foot are six treads and six fronts ([steps.len])")
+	steps = C.climb_pieces(flight, tilt_climb(flight), NORTH, 0, 0)
+	tilt_check(steps.len == 7, "and from behind, six treads and their back ([steps.len])")
+	C.climbs[flight.loc] = flight
+	var/mob/living/human/tilt_probe/climber = new(flight.loc)
+	tilt_check(C.on_climb(climber) == TILT_STOREY / 2, "someone half way over them is half a storey up")
+	climber.step_y = 16
+	tilt_check(C.on_climb(climber) == TILT_STOREY, "and at their head a whole one")
+	var/list/run = list()
+	for (var/i = 1 to 4)
+		var/obj/covers/wood/ramp/part = new(locate(5 + i, 3, 1))
+		part.dir = EAST
+		run += part
+	var/list/first = tilt_climb(run[1])
+	var/list/last = tilt_climb(run[4])
+	tilt_check(!first[2] && first[3] == TILT_STOREY / 4 && last[2] == TILT_STOREY * 3 / 4 && last[3] == TILT_STOREY, "a ramp of four rises a storey evenly ([json_encode(first)], [json_encode(last)])")
+	// The high edge of one section meets the low edge of the next, at any angle.
+	for (var/off in list(0, 30))
+		var/list/ends = list()
+		for (var/i = 1 to 2)
+			var/list/slope = C.climb_pieces(run[i], tilt_climb(run[i]), 0, 0, 0)[1]
+			ends += list(tilt_face_matrix(slope[10], off, TILT_SQUASH, slope[3], slope[4]) * tilt_ground(off))
+		var/list/upper = tilt_point(ends[1], 0, 16)
+		var/list/lower = tilt_point(ends[2], 0, -16)
+		var/list/next = tilt_point(tilt_ground(off), 32, 0)
+		tilt_check(tilt_near(upper, list(lower[1] + next[1], lower[2] + next[2])), "off [off], a ramp's sections meet")
+	tilt_check(!tilt_solid(new /obj/covers/wood(here)), "a plain floor lies flat")
+	for (var/turf/T in block(locate(3, 3, 1), locate(9, 3, 1)))
+		for (var/atom/movable/A in T)
+			qdel(A)
+	qdel(C)
+
+	// ---- Tipping from flat to tilted ----
+	var/datum/free_view/tipping = new(null)
+	tilt_check(tipping.tip_of(1) == 1 && !tipping.tip_left(), "a view that isn't being tipped is tilted all the way")
+	tipping.tip_from = 0
+	tipping.tip_to = 1
+	tipping.tip_start = world.time
+	tipping.tip_time = 7
+	tipping.tip_samples(7, tipping.tip_pieces(7))
+	var/rising = TRUE
+	for (var/k = 2 to tipping.tips.len)
+		if (tipping.tips[k] <= tipping.tips[k - 1])
+			rising = FALSE
+	tilt_check(tipping.tips.len == 11 && !tipping.tips[1] && tipping.tips[11] == 1 && rising, "a tip goes from flat to tilted without a step back ([json_encode(tipping.tips)])")
+	tilt_check(tipping.tip_at(world.time + 3.5) == 0.75, "fast at first and soft at the end")
+	var/list/fade = tipping.tip_fade()
+	tilt_check(!fade[1] && fade[11] == 255, "the storeys above fade in")
+	tipping.tip_time = 0
+	tipping.tip_to = 0.2
+	tipping.tip_samples(0, 0)
+	tilt_check(tipping.tips.len == 1 && tipping.tip_of(1) == 0.2, "it can be held part of the way")
+	qdel(tipping)
+
+	// ---- What is cut away: a house of two rooms, x 10 to 18, y 10 to 16, with a wall between at x 14 ----
+	for (var/x = 10 to 18)
+		for (var/y = 10 to 16)
+			var/turf/T = locate(x, y, 1)
+			new /obj/roof/wood/zombie_city(T)
+			if (x == 10 || x == 18 || y == 10 || y == 16 || x == 14)
+				new /obj/covers/brick_wall(T)
+			else
+				new /obj/covers/wood(T)
+	var/datum/free_view/V = new(null)
+	V.reader = new /datum/side_view(null, null)
+	V.centre = locate(12, 13, 1)
+	for (var/bearing in list(0, 30, 90, 200, 315))
+		V.quarter = free_view_quarter(bearing)
+		var/turf/inside = V.tilt_inside()[1]
+		V.cut_update(bearing, list(V.reader.buildings[inside] = TRUE))
+		for (var/wall in list("south", "north", "west", "east"))
+			var/list/cuts = list()
+			for (var/i = 11 to (wall == "south" || wall == "north" ? 17 : 15))
+				if (i == 14 && (wall == "south" || wall == "north"))
+					continue // where the wall between the rooms meets it
+				var/turf/T = wall == "south" ? locate(i, 10, 1) : wall == "north" ? locate(i, 16, 1) : wall == "west" ? locate(10, i, 1) : locate(18, i, 1)
+				cuts["[V.tilt_cut(T)]"] = TRUE
+			tilt_check(cuts.len == 1, "bearing [bearing], the [wall] wall is cut as one ([json_encode(cuts)])")
+	V.quarter = 0
+	V.cut_update(0, list(V.reader.buildings[locate(12, 13, 1)] = TRUE))
+	tilt_check(V.tilt_cut(locate(12, 10, 1)) == 0, "the wall between the viewer and the room goes down")
+	tilt_check(V.tilt_cut(locate(12, 16, 1)) > 0, "the wall behind the room stays up")
+	// Behind the house, out of doors.
+	V.centre = locate(12, 18, 1)
+	tilt_check(!length(V.tilt_inside()), "out of doors they are in no building")
+	V.cut_update(0, list())
+	tilt_check(V.tilt_cut(locate(12, 16, 1)) == 0 && V.tilt_cut(locate(17, 11, 1)) == 0, "a house that hides the player goes down whole")
+	V.centre = locate(12, 5, 1)
+	V.cut_update(0, list())
+	tilt_check(V.tilt_cut(locate(12, 10, 1)) == 99, "and stays whole when they stand in front of it")
+	qdel(V)
+
+/world/New()
+	OpenPort("none")
+	try
+		config = new
+		map = new /obj/map_metadata/tilt_probe
+		tilt_checks()
+	catch (var/exception/e)
+		tilt_check(FALSE, "exception [e] [e.file]:[e.line]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = tilt_failures, "runtime_error" = tilt_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)

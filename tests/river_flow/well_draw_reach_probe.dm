@@ -49,7 +49,7 @@ var/well_draw_reach_runtime = FALSE
 		GLOB.name_set_event = new
 		movementMachine = new
 		new /obj/map_metadata/well_draw_reach_probe
-		Master.start_timer_loop()
+		start_timers()
 		well_draw_reach_probe()
 	catch(var/exception/e)
 		well_draw_reach_check(FALSE, "exception [e] [e.file]:[e.line]")

@@ -35,7 +35,7 @@ var/bs_failures = 0
 	return TRUE
 
 /proc/bs_run()
-	Master.start_timer_loop()
+	start_timers()
 	try
 		bs_cases()
 	catch (var/exception/e)

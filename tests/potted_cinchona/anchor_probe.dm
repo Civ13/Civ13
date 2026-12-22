@@ -48,7 +48,7 @@ var/planter_anchor_runtime = FALSE
 		GLOB.stat_set_event = new
 		GLOB.name_set_event = new
 		movementMachine = new
-		Master.start_timer_loop()
+		start_timers()
 		new /obj/map_metadata/planter_anchor_probe
 		planter_anchor_trial(/obj/structure/plant_pot/clay/light, TRUE, 2)
 		planter_anchor_trial(/obj/structure/plant_pot/medium_planter/clay/yellow, TRUE, 4)

@@ -40,7 +40,7 @@ var/calories_runtime_error = FALSE
 		GLOB.name_set_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/calories_probe
-		Master.start_timer_loop()
+		start_timers()
 		calories_checks()
 		body_button_checks()
 	catch(var/exception/e)

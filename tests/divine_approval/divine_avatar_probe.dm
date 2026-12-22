@@ -39,7 +39,7 @@ var/divine_avatar_runtime_error = FALSE
 		GLOB.name_set_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/divine_avatar_probe
-		Master.start_timer_loop()
+		start_timers()
 		divine_avatar_checks()
 	catch(var/exception/e)
 		divine_avatar_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")
