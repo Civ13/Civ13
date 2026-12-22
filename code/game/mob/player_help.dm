@@ -196,7 +196,7 @@ var/global/datum/player_help_service/player_help_service = new
 /// Account identity comes only from the authenticated client, never player input.
 /// A per-server salt keeps account names out of the bridge and model payload.
 /datum/player_help_service/proc/account_key(client/C)
-	if (!C || !C.ckey || IsGuestKey(C.ckey))
+	if (!C || !C.ckey || IsGuestKey(C.key))
 		return null
 	if (!account_salt)
 		account_salt = "[world.realtime]-[rand(1, 1000000000)]"
@@ -887,7 +887,10 @@ if(slow){setTimeout(function(){slow.textContent='Still working. A long answer ca
 					plain = ""
 					i = end + run - 1
 					continue
-		plain += copytext(value, i, i + 1)
+		// Take the whole character: half of a multi-byte one reads back as a replacement character.
+		var/bytes = c > 127 ? length(ascii2text(c)) : 1
+		plain += copytext(value, i, i + bytes)
+		i += bytes - 1
 	return result + markdown_text(plain)
 
 /// Converts a Help answer written in basic markdown into safe HTML.
