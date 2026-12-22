@@ -142,6 +142,7 @@ ASK_SECONDS = 180
 STANDBY_ENDED = 'the loaded standby was ended, and the host service starts the region again from the save'
 STAGE_LOCK_HOURS = 3  # a stage lock older than this belongs to a worker that died
 DEFAULT_UPDATE_CHECK_MINUTES = 5  # how often an empty or sleeping region fetches to look for an update
+DEFAULT_UPDATE_QUIET_MINUTES = 10  # how long a saving group's revision must rest before a background build
 DEFAULT_MIN_FREE_DISK_MB = 2048  # stage and handover refuse below this much free disk (min_free_disk_mb)
 # Runtime state a stopped standalone server keeps outside map_saves (bans, admins,
 # player notes, faction symbols, ...). adopt copies whichever of these exist.
@@ -739,6 +740,12 @@ def check_group(group, path):
     minutes = group.setdefault('update_check_minutes', DEFAULT_UPDATE_CHECK_MINUTES)
     if type(minutes) is not int or not 1 <= minutes <= 1440:
         raise ValueError('update_check_minutes must be a whole number of minutes, 1-1440')
+    # Background updates wait until the newest commit is this old, so a run of merges costs one
+    # round of compiles instead of one each (RegionHost.revision_settling). 0: no wait.
+    quiet = group.setdefault('update_quiet_minutes',
+                             DEFAULT_UPDATE_QUIET_MINUTES if group.get('persistent', True) else 0)
+    if type(quiet) is not int or not 0 <= quiet <= 1440:
+        raise ValueError('update_quiet_minutes must be a whole number of minutes, 0-1440')
     # stage and handover refuse while the region's drive has less than this free: a handover
     # copies the build, writes a whole save and backs it up, and a full drive fails it midway.
     group.setdefault('min_free_disk_mb', DEFAULT_MIN_FREE_DISK_MB)
@@ -2186,6 +2193,8 @@ class RegionHost(Host):
             if peer.lock.exists():
                 blockers.append(name)
                 continue
+            if not peer.frozen() and not peer.platform.listening(peer.config['port']):
+                continue  # cold or stopped: it is brought current before it next runs
             try:
                 active = peer.built_revision()
                 reached = active == revision
@@ -2420,6 +2429,24 @@ class RegionHost(Host):
             return None
         return 30
 
+    # Val (2026-12-22): every merge started a round of about 15 compiles, and merges came faster
+    # than a round finished, so the PC compiled all night.
+    def revision_settling(self, revision):
+        """Whether revision is too new for a background build (update_quiet_minutes). Only the
+        region that follows the group revision waits; the others follow its installed build.
+        A commit whose time cannot be read does not wait."""
+        try:
+            group = load_group(self.config['group_config'])
+            quiet = group['update_quiet_minutes'] * 60
+            if not quiet or self.bounded_by_mainland(group):
+                return False
+            code, out = self.platform.run([self.config['git'], 'show', '-s', '--format=%ct', revision],
+                                          cwd=group['repository'], timeout=60)
+            age = self.platform.now() - int(out.strip())
+        except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError):
+            return False
+        return code == 0 and -300 <= age < quiet  # -300: the committer's clock may run a little ahead
+
     def stage_if_behind(self):
         """Stage the latest revision when the region's build is behind it; at most once per
         update_check_minutes (each check fetches). True when a stage was started."""
@@ -2433,6 +2460,9 @@ class RegionHost(Host):
             self.log({'update_check_failed': str(error)[:300]})
             return False
         if not HEX40.match(latest or '') or latest == self.built_revision() or latest == self.staged_revision():
+            return False
+        if self.revision_settling(latest):
+            self.log({'update_waiting': 'new commits are still arriving', 'revision': latest})
             return False
         stage = self.read_json(self.stage_file) or {}
         if stage.get('phase') == 'failed' and stage.get('revision') == latest and not stage.get('retryable'):
@@ -2565,11 +2595,14 @@ class RegionHost(Host):
         return False
 
     def keep_sleeper_current(self):
-        """An asleep or cold region: build the latest revision, so it is ready for a handover
-        once the region is awake, empty and saved again (an asleep region keeps its old build
-        until then), or for a cold region's next start."""
-        if self.update_when_empty():
-            self.stage_if_behind()
+        """An asleep region: build the latest revision, so it is ready for a handover once the
+        region is awake, empty and saved again (it keeps its old build until then). A cold
+        region has no players next door, so it is not built for: its next start builds the
+        update first, and the daily maintenance updates every region. One whose start keeps
+        its installed build (an ocean) is still built while cold."""
+        if not self.update_when_empty() or (self.cold() and self.automatic_start_action() != 'start-current'):
+            return
+        self.stage_if_behind()
 
     def update_asleep(self):
         """Update an asleep region without waking it (Val, 2026-11-13: asleep regions must be

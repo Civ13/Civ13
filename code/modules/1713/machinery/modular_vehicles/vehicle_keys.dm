@@ -35,7 +35,7 @@
 		..()
 		key_service_busy = FALSE
 		key_travel_pending = FALSE
-		if (engine) engine.key_axis = src
+		if (engine) SET_LAZY_ON(engine, key_axis, src)
 	proc/key_access(mob/living/human/H)
 		if (!keyed_vehicle_id) return TRUE
 		if (key_service_busy || !vehicle_key_binding_valid(keyed_vehicle_id, key_generation) || !vehicle_key_service.ready_vehicle(src)) return FALSE
@@ -116,10 +116,10 @@ var/global/datum/vehicle_key_service/vehicle_key_service = new
 		A.extraction_vehicle_part_id = null
 
 /obj/structure/engine
-	var/obj/structure/vehicleparts/axis/key_axis
+	LAZY_VAR(/obj/structure/vehicleparts/axis, key_axis)
 	get_saved_vars()
 		. = ..()
-		if (key_axis) . |= "key_axis"
+		if (key_axis_ref) . |= "key_axis_ref"
 
 /obj/structure/car_workshop
 	var/key_copy_time = 300

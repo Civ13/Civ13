@@ -27,6 +27,14 @@ class FactionAwayTravelSource(unittest.TestCase):
         for shortcut in ('forceMove(', 'escrow_depart(', 'begin_escrow('):
             self.assertNotIn(shortcut, self.travel)
 
+    def test_a_truck_is_driven_as_a_player_drives_it(self):
+        haulage = read('code/modules/agent_control/faction_away_haulage.dm')
+        for shared in ('take_the_wheel(', 'drive_over(', 'hold.attackby(I, H)'):
+            self.assertIn(shared, haulage)
+        for shortcut in ('forceMove(', 'escrow_depart(', 'begin_escrow(', 'ground_edge_cross('):
+            self.assertNotIn(shortcut, haulage)
+        self.assertIn('.["away_truck"] = TRUE', read('code/modules/persistence/shard_group.dm'))
+
     def test_the_trip_is_saved_and_travels(self):
         self.assertIn('/mob/living/human/var/list/away_errand', self.travel)  # saved: not tmp
         record = read('code/modules/persistence/region_travel.dm')

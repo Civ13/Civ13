@@ -310,13 +310,13 @@
 			O.face_wall(back)
 			O.anchored = TRUE
 		if (O.anchored && !O.in_service())
-			O.powersource = end
+			SET_LAZY_ON(O, powersource, end)
 			O.attach_cable()
 			O.serve_nearby()
 		return O.in_service() ? "\the [O]" : "the cable under \the [O] (secure it with a wrench)"
 	var/obj/structure/power_protection/P = fitting
 	if (P.anchored && !P.in_service())
-		P.powersource = end
+		SET_LAZY_ON(P, powersource, end)
 		P.attach_cable()
 	return P.in_service() ? "\the [P]" : "the cable under \the [P] (secure it with a wrench)"
 

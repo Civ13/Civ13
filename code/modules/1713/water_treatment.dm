@@ -368,7 +368,7 @@
 	var/obj/structure/cable/C = CC.place_turf(get_turf(src), user, turn(get_dir(user, src), 180))
 	if (!C)
 		return TRUE
-	powersource = C
+	SET_LAZY(powersource, C)
 	C.connections |= src
 	C.rebuild_supply()
 	update_icon()

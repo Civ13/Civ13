@@ -453,7 +453,7 @@ class BicycleWiring(unittest.TestCase):
         self.assertIn('gcDestroyed || persistence_saved_atom_construction', safety)
         restore = extract(SOURCE, BASE + '/persistence_restore_finished')
         self.assertIn('stopmovementloop()', restore)
-        self.assertIn('dwheel.origin = src', restore)
+        self.assertIn('SET_LAZY_ON(dwheel, origin, src)', restore)
         self.assertIn('if (!pedal_safety_timer)', restore)
 
     def test_ground_collision_and_grace_guards(self):

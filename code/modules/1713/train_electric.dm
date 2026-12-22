@@ -236,7 +236,7 @@ var/global/train_catenary_serial = 0
 	if (powersource)
 		powersource.connections -= src
 		powersource.update_power(0, 1, src)
-		powersource = null
+		SET_LAZY(powersource, null)
 	powerneeded = 0
 	anchored = FALSE
 	if (N)

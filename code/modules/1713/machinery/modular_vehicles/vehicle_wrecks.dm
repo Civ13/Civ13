@@ -126,32 +126,32 @@
 		if (!(F in section))
 			continue
 		if (F.mwheel == M)
-			F.mwheel = null
+			SET_LAZY_ON(F, mwheel, null)
 		M.forceMove(get_turf(F))
-		M.axis = null
-		M.connected = null
+		SET_LAZY_ON(M, axis, null)
+		SET_LAZY_ON(M, connected, null)
 		M.update_icon()
 		wheels -= M
 	for (var/obj/structure/vehicleparts/movement/sail/M in masts.Copy())
 		if (get_turf(M) in tiles)
-			M.axis = null
+			SET_LAZY_ON(M, axis, null)
 			M.anchored = FALSE
 			M.update_icon()
 			masts -= M
 	if (engine && (get_turf(engine) in tiles))
 		if (engine.fueltank)
 			engine.fueltank.anchored = FALSE
-			engine.fueltank = null
+			SET_LAZY_ON(engine, fueltank, null)
 		engine.on = FALSE
 		engine.anchored = FALSE
-		engine = null
+		SET_LAZY(engine, null)
 	if (wheel && wheel.drivingchair && (get_turf(wheel.drivingchair) in tiles))
 		var/obj/structure/bed/chair/drivers/D = wheel.drivingchair
-		wheel.control = null
-		D.axis = null
+		SET_LAZY_ON(wheel, control, null)
+		SET_LAZY_ON(D, axis, null)
 		D.anchored = FALSE
-		wheel = null
-		driver = null
+		SET_LAZY(wheel, null)
+		SET_LAZY(driver, null)
 	for (var/obj/structure/turret/built/B in built_turrets())
 		if (get_turf(B) in tiles)
 			B.release()
@@ -159,7 +159,7 @@
 	for (var/obj/structure/vehicleparts/frame/F in section)
 		components -= F
 		transporting -= F
-		F.axis = null
+		SET_LAZY_ON(F, axis, null)
 		F.name = initial(F.name)
 		F.wreck_since = world.realtime
 		F.update_icon()
@@ -236,7 +236,7 @@
 	var/turf/T = get_turf(src)
 	if (T)
 		new /obj/item/stack/material/steel(T, WRECK_SCRAP_SHEETS)
-	axis = null
+	SET_LAZY(axis, null)
 	broken = TRUE
 	qdel(src)
 

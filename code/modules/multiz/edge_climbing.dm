@@ -579,7 +579,7 @@
 	mouse_opacity = 0
 	simulated = FALSE
 	should_save = FALSE
-	var/tmp/obj/covers/stairs = null
+	var/tmp/obj/covers/stairs = null // holder
 
 /obj/effect/stairwell_top/Destroy()
 	if (stairs && stairs.stairwell_top == src)
@@ -587,7 +587,7 @@
 	stairs = null
 	return ..()
 
-/obj/covers/var/tmp/obj/effect/stairwell_top/stairwell_top = null
+/obj/covers/var/tmp/obj/effect/stairwell_top/stairwell_top = null // owned
 
 // Puts the marker over stairs S, turned the way they climb, or takes it away
 // when there is no level above them.

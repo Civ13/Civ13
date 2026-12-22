@@ -118,7 +118,7 @@ var/global/list/civ_tv_receivers = list()
 		if (!anchored && powersource)
 			powersource.update_power(-powerneeded, 1, src)
 			powersource.connections -= src
-			powersource = null
+			SET_LAZY(powersource, null)
 		civ_tick_tv_views()
 		return
 	if (W.force > 0)

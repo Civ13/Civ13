@@ -51,7 +51,7 @@ class LegacyProgramAuthorityTests(unittest.TestCase):
         hand = ADAPTER.extract(COMPUTERS, "/obj/structure/computer/attack_hand")
         self.assertIn("interact(H)", hand)
         opening = ADAPTER.extract(OS, "/obj/structure/computer/interact")
-        self.assertLess(opening.index("console_operator_ready(m)"), opening.index("user = m"))
+        self.assertLess(opening.index("console_operator_ready(m)"), opening.index("SET_WEAK(user, m)"))
         self.assertLess(opening.index("console_session_generation++"), opening.index("do_html(user)"))
         select = ADAPTER.extract(OS, "/obj/structure/computer/Topic")
         self.assertLess(select.index("H != user"), select.index("active_console_program = loadedprogram"))

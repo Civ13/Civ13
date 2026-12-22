@@ -103,11 +103,11 @@
 	// The source held in place of the context while it lasts; the viewer for STATUS.
 	var/atom/pinned = null
 	// The WORK page's source, made the first time the character works.
-	var/obj/context_work_survey/work = null
+	var/obj/context_work_survey/work = null // owned
 	// The ROOM page's source, made the first time the character stands in a room.
-	var/obj/context_room_survey/room = null
+	var/obj/context_room_survey/room = null // owned
 	// The TRAVEL page's source, made the first time the character is out on foot.
-	var/obj/context_travel_survey/travel = null
+	var/obj/context_travel_survey/travel = null // owned
 
 /datum/vehicle_mfd/context/Destroy()
 	pinned = null

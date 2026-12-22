@@ -20,7 +20,7 @@
 	var/created = FALSE
 	var/amount = TRUE				// number of wounds of this type
 	var/germ_level = FALSE			// amount of germs in the wound
-	var/obj/item/organ/external/parent_organ	// the organ the wound is on, if on an organ
+	var/obj/item/organ/external/parent_organ // holder: the organ the wound is on, if on an organ
 
 	/*  These are defined by the wound type and should not be changed */
 	

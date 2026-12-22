@@ -326,10 +326,10 @@
 	var/mob/living/human/viewer = null
 	// Whose helmet camera is shown; null while there is no signal.
 	var/mob/living/human/target = null
-	var/obj/screen/squad_camera/feed/feed = null
-	var/obj/screen/squad_camera/frame/frame = null
-	var/obj/screen/squad_camera/pane/pane = null
-	var/obj/screen/squad_camera/button/window/window_button = null
+	var/obj/screen/squad_camera/feed/feed = null // owned
+	var/obj/screen/squad_camera/frame/frame = null // owned
+	var/obj/screen/squad_camera/pane/pane = null // owned
+	var/obj/screen/squad_camera/button/window/window_button = null // owned
 	var/list/parts = null
 	// TRUE while the picture sits in its own window instead of the corner inset.
 	var/popout = FALSE

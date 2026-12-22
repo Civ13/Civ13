@@ -525,8 +525,8 @@ var/global/train_step_plain = FALSE
 	clear_parts()
 	for (var/obj/structure/trains/TR in range(2, src))
 		if (TR.connected == src)
-			TR.connected = null
-	connected = null
+			SET_LAZY_ON(TR, connected, null)
+	SET_LAZY(connected, null)
 	return ..()
 
 /// Returns the car layout data for this platform's car kind.
@@ -1250,7 +1250,7 @@ var/global/train_step_plain = FALSE
 		if (furnished)
 			P.furnish(builder)
 		if (ahead)
-			ahead.connected = P
+			SET_LAZY_ON(ahead, connected, P)
 		else
 			front = P
 		ahead = P

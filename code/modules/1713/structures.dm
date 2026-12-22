@@ -9,7 +9,7 @@
 	density = FALSE
 	opacity = FALSE
 	var/attached = "none"
-	var/obj/attached_ob = null
+	LAZY_VAR(/obj, attached_ob)
 	flammable = TRUE
 	protection_chance = 30
 
@@ -70,7 +70,7 @@
 		LT.icon_state = "lantern-on_pole"
 		LT.on_state = "lantern-on_pole"
 		LT.off_state = "lantern_pole"
-		attached_ob = O
+		SET_LAZY(attached_ob, O)
 		user.drop_from_inventory(O)
 		O.forceMove(loc)
 	else
@@ -84,7 +84,7 @@
 		O.anchored = FALSE
 		O.forceMove(user.loc)
 		user.put_in_hands(O)
-		attached_ob = null
+		SET_LAZY(attached_ob, null)
 		return
 /obj/structure/barricade/wood_pole/Destroy()
 	if (attached_ob != null)
@@ -96,7 +96,7 @@
 			LT.on_state = "lantern-on"
 			LT.off_state = "lantern"
 			LT.update_icon()
-			attached_ob = null
+			SET_LAZY(attached_ob, null)
 	..()
 
 /obj/structure/grille/logfence
@@ -1696,7 +1696,7 @@
 	anchored = TRUE
 	density = FALSE
 	opacity = FALSE
-	var/obj/item/weapon/storage/internal/storage
+	var/obj/item/weapon/storage/internal/storage // carried
 	var/max_storage = 3
 	var/brightness_on = 5 //luminosity when on
 	crushable = FALSE

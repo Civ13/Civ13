@@ -121,7 +121,7 @@ class TurretFixes(unittest.TestCase):
         self.assertIn('if(weapons.len < selected_weapon)\n\t\tis_firing = FALSE\n\t\treturn', fire)
 
     def test_commander_seat_is_typed_as_one(self):
-        self.assertIn('var/obj/structure/bed/chair/commander/commander_seat = null', TURRET)
+        self.assertIn('LAZY_VAR(/obj/structure/bed/chair/commander, commander_seat)', TURRET)
 
     def test_breech_button_says_what_it_does(self):
         self.assertNotIn('panel_button("Load", "load")', TURRET)

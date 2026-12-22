@@ -439,7 +439,7 @@
 	jostle_drop_chance = 100
 	should_save = FALSE
 	var/tmp/obj/structure/simple_door/door = null
-	var/tmp/mob/living/human/holder = null
+	var/tmp/mob/living/human/holder = null // holder
 	var/tmp/released = FALSE
 
 /// Attaches the hold to door D in user's active hand. Returns TRUE on success.

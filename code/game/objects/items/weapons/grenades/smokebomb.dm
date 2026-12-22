@@ -134,7 +134,7 @@
 				else
 					visible_message("<span class = 'danger'>There is no sufficient visibility for a supply drop!</span>")
 			else
-				firer = user
+				SET_LAZY(firer, user)
 				activate(user)
 				add_fingerprint(user)
 				if (ishuman(user))
@@ -145,7 +145,7 @@
 /// Lights the signal smoke grenade for user after a supply drop is chosen, starting its fuse.
 /obj/item/weapon/grenade/smokebomb/signal/proc/finish_supply_selection(mob/living/human/user)
 	to_chat(user, "<span class='warning'>You light \the [name]! [det_time/10] seconds!</span>")
-	firer = user
+	SET_LAZY(firer, user)
 	activate(user)
 	add_fingerprint(user)
 	if (ishuman(user))

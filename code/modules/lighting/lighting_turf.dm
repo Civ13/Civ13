@@ -17,7 +17,7 @@
 	var/window_coeff_dirty = TRUE
 
 	var/list/affecting_lights	   // List of light sources affecting this turf.
-	var/tmp/atom/movable/lighting_overlay/lighting_overlay // Our lighting overlay.
+	var/tmp/atom/movable/lighting_overlay/lighting_overlay // owned: Our lighting overlay.
 	// The four shared corners in LIGHTING_CORNER_DIAGONAL order (NE, SE, SW,
 	// NW). Four vars instead of a sized list: Gaia has 350k turfs and a
 	// four-entry list cost about 200 bytes each. Use get_corner()/set_corner()

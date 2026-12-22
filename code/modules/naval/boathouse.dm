@@ -361,7 +361,7 @@
 				continue
 			for (var/obj/structure/cable/lead in cell.loc) // any storey: only the cable already joined to this cell counts
 				if ((cell in lead.connections) && lead.mounted_axis() == A)
-					cell.powersource = lead
+					SET_LAZY_ON(cell, powersource, lead)
 					break
 		if (istype(A, /obj/structure/vehicleparts/axis/ship))
 			ship_axes |= A

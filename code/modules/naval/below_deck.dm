@@ -77,7 +77,7 @@
 	hide_level = 35
 	invisibility = 35
 	// The shade the people below see on this tile when no lamp is near.
-	var/tmp/obj/effect/below_deck_dark/dark = null
+	var/tmp/obj/effect/below_deck_dark/dark = null // owned
 	var/wet_text = "Seawater sloshes about your knees below deck. She needs bailing, or this space will fill."
 
 /obj/structure/loft/below_deck/persistence_runtime_var(key)
@@ -147,7 +147,7 @@
 	anchored = TRUE
 	simulated = FALSE
 	should_save = FALSE
-	var/tmp/obj/structure/loft/below_deck/piece = null
+	var/tmp/obj/structure/loft/below_deck/piece = null // holder
 
 /obj/effect/below_deck_dark/New()
 	..()
@@ -173,7 +173,7 @@
 
 /obj/structure/loft_stairs/below_deck
 	// What the people below see of the hatch: the ladder foot and daylight.
-	var/tmp/obj/effect/below_deck_hatch_view/view = null
+	var/tmp/obj/effect/below_deck_hatch_view/view = null // owned
 	// The picture of it the people below see (below_deck_hatch_view).
 	var/view_icon = 'icons/obj/vessel_openings.dmi'
 	var/view_state = "companionway_below"
@@ -227,7 +227,7 @@
 	anchored = TRUE
 	simulated = FALSE
 	should_save = FALSE
-	var/tmp/obj/structure/loft_stairs/below_deck/hatch = null
+	var/tmp/obj/structure/loft_stairs/below_deck/hatch = null // holder
 
 /obj/effect/below_deck_hatch_view/New()
 	..()

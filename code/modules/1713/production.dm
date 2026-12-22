@@ -202,7 +202,7 @@
 	flammable = TRUE
 	not_movable = FALSE
 	not_disassemblable = FALSE
-	var/tmp/obj/item/stack/current_work = null
+	var/tmp/obj/item/stack/current_work = null // owned
 	var/tmp/obj/item/stack/current_material = null
 	var/tmp/mob/living/human/current_user = null
 	var/tmp/work_time_amount = 0
@@ -389,7 +389,7 @@
 	flammable = TRUE
 	not_movable = FALSE
 	not_disassemblable = FALSE
-	var/tmp/obj/item/weapon/reagent_containers/current_work = null
+	var/tmp/obj/item/weapon/reagent_containers/current_work = null // owned
 	var/tmp/complete_percent = 0 //for manual mills
 	var/tmp/list/workers_list = list() //mostly for team work possibility in manual mills
 	var/tmp/list/workers_work = list() // worker -> deciseconds of work on the current batch
@@ -683,7 +683,7 @@
 	not_movable = FALSE
 	not_disassemblable = FALSE
 	var/tmp/obj/item/slots[4][3] //[row][slot in row] - food/snacks item list which dries
-	var/tmp/obj/item/weapon/storage/internal/storage //storage for dryed raw items (for algorithm purpose)
+	var/tmp/obj/item/weapon/storage/internal/storage // carried: storage for dryed raw items (for algorithm purpose)
 	var/tmp/current_process_id = "" //for control of only one process at time to one dehydrator
 
 /obj/structure/dehydrator/persistence_runtime_var(key)
@@ -1770,7 +1770,7 @@
 	density = TRUE
 	flammable = TRUE
 	var/tmp/obj/structure/oil_spring/base = null
-	var/tmp/obj/item/weapon/reagent_containers/glass/barrel/work_barrel = null
+	var/tmp/obj/item/weapon/reagent_containers/glass/barrel/work_barrel = null // carried
 	var/tmp/extracting_now = FALSE
 	var/tmp/extraction_pending = FALSE
 	var/tmp/extraction_due = 0
@@ -2654,7 +2654,7 @@
 	flammable = TRUE
 	not_movable = FALSE
 	not_disassemblable = FALSE
-	var/tmp/obj/item/stack/current_work = null
+	var/tmp/obj/item/stack/current_work = null // owned
 	var/tmp/obj/item/stack/current_material = null
 	var/tmp/mob/living/human/current_user = null
 	var/tmp/work_time_amount = 0
@@ -2990,7 +2990,7 @@
 			to_chat(H, "There's already a cable connected here! Split it further from the [src].")
 			return
 		var/obj/item/stack/cable_coil/CC = W
-		powersource = CC.place_turf(get_turf(src), H, turn(get_dir(H,src),180))
+		SET_LAZY(powersource, CC.place_turf(get_turf(src), H, turn(get_dir(H,src),180)))
 		if (!powersource)
 			return
 		powersource.connections += src

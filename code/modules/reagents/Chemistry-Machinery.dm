@@ -16,7 +16,7 @@
 	var/ui_title = "Chemical Dispenser"
 	var/amount = 30
 	var/accept_glass = FALSE //At FALSE ONLY accepts glass containers. Kinda misleading varname.
-	var/obj/item/weapon/reagent_containers/beaker = null
+	var/obj/item/weapon/reagent_containers/beaker = null // carried
 	var/list/dispensable_reagents = list()
 	var/stat = 0
 	var/is_medical = TRUE
@@ -281,7 +281,7 @@
 	not_movable = FALSE
 	not_disassemblable = TRUE
 	var/active = FALSE
-	var/obj/item/weapon/reagent_containers/glass/beaker/collector = null
+	var/obj/item/weapon/reagent_containers/glass/beaker/collector = null // carried
 	var/mob/living/human/operator = null // who started the run (drug_refining.dm)
 /obj/structure/lab_distillery/New()
 	..()
@@ -417,7 +417,7 @@
 	var/active = FALSE
 	var/cycle_token = 0
 	powerneeded = 30
-	var/obj/item/weapon/reagent_containers/glass/beaker/collector = null
+	var/obj/item/weapon/reagent_containers/glass/beaker/collector = null // carried
 
 /obj/structure/centrifuge/New()
 	..()
@@ -640,7 +640,7 @@
 	var/active = FALSE
 	var/tmp/datum/grinder_batch/grinding_batch = null
 	powerneeded = 30
-	var/obj/item/stack/inserted = null
+	var/obj/item/stack/inserted = null // carried
 
 // Paid construction has no structural salvage. Keep mapped base grinders unchanged.
 /obj/structure/grinder/constructed
@@ -846,8 +846,8 @@
 	icon_state = "mixer0b"
 //	use_power = TRUE
 //	idle_power_usage = 20
-	var/obj/item/weapon/reagent_containers/beaker = null
-	var/obj/item/weapon/storage/pill_bottle/loaded_pill_bottle = null
+	var/obj/item/weapon/reagent_containers/beaker = null // carried
+	var/obj/item/weapon/storage/pill_bottle/loaded_pill_bottle = null // carried
 	var/mode = FALSE
 	var/condi = FALSE
 	var/useramount = 30 // Last used amount
@@ -1152,7 +1152,7 @@
 	not_movable = FALSE
 	not_disassemblable = TRUE
 	var/active = FALSE
-	var/obj/item/weapon/reagent_containers/glass/collector = null
+	var/obj/item/weapon/reagent_containers/glass/collector = null // carried
 /obj/structure/distillery/New()
 	..()
 	reagents = new /datum/reagents(80)

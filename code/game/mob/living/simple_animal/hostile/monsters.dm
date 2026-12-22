@@ -270,7 +270,8 @@
 // NEW MONSTERS & VARIABLES
 // ============================================================
 
-/mob/living/var/mob/living/simple_animal/hostile/canopy_strangler/choked_by = null
+/mob/living
+	LAZY_VAR(/mob/living/simple_animal/hostile/canopy_strangler, choked_by)
 
 /mob/living/human/var/cold_protection_disabled_timer = 0
 /mob/living/human/var/phosphor_dye_timer = 0
@@ -347,12 +348,12 @@
 	move_to_delay = 12
 	faction = "neutral"
 	behaviour = "hunt"	
-	var/obj/structure/oven/closest_oven = null
+	var/tmp/obj/structure/oven/closest_oven = null
 
 /mob/living/simple_animal/hostile/boreas/proc/set_closest_oven(obj/structure/oven/new_oven)
 	if (closest_oven != new_oven && npc_subtile_pending_intent && npc_subtile_pending_intent.kind == "wild" && npc_subtile_pending_intent.mode == "path" && npc_subtile_pending_intent.target == closest_oven)
 		npc_subtile_cancel_pending("wild")
-	closest_oven = new_oven
+	SET_WEAK(closest_oven, new_oven)
 
 /mob/living/simple_animal/hostile/boreas/bullet_act(var/obj/item/projectile/P)
 	return FALSE
@@ -550,7 +551,7 @@ var/global/list/echofiend_list = list()
 	faction = "neutral"
 	stop_automated_movement = TRUE
 	stance = HOSTILE_STANCE_IDLE
-	var/mob/living/human/choking_mob = null
+	LAZY_VAR(/mob/living/human, choking_mob)
 
 /mob/living/simple_animal/hostile/canopy_strangler/Crossed(atom/movable/AM)
 	..()
@@ -560,8 +561,8 @@ var/global/list/echofiend_list = list()
 		var/mob/living/human/H = AM
 		if (H.stat == DEAD)
 			return
-		choking_mob = H
-		H.choked_by = src
+		SET_LAZY(choking_mob, H)
+		SET_LAZY_ON(H, choked_by, src)
 		H.update_canmove()
 		icon_state = "vine_strangler"
 		visible_message("<span class='danger'>A loop of thick vine drops around [H]'s neck, lifting them slightly!</span>")
@@ -596,12 +597,16 @@ var/global/list/echofiend_list = list()
 	..()
 	qdel(src)
 
+/mob/living/simple_animal/hostile/canopy_strangler/Destroy()
+	release_mob()
+	return ..()
+
 /mob/living/simple_animal/hostile/canopy_strangler/proc/release_mob()
 	if (choking_mob)
 		var/mob/living/M = choking_mob
-		choking_mob.choked_by = null
+		SET_LAZY_ON(choking_mob, choked_by, null)
 		choking_mob.anchored = FALSE
-		choking_mob = null
+		SET_LAZY(choking_mob, null)
 		M.update_canmove()
 	icon_state = "vine_strangler_static"
 
