@@ -10,7 +10,7 @@
 	var/claim = divine_claim_of(src)
 	var/list/actions = list()
 	if (claim)
-		actions += list("Initiate a follower", "Teach an invocation", "Take back an invocation", "Release a follower", "Renounce a follower", "Permissions", "Permission policy", "Recent uses", "List followers", "List apostates", "Set customs", "Faiths", "Taboo stances", "Set rites", "List enchantments", "Strip enchantment", "Pending prayers", "Speak to the faithful", "Grant favour", "Send disfavour", "Lift a favour", "Divine reserve", "Rites", "Trials", "Promote or demote", "Champion", "Saints", "Holy war", "Stop speaking as a god")
+		actions += list("Initiate a follower", "Teach an invocation", "Take back an invocation", "Release a follower", "Renounce a follower", "Permissions", "Permission policy", "Recent uses", "List followers", "List apostates", "Set customs", "Faiths", "Taboo stances", "Set rites", "List enchantments", "Strip enchantment", "Pending prayers", "Speak to the faithful", "Grant favour", "Send disfavour", "Lift a favour", "Divine reserve", "Rites", "Domain acts", "Trials", "Promote or demote", "Champion", "Saints", "Holy war", "Stop speaking as a god")
 	else
 		actions += "Speak as a god"
 	var/staff = divine_staff_client(src) // divine_god_role.dm: God-role players get only their own god's tools
@@ -50,6 +50,8 @@
 			divine_reserve_page(claim)
 		if ("Rites")
 			divine_rites_menu(claim) // divine_rites.dm
+		if ("Domain acts")
+			divine_domains_menu(claim) // divine_domains.dm
 		if ("Trials")
 			divine_trials_menu(claim) // divine_trials.dm
 		if ("Promote or demote")
@@ -447,5 +449,5 @@
 	if (H.magic_allowed())
 		return TRUE
 	var/key = H.magic_key()
-	to_chat(usr, SPAN_WARNING("[H.real_name] ([length(key) ? key : "no player"]) has not verified a Discord account, so they can't follow a god or learn magic yet. They can verify with the Verify Discord verb."))
+	to_chat(usr, SPAN_WARNING("[H.real_name][divine_staff_client(src) ? " ([length(key) ? key : "no player"])" : ""] has not verified a Discord account, so they can't follow a god or learn magic yet. They can verify with the Verify Discord verb."))
 	return FALSE
