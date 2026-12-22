@@ -186,7 +186,7 @@ def prepare(root, output, control=None):
                    'Real serializer and bed/reclaim policy; constructed human physiology/medical datum and client handoff are adapters',
                    'Synthetic cross-level metadata schema; fixture-only zone-export adapter, not Nomads topology acceptance',
                    'Disk case is a same-world export/import, not fresh-process recovery',
-                   'No real Login/HUD, timed sleep verb, game activation, original saves or OpenDream acceptance'],
+                   'No real Login/HUD, timed sleep verb, game activation, or original saves'],
     }
     output.mkdir(parents=True)
     for name, text in generated.items():

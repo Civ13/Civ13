@@ -316,4 +316,4 @@ performance and the other stated integration limits remain unverified.
 Full-game BYOND 516.1681 compilation in CI is
 separate, exact-head evidence; a passing build does not establish collector
 execution or validate a later head. Do not relabel source tests as native acceptance.
-No live world, save, native client or OpenDream process was used to develop this.
+No live world, save or native client was used to develop this.
