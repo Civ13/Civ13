@@ -344,7 +344,7 @@ var/message_spam_check_6 = FALSE
 				if (ismob(H.pulling)) //To prevent from taking hostages and handcuffed policemen to the sewers
 					H.stop_pulling()
 					to_chat(H, "<span class = 'warning'>The hostage refuses to go down with you!</span>")
-				for (var/obj/item/weapon/grab/G in (H.r_hand||H.l_hand))
+				for (var/obj/item/weapon/grab/G in list(H.r_hand, H.l_hand))
 					qdel(G)
 				..()
 	else
