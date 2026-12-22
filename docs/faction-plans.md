@@ -74,9 +74,10 @@ one, and every land workshop needs 10 open tiles north or east of its bay. When 
 place is found, `again` holds off the next search for ten minutes and `note` says
 why on the board.
 
-Workers build no workshop without an order. When the faction needs a truck
-(`away_truck_need()`), has fuel for it, and has no truck, workshop or order for
-one, a worker walks to the work board and proposes a workshop. It is not proposed
+Workers build no workshop without an order. When an approved vehicle plan has no
+workshop that builds it (`faction_works_for()`), or the faction needs a truck
+(`away_truck_need()`), has fuel for it and has none, a worker walks to the work board
+and proposes the workshop, with the reason in `auto`. It is not proposed
 again for three days once a leader takes it down.
 
 ## Approval
@@ -91,7 +92,10 @@ turned it on. They can approve it or take it down from Discord
 
 `find_building()` (`faction_away_building.dm`) works through the building plans in
 this order, then the shared pegs nobody posted. Vehicle
-plans are built at the workshop by `faction_away_vehicles.dm`.
+plans (`CAR`, planes included, and `SUB`) are built by `faction_away_vehicles.dm` at the
+workshops of `faction_presses()`: those members built (kept in
+`recruitment_state()["works"]`), those a plan names, and those in sight of a stockpile.
+`note` on the row says what a plan is waiting for.
 
 | proc on `map` | use |
 | --- | --- |
