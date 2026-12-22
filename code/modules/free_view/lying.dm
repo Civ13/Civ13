@@ -22,11 +22,12 @@
 /datum/free_view/proc/lying_same(atom/A, image/free_view_picture/I)
 	return I.core && free_view_rides(A.transform) && I.core == free_view_core(A)
 
-/// Has every turned screen show things in was_at, which a vehicle has just turned with it, as they lie now: at the next look they would be drawn the old way round for a frame or two of its swing.
-/proc/free_view_swung(list/was_at)
+/// Has every turned screen show things in was_at, which a vehicle has just turned with it, as they lie now: at the next look they would be drawn the old way round for a frame or two of its swing. It is drawn turning by angle over time in steps parts; dirs: thing = the way it faced before.
+/proc/free_view_swung(list/was_at, list/dirs, angle, time, steps)
 	for (var/client/C in clients)
 		if (C.free_view)
 			C.free_view.swung(was_at)
+			C.free_view.swing_solids(was_at, dirs, angle, time, steps)
 
 /// Makes the pictures of those of things that lie and have turned anew.
 /datum/free_view/proc/swung(list/things)

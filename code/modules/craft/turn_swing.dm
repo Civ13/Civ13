@@ -259,6 +259,16 @@ var/global/list/turn_swing_uprights = null
 		return (1 - cos(f * 180)) / 2
 	return f
 
+/// Returns how much of a swing drawn over time in steps pieces is done, 0 to 1, when elapsed has gone.
+/proc/turn_swing_done(elapsed, time, steps)
+	var/gone = 0
+	for (var/k = 1 to steps)
+		var/list/piece = turn_swing_piece(k, steps, time)
+		if (elapsed < gone + piece[1])
+			return (k - 1 + turn_swing_eased(max(0, elapsed - gone) / piece[1], piece[2])) / steps
+		gone += piece[1]
+	return 1
+
 /// Puts the camera back where its swing round with its rider has got to and swings it on from there.
 /// Dream Seeker drops a client offset animation when the eye is moved to another tile, so a rider carried across a
 /// tile line in the middle of her quarter turn saw the camera jump to its end while she still swung: she slid off
@@ -649,7 +659,7 @@ var/global/list/turn_swing_uprights = null
 			var/mob/rider = M
 			if (rider.client)
 				rider.client.sea_view_swing(lean ? lean[3] : a, time, span)
-	free_view_swung(was_at) // free_view/lying.dm
+	free_view_swung(was_at, dirs, lean ? lean[3] : a, time, turn_swing_steps(lean ? lean[3] : a, span)) // free_view/lying.dm
 	if (lean)
 		turn_swing_last = list(lean[1], lean[2], lean[3], swung, turned_count, time)
 	else

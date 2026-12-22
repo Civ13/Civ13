@@ -24,6 +24,8 @@
 #define TILT_HILL_PLANE -21
 /// Deciseconds the view takes to tip from flat to tilted.
 #define TIP_TIME 7
+/// Straight parts in which what stands up on a turning vehicle is drawn coming round with it (code/modules/free_view/swinging.dm).
+#define TILT_SWING_PARTS 6
 // The shapes of furniture on a tilted screen (code/modules/free_view/solid.dm). A structure asks for one with var/tilt_shape.
 #define TILT_SHAPE_TABLE 1 // a flat top on legs
 #define TILT_SHAPE_BOX 2 // a front, a back, sides and a lid
