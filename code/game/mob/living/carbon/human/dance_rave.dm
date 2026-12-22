@@ -276,8 +276,8 @@
 // ---- Over the heads of a crowd ----
 /// Returns somebody standing on T with their hands up for a person to be carried on, or null.
 /proc/dance_hands_on(turf/T, atom/movable/rider)
-	for (var/mob/living/human/H in T)
-		if (H != rider && H.dance_rig && H.dance_rig.mode == LIMBS_DANCE && H.dance_rig.dance == "crowd hands" && storey_of(H) == storey_of(rider))
+	for (var/mob/living/human/H in storey_contents(T, rider))
+		if (H != rider && H.dance_rig && H.dance_rig.mode == LIMBS_DANCE && H.dance_rig.dance == "crowd hands")
 			return H
 
 /// Returns where somebody on raised hands is for this pair of hands, as it looks on the screen: "under", "right", "left", "ahead", "behind", or "wait" when nobody is near.
@@ -330,8 +330,8 @@
 
 /// Returns the loose thing right ahead of the dancer that is worth pushing, or null.
 /obj/effect/dance_rig/proc/dance_load()
-	for (var/obj/structure/S in get_step(owner, facing))
-		if (!S.anchored && S.density && storey_of(S) == storey_of(owner))
+	for (var/obj/structure/S in storey_contents(get_step(owner, facing), owner))
+		if (!S.anchored && S.density)
 			return S
 
 /// Makes the thing ahead jolt from a bump of the hip.
