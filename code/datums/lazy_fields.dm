@@ -59,6 +59,47 @@
 		if (istype(R))
 			R.bind(D, field)
 
+// A save made before a field became a LAZY_VAR field holds the field itself and no name_ref. The
+// loader sets such a field to its saved target, then hands it to lazy_fields_adopt(), which gives
+// it a lazy reference, so converting a field never costs an existing save its links.
+
+/// TRUE when an entry that saved these field names holds the LAZY_VAR field of D itself, from before it was one.
+/proc/lazy_field_saved_raw(datum/D, field, list/saved_fields)
+	return (field in lazy_fields_of(D)) && !("[field]_ref" in saved_fields)
+
+// list(datum, field) rows waiting for the current world load to end.
+var/global/list/lazy_fields_to_adopt = null
+
+/// Gives fields the loader set straight to their target a lazy reference. During a world load it waits
+/// for the end: until then a target may still be without the persistent id its own entry holds.
+/proc/lazy_fields_adopt(datum/D, list/fields)
+	for (var/field in fields)
+		LAZYADD(lazy_fields_to_adopt, list(list(D, field)))
+	if (!persistence_load_holds_life())
+		lazy_fields_adopt_waiting()
+
+/// Runs when a world load ends (lazy_ref_settle_waiting()).
+/proc/lazy_fields_adopt_waiting()
+	var/list/rows = lazy_fields_to_adopt
+	lazy_fields_to_adopt = null
+	for (var/list/row in rows)
+		var/datum/D = row[1]
+		var/field = row[2]
+		if (QDELETED(D) || !D.vars[field])
+			continue
+		// A link the object set again as it was rebuilt stays; one its New() made is replaced by the saved target.
+		var/datum/lazy_ref/R = D.vars["[field]_ref"]
+		if (istype(R) && R.names(D.vars[field]))
+			continue
+		D.set_lazy_field(field, istype(D.vars[field], /atom/movable) ? D.vars[field] : null)
+
+/// Sets a field named at run time (a codec that copies fields by name): through its lazy reference when it has one.
+/datum/proc/set_link_field(field, value)
+	if (field in lazy_fields_of(src))
+		set_lazy_field(field, value)
+	else
+		vars[field] = value
+
 // ---------------------------------------------------------------------------
 // Weak fields
 
@@ -205,6 +246,9 @@
 	if (!istype(value, /datum/lazy_ref) || copytext(field, -4) == "_ref")
 		return value
 	var/datum/lazy_ref/R = value
+	// The field became a LAZY_VAR field since that save: this is its reference from now on.
+	if (lazy_field_saved_raw(owner, field, null))
+		owner.vars["[field]_ref"] = R
 	R.bind(owner, field)
 	return R.resolve()
 
