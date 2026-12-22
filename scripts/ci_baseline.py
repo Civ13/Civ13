@@ -1665,11 +1665,14 @@ SUITES = {
             'code/game/objects/effects/spawners/loot.dm',
             'code/game/objects/map_metadata/eft_factory.dm', 'civ13.dme')},
     # Generated rave venue map (routes, furnishing, stepped galleries, plain
-    # floors) and the slow-fade rule of its stage lights; no BYOND runtime.
+    # floors), the slow-fade rule of its stage lights, its confetti and the
+    # glowsticks in a crowd's hands; no BYOND runtime.
     'rave_venue': {'files': ('tests/rave_venue/test_rave_venue.py',),
         'paths': ('tests/rave_venue/', 'maps/WIP/rave_venue.dmm', 'maps/WIP/rave_venue_levels.dmm',
-                  'code/modules/1713/concert_gear.dm'), 'shared_paths': (
-            'tests/station_crew/station_kit.py',)},
+                  'code/modules/1713/concert_gear.dm', 'code/modules/1713/concert_paper.dm',
+                  'tests/sprites/create_glowsticks_held.py', 'icons/mob/items/lefthand_glowstick.dmi',
+                  'icons/mob/items/righthand_glowstick.dmi'), 'shared_paths': (
+            'tests/station_crew/station_kit.py', 'tests/sprites/create_chemistry_held.py')},
     # Generated Americas region maps (north and south continent): DMM parse,
     # land share, starts, the isthmus edge, file digests and source registration; no BYOND runtime.
     'americas_maps': {'files': ('tests/americas_maps/test_americas_maps.py',), 'timeout': 120,

@@ -174,8 +174,10 @@ var/floor_probe_waits = 0
 	// Glowstick
 	var/obj/item/flashlight/flare/glowstick/blue/G = new(locate(3, 25, 1))
 	probe_check(G.fuel == 1800 && !G.on, "a new glowstick has 30 minutes and is dark")
+	probe_check(G.item_state == "glowstick_blue", "a dark glowstick looks dark in the hand")
 	G.attack_self(S)
 	probe_check(G.on && G.icon_state == "glowstick_blue_on" && (G in processing_objects), "bending a glowstick lights it")
+	probe_check(G.item_state == "glowstick_blue_on", "a lit glowstick glows in the hand")
 	probe_check(!G.attack_self(S), "a lit glowstick cannot be switched off")
 	var/mob/living/human/target = probe_human(3, 25, "Throw target")
 	// Positive fire stacks model a splash of fuel before the collision.
@@ -196,6 +198,7 @@ var/floor_probe_waits = 0
 	G.process_interval(2)
 	probe_check(G.burnt_out && !G.on && findtext(G.name, "spent"), "a glowstick burns out when its fuel runs out")
 	probe_check(!G.attack_self(S), "a spent glowstick cannot be relit")
+	probe_check(G.item_state == "glowstick_blue", "a spent glowstick is dark in the hand again")
 
 	// Labels
 	var/obj/structure/closet/crate/C = new(locate(4, 25, 1))

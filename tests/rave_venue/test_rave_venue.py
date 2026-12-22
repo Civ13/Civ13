@@ -4,6 +4,7 @@
 """
 from pathlib import Path
 import re
+import subprocess
 import sys
 import unittest
 
@@ -16,6 +17,7 @@ import build_map  # noqa: E402
 import create_concert as gear  # noqa: E402
 
 GEAR = ROOT / "code/modules/1713/concert_gear.dm"
+PAPER = ROOT / "code/modules/1713/concert_paper.dm"
 
 
 class Venue(unittest.TestCase):
@@ -151,6 +153,45 @@ class Lights(unittest.TestCase):
             self.assertIn("SINE_EASING", line)
         for beats in re.findall(r"time = slow\((\d+)\)", self.text):
             self.assertGreaterEqual(int(beats), self.define("CONCERT_FADE_BEATS"))
+
+
+class Paper(unittest.TestCase):
+    """The confetti cannons and the paper they throw, and the glowsticks that a crowd holds up."""
+
+    def setUp(self):
+        self.text = PAPER.read_text()
+
+    def define(self, name):
+        return float(re.search(rf"#define {name} ([\d.]+)", self.text).group(1))
+
+    def test_cannons_have_open_floor_in_front(self):
+        """Each cannon's fan, as tiles_ahead() lays it out, must hold most of the crowd's floor on its side."""
+        levels = build_map.build()
+        floor = levels[0]
+        cannons = [(x, y, t) for (x, y), things in floor.things.items() for t in things if "/concert/confetti" in t]
+        self.assertEqual(len(cannons), 2)
+        for x, y, thing in cannons:
+            self.assertNotIn("dir =", thing)  # they face south, where the crowd is
+            fan = [(x + dx, y - far) for far in range(1, int(self.define("CONFETTI_REACH")) + 1) for dx in range(-far - 2, far + 3)]
+            self.assertGreater(sum((X, Y) in floor.char and floor.char[X, Y] not in " #" for X, Y in fan), 60)
+            open_above = [tile for tile in fan if tile in floor.char and floor.char[tile] not in " #" and all(level.char.get(tile, " ") == " " for level in levels[1:3])]
+            self.assertGreater(len(open_above), 25)
+
+    def test_every_picture_of_the_paper_is_drawn(self):
+        states = {state[0] for state in gear.sheets()["icons/effects/falling_paper.dmi"][2]}
+        for i in range(1, int(self.define("CONFETTI_PICTURES")) + 1):
+            self.assertLessEqual({f"fall_{i}", f"down_{i}"}, states)
+        self.assertIn("none", states)
+
+    def test_paper_is_never_saved_and_always_goes(self):
+        for kind in ("falling_paper", "paper_bits"):
+            body = self.text.split(f"/obj/effect/{kind}\n")[1].split("\n\n")[0]
+            self.assertIn("should_save = FALSE", body)
+        self.assertEqual(self.text.count("QDEL_IN(src"), 2)  # after it rose, and after it lay on the floor
+
+    def test_glowsticks_in_the_hand_match_their_script(self):
+        done = subprocess.run([sys.executable, str(ROOT / "tests/sprites/create_glowsticks_held.py"), "--check"], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr + "rerun tests/sprites/create_glowsticks_held.py")
 
 
 if __name__ == "__main__":

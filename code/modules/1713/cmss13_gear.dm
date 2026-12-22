@@ -1,7 +1,7 @@
 // Small gear adapted from CM-SS13 (cmss13-devs/cmss13, AGPL-3.0); reimplemented
 // for Civ13. Sprites in icons/obj/cmss13_ports.dmi: the megaphone and display
 // case come from CM-SS13 (CC BY-SA 3.0, see icons/obj/ATTRIBUTION.md); the
-// glowsticks and tripwire were drawn for Civ13.
+// glowsticks and tripwire were drawn for Civ13 (in the hand: tests/sprites/create_glowsticks_held.py).
 
 //////////////////////////////////////////////////////////////////////////////
 // MEGAPHONE (CM-SS13 megaphone.dm): speech carries twice as far.
@@ -38,7 +38,11 @@
 	desc = "A plastic tube of chemicals. Bend it to snap the inner vial and it glows for about half an hour. It cannot be switched off."
 	icon = 'icons/obj/cmss13_ports.dmi'
 	icon_state = "glowstick_green"
-	item_state = "flare"
+	item_state = "glowstick_green"
+	item_icons = list(
+		slot_l_hand_str = 'icons/mob/items/lefthand_glowstick.dmi',
+		slot_r_hand_str = 'icons/mob/items/righthand_glowstick.dmi',
+	)
 	brightness_on = 3
 	light_power = 1
 	light_color = "#40ff60"
@@ -60,6 +64,8 @@
 	else
 		icon_state = glow_state
 		set_light(0)
+	item_state = icon_state
+	update_held_icon()
 	if (burnt_out)
 		name = "spent [initial(name)]"
 
@@ -84,18 +90,21 @@
 /obj/item/flashlight/flare/glowstick/blue
 	name = "blue glowstick"
 	icon_state = "glowstick_blue"
+	item_state = "glowstick_blue"
 	glow_state = "glowstick_blue"
 	light_color = "#4080ff"
 
 /obj/item/flashlight/flare/glowstick/red
 	name = "red glowstick"
 	icon_state = "glowstick_red"
+	item_state = "glowstick_red"
 	glow_state = "glowstick_red"
 	light_color = "#ff4040"
 
 /obj/item/flashlight/flare/glowstick/yellow
 	name = "yellow glowstick"
 	icon_state = "glowstick_yellow"
+	item_state = "glowstick_yellow"
 	glow_state = "glowstick_yellow"
 	light_color = "#ffe040"
 

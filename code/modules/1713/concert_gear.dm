@@ -257,11 +257,6 @@
 	density = FALSE
 	tilt_shape = TILT_SHAPE_BOX
 
-/obj/structure/concert/confetti
-	name = "confetti cannon"
-	desc = "A short tube on a stand that throws paper over a crowd."
-	icon_state = "confetti"
-
 /obj/structure/concert/mirror_ball
 	name = "mirror ball"
 	desc = "A ball covered in small mirrors, hung from the ceiling."
@@ -838,10 +833,15 @@
 /obj/structure/concert/light_desk/attack_hand(mob/living/human/H)
 	if (!istype(H) || H.incapacitated())
 		return
-	var/choice = player_input(H, "What should the lights do?", name, null, "anything", list(CONCERT_LOOK_STILL, CONCERT_LOOK_SWEEP, CONCERT_LOOK_WASH, CONCERT_LOOK_BOTH, CONCERT_LOOK_FAST, CONCERT_LOOK_BEAT, CONCERT_LOOK_CHASE, CONCERT_LOOK_STROBE, "Set the beat", "All on", "All off"), TRUE)
+	var/choice = player_input(H, "What should the lights do?", name, null, "anything", list(CONCERT_LOOK_STILL, CONCERT_LOOK_SWEEP, CONCERT_LOOK_WASH, CONCERT_LOOK_BOTH, CONCERT_LOOK_FAST, CONCERT_LOOK_BEAT, CONCERT_LOOK_CHASE, CONCERT_LOOK_STROBE, "Set the beat", "All on", "All off", "Fire the confetti cannons"), TRUE)
 	if (!choice || H.incapacitated() || !Adjacent(H))
 		return
 	switch (choice)
+		if ("Fire the confetti cannons")
+			var/fired = 0
+			for (var/obj/structure/concert/confetti/C in range(CONCERT_DESK_REACH, get_turf(src)))
+				fired += C.fire()
+			to_chat(H, SPAN_NOTICE(fired ? "Paper shoots out over the crowd." : "There are no loaded confetti cannons near enough."))
 		if ("Set the beat")
 			var/pace = player_input(H, "Beats a minute, 60 to 200:", name, round(600 / beat), "num", null, TRUE)
 			if (!pace || H.incapacitated() || !Adjacent(H))
