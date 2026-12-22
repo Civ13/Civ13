@@ -44,7 +44,7 @@ cancellation and operator pause.
   | `visits` | `visit_status`, `visit_order`, `visit_start` |
   | `ooc` | the `ooc` character action (with `characters`) |
   | `bug_report` | the `bug_report` character action (with `characters`) |
-  | `discord_bridge` | `orders_list`, `orders_post`, `orders_cancel`, `mail_list`, `mail_send`, `ai_slots`, `ai_request`, `ai_result`, `discord_view` (see Discord bridge) |
+  | `discord_bridge` | `orders_list`, `orders_post`, `orders_cancel`, `mail_list`, `mail_send`, `plans_list`, `plans_answer`, `ai_slots`, `ai_request`, `ai_result`, `discord_view` (see Discord bridge) |
   | `discord_watch` | `discord_watch` (see Discord Activity) |
   | `discord_plan` | `discord_plan` (see Discord Activity) |
   | `*` | everything |
@@ -759,6 +759,23 @@ and gets a sealed envelope. Owner keys never leave the game.
   10 letters waiting, or a fifth letter from that character within a day. It
   returns `to` and `minutes`. The addressee's owner gets a `letter` notice when
   it arrives, unless they are playing.
+
+Plans and orders that wait for approval on the board
+([agent_discord_requests.dm](../code/modules/agent_control/agent_discord_requests.dm),
+[faction plans](faction-plans.md)) can be answered by the leader or a house
+holding an office with the "plans" power, there or not:
+
+- `plans_list` returns `characters` (each with `slot`, `name`, `faction`,
+  `board`, `officer`, up to 25 `requests` with `id`, `name`, `what`, `wanted`
+  and `text`, and `more`, the count left out). Only an officer gets any. The
+  `id` is a hash, because the game's own plan ids hold player keys. It is a read.
+- `plans_answer` with `slot`, `plan` (that `id`) and `answer` (`approve` or
+  `decline`) approves the request or takes it down, as the board's own buttons
+  do. It returns `name` and `answer`.
+
+A new request sends each of those players who is away a `plan_waiting` notice
+with that `plan` id and the `slot` of the character who can answer it. Those who
+are playing are told in chat.
 
 The launcher's phone operator page draws the tiles around a mob, object or
 tile with `panel_view` (observe scope,
@@ -1483,7 +1500,8 @@ host acceptance require separate authorization and verification.
 controller: a returning player, a disconnect lease, an inactive-slot job or an agent handover.
 Their jobs are hauling, farming marked fields and felling marked woodlots (`faction_away_jobs.dm`),
 building from pegs shared with the faction (`faction_away_building.dm`), in the order of
-its plans (`faction-plans.md`), and building vehicles at an automobile workshop
+its plans (`faction-plans.md`), giving orders with no site a place
+(`faction_away_sites.dm`), and building vehicles at an automobile workshop
 (`faction_away_vehicles.dm`): a plan posted on the work board first, else a truck they
 design when there is too much to carry on foot. Vehicles built for a faction are recorded in
 `faction_vehicles.dm`. With such a truck they fetch goods lying far off
