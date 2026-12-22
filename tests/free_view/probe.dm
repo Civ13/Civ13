@@ -98,6 +98,7 @@ var/free_view_runtime_error = FALSE
 	var/image/shown = walker.creature_depth_image(NORTH)
 	var/plain = shown.render_source
 	var/obj/effect/dance_rig/rig = walker.limb_rig()
+	shown = walker.creature_depth_image(NORTH) // as the next pass does: a picture no player sees is only aimed when it is asked for
 	free_view_check(plain == walker.render_target && rig.render_target && shown.render_source == rig.render_target, "a dancer is shown from the picture of their moving limbs")
 	walker.creature_depth_show()
 	free_view_check(!rig.render_target, "and draws themselves once the view is square again")
@@ -105,6 +106,7 @@ var/free_view_runtime_error = FALSE
 	shown = walker.creature_depth_image(NORTH)
 	free_view_check(rig.render_target && shown.render_source == rig.render_target, "a dancer already dancing when the view turns too")
 	qdel(rig)
+	shown = walker.creature_depth_image(NORTH)
 	free_view_check(shown.render_source == walker.render_target, "and is shown as before when the dance ends")
 	walker.creature_depth_show()
 
