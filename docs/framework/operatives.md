@@ -25,9 +25,10 @@ the antagonist framework, and end the shift through `station_shift/`.
   for each room and side (clear floor behind the wall first, else a loose
   crate), and drops every column within three tiles of the station shuttle's
   dock and lane. The current station has five, all on her south side: solar
-  arrays, overhanging decks and the shuttle's lane close the others. `fly_to(place)`, `lie_off()` and `status()`
-  are what the flight console uses. Something solid in her way holds her for
-  fifteen seconds, then she turns back; people are shoved or crushed.
+  arrays, overhanging decks and the shuttle's lane close the others.
+  `fly_to(place)`, `lie_off()` and `status()` are what the flight console uses.
+  Something solid in her way holds her for fifteen seconds, then she turns back;
+  people are shoved or crushed.
 - `craft/turf_body_way.dm` holds what she shares with the station shuttle:
   shoving people out of the way and keeping the cabin's air across a move.
 - Contact: `raider_boat.tiles_off()` is null until she is within sixteen tiles
@@ -51,6 +52,14 @@ the antagonist framework, and end the shift through `station_shift/`.
   `finish(heading, text)`. An armed charge keeps the shift open when the escape
   shuttle leaves; stopping it then ends the shift. `raider_boat_escapees()`
   counts anyone alive aboard the boat, cast off, as escaped.
+- The reactor beside the charge is destroyed outright; `explosion()` does the
+  rest. A blast leaves the explosion queue before it goes off
+  (`code/processes/explosion.dm`): a death in it sleeps, and the scheduler then
+  runs the process again, which used to set the whole blast off twice.
+- Cost on the real station (`native_probe.py --operatives`): 0.3 to 0.45 s to
+  lay the boat, 16 to 20 ms a tile flown (58 ms at most), and 0.9 to 1.2 s of
+  work for the blast, once, at the end of the shift. Two thirds of that is the
+  power grid, which every cut cable finds again (`rebuild_supply()`).
 - Hull walls: `/turf/wall/sub_bulkhead/hull/ex_act()`
   (`hull_construction/hull_construction.dm`) lets explosives open them, one
   charge for a plain wall and two for a reinforced one. Bulkheads never fell to
