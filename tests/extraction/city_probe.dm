@@ -76,9 +76,13 @@
 	equipment_assert(M.admit(A) && M.admit(B), "two real city accounts admitted")
 	var/datum/extraction_session/SA = A.extraction_session
 	var/datum/extraction_session/SB = B.extraction_session
+	// €1 is 90 roubles here, so a workshop part is worth 900.
+	var/old_rates = exchange_rates
+	exchange_rates = traders_rates()
 	for (var/i in 1 to 3) new /obj/item/extraction_salvage(get_turf(SA.house))
 	for (var/i in 1 to 3) equipment_assert(M.exchange_salvage(A), "city uses actual salvage and shared durable game currency")
-	equipment_assert(M.buy_supplies(A, "Wooden handle") && M.game_credits(SA) == 20, "city purchases production crafting input from earned game balance")
+	equipment_assert(M.buy_supplies(A, "Wooden handle") && M.money_total(SA, "RUB") == 1800, "city purchases production crafting input from earned game balance")
+	exchange_rates = old_rates
 	for (var/obj/item/I in M.home_roots(SA)) I.forceMove(A)
 	for (var/obj/item/I in M.home_roots(SB)) I.forceMove(B)
 	equipment_assert(M.deploy(A) && M.deploy(B) && !SA.profile["stash"].len && !SB.profile["stash"].len, "two real accounts debit carried loadouts into city")
@@ -111,6 +115,6 @@
 	equipment_assert(M.game_over && B.stat == DEAD && !A.extraction_session && !B.extraction_session, "stranding kills remaining raid actor and releases every account")
 	var/list/present = M.accounts.store.load_profile("citypresent")
 	var/list/absent = M.accounts.store.load_profile("cityabsent")
-	equipment_assert(present["state"] == "home" && present["stash"].len == 5 && present["credits"] == 20 && absent["state"] == "home" && absent["stash"].len == 1 && absent["stash"][1]["id"] == shipment_id, "native stranding preserves earned game balance and committed shipment and forfeits unsent loadout")
+	equipment_assert(present["state"] == "home" && present["stash"].len == 5 && present["money"]["RUB"] == 1800 && absent["state"] == "home" && absent["stash"].len == 1 && absent["stash"][1]["id"] == shipment_id, "native stranding preserves earned game balance and committed shipment and forfeits unsent loadout")
 	qdel(A)
 	qdel(B)
