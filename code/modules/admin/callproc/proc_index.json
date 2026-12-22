@@ -2593,7 +2593,7 @@
 "/datum/free_view:follow_walked": ["list/arc", "The player took a step while she swings: their arc is laid again from where they now stand (mob/proc/turn_swing_walked())."],
 "/datum/free_view:ground_matrix": ["off, k", "Returns the matrix of the ground's planes at step k of the leg in hand, off degrees off the quarter."],
 "/datum/free_view:ground_of": ["atom/A", "Returns how high the ground under A is, in pixels from the base."],
-"/datum/free_view:hall_behind": ["turf/T, way", "Returns whether the row of tiles from T away from way runs over the open floor of the player's hall, or T lies past the end of that floor on the side nearest the viewer, in line with the walls that do: a stair tower in a near corner of the hall comes down with the wall beside it."],
+"/datum/free_view:hall_behind": ["turf/T, way", "Returns whether T, on the viewer's side of the player, stands before what they should see of their hall. All of the side the view is square to does, also the rooms beside the open floor. On the other side only what has some of that floor behind it."],
 "/datum/free_view:hall_ceiling": ["list/edges", "Returns the storey over the highest gallery on these tiles round a hall, which is open right up to the roof."],
 "/datum/free_view:hall_hide": ["list/tiles", "Hides what is on upper storeys anywhere but on the galleries shown across the hall."],
 "/datum/free_view:hall_look": ["top", "Sets how far up the galleries round the player's hall are in sight of its floor. Upper storeys are kept from people on the ground by their level of invisibility (storey_hide_level())."],
