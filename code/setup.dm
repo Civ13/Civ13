@@ -161,6 +161,7 @@
 			map.default_research = 19
 		map.gamemode = map.book_research_enabled() ? "Persistent (Book Research)" : "Persistent (Auto-Research)"
 		config.allow_vote_restart = FALSE
+		map.persistent_world_begins()
 		to_chat(world, "<big><b>The current round has been set as a Persistent Round.</b></big>")
 
 		// Resume from the last completed save for this map, if any. The daily
@@ -189,7 +190,7 @@
 				if (fexists("map_saves/save_complete.txt"))
 					startup_round_pending = TRUE
 					persistence_startup_recovery_status = "pending"
-					nextsave = world.realtime + 216000 // don't immediately resave what we are about to load
+					nextsave = world.realtime + persistence_idle_save_interval() // don't immediately resave what we are about to load
 					var/datum/ready_ticket = game_ready_hook ? call(game_ready_hook)("reserve_restore", startup_context, null) : null
 					spawn(50)
 						if (ticker)
@@ -212,6 +213,11 @@
 			startup_round_pending = TRUE
 			persistence_startup_recovery_status = "unresolved"
 			admin_notice("<span class='danger'>A save completion marker exists without map metadata. Not auto-loading or announcing a round.</span>", R_DEBUG)
+
+		// A fresh world on a fixed map: what stands now is what its saves leave out.
+		// A load takes the same note itself, before it changes anything.
+		if (!startup_round_pending)
+			map_storage.record_authored_map_soon()
 
 	// All constructors/configuration are initialized before importing. An intent
 	// applies independently of the PERSISTENCE gamemode configuration above.

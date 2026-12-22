@@ -68,7 +68,8 @@
 /// Runs the battery's once per second loop until it is retired.
 /obj/structure/battery/proc/battery_loop()
 	while (!retired)
-		settle_tick()
+		if (!world_stands_still()) // persistence/map_record.dm
+			settle_tick()
 		sleep(10)
 
 /obj/structure/battery/Destroy()
@@ -107,7 +108,9 @@
 // so loading cannot replay prepaid output. The cable link is not saved either,
 // but the cable still lies on the battery's tile, so after_load rejoins it.
 /obj/structure/battery/get_saved_vars()
-	return list("name", "dir", "anchored", "stored_energy", "assembled", "commissioned", "electrodes_ready")
+	. = list("name", "dir", "anchored", "stored_energy", "assembled", "commissioned", "electrodes_ready")
+	if (storey_fitting) // multiz/storey_fittings.dm
+		. += "storey_fitting"
 
 /obj/structure/battery/after_load()
 	..()
