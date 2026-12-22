@@ -69,6 +69,10 @@ class Picture:
             frame += dirs * frames
         raise KeyError(f"{icon} has no {state}")
 
+    def spot(self, column, row):
+        """The colour at a place in the whole tile, counted from its top left."""
+        return self.at(column - self.x, row - (32 - self.y - self.h))
+
     def at(self, x, row):
         return tuple(int(v) for v in self.px[row, x][:3])
 
@@ -400,6 +404,139 @@ def street_light():
     return s.box(18, 4, 56, 22, 6, 58, iron).box(20, 2, 55, 33, 7, 58, iron).box(23, 3, 54, 32, 6, 55, (255, 214, 110))
 
 
+# ---------------------------------------------------------------- chairs
+# They face south, so y runs from the front of the seat to the back. A chair's name is the state of its 2D picture.
+CHAIRS = OBJ + "bed_chair.dmi"
+
+
+def chair(state, back, seat, legs, deep=14, arms=None):
+    """A chair on four legs. back, seat and legs are the rows of its picture, counted from the top of the tile, that show each."""
+    pic, rear = Picture.of(CHAIRS, state), Picture.of(CHAIRS, state, 1)
+    first, low = 32 - pic.y - pic.h, 32 - legs  # the row its picture begins in, and how high its legs are
+    top, s = low + 3, Solid(pic.w, deep + 2, 34, pic.x, 8)
+    for y in (0, deep - 2):
+        s.slab(pic, 0, y, y + 2, 0, (legs - first, pic.h))
+    wide = [x for x in range(pic.w) if pic.solid(x, seat[1] - 1 - first)]
+    edge = pic.at((wide[0] + wide[-1]) // 2, legs - 1 - first)
+    s.box(wide[0], 0, low, wide[-1] + 1, deep, top - 1, lambda x, y, z: pic.at(x, legs - 1 - first) if y == 0 else edge)
+    for x in range(wide[0], wide[-1] + 1):
+        for y in range(deep):
+            row = seat[1] - 1 - y * (seat[1] - seat[0]) // deep - first
+            s.set(x, y, top - 1, pic.at(x, row) if pic.solid(x, row) else edge)
+    s.slab(pic, 0, deep - 2, deep, top, (back[0] - first, back[1] - first))
+    for row in range(back[1] - back[0]):  # and the back's own picture from behind
+        for x in range(pic.w):
+            z = top + back[1] - back[0] - 1 - row
+            if s.has(x, deep - 1, z):
+                across = min(max(round((pic.w - 1 - x) * (rear.w - 1) / (pic.w - 1)), 0), rear.w - 1)
+                s.set(x, deep - 1, z, rear.at(across, row) if rear.solid(across, row) else pic.at(x, back[0] - first + row))
+    return arms(s, top, deep) if arms else s
+
+
+def folding_chair(state):
+    """Two crossed frames of tube, with a pad for the seat and one for the back."""
+    pic = Picture.of(CHAIRS, state)
+    pad, tube, low = pic.spot(15, 19), (168, 171, 178), (98, 101, 109)
+    rim = mix(pad, INK, 0.55)
+    s = Solid(18, 17, 28, 7, 7)
+    for x in (0, 16):
+        s.line((x, 13, 0), (x, 3, 8), low, 2)
+        s.line((x, 1, 0), (x, 11, 11), tube, 2).line((x, 12, 11), (x, 14, 25), tube, 2)
+    s.box(2, 12, 1, 16, 14, 3, low).box(2, 14, 24, 16, 16, 26, tube)
+    s.box(1, 1, 9, 17, 13, 11, lambda x, y, z: rim if z == 9 or y in (1, 12) or x in (1, 16) else pad)
+    for z in range(16, 24):
+        y = 12 + (z - 11) // 7
+        s.box(2, y, z, 16, y + 2, z + 1, rim if z in (16, 23) else pad)
+    return s
+
+
+def office_chair(state):
+    pic, iron, joint = Picture.of(CHAIRS, state), (44, 44, 48), (30, 30, 34)
+    pad, edge = pic.spot(15, 20), mix(pic.spot(15, 20), INK, 0.45)
+    s = Solid(18, 20, 28, 7, 6)
+    for k in range(5):
+        way = math.pi * (0.5 + 0.4 * k)
+        s.line((8, 8, 3), (8 + 7 * math.cos(way), 8 + 7 * math.sin(way), 1), iron, 2)
+    s.drum(9, 9, 1.8, 1.8, 2, 9, iron).drum(9, 9, 8, 8, 9, 10, joint)
+    s.drum(9, 9, 8.5, 8, 10, 13, lambda x, y, z, out: edge if out > 0.85 else pad)
+    s.box(7, 14, 9, 11, 18, 11, joint).box(7, 17, 9, 11, 19, 22, joint)
+    for z in range(16, 26):
+        for x in range(18):
+            out = math.hypot((x + 0.5 - 9) / 8, (z + 0.5 - 21) / 5)
+            if out <= 1:
+                s.box(x, 15, z, x + 1, 17, z + 1, edge if out > 0.8 else pad)
+    return s
+
+
+def armchair():
+    """An upholstered chair. It is grey, as its picture is: the game colours it by what it is covered with."""
+    def cloth(shade):
+        return lambda x, y, z: (shade - (x * 37 ^ y * 17 ^ z * 29) % 5 * 2,) * 3
+
+    s = Solid(20, 18, 28, 6, 7).box(1, 1, 0, 19, 17, 8, cloth(150)).box(3, 0, 6, 17, 13, 7, cloth(104)).box(3, 0, 7, 17, 13, 11, cloth(196))
+    for x in (0, 16):
+        s.box(x, 0, 0, x + 4, 15, 14, cloth(166)).box(x, 0, 14, x + 4, 15, 15, cloth(196))
+    return s.box(3, 12, 8, 17, 17, 26, cloth(170)).box(3, 12, 26, 17, 17, 27, cloth(204)).box(3, 11, 22, 17, 12, 27, cloth(196))
+
+
+def throne():
+    gold, deep_gold, red = (232, 158, 24), (150, 78, 10), (176, 18, 44)
+
+    def rests(s, top, deep):
+        for x in (0, s.w - 3):
+            s.box(x, 1, top, x + 3, 3, top + 6, deep_gold).box(x, 0, top + 6, x + 3, deep, top + 8, gold)
+        return s.box(3, 1, top, s.w - 3, deep - 2, top + 2, red)
+
+    return chair("throne", (1, 18), (18, 24), 26, 15, rests)
+
+
+def executive_chair():
+    hide, fold, chrome = (42, 38, 56), (74, 74, 94), (168, 182, 190)
+    s = Solid(18, 24, 32, 7, 5).drum(9, 9, 6, 6, 0, 2, (104, 116, 126)).drum(9, 9, 4, 4, 2, 3, chrome).drum(9, 9, 1.8, 1.8, 3, 7, chrome)
+    s.box(2, 1, 7, 16, 16, 12, lambda x, y, z: fold if z == 11 and (y < 3 or y == 9) else hide)
+    for x in (0, 15):
+        s.box(x, 3, 14, x + 3, 15, 16, fold).box(x + 1, 11, 9, x + 2, 14, 14, INK)
+    for z in range(10, 31):
+        y = 13 + (z - 10) // 4
+        s.box(1, y, z, 17, y + 4, z + 1, lambda x, y, z: fold if z > 25 or (z in (16, 20, 24) and x in (6, 11)) else hide)
+    return s
+
+
+def barber_chair():
+    red, dark, cream, chrome = (196, 28, 4), (122, 18, 4), (196, 190, 146), (206, 208, 212)
+    s = Solid(18, 28, 34, 7, 0).drum(9, 15, 7, 7, 0, 2, (120, 122, 126)).drum(9, 15, 2.2, 2.2, 2, 7, chrome)
+    s.box(2, 8, 7, 16, 22, 9, cream).box(2, 8, 9, 16, 21, 12, lambda x, y, z: dark if y < 10 else red)
+    s.box(6, 4, 4, 12, 9, 5, cream).box(3, 1, 3, 15, 5, 5, red)
+    for x in (0, 15):
+        s.box(x, 9, 16, x + 3, 19, 18, red).box(x + 1, 10, 9, x + 2, 11, 16, chrome).box(x + 1, 17, 9, x + 2, 18, 16, chrome)
+    for z in range(11, 32):
+        y = 19 + (z - 11) // 5
+        if z < 25:
+            s.box(3, y, z, 15, y + 3, z + 1, dark if z in (11, 24) else red)
+        elif z > 26:
+            s.box(6, y, z, 12, y + 3, z + 1, red)
+        else:
+            s.box(8, y + 1, z, 10, y + 2, z + 1, chrome)
+    return s
+
+
+SEATS = {
+    **{f"metalchair{colour}": partial(folding_chair, f"metalchair{colour}") for colour in ("", "_green", "_blue", "_yellow", "_red")},
+    "steelchair": partial(chair, "steelchair", (3, 17), (18, 24), 25),
+    "chair": partial(chair, "chair", (3, 16), (16, 23), 24),
+    "wooden_chair": partial(chair, "wooden_chair", (3, 16), (16, 23), 24),
+    "wooden_chair_alt": partial(chair, "wooden_chair_alt", (4, 17), (17, 23), 25),
+    "wooden_chair_wings": partial(chair, "wooden_chair_wings", (2, 16), (17, 23), 25),
+    "wooden_chair_red": partial(chair, "wooden_chair_red", (4, 17), (17, 22), 25),
+    "regalchair": partial(chair, "regalchair", (3, 17), (17, 24), 26),
+    "officechair_white": partial(office_chair, "officechair_white"),
+    "officechair_dark": partial(office_chair, "officechair_dark"),
+    "chair_padding": armchair,
+    "throne": throne,
+    "bosschair": executive_chair,
+    "barberchair": barber_chair,
+}
+
 #: name: (builder, type path, the icon_state it shows). A light tube's direction is the wall it hangs on, so it is
 #: built on the north wall and its pictures start from the other side.
 THINGS = {
@@ -425,6 +562,7 @@ THINGS = {
     "food_stall": (market_stall, "/obj/structure/vending/sales/market_stall", "market_stall"),
     "grand_piano": (grand_piano, "/obj/structure/piano", "piano"),
     "street_light": (street_light, "/obj/structure/lamp/streetlight", "streetlight"),
+    **{name: (builder, "/obj/structure/bed/chair", name) for name, builder in SEATS.items()},
 }
 ON_ITS_WALL = {"light_tube"}
 

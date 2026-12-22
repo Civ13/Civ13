@@ -144,7 +144,8 @@
 		if (tilt_model(A))
 			furniture += A
 	for (var/atom/A as anything in furniture + solids)
-		if (isturf(A))
+		var/list/pieces = solids[A] ? solids[A][3] : null
+		if (isturf(A) || (pieces && pieces.len && !pieces[1][8])) // or a door that its wall shows
 			continue
 		var/image/I = picture_of(A)
 		I.dir = A.dir
