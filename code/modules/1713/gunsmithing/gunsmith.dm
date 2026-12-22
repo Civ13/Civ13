@@ -727,7 +727,7 @@
 		newgunbp.override_icon = current_gun.override_icon
 		newgunbp.cost_wood = using_wood
 		newgunbp.cost_steel = using_steel
-		last_blueprint = newgunbp
+		SET_WEAK(last_blueprint, newgunbp)
 
 		// Finish the gun
 		if (current_gun)

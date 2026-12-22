@@ -315,7 +315,7 @@
 				var/obj/item/M = mag_type
 				mags += initial(M.name)
 		if (inspect_pending_salvage && (QDELETED(inspect_pending_salvage) || inspect_pending_salvage.loc != H))
-			inspect_pending_salvage = null
+			SET_WEAK(inspect_pending_salvage, null)
 		var/list/parts = list()
 		for (var/obj/item/weapon/gun_component/P in (readonly ? list() : firearm_carried_parts(H)))
 			var/datum/firearm_component/C = firearm_component_def(P.component_id)
@@ -415,7 +415,7 @@
 		if ("part_salvage_confirm")
 			return firearm_panel_act(H, list("firearm_action" = "salvage_confirm", "part" = value))
 		if ("part_salvage_cancel")
-			inspect_pending_salvage = null
+			SET_WEAK(inspect_pending_salvage, null)
 			return TRUE
 	return FALSE
 

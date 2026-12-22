@@ -257,7 +257,7 @@
 /obj/item/weapon/breaching_charge/proc/plant(obj/structure/A, mob/user)
 	if (persistence_save_active())
 		return FALSE
-	target = A
+	SET_WEAK(target, A)
 	plant_dir = user ? get_dir(A, user) : 0
 	if (user)
 		user.drop_from_inventory(src)
@@ -273,7 +273,7 @@
 /// Blows the charge: breaks the target, stuns people right behind it and deafens others nearby.
 /obj/item/weapon/breaching_charge/proc/detonate()
 	var/obj/structure/A = target
-	target = null
+	SET_WEAK(target, null)
 	if (!A || QDELETED(A))
 		qdel(src)
 		return FALSE

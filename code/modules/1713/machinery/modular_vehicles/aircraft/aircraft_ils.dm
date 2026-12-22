@@ -117,7 +117,7 @@ var/global/list/ils_stations
 	var/tmp/paired_checked_at = -1
 
 /obj/structure/ils/localizer/Destroy()
-	paired_gs = null
+	SET_WEAK(paired_gs, null)
 	return ..()
 
 // The direction planes land in: toward the localizer, against its beam.
@@ -184,7 +184,7 @@ var/global/list/ils_stations
 	if (paired_gs && !QDELETED(paired_gs) && world.time < paired_checked_at + 5 SECONDS)
 		return paired_gs
 	paired_checked_at = world.time
-	paired_gs = null
+	SET_WEAK(paired_gs, null)
 	var/best = ILS_GS_PAIR_OFFSET + 1
 	for (var/obj/structure/ils/glideslope/G in ils_stations)
 		if (G.z != z || QDELETED(G))
@@ -193,7 +193,7 @@ var/global/list/ils_stations
 		if (c[1] < 1 || c[1] > ILS_APPROACH_RANGE || abs(c[2]) >= best)
 			continue
 		best = abs(c[2])
-		paired_gs = G
+		SET_WEAK(paired_gs, G)
 	return paired_gs
 
 // The glide slope antenna.

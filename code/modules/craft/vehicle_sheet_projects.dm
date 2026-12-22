@@ -539,7 +539,7 @@
 		if (!T)
 			continue
 		var/obj/structure/vehicle_project_part/F = new(T)
-		F.workshop = src
+		SET_WEAK_ON(F, workshop, src)
 		F.alpha = 110
 		F.name = "jig of the [P.name]"
 		project_frames += F

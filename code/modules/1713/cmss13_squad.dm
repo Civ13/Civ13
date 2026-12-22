@@ -431,16 +431,16 @@
 	var/list/lines = gesture_lines(kind, src, other)
 	if (other.gesture_kind == kind && other.gesture_target == src && world.time - other.gesture_time <= GESTURE_WINDOW)
 		other.gesture_kind = null
-		other.gesture_target = null
+		SET_WEAK_ON(other, gesture_target, null)
 		if (gesture_kind == kind)
 			gesture_kind = null
-			gesture_target = null
+			SET_WEAK(gesture_target, null)
 		visible_message("<span class='notice'><b>[lines[2]]</b></span>")
 		if (kind == "high five")
 			playsound(get_turf(src), "sound/effects/emotes/clap.ogg", 50)
 		return "done"
 	gesture_kind = kind
-	gesture_target = other
+	SET_WEAK(gesture_target, other)
 	gesture_time = world.time
 	visible_message("<span class='notice'>[lines[1]]</span>")
 	to_chat(other, "<span class='notice'>Right-click [src] and choose <b>[capitalize(kind)]</b> within five seconds to answer.</span>")

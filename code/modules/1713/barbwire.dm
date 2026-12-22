@@ -10,7 +10,7 @@
 /obj/structure/barbwire/New()
 	..()
 	for(var/mob/living/human/H in storey_contents(get_turf(src), src))
-		H.immune_to_barbwire = src
+		SET_WEAK_ON(H, immune_to_barbwire, src)
 	return
 
 /obj/structure/barbwire/ex_act(severity)
@@ -72,7 +72,7 @@
 					M.visible_message(SPAN_DANGER("[M] frees themself from the barbed wire!"))
 					return TRUE
 			else
-				H.immune_to_barbwire = null
+				SET_WEAK_ON(H, immune_to_barbwire, null)
 				return TRUE
 	return ..()
 
