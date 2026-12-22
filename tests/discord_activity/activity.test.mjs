@@ -195,5 +195,5 @@ test('a world that refuses the login is asked once, however many people are wait
 
 test("a planner page keeps no script that Discord's page rules would block", () => {
   const page = pageForApp('<html><head></head><body><script>a();</script><script type="text/javascript">b();</script></body></html>', 'SHIP');
-  assert.deepEqual(page.match(/<script[^>]*>/g), ['<script src="/plan-page.js">', '<script type="text/planner">', '<script type="text/planner">']);
+  assert.deepEqual(page.match(/<script[^>]*>/gi), ['<script src="/plan-page.js">', '<script type="text/planner">', '<script type="text/planner">']);
 });
