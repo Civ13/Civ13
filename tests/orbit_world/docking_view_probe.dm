@@ -134,9 +134,9 @@ var/naval_runtime_error = FALSE
 	H.buckled = P
 	var/list/pages = P.mfd_pages(H)
 	R = P.mfd_reading("DOCK", H, null)
-	naval_check(pages && pages.len == 1 && pages[1] == "DOCK" && R["kind"] == "pod" && R["clamped"] == 1 && R["can_open"] == 1 && islist(R["lamps"]), "clamped on, the pod's DOCK page reads the docking view's own numbers")
+	naval_check(pages && pages.len == 2 && pages[1] == "DOCK" && pages[2] == "TRAFFIC" && R["kind"] == "pod" && R["clamped"] == 1 && R["can_open"] == 1 && islist(R["lamps"]), "clamped on, the pod's DOCK page reads the docking view's own numbers")
 	naval_check(mfd_context_source(H) == P, "clamped on, the context display follows the pod")
-	naval_check(istext(P.mfd_order("DOCK", "brake", null, H, null)) && istext(P.mfd_order("HELM", "open", null, H, null)), "the DOCK page only opens the docking view; flying stays there")
+	naval_check(istext(P.mfd_order("DOCK", "brake", null, H, null)) && istext(P.mfd_order("HELM", "open", null, H, null)), "the pod's DOCK page only opens the docking view; flying stays there")
 	P.buckled_mob = null
 	H.buckled = null
 
