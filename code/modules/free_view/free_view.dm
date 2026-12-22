@@ -911,8 +911,10 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 /// Returns this player's own live picture of creature L, upright and in depth order on their turned screen.
 /datum/free_view/proc/creature_picture(mob/living/L)
 	var/image/I = creatures[L]
+	if (I)
+		L.creature_depth_aim(I, owner.creature_depth_top())
 	if (!I)
-		I = L.creature_depth_picture()
+		I = L.creature_depth_picture(owner.creature_depth_top())
 		creatures[L] = I
 		var/list/angles = leg_angles()
 		run_upright(I, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, 0, null, list(), lift_of(L))

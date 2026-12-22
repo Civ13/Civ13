@@ -12,6 +12,8 @@
 //
 // One rig does one thing at a time: a dance (dance_steps.dm, dance_moves.dm,
 // dance_crews.dm), a way of moving (limb_gaits.dm), work (limb_work.dm) or music (limb_music.dm).
+// Players whose map is turned see it through rigs of their own (dance_views.dm), so what
+// moves the limbs loops over rigs() and picks each pose for that rig's own facing.
 //
 // A pose is a list of numbers, all 0 when standing still; see DANCE_POSE below.
 // The steps of each dance are in dance_steps.dm.
@@ -114,6 +116,9 @@
 	var/leads = TRUE
 	/// The person's own alpha, given back when the rig goes.
 	var/kept_alpha = 255
+	/// How far clockwise the map is turned for the players this rig is for, in degrees, and the rigs for those it is turned for (dance_views.dm).
+	var/by = 0
+	var/list/views = null // owned
 	/// What the rig is doing: a LIMBS_ define.
 	var/mode = LIMBS_IDLE
 	/// Raised to end the running loop when a new dance starts.
@@ -142,12 +147,16 @@
 	var/rounds = 0
 	/// Tiles the dance has walked away from where it began.
 	var/strut_out = 0
+	/// The steps of the round going on, and which of them it is at.
+	var/list/steps = null
+	var/step_now = 0
 
-/obj/effect/dance_rig/New(loc, mob/living/human/H)
+/obj/effect/dance_rig/New(loc, mob/living/human/H, turned = 0)
 	..(null)
 	owner = H
+	by = turned
 	name = H.name
-	facing = dance_facing(H.dir)
+	facing = turn(dance_facing(H.dir), by)
 	base_layer = creature_depth_true_layer(H)
 	layer = base_layer
 	source = new(null)
@@ -174,11 +183,13 @@
 			P.render_source = source.render_target
 		pieces[part] = P
 		body.vis_contents += P
+	H.vis_contents += list(source, bare_source, src)
+	if (by)
+		return // seen_from() does the rest
 	dress()
 	face(facing)
 	H.dance_rig = src
 	kept_alpha = H.alpha
-	H.vis_contents += list(source, bare_source, src)
 	H.alpha = 0
 	H.creature_depth_hid()
 
@@ -187,6 +198,9 @@
 	act_run++
 	hold_run++
 	leave_group()
+	for (var/obj/effect/dance_rig/view/V in views)
+		qdel(V)
+	views = null
 	if (owner)
 		owner.vis_contents -= list(source, bare_source, src)
 		if (owner.dance_rig == src)
@@ -221,11 +235,23 @@
 /mob/living/human/creature_depth_hid()
 	if (!dance_rig)
 		return
-	dance_rig.render_target = creature_depth_hidden ? "*dancer-\ref[dance_rig]" : null
+	dance_rig.to_picture(creature_depth_hidden)
 	creature_depth_retarget()
 
-/mob/living/human/creature_depth_source()
-	return dance_rig && dance_rig.render_target ? dance_rig.render_target : ..()
+/// Draws this rig to a hidden picture of its own, or as a part of its person again.
+/obj/effect/dance_rig/proc/to_picture(hidden)
+	render_target = hidden ? "*dancer-\ref[src]" : null
+	// Without this the picture leaves out how the person themselves lies or leans.
+	if (hidden)
+		appearance_flags |= KEEP_APART
+	else
+		appearance_flags &= ~KEEP_APART
+
+/mob/living/human/creature_depth_source(d)
+	if (!dance_rig || !dance_rig.render_target)
+		return ..()
+	var/obj/effect/dance_rig/seen = dance_rig.seen_from(dir2angle(d))
+	return seen.render_target
 
 /// Returns this person's rig, made now if need be.
 /mob/living/human/proc/limb_rig()
@@ -248,7 +274,7 @@
 	mode = LIMBS_IDLE
 	leave_group()
 	find_holds()
-	strike(list(), time, "out")
+	strike_all(list(), time, "out")
 	sleep(time)
 	if (run == me && !QDELETED(src))
 		held_again()
@@ -256,8 +282,7 @@
 		if (run != me)
 			return
 		if (owner && facing != dance_facing(owner.dir))
-			face(dance_facing(owner.dir))
-			settle()
+			face_all(dance_facing(owner.dir))
 		sleep(1)
 	if (run == me)
 		qdel(src)
@@ -271,16 +296,15 @@
 		crew.rigs -= src
 		crew = null
 
-/// Draws the hidden picture and the hat, hair and held pieces again from what the dancer wears now.
-/obj/effect/dance_rig/proc/dress()
+/// Draws the hidden picture and the hat, hair and held pieces again from what the dancer wears now, for every side they are seen from or only for the rig of one.
+/obj/effect/dance_rig/proc/dress(obj/effect/dance_rig/one = null)
 	if (!owner || !source)
 		return
-	if (base_layer != creature_depth_true_layer(owner))
-		face(facing)
+	if (!one && base_layer != creature_depth_true_layer(owner))
+		face_all(facing, FALSE)
 	var/list/worn = list("body" = list(), "head" = list(), "l_fore" = list(), "r_fore" = list())
 	// In water the figure is cut at the water line as a whole, not picture by picture: an arm can come up out of it.
 	var/icon/water = limb_water_mask(owner.water_mask_state(), owner)
-	filters = water ? filter(type = "alpha", icon = water, flags = MASK_INVERSE) : null
 	for (var/n = 1 to owner.overlays_standing.len)
 		var/image/I = owner.overlays_standing[n]
 		if (!I)
@@ -291,6 +315,15 @@
 			worn[dance_overlay_part(n)] += dry
 		else
 			worn[dance_overlay_part(n)] += I
+	var/list/garments = owner.dance_skirt_overlays()
+	var/new_hem = dance_hem(garments)
+	var/list/over_hands = dance_over_hands(garments)
+	for (var/obj/effect/dance_rig/R in one ? list(one) : rigs())
+		R.filters = water ? filter(type = "alpha", icon = water, flags = MASK_INVERSE) : null
+		R.put_on(worn, over_hands, new_hem)
+
+/// Draws the hidden picture, the hat and hair and the held pieces from these overlays, sorted by dance_overlay_part(). Those in over_hands cover the hands.
+/obj/effect/dance_rig/proc/put_on(list/worn, list/over_hands, new_hem)
 	source.icon = owner.stand_icon
 	source.overlays = worn["body"]
 	var/obj/effect/dance_piece/P = pieces["gear"]
@@ -299,10 +332,7 @@
 	P.overlays = worn["l_fore"]
 	P = pieces["r_held"]
 	P.overlays = worn["r_fore"]
-	find_holds()
-	var/list/garments = owner.dance_skirt_overlays()
-	var/new_hem = dance_hem(garments)
-	var/list/over_hands = dance_over_hands(garments)
+	note_holds()
 	bare_source.icon = over_hands.len ? source.icon : null
 	bare_source.overlays = over_hands.len ? worn["body"] - over_hands : null
 	if (new_hem != hem || wide != !!over_hands.len)
@@ -431,8 +461,13 @@ var/global/list/dance_hold_cache = null
 /obj/effect/dance_rig/proc/shield_on(s)
 	return istype(s == "r" ? owner.r_hand : owner.l_hand, /obj/item/weapon/shield)
 
-/// Notes where each held thing is taken hold of, for the way the dancer faces, and hides what a dance needs the hands free of.
+/// Notes afresh what is in the hands, for every side the dancer is seen from.
 /obj/effect/dance_rig/proc/find_holds()
+	for (var/obj/effect/dance_rig/R in rigs())
+		R.note_holds()
+
+/// Notes where each held thing is taken hold of, for the way the dancer faces, and hides what a dance needs the hands free of.
+/obj/effect/dance_rig/proc/note_holds()
 	holds = list()
 	if (!owner)
 		return
@@ -446,7 +481,7 @@ var/global/list/dance_hold_cache = null
 		var/image/I = owner.dance_held_overlay(s == "r")
 		var/look = held_look(s)
 		var/obj/effect/dance_piece/held = pieces["[s]_held"]
-		held.dir = look
+		held.dir = turn(look, -by)
 		if (istype(I))
 			var/mirror = (look == NORTH || look == WEST) ? -1 : 1
 			holds[s] = shield_on(s) ? dance_hold_middle(I, look) : dance_hold(I, look, (look & (EAST | WEST)) ? -3 * mirror : -0.5 + (s == "r" ? -6.5 : 6.5) * mirror, DANCE_FIST_Y)
@@ -459,50 +494,74 @@ var/global/list/dance_hold_cache = null
 			place_piece(held, "[s]_held", at["[s]_held"])
 	place_music()
 
+/// Piece, facing and the skirt = the filters that cut it out, worked out once each.
+var/global/list/dance_cuts_kept = null
+
+/// Returns the filters that cut a piece out of the hidden picture. hem and wide are the rig's.
+/proc/dance_cuts(part, mask, facing, hem, wide)
+	LAZYINITLIST(dance_cuts_kept)
+	var/key = "[part] [facing] [hem] [wide]"
+	if (dance_cuts_kept[key])
+		return dance_cuts_kept[key]
+	var/icon/from = 'icons/effects/dance_masks.dmi'
+	var/skirt = part == "r_skirt" || part == "l_skirt"
+	var/list/cuts = list(filter(type = "alpha", icon = icon(from, skirt && wide ? "lower_wide" : mask, facing), x = dance_fill_shift(part, facing)))
+	// Legs show under the hem, the skirt over it.
+	if (skirt)
+		cuts += filter(type = "alpha", icon = icon(from, "solid", SOUTH), y = 32 - hem)
+	else if (hem && (part == "r_thigh" || part == "l_thigh" || part == "r_shin" || part == "l_shin"))
+		cuts += filter(type = "alpha", icon = icon(from, "solid", SOUTH), y = -hem)
+	else if (part == "torso" && wide)
+		// The skirt piece has everything from the hands down.
+		cuts += filter(type = "alpha", icon = icon(from, "solid", SOUTH), y = 11)
+	dance_cuts_kept[key] = cuts
+	return cuts
+
+// Side on, the near arm's gap in the trunk is filled from the clothes just in front of it.
+/// Returns how many pixels to the right the picture of a piece is taken from.
+/proc/dance_fill_shift(part, facing)
+	if (part != "fill" || !(facing & (EAST | WEST)))
+		return 0
+	return facing == EAST ? 4 : -4
+
 /// Sets every piece's masks for the way the dancer faces.
 /obj/effect/dance_rig/proc/cut()
 	for (var/part in pieces)
 		var/obj/effect/dance_piece/P = pieces[part]
 		if (!P.mask)
 			continue
-		var/side = facing & (EAST | WEST)
-		// The near arm's gap in the trunk is filled from the clothes just in front of it.
-		var/shift = part == "fill" && side ? (facing == EAST ? 4 : -4) : 0
-		var/skirt = part == "r_skirt" || part == "l_skirt"
-		var/state = skirt && wide ? "lower_wide" : P.mask
-		var/list/cuts = list(filter(type = "alpha", icon = icon('icons/effects/dance_masks.dmi', state, facing), x = shift))
+		if (part == "r_skirt" || part == "l_skirt")
+			P.render_source = hem ? source.render_target : null
+			P.filters = hem ? dance_cuts(part, P.mask, facing, hem, wide) : null
+			continue
 		if (part == "r_fore" || part == "l_fore")
 			P.render_source = wide ? bare_source.render_target : source.render_target
-		P.pixel_x = -shift
-		// Legs show under the hem, the skirt over it.
-		if (hem && (part == "r_thigh" || part == "l_thigh" || part == "r_shin" || part == "l_shin"))
-			cuts += filter(type = "alpha", icon = icon('icons/effects/dance_masks.dmi', "solid", SOUTH), y = -hem)
-		else if (skirt)
-			if (!hem)
-				P.render_source = null
-				P.filters = null
-				continue
-			P.render_source = source.render_target
-			cuts += filter(type = "alpha", icon = icon('icons/effects/dance_masks.dmi', "solid", SOUTH), y = 32 - hem)
-		else if (part == "torso" && wide)
-			// The skirt piece has everything from the hands down.
-			cuts += filter(type = "alpha", icon = icon('icons/effects/dance_masks.dmi', "solid", SOUTH), y = 11)
-		P.filters = cuts
+		P.pixel_w = -dance_fill_shift(part, facing)
+		P.filters = dance_cuts(part, P.mask, facing, hem, wide)
 
-/// Turns the dancer: picks the masks, the pictures and which pieces lie in front.
+/// Turns the dancer, for every side they are seen from, and with settled puts the limbs at the last pose as it looks now.
+/obj/effect/dance_rig/proc/face_all(new_dir, settled = TRUE)
+	for (var/obj/effect/dance_rig/R in rigs())
+		R.face(turn(new_dir, R.by))
+		if (settled)
+			R.settle()
+
+/// Turns the dancer on this side only: picks the masks, the pictures and which pieces lie in front.
 /obj/effect/dance_rig/proc/face(new_dir)
 	facing = new_dir
 	// Up on a roof, or down again.
 	base_layer = creature_depth_true_layer(owner)
 	layer = base_layer
 	shadow.layer = base_layer - 0.001
-	source.dir = new_dir
-	bare_source.dir = new_dir
-	find_holds()
+	// The client turns these with the map.
+	var/drawn = turn(new_dir, -by)
+	source.dir = drawn
+	bare_source.dir = drawn
+	note_holds()
 	for (var/part in pieces)
 		var/obj/effect/dance_piece/P = pieces[part]
-		if (part != "r_held" && part != "l_held") // find_holds() turned those
-			P.dir = new_dir
+		if (part != "r_held" && part != "l_held") // note_holds() turned those
+			P.dir = drawn
 	var/list/order
 	switch (new_dir)
 		if (NORTH)
@@ -755,6 +814,11 @@ var/global/list/dance_moves_kept = null
 		key += "cup[cup]light[light]lying[owner.lying] "
 	return key
 
+/// Moves the pieces to one pose for every side the dancer is seen from.
+/obj/effect/dance_rig/proc/strike_all(list/target, time, kind, only = null)
+	for (var/obj/effect/dance_rig/R in rigs())
+		R.strike(target, time, kind, only)
+
 /// Moves every piece from the last pose to a new one over time, or only the "upper" or "lower" half of the body.
 /obj/effect/dance_rig/proc/strike(list/target, time, kind, only = null)
 	if (!target)
@@ -891,9 +955,14 @@ var/global/list/dance_moves_kept = null
 	P.transform = at
 	struck[part] = at
 
+/// Returns list(right, up) in tiles on the screen from this dancer to their partner.
+/obj/effect/dance_rig/proc/partner_off()
+	return partner ? free_view_screen_offset(partner.owner.x - owner.x, partner.owner.y - owner.y, by) : list(0, 0)
+
 /// Returns how many pixels above this dancer's spot the middle of the couple is.
 /obj/effect/dance_rig/proc/partner_middle()
-	return partner ? (partner.owner.y - owner.y) * 16 : 0
+	var/list/off = partner_off()
+	return off[2] * 16
 
 /// Puts every piece at the last pose at once, after a turn.
 /obj/effect/dance_rig/proc/settle()
@@ -953,7 +1022,9 @@ var/global/list/dance_moves_kept = null
 			// Someone who turns goes on dancing the new way.
 			home_dir = owner.dir
 			home = dance_facing(home_dir)
-		var/list/steps = crew ? crew.steps_for(src) : dance_steps(dance, src)
+		for (var/obj/effect/dance_rig/R in rigs())
+			R.plan_round()
+		var/list/steps = src.steps
 		round_start = at
 		round_beats = 0
 		for (var/list/move in steps)
@@ -962,7 +1033,9 @@ var/global/list/dance_moves_kept = null
 		if (world.time > at + round_beats * beat)
 			at = world.time
 			round_start = at
-		for (var/list/move in steps)
+		for (var/i = 1 to steps.len)
+			var/list/move = steps[i]
+			step_now = i
 			var/end = at + move[1] * beat
 			at = end
 			if (end <= world.time)
@@ -981,10 +1054,12 @@ var/global/list/dance_moves_kept = null
 			if (!can_go_on())
 				rest()
 				return
-			if (move[3] && move[3] != facing)
-				face(move[3])
-				settle()
-			strike(move[4], end - world.time, move[2])
+			for (var/obj/effect/dance_rig/R in rigs())
+				var/list/seen = R.steps[i]
+				if (seen[3] && seen[3] != R.facing)
+					R.face(seen[3])
+					R.settle()
+				R.strike(seen[4], end - world.time, seen[2])
 			if (move.len > 4 && move[5])
 				dance_cue(move[5])
 			sleep(end - world.time)
@@ -994,6 +1069,10 @@ var/global/list/dance_moves_kept = null
 		if (!crew && (dance in dance_single()))
 			rest()
 			return
+
+/// Works out the steps of the next round, for the side this rig shows.
+/obj/effect/dance_rig/proc/plan_round()
+	steps = crew ? crew.steps_for(src) : dance_steps(dance, src)
 
 /// Returns TRUE when this person can dance here and now, sitting down when seated is set, or lying in a hammock when lounging is.
 /mob/living/human/proc/dance_can(seated = FALSE, lounging = FALSE)
