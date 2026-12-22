@@ -92,10 +92,15 @@ class CheckRefsTest(unittest.TestCase):
 
     def test_check_ratchets(self):
         code = cr.Codebase(self.dme, self.config)
-        problems = cr.check(code, {'/obj/lever.door', '/obj/lever.user', '/obj/lever.spare', '/obj/lever.backup', '/datum/wait_job.lever', '/obj/door.opener', '/obj/gone.field'})
-        self.assertEqual(len(problems), 2)
+        baseline = {'/obj/lever.door', '/obj/lever.user', '/obj/lever.spare', '/obj/lever.backup', '/datum/wait_job.lever', '/obj/door.opener', '/obj/gone.field'}
+        problems = cr.check(code, baseline)
+        self.assertEqual(len(problems), 1)
         self.assertIn('/obj/crate.door points straight at /obj/door', problems[0])
-        self.assertIn('/obj/gone.field is no longer a raw reference', problems[1])
+        # A gone entry can come from two merges that crossed, so it is a note and fails nothing.
+        self.assertEqual(cr.stale(code, baseline), ['/obj/gone.field'])
+        listed = self.root / 'listed.json'
+        cr.write_baseline(listed, baseline | {'/obj/crate.door'})
+        self.assertEqual(cr.main(['check', '--dme', str(self.dme), '--baseline', str(listed)]), 0)
 
     def test_allowed_baseline_blocks_additions(self):
         all_keys = ['/obj/lever.door', '/obj/lever.user', '/obj/lever.spare', '/obj/lever.backup',

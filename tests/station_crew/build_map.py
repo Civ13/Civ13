@@ -10,9 +10,12 @@ five z-levels:
   z4 Maintenance level B (between Deck 2 and Deck 3)
   z5 Deck 3 - Command and crew
 
-Every level is laid out on one hallway skeleton (a ring with two cross halls,
-station_kit.deck_skeleton), so the two turbolifts, two stairwells and six
-Jefferies tube shafts sit at the same x,y on every level. Rooms are small
+Every level is laid out on one hallway skeleton (a north and a south hall joined
+by two cross halls, station_kit.deck_skeleton), so the two turbolifts, two
+stairwells and six Jefferies tube shafts sit at the same x,y on every level. The
+maintenance levels and Deck 3 close it into a ring; on Decks 1 and 2 a department
+takes over each end instead (freight floor and utility gallery, security and
+science wings). Rooms are small
 hand-composed ASCII templates (deck1.py, deck2.py, deck3.py, maint.py) packed
 in strips along the halls and sharing single walls; the hull is the outline of
 whatever was placed, so it steps in and out with the rooms. wiring.py then lays

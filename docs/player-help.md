@@ -271,6 +271,24 @@ for up to `discord_num_predict` tokens (default 1500, 100 to 2000; the game
 uses 450) and keeps answers of up to 8,000 characters, which the bot splits
 over several messages.
 
+### Rooms for Discord
+
+The bot's `/civ design` asks this spool for a room. A request with `room_plan` is not a question: the worker
+runs `tools/room-planner/room-planner.js` from the region's checkout with Node, which lays the room out, checks it
+and draws each storey from the checkout's own icons. With `{"seed": "3"}` the model first turns the `question` into
+the planner's form (Ollama's `format` holds it to that form, and it gets no game context); with
+`{"seed": "3", "room": {...}}` the room was picked and no model is called. The answer has `room` in place of
+`answer`: the room, what the request asked for that a plan cannot hold (`cannot`), the house plan design code, and
+`pictures`, files the worker wrote beside the response (`N.room-1.png`). A request that is not for a building, or
+that no layout fits, is `"ok": false` with a `reason`.
+
+`health.json` says `"room_planner": 1` when this works. It needs Node 22.2 or newer on the host, found on the PATH or
+at the config's `"node"`; `"room_planner": false` turns it off. Rooms have their own allowance (one every 2
+seconds, 12 in two minutes, 40 in ten), apart from questions, and share the worker slots.
+
+`tools/room-planner` is a copy from Civ13/byond-devtools (`node scripts/export-room-planner.js --out
+<Civ13>/tools/room-planner`, `--check` to compare). Change it there, never here.
+
 ## Running a standalone bridge
 
 The worker atomically claims `SQL/player-help/worker.lock`; a second instance

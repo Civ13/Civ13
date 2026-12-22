@@ -66,6 +66,7 @@
 /obj/structure/steam_boiler/steam_generator
 	name = "steam generator"
 	desc = "A tall steel vessel packed with thousands of tubes. Hot water from a reactor beside it boils its feedwater into a great flow of steam. Its feedwater is treated, so it scales slowly, but it boils off fast: keep its water up and a condenser on its steam line."
+	icon = 'icons/obj/reactors.dmi'
 	icon_state = "steam_generator"
 	base_state = "steam_generator"
 	water_max = 1500

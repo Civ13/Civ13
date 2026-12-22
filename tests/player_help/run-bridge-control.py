@@ -6,7 +6,7 @@ import test_bridge
 
 source_path = Path(test_bridge.bridge.__file__)
 source = source_path.read_text(encoding='utf-8')
-guard = 'status, retry = self.limiter.acquire(account)'
+guard = 'status, retry = limiter.acquire(account)'
 if source.count(guard) != 1:
     raise SystemExit('Expected one production dispatch admission boundary')
 mutated = types.ModuleType('bridge_control')

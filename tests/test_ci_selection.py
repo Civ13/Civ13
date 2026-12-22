@@ -426,6 +426,8 @@ class SelectionTests(unittest.TestCase):
 
     def test_savestream_admission_is_exact(self):
         for path in ('tests/savestream/test_helper.py', 'tests/savestream/helper_client.py',
+                     'tests/savestream/test_shim.py', 'tests/savestream/slow_helper.py',
+                     'tests/async_files/run.py', 'tests/async_files/probe.dm',
                      'tests/savestream/run_native.py', 'tests/savestream/roundtrip/fixture.dm'):
             with patch.object(selection.subprocess, 'check_output', return_value=(path + '\0').encode()):
                 self.assertEqual(selection.introduced_tests('a' * 40, 'b' * 40, 'pull_request'), [])

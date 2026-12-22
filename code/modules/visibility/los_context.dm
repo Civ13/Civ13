@@ -195,6 +195,8 @@ var/global/list/los_active_contexts
 	var/see_over = FALSE
 	var/eye_top = 0
 	var/query_top
+	// What the hull under the viewer carries (thing = list(own x, own y)), or null (los_deck).
+	var/list/deck
 	// The eye is down in a cellar or the rock: nothing on the ground over it blocks.
 	var/underground = FALSE
 	// The eye is upstairs, and something opaque on the ground was left out because it stands under the eye's own floor.
@@ -773,6 +775,12 @@ var/global/list/los_active_contexts
 	else
 		S.eye_x = body.x + body.step_x / 32
 		S.eye_y = body.y + body.step_y / 32
+	// Aboard a hull under way, her deck is still and what she carries stands at its own place on it.
+	S.deck = los_deck(body)
+	if (S.deck && !presentation)
+		var/list/stand = S.deck[body]
+		S.eye_x = body.x + stand[1] / 32
+		S.eye_y = body.y + stand[2] / 32
 	S.eye_z = body.z
 	S.radius_x = radii[1]
 	S.radius_y = radii[2]
@@ -828,6 +836,8 @@ var/global/list/los_active_contexts
 						var/atom/movable/AM = A
 						if (presentation && root_tree_family(AM))
 							S.capture_tree_bounds(AM)
+						if (S.deck && los_deck_overhang(S.deck, AM, T))
+							continue
 						// The tree whose tile the viewer stands in never hides
 						// the world from it (los_own_tree).
 						if (los_own_tree(body, AM))
@@ -838,6 +848,11 @@ var/global/list/los_active_contexts
 							moving_blocker.tile_y = cy - S.eye_y
 							moving_blocker.cell_x = moving_blocker.tile_x + AM.step_x / 32
 							moving_blocker.cell_y = moving_blocker.tile_y + AM.step_y / 32
+							if (S.deck)
+								var/list/stand = S.deck[AM]
+								if (stand)
+									moving_blocker.cell_x = moving_blocker.tile_x + stand[1] / 32
+									moving_blocker.cell_y = moving_blocker.tile_y + stand[2] / 32
 							moving_blocker.surface_owner = AM
 							moving_blocker.owners = 1
 							if (terrain)
@@ -881,8 +896,15 @@ var/global/list/los_active_contexts
 	var/ty = target_tile_y
 	if (ismovable(target) && (!S.presentation || !ishuman(target)))
 		var/atom/movable/moving_target = target
-		tx += moving_target.step_x / 32
-		ty += moving_target.step_y / 32
+		var/shift_x = moving_target.step_x
+		var/shift_y = moving_target.step_y
+		if (S.deck)
+			var/list/stand = S.deck[moving_target]
+			if (stand)
+				shift_x = stand[1]
+				shift_y = stand[2]
+		tx += shift_x / 32
+		ty += shift_y / 32
 	var/tree_presentation = S.presentation && operation == "visual_tree" && target.opacity
 	var/outside_view = abs(tx) > S.radius_x + 0.5 || abs(ty) > S.radius_y + 0.5
 	if (outside_view && !tree_presentation)
@@ -955,6 +977,7 @@ var/global/list/los_active_contexts
 	// to every other tile. Adjacent() ignores it, so keep that sight policy.
 	if (los_turf_blocks_own_sight(body))
 		return FALSE
+	var/list/deck = los_deck(body)
 	// Reach only settles the closed-corner question. Contents sharing a tile
 	// with an opaque blocker (closed door, curtain, bookcase, wall) keep the
 	// ordinary geometric decision; touch reach never reveals what it hides.
@@ -962,7 +985,7 @@ var/global/list/los_active_contexts
 		if (T.opacity)
 			return FALSE
 		for (var/atom/movable/A in T)
-			if (A.opacity && A != target)
+			if (A.opacity && A != target && !los_deck_overhang(deck, A, T))
 				return FALSE
 	// Adjacent() reaches a diagonal past non-dense blockers such as closed
 	// curtains. Touch must not see through a corner where BOTH shared
@@ -970,7 +993,7 @@ var/global/list/los_active_contexts
 	if (T.x != body.x && T.y != body.y && !los_body_underground(body))
 		var/turf/beside_x = locate(T.x, body.y, T.z)
 		var/turf/beside_y = locate(body.x, T.y, T.z)
-		if (los_turf_blocks_sight(beside_x) && los_turf_blocks_sight(beside_y) && !los_under_own_floor(body, beside_x) && !los_under_own_floor(body, beside_y))
+		if (los_turf_blocks_sight(beside_x, null, deck) && los_turf_blocks_sight(beside_y, null, deck) && !los_under_own_floor(body, beside_x) && !los_under_own_floor(body, beside_y))
 			return FALSE
 	return target.Adjacent(body)
 
@@ -1016,16 +1039,17 @@ var/global/list/los_active_contexts
 		return FALSE
 	if (T.opacity)
 		return TRUE
+	var/list/deck = los_deck(body)
 	for (var/atom/movable/A in T)
-		if (A.opacity && A != body && !los_own_tree(body, A))
+		if (A.opacity && A != body && !los_own_tree(body, A) && !los_deck_overhang(deck, A, T))
 			return TRUE
 	return FALSE
 
-/proc/los_turf_blocks_sight(turf/T, atom/ignore = null)
+/proc/los_turf_blocks_sight(turf/T, atom/ignore = null, list/deck = null)
 	if (!T || T.opacity)
 		return TRUE
 	for (var/atom/movable/A in T)
-		if (A.opacity && A != ignore)
+		if (A.opacity && A != ignore && !los_deck_overhang(deck, A, T))
 			return TRUE
 	return FALSE
 

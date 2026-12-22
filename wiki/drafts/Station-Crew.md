@@ -18,6 +18,18 @@ Pick a department job in the lobby. Each department has one head and a crew job:
 
 You arrive aboard the station shuttle with your department's clothes, an ID badge and a headset. If it is still out at its holding point, wait: in normal service it flies in within two minutes and docks at the Escape Shuttle Dock on Deck 3. Once it docks the hatches open for three minutes, so step off onto the station before it flies out again. While the escape shuttle is called, the station shuttle waits and flies in with the escape run instead.
 
+## Finding your way
+
+| Deck | What is there | Its halls |
+| --- | --- | --- |
+| 1 | The reactor, power, life support and engineering in the north, supply in the south, the cargo dock in the west | Bare plating and concrete |
+| 2 | Security in the west, medical in the south, science in the east, the bar and kitchen in the middle | White marble and tile |
+| 3 | The bridge in the middle, crew cabins in the north, recreation in the south, the station shuttle in the east | Wood and carpet |
+
+The lines along a hall's walls show whose rooms are behind them: red for security, pale blue for medical, purple for science, yellow for engineering and brown for supply. On Deck 1 red marks the rooms that handle reactor fuel.
+
+Turbolifts and stairs join the decks at both sides of the middle block. Many rooms of one department also open into each other, so staff can go between them without using the hall.
+
 ## Posts and tasks
 
 Your head gives you a post and tasks from a department console. If nobody gives you a post within six minutes, you take your first choice. When a head is missing, the Head of Personnel stands in, then the Captain. A head can do every job in their department.
@@ -38,7 +50,7 @@ The station is a set of sealed rooms in open space. Each room keeps its own air.
 
 ## Power
 
-The station makes its own power on Deck 1.
+The station makes its own power on Deck 1. The reactor stands in a glazed cell in the middle of the Reactor Hall, and you can look in on it from the walks on either side.
 
 - At the start of a shift the solar arrays and the battery bank in Power Storage carry the station. The batteries last about 20 minutes, so start the reactor before then.
 - To start it, press **Fill core** on the reactor and draw its control rods. Steam from its generators turns the three turbines in the Turbine Hall, which give up to 600 kW together.
@@ -53,7 +65,7 @@ The station makes its own power on Deck 1.
 - **Engineering** runs the thorium reactor that powers the station. See [Thorium Reactor](Thorium-Reactor.md).
 - **Supply** orders crates for the station's budget at the cargo console. A freighter brings them to the cargo pads, and goods left on the pads are sold.
 - **Science** earns research points by analysing samples. Points unlock better cargo crates.
-- **Security** keeps records at the security records console, holds prisoners with brig cell timers (one to thirty minutes), watches the station's cameras from the camera console and carries stun batons.
+- **Security** keeps records at the security records console, holds prisoners with brig cell timers (one to thirty minutes), three cells in the Brig and four in the Prison Wing, watches the station's cameras from the camera console and carries stun batons.
 
 ## Alert levels
 

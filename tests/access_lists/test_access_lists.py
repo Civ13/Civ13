@@ -196,6 +196,8 @@ class GatewayReader(unittest.TestCase):
         self.h.state.next_read = 0
         self.h.state.loaded_revision = 0
         self.h.state.loaded_text = None
+        self.h.state.gateway_access_watched = False
+        self.h.state.gateway_access_reads = 0
         self.clock = SimpleNamespace(time=0)
         self.h.env.update(world=self.clock, shard_group=SimpleNamespace(group="sample"),
                           json_decode=lambda wire: self.as_list(json.loads(wire)),
@@ -205,13 +207,13 @@ class GatewayReader(unittest.TestCase):
                                             'return pack("revision", revision, "approved", staged_approved, "ids", staged_ids, "whitelist", staged_whitelist)')
         projected = re.sub(r'^\tvar/static/(?:next_read|loaded_revision|loaded_text).*\n', '', projected, flags=re.M)
         projected = projected.replace('5 SECONDS', '50')
-        adapter.FIELDS += ("next_read", "loaded_revision", "loaded_text")
+        adapter.FIELDS += ("next_read", "loaded_revision", "loaded_text", "gateway_access_watched", "gateway_access_reads")
         self.h.env['stage_gateway_verified_access'] = adapter.project(projected, '/proc/stage_gateway_verified_access',
                 'access_text,group,loaded_revision,loaded_text', self.h.env)
         unavailable = adapter.project(projected, '/proc/gateway_access_unavailable', 'src', self.h.env, method=True)
         projected = projected.replace('gateway_access_unavailable()', 'gateway_access_unavailable(src)')
         self.h.env['gateway_access_unavailable'] = unavailable
-        self.refresh = adapter.project(projected, '/proc/reload_gateway_verified_access', 'src,force=False', self.h.env, method=True)
+        self.refresh = adapter.project(projected, '/proc/reload_gateway_verified_access', 'src,force=False,read_text=None', self.h.env, method=True)
         self.snapshot = '../front-door/SQL/verified-access.json'
         self.left = "alpha=990000000000000001\n"
         self.right = "beta=990000000000000002\n"
@@ -276,6 +278,19 @@ class GatewayReader(unittest.TestCase):
                         connect.index('if (gateway_access_enabled())'))
         self.assertLess(connect.index('reload_gateway_verified_access(TRUE)'),
                         connect.index('. = ..()'))
+
+    def test_background_text_is_judged_like_a_read_and_checks_never_touch_the_disk(self):
+        first = self.supply(1)
+        self.h.files[self.snapshot] = OSError('a membership check read the file')
+        self.h.state.gateway_access_watched = True
+        self.assertFalse(self.refresh(self.h.state))
+        self.assertTrue(self.refresh(self.h.state, False, first))
+        self.assertEqual(self.h.state.approved_list, ['alpha'])
+        self.clock.time += 1000
+        self.assertTrue(self.refresh(self.h.state))
+        # An unreadable file still withdraws every grant.
+        self.assertFalse(self.refresh(self.h.state, False, ''))
+        self.assertEqual(self.h.state.approved_list, [])
 
     def test_wrong_group_bad_revision_and_read_exception_do_not_grant(self):
         for revision, fields in [(1, {"group": "other"}), (1.5, {}), (0, {}), (8000001, {}),
@@ -468,7 +483,7 @@ class GatewayPublisher(unittest.TestCase):
         for removal in ('approved_list = list()', 'whitelist_list = list()', 'approved_discord_ids = list()'):
             self.assertIn(removal, unavailable)
         watch = adapter.extract(SOURCE, '/proc/watch_verified_access_lists')
-        self.assertIn('reload_gateway_verified_access()', watch)
+        self.assertIn('watch_gateway_verified_access()', watch)
         self.assertIn('sleep(5 SECONDS)', watch)
 
 

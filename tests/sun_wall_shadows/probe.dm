@@ -60,6 +60,53 @@ var/list/wall_sun_runtime_errors = list()
 /proc/wall_sun_export(icon/I, path)
 	wall_sun_assert(I && I.Width() == 32 && I.Height() == 32 && fcopy(I, path), "export [path]")
 
+// What the client composes from a shadow's overlays, flattened for the checks.
+/proc/wall_sun_picture(list/pieces)
+	var/icon/I = icon('icons/turf/floors.dmi', "white")
+	I.Blend("#00000000", ICON_MULTIPLY)
+	for (var/image/piece as anything in pieces)
+		I.Blend(icon(piece.icon, piece.icon_state), ICON_OVERLAY, 1, 1 + piece.pixel_y)
+	return I
+
+// The single generated icon the pieces replaced.
+/proc/wall_sun_drawn_mask(list/rows)
+	var/icon/I = icon('icons/turf/floors.dmi', "white")
+	I.Blend("#00000000", ICON_MULTIPLY)
+	for (var/y in 1 to 8)
+		for (var/x in 1 to 8)
+			if (rows[y] & (1 << (x - 1)))
+				I.DrawBox("#00000055", (x - 1) * 4 + 1, (y - 1) * 4 + 1, x * 4, y * 4)
+	return I
+
+// Every shape looks the same as the drawn one, and none is a generated icon.
+/proc/wall_sun_check_pieces()
+	var/list/masks = list(list(255, 255, 255, 255, 255, 255, 255, 255), list(1, 0, 0, 0, 0, 0, 0, 128),
+		list(170, 85, 170, 85, 170, 85, 170, 85), list(60, 60, 255, 255, 24, 24, 129, 129))
+	for (var/i in 1 to 60)
+		var/list/rows = list()
+		for (var/y in 1 to 8)
+			// Mostly runs, as real shadows are, with some noise.
+			rows += i % 3 ? (255 >> rand(0, 7)) & (255 << rand(0, 5)) & 255 : rand(0, 255)
+		masks += list(rows)
+	var/list/sheet_states = icon_states('icons/effects/sun_wall_shadow.dmi')
+	var/most = 0
+	for (var/list/rows in masks)
+		var/list/pieces = sun_wall_stamp(rows)
+		most = max(most, pieces.len)
+		for (var/image/piece as anything in pieces)
+			wall_sun_assert("[piece.icon]" == "icons/effects/sun_wall_shadow.dmi" && (piece.icon_state in sheet_states), "piece [piece.icon_state] comes from the ready-made sheet")
+		var/icon/made = wall_sun_picture(pieces)
+		var/icon/drawn = wall_sun_drawn_mask(rows)
+		// The centre of each cell and its four corners.
+		for (var/y in 0 to 7)
+			for (var/x in 0 to 7)
+				for (var/list/at in list(list(1, 1), list(4, 1), list(1, 4), list(4, 4), list(2, 3)))
+					if (made.GetPixel(x * 4 + at[1], y * 4 + at[2]) != drawn.GetPixel(x * 4 + at[1], y * 4 + at[2]))
+						throw EXCEPTION("pieces differ from the drawn mask [json_encode(rows)] at [x],[y]")
+	wall_sun_assert(TRUE, "pieces match the drawn masks")
+	wall_sun_counts["mask_shapes"] = masks.len
+	wall_sun_counts["most_pieces"] = most
+
 /proc/wall_sun_export_art(prefix)
 	var/list/art = list()
 	for (var/x in 3 to 15)
@@ -90,7 +137,7 @@ var/list/wall_sun_runtime_errors = list()
 		var/file = files[I]
 		if (!file)
 			file = "[prefix]-[files.len + 1].png"
-			wall_sun_export(icon(I.icon), file)
+			wall_sun_export(wall_sun_picture(I.overlays), file)
 			files[I] = file
 		ground += list(list(target.x, target.y, file))
 	return list("ground" = ground, "unique_masks" = files.len)
@@ -119,7 +166,7 @@ var/list/wall_sun_runtime_errors = list()
 	var/obj/effect/sun_wall_shadow/S = wall_sun.shown[locate(x, y, 1)]
 	if (!S)
 		return null
-	var/icon/I = icon(S.icon)
+	var/icon/I = wall_sun_picture(S.overlays)
 	return I.GetPixel(px, py)
 
 /proc/wall_sun_check_continuity()
@@ -154,7 +201,7 @@ var/list/wall_sun_runtime_errors = list()
 	for (var/x in 8 to 9)
 		for (var/y in 4 to 11)
 			var/obj/effect/sun_wall_shadow/S = wall_sun.shown[locate(x, y, 1)]
-			var/icon/I = S ? icon(S.icon) : null
+			var/icon/I = S ? wall_sun_picture(S.overlays) : null
 			for (var/py = 2, py <= 30, py += 4)
 				for (var/px = 2, px <= 30, px += 4)
 					tested++
@@ -221,7 +268,8 @@ var/list/wall_sun_runtime_errors = list()
 	var/obj/effect/sun_wall_shadow/S = wall_sun.shown[east]
 	wall_sun_assert(S && !S.loc && !S.mouse_opacity && !(S.vis_flags & VIS_INHERIT_ID) && (S.vis_flags & VIS_INHERIT_PLANE) && (S.appearance_flags & TILE_BOUND) && S.plane == FLOOR_PLANE && S.layer < /obj/covers::layer && !S.should_save, "tile-bounded ground effect has no hitbox")
 	wall_sun_assert(S == wall_sun.shown[locate(9, 7, 1)], "identical tiles share one stamp")
-	var/icon/mask = icon(S.icon)
+	wall_sun_assert(!S.icon && S.overlays.len, "a shadow shows sheet pieces, not a generated icon")
+	var/icon/mask = wall_sun_picture(S.overlays)
 	var/painted = 0
 	var/black_only = TRUE
 	for (var/x in 1 to mask.Width())
@@ -339,6 +387,7 @@ var/list/wall_sun_runtime_errors = list()
 		C.update_icon()
 	wall_sun_export_scene()
 	wall_sun_check_continuity()
+	wall_sun_check_pieces()
 
 /world/New()
 	var/error

@@ -3,6 +3,11 @@
 var/global/list/approved_discord_ids = list()
 var/global/approved_links_current = FALSE // Last-good data still serves existing standalone readers.
 
+// TRUE once the watcher reads the gateway bundle in the background: membership
+// checks then use what it last read instead of reading the file themselves.
+var/global/gateway_access_watched = FALSE
+var/global/gateway_access_reads = 0 // Bundle texts judged so far.
+
 /// Stage the entire independent file before publishing membership. IDs stay text.
 /proc/parse_verified_access_text(access_text)
 	if (!istext(access_text) || !length(access_text))
@@ -45,19 +50,22 @@ var/global/approved_links_current = FALSE // Last-good data still serves existin
 /// The host's protected gateway directory is the trust boundary. Publishing an
 /// atomic bundle is also a reload notice: worlds poll only this one authority,
 /// not one another. There is no Topic endpoint, credential, or public output.
-/proc/reload_gateway_verified_access(force = FALSE)
+/// The watcher passes in the text it has read; an empty one is an unreadable file.
+/proc/reload_gateway_verified_access(force = FALSE, read_text = null)
 	var/static/next_read = 0
 	var/static/loaded_revision = 0
 	var/static/loaded_text = null
-	if (!force && world.time < next_read)
+	if (!force && isnull(read_text) && (gateway_access_watched || world.time < next_read))
 		return approved_list_ready && whitelist_list_ready
 	next_read = world.time + 5 SECONDS
 	var/path = "../front-door/SQL/verified-access.json"
-	var/access_text = null
-	try
-		access_text = file2text(path)
-	catch
-		return gateway_access_unavailable()
+	var/access_text = read_text
+	gateway_access_reads += 1
+	if (isnull(read_text))
+		try
+			access_text = file2text(path)
+		catch
+			return gateway_access_unavailable()
 	if (access_text == loaded_text && loaded_revision && approved_list_ready && whitelist_list_ready)
 		return TRUE
 	if (!istext(access_text) || !length(access_text) || length(access_text) > 8388608)
@@ -232,7 +240,7 @@ var/global/approved_links_current = FALSE // Last-good data still serves existin
 	watching = TRUE
 	if (gateway_access_enabled())
 		while (TRUE)
-			reload_gateway_verified_access()
+			watch_gateway_verified_access()
 			sleep(5 SECONDS)
 	var/list/loaded_text = list()
 	for (var/access_kind in list("approved", "whitelist"))
@@ -240,7 +248,7 @@ var/global/approved_links_current = FALSE // Last-good data still serves existin
 	while (TRUE)
 		sleep(2 MINUTES)
 		for (var/access_kind in list("approved", "whitelist"))
-			var/access_text = verified_access_file_text(access_kind)
+			var/access_text = async_file_text("SQL/[access_kind].txt")
 			if (!istext(access_text))
 				if (access_kind == "approved")
 					approved_links_current = FALSE
@@ -249,6 +257,18 @@ var/global/approved_links_current = FALSE // Last-good data still serves existin
 				continue
 			if (reload_verified_access_list(access_kind))
 				loaded_text[access_kind] = access_text
+
+/// One look at the gateway bundle, in the background when that is possible.
+/proc/watch_gateway_verified_access()
+	if (!async_files_ready())
+		reload_gateway_verified_access()
+		return
+	var/reads = gateway_access_reads
+	var/access_text = async_file_text("../front-door/SQL/verified-access.json")
+	gateway_access_watched = TRUE
+	// A forced reload during the read saw the file later than this text did.
+	if (reads == gateway_access_reads)
+		reload_gateway_verified_access(FALSE, istext(access_text) ? access_text : "")
 
 /// The current text of an access file, or null when it is missing or unreadable.
 /proc/verified_access_file_text(access_kind)

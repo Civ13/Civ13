@@ -9,6 +9,10 @@
   level). `--storey-renders DIR --label DIR` renders and labels each storey.
   Commit both maps together. Room templates live in `deck1.py`,
   `deck2.py`, `deck3.py` and `maint.py`, the palette in `station_kit.py`.
+- `deck_skeleton()` draws the halls. Deck 3 and the maintenance levels keep the
+  whole ring; Decks 1 and 2 leave its west and east sides out and stamp a
+  department there. A hall's edge lines take the colour of the department
+  behind the wall (`SECTIONS` in each deck file).
 - `wiring.py` lays the power grid and the steam line after the rooms are
   placed: solar arrays through an inverter, the battery bank and three steam
   turbines on a low-voltage bus; three transformers up to a medium-voltage
@@ -21,8 +25,9 @@
   it headless and checks: the round mode object, seven join landmarks, the
   escape dock box (110 tiles) and its doors, one communications console,
   station rooms and open space on; one level with the decks as storeys, the
-  join points on Deck 3's floor (storey 4), the ring hall of every storey a
-  sealed breathable room and the floor trims kept on their storeys; the power grid: every
+  join points on Deck 3's floor (storey 4), a hall of every storey (Deck 1:
+  the freight floor) a sealed breathable room, a cell door for each of the
+  seven brig and prison timers and the floor trims kept on their storeys; the power grid: every
   powered machine on a panel, the panels live on all five storeys, life
   support and the reactor's pumps running, the battery bank carrying the
   trunk with the arrays off, and the running reactor turning all three
