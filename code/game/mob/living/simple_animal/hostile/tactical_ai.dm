@@ -396,9 +396,8 @@
 	npc_subtile_stop_flee()
 	npc_subtile_stop_pet_walk()
 	npc_subtile_stop_wild_walk()
-	// Stop native and OpenDream flee walkers before taking movement ownership.
+	// Stop the engine's flee walk before taking movement ownership.
 	walk(src, 0)
-	walk_id = 0
 	// Invalidate any older do_movement loop before taking its path state.
 	move_gen++
 	target_obj = target
@@ -738,6 +737,10 @@
 
 // Wild predators only go for a person who is too close, who hurt them, or when starving.
 /mob/living/simple_animal/proc/predator_will_hunt(mob/living/L)
+	if (ishuman(L) && L != provoked_by && uses_paced_bites())
+		var/mob/living/human/H = L
+		if (H.divine_gift("wilds")) // divine_domains.dm
+			return FALSE
 	if (!ishuman(L) || !is_natural_predator() || L == provoked_by)
 		return TRUE
 	// Busy with thrown meat: people are left alone until it is eaten or gone.
@@ -1023,7 +1026,7 @@
 			spawn(flee_remaining)
 				npc_subtile_stop_flee_ticket(flee_ticket)
 	else if (npc_subtile_enabled || npc_subtile_continuous_legacy_ready("flee"))
-		walk_away_od(src, attacker, flee_distance, 2)
+		walk_away(src, attacker, flee_distance, 2)
 		schedule_native_flee_stop()
 	return TRUE
 

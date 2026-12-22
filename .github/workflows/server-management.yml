@@ -5,8 +5,8 @@ on:
     paths:
       - tools/server-management/**
       - tools/manager-log-tests/**
-      - tools/opendream-client/native/Management/**
-      - tools/opendream-client/native/tests/ManagementPresentation/**
+      - tools/launcher/native/Management/**
+      - tools/launcher/native/tests/ManagementPresentation/**
       - .github/workflows/server-management.yml
 permissions:
   contents: read
@@ -47,7 +47,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet run --project tools/manager-log-tests/ManagerLogTests.csproj --no-restore --configuration Release --disable-build-servers -p:UseSharedCompilation=false
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet restore tools/opendream-client/native/tests/ManagementPresentation/ManagementPresentation.csproj --configfile tools/opendream-client/native/tests/ManagementPresentation/NuGet.Config -p:NuGetAudit=false --disable-parallel
+          dotnet restore tools/launcher/native/tests/ManagementPresentation/ManagementPresentation.csproj --configfile tools/launcher/native/tests/ManagementPresentation/NuGet.Config -p:NuGetAudit=false --disable-parallel
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet run --project tools/opendream-client/native/tests/ManagementPresentation/ManagementPresentation.csproj --no-restore --configuration Release --disable-build-servers -p:UseSharedCompilation=false
+          dotnet run --project tools/launcher/native/tests/ManagementPresentation/ManagementPresentation.csproj --no-restore --configuration Release --disable-build-servers -p:UseSharedCompilation=false
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

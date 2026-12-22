@@ -10,6 +10,10 @@
 
 // The faction's actual leader, or a current member holding the Recruitment
 // permission, may invite and (later) review applications for that faction.
+/mob/living/human
+	/// Why this character can belong to no faction or house at all, or null (the usual).
+	var/tmp/faction_barred = null
+
 /// Returns TRUE when H may recruit members into faction.
 /obj/map_metadata/proc/can_recruit_for_faction(mob/living/human/H, faction)
 	if (!istype(H) || QDELETED(H) || H.stat == DEAD)
@@ -53,6 +57,8 @@
 /mob/living/human/proc/faction_enrollment_block(faction, allow_switch = FALSE)
 	if (QDELETED(src) || stat == DEAD)
 		return "They are not alive."
+	if (faction_barred)
+		return faction_barred
 	if (!faction || faction == "none")
 		return "There is no faction to join."
 	if (civilization == faction)

@@ -25,7 +25,8 @@ class FactionPlansSource(unittest.TestCase):
 
     def test_board_accepts_every_plan_button(self):
         board = read('code/game/objects/structures/noticeboard.dm')
-        sent = set(re.findall(r'"(plan_\w+)"', proc(self.plans, 'proc/plans_panel')))
+        forms = proc(read('code/game/mob/groups/faction_orders.dm'), 'proc/faction_order_forms')
+        sent = set(re.findall(r'"(plan_\w+)"', proc(self.plans, 'proc/plans_panel') + forms))
         self.assertEqual(sent, set(re.findall(r'"(plan_\w+)"', proc(board, 'noticeboard/ui_actions'))))
         handled = set(re.findall(r'"(plan_\w+)"', proc(self.plans, 'proc/plans_act')))
         self.assertEqual(sent, handled)
@@ -52,7 +53,8 @@ class FactionPlansSource(unittest.TestCase):
         slipway = read('code/modules/naval/slipway_draught.dm')
         self.assertIn('faction_plan_laid_by(', proc(projects, 'proc/lay_down_sheet'))
         self.assertIn('lay_down_sheet(', proc(projects, 'proc/start_sheet_project'))
-        self.assertIn('faction_plan_laid_by(', proc(slipway, 'proc/offer_draught'))
+        self.assertIn('pin_draught(H, D)', proc(slipway, 'proc/offer_draught'))
+        self.assertIn('faction_plan_laid_by(', proc(slipway, 'proc/pin_draught'))
         out = proc(projects, 'proc/roll_out_sheet_project')
         self.assertLess(out.index('faction_plan_finished_at('), out.index('end_sheet_project()'))
         launch = proc(slipway, 'proc/launch_draught')

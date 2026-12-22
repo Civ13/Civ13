@@ -36,6 +36,27 @@
 
 // ---- Wars in the shared pantheon file --------------------------------------------------------
 
+// The wars as read from the shared file, or null (pantheon_load).
+/proc/divine_wars_clean(list/wars)
+	if (!islist(wars))
+		return null
+	. = list()
+	for (var/list/W in wars)
+		if (!istext(W["id"]) || !istext(W["a"]) || !istext(W["b"]) || !isnum(W["until"]))
+			continue
+		var/list/clean = list("id" = W["id"], "a" = W["a"], "b" = W["b"], "until" = W["until"])
+		for (var/field in list("since", "ended"))
+			if (isnum(W[field]))
+				clean[field] = W[field]
+		for (var/field in list("taken_a", "taken_b"))
+			clean[field] = isnum(W[field]) ? max(0, W[field]) : 0
+		for (var/field in list("by", "winner"))
+			if (istext(W[field]))
+				clean[field] = W[field]
+		. += list(clean)
+	var/list/L = .
+	return L.len ? L : null
+
 // The open war god is in (resolving one whose time is up), or null.
 /proc/divine_war_of(god)
 	god = divine_book_key(god)

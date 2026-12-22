@@ -1,23 +1,26 @@
 /proc/extraction_progression_probe(obj/map_metadata/extraction_survival/M)
+	// €1 is 90 roubles here, so a workshop part is worth 900.
+	var/old_rates = exchange_rates
+	exchange_rates = traders_rates()
 	var/mob/living/human/H = new(locate(3,3,1))
 	H.m_intent = "stealth"
 	M.test_owners[H] = "supplybuyer"
 	equipment_assert(M.admit(H), "supply buyer admitted to bound private room")
 	var/datum/extraction_session/S = H.extraction_session
-	equipment_assert(!M.buy_supplies(H, "Wooden handle") && !M.buy_supplies(H, "UNKNOWN"), "insufficient game balance and unknown server offer rejected")
+	equipment_assert(!M.buy_supplies(H, "Wooden handle") && !M.buy_supplies(H, "UNKNOWN"), "no roubles and an unknown server offer rejected")
 	for (var/i in 1 to 3) new /obj/item/extraction_salvage(get_turf(S.house))
 	for (var/i in 1 to 3) equipment_assert(M.exchange_salvage(H), "actual uninsured workshop part exchanges once through native snapshot")
-	equipment_assert(M.game_credits(S) == 30 && M.home_roots(S).len == 4 && !M.exchange_salvage(H), "three original payments retire with no replay or bot balance")
+	equipment_assert(M.money_total(S, "RUB") == 2700 && M.home_roots(S).len == 4 && !M.exchange_salvage(H), "three original payments retire with no replay")
 	equipment_assert(!M.buy_supplies(H, "Gasoline jerrycan"), "house level gates advanced supply purchase before payment")
-	equipment_assert(!M.buy_supplies(H, "Glass sheets") && !M.buy_supplies(H, "Workshop cable") && M.game_credits(S) == 30, "workshop materials retain house progression gate without debit")
+	equipment_assert(!M.buy_supplies(H, "Glass sheets") && !M.buy_supplies(H, "Workshop cable") && M.money_total(S, "RUB") == 2700, "workshop materials retain house progression gate without debit")
 	M.test_supply_confirmation = FALSE
-	equipment_assert(!M.buy_supplies(H, "Wooden handle") && M.game_credits(S) == 30 && M.home_roots(S).len == 4, "declined supply confirmation exposes no paid product")
+	equipment_assert(!M.buy_supplies(H, "Wooden handle") && M.money_total(S, "RUB") == 2700 && M.home_roots(S).len == 4, "declined supply confirmation exposes no paid product")
 	M.test_supply_confirmation = "move"
-	equipment_assert(!M.buy_supplies(H, "Wooden handle") && M.game_credits(S) == 30 && M.home_roots(S).len == 4, "yielded purchase revalidates private physical access")
+	equipment_assert(!M.buy_supplies(H, "Wooden handle") && M.money_total(S, "RUB") == 2700 && M.home_roots(S).len == 4, "yielded purchase revalidates private physical access")
 	H.forceMove(get_turf(S.house))
 	M.test_supply_confirmation = TRUE
-	equipment_assert(M.buy_supplies(H, "Iron pickaxe head") && M.buy_supplies(H, "Wooden handle"), "earned game credits purchase usable production tool inputs")
-	equipment_assert(M.game_credits(S) == 0 && S.profile["stash"].len == 6 && !M.buy_supplies(H, "Wooden handle"), "payment and product share one snapshot without refund or reissue")
+	equipment_assert(M.buy_supplies(H, "Iron pickaxe head") && M.buy_supplies(H, "Wooden handle"), "earned roubles purchase usable production tool inputs")
+	equipment_assert(M.money_total(S, "RUB") == 0 && S.profile["stash"].len == 6 && !M.buy_supplies(H, "Wooden handle"), "payment and product share one snapshot without refund or reissue")
 	var/obj/item/weapon/material/part/pickaxe/head
 	var/obj/item/weapon/material/handle/handle
 	for (var/obj/item/I in M.home_roots(S))
@@ -30,10 +33,11 @@
 	var/found = 0
 	for (var/obj/item/I in M.home_roots(S))
 		if (I.extraction_item_id == head_id) found++
-	equipment_assert(found == 1 && M.game_credits(S) == 0, "native reload preserves one purchased identity and spent game balance")
+	equipment_assert(found == 1 && M.money_total(S, "RUB") == 0, "native reload preserves one purchased identity and spent roubles")
 	equipment_assert(M.release(S), "supply fixture releases private account")
 	M.round_participants -= "supplybuyer"
 	qdel(H)
+	exchange_rates = old_rates
 	// Exercise every fixed offer's actual constructor and full graph, including
 	// ammunition descendants, rather than trusting the type catalog's strings.
 	var/list/offers = M.supply_catalog()

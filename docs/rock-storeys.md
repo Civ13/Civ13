@@ -378,6 +378,9 @@ Test: `python3 tests/storey_rock_save/run.py --byond-bin <BYOND bin>` saves a
 dug world, wipes it and loads it with the era set back, then does the same
 with an old-style save that holds every face.
 
+A [buried site](buried-sites.md) is laid in one rock storey while it is open. No one
+digs into its box until it closes, and it leaves the rock as it found it.
+
 ## Ocean depths
 
 `code/modules/multiz/storey_sea_columns.dm` (phase 2b, slice 1). Under deep

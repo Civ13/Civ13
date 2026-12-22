@@ -56,34 +56,50 @@ other supported currencies must not be interchangeable skins for equal-value
 credits or use invented exchange rates. This means currency exchange rates,
 not stock/security prices.
 
-### Implemented currency traders
+### Implemented currencies, traders and exchange
 
-`code/modules/1713/extraction/currency_traders.dm` implements the first traders
-under these rules. Tested by `tests/extraction/traders_probe.dm` (run through
+`code/modules/1713/exchange_rates.dm` holds the shared currency table and rate
+source; nothing in it belongs to Extraction, so another mode can use it.
+`code/modules/1713/extraction/currency_traders.dm` holds payments and the
+traders, `currency_exchange.dm` the money desk. Tested by
+`tests/extraction/traders_probe.dm` (run through
 `tests/extraction/run.py --probe mode`).
 
-- Provider: European Central Bank euro foreign exchange reference rates
-  (`eurofxref-daily.xml`), free and public, published on TARGET working days and
-  quoted as units of currency per one euro. Rates are reference rates, not
-  executable prices, and the trader screens say so.
-- Base currency EUR. Credit mapping `civ13.extraction.credit-base.v1`: one game
-  credit is one euro of base value. Supported money is the GBP/EUR table below.
-- Fetches are asynchronous through rust_g, at most every six hours and only when
-  the trader menu opens, never inside a trade. The last good snapshot is cached in
-  `data/extraction_fx_snapshot.json`. Snapshots carry provider, effective date,
-  fetch time, base and an id derived from the quoted text; malformed, missing,
-  non-positive or out-of-band rates are refused.
-- Freshness: up to 4 days old is fresh, 5 to 7 days is shown as stale, older
-  rates or future dates are refused. The world round pins its first usable
-  snapshot; a refresh waits for the next round, and a pinned snapshot over the
-  limit closes the traders instead of repricing.
-- Rounding happens once: prices round up, payouts and exchanges round down.
-  Trader spreads (50% for specialists, the fence's 20% policy rate) and the 5%
-  exchange fee are separate from the rate. No trader sells for less than twice
-  what any trader pays, and every exchange round trip loses money.
-- Trades are single-account snapshot commits of the private room (notes are
-  stash equipment), with a two-minute quote bound to the snapshot id and the
-  account digest. Each trade is logged with the snapshot id and credit mapping.
+| Currency | Counted in | Source |
+| --- | --- | --- |
+| RUB | roubles, traded in tens | CoinGecko (the ECB has published no rouble rate since 2022) |
+| EUR | euros, the base currency | - |
+| USD, GBP | dollars, pounds | European Central Bank reference rates |
+| XAU | one-gram gold coins | CoinGecko (troy ounce converted to grams) |
+| BTC | millionths of a Bitcoin | CoinGecko |
+
+- Credit mapping `civ13.extraction.credit-base.v1`: one game credit is one euro
+  of base value. Credits remain the settlement unit of the signed market and bot
+  adapter; players see and pay roubles, and credits left in an account are paid
+  out in roubles as soon as there is a rate.
+- Fetches are asynchronous through rust_g and only happen while someone has a
+  trader or the money desk open: ECB every six hours, CoinGecko every five
+  minutes. The last good answers are cached in `data/exchange_rates_ecb.json`
+  and `data/exchange_rates_live.json`; malformed, missing, non-positive or
+  out-of-band rates are refused.
+- Outages: ECB rates older than 4 days are shown as stale and stop after 7.
+  CoinGecko rates price shop goods for up to 24 hours, but changing roubles,
+  gold or Bitcoin stops once the price is 15 minutes old and resumes by itself.
+  No rate is ever invented.
+- Rates are live. The earlier design pinned one snapshot per round; instead each
+  quote now fixes its own amounts for two minutes and settles at exactly those.
+  Each settlement is logged with the rate dates it used.
+- The money desk takes a 5% fee and changes at most EUR 5,000 of value per
+  account per day. Prices round up and payouts round down, so every round trip
+  loses money, and no trader sells for less than twice what any trader pays.
+- Money at home is notes and coins in the private room (stash equipment, lost on
+  death in a raid) plus the account's cash box (`money` in the profile, currency
+  to amount), which takes no stash space. Payments use both; change and earnings
+  go into the box. The money desk moves money between the two.
+- The screens name the ECB and show "Powered by CoinGecko", as its terms ask. An
+  optional free Demo key goes in `COINGECKO_API_KEY` in the private server config,
+  never in the repository. All of this is in-game money: it is never sold for or
+  paid out in real money.
 
 ### Currency and denomination identity
 
@@ -97,6 +113,10 @@ that denomination; stacked icon variants do not multiply it again. The existing
 | --- | --- | --- | --- |
 | `britpound`, `britpound5`, `britpound10`, `britpound20`, `britpound50` | GBP | 1, 5, 10, 20, 50 pounds respectively | `britpound`, `5britpound`, `10britpound`, `20britpound`, `50britpound` |
 | `euro`, `euro2`, `euro5`, `euro10`, `euro20`, `euro50`, `euro100`, `euro200`, `euro500` | EUR | 1, 2, 5, 10, 20, 50, 100, 200, 500 euros respectively | `euro`, `2euro`, `5euro`, `10euro`, `20euro`, `50euro`, `100euro`, `200euro`, `500euro` |
+
+`/obj/item/stack/money/modern/` (`code/game/objects/items/stacks/money_modern.dm`,
+sprites from `tests/sprites/create_modern_money.py`) adds `usd1` to `usd100`,
+`rub10` to `rub5000`, `gold` (one gram) and `bitcoin` (0.01 BTC).
 
 Audit other currencies before admitting them; this table is not an exhaustive
 currency catalog. Do not infer currency identity or face value from the legacy
@@ -129,11 +149,10 @@ this requirement does not authorize adding art or changing legacy mode prices.
   fetch failure, use only an explicitly labeled cached snapshot within the
   reviewed stale limit; otherwise refuse new FX-dependent trades. Never silently
   substitute 1:1, fabricated rates or zero value. Show source date and stale state.
-- Pin one immutable accepted snapshot for the round's economy and bind its ID to
-  every quote, settlement receipt and recovery record. A refresh is for a later
-  round, not repricing a pending trade. Once the pinned snapshot exceeds the
-  maximum-stale limit, refuse new FX quotes rather than silently refreshing it;
-  honor already accepted durable settlements using their recorded terms.
+- Fix the amounts of a trade in its quote and record the rate dates in the
+  settlement receipt. A refresh never reprices a quote already shown. Refuse new
+  quotes past the maximum-stale limit; honor already accepted durable settlements
+  using their recorded terms.
   Recovery/replay must use the original snapshot and amounts, never today's rate.
 - Keep quotes and settlement server-authoritative across native and bot adapters.
   Specify bounded fixed-point/rational arithmetic and rounding once at the
@@ -147,11 +166,11 @@ this requirement does not authorize adding art or changing legacy mode prices.
 
 Before activation, cover GBP/EUR denominations and stacks, both quote directions,
 cross-currency conversion, unsupported/historical money, missing/stale/malformed
-rates, provider outages, round snapshot pinning, quote expiry, rounding and
+rates, provider outages, quote expiry, rounding and
 split-stack arbitrage, bounds, concurrent confirmation and crash/replay. These
 were the acceptance requirements. The traders probe covers denominations and
 stacks, both directions, cross-currency conversion, malformed/stale/future rates,
-round pinning, quote refusal, rounding and exchange loops; a live provider fetch
+both outage limits, quote refusal, rounding and exchange loops; a live provider fetch
 and concurrent confirmation are not covered by a native test.
 
 ## Fixed-price listings and fees

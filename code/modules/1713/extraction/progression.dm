@@ -1,5 +1,6 @@
-// Bounded game-only currency and fixed offers. Private account snapshots own
-// both payment and product; external bot balances are never read or written.
+// Fixed supply offers, priced in roubles from a base value in euros. Private
+// account snapshots own both payment and product; external bot balances are
+// never read or written.
 /// Returns the full list of supplies offered at the safe-house vendor, including those gated by house level.
 /obj/map_metadata/extraction_survival/proc/supply_catalog()
 	var/list/offers = basic_supply_catalog()
@@ -23,79 +24,72 @@
 	var/datum/extraction_session/S = H.extraction_session
 	return !S.transitioning && S.profile["state"] == "home" && S.house && H.z == S.house.z && H.Adjacent(S.house)
 
-/// Returns the game credit balance of session S, or 0 when none is set.
+/// Returns the unpaid market credits of session S, or 0 when none are set. settle_credits() pays them out in roubles.
 /obj/map_metadata/extraction_survival/proc/game_credits(datum/extraction_session/S)
 	return isnull(S.profile["credits"]) ? 0 : S.profile["credits"]
 
-/// Asks H to confirm buying offer for price game credits. Returns the chosen answer.
+/// Asks H to confirm buying offer for a price in roubles. Returns TRUE when accepted.
 /obj/map_metadata/extraction_survival/proc/confirm_supplies(mob/living/human/H, offer, price)
-	return WWinput(H, "Buy [offer] for [price] game credits? Items arrive in your private room. These credits are separate from Discord currency.", "Safe-house supplies", "Cancel", list("Buy", "Cancel")) == "Buy"
+	return WWinput(H, "Buy [offer] for [currency_text("RUB", price)]? It is delivered to your room.", "Safe-house supplies", "Cancel", list("Buy", "Cancel")) == "Buy"
 
-/// Turns a spare salvage item in H's home into game credits. Returns TRUE when the exchange happened.
+/// Sells a spare workshop part in H's home for roubles. Returns TRUE when the exchange happened.
 /obj/map_metadata/extraction_survival/proc/exchange_salvage(mob/living/human/H)
-	if (!supply_access(H) || !save_home(H.extraction_session)) return FALSE
+	if (!trader_ready(H)) return FALSE
 	var/datum/extraction_session/S = H.extraction_session
-	if (game_credits(S) > 999990) return FALSE
+	var/pay = exchange_rates.payout("RUB", 10)
+	if (!pay)
+		to_chat(H, "There is no rouble price to pay you at yet. Try again shortly.")
+		return FALSE
 	var/obj/item/extraction_salvage/payment
 	for (var/obj/item/extraction_salvage/I in home_roots(S))
 		if (!I.extraction_insurance_token && !I.contents.len)
 			payment = I
 			break
 	if (!payment) return FALSE
-	var/list/candidate = S.copy_profile()
-	var/list/remaining = list()
-	var/found = FALSE
-	for (var/list/entry in candidate["stash"])
-		if (entry["id"] == payment.extraction_item_id) found = TRUE
-		else remaining += list(entry)
-	if (!found) return FALSE
-	candidate["stash"] = remaining
-	candidate["credits"] = game_credits(S) + 10
-	if (!S.commit(candidate)) return FALSE
-	if (payment.loc == H) H.unEquip(payment, TRUE)
-	qdel(payment)
-	to_chat(H, "One workshop part exchanged. Balance: [game_credits(S)] game credits.")
+	if (!trader_commit(S, list(), list(payment), list(), 0, null, list("RUB" = pay))) return FALSE
+	to_chat(H, "One workshop part sold for [currency_text("RUB", pay)].")
 	return TRUE
 
-/// Buys the catalog entry choice for H, paying game credits and delivering the item to their stash. Returns TRUE on success.
+/// Buys the catalog entry choice for H, paid in roubles. Returns TRUE on success.
 /obj/map_metadata/extraction_survival/proc/buy_supplies(mob/living/human/H, choice)
-	if (!supply_access(H) || !save_home(H.extraction_session)) return FALSE
-	var/datum/extraction_session/S = H.extraction_session
 	var/list/offer = supply_catalog()[choice]
-	if (!islist(offer) || S.profile["level"] < offer["level"] || game_credits(S) < offer["price"] || S.profile["stash"].len >= S.capacity()) return FALSE
+	if (!islist(offer) || !trader_ready(H)) return FALSE
+	var/datum/extraction_session/S = H.extraction_session
+	var/price = exchange_rates.charge("RUB", offer["price"])
+	if (!price || S.profile["level"] < offer["level"]) return FALSE
+	if (!money_payment(S, "RUB", price))
+		to_chat(H, "[choice] costs [currency_text("RUB", price)]. You have [currency_text("RUB", money_total(S, "RUB"))].")
+		return FALSE
 	var/digest = md5(json_encode(S.profile))
-	if (!confirm_supplies(H, choice, offer["price"]) || !supply_access(H) || md5(json_encode(S.profile)) != digest || json_encode(records(home_roots(S))) != json_encode(S.profile["stash"])) return FALSE
-	S.transitioning = TRUE
-	var/path = offer["type"]
-	var/obj/item/product = new path(null, offer["material"])
-	if (istype(product, /obj/item/stack)) product:amount = offer["amount"]
-	var/list/entry = record_item(product)
-	if (!entry || !codec.validate(entry["equipment"]))
-		if (product) qdel(product)
-		S.transitioning = FALSE
+	var/expires = world.time + 2 MINUTES
+	if (!confirm_supplies(H, choice, price) || !trader_still_valid(H, digest, expires)) return FALSE
+	if (!trader_deliver(S, offer, price, "RUB"))
+		to_chat(H, "Make space in your stash first.")
 		return FALSE
-	var/list/candidate = S.copy_profile()
-	candidate["credits"] = game_credits(S) - offer["price"]
-	candidate["stash"] += list(entry)
-	if (!S.commit(candidate))
-		qdel(product)
-		S.transitioning = FALSE
-		return FALSE
-	// The complete product graph is committed before its original atoms appear.
-	product.forceMove(get_turf(S.house))
-	S.transitioning = FALSE
-	to_chat(H, "[choice] delivered. Balance: [game_credits(S)] game credits.")
+	trade_receipt(S, "supplies", "bought [choice] for [currency_text("RUB", price)]")
+	to_chat(H, "[choice] delivered. You have [currency_text("RUB", money_total(S, "RUB"))] left.")
 	return TRUE
 
-/// Opens the supply menu for H to buy supplies or use the market.
+/// Opens the supply menu for H to buy supplies, sell workshop parts or use the market.
 /obj/map_metadata/extraction_survival/proc/manage_supplies(mob/living/human/H)
 	if (!supply_access(H)) return
-	var/choice = WWinput(H, "Balance: [game_credits(H.extraction_session)] game credits. Buy supplies or use the shared vendor and player market. House level gates advanced gear and fuel.", "Safe-house supplies", "Cancel", list("Market", "Buy", "Cancel"))
+	exchange_rates.poll()
+	if (!trader_ready(H)) return
+	var/part = exchange_rates.payout("RUB", 10)
+	if (!part)
+		to_chat(H, "The supply terminal has no rouble prices yet. Try again shortly. [exchange_rates.describe()]")
+		return
+	var/list/actions = list("Buy" = "Buy", "Sell a workshop part for [currency_text("RUB", part)]" = "Sell", "Market" = "Market")
+	var/choice = actions[WWinput(H, "[money_summary(H.extraction_session)] Supplies are sold for roubles; a higher house level unlocks better gear and fuel. The market trades with the vendor and other players. [exchange_rates.describe()]", "Safe-house supplies", "Cancel", actions + list("Cancel"))]
 	if (!supply_access(H)) return
 	if (choice == "Market") manage_native_market(H)
+	else if (choice == "Sell")
+		if (!exchange_salvage(H)) to_chat(H, "You have no spare workshop part in your room.")
 	else if (choice == "Buy")
 		var/list/offers = supply_catalog()
 		var/list/options = list()
-		for (var/label in offers) options["[label] - [offers[label]["price"]] credits, house [offers[label]["level"]]"] = label
-		var/selected = WWinput(H, "Choose supplies. The final price is confirmed before payment.", "Supply catalog", "Cancel", options + list("Cancel"))
+		for (var/label in offers)
+			var/price = exchange_rates.charge("RUB", offers[label]["price"])
+			if (price) options["[label] - [currency_text("RUB", price)], house level [offers[label]["level"]]"] = label
+		var/selected = WWinput(H, "Choose supplies. You confirm the price before paying.", "Supply catalog", "Cancel", options + list("Cancel"))
 		if (options[selected]) buy_supplies(H, options[selected])

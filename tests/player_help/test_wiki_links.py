@@ -54,7 +54,7 @@ class WikiLinkTests(unittest.TestCase):
 
     def test_no_legacy_wiki_links_in_shipped_sources(self):
         offenders = []
-        for folder in ('code', 'config', 'interface', 'tools/opendream-client/native'):
+        for folder in ('code', 'config', 'interface', 'tools/launcher/native'):
             for path in (ROOT / folder).rglob('*'):
                 if path.suffix not in {'.dm', '.txt', '.html', '.cs', '.json', '.dmf'}:
                     continue

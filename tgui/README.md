@@ -104,7 +104,7 @@ Server gameplay checks remain authoritative. The frontend does not import
 upstream pooled-window routing, client identifiers, chat, key-command hooks,
 lobby or machine behavior.
 
-Native BYOND 516.1688, OpenDream, client asset cache and in-game visual/focus
+Native BYOND 516.1688, client asset cache and in-game visual/focus
 validation are not established by DOM/browser or source tests.
 
 ## Licenses
