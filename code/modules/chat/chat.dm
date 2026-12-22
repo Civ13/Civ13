@@ -181,6 +181,8 @@
 	if (target == world)
 		for (var/client/C in clients)
 			to_chat_wrapper(C, message)
+		if (agent_characters.len)
+			discord_players_hear(message)
 		return
 
 	// Final fallback

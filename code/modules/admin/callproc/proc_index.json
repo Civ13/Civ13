@@ -18749,6 +18749,7 @@
 ":discord_plan_row": ["kind", "Returns how the page of a design kind is made and answered, or null for an unknown kind."],
 ":discord_play_session": ["mob/M", "Returns the play session of M when a player drives it from Discord, or null."],
 ":discord_players": ["", "How many people play a character here from Discord. The world saves, sleeps and updates as if they were connected."],
+":discord_players_hear": ["message", "Shows the people playing from Discord what every client in the game is told."],
 ":discord_verb_id": ["procpath/P", "Returns the last part of a verb's path."],
 ":discord_verify_clean_code": ["code", "Returns code uppercased with spaces and dashes removed if it is a valid verification code, otherwise null."],
 ":discord_verify_endpoint": ["address", "Returns address when it is an acceptable secure endpoint, otherwise null."],
