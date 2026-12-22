@@ -10,9 +10,13 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   stands gets the inverse of P about its foot, and a height is put in as the inverse of P times (0, height). It can't be a pixel
   offset, since the planes would turn and squash that too.
 - A storey is 64 pixels (`TILT_STOREY`), two tiles, so a picture 64 pixels tall stays under the floor above.
-  Walls, upper floors and roofs are plain in colour; doors and windows keep their own picture on the wall's side.
-- Everything with a height is on `TILT_PLANE`, over the light and in order of depth (`tilt_layer()`). Each piece is coloured by
-  the light of its own tile, and a wall's side by that of the tile it faces.
+  Walls and roofs are plain in colour. Doors and windows keep their own picture on the wall's side, and an upper floor shows
+  the picture of what is laid on it (`floor_piece()`).
+- Everything with a height is on `TILT_PLANE`, over the light and in order of depth (`tilt_layer()`). Walls, upper floors and
+  roofs blend the light of their tile's corners (`piece_shade()`), so it runs on from tile to tile without a step. Furniture takes
+  the mean light of its tile. What lies on a raised piece resets its colour, but BYOND still hands it the opacity row of the
+  piece's colour matrix, so that row stays plain.
+- Ceiling lights hang just under the floor above (`tilt_hang()`).
 - `tip.dm` tips the view from flat to tilted in one movement: `client.tilt_tip(how_far, time, stay)`, with 0 flat and 1 tilted.
   With `stay` it can be held part of the way or go back and forth, for filming. The flat pictures of walls, roofs and
   furniture lie on the raised ones and fade by half way.
@@ -22,18 +26,34 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   `icons/effects/tilt_models.dmi`), and the one that suits the bearing is shown. A structure defined elsewhere sets `tilt_icon`
   and `tilt_state`. `tests/sprites/create_solid_models.py` draws them from solid models coloured by the 2D pictures. A thing
   with neither faces the viewer.
+- A light keeps its own colour in the dark with `tilt_glows`. One whose colour keeps changing also returns an object from
+  `tilt_shine()`: it hangs in each picture of the light, takes that picture's shape, and runs through the colours itself.
+- What a thing hangs in its `vis_contents` is not replaced by the turned picture, so it comes twice (`view_beam()` in
+  `beams.dm`): light across the floor, and, with `view_beam_stands()`, things in the air such as falling paper, which stay
+  upright. Move those with `pixel_w` and `pixel_z`; `pixel_x` and `pixel_y` turn with the map.
 - Stairs, ramps and ladders climb the way their `dir` points (`climb.dm`). Stairs that lead to no floor are drawn as low steps.
   A floor with `deck_height` set, such as a stage, stands that many pixels up. Who and what is on any of these is lifted with it
   (`on_climb()`).
 - A trench shows the sides that face the viewer (`pits.dm`), and who is in it stands that much lower.
+- Hills (`hills.dm`): a level of terrain height ([terrain-height.md](terrain-height.md)) is 12 pixels (`TILT_HILL`), counted from
+  a level near the player's own. The heights are drawn, one ramp a tile, on a plane nobody sees (`TILT_HILL_PLANE`), and that
+  picture bends the ground's planes with a displacement filter. So everything flat on the ground follows a hill without a
+  picture of its own. What stands is raised by `ground_of()` in its matrix. The ground under a building is level.
+- Where the ground drops by more than a tile's depth on the screen, the tile before the drop is drawn on `TILT_PLANE` too
+  (`look_ledges()`), to hide the feet of what stands behind it. A tile with things lying on it is left out.
+- The client's pointer goes by the unbent ground. For what lies on a hill, `hill_pointed()` works the tile out from the heights,
+  for clicks, drags and the name label.
 - A vehicle lies on the ground like the pictures there, and so do its roof and turret (`vehicles.dm`). Seats, fuel tanks and
   crew under a vehicle's roof lie with it, since `TILT_PLANE` would show them through the roof.
-- Hills are still flat.
+- People whose limbs move (walking, dancing, work, blows) are drawn from a rig for each quarter some player near has turned to
+  (`code/game/mob/living/carbon/human/dance_views.dm`), so everybody sees the right side of the body. A side nobody has looked at
+  for ten seconds goes. With 120 dancers, each further side costs about as much as the dancing itself.
 
 ## What is cut away
 
 - `tilt_cut()` decides for whole straight walls, not tile by tile, so nothing ends in steps. In a building, a wall goes down when
-  a room lies behind it. Outside, the building or wall that would hide the player goes down.
+  a room lies behind it. Outside, the building or wall that would hide the player goes down. What hangs on such a wall goes
+  with it (`wall_gone()`).
 - In an indoor hall that is open to its roof, everything on the viewer's side of the player goes down, and the galleries on the
   other sides show whole, with who and what is on them (`hall_look()`).
 - What the line of sight hides stays hidden. A building partly in sight shows its whole roof, and never what is inside.
@@ -42,3 +62,5 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
 
 Measured in the whole game with one player: 4 ms a look outdoors on a small map with a few houses, three looks a second. In the rave venue
 candidate with 437 people it is about 40 ms. `tiles_round()` and `free_view_never()` keep it down: `range()` alone took 34 ms there.
+In the empty hall, new light on all 672 raised pieces at once takes about 20 ms.
+With hills on every tile in view (about 900) a look takes about 9 ms and the start of a turn 13 ms.

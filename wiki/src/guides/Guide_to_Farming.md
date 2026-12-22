@@ -245,6 +245,10 @@ Any roof shelters crops from blizzards and sandstorms, but no rain falls
 under a roof, so roofed crops must be watered by hand, from fresh water
 within two tiles or from a well within three.
 
+### Hail
+
+Hail from a violent summer thunderstorm beats a growing crop back by one stage, at most once a storm. Ripe crops, trees and mushrooms are not harmed. A cloth row cover or a glass cloche keeps it off, and so does a roof; straw mulch does not. Bring chickens, sheep and other smaller animals under a roof, because hail bruises them.
+
 ### Frost
 
 On a clear, still night when the air drops to about freezing, frost can **nip a growing crop back** by one stage, at most once a night. A ripe crop is not harmed by a light frost. A **hard freeze**, at about -4 C or colder, kills a crop whatever its stage, in any weather. Winter-hardy crops such as turnips, trees and mushrooms are not hurt, and neither is anything under a roof or a greenhouse's glass. Wind and cloud keep a light frost away.

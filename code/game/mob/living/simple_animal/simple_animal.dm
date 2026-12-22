@@ -218,6 +218,9 @@
 	handle_paralysed()
 	handle_mutations_and_radiation()
 
+	if (weather_hail_about)
+		weather_hail_animal() // weather_precip.dm
+
 	if (starves)
 		if (herbivore || carnivore || predatory_carnivore || granivore || scavenger)
 			simplehunger-=1

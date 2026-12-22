@@ -206,6 +206,27 @@ internal sealed partial class LauncherWindow {
             throw new InvalidOperationException("Translator did not apply the next status after its pending check completed.");
     }
 
+    // The picker shows the second group, everything on the tab follows it, and the main world comes back as it was.
+    private async Task VerifyServerGroups(string output) {
+        async Task Shows(int index, string region) {
+            groupPicker.SelectedIndex = index;
+            for (var pass = 0; pass < 300 && (hostRefreshing || hostBoard?.Cards.Any(card => card.Id == region) != true); pass++) { Application.DoEvents(); await Task.Delay(100); }
+            var expected = LocalHosting.GroupRegions(servedGroups[index].Group);
+            if (hostBoard == null || host?.Control?.Group != servedGroups[index].Group || chosenRegion?.Invoke() != expected[0].Id
+                    || mainlandRegion != expected.FirstOrDefault(entry => entry.Mainland)?.Id || !hostBoard.Cards.Select(card => card.Id).SequenceEqual(expected.Select(entry => entry.Id)))
+                throw new InvalidOperationException($"The Host server tab does not show {servedGroups[index].Name} alone.");
+        }
+        tabs.SelectedTab = hostPage;
+        var main = hostBoard!.Cards[0].Id;
+        await Shows(1, "station");
+        using (var image = new Bitmap(Width, Height)) {
+            DrawToBitmap(image, new Rectangle(0, 0, Width, Height));
+            image.Save(Path.Combine(output, "hostserver-station.png"), ImageFormat.Png);
+        }
+        await Shows(0, main);
+        if (!ReferenceEquals(host, hostMain)) throw new InvalidOperationException("The main world is not the one host.json names.");
+    }
+
     private async Task RenderTabsTo(string output) {
         var console = Console.Out;
         try {
@@ -265,6 +286,10 @@ internal sealed partial class LauncherWindow {
                 var name = new string(page.Text.ToLowerInvariant().Where(char.IsAsciiLetterLower).ToArray()) + ".png";
                 image.Save(Path.Combine(output, name), ImageFormat.Png);
                 written.Add(name);
+            }
+            if (servedGroups.Count > 1) {
+                await VerifyServerGroups(output);
+                console.WriteLine("Host server group picker verified.");
             }
             VerifyPlayRefresh();
             await VerifyPlayPendingReselection();

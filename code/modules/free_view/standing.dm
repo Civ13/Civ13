@@ -35,6 +35,10 @@
 		/obj/structure/cave_guano,
 		/obj/structure/cave_lava,
 		/obj/structure/cellar_window,
+		/obj/structure/concert/barrier,
+		/obj/structure/concert/cable_ramp,
+		/obj/structure/concert/light/panel,
+		/obj/structure/concert/truss,
 		/obj/structure/culvert,
 		/obj/structure/curtain,
 		/obj/structure/deck_hatch,
@@ -108,6 +112,7 @@
 	return list(
 		/obj/effect/bee_swarm,
 		/obj/effect/effect,
+		/obj/effect/falling_paper,
 		/obj/effect/fire,
 		/obj/effect/fire_smoke,
 		/obj/structure/bed/chair,

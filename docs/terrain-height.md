@@ -120,7 +120,11 @@ trench and lava) or a built wall has no slope cost, and those turfs are not
 shaded (`terrain_smoothed()`). Building or removing a floor updates the
 shading through `ChangeTurf`.
 
-NPC and animal movement do not use terrain height yet.
+Animals and computer-controlled people drawn as simple animals climb by the
+same grade factor (`npc_slope_factor()`, applied in `ai_step()`), so a chase
+uphill slows both sides. Their AI paces each step by its own delay, so going
+down is never quicker than level ground. Flying ones ignore the slope, and an
+animal no player is near walks natively, without the cost.
 
 ## Shading
 

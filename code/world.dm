@@ -566,7 +566,7 @@ var/global/persistence_reboot_due = FALSE
 			if (map && map.persistence && ticker && ticker.current_state >= GAME_STATE_PLAYING && !persistence_restart.startup_hold && !persistence_restart.busy)
 				// First save is one full interval after the round starts, not at round start.
 				if (!nextsave)
-					nextsave = world.realtime + 216000
+					nextsave = world.realtime + persistence_idle_save_interval()
 				if (persistence_active_players())
 					// Hold every automatic save while people are playing, except
 					// the checkpoint that keeps the last save under four hours old.
@@ -587,7 +587,7 @@ var/global/persistence_reboot_due = FALSE
 					if (save_in > 0 && save_in <= 120)
 						to_chat(world, "<font color='yellow' size=4><b>Attention - Round will be saved in approximately <b>[round(save_in / 60)] minutes</b> and <b>[save_in % 60] seconds</b>. Game might lag up to a couple of minutes.</b></font>")
 					if (nextsave <= world.realtime && !persistence_save_active())
-						nextsave = world.realtime + 216000
+						nextsave = world.realtime + persistence_idle_save_interval()
 						spawn(0)
 							ticker.savemap()
 				// BYOND never returns freed memory to the OS, so a world that runs for days

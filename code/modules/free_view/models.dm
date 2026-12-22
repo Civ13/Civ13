@@ -14,6 +14,16 @@
 /obj/structure/var/icon/tilt_icon = null // The icon with its sixteen pictures for a tilted screen (models.dm),
 /obj/structure/var/tilt_state = null // its name there,
 /obj/structure/var/tilt_foot = MODEL_FOOT // and how many pixels up them the middle of its tile is.
+/obj/structure/var/tilt_glows = FALSE // Whether it gives its own light there, and keeps its colour in the dark.
+
+/// Returns an object to hang in each picture of it on a tilted screen, for a light whose colour keeps changing, or null.
+/obj/structure/proc/tilt_shine()
+	return null
+
+/// Returns whether A keeps its own colour on a tilted screen, whatever the light on its tile.
+/proc/tilt_own_light(atom/A)
+	var/obj/structure/S = A
+	return istype(S) && S.tilt_glows
 
 /// Returns type = list(its name in icons/effects/tilt_models.dmi, the icon_state it shows, or how those it shows begin and a *).
 /proc/tilt_models()
@@ -87,7 +97,15 @@ var/global/list/tilt_model_cache = null // lazy: type = list(icon, name, icon_st
 		I.pixel_y = -A.pixel_y
 	I.plane = TILT_PLANE
 	I.layer = tilt_layer(A, storey_of(A), TILT_THINGS)
-	I.color = tilt_lit(A.color, tile_light(get_turf(A)))
+	if (tilt_own_light(A))
+		var/obj/structure/S = A
+		var/obj/shine = S.tilt_shine()
+		if (shine)
+			I.vis_contents += shine
+		else
+			I.color = A.color
+	else
+		I.color = tilt_lit(A.color, tile_light(get_turf(A)))
 	return list(I, A.appearance, A.dir, TRUE, size[2] / 2 - model[4], list(model[2], model[5] ? 180 - dir2angle(A.dir) : 0))
 
 /// Turns the picture in record pic of A, which has one for every side, through angles, each lasting each.

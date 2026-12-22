@@ -159,14 +159,15 @@ var/global/orbit_failures = 0
 
 		// Saves: the whole level sparse against vacuum, with no lighting kept on vacuum.
 		orbit_check("the orbit level saves sparse", map_storage.sparse_level_kind(1), "orbit")
-		orbit_check("vacuum baseline", map_storage.sparse_baseline_turf("orbit", 1), /turf/floor/space/orbit)
+		var/datum/sparse_baseline/vacuum_base = map_storage.sparse_level_baselines(1)[1]
+		orbit_check("vacuum baseline", vacuum_base.turf_type, /turf/floor/space/orbit)
 		orbit_check("registry fields are plain", R.owners["[a]"], "civ:gaia:Alpha")
 		orbit_check("durable profile listed", (/obj/map_metadata/nomads/orbit in durable_nomads_profiles()) ? 1 : 0, 1)
 		var/turf/vacuum = locate(3, 3, 1)
 		orbit_check("vacuum is unbreathable and has no lighting of its own", "[vacuum.outside_air_breathable() ? 1 : 0]|[vacuum.lighting_never ? 1 : 0]|[vacuum.lighting_overlay ? 1 : 0]", "0|1|0")
 		// An untouched vacuum cell is left out of the save: the level's baseline
 		// area exists and the cell meets the sparse skip test (saving.dm).
-		var/area/vacuum_area = map_storage.sparse_baseline_area(1, /turf/floor/space/orbit)
+		var/area/vacuum_area = vacuum_base.area
 		orbit_check("vacuum keeps its compiled name", vacuum.name, "vacuum")
 		var/turf/floor/bare = vacuum
 		orbit_check("bare vacuum already looks finished", "[bare.icon_state]|[bare.floor_icon_settled]", "space|1")

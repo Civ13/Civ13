@@ -283,6 +283,7 @@
 		fill_left = max(0, fill_left - seconds)
 		if (!fill_left)
 			visible_message(SPAN_NOTICE("\The [src] hums as the fuel salt reaches the core."))
+			crew_alarm_over("Engineering", "reactor drained")
 	var/target = target_power()
 	if (power < target)
 		power = min(target, power + rated_heat * 0.05 * seconds)
@@ -351,6 +352,7 @@
 	fill_left = 0
 	power = 0
 	visible_message(SPAN_DANGER("The freeze plug of \the [src] gives way: the fuel salt drains into the drain tank."))
+	crew_alarm_task("Engineering", "reactor drained", "Fill the reactor core again and bring it back up", "Reactor alarm")
 	log_game("[src] drained at ([x],[y],[z]).")
 	update_icon()
 
@@ -360,8 +362,10 @@
 		alarm_on = TRUE
 		visible_message(SPAN_DANGER("An alarm sounds on \the [src]: salt temperature [round(salt_temp)] C!"))
 		playsound(src, 'sound/ambience/alarm4.ogg', 50, TRUE)
-	else if (salt_temp < MSR_ALARM_C - 10)
+		crew_alarm_task("Engineering", "reactor hot", "Cool the reactor: its salt is too hot", "Reactor alarm")
+	else if (alarm_on && salt_temp < MSR_ALARM_C - 10)
 		alarm_on = FALSE
+		crew_alarm_over("Engineering", "reactor hot")
 
 /obj/structure/reactor_core/molten_salt/scram(reason)
 	if (rods >= 100)
@@ -383,6 +387,7 @@
 	for (var/obj/structure/heat_radiator/R in range(1, src))
 		R.set_glow(FALSE)
 	visible_message(SPAN_DANGER("The vessel of \the [src] cracks! Glowing fuel salt spills into the drip pan and freezes white."))
+	crew_alarm_over("Engineering", "reactor hot")
 	log_game("[src] cracked at ([x],[y],[z]).")
 	message_admins("[src] cracked at ([x],[y],[z]).")
 	for (var/obj/item/reactor_fuel_element/F in contents)

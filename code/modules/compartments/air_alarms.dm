@@ -3,8 +3,9 @@
 // ------------------------------------------------------------
 // A small panel on a room's wall. Used or looked at, it shows the room's
 // pressure and temperature and whether it leaks. When the room's air goes bad
-// it sounds once, flashes red and tells the Engineering channel once; it goes
-// quiet when the room is sealed and its air is good again.
+// it sounds once, flashes red, tells the Engineering channel once and puts the
+// job on Engineering's task board (alarm_tasks.dm); it goes quiet when the room
+// is sealed and its air is good again.
 //
 // Nothing here ticks. The room itself says when its air may have changed for
 // the worse or the better (compartments.dm, airlocks.dm):
@@ -83,27 +84,32 @@
 			if (A.watched_room() == src)
 				. += A
 
-/// Sets off this room's alarms that are quiet and tells Engineering which rooms they are in. Returns how many it set off.
+/// Sets off this room's alarms that are quiet, puts the job on Engineering's task board and tells Engineering which rooms they are in. Returns how many it set off.
 /datum/compartment/proc/raise_alarm()
 	alarmed = TRUE
 	. = 0
 	var/list/places = list()
+	var/list/told = list()
 	for (var/obj/structure/air_alarm/A in room_alarms())
 		if (A.alert)
 			continue
 		A.set_alert(TRUE)
 		.++
-		if (world.time < A.quiet_until)
-			continue
-		A.quiet_until = world.time + AIR_ALARM_QUIET_TIME
 		var/place = A.place_name()
 		if (place)
 			places |= place
-	if (!places.len)
+		if (world.time < A.quiet_until)
+			continue
+		A.quiet_until = world.time + AIR_ALARM_QUIET_TIME
+		if (place)
+			told |= place
+	for (var/i in 1 to min(places.len, AIR_ALARM_ROOMS_NAMED))
+		crew_alarm_task(AIR_ALARM_CHANNEL, "air:[places[i]]", breaches ? "Find and seal the leak in [places[i]]" : "Get good air into [places[i]]", "Air alarm")
+	if (!told.len)
 		return
-	var/where = jointext(places, ", ", 1, min(places.len, AIR_ALARM_ROOMS_NAMED) + 1)
-	if (places.len > AIR_ALARM_ROOMS_NAMED)
-		where += " and [places.len - AIR_ALARM_ROOMS_NAMED] more"
+	var/where = jointext(told, ", ", 1, min(told.len, AIR_ALARM_ROOMS_NAMED) + 1)
+	if (told.len > AIR_ALARM_ROOMS_NAMED)
+		where += " and [told.len - AIR_ALARM_ROOMS_NAMED] more"
 	var/fault = breaches ? "losing air" : air.breathable() ? "low pressure" : "not safe to breathe"
 	crew_channel_notice(AIR_ALARM_CHANNEL, "Air alarm in [where]: [fault], [round(air.pressure_kpa())] kPa.")
 
@@ -112,6 +118,7 @@
 	alarmed = FALSE
 	for (var/obj/structure/air_alarm/A in room_alarms())
 		A.set_alert(FALSE)
+		crew_alarm_over(AIR_ALARM_CHANNEL, "air:[A.place_name()]")
 
 // ---------------------------------------------------------------- the panel
 
@@ -139,6 +146,10 @@
 	var/list/alarms = air_alarms()
 	alarms -= src
 	return ..()
+
+// The flashing and its red light are not saved: the saved room sets its alarms off again (station_record.dm).
+/obj/structure/air_alarm/persistence_runtime_var(key)
+	return (key in list("icon_state", "light_range", "light_power", "light_color")) || ..()
 
 /// Returns the turf whose air it watches: its own, or the one it faces when it hangs on a wall.
 /obj/structure/air_alarm/proc/watched_turf()

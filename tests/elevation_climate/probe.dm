@@ -146,6 +146,13 @@ var/climate_runtime_error = FALSE
 	map.terrain_height_file = "climate_probe_heights.txt"
 	climate_check(terrain_temperature_drop(high) == 3.25 && terrain_temperature_drop(low) == 0, "a level-10 hill is 3.25 C colder ([terrain_temperature_drop(high)])")
 	climate_check(elevation_temperature_drop(high) == 3.25, "hill cooling counts without a lapse rate")
+	map.elevation_lapse_c_per_km = 6.5
+	map.elevation_default_metres = 2000
+	map.elevation_profile_cache = null
+	climate_check(elevation_temperature_drop(high) == 3.25 && elevation_temperature_drop(low) == 0, "a map with hills and authored metres cools a hill once")
+	map.elevation_lapse_c_per_km = 0
+	map.elevation_default_metres = 0
+	map.elevation_profile_cache = null
 	climate_check(get_temp(low) - get_temp(high) == 3 || get_temp(low) - get_temp(high) == 4, "the hilltop reads colder ([get_temp(low)] vs [get_temp(high)])")
 	map.terrain_height_file = null
 	fdel("climate_probe_heights.txt")

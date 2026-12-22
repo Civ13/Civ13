@@ -196,8 +196,14 @@ var/global/list/storey_sagging_pieces = null
 		memo[key] = best
 	return best
 
+/// FALSE where nothing presses a storey down, so none needs a wall or beam under it (a station in open space).
+/obj/map_metadata/proc/storeys_need_support()
+	return TRUE
+
 /// Returns TRUE when a loft floor of storey on T is, or would be, held up. Looks for one chain strong enough, not the strongest, so a tall house costs little to check.
 /proc/storey_held(turf/T, storey)
+	if (istype(map) && !map.storeys_need_support())
+		return TRUE
 	var/list/memo = list()
 	if (storey_support_info(T, storey, memo, 0, storey))
 		return TRUE

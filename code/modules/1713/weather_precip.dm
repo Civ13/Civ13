@@ -23,6 +23,8 @@
 #define WEATHER_HAIL_FROM 10
 #define WEATHER_GLAZE_TIME 6000 // ten minutes of ice after freezing rain
 #define WEATHER_HAIL_HURT_PROB 50
+#define WEATHER_HAIL_ANIMAL_PROB 10 // each Life of an animal out in it
+#define WEATHER_HAIL_ANIMAL_FLOOR 0.5 // hail never takes an animal below this share of its health
 
 var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 
@@ -188,14 +190,33 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 		return TRUE
 	return hat.armor && hat.armor["melee"] >= 20
 
-// Each weather tick, hail stings everyone out under it without a helmet.
-/// Strikes players with hail during storms, one chance per client mob.
-/proc/weather_hail_step()
+// TRUE while a storm that can hail is over the map: animals and crops ask this
+// before looking at the sky over them.
+var/global/weather_hail_about = FALSE
+
+/// Returns TRUE when any storm on the map is a severe thunderstorm, the only kind that hails.
+/proc/weather_hail_possible()
 	if (!weather_storm_count || !weather_air)
+		return FALSE
+	for (var/datum/weather_system/S in weather_systems)
+		if (S.kind == WEATHER_SYSTEM_STORM && S.severe && S.convective)
+			return TRUE
+	return FALSE
+
+// Each weather tick, hail stings everyone out under it without a helmet:
+// players and computer-controlled characters alike. The body of a player who
+// is away is left alone.
+/// Strikes players and agent characters with hail during storms, one chance each.
+/proc/weather_hail_step()
+	weather_hail_about = weather_hail_possible()
+	if (!weather_hail_about)
 		return
 	for (var/client/C in clients)
 		var/mob/living/human/H = C.mob
 		if (istype(H))
+			weather_hail_strike(H)
+	for (var/mob/living/human/H in agent_characters)
+		if (!H.client && (is_agent_account(H.persistence_owner_ckey) || is_managed_player_account(H.persistence_owner_ckey)))
 			weather_hail_strike(H)
 
 // One tick of hail on H: "blocked" by a helmet, "hit", or null when no hail
@@ -219,8 +240,26 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 	to_chat(H, SPAN_WARNING("Hailstones pelt your head! Get under a roof or put on a helmet."))
 	return "hit"
 
+// Hail bruises small and middling animals caught out in it. Cattle, horses and
+// other big beasts have the hide for it, and none is beaten below half health,
+// so a flock left out is hurt but not lost. Called from Life().
+/// Possibly bruises this animal with hail, chance percent. Returns TRUE when it was hit.
+/mob/living/simple_animal/proc/weather_hail_animal(chance = WEATHER_HAIL_ANIMAL_PROB)
+	if (!prob(chance) || stat == DEAD || mob_size >= MOB_LARGE || health <= maxHealth * WEATHER_HAIL_ANIMAL_FLOOR)
+		return FALSE
+	// Soldiers and townsfolk drawn as one sprite have no hat to check.
+	if (istype(src, /mob/living/simple_animal/hostile/human))
+		return FALSE
+	if (!isturf(loc) || !storey_open_sky(src) || weather_precip_at(src) != "hail")
+		return FALSE
+	adjustBruteLoss(min(rand(1, 2), health - maxHealth * WEATHER_HAIL_ANIMAL_FLOOR))
+	updatehealth()
+	return TRUE
+
 #undef WEATHER_SNOW_BELOW
 #undef WEATHER_RAIN_FROM
 #undef WEATHER_HAIL_FROM
 #undef WEATHER_GLAZE_TIME
 #undef WEATHER_HAIL_HURT_PROB
+#undef WEATHER_HAIL_ANIMAL_PROB
+#undef WEATHER_HAIL_ANIMAL_FLOOR

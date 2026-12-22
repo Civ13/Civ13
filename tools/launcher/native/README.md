@@ -197,6 +197,28 @@ and its phase) that refreshes every five seconds while an action runs. Only the
 action name reaches the script. `tests/LocalHostingTests.cs` injects process
 starts, update steps, control answers and port probes, so it launches nothing.
 
+### A second server: the persistent station
+
+All regions > More > **Station server…** sets up the persistent orbital station as a
+server of its own beside the main world (`shard_group.py add-station`; what it is and
+how it saves: `docs/persistent-station.md`). The host script says what it will
+do; after a yes it writes the station's group config and makes its folder, and the
+launcher restarts the host service. The station is left stopped: **Start** builds and
+starts it. A host that never opens this has one server and sees no change.
+
+With a station, a **Server** row above the buttons picks which server the tab shows.
+Everything below it then acts on that one: the board, both button rows, Host settings,
+Hub names, Daily maintenance, front door and ports, and **Save, update and restart** here
+and on the Updates tab. The same row sums up the server that is not shown.
+**Restart host service** restarts the one service that runs both; the worlds keep running.
+The Civilizationbot, Player help and Translator tabs and the phone panel stay with the
+main world. The manager runs once per server, here and with `--manage`.
+
+`host.json` does not change. The main group's config names the station's in `also_serve`,
+and `LocalHosting.ServedGroups` reads it from there. `deploy.bat` gets the shown group in
+`CIV13_GROUP_CONFIG` and always the region's id with it, so host scripts from before that
+variable stop with "no region" instead of deploying the main world.
+
 ### Reading the Host server tab
 
 The top of the tab is a status board with one row per region (or one row for a

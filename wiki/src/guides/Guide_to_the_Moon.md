@@ -68,6 +68,8 @@ The crew arrive inside a landed lander: a 3 x 3 sealed cabin with air, heat and 
 
 - **Outside is deadly.** There is nothing to breathe and the cold is extreme. Wear a pressure suit, helmet and an air tank, and patch tears with a suit patch kit.
 - **Hazards:** cold snaps, solar flares that irradiate anyone in the open, and meteorites that can hole a module (patch it). Mars also has dust storms; the Moon has none.
+- **Ground:** both worlds have hills. Crater floors lie below the plains behind raised rims, and the Martian canyon is deep. Walk around a slope or climb it slowly; habitat modules and lander decks sit level on any ground.
+- **Sunlight:** solar panels give nothing at night, so bring batteries. On Mars they also give a little less in winter; the Moon has no seasons.
 - **Water:** sinks, wells and plain showers are dry. Melt ice from the ground in an **ice melter**, reclaim water with a **water recycler**, and pipe it to taps and showers.
 - **Mining:** drills and a regolith rig bring up off-world ore and ice.
 - **Rovers:** build sealed electric rovers in a rover assembly bay and charge them at a rover charger. Fuel engines need air and won't run here.

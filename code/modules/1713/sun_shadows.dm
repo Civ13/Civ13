@@ -21,19 +21,24 @@ var/global/list/sun_phase_day_share = list(
 	"Evening" = 0.9,
 	"Night" = 0)
 
-// Tilt of the earth's axis: the sun's declination at midsummer.
+// Tilt of the earth's axis: the sun's declination at midsummer. Another world
+// sets its own on its map (sun_axial_tilt).
 #define SUN_AXIAL_TILT 23.44
 // A sun lower than this many degrees casts no shadow.
 #define SUN_MIN_ELEVATION 2
 
 /obj/map_metadata
 	// Degrees north (+) or south (-) for the sun's path; null keeps the old,
-	// sunless daylight. Continent maps set it.
+	// sunless daylight. Continents, the Moon, Mars and expedition lands set it.
 	var/sun_latitude = null
+	// The world's axial tilt in degrees: how far the noon sun moves with the seasons.
+	var/sun_axial_tilt = SUN_AXIAL_TILT
+	// SUN_SKY_*: how the daylight is coloured as the sun sinks.
+	var/sun_sky = SUN_SKY_AIR
 
 // Map data, not world state: never saved.
 /obj/map_metadata/persistence_runtime_var(var/key)
-	if (key == "sun_latitude")
+	if (key == "sun_latitude" || key == "sun_axial_tilt" || key == "sun_sky")
 		return TRUE
 	return ..(key)
 
@@ -47,11 +52,12 @@ var/global/list/sun_phase_day_share = list(
 /// Returns the sun's declination for the given latitude and season.
 /proc/sun_declination(latitude, season_name)
 	var/hemisphere = latitude < 0 ? -1 : 1
+	var/tilt = map ? map.sun_axial_tilt : SUN_AXIAL_TILT
 	switch (season_name)
 		if (SEASON_SUMMER, SEASON_WET)
-			return SUN_AXIAL_TILT * hemisphere
+			return tilt * hemisphere
 		if (SEASON_WINTER, SEASON_DRY)
-			return -SUN_AXIAL_TILT * hemisphere
+			return -tilt * hemisphere
 	return 0
 
 // list(azimuth in degrees clockwise from north, elevation in degrees) of the
@@ -103,6 +109,8 @@ var/global/list/sun_angles_cache = list()
 #define SUN_TWILIGHT_DEPTH 12
 // Light of a phase whose sun should have set but has not.
 #define SUN_MIDNIGHT_LIGHT 0.5
+// Light a full moon adds to the night. A new moon leaves the table's night.
+#define SUN_FULL_MOON_LIGHT 0.08
 
 // Phase -> sine of the sun's height at 45 degrees on a spring day.
 var/global/list/sun_phase_usual_height = list(
@@ -135,14 +143,14 @@ var/global/list/sun_phase_usual_height = list(
 		return 0
 	return min(1, sin(height) / sun_phase_usual_height[tod])
 
-/// Returns the daylight (0 to 1) for the latitude, season and time of day tod.
-/proc/sun_light_at(latitude, season_name, tod)
+/// Returns the daylight (0 to 1) for the latitude, season and time of day tod, with moon (0 to 1) of the moon lit.
+/proc/sun_light_at(latitude, season_name, tod, moon = 0)
 	var/usual = time_of_day2luminosity[tod]
 	var/height = sun_height_at(latitude, season_name, tod)
 	if (isnull(height))
 		return usual
 	if (height <= 0)
-		var/night = time_of_day2luminosity["Night"]
+		var/night = time_of_day2luminosity["Night"] + SUN_FULL_MOON_LIGHT * moon
 		return round(night + (SUN_TWILIGHT_LIGHT - night) * max(0, 1 + height / SUN_TWILIGHT_DEPTH), 0.01)
 	if (tod == "Night")
 		usual = SUN_MIDNIGHT_LIGHT
@@ -153,6 +161,7 @@ var/global/daylight_level_key = null
 
 // Every daylight reader asks here. The server's own daylight is baked into each
 // tile, so there a new season waits for the next phase, when every tile is redone.
+// The moon is read once a phase too, so every tile of one night has the same light.
 /// Returns the daylight (0 to 1) on open ground now.
 /proc/daylight_level()
 	if (!sun_enabled())
@@ -160,7 +169,7 @@ var/global/daylight_level_key = null
 	var/key = daylight_on_client() ? "[map.sun_latitude]|[time_of_day]|[season]" : "[map.sun_latitude]|[time_of_day]"
 	if (key != daylight_level_key)
 		daylight_level_key = key
-		daylight_level_now = sun_light_at(map.sun_latitude, season, time_of_day)
+		daylight_level_now = sun_light_at(map.sun_latitude, season, time_of_day, map.sun_sky == SUN_SKY_AIR ? moon_fullness() : 0)
 	return daylight_level_now
 
 /// Returns TRUE when no sun stands in the sky: all day in a polar winter, and at night except in a polar summer.
@@ -173,6 +182,7 @@ var/global/daylight_level_key = null
 #undef SUN_TWILIGHT_LIGHT
 #undef SUN_TWILIGHT_DEPTH
 #undef SUN_MIDNIGHT_LIGHT
+#undef SUN_FULL_MOON_LIGHT
 
 // ---- Daylight colour ----
 // list(red, green, blue) multipliers on the daylight term, used by both
@@ -188,21 +198,37 @@ var/global/daylight_level_key = null
 #define SUN_TINT_LOW_RED 1.18
 #define SUN_TINT_LOW_GREEN 1.00
 #define SUN_TINT_LOW_BLUE 0.78
+// Mars: dust in the air warms the high sun and scatters blue forward round a low one.
+#define SUN_TINT_DUST_HIGH_RED 1.08
+#define SUN_TINT_DUST_HIGH_GREEN 1.00
+#define SUN_TINT_DUST_HIGH_BLUE 0.90
+#define SUN_TINT_DUST_LOW_RED 0.95
+#define SUN_TINT_DUST_LOW_GREEN 0.98
+#define SUN_TINT_DUST_LOW_BLUE 1.10
 // A little cool moonlight at night.
 var/global/list/sun_night_tint = list(0.84, 0.93, 1.14)
 // Elevation -> its colour, so the same sun always hands out the same list.
 var/global/list/sun_tint_cache = list()
 
-/// Returns the cached tint for the given sun elevation.
+/// Returns the cached tint for the given sun elevation under the map's sky.
 /proc/sun_elevation_tint(elevation)
-	var/key = "[elevation]"
+	var/sky = map ? map.sun_sky : SUN_SKY_AIR
+	if (sky == SUN_SKY_NONE)
+		elevation = SUN_TINT_NEUTRAL_ELEVATION // nothing between the ground and the sun to colour it
+	var/key = "[sky]|[elevation]"
 	var/list/tint = sun_tint_cache[key]
 	if (!tint)
 		var/low = min(max((SUN_TINT_NEUTRAL_ELEVATION - elevation) / SUN_TINT_NEUTRAL_ELEVATION, 0), 1)
-		tint = list(
-			round(1 + (SUN_TINT_LOW_RED - 1) * low, 0.01),
-			round(1 + (SUN_TINT_LOW_GREEN - 1) * low, 0.01),
-			round(1 + (SUN_TINT_LOW_BLUE - 1) * low, 0.01))
+		if (sky == SUN_SKY_DUST)
+			tint = list(
+				round(SUN_TINT_DUST_HIGH_RED + (SUN_TINT_DUST_LOW_RED - SUN_TINT_DUST_HIGH_RED) * low, 0.01),
+				round(SUN_TINT_DUST_HIGH_GREEN + (SUN_TINT_DUST_LOW_GREEN - SUN_TINT_DUST_HIGH_GREEN) * low, 0.01),
+				round(SUN_TINT_DUST_HIGH_BLUE + (SUN_TINT_DUST_LOW_BLUE - SUN_TINT_DUST_HIGH_BLUE) * low, 0.01))
+		else
+			tint = list(
+				round(1 + (SUN_TINT_LOW_RED - 1) * low, 0.01),
+				round(1 + (SUN_TINT_LOW_GREEN - 1) * low, 0.01),
+				round(1 + (SUN_TINT_LOW_BLUE - 1) * low, 0.01))
 		sun_tint_cache[key] = tint
 	return tint
 

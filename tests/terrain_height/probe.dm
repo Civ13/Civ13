@@ -595,6 +595,27 @@ var/terrain_height_probe_checks = 0
 	terrain_height_probe_assert(lines_e.icon == 'icons/turf/terrain_terrace_n.dmi' && lines_e.icon_state == "02200" && lines_e.transform.b == 1 && lines_e.transform.d == -1, "terrace_lines_cardinal_set")
 	terrain_height_probe_assert(terrain_terrace_image("00202") == lines_nw, "terrace_images_shared")
 
+	// Animals climb slower, by the same grade factor people use, and never faster down.
+	var/mob/living/simple_animal/chicken/hen = new(locate(5, 9, 1))
+	var/turf/hen_up = null
+	for (var/direction in cardinal)
+		var/turf/beside = get_step(hen, direction)
+		if (terrain_step_levels(hen.loc, beside) > 0)
+			hen_up = beside
+	terrain_height_probe_assert(hen_up && hen.npc_slope_factor(hen_up) > 1 && hen.npc_slope_factor(hen_up) == terrain_grade_factor(terrain_step_levels(hen.loc, hen_up), hen_up.terrain_packed()), "animal_climbs_slower")
+	var/turf/hen_down = hen.loc
+	hen.forceMove(hen_up)
+	terrain_height_probe_assert(hen.npc_slope_factor(hen_down) >= 1, "animal_never_faster_down")
+	hen.npc_subtile_auto = FALSE
+	hen.npc_subtile_enabled = TRUE
+	hen.forceMove(hen_down)
+	var/hen_started = world.time
+	terrain_height_probe_assert(hen.ai_step(hen_up, 10, TRUE) && hen.npc_subtile_until - hen_started > 10, "animal_step_takes_longer_uphill")
+	hen.flying = TRUE
+	hen.forceMove(hen_down)
+	terrain_height_probe_assert(hen.npc_slope_factor(hen_up) == 1, "flying_animal_ignores_slope")
+	qdel(hen)
+
 	terrain_height_probe_travel(fixture)
 	var/obj/map_metadata/terrain_height_probe/broken = new
 	broken.terrain_height_file = "tests/terrain_height/missing.txt"

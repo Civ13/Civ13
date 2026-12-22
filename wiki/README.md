@@ -69,8 +69,9 @@ The compiled wiki will be in `book/html/`.
 
 `.github/workflows/wiki.yml` at the repository root builds and checks the wiki on
 every pull request that touches `wiki/`, and on `master` publishes `book/html` to
-the `wiki/` folder of the `gh-pages` branch (`scripts/publish_pages.py`). The API
-reference and Crafting Atlas publish to the rest of that branch. Changes that only
+the `wiki/` folder of the site (`scripts/publish_pages.py`). Builds wait on
+`gh-pages-next` until no Pages deployment is under way, then go live on `gh-pages`.
+The API reference and Crafting Atlas publish to the rest of the site. Changes that only
 touch `wiki/` do not compile the game.
 
 ### Large assets

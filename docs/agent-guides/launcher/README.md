@@ -11,6 +11,16 @@ activation still apply to those actions. Missing native, graphical or
 save/load evidence belongs in the report and never blocks a source fix.
 Do not turn an evidence limitation into a new approval requirement.
 
+<!-- 2026-12-22: A second group, the station -->
+Launcher 1.7.0 (2.19.0 in byond-server-manager) runs the persistent station as a group of its own beside the main
+world (docs/persistent-station.md, Hosting). The main group's config names it in `also_serve`, never `host.json`, whose
+schema stays 1 and whose `games` list is still never started. `LocalHosting.ServedGroups` lists the groups and
+`Showing` gives the profile the Host server tab acts through; `host.Control.Group` is therefore the *shown* group, and
+`hostMain` the one host.json names. Give anything that belongs to the main world only (bot, Player Help, Translator,
+phone panel) `hostMain` or the profile it was built with. A `Beside` group's deploy.bat runs with
+`CIV13_GROUP_CONFIG` and always names its regions. With no `also_serve` the picker stays hidden and every step is
+the one it was; LocalHostingTests pins that.
+
 <!-- 2026-11-30: MIDI keyboards -->
 Launcher 1.5.56 adds MIDI keyboards (MidiKeyboard.cs, game side instrument_midi.dm). BYOND 516's browser refuses
 Web MIDI, so when Windows lists a MIDI input the join link carries `civ13_midi=<random key>` and the launcher starts

@@ -6,6 +6,9 @@
 // - a light frost nips back a growing crop by one stage, once a night;
 // - a hard freeze (the air at -4 C or colder) kills a young crop and ruins a
 //   ripe one.
+// Hail from a severe thunderstorm (weather_precip.dm) also beats a growing crop
+// back by one stage, hardy or not. A cloth row cover or a cloche keeps it off.
+//
 // Winter-hardy crops, trees and mushrooms shrug it off, and so does anything
 // under a roof or a greenhouse's glass.
 //
@@ -16,10 +19,12 @@
 
 #define CROP_FROST_HARD -4 // C: a hard freeze
 #define CROP_FROST_NIGHT 12000 // one nip a night at most (20 minutes)
+#define CROP_HAIL_STORM 12000 // one beating a storm at most (20 minutes)
 
 /obj/structure/farming/plant
 	var/frost_cover = "" // "", "mulch", "row_cover" or "cloche"
 	var/tmp/frost_nipped_at = -CROP_FROST_NIGHT
+	var/tmp/hail_beaten_at = -CROP_HAIL_STORM
 	var/tmp/frost_cover_drawn = ""
 
 // Degrees of frost each cover keeps off, what it takes and what it is called.
@@ -102,6 +107,21 @@
 		stage--
 	return FALSE
 
+// Each growth tick (water_proc in farming.dm), after the frost.
+/// Sets a growing crop back one stage when hail falls on it uncovered. Returns TRUE when it did.
+/obj/structure/farming/plant/proc/hail_plant_step()
+	if (!weather_hail_about || vstatic || stage <= 1 || stage >= readyStageMin || world.time < hail_beaten_at + CROP_HAIL_STORM)
+		return FALSE
+	if (frost_cover == "row_cover" || frost_cover == "cloche" || istype(src, /obj/structure/farming/plant/tree))
+		return FALSE
+	var/turf/T = get_turf(src)
+	var/area/A = T ? T.loc : null
+	if (!istype(A) || A.location != AREA_OUTSIDE || (locate(/obj/roof) in T) || weather_precip_at(T) != "hail")
+		return FALSE
+	hail_beaten_at = world.time
+	stage--
+	return TRUE
+
 // Draw the cover: mulch under the crop, row cover and cloche over it.
 /// Redraws the plant's frost cover overlay if it changed.
 /obj/structure/farming/plant/proc/update_frost_cover()
@@ -182,6 +202,8 @@
 	. = ..()
 	if (frost_cover)
 		. += "[crop_frost_cover_name(frost_cover)] covers \the [src], keeping off about [crop_frost_cover_warmth(frost_cover)] degrees of frost."
+	if (stage <= readyStageMax && world.time < hail_beaten_at + CROP_HAIL_STORM)
+		. += SPAN_WARNING("Hail has beaten \the [src] back.")
 	if (frost_tender() && world.time < frost_nipped_at + CROP_FROST_NIGHT)
 		. += SPAN_WARNING("Frost has nipped \the [src] back.")
 	else if (frost_tender() && farming_skill >= 1.1 && !frost_cover && (season == SEASON_WINTER || season == SEASON_FALL || season == SEASON_SPRING))
@@ -189,3 +211,4 @@
 
 #undef CROP_FROST_HARD
 #undef CROP_FROST_NIGHT
+#undef CROP_HAIL_STORM

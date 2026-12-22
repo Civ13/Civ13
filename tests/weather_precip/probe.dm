@@ -156,9 +156,41 @@ var/wp_runtime_error = FALSE
 	H.equip_to_slot_or_del(new /obj/item/clothing/head/helmet(H), slot_head)
 	before = H.getBruteLoss()
 	wp_check(weather_hail_strike(H, 100) == "blocked" && H.getBruteLoss() == before, "a helmet stops it")
+	// Animals out in it are bruised, big ones and sheltered ones are not, and none below half health.
+	wp_check(weather_hail_possible(), "a severe thunderstorm on the map can hail")
+	weather_hail_step()
+	wp_check(weather_hail_about, "the hail step tells animals and crops to look up")
+	var/mob/living/simple_animal/chicken/hen = new(field)
+	var/well = hen.health
+	wp_check(hen.weather_hail_animal(100) && hen.health < well, "hail bruises a hen ([well] to [hen.health])")
+	for (var/i = 1, i <= 60, i++)
+		hen.weather_hail_animal(100)
+	wp_check(hen.stat != DEAD && hen.health >= hen.maxHealth / 2 && !hen.weather_hail_animal(100), "but never below half health ([hen.health] of [hen.maxHealth])")
+	hen.mob_size = MOB_LARGE
+	hen.health = hen.maxHealth
+	wp_check(!hen.weather_hail_animal(100), "a big beast's hide stops it")
+	qdel(hen)
+	// Crops.
+	var/obj/structure/farming/plant/wheat/crop = new(field)
+	crop.stage = 4
+	wp_check(crop.hail_plant_step() && crop.stage == 3, "hail beats a growing crop back a stage")
+	wp_check(!crop.hail_plant_step() && crop.stage == 3, "once a storm")
+	wp_check(findtext(jointext(crop.farming_diagnostics(1), " "), "Hail has beaten"), "examining the crop says so")
+	crop.hail_beaten_at = -100000
+	crop.frost_cover = "mulch"
+	wp_check(crop.hail_plant_step() && crop.stage == 2, "mulch under the crop does not keep it off")
+	crop.hail_beaten_at = -100000
+	crop.frost_cover = "row_cover"
+	wp_check(!crop.hail_plant_step(), "a row cover does")
+	crop.frost_cover = ""
+	crop.stage = crop.readyStageMin
+	wp_check(!crop.hail_plant_step() && crop.readyHarvest(), "a ripe crop stands")
+	qdel(crop)
 	wp_air(6, 3)
 	wp_check(weather_precip_at(field) == "rain", "in cold air the same storm only rains")
 	weather_system_end(T)
+	weather_hail_step()
+	wp_check(!weather_hail_about, "no hail once the storm is gone")
 
 	// Hills: wetter facing the wind, drier in its shadow.
 	var/datum/weather_air_grid/G = weather_air

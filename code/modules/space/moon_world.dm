@@ -82,3 +82,7 @@
 	mission_start_message = "<big>A grey, airless world under a black sky. Settlers who land here live in sealed habitats and walk the surface in pressure suits.</big>"
 	valid_weather_types = list(WEATHER_NONE)
 	ambience = list()
+	// The Moon hardly leans, so its sun takes the same path all year.
+	sun_latitude = 45
+	sun_axial_tilt = 1.54
+	sun_sky = SUN_SKY_NONE
