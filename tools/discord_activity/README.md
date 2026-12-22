@@ -16,7 +16,12 @@ Discord client -> Discord's proxy -> HTTPS tunnel -> server.mjs (127.0.0.1) -> e
   characters of the BYOND keys verified to their Discord account, nobody else's
   ([docs/agent-control.md](../../docs/agent-control.md), "Discord Activity").
 - **Its token** (`<group root>/discordplay-token.txt`) can only watch and plan. It stays
-  on the host and is never sent to the page or logged.
+  on the host and is never sent to the page or logged. A world that refuses it is left
+  alone for ten minutes, because five refusals lock the host's other tools out too.
+- **Discord's page rules** (the Content-Security-Policy its proxy adds, readable with
+  `curl -D - https://<application ID>.discordsays.com/`) run script files and code made
+  while running, but no script written inside a page. The game's planner pages are full of
+  those, so `plan-page.js` runs their scripts as files and wires up their `onclick`s.
 - The page draws with byond-devtools' renderer. Each picture is sent once, and
   whole icon files are never sent.
 - **The planners** are the game's own designer pages, and the game checks each

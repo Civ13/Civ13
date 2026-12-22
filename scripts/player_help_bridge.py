@@ -31,7 +31,7 @@ DISCORD_SPOOL = '_discord'
 MAX_TOOL_CALLS = 3
 TOOL_RESULT_CHARS = 3000
 SOURCE_SEARCH_ROOTS = (('code', 'code', '.dm'), ('wiki', 'wiki/src', '.md'))
-# The bot may also ask for a room: tools/room-planner in the region's checkout lays it out and draws it
+# The bot may also ask for a room: tools/room-planner in this bridge's own checkout lays it out and draws it
 # (Node), the model only fills in the form. The config's "room_planner": false turns it off.
 ROOM_PLANNER = 'tools/room-planner/room-planner.js'
 ROOM_PLANNER_SECONDS = 20
@@ -2032,9 +2032,14 @@ def tool_call(call):
     return (function['name'], arguments) if isinstance(arguments, dict) else None
 
 
-def room_planner_node(game_root, config):
-    """The Node that can run the checkout's room planner, or None when there is no planner or no Node new enough."""
-    if game_root is None or config.get('room_planner', True) is False or not (Path(game_root) / ROOM_PLANNER).is_file():
+def room_planner_root(game_root, own=Path(__file__).resolve().parents[1]):
+    """The checkout to plan rooms from: the bridge's own, which is as new as the bridge, else the region's. None without a planner."""
+    return next((Path(root) for root in (own, game_root) if root is not None and (Path(root) / ROOM_PLANNER).is_file()), None)
+
+
+def room_planner_node(planner_root, config):
+    """The Node that can run that checkout's room planner, or None when there is no planner or no Node new enough."""
+    if planner_root is None or config.get('room_planner', True) is False:
         return None
     node = shutil.which(config.get('node') or 'node')
     try:
@@ -2056,7 +2061,8 @@ class Bridge:
         if discord and game_root is not None and config.get('discord_tools', True) is not False:
             # Read the code once in the background, so the first staff search is quick.
             threading.Thread(target=self.warm_source, name='player-help-source', daemon=True).start()
-        self.room_node = room_planner_node(game_root, config) if discord else None
+        self.room_root = room_planner_root(game_root) if discord else None
+        self.room_node = room_planner_node(self.room_root, config)
         self.room_limiter = RequestLimiter(dict(config, limits=ROOM_LIMITS))
         self.wiki_status = dict(wiki_status) if wiki_status is not None else None
         self._weights = None
@@ -2122,7 +2128,7 @@ class Bridge:
 
     def run_planner(self, request):
         """One JSON request to the room planner, one JSON answer. It reads the checkout's icons and writes nothing."""
-        done = subprocess.run([self.room_node, str(Path(self.game_root) / ROOM_PLANNER)], input=json.dumps(request).encode('utf-8'),
+        done = subprocess.run([self.room_node, str(self.room_root / ROOM_PLANNER)], input=json.dumps(request).encode('utf-8'),
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=ROOM_PLANNER_SECONDS,
                               creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0), check=True)
         answer = json.loads(done.stdout)
@@ -2139,7 +2145,7 @@ class Bridge:
             wanted = request['room_plan']
             if not isinstance(wanted, dict) or not set(wanted) <= {'seed', 'room'}:
                 raise ValueError('Unknown room request')
-            job = {'op': 'room', 'seed': str(wanted.get('seed', 1))[:40], 'root': str(self.game_root)}
+            job = {'op': 'room', 'seed': str(wanted.get('seed', 1))[:40], 'root': str(self.room_root)}
             if 'room' in wanted:
                 job['room'] = wanted['room']
             else:

@@ -2,7 +2,7 @@
   "reviewed_commit": "06432888af8833226ce75eb2161cf923267384f9",
   "sources": {
     "code/game/objects/items/stacks/sheets/leather.dm": "e7a68e3d46eac9ea7e73925f3f138773108da26a8360724887b71c99d0ea3201",
-    "code/modules/1713/animal_harvest.dm": "3d784c0bd1f2ffc31085da811221a6cf6745e226b675689183ccb491b5aedcaa",
+    "code/modules/1713/animal_harvest.dm": "535e36ec0c98942bf85f463adbc72395bfd79b430d5d131c21499efce53fa38a",
     "code/modules/materials/material_sheets.dm": "96af7746534a6e11922ef85b6f82fb41fc8794f0051cbd4b0e7113a35134bdd7",
     "code/game/objects/structures/converters.dm": "0e67fd46dd21bd99f09a5374e950728e668751adf25c10098aa275a92ca15bc9",
     "code/modules/materials/materials.dm": "59202551ead93d330f5011b280124aa2985b29082c1bd1d3ed21e4b5d852d94e"

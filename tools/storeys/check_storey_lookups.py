@@ -264,15 +264,6 @@ def stale(scanner, baseline):
     return [key for key, count in sorted(baseline.items()) if counts.get(key, 0) < count]
 
 
-def load_allowed(paths):
-    """The highest count each lookup has in any of these baselines."""
-    counts = {}
-    for path in paths:
-        for key, count in load_baseline(path).items():
-            counts[key] = max(counts.get(key, 0), count)
-    return counts
-
-
 # ---------------------------------------------------------------------------
 # Fix
 
@@ -351,8 +342,8 @@ def main(argv=None):
     parser.add_argument('command', choices=['scan', 'check', 'baseline', 'fix'])
     parser.add_argument('--dme', required=True)
     parser.add_argument('--baseline', default='storey-baseline.json')
-    parser.add_argument('--allowed-baseline', action='append', default=[],
-                        help="trust only counts also in this baseline (the base branch's; repeatable, the highest count wins)")
+    parser.add_argument('--allowed-baseline', help="trust only counts also in this baseline (the base branch's)")
+    parser.add_argument('--base-scan', help='check: trust only lookups the base branch really has (a baseline written from its code)')
     parser.add_argument('--config', help='JSON settings: helper names (locate, contents), who_roots, loc_is_tile, skip_prefixes')
     parser.add_argument('--prefix', help='fix every flagged lookup in files under this folder')
     parser.add_argument('--file', action='append', default=[], help='fix every flagged lookup in this file (repeatable)')
@@ -372,18 +363,21 @@ def main(argv=None):
     if args.command == 'baseline':
         if args.next and not args.allowed_baseline:
             parser.error('--next needs --allowed-baseline, the baseline on the base branch')
-        write_baseline(args.baseline, scanner.keys(), load_allowed(args.allowed_baseline) if args.next else None)
+        write_baseline(args.baseline, scanner.keys(), load_baseline(args.allowed_baseline) if args.next else None)
         print(f'{len(scanner.lookups)} lookups written to {args.baseline}')
         return 0
     baseline = load_baseline(args.baseline)
     grown_problems = []
     if args.allowed_baseline:
-        base = load_allowed(args.allowed_baseline)
+        base = load_baseline(args.allowed_baseline)
         grown_problems = grown(baseline, base)
         baseline = allowed(baseline, base)
     if args.command == 'check':
-        problems = check(scanner, baseline) + grown_problems
         gone = stale(scanner, baseline)
+        if args.base_scan:
+            # A leftover entry lists what the base branch no longer has; it must not let that lookup back in.
+            baseline = allowed(baseline, load_baseline(args.base_scan))
+        problems = check(scanner, baseline) + grown_problems
         if args.json:
             print(json.dumps({'problems': problems, 'stale': gone}, indent=2))
         else:

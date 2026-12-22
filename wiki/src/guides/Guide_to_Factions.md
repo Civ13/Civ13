@@ -71,6 +71,7 @@ A faction has three layers of authority.
 | Diplomacy | Draft and sign treaties between factions |
 | Hall and fixtures | Fasten, unfasten and move the hall, stations, charter and strongbox |
 | Stockpiles | Mark out and remove the faction's [stockpiles](#stockpiles), and set its [work details](#work-details) |
+| Building and vehicle plans | Approve, order, pause and take down the faction's [plans](#plans-what-to-build-next) |
 
 The leader appoints a member for a set number of days or with no limit. A **faction seal** cut for an office carries its powers: hand the seal over to lend the office, and revoke it to take it back. An office belongs to the holder's house, so any of their characters in the faction can act for it. Offices can also be filled by a 30-minute **election**, where each house stands once and votes once. See [Offices and elections](../gamemodes/Civilizations_and_Nomads.md#offices-and-elections).
 
@@ -137,6 +138,29 @@ Officers here are members with the treasury, land register or hall and fixtures 
 
 Posts and orders put up since your last look are marked **New**. The board remembers each player house's visit separately.
 
+### Plans: what to build next
+
+Members can post design sheets on the work board, so everyone knows what the faction means to build and where. Only members can see the plans.
+
+**Posting a building.** Draw it and [peg it out](Guide_to_Construction.md) where it should stand. This works for house plans, rail plans and waterworks. Then hold the sheet at the board and press **Post** or **Propose**.
+
+**Posting a vehicle.** Any ship, submarine, land vehicle, plane, airship, train, spacecraft or rocket sheet can be posted. To choose where it is built, stand beside the workshop, slipway or rail works, use the sheet and pick **Mark this as the place to build it**. At the board, enter how many to build.
+
+**Approval.** Plans from the leader, or an officer with the building and vehicle plans power, go up at once. A plan from any other member waits until one of them presses **Approve**. They can also move a plan up the list, pause it or take it down.
+
+**Working on a plan:**
+
+- **Buildings:** once a plan is approved, every member sees its pegs on the ground. The board shows how many pieces are built, what is left and about how much material that takes.
+- **Vehicles:** press **Take it on** so nobody else builds the same one. It is free again after a day, or when you press **Give it up**. The board shows how far along it is at a workshop or slipway.
+- **Copy the sheet** draws the plan on a blank design sheet you hold, if you have a pen or pencil. With a copy of a house plan you can peg out its next storey.
+- **Walk there** takes you to the site if it is within 32 tiles on the same floor.
+
+A building is finished when its last piece stands. A vehicle counts when it leaves an automobile workshop, aircraft hangar, submarine pen, slipway or rail works. For one built any other way, whoever took it on presses **Mark one built**. Finished plans stay on the board for three days.
+
+Members who [work while away](#building-while-away) build from the approved building plans in the board's order.
+
+While a plan is posted, its pegs can't be pulled up or hidden from the sheet. Have it taken down first if you want to change the drawing.
+
 ### Credit before coin
 
 A town with no coin can still pay for work. When a treasurer posts a work order, they can choose **Credit (tally sticks)** as the payment. A credit order sets nothing aside and needs no strongbox. Each delivery earns a notched **tally stick** for the pay, and the board keeps the other half in its credit book.
@@ -169,7 +193,7 @@ Your character can work for your faction while you are logged off. It is off unt
 
 **Turning it on.** Choose **Works** beside your character on the gateway's **Characters** screen, or **Work** under **While Away** on the **Faction tab**. Each character has their own choice. A faction's leader can also decide whether members may work at all, in the same two places. The leader's choice appears on the Characters screen after they have slept in their bed. While members rest, an inactive character's **Complete Work Orders** job stops too.
 
-**What they do.** About two minutes after you leave, if it is day and there is work to do, your character gets out of bed. They farm the faction's fields, carry loose goods to a stockpile that takes them, and fell the trees in its woodlots, in that order. They eat and drink safe food and drink that they carry or that lies in your stockpiles, warm up at a lit fire in sight, and run from hunting animals. They never fight. At night, or when there is nothing left to do, they go back to their own bed and sleep.
+**What they do.** About two minutes after you leave, if it is day and there is work to do, your character gets out of bed. They farm the faction's fields, carry loose goods to a stockpile that takes them, build what is pegged out for the faction, build vehicles, and fell the trees in its woodlots. They eat and drink safe food and drink that they carry or that lies in your stockpiles, warm up at a lit fire in sight, and run from hunting animals. They never fight. At night, or when there is nothing left to do, they go back to their own bed and sleep.
 
 **What to know first:**
 
@@ -182,12 +206,37 @@ Your character can work for your faction while you are logged off. It is off unt
 
 ### Work details
 
-Work details decide which members farm, haul and fell trees while they are away. They never bind a character someone is playing.
+Work details decide which members farm, haul, build, make vehicles and fell trees while they are away. They never bind a character someone is playing.
 
 **Fields and woodlots.** Mark them out like a stockpile, with **Mark out a stockpile here**, and pick **field** or **woodlot** as what it is for.
 
 - **Field:** members reap ripe crops, clear dead ones and sow the bare ploughed plots. They sow the crop that stood there last when there is seed for it in the field or a stockpile, and only crops that grow in the present season. Ploughing and watering are left to you. Reaping needs a knife, sickle, scythe or hatchet.
 - **Woodlot:** members fell the trees. This needs an axe or another tool that chops trees.
+
+#### Building while away
+
+Peg a house plan out on the ground and choose **Show the pegs to my faction** on its sheet (see [Pegs](Guide_to_Construction.md)). Members who work while away then build what the pegs ask for on the ground floor.
+
+- **Materials:** they come from your stockpiles, at the usual price. Keep logs, planks, stone, cement bricks or whatever the plan is drawn in there, on the ground and not in chests.
+- **Knowledge:** a member builds only what they have the research and skill to craft themselves.
+- **Which building first:** the plans on the [work board](#plans-what-to-build-next), from the top down. When nothing can be done on one, they work on the next. They leave paused plans alone. Shared pegs that were never posted come last.
+- **Order within a building:** floors, walls and windows, doors, stairs, roofs, then furniture. They pass over what there is no material for.
+- **Log walls:** they notch and chink the walls they raise when a stockpile holds a hatchet and clay, hay or straw.
+- **Left to you:** cellars, lofts, ladders, buttresses, corbels, and things that stand loose, such as stools and barrels.
+
+They won't close the last way between their bed and your stockpiles, so draw a door.
+
+#### Building vehicles while away
+
+Members who work while away can build a vehicle at an automobile workshop. They take a land vehicle posted on the [work board](#the-work-board) first. If none can be built, and there are far more loose goods than they can carry on foot, they design a truck of their own.
+
+- **The workshop:** it needs power, a free bay and a coil of cable laid beside it.
+- **Materials:** your stockpiles must hold everything the vehicle takes before they start. They make the wheels from steel, and the design sheet from planks if there is no blank one.
+- **Knowledge:** the member needs the same research and skill as a player building that vehicle.
+- **Their own truck:** it is the cheapest one that can pull a full load and burns a fuel you have in store.
+- **When it is done:** the key goes into a stockpile. They don't fuel or drive vehicles.
+
+**Faction Vehicles** on the **Faction tab** lists these vehicles, and any built from a posted plan at an automobile workshop, aircraft hangar or submarine pen. It shows who built each one and where it was last seen.
 
 **Setting them.** Any member can read **Work Details** on the **Faction tab**. The leader, or an officer with the stockpiles power, picks a job there and who does it:
 

@@ -2270,6 +2270,20 @@ class RegionHost(Host):
             if not HEX40.fullmatch(revision or '') or not self.mainland_ancestor(group, revision, cap):
                 raise MainlandUpdateDeferred('update waiting for the mainland: the candidate is not on its running build history')
 
+    def require_loaded_build_still_wanted(self, group, revision):
+        """The last check before a loaded standby takes over. The candidate was the gateway's
+        build when this handover began. Gaia's load takes about eight minutes and the gateway
+        restarts onto a new build in seconds, so asking for the same build again threw away every
+        handover while master kept moving (2026-12-21). A gateway that only moved forward lets
+        the loaded world take over; the region stages the gateway's newer build next."""
+        if not self.bounded_by_mainland(group) or not gateway_authority(group):
+            self.require_mainland_update_ready(group, revision)
+            return
+        _region, gateway = hosts(group, version_authority(group), self.platform)[0]
+        built = gateway.built_revision()  # its lock may be held: it is taking the newer build
+        if not HEX40.fullmatch(built or '') or not self.mainland_ancestor(group, revision, built):
+            raise MainlandUpdateDeferred('the gateway no longer runs this build or a newer one')
+
     def require_forward_update(self, group, revision):
         if self.bounded_by_mainland(group):
             installed = self.built_revision()
@@ -3174,7 +3188,7 @@ class RegionHost(Host):
                             self.config['load_timeout_seconds'], 'the standby world did not load the save in time',
                             standby=True)
             self.finish_backup(backup)
-            self.require_mainland_update_ready(group, revision)
+            self.require_loaded_build_still_wanted(group, revision)
             if region.get('kind') == 'OCEANIC':
                 self.require_ocean_update_ready(group, revision)
         except Exception as error:

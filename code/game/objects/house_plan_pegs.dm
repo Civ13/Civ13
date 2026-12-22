@@ -158,6 +158,8 @@
 		return
 	var/s = 1
 	var/fresh = !peg_z || !length(peg_set)
+	if (!fresh && faction_plan_redrawn(H, peg_set, draught_code))
+		return
 	var/storey = storey_of(H)
 	if (fresh && storey)
 		to_chat(H, "<span class='warning'>Peg a plan out first from the ground floor, standing in the room.</span>")
@@ -242,17 +244,19 @@
 
 /// Toggles whether the peg set set_id is shared with others, if H owns it.
 /obj/item/ship_draught/proc/peg_share_toggle(mob/living/human/H, set_id)
-	if (!istype(H) || build_marker_set_owner(set_id) != H.ckey)
+	if (!istype(H) || build_marker_set_owner(set_id) != H.ckey || faction_plan_site_locked(H, set_id))
 		return
 	if (length(build_markers_shared_with(set_id)))
 		build_markers_share(set_id, "")
 		to_chat(H, SPAN_NOTICE("Only you can see these pegs now."))
 	else if (length(H.civilization) && H.civilization != "none")
 		build_markers_share(set_id, H.civilization)
-		to_chat(H, SPAN_NOTICE("Your faction can see these pegs now, and they can build to them."))
+		to_chat(H, SPAN_NOTICE("Your faction can see these pegs now, and they can build to them. Members who work while away build to them too."))
 
 /// Removes the pegs this sheet placed for H and resets the sheet's peg site.
 /obj/item/ship_draught/proc/house_pegs_forget(mob/living/human/H)
+	if (faction_plan_site_locked(H, peg_set))
+		return
 	var/n = build_markers_pull(peg_set)
 	peg_set = ""
 	peg_x = 0

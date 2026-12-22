@@ -112,7 +112,7 @@
 		holders = A.vehicle_store()
 	else
 		for (var/turf/near in range(1, T))
-			for (var/obj/O in near)
+			for (var/obj/O in near) // any storey: same_storey() checks the storey
 				if (O.vehicle_store_kind() && same_storey(O, host))
 					holders += O
 	for (var/obj/O in holders)

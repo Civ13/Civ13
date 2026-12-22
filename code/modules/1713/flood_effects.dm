@@ -202,7 +202,7 @@ var/global/flood_items_revision = -1
 			if (depth > best)
 				best = depth
 				deeper = N
-	for (var/obj/item/I in T)
+	for (var/obj/item/I in T) // any storey: the storey is checked below
 		if (I.anchored)
 			continue
 		// The surface and other floors can share a turf without sharing its water.

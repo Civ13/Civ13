@@ -199,7 +199,7 @@
 	if (!isturf(T) || !length(set_id))
 		return null
 	var/obj/effect/build_marker/old = build_marker_at(T, set_id, storey)
-	var/old_share = old ? old.share_civ : build_markers_shared_with(set_id)
+	var/old_share = (old ? old.share_civ : build_markers_shared_with(set_id)) || faction_plan_shared_with(set_id)
 	if (old)
 		qdel(old)
 	var/list/kinds = build_marker_kinds()
@@ -344,8 +344,10 @@
 					M.look()
 				if (++looked % BUILD_MARKER_BATCH == 0)
 					sleep(1)
+			faction_plans_count_touched()
 			sleep(BUILD_MARKER_SWEEP)
 		build_markers_refresh()
+		faction_plans_count_touched()
 		running = FALSE
 
 /obj/effect/build_marker
@@ -459,6 +461,7 @@
 			left += want
 	if (!changed)
 		return
+	faction_plan_touch(set_id) // faction_plans.dm
 	if (!left.len && !length(note))
 		qdel(src)
 		return

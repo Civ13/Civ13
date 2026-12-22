@@ -302,7 +302,7 @@
 	var/list/monitors = list()
 	var/rows_left = 40
 	for (var/obj/structure/data_lan_cable/C in N.segments)
-		for (var/obj/structure/factory_monitor/F in C.loc)
+		for (var/obj/structure/factory_monitor/F in C.loc) // any storey: the storey is checked below
 			if (F.storey_fitting != C.storey_fitting)
 				continue
 			var/list/rows = list()

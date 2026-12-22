@@ -3943,6 +3943,28 @@ class MainlandBuildCeilingTests(unittest.TestCase):
         self.assertEqual(self.ahead, self.peer.latest_revision())
         self.assertEqual(self.ahead, self.peer.startup_revision(), 'TDM retains its checkout-based startup stamp')
 
+    def test_a_loaded_standby_may_finish_when_the_gateway_only_moved_forward(self):
+        # Gaia (2026-12-21): two handovers in a row loaded the save, then were thrown away because
+        # the gateway had restarted onto a newer build during the eight minutes they took.
+        group = self.builds(kind='GATEWAY', relay_port=1740)
+        wanted = self.gaia.require_loaded_build_still_wanted
+        stamp_build(self.peer, self.running)
+        wanted(group, self.running)
+        stamp_build(self.peer, self.ahead)
+        with self.assertRaisesRegex(shard_group.MainlandUpdateDeferred, 'match the gateway build'):
+            self.gaia.require_mainland_update_ready(group, self.running)
+        wanted(group, self.running)
+        self.peer.lock.write_text('restarting', encoding='utf-8')
+        wanted(group, self.running)  # the gateway is restarting onto its newer build right now
+        self.peer.lock.unlink()
+        for gateway, loaded in ((self.older, self.running), (self.diverged, self.ahead)):
+            stamp_build(self.peer, gateway)
+            with self.subTest(gateway=gateway), self.assertRaisesRegex(shard_group.MainlandUpdateDeferred, 'no longer runs'):
+                wanted(group, loaded)
+        with mock.patch.object(shard_group.RegionHost, 'built_revision', return_value=None), \
+                self.assertRaisesRegex(shard_group.MainlandUpdateDeferred, 'no longer runs'):
+            wanted(group, self.running)
+
     def test_an_update_the_gateway_overtook_is_recorded_as_a_wait(self):
         # North America (2026-12-21): the gateway restarted onto a newer build while the region
         # installed the one before it, and the launcher showed the refusal as a failed update.
@@ -4136,6 +4158,23 @@ class HandoverTests(unittest.TestCase):
         self.assertFalse(unplayed({'unplayed_handover': 1}))
         self.assertFalse(unplayed({'played_since_load': None, 'unplayed_handover': 1}))
         self.assertFalse(unplayed(None))
+
+    def test_the_last_check_after_the_load_decides_whether_the_standby_takes_over(self):
+        for refusal in (None, shard_group.MainlandUpdateDeferred('the gateway no longer runs this build or a newer one')):
+            with self.subTest(refusal=refusal):
+                if refusal:
+                    self.tearDown()
+                    self.setUp()
+                _group, host = self.staged()
+                self.empty_live_world()
+                with mock.patch.object(host, 'require_loaded_build_still_wanted', side_effect=refusal) as check:
+                    host.work('auto-handover', host.request('auto-handover')['operation'])
+                check.assert_called_once()
+                self.assertEqual('failed' if refusal else 'done', host.read_state()['phase'], host.read_state())
+                self.assertEqual(bool(refusal), bool(host.read_state().get('retryable')))
+                released = any(action == 'handover_release' for _, action, _ in self.actions)
+                self.assertEqual(not refusal, released)
+                self.assertIn(self.LIVE, self.machine.up)
 
     def test_automatic_handover_failed_load_keeps_old_world(self):
         group, host = self.staged(load_error='invalid save')

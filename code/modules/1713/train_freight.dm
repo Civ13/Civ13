@@ -197,7 +197,7 @@
 /// Returns the drop pit under this car, or null if there is none.
 /obj/structure/trains/platform/proc/drop_pit()
 	for (var/obj/structure/trains/platform/P in car_segments())
-		var/obj/structure/rail_drop_pit/pit = locate() in P.loc
+		var/obj/structure/rail_drop_pit/pit = storey_locate(/obj/structure/rail_drop_pit, P.loc, P)
 		if (pit)
 			return pit
 	return null

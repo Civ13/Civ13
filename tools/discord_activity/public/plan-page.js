@@ -32,6 +32,39 @@
     return yes;
   };
 
+  // Discord's page rules (its Content-Security-Policy) run no script written inside a page: neither
+  // <script> text nor onclick="...". They do allow script files and code made while running, so
+  // the page's own scripts are run as files and its on... attributes become ordinary handlers.
+  const EVENTS = ['blur', 'change', 'click', 'contextmenu', 'dblclick', 'error', 'focus', 'input', 'keydown', 'keyup', 'load', 'mousedown',
+    'mouseenter', 'mouseleave', 'mousemove', 'mouseout', 'mouseover', 'mouseup', 'resize', 'submit', 'wheel'].map(name => 'on' + name);
+  const ANY = EVENTS.map(name => `[${name}]`).join(), made = new Map();
+  function handler(code) {
+    // The names a browser gives such code: the element's own, its form's, then the document's.
+    if (!made.has(code)) made.set(code, new Function('event', `with (document) with (this.form || {}) with (this) {${code}\n}`));
+    return made.get(code);
+  }
+  function wire(element) {
+    for (const name of EVENTS) if (element.hasAttribute(name)) element[name] = handler(element.getAttribute(name));
+  }
+  new MutationObserver(changes => {
+    for (const { type, target, addedNodes } of changes) {
+      if (type === 'attributes') { wire(target); continue; }
+      for (const node of addedNodes) {
+        if (node.nodeType !== 1) continue;
+        if (node.matches(ANY)) wire(node);
+        node.querySelectorAll(ANY).forEach(wire);
+      }
+    }
+  }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: EVENTS });
+  document.addEventListener('DOMContentLoaded', () => {
+    for (const old of document.querySelectorAll('script[type="text/planner"]')) {
+      const script = document.createElement('script');
+      script.async = false; // in the page's order, and all before its load event
+      script.src = URL.createObjectURL(new Blob([old.textContent], { type: 'text/javascript' }));
+      old.replaceWith(script);
+    }
+  });
+
   addEventListener('click', event => {
     const link = event.target.closest && event.target.closest('a[href]');
     if (!link) return;

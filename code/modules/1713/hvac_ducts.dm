@@ -942,7 +942,7 @@ var/global/list/hvac_units = null
 	var/list/heat = list()
 	var/list/cool = list()
 	for (var/turf/T in R.turfs)
-		for (var/obj/structure/hvac_vent/V in T)
+		for (var/obj/structure/hvac_vent/V in T) // any storey: counted per storey below
 			var/obj/structure/hvac_unit/U = V.supplier()
 			var/mode = U ? U.hvac_mode() : null
 			if (!mode || mode == "fan")

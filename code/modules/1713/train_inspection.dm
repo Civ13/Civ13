@@ -210,9 +210,9 @@
 	for (var/obj/structure/trains/car in train_consist_list(train.train_head()))
 		if (!isturf(car.loc))
 			continue
-		for (var/obj/item/I in car.loc)
+		for (var/obj/item/I in storey_contents(car.loc, car))
 			. |= I
-		for (var/obj/structure/closet/C in car.loc)
+		for (var/obj/structure/closet/C in storey_contents(car.loc, car))
 			for (var/obj/item/I in C)
 				. |= I
 

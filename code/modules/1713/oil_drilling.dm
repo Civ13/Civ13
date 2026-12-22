@@ -152,7 +152,7 @@
 	visible_message(SPAN_DANGER("Oil gushes out of \the [src] in a black column!"))
 	land_oil_draw(get_turf(src), GUSHER_LOSS)
 	for (var/turf/T in range(1, src))
-		if (!T.density && !(locate(/obj/effect/decal/cleanable/blood/oil) in T))
+		if (!T.density && !(storey_locate_at(/obj/effect/decal/cleanable/blood/oil, T, 0)))
 			new /obj/effect/decal/cleanable/blood/oil(T)
 	if (gusher_flame_near())
 		oil_explode()

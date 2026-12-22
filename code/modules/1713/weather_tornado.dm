@@ -243,7 +243,7 @@ var/global/weather_tornado_cooldown_until = 0
 		if (speed_squared < 256)
 			continue
 		var/tile_budget = 16
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in T) // any storey: the storey is checked below
 			if (tile_budget-- <= 0 || --scan_budget < 0)
 				break
 			if (QDELETED(A) || (A in affected))

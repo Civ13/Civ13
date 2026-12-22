@@ -1225,6 +1225,9 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 	for (var/label in options)
 		if (label != "Cancel")
 			rows += list(picker_option(label, "", rows.len ? null : src))
+	var/place_label = build_place_label(H) // faction_plans.dm
+	if (place_label)
+		rows += list(picker_option(place_label, ""))
 	// A full report can scroll every choice out of the initial view.
 	var/report_start = findtext(summary, "<br>")
 	if (report_start)
@@ -1235,6 +1238,9 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 	if (!choice || QDELETED(H) || QDELETED(src) || H.incapacitated() || !in_reach(H))
 		return null
 	if (H.client != connection || (connection && connection.mob != H) || draught_code != expected_code || persistence_admission_changed(admission))
+		return null
+	if (place_label && choice == place_label)
+		mark_build_place(H)
 		return null
 	if (choice == "Read plan summary")
 		to_chat(H, summary)

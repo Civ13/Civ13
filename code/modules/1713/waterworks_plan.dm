@@ -281,6 +281,8 @@
 	else if (choice == request)
 		waterworks_peg_menu(H, D)
 	else if (choice == pull)
+		if (faction_plan_site_locked(H, waterworks_peg_set))
+			return
 		var/n = build_markers_pull(waterworks_peg_set)
 		waterworks_peg_set = ""
 		to_chat(H, SPAN_NOTICE("You pull up the route's [n] remaining peg\s."))
@@ -321,7 +323,7 @@
 
 /// Shows H the menu for pegging out the waterworks plan D on the ground.
 /obj/item/ship_draught/proc/waterworks_peg_menu(mob/living/human/H, datum/waterworks_plan/D)
-	if (sketch_refused(H))
+	if (sketch_refused(H) || faction_plan_site_locked(H, waterworks_peg_set))
 		return
 	var/turf/origin = get_turf(H)
 	if (!origin || !waterworks_held(H) || persistence_admission_blocked())

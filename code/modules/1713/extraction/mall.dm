@@ -276,7 +276,7 @@
 		var/turf/T = locate(x, y, destination_z)
 		if (!istype(T, /turf/floor) || T.density) return FALSE
 		var/obj/structure/extraction_mall_stairs/return_stairs
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in T) // any storey: the stairs lead to a tile on another level
 			if (A.density || isliving(A)) return FALSE
 			if (istype(A, /obj/structure/extraction_mall_stairs)) return_stairs = A
 		if (!return_stairs || return_stairs.destination_z != z) return FALSE

@@ -10,7 +10,7 @@ import { after, before, beforeEach, test } from 'node:test';
 import { checkConfig, createApp } from '../../tools/discord_activity/server.mjs';
 import { forApp, pageForApp, planRequest } from '../../tools/discord_activity/planners.mjs';
 import { iconPath, spriteOf } from '../../tools/discord_activity/sprites.mjs';
-import { decodeTopic, encodeTopic } from '../../tools/discord_activity/topic.mjs';
+import { decodeTopic, encodeTopic, Game } from '../../tools/discord_activity/topic.mjs';
 
 const APP = '1111111111111111111', SERVER = '3333333333333333333', ADA = '2222222222222222222', TOM = '2222222222222222223';
 const TOKEN = 'a'.repeat(48);
@@ -98,13 +98,21 @@ test('an answer that never arrived is sent again, and the next one only holds wh
 });
 
 test('the reasons there is nothing to see are told apart, in plain words', async () => {
-  const { view } = await open();
+  const { view } = await open(signed(), {});
   answer = () => ({ ok: 0, error: 'absent', detail: 'x' });
-  assert.match((await frame(view)).message, /isn't in a land/);
+  assert.match((await frame(view)).message, /None of your characters/);
   answer = () => ({ ok: 0, error: 'not_found', detail: 'x' });
   assert.match((await frame(view)).message, /Verify Discord/);
   await status({});
   assert.equal((await frame(view)).waiting, 'absent');
+  assert.match((await frame((await open()).view)).message, /That character isn't in the open/);
+});
+
+test('with no slot picked, a saved character is shown while none is being played', async () => {
+  answer = args => args.slot === 2 ? whole(scene({ name: 'Bea' })) : ({ ok: 0, error: 'absent', detail: 'x' });
+  const { view } = await open(signed(), {});
+  assert.equal((await frame(view)).name, 'Bea');
+  assert.deepEqual(asked.map(a => a.args.slot), [undefined, 1, 2]);
 });
 
 test("a view belongs to whoever opened it and ends when they open another", async () => {
@@ -180,4 +188,20 @@ test('a config that would open the wrong door is refused', () => {
   const good = { application_id: APP, public_key: PUBLIC, group_root: 'a', devtools: 'b' };
   assert.equal(checkConfig(good).everyone, false);
   for (const bad of [{ public_key: 'x' }, { everyone: 'yes' }, { servers: 'all' }, { players: [1] }, { port: 'x' }, { application_id: '' }]) assert.throws(() => checkConfig({ ...good, ...bad }));
+});
+
+test('a world that refuses the login is asked once, however many people are waiting', async () => {
+  const game = new Game(root), port = world.address().port, tries = () => Promise.allSettled([1, 2, 3, 4, 5, 6].map(() => game.ask(port, 'discord_plan', { op: 'kinds' })));
+  answer = () => ({ ok: 0, error: 'unauthorized' });
+  for (const result of [...await tries(), ...await tries()]) assert.equal(result.reason?.code, 'unauthorized');
+  assert.equal(asked.length, 1);
+  answer = () => whole('{}');
+  const other = new Game(root);
+  assert.ok((await Promise.all([other.ask(port, 'discord_plan', {}), other.ask(port, 'discord_plan', {})])).every(r => r.watch === 7));
+  assert.equal(asked.length, 3);
+});
+
+test("a planner page keeps no script that Discord's page rules would block", () => {
+  const page = pageForApp('<html><head></head><body><script>a();</script><script type="text/javascript">b();</script></body></html>', 'SHIP');
+  assert.deepEqual(page.match(/<script[^>]*>/gi), ['<script src="/plan-page.js">', '<script type="text/planner">', '<script type="text/planner">']);
 });

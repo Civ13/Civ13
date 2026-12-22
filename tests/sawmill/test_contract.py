@@ -37,7 +37,7 @@ class PrimitiveSawmillContracts(unittest.TestCase):
 
     def test_primitive_cut_does_not_merge_into_a_burning_plank_stack(self):
         cut = body(SOURCE, '/obj/structure/sawmill/proc/cut_primitive_log(')
-        loop = cut.split('for (var/obj/item/stack/material/woodplank/existing in site)', 1)[1]
+        loop = cut.split('for (var/obj/item/stack/material/woodplank/existing in storey_contents(site, src))', 1)[1]
         gate = loop.split('P.merge(existing)', 1)[0]
         self.assertIn('&& !existing.onfire &&', gate)
         self.assertIn('existing.amount < existing.max_amount', gate)

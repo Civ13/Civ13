@@ -145,14 +145,14 @@
 /obj/structure/train_turntable/proc/bridge_rails()
 	var/list/rails = list()
 	for (var/turf/T in bridge_tiles())
-		for (var/obj/structure/rails/turntable/R in T)
+		for (var/obj/structure/rails/turntable/R in storey_contents(T, src))
 			rails += R
 	return rails
 
 /// Returns TRUE when every bridge tile has its turntable rail.
 /obj/structure/train_turntable/proc/bridge_whole()
 	for (var/turf/T in bridge_tiles())
-		if (!(locate(/obj/structure/rails/turntable) in T))
+		if (!(storey_locate(/obj/structure/rails/turntable, T, src)))
 			return FALSE
 	return TRUE
 
@@ -186,7 +186,7 @@
 	for (var/turf/T in pit)
 		if (!istype(T, /turf/floor) || T.density || istype(T, /turf/floor/trench) || (istype(T, /turf/floor/beach/water) && !bridge_deck_at(T)))
 			return "The pit needs firm, dry, open ground [radius * 2 + 1] tiles square: \the [T] will not do."
-		for (var/atom/movable/AM in T)
+		for (var/atom/movable/AM in storey_contents(T, src))
 			if (AM == src)
 				continue
 			if (istype(AM, /obj/structure/rails/turntable) && (T in bridge))
@@ -203,7 +203,7 @@
 	if (lay_problem())
 		return FALSE
 	for (var/turf/T in bridge_tiles())
-		if (locate(/obj/structure/rails/turntable) in T)
+		if (storey_locate(/obj/structure/rails/turntable, T, src))
 			continue
 		var/obj/structure/rails/turntable/R = new(T)
 		R.set_dir(upright() ? NORTH : EAST)
@@ -217,7 +217,7 @@
 	if (!laid)
 		return "Its bridge is not laid."
 	for (var/turf/T in pit_tiles())
-		for (var/obj/structure/trains/TR in T)
+		for (var/obj/structure/trains/TR in storey_contents(T, src))
 			return "Run \the [TR] off the table first."
 	return null
 
@@ -236,7 +236,7 @@
 /obj/structure/train_turntable/proc/units()
 	var/list/cars = list()
 	for (var/turf/T in bridge_tiles())
-		for (var/obj/structure/trains/TR in T)
+		for (var/obj/structure/trains/TR in storey_contents(T, src))
 			cars += TR
 	return cars
 
@@ -288,7 +288,7 @@
 		if (T.density)
 			return "\The [T] is in the way of the bridge."
 		var/carries_cargo = (T in moving)
-		for (var/atom/movable/AM in T)
+		for (var/atom/movable/AM in T) // any storey: storey_out_of_reach() checks the storey
 			if (AM == src || storey_out_of_reach(AM, src))
 				continue
 			// Fixed fixtures within the deck footprint still obstruct the swing.
@@ -330,7 +330,7 @@
 	var/list/cars = units()
 	var/list/cargo = list()
 	for (var/turf/T in moving_tiles(cars))
-		for (var/atom/movable/AM in T)
+		for (var/atom/movable/AM in T) // any storey: storey_out_of_reach() checks the storey
 			if (AM.loc == T && AM != src && !storey_out_of_reach(AM, src) && train_platform_carries(AM))
 				cargo[AM] = rotated(T, angle)
 	for (var/obj/structure/rails/turntable/R in bridge_rails())

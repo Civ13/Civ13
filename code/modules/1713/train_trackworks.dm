@@ -163,7 +163,7 @@
 /// Returns text saying what stands in the way of shutting the gates, or null when clear.
 /obj/structure/train_lineside/gate/proc/shut_problem()
 	for (var/obj/structure/train_lineside/gate/G in crossing_gates())
-		for (var/atom/movable/AM in G.loc)
+		for (var/atom/movable/AM in storey_contents(G.loc, G))
 			if (AM != G && AM.density && !istype(AM, /obj/structure/train_lineside))
 				return "\The [AM] stands in the way of \the [G]."
 			if (isliving(AM))

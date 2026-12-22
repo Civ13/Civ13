@@ -46,7 +46,7 @@
 		if (T.density || T.z != here.z || istype(T, /turf/floor/beach/water/deep))
 			continue
 		var/blocked = FALSE
-		for (var/obj/O in T)
+		for (var/obj/O in storey_contents(T, user))
 			if (istype(O, /obj/structure/vehicleparts) || (O.density && O.anchored))
 				blocked = TRUE
 				break

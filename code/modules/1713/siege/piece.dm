@@ -291,7 +291,7 @@
 			user = null
 	restart:
 	var/found_gunner = FALSE
-	for (var/obj/structure/bed/chair/gunner/G in M.loc)
+	for (var/obj/structure/bed/chair/gunner/G in storey_contents(M.loc, M))
 		found_gunner = TRUE
 	if (!found_gunner && istype(src, /obj/structure/cannon/modern/tank) && !istype(src, /obj/structure/cannon/modern/voyage))
 		to_chat(M, SPAN_WARNING("You need to be at the gunner's position to operate \the [src]."))
@@ -369,7 +369,7 @@
 
 	if (istype(src, /obj/structure/cannon/modern/tank) && !istype(src, /obj/structure/cannon/modern/voyage))
 		var/found_gunner = FALSE
-		for (var/obj/structure/bed/chair/gunner/G in user.loc)
+		for (var/obj/structure/bed/chair/gunner/G in storey_contents(user.loc, user))
 			found_gunner = TRUE
 		if (!found_gunner)
 			to_chat(user, SPAN_WARNING("You need to be at the gunner's position to operate \the [src]."))
@@ -390,7 +390,7 @@
 						return
 					// load first and only slot
 					var/found_loader = FALSE
-					for (var/obj/structure/bed/chair/loader/L in user.loc)
+					for (var/obj/structure/bed/chair/loader/L in storey_contents(user.loc, user))
 						found_loader = TRUE
 					if (!found_loader && istype(src, /obj/structure/cannon/modern/tank) && !istype(src, /obj/structure/cannon/modern/voyage))
 						to_chat(user, SPAN_WARNING("You need to be at the loader's position to load \the [src]."))

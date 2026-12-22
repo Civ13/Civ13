@@ -707,7 +707,7 @@ var/global/list/train_instruments = list()
 			if (!isturf(S.loc))
 				continue
 			for (var/turf/T in train_platform_tiles(S.loc, S.dir))
-				for (var/mob/living/human/H in T)
+				for (var/mob/living/human/H in storey_contents(T, S))
 					. |= H
 
 // TRUE when the token of a section is on an engine of this train: in a

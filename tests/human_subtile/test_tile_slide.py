@@ -117,7 +117,7 @@ class TileSlideContracts(unittest.TestCase):
         self.assertLess(refresh.index('update_fire(1)'), refresh.index('human_tile_slide_redraw()'))
         redraw = proc_body('human_tile_slide_redraw')
         self.assertIn('slide_elapsed(human_tile_slide_start, human_tile_slide_start_tod)', redraw)
-        self.assertIn('animate(src, pixel_w = 0, pixel_z = 0, time = left_time', redraw)
+        self.assertIn('animate(src, pixel_w = 0, pixel_z = 0, time = left_time, flags = own_step_animate_flags())', redraw)
         self.assertIn('if (client ||', redraw)
         # Inside Move() the body is already on the next tile while the last step's slide
         # is still stored: redrawing that slide there drew the body a tile ahead.
@@ -155,12 +155,9 @@ class TileSlideContracts(unittest.TestCase):
         walk = (ROOT / 'code/modules/agent_control/agent_movement.dm').read_text(encoding='utf-8')
         self.assertIn('H.human_tile_walk_time = max(1, step_delay)', walk)
         self.assertNotIn('!H.client && !H.riding && get_dist(old, M) == 1', walk)
-        # animate() sets the rider's end values at once: the mount takes the start offsets.
-        self.assertIn('human_tile_slide_mount(lag_x, lag_y, time)', proc_body('human_tile_step_slide'))
-        self.assertIn('human_tile_slide_mount(draw_x, draw_y, left_time)', proc_body('human_tile_slide_redraw'))
-        mount = proc_body('human_tile_slide_mount')
-        self.assertIn('mount.pixel_w = round(draw_x, 0.01)', mount)
-        self.assertNotIn('mount.pixel_w = pixel_w', mount)
+        self.assertIn('human_tile_slide_mount(round(lag_x, 0.01), round(lag_y, 0.01), time)', proc_body('human_tile_step_slide'))
+        self.assertIn('human_tile_slide_mount(lag_x, lag_y, left_time)', proc_body('human_tile_slide_redraw'))
+        self.assertNotIn('mount.pixel_w = pixel_w', proc_body('human_tile_slide_mount'))
         # Dragged things slide at the walker's pace with carried lag; animals stand their own hook down.
         drag = proc_body('human_tile_drag_slide')
         self.assertIn('dragged.animate_movement = NO_STEPS', drag)

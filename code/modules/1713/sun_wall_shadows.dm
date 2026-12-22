@@ -24,10 +24,11 @@ var/global/datum/sun_wall_shadows/wall_sun
 	if (istype(A, /obj/covers))
 		var/obj/covers/W = A
 		return W.wall
-	return istype(A, /obj/structure/simple_door)
+	// A door on an upper storey stands on no ground tile's wall line.
+	return istype(A, /obj/structure/simple_door) && !storey_of(A)
 
 /proc/sun_wall_caster(turf/T)
-	for (var/obj/O in T)
+	for (var/obj/O in T) // any storey: sun_wall_casting_structure() checks the storey
 		if (O.loc == T && sun_wall_casting_structure(O))
 			return TRUE
 	return FALSE
@@ -53,7 +54,7 @@ var/global/datum/sun_wall_shadows/wall_sun
 	var/area/A = T.loc
 	if (!A || A.location != AREA_OUTSIDE || istype(A, /area/caribbean/dark))
 		return FALSE
-	for (var/atom/movable/O in T)
+	for (var/atom/movable/O in T) // any storey: whatever is overhead keeps the sun off the ground
 		if (QDELETED(O))
 			continue
 		if (O.loc == T && istype(O, /obj/roof))

@@ -95,7 +95,7 @@
 	for (var/obj/structure/vehicleparts/frame/F in components)
 		if (QDELETED(F) || !F.loc)
 			continue
-		for (var/obj/O in F.loc)
+		for (var/obj/O in F.loc) // any storey: store_aboard() checks the storey
 			// Her engine's own tank reads on DRIVE; a reserve tank is a store.
 			if (engine && O == engine.fueltank)
 				continue
@@ -109,7 +109,7 @@
 	for (var/obj/structure/vehicleparts/frame/F in components)
 		if (QDELETED(F) || !F.loc)
 			continue
-		for (var/obj/item/I in F.loc)
+		for (var/obj/item/I in F.loc) // any storey: store_aboard() checks the storey
 			if (!I.anchored && store_aboard(I, F) && !I.vehicle_store_kind())
 				. += I
 

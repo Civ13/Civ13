@@ -125,7 +125,7 @@
 /obj/structure/vehicleparts/axis/proc/tank_hud_crew(obj/structure/turret/T)
 	. = list(TANK_STATION_DRIVER = "none", TANK_STATION_GUNNER = "none", TANK_STATION_LOADER = "none", TANK_STATION_COMMANDER = "none")
 	for (var/obj/structure/vehicleparts/frame/F in components)
-		for (var/obj/structure/bed/chair/drivers/D in F.loc)
+		for (var/obj/structure/bed/chair/drivers/D in storey_contents(F.loc, F))
 			.[TANK_STATION_DRIVER] = tank_hud_seat_state(D.buckled_mob, .[TANK_STATION_DRIVER])
 	if (T && !QDELETED(T))
 		if (T.gunner_seat)

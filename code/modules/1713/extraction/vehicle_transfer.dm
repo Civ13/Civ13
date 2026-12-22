@@ -228,7 +228,7 @@
 		if (!axis || consumed || !axis.engine || get_turf(axis) != origin || axis.moving || axis.currentspeed || axis.movement_processes || axis.transforming_vehicle || axis.driver || axis.engine.on) return FALSE
 		var/count = 0
 		for (var/turf/T in tiles)
-			for (var/atom/movable/O in T)
+			for (var/atom/movable/O in T) // any storey: nothing foreign may be over the vehicle either
 				if (istype(O, /atom/movable/lighting_overlay) || (ignore_ground && vehicle_storage_ground(O))) continue
 				if (!(O in parts) || locations[O] != T || !linked(O, axis)) return FALSE
 				count++
