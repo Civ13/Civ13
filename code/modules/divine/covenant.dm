@@ -435,6 +435,7 @@ var/global/list/divine_invocation_names = list(
 		if (C.ckey in R.covenant.operator_ckeys)
 			to_chat(C, CHAT_TYPED(CHAT_PRAYER, "<span class='notice'>[divine_alert_text(R, C)]</span>"))
 			C << 'sound/effects/adminhelp.ogg'
+	god_window_refresh(R.covenant.deity_id) // god_window.dm
 
 // Staff see keys, karma and a Follow link; a God-role player (divine_god_role.dm) only names.
 /proc/divine_alert_text(datum/divine_use_request/R, client/C)
@@ -612,9 +613,11 @@ var/global/list/divine_invocation_names = list(
 				M.divine_vigil_member = null
 	if (R.state == "requested" || R.state == "approved")
 		R.state = "cancelled"
+	var/god = covenant ? covenant.deity_id : null
 	qdel(R)
 	if (covenant)
 		qdel(covenant)
+	god_window_refresh(god) // god_window.dm
 
 // Grants a free request at once, with no god's click, and carries it out.
 /proc/divine_use_freely(datum/divine_use_request/R)
