@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import sys
 from .bundle import write_bundle,verify_bundle
-from .configuration import preset,port_surface_preset,oceanic_preset,barren_surface_preset,validate_config
+from .configuration import preset,port_surface_preset,oceanic_preset,validate_config
 from .io import read_json,new_output,json_text
 from .river_graph import river_graph_preset
 from .source_audit import audit
@@ -18,7 +18,6 @@ def main(argv=None):
     p=commands.add_parser('preset',help='write a complete versioned config to a new JSON file')
     p.add_argument('--profile',choices=['SURFACE','OCEANIC','UNDERGROUND_CAVERN'],default='SURFACE')
     p.add_argument('--legacy',action='store_true');p.add_argument('--coast',choices=['N','S','E','W'])
-    p.add_argument('--barren',action='store_true',help='SURFACE only: dry, cold, bare variant for playable --skin barren')
     p.add_argument('--river-graph',action='store_true',help='SURFACE only: declared two-network river graph (south coast)')
     p.add_argument('--lake-rivers',action='store_true',help='OCEANIC only: some island lakes drain to the sea by a river')
     p.add_argument('--seed',default='ports-0');p.add_argument('--width',type=int,default=64);p.add_argument('--height',type=int,default=80)
@@ -38,17 +37,18 @@ def main(argv=None):
     p=commands.add_parser('playable',help='write a playable DMM (native supplies, ladders) from a verified bundle')
     p.add_argument('directory',type=Path);p.add_argument('--out',required=True,type=Path);p.add_argument('--catalog-root',type=Path)
     p.add_argument('--lapse',type=float,default=6.5,help='temperature drop in C per km of elevation, 0..10 (0 keeps the map flat-climate)')
-    p.add_argument('--skin',choices=['native','barren','moon'],default='native',help='barren (Mars): regolith ground, frozen lakes and sea, dry channels, rocks only; moon: the same with grey lunar ground (SURFACE bundles)')
     p=commands.add_parser('land',help='write an expedition land (region map and report) from a world-chart template')
     p.add_argument('--template',required=True,type=Path,help='a template JSON object, as the world chart stores it')
     p.add_argument('--out',required=True,type=Path,help='a new folder for bundle/, land.dmm and land.json')
     p.add_argument('--catalog-root',type=Path)
     p.add_argument('--lapse',type=float,default=6.5)
     p.add_argument('--full-bundle',action='store_true',help='also keep the typed IR and sidecar in bundle/ (hundreds of megabytes for a large land)')
-    p=commands.add_parser('survey',help='write the coarse survey map a mission console shows, from a SURFACE bundle')
-    p.add_argument('directory',type=Path);p.add_argument('--out',required=True,type=Path);p.add_argument('--catalog-root',type=Path)
-    p.add_argument('--cell-tiles',type=int,default=5,help='tiles per survey cell, 1..16')
-    p=commands.add_parser('survey-check',help='exit 0 when a survey map was drawn from this bundle, 1 when not')
+    p=commands.add_parser('body',help='write the Moon or Mars: region map, survey map, manifest and report')
+    p.add_argument('--body',choices=['moon','mars'],required=True);p.add_argument('--seed',required=True)
+    p.add_argument('--width',type=int,default=320);p.add_argument('--height',type=int,default=320)
+    p.add_argument('--out',required=True,type=Path,help='a new folder for map.dmm, survey.json, seed.manifest.json and report.json')
+    p.add_argument('--catalog-root',type=Path)
+    p=commands.add_parser('survey-check',help='exit 0 when a survey map was drawn from this body folder, 1 when not')
     p.add_argument('directory',type=Path);p.add_argument('--survey',required=True,type=Path);p.add_argument('--catalog-root',type=Path)
     p=commands.add_parser('audit-source',help='read-only classic map/source audit')
     p.add_argument('--catalog-root',type=Path);p.add_argument('--reference-image',type=Path)
@@ -59,11 +59,9 @@ def main(argv=None):
     try:
         if a.command=='preset':
             if a.profile!='SURFACE' and a.coast is not None:raise ValueError('--coast is a SURFACE-only control')
-            if a.barren and (a.profile!='SURFACE' or a.legacy):raise ValueError('--barren is a non-legacy SURFACE-only control')
-            if a.river_graph and (a.profile!='SURFACE' or a.legacy or a.barren or a.coast not in (None,'S')):raise ValueError('--river-graph is a non-legacy south-coast SURFACE control')
+            if a.river_graph and (a.profile!='SURFACE' or a.legacy or a.coast not in (None,'S')):raise ValueError('--river-graph is a non-legacy south-coast SURFACE control')
             if a.lake_rivers and (a.profile!='OCEANIC' or a.legacy):raise ValueError('--lake-rivers is a non-legacy OCEANIC-only control')
             c=port_surface_preset(a.seed,a.width,a.height,sea_side=a.coast or 'S') if a.profile=='SURFACE' and not a.legacy else preset(a.profile,a.seed)
-            if a.barren:c=barren_surface_preset(a.seed,a.width,a.height,sea_side=a.coast or 'S')
             if a.river_graph:c=river_graph_preset(a.seed,a.width,a.height)
             if a.profile=='OCEANIC' and not a.legacy:c=oceanic_preset(a.seed,a.width,a.height,lake_rivers=a.lake_rivers)
             if a.profile!='SURFACE' or a.legacy:c['dimensions'].update(width=a.width,height=a.height)
@@ -93,13 +91,13 @@ def main(argv=None):
         elif a.command=='verify':result=verify_bundle(a.directory,a.catalog_root)
         elif a.command=='playable':
             from .playable import write
-            result=write(a.directory,a.out,a.catalog_root,a.lapse,a.skin)
+            result=write(a.directory,a.out,a.catalog_root,a.lapse)
         elif a.command=='land':
             from .land import build_land
             result=build_land(read_json(a.template),a.out,a.catalog_root,a.lapse,a.full_bundle)
-        elif a.command=='survey':
-            from .survey import write as survey_write
-            result=survey_write(a.directory,a.out,a.catalog_root,a.cell_tiles)
+        elif a.command=='body':
+            from .bodies import body_config,write as body_write
+            result=body_write(body_config(a.body,a.seed,a.width,a.height),a.out,a.catalog_root)
         elif a.command=='survey-check':
             from .survey import check as survey_check
             result=survey_check(a.directory,a.survey,a.catalog_root)

@@ -1433,6 +1433,10 @@ var/global/list/human_face_icon_cache = list()
 		if (t_icon != r_hand.icon_override)
 			t_state = r_hand.sprite_state_for(t_icon, t_state)
 
+		if (istype(r_hand, /obj/item/weapon/reagent_containers/food/drinks) && !icon_has_state(t_icon, t_state))
+			t_icon = held_drink_icon(r_hand, TRUE)
+			t_state = ""
+
 		//apply color
 		var/image/standing = image(icon = t_icon, icon_state = t_state, layer = layer+0.02)
 		standing.color = r_hand.color
@@ -1481,6 +1485,10 @@ var/global/list/human_face_icon_cache = list()
 			t_icon = INV_L_HAND_DEF_ICON
 		if (t_icon != l_hand.icon_override)
 			t_state = l_hand.sprite_state_for(t_icon, t_state)
+
+		if (istype(l_hand, /obj/item/weapon/reagent_containers/food/drinks) && !icon_has_state(t_icon, t_state))
+			t_icon = held_drink_icon(l_hand, FALSE)
+			t_state = ""
 
 		//apply color
 		var/image/standing = image(icon = t_icon, icon_state = t_state, layer = layer+0.02)

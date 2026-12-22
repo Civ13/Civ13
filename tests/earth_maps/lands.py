@@ -46,6 +46,8 @@ def americas_form(spec):
     out['islands'] = [(line(poly), factor) for poly, factor in spec.get('islands', [])]
     for key in ('land_strokes', 'sea_strokes', 'mountains', 'passes'):
         out[key] = [(line(points), width) for points, width in spec.get(key, [])]
+    out['fjords'] = [(line(points), w0, w1) for points, w0, w1 in spec.get('fjords', [])]
+    out['shelves'] = [line(poly) for poly in spec.get('shelves', [])]
     out['massifs'] = [line(poly) for poly in spec.get('massifs', [])]
     out['volcanoes'] = [pt((lon, lat)) + (r,) for lon, lat, r in spec.get('volcanoes', [])]
     out['rivers'] = [(line(points), w0, w1) for points, w0, w1 in spec.get('rivers', [])]

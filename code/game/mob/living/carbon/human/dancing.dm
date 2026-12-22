@@ -35,7 +35,7 @@
 
 /mob/living/human
 	/// The pieces this person is drawn with while their limbs move, or null.
-	var/tmp/obj/effect/dance_rig/dance_rig = null
+	var/tmp/obj/effect/dance_rig/dance_rig = null // owned
 
 /// One moving piece of a dancer.
 /obj/effect/dance_piece
@@ -86,12 +86,12 @@
 	should_save = FALSE
 	vis_flags = VIS_INHERIT_ID | VIS_INHERIT_PLANE
 	appearance_flags = KEEP_TOGETHER | RESET_ALPHA | PIXEL_SCALE
-	var/mob/living/human/owner = null
-	var/obj/effect/dance_source/source = null
+	var/mob/living/human/owner = null // holder
+	var/obj/effect/dance_source/source = null // owned
 	/// A second picture without the garment, for the forearms of someone whose skirt covers their hands.
-	var/obj/effect/dance_source/bare_source = null
-	var/obj/effect/dance_body/body = null
-	var/obj/effect/dance_shadow/shadow = null
+	var/obj/effect/dance_source/bare_source = null // owned
+	var/obj/effect/dance_body/body = null // owned
+	var/obj/effect/dance_shadow/shadow = null // owned
 	/// Piece name = /obj/effect/dance_piece
 	var/list/pieces = list()
 	var/dance = null
@@ -132,6 +132,9 @@
 	var/list/holds = list()
 	/// Set while the dance itself moves the dancer to the next tile.
 	var/striding = FALSE
+	/// The dance that carries on while its dancer walks (dance_walks), and how many rounds of a dance are done.
+	var/manner = null
+	var/rounds = 0
 	/// Tiles the dance has walked away from where it began.
 	var/strut_out = 0
 
@@ -211,13 +214,15 @@
 
 /// Lets go of the rig and the controls when this person is deleted.
 /mob/living/human/proc/limb_rig_drop()
-	limb_helm = null
+	SET_WEAK(limb_helm, null)
 	if (dance_rig)
 		qdel(dance_rig)
 
 /// Puts the limbs back at rest and drops the rig a little later, unless something else moves them first.
 /obj/effect/dance_rig/proc/rest(time = 1.5)
 	set waitfor = FALSE
+	manner = null
+	still_hammock()
 	var/me = ++run
 	mode = LIMBS_IDLE
 	leave_group()
@@ -237,8 +242,8 @@
 /// Takes the dancer out of their couple or group.
 /obj/effect/dance_rig/proc/leave_group()
 	if (partner)
-		partner.partner = null
-		partner = null
+		SET_WEAK_ON(partner, partner, null)
+		SET_WEAK(partner, null)
 	if (crew)
 		crew.rigs -= src
 		crew = null
@@ -468,6 +473,7 @@ var/global/list/dance_hold_cache = null
 //   r_short, l_short, r_ashort, l_ashort   pixels a leg or an arm is drawn shorter, pointing at the viewer or away
 //   steady  1 keeps the trunk level however the legs bend, with the legs stretched to reach the ground
 //   swish   degrees the skirt swings
+//   tip     degrees a drink in the hand is tipped towards the mouth
 //   float   1 turns about the waist in mid-air instead of being set down on the ground
 //   squash  how much shorter the whole body is, 0 to 1
 // The body drops by itself when both legs bend, so the lowest foot stays on the ground.
@@ -476,6 +482,7 @@ var/global/list/dance_hold_cache = null
 	var/side = facing & (EAST | WEST)
 	var/mirror = (facing == NORTH || facing == WEST) ? -1 : 1
 	var/mid = side ? 0 : -0.5
+	var/cup = mode == LIMBS_DANCE || mode == LIMBS_GAIT ? cup_side() : null
 	// Clockwise raises the limb on the left of the screen, and a limb pointing west.
 	var/list/sign = side ? list("r" = -mirror, "l" = -mirror) : list("r" = mirror, "l" = -mirror)
 	var/list/out = list()
@@ -543,6 +550,9 @@ var/global/list/dance_hold_cache = null
 				if (!side && (mode == LIMBS_DANCE || mode == LIMBS_ONCE))
 					// The wrist keeps a blade or a cup up and away from the face as the arm rises. A blow at the shield brings it across.
 					turn = mode == LIMBS_DANCE && sign[s] * fore < 0 ? 0 : fore * -0.3
+				if (cup == s)
+					// A drink stays level, except when it's drunk.
+					turn = (owner.lying ? -90 : 0) + P["tip"] * (side ? -mirror : -sign[s])
 				var/list/fist = dance_turned(0, (DANCE_FIST_Y - DANCE_ELBOW_Y) * arm_length, fore)
 				out["[s]_held"] = dance_joint_matrix(hold[1], hold[2], list(elbow[1] + shoulder[1] + fist[1] + (hold[1] - elbow_x) * apart, elbow[2] + shoulder[2] + fist[2] + (hold[2] - DANCE_FIST_Y) * apart), turn)
 		if (pieces["tune"])
@@ -583,7 +593,7 @@ var/global/list/dance_hold_cache = null
 
 /// Moves every piece from the last pose to a new one over time.
 /obj/effect/dance_rig/proc/strike(list/target, time, kind)
-	var/list/keys = list("hip", "lean", "head", "nod", "r_arm", "r_elbow", "l_arm", "l_elbow", "r_leg", "r_knee", "l_leg", "l_knee", "hop", "flare", "x", "y", "spin", "squash", "r_short", "l_short", "r_ashort", "l_ashort", "steady", "swish", "float")
+	var/list/keys = list("hip", "lean", "head", "nod", "r_arm", "r_elbow", "l_arm", "l_elbow", "r_leg", "r_knee", "l_leg", "l_knee", "hop", "flare", "x", "y", "spin", "squash", "r_short", "l_short", "r_ashort", "l_ashort", "steady", "swish", "float", "tip")
 	if (!target)
 		return // a held pose
 	var/list/from = pose.Copy()
@@ -639,7 +649,7 @@ var/global/list/dance_hold_cache = null
 
 /// Returns TRUE while the dancer can go on.
 /obj/effect/dance_rig/proc/can_go_on()
-	if (QDELETED(src) || !owner || !owner.dance_can(dance in dance_seated()))
+	if (QDELETED(src) || !owner || !owner.dance_can(dance in dance_seated(), dance in dance_lounging()))
 		return FALSE
 	// Their own steps end a dance; those the dance takes do not.
 	return owner.loc == spot && owner.step_x == spot_x && owner.step_y == spot_y
@@ -657,6 +667,8 @@ var/global/list/dance_hold_cache = null
 	mode = LIMBS_DANCE
 	grip = 0.45
 	strut_out = 0
+	rounds = 0
+	manner = null
 	find_holds()
 	mark_spot()
 	// Every move ends at a time counted from the start, so a beat that is not a whole number of ticks never drifts.
@@ -698,9 +710,15 @@ var/global/list/dance_hold_cache = null
 			sleep(end - world.time)
 			if (run != me)
 				return
+		rounds++
+		if (!crew && (dance in dance_single()))
+			rest()
+			return
 
-/// Returns TRUE when this person can dance here and now.
-/mob/living/human/proc/dance_can(seated = FALSE)
+/// Returns TRUE when this person can dance here and now, sitting down when seated is set, or lying in a hammock when lounging is.
+/mob/living/human/proc/dance_can(seated = FALSE, lounging = FALSE)
+	if (lounging)
+		return lying && !handcuffed && istype(buckled, /obj/structure/bed/hammock) && limbs_can()
 	if (!seated && (buckled || riding))
 		return FALSE
 	if (lying || prone || handcuffed || legcuffed || weakened || stunned || paralysis || pulledby || pulling)
@@ -715,9 +733,9 @@ var/global/list/dance_hold_cache = null
 
 /// Starts a dance by name, or stops the one going on when dance_name is null. Returns TRUE when a dance started.
 /mob/living/human/proc/start_dance(dance_name, beat = 0, start_at = 0)
-	if (dance_rig && dance_rig.mode == LIMBS_DANCE && !dance_name)
+	if (!dance_name && dancing())
 		dance_rig.rest()
-	if (!dance_name || !(dance_name in dance_names()) || !dance_can(dance_name in dance_seated()))
+	if (!dance_name || !(dance_name in dance_names()) || !dance_can(dance_name in dance_seated(), dance_name in dance_lounging()))
 		return FALSE
 	var/obj/effect/dance_rig/R = limb_rig()
 	R.leave_group()
@@ -734,8 +752,8 @@ var/global/list/dance_hold_cache = null
 
 /// Makes a couple of two people dancing a couple's dance beside each other: the first one leads, and both start again together.
 /obj/effect/dance_rig/proc/pair_with(obj/effect/dance_rig/other)
-	partner = other
-	other.partner = src
+	SET_WEAK(partner, other)
+	SET_WEAK_ON(other, partner, src)
 	other.leads = TRUE
 	leads = FALSE
 	other.pose = list()

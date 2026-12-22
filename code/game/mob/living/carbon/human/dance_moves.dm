@@ -18,7 +18,7 @@
 		// Sitting, riding, rowing, carrying.
 		"seat bop", "seat wave", "saddle bop", "row", "carry bop",
 		// Two people.
-		"tango", "swing", "high five") + dance_scene_names()
+		"tango", "swing", "high five") + dance_scene_names() + dance_easy_names()
 
 /// Returns a pose from short names: right and left arm, elbow, leg and knee, then the trunk and the whole body. See DANCE_POSE in dancing.dm.
 /proc/dance_pose(ra, re, la, le, rl, rk, ll, lk, hip, lean, head, nod, hop, flare, x, y, spin, squash)
@@ -410,7 +410,7 @@
 		if ("tango", "swing", "high five")
 			return dance_couple(dance, R)
 		else
-			return dance_scene_steps(dance, R)
+			return (dance in dance_easy_names()) ? dance_easy_steps(dance, R) : dance_scene_steps(dance, R)
 
 /// Returns two beats of walking on, dancing, one tile the way given.
 /proc/dance_strut(way, cue = "stride")
@@ -470,8 +470,11 @@
 			. += list(list(0.5, "ease", way, dance_pose(ra = 38, re = -85, la = 38, le = -85, rl = 8, ll = 8, hip = f * 2, x = dx, y = dy)), list(0.5, "ease", 0, dance_pose(ra = 38, re = -85, la = 38, le = -85, rl = 8, rk = -10, ll = 8, lk = -10, hip = f * -3, x = dx + f * 2, y = dy)), list(1, "ease", 0, wind))
 
 // Small touches a step can set off, all from pictures the game already has.
-/// Plays a dance step's extra: "tick", "dust", "money", "stride" to walk on, "stride back" to where the dance began, "stride on" in a line of people, "stride slow" in twice the time, or "stride away" backwards.
+/// Plays a dance step's extra: "swing" and an eighth in a hammock, "tick", "dust", "money", "stride" to walk on, "stride back" to where the dance began, "stride on" in a line of people, "stride slow" in twice the time, or "stride away" backwards.
 /obj/effect/dance_rig/proc/dance_cue(cue)
+	if (copytext(cue, 1, 6) == "swing")
+		swing_hammock(text2num(copytext(cue, 7)))
+		return
 	switch (cue)
 		if ("stride")
 			if (stride(2 * beat))
@@ -563,7 +566,7 @@
 	for (var/end = world.time + time * 0.5, world.time < end, sleep(world.tick_lag))
 		if (run != me || !owner)
 			return
-		if (!(locate(/mob/living) in get_step(owner, facing)))
+		if (!storey_locate(/mob/living, get_step(owner, facing), owner))
 			stride(time)
 			return
 

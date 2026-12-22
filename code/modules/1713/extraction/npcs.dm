@@ -88,12 +88,13 @@
 		return FALSE
 	Shoot(atom/target)
 		if (!gun || stat != CONSCIOUS || !target) return
-		var/obj/item/projectile/P = gun.consume_next_projectile()
-		if (!P)
-			shots = 0
-			return
-		gun.process_projectile(P, src, target, "chest")
-		gun.handle_post_fire(src)
+		for (var/i in 1 to burst)
+			var/obj/item/projectile/P = gun.consume_next_projectile()
+			if (!P)
+				if (i == 1 && !reload()) shots = 0
+				return
+			gun.process_projectile(P, src, target, "chest")
+			gun.handle_post_fire(src)
 	proc/provoke(mob/living/attacker)
 		if (attacker && attacker != src && attacker.z == z && storey_connected(src, attacker) && extraction_mission_z(attacker.z) && attacker.stat != DEAD)
 			if (ishuman(attacker)) SET_WEAK(last_hurt_by, attacker)
@@ -132,12 +133,14 @@
 					if (S.profile["state"] != "raid" || !H || H.stat == DEAD || H.z != z || storey_blocks(src, H) || !extraction_mission_z(H.z)) continue
 					if (!contractor && S.profile["raid_faction"] != "PMC" && !extraction_scavs_hate(S.profile)) continue
 					if (!contractor && extraction_scavs_like(S.profile)) continue
+					if (get_dist(src, H) > M.notice_range(H)) continue
 					var/distance = get_dist(src, H)
 					if (distance < best_distance && (H in view(12, src)))
 						chosen = H
 						best_distance = distance
 				for (var/mob/living/simple_animal/hostile/human/extraction/N in M.npcs)
 					if (N == src || N.stat == DEAD || N.z != z || storey_blocks(src, N) || !extraction_mission_z(N.z) || (contractor ? N.contractor : !N.contractor)) continue
+					if (get_dist(src, N) > M.notice_range(N)) continue
 					var/distance = get_dist(src, N)
 					if (distance < best_distance && (N in view(12, src)))
 						chosen = N
@@ -177,7 +180,7 @@
 		var/obj/map_metadata/extraction_survival/M = map
 		if (istype(M) && !death_registered)
 			death_registered = TRUE
-			M.credit_kill(last_hurt_by?.extraction_session, contractor ? "contractor" : "scavenger")
+			M.credit_kill(last_hurt_by?.extraction_session, enemy_kind())
 			SET_WEAK(last_hurt_by, null)
 			M.npcs -= src
 			M.npc_corpses[src] = world.time + 5 MINUTES

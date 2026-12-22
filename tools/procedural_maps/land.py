@@ -298,7 +298,7 @@ def build_land(t, out, catalog_root=None, lapse=DEFAULT_LAPSE, full_bundle=False
     problems = template_errors(t)
     if problems:
         raise ValueError("LAND_TEMPLATE: " + "; ".join(problems))
-    verify_types(catalog_root, "native")
+    verify_types(catalog_root)
     verify_skin_types(catalog_root)
     folder = new_output(Path(out), True)
     started = time.monotonic()
@@ -320,7 +320,7 @@ def build_land(t, out, catalog_root=None, lapse=DEFAULT_LAPSE, full_bundle=False
     with unchanged(doc, [], result["manifest"]["generation_result"]["ir_sha256"]):
         write_bundle(new_output(folder / "bundle", True), result["document"], result["manifest"], catalog_root, True, fresh=True,
                      light=not full_bundle)
-        layout, counts = playable_layout(doc, "native")
+        layout, counts = playable_layout(doc)
         placed = dress(doc, layout, t["biome"], t["seed"], result["sketch"])
         profile = elevation_profile(doc, lapse, {"SURFACE": LAND_Z})
         apply_elevation(layout, profile, EXPEDITION_METADATA)
