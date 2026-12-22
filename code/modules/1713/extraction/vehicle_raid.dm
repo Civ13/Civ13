@@ -56,7 +56,7 @@
 	if (!record_insurance_recovery(candidate, loot) || !record_insurance_recovery(candidate, vehicle["cargo"])) return FALSE
 	if (!service.store.recovery_ownership_clear(owner, candidate)) return FALSE
 	candidate["state"] = "home"
-	extraction_tasks_advance(candidate, "extract", map?.ID)
+	extraction_left_alive(candidate, map?.ID)
 	candidate["vehicle_returned"] = list("id" = vehicle["id"], "sequence" = sequence)
 	return commit(candidate)
 
@@ -71,7 +71,7 @@
 
 /// Returns TRUE when a vehicle may leave the mission through exit E.
 /obj/map_metadata/extraction_survival/proc/vehicle_exit_allowed(obj/effect/extraction_exit/E)
-	return E && mission_z(E.z) && !E.forbid_backpack && !istype(E, /obj/effect/extraction_exit/locked_room)
+	return E && mission_z(E.z) && !E.forbid_backpack && !E.players_only && !istype(E, /obj/effect/extraction_exit/locked_room)
 
 /// Returns TRUE when vehicle A is close enough to exit E and E accepts vehicles.
 /obj/map_metadata/extraction_survival/proc/vehicle_at_exit(obj/structure/vehicleparts/axis/A, obj/effect/extraction_exit/E)
