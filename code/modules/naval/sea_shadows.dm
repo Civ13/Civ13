@@ -105,6 +105,7 @@ var/global/list/sun_mast_swinging // lazy: masts whose shadow is swinging round 
 	var/obj/effect/sun_tree_shadow/want = sun_mast_shadow_image(icon, icon_state, dir, crows_nest ? sun_mast_height + 8 : sun_mast_height, sun_yard_height, sun_tree_angles)
 	// Over a deck (a ship's frames or a built hull's planks) it is drawn above the deck, or the deck covers it.
 	var/turf/at = get_turf(holder)
+	want = cloud_softened_shadow(want, at) // 1713/cloud_shadows.dm
 	if (want && (holder != src || (locate(/obj/structure/vehicleparts/frame) in at) || (locate(/obj/covers) in at)))
 		want = sun_mast_deck_shadow(want)
 	// A mast drawn turned with her deck: its yard's shadow lies turned with it.
