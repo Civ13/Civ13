@@ -22,7 +22,7 @@
 	wall_name = "rough rock"
 	wall_desc = "Rock, cut by pick and powder."
 	clue = "chest_stope"
-	records = list("prop" = "engineering", "fan" = "engineering", "ore" = "natural_science", "tailings" = "natural_science", "gauge" = "mathematics", "tally" = "mathematics", "miner_burnt" = "medicine", "dead_bird" = "natural_science")
+	records = list("prop" = "engineering", "fan" = "engineering", "lode" = "natural_science", "lode_gold" = "natural_science", "gauge" = "mathematics", "tally" = "mathematics", "miner_burnt" = "medicine", "dead_bird" = "natural_science")
 	rubble_tint = "#a89888"
 	climates = list("temperate", "taiga", "tundra", "semiarid", "jungle", "savanna")
 	owner_marks = FALSE

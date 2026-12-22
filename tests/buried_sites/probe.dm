@@ -502,44 +502,51 @@ var/list/buried_receipt = list()
 	var/obj/item/sea_treasure_map/ruin/dug = found[1]
 	var/obj/structure/loft_stairs/buried/S = ruin_map_open_site(dug, H)
 	buried_assert(S && QDELETED(dug), "the dig opens the site and uses the map up")
-	var/datum/buried_plan/P = buried_plan(S.plan_id)
-	var/list/kinds = list()
-	for (var/obj/structure/buried_piece/B in S.pieces)
-		var/discipline = B.record_discipline()
-		if (!discipline || (B.piece in kinds))
-			continue
-		for (var/turf/T in range(1, B))
-			if (!loft_at(T, S.storey) || T == get_turf(B) || rock_face_at(T, S.storey))
-				continue
-			H.forceMove(T)
-			H.loft_wake_on(S.storey)
-			if (B.Adjacent(H))
-				break
-		var/seen = FALSE
-		var/list/targets = find_targets(H)
-		for (var/label in targets)
-			var/list/entry = targets[label]
-			if (entry[1] == B.record_kind())
-				seen = TRUE
-				buried_assert(entry[2] == discipline, "[label] belongs to [discipline]")
-		buried_assert(seen, "[P.id]: [B.name] can be recorded from beside it")
-		var/obj/item/weapon/paper/sheet = new(get_turf(H))
-		buried_assert(commit_find(H, sheet, B.record_kind(), discipline, B.name) && sheet.find_double, "a record of [B.name] counts double")
-		qdel(sheet)
-		H.ckey = null
-		B.recorded_by(H)
-		kinds += B.piece
-	buried_receipt["[P.id] records"] = kinds
-	buried_assert(kinds.len == P.records.len, "[P.id]: everything worth recording was recorded")
-	H.loft_leave(null, "moved")
-	H.forceMove(home)
 	S.close("test")
+	var/list/plans = buried_plans()
+	for (var/id in plans)
+		S = buried_site_open(locate(75, 50, 1), id)
+		buried_record_all(S, plans[id], H)
+		H.loft_leave(null, "moved")
+		H.forceMove(home)
+		S.close("test")
 	qdel(H)
 	for (var/obj/item/sea_treasure_map/M in world)
 		qdel(M)
 	shard_group.enabled = FALSE
 	shard_group.ruins = FALSE
 	buried_same(before, "after a site was dug out with a map and recorded")
+
+/// Records everything in S that its plan P names, as H, standing next to it.
+/proc/buried_record_all(obj/structure/loft_stairs/buried/S, datum/buried_plan/P, mob/living/human/H)
+	var/list/kinds = list()
+	for (var/obj/structure/buried_piece/B in S.pieces)
+		var/discipline = B.record_discipline()
+		if (!discipline || (B.piece in kinds))
+			continue
+		for (var/turf/T in range(1, B))
+			if (!loft_walkable(T, null, S.storey))
+				continue
+			H.forceMove(T)
+			H.loft_wake_on(S.storey)
+			var/list/entry = null
+			var/list/targets = find_targets(H)
+			for (var/label in targets)
+				if (targets[label][1] == B.record_kind())
+					entry = targets[label]
+			if (!entry)
+				continue
+			buried_assert(entry[2] == discipline, "[B.name] belongs to [discipline]")
+			var/obj/item/weapon/paper/sheet = new(T)
+			buried_assert(commit_find(H, sheet, entry[1], discipline, B.name) && sheet.find_double, "a record of [B.name] counts double")
+			qdel(sheet)
+			H.ckey = "buriedscholar"
+			B.recorded_by(H)
+			H.ckey = null
+			kinds += B.piece
+			break
+	buried_receipt["[P.id] records"] = kinds
+	buried_assert(length(S.recorded["buriedscholar"]) == P.records.len, "[P.id]: no one can record its [jointext(P.records - kinds, ", ")]")
 
 /// Checks water, gates, bad air, the traps of the later sites and the old books.
 /proc/buried_works_run(turf/X, list/before)
