@@ -296,8 +296,7 @@
 	flags = FALSE
 
 	attack_verb = list("whipped")
-	var/mob/living/simple_animal/S1 = null
-	var/mob/living/simple_animal/S2 = null
+	LAZY_VAR(/mob/living/simple_animal, S1)
 	var/onedefined = FALSE
 	flammable = TRUE
 
@@ -305,8 +304,7 @@
 /obj/item/weapon/leash/proc/has_live_first_end()
 	if (onedefined && !QDELETED(S1) && S1.stat != DEAD)
 		return TRUE
-	S1 = null
-	S2 = null
+	SET_LAZY(S1, null)
 	onedefined = FALSE
 	return FALSE
 
@@ -316,13 +314,12 @@
 		to_chat(user, SPAN_WARNING("You can only tie a leash to a living animal."))
 		return
 	if (!has_first)
-		S1 = animal
+		SET_LAZY(S1, animal)
 		onedefined = TRUE
 		to_chat(user, "You tie \the [animal] with the leash.")
 	else if (S1 == animal)
 		to_chat(user, SPAN_NOTICE("The first end is already tied here. Choose another animal for the other end."))
 	else if (within_reach(S1, animal, 3))
-		S2 = animal
 		animal.npc_set_following(S1)
 		to_chat(user, "You tie \the [animal] to \the [S1] with the leash. It will now follow \the [S1].")
 		qdel(src)
@@ -336,7 +333,6 @@
 	if (!within_reach(S1, anchor, 3))
 		to_chat(user, SPAN_WARNING("\The [S1] is too far away from \the [anchor]. Bring it within three tiles."))
 		return FALSE
-	S2 = anchor
 	S1.npc_set_following(anchor)
 	S1.stop_automated_movement = TRUE
 	to_chat(user, SPAN_NOTICE("You tie \the [S1] to \the [anchor] with the leash."))

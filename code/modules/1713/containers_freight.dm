@@ -51,8 +51,8 @@
 
 /obj/structure/vehicle/motorcycle/forklift/New()
 	..()
-	fueltank = new /obj/item/weapon/reagent_containers/glass/barrel/fueltank/bike
-	engine = new /obj/structure/engine/internal/diesel
+	fueltank = new /obj/item/weapon/reagent_containers/glass/barrel/fueltank/bike(src)
+	engine = new /obj/structure/engine/internal/diesel(src)
 	engine.enginesize = 1500
 	engine.weight = 20 * (engine.enginesize / 1000)
 	engine.name = "1500cc diesel engine"

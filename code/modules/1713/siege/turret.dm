@@ -136,13 +136,13 @@
 	turret_roof_image = image(icon=ic, loc=src, pixel_x = -112, pixel_y = -112, icon_state="[turret_icon]_roof[broken]", layer=13)
 	turret_roof_image.color = turret_color
 
-/mob/var/obj/structure/turret/using_turret = null
+/mob/var/tmp/obj/structure/turret/using_turret = null
 
 /// Makes this mob start using turret o, first stopping any turret it was using.
 /mob/proc/start_using_turret(o)
 	stop_using_turret()
 	if (o && istype(o, /obj/structure/turret))
-		using_turret = o
+		SET_WEAK(using_turret, o)
 		using_turret.do_html(src)
 
 /// Stops this mob using its current turret and clears its aiming line.
@@ -151,7 +151,7 @@
 		using_turret.clear_aiming_line(src)
 		to_chat(src, SPAN_NOTICE("You have stopped using the [using_turret.name]."))
 		GLOB.nanomanager.close_user_uis(src, using_turret)
-		using_turret = null
+		SET_WEAK(using_turret, null)
 
 /// Places mob M into the turret, handling vehicle changes.
 /obj/structure/turret/proc/place_user(var/mob/living/M)

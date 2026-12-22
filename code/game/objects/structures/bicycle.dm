@@ -212,7 +212,7 @@ var/global/list/region_edge_bikes
 		user.remove_from_mob(dwheel)
 		dwheel.forceMove(src)
 		return
-	driver = user
+	SET_LAZY(driver, user)
 	user.driver = TRUE
 	user.driver_vehicle = src
 	ontop += user
@@ -349,7 +349,7 @@ var/global/list/region_edge_bikes
 		H.driver = FALSE
 		H.driver_vehicle = null
 		ontop -= H
-		driver = null
+		SET_LAZY(driver, null)
 		H.pixel_y = 0
 		update_overlay()
 	return ..()

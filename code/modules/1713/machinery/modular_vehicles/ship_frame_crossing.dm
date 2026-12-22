@@ -143,6 +143,6 @@
 	if (!W)
 		return
 	H.forceMove(get_turf(W))
-	W.user = H
+	SET_WEAK_ON(W, user, H)
 
 #undef SHIP_FRAME_CROSSING_RETRY

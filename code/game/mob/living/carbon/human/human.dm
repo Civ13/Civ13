@@ -1499,7 +1499,7 @@
 	var/obj/item/weapon/gun/projectile/automatic/stationary/HMG = using_object
 	if (istype(HMG) && HMG.used_by_mob == src && loc != get_turf(HMG))
 		HMG.stopped_using(src)
-		HMG.used_by_mob = null
+		SET_WEAK_ON(HMG, used_by_mob, null)
 // reset all zooms - called from Life(), Weaken(), ghosting and more
 
 /// Resets all zooms and looking, such as scopes and stationary guns, when this human is knocked out, dead or forced to.
@@ -1516,5 +1516,5 @@
 	var/obj/item/weapon/gun/projectile/automatic/stationary/HMG = using_object
 	if (istype(HMG) && HMG.used_by_mob == src && (loc != get_turf(HMG) || forced))
 		HMG.stopped_using(src)
-		HMG.used_by_mob = null
+		SET_WEAK_ON(HMG, used_by_mob, null)
 		return

@@ -16,7 +16,7 @@
 	powerneeded = 1
 	var/mainbody = ""
 	var/mainmenu = ""
-	var/mob/user
+	var/tmp/mob/user
 
 	var/list/programs = list()
 
@@ -111,7 +111,7 @@
 		powered = FALSE
 		active_console_program = null
 		console_session_generation++
-		user = null
+		SET_WEAK(user, null)
 		if (powersource)
 			powersource.update_power(-powerneeded,1,src)
 		to_chat(H, "You power off the [src].")

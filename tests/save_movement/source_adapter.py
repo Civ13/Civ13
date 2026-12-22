@@ -105,6 +105,9 @@ def project(source, declaration, args, env, method=False, *, defines=None):
             continue
         indent = len(code) - len(code.lstrip('\t'))
         code = code.strip()
+        # A lazy or weak link (code/datums/lazy_fields.dm) reads and writes as the field itself here.
+        code = re.sub(r'^SET_(?:LAZY|WEAK)\((\w+), (.+)\)$', r'\1 = \2', code)
+        code = re.sub(r'^SET_(?:LAZY|WEAK)_ON\(([^,]+), (\w+), (.+)\)$', r'\1.\2 = \3', code)
         # DM article macros are opaque message text at the fake output boundary.
         code = code.replace('\\The', '\\\\The').replace('\\the', '\\\\the')
         typed_loop = re.fullmatch(r'for\s*\(var/([\w/]+)/(\w+) in (.*)\)', code)

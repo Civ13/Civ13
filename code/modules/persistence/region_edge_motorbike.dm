@@ -59,7 +59,7 @@
 		H.remove_from_mob(V.dwheel)
 		V.dwheel.forceMove(V)
 		return FALSE
-	V.driver = H
+	SET_LAZY_ON(V, driver, H)
 	H.driver = TRUE
 	H.driver_vehicle = V
 	V.ontop |= H
@@ -85,7 +85,7 @@
 	H.driver = FALSE
 	V.unbuckle_mob()
 	H.driver_vehicle = null
-	V.driver = null
+	SET_LAZY_ON(V, driver, null)
 	H.update_icons()
 	V.update_overlay()
 	V.update_icon()

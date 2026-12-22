@@ -67,7 +67,7 @@
 	var/lamps = FALSE
 	var/oxygen_flask = SUBMERSIBLE_FLASK
 	// The bay it is docked in, or null.
-	var/obj/docked = null
+	LAZY_VAR(/obj, docked)
 	var/tmp/mob/living/pilot = null // carried
 	var/tmp/datum/habitat_ledger/cabin_air = null
 	var/tmp/next_move = 0
@@ -95,7 +95,7 @@
 	set_light(0)
 	for (var/mob/living/M in crew())
 		eject(M, get_turf(src), TRUE)
-	docked = null
+	SET_LAZY(docked, null)
 	pilot = null
 	return ..()
 
@@ -337,6 +337,9 @@
 /obj/structure/submersible/relaymove(mob/user, direction)
 	if (user != pilot || user.stat || user.restrained() || busy || docked)
 		return FALSE
+	if (anchored) // her bay was destroyed around her
+		anchored = FALSE
+		update_icon()
 	if (world.time < next_move)
 		return FALSE
 	set_dir(direction)
@@ -455,7 +458,7 @@
 	if (dock_refusal(bay))
 		return FALSE
 	var/from_storey = storey_fitting
-	docked = bay
+	SET_LAZY(docked, bay)
 	anchored = TRUE
 	// In a module's moon pool down the water storeys she stays on its storey (submersible_storeys.dm).
 	var/bay_storey = istype(bay, /obj/structure/habitat_core) ? sea_storey_bay_storey(bay) : 0
@@ -479,7 +482,7 @@
 	if (!out || (istype(pool) && sea_zone_for_storey(pool.storey_fitting) > depth_rating()))
 		return FALSE
 	var/obj/bay = docked
-	docked = null
+	SET_LAZY(docked, null)
 	anchored = FALSE
 	var/out_storey = sea_storey_bay_storey(bay) // submersible_storeys.dm
 	if (aloft_in)

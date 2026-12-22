@@ -16,7 +16,7 @@
 				var/atom/follow_target = dog.following
 				if (follow_target && (QDELETED(follow_target) || !get_turf(follow_target)) && !ecology_animal_frozen(dog))
 					if (dog.walking_to == follow_target)
-						dog.walking_to = null
+						SET_LAZY_ON(dog, walking_to, null)
 					dog.following = null
 				if (dog.stat == CONSCIOUS && dog.walking_to && !ecology_animal_frozen(dog))
 					if (ismob(dog.walking_to))

@@ -14,15 +14,15 @@
 	w_class = ITEM_SIZE_LARGE
 	action_button_name = "Remove/Replace Paddles"
 
-	var/obj/item/weapon/shockpaddles/linked/paddles
+	LAZY_VAR(/obj/item/weapon/shockpaddles/linked, paddles)
 	var/obj/item/weapon/cell/bcell = null // carried
 
 /obj/item/weapon/defibrillator/New()
 	..()
 	if(ispath(paddles))
-		paddles = new paddles(src, src)
+		SET_LAZY(paddles, new paddles(src, src))
 	else
-		paddles = new(src, src)
+		SET_LAZY(paddles, new /obj/item/weapon/shockpaddles/linked(src, src))
 
 	if(ispath(bcell))
 		bcell = new bcell(src)
@@ -493,7 +493,7 @@
 	if(base_unit)
 		//ensure the base unit's icon updates
 		if(base_unit.paddles == src)
-			base_unit.paddles = null
+			SET_LAZY_ON(base_unit, paddles, null)
 			base_unit.update_icon()
 		base_unit = null
 	return ..()

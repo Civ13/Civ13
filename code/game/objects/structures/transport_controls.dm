@@ -90,7 +90,7 @@
 /obj/structure/vehicle/proc/take_driver_seat(var/mob/living/human/user)
 	user.driver = TRUE
 	user.driver_vehicle = src
-	driver = user
+	SET_LAZY(driver, user)
 	if (user.buckled != src)
 		buckle_mob(user)
 	updatepassdir()
@@ -99,7 +99,7 @@
 
 /obj/structure/vehicle/boat/take_driver_seat(var/mob/living/human/user)
 	if (currentcap == user)
-		currentcap = null
+		SET_LAZY(currentcap, null)
 	..()
 
 // A driver who dies gives up the driver's place: the controls go back to the
@@ -117,7 +117,7 @@
 	ontop -= H
 	H.driver = FALSE
 	H.driver_vehicle = null
-	driver = null
+	SET_LAZY(driver, null)
 	if (H.buckled == src)
 		H.buckled = null
 		H.anchored = initial(H.anchored)

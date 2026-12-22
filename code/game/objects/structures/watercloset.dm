@@ -10,7 +10,7 @@
 	var/open = FALSE			//if the lid is up
 	var/cistern = FALSE			//if the cistern bit is open
 	var/w_items = FALSE			//the combined w_class of all the items in the cistern
-	var/mob/living/swirlie = null	//the mob being given a swirlie
+	var/tmp/mob/living/swirlie = null	//the mob being given a swirlie
 	not_movable = TRUE
 	not_disassemblable = FALSE
 
@@ -136,11 +136,11 @@
 					return
 				if (open && !swirlie)
 					user.visible_message("<span class='danger'>[user] starts to give [GM.name] a swirlie!</span>", "<span class='notice'>You start to give [GM.name] a swirlie!</span>")
-					swirlie = GM
+					SET_WEAK(swirlie, GM)
 					if (do_after(user, 30, src))
 						user.visible_message("<span class='danger'>[user] gives [GM.name] a swirlie!</span>", "<span class='notice'>You give [GM.name] a swirlie!</span>", "You hear a toilet flushing.")
 						GM.adjustOxyLoss(5)
-					swirlie = null
+					SET_WEAK(swirlie, null)
 				else
 					user.visible_message("<span class='danger'>[user] slams [GM.name] into \the [src]!</span>", "<span class='notice'>You slam [GM.name] into the [src]!</span>")
 					GM.adjustBruteLoss(8)

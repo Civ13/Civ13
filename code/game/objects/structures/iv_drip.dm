@@ -4,7 +4,7 @@
 	icon_state = "iv_drip_unhooked"
 	anchored = FALSE
 	density = FALSE // You can pass through IV drips.
-	var/mob/living/human/attached = null
+	LAZY_VAR(/mob/living/human, attached)
 	var/mode = TRUE // TRUE is injecting, FALSE is taking blood.
 	var/obj/item/weapon/reagent_containers/beaker = null // carried
 
@@ -90,7 +90,7 @@
 
 /// Sets the patient attached to the drip and updates its icon.
 /obj/structure/iv_drip/proc/set_attached_patient(mob/living/human/patient)
-	attached = patient
+	SET_LAZY(attached, patient)
 	update_icon()
 	iv_drip_wake()
 

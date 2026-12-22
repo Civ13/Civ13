@@ -278,14 +278,14 @@
 								var/obj/item/weapon/paper_bin/police/PAR = first_police_paper_bin()
 								if (PAR)
 									var/obj/item/weapon/paper/police/warrant/SW = new /obj/item/weapon/paper/police/warrant(PAR.loc)
-									SW.tgt_mob = H
+									SET_LAZY_ON(SW, tgt_mob, H)
 									SW.tgt = H.real_name
 									SW.tgtcmp = H.civilization
 									SW.reason = reason
 									PAR.add(SW)
 									SW.spawntimer = 12000
 								var/obj/item/weapon/paper/police/warrant/SW2 = new /obj/item/weapon/paper/police/warrant(null)
-								SW2.tgt_mob = H
+								SET_LAZY_ON(SW2, tgt_mob, H)
 								SW2.tgt = H.real_name
 								SW2.tgtcmp = H.civilization
 								SW2.reason = reason
@@ -307,7 +307,7 @@
 	New()
 		..()
 		if(mg)
-			mg.mount = src
+			SET_LAZY_ON(mg, mount, src)
 			mg.nothrow = TRUE
 			mg.nodrop = TRUE
 			mg.recoil = 1
@@ -722,7 +722,6 @@
 	New()
 		..()
 		SET_LAZY(periscope, new/obj/item/weapon/attachment/scope/adjustable/binoculars/periscope(src))
-		periscope.commanderchair = src
 
 /// Connects this commander seat to origin_turret.
 /obj/structure/bed/chair/commander/proc/setup(var/obj/structure/turret/origin_turret)
@@ -819,7 +818,6 @@
 	New()
 		..()
 		SET_LAZY(periscope, new/obj/item/weapon/attachment/scope/adjustable/binoculars/periscope/naval(src))
-		periscope.commanderchair = src
 
 ///////COMMANDER NVG////////
 
@@ -834,7 +832,6 @@
 	New()
 		..()
 		SET_LAZY(periscope, new/obj/item/weapon/attachment/scope/adjustable/binoculars/periscope(src))
-		periscope.commanderchair = src
 
 /obj/structure/bed/chair/commander/nvg/post_buckle_mob()
 	if (buckled_mob)

@@ -10,7 +10,7 @@
 	var/max_distance = 0
 	var/high_distance = 0
 	var/high = TRUE
-	var/mob/user = null
+	var/tmp/mob/user = null
 	var/list/aiming_images = list()
 	var/list/obj/item/cannon_ball/loaded = new/list()
 	var/max_loaded = 1
@@ -33,8 +33,8 @@
 	var/broken = FALSE
 	var/can_assemble = FALSE
 	var/assembled = TRUE
-	var/obj/structure/bed/chair/loader/loader_chair = null
-	var/obj/structure/bed/chair/gunner/gunner_chair = null
+	LAZY_VAR(/obj/structure/bed/chair/loader, loader_chair)
+	LAZY_VAR(/obj/structure/bed/chair/gunner, gunner_chair)
 	var/see_amount_loaded = FALSE
 	var/autoloader = FALSE
 	var/tmp/is_loading = FALSE // In-flight autoloader work must not survive a save.
@@ -161,11 +161,11 @@
 		else if (can_assemble && assembled)
 			if (!gunner_chair && istype(W, /obj/structure/bed/chair/gunner))
 				M.remove_from_mob(W)
-				gunner_chair = W
+				SET_LAZY(gunner_chair, W)
 				W.anchored = TRUE
 			else if (!loader_chair && istype(W, /obj/structure/bed/chair/loader))
 				M.remove_from_mob(W)
-				loader_chair = W
+				SET_LAZY(loader_chair, W)
 				W.anchored = TRUE
 	else
 		if (is_tool(W, TOOL_WELDER)) // Repair normally with a welding tool
@@ -288,40 +288,40 @@
 /obj/structure/cannon/interact(var/mob/M)
 	if (user)
 		if (!within_reach(src, user))
-			user = null
+			SET_WEAK(user, null)
 	restart:
 	var/found_gunner = FALSE
 	for (var/obj/structure/bed/chair/gunner/G in storey_contents(M.loc, M))
 		found_gunner = TRUE
 	if (!found_gunner && istype(src, /obj/structure/cannon/modern/tank) && !istype(src, /obj/structure/cannon/modern/voyage))
 		to_chat(M, SPAN_WARNING("You need to be at the gunner's position to operate \the [src]."))
-		user = null
+		SET_WEAK(user, null)
 		return
 	if (!anchored)
 		to_chat(M, SPAN_WARNING("You need to fix \the [src] to the floor to operate it."))
-		user = null
+		SET_WEAK(user, null)
 		return
 	if (user && user != M)
 		if (user.client)
 			return
 		else
-			user = null
+			SET_WEAK(user, null)
 			goto restart
 	else
-		user = M
+		SET_WEAK(user, M)
 		user.use_cannon(src)
 		update_icon()
 		do_html(user)
 
 
-/mob/var/obj/structure/cannon/using_cannon = null
+/mob/var/tmp/obj/structure/cannon/using_cannon = null
 
 /// Makes this mob use cannon O, or stops using one if O is not a cannon.
 /mob/proc/use_cannon(var/obj/O)
 	if (!O || !istype(O, /obj/structure/cannon))
-		using_cannon = null
+		SET_WEAK(using_cannon, null)
 	else
-		using_cannon = O
+		SET_WEAK(using_cannon, O)
 
 /// Stops this mob using its current cannon and clears its aiming line.
 /mob/proc/stop_using_cannon()
@@ -329,8 +329,8 @@
 		to_chat(src, "You stopped using [using_cannon.name].")
 		using_cannon.clear_aiming_line(src)
 		GLOB.nanomanager.close_user_uis(src, using_cannon)
-		using_cannon.user = null
-		using_cannon = null
+		SET_WEAK_ON(using_cannon, user, null)
+		SET_WEAK(using_cannon, null)
 
 /mob/living/human/Move()
 	stop_using_cannon()

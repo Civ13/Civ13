@@ -481,7 +481,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	H.stop_pulling()
 	H.forceMove(loc)
 	H.settle_on_tile()
-	driver = H
+	SET_LAZY(driver, H)
 	H.driver = TRUE
 	H.driver_vehicle = src
 	buckled_mob = H
@@ -522,7 +522,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 			dwheel.forceMove(src)
 		H.driver = FALSE
 		H.driver_vehicle = null
-		driver = null
+		SET_LAZY(driver, null)
 		buckled_mob = null
 		stopmovementloop()
 		H.update_icons()
@@ -620,7 +620,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	var/index = seats.Find(user)
 	if (index)
 		seats[index] = null
-	driver = user
+	SET_LAZY(driver, user)
 	user.driver = TRUE
 	user.driver_vehicle = src
 	buckled_mob = user
@@ -647,7 +647,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 		dwheel.forceMove(src)
 	old.driver = FALSE
 	old.driver_vehicle = null
-	driver = null
+	SET_LAZY(driver, null)
 	buckled_mob = null
 	take_driver_seat(user)
 	if (!user.put_in_active_hand(dwheel))

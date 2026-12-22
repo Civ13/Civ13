@@ -115,7 +115,7 @@
 		H.forceMove(get_turf(src))
 		H.driver = TRUE
 		H.driver_vehicle = src
-		driver = H
+		SET_LAZY(driver, H)
 		buckle_mob(H)
 		ontop += H
 		to_chat(H, SPAN_NOTICE("Click \the [src] to start flying!"))
@@ -179,7 +179,7 @@
 	H.driver = FALSE
 	H.driver_vehicle = null
 	unbuckle_mob()
-	driver = null
+	SET_LAZY(driver, null)
 
 	// Reset positioning
 	H.pixel_x = 0

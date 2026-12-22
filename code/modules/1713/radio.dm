@@ -14,7 +14,7 @@
 	var/transmitter = FALSE
 	var/receiver_on = TRUE
 	var/transmitter_on = FALSE
-	var/mob/user = null
+	var/tmp/mob/user = null
 	powerneeded = 5
 	var/on = FALSE
 
@@ -143,17 +143,17 @@ var/global/FREQM = rand(101,120)
 /proc/radio_interact(obj/R, mob/m)
 	if (R:user)
 		if (!in_range(R, R:user))
-			R:user = null
+			SET_WEAK_ON(R, user, null)
 	restart:
 	var/mob/current = R:user
 	if (current && current != m)
 		if (current.client)
 			return
 		else
-			R:user = null
+			SET_WEAK_ON(R, user, null)
 			goto restart
 	else
-		R:user = m
+		SET_WEAK_ON(R, user, m)
 		R:do_html(m)
 
 // The radio's window: its frequency and the switches this set has.
@@ -512,7 +512,7 @@ var/global/FREQM = rand(101,120)
 	var/transmitter = TRUE
 	var/receiver_on = TRUE
 	var/transmitter_on = TRUE
-	var/mob/user = null
+	var/tmp/mob/user = null
 	powerneeded = 0
 	var/on = FALSE
 	force = 4.0

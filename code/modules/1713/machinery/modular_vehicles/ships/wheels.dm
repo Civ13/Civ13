@@ -8,7 +8,7 @@
 	var/spamtimer = 0
 	var/lastdirchange = 0
 	var/sails_on = FALSE
-	var/mob/living/user = null
+	var/tmp/mob/living/user = null
 	var/reversed = FALSE
 
 /// Opens the ship wheel interface for m.
@@ -52,17 +52,17 @@
 /obj/structure/vehicleparts/shipwheel/interact(var/mob/m)
 	if (user)
 		if (!within_reach(src, user))
-			user = null
+			SET_WEAK(user, null)
 	if (!anchored)
 		to_chat(user, "<span class = 'danger'>You need to fix it to the floor before using.</span>")
-		user = null
+		SET_WEAK(user, null)
 	if (user && user != m)
 		if (user.client)
 			return
 		else
-			user = null
+			SET_WEAK(user, null)
 	else
-		user = m
+		SET_WEAK(user, m)
 		do_html(user)
 
 /obj/structure/vehicleparts/shipwheel/Topic(href, href_list, hsrc)

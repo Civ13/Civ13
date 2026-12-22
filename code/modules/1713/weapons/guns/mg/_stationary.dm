@@ -38,7 +38,7 @@
 	var/user_old_x = 0
 	var/user_old_y = 0
 
-	var/mob/used_by_mob = null
+	var/tmp/mob/used_by_mob = null
 
 	var/zoom_amount = 10
 	// Weight on a vehicle's frame, gun and mount together (a crewman is 40).
@@ -201,7 +201,7 @@
 		return
 	if(need_message)
 		user.visible_message(SPAN_NOTICE("[user.name] handles \the [src]."), SPAN_NOTICE("You handle \the [src]."))
-	used_by_mob = user
+	SET_WEAK(used_by_mob, user)
 	user.using_object = src
 	user.update_canmove()
 	// Free movement leaves a body at a pixel offset on its tile, and moving by
@@ -231,14 +231,14 @@
 			var/datum/action/toggle_scope/S = A
 			S.boundto = src //The lines including this line and the line below this call to two different files, could be helpful to combine the functions of the files
 			H.look_into_distance(user, TRUE, TRUE)
-			used_by_mob = user
+			SET_WEAK(used_by_mob, user)
 			break
 
 /// Has user let go of the gun and restores their pixel offset and the scope action.
 /obj/item/weapon/gun/projectile/automatic/stationary/proc/stopped_using(mob/user as mob, var/need_message = TRUE)
 	if(need_message)
 		user.visible_message(SPAN_NOTICE("[user.name] releases \the [src]."), SPAN_NOTICE("You release \the [src]."))
-	used_by_mob = null
+	SET_WEAK(used_by_mob, null)
 	user.using_object = null
 	user.update_canmove()
 	// Back to the resting offset, which also clears a shift left over from an
