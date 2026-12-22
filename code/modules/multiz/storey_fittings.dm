@@ -160,11 +160,15 @@
 	if (!storey_fitting)
 		return
 	var/obj/structure/loft/L = loft_at(get_turf(src), storey_fitting)
-	invisibility = L ? L.hide_level : storey_hide_level(storey_fitting)
+	invisibility = seen_from_below() ? 0 : L ? L.hide_level : storey_hide_level(storey_fitting)
 	layer = STOREY_FITTING_LAYER
 	// Opaque, it would darken and blind the other storeys of its tile too.
 	if (opacity)
 		set_opacity(FALSE)
+
+/// Returns whether this fitting of a storey hangs in the open, in sight from the storeys below it as well.
+/obj/proc/seen_from_below()
+	return FALSE
 
 /// Takes this fitting's look back after a load or a crossing.
 /obj/proc/storey_fitting_loaded()

@@ -20,7 +20,8 @@
 //   where no storey covers it;
 // - the room's faint pictures of a loft and of its people (loft ghosts and
 //   figures), from any storey but the ground.
-// Stairs belong to both their ends.
+// Stairs belong to both their ends, and what hangs in the open over a hall
+// (seen_from_below()) shows from every storey under it.
 //
 // Humans have this done in loft_under_sight_update (loft_storeys.dm). Ghosts
 // see every level up to 60, so every storey at once: they watch one storey,
@@ -62,6 +63,13 @@
 			if (top != view_storey && (S.storey == top || S.from_storey == top || S.storey_fitting == top))
 				continue
 		var/level = storey_from_hide_level(A.invisibility)
+		// Hung in the open: in sight from every storey below, and like the rest of its storey from above.
+		if (!level && isobj(A))
+			var/obj/O = A
+			if (O.storey_fitting > 0 && O.seen_from_below())
+				if (!earth_bound && O.storey_fitting > view_storey)
+					continue
+				level = O.storey_fitting
 		if (level)
 			if (level != view_storey && level != top)
 				.[A] = TRUE
