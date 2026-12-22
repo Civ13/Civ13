@@ -136,15 +136,15 @@
 	var/obj/O = floodlight_holder()
 	if (floodlight_source && floodlight_source != O)
 		floodlight_source.set_light(0)
-		floodlight_source = null
+		SET_WEAK(floodlight_source, null)
 	if (!O)
 		return
 	if (floodlights_lit())
 		O.set_light(SUB_FLOODLIGHT_RANGE, 1, "#e8f4ff")
-		floodlight_source = O
+		SET_WEAK(floodlight_source, O)
 	else
 		O.set_light(0)
-		floodlight_source = null
+		SET_WEAK(floodlight_source, null)
 
 /// Switches the floodlights on or off, telling user.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/set_floodlights(on, mob/user)

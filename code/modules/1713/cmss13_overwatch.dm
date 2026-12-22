@@ -141,7 +141,7 @@
 	if (watcher && watcher != user)
 		stop_watching()
 	var/obj/item/overwatch_laptop/previous = user.using_object
-	watcher = user
+	SET_WEAK(watcher, user)
 	watching = target
 	watch_from = get_turf(user)
 	icon_state = "laptop"
@@ -160,7 +160,7 @@
 /obj/item/overwatch_laptop/proc/stop_watching(message = "The feed cuts out.")
 	var/mob/living/human/user = watcher
 	var/owns_view = user && (user.using_object == src || (!user.using_object && watching && user.client && user.client.eye == watching))
-	watcher = null
+	SET_WEAK(watcher, null)
 	watching = null
 	watch_from = null
 	icon_state = "laptop_close"

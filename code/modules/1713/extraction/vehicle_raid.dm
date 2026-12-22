@@ -151,7 +151,7 @@
 		S.locked = TRUE
 		to_chat(H, "The car transfer failed after payment. Your session is frozen until staff sort it out.")
 		return FALSE
-	S.raid_vehicle = A
+	SET_WEAK_ON(S, raid_vehicle, A)
 	S.raid_vehicle_parts = S.garage_parts.Copy()
 	raid_vehicles[A] = S.raid_vehicle_parts.Copy()
 	S.garage_vehicle = null
@@ -204,7 +204,7 @@
 	for (var/owner in accounts.sessions)
 		var/datum/extraction_session/previous = accounts.sessions[owner]
 		if (previous == S || previous.raid_vehicle == A)
-			previous.raid_vehicle = null
+			SET_WEAK_ON(previous, raid_vehicle, null)
 			previous.raid_vehicle_parts.Cut()
 	raid_vehicles -= A
 	for (var/obj/item/I in player_roots(H) | T.cargo) raid_items -= I
@@ -306,7 +306,7 @@
 	for (var/owner in accounts.sessions)
 		var/datum/extraction_session/previous = accounts.sessions[owner]
 		if (previous.raid_vehicle == A)
-			previous.raid_vehicle = null
+			SET_WEAK_ON(previous, raid_vehicle, null)
 			previous.raid_vehicle_parts.Cut()
 	raid_vehicles -= A
 	for (var/obj/item/I in T.cargo) raid_items -= I

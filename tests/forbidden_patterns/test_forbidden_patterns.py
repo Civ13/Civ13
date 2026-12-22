@@ -141,6 +141,25 @@ class RatchetTests(unittest.TestCase):
         self.assertEqual(self.module.main(['--root', str(directory), '--baseline', str(baseline)]), 1)
 
 
+class AmbiguousIn(unittest.TestCase):
+    def test_flags_tests_the_compiler_groups_differently(self):
+        check = load().is_ambiguous_in
+        for line in ('\tvar/remote = action in list("a", "b")', '\tsame = "armor" in stats(S)',
+                     '\tif (raw in a || raw in b)', '\tif (done || I in .)', '\tif (x in L && y)',
+                     '\tplan.heading = drawer.dir in cardinal ? drawer.dir : NORTH', '\tif (!x in L)',
+                     '\tif (locate(src) in T || near)'):
+            self.assertTrue(check(line), line)
+
+    def test_leaves_clear_tests_alone(self):
+        check = load().is_ambiguous_in
+        for line in ('\tvar/remote = (action in list("a", "b"))', '\tif ((raw in a) || !(raw in b))',
+                     '\tfor (var/x in L)', '\tfor (var/T in path ? list() : range(2, home))',
+                     '\tvar/obj/roof/R = locate(/obj/roof) in T', '\tif (a && locate(/obj/roof) in T)',
+                     '\tvar/x = input(usr, "Which?") as null|anything in L', '\treturn x in L',
+                     '\tC = T ? locate(/obj/x) in T : null'):
+            self.assertFalse(check(line), line)
+
+
 class RepositoryContract(unittest.TestCase):
     def test_no_file_exceeds_its_baseline(self):
         module = load()
@@ -155,6 +174,7 @@ class RepositoryContract(unittest.TestCase):
     def test_zero_tolerance_patterns_have_no_baseline_rows(self):
         baseline = json.loads(BASELINE.read_text(encoding='utf-8'))['patterns']
         self.assertEqual(baseline.get('merge_marker', {}), {})
+        self.assertEqual(baseline.get('ambiguous_in', {}), {})
 
 
 class CIReportTests(unittest.TestCase):
