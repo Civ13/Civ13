@@ -679,6 +679,7 @@
 	weight = 3.8
 	ammo_type = /obj/item/ammo_casing/a765x53
 	magazine_type = /obj/item/ammo_magazine/gewehr71
+	good_mags = list(/obj/item/ammo_magazine/gewehr71)
 	equiptimer = 15
 
 /obj/item/weapon/gun/projectile/boltaction/gewehr98
