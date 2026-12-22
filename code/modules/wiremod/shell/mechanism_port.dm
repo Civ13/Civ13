@@ -15,7 +15,7 @@
 	var/links = "" // "dx,dy;...": tiles its cords are tied to (mechanisms.dm)
 	var/next_pull = 0
 	var/pull_gap = 20 // deciseconds between pulls
-	var/obj/item/circuit_component/mechanism_port/port_component
+	var/obj/item/circuit_component/mechanism_port/port_component // owned
 
 /obj/item/circuit_shell/mechanism_port/New()
 	. = ..()
@@ -88,7 +88,7 @@
 	var/datum/port/input/mode_input
 	var/datum/port/output/pulled_output
 	var/datum/port/output/thrown_output
-	var/obj/item/circuit_shell/mechanism_port/shell
+	var/obj/item/circuit_shell/mechanism_port/shell // holder
 
 /obj/item/circuit_component/mechanism_port/populate_ports()
 	mode_input = add_input_port("Mode", PORT_TYPE_OPTION, trigger = null, options = list("toggle", "throw", "throw back"))

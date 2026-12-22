@@ -645,7 +645,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		if (!persistence_movement_allowed(src, VP)) return FALSE
 		playsound(loc, 'sound/effects/lever.ogg',100, TRUE)
 		to_chat(usr, "You connect \the [src] to \the [VP].")
-		VP.axis = src
+		SET_LAZY_ON(VP, axis, src)
 		VP.anchored = TRUE
 		components += VP
 		VP.name = "[name] axis"
@@ -778,9 +778,9 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	for(var/obj/structure/vehicleparts/frame/FM in components)
 		for(var/obj/structure/vehicleparts/movement/MV in wheels)
 			if (!MV.axis && MV.x == FM.x && MV.y == FM.y && MV.z == FM.z)
-				MV.axis = src
-				MV.connected = FM
-				FM.mwheel = MV
+				SET_LAZY_ON(MV, axis, src)
+				SET_LAZY_ON(MV, connected, FM)
+				SET_LAZY_ON(FM, mwheel, MV)
 	
 	for(var/obj/structure/vehicleparts/movement/MV in wheels)
 		//Front-Right, Front-Left, Back-Right,Back-Left; FR, FL, BR, BL
@@ -1117,10 +1117,10 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	anchored = TRUE
 	density = FALSE
 	opacity = FALSE
-	var/obj/structure/vehicleparts/axis/link = null
+	LAZY_VAR(/obj/structure/vehicleparts/axis, link)
 	get_saved_vars()
 		. = ..()
-		. |= "link"
+		. |= "link_ref"
 
 	New()
 		..()

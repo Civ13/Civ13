@@ -277,7 +277,7 @@
 	var/locomotive = FALSE
 	var/list/transporting = list()
 	var/on = FALSE
-	var/obj/structure/trains/connected = null
+	LAZY_VAR(/obj/structure/trains, connected)
 	var/reversed = FALSE // coupled in back to front: runs tail first (train_heading())
 	var/tmp/moving_train = FALSE
 	var/train_weight = 1 // empty weight of this car, in loaded-wagon units
@@ -332,7 +332,7 @@
 	var/list/cars = train_consist_list(train_head())
 	for (var/i in 1 to cars.len)
 		var/obj/structure/trains/car = cars[i]
-		car.connected = (i > 1) ? cars[i - 1] : null
+		SET_LAZY_ON(car, connected, (i > 1) ? cars[i - 1] : null)
 		car.reversed = !car.reversed
 
 // Keeps the train's order the way most of its engines face, or most of its
@@ -374,9 +374,9 @@
 		var/way = motion ? travel_way(motion) : null
 		var/other_way = motion ? other.travel_way(motion) : null
 		if (ahead)
-			other.connected = null
+			SET_LAZY_ON(other, connected, null)
 		else
-			connected = null
+			SET_LAZY(connected, null)
 		playsound(loc, 'sound/effects/lever.ogg',100, TRUE)
 		to_chat(user, "You unhitch \the [src] from \the [other].")
 		settle_train_order()
@@ -427,9 +427,9 @@
 		if (turned == src)
 			mine_front = !mine_front
 	if (mine_front)
-		TR.connected = src
+		SET_LAZY_ON(TR, connected, src)
 	else
-		connected = TR
+		SET_LAZY(connected, TR)
 	settle_train_order()
 	update_couplers()
 	TR.update_couplers()
@@ -456,7 +456,7 @@
 	if (isturf(loc) ? (isturf(connected.loc) && connected.z == z && get_dist(src, connected) <= 2) : (connected in range(2,src)))
 		return TRUE
 	else
-		connected = null
+		SET_LAZY(connected, null)
 		return FALSE
 /obj/structure/trains/Bumped(atom/AM)
 	// Train contact is handled by process_rail_movement, not a push cascade.
@@ -514,7 +514,7 @@
 		if (buckled_mob.buckled == src)
 			buckled_mob.train_glide_set_loc(loc)
 		else
-			buckled_mob = null
+			SET_LAZY(buckled_mob, null)
 	for (var/mob/living/L in oldloc) // any storey: the storey is checked below
 		if (storey_same_actual_floor(src, L))
 			L.train_glide_set_loc(loc)
@@ -777,7 +777,7 @@ var/global/train_solo_move = FALSE
 //////////////////////////////////////////////////////////////////////////
 /obj/structure/trains/storage
 	var/max_storage = 7
-	var/obj/item/weapon/storage/internal/storage
+	var/obj/item/weapon/storage/internal/storage // carried
 
 
 /obj/structure/trains/storage/New()

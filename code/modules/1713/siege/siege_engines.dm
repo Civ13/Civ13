@@ -169,7 +169,7 @@
 	name = "ballista"
 	desc = "A great torsion crossbow on a timber stand. Fasten it with a hammer, load a bolt and loose it straight down the line it faces; a bolt goes through more than one man."
 	icon_state = "ballista"
-	var/obj/item/ballista_bolt/loaded = null
+	var/obj/item/ballista_bolt/loaded = null // carried
 	var/tmp/winding = FALSE
 
 /obj/structure/siege_engine/ballista/update_icon()
@@ -436,7 +436,7 @@
 	layer = 2.15
 	not_movable = TRUE
 	not_disassemblable = FALSE
-	var/tmp/obj/effect/open_air_view/below_view = null
+	var/tmp/obj/effect/open_air_view/below_view = null // owned
 	// The storey floor piece this hole is cut through, drawn open while it is.
 	var/tmp/obj/structure/loft/cut_floor = null
 

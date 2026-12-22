@@ -413,9 +413,9 @@ var/global/list/barracks_football_score = list("Red" = 0, "Blue" = 0)
 /obj/item/football/update_movement()
 	if (owner && !barracks_can_dribble(owner))
 		var/mob/living/human/H = owner
-		H.football = null
-		owner = null
-		last_owner = H
+		SET_WEAK_ON(H, football, null)
+		SET_WEAK(owner, null)
+		SET_WEAK(last_owner, H)
 		return
 	return ..()
 
@@ -470,9 +470,9 @@ var/global/list/barracks_football_score = list("Red" = 0, "Blue" = 0)
 	if (!FB)
 		return
 	if (FB.owner)
-		FB.owner.football = null
-	FB.owner = null
-	FB.last_owner = null
+		SET_WEAK_ON(FB.owner, football, null)
+	SET_WEAK_ON(FB, owner, null)
+	SET_WEAK_ON(FB, last_owner, null)
 	var/obj/effect/landmark/barracks_ball_spot/spot = locate() in landmarks_list
 	if (spot)
 		FB.forceMove(get_turf(spot))

@@ -36,7 +36,7 @@
 /obj/item/clothing/shoes/color/orange
 	name = "orange shoes"
 	icon_state = "orange"
-	var/obj/item/weapon/handcuffs/chained = null
+	var/obj/item/weapon/handcuffs/chained = null // carried
 
 /// Chains the shoes together with handcuffs held by user.
 /obj/item/clothing/shoes/color/orange/proc/attach_cuffs(var/obj/item/weapon/handcuffs/cuffs, mob/user as mob)

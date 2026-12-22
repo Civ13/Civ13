@@ -262,6 +262,17 @@ class InputTrace(unittest.TestCase):
         approved_repeat = 'owner.Click(target, location, control, params, human_input = FALSE)'
         self.assertEqual(prior.count(approved_repeat), 1, 'approved automatic click origin')
         prior = prior.replace(approved_repeat, 'owner.Click(target, location, control, params)', 1)
+        # #10214 lets go of the ball through the weak link macro: the same values
+        # in the same order, and the link clears when its target is destroyed.
+        for approved, plain, count in (
+            ('SET_WEAK_ON(H, football, null)', 'H.football = null', 3),
+            ('SET_WEAK_ON(FB, owner, null)', 'FB.owner = null', 2),
+            ('SET_WEAK_ON(FB, last_owner, H)', 'FB.last_owner = H', 1),
+            ('SET_WEAK_ON(H.football, owner, null)', 'H.football.owner = null', 1),
+            ('SET_WEAK_ON(H.football, last_owner, H)', 'H.football.last_owner = H', 1),
+        ):
+            self.assertEqual(prior.count(approved), count, 'approved ball link: ' + approved)
+            prior = prior.replace(approved, plain)
         # The storey lookup check wants a reason on whole-tile lookups (tools/storeys).
         approved_storey_note = " // any storey: a noose knows who hangs from it"
         self.assertEqual(prior.count(approved_storey_note), 1, 'storey lookup note')

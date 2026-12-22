@@ -32,7 +32,7 @@
 	var/food_decay_step = 300
 	var/dump_time = 10 // deciseconds to tip everything out
 	var/list/hold_only = null // item types it takes, null for anything that fits
-	var/tmp/obj/item/weapon/storage/internal/storage
+	var/tmp/obj/item/weapon/storage/internal/storage // carried
 
 // The one lock hook: the shared lock system (door locks thread) fills this in.
 // Opening the window, putting in and Dump Out all ask it first.

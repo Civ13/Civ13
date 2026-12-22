@@ -400,7 +400,7 @@
 	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/rover_battery/charged/B = new(old ? old.loc : get_turf(A.engine))
 	B.anchored = TRUE
 	B.icon_state = "fueltank_incar"
-	A.engine.fueltank = B
+	SET_LAZY_ON(A.engine, fueltank, B)
 	if (old)
 		qdel(old)
 	var/obj/structure/vehicleparts/axis/car/rover_sealed/R = A
@@ -423,7 +423,7 @@ var/global/list/rover_trailers = list()
 	desc = "A wheeled cargo bed with a hitch. Load it like a crate, then hitch it to a rover or car beside it to tow it."
 	color = "#c8b08a"
 	storage_capacity = 40
-	var/obj/structure/vehicleparts/axis/hitch = null
+	LAZY_VAR(/obj/structure/vehicleparts/axis, hitch)
 
 /obj/structure/closet/crate/rover_trailer/New()
 	..()
@@ -431,7 +431,7 @@ var/global/list/rover_trailers = list()
 
 /obj/structure/closet/crate/rover_trailer/Destroy()
 	rover_trailers -= src
-	hitch = null
+	SET_LAZY(hitch, null)
 	return ..()
 
 /obj/structure/closet/crate/rover_trailer/examine(mob/user)
@@ -464,7 +464,7 @@ var/global/list/rover_trailers = list()
 /obj/structure/closet/crate/rover_trailer/proc/hitch_to(obj/structure/vehicleparts/axis/A)
 	if (!A || !isturf(loc))
 		return FALSE
-	hitch = A
+	SET_LAZY(hitch, A)
 	anchored = FALSE
 	return TRUE
 
@@ -472,7 +472,7 @@ var/global/list/rover_trailers = list()
 /obj/structure/closet/crate/rover_trailer/proc/unhitch(reason = null)
 	if (!hitch)
 		return FALSE
-	hitch = null
+	SET_LAZY(hitch, null)
 	if (reason)
 		visible_message(SPAN_WARNING(reason))
 	return TRUE
@@ -481,7 +481,7 @@ var/global/list/rover_trailers = list()
 /// Moves the trailer to follow its hitched vehicle. Returns TRUE while it keeps up.
 /obj/structure/closet/crate/rover_trailer/proc/follow()
 	if (!hitch || QDELETED(hitch) || !isturf(loc))
-		hitch = null
+		SET_LAZY(hitch, null)
 		return FALSE
 	var/obj/structure/vehicleparts/frame/F = nearest_frame(hitch)
 	if (!F)

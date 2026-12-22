@@ -75,11 +75,11 @@
 		fueltank = locate(/obj/item/weapon/reagent_containers/glass/barrel/fueltank) in src
 	if (dwheel && dwheel.loc != src && (locate(dwheel.type) in src))
 		dwheel = locate(dwheel.type) in src
-		dwheel.origin = src
+		SET_LAZY_ON(dwheel, origin, src)
 	if (!engine || engine.loc != src)
 		return
 	engine.on = FALSE
-	engine.fueltank = (fueltank && fueltank.loc == src) ? fueltank : null
+	SET_LAZY_ON(engine, fueltank, (fueltank && fueltank.loc == src) ? fueltank : null)
 	if (axis)
 		engine.connections |= axis
 	engine.update_icon()
@@ -89,7 +89,7 @@
 	motor_on = FALSE
 	if (engine && engine.loc == src)
 		engine.on = FALSE
-		engine.fueltank = null
+		SET_LAZY_ON(engine, fueltank, null)
 	update_icon()
 
 // ---------------------------------------------------------------- engines
@@ -130,7 +130,7 @@
 	if (!istype(M))
 		return null
 	M.on = FALSE
-	M.fueltank = null
+	SET_LAZY_ON(M, fueltank, null)
 	M.update_icon()
 	return M
 
@@ -165,7 +165,7 @@
 				if (engines && (!(B in made) || storey_of(B) != storey_of(engine)))
 					continue
 				if (!coupled[B])
-					engine.fueltank = B
+					SET_LAZY_ON(engine, fueltank, B)
 					B.anchored = TRUE
 					coupled[B] = TRUE
 					break

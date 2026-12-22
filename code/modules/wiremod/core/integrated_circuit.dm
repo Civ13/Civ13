@@ -118,7 +118,7 @@
 	var/overloaded_until = 0
 	// The player's label, shown in the editor and after the item's name.
 	var/display_name = ""
-	var/obj/item/circuit_component/examined_component
+	var/obj/item/circuit_component/examined_component // carried
 	var/examined_rel_x = 0
 	var/examined_rel_y = 0
 	// world.time before which an open editor is not sent another refresh, and the

@@ -53,7 +53,7 @@ proc/is_complete_print(var/print)
 	icon_state = "evidenceobj"
 	item_state = null
 	w_class = ITEM_SIZE_SMALL
-	var/obj/item/stored_item = null
+	var/obj/item/stored_item = null // carried
 
 /obj/item/weapon/evidencebag/MouseDrop(var/obj/item/I as obj)
 	if (!ishuman(usr))
@@ -586,7 +586,7 @@ proc/is_complete_print(var/print)
 	desc = "A pair of thin glass panes used in the examination of samples beneath a microscope. Used with GSR swab tests to examine the samples in the microscope. To empty them, use in hand."
 	icon_state = "slide"
 	w_class = ITEM_SIZE_TINY
-	var/obj/item/weapon/forensics/swab/has_swab
+	var/obj/item/weapon/forensics/swab/has_swab // carried
 
 /obj/item/weapon/forensics/slide/attackby(var/obj/item/W, var/mob/living/human/user)
 	if(has_swab)
@@ -627,7 +627,7 @@ proc/is_complete_print(var/print)
 	anchored = 1
 	density = 1
 
-	var/obj/item/weapon/forensics/sample = null
+	var/obj/item/weapon/forensics/sample = null // carried
 	var/report_num = 0
 	var/tmp/sample_revision = 0
 
@@ -751,7 +751,7 @@ proc/is_complete_print(var/print)
 	powered = TRUE
 	powerneeded = FALSE
 
-	var/obj/item/weapon/forensics/swab/bloodsamp = null
+	var/obj/item/weapon/forensics/swab/bloodsamp = null // carried
 	var/closed = 0
 	var/scanning = 0
 	var/scan_id = 0

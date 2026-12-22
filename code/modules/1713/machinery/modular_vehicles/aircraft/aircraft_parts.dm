@@ -111,7 +111,7 @@
 	..()
 	if (wheel)
 		qdel(wheel)
-	wheel = new /obj/item/vehicleparts/wheel/modular/aircraft(src)
+	SET_LAZY(wheel, new /obj/item/vehicleparts/wheel/modular/aircraft(src))
 	wheel.drivingchair = src
 
 // Throttle and steering work like a car's wheel; Climb and Descend change height.
@@ -216,23 +216,23 @@ var/global/list/aircraft_light_plane_layout = aircraft_light_plane_layout_table(
 			O.anchored = TRUE
 			if (istype(O, /obj/structure/vehicleparts/frame))
 				var/obj/structure/vehicleparts/frame/F = O
-				F.axis = A
+				SET_LAZY_ON(F, axis, A)
 				A.components += F
 			if (istype(O, /obj/structure/engine/internal))
 				var/obj/structure/engine/internal/E = O
 				// The first engine is the pilot's; any others run with it.
 				if (!A.engine)
-					A.engine = E
-				E.key_axis = A
+					SET_LAZY_ON(A, engine, E)
+				SET_LAZY_ON(E, key_axis, A)
 				E.engineclass = "carengine"
 				E.icon = 'icons/obj/vehicles/vehicleparts.dmi'
 			if (istype(O, /obj/structure/bed/chair/drivers))
 				D = O
 	A.check_corners()
 	A.loc = A.corners[2]
-	D.axis = A
-	A.wheel = D.wheel
-	A.wheel.control = locate(/obj/structure/vehicleparts/frame) in D.loc
+	SET_LAZY_ON(D, axis, A)
+	SET_LAZY_ON(A, wheel, D.wheel)
+	SET_LAZY_ON(A.wheel, control, locate(/obj/structure/vehicleparts/frame) in D.loc)
 	A.link_fuel_tanks()
 	for (var/obj/structure/vehicleparts/movement/W in parts)
 		var/obj/structure/vehicleparts/frame/F = locate() in W.loc
@@ -242,7 +242,7 @@ var/global/list/aircraft_light_plane_layout = aircraft_light_plane_layout_table(
 			var/turf/T = locate(origin.x + dx, origin.y + dy, origin.z)
 			if (T && !(locate(/obj/structure/vehicleparts/frame) in T))
 				var/obj/effect/pseudovehicle/P = new(T)
-				P.link = A
+				SET_LAZY_ON(P, link, A)
 				P.dir = SOUTH
 				A.components += P
 	A.check_matrix()

@@ -509,7 +509,7 @@
 			var/obj/O = created[i]
 			O.extraction_vehicle_part_id = N["id"]
 			for (var/key in N["scalars"]) O.vars[key] = N["scalars"][key]
-			for (var/key in N["refs"]) O.vars[key] = N["refs"][key] ? created[N["refs"][key]] : null
+			for (var/key in N["refs"]) O.set_link_field(key, N["refs"][key] ? created[N["refs"][key]] : null)
 			for (var/key in ref_lists(O.type))
 				var/list/values = list()
 				for (var/ref in N["lists"][key]) values += created[ref]
@@ -542,7 +542,7 @@
 		if (A.engine) engines_aboard += A.engine
 		for (var/e in record["extra_engines"]) engines_aboard += created[e]
 		for (var/obj/structure/engine/E in engines_aboard)
-			E.key_axis = A
+			SET_LAZY_ON(E, key_axis, A)
 			E.on = FALSE
 			// A steam engine keeps its own look (car_workshop.dm).
 			if (!istype(E, /obj/structure/engine/external))

@@ -351,7 +351,7 @@
 	..()
 	if (wheel)
 		qdel(wheel)
-	wheel = new /obj/item/vehicleparts/wheel/modular/aircraft/helicopter(src)
+	SET_LAZY(wheel, new /obj/item/vehicleparts/wheel/modular/aircraft/helicopter(src))
 	wheel.drivingchair = src
 
 /obj/item/vehicleparts/wheel/modular/aircraft/helicopter
@@ -429,9 +429,9 @@ var/global/list/aircraft_huey_layout = aircraft_huey_layout_table()
 		return
 	W.dir = dir
 	wheels += W
-	W.axis = src
-	W.connected = F
-	F.mwheel = W
+	SET_LAZY_ON(W, axis, src)
+	SET_LAZY_ON(W, connected, F)
+	SET_LAZY_ON(F, mwheel, W)
 	W.forceMove(F)
 
 /// Builds a Huey helicopter at origin and returns it.

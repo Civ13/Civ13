@@ -36,7 +36,7 @@
 	fueltank = null
 	axis = new/obj/structure/vehicleparts/axis/bike
 	dwheel = new/obj/item/vehicleparts/wheel/handle/mop_handle
-	dwheel.origin = src
+	SET_LAZY_ON(dwheel, origin, src)
 	mop_overlay = image(icon, "mop_overlay")
 	mop_overlay.layer = MOB_LAYER + 2.1
 
@@ -114,8 +114,8 @@
 			return
 		H.forceMove(get_turf(src))
 		H.driver = TRUE
-		H.driver_vehicle = src
-		driver = H
+		SET_LAZY_ON(H, driver_vehicle, src)
+		SET_LAZY(driver, H)
 		buckle_mob(H)
 		ontop += H
 		to_chat(H, SPAN_NOTICE("Click \the [src] to start flying!"))
@@ -177,9 +177,9 @@
 	stopmovementloop()
 	ontop -= H
 	H.driver = FALSE
-	H.driver_vehicle = null
+	SET_LAZY_ON(H, driver_vehicle, null)
 	unbuckle_mob()
-	driver = null
+	SET_LAZY(driver, null)
 
 	// Reset positioning
 	H.pixel_x = 0

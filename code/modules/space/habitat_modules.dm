@@ -770,7 +770,7 @@ var/global/list/habitat_cores = list()
 		var/obj/structure/cable/CB = CC.place_turf(get_turf(src), user, turn(get_dir(user, src), 180))
 		if (!CB)
 			return
-		powersource = CB
+		SET_LAZY(powersource, CB)
 		CB.connections |= src
 		for (var/obj/structure/cable/N in range(1, CB))
 			if (N != CB && N.cable_color == CB.cable_color && N.tiledir == CB.tiledir && ((CB.tiledir == "horizontal" && N.y == CB.y) || (CB.tiledir == "vertical" && N.x == CB.x)))

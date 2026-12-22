@@ -6,7 +6,7 @@
 	var/base_type = /mob/living/simple_animal/complex_animal
 	var/stamina = 100
 	var/nutrition = 500
-	var/mob/owner = null
+	LAZY_VAR(/mob, owner)
 	// from how far away can we detect others: must be below or = 30.
 	// sight is more accurate than hearing, and hearing more than smelling.
 	var/sightrange = 7

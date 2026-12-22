@@ -658,7 +658,7 @@ var/global/list/agent_departures = list()
 		if (!H.mind)
 			var/datum/mind/agent_mind = new /datum/mind("agent_[A.name]")
 			agent_mind.name = H.real_name
-			agent_mind.original = H
+			SET_LAZY_ON(agent_mind, original, H)
 			agent_mind.transfer_to(H)
 		// A traveller's autopilot follows it here; a body the world restored from its save has no
 		// driver yet, so it waits for an autopilot started with --watch.

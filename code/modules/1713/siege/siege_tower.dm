@@ -45,7 +45,7 @@
 	// The decks by storey, the ladders between them and the ladder up its back.
 	var/tmp/list/decks = null
 	var/tmp/list/ladders = null
-	var/tmp/obj/structure/loft_stairs/siege_tower_back/back_ladder = null
+	var/tmp/obj/structure/loft_stairs/siege_tower_back/back_ladder = null // owned
 
 /obj/structure/siege_engine/tower/persistence_runtime_var(key)
 	return key == "busy" || key == "decks" || key == "ladders" || key == "back_ladder" || ..()

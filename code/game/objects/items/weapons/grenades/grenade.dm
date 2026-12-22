@@ -18,7 +18,7 @@
 	flammable = TRUE
 	value = 5
 	var/explosion_sound = 'sound/weapons/Explosives/HEGrenade.ogg'
-	var/mob/living/human/firer = null
+	LAZY_VAR(/mob/living/human, firer)
 	// Blast and fragment settings, used by fragment grenades.
 	var/explosion_size = 0
 	var/fragment_type = /obj/item/projectile/bullet/pellet/fragment
@@ -65,7 +65,7 @@
 /obj/item/weapon/grenade/attack_self(mob/user as mob)
 	if (!active)
 		to_chat(user, SPAN_WARNING("You light \the [name]! [det_time/10] seconds!"))
-		firer = user
+		SET_LAZY(firer, user)
 		activate(user)
 		add_fingerprint(user)
 
@@ -90,7 +90,7 @@
 		msg_admin_attack("[user.name] ([user.ckey]) primed \a [src] (<A HREF='?_src_=holder;adminplayerobservecoodjump=1;X=[user.x];Y=[user.y];Z=[user.z]'>JMP</a>)", user.ckey)
 		message_admins("[user.name] ([user.ckey]) primed \a [src] (<A HREF='?_src_=holder;adminplayerobservecoodjump=1;X=[user.x];Y=[user.y];Z=[user.z]'>JMP</a>)", user.ckey)
 		log_game("[user.name] ([user.ckey]) primed \a [src] (<A HREF='?_src_=holder;adminplayerobservecoodjump=1;X=[user.x];Y=[user.y];Z=[user.z]'>JMP</a>)")
-		firer = user
+		SET_LAZY(firer, user)
 	icon_state = initial(icon_state) + "_active"
 	active = TRUE
 	playsound(loc, 'sound/weapons/armbomb.ogg', 75, TRUE, -3)
@@ -322,14 +322,14 @@
 /obj/item/weapon/grenade/dynamite/attack_self(mob/user as mob)
 	if (state == 2)
 		activate()
-		firer = user
+		SET_LAZY(firer, user)
 	return
 
 /obj/item/weapon/grenade/dynamite/attackby(obj/item/weapon/W as obj, mob/user as mob)
 	if (state == 2 && istype(W, /obj/item/flashlight))
 		var/obj/item/flashlight/F = W
 		if (F.on)
-			firer = user
+			SET_LAZY(firer, user)
 			activate(user)
 			add_fingerprint(user)
 			name = "lighted dynamite stick"
@@ -626,7 +626,7 @@
 					to_chat(user, "You successfully place the booby trap here using \the [src].")
 					var/obj/item/mine/boobytrap/BT = new /obj/item/mine/boobytrap(get_turf(user))
 					BT.origin = src.type
-					firer = user
+					SET_LAZY(firer, user)
 					message_admins("[user.name] ([user.ckey]) placed a boobytrap from \a [src] at ([user.x],[user.y],[user.z])(<A HREF='?_src_=holder;adminplayerobservecoodjump=1;X=[user.x];Y=[user.y];Z=[user.z]'>JMP</a>)", user.ckey)
 					log_game("[user.name] ([user.ckey]) placed a boobytrap from \a [src] at ([user.x],[user.y],[user.z])(<A HREF='?_src_=holder;adminplayerobservecoodjump=1;X=[user.x];Y=[user.y];Z=[user.z]'>JMP</a>)")
 					qdel(src)
@@ -645,7 +645,7 @@
 /obj/item/weapon/grenade/modern/impact/attack_self(mob/user as mob)
 	if (!active)
 		to_chat(user, SPAN_WARNING("You prime \the [name]!"))
-		firer = user
+		SET_LAZY(firer, user)
 		add_fingerprint(user)
 		icon_state = initial(icon_state) + "_active"
 		active = TRUE
@@ -654,7 +654,7 @@
 			msg_admin_attack("[user.name] ([user.ckey]) primed \a [src] (<A HREF='?_src_=holder;adminplayerobservecoodjump=1;X=[user.x];Y=[user.y];Z=[user.z]'>JMP</a>)", user.ckey)
 			message_admins("[user.name] ([user.ckey]) primed \a [src] (<A HREF='?_src_=holder;adminplayerobservecoodjump=1;X=[user.x];Y=[user.y];Z=[user.z]'>JMP</a>)", user.ckey)
 			log_game("[user.name] ([user.ckey]) primed \a [src] (<A HREF='?_src_=holder;adminplayerobservecoodjump=1;X=[user.x];Y=[user.y];Z=[user.z]'>JMP</a>)")
-			firer = user
+			SET_LAZY(firer, user)
 
 	// clicking a grenade a second time turned throw mode off, this fixes that
 	if (ishuman(user))
@@ -821,14 +821,14 @@
 /obj/item/weapon/grenade/suicide_vest/kamikaze/attack_self(mob/user as mob)
 	if (!active && armed1 == "armed")
 		to_chat(user, SPAN_WARNING("You switch \the [name]!"))
-		firer = user
+		SET_LAZY(firer, user)
 		activate(user)
 		add_fingerprint(user)
 
 /obj/item/weapon/grenade/suicide_vest/kamikaze/attack_hand(mob/user as mob)
 	if (!active && armed1 == "armed" && loc == user)
 		to_chat(user, SPAN_WARNING("You switch \the [name]!"))
-		firer = user
+		SET_LAZY(firer, user)
 		activate(user)
 		add_fingerprint(user)
 	else
@@ -842,7 +842,7 @@
 	if (armed1 == "armed")
 		to_chat(usr, "You disarm \the [src].")
 		armed1 = "disarmed"
-		firer = null
+		SET_LAZY(firer, null)
 		return
 	else
 		to_chat(usr, SPAN_WARNING("You arm \the [src]!"))
@@ -980,7 +980,7 @@
 					to_chat(user, "You successfully place the mine here using \the [src].")
 					var/obj/item/mine/at/armed/BT = new /obj/item/mine/at/armed(get_turf(user))
 					BT.origin = src.type
-					firer = user
+					SET_LAZY(firer, user)
 					qdel(src)
 		else
 			return

@@ -44,7 +44,7 @@
 	should_save = FALSE
 	appearance_flags = NO_CLIENT_COLOR | RESET_COLOR | RESET_TRANSFORM | RESET_ALPHA
 	maptext_height = 32
-	var/tmp/mob/observer/ghost/spirit = null
+	var/tmp/mob/observer/ghost/spirit = null // holder
 	var/tmp/shown_text = null
 
 /obj/screen/spirit_hud/Destroy()

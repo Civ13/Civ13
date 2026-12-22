@@ -39,6 +39,11 @@
 	if (offset_mover)
 		qdel(offset_mover)
 		offset_mover = null
+	if (driver)
+		if (driver.driver_vehicle == src)
+			driver.driver = FALSE
+			SET_LAZY_ON(driver, driver_vehicle, null)
+		SET_LAZY(driver, null)
 	return ..()
 
 // TRUE while this vehicle should roll by pixels right now.

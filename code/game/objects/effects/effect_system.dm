@@ -37,7 +37,7 @@ would spawn and follow the beaker, even if it is carried or thrown.
 	var/number = 3
 	var/cardinals = FALSE
 	var/turf/location
-	var/atom/holder
+	var/atom/holder // holder
 	var/setup = FALSE
 	var/tmp/list/system_lifetime
 

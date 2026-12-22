@@ -170,8 +170,8 @@
 	icon_state = "mist_view"
 	scale = 6
 
-/client/var/tmp/obj/screen/weather_fog/weather_fog_view
-/client/var/tmp/obj/screen/weather_fog/mist/weather_mist_view
+/client/var/tmp/obj/screen/weather_fog/weather_fog_view // owned
+/client/var/tmp/obj/screen/weather_fog/mist/weather_mist_view // owned
 
 // The haze tinted for the light: grey by day, dim at dusk, dark at night. It
 // is drawn above the lighting, so it carries the darkness itself.

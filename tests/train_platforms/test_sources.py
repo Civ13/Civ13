@@ -256,7 +256,7 @@ class TrainPlatformSourceTests(unittest.TestCase):
         # The motion is read before the link goes, by a break and by hand.
         for source, start in ((couplings, '/obj/structure/trains/proc/part_at('), (TRAINS, '/obj/structure/trains/proc/couple_end(')):
             body = source[source.index(start):]
-            self.assertLess(body.index('var/list/motion = train_motion()'), body.index('connected = null'))
+            self.assertLess(body.index('var/list/motion = train_motion()'), body.index('SET_LAZY(connected, null)'))
             self.assertLess(body.index('settle_train_order()'), body.index('parted_rolls(other, motion, way, other_way)'))
         # Rolling state never reaches a save, and the loop runs on a timer.
         self.assertIn('\tvar/tmp/roll_speed = 0', rolling)

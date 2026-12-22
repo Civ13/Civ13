@@ -24,16 +24,16 @@
 	var/maxpower = 50
 	var/list/speedlist = alist(1=6,2=5,3=4,4=3,5=2)
 	powerneeded = 0
-	var/obj/structure/engine/engine = null
+	LAZY_VAR(/obj/structure/engine, engine)
 	var/moving = FALSE
 	var/vehicle_m_delay = 1
-	var/obj/item/vehicleparts/wheel/modular/wheel = null
+	LAZY_VAR(/obj/item/vehicleparts/wheel/modular, wheel)
 	var/reverse = FALSE
 	var/list/atom/movable/transporting = list()
 	var/list/obj/structure/vehicleparts/components = list()
 	var/current_weight = 5
 	var/lastmovementloop = 0
-	var/mob/living/human/driver = null
+	LAZY_VAR(/mob/living/human, driver)
 
 	//matrix/turning stuff
 	var/list/obj/corners = list(null, null, null, null)
@@ -635,7 +635,7 @@ var/global/list/vehicle_axes = list()
 	w_class = ITEM_SIZE_HUGE
 	flags = CONDUCT
 	secondary_action = TRUE
-	var/obj/structure/vehicle/origin = null
+	LAZY_VAR(/obj/structure/vehicle, origin)
 
 /obj/item/vehicleparts/wheel/rope
 	name = "reins"
@@ -776,8 +776,8 @@ var/global/list/vehicle_axes = list()
 	nothrow = TRUE
 	throw_speed = 1
 	throw_range = 1
-	var/obj/structure/engine/engine = null
-	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/fueltank = null
+	var/obj/structure/engine/engine = null // carried
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/fueltank = null // carried
 	var/step = 0
 	var/maxstep = 3
 	var/targettype = /obj/structure/vehicle
@@ -896,7 +896,7 @@ var/global/list/vehicle_axes = list()
 		NEWVEHICLE.fueltank = fueltank
 		NEWVEHICLE.name = name
 		spawn(1)
-			NEWVEHICLE.engine.fueltank = NEWVEHICLE.fueltank
+			SET_LAZY_ON(NEWVEHICLE.engine, fueltank, NEWVEHICLE.fueltank)
 			NEWVEHICLE.engine.connections += NEWVEHICLE.axis
 			NEWVEHICLE.dwheel.forceMove(NEWVEHICLE)
 			spawn(1)
@@ -924,7 +924,7 @@ var/global/list/vehicle_axes = list()
 		NEWVEHICLE.fueltank = fueltank
 		NEWVEHICLE.name = name
 		spawn(1)
-			NEWVEHICLE.engine.fueltank = NEWVEHICLE.fueltank
+			SET_LAZY_ON(NEWVEHICLE.engine, fueltank, NEWVEHICLE.fueltank)
 			NEWVEHICLE.engine.connections += NEWVEHICLE.axis
 			NEWVEHICLE.dwheel.forceMove(NEWVEHICLE)
 			spawn(1)

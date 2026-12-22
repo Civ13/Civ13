@@ -117,9 +117,9 @@
 		return FALSE
 	A.npc_subtile_pending_intent = null
 	rider.riding = FALSE
-	rider.riding_mob = null
+	SET_LAZY_ON(rider, riding_mob, null)
 	A.ride = FALSE
-	A.rider = null
+	SET_LAZY_ON(A, rider, null)
 	rider.pixel_x = 0
 	rider.pixel_y = 0
 	var/turf/T = get_step(A, reverse_direction(A.dir))

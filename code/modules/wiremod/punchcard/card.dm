@@ -15,7 +15,7 @@
 	icon_state = "paper"
 	w_class = ITEM_SIZE_TINY
 	var/list/words = list()
-	var/obj/item/weapon/punch_card/next_card
+	LAZY_VAR(/obj/item/weapon/punch_card, next_card)
 
 // Cards are made by the assembler or by a player; nothing outside this file
 // writes the word list directly.
@@ -67,7 +67,7 @@
 		if(card.loc != head)
 			card.forceMove(head)
 	var/obj/item/weapon/punch_card/last = current_chain[length(current_chain)]
-	last.next_card = other
+	SET_LAZY_ON(last, next_card, other)
 	return TRUE
 
 /obj/item/weapon/punch_card/attackby(obj/item/item, mob/user)

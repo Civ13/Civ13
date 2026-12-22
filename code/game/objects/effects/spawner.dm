@@ -188,7 +188,7 @@
 		if (ecology_visible_to_players(get_turf(far), 9))
 			continue
 		spawned_mobs -= far
-		far.origin = null
+		SET_LAZY_ON(far, origin, null)
 		qdel(far)
 		removed++
 		excess--
@@ -231,7 +231,7 @@
 	var/turf/emptyTurf = getEmptyTurf()
 	if (emptyTurf)
 		var/mob/living/simple_animal/spawnedMob = new create_path(emptyTurf)
-		spawnedMob.origin = src
+		SET_LAZY_ON(spawnedMob, origin, src)
 		spawnedMob.make_wild()
 		register_spawned(spawnedMob)
 		if (istype(spawnedMob, /mob/living/simple_animal/hostile/bear))
