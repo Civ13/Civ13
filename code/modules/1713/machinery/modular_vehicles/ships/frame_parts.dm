@@ -1,7 +1,13 @@
+/// Returns TRUE when I can build a wall on this frame: steel on a steel frame, logs or planks on a wood one.
+/obj/structure/vehicleparts/frame/ship/proc/takes_wall_material(obj/item/I)
+	if (istype(src, /obj/structure/vehicleparts/frame/ship/steel))
+		return istype(I, /obj/item/stack/material/steel)
+	return istype(I, /obj/item/stack/material/wood) || istype(I, /obj/item/stack/material/woodplank)
+
 /obj/structure/vehicleparts/frame/ship/attackby(var/obj/item/I, var/mob/living/human/H)
 	if (!I || !H)
 		return
-	if (((istype (I, /obj/item/stack/material/wood || /obj/item/stack/material/woodplank) && !istype(src, /obj/structure/vehicleparts/frame/ship/steel)) || (istype (I, /obj/item/stack/material/steel) && istype(src, /obj/structure/vehicleparts/frame/ship/steel))) && !axis)
+	if (takes_wall_material(I) && !axis)
 		var/obj/item/stack/material/S = I
 		var/list/optlist = list("Cancel")
 		if (w_left[1] == "")

@@ -1,0 +1,137 @@
+// Native probe for the type checks fixed from the 2026-12-22 audit: Type 89 mortar
+// rounds, ancient guns, wood ship walls, the chameleon stamp and starving animals.
+// Run: python3 tests/ecology_spawning/run_linux.py . tests/type_guards/probe.dm
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 30
+	maxy = 30
+	maxz = 1
+	turf = /turf
+	area = /area
+	visibility = 0
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+/obj/map_metadata/type_guard_probe/New()
+	map = src
+/mob/living/human/type_guard_probe
+	var/hand_free = TRUE
+/mob/living/human/type_guard_probe/New()
+	icon_update = FALSE
+	return
+/mob/living/human/type_guard_probe/has_empty_hand(both = FALSE)
+	return hand_free
+var/type_guard_failures = 0
+var/type_guard_runtime_error = FALSE
+/proc/type_guard_check(condition, label)
+	if (!condition)
+		type_guard_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+/world/Error(exception/e)
+	type_guard_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+
+/world/New()
+	OpenPort("none")
+	try
+		GLOB.all_observable_events = list()
+		GLOB.moved_event = new
+		GLOB.dir_set_event = new
+		GLOB.destroyed_event = new
+		GLOB.name_set_event = new
+		GLOB.stat_set_event = new
+		movementMachine = new
+		processes.callproc = new
+		processes.explosion = new
+		new /obj/map_metadata/type_guard_probe
+		for (var/turf/T in block(locate(1, 1, 1), locate(30, 30, 1)))
+			T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
+		type_guard_items()
+		type_guard_hunting()
+	catch(var/exception/e)
+		type_guard_check(FALSE, "exception [e] [e.file]:[e.line]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = type_guard_failures + type_guard_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)
+
+/proc/type_guard_gun(gun_type, mob/user, lighted)
+	var/obj/item/weapon/gun/projectile/ancient/G = new gun_type(user.loc)
+	G.gunpowder = TRUE
+	G.bullet = TRUE
+	G.lighted = lighted
+	return G.special_check(user)
+
+/proc/type_guard_items()
+	var/turf/T = locate(5, 5, 1)
+	var/obj/structure/cannon/mortar/foldable/type89/M = new(T)
+	var/obj/item/weapon/grenade/ww2/type91/G = new(T)
+	type_guard_check(M.accepts_round(new /obj/item/cannon_ball/mortar_shell/type89(T)), "the Type 89 takes its own shell")
+	type_guard_check(M.accepts_round(G), "the Type 89 takes a Type 91 grenade")
+	type_guard_check(!M.accepts_round(new /obj/item/weapon/grenade/ww2/mk2(T)), "the Type 89 refuses other grenades")
+	G.active = TRUE
+	type_guard_check(!M.accepts_round(G), "the Type 89 refuses a burning grenade")
+	G.active = FALSE
+	var/obj/structure/cannon/mortar/foldable/generic/plain = new(T)
+	type_guard_check(!plain.accepts_round(G), "other mortars refuse grenades")
+	G.loc = M
+	M.loaded += G
+	M.max_distance = 20
+	M.target_x = 15
+	M.target_y = 0
+	M.discharge(null)
+	type_guard_check(!M.loaded.len, "a loaded grenade is fired")
+	sleep(20)
+	type_guard_check(processes.callproc.queue.len > 0, "and explodes where it lands")
+	type_guard_check(!type_guard_runtime_error, "the grenade lands and goes off without a runtime error")
+
+	var/mob/living/human/type_guard_probe/H = new(T)
+	var/guns = "/obj/item/weapon/gun/projectile/ancient"
+	type_guard_check(!type_guard_gun(text2path("[guns]/handcannon"), H, FALSE), "an unlit hand cannon does not fire")
+	H.hand_free = FALSE
+	for (var/kind in list("matchlock", "tanegashima", "tanegashima/hinawaju"))
+		type_guard_check(!type_guard_gun(text2path("[guns]/[kind]"), H, TRUE), "[kind] needs both hands")
+
+	var/obj/item/stack/material/woodplank/planks = new(T)
+	var/obj/item/stack/material/wood/logs = new(T)
+	var/obj/item/stack/material/steel/steel = new(T)
+	var/obj/structure/vehicleparts/frame/ship/wood_frame = new(T)
+	var/obj/structure/vehicleparts/frame/ship/steel/steel_frame = new(T)
+	type_guard_check(wood_frame.takes_wall_material(planks) && wood_frame.takes_wall_material(logs) && !wood_frame.takes_wall_material(steel), "a wood frame takes logs and planks")
+	type_guard_check(steel_frame.takes_wall_material(steel) && !steel_frame.takes_wall_material(planks), "a steel frame takes steel only")
+
+	var/obj/item/weapon/stamp/chameleon/stamp = new(T)
+	var/list/disguises = stamp.disguises()
+	type_guard_check(disguises.len > 5 && disguises["DENIED ink stamp"] == /obj/item/weapon/stamp/denied, "the chameleon stamp offers the ink stamps")
+	var/seals = 0
+	for (var/name in disguises)
+		if (ispath(disguises[name], /obj/item/weapon/stamp/mail) || ispath(disguises[name], /obj/item/weapon/stamp/faction_seal) || disguises[name] == stamp.type)
+			seals++
+	type_guard_check(!seals, "but no envelope seals, faction seals or itself")
+
+/proc/type_guard_hunting()
+	var/mob/living/simple_animal/complex_animal/dog/wolf/W = new(locate(20, 20, 1))
+	W.nutrition = 10
+	W.starving = TRUE
+	type_guard_check(!W.hunt_for_food(), "nothing to hunt")
+	var/mob/living/simple_animal/crab/far = new(locate(26, 20, 1))
+	var/mob/living/simple_animal/crab/near = new(locate(21, 20, 1))
+	var/mob/living/simple_animal/complex_animal/dog/wolf/mate = new(locate(20, 21, 1))
+	type_guard_check(!W.is_prey(mate) && !W.is_prey(W), "wolves do not eat wolves")
+	var/before = near.health
+	type_guard_check(W.hunt_for_food() && near.health < before && far.health == initial(far.health), "a starving wolf bites the nearest prey")
+	for (var/i in 1 to 40)
+		if (QDELETED(near))
+			break
+		W.hunt_for_food()
+	type_guard_check(QDELETED(near) && W.nutrition > 10, "kills it and eats it")
+	type_guard_check(W.hunt_for_food() && W.hunting, "then walks after the next one")
+	W.starving = FALSE
+	W.nutrition = 400
+	W.wander_probability = 0
+	W.onEveryLifeTick()
+	type_guard_check(!W.hunting, "a fed wolf gives up the hunt")
+	W.tamed = TRUE
+	type_guard_check(W.is_prey(far), "a tame dog still hunts wild animals")
+	far.friends += W
+	type_guard_check(!W.is_prey(far), "but not people's animals")

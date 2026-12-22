@@ -25,7 +25,7 @@ an [/atom/movable].
   loops (mobs, weather, time of day, the ticker) are processes under `code/processes/`.
 - [/datum/controller/subsystem] is the Master Controller's unit of work, declared with
   [SUBSYSTEM_DEF]. Long loops yield with [MC_TICK_CHECK].
-- [/datum/callback] and [/datum/callback/dynamic] store a proc call to run later, synchronously
+- [/datum/callback] stores a proc call to run later, synchronously
   or asynchronously.
 
 ## Shared defines and helpers

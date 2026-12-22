@@ -1,5 +1,5 @@
 // An entity: a person or an object in the world. A port never holds the thing
-// itself. It holds the thing's weak reference (code/datums/weakref.dm), which
+// itself. It holds the thing's weak reference (core/core/datums/weakref.dm), which
 // does not keep it alive and stops resolving the moment it is deleted; the port
 // holding it is also told of the deletion and empties itself (core/port.dm).
 // An entity is never written to a save. A flat list may hold weak references,

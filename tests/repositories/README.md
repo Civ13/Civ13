@@ -2,7 +2,7 @@
 
 `python3 tests/repositories/run.py --byond-bin <BYOND bin>` compiles the
 production game with normal startup disabled and runs `probe.dm` on a 4x4
-world. It checks `code/datums/repository.dm`:
+world. It checks `core/core/datums/repository.dm`:
 
 - the memory backend keeps values, expires them after their time to live and,
   when capped, drops the least recently used entry;

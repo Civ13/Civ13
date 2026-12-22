@@ -151,20 +151,22 @@ static class LocalHostingTests {
         }
         started.Clear();
         lines = LocalHosting.Run(host, @"C:\BYOND\bin", _ => false, started.Add, Ok);
-        Require(ran.Count == 3 && ran.All(step => step.WorkingDirectory == host.GameDirectory && step.RedirectStandardOutput && !step.UseShellExecute), "update steps not run in the game folder");
+        Require(ran.Count == 4 && ran.All(step => step.WorkingDirectory == host.GameDirectory && step.RedirectStandardOutput && !step.UseShellExecute), "update steps not run in the game folder");
         Require(ran[0].FileName == git && ran[0].ArgumentList.SequenceEqual(new[] { "fetch", "origin", "master" }), "fetch step changed");
         Require(ran[1].ArgumentList.SequenceEqual(new[] { "merge", "--ff-only", "FETCH_HEAD" }), "update is not fast-forward only");
-        Require(ran[2].FileName == Path.Combine(@"C:\BYOND\bin", "dm.exe") && ran[2].ArgumentList.SequenceEqual(new[] { "-max_errors", "0", "civ13.dme" }), "compile step changed");
+        Require(ran[2].FileName == git && ran[2].ArgumentList.SequenceEqual(new[] { "submodule", "update", "--init", "--recursive" }), "submodules are not filled before the compile");
+        Require(ran[3].FileName == Path.Combine(@"C:\BYOND\bin", "dm.exe") && ran[3].ArgumentList.SequenceEqual(new[] { "-max_errors", "0", "civ13.dme" }), "compile step changed");
         Require(started.Count == 1 && lines[0].StartsWith("Updated to origin/master"), "server not started after a successful update");
         foreach (var (failAt, output, label) in new[] {
             (1, "fatal: Not possible to fast-forward", "diverged merge"),
-            (2, "civ13.dmb - 0 errors, 3 warnings", "compile warnings"),
-            (2, "civ13.dmb - 10 errors, 0 warnings", "compile errors"),
+            (2, "fatal: unable to access the submodule", "a submodule that cannot be fetched"),
+            (3, "civ13.dmb - 0 errors, 3 warnings", "compile warnings"),
+            (3, "civ13.dmb - 10 errors, 0 warnings", "compile errors"),
         }) {
             ran.Clear(); started.Clear();
             lines = LocalHosting.Run(host, @"C:\BYOND\bin", _ => false, started.Add, step => {
                 ran.Add(step);
-                return ran.Count - 1 == failAt ? (failAt == 2 ? 0 : 1, output) : (0, step.FileName.EndsWith("dm.exe") ? "0 errors, 0 warnings" : "");
+                return ran.Count - 1 == failAt ? (failAt == 3 ? 0 : 1, output) : (0, step.FileName.EndsWith("dm.exe") ? "0 errors, 0 warnings" : "");
             });
             Require(started.Count == 0 && ran.Count == failAt + 1 && lines[0].Contains("DreamDaemon was not started"), "started DreamDaemon after " + label);
         }

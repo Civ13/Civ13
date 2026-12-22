@@ -1,4 +1,4 @@
-// Lazy references (code/datums/lazy_ref.dm) across a whole-world save/load on
+// Lazy references (core/core/datums/lazy_ref.dm) across a whole-world save/load on
 // a synthetic 6x4x2 world: same-level, mutual and cross-level links, a gone
 // target, an animal leash and a ladder pair, then the unloaded-store routing.
 /obj/map_metadata/lazy_ref_fixture/New()

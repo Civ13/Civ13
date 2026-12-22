@@ -502,14 +502,15 @@ var/datum/agent_control/agent_control = new
 // The saver records the storey each movable was written on (code/modules/multiz/loft_storeys.dm); fixtures have no storeys.
 /proc/storey_of(atom/A)
 	return 0
-// Lazy references (code/datums/lazy_ref.dm): the loader registers each restored
+// Lazy references (core/core/datums/lazy_ref.dm): the loader registers each restored
 // entry. Fixtures that stage the real lazy_ref.dm define LAZY_REFS_INCLUDED.
 #ifndef LAZY_REFS_INCLUDED
+/atom/movable/var/persistent_id = null
 /proc/lazy_ref_note_restored(datum/D)
 	return
 /proc/lazy_ref_settle_waiting(guess = TRUE)
 	return
-// The save guard (code/datums/lazy_fields.dm): without it a cross-level field saves as null.
+// The save guard (core/core/datums/lazy_fields.dm): without it a cross-level field saves as null.
 /datum/lazy_ref
 	var/last_x = 0
 	var/last_y = 0

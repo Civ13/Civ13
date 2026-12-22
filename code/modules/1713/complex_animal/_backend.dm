@@ -11,6 +11,9 @@
 
 /mob/living/simple_animal/complex_animal/death(gibbed, deathmessage = "dies!")
 	..(gibbed,deathmessage)
+	if (hunting)
+		hunting = FALSE
+		walk(src, 0)
 	icon_state = dead_state
 
 /// Adds value to H's taming progress with this animal, if it can be tamed.

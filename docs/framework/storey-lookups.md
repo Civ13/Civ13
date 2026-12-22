@@ -6,7 +6,7 @@ body in the cellar below, answers for the tile beside someone. This is where mos
 come from: items landing on the ground under an upper floor, bodies on another storey acting as
 walls, water or fire passing through floors.
 
-Ask about one storey instead (code/modules/multiz/storey_world_queries.dm):
+Ask about one storey instead (the shared core's core/core/datums/places.dm):
 
 | Instead of | Use |
 | --- | --- |

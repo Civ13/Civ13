@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import urllib.request
@@ -49,6 +50,35 @@ def vendored_filtered(lines):
             kept.append(line)
     return kept
 
+def core_links(text, path, output):
+    """The core's own docs name its files (and dmdoc quotes them on the index): open the page made for one, else GitHub."""
+    core = ROOT / 'core'
+    if path == output / 'index.html':
+        folders = [core, core / 'docs']
+    elif path == output / 'core.html':  # its README
+        folders = [core]
+    elif path.is_relative_to(output / 'core'):
+        folders = [ROOT / path.parent.relative_to(output)]
+    else:
+        return text
+    base = Page(text).base
+    root = (path.parent / base).resolve() if base else path.parent
+
+    def link(match):
+        name, fragment = match[1], match[2] or ''
+        if (root / name).is_file():
+            return match[0]
+        source = next((folder / name for folder in folders if (folder / name).is_file()), None)
+        if not source:
+            return match[0]
+        name = source.resolve().relative_to(core).as_posix()
+        page = output / ('core.html' if name == 'README.md' else 'core/' + name.removesuffix('.md') + '.html')
+        if name.endswith('.md') and page.is_file():
+            return f'href="{Path(os.path.relpath(page, root)).as_posix()}{fragment}"'
+        return f'href="https://github.com/valzargaming/civ13-core/blob/main/{name}{fragment}"'
+    return re.sub(r'href="([\w./-]+)(#[^"]*)?"', link, text)
+
+
 def main():
     os.chdir(ROOT)
     system = platform.system()
@@ -80,6 +110,7 @@ def main():
     entries = []
     for path in sorted(output.rglob('*.html')):
         text = path.read_text(encoding='utf-8')
+        text = core_links(text, path, output)
         page = Page(text)
         relative = path.relative_to(output).as_posix()
         label = relative.removesuffix('.html')
@@ -92,7 +123,7 @@ def main():
         text = inject(text, '</head>', '<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head>', relative)
         text = inject(text, '</header>', ' - <a href="index.html#search">Search</a></header>', relative)
         path.write_text(text, encoding='utf-8')
-    for query in ('callback/proc/Invoke', 'datum/var', 'code/datums/callback.dm'):
+    for query in ('callback/proc/Invoke', 'datum/var', 'code/__defines/MC.dm'):
         if not any(query.lower() in entry['label'].lower() for entry in entries):
             raise SystemExit('Missing search coverage: ' + query)
     (output / 'search-index.json').write_text(json.dumps(entries), encoding='utf-8')
@@ -116,7 +147,7 @@ def main():
             elif url.fragment and target in pages and unquote(url.fragment) not in pages[target].ids:
                 errors.append(f'{path.relative_to(output)}: missing anchor {link}')
     for name, fragments in {'datum/callback.html': ['proc/Invoke', 'proc/InvokeAsync'],
-                            'datum/callback/dynamic.html': ['proc/Invoke']}.items():
+                            'datum/markdown.html': ['proc/render']}.items():
         page = pages.get(output / name)
         if not page or not set(fragments).issubset(page.ids):
             errors.append(f'Missing representative API: {name}')

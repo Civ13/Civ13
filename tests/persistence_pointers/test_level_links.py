@@ -32,7 +32,7 @@ def read(path):
 
 class LevelLinkContracts(unittest.TestCase):
     def test_reviewed_link_fields_match_their_declared_hooks(self):
-        # Production links moved to lazy references (code/datums/lazy_ref.dm).
+        # Production links moved to lazy references (core/core/datums/lazy_ref.dm).
         # The codec stays so saves written before that still load.
         rows = [r for r in json.loads(read('tests/persistence_pointers/classifications.json')) if r['policy'] == 'level_link']
         self.assertEqual(rows, [])
