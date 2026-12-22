@@ -150,7 +150,8 @@ python3 scripts/shard-group/group_deploy.py --config /home/civ13/tdm.json status
 `start` answers one JSON line within seconds and leaves the work to a detached
 worker. The worker refuses a source checkout (`--source`, default the group's
 `repository`) with local changes, runs `git pull --ff-only` there, restarts the
-host unit only when `scripts/` changed, then `restart`s every region except
+host unit only when `scripts/` changed, fetches the submodules when there are any
+(a failed download stops here), then `restart`s every region except
 `GATEWAY` ones with the freshly pulled `shard_group.py`, and waits for each to
 report `done` or `failed`. Progress is in `<root>/.deploy/status.json` (the
 worker's output in `deploy.log`); one deploy runs at a time.
@@ -350,6 +351,13 @@ lines (`ALLOWED_GAMEMODES PERSISTENCE`, saving on) are still applied last.
 - `fetch` (a remote name such as `origin`): `setup`, `update` and
   `check-update` run `git fetch` there once first, so `revision` can be
   `origin/master`.
+- When the source has git submodules (a `.gitmodules` file), every worktree is
+  brought to their recorded commits after its checkout and before it compiles
+  (`scripts/gaia-host/source_modules.py`). A commit another worktree of the group
+  or the source checkout already has is copied from there; only the first build of
+  a new commit downloads it, beside the running worlds. When that download fails
+  the build is refused before the compiler runs, the worlds keep running and the
+  next update check tries again.
 
 `adopt --region gaia --from D:/GitHub/Civ13` moves a stopped standalone server
 into a region that has no save yet: it copies `map_saves` (checking each

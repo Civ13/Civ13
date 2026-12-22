@@ -548,7 +548,9 @@ SUBSYSTEM_DEF(timer)
 		var/list/hashlist = list(callback.object, "([REF(callback.object)])", callback.delegate, flags & TIMER_CLIENT_TIME)
 		if(!(flags & TIMER_NO_HASH_WAIT))
 			hashlist += wait
-		hashlist += callback.arguments
+		// Two things can share a name, so they are told apart by reference.
+		for(var/argument in callback.arguments)
+			hashlist += isdatum(argument) ? REF(argument) : list(argument)
 		hash = hashlist.Join("|||||||")
 
 		var/datum/timedevent/hash_timer = SStimer.hashes[hash]

@@ -24,6 +24,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
+          submodules: true
       # Pinned byond-devtools (diff, lint); bump the ref to take a newer renderer.
       - uses: actions/checkout@v4
         with:

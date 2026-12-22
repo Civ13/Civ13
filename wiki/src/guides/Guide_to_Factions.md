@@ -251,7 +251,7 @@ They won't close the last way between their bed and your stockpiles, so draw a d
 
 #### Building vehicles while away
 
-Members who work while away can build a vehicle at a workshop your faction built, one a posted plan names, or one in sight of your stockpiles. They take vehicles posted on the [work board](#the-work-board) first: land vehicles at an automobile workshop, planes at an aircraft hangar, submarines at a submarine pen and ships at a [slipway](#building-ships-while-away). The board says what a plan is waiting for. If none can be built, and there are far more loose goods than they can carry on foot, they design a truck of their own. They don't fly planes or sail ships and submarines.
+Members who work while away can build a vehicle at a workshop your faction built, one a posted plan names, or one in sight of your stockpiles. They take vehicles posted on the [work board](#the-work-board) first: land vehicles at an automobile workshop, planes at an aircraft hangar, submarines at a submarine pen, ships at a [slipway](#building-ships-while-away) and [airships](#building-airships-while-away) at an airship yard. The board says what a plan is waiting for. If none can be built, and there are far more loose goods than they can carry on foot, they design a truck of their own. They don't fly planes and airships, or sail ships and submarines.
 
 - **The workshop:** it needs power, a free bay and a coil of cable laid beside it. If a posted vehicle has no workshop that can build it, a member proposes one on the work board. They also propose one when your faction needs a truck and has fuel for it. Nobody builds it until the leader or an officer approves it.
 - **Materials:** your stockpiles must hold everything the vehicle takes before they start. They make the wheels from steel, and the design sheet from planks if there is no blank one.
@@ -266,7 +266,15 @@ Members who work while away can build a vehicle at a workshop your faction built
 - **People and animals:** they stay in first gear and stop when anyone is close to the way ahead.
 - **If you come back while they drive:** the truck stops and you are in the driver's seat.
 
-**Faction Vehicles** on the **Faction tab** lists these vehicles, and any built from a posted plan at an automobile workshop, aircraft hangar, submarine pen or slipway. It shows who built each one and where it was last seen.
+### Mending vehicles while away
+
+Members with the vehicles job also mend the vehicles your faction built, those listed under **Faction Vehicles**. A vehicle must stand parked and empty within reach of their bed.
+
+- **What they mend:** broken engines, worn wheels and tracks, holed fuel tanks, damaged walls and glass, and a plane's airframe, landing gear, blades and canopy.
+- **What it takes:** the same tools, material and time as the [Inspect window](Guide_to_Vehicle_Maintenance.md#the-inspect-window). Keep a welding tool, a wrench, steel, glass and cloth in your stockpiles. They put the tools back when they are done.
+- **What they leave to you:** fitting missing parts, spare wheels, lights and upgrades, and all work on ships, airships and trains.
+
+**Faction Vehicles** on the **Faction tab** lists these vehicles, and any built from a posted plan at an automobile workshop, aircraft hangar, submarine pen, slipway or airship yard. It shows who built each one and where it was last seen.
 
 ##### Building ships while away
 
@@ -274,6 +282,12 @@ Members who work while away can build a vehicle at a workshop your faction built
 - **The berth:** the slipway must face open water with room for the ship. If it faces the wrong way, they turn it with a wrench from a stockpile.
 - **The ship:** your stockpiles must hold everything she takes, engine parts included. They fit her piece by piece from the slipway.
 - **The launch:** they launch her once nobody is aboard or standing close by.
+
+##### Building airships while away
+
+- **The yard:** they use an airship yard your faction built, one the plan names, or one in sight of your stockpiles. If there is none, a member proposes one on the work board. It needs a cable that carries 20 power, and clear, level ground to the northeast as large as the airship.
+- **Materials:** once your stockpiles hold everything she takes, they load the yard with it, and only as much as she costs. They set the engine's machine parts down beside the yard.
+- **When it is done:** she stands on the ground by the yard, held in place. Fill her gas cells and fuel tanks before you [cast off](Guide_to_Aircraft.md#crewed-airships).
 
 **Setting them.** Any member can read **Work Details** on the **Faction tab**. The leader, or an officer with the stockpiles power, picks a job there and who does it:
 

@@ -91,6 +91,12 @@ copy /y "%TMPDME%" "%DME%" >nul
 del "%TMPDME%" 2>nul
 echo DME updated: %MAP_INCLUDE%
 
+REM --- submodules never downloaded ---
+if exist "%REPO_DIR%\.gitmodules" (
+    git -C "%REPO_DIR%" submodule status | findstr /b /c:"-" >nul
+    if not errorlevel 1 git -C "%REPO_DIR%" submodule update --init --recursive || exit /b 1
+)
+
 REM --- compile ---
 echo Compiling...
 where DreamMaker >nul 2>&1

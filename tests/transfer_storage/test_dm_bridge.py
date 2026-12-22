@@ -344,7 +344,12 @@ class Bridge(unittest.TestCase):
         body = proc(BRIDGE, '/datum/transfer_bridge/proc/begin_effect')
         self.assertIn('if(!ready() || persistence_save_active() || length(applied) >= TRANSFER_CAPTURE_MAX / 2) return null', body)
         # Checked again after the request returns, before the effect is recorded.
-        self.assertEqual(body.count('persistence_save_active()'), 2)
+        self.assertEqual(body.count('persistence_save_active()'), 3)
+        # A fast effect is already journaled, so it waits for the save instead of being refused.
+        refused = body.index('if(!body["fast"]) return null')
+        waits = body.index('while(persistence_save_active())')
+        self.assertLess(refused, waits)
+        self.assertLess(waits, body.index('if(asked_under != loaded_capture || !ready() || (result["effect_id"] in applied)) return null'))
         self.assertLess(body.rindex('persistence_save_active()'), body.index('applied += result["effect_id"]'))
         self.assertIn('!isnull(ledger_base) && !hold_reason', proc(BRIDGE, '/datum/transfer_bridge/proc/ready'))
 

@@ -71,6 +71,7 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 1
           persist-credentials: false
+          submodules: true
       - name: Validate explicit mode and renewed execution window
         shell: bash
         run: |

@@ -20,15 +20,20 @@
 	return L ? L["engine"] : null
 
 // A car is a row of sections, each a platform; an engine stands in place of
-// one of them with its own weight.
+// one of them with its own weight. What is built into the car weighs on its
+// deck like anything else standing there (car_load_weight(), train_platforms.dm).
 /// Returns the empty weight of a car of the given kind, in loaded-wagon units.
 /proc/train_draught_car_weight(kind)
 	var/obj/structure/trains/platform/P = /obj/structure/trains/platform
 	var/obj/structure/trains/locomotive/E = train_draught_engine(kind)
+	var/list/L = train_car_layout(kind)
 	var/sections = train_car_length(kind)
-	if (E)
-		return initial(E.train_weight) + max(0, sections - 1) * initial(P.train_weight)
-	return sections * initial(P.train_weight)
+	. = E ? initial(E.train_weight) + max(0, sections - 1) * initial(P.train_weight) : sections * (L && L["weight"] || initial(P.train_weight))
+	if (L)
+		for (var/list/seg in L["segments"])
+			for (var/path in seg["fit"])
+				if (path)
+					. += TRAIN_DECK_THING
 
 /// Returns the empty weight of the whole train.
 /datum/train_draught/proc/weight()
@@ -102,6 +107,23 @@
 	var/obj/structure/trains/locomotive/E = train_draught_engine(cars[i])
 	return round(water / train_water_per_tile(train_engine_work(train_full_notch(), weight(), initial(E.haul))))
 
+/// Returns list(seats, beds) of a car of the given kind.
+/proc/train_draught_car_room(kind)
+	. = list(0, 0)
+	var/list/L = train_car_layout(kind)
+	for (var/list/seg in L["segments"])
+		for (var/path in seg["fit"])
+			if (ispath(path, /obj/structure/bed))
+				.[ispath(path, /obj/structure/bed/chair) ? 1 : 2]++
+
+/// Returns list(seats, beds) of the whole train.
+/datum/train_draught/proc/room()
+	. = list(0, 0)
+	for (var/kind in cars)
+		var/list/R = train_draught_car_room(kind)
+		.[1] += R[1]
+		.[2] += R[2]
+
 // The window's figures and the sheet's own summary both read this. Each row
 // is list("label", "value", "hint").
 /// Returns the sheet's performance figures as rows of label, value and hint.
@@ -112,7 +134,9 @@
 	var/heavy = weight()
 	var/hauled = pull()
 	var/list/E = engines()
-	. += list(list("Weight", "[heavy] empty", "In loaded-wagon units, engines included. Everything carried adds 0.4 and everyone standing aboard 0.1."))
+	. += list(list("Weight", "[heavy] empty", "In loaded-wagon units, with its engines and fittings. Each crate or machine put on a deck adds [TRAIN_DECK_THING] and everyone aboard 0.1."))
+	var/list/R = room()
+	. += list(list("Room", R[1] || R[2] ? jointext((R[1] ? list("[R[1]] seat\s") : list()) + (R[2] ? list("[R[2]] bed\s") : list()), ", ") : "no seats or beds", "What its cars are built with. People can also stand on any open floor."))
 	if (!E.len)
 		. += list(list("Pull", "no engine", "It must be hauled by an engine coupled to it, or by a horse or ox harnessed to its front car."))
 		return

@@ -8,6 +8,7 @@ from .io import read_json,new_output,json_text
 from .prototype import preset,generate,validate,validate_config
 from .contracts import level_template,escape_scenario
 from .native import export,verify_export
+from .ready_maps import READY,ready_maps
 
 
 def read(path):
@@ -56,6 +57,7 @@ def main():
     q=s.add_parser('catalog');q.add_argument('--out',type=Path,required=True)
     q=s.add_parser('export');q.add_argument('directory',type=Path);q.add_argument('--out',type=Path,required=True);q.add_argument('--z',type=int,default=1);q.add_argument('--mode',choices=['escape'])
     q=s.add_parser('verify-export');q.add_argument('directory',type=Path);q.add_argument('--chapter',type=Path)
+    q=s.add_parser('ready',help='write the ready-made maps in maps/liminal');q.add_argument('--check',action='store_true')
     a=p.parse_args()
     try:
         if a.command in {'preset','catalog'}:
@@ -76,6 +78,9 @@ def main():
             doc=None
             if a.chapter:verify_bundle(a.chapter);doc=read(a.chapter/'plan.json')
             answer=verify_export(a.directory,doc)
+        elif a.command=='ready':
+            stale=ready_maps(a.check);answer=dict(status='STALE' if stale else 'CURRENT' if a.check else 'WRITTEN',maps=sorted(READY),stale=stale)
+            print(json_text(answer));return 1 if stale else 0
         else:answer=verify_bundle(a.directory)
         print(json_text(answer));return 0
     except (OSError,ValueError,TypeError,KeyError,RecursionError) as e:

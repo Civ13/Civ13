@@ -3,7 +3,8 @@
 // (craft/vehicle_sheet_projects.dm), as away workers do
 // (agent_control/faction_away_vehicles.dm), or when a ship posted on
 // its work board is launched from a slipway (naval/slipway.dm); such a row has
-// "ship" set and no "reg". A row is a record, not a claim: who
+// "ship" set and no "reg". An airship built from a posted sheet has "ship" and
+// "air" set, and her helm's voyage_hull_id for "id". A row is a record, not a claim: who
 // drives the vehicle is settled by its key.
 //
 // State lives in map.faction_recruitment["vehicles"] (durable, renamed with the
@@ -55,6 +56,30 @@
 		rows.Cut(1, 2)
 	return made
 
+/// Records the airship of helm, built from the sheet code for faction by H. Returns its row, or null.
+/obj/map_metadata/proc/record_faction_airship(faction, obj/structure/airship_helm/helm, code, mob/living/human/H)
+	if (QDELETED(helm) || !helm.craft || !istext(faction) || !(faction in custom_civs))
+		return null
+	helm.airship_voyage_hull_id()
+	var/list/made = list("id" = helm.voyage_hull_id, "ship" = TRUE, "air" = TRUE, "name" = "[helm.craft.name]", "reg" = null, "code" = code, "builder" = H ? "[H.real_name]" : null, "built" = num2text(world.realtime, 20), "x" = helm.x, "y" = helm.y, "z" = helm.z)
+	var/list/rows = faction_vehicles(faction)
+	rows += list(made)
+	if (rows.len > FACTION_VEHICLES_MAX)
+		rows.Cut(1, 2)
+	return made
+
+/// The helm of the recorded airship when she is in this land, or null. Updates her place.
+/proc/faction_airship_helm(list/row)
+	for (var/datum/craft/air/C in crafts)
+		var/obj/structure/airship_helm/helm = C.air_approach_helm()
+		if (helm && helm.voyage_hull_id == row["id"])
+			row["name"] = "[C.name]"
+			row["x"] = helm.x
+			row["y"] = helm.y
+			row["z"] = helm.z
+			return helm
+	return null
+
 /// The tiller of the recorded ship when she is afloat in this land, or null. Updates her place.
 /proc/faction_ship_tiller(list/row)
 	for (var/datum/craft/C in crafts)
@@ -94,7 +119,9 @@
 		return
 	var/list/lines = list("<b>Vehicles of [civilization]</b>")
 	for (var/list/row in rows)
-		if (row["ship"])
+		if (row["air"])
+			faction_airship_helm(row)
+		else if (row["ship"])
 			faction_ship_tiller(row)
 		else
 			faction_vehicle_axis(row)
