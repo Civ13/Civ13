@@ -69,7 +69,7 @@ def generated_sources(root=ROOT):
     source = (root / SOURCE).read_text(encoding="utf-8")
     observe = check_contract(source)
     constants = []
-    for name, path in (("DEAD", "code/predefines.dm"), ("AREA_INSIDE", "code/game/area/areas.dm")):
+    for name, path in (("DEAD", "code/predefines.dm"), ("AREA_INSIDE", "code/__defines/misc.dm")):
         text = (root / path).read_text(encoding="utf-8")
         matches = re.findall(r"^#define\s+" + name + r"\s+[^\n]+", text, re.M)
         if len(matches) != 1:
