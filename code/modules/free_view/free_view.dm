@@ -324,6 +324,8 @@
 	var/each = angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0
 	var/bearing = quarter + off
 	var/reorder = tilted && depth_update(bearing)
+	if (tilted)
+		lights = list()
 	if (reorder)
 		for (var/mob/M in creatures)
 			creature_picture(M)
@@ -342,6 +344,11 @@
 			if (reorder && stands)
 				var/image/I = had[FREE_PIC_IMAGE]
 				I.layer = depth_layer(A, storey_of(A), TILT_THINGS)
+			if (tilted && stands)
+				var/image/I = had[FREE_PIC_IMAGE]
+				var/lit = tilt_lit(A.color, tile_light(get_turf(A)))
+				if (I.color != lit)
+					I.color = lit
 			continue
 		if (had)
 			gone += had[FREE_PIC_IMAGE]
@@ -360,6 +367,7 @@
 		owner.images += fresh
 	shown = kept
 	if (tilted)
+		look_light()
 		look_raised(reach, angles, each, bearing, crossing)
 
 /// Returns how A must be drawn on this turned screen: FREE_VIEW_LIES, FREE_VIEW_STANDS, or 0 when its own picture will do or it is not to be seen. leaning is whether the map is drawn off its quarter, or about to be.
@@ -512,8 +520,9 @@
 		I.layer = A.layer + FREE_VIEW_DEPTH * (view_depth_key(A, bearing) %% 64) / 64
 	if (owner.view_squash != 1)
 		I.layer = depth_layer(A, storey_of(A), TILT_THINGS)
-		I.plane = GAME_PLANE
+		I.plane = TILT_PLANE
 		I.appearance_flags |= KEEP_TOGETHER
+		I.color = tilt_lit(A.color, tile_light(get_turf(A)))
 	return list(I, A.appearance, A.dir, TRUE, (size[2] - 32) / 2)
 
 /// Returns these overlays with their offsets kept to the screen, since the thing they are on stays upright.
@@ -551,8 +560,9 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 	var/want = owner.view_squash != 1 ? depth_layer(L, storey_of(L), TILT_CREATURES) : creature_depth_layer_at(L, view_depth_key(L, bearing_now()))
 	if (I.layer != want)
 		I.layer = want
-	if (I.plane != L.plane)
-		I.plane = L.plane
+	var/on = owner.view_squash != 1 ? TILT_PLANE : L.plane
+	if (I.plane != on)
+		I.plane = on
 	return I
 
 // ---- The map turn that carries it ----

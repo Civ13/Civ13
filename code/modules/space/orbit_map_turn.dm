@@ -524,11 +524,15 @@
 		return angle
 	return angle_from + orbit_map_turn_fold(angle - angle_from) * (world.time - turn_start) / turn_time
 
+/// Returns the planes this turn carries.
+/datum/orbit_map_turn/proc/planes()
+	return orbit_map_turn_planes()
+
 /// Returns the plane masters that carry the turn for M's screen, making the missing ones.
 /datum/orbit_map_turn/proc/masters(mob/M)
 	var/list/out = list()
 	var/datum/hud/HUD = M ? M.hud_used : null
-	for (var/number in orbit_map_turn_planes())
+	for (var/number in planes())
 		var/key = "[number]"
 		var/obj/screen/P = HUD ? HUD.plane_masters[key] : null
 		if (!P && number == SPACE_PLANE && owner && owner.orbit_sky && !QDELETED(owner.orbit_sky.space_mask))

@@ -9,3 +9,5 @@
 #define TILT_TOP 1
 #define TILT_THINGS 2
 #define TILT_CREATURES 3
+/// The plane of what stands on a tilted screen: over the light and the weather. The root tree compositor, which uses it otherwise, is off while a view is turned.
+#define TILT_PLANE ROOT_SCENE_PLANE
