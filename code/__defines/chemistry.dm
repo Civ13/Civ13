@@ -51,3 +51,6 @@
 #define CHARGE_GRENADE_UNITS 15
 /// Charges one blasting machine or radio detonator can fire.
 #define MAX_WIRED_CHARGES 8
+// Puffs of smoke a charge leaves, and how long (ds) its spent casing stays in sight for the queued fireball.
+#define CHARGE_SMOKE_PUFFS 2
+#define CHARGE_CASING_LINGER 3

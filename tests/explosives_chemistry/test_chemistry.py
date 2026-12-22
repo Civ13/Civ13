@@ -150,6 +150,63 @@ class ReviewFollowUps(unittest.TestCase):
         self.assertIn('update_held_icon()', body)
 
 
+class ChargesAreSeen(unittest.TestCase):
+    """A charge going off is seen whatever its size, and reads as a charge."""
+
+    def test_every_charge_blast_has_a_fireball_and_smoke(self):
+        body = proc(CHARGES, '/proc/charge_blast(turf/T, power)')
+        # No "solution" line: the blast is worked out here instead of by the reagent explosion effect.
+        self.assertNotIn('reagents_explosion', CHARGES)
+        self.assertIn('explosion(T, round(min(devst, BOMBCAP_DVSTN_RADIUS)), heavy, round(min(light, BOMBCAP_LIGHT_RADIUS)), -1)', body)
+        small = body.index('if (heavy <= 0)')
+        self.assertLess(body.index('explosion(T, '), small)
+        self.assertIn('var/datum/effect/system/explosion/shown = new()\n\t\tshown.set_up(T)\n\t\tshown.start()', body[small:])
+        self.assertIn('GLOBAL_PROC_REF(charge_smoke), T), 5)', body)
+        self.assertIn('smoke.set_up(CHARGE_SMOKE_PUFFS, 0, T, null)', proc(CHARGES, '/proc/charge_smoke(turf/T)'))
+
+    def test_same_ranges_as_a_reagent_explosion(self):
+        def ranges(amount):
+            devst = heavy = light = -1
+            if round(amount / 12) > 0:
+                devst += amount / 12
+            if round(amount / 6) > 0:
+                heavy += amount / 6
+            if round(amount / 3) > 0:
+                light += amount / 3
+            return devst, heavy, light
+        # A shaped charge is capped at 6: no heavy range, so explosion() alone drew nothing.
+        self.assertEqual(ranges(6)[1], 0)
+        body = proc(CHARGES, '/proc/charge_blast(turf/T, power)')
+        for line in ('if (round(amount / 12) > 0)\n\t\tdevst += amount / 12', 'if (round(amount / 6) > 0)\n\t\theavy += amount / 6',
+                     'if (round(amount / 3) > 0)\n\t\tlight += amount / 3'):
+            self.assertIn(line, body)
+
+    def test_spent_casing_waits_for_the_fireball(self):
+        body = proc(CHARGES, '/obj/item/weapon/grenade/charge/prime()')
+        tail = body[body.index('charge_blast(T, power)'):]
+        self.assertIn('filler_id = null\n\tfiller_units = 0\n\tanchored = TRUE\n\tmouse_opacity = FALSE\n\tQDEL_IN(src, CHARGE_CASING_LINGER)', tail)
+        self.assertNotIn('qdel(src)', tail)
+
+    def test_setting_a_charge_on_a_wall_is_not_a_blow(self):
+        body = proc(CHARGES, '/obj/item/weapon/grenade/charge/resolve_attackby(atom/A, mob/user, icon_x, icon_y)')
+        self.assertIn('(istype(A, /turf/wall) || istype(A, /obj/covers))', body)
+        self.assertNotIn('/obj/structure', body)
+        self.assertIn('afterattack(A, user, TRUE)\n\t\treturn TRUE\n\treturn ..()', body)
+
+    def test_plunger_and_filled_cap_show_in_the_hand(self):
+        held = [dmi_states(path) for path in CarriedSprites.HELD]
+        for sheet in held:
+            self.assertIn('blasting_machine_active', sheet)
+            self.assertIn('blasting_cap_filled', sheet)
+        self.assertIn('var/pressed_item_state = "blasting_machine_active"', CHARGES)
+        self.assertIn('if (pressed_item_state)\n\t\titem_state = pressed_item_state\n\t\tupdate_held_icon()', proc(CHARGES, '/obj/item/weapon/blasting_machine/attack_self(mob/user)'))
+        self.assertIn('item_state = initial(item_state)\n\tupdate_held_icon()', proc(CHARGES, '/obj/item/weapon/blasting_machine/proc/reset_icon()'))
+        radio = CHARGES[CHARGES.index('/obj/item/weapon/blasting_machine/radio\n'):]
+        self.assertIn('item_state = null\n\titem_icons = null\n\tpressed_item_state = null', radio[:600])
+        self.assertIn('item_state = "blasting_cap_filled"\n\t\tupdate_held_icon()', proc(CHARGES, '/obj/item/weapon/blasting_cap/attackby(obj/item/W, mob/user)'))
+        self.assertIn('item_state = "blasting_cap_filled"', proc(CHARGES, '/obj/item/weapon/blasting_cap/after_load()'))
+
+
 if __name__ == '__main__':
     unittest.main()
 
