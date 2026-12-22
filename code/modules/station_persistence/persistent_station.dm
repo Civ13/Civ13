@@ -118,6 +118,7 @@
 	if (E.timer_id)
 		clock_left["event"] = take_timer(E.timer_id)
 		E.timer_id = null
+	E.pause()
 	var/datum/station_cargo/C = station_cargo()
 	var/list/freighter = C.pause_freighter()
 	if (freighter)
@@ -142,9 +143,10 @@
 	if (left["ferry"] && S && !S.ferry_timer && (S.ferry in list("docked", "away")))
 		S.ferry_due_at = world.time + left["ferry"]
 		S.ferry_timer = addtimer(CALLBACK(S, S.ferry == "docked" ? TYPE_PROC_REF(/datum/station_shift, ferry_departs) : TYPE_PROC_REF(/datum/station_shift, ferry_docks)), left["ferry"], TIMER_STOPPABLE)
+	var/datum/station_events/E = station_events()
 	if (left["event"])
-		var/datum/station_events/E = station_events()
 		E.schedule(left["event"])
+	E.resume()
 	if (left["freighter"])
 		var/datum/station_cargo/C = station_cargo()
 		C.resume_freighter(left["freighter"])

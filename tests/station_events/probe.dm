@@ -90,7 +90,28 @@
 	human_mob_list |= list(open, sheltered)
 	E.storm_until = world.time + 100
 	ev_check(E.storm_pulse() == 1 && open.dosed > 0 && !sheltered.dosed, "a radiation storm doses the open decks and spares shelter storeys")
-	E.storm_until = 0
+	ev_check(E.waiting.len == 1, "and books the next pulse")
+
+	// The station's time stands still: a storm under way and a warned strike wait with it.
+	qdel(sheltered) // the lone loft floor under them falls in once timers run
+	start_timers()
+	var/turf/marked = locate(6, 3, 1)
+	marked.ChangeTurf(/turf/wall/sub_bulkhead/hull, FALSE, FALSE)
+	E.book(CALLBACK(E, TYPE_PROC_REF(/datum/station_events, debris_strike), list(locate(6, 3, 1)), 0), 5)
+	E.storm_until = world.time + 150
+	E.pause()
+	E.pause()
+	open.dosed = 0
+	sleep(120)
+	ev_check(!open.dosed && istype(locate(6, 3, 1), /turf/wall/sub_bulkhead/hull), "nothing strikes while the station's time stands still")
+	E.resume()
+	ev_check(E.storm_until == world.time + 150 && E.waiting.len == 2, "the storm has as long to run as when it stopped")
+	sleep(10)
+	ev_check(istype(locate(6, 3, 1), /turf/floor/plating) && E.waiting.len == 1, "the strike lands once time goes on")
+	sleep(110)
+	ev_check(open.dosed > 0 && E.storm_until, "the storm doses the open decks again")
+	sleep(100)
+	ev_check(!E.waiting.len && !E.storm_until, "and then passes")
 
 	// The station goal: goal goods earn a bonus and count, and the report says how it went.
 	var/datum/station_goal/ship/G = new /datum/station_goal/ship(/obj/item/stack/material/electronics, "semiconductor crystals", 10)

@@ -202,7 +202,8 @@ every world save does.
 
 - A thing linked to something on another cell makes both cells be written.
 - A hold traffic control put on the shuttle is not kept, nor is a radiation
-  storm under way.
+  storm under way or a strike or storm that was only warned of. A save or an
+  empty station holds them where they stand; only a restart drops them.
 - The station's goal does not renew once it is reached.
 - Away characters are kept in `round.json`, a few kilobytes each.
 
