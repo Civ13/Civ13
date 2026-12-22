@@ -20115,7 +20115,7 @@
 ":hull_shape_dress": ["list/deck, heading", "Draws a hull round a deck. deck is \"x,y\" = the floor or frame on that tile."],
 ":hull_shape_effect": ["list/pieces", "Returns the shared hull effect with these pieces: a list of \"state|direction the piece looks|x tiles|y tiles|x pixels|y pixels\"."],
 ":hull_shape_pieces": ["list/deck, x, y, heading, look, ramp = FALSE", "Returns the pieces drawn round the deck tile at x, y of a boat heading heading. deck is keyed \"x,y\"; look is \"w\" wood or \"m\" steel; ramp for a flat front."],
-":hull_shape_run": ["list/deck, x, y, heading, d, list/ends", "How many tiles T's stretch of the front reaches toward d, not counting T, and in ends[1] whether deck closes it there."],
+":hull_shape_run": ["list/deck, x, y, heading, d, list/ends", "Returns how many more deck tiles this stretch of the front runs toward d. Sets the first entry of ends to whether deck closes it there."],
 ":hull_sheathe": ["mob/living/human/H, obj/item/stack/W, obj/covers/P", "Has H nail copper sheet W to the hull's bottom from deck P. Returns the work done."],
 ":hull_sheathe_refusal": ["mob/living/human/H, obj/covers/P", "Returns the reason H cannot sheathe the hull's bottom from deck P, or null when it is allowed."],
 ":hull_side_railed": ["turf/T, direction", "Returns TRUE when turf T has a railing facing the given direction."],

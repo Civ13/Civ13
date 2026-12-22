@@ -46,7 +46,7 @@
 	for (var/obj/effect/hull_shape/H in A.vis_contents)
 		A.vis_contents -= H
 
-/// How many tiles T's stretch of the front reaches toward d, not counting T, and in ends[1] whether deck closes it there.
+/// Returns how many more deck tiles this stretch of the front runs toward d. Sets the first entry of ends to whether deck closes it there.
 /proc/hull_shape_run(list/deck, x, y, heading, d, list/ends)
 	. = 0
 	var/dx = d == EAST ? 1 : d == WEST ? -1 : 0
