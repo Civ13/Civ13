@@ -6,7 +6,9 @@
 // The picture starts at the player's own row of tiles and goes back from there
 // the way it looks. Each tile's ground is drawn at its height
 // (terrain_height.dm), walls stand one storey tall, and upper storeys and roofs
-// are stacked on top. Nearer rows cover farther ones.
+// are stacked on top. Nearer rows cover farther ones. Farther rows are drawn
+// smaller, closing in on a point at the height of a person's eye, and fade
+// smoothly into the sky.
 //
 // What it may show: only tiles in the player's own view, without those behind
 // a hill or a loft wall. People and things are drawn only on storeys the player
@@ -23,8 +25,11 @@
 // interface/skin.dmf), as the squad camera's does.
 // Sprites: tests/sprites/create_side_view.py. See docs/side-view.md.
 
-// Tiles each side of the player, rows behind them, and the picture's height.
+// Tiles that fit each side of the player in their own row, tiles looked at each
+// side (farther rows are smaller, so more of them fit), rows behind them, and
+// the picture's height.
 #define SIDE_VIEW_HALF 7
+#define SIDE_VIEW_REACH 10
 #define SIDE_VIEW_DEPTH 7
 #define SIDE_VIEW_HIGH 224
 #define SIDE_VIEW_WIDE ((SIDE_VIEW_HALF * 2 + 1) * 32)
@@ -39,14 +44,17 @@
 #define SIDE_VIEW_THINGS 120
 // Deciseconds between looks at whether to redraw, between copies of the people
 // and things, and between fresh looks at the ground and buildings.
-#define SIDE_VIEW_CHECK 4
+#define SIDE_VIEW_CHECK 5
 #define SIDE_VIEW_REDRAW 10
 #define SIDE_VIEW_REBUILD 50
 // Someone who has touched nothing for this long gets no new pictures until they do.
 #define SIDE_VIEW_AWAY 1200
 #define SIDE_VIEW_SKY "#7f97a3"
 #define SIDE_VIEW_EARTH "#5b4a3a"
-#define SIDE_VIEW_HAZE 20
+#define SIDE_VIEW_HAZE 26
+// How much smaller each farther row is, and the height everything closes in on.
+#define SIDE_VIEW_SHRINK 0.05
+#define SIDE_VIEW_EYE (SIDE_VIEW_GROUND + 60)
 // The pop-out window and its map control in interface/skin.dmf.
 #define SIDE_VIEW_WINDOW "side_view_window"
 #define SIDE_VIEW_MAP "side_view_map"
@@ -194,8 +202,12 @@
 	var/tmp/shell_key = null
 	var/tmp/shell_at = 0
 	var/tmp/list/shell_seen = null
-	/// The tiles in the picture: list(turf, x, y, layer base, hidden below, light).
+	/// The tiles in the picture: list(turf, x, y, layer base, hidden below, light, zoom).
 	var/tmp/list/tiles = null
+	/// How large the row being drawn is, 1 for the player's own.
+	var/tmp/zoom = 1
+	/// Level ground gathered so far: list(x, width, y, colour, layer base, row, light, rise).
+	var/tmp/list/ground_run = null
 	/// People and things in the last picture.
 	var/tmp/copied = 0
 
@@ -349,16 +361,32 @@
 	. = n ? rgb(red / n, green / n, blue / n) : SIDE_VIEW_EARTH
 	colours[key] = .
 
+/// Returns how many tiles to each side to look at: no further than the player's own screen shows.
+/datum/side_view/proc/reach()
+	if (!shown_to)
+		return SIDE_VIEW_REACH
+	var/list/size = getviewsize(shown_to.view)
+	return clamp(round((size[1] - 1) / 2), SIDE_VIEW_HALF, SIDE_VIEW_REACH)
+
+/// Where x in the row being drawn comes in the picture.
+/datum/side_view/proc/screen_x(x)
+	return SIDE_VIEW_WIDE / 2 + (x - SIDE_VIEW_WIDE / 2) * zoom
+
+/// Where height y in the row being drawn comes in the picture.
+/datum/side_view/proc/screen_y(y)
+	return SIDE_VIEW_EYE + (y - SIDE_VIEW_EYE) * zoom
+
 /// Returns the turfs the player can see, as an assoc list (turf = TRUE).
 /datum/side_view/proc/seen_turfs(turf/centre)
 	. = list()
-	for (var/turf/T in view(SIDE_VIEW_HALF, viewer))
+	var/reach = reach()
+	for (var/turf/T in view(reach, viewer))
 		.[T] = TRUE
 	if (ishuman(viewer))
 		var/mob/living/human/H = viewer
-		for (var/turf/T in H.loft_walls_hidden_turfs(SIDE_VIEW_HALF, SIDE_VIEW_HALF))
+		for (var/turf/T in H.loft_walls_hidden_turfs(reach, reach))
 			. -= T
-	var/list/sight = los_terrain_for(viewer, SIDE_VIEW_HALF)
+	var/list/sight = los_terrain_for(viewer, reach)
 	if (sight)
 		var/datum/los_terrain_field/F = sight[1]
 		for (var/turf/T in .)
@@ -408,38 +436,63 @@
 	var/ry = (right == NORTH) - (right == SOUTH)
 	var/bx = (look == EAST) - (look == WEST)
 	var/by = (look == NORTH) - (look == SOUTH)
-	for (var/column in -SIDE_VIEW_HALF to SIDE_VIEW_HALF)
-		var/covered = 0 // everything below this is behind a nearer row
-		var/x = (column + SIDE_VIEW_HALF) * 32
-		for (var/row in 0 to SIDE_VIEW_DEPTH)
-			var/turf/T = locate(centre.x + column * rx + row * bx, centre.y + column * ry + row * by, centre.z)
-			if (!T || !seen[T])
+	// How much of each 32 pixel strip of the picture the nearer rows hide, from the bottom up.
+	var/strips = SIDE_VIEW_HALF * 2 + 1
+	var/list/hides = new /list(strips)
+	for (var/strip in 1 to strips)
+		hides[strip] = 0
+	var/reach = reach()
+	for (var/row in 0 to SIDE_VIEW_DEPTH)
+		zoom = 1 / (1 + row * SIDE_VIEW_SHRINK)
+		var/base = (SIDE_VIEW_DEPTH - row) * SIDE_VIEW_ROW
+		var/list/tops = new /list(strips) // what this row hides of each strip: its lowest tile there
+		for (var/column in -reach to reach)
+			var/x = (column + SIDE_VIEW_HALF) * 32
+			// The strips this tile touches.
+			var/first = max(1, floor(screen_x(x) / 32) + 1)
+			var/last = min(strips, ceil(screen_x(x + 32) / 32))
+			if (first > last)
 				continue
-			var/base = (SIDE_VIEW_DEPTH - row) * SIDE_VIEW_ROW
-			var/level = terrain_height_at(T)
-			var/rise = 0
-			if (!level_ground(T))
-				var/turf/west = locate(T.x - rx, T.y - ry, T.z)
-				var/turf/east = locate(T.x + rx, T.y + ry, T.z)
-				var/h_west = height_of(west, level)
-				var/h_east = height_of(east, level)
-				rise = (h_east - h_west) / 2 * SIDE_VIEW_LEVEL
-				level = (h_west + 2 * level + h_east) / 4
-			var/y = round(lift + (level - base_level) * SIDE_VIEW_LEVEL, 1)
-			covered = max(covered, draw_tile(., T, x, y, rise, base, row, covered, storey))
-			if (covered >= SIDE_VIEW_HIGH)
-				break
+			var/covered = INFINITY
+			for (var/strip in first to last)
+				covered = min(covered, hides[strip])
+			var/height = 0
+			var/turf/T = locate(centre.x + column * rx + row * bx, centre.y + column * ry + row * by, centre.z)
+			if (T && seen[T] && covered < SIDE_VIEW_HIGH)
+				var/level = terrain_height_at(T)
+				var/rise = 0
+				if (!level_ground(T))
+					var/turf/west = locate(T.x - rx, T.y - ry, T.z)
+					var/turf/east = locate(T.x + rx, T.y + ry, T.z)
+					var/h_west = height_of(west, level)
+					var/h_east = height_of(east, level)
+					rise = (h_east - h_west) / 2 * SIDE_VIEW_LEVEL
+					level = (h_west + 2 * level + h_east) / 4
+				var/y = round(lift + (level - base_level) * SIDE_VIEW_LEVEL, 1)
+				height = screen_y(draw_tile(., T, x, y, rise, base, row, covered, storey))
+			else if (T && covered >= SIDE_VIEW_HIGH)
+				height = covered
+			for (var/strip in first to last)
+				tops[strip] = isnull(tops[strip]) ? height : min(tops[strip], height)
+		end_ground(.)
+		for (var/strip in 1 to strips)
+			hides[strip] = max(hides[strip], tops[strip])
+	zoom = 1
 	if (storey < 0)
 		return
+	// The sky darkens with the evening, and so does the haze.
+	var/daylight = clamp(daylight_lum(), 0.15, 1)
+	if (daylight < 1)
+		. += box(0, 0, SIDE_VIEW_WIDE, SIDE_VIEW_HIGH, SIDE_VIEW_SKY, -1, 255, 0, daylight)
 	// Distance: a thin veil of sky over each farther row.
 	for (var/row in 1 to SIDE_VIEW_DEPTH)
-		. += box(0, 0, SIDE_VIEW_WIDE, SIDE_VIEW_HIGH, SIDE_VIEW_SKY, (SIDE_VIEW_DEPTH - row) * SIDE_VIEW_ROW + 9, SIDE_VIEW_HAZE)
+		. += box(0, 0, SIDE_VIEW_WIDE, SIDE_VIEW_HIGH, SIDE_VIEW_SKY, (SIDE_VIEW_DEPTH - row) * SIDE_VIEW_ROW + 9, SIDE_VIEW_HAZE, 0, daylight)
 
 /// Adds tile T to L with its ground at y. Returns the height up to which it hides the rows behind it.
 /datum/side_view/proc/draw_tile(list/L, turf/T, x, y, rise, base, row, covered, storey)
 	. = y - abs(rise) / 2
 	var/light = 1 - squad_camera_shade(T) / 255
-	tiles[++tiles.len] = list(T, x, y, base, covered, light)
+	tiles[++tiles.len] = list(T, x, y, base, covered, light, zoom)
 	var/atom/ground = T
 	var/list/walls = list() // storey -> what walls it
 	var/list/openings = list() // storey -> the door or window in that wall
@@ -477,13 +530,9 @@
 		walls = list()
 		openings = list()
 	// The ground: a face down to the bottom of the picture and a band of its surface.
-	if (y + abs(rise) / 2 > covered)
-		var/colour = side_view_colour(ground)
-		// It reaches below the picture's edge, so a sloping foot leaves no gap there.
-		var/foot = max(24, abs(rise))
-		L += box(x, -foot, 32, y + foot, side_view_blend(colour, row ? "#000000" : SIDE_VIEW_EARTH, row ? 0.1 : 0.8), base, 255, rise, light)
-		if (!row || rise == 0)
-			L += box(x, y - SIDE_VIEW_SLAB, 32, SIDE_VIEW_SLAB, colour, base + 0.5, 255, rise, light)
+	if (screen_y(y + abs(rise) / 2) > covered)
+		// Under a wall it is the foot of the wall, so no strip of grass shows indoors.
+		draw_ground(L, x, y, rise, side_view_colour(walls["0"] || openings["0"] || ground), base, row, light)
 	// Down in a cellar, the room is cut out of the earth.
 	if (storey < 0 && floors["[storey]"])
 		var/floor_y = y + storey * SIDE_VIEW_STOREY
@@ -493,11 +542,11 @@
 		var/at = y + s * SIDE_VIEW_STOREY
 		var/atom/wall = openings["[s]"] || walls["[s]"]
 		if (wall)
-			if (at + SIDE_VIEW_STOREY > covered)
+			if (screen_y(at + SIDE_VIEW_STOREY) > covered)
 				draw_wall(L, wall, x, at, base + 1 + s * 0.1, light)
 			if (. >= at - SIDE_VIEW_SLAB - 1)
 				. = at + SIDE_VIEW_STOREY
-		if (s && floors["[s]"] && at > covered)
+		if (s && floors["[s]"] && screen_y(at) > covered)
 			// Soft against the wall it shows in front of.
 			var/slab = side_view_colour(floors["[s]"])
 			if (wall)
@@ -505,8 +554,38 @@
 			L += box(x, at - SIDE_VIEW_SLAB, 32, SIDE_VIEW_SLAB, slab, base + 2 + s * 0.1, 255, 0, light)
 	if (roof && storey >= 0)
 		var/at = y + (top + 1) * SIDE_VIEW_STOREY
-		if (at + SIDE_VIEW_SLAB > covered)
+		if (screen_y(at + SIDE_VIEW_SLAB) > covered)
 			L += box(x, at, 32, SIDE_VIEW_SLAB, side_view_colour(roof), base + 3, 255, 0, light)
+
+/// Adds a tile's ground to L. Level tiles alike and side by side are drawn as one.
+/datum/side_view/proc/draw_ground(list/L, x, y, rise, colour, base, row, light)
+	if (!rise && ground_run && ground_run[1] + ground_run[2] == x && ground_run[3] == y && ground_run[4] == colour && ground_run[7] == light)
+		ground_run[2] += 32
+		return
+	end_ground(L)
+	ground_run = list(x, 32, y, colour, base, row, light, rise)
+	if (rise)
+		end_ground(L)
+
+/// Adds the ground gathered by draw_ground() to L.
+/datum/side_view/proc/end_ground(list/L)
+	if (!ground_run)
+		return
+	var/x = ground_run[1]
+	var/w = ground_run[2]
+	var/y = ground_run[3]
+	var/colour = ground_run[4]
+	var/base = ground_run[5]
+	var/row = ground_run[6]
+	var/light = ground_run[7]
+	var/rise = ground_run[8]
+	ground_run = null
+	// It reaches below the picture's edge, so a sloping foot leaves no gap there.
+	var/foot = max(24, abs(rise)) + (row ? SIDE_VIEW_EYE / 2 : 0)
+	// The player's own row is cut through, so its earth shows under the surface.
+	L += box(x, -foot, w, y + foot, side_view_blend(colour, row ? "#000000" : SIDE_VIEW_EARTH, row ? 0.1 : 0.8), base, 255, rise, light)
+	if (!row)
+		L += box(x, y - SIDE_VIEW_SLAB, w, SIDE_VIEW_SLAB, colour, base + 0.5, 255, rise, light)
 
 /// Returns TRUE when A fills an opening in a wall: a shut door, a window or an empty window frame.
 /datum/side_view/proc/is_opening(atom/A)
@@ -519,7 +598,7 @@
 	. = list()
 	copied = 0
 	var/see_level = storey ? storey_eye_see_level(viewer) : viewer.see_invisible
-	var/list/hidden = storey ? storey_view_hidden(null, centre, storey, storey_eye_earth_bound(viewer), SIDE_VIEW_HALF, see_level) : list()
+	var/list/hidden = storey ? storey_view_hidden(null, centre, storey, storey_eye_earth_bound(viewer), reach(), see_level) : list()
 	// The player's own line of sight, looked at once for the whole picture (los_context.dm).
 	var/datum/los_context/sight = shown_to ? shown_to.los_context : null
 	if (sight && !sight.eligible())
@@ -530,13 +609,14 @@
 		var/x = tile[2]
 		var/y = tile[3]
 		var/covered = tile[5]
+		zoom = tile[7]
 		for (var/atom/movable/A in T) // any storey: see_level and the hidden list leave out other storeys
 			if (A.loc != T || A.invisibility > see_level || hidden[A] || (!A.icon && !length(A.overlays)) || !squad_camera_layer(A))
 				continue
 			if (istype(A, /obj/effect) || istype(A, /obj/roof) || istype(A, /obj/covers) || istype(A, /obj/structure/loft) || istype(A, /atom/movable/lighting_overlay) || is_opening(A))
 				continue
 			var/at = y + storey_of(A) * SIDE_VIEW_STOREY
-			if (at + 64 <= covered)
+			if (screen_y(at + 64) <= covered)
 				continue
 			if (sight && A != viewer && (ismob(A) || isitem(A)))
 				if (!seen)
@@ -544,6 +624,7 @@
 				if (sight.decision_snapshot(A, seen, "visual") == LOS_DENY)
 					continue
 			if (copied >= SIDE_VIEW_THINGS)
+				zoom = 1
 				return
 			copied++
 			if (draw_climb(., A, x, y, tile[4], tile[6]))
@@ -558,7 +639,9 @@
 				M.pixel_y = 0
 			M.pixel_x += x
 			M.pixel_y += at - 3
+			shrink(M)
 			. += M
+	zoom = 1
 
 /// Adds A to L as a ladder or stairs from its floor to the next, seen from the side. Returns FALSE when it is neither.
 /datum/side_view/proc/draw_climb(list/L, atom/A, x, y, base, light)
@@ -586,12 +669,38 @@
 		M.icon = 'icons/mob/screen/side_view.dmi'
 		M.icon_state = rungs ? "ladder" : (way ? "stairs_side" : "stairs_end")
 		fit(M, base + 3.5, light)
-		if (!rungs && way == WEST)
-			M.transform = matrix(-1, 0, 0, 0, 1, 0)
-		M.pixel_x = x
-		M.pixel_y = y + s * SIDE_VIEW_STOREY
+		stretch(M, x, y + s * SIDE_VIEW_STOREY, 32, SIDE_VIEW_STOREY, 32, SIDE_VIEW_STOREY, 0, !rungs && way == WEST)
 		L += M
 	return TRUE
+
+/// Draws copy M, placed as in the player's own row, at the size of the row being drawn.
+/datum/side_view/proc/shrink(mutable_appearance/M)
+	if (zoom == 1)
+		return
+	var/static/list/sizes
+	LAZYINITLIST(sizes)
+	var/list/size = sizes["[M.icon]"]
+	if (!size)
+		var/icon/I = M.icon ? icon(M.icon) : null
+		size = list(I ? I.Width() : 32, I ? I.Height() : 32)
+		sizes["[M.icon]"] = size
+	var/matrix/scaled = matrix(M.transform)
+	M.transform = scaled.Scale(zoom)
+	// A picture is scaled about its own middle.
+	M.pixel_x = round(screen_x(M.pixel_x + size[1] / 2) - size[1] / 2, 1)
+	M.pixel_y = round(screen_y(M.pixel_y + size[2] / 2) - size[2] / 2, 1)
+
+/// Fits M, a picture of icon_w by icon_h, to the box w by h at x, y of the row being drawn, to whole pixels so that neighbours meet.
+/datum/side_view/proc/stretch(mutable_appearance/M, x, y, w, h, icon_w = 32, icon_h = 32, rise = 0, flip = FALSE)
+	var/left = round(screen_x(x), 1)
+	var/wide = max(1, round(screen_x(x + w), 1) - left)
+	var/low = round(screen_y(y), 1)
+	var/tall = max(1, round(screen_y(y + h), 1) - low)
+	var/move_x = left + (wide - icon_w) / 2
+	var/move_y = low + (tall - icon_h) / 2
+	M.pixel_x = floor(move_x)
+	M.pixel_y = floor(move_y)
+	M.transform = matrix((flip ? -wide : wide) / icon_w, 0, move_x - M.pixel_x, rise * zoom / icon_w, tall / icon_h, move_y - M.pixel_y)
 
 /// Makes copy M part of the picture, on the given layer and as dark as its tile.
 /datum/side_view/proc/fit(mutable_appearance/M, layer, light = 1)
@@ -611,9 +720,7 @@
 	if (!window)
 		var/mutable_appearance/M = new(image(W, dir = W.dir))
 		fit(M, layer, light)
-		M.transform = matrix(1, 0, 0, 0, SIDE_VIEW_STOREY / 32, 0)
-		M.pixel_x = x
-		M.pixel_y = y + (SIDE_VIEW_STOREY - 32) / 2
+		stretch(M, x, y, 32, SIDE_VIEW_STOREY)
 		L += M
 	if (framed)
 		return
@@ -624,8 +731,7 @@
 		M.icon = 'icons/mob/screen/side_view.dmi'
 		M.icon_state = "window"
 		fit(M, layer + 0.06, light)
-		M.pixel_x = x
-		M.pixel_y = y
+		stretch(M, x, y, 32, SIDE_VIEW_STOREY, 32, SIDE_VIEW_STOREY)
 		L += M
 
 /// A map direction as the picture shows it: NORTH faces away, EAST right.
@@ -653,12 +759,13 @@
 	if (alpha < 255)
 		M.alpha = alpha
 	M.layer = layer
-	M.transform = matrix(w / 32, 0, 0, rise / 32, h / 32, 0)
-	M.pixel_x = round(x + w / 2 - 16, 1)
-	M.pixel_y = round(y + h / 2 - 16, 1)
+	stretch(M, x, y, w, h, 32, 32, rise)
 	return M
 
 #undef SIDE_VIEW_HALF
+#undef SIDE_VIEW_REACH
+#undef SIDE_VIEW_SHRINK
+#undef SIDE_VIEW_EYE
 #undef SIDE_VIEW_DEPTH
 #undef SIDE_VIEW_HIGH
 #undef SIDE_VIEW_WIDE

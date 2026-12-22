@@ -66,13 +66,6 @@ var/side_view_probe_checks = 0
 		if (M.icon_state == icon_state && (!icon || M.icon == icon))
 			. += M
 
-/// Returns the icon states of the walls drawn in the column that starts at x, by their height in the picture.
-/proc/side_view_probe_walls(list/picture, x)
-	. = list()
-	for (var/mutable_appearance/M in picture)
-		if (M.pixel_x == x && M.icon == 'icons/turf/walls.dmi')
-			. |= M.pixel_y
-
 /proc/side_view_probe_run()
 	config = new
 	config.webhook_can_fire = FALSE
@@ -134,12 +127,23 @@ var/side_view_probe_checks = 0
 	side_view_probe_assert(M.dir == EAST, "facing_kept")
 	var/list/mine = side_view_probe_find(picture, "human_m_s")
 	var/mutable_appearance/self = mine[1]
-	side_view_probe_assert(self.dir == NORTH && M.pixel_y > self.pixel_y - 1, "drawn_at_ground_height")
+	side_view_probe_assert(self.dir == NORTH, "own_facing")
 	side_view_probe_assert(!length(side_view_probe_find(picture, "husk_s")) && !length(side_view_probe_find(picture, "corpse_map_state")), "nobody_behind_the_wall")
 
-	// The house: three storeys of wall, 40 pixels apart.
-	var/list/heights = side_view_probe_walls(picture, (18 - me.x + 7) * 32)
-	side_view_probe_assert(heights.len == 3 && abs(heights[2] - heights[1]) == 40 && abs(heights[3] - heights[2]) == 40, "three_storeys_of_wall ([json_encode(heights)])")
+	// The house, two rows back: three storeys of wall, evenly spaced and smaller than the 40 pixels of the player's own row.
+	var/list/heights = list()
+	var/nearest = 0 // the nearest layer
+	for (var/mutable_appearance/drawn in picture)
+		if (drawn.icon == 'icons/turf/walls.dmi')
+			nearest = max(nearest, drawn.layer)
+	var/scale = 0
+	for (var/mutable_appearance/drawn in picture)
+		if (drawn.icon == 'icons/turf/walls.dmi' && drawn.layer > nearest - 1) // the front wall
+			heights |= drawn.pixel_y
+			scale = drawn.transform.a
+	side_view_probe_assert(heights.len == 3 && scale < 1 && scale > 0.8, "three_storeys_of_wall ([json_encode(heights)] [scale])")
+	side_view_probe_assert(abs(abs(heights[2] - heights[1]) - abs(heights[3] - heights[2])) <= 1 && abs(heights[2] - heights[1]) < 40, "farther_storeys_are_smaller")
+	side_view_probe_assert(self.transform.a == 1 && M.transform.a < 1, "farther_people_are_smaller")
 
 	// Looking the other way, the house is behind the camera.
 	V.look = SOUTH
