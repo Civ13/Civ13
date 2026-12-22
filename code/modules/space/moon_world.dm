@@ -34,30 +34,39 @@
 /proc/space_world_has_dust_storms()
 	return !moon_world() && !orbit_world()
 
+// Grey dust: the brown dry-dirt sprite never tints to grey.
+/decl/flooring/dust/lunar
+	name = "lunar regolith"
+	desc = "Fine grey dust."
+	icon_base = "dust2"
+	flags = 0
+
 /turf/floor/dirt/dust/regolith/lunar
 	name = "lunar regolith"
+	icon_state = "dust2"
+	initial_flooring = /decl/flooring/dust/lunar
 	desc = "Fine grey dust over bare rock, unmarked by wind or water. Nothing grows in it."
-	color = "#9c9a96"
+	color = "#e6e4de"
 
 /turf/floor/dirt/dust/regolith/lunar/crater
 	name = "crater floor"
 	desc = "Dark, packed grey grit at the bottom of an old impact."
-	color = "#6c6a68"
+	color = "#8a8886"
 
 /turf/floor/dirt/dust/regolith/lunar/crater/rille
 	name = "rille floor"
 	desc = "The floor of a winding trench that lava cut long ago."
-	color = "#605f61"
+	color = "#767578"
 
 /turf/floor/dirt/dust/regolith/lunar/mare
 	name = "dark plain"
-	desc = "Smooth, dark dust over an old lava flow. Nothing grows in it."
-	color = "#7a797a"
+	desc = "Smooth, dark dust over an old lava flow."
+	color = "#a5a4a6"
 
 /turf/floor/dirt/dust/regolith/lunar/ejecta
 	name = "bright ejecta"
 	desc = "Pale, broken rock thrown out by an impact."
-	color = "#b4b2ac"
+	color = "#ffffff"
 
 // Outdoor area for a Moon region map.
 /area/caribbean/nomads/barren/moon

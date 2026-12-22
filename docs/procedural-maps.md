@@ -151,102 +151,94 @@ loaded without runtime errors; a Nomad spawned at a start in each, found flint
 in a surface rock, and walked to a cave exit and climbed to the surface. No
 Windows client or long round was tested.
 
-### Barren worlds
+### The Moon and Mars
 
-For the [space settlement roadmap](space-settlement-roadmap.md), a SURFACE
-bundle can be written as a barren world instead. `preset --barren` gives the
-port surface family a dry, cold and bare configuration (70% desert and 30%
-arid land, -50 to -10 C, no vegetation, one to three ranges, six starts), and
-`playable --skin barren` writes it as a barren region map:
+Earth's lands are cut by rain and rivers; the Moon and Mars were not, so `body`
+draws them with a generator of its own (`tools/procedural_maps/bodies.py`)
+instead of recolouring a SURFACE bundle:
 
 ```sh
-python3 -m tools.procedural_maps preset --profile SURFACE --barren --width 200 --height 200 --out data/procedural_maps/barren.json
-python3 -m tools.procedural_maps generate --config data/procedural_maps/barren.json --out data/procedural_maps/barren
-python3 -m tools.procedural_maps playable data/procedural_maps/barren --skin barren --out data/procedural_maps/barren-playable.dmm
+python3 -m tools.procedural_maps body --body moon --seed moon-1 --out data/procedural_maps/moon
+python3 -m tools.procedural_maps body --body mars --seed barren-1 --out data/procedural_maps/barren
 ```
 
-| Source | Barren result |
+The new folder holds `map.dmm` (the region map), `survey.json` (its survey
+map), `report.json` and `seed.manifest.json`. A world is one level, 320 x 320
+unless `--width` and `--height` say otherwise (64 to 400), with six arrival
+marks. A seed gives the same world on every machine.
+
+| Moon | Turf or object |
 | --- | --- |
-| Open ground, hills and beaches | regolith (`/turf/floor/dirt/dust/regolith`) |
-| Lakes and sea | ice (`/turf/floor/beach/water/ice`) |
-| Rivers and swamps | dry channels of crater floor (`/turf/floor/dirt/dust/regolith/crater`) |
-| Mountains | bare basalt ridges, as on the native skin |
-| STONE site | flint rock |
-| FOOD and WOOD sites, trees, grass, bushes, fish, game | nothing |
-| Surface area | `/area/caribbean/nomads/barren` (dry climate, dust storms) |
+| Highlands | `/turf/floor/dirt/dust/regolith/lunar` |
+| Maria, the dark lava plains | `regolith/lunar/mare` |
+| Ejecta and the rays of the one young crater | `regolith/lunar/ejecta` |
+| Crater floors | `regolith/lunar/crater` |
+| The winding rille | `regolith/lunar/crater/rille` |
+| Crater rims and central peaks | bare basalt |
+| Shadowed crater floors near the south edge | ice |
 
-Regolith has no breathable outside air and a -60 C ambient for the life-support
-work in later phases; until those land, the map plays like a cold, empty desert.
-The underground plane becomes unformed rock in the cave area
-(`/turf/sky/building/unformed`, docs/underground-level.md), which forms as it
-is dug; only the map metadata object keeps its cell. Starts are unchanged, and
-the report records `"skin": "barren"`. The barren skin refuses OCEANIC and cavern bundles.
+| Mars | Turf or object |
+| --- | --- |
+| Plains | `/turf/floor/dirt/dust/regolith` |
+| Dark ground and the dune field | `regolith/dark`, `regolith/dune` |
+| Worn crater floors | `regolith/crater` |
+| The canyon floor and the dry valleys that run to it | `regolith/channel` |
+| Canyon walls, crater rims and broken blocks | bare basalt |
+| The polar cap along the north edge | ice |
 
-To run one as a region, add it to a shard group like any other generated map,
-with `kind` `OTHER`. Keep it out of the first position, which is the mainland.
-The repository ships the `barren-0` world (200x200, `--seed barren-0`) as
-`maps/space/barren.dmm`, the map the shipped survey map was drawn from. Give
-its region the id `barren` so launch pads and the mission console find
-`config/space/survey/barren.json`:
+- Craters are laid largest first, so a small one always cuts a big one. Rims
+  are broken, and any pocket a rim or canyon wall shuts in gets a gap: every
+  open tile can be walked to from every other.
+- No rock stands within 3 tiles of the map's edge, because colonies are joined
+  over it ([connected regions plan](connected-regions-plan.md)).
+- Regolith has no breathable air and a cold ambient temperature (-60 C on Mars,
+  -100 C on the Moon), and nothing grows on it: the round-start plants skip it.
+- The areas are `/area/caribbean/nomads/barren` and `barren/moon`, the map
+  settings `/obj/map_metadata/nomads/barren` and `barren/moon`. The Moon has no
+  weather, so no dust storms.
+
+The repository ships the Moon (seed `moon-1`) as `maps/space/moon.dmm` and Mars
+(seed `barren-1`) as `maps/space/barren.dmm`. `tests/procedural_maps/test_bodies.py`
+builds both again and compares them, so after a generator change rebuild both
+maps and their survey maps. Both replaced smaller worlds on 2026-12-22. A saved
+world belongs to the map it was played on: archive the old save and start fresh
+when a region moves to a new map.
+
+Run them as regions of a shard group with `kind` `OTHER`, never first, which is
+the mainland. The ids `barren` and `moon` let launch pads and the mission
+console find their survey maps. Ids starting with `moon` count as lunar, so
+later colonies take ids such as `moon2`:
 
 ```json
 {"id": "barren", "name": "Barren", "kind": "OTHER", "port": 1716, "map": "maps/space/barren.dmm"}
-```
-
-#### The Moon
-
-`playable --skin moon` writes the same barren family as the Moon: grey lunar
-regolith (`/turf/floor/dirt/dust/regolith/lunar`, -100 C, no air), crater-floor
-rilles where rivers and swamps ran, ice where lakes and sea were, the area
-`/area/caribbean/nomads/barren/moon` and the map settings
-`/obj/map_metadata/nomads/barren/moon` (no weather, so no dust storms; see
-`code/modules/space/moon_world.dm`). The repository ships the `moon-0` world
-as `maps/space/moon.dmm` and its survey map as `config/space/survey/moon.json`:
-
-```sh
-python3 -m tools.procedural_maps preset --profile SURFACE --barren --seed moon-0 --width 200 --height 200 --out data/procedural_maps/moon.json
-python3 -m tools.procedural_maps generate --config data/procedural_maps/moon.json --out data/procedural_maps/moon
-python3 -m tools.procedural_maps playable data/procedural_maps/moon --skin moon --out maps/space/moon.dmm
-python3 -m tools.procedural_maps survey data/procedural_maps/moon --out config/space/survey/moon.json
-```
-
-Give its region the id `moon`. Region ids starting with `moon` count as lunar,
-so later Moon colonies ([connected regions plan](connected-regions-plan.md))
-take ids such as `moon2`:
-
-```json
 {"id": "moon", "name": "Moon", "kind": "OTHER", "port": 1719, "transfer_port": 1727, "map": "maps/space/moon.dmm"}
 ```
 
 #### Survey maps
 
-The mission console that flies survey probes reads a coarse map of a barren
-world (Mars is `barren`, the Moon is `moon`) from `config/space/survey/<region>.json` instead of loading a level. `survey`
-writes it from a verified SURFACE bundle; each cell covers 5x5 tiles (change it
-with `--cell-tiles`) and takes the most common class among them, with ties going
-to ridge, then ice, then channel, so hazards are never hidden:
+The mission console that flies survey probes reads a coarse map of the world
+(Mars is `barren`, the Moon is `moon`) from
+`config/space/survey/<region>.json` instead of loading a level. `body` writes it
+with the map. The shipped ones are 40 x 40 cells of 8 x 8 tiles; `cell_tiles`
+in the file gives the size, and the game uses it to turn a landing cell into a
+place on the map. A cell takes the most common class among its tiles, with ties
+going to the harder one, so hazards are not hidden:
 
-```sh
-python3 -m tools.procedural_maps survey data/procedural_maps/barren --out config/space/survey/barren.json
-```
-
-| Source tiles | Survey cell |
+| Tiles | Survey cell |
 | --- | --- |
 | Open ground | `.` plain (costs the probe 1 battery) |
-| Rivers and swamps | `~` dry channel (2) |
-| Lakes and sea | `*` ice (3) |
-| Mountains and rock | `^` ridge (blocks the probe) |
+| Crater floors | `o` crater floor (2) |
+| Rilles, valleys and canyon floors | `~` channel (2) |
+| Ice | `*` ice (3) |
+| Rock | `^` ridge (blocks the probe) |
 
 Rows run south to north and the map must be 8 to 64 cells a side with at least
-one plain to land on. The shipped map is the 200x200 `barren-0` preset at 40x40;
-a test regenerates it, so rebuild it with the command above after a generator
-change. Replacing the file while a probe is flying loses that probe.
+one plain to land on. Replacing the file while a probe is flying loses that
+probe.
 
-Files are keyed by destination region (`config/space/survey/<region>.json`,
-lowercase letters and digits only) and record the source bundle's
-`ir_sha256`. `survey-check` exits 0 when a survey map was drawn from a
-bundle and 1 when it was not; generate each region's survey map from that
-region's own bundle:
+Files are keyed by destination region (lowercase letters and digits only) and
+record the world's `ir_sha256`. `survey-check` exits 0 when a survey map was
+drawn from a `body` folder and 1 when it was not:
 
 ```sh
 python3 -m tools.procedural_maps survey-check data/procedural_maps/barren --survey config/space/survey/barren.json

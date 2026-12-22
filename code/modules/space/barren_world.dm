@@ -58,12 +58,12 @@
 
 /turf/floor/dirt/dust/regolith/dark
 	name = "dark plain"
-	desc = "Dark volcanic sand blown thin over bare rock. Nothing grows in it."
+	desc = "Dark volcanic sand blown thin over bare rock."
 	color = "#a57054"
 
 /turf/floor/dirt/dust/regolith/dune
 	name = "dune sand"
-	desc = "Fine, pale sand heaped up by the wind. Nothing grows in it."
+	desc = "Fine, pale sand heaped up by the wind."
 	color = "#d6a070"
 
 // The map is seeded with the desert climate's plants at round start
