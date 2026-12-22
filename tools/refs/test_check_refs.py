@@ -209,6 +209,29 @@ class CheckRefsTest(unittest.TestCase):
         text = (self.root / 'code/links.dm').read_text(encoding='utf-8')
         self.assertIn('/obj/lever\n\tLAZY_VAR(/obj/door, backup)', text)
 
+    def test_plain_write_to_converted_field_is_caught_and_fixed(self):
+        self._run(['fix', '--field', '/obj/lever.door'], self.root / 'none.json')
+        code = cr.Codebase(self.dme, self.config)
+        self.assertEqual(code.plain_writes(), [])
+        other = self.root / 'code/other.dm'
+        other.write_text(other.read_text(encoding='utf-8') + '\n/obj/lever/wall/proc/swap(obj/door/D)\n\tdoor = D\n'
+                         '\n/proc/unlink(obj/lever/L, obj/crate/C, S)\n\tL.door = null // gone\n\tC.door = null\n\tS.door = null\n'
+                         '\tif (L.door == C)\n\t\treturn\n', encoding='utf-8')
+        code = cr.Codebase(self.dme, self.config)
+        found = [p for p in cr.check(code, set(), detailed=True) if p['kind'] == 'write']
+        # The inherited field and the typed receiver, not the crate's own field or the untyped S.
+        lines = other.read_text(encoding='utf-8').split('\n')
+        self.assertEqual([(p['file'], p['line'], p['key']) for p in found],
+                         [('code/other.dm', lines.index('/obj/lever/wall/proc/swap(obj/door/D)') + 2, '/obj/lever.door'),
+                          ('code/other.dm', lines.index('\tL.door = null // gone') + 1, '/obj/lever.door')])
+        self.assertIn('use SET_LAZY_ON(L, door, null)', found[1]['message'])
+        out = self._run(['fix', '--new'], self.root / 'none.json')
+        self.assertIn('/obj/lever.door', out['fixed'])
+        self.assertEqual(cr.Codebase(self.dme, self.config).plain_writes(), [])
+        lines = other.read_text(encoding='utf-8').split('\n')
+        self.assertIn('\tSET_LAZY_ON(L, door, null)', lines)
+        self.assertIn('\tS.door = null', lines)
+
     def test_dry_run_writes_nothing(self):
         before = (self.root / 'code/links.dm').read_text(encoding='utf-8')
         out = self._run(['fix', '--new', '--dry-run'], self.root / 'none.json')
