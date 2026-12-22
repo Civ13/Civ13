@@ -26,7 +26,7 @@
 // The mutt cage's shutter: only the gamemakers open it.
 /obj/structure/arena_gate
 	name = "steel shutter"
-	desc = "A heavy shutter with no handle. Something growls behind it."
+	desc = "A heavy shutter with no handle, keeping the wolves in."
 	icon = 'icons/obj/doors/material_doors.dmi'
 	icon_state = "blast"
 	density = TRUE
@@ -350,7 +350,7 @@ var/global/list/arena_gates
 
 /// The finale: the mutt cage in the middle of the arena opens.
 /obj/map_metadata/battleroyale/hunger_games/proc/open_cage()
-	to_chat(world, "<big><b>The cage in the middle of the arena opens.</b> The mutts are loose.</big>")
+	to_chat(world, "<big><b>The cage in the middle of the arena opens and the wolves run out.</b></big>")
 	for (var/obj/structure/arena_gate/G in arena_gates)
 		G.raise()
 
