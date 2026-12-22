@@ -104,6 +104,7 @@
 	var/waiting = 0 // looks left for the wider view the turned corners need
 	var/held = 0 // The way a held key turns the view: 1 clockwise, -1 anticlockwise.
 	var/held_until = 0
+	var/list/tips = null // for each of leg_angles(), how far the view is tipped from flat to tilted, or null when it is tipped all the way (tip.dm)
 
 /datum/free_view/New(client/C)
 	..()
@@ -117,6 +118,7 @@
 	if (look_timer)
 		deltimer(look_timer)
 		look_timer = null
+	tip_end()
 	clear_pictures()
 	hall_look(0)
 	for (var/image/I in texts)
@@ -215,10 +217,10 @@
 	turn_from = now
 	turn_to = end
 	turn_start = world.time
-	turn_time = way ? max(world.tick_lag, round(abs(end - now) / max(rate, 0.1), world.tick_lag)) : 0
+	turn_time = way ? max(world.tick_lag, round(abs(end - now) / max(rate, 0.1), world.tick_lag)) : tip_left()
 	draw()
 	owner.camera_align_apply()
-	if (!way)
+	if (!turn_time)
 		if (!off && !quarter && owner.view_squash == 1)
 			qdel(src)
 		return
@@ -243,6 +245,8 @@
 	clear_pictures()
 	owner.camera_align_update(FALSE)
 	look_over(TRUE)
+	if (tip_left() || tip_to < 1)
+		cover_walls()
 	owner.creature_depth_refresh()
 
 /// Draws the leg in hand on the planes and on everything that stands.
@@ -251,11 +255,11 @@
 	planes = istype(T) ? T.turned_planes(-off_quarter(turn_to), turn_time) : list()
 	var/list/angles = leg_angles()
 	var/list/ground = list()
-	for (var/a in angles)
-		var/matrix/G = orbit_map_turn_matrix(-a)
+	for (var/k = 1 to angles.len)
+		var/matrix/G = orbit_map_turn_matrix(-angles[k])
 		if (owner.view_squash != 1)
-			G.Scale(1, owner.view_squash)
-			G.Translate(0, -view_storey * TILT_STOREY)
+			G.Scale(1, squash_at(k))
+			G.Translate(0, -view_storey * TILT_STOREY * tip_of(k))
 		ground += G
 	var/each = angles.len > 1 ? turn_time / (angles.len - 1) : 0
 	for (var/obj/screen/P in planes)
@@ -275,32 +279,35 @@
 /datum/free_view/proc/leg_angles()
 	var/end = off_quarter(turn_to)
 	if (turn_time <= 0 || world.time >= turn_start + turn_time || flat())
+		tip_samples(0, 0)
 		return list(end)
 	var/begin = end - (turn_to - turn_from) * (1 - (world.time - turn_start) / turn_time)
-	var/pieces = max(1, -round(-abs(end - begin) / FREE_VIEW_PIECE))
+	var/left = turn_start + turn_time - world.time
+	var/pieces = max(1, -round(-abs(end - begin) / FREE_VIEW_PIECE), tip_pieces(left))
+	tip_samples(left, pieces)
 	. = list()
 	for (var/k = 0 to pieces)
 		. += begin + (end - begin) * k / pieces
 
 /// Turns picture I upright through angles, each lasting each. sets keeps the matrices, which every picture with the same foot shares: made one by one they took most of a turn's time.
-/datum/free_view/proc/run_upright(image/I, list/angles, each, rise, matrix/own, list/sets, lift = 0)
+/datum/free_view/proc/run_upright(image/I, list/angles, each, rise, matrix/own, list/sets, lift = 0, list/alphas = null)
 	var/plain = !own || (own.a == 1 && !own.b && !own.c && !own.d && own.e == 1 && !own.f)
 	var/key = "[rise],[lift]"
 	var/list/M = plain ? sets[key] : null
 	if (!M)
 		M = list()
-		for (var/a in angles)
-			M += free_view_upright(a, rise, plain ? null : own, owner.view_squash, lift)
+		for (var/k = 1 to angles.len)
+			M += free_view_upright(angles[k], rise, plain ? null : own, squash_at(k), lift * tip_of(k))
 		if (plain)
 			sets[key] = M
-	free_view_run(I, M, each)
+	free_view_run(I, M, each, alphas || (tips && I.loc && storey_of(I.loc) > view_storey ? tip_fade() : null))
 
 /// Keeps text I over something upright through angles, each lasting each, beside whatever else moves or fades it.
 /datum/free_view/proc/run_text(image/I, list/angles, each)
 	var/lift = I.loc ? lift_of(I.loc) : 0
-	animate(I, transform = free_view_upright(angles[1], 0, null, owner.view_squash, lift), time = 0, flags = ANIMATION_PARALLEL)
+	animate(I, transform = free_view_upright(angles[1], 0, null, squash_at(1), lift * tip_of(1)), time = 0, flags = ANIMATION_PARALLEL)
 	for (var/k = 2 to angles.len)
-		animate(transform = free_view_upright(angles[k], 0, null, owner.view_squash, lift), time = each)
+		animate(transform = free_view_upright(angles[k], 0, null, squash_at(k), lift * tip_of(k)), time = each)
 
 /// Takes up text I, just sent to the player, from its first frame.
 /datum/free_view/proc/stand_text(image/I)
@@ -308,10 +315,17 @@
 	var/list/angles = leg_angles()
 	run_text(I, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0)
 
-/// Puts a screen object or picture at the first matrix and runs it through the rest, each lasting each.
-/proc/free_view_run(thing, list/matrices, each)
+/// Puts a screen object or picture at the first matrix and runs it through the rest, each lasting each. alphas: how opaque it is at each of them.
+/proc/free_view_run(thing, list/matrices, each, list/alphas = null)
 	thing:transform = matrices[1]
+	if (alphas)
+		thing:alpha = alphas[1]
 	if (matrices.len < 2)
+		return
+	if (alphas)
+		animate(thing, transform = matrices[2], alpha = alphas[2], time = each)
+		for (var/k = 3 to matrices.len)
+			animate(transform = matrices[k], alpha = alphas[k], time = each)
 		return
 	animate(thing, transform = matrices[2], time = each)
 	for (var/k = 3 to matrices.len)

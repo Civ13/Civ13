@@ -70,7 +70,7 @@ var/tilt_runtime_error = FALSE
 	tilt_check(tilt_lit("#ff8040", "#808080") == rgb(128, 64, 32) && tilt_lit("#ff8040", "#ffffff") == "#ff8040" && tilt_lit(null, "#102030") == "#102030", "a colour in the light of its tile")
 
 	// ---- Furniture ----
-	for (var/kind in list(/obj/structure/table/wood, /obj/structure/closet/cabinet, /obj/structure/railing/built, /obj/structure/barricade/velvet_rope))
+	for (var/kind in list(/obj/structure/table/wood, /obj/structure/closet/cabinet, /obj/structure/railing/built, /obj/structure/barricade/velvet_rope, /obj/structure/bed/chair/comfy/fancy_sofa/l))
 		var/obj/O = new kind(here)
 		tilt_check(tilt_solid(O), "[kind] has a shape")
 		qdel(O)
@@ -78,9 +78,51 @@ var/tilt_runtime_error = FALSE
 		var/obj/O = new kind(here)
 		tilt_check(!tilt_solid(O), "[kind] has none")
 		qdel(O)
+	var/obj/structure/bed/chair/comfy/fancy_sofa/sofa = new(here)
+	var/datum/free_view/S = new(null)
+	S.quarter = 0
+	for (var/d in cardinal)
+		sofa.dir = d
+		var/list/front = S.sofa_pieces(sofa, d, 0, 0)
+		var/list/rear = S.sofa_pieces(sofa, turn(d, 180), 0, 0)
+		// Its record has the picture first and the part of the drawing order fifth.
+		var/covers = 0
+		for (var/list/piece in front)
+			if (piece[5] >= TILT_CREATURES)
+				covers++
+		tilt_check(front.len == 4 && !covers, "a sofa facing [dir2text(d)], seen from the front, covers nobody on it ([front.len] pieces, [covers])")
+		covers = 0
+		for (var/list/piece in rear)
+			if (piece[5] >= TILT_CREATURES)
+				covers++
+		tilt_check(rear.len == 3 && covers == 2, "and from behind, only its back does ([rear.len] pieces, [covers])")
+	qdel(S)
+	qdel(sofa)
 	var/list/art = tilt_art('icons/effects/effects.dmi', "white", SOUTH)
 	tilt_check(art && art[1] == 1 && art[2] == 32 && art[3] == 1 && art[4] == 32 && lowertext(art[6]) == "#ffffff", "a full white picture is measured whole")
 
+
+	// ---- Tipping from flat to tilted ----
+	var/datum/free_view/tipping = new(null)
+	tilt_check(tipping.tip_of(1) == 1 && !tipping.tip_left(), "a view that isn't being tipped is tilted all the way")
+	tipping.tip_from = 0
+	tipping.tip_to = 1
+	tipping.tip_start = world.time
+	tipping.tip_time = 7
+	tipping.tip_samples(7, tipping.tip_pieces(7))
+	var/rising = TRUE
+	for (var/k = 2 to tipping.tips.len)
+		if (tipping.tips[k] <= tipping.tips[k - 1])
+			rising = FALSE
+	tilt_check(tipping.tips.len == 11 && !tipping.tips[1] && tipping.tips[11] == 1 && rising, "a tip goes from flat to tilted without a step back ([json_encode(tipping.tips)])")
+	tilt_check(tipping.tip_at(world.time + 3.5) == 0.75, "fast at first and soft at the end")
+	var/list/fade = tipping.tip_fade()
+	tilt_check(!fade[1] && fade[11] == 255, "the storeys above fade in")
+	tipping.tip_time = 0
+	tipping.tip_to = 0.2
+	tipping.tip_samples(0, 0)
+	tilt_check(tipping.tips.len == 1 && tipping.tip_of(1) == 0.2, "it can be held part of the way")
+	qdel(tipping)
 
 	// ---- What is cut away: a house of two rooms, x 10 to 18, y 10 to 16, with a wall between at x 14 ----
 	for (var/x = 10 to 18)

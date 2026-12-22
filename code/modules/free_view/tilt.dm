@@ -58,7 +58,7 @@
 
 /// Returns how far up the screen A stands off the ground.
 /datum/free_view/proc/lift_of(atom/A)
-	return owner.view_squash == 1 ? 0 : TILT_FOOT + storey_of(A) * TILT_STOREY + tilt_on_table(A)
+	return owner.view_squash == 1 ? 0 : TILT_FOOT + storey_of(A) * TILT_STOREY + tilt_on_table(A) + tilt_on_sofa(A)
 
 /// Returns the layer of a picture of A on this screen.
 /datum/free_view/proc/tilt_layer(atom/A, storey, part)
@@ -66,6 +66,7 @@
 
 /// Takes the raised pieces off the player.
 /datum/free_view/proc/clear_raised()
+	clear_covers()
 	if (!raised.len && !solids.len)
 		return
 	if (owner)
@@ -185,10 +186,19 @@
 	var/list/M = sets[key]
 	if (!M)
 		M = list()
-		for (var/a in angles)
-			M += piece.len > 9 ? tilt_face_matrix(piece[10], a, owner.view_squash, piece[3], piece[4]) : tilt_matrix(piece[2], a, owner.view_squash, piece[3], piece[4])
+		for (var/k = 1 to angles.len)
+			var/tip = tip_of(k)
+			var/up = piece[3] * tip
+			var/tall = piece[4] * max(tip, 0.01) // a face with no height at all has no matrix
+			M += piece.len > 9 ? tilt_face_matrix(piece[10], angles[k], squash_at(k), up, tall) : tilt_matrix(piece[2], angles[k], squash_at(k), up, tall)
 		sets[key] = M
-	free_view_run(piece[1], M, each)
+	// From indoors, the storeys over the player were not there in the flat view.
+	var/list/alphas = null
+	if (tips && piece[6] > view_storey && cut_own.len)
+		alphas = tip_fade()
+	else if (tips && piece.len > 9)
+		alphas = tip_shapes()
+	free_view_run(piece[1], M, each, alphas)
 
 /datum/free_view/proc/draw_raised(list/angles, each)
 	var/list/sets = list()
@@ -198,6 +208,7 @@
 	for (var/atom/A as anything in solids)
 		for (var/list/piece in solids[A][3])
 			run_raised(piece, angles, each, sets)
+	draw_covers(angles, each)
 
 /// Brings the raised pieces in line with the walls, floors and roofs around the player.
 /datum/free_view/proc/look_raised(list/tiles, reach, list/angles, each, bearing)
@@ -575,6 +586,7 @@
 	var/datum/free_view/V = free_view
 	if (V)
 		V.clear_pictures()
+		V.tip_end()
 	view_squash = want
 	V = free_view_get()
 	if (!V)
@@ -589,7 +601,7 @@
 	set name = "Tilted View"
 	set category = "OOC"
 	set desc = "Look at the world from above at an angle, with walls and roofs standing up."
-	tilt_view(view_squash == 1)
+	tilt_tip(view_squash == 1 || (free_view && !free_view.tip_to) ? 1 : 0, TIP_TIME)
 
 #undef TILT_LAYER
 #undef TILT_ROWS

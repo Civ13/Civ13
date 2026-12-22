@@ -13,7 +13,10 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   own picture on the wall's side.
 - Everything with a height is on `TILT_PLANE`, over the light and in order of depth (`tilt_layer()`). Each piece is coloured by
   the light of its own tile, and a wall's side by that of the tile it faces.
-- Tables, boxes (lockers, machines), railings and ropes have a shape made from their own icon (`tilt_solid_types()`), so they
+- `tip.dm` tips the view from flat to tilted in one movement: `client.tilt_tip(how_far, time, stay)`, with 0 flat and 1 tilted.
+  With `stay` it can be held part of the way or go back and forth, for filming. The flat pictures of walls, roofs and
+  furniture lie on the raised ones and fade by half way.
+- Tables, sofas, boxes (lockers, machines), railings and ropes have a shape made from their own icon (`tilt_solid_types()`), so they
   turn with the ground. Icons larger than a tile still face the viewer.
 
 ## What is cut away

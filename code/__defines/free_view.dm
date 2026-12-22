@@ -16,3 +16,5 @@
 #define TILT_CREATURES 3
 /// The plane of what stands on a tilted screen: over the light and the weather. The root tree compositor, which uses it otherwise, is off while a view is turned.
 #define TILT_PLANE ROOT_SCENE_PLANE
+/// Deciseconds the view takes to tip from flat to tilted.
+#define TIP_TIME 7
