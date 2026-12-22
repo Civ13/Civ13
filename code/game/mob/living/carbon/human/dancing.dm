@@ -12,6 +12,8 @@
 //
 // One rig does one thing at a time: a dance (dance_steps.dm, dance_moves.dm,
 // dance_crews.dm), a way of moving (limb_gaits.dm), work (limb_work.dm) or music (limb_music.dm).
+// Players whose map is turned see it through rigs of their own (dance_views.dm), so what
+// moves the limbs loops over rigs() and picks each pose for that rig's own facing.
 //
 // A pose is a list of numbers, all 0 when standing still; see DANCE_POSE below.
 // The steps of each dance are in dance_steps.dm.

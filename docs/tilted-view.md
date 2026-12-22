@@ -30,6 +30,9 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
 - A trench shows the sides that face the viewer (`pits.dm`), and who is in it stands that much lower.
 - A vehicle lies on the ground like the pictures there, and so do its roof and turret (`vehicles.dm`). Seats, fuel tanks and
   crew under a vehicle's roof lie with it, since `TILT_PLANE` would show them through the roof.
+- People whose limbs move (walking, dancing, work, blows) are drawn from a rig for each quarter some player near has turned to
+  (`code/game/mob/living/carbon/human/dance_views.dm`), so everybody sees the right side of the body. A side nobody has looked at
+  for ten seconds goes. With 120 dancers, each further side costs about as much as the dancing itself.
 - Hills are still flat.
 
 ## What is cut away
