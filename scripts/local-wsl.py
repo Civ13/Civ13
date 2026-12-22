@@ -47,7 +47,9 @@ def build(source, runtime, env):
     sha = subprocess.check_output(['git', '-C', str(source), 'rev-parse', 'HEAD'], text=True).strip()
     tracked = subprocess.check_output(['git', '-C', str(source), 'status', '--porcelain', '--untracked-files=no'], text=True)
     if tracked.strip():
-        raise RuntimeError('Commit tracked changes before building an immutable local runtime')
+        raise RuntimeError('Commit tracked changes before building an immutable local runtime'
+                           + (' (a submodule left at an older commit needs: git submodule update --init --recursive)'
+                              if (source / '.gitmodules').is_file() else ''))
     with tempfile.TemporaryDirectory(prefix='civ13-build-') as directory:
         stage = Path(directory)
         # The catalog generator requires HEAD and the tracked-file index. Fetch
@@ -58,6 +60,8 @@ def build(source, runtime, env):
                         '--no-recurse-submodules', '--depth=1', str(source), sha], env=env, check=True)
         subprocess.run(['git', '-C', str(stage), '-c', 'core.hooksPath=' + str(stage / '.git/no-hooks'),
                         'checkout', '--quiet', '--detach', sha], env=env, check=True)
+        if (stage / '.gitmodules').is_file():
+            subprocess.run(['git', '-C', str(stage), 'submodule', 'update', '--init', '--recursive'], env=env, check=True)
         subprocess.run(['python3', 'scripts/build-crafting-atlas.py', '--catalog-only', '--game-catalog', 'UI/crafting-atlas.json'], cwd=stage, check=True, env=env)
         result = subprocess.run([str(BIN / 'DreamMaker'), '-max_errors', '0', 'civ13.dme'], cwd=stage, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         print(result.stdout)

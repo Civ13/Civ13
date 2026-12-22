@@ -66,6 +66,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'nomads-lifecycle')
 from supervisor import LifecycleRefused, byond_text_md5, query  # noqa: E402
 import player_changelog  # noqa: E402
 import process_safety  # noqa: E402
+import source_modules  # noqa: E402
 import spawn_relay  # noqa: E402
 from process_safety import Unverified  # noqa: E402,F401
 
@@ -2672,6 +2673,7 @@ class Host:
             code, out = self.platform.run(argv, cwd=repo, timeout=600)
             if code != 0:
                 raise RuntimeError('%s failed: %s' % (argv[1], out.strip()[-300:]))
+        source_modules.populate(repo, self.platform.run, git, sleep=self.platform.sleep)
         if self.platform.listening(self.config['port']):
             raise RuntimeError('the server started during the update; not compiling')
         self.record(phase='compiling')

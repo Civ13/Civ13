@@ -531,6 +531,24 @@ class GaiaHostTests(unittest.TestCase):
         self.assertEqual(self.host.read_state()['phase'], 'failed')
         self.assertIn('compile failed', self.host.read_state()['error'])
 
+    def test_update_fills_the_submodules_before_it_compiles(self):
+        update = ['git', 'submodule', 'update', '--init', '--recursive']
+        self.host.work('update', self.accept('update'))
+        self.assertNotIn(update, self.machine.calls, 'nothing to do without a .gitmodules file')
+        (self.host.repo / '.gitmodules').write_text('[submodule "core"]\n\tpath = core\n\turl = https://example.invalid/core.git\n')
+        self.machine.calls.clear()
+        self.host.work('update', self.accept('update'))
+        self.assertEqual('done', self.host.read_state()['phase'], self.host.read_state())
+        calls = self.machine.calls
+        self.assertLess(calls.index(['git', 'merge', '--ff-only', 'origin/master']), calls.index(update))
+        self.assertLess(calls.index(update), calls.index(['dm.exe', 'civ13.dme']))
+        real, before = self.machine.run, self.compiles()
+        self.machine.run = lambda argv, **options: ((1, 'Could not resolve host') if argv == update else real(argv, **options))
+        self.host.work('update', self.accept('update'))
+        self.assertEqual('failed', self.host.read_state()['phase'])
+        self.assertIn('submodule update failed, nothing was compiled: Could not resolve host', self.host.read_state()['error'])
+        self.assertEqual(before, self.compiles())
+
     def compiles(self):
         return sum(1 for call in self.machine.calls if call[-1:] == ['civ13.dme'])
 

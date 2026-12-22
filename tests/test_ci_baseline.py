@@ -177,6 +177,7 @@ class BaselinePolicyTests(unittest.TestCase):
                                           'tests/gaia_host/test_ruin_slots.py', 'tests/gaia_host/test_ps13_slots.py',
                                           'tests/gaia_host/test_underground_migration.py',
                                           'tests/gaia_host/test_group_deploy.py',
+                                          'tests/gaia_host/test_source_modules.py',
                                           'tests/gaia_host/test_stream_leftovers.py'))
         for path in suite['files'] + suite['paths'] + suite['shared_paths'] + ('scripts/gaia-host/gaia_host.py',
                                                                                'scripts/gaia-host/doorman.py', 'scripts/shard-group/shard_group.py',

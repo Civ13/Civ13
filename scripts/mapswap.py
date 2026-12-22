@@ -50,6 +50,24 @@ def server_pids(port):
     return pids
 
 
+def update_submodules(gitpath):
+    # A pull moves only a submodule's recorded commit, not its files. False when
+    # they could not be fetched: a build without them fails or is out of date.
+    if not os.path.isfile(os.path.join(gitpath, ".gitmodules")):
+        return True
+    for attempt in range(3):
+        if attempt:
+            time.sleep(10 * attempt)
+        try:
+            if subprocess.run(["git", "submodule", "update", "--init", "--recursive", "--force"],
+                              cwd=gitpath, timeout=600).returncode == 0:
+                return True
+        except subprocess.TimeoutExpired:
+            break
+    print("git submodule update failed; not building. The running world is left alone.")
+    return False
+
+
 def supervised_swap(paths, maploc):
     # A service manager owns DreamDaemon: build, install, then stop the
     # server and let the manager start the new world. Nothing runs as root.
@@ -60,6 +78,8 @@ def supervised_swap(paths, maploc):
         print("git fetch failed; building the current checkout.")
     else:
         subprocess.run(["git", "reset", "--hard", "FETCH_HEAD"], check=True)
+    if not update_submodules(gitpath):
+        return 1
     DME = os.path.join(gitpath, "civ13.dme")
     with open(DME, "r") as search:
         source = search.read()
@@ -134,6 +154,8 @@ else:
 	os.system("git pull")
 	os.system("git reset --hard origin/master")
 	os.system("git pull")
+	if not update_submodules(gitpath):
+		sys.exit(1)
 
 	DME = os.path.join(gitpath, "civ13.dme")
 

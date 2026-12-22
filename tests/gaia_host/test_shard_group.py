@@ -2654,6 +2654,89 @@ class SharedCompileTests(unittest.TestCase):
         self.assertIsNone(follower.staged_revision())
         self.assertEqual(original, (follower.repo / 'region.dmb').read_bytes())
 
+    def add_submodule(self):
+        """The next revision compiles a file from a submodule; returns its repository's folder."""
+        core = self.base / 'core-origin'
+        core.mkdir()
+        environment = {'GIT_CONFIG_COUNT': '1', 'GIT_CONFIG_KEY_0': 'protocol.file.allow', 'GIT_CONFIG_VALUE_0': 'always'}
+        patch = mock.patch.dict(os.environ, environment)  # its address is a local folder here
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.git('init', '-q', cwd=core)
+        (core / 'core.dm').write_text('// core')
+        self.git('add', '.', cwd=core)
+        self.git('-c', 'user.name=CI', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'core', cwd=core)
+        source = self.base / 'dev'
+        self.git('clone', '-q', str(self.base / 'repo'), str(source), cwd=self.base)
+        self.git('submodule', 'add', '-q', str(core), 'core', cwd=source)
+        self.git('-c', 'user.name=CI', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'use the core', cwd=source)
+        self.git('pull', '-q', '--ff-only', str(source), 'HEAD')
+        self.new = self.git('rev-parse', 'HEAD')
+        self.assertFalse((self.base / 'repo' / 'core' / 'core.dm').exists(), 'a pull brings no submodule files')
+        run = self.machine.run
+
+        def compile_with_core(argv, cwd=None, **options):
+            if argv[0] == 'DreamMaker':
+                self.built_with_core.append((Path(cwd) / 'core' / 'core.dm').is_file())
+            return run(argv, cwd=cwd, **options)
+        self.built_with_core = []
+        self.machine.run = compile_with_core
+        return core
+
+    def test_a_submodule_is_downloaded_once_beside_the_running_world(self):
+        group, gaia, _follower = self.make_group(True)
+        del group['compile_source_region']  # one staging worktree for each region
+        (self.base / 'group.json').write_text(json.dumps(dict(self.group, compile_source_region=None)))
+        stamp_build(gaia, self.old)
+        core = self.add_submodule()
+        self.machine.up = {gaia.config['port']}
+        self.machine.live_revisions[gaia.config['port']] = self.old
+        offline = core.rename(self.base / 'core-offline')
+        stage = self.stage(gaia)
+        self.assertEqual('failed', stage['phase'])
+        self.assertIn('submodule update failed, nothing was compiled', stage['error'])
+        self.assertTrue(stage['retryable'], 'the next update check tries the same revision again')
+        self.assertEqual([], self.built_with_core)
+        offline.rename(core)
+        self.assertEqual('ready', self.stage(gaia)['phase'], gaia.read_json(gaia.stage_file))
+        self.assertEqual([True], self.built_with_core)
+        core.rename(offline)  # the world is stopped now: nothing may need the network
+        self.machine.up = set()
+        with mock.patch('sys.stderr', new_callable=io.StringIO) as warnings:
+            gaia.do_update('0' * 32)
+        self.assertEqual('', warnings.getvalue())
+        self.assertEqual(self.new, gaia.built_revision())
+        self.assertEqual('// core', (gaia.repo / 'core' / 'core.dm').read_text())
+        self.assertEqual([True], self.built_with_core, 'the staged build was installed, not compiled again')
+
+    def test_the_shared_compile_tree_fills_its_submodule_after_every_clean(self):
+        group, gaia, follower = self.make_group(True)
+        stamp_build(gaia, self.old)
+        stamp_build(follower, self.old)
+        core = self.add_submodule()
+        self.machine.up = {gaia.config['port'], follower.config['port']}
+        self.machine.live_revisions[gaia.config['port']] = self.old
+        self.assertEqual('ready', self.stage(gaia)['phase'], gaia.read_json(gaia.stage_file))
+        core.rename(self.base / 'core-offline')
+        stamp_build(gaia, self.new)
+        self.machine.live_revisions[gaia.config['port']] = self.new
+        self.assertEqual('ready', self.stage(follower)['phase'], follower.read_json(follower.stage_file))
+        self.assertEqual([True, True], self.built_with_core)
+
+    def test_a_tree_that_does_not_compile_only_reports_a_missing_submodule(self):
+        group, gaia, _follower = self.make_group(True)
+        core = self.add_submodule()
+        core.rename(self.base / 'core-offline')
+        region = group['regions'][0]
+        prepare = lambda **options: shard_group.prepare_tree(group, region, gaia.repo, self.new, self.machine, 'git', **options)
+        with self.assertRaisesRegex(shard_group.source_modules.ModulesUnavailable, 'nothing was compiled'):
+            prepare()
+        for options in ({'compiles': False}, {'live': True}):
+            with mock.patch('sys.stderr', new_callable=io.StringIO) as warnings:
+                prepare(**options)
+            self.assertIn('submodule update failed', warnings.getvalue())
+            self.assertIn('tiny.dmm', (gaia.repo / 'region.dme').read_text())
+
     def test_tdm_follower_is_pinned_to_barracks_not_head(self):
         group, barracks, battle = self.make_group(False)
         stamp_build(barracks, self.old)
