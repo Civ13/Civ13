@@ -174,7 +174,7 @@ var/ta_fail = 0
 	movementMachine = new
 	diary = world.log
 	makeDatumRefLists()
-	Master.start_timer_loop()
+	start_timers()
 	try
 		ta_run()
 	catch (var/exception/X)

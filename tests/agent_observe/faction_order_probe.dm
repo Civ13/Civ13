@@ -37,7 +37,7 @@
 	H.put_in_inactive_hand(blade)
 	var/turf/origin = get_turf(H)
 	H.water = 0
-	Master.start_timer_loop()
+	start_timers()
 	transfer_bridge.process_one_inactive_dispatch()
 	poll_inactive_dispatch(transfer_bridge)
 	observe_custody_stage("faction-start")

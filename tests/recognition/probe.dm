@@ -41,7 +41,7 @@ var/recognition_probe_runtime_error = FALSE
 		GLOB.name_set_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/recognition_probe
-		Master.start_timer_loop()
+		start_timers()
 		recognition_probe_checks()
 	catch(var/exception/e)
 		recognition_probe_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")

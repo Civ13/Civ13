@@ -43,7 +43,7 @@ var/cut_runtime_error = FALSE
 		GLOB.name_set_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/haircut_probe
-		Master.start_timer_loop()
+		start_timers()
 		cut_checks()
 	catch(var/exception/e)
 		cut_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")

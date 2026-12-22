@@ -305,7 +305,7 @@ var/mob/living/human/ground_audit_rider
 	makeDatumRefLists()
 	initialize_chemical_reagents()
 	initialize_chemical_reactions()
-	Master.start_timer_loop()
+	start_timers()
 	map = new /obj/map_metadata/ground_recovery_audit
 	map.edge_crossings = list("south" = "beyond")
 	shard_group.enabled = TRUE

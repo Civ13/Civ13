@@ -39,7 +39,7 @@ var/bc_runtime_error = FALSE
 		for (var/turf/T in world)
 			if (T.z > 1)
 				new /turf/sky/building(T)
-		Master.start_timer_loop()
+		start_timers()
 		bc_checks()
 	catch(var/exception/e)
 		bc_check(FALSE, "exception [e] [e.file]:[e.line]")

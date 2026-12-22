@@ -47,7 +47,7 @@ var/list/longline_probe_results = list()
 		GLOB.name_set_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/longline_haul_audit
-		Master.start_timer_loop()
+		start_timers()
 		fish_shoal_clock = 0
 		longline_probe_case(locate(6, 6, 1), TRUE)
 		longline_probe_case(locate(38, 38, 1), FALSE)

@@ -49,7 +49,7 @@ var/schnitzel_runtime = FALSE
 		GLOB.name_set_event = new
 		movementMachine = new
 		new /obj/map_metadata/schnitzel_probe
-		Master.start_timer_loop()
+		start_timers()
 		// These independent prep sites finish together; every action is the production wait.
 		var/list/done = list()
 		spawn(0)

@@ -56,7 +56,7 @@
 	observe_work_tree(16, 25)
 	observe_work_tree(21, 25)
 	observe_work_tree(23, 25)
-	Master.start_timer_loop()
+	start_timers()
 	var/start_world = world.time
 	var/start_first = agent_control.start_inactive_slot_job("woodworker", 1, 2, "wood_orders", null, null, 9)
 	var/start_second = agent_control.start_inactive_slot_job("otherwood", 1, 2, "wood_orders", null, null, 20)
