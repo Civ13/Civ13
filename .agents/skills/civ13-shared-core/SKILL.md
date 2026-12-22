@@ -12,7 +12,8 @@ and `addtimer()`. Below it, `civ13.dme` adds single core modules as their Civ13
 counterparts retire: `world_topic.dm` (routes `/world/Topic` requests to their
 handlers), `host_countdown.dm` (planned restarts), `chat_translate.dm`, `mfd.dm`
 (vehicle display windows) and `discord/` (the line to the bot, account links,
-admin help tickets, voice). The
+admin help tickets, voice) and `help/player_help.dm` (Ask for Help's queue and
+answers). The
 rest of `core/core.dme` is not part of Civ13 yet. Each one's Civ13 subtype is
 chosen in `civ13_core_hooks_choose()` (`code/datums/core_hooks_civ13.dm`).
 Civ13's own `/datum/controller/process` list still runs beside the scheduler.

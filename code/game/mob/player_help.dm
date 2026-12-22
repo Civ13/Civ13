@@ -1,5 +1,7 @@
-/// Only local bounded files are read here. The optional bridge owns HTTP/model work.
-var/global/datum/player_help_service/player_help_service = new
+// Civ13's side of Ask for Help: the window, what the helper is told about the character, and the
+// conversation each player keeps for the session. The shared core (core/core/modules/help/player_help.dm)
+// owns the question queue, the limits, the spool files and the answers. The bridge
+// (scripts/player_help_bridge.py) owns HTTP and model work.
 
 /client
 	// Session-only state. Never attached to a mob or passed to native persistence.
@@ -23,28 +25,19 @@ var/global/datum/player_help_service/player_help_service = new
 	set name = "Ask for help"
 	set category = "Help!"
 	tutorial_event("help")
-	player_help_service.open_window(src)
+	player_help().open_window(src)
 
-/datum/player_help_service
-	var/root = "SQL/player-help/"
-	var/list/pending = list()
-	var/sequence
-	var/heartbeat_confirmed = FALSE
-	var/heartbeat_time = -1000
-	var/serial = 0
-	var/request_timeout_seconds = 60
-	var/account_salt
-	var/list/accounts = list()
-	var/list/global_times = list()
-	var/conversation_supported = FALSE
-	var/list/conversation_clients = list()
-	var/list/limits = list("cooldown_seconds"=10, "burst_requests"=5, "burst_seconds"=120, "window_requests"=10, "window_seconds"=600, "global_requests"=30, "global_seconds"=60, "max_accounts"=2048, "queue_slots"=8)
+/datum/player_help/civ13
+	elsewhere = "use the player wiki and the Crafting Atlas"
+	// Clients with a conversation or a noted injury, oldest first; at most 128.
+	var/tmp/list/conversation_clients = list()
 
-/datum/player_help_service/persistence_runtime_var(key)
-	return (key in list("pending", "accounts", "global_times", "conversation_clients", "account_salt", "sequence", "serial", "heartbeat_confirmed", "heartbeat_time", "conversation_supported")) || ..()
+/datum/player_help/civ13/New()
+	..()
+	configure("SQL/player-help/")
 
 /// Clears the Help conversation history, pending question and draft stored for client C.
-/datum/player_help_service/proc/reset_conversation(client/C)
+/datum/player_help/civ13/proc/reset_conversation(client/C)
 	C.player_help_turns = list()
 	C.player_help_injuries = list()
 	C.player_help_generation++
@@ -59,27 +52,27 @@ var/global/datum/player_help_service/player_help_service = new
 	// A pending account reservation survives reset until response/timeout.
 
 /// Login calls this even when a client briefly visits another body and returns.
-/datum/player_help_service/proc/bind_body(client/C, mob/body)
+/datum/player_help/civ13/proc/bind_body(client/C, mob/body)
 	if (!C || C.player_help_body == body)
 		return
 	reset_conversation(C)
 	C.player_help_body = body
 
 /// Resets Help conversations of disconnected clients or ones idle for too long.
-/datum/player_help_service/proc/expire_conversations()
+/datum/player_help/civ13/proc/expire_conversations()
 	// At most 128 retained client sessions. Release disconnected client refs.
 	for (var/client/C in conversation_clients.Copy())
-		if (!(C in clients) || limit_time() - C.player_help_touched >= 9000)
+		if (!(C in clients) || world.time - C.player_help_touched >= 9000)
 			reset_conversation(C)
 		else
 			bind_body(C, C.mob)
 
 /// Returns a new random token used to validate Help window actions.
-/datum/player_help_service/proc/new_token()
+/datum/player_help/civ13/proc/new_token()
 	return md5("[world.realtime]-[rand(1, 1000000000)]-[++serial]")
 
 /// Opens the Help window for client C.
-/datum/player_help_service/proc/open_window(client/C)
+/datum/player_help/civ13/proc/open_window(client/C)
 	if (!C || !(C in clients))
 		return
 	expire_conversations()
@@ -87,7 +80,7 @@ var/global/datum/player_help_service/player_help_service = new
 	show_window(C)
 
 /// Every change to the conversation redraws the window from the server's state.
-/datum/player_help_service/proc/show_window(client/C)
+/datum/player_help/civ13/proc/show_window(client/C)
 	if (!C || !(C in clients))
 		return
 	if (!C.player_help_action_token)
@@ -97,7 +90,7 @@ var/global/datum/player_help_service/player_help_service = new
 	C.player_help_draft = null
 
 /// A refusal or failure goes into the window, with the question back in the box.
-/datum/player_help_service/proc/refuse(client/C, notice, question = null)
+/datum/player_help/civ13/proc/refuse(client/C, notice, question = null)
 	if (!C || !(C in clients))
 		return
 	C.player_help_notice = notice
@@ -105,7 +98,7 @@ var/global/datum/player_help_service/player_help_service = new
 	show_window(C)
 
 /// Stores question and answer in client C's Help conversation history, trimming overly long answers. Plain marks answers shown without formatting.
-/datum/player_help_service/proc/remember(client/C, question, answer, plain = FALSE)
+/datum/player_help/civ13/proc/remember(client/C, question, answer, plain = FALSE)
 	if (!(C in conversation_clients) && conversation_clients.len >= 128)
 		reset_conversation(conversation_clients[1])
 	// Trim on Unicode boundaries; length() is the native UTF-8 byte count.
@@ -130,30 +123,18 @@ var/global/datum/player_help_service/player_help_service = new
 		size -= length(oldest["question"]) + length(oldest["answer"])
 		C.player_help_plain -= list(oldest)
 		C.player_help_turns.Cut(1, 2)
-	C.player_help_touched = limit_time()
+	C.player_help_touched = world.time
 	C.player_help_acknowledged = TRUE
 	C.player_help_action_token = new_token()
 	conversation_clients |= C
 
-/// Returns the encoded size of a Help request list, used to keep requests within limits.
-/datum/player_help_service/proc/request_size(list/request)
-	// Bound the ASCII JSON representation even when native JSON emits UTF-8.
-	var/encoded = json_encode(request)
-	var/size = 0
-	var/i = 1
-	while (i <= length(encoded))
-		var/codepoint = text2ascii(encoded, i)
-		size += codepoint > 65535 ? 12 : (codepoint > 127 ? 6 : 1)
-		i += length(ascii2text(codepoint))
-	return size
-
-/datum/player_help_service/Topic(href, list/href_list)
+/datum/player_help/civ13/Topic(href, list/href_list)
 	// The global service ref is public. The actor always comes from usr.client;
 	// a copied URL cannot select another account, client or conversation.
 	handle_action(usr ? usr.client : null, href_list)
 
 /// Every refusal tells the player why, inside the window; a click that does nothing reads as broken.
-/datum/player_help_service/proc/handle_action(client/C, list/href_list)
+/datum/player_help/civ13/proc/handle_action(client/C, list/href_list)
 	if (!C || !islist(href_list))
 		return
 	expire_conversations()
@@ -188,134 +169,14 @@ var/global/datum/player_help_service/player_help_service = new
 		submit(C, question, pair)
 
 /// Returns TRUE when token is the current valid Help action token for client C.
-/datum/player_help_service/proc/valid_action(client/C, token)
+/datum/player_help/civ13/proc/valid_action(client/C, token)
 	if (C && (C in clients))
 		bind_body(C, C.mob)
 	return C && (C in clients) && C.player_help_action_token && token == C.player_help_action_token
 
-/// Account identity comes only from the authenticated client, never player input.
-/// A per-server salt keeps account names out of the bridge and model payload.
-/datum/player_help_service/proc/account_key(client/C)
-	if (!C || !C.ckey || IsGuestKey(C.key))
-		return null
-	if (!account_salt)
-		account_salt = "[world.realtime]-[rand(1, 1000000000)]"
-	return md5("[account_salt]:[C.ckey]")
-
-/// Reloads the Help service limits from its settings, clamping each value to a safe ceiling.
-/datum/player_help_service/proc/refresh_limits()
-	var/list/settings = read_json("[root]limits.json", 1024)
-	if (!islist(settings))
-		return
-	for (var/key in limits)
-		var/value = settings[key]
-		var/ceiling = findtext(key, "seconds") ? 86400 : 4096
-		if (key == "queue_slots")
-			ceiling = 8
-		if (isnum(value) && value == round(value) && value >= 1 && value <= ceiling)
-			limits[key] = value
-
-/// No sleeps or external calls between admission and reservation.
-/// Return a slot number or private rejection text. Reconnects share account state.
-/datum/player_help_service/proc/reserve(account)
-	if (!istext(account) || length(account) != 32)
-		return "Sign in to a BYOND account to ask for help. Guests cannot use it."
-	var/now = limit_time()
-	var/retention = max(limits["cooldown_seconds"], limits["burst_seconds"], limits["window_seconds"]) * 10
-	for (var/key in accounts.Copy())
-		var/list/times = accounts[key]
-		while (times.len && now - times[1] >= retention)
-			times.Cut(1, 2)
-		if (!times.len)
-			accounts -= key
-	while (global_times.len && now - global_times[1] >= limits["global_seconds"] * 10)
-		global_times.Cut(1, 2)
-	var/slot = 0
-	for (var/i = 1, i <= 8, i++)
-		var/list/entry = pending["[i]"]
-		if (entry && entry["account"] == account)
-			return "Your previous question is still pending. Wait for its answer, then ask again."
-		if (!entry && !slot && i <= limits["queue_slots"])
-			slot = i
-	var/list/history = accounts[account]
-	if (history)
-		var/retry = 0
-		var/list/caps = list(1, limits["burst_requests"], limits["window_requests"])
-		var/list/spans = list(limits["cooldown_seconds"], limits["burst_seconds"], limits["window_seconds"])
-		for (var/index = 1, index <= 3, index++)
-			var/count = 0
-			var/first = 0
-			for (var/timestamp in history)
-				if (now - timestamp < spans[index] * 10)
-					if (!count)
-						first = timestamp
-					count++
-			if (count >= caps[index])
-				retry = max(retry, spans[index] * 10 - (now - first))
-		if (retry)
-			return "You are asking faster than the helper allows. Wait [round(retry / 10) + 1] seconds, then press the button again."
-	if (!slot || global_times.len >= limits["global_requests"] || (!history && accounts.len >= limits["max_accounts"]))
-		return "The helper is busy with other questions. Wait a few seconds, then press the button again."
-	if (!history)
-		history = list()
-		accounts[account] = history
-	history += now
-	global_times += now
-	pending["[slot]"] = list("account"=account, "deadline"=now + request_timeout_seconds * 10)
-	return slot
-
-/// Returns the current time used for Help limits.
-/datum/player_help_service/proc/limit_time()
-	return world.time
-
-/// Reads and decodes a JSON file at path no larger than limit bytes. Returns null on any failure.
-/datum/player_help_service/proc/read_json(path, limit)
-	var/raw = file2text(path)
-	if (!istext(raw) || length(raw) > limit)
-		return null
-	try
-		return json_decode(raw)
-	catch
-		return null
-
-/// Returns TRUE when the Help service is enabled and ready to take questions.
-/datum/player_help_service/proc/available()
-	refresh_limits()
-	conversation_supported = FALSE
-	var/list/health = read_json("[root]health.json", 256)
-	if (!islist(health) || health["enabled"] != TRUE || !istext(health["sequence"]))
-		return FALSE
-	conversation_supported = health["conversation_protocol"] == 1
-	if (isnum(health["request_timeout_seconds"]))
-		request_timeout_seconds = max(60, min(600, health["request_timeout_seconds"]))
-	if (sequence != health["sequence"])
-		if (sequence)
-			heartbeat_confirmed = TRUE
-		sequence = health["sequence"]
-		heartbeat_time = world.time
-	return heartbeat_fresh()
-
-/// poll() calls available() every half second, so this is current without reading a file.
-/datum/player_help_service/proc/heartbeat_fresh()
-	return heartbeat_confirmed && world.time - heartbeat_time < 100
-
-/// Removes the request and response files of queue slot and forgets its pending entry.
-/datum/player_help_service/proc/clear_slot(slot)
-	fdel("[root][slot].ready")
-	fdel("[root][slot].request.json")
-	fdel("[root][slot].response.json")
-	pending -= "[slot]"
-
-/// Returns the response for queue slot when it matches request id, or null otherwise.
-/datum/player_help_service/proc/matching_response(slot, id)
-	var/list/response = read_json("[root][slot].response.json", 24000)
-	if (islist(response) && response["id"] == id)
-		return response
-	return null
-
 /// Traverse only carried equipment and storage, never implants or other mobs.
 /// At most 24 items, 64 inspected entries and two container levels per question.
-/datum/player_help_service/proc/inventory_context(mob/living/human/H)
+/datum/player_help/civ13/proc/inventory_context(mob/living/human/H)
 	var/list/slots = list("left hand" = H.l_hand, "right hand" = H.r_hand, "back" = H.back, "mask" = H.wear_mask, "suit" = H.wear_suit, "uniform" = H.w_uniform, "shoes" = H.shoes, "belt" = H.belt, "gloves" = H.gloves, "head" = H.head, "left ear" = H.l_ear, "right ear" = H.r_ear, "hip" = H.wear_id, "left pocket" = H.l_store, "right pocket" = H.r_store)
 	var/list/queue = list()
 	for (var/slot in slots)
@@ -358,7 +219,7 @@ var/global/datum/player_help_service/player_help_service = new
 
 /// Fixed server-controlled categories only; reported categories are invoked at
 /// the corresponding direct victim message, never at a generic damage hook.
-/datum/player_help_service/proc/record_observed_injury(client/C, mob/living/human/H, kind)
+/datum/player_help/civ13/proc/record_observed_injury(client/C, mob/living/human/H, kind)
 	if (!C || !(C in clients) || !H || C.mob != H || H.client != C || H.stat != CONSCIOUS || H.sleeping > 0)
 		return
 	if (!(kind in list("self_weapon_hit", "reported_projectile_hit", "reported_shrapnel_hit", "reported_hot_ground", "reported_freezing_feet")))
@@ -366,42 +227,42 @@ var/global/datum/player_help_service/player_help_service = new
 	// Queued chat can be dropped before it becomes visible; do not record it.
 	if (kind != "self_weapon_hit" && (!C.chat || !C.chat.is_ready || C.chat.client != C))
 		return
-	retain_injury(C, H, list("kind" = kind, "time" = limit_time()))
+	retain_injury(C, H, list("kind" = kind, "time" = world.time))
 
 /// Called only after the animal attack confirms injury. Awareness is captured
 /// before damage: the same hit may knock the victim unconscious. Never retain
 /// attacker references, renamed labels, account names or raw admin attack logs.
-/datum/player_help_service/proc/record_animal_injury(client/C, mob/living/human/H, mob/living/simple_animal/animal, limb, lost_limb)
+/datum/player_help/civ13/proc/record_animal_injury(client/C, mob/living/human/H, mob/living/simple_animal/animal, limb, lost_limb)
 	if (!C || !(C in clients) || !H || C.mob != H || H.client != C || !animal)
 		return
 	if ((lost_limb || !isnull(limb)) && !(limb in injury_body_parts()))
 		return
 	var/source = istype(animal, /mob/living/simple_animal/hostile/alligator) ? "alligator" : "animal"
-	retain_injury(C, H, list("kind" = lost_limb ? "animal_limb_loss" : "animal_damage", "time" = limit_time(), "source" = source, "body_part" = limb))
+	retain_injury(C, H, list("kind" = lost_limb ? "animal_limb_loss" : "animal_damage", "time" = world.time, "source" = source, "body_part" = limb))
 
 /// Returns the list of body part names that Help injury notes can refer to.
-/datum/player_help_service/proc/injury_body_parts()
+/datum/player_help/civ13/proc/injury_body_parts()
 	return list("chest", "groin", "head", "l_arm", "r_arm", "l_hand", "r_hand", "l_leg", "r_leg", "l_foot", "r_foot")
 
 /// Records an injury event for human H in client C's Help context.
-/datum/player_help_service/proc/retain_injury(client/C, mob/living/human/H, list/event)
+/datum/player_help/civ13/proc/retain_injury(client/C, mob/living/human/H, list/event)
 	bind_body(C, H)
 	if (!(C in conversation_clients))
 		if (conversation_clients.len >= 128)
 			reset_conversation(conversation_clients[1])
 		// Track an injury-only session, without extending an existing conversation.
-		C.player_help_touched = limit_time()
+		C.player_help_touched = world.time
 		conversation_clients |= C
 	C.player_help_injuries += list(event)
 	while (C.player_help_injuries.len > 6)
 		C.player_help_injuries.Cut(1, 2)
 
 /// Returns a list of recent injury events that Help may use as context for client C and human H.
-/datum/player_help_service/proc/injury_context(client/C, mob/living/human/H)
+/datum/player_help/civ13/proc/injury_context(client/C, mob/living/human/H)
 	var/list/results = list()
 	if (!C || !(C in clients) || !H || C.mob != H || H.client != C || C.player_help_body != H)
 		return results
-	var/now = limit_time()
+	var/now = world.time
 	for (var/list/event in C.player_help_injuries)
 		if (!(event["kind"] in list("self_weapon_hit", "reported_projectile_hit", "reported_shrapnel_hit", "reported_hot_ground", "reported_freezing_feet", "animal_damage", "animal_limb_loss")) || !isnum(event["time"]) || event["time"] > now || now - event["time"] >= 6000)
 			continue
@@ -416,7 +277,7 @@ var/global/datum/player_help_service/player_help_service = new
 	return results
 
 /// Fixed external body parts only, not a vars walk or internal organ diagnosis.
-/datum/player_help_service/proc/body_damage_context(mob/living/human/H)
+/datum/player_help/civ13/proc/body_damage_context(mob/living/human/H)
 	var/list/results = list()
 	for (var/part in injury_body_parts())
 		var/obj/item/organ/external/O = H.get_organ(part)
@@ -439,11 +300,11 @@ var/global/datum/player_help_service/player_help_service = new
 	return results
 
 /// Match the categories shown to the character by print_mood(), not raw mood.
-/datum/player_help_service/proc/mood_category(value)
+/datum/player_help/civ13/proc/mood_category(value)
 	return isnum(value) ? capitalize(mood_tier_name(value)) : null
 
 /// Read public map metadata directly; never accept player text as server state.
-/datum/player_help_service/proc/game_context(mob/asking_player)
+/datum/player_help/civ13/proc/game_context(mob/asking_player)
 	var/list/context = list("map" = "Unknown", "gamemode" = "Unknown")
 	if (map)
 		context = list("map" = copytext("[map.title]", 1, 121), "map_id" = copytext("[map.ID]", 1, 121), "gamemode" = copytext("[map.gamemode]", 1, 121), "era" = copytext("[map.age]", 1, 121), "era_ordinal" = map.ordinal_age, "civilizations" = map.civilizations ? TRUE : FALSE)
@@ -478,10 +339,10 @@ var/global/datum/player_help_service/player_help_service = new
 	return context
 
 /// Queues question from client C for an answer. Returns TRUE when it was accepted.
-/datum/player_help_service/proc/submit(client/C, question, list/target_pair = null)
+/datum/player_help/civ13/proc/submit(client/C, question, list/target_pair = null)
 	if (!C || !istext(question) || !length(question))
 		return FALSE
-	var/result = enqueue(account_key(C), question, C, target_pair)
+	var/result = send_question(C, question, target_pair)
 	if (istext(result))
 		refuse(C, result, question)
 		return FALSE
@@ -491,143 +352,65 @@ var/global/datum/player_help_service/player_help_service = new
 	show_window(C)
 	return TRUE
 
-/// Server-owned queue boundary; no client/Topic-supplied account identifiers.
-/datum/player_help_service/proc/enqueue(account, question, client/C, list/target_pair = null)
+/// Sends question for client C, about one chosen earlier exchange (target_pair) or the whole conversation.
+/// Returns TRUE when it was sent, or text saying why not. The account comes from the client, never from the window.
+/datum/player_help/civ13/proc/send_question(client/C, question, list/target_pair = null)
 	expire_conversations()
 	if (C)
 		bind_body(C, C.mob)
-	if (!available())
-		return "The helper is unavailable right now. Try again later, or use the player wiki and the Crafting Atlas."
-	if (!istext(question) || !length(question) || length(question) > 500)
-		return "Please keep your question to 1 through 500 characters."
-	if (C && C.player_help_turns.len && !conversation_supported)
-		return "This helper cannot carry follow-up context. Press New conversation, then ask again."
 	if (target_pair && (!C || !conversation_supported || !C.player_help_acknowledged || !C.player_help_turns.Find(target_pair)))
 		return "That exchange is no longer available. Ask about the whole conversation instead."
-	var/slot = reserve(account)
-	if (!isnum(slot))
-		return slot
-	serial++
-	var/id = "[world.realtime]-[rand(1, 999999)]-[serial]"
-	var/list/request = list("id" = id, "account" = account, "question" = question, "game_context" = game_context(C ? C.mob : null))
-	request["render_contract"] = list("version" = 1, "capabilities" = list("markdown-basic-v1"))
-	if (C && conversation_supported)
-		var/list/turns = target_pair ? list(target_pair) : C.player_help_turns.Copy()
-		request["conversation"] = list("version" = 1, "turns" = turns)
-	// Includes escaping, IDs, context and metadata, not just dialogue bytes.
-	// A targeted reply must never silently lose the exchange it refers to.
-	if (target_pair && request_size(request) > 16384)
-		clear_slot(slot)
-		return "The selected exchange and your character's details are too large to send together. Try a shorter question or start a new conversation."
-	// Retain complete newest pairs when the existing spool envelope is tight.
-	while (request_size(request) > 16384 && request["conversation"])
-		var/list/conversation = request["conversation"]
-		var/list/turns = conversation["turns"]
-		if (!turns.len)
-			break
-		turns.Cut(1, 2)
-	if (request_size(request) > 16384)
-		clear_slot(slot)
-		return "That question and your character's details are too long to send together. Try a shorter question."
-	fdel("[root][slot].ready")
-	fdel("[root][slot].request.json")
-	fdel("[root][slot].response.json")
-	if (!write_request(slot, request))
-		clear_slot(slot)
-		return "The helper could not send your question. Try again in a moment."
-	var/list/sent_conversation = request["conversation"]
-	var/list/sent_turns = sent_conversation ? sent_conversation["turns"] : null
-	pending["[slot]"] = list("id" = id, "account" = account, "client" = C, "generation" = C ? C.player_help_generation : null, "body" = C ? C.mob : null, "question" = question, "conversation" = !!sent_conversation, "had_history" = sent_turns && sent_turns.len, "deadline" = world.time + request_timeout_seconds * 10)
-	return TRUE
+	return ask(C, C ? C.key : null, question, target_pair ? list(target_pair) : C?.player_help_turns, target_pair ? TRUE : FALSE)
 
-/// Writes request to queue slot and marks it ready. Returns TRUE on success.
-/datum/player_help_service/proc/write_request(slot, list/request)
-	return text2file(json_encode(request), "[root][slot].request.json") && text2file(request["id"], "[root][slot].ready")
-
-/// Checks pending Help questions for answers and delivers them to players.
-/datum/player_help_service/proc/poll()
-	available()
+/datum/player_help/civ13/poll()
 	expire_conversations()
-	for (var/i = 1, i <= 8, i++)
-		var/list/entry = pending["[i]"]
-		if (!islist(entry))
-			continue
-		// A smart hub's question (smart_home_assistant.dm): the hub reads its own
-		// answer. The slot is freed here only if the hub never came back for it.
-		if (entry["assistant"])
-			if (world.time >= entry["deadline"] + 100)
-				clear_slot(i)
-			continue
-		var/client/C = entry["client"]
-		// Disconnect does not cancel work or release the account's pending lock.
-		if (C && (C in clients))
-			bind_body(C, C.mob)
-		if (C && (!(C in clients) || C.player_help_generation != entry["generation"] || C.mob != entry["body"]))
-			C = null
-		var/list/response = matching_response(i, entry["id"])
-		var/asked = entry["question"]
-		if (islist(response))
-			var/answer_format = response_format(response)
-			if (C)
-				C.player_help_pending = null
-			if (C && response["status"] == "ok" && entry["had_history"] && response["conversation_protocol"] != 1)
-				reset_conversation(C)
-				refuse(C, "The helper did not accept the earlier conversation, so it was cleared. Ask your question again.", asked)
-			else if (C && answer_format && response["status"] == "ok" && istext(response["answer"]) && length(response["answer"]) && length(response["answer"]) <= 4000)
-				if (entry["conversation"] && response["conversation_protocol"] == 1)
-					remember(C, asked, response["answer"], answer_format == "plain-v1")
-				else
-					// A worker without follow-up context: show this one exchange and send nothing later.
-					reset_conversation(C)
-					var/list/standalone = list("question" = asked, "answer" = response["answer"])
-					C.player_help_standalone = list(standalone)
-					if (answer_format == "plain-v1")
-						C.player_help_plain = list(standalone)
-				show_window(C)
-				player_activity.help_outcome(C, "ok")
-			else if (C && response["status"] == "rate_limited")
-				player_activity.help_outcome(C, "rate_limited")
-				refuse(C, "You are asking faster than the helper allows. Wait [max(1, min(86400, text2num("[response["retry_seconds"]]")))] seconds, then press the button again.", asked)
-			else if (C && (response["status"] == "busy" || response["status"] == "pending"))
-				player_activity.help_outcome(C, "busy")
-				refuse(C, "The helper is busy with other questions. Wait [max(1, min(86400, text2num("[response["retry_seconds"]]")))] seconds, then press the button again.", asked)
-			else if (C)
-				player_activity.help_outcome(C, "failed")
-				refuse(C, "The helper could not answer that. Try again in a moment, or use the player wiki and the Crafting Atlas.", asked)
-			clear_slot(i)
-		else if (world.time >= entry["deadline"])
-			if (C)
-				C.player_help_pending = null
-				player_activity.help_outcome(C, "timeout")
-				refuse(C, "The helper took too long to answer. Try again in a moment, or use the player wiki and the Crafting Atlas.", asked)
-			clear_slot(i)
+	return ..()
 
-/// Returns the answer format named in response (plain or basic markdown), or null when it is not supported.
-/datum/player_help_service/proc/response_format(list/response)
-	// Missing both keys is the old worker protocol. Partial/null metadata fails closed.
-	if (!("render_protocol" in response) && !("answer_format" in response))
-		return "markdown-basic-v1"
-	if (response["render_protocol"] != 1)
-		return null
-	if (response["answer_format"] == "plain-v1" || response["answer_format"] == "markdown-basic-v1")
-		return response["answer_format"]
-	return null
+/datum/player_help/civ13/context_for(client/C)
+	return game_context(C ? C.mob : null)
 
-/// Answer text as display markup. This is the only place model output becomes
-/// HTML: plain answers are escaped whole, Markdown goes through the core's renderer (core/datums/markdown.dm).
-/datum/player_help_service/proc/answer_markup(answer, answer_format = "markdown-basic-v1")
-	if (!istext(answer) || length(answer) > 4000)
-		return "<p>AI gameplay help did not receive a usable response.</p>"
-	if (answer_format == "plain-v1")
-		return "<pre>[html_encode(answer)]</pre>"
-	if (answer_format == "markdown-basic-v1")
-		return markdown_to_html(answer)
-	return null
+/// Notes the conversation and the body a question was asked in, so an answer never reaches another one.
+/datum/player_help/civ13/send(slot, account, list/request, list/entry)
+	var/client/C = entry["asker"]
+	if (C)
+		entry["generation"] = C.player_help_generation
+		entry["body"] = C.mob
+	return ..()
+
+/// Disconnect does not cancel the question or release the account; the answer is just not shown.
+/datum/player_help/civ13/still_there(client/C, list/entry)
+	if (!C || !(C in clients))
+		return FALSE
+	bind_body(C, C.mob)
+	return C.player_help_generation == entry["generation"] && C.mob == entry["body"]
+
+/datum/player_help/civ13/answered(client/C, question, answer, answer_format, followed_up)
+	C.player_help_pending = null
+	if (followed_up)
+		remember(C, question, answer, answer_format == "plain-v1")
+	else
+		// A worker without follow-up context: show this one exchange and send nothing later.
+		reset_conversation(C)
+		var/list/standalone = list("question" = question, "answer" = answer)
+		C.player_help_standalone = list(standalone)
+		if (answer_format == "plain-v1")
+			C.player_help_plain = list(standalone)
+	show_window(C)
+	player_activity.help_outcome(C, "ok")
+
+/datum/player_help/civ13/conversation_dropped(client/C)
+	reset_conversation(C)
+
+/datum/player_help/civ13/refused(client/C, notice, question, reason)
+	C.player_help_pending = null
+	if (reason != "conversation_dropped")
+		player_activity.help_outcome(C, reason)
+	refuse(C, notice, question)
 
 /// The whole window, drawn from the server's state for this client: the
 /// conversation in order, the question still waiting, one notice and the question
 /// box. Questions, notices and drafts are escaped; answers come from answer_markup().
-/datum/player_help_service/proc/render_window(client/C)
+/datum/player_help/civ13/proc/render_window(client/C)
 	var/token = C.player_help_action_token
 	var/base = "?src=\ref[src];token=[token]"
 	var/list/pairs = C.player_help_turns.len ? C.player_help_turns : C.player_help_standalone
@@ -767,15 +550,3 @@ var slow=document.getElementById('pendingText');
 if(slow){setTimeout(function(){slow.textContent='Still working. A long answer can take a minute';},20000);}
 })();
 </script></body></html>"}
-
-/process/player_help/setup()
-	processes.player_help = src
-	name = "Player help"
-	// Half a second: poll() reads one small health file and only the pending slots' responses,
-	// and a finished answer should reach the player without waiting on a slow timer.
-	schedule_interval = 5
-	fires_at_gamestates = list(GAME_STATE_PREGAME, GAME_STATE_SETTING_UP, GAME_STATE_PLAYING, GAME_STATE_FINISHED)
-	priority = PROCESS_PRIORITY_LOW
-
-/process/player_help/fire()
-	player_help_service.poll()

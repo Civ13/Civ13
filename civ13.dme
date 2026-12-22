@@ -14,6 +14,7 @@
 #include "core\core_timers.dme"
 #include "core\core\__defines\host.dm"
 #include "core\core\modules\chat\chat_translate.dm"
+#include "core\core\modules\help\player_help.dm"
 #include "core\core\modules\host\host_countdown.dm"
 #include "core\core\modules\host\world_topic.dm"
 #include "core\core\modules\discord\discord_bridge.dm"

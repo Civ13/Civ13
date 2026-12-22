@@ -49,7 +49,7 @@
 		return assistant_offline(command)
 	if (assistant_slot)
 		return "I'm still thinking about the last question."
-	var/result = player_help_service.enqueue_assistant(M.client, command, assistant_context(access_level(M)))
+	var/result = player_help().enqueue_assistant(M.client, command, assistant_context(access_level(M)))
 	if (!islist(result))
 		return istext(result) ? result : assistant_offline(command)
 	var/list/sent = result
@@ -90,15 +90,15 @@
 /obj/structure/smart_hub/proc/assistant_poll()
 	if (!assistant_slot)
 		return
-	var/list/response = player_help_service.matching_response(assistant_slot, assistant_id)
+	var/list/response = player_help().matching_response(assistant_slot, assistant_id)
 	if (islist(response))
 		var/reply = assistant_answer(response)
-		player_help_service.clear_slot(assistant_slot)
+		player_help().clear_slot(assistant_slot)
 		assistant_done()
 		if (reply && operational())
 			speak(reply, assistant_voice && !QDELETED(assistant_voice) ? assistant_voice : src)
 	else if (world.time >= assistant_deadline)
-		player_help_service.clear_slot(assistant_slot)
+		player_help().clear_slot(assistant_slot)
 		assistant_done()
 		if (operational())
 			speak("Sorry, that took too long. Ask again later, or use Ask for help.")
@@ -157,35 +157,25 @@
 			return set_heating(target)
 	return null
 
-// Player Help: queue a hub's question. Returns list(slot, id, deadline) or a
-// refusal line for the hub to say.
+// Ask for Help's queue: list(slot, id, deadline), or a refusal line for the hub to say. The hub
+// reads its own answer, so the entry is marked "external".
 /// Queues a smart home assistant question from client C with its context. Returns null if it cannot be queued.
-/datum/player_help_service/proc/enqueue_assistant(client/C, question, list/context)
+/datum/player_help/civ13/proc/enqueue_assistant(client/C, question, list/context)
 	if (!C || !istext(question) || !length(question))
 		return null
 	if (!available())
 		return null
 	if (length(question) > 500)
 		return "Please ask something shorter."
-	var/account = account_key(C)
+	var/account = account_key(C.key)
 	var/slot = reserve(account)
 	if (!isnum(slot))
 		return slot
-	serial++
-	var/id = "[world.realtime]-[rand(1, 999999)]-[serial]"
-	var/list/request = list("id" = id, "account" = account, "question" = question, "game_context" = game_context(C.mob), "assistant" = context)
-	if (request_size(request) > 16384)
-		clear_slot(slot)
-		return "That is too much to ask at once."
-	fdel("[root][slot].ready")
-	fdel("[root][slot].request.json")
-	fdel("[root][slot].response.json")
-	if (!write_request(slot, request))
-		clear_slot(slot)
+	var/list/entry = list("external" = TRUE)
+	var/id = send(slot, account, list("question" = question, "game_context" = game_context(C.mob), "assistant" = context), entry)
+	if (!id)
 		return null
-	var/deadline = world.time + request_timeout_seconds * 10
-	pending["[slot]"] = list("id" = id, "account" = account, "assistant" = TRUE, "deadline" = deadline)
-	return list("slot" = slot, "id" = id, "deadline" = deadline)
+	return list("slot" = slot, "id" = id, "deadline" = entry["deadline"])
 
 #undef SMART_ASSISTANT_SPOKEN
 #undef SMART_ASSISTANT_DEVICES
