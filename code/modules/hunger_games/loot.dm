@@ -113,7 +113,7 @@
 	for (var/obj/effect/arena_spot/S in arena_spots)
 		if (S.kind == "feast")
 			continue
-		var/obj/structure/closet/crate/C = locate() in get_turf(S)
+		var/obj/structure/closet/crate/C = locate() in get_turf(S) // any storey: the arena has none, and the marker lies under its crate
 		if (!C)
 			continue
 		for (var/i in 1 to (S.kind == "food" ? ARENA_FOOD_PER_CRATE : 1))
