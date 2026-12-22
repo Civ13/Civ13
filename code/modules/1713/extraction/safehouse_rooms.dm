@@ -27,7 +27,21 @@
 			list("EUR" = 400, "GBP" = 300))),
 		"pouch" = list("name" = "Secure pouch", "about" = "2 more spaces per level in the pouch that keeps its contents when you die in a raid.", "costs" = list(
 			list("/obj/item/stack/material/cloth" = 10, "EUR" = 150),
-			list("/obj/item/stack/material/kevlar" = 10, "EUR" = 500))))
+			list("/obj/item/stack/material/kevlar" = 10, "EUR" = 500))),
+		"generator" = list("name" = "Generator", "about" = "Work in the other rooms takes 25%, 40% or 50% less time while it has fuel. A can of petrol is enough for 10 jobs.", "costs" = list(
+			list("/obj/item/extraction_salvage" = 5, "/obj/item/stack/material/steel" = 5),
+			list("/obj/item/extraction_salvage" = 10, "EUR" = 150),
+			list("/obj/item/extraction_salvage" = 15, "/obj/item/stack/material/copper" = 10, "EUR" = 300))),
+		"kitchen" = list("name" = "Kitchen", "about" = "Cooks food, and you leave for raids well fed.", "costs" = list(
+			list("/obj/item/extraction_salvage" = 3, "/obj/item/stack/material/wood" = 10),
+			list("/obj/item/extraction_salvage" = 6, "/obj/item/stack/material/steel" = 5, "EUR" = 80))),
+		"water" = list("name" = "Water collector", "about" = "Fills bottles through a cloth filter, and you leave for raids with no thirst.", "costs" = list(
+			list("/obj/item/extraction_salvage" = 3, "/obj/item/stack/material/cloth" = 5),
+			list("/obj/item/extraction_salvage" = 6, "/obj/item/stack/material/steel" = 5))),
+		"range" = list("name" = "Shooting range", "about" = "10% better with pistols, rifles and machine guns per level, on every raid.", "costs" = list(
+			list("/obj/item/extraction_salvage" = 5, "/obj/item/stack/material/wood" = 20),
+			list("/obj/item/extraction_salvage" = 10, "/obj/item/stack/material/steel" = 10, "EUR" = 200),
+			list("/obj/item/extraction_salvage" = 15, "/obj/item/stack/material/kevlar" = 10, "EUR" = 500))))
 
 /// Returns the cached table of workbench recipes.
 /proc/extraction_safehouse_recipes()
@@ -43,7 +57,11 @@
 		"vest" = list("label" = "Carrier vest", "room" = "workbench", "level" = 3, "minutes" = 60, "inputs" = list("/obj/item/stack/material/kevlar" = 10, "/obj/item/stack/material/steel" = 5), "type" = /obj/item/clothing/accessory/armor/nomads/pcarrierblack),
 		"bandages" = list("label" = "5 cloth bandages", "room" = "medstation", "level" = 1, "minutes" = 10, "inputs" = list("/obj/item/stack/material/cloth" = 4), "type" = /obj/item/stack/medical/bruise_pack/bint, "amount" = 5),
 		"splints" = list("label" = "2 splints", "room" = "medstation", "level" = 1, "minutes" = 10, "inputs" = list("/obj/item/stack/material/wood" = 4), "type" = /obj/item/stack/medical/splint, "amount" = 2),
-		"bandage_bale" = list("label" = "15 cloth bandages", "room" = "medstation", "level" = 2, "minutes" = 20, "inputs" = list("/obj/item/stack/material/cloth" = 8), "type" = /obj/item/stack/medical/bruise_pack/bint, "amount" = 15))
+		"bandage_bale" = list("label" = "15 cloth bandages", "room" = "medstation", "level" = 2, "minutes" = 20, "inputs" = list("/obj/item/stack/material/cloth" = 8), "type" = /obj/item/stack/medical/bruise_pack/bint, "amount" = 15),
+		"boiled_rice" = list("label" = "Boiled rice", "room" = "kitchen", "level" = 1, "minutes" = 10, "inputs" = list("/obj/item/weapon/reagent_containers/food/snacks/rice" = 1, "/obj/item/weapon/reagent_containers/food/drinks/can/water" = 1), "type" = /obj/item/weapon/reagent_containers/food/snacks/boiledrice),
+		"pemmican" = list("label" = "Pemmican", "room" = "kitchen", "level" = 2, "minutes" = 30, "inputs" = list("/obj/item/weapon/reagent_containers/food/snacks/driedmeat" = 2), "type" = /obj/item/weapon/reagent_containers/food/snacks/pemmican),
+		"water_bottle" = list("label" = "Large bottle of water", "room" = "water", "level" = 1, "minutes" = 40, "inputs" = list("/obj/item/stack/material/cloth" = 1), "type" = /obj/item/weapon/reagent_containers/food/drinks/bottle/plastic/large/water),
+		"water_bottle_fast" = list("label" = "Large bottle of water, fine filter", "room" = "water", "level" = 2, "minutes" = 20, "inputs" = list("/obj/item/stack/material/cloth" = 1), "type" = /obj/item/weapon/reagent_containers/food/drinks/bottle/plastic/large/water))
 
 /// Returns player facing text listing the money and items in needs.
 /proc/extraction_needs_text(list/needs)
@@ -81,6 +99,12 @@
 			for (var/obj/item/extraction_salvage/I in roots)
 				if (count <= 0) break
 				if (!I.extraction_insurance_token && !I.extraction_secure_stored && !I.contents.len)
+					sold += I
+					count--
+		else if (!ispath(path, /obj/item/stack))
+			for (var/obj/item/I in roots)
+				if (count <= 0) break
+				if (I.type == path && !I.extraction_insurance_token && !I.extraction_secure_stored && !(I in sold))
 					sold += I
 					count--
 		else
@@ -126,6 +150,38 @@
 	to_chat(H, "The [lowertext(spec["name"])] is now level [level]. Stash capacity: [S.capacity()].")
 	return TRUE
 
+/// Returns how many minutes profile P needs for recipe, less with a generator that has fuel.
+/proc/extraction_room_minutes(list/P, list/recipe)
+	if (!P["generator_fuel"]) return recipe["minutes"]
+	var/static/list/faster = list(75, 60, 50)
+	var/level = extraction_room_level(P, "generator")
+	return level ? ceil(recipe["minutes"] * faster[level] / 100) : recipe["minutes"]
+
+/// Pours a full can of petrol from H's room into the generator. Returns TRUE on success.
+/obj/map_metadata/extraction_survival/proc/room_refuel(mob/living/human/H)
+	if (!supply_access(H) || !save_home(H.extraction_session)) return FALSE
+	var/datum/extraction_session/S = H.extraction_session
+	var/fuel = S.profile["generator_fuel"] || 0
+	if (!extraction_room_level(S.profile, "generator")) return FALSE
+	if (fuel + 10 > EXTRACTION_GENERATOR_TANK)
+		to_chat(H, "The generator's tank is nearly full.")
+		return FALSE
+	for (var/obj/item/weapon/reagent_containers/glass/barrel/jerrycan/can in home_roots(S))
+		if (can.extraction_insurance_token || can.extraction_secure_stored || can.reagents.get_reagent_amount("gasoline") < 100) continue
+		if (!trader_commit(S, list(), list(can), list(), 0, list("generator_fuel" = fuel + 10))) return FALSE
+		to_chat(H, "The generator has fuel for [fuel + 10] jobs.")
+		return TRUE
+	to_chat(H, "Put a full can of petrol in your room first.")
+	return FALSE
+
+/// Gives H what their rooms do for them on a raid: a full stomach, no thirst and a steadier aim.
+/obj/map_metadata/extraction_survival/proc/room_raid_benefits(mob/living/human/H)
+	var/list/P = H.extraction_session.profile
+	if (extraction_room_level(P, "kitchen")) H.nutrition = H.max_nutrition
+	if (extraction_room_level(P, "water")) H.water = H.max_water
+	for (var/skill in list("pistol", "rifle", "machinegun"))
+		H.setStat(skill, STAT_NORMAL + extraction_room_level(P, "range") * 10)
+
 /// Starts the room job for recipe_id for H, consuming its inputs. Returns TRUE when the job started.
 /obj/map_metadata/extraction_survival/proc/room_start(mob/living/human/H, recipe_id)
 	if (!supply_access(H) || !save_home(H.extraction_session)) return FALSE
@@ -140,15 +196,17 @@
 	if (jobs.len >= 4 || !room_payment(S, recipe["inputs"]))
 		to_chat(H, "[recipe["label"]] needs [extraction_needs_text(recipe["inputs"])] in your room.")
 		return FALSE
+	var/minutes = extraction_room_minutes(S.profile, recipe)
+	var/fuel = S.profile["generator_fuel"]
 	var/digest = md5(json_encode(S.profile))
 	var/expires = world.time + 2 MINUTES
-	if (!confirm_trade(H, "Safe house work", "Make [recipe["label"]] from [extraction_needs_text(recipe["inputs"])]? It is ready in [recipe["minutes"]] minutes, even while you are away.") || !room_quote_current(H, digest, expires)) return FALSE
+	if (!confirm_trade(H, "Safe house work", "Make [recipe["label"]] from [extraction_needs_text(recipe["inputs"])]? It is ready in [minutes] minutes, even while you are away.") || !room_quote_current(H, digest, expires)) return FALSE
 	var/list/payment = room_payment(S, recipe["inputs"])
 	if (!payment) return FALSE
 	var/list/new_jobs = json_decode(json_encode(jobs))
-	new_jobs += list(list("id" = md5("[S.owner]:[recipe_id]:[S.profile["revision"]]:[world.realtime]"), "room" = recipe["room"], "recipe" = recipe_id, "done" = num2text(extraction_minutes_now() + recipe["minutes"], 12)))
-	if (!trader_commit(S, payment["take"], payment["sold"], list(), 0, list("jobs" = new_jobs))) return FALSE
-	to_chat(H, "[recipe["label"]] started. Collect it at the terminal in [recipe["minutes"]] minutes.")
+	new_jobs += list(list("id" = md5("[S.owner]:[recipe_id]:[S.profile["revision"]]:[world.realtime]"), "room" = recipe["room"], "recipe" = recipe_id, "done" = num2text(extraction_minutes_now() + minutes, 12)))
+	if (!trader_commit(S, payment["take"], payment["sold"], list(), 0, fuel && minutes < recipe["minutes"] ? list("jobs" = new_jobs, "generator_fuel" = fuel - 1) : list("jobs" = new_jobs))) return FALSE
+	to_chat(H, "[recipe["label"]] started. Collect it at the terminal in [minutes] minutes.")
 	return TRUE
 
 /// Collects finished room jobs for H and delivers their products. Returns the number of jobs collected.
@@ -193,12 +251,16 @@
 		lines += "[extraction_safehouse_recipes()[job["recipe"]]["label"]]: [left > 0 ? "[left] min left" : "ready"]"
 	for (var/recipe_id in extraction_safehouse_recipes())
 		var/list/recipe = extraction_safehouse_recipes()[recipe_id]
-		if (extraction_room_level(S.profile, recipe["room"]) >= recipe["level"]) options["Make [recipe["label"]] ([extraction_needs_text(recipe["inputs"])], [recipe["minutes"]] min)"] = list("start", recipe_id)
+		if (extraction_room_level(S.profile, recipe["room"]) >= recipe["level"]) options["Make [recipe["label"]] ([extraction_needs_text(recipe["inputs"])], [extraction_room_minutes(S.profile, recipe)] min)"] = list("start", recipe_id)
+	if (extraction_room_level(S.profile, "generator"))
+		lines += "Generator fuel for [S.profile["generator_fuel"] || 0] jobs"
+		options["Refuel the generator (1 full can of petrol)"] = list("refuel")
 	if (length(S.profile["jobs"])) options["Collect finished work"] = list("collect")
 	var/list/choice = options[WWinput(H, "[jointext(lines, ". ")]. Rooms are paid for with what is in your room and cash box. Stash capacity: [S.capacity()].", "Safe house rooms", "Cancel", options + list("Cancel"))]
 	if (!islist(choice) || !supply_access(H)) return
 	switch (choice[1])
 		if ("upgrade") room_upgrade(H, choice[2])
 		if ("start") room_start(H, choice[2])
+		if ("refuel") room_refuel(H)
 		if ("collect") room_collect(H)
 

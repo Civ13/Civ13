@@ -435,6 +435,16 @@ shows in the outdoor areas only (`/area/extraction_district/outside` and
 `/area/extraction_mall/outside`, written by the map generators). `notice_range()` shortens
 how far enemies see in the dark and the rain, unless their target carries a light.
 
+## Generator, kitchen, water collector and shooting range
+
+Four more rooms in `extraction_safehouse_rooms()`. The generator shortens the jobs of the
+other rooms (`extraction_room_minutes()`, 25/40/50%) and burns one unit of
+`generator_fuel` per job it shortens; a full can of petrol adds 10, up to
+`EXTRACTION_GENERATOR_TANK` (30). The kitchen and the water collector have recipes of their
+own, and `room_raid_benefits()` fills a raider's stomach and thirst when they deploy. The
+range adds 10 per level to the pistol, rifle and machine gun skills. Recipes can now use
+items that aren't stacks; those are matched by exact type.
+
 ## First-access loot
 
 The industrial district closes thirty minutes after its round starts and warns

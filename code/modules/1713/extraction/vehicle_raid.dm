@@ -162,6 +162,7 @@
 		track_loot(I)
 	H.forceMove(arrival)
 	H.status_flags &= ~GODMODE
+	room_raid_benefits(H)
 	S.transitioning = FALSE
 	to_chat(H, "Car and cargo deployed. Park near a vehicle extraction point, stop the engine and leave the seats before extracting. Failed raids forfeit this car.")
 	return TRUE

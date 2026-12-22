@@ -123,6 +123,7 @@
 	for (var/obj/item/I in player_roots(H)) track_loot(I)
 	H.forceMove(destination)
 	H.status_flags &= ~GODMODE
+	room_raid_benefits(H)
 	S.transitioning = FALSE
 	to_chat(H, "You are a Scav on this raid. Leave alive to keep what you carry. Killing other Scavs lowers your Scav standing. Use Ways Out to list the extraction points. [conditions_text()]")
 	return TRUE
