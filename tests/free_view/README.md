@@ -7,7 +7,7 @@ python3 tests/ecology_spawning/run_linux.py . tests/free_view/probe.dm 200
 python3 tests/ecology_spawning/run_linux.py . tests/free_view/tilt_probe.dm 200
 ```
 
-The probe has no client, so it checks the parts that need none: what lies and what stands, the angles and matrices, the
+The probe has no client, so it checks the parts that need none: what lies and what stands, which pictures lean with a deck, the angles and matrices, the
 depth order and the held movement keys. How a turned view is drawn is seen in a real Dream Seeker only.
 
 `tilt_probe.dm` does the same for the tilted (2.5D) view: that a wall's side, a table's top and a person's feet meet the
