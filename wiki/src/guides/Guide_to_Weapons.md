@@ -1141,7 +1141,7 @@ This covers the matchlock musket and its patterns (caliver, istinggar, matchlock
 
 3. **Fire**
 
-   The matchlock musket, tanegashima and their patterns fire normally once loaded. The Jezail, arquebus, handcannon and fire lance fire when you touch them with a lit torch.
+   The matchlock musket, tanegashima and their patterns fire normally once loaded. All but the pistols and the handgonne need your other hand free. The Jezail, arquebus, handcannon and fire lance fire when you touch them with a lit torch.
 
 ### Flintlocks ( Early Modern )
 
