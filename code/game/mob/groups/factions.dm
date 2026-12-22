@@ -135,6 +135,9 @@
 	if (!map || !map.allows_custom_factions())
 		to_chat(usr, SPAN_WARNING("You cannot create a faction in this map."))
 		return
+	if (faction_barred)
+		to_chat(usr, SPAN_WARNING("You can't belong to a faction."))
+		return
 	if (civilization != "none")
 		to_chat(usr, SPAN_WARNING("You are already in a faction. Abandon it first."))
 		return

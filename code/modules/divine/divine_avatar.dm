@@ -14,7 +14,10 @@
 // or wears drops where it stood and the god returns to Divine Sight. Avatars
 // are never saved: a save first sends every avatar home
 // (practice_rooms_close_for_save, which every save runs first). An avatar
-// takes no part in magic (magic_allowed), so it can't use repositories.
+// takes no part in magic (magic_allowed), so it can't use repositories, and
+// none in mortal affairs: no faction, house or vote (faction_barred,
+// divine_avatar_voteless). It can bless and heal by touch, and works its
+// domain acts at half cost (divine_avatar_touch.dm).
 // ============================================================
 
 #define DIVINE_AVATAR_REACH 3
@@ -117,9 +120,11 @@ var/global/list/divine_avatars = null // the avatars in this world, null until t
 	H.name = label
 	H.divine_avatar_god = divine_book_key(god)
 	H.divine_avatar_until = world.time + duration
+	H.faction_barred = "They will not join a faction."
 	H.divine_apply_look(god) // divine_avatar_look.dm
 	H.overlays += image('icons/mob/divine_presence.dmi', "radiance")
 	H.verbs += /mob/living/human/proc/divine_leave_avatar
+	H.divine_touch_verbs() // divine_avatar_touch.dm
 	LAZYADD(divine_avatars, H)
 	if (G)
 		H.divine_avatar_mind = G.mind
