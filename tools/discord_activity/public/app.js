@@ -2,7 +2,7 @@
 // draws them, and starts or stops playing them (play.js).
 import { Painter, unpack } from './paint.js';
 import { showPlanners, hidePlanners } from './planners.js';
-import { connect, hear, isPlaying, quiet, start, stop } from './play.js';
+import { connect, hear, isPlaying, join, openSetup, quiet, start, stop } from './play.js';
 import { asDump, Scene, TILES, VIEW } from './scene.js';
 
 const applicationId = document.querySelector('script[data-application]').dataset.application;
@@ -84,7 +84,8 @@ function take(body) {
   $('who').textContent = body.name;
   hear(body);
   $('play').hidden = Boolean(body.playing || body.in_game);
-  $('stop').hidden = !body.playing;
+  $('stop').hidden = !body.playing || Boolean(body.lobby);
+  birth(Boolean(body.lobby));
   say('');
 }
 
@@ -124,15 +125,23 @@ async function read(id, mine) {
   return over;
 }
 
-async function follow() {
+/** Character setup for a new character: shown over the empty view until it is made. */
+function birth(on) {
+  $('birth').hidden = !on;
+  document.body.classList.toggle('lobby', on);
+}
+
+/** Follows the character on view, or with `fresh` sets up a new one. `ask` puts the player's case to staff. */
+async function follow({ fresh = false, ask = false } = {}) {
   const mine = ++run;
   let wait = 1000;
   quiet();
+  birth(false);
   $('play').hidden = $('stop').hidden = true;
   say('Connecting to the game');
   while (mine === run) {
     try {
-      const opened = await post('/api/watch', { slot: Number(slot.value) || null });
+      const opened = await post('/api/watch', { slot: fresh ? null : Number(slot.value) || null, fresh, ask });
       if (mine !== run) return;
       if (opened.status !== 200) {
         say(opened.body.message ?? "The game isn't answering right now.");
@@ -147,12 +156,22 @@ async function follow() {
       const { status, body } = ended;
       wait = 1000;
       if (body.restart) continue;
-      if (status === 410) { quiet(); say(body.message); return offer('Watch here', follow); }
+      if (status === 410) { quiet(); say(body.message); return offer('Watch here', () => follow()); }
       if (status === 401 || status === 403) return say(body.message);
       if (status !== 200) throw new Error(String(status));
       quiet();
+      birth(false);
+      $('play').hidden = $('stop').hidden = true;
       say(body.message);
-      offer('Open the planners', () => show('plan'));
+      if (body.waiting === 'died' && !slot.value) return offer('Start a new character', () => follow({ fresh: true }));
+      if (fresh && body.waiting !== 'wait') {
+        // The land said no, or setup was closed: nothing changes until the player does something.
+        if (body.waiting === 'review') return offer('Ask staff to let me in', () => follow({ fresh, ask: true }));
+        return offer('Back', () => follow());
+      }
+      ask = false;
+      if (!fresh && body.waiting === 'absent' && !slot.value) offer('Start a new character', () => follow({ fresh: true }));
+      else offer('Open the planners', () => show('plan'));
       await sleep(3000);
     } catch (error) {
       if (mine !== run) return;
@@ -202,6 +221,14 @@ $('play').onclick = async () => {
   if (why) { say(why); offer('Watch', () => say('')); }
 };
 $('stop').onclick = () => stop();
+$('join').onclick = async () => {
+  $('join').disabled = true;
+  $('birth-said').textContent = '';
+  $('birth-said').textContent = await join();
+  $('join').disabled = false;
+};
+$('setup').onclick = () => openSetup();
+$('leave').onclick = async () => { await stop(); follow(); };
 slot.onchange = async () => { if (isPlaying()) await stop(); follow(); };
 $('tab-live').onclick = () => show('live');
 $('tab-plan').onclick = () => show('plan');

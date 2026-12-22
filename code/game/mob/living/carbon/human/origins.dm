@@ -398,6 +398,18 @@ var/global/list/origins_by_id = null
 			peoples[O.name] = O
 	return peoples
 
+/// Returns who answers for this new character: its client, or its player's session on the page inside Discord.
+/mob/living/human/proc/origin_chooser()
+	return client || discord_play_session(src)
+
+/// Returns the character setup that chooser made the character with.
+/proc/origin_chooser_setup(chooser)
+	if (isclient(chooser))
+		var/client/C = chooser
+		return C.prefs
+	var/datum/agent_character/discord/play = chooser
+	return istype(play) ? play.setup_choices : null
+
 // A new character on a land with peoples. One who starts among people is
 // born into that community (peoples.dm): its most common people by default,
 // or another people living there. One who starts in the wild belongs to the
@@ -436,7 +448,7 @@ var/global/list/origins_by_id = null
 		origin_wish = null
 	var/keep_setup = FALSE
 	var/take_regional_name = FALSE
-	var/client/chooser = client
+	var/chooser = origin_chooser()
 	var/player_choosing = !!chooser
 	if (player_choosing)
 		if (peoples.len > 1)
@@ -449,10 +461,10 @@ var/global/list/origins_by_id = null
 			var/picked = pick_option(src, question, "Your People", rows, "birthplace")
 			if (QDELETED(src) || origin_id || persistence_restored || QDELETED(birth_map) || map != birth_map)
 				return FALSE
-			if (chooser && client == chooser && chooser.mob == src && istype(picked, /datum/origin))
+			if (chooser && chooser == origin_chooser() && istype(picked, /datum/origin))
 				O = picked
-		if (O && chooser && client == chooser && chooser.mob == src && can_keep_spawn_appearance(chooser))
-			var/datum/preferences/setup = chooser.prefs
+		if (O && chooser && chooser == origin_chooser() && can_keep_spawn_appearance(chooser))
+			var/datum/preferences/setup = origin_chooser_setup(chooser)
 			var/list/take = picker_option("A name of the [O.name] and looks of my birthplace", value = "take")
 			var/list/keep = picker_option("Keep my character setup", value = "keep")
 			var/persistent = persistence_round_active()
@@ -462,7 +474,7 @@ var/global/list/origins_by_id = null
 			if (QDELETED(src) || origin_id || persistence_restored || QDELETED(birth_map) || map != birth_map)
 				return FALSE
 			// A waiting dialog can outlive a disconnect, control transfer, or revocation.
-			var/choice_valid = chooser && client == chooser && chooser.mob == src && chooser.prefs == setup && can_keep_spawn_appearance(chooser)
+			var/choice_valid = chooser && chooser == origin_chooser() && origin_chooser_setup(chooser) == setup && can_keep_spawn_appearance(chooser)
 			keep_setup = (choice_valid && answer == "keep")
 			take_regional_name = (choice_valid && answer == "take")
 	if (!O)
@@ -482,6 +494,8 @@ var/global/list/origins_by_id = null
 // An approved BYOND account or a redeemed launcher ticket supplies the Discord ID.
 /// Returns TRUE when C may keep their chosen spawn appearance, which needs a linked Discord account in persistent rounds.
 /proc/can_keep_spawn_appearance(client/C)
+	if (istype(C, /datum/agent_character/discord)) // a player on the page inside Discord
+		return TRUE
 	return C && (!persistence_round_active() || !!account_discord_id(C))
 
 // Body styles are not in the climate table, which only picks colours and tone.

@@ -157,8 +157,54 @@
 /client/var/tmp/datum/sea_view/sea_view = null
 /client/var/tmp/view_key_routing = -1 // world.time while a turned key is passed to the verb of its world direction.
 
+// Dream Seeker applies a new client.dir as soon as it is set, and the moves of a vessel only with the tick's map, sent once
+// the tick is done. A quarter turn takes tens of milliseconds, so a view turned as its rider was moved showed the old deck
+// and sea a quarter off for a frame or two (filmed 2026-12-22). While a vessel turns, the views aboard are held, and turned
+// together once she is done.
+var/global/list/camera_align_held = null // client = list(angle, time, span) of the swing its view is to be drawn in, or TRUE without one.
+var/global/camera_align_held_at = -1 // world.time the hold was taken: a turn is over within its tick, so an older hold is a stale one.
+
+/// Holds every client's map rotation until camera_align_release(). Returns TRUE for the caller that must release it, FALSE inside another hold.
+/proc/camera_align_hold()
+	if (camera_align_held && camera_align_held_at == world.time)
+		return FALSE
+	camera_align_held = list()
+	camera_align_held_at = world.time
+	return TRUE
+
+/// Ends the hold and turns each view that was held, drawing its swing.
+/proc/camera_align_release()
+	var/list/held = camera_align_held
+	camera_align_held = null
+	for (var/client/C in held)
+		var/list/swing = held[C]
+		if (islist(swing))
+			C.sea_view_swing(swing[1], swing[2], swing[3], FALSE)
+		C.camera_align_update(FALSE)
+	// Last of all: making the pictures for a new turn takes a while the first time.
+	for (var/client/C in held)
+		C.camera_align_apply()
+
+/client/var/tmp/camera_align_next = null // The rotation the map is about to be given (camera_align_apply()), or null.
+
+/// Returns the world direction at the top of this client's screen, counting a rotation about to be given.
+/client/proc/camera_align_top()
+	return camera_align_next || dir
+
+/// Gives the map the rotation camera_align_update() settled on.
+/client/proc/camera_align_apply()
+	var/next = camera_align_next
+	camera_align_next = null
+	if (next && dir != next)
+		dir = next
+
 /// Sets this client's map rotation for its mob under the camera rule, north-up where the rule does not apply. A change of rotation lets go of held movement keys, whose release would no longer match.
-/client/proc/camera_align_update()
+/// With apply FALSE everything is made ready for the new rotation, and the caller gives it with camera_align_apply().
+/client/proc/camera_align_update(apply = TRUE)
+	if (camera_align_held && camera_align_held_at == world.time)
+		if (!camera_align_held[src])
+			camera_align_held[src] = TRUE
+		return
 	var/want = NORTH
 	if (camera_align_applies(mob))
 		var/turf/T = get_turf(mob)
@@ -167,15 +213,17 @@
 				sea_view = new
 			want = sea_heading_quarter_dir(sea_view.camera_up(mob))
 		else
-			want = dir
-	if (dir != want)
+			want = camera_align_top()
+	if (camera_align_top() != want)
 		camera_align_let_go(mob)
-		dir = want
+		camera_align_next = want
 	// Shadows lie on the map, not the screen: a turned view is sent them turned with it (1713/sun_shadows.dm).
 	sun_shadow_turn_update()
 	turned_ground_update()
 	// After the new rotation: the map turns about where the rider is drawn on the screen as it now stands.
 	sea_map_turn_update()
+	if (apply)
+		camera_align_apply()
 
 // ---- Ground in a turned view ----
 #define TURNED_GROUND_RECHECK 20 // ds between looks over the floors of a still turned view
@@ -194,19 +242,20 @@
 /// A floor redrawn while the viewer stands still (burnt, a season's grass) is caught by a look over every TURNED_GROUND_RECHECK.
 /client/proc/turned_ground_update(recheck = FALSE)
 	var/turf/at = get_turf(eye)
-	if (dir == turned_ground_dir && at == turned_ground_at && !recheck)
+	var/top = camera_align_top()
+	if (top == turned_ground_dir && at == turned_ground_at && !recheck)
 		return
-	if (recheck && (dir == NORTH || world.time < turned_ground_checked + TURNED_GROUND_RECHECK))
+	if (recheck && (top == NORTH || world.time < turned_ground_checked + TURNED_GROUND_RECHECK))
 		return
-	if (dir != turned_ground_dir)
+	if (top != turned_ground_dir)
 		turned_ground_clear()
-	turned_ground_dir = dir
+	turned_ground_dir = top
 	turned_ground_at = at
-	if (dir == NORTH || !at)
+	if (top == NORTH || !at)
 		turned_ground_clear()
 		return
 	var/matrix/T = matrix()
-	T.Turn(-dir2angle(dir))
+	T.Turn(-dir2angle(top))
 	var/list/size = getviewsize(view)
 	var/reach = round(max(size[1], size[2]) / 2) + 2
 	var/list/kept = list()
@@ -496,7 +545,7 @@ var/global/list/sea_view_swing_pieces = null // probes only: rider = pieces thei
 		want = 0
 	else
 		wait_time = null
-	var/list/at = want ? sea_map_turn_rider_at(M, owner.dir) : list(0, 0)
+	var/list/at = want ? sea_map_turn_rider_at(M, owner.camera_align_top()) : list(0, 0)
 	draw(M, want, time, at[1], at[2], 0, 0)
 	fit_view()
 
@@ -519,13 +568,17 @@ var/global/list/sea_view_swing_pieces = null // probes only: rider = pieces thei
 
 /// The vessel under this client turned a quarter, angle degrees anticlockwise, and is drawn swinging round for time: the view turns its quarter at once, so the map is drawn turned back by the same and swings round with her.
 /// The camera's own swing round with him (craft/turn_swing.dm) is carried by the map's swing; if the map does not swing, the camera swings itself.
-/client/proc/sea_view_swing(angle, time, span = 0)
+/// With apply FALSE the caller gives the map its new rotation itself (camera_align_apply()).
+/client/proc/sea_view_swing(angle, time, span = 0, apply = TRUE)
+	if (camera_align_held && camera_align_held_at == world.time)
+		camera_align_held[src] = list(angle, time, span)
+		return
 	if (angle && time > 0 && camera_align_applies(mob) && camera_vehicle_at(mob))
 		// The new quarter is not drawn at rest first: the swing below draws it from its start.
 		var/datum/orbit_map_turn/sea/turn_now = orbit_map_turn
 		if (istype(turn_now))
 			turn_now.swing_until = world.time + time
-		camera_align_update()
+		camera_align_update(apply)
 		turn_now = orbit_map_turn
 		if (istype(turn_now))
 			turn_now.swing(mob, angle, time, -sea_vessel_tilt(camera_vehicle_at(mob)), span)
@@ -538,7 +591,7 @@ var/global/list/sea_view_swing_pieces = null // probes only: rider = pieces thei
 	// She is drawn where the old view showed her at first: the map starts the swing's angle back from where it ends.
 	swing_until = 0
 	// About where he is drawn, as he swings round with her (his camera swings with him, craft/turn_swing.dm).
-	var/top = owner ? owner.dir : NORTH
+	var/top = owner ? owner.camera_align_top() : NORTH
 	var/list/at = sea_map_turn_rider_at(M, top)
 	var/steps = turn_swing_steps(angle, span)
 	// Where he is drawn on his arc at each piece's end, from where he rests: the map is turned about that point and brings it

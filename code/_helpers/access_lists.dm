@@ -163,10 +163,10 @@ var/global/gateway_access_reads = 0 // Bundle texts judged so far.
 	return FALSE
 
 /// The verified soft whitelist (Val, 2026-11-19): TRUE when the account has
-/// linked a Discord account (the approved list the Verify Discord verb fills).
+/// linked a Discord account (the approved list the Verify Discord verb fills), or is one.
 /// Fails closed while the list has not been read.
 /proc/account_verified(account)
-	return istext(account) && verified_access_member("approved", ckey(account))
+	return is_account_key(account) || istext(account) && verified_access_member("approved", ckey(account))
 
 /// The Discord IDs of a file that parse_verified_access_text() already accepted
 /// as staged_keys. A file that changed in between (different keys) yields none.

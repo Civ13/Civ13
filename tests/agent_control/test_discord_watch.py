@@ -11,13 +11,16 @@ WATCH = (AGENT / "agent_discord_watch.dm").read_text(encoding="utf-8")
 LOGIN = (ROOT / "code/game/mob/living/login.dm").read_text(encoding="utf-8")
 PLAN = (AGENT / "agent_discord_plan.dm").read_text(encoding="utf-8")
 PLAY = (AGENT / "agent_discord_play.dm").read_text(encoding="utf-8")
+ENTRY = (AGENT / "agent_discord_entry.dm").read_text(encoding="utf-8")
+LOBBY = (AGENT / "agent_discord_lobby.dm").read_text(encoding="utf-8")
+ADOPTION = (ROOT / "code/modules/accounts/discord_adoption.dm").read_text(encoding="utf-8")
 CONTROL = (AGENT / "agent_control.dm").read_text(encoding="utf-8")
 
 
 class DiscordWatchSource(unittest.TestCase):
     def test_included_once_and_defines_are_local(self):
         dme = (ROOT / "civ13.dme").read_text(encoding="utf-8")
-        for file, source in (("agent_discord_watch", WATCH), ("agent_discord_play", PLAY), ("agent_discord_plan", PLAN)):
+        for file, source in (("agent_discord_watch", WATCH), ("agent_discord_play", PLAY), ("agent_discord_plan", PLAN), ("agent_discord_entry", ENTRY), ("agent_discord_lobby", LOBBY)):
             self.assertEqual(dme.count(f'#include "code\\modules\\agent_control\\{file}.dm"'), 1)
             for name in re.findall(r"(?m)^#define (\w+)", source):
                 self.assertIn(f"#undef {name}", source)
@@ -34,13 +37,41 @@ class DiscordWatchSource(unittest.TestCase):
         self.assertLess(act.index("play.discord != id"), act.index("W.next_frame(H, play)"))  # the HUD and chat are the player's own
 
     def test_only_an_owner_plays_and_never_beside_the_game(self):
-        refusal = PLAY.split("/proc/discord_play_refusal(id, mob/living/human/H)", 1)[1].split("\n/", 1)[0]
-        for check in ("if (H.client)", "discord_play_owned(id, H, H.persistence_owner_ckey)", "quickBan_find_ban(", "if (world_moving)", "persistence_sleep_transfer_blocked()", "H.travel_held()", "agent_character_for(H)"):
+        refusal = PLAY.split("/proc/discord_play_refusal(id, mob/living/human/H, device)", 1)[1].split("\n/", 1)[0]
+        for check in ("if (H.client)", "discord_play_owned(id, H, H.persistence_owner_ckey)", "discord_ban(id, device)", "if (world_moving)", "persistence_sleep_transfer_blocked()", "H.travel_held()", "agent_character_for(H)"):
             self.assertIn(check, refusal)
         start = PLAY.split('if ("start")', 1)[1].split('if ("stop")', 1)[0]
-        self.assertLess(start.index("discord_play_refusal(id, H)"), start.index("play = new"))
+        self.assertLess(start.index("discord_play_refusal(id, H, W.device)"), start.index("play = discord_play_begin("))
         self.assertRegex(LOGIN, r"(?s)finish\(.*\n\t\.\.\(\)")
         self.assertNotIn(".rights", PLAY)
+
+    def test_nobody_without_a_byond_key_gets_in_unchecked(self):
+        """Bans and the bot's word come before the page may start, make or go on playing a character."""
+        ban = ENTRY.split("/proc/discord_ban(", 1)[1].split("\n/", 1)[0]
+        self.assertIn('list("d:[id]") | shared_records.accounts_with(device)', ban)
+        self.assertIn("quickBan_find_ban(account, device, null, type, any_info = TRUE)", ban)
+        start = PLAY.split('if ("start")', 1)[1].split('if ("stop")', 1)[0]
+        self.assertLess(start.index("discord_entry_refusal("), start.index("play = discord_play_begin("))
+        opened = LOBBY.split("/proc/discord_lobby_open(", 1)[1].split("\n/", 1)[0]
+        for check in ("agent_player_links_current()", "discord_character_settled(owner)", "discord_entry(id, W.device)", "discord_new_land(owner)", "discord_new_refusal(id, owner, W.device)"):
+            self.assertLess(opened.index(check), opened.index("L = new"), check)
+        self.assertIn("agent_control.discord_new_refusal(discord, owner, device)", LOBBY.split("/proc/join_refusal()", 1)[1].split("\n/", 1)[0])
+        self.assertIn("recheck_entry()", PLAY.split("/proc/watch_page()", 1)[1].split("\n/", 1)[0])
+        # An answer that never came, or makes no sense, is never a yes.
+        asked = ENTRY.split("/datum/agent_control/proc/discord_entry(", 1)[1].split("\n/", 1)[0]
+        self.assertIn('return list("no", ', asked)
+
+    def test_a_character_made_in_discord_takes_a_slot_or_waits_for_a_choice(self):
+        settle = ADOPTION.split("/proc/discord_character_place(", 1)[1].split("\n/", 1)[0]
+        self.assertLess(settle.index('if ("wait")'), settle.index("discord_character_retire("))
+        self.assertLess(settle.index("owner_key_whereabouts(owner_key_for(ckey, slot))"), settle.index("discord_character_adopt("))
+        choose = ADOPTION.split("/proc/discord_character_choose(", 1)[1].split("\n/", 1)[0]
+        self.assertEqual(choose.count("discord_character_lose_refusal(owner, lost)"), 2)  # before and after the question
+        self.assertLess(choose.index("WWinput("), choose.index("discord_character_retire("))
+        slots = (ROOT / "code/modules/accolades/character_slots.dm").read_text(encoding="utf-8")
+        restore = slots.split("/client/proc/character_slot_restore()", 1)[1].split("\n/", 1)[0]
+        self.assertLess(restore.index("discord_character_settle(ckey, src)"), restore.index("character_slot_state(ckey)"))
+        self.assertIn("character_retired_sweep()", slots.split("/proc/character_slots_tick()", 1)[1].split("\n/", 1)[0])
 
     def test_a_player_hears_what_the_whole_world_is_told(self):
         world = (ROOT / "code/modules/chat/chat.dm").read_text(encoding="utf-8").split("if (target == world)", 1)[1].split("// Final fallback", 1)[0]

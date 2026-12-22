@@ -64,10 +64,20 @@ var/global/list/persistence_player_claims = list()
 // still fits the 32 characters of a BYOND ckey plus two.
 var/global/const/character_slots_max = 4 // slot 1 plus three more
 
+// A character made in Discord without a BYOND key keeps its own owner key when it
+// becomes one of a ckey's characters (discord_adoption.dm). Read from the shared
+// player records; null while there are none.
+var/global/list/owner_keys_adopted // "d:<Discord id>" -> list(ckey, slot)
+var/global/list/owner_keys_in_slot // the slot's usual owner key -> the "d:<Discord id>" in its place
+var/global/list/owner_keys_retired // owner key -> TRUE: its character was given up for another
+
 // The slot an owner key belongs to: 1 for a plain account, 2 to 4 for a slot key, 0 when invalid.
 /proc/owner_key_slot(key)
 	if(!istext(key) || !length(key)) return 0
-	if(copytext(key, 1, 2) != "@") return 1
+	if(copytext(key, 1, 2) != "@")
+		var/list/adopted = owner_keys_adopted?[key]
+		if(adopted) return adopted[2]
+		return 1
 	var/slot = text2num(copytext(key, 2, 3))
 	if(!isnum(slot) || slot < 2 || slot > character_slots_max || length(key) < 3) return 0
 	if(copytext(key, 3, 4) == "@") return 0 // slot keys never nest
@@ -77,14 +87,16 @@ var/global/const/character_slots_max = 4 // slot 1 plus three more
 /proc/owner_key_account(key)
 	var/slot = owner_key_slot(key)
 	if(!slot) return null
+	var/list/adopted = owner_keys_adopted?[key]
+	if(adopted) return adopted[1]
 	if(slot == 1) return key
 	return copytext(key, 3)
 
 /proc/owner_key_for(account, slot = 1)
-	if(!istext(account) || !length(account) || owner_key_slot(account) != 1) return null
-	if(!isnum(slot) || slot <= 1) return account
-	if(slot > character_slots_max) return null
-	return "@[round(slot)][account]"
+	if(!istext(account) || !length(account) || owner_key_slot(account) != 1 || owner_keys_adopted?[account]) return null
+	if(isnum(slot) && slot > character_slots_max) return null
+	var/key = isnum(slot) && slot > 1 ? "@[round(slot)][account]" : account
+	return owner_keys_in_slot?[key] || (owner_keys_retired?[key] ? null : key)
 
 /client/var/tmp/character_slot = 1 // the slot this client plays; only the Characters window changes it
 

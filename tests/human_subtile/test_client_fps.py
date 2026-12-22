@@ -104,7 +104,7 @@ class ClientFpsContracts(unittest.TestCase):
     def test_setup_window_checks_owner_and_choice_before_applying(self):
         source = read(SETUP)
         act = body(source, "/datum/preferences/ui_act(action, list/params, mob/user, datum/nanoui/ui)")
-        self.assertLess(act.index("if (!user || !user.client || user.client.prefs != src)\n\t\treturn"), act.index("setup_settings_act(action, value, user)"))
+        self.assertLess(act.index("if (!setup_viewer(user))\n\t\treturn"), act.index("setup_settings_act(action, value, user)"))
         settings = body(source, "/datum/preferences/proc/setup_settings_act(action, value, mob/user)")
         branch = settings[settings.index('if ("client_fps")'):settings.index('if ("reset_tutorial")')]
         guard = branch.index("if (isnum(value) && (value in client_fps_choices()))")

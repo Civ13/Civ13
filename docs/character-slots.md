@@ -104,6 +104,10 @@ All under the account's ckey in shared player records:
 | `character_switch` | `slot`, `from` | random; the latest (by `at`, a unix digit string) is the slot played |
 | `character_named` | `slot`, `name` | random for each change; written when a Persistence character starts, and refreshed by the minute tick if the name changes |
 
+A character made in Discord before the player linked their ckey becomes one of these
+slots through `character_adopted` and `character_retired` records:
+[accounts/discord-play.md](accounts/discord-play.md).
+
 New Persistence characters must have a different name from the other existing
 characters on the same account, including those in slots staff locked. Case
 and spacing do not make a name different.
@@ -130,6 +134,7 @@ legacy is kept under an **owner key**:
 | --- | --- | --- |
 | 1 | the account itself | `alice` |
 | 2 to 4 | `@<slot><account>` | `@2alice` |
+| any, for a character made in Discord first | `d:<Discord ID>` | `d:123456789012345678` |
 
 Slot 1 is exactly what was saved before slots, so nothing moves. No ckey,
 account key or agent account starts with `@`, so a slot key never names
