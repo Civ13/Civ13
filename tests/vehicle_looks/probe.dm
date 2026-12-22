@@ -266,6 +266,8 @@ var/looks_runtime_error = FALSE
 	looks_check(!looks_ending(A, "_km") && looks_ending(A, "_k"), "a stopped tank's tracks stand still")
 	// The brakes and a driver who leaves the wheel only clear moving; the loop sees it.
 	A.hull_run(TRUE)
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		F.update_icon()
 	A.moving = FALSE
 	A.movementloop()
 	looks_check(!looks_ending(A, "_km"), "a tank braked to a stop has still tracks")

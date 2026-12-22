@@ -622,6 +622,10 @@
 	for (var/row in 1 to SIDE_VIEW_DEPTH)
 		. += box(0, 0, SIDE_VIEW_WIDE, SIDE_VIEW_HIGH, SIDE_VIEW_SKY, (SIDE_VIEW_DEPTH - row) * SIDE_VIEW_ROW + 9, SIDE_VIEW_HAZE, 0, daylight)
 
+/// Returns TRUE when this stands up as a wall in the views that show height.
+/obj/covers/proc/raised_wall()
+	return density
+
 /// Returns what stands on T: list(walls, openings, floors, top storey, roof, ground). The first three are by storey.
 /datum/side_view/proc/tile_parts(turf/T, storey)
 	var/atom/ground = T
@@ -648,10 +652,11 @@
 				floors["[P.storey]"] = P
 			continue
 		if (istype(A, /obj/covers) && !storey_of(A))
-			if (A.density)
-				walls["0"] = A
-			else
-				ground = A
+			var/obj/covers/C = A
+			if (C.raised_wall())
+				walls["0"] = C
+			else if (!C.density)
+				ground = C
 			continue
 		if (is_opening(A))
 			openings["[storey_of(A)]"] = A

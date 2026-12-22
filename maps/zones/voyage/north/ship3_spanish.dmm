@@ -77,7 +77,6 @@
 "bE" = (/obj/covers/wood_ship,/obj/structure/barricade/ship/blue/b9,/turf/floor/broken_floor,/area/caribbean/sea/top/roofed)
 "cY" = (/obj/covers/wood_ship,/obj/structure/barricade/ship/blue/b10,/turf/floor/broken_floor,/area/caribbean/sea/top/roofed)
 "yN" = (/obj/covers/wood_ship,/obj/structure/window/barrier/ship/blue/bport0/south,/obj/effect/landmark{name = "Grappling Hook area - do not block"},/turf/floor/broken_floor,/area/caribbean/sea/top)
-"DV" = (/obj/structure/ship_bow,/turf/floor/beach/water/deep/saltwater,/area/caribbean/sea/top)
 "Ro" = (/obj/covers/wood_ship,/obj/structure/window/barrier/ship/blue/bport0/south,/turf/floor/broken_floor,/area/caribbean/sea/top)
 "Xl" = (/obj/covers/wood_ship,/obj/structure/window/barrier/ship/blue/bport3/south,/obj/structure/cannon/modern/voyage/autofire,/turf/floor/broken_floor,/area/caribbean/sea/top)
 "XJ" = (/obj/covers/wood_ship,/obj/structure/window/barrier/ship/blue/bport9,/turf/floor/broken_floor,/area/caribbean/sea/top)
@@ -133,6 +132,6 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabfaZbsaZaZbpbcbcbcbcbcbcbcbcbqbcbcbcbcbcbc
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabfaZaZaZbwbxbcbcbcbDbcbcbcbcbcbcbcbDbcbcbcbcbcbcbcbcbeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabfaZaZaZaZbjbrbcbcbcbkbcbcbcbcbcbcbcbkbcbcbcbcbcbcbcbeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabtbubvaZbzbjbcbcbcbAbcbcbBbcbcbcbcbcbcbAbcbcbBbcbcbobeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabtbEbEbEcYRoRoXlyNRoRoRoRoXlRoyNRoRoRoXlRoRoRoRoRoXJDVaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabtbEbEbEcYRoRoXlyNRoRoRoRoXlRoyNRoRoRoXlRoRoRoRoRoXJaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabCaaaaaaaaaaaabCaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 "}

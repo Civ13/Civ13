@@ -2236,6 +2236,7 @@ var/global/list/loft_treads = null
 /// Puts this item up on storey (the first loft piece's on its tile when null), as if put down there.
 /obj/item/proc/loft_item_put_up(storey = null)
 	loft_item = TRUE
+	storey_things_laid = TRUE // storey_world_queries.dm
 	var/obj/structure/loft/under = loft_at(get_turf(src), storey)
 	invisibility = under ? under.hide_level : (storey ? storey_hide_level(storey) : LOFT_INVISIBILITY)
 	layer = LOFT_ITEM_LAYER
