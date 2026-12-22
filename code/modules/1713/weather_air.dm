@@ -188,7 +188,9 @@ var/global/datum/weather_air_grid/weather_air = null
 			var/daily = climate_daily_offset(climate, time_of_day, (snap ? cloud_target : cloud[i]) >= 0.4)
 			if (water[i])
 				daily /= 2
-			var/mean_target = climate_mean_at(climate, season, fraction) - 2 * storm + 6 * heat + weather_centres_temperature_at(x, y)
+			var/mean_target = climate_mean_at(climate, season, fraction) + 6 * heat + weather_centres_temperature_at(x, y)
+			// A storm cools the air; a severe one over freezing land is a blizzard and brings far colder air.
+			mean_target -= storm * (sky[3] ? (mean_target + daily < 1 ? 10 : 3) : 2)
 			var/temp_target = mean_target + daily
 			// Air over water and under rain is moister; heat dries it. The
 			// humidity is the day's mean: the moisture stays as the air cools by
@@ -250,6 +252,13 @@ var/global/datum/weather_air_grid/weather_air = null
 /datum/weather_air_grid/proc/value_at(list/field, x, y)
 	var/list/b = blend_at(x, y)
 	return field[b[1]] * b[2] + field[b[3]] * b[4] + field[b[5]] * b[6] + field[b[7]] * b[8]
+
+/// Returns the air temperature at x, y, or null when none of the cells round it holds climate.
+/datum/weather_air_grid/proc/temperature_for(climate, x, y)
+	var/list/b = blend_at(x, y)
+	if (climates[b[1]] != climate && climates[b[3]] != climate && climates[b[5]] != climate && climates[b[7]] != climate)
+		return null
+	return temp[b[1]] * b[2] + temp[b[3]] * b[4] + temp[b[5]] * b[6] + temp[b[7]] * b[8]
 
 // ---- per-tile readers ----------------------------------------
 

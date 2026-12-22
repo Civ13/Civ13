@@ -466,13 +466,11 @@
 	if (!mob_area)
 		return loc_temp
 
-	// The climate's air at this time of year and day (climate_normals.dm).
-	loc_temp = climate_air_temperature(A, mob_area)
-
 	// Underground the earth holds a steady cool temperature: no weather
 	// reaches it, and the season only moves it a little. On an earth storey
 	// it holds the land's average year (cool_cellars.dm).
 	if (turf_in_cool_cellar(A))
+		loc_temp = climate_air_temperature(A, mob_area)
 		loc_temp = cool_cellar_temperature(loc_temp, A)
 		var/datum/building_room/cellar_room = building_room_at(get_turf(A))
 		// Earth tubes and heat pumps on this storey (ground_heat.dm).
@@ -492,7 +490,8 @@
 
 	// The weather on this tile: a storm overhead or pinned zone weather.
 	var/local_weather = weather_at(A)
-	loc_temp += climate_weather_offset(A)
+	// The air over the land, with its fronts, storms and heat (climate_normals.dm).
+	loc_temp = outdoor_air_temperature(A, mob_area)
 	// High ground is colder: hills from the terrain height file, plus any
 	// authored geographic elevation (elevation_climate.dm).
 	loc_temp -= elevation_temperature_drop(A)
