@@ -39,6 +39,15 @@ class RoundFaultsTest(unittest.TestCase):
                  any(not part.startswith('/obj/item/ammo_casing') for part in re.findall(r'/[\w/]+', row[1]) or [''])]
         self.assertEqual(wrong, [])
 
+    def test_dance_masks_are_made_once(self):
+        # A hundred dancers made 4,000 masks a second, and after half a minute the
+        # engine refused to make any icon at all ("failed to add new icon cache entry").
+        source = (ROOT / 'code/game/mob/living/carbon/human/dancing.dm').read_text(encoding='utf-8')
+        self.assertEqual(source.count("icon('icons/effects/dance_masks.dmi'"), 1)
+        cut = source.split('/obj/effect/dance_rig/proc/cut()')[1].split('\n/')[0]
+        self.assertIn('dance_mask(state, facing)', cut)
+        self.assertNotRegex(cut, r"\bicon\(")
+
     def test_job_outfits_need_no_client(self):
         wrong = []
         for path in sorted((ROOT / 'code/modules/1713/jobs').rglob('*.dm')):

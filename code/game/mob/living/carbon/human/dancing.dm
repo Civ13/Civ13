@@ -459,6 +459,17 @@ var/global/list/dance_hold_cache = null
 			place_piece(held, "[s]_held", at["[s]_held"])
 	place_music()
 
+/// Returns the mask that cuts one limb out of the drawn person, made once for everyone. A mask made anew for each turn of
+/// a dance fills the engine's store of icons: with a hundred dancers no icon at all could be made after half a minute.
+/proc/dance_mask(state, facing)
+	var/static/list/masks
+	if (!masks)
+		masks = list()
+	var/key = "[state]|[facing]"
+	if (!masks[key])
+		masks[key] = icon('icons/effects/dance_masks.dmi', state, facing)
+	return masks[key]
+
 /// Sets every piece's masks for the way the dancer faces.
 /obj/effect/dance_rig/proc/cut()
 	for (var/part in pieces)
@@ -470,23 +481,23 @@ var/global/list/dance_hold_cache = null
 		var/shift = part == "fill" && side ? (facing == EAST ? 4 : -4) : 0
 		var/skirt = part == "r_skirt" || part == "l_skirt"
 		var/state = skirt && wide ? "lower_wide" : P.mask
-		var/list/cuts = list(filter(type = "alpha", icon = icon('icons/effects/dance_masks.dmi', state, facing), x = shift))
+		var/list/cuts = list(filter(type = "alpha", icon = dance_mask(state, facing), x = shift))
 		if (part == "r_fore" || part == "l_fore")
 			P.render_source = wide ? bare_source.render_target : source.render_target
 		P.pixel_x = -shift
 		// Legs show under the hem, the skirt over it.
 		if (hem && (part == "r_thigh" || part == "l_thigh" || part == "r_shin" || part == "l_shin"))
-			cuts += filter(type = "alpha", icon = icon('icons/effects/dance_masks.dmi', "solid", SOUTH), y = -hem)
+			cuts += filter(type = "alpha", icon = dance_mask("solid", SOUTH), y = -hem)
 		else if (skirt)
 			if (!hem)
 				P.render_source = null
 				P.filters = null
 				continue
 			P.render_source = source.render_target
-			cuts += filter(type = "alpha", icon = icon('icons/effects/dance_masks.dmi', "solid", SOUTH), y = 32 - hem)
+			cuts += filter(type = "alpha", icon = dance_mask("solid", SOUTH), y = 32 - hem)
 		else if (part == "torso" && wide)
 			// The skirt piece has everything from the hands down.
-			cuts += filter(type = "alpha", icon = icon('icons/effects/dance_masks.dmi', "solid", SOUTH), y = 11)
+			cuts += filter(type = "alpha", icon = dance_mask("solid", SOUTH), y = 11)
 		P.filters = cuts
 
 /// Turns the dancer: picks the masks, the pictures and which pieces lie in front.

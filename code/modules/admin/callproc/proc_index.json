@@ -19620,6 +19620,7 @@
 ":dance_kept_poses": ["", "Returns the poses worked out so far, starting afresh when there are very many."],
 ":dance_lengthways": ["", "Returns the dances that only read from the side: whoever faces east or west does them along the way they face."],
 ":dance_lounging": ["", "Returns the dances that are done lying in a hammock."],
+":dance_mask": ["state, facing", "Returns the mask that cuts one limb out of the drawn person, made once for everyone. A mask made anew for each turn of a dance fills the engine's store of icons: with a hundred dancers no icon at all could be made after half a minute."],
 ":dance_mirrored": ["list/P", "Returns the same pose with left and right swapped."],
 ":dance_more_names": ["", "Returns the names of the dances in this file."],
 ":dance_more_steps": ["dance, obj/effect/dance_rig/R", "Returns one round of one of the dances in this file."],

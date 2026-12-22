@@ -16,3 +16,6 @@ python3 tests/round_faults/native_probe.py --byond-bin ~/byond-516.1693/byond/bi
 `goal_probe.py` runs the same way on the football map: a goal counts once, the
 ball lies in the net where nobody can take it, and goes back to its spot after
 2.5 seconds, or later when a save holds it.
+
+A crowd that dances for minutes must not make a new limb mask at every turn: the
+source test keeps `dance_mask()` the only place that makes one.
