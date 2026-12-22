@@ -21,7 +21,7 @@
 	var/turf/from = get_turf(H)
 	if (!work_order_survival_ready() || !T || T.z != H.z || T.x <= 1 || T.x >= world.maxx || T.y <= 1 || T.y >= world.maxy || get_dist(T, from) != 1)
 		return FALSE
-	if (!persistence_character_turf_safe(T, H) || click_route_hazard_turf(T) || flood_band_at(T) >= FLOOD_BAND_WAIST || justice_exile_refusal(H, T) || (locate(/obj/structure/barbwire) in T) || !click_route_can_step(H, from, T))
+	if (!persistence_character_turf_safe(T, H) || click_route_hazard_turf(T) || flood_band_at(T) >= FLOOD_BAND_WAIST || justice_exile_refusal(H, T) || (storey_locate(/obj/structure/barbwire, T, H)) || !click_route_can_step(H, from, T))
 		return FALSE
 	try
 		agent_control.agent_walk_step(controller, src, get_dir(from, T), TRUE)

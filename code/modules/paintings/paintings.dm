@@ -543,13 +543,13 @@
 		return ..()
 	wall_frame_mount(holder, src, target)
 
-/// Returns TRUE when a painting frame already occupies the turf T on the facing side.
-/proc/painting_frame_occupies(turf/T, facing)
-	for (var/obj/structure/painting_frame/F in T)
+/// Returns TRUE when a painting frame already occupies the turf T on the facing side, on who's storey.
+/proc/painting_frame_occupies(turf/T, facing, atom/who)
+	for (var/obj/structure/painting_frame/F in storey_contents(T, who))
 		if (!QDELETED(F) && F.dir == facing)
 			return TRUE
 	if (facing == NORTH)
-		for (var/obj/structure/painting_frame/F in get_step(T, WEST))
+		for (var/obj/structure/painting_frame/F in storey_contents(get_step(T, WEST), who))
 			var/obj/item/canvas/C = F.held_canvas()
 			if (!QDELETED(F) && F.dir == NORTH && C && C.wide_hang)
 				return TRUE
@@ -588,7 +588,7 @@
 			return FALSE
 		spots += E
 	for (var/turf/spot in spots)
-		if (painting_frame_occupies(spot, dir))
+		if (painting_frame_occupies(spot, dir, user))
 			to_chat(user, SPAN_WARNING("A frame already hangs there."))
 			return FALSE
 		for (var/obj/structure/banner/B in spot)

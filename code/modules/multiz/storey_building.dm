@@ -172,7 +172,7 @@
 
 /// Returns TRUE when something solid on T keeps mover from stepping there.
 /proc/storey_hill_step_blocked(turf/T, atom/movable/mover)
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in storey_contents_at(T, 0))
 		if (A != mover && A.density)
 			return TRUE
 	return FALSE

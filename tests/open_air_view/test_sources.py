@@ -160,7 +160,7 @@ class LookUp(unittest.TestCase):
         self.assertIn('if (P || !building_open_turf(above)', target)
         ladder = (ROOT / 'code/modules/multiz/hole_ladder.dm').read_text()
         aperture = ladder.split('proc/dug_open_to_below(turf/lower)', 1)[1].split('\n/', 1)[0]
-        for guard in ('dug_pit_above_ladder_site(lower) != src', 'leaf_covered', 'upper.density', 'trapdoor_shut_at(upper)', 'locate(/obj/roof) in lower', 'istype(A, /obj/covers)'):
+        for guard in ('dug_pit_above_ladder_site(lower) != src', 'leaf_covered', 'upper.density', 'trapdoor_shut_at(upper, storey_fitting)', 'locate(/obj/roof) in lower', 'istype(A, /obj/covers)'):
             self.assertIn(guard, aperture)
 
     def test_stops_on_move_and_each_vision_update(self):

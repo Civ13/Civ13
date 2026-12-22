@@ -1,6 +1,6 @@
 
 /// Creates an explosion at epicenter with the given devastation, heavy, light and flash ranges, optionally logging it for admins and spreading to other levels.
-/proc/explosion(turf/epicenter, devastation_range, heavy_impact_range, light_impact_range, flash_range, adminlog = TRUE, z_transfer = UP|DOWN, is_rec = config.use_recursive_explosions, sound = "explosion", create_smoke = TRUE, datum/durable_nomads_event/event = null)
+/proc/explosion(turf/epicenter, devastation_range, heavy_impact_range, light_impact_range, flash_range, adminlog = TRUE, z_transfer = UP|DOWN, is_rec = config.use_recursive_explosions, sound = "explosion", create_smoke = TRUE, datum/durable_nomads_event/event = null, storey = null)
 /*
 	// TODO: splits explosions bigger than 5x5 into sub-explosions
 	var/num_explosions = devastation_range/5
@@ -21,9 +21,12 @@
 	data.nomads_event = event
 	if(event) event.retain()
 	// A blast keeps the storey of what set it off (a grenade on a loft, a mine
-	// under the floorboards); a bare turf is the ground storey.
+	// under the floorboards); a bare turf is the ground storey
+	// unless the caller names another.
 	if (length(loft_pieces) && isatom(epicenter) && !isturf(epicenter))
 		data.storey = storey_of(epicenter)
+	else if (storey && length(loft_pieces))
+		data.storey = storey
 	// Set off aboard an aircraft in the sky storey (aircraft_surface_flight.dm).
 	if (aloft_any() && ismovable(epicenter) && aloft_aboard(epicenter))
 		var/atom/movable/up = epicenter
@@ -84,7 +87,7 @@
 	var/obj/effect/fire/F = new /obj/effect/fire(target, storey)
 	if (QDELETED(F))
 		return // solid earth, a wall of the storey or open water: nothing burns
-	for (var/mob/living/HM in target)
+	for (var/mob/living/HM in target) // any storey: the storey is checked below
 		if (!fire_reaches(HM, F))
 			continue
 		HM.adjustBurnLoss(damage)

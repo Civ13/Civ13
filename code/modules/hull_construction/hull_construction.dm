@@ -57,7 +57,7 @@
 /proc/hull_tile_clear(turf/T)
 	if (!T || T.density)
 		return FALSE
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in storey_contents_at(T, 0))
 		if (A.density)
 			return FALSE
 	return TRUE

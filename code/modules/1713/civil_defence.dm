@@ -842,7 +842,7 @@ var/global/list/civil_defence_filters
 /proc/civil_defence_turf_seals(turf/T)
 	if (!T || T.density)
 		return TRUE
-	for (var/obj/O in T)
+	for (var/obj/O in storey_contents_at(T, 0))
 		if (istype(O, /obj/covers))
 			var/obj/covers/C = O
 			if (C.wall && !C.incomplete)
