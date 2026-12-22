@@ -31,7 +31,7 @@
 /obj/structure/airship_helm/mfd_title(mob/user)
 	return craft ? "[craft.name]" : "[name]"
 
-/obj/structure/airship_helm/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+/obj/structure/airship_helm/mfd_reading(page, mob/user, datum/mfd/view)
 	if (!craft)
 		return list()
 	switch (page)
@@ -41,7 +41,7 @@
 			return mfd_gas()
 	return list()
 
-/obj/structure/airship_helm/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+/obj/structure/airship_helm/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	var/mob/living/human/H = user
 	if (!istype(H) || H.incapacitated())
 		return "You cannot work the helm like this."

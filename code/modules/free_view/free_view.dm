@@ -11,7 +11,7 @@
 // and of every standing picture through the same angles. At the end of a leg the pictures, the map's rotation and the start
 // of the next leg go out in one tick, so the ground lies where it did.
 //
-// Maps whose view turns with the vehicle underfoot keep that rule (naval/sea_view.dm), and a pod's rider keeps the pod's.
+// On maps whose view turns with the vehicle underfoot every living body has one (follow.dm). A pod's rider keeps the pod's.
 
 #define FREE_VIEW_RATE 6 // degrees a decisecond while a turn key is held
 #define FREE_VIEW_PIECE 22.5 // most degrees in one straight tween: the corners of a turn cut inside its arc
@@ -108,6 +108,9 @@
 	look_timer = addtimer(CALLBACK(src, PROC_REF(look_over)), FREE_VIEW_LOOK, TIMER_LOOP | TIMER_STOPPABLE)
 
 /datum/free_view/Destroy()
+	if (follow)
+		follow = FALSE
+		free_view_following--
 	walk_turned()
 	drop_north()
 	if (leg_timer)
@@ -146,6 +149,8 @@
 /datum/free_view/proc/bearing_now()
 	if (turn_time <= 0 || world.time >= turn_start + turn_time)
 		return orbit_heading_normal(turn_to)
+	if (swing)
+		return orbit_heading_normal(turn_from + (turn_to - turn_from) * swing_share(world.time - turn_start))
 	return orbit_heading_normal(turn_from + (turn_to - turn_from) * (world.time - turn_start) / turn_time)
 
 /// Returns how far the map is drawn turned off its quarter for bearing.
@@ -182,6 +187,8 @@
 		leg_timer = null
 	if (!owner)
 		return
+	swing = null
+	pivot_update()
 	var/datum/orbit_map_turn/free/T = owner.orbit_map_turn
 	if (!istype(T))
 		T = new(owner)
@@ -221,7 +228,7 @@
 	draw()
 	owner.camera_align_apply()
 	if (!turn_time)
-		if (!off && !quarter && owner.view_squash == 1)
+		if (!off && !quarter && owner.view_squash == 1 && !follow)
 			qdel(src)
 		return
 	leg_timer = addtimer(CALLBACK(src, PROC_REF(next_leg)), turn_time, TIMER_STOPPABLE)
@@ -245,6 +252,8 @@
 	clear_pictures(TRUE)
 	owner.camera_align_update(FALSE)
 	look_over(TRUE)
+	if (!owner) // they left meanwhile
+		return
 	if (tip_left() || tip_to < 1)
 		cover_walls()
 	owner.creature_depth_refresh()
@@ -266,20 +275,23 @@
 		if (pic[FREE_PIC_STANDS])
 			run_picture(A, pic, angles, each, sets)
 	for (var/mob/M in creatures)
-		run_upright(creatures[M], angles, each, 0, null, sets, lift_of(M))
+		run_upright(creatures[M], angles, each, 0, stood_person(M), sets, lift_of(M))
 	for (var/image/I in texts)
 		run_text(I, angles, each)
 	draw_raised(angles, each)
 	draw_hills(angles, each)
 	beams_draw(angles, each)
-	draw_north()
+	draw_north(angles, each)
 
 /// Returns the angles off the quarter that the rest of the leg in hand passes through, from now to its end; only one when nothing turns.
 /datum/free_view/proc/leg_angles()
 	var/end = off_quarter(turn_to)
 	if (turn_time <= 0 || world.time >= turn_start + turn_time || flat())
+		swing_done = null
 		tip_samples(0, 0)
 		return list(end)
+	if (swing)
+		return swing_angles()
 	var/begin = end - (turn_to - turn_from) * (1 - (world.time - turn_start) / turn_time)
 	var/left = turn_start + turn_time - world.time
 	var/pieces = max(1, -round(-abs(end - begin) / FREE_VIEW_PIECE), tip_pieces(left))
@@ -293,7 +305,7 @@
 	if (pic[FREE_PIC_MODEL])
 		run_model(A, pic, angles, each, sets)
 	else
-		run_upright(pic[FREE_PIC_IMAGE], angles, each, pic[FREE_PIC_RISE], A.transform, sets, lift_of(A))
+		run_upright(pic[FREE_PIC_IMAGE], angles, each, pic[FREE_PIC_RISE], stood(A), sets, lift_of(A))
 
 /// Does that for picture pic of A where A stands now, and notes the tile.
 /datum/free_view/proc/raise_picture(atom/A, list/pic, list/angles, each, list/sets)
@@ -450,6 +462,8 @@
 		return
 	if (held && world.time >= held_until)
 		stop()
+	if (!crossing)
+		follow_update()
 	if (hill_rebase())
 		// Every height is counted from another level now.
 		clear_pictures()
@@ -553,8 +567,6 @@
 			fresh += pic[FREE_PIC_IMAGE]
 			kept[A] = pic
 			take_tree(A)
-			if (!stands)
-				lay_hung(A)
 	for (var/atom/A as anything in shown)
 		if (!kept[A])
 			gone += shown[A][FREE_PIC_IMAGE]
@@ -668,7 +680,6 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 			var/image/L = pic[FREE_PIC_IMAGE]
 			. += L.appearance
 			if (ismovable(A))
-				. += hung_ahead(A, seen)
 				. += turns_ahead(A)
 		else
 			continue
@@ -733,8 +744,6 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 	shown[A] = pic
 	beams_update()
 	take_tree(A)
-	if (way == FREE_VIEW_LIES)
-		lay_hung(A)
 
 /// Stands another system's picture I of A up in place of this view's own.
 /datum/free_view/proc/stand_for(atom/A, image/I)
@@ -817,7 +826,7 @@ var/global/free_view_lying_count = 0 // looks kept in it
 			return list(same, look, facing, FALSE, 0, null)
 	var/image/free_view_picture/I = picture_of(A)
 	I.core = core
-	I.vis_contents.Cut() // they are still drawn on A itself (lay_hung())
+	I.vis_contents.Cut() // the client draws them on A itself, turned as the map is
 	I.icon = turned_ground_cut(A.icon, A.icon_state, A.dir)
 	I.icon_state = ""
 	I.dir = SOUTH
@@ -846,12 +855,6 @@ var/global/free_view_lying_count = 0 // looks kept in it
 	var/up = (size[2] - 32) / 2
 	var/list/mid = free_view_screen_offset(x + right, y + up, quarter)
 	return list(mid[1] - right, mid[2] - up)
-
-/// Has A drawn again at the next look: something the player sees of it has changed that its own appearance does not tell.
-/datum/free_view/proc/forget_look(atom/A)
-	var/list/pic = shown[A]
-	if (pic)
-		pic[FREE_PIC_LOOK] = null
 
 /// Returns these overlays cut to the way they lie. The turn of the picture they are on turns each about its own middle and leaves its offset, so that is turned here. The corner of that picture is x, y from its tile's in the world, and at on the screen.
 /datum/free_view/proc/lying_overlays(list/pieces, facing, x, y, list/at)
@@ -946,10 +949,10 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 		I = L.creature_depth_picture(owner.creature_depth_top())
 		creatures[L] = I
 		var/list/angles = leg_angles()
-		run_upright(I, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, 0, null, list(), lift_of(L))
+		run_upright(I, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, 0, stood_person(L), list(), lift_of(L))
 	else if (owner.view_squash != 1 && lifts[L] != lift_of(L))
 		var/list/angles = leg_angles() // gone up or down a storey
-		run_upright(I, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, 0, null, list(), lift_of(L))
+		run_upright(I, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, 0, stood_person(L), list(), lift_of(L))
 	lifts[L] = lift_of(L)
 	var/raised = owner.view_squash != 1 && !under_vehicle_roof(L)
 	var/want = raised ? tilt_layer(L, storey_of(L), TILT_CREATURES) : creature_depth_layer_at(L, depth_of(L) * (FREE_VIEW_DEPTH_TILES - 1))
@@ -1080,9 +1083,9 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 	return
 
 // ---- Turning it ----
-/// Returns TRUE when client C may turn its view freely: not where the view follows the vehicle underfoot or a pod.
+/// Returns TRUE when client C may turn its view freely: not where it follows a pod.
 /proc/free_view_allowed(client/C)
-	if (!C || !C.mob || !isturf(get_turf(C.eye)) || sea_bow_up_rule())
+	if (!C || !C.mob || !isturf(get_turf(C.eye)))
 		return FALSE
 	return !C.orbit_map_turn || istype(C.orbit_map_turn, /datum/orbit_map_turn/free)
 
@@ -1108,6 +1111,7 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 		to_chat(src, SPAN_NOTICE("You can't turn the view here."))
 		return
 	V.held = way
+	V.own_turn = TRUE
 	V.held_until = world.time + FREE_VIEW_HOLD_MAX
 	V.turn_by(way * 180)
 
@@ -1151,10 +1155,16 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 	hold_action("view_square", TRUE)
 	if (!free_view)
 		return
-	var/now = free_view.bearing_now()
+	// Square to the vehicle underfoot where the view goes round with it, and then her bow up.
+	var/bow = free_view.follow ? free_view.follow_bearing() : null
+	var/up = bow || 0
+	var/now = free_view.bearing_now() - up
 	var/nearest = free_view_quarter(now)
 	free_view.held = 0
-	free_view.turn_to(abs(orbit_map_turn_fold(now - nearest)) < 0.5 ? 0 : nearest)
+	free_view.own_turn = TRUE
+	// Ashore the second press puts north up, where they can tell it.
+	var/square = abs(orbit_map_turn_fold(now - nearest)) < 0.5
+	free_view.turn_to(up + (square && (!isnull(bow) || free_view.north_known()) ? 0 : nearest))
 
 /// Hidden verb: releases the key that squares the view.
 /client/verb/view_square_up()

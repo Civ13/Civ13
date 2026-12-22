@@ -1,12 +1,15 @@
 // Vehicles in a turned view (free_view.dm).
 //
-// A frame lies on the ground and its picture is turned with it, but not all of a vehicle is in that picture. The hull round
-// a boat's deck hangs in the vis_contents of the deck, and roofs and turrets are pictures sent to each player. The client
-// would show those from the side it looks from, beside a car or boat turned as it stands in the world, and flip them each
-// time the view passes another quarter. So this player gets their own copies, turned with the ground.
+// A frame lies on the ground and its picture is turned with it, but not all of a vehicle is in that picture. Roofs and
+// turrets are pictures sent to each player. The client would show those from the side it looks from, beside a car or boat
+// turned as it stands in the world, and flip them each time the view passes another quarter. So this player gets their own
+// copies, turned with the ground.
+//
+// The hull round a boat's deck hangs in the vis_contents of the deck and is left to the client, which has it lean and swing
+// with the deck and shows the side of it that faces the player. A turned copy of each piece came loose from the deck for a
+// whole turn when the ship and the view came round in the same tick.
 
 /datum/free_view
-	var/list/hung = list() // thing hung from others that lie on the ground = this player's turned picture of it
 	var/list/tops = list() // roof or turret picture of a vehicle sent to this player = list(the turned copy in its place, the appearance and the direction it was made from)
 
 /datum/free_view/var/list/roofed = list() // tile under a vehicle's roof this player sees = the layer of that roof
@@ -23,43 +26,6 @@
 /datum/free_view/proc/under_vehicle_roof(atom/movable/A)
 	var/over = roofed[get_turf(A)]
 	return over && A.layer < over
-
-/// Returns a picture of this as it lies on the ground, before the ground is turned: for what hangs in the vis_contents of a thing lying there and has directions of its own. Null when the client's own turn of it will do.
-/atom/movable/proc/lying_look()
-	return null
-
-/// Turns what hangs from A, which lies on the ground, with the ground. A picture in A's place leaves the vis_contents of A to be drawn, so each thing hung there gets a picture of its own; one shared by many tiles needs only one.
-/datum/free_view/proc/lay_hung(atom/movable/A)
-	if (!quarter || !ismovable(A))
-		return
-	for (var/atom/movable/H in A.vis_contents)
-		if (hung[H])
-			continue
-		var/image/I = H.lying_look()
-		if (!I)
-			continue
-		I.override = TRUE
-		I.loc = H
-		I.transform = matrix(-quarter, MATRIX_ROTATE)
-		hung[H] = I
-		owner.images += I
-
-/// Returns the turned looks of what hangs from A that are not in seen yet, for turned_ahead().
-/datum/free_view/proc/hung_ahead(atom/movable/A, list/seen)
-	. = list()
-	for (var/atom/movable/H in A.vis_contents)
-		if (seen[H])
-			continue
-		seen[H] = TRUE
-		var/image/I = H.lying_look()
-		if (I)
-			. += I.appearance
-
-/// Has A drawn again on every turned screen that shows it: what hangs from it has changed.
-/proc/free_view_hung_changed(atom/A)
-	for (var/client/C in clients)
-		if (C.free_view)
-			C.free_view.forget_look(A)
 
 /// Returns a copy of R, a picture lying on a vehicle, turned as the vehicle lies in the world.
 /datum/free_view/proc/lying_top(image/R)
@@ -136,12 +102,9 @@
 /// Gives the player back the pictures of vehicles as the client draws them.
 /datum/free_view/proc/vehicles_clear()
 	if (owner)
-		for (var/H in hung)
-			owner.images -= hung[H]
 		var/list/sent = vehicle_tops()
 		for (var/R in tops)
 			owner.images -= tops[R][1]
 			if (sent[R])
 				owner.images |= R
-	hung = list()
 	tops = list()

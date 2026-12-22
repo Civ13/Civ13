@@ -57,6 +57,8 @@
 	var/tmp/arrive_at = 0
 	var/tmp/timer_id = null
 	var/list/datum/mind/escaped = list()
+	/// Those of them who got away in the raiders' boat. Set when the shift ends.
+	var/list/datum/mind/boat_escaped = list()
 	// TRUE for an Extended shift: no end and no escape shuttle.
 	var/extended = FALSE
 	// The station shuttle: "away" (out at her holding point), "coming" (flying in), "docked", or "held" while the escape shuttle is called.
@@ -387,8 +389,8 @@
 	if (timer_id)
 		deltimer(timer_id)
 		timer_id = null
-	for (var/datum/mind/M in raider_boat_escapees()) // raider_boat.dm: those who got away in the raiders' boat
-		escaped |= M
+	boat_escaped = raider_boat_escapees() // raider_boat.dm
+	escaped |= boat_escaped
 	report = station_roundend_report(src)
 	station_announce(heading, text)
 	for (var/client/C in clients)

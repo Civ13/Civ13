@@ -73,7 +73,7 @@ var/global/storey_plan_epoch = 0
 		// Both of a player's displays share one survey; none is kept once they are shut.
 		var/obj/storey_plan_survey/survey = null
 		for (var/i in 1 to 2)
-			var/datum/vehicle_mfd/V = vehicle_mfd_of(H, i)
+			var/datum/mfd/V = vehicle_mfd_of(H, i)
 			if (V && istype(V.source, /obj/storey_plan_survey))
 				survey = V.source
 		if (!survey)
@@ -147,7 +147,7 @@ var/global/storey_plan_epoch = 0
 /obj/storey_plan_survey/mfd_title(mob/user)
 	return "BUILDING PLAN"
 
-/obj/storey_plan_survey/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+/obj/storey_plan_survey/mfd_reading(page, mob/user, datum/mfd/view)
 	var/list/S = storey_plan_current()
 	if (!S)
 		return list("none" = "There is nothing built here to draw.")
@@ -176,7 +176,7 @@ var/global/storey_plan_epoch = 0
 			R["supports"] = S["supports"]
 	return R
 
-/obj/storey_plan_survey/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+/obj/storey_plan_survey/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	var/list/S = storey_plan_current()
 	if (!S)
 		return "There is nothing built here to draw."

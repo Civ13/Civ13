@@ -169,7 +169,7 @@
 	var/obj/structure/R = reactor()
 	return R ? "[R.name]" : "[name]"
 
-/obj/structure/reactor_desk/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+/obj/structure/reactor_desk/mfd_reading(page, mob/user, datum/mfd/view)
 	if (page != "REACTOR")
 		return list()
 	var/list/D = list()
@@ -184,7 +184,7 @@
 	D["controls"] = desk_keys()
 	return D
 
-/obj/structure/reactor_desk/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+/obj/structure/reactor_desk/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	var/mob/living/human/H = user
 	if (!istype(H) || H.stat != CONSCIOUS || H.incapacitated())
 		return "You cannot work the desk like this."

@@ -67,7 +67,7 @@
 	GLOB.stat_set_event = new /decl/observ/stat_set
 	GLOB.destroyed_event = new /decl/observ/destroyed
 	GLOB.nanomanager = new /datum/nanomanager
-	Master.start_timer_loop()
+	start_timers()
 	ticker = new
 	ticker.current_state = GAME_STATE_PLAYING
 	season = "SUMMER"

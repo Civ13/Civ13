@@ -1,7 +1,7 @@
-// Native probe of server-side chat translation (code/modules/chat/chat_translate.dm),
+// Native probe of server-side chat translation (code/modules/chat/chat_translate.dm on the shared core's),
 // included by tests/ecology_spawning/run_linux.py, never by the game DME. The
-// translator service and the chat window are stood in for: ask_translator returns canned answers
-// and deliver_one records what each window would receive.
+// translator service and the chat window are stood in for: post returns canned answers
+// and deliver records what each window would receive.
 /world
 	hub = ""
 	hub_password = ""
@@ -20,16 +20,21 @@
 	return
 
 /datum/tr_window
-/datum/chat_translator/tr_probe
+/datum/chat_translator/civ13/tr_probe
 	var/list/answers = list() // key -> list(source, translation) or null for a failure
 	var/list/asked = list()
+	var/list/bodies = list()
 	var/list/received = list() // "window id" -> list(source, translation)
 	var/model_ticks = 2
-/datum/chat_translator/tr_probe/ask_translator(key)
+/datum/chat_translator/civ13/tr_probe/post(body)
+	var/list/request = json_decode(body)
+	var/key = "[request["target"]]\n[request["text"]]"
+	bodies += body
 	asked += key
 	sleep(model_ticks)
-	return answers[key]
-/datum/chat_translator/tr_probe/deliver_one(C, id, source, translation)
+	var/list/answer = answers[key]
+	return islist(answer) ? json_encode(list("source" = answer[1], "translation" = answer[2])) : answer
+/datum/chat_translator/civ13/tr_probe/deliver(C, id, source, translation)
 	received["\ref[C] [id]"] = list(source, translation)
 
 var/tr_failures = 0
@@ -42,10 +47,10 @@ var/tr_runtime_error = FALSE
 	tr_runtime_error = TRUE
 	world.log << "runtime error [e] [e.file]:[e.line]"
 
-/proc/tr_ask(datum/chat_translator/tr_probe/T, W, id, lang, text)
+/proc/tr_ask(datum/chat_translator/civ13/tr_probe/T, W, id, lang, text)
 	T.handle_topic(W, list("chat_translate" = "[id]", "lang" = lang, "text" = text))
 
-/proc/tr_got(datum/chat_translator/tr_probe/T, W, id)
+/proc/tr_got(datum/chat_translator/civ13/tr_probe/T, W, id)
 	return T.received["\ref[W] [id]"]
 
 /proc/tr_checks()
@@ -55,7 +60,7 @@ var/tr_runtime_error = FALSE
 	var/garbled = chat_translate_mark("h*la", FALSE, ooc_sender)
 	tr_check(findtext(garbled, "chat-notr") && !findtext(garbled, "data-chat-translate-sender"), "garbled chat has neither a sender marker nor a translate affordance")
 	config = new
-	var/datum/chat_translator/tr_probe/T = new
+	var/datum/chat_translator/civ13/tr_probe/T = new
 	var/datum/tr_window/A = new
 	var/datum/tr_window/B = new
 
@@ -90,14 +95,14 @@ var/tr_runtime_error = FALSE
 
 	// A cold pair answers without translating, then warms for an identical later line.
 	var/cold_key = "de\nhola mundo"
-	T.answers[cold_key] = T.parse_reply("{\"source\":\"es\",\"translation\":\"\"}", "de", "hola mundo")
+	T.answers[cold_key] = "{\"source\":\"es\",\"translation\":\"\"}"
 	var/before_cold = T.asked.len
 	T.failures = 2
 	tr_ask(T, A, 12, "de", "hola mundo")
 	sleep(10)
 	tr_check(T.asked.len == before_cold + 1 && islist(tr_got(T, A, 12)) && tr_got(T, A, 12)[2] == "", "cold pair delivers the original without a translation")
-	tr_check(!T.cache[cold_key] && !T.failures && !T.paused_until, "cold reply is not cached or counted as a failure")
-	T.answers[cold_key] = T.parse_reply("{\"source\":\"es\",\"translation\":\"hallo welt\"}", "de", "hola mundo")
+	tr_check(!T.cache.has(cold_key) && !T.failures && !T.paused_until, "cold reply is not cached or counted as a failure")
+	T.answers[cold_key] = "{\"source\":\"es\",\"translation\":\"hallo welt\"}"
 	tr_ask(T, A, 13, "de", "hola mundo")
 	sleep(10)
 	tr_check(T.asked.len == before_cold + 2 && islist(tr_got(T, A, 13)) && tr_got(T, A, 13)[2] == "hallo welt", "identical new line is translated after the pair warms")
@@ -106,7 +111,7 @@ var/tr_runtime_error = FALSE
 
 	// A reply explicitly identified as already in its target language stays cacheable.
 	var/same_key = "de\nguten morgen"
-	T.answers[same_key] = T.parse_reply("{\"source\":\"DE\",\"translation\":\"\"}", "de", "guten morgen")
+	T.answers[same_key] = "{\"source\":\"DE\",\"translation\":\"\"}"
 	var/before_same = T.asked.len
 	tr_ask(T, A, 14, "de", "guten morgen")
 	sleep(10)
@@ -136,31 +141,31 @@ var/tr_runtime_error = FALSE
 
 	// Per-window limit.
 	T.rate_window = world.time
-	T.rate.Cut()
+	T.rate = null
 	// Plain English lines for an English reader cost the translator nothing
 	// and do not use up the allowance (busy chat in automatic mode).
 	for (var/i in 1 to 45)
 		tr_ask(T, B, 100 + i, "en", "the line [i] is english")
-	tr_check(!T.rate["\ref[B]"] && tr_got(T, B, 145) && tr_got(T, B, 145)[2] == "", "English lines do not count against the limit")
+	tr_check(!length(T.rate) && tr_got(T, B, 145) && tr_got(T, B, 145)[2] == "", "English lines do not count against the limit")
 	for (var/i in 1 to 45)
 		T.answers["en\nlinea [i] del rio"] = list("es", "line [i] of the river")
 		tr_ask(T, B, 200 + i, "en", "linea [i] del rio")
-	tr_check(tr_got(T, B, 245) && tr_got(T, B, 245)[2] == "" && T.rate["\ref[B]"] == 40, "a window is limited to 40 a minute")
+	tr_check(tr_got(T, B, 245) && tr_got(T, B, 245)[2] == "" && T.rate[REF(B)] == 40, "a window is limited to 40 a minute")
 	sleep(120)
 	tr_check(tr_got(T, B, 240) && tr_got(T, B, 240)[2] == "line 40 of the river", "lines inside the limit are translated")
 
 	// Translate chat modes (Val, 2026-11-29); stand-in windows are never off.
-	tr_check(chat_translate_clean_mode("off") == "off" && chat_translate_clean_mode("demand") == "demand" && chat_translate_clean_mode("auto") == "auto", "the three modes are known")
-	tr_check(chat_translate_clean_mode("on") == "" && chat_translate_clean_mode(null) == "", "anything else is no mode")
-	tr_check(chat_translate_clean_scope("all") == "all" && chat_translate_clean_scope("selected") == "selected", "both saved speaker scopes are accepted")
-	tr_check(chat_translate_clean_scope("any") == "" && chat_translate_clean_scope(null) == "", "unknown and legacy absent scopes are not applied")
-	tr_check(chat_translate_clean_language_choice("system") == "system" && chat_translate_clean_language_choice("en") == "en", "save symbolic System and explicit English choices")
-	tr_check(chat_translate_clean_language_choice("zz") == "" && !chat_translate_languages["system"], "reject unknown choices and do not send System to the provider")
-	tr_check(!T.reader_turned_off(B), "a stand-in window is not a client")
+	tr_check(T.clean_mode("off") == "off" && T.clean_mode("demand") == "demand" && T.clean_mode("auto") == "auto", "the three modes are known")
+	tr_check(T.clean_mode("on") == "" && T.clean_mode(null) == "", "anything else is no mode")
+	tr_check(T.clean_scope("all") == "all" && T.clean_scope("selected") == "selected", "both saved speaker scopes are accepted")
+	tr_check(T.clean_scope("any") == "" && T.clean_scope(null) == "", "unknown and legacy absent scopes are not applied")
+	tr_check(T.clean_language_choice("system") == "system" && T.clean_language_choice("en") == "en", "save symbolic System and explicit English choices")
+	tr_check(T.clean_language_choice("zz") == "" && !T.languages["system"], "reject unknown choices and do not send System to the provider")
+	tr_check(T.reader_choice(B)[1] == "", "a stand-in window has no saved choice")
 
 	// Queue limit: the oldest waiting text is dropped and answered empty.
 	T.model_ticks = 50
-	T.rate.Cut()
+	T.rate = null
 	var/list/readers = list()
 	for (var/i in 1 to 45)
 		var/datum/tr_window/R = new
@@ -169,12 +174,12 @@ var/tr_runtime_error = FALSE
 	tr_check(T.queue.len == 40 && T.dropped == 4, "queue bounded ([T.queue.len] waiting, [T.dropped] dropped)")
 	tr_check(islist(tr_got(T, readers[2], 1)) && !tr_got(T, readers[45], 1), "dropped line answered, newest still waiting")
 	T.model_ticks = 0
-	T.queue.Cut()
-	T.waiting.Cut()
+	T.queue = null
+	T.waiting = null
 
 	// Request body and reply parsing.
-	var/list/decoded = json_decode(T.request_body("de", "hola"))
-	tr_check(decoded["text"] == "hola" && decoded["target"] == "de" && decoded.len == 2, "only the text and the language are sent")
+	var/list/decoded = json_decode(T.bodies[1])
+	tr_check(decoded["text"] == "hola amigo" && decoded["target"] == "en" && decoded.len == 2, "only the text and the language are sent")
 	var/list/r = T.parse_reply("{\"source\":\"ES\",\"translation\":\" hallo \"}", "de", "hola")
 	tr_check(r && r[1] == "es" && r[2] == "hallo", "reply parsed")
 	r = T.parse_reply("{\"source\":\"de\",\"translation\":\"hola\"}", "de", "hola")
@@ -182,7 +187,10 @@ var/tr_runtime_error = FALSE
 	r = T.parse_reply("{\"source\":\"und\",\"translation\":\"\"}", "de", "hmm")
 	tr_check(r && r[2] == "", "undetected language gives no translation")
 	tr_check(isnull(T.parse_reply("not json", "de", "x")), "bad reply is a failure")
-	tr_check(isnull(T.parse_reply("\"nope\"", "de", "x")), "bad content is a failure")
+	tr_check(isnull(T.parse_reply("\"nope\"", "de", "x")) && isnull(T.parse_reply("{\"error\":\"failed\"}", "de", "x")), "bad content is a failure")
+	tr_check(istype(chat_translator(), /datum/chat_translator/civ13), "the game's own translator answers the chat window")
+	var/started = world.timeofday
+	tr_check(isnull(core_hooks().http_post("http://127.0.0.1:9/translate", "{}", null)) && world.timeofday - started < 100, "a missing service is no answer, soon")
 
 /world/New()
 	OpenPort("none")

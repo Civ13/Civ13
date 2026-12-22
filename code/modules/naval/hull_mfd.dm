@@ -42,7 +42,7 @@
 /obj/structure/hull_tiller/mfd_title(mob/user)
 	return craft ? "[craft.name]" : "[name]"
 
-/obj/structure/hull_tiller/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+/obj/structure/hull_tiller/mfd_reading(page, mob/user, datum/mfd/view)
 	switch (page)
 		if ("HELM")
 			return mfd_helm(user)
@@ -62,7 +62,7 @@
 			return R
 	return list()
 
-/obj/structure/hull_tiller/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+/obj/structure/hull_tiller/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	var/mob/living/human/H = user
 	if (!istype(H) || H.incapacitated())
 		return "You cannot work the helm like this."
@@ -370,7 +370,7 @@
 	var/datum/hull_ledger/L = ledger()
 	return L ? "[L.craft.name]" : "[name]"
 
-/obj/structure/hull_dive_station/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+/obj/structure/hull_dive_station/mfd_reading(page, mob/user, datum/mfd/view)
 	var/datum/hull_ledger/L = ledger()
 	if (page != "DIVE" || !L)
 		return list()
@@ -378,7 +378,7 @@
 	R["controls"] = L.dive_controls()
 	return R
 
-/obj/structure/hull_dive_station/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+/obj/structure/hull_dive_station/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	var/mob/living/human/H = user
 	if (!istype(H) || H.stat != CONSCIOUS || H.incapacitated())
 		return "You cannot work the diving board like this."

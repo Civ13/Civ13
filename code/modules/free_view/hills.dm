@@ -400,7 +400,8 @@
 
 /// Returns the matrix of the ground's planes at step k of the leg in hand, off degrees off the quarter.
 /datum/free_view/proc/ground_matrix(off, k)
-	. = orbit_map_turn_matrix(-off)
+	var/list/at = pivot_at(k)
+	. = orbit_map_turn_matrix(-off, at[1], at[2])
 	if (owner.view_squash != 1)
 		var/matrix/G = .
 		G.Scale(1, squash_at(k))

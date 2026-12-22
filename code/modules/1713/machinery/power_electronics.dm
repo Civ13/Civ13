@@ -163,7 +163,7 @@
 /obj/structure/grid_panel/mfd_title(mob/user)
 	return "Grid control"
 
-/obj/structure/grid_panel/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+/obj/structure/grid_panel/mfd_reading(page, mob/user, datum/mfd/view)
 	var/obj/structure/cable/C = panel_cable()
 	update_icon()
 	if (page != "GRID" || !C)
@@ -225,7 +225,7 @@
 		"devices" = devices,
 		"converters" = converters)
 
-/obj/structure/grid_panel/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+/obj/structure/grid_panel/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	if (page != "GRID" || order != "toggle")
 		return "Nothing answers."
 	var/obj/structure/cable/C = panel_cable()
