@@ -234,6 +234,7 @@ var/global/list/datum/admin_player_view/admin_player_views = list()
 	var/list/own_screen
 	var/list/own_images
 	var/own_view
+	var/own_dir
 	var/own_sight
 	var/own_see_in_dark
 	var/list/mirrored_screen = list() // atom = TRUE
@@ -270,9 +271,12 @@ var/global/list/datum/admin_player_view/admin_player_views = list()
 	// its display or left over the mirrored one. stop() brings them back.
 	if (viewer.los_context)
 		viewer.los_context.retire()
+	// So with the blanks over the storeys it doesn't watch: put back later, nothing would take them off.
+	ghost.ghost_storey_sight_clear()
 	own_screen = viewer.screen.Copy()
 	own_images = viewer.images.Copy()
 	own_view = viewer.view
+	own_dir = viewer.dir
 	own_sight = ghost.sight
 	own_see_in_dark = ghost.see_in_dark
 	shield = new
@@ -335,6 +339,9 @@ var/global/list/datum/admin_player_view/admin_player_views = list()
 	var/wanted_view = T.view
 	if (viewer.view != wanted_view)
 		viewer.view = wanted_view
+	// A view turned with the ship or vehicle they ride (sea_view.dm).
+	if (viewer.dir != T.dir)
+		viewer.dir = T.dir
 	var/px = T.pixel_x
 	var/py = T.pixel_y
 	if (viewer.pixel_x != px)
@@ -422,11 +429,13 @@ var/global/list/datum/admin_player_view/admin_player_views = list()
 		viewer.eye = ghost
 		viewer.perspective = MOB_PERSPECTIVE
 		viewer.view = own_view
+		viewer.dir = own_dir
 		viewer.pixel_x = 0
 		viewer.pixel_y = 0
 		ghost.sight = own_sight
 		ghost.see_in_dark = own_see_in_dark
 		ghost.updateghostsight()
+		ghost.ghost_storey_sight_update(TRUE)
 		if (announce)
 			if (target && ghost.following == target)
 				ghost.stop_following()

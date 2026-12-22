@@ -38,7 +38,7 @@
 /proc/trapdoor_site_refusal(turf/T, atom/who = null)
 	if (!T)
 		return "There is nothing there to fit it over."
-	if ((storey_locate(/obj/structure/castle_trapdoor, T, who)) || trapdoor_at(T))
+	if ((storey_locate(/obj/structure/castle_trapdoor, T, who)) || trapdoor_at(T, storey_of(who)))
 		return "There is already a trapdoor there."
 	var/obj/structure/stone_age_trap/pit/P = storey_locate(/obj/structure/stone_age_trap/pit, T, who)
 	if (P)

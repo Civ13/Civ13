@@ -97,7 +97,7 @@
 		return FALSE
 	var/supported = !building_open_turf(T) || trapdoor_shut_at(T)
 	var/floored = FALSE
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in storey_contents_at(T, 0))
 		if (allow_occupants && isliving(A))
 			continue // A victim at the bottom must not disable the pit.
 		if (past_railings && istype(A, /obj/structure/railing))

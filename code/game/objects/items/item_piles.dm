@@ -71,7 +71,7 @@ var/global/item_pile_flush_pending = FALSE
 	var/list/mixed = list()
 	var/mutable_appearance/scratch
 	T.item_pile_labels = null
-	for (var/obj/item/I in T)
+	for (var/obj/item/I in T) // any storey: items on another storey have another key
 		if (QDELETED(I))
 			continue
 		if ((!I.pile_hidden && !I.mouse_opacity) || !I.alpha || I.screen_loc)
@@ -88,7 +88,7 @@ var/global/item_pile_flush_pending = FALSE
 		else if (appearances[key] != appearance)
 			mixed[key] = TRUE
 		top[key] = I
-	for (var/obj/item/I in T)
+	for (var/obj/item/I in T) // any storey: items on another storey have another key
 		if (QDELETED(I) || (!I.pile_hidden && !I.mouse_opacity) || !I.alpha || I.screen_loc)
 			continue
 		var/key = item_pile_key(I)
@@ -323,7 +323,7 @@ var/global/item_pile_flush_pending = FALSE
 		if (!snapshot)
 			return options
 	var/scanned = 0
-	for (var/obj/item/I in site)
+	for (var/obj/item/I in storey_contents(site, H))
 		if (++scanned > ITEM_PILE_PICK_LIMIT)
 			break
 		if (!item_pile_selectable(H, site, I, context, snapshot))

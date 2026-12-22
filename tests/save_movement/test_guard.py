@@ -937,7 +937,8 @@ class SourcePathTests(unittest.TestCase):
         self.assertLess(planting.index('spawn(timer*10)'), planting.index('var/turf/current_turf'))
         self.assertIn(
             'var/turf/current_turf = get_turf(target)'
-            '\n\t\t\texplode(current_turf ? current_turf : planted_turf)',
+            '\n\t\t\tif (current_turf && !isturf(target))\n\t\t\t\texplode(current_turf, storey_of(target), target)'
+            '\n\t\t\telse\n\t\t\t\texplode(current_turf ? current_turf : planted_turf, planted_storey)',
             planting,
         )
 

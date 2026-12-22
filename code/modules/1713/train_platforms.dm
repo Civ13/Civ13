@@ -126,7 +126,7 @@ var/global/train_step_plain = FALSE
 			// A side tile that is another wagon's centre belongs to that wagon.
 			if (i != 2 && train_centre_of_other(T, car))
 				continue
-			for (var/atom/movable/AM in T)
+			for (var/atom/movable/AM in storey_contents(T, car))
 				if (AM.loc == T && !claimed[AM] && train_platform_carries(AM))
 					cargo[AM] = i
 					claimed[AM] = TRUE
@@ -434,7 +434,7 @@ var/global/train_step_plain = FALSE
 
 /// Returns TRUE when a train other than self is on turf T.
 /proc/train_centre_of_other(turf/T, obj/structure/trains/self)
-	for (var/obj/structure/trains/TR in T)
+	for (var/obj/structure/trains/TR in storey_contents(T, self))
 		if (TR != self)
 			return TRUE
 	return FALSE
@@ -454,6 +454,9 @@ var/global/train_step_plain = FALSE
 	if (istype(AM, /obj/structure/rails) || istype(AM, /obj/structure/rail_bed) || istype(AM, /obj/structure/cable) || istype(AM, /obj/covers))
 		return FALSE
 	if (istype(AM, /obj/structure/wild) || istype(AM, /obj/structure/sign) || istype(AM, /obj/structure/lamp))
+		return FALSE
+	// A station's roof and the floors, walls and stairs of a building stay put.
+	if (istype(AM, /obj/roof) || istype(AM, /obj/structure/loft) || istype(AM, /obj/structure/loft_stairs))
 		return FALSE
 	if (train_track_fixture(AM))
 		return FALSE
@@ -501,7 +504,7 @@ var/global/train_step_plain = FALSE
 	var/list/L = layout()
 	var/w = ((L && L["weight"]) ? L["weight"] : train_weight) + bulk_weight() + tank_weight()
 	for (var/turf/T in train_platform_tiles(loc, dir))
-		for (var/atom/movable/AM in T)
+		for (var/atom/movable/AM in storey_contents(T, src))
 			if (isliving(AM))
 				w += 0.1
 			else if (istype(AM, /obj/structure) && !istype(AM, /obj/structure/rails) && !istype(AM, /obj/structure/trains) && !istype(AM, /obj/structure/train_part))
@@ -832,7 +835,7 @@ var/global/train_step_plain = FALSE
 			return ahead ? "Uncouple the car from the one ahead first." : "Uncouple the car behind first."
 	for (var/obj/structure/trains/platform/P in segs)
 		for (var/turf/T in train_platform_tiles(P.loc, P.dir))
-			for (var/atom/movable/AM in T)
+			for (var/atom/movable/AM in storey_contents(T, P))
 				if (AM.loc == T && train_platform_carries(AM))
 					return "Clear everything off the deck first, including \the [AM]."
 	return null
@@ -1067,7 +1070,7 @@ var/global/train_step_plain = FALSE
 	var/list/ours = train_consist_tiles(cars)
 	// The head's own new tile may not lie on another train's deck.
 	if (target && !ours[target])
-		for (var/obj/structure/train_part/P in target)
+		for (var/obj/structure/train_part/P in storey_contents(target, head))
 			if (!(P.segment in cars))
 				return P
 	if (!has_platform)
@@ -1209,12 +1212,12 @@ var/global/train_step_plain = FALSE
 	for (var/turf/T in turfs)
 		if (!rail_straight_along(T, heading))
 			return "The car needs [car_length()] tiles of straight track running the way you face, starting under the kit."
-		for (var/obj/structure/trains/TR in T)
+		for (var/obj/structure/trains/TR in storey_contents(T, src))
 			return "\The [TR] is in the way."
 		for (var/turf/S in train_platform_tiles(T, heading))
 			if (!S || S.density)
 				return "The deck needs a clear tile either side of the track."
-			for (var/atom/movable/AM in S)
+			for (var/atom/movable/AM in storey_contents(S, src))
 				if (AM == src)
 					continue
 				if (istype(AM, /obj/structure/trains) || istype(AM, /obj/structure/train_part) || (AM.density && !isliving(AM)))
@@ -1252,16 +1255,16 @@ var/global/train_step_plain = FALSE
 			front = P
 		ahead = P
 	qdel(src)
-	train_clear_footprint(turfs, heading)
+	train_clear_footprint(turfs, heading, front)
 	return front
 
 // TRUE when something solid other than a living thing fills T. A car's
 // wall or door only closes one edge of its tile, so it does not count.
-/// Returns TRUE when turf T is blocked by a wall or dense object.
-/proc/train_tile_walled(turf/T)
+/// Returns TRUE when turf T is blocked by a wall or dense object on who's storey.
+/proc/train_tile_walled(turf/T, atom/who)
 	if (!T || T.density)
 		return TRUE
-	for (var/atom/movable/AM in T)
+	for (var/atom/movable/AM in storey_contents(T, who))
 		if (AM.density && !isliving(AM) && !istype(AM, /obj/structure/train_part/edge))
 			return TRUE
 	return FALSE
@@ -1271,19 +1274,19 @@ var/global/train_step_plain = FALSE
 // or walls. Anyone on a tile the new car made solid steps out to the nearest
 // clear tile beside it. turfs: the car's rail tiles, front first.
 /// Returns the footprint of the given turfs for a train heading.
-/proc/train_clear_footprint(list/turfs, heading)
+/proc/train_clear_footprint(list/turfs, heading, obj/structure/trains/front)
 	var/list/footprint = list()
 	for (var/turf/T in turfs)
 		footprint |= train_platform_tiles(T, heading)
 	for (var/turf/T in footprint)
-		if (!T || !train_tile_walled(T))
+		if (!T || !train_tile_walled(T, front))
 			continue
-		for (var/mob/living/M in T)
+		for (var/mob/living/M in storey_contents(T, front))
 			if (M.loc != T)
 				continue
 			var/turf/out = null
 			for (var/turf/C in range(3, T))
-				if ((C in footprint) || train_tile_walled(C))
+				if ((C in footprint) || train_tile_walled(C, front))
 					continue
 				if (!out || get_dist(C, T) < get_dist(out, T))
 					out = C

@@ -287,6 +287,83 @@ var/storey_edges_probe_checks = 0
 	var/obj/item/stack/material/wood/ground_plank = new(locate(3, 3, 1))
 	storey_edges_probe_assert(!storey_put_new(ground_plank, 1) && storey_of(ground_plank) == 0, "no_floor_there_stays_on_ground")
 
+	// Round 7: a room, a ladder, a train deck and a landing only count what is on their own storey.
+	var/turf/hall = locate(20, 6, 1)
+	storey_edges_probe_floor(hall, 1)
+	storey_edges_probe_assert(!home_turf_bounds_room(hall) && !home_turf_bounds_room(hall, 1), "open_hall_bounds_nothing")
+	var/obj/structure/simple_door/key_door/anyone/upper_door = new(hall, "wood")
+	upper_door.storey_fitting = 1
+	storey_edges_probe_assert(!home_turf_bounds_room(hall) && home_turf_bounds_room(hall, 1), "upstairs_door_bounds_upstairs_only")
+	storey_edges_probe_assert(!civil_defence_turf_seals(hall) && building_insulation_edge_base(hall) == 0, "upstairs_door_seals_nothing_below")
+	storey_edges_probe_assert(ledge_landing_clear(hall), "upstairs_door_not_in_the_landing")
+	upper_door.storey_fitting = 0
+	storey_edges_probe_assert(home_turf_bounds_room(hall) && !home_turf_bounds_room(hall, 1), "ground_door_bounds_the_ground_only")
+	storey_edges_probe_assert(!ledge_landing_clear(hall), "ground_door_blocks_the_landing")
+	qdel(upper_door)
+
+	var/turf/yard = locate(20, 10, 1)
+	var/obj/structure/table/climbed = new(yard)
+	climbed.dir = NORTH
+	var/turf/past = get_step(yard, NORTH)
+	storey_edges_probe_floor(past, 1)
+	var/obj/structure/closet/upper_closet = new(past)
+	upper_closet.storey_fitting = 1
+	storey_edges_probe_assert(climbed.neighbor_turf_passable() && !length(climbed.turf_is_crowded(rider)), "upstairs_closet_not_in_the_climb")
+	upper_closet.storey_fitting = 0
+	storey_edges_probe_assert(!climbed.neighbor_turf_passable() && length(climbed.turf_is_crowded(rider)), "ground_closet_blocks_the_climb")
+
+	storey_edges_probe_floor(locate(20, 14, 1), 1)
+	var/obj/structure/trains/platform/wagon = new(locate(20, 14, 1))
+	wagon.dir = NORTH
+	train_platform_reset_plan()
+	train_platform_plan_from(wagon)
+	var/list/load = train_platform_plan[wagon]
+	storey_edges_probe_assert(!(loft_at(locate(20, 14, 1), 1) in load), "train_leaves_the_floor_over_it")
+	var/mob/living/human/storey_edges_probe/waiting = storey_edges_probe_actor(20, 14)
+	waiting.loft_board(loft_at(locate(20, 14, 1), 1))
+	var/mob/living/human/storey_edges_probe/aboard = storey_edges_probe_actor(20, 14)
+	train_platform_reset_plan()
+	train_platform_plan_from(wagon)
+	load = train_platform_plan[wagon]
+	storey_edges_probe_assert(storey_of(waiting) == 1 && !(waiting in load) && (aboard in load), "train_carries_its_deck_only")
+	var/obj/roof/shed = new(locate(20, 14, 1))
+	wagon.storey_fitting = 1
+	train_platform_reset_plan()
+	train_platform_plan_from(wagon)
+	load = train_platform_plan[wagon]
+	storey_edges_probe_assert((waiting in load) && !(loft_at(locate(20, 14, 1), 1) in load), "train_on_a_bridge_leaves_the_bridge")
+	wagon.storey_fitting = 0
+	train_platform_reset_plan()
+	train_platform_plan_from(wagon)
+	load = train_platform_plan[wagon]
+	storey_edges_probe_assert((aboard in load) && !(shed in load), "train_leaves_the_roof_over_it")
+	qdel(shed)
+
+	// A wall frame downstairs doesn't fill the slot upstairs, but a wall cover always stands on the ground.
+	var/turf/walled = locate(18, 20, 1)
+	storey_edges_probe_floor(walled, 1)
+	var/mob/living/human/storey_edges_probe/builder = storey_edges_probe_actor(18, 20)
+	builder.loft_board(loft_at(walled, 1))
+	new /obj/structure/window_frame(walled)
+	storey_edges_probe_assert(storey_of(builder) == 1 && tile_wall_piece(walled) && !tile_wall_piece(walled, builder), "wall_slot_per_storey")
+	storey_edges_probe_assert(tile_build_refusal(walled, /obj/covers/wood_wall, builder), "wall_cover_never_doubled_from_upstairs")
+
+	// Stairs climbing from storey 1 are in the way there, not on the ground under them.
+	var/obj/structure/loft_stairs/upper_flight = new(locate(22, 20, 1))
+	upper_flight.from_storey = 1
+	upper_flight.storey = 2
+	storey_edges_probe_assert(!storey_stairs_meet(upper_flight.loc, 0) && storey_stairs_meet(upper_flight.loc, 1) && storey_stairs_meet(upper_flight.loc, 2), "stairs_meet_their_two_storeys")
+
+	// A cord works what is on its own storey first, and still reaches another storey.
+	var/turf/belfry = locate(22, 6, 1)
+	storey_edges_probe_floor(belfry, 1)
+	var/obj/structure/bell/low_bell = new(belfry)
+	var/obj/structure/bell/high_bell = new(belfry)
+	high_bell.storey_fitting = 1
+	storey_edges_probe_assert(mechanism_actuator_on(belfry, builder) == high_bell && mechanism_actuator_on(belfry, rider) == low_bell, "cord_own_storey_first")
+	qdel(high_bell)
+	storey_edges_probe_assert(mechanism_actuator_on(belfry, builder) == low_bell, "cord_reaches_another_storey")
+
 /world/New()
 	OpenPort("none")
 	var/error = null

@@ -147,8 +147,8 @@
 	// stops anyone climbing down from above.
 	if (!istop && trapdoor_from_below(get_turf(src), M))
 		return
-	if (istop && trapdoor_shut_at(get_turf(src)))
-		to_chat(M, SPAN_WARNING("\The [trapdoor_shut_at(get_turf(src))] over \the [src] is shut."))
+	if (istop && trapdoor_shut_at(get_turf(src), storey_fitting))
+		to_chat(M, SPAN_WARNING("\The [trapdoor_shut_at(get_turf(src), storey_fitting)] over \the [src] is shut."))
 		return
 
 	if (!target || !istype(target.loc, /turf))

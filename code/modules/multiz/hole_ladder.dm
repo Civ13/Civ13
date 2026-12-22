@@ -42,7 +42,7 @@
 /// Returns TRUE when the pit is open to the level below the lower turf.
 /obj/structure/multiz/ladder/ww2/tunneltop/pit/proc/dug_open_to_below(turf/lower)
 	var/turf/upper = loc
-	if (QDELETED(src) || !isturf(upper) || dug_pit_above_ladder_site(lower) != src || leaf_covered || upper.density || trapdoor_shut_at(upper))
+	if (QDELETED(src) || !isturf(upper) || dug_pit_above_ladder_site(lower) != src || leaf_covered || upper.density || trapdoor_shut_at(upper, storey_fitting))
 		return FALSE
 	if (locate(/obj/roof) in lower)
 		return FALSE
@@ -236,6 +236,6 @@
 
 // A fitted ladder or a lift at this stop gives a foothold over the hole.
 /obj/structure/multiz/ladder/ww2/tunneltop/pit/Crossed(atom/movable/A)
-	if (has_ladder || trapdoor_shut_at(loc) || lift_platform_on_storey(loc, storey_fitting))
+	if (has_ladder || trapdoor_shut_at(loc, storey_fitting) || lift_platform_on_storey(loc, storey_fitting))
 		return
 	return ..()

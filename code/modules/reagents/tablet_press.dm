@@ -550,4 +550,4 @@
 		return FALSE
 	if (!tablet_press_finite(amount) || amount != round(amount) || stock.amount != amount || amount < 20 || amount > stock.max_amount)
 		return FALSE
-	return !(locate(/obj/structure/chem_master/tablet_press/constructed) in site)
+	return !(storey_locate(/obj/structure/chem_master/tablet_press/constructed, site, actor))
