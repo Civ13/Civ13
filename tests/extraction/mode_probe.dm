@@ -360,6 +360,21 @@
 	scav.next_decision = 0
 	scav.handle_ai()
 	equipment_assert(!scav.target_mob, "neutral PMC contact policy remains unprovoked")
+	// The scavenger has no ammunition left and an enemy three tiles away.
+	var/scav_shots = scav.shots
+	pmc.forceMove(locate(11,8,1))
+	scav.pmc_contact_hostile = TRUE
+	scav.shots = 0
+	scav.next_decision = 0
+	scav.next_step = 0
+	scav.handle_ai()
+	equipment_assert(scav.target_mob == pmc && get_dist(scav, pmc) == 2, "an enemy out of ammunition closes in")
+	scav.forceMove(locate(8,8,1))
+	pmc.forceMove(locate(10,8,1))
+	scav.pmc_contact_hostile = FALSE
+	scav.shots = scav_shots
+	scav.target_mob = null
+	scav.route = list()
 	scav.provoke(pmc)
 	world.log << "Retaliation attacker stat=[pmc.stat] z=[pmc.z] visible=[pmc in view(12, scav)] aggressor=[scav.aggressor] clock=[world.time] decision=[scav.next_decision]"
 	scav.handle_ai()
