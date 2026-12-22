@@ -77,7 +77,7 @@ var/submersible_runtime_error = FALSE
 	submersible_check(("Dive" in keys) && ("Lamps on" in keys) && !("Surface" in keys) && !("Sonar ping" in keys), "the pilot's keys on the surface: dive and the lamps ([json_encode(keys)])")
 	keys = S.mfd_dive_controls(Q)
 	submersible_check(!("Dive" in keys) && ("Lamps on" in keys), "the passenger works only the lamps")
-	var/datum/vehicle_mfd/view = new
+	var/datum/mfd/view = new
 	submersible_check(S.mfd_order("DIVE", "control", "Dive", Q, view) == "That control is not to hand where you sit." && !S.submerged(), "the passenger cannot dive it")
 	submersible_check(isnull(S.mfd_order("DIVE", "control", "Lamps on", Q, view)) && S.lamps, "the lamps key lights the lamps")
 	submersible_check(isnull(S.mfd_order("DIVE", "control", "Lamps off", Q, view)) && !S.lamps, "and puts them out")

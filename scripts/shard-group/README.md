@@ -586,6 +586,26 @@ otherwise one is chosen like any omitted port. With `--apply` they are added to 
 group file and set up stopped; running regions keep playing and learn the new peers
 on their next start.
 
+## The persistent station (`add-station`)
+
+`add-station` gives a persistent Civ13 group a second server beside it, the
+[persistent station](../../docs/persistent-station.md#hosting) (launcher: All regions >
+More > Station server…):
+
+```
+python shard_group.py --config group.json add-station [--port N] [--apply]
+```
+
+It is a group of its own in `station.json` beside this file. Two keys tie the groups:
+
+| Key | In | Meaning |
+| --- | --- | --- |
+| `also_serve` | the main group | Absolute paths of the other group files the same host service runs. Left out, the host service runs this group alone. |
+| `served_by` | the station's group | Absolute path of the main group's file. |
+
+The port commands of either group keep off the other's ports. Every other command
+takes one group: `--config station.json` acts on the station only.
+
 ## Travel between regions
 
 Travel is off unless every region has a `transfer_port` (a free loopback

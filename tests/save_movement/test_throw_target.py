@@ -61,7 +61,8 @@ def saved_fields(obj, runtime):
                persistence_runtime_var=lambda key: runtime(obj, key),
                # The per-type cache starts empty for each projection.
                type='/obj/item', persistence_runtime_var_cache=Assoc(),
-               persistence_runtime_var_instance_keys=Assoc(), isnull=lambda value: value is None)
+               persistence_runtime_var_instance_keys=Assoc(), persistence_reads_changes=False,
+               isnull=lambda value: value is None)
     return project(projected, '/datum/proc/get_saved_vars', 'src', env)(obj)
 
 

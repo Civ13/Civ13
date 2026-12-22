@@ -20,13 +20,9 @@ class LauncherPresenceSourceTests(unittest.TestCase):
         dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8').splitlines()
         self.assertIn('#include "code\\modules\\launcher_presence\\launcher_presence.dm"', dme)
 
-    def test_topic_bypasses_the_cooldown_but_not_the_ban_list(self):
+    def test_topic_bypasses_the_flood_guard(self):
         topic = self.world[self.world.index('/world/Topic('):]
-        ban = topic.index('if (bannedsourceaddrs[addr])')
-        presence = topic.index('launcher_presence().handle_topic(')
-        cooldown = topic.index('lasttimeaddr[addr] = world.time')
-        self.assertLess(ban, presence)
-        self.assertLess(presence, cooldown)
+        self.assertLess(topic.index('launcher_presence().handle_topic('), topic.index('world_topic_router().route('))
 
     def test_join_link_key_is_read_before_the_topic_is_dropped(self):
         new = self.client[self.client.index('/client/New(TopicData)'):]

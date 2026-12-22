@@ -1,0 +1,19 @@
+{
+  "group": "station",
+  "live": true,
+  "persistent": true,
+  "repository": "/home/civ13/civ13-git",
+  "root": "/home/civ13/station",
+  "revision": "origin/master",
+  "fetch": "origin",
+  "compiler": "DreamMaker",
+  "daemon": "DreamDaemon",
+  "git": "git",
+  "public_host": "127.0.0.1",
+  "public": false,
+  "save_minutes": 60,
+  "freeze_idle_minutes": 5,
+  "regions": [
+    {"id": "station", "name": "Extended Station", "kind": "STATION", "port": 1761, "public": true, "map": "maps/EFT/station_extended.dmm"}
+  ]
+}

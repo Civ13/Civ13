@@ -41,11 +41,11 @@
 		return
 	// A chat line the page wants translated (code/modules/chat/chat_translate.dm).
 	if (href_list["chat_translate"])
-		chat_translator.handle_topic(src, href_list)
+		chat_translator().handle_topic(src, href_list)
 		return
 	// The reader changed Translate chat or My language in the chat window.
 	if (href_list["chat_translate_pref"])
-		chat_translator.save_reader_choice(src, href_list["chat_translate_pref"], href_list["lang"], href_list["scope"])
+		chat_translator().save_reader_choice(src, href_list["chat_translate_pref"], href_list["lang"], href_list["scope"])
 		return
 
 	if (!usr || usr != mob)	//stops us calling Topic for somebody else's client. Also helps prevent usr=null
@@ -334,6 +334,7 @@
 
 /client/MouseEntered(atom/object, location, control, params)
 	UpdateMouseScreenLoc(params)
+	object = pointed_on_hill(object, params)
 	mouse_x = object ? object.x : 0
 	mouse_y = object ? object.y : 0
 	update_hover_name(object)
@@ -369,11 +370,13 @@
 
 /client/MouseMove(object, location, control, params)
 	UpdateMouseScreenLoc(params)
+	object = pointed_on_hill(object, params)
 	update_hover_name(object)
 	..()
 
 /client/MouseDrag(src_object,over_object,src_location,over_location,src_control,over_control,params)
 	UpdateMouseScreenLoc(params)
+	over_object = pointed_on_hill(over_object, params)
 	update_hover_name(over_object)
 	..()
 

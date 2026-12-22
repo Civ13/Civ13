@@ -257,11 +257,6 @@
 	density = FALSE
 	tilt_shape = TILT_SHAPE_BOX
 
-/obj/structure/concert/confetti
-	name = "confetti cannon"
-	desc = "A short tube on a stand that throws paper over a crowd."
-	icon_state = "confetti"
-
 /obj/structure/concert/mirror_ball
 	name = "mirror ball"
 	desc = "A ball covered in small mirrors, hung from the ceiling."
@@ -653,7 +648,7 @@
 /obj/structure/concert/light/follow_spot/lens_spots()
 	return list(0,20, 7,21, 10,23, 12,26, 0,33)
 
-/// The steady lamp of a bar, lounge or back room. It has no beam, so a desk's cues leave it alone.
+/// The steady lamp of a bar, lounge or back room. It has no beam, and a lighting desk leaves it alone.
 /obj/structure/concert/light/house
 	name = "house light"
 	desc = "A soft, warm lamp hung from the ceiling. It stays on through the show, so that people can find the bar."
@@ -820,11 +815,12 @@
 	var/beat = CONCERT_BEAT
 	tilt_state = "light_desk"
 
-/// Returns the stage lights this desk runs, on every storey.
+/// Returns the stage lights this desk runs, on every storey. House lights are not among them: they stay on through the show.
 /obj/structure/concert/light_desk/proc/lights()
 	. = list()
 	for (var/obj/structure/concert/light/L in range(CONCERT_DESK_REACH, get_turf(src)))
-		. += L
+		if (!istype(L, /obj/structure/concert/light/house))
+			. += L
 
 /// Gives every light the look and the beat. Returns how many there were.
 /obj/structure/concert/light_desk/proc/cue(new_look, new_beat)
@@ -838,10 +834,15 @@
 /obj/structure/concert/light_desk/attack_hand(mob/living/human/H)
 	if (!istype(H) || H.incapacitated())
 		return
-	var/choice = player_input(H, "What should the lights do?", name, null, "anything", list(CONCERT_LOOK_STILL, CONCERT_LOOK_SWEEP, CONCERT_LOOK_WASH, CONCERT_LOOK_BOTH, CONCERT_LOOK_FAST, CONCERT_LOOK_BEAT, CONCERT_LOOK_CHASE, CONCERT_LOOK_STROBE, "Set the beat", "All on", "All off"), TRUE)
+	var/choice = player_input(H, "What should the lights do?", name, null, "anything", list(CONCERT_LOOK_STILL, CONCERT_LOOK_SWEEP, CONCERT_LOOK_WASH, CONCERT_LOOK_BOTH, CONCERT_LOOK_FAST, CONCERT_LOOK_BEAT, CONCERT_LOOK_CHASE, CONCERT_LOOK_STROBE, "Set the beat", "All on", "All off", "Fire the confetti cannons"), TRUE)
 	if (!choice || H.incapacitated() || !Adjacent(H))
 		return
 	switch (choice)
+		if ("Fire the confetti cannons")
+			var/fired = 0
+			for (var/obj/structure/concert/confetti/C in range(CONCERT_DESK_REACH, get_turf(src)))
+				fired += C.fire()
+			to_chat(H, SPAN_NOTICE(fired ? "Paper shoots out over the crowd." : "There are no loaded confetti cannons near enough."))
 		if ("Set the beat")
 			var/pace = player_input(H, "Beats a minute, 60 to 200:", name, round(600 / beat), "num", null, TRUE)
 			if (!pace || H.incapacitated() || !Adjacent(H))

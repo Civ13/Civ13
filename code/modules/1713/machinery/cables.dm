@@ -376,6 +376,19 @@ var/global/cable_identity_sequence = 0
 		return TRUE
 	return ..()
 
+// The map joins its cables and shares the power out again by itself.
+/obj/structure/cable/persistence_map_rebuilt_var(key)
+	return (key in list("connections", "power_consumers", "powered", "powerflow", "currentflow")) || ..()
+
+// So does a power point with every machine in its reach. A machine on a cable
+// of its own is wired as its save says.
+/obj/persistence_map_rebuilt_var(key)
+	if (key == "powersource")
+		return power_point && power_point.powersource == powersource
+	if (key == "powered")
+		return !!powersource
+	return ..()
+
 // Track only recent renewals from real consumers, including reservations shed
 // by the allocator. The caller removes the reservation independently.
 /// Records that consumer was denied amount of power on this grid.

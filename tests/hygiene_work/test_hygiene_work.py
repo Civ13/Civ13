@@ -74,7 +74,7 @@ class BathingTest(unittest.TestCase):
         self.assertIn("#define SPONGE_BATH_MAX 175", DEFINES)
 
     def test_tank_only_on_persistence(self):
-        self.assertIn("return water_capacity && map && map.persistence", self.BATH)
+        self.assertIn("return water_capacity && sewers_apply()", self.BATH)
         self.assertIn("/obj/structure/shower/piped\n\twater_capacity = 0", self.BATH)
 
 

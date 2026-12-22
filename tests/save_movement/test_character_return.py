@@ -226,6 +226,8 @@ class ReturnFixture:
                         'return_player_eligible': 'H, account', 'finish_character_return': 'H'}.get(name)
             function = self.proc('/map_storage/proc/' + name, 'src' + (', ' + argument if argument else ''), True)
             setattr(self.store, name, MethodType(function, self.store))
+        # Noting the map as shipped has its own probe (tests/sparse_baselines).
+        self.store.record_authored_map = lambda: False
         # The admin reason text is DM string formatting outside this boundary.
         self.store.note_character_return_hold = lambda lobby: self.held.append('Join held for ' + lobby.client.ckey)
         self.env['map_storage'] = self.store
@@ -363,6 +365,7 @@ class CharacterReturnTests(unittest.TestCase):
                    istype=lambda value, kind: kind in ('/mob', '/datum'),
                    initial_var=lambda value, key: value.defaults.get(key),
                    persistence_runtime_var=lambda key: False, type='/mob/living/human',
+                   persistence_reads_changes=False,
                    persistence_runtime_var_cache=Assoc(), persistence_runtime_var_instance_keys=Assoc(),
                    isnull=lambda value: value is None)
         saved = adapter.project('/datum/proc/get_saved_vars()\n' + fields + '\n',

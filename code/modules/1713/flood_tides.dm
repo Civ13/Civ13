@@ -57,6 +57,11 @@
 	// Springs twice a lunar month, at new and full moon.
 	return 1 + SEA_TIDE_SPRING * cos(720 * sea_tide_tenths_mod(SEA_TIDE_MONTH) / SEA_TIDE_MONTH)
 
+// The same month the tides follow: new at its start, full halfway.
+/// Returns how much of the moon is lit now, 0 at new moon to 1 at full moon.
+/proc/moon_fullness()
+	return (1 - cos(360 * sea_tide_tenths_mod(SEA_TIDE_MONTH) / SEA_TIDE_MONTH)) / 2
+
 /// Returns the sea's level now in levels above mean sea level.
 /proc/sea_tide_level_now()
 	return sea_tide_amplitude() * sea_tide_spring_factor() * cos(sea_tide_phase())

@@ -108,7 +108,7 @@ var/air_mfd_runtime = FALSE
 	var/list/keys = R["controls"]
 	air_mfd_check(("Slow ahead" in keys) && ("All stop" in keys) && ("Head north" in keys) && ("Cast off" in keys) && ("Land" in keys) && !("Full ahead" in keys) && !("Hold position" in keys) && !("Lift off" in keys), "HELM keys are the steps she can make, the headings, cast off and land ([json_encode(keys)])")
 	air_mfd_check(istext(R["summary"]) && !findtext(R["summary"], "<") && findtext(R["summary"], "Halcyon"), "HELM carries her status in plain words ([R["summary"]])")
-	var/datum/vehicle_mfd/view = new
+	var/datum/mfd/view = new
 	air_mfd_check(helm.mfd_order("HELM", "control", "Full ahead", ann, view) == "That order is not to hand at the helm." && C.speed == VESSEL_SPEED_STOP, "a step she cannot make is no key")
 	air_mfd_check(helm.mfd_order("HELM", "throttle", "1", ann, view) == "The display makes nothing of that.", "an order the page does not have is refused")
 	air_mfd_check(isnull(helm.mfd_order("GAS", "control", "Slow ahead", ann, view)) && C.speed == VESSEL_SPEED_STOP, "a helm order pressed on the GAS page does nothing")

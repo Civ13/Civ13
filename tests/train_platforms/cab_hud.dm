@@ -197,7 +197,7 @@
 	var/toggled = E.headlamp != lamp
 	E.mfd_order("DRIVE", "control", "headlamp", driver)
 	var/refused = E.mfd_order("DRIVE", "control", "reverser", fireman)
-	var/datum/vehicle_mfd/V = new
+	var/datum/mfd/V = new
 	E.mfd_order("LINE", "range", "80", driver, V)
 	var/far = V.setting("LINE_range", 40) == 80
 	E.mfd_order("LINE", "range", "30", driver, V)
@@ -319,9 +319,10 @@
 	var/mob/living/human/driver = new(cab)
 	driver.stat = CONSCIOUS
 	var/turf/away = platform_turf(466, 10)
-	var/datum/vehicle_mfd/context/V = new
-	V.viewer = driver
-	vehicle_mfds()["\ref[driver]#[V.slot]"] = V
+	var/datum/mfd/context/V = new
+	SET_WEAK_ON(V, viewer, driver)
+	V.open_key = "\ref[driver]#[V.slot]"
+	LAZYSET(mfd_frame().open, V.open_key, V)
 	V.follow()
 	var/list/R = V.reading()
 	var/list/ctx = R["ctx"]
@@ -341,7 +342,7 @@
 	platform_check("context_mfd/old_token_dropped", on_foot && stale_ignored && V.pinned == driver && V.reading()["ctx"]["where"] == "STATUS")
 
 	// A pin holds the cab while the driver stands in it and drops when they leave.
-	V.pinned = null
+	SET_WEAK_ON(V, pinned, null)
 	driver.loc = cab
 	V.follow()
 	usr = driver

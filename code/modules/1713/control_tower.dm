@@ -52,7 +52,7 @@
 	var/tmp/list/tower_viewers // humans with the picture open
 	var/tmp/list/tower_terrain // list(terrain text, turn it was sampled on)
 	var/tmp/list/tower_replies // aircraft = the last answer her pilot gave this tower
-	var/tmp/list/tower_orders // craft in open space = list(call id, port id) this console last gave her
+	var/tmp/list/tower_orders // craft in open space = list(call id, docking port, world.time) this console last gave her
 	var/tmp/tower_runs = 0 // times it has gone dark: a call made before then no longer stands
 
 // The consoles that are running. A proc with a static list, not a global:

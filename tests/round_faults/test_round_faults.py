@@ -43,9 +43,11 @@ class RoundFaultsTest(unittest.TestCase):
         # A hundred dancers made 4,000 masks a second, and after half a minute the
         # engine refused to make any icon at all ("failed to add new icon cache entry").
         source = (ROOT / 'code/game/mob/living/carbon/human/dancing.dm').read_text(encoding='utf-8')
-        self.assertEqual(source.count("icon('icons/effects/dance_masks.dmi'"), 1)
+        kept = source.split('/proc/dance_cuts(')[1].split('\n/')[0]
+        self.assertRegex(kept, r'if \(dance_cuts_kept\[key\]\)\s+return dance_cuts_kept\[key\]')
+        self.assertIn('dance_cuts_kept[key] = cuts', kept)
         cut = source.split('/obj/effect/dance_rig/proc/cut()')[1].split('\n/')[0]
-        self.assertIn('dance_mask(state, facing)', cut)
+        self.assertIn('dance_cuts(', cut)
         self.assertNotRegex(cut, r"\bicon\(")
 
     def test_job_outfits_need_no_client(self):

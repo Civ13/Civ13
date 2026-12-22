@@ -49,7 +49,7 @@ var/global/list/sewer_pumps = list()
 
 /// Returns TRUE when sewers apply on the current map.
 /proc/sewers_apply()
-	return map && map.persistence
+	return map && map.persistence && !map.built_in_plumbing()
 
 // A drain or a cesspit: anything waste travels through or into.
 /obj/structure/sewer_piece

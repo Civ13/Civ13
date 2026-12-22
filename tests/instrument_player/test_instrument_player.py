@@ -100,11 +100,10 @@ class MidiKeyboardTest(unittest.TestCase):
         self.assertIn('midi_keyboards().attach(src, midi_topic_key)', client)
         self.assertIn('midi_keyboards().detach(src)', client)
 
-    def test_world_topic_route_comes_before_the_cooldown(self):
+    def test_world_topic_route_comes_before_the_flood_guard(self):
         world = (ROOT / 'code/world.dm').read_text(encoding='utf-8')
         route = world.index('return midi_keyboards().handle_topic(params2list(T))')
-        self.assertLess(world.index('if (bannedsourceaddrs[addr])'), route)
-        self.assertLess(route, world.index('var/list/filtering_whitelist = config.topic_filtering_whitelist'))
+        self.assertLess(route, world.index('return world_topic_router().route(T, addr)'))
 
     def test_notes_go_through_the_live_entry_point(self):
         handler = body(self.dm, '/datum/midi_keyboards/proc/handle_topic(list/input)')

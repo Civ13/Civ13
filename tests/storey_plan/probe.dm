@@ -176,9 +176,9 @@
 
 	// The display: rows go once, then only when the plan changes.
 	var/obj/storey_plan_survey/survey = new(null, ann)
-	var/datum/vehicle_mfd/V = new
-	V.viewer = ann
-	V.source = survey
+	var/datum/mfd/V = new
+	SET_WEAK_ON(V, viewer, ann)
+	SET_WEAK_ON(V, source, survey)
 	V.page = "PLAN"
 	storey_plan_probe_assert(survey.mfd_kind() == "building" && ("SUPPORT" in survey.mfd_pages(ann)) && ("EXITS" in survey.mfd_pages(ann)) && !survey.mfd_pages(bob), "pages_for_the_owner_only")
 	storey_plan_probe_assert(survey.mfd_usable(ann) && !survey.mfd_usable(bob), "usable_by_the_owner")
@@ -283,8 +283,8 @@
 	traced.set_loft(2, TRUE)
 	storey_plan_probe_assert(house_plan_trace_loft(traced, 2, ann, 1, 9, 15) >= 3 && traced.roof_key(1, 3, 5) == "w" && traced.roof_key(1, 4, 4) == "w" && !traced.has_roof(1, 2, 4), "loft_traced_as_boards")
 	qdel(traced)
-	V.viewer = null
-	V.source = null
+	SET_WEAK_ON(V, viewer, null)
+	SET_WEAK_ON(V, source, null)
 	qdel(survey)
 	probe_guard_finish()
 

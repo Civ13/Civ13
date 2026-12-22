@@ -57,6 +57,8 @@
 	var/tmp/arrive_at = 0
 	var/tmp/timer_id = null
 	var/list/datum/mind/escaped = list()
+	/// Those of them who got away in the raiders' boat. Set when the shift ends.
+	var/list/datum/mind/boat_escaped = list()
 	// TRUE for an Extended shift: no end and no escape shuttle.
 	var/extended = FALSE
 	// The station shuttle: "away" (out at her holding point), "coming" (flying in), "docked", or "held" while the escape shuttle is called.
@@ -267,15 +269,25 @@
 /// The station shuttle is out at her holding point (or her trip out was cut short): those aboard leave the station and the round.
 /// They are counted now, so anyone who stepped aboard while the hatches were closing goes too; newcomers still stay (aboard_dock).
 /datum/station_shift/proc/ferry_out_of_sight()
+	// A save keeps who is where as it began.
+	if (persistence_save_active())
+		addtimer(CALLBACK(src, PROC_REF(ferry_out_of_sight)), 1 SECOND)
+		return
 	var/datum/crew_roster/R = crew_roster()
 	var/datum/station_shuttle/F = station_shuttle()
 	if (ferry == "away" && (!F || F.at_holding()))
 		ferry_wait_away()
 	for (var/mob/living/human/H in aboard_dock())
+		if (istype(map) && !map.station_departs(H))
+			continue
 		departed += H.real_name
 		log_game("Station shift: [key_name(H)] left the station on the station shuttle.")
 		R?.leave(H.mind)
 		station_leave_round(H)
+
+/// Hook: H is about to leave the station and the round on the station shuttle. FALSE keeps them aboard.
+/obj/map_metadata/proc/station_departs(mob/living/human/H)
+	return TRUE
 
 /// Holds the station shuttle at Central Command (the escape shuttle is coming). A docked one finishes its stop first.
 /datum/station_shift/proc/ferry_hold()
@@ -377,8 +389,8 @@
 	if (timer_id)
 		deltimer(timer_id)
 		timer_id = null
-	for (var/datum/mind/M in raider_boat_escapees()) // raider_boat.dm: those who got away in the raiders' boat
-		escaped |= M
+	boat_escaped = raider_boat_escapees() // raider_boat.dm
+	escaped |= boat_escaped
 	report = station_roundend_report(src)
 	station_announce(heading, text)
 	for (var/client/C in clients)

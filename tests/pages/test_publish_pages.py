@@ -1,9 +1,12 @@
-"""publish_pages.py keeps the part of gh-pages it does not own and pushes one parentless commit."""
+"""publish_pages.py keeps the part of the site it does not own, and promotes staged builds between deployments."""
 import importlib.util
+import io
+import json
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location('publish_pages', ROOT / 'scripts/publish_pages.py')
@@ -40,9 +43,12 @@ class PublishPages(unittest.TestCase):
             path.write_text(text)
         return folder
 
-    def files(self):
-        listing = run(self.remote, 'ls-tree', '-r', '--name-only', 'gh-pages').split()
-        return {name: run(self.remote, 'show', 'gh-pages:' + name) for name in listing}
+    def files(self, branch=pages.NEXT):
+        listing = run(self.remote, 'ls-tree', '-r', '--name-only', branch).split()
+        return {name: run(self.remote, 'show', f'{branch}:{name}') for name in listing}
+
+    def promote(self, active=False, repo=None):
+        return pages.promote(repo or self.repo, lambda: active)
 
     def test_publishes_from_a_blobless_clone(self):
         # CI checks out sparsely, which makes a partial clone: the fetched gh-pages tip
@@ -58,6 +64,48 @@ class PublishPages(unittest.TestCase):
         files = self.files()
         self.assertEqual(files['(builtins).html'], 'builtins')
         self.assertEqual(files['wiki/index.html'], 'wiki v1')
+        self.assertTrue(self.promote(repo=partial))
+        self.assertEqual(self.files('gh-pages'), files)
+
+    def test_builds_wait_until_no_deployment_is_under_way(self):
+        pages.publish(self.repo, 'root', self.site('api', {'index.html': 'api v1'}))
+        self.assertTrue(self.promote())
+        pages.publish(self.repo, 'wiki', self.site('book', {'index.html': 'wiki v1'}))
+        pages.publish(self.repo, 'root', self.site('api2', {'index.html': 'api v2'}))
+        self.assertFalse(self.promote(active=True))
+        self.assertEqual(self.files('gh-pages'), {'.nojekyll': '', 'index.html': 'api v1'})
+        self.assertTrue(self.promote())
+        self.assertEqual(self.files('gh-pages'), {'.nojekyll': '', 'index.html': 'api v2', 'wiki/index.html': 'wiki v1'})
+        # Nothing new: no push, so no deployment is started or cancelled.
+        self.assertFalse(self.promote())
+
+    def test_first_staged_build_keeps_the_other_part_of_the_live_site(self):
+        pages.publish(self.repo, 'wiki', self.site('book', {'index.html': 'wiki'}), branch='gh-pages')
+        self.assertFalse(self.promote())
+        pages.publish(self.repo, 'root', self.site('api', {'index.html': 'api'}))
+        self.assertEqual(self.files(), {'.nojekyll': '', 'index.html': 'api', 'wiki/index.html': 'wiki'})
+
+    def test_publish_starts_over_when_another_publisher_got_in_first(self):
+        api, wiki = self.site('api', {'index.html': 'api'}), self.site('book', {'index.html': 'wiki'})
+        real, raced = pages.push_with_lease, []
+        def push(repo, remote, branch, commit, tip):
+            if not raced:
+                raced.append(True)
+                pages.publish(repo, 'root', api)
+            return real(repo, remote, branch, commit, tip)
+        with mock.patch.object(pages, 'push_with_lease', push), mock.patch.object(pages.time, 'sleep'):
+            pages.publish(self.repo, 'wiki', wiki)
+        self.assertEqual(self.files(), {'.nojekyll': '', 'index.html': 'api', 'wiki/index.html': 'wiki'})
+
+    def test_only_an_unfinished_pages_run_counts_as_a_deployment(self):
+        run_of = lambda path, status: {'path': path, 'status': status}
+        for runs, active in (([], False), ([run_of(pages.PAGES_WORKFLOW, 'completed')], False),
+                             ([run_of('.github/workflows/x.yml', 'queued')], False),
+                             ([run_of(pages.PAGES_WORKFLOW, 'completed'), run_of(pages.PAGES_WORKFLOW, 'queued')], True),
+                             ([run_of(pages.PAGES_WORKFLOW, 'in_progress')], True)):
+            reply = io.BytesIO(json.dumps({'workflow_runs': runs}).encode())
+            with mock.patch.object(pages.urllib.request, 'urlopen', return_value=reply):
+                self.assertEqual(pages.deployment_active('Civ13/Civ13', 'token'), active)
 
     def test_parts_are_kept_and_history_is_not(self):
         api = self.site('api', {'index.html': 'api v1', 'crafting/index.html': 'atlas', 'wiki/index.html': 'stray'})
@@ -72,7 +120,7 @@ class PublishPages(unittest.TestCase):
         self.assertEqual(files['index.html'], 'api v2')
         self.assertNotIn('crafting/index.html', files)
         self.assertEqual(files['wiki/index.html'], 'wiki v1')
-        self.assertEqual(run(self.remote, 'rev-list', '--count', 'gh-pages').strip(), '1')
+        self.assertEqual(run(self.remote, 'rev-list', '--count', pages.NEXT).strip(), '1')
         # The checkout and its index are untouched.
         self.assertEqual(run(self.repo, 'status', '--porcelain'), '')
 
@@ -90,12 +138,11 @@ class PublishPages(unittest.TestCase):
             pages.publish(self.repo, 'wiki', self.site('empty', {'a.html': 'x'}))
 
     def test_lease_refuses_a_stale_tip(self):
-        wiki = self.site('book', {'index.html': 'wiki'})
-        stale = pages.publish(self.repo, 'wiki', wiki)
+        stale = pages.publish(self.repo, 'wiki', self.site('book', {'index.html': 'wiki'}))
         pages.publish(self.repo, 'root', self.site('api', {'index.html': 'api'}))
         commit = pages.publish(self.repo, 'wiki', self.site('book2', {'index.html': 'wiki 2'}), push=False)
-        with self.assertRaises(RuntimeError):
-            pages.git(self.repo, 'push', f'--force-with-lease=refs/heads/gh-pages:{stale}', 'origin', f'{commit}:refs/heads/gh-pages')
+        self.assertFalse(pages.push_with_lease(self.repo, 'origin', pages.NEXT, commit, stale))
+        self.assertEqual(self.files()['wiki/index.html'], 'wiki')
 
 
 if __name__ == '__main__':

@@ -175,6 +175,13 @@
 /obj/proc/storey_fitting_loaded()
 	storey_fitting_show()
 
+// A load makes it on the ground and then says its storey: only now can it join
+// the tables beside it there, and they it.
+/obj/structure/table/storey_fitting_loaded()
+	..()
+	update_icon()
+	update_neighbor_table_icons()
+
 // A chest on a storey lets its things out onto that storey.
 /// Puts I, just let out of closet K, on K's storey.
 /proc/storey_fitting_drop(obj/structure/closet/K, obj/item/I)

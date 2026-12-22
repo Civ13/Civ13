@@ -200,13 +200,12 @@ var/global/list/limb_work_words = null
 	leave_group()
 	. = ++run
 	if (mode == LIMBS_SEAT && !acting && !holding)
-		seat_pose = pose
+		keep_seat()
 	mode = LIMBS_WORK
 	work_over = FALSE
 	grip = 1
 	dance = kind
-	face(dance_facing(owner.dir))
-	settle()
+	face_all(dance_facing(owner.dir))
 	work_on(., kind, target, left_handed)
 
 /obj/effect/dance_rig/proc/work_on(me, kind, atom/target, left_handed)
@@ -214,23 +213,26 @@ var/global/list/limb_work_words = null
 	var/seated = owner.buckled
 	while (run == me)
 		var/list/strokes = limb_work_strokes(kind, facing)
-		for (var/list/stroke in strokes)
+		for (var/i = 1 to strokes.len)
+			var/list/stroke = strokes[i]
 			if (!owner || !owner.limbs_can())
 				qdel(src)
 				return
 			// Somebody turned them: the strokes are drawn for one way only.
 			if (dance_facing(owner.dir) != facing)
-				face(dance_facing(owner.dir))
-				settle()
+				face_all(dance_facing(owner.dir))
 				break
-			var/list/P = stroke[3]
-			if (left_handed)
-				P = limb_other_hand(P)
-			if (seated)
-				P = P.Copy()
-				for (var/k in list("r_leg", "r_knee", "l_leg", "l_knee", "hop"))
-					P[k] = 0
-			strike(P, stroke[1], stroke[2], seated && seat_pose ? "upper" : null)
+			for (var/obj/effect/dance_rig/R in rigs())
+				var/list/seen = R == src ? strokes : limb_work_strokes(kind, R.facing)
+				seen = seen[i]
+				var/list/P = seen[3]
+				if (left_handed)
+					P = limb_other_hand(P)
+				if (seated)
+					P = P.Copy()
+					for (var/k in list("r_leg", "r_knee", "l_leg", "l_knee", "hop"))
+						P[k] = 0
+				R.strike(P, stroke[1], stroke[2], seated && seat_pose ? "upper" : null)
 			sleep(stroke[1])
 			if (run != me)
 				return
@@ -254,8 +256,10 @@ var/global/list/limb_work_words = null
 	if (!dx && !dy)
 		dx = facing == EAST ? 14 : (facing == WEST ? -14 : 0)
 		dy = facing == NORTH ? 10 : -8
-	for (var/i = 1 to 3)
-		dance_speck(paint, dx + rand(-3, 3), dy - 4, rand(-9, 9), rand(4, 11), 4)
+	for (var/obj/effect/dance_rig/R in rigs())
+		var/list/at = free_view_screen_offset(dx, dy, R.by)
+		for (var/i = 1 to 3)
+			R.dance_speck(paint, at[1] + rand(-3, 3), at[2] - 4, rand(-9, 9), rand(4, 11), 4)
 	var/obj/thing = target
 	if (istype(thing, /obj/structure) && !istype(thing, /obj/structure/vehicle) && !istype(thing, /obj/structure/vehicleparts))
 		var/push = dx > 0 ? 1 : (dx < 0 ? -1 : 0)
@@ -281,7 +285,7 @@ var/global/list/limb_work_words = null
 	var/side = facing & (EAST | WEST)
 	switch (kind)
 		if ("chop")
-			return side ? list(150, 158, 12, 24) : list(125, 0, 20)
+			return side ? list(150, 158, 12, 24) : list(125, 130, 0, 20)
 		if ("mine")
 			return side ? list(168, 174, -24, 6) : list(165, 172, 0, 24)
 		if ("dig")
@@ -325,8 +329,9 @@ var/global/list/limb_work_words = null
 					list(2.4, "out", dance_pose(ra = 66, re = 14, la = 60, le = 18, lean = 9 * f) + brace))
 			return list(
 				list(4, "ease", dance_pose(ra = 128, re = 34, la = 34, le = -140, lean = 9, hip = -1.5) + brace),
+				list(1, "line", dance_pose(ra = 131, re = 34, la = 36, le = -142, lean = 10, hip = -1.5) + brace),
 				list(1.6, "in", dance_pose(ra = 34, re = -92, la = 44, le = -66, lean = -9, hip = 1.5, nod = 1) + brace, "#a87a48"),
-				list(3, "out", dance_pose(ra = 40, re = -80, la = 40, le = -66, lean = -4, hip = 1) + brace))
+				list(2.4, "out", dance_pose(ra = 40, re = -80, la = 40, le = -66, lean = -4, hip = 1) + brace))
 		if ("mine")
 			// Straight up overhead, then down with the whole back.
 			if (side)

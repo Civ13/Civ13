@@ -163,9 +163,9 @@
 		if ("port", "dock", "hold")
 			if (!P && had)
 				P = had[2]
-			tower_orders[A] = list(id, P)
+			tower_orders[A] = list(id, P, world.time)
 		if ("around", "depart", "leave")
-			tower_orders[A] = list(id, null)
+			tower_orders[A] = list(id, null, world.time)
 	if (tower_commands(A))
 		A.traffic_obey(id, (id in list("port", "dock")) ? P : null)
 
@@ -181,18 +181,23 @@
 
 // ---------------------------------------------------------------- a craft's side
 
-/// Returns the order a running console last gave this craft as list(call id, docking port), or null.
-/obj/structure/proc/tower_order_of()
-	for (var/obj/structure/control_tower/T in control_towers())
-		var/list/order = T.tower_orders ? T.tower_orders[src] : null
-		if (order && T.on && !QDELETED(T))
-			return order
-	return null
-
-// The console that last gave her a port decides; otherwise any port of the
-// station she lies off that would take her.
+// Two stations' consoles may each have given her a port. The one she answers to
+// decides, or else the last to call. A console that gave her none takes nothing
+// from another's.
 /// Returns the docking port a controller has given this craft, or null.
 /obj/structure/proc/tower_given_port()
-	var/list/order = tower_order_of()
-	var/obj/structure/docking_port/P = order ? order[2] : null
-	return (P && !QDELETED(P)) ? P : null
+	var/best_commands = FALSE
+	var/best_time = 0
+	for (var/obj/structure/control_tower/T in control_towers())
+		if (QDELETED(T) || !T.on)
+			continue
+		var/list/order = T.tower_orders ? T.tower_orders[src] : null
+		var/obj/structure/docking_port/P = order ? order[2] : null
+		if (!P || QDELETED(P))
+			continue
+		var/commands = T.tower_commands(src)
+		if (. && (best_commands > commands || best_commands == commands && best_time > order[3]))
+			continue
+		. = P
+		best_commands = commands
+		best_time = order[3]

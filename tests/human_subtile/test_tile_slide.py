@@ -199,6 +199,8 @@ class TileSlideContracts(unittest.TestCase):
         self.assertIn('tmob.knockback_drawn(their_loc)', swap)
         trench = (ROOT / 'code/modules/1713/trench.dm').read_text(encoding='utf-8')
         self.assertIn('L.knockback_drawn(old_loc)', trench)
+        # Move and knockback_drawn can both report one forced step: slide it once.
+        self.assertIn('if (human_tile_slide_turf == loc && human_tile_slide_start == world.time)\n\t\treturn', slide)
         # A heavy thrown spear staggers the target one tile with throw_at(range 1).
         self.assertIn('riding || (throwing && range > 1))', slide)
 

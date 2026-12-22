@@ -116,7 +116,7 @@ FLOOR_0 = [  # bar | stage and dance floor | booths
     ("#D.Cb..", "X,,[YYYYYYYYYY],,X", "..sSSz#"),
     ("#K.Cb.H", "U*??,,,,,,,,,,,,*U", "I..TT.#"),
     ("#J.C...", "U,+,,&,,B_,,$,,+,U", "..1223#"),
-    ("#K.Cb.I", "X,w,,,,w,,w,,,,w,X", "..p..p#"),
+    ("#K.Cb.I", "XQw,,,,w,,w,,,,wQX", "..p..p#"),
     ("#/.Cb..", "x------,|,,------x", "H.sSSz#"),
     ("#K.C..H", "xxxxxx.,,,,.xxxxxx", "b..TT.#"),
     ("#K.Cb..", "::::::x,,,,x::::::", "I.1223#"),
