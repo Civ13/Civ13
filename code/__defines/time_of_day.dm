@@ -138,3 +138,8 @@ var/TOD_loop_started = FALSE
 
 #undef MAX_LIGHT_AMOUNT
 #undef BASIC_LIGHT_AMOUNT
+
+// What a world's sunlight passes through (sun_sky in sun_shadows.dm).
+#define SUN_SKY_AIR "air"   // reddens at dawn and dusk
+#define SUN_SKY_DUST "dust" // Mars: butterscotch by day, bluish round a low sun
+#define SUN_SKY_NONE "none" // the Moon: no air, so no colour and no cloud

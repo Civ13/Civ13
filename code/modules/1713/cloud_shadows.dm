@@ -96,7 +96,7 @@ var/global/cloud_shadows_busy = FALSE
 /// Fades or sharpens the ground shadows where the cloud has changed (weather_air_step() calls it).
 /proc/cloud_shadows_step()
 	set waitfor = FALSE
-	if (!weather_air || !sun_enabled() || cloud_shadows_busy || sun_shadows_busy || world.time < cloud_shadows_next)
+	if (!weather_air || !sun_enabled() || map.sun_sky == SUN_SKY_NONE || cloud_shadows_busy || sun_shadows_busy || world.time < cloud_shadows_next)
 		return
 	cloud_shadows_next = world.time + CLOUD_SHADOW_INTERVAL
 	var/list/changed = weather_air.shadow_cloud_take()
