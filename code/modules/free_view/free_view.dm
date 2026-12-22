@@ -653,6 +653,8 @@
 	var/image/I = picture_of(A)
 	var/list/size = free_view_icon_size(A.icon)
 	if (quarter)
+		if (A.view_keeps_picture())
+			I.dir = turn(A.dir, -quarter)
 		if (size[1] != 32)
 			// A wide picture is set back to stand over the middle of its tile; that offset is the world's, and turned with it.
 			var/list/mid = free_view_screen_offset((size[1] - 32) / 2, 0, quarter)
