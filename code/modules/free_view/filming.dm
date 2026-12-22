@@ -18,7 +18,7 @@
 	var/clear = TRUE // hides the buttons and bars
 	var/list/parts = null // what is left of the turn: list(degrees, degrees a decisecond) each
 	var/timer = null
-	var/obj/screen/plane_master/hidden_plane = null
+	LAZY_VAR(/obj/screen/plane_master, hidden_plane)
 
 /datum/film_camera/New(client/C)
 	..()
@@ -94,16 +94,17 @@
 	var/obj/screen/plane_master/P = H ? H.plane_masters["[HUD_PLANE]"] : null
 	if (!P || !P.alpha)
 		return
-	SET_WEAK(hidden_plane, P)
+	SET_LAZY(hidden_plane, P)
 	P.alpha = 0
 	cover_plane(HUD_PLANE + 1)
 
 /// Brings the buttons back.
 /datum/film_camera/proc/show_buttons()
-	if (!hidden_plane)
+	var/obj/screen/plane_master/P = LAZY_REF(hidden_plane)
+	if (!P)
 		return
-	hidden_plane.alpha = 255
-	SET_WEAK(hidden_plane, null)
+	P.alpha = 255
+	SET_LAZY(hidden_plane, null)
 	cover_plane(HUD_PLANE)
 
 /// Moves the covers round the turned view to plane number.
