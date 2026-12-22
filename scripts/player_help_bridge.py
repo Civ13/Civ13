@@ -261,6 +261,7 @@ WIKI_GUIDES = {
     'guides/Guide_to_Quicksilver_Crafts.md': 'quicksilver mercury barometer thermometer mirror silvering felt hat',
     'guides/Guide_to_Resins_and_Fabrics.md': 'resin resins pitch tar turpentine rubber latex silk silkworm fabric fabrics waxed cloth oilcloth laminate',
     'guides/Guide_to_Space_Stations.md': 'space station stations orbit orbital module rocket launch dock docking airlock spacesuit satellite',
+    'guides/Guide_to_Space_Traffic.md': 'space traffic control tower transponder radar docking beacon corridor autodock autopilot spacecraft freighter wave off collision',
     'guides/Guide_to_Underwater_Bases.md': 'underwater base bases seabed habitat moon pool bilge pump flooding flood marker buoy seabed works subsea cable gland landing station',
     'guides/Guide_to_Rockets.md': 'rocket rockets rocketry launch planner stage stages booster boosters capsule heat shield parachutes rocket works launch stand cargo bay probe lunar probe delta-v reuse wear inspect overhaul',
     'guides/Guide_to_Vehicle_Maintenance.md': 'vehicle maintenance repair repairs fix mend worn wear broken wheel wheels tyre tire tyres track tracks jack jacks battery crank headlight headlights car door window windshield panel fuel leak snow chains mud tyre run-flat grousers armour plate turret gun mount inspect vehicle inspect airship inspect train inspect ship inspect spacecraft inspect lander landing gear propeller rotor canopy airscrew bicycle motorcycle carriage thrusters lander legs engine bell',

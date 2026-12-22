@@ -1702,6 +1702,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/crewed_lander/orbital_rocket/reusable" = "orbital_flight",
 		"/obj/structure/crewed_lander/freighter" = "orbital_flight",
 		"/obj/structure/docking_port" = "orbital_flight",
+		"/obj/structure/ils/docking_beacon" = "orbital_flight",
 		"/obj/structure/freight_dispatcher" = "orbital_flight",
 		"/obj/structure/zero_g_lab" = "orbital_flight",
 		"/obj/structure/zero_g_lab/refinery" = "orbital_flight",

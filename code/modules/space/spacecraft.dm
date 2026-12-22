@@ -247,6 +247,9 @@ var/global/list/spacecraft_helms = list()
 	var/lot = berth_lot || orbit_lot_of(origin())
 	if (lot && !orbit_lot_inside(D, lot, 1))
 		return "the edge of the space she lies in"
+	// A freighter stands on one tile and covers more (space_traffic/space_freighter.dm).
+	if (space_freighter_hull_at(D))
+		return "a freighter in the way at [D.x],[D.y]"
 	return ..()
 
 // Clear space for her in a lot, nearest its middle: list(x, y, level) for
@@ -471,6 +474,10 @@ var/global/list/spacecraft_helms = list()
 	if (ship)
 		qdel(ship)
 		ship = null
+	if (autodock) // space_traffic/spacecraft_autodock.dm
+		qdel(autodock)
+		autodock = null
+	space_transponder_remove(src) // space_traffic/spacecraft_transponder.dm
 	return ..()
 
 /// Deletes the helm's ship craft and chart token, if any.
@@ -654,6 +661,7 @@ var/global/list/spacecraft_helms = list()
 		found.site.charted = TRUE
 		found.site.visited = TRUE
 	S.crew_message(SPAN_NOTICE("The [S.name] lies off [place.name]."))
+	autodock_arrived() // space_traffic/spacecraft_autodock.dm
 	return TRUE
 
 // ---- Thrusters ----
@@ -681,6 +689,7 @@ var/global/list/spacecraft_helms = list()
 // Starts her moving up to tiles in a direction. Returns null or why not.
 /// Starts thrusting the ship in direction for tiles steps. Returns a refusal text, or null when begun.
 /obj/structure/chart_helm/orbit/proc/thrust(direction, tiles)
+	autodock_manual() // the pilot has her: space_traffic/spacecraft_autodock.dm
 	. = thrust_refusal()
 	if (.)
 		return
@@ -688,8 +697,34 @@ var/global/list/spacecraft_helms = list()
 		return "pick a direction"
 	thrust_left = clamp(round(tiles), 1, SPACECRAFT_MAX_THRUST_TILES)
 	thrust_dir = direction
-	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(spacecraft_thrust_step), src), SPACECRAFT_STEP_DELAY)
+	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(spacecraft_thrust_step), src), thrust_delay())
 	return null
+
+/// Returns the propellant one tile on her thrusters costs as they are now.
+/obj/structure/chart_helm/orbit/proc/thruster_tile_cost()
+	return SPACECRAFT_BURN_PER_TILE * thruster_burn_factor() // spacecraft_upkeep.dm
+
+// Both the pilot's thrusters and her docking autopilot move her with this.
+/// Moves the ship one tile in thrust_dir over delay deciseconds, paid from her tank. Returns TRUE when she moved.
+/obj/structure/chart_helm/orbit/proc/thrust_tile(delay)
+	var/datum/craft_body/turfs/spacecraft/B = ship ? ship.body : null
+	var/turf/O = B ? B.origin() : null
+	if (!O)
+		return FALSE
+	var/dx = (thrust_dir == EAST) - (thrust_dir == WEST)
+	var/dy = (thrust_dir == NORTH) - (thrust_dir == SOUTH)
+	// Each tile is shown as a glide lasting the step (craft/glide.dm).
+	B.glide_time = delay
+	. = B.move_to(O.x + dx, O.y + dy, NORTH)
+	B.glide_time = 0
+	if (!.)
+		tile_took = 0
+		return
+	thrust_tile_at = world.time
+	tile_took = delay
+	var/cost = thruster_tile_cost()
+	propellant = max(0, propellant - cost)
+	thruster_wear(cost)
 
 // One tile on her thrusters. TRUE when she moved.
 /// Moves the ship one tile along its thrust direction, using propellant. Returns FALSE when it cannot move.
@@ -697,29 +732,21 @@ var/global/list/spacecraft_helms = list()
 	var/datum/craft/S = helm_craft()
 	var/datum/craft_body/turfs/spacecraft/B = S ? S.body : null
 	var/turf/O = B ? B.origin() : null
-	var/tile_burn = SPACECRAFT_BURN_PER_TILE * thruster_burn_factor() // spacecraft_upkeep.dm
-	if (!O || propellant < tile_burn)
+	if (!O || propellant < thruster_tile_cost())
 		thrust_left = 0
 		return FALSE
-	var/dx = (thrust_dir == EAST) - (thrust_dir == WEST)
-	var/dy = (thrust_dir == NORTH) - (thrust_dir == SOUTH)
-	// Each tile is shown as a glide lasting the step (craft/glide.dm).
-	B.glide_time = SPACECRAFT_STEP_DELAY
-	var/moved = B.move_to(O.x + dx, O.y + dy, NORTH)
-	B.glide_time = 0
-	if (!moved)
-		B.glide_rest(SPACECRAFT_STEP_DELAY)
+	var/delay = thrust_delay()
+	if (!thrust_tile(delay))
+		B.glide_rest(delay)
 		thrust_left = 0
 		S.crew_message(SPAN_WARNING("Her thrusters cut out: [B.last_refusal]."))
 		return FALSE
-	propellant = max(0, propellant - tile_burn)
-	thruster_wear(tile_burn)
 	thrust_left = max(0, thrust_left - 1)
-	if (propellant < tile_burn && thrust_left > 0)
+	if (propellant < thruster_tile_cost() && thrust_left > 0)
 		thrust_left = 0
 		S.crew_message(SPAN_WARNING("Her thrusters sputter out: the tank is dry."))
 	if (thrust_left <= 0)
-		B.glide_rest(SPACECRAFT_STEP_DELAY)
+		B.glide_rest(delay)
 	return TRUE
 
 /// Advances a thrust burn of orbit helm H by one step and schedules the next while thrust remains.
@@ -727,7 +754,7 @@ var/global/list/spacecraft_helms = list()
 	if (!H || QDELETED(H) || H.thrust_left <= 0)
 		return
 	if (H.thrust_one() && H.thrust_left > 0)
-		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(spacecraft_thrust_step), H), SPACECRAFT_STEP_DELAY)
+		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(spacecraft_thrust_step), H), H.thrust_delay())
 
 // ---- At the console ----
 
@@ -739,6 +766,9 @@ var/global/list/spacecraft_helms = list()
 	. += "<br>[place ? "She lies off [place.name]." : "She is in open space, in the lanes."]"
 	. += "<br>Propellant: [round(propellant, 0.1)]/[SPACECRAFT_TANK]."
 	. += "<br>[thruster_text()]"
+	. += "<br>Transponder: [transponder() ? "on" : (space_transponder_box(src) ? "off" : "none fitted")]."
+	if (autodock_running())
+		. += "<br>Autopilot: [autodock.doing()]."
 	var/datum/craft_body/turfs/spacecraft/B = ship ? ship.body : null
 	if (B && B.deck_count() > 1)
 		. += "<br>Decks: [B.deck_count()]."
@@ -759,9 +789,19 @@ var/global/list/spacecraft_helms = list()
 		. += "Undock"
 	else if (dock_candidate())
 		. += "Hard dock"
+	// Flying herself (space_traffic/spacecraft_autodock.dm).
+	if (autodock_running() || fly_to_dock)
+		. += "Take control"
+	else
+		. += "Fly and dock"
+	if (space_transponder_box(src))
+		. += transponder_on ? "Transponder off" : "Transponder on"
 
 /obj/structure/chart_helm/orbit/ordered(mob/living/human/H, choice)
 	party = party_train_party_of(H)
+	// Any order that steers her takes her off the autopilot.
+	if (choice in list("Burn", "Cut the engines", "Full stop", "Lay a course", "Hard dock", "Undock", "Take control"))
+		autodock_manual()
 
 /obj/structure/chart_helm/orbit/extra_order(mob/living/human/H, choice)
 	// The docking view (docking_view.dm): ranges to the ports near her and her thrusters a tile at a time.
@@ -770,6 +810,15 @@ var/global/list/spacecraft_helms = list()
 			to_chat(H, SPAN_WARNING("There is nothing near to dock with out here."))
 			return
 		docking_view_open(H, src)
+		return
+	if (choice == "Take control")
+		return
+	if (choice == "Transponder on" || choice == "Transponder off")
+		transponder_switch(choice == "Transponder on")
+		to_chat(H, SPAN_NOTICE(transponder_on ? "Her transponder answers radar again." : "Her transponder is off: radar sees a bare blip."))
+		return
+	if (choice == "Fly and dock")
+		autodock_order(H)
 		return
 	if (choice == "Hard dock" || choice == "Undock")
 		var/refused = choice == "Undock" ? undock(H) : hard_dock(H)
@@ -817,6 +866,10 @@ var/global/list/spacecraft_helms = list()
 /obj/structure/chart_helm/orbit/attackby(obj/item/W, mob/user)
 	// A spacecraft plan or blank paper (spacecraft_plan.dm).
 	if (ishuman(user) && plan_sheet_used(W, user))
+		return
+	if (space_transponder_fit(src, W, user)) // space_traffic/spacecraft_transponder.dm
+		return
+	if (is_tool(W, TOOL_SCREWDRIVER) && space_transponder_remove(src, user))
 		return
 	// A welder with steel in the other hand refits her thrusters (spacecraft_upkeep.dm).
 	if (thruster_refit_attackby(W, user))

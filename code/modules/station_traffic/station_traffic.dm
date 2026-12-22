@@ -143,7 +143,13 @@
 /// Returns the cargo freighter's strip, or null when none is called.
 /datum/station_traffic/proc/freighter_status()
 	var/datum/station_cargo/C = station_cargo()
-	if (!C || !C.freighter_timer)
+	if (!C)
+		return null
+	var/obj/structure/space_freighter/F = C.freighter_craft ? C.freighter_craft.resolve() : null
+	var/doing = (F && !QDELETED(F)) ? F.traffic_doing() : ""
+	if (doing)
+		return "The cargo freighter is [doing]."
+	if (!C.freighter_timer)
 		return null
 	return "The cargo freighter is inbound, due in [max(1, -round(-(C.freighter_due - world.time) / 600))] minute\s."
 

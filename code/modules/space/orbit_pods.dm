@@ -527,6 +527,10 @@ var/global/list/orbit_pods = list()
 			A.forceMove(middle)
 
 /obj/structure/orbit_pod/attackby(obj/item/W, mob/user)
+	if (space_transponder_fit(src, W, user)) // space_traffic/spacecraft_transponder.dm
+		return
+	if (is_tool(W, TOOL_SCREWDRIVER) && space_transponder_remove(src, user))
+		return
 	if (is_tool(W, TOOL_WRENCH))
 		var/reason = dock_refusal(user)
 		if (reason)
@@ -584,6 +588,8 @@ var/global/list/orbit_pods = list()
 /obj/structure/orbit_pod/examine(mob/user)
 	..()
 	to_chat(user, SPAN_NOTICE("RCS propellant: [round(propellant)]/[ORBIT_POD_TANK]. Frame: [integrity]%."))
+	if (space_transponder_box(src))
+		to_chat(user, SPAN_NOTICE("Its transponder is [transponder_on ? "on" : "off"]."))
 	to_chat(user, SPAN_NOTICE("It faces [orbit_heading] degrees ([orbit_heading_name(orbit_heading)])[under_way() ? " and is drifting [round(drift_speed())] px/s" : ""]."))
 	if (buckled_mob)
 		to_chat(user, SPAN_NOTICE("[buckled_mob] is clamped to its hull."))
