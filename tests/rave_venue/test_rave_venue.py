@@ -54,6 +54,22 @@ class Venue(unittest.TestCase):
             beside = {level.char.get((x + dx, y + dy), " ") for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0))}
             self.assertTrue(beside - set(" #="), (level.title, x, y))
 
+    def test_nothing_hangs_from_a_board_of_its_own(self):
+        """Folding lays a floor board under everything. One with no other beside it shows from the dance floor as a loose plank in the air."""
+        text = build_map.FOLDED_PATH.read_text()
+        tiles = dict(re.findall(r'^"(\w+)" = \((.*)\)$', text, re.M))
+        grid = re.search(r'^\(1,1,1\) = \{"\n(.*?)\n"\}', text, re.M | re.S).group(1).split("\n")
+        wide = len(next(iter(tiles)))
+        at = {(c // wide + 1, len(grid) - r): tiles[row[c:c + wide]] for r, row in enumerate(grid) for c in range(0, len(row), wide)}
+        for storey in (1, 2):
+            boards = {tile for tile, things in at.items() for board in re.findall(r"/obj/structure/loft/built(?:\{([^}]*)\})?,", things)
+                      if (re.search(r"storey = (\d)", board) or [0, "1"])[1] == str(storey)}
+            self.assertGreater(len(boards), 300)
+            alone = [(x, y) for x, y in boards if not boards & {(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)}]
+            self.assertEqual(alone, [], storey)
+        hung = [tile for tile, things in at.items() if re.search(r"/concert/(?:mirror_ball|line_array)\{[^}]*storey_fitting = 2", things)]
+        self.assertEqual(len(hung), 3)
+
     def test_lamps_face_out_from_their_walkway(self):
         """Nobody hangs a lamp to shine at the catwalk it is reached from."""
         seen = 0
