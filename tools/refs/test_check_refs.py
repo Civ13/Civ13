@@ -151,6 +151,18 @@ class CheckRefsTest(unittest.TestCase):
         self.assertEqual(out['fixed'], ['/obj/lever.door', '/obj/lever.user'])
         self.assertEqual(cr.load_baseline(baseline), {'/obj/crate.door'})
 
+    def test_read_only_folder_is_never_edited(self):
+        self.config = {'read_only': ['code']}
+        before = (self.root / 'code/links.dm').read_text(encoding='utf-8')
+        out = self._run(['fix', '--field', '/obj/lever.door', '--new'], self.root / 'none.json')
+        self.assertEqual((out['fixed'], out['files']), ([], []))
+        self.assertIn('/obj/lever.door was left unconverted: code/links.dm is read-only here', '\n'.join(out['manual']))
+        self.assertEqual((self.root / 'code/links.dm').read_text(encoding='utf-8'), before)
+        # A folder that only starts with the same letters is not covered.
+        self.config = {'read_only': ['cod']}
+        out = self._run(['fix', '--field', '/obj/lever.door'], self.root / 'none.json')
+        self.assertEqual(out['fixed'], ['/obj/lever.door'])
+
     def test_converted_weak_field_passes_check(self):
         self._run(['fix', '--field', '/obj/lever.user'], self.root / 'none.json')
         code = cr.Codebase(self.dme, self.config)

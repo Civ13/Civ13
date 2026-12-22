@@ -35,22 +35,22 @@ QDELETED = qdeleted_function()
 
 def admission_function():
     """Only the actual qdel valid-target/reentry prefix through its marker write."""
-    body = extract((ROOT / 'code/processes/garbage.dm').read_text(), '/proc/qdel')
-    boundary = '\tvar/profile_type = '
+    body = extract((ROOT / 'core/core/datums/datum.dm').read_text(), '/proc/qdel')
+    boundary = '\tSEND_SIGNAL(D, COMSIG_QDELETING, force)'
     if body.count(boundary) != 1:
         raise AssertionError('Ambiguous admission boundary')
     prefix = body.split(boundary)[0]
-    if not prefix.rstrip().endswith('A.gc_destroyed = GC_CURRENTLY_BEING_QDELETED'):
+    if not prefix.rstrip().endswith('D.gc_destroyed = GC_CURRENTLY_BEING_QDELETED'):
         raise AssertionError('Admission must finish at the retirement marker')
-    prefix = prefix.replace('\t\tdel(A)', '\t\tnative_del(A)')
+    prefix = prefix.replace('\t\tdel(D)', '\t\tnative_del(D)')
     marker = int(re.search(r'^#define GC_CURRENTLY_BEING_QDELETED (-?\d+)$', DEFINES, re.M)[1])
 
     def unexpected(*_):
         raise AssertionError('Invalid-target boundary is outside this fixture')
 
-    return project('/admit()\n' + prefix + '\treturn TRUE\n', '/admit', 'A', dict(
-        istype=lambda obj: isinstance(obj, Human), warning=unexpected,
-        crash_with=unexpected, native_del=unexpected, processes=N(garbage=None),
+    return project('/admit()\n' + prefix + '\treturn TRUE\n', '/admit', 'D', dict(
+        istype=lambda obj: isinstance(obj, Human),
+        core_hooks=unexpected, native_del=unexpected,
         GC_CURRENTLY_BEING_QDELETED=marker))
 
 

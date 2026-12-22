@@ -2,7 +2,7 @@
 
 `python3 tests/lazy_refs/run.py --byond-bin <BYOND bin>` compiles the production
 game with normal startup disabled and runs Save_World, ClearMap and Load_World on
-a 6x4x2 world. It checks the lazy references in `code/datums/lazy_ref.dm`:
+a 6x4x2 world. It checks the lazy references in `core/core/datums/lazy_ref.dm`:
 
 - a mutual pair on one level, a link from the upper level down, and a link to an
   item on the other level all bind to the restored objects after load;

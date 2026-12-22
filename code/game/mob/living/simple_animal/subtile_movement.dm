@@ -1466,7 +1466,7 @@
 	return P
 
 // A paid leash or command-follow is a durable relationship. It is saved as a
-// lazy reference (following_ref, code/datums/lazy_ref.dm); following_mob is the
+// lazy reference (following_ref, core/core/datums/lazy_ref.dm); following_mob is the
 // live pointer that reference binds after a load, wherever the followed one is.
 /mob/living/simple_animal/persistence_runtime_var(key)
 	// Targets, path caches and their control state belong to this AI run.

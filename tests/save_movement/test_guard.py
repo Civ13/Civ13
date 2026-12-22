@@ -241,15 +241,20 @@ class GuardTests(unittest.TestCase):
         retired = []
         f.env['subtile_pull_ownership'].retire_member = retired.append
         f.env.update(parent=lambda: 0, istype=lambda value: isinstance(value, Atom),
-                     GC_CURRENTLY_BEING_QDELETED=-1)
-        # Execute qdel's production ownership prefix up to its post-Destroy profiler
-        # boundary. Queueing/hard deletion after this boundary is an engine adapter.
-        source = read('code/processes/garbage.dm')
+                     GC_CURRENTLY_BEING_QDELETED=-1, QDEL_HINT_LETMELIVE=1, COMSIG_QDELETING='qdeleting', force=False,
+                     SEND_SIGNAL=lambda *_: 0,
+                     core_hooks=lambda: NS(qdel_destroy=lambda thing, force: thing.Destroy()))
+        # Execute the core's production qdel up to its post-Destroy boundary.
+        # Queueing/hard deletion after this boundary is an engine adapter.
+        source = read('core/core/datums/datum.dm')
         start = source.index('/proc/qdel(')
-        end = source.index('\n\tif (processes.garbage)\n\t\tprocesses.garbage.profile_cost', start)
-        retire = project(source[start:end], '/proc/qdel', 'A', f.env)
+        end = source.index('\n\tif (!D) // Destroy() deleted it natively', start)
+        retire = project(source[start:end], '/proc/qdel', 'D', f.env)
         f.env['qdel'] = retire
-        destroy = project(read(MOVABLE).replace('..()', 'parent()'), '/atom/movable/Destroy', 'src', f.env, True)
+        # The core's /atom/movable/Destroy() destroys what is held; Civ13's calls it before it detaches.
+        held = project(source.replace('..()', 'parent()').replace('if (. ==', 'if (result =='), '/atom/movable/Destroy', 'src', f.env, True)
+        destroy = project(read(MOVABLE).replace('..()', 'held_destroy(src)'), '/atom/movable/Destroy', 'src',
+                          dict(f.env, held_destroy=held), True)
         box = f.actor(human=False)
         inner, human = f.actor(box, human=False), f.actor(box)
         item = f.actor(inner, human=False)
@@ -265,8 +270,8 @@ class GuardTests(unittest.TestCase):
             self.assertEqual(atom.gc_destroyed, -1)
             self.assertIsNone(atom.loc)
             self.assertEqual(atom.contents, [])
-        self.assertLess(source.index('A.gc_destroyed = GC_CURRENTLY_BEING_QDELETED', start),
-                        source.index('var/hint = A.Destroy()', start))
+        self.assertLess(source.index('D.gc_destroyed = GC_CURRENTLY_BEING_QDELETED', start),
+                        source.index('var/hint = core_hooks().qdel_destroy(D, force)', start))
 
     def test_closet_dump_keeps_live_contents_on_original_level_while_saving(self):
         f = Fixture()

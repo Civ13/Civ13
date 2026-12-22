@@ -444,8 +444,18 @@ class Fixer:
             self.edits = saved
             self.manual.append(f'{f.key} was left unconverted until the writes above are rewritten by hand')
             return False
+        # A submodule's files can't be changed from the game that pins it.
+        shared = sorted(rel for rel, edits in self.edits.items() if edits != saved.get(rel) and self.read_only(rel))
+        if shared:
+            self.edits = saved
+            self.manual.append(f'{f.key} was left unconverted: {", ".join(shared)} is read-only here; fix it in its own repository')
+            return False
         # A weak field with no write to rewrite is not converted (it is still raw).
         return self.edits != saved
+
+    def read_only(self, rel):
+        """TRUE for a file under one of the config's "read_only" folders."""
+        return any(rel.startswith(prefix.rstrip('/') + '/') for prefix in self.code.config.get('read_only', []))
 
     def fix_writes(self, f, kind):
         macro, macro_on = ('SET_LAZY', 'SET_LAZY_ON') if kind == 'lazy' else ('SET_WEAK', 'SET_WEAK_ON')
@@ -550,7 +560,7 @@ def main(argv=None):
     parser.add_argument('--baseline', default='refs-baseline.json')
     parser.add_argument('--allowed-baseline',
                         help="check and fix only trust baseline entries also listed here (the base branch's baseline), so a change can't add to it")
-    parser.add_argument('--config', help='JSON settings, for example {"unsaved_when": {"should_save": "FALSE"}}')
+    parser.add_argument('--config', help='JSON settings, for example {"unsaved_when": {"should_save": "FALSE"}, "read_only": ["core"]} (folders fix never edits)')
     parser.add_argument('--field', action='append', default=[], help='owner.name to fix (repeatable)')
     parser.add_argument('--prefix', help='fix every baseline field declared under this folder')
     parser.add_argument('--from-report', help="fix the fields in a game's raw_refs.json report")
