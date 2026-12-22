@@ -24,8 +24,8 @@ VERBS = read('code/modules/admin/admin_verbs.dm')
 PANEL = read('code/modules/admin/send_player_to_region.dm')
 DME = read('civ13.dme')
 HOST = read('scripts/shard-group/shard_group.py')
-LAUNCHER = read('tools/opendream-client/native/Gui/LauncherWindow.cs')
-PROJECT = read('tools/opendream-client/native/Civ13.Launcher.csproj')
+LAUNCHER = read('tools/launcher/native/Gui/LauncherWindow.cs')
+PROJECT = read('tools/launcher/native/Civ13.Launcher.csproj')
 
 
 def body(text, header):

@@ -73,7 +73,7 @@ try {
             help.Contains("inspect the displayed status for freshness"), "help implied parsed registrations prove readiness");
         Require(help.Contains("launcher is optional for BYOND gameplay"), "help omitted the ordinary BYOND path");
         Require(help.Contains("--root") && help.Contains("--local-dreamdaemon") && help.Contains("--console"), "help omitted existing options");
-        Require(!help.Contains("--server-port") && !help.Contains("OpenDream"), "help still offers the removed OpenDream path");
+        Require(!help.Contains("--server-port"), "help offers the removed port override");
     }
     if (args.Length is 1 or 2 && args[0] == "--byond-only") {
         await ByondDetectionTests.Run(root, args.Length == 2 ? args[1] : null);
@@ -176,7 +176,7 @@ try {
     var menuText = menuOutput.ToString();
     Require(menuText.Contains("2: Civ13.com servers") &&
         menuText.Contains("3: ValZarGaming.com servers"), "public menu labels changed");
-    Require(!menuText.Contains("OpenDream") && !menuText.Contains("9: "), "main menu still offers OpenDream");
+    Require(!menuText.Contains("9: "), "main menu offers an option past 8");
     var menuPositions = Enumerable.Range(1, 8).Select(key => menuText.IndexOf(key + ": ", StringComparison.Ordinal)).ToArray();
     Require(menuPositions.All(position => position >= 0) &&
         menuPositions.SequenceEqual(menuPositions.Order()), "main menu did not render options in 1-8 visual order");

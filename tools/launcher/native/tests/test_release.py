@@ -137,18 +137,16 @@ class ReleaseTests(unittest.TestCase):
         self.root = Path(self.temporary.name)
         self.exe = self.root / 'Civ13.exe'
         self.exe.write_bytes(b'MZ fixture binary; never executed')
-        self.client = self.root / 'client-channel.json'
-        self.client.write_text('{}')
         self.plan = release.make_plan(event(), {'schema': 1, 'version': '1.0.0'}, HEAD, HEAD, BYOND)
         self.api = FakeGitHub(self.plan)
 
     def publish(self):
-        return release.publish(self.api, self.plan, self.exe, self.root / 'output', self.client,
+        return release.publish(self.api, self.plan, self.exe, self.root / 'output',
                                BYOND, inspect=lambda _: copy.deepcopy(BYOND))
 
     def stage(self, api):
         return release.stage_draft(api, 123, {'schema': 1, 'version': '1.0.0'}, HEAD, self.exe,
-                                   self.root / 'output', self.client, BYOND, inspect=lambda _: copy.deepcopy(BYOND))
+                                   self.root / 'output', BYOND, inspect=lambda _: copy.deepcopy(BYOND))
 
     def test_stage_draft_reads_back_release_assets_and_is_idempotent(self):
         api = FakeDraft(self.plan)
@@ -206,7 +204,7 @@ class ReleaseTests(unittest.TestCase):
             if field == 'version':
                 embedded['url'] = f'https://www.byond.com/download/build/516/{value}_byond.exe'
             with self.subTest(field=field, value=value), self.assertRaises(ValueError):
-                release.publish(self.api, self.plan, self.exe, self.root / 'output', self.client,
+                release.publish(self.api, self.plan, self.exe, self.root / 'output',
                                 BYOND, inspect=lambda _: embedded)
             self.assertEqual((self.api.uploads, self.api.activations), (0, 0))
 
@@ -214,12 +212,12 @@ class ReleaseTests(unittest.TestCase):
         for embedded in (None, [], {}, dict(BYOND, version='516.01688'), dict(BYOND, sha256='bad'),
                          dict(BYOND, version=516), dict(BYOND, sha256=None), dict(BYOND, schema=True)):
             with self.subTest(embedded=embedded), self.assertRaises(ValueError):
-                release.publish(self.api, self.plan, self.exe, self.root / 'output', self.client,
+                release.publish(self.api, self.plan, self.exe, self.root / 'output',
                                 BYOND, inspect=lambda _: embedded)
         def failed(_):
             raise TimeoutError('fixture inspection timeout')
         with self.assertRaises(TimeoutError):
-            release.publish(self.api, self.plan, self.exe, self.root / 'output', self.client,
+            release.publish(self.api, self.plan, self.exe, self.root / 'output',
                             BYOND, inspect=failed)
         self.assertEqual((self.api.uploads, self.api.activations), (0, 0))
 
@@ -231,7 +229,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(plan['byond']['version'], '516.1691')
         self.assertEqual(release.verify_byond(self.exe, bumped, inspect=lambda _: bumped), plan['byond'])
         with self.assertRaisesRegex(ValueError, 'changed after release planning'):
-            release.publish(self.api, self.plan, self.exe, self.root / 'output', self.client,
+            release.publish(self.api, self.plan, self.exe, self.root / 'output',
                             bumped, inspect=lambda _: bumped)
         self.assertEqual((self.api.uploads, self.api.activations), (0, 0))
 
@@ -361,7 +359,7 @@ class ReleaseTests(unittest.TestCase):
 
     def test_dated_release_uses_exact_tag_version_config(self):
         payload = event()
-        payload['release']['tag_name'] = 'opendream-client-2026-10-14'
+        payload['release']['tag_name'] = 'game-client-2026-10-14'
         self.assertEqual(release.make_plan(payload, {'schema': 1, 'version': '1.0.0'}, HEAD, HEAD, BYOND)['version'], '1.0.0')
 
     def test_stable_no_downgrade_or_same_version_replacement(self):

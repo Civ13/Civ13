@@ -37,9 +37,6 @@
 	my_client = client
 	sight |= SEE_TURFS
 	player_list |= src
-	#ifdef OPENDREAM
-	src.client?.load_pregame()
-	#endif
 	new_player_panel()
 
 	if (client)

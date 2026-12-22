@@ -138,4 +138,4 @@ Proposed admission bounds for the parent to review against resource availability
 There is intentionally no execution/launch command in this packet. Parent review
 must select/approve the existing containment runner and actual resource caps
 before compiling or launching these native controls. Full-game and connected-client
-evidence remain separate, held acceptance work. OpenDream remains paused; $0 budget.
+evidence remain separate, held acceptance work; $0 budget.
