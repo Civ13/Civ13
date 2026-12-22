@@ -198,8 +198,12 @@ class SleepTransferSourceTests(unittest.TestCase):
             self.assertIn(f'client != {client} || {client}.mob != src', body)
             self.assertNotIn('usr.forceMove', body)
         wake = RUNNER.BASE.extract_proc(self.source, '/mob/living/human/verb/mob_wakeup')
-        self.assertLess(wake.index('spawn(300)'), wake.index('client != waking_client'))
-        self.assertLess(wake.index('client != waking_client'), wake.index('inducedSSD = FALSE'))
+        # Checked once after the prompt and again after the 30 second wait.
+        prompted, waited = wake.split('spawn(300)')
+        self.assertLess(prompted.index('WWinput('), prompted.index('client != waking_client'))
+        self.assertNotIn('inducedSSD = FALSE', prompted)
+        self.assertLess(waited.index('client != waking_client'), waited.index('forceMove('))
+        self.assertLess(waited.index('client != waking_client'), waited.index('inducedSSD = FALSE'))
 
     def test_removed_teleport_helpers_exist_only_in_the_historical_fixture(self):
         for path in RUNNER.HELPERS[1:]:

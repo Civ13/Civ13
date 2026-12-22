@@ -102,6 +102,10 @@ class Human:
         # only observes the rider and mount teardown ordering.
         pass
 
+    def limb_rig_drop(self):
+        # Lets go of the moving limbs' pictures (dancing.dm); drawing only.
+        pass
+
     def cancel_exercise(self):
         self.world.effect('exercise')
 
@@ -143,7 +147,7 @@ class Animal:
 
 def projected_layer(text, parent, world):
     body = extract(text, DECLARATION)
-    for field in ('riding_mob', 'riding', 'close_faction_symbol_editor', 'faction_seat_departs', 'cancel_exercise', 'unregister_corpse_decay',
+    for field in ('riding_mob', 'riding', 'close_faction_symbol_editor', 'faction_seat_departs', 'limb_rig_drop', 'cancel_exercise', 'unregister_corpse_decay',
                   'organs', 'ingested', 'touching', 'internal_organs', 'stomach_contents'):
         body = re.sub(r'(?<![\w.])' + field + r'\b', 'src.' + field, body)
     for field in ('human_mob_list', 'human_clients_mob_list', 'faction_hud_users'):

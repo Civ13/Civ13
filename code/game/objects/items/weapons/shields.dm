@@ -335,9 +335,21 @@ obj/item/weapon/shield/blue_buckler
 
 obj/item/weapon/shield/attack_self(mob/user as mob)
 	if (cooldown < world.time - 10)
-		user.visible_message("<span class='warning'>[user] bashes the shield!</span>")
-		playsound(user.loc, 'sound/effects/shieldbash2.ogg', 100, TRUE)
 		cooldown = world.time
+		beat_shield(user, 'sound/effects/shieldbash2.ogg', 100, "[user] bashes the shield!")
+
+/// Has user beat this with their other hand; the sound and message come as the blow lands.
+/obj/item/proc/beat_shield(mob/user, noise, volume, message)
+	set waitfor = FALSE
+	if (ishuman(user))
+		var/mob/living/human/H = user
+		var/lands = H.limb_beat_shield(src)
+		if (lands)
+			sleep(lands)
+	if (QDELETED(user))
+		return
+	user.visible_message("<span class='warning'>[message]</span>")
+	playsound(user.loc, noise, volume, TRUE)
 
 /obj/item/weapon/shield/arab_buckler
 	name = "arabic round shield"

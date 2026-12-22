@@ -21,6 +21,8 @@ FOOT_ENTRIES = ((14, 60), (20, 134), (128, 134), (171, 40))
 HIGHWAY_EXITS = ((9, 8, 'West highway'), (182, 150, 'North highway'))
 FOOT_EXITS = ((78, 151, 'Rail embankment'), (171, 112, 'Service footgate'))
 DRAIN_EXIT = (6, 98)
+# Ways out that want money, a gift or a partner (exits.dm).
+CONDITIONAL_EXITS = {'hired_driver{price = 120; currency = "USD"}': (112, 8), 'gate_guard': (110, 151), 'truce': (172, 132)}
 DROP_BOX = (98, 22)
 
 # Outside, on the parking level.

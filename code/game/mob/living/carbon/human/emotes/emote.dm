@@ -63,21 +63,15 @@ var/list/vocal_emotes = list(
 
 		switch(act)
 			if ("dance")
-				if (!restrained() && world.time >= next_emote["special"])
-					message = "dances."
-					m_type = 1
-
-					var/src_oloc = loc
-					var/turns = 0
-					spawn while (1)
-						if (src_oloc != loc)
-							break
-						dir = pick(NORTH, EAST, SOUTH, WEST)
-						++turns
-						if (turns >= 10)
-							break
-						sleep(2)
-					next_emote["special"] = world.time + 30
+				// "dance-jig" starts a dance; "dance" alone stops one, or sways.
+				if (dance_rig && dance_rig.mode == LIMBS_DANCE && !param)
+					start_dance(null)
+					message = "stops dancing."
+				else if (start_dance(param || "sway"))
+					message = dance_rig.partner ? "dances the [dance_rig.dance] with [dance_rig.partner.owner]." : "dances: [dance_rig.dance]."
+				else
+					to_chat(src, "<span class = 'notice'>You can't dance like that here. Dances: [jointext(dance_names(), ", ")].</span>")
+				m_type = 1
 			/*
 			if ("airguitar")
 				if (!restrained())

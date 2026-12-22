@@ -162,21 +162,23 @@ struct Line {
   bool from_game = false;
 };
 
-inline std::string prefix() { return "C13V " + std::to_string(version) + " "; }
-inline std::string hello_event() { return prefix() + "hello"; }
-inline std::string team_event(std::string_view team) {
-  return prefix() + "team " + (team.empty() ? std::string("-") : base64_encode(fit(team, max_name).text));
+// v: the protocol version the launcher asked for (--chat 1 or 2); version 2
+// carries the same team chat lines (voice_controls.hpp adds the rest).
+inline std::string prefix(int v = version) { return "C13V " + std::to_string(v) + " "; }
+inline std::string hello_event(int v = version) { return prefix(v) + "hello"; }
+inline std::string team_event(std::string_view team, int v = version) {
+  return prefix(v) + "team " + (team.empty() ? std::string("-") : base64_encode(fit(team, max_name).text));
 }
-inline std::string line_event(const Line &line) {
+inline std::string line_event(const Line &line, int v = version) {
   auto name = fit(line.name, max_name);
   if (name.text.empty()) name.text = "Player";
   const auto text = fit(line.text, max_chars);
   const unsigned flags = (line.own ? own : 0) | (line.from_game ? game : 0) | (text.shortened ? shortened : 0);
-  return prefix() + "line " + std::to_string(flags) + " " + std::to_string(line.sent_ms) + " " +
+  return prefix(v) + "line " + std::to_string(flags) + " " + std::to_string(line.sent_ms) + " " +
          base64_encode(name.text) + " " + base64_encode(text.text);
 }
-inline std::string sent_event(uint64_t request, bool ok) {
-  return prefix() + "sent " + std::to_string(request) + " " + (ok ? "1" : "0");
+inline std::string sent_event(uint64_t request, bool ok, int v = version) {
+  return prefix(v) + "sent " + std::to_string(request) + " " + (ok ? "1" : "0");
 }
 
 struct Send {
@@ -211,8 +213,9 @@ public:
   using Done = std::function<void(bool)>;
   using Sender = std::function<void(uint64_t lobby, const std::string &text, Done done)>;
 
-  Session(Emit emit, Sender sender) : emit_(std::move(emit)), sender_(std::move(sender)) {
-    emit_(hello_event());
+  Session(Emit emit, Sender sender, int protocol = version)
+      : emit_(std::move(emit)), sender_(std::move(sender)), protocol_(protocol) {
+    emit_(hello_event(protocol_));
   }
 
   uint64_t lobby() const { return lobby_; }
@@ -224,20 +227,20 @@ public:
       if (lobby_ == 0) return;
       lobby_ = 0;
       team_.clear();
-      emit_(team_event(""));
+      emit_(team_event("", protocol_));
       return;
     }
     if (lobby == lobby_ && team == team_) return;
     lobby_ = lobby;
     team_ = team;
-    emit_(team_event(team.empty() ? std::string("Team") : team));
+    emit_(team_event(team.empty() ? std::string("Team") : team, protocol_));
   }
 
   // A created message from the SDK. Only lines in the current team lobby go
   // to the launcher; region lobby text and DMs never do.
   void message(uint64_t lobby, const Line &line) {
     if (lobby == 0 || lobby != lobby_) return;
-    emit_(line_event(line));
+    emit_(line_event(line, protocol_));
   }
 
   // One stdin command. Refusals answer at once with "sent <request> 0".
@@ -247,7 +250,7 @@ public:
     while (!sent_at_.empty() && now_ms - sent_at_.front() >= send_window_ms) sent_at_.pop_front();
     if (lobby_ == 0 || !valid_text(send->text) || *pending_ >= max_pending ||
         sent_at_.size() >= send_window_count) {
-      emit_(sent_event(send->request, false));
+      emit_(sent_event(send->request, false, protocol_));
       return;
     }
     sent_at_.push_back(now_ms);
@@ -255,15 +258,17 @@ public:
     auto pending = pending_;
     auto emit = emit_;
     const uint64_t request = send->request;
-    sender_(lobby_, send->text, [pending, emit, request](bool ok) {
+    const int protocol = protocol_;
+    sender_(lobby_, send->text, [pending, emit, request, protocol](bool ok) {
       if (*pending) --*pending;
-      emit(sent_event(request, ok));
+      emit(sent_event(request, ok, protocol));
     });
   }
 
 private:
   Emit emit_;
   Sender sender_;
+  int protocol_;
   uint64_t lobby_ = 0;
   std::string team_;
   std::deque<int64_t> sent_at_;

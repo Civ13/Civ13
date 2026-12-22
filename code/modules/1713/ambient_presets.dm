@@ -54,6 +54,9 @@
 	flick("service_bell_ring", src)
 	playsound(T, 'sound/effects/deskbell.ogg', 60, TRUE, SERVICE_BELL_RANGE - world.view)
 	user.visible_message(SPAN_NOTICE("[user] rings \the [src]."), SPAN_NOTICE("You ring \the [src]."))
+	if (ishuman(user))
+		var/mob/living/human/H = user
+		H.limb_music_strike("tap")
 	// Those who saw it already have the line above; the rest only hear it.
 	var/list/saw = viewers(world.view, T)
 	var/room = ambient_room_name(T)

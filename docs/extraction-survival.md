@@ -362,6 +362,39 @@ while it is safe, everything else by its own fields. Add a type there to let
 raiders carry it home. One item that cannot be saved still refuses the whole
 extraction, and the player is told which item it was. A live grenade is refused.
 
+## Secure pouch
+
+Every account has a pouch (`pouch.dm`) for two small items, four or six after its
+upgrades in the safe house rooms. The `Secure Pouch` verb puts the held item away or
+takes one out, at home or in a raid. The pouch is not an object: each item is held as
+its saved record under `pouch` in the profile, in the same commit that removes it from
+the raid or the stash. A death, a disconnect or a crash therefore never touches it,
+and an ID can't be in the stash and the pouch at once. Guns, bags, insured items and
+anything larger than a small item are refused. Starting a raid or losing one clears the
+found in raid mark from everything inside.
+
+## Trader tasks and standing
+
+Traders give tasks (`tasks.dm`, one table) from the "Tasks" entry of their menu. A task
+has up to four goals: hand in items found in a raid, kill a kind of enemy, or get out of
+a raid alive, on one map or on any. Progress is in the profile under `tasks`, written in
+the same commit as the extraction it counts; a kill is credited to whoever hurt the
+enemy last. Items are handed in and rewards paid through `trader_commit`, so an item and
+its credit can't come apart. Finishing a task pays money and items, opens the next task
+of that trader and raises `standing` with them, from -100 to 100. Every 10 points take 1%
+off their prices, up to 5%, on top of the contacts desk, and some stock needs a standing.
+
+## Extraction points with a condition
+
+`exits.dm` adds three kinds beside the free, timed, locked and no-backpack ones. A
+`hired_driver` is paid in one currency with the money in hand, then takes four people
+within a minute, once per round. A `gate_guard` takes one item of a given type per
+raider and raid. A `truce` opens while a PMC and a Scav stand there together, and lets
+the second follow alone once the first is out. What they take is raid loot, so it is
+removed on the spot and no account is written until the raider extracts. They are
+`players_only`: hostile characters and cars don't use them. `refusal()` gives the
+reason a point is closed to someone, and the `Ways Out` verb lists the usable points.
+
 ## First-access loot
 
 The industrial district closes thirty minutes after its round starts and warns
