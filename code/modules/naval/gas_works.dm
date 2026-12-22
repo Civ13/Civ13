@@ -450,7 +450,7 @@ var/global/list/lifting_gases = list("hydrogen", "helium")
 		return TRUE
 	if (istype(W, /obj/item/gas_hose))
 		var/obj/item/gas_hose/H = W
-		H.holder = src
+		SET_WEAK_ON(H, holder, src)
 		to_chat(user, SPAN_NOTICE("You couple \the [H] to \the [src]. Use it on an airship gas cell within [GAS_HOSE_REACH] tiles."))
 		return TRUE
 	return ..()

@@ -422,7 +422,7 @@
 
 		else if (action == "cancelpurchase")
 			currently_vending = null
-			pending_buyer = null
+			SET_WEAK(pending_buyer, null)
 			pending_amount = 0
 
 		else if (action == "remove_money")
@@ -475,7 +475,7 @@
 	var/datum/data/vending_product/R = currently_vending
 	if (!(R in product_records) || R.amount < pending_amount || pending_amount < 1 || company_sales_buyer_disqualified(user))
 		currently_vending = null
-		pending_buyer = null
+		SET_WEAK(pending_buyer, null)
 		pending_amount = 0
 		GLOB.nanomanager.update_uis(src)
 		return FALSE
@@ -496,12 +496,12 @@
 		salestax = (civ_entry[9]/100)*R.price
 	var/price_with_tax = R.price+salestax
 	currently_vending = R
-	pending_buyer = user
+	SET_WEAK(pending_buyer, user)
 	pending_amount = inp
 	if (shop_company())
 		if (!shop_charge(user, price_with_tax*inp, salestax*inp, civ_entry ? H.civilization : null, "[inp] [R.product_name]"))
 			return FALSE
-		pending_buyer = null
+		SET_WEAK(pending_buyer, null)
 		pending_amount = 0
 		vend(R, user, inp)
 		GLOB.nanomanager.update_uis(src)
@@ -557,7 +557,7 @@
 		else
 			shop_coins_mint(loc, moneyin)
 		moneyin = 0
-		pending_buyer = null
+		SET_WEAK(pending_buyer, null)
 		pending_amount = 0
 		vend(R, user, inp)
 		GLOB.nanomanager.update_uis(src)

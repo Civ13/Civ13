@@ -191,7 +191,7 @@
 	var/datum/harbor_plan/P = D
 	if (!istype(P) || !P.site)
 		return
-	var/pier = P.part in list("timber", "steel")
+	var/pier = (P.part in list("timber", "steel"))
 	var/list/blocked = list()
 	var/list/unfinished = list()
 	var/list/unknown = list()
@@ -286,7 +286,7 @@
 				var/obstructed = harbor_obstructed(T, TRUE) || vessel_at(T)
 				if (depth != "deep" || obstructed)
 					deep_row = FALSE
-				if (u > P.length && (obstructed || depth in list("solid", "ice", "below", "trench")))
+				if (u > P.length && (obstructed || (depth in list("solid", "ice", "below", "trench"))))
 					clear_ways = FALSE
 			run = deep_row ? run + 1 : 0
 			if (run == P.length && clear_ways)
@@ -405,7 +405,7 @@
 /// Sets the plan's site and heading from where the drawer stands and faces.
 /datum/harbor_designer/proc/survey_here()
 	plan.site = isturf(drawer.loc) ? drawer.loc : null
-	plan.heading = drawer.dir in cardinal ? drawer.dir : NORTH
+	plan.heading = (drawer.dir in cardinal) ? drawer.dir : NORTH
 
 /// Returns an HTML link labelled label that sends the given planner action.
 /datum/harbor_designer/proc/control(label, action, value = "")

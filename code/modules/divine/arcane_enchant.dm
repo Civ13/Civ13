@@ -271,7 +271,7 @@ var/global/list/arcane_enchanted = list()
 // old one to let go when this would be a sixth. Returns the scope, or null.
 /mob/living/human/proc/arcane_imbue_choose()
 	arcane_imbue_pick = null
-	arcane_imbue_structure = null
+	SET_WEAK(arcane_imbue_structure, null)
 	arcane_imbue_vigil = null
 	arcane_imbue_owners = null
 	arcane_unbind_repo = null
@@ -286,7 +286,7 @@ var/global/list/arcane_enchanted = list()
 		else if (beside.len > 1)
 			target = beside[player_input(src, "Which one?", "Imbue", null, "anything", beside, TRUE)]
 		if (target)
-			arcane_imbue_structure = target
+			SET_WEAK(arcane_imbue_structure, target)
 	if (!target)
 		to_chat(src, SPAN_WARNING("Hold the thing in your other hand."))
 		return null
@@ -374,7 +374,7 @@ var/global/list/arcane_enchanted = list()
 	arcane_imbue_pick = null
 	arcane_imbue_owners = null
 	arcane_imbue_vigil = null
-	arcane_imbue_structure = null
+	SET_WEAK(arcane_imbue_structure, null)
 	var/list/materials = arcane_imbue_materials(kind)
 	if (!istype(target) || !materials)
 		return FALSE

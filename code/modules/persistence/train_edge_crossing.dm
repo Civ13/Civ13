@@ -419,7 +419,7 @@ var/global/list/train_edge_railhead_rims_cache = null
 		return "The driver is no longer aboard."
 	var/obj/structure/region_gate/rail_edge/gate = new(null)
 	gate.destination = route[2]
-	gate.driver = H
+	SET_WEAK_ON(gate, driver, H)
 	gate.route = route
 	gate.cars = cars
 	gate.crew_tiles = list()

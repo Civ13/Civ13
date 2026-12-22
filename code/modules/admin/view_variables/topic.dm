@@ -428,14 +428,21 @@
 		proc_browser_topic(href_list)
 
 	else if (href_list["mass_call_proc"])
+		// The same rights as the proc browser (callproc/proc_browser.dm).
+		if (!check_rights(R_DEBUG))	return
+		if (config.debugparanoid && !check_rights(R_ADMIN))	return
 		var/datum/D = locate(href_list["mass_call_proc"])
-		var/procname = input(usr, "Which proc? Arguments are not supported here.") as text
+		var/procname = input(usr, "Which proc? Arguments are not supported here.") as text|null
+		if (!procname)
+			return
 		if ((!istype(D) && !istype(D, /client)) || !hascall(D, procname))
 			to_chat(usr, "<span class = 'warning'>This isn't a datum/client type, or it has no call '[procname]'.</span>")
 			return
+		log_admin("[key_name(usr)] called [procname]() on every [D.type].")
+		message_admins("[key_name_admin(usr)] called [procname]() on every [D.type].", key_name_admin(usr))
 		for (var/datum/DD in world)
 			if (istype(DD, D.type))
-				call(DD, procname)()
+				AdminProcCall(DD, procname)
 
 	if (href_list["datumrefresh"])
 		var/datum/DAT = locate(href_list["datumrefresh"])
