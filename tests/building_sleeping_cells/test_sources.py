@@ -6,6 +6,7 @@ them as the baseline without comparing fields, and season scans for ground
 turfs must not walk a level that is still all open air. Never launches BYOND.
 """
 from pathlib import Path
+import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -53,10 +54,12 @@ class SleepingCellTests(unittest.TestCase):
     def test_sparse_save_fast_path_is_building_and_orbit_only_and_checks_the_cell(self):
         saving = read('code/modules/persistence/saving.dm')
         # Building levels and bare orbit vacuum (space/orbit_world.dm) only.
-        self.assertIn('var/cell_asleep = sparse_kind == "building" ? text2path("/proc/building_cell_asleep") : (sparse_kind == "orbit" ? text2path("/proc/orbit_cell_bare") : null)', saving)
+        self.assertIn('var/cell_asleep = base && base.cell_asleep ? text2path(base.cell_asleep) : null', saving)
+        baselines = read('code/modules/persistence/functions.dm')
+        self.assertEqual(sorted(re.findall(r'^\tcell_asleep = "(.+)"$', baselines, re.M)), ['/proc/building_cell_asleep', '/proc/orbit_cell_bare'])
         line = next(l for l in saving.splitlines() if 'call(cell_asleep)(T)' in l)
         for needed in ('T.type == sparse_turf', 'T.loc == sparse_area', '!T.contents.len',
-                       '|| sparse_baseline_cell(T, sparse_turf, sparse_area)'):
+                       '|| base.untouched(T)'):
             self.assertIn(needed, line)
 
     def test_season_scan_skips_levels_that_are_all_open_air(self):

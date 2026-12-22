@@ -23,6 +23,7 @@ internal sealed partial class LauncherWindow : Form {
     private long gatewayCheckAfter = long.MinValue;
     private const long GatewayRecheckMs = 2_000, GatewayFailureBackoffMs = 5_000;
     private string? byond;
+    // What the Host server tab shows and acts on: hostMain, or hostMain with the group picked in groupPicker.
     private HostProfile? host;
     // Servers found this session, per provider. Unresponsive direct targets keep their last-seen
     // row. Targets withheld by routing rules leave the list.
@@ -82,6 +83,14 @@ internal sealed partial class LauncherWindow : Form {
     private string? mainlandRegion;
     private bool controlInGroup = true;
     private Button? hostStart;
+    // The groups this host runs (LocalHosting.ServedGroups). With one, the picker and its row stay hidden.
+    private HostProfile? hostMain;
+    private IReadOnlyList<ServedGroup> servedGroups = [];
+    private readonly ComboBox groupPicker = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 190, Margin = new Padding(0, 4, 8, 3), AccessibleName = "Server" };
+    private readonly Label otherGroups = new() { AutoSize = true, Margin = new Padding(0, 9, 0, 3) };
+    private FlowLayoutPanel? groupRow;
+    private Action<IReadOnlyList<LocalHosting.GroupRegion>>? fillRegions;
+    private bool fillingGroups, readingOtherGroups;
     private ILauncherPresence? presence;
     // Drives SdkPresence on the UI thread; only runs while the companion route is in use.
     private readonly System.Windows.Forms.Timer presencePump = new() { Interval = 100 };
@@ -126,10 +135,11 @@ internal sealed partial class LauncherWindow : Form {
     private readonly List<(Button Button, HostGate Gate)> hostActions = [];
     private readonly List<(ToolStripItem Item, HostGate Gate)> hostMenuActions = [];
     private System.Windows.Forms.Timer? hostPoll, hostIdlePoll;
-    // The self-healing manager (ManagerWiring.cs): hosted here when no headless Civ13.exe --manage holds its lock,
-    // otherwise this window only shows its state and sends it commands. managerStateDir is null without a group.
-    private ManagerHost? manager;
-    private string? managerStateDir;
+    // The self-healing manager of each group, by its config (ManagerWiring.cs): hosted here when no headless
+    // Civ13.exe --manage holds its lock, otherwise this window only shows its state and sends it commands.
+    private readonly Dictionary<string, (string StateDir, ManagerHost? Manager)> managers = new(StringComparer.OrdinalIgnoreCase);
+    // The shown group's records, or null without a group.
+    private string? ManagerStateDir => host?.Control?.Group is { } group && managers.TryGetValue(group.Config, out var entry) ? entry.StateDir : null;
     private readonly HashSet<string> managerLinesShown = [];
     private bool hostControlBusy;
     private bool groupScriptRunning, groupDeployBuilding;
@@ -221,7 +231,7 @@ internal sealed partial class LauncherWindow : Form {
         if (renderTo == null) Shown += async (_, _) => await Startup();
         else Shown += async (_, _) => await RenderTabsTo(renderTo);
         FormClosing += async (_, e) => await StopBotBeforeClosing(e);
-        FormClosed += (_, _) => { phonePanel?.Dispose(); viewPictures?.Dispose(); manager?.Dispose(); waitTimer.Dispose(); hostPoll?.Dispose(); hostIdlePoll?.Dispose(); transport.Dispose(); signInHttp?.Dispose(); teamChat?.Dispose(); voiceSession?.Dispose(); presencePump.Dispose(); presence?.Clear(); presence?.Dispose(); ownedBot.Dispose(); };
+        FormClosed += (_, _) => { phonePanel?.Dispose(); viewPictures?.Dispose(); foreach (var (_, manager) in managers.Values) manager?.Dispose(); waitTimer.Dispose(); hostPoll?.Dispose(); hostIdlePoll?.Dispose(); transport.Dispose(); signInHttp?.Dispose(); teamChat?.Dispose(); voiceSession?.Dispose(); presencePump.Dispose(); presence?.Clear(); presence?.Dispose(); ownedBot.Dispose(); };
         waitTimer.Tick += (_, _) => UpdatePendingWait();
     }
 
@@ -361,6 +371,12 @@ internal sealed partial class LauncherWindow : Form {
             return flow;
         }
         if (group != null) {
+            groupRow = Row("Server");
+            groupRow.Visible = false;
+            groupRow.Controls.Add(groupPicker);
+            otherGroups.MaximumSize = new Size(LogicalToDeviceUnits(720), 0);
+            groupRow.Controls.Add(otherGroups);
+            groupPicker.SelectedIndexChanged += (_, _) => { if (!fillingGroups && groupPicker.SelectedIndex >= 0) ShowGroup(servedGroups[groupPicker.SelectedIndex]); };
             BuildRegionRow(group, Row("Selected region"));
             var all = Row("All regions");
             foreach (var (text, action) in new[] { ("Start", "start"), ("Save and stop", "stop"), ("Restart", "restart"),
@@ -385,10 +401,13 @@ internal sealed partial class LauncherWindow : Form {
                 ("Front door and ports…", () => {
                     // Which region players join first, and every port of the group (GroupPorts, shard_group.py set-gate / ports).
                     if (host?.Control is not { Group: not null } control) return Task.CompletedTask;
-                    using var dialog = new FrontDoorDialog(control, host?.Bot?.Profile, HostLine, host?.Bot != null ? RestartBotForFrontDoor : null);
+                    // The bot watches the main world only.
+                    var bot = control.Group.Beside ? null : host?.Bot;
+                    using var dialog = new FrontDoorDialog(control, bot?.Profile, HostLine, bot != null ? RestartBotForFrontDoor : null);
                     LauncherSkin.Show(dialog, this);
                     return Task.CompletedTask;
                 }, null),
+                ("Station server…", SetUpStation, HostGate.AllIdle),
                 ("Hub names…", () => { ShowHubNames(); return Task.CompletedTask; }, null),
                 ("AI characters…", () => {
                     // Ada and other autopilot runs on this host (AgentRuns, shard_group.py agents): status, logs, stop and restart.
@@ -457,7 +476,7 @@ internal sealed partial class LauncherWindow : Form {
             }, null));
             server.Controls.Add(MoreButton([.. menu]));
         }
-        if (profile.Control is { Group: not null } managed) StartManager(managed);
+        if (group != null) ReadGroups(true);
         if (profile.Control != null) {
             // Group actions poll faster too (ApplyHostGates), so the timer does not depend on the server's own buttons.
             hostPoll = new System.Windows.Forms.Timer { Interval = 5000 };
@@ -473,7 +492,7 @@ internal sealed partial class LauncherWindow : Form {
             server.Controls.Add(phone);
         }
         var details = new LinkLabel { Text = "Setup details", AutoSize = true, Margin = new Padding(8, 8, 0, 3) };
-        details.LinkClicked += (_, _) => MessageBox.Show(this, SetupDetails(profile), "Host server setup", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        details.LinkClicked += (_, _) => MessageBox.Show(this, SetupDetails(profile, servedGroups), "Host server setup", MessageBoxButtons.OK, MessageBoxIcon.Information);
         server.Controls.Add(details);
         page.Enter += async (_, _) => await RefreshHostState(live: false);
         // While the tab is open the board follows the servers by itself; a running action polls faster (hostPoll).
@@ -508,7 +527,7 @@ internal sealed partial class LauncherWindow : Form {
     }
 
     // What host.json set up, kept out of the way of the status board.
-    private static string SetupDetails(HostProfile profile) {
+    private static string SetupDetails(HostProfile profile, IReadOnlyList<ServedGroup> groups) {
         var lines = new List<string> {
             "Game folder: " + profile.GameDirectory,
             "World: " + profile.World + " on port " + profile.Port + " (listed publicly on the BYOND hub)",
@@ -517,6 +536,7 @@ internal sealed partial class LauncherWindow : Form {
         if (profile.Control?.Group is { } group) lines.Add("Region group: " + group.Config + " (every region, deploy and the host service). " +
             "If the world above is one of its regions, it is shown and run as that region.");
         else lines.Add("Update before start: " + (profile.Update is { } update ? $"fast-forward to origin/{update.Branch} and rebuild" : "off"));
+        foreach (var served in groups.Where(served => served.Group.Beside)) lines.Add(served.Name + ": " + served.Group.Config + " (a server of its own, run by the same host service)");
         lines.Add("Civilizationbot: " + (profile.Bot != null ? "started with the server if it is not running; see the Civilizationbot tab" : "not configured"));
         return string.Join(Environment.NewLine + Environment.NewLine, lines);
     }
@@ -563,19 +583,20 @@ internal sealed partial class LauncherWindow : Form {
             picker.Items.Clear();
             foreach (var region in regions) {
                 var ports = region.Port > 0 ? " - port " + region.Port + (region.TransferPort > 0 ? ", travel " + region.TransferPort : "") : "";
-                picker.Items.Add(region.Name + (region.Mainland ? " (mainland)" : "") + ports);
+                picker.Items.Add(region.Name + (region.Mainland && !Alone(regions) ? " (mainland)" : "") + ports);
             }
             var index = keep == null ? 0 : regions.ToList().FindIndex(region => region.Id == keep);
             picker.SelectedIndex = Math.Max(0, index);
             mainlandRegion = regions.FirstOrDefault(region => region.Mainland)?.Id;
-            // host.json's own server is normally one of the regions; if not, the board lists it too.
-            controlInGroup = host is not { } profile || LocalHosting.ServerIsRegion(profile, regions);
+            // host.json's own server is normally one of the main group's regions; if not, the board lists it too.
+            controlInGroup = host is not { } profile || profile.Control?.Group is { Beside: true } || LocalHosting.ServerIsRegion(profile, regions);
         }
+        fillRegions = list => { regions = list; Fill(null); };
         string Chosen() => regions[Math.Max(0, picker.SelectedIndex)].Id;
         Fill(null);
         // Re-read the group config each time the list opens, so a region just added to it can be set up.
         picker.DropDown += (_, _) => {
-            try { var keep = Chosen(); regions = LocalHosting.GroupRegions(group); Fill(keep); }
+            try { var keep = Chosen(); regions = LocalHosting.GroupRegions(host?.Control?.Group ?? group); Fill(keep); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { HostLine("Could not re-read the regions: " + e.Message); }
         };
         // The list and the board show the same choice.
@@ -611,6 +632,9 @@ internal sealed partial class LauncherWindow : Form {
             menu.Add((text, () => GroupAction(action, text, Chosen()), action == "kill" ? HostGate.RegionRescue : HostGate.Region));
         row.Controls.Add(MoreButton([.. menu]));
     }
+
+    // The station is the only world of its group: calling it the mainland would say nothing.
+    private bool Alone(IReadOnlyList<LocalHosting.GroupRegion> regions) => regions.Count == 1 && host?.Control?.Group is { Beside: true };
 
     private async Task Startup() {
         Console.SetOut(ConsoleBridge.LogWriter(log));
@@ -688,6 +712,7 @@ internal sealed partial class LauncherWindow : Form {
     }
 
     private void AddHostTabs(HostProfile profile) {
+        hostMain = profile;
         tabs.TabPages.Add(hostPage = BuildHostPage(profile));
         if (profile.Bot is { } bot) tabs.TabPages.Add(BuildBotPage(bot));
         if (profile.Control is { Group: not null } helpControl) tabs.TabPages.Add(BuildHelpPage(helpControl));
@@ -1028,6 +1053,7 @@ internal sealed partial class LauncherWindow : Form {
                 answer = new ControlAnswer(false, "Status unavailable: " + e.Message, false);
                 serverStatusOutput = "";
             }
+            if (!ReferenceEquals(profile, host)) return; // another group is shown by now; its own read follows
             serverBusy = answer.Busy;
             var text = answer.Message;
             hostStatusProblem = answer.Ok ? null : answer.Message;
@@ -1037,24 +1063,22 @@ internal sealed partial class LauncherWindow : Form {
                 try {
                     var previous = lastGroupStatusAt;
                     var (exit, output, sampledAt) = await Task.Run(() => LocalHosting.GroupStatus(control, live, notBefore: previous));
+                    if (!ReferenceEquals(profile, host)) return;
                     groupSample = sampledAt;
                     group = LocalHosting.ParseGroup("status", exit, output);
                     groupStatusOutput = group.Ok ? output : "";
                     // A failed check cannot displace the last successful observation.
                     if (group.Ok) lastGroupStatusAt = sampledAt ?? DateTimeOffset.UtcNow;
                 } catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException) {
+                    if (!ReferenceEquals(profile, host)) return;
                     group = new ControlAnswer(false, "Group status unavailable: " + e.Message, false);
                     groupStatusOutput = "";
                 }
                 text = text.Length == 0 ? group.Message : text + Environment.NewLine + group.Message;
                 // A failed read keeps the last answer; a failed row keeps just that region's lock.
                 if (group.Ok) busyRegions = HostBoard.BusyRegions(groupStatusOutput, busyRegions);
-                if (group.Ok && HostBoard.MaintenanceFinished(groupStatusOutput) is long finished) {
-                    // A run that ended since the last look, or within the last half hour when the window opens.
-                    if (finished > (seenMaintenanceFinished ?? DateTimeOffset.UtcNow.AddMinutes(-30).ToUnixTimeSeconds()))
-                        _ = StartBotAfterMaintenance();
-                    seenMaintenanceFinished = finished;
-                }
+                if (group.Ok && !control.Group.Beside) FollowMaintenance(groupStatusOutput);
+                _ = ReadOtherGroups();
                 // The group config can change while the launcher is open (a new mainland), so the
                 // board re-reads it with each status instead of keeping the one read at start.
                 try { mainlandRegion = LocalHosting.GroupRegions(control.Group).FirstOrDefault(region => region.Mainland)?.Id ?? mainlandRegion; }
@@ -1080,6 +1104,122 @@ internal sealed partial class LauncherWindow : Form {
         ShowBoard();
     }
 
+    // The main world's daily maintenance: once a run ends, the bot is started if it is stopped.
+    private void FollowMaintenance(string status) {
+        if (HostBoard.MaintenanceFinished(status) is not long finished) return;
+        // A run that ended since the last look, or within the last half hour when the window opens.
+        if (finished > (seenMaintenanceFinished ?? DateTimeOffset.UtcNow.AddMinutes(-30).ToUnixTimeSeconds()))
+            _ = StartBotAfterMaintenance();
+        seenMaintenanceFinished = finished;
+    }
+
+    // Reads which groups this host runs, starts a manager for each and fills the picker, which shows only when
+    // there is a choice. first: the launcher just opened, so what cannot be read is reported.
+    private void ReadGroups(bool first = false) {
+        if (hostMain?.Control is not { Group: { } main } control) return;
+        var (groups, problems) = LocalHosting.ServedGroups(main);
+        if (first) foreach (var problem in problems) HostLine(problem);
+        servedGroups = groups;
+        foreach (var served in groups) StartManager(control with { Group = served.Group }, served);
+        fillingGroups = true;
+        groupPicker.Items.Clear();
+        foreach (var served in groups) groupPicker.Items.Add(served.Name);
+        groupPicker.SelectedIndex = groups.ToList().FindIndex(served => served.Group.Config == host?.Control?.Group?.Config);
+        fillingGroups = false;
+        if (groupRow != null) groupRow.Visible = groups.Count > 1;
+        ShowUpdatesGroup();
+    }
+
+    // Shows another group on this tab: every button, window and setting then acts on it (host.Control.Group).
+    private void ShowGroup(ServedGroup served) {
+        if (hostMain is not { } main || host?.Control?.Group?.Config == served.Group.Config) return;
+        IReadOnlyList<LocalHosting.GroupRegion> regions;
+        try { regions = LocalHosting.GroupRegions(served.Group); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) {
+            HostLine($"Could not show {served.Name}: {e.Message}");
+            ReadGroups();
+            return;
+        }
+        host = LocalHosting.Showing(main, served.Group);
+        // Nothing read from the other group may stay on the board or hold a button.
+        serverStatusOutput = groupStatusOutput = hostStateText = "";
+        hostStatusProblem = null;
+        lastGroupStatusAt = null;
+        hostCheckedAt = default;
+        regionsBehind = null;
+        serverCheck = null;
+        busyRegions = new HashSet<string>();
+        lastBusyRegions = 0;
+        serverBusy = hostControlBusy = false;
+        otherGroups.Text = "";
+        fillRegions?.Invoke(regions);
+        hostBoard?.ShowCards([], null, "");
+        hostBoard?.ShowMessage($"Checking {served.Name}...", false);
+        ShowUpdatesGroup();
+        ApplyHostGates();
+        _ = RefreshHostState(live: false);
+        _ = CheckAllUpdates();
+    }
+
+    // One line on the groups that are not shown, so trouble there is not missed, and the main world's maintenance is
+    // still followed. A fresh snapshot of the host service answers without running a script.
+    private async Task ReadOtherGroups() {
+        if (servedGroups.Count < 2 || readingOtherGroups || hostMain?.Control is not { } control) return;
+        readingOtherGroups = true;
+        var shown = host;
+        try {
+            var lines = new List<string>();
+            foreach (var served in servedGroups.Where(served => served.Group.Config != shown?.Control?.Group?.Config).ToList()) {
+                var output = "";
+                try { (_, output, _) = await Task.Run(() => LocalHosting.GroupStatus(control with { Group = served.Group }, false)); }
+                catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException) { }
+                var cards = HostBoard.Regions(output, null);
+                lines.Add(served.Name + ": " + (cards.Count == 0 ? "no status" : string.Join(", ", HostBoard.Summary(cards).Select(count => count.Text))) + ".");
+                if (!served.Group.Beside) FollowMaintenance(output);
+            }
+            if (ReferenceEquals(shown, host)) otherGroups.Text = string.Join(" ", lines);
+        } finally { readingOtherGroups = false; }
+    }
+
+    // All regions > More > "Station server…": the persistent station as a server of its own beside the main world.
+    // The host script says what it will do first; it leaves the station stopped and the main world running.
+    private async Task SetUpStation() {
+        if (hostMain?.Control is not { Group: not null } control || groupScriptRunning) return;
+        const string Title = "Station server";
+        ServedGroup? station = null;
+        groupScriptRunning = true;
+        ApplyHostGates();
+        try {
+            HostLine("Checking the station server...");
+            var plan = await Task.Run(() => GroupPorts.RunAddStation(control, false));
+            if (!plan.Ok || plan.Problems.Count > 0) {
+                MessageBox.Show(this, GroupPorts.Describe(plan), Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (!plan.Already) {
+                if (MessageBox.Show(this, "Run the persistent orbital station as a server of its own beside the main world?" + Environment.NewLine + Environment.NewLine +
+                        GroupPorts.Describe(plan) + Environment.NewLine + "The host service is then restarted, which leaves the worlds running.",
+                        Title, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+                HostLine("Setting up the station server; making its folder can take a few minutes...");
+                var done = await Task.Run(() => GroupPorts.RunAddStation(control, true));
+                if (!done.Ok || !done.Accepted) { HostLine("The station server was not set up. " + GroupPorts.Describe(done)); return; }
+                var (exit, _) = await RunGroupScript(control, "restart-host", false);
+                HostLine(exit == 0 ? "The station server is set up. Press Start to build and start it."
+                    : $"The station server is set up, but the host service did not restart (exit {exit}). Use Restart host service, then Start.");
+            }
+            ReadGroups();
+            station = servedGroups.FirstOrDefault(served => served.Group.Beside && LocalHosting.GroupRegions(served.Group).Any(region => region.Id == "station"));
+            if (plan.Already) HostLine(string.Join(" ", plan.Steps));
+        } catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException or UnauthorizedAccessException or JsonException or InvalidDataException) {
+            HostLine("Station server: " + e.Message);
+        } finally {
+            groupScriptRunning = false;
+            ApplyHostGates();
+        }
+        // The picker's change shows it.
+        if (station != null) groupPicker.SelectedIndex = servedGroups.ToList().IndexOf(station);
+    }
+
     // Draws the board from the last status lines and the last update check.
     private void ShowBoard() {
         if (host == null || hostBoard == null || hostCheckedAt == default) return;
@@ -1098,8 +1238,8 @@ internal sealed partial class LauncherWindow : Form {
         }
         // A failed check keeps the last rows under its message rather than blanking the board.
         // Only a status that answered can tell that a dismissed problem has gone away.
-        if (managerStateDir != null) {
-            var (withManager, other) = ManagerAdvice.Merge(cards, ManagerView.TryRead(managerStateDir));
+        if (ManagerStateDir is { } managerState) {
+            var (withManager, other) = ManagerAdvice.Merge(cards, ManagerView.TryRead(managerState));
             cards = [.. withManager];
             foreach (var line in other) if (managerLinesShown.Add(line)) HostLine(line);
         }
@@ -1762,7 +1902,7 @@ internal sealed partial class LauncherWindow : Form {
         // A region in the middle of its own action is left unticked: the others need not wait for it.
         bool Busy(string id) => busyRegions.Contains(id) || actingRegions.Contains(id);
         foreach (var region in regions)
-            list.Items.Add(region.Name + (region.Mainland ? " (mainland)" : "") + (Busy(region.Id) ? " (busy now)" : ""),
+            list.Items.Add(region.Name + (region.Mainland && !Alone(regions) ? " (mainland)" : "") + (Busy(region.Id) ? " (busy now)" : ""),
                 only == null ? !Busy(region.Id) : only.Contains(region.Id));
         layout.Controls.Add(list);
         // Val (2026-12-04): update now, even with players online, without waiting out the countdown.
@@ -1784,8 +1924,9 @@ internal sealed partial class LauncherWindow : Form {
         if (LauncherSkin.Show(dialog, this) != DialogResult.OK || list.CheckedIndices.Count == 0) return;
         var chosen = list.CheckedIndices.Cast<int>().Select(index => regions[index].Id).ToList();
         // Every region ticked runs the whole group, so a region added to the config later is never skipped.
-        // From the One region row the ids stay explicit, so a region added meanwhile is never pulled in.
-        await DeployGroup(label, only == null && chosen.Count == regions.Count ? [] : chosen, skipWarning.Checked);
+        // From the One region row the ids stay explicit, so a region added meanwhile is never pulled in; a group
+        // beside the main one always names them (GroupScriptStep).
+        await DeployGroup(label, only == null && chosen.Count == regions.Count && !group.Beside ? [] : chosen, skipWarning.Checked);
     }
 
     // The whole update (deploy.bat): pull, stage the build beside the running worlds, then once every build is
@@ -2323,22 +2464,24 @@ internal sealed partial class LauncherWindow : Form {
     private void HostLine(string line) => Console.WriteLine(line);
 
     // Runs the manager in this window unless a headless one already does; either way the board shows its state.
-    private void StartManager(HostControl control) {
+    private void StartManager(HostControl control, ServedGroup served) {
+        if (managers.ContainsKey(served.Group.Config)) return;
+        var what = served.Group.Beside ? $"Automatic fixes for {served.Name}" : "Automatic fixes";
         try {
-            managerStateDir = ManagerPaths.StateDir(control);
-            manager = ManagerHost.Start(control);
-            HostLine(manager != null ? "Automatic fixes: this launcher runs the manager (records in " + ManagerPaths.Folder(managerStateDir) + ")."
-                : "Automatic fixes: another manager runs (Civ13.exe --manage or another window); this window shows its state.");
+            var stateDir = ManagerPaths.StateDir(control);
+            var manager = ManagerHost.Start(control);
+            managers[served.Group.Config] = (stateDir, manager);
+            HostLine(manager != null ? what + ": this launcher runs the manager (records in " + ManagerPaths.Folder(stateDir) + ")."
+                : what + ": another manager runs (Civ13.exe --manage or another window); this window shows its state.");
         } catch (Exception e) when (e is IOException or InvalidDataException or System.Text.Json.JsonException or UnauthorizedAccessException) {
-            managerStateDir = null;
-            HostLine("Automatic fixes unavailable: " + e.Message);
+            HostLine(what + " unavailable: " + e.Message);
         }
     }
 
     private void ManagerCommand(string cmd, string? region = null, string? finding = null, DateTimeOffset? since = null) {
-        if (managerStateDir == null) { HostLine("Automatic fixes are not set up for this host."); return; }
+        if (ManagerStateDir is not { } stateDir) { HostLine("Automatic fixes are not set up for this host."); return; }
         try {
-            ManagerCommands.Write(managerStateDir, cmd, region, finding, since: since);
+            ManagerCommands.Write(stateDir, cmd, region, finding, since: since);
             HostLine(cmd switch { "pause" => "Automatic fixes paused; status checks continue.", "resume" => "Automatic fixes resumed.",
                 _ => $"Acknowledged {finding} on {region}." });
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { HostLine("Manager command failed: " + e.Message); }

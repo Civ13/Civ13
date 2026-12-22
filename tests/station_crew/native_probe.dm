@@ -484,6 +484,13 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 	var/list/alarms = alarm_checks()
 	pass("air", list("rooms" = rooms, "door_ms" = toggle_ms, "find_all_ms" = find_ms, "alarms" = alarms[1], "alarm_ms" = alarms[2]))
 
+/// How many tasks on Engineering's board carry key.
+/datum/station_crew_probe/proc/alarm_tasks(key)
+	. = 0
+	for (var/list/task in crew_roster().department("engineering").tasks)
+		if (task["alarm"] == key)
+			.++
+
 /// Every air alarm hangs in a named room and is quiet; one whose room loses its air goes off alone with the others there, and goes quiet with its air back. Returns list(how many hang here, milliseconds 100 rounds of that take).
 /datum/station_crew_probe/proc/alarm_checks()
 	var/obj/structure/air_alarm/tried = null
@@ -498,6 +505,13 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 	var/turf/T = tried.watched_turf()
 	var/list/there = R.room_alarms()
 	var/oxygen = R.air.oxygen
+	var/key = "air:[tried.place_name()]"
+	R.air.oxygen = 0
+	T.compartment_breath(tried.storey_fitting)
+	require(alarm_tasks(key) == 1, "the alarm in [tried.place_name()] put [alarm_tasks(key)] tasks on Engineering's board")
+	R.air.oxygen = oxygen
+	R.air()
+	require(!alarm_tasks(key), "the task of the alarm in [tried.place_name()] stays with its air back")
 	var/clock = world.timeofday
 	for (var/i in 1 to 100)
 		R.air.oxygen = 0

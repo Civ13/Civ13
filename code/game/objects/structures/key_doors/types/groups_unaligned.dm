@@ -3,6 +3,10 @@
 /datum/keyslot/anyone
 	code = -1
 
+// The first opening clears it and nothing reads it: no change to the door.
+/datum/keyslot/anyone/persistence_map_rebuilt_var(key)
+	return key == "locked" || ..()
+
 /obj/structure/simple_door/key_door/anyone
 	keyslot_type = /datum/keyslot/anyone
 

@@ -500,12 +500,15 @@
 		to_chat(user, "<span class='warning'>[src] is empty.</span>")
 	update_icon()
 
-/// Swaps the magazine for A while keeping the chambered round, for user. Returns TRUE when done.
+/// Swaps the loaded magazine for A, for user. Returns FALSE, leaving the loaded one in, when A can't be swapped in this way.
 /obj/item/weapon/gun/projectile/proc/tactical_reload(var/obj/item/A as obj, mob/user)
 	if (gun_work_busy) return FALSE
 	if(!can_tactical_reload)
 		return FALSE
-	if(!good_mags.Find(A.type))
+	var/obj/item/ammo_magazine/AM = A
+	if(!istype(AM) || AM.mag_type != MAGAZINE || !takes_magazine(AM) || world.time < user.next_load)
+		return FALSE
+	if(AM.ammo_mag != ammo_mag && ammo_mag != "default")
 		return FALSE
 	if(ammo_magazine)
 		unload_ammo(user)

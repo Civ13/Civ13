@@ -83,7 +83,7 @@ mainland); and every region follows the mainland's epoch.
 2. **Done:** the body plan, `config/space/bodies/moon.json`, and
    `python3 -m tools.space_bodies colonies --plan <plan> --out <new folder>`
    (`tools/space_bodies/colonies.py`). It generates every colony not marked
-   `existing` from its seed (`python3 -m tools.procedural_maps body`), writes `maps/`, `survey/`,
+   `existing` from its seed (`python3 -m tools.procedural_maps body`), writes `maps/`, `heights/`, `survey/`,
    `links.json` and a `group.json` of region entries (no ports), and checks
    the links on the real maps: each linked stretch needs open ground on both
    sides (at least 8 tiles and half the stretch). Links are written once and
@@ -106,7 +106,7 @@ mainland); and every region follows the mainland's epoch.
    ([edge crossings, Vehicles](edge-crossings.md#vehicles)).
 6. A second Moon colony on the live group, after Val agrees to the RAM and
    ports: run the colonies command, commit `maps/space/moon2.dmm` and
-   `config/space/survey/moon2.json` with map renders, and add the `group.json`
+   `config/space/survey/moon2.json` and `maps/heights/space_moon2-1.txt` with map renders, and add the `group.json`
    entry to the group.
 
 Adding any region to the live group, or starting a new world on the host,
