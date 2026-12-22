@@ -1995,6 +1995,7 @@
 #include "code\modules\diet\diet.dm"
 #include "code\modules\divine\divine_avatar.dm"
 #include "code\modules\divine\divine_avatar_look.dm"
+#include "code\modules\divine\divine_avatar_touch.dm"
 #include "code\modules\divine\divine_book.dm"
 #include "code\modules\divine\divine_favour.dm"
 #include "code\modules\divine\divine_god_role.dm"
