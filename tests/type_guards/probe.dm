@@ -59,6 +59,8 @@ var/type_guard_runtime_error = FALSE
 		type_guard_light_desk()
 		type_guard_raider_boat_hatch()
 		type_guard_discord_service()
+		type_guard_frame_registry()
+		type_guard_region_wake()
 	catch(var/exception/e)
 		type_guard_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = type_guard_failures + type_guard_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -322,3 +324,24 @@ var/type_guard_runtime_error = FALSE
 		sleep(1)
 	type_guard_check(islist(asked[2]) && !asked[2]["ok"], "and for the code that links a BYOND account")
 	config.webhook_can_fire = FALSE
+
+/proc/type_guard_frame_registry()
+	var/before = length(vehicle_frames)
+	var/obj/structure/vehicleparts/frame/F = new(locate(20, 5, 1))
+	type_guard_check(istype(F.walls) && F.roof && F.roof_turret, "a new vehicle frame has its walls and roof pictures")
+	type_guard_check(vehicle_frames[F] && vehicle_frames.len == before + 1, "and is among the frames of the world")
+	qdel(F)
+	type_guard_check(length(vehicle_frames) == before, "one deleted whole, as a preview is, leaves them again")
+
+/proc/type_guard_region_wake()
+	var/datum/shard_group/G = shard_group
+	var/list/peer = list("address" = "127.0.0.1:1")
+	var/was = G.enabled
+	G.enabled = TRUE
+	G.peers["probe"] = peer
+	var/chosen = "[G.generation]"
+	type_guard_check(G.admin_wake_selection_current("probe", chosen, peer, "127.0.0.1:1"), "a region chosen from the list of now may be woken")
+	G.generation++
+	type_guard_check(!G.admin_wake_selection_current("probe", chosen, peer, "127.0.0.1:1"), "one chosen from a list read before may not")
+	G.peers -= "probe"
+	G.enabled = was

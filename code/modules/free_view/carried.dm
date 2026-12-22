@@ -12,6 +12,7 @@
 
 /datum/free_view
 	var/list/swing_tiles = list() // tile = as in swings, and the tiles east and north of the pivot it now lies
+	var/list/carried_light = list() // tile = TRUE where a piece was carried into other light, to be lit at the next look
 	var/list/leaning_tiles = list() // tile of a vehicle that has pieces = the degrees it leans, as they are drawn
 
 /// Returns what pictures over T hang on: the deck of a ship or vehicle that carries the tile, or else T itself.
@@ -118,7 +119,8 @@
 				I.loc = D
 			I.layer = tilt_layer(D, piece[6], piece[5]) + (leaning_tiles[D] && ismovable(I.loc) ? lean_layers(I.loc) : 0)
 			piece[8] = locate(lit_by.x + dx, lit_by.y + dy, lit_by.z) || D
-			tile_light(piece[8]) // so its light is watched (look_light())
+			if (tile_light(piece[8]) != piece[9]) // which also has that light watched (look_light())
+				carried_light[piece[8]] = TRUE
 	reader.carried(goes)
 
 /// Moves what is known of buildings on the tiles in goes along with them.
