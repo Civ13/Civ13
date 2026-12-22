@@ -1339,8 +1339,8 @@
     },
     {
       "path": "code/modules/hull_construction/hull_construction.dm",
-      "scope": "/turf/wall/sub_bulkhead/hull/ex_act",
-      "source": "ChangeTurf(/turf/floor/plating)",
+      "scope": "/proc/hull_wall_falls",
+      "source": "W.ChangeTurf(/turf/floor/plating)",
       "count": 1,
       "class": "physical-terrain",
       "why": "A blast that breaks a ground hull wall leaves the plating under it; storey hull walls are loft pieces with their own damage. Verified by tests/station_operatives/run.py."
