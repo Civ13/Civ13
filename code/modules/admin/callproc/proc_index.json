@@ -22865,7 +22865,7 @@
 ":room_exit_key": ["turf/T", "Returns the \"x,y,z\" key of turf T."],
 ":room_name_of": ["atom/A, storey = null", "Returns the name of the room A is in on its own storey (or on storey, when given): a described room's name, else its area's name."],
 ":room_place_key": ["turf/T, storey = 0", "Returns the room index key of T on storey: T itself on the ground, else \"x,y,z,storey\"."],
-":room_plan": ["kind, size, layout = 0, side = \"S\", stone = FALSE, wooden = FALSE", "A ready room as a house plan, or null when there is none like it. layout counts from 0 and goes round when it runs past the last side \"S\", \"N\", \"E\" or \"W\": the wall the door is in stone stone walls, windows and ground floor instead of timber ones wooden a campfire for the stove and wooden shelves for the racks"],
+":room_plan": ["kind, size, layout = 0, side = \"S\", stone = FALSE, wooden = FALSE", "A ready room as a house plan, or null when there is none like it. layout counts from 0 and goes round when it runs past the last side \"S\", \"N\", \"E\" or \"W\": the wall the door is in stone stone walls, windows and ground floor instead of timber ones wooden a campfire for the stove and wooden shelves for the racks; a smithy keeps its anvil"],
 ":room_plan_choices": ["", "The choices for the window: list(\"kinds\" = list(list(id, name, storeys), ...), \"sizes\" = list(list(id, name, width, height), ...)). The width and height are the floor inside the walls with the door to the south."],
 ":room_plan_kind": ["id", "Whether a kind of room is in the list, by its id."],
 ":room_plan_layouts": ["kind, size", "How many layouts a kind of room has in a size: each drawing, and each mirrored."],
