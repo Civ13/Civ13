@@ -341,7 +341,7 @@
 			step = get_step(step, dir)
 			if (!step)
 				break
-			for (var/obj/O in step)
+			for (var/obj/O in storey_contents(step, src))
 				if (O.anchored)
 					O.ex_act(2.0)
 	if (explosion_sound)

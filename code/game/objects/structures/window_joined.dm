@@ -215,13 +215,13 @@
 /proc/joined_window_refresh_around(turf/site)
 	if (!site)
 		return
-	for (var/obj/structure/simple_door/D in site)
+	for (var/obj/structure/simple_door/D in site) // any storey: each window door redraws itself
 		D.window_door_restyle()
 	for (var/checkdir in cardinal)
 		var/turf/T = get_step(site, checkdir)
 		if (!T)
 			continue
-		for (var/atom/movable/part in T)
+		for (var/atom/movable/part in T) // any storey: each wall and window redraws itself
 			if (QDELETED(part))
 				continue
 			if (joined_window_family(part) || (istype(part, /obj/covers) && part:wall))
@@ -516,7 +516,7 @@
 	if (joined_window_at_corner(C))
 		to_chat(user, SPAN_WARNING("Corners take no windows. Cut it into a straight run of wall."))
 		return
-	for (var/obj/O in get_turf(C))
+	for (var/obj/O in storey_contents(get_turf(C), C))
 		if (O != C && (istype(O, /obj/structure/window) || istype(O, /obj/structure/window_frame) || istype(O, /obj/structure/simple_door)))
 			to_chat(user, SPAN_WARNING("Something already fills that part of the wall."))
 			return
@@ -559,14 +559,14 @@
 // its opening (icons/obj/doors/window_fittings_joined.dmi): one state per
 // kind, height and join mask, with the fitting's inside face as its dir.
 
-/// The joined window frame or glazed window on T, or null.
-/proc/joined_window_on(turf/T)
+/// The joined window frame or glazed window on T on who's storey, or null.
+/proc/joined_window_on(turf/T, atom/who)
 	if (!T)
 		return null
-	for (var/obj/structure/window_frame/joined/F in T)
+	for (var/obj/structure/window_frame/joined/F in storey_contents(T, who))
 		if (!QDELETED(F))
 			return F
-	for (var/obj/structure/window/classic/joined/G in T)
+	for (var/obj/structure/window/classic/joined/G in storey_contents(T, who))
 		if (!QDELETED(G))
 			return G
 	return null
@@ -592,7 +592,7 @@
 
 /// Why user can't climb through the casement C in a joined window, or null if they can.
 /proc/joined_window_climb_refusal(obj/structure/simple_door/C, mob/living/user)
-	var/atom/W = joined_window_on(get_turf(C))
+	var/atom/W = joined_window_on(get_turf(C), C)
 	if (!W)
 		return null
 	var/window_height = W:window_height
@@ -607,7 +607,7 @@
 	if (!is_window_door())
 		return
 	var/kind = initial(icon_state)
-	var/atom/W = joined_window_on(get_turf(src))
+	var/atom/W = joined_window_on(get_turf(src), src)
 	var/mask = W ? joined_window_mask(W) : 0
 	if (W && !((mask & (NORTH|SOUTH)) && (mask & (EAST|WEST))))
 		var/window_height = W:window_height

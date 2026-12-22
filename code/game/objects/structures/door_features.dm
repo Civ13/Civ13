@@ -230,7 +230,7 @@
 		to_chat(user, SPAN_WARNING("Something on the other side blocks the slot."))
 		return FALSE
 	user.drop_from_inventory(I)
-	var/obj/receiver = door_mail_receiver(drop, I)
+	var/obj/receiver = door_mail_receiver(drop, I, src)
 	if (receiver)
 		I.forceMove(receiver)
 	else
@@ -240,13 +240,13 @@
 	return TRUE
 
 // A wall mailbox, crate or basket standing under the slot catches the post.
-/// Returns the crate or container on turf T that can receive item I from a mail slot, or null.
-/proc/door_mail_receiver(turf/T, obj/item/I)
-	for (var/obj/structure/closet/crate/C in T)
+/// Returns the crate or container on turf T on door's storey that can receive item I from its mail slot, or null.
+/proc/door_mail_receiver(turf/T, obj/item/I, obj/structure/simple_door/door)
+	for (var/obj/structure/closet/crate/C in storey_contents(T, door))
 		if (C.opened || !closet_has_room(C, I, quiet = TRUE))
 			continue
 		return C
-	for (var/obj/item/weapon/storage/S in T)
+	for (var/obj/item/weapon/storage/S in storey_contents(T, door))
 		if (S.contents.len < S.storage_slots || !S.storage_slots)
 			return S
 	return null
@@ -258,7 +258,8 @@
 	judas_open = open ? TRUE : FALSE
 	if (!state)
 		var/old_opacity = opacity
-		var/new_opacity = !(override_opacity || judas_open)
+		// On a storey a door never blocks sight on the other storeys (storey_fittings.dm).
+		var/new_opacity = !(override_opacity || judas_open || storey_fitting)
 		if (new_opacity != old_opacity)
 			los_invalidate(src, TRUE)
 		opacity = new_opacity

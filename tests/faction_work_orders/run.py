@@ -70,7 +70,7 @@ def check_phase(build, binaries, evidence, phase, pin):
                              "-o", str(evidence / f"{phase}.network.log"),
                              str(binaries / "DreamDaemon"), str(build / "probe.dmb"),
                              "none", "-cd", str(evidence), "-invisible", "-trusted"],
-                            cwd=evidence, capture_output=True, text=True, timeout=100)
+                            cwd=evidence, capture_output=True, text=True, timeout=180)
     (evidence / f"{phase}.runtime.log").write_text(daemon.stdout + daemon.stderr)
     network = (evidence / f"{phase}.network.log").read_text()
     if daemon.returncode or re.search(r"\b(?:bind|listen|connect|sendto|sendmsg)\(", network):

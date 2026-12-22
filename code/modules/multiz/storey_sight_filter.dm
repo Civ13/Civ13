@@ -167,6 +167,8 @@
 /mob/observer/ghost/var/tmp/storey_view_keyed_at = 0
 // The storey this ghost watches when it follows nobody (Storey Up, Storey Down).
 /mob/observer/ghost/var/tmp/storey_view_picked = 0
+// The level its sight was raised to for the storey it watches, or 0.
+/mob/observer/ghost/var/tmp/storey_see_raised = 0
 // Standing still, new things are picked up this often.
 #define GHOST_STOREY_SIGHT_REFRESH 20
 
@@ -181,8 +183,22 @@
 		return storey_of(watched)
 	return storey_view_picked
 
+// A ghost seeing as the living do (Toggle Darkness, Toggle Aghost Sight) sees no
+// further than they would: up to the storey it watches, as someone standing there.
+/// Raises what this ghost sees to the storey it watches, and lowers it again on the ground.
+/mob/observer/ghost/proc/ghost_storey_see_level()
+	if (client && client.admin_player_view) // the player's own level (admin_spectate.dm)
+		return
+	if (see_invisible != SEE_INVISIBLE_LIVING && !(storey_see_raised && see_invisible == storey_see_raised))
+		storey_see_raised = 0
+		return
+	var/level = storey_hide_level(ghost_watched_storey())
+	see_invisible = max(SEE_INVISIBLE_LIVING, level)
+	storey_see_raised = level
+
 /// Hides from this ghost every storey but the one it watches (storey_view_hidden).
 /mob/observer/ghost/proc/ghost_storey_sight_update(force = FALSE)
+	ghost_storey_see_level()
 	if (!client || client.admin_player_view || (!length(loft_pieces) && !storey_view_picked))
 		ghost_storey_sight_clear()
 		return
@@ -358,7 +374,7 @@
 /mob/living/human/storey_sight_basis()
 	var/atom/movable/watched = storey_remote_eye()
 	if (watched)
-		var/watched_storey = storey_of(watched)
+		var/watched_storey = storey_eye_storey(watched)
 		return watched_storey ? list(watched_storey, storey_eye_earth_bound(watched)) : null
 	if (loft_floor && !QDELETED(loft_floor))
 		return loft_floor.storey ? list(loft_floor.storey, loft_floor.earth_bound) : null

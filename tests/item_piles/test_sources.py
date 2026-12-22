@@ -32,7 +32,7 @@ class ItemPileTargetingTest(unittest.TestCase):
                          '!is_type_in_list(I, H.shouldnt_see)', 'los_read_allowed(H, I, "click")'):
             self.assertIn(required, eligible)
         options = proc(PILES, '/proc/item_pile_options(')
-        self.assertIn('for (var/obj/item/I in site)', options)
+        self.assertIn('for (var/obj/item/I in storey_contents(site, H))', options)
         self.assertIn('if (!item_pile_selectable(H, site, I, context, snapshot))', options)
         self.assertIn('options["[options.len + 1]. [display_name]"] = I', options)
         self.assertNotIn('I.contents', options)

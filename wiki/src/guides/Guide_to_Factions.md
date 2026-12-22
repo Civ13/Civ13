@@ -157,6 +157,8 @@ A stockpile is a named patch of floor where your faction keeps one kind of goods
 
 **Counting.** Any member can choose **See the stocks**. Stand in or beside a stockpile to count it. Stacks count by their amount, and goods in unlocked bags, chests and crates count too. Goods behind a wall or a shut door are left out. For the other stockpiles you see the last count, who made it and on what date. The window also lists goods lying loose in your sight that belong in a stockpile.
 
+**Hauling orders.** The leader, or an officer with the stockpiles power, can post a hauling order at the [work board](#the-work-board): an unpaid request for 1 to 100 units to be carried to one stockpile. Any member fills it by picking goods up off the ground and setting them down in that stockpile. Goods taken from a chest, or moved around inside your stockpiles, don't count. Characters working while you are away count too, and an inactive character on **Complete Work Orders** hauls when there is no paid order they can fill.
+
 **Show the borders** tints your faction's stockpiles on your own screen for a minute.
 
 A stockpile does not guard its goods. Anyone who can walk in can take them, so put it behind a lock or a guard.
@@ -165,7 +167,7 @@ A stockpile does not guard its goods. Anyone who can walk in can take them, so p
 
 Your character can work for your faction while you are logged off. It is off until you turn it on.
 
-**Turning it on.** Choose **Works** beside your character on the gateway's **Characters** screen, or **Work** under **While Away** on the **Faction tab**. Each character has their own choice. A faction's leader can also decide whether members may work at all, in the same two places. The leader's choice appears on the Characters screen after they have slept in their bed.
+**Turning it on.** Choose **Works** beside your character on the gateway's **Characters** screen, or **Work** under **While Away** on the **Faction tab**. Each character has their own choice. A faction's leader can also decide whether members may work at all, in the same two places. The leader's choice appears on the Characters screen after they have slept in their bed. While members rest, an inactive character's **Complete Work Orders** job stops too.
 
 **What they do.** About two minutes after you leave, if it is day and there is work to do, your character gets out of bed. They farm the faction's fields, carry loose goods to a stockpile that takes them, and fell the trees in its woodlots, in that order. They eat and drink safe food and drink that they carry or that lies in your stockpiles, warm up at a lit fire in sight, and run from hunting animals. They never fight. At night, or when there is nothing left to do, they go back to their own bed and sleep.
 

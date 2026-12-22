@@ -171,6 +171,13 @@
 	var/obj/structure/loft/built/roof_top/R = storey_roof_top_at(T)
 	return !R || from < R.storey
 
+/// Returns TRUE when stairs or a ladder on T climb from storey or come up to it.
+/proc/storey_stairs_meet(turf/T, storey)
+	for (var/obj/structure/loft_stairs/S in T) // any storey: the storey is checked below
+		if (!QDELETED(S) && (S.from_storey == storey || S.storey == storey))
+			return TRUE
+	return FALSE
+
 /// Returns list(storey from, lean direction) for a ladder user would stand on T, or null with `why[1]` naming the reason.
 /proc/storey_ladder_spot(turf/T, mob/user, list/why)
 	var/problem
@@ -179,7 +186,7 @@
 	var/lean = -1
 	if (!T || T.density || storey_wall_cover_at(T))
 		problem = "You can't stand a ladder there."
-	else if (locate(/obj/structure/loft_stairs) in T)
+	else if (storey_stairs_meet(T, from))
 		problem = "There already are stairs or a ladder there."
 	else if (from && !loft_walkable(T, null, from))
 		problem = "There is no floor up here to stand the ladder on."

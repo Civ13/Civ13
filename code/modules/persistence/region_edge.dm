@@ -775,7 +775,7 @@ var/global/list/region_edge_spans = list()
 /proc/region_edge_arrival_free(turf/T)
 	if (!region_edge_ground(T, TRUE))
 		return FALSE
-	for (var/atom/movable/M in T)
+	for (var/atom/movable/M in storey_contents_at(T, 0))
 		if (M.density && !istype(M, /atom/movable/lighting_overlay))
 			return FALSE
 	return TRUE

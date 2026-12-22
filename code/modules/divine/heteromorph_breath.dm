@@ -94,7 +94,7 @@
 				fire_spread_to(S) // oil_fires.dm: only the far edge sets the ground alight
 		else
 			heteromorph_breath_puff(S, "smoke", "#F2C94C")
-		for (var/mob/living/L in S)
+		for (var/mob/living/L in storey_contents(S, src))
 			if (L == src || L == heteromorph_body || (L in hit))
 				continue
 			hit += L
