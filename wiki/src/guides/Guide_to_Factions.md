@@ -63,7 +63,7 @@ A faction has three layers of authority.
 | Power | Lets the holder |
 | --- | --- |
 | Treasury | Open the strongbox, collect taxes, draw bills and notes |
-| Land register | Register and transfer plots and deeds |
+| Land register | Register and transfer plots and deeds, name [towns](#towns) and mark what belongs to them |
 | Seals | Cut and revoke faction seals |
 | Coin dies | Cut the dies for the faction's coins |
 | Justice | Hold trials, issue warrants and pardons, set cell timers |
@@ -144,9 +144,15 @@ Members can post design sheets on the work board, so everyone knows what the fac
 
 **Posting a building.** Draw it and [peg it out](Guide_to_Construction.md) where it should stand. This works for house plans, rail plans and waterworks. Then hold the sheet at the board and press **Post** or **Propose**.
 
+**A building with no site.** A house plan can also be posted without pegs. Set **A house goes** to **where members who work while away choose**. The site is then set by the first member who pegs out a copy of the sheet, or by a member [working while away](#building-while-away).
+
+**Ordering a room.** **Order a room** needs no sheet. Pick the room (living room, bedroom, kitchen, workshop, store, tavern or meeting hall), its size, and timber or stone. It has no site until someone chooses one, as above.
+
+**Ordering a workshop.** **Order a workshop** asks for an automobile workshop, aircraft hangar, airship yard, submarine pen or shipyard office. It counts as built when any member builds one.
+
 **Posting a vehicle.** Any ship, submarine, land vehicle, plane, airship, train, spacecraft or rocket sheet can be posted. To choose where it is built, stand beside the workshop, slipway or rail works, use the sheet and pick **Mark this as the place to build it**. At the board, enter how many to build.
 
-**Approval.** Plans from the leader, or an officer with the building and vehicle plans power, go up at once. A plan from any other member waits until one of them presses **Approve**. They can also move a plan up the list, pause it or take it down.
+**Approval.** Plans from the leader, or an officer with the building and vehicle plans power, go up at once. A plan from any other member waits until one of them presses **Approve**. They can also move a plan up the list, pause it or take it down. They hear of a new request in chat, and can answer it [from Discord](Guide_to_the_Discord_Bot.md#requests-waiting-for-approval) when they are away.
 
 **Working on a plan:**
 
@@ -222,6 +228,8 @@ Peg a house plan out on the ground and choose **Show the pegs to my faction** on
 - **Which building first:** the plans on the [work board](#plans-what-to-build-next), from the top down. When nothing can be done on one, they work on the next. They leave paused plans alone. Shared pegs that were never posted come last.
 - **Order within a building:** floors, walls and windows, doors, stairs, roofs, then furniture. They pass over what there is no material for.
 - **Log walls:** they notch and chink the walls they raise when a stockpile holds a hatchet and clay, hay or straw.
+- **Buildings with no site:** a member chooses open, dry ground near your stockpiles and within 28 tiles of their bed, then pegs the building out. This takes a blank design sheet, or planks to make one. They keep off roads, fields, stockpiles, plots that somebody holds and land near another faction's stockpiles. The leader, or an officer with the building and vehicle plans power, can press **Choose another site** on the board until the first piece stands.
+- **Workshops:** they build one only when it is ordered on the board. It needs open ground beside a laid power cable, or deep sea for submarines and ships, and one stack in a stockpile that holds all its material. The board says what an order is waiting for.
 - **Left to you:** cellars, lofts, ladders, buttresses, corbels, and things that stand loose, such as stools and barrels.
 
 They won't close the last way between their bed and your stockpiles, so draw a door.
@@ -230,7 +238,7 @@ They won't close the last way between their bed and your stockpiles, so draw a d
 
 Members who work while away can build a vehicle at an automobile workshop. They take a land vehicle posted on the [work board](#the-work-board) first. If none can be built, and there are far more loose goods than they can carry on foot, they design a truck of their own.
 
-- **The workshop:** it needs power, a free bay and a coil of cable laid beside it.
+- **The workshop:** it needs power, a free bay and a coil of cable laid beside it. If your faction needs a truck, has fuel for it and has no workshop, a member proposes one on the work board. Nobody builds it until the leader or an officer approves it.
 - **Materials:** your stockpiles must hold everything the vehicle takes before they start. They make the wheels from steel, and the design sheet from planks if there is no blank one.
 - **Knowledge:** the member needs the same research and skill as a player building that vehicle.
 - **Their own truck:** it is the cheapest one that can pull a full load and burns a fuel you have in store.
@@ -250,6 +258,23 @@ Members who work while away can build a vehicle at an automobile workshop. They 
 - **Everybody:** every member who works while away. Each job starts this way.
 - **Only selected members:** the members you pick from the list.
 - **Nobody:** no one. The members you selected are kept for later.
+
+## Towns
+
+A faction can name its towns and mark the ground and buildings that belong to them. Use **Towns** on the **Faction tab**. Marking is done by the leader, or an officer with the land register power.
+
+**A town is a name, not a claim.** Marking ground locks no doors, stops nobody from building there and adds nothing to your [stake](#stake-and-leading). Two factions can mark the same ground, and both names are shown there. To own land, register it as a [plot](Guide_to_Money.md#land-and-deeds).
+
+- **An area:** stand at one corner and choose **Start an area here**. Walk to the opposite corner and choose **Finish the area here**. Pick a town or name a new one, then name the area, such as *Harbour*. Leave the area's name empty to use the town's name. An area can be up to 128 by 128 tiles.
+- **Growing a town:** stand outside an area, where its new edge should be, and choose **Expand an area to here**. The area stretches to take in that spot. You can also add new areas to the same town at any time.
+- **A building:** stand inside, under its roof, and choose **Name this building**. The rooms joined by inner doors and their walls are marked, with any cellar and upper floors. After rebuilding, name it again with the same name to mark its new shape.
+- **Changes:** stand on the mark and choose **Change a name or mark here** to rename it, rename its town or remove it. A town is gone when its last mark is removed. You can also remove marks left by a faction with nobody alive.
+
+A faction can have 8 towns, each with up to 40 areas and buildings.
+
+**Finding out where you are.** When you walk into a marked area or building, its name, town and faction appear in the **Flavor** chat tab. **Look Around** on the **IC tab** lists the towns you are standing in. Anyone, in a faction or not, can use **Towns** to read the same list, or choose **Show the borders** to tint the edges of every town near them for a minute.
+
+If your [settlement's](#settlements-camp-to-city) hall stands in a town you have named, new characters who choose where to start see that name.
 
 ## Provinces: holding land on a continent
 

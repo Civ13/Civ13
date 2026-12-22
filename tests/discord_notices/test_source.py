@@ -31,7 +31,7 @@ class DiscordNoticeTests(unittest.TestCase):
         self.assertIn('owner_key_account(owner_key)', body)
 
     def test_payload_is_bounded_and_queued_asynchronously(self):
-        body = proc(self.notices, '/proc/discord_notice(owner_key, kind, text, character = null)')
+        body = proc(self.notices, '/proc/discord_notice(owner_key, kind, text, character = null, list/more = null)')
         self.assertIn('if (!webhook_enabled()', body)
         self.assertIn('"text" = copytext(text, 1, DISCORD_NOTICE_TEXT + 1)', body)
         self.assertIn('webhook_send("player_notice", query)', body)

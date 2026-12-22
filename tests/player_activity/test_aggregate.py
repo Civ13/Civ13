@@ -1,11 +1,14 @@
 """Tests for tools/player_activity/aggregate.py on small sample region folders."""
+import contextlib
 import datetime as dt
+import io
 import json
 import os
 import pathlib
 import sqlite3
 import sys
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -220,7 +223,30 @@ class HostSideJob(unittest.TestCase):
     def test_supervise_calls_it(self):
         source = (ROOT / 'scripts/shard-group/shard_group.py').read_text(encoding='utf-8')
         body = source.split('def supervise(group, start=detach):', 1)[1].split('\ndef ', 1)[0]
-        self.assertIn('ingest_player_activity(group)', body)
+        self.assertIn('start_player_activity(group)', body)
+
+    def test_a_slow_read_holds_nothing_up(self):
+        sys.path.insert(0, str(ROOT / 'scripts' / 'shard-group'))
+        import shard_group
+        go, reads = threading.Event(), []
+
+        def slow(group):
+            reads.append(group)
+            go.wait(10)
+            return 3
+
+        group = {'root': 'slow-read-test'}
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            first = shard_group.start_player_activity(group, slow)
+            self.assertIs(shard_group.start_player_activity(group, slow), first)  # one at a time
+            self.assertTrue(first.is_alive())
+            go.set()
+            first.join(10)
+            self.assertEqual(len(reads), 1)
+            self.assertEqual(json.loads(said.getvalue())['player_activity'], 3)
+            shard_group.start_player_activity(group, mock.Mock(side_effect=ValueError('bad line'))).join(10)
+        self.assertIn('bad line', said.getvalue())
 
 
 class WeeklyTotals(unittest.TestCase):
