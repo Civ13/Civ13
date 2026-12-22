@@ -259,11 +259,56 @@ var/global/list/limb_work_words = null
 	var/obj/thing = target
 	if (istype(thing, /obj/structure) && !istype(thing, /obj/structure/vehicle) && !istype(thing, /obj/structure/vehicleparts))
 		var/push = dx > 0 ? 1 : (dx < 0 ? -1 : 0)
-		animate(thing, pixel_w = thing.pixel_w + push, time = 0.5, flags = ANIMATION_PARALLEL)
-		animate(pixel_w = thing.pixel_w, time = 1.5)
+		// Relative, so that it ends where it stood however many strike it at once.
+		animate(thing, pixel_w = push, time = 0.5, flags = ANIMATION_RELATIVE | ANIMATION_PARALLEL)
+		animate(pixel_w = -push, time = 1.5, flags = ANIMATION_RELATIVE)
 
 /// Returns one round of a kind of work as a list of list(time, easing, pose, colour of the bits that fly when it lands).
 /proc/limb_work_strokes(kind, facing)
+	. = limb_work_motions(kind, facing)
+	var/side = facing & (EAST | WEST)
+	var/list/angles = limb_tool_angles(kind, facing)
+	for (var/i = 1 to length(.))
+		var/list/stroke = .[i]
+		if (angles)
+			// What is held up over the shoulder points down the back, which from behind is up the screen.
+			limb_point(stroke[3], facing == NORTH && kind != "sweep" ? min(angles[i], 180 - angles[i]) : angles[i])
+		if (!side)
+			limb_knees_ahead(stroke[3])
+
+/// Returns where a tool points in each stroke of a kind of work, as limb_point() counts it, or null for work that turns nothing about in the hand.
+/proc/limb_tool_angles(kind, facing)
+	var/side = facing & (EAST | WEST)
+	switch (kind)
+		if ("chop")
+			return side ? list(150, 158, 12, 24) : list(125, 0, 20)
+		if ("mine")
+			return side ? list(168, 174, -24, 6) : list(165, 172, 0, 24)
+		if ("dig")
+			return side ? list(-48, -22, 58, -28) : list(0, 20, 66, 20)
+		if ("hammer")
+			return side ? list(125, 0, 45) : list(120, 5, 55)
+		if ("saw")
+			return side ? list(-12, -12) : list(5, 5)
+		if ("wrench")
+			return side ? list(62, -36, 12) : list(70, -10, 35)
+		if ("pry")
+			return side ? list(-24, 48, 10) : list(0, 50, 25)
+		if ("weld")
+			return side ? list(-20, -28) : list(0, 6)
+		if ("sweep")
+			return side ? list(-50, -98) : (facing == NORTH ? list(155, 200) : list(24, -24))
+		if ("till")
+			return side ? list(125, -36, -58) : list(150, 0, 18)
+		if ("reap")
+			return side ? list(-95, -22, -60) : list(78, -38, 20)
+		if ("butcher")
+			return side ? list(-34, -20) : list(0, 15)
+		if ("fish")
+			return side ? list(32, 46) : list(135, 150)
+
+/// Returns the motions limb_work_strokes() finishes.
+/proc/limb_work_motions(kind, facing)
 	var/side = facing & (EAST | WEST)
 	var/f = facing == WEST ? -1 : 1
 	// Down on one knee, or crouched when seen from the front or back.
@@ -481,6 +526,6 @@ var/global/list/limb_work_words = null
 			return list(
 				list(2, "ease", (side ? dance_pose(ra = -20, re = 40, la = -26, le = 44, lean = 10 * f, head = -8 * f) : dance_pose(ra = 30, re = -40, la = 14, le = -30, lean = 9, hip = -2, head = -8)) + brace),
 				list(2, "ease", (side ? dance_pose(ra = -34, re = 20, la = -30, le = 24, lean = -8 * f, head = 10 * f) : dance_pose(ra = 14, re = -30, la = 30, le = -40, lean = -9, hip = 2, head = 8)) + brace))
-	return limb_act_moves(kind, facing, FALSE) || limb_work_strokes("tinker", facing) // limb_drills.dm
+	return limb_act_moves(kind, facing, FALSE) || limb_work_motions("tinker", facing) // limb_drills.dm
 
 #undef WORK_SHORTEST
