@@ -81,13 +81,16 @@ var/fence_joins_runtime = null
 	for (var/style in list("fence", "fence2", "fence3", "picket", "picket2", "picket3", "steel_picket", "steel_picket2", "steel_picket3", "iron_fence"))
 		for (var/piece in list("_post", "_n", "_s", "_e", "_w"))
 			fence_joins_assert("[style][piece]" in fence_icons, "fence_piece_[style][piece]")
-	var/list/railing_icons = icon_states('icons/obj/railings_built.dmi')
 	for (var/path in typesof(/obj/structure/railing/built))
 		var/obj/structure/railing/built/K = path
 		if (!initial(K.railing_joins))
 			continue
 		var/style = initial(K.railing_style)
-		for (var/piece in list("", "_mid", "_post_a", "_post_b", "_gate", "_gate_open"))
+		var/list/railing_icons = icon_states(initial(K.icon))
+		var/list/pieces = list("", "_mid", "_post_a", "_post_b")
+		if (path != /obj/structure/railing/built/gallery_front) // has no gate
+			pieces += list("_gate", "_gate_open")
+		for (var/piece in pieces)
 			fence_joins_assert("[style][piece]" in railing_icons, "railing_piece_[style][piece]")
 
 	// ---- fences (top half of the map) ----
