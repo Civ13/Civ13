@@ -449,5 +449,5 @@
 	if (H.magic_allowed())
 		return TRUE
 	var/key = H.magic_key()
-	to_chat(usr, SPAN_WARNING("[H.real_name] ([length(key) ? key : "no player"]) has not verified a Discord account, so they can't follow a god or learn magic yet. They can verify with the Verify Discord verb."))
+	to_chat(usr, SPAN_WARNING("[H.real_name][divine_staff_client(src) ? " ([length(key) ? key : "no player"])" : ""] has not verified a Discord account, so they can't follow a god or learn magic yet. They can verify with the Verify Discord verb."))
 	return FALSE

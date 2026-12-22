@@ -330,7 +330,7 @@ var/global/list/divine_blessings_here = null
 	attacker.divine_gift_end("law")
 	victim.divine_gift_end("law")
 	attacker.divine_mark(god, god_balance_num("defiler_mark_days", 14)) // divine_avatar.dm
-	to_chat(attacker, SPAN_DANGER("You swore to keep the peace, and you have broken your oath. Something marks you for it."))
+	to_chat(attacker, SPAN_DANGER("You have broken your oath of peace, and now you carry a mark for it."))
 	to_chat(victim, SPAN_WARNING("The oath between you is broken, and not by you."))
 	divine_log_add(god, null, "oath broken", attacker.magic_key(), 0, "[attacker.real_name] struck [victim.real_name]")
 	faith_god_tell(god, "[attacker.real_name] broke their oath of peace with [victim.real_name] and carries your mark.")
