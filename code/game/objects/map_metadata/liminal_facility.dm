@@ -238,7 +238,8 @@
 
 // Places the first threat once its grace has passed and its site is out of
 // sight; a map without a site, or with threats disabled, never gets one. The
-// others of a bigger round come one by one, wherever nobody is looking.
+// others of a bigger round, and all in a Scattered one, come one by one
+// wherever nobody is looking.
 /// Places the threat at time now if one is due and its site is usable. Returns FALSE if not placed.
 /obj/map_metadata/liminal_facility/proc/place_threat(now)
 	var/list/counts = survey()
@@ -248,11 +249,7 @@
 	if (!site)
 		liminal.threat_placed(0)
 		return FALSE
-	if (liminal.threats)
-		site = hidden_tile()
-		if (!site)
-			return FALSE
-	else
+	if (!liminal.threats)
 		// A restored world restarts the round datum, but not its mobs.
 		var/restored = 0
 		for (var/mob/living/M in mob_list)
@@ -262,8 +259,10 @@
 		if (restored)
 			liminal.threat_placed(restored, now)
 			return FALSE
-		if (!threat_site_clear(site))
-			return FALSE
+	if (liminal.threats || liminal.scattered) // someone scattered may stand at the site
+		site = hidden_tile()
+	if (!site || !threat_site_clear(site))
+		return FALSE
 	threat = new threat_type(site)
 	liminal.threat_placed(1, now)
 	log_game("Liminal threat [threat] placed at [site.x],[site.y],[site.z]")

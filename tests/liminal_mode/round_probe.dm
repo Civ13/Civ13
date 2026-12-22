@@ -144,7 +144,7 @@ var/global/datum/liminal_round_probe/liminal_round_probe = new
 	victim.status_flags &= ~GODMODE
 	victim.death()
 	require(R.threats_wanted(M.survey()[1]) == 3, "[R.threats_wanted(M.survey()[1])] creatures wanted for eight people and one death")
-	wait_for("threats_out", 3000, "[R.threats] creatures came")
+	wait_for("threats_out", 1800, "[R.threats] creatures came")
 	var/count = 0
 	for (var/mob/living/simple_animal/L in mob_list)
 		if (istype(L, M.threat_type) && L.stat != DEAD)
