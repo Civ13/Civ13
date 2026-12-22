@@ -25,12 +25,6 @@
 #define TRAFFIC_CLOSE_HEIGHT 1
 #define TRAFFIC_LISTED 12 // contacts the page carries, nearest first
 
-/obj/structure/vehicleparts/axis/aircraft
-	var/tmp/tower_call = null // the last call a tower made to her
-	var/tmp/tower_answer = null // what her pilot answered it
-	var/tmp/datum/weakref/tower_from // the console that called
-	var/tmp/tower_from_run = 0 // that console's tower_runs when it called
-
 /////////////////////////////////////////////////////////////////////////////
 // What she sees
 
@@ -173,76 +167,14 @@
 /////////////////////////////////////////////////////////////////////////////
 // The tower
 
-// A tower's call: everyone aboard hears it, and it stays on the TRAFFIC page.
-/// Delivers a call from console tower to the aircraft.
-/obj/structure/vehicleparts/axis/aircraft/proc/tower_hail(obj/structure/control_tower/tower, words)
-	tower_call = "[capitalize(sea_contact_name(src, null))], [words]."
-	tower_answer = null
-	tower_from = WEAKREF(tower)
-	tower_from_run = tower.tower_runs
-	for (var/mob/living/M in traffic_hearers())
-		to_chat(M, SPAN_NOTICE("<b>Tower:</b> [tower_call]"))
+// The radio itself - a tower's call, how long it stands and the answers - is
+// the same for every craft: space_traffic/traffic_radio.dm.
 
 /// Returns everyone aboard who hears the cockpit's set: the pilot and the crew.
-/obj/structure/vehicleparts/axis/aircraft/proc/traffic_hearers()
+/obj/structure/vehicleparts/axis/aircraft/traffic_hearers()
 	. = crew()
 	if (isliving(driver))
 		. |= driver
-
-// A call stands while the console that made it has run without a break
-// since. Once that console went dark it has forgotten the call and any
-// answer, so her page drops them too.
-/// Returns TRUE while the tower call on her page still stands, and clears one that does not.
-/obj/structure/vehicleparts/axis/aircraft/proc/traffic_call_stands()
-	if (!tower_call)
-		return FALSE
-	var/obj/structure/control_tower/T = tower_from ? tower_from.resolve() : null
-	if (T && !QDELETED(T) && T.on && T.tower_runs == tower_from_run)
-		return TRUE
-	tower_call = null
-	tower_answer = null
-	tower_from = null
-	return FALSE
-
-// The console whose call stands on her page, else any running one that has
-// her on its picture.
-/// Returns the control tower console her answers go to, or null.
-/obj/structure/vehicleparts/axis/aircraft/proc/traffic_tower()
-	if (traffic_call_stands())
-		return tower_from.resolve()
-	for (var/obj/structure/control_tower/other in control_towers())
-		if (!QDELETED(other) && other.tower_sees(src))
-			return other
-	return null
-
-/// Returns the pilot's answers as id = words.
-/proc/traffic_answers()
-	var/static/list/answers
-	if (!answers)
-		answers = list("wilco" = "wilco", "unable" = "unable", "again" = "say again", "land" = "request landing")
-	return answers
-
-/// Sends the pilot's answer id to the tower. Returns a refusal text or null.
-/obj/structure/vehicleparts/axis/aircraft/proc/traffic_answer(id, mob/user)
-	var/words = traffic_answers()[id]
-	if (!words)
-		return "The set has no such answer."
-	if (!transponder())
-		return "She has no transponder to raise a tower with."
-	// Only a landing request opens a talk: the other answers are to a call
-	// that still stands, and go to the console that made it.
-	var/stands = traffic_call_stands()
-	if (id != "land" && !stands)
-		return "No tower call stands to answer."
-	var/obj/structure/control_tower/T = traffic_tower()
-	if (!T)
-		return "No tower answers."
-	if (stands)
-		tower_answer = words
-	T.tower_hear(src, words)
-	for (var/mob/living/M in traffic_hearers())
-		to_chat(M, SPAN_NOTICE("[M == user ? "You call" : "[user] calls"] the tower: \"[capitalize(words)].\""))
-	return null
 
 #undef TRAFFIC_RANGE
 #undef TRAFFIC_NEAR

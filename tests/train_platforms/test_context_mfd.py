@@ -174,6 +174,8 @@ class ContextMfdSources(unittest.TestCase):
     def test_spacecraft_page_drawn_and_followed(self):
         dock = (ROOT / 'code/modules/space/docking_view.dm').read_text(encoding='utf-8')
         self.assertIn("'spacecraft/DOCK'", PAGE)
+        self.assertIn("'spacecraft/TRAFFIC'", PAGE)
+        self.assertEqual(dock.count('list("DOCK", "TRAFFIC")'), 2)
         self.assertIn('/obj/structure/orbit_pod/mfd_kind()', dock)
         self.assertIn('/obj/structure/chart_helm/orbit/mfd_kind()', dock)
         self.assertIn('istype(H.buckled, /obj/structure/orbit_pod)', body(CONTEXT, '/proc/mfd_context_source('))
