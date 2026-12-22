@@ -6,6 +6,7 @@
     "trials": true,
     "holy_war": true,
     "rites": true,
+    "domains": true,
     "saints": true
   },
   "sleep_days": 30,
@@ -68,5 +69,29 @@
     "cure": 60,
     "sicken": 150
   },
-  "saints_max": 5
+  "saints_max": 5,
+  "domain_change_days": 30,
+  "ethos_discount": 0.8,
+  "ethos_surcharge": 1.25,
+  "act_daily": 3,
+  "act_costs": {
+    "sea": 60,
+    "war": 120,
+    "harvest": 120,
+    "death": 75,
+    "craft": 60,
+    "wisdom": 60,
+    "wilds": 60,
+    "sky": 60,
+    "fire": 120,
+    "love": 40,
+    "trickery": 60,
+    "law": 60,
+    "night": 80,
+    "sun": 120,
+    "healing": 75,
+    "trade": 40,
+    "storms": 120,
+    "earth": 60
+  }
 }

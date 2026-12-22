@@ -105,7 +105,7 @@ class NoOpRefresh(unittest.TestCase):
         source = (ROOT / 'code/modules/lighting/lighting_overlay.dm').read_text(encoding='utf-8')
         proc = P.fragment(source, '/atom/movable/lighting_overlay/proc/update_overlay(')
         start = proc.index('\tvar/client_tint =')
-        end = proc.index('\n\t#ifdef OPENDREAM', start)
+        end = proc.index('\n\t// Opt-in masks compose', start)
         body = proc[start:end].replace('if (', 'if(')
         # Give the source projector explicit initializers for the DM locals.
         body = re.sub(r'^(\tvar/TOD_[rgb])$', r'\1 = null', body, flags=re.M)
@@ -183,7 +183,7 @@ class NoOpRefresh(unittest.TestCase):
         source = (ROOT / 'code/modules/lighting/lighting_overlay.dm').read_text(encoding='utf-8')
         proc = P.fragment(source, '/atom/movable/lighting_overlay/proc/update_overlay(')
         start = proc.index('\tvar/current_color = color')
-        setup = proc[start:proc.index('\n\t#ifdef OPENDREAM', start)]
+        setup = proc[start:proc.index('\n\n\tvar/anylums', start)]
         copies = []
 
         class ColorMatrix(Values):
@@ -226,10 +226,6 @@ class NoOpRefresh(unittest.TestCase):
         snapshot = proc[start:proc.index('\tvar/list/L =', start)]
         length_assignment = re.search(r'^\tvar/matrix_len = .+\n', proc, re.M)[0]
         tail=proc[proc.index('\t// Check against last values'):]
-        # Select the BYOND assignment before dropping the presentation guard.
-        tail, selections = re.subn(r'^\t#ifdef OPENDREAM\n[^\n]+\n\t#else\n([^\n]+)\n\t#endif$',
-                                   r'\1', tail, flags=re.MULTILINE)
-        self.assertEqual(selections, 1)
         tail='\n'.join(line for line in tail.splitlines() if not line.strip().startswith('#'))+'\n'
         if replace:
             self.assertIn(replace[0], tail)

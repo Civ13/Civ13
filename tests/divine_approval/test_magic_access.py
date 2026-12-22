@@ -25,7 +25,7 @@ class MagicAccess(unittest.TestCase):
         self.assertNotIn('magic_whitelist', ADMIN_VERBS)
         self.assertFalse((ROOT / 'code/modules/divine/magic_whitelist.dm').exists())
         self.assertFalse((ROOT / 'code/modules/admin/verbs/magic_whitelist.dm').exists())
-        self.assertFalse((ROOT / 'tools/opendream-client/native/MagicWhitelist.cs').exists())
+        self.assertFalse((ROOT / 'tools/launcher/native/MagicWhitelist.cs').exists())
         import shard_group
         self.assertNotIn('magic-whitelist', shard_group.GROUP_ACTIONS)
         self.assertEqual(('admins.txt',), shard_group.FRONT_FILES)

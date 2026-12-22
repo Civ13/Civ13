@@ -57,6 +57,8 @@
 	if (coeff >= CRAFT_MASTERWORK_FROM && prob(round((coeff - 1.5) * 20)))
 		master = TRUE
 		factor += CRAFT_MASTERWORK_BONUS
+	if (istype(H))
+		factor += H.divine_craft_bonus() // divine_domains.dm
 	return list(round(factor, 0.01), master)
 
 /// TRUE when I should take a maker's quality: a single crafted item, not a stack.

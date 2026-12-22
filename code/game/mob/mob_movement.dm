@@ -71,7 +71,7 @@
 /// Returns the total movement slowdown from the weight of what this human carries. Fills report with details when given.
 /mob/living/human/proc/carried_movement_slowdown(list/report = null)
 	var/weight = 0
-	var/reference = movement_carry_reference(getStatCoeff("strength"))
+	var/reference = movement_carry_reference(getStatCoeff("strength")) * divine_carry_m() // divine_domains.dm
 	var/heavy = FALSE
 	for (var/obj/item/I in contents)
 		if (I.heavy)
@@ -1584,41 +1584,6 @@
 		for(var/obj/item/drone_controller/RC in mob.contents)
 			if(mob.using_drone)
 				RC.stop_move_drone()
-
-
-/// this is a wrapper that checks if the game is running in OpenDream,
-/// if YES: Run our own implementation of walk_away(), since it is not implemented
-/// if NO: Run the normal walk_away() proc
-/atom/var/walk_id = 0
-
-/// Walks this atom away from Trg up to Max tiles, emulating the built-in walk_away on OpenDream.
-/atom/proc/walk_away_od(atom/Trg, Max=5, Lag=0, Speed=0)
-	set waitfor = FALSE
-	#ifndef OPENDREAM
-	walk_away(Trg, Max, Lag, Speed)
-	return
-	#endif
-	#ifdef OPENDREAM
-	walk(src, 0) // Halts any built-in walk loop to mimic BYOND
-	
-	if(!Trg) return
-	
-	var/current_walk_id = rand(1, 100000)
-	src.walk_id = current_walk_id
-	
-	// Loop continuously in the background
-	while(src && Trg && src.walk_id == current_walk_id)
-		if(get_dist(src, Trg) > Max)
-			break
-		
-		step_away(src, Trg)
-		
-		// Wait for the lag, or fallback to world.tick_lag if 0 
-		if(Lag > 0)
-			sleep(Lag)
-		else
-			sleep(world.tick_lag)
-	#endif
 
 /// Alt+direction: a press nudges 2 pixels at once; holding the chord past
 /// FINE_OFFSET_GLIDE_DELAY slides by offset at the ordinary walking or running
