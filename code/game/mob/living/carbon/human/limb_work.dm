@@ -259,8 +259,9 @@ var/global/list/limb_work_words = null
 	var/obj/thing = target
 	if (istype(thing, /obj/structure) && !istype(thing, /obj/structure/vehicle) && !istype(thing, /obj/structure/vehicleparts))
 		var/push = dx > 0 ? 1 : (dx < 0 ? -1 : 0)
-		animate(thing, pixel_w = thing.pixel_w + push, time = 0.5, flags = ANIMATION_PARALLEL)
-		animate(pixel_w = thing.pixel_w, time = 1.5)
+		// Relative, so that it ends where it stood however many strike it at once.
+		animate(thing, pixel_w = push, time = 0.5, flags = ANIMATION_RELATIVE | ANIMATION_PARALLEL)
+		animate(pixel_w = -push, time = 1.5, flags = ANIMATION_RELATIVE)
 
 /// Returns one round of a kind of work as a list of list(time, easing, pose, colour of the bits that fly when it lands).
 /proc/limb_work_strokes(kind, facing)

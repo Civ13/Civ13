@@ -538,6 +538,7 @@ var/global/list/dance_hold_cache = null
 //   x, y    pixels the whole dancer stands from their spot
 //   spin    degrees the whole body turns clockwise about the waist: 90 lies on its side, 180 stands on its hands or head
 //   r_short, l_short, r_ashort, l_ashort   pixels a leg or an arm is drawn shorter, pointing at the viewer or away
+//   r_lift, l_lift    from the front, pixels a knee comes up towards the viewer, with the shin hanging from it
 //   steady  1 keeps the trunk level however the legs bend, with the legs stretched to reach the ground
 //   swish   degrees the skirt swings
 //   r_aim, l_aim      1 points a held thing where the angle says, instead of along the forearm (limb_acts.dm)
@@ -578,21 +579,22 @@ var/global/list/dance_hold_cache = null
 		var/length = 1 - P["[s]_short"] / (DANCE_HIP_Y - DANCE_FOOT_Y)
 		if (P["steady"] == 1)
 			length *= min(1.12, 1 / max(0.8, cos(thigh)))
-		var/list/knee = dance_turned(0, (DANCE_KNEE_Y - DANCE_HIP_Y) * length, thigh)
+		var/thigh_length = side ? length : length + P["[s]_lift"] / (DANCE_KNEE_Y - DANCE_HIP_Y)
+		var/list/knee = dance_turned(0, (DANCE_KNEE_Y - DANCE_HIP_Y) * thigh_length, thigh)
 		knee[1] += hip_x + sway
 		knee[2] += DANCE_HIP_Y
 		var/list/foot = dance_turned(0, (DANCE_FOOT_Y - DANCE_KNEE_Y) * length, shin)
 		low = min(low, knee[2] + foot[2])
 		spread += thigh * sign[s]
-		legs[s] = list(hip_x, thigh, shin, knee, list(knee[1] + foot[1], knee[2] + foot[2]), length)
+		legs[s] = list(hip_x, thigh, shin, knee, list(knee[1] + foot[1], knee[2] + foot[2]), length, max(0.2, thigh_length))
 	var/drop = P["steady"] ? 0 : (DANCE_FOOT_Y - low) * (1 - P["float"])
 	var/list/ends = list()
 	for (var/s in legs)
 		var/list/L = legs[s]
 		ends += list(list(L[5][1], L[5][2] + drop), list(L[4][1], L[4][2] + drop))
 		var/list/knee = L[4]
-		out["[s]_thigh"] = dance_joint_matrix(L[1], DANCE_HIP_Y, list(L[1] + sway, DANCE_HIP_Y + drop), L[2], 1, L[6])
-		out["[s]_shin"] = dance_joint_matrix(L[1], DANCE_KNEE_Y, list(knee[1], knee[2] + drop), L[3], 1, L[6])
+		out["[s]_thigh"] = dance_joint_matrix(L[1], DANCE_HIP_Y, list(L[1] + sway, DANCE_HIP_Y + drop), L[2], 1, L[7])
+		out["[s]_shin"] = dance_joint_matrix(L[1], DANCE_KNEE_Y, list(knee[1], knee[2] + drop), L[3], P["[s]_lift"] && !side ? max(1, L[6]) : 1, L[6]) // a boot lifted at the viewer is nearer
 	var/list/waist = list(mid + sway, DANCE_WAIST_Y + drop)
 	var/lean = P["lean"]
 	out["torso"] = dance_joint_matrix(mid, DANCE_WAIST_Y, waist, lean)
@@ -703,7 +705,7 @@ var/global/list/dance_moves_kept = null
 
 /// Returns a text that is the same for two poses that look the same.
 /proc/dance_pose_key(list/P)
-	return "[P["hip"]] [P["lean"]] [P["head"]] [P["nod"]] [P["r_arm"]] [P["r_elbow"]] [P["l_arm"]] [P["l_elbow"]] [P["r_leg"]] [P["r_knee"]] [P["l_leg"]] [P["l_knee"]] [P["hop"]] [P["flare"]] [P["x"]] [P["y"]] [P["spin"]] [P["squash"]] [P["r_short"]] [P["l_short"]] [P["r_ashort"]] [P["l_ashort"]] [P["steady"]] [P["swish"]] [P["float"]] [P["tip"]] [P["r_aim"]] [P["l_aim"]] [P["r_angle"]] [P["l_angle"]]"
+	return "[P["hip"]] [P["lean"]] [P["head"]] [P["nod"]] [P["r_arm"]] [P["r_elbow"]] [P["l_arm"]] [P["l_elbow"]] [P["r_leg"]] [P["r_knee"]] [P["l_leg"]] [P["l_knee"]] [P["hop"]] [P["flare"]] [P["x"]] [P["y"]] [P["spin"]] [P["squash"]] [P["r_short"]] [P["l_short"]] [P["r_ashort"]] [P["l_ashort"]] [P["r_lift"]] [P["l_lift"]] [P["steady"]] [P["swish"]] [P["float"]] [P["tip"]] [P["r_aim"]] [P["l_aim"]] [P["r_angle"]] [P["l_angle"]]"
 
 /// Returns a text for all that shapes this person's poses besides the pose itself, or null when theirs can't be shared.
 /obj/effect/dance_rig/proc/pose_holder_key(list/P, list/other)
@@ -772,7 +774,7 @@ var/global/list/dance_moves_kept = null
 
 /// Works out joint name = list of list(transform, share of the time) for a move from one pose to another.
 /obj/effect/dance_rig/proc/work_out_move(list/from, list/target, kind)
-	var/list/keys = list("hip", "lean", "head", "nod", "r_arm", "r_elbow", "l_arm", "l_elbow", "r_leg", "r_knee", "l_leg", "l_knee", "hop", "flare", "x", "y", "spin", "squash", "r_short", "l_short", "r_ashort", "l_ashort", "steady", "swish", "float", "tip", "r_aim", "l_aim", "r_angle", "l_angle")
+	var/list/keys = list("hip", "lean", "head", "nod", "r_arm", "r_elbow", "l_arm", "l_elbow", "r_leg", "r_knee", "l_leg", "l_knee", "hop", "flare", "x", "y", "spin", "squash", "r_short", "l_short", "r_ashort", "l_ashort", "r_lift", "l_lift", "steady", "swish", "float", "tip", "r_aim", "l_aim", "r_angle", "l_angle")
 	var/widest = 0
 	for (var/s in list("r", "l"))
 		widest = max(widest, abs(target["[s]_arm"] - from["[s]_arm"]), abs(target["[s]_arm"] + target["[s]_elbow"] - from["[s]_arm"] - from["[s]_elbow"]))
