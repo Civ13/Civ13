@@ -58,7 +58,7 @@ class Mosaics(unittest.TestCase):
             self.assertIn('"%s" = list(' % node, SOURCE)
 
     def test_home_and_mood_hooks(self):
-        self.assertIn('mosaic_covers(T))', read('code/game/mob/living/carbon/human/home_comfort.dm'))
+        self.assertIn('mosaic_covers(T)', read('code/game/mob/living/carbon/human/home_comfort.dm'))
         self.assertIn('istype(S, /obj/structure/mosaic_floor)', read('code/game/mob/living/carbon/human/mood_living.dm'))
 
     def test_covers_reaches_the_largest_mosaic(self):

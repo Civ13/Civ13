@@ -487,6 +487,25 @@
 
 /client/var/tmp/list/turret_images_shown
 
+#define VEHICLE_PARTS_MANY 4000 // from this many on, looking around is quicker
+var/global/list/vehicle_frames = null // lazy: every vehicle frame in the world = TRUE
+var/global/list/vehicle_turrets = null // lazy: every turret in the world = TRUE
+
+/// Returns what of these vehicle parts (vehicle_frames or vehicle_turrets) stands within dist tiles of at. Players ask this at every step, and going through all that lies around them takes far longer than going through the vehicles.
+/proc/vehicle_parts_near(list/parts, dist, turf/at)
+	. = list()
+	if (!at || !length(parts))
+		return
+	if (parts.len > VEHICLE_PARTS_MANY)
+		for (var/obj/structure/P in range(dist, at))
+			if (parts[P])
+				. += P
+		return
+	for (var/obj/structure/P as anything in parts)
+		if (P && P.z == at.z && isturf(P.loc) && abs(P.x - at.x) <= dist && abs(P.y - at.y) <= dist)
+			. += P
+#undef VEHICLE_PARTS_MANY
+
 /// Updates which turret roofs are hidden from this human's client.
 /mob/living/human/proc/process_turret_roofs()
 	if (!client)
@@ -528,7 +547,7 @@
 				hidden_roofs[T] = TRUE
 
 	var/list/want = list()
-	for (var/obj/structure/turret/T in range(view_dist, view_loc))
+	for (var/obj/structure/turret/T in vehicle_parts_near(vehicle_turrets, view_dist, view_loc))
 		if (T.turret_image)
 			want[T.turret_image] = TRUE
 		if (T.turret_roof_image && !hidden_roofs[T])
@@ -589,7 +608,7 @@
 		var/obj/structure/vehicleparts/frame/found
 		for (var/obj/structure/vehicleparts/frame/FRL in loc)
 			found = FRL
-		for (var/obj/structure/vehicleparts/frame/FR in range(view_dist, view_loc))
+		for (var/obj/structure/vehicleparts/frame/FR in vehicle_parts_near(vehicle_frames, view_dist, view_loc))
 			if (found && (FR.axis == found.axis || FR == found) && !(buckled && looking))
 				// Someone up on the roof or the upper deck sees what they stand on, not the seats under it.
 				if (FR.roof && FR.axis && riding == FR.axis)

@@ -77,6 +77,8 @@
 	var/list/pieces = free_view_take_along(raised, goes)
 	var/list/times = free_view_take_along(scanned, goes)
 	var/list/read = free_view_take_along(sites, goes)
+	var/list/stamped = free_view_take_along(stamps, goes)
+	var/list/marked = free_view_take_along(marks, goes)
 	var/list/turning = free_view_take_along(swing_tiles, goes)
 	var/list/leaning = free_view_take_along(leaning_tiles, goes)
 	var/list/gone = list()
@@ -89,12 +91,18 @@
 			raised -= D
 		scanned -= D
 		sites -= D
+		stamps -= D
+		marks -= D
 	if (gone.len && owner)
 		owner.images -= gone
 	for (var/turf/D as anything in times)
 		scanned[D] = times[D]
 	for (var/turf/D as anything in read)
 		sites[D] = read[D]
+	for (var/turf/D as anything in stamped)
+		stamps[D] = stamped[D]
+	for (var/turf/D as anything in marked)
+		marks[D] = marked[D]
 	for (var/turf/D as anything in turning)
 		swing_tiles[D] = turning[D]
 	for (var/turf/D as anything in leaning)
