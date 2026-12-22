@@ -22,6 +22,8 @@
 	wall_state = "roman"
 	wall_name = "stone wall"
 	wall_desc = "Pale blocks lined with hard red plaster to keep the water in."
+	clue = "arms"
+	records = list("column" = "engineering", "sluice" = "engineering", "pipes" = "natural_science", "inscription" = "mathematics", "scrolls" = "mathematics", "keeper" = "medicine", "paymaster" = "military", "nymph" = "engineering")
 	rubble_tint = "#e8e0d0"
 	climates = list("semiarid", "savanna", "temperate")
 	owner_marks = FALSE

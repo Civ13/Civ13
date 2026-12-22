@@ -585,6 +585,7 @@ var/global/list/fishing_grounds_published = null
 		to_chat(H, SPAN_NOTICE(spear ? "You spear \a [caught]!" : "You land \a [caught]!"))
 	if (!spear)
 		H.adaptStat("dexterity", 1)
+		ruin_map_found_fishing(H) // ruin_maps.dm
 	return landed.len
 
 // ---- From a ship ----
