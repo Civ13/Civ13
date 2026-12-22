@@ -85,7 +85,7 @@ var/global/list/extraction_account_read_leases = list()
 	if (!islist(P)) return FALSE
 	if (!isnull(P["garage"]) && !valid_garage(P["garage"])) return FALSE
 	if (!isnull(P["garage_purchase"]) && !valid_garage_purchase(P["garage_purchase"])) return FALSE
-	if (!extraction_rooms_valid(P)) return FALSE
+	if (!extraction_rooms_valid(P) || !extraction_money_valid(P)) return FALSE
 	var/list/stash = P["stash"]
 	return P["schema"] == EXTRACTION_STORE_VERSION && P["owner"] == owner && isnum(P["revision"]) && P["revision"] >= 0 && round(P["revision"]) == P["revision"] && isnum(P["level"]) && P["level"] >= 1 && P["level"] <= 4 && round(P["level"]) == P["level"] && islist(stash) && stash.len <= 64 && (P["state"] == "home" || P["state"] == "raid") && isnum(P["raid_sequence"]) && P["raid_sequence"] >= 0 && round(P["raid_sequence"]) == P["raid_sequence"]
 
@@ -462,4 +462,23 @@ var/global/list/extraction_account_read_leases = list()
 			if (!recipe || job["room"] != recipe["room"] || busy[job["room"]] || extraction_room_level(P, job["room"]) < recipe["level"]) return FALSE
 			if (!istext(job["id"]) || length(job["id"]) != 32 || !istext(job["done"]) || !digits.Find(job["done"])) return FALSE
 			busy[job["room"]] = TRUE
+	return TRUE
+
+// Optional "money" (cash box: currency -> whole amount, Bitcoin in millionths)
+// and "exchange" (euros of value changed on one day) fields.
+/// Returns TRUE when the cash box and daily exchange total of profile P are valid.
+/proc/extraction_money_valid(list/P)
+	var/list/money = P["money"]
+	if (!isnull(money))
+		if (!islist(money) || money.len > 6) return FALSE
+		for (var/currency in money)
+			if (!(currency in list("RUB", "EUR", "USD", "GBP", "XAU", "BTC"))) return FALSE
+			var/held = money[currency]
+			if (!isnum(held) || held < 0 || held > 10000000 || round(held) != held) return FALSE
+	var/list/exchange = P["exchange"]
+	if (isnull(exchange)) return TRUE
+	if (!islist(exchange) || exchange.len != 2) return FALSE
+	for (var/key in list("day", "used"))
+		var/value = exchange[key]
+		if (!isnum(value) || value < 0 || value > 1000000 || round(value) != value) return FALSE
 	return TRUE
