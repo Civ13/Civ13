@@ -296,7 +296,7 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 // exact pays back a sum taken for a purchase that fell through.
 /// Pays S's account credits into their cash box in roubles. Returns FALSE when that has to wait.
 /obj/map_metadata/extraction_survival/proc/settle_credits(datum/extraction_session/S, exact = 0)
-	var/owed = min(game_credits(S), EXTRACTION_TRADE_MAX_BASE)
+	var/owed = exact ? game_credits(S) : min(game_credits(S), EXTRACTION_TRADE_MAX_BASE)
 	if (owed < 1) return TRUE
 	var/pay = exact ? exact : exchange_rates.payout("RUB", owed)
 	if (!pay || !trader_commit(S, list(), list(), list(), -owed, null, list("RUB" = pay))) return FALSE
@@ -322,7 +322,7 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 /proc/extraction_rate_text(currency, euros)
 	if (currency == "EUR") return ""
 	var/rate = currency_price_text(currency, 1 / exchange_rates.rate(currency))
-	return " (€[num2text(round(euros, 0.01), 8)] at [rate] [currency == "RUB" ? "roubles" : "a [real_currencies()[currency]["one"]]"])"
+	return " (€[fixed_number(euros, 2)] at [rate] [currency == "RUB" ? "roubles" : "a [real_currencies()[currency]["one"]]"])"
 
 /// Takes price from session S and delivers the product described by entry, as one account snapshot. Returns FALSE on failure.
 /obj/map_metadata/extraction_survival/proc/trader_deliver(datum/extraction_session/S, list/entry, price, currency)

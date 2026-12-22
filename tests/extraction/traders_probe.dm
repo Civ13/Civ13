@@ -264,6 +264,8 @@
 	foreign["money"]["SUR"] = 5
 	worse["exchange"] = list("day" = 1, "used" = -5)
 	equipment_assert(M.accounts.store.valid_profile(S.profile, S.owner) && !M.accounts.store.valid_profile(bad, S.owner) && !M.accounts.store.valid_profile(worse, S.owner) && !M.accounts.store.valid_profile(foreign, S.owner), "an oversized cash box and a negative daily total are refused")
+	var/roubles_before = M.money_total(S, "RUB")
+	equipment_assert(M.trader_commit(S, list(), list(), list(), 60000) && M.settle_credits(S, 1230) && !M.game_credits(S) && M.money_total(S, "RUB") == roubles_before + 1230, "a large failed purchase is refunded once, with no credits left over")
 	var/euros = M.money_total(S, "EUR")
 	var/bitcoin = M.money_total(S, "BTC")
 	equipment_assert(M.release(S) && M.admit(H), "the money survives release and reload")
