@@ -65,6 +65,20 @@ var/list/sun_shadows_probe_latitudes = list(35, -20, 45, 50, 25, 2, 40)
 	while (sun_shadows_busy)
 		sleep(1)
 
+// Sets the cloud over the whole probe world and lets the shadows follow it.
+/proc/sun_shadows_probe_cloud(cover)
+	for (var/i in 1 to weather_air.cloud.len)
+		weather_air.cloud[i] = cover
+	cloud_shadows_next = 0
+	cloud_shadows_step()
+	while (cloud_shadows_busy)
+		sleep(1)
+
+/proc/sun_shadows_probe_pool(obj/effect/sun_tree_shadow/S)
+	for (var/O in S.overlays)
+		if (O:icon_state == "pool")
+			return O
+
 /proc/sun_shadows_probe_run()
 	// Equinox at 45 north: due south at noon, 45 degrees up.
 	var/list/A = sun_position(45, 0, 0.5)
@@ -258,6 +272,36 @@ var/list/sun_shadows_probe_latitudes = list(35, -20, 45, 50, 25, 2, 40)
 	qdel(R2)
 	sun_shadows_probe_assert(!(R2 in sun_shadow_casters), "rock_destroy_unregisters")
 	sun_shadows_probe_assert(!sun_shadows_probe_shadows(T1) && !T1.sun_shadow_overlay && !sun_tree_angles, "night_clears")
+	// Cloud fades the shadows, and they come back when it clears.
+	time_of_day = "Midday"
+	sun_shadows_probe_phase("Midday")
+	weather_air = new
+	sun_shadows_probe_cloud(0)
+	var/obj/effect/sun_tree_shadow/crisp = T1.sun_shadow_overlay
+	sun_shadows_probe_assert(crisp && crisp.sun_cast[1] == "tree", "clear_sky_crisp")
+	sun_shadows_probe_cloud(0.2)
+	sun_shadows_probe_assert(T1.sun_shadow_overlay == crisp, "broken_cloud_changes_nothing")
+	sun_shadows_probe_cloud(0.5)
+	var/obj/effect/sun_tree_shadow/half = T1.sun_shadow_overlay
+	sun_shadows_probe_assert(half != crisp && half.alpha < crisp.alpha && half.alpha > crisp.alpha * 0.4, "half_cloud_fades_shadow")
+	sun_shadows_probe_cloud(1)
+	var/obj/effect/sun_tree_shadow/faint = T1.sun_shadow_overlay
+	sun_shadows_probe_assert(sun_shadows_probe_shadows(T1) == 1 && faint.alpha > 0 && faint.alpha < half.alpha && faint.alpha <= crisp.alpha * 0.11, "overcast_faint_shadow")
+	sun_shadows_probe_assert(faint.icon_state == crisp.icon_state && faint.layer == crisp.layer && faint.plane == crisp.plane && !faint.mouse_opacity && !faint.should_save && faint.overlays.len == crisp.overlays.len, "faint_is_the_same_shadow")
+	var/image/crisp_pool = sun_shadows_probe_pool(crisp)
+	var/image/faint_pool = sun_shadows_probe_pool(faint)
+	sun_shadows_probe_assert(crisp_pool && faint_pool && faint_pool.alpha < crisp_pool.alpha && faint_pool.alpha >= crisp_pool.alpha * 0.45, "shade_under_the_crown_stays")
+	sun_shadows_probe_assert(T2.sun_shadow_overlay == faint, "faint_shadow_shared")
+	sun_shadows_probe_assert(faint.sun_turned_twin(90) == crisp.sun_turned_twin(90).cloud_softened(4), "turned_view_faint_too")
+	// A new sun casts its shadows under the cloud that is there.
+	time_of_day = "Morning"
+	sun_shadows_probe_phase("Morning")
+	sun_shadows_probe_assert(T1.sun_shadow_overlay != faint && T1.sun_shadow_overlay.sun_cast[1] == "cloud", "new_sun_under_cloud")
+	time_of_day = "Midday"
+	sun_shadows_probe_phase("Midday")
+	sun_shadows_probe_cloud(0)
+	sun_shadows_probe_assert(T1.sun_shadow_overlay == crisp && T2.sun_shadow_overlay == crisp, "clearing_sharpens")
+	weather_air = null
 	// The season turning moves the sun on the next phase.
 	sun_shadows_probe_phase("Midday")
 	var/list/spring_noon = sun_tree_angles
