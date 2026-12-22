@@ -44,6 +44,21 @@
 	desc = "Dark, packed grey grit at the bottom of an old impact."
 	color = "#6c6a68"
 
+/turf/floor/dirt/dust/regolith/lunar/crater/rille
+	name = "rille floor"
+	desc = "The floor of a winding trench that lava cut long ago."
+	color = "#605f61"
+
+/turf/floor/dirt/dust/regolith/lunar/mare
+	name = "dark plain"
+	desc = "Smooth, dark dust over an old lava flow. Nothing grows in it."
+	color = "#7a797a"
+
+/turf/floor/dirt/dust/regolith/lunar/ejecta
+	name = "bright ejecta"
+	desc = "Pale, broken rock thrown out by an impact."
+	color = "#b4b2ac"
+
 // Outdoor area for a Moon region map.
 /area/caribbean/nomads/barren/moon
 	name = "Grey Plain"
