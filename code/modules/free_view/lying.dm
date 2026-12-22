@@ -38,7 +38,6 @@
 		var/list/had = shown[A]
 		if (!had || had[FREE_PIC_STANDS])
 			continue
-		lay_hung(A)
 		if (had[FREE_PIC_DIR] == A.dir || QDELETED(A))
 			continue
 		gone += had[FREE_PIC_IMAGE]

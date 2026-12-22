@@ -541,8 +541,6 @@
 			fresh += pic[FREE_PIC_IMAGE]
 			kept[A] = pic
 			take_tree(A)
-			if (!stands)
-				lay_hung(A)
 	for (var/atom/A as anything in shown)
 		if (!kept[A])
 			gone += shown[A][FREE_PIC_IMAGE]
@@ -654,7 +652,6 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 			var/image/L = pic[FREE_PIC_IMAGE]
 			. += L.appearance
 			if (ismovable(A))
-				. += hung_ahead(A, seen)
 				. += turns_ahead(A)
 		else
 			continue
@@ -719,8 +716,6 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 	shown[A] = pic
 	beams_update()
 	take_tree(A)
-	if (way == FREE_VIEW_LIES)
-		lay_hung(A)
 
 /// Stands another system's picture I of A up in place of this view's own.
 /datum/free_view/proc/stand_for(atom/A, image/I)
@@ -803,7 +798,7 @@ var/global/free_view_lying_count = 0 // looks kept in it
 			return list(same, look, facing, FALSE, 0, null)
 	var/image/free_view_picture/I = picture_of(A)
 	I.core = core
-	I.vis_contents.Cut() // they are still drawn on A itself (lay_hung())
+	I.vis_contents.Cut() // the client draws them on A itself, turned as the map is
 	I.icon = turned_ground_cut(A.icon, A.icon_state, A.dir)
 	I.icon_state = ""
 	I.dir = SOUTH
@@ -832,12 +827,6 @@ var/global/free_view_lying_count = 0 // looks kept in it
 	var/up = (size[2] - 32) / 2
 	var/list/mid = free_view_screen_offset(x + right, y + up, quarter)
 	return list(mid[1] - right, mid[2] - up)
-
-/// Has A drawn again at the next look: something the player sees of it has changed that its own appearance does not tell.
-/datum/free_view/proc/forget_look(atom/A)
-	var/list/pic = shown[A]
-	if (pic)
-		pic[FREE_PIC_LOOK] = null
 
 /// Returns these overlays cut to the way they lie. The turn of the picture they are on turns each about its own middle and leaves its offset, so that is turned here. The corner of that picture is x, y from its tile's in the world, and at on the screen.
 /datum/free_view/proc/lying_overlays(list/pieces, facing, x, y, list/at)

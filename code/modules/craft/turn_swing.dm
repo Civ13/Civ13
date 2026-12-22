@@ -218,23 +218,12 @@ var/global/list/turn_swing_starts = null
 	var/client/C = rider.client
 	if (!C || C.eye != rider)
 		return
-	// Kept so the camera can be put back on its arc if the client drops the animation (client/proc/turn_swing_camera_resync()).
+	// Kept so a step he takes mid-swing puts the camera back on its arc (client/proc/turn_swing_camera_place()).
 	C.turn_swing_camera = list(world.time, time, steps, C.pixel_x, C.pixel_y, rx, ry, angle)
 	// A view turned with her carries the camera's swing on the map itself (free_view/follow.dm), so no tile
 	// the rider crosses mid-swing can make the client drop it; any other view swings the camera now.
 	if (!C.free_view || !C.free_view.follow || !C.free_view.aboard)
 		C.turn_swing_camera_animate()
-		GLOB.moved_event.register(rider, rider, /mob/proc/turn_swing_carried_on)
-		addtimer(CALLBACK(rider, /mob/proc/turn_swing_carried_done), time + world.tick_lag, TIMER_UNIQUE | TIMER_OVERRIDE)
-
-/// He was moved while the camera swings round with him: carried across a tile line, the client drops the swing.
-/mob/proc/turn_swing_carried_on(atom/movable/mover, atom/old_loc, atom/new_loc)
-	if (client && client.turn_swing_camera && old_loc != new_loc)
-		client.turn_swing_camera_resync()
-
-/// The camera's swing is over: his moves are no longer followed.
-/mob/proc/turn_swing_carried_done()
-	GLOB.moved_event.unregister(src, src, /mob/proc/turn_swing_carried_on)
 
 /// Swings the camera round its rider's arc from the start, as kept in turn_swing_camera.
 /client/proc/turn_swing_camera_animate()
@@ -268,30 +257,9 @@ var/global/list/turn_swing_starts = null
 		return (1 - cos(f * 180)) / 2
 	return f
 
-/// Puts the camera back where its swing round with its rider has got to and swings it on from there.
-/// Dream Seeker drops a client offset animation when the eye is moved to another tile, so a rider carried across a
-/// tile line in the middle of her quarter turn saw the camera jump to its end while she still swung: she slid off
-/// across the screen and back over the rest of the swing (about 140 px).
-/// Dream Seeker keeps an offset set on the tick the eye changes tile but drops an animation sent with it, so the
-/// camera is put in place now and swung on from the next tick (turn_swing_camera_swing_on()).
-/client/proc/turn_swing_camera_resync()
-	if (!turn_swing_camera_place(FALSE))
-		return
-	if (turn_swing_camera_pending)
-		return
-	turn_swing_camera_pending = TRUE
-	addtimer(CALLBACK(src, PROC_REF(turn_swing_camera_swing_on)), world.tick_lag)
-
-/client/var/tmp/turn_swing_camera_pending = FALSE // A swing-on of the camera is queued for the next tick.
-
-/// Swings the camera on along its arc from where the swing has got to, a tick after its rider crossed a tile line.
-/client/proc/turn_swing_camera_swing_on()
-	turn_swing_camera_pending = FALSE
-	turn_swing_camera_place(TRUE)
-
-/// Puts the camera where its swing round with its rider has got to; with swing_on, animates it on from there to the end.
+/// Puts the camera where its swing round with its rider has got to and swings it on from there to the end.
 /// Returns FALSE when no swing is running.
-/client/proc/turn_swing_camera_place(swing_on)
+/client/proc/turn_swing_camera_place()
 	var/list/S = turn_swing_camera
 	if (!S)
 		return
@@ -320,8 +288,6 @@ var/global/list/turn_swing_starts = null
 	var/y1 = S[5] + round(a1[2] * world.icon_size, 1)
 	pixel_x = round(x0 + (x1 - x0) * g, 1)
 	pixel_y = round(y0 + (y1 - y0) * g, 1)
-	if (!swing_on)
-		return TRUE
 	// The rest of this piece, along its own easing in a few straight parts, ending when the rider's and the map's do.
 	var/f = clamp((elapsed - t) / max(piece[1], world.tick_lag), 0, 1)
 	var/left = t + piece[1] - elapsed
@@ -540,7 +506,7 @@ var/global/list/turn_swing_starts = null
 		if (CS[1] == world.time)
 			C.turn_swing_camera_animate()
 		else
-			C.turn_swing_camera_place(TRUE)
+			C.turn_swing_camera_place()
 	// A view turned with her: the map swings round about him (free_view/follow.dm).
 	if (C.free_view)
 		C.free_view.follow_walked(S)
