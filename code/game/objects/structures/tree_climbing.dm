@@ -25,6 +25,7 @@
 // 28px tall, so the head (6px) peeks out over the leaves and the body stays
 // behind them; the climber keeps its normal layer under the tree.
 #define TREE_CLIMB_HEAD_Y 22
+#define MAST_CLIMB_LIFT 6 // Pixels the climber of a mast, which is drawn from above, is drawn over the middle of it.
 
 // Height of the tree's canopy top above the bottom of its sprite. 0 finds it
 // from the sprite: the highest row with a visible pixel.
@@ -70,6 +71,7 @@ var/global/list/tree_canopy_tops = list()
 
 /obj/structure/wild/var/tmp/mob/living/human/tree_climber = null
 /mob/living/human/var/tmp/turf/tree_climb_from = null
+/mob/living/human/var/tmp/datum/weakref/tree_climb_from_deck = null // Up a mast: the part of her deck he climbed from, which sails with her (naval/hull_masts.dm).
 /mob/living/human/var/tmp/tree_climb_from_x = 0
 /mob/living/human/var/tmp/tree_climb_from_y = 0
 /mob/living/human/var/tmp/tree_climb_busy = FALSE
@@ -167,6 +169,10 @@ var/global/list/tree_canopy_tops = list()
 // Where the climber is drawn: centred on the trunk, head peeking over the top.
 /// Works out the pixel position this human takes while climbing tree W.
 /mob/living/human/proc/tree_climb_pose(obj/structure/wild/W)
+	if (istype(W, /obj/structure/vehicleparts/movement/sail))
+		tree_climb_pixel_x = initial(pixel_x)
+		tree_climb_pixel_y = initial(pixel_y) + MAST_CLIMB_LIFT
+		return
 	var/list/size = tree_icon_size(W.icon)
 	var/trunk_x = W.trunk_center_x ? W.trunk_center_x : round(size[1] / 2)
 	var/top = W.tree_canopy_top ? W.tree_canopy_top : tree_sprite_top(W.icon, W.icon_state)
@@ -177,6 +183,9 @@ var/global/list/tree_canopy_tops = list()
 // put pixel offsets back to their ground values.
 /// Moves this human to their tree climbing pose, animating over animate_time if given.
 /mob/living/human/proc/tree_climb_apply_pose(animate_time = 0)
+	// Aloft on a ship drawn turned, he turns with her deck.
+	if (vehicle_tilt_rest(src, tree_climb_pixel_x, tree_climb_pixel_y))
+		return
 	if (pixel_x == tree_climb_pixel_x && pixel_y == tree_climb_pixel_y)
 		return
 	if (animate_time)
@@ -186,10 +195,16 @@ var/global/list/tree_canopy_tops = list()
 		pixel_y = tree_climb_pixel_y
 
 /mob/living/human/rest_pixel_x()
-	return climbed_tree ? tree_climb_pixel_x : ..()
+	if (!climbed_tree)
+		return ..()
+	var/list/lean = vehicle_tilt_record(src)
+	return tree_climb_pixel_x + (lean ? lean[1][1] : 0)
 
 /mob/living/human/rest_pixel_y()
-	return climbed_tree ? tree_climb_pixel_y : ..()
+	if (!climbed_tree)
+		return ..()
+	var/list/lean = vehicle_tilt_record(src)
+	return tree_climb_pixel_y + (lean ? lean[1][2] : 0)
 
 // Null when H can climb W now, otherwise the reason it cannot.
 /// Returns the reason this human cannot climb tree W, or null if they can.
@@ -276,7 +291,8 @@ var/global/list/tree_canopy_tops = list()
 	tree_climb_busy = TRUE
 	to_chat(src, SPAN_NOTICE("You start climbing down \the [W]..."))
 	var/climb_motion = body_motion_climb(FALSE, TREE_CLIMB_DOWN_TIME)
-	var/done = do_after(src, TREE_CLIMB_DOWN_TIME, W)
+	// A ship may be under way under him (naval/hull_rigging.dm).
+	var/done = istype(W, /obj/structure/vehicleparts/movement/sail) ? hull_wait(src, TREE_CLIMB_DOWN_TIME, W) : do_after(src, TREE_CLIMB_DOWN_TIME, W)
 	body_motion_stop(climb_motion)
 	tree_climb_busy = FALSE
 	if (!done || climbed_tree != W)
@@ -298,10 +314,14 @@ var/global/list/tree_canopy_tops = list()
 	pixel_y = initial(pixel_y)
 	var/turf/from = tree_climb_from
 	tree_climb_from = null
+	if (tree_climb_from_deck)
+		from = get_turf(tree_climb_from_deck.resolve())
+		tree_climb_from_deck = null
 	if (!fall && isturf(from) && isturf(loc) && from.z == z && get_dist(from, loc) <= 1 && (!W || W.loc == loc))
 		forceMove(from)
-		step_x = tree_climb_from_x
-		step_y = tree_climb_from_y
+		step_x = tree_climb_from_x + (W ? W.step_x : 0)
+		step_y = tree_climb_from_y + (W ? W.step_y : 0)
+	vehicle_tilt_rest(src, initial(pixel_x), initial(pixel_y))
 	if (fall)
 		var/from_what = istype(W, /obj/structure/wild) || !W ? "out of the tree" : "from \the [W]"
 		visible_message(SPAN_DANGER("[src] falls [from_what]!"), SPAN_DANGER("You fall [from_what]!"))
@@ -422,3 +442,4 @@ var/global/list/tree_canopy_tops = list()
 #undef TREE_CLIMB_TIME
 #undef TREE_CLIMB_DOWN_TIME
 #undef TREE_CLIMB_HEAD_Y
+#undef MAST_CLIMB_LIFT
