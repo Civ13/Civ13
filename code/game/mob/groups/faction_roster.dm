@@ -63,7 +63,7 @@
 			continue
 		for (var/account in roster.Copy())
 			var/list/row = roster[account]
-			if (!istext(account) || ckey(account) != account || !islist(row) || row.len != 2 || !isnum(row[1]) || !isnum(row[2]))
+			if (!persistence_owner_valid(account) || !islist(row) || row.len != 2 || !isnum(row[1]) || !isnum(row[2]))
 				roster -= account
 	var/list/limits = faction_limits()
 	for (var/faction in limits.Copy())
