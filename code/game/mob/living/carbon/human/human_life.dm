@@ -211,12 +211,7 @@
 		handle_animalistic("Default")
 //	if (prone)
 //		lying = 1
-	if (lying || stat < CONSCIOUS || prone)
-		creature_depth_set_layer(MOB_LAYER - 0.01)
-	else if (riding && riding_mob)
-		creature_depth_set_layer(RIDER_LAYER)
-	else
-		creature_depth_set_layer(MOB_LAYER)
+	layer_update()
 
 	//TODO: separate this out
 	// update the current life tick, can be used to e.g. only do something every 4 ticks
@@ -1684,3 +1679,14 @@
 				if (!(species.flags & NO_BLOOD)) //There is no blood in protheses.
 					organ.status |= ORGAN_BLEEDING
 					adjustToxLoss(rand(1,3))
+
+/// Puts this human on the layer they are drawn on now: Life() does each tick, so whatever raises them has to be asked here.
+/mob/living/human/proc/layer_update()
+	if (loft_floor)
+		creature_depth_set_layer(LOFT_WALKER_LAYER + crowd_lift())
+	else if (lying || stat < CONSCIOUS || prone)
+		creature_depth_set_layer(MOB_LAYER - 0.01)
+	else if (riding && riding_mob)
+		creature_depth_set_layer(RIDER_LAYER)
+	else
+		creature_depth_set_layer(MOB_LAYER + crowd_lift())
