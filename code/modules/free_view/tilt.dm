@@ -16,6 +16,7 @@
 #define TILT_FOOT 10 // how far a standing picture is raised, so its feet are on the middle of its tile
 #define TILT_RESCAN 20 // deciseconds a tile's walls and floors are kept for
 #define TILT_HALL 20 // tiles to the walls round a hall that is open to its roof
+#define TILT_HALL_STOREYS 4 // and the most storeys of galleries seen across it
 #define TILT_CUT 3 // rows in front of the player in which a building or wall of one storey hides them,
 #define TILT_CUT_STOREYS 3 // and the storeys more that are looked for, at two rows each
 #define TILT_RUN 40 // tiles a wall is cut away along
@@ -51,6 +52,7 @@
 	var/lights_sky = null // and the daylight then
 	var/turf/raised_from = null // where the player stood when walls and roofs were last gone over
 	var/in_hall = FALSE // whether they are in an indoor hall that is open to its roof
+	var/hall_top = 0 // the highest storey of the galleries that they see across that hall from its floor, or 0
 	var/view_storey = 0 // the storey the player stands on
 	var/view_ceiling = 1 // and the next one up that has a floor or roof over them
 
@@ -223,6 +225,7 @@
 	else
 		while (view_ceiling < over[4] && !over_floors["[view_ceiling]"])
 			view_ceiling++
+	hall_look(in_hall && !storey ? min(view_ceiling - 1, TILT_HALL_STOREYS) : 0)
 	var/list/sets = list()
 	var/list/fresh = list()
 	var/list/gone = list()
@@ -287,6 +290,8 @@
 		for (var/list/piece in pieces)
 			run_raised(piece, angles, each, sets)
 			fresh += piece[1]
+	if (hall_top)
+		hall_hide(tiles)
 	// A building in sight shows its whole roof: only the part over the tiles in sight would leave holes in it.
 	for (var/turf/T in unseen)
 		var/list/had = raised[T]
@@ -396,6 +401,41 @@
 /// Returns what tile T has raised, as the side view's tile_parts() does, or null when it has nothing.
 /datum/free_view/proc/site_parts(turf/T)
 	return scanned[T] ? sites[T] : tilt_site(T)
+
+/// Sets how far up the galleries round the player's hall are in sight of its floor. Upper storeys are kept from people on the ground by their level of invisibility (storey_hide_level()).
+/datum/free_view/proc/hall_look(top)
+	if (top == hall_top)
+		return
+	hall_top = top
+	if (!ishuman(owner?.mob))
+		return
+	var/mob/living/human/H = owner.mob
+	if (top)
+		H.see_invisible = max(H.see_invisible, storey_hide_level(top))
+	else
+		H.update_sight()
+		H.loft_under_sight_clear()
+
+/// Returns the highest storey of galleries this mob sees from the floor of a hall in a tilted view, or 0.
+/mob/living/proc/galleries_seen()
+	return client && client.free_view ? client.free_view.hall_top : 0
+
+/// Hides what is on upper storeys anywhere but on the galleries shown across the hall.
+/datum/free_view/proc/hall_hide(list/tiles)
+	if (!ishuman(owner.mob))
+		return
+	var/list/kept_out = list()
+	for (var/turf/T as anything in tiles)
+		if (!sites[T])
+			continue
+		var/cut = tilt_cut(T)
+		var/shown_to = cut == 99 || cut <= view_storey ? 0 : cut
+		for (var/atom/movable/A in T) // any storey
+			var/level = A.invisibility ? storey_from_hide_level(A.invisibility) : 0
+			if (level > shown_to || level < 0)
+				kept_out[A] = TRUE
+	var/mob/living/human/H = owner.mob
+	H.loft_under_blanks = storey_sight_blanks_apply(owner, H.loft_under_blanks, kept_out)
 
 /// Returns whether T has a wall, door or window on storey s.
 /datum/free_view/proc/walled(turf/T, s)
@@ -561,6 +601,7 @@
 #undef TILT_RUN
 #undef TILT_SIDE
 #undef TILT_HALL
+#undef TILT_HALL_STOREYS
 #undef TILT_UNSEEN
 #undef TILT_SEEN
 #undef TILT_REC_KEY

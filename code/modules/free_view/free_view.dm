@@ -91,6 +91,7 @@
 	var/look_timer = null
 	var/list/shown = list() // thing = list(FREE_PIC_...), the pictures sent
 	var/list/creatures = list() // creature = this player's own depth image of it
+	var/list/lifts = list() // creature = how far up the screen its image was put
 	var/list/planes = list() // the plane masters turned
 	var/turf/centre = null
 	var/list/others = list() // thing = TRUE where another system draws its own picture in place of it for this player, or hides it from them
@@ -117,6 +118,7 @@
 		deltimer(look_timer)
 		look_timer = null
 	clear_pictures()
+	hall_look(0)
 	for (var/image/I in texts)
 		animate(I, transform = matrix(), time = 0, flags = ANIMATION_PARALLEL)
 	texts = null
@@ -781,6 +783,10 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 		creatures[L] = I
 		var/list/angles = leg_angles()
 		run_upright(I, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, 0, null, list(), lift_of(L))
+	else if (owner.view_squash != 1 && lifts[L] != lift_of(L))
+		var/list/angles = leg_angles() // gone up or down a storey
+		run_upright(I, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, 0, null, list(), lift_of(L))
+	lifts[L] = lift_of(L)
 	var/want = owner.view_squash != 1 ? tilt_layer(L, storey_of(L), TILT_CREATURES) : creature_depth_layer_at(L, depth_of(L) * (FREE_VIEW_DEPTH_TILES - 1))
 	if (I.layer != want)
 		I.layer = want

@@ -872,6 +872,9 @@ var/global/list/loft_treads = null
 		earth_bound = loft_floor.earth_bound
 	else if (storey_hill_peek_storey > 0)
 		storey = storey_hill_peek_storey
+	// On the floor of a hall in a tilted view: that view hides the storeys which it doesn't show (free_view/tilt.dm).
+	if (!storey && galleries_seen())
+		return
 	if (!client || !storey)
 		loft_under_sight_clear()
 		return
@@ -2122,7 +2125,7 @@ var/global/list/loft_treads = null
 			storey_dug_water_clear()
 		if (client && length(sea_dived_hulls) && sea_dived_hidden(src))
 			loft_under_sight_update() // her other decks, aboard a dived submarine (naval/hull_sea_storeys.dm)
-		else if (loft_under_blanks && !storey_hill_peek_storey && !storey_remote_watched)
+		else if (loft_under_blanks && !storey_hill_peek_storey && !storey_remote_watched && !galleries_seen())
 			loft_under_sight_clear()
 		if (storey_from_hide_level(invisibility) && !sea_dived_hidden(src))
 			invisibility = initial(invisibility)
