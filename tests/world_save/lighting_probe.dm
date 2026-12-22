@@ -177,7 +177,7 @@
 	operator.r_hand = null
 	drill.forceMove(T)
 	operator.loc = null
-	durable_world_check(drill.lit && isflamesource(drill) && drill.light && length(drill.active_timers), "striking a held fire drill did not start its timed ember")
+	durable_world_check(drill.lit && isflamesource(drill) && drill.light && length(drill._timers), "striking a held fire drill did not start its timed ember")
 
 /proc/lighting_probe_strike_fire_striker(obj/item/weapon/flame/lighter/striker/striker, turf/T)
 	var/mob/living/human/persistence_fire_drill_operator/operator = new
@@ -191,7 +191,7 @@
 	operator.r_hand = null
 	striker.forceMove(T)
 	operator.loc = null
-	durable_world_check(striker.lit && isflamesource(striker) && striker.light && length(striker.active_timers), "striking a held fire striker against flint did not start timed sparks")
+	durable_world_check(striker.lit && isflamesource(striker) && striker.light && length(striker._timers), "striking a held fire striker against flint did not start timed sparks")
 
 /proc/lighting_saved_ref(savefile/F, wanted_type)
 	F.cd = "/entries"
