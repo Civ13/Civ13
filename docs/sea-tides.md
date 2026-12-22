@@ -15,6 +15,8 @@ exact across midnight), so every region shares the same moon:
   turn of the globe).
 - Springs come twice a lunar month of game days (3,543.6 real minutes), when
   the range grows by 30%; neaps, between them, shrink it by 30%.
+- `moon_fullness()` reads the same month, new at its start and full halfway,
+  and lights the night ([sun-and-shadows.md](sun-and-shadows.md)).
 - The sea's level is `amplitude * spring factor * cos(phase)`, in terrain
   levels above mean sea level. The usual amplitude is 0.6 levels, so spring high
   water stands at 0.78 and neap high water at 0.42. A map sets
