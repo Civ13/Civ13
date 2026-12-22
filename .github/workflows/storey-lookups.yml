@@ -50,6 +50,7 @@ jobs:
           python3 -B tools/storeys/check_storey_lookups.py check --dme civ13.dme --config tools/storeys/storeys.json \
             --baseline tools/storeys/storey-baseline.json
       # A wider tool lists what it newly sees under "next"; that may only be code the base branch has.
+      # What the base branch still lists after it is gone (two merges that crossed) is not this branch's fault.
       - name: The baseline lists only lookups already in the base branch
         if: github.event_name == 'pull_request'
         run: |
@@ -57,7 +58,8 @@ jobs:
           python3 -B tools/storeys/check_storey_lookups.py baseline --dme "$RUNNER_TEMP/base/civ13.dme" \
             --config tools/storeys/storeys.json --baseline "$RUNNER_TEMP/inherited.json"
           python3 -B tools/storeys/check_storey_lookups.py check --dme civ13.dme --config tools/storeys/storeys.json \
-            --baseline tools/storeys/storey-baseline.json --allowed-baseline "$RUNNER_TEMP/inherited.json"
+            --baseline tools/storeys/storey-baseline.json --allowed-baseline "$RUNNER_TEMP/inherited.json" \
+            --allowed-baseline "$RUNNER_TEMP/base/tools/storeys/storey-baseline.json"
 
   check:
     if: github.repository == 'Civ13/Civ13'

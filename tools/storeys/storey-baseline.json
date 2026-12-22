@@ -305,7 +305,6 @@
       "code/modules/1713/machinery/modular_vehicles/vehicle_store.dm|/obj/structure/vehicleparts/axis/store_loose|for (var/obj/item/I in F.loc)": 1,
       "code/modules/1713/machinery/modular_vehicles/vehicle_store.dm|/obj/structure/vehicleparts/axis/vehicle_store|for (var/obj/O in F.loc)": 1,
       "code/modules/1713/machinery/modular_vehicles/vehicle_wear.dm|/obj/structure/vehicleparts/axis/wear_running_gear|for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/T in F.loc)": 1,
-      "code/modules/1713/machinery/power_points.dm|/obj/structure/power_point/line_clear|for (var/obj/B in T)": 1,
       "code/modules/1713/machinery/power_strips.dm|//power_strip_claims|for (var/obj/structure/power_point/power_strip/S in T)": 1,
       "code/modules/1713/machinery/power_wireless.dm|/obj/structure/civ_generator/power_converter/rectenna/in_beam|for (var/mob/living/L in tile)": 1,
       "code/modules/1713/mine_damp.dm|/turf/mining_damp|if (T.density || (locate(/obj/effect/mine_damp) in T))": 1,
