@@ -3,7 +3,7 @@ import { pathToFileURL } from 'node:url';
 
 // The manifest publisher keeps every waiting run. The merge publisher catches up
 // on all unposted merges, so it keeps one waiting run and can never fill its queue.
-const publishers = { 'changelog.yml': ['discord-changelog', true], 'changelog-merge.yml': ['discord-changelog-merge', false] };
+const publishers = { 'changelog.yml': ['discord-changelog', true], 'changelog-merge.yml': ['discord-changelog-catch-up', false] };
 export function checkQueues(files) {
   for (const [name, [group, max]] of Object.entries(publishers)) {
     const text = files[name];
