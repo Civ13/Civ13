@@ -123,7 +123,7 @@
 	if (!(z in all_planes()))
 		return "that is not one of this pool's planes"
 	for (var/turf/T in plane_turfs(z))
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in T) // any storey: the whole plane is cleared
 			var/mob/living/human/H = A
 			if (istype(H) && (H.stat != DEAD || H.client))
 				return "[H.real_name || H.name] is there"
@@ -141,7 +141,7 @@
 	var/base = base_turf(z)
 	var/area/home = base_area(z)
 	for (var/turf/T in plane_turfs(z))
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in T) // any storey: the whole plane is cleared
 			if (isobserver(A) || istype(A, /atom/movable/lighting_overlay) || istype(A, /atom/movable/lighting_fullbright))
 				continue
 			qdel(A)

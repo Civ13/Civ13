@@ -5,20 +5,20 @@
 // pilot fires it from the control column along the plane's heading; in low
 // flight the burst goes down onto the ground ahead of the nose, so a plane
 // can strafe, and at cruise height it is too high to aim. Bombs are steel
-// casings filled with nitroglycerin, hung one to a wing, and dropped from the
-// column onto the ground under the plane, where they burst. Bombs cook off
-// when a blast reaches them, so a carrier's magazine racks are worth a hit.
+// casings filled with explosive, hung under the wings, and dropped from the
+// column onto the ground ahead of the plane, where they burst. The kinds of
+// bomb, the racks, the sight and the fall are in aircraft_bombs.dm. Bombs cook
+// off when a blast reaches them, so a carrier's magazine racks are worth a hit.
 
 #define AIRCRAFT_GUN_RANGE 7          // Tiles ahead of the nose the burst is aimed at.
-#define AIRCRAFT_BOMBS_PER_WING 1
-#define AIRCRAFT_BOMB_CHARGE 10        // Units of nitroglycerin a casing takes.
+#define AIRCRAFT_BOMB_MIN_STRENGTH 3  // Weakest explosive a casing takes (dynamite paste, amatol, TNT and up).
 #define AIRCRAFT_BOMB_RACK_SLOTS 8
 
 // ---- The bomb ----
 
 /obj/item/weapon/aircraft_bomb
 	name = "empty aircraft bomb casing"
-	desc = "A finned steel casing for an aircraft bomb. Fill it with nitroglycerin, then hang it under a wing."
+	desc = "A finned steel casing for an aircraft bomb. Fill it with a high explosive such as TNT or nitroglycerin, then hang it under a wing."
 	icon = 'icons/obj/grenade.dmi'
 	icon_state = "aircraft_bomb"
 	item_state = "bomb"
@@ -27,6 +27,21 @@
 	flags = NOBLUDGEON
 	var/filled = FALSE
 	var/tmp/going_off = FALSE
+	/// What it is called once filled, and its kind on the stores page.
+	var/bomb_name = "aircraft bomb"
+	var/bomb_key = "standard"
+	/// Units of filler the casing takes.
+	var/charge_units = 10
+	/// Room it takes on a rack (aircraft_bombs.dm).
+	var/store_size = 2
+	/// The devastation, heavy, light and flash ranges of its blast.
+	var/list/blast = list(1, 2, 4, 3)
+	/// Takes an incendiary filler and burns the ground instead of blasting it.
+	var/burns = FALSE
+	/// Bomblets it scatters instead of one blast.
+	var/bomblets = 0
+	/// Steers for the pilot's mark.
+	var/guided = FALSE
 
 /obj/item/weapon/aircraft_bomb/persistence_runtime_var(key)
 	return key == "going_off" || ..()
@@ -41,28 +56,43 @@
 /// Updates the bomb's name and description depending on whether it is filled.
 /obj/item/weapon/aircraft_bomb/proc/update_names()
 	if (filled)
-		name = "aircraft bomb"
-		desc = "A finned steel bomb filled with nitroglycerin. Hang it under a wing and drop it from the control column. It goes off if a blast reaches it."
+		name = bomb_name
+		desc = "[burns ? "An incendiary bomb, filled and fused" : "A finned steel bomb, filled and fused"]. Hang it under a wing or in a bomb bay and drop it from the control column. It goes off if a blast reaches it."
 	else
 		name = initial(name)
 		desc = initial(desc)
 
 /obj/item/weapon/aircraft_bomb/examine(mob/user)
 	..()
-	to_chat(user, filled ? "It is filled and fused." : "It is empty: it takes [AIRCRAFT_BOMB_CHARGE] units of nitroglycerin.")
+	to_chat(user, filled ? "It is filled and fused." : "It is empty: it takes [charge_units] units of [burns ? "napalm or another incendiary" : "TNT, nitroglycerin or another high explosive"].")
+	to_chat(user, "It takes [store_size] of the [AIRCRAFT_RACK_WING] places under a small wing, the [AIRCRAFT_RACK_BIG_WING] under a big one or the [AIRCRAFT_RACK_BAY] in a bomb bay.")
 
 /obj/item/weapon/aircraft_bomb/attackby(obj/item/W, mob/user)
 	if (!filled && istype(W, /obj/item/weapon/reagent_containers))
 		var/obj/item/weapon/reagent_containers/RG = W
-		if (!RG.reagents || !RG.reagents.has_reagent("nitroglycerin", AIRCRAFT_BOMB_CHARGE))
-			to_chat(user, SPAN_WARNING("The casing takes [AIRCRAFT_BOMB_CHARGE] units of nitroglycerin."))
+		var/filler = bomb_filler(RG.reagents)
+		if (!filler)
+			to_chat(user, SPAN_WARNING("The casing takes [charge_units] units of [burns ? "napalm or another incendiary" : "TNT, nitroglycerin or another high explosive"]."))
 			return
-		RG.reagents.remove_reagent("nitroglycerin", AIRCRAFT_BOMB_CHARGE)
+		if (!explosive_use_allowed(user, src))
+			return
+		RG.reagents.remove_reagent(filler, charge_units)
 		filled = TRUE
 		update_names()
 		to_chat(user, SPAN_NOTICE("You fill \the [src] with the explosive charge."))
 		return
 	..()
+
+/// Returns the id of a filler in R that fills this casing, or null when there is none or too little.
+/obj/item/weapon/aircraft_bomb/proc/bomb_filler(datum/reagents/R)
+	if (!R)
+		return null
+	for (var/datum/reagent/RG in R.reagent_list)
+		if (RG.volume < charge_units)
+			continue
+		if (burns ? RG.incendiary : RG.blast_strength >= AIRCRAFT_BOMB_MIN_STRENGTH)
+			return RG.id
+	return null
 
 // Bursts where it lies: a crater's worth on a deck, a breach's worth on a
 // hull wall beside it. An empty casing just clangs.
@@ -79,10 +109,9 @@
 		going_off = FALSE
 		return FALSE
 	T.visible_message(SPAN_DANGER("\The [src] bursts!"))
-	// The blast keeps the storey the bomb lies on (a carrier's magazine below
-	// her flight deck): explosion() reads it now and goes off later, by when
+	// The blast is queued (aircraft_bombs.dm burst()): by the time it goes off
 	// the bomb is lifted off the deck so the blast does not find it again.
-	explosion(storey_of(src) ? src : T, 1, 2, 4, 3, sound = 'sound/weapons/Explosives/Dynamite.ogg')
+	burst(T)
 	forceMove(null)
 	qdel(src)
 	return TRUE
@@ -160,12 +189,12 @@
 /obj/structure/vehicleparts/axis/aircraft/proc/bombs()
 	. = list()
 	for (var/obj/structure/vehicleparts/frame/car/aircraft/F in frames())
-		if (F.is_hardpoint())
+		if (F.rack_room())
 			for (var/obj/item/weapon/aircraft_bomb/B in F)
 				. += B
 
-// A hardpoint carries one store under it: a bomb, a rocket pod or a missile
-// (air_defence.dm), or a crop duster hopper (green_revolution.dm). Wings are hardpoints, and so are a helicopter's cabin sides.
+// A hardpoint carries stores under it, as many as its rack has room for: bombs,
+// a rocket pod or a missile (air_defence.dm), or a crop duster hopper (green_revolution.dm). Wings are hardpoints, and so are a helicopter's cabin sides.
 /// Returns TRUE when this frame can carry hung stores. FALSE by default.
 /obj/structure/vehicleparts/frame/car/aircraft/proc/is_hardpoint()
 	return FALSE
@@ -193,17 +222,28 @@
 		return FALSE
 	if (air_defence_fitting_attackby(W, H))
 		return TRUE
-	if (!is_hardpoint())
+	if (bomb_fitting_attackby(W, H))
+		return TRUE
+	var/room = rack_room()
+	if (!room)
 		return FALSE
 	var/list/hung = hung_stores()
+	var/bay = !!bomb_bay_kit()
 	if (is_aircraft_store(W))
-		if (hung.len >= AIRCRAFT_BOMBS_PER_WING)
-			to_chat(H, SPAN_WARNING("\The [src] already carries \the [hung[1]]."))
+		if (bay && !istype(W, /obj/item/weapon/aircraft_bomb))
+			to_chat(H, SPAN_WARNING("The bomb bay only holds bombs."))
+			return TRUE
+		var/size = aircraft_store_size(W)
+		if (size > room)
+			to_chat(H, SPAN_WARNING("\The [W] is too big for \the [src]. It needs a bigger wing or a bomb bay."))
+			return TRUE
+		if (rack_used() + size > room)
+			to_chat(H, SPAN_WARNING("\The [src] already carries \the [hung[1]][hung.len > 1 ? " and [hung.len - 1] more" : ""]: there is no room for \the [W]."))
 			return TRUE
 		if (!H.drop_from_inventory(W, src))
 			return TRUE
 		W.forceMove(src)
-		H.visible_message(SPAN_NOTICE("[H] hangs \the [W] under \the [src]."), SPAN_NOTICE("You hang \the [W] under \the [src]. Use it from the control column in the air."))
+		H.visible_message(SPAN_NOTICE("[H] hangs \the [W] [bay ? "in the bomb bay" : "under \the [src]"]."), SPAN_NOTICE("You hang \the [W] [bay ? "in the bomb bay" : "under \the [src]"]. Use it from the control column in the air."))
 		return TRUE
 	if (hung.len && is_tool(W, TOOL_WRENCH))
 		var/obj/item/I = hung[1]
@@ -216,7 +256,17 @@
 /// Tells user what hangs under this frame or what could be hung there.
 /obj/structure/vehicleparts/frame/car/aircraft/proc/hardpoint_examine(mob/user)
 	var/list/hung = hung_stores()
-	to_chat(user, hung.len ? "\A [hung[1]] hangs under \the [src]." : "A bomb, rocket pod, missile or crop duster hopper could be hung under \the [src].")
+	var/bay = !!bomb_bay_kit()
+	if (!hung.len)
+		to_chat(user, bay ? "Its bomb bay is empty. It has room for [rack_room()] places of bombs." : "Bombs, a rocket pod, a missile or a crop duster hopper could be hung under \the [src].")
+		return
+	var/list/names = list()
+	for (var/obj/item/I in hung)
+		names[I.name] += 1
+	var/list/words = list()
+	for (var/name in names)
+		words += names[name] > 1 ? "[names[name]] x [name]" : "\a [name]"
+	to_chat(user, "[bay ? "In the bomb bay" : "Under \the [src]"]: [english_list(words)]. [rack_used()] of [rack_room()] places taken.")
 
 // The nose section: a light machine gun bolts in, its magazines go in through
 // the section, and a wrench takes it out again.
@@ -307,26 +357,45 @@
 	G.forceMove(N)
 	return null
 
-// Drops the first bomb hung under a wing onto the ground under the plane.
-// Returns null when it fell, else why not.
-/// Drops a hung bomb for user. Returns a refusal message when it cannot.
+// Lets bombs go the way the release is set (bomb_release, aircraft_bombs.dm).
+// Returns null when at least one fell, else why not.
+/// Drops hung bombs for user. Returns a refusal message when it cannot.
 /obj/structure/vehicleparts/axis/aircraft/proc/drop_bomb(mob/living/user)
 	var/list/hung = bombs()
 	if (!hung.len)
-		return "There are no bombs under the wings."
+		return "There are no bombs aboard."
 	if (!airborne())
 		return "Drop bombs from the air, not the ground."
-	var/ground = ground_z()
-	var/turf/centre = footprint_centre()
-	var/turf/T = (ground && centre) ? locate(centre.x, centre.y, ground) : null
-	if (!T)
+	if (bomb_train_left > 0)
+		bomb_train_left = 0
+		return "You stop the train."
+	if (!next_bomb())
+		return "There are no bombs of that kind left. Choose another."
+	var/count = 1
+	switch (bomb_release)
+		if ("pair")
+			count = 2
+		if ("salvo")
+			count = hung.len
+	var/turf/first = null
+	var/dropped = 0
+	for (var/i in 1 to count)
+		// A salvo falls in a stick along her heading, a tile between bombs.
+		var/turf/T = release_bomb(user, i - 1)
+		if (!T)
+			break
+		if (!first)
+			first = T
+		dropped++
+	if (!dropped)
 		return "There is no ground below to bomb."
-	var/obj/item/weapon/aircraft_bomb/B = hung[1]
-	B.forceMove(T)
-	visible_message(SPAN_WARNING("A bomb falls away from \the [src]!"))
+	if (bomb_release == "train")
+		bomb_train_left = min(AIRCRAFT_BOMB_TRAIN, hung.len) - 1
+	visible_message(SPAN_WARNING("[dropped > 1 ? "[dropped] bombs fall" : "A bomb falls"] away from \the [src]!"))
 	if (user)
-		to_chat(user, SPAN_NOTICE("Bomb away, onto [T.name] at [T.x], [T.y]."))
-	B.detonate()
+		to_chat(user, SPAN_NOTICE("[dropped > 1 ? "[dropped] bombs" : "Bomb"] away, toward [first.name] at [first.x], [first.y]."))
+	message_admins("[user ? key_name_admin(user) : "Someone"] dropped [dropped] bomb\s from [src] at ([first.x],[first.y],[first.z] - <A HREF='?_src_=holder;adminplayerobservecoodjump=1;X=[first.x];Y=[first.y];Z=[first.z]'>JMP</a>)", user ? key_name(user) : null)
+	update_bomb_sight()
 	return null
 
 /obj/item/vehicleparts/wheel/modular/aircraft/verb/fire_guns_verb()
@@ -352,6 +421,5 @@
 		to_chat(usr, SPAN_WARNING(refusal))
 
 #undef AIRCRAFT_GUN_RANGE
-#undef AIRCRAFT_BOMBS_PER_WING
-#undef AIRCRAFT_BOMB_CHARGE
+#undef AIRCRAFT_BOMB_MIN_STRENGTH
 #undef AIRCRAFT_BOMB_RACK_SLOTS

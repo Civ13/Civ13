@@ -194,7 +194,7 @@ var/global/list/regrowing_stump_list = list()
 	if (health <= 0 && map && map.flora_regrowth && !persistence_active_operation && !persistence_save_in_progress)
 		var/regrow = flora_regrow_type(src)
 		var/turf/T = get_turf(src)
-		if (regrow && T && !(locate(/obj/structure/wild/tree_stump) in T))
+		if (regrow && T && !(locate(/obj/structure/wild/tree_stump) in T)) // any storey: stumps only stand on the ground
 			var/obj/structure/wild/tree_stump/regrowing/S = new(T)
 			S.regrow_type = regrow
 	return ..()
@@ -297,7 +297,7 @@ var/global/list/regrowing_stump_list = list()
 	if (!istype(T, /turf/floor))
 		return "ground"
 	var/turf/floor/F = T
-	if (!F.isemptyfloor() || (locate(/mob/living) in T) || (locate(/obj/item) in T))
+	if (!F.isemptyfloor() || (locate(/mob/living) in T) || (locate(/obj/item) in T)) // any storey: nothing wild grows under a building
 		return "occupied"
 	if (ecology_visible_to_players(T, FLORA_VIEW_MARGIN))
 		return "seen"

@@ -70,7 +70,8 @@ added stopped and set up, on the ports below. By hand:
 2. **Compile it**: `update-offline --region far1`. The region's map becomes
    `maps/regions/far1.dmm` (a copy of the land), and the host writes
    `config/expedition_land.json` for the world: biome, land type, size, seed and
-   the ore kinds, rare finds and game animals the slot world will place.
+   the ore kinds, rare finds and game animals the slot world will place, and
+   whether the land brought its own plants (`planted`), so the world adds none.
    It also copies the land's hill, current and flood files to
    `config/expedition_heights.txt`, `.flow.txt` and `.flood.txt`; a free slot's
    update removes them.

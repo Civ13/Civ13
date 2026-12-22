@@ -534,7 +534,7 @@ var/global/list/root_tree_presenters
 	// Every lighting corner/overlay change calls this, and most turfs hold no
 	// tree. Look this turf's own trees up in each presenter's keyed image
 	// table instead of scanning every presenter's whole forest per light tick.
-	for(var/obj/structure/wild/T in root.contents)
+	for(var/obj/structure/wild/T in root.contents) // any storey: a tree rises through every storey
 		if(T.loc != root)
 			continue
 		for(var/datum/root_tree_presenter/P in root_tree_presenters)

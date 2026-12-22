@@ -223,7 +223,7 @@
 	if (from <= 0)
 		return found
 	for (var/turf/T in range(reach, get_turf(src)))
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: the storey is checked below
 			var/s = storey_of(O)
 			if (O == src || s >= from || s < 0 || from - s > storey_levels || sling_problem(O) || storey_hoist_load_problem(O, from))
 				continue

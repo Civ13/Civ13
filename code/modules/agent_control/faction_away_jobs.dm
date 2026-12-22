@@ -60,7 +60,7 @@
 		for (var/turf/T as anything in faction_stockpile_turfs(row))
 			if (!within_leash(T))
 				continue
-			for (var/obj/item/I in T)
+			for (var/obj/item/I in T) // any storey: away_goods_loose() keeps to the ground
 				if (away_goods_loose(I))
 					. += I
 
@@ -196,7 +196,7 @@
 		return seeds
 	var/list/found = stored_items()
 	for (var/turf/T as anything in faction_stockpile_turfs(row))
-		for (var/obj/item/stack/farming/seeds/S in T)
+		for (var/obj/item/stack/farming/seeds/S in T) // any storey: away_goods_loose() keeps to the ground
 			if (away_goods_loose(S))
 				found += S
 	var/best = INFINITY

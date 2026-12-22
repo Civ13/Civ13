@@ -1,88 +1,90 @@
-"""Source-derived tile plan. This is explicitly not a BYOND/game screenshot."""
+"""Labelled pictures of the mall map, drawn from its sprites by byond-devtools.
+
+    python3 tests/extraction/preview_mall.py --devtools ../byond-devtools --byond <BYOND bin> --out data/mall-preview
+
+A still of the authored map, not a game screenshot: openings in the upper
+gallery look black here, and in the game show the shops below.
+"""
 import argparse
 from pathlib import Path
-import re
+import subprocess
+import tempfile
 from PIL import Image, ImageDraw, ImageFont
-from test_mall import parse
+from mall_layout import (DRAIN_EXIT, FOOT_ENTRIES, FOOT_EXITS, H, HIGHWAY_EXITS, KEYED, OUTSIDE, ROAD_ENTRIES, ROADS, ROOMS,
+                         STAIRS, TITLES, W)
 
 ROOT = Path(__file__).resolve().parents[2]
+STEP = 96  # tiles rendered at a time
+HOMES = {2: ('Private safe houses', (1, 1, 88, 88)), 3: ('Shared hub', (20, 26, 77, 74))}
+HUB = {'Lounge': (21, 27, 38, 73), 'Meeting square': (38, 27, 58, 60), 'Operations': (38, 60, 58, 73), 'Workshop': (58, 27, 75, 73)}
+
+
+def level(devtools, extra, z, box, tile):
+    x0, y0, x1, y1 = box
+    picture = Image.new('RGB', ((x1 - x0 + 1) * tile, (y1 - y0 + 1) * tile))
+    with tempfile.TemporaryDirectory() as folder:
+        for left in range(x0, x1 + 1, STEP):
+            for bottom in range(y0, y1 + 1, STEP):
+                right, top = min(left + STEP - 1, x1), min(bottom + STEP - 1, y1)
+                part = Path(folder) / f'{left}-{bottom}.png'
+                subprocess.run(['node', devtools / 'src/cli.js', 'render', '--root', ROOT, '--dme', 'civ13.dme', *extra,
+                                '--map', 'maps/extraction/interchange_mall.dmm', '--z', str(z), '--x1', str(left), '--y1', str(bottom),
+                                '--x2', str(right), '--y2', str(top), '--grid', '0', '--out', part], check=True, stdout=subprocess.DEVNULL)
+                with Image.open(part) as image:
+                    image = image.convert('RGB').resize(((right - left + 1) * tile, (top - bottom + 1) * tile), Image.LANCZOS)
+                    picture.paste(image, ((left - x0) * tile, (y1 - top) * tile))
+    return picture
+
+
+def label(picture, z, box, tile):
+    x0, _, _, y1 = box
+    draw = ImageDraw.Draw(picture)
+    font, small = ImageFont.load_default(size=tile * 1.5), ImageFont.load_default(size=tile * 1.1)
+
+    def write(x, y, text, face, fill='white', anchor='mm'):
+        at = ((x - x0 + 0.5) * tile, (y1 - y + 0.5) * tile)
+        left, top, right, bottom = draw.textbbox(at, text, font=face, anchor=anchor)
+        draw.rounded_rectangle((left - 5, top - 4, right + 5, bottom + 4), 5, fill='#10151c')
+        draw.text(at, text, font=face, fill=fill, anchor=anchor)
+
+    rooms = {name: room for name, (room, _) in ROOMS[z].items()} if z in ROOMS else HUB if z == 3 else {}
+    if z == 1:
+        rooms = {**rooms, **OUTSIDE, **ROADS}
+    for name, (left, bottom, right, top) in rooms.items():
+        write((left + right) / 2, top - 1.5, name, font)
+    if z not in ROOMS:
+        return
+    for name, (x, y) in STAIRS.items():
+        write(x + 1, y - 2, f'{name} stairs', small, '#9be7ff')
+    for number, (floor, x, y, _) in KEYED.items():
+        if floor == z:
+            write(x, y - 1.5, 'locked cache', small, '#ffb0a0')
+    if z == 1:
+        for x, y in ROAD_ENTRIES:
+            write(x, y, 'cars arrive', small, '#ffe08a')
+        for x, y in FOOT_ENTRIES:
+            write(x, y, 'arrive on foot', small, '#ffe08a')
+        for x, y, name in (*HIGHWAY_EXITS, *FOOT_EXITS, (*DRAIN_EXIT, 'Drain')):
+            write(max(x, 12), y, f'exit: {name}', small, '#a8f0a0')
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--output', type=Path, default=ROOT / 'data/mall-design/interchange-mall-plan.png')
-    parser.add_argument('--floor', type=int, choices=(1, 4, 5), help='One floor at twice the overview resolution')
+    parser.add_argument('--devtools', type=Path, required=True)
+    parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--byond', help='BYOND bin folder, to read the types with')
+    parser.add_argument('--tree', help='a saved type tree, in place of --byond')
+    parser.add_argument('--tile', type=int, default=16, help='pixels a tile (32 is full size)')
     args = parser.parse_args()
-    layers = parse((ROOT / 'maps/extraction/interchange_mall.dmm').read_text(encoding='utf-8'))
-    size = len(layers[1])
-    floors = (args.floor,) if args.floor else (1, 4, 5)
-    scale = max(1, (1024 if args.floor else 512) // size)
-    side, margin, top = size * scale, 24, 85
-    image = Image.new('RGB', (side*len(floors)+margin*(len(floors)+1), side+top+380), '#10151c')
-    draw = ImageDraw.Draw(image)
-    font = ImageFont.load_default(size=14)
-    small = ImageFont.load_default(size=11)
-    draw.text((margin, 14), 'INTERCHANGE MALL - original Civ13 layout', fill='white', font=font)
-    draw.text((margin, 38), f'SOURCE TILE PLAN | {size} x {size} | not a game render | homes z2 / hub z3 omitted', fill='#c3ccd7', font=font)
-    colors = {'wall': '#38404b', 'concrete': '#a6acaf', 'dark': '#647380', 'wood': '#b79a70', 'table': '#795138', 'chair': '#8c6550'}
-    markers = [('extraction_raid_marker/road', '#4ac9fa'), ('extraction_raid_marker', '#56e2ba'), ('extraction_exit/highway', '#ffd361'), ('extraction_exit', '#e5a0ff'), ('extraction_mall_stairs', '#ffffff'), ('extraction_loot_marker', '#e1654c')]
-    for index, z in enumerate(floors):
-        left = margin + index*(side+margin)
-        draw.text((left, 63), {1: 'z1 Parking / highways', 4: 'z4 Retail / anchor stores', 5: 'z5 Upper gallery'}[z], fill='white', font=font)
-        labels, objects = [], []
-        for y, row in enumerate(layers[z]):
-            for x, value in enumerate(row):
-                color = colors['concrete']
-                if '/plating/dark' in value: color = colors['dark']
-                if '/floor/wood' in value: color = colors['wood']
-                if '/obj/covers/generic_wall' in value: color = colors['wall']
-                if '/obj/structure/table' in value: color = colors['table']
-                if '/obj/structure/bed/chair' in value: color = colors['chair']
-                if '/obj/structure/bed/' in value: color = '#6f7867'
-                if '/obj/structure/closet' in value or '/obj/structure/oven' in value: color = '#555b63'
-                if '/obj/structure/sink' in value or '/obj/structure/toilet' in value: color = '#e1dcd2'
-                if '/road/whiteline' in value or '/plating/white' in value: color = '#d3d7cf'
-                if '/floor/wood_broken' in value or '/floor/gravel/dust' in value: color = '#776d61'
-                if '/extraction_mall_rubble' in value or '/decal/rubbish' in value: color = '#665d4f'
-                if '/obj/structure/props/car_wreck' in value: color = '#503c33'
-                xx, yy = left+x*scale, top+(size-1-y)*scale
-                draw.rectangle((xx, yy, xx+scale-1, yy+scale-1), fill=color)
-                if '/obj/structure/props/car_wreck' in value:
-                    objects.append((xx, yy-scale, xx+3*scale-1, yy+scale-1, '#503c33'))
-                for token, marker_color in markers:
-                    if token in value:
-                        objects.append((xx-2, yy-2, xx+3, yy+3, marker_color))
-                        break
-                if '/extraction_mall_sign' in value:
-                    label = re.search(r'name = "([^"]+)"', value)[1]
-                    internal = ('Display suite', 'Design consultation', 'Furniture receiving',
-                                'Tool repair', 'Hardware stockroom', 'Reserved hardware',
-                                'Bakery preparation', 'Cold storage', 'Receiving', 'Staff lockers',
-                                'Accounts office', 'Fitting rooms', 'Central concourse',
-                                'Shared food court', 'West public', 'East public', 'Parking row')
-                    if not label.startswith(internal):
-                        labels.append((xx, yy, label))
-        for x1, y1, x2, y2, color in objects:
-            draw.rectangle((x1, y1, x2, y2), fill=color)
-        # Only compact location badges overlay geometry. The numbered directory
-        # stays outside the floorplan, without hiding walls, aisles or furniture.
-        labels.sort(key=lambda item: (item[1], item[0]))
-        rows = (len(labels)+1)//2
-        for i, (xx, yy, label) in enumerate(labels):
-            number = str(i+1)
-            width = draw.textbbox((0, 0), number, font=small)[2]+6
-            draw.rectangle((xx-width//2, yy-7, xx+width//2, yy+7), fill='#10151c', outline='#bdcbd4')
-            draw.text((xx-width//2+3, yy-6), number, font=small, fill='white')
-            column, row = divmod(i, rows)
-            label = label.replace(' - cubicles and wash counter', '').replace(' - receiving and service stairs', '')
-            draw.text((left+column*(side//2), top+side+18+row*20), f'{number}. {label}', fill='#e0e8ed', font=small)
-    y = top+side+280
-    draw.text((margin, y), 'Cyan: road infil | Green: foot infil | Gold: highway exfil | Purple: foot exfil | White: stairs | Red: sealed loot', fill='white', font=font)
-    draw.text((margin, y+25), 'Parking connects six stair cores; retail/gallery routes are pedestrian-only. Vehicle routes remain on z1.', fill='#c3ccd7', font=font)
-    draw.text((margin, y+50), 'Topology verified separately. Runtime appearance, player readability and driving acceptance remain independent.', fill='#c3ccd7', font=font)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    image.save(args.output)
-    print(args.output)
+    extra = ['--tree', args.tree] if args.tree else ['--byond', args.byond] if args.byond else []
+    args.out.mkdir(parents=True, exist_ok=True)
+    for z in (1, 2, 3, 4, 5):
+        title, box = HOMES.get(z) or (TITLES[z], (1, 1, W, H) if z == 1 else (23, 25, 167, 125))
+        picture = level(args.devtools.resolve(), extra, z, box, args.tile)
+        picture.save(args.out / f'level-{z}.png')
+        label(picture, z, box, args.tile)
+        picture.save(args.out / f'level-{z}-labelled.png')
+        print(f'{title}: {picture.width} x {picture.height}')
 
 
 if __name__ == '__main__':
