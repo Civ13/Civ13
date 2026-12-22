@@ -9,11 +9,15 @@
  * hearths, plumbs a kitchen or inn on the ground with a sink, pipe, drain and cesspit, and lays a yard
  * round the house (path from the door, kept verge, wild growth on the open grass).
  *
+ * The pillars that hold the roof come before any furniture (src/pillars.js, in the house's `pillars`): the same tiles
+ * on every storey, with the door set to suit them and windows and furniture laid out round them.
+ *
  * Every candidate is checked with `checkRoomSet`; it tries other arrangements from the seed until one
  * passes, and throws RoomGenError with the last breaks when none does. The output is an ordinary
  * room set (src/rooms.js), so it can be checked, drawn or turned into a game's own plan format.
  * Nothing here is electric: lights are windows (and lamps on tables where a room has no window).
  */
+import { placePillars } from './pillars.js';
 import { checkRoomSet, resolveRoomProfile } from './rooms.js';
 
 export class RoomGenError extends Error {
@@ -43,6 +47,7 @@ const FIT = {
 };
 export const ROOM_GEN_PURPOSES = Object.freeze(Object.keys(FIT));
 const SIDES = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
+const NEAR = [-1, 0, 1].flatMap(dx => [-1, 0, 1].map(dy => [dx, dy]));
 const MARGIN = 3, TRIES = 200;
 const PROFILE = resolveRoomProfile('civ13'), FURNITURE = PROFILE.furniture, USED = new Set(PROFILE.used);
 
@@ -71,18 +76,13 @@ export function validateBrief(brief) {
   return { name, width, height, storeys: [...storeys], door, seed: String(brief.seed ?? 'room'), upgrades: brief.upgrades !== false };
 }
 
-function attempt(b, r) {
+function attempt(b, r, frames) {
   const x0 = MARGIN, y0 = MARGIN, x1 = x0 + b.width + 1, y1 = y0 + b.height + 1;
   const W = x1 + MARGIN + 1, H = y1 + MARGIN + 1;
   const inside = [], ringSet = new Set();
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) (x === x0 || x === x1 || y === y0 || y === y1 ? ringSet.add(key(x, y)) : inside.push([x, y]));
   const corner = (x, y) => (x === x0 || x === x1) && (y === y0 || y === y1);
   const wallOf = ([x, y]) => x === x0 ? 'W' : x === x1 ? 'E' : y === y0 ? 'N' : 'S';
-  // the front door: the middle of its wall, give or take one
-  const mid = (a, c) => Math.floor((a + c) / 2) + (r() < 0.5 || c - a < 4 ? 0 : (r() < 0.5 ? -1 : 1));
-  const door = { S: [mid(x0, x1), y1], N: [mid(x0, x1), y0], E: [x1, mid(y0, y1)], W: [x0, mid(y0, y1)] }[b.door];
-  const [ox, oy] = SIDES[b.door], doorIn = [door[0] - ox, door[1] - oy], doorOut = [door[0] + ox, door[1] + oy];
-  const path = []; for (let p = doorOut; p[0] >= 0 && p[1] >= 0 && p[0] < W && p[1] < H; p = [p[0] + ox, p[1] + oy]) path.push(p);
   // stairs: along the wall opposite the door on even storeys and beside it on odd ones, climbing along it
   const links = [];
   const stairRow = n => {
@@ -91,6 +91,25 @@ function attempt(b, r) {
     const x = away ? x0 + 1 : x1 - 1; return { cell: [x, y0 + 2], foot: [x, y0 + 1], top: [x, y0 + 3] };
   };
   for (let n = 0; n + 1 < b.storeys.length; n++) links.push({ kind: 'stairs', lower: n, ...stairRow(n) });
+  // a small room can't spare more than the tiles themselves; a larger one leaves room round them
+  const small = Math.min(b.width, b.height) < 6;
+  // the front door: the middle of its wall, give or take one, whichever the fewest pillars leave clearest
+  const [ox, oy] = SIDES[b.door], [low, high] = oy ? [x0, x1] : [y0, y1];
+  const swing = high - low < 4 ? [0] : r() < 0.5 ? [0, 1, -1] : r() < 0.5 ? [-1, 0, 1] : [1, 0, -1];
+  const frame = swing.map(by => {
+    if (!frames.has(by)) {
+      const along = Math.floor((low + high) / 2) + by, door = { S: [along, y1], N: [along, y0], E: [x1, along], W: [x0, along] }[b.door], doorIn = [door[0] - ox, door[1] - oy];
+      const here = ([x, y]) => [x - x0, y - y0], round = ([x, y], out) => out.map(([dx, dy]) => [x + dx, y + dy]);
+      const keep = [doorIn, ...links.flatMap(ln => [ln.cell, ln.foot, ln.top])], clear = small ? [] : [...round(doorIn, NEAR), ...links.flatMap(ln => [ln.foot, ln.top].flatMap(c => round(c, Object.values(SIDES))))];
+      const pillars = placePillars({ width: b.width, height: b.height, storeys: b.storeys.length, door: here(door), keep: keep.map(here), clear: clear.map(here), holes: links.map(ln => here(ln.cell)) })?.map(([x, y]) => [x + x0, y + y0]);
+      const ahead = pillars?.filter(([x, y]) => Math.abs(x - doorIn[0]) <= 2 && Math.abs(y - doorIn[1]) <= 2 && (oy ? x === doorIn[0] : y === doorIn[1])).length;
+      frames.set(by, pillars && { door, doorIn, pillars, cost: pillars.length * 4 + ahead });
+    }
+    return frames.get(by);
+  }).filter(Boolean).sort((p, q) => p.cost - q.cost)[0];
+  if (!frame) return null;
+  const { door, doorIn, pillars } = frame, doorOut = [door[0] + ox, door[1] + oy], pillarSet = new Set(pillars.map(c => key(...c)));
+  const path = []; for (let p = doorOut; p[0] >= 0 && p[1] >= 0 && p[0] < W && p[1] < H; p = [p[0] + ox, p[1] + oy]) path.push(p);
   const levels = b.storeys.map((purpose, n) => ({ purpose, items: [], doors: [], windows: [], holes: [], ledges: [], rows: [], pairs: [], shutters: [], carpets: [], paintings: [], cables: [], pipes: [], drains: [], waterWall: null }));
   levels[0].doors.push({ x: door[0], y: door[1] });
   for (const ln of links) levels[ln.lower + 1].holes.push(ln.cell);
@@ -98,15 +117,14 @@ function attempt(b, r) {
   const keep = levels.map(() => new Set());
   for (const ln of links) { for (const c of [ln.cell, ln.foot]) keep[ln.lower].add(key(...c)); for (const c of [ln.cell, ln.top]) keep[ln.lower + 1].add(key(...c)); }
   keep[0].add(key(...doorIn));
-  // a small room can't spare more than the tiles themselves; a larger one leaves room round them
-  const small = Math.min(b.width, b.height) < 6;
+  for (const k of keep) for (const c of pillars) k.add(key(...c));
   if (!small) for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) keep[0].add(key(doorIn[0] + dx, doorIn[1] + dy));
   if (!small) for (const ln of links) for (const c of [ln.foot, ln.top]) for (const [dx, dy] of Object.values(SIDES)) keep[ln.lower + (c === ln.top ? 1 : 0)].add(key(c[0] + dx, c[1] + dy));
   // windows: every few tiles along each wall without the door, never in a corner or touching another
   for (const lv of levels) {
     const walls = Object.keys(SIDES).filter(s => !(lv === levels[0] && s === b.door));
     for (const s of shuffle(walls, r).slice(0, lv.purpose === 'store' ? 1 : 2)) {
-      const run = [...ringSet].map(k => k.split(',').map(Number)).filter(c => wallOf(c) === s && !corner(...c)).sort((a, c) => a[0] - c[0] || a[1] - c[1]);
+      const run = [...ringSet].map(k => k.split(',').map(Number)).filter(c => wallOf(c) === s && !corner(...c) && !pillarSet.has(key(c[0] - SIDES[s][0], c[1] - SIDES[s][1]))).sort((a, c) => a[0] - c[0] || a[1] - c[1]);
       for (let i = 1; i < run.length; i += 4) lv.windows.push(run[Math.min(i + Math.floor(r() * 2), run.length - 1)]);
     }
     const seen = new Set(); lv.windows = lv.windows.filter(c => { const k = key(...c); if (seen.has(k)) return false; seen.add(k); return true; });
@@ -125,7 +143,7 @@ function attempt(b, r) {
     // beside every piece in use (R4); the start is the way in on the ground and the stair head above
     const starts = n === 0 ? [doorIn] : links.filter(ln => ln.lower + 1 === n).map(ln => ln.top);
     const walkable = () => {
-      const solid = new Set([...lv.items.filter(i => FURNITURE[i.kind].blocks).map(i => key(i.x, i.y)), ...lv.holes.map(c => key(...c))]);
+      const solid = new Set([...lv.items.filter(i => FURNITURE[i.kind].blocks).map(i => key(i.x, i.y)), ...lv.holes.map(c => key(...c)), ...pillarSet]);
       const seen = new Set(), todo = [];
       for (const s of starts) if (!solid.has(key(...s))) { seen.add(key(...s)); todo.push(s); }
       while (todo.length) {
@@ -136,7 +154,7 @@ function attempt(b, r) {
       return lv.items.every(i => !USED.has(FURNITURE[i.kind].role) || Object.values(SIDES).some(([dx, dy]) => seen.has(key(i.x + dx, i.y + dy))));
     };
     const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, quarter = c => `${c[0] > mx ? 'E' : 'W'}${c[1] > my ? 'S' : 'N'}`;
-    const floor = inside.length - lv.holes.length, things = () => lv.items.filter(i => !['lamp', 'sink'].includes(i.kind)).length;
+    const floor = inside.length - lv.holes.length - pillars.length, things = () => lv.items.filter(i => !['lamp', 'sink'].includes(i.kind)).length;
     const empty = q => !lv.items.some(i => quarter([i.x, i.y]) === q && !['lamp', 'sink'].includes(i.kind));
     // in a small room every piece has to open up a new quarter (R7) and half the floor stays clear (R11)
     // elsewhere a tall piece keeps off the windows
@@ -175,9 +193,13 @@ function attempt(b, r) {
       const gw = fit.group[0].length, gh = fit.group.length, [gx, gy] = fit.gap;
       const rx = x0 + 3, ry = y0 + 3, rw = x1 - 2 - rx, rh = y1 - 2 - ry;
       const cols = Math.floor((rw + gx) / (gw + gx)), rows = Math.floor((rh + gy) / (gh + gy));
-      const ox = rx + Math.floor((rw - cols * (gw + gx) + gx) / 2), oy = ry + Math.floor((rh - rows * (gh + gy) + gy) / 2);
+      // the rows stand in the middle, moved over by as little as clears the most groups of the pillars
+      const spareX = rw - cols * (gw + gx) + gx, spareY = rh - rows * (gh + gy) + gy;
+      const at = (ox, oy) => { const out = []; for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) out.push([ox + col * (gw + gx), oy + row * (gh + gy)]); return out; };
+      const meets = ([cx, cy], steps) => fit.group.some((line, dy) => [...line].some((ch, dx) => ch !== '.' && steps.some(([sx, sy]) => pillarSet.has(key(cx + dx + sx, cy + dy + sy)))));
+      const grids = []; for (let i = 0; i <= spareX; i++) for (let j = 0; j <= spareY; j++) { const set = at(rx + i, ry + j); grids.push({ set, struck: set.filter(c => meets(c, [[0, 0]])).length, close: set.filter(c => meets(c, Object.values(SIDES))).length, off: Math.abs(i - Math.floor(spareX / 2)) + Math.abs(j - Math.floor(spareY / 2)) }); }
       const kinds = { T: fit.centre, s: fit.seats, r: 'rack', W: 'workbench', c: 'crate' };
-      const cells = []; for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) cells.push([ox + col * (gw + gx), oy + row * (gh + gy)]);
+      const cells = grids.sort((p, q) => p.struck - q.struck || p.off - q.off || p.close - q.close)[0]?.set ?? [];
       const middle = c => Math.abs(c[0] + gw / 2 - (x0 + x1 + 1) / 2) + Math.abs(c[1] + gh / 2 - (y0 + y1 + 1) / 2);
       let laid = 0;
       for (const [cx, cy] of cells.sort((p, q) => middle(p) - middle(q))) {
@@ -254,7 +276,7 @@ function attempt(b, r) {
     const ww = ground.waterWall, dx = ww[0] - sink.x, dy = ww[1] - sink.y, run = [ww];
     for (let q = [ww[0] + dx, ww[1] + dy]; q[0] >= 0 && q[1] >= 0 && q[0] < W && q[1] < H; q = [q[0] + dx, q[1] + dy]) run.push(q);
     ground.pipes = [run];
-    const blocked = new Set(ground.items.filter(i => FURNITURE[i.kind].blocks).map(i => key(i.x, i.y)));
+    const blocked = new Set(ground.items.filter(i => FURNITURE[i.kind].blocks).map(i => key(i.x, i.y)).concat([...pillarSet]));
     const first = Object.values(SIDES).map(([a, c]) => [sink.x + a, sink.y + c]).find(q => inside.some(i => i[0] === q[0] && i[1] === q[1]) && !blocked.has(key(...q)));
     if (!first) return null;
     const prev = new Map([[key(...first), null]]), todo = [first];
@@ -283,7 +305,7 @@ function attempt(b, r) {
     else if (v < 0.40) yard.grown.push({ kind: near(x, y) ? 'tall_grass' : 'bush', x, y });
   }
   return { kind: 'byond-devtools-room-set', schemaVersion: 1,
-    houses: [{ name: b.name, box: [x0, y0, x1, y1], street: [[...doorOut]], electric: false, links, levels }], yards: [yard] };
+    houses: [{ name: b.name, box: [x0, y0, x1, y1], street: [[...doorOut]], electric: false, links, pillars, levels }], yards: [yard] };
 }
 
 /**
@@ -292,9 +314,9 @@ function attempt(b, r) {
  */
 export function generateRoomSet(brief) {
   const b = validateBrief(brief);
-  let last = [];
+  let last = []; const frames = new Map();
   for (let i = 0; i < TRIES; i++) {
-    const set = attempt(b, rng(`${b.seed}/${i}`));
+    const set = attempt(b, rng(`${b.seed}/${i}`), frames);
     if (!set) continue;
     const report = checkRoomSet(set, 'civ13');
     if (report.passed) {

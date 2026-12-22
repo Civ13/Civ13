@@ -4,13 +4,14 @@
  *
  * A house plan is the drawing a player builds from: walls, doors, windows, floors, roofing, stairs and
  * furniture on a 20 by 20 sheet. It must stand up as a building, which a film set need not: every roof
- * tile (the floor of the storey above) needs support in reach, so roof supports are added where the walls
- * do not reach, each over one on the storey below, clear of furniture, doors, stairs and the ways through.
+ * tile (the floor of the storey above) needs support in reach, so roof supports stand where src/pillars.js puts
+ * them: as few as hold it, in mirrored rows, one over another, clear of doors, stairs and the ways through.
  * What a plan cannot hold is left out: lamps, rugs, shutters, pipes, drains and the yard.
  *
  * The roof rules here are the plan's own (`roof_fault_of`) for a house of one material on ground that
  * carries it. Civ13's design checks stay the authority; its tests read every plan it ships.
  */
+import { placePillars, unheld } from './pillars.js';
 import { generateRoomSet, RoomGenError } from './room-gen.js';
 import { resolveRoomProfile } from './rooms.js';
 
@@ -19,8 +20,7 @@ export class HousePlanError extends Error {
 }
 
 export const HOUSE_PLAN_SIDE = 20;
-const NAME_MAX = 40, SEEDS = 40, SOFT_STOREYS = 2, SUPPORT_REACH = 3;
-const GRID = HOUSE_PLAN_SIDE + 2 * SUPPORT_REACH + 1;
+const NAME_MAX = 40, SEEDS = 40, SOFT_STOREYS = 2;
 const FURNITURE = resolveRoomProfile('civ13').furniture, USED = new Set(resolveRoomProfile('civ13').used);
 /** Set furniture -> plan furniture. A sink becomes a barrel of water: a plan has no pipes. */
 const KEYS = { table: 't', desk: 'e', chair: 'a', stool: 's', bed: 'd', dresser: 'w', crate: 'c', barrel: 'l', keg: 'l', shelf: 'f', rack: 'r', workbench: 'b', stove: 'v', chimney: 'y', sink: 'l' };
@@ -28,7 +28,6 @@ const LEFT_OUT = new Set(['lamp']);
 const STEPS = [[0, -1], [0, 1], [1, 0], [-1, 0]];
 const at = (x, y) => `${x},${y}`;
 const parse = k => k.split(',').map(Number);
-const far = ([ax, ay], [bx, by]) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 
 /** The storeys of a set's one house as plan tiles: sets of tiles by what stands on them. */
 function read(set) {
@@ -64,7 +63,7 @@ function read(set) {
     }
     return s;
   });
-  return { box, wall, tiles, storeys };
+  return { box, wall, tiles, storeys, pillars: house.pillars?.map(move) };
 }
 
 /** Whether every clear tile of a storey can be walked to and every piece in use stood beside. */
@@ -80,68 +79,17 @@ function walkable(h, s) {
   return s.used.every(k => { const [x, y] = parse(k); return STEPS.some(([dx, dy]) => seen.has(at(x + dx, y + dy))); });
 }
 
-/** Each storey's roof tiles that would not hold: 2 with nothing in reach, 1 hanging from one side. */
-function unheld(h) {
-  const out = []; let below = null;
-  const round = (grid, [x, y], r) => { const found = []; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const reach = grid[(y + dy) * GRID + x + dx]; if (reach >= Math.max(Math.abs(dx), Math.abs(dy))) found.push([dx, dy]); } return found; };
-  for (const [n, s] of h.storeys.entries()) {
-    const holds = new Int8Array(GRID * GRID).fill(-1);   // how far the support on each tile reaches
-    for (const [k, kind] of s.pieces) {
-      if (kind === 'stairs') continue;
-      const [x, y] = parse(k);
-      // upstairs a support counts only over one that carries it, on the same tile or beside it
-      if (below && ![-1, 0, 1].some(dy => [-1, 0, 1].some(dx => below[(y + dy) * GRID + x + dx] >= 0))) continue;
-      holds[y * GRID + x] = kind === 'support' ? SUPPORT_REACH : kind === 'door' ? 0 : 1;
-    }
-    for (const c of h.tiles) {
-      if (s.open.has(at(...c)) || round(holds, c, 1).length) continue;
-      const by = round(holds, c, SUPPORT_REACH);
-      if (n === 0 && by.length) continue;
-      const sides = new Set(by.map(([dx, dy]) => `${Math.sign(dx)},${Math.sign(dy)}`));
-      if (sides.size < 2) out.push({ storey: n, short: 2 - sides.size });
-    }
-    below = holds;
-  }
-  return out;
-}
-
-/** Stands columns of roof supports until every roof holds; false when there is no room for them. */
+/** Stands the house's pillars, the same on every storey: those the set names, or the best that clear all it holds. */
 function support(h) {
-  const [x0, y0, x1, y1] = h.box, placed = [];
-  const lacking = () => unheld(h).reduce((sum, u) => sum + u.short, 0);
-  for (let left = lacking(); left; left = lacking()) {
-    const highest = Math.max(...unheld(h).map(u => u.storey));
-    const choices = [];
-    for (const start of h.tiles) {
-      if (h.wall(start)) continue;
-      const column = []; let c = start;
-      for (let n = 0; n <= highest; n++) {
-        const s = h.storeys[n], free = q => { const k = at(...q); return !h.wall(q) && !s.pieces.has(k) && !s.furniture.has(k) && !s.solid.has(k) && !s.keep.has(k); };
-        const here = (n ? [[0, 0], ...STEPS, [1, 1], [1, -1], [-1, 1], [-1, -1]] : [[0, 0]]).map(([dx, dy]) => [c[0] + dx, c[1] + dy]).find(free);
-        if (!here) break;
-        column.push(here); c = here;
-      }
-      if (!column.length) continue;
-      column.forEach((q, n) => h.storeys[n].pieces.set(at(...q), 'support'));
-      const now = lacking();
-      column.forEach((q, n) => h.storeys[n].pieces.delete(at(...q)));
-      if (now >= left) continue;
-      // of those that hold as much: straight columns, one that mirrors another, then nearest the middle
-      const mirrored = placed.some(p => (p[0] + start[0] === x0 + x1 && p[1] === start[1]) || (p[1] + start[1] === y0 + y1 && p[0] === start[0]));
-      const bends = column.filter((q, n) => n && far(q, column[n - 1])).length;
-      choices.push({ column, score: now * 100 + bends * 10 - (mirrored ? 20 : 0) + Math.hypot(start[0] - (x0 + x1) / 2, start[1] - (y0 + y1) / 2) });
-    }
-    // the best that still leaves a way round it on every storey
-    const best = choices.sort((a, b) => a.score - b.score).find(({ column }) => {
-      column.forEach((q, n) => h.storeys[n].pieces.set(at(...q), 'support'));
-      const clear = column.every((_, n) => walkable(h, h.storeys[n]));
-      column.forEach((q, n) => h.storeys[n].pieces.delete(at(...q)));
-      return clear;
-    });
-    if (!best) return false;
-    best.column.forEach((q, n) => h.storeys[n].pieces.set(at(...q), 'support'));
-    placed.push(best.column[0]);
-  }
+  const [x0, y0, x1, y1] = h.box, width = x1 - x0 - 1, height = y1 - y0 - 1, storeys = h.storeys.length;
+  const here = k => { const [x, y] = parse(k); return [x - x0, y - y0]; };
+  const taken = h.storeys.flatMap(s => [...s.pieces].filter(([, kind]) => kind === 'stairs').map(([k]) => k).concat([...s.furniture.keys()], [...s.solid], [...s.keep]));
+  const door = here([...h.storeys[0].pieces].find(([, kind]) => kind === 'door')?.[0] ?? at(x0, y0));
+  const pillars = h.pillars?.map(([x, y]) => [x - x0, y - y0]) ?? placePillars({ width, height, storeys, door, keep: taken.map(here), holes: h.storeys.flatMap(s => [...s.open]).map(here) });
+  if (!pillars) return false;
+  const shut = new Set(taken.map(k => String(here(k))));
+  if (pillars.some(c => shut.has(String(c)) || c[0] < 1 || c[1] < 1 || c[0] > width || c[1] > height) || unheld({ width, height, pillars, upper: storeys > 1 }).length) return false;
+  for (const s of h.storeys) for (const [x, y] of pillars) s.pieces.set(at(x + x0, y + y0), 'support');
   return h.storeys.every(s => walkable(h, s));
 }
 
