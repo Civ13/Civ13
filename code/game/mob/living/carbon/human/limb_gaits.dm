@@ -200,8 +200,8 @@ var/global/list/limb_gait_tracks = null
 
 /// Returns the keys of a gait for the way this rig faces, worked out once for each.
 /obj/effect/dance_rig/proc/limb_gait_track(which)
-	// A held thing hangs from its own handle, so whoever holds something else has other keys.
-	var/key = "[which]-[facing]"
+	// A held thing hangs from its own handle, and a skirt from its own hem, so whoever has another has other keys.
+	var/key = "[which]-[facing]-[hem ? (hem > 27 ? "long" : "short") : null][wide]"
 	for (var/s in holds)
 		var/list/hold = holds[s]
 		if (hold)
