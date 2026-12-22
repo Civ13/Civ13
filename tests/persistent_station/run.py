@@ -44,7 +44,7 @@ RECORD = 'code/modules/station_persistence/station_record.dm'
 CONTROLS = {
     'batteries-run-on': (BATTERY, '\t\tif (!world_stands_still()) // persistence/map_record.dm\n\t\t\tsettle_tick()\n', '\t\tsettle_tick()\n', 'write'),
     'budget-forgotten': (RECORD, '\tC.budget = text2num(saved["budget"])\n', '', 'read'),
-    'count-too-early': ('code/modules/persistence/saving.dm', '\t\t\twhile(base.passed_cells != passed)\n\t\t\tsparse_cells += passed\n', '\t\t\twhile(FALSE)\n\t\t\tsparse_cells += passed\n', 'write'),
+    'count-too-early': ('code/modules/persistence/saving.dm', '\t\t\twhile(base.passed_cells != passed)\n\t\t\tsparse_cells += passed\n', '\t\t\twhile(FALSE)\n\t\t\tsparse_cells += passed\n', 'away'),
     'shuttle-forgets-time': (RECORD, '\tclock_left = station_record_list(record["left"])\n', '\tclock_left = list()\n', 'read'),
 }
 
