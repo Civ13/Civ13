@@ -80,6 +80,34 @@ var/free_view_runtime_error = FALSE
 	walker.creature_depth_show()
 	free_view_check(walker.appearance_flags == flags && !walker.render_target, "and is as it was afterwards")
 
+	// ---- People up on a storey ----
+	free_view_check(creature_depth_fits(walker), "someone on the ground joins the depth order")
+	walker.layer = LOFT_WALKER_LAYER
+	free_view_check(creature_depth_fits(walker), "and so does someone up on a storey")
+	walker.creature_depth_hide()
+	free_view_check(creature_depth_layer(walker, NORTH) > LOFT_WALKER_LAYER - 0.05 && creature_depth_layer(walker, NORTH) < LOFT_WALKER_LAYER + 0.05, "who is drawn over the storey's floor, not under it ([creature_depth_layer(walker, NORTH)])")
+	walker.creature_depth_set_layer(MOB_LAYER)
+	free_view_check(walker.layer == FLOAT_LAYER && creature_depth_layer(walker, NORTH) < LOFT_WALKER_LAYER - 1, "coming down while a view is turned puts them back among the others")
+	walker.creature_depth_keep_together(TRUE)
+	walker.creature_depth_show()
+	free_view_check(walker.layer == MOB_LAYER && (walker.appearance_flags & KEEP_TOGETHER), "kept in one piece by the storey, they stay so when the view is square again")
+	walker.creature_depth_keep_together(FALSE)
+
+	// ---- Dancers ----
+	walker.creature_depth_hide()
+	var/image/shown = walker.creature_depth_image(NORTH)
+	var/plain = shown.render_source
+	var/obj/effect/dance_rig/rig = walker.limb_rig()
+	free_view_check(plain == walker.render_target && rig.render_target && shown.render_source == rig.render_target, "a dancer is shown from the picture of their moving limbs")
+	walker.creature_depth_show()
+	free_view_check(!rig.render_target, "and draws themselves once the view is square again")
+	walker.creature_depth_hide()
+	shown = walker.creature_depth_image(NORTH)
+	free_view_check(rig.render_target && shown.render_source == rig.render_target, "a dancer already dancing when the view turns too")
+	qdel(rig)
+	free_view_check(shown.render_source == walker.render_target, "and is shown as before when the dance ends")
+	walker.creature_depth_show()
+
 	// ---- Held keys ----
 	walker.movement_northsouth = NORTH
 	walker.movement_eastwest = null
