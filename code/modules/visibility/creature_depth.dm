@@ -86,7 +86,13 @@
 /// Returns the layer A's depth image takes for a depth of depth tiles down the screen, whole or not.
 /proc/creature_depth_layer_at(atom/A, depth)
 	var/key = ((depth %% CREATURE_DEPTH_WRAP) + CREATURE_DEPTH_WRAP) %% CREATURE_DEPTH_WRAP
-	return MOB_LAYER + (key - CREATURE_DEPTH_WRAP / 2) * CREATURE_DEPTH_STEP + (creature_depth_true_layer(A) - MOB_LAYER) * CREATURE_DEPTH_SUBLAYER
+	var/own = creature_depth_true_layer(A)
+	var/band = creature_depth_band(own)
+	return band + (key - CREATURE_DEPTH_WRAP / 2) * CREATURE_DEPTH_STEP + (own - band) * CREATURE_DEPTH_SUBLAYER
+
+/// Returns the layer around which creatures on layer own are ordered: people up on a storey are over its floor, everyone else on the ground.
+/proc/creature_depth_band(own)
+	return abs(own - LOFT_WALKER_LAYER) <= CREATURE_DEPTH_BAND ? LOFT_WALKER_LAYER : MOB_LAYER
 
 /// Returns TRUE when M can be drawn through depth images.
 /proc/creature_depth_fits(mob/living/M)
@@ -95,7 +101,8 @@
 	// Something else already draws this mob through a render target, or shows it to the storey above.
 	if ((M.render_target && !M.creature_depth_hidden) || M.open_air_proxy)
 		return FALSE
-	return abs(creature_depth_true_layer(M) - MOB_LAYER) <= CREATURE_DEPTH_BAND
+	var/own = creature_depth_true_layer(M)
+	return abs(own - creature_depth_band(own)) <= CREATURE_DEPTH_BAND
 
 /// Returns how many tiles around its eye this client must cover.
 /client/proc/creature_depth_radius()
@@ -106,10 +113,27 @@
 /client/proc/creature_depth_centre()
 	return eye ? get_turf(eye) : null
 
+/// Returns the hidden picture this mob is drawn to while depth images show it.
+/mob/proc/creature_depth_source()
+	return render_target
+
+/// Points every depth image of this hidden mob at the picture it is drawn to now.
+/mob/proc/creature_depth_retarget()
+	if (!creature_depth_hidden)
+		return
+	var/source = creature_depth_source()
+	for (var/d in creature_depth_images)
+		var/image/I = creature_depth_images[d]
+		I.render_source = source
+	for (var/client/C in clients)
+		var/image/I = C.creature_depth_shown ? C.creature_depth_shown[src] : null
+		if (I && I.render_source != source)
+			I.render_source = source
+
 /// Returns a new live picture of this hidden mob, for one player or for every player turned the same way.
 /mob/proc/creature_depth_picture()
 	var/image/I = image(null, src)
-	I.render_source = render_target
+	I.render_source = creature_depth_source()
 	// An image on an atom inherits its colour, alpha and transform like an overlay, but the target already has them.
 	// The mob is kept in one piece (creature_depth_hide()), and the picture apart from it, or it would be drawn into its own source.
 	I.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM | KEEP_TOGETHER | KEEP_APART
@@ -140,6 +164,11 @@
 	render_target = "*creature-\ref[src]"
 	creature_depth_loose = !(appearance_flags & KEEP_TOGETHER)
 	appearance_flags |= KEEP_TOGETHER
+	creature_depth_hid()
+
+/// Called when this mob has just begun to be drawn through depth images, or has just stopped.
+/mob/proc/creature_depth_hid()
+	return
 
 /// Sets this mob's layer, keeping it aside while the mob is drawn through depth images. Use it for layers set every tick, so overlays don't come apart until the next pass.
 /mob/proc/creature_depth_set_layer(value)
@@ -147,6 +176,15 @@
 		creature_depth_layer_kept = value
 	else if (layer != value)
 		layer = value
+
+/// Sets whether this mob and its overlays are drawn in one piece. While depth images show it they always are, so then it only counts afterwards.
+/mob/proc/creature_depth_keep_together(together)
+	if (creature_depth_hidden)
+		creature_depth_loose = !together
+	else if (together)
+		appearance_flags |= KEEP_TOGETHER
+	else
+		appearance_flags &= ~KEEP_TOGETHER
 
 /// Lets this mob draw itself again and takes its depth images off every client.
 /mob/proc/creature_depth_show()
@@ -165,6 +203,7 @@
 			appearance_flags &= ~KEEP_TOGETHER
 		if (layer == FLOAT_LAYER)
 			layer = creature_depth_layer_kept
+		creature_depth_hid()
 
 // A save keeps the creature as it draws itself; the next pass hides it again.
 /mob/before_save()
