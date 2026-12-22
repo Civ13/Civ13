@@ -1429,6 +1429,9 @@
 			check_bolt--
 			return
 		bolt_open = !bolt_open
+		if (ishuman(user))
+			var/mob/living/human/H = user
+			H.limb_work_gun("bolt", src)
 		if (bolt_open)
 			if (chambered)
 				playsound(loc, 'sound/weapons/guns/interact/bolt_open.ogg', 50, TRUE)
@@ -1549,6 +1552,9 @@
 /// Works the pump on a pump-action custom gun, ejecting the chambered shell.
 /obj/item/weapon/gun/projectile/custom/proc/pump(mob/M as mob)
 	if (receiver_type == "Pump-Action")
+		if (ishuman(M))
+			var/mob/living/human/H = M
+			H.limb_work_gun("pump", src)
 		playsound(M, 'sound/weapons/guns/interact/shotgun_pump.ogg', 60, TRUE)
 
 		if (chambered)//We have a shell in the chamber

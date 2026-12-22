@@ -60,6 +60,9 @@
 		check_bolt--
 		return
 	bolt_open = !bolt_open
+	if (ishuman(user))
+		var/mob/living/human/H = user
+		H.limb_work_gun("bolt", src)
 	if (bolt_open)
 		if (chambered)
 			playsound(loc, bolt_open_sound, 50, TRUE)

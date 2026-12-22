@@ -247,6 +247,9 @@
 			return TRUE
 	user.setClickCooldown(DEFAULT_ATTACK_COOLDOWN) //puts a limit on how fast people can eat/drink things
 	if (target == user)
+		if (ishuman(user))
+			var/mob/living/human/eater = user
+			eater.limb_act(istype(src, /obj/item/weapon/reagent_containers/pill) || istype(src, /obj/item/weapon/reagent_containers/food/snacks) ? "eat" : "sip", src == eater.l_hand)
 		self_feed_message(user)
 	else
 		other_feed_message_start(user, target)

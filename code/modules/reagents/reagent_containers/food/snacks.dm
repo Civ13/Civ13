@@ -256,6 +256,7 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 			if (!C.can_eat(src) || !C.can_eat_solid_food_diet(non_vegetarian))
 				return
 			user.setClickCooldown(DEFAULT_ATTACK_COOLDOWN) //puts a limit on how fast people can eat/drink things
+			C.limb_act("eat", src == C.l_hand)
 			if (fullness <= 50)
 				to_chat(C, "<span class='danger'>You hungrily chew out a piece of [src] and gobble it!</span>")
 			if (fullness > 50 && fullness <= 150)

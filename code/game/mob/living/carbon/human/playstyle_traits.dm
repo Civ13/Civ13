@@ -143,6 +143,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 /// Intimidates T: shows a message, may lower their mood, and startles nearby animals.
 /mob/living/human/proc/do_intimidate(mob/living/human/T)
 	last_intimidate = world.time
+	limb_act("intimidate")
 	visible_message(SPAN_WARNING("[src] fixes [T] with a menacing stare."), SPAN_WARNING("You fix [T] with a menacing stare."))
 	// Only someone who can see it feels it, and only once in a while.
 	if (!T.find_trait("Blind") && !T.blinded && (src in view(T)))
@@ -296,6 +297,8 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 // Included after say.dm, so this wraps the ordinary human say().
 /mob/living/human/say(var/message, var/howling = FALSE)
 	. = ..()
+	if (stat == CONSCIOUS && !silent)
+		limb_speak(message)
 	if (istext(message) && dd_hassuffix(trim(message), "!") && !werewolf && !gorillaman)
 		rally_shout()
 	if (!werewolf && !gorillaman)
@@ -306,6 +309,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 /mob/living/human/proc/rally_shout()
 	if (!find_trait("Rallying Voice") || stat != CONSCIOUS || silent || find_trait("Mute"))
 		return
+	limb_act("rally", limb_free_hand())
 	for (var/mob/living/human/H in hearers(RALLY_REACH, src))
 		if (H == src || H.stat != CONSCIOUS || H.find_trait("Deaf") || H.ear_deaf || (H.sdisabilities & DEAF))
 			continue
