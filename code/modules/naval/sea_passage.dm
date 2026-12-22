@@ -273,8 +273,7 @@
 	if (craft)
 		return istype(craft.body, /datum/craft_body/built) ? craft.centre() : null
 	if (frame_ship)
-		var/list/mid = frame_ship.steer_goal_middle()
-		return mid ? locate(round(mid[1] / world.icon_size, 1), round(mid[2] / world.icon_size, 1), frame_ship.z) : null
+		return frame_ship.steer_middle_turf()
 	return null
 
 /// Returns the tile the helm holds on the line: her middle, as it lies once a built hull has come about onto the leg she sails (steer_middle()).
@@ -294,7 +293,7 @@
 		craft.fit_drives()
 		return craft.sails_only()
 	if (frame_ship)
-		return frame_ship.masts.len && !frame_ship.engine
+		return frame_ship.sails_only()
 	return FALSE
 
 /// Plots the passage from where she lies now. Returns TRUE when one was found.
@@ -376,6 +375,13 @@
 		return points[1]
 	if (voyage && voyage.at_edge(from))
 		return null
+	// Her engine was started or stopped on the way: under sail she tacks, under engine she need not.
+	if (frame_ship && !channel && under_sail != frame_ship.sails_only())
+		if (!replot())
+			finish(SPAN_WARNING("The helm can find no passage on from here."))
+			return null
+		tell(SPAN_NOTICE("[under_sail ? "Her engine is off" : "Her engine is running"]: the helm plots the passage again."))
+		from = leg_turf()
 	// Coming in along leading marks she is watched against the line (harbour_approach.dm).
 	if (channel && !channel_watch(from))
 		return null
@@ -619,7 +625,7 @@
 
 /// Returns TRUE when she drops anchor at the end. A frame ship under sail has no other way to lie still.
 /datum/sea_passage/proc/anchors_at_end()
-	return anchor_at_end || (frame_ship && !frame_ship.engine)
+	return anchor_at_end || (frame_ship && frame_ship.stops_by_anchor())
 
 /// Returns each leg still ahead as list(turf from, turf to, bearing, tiles, seconds, close-hauled, tiles she may be off at its end). Seconds is null when she could make no way there.
 /datum/sea_passage/proc/legs()

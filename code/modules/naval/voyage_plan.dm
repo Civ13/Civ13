@@ -513,7 +513,8 @@
 /obj/structure/vehicleparts/axis/ship/proc/passage_go(gear)
 	anchor = FALSE
 	rudder = 0
-	if (engine)
+	// Under sail the wind sets her gear (check_sails()).
+	if (!stops_by_anchor())
 		currentspeed = clamp(gear, 1, speeds)
 		vehicle_m_delay = get_speed()
 	moving = TRUE

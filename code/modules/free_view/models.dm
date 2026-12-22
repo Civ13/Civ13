@@ -166,7 +166,7 @@ var/global/list/tilt_chair_looks = null // lazy: state in bed_chair.dmi = TRUE, 
 			I.color = A.color
 	else
 		I.color = tilt_lit(tilt_colour(A), tile_light(get_turf(A)))
-	return list(I, A.appearance, A.dir, TRUE, size[2] / 2 - model[4], list(model[2], model[5] ? tilt_model_turned(A) : 0))
+	return list(I, A.appearance, A.dir, TRUE, size[2] / 2 - model[4], list(model[2], model[5] ? tilt_model_turned(A) : tilt_one_front(A) ? 180 - dir2angle(stand_way(A)) - tilt_lean(A) : 0))
 
 /// Turns the picture in record pic of A, which has one for every side, through angles, each lasting each.
 /datum/free_view/proc/run_model(atom/A, list/pic, list/angles, each, list/sets)

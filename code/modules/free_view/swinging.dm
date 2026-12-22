@@ -17,6 +17,7 @@
 	for (var/atom/movable/A as anything in things)
 		if (!solids[A] || QDELETED(A) || !dirs || !dirs[A] || dirs[A] == A.dir)
 			continue
+		straight_hold()
 		swings[A] = list(world.time, time, steps, angle)
 		solid_look(A, tilt_solid(A), seen, solids, angles, each, list(), fresh, gone, FALSE)
 	if (gone.len)
@@ -34,10 +35,6 @@
 		var/list/turned = swings[A]
 		if (world.time >= turned[1] + turned[2])
 			swings -= A
-
-/// Returns how long each part of the leg in hand has left, for its angles (leg_angles()).
-/datum/free_view/proc/leg_each(list/angles)
-	return angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0
 
 /// Returns a face's place (tilt_face_matrix()) turned clockwise by so many degrees about the middle of its tile.
 /proc/tilt_place_turned(list/place, degrees)
@@ -81,17 +78,23 @@
 	var/left = turned[2] - elapsed
 	if (left <= 0)
 		return FALSE
+	if (isnull(base))
+		order_bring(I)
 	// Moments from now: even parts of the vehicle's turn, then those of the leg that come after it.
 	var/list/moments = list(0)
 	for (var/k = 1 to TILT_SWING_PARTS)
 		moments += left * k / TILT_SWING_PARTS
 	for (var/k = 1 to angles.len - 1)
-		if (each * k > left)
-			moments += each * k
+		if (free_view_step_at(each, k) > left)
+			moments += free_view_step_at(each, k)
 	var/before = 0
 	for (var/at in moments)
 		// The way the view has got to by then.
-		var/part = each ? min(at / each, angles.len - 1) : 0
+		var/part = 0
+		while (part < angles.len - 1 && free_view_step_at(each, part + 1) <= at)
+			part++
+		if (part < angles.len - 1)
+			part += (at - free_view_step_at(each, part)) / (free_view_step_at(each, part + 1) - free_view_step_at(each, part))
 		var/k = min(round(part) + 1, angles.len)
 		var/off = angles[k]
 		if (k < angles.len)

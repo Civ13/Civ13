@@ -314,6 +314,10 @@
 
 var/global/list/masts_aloft = list()
 
+/// Returns TRUE when mast M is one of this craft's.
+/datum/craft/proc/carries_mast(obj/structure/vehicleparts/movement/sail/M)
+	return craft_at(get_turf(M)) == src
+
 // How many tiles further her lookout sees with someone aloft: the best of
 // her manned masts.
 /// Returns the farthest lookout reach from the masts of this craft that someone is aloft on.
@@ -323,7 +327,7 @@ var/global/list/masts_aloft = list()
 		if (QDELETED(M) || !M.mast_aloft())
 			masts_aloft -= M
 			continue
-		if (craft_at(get_turf(M)) == src)
+		if (carries_mast(M))
 			. = max(., M.crows_nest ? MAST_NEST_REACH : MAST_ALOFT_REACH)
 
 #undef MAST_CLIMB_TIME

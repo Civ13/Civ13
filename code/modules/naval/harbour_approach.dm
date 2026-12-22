@@ -70,7 +70,8 @@
 /// Returns TRUE when both marks of line L are made out from where she lies, or would be from the tile at.
 /datum/sea_passage/proc/marks_show(datum/leading_line/L, turf/at = null)
 	at = at || start_turf()
-	var/aloft = craft ? craft.aloft_reach() : 0
+	var/datum/craft/her = papers()
+	var/aloft = her ? her.aloft_reach() : 0
 	var/finder = (L.front.lead_by_radio() || L.rear.lead_by_radio()) && sea_direction_finder_on(decks())
 	return leading_mark_shows(L.front, at, aloft, finder) && leading_mark_shows(L.rear, at, aloft, finder)
 
@@ -121,7 +122,7 @@
 /proc/channels_for(datum/craft/C, obj/structure/vehicleparts/axis/ship/S)
 	var/list/channels = list()
 	. = channels
-	var/turf/here = C ? C.centre() : get_turf(S)
+	var/turf/here = C ? C.centre() : S.ship_middle()
 	if (!here || !length(leading_marks))
 		return
 	var/datum/sea_passage/gauge = channel_gauge(C, S)
@@ -344,7 +345,7 @@
 
 /// Rings an engine driven ship down to slow. Under sail the wind sets her pace.
 /obj/structure/vehicleparts/axis/ship/proc/passage_ease()
-	if (engine && currentspeed > 1)
+	if (!stops_by_anchor() && currentspeed > 1)
 		currentspeed = 1
 		vehicle_m_delay = get_speed()
 
@@ -353,7 +354,7 @@
 	if (engine)
 		currentspeed = 0
 	moving = FALSE
-	if (drop_anchor || !engine)
+	if (drop_anchor || stops_by_anchor())
 		anchor = TRUE
 		visible_message("<b>[src]</b>'s anchor is dropped!")
 	stopmovementloop()
