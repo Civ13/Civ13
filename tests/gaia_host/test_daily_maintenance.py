@@ -167,6 +167,26 @@ class DailyMaintenanceTests(unittest.TestCase):
         return daily_maintenance.run(self.this(hosts, **kwargs), group, platform=hosts[0].platform,
                                      sleep=self.clock.sleep, clock=self.clock)
 
+    def test_a_station_someone_stopped_is_left_alone(self):
+        group = self.load(regions=[{'id': 'station', 'name': 'Station', 'kind': 'STATION', 'port': 1720, 'map': 'maps/a.dmm'}])
+        host = FakeHost('station', up=False)
+        host.running_file = Path(self.tmp.name) / 'running.json'
+        this = self.this([host])
+        this.hosts = lambda group, only=None, platform=None: [({'id': 'station', 'kind': 'STATION'}, host)]
+        run = lambda: daily_maintenance.run(this, group, scheduled=True, platform=host.platform, sleep=self.clock.sleep, clock=self.clock)
+        self.assertEqual({}, run()['problems'])
+        state = daily_maintenance.status(this, group)['last']
+        self.assertEqual('done', state['phase'])
+        self.assertIn('left stopped', state['regions']['station']['result'])
+        self.assertEqual((OLD, 0), (host.built, host.stage_requests))
+        # One that should be running (it crashed) is waited for, and an awake one is updated, as any mainland.
+        host.running_file.write_text('{}')
+        with self.assertRaises(shard_group.Refused):
+            run()
+        host.up = True
+        self.assertEqual({}, run()['problems'])
+        self.assertEqual((NEW, 1), (host.built, host.handovers))
+
     def test_settings_default_on_only_for_the_live_saving_group_that_follows_a_remote(self):
         self.assertFalse(self.load()['maintenance']['enabled'], 'a test group is never restarted by the clock')
         live = self.load(live=True, fetch='origin', revision='origin/master', regions=[dict(self.group_data['regions'][0], port=1714)])

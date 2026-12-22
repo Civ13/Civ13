@@ -810,6 +810,7 @@
 	density = TRUE
 /obj/structure/window/clean/reinforced/metal
 	icon_state = "windowmetal"
+	basestate = "windowmetal"
 
 
 /obj/structure/window/clean/reinforced/metal/indestructible

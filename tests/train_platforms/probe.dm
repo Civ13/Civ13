@@ -3651,8 +3651,7 @@ var/global/platform_probe_runtime_error = FALSE
 	var/deadline = world.time + 20
 	while (world.time < deadline)
 		sleep(world.tick_lag)
-		SStimer.state = SS_RUNNING
-		SStimer.fire()
+		timer_subsystem().fire()
 	platform_check("stations/steam_expires_and_whistle_can_sound_again", QDELETED(plume) && !(locate(/obj/effect/effect/train_whistle_steam) in vent) && !isnull(E.sound_whistle(driver)) && (locate(/obj/effect/effect/train_whistle_steam) in E.loc))
 	qdel(E)
 	qdel(driver)
@@ -4331,8 +4330,7 @@ var/global/platform_offset_watched = FALSE
 /proc/platform_handcar_tick_until(deadline)
 	while (world.time < deadline)
 		sleep(world.tick_lag)
-		SStimer.state = SS_RUNNING
-		SStimer.fire()
+		timer_subsystem().fire()
 
 /world/New()
 	OpenPort("none")

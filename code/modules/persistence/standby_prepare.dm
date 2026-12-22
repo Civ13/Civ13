@@ -67,6 +67,7 @@
 /map_storage/proc/clear_standby_boot_map()
 	var/cleared = 0
 	for(var/z = 1, z <= world.maxz, z++)
+		if(level_keeps_map(z)) continue // the load keeps its untouched cells
 		for(var/turf/T in block(locate(1, 1, z), locate(world.maxx, world.maxy, z)))
 			for(var/atom/movable/thing in T) // any storey: the whole tile is cleared
 				if(ismob(thing))
@@ -89,6 +90,7 @@
 	var/stopped = FALSE
 	try
 		for(var/z = 1, z <= world.maxz && !stopped, z++)
+			if(level_keeps_map(z)) continue
 			var/list/grid = decode_turf_grid_runs(standby_prepare_hint["[z]"])
 			if(!grid) continue
 			var/cell = 0

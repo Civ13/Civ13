@@ -115,24 +115,23 @@ var/trap_runtime_error = FALSE
 	var/deadline = world.time + 5 * world.tick_lag
 	while (world.time < deadline)
 		sleep(world.tick_lag)
-		SStimer.state = SS_RUNNING
-		SStimer.fire()
+		timer_subsystem().fire()
 
 /proc/trap_snare_unattended_checks()
 	var/turf/site = locate(12, 5, 1)
 	var/obj/structure/stone_age_trap/snare/always/S = new(site)
 	S.arm()
 	var/timer_id = ("snare_catch_timer" in S.vars) ? S.vars["snare_catch_timer"] : null
-	var/datum/timedevent/T = timer_id ? SStimer.timer_id_dict[timer_id] : null
+	var/datum/timer/T = timer_id ? timer_subsystem().by_id[timer_id] : null
 	trap_check(S.icon_state == "snare_set" && S.armed && !S.catch_type && T, "an armed empty snare schedules its next roll")
 	// Move the armed snare's existing callback and roll time to the next tick.
 	// Only the passage of time and chance are adapted, with no trap interaction.
 	var/now = trap_now_minutes()
 	S.last_roll = trap_minutes_text(now - TRAP_SNARE_INTERVAL)
 	if (T)
-		T.bucketEject()
-		T.timeToRun = world.time + world.tick_lag
-		T.bucketJoin()
+		timer_subsystem().queue -= T
+		T.fire_time = world.time + world.tick_lag
+		timer_subsystem().enqueue(T)
 	trap_probe_fire_timers()
 	trap_check(S.catch_type && !S.armed && S.icon_state == "snare_sprung" && !S.vars["snare_catch_timer"], "the scheduled catch springs the snare without a player click")
 	var/mob/living/human/trap_probe/H = new(locate(12, 6, 1))
@@ -156,7 +155,7 @@ var/trap_runtime_error = FALSE
 	var/reset_timer_id = ("snare_catch_timer" in S.vars) ? S.vars["snare_catch_timer"] : null
 	qdel(S)
 	if (reset_timer_id)
-		trap_check(!SStimer.timer_id_dict[reset_timer_id], "taking up a snare cancels its scheduled roll")
+		trap_check(isnull(timeleft(reset_timer_id)), "taking up a snare cancels its scheduled roll")
 	qdel(loaded)
 
 /proc/trap_weir_checks()

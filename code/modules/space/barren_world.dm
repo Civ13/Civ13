@@ -109,3 +109,7 @@
 	mission_start_message = "<big>A cold red world with thin, unbreathable air. Settlers who land here live in sealed habitats and walk the surface in pressure suits.</big>"
 	valid_weather_types = list(WEATHER_NONE, WEATHER_EXTREME)
 	ambience = list()
+	// The Martian sun (sun_shadows.dm). Every colony shares it.
+	sun_latitude = 25
+	sun_axial_tilt = 25.19
+	sun_sky = SUN_SKY_DUST

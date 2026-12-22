@@ -217,9 +217,8 @@ var/global/list/persistence_last_save = null
 // never drop a relationship merely because it points to another z-level.
 /datum/proc/persistence_runtime_var(key)
 	// Weak handles cache native references from this process, never durable IDs.
-	// Pending timers belong to this process too: a saved /datum/timedevent
-	// comes back without its callback and stops the load.
-	return key == "persistence_export_frame" || key == "weak_reference" || key == "active_timers" || persistence_declared_tmp(src, key)
+	// Pending timers belong to this process too: the core keeps them in a tmp var.
+	return key == "persistence_export_frame" || key == "weak_reference" || persistence_declared_tmp(src, key)
 
 // Engine built-ins that BYOND marks tmp. The saver and loader handle these
 // themselves (position, appearance, bounds), so their treatment is unchanged.
@@ -306,6 +305,8 @@ var/global/list/persistence_field_allowlists = list()
 			var/atom/movable/linked = src
 			if (linked.persistent_id)
 				to_save |= "persistent_id"
+	else if (persistence_reads_changes)
+		to_save = persistence_changed_fields(src)
 	else
 		var/list/runtime_cache = persistence_runtime_var_cache[type]
 		if (!runtime_cache)
@@ -349,6 +350,37 @@ var/global/list/persistence_field_allowlists = list()
 				to_save |= key
 			to_save |= "name"
 	return to_save
+
+// Set around a comparison of a cell with the shipped map (authored_baseline.dm),
+// which asks every thing on a level for its changed fields at each save: the
+// same list as above without the counts a save keeps, in a third of the time.
+var/global/persistence_reads_changes = FALSE
+/proc/persistence_changed_fields(datum/D)
+	// By type: the fields it can save, each with its compiled default.
+	var/static/list/tables = null
+	if (!tables)
+		tables = list()
+	var/list/table = tables[D.type]
+	if (!table)
+		table = list()
+		tables[D.type] = table
+		for (var/key in D.vars)
+			if (key == "verbs" || key == "locs" || key == "group")
+				continue
+			if (persistence_runtime_var_instance_keys[key] || !persistence_runtime_field(D, key))
+				table[key] = initial(D.vars[key])
+	. = list("name")
+	for (var/key in table)
+		if (D.vars[key] != table[key] && (!persistence_runtime_var_instance_keys[key] || !D.persistence_runtime_var(key)))
+			. |= key
+
+// Fields a running map works out again by itself (which cables a cable joins),
+// so on a level that keeps its shipped map (/datum/sparse_baseline keeps_map)
+// they are no change to a cell and are left out of a saved one. The answer may
+// read the object: a link someone made by hand is a change, one the map makes
+// is not.
+/datum/proc/persistence_map_rebuilt_var(key)
+	return FALSE
 
 // get_saved_vars and the export (BuildVarDirectory) cache persistence_runtime_var
 // per type and field. Overrides whose answer reads the instance must name those fields here, and
@@ -820,11 +852,12 @@ map_storage
 	// the load's own turf pass would have made the same things after this clear.
 	var/list/kept = standby_kept_objects
 	standby_kept_objects = null
+	var/list/in_place = kept_level_cells
 	sleep(1)
 	world.log << "Clearing mobs..."
 	for (var/mob/mob in world)
 		// Lighting's runtime view singleton must outlive map contents.
-		if (!istype(mob, /mob/new_player) && mob != dview_mob && !(kept && kept[mob]))
+		if (!istype(mob, /mob/new_player) && mob != dview_mob && !(kept && kept[mob]) && !(in_place && kept_in_place(mob, in_place)))
 			qdel(mob)
 	sleep(1)
 	world.log << "Clearing objects..."
@@ -832,6 +865,8 @@ map_storage
 		if(istype(object, /obj/map_metadata) || istype(object, /atom/movable/lighting_overlay) || istype(object, /atom/movable/lighting_fullbright))
 			continue
 		if(kept && kept[object])
+			continue
+		if(in_place && kept_in_place(object, in_place))
 			continue
 		qdel(object)
 	return
@@ -1503,6 +1538,8 @@ var/global/world_save_notice_started = null
 		storage.restore_zone_spawns()
 		storage.restore_dug_levels_after_load()
 		storage.restore_rock_faces_after_load()
+		storage.settle_kept_levels()
+		storage.map_record_restore(saved_round)
 		load_phase_started = persistence_load_phase_log("metadata, durable world and round state", load_phase_started)
 		if(attempt_owned)
 			phase = "release"
@@ -1600,6 +1637,14 @@ var/global/world_save_notice_started = null
 
 /map_storage/proc/death_legacy_loaded(list/round_state)
 	return
+
+// What the running map keeps besides its cells and its settings (map_record.dm):
+// plain lists, numbers and texts. By name: fixtures compile this file without it.
+/map_storage/proc/map_record_capture()
+	return map && hascall(map, "capture_map_record") ? call(map, "capture_map_record")() : null
+
+/map_storage/proc/map_record_restore(list/round_state)
+	if(("map_record" in round_state) && hascall(map, "map_record_loaded")) call(map, "map_record_loaded")(round_state["map_record"])
 
 // Shape only; death_legacy_clean() bounds each record's contents on load.
 /proc/valid_death_legacy_record(list/record)
@@ -1700,13 +1745,15 @@ var/global/world_save_notice_started = null
 	var/has_visited = islist(state) && ("visited" in state)
 	var/has_death_legacy = islist(state) && ("death_legacy" in state)
 	var/has_levels_cut = islist(state) && ("levels_cut" in state)
-	if(!islist(state) || state.len != (version == 2 ? 12 : 11) + has_levels_cut + has_elevation + has_level_links + has_debug_recovery + has_transfer + has_saved_at + has_visited + has_death_legacy || state["version"] != version || state["generation"] != marker || state["metadata"] != md5(file2text("map_saves/map.txt")) || state["map"] != map.ID || state["maxx"] != world.maxx || state["maxy"] != world.maxy || state["maxz"] != save_validation_maxz())
+	var/has_map_record = islist(state) && ("map_record" in state)
+	if(!islist(state) || state.len != (version == 2 ? 12 : 11) + has_levels_cut + has_elevation + has_level_links + has_debug_recovery + has_transfer + has_saved_at + has_map_record + has_visited + has_death_legacy || state["version"] != version || state["generation"] != marker || state["metadata"] != md5(file2text("map_saves/map.txt")) || state["map"] != map.ID || state["maxx"] != world.maxx || state["maxy"] != world.maxy || state["maxz"] != save_validation_maxz())
 		throw EXCEPTION("Round state does not match completed generation")
 	if(has_debug_recovery && !valid_debug_recovery_audit(state["debug_recovery"], marker)) throw EXCEPTION("Invalid debug recovery audit")
 	if(has_transfer && !valid_transfer_capture(state["transfer"])) throw EXCEPTION("Invalid transfer capture")
 	if(has_saved_at && !valid_persistence_save_stamp(state["saved_at"])) throw EXCEPTION("Invalid save time")
 	if(has_visited && !valid_visited_record(state["visited"], world.maxx, world.maxy, save_validation_maxz())) throw EXCEPTION("Invalid visited areas record")
 	if(has_death_legacy && !valid_death_legacy_record(state["death_legacy"])) throw EXCEPTION("Invalid death legacy record")
+	if(has_map_record && !islist(state["map_record"])) throw EXCEPTION("Invalid map record")
 	if(has_levels_cut && state["levels_cut"] != (map ? map.cut_retired_levels : 0)) throw EXCEPTION("Saved retired level cut does not match the map")
 	if(has_elevation)
 		elevation_profile_from_snapshot(state["elevation"], world.maxx, world.maxy, save_validation_maxz())
@@ -2061,57 +2108,159 @@ var/global/world_save_notice_started = null
 		last_error = "[e] on [e.file]:[e.line]"
 		return FALSE
 
-// Sparse levels. An added building level starts as nothing but open air in
-// one area, so its file keeps only the cells that differ from that baseline:
-// a changed turf type, a non-default saved field, saveable contents or another
-// area. The loader regenerates the baseline (the restore allocation already
-// fills a new level with it) and applies the saved cells on top. The marker
-// in the level index, never the level number, says whether a file is sparse,
-// so a restore reads a file written before the level was allocated.
-// A mapped ground level is sparse the same way around its most common
-// unchanged tile (cave rock, deep sea): a cell with that turf in that area,
-// every saved field at its default and nothing to save inside. The world
-// clears every object before a load, so the loader rebuilds such a cell
-// from its type alone.
+// Sparse levels. A level's file keeps only the cells that differ from what an
+// untouched cell of that level is: a changed turf type, a non-default saved
+// field, saveable contents or another area. The loader puts the untouched
+// cells back and applies the saved cells on top. The marker in the level
+// index, never the level number, says whether a file is sparse, so a restore
+// reads a file written before the level was allocated.
+//
+// A baseline (docs/sparse-baselines.md) says what an untouched cell is. The
+// map names its levels' baselines in sparse_baselines(z), in the order a cell
+// is checked against them. A cell the first one knows is left out of the file;
+// a cell a later one knows costs one number in the plain-cell grid below.
 /map_storage
 	// The operation whose allocated world prepare_saved_dimensions validated
 	// last, with nothing changed since.
 	var/tmp/datum/exact_validation_operation
-	var/list/sparse_level_override // fixtures: "[z]" -> baseline turf type
-	var/list/sparse_ground_choice // the level being saved: z, turf, area
+	var/list/sparse_level_override // fixtures: "[z]" -> baseline turf type, or "ground"
+	// While a level is saved: its first baseline.
+	var/tmp/datum/sparse_baseline/saving_base
+	// While a save is loaded: "[z]" -> one entry per cell, TRUE where the running
+	// map's cell stays as it is (keeps_map).
+	var/tmp/list/kept_level_cells
 
-// The kind of sparse level z is saved as, or null for a full level.
-/map_storage/proc/sparse_level_kind(z)
-	if(islist(sparse_level_override))
-		var/override = sparse_level_override["[z]"]
-		if(override == "ground") return "ground"
-		return override ? "fixture" : null
-	// The orbit level is compiled vacuum (space/orbit_world.dm).
-	var/orbit = text2path("/proc/orbit_world")
-	if(orbit && call(orbit)()) return "orbit"
-	// A dug cave level (multiz/dug_underground.dm) is unformed rock, the same
-	// native fill as open air, around the cells players reached.
-	if(z <= building_base_maxz()) return "ground"
-	return "building"
+/datum/sparse_baseline
+	should_save = FALSE
+	// Its name in the level's header. Never change one that saves already use.
+	var/kind
+	var/map_storage/storage
+	var/z = 0
+	// What every untouched cell is. A baseline whose cells differ from each
+	// other sets per_cell and answers cell_type() instead.
+	var/turf_type
+	var/area/area
+	var/per_cell = FALSE
+	// Untouched cells stay as the running map built them (authored_baseline.dm).
+	var/keeps_map = FALSE
+	// A proc that knows an empty cell of the baseline type is untouched without
+	// looking at its fields.
+	var/cell_asleep
+	// Changed cells that hold nothing are written as templates (sparse_plain_level).
+	var/plain_cells = FALSE
+	// What a generated baseline's cells follow besides their coordinates. Kept
+	// in the header: a level is never rebuilt from another seed.
+	var/seed = null
+	// keeps_map: the cells saved after the walk had passed them by.
+	var/passed_cells = 0
+	var/list/passed_index = list()
 
-/map_storage/proc/sparse_baseline_turf(kind, z)
-	if(kind == "fixture") return sparse_level_override["[z]"]
-	if(kind == "building") return text2path("/turf/sky/building")
-	if(kind == "orbit") return text2path("/turf/floor/space/orbit")
-	if(kind == "ground") return sparse_ground_baseline(z)
+// Readies the baseline to save level z. FALSE when the level has no untouched
+// cell to stand for the rest; it is then saved in full.
+/datum/sparse_baseline/proc/prepare(map_storage/S, level)
+	storage = S
+	z = level
+	turf_type = find_turf()
+	if(!turf_type) return FALSE
+	area = find_area()
+	return TRUE
+
+/datum/sparse_baseline/proc/find_turf()
+	return turf_type
+
+// The area the level's untouched cells share: that of the first one, or null
+// when every cell differs (the level is then saved in full under its header).
+/datum/sparse_baseline/proc/find_area()
+	for(var/y = 1, y <= world.maxy, y++)
+		for(var/x = 1, x <= world.maxx, x++)
+			var/turf/T = locate(x, y, z)
+			if(T.type == cell_type(x, y) && storage.sparse_turf_at_baseline(T, cell_fields(x, y)) && istype(T.loc, /area)) return T.loc
+		TICK_CHECK
 	return null
 
-// Picks the ground level's baseline: the turf type and area shared by the
-// most unchanged cells of a 1-in-16 sample (checking every cell cost about
-// as much as the cells it spared), or null when no sampled cell is unchanged.
-/map_storage/proc/sparse_ground_baseline(z)
-	sparse_ground_choice = null
+// The type of the untouched cell at x, y, from the coordinates and seed alone.
+/datum/sparse_baseline/proc/cell_type(x, y)
+	return turf_type
+
+// The saved fields the untouched cell at x, y holds at other values than its
+// type's defaults, or null.
+/datum/sparse_baseline/proc/cell_fields(x, y)
+	return null
+
+// TRUE when the save may leave T out.
+/datum/sparse_baseline/proc/untouched(turf/T)
+	return storage.sparse_baseline_cell(T, cell_type(T.x, T.y), area, cell_fields(T.x, T.y))
+
+// What the map painted on the floor at T, when a saved cell of saved_type keeps
+// it, and laying it on the new turf. Only a baseline with a map has any.
+/datum/sparse_baseline/proc/floor_markings(turf/T, saved_type)
+	return null
+
+/datum/sparse_baseline/proc/lay_markings(turf/T, list/markings)
+	return
+
+// The three below are only asked of a baseline that keeps_map.
+
+// After the save walked every cell: saves the untouched cells that something
+// saved cannot do without. Returns how many that were.
+/datum/sparse_baseline/proc/finish_save(savefile/F)
+	return 0
+
+// Before a load clears anything: throws unless every kept cell is still as the
+// map built it.
+/datum/sparse_baseline/proc/check_kept(list/kept)
+	return
+
+// The saved zone the untouched cell at x, y belongs to.
+/datum/sparse_baseline/proc/cell_zone(x, y)
+	return null
+
+// Open air of an added building level, one area on a new level. A dug cave
+// level (multiz/dug_underground.dm) is unformed rock, the same native fill,
+// around the cells players reached.
+/datum/sparse_baseline/building
+	kind = "building"
+	turf_type = "/turf/sky/building"
+	cell_asleep = "/proc/building_cell_asleep"
+
+// Compiled vacuum (space/orbit_world.dm).
+/datum/sparse_baseline/orbit
+	kind = "orbit"
+	turf_type = "/turf/floor/space/orbit"
+	cell_asleep = "/proc/orbit_cell_bare"
+
+// Fixtures compile this file without the building and space modules, so those
+// types and procs are named in text.
+/datum/sparse_baseline/building/find_turf()
+	return istext(turf_type) ? text2path(turf_type) : turf_type
+
+/datum/sparse_baseline/orbit/find_turf()
+	return istext(turf_type) ? text2path(turf_type) : turf_type
+
+/datum/sparse_baseline/fixture
+	kind = "fixture"
+
+/datum/sparse_baseline/fixture/find_turf()
+	return storage.sparse_level_override["[z]"]
+
+// A mapped ground level around its most common unchanged tile (cave rock, deep
+// sea). The world clears every object before a load, so the loader rebuilds
+// such a cell from its type alone.
+/datum/sparse_baseline/ground
+	kind = "ground"
+	plain_cells = TRUE
+
+// The turf type and area shared by the most unchanged cells of a 1-in-16
+// sample (checking every cell cost about as much as the cells it spared), or
+// null when no sampled cell is unchanged.
+/datum/sparse_baseline/ground/find_turf()
+	area = null
 	var/list/counts = list()
 	var/list/areas = list()
 	for(var/y = 1, y <= world.maxy, y += 4)
 		for(var/x = 1, x <= world.maxx, x += 4)
 			var/turf/T = locate(x, y, z)
-			if(!istype(T.loc, /area) || !sparse_baseline_cell(T, T.type, T.loc)) continue
+			if(!istype(T.loc, /area) || !storage.sparse_baseline_cell(T, T.type, T.loc)) continue
 			var/key = "[T.type]\ref[T.loc]"
 			counts[key] = counts[key] + 1
 			areas[key] = T
@@ -2121,27 +2270,137 @@ var/global/world_save_notice_started = null
 		if(!best || counts[key] > counts[best]) best = key
 	if(!best) return null
 	var/turf/sample = areas[best]
-	sparse_ground_choice = list("z" = z, "turf" = sample.type, "area" = sample.loc)
+	area = sample.loc
 	return sample.type
 
-// The area the level's unchanged cells share: the area of the first cell at
-// the baseline, or null when every cell differs (the level is then saved in
-// full under its sparse header).
-/map_storage/proc/sparse_baseline_area(z, baseline_type)
-	var/list/ground = sparse_ground_choice
-	if(ground && ground["z"] == z && ground["turf"] == baseline_type) return ground["area"]
-	for(var/y = 1, y <= world.maxy, y++)
-		for(var/x = 1, x <= world.maxx, x++)
-			var/turf/T = locate(x, y, z)
-			if(T.type == baseline_type && sparse_turf_at_baseline(T) && istype(T.loc, /area)) return T.loc
-		TICK_CHECK
-	return null
+/datum/sparse_baseline/ground/find_area()
+	return area
+
+// Cells that a generator lays: a game's subtype answers cell_type() (and
+// cell_fields()) from the coordinates and seed, so cells that differ only by
+// generated values are still untouched.
+/datum/sparse_baseline/generated
+	kind = "generated"
+	per_cell = TRUE
+	plain_cells = TRUE
+
+/datum/sparse_baseline/generated/find_turf()
+	return cell_type(1, 1)
+
+// The baseline types of level z in the order they are checked, or null for a
+// full level. A map that names none (and a fixture without map settings) has
+// ground on its mapped levels and open air on the added ones.
+/map_storage/proc/sparse_level_declared(z)
+	if(islist(sparse_level_override))
+		var/override = sparse_level_override["[z]"]
+		if(!override) return null
+		return list(override == "ground" ? /datum/sparse_baseline/ground : /datum/sparse_baseline/fixture)
+	var/list/declared = map && hascall(map, "sparse_baselines") ? call(map, "sparse_baselines")(z) : null
+	if(length(declared)) return declared
+	return list(z <= building_base_maxz() ? /datum/sparse_baseline/ground : /datum/sparse_baseline/building)
+
+// The kind of sparse level z is saved as, or null for a full level.
+/map_storage/proc/sparse_level_kind(z)
+	var/list/declared = sparse_level_declared(z)
+	if(!length(declared)) return null
+	var/datum/sparse_baseline/first = declared[1]
+	return initial(first.kind)
+
+// Level z's baselines, ready to check its cells, or null for a full level.
+/map_storage/proc/sparse_level_baselines(z)
+	var/list/ready
+	for(var/type in sparse_level_declared(z))
+		var/datum/sparse_baseline/B = new type
+		if(!B.prepare(src, z))
+			if(!ready) return null
+			continue
+		if(!ready) ready = list(B)
+		else if(B.area) ready += B
+	return ready
+
+// TRUE when level z's untouched cells are the shipped map's own (authored_baseline.dm).
+/map_storage/proc/level_keeps_map(z)
+	var/list/declared = sparse_level_declared(z)
+	if(!length(declared)) return FALSE
+	var/datum/sparse_baseline/first = declared[1]
+	return initial(first.keeps_map)
+
+// The cells this load leaves as the running map has them, found before anything
+// is cleared. Other checks of a save on disk keep nothing.
+/map_storage/proc/find_kept_levels()
+	kept_level_cells = null
+	if(!persistence_active_operation || !persistence_active_operation.current(src, "load")) return
+	for(var/z = 1, z <= world.maxz, z++)
+		if(!level_keeps_map(z) || !fexists("map_saves/[z].sav")) continue
+		var/savefile/F = open_saved_level(z)
+		var/list/header = sparse_level_header(F)
+		if(!header) continue
+		var/datum/sparse_baseline/B = sparse_file_baseline(header, z)
+		if(!B.keeps_map) continue
+		var/list/kept = new /list(world.maxx * world.maxy)
+		var/list/plain = sparse_plain_level(F, z, header)
+		var/list/plain_cells = plain ? plain["cells"] : null
+		for(var/cell = 1, cell <= kept.len, cell++)
+			if(!plain_cells || !plain_cells[cell]) kept[cell] = TRUE
+		var/list/cells = sparse_level_cells(F, z, header)
+		for(var/row in cells)
+			for(var/x in cells[row]) kept[(text2num(row) - 1) * world.maxx + x] = null
+		B.check_kept(kept)
+		if(!kept_level_cells) kept_level_cells = list()
+		kept_level_cells["[z]"] = kept
+
+// Once everything is back: lets the map join what it kept to what was loaded.
+/map_storage/proc/settle_kept_levels()
+	for(var/level in kept_level_cells)
+		// By name: fixtures compile this file without authored_baseline.dm.
+		if(hascall(map, "sparse_level_loaded")) call(map, "sparse_level_loaded")(text2num(level))
+	kept_level_cells = null
+
+// TRUE when A stands on a cell the load keeps, or is part of something that does.
+/map_storage/proc/kept_in_place(atom/A, list/levels)
+	var/turf/T = get_turf(A)
+	if(!T) return TRUE
+	var/list/kept = levels["[T.z]"]
+	return kept && kept[(T.y - 1) * world.maxx + T.x]
+
+// Saves T after the walk passed it by as untouched. Returns its entry.
+/map_storage/proc/save_passed_cell(savefile/F, turf/T)
+	var/ref = saving_references[save_entry_identity(T)]
+	if(ref && saving_reference_pins[ref] == T) return ref
+	if(!saving_base || !saving_base.keeps_map || T.z != saving_z) return 0
+	ref = BuildVarDirectory(F, T, 1)
+	if(!ref) throw EXCEPTION("Turf [T.x],[T.y],[T.z] could not be saved")
+	F["/map/[T.z]/[T.y]/[T.x]"] << ref
+	saving_base.passed_cells++
+	saving_base.passed_index += (T.y - 1) * world.maxx + T.x
+	return ref
+
+// The baseline a saved level was written against. The kinds that are one turf
+// type take it from the header, whatever the map names today; the others are
+// only as good as the map that names them.
+/map_storage/proc/sparse_file_baseline(list/header, z)
+	var/kind = header["kind"]
+	var/found
+	for(var/type in sparse_level_declared(z))
+		var/datum/sparse_baseline/named = type
+		if(initial(named.kind) == kind) found = type
+	if(!found)
+		for(var/type in typesof(/datum/sparse_baseline))
+			var/datum/sparse_baseline/known = type
+			if(initial(known.kind) == kind && !initial(known.per_cell)) found = type
+	if(!found) throw EXCEPTION("Level [z] was saved against a [kind] baseline, which this map does not have")
+	var/datum/sparse_baseline/B = new found
+	B.storage = src
+	B.z = z
+	B.turf_type = header["turf"]
+	if(header["seed"] != B.seed) throw EXCEPTION("Level [z] was generated from another seed than this map's")
+	return B
 
 // A cell the loader regenerates exactly: the baseline turf in the baseline
 // area, every saved field at its compiled default and nothing to save inside.
-/map_storage/proc/sparse_baseline_cell(turf/T, baseline_type, area/baseline_area)
+/map_storage/proc/sparse_baseline_cell(turf/T, baseline_type, area/baseline_area, list/generated = null)
 	if(!T || T.type != baseline_type || !baseline_area || T.loc != baseline_area) return FALSE
-	if(!sparse_turf_at_baseline(T)) return FALSE
+	if(!sparse_turf_at_baseline(T, generated)) return FALSE
 	for(var/atom/movable/M in T) // any storey: the save covers the whole tile
 		if(M.loc != T || !M.should_save) continue
 		var/ignored = FALSE
@@ -2153,10 +2412,13 @@ var/global/world_save_notice_started = null
 	return TRUE
 
 // Mirrors the field rule of BuildVarDirectory: a field is written unless it
-// is runtime-only, structural, or allowlisted and still at its default.
-/map_storage/proc/sparse_turf_at_baseline(turf/T)
+// is runtime-only, structural, or allowlisted and still at its default. A
+// generated cell's fields (cell_fields) must hold their generated values.
+/map_storage/proc/sparse_turf_at_baseline(turf/T, list/generated = null)
 	if(!T.should_save) return TRUE
 	if(T.persistence_export_frame) return FALSE
+	for(var/v in generated)
+		if(T.vars[v] != generated[v]) return FALSE
 	var/list/default_fields = T.persistence_field_allowlist()
 	for(var/v in T.get_saved_vars())
 		if(persistence_runtime_field(T, v)) continue
@@ -2164,6 +2426,7 @@ var/global/world_save_notice_started = null
 			if("loc", "locs", "pixloc", "contents", "vars", "type", "parent_type", "x", "y", "z", "vis_locs", "client", "key", "ckey")
 				continue
 		if(!persistence_type_vars(T)[v]) continue
+		if(generated && (v in generated)) continue
 		if(default_fields && (v in default_fields) && persistence_default_scalar(T.vars[v]) && T.vars[v] == initial(T.vars[v])) continue
 		return FALSE
 	return TRUE
@@ -2182,12 +2445,14 @@ var/global/world_save_notice_started = null
 	F.cd = "/"
 	for(var/key in list("kind", "turf", "cells"))
 		if(!(key in keys)) throw EXCEPTION("Incomplete sparse level header")
-	// A level with plain cells (sparse_plain_level) names its baseline in
-	// "baseline" and writes "plain" as its turf, which builds that predate
-	// plain cells reject as an invalid header instead of misreading the level.
+	// A level with plain cells (sparse_plain_level) or cells of more than one
+	// type names its baseline in "baseline" and writes "plain" as its turf,
+	// which builds that predate them reject as an invalid header instead of
+	// misreading the level.
 	var/plain = ("plain" in keys)
-	if(plain && (F["/sparse/turf"] != SPARSE_PLAIN_MARKER || !("baseline" in keys))) throw EXCEPTION("Invalid sparse level header")
-	var/list/header = list("kind" = F["/sparse/kind"], "turf" = plain ? F["/sparse/baseline"] : F["/sparse/turf"], "cells" = F["/sparse/cells"], "zone" = ("zone" in keys) ? F["/sparse/zone"] : null, "plain" = plain)
+	var/marked = ("baseline" in keys)
+	if((plain || marked) && (F["/sparse/turf"] != SPARSE_PLAIN_MARKER || !marked)) throw EXCEPTION("Invalid sparse level header")
+	var/list/header = list("kind" = F["/sparse/kind"], "turf" = marked ? F["/sparse/baseline"] : F["/sparse/turf"], "cells" = F["/sparse/cells"], "zone" = ("zone" in keys) ? F["/sparse/zone"] : null, "plain" = plain, "seed" = ("seed" in keys) ? F["/sparse/seed"] : null)
 	if(!istext(header["kind"]) || !ispath(header["turf"], /turf) || !isnum(header["cells"]) || header["cells"] < 0 || header["cells"] != round(header["cells"]) || (!isnull(header["zone"]) && !istext(header["zone"]))) throw EXCEPTION("Invalid sparse level header")
 	return header
 
@@ -2228,6 +2493,14 @@ var/global/world_save_notice_started = null
 	if(header && header["cells"] != count) throw EXCEPTION("Sparse level cell count differs from its header on z=[z]")
 	return cells
 
+// Writes what sparse_level_header reads, before the level's cells.
+/map_storage/proc/write_sparse_header(savefile/F, datum/sparse_baseline/B, zone)
+	F["/sparse/kind"] << B.kind
+	F["/sparse/turf"] << (B.per_cell ? SPARSE_PLAIN_MARKER : B.turf_type)
+	if(B.per_cell) F["/sparse/baseline"] << B.turf_type
+	F["/sparse/zone"] << zone
+	if(!isnull(B.seed)) F["/sparse/seed"] << B.seed
+
 // Plain cells: an empty turf of a sparse ground level whose saved fields are
 // all scalars is written as one of the level's templates (type, zone and
 // fields) in a run-length grid instead of as a full entry. On Gaia on
@@ -2237,10 +2510,12 @@ var/global/world_save_notice_started = null
 // The level's plain cells, or null when it has none: "templates" lists each
 // template as list("type", "zone", "fields"), and "cells" holds one template
 // number (0 for none) per cell, row by row. Shape is checked here; each caller
-// checks a plain cell is not also a saved cell.
+// checks a plain cell is not also a saved cell. A template a later baseline of
+// the level stands for has it in "baseline"; plain_cell_type() asks it.
 /map_storage/proc/sparse_plain_level(savefile/F, z, list/header)
 	if(!header || !header["plain"]) return null
-	if(header["kind"] != "ground") throw EXCEPTION("Plain cells on a sparse level that is not ground on z=[z]")
+	var/datum/sparse_baseline/base = sparse_file_baseline(header, z)
+	if(!base.plain_cells) throw EXCEPTION("Plain cells on a [header["kind"]] level on z=[z]")
 	F.cd = "/sparse/plain"
 	var/list/keys = F.dir.Copy()
 	F.cd = "/"
@@ -2257,7 +2532,12 @@ var/global/world_save_notice_started = null
 		for(var/key in fields)
 			if(!istext(key) || !length(key) || !persistence_default_scalar(fields[key])) throw EXCEPTION("Invalid plain template [i] field on z=[z]")
 			if(key in list("type", "content", "loc", "locs", "pixloc", "contents", "vars", "parent_type", "x", "y", "z", "vis_locs", "client", "key", "ckey")) throw EXCEPTION("Structural plain template [i] field on z=[z]")
-		templates += list(list("type" = type, "zone" = zone, "fields" = fields))
+		var/list/template = list("type" = type, "zone" = zone, "fields" = fields)
+		F.cd = "/sparse/plain/[i]"
+		var/list/names = F.dir.Copy()
+		F.cd = "/"
+		if("baseline" in names) template["baseline"] = sparse_file_baseline(list("kind" = F["/sparse/plain/[i]/baseline"], "turf" = type, "seed" = ("seed" in names) ? F["/sparse/plain/[i]/seed"] : null), z)
+		templates += list(template)
 	var/list/runs = F["/sparse/plain/runs"]
 	var/total = world.maxx * world.maxy
 	if(!islist(runs) || !runs.len || runs.len % 2) throw EXCEPTION("Invalid plain cell runs on z=[z]")
@@ -2273,6 +2553,15 @@ var/global/world_save_notice_started = null
 		TICK_CHECK
 	if(cell != total) throw EXCEPTION("Plain cell runs do not cover z=[z]")
 	return list("templates" = templates, "cells" = cells)
+
+// The turf type and the fields of the plain cell at x, y.
+/map_storage/proc/plain_cell_type(list/template, x, y)
+	var/datum/sparse_baseline/B = template["baseline"]
+	return B ? B.cell_type(x, y) : template["type"]
+
+/map_storage/proc/plain_cell_values(list/template, x, y)
+	var/datum/sparse_baseline/B = template["baseline"]
+	return B ? (B.cell_fields(x, y) || list()) : template["fields"]
 
 // Every turf reference a level's grid holds, for reachability walks. Full
 // levels list every cell; sparse levels list their saved cells only, since

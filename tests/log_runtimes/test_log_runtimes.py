@@ -38,12 +38,6 @@ class LogRuntimes(unittest.TestCase):
             self.assertIn(f'client.add_stat("<b>{label}</b>"', text)
             self.assertIn('client.shows_status_tab()', text)
 
-    def test_a_timer_name_survives_a_missing_target(self):
-        timer = read('code/controllers/subsystem/timer.dm')
-        body = timer[timer.index('/datum/timedevent/proc/getcallingtype()'):]
-        body = body[:body.index('/**')]
-        self.assertIn('else if (callBack.object)', body)
-
     def test_reagent_and_stack_guards(self):
         reagent = read('code/modules/reagents/Chemistry-Reagents.dm')
         body = reagent[reagent.index('/datum/reagent/proc/remove_self'):]

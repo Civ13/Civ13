@@ -31,8 +31,7 @@
 	var/deadline = world.time + 13 SECONDS
 	while ((restored_bloomery.on || restored_legacy.on) && world.time < deadline)
 		sleep(world.tick_lag)
-		SStimer.state = SS_RUNNING
-		SStimer.fire()
+		timer_subsystem().fire()
 	sleep(world.tick_lag) // Timer callbacks run asynchronously.
 
 	var/bloom_total = 0

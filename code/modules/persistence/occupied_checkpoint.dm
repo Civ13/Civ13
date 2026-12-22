@@ -7,12 +7,16 @@
 // save (manual, vote, idle or empty catch-up) resets the deadline. A failed or
 // refused checkpoint backs off without moving the deadline. Save only: this
 // never restarts or updates the world.
+//
+// A map may ask for its own time between saves (world_save_interval(),
+// map_record.dm); the warning is then given in time for the save to start on it.
 
 #define PERSISTENCE_CHECKPOINT_TARGET 144000 // four hours, in deciseconds
 #define PERSISTENCE_CHECKPOINT_LEAD 12000 // start at least 20 minutes before the target
 #define PERSISTENCE_CHECKPOINT_STAGGER 600 // plus 0-9 minutes per region (by port)
 #define PERSISTENCE_CHECKPOINT_WARNING 1200 // two minutes' warning in chat
 #define PERSISTENCE_CHECKPOINT_BACKOFF 9000 // 15 minutes after a failed or refused attempt
+#define PERSISTENCE_CHECKPOINT_POLL 300 // how often the loop asks
 
 var/global/list/persistence_checkpoint_baseline = null
 var/global/persistence_checkpoint_retry_at = 0
@@ -22,6 +26,8 @@ var/global/persistence_checkpoint_overdue_reported = FALSE
 // Age at which this region starts its checkpoint. A stable per-port offset keeps
 // regions that saved together from all starting at once.
 /proc/persistence_checkpoint_due(port = world.port)
+	var/own_interval = map ? map.world_save_interval() : 0
+	if(own_interval) return max(0, own_interval - PERSISTENCE_CHECKPOINT_WARNING - PERSISTENCE_CHECKPOINT_POLL)
 	return PERSISTENCE_CHECKPOINT_TARGET - PERSISTENCE_CHECKPOINT_LEAD - (max(0, round(port)) % 10) * PERSISTENCE_CHECKPOINT_STAGGER
 
 // Wall-clock age of the last completed save. A world with no stamped save counts
@@ -73,15 +79,15 @@ var/global/persistence_checkpoint_overdue_reported = FALSE
 		persistence_checkpoint_running = FALSE
 		return
 	if(!block)
-		log_game("Four-hour checkpoint save started with players online.")
+		log_game("Checkpoint save started with players online.")
 		saved = ticker.savemap()
 	if(saved)
-		nextsave = world.realtime + 216000
+		nextsave = world.realtime + persistence_idle_save_interval()
 		persistence_checkpoint_overdue_reported = FALSE
 		persistence_checkpoint_retry_at = 0
 	else
 		persistence_checkpoint_retry_at = world.time + PERSISTENCE_CHECKPOINT_BACKOFF
-		message_admins("The four-hour checkpoint save did not complete ([block ? block : "the save failed"]). It is tried again in 15 minutes.")
+		message_admins("The checkpoint save did not complete ([block ? block : "the save failed"]). It is tried again in 15 minutes.")
 		to_chat(world, "<font color='yellow'><b>The checkpoint save did not go through. It will be tried again shortly.</b></font>")
 	persistence_checkpoint_running = FALSE
 
@@ -90,3 +96,4 @@ var/global/persistence_checkpoint_overdue_reported = FALSE
 #undef PERSISTENCE_CHECKPOINT_STAGGER
 #undef PERSISTENCE_CHECKPOINT_WARNING
 #undef PERSISTENCE_CHECKPOINT_BACKOFF
+#undef PERSISTENCE_CHECKPOINT_POLL

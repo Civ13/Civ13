@@ -26,6 +26,8 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   `icons/effects/tilt_models.dmi`), and the one that suits the bearing is shown. A structure defined elsewhere sets `tilt_icon`
   and `tilt_state`. `tests/sprites/create_solid_models.py` draws them from solid models coloured by the 2D pictures. A thing
   with neither faces the viewer.
+- A light keeps its own colour in the dark with `tilt_glows`. One whose colour keeps changing also returns an object from
+  `tilt_shine()`: it hangs in each picture of the light, takes that picture's shape, and runs through the colours itself.
 - Stairs, ramps and ladders climb the way their `dir` points (`climb.dm`). Stairs that lead to no floor are drawn as low steps.
   A floor with `deck_height` set, such as a stage, stands that many pixels up. Who and what is on any of these is lifted with it
   (`on_climb()`).

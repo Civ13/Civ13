@@ -151,7 +151,7 @@
 	damage_modifier = 1.2
 	slot_flags = SLOT_SHOULDER
 	magazine_type = /obj/item/ammo_magazine/tibannagas/e11
-	good_mags = list(/obj/item/ammo_magazine/tibannagas/e11, /obj/item/ammo_magazine/tibannagas/dc15a)
+	good_mags = list(/obj/item/ammo_magazine/tibannagas/e11)
 	weight = 3.85
 	firemodes = list(
 		list(name = "single shot",burst=1, move_delay=0, fire_delay=2)
@@ -310,11 +310,11 @@
 	icon_state = "Z-6"
 	item_state = "Z-6"
 	base_icon = "Z-6"
-	caliber = "laser"
+	caliber = "laserb"
 	fire_sound = 'sound/weapons/guns/fire/blasterimperial.ogg'
-	ammo_type = /obj/item/ammo_casing/laser
+	ammo_type = /obj/item/ammo_casing/laser/b
 	magazine_type = /obj/item/ammo_magazine/tibannagas/blaster_power_pack
-	good_mags = list(/obj/item/ammo_magazine/tibannagas/blaster_power_pack, /obj/item/ammo_magazine/tibannagas/blaster_power_pack)
+	good_mags = list(/obj/item/ammo_magazine/tibannagas/blaster_power_pack)
 	weight = 9.12
 	force = 20
 	throwforce = 30

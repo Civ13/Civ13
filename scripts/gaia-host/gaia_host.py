@@ -2843,6 +2843,7 @@ class GroupWatch:
         self.path = str(path)
         self.error = None
         self.others = []  # every GroupWatch the same service serves (group_hosts fills it)
+        self.left_out = []  # also_serve configs of this group that could not be served, and why
         self.stamp = self.file_stamp()
         self.load()
 
@@ -2948,9 +2949,33 @@ def group_hosts(paths):
         watches.append(watch)
     if watches:
         watches[0].shard_group.check_groups_together([watch.group for watch in watches])
+        for watch in also_served(watches):
+            hosts += watch.hosts
+            supervisors.append(watch.supervise)
+            watches.append(watch)
         for watch in watches:
             watch.others = watches
     return hosts, supervisors, watches
+
+
+def also_served(watches):
+    """The groups these name in also_serve (the persistent station beside the main world), so the
+    task that starts the service needs no change. One that does not load, or cannot run beside
+    the others, is left out and reported: it never keeps the main world from being served."""
+    known, found = {str(Path(watch.path).resolve()) for watch in watches}, []
+    for watch in watches:
+        for path in watch.group.get('also_serve') or ():
+            resolved = str(Path(path).resolve())
+            if resolved in known:
+                continue
+            known.add(resolved)
+            try:
+                group = watch.shard_group.load_group(path)
+                watch.shard_group.check_groups_together([each.group for each in watches + found] + [group])
+                found.append(GroupWatch(path, watch.shard_group))
+            except (OSError, ValueError) as error:
+                watch.left_out.append({'group_not_served': path, 'error': str(error)[:300]})
+    return found
 
 
 HOST_LOG_BYTES = 2_000_000
@@ -3058,6 +3083,9 @@ def main(argv=None):
     if args.action == 'serve':
         from doorman import Doorman
         keep_host_log(watches[0].group['root'] if watches else host.state_dir)
+        for watch in watches:
+            for entry in watch.left_out:
+                print(json.dumps(dict(entry, time=int(time.time()))), flush=True)
         for each in hosts:  # the boot identity is recorded once, at host start
             process_safety.record_boot(each.state_dir)
         for each in hosts:
