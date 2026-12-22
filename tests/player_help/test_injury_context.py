@@ -1,5 +1,6 @@
 """Offline injury projection and lifecycle contracts; model transport is injected."""
 import json
+import re
 from pathlib import Path
 import unittest
 import test_bridge
@@ -100,10 +101,10 @@ class InjuryContextTests(unittest.TestCase):
             prior_lines = environment[:index].splitlines()
             self.assertIn('if (prob(', prior_lines[-2])
             next_lines = environment[index:].splitlines()[:4]
-            self.assertIn('if (player_help_service)', next_lines[1])
-            self.assertIn('"' + kind + '"', next_lines[2])
+            self.assertIn('player_help().record_observed_injury(', next_lines[1])
+            self.assertIn('"' + kind + '"', next_lines[1])
         source = (ROOT / 'code/game/mob/player_help.dm').read_text(encoding='utf-8')
-        record = source.split('/datum/player_help_service/proc/record_observed_injury(', 1)[1].split('/datum/player_help_service/proc/injury_context', 1)[0]
+        record = source.split('/datum/player_help/civ13/proc/record_observed_injury(', 1)[1].split('/datum/player_help/civ13/proc/injury_context', 1)[0]
         for guard in ('C.mob != H', 'H.client != C', 'H.stat != CONSCIOUS', 'H.sleeping > 0',
                       '!C.chat.is_ready', 'C.chat.client != C'):
             self.assertIn(guard, record)
@@ -130,16 +131,14 @@ class InjuryContextTests(unittest.TestCase):
         disconnect = (ROOT / 'code/modules/client/client_procs.dm').read_text(encoding='utf-8')
         self.assertIn('var/tmp/list/player_help_injuries', source)
         self.assertIn('var/tmp/mob/player_help_body', source)
-        self.assertIn('player_help_service.bind_body(client, src)', login)
-        self.assertIn('player_help_service.bind_body(client, src)', lobby)
-        self.assertIn('player_help_service.reset_conversation(src)', disconnect)
-        enqueue = source.split('/datum/player_help_service/proc/enqueue(', 1)[1].split('/datum/player_help_service/proc/write_request', 1)[0]
-        poll = source.split('/datum/player_help_service/proc/poll()', 1)[1].split('/datum/player_help_service/proc/response_format', 1)[0]
-        self.assertIn('bind_body(C, C.mob)', enqueue)
-        self.assertIn('"body" = C ? C.mob : null', enqueue)
-        self.assertIn('bind_body(C, C.mob)', poll)
-        self.assertIn('C.mob != entry["body"]', poll)
-        self.assertLess(poll.index('C.mob != entry["body"]'), poll.index('show_window(C)'))
+        self.assertIn('player_help().bind_body(client, src)', login)
+        self.assertIn('player_help().bind_body(client, src)', lobby)
+        self.assertIn('player_help().reset_conversation(src)', disconnect)
+        proc = lambda name: re.split(r'^(?=[/#])', source.split(name, 1)[1], maxsplit=1, flags=re.M)[0]
+        self.assertIn('bind_body(C, C.mob)', proc('/datum/player_help/civ13/proc/send_question('))
+        self.assertIn('entry["body"] = C.mob', proc('/datum/player_help/civ13/send('))
+        still_there = proc('/datum/player_help/civ13/still_there(')
+        self.assertLess(still_there.index('bind_body(C, C.mob)'), still_there.index('C.mob == entry["body"]'))
         self.assertNotIn('attack_log', source)
 
 

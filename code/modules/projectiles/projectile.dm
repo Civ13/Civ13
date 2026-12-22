@@ -400,8 +400,8 @@
 		if (blockedhit == FALSE)
 			if (silenced)
 				to_chat(target_mob, SPAN_DANGER("You've been hit in \the [parse_zone(hit_zone)] by the shrapnel!"))
-				if (ishuman(target_mob) && player_help_service)
-					player_help_service.record_observed_injury(target_mob.client, target_mob, "reported_shrapnel_hit")
+				if (ishuman(target_mob))
+					player_help().record_observed_injury(target_mob.client, target_mob, "reported_shrapnel_hit")
 			else
 				visible_message(SPAN_DANGER("\The [target_mob] is hit by the shrapnel in the [parse_zone(hit_zone)]!"))
 		return FALSE
@@ -472,8 +472,8 @@
 		if (silenced)
 			if(hit_zone)
 				to_chat(target_mob, "<span class='danger'>You've been hit in the [parse_zone(hit_zone)] by \the [src]!</span>")
-				if (ishuman(target_mob) && player_help_service)
-					player_help_service.record_observed_injury(target_mob.client, target_mob, "reported_projectile_hit")
+				if (ishuman(target_mob))
+					player_help().record_observed_injury(target_mob.client, target_mob, "reported_projectile_hit")
 		else
 			if(hit_zone)
 				visible_message("<span class='danger'>\The [target_mob] is hit in the [parse_zone(hit_zone)]!</span>")//X has fired Y is now given by the guns so you can't tell who shot you if you could not see the shooter
@@ -1042,11 +1042,13 @@
 	if (ispath(muzzle_type) && !did_muzzle_effect)
 		var/obj/effect/projectile/M = PoolOrNew(muzzle_type, starting)
 		if (istype(M))
+			M.shot_storey = loft_storey
 			M.activate(get_angle())
 	if(!ispath(muzzle_type, /obj/effect/projectile/laser))
 		for(var/i = 0, i < 5, i++)
 			spawn (i * 0.3)
 				var/obj/effect/projectile/bullet/muzzle/gunsmoke/S = PoolOrNew(/obj/effect/projectile/bullet/muzzle/gunsmoke, starting)
+				S.shot_storey = loft_storey
 				S.activate(get_angle())
 	did_muzzle_effect = TRUE
 
@@ -1057,6 +1059,7 @@
 		var/obj/effect/projectile/P = PoolOrNew(tracer_type, starting)
 		if (istype(P))
 			var/px_dist = ((permutated.len - 1) * world.icon_size) + 16
+			P.shot_storey = loft_storey
 			P.activate(get_angle(), px_dist, starting)
 
 
@@ -1071,6 +1074,7 @@
 		for(var/i = 0, i < 5, i++)
 			var/obj/effect/projectile/P = PoolOrNew(impact_type, effect_loc)
 			if (istype(P))
+				P.shot_storey = loft_storey
 				P.activate(get_angle())
 
 

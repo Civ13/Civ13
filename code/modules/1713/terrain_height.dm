@@ -958,7 +958,7 @@ var/global/list/terrain_terrace_images = list()
 	for (var/turf/T in view(world.view, mob))
 		var/height = terrain_height_at(T)
 		var/image/I = image(loc = T, layer = FLY_LAYER)
-		I.plane = HUD_PLANE
+		I.plane = map_mark_plane()
 		I.maptext = "<span style='font-family: Small Fonts; font-size: 7px; color: [height ? "#ffe680" : "#9ad0ff"]; -dm-text-outline: 1px black'>[height]</span>"
 		I.maptext_x = 12
 		I.maptext_y = 10

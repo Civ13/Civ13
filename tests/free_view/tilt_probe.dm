@@ -213,6 +213,26 @@ var/tilt_runtime_error = FALSE
 			qdel(A)
 	qdel(C)
 
+	// ---- What flies by ----
+	for (var/off in list(-45, -20, 0, 30, 44))
+		var/matrix/on_ground = tilt_ground(off)
+		var/matrix/shot = matrix().Turn(-50)
+		var/matrix/low = shot * on_ground
+		var/matrix/aloft = free_view_aloft(shot, 20, off, TILT_SQUASH) * on_ground
+		tilt_check(tilt_near(list(aloft.c, aloft.f), list(low.c, low.f + 20)) && tilt_near(list(aloft.a, aloft.b), list(low.a, low.b)) && tilt_near(list(aloft.d, aloft.e), list(low.d, low.e)), "off [off], a shot is raised straight up and still points along the ground")
+	var/obj/effect/projectile/bullet/muzzle/flash = new(here)
+	var/obj/effect/projectile/bullet/muzzle/gunsmoke/puff = new(here)
+	var/obj/effect/projectile/tracer/red/streak = new(here)
+	var/obj/effect/projectile/impact/dust = new(here)
+	tilt_check(!flash.view_stands() && !streak.view_stands() && flash.view_flies() && streak.view_flies(), "a flash and a tracer point along the shot, off the ground")
+	tilt_check(puff.view_stands() && dust.view_stands(), "gunsmoke and dust stand up")
+	streak.shot_storey = 2
+	tilt_check(free_view_storey(streak) == 2 && !free_view_storey(dust), "a tracer is drawn on the storey its shot flew on")
+	qdel(flash)
+	qdel(puff)
+	qdel(streak)
+	qdel(dust)
+
 	// ---- Tipping from flat to tilted ----
 	var/datum/free_view/tipping = new(null)
 	tilt_check(tipping.tip_of(1) == 1 && !tipping.tip_left(), "a view that isn't being tipped is tilted all the way")

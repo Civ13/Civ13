@@ -172,8 +172,11 @@ class FeatureWiring(unittest.TestCase):
 
     def test_help_outcomes_without_question_text(self):
         source = read('code/game/mob/player_help.dm')
-        for outcome in ('ok', 'rate_limited', 'busy', 'failed', 'timeout'):
-            self.assertIn('player_activity.help_outcome(C, "%s")' % outcome, source)
+        self.assertIn('player_activity.help_outcome(C, "ok")', source)
+        self.assertIn('player_activity.help_outcome(C, reason)', source)
+        core = read('core/core/modules/help/player_help.dm')
+        for outcome in ('rate_limited', 'busy', 'failed', 'timeout'):
+            self.assertIn('question, "%s")' % outcome, core)
         for line in source.splitlines():
             if 'player_activity.' in line:
                 self.assertNotIn('question', line)

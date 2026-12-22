@@ -102,7 +102,7 @@
 			continue
 		var/depth = flood_depth_at(T)
 		var/image/I = image(loc = T, layer = FLY_LAYER)
-		I.plane = HUD_PLANE
+		I.plane = map_mark_plane()
 		I.maptext = "<span style='font-family: Small Fonts; font-size: 7px; color: [depth > 0 ? "#7fd4ff" : "#ffe680"]; -dm-text-outline: 1px black'>[threshold]<br>[r]</span>"
 		I.maptext_x = 8
 		I.maptext_y = 6

@@ -37,6 +37,10 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   A floor with `deck_height` set, such as a stage, stands that many pixels up. Who and what is on any of these is lifted with it
   (`on_climb()`).
 - A trench shows the sides that face the viewer (`pits.dm`), and who is in it stands that much lower.
+- What flies or flashes by, such as shots, sparks, smoke and blasts, is gone before the next look. Whoever makes it calls
+  `free_view_passing()`, which draws it at once for every turned view near it (`passing.dm`). `view_flies()` says how high.
+- A mark over somebody, such as the bar of work in hand, goes on `map_mark_plane()`. `HUD_PLANE` isn't turned with the world, so
+  a mark there would hang beside its person. The images of faction badges are shared by all players, so `badges()` copies them.
 - Hills (`hills.dm`): a level of terrain height ([terrain-height.md](terrain-height.md)) is 12 pixels (`TILT_HILL`), counted from
   a level near the player's own. The heights are drawn, one ramp a tile, on a plane nobody sees (`TILT_HILL_PLANE`), and that
   picture bends the ground's planes with a displacement filter. So everything flat on the ground follows a hill without a
