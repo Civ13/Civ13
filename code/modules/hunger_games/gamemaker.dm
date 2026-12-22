@@ -233,7 +233,7 @@ var/global/list/arena_gates
 	var/area/A = get_area(T)
 	if (!A || A.location == AREA_INSIDE)
 		return FALSE
-	for (var/atom/movable/AM in T)
+	for (var/atom/movable/AM in T) // any storey: anything solid over the tile is in the way
 		if (AM.density)
 			return FALSE
 	return TRUE
