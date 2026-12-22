@@ -20,7 +20,7 @@ TREE = ROOT / 'code/modules/visibility/root_tree_presenter.dm'
 
 SNAPSHOT_FIELDS = ['presentation', 'eye_x', 'eye_y', 'eye_z', 'radius_x', 'radius_y', 'blockers', 'tree_bounds']
 CONTEXT_FIELDS = ['audit_snapshot', 'audit_appearances', 'audit_image_count', 'audit_screen_count',
-                  'audit_trees', 'audit_reach', 'audit_recorded_at', 'retired', 'owner', 'body', 'audit_scene_radius', 'audit_scene_member',
+                  'audit_trees', 'audit_reach', 'audit_turn_targets', 'retired', 'owner', 'body', 'audit_scene_radius', 'audit_scene_member',
                   'clear_audit_scene', 'audit_reach_key', 'audit_look_only', 'audit_new_looks']
 
 
@@ -93,7 +93,7 @@ def environment(source=None):
     source = CORE.read_text() if source is None else source
     scene = []
     env = {'__builtins__': {}, 'len': len, 'max': max, 'abs': abs, 'py_range': range, 'keyed': Keyed,
-           'world': N(time=0), 'LOS_AUDIT_WHOLE': 100,
+           'world': N(time=0),
            'dm_iter': lambda x: [] if x is None else list(x),
            'length': lambda x: 0 if x is None else len(x),
            'istype': lambda x, t: getattr(x, 'type', '').startswith(t),
@@ -108,6 +108,8 @@ def environment(source=None):
         setattr(Context, name, project(source, '/datum/los_context/proc/'+name+'(', env, CONTEXT_FIELDS))
     # The key's text is DM's business: here it is whatever the test says stands in reach.
     Context.audit_reach_key = lambda self: getattr(self, 'reach', '')
+    # And which columns come round is the map's: here it is whatever the test says is in them.
+    Context.audit_turn_targets = lambda self, S: getattr(self, 'turn', [])
     return env, scene, Snapshot, Context
 
 
@@ -332,16 +334,27 @@ class AuditSkip(unittest.TestCase):
             change()
             self.assertFalse(self.context.audit_scene_unchanged(self.snapshot(deck={'hull': 1} if deck is not None else None)), label)
 
-    def test_a_busy_scene_is_still_redone_whole_now_and_then(self):
+    def test_a_busy_scene_is_decided_again_bit_by_bit(self):
+        strayed = atom()
         self.context.record_audit_scene(self.snapshot())
-        self.env['world'].time = 99
+        self.context.turn = [strayed]
+        # A quiet scene keeps its lease.
+        self.assertTrue(self.context.audit_scene_unchanged(self.snapshot()))
+        self.assertEqual(self.redone, [])
         self.item.appearance = object()
         self.assertTrue(self.context.audit_scene_unchanged(self.snapshot()))
-        self.env['world'].time = 100
-        # A quiet scene keeps its lease; a changing one asks for the full refresh.
-        self.assertTrue(self.context.audit_scene_unchanged(self.snapshot()))
-        self.item.appearance = object()
-        self.assertFalse(self.context.audit_scene_unchanged(self.snapshot()))
+        self.assertEqual(self.redone, [[self.item, strayed]])
+
+    def test_every_column_comes_round(self):
+        source = CORE.read_text()
+        turns = int(re.search(r'#define LOS_AUDIT_TURNS (\d+)', source)[1])
+        code = fragment(source, '/datum/los_context/proc/audit_turn_targets(')
+        self.assertIn('audit_turn = (audit_turn + 1) % LOS_AUDIT_TURNS', code)
+        self.assertIn('for (var/cx = body.x - reach_x + audit_turn, cx <= body.x + reach_x, cx += LOS_AUDIT_TURNS)', code)
+        # The ring refresh() covers.
+        self.assertIn('var/reach_x = S.radius_x + 2', code)
+        self.assertIn('var/reach_y = S.radius_y + 2', code)
+        self.assertLessEqual(turns, 10)
 
     def test_among_trees_looks_and_pictures_still_count(self):
         tree = atom('/obj/structure/wild/tree')

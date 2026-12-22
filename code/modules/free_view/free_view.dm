@@ -97,6 +97,8 @@
 	var/depth_zero = 0 // and the depth of the view's middle then, which the order is counted from.
 	var/looks = 0 // looks taken so far
 	var/images_seen = 0 // how many pictures the player had after the last one
+	var/list/settled = list() // tile = list(thing on it = its look when it was last gone over); until the tile's turn comes again only what looks different is
+	var/settled_for = null // what those looks were taken for (settled_key()), or null to go over everything next time
 	var/waiting = 0 // looks left for the wider view the turned corners need
 	var/held = 0 // The way a held key turns the view: 1 clockwise, -1 anticlockwise.
 	var/held_until = 0
@@ -389,6 +391,7 @@
 			gone += pic[FREE_PIC_IMAGE]
 		owner.images -= gone
 	shown = kept
+	settled = list()
 	beams_update()
 	vehicles_clear()
 	roofs_update(list())
@@ -491,8 +494,8 @@
 		for (var/mob/M in creatures)
 			creature_picture(M)
 	looks++
-	// Another system's new pictures change how many there are; the rest wait for every third look.
-	if (crossing || !(looks % 3) || owner.images.len != images_seen)
+	// Another system's new pictures change how many there are; the rest wait for every third look, though not the one that goes over walls and roofs.
+	if (crossing || looks % 3 == 1 || owner.images.len != images_seen)
 		others = other_pictures()
 	var/list/sets = list()
 	var/list/kept = list()
@@ -508,11 +511,23 @@
 	var/list/areas = list()
 	var/list/solid = list()
 	var/seen = tilted ? sides_seen() : 0
+	// Most of a scene is the same as a moment ago: every look goes over a third of the rows, and elsewhere over what looks different.
+	var/settling = settled_key(leaning, seen)
+	var/quick = !crossing && !reorder && !turning && settling == settled_for
+	if (!quick)
+		settled = list()
+	settled_for = settling
+	var/list/piled = owner.item_pile_images || list()
 	if (leaning)
 		for (var/turf/T2 as anything in tiles)
 			areas[T2.loc] = TRUE // for the rain and snow they draw
 	for (var/turf/at as anything in tiles + list(null))
 		var/list/here = !at ? areas : quarter || (tilted && istype(at, /turf/floor/trench)) ? at.contents + at : at.contents
+		var/list/same = quick && at && (at.y + looks) % 3 ? settled[at] : null
+		var/list/note = null
+		if (at && !same)
+			note = list()
+			settled[at] = note
 		if (at && (quarter || tilted))
 			for (var/obj/roof/R in at)
 				if (R.roof_overlay)
@@ -521,6 +536,16 @@
 			// What is out of sight or never drawn is most of what is here: passed over before the closer look.
 			if (hidden[A] || never[A.type] || others[A] || kept[A] || solid[A])
 				continue
+			if (same && same[A] == A.appearance && !piled[A])
+				if (solids[A])
+					solid[A] = solids[A]
+				if (shown[A])
+					kept[A] = shown[A]
+					if (tilted && kept[A][FREE_PIC_STANDS])
+						relight(A, kept[A], at)
+				continue
+			if (note && !ismob(A)) // whether people are drawn here goes by their depth images
+				note[A] = A.appearance
 			var/way = way_drawn(A, leaning)
 			if (!way)
 				continue
@@ -552,10 +577,8 @@
 					var/image/I = had[FREE_PIC_IMAGE]
 					if (reorder)
 						I.layer = tilted ? tilt_layer(A, storey_of(A), TILT_THINGS) : depth_layer(A)
-					if (tilted && !tilt_own_light(A))
-						var/lit = tilt_lit(A.color, tile_light(at))
-						if (I.color != lit)
-							I.color = lit
+					if (tilted)
+						relight(A, had, at)
 					if (!isnull(ground_base) && (had.len < FREE_PIC_AT || had[FREE_PIC_AT] != A.loc))
 						raise_picture(A, had, angles, each, sets)
 				continue
@@ -587,9 +610,27 @@
 		look_hills(tiles, angles, each)
 	// Walls and roofs change little: they are gone over again when the player moves or turns, and otherwise every third look.
 	if (tilted && (crossing || reorder || centre != raised_from || !(looks % 3)))
+		if (centre != raised_from)
+			settled_for = null // other walls are cut away now, and what hangs on them with those
 		raised_from = centre
 		look_raised(tiles, reach, angles, each, bearing)
 	images_seen = owner.images.len
+
+/// Returns a text for all that decides how the things around the player are drawn, besides the things themselves. With a vehicle's roof in sight no two are alike: it can roll over things that stay as they are.
+/datum/free_view/proc/settled_key(leaning, seen)
+	if (roofed.len)
+		return "[looks]"
+	var/mob/M = owner.mob
+	return "[centre.x],[centre.y],[centre.z] [quarter] [leaning] [owner.view_squash] [seen] [storey_of(M)] [M.see_invisible] \ref[M]"
+
+/// Gives the standing picture in record pic of A, on tile at, the light of now.
+/datum/free_view/proc/relight(atom/A, list/pic, turf/at)
+	if (tilt_own_light(A))
+		return
+	var/lit = tilt_lit(A.color, tile_light(at))
+	var/image/I = pic[FREE_PIC_IMAGE]
+	if (I.color != lit)
+		I.color = lit
 
 /// Returns the tiles within reach tiles of the middle of the view: a circle, row by row, which is quicker to go through than range().
 /datum/free_view/proc/tiles_round(reach)
@@ -714,6 +755,9 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 
 /// Takes the picture of A off the player: their sight no longer reaches it, or another picture of it is shown.
 /datum/free_view/proc/hide_thing(atom/A)
+	var/list/note = settled[A.loc]
+	if (note)
+		note -= A
 	if (solids[A])
 		if (owner)
 			for (var/list/piece in solids[A][3])

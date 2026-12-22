@@ -119,6 +119,9 @@
 	/// How far clockwise the map is turned for the players this rig is for, in degrees, and the rigs for those it is turned for (dance_views.dm).
 	var/by = 0
 	var/list/views = null // owned
+	/// Set while no player can see the dancer: the pieces stay where they are, and face_due is the way they should face by now.
+	var/unseen = FALSE
+	var/face_due = null
 	/// What the rig is doing: a LIMBS_ define.
 	var/mode = LIMBS_IDLE
 	/// Raised to end the running loop when a new dance starts.
@@ -542,12 +545,16 @@ var/global/list/dance_cuts_kept = null
 /// Turns the dancer, for every side they are seen from, and with settled puts the limbs at the last pose as it looks now.
 /obj/effect/dance_rig/proc/face_all(new_dir, settled = TRUE)
 	for (var/obj/effect/dance_rig/R in rigs())
+		if (settled || new_dir != facing)
+			R.face_due = null
 		R.face(turn(new_dir, R.by))
 		if (settled)
 			R.settle()
 
 /// Turns the dancer on this side only: picks the masks, the pictures and which pieces lie in front.
 /obj/effect/dance_rig/proc/face(new_dir)
+	if (new_dir == face_due)
+		face_due = null
 	facing = new_dir
 	// Up on a roof, or down again.
 	base_layer = creature_depth_true_layer(owner)
@@ -825,12 +832,12 @@ var/global/list/dance_moves_kept = null
 		return // a held pose
 	if (only)
 		target = half_pose(target, only)
-	if (mode == LIMBS_DANCE && !owner.body_motion_watched())
-		// Nobody is near: the dance keeps its time, unseen.
-		pose = target
-		pixel_w = target["x"]
-		pixel_z = target["y"]
-		return
+	if (unseen)
+		if (mode == LIMBS_DANCE)
+			// The dance keeps its time.
+			pose = target
+			return
+		catch_up()
 	var/list/from = pose
 	// A finished flip starts the next move from upright instead of unwinding.
 	if (abs(from["spin"]) >= 360)
@@ -864,6 +871,26 @@ var/global/list/dance_moves_kept = null
 		animate(src, pixel_w = target["x"], pixel_z = target["y"], time = time)
 	layer = base_layer - (partner ? (target["y"] - partner_middle()) * 0.0001 : target["y"] * 0.0001)
 	pose = target
+
+/// Notes whether any player can see the dancer. The pieces of one that nobody saw are put where the dance has got to.
+/obj/effect/dance_rig/proc/note_seen()
+	if (!owner.limbs_seen())
+		unseen = TRUE
+	else if (unseen)
+		catch_up()
+
+/// Puts the pieces of a dancer that nobody saw where the dance has got to.
+/obj/effect/dance_rig/proc/catch_up()
+	unseen = FALSE
+	if (face_due)
+		face(face_due)
+	settle()
+	animate(src)
+	pixel_w = pose["x"]
+	pixel_z = pose["y"]
+	animate(shadow)
+	shadow.alpha = pose["hop"] > 3 ? 90 : 0
+	layer = base_layer - pose["y"] * 0.0001
 
 /// Works out joint name = list of list(transform, share of the time) for a move from one pose to another.
 /obj/effect/dance_rig/proc/work_out_move(list/from, list/target, kind)
@@ -1046,7 +1073,8 @@ var/global/list/dance_moves_kept = null
 					return
 			// A big crowd takes a few ticks over it. Whoever starts late moves faster, so they all end on the beat.
 			for (var/late = 1 to DANCE_LATE_TICKS)
-				if (world.tick_usage < DANCE_BUSY || end - world.time < 2 * world.tick_lag)
+				// The room that other work, which stops short of it, leaves in a tick beside the map's.
+				if (world.tick_usage < max(DANCE_BUSY, 100 - world.map_cpu) || end - world.time < 2 * world.tick_lag)
 					break
 				sleep(world.tick_lag)
 				if (run != me)
@@ -1056,7 +1084,10 @@ var/global/list/dance_moves_kept = null
 				return
 			for (var/obj/effect/dance_rig/R in rigs())
 				var/list/seen = R.steps[i]
-				if (seen[3] && seen[3] != R.facing)
+				R.note_seen()
+				if (R.unseen)
+					R.face_due = seen[3] || R.face_due
+				else if (seen[3] && seen[3] != R.facing)
 					R.face(seen[3])
 					R.settle()
 				R.strike(seen[4], end - world.time, seen[2])
