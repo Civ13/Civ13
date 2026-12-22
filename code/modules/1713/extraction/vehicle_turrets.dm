@@ -17,7 +17,7 @@
 
 /// Returns TRUE for a fitting that rides a crossing vehicle whole: a shell rack, a radio or a lamp.
 /proc/extraction_vehicle_fitting_path(path)
-	return ispath(path, /obj/structure/shellrack) || ispath(path, /obj/structure/radio) || ispath(path, /obj/structure/lamp)
+	return ispath(path, /obj/structure/shellrack) || ispath(path, /obj/structure/radio) || ispath(path, /obj/structure/lamp) || ispath(path, /obj/structure/cargo_hold)
 
 /// Returns the turret crew seat S is fitted to, or null.
 /proc/extraction_turret_of_seat(obj/S)

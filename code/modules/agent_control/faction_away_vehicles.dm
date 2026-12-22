@@ -526,8 +526,8 @@
 			stash_anywhere(K)
 			return
 
-/// Makes I, in hand, the load for the nearest stockpile of any kind: for keys and design sheets, which no kind lists.
-/datum/agent_character/disconnect/away/proc/stash_anywhere(obj/item/I)
+/// The nearest stockpile of any kind with room for I: for keys and design sheets, which no kind lists. Null when there is none.
+/datum/agent_character/disconnect/away/proc/any_store_for(obj/item/I)
 	var/mob/living/human/H = body
 	var/best = INFINITY
 	for (var/list/row in map.faction_stockpiles(H.civilization))
@@ -535,8 +535,13 @@
 		if (row["storey"] || row["z"] != H.z || (row["kind"] in faction_work_area_kinds()) || dist >= best || !length(store_tiles(row, I)))
 			continue
 		best = dist
+		. = row
+
+/// Makes I, in hand, the load for the nearest stockpile of any kind.
+/datum/agent_character/disconnect/away/proc/stash_anywhere(obj/item/I)
+	var/list/row = any_store_for(I)
+	if (row)
 		store = row
-	if (best < INFINITY)
 		SET_WEAK(haul_load, I)
 		stashing = TRUE
 

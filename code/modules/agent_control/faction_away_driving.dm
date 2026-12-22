@@ -15,6 +15,13 @@
 #define AWAY_DRIVE_LOOK 4 // tiles ahead kept clear of anything alive
 #define AWAY_DRIVE_WAIT (20 SECONDS) // how long to wait for the way to clear
 #define AWAY_DRIVE_STEP (6 SECONDS) // longest a tile may take
+#define AWAY_DRIVE_TURN 16 // tiles a quarter turn still to make counts for
+#define AWAY_DRIVE_RUN 12 // tiles of straight run up to a border they mean to cross
+#define AWAY_DRIVE_CROSSING (30 SECONDS) // longest the run over it may take
+
+/obj/structure/vehicleparts/axis
+	/// Tiles an away worker keeps this vehicle from the edge of the land, or null for AWAY_DRIVE_EDGE.
+	var/tmp/away_drive_edge = null
 
 // --- Where it stands ---------------------------------------------------------------
 
@@ -59,9 +66,19 @@
 
 // --- Clear ground --------------------------------------------------------------------
 
+/// How far A may come to the edge of the land: AWAY_DRIVE_EDGE, or as near as it stands now when it has just come over a border.
+/proc/away_drive_margin(obj/structure/vehicleparts/axis/A)
+	. = AWAY_DRIVE_EDGE
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		. = min(., F.x - 1, F.y - 1, world.maxx - F.x, world.maxy - F.y)
+	. = max(., 0)
+
 /// TRUE when A may roll onto T without hitting, crushing or sinking into anything. What A carries does not count.
-/proc/away_drive_clear(turf/T, obj/structure/vehicleparts/axis/A)
-	if (!T || T.density || T.x <= AWAY_DRIVE_EDGE || T.y <= AWAY_DRIVE_EDGE || T.x > world.maxx - AWAY_DRIVE_EDGE || T.y > world.maxy - AWAY_DRIVE_EDGE)
+/// edge is how many tiles to keep from the edge of the land.
+/proc/away_drive_clear(turf/T, obj/structure/vehicleparts/axis/A, edge = A.away_drive_edge)
+	if (isnull(edge))
+		edge = AWAY_DRIVE_EDGE
+	if (!T || T.density || T.x <= edge || T.y <= edge || T.x > world.maxx - edge || T.y > world.maxy - edge)
 		return FALSE
 	if (istype(T, /turf/floor/beach/water) || istype(T, /turf/floor/trench) || istype(T, /turf/floor/dirt/ploughed) || flood_band_at(T))
 		return FALSE
@@ -98,10 +115,34 @@
 				return TRUE
 	return FALSE
 
+/// TRUE when A, with its front-left frame at x, y facing d, has a short clear run straight ahead over the border into the land id.
+/proc/away_drive_run_out(obj/structure/vehicleparts/axis/A, list/cells, x, y, z, d, id)
+	for (var/ahead in 1 to AWAY_DRIVE_RUN)
+		for (var/turf/T as anything in away_drive_turfs(cells, x, y, z, d, ahead))
+			if (T && !away_drive_clear(T, A, 0))
+				return FALSE
+			if (T)
+				continue
+			// The front row is at the edge: every frame of it must lead to that land.
+			for (var/turf/last as anything in away_drive_turfs(cells, x, y, z, d, ahead - 1))
+				if (!get_step(last, d) && A.ground_edge_destination(last, d) != id)
+					return FALSE
+			return TRUE
+	return FALSE
+
+/// The turfs round everything alive near A and not aboard, as far as A stops for them.
+/proc/away_drive_bystanders(obj/structure/vehicleparts/axis/A)
+	. = list()
+	for (var/mob/living/M in range(AWAY_DRIVE_LOOK * 3, A)) // any storey: vehicle_ground_leaves() checks the storey
+		if (!vehicle_ground_leaves(M, get_turf(M), A) && away_drive_life(list(get_turf(M)), A))
+			for (var/turf/T in range(AWAY_DRIVE_LOOK, M))
+				. |= T
+
 // --- The way there -------------------------------------------------------------------
 
 /// The moves that bring a frame of A within near tiles of goal: a list of "F", "B", "L" and "R", empty when it is there, or null when there is no way.
-/proc/away_drive_plan(obj/structure/vehicleparts/axis/A, turf/goal, near = 2, list/keep_off = null)
+/// With over_dir and over_id it is there when it faces that way with a clear run over the border into that land.
+/proc/away_drive_plan(obj/structure/vehicleparts/axis/A, turf/goal, near = 2, list/keep_off = null, over_dir = 0, over_id = null)
 	var/turf/front = A.away_drive_front()
 	var/list/cells = A.away_drive_cells()
 	if (!front || !length(cells) || !goal || goal.z != front.z)
@@ -133,10 +174,13 @@
 		var/rolling = state[4]
 		var/d = dirs[way]
 		var/there = FALSE
-		for (var/turf/T as anything in away_drive_turfs(cells, x, y, front.z, d))
-			if (T && get_dist(T, goal) <= near)
-				there = TRUE
-				break
+		if (over_dir)
+			there = d == over_dir && away_drive_run_out(A, cells, x, y, front.z, d, over_id)
+		else
+			for (var/turf/T as anything in away_drive_turfs(cells, x, y, front.z, d))
+				if (T && get_dist(T, goal) <= near)
+					there = TRUE
+					break
 		if (there)
 			. = list()
 			while (state[5])
@@ -191,6 +235,9 @@
 				continue
 			best[key] = cost
 			var/into = max(row, 1 + cost + 2 * (abs(nx - goal.x) + abs(ny - goal.y)))
+			// Facing the border counts too, or it would drive up to it and look all round for room to turn.
+			if (over_dir && dirs[nway] != over_dir)
+				into += dirs[nway] == OPPOSITE_DIR(over_dir) ? AWAY_DRIVE_TURN * 2 : AWAY_DRIVE_TURN
 			while (open.len < into)
 				open += list(list())
 			var/list/later = open[into]
@@ -324,9 +371,11 @@
 	away_drive_stop(A)
 	return TRUE
 
-/// Drives A, from its wheel, until it stands within near tiles of goal. Plans again when something came into the way. Returns TRUE when it got there.
-/datum/agent_character/disconnect/away/proc/drive_to(obj/structure/vehicleparts/axis/A, turf/goal, near = 2)
+/// Drives A, from its wheel, until it stands within near tiles of goal, or, with over_dir and over_id, has a clear run over the border
+/// into that land. Plans again when something came into the way. Returns TRUE when it got there.
+/datum/agent_character/disconnect/away/proc/drive_to(obj/structure/vehicleparts/axis/A, turf/goal, near = 2, over_dir = 0, over_id = null)
 	var/mob/living/human/H = body
+	A.away_drive_edge = away_drive_margin(A)
 	// Never over the faction's stockpiles, where it would stand on their goods' places.
 	var/list/keep_off = list()
 	for (var/list/row in map.faction_stockpiles(H.civilization))
@@ -335,7 +384,13 @@
 	for (var/try_again in 1 to 4)
 		if (!at_the_wheel(A))
 			return FALSE
-		var/list/moves = away_drive_plan(A, goal, near, keep_off)
+		var/list/moves
+		// Whoever kept them waiting may well stay: another way round, when there is one.
+		var/list/standing = try_again > 1 ? away_drive_bystanders(A) : null
+		if (length(standing))
+			moves = away_drive_plan(A, goal, near, keep_off + standing, over_dir, over_id)
+		if (!moves)
+			moves = away_drive_plan(A, goal, near, keep_off, over_dir, over_id)
 		if (!moves)
 			return FALSE
 		if (!moves.len || drive_moves(A, moves))
@@ -343,8 +398,50 @@
 		sleep(10)
 	return FALSE
 
+/// Rolls A, facing the border, straight on over it, as a player drives on. Returns TRUE when the crossing took hold of it.
+/datum/agent_character/disconnect/away/proc/drive_over(obj/structure/vehicleparts/axis/A)
+	var/mob/living/human/H = body
+	var/obj/structure/bed/chair/drivers/seat = away_driver_seat(A)
+	var/list/cells = A.away_drive_cells()
+	if (!length(cells) || !seat?.wheel || !at_the_wheel(A))
+		return FALSE
+	if (!A.engine?.on)
+		seat.wheel.attack_self(H)
+		if (!A.engine?.on)
+			return FALSE
+	while (!QDELETED(A) && (world.time <= A.lastmovementloop || A.movement_processes))
+		sleep(1)
+	var/started = world.time
+	while (at_the_wheel(A) && world.time < started + AWAY_DRIVE_CROSSING && A.ground_edge_refused_at < started)
+		var/turf/front = A.away_drive_front()
+		var/clear = !!front
+		for (var/ahead in 0 to AWAY_DRIVE_LOOK)
+			if (!clear)
+				break
+			clear = !away_drive_life(away_drive_turfs(cells, front.x, front.y, front.z, A.dir, ahead, 1), A)
+			if (ahead > 2)
+				continue
+			for (var/turf/T as anything in away_drive_turfs(cells, front.x, front.y, front.z, A.dir, ahead))
+				if (T && !away_drive_clear(T, A, 0))
+					clear = FALSE
+		if (!clear)
+			away_drive_stop(A)
+		else if (!A.moving || A.currentspeed <= 0)
+			away_drive_stop(A)
+			if (world.time > A.lastmovementloop && !A.movement_processes)
+				A.reverse = FALSE
+				seat.wheel.attack_self(H)
+		sleep(1)
+		if (!QDELETED(A) && A.ground_edge_asking)
+			return TRUE
+	away_drive_stop(A)
+	return FALSE
+
 #undef AWAY_DRIVE_STATES
 #undef AWAY_DRIVE_EDGE
 #undef AWAY_DRIVE_LOOK
 #undef AWAY_DRIVE_WAIT
 #undef AWAY_DRIVE_STEP
+#undef AWAY_DRIVE_TURN
+#undef AWAY_DRIVE_RUN
+#undef AWAY_DRIVE_CROSSING

@@ -257,7 +257,7 @@
 /obj/craft_contract/abroad/describe(turf/from)
 	. = "A bale for [address], [dest_name], from [poster_name]. Pay: [pay_named]. Deposit: [deposit_text()]. Time allowed: [days] real day\s."
 	if (length(ordered_by) && state == CONTRACT_OPEN)
-		. += " Members of [ordered_by] are asked to carry it."
+		. += " Members of [ordered_by] are asked to carry it[by_truck ? " by truck" : ""]."
 	if (state == CONTRACT_TAKEN)
 		. += overdue() ? " Taken by [taker_name], and the time is up." : " Taken by [taker_name], [days_left()] real day\s left."
 
@@ -715,10 +715,18 @@
 			var/obj/craft_contract/abroad/C = pick_abroad(menu, "Ask members of [H.civilization] to carry which bale? One of them takes it by day while their player is away. They must have the deposit on them, if there is one. Pick a bale you asked about before to call it off.", abroad_contracts(CONTRACT_OPEN))
 			if (!C)
 				return
-			if (!order_abroad(H, C))
+			var/by_truck = FALSE
+			if (C.ordered_by != H.civilization)
+				var/how = pick_option(H, "How should they carry the bale for [C.address]?", "Freight for other lands", list(
+					picker_option("On foot", "One member carries this bale.", /obj/item/freight_bale, value = "foot"),
+					picker_option("By truck", "One member drives one of your faction's trucks, and takes up to [AWAY_HAUL_BALES] bales you want driven to that land. The truck can be damaged or lost on the way.", /obj/item/vehicle_key, value = "truck")))
+				if (!how || QDELETED(C) || C.loc != src || !menu.current())
+					return
+				by_truck = how == "truck"
+			if (!order_abroad(H, C, by_truck))
 				to_chat(H, SPAN_WARNING("They were not asked: [freight_refusal]."))
 			else
-				to_chat(H, C.ordered_by ? SPAN_NOTICE("Members of [C.ordered_by] who may travel are asked to carry the bale for [C.address].") : SPAN_NOTICE("Nobody is asked to carry the bale for [C.address] any more."))
+				to_chat(H, C.ordered_by ? SPAN_NOTICE("Members of [C.ordered_by] who may travel are asked to carry the bale for [C.address][C.by_truck ? " by truck" : ""].") : SPAN_NOTICE("Nobody is asked to carry the bale for [C.address] any more."))
 		if ("withdraw")
 			var/obj/craft_contract/abroad/C = pick_abroad(menu, "Withdraw which bale? The goods and the pay come back to you.", abroad_contracts(CONTRACT_OPEN, party))
 			if (C && C.withdraw(H))

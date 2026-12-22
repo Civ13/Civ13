@@ -216,9 +216,16 @@ Your character can work for your faction while you are logged off. It is off unt
 
 Your character can also carry a bale to a neighbouring land and come back, on linked servers. This has its own choice, which starts off: choose **Travel** under **While Away** on the **Faction tab**, as well as **Work**. **Stay in this land** turns it off again.
 
-The leader, or an officer with the stockpiles power, picks the bale at a freight depot or mooring post: **Freight**, **Freight for other lands**, **Ask a member to carry one**. Picking the same bale again calls it off. It must be bound for a land that can be [reached on foot](Guide_to_Travel.md).
+The leader, or an officer with the stockpiles power, picks the bale at a freight depot or mooring post: **Freight**, **Freight for other lands**, **Ask a member to carry one**, then **On foot** or **By truck**. Picking the same bale again calls it off. It must be bound for a land that can be [reached on foot](Guide_to_Travel.md).
 
 By day, one member who may travel takes the bale. They need a hand free, and the [deposit](Guide_to_Tanks.md#freight-for-other-lands) in coins in their hands or pockets. The depot must be within 28 tiles of their bed. They walk to the border and over it, hand the bale in at the nearest depot, keep the pay, bring the receipt back for the deposit, and go to bed. Work details for hauling decide who may be sent.
+
+**By truck:** they take one of the [faction's trucks](#building-vehicles-while-away) and up to four bales bound for the same land, as many as their coins cover the deposits for.
+
+- Keep the truck's key in a stockpile, with a barrel of fuel its engine burns.
+- The truck needs clear ground to the depot and to the border in both lands, and no trailer hitched.
+- They must be allowed both the vehicles and the hauling job.
+- They drive it home again and put the key back. If it gets stuck they leave it and finish on foot.
 
 - They are out in the open the whole way, day and night, and can be hurt or robbed.
 - If you come back during the trip, you play them where they are, even in the other land, and are told what they were carrying. When you leave again they carry on.

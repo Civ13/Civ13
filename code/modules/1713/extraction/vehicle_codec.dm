@@ -59,7 +59,7 @@
 		return extraction_vehicle_axis_path(path) || extraction_vehicle_frame_path(path) || extraction_vehicle_hull_path(path) || extraction_vehicle_ship_fitting_path(path) || ispath(path, /obj/item/sail) || ispath(path, /obj/structure/vehicleparts/movement) || ispath(path, /obj/structure/vehicleparts/license_plate) || ispath(path, /obj/structure/engine/internal) || ispath(path, /obj/structure/engine/external/steam) || ispath(path, /obj/structure/heatsource) || ispath(path, /obj/structure/bed/chair) || ispath(path, /obj/structure/table/carboot) || ispath(path, /obj/item/vehicleparts/wheel/modular) || ispath(path, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) || path == /obj/effect/pseudovehicle
 	proc/scalars(path)
 		var/list/fields = list("name", "desc", "dir", "color", "icon_state", "anchored", "density", "opacity")
-		if (ispath(path, /obj/structure/vehicleparts/axis)) fields |= list("vehicle_type", "speeds", "maxpower", "maxdist", "turntimer", "doorcode", "reg_number", "reverse", "keyed_vehicle_id", "key_generation", "experimental_node", "experimental_use_left", "battery_charge")
+		if (ispath(path, /obj/structure/vehicleparts/axis)) fields |= list("vehicle_type", "speeds", "maxpower", "maxdist", "turntimer", "doorcode", "reg_number", "reverse", "keyed_vehicle_id", "key_generation", "experimental_node", "experimental_use_left", "battery_charge", "hand_built", "vehicle_sheet_code")
 		if (ispath(path, /obj/structure/vehicleparts/frame)) fields |= list("resistance", "doorcode", "noroof", "removesroof", "override_roof_icon", "override_frame_icon", "broken", "override_color", "hasoverlay", "headlight")
 		if (ispath(path, /obj/structure/vehicleparts/movement)) fields |= list("broken", "reversed", "ntype", "base_icon", "movement_icon", "type_name", "condition", "upgrade")
 		if (ispath(path, /obj/structure/vehicleparts/license_plate)) fields |= "reg_number"
@@ -83,7 +83,7 @@
 	// still loads, and the part keeps what a new one has.
 	proc/optional_scalars(path)
 		var/list/fields = list()
-		if (ispath(path, /obj/structure/vehicleparts/axis)) fields += "battery_charge"
+		if (ispath(path, /obj/structure/vehicleparts/axis)) fields += list("battery_charge", "hand_built", "vehicle_sheet_code")
 		if (ispath(path, /obj/structure/vehicleparts/frame)) fields += "headlight"
 		if (ispath(path, /obj/structure/vehicleparts/movement)) fields += list("condition", "upgrade")
 		if (ispath(path, /obj/structure/vehicleparts/frame/car/aircraft)) fields += list("blade_condition", "canopy_cracked")
@@ -116,7 +116,7 @@
 	proc/scalar_valid(key, value)
 		if (key == "keyed_vehicle_id") return isnull(value) || (istext(value) && length(value) == 32 && ckey(value) == value)
 		if (key == "key_generation") return isnum(value) && round(value) == value && value >= 0 && value <= 1000000
-		var/list/text_fields = list("name", "desc", "color", "icon_state", "vehicle_type", "reg_number", "override_roof_icon", "override_frame_icon", "override_color", "hasoverlay", "ntype", "base_icon", "movement_icon", "type_name", "engineclass", "wall_type", "tiledir", "cable_color", "tilepos", "base_icon_state", "movement_icon_state", "position", "side", "experimental_node", "upgrade", "hull_class", "stripe_color")
+		var/list/text_fields = list("name", "desc", "color", "icon_state", "vehicle_type", "reg_number", "override_roof_icon", "override_frame_icon", "override_color", "hasoverlay", "ntype", "base_icon", "movement_icon", "type_name", "engineclass", "wall_type", "tiledir", "cable_color", "tilepos", "base_icon_state", "movement_icon_state", "position", "side", "experimental_node", "upgrade", "hull_class", "stripe_color", "vehicle_sheet_code")
 		if (isnull(value)) return TRUE
 		if (key in text_fields) return istext(value) && length(value) <= 2048
 		return isnum(value) && abs(value) <= 1000000
@@ -188,6 +188,13 @@
 			if (!crossing)
 				O.extraction_vehicle_part_id = id
 			var/atom/parent = O == held_wheel ? held_wheel.drivingchair : O.loc
+			// The axis of a vehicle put together by hand or from a sheet stands on the
+			// ground under its front left frame; it is written as fitted into that frame.
+			if (O == A && isturf(parent) && !istype(A, /obj/structure/vehicleparts/axis/ship))
+				for (var/obj/structure/vehicleparts/frame/F in parent)
+					if (F.axis == A && index[F])
+						parent = F
+						break
 			var/list/node = list("type" = "[O.type]", "id" = id, "parent" = index[parent] ? index[parent] : 0)
 			if (!node["parent"])
 				if (O.loc != get_turf(O)) return fail("Vehicle parent is outside the graph")
@@ -196,6 +203,8 @@
 			var/list/values = list()
 			for (var/key in scalars(O.type))
 				if (!(key in O.vars)) continue
+				// Left out unless set, so a land running older code still takes a ready-made vehicle.
+				if ((key in list("hand_built", "vehicle_sheet_code")) && (!O.vars[key] || !plain(O.vars[key]))) continue
 				if (!plain(O.vars[key]) || islist(O.vars[key])) return fail("Unsupported vehicle scalar [key]")
 				values[key] = O.vars[key]
 			node["scalars"] = values
@@ -516,6 +525,8 @@
 				for (var/list/fuel in N["fuel"]) O.reagents.add_reagent(fuel["id"], fuel["volume"], fuel["data"], safety = TRUE)
 			O.loc = N["parent"] ? created[N["parent"]] : locate(destination.x + N["dx"], destination.y + N["dy"], destination.z)
 		var/obj/structure/vehicleparts/axis/A = created[1]
+		// Out of the frame again, onto the ground it stood on (encode()).
+		if (A.hand_built && istype(A.loc, /obj/structure/vehicleparts/frame)) A.loc = A.loc.loc
 		// The seat's constructor wheel was replaced by the saved one: point the
 		// steering wheel back at its seat so a dropped wheel returns there.
 		for (var/obj/item/vehicleparts/wheel/modular/W in created)
