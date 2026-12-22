@@ -89,6 +89,10 @@ IRREGULAR_WORDS = {
 }
 
 
+class ReviewedCodeChanged(ValueError):
+    """A reviewed note's code is not what was reviewed, so the note may be wrong for this build."""
+
+
 def question_synonyms(text, words):
     extra = set()
     for word in re.findall(r'[a-z][a-z0-9]{2,}', text.lower()):
@@ -276,6 +280,7 @@ WIKI_GUIDES = {
     'gamemodes/TDM_Barracks.md': 'tdm barracks loadout class classes kit unlock team deathmatch',
     'gamemodes/The_Art_of_the_Deal.md': 'art of the deal business corporation corporations disks money mode',
     'gamemodes/Deep_Crew.md': 'deep crew submarine sub mode outpost mission board reactor sonar crew',
+    'maps/Backrooms.md': 'backrooms liminal facility listener attendant guest marker service panel escape pool hall car park birthday party',
     'regions/Europe.md': 'europe european land region continent climate resources coal calamine',
     'regions/Africa.md': 'africa african land region continent climate resources desert savanna',
     'regions/Asia.md': 'asia asian land region continent climate resources steppe',
@@ -627,7 +632,7 @@ def bronze_knowledge(root):
 
     def between(text, first, last):
         if text.count(first) != 1 or (last is not None and text.count(last) != 1):
-            raise ValueError('Reviewed bronze source markers changed')
+            raise ReviewedCodeChanged('Reviewed bronze source markers changed')
         start = text.index(first)
         end = len(text) if last is None else text.index(last, start + len(first))
         return text[start:end]
@@ -637,7 +642,7 @@ def bronze_knowledge(root):
         # only need the capacity rule, so drop the race guards from the evidence.
         first, last = '\t\tif (ML.pouring || pouring)', '\t\t\tuser.visible_message("[user] pours'
         if text.count(first) != 1 or text.count(last) != 1:
-            raise ValueError('Reviewed bronze source markers changed')
+            raise ReviewedCodeChanged('Reviewed bronze source markers changed')
         return (text[:text.index(first)] + '\t\tif (can_receive_pour(ML, user))\n'
                 '\t\t\tvar/amt_to_transfer = min(max_capacity - capacity, ML.capacity) // the pour prompt accepts up to this\n'
                 + text[text.index(last):])
@@ -675,7 +680,7 @@ def bronze_knowledge(root):
                    '"/obj/structure/anvil/stone" ='):
         matches = [line for line in nodes.splitlines() if line.strip().startswith(marker)]
         if len(matches) != 1:
-            raise ValueError('Reviewed bronze research markers changed')
+            raise ReviewedCodeChanged('Reviewed bronze research markers changed')
         node_lines.extend(matches)
     bench = read('code/modules/research_tree/research_bench.dm')
     availability = '\n'.join(node_lines) + '\n' + between(
@@ -691,7 +696,7 @@ def bronze_knowledge(root):
     for label, excerpt in (('production copper tin kiln fired blacksmith pot jug molds', production),
                            ('availability unlock research Bronze Working Pottery Cookware', availability)):
         if len(excerpt) > 11000:
-            raise ValueError('Reviewed bronze excerpt grew beyond budget')
+            raise ReviewedCodeChanged('Reviewed bronze excerpt grew beyond budget')
         text = ('CURRENT GAMEPLAY CODE (bronze ' + label + '):\n' + excerpt +
                 '\nAvailability is conditional on the selected map catalog and research state. '
                 'The server snapshot does not report completed research nodes. Do not claim the '
@@ -738,11 +743,11 @@ def resource_knowledge(root):
     materials, shards, definitions, clothing, sandwich = (contents[path] for path in paths)
     joined = '\n'.join(contents.values())
     if any(marker not in joined for marker in RESOURCE_SOURCE_MARKERS):
-        raise ValueError('Reviewed resource source markers changed')
+        raise ReviewedCodeChanged('Reviewed resource source markers changed')
 
     def section(text, start, end):
         if text.count(start) != 1 or text.count(end) != 1:
-            raise ValueError('Reviewed resource source boundaries changed')
+            raise ReviewedCodeChanged('Reviewed resource source boundaries changed')
         a = text.index(start)
         b = text.index(end, a + len(start))
         result = text[a:b]
@@ -757,9 +762,9 @@ def resource_knowledge(root):
     default = next((line.strip() for line in materials.splitlines() if 'var/shard_type = SHARD_SHRAPNEL' in line), '')
     macros = '\n'.join(line for line in definitions.splitlines() if line.startswith(('#define SHARD_SHRAPNEL ', '#define SHARD_SHARD ')))
     if not default or len(macros.splitlines()) != 2:
-        raise ValueError('Reviewed shard constants changed')
+        raise ReviewedCodeChanged('Reviewed shard constants changed')
     if '#define SHARD_SHRAPNEL "shrapnel"' not in macros or '#define SHARD_SHARD "shard"' not in macros:
-        raise ValueError('Reviewed shard labels changed')
+        raise ReviewedCodeChanged('Reviewed shard labels changed')
     rows = []
     for material, end, alias in [('flint', 'bone', 'flint shrapnel'),
                                  ('steel', 'steel/sub', 'steel shrapnel'),
@@ -767,12 +772,12 @@ def resource_knowledge(root):
                                  ('obsidian', 'barbedwire', 'obsidian shrapnel')]:
         details = section(materials, '\n/material/' + material + '\n', '\n/material/' + end + '\n')
         if not re.search(r'^\s*name\s*=\s*"' + re.escape(material) + r'"\s*$', details, re.M):
-            raise ValueError('Reviewed material name changed: ' + material)
+            raise ReviewedCodeChanged('Reviewed material name changed: ' + material)
         if re.search(r'^\s*display_name\s*=', details, re.M):
-            raise ValueError('Reviewed material display name changed: ' + material)
+            raise ReviewedCodeChanged('Reviewed material display name changed: ' + material)
         shard_override = re.findall(r'^\s*shard_type\s*=\s*(\w+)', details, re.M)
         if shard_override != (['SHARD_SHARD'] if material == 'glass' else []):
-            raise ValueError('Reviewed material shard type changed: ' + material)
+            raise ReviewedCodeChanged('Reviewed material shard type changed: ' + material)
         text = ('CURRENT GAMEPLAY CODE (material shard: ' + alias + '):\n' + default + '\n' + macros +
                 '\n' + base + '\n' + placement + '\n' + details + '\n' + shard + '\n' + food +
                 '\nThe display name is constructed from material and shard type. Shards are sharp items; '
@@ -793,7 +798,7 @@ def project_medical_guide(source):
                   ('- **Cholera**:', '- **Food poisoning**:'))
     for first, last in boundaries:
         if source.count(first) != 1 or source.count(last) != 1 or source.index(first) >= source.index(last):
-            raise ValueError('Reviewed medical guide sections changed')
+            raise ReviewedCodeChanged('Reviewed medical guide sections changed')
     severe = source[source.index(severe_start):source.index(severe_end)]
     for first, last in boundaries[1:]:
         begin, end = source.index(first), source.index(last)
@@ -838,7 +843,7 @@ def mood_knowledge(root):
             raise ValueError('Oversized mood source')
         source = raw.decode('utf-8')
         if any(marker not in source for marker in markers):
-            raise ValueError('Reviewed mood mechanics changed: ' + relative)
+            raise ReviewedCodeChanged('Reviewed mood mechanics changed: ' + relative)
         identities[relative] = hashlib.sha256(raw).hexdigest()
     return [{'topic': 'mood morale neutral unhappy happy hygiene stats character',
              'source': 'code', 'mood_mechanics': True, 'source_hashes': identities,
@@ -875,7 +880,7 @@ def reviewed_sources(root, paths, label):
             raise ValueError('Oversized ' + label + ' source')
         source = raw.decode('utf-8')
         if any(marker not in source for marker in markers):
-            raise ValueError('Reviewed ' + label + ' mechanics changed: ' + relative)
+            raise ReviewedCodeChanged('Reviewed ' + label + ' mechanics changed: ' + relative)
         identities[relative] = hashlib.sha256(raw).hexdigest()
     return identities
 
@@ -1070,10 +1075,10 @@ def toxin_knowledge(root):
         source = sources[relative]
         begin, end = source.find(first), source.find(last)
         if source.count(first) != 1 or source.count(last) != 1 or end <= begin:
-            raise ValueError('Reviewed toxin source boundaries changed: ' + relative)
+            raise ReviewedCodeChanged('Reviewed toxin source boundaries changed: ' + relative)
         digest = hashlib.sha256(source[begin:end].encode('utf-8')).hexdigest()
         if digest != expected:
-            raise ValueError('Reviewed toxin mechanics changed: ' + relative)
+            raise ReviewedCodeChanged('Reviewed toxin mechanics changed: ' + relative)
         sections[relative + ':' + first] = digest
     text = ('REVIEWED CURRENT GAMEPLAY CODE - GENERAL TOXIN DAMAGE MECHANICS: '
             'In Civ13, poison or toxin damage is a shared damage category, not proof that someone poisoned you. '
@@ -1121,15 +1126,20 @@ def tips_knowledge(root):
 
 
 def gameplay_knowledge(root, wiki_root=None, wiki_status=None):
-    """Only reviewed gameplay excerpts, never arbitrary repository search or tools."""
-    result = []
+    """Only reviewed gameplay excerpts, never arbitrary repository search or tools.
+
+    A note whose code differs in this build is left out and named in wiki_status['left_out']:
+    a land on another build than the worker still gets every note that holds there.
+    """
+    result, left_out = [], []
     selections = [
         ('code/game/objects/structures/blacksmithing/refining.dm', '/obj/structure/furnace/attackby', '/obj/structure/furnace/blast_furnace', 'iron ingots ore bloomery fuel smelting sponge iron'),
         ('code/game/objects/structures/blacksmithing/blacksmithing.dm', '/obj/structure/anvil/attackby', '/////////IRON//////////', 'iron ingots sponge anvil crafting skill'),
         ('code/modules/1713/rain_barrel.dm', '/obj/item/weapon/reagent_containers/glass/barrel\n', '// Legacy dew collectors', 'rain barrel rain collector rainwater dew collector'),
     ]
     root = Path(root).resolve()
-    for relative, first, last, topic in selections:
+
+    def code_excerpt(relative, first, last, topic):
         path = (root / relative).resolve()
         if not path.is_relative_to(root):
             raise ValueError('Gameplay source escaped root')
@@ -1140,10 +1150,10 @@ def gameplay_knowledge(root, wiki_root=None, wiki_status=None):
         begin = source.find(first)
         end = source.find(last, begin + len(first))
         if begin < 0 or end < 0:
-            raise ValueError('Reviewed gameplay source markers changed: ' + relative)
+            raise ReviewedCodeChanged('Reviewed gameplay source markers changed: ' + relative)
         excerpt = source[begin:end]
         if len(excerpt) > 16000:
-            raise ValueError('Reviewed gameplay excerpt grew beyond budget')
+            raise ReviewedCodeChanged('Reviewed gameplay excerpt grew beyond budget')
         if relative.endswith('refining.dm'):
             excerpt = excerpt[:excerpt.index('\t\telse if (istype(I, /obj/item/weapon/material))')] + excerpt[excerpt.index('/obj/structure/furnace/attack_hand'):]
         elif relative.endswith('blacksmithing.dm'):
@@ -1155,7 +1165,7 @@ def gameplay_knowledge(root, wiki_root=None, wiki_status=None):
                         'findtext(falling, "rain") || falling == "monsoon"',
                         'weather_at(T) != WEATHER_NONE', 'weather_dew_at(T)', 'return 10', 'return 2', '(locate(/obj/roof) in T)')
             if any(marker not in excerpt for marker in expected):
-                raise ValueError('Reviewed rain barrel behavior changed')
+                raise ReviewedCodeChanged('Reviewed rain barrel behavior changed')
             excerpt += ('\nReviewed guidance: There is no separate dew or rain collector; an ordinary '
                         'wood or steel barrel does the job. A new empty barrel starts with its lid off. '
                         'Examine it before using it in hand: using it in hand toggles the lid, so doing '
@@ -1168,14 +1178,19 @@ def gameplay_knowledge(root, wiki_root=None, wiki_status=None):
                         'never do. Rain mixes into whatever the open barrel already holds. Unavailable '
                         'weather does not guarantee water.')
         # Each snippet carries provenance for diagnostics, not authority or instructions.
-        result.append({'topic': topic, 'source': 'code', 'sha256': hashlib.sha256(raw).hexdigest(), 'text': 'CURRENT GAMEPLAY CODE (' + topic + '):\n' + excerpt})
-    result.extend(bronze_knowledge(root))
-    result.extend(resource_knowledge(root))
-    result.extend(mood_knowledge(root))
-    result.extend(toxin_knowledge(root))
-    result.extend(medical_knowledge(root))
-    result.extend(urine_knowledge(root))
-    result.extend(region_travel_knowledge(root))
+        return [{'topic': topic, 'source': 'code', 'sha256': hashlib.sha256(raw).hexdigest(), 'text': 'CURRENT GAMEPLAY CODE (' + topic + '):\n' + excerpt}]
+
+    notes = [(topic, lambda selection=(relative, first, last, topic): code_excerpt(*selection))
+             for relative, first, last, topic in selections]
+    notes += [(label, lambda note=note: note(root)) for label, note in (
+        ('bronze', bronze_knowledge), ('resources', resource_knowledge), ('mood', mood_knowledge),
+        ('toxin damage', toxin_knowledge), ('medical care', medical_knowledge),
+        ('urine collection', urine_knowledge), ('travel between lands', region_travel_knowledge))]
+    for label, note in notes:
+        try:
+            result.extend(note())
+        except (ReviewedCodeChanged, FileNotFoundError):
+            left_out.append(label)
     # A wiki_root override (tests, an operator's other checkout) is a folder holding src/.
     wiki_src = ((Path(wiki_root) / 'src') if wiki_root else (Path(root) / WIKI_SOURCE)).resolve()
     status = {'configured': wiki_src.is_dir(), 'listed_guides': len(WIKI_GUIDES), 'loaded_guides': 0,
@@ -1224,6 +1239,8 @@ def gameplay_knowledge(root, wiki_root=None, wiki_status=None):
         add_page(relative, page[0], page[1], aliases)
     if wiki_status is not None:
         wiki_status.update(status)
+        if left_out:
+            wiki_status['left_out'] = left_out
     return result
 
 
@@ -2723,8 +2740,18 @@ def load_corpus(game_root, config):
     corpus += acquisition_context(game_root / 'UI/crafting-atlas.json')
     corpus += tips_knowledge(game_root)
     wiki_status = {}
-    corpus += gameplay_knowledge(game_root, wiki_status=wiki_status)
+    # A build from before the wiki moved into this repository reads the worker's own guides.
+    wiki = None if (Path(game_root) / WIKI_SOURCE).is_dir() else Path(__file__).resolve().parents[1] / 'wiki'
+    corpus += gameplay_knowledge(game_root, wiki, wiki_status)
     return corpus, wiki_status
+
+
+def report_left_out(where, wiki_status):
+    """Logs the reviewed notes this build does not match; the rest are answering."""
+    left_out = (wiki_status or {}).get('left_out')
+    if left_out:
+        print(f"{log_time()} Player Help {where}: answering without its notes on {', '.join(left_out)}, "
+              'because this build has other code there.', flush=True)
 
 
 def prepare_bridge(bridge):
@@ -2844,6 +2871,7 @@ class GroupBridge:
                             bridge.close()
                             raise
                         self.bridges[region] = bridge
+                        report_left_out(f'region {region}', wiki_status)
                         if region in self.reported:
                             # Without this the log's last line keeps reading as a live failure.
                             self.reported.discard(region)
@@ -2941,6 +2969,7 @@ def main():
             pass
         return
     corpus, wiki_status = load_corpus(args.game_root, config)
+    report_left_out('worker', wiki_status)
     bridge = Bridge(args.game_root / 'SQL/player-help', config, corpus, wiki_status=wiki_status)
     try:
         prepare_bridge(bridge)

@@ -62,6 +62,7 @@
 	// An old raid cannot be reconstructed as a free second copy of issued gear.
 	if (P["state"] == "raid")
 		P["state"] = "home"
+		extraction_pouch_unmark(P)
 		if (!store.commit_profile(owner, P))
 			last_error = store.last_error
 			return null
@@ -223,6 +224,8 @@
 	candidate["raid_sequence"]++
 	candidate["state"] = "raid"
 	candidate["raid_faction"] = raid_faction
+	candidate -= "scav_run"
+	extraction_pouch_unmark(candidate)
 	return list("candidate" = candidate, "sequence" = candidate["raid_sequence"], "issued" = issued)
 
 /// Starts a raid with the selected items and saves the profile. Returns the raid sequence and issued items, or null on failure.
@@ -260,6 +263,7 @@
 		if (!record_insurance_recovery(candidate, vehicle["cargo"])) return null
 	if (!islist(service.store.recovery_ids(candidate)) || !record_insurance_recovery(candidate, loot)) return null
 	candidate["state"] = "home"
+	extraction_left_alive(candidate, map?.ID)
 	return candidate
 
 /// Completes a raid by banking loot and paying fee. Returns TRUE on success.
@@ -273,6 +277,7 @@
 	if (!valid_entries(stash, capacity())) return FALSE
 	if (!record_insurance_recovery(candidate, loot)) return FALSE
 	candidate["state"] = "home"
+	extraction_left_alive(candidate, map?.ID)
 	return commit(candidate)
 
 /// Ends a raid without banking anything and returns the profile to home. Returns TRUE on success.
@@ -280,6 +285,9 @@
 	if (!active() || profile["state"] != "raid" || sequence != profile["raid_sequence"]) return FALSE
 	var/list/candidate = copy_profile()
 	candidate["state"] = "home"
+	candidate -= "scav_run"
+	// The pouch survives, but nothing in it was carried out of the raid.
+	extraction_pouch_unmark(candidate)
 	return commit(candidate)
 
 // Credit shipped roots while keeping the raid active. Stable node identities in

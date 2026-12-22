@@ -43,6 +43,9 @@
 		return
 	dirty = TRUE
 	owner.los_dirty = TRUE
+	// Her masks stay as they are until all of the hull has moved (los_held_at).
+	if(owner.los_held_at == world.time)
+		return
 	// Only the non-yielding post-move refresh may retain an unchanged lease.
 	// Pre-write invalidation, opaque movers and unknown contexts still withdraw.
 	if(viewer_refresh && changed == context.body && !possible_opacity && !changed.opacity)
@@ -230,7 +233,7 @@
 				next_owned[turf_mask] = TRUE
 			else
 				next_visible[T] = TRUE
-			for(var/atom/movable/A in T)
+			for(var/atom/movable/A in T) // any storey: every storey the client may draw is masked
 				// Native contents repeats atoms whose bounds overlap turfs.
 				if(next_visible[A] || next[A])
 					continue
@@ -265,7 +268,7 @@
 				var/turf/T = locate(cx, cy, S.eye_z)
 				if(!T)
 					continue
-				for(var/atom/movable/A in T)
+				for(var/atom/movable/A in T) // any storey: every storey the client may draw is masked
 					if(!A.opacity || !root_tree_family(A) || next_visible[A] || next[A] || !owns_atom(A))
 						continue
 					if(context.decision_snapshot(A, S, "visual_tree") == LOS_DENY)

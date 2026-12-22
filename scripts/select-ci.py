@@ -33,7 +33,8 @@ AXE_ACTIVE_HAND_OFFLINE_TESTS = frozenset({'tests/axe_active_hand/test_axe_activ
 # These exact tests run in their respective offline baseline suites.
 PLAYER_HELP_OFFLINE_TESTS = frozenset({'tests/player_help/test_help_links.py',
                                       'tests/player_help/test_wiki_guides.py',
-                                      'tests/player_help/test_toxin_context.py'})
+                                      'tests/player_help/test_toxin_context.py',
+                                      'tests/player_help/test_reviewed_notes.py'})
 
 # Exact stdlib-only production projections, registered in the offline baseline.
 RESOURCE_WORK_OFFLINE_TESTS = frozenset({'tests/test_resource_work_animation.py'})
@@ -142,7 +143,8 @@ GAIA_HOST_OFFLINE_TESTS = frozenset({'tests/gaia_host/test_gaia_host.py', 'tests
                                      'tests/gaia_host/test_relay.py',
                                      'tests/gaia_host/test_expedition_slots.py', 'tests/gaia_host/test_mine_slots.py',
                                      'tests/gaia_host/test_ps13_slots.py',
-                                     'tests/gaia_host/test_group_deploy.py'})
+                                     'tests/gaia_host/test_group_deploy.py',
+                                     'tests/gaia_host/test_source_modules.py'})
 MEDICAL_CARE_OFFLINE_TESTS = frozenset({'tests/medical_care/test_source.py'})
 # Reviewed source fixture for the existing manual probe runner; never auto-run it.
 MEDICAL_CARE_MANUAL_NATIVE = frozenset({'tests/medical_care/splint_probe.dm'})

@@ -99,7 +99,7 @@
 		if (istype(C, /obj/covers/road) || istype(C, /obj/covers/roads) || istype(C, /obj/covers/romanroad) || istype(C, /obj/covers/cobblestone))
 			return "r"
 		return "b"
-	for (var/obj/structure/wild/W in T)
+	for (var/obj/structure/wild/W in T) // any storey: trees only grow on the ground
 		if (istype(W, /obj/structure/wild/tree) || istype(W, /obj/structure/wild/jungle) || istype(W, /obj/structure/wild/palm))
 			return "f"
 	return cartography_ground_char(T.type)

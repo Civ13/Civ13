@@ -93,6 +93,11 @@
 	extraction_progression_probe(M)
 	extraction_traders_probe(M)
 	extraction_rooms_probe(M)
+	extraction_pouch_probe(M)
+	extraction_tasks_probe(M)
+	extraction_exits_probe(M)
+	extraction_scav_runs_probe(M)
+	extraction_bosses_probe(M)
 	extraction_hub_probe(M)
 	// Preserve the 27 ordinary sources plus the two exact-target keyed caches.
 	equipment_assert(extraction_house_markers.len == 16 && extraction_raid_markers.len == 4 && extraction_loot_markers.len == 29, "fixed room, deployment and loot pools")
@@ -386,7 +391,7 @@
 	var/retained = M.raid_items.len
 	scav.death()
 	equipment_assert(M.raid_items.len == retained, "NPC death callback idempotent")
-	equipment_assert(M.raid_items.len <= 2048 && M.npcs.len <= 12, "loot and NPC registries bounded")
+	equipment_assert(M.raid_items.len <= 2048 && M.npcs.len <= 16, "loot and NPC registries bounded")
 	extraction_group_probe(M)
 	extraction_vehicle_probe()
 	extraction_round_probe(M)

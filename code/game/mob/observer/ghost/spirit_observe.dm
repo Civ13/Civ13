@@ -127,7 +127,7 @@
 		return TRUE
 	if (T.density)
 		return TRUE
-	for (var/obj/O in T)
+	for (var/obj/O in T) // any storey: nothing up on a storey is opaque
 		if (O.density && O.opacity && O.anchored)
 			return TRUE
 	return FALSE

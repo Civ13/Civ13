@@ -12,19 +12,24 @@ adapter = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(adapter)
 
 
+def proc_body(source, signature):
+    """The proc without the /// lines that document the one after it."""
+    return re.sub(r'\n+(?:///[^\n]*\n?)+\Z', '\n', adapter.procedure(source, signature))
+
+
 class FixtureDependencies(unittest.TestCase):
     def test_reset_and_scalar_preflight_are_exact_production_bodies(self):
         for signature in ('/turf/floor/proc/irrigation_prepare_load()',
                           '/proc/irrigation_saved_scalar(savefile/F, field, version)'):
             with self.subTest(signature=signature):
-                self.assertEqual(adapter.procedure(FIXTURE, signature), adapter.procedure(SOURCE, signature))
-        real = adapter.procedure(SOURCE, '/proc/validate_saved_irrigation(savefile/F, version)')
-        fixture = adapter.procedure(FIXTURE, '/proc/fixture_validate_saved_irrigation(savefile/F, version)')
+                self.assertEqual(proc_body(FIXTURE, signature), proc_body(SOURCE, signature))
+        real = proc_body(SOURCE, '/proc/validate_saved_irrigation(savefile/F, version)')
+        fixture = proc_body(FIXTURE, '/proc/fixture_validate_saved_irrigation(savefile/F, version)')
         self.assertEqual(fixture.replace('/proc/fixture_validate_saved_irrigation(',
                                          '/proc/validate_saved_irrigation(', 1), real)
 
     def test_fixture_refuses_active_channels_and_retains_real_legacy_preflight(self):
-        body = adapter.procedure(FIXTURE, '/proc/validate_saved_irrigation(savefile/F, version)')
+        body = proc_body(FIXTURE, '/proc/validate_saved_irrigation(savefile/F, version)')
         self.assertIn('if (F.dir.Find("irrigation_save_version"))\n'
                       '\t\tthrow EXCEPTION("Irrigation channels require the production trench fixture")\n'
                       '\treturn fixture_validate_saved_irrigation(F, version)', body)

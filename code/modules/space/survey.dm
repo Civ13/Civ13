@@ -20,6 +20,7 @@
 #define SURVEY_DEFAULT_REGION "barren"
 #define SURVEY_MAP_SCHEMA "civ13-survey-map/1"
 #define SURVEY_PLAIN "."
+#define SURVEY_CRATER "o"
 #define SURVEY_CHANNEL "~"
 #define SURVEY_ICE "*"
 #define SURVEY_RIDGE "^"
@@ -39,7 +40,7 @@
 	switch (cell)
 		if (SURVEY_PLAIN)
 			return 1
-		if (SURVEY_CHANNEL)
+		if (SURVEY_CRATER, SURVEY_CHANNEL)
 			return 2
 		if (SURVEY_ICE)
 			return 3
@@ -57,6 +58,8 @@
 	switch (cell)
 		if (SURVEY_PLAIN)
 			return "plain"
+		if (SURVEY_CRATER)
+			return "crater floor"
 		if (SURVEY_CHANNEL)
 			return lunar ? "rille" : "dry channel"
 		if (SURVEY_ICE)
@@ -81,6 +84,7 @@
 /datum/survey_map
 	var/width = 0
 	var/height = 0
+	var/cell_tiles = 5 // tiles of the real world one cell covers each way
 	var/seed = ""
 	var/region = ""
 	var/ir_sha256 = "" // the source bundle's IR hash, for survey_map_matches_bundle
@@ -115,7 +119,7 @@
 			var/c = copytext(row, i, i + 1)
 			if (c == SURVEY_PLAIN)
 				has_plain = TRUE
-			else if (c != SURVEY_CHANNEL && c != SURVEY_ICE && c != SURVEY_RIDGE)
+			else if (c != SURVEY_CRATER && c != SURVEY_CHANNEL && c != SURVEY_ICE && c != SURVEY_RIDGE)
 				error = "cell"
 				return FALSE
 	if (!has_plain)
@@ -123,6 +127,8 @@
 		return FALSE
 	width = w
 	height = R.len
+	if (isnum(data["cell_tiles"]))
+		cell_tiles = clamp(round(data["cell_tiles"]), 1, 16)
 	rows = R.Copy()
 	seed = "[data["seed"]]"
 	ir_sha256 = istext(data["ir_sha256"]) ? lowertext(data["ir_sha256"]) : ""
@@ -793,7 +799,7 @@ var/global/list/space_survey_maps = list()
 		lines += line
 	var/obj/item/weapon/paper/record = new(get_turf(src))
 	record.name = "survey record ([survey_world_name(map_region)], [probe_x],[probe_y])"
-	record.info = "<b>Survey record: [survey_world_name(map_region)]</b><br>Probe: [probe_name]<br>Site: [probe_x],[probe_y] ([survey_cell_name(M.cell(probe_x, probe_y), map_region)])<br>Landing site: [land_x],[land_y]<br><tt>[jointext(lines, "<br>")]</tt><br>Key: . plain, ~ [survey_cell_name(SURVEY_CHANNEL, map_region)], * [survey_cell_name(SURVEY_ICE, map_region)], ^ ridge, P probe."
+	record.info = "<b>Survey record: [survey_world_name(map_region)]</b><br>Probe: [probe_name]<br>Site: [probe_x],[probe_y] ([survey_cell_name(M.cell(probe_x, probe_y), map_region)])<br>Landing site: [land_x],[land_y]<br><tt>[jointext(lines, "<br>")]</tt><br>Key: . plain, o crater floor, ~ [survey_cell_name(SURVEY_CHANNEL, map_region)], * [survey_cell_name(SURVEY_ICE, map_region)], ^ ridge, P probe."
 	return "The console prints a survey record."
 
 // The ascent stage waits at the landing site and carries the samples home.
@@ -948,7 +954,7 @@ var/global/list/space_survey_maps = list()
 				line += "<span style='color:#333'>?</span>"
 			else
 				var/c = M.cell(x, y)
-				var/colour = c == SURVEY_RIDGE ? "#d0a080" : c == SURVEY_ICE ? "#c0e8ff" : c == SURVEY_CHANNEL ? "#9a7050" : "#c98a62"
+				var/colour = c == SURVEY_RIDGE ? "#d0a080" : c == SURVEY_ICE ? "#c0e8ff" : c == SURVEY_CHANNEL ? "#9a7050" : c == SURVEY_CRATER ? "#a87858" : "#c98a62"
 				line += "<span style='color:[colour]'>[c]</span>"
 		out += jointext(line, "")
 	out += "</pre>"
@@ -976,7 +982,7 @@ var/global/list/space_survey_maps = list()
 			html += "<p>[probe_name] on [survey_world_name(map_region)] at [probe_x],[probe_y] ([survey_cell_name(M.cell(probe_x, probe_y), map_region)]). Battery [battery]/[battery_max][dusty ? " (dusty panels)" : ""]. Samples [samples.len]/[sample_capacity]. Relay range [comms_range] cells from L.</p>"
 			html += "<p><a href='?src=\ref[src];survey=north'>North</a> <a href='?src=\ref[src];survey=south'>South</a> <a href='?src=\ref[src];survey=west'>West</a> <a href='?src=\ref[src];survey=east'>East</a> | <a href='?src=\ref[src];survey=photo'>Photograph</a> <a href='?src=\ref[src];survey=sample'>Sample</a> | <a href='?src=\ref[src];survey=ascend'>Ascend</a> <a href='?src=\ref[src];survey=abandon'>Abandon</a></p>"
 			html += map_html(M)
-			html += "<p>Moves cost 1 on plains, 2 in [survey_cell_name(SURVEY_CHANNEL, map_region)]s and 3 on [survey_cell_name(SURVEY_ICE, map_region)]; ridges block. P probe, L landing site.</p>"
+			html += "<p>Moves cost 1 on plains, 2 on crater floors and in [survey_cell_name(SURVEY_CHANNEL, map_region)]s and 3 on [survey_cell_name(SURVEY_ICE, map_region)]; ridges block. P probe, L landing site.</p>"
 	html += "</body></html>"
 	return jointext(html, "")
 

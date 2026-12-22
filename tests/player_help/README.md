@@ -194,3 +194,9 @@ source drift. Removing the record reproduces the missing collection guidance.
 This verifies retrieval, not a live model answer or in-game collection. The
 bridge builds its corpus at startup; deployment and worker restart remain
 separate operations.
+
+Lands on another build (2026-12-22): one shared worker answers for every land, and each
+land's reviewed notes are checked against that land's own code. `test_reviewed_notes.py`
+checks that a note whose code differs is left out and logged while the rest still answers,
+that a build without `wiki/src/` reads the worker's guides, that unsafe paths still stop
+the load, and that nothing is left out on the current code.

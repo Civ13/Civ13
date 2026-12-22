@@ -2,7 +2,8 @@
 
 A [Discord Activity](https://docs.discord.com/developers/activities/overview): a
 page that opens inside Discord. **My character** shows a player the 15x15 tiles
-around their own character, live, and **Play** lets them play it from there. **Planners** opens every vehicle
+around their own character, live, and **Play** lets them play it from there. Beside the chat line they pick Say, Emote or Command; Command runs one of the
+character's own commands by its name (`commands.js`). **Planners** opens every vehicle
 and building planner of the game, with or without a character.
 
 ```

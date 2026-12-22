@@ -44,7 +44,10 @@ public sealed record DiscordSignInSettings(string ClientId, Uri SigninUrl) {
         string.IsNullOrEmpty(url.UserInfo) && string.IsNullOrEmpty(url.Query) && string.IsNullOrEmpty(url.Fragment) ? url : null;
 }
 
-public sealed class DiscordSignInException(string message, Exception? inner = null) : IOException(message, inner);
+public class DiscordSignInException(string message, Exception? inner = null) : IOException(message, inner);
+
+// The player pressed Cancel on Discord's page: nothing was linked, and nothing failed.
+public sealed class DiscordSignInDeclinedException(string message) : DiscordSignInException(message);
 
 public sealed record PkcePair(string Verifier, string Challenge, string State) {
     public static PkcePair Create() {
@@ -110,6 +113,24 @@ public sealed class DiscordSignIn {
 
     public void SignOut() {
         try { File.Delete(Path.Combine(root, FileName)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    // Unlink: Discord revokes the grant (the refresh token and every access token
+    // from it), then the launcher forgets it. The local copy goes even when Discord
+    // cannot be reached; the answer says whether Discord confirmed the revoke.
+    public async Task<bool> Unlink(CancellationToken cancellationToken = default) {
+        var refresh = ReadRefreshToken();
+        SignOut();
+        if (refresh == null) return true;
+        try {
+            using var request = new HttpRequestMessage(HttpMethod.Post, discordApi + "/oauth2/token/revoke") {
+                Content = new FormUrlEncodedContent(new Dictionary<string, string> {
+                    ["token"] = refresh, ["token_type_hint"] = "refresh_token", ["client_id"] = settings.ClientId,
+                })
+            };
+            using var response = await Send(request, cancellationToken);
+            return response.IsSuccessStatusCode;
+        } catch (DiscordSignInException) { return false; }
     }
 
     // A fresh single-use join ticket for the world on one game port, or an exception.
@@ -184,7 +205,8 @@ public sealed class DiscordSignIn {
             await stream.WriteAsync(head, cancellationToken);
             await stream.WriteAsync(page, cancellationToken);
             if (code != null) return code;
-            if (message.StartsWith("Discord sign-in was cancelled", StringComparison.Ordinal)) throw new DiscordSignInException(message);
+            if (message.StartsWith("Discord sign-in was cancelled", StringComparison.Ordinal))
+                throw new DiscordSignInDeclinedException("You chose not to link on Discord's page. Nothing was linked.");
         }
     }
 

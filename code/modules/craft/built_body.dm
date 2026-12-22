@@ -158,7 +158,7 @@
 	. = ..()
 	var/list/upper = upper_cells()
 	for (var/turf/U in upper + top_cells(upper) + lower_cells())
-		for (var/atom/movable/M in U)
+		for (var/atom/movable/M in U) // any storey: every tile here is hers, whatever deck it is
 			if (M.loc != U || QDELETED(M))
 				continue
 			if (!M.craft_cargo())
@@ -182,10 +182,10 @@
 	for (var/obj/covers/C in D)
 		if (C.loc == D)
 			return "a floor in the way of her upper deck at [D.x],[D.y]"
-	for (var/obj/structure/multiz/L in D)
+	for (var/obj/structure/multiz/L in D) // any storey: the tile is on the level above
 		if (L.loc == D)
 			return "a ladder in the way of her upper deck at [D.x],[D.y]"
-	for (var/atom/movable/M in D)
+	for (var/atom/movable/M in D) // any storey: the tile is on the level above
 		if (M.loc == D && M.density && !istype(M, /atom/movable/lighting_overlay))
 			return "[M.name] in the way of her upper deck at [D.x],[D.y]"
 	return null
@@ -201,7 +201,7 @@
 	for (var/obj/covers/C in D)
 		if (C.loc == D)
 			return "a floor over her mast at [D.x],[D.y]"
-	for (var/atom/movable/M in D)
+	for (var/atom/movable/M in D) // any storey: the tile is on the level above
 		if (M.loc == D && M.density && !istype(M, /atom/movable/lighting_overlay))
 			return "[M.name] in the way of her mast at [D.x],[D.y]"
 	return null

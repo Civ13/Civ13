@@ -106,7 +106,8 @@ The host service picks them up when restarted with `restart-host.bat`.
 Run `deploy.bat` from a normal command prompt, or press **Save, update and
 restart** on the launcher's Updates or Host server tab and tick the regions to
 update (all of them, or for example only Gaia). It pulls `D:\GitHub\Civ13`
-first (its local edits are kept). In a persistent group, a selected mainland
+first (its local edits are kept) and downloads its git submodules when it
+has any; a failed download stops the deploy there. In a persistent group, a selected mainland
 is staged and handed over first. The other selected regions stage against
 its running build once it confirms the handover. Deploying only peer regions
 uses the already-running mainland build; it cannot advance the mainland.

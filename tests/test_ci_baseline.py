@@ -177,6 +177,7 @@ class BaselinePolicyTests(unittest.TestCase):
                                           'tests/gaia_host/test_ps13_slots.py',
                                           'tests/gaia_host/test_underground_migration.py',
                                           'tests/gaia_host/test_group_deploy.py',
+                                          'tests/gaia_host/test_source_modules.py',
                                           'tests/gaia_host/test_stream_leftovers.py'))
         for path in suite['files'] + suite['paths'] + suite['shared_paths'] + ('scripts/gaia-host/gaia_host.py',
                                                                                'scripts/gaia-host/doorman.py', 'scripts/shard-group/shard_group.py',
@@ -769,7 +770,7 @@ class BaselinePolicyTests(unittest.TestCase):
     def test_help_wiki_guides_are_required_offline_for_exact_and_shared_inputs(self):
         suite = ci.SUITES['help_wiki_guides']
         self.assertEqual(suite['files'], ('tests/player_help/test_wiki_guides.py', 'tests/player_help/test_wiki_answers.py',
-                                          'tests/player_help/test_hillclimb_eval.py'))
+                                          'tests/player_help/test_hillclimb_eval.py', 'tests/player_help/test_reviewed_notes.py'))
         self.assertEqual(suite['paths'], ('wiki/src/', 'tests/player_help/wiki_eval/'))
         for path in ('wiki/src/guides/Guide_to_Chat.md', 'tests/player_help/wiki_eval/questions.json'):
             self.assertEqual(ci.impact([path])['fallback_reasons'], [])
@@ -790,7 +791,7 @@ class BaselinePolicyTests(unittest.TestCase):
             output = Path(directory) / 'wiki.json'
             self.assertEqual(ci.run_unit('help_wiki_guides', output), 0)
             result = json.loads(output.read_text())
-        self.assertEqual(result, dict(status='passed', tests=24, failures=0, errors=0, skipped=0))
+        self.assertEqual(result, dict(status='passed', tests=30, failures=0, errors=0, skipped=0))
         plan, baseline, compiler, jobs = fixtures(('tests/player_help/test_wiki_guides.py',))
         baseline['suites']['help_wiki_guides']['counts'] = result
         self.assertEqual(ci.aggregate(plan, baseline, compiler, jobs, False), [])

@@ -132,9 +132,19 @@ The 1990 policy is enforced, not just labelled: the round only becomes READY if
 every object on the map is on its prop allowlist, the kit is issued only from its
 equipment allowlist (overalls, lace-up shoes, a flashlight), research is off and
 the `liminal` recipe list is empty, so material crafting offers only utensils.
-The Lights Out constructor and timer are not reused. Nothing registers the map
-for votes or rotation: it runs only when an exported map is compiled as the
-selected map (`native_compile.py --mode escape` checks that build).
+The Lights Out constructor and timer are not reused. The PvE map vote
+(`code/processes/mapswap.dm`) offers the three ready-made maps; any other export runs
+only when it is compiled as the selected map
+(`native_compile.py --mode escape` checks that build).
+
+`python3 -m tools.liminal_maps ready` writes the three ready-made maps in `maps/liminal`
+(seeds in `ready_maps.py`; no main-floor room is on two of them, and most lights are out on
+the Car Park, whose creature sees people only in the light), and `ready --check`
+compares them with the generator. Run it after any change to the rooms or the exporter.
+Each file is named after its map ID, as `scripts/mapswap.py` looks maps up.
+`tests/liminal_mode/round_probe.py` boots each one and plays the round headless, from the
+first steps to the escape.
+
 `tests/liminal_mode/probe.dm` runs the round, policy, objects and metadata in the
 shared resource-extraction fixture.
 
@@ -155,7 +165,8 @@ The escape export also places, from the room archetypes:
 In game the facility area is indoors (half of the night light reaches the floor),
 has BYOND's carpeted-hallway reverb and no looping ambience, and the round keeps a
 single `Night` time of day, so the panels and the issued flashlights carry the
-light. After a 30 s arrival grace the round places one existing echofiend at the
+light. After a 30 s arrival grace the round places one listener (`listener.dm`, an
+echofiend with its own body and art) at the
 site, but only while no living human (participant, late explorer or someone in a
 locker) is within 7 tiles of it or has an unblocked line to it within a screen
 (opacity only, so darkness does not hide it); it is placed at most once, a world

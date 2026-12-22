@@ -177,6 +177,7 @@
 /mob/living/human/proc/human_subtile_smooth_pulse(dx, dy, spacing)
 	if (!dx && !dy)
 		return
+	limb_moved(dx, dy, spacing) // legs and arms (limb_gaits.dm)
 	// What the client still has to draw of the last pulses. Pulses in the same
 	// tick reach it as one move, so they simply add up here.
 	var/lag_x = 0
@@ -271,6 +272,7 @@
 	if (client || (!dx && !dy))
 		return
 	human_tile_slide_claim()
+	limb_moved(dx, dy, time) // legs and arms (limb_gaits.dm)
 	// The next step comes when the agent's queue wakes after next_action: up to
 	// a tick late from rounding, later when the server is busy. A slide that
 	// ended exactly at the step's time left the body standing still at every
@@ -1115,7 +1117,7 @@
 	var/nty = round(ny / 32)
 	var/trunk_centre = null
 	for (var/turf/T in human_subtile_cover(ntx, nty, nx - ntx * 32, ny - nty * 32))
-		for (var/obj/structure/wild/W in T)
+		for (var/obj/structure/wild/W in T) // any storey: a trunk rises through every storey
 			if (!W.trunk_fitted || !W.density)
 				continue
 			var/wx = W.x * 32 + W.bound_x
@@ -1665,7 +1667,7 @@
 		if (grace_blocked)
 			break
 		var/hanging = FALSE
-		for (var/obj/structure/noose/N in actor.loc)
+		for (var/obj/structure/noose/N in actor.loc) // any storey: a noose knows who hangs from it
 			if (N.hanging == actor)
 				hanging = TRUE
 		if (hanging)
@@ -1871,6 +1873,8 @@
 	return .
 
 /mob/living/human/before_save()
+	if (dance_rig)
+		qdel(dance_rig) // a save must never keep the see-through body (dancing.dm)
 	. = ..()
 	if(persistence_owner_ckey && stat != DEAD)
 		ensure_scholar_life_id()

@@ -844,7 +844,9 @@ into every region, with the token in `<root>/discordplay-token.txt`.
   client reaches, so reach, cooldowns and access stay the game's. It ends on
   `stop`, after 30 seconds without a request, on death and when the player joins
   the game with that character; the character then stays as one whose player
-  logged off. A frame with `ended` says why.
+  logged off. A frame with `ended` says why. `start` is refused while the land
+  moves to an updated server, because the save it moves is already taken; a
+  player who started before that hears the warning every client gets.
 - It fails with `watch_gone` when the watch ended or the frame was replaced,
   and otherwise like `discord_view`.
 - `discord_plan` serves every kind of design sheet in `draught_kinds` with no
@@ -1523,7 +1525,8 @@ its plans (`faction-plans.md`), giving orders with no site a place
 (`faction_away_sites.dm`), and building vehicles at an automobile workshop
 (`faction_away_vehicles.dm`): a plan posted on the work board first, else a truck they
 design when there is too much to carry on foot. Vehicles built for a faction are recorded in
-`faction_vehicles.dm`. With such a truck they fetch goods lying far off
+`faction_vehicles.dm` and mended by `faction_away_repairs.dm`, through the Inspect
+window's own jobs (`vehicle_jobs`). With such a truck they fetch goods lying far off
 (`faction_away_trips.dm`), driving it from the driver's seat (`faction_away_driving.dm`):
 `drive_to(axis, turf, near)` plans a way for the whole vehicle over clear ground and
 returns TRUE when it got there. The

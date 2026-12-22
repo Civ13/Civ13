@@ -14,6 +14,9 @@
 //   up front. If she goes down on deep water while the policy is in force,
 //   the policy is good for its full sum at the counter.
 //
+// It can also change one money for another, coin or printed notes, at rates
+// the keeper posts: bank_exchange.dm.
+//
 // A bank pays only from its vault. When the vault cannot meet a note or a
 // claim, the paper stays good and on the books until it can: a run on the
 // bank is a real risk for its keeper. No coin is made here.
@@ -137,6 +140,7 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 	deposit_rate = isnum(deposit_rate) ? clamp(deposit_rate, 0, BANK_DEPOSIT_RATE_MAX) : 0
 	premium_rate = isnum(premium_rate) ? clamp(premium_rate, 0, BANK_PREMIUM_RATE_MAX) : 0
 	max_cover = isnum(max_cover) ? max(0, max_cover) : 0
+	clean_exchange()
 	locked = length(owner_account) ? TRUE : FALSE
 
 /obj/structure/closet/crate/bank_counter/can_open()
@@ -428,6 +432,11 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 		else if (P["to"] >= today)
 			in_force++
 	lines += "Policies in force: [in_force]."
+	if (exchange.len)
+		lines += "<b>Exchange</b>"
+		lines += exchange_lines()
+	else
+		lines += "It changes no money."
 	return jointext(lines, "<br>")
 
 /obj/structure/closet/crate/bank_counter/examine(mob/user, distance = -1)
@@ -460,16 +469,22 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 	var/list/choices = list("Read the books")
 	if (premium_rate > 0 && max_cover > 0)
 		choices += "Insure a ship"
+	if (bank_telegraph())
+		choices += "Read other banks' rates by wire"
 	choices += "Cancel"
-	var/choice = WWinput(user, "Hand coin to the counter to deposit it or repay a loan, or a note or policy to be paid.", bank_title(), "Read the books", choices)
+	var/choice = WWinput(user, "Hand coin to the counter to deposit it or repay a loan, or a note or policy to be paid. Hand it coin or printed money to change it for another.", bank_title(), "Read the books", choices)
 	if (choice == "Read the books")
 		to_chat(user, SPAN_NOTICE(books_text()))
 	else if (choice == "Insure a ship")
 		insure_menu(user)
+	else if (choice == "Read other banks' rates by wire" && user.Adjacent(src))
+		read_wire_rates(user)
 
 /// Shows the keeper's menu to user.
 /obj/structure/closet/crate/bank_counter/proc/keeper_menu(mob/living/human/user)
-	var/list/choices = list(opened ? "Close and lock the vault" : "Open the vault", "Name the bank", "Set deposit interest", "Set marine insurance", "Lend coin", "Read the books", "Give up the bank", "Cancel")
+	var/list/choices = list(opened ? "Close and lock the vault" : "Open the vault", "Name the bank", "Set deposit interest", "Set marine insurance", "Set exchange rates", "Lend coin", "Read the books", "Give up the bank", "Cancel")
+	if (bank_telegraph())
+		choices.Insert(choices.len - 1, "Read other banks' rates by wire")
 	var/choice = WWinput(user, "Your vault holds [weighed_silver_text(vault_worth())].", bank_title(), "Read the books", choices)
 	if (!choice || choice == "Cancel" || !user.Adjacent(src) || !is_keeper(user))
 		return
@@ -502,6 +517,10 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 			premium_rate = clamp(round(rate, 0.1), 0, BANK_PREMIUM_RATE_MAX)
 			max_cover = max(0, round(cover))
 			to_chat(user, SPAN_NOTICE(premium_rate > 0 && max_cover > 0 ? "The bank insures ships up to [weighed_silver_text(max_cover)] at [premium_rate]% a day." : "The bank writes no policies."))
+		if ("Set exchange rates")
+			exchange_keeper_menu(user)
+		if ("Read other banks' rates by wire")
+			read_wire_rates(user)
 		if ("Lend coin")
 			lend_menu(user)
 		if ("Give up the bank")
@@ -515,6 +534,10 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 			deposit_rate = 0
 			premium_rate = 0
 			max_cover = 0
+			exchange = list()
+			exchange_reserve = 0
+			exchange_trades = list()
+			exchange_offers = list()
 			locked = FALSE
 
 /// Shows the lending menu so user can lend to a borrower at the counter.
@@ -629,8 +652,8 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 	if (!istype(W, /obj/item/stack/money))
 		return ..()
 	var/obj/item/stack/money/M = W
-	if (!M.is_metal_coin())
-		to_chat(user, SPAN_WARNING("The bank takes struck metal coin only."))
+	if (!exchange_key(M))
+		to_chat(user, SPAN_WARNING("The bank takes struck metal coin and printed currency only."))
 		return TRUE
 	if (is_keeper(user))
 		if (opened)
@@ -639,8 +662,13 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 		M.forceMove(src)
 		to_chat(user, SPAN_NOTICE("You put [M.amount] [M.name] in the vault."))
 		return TRUE
+	if (!M.is_metal_coin())
+		exchange_menu(M, user)
+		return TRUE
 	var/amount = M.amount
 	var/list/choices = list("Deposit")
+	if (exchange_rate(exchange_key(M), "buy") > 0)
+		choices += "Change it for other money"
 	var/list/mine = loans_of(faction_roster_account(user))
 	if (mine.len)
 		choices.Insert(1, "Repay my loan")
@@ -648,7 +676,9 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 	var/choice = WWinput(user, "Your [amount] [M.name] weigh in at [weighed_silver_text(amount * M.value)].[deposit_rate ? " Deposits earn [deposit_rate]% a day." : ""]", bank_title(), "Cancel", choices)
 	if (!choice || choice == "Cancel" || QDELETED(M) || M.amount != amount || !user.Adjacent(src) || !(M in list(user.get_active_hand(), user.get_inactive_hand())))
 		return TRUE
-	if (choice == "Repay my loan")
+	if (choice == "Change it for other money")
+		exchange_menu(M, user)
+	else if (choice == "Repay my loan")
 		repay(M, user)
 		to_chat(user, SPAN_NOTICE("[bank_title()] takes your payment."))
 	else if (take_deposit(M, user))

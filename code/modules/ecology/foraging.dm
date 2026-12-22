@@ -103,7 +103,7 @@
 		return FALSE
 	if (locate(/obj/roof) in T)
 		return FALSE
-	for (var/obj/O in T)
+	for (var/obj/O in T) // any storey: nothing wild grows under a building
 		if (O.density || istype(O, /obj/structure) || istype(O, /obj/covers))
 			return FALSE
 	return TRUE
@@ -114,7 +114,7 @@
 	if (!anchor || anchor.contents.len > FORAGING_CONTENT_LIMIT)
 		return FALSE
 	var/obj/foraging_cell/found
-	for (var/obj/foraging_cell/C in anchor)
+	for (var/obj/foraging_cell/C in anchor) // any storey: the patch record is hidden from everyone
 		if (found || !isnum(C.remaining) || C.remaining < 0 || C.remaining > FORAGING_CELL_STOCK || round(C.remaining) != C.remaining || !C.valid_renewal())
 			return FALSE
 		found = C

@@ -152,6 +152,10 @@ var/space_runtime_error = FALSE
 	var/turf/U = locate(3, 2, 1)
 	U = U.ChangeTurf(/turf/floor/dirt/dust/regolith/crater, FALSE, FALSE)
 	space_check(!U.outside_air_breathable() && U.color != T.color, "crater floor is barren and darker")
+	var/turf/floor/seeded = T
+	for (var/i = 1 to 400)
+		seeded.plant()
+	space_check(!(locate(/obj/structure) in seeded), "the round's planting puts nothing on regolith")
 	var/turf/E = locate(4, 2, 1)
 	E = E.ChangeTurf(/turf/floor/dirt, FALSE, FALSE)
 	space_check(E.outside_air_breathable() && isnull(E.outside_ambient_c()), "ordinary ground keeps breathable air and the usual climate")
@@ -583,7 +587,9 @@ var/space_runtime_error = FALSE
 	space_check(isnull(space_flight_arrival_turf(space_flight_payload(), TRUE)) && isnull(space_flight_arrival_turf(P, FALSE)), "only arriving flights build a lander")
 	var/turf/at = space_flight_arrival_turf(P, TRUE)
 	var/obj/structure/landed_lander/LL = space_landed_lander("gaia-1-1234")
-	space_check(at && LL && get_turf(LL) == at && at.x <= 5 && at.y <= 5, "the first arrival sets the lander down in its survey cell")
+	var/datum/survey_map/here = get_space_survey_map(shard_group.region)
+	var/cell_side = here ? here.cell_tiles : 5
+	space_check(at && LL && get_turf(LL) == at && at.x <= cell_side && at.y <= cell_side, "the first arrival sets the lander down in its survey cell")
 	space_check(space_flight_arrival_turf(P, TRUE) == at && landed_landers.len == 1, "the rest of the crew join the same lander")
 	var/decks = 0
 	for (var/turf/floor/lander_deck/D in range(1, at))
@@ -1334,6 +1340,7 @@ var/global/obj/structure/region_gate/space_poll_repoint = null
 	// Names.
 	space_check(survey_world_name("barren") == "Mars" && survey_world_name("moon") == "the Moon" && survey_world_name("moon2") == "the Moon (moon2)", "survey destinations are named Mars and the Moon")
 	space_check(survey_cell_name(SURVEY_CHANNEL, "moon") == "rille" && survey_cell_name(SURVEY_ICE, "moon") == "shadowed ice" && survey_cell_name(SURVEY_CHANNEL, "barren") == "dry channel", "Moon terrain has its own names")
+	space_check(survey_cell_name(SURVEY_CRATER, "moon") == "crater floor" && survey_move_cost(SURVEY_CRATER) == 2, "crater floors are named and slow a probe")
 
 	// Epoch gates (Val, 2026-11-06): the Moon from 1969, Mars from 2026.
 	var/space_chain_ok = TRUE
@@ -1349,7 +1356,7 @@ var/global/obj/structure/region_gate/space_poll_repoint = null
 	space_check(space_chain_ok, "the whole space chain can be researched in 1969 but is never granted free before 2026")
 	space_check(("moon" in space_survey_regions()) && ("barren" in space_survey_regions()), "the Moon and Mars both ship survey maps")
 	var/datum/survey_map/shipped_moon = get_space_survey_map("moon")
-	space_check(shipped_moon && shipped_moon.width == 40 && shipped_moon.seed == "moon-0", "the shipped Moon survey map loads")
+	space_check(shipped_moon && shipped_moon.width == 40 && shipped_moon.seed == "moon-1" && shipped_moon.cell_tiles == 8, "the shipped Moon survey map loads")
 	fixture.ordinal_age = 6
 	space_check(!survey_region_open("moon") && !survey_region_open("barren") && findtext(survey_region_closed_reason("moon"), "1969"), "before 1969 neither world is in reach")
 	fixture.ordinal_age = 7

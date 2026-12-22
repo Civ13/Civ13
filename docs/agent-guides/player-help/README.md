@@ -51,8 +51,8 @@ Help does not read yet and listed pages that went missing.
 `medical_knowledge()` and `region_travel_knowledge()` in scripts/player_help_bridge.py
 are compact reviewed records with marker checks over medical.dm, organ_external.dm,
 organ.dm, heart.dm, predefines.dm, the silver reagent and region_travel.dm; a
-changed marker fails the worker at startup, so re-review the record when those
-files change. The server snapshot's body_damage rows now carry the limb states a
+changed marker leaves that record out for that land, and the worker's log names it.
+`test_reviewed_notes.py` fails until the record is re-reviewed on the current code. The server snapshot's body_damage rows now carry the limb states a
 player sees on self-examine (bleeding, artery_cut, tourniquet, broken, splinted);
 either a field-care question or a reported state puts the medical record first.
 

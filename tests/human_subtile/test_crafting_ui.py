@@ -58,6 +58,12 @@ def restore_crafting_projection(path, source):
             ('\n\tvar/original_step_x = user.step_x\n\tvar/original_step_y = user.step_y', ''),
             ('\t\t\t// A stationary action also stops on physical movement within its tile.\n\t\t\t// Explicit can_move actions retain their existing contract.\n', ''),
             ('user.loc != original_loc || user.step_x != original_step_x || user.step_y != original_step_y', 'user.loc != original_loc'),
+            # Timed actions move the worker's limbs (limb_work.dm); drawing only.
+            ('/mob/proc/limb_work_start(atom/target, delay)\n\treturn 0\n/mob/proc/limb_work_stop(number)\n\treturn\n', ''),
+            ('\tvar/work_motion = user.limb_work_start(target, time) // limb_work.dm\n', ''),
+            ('\tvar/work_motion = user.limb_work_start(target, delay) // limb_work.dm\n\n', ''),
+            ('\tuser.limb_work_stop(work_motion)\n\tuser.survival_action_finished', '\tuser.survival_action_finished'),
+            ('\t\tuser.limb_work_stop(work_motion)\n', ''),
             # Hunger by workload (tests/idle_metabolism): timed actions report their target.
             ('/mob/proc/survival_action_started(atom/target, datum/pickaxe_mining_action/mining_context)\n\treturn 0\n',
              '/mob/proc/survival_action_started(atom/target, datum/pickaxe_mining_action/mining_context)\n\treturn\n'),
@@ -336,12 +342,16 @@ def restore_crafting_projection(path, source):
              + '\t\t\tvar/completed = do_after(actor, duration, wall, needhand = FALSE, mining_context = src)\n'
              + '\t\t\tif (work_animation)\n\t\t\t\twork_animation.stop()\n\t\t\t\twork_animation = null\n'
              + '\t\t\tif (completed && valid(actor, wall))', '\t\t\tif (' + wait + ' && valid(actor, wall))'),
+            # Storey lookup marks: a tunnel takes the whole tile (tools/storeys).
+            ('!(locate(/obj/structure/multiz/) in user.loc)) // any storey: a tunnel takes the whole tile\n', '!(locate(/obj/structure/multiz/) in user.loc))\n'),
+            ('\t\t\tfor (var/obj/OB in TB) // any storey: the tile is on the level above\n', '\t\t\tfor (var/obj/OB in TB)\n'),
+            ('\telse if (locate(/obj/structure/multiz/) in user.loc) // any storey: a tunnel takes the whole tile\n', '\telse if (locate(/obj/structure/multiz/) in user.loc)\n'),
             # #888: shared-turf stock and tunnel-entrance rechecks after the wait.
             ('\t\t\t\t\t\tif (!T || T.available_dirt <= 0) // someone else took the last dirt during the wait\n\t\t\t\t\t\t\tH.shoveling = FALSE\n\t\t\t\t\t\t\treturn\n', ''),
             ('\t\t\t\t\t\tif (!T || T.available_sand <= 0) // someone else took the last sand during the wait\n\t\t\t\t\t\t\tH.shoveling = FALSE\n\t\t\t\t\t\t\treturn\n', ''),
-            ('\t\t\t\tif (!TB.is_diggable || (locate(/obj/structure/multiz) in user.loc) || (locate(/obj/structure/multiz) in TB))\n\t\t\t\t\treturn // another digger finished this entrance during the wait\n',
+            ('\t\t\t\tif (!TB.is_diggable || (locate(/obj/structure/multiz) in user.loc) || (locate(/obj/structure/multiz) in TB)) // any storey: a tunnel takes the whole tile\n\t\t\t\t\treturn // another digger finished this entrance during the wait\n',
              '\t\t\t\tif (!TB.is_diggable)\n\t\t\t\t\treturn\n'),
-            ('\t\t\t\tvar/turf/below = locate(user.x, user.y, user.z-1)\n\t\t\t\tif (!TO.is_diggable || (locate(/obj/structure/multiz) in user.loc) || (below && (locate(/obj/structure/multiz) in below)))\n\t\t\t\t\treturn // another digger finished this entrance during the wait\n',
+            ('\t\t\t\tvar/turf/below = locate(user.x, user.y, user.z-1)\n\t\t\t\tif (!TO.is_diggable || (locate(/obj/structure/multiz) in user.loc) || (below && (locate(/obj/structure/multiz) in below))) // any storey: a tunnel takes the whole tile\n\t\t\t\t\treturn // another digger finished this entrance during the wait\n',
              '\t\t\t\tif (!TO.is_diggable)\n\t\t\t\t\treturn\n'),
             # #7490: field construction transfers soil stock and recovery.
             ('\t\t\t\t\t\tT.till_into_field(/turf/floor/dirt/ploughed/flooded)\n',

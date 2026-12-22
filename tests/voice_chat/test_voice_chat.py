@@ -33,6 +33,39 @@ class VoiceChatSourceTests(unittest.TestCase):
         self.assertIn('voice_chat.attach(src, voice_topic_key)', new)
         self.assertIn('voice_chat.detach(src)', self.client[self.client.index('/client/Del()'):])
 
+    def test_join_link_age_is_read_before_the_topic_is_dropped(self):
+        new = self.client[self.client.index('/client/New(TopicData)'):]
+        self.assertLess(new.index('voice_age = voice_age_from_topic(TopicData)'), new.index('TopicData = null'))
+        self.assertIn('/client/var/tmp/voice_age = FALSE', self.source)
+        age = self.source[self.source.index('/proc/voice_age_from_topic(topic)'):]
+        age = age[:age.index('\n\n')]
+        self.assertIn('length(topic) > 2048', age)
+        self.assertIn('params["civ13_age"]', age)
+        self.assertIn('age != "1"', age)
+
+    def test_roster_sends_age_only_from_the_confirmed_flag(self):
+        roster = self.source[self.source.index('/datum/voice_chat/proc/roster()'):]
+        roster = roster[:roster.index('return members')]
+        self.assertIn('if(C.voice_age)\n\t\t\tmember["age"] = 1', roster)
+        self.assertEqual(roster.count('"age"'), 1, 'age is set in one place, never sent as 0')
+        self.assertNotIn('"age" = ', roster)
+
+    def test_team_ooc_bot_notice_is_a_plain_team_line(self):
+        team_ooc = (ROOT / 'code/modules/client/team_ooc.dm').read_text(encoding='utf-8')
+        parse = team_ooc[team_ooc.index('/proc/team_ooc_from_discord(line)'):]
+        notice_branch = parse.index('if (parts.len == 4 && parts[4] == "notice")')
+        self.assertLess(notice_branch, parse.index('if (parts.len != 3)'), 'the 3-field path stays as it was')
+        self.assertIn('return team_ooc_notice(parts[2], parts[3])', parse)
+        notice = team_ooc[team_ooc.index('/proc/team_ooc_notice(team, message)'):]
+        notice = notice[:notice.index('\n\n')]
+        self.assertIn('sanitize(', notice)
+        self.assertIn('if (!config.tooc_allowed)', notice)
+        self.assertIn('/datum/client_preference/show_tooc', notice)
+        self.assertIn('team_ooc_team(C.mob) != team', notice)
+        self.assertIn("<span class='ooc'><span class='tooc'>TEAM: [text]</span></span>", notice)
+        self.assertNotIn('directory[', notice, 'a notice never needs its ckey online')
+        self.assertNotIn('ckey', notice, 'a notice is never attributed to a player')
+
     def test_voice_key_never_logged_or_saved(self):
         self.assertIn('/client/var/tmp/voice_key', self.source)
         for line in self.source.splitlines():

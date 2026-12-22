@@ -2,6 +2,11 @@
 from pathlib import Path
 
 SIZE = 96
+# What the third container of each building holds, by building number.
+STORES = {
+    False: ('supplies', 'medical', 'food', 'supplies', 'valuables', 'supplies', 'medical', 'food', 'valuables'),
+    True: ('medical', 'food', 'valuables', 'supplies', 'food', 'valuables'),
+}
 
 
 def build(city=False):
@@ -49,12 +54,15 @@ def build(city=False):
             put(left+12, bottom+12, f'/obj/effect/extraction_loot_marker{{container_id = {number*2+2}; pool_kind = "{kind}"}}')
             put(left+8, bottom+8, '/obj/effect/extraction_npc_marker')
             put(left+5, bottom+4, '/obj/structure/component_workbench')
-            put(left+12, bottom+4, f'/obj/effect/extraction_loot_marker{{container_id = {19+number}; pool_kind = "supplies"}}')
+            put(left+12, bottom+4, f'/obj/effect/extraction_loot_marker{{container_id = {19+number}; pool_kind = "{STORES[city][number]}"}}')
     for x, y in ((8, 8), (88, 8), (8, 88), (88, 88)):
         put(x, y, '/obj/effect/extraction_raid_marker')
     if city:
         put(48, 91, '/obj/effect/extraction_exit/scheduled{station_id = "north"; name = "North railway evacuation"}')
         put(48, 5, '/obj/effect/extraction_exit/scheduled{station_id = "south"; name = "South bus evacuation"}')
+        put(91, 48, '/obj/effect/extraction_exit/hired_driver{price = 400}')
+        put(5, 48, '/obj/effect/extraction_exit/gate_guard{wanted = /obj/item/weapon/pill_pack; wanted_name = "a pack of pills"}')
+        put(73, 71, '/obj/effect/extraction_boss_marker{boss_name = "Captain Voss"}')
         for y in range(43, 55):
             for x in range(20, 78):
                 if 44 <= x <= 52:
@@ -72,6 +80,11 @@ def build(city=False):
     else:
         for x, y, kind in ((48, 5, ''), (48, 91, '/pmc'), (5, 48, '/scav'), (91, 48, '/manhole')):
             put(x, y, '/obj/effect/extraction_exit' + kind)
+        put(38, 38, '/obj/effect/extraction_exit/hired_driver')
+        put(5, 62, '/obj/effect/extraction_exit/gate_guard')
+        put(91, 62, '/obj/effect/extraction_exit/truce')
+        for x, y in ((71, 77), (47, 53)):
+            put(x, y, '/obj/effect/extraction_boss_marker')
         put(2, 2, '/obj/map_metadata/extraction_survival')
     put(3, 3, '/obj/effect/landmark{name = "JoinLateExtraction"}')
     put(48, 10, '/obj/effect/extraction_drop_box')

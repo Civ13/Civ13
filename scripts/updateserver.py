@@ -19,6 +19,9 @@ cdir = cdir.replace("cdir:", "")
 os.chdir(os.path.join(mdir,"civ13-git"))
 os.system("sudo git pull")
 os.system("sudo git reset --hard origin/master")
+if os.path.isfile(".gitmodules") and os.system("sudo timeout 600 git submodule update --init --recursive --force") != 0:
+    print("git submodule update failed; not building. The installed build is left alone.")
+    sys.exit(1)
 
 print("Rebuilding binaries...")
 

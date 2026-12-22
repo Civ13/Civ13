@@ -238,7 +238,7 @@
 		var/area/expected_area = validated_zone_state ? restored_zones[row["zone"]] : validated_roof_instances["[expected]"]
 		if(!T || T.loc != expected_area) throw EXCEPTION("Restored roof area differs from validated topology")
 		var/count = 0
-		for(var/atom/roof in T.contents)
+		for(var/atom/roof in T.contents) // any storey: a roof covers the whole tile
 			if(roof.type != row["type"]) continue
 			count++
 			if(roof.vars["current_area_type"] != row["base"] || roof.vars["switch_area"] != row["switch"])

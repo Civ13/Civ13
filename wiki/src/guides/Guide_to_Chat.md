@@ -157,4 +157,5 @@ and emotes near them, whatever these settings say (see
   name in brackets, such as **[North America]** (see [Travel Between Lands](Guide_to_Travel.md#talking-to-other-lands)).
 - Right-click someone next to you and choose **High Five** or **Fist Bump**. They answer by choosing the same on you within five seconds.
 - **IC > Emotes** opens a window of emote buttons. Emotes that need a target, such as *point or *hug, are still typed in Say.
+- **IC > Dance** lets you pick a dance. Your clothes and what you hold move with you. You stop when you walk away or choose it again. Two people standing side by side who both choose the waltz dance it together.
 - See [Hotkeys](../Hotkeys.md) for the keys that open the chat input bar.

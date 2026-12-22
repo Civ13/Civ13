@@ -57,7 +57,7 @@ left lying on the surface, dark against the ice.
 - New turf `/turf/floor/blue_ice` (walkable, slippery like other ice, no
   snow, not diggable), placed only by the Antarctica generator
   (`tests/earth_maps/generate.py`, `blue_ice` in `antarctica.py`) in four
-  fields beside the ranges: 1,578 tiles in all.
+  fields beside the ranges: 1,724 tiles in all.
 - The fields lie in ordinary provinces ([provinces](provinces.md)), so the
   side that holds one holds the ice beside its seat.
 - Blue ice exists on no other map. A test fails if another map places it.

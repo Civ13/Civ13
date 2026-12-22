@@ -65,7 +65,7 @@
 			if (!obstacle.CanPass(mover, target, height, air_group))
 				return FALSE
 		if (target != src)
-			for (var/obj/obstacle in target)
+			for (var/obj/obstacle in target) // any storey: air fills the whole tile
 				if (!obstacle.CanPass(mover, src, height, air_group))
 					return FALSE
 

@@ -3,7 +3,9 @@
 // (craft/vehicle_sheet_projects.dm), as away workers do
 // (agent_control/faction_away_vehicles.dm), or when a ship posted on
 // its work board is launched from a slipway (naval/slipway.dm); such a row has
-// "ship" set and no "reg". A row is a record, not a claim: who
+// "ship" set and no "reg". An airship built from a posted sheet has "ship" and
+// "air" set, and her helm's voyage_hull_id for "id"; a train has "ship" and
+// "train" set. A row is a record, not a claim: who
 // drives the vehicle is settled by its key.
 //
 // State lives in map.faction_recruitment["vehicles"] (durable, renamed with the
@@ -42,18 +44,66 @@
 		rows.Cut(1, 2)
 	return made
 
-/// Records the ship of tiller, launched from the sheet code for faction by H. Returns its row, or null.
-/obj/map_metadata/proc/record_faction_ship(faction, obj/structure/hull_tiller/tiller, code, mob/living/human/H)
-	if (QDELETED(tiller) || !tiller.craft || !istext(faction) || !(faction in custom_civs))
+/// Adds the row of something built from the sheet code for faction by H that has no keys: kind is "air", "train" or null for a ship. Returns the row, or null.
+/obj/map_metadata/proc/record_faction_hull(faction, id, name, atom/place, code, mob/living/human/H, kind = null)
+	if (!istext(faction) || !(faction in custom_civs))
 		return null
-	if (!tiller.faction_ship_id)
-		tiller.faction_ship_id = "ship-[world.realtime]-[rand(1, 1000000)]"
-	var/list/made = list("id" = tiller.faction_ship_id, "ship" = TRUE, "name" = "[tiller.craft.name]", "reg" = null, "code" = code, "builder" = H ? "[H.real_name]" : null, "built" = num2text(world.realtime, 20), "x" = tiller.x, "y" = tiller.y, "z" = tiller.z)
+	var/list/made = list("id" = id, "ship" = TRUE, "name" = "[name]", "reg" = null, "code" = code, "builder" = H ? "[H.real_name]" : null, "built" = num2text(world.realtime, 20), "x" = place.x, "y" = place.y, "z" = place.z)
+	if (kind)
+		made[kind] = TRUE
 	var/list/rows = faction_vehicles(faction)
 	rows += list(made)
 	if (rows.len > FACTION_VEHICLES_MAX)
 		rows.Cut(1, 2)
 	return made
+
+/// Records the ship of tiller, launched from the sheet code for faction by H. Returns its row, or null.
+/obj/map_metadata/proc/record_faction_ship(faction, obj/structure/hull_tiller/tiller, code, mob/living/human/H)
+	if (QDELETED(tiller) || !tiller.craft)
+		return null
+	if (!tiller.faction_ship_id)
+		tiller.faction_ship_id = "ship-[world.realtime]-[rand(1, 1000000)]"
+	return record_faction_hull(faction, tiller.faction_ship_id, tiller.craft.name, tiller, code, H)
+
+/// Records the airship of helm, built from the sheet code for faction by H. Returns its row, or null.
+/obj/map_metadata/proc/record_faction_airship(faction, obj/structure/airship_helm/helm, code, mob/living/human/H)
+	if (QDELETED(helm) || !helm.craft)
+		return null
+	helm.airship_voyage_hull_id()
+	return record_faction_hull(faction, helm.voyage_hull_id, helm.craft.name, helm, code, H, "air")
+
+/obj/structure/trains
+	var/faction_train_id = null // saved: the row of the train this was built as the front car of
+
+/// Records the train called name whose front car is head, built from the sheet code for faction by H. Returns its row, or null.
+/obj/map_metadata/proc/record_faction_train(faction, obj/structure/trains/head, name, code, mob/living/human/H)
+	if (QDELETED(head))
+		return null
+	if (!head.faction_train_id)
+		head.faction_train_id = "train-[world.realtime]-[rand(1, 1000000)]"
+	return record_faction_hull(faction, head.faction_train_id, name, head, code, H, "train")
+
+/// The car a recorded train was built behind when it stands within dist of its last known place, or null. Updates the place.
+/proc/faction_train_car(list/row, dist = 20)
+	for (var/obj/structure/trains/car in range(dist, locate(row["x"], row["y"], row["z"])))
+		if (car.faction_train_id == row["id"] && !QDELETED(car))
+			row["x"] = car.x
+			row["y"] = car.y
+			row["z"] = car.z
+			return car
+	return null
+
+/// The helm of the recorded airship when she is in this land, or null. Updates her place.
+/proc/faction_airship_helm(list/row)
+	for (var/datum/craft/air/C in crafts)
+		var/obj/structure/airship_helm/helm = C.air_approach_helm()
+		if (helm && helm.voyage_hull_id == row["id"])
+			row["name"] = "[C.name]"
+			row["x"] = helm.x
+			row["y"] = helm.y
+			row["z"] = helm.z
+			return helm
+	return null
 
 /// The tiller of the recorded ship when she is afloat in this land, or null. Updates her place.
 /proc/faction_ship_tiller(list/row)
@@ -94,7 +144,11 @@
 		return
 	var/list/lines = list("<b>Vehicles of [civilization]</b>")
 	for (var/list/row in rows)
-		if (row["ship"])
+		if (row["air"])
+			faction_airship_helm(row)
+		else if (row["train"])
+			faction_train_car(row)
+		else if (row["ship"])
 			faction_ship_tiller(row)
 		else
 			faction_vehicle_axis(row)
