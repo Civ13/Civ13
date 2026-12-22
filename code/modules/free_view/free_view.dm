@@ -482,6 +482,8 @@
 	var/datum/orbit_map_turn/free/T = owner.orbit_map_turn
 	if (istype(T))
 		T.update() // a scope or another window size changes what must be covered
+		if (!owner) // it asks the client for its size, and they may leave before they answer
+			return
 	var/turning = turn_time > 0 && world.time < turn_start + turn_time
 	var/off = off_quarter(bearing_now())
 	var/tilted = owner.view_squash != 1
@@ -964,7 +966,7 @@ var/global/free_view_lying_count = 0 // looks kept in it
 	else
 		I.layer = tilt_layer(A, free_view_storey(A), TILT_THINGS)
 		I.plane = TILT_PLANE
-		I.appearance_flags |= KEEP_TOGETHER
+		I.appearance_flags |= KEEP_TOGETHER | PIXEL_SCALE
 		I.color = tilt_own_light(A) ? A.color : tilt_lit(A.color, tile_light(get_turf(A)))
 	return list(I, A.appearance, A.dir, TRUE, (size[2] - 32) / 2, null)
 
@@ -1006,6 +1008,7 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 		L.creature_depth_aim(I, owner.creature_depth_top())
 	if (!I)
 		I = L.creature_depth_picture(owner.creature_depth_top())
+		I.appearance_flags |= PIXEL_SCALE
 		creatures[L] = I
 		var/list/angles = leg_angles()
 		run_upright(I, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, 0, stood_person(L), list(), lift_of(L))
