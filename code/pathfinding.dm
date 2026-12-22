@@ -194,10 +194,12 @@
 		moving = FALSE
 		return FALSE
 
-	// If a movement loop is already running, bump the generation counter so
-	// the old loop exits (its generation is stale) and a new one starts below.
+	// Bump the generation counter so any older loop exits (its generation is
+	// stale) and a new one starts below. Always: a loop can still be asleep after
+	// moving went FALSE, and sharing its generation walked the animal at twice
+	// its pace (all modes video).
+	move_gen++
 	if(moving)
-		move_gen++
 		found_path = list()
 		// Fall through - start a fresh loop with the updated target_obj
 
