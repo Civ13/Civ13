@@ -54,7 +54,7 @@ def mall():
 
 def atoms(value):
     """(path, variables) of everything on a tile, leaving names and descriptions alone."""
-    return [(path, fields or '') for path, fields in re.findall(r'(/(?:obj|turf|area|mob)[A-Za-z0-9_/]*)(\{(?:"[^"]*"|\'[^\']*\'|[^}])*\})?', value)]
+    return [(path, fields or '') for path, fields in re.findall(r'(/(?:obj|turf|area|mob)[A-Za-z0-9_/]*)(\{(?:"[^"]*"|\'[^\']*\'|[^}"\'])*\})?', value)]
 
 
 def footprint(path, fields):
