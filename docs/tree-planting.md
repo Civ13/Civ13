@@ -107,8 +107,8 @@ See [the Linux evidence, exact identities and coverage limits](tree-planting-lin
 The four native appearance checks inspect engine icon states and resource-state
 membership, not rendered player pixels. Fixture-owned durations and direct object
 dispatch do not establish natural scheduler cadence, full-world fresh-process
-recovery, connected-client presentation or performance. No live Gaia, production
-save or OpenDream changes were made.
+recovery, connected-client presentation or performance. No live Gaia or production
+save changes were made.
 
 Earlier BYOND 516.1681 Windows attempts remain failed at the unchanged supervisor's
 startup-listener guard; they were not retried or reclassified by the Linux result.

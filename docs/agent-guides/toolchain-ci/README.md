@@ -77,12 +77,7 @@ Never use an em dash; use "-" instead.
 Available tasks:
 - **`dm civ13.dme`** - build the project (default build task)
 - **`DreamChecker`** - run static analysis
-- **`OpenDream Build`** - historical local task; any future equivalent must target the canonical manifest version.
 - **`Build and Check`** - sequential: build then lint
-
-## OpenDream
-
-An experimental open-source BYOND reimplementation. `.vscode/launch.json` has an "OpenDream: Build & Run" configuration using `DMCompiler.exe` and `Robust.Server.exe`. The JSON output is `civ13.json`.
 
 ## Conventions
 
@@ -110,11 +105,10 @@ When adding, keep it concise and put it under the most relevant existing section
 If nothing fits, create a new section. Prefix your additions with the date and
 a brief tag so others can tell when and why it was added (e.g. `<!-- 2026-06-10: subcom audit -->`).
 
-<!-- 2026-10-13: unsupported OpenDream shell work -->
-Chat speech synthesis runs only in the client. Python control uses mutually
-exclusive engine branches.
-tests/opendream_shell runs both production branches with counted external-effect
-adapters and omission controls, without launching OpenDream or real scripts.
+<!-- 2026-10-13: script dispatch -->
+Chat speech synthesis runs only in the client. tests/script_dispatch runs the
+production script dispatch (`/process/python`) with a counted shell adapter and
+an omission control, without launching real scripts.
 
 <!-- 2026-10-12: opt-in regression CI -->
 <!-- 2026-10-24: bounded offline CI baseline and exact-source receipts -->

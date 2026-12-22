@@ -431,3 +431,29 @@ runs it natively:
 python3 -B -m unittest tests/divine_approval/test_divine_domains.py -v
 python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_domains_probe.dm 300
 ```
+
+## The god's window
+
+`test_god_window.py` checks `code/modules/divine/god_window.dm`, the panel that
+Divine Patron opens: every tool the old list had is still reachable, staff
+tools stay staff-only, buttons are matched against what is really there now
+(followers, waiting requests, gods), and prayers and news redraw it without a
+timer. `god_window_probe.dm` builds every tab natively, without a client:
+
+```sh
+python3 -B -m unittest tests/divine_approval/test_god_window.py -v
+python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/god_window_probe.dm 300
+```
+
+## Dreams, omens and prophecies
+
+`test_divine_portents.py` checks `code/modules/divine/divine_portents.dm`: one
+gate and one payment for all three, dreams kept in the shared record until the
+follower next wakes (away or in another land), omens that name no god to
+strangers, and prophecies that can only be declared fulfilled before their
+date. `divine_portents_probe.dm` runs it natively:
+
+```sh
+python3 -B -m unittest tests/divine_approval/test_divine_portents.py -v
+python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_portents_probe.dm 300
+```

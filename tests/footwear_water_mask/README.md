@@ -162,5 +162,5 @@ another branch's captures. Use `/obj/item/clothing/shoes/leatherboots`
 
 Historical headless runs are recorded above; the corrected three-case packet
 remains unexecuted pending review. No full-game/client capture, live change, merge
-or deployment is established. OpenDream remains paused. Passing source, compiler
+or deployment is established. Passing source, compiler
 or headless state checks leaves all actual-pixel acceptance gates open.

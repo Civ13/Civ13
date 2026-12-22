@@ -1,11 +1,7 @@
 //overlay chat mostly ported from BurgerStation, 17/05/2020
 
 #define TILE_SIZE 32
-#ifdef OPENDREAM
-#define SPEECH_CAPTION_COLUMNS 20
-#else
 #define SPEECH_CAPTION_COLUMNS 28
-#endif
 // The map draws maptext in 7pt sans-serif (skin.dmf); with its outline and
 // Windows display scaling a line runs past 14 pixels, so leave room for 16.
 #define SPEECH_CAPTION_LINE_HEIGHT 16
@@ -134,15 +130,8 @@
 		message.plane = CHAT_PLANE
 		// Keep speech upright: do not inherit the speaker's lying or scale transform.
 		message.appearance_flags |= RESET_TRANSFORM
-		#ifdef OPENDREAM
-		message.maptext_width = TILE_SIZE*5
-		message.maptext_x = 0
-		message.layer = 35
-		#endif
-		#ifndef OPENDREAM
 		message.maptext_width = TILE_SIZE*7
 		message.maptext_x = (maptext_width * -0.5)-TILE_SIZE*2.5
-		#endif
 		message.maptext_y = TILE_SIZE*1
 		// RESET_TRANSFORM drops the standing scale, so lift text over the head of a larger human.
 		if (ishuman(origin_loc))

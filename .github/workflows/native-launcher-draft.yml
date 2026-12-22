@@ -79,7 +79,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $version = (Get-Content tools/opendream-client/native/version.json -Raw | ConvertFrom-Json).version
+          $version = (Get-Content tools/launcher/native/version.json -Raw | ConvertFrom-Json).version
           $exe = Get-Item -LiteralPath (Join-Path $env:RUNNER_TEMP 'launcher-draft-artifact/Civ13.exe')
           $product = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe.FullName).ProductVersion
           if ($exe.Length -le 0 -or $product -cne "$version+$env:SOURCE_COMMIT") {
@@ -94,7 +94,7 @@ jobs:
           $sha = (Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           $output = Join-Path $env:RUNNER_TEMP 'launcher-draft-metadata'
           Write-Output "Verified $product, $($exe.Length) bytes, SHA-256 $sha"
-          $receipt = & python tools/opendream-client/native/release.py stage-draft --draft-release-id $env:DRAFT_RELEASE_ID --output $output --executable $exe.FullName
+          $receipt = & python tools/launcher/native/release.py stage-draft --draft-release-id $env:DRAFT_RELEASE_ID --output $output --executable $exe.FullName
           if ($LASTEXITCODE -ne 0 -or ($receipt | ConvertFrom-Json).sha256 -cne $sha) {
             throw 'Draft staging or readback verification failed.'
           }

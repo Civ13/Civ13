@@ -3,10 +3,10 @@
 // Hidden mechanic: keep it out of changelog lines and the wiki.
 
 // Divine Patron > Grant favour / Send disfavour.
-/client/proc/divine_favour_menu(god, sign)
+/client/proc/divine_favour_menu(god, sign, mob/living/human/chosen = null)
 	if (!divine_rights() || !god || divine_claim_of(src) != god)
 		return
-	var/mob/living/human/H = divine_pick_human(sign > 0 ? "Favour whom?" : "Send disfavour to whom?")
+	var/mob/living/human/H = chosen || divine_pick_human(sign > 0 ? "Favour whom?" : "Send disfavour to whom?")
 	if (!H)
 		return
 	var/why = divine_favour_refusal(god, H, sign, ckey)

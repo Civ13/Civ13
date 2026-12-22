@@ -423,7 +423,7 @@
 	stance = HOSTILE_STANCE_ATTACK
 	var/dist = get_dist(src, target_mob)
 	if (dist <= 3)
-		walk_away_od(src, target_mob, 5, speed)
+		walk_away(src, target_mob, 5, speed)
 	else if (dist > 7)
 		walk_to(src, target_mob, 5, speed)
 	else
@@ -540,7 +540,7 @@
 	stance = HOSTILE_STANCE_ATTACK
 	var/dist = get_dist(src, target_mob)
 	if (dist <= 3)
-		walk_away_od(src, target_mob, 5, speed)
+		walk_away(src, target_mob, 5, speed)
 	else if (dist > 7)
 		walk_to(src, target_mob, 5, speed)
 	else

@@ -48,7 +48,7 @@ it did in the former temporary copy. Additions enter the next logical pass.
 
 ## Bounded native plan - awaiting parent review and coordination
 
-No native compiler, daemon, game, OpenDream, sockets or heavy checks are launched
+No native compiler, daemon, game, sockets or heavy checks are launched
 by these offline tests. Do not run the commands below before coordination.
 
 1. Review this exact diff, record the target commit and isolate a fresh temporary

@@ -627,9 +627,6 @@
 		world.visibility = TRUE
 	else
 		world.visibility = FALSE
-	#ifdef OPENDREAM
-	log_world("Running in OpenDream mode")
-	#endif
 #define CIV13_WIKI_ROOT "https://civ13.github.io/Civ13/wiki/"
 /// The old MediaWiki at civ13.com/wiki is gone: civ13.com/wiki redirects to the
 /// GitHub Pages wiki but drops the path and query, so deep links landed on a

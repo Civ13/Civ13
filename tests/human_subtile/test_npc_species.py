@@ -30,7 +30,7 @@ class SpeciesContracts(unittest.TestCase):
         self.assertIn("if (!npc_subtile_species_legacy_ready())\n\t\t\treturn FALSE", wrapper)
         self.assertIn("if (npc_subtile_species_enabled && npc_subtile_enabled)", life)
         self.assertIn("else if (npc_subtile_species_legacy_ready())\n\t\t\t\t\tmoved = Move(destination)", life)
-        for call in ("walk_rand(src, lag)", "walk_towards(src, target, lag)", "walk_away_od(src, target, distance_limit, lag)", "walk_to(src, target, distance_limit, lag)", "walk(src, direction, lag)"):
+        for call in ("walk_rand(src, lag)", "walk_towards(src, target, lag)", "walk_away(src, target, distance_limit, lag)", "walk_to(src, target, distance_limit, lag)", "walk(src, direction, lag)"):
             self.assertIn(call, wrapper)
         for base in (False, True):
             for species in (False, True):
@@ -208,9 +208,9 @@ class SpeciesContracts(unittest.TestCase):
 
     def test_continuous_producers_route_mixed_flags_to_guarded_native_path(self):
         paths = {'follow': ('simple_animal.dm','npc_subtile_start_follow(following_mob)','walk_to(src, following_mob, 1, 6)'),
-                 'flee': ('simple_ai.dm','npc_subtile_start_flee(H, 7, npc_subtile_native_interval(2), flee_receipt)','walk_away_od(src, H, 7, 2)'),
+                 'flee': ('simple_ai.dm','npc_subtile_start_flee(H, 7, npc_subtile_native_interval(2), flee_receipt)','walk_away(src, H, 7, 2)'),
                  'pet_to': ('simple_animal.dm','npc_subtile_start_pet_walk(movement_target, "towards", 0, npc_subtile_native_interval(3))','walk_to(src, movement_target, 0, 3)'),
-                 'pet_away': ('simple_animal.dm','npc_subtile_start_pet_walk(flee_target, "away", 7, npc_subtile_native_interval(2))','walk_away_od(src, flee_target, 7, 2)'),
+                 'pet_away': ('simple_animal.dm','npc_subtile_start_pet_walk(flee_target, "away", 7, npc_subtile_native_interval(2))','walk_away(src, flee_target, 7, 2)'),
                  'cat': ('friendly/cat.dm','npc_subtile_start_pet_walk(movement_target, "towards", near_dist, npc_subtile_native_interval(4))','walk_to(src, movement_target, near_dist, 4)')}
         base=ROOT/'code/game/mob/living/simple_animal'
         for label,(path,staged,native) in paths.items():

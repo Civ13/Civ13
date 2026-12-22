@@ -129,6 +129,9 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 			var/list/row = pantheon_clean_relation(pair, raw["relations"][pair])
 			if (row)
 				rel[pair] = row
+	var/list/wars = divine_wars_clean(raw["wars"]) // divine_holy_war.dm
+	if (wars)
+		pantheon_data["wars"] = wars
 	return pantheon_data
 
 /proc/pantheon_save()
@@ -173,7 +176,22 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 	var/list/blessings = divine_blessings_clean(row["blessings"]) // divine_domains.dm
 	if (blessings)
 		.["blessings"] = blessings
-	for (var/field in list("last_played", "fell_at", "since", "domains_at", "avatar_barred"))
+	var/list/trials = divine_trials_clean(row["trials"]) // divine_trials.dm
+	if (trials)
+		.["trials"] = trials
+	var/list/dreams = divine_dreams_clean(row["dreams"]) // divine_portents.dm
+	if (dreams)
+		.["dreams"] = dreams
+	var/list/prophecies = divine_prophecies_clean(row["prophecies"])
+	if (prophecies)
+		.["prophecies"] = prophecies
+	var/list/flock = god_flock_clean(row["flock"])
+	if (flock)
+		.["flock"] = flock
+	var/list/champion = divine_champion_clean(row["champion"]) // divine_trials.dm
+	if (champion)
+		.["champion"] = champion
+	for (var/field in list("last_played", "fell_at", "since", "domains_at", "avatar_barred", "war_ended", "war_bonus_until"))
 		if (isnum(row[field]))
 			.[field] = row[field]
 	if (istext(row["player"]))
@@ -653,6 +671,10 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 		to_chat(usr, SPAN_NOTICE("No god is known by name here."))
 		return
 	to_chat(usr, "<b>The gods, as the faithful tell of them:</b><br>[jointext(lines, "<br>")]")
+	var/mob/living/human/H = usr
+	var/list/prophecies = H.divine_prophecy_lines() // divine_portents.dm
+	if (prophecies.len)
+		to_chat(usr, "<b>What your god has foretold:</b><br>[jointext(prophecies, "<br>")]")
 
 // A follower wakes while their god is asleep: a quiet dream, at most once a day.
 /mob/living/human/proc/pantheon_rested()
