@@ -1153,7 +1153,8 @@ var/global/list/region_travel_carry_types = list(
 		player_activity.travel_refused(H, destination, result)
 
 /obj/structure/region_gate/proc/departure_account(mob/living/human/H)
-	return agent_travel_account(H) || away_travel_account(H)
+	// Asked again after a sleeping land woke: only then is it known whether it reads a trip.
+	return agent_travel_account(H) || (away_travel_peer_ready(destination) ? away_travel_account(H) : null)
 
 // A player turned back because the destination's server is stopped and kept
 // down: tell the admins once per land every REGION_STOPPED_ALERT_COOLDOWN, since

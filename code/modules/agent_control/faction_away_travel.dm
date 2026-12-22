@@ -176,16 +176,41 @@
 		walk_far(get_turf(Q), 1)
 		return TRUE
 	SET_WEAK(errand_offer, null)
-	if (C.deposit && !bring_to_hand(errand_deposit(C)))
+	var/asked = C.ordered_by
+	if (!count_out_deposit(C) || !C.take(H))
 		note_failed(Q)
 		return FALSE
-	if (!C.take(H))
-		note_failed(Q)
-		return FALSE
+	for (var/obj/item/freight_bale/B in get_turf(H))
+		// It slipped to the ground: no trip without the bale, so it goes back on offer.
+		if (C.bring_back(H, B))
+			C.ordered_by = asked
+			note_failed(Q)
+			return FALSE
 	H.away_errand = list("contract" = C.contract_id, "seal" = C.seal_code, "origin" = freight_abroad_here(), "dest" = C.dest_region, "turned" = 0, "since" = world.realtime)
 	errand_tries = 0
 	log_game("Away travel: [owner]'s character [H.real_name] took freight [C.contract_id] for [C.dest_region] at [Q.x],[Q.y],[Q.z].")
 	return TRUE
+
+/// Takes the deposit of C in the active hand and leaves the other hand, or this one afterwards, free for the bale.
+/// Change goes to a pocket when the other hand is full. Returns FALSE when that cannot be done.
+/datum/agent_character/disconnect/away/proc/count_out_deposit(obj/craft_contract/abroad/C)
+	if (!C.deposit)
+		return TRUE
+	var/mob/living/human/H = body
+	var/obj/item/stack/S = errand_deposit(C)
+	if (!S || !bring_to_hand(S))
+		return FALSE
+	if (S.amount == C.deposit || !H.get_inactive_hand())
+		return TRUE
+	var/obj/item/stack/part = S.split(C.deposit)
+	if (!part)
+		return FALSE
+	S.update_icon()
+	if ((H.equip_to_slot_if_possible(S, slot_l_store, FALSE, TRUE) || H.equip_to_slot_if_possible(S, slot_r_store, FALSE, TRUE)) && H.put_in_active_hand(part))
+		return TRUE
+	part.transfer_to(S)
+	S.update_icon()
+	return FALSE
 
 /// Hook (away_work_start()): puts a body that is in the middle of a trip back to work. Returns the worker, or null.
 /proc/away_travel_resume(mob/living/human/H)
@@ -306,7 +331,10 @@
 		walk_far(get_turf(Q), 1, Q)
 		return
 	var/done = FALSE
+	var/list/earned
 	if (istype(I, /obj/item/freight_bale))
+		var/obj/item/freight_bale/B = I
+		earned = B.pay_holder()?.contents.Copy()
 		done = Q.hand_in_bale(H, I)
 	else if (bring_to_hand(I))
 		done = Q.hand_in_receipt(H)
@@ -317,6 +345,10 @@
 	errand_tries = 0
 	log_game("Away travel: [owner]'s character [H.real_name] handed in \the [I] of freight [H.away_errand["contract"]] at [Q.x],[Q.y],[Q.z].")
 	pocket_earnings()
+	// Pay that did not fit in their hands lies at their feet.
+	for (var/obj/item/P in earned)
+		if (P.loc == get_turf(H) && H.put_in_hands(P))
+			pocket_earnings()
 
 /// Puts the coins and the receipt in hand away, so the hands are free and nothing is left lying about.
 /datum/agent_character/disconnect/away/proc/pocket_earnings()
@@ -434,9 +466,10 @@
 		return
 	route_running = TRUE
 	try
-		if (run_leg(goal, reach))
+		var/got = run_leg(goal, reach)
+		if (got)
 			errand_tries = 0
-		else
+		else if (!isnull(got))
 			errand_failed()
 			if (target && errand_tries % 4 == 0)
 				note_failed(target)
@@ -460,7 +493,8 @@
 			sleep(world.tick_lag)
 	return agent_route_search(here, goal, reach, FALSE, AWAY_TRIP_NODES * 2, leg_avoid)
 
-/// Walks one leg. Returns TRUE when they got somewhere.
+/// Walks one leg. Returns TRUE when they got somewhere, FALSE when there is no way, and null when something
+/// new stopped them on the spot: that is worth another route at once, but it is no progress.
 /datum/agent_character/disconnect/away/proc/run_leg(turf/goal, reach)
 	var/mob/living/human/H = body
 	if (world.time >= leg_avoid_until)
@@ -485,7 +519,9 @@
 			leg_avoid = leg_avoid || list()
 			var/known = (path[i] in leg_avoid)
 			leg_avoid |= path[i]
-			return steps > 0 || !known
+			if (steps)
+				return TRUE
+			return known ? FALSE : null
 		steps++
 		last_health = H.health
 	return TRUE

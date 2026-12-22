@@ -1954,6 +1954,8 @@ class Host:
             raise Refused('the world is busy or not ready')
         if world.get('clients'):
             raise Refused('%s client(s) are connected' % world['clients'])
+        if world.get('away_travellers'):
+            raise Refused('a character carrying freight is on the way through')
         if self.config['freeze_requires_save'] and not self.saved_since_last_client():
             raise Refused('waiting for a save newer than the last player (a frozen world must survive a power-down)')
         pid = self.platform.server_pid(self.config['port'])

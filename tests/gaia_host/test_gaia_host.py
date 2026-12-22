@@ -687,6 +687,9 @@ class GaiaHostTests(unittest.TestCase):
         self.machine.clock = 15 * 60
         idle, wait = self.host.watch_step(idle)
         self.assertEqual((self.machine.suspended, wait), (0, 30))
+        with self.assertRaisesRegex(gaia_host.Refused, 'carrying freight'):  # set out after the watch looked
+            self.host.freeze()
+        self.assertEqual(self.machine.suspended, 0)
         self.host.world = world
         self.host.watch_step(idle)
         self.assertEqual(self.machine.suspended, 1)

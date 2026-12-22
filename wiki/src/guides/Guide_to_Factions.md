@@ -214,7 +214,7 @@ By day, one member who may travel takes the bale. They need a hand free, and the
 
 - They are out in the open the whole way, day and night, and can be hurt or robbed.
 - If you come back during the trip, you play them where they are, even in the other land, and are told what they were carrying. When you leave again they carry on.
-- If they can't get there, or you turn Travel off, they bring the bale back and the deposit is returned.
+- If they can't get there, or you turn Travel off, they bring the bale back to the depot it came from and get the deposit back. If they can't reach that depot either, they go home with the bale, and you can hand it in there yourself.
 
 ### Work details
 

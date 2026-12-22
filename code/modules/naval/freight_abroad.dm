@@ -137,10 +137,11 @@
 	var/turf/T = get_turf(H)
 	delivered = TRUE
 	name = "bale for [address]"
-	release_pay(H, T)
+	// The receipt first: with one hand free it is the pay that lands at their feet, not the paper worth the deposit.
 	var/obj/item/weapon/paper/freight_receipt/R = new(T)
 	R.fill_in(src, H.real_name, signer)
 	H.put_in_hands(R)
+	release_pay(H, T)
 	log_game("[key_name(H)] delivered freight [contract_id] from [origin_region] for [address] in [freight_abroad_here()], signed for by [signer].")
 	return R
 
