@@ -218,7 +218,8 @@ var/global/camera_align_held_at = -1 // world.time the hold was taken: a turn is
 		want = angle2dir(free_view.quarter)
 	if (camera_align_top() != want)
 		if (free_view)
-			camera_align_turn_keys(mob, camera_align_top(), want)
+			if (!free_view.walk_turned())
+				camera_align_turn_keys(mob, camera_align_top(), want)
 		else
 			camera_align_let_go(mob)
 		camera_align_next = want
@@ -379,6 +380,9 @@ var/global/list/turned_ground_cuts = null // lazy: "icon ref-state-dir" = that o
 
 /// Passes a movement key to the verb of the world direction it points on a turned screen. Returns TRUE when it did, so the key's own verb stops; FALSE on a screen that is not turned, or for a driver whose keys go by the vehicle.
 /client/proc/view_key_turned(key, press)
+	if (free_view && view_key_routing != world.time && free_view.walk_key(key, press))
+		screen_key_controls(key, press)
+		return TRUE
 	if (dir == NORTH || view_key_routing == world.time || camera_drives_free(mob))
 		return FALSE
 	var/d = sea_view_key_world_dir(key, dir)

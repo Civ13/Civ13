@@ -182,6 +182,7 @@
 #include "code\_onclick\hud\hover_name_bottom.dm"
 #include "code\modules\visibility\creature_depth.dm"
 #include "code\modules\free_view\climb.dm"
+#include "code\modules\free_view\controls.dm"
 #include "code\modules\free_view\filming.dm"
 #include "code\modules\free_view\free_view.dm"
 #include "code\modules\free_view\models.dm"
