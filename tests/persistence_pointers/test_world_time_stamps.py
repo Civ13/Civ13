@@ -22,6 +22,7 @@ EXTRA_SAVED_TYPES = {'/datum/wound'}
 
 # Reviewed: not a world.time stamp on that type, or deliberately left alone.
 REVIEWED = {
+    'tower_orders': 'declared var/tmp on control tower consoles (control_tower.dm), so never saved; when each call to a craft in space was made',
     'quiet_until': 'declared var/tmp on air alarms (compartments/air_alarms.dm), so never saved; a reloaded alarm may tell Engineering at once',
     'changed_at': 'declared var/tmp on lighting overlays (lighting_overlay.dm), so never saved; when the light of a tile last changed',
     'dry_at': 'declared var/tmp on adobe bricks (earth_building.dm), so never saved; reloaded bricks are dry',

@@ -71,7 +71,7 @@
 	ticker = new
 	season = "SUMMER"
 	movementMachine = new
-	Master.start_timer_loop()
+	start_timers()
 	for (var/turf/T in world)
 		T.ChangeTurf(/turf/floor/plating, FALSE, FALSE)
 	spawn(5)

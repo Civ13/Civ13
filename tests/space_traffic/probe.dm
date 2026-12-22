@@ -319,6 +319,7 @@ var/traffic_probe_beacon_power = TRUE
 	pilot.obey("around")
 	st_check(pilot.phase == "depart", "waved off while held on her way out she goes on out")
 	pilot.switch_off()
+	st_check(isnull(st_call(tower, "around", helm)) && isnull(helm.tower_given_port()), "waved off again she gives port W1 back")
 	// A hull like a U: her other arm is not in her way.
 	var/datum/dock_autopilot/traffic_probe_u/U = new(helm)
 	st_check(isnull(U.blocked_ahead(EAST, 4)) && isnull(U.blocked_ahead(NORTH, 4)), "a hull with a gap does not take her own far side for an obstacle")

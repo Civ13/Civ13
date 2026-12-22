@@ -132,7 +132,7 @@ var/global/op_blasts = 0
 	processes.callproc = new
 	processes.explosion = new
 	processes.explosion.setup()
-	Master.start_timer_loop()
+	start_timers()
 	spawn(5)
 		op_run()
 
