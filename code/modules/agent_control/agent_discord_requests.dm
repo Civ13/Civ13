@@ -18,7 +18,7 @@
 /obj/map_metadata/proc/announce_faction_plan(faction, list/row)
 	if (row["status"] != "proposed")
 		return
-	var/text = "[row["by"]] proposes a plan for [faction]: [row["name"]]."
+	var/text = "[row["by"]] proposes a plan for [faction]: [row["name"]].[row["auto"] ? " [row["auto"]]" : ""]"
 	var/list/told = list()
 	for (var/mob/living/human/H in human_mob_list)
 		if (QDELETED(H) || H.stat == DEAD || !faction_power_standing(H, faction, "plans"))
