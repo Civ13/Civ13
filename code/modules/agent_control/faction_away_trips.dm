@@ -15,12 +15,14 @@
 #define AWAY_TRIP_BESIDE 5 // tiles from the truck that count as there
 #define AWAY_TRIP_MAX 110 // farthest load they drive for
 #define AWAY_TRIP_POUR (1 SECOND)
+#define AWAY_TRIP_AGAIN (10 MINUTES) // after a drive that did not get there
 
 /datum/agent_character/disconnect/away
 	var/obj/item/vehicle_key/trip_key
 	var/turf/trip_goal // where the goods lie
 	var/trip_step // "key", "fuel", "out", "load", "home" or "unload"
 	var/next_trip_look = 0
+	var/trip_put_off = 0 // no trips before this time
 	var/trips = 0
 
 // --- The truck ---------------------------------------------------------------------
@@ -97,6 +99,8 @@
 /// Finds a truck and something to do with it. Returns TRUE when the trip is set.
 /datum/agent_character/disconnect/away/proc/find_trip()
 	var/mob/living/human/H = body
+	if (world.time < trip_put_off)
+		return FALSE
 	var/obj/item/vehicle_key/carried_key = trip_key?.loc == H ? trip_key : null
 	SET_WEAK(work_spot, null)
 	for (var/list/row in map.faction_vehicles(H.civilization))
@@ -367,6 +371,7 @@
 		leave_the_wheel(A)
 		if (still_registered() && !there)
 			note_failed(A)
+			trip_put_off = world.time + AWAY_TRIP_AGAIN
 	catch (var/exception/E)
 		busy = FALSE
 		away_drive_stop(A)
@@ -391,3 +396,4 @@
 #undef AWAY_TRIP_BESIDE
 #undef AWAY_TRIP_MAX
 #undef AWAY_TRIP_POUR
+#undef AWAY_TRIP_AGAIN

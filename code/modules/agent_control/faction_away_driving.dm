@@ -70,7 +70,7 @@
 		if (F.axis != A)
 			return FALSE
 		own = TRUE
-	for (var/atom/movable/M in T)
+	for (var/atom/movable/M in T) // any storey: vehicle_ground_leaves() checks the storey
 		if (vehicle_ground_leaves(M, T, A) || (own && M.craft_cargo()))
 			continue
 		if (isliving(M))
@@ -90,7 +90,7 @@
 	for (var/turf/T as anything in turfs)
 		if (!T)
 			continue
-		for (var/mob/living/M in T)
+		for (var/mob/living/M in T) // any storey: vehicle_ground_leaves() checks the storey
 			if (vehicle_ground_leaves(M, T, A))
 				continue
 			var/obj/structure/vehicleparts/frame/F = locate() in T
@@ -111,7 +111,8 @@
 	var/list/ground = list() // turf number = 1 clear, 2 not
 	for (var/turf/T as anything in keep_off)
 		ground["[T.x],[T.y]"] = 2
-	// Places still to look at, in rows by the tiles driven to them and still to go.
+	// Places still to look at, in rows by the tiles driven to them and still to go. What is still to go counts
+	// double, so a long way is found by heading for the goal instead of looking at all the land between.
 	var/list/open = list(list(list(front.x, front.y, dirs.Find(A.dir), 0, null, null, 0)))
 	var/list/best = list()
 	var/row = 1
@@ -189,7 +190,7 @@
 			if (!clear)
 				continue
 			best[key] = cost
-			var/into = max(row, 1 + cost + max(0, abs(nx - goal.x) + abs(ny - goal.y) - abs(front.x - goal.x) - abs(front.y - goal.y) + size))
+			var/into = max(row, 1 + cost + 2 * (abs(nx - goal.x) + abs(ny - goal.y)))
 			while (open.len < into)
 				open += list(list())
 			var/list/later = open[into]
@@ -213,7 +214,7 @@
 /// The driver's seat of A, or null.
 /proc/away_driver_seat(obj/structure/vehicleparts/axis/A)
 	for (var/obj/structure/vehicleparts/frame/F in A.components)
-		for (var/obj/structure/bed/chair/drivers/seat in F.loc)
+		for (var/obj/structure/bed/chair/drivers/seat in F.loc) // any storey: the vehicle frame carries its whole tile
 			if (seat.axis == A)
 				return seat
 	return null
