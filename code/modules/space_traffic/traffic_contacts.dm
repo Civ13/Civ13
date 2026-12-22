@@ -71,6 +71,10 @@
 /obj/structure/proc/traffic_doing()
 	return ""
 
+/// Returns TRUE while the craft is docked at port P.
+/obj/structure/proc/traffic_docked(obj/structure/docking_port/P)
+	return FALSE
+
 /// Returns everyone who hears the craft's radio set.
 /obj/structure/proc/traffic_hearers()
 	return list()

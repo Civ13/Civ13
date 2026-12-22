@@ -103,6 +103,19 @@ var/traffic_probe_beacon_power = TRUE
 	var/turf/O = B.origin()
 	return B.move_to(O.x + mate.x + dx - at[1], O.y + mate.y + dy - at[2], NORTH)
 
+// Two arms, two tiles deep and three apart, joined at the south.
+/datum/dock_autopilot/traffic_probe_u/hatch_at()
+	return list(flown.x, flown.y - 12)
+
+/datum/dock_autopilot/traffic_probe_u/hull()
+	return list(list(0, 0), list(1, 0), list(2, 0), list(3, 0), list(4, 0), list(0, 1), list(4, 1))
+
+/datum/dock_autopilot/traffic_probe_u/tile_blocked(turf/T)
+	for (var/list/O in hull())
+		if (T.x == flown.x + O[1] && T.y == flown.y - 12 + O[2])
+			return "her own hull"
+	return null
+
 /proc/st_checks()
 	shard_group.enabled = TRUE
 	shard_group.kind = "ORBIT"
@@ -218,6 +231,9 @@ var/traffic_probe_beacon_power = TRUE
 	st_check(port.latched && port.hard_docked() && !pilot.running(), "she flies in and hard docks ([turns] turns)")
 	st_check(helm.tile_took == 20 && helm.propellant < tank, "at half a metre a second for the last tiles, on her own propellant")
 	st_check(!(helm in space_traffic(helm.z)), "docked she is off the radar")
+	st_sweep(radar)
+	tower.tower_ports()
+	st_check(isnull(helm.tower_given_port()) && !length(tower.tower_replies), "and the console keeps no order or answer of hers")
 
 	// ---- Out again, and a hand on the controls ----
 	st_check(helm.dock_pilot_offer() == "out" && isnull(helm.autodock_out(crew)) && !port.latched && pilot.phase == "depart", "she undocks by herself")
@@ -225,6 +241,7 @@ var/traffic_probe_beacon_power = TRUE
 	hatch = pilot.hatch_at()
 	at = port.approach_coords(hatch[1], hatch[2])
 	st_check(!pilot.running() && at[1] >= 20 && at[2] == 0, "and flies out along the centre line ([at[1]] m out)")
+	st_check(!port.approach_claimed(), "the port is free again once she is clear")
 	st_check(isnull(helm.autodock_in(crew)), "sent in again")
 	st_fly(pilot, "approach")
 	st_turn(pilot)
@@ -278,6 +295,37 @@ var/traffic_probe_beacon_power = TRUE
 	st_check(isnull(st_call(tower, "around", helm)) && pilot.phase == "backoff" && isnull(helm.tower_given_port()), "waved off she breaks off and gives the port back")
 	st_fly(pilot)
 	st_check(!port.latched, "and does not dock")
+	st_check(st_put(helm, port, -16, 0) && isnull(helm.autodock_in(crew)), "sent in past another station's console")
+	st_fly(pilot, "approach")
+	st_sweep(radar)
+	var/obj/structure/radar_station/far_radar = new(orbit_lot_turf(alpha, 50, 40))
+	var/obj/structure/control_tower/far_tower = new(orbit_lot_turf(alpha, 50, 44))
+	far_radar.switch_on(null)
+	far_tower.switch_on(null)
+	st_sweep(far_radar)
+	var/far_call = st_call(far_tower, "hold", helm)
+	st_check(isnull(far_call) && pilot.phase == "approach" && findtext(helm.tower_call, "hold"), "a call from the next station is heard but does not stop her")
+	st_check(!(radar in far_tower.tower_stations()), "nor does its console read this station's radar")
+	qdel(far_tower)
+	qdel(far_radar)
+	pilot.obey("hold")
+	pilot.held_phase = "depart"
+	pilot.obey("around")
+	st_check(pilot.phase == "depart", "waved off while held on her way out she goes on out")
+	pilot.switch_off()
+	// A hull like a U: her other arm is not in her way.
+	var/datum/dock_autopilot/traffic_probe_u/U = new(helm)
+	st_check(isnull(U.blocked_ahead(EAST, 4)) && isnull(U.blocked_ahead(NORTH, 4)), "a hull with a gap does not take her own far side for an obstacle")
+	qdel(U)
+	// A port aboard a ship is not the station's.
+	var/list/ship_hatch = helm.docking_hatches()[1]
+	var/obj/structure/docking_port/aboard = new(ship_hatch[3])
+	var/turf/port_at = port.loc
+	st_check(space_freight_port(party) == port, "freight goes to the station's port")
+	port.loc = null
+	st_check(spacecraft_carrying(aboard.loc) == helm && isnull(space_freight_port(party)), "and never to a port aboard a ship")
+	port.loc = port_at
+	qdel(aboard)
 
 	// ---- A freighter ----
 	st_check(st_put(helm, port, -30, -16), "the ship clears the corridor")

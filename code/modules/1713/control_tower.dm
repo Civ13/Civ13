@@ -156,8 +156,7 @@
 	for (var/obj/structure/radar_station/S in radar_stations())
 		if (QDELETED(S) || !S.on)
 			continue
-		var/turf/mast = get_turf(S)
-		if (mast && mast.z == here.z && (!orbit_world() || orbit_station_party(S) == orbit_station_party(src)))
+		if (space_same_station(S, src))
 			. += S
 
 // Each contact with the station that has the longest track of it:

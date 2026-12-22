@@ -224,6 +224,7 @@
 	if (running())
 		switch_off()
 	port_ref = WEAKREF(P)
+	P.approach_craft = WEAKREF(flown) // nobody is sent in while she is on its centre line
 	reason = ""
 	replans = 0
 	phase = "depart"
@@ -253,6 +254,10 @@
 			hold_until = world.time + DOCK_HOLD_LIMIT
 			next_turn(DOCK_HOLD_LOOK)
 		if ("around", "leave")
+			if (phase == "hold" && held_phase == "depart") // held on her way out: she goes on out
+				phase = held_phase
+				next_turn(1)
+				return
 			if (phase in list("lineup", "approach", "hold"))
 				break_off("traffic control waves her off")
 		if ("slow")
@@ -490,6 +495,9 @@
 	for (var/n in 1 to max(1, tiles))
 		for (var/list/O in tiles_of)
 			if (own["[O[1] + dx],[O[2] + dy]"])
+				continue
+			// Across the gap of a hull like a U lies her other arm, which moves with her.
+			if (own["[O[1] + dx * n],[O[2] + dy * n]"])
 				continue
 			var/x = at[1] + O[1] + dx * n
 			var/y = at[2] + O[2] + dy * n

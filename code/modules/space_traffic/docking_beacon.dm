@@ -39,7 +39,11 @@
 	var/turf/two = get_turf(B)
 	if (!one || !two || one.z != two.z)
 		return FALSE
-	return !orbit_world() || orbit_station_party(one) == orbit_station_party(two)
+	if (!orbit_world())
+		return TRUE
+	// Lots that are nobody's station (the arrival beacon, sites, the lanes) each stand alone.
+	var/party = orbit_station_party(one)
+	return party ? party == orbit_station_party(two) : orbit_lot_of(one) == orbit_lot_of(two)
 
 // ---------------------------------------------------------------- the port
 

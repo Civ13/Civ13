@@ -365,7 +365,7 @@
 	reading["helm"] = list(-(mine ? mine["dx"] : 0), -(mine ? mine["dy"] : 0))
 	var/list/lamps = list()
 	if (chosen && mine)
-		lamps += list(list("REST", thrust_left <= 0 ? 1 : 0, "Her thrusters are still firing."))
+		lamps += list(list("REST", (thrust_left <= 0 && !autodock_running()) ? 1 : 0, "Her thrusters are still firing."))
 		lamps += list(list("FACING", mine["side"] == chosen["side"] ? 1 : 0, "Her [docking_view_side(mine["side"])] hatch cannot meet this port: it wants a hatch facing [docking_view_side(chosen["side"])]."))
 		var/same_deck = mine["deck"] == chosen["deck"]
 		lamps += list(list("LINED UP", (same_deck && !chosen["dx"] && !chosen["dy"]) ? 1 : 0, same_deck ? "Bring her hatch onto the marked tile, hard against the port." : "This port is on another deck. Choose a hatch on the port's deck."))

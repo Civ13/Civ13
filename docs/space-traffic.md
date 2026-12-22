@@ -41,7 +41,9 @@ down, cleared to depart, say intentions, keep clear. A port is given to one craf
 and a taken port to none. The craft's TRAFFIC page shows the call and answers
 wilco, unable or say again; her pilot can also ask to dock or to leave.
 
-A craft on her autopilot does as she is told. A freighter answers by herself.
+A craft on her autopilot does as she is told by the station she lies off or is
+bound for; a console of another station only asks. A freighter answers by herself.
+A port is given back when the craft docks there or leaves the picture.
 A call binds nobody who flies by hand. A hold ends after five minutes, and
 orders stand only while the console runs.
 

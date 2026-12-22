@@ -576,6 +576,8 @@ var/global/list/spacecraft_helms = list()
 		return fault
 	if (in_lanes())
 		return null
+	if (autodock_running())
+		autodock_manual()
 	if (docked_refusal()) // spacecraft_docking.dm
 		return docked_refusal()
 	var/datum/craft_body/turfs/spacecraft/B = S.body
