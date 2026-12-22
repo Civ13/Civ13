@@ -2424,6 +2424,7 @@ SUITES = {
     # Faction plans (the native probe is tests/faction_plans/probe.dm).
     'faction_plans': {'files': ('tests/faction_plans/test_source.py',),
         'paths': ('tests/faction_plans/', 'code/game/mob/groups/faction_plans.dm'), 'shared_paths': (
+            'code/game/mob/groups/faction_runways.dm',
             'code/game/objects/structures/noticeboard.dm', 'code/game/objects/build_markers.dm',
             'code/game/objects/house_plan_pegs.dm', 'code/game/mob/groups/faction_offices.dm',
             'code/game/mob/groups/faction_recruitment.dm', 'code/modules/1713/rail_plan.dm',
