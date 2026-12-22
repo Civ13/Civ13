@@ -45,14 +45,33 @@
 		way = rudder / 2
 	if (way)
 		way *= max(1, loaded_turntimer()) / SHIP_STEER_QUARTER
-	// A Ctrl order to line up with a side is steering too: the sea's swing waits until she is in line, so it does not cancel the order.
-	else if (isnum(steer_align))
+	// A Ctrl order to line up with a side, or a spot to head for, is steering too: the sea's swing waits, so it does not cancel the order.
+	else if (isnum(steer_align) || steer_goal)
 		return 0
 	return way + ship_sea_turn()
 
 // She rolls faster or slower as the current and the swell take her.
 /obj/structure/vehicleparts/axis/ship/steer_roll(speed)
 	return ..(speed * ship_sea_speed())
+
+// Squared with nobody near, or for a save, she still has her passage: she takes up its line once she sails by pixels again.
+/obj/structure/vehicleparts/axis/ship/steer_square()
+	..()
+	if (!passage || QDELETED(src))
+		return
+	if (tow_out || tow_in)
+		passage.finish(null)
+	else
+		passage.aim()
+
+/// Returns TRUE when something can drive her: a running engine, or her sails, all whole and hoisted.
+/obj/structure/vehicleparts/axis/ship/proc/passage_driven()
+	if (engine && engine.on)
+		return TRUE
+	for (var/obj/structure/vehicleparts/movement/sail/M in masts)
+		if (M.broken || !M.sails || !M.sails_on)
+			return FALSE
+	return masts.len > 0
 
 // Her quarter turn goes through now, not held for the next square as a turn ordered at the wheel is.
 /obj/structure/vehicleparts/axis/ship/steer_quarter_turn(tdir)

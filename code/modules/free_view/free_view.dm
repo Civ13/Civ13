@@ -637,7 +637,7 @@
 				if (at && stands && (reorder || tilted))
 					var/image/I = had[FREE_PIC_IMAGE]
 					if (reorder)
-						I.layer = tilted ? tilt_layer(A, free_view_storey(A), TILT_THINGS) : depth_layer(A)
+						I.layer = tilted ? standing_layer(A) : depth_layer(A)
 					if (tilted)
 						relight(A, had, at)
 					if (!isnull(ground_base) && (had.len < FREE_PIC_AT || had[FREE_PIC_AT] != A.loc))
@@ -680,6 +680,7 @@
 			settled_for = null // other walls are cut away now, and what hangs on them with those
 		raised_from = centre
 		look_raised(tiles, reach, angles, each, bearing)
+		look_doors(angles, each)
 	images_seen = owner.images.len
 	floors_up.Cut()
 	swings_done()
@@ -695,7 +696,7 @@
 /datum/free_view/proc/relight(atom/A, list/pic, turf/at)
 	if (tilt_own_light(A))
 		return
-	var/lit = tilt_lit(A.color, tile_light(at))
+	var/lit = tilt_lit(pic[FREE_PIC_MODEL] ? tilt_colour(A) : A.color, tile_light(at))
 	var/image/I = pic[FREE_PIC_IMAGE]
 	if (I.color != lit)
 		I.color = lit

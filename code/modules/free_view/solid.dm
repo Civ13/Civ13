@@ -76,6 +76,7 @@
 		/obj/covers = TILT_SHAPE_CLIMB,
 		/turf/floor/trench = TILT_SHAPE_PIT,
 		/obj/structure/railing = TILT_SHAPE_EDGE,
+		/obj/structure/simple_door = TILT_SHAPE_DOOR,
 		/obj/structure/barricade/velvet_rope = TILT_SHAPE_FACE,
 		/obj/structure/grille = TILT_SHAPE_FACE,
 		/obj/structure/curtain = TILT_SHAPE_FACE,
@@ -233,7 +234,7 @@ var/global/list/tilt_table_cache = null // lazy: picture = list(top, legs)
 	. = list(x1, x2, y1, y2, side, copytext(lid, 1, 8))
 	tilt_art_cache[key] = .
 
-/// Returns a table's picture in two: list(its top, filling the tile, and its legs). alone: the picture of such a table with none beside it, whose legs show where the floor is. With legs FALSE the whole picture is top, since a table in front of it stands where its legs would be.
+/// Returns a table's picture in two, and where its top ends: list(its top, filling the tile, and its legs, then the pixels from the tile's middle to the top's west, east and north edge). alone: the picture of such a table with none beside it, whose legs show where the floor is. With legs FALSE the whole picture is top, since a table in front of it stands where its legs would be.
 /proc/tilt_table_art(from, state, dir, legs, alone)
 	LAZYINITLIST(tilt_table_cache)
 	var/key = "\ref[from]|[state]|[dir]|[legs]"
@@ -242,8 +243,8 @@ var/global/list/tilt_table_cache = null // lazy: picture = list(top, legs)
 		return
 	var/icon/top = icon(from, state, dir, 1)
 	var/icon/skirt = null
+	var/list/art = tilt_art(from, state, dir)
 	if (legs)
-		var/list/art = tilt_art(from, state, dir)
 		var/list/single = tilt_art(from, alone, SOUTH) || art
 		var/first = single ? single[3] : 1
 		skirt = icon(from, state, dir, 1)
@@ -251,7 +252,7 @@ var/global/list/tilt_table_cache = null // lazy: picture = list(top, legs)
 		skirt.Scale(32, 32)
 		top.Crop(1, first + SOLID_LEGS, 32, art ? art[4] : 32)
 		top.Scale(32, 32)
-	. = list(top, skirt)
+	. = list(top, skirt, art ? 17 - art[1] : 16, art ? art[2] - 16 : 16, art && !legs ? art[4] - 16 : 16)
 	tilt_table_cache[key] = .
 
 var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back, rear, middle, width, height of the back)
@@ -389,7 +390,7 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 			for (var/way in cardinal)
 				if (!(seen & way) || (way == SOUTH ? front : tilt_joined(A, way, /obj/structure/table)))
 					continue
-				. += list(solid_side(A, art[2] || art[1], way, 16, 16, lift, SOLID_TABLE_UP, storey))
+				. += list(solid_side(A, art[2] || art[1], way, way == WEST ? art[3] : art[4], way == NORTH ? art[5] : 16, lift, SOLID_TABLE_UP, storey))
 		if (TILT_SHAPE_BOX)
 			var/list/art = tilt_art(A.icon, A.icon_state, SOUTH)
 			if (!art)
@@ -415,6 +416,8 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 			. += seat_pieces(A, shape, seen, lift, storey)
 		if (TILT_SHAPE_OWN)
 			. += own_pieces(A, seen, lift, storey)
+		if (TILT_SHAPE_DOOR)
+			. += door_pieces(A, seen, lift, storey)
 		if (TILT_SHAPE_FACE, TILT_SHAPE_EDGE)
 			var/way = A.dir
 			if (shape == TILT_SHAPE_FACE)
@@ -433,6 +436,38 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 			var/turned = way & (NORTH | SOUTH) ? (seen & SOUTH ? 1 : -1) : (seen & EAST ? 1 : -1)
 			var/list/place = way & (NORTH | SOUTH) ? upright_place(x, y, turned, 0) : upright_place(x, y, 0, turned)
 			. += list(solid_piece(A, A, null, null, place, up, 32, storey, 0, shape == TILT_SHAPE_EDGE ? (seen & way ? 0.45 : -0.45) : 0, TRUE))
+
+/// Returns whether the raised wall round door A shows it: it is shut, and there is a wall, which isn't cut away for the player.
+/datum/free_view/proc/door_in_wall(atom/A)
+	var/turf/T = get_turf(A)
+	var/s = max(0, storey_of(A))
+	if (!A.density || !reader || tilt_cut(T) <= s)
+		return FALSE
+	for (var/way in cardinal)
+		var/list/parts = site_parts(get_step(T, way))
+		if (parts && parts[1]["[s]"])
+			return TRUE
+	return FALSE
+
+/// Returns the way door A faces, across the wall it is in: SOUTH or EAST.
+/datum/free_view/proc/door_way(atom/A)
+	var/s = max(0, storey_of(A))
+	var/turf/T = get_turf(A)
+	if (reader)
+		var/across = walled(get_step(T, EAST), s) + walled(get_step(T, WEST), s)
+		var/along = walled(get_step(T, NORTH), s) + walled(get_step(T, SOUTH), s)
+		if (across != along)
+			return along > across ? EAST : SOUTH
+	return A.dir & (EAST | WEST) ? EAST : SOUTH
+
+/// Returns the pieces of door A: its picture, which shows it from the front, shut or open, upright in the middle of its wall.
+/datum/free_view/proc/door_pieces(atom/A, seen, lift, storey)
+	if (door_in_wall(A))
+		return list(blank_piece(A))
+	// It is seen from both sides, always the right way round.
+	var/turned = door_way(A) == SOUTH ? (seen & SOUTH ? 1 : -1) : (seen & EAST ? 1 : -1)
+	var/list/place = door_way(A) == SOUTH ? upright_place(0, 0, turned, 0) : upright_place(0, 0, 0, turned)
+	return list(solid_piece(A, A, null, null, place, lift, TILT_DOOR, storey, 0, 0, TRUE))
 
 /// Returns the pieces of A that it lists itself (tilt_faces()).
 /datum/free_view/proc/own_pieces(obj/structure/A, seen, lift, storey)
@@ -549,6 +584,20 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 			place = upright_place(-half_x, 0, 0, -1)
 	return solid_piece(A, source, "", way & (EAST | WEST) ? "#a8a8a8" : null, place, up, tall, storey, -0.02)
 
+/// Brings the doors in line with the walls, when those have been cut away or put back.
+/datum/free_view/proc/look_doors(list/angles, each)
+	var/list/fresh = list()
+	var/list/gone = list()
+	var/list/sets = list()
+	var/seen = sides_seen()
+	for (var/atom/A as anything in solids)
+		if (istype(A, /obj/structure/simple_door) && !QDELETED(A) && A.loc)
+			solid_look(A, TILT_SHAPE_DOOR, seen, solids, angles, each, sets, fresh, gone, FALSE)
+	if (gone.len)
+		owner.images -= gone
+	if (fresh.len)
+		owner.images += fresh
+
 /// Brings solid thing A's pieces up to date and marks it kept. seen: the sides that face the viewer (sides_seen()).
 /datum/free_view/proc/solid_look(atom/A, shape, seen, list/kept, list/angles, each, list/sets, list/fresh, list/gone, reorder)
 	var/list/had = solids[A]
@@ -560,6 +609,8 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 		key += ",[on_climb(A)]"
 	if (shape == TILT_SHAPE_PIT)
 		key += pit_key(A)
+	if (shape == TILT_SHAPE_DOOR)
+		key += ",[door_in_wall(A)],[door_way(A)]"
 	if ((shape == TILT_SHAPE_TABLE || shape == TILT_SHAPE_FACE) && had && looks % 3 && findtext(had[SOLID_REC_KEY], key, 1, length(key) + 1))
 		key = had[SOLID_REC_KEY]
 	else if (shape == TILT_SHAPE_TABLE || shape == TILT_SHAPE_FACE)
@@ -577,6 +628,8 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 	if (had)
 		for (var/list/piece in had[SOLID_REC_PIECES])
 			gone += piece[1]
+		if (shape == TILT_SHAPE_DOOR && had[SOLID_REC_LOOK] != A.appearance)
+			door_moved(A.loc)
 	var/list/pieces = solid_pieces(A, shape, seen)
 	kept[A] = list(A.appearance, key, pieces)
 	for (var/list/piece in pieces)

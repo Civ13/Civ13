@@ -316,6 +316,7 @@ Stand next to the wheel and click it to open the helm. A ship starts with its **
 | **Sails** | Hoists or takes in the sails on every mast. |
 | **Engine** | Turns the engine on or off. |
 | **Increase / Decrease Speed** | Engine speed: slow, half and full. Decreasing from slow stops the ship, and decreasing again turns the engine off. |
+| **Helm displays** | Opens a bigger window with her [HELM and CHART pages](#building-your-own-hull). |
 
 **To set sail:** hoist the sails, then lift the anchor.
 
@@ -821,6 +822,8 @@ Click the tiller to sail:
 - **CHART:** a plot around her with the ships, boats and aircraft her lookout sees and the harbours on this sea, with a key to make for a berth. **Click the chart to lay a line there.** It goes round what lies between and tacks under sail, like a Ctrl+clicked passage, but she stays as she is until you choose **Follow the line**. Each leg shows its heading, length and time, and her outline is drawn at each turn. The shaded fan is how far off the line she could be: a better compass aboard makes it narrower. **Add places** makes your next clicks carry the line on, up to 12 places. While she follows a line, the longer one is laid beside it and she keeps to the old one until you choose **Follow the line** again. **Anchor at the end** drops anchor there instead of only stopping. Channels between [leading marks](#leading-marks) are drawn as a dashed line, with a key to come in by each.
 
 The keys give the same orders as the tiller's menu, with the same rules.
+
+A modular ship has **HELM** and **CHART** too: press **Helm displays** in the window of her wheel. Her HELM page has a telegraph only when she has an engine, keys for the sails and the engine, and **Q**/**E** move her rudder a step.
 
 - **Sails:** with nothing to drive her she is poled along at slow ahead. Craft a **ship mast** (15 planks, vehicle parts), stand it on one of her floors and rig a **small sail** on it (click the mast with the sail). With the wind across her, one rigged mast gives half ahead to a hull of up to **31 tiles**, two masts up to 62, and so on. Running straight before the wind a mast drives 23 tiles, and pointing into it hardly any: in irons a hull under sail alone only drifts (see [Sailing and the wind](#sailing-and-the-wind)). The tiller tells you how many sails are drawing, how the wind stands to her and the best speed she makes. Sails are set while she is under way and furled at anchor, and need no fuel.
 - **Oars:** craft **rowing benches** (6 planks each, Oared Ships) and set them on her floors. Someone sitting on a bench (drag yourself onto it) rows when she is under way. Each manned bench pushes **4 tiles** of hull, and oars count toward full ahead as well as half ahead, so seven benches row a 13-tile galley at full ahead. Rowing tires the rowers: slow ahead can be kept up for as long as you like, half ahead wears a crew out over a few minutes and full ahead in about two. A rower who is spent stops pulling and she loses way, so change rowers or ease off and let them rest. On a [voyage](#voyages-to-new-lands) oars are no faster than sails.
@@ -1358,7 +1361,9 @@ To have the land beyond ready before you get there, click the tiller and choose 
 2. She stops there and sails on over it, once an awake sailor is aboard and nothing keeps her. After a landfall a ship you built waits at the next edge until her crew have rested. A ship with a wheel needs somebody at it.
 3. She comes out in the next sea, waits for her crew and carries on.
 
-CHART and the wheel show where she is bound. Any order that takes the helm back from a passage drops the plan, and so does **Drop the voyage**. If she cannot sail on for two minutes, or finds no clear water to an edge, the plan ends and she tells you why.
+If she lies stopped with her anchor up, the helm rings slow ahead. A ship with a wheel waits until her sails are hoisted or her engine runs.
+
+CHART and the wheel show where she is bound. A rudder or heading order, going astern, the anchor or another spot drops the plan, also while she waits at an edge or for her crew, and so does **Drop the voyage**. If she cannot sail on for two minutes, or finds no clear water to an edge, the plan ends and she tells you why.
 
 - **Gaia and Greenland** are islands in the Atlantic, each ringed by a box of breakers. Sail against the breakers to come out on that side of the island, and off any edge of the island to come out beside it in the Atlantic.
 - **The Arctic and the Southern Ocean** go all the way round the world: sail off one end and she comes out at the other end of the same ocean.
@@ -1477,7 +1482,7 @@ A moored ship holds the berth until she next moves: weigh anchor and sail and sh
 
 ### Staying at the helm
 
-A passage, a line on the chart, a channel or a voyage to another land is steered by whoever stands at the tiller or wheel. Walk away and she holds her line for 20 seconds, then leaves it and keeps her heading. After a crossing you have a minute to get back to the helm.
+A passage, a line on the chart, a channel or a voyage to another land is steered by whoever stands at the tiller or wheel, or sits in the driver's seat of a ship that has one. Walk away and she holds her line for 20 seconds, then leaves it and keeps her heading. After a crossing you have a minute to get back to the helm.
 
 From the **industrial age** on, a ship under engine has a steering engine that holds her on the line with nobody at the helm.
 

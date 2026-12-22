@@ -395,17 +395,17 @@ var/global/list/human_tile_slides_pending = null
 		if (H.human_tile_slide_pending_time > 0)
 			animate(H, pixel_w = 0, pixel_z = 0, time = H.human_tile_slide_pending_time, flags = H.human_tile_slide_pending_flags)
 			H.human_tile_slide_pending_time = 0
-		// A lunge after the slide, so the client draws it from the slide's start, not a tile ahead.
-		if (H.human_tile_lunge_pending)
-			H.human_tile_lunge_pending = FALSE
-			H.attack_lunge_draw(H.human_tile_lunge_x, H.human_tile_lunge_y)
-		// A fall or stand-up last, after the slide's replace (body_motion_posture_change).
+		// A fall or stand-up after the slide's replace and before the lunge, which its ANIMATION_END_NOW would end (body_motion_posture_change).
 		if (H.body_motion_posture_kind)
 			var/kind = H.body_motion_posture_kind
 			H.body_motion_posture_kind = 0
 			H.body_motion_posture_draw(H.body_motion_posture_from, H.body_motion_posture_to, kind)
 			H.body_motion_posture_from = null
 			H.body_motion_posture_to = null
+		// A lunge after the slide, so the client draws it from the slide's start, not a tile ahead.
+		if (H.human_tile_lunge_pending)
+			H.human_tile_lunge_pending = FALSE
+			H.attack_lunge_draw(H.human_tile_lunge_x, H.human_tile_lunge_y)
 
 // A lunge animated in the tick a step's slide is flushed was drawn from pixel_w 0
 // on the new tile: a whole tile ahead (Sekigahara trace). It waits for the flush too.

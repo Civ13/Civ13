@@ -2659,6 +2659,7 @@
 #include "code\modules\naval\vessel_lower_storeys.dm"
 #include "code\modules\naval\vessel_storeys.dm"
 #include "code\modules\naval\voyage_plan.dm"
+#include "code\modules\naval\wheel_mfd.dm"
 #include "code\modules\projectiles\__projectiles.dm"
 #include "code\modules\projectiles\_ammo_casing.dm"
 #include "code\modules\projectiles\ammo_crafting.dm"

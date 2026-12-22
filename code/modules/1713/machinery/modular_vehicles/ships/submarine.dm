@@ -310,6 +310,7 @@ var/global/list/ship_axes = list()
 		qdel(voyage_plan)
 	if (passage)
 		passage.finish(null)
+	chart_clear()
 	return ..()
 
 /// Prints the boat's contacts to user.

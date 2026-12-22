@@ -107,6 +107,9 @@
 	offset_turn = null
 	SET_WEAK(offset_turn_by, null)
 	. = ..()
+	// It takes the helm back from a passage too.
+	if (. && (tdir == "left" || tdir == "right"))
+		steer_goal_end()
 	// An ordered turn (wheel or tow) squares her free heading on her new facing.
 	if (. && steer_heading != null && (tdir == "left" || tdir == "right"))
 		steer_square()
