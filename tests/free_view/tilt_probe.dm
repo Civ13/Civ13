@@ -183,16 +183,39 @@ var/tilt_runtime_error = FALSE
 			var/first = 0
 			var/last = 0
 			for (var/x = 1 to 32)
-				for (var/y = 1 to 32)
-					if (drawn.GetPixel(x, y))
-						first = first || x
-						last = x
-						break
+				if (drawn.GetPixel(x, 16))
+					first = first || x
+					last = x
 			// cardinal is north, south, east, west. A piece's tenth is where its middle is.
 			var/list/east = pieces[4][10]
 			var/list/west = pieces[5][10]
 			tilt_check(east[1] == last - 16 && west[1] == first - 17, "and those meet it ([kind]: [west[1]] to [east[1]], its top [first - 17] to [last - 16])")
 		qdel(flat_top)
+	// Two by two, it has a leg at each corner only, from behind and from the sides too. Its front is its own picture.
+	var/list/four = list()
+	for (var/turf/place in block(here, locate(here.x + 1, here.y + 1, here.z)))
+		four += new /obj/structure/table/glass(place)
+	for (var/obj/structure/table/one in four)
+		one.update_icon()
+	for (var/way in list(NORTH, EAST, WEST))
+		for (var/obj/structure/table/one in four)
+			if (tilt_joined(one, way, /obj/structure/table))
+				continue
+			var/list/pieces = S.solid_pieces(one, TILT_SHAPE_TABLE, way)
+			var/image/panel = pieces[2][1]
+			var/icon/drawn = icon(panel.icon, panel.icon_state)
+			var/left = tilt_joined(one, turn(way, -90), /obj/structure/table)
+			// The lowest row has the feet, near the ends, and nothing between.
+			var/feet = ""
+			for (var/x in list(1, 17))
+				var/foot = FALSE
+				for (var/k = 0 to 15)
+					if (drawn.GetPixel(x + k, 2))
+						foot = TRUE
+				feet += foot ? "leg " : "none "
+			tilt_check(pieces.len == 2 && feet == (left ? "none leg " : "leg none "), "a table of four has one leg on the [dir2text(way)] side of [one.x - here.x], [one.y - here.y] ([feet])")
+	for (var/obj/structure/table/one in four)
+		qdel(one)
 	// A railing is placed by the rows of its front, which the client must show from every quarter.
 	var/obj/structure/railing/built/gunwale/rail = new(here)
 	rail.dir = EAST

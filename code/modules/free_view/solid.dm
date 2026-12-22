@@ -243,8 +243,8 @@ var/global/list/tilt_table_cache = null // lazy: picture = list(top, legs)
 		return
 	var/icon/top = icon(from, state, dir, 1)
 	var/icon/skirt = null
-	var/list/art = tilt_art(from, state, dir)
 	if (legs)
+		var/list/art = tilt_art(from, state, dir)
 		var/list/single = tilt_art(from, alone, SOUTH) || art
 		var/first = single ? single[3] : 1
 		skirt = icon(from, state, dir, 1)
@@ -252,8 +252,37 @@ var/global/list/tilt_table_cache = null // lazy: picture = list(top, legs)
 		skirt.Scale(32, 32)
 		top.Crop(1, first + SOLID_LEGS, 32, art ? art[4] : 32)
 		top.Scale(32, 32)
-	. = list(top, skirt, art ? 17 - art[1] : 16, art ? art[2] - 16 : 16, art && !legs ? art[4] - 16 : 16)
+	. = list(top, skirt, tilt_reach(top, WEST), tilt_reach(top, EAST), tilt_reach(top, NORTH))
 	tilt_table_cache[key] = .
+
+/// Returns a side of a table, made from the front of such a table with none beside it (alone). left, right: whether the table goes on there, so that end has no leg.
+/proc/tilt_table_side(from, alone, left, right)
+	var/icon/whole = tilt_table_art(from, alone, SOUTH, TRUE, alone)[2]
+	if (!left && !right)
+		return whole
+	var/key = "\ref[from]|[alone]|side [!!left][!!right]"
+	. = tilt_table_cache[key]
+	if (.)
+		return
+	var/icon/between = icon(whole)
+	between.Crop(16, 1, 17, 32)
+	between.Scale(32, 32)
+	var/icon/half = icon(right ? between : whole)
+	half.Crop(17, 1, 32, 32)
+	half.Crop(-15, 1, 16, 32) // back to a tile's width, on its right
+	var/icon/side = icon(left ? between : whole)
+	side.Crop(1, 1, 16, 32)
+	side.Crop(1, 1, 32, 32)
+	side.Blend(half, ICON_OVERLAY)
+	tilt_table_cache[key] = side
+	return side
+
+/// Returns how many pixels picture I reaches from the middle of its tile that way, or half a tile when nothing is there. Straight through the middle, since the feet of some tables stick out at the corners.
+/proc/tilt_reach(icon/I, way)
+	for (var/n = 16, n >= 1, n--)
+		if (I.GetPixel(way == EAST ? 16 + n : way == WEST ? 17 - n : 16, way == NORTH ? 16 + n : 16))
+			return n
+	return 16
 
 var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back, rear, middle, width, height of the back)
 
@@ -385,7 +414,10 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 			for (var/way in cardinal)
 				if (!(seen & way) || (way == SOUTH ? front : tilt_joined(A, way, /obj/structure/table)))
 					continue
-				. += list(solid_side(A, art[2] || art[1], way, way == WEST ? art[3] : art[4], way == NORTH ? art[5] : 16, lift, SOLID_TABLE_UP, storey))
+				var/side = art[2]
+				if (!bed && way != SOUTH) // from the viewer's left to right, that is from a quarter turn left of way
+					side = tilt_table_side(A.icon, initial(A.icon_state), tilt_joined(A, turn(way, -90), /obj/structure/table), tilt_joined(A, turn(way, 90), /obj/structure/table))
+				. += list(solid_side(A, side || art[1], way, way == WEST ? art[3] : art[4], way == NORTH ? art[5] : 16, lift, SOLID_TABLE_UP, storey))
 		if (TILT_SHAPE_BOX)
 			var/list/art = tilt_art(A.icon, A.icon_state, SOUTH)
 			if (!art)

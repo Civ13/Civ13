@@ -25693,6 +25693,7 @@
 ":tilt_own_light": ["atom/A", "Returns whether A keeps its own colour on a tilted screen, whatever the light on its tile."],
 ":tilt_pit_depth": ["turf/floor/trench/T", "Returns how many pixels deep trench T is to its floor or water, or 0 where it is bridged."],
 ":tilt_place_turned": ["list/place, degrees", "Returns a face's place (tilt_face_matrix()) turned clockwise by so many degrees about the middle of its tile."],
+":tilt_reach": ["icon/I, way", "Returns how many pixels picture I reaches from the middle of its tile that way, or half a tile when nothing is there. Straight through the middle, since the feet of some tables stick out at the corners."],
 ":tilt_seat_end": ["atom/A, dir", "Returns seat A's picture from the side filling a tile, or null when it is drawn for one direction only."],
 ":tilt_sight": ["turf/T, list/hidden", "Returns whether the player sees T, or the wall that stands on it, by the pictures their line of sight hides."],
 ":tilt_sofa_art": ["front, behind", "Returns a seat's pictures, each filling a tile: list(its front, its seat, the front of its back, its rear, how far its middle is from the tile's, its width, how tall its back is), or null for an empty picture. front and behind: its pictures from there."],
