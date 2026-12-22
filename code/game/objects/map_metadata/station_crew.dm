@@ -4,7 +4,8 @@
 // traitors (code/modules/station_traitor). The station is a sealed set of
 // rooms in open space (compartments, open_space_eva), built by
 // tests/station_crew/build_map.py into maps/EFT/station_crew.dmm.
-// Selected by name (station_crew) like Train Raid; not in a vote rotation yet.
+// In the PvE map vote (code/processes/mapswap.dm). Not in civ13.dme: the map
+// switch puts it there. Extended below is selected by name.
 
 #define STATION_CREW_TRAITOR_DELAY (5 MINUTES)
 

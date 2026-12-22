@@ -888,7 +888,7 @@ var/global/list/los_active_contexts
 		return LOS_DENY
 	if (target == body)
 		return LOS_SELF
-	if ((!isturf(target) && !isturf(target.loc)) || target.z != S.eye_z || !target.alpha || target.invisibility > body.see_invisible)
+	if ((!isturf(target) && !isturf(target.loc)) || target.z != S.eye_z || (!target.alpha && !los_dancing(target)) || target.invisibility > body.see_invisible)
 		return LOS_DENY
 	var/target_tile_x = target.x - S.eye_x
 	var/target_tile_y = target.y - S.eye_y
@@ -996,6 +996,14 @@ var/global/list/los_active_contexts
 		if (los_turf_blocks_sight(beside_x, null, deck) && los_turf_blocks_sight(beside_y, null, deck) && !los_under_own_floor(body, beside_x) && !los_under_own_floor(body, beside_y))
 			return FALSE
 	return target.Adjacent(body)
+
+/// Returns whether target is someone drawn with moving limbs (dancing.dm): their own picture is see-through, but they are in
+/// plain sight.
+/proc/los_dancing(atom/target)
+	if (!ishuman(target))
+		return FALSE
+	var/mob/living/human/dancer = target
+	return dancer.dance_rig && dancer.dance_rig.kept_alpha > 0
 
 // A tree on the viewer's own tile: since trees block only at their trunk
 // (wild.dm fit_trunk_bounds) a human can stand beside it. BYOND's own view
