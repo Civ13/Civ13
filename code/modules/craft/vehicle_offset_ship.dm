@@ -99,13 +99,13 @@
 	// Her own free heading's quarter turn (naval/ship_free_steer.dm) goes through at once.
 	if ((tdir == "left" || tdir == "right") && !steer_quartering && !transforming_vehicle && offset_mover && (offset_mover.ox || offset_mover.oy) && (moving || offset_coast > 0) && vehicle_offset_drives())
 		offset_turn = tdir
-		offset_turn_by = user
+		SET_WEAK(offset_turn_by, user)
 		return TRUE
 	// Her free heading's own quarter turn leaves a held wheel turn waiting.
 	if (steer_quartering)
 		return ..()
 	offset_turn = null
-	offset_turn_by = null
+	SET_WEAK(offset_turn_by, null)
 	. = ..()
 	// An ordered turn (wheel or tow) squares her free heading on her new facing.
 	if (. && steer_heading != null && (tdir == "left" || tdir == "right"))
@@ -119,7 +119,7 @@
 	var/tdir = offset_turn
 	var/mob/user = offset_turn_by
 	offset_turn = null
-	offset_turn_by = null
+	SET_WEAK(offset_turn_by, null)
 	if (QDELETED(user))
 		user = null
 	return do_matrix(dir, tdir == "left" ? TURN_LEFT(dir) : TURN_RIGHT(dir), tdir, user)

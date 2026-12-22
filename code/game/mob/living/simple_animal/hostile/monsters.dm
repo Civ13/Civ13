@@ -294,7 +294,6 @@
 	stop_automated_movement = TRUE
 	stance = HOSTILE_STANCE_IDLE
 	behaviour = "none"
-	var/mob/living/human/creator_player = null
 	var/disguise_type = "crate"
 
 /mob/living/simple_animal/hostile/fata_morgana/New()

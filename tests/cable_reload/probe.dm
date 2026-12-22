@@ -26,6 +26,12 @@
 /proc/cable_reload_joined(obj/structure/cable/A, obj/structure/cable/B)
 	return A && B && (B in A.connections) && (A in B.connections)
 
+/proc/cable_reload_strung()
+	. = 0
+	for (var/obj/structure/phonecable/C in locate(1, 5, 1))
+		if (!QDELETED(C))
+			.++
+
 /world
 	hub = ""
 	hub_password = ""
@@ -108,6 +114,19 @@
 	J.junction_pairs.Cut()
 	G.powersource = null
 
+	// Utility poles string one cable a gap, also over a save that holds repeats.
+	for (var/x in list(1, 4))
+		new /obj/structure/phoneline(locate(x, 5, 1))
+	cable_reload_check(cable_reload_strung() == 1, "two poles string one cable ([cable_reload_strung()])")
+	new /obj/structure/phonecable/horizontal(locate(1, 5, 1))
+	var/obj/structure/radiorecorder/tape = new(locate(6, 1, 1))
+	tape.on = TRUE
+	tape.storedphrases += "testing"
+	var/obj/structure/radio/set_beside = new(locate(5, 1, 1))
+	set_beside.transmitter = TRUE
+	set_beside.transmitter_on = TRUE
+	set_beside.powerneeded = 0
+
 	cable_reload_check(map_storage.Save_World(), "production whole-world export succeeds: [map_storage.last_error]")
 	cable_reload_check(map_storage.validate_world_save(), "production preflight accepts the save: [map_storage.last_error]")
 	map_storage.ClearMap()
@@ -131,6 +150,10 @@
 	G.enabled = TRUE
 	G.settle_generation()
 	cable_reload_check(b4.powerflow == 10, "after load, supply reaches the far end of the branch ([b4.powerflow])")
+	cable_reload_check(cable_reload_strung() == 1, "after load, the gap still has one cable ([cable_reload_strung()])")
+	tape = locate(/obj/structure/radiorecorder) in locate(6, 1, 1)
+	// The world's error hook fails the probe if playing with no speaker is an error.
+	cable_reload_check(tape && tape.on && tape.bdrunning && !tape.owner, "a recorder left on keeps running after load without its speaker")
 	// The live repair joins a grid whose links went missing at runtime.
 	for (var/obj/structure/cable/C in list(r1, r2, r3, r4, b2, b3, b4))
 		C.connections -= list(r1, r2, r3, r4, b2, b3, b4)

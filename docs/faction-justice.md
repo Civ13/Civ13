@@ -118,8 +118,12 @@ Sentences:
   item on the record. Coins and what the debtor carries are never taken.
 - **Garnishment of stakes:** when ordering distraint the judge may garnish up to 49% of one
   company per order (never more than the debtor holds). It is listed on the stock market at the
-  court's price; the price goes to the creditor, not the debtor. Unsold after 7 days, it passes to
-  the creditor's character at that price (settled when someone collects at the strongbox).
+  court's price; the price goes to the creditor up to what is still owed, and the debtor keeps the
+  rest. Unsold after 7 days, as much of it as the debt still covers passes to the creditor's character
+  at that price (settled when someone collects at the strongbox). If the judgment is paid first, the
+  stake comes off the market.
+- **Paying at the strongbox** takes only the coins a fine or judgment needs from the hand and gives
+  change. Change for a fine comes from the coins in the box.
 
 ## Custody (`code/game/mob/groups/faction_custody.dm`)
 

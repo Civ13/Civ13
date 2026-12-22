@@ -477,7 +477,7 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 /obj/structure/vehicle_project_part/Destroy()
 	if (workshop)
 		workshop.project_frames -= src
-		workshop = null
+		SET_WEAK(workshop, null)
 	return ..()
 
 /obj/structure/vehicle_project_part/examine(mob/user, distance)
@@ -500,7 +500,7 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 /// Removes all project frame markers from the bay.
 /obj/structure/car_workshop/proc/clear_project_frames()
 	for (var/obj/structure/vehicle_project_part/F in project_frames.Copy())
-		F.workshop = null
+		SET_WEAK_ON(F, workshop, null)
 		qdel(F)
 	project_frames = list()
 
@@ -667,7 +667,7 @@ var/global/list/vehicle_project_wheel_cache = list() // wheel and seat looks by 
 		// Rank 1 is the back row.
 		var/rank = back - text2num(C[2]) + 1
 		var/obj/structure/vehicle_project_part/F = new(T)
-		F.workshop = src
+		SET_WEAK_ON(F, workshop, src)
 		project_frames += F
 		var/frame_path = null
 		for (var/path in layout[coords])

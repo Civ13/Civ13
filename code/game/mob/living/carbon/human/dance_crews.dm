@@ -13,6 +13,8 @@
 	/// The middle of the group in pixels, from the map's corner.
 	var/mid_x = 0
 	var/mid_y = 0
+	/// The way the whole group faces: that of its first dancer.
+	var/home = SOUTH
 	/// Pixels between neighbours.
 	var/gap = 30
 
@@ -33,6 +35,8 @@
 		R.dance = "crew"
 		R.crew = C
 		R.beat = beat
+		if (!C.rigs.len)
+			C.home = dance_facing(H.dir)
 		C.rigs += R
 		C.mid_x += H.x * 32
 		C.mid_y += H.y * 32
@@ -137,12 +141,13 @@
 		if (part.len > 4 && part[5] && part[6] == R.slot)
 			move = part[5]
 			at = list(0, 0)
+		at = dance_turned(at[1], at[2], dir2angle(home) - 180)
 		at[1] += own_x
 		at[2] += own_y
 		var/late = part[4] * (R.slot - 1)
 		var/list/steps = list()
 		if (late)
-			steps += list(list(late, "ease", SOUTH, dance_pose(rl = 6, ll = 6)))
+			steps += list(list(late, "ease", home, dance_pose(rl = 6, ll = 6)))
 		steps += dance_filled(move, R, part[2] - late)
 		// Over the first two beats of a part the dancer goes from their last spot to the new one.
 		var/gone = 0

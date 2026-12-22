@@ -197,8 +197,9 @@ var/global/wall_bulk_placement = FALSE
 	// A bulk placer (the zombie city generator) refreshes the level's
 	// overlays once after placing thousands of walls instead of per wall.
 	if (!wall_bulk_placement)
+		// Queued, so a row of walls placed at once refreshes each tile once.
 		for (var/atom/movable/lighting_overlay/L in view(7*3, src))
-			L.update_overlay()
+			L.queue_update()
 
 /turf/wall/Del()
 	for (var/obj/roof/R in range(2, src))

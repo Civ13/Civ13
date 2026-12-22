@@ -460,7 +460,7 @@
 /obj/structure/sink/well/proc/well_retire_previous_lining(obj/structure/sink/S)
 	var/obj/structure/sink/well/old = S
 	if (istype(old) && old != src && old.dug_depth && dug_depth && isturf(loc) && old.loc == loc)
-		old.well_reline_receiver = src
+		SET_WEAK_ON(old, well_reline_receiver, src)
 	qdel(S)
 
 /obj/structure/sink/well/examine(mob/user, distance = -1)
@@ -1063,7 +1063,7 @@
 	var/obj/structure/well_fitting/retained
 	if (!QDELETED(well_reline_receiver) && well_reline_receiver != src && well_reline_receiver.dug_depth && well_reline_receiver.loc == loc && isturf(loc))
 		retained = well_fitting()
-	well_reline_receiver = null
+	SET_WEAK(well_reline_receiver, null)
 	for (var/obj/structure/well_fitting/F in storey_contents(loc, src))
 		if (F != retained)
 			qdel(F)

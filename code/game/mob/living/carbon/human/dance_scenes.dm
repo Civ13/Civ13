@@ -9,7 +9,7 @@
 /// Returns one round of one of the dances in this file.
 /proc/dance_scene_steps(dance, obj/effect/dance_rig/R)
 	. = list()
-	var/f = R.facing == WEST ? -1 : 1
+	var/f = R.home == WEST ? -1 : 1
 	switch (dance)
 		if ("stomp clap")
 			// Stomp, stomp, clap and a rest.
@@ -30,7 +30,7 @@
 			A["r_short"] = 3
 			var/list/M = dance_pose(ra = 34, re = 10, la = 34, le = 10, rl = 2, ll = 2)
 			. += dance_again(dance_sides(list(list(0.5, "out", 0, A), list(0.5, "in", 0, M))), 2)
-			.[1] = list(0.5, "out", R.facing, A, "stride slow")
+			.[1] = list(0.5, "out", R.home, A, "stride slow")
 		if ("crab walk")
 			// Knees wide, claws up, scuttling four beats to one side and four back.
 			for (var/way in list(1, -1))
@@ -55,7 +55,7 @@
 			// Hands up at the chest, knees knocking, looking about, backing off a tile every four beats.
 			var/list/A = dance_pose(ra = 34, re = 100, la = 26, le = 106, rl = 16, rk = -30, ll = -6, lk = -12, lean = f * -5, head = f * 8, x = 0.6)
 			var/list/B = dance_pose(ra = 30, re = 106, la = 32, le = 98, rl = 8, rk = -20, ll = 8, lk = -20, lean = f * -3, head = f * -6, x = -0.6)
-			if (!(R.facing & (EAST | WEST)))
+			if (!(R.home & (EAST | WEST)))
 				A = dance_pose(ra = 36, re = -122, la = 30, le = -116, rl = 14, rk = -36, ll = 2, lk = -8, hip = 1, lean = 3, head = 9, x = 0.6)
 				B = dance_pose(ra = 30, re = -116, la = 34, le = -122, rl = -4, rk = 6, ll = -4, lk = 6, lean = -2, head = -9, x = -0.6)
 			for (var/i = 1 to 4)

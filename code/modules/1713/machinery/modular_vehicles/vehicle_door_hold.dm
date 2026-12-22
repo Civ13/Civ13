@@ -288,7 +288,7 @@
 		return FALSE
 	holder = user
 	door_frame = F
-	F.door_hold = src
+	SET_WEAK_ON(F, door_hold, src)
 	hold_started = world.time
 	strain_time = world.time
 	name = "[F.name] door"
@@ -365,7 +365,7 @@
 	if (H)
 		GLOB.moved_event.unregister(H, src, /obj/item/car_door_hold/proc/holder_moved)
 	if (door_frame && door_frame.door_hold == src)
-		door_frame.door_hold = null
+		SET_WEAK_ON(door_frame, door_hold, null)
 	holder = null
 	door_frame = null
 	if (H && (H.l_hand == src || H.r_hand == src))

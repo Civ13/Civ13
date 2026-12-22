@@ -21,6 +21,18 @@ var/global/persistence_load_recovery_required = FALSE
 	return
 var/global/datum/probe_activity/player_activity = new
 var/global/character_slots_max = 3
+/obj/structure/noticeboard
+	var/work_order_faction
+/obj/structure/noticeboard/proc/work_orders_register()
+	return
+/obj/map_metadata/proc/reshare_faction_plans()
+	return
+/proc/faction_towns_changed()
+	return
+/proc/faction_work_board(faction)
+	return null
+/mob/living/human/var/colony_origin = null
+/mob/living/human/var/colony_origin_leader = FALSE
 /proc/province_rename_faction(old_name, new_name)
 	return
 /obj/map_metadata/proc/coin_issuer_rename(old_name, new_name)

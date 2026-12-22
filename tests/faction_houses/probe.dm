@@ -95,3 +95,12 @@
 	var/list/xia = roster_row("Alpha", "xia")
 	check(islist(xia) && xia[1] == now - 200*H && xia[2] == now - 10*H && !roster_row("Alpha", "@2xia"), "slot rows merge into the house row")
 	check(roster_row("Gamma", "yan") && map.faction_house_pledge("yan") == "Gamma", "a slot-only row becomes its house's")
+
+	// Discord, agent and managed accounts keep their places; broken keys and guests do not.
+	var/list/kept_keys = list("d:123456789012345678", "agent@ada", "managed@bob")
+	for (var/key in kept_keys + list("d:12", "Bad Key", "guest123"))
+		rosters["Gamma"][key] = list(now - 10*H, now - 1*H)
+	map.faction_roster_normalize()
+	for (var/key in kept_keys)
+		check(roster_row("Gamma", key), "[key] keeps its place on the roster")
+	check(!roster_row("Gamma", "d:12") && !roster_row("Gamma", "Bad Key") && !roster_row("Gamma", "guest123"), "malformed and guest keys leave the roster")

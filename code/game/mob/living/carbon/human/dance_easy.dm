@@ -50,8 +50,8 @@
 /// Returns one round of one of the dances in this file.
 /proc/dance_easy_steps(dance, obj/effect/dance_rig/R)
 	. = list()
-	var/side = R.facing & (EAST | WEST)
-	var/f = R.facing == WEST ? -1 : 1
+	var/side = R.home & (EAST | WEST)
+	var/f = R.home == WEST ? -1 : 1
 	var/cup = R.cup_side()
 	var/list/still = dance_keep_cup(dance_pose(ra = 4, la = 4), cup, side)
 	switch (dance)
@@ -75,10 +75,10 @@
 		if ("stroll")
 			// Two steps a bar of two beats: the same picture as the walk, on the spot.
 			for (var/i = 1 to 16)
-				. += list(list(0.25, "line", 0, limb_gait_pose("stroll", i * 45, R.facing, cup)))
+				. += list(list(0.25, "line", 0, limb_gait_pose("stroll", i * 45, R.home, cup)))
 		if ("panic run")
 			for (var/i = 1 to 8)
-				. += list(list(0.25, "line", 0, limb_gait_pose("panic run", i * 90, R.facing, null)))
+				. += list(list(0.25, "line", 0, limb_gait_pose("panic run", i * 90, R.home, null)))
 		if ("lean back")
 			// Bends back from the knees, lets it pass over, and comes up again.
 			var/list/under = side ? dance_pose(ra = 40, re = 26, la = -38, le = -8, rl = 46, rk = -98, ll = 34, lk = -88, lean = f * -50, head = f * 10) : dance_pose(ra = 74, re = 10, la = 74, le = 10, rl = 44, rk = -86, ll = 44, lk = -86, nod = 2, squash = 0.2)

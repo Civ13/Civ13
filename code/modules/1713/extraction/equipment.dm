@@ -261,8 +261,8 @@ var/global/extraction_identity_sequence = 0
 		for (var/key in scalars)
 			var/value = scalars[key]
 			if (!(key in allowed) || (!isnull(value) && !isnum(value) && !istext(value)) || (istext(value) && length(value) > 2048)) return FALSE
-			var/list/text_fields = list("name", "desc", "color", "icon_state", "item_state", "serial", "btype", "material_key", "tool_head_material", "tool_handle_material", "material_name", "attachment_type", "cable_color", "vehicle_id", "tag_name", "tag_faction")
-			if (!isnull(value) && (key in text_fields ? !istext(value) : !isnum(value))) return FALSE
+			var/list/text_fields = list("name", "desc", "color", "icon_state", "item_state", "serial", "btype", "material_key", "tool_head_material", "tool_handle_material", "material_name", "cable_color", "vehicle_id", "tag_name", "tag_faction")
+			if (!isnull(value) && ((key in text_fields) ? !istext(value) : !isnum(value))) return FALSE
 		if (ispath(path, /obj/item/weapon/material) && !get_material_by_name(scalars["material_key"])) return FALSE
 		var/carry = extraction_consumables()[path]
 		if (carry == EXTRACTION_CARRY_STACK)

@@ -36,7 +36,7 @@ class FactionHousesSource(unittest.TestCase):
                           '/obj/map_metadata/proc/faction_roster_add(', '/obj/map_metadata/proc/faction_roster_remove('):
             self.assertIn('account = faction_house_of_key(account)', run.recruitment.proc_text(ROSTER, signature))
         normalize = run.recruitment.proc_text(ROSTER, '/obj/map_metadata/proc/faction_roster_normalize(')
-        self.assertLess(normalize.index('faction_house_normalize()'), normalize.index('ckey(account) != account'))
+        self.assertLess(normalize.index('faction_house_normalize()'), normalize.index('!persistence_owner_valid(account)'))
         touch = run.recruitment.proc_text(ROSTER, '/obj/map_metadata/proc/faction_roster_touch(')
         self.assertLess(touch.index('faction_house_follow(H, pledge)'), touch.index('faction_roster_add(H.civilization, house)'))
         self.assertIn('faction_house_rename(old_name, new_name)', ROSTER)

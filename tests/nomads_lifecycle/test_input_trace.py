@@ -273,6 +273,16 @@ class InputTrace(unittest.TestCase):
         ):
             self.assertEqual(prior.count(approved), count, 'approved ball link: ' + approved)
             prior = prior.replace(approved, plain)
+        # #10290 moves the limbs along: a kick names its motion, and using what is
+        # in the hand plays that thing's own. Neither changes where the click goes.
+        for approved, label in (
+            ('\t\t\t\tH.limb_blow_next = "kick"\n', 'kick motion'),
+            ('\t\tif (ishuman(src))\n'
+             '\t\t\tvar/mob/living/human/user = src\n'
+             '\t\t\tuser.limb_use(W)\n', 'use motion'),
+        ):
+            self.assertEqual(prior.count(approved), 1, 'approved ' + label)
+            prior = prior.replace(approved, '')
         # The storey lookup check wants a reason on whole-tile lookups (tools/storeys).
         approved_storey_note = " // any storey: a noose knows who hangs from it"
         self.assertEqual(prior.count(approved_storey_note), 1, 'storey lookup note')

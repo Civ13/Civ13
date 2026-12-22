@@ -766,11 +766,11 @@
 	if (chase_applies() && chase_give_up_distance > 0 && get_dist(src, attacker) >= chase_give_up_distance)
 		animal_flee_attacker(attacker)
 		return FALSE
-	provoked_by = attacker
+	SET_WEAK(provoked_by, attacker)
 	// Being hurt starts a fresh chase, even of a target it gave up on.
 	if (chase_given_up_on == attacker)
 		chase_forgive()
-	chase_target = null
+	SET_WEAK(chase_target, null)
 	end_food_distraction()
 	stop_feeding()
 	if (!target_mob || target_mob.stat == DEAD || !within_reach(src, target_mob))
@@ -966,7 +966,7 @@
 	return chase_give_up_tiles > 0 && uses_paced_bites() && !client && !istype(src, /mob/living/simple_animal/hostile/commanded)
 
 /mob/living/simple_animal/proc/chase_reset()
-	chase_target = target_mob
+	SET_WEAK(chase_target, target_mob)
 	chase_last_turf = get_turf(src)
 	chase_tiles = 0
 
@@ -990,9 +990,9 @@
 	return TRUE
 
 /mob/living/simple_animal/proc/chase_give_up()
-	chase_given_up_on = target_mob
+	SET_WEAK(chase_given_up_on, target_mob)
 	chase_given_up_until = world.time + chase_give_up_cooldown
-	chase_target = null
+	SET_WEAK(chase_target, null)
 	chase_last_turf = null
 	chase_tiles = 0
 	custom_emote(1, "gives up the chase.")
@@ -1014,9 +1014,9 @@
 	stop_feeding()
 	if (target_mob == attacker)
 		LoseTarget()
-	chase_given_up_on = attacker
+	SET_WEAK(chase_given_up_on, attacker)
 	chase_given_up_until = world.time + chase_give_up_cooldown
-	chase_target = null
+	SET_WEAK(chase_target, null)
 	var/flee_distance = chase_give_up_distance + 5
 	if (npc_subtile_flee_enabled && npc_subtile_enabled)
 		var/list/flee_receipt = list()
@@ -1031,14 +1031,14 @@
 	return TRUE
 
 /mob/living/simple_animal/proc/chase_forgive()
-	chase_given_up_on = null
+	SET_WEAK(chase_given_up_on, null)
 	chase_given_up_until = 0
 
 /mob/living/simple_animal/proc/LoseTarget()
 	if (npc_subtile_pursuit_enabled)
 		npc_subtile_stop_pursuit()
-	provoked_by = null
-	chase_target = null
+	SET_WEAK(provoked_by, null)
+	SET_WEAK(chase_target, null)
 	stance = HOSTILE_STANCE_IDLE
 	npc_set_combat_target(null)
 	walk(src, FALSE)

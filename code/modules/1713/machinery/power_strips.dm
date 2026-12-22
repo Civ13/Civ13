@@ -46,7 +46,7 @@
 /// Finds the nearest power point that can feed this strip and takes its cable. Returns TRUE when fed.
 /obj/structure/power_point/power_strip/proc/find_feed()
 	if (!feed_ok(feed))
-		feed = null
+		SET_WEAK(feed, null)
 		var/best_dist = 0
 		for (var/obj/structure/power_point/P in power_points)
 			if (P.z != z)
@@ -55,7 +55,7 @@
 			if (feed && distance >= best_dist)
 				continue
 			if (feed_ok(P))
-				feed = P
+				SET_WEAK(feed, P)
 				best_dist = distance
 	SET_LAZY(powersource, feed ? feed.powersource : null)
 	return feed ? TRUE : FALSE
@@ -79,7 +79,7 @@
 /obj/structure/power_point/power_strip/detach_cable()
 	var/list/previous = served.Copy()
 	release_all()
-	feed = null
+	SET_WEAK(feed, null)
 	SET_LAZY(powersource, null)
 	update_icon()
 	for (var/obj/O in previous)
@@ -92,7 +92,7 @@
 	release_all()
 	if (powersource)
 		powersource.connections -= src
-	feed = null
+	SET_WEAK(feed, null)
 	SET_LAZY(powersource, null)
 	update_icon()
 	// Outlets come back on load too; plug in once they have.
