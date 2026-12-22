@@ -2,15 +2,15 @@
 """Draw the concert stage gear: speakers, lights, truss, decks and light beams.
 
 Plain scripted pixel work with Pillow; nothing is random, so a rerun writes the
-same bytes. Four sheets:
+same bytes. The sheets:
 
   icons/obj/concert.dmi        32x32  small gear, stage deck, truss, hand items
   icons/obj/concert_tall.dmi   32x64  speaker towers, screen, stands, racks
-  icons/obj/concert_wide.dmi   64x32  DJ decks, sound desk, lighting desk
-  icons/effects/concert_light.dmi  320x320  beam and pool, white, tinted in game
+  icons/obj/concert_wide.dmi   64x32  DJ decks, desks, drum kit, stage keyboard
+  icons/effects/concert_light.dmi  320x320  beam, laser fan and pool, white, tinted in game
 
-Nothing here is striped, checkered or flashing: the lamps only have an off and a
-lit picture, and all movement is slow and done in game (concert_gear.dm).
+The lamps only have an off and a lit picture; all movement is done in game
+(concert_gear.dm).
 
   python3 tests/sprites/create_concert.py                  write the sheets
   python3 tests/sprites/create_concert.py --check          compare with the sheets
@@ -428,6 +428,92 @@ def headphones():
     return c
 
 
+def electric_bass():
+    """The four-string bass: a long neck up to the right, laid like the game's electric guitar so it is held the same way."""
+    c = Pic()
+    body, dark, light = (44, 74, 128), (28, 46, 84), (84, 122, 184)
+    c.disc(10, 22, 6.4, INK, 5.6)
+    c.disc(14.5, 18.5, 4.6, INK, 4.2)
+    c.disc(10, 22, 5.4, body, 4.6)
+    c.disc(14.5, 18.5, 3.6, body, 3.2)
+    c.disc(8.6, 20.4, 2.4, light, 1.6)
+    c.disc(11.5, 24.4, 3, dark, 1.4)
+    c.p(15, 23, INK)
+    for i in range(13):
+        x, y = 15 + i, 17 - i
+        c.p(x - 1, y, INK)
+        c.p(x + 1, y + 1, INK)
+        c.p(x, y, (176, 128, 78))
+        c.p(x, y + 1, (132, 92, 54))
+    for x, y in ((27, 3), (29, 5), (26, 5), (30, 3)):
+        c.p(x, y, STEEL)
+    c.rect(27, 4, 29, 5, INK)
+    c.rect(28, 3, 29, 4, (92, 62, 40))
+    for i in range(6):
+        c.p(9 + i, 22 - i, STEEL_HI)
+    c.line(11, 18, 14, 21, INK)
+    return c
+
+
+def mic_stand():
+    """A microphone on a straight stand with a round foot."""
+    c = Pic()
+    c.disc(15.5, 28.5, 5.6, INK, 2)
+    c.disc(15.5, 28, 4.6, STEEL_LO, 1.2)
+    c.rect(15, 9, 16, 27, STEEL_LO)
+    c.rect(15, 9, 15, 27, STEEL)
+    c.rect(14, 18, 17, 19, INK)
+    c.rect(14, 5, 17, 9, INK)
+    c.disc(15.5, 4, 2.6, INK)
+    c.disc(15.5, 4, 1.7, STEEL)
+    c.p(15, 3, STEEL_HI)
+    return c
+
+
+def strobe(on):
+    """A wide flash lamp on a short bracket."""
+    c = Pic()
+    c.rect(8, 26, 23, 28, INK)
+    c.rect(9, 26, 22, 26, STEEL_LO)
+    c.box(4, 14, 27, 25, CASE)
+    c.rect(6, 16, 25, 23, INK)
+    c.rect(7, 17, 24, 22, LAMP_ON if on else (118, 124, 138))
+    c.rect(8, 19, 23, 20, (255, 255, 252) if on else (168, 174, 186))
+    c.shadow(7, 24, 29)
+    return c
+
+
+def laser(on):
+    """A small laser projector hung from a clamp, with a slit it throws a fan of thin beams from."""
+    c = Pic()
+    c.rect(14, 5, 17, 8, STEEL_LO)
+    c.box(7, 9, 24, 21, CASE)
+    for y in (12, 14):
+        c.rect(9, y, 14, y, CASE_LO)
+    c.rect(16, 12, 22, 13, INK)
+    c.rect(10, 17, 21, 19, INK)
+    c.rect(11, 18, 20, 18, (214, 255, 226) if on else (62, 84, 74))
+    c.p(18, 12, (112, 196, 120) if on else CASE_HI)
+    return c
+
+
+def led_strip(on):
+    """-> four pictures of a line of small lamps along an edge of the tile, white, tinted in game."""
+    tone, rim = ((244, 244, 250), (196, 196, 208)) if on else ((84, 86, 96), (56, 58, 66))
+    out = []
+    for d in "SNEW":
+        c = Pic()
+        if d in "SN":
+            y = 28 if d == "S" else 6
+            c.rect(0, y, 31, y + 1, tone)
+            c.rect(0, y + 2, 31, y + 2, rim)
+        else:
+            x = 29 if d == "E" else 1
+            c.rect(x, 0, x + 1, 31, tone)
+        out.append(c.im)
+    return out
+
+
 # ---------------------------------------------------------------- 32x64
 def tower():
     """Two mid-high cabinets on a sub."""
@@ -611,6 +697,75 @@ def desk(kind, on):
     return c
 
 
+def drum_kit():
+    """A five-piece kit seen from the crowd, the drummer behind it. It has no striking parts of its own: the arms do that."""
+    c = Pic(64, 32)
+    shell, light, dark = (128, 40, 58), (176, 70, 88), (86, 26, 42)
+    skin, edge = (206, 202, 194), (164, 160, 154)
+    # Stands first, behind everything.
+    for x, top in ((10, 12), (17, 4), (47, 4)):
+        c.rect(x, top, x, 29, STEEL_LO)
+        c.line(x, 25, x - 4, 30, STEEL_LO)
+        c.line(x, 25, x + 4, 30, STEEL_LO)
+
+    def drum(x0, x1, top, low, cy):
+        """A drum standing upright: skin above, shell below."""
+        mid, rx = (x0 + x1) / 2, (x1 - x0) / 2
+        c.rect(x0 - 1, top + cy, x1 + 1, low, INK)
+        c.disc(mid, low, rx + 1, INK, cy + 1)
+        c.disc(mid, low - 1, rx, dark, cy)
+        c.rect(x0, top + cy, x1, low - 1, shell)
+        c.rect(x0 + 1, top + cy, x0 + 2, low - 1, light)
+        c.rect(x1 - 1, top + cy, x1, low - 1, dark)
+        c.disc(mid, top + cy, rx + 1, INK, cy + 1)
+        c.disc(mid, top + cy, rx, edge, cy)
+        c.disc(mid, top + cy, rx - 1, skin, cy - 0.7)
+
+    drum(13, 23, 14, 23, 2)      # snare, to the crowd's left
+    drum(43, 54, 14, 27, 2)      # floor tom
+    # The bass drum lies on its side with its plain front head to the crowd.
+    c.disc(32.5, 20.5, 11, INK)
+    c.disc(32.5, 20.5, 10, light)
+    c.disc(32.5, 20.5, 9, shell)
+    c.disc(32.5, 20.5, 7.8, INK)
+    c.disc(32.5, 20.5, 7.1, (58, 56, 66))
+    c.disc(31, 19, 4, (68, 66, 78))
+    for x in (22, 43):
+        c.line(x, 27, x + (-2 if x < 30 else 2), 31, STEEL)
+    drum(23, 31, 5, 11, 2)       # two toms on top of it
+    drum(34, 42, 5, 11, 2)
+    for mid, y, rx in ((10, 11, 5.5), (17, 4, 7), (47, 4, 7.5)):  # hi-hat, crash and ride
+        c.disc(mid, y, rx + 0.8, INK, 1.9)
+        c.disc(mid, y, rx, (176, 142, 62), 1.1)
+        c.rect(int(mid - rx * 0.6), y - 1, int(mid), y - 1, (214, 184, 104))
+        c.p(mid, y - 1, STEEL_HI)
+    c.rect(5, 13, 15, 13, (138, 108, 46))
+    c.shadow(6, 58, 31)
+    return c
+
+
+def stage_keyboard():
+    """A long keyboard on a crossed stand, seen from the crowd: its back, with the keys along the player's side."""
+    c = Pic(64, 32)
+    for x0, x1 in ((14, 46), (46, 14)):
+        c.line(x0, 14, x1, 30, INK)
+        c.line(x0 + 1, 14, x1 + 1, 30, STEEL_LO)
+        c.line(x0 + 2, 14, x1 + 2, 30, INK)
+    c.rect(10, 30, 20, 31, INK)
+    c.rect(42, 30, 52, 31, INK)
+    c.box(4, 3, 59, 14, CASE)
+    c.rect(6, 4, 57, 6, (218, 218, 212))   # keys, foreshortened
+    for x in range(8, 57, 5):
+        c.rect(x, 4, x + 1, 5, (52, 52, 60))
+    c.rect(6, 7, 57, 7, INK)
+    c.rect(24, 9, 39, 12, INK)
+    c.rect(25, 10, 38, 11, (72, 128, 150))
+    for x in (9, 13, 17, 44, 48, 52):
+        c.rect(x, 10, x + 1, 11, STEEL_LO)
+    c.shadow(10, 52, 31)
+    return c
+
+
 # ---------------------------------------------------------------- light, 320x320
 BIG = 320
 
@@ -628,6 +783,25 @@ def beam():
             if off < 1:
                 a = 150 * (1 - off * off) ** 1.6 * (1 - d) ** 0.75 * min(1, d * 12 + 0.35)
                 px[x, y] = (255, 255, 255, int(a))
+    return im
+
+
+def laser_fan():
+    """Seven thin beams in a fan, hanging down from the middle like the soft beam."""
+    big = Image.new("L", (BIG * 2, BIG * 2), 0)
+    draw = ImageDraw.Draw(big)
+    for i in range(-3, 4):
+        a = math.radians(i * 9)
+        draw.line((BIG, BIG, BIG + math.sin(a) * BIG * 0.98, BIG + math.cos(a) * BIG * 0.98), fill=235, width=3)
+    small = big.resize((BIG, BIG), Image.BOX)
+    im = Image.new("RGBA", (BIG, BIG), (255, 255, 255, 0))
+    src, px = small.load(), im.load()
+    mid = BIG / 2 - 0.5
+    for y in range(BIG // 2, BIG):
+        for x in range(BIG):
+            if src[x, y]:
+                r = math.hypot(x - mid, y - mid) / (BIG / 2)
+                px[x, y] = (255, 255, 255, int(src[x, y] * max(0, 1 - r) ** 0.4))
     return im
 
 
@@ -662,6 +836,9 @@ def sheets():
             ("gallery_front_post_a", 4, gallery_front("a")), ("gallery_front_post_b", 4, gallery_front("b")),
             one("mirror_ball", mirror_ball()), one("confetti", confetti()),
             one("glow_stick", glow_stick(False)), one("glow_stick_on", glow_stick(True)), one("headphones", headphones()),
+            one("electric_bass", electric_bass()), one("mic_stand", mic_stand()),
+            one("strobe", strobe(False)), one("strobe_on", strobe(True)), one("laser", laser(False)), one("laser_on", laser(True)),
+            ("led_strip", 4, led_strip(False)), ("led_strip_on", 4, led_strip(True)),
         ]),
         "icons/obj/concert_tall.dmi": (32, 64, [
             one("tower", tower()), one("line_array", line_array()),
@@ -674,8 +851,9 @@ def sheets():
             one("dj_decks", dj_decks(False)), one("dj_decks_on", dj_decks(True)),
             one("sound_desk", desk("sound", False)), one("sound_desk_on", desk("sound", True)),
             one("light_desk", desk("light", False)), one("light_desk_on", desk("light", True)),
+            one("drum_kit", drum_kit()), one("stage_keyboard", stage_keyboard()),
         ]),
-        "icons/effects/concert_light.dmi": (BIG, BIG, [("beam", 1, [beam()]), ("pool", 1, [pool()])]),
+        "icons/effects/concert_light.dmi": (BIG, BIG, [("beam", 1, [beam()]), ("laser", 1, [laser_fan()]), ("pool", 1, [pool()])]),
     }
 
 

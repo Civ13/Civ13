@@ -16,8 +16,9 @@ rave video: it is not in any vote list and has no round mode.
   python3 tests/rave_venue/build_map.py --check    fail if they are stale
   python3 tests/rave_venue/build_map.py --fold DEVTOOLS --byond BIN   write the folded map too
 
-No floor is checkered or boldly striped, and every stage light only sweeps and
-fades (code/modules/1713/concert_gear.dm). Keep both.
+A lighting rig hangs over the middle at the height of the second gallery: truss
+with a catwalk beside every length of it, so that each lamp can be reached on
+foot. The band stands on the stage in front of the video screen.
 """
 from __future__ import annotations
 
@@ -72,6 +73,9 @@ K = {
     # rooms
     "o": ["clothes"], "l": ["locker"], "k": ["shelf", "box"], "n": ["wtable", "desklamp"], "E": ["medbed"], "Z": ["toilet:4"],
     "N": ["sink:8"], "L": ["=" + C + "light_desk"], "q": ["wtable", "=" + S + "modular_computer/desktop"], "P": ["piano"],
+    # the band
+    "&": ["=" + C + "drum_kit"], "$": ["=" + S + "piano/stage_keyboard"], "|": ["=" + C + "mic_stand"], "?": ["=" + S + "postwar_appliance/guitar_amp"],
+    "%": ["=/obj/covers/catwalk/dark"],
     "v": ["bin"], "A": ["aid"], "y": ["workbench"], "d": ["toolrack"],
     # ways up
     "R": ["stair_up"], "r": ["stair_down"],
@@ -82,7 +86,7 @@ K = {
     "g": ["ahu"], "G": ["watertank"], "Y": ["dish"], "F": ["bench"], "M": ["=" + S + "lamp/lamp_big/alwayson"],
     ".": [], "_": [], ",": [], ":": [],
 }
-WAYS_OUT_OF_FLOOR = {".", ",", ":", "b", "^", "u", "F", "R", "r", "s", "S", "z", "1", "2", "3", "w", "h", "i", "E", "Z", "_", "(", ")", ";"}
+WAYS_OUT_OF_FLOOR = {".", ",", ":", "b", "^", "u", "F", "R", "r", "s", "S", "z", "1", "2", "3", "w", "h", "i", "E", "Z", "_", "(", ")", ";", "%", "|", "?"}
 
 # ---------------------------------------------------------------- storey 0: the street, the floor and the stage
 BACK = [  # dressing room | crew room | loading dock
@@ -100,10 +104,10 @@ FLOOR_0 = [  # bar | stage and dance floor | booths
     ("#l...oo", "a..f....h.....f..a", "..lll.#"),
     ("##+####", "..................", "#####+#"),
     ("#D.Cb..", "X,,[YYYYYYYYYY],,X", "..sSSz#"),
-    ("#K.Cb.H", "U,*,,,,,,,,,,,,*,U", "I..TT.#"),
-    ("#J.C...", "U,,+,,,,B_,,,,+,,U", "..1223#"),
-    ("#K.Cb.I", "X,w,,w,,,,,,w,,w,X", "..p..p#"),
-    ("#/.Cb..", "x------,,,,------x", "H.sSSz#"),
+    ("#K.Cb.H", "U*??,,,,,,,,,,,,*U", "I..TT.#"),
+    ("#J.C...", "U,+,,&,,B_,,$,,+,U", "..1223#"),
+    ("#K.Cb.I", "X,w,,,,w,,w,,,,w,X", "..p..p#"),
+    ("#/.Cb..", "x------,|,,------x", "H.sSSz#"),
     ("#K.C..H", "xxxxxx.,,,,.xxxxxx", "b..TT.#"),
     ("#K.Cb..", "::::::x,,,,x::::::", "I.1223#"),
     ("#J.Cb.I", "::::::x----x::::::", "..pmcp#"),
@@ -172,11 +176,13 @@ BACK_2 = [  # rehearsal room | store | workshop
     ("#.SS..t..+", "....66.....", "#........R#"),
     ("#p......p#", "p..ff....ap", "#aa6..ll.v#"),
 ]
-SIDE_2 = ["p..", "t.!", ".r.", "^.H", "t.b", "u..", "..H", "j.!", "..b", "t.H", "u.b", "p..", "k.!", "t.H", "p.b"]
+SIDE_2 = ["p..", "t.!", ".r.", "^.H", "t.b", "u..", "..H", "j.!", "..b", "t.H", "u.b", "p.H", "k.!", "u.b", "t.H"]
+CATWALKS = (28, 15)  # rows of the rig's two catwalks, each open to the gallery at both ends
 FLOOR_2 = [
     ("#k.a...", "ff.6.kk...kk..6.ff", "...a.k#"),
     ("#......", "..;..........;....", "......#"),
-] + [("#" + side + "   ", " " * 18, "   " + side[::-1].replace("j", "e").replace("k", "m") + "#") for side in SIDE_2]
+] + [("#" + side + ("%" if y in CATWALKS else " ") * 3, ("%" if y in CATWALKS else " ") * 18, ("%" if y in CATWALKS else " ") * 3 + side[::-1].replace("j", "e").replace("k", "m") + "#")
+      for y, side in zip(range(28, 13, -1), SIDE_2)]
 DOORS_S2 = "##+##======================##+##"
 FRONT_2 = [
     "#...sSSz...ee..ee..ee...sSSz...#",
@@ -260,7 +266,7 @@ def rows(level, ytop, lines, floor, area, room=None):
             elif ch == "G" and level.z == 1:
                 level.put(x, y, FLOOR["steel"], INSIDE, [STATION["gdoor"]], "+")
             else:
-                level.put(x, y, FLOOR.get(fl, FLOOR["concrete"]), INSIDE, special(level, ch, c, y, FINISH.get(fl)), ch)
+                level.put(x, y, FLOOR.get(fl, FLOOR["concrete"]), INSIDE, special(level, ch, c, y, None if ch == "%" else FINISH.get(fl)), ch)
 
 
 def special(level, ch, c, y, finish=None):
@@ -277,11 +283,11 @@ def special(level, ch, c, y, finish=None):
     if finish and not out:
         out.append(finish)
     if ch == "[":
-        return out + [lamp("screen/left", 0, VIOLET, SEA, ROSE)]
+        return out + [lamp("panel/screen/left", 0, VIOLET, SEA, ROSE)]
     if ch == "]":
-        return out + [lamp("screen/right", 0, VIOLET, SEA, ROSE)]
+        return out + [lamp("panel/screen/right", 0.92, VIOLET, SEA, ROSE)]
     if ch == "Y" and level.z == 1:
-        return out + [lamp("screen", 0, VIOLET, SEA, ROSE)]
+        return out + [lamp("panel/screen", (c - 10) / 12, VIOLET, SEA, ROSE)]
     if ch == "*":
         return out + [lamp("stand", 0.1 if c < 16 else 0.6, ROSE, VIOLET, INDIGO)]
     if ch == "+":
@@ -302,7 +308,18 @@ def rails(level, xs, ys, kind):
                 continue
             for d, (dx, dy) in ((1, (0, 1)), (2, (0, -1)), (4, (1, 0)), (8, (-1, 0))):
                 if level.char.get((x + dx, y + dy)) == " ":
-                    level.add(x, y, thing("=" + kind, dir=d))
+                    level.add(x, y, thing("=" + (PIPE if level.char[x, y] == "%" else kind), dir=d))
+
+
+def strips(level, xs, ys, start):
+    """Light strips along the front of a gallery. The lower one starts first, so a chase climbs the building."""
+    for x in xs:
+        for y in ys:
+            if level.char.get((x, y), " ") in " #=+%":
+                continue
+            for d, (dx, dy) in ((1, (0, 1)), (2, (0, -1)), (4, (1, 0)), (8, (-1, 0))):
+                if level.char.get((x + dx, y + dy)) == " ":
+                    level.add(x, y, lamp("panel/strip", round(start + 0.3 * (30 - y) / 16, 2), VIOLET, ROSE, SEA, dir=d))
 
 
 def wall_lights(level):
@@ -407,21 +424,38 @@ def build():
     rows(second, 30, FLOOR_2, lambda c, y: "steel" if y >= 29 else "wood", INSIDE)
     rows(second, 13, [DOORS_S2] + FRONT_2 + [STREET_1], lambda c, y: "black" if c > 6 and y >= 9 else "wood", INSIDE)
 
-    # Truss, hung over the open middle at the height of the second gallery, with its lamps. The back one hangs over the
-    # top of the video screen and the front one over the crowd, so neither crosses the DJ, from above or from the side.
-    for y, up in ((27, 14), (18, 0)):
+    # The rig. Truss runs along both sides of the front catwalk, along the front of the back one, over the top of the
+    # video screen, and down the edge of each side gallery, so every lamp has a walkway next to it. None of it crosses
+    # the band, from above or in a tilted view: that draws the second gallery four rows further back, so the front rig
+    # hangs over the dance floor rather than over the foot of the stage.
+    for y, up in ((27, 14), (16, -12), (14, 12)):
         for c in range(4, 28):
             second.add(BX + c, y, thing("=" + C + "truss", pixel_y=up))
-        for i, c in enumerate((5, 8, 11, 14, 17, 20, 23, 26)):
-            pair = (VIOLET, SEA) if i % 2 == (y == 18) else (ROSE, INDIGO)
-            second.add(BX + c, y, lamp("mover", round((i * 3 + (y == 18) * 4) % 8 / 8, 3), *pair, rest_angle=round((3.5 - i) * -5), pixel_y=up))
+        for i, c in enumerate((5, 7, 10, 12, 19, 21, 24, 26) if y != 14 else (4, 6, 9, 11, 13, 18, 20, 22, 25, 27)):
+            pair = (VIOLET, SEA) if i % 2 == (y == 14) else (ROSE, INDIGO)
+            second.add(BX + c, y, lamp("mover", round((i * 3 + y) % 8 / 8, 3), *pair, rest_angle=round((15.5 - c) * -1.6), pixel_y=up))
+        for c in (9, 22) if y == 27 else (15, 16) if y == 16 else (8, 23):
+            second.add(BX + c, y, thing("=" + C + "light/laser", on=1, head_start=0.25 if c < 16 else 0.75, rest_angle=(15 - c) * -2, pixel_y=up))
+        for c in (14, 17) if y == 27 else () if y == 16 else (5, 15, 16, 26):
+            second.add(BX + c, y, thing("=" + C + "light/strobe", on=1, pixel_y=up))
+    for c, side in ((4, -1), (27, 1)):
+        for y in range(17, 27):
+            second.add(BX + c, y, thing("=" + C + "truss/vertical", pixel_x=side * 12))
+        for i, y in enumerate((18, 21, 23, 25)):
+            second.add(BX + c, y, lamp("mover", round((i * 3 + c) % 8 / 8, 3), AMBER, ROSE, rest_angle=side * 62, pixel_x=side * 12))
     for c in (6, 25):
         second.add(BX + c, 25, thing("=" + C + "line_array", pixel_y=16))
-    second.add(BX + 15, 21, thing("=" + C + "mirror_ball", pixel_x=16))
+    second.add(BX + 15, 18, thing("=" + C + "mirror_ball", pixel_x=16))
+
+    # Lamps at the foot of the stage, so that the singer and the DJ don't stand in the dark between the beams.
+    for c, y in ((14, 20), (17, 20), (13, 23), (18, 23)):
+        ground.add(BX + c, y, lamp("par", c / 31, AMBER, ROSE, VIOLET))
 
     hall_x, hall_y = range(BX + 1, BX + 31), range(14, 31)
     rails(first, hall_x, hall_y, FRONT)
     rails(second, hall_x, hall_y, FRONT)
+    for level, start in ((first, 0.0), (second, 0.4)):
+        strips(level, hall_x, hall_y, start)
     for level in (ground, first, second):
         wall_lights(level)
         house_lights(level)

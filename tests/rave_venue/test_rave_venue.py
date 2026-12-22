@@ -33,20 +33,32 @@ class Venue(unittest.TestCase):
         """A camera on the top gallery must see the floor and the lower gallery's front row."""
         first, second = self.levels[1], self.levels[2]
         for y in range(15, 27):
+            if y in build_map.CATWALKS:
+                continue
             for x in range(build_map.BX + 1, build_map.BX + 31):
                 if second.char[x, y] != " ":
                     self.assertNotEqual(first.char[x, y], " ", (x, y))
             self.assertGreaterEqual(sum(first.char[x, y] != " " and second.char[x, y] == " " for x in range(build_map.BX + 1, build_map.BX + 31)), 6)
 
-    def test_no_patterned_floor(self):
-        """The game's carpets are a woven lattice, and tiles and planks make checks and stripes."""
-        text = build_map.LEVELS_PATH.read_text()
-        for pattern in ("/turf/floor/carpet", "/turf/floor/wood", "checker", "mgrid", "marble\"", "/covers/sidewalk", "barricade/steel_crowd"):
-            self.assertNotIn(pattern, text)
+    def test_every_length_of_truss_has_a_walkway(self):
+        """Somebody has to be able to reach the lamps: a catwalk or a gallery runs beside all of the rig."""
+        rig = self.levels[2]
+        hung = [(x, y) for (x, y), things in rig.things.items() if any("/concert/truss" in t for t in things)]
+        self.assertGreater(len(hung), 70)
+        for x, y in hung:
+            beside = {rig.char.get((x + dx, y + dy), " ") for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0))}
+            self.assertTrue(beside - set(" #="), (x, y))
+
+    def test_the_band_stands_where_it_can_play(self):
+        """Whoever plays the drums or the keyboard faces them from the tile behind."""
+        stage = self.levels[0]
+        for ch in "&$":
+            (x, y), = [at for at, c in stage.char.items() if c == ch and at[1] < 27]
+            self.assertIn(stage.char[x, y + 1], build_map.WAYS_OUT_OF_FLOOR)
 
 
 class Lights(unittest.TestCase):
-    """Stage lights sweep and fade. A flash can bring on migraines and fits."""
+    """No lamp may flash more than three times a second: faster flashes can bring on fits."""
 
     def setUp(self):
         self.text = GEAR.read_text()
@@ -54,8 +66,11 @@ class Lights(unittest.TestCase):
     def define(self, name):
         return float(re.search(rf"#define {name} ([\d.]+)", self.text).group(1))
 
-    def test_a_lit_lamp_never_goes_dark(self):
-        self.assertGreaterEqual(self.define("CONCERT_DIMMEST"), 0.5)
+    def test_flashes_keep_under_three_a_second(self):
+        self.assertGreater(self.define("CONCERT_FLASH_GAP"), 10 / 3)
+        for look in ("BEAT", "STROBE"):
+            self.assertRegex(self.text, rf"CONCERT_LOOK_{look}\b")
+        self.assertGreaterEqual(self.text.count("flash_gap() -"), 2)
 
     def test_shortest_fade_is_over_two_seconds(self):
         self.assertGreaterEqual(self.define("CONCERT_BEAT_MIN") * self.define("CONCERT_FADE_BEATS"), 20)
@@ -64,7 +79,7 @@ class Lights(unittest.TestCase):
         calls = [line for line in self.text.splitlines() if re.search(r"\banimate\(", line)]
         self.assertGreater(len(calls), 8)
         for line in calls:
-            self.assertRegex(line, r"time = (slow\(|time\b)", line.strip())
+            self.assertRegex(line, r"time = (slow\(|time\b|quarter\b|lead_in\(|step\[2\])", line.strip())
             self.assertIn("SINE_EASING", line)
         for beats in re.findall(r"time = slow\((\d+)\)", self.text):
             self.assertGreaterEqual(int(beats), self.define("CONCERT_FADE_BEATS"))

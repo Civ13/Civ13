@@ -6,10 +6,11 @@
 // scene can be run at any speed. A lighting desk sets the beat and the look of
 // every light in its reach.
 //
-// Lights never flash. Every look is made of sweeps and fades that last at least
-// CONCERT_FADE_BEATS beats, a lamp that is on never falls under
-// CONCERT_DIMMEST, and the beat can't be set under CONCERT_BEAT_MIN. Keep it so
-// when adding a look: quick changes of light can bring on migraines and fits.
+// The slow looks are made of sweeps and fades that last at least
+// CONCERT_FADE_BEATS beats. The fast ones hit the beat, but nothing goes from
+// dark to bright more often than once in CONCERT_FLASH_GAP, which is under
+// three times a second: faster flashes can bring on fits. Take the time of
+// every flash from flash_gap().
 //
 // Sprites: tests/sprites/create_concert.py.
 
@@ -19,8 +20,15 @@
 #define CONCERT_BEAT_MIN 3
 /// Fewest beats any sweep or fade lasts.
 #define CONCERT_FADE_BEATS 8
-/// The faintest a lit lamp's beam gets, as a share of its brightest.
+/// Fewest tenths of a second from one flash of a lamp to its next.
+#define CONCERT_FLASH_GAP 3.5
+/// The faintest a lit lamp's beam gets in a slow look, as a share of its brightest.
 #define CONCERT_DIMMEST 0.55
+/// How far a lamp drops between two beats, and between its turns in a chase.
+#define CONCERT_BEAT_LOW 0.3
+#define CONCERT_CHASE_LOW 0.12
+/// Beats in which a chase goes once round.
+#define CONCERT_CHASE_BEATS 8
 /// Tiles from a lighting desk within which it runs the lights.
 #define CONCERT_DESK_REACH 24
 /// Half of the 320 pixel light pictures, less half a tile: puts their middle on the tile.
@@ -30,6 +38,10 @@
 #define CONCERT_LOOK_SWEEP "Slow sweep"
 #define CONCERT_LOOK_WASH "Colour wash"
 #define CONCERT_LOOK_BOTH "Sweep and wash"
+#define CONCERT_LOOK_FAST "Fast sweep"
+#define CONCERT_LOOK_BEAT "Hit the beat"
+#define CONCERT_LOOK_CHASE "Chase"
+#define CONCERT_LOOK_STROBE "Strobe"
 
 /// The light of a stage lamp: this turns, and the picture in it changes colour.
 /obj/effect/concert_beam
@@ -117,6 +129,8 @@
 	icon = 'icons/obj/concert_wide.dmi'
 	icon_state = "dj_decks_on"
 	bound_width = 64
+	pixel_y = 10
+	layer = 4.2
 
 /obj/structure/concert/sound_desk
 	name = "sound desk"
@@ -124,6 +138,65 @@
 	icon = 'icons/obj/concert_wide.dmi'
 	icon_state = "sound_desk_on"
 	bound_width = 64
+
+// ---- the band ----------------------------------------------------------------
+// The arms of whoever plays move by themselves (limb_music.dm). The kit and the
+// keyboard stand in front of their player, who faces them from the tile behind.
+
+/obj/structure/concert/drum_kit
+	name = "drum kit"
+	desc = "A bass drum, a snare, three toms and three cymbals. Stand behind it and use it to play a few bars."
+	icon = 'icons/obj/concert_wide.dmi'
+	icon_state = "drum_kit"
+	pixel_x = -16
+	pixel_y = 13
+	layer = 4.2
+	var/tmp/playing = FALSE
+
+/obj/structure/concert/drum_kit/attack_hand(mob/living/human/H)
+	if (!istype(H) || H.incapacitated() || playing)
+		return
+	if (get_step(H, H.dir) != loc)
+		to_chat(H, SPAN_WARNING("Stand behind the drums, facing them."))
+		return
+	H.visible_message(SPAN_NOTICE("[H] plays a few bars on \the [src]."), SPAN_NOTICE("You play a few bars on \the [src]."))
+	play_bars(H, 16)
+
+/// Has H play this many strokes, one every half beat, as long as they stand at the kit.
+/obj/structure/concert/drum_kit/proc/play_bars(mob/living/human/H, strokes)
+	set waitfor = FALSE
+	playing = TRUE
+	for (var/i = 1 to strokes)
+		if (QDELETED(src) || QDELETED(H) || limb_music_player(src) != H)
+			break
+		limb_music_beat(src, CONCERT_BEAT / 2)
+		playsound(src, 'sound/effects/doorknock2.ogg', 60, FALSE)
+		sleep(CONCERT_BEAT / 2)
+	playing = FALSE
+
+/obj/structure/piano/stage_keyboard
+	name = "stage keyboard"
+	desc = "An electronic keyboard on a crossed stand, light enough for one person to carry on stage."
+	icon = 'icons/obj/concert_wide.dmi'
+	icon_state = "stage_keyboard"
+	pixel_x = -16
+	pixel_y = 15
+	layer = 4.2
+	flammable = FALSE
+
+/obj/item/shamisen/era/guitar/electric/bass
+	name = "electric bass"
+	desc = "A long-necked, four-string electric bass. Unplugged it is barely heard; near a live amplifier it fills a hall."
+	icon = 'icons/obj/concert.dmi'
+	icon_state = "electric_bass"
+
+/obj/structure/concert/mic_stand
+	name = "microphone stand"
+	desc = "A microphone on a straight stand, set to mouth height."
+	icon_state = "mic_stand"
+	density = FALSE
+	layer = 4.2
+	pixel_y = -6
 
 // ---- staging -----------------------------------------------------------------
 
@@ -320,6 +393,18 @@
 		vis_contents -= beam
 		QDEL_NULL(beam)
 
+/// Returns the time from one flash to the next: a beat, or as many as it takes to keep to CONCERT_FLASH_GAP.
+/obj/structure/concert/light/proc/flash_gap()
+	return max(beat, CONCERT_BEAT_MIN) * ceil(CONCERT_FLASH_GAP / max(beat, CONCERT_BEAT_MIN))
+
+/// Returns how long the lamp takes to go over to a new look: the slow looks ease in, the fast ones start on the next beat.
+/obj/structure/concert/light/proc/lead_in()
+	return look in list(CONCERT_LOOK_FAST, CONCERT_LOOK_BEAT, CONCERT_LOOK_CHASE, CONCERT_LOOK_STROBE) ? max(beat, CONCERT_BEAT_MIN) : slow(CONCERT_FADE_BEATS)
+
+/// Returns TRUE when the lamp's look moves it from side to side.
+/obj/structure/concert/light/proc/sweeps()
+	return swing && (look in list(CONCERT_LOOK_SWEEP, CONCERT_LOOK_BOTH, CONCERT_LOOK_FAST))
+
 /// Lights the lamp, coming up over eight beats.
 /obj/structure/concert/light/proc/switch_on()
 	on = TRUE
@@ -330,8 +415,7 @@
 	vis_contents += beam
 	beam.alpha = 0
 	beam.transform = turn(matrix(), rest_angle + start_angle())
-	beam.glow.color = fade[first_colour()]
-	beam.glow.alpha = 255 * CONCERT_DIMMEST
+	beam.glow.color = tint(fade[first_colour()], CONCERT_DIMMEST)
 	animate(beam, alpha = 255, time = slow(CONCERT_FADE_BEATS), easing = SINE_EASING)
 	set_light(lit_range, lit_power, blend_colours(fade))
 	begin_loops()
@@ -356,51 +440,83 @@
 		b += hex2num(copytext(c, 6, 8))
 	return rgb(r / L.len, g / L.len, b / L.len)
 
+/// Returns a colour at this share of its brightness.
+/obj/structure/concert/light/proc/tint(colour, share)
+	return rgb(hex2num(copytext(colour, 2, 4)) * share, hex2num(copytext(colour, 4, 6)) * share, hex2num(copytext(colour, 6, 8)) * share)
+
 /// Returns the angle from its rest that its sweep starts at.
 /obj/structure/concert/light/proc/start_angle()
-	return swing && (look == CONCERT_LOOK_SWEEP || look == CONCERT_LOOK_BOTH) ? sin(head_start * 360) * swing : 0
+	return sweeps() ? sin(head_start * 360) * swing : 0
 
 /// Returns the place in the palette that its wash starts at.
 /obj/structure/concert/light/proc/first_colour()
 	return 1 + round(head_start * length(palette())) % length(palette())
 
-/// Moves the lamp to where its look starts over eight beats, so that a new cue never jumps, then begins the look.
+/// Moves the lamp to where its look starts, so that a new cue never jumps, then begins the look.
 /obj/structure/concert/light/proc/run_look()
 	if (!beam)
 		return
 	var/list/fade = palette()
-	var/time = slow(CONCERT_FADE_BEATS)
+	var/time = lead_in()
 	animate(beam, transform = turn(matrix(), rest_angle + start_angle()), alpha = 255, time = time, easing = SINE_EASING)
-	animate(beam.glow, color = fade[first_colour()], alpha = 255 * CONCERT_DIMMEST, time = time, easing = SINE_EASING)
+	animate(beam.glow, color = tint(fade[first_colour()], CONCERT_DIMMEST), time = time, easing = SINE_EASING)
 	addtimer(CALLBACK(src, PROC_REF(begin_loops), ++cue_run), time)
 
-/// Starts the endless sweep and wash of its look from where the lamp stands now. A run that a later cue overtook does nothing.
+/// Starts the endless moves and colours of its look from where the lamp stands now. A run that a later cue overtook does nothing.
 /obj/structure/concert/light/proc/begin_loops(run = cue_run)
 	if (!beam || !on || run != cue_run)
 		return
-	var/list/fade = palette()
-	if (swing && (look == CONCERT_LOOK_SWEEP || look == CONCERT_LOOK_BOTH))
+	if (sweeps())
 		// Out to one side, across to the other, back to where it began.
 		var/start = start_angle()
 		var/way = head_start < 0.25 || head_start >= 0.75 ? 1 : -1
-		animate(beam, transform = turn(matrix(), rest_angle + swing * way), time = slow(8 * abs(way - start / swing)), easing = SINE_EASING, loop = -1, flags = ANIMATION_PARALLEL)
-		animate(transform = turn(matrix(), rest_angle - swing * way), time = slow(16), easing = SINE_EASING)
-		animate(transform = turn(matrix(), rest_angle + start), time = slow(8 * abs(way + start / swing)), easing = SINE_EASING)
-	var/obj/effect/concert_glow/glow = beam.glow
-	if (fade.len < 2 || (look != CONCERT_LOOK_WASH && look != CONCERT_LOOK_BOTH))
-		animate(glow, alpha = 255, time = slow(CONCERT_FADE_BEATS), easing = SINE_EASING)
-		return
-	// From colour to colour, brightest halfway through each. It ends as it starts, so the loop has no seam.
-	var/first = first_colour()
-	for (var/i = 1 to fade.len)
-		var/from = fade[(first + i - 2) % fade.len + 1]
-		var/onto = fade[(first + i - 1) % fade.len + 1]
-		var/halfway = blend_colours(list(from, onto))
-		if (i == 1)
-			animate(glow, color = halfway, alpha = 255, time = slow(8), easing = SINE_EASING, loop = -1)
+		var/quarter = look == CONCERT_LOOK_FAST ? 2 * max(beat, CONCERT_BEAT_MIN) : slow(8)
+		animate(beam, transform = turn(matrix(), rest_angle + swing * way), time = quarter * abs(way - start / swing), easing = SINE_EASING, loop = -1, flags = ANIMATION_PARALLEL)
+		animate(transform = turn(matrix(), rest_angle - swing * way), time = quarter * 2, easing = SINE_EASING)
+		animate(transform = turn(matrix(), rest_angle + start), time = quarter * abs(way + start / swing), easing = SINE_EASING)
+	play_steps(beam.glow, colour_steps())
+
+/// Runs a list of list(colour, time) on A over and over.
+/obj/structure/concert/light/proc/play_steps(atom/A, list/steps)
+	var/first = TRUE
+	for (var/list/step in steps)
+		if (first)
+			animate(A, color = step[1], time = step[2], easing = SINE_EASING, loop = steps.len > 1 ? -1 : 1)
 		else
-			animate(color = halfway, alpha = 255, time = slow(8), easing = SINE_EASING)
-		animate(color = onto, alpha = 255 * CONCERT_DIMMEST, time = slow(8), easing = SINE_EASING)
+			animate(color = step[1], time = step[2], easing = SINE_EASING)
+		first = FALSE
+
+/// Returns the colours of its look as a list of list(colour, time), which ends as it starts so that the loop has no seam.
+/obj/structure/concert/light/proc/colour_steps()
+	. = list()
+	var/list/fade = palette()
+	var/first = first_colour()
+	var/tick = max(beat, CONCERT_BEAT_MIN)
+	switch (look)
+		if (CONCERT_LOOK_STILL, CONCERT_LOOK_SWEEP)
+			. += list(list(fade[first], slow(CONCERT_FADE_BEATS)))
+		if (CONCERT_LOOK_STROBE)
+			// The strobes flash; the other lamps stand back so that they show.
+			. += list(list(tint(fade[first], CONCERT_BEAT_LOW), tick))
+		if (CONCERT_LOOK_BEAT)
+			for (var/i = 1 to fade.len)
+				var/c = fade[(first + i - 2) % fade.len + 1]
+				. += list(list(c, 0.5), list(tint(c, CONCERT_BEAT_LOW), flash_gap() - 0.5))
+		if (CONCERT_LOOK_CHASE)
+			// Every lamp has the same turn, begun later the further along it hangs.
+			var/round_time = max(CONCERT_CHASE_BEATS * tick, flash_gap())
+			var/wait = head_start * (round_time - 3 * tick)
+			for (var/c in fade)
+				. += list(list(tint(c, CONCERT_CHASE_LOW), wait), list(c, tick / 2), list(tint(c, CONCERT_CHASE_LOW), tick * 2.5), list(tint(c, CONCERT_CHASE_LOW), round_time - 3 * tick - wait))
+		if (CONCERT_LOOK_FAST)
+			for (var/i = 1 to fade.len)
+				. += list(list(fade[(first + i - 1) % fade.len + 1], 4 * tick))
+		else
+			// From colour to colour, brightest halfway through each.
+			for (var/i = 1 to fade.len)
+				var/from = fade[(first + i - 2) % fade.len + 1]
+				var/onto = fade[(first + i - 1) % fade.len + 1]
+				. += list(list(blend_colours(list(from, onto)), slow(8)), list(tint(onto, CONCERT_DIMMEST), slow(8)))
 
 /// Sets the beat and look, as a lighting desk does.
 /obj/structure/concert/light/proc/take_cue(new_look, new_beat)
@@ -475,59 +591,109 @@
 	update_icon()
 	set_light(lit_range, lit_power, blend_colours(palette()))
 
-/obj/structure/concert/light/screen
-	name = "video screen"
-	desc = "A panel of a large video screen. It fades from one colour to the next."
-	icon = 'icons/obj/concert_tall.dmi'
-	icon_state = "screen_m"
-	base_state = "screen_m"
-	density = TRUE
+/// A light that is its own lamp: its picture is tinted, coming up from near black, and it throws no beam.
+/obj/structure/concert/light/panel
 	throws = null
-	lit_range = 3
-	lit_power = 0.7
 
-/obj/structure/concert/light/screen/left
-	icon_state = "screen_l"
-	base_state = "screen_l"
-
-/obj/structure/concert/light/screen/right
-	icon_state = "screen_r"
-	base_state = "screen_r"
-
-// A screen is its own lamp: the panel's picture is tinted, coming up from near black.
-/obj/structure/concert/light/screen/switch_on()
+/obj/structure/concert/light/panel/switch_on()
 	on = TRUE
 	color = "#202024"
 	update_icon()
-	set_light(lit_range, lit_power, blend_colours(palette()))
+	if (lit_range)
+		set_light(lit_range, lit_power, blend_colours(palette()))
 	run_look()
 
-/obj/structure/concert/light/screen/switch_off()
+/obj/structure/concert/light/panel/switch_off()
 	on = FALSE
 	set_light(0)
 	animate(src, color = "#202024", time = slow(CONCERT_FADE_BEATS), easing = SINE_EASING)
 	addtimer(CALLBACK(src, PROC_REF(go_dark), ++cue_run), slow(CONCERT_FADE_BEATS))
 
 /// Shows the dead panel once the picture has faded.
-/obj/structure/concert/light/screen/proc/go_dark(run)
+/obj/structure/concert/light/panel/proc/go_dark(run)
 	if (on || run != cue_run)
 		return
 	color = null
 	update_icon()
 
-/obj/structure/concert/light/screen/run_look()
+/obj/structure/concert/light/panel/run_look()
 	var/list/fade = palette()
-	animate(src, color = fade[first_colour()], time = slow(CONCERT_FADE_BEATS), easing = SINE_EASING)
-	addtimer(CALLBACK(src, PROC_REF(begin_loops), ++cue_run), slow(CONCERT_FADE_BEATS))
+	animate(src, color = tint(fade[first_colour()], CONCERT_DIMMEST), time = lead_in(), easing = SINE_EASING)
+	addtimer(CALLBACK(src, PROC_REF(begin_loops), ++cue_run), lead_in())
 
-/obj/structure/concert/light/screen/begin_loops(run = cue_run)
-	var/list/fade = palette()
-	if (!on || run != cue_run || fade.len < 2 || look == CONCERT_LOOK_STILL || look == CONCERT_LOOK_SWEEP)
-		return
-	var/first = first_colour()
-	animate(src, color = fade[first % fade.len + 1], time = slow(16), easing = SINE_EASING, loop = -1)
-	for (var/i = 2 to fade.len)
-		animate(color = fade[(first + i - 1) % fade.len + 1], time = slow(16), easing = SINE_EASING)
+/obj/structure/concert/light/panel/begin_loops(run = cue_run)
+	if (on && run == cue_run)
+		play_steps(src, colour_steps())
+
+/obj/structure/concert/light/panel/screen
+	name = "video screen"
+	desc = "A panel of a large video screen. It fades from one colour to the next."
+	icon = 'icons/obj/concert_tall.dmi'
+	icon_state = "screen_m"
+	base_state = "screen_m"
+	density = TRUE
+	lit_range = 3
+	lit_power = 0.7
+
+/obj/structure/concert/light/panel/screen/left
+	icon_state = "screen_l"
+	base_state = "screen_l"
+
+/obj/structure/concert/light/panel/screen/right
+	icon_state = "screen_r"
+	base_state = "screen_r"
+
+/// A line of small lamps along one edge of a floor. In a chase the head start sets which gallery lights first.
+/obj/structure/concert/light/panel/strip
+	name = "light strip"
+	desc = "A line of small coloured lamps along the front of a gallery."
+	icon_state = "led_strip"
+	base_state = "led_strip"
+	plane = CONCERT_LIGHT_PLANE
+	lit_range = 0
+
+/obj/structure/concert/light/strobe
+	name = "strobe light"
+	desc = "A wide, very bright flash lamp. It stays dark until the lighting desk calls for it."
+	icon_state = "strobe"
+	base_state = "strobe"
+	lamp_y = -4
+	colours = list("#FFFFFF")
+
+/obj/structure/concert/light/strobe/update_icon()
+	icon_state = on && look == CONCERT_LOOK_STROBE ? "strobe_on" : "strobe"
+
+/obj/structure/concert/light/strobe/switch_on()
+	on = TRUE
+	update_icon()
+	drop_beam()
+	beam = new(null, throws, lamp_x, lamp_y)
+	vis_contents += beam
+	beam.glow.color = "#000000"
+	begin_loops()
+
+/obj/structure/concert/light/strobe/run_look()
+	update_icon()
+	return ..()
+
+/// One short flash, then dark until the next is due.
+/obj/structure/concert/light/strobe/colour_steps()
+	if (look != CONCERT_LOOK_STROBE)
+		return list(list("#000000", 1))
+	return list(list("#FFFFFF", 0.4), list("#000000", 0.8), list("#000000", flash_gap() - 1.2))
+
+/obj/structure/concert/light/laser
+	name = "laser projector"
+	desc = "Throws a fan of thin, bright beams over the heads of a crowd."
+	icon_state = "laser"
+	base_state = "laser"
+	throws = "laser"
+	lamp_y = -2
+	swing = 22
+	lit_range = 2
+	lit_power = 0.4
+	colours = list("#3CFF8A", "#38E6FF")
+	layer = LIGHT_FIXTURE_CEILING_LAYER
 
 /obj/structure/concert/light_desk
 	name = "lighting desk"
@@ -556,7 +722,7 @@
 /obj/structure/concert/light_desk/attack_hand(mob/living/human/H)
 	if (!istype(H) || H.incapacitated())
 		return
-	var/choice = player_input(H, "What should the lights do?", name, null, "anything", list(CONCERT_LOOK_STILL, CONCERT_LOOK_SWEEP, CONCERT_LOOK_WASH, CONCERT_LOOK_BOTH, "Set the beat", "All on", "All off"), TRUE)
+	var/choice = player_input(H, "What should the lights do?", name, null, "anything", list(CONCERT_LOOK_STILL, CONCERT_LOOK_SWEEP, CONCERT_LOOK_WASH, CONCERT_LOOK_BOTH, CONCERT_LOOK_FAST, CONCERT_LOOK_BEAT, CONCERT_LOOK_CHASE, CONCERT_LOOK_STROBE, "Set the beat", "All on", "All off"), TRUE)
 	if (!choice || H.incapacitated() || !Adjacent(H))
 		return
 	switch (choice)
@@ -586,3 +752,11 @@
 #undef CONCERT_LOOK_SWEEP
 #undef CONCERT_LOOK_WASH
 #undef CONCERT_LOOK_BOTH
+#undef CONCERT_LOOK_FAST
+#undef CONCERT_LOOK_BEAT
+#undef CONCERT_LOOK_CHASE
+#undef CONCERT_LOOK_STROBE
+#undef CONCERT_FLASH_GAP
+#undef CONCERT_BEAT_LOW
+#undef CONCERT_CHASE_LOW
+#undef CONCERT_CHASE_BEATS
