@@ -117,6 +117,8 @@
 			ship.anchor = !ship.anchor
 			if (ship.anchor)
 				visible_message("<b>[ship]</b>'s anchor is dropped!")
+				// The anchor and going astern end a passage (naval/sea_passage.dm), as a hull's do.
+				ship.steer_goal_end()
 				ship.moving = FALSE
 				ship.stopmovementloop()
 			else
@@ -166,6 +168,7 @@
 			spamtimer = world.time + 20
 			reversed = TRUE
 			ship.reverse = TRUE
+			ship.steer_goal_end()
 		else
 			to_chat(user, "You return the [ship] to the heading.")
 			spamtimer = world.time + 20

@@ -136,9 +136,9 @@ var/global/list/steer_drawn_axes = null
 /obj/structure/vehicleparts/axis/proc/steer_update()
 	var/turn = steer_turn_way()
 	if (turn)
+		// A ship's passage ends with it (vehicle_steer_goal.dm).
+		steer_goal_end()
 		steer_align = null
-		steer_goal = null
-		steer_goal_by = null
 	var/now = world.time
 	var/elapsed = (steer_last < 0 || now - steer_last > 2 * world.tick_lag) ? world.tick_lag : now - steer_last
 	steer_last = now

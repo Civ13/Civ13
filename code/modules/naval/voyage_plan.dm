@@ -41,7 +41,9 @@
 	var/tmp/datum/sea_passage/leg = null // The passage to the edge, while she sails it.
 	var/waiting = null                   // "edge" or "landfall" while she lies still.
 	var/waiting_since = 0
-	var/anchored_there = FALSE           // Her anchor was already down as she stopped at the edge.
+	var/helm_was = null                  // How her helm stood as she began to wait: changed, somebody has taken it.
+	var/under_way = FALSE                // She has had way on since this leg began.
+	var/still_since = null               // world.time she was found without way on a leg.
 	var/told = null                      // The last reason for waiting the crew heard.
 	var/setting_out = FALSE              // Her crossing is being made: the plan goes in the record.
 	var/timer = null
@@ -230,6 +232,11 @@
 			if (!P)
 				continue
 			leg = P
+			under_way = FALSE
+			still_since = null
+			if (timer)
+				deltimer(timer)
+			timer = addtimer(CALLBACK(src, PROC_REF(look)), VOYAGE_TICK, TIMER_STOPPABLE)
 			return null
 	next = null
 	return "No clear way to an edge that leads on to [sea_edge_place(goal)] is seen from here."
@@ -259,7 +266,6 @@
 	else
 		speed = frame_ship.currentspeed
 		frame_ship.passage_stop(FALSE)
-	anchored_there = craft ? craft.anchored : frame_ship.anchor
 	wait("edge", 5)
 	return TRUE
 
@@ -283,6 +289,7 @@
 		waiting = what
 		waiting_since = world.time
 		told = null
+		helm_was = helm_stands()
 	if (timer)
 		deltimer(timer)
 	timer = addtimer(CALLBACK(src, PROC_REF(look)), delay, TIMER_STOPPABLE)
@@ -321,15 +328,17 @@
 		return null
 	return (helmsman in crew) ? helmsman : crew[1]
 
-/// Returns TRUE when somebody has rung her on, steered her or, at an edge, dropped her anchor while she waited.
+/// Returns how her rudder, the heading she is brought to and her anchor stand, as text to compare.
+/datum/voyage_plan/proc/helm_stands()
+	if (craft)
+		return "[craft.rudder],[craft.steer_to],[!!craft.anchored]"
+	return "[frame_ship.rudder],[frame_ship.steer_align],[!!frame_ship.anchor]"
+
+/// Returns TRUE when somebody has rung her on, steered her or worked her anchor while she waited.
 /datum/voyage_plan/proc/taken()
 	if (craft ? (craft.speed > 0 || craft.passage) : (frame_ship.moving || frame_ship.passage))
 		return TRUE
-	if (waiting != "edge")
-		return FALSE
-	if (craft)
-		return craft.rudder || (craft.anchored && !anchored_there)
-	return frame_ship.rudder || (frame_ship.anchor && !anchored_there)
+	return helm_was != helm_stands()
 
 /// Drops her anchor off the land she has come to, if it is not down already.
 /datum/voyage_plan/proc/lie_at_anchor()
@@ -345,6 +354,9 @@
 	if (!craft && !frame_ship)
 		qdel(src)
 		return
+	if (leg)
+		look_leg()
+		return
 	if (taken())
 		end("Her voyage plan is dropped: the helm is taken.")
 		return
@@ -352,6 +364,24 @@
 		look_landfall()
 	else if (waiting == "edge")
 		look_edge()
+
+/// On her way to an edge: gets her going if she lay stopped as she set out, and gives up when she has had no way on for too long.
+/datum/voyage_plan/proc/look_leg()
+	if (timer)
+		deltimer(timer)
+	timer = addtimer(CALLBACK(src, PROC_REF(look)), VOYAGE_TICK, TIMER_STOPPABLE)
+	// Stopped by the crew later on, she is left so.
+	if (!under_way && !leg.moving())
+		go()
+		if (QDELETED(src) || !leg)
+			return
+	if (leg.moving())
+		under_way = TRUE
+		still_since = null
+	else if (isnull(still_since))
+		still_since = world.time
+	else if (world.time - still_since > VOYAGE_EDGE_WAIT)
+		leg.finish(SPAN_NOTICE("She has lain stopped for two minutes."))
 
 /// She lies against the edge: crosses it when she may.
 /datum/voyage_plan/proc/look_edge()
@@ -361,7 +391,7 @@
 		if (why)
 			end("Her voyage plan ends: [edge_approach_clause(why)].")
 		else
-			go()
+			look_leg()
 		return
 	var/late = world.time - waiting_since > VOYAGE_EDGE_WAIT
 	var/place = sea_edge_place(next)
@@ -390,6 +420,7 @@
 		setting_out = FALSE
 		// The sailor has heard why already.
 		told = why
+		helm_was = helm_stands()
 	if (late)
 		end("Her voyage plan ends: she could not sail on to [place].")
 		return
@@ -430,28 +461,40 @@
 		if (why)
 			end("Her voyage plan ends here: [edge_approach_clause(why)].")
 			return
-		leg.helm_left_at = world.time + VOYAGE_HELM_GRACE
+		leg.helm_grace_until = world.time + VOYAGE_HELM_GRACE
 		tell(SPAN_NOTICE("The helm carries on for [sea_edge_place(goal)][next == goal ? "" : ", by way of [sea_edge_place(next)]"]."))
-		go()
+		look_leg()
 		return
 	if (!channel)
 		lie_at_anchor()
 		end("She has come to [sea_edge_place(goal)] and lies at anchor: her voyage plan is done.")
 		return
-	// In by the channel: a passage of its own from here on (harbour_approach.dm).
+	// In by the channel: a passage of its own from here on (harbour_approach.dm), once something can drive her.
 	var/way_in = channel
-	var/why = channel_approach(craft, frame_ship, H, way_in)
+	var/why = undriven()
+	if (why && world.time - waiting_since <= VOYAGE_LANDFALL_WAIT)
+		tell_wait(why)
+		wait("landfall")
+		return
+	if (!why)
+		why = channel_approach(craft, frame_ship, H, way_in)
 	if (why)
 		lie_at_anchor()
 		end("She has come to [sea_edge_place(goal)] and lies at anchor. [why]")
 		return
 	var/datum/sea_passage/P = craft ? craft.passage : frame_ship.passage
-	P.helm_left_at = world.time + VOYAGE_HELM_GRACE
+	P.helm_grace_until = world.time + VOYAGE_HELM_GRACE
 	tell(SPAN_NOTICE("She has come to [sea_edge_place(goal)] and makes for the channel [P.channel]."))
 	go()
 	end(null)
 
-/// Gets her under way again at the speed her helm had rung.
+/// Returns why a frame ship has nothing to drive her, or null. A hull's helm rings her on and her crew see to the rest.
+/datum/voyage_plan/proc/undriven()
+	if (!frame_ship || frame_ship.passage_driven())
+		return null
+	return frame_ship.masts.len ? "Her sails are down." : "Her engine is off."
+
+/// Gets her under way at the speed her helm had rung, or slow ahead. A frame ship with nothing to drive her waits for it.
 /datum/voyage_plan/proc/go()
 	if (craft)
 		if (craft.anchored)
@@ -460,7 +503,11 @@
 		craft.set_speed(clamp(speed, VESSEL_SPEED_SLOW, max(VESSEL_SPEED_SLOW, craft.max_speed())))
 		craft.steer_spot_update()
 		return
-	frame_ship.passage_go(speed)
+	var/why = undriven()
+	if (why)
+		tell_wait(why)
+	else
+		frame_ship.passage_go(speed)
 
 /// Lifts her anchor and gets her under way in gear, or under the sails she carries.
 /obj/structure/vehicleparts/axis/ship/proc/passage_go(gear)
@@ -568,10 +615,11 @@
 		qdel(V)
 		return why
 	V.tell(SPAN_NOTICE("[H] at the helm: [lowertext(copytext(V.describe(), 1, 2))][copytext(V.describe(), 2)]."))
+	// Lying stopped, she is rung slow ahead (look_leg()).
+	V.look_leg()
 	if (C)
 		C.steer_spot_update()
 	else
-		S.rudder = 0
 		S.steer_update()
 		S.steer_start()
 	return null

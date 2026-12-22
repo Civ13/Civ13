@@ -427,6 +427,8 @@
 			if (!craft.go_astern())
 				to_chat(H, SPAN_WARNING("She cannot go astern: [craft.last_refusal]."))
 				return
+			// A passage is sailed ahead (sea_passage.dm).
+			craft.passage?.finish(null)
 		if ("Weigh anchor", "Weigh anchor with a shanty")
 			// Her crew heave her anchors up (hull_capstan.dm).
 			if (!weigh_anchor(H, choice == "Weigh anchor with a shanty") || !craft)

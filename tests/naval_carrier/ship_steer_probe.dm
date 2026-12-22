@@ -474,6 +474,7 @@ var/naval_runtime_error = FALSE
 	V.landed(helmsman, TRUE)
 	V.look()
 	naval_check(QDELETED(V) && S.anchor && !S.moving, "come to the land she was bound for with no channel to take, she anchors and the plan is done")
+	naval_passage_checks(S, W, helmsman)
 	map.winddirection = wind_was
 	S.anchor = FALSE
 	S.moving = TRUE
@@ -529,6 +530,130 @@ var/naval_runtime_error = FALSE
 	naval_check(S.dir != before && isnull(S.steer_heading), "a wheel or tow turn squares her heading on her new facing ([S.dir], [S.steer_heading])")
 	naval_rail_checks()
 	naval_walker_swing_checks()
+
+/// Lies ship S stopped in open water with nothing ordered.
+/proc/naval_lie_still(obj/structure/vehicleparts/axis/ship/S)
+	S.passage?.finish(null)
+	if (S.voyage_plan)
+		qdel(S.voyage_plan)
+	S.steer_goal_end()
+	S.steer_align = null
+	S.rudder = 0
+	S.anchor = FALSE
+	S.moving = FALSE
+	S.currentspeed = 0
+	S.offset_coast = 0
+
+/// What takes the helm from a passage or a voyage, and what does not.
+/proc/naval_passage_checks(obj/structure/vehicleparts/axis/ship/S, obj/structure/vehicleparts/shipwheel/W, mob/living/human/H)
+	H.loc = get_turf(W)
+	var/list/mid = S.steer_goal_middle()
+	var/turf/far = locate(round(mid[1] / 32) - 12, round(mid[2] / 32), 2)
+	var/turf/other = locate(round(mid[1] / 32) - 8, round(mid[2] / 32) + (mid[2] / 32 > 30 ? -8 : 8), 2)
+
+	// The current and the swell swing her bow: her helm meets them, it is not taken by them.
+	naval_lie_still(S)
+	S.moving = TRUE
+	S.vehicle_m_delay = 5
+	weather_air_grid()
+	naval_check(S.ship_sea_turn() != 0, "the sea swings her bow ([S.ship_sea_turn()])")
+	var/why = voyage_plan_start(null, S, H, "arctic")
+	naval_check(isnull(why) && S.steer_goal && S.passage && S.voyage_plan, "a voyage begun on a moving sea keeps its spot to steer for ([why], at [mid[1] / 32],[mid[2] / 32])")
+	S.steer_align = null
+	S.steer_update()
+	naval_check(S.steer_goal && S.passage && isnum(S.steer_align), "and goes on doing so")
+	weather_air = null
+
+	// Lying stopped she is got under way, once something can drive her.
+	naval_lie_still(S)
+	naval_check(isnull(voyage_plan_start(null, S, H, "arctic")) && S.moving, "with her sails set a voyage gets her under way")
+	naval_lie_still(S)
+	for (var/obj/structure/vehicleparts/movement/sail/M in S.masts)
+		M.sails_on = FALSE
+	naval_check(isnull(voyage_plan_start(null, S, H, "arctic")) && !S.moving && S.voyage_plan.told, "with them down she waits and says why ([S.voyage_plan ? S.voyage_plan.told : "no plan"])")
+	for (var/obj/structure/vehicleparts/movement/sail/M in S.masts)
+		M.sails_on = TRUE
+	var/datum/voyage_plan/V = S.voyage_plan
+	V.look()
+	naval_check(S.moving && V.under_way, "and sets out once they are hoisted")
+	S.moving = FALSE
+	V.look()
+	naval_check(!S.moving && !QDELETED(V) && !isnull(V.still_since), "stopped by her crew on the way she is left so")
+	V.still_since = world.time - 1201
+	V.look()
+	naval_check(QDELETED(V) && !S.passage && !S.steer_goal, "for two minutes, then the plan ends")
+
+	// Orders at the helm.
+	naval_lie_still(S)
+	voyage_plan_start(null, S, H, "arctic")
+	V = S.voyage_plan
+	W.wheel_order(H, list("set_anchor" = "1"))
+	naval_check(S.anchor && QDELETED(V) && !S.passage, "dropping her anchor under way ends the voyage")
+	for (var/order in list("rudder", "anchor"))
+		naval_lie_still(S)
+		S.anchor = TRUE
+		V = new /datum/voyage_plan(null, S, "atlantic")
+		V.landed(H, TRUE)
+		naval_check(!V.taken(), "after a landfall nobody has touched the helm")
+		if (order == "rudder")
+			S.set_rudder(1)
+		else
+			W.wheel_order(H, list("set_anchor" = "1"))
+			S.moving = FALSE
+		V.look()
+		naval_check(QDELETED(V) && !S.passage && (order != "rudder" || (S.rudder == 1 && S.anchor)), "an order there ([order]) drops the plan and stands")
+
+	// In by a channel at the end of a voyage, once something can drive her.
+	naval_lie_still(S)
+	var/obj/structure/leading_mark/front = new(locate(18, 30, 2))
+	var/obj/structure/leading_mark/rear = new(locate(10, 30, 2))
+	front.lead_name("Sable Sound")
+	rear.lead_name("Sable Sound")
+	S.channels_known = null
+	for (var/obj/structure/vehicleparts/movement/sail/M in S.masts)
+		M.sails_on = FALSE
+	map.winddirection = "East"
+	V = new /datum/voyage_plan(null, S, shard_group.region, "Sable Sound")
+	V.landed(H, TRUE)
+	V.look()
+	naval_check(!QDELETED(V) && !S.passage && !S.moving && V.told, "with her sails down she waits off the channel ([V.told])")
+	for (var/obj/structure/vehicleparts/movement/sail/M in S.masts)
+		M.sails_on = TRUE
+	V.look()
+	naval_check(QDELETED(V) && S.passage && S.passage.channel == "Sable Sound" && S.moving, "and goes in once they are hoisted ([json_encode(S.channels())])")
+	naval_lie_still(S)
+	qdel(front)
+	qdel(rear)
+
+	// The driver's seat is a helm too.
+	naval_lie_still(S)
+	S.steer_any_driver = TRUE
+	S.moving = TRUE
+	map.ordinal_age = 3
+	var/datum/sea_passage/P = sea_passage_start(null, S, H, far)
+	H.loc = locate(5, 5, 2)
+	S.driver = H
+	P.helm_left_at = world.time - 201
+	P.helm_look_at = 0
+	naval_check(P.helm_watch() && isnull(P.helm_left_at) && S.passage == P, "somebody in the driver's seat holds the helm")
+	// Another spot, and another line, take the place of the one she sails to.
+	naval_check(S.steer_to_spot(H, other) && QDELETED(P) && S.passage && S.passage.goals[1] == other && S.steer_goal == S.passage.points[1], "a second spot takes the place of the first")
+	P = sea_passage_start(null, S, H, far)
+	naval_check(P && S.passage == P && S.steer_goal == P.points[1], "and so does a line, which she steers along")
+	// A save squares her on her tiles for a moment.
+	S.steer_square()
+	naval_check(S.passage == P && S.steer_goal == P.points[1], "squared for a save she still has her passage and its spot")
+	H.movement_eastwest = EAST
+	S.steer_update()
+	naval_check(QDELETED(P) && !S.passage && !S.steer_goal, "a turn key in the driver's seat ends it")
+	H.movement_eastwest = 0
+	S.driver = null
+	P = sea_passage_start(null, S, H, far)
+	P.helm_left_at = world.time - 201
+	P.helm_look_at = 0
+	naval_check(!P.helm_watch() && !S.passage, "with nobody there or at the wheel it ends")
+	S.steer_any_driver = FALSE
+	naval_lie_still(S)
 
 /// A body that steps while a swing draws him round with her has his arc laid again from where he now stands.
 /// A rail standing off its tile, as a deck under way carries it: someone a little out of line walks along it, and cannot walk into it.
