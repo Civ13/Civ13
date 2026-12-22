@@ -16,9 +16,11 @@ rave video: it is not in any vote list and has no round mode.
   python3 tests/rave_venue/build_map.py --check    fail if they are stale
   python3 tests/rave_venue/build_map.py --fold DEVTOOLS --byond BIN   write the folded map too
 
-A lighting rig hangs over the middle at the height of the second gallery: truss
-with a catwalk beside every length of it, so that each lamp can be reached on
-foot. The band stands on the stage in front of the video screen.
+The lighting rig is truss with a walkway beside every length of it, so that each
+lamp can be reached on foot. The back rig and the two sides hang at the height of
+the second gallery. The front rig hangs one storey lower: the 2.5D view draws a
+storey three rows of tiles high, and from the second gallery the rig would cover
+the band. The band stands on the stage in front of the video screen.
 """
 from __future__ import annotations
 
@@ -160,7 +162,7 @@ FLOOR_1 = [
     ("#p...H.", "                  ", "b1223.#"),
     ("#KJKD.b", "                  ", "......#"),
     ("#...C.H", "                  ", "H.tut.#"),
-    ("#.CCC.b", "                  ", "b.ttt.#"),
+    ("#.CCC..", "%%%%%%%%%%%%%%%%%%", "..ttt.#"),
     ("#.p....", "       .O_.       ", "......#"),
     ("#sSz.tp", "       .^.r       ", "p..mcm#"),
 ]
@@ -185,11 +187,11 @@ BACK_2 = [  # rehearsal room | store | workshop
     ("#p......p#", "p..ff....ap", "#aa6..ll.v#"),
 ]
 SIDE_2 = ["p..", "t.!", ".r.", "^.H", "t.b", "u..", "..H", "j.!", "..b", "t.H", "u.b", "p.H", "k.!", "u.b", "t.H"]
-CATWALKS = (28, 15)  # rows of the rig's two catwalks, each open to the gallery at both ends
+CATWALKS = {1: 16, 2: 28}  # storey: row of the rig's catwalk there, open to the gallery at both ends
 FLOOR_2 = [
     ("#k.a...", "ff.6.kk...kk..6.ff", "...a.k#"),
     ("#......", "..;..........;....", "......#"),
-] + [("#" + side + ("%" if y in CATWALKS else " ") * 3, ("%" if y in CATWALKS else " ") * 18, ("%" if y in CATWALKS else " ") * 3 + side[::-1].replace("j", "e").replace("k", "m") + "#")
+] + [("#" + side + ("%" if y == CATWALKS[2] else " ") * 3, ("%" if y == CATWALKS[2] else " ") * 18, ("%" if y == CATWALKS[2] else " ") * 3 + side[::-1].replace("j", "e").replace("k", "m") + "#")
       for y, side in zip(range(28, 13, -1), SIDE_2)]
 DOORS_S2 = "##+##======================##+##"
 FRONT_2 = [
@@ -440,21 +442,25 @@ def build():
     rows(second, 13, [DOORS_S2] + FRONT_2 + [STREET_1], lambda c, y: "black" if c > 6 and y >= 9 else "wood", INSIDE)
 
     # The rig. Truss runs along both sides of the front catwalk, along the front of the back one, over the top of the
-    # video screen, and down the edge of each side gallery, so every lamp has a walkway next to it. None of it crosses
-    # the band, from above or in a tilted view: that draws the second gallery four rows further back, so the front rig
-    # hangs over the dance floor rather than over the foot of the stage. Every lamp faces out from the walkway beside it:
-    # the rig on the stage side of the front catwalk lights the band, the other side the crowd.
-    for y, up in ((27, 14), (16, -12), (14, 12)):
-        for c in range(4, 28):
-            second.add(BX + c, y, thing("=" + C + "truss", pixel_y=up))
-        ahead = (lambda fan: 180 - fan) if y == 16 else (lambda fan: fan)
-        for i, c in enumerate((5, 7, 10, 12, 19, 21, 24, 26) if y != 14 else (4, 6, 9, 11, 13, 18, 20, 22, 25, 27)):
-            pair = (VIOLET, SEA) if i % 2 == (y == 14) else (ROSE, INDIGO)
-            second.add(BX + c, y, lamp("mover", round((i * 3 + y) % 8 / 8, 3), *pair, rest_angle=ahead(round((15.5 - c) * -1.6)), pixel_y=up))
-        for c in (9, 22) if y == 27 else (15, 16) if y == 16 else (8, 23):
-            second.add(BX + c, y, thing("=" + C + "light/laser", on=1, head_start=0.25 if c < 16 else 0.75, rest_angle=ahead((15 - c) * -2), pixel_y=up))
-        for c in (14, 17) if y == 27 else () if y == 16 else (5, 15, 16, 26):
-            second.add(BX + c, y, thing("=" + C + "light/strobe", on=1, pixel_y=up))
+    # video screen, and down the edge of each side gallery, so every lamp has a walkway next to it. Every lamp faces out
+    # from the walkway beside it: the stage side of the front catwalk lights the band, the other side the crowd. The
+    # lighting cage opens onto the front catwalk, so there is no truss between the two.
+    back, front = (second, 27, 14), CATWALKS[1]
+    for (level, y, up), run, movers, lasers, strobes in (
+        (back, range(4, 28), (5, 7, 10, 12, 19, 21, 24, 26), (9, 22), (14, 17)),
+        ((first, front + 1, -12), range(7, 25), (7, 9, 11, 13, 18, 20, 22, 24), (15, 16), ()),
+        ((first, front - 1, 12), (*range(7, 14), *range(18, 25)), (7, 9, 11, 13, 18, 20, 22, 24), (8, 23), (10, 12, 19, 21)),
+    ):
+        for c in run:
+            level.add(BX + c, y, thing("=" + C + "truss", pixel_y=up))
+        ahead = (lambda fan: 180 - fan) if y == front + 1 else (lambda fan: fan)
+        for i, c in enumerate(movers):
+            pair = (VIOLET, SEA) if i % 2 == (y == front - 1) else (ROSE, INDIGO)
+            level.add(BX + c, y, lamp("mover", round((i * 3 + y) % 8 / 8, 3), *pair, rest_angle=ahead(round((15.5 - c) * -1.6)), pixel_y=up))
+        for c in lasers:
+            level.add(BX + c, y, thing("=" + C + "light/laser", on=1, head_start=0.25 if c < 16 else 0.75, rest_angle=ahead((15 - c) * -2), pixel_y=up))
+        for c in strobes:
+            level.add(BX + c, y, thing("=" + C + "light/strobe", on=1, pixel_y=up))
     for c, side in ((4, -1), (27, 1)):
         for y in range(17, 27):
             second.add(BX + c, y, thing("=" + C + "truss/vertical", pixel_x=side * 12))

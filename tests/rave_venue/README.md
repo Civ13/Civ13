@@ -12,9 +12,9 @@ python3 -I -B tests/rave_venue/test_rave_venue.py
 python3 tests/sprites/create_concert.py --check
 ```
 
-- The lighting rig hangs at the height of the second gallery. Every truss has a catwalk or
-  a gallery beside it. The front rig hangs over the dance floor: nearer the stage, a tilted
-  view would put it in front of the singer.
+- The back rig and the two sides hang at the height of the second gallery, the front rig one
+  storey lower, over the dance floor: a tilted view draws high things further up the picture,
+  and a higher front rig would hide the singer. Every truss has a catwalk or a gallery beside it.
 - The band has a drum kit, stage keyboard, guitars, violin, cornet, microphone and DJ decks.
   Its players' hands follow `limb_music.dm`.
 - The lighting desk has eight looks, from "Hold still" to "Strobe". No light flashes more

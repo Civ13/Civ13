@@ -33,7 +33,7 @@ class Venue(unittest.TestCase):
         """A camera on the top gallery must see the floor and the lower gallery's front row."""
         first, second = self.levels[1], self.levels[2]
         for y in range(15, 27):
-            if y in build_map.CATWALKS:
+            if y in build_map.CATWALKS.values():
                 continue
             for x in range(build_map.BX + 1, build_map.BX + 31):
                 if second.char[x, y] != " ":
@@ -42,22 +42,21 @@ class Venue(unittest.TestCase):
 
     def test_every_length_of_truss_has_a_walkway(self):
         """Somebody has to be able to reach the lamps: a catwalk or a gallery runs beside all of the rig."""
-        rig = self.levels[2]
-        hung = [(x, y) for (x, y), things in rig.things.items() if any("/concert/truss" in t for t in things)]
+        hung = [(level, x, y) for level in self.levels[1:3] for (x, y), things in level.things.items() if any(re.search(r"/concert/truss(?!_leg)", t) for t in things)]
         self.assertGreater(len(hung), 70)
-        for x, y in hung:
-            beside = {rig.char.get((x + dx, y + dy), " ") for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0))}
-            self.assertTrue(beside - set(" #="), (x, y))
+        for level, x, y in hung:
+            beside = {level.char.get((x + dx, y + dy), " ") for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0))}
+            self.assertTrue(beside - set(" #="), (level.title, x, y))
 
     def test_lamps_face_out_from_their_walkway(self):
         """Nobody hangs a lamp to shine at the catwalk it is reached from."""
-        rig, seen = self.levels[2], 0
-        for (x, y), things in rig.things.items():
-            for lamp in (t for t in things if "/light/mover" in t or "/light/laser" in t):
-                aim = float(re.search(r"rest_angle = (-?[\d.]+)", lamp).group(1))
-                out = 180 if y == 16 else -75 if x == build_map.BX + 4 and 16 < y < 27 else 75 if x == build_map.BX + 27 and 16 < y < 27 else 0
-                self.assertLessEqual(abs((aim - out + 180) % 360 - 180), 30, (x, y))
-                seen += 1
+        seen = 0
+        for storey, y, x, lamp in ((s, y, x, t) for s in (1, 2) for (x, y), things in self.levels[s].things.items() for t in things if "/light/mover" in t or "/light/laser" in t):
+            aim = float(re.search(r"rest_angle = (-?[\d.]+)", lamp).group(1))
+            side = {build_map.BX + 4: -75, build_map.BX + 27: 75}.get(x) if storey == 2 and y < 27 else None
+            out = side or (180 if storey == 1 and y > build_map.CATWALKS[1] else 0)
+            self.assertLessEqual(abs((aim - out + 180) % 360 - 180), 30, (storey, x, y))
+            seen += 1
         self.assertGreater(seen, 30)
 
     def test_sofas_have_an_arm_at_each_end(self):

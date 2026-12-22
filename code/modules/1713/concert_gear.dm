@@ -59,8 +59,9 @@
 	glow = new(null)
 	glow.icon_state = state
 	vis_contents += glow
-	pixel_x = x_shift
-	pixel_y = y_shift
+	// Not pixel_x and pixel_y: the client turns those with the map, and the beam would leave its lamp.
+	pixel_w = x_shift
+	pixel_z = y_shift
 
 /obj/effect/concert_beam/Destroy()
 	vis_contents.Cut()
@@ -75,8 +76,8 @@
 	should_save = FALSE
 	mouse_opacity = 0
 	blend_mode = BLEND_ADD
-	pixel_x = CONCERT_LIGHT_OFFSET
-	pixel_y = CONCERT_LIGHT_OFFSET
+	pixel_w = CONCERT_LIGHT_OFFSET
+	pixel_z = CONCERT_LIGHT_OFFSET
 	vis_flags = VIS_INHERIT_PLANE
 	appearance_flags = RESET_COLOR | PIXEL_SCALE
 
