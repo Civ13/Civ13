@@ -176,11 +176,11 @@ var/global/list/building_room_of = list()
 			return 1.2
 		return 1
 	var/curtained = FALSE
-	for (var/obj/structure/curtain/CU in N)
+	for (var/obj/structure/curtain/CU in storey_contents_at(N, 0))
 		if (CU.opacity)
 			curtained = TRUE
 			break
-	for (var/obj/structure/simple_door/D in N)
+	for (var/obj/structure/simple_door/D in storey_contents_at(N, 0))
 		if (D.door_seals_room())
 			var/door_value = building_insulation_material(D.material ? D.material.name : "wood") * 0.8
 			if (curtained && istype(D, /obj/structure/simple_door/key_door/anyone/casement))
@@ -200,7 +200,7 @@ var/global/list/building_room_of = list()
 				var/obj/covers/wood_wall/log/L = C
 				return (L.chinked || C.wall_plaster ? 0.8 : 0.5) + C.wall_layer_bonus()
 			return building_insulation_material(C.material) + C.wall_layer_bonus()
-	for (var/obj/structure/window/W in N)
+	for (var/obj/structure/window/W in storey_contents_at(N, 0))
 		if (istype(W, /obj/structure/window/barrier))
 			return building_insulation_material(W.structure_impact_material() || "dirt")
 		return 0.3 + (curtained ? BUILDING_GLAZED_CURTAIN_BONUS : 0)
@@ -215,7 +215,7 @@ var/global/list/building_room_of = list()
 		if (istype(N, /turf/wall/rockwall))
 			return 1
 		return 0.6
-	for (var/obj/structure/simple_door/D in N)
+	for (var/obj/structure/simple_door/D in storey_contents_at(N, 0))
 		if (D.door_seals_room())
 			return building_thermal_mass_material(D.material ? D.material.name : "wood") * 0.5
 	for (var/obj/covers/C in N)
@@ -225,7 +225,7 @@ var/global/list/building_room_of = list()
 			if (istype(C, /obj/covers/wood_wall/log))
 				return 0.35
 			return building_thermal_mass_material(C.material)
-	for (var/obj/structure/window/W in N)
+	for (var/obj/structure/window/W in storey_contents_at(N, 0))
 		if (istype(W, /obj/structure/window/barrier))
 			return building_thermal_mass_material(W.structure_impact_material() || "dirt")
 		return 0.05
@@ -268,7 +268,7 @@ var/global/list/building_room_of = list()
 
 /// Whether a tapestry hangs on T facing dir.
 /proc/building_tapestry_on(turf/T, dir)
-	for (var/obj/structure/painting_frame/F in T)
+	for (var/obj/structure/painting_frame/F in storey_contents_at(T, 0))
 		if (F.dir == dir && istype(F.held_canvas(), /obj/item/canvas/woven/tapestry))
 			return TRUE
 	return FALSE

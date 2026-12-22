@@ -21,8 +21,8 @@ import uuid
 ROOT = Path(__file__).resolve().parents[2]
 BEGIN, END = "// BEGIN_SELECTED_MAP", "// END_SELECTED_MAP"
 RUNTIME = re.compile(r"runtime error: (.*)\nproc name: (.*)\n\s*source file: ([^,\n]+),(\d+)")
-REQUIRED_CHECKS = ("map_objects", "shift_started", "crew_joined", "shuttle_flight", "traitor_picked", "shuttle_round_end")
-EXTENDED_CHECKS = ("map_objects", "shift_started", "crew_joined", "shuttle_flight", "no_traitors", "scheduled_shuttle")
+REQUIRED_CHECKS = ("map_objects", "power", "shift_started", "crew_joined", "shuttle_flight", "traitor_picked", "shuttle_round_end")
+EXTENDED_CHECKS = ("map_objects", "power", "shift_started", "crew_joined", "shuttle_flight", "no_traitors", "scheduled_shuttle")
 
 
 def generate(prefix, map_name="station_crew"):

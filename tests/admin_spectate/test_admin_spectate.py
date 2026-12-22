@@ -55,6 +55,17 @@ class AdminSpectateTests(unittest.TestCase):
         self.assertIn('log_admin(', start)
         self.assertIn('message_admins(', start)
 
+    def test_storey_blanks_and_turned_view_are_the_players_only_while_viewing(self):
+        # The ghost's own storey blanks go before its images are saved, or stop() would leave them for good.
+        start = proc_body(self.text, '/datum/admin_player_view/proc/start()')
+        self.assertLess(start.index('ghost.ghost_storey_sight_clear()'), start.index('own_images = viewer.images.Copy()'))
+        self.assertIn('own_dir = viewer.dir', start)
+        # A player's view may be turned with their ship: the picture is shared turned.
+        self.assertIn('viewer.dir = T.dir', proc_body(self.text, '/datum/admin_player_view/proc/sync()'))
+        stop = proc_body(self.text, '/datum/admin_player_view/proc/stop(')
+        self.assertIn('viewer.dir = own_dir', stop)
+        self.assertLess(stop.index('ghost.updateghostsight()'), stop.index('ghost.ghost_storey_sight_update(TRUE)'))
+
     def test_aghost_body_sight_uses_living_line_of_sight(self):
         # Seeing as a body: admin ghost, mode chosen, darkness on, not mirroring a player.
         body = proc_body(self.text, '/mob/observer/ghost/proc/admin_body_sight()')

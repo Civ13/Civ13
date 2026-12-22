@@ -34,7 +34,7 @@ class StoreyExteriorSources(unittest.TestCase):
         self.assertIn('else if (storey_hill_peek_storey > 0)', LIFE)
         self.assertIn('var/obj/structure/loft/peek = storey_hill_peek_update()', HELPERS)
         self.assertIn('storey = storey_hill_peek_storey', LOFT)
-        self.assertIn('if (loft_under_blanks && !storey_hill_peek_storey)', LOFT)
+        self.assertIn('if (loft_under_blanks && !storey_hill_peek_storey && !storey_remote_watched)', LOFT)
 
 
 if __name__ == '__main__':

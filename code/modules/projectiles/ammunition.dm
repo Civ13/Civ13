@@ -217,7 +217,7 @@
 		return
 	else
 		var/count = 0
-		for(var/obj/item/ammo_casing/AC in get_turf(user))
+		for(var/obj/item/ammo_casing/AC in storey_contents(get_turf(user), user))
 			if (AC.caliber == caliber && stored_ammo.len < max_ammo)
 				AC.loc = src
 				stored_ammo.Insert(1, AC) //add to the head of the list

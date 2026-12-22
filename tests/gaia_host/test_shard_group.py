@@ -3926,6 +3926,24 @@ class MainlandBuildCeilingTests(unittest.TestCase):
         self.assertEqual(self.ahead, self.peer.latest_revision())
         self.assertEqual(self.ahead, self.peer.startup_revision(), 'TDM retains its checkout-based startup stamp')
 
+    def test_an_update_the_gateway_overtook_is_recorded_as_a_wait(self):
+        # North America (2026-12-21): the gateway restarted onto a newer build while the region
+        # installed the one before it, and the launcher showed the refusal as a failed update.
+        self.builds()
+        for error, waits in ((shard_group.MainlandUpdateDeferred('the candidate must match the gateway build'), True),
+                             (shard_group.OceanUpdateDeferred('coast west is not ready'), True),
+                             (RuntimeError('compile failed'), None)):
+            with self.subTest(error=str(error)):
+                self.machine.up.clear()
+                operation = self.peer.request('update')['operation']
+                with mock.patch.object(self.peer, 'do_update', side_effect=error):
+                    self.peer.work('update', operation)
+                state = self.peer.read_state()
+                self.assertEqual(('failed', str(error)), (state['phase'], state['error']))
+                self.assertEqual(waits, state.get('retryable'))
+                self.assertFalse(self.peer.lock.exists())
+                self.assertEqual(self.older, self.peer.built_revision(), 'the installed build is kept')
+
 
 class HandoverTests(unittest.TestCase):
     """handover: the staged build boots beside the running region, loads its save and takes over."""

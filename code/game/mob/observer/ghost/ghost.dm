@@ -383,6 +383,7 @@ var/global/list/image/ghost_sightless_images = list() //this is a list of images
 		see_invisible = SEE_INVISIBLE_OBSERVER_NOLIGHTING
 	else
 		see_invisible = SEE_INVISIBLE_LIVING
+	ghost_storey_see_level() // storey_sight_filter.dm
 
 	update_lighting_plane()
 	updateghostimages()

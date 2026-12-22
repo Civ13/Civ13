@@ -2693,6 +2693,11 @@ class RegionHost(Host):
     def before_action_accepted(self, action):
         self.remember_failed_handover()
 
+    def failure_fields(self, error):
+        # The gateway (or a coast) took another build while this action ran: the region kept
+        # its build and the next stage follows the gateway, so this is a wait, not a fault.
+        return {'retryable': True} if isinstance(error, (MainlandUpdateDeferred, OceanUpdateDeferred)) else {}
+
     def action_failed(self, action):
         self.remember_failed_handover()
 

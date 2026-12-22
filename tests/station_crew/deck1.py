@@ -11,9 +11,9 @@ REACTOR = Tmpl("Reactor complex", """
 %%===%%%===%%%%%%K%%%%%%%
 %___.xx...........xx.___%
 %___.....!!!!!!!.....___%
-%W__.bbbb!h!o!h!bbbb.W__%
+%W__.bbbb!h!O!h!bbbb.W__%
 %...3....!!!V!!!........%
-%o.o.bbbb!h!o!h!bbbb.o.o%
+%o.o.bbbb!h!O!h!bbbb.o.o%
 %o.o.....!!!!!!!.....o.o%
 %.,,,,,,,,,,,,,,,,,,,,,.%
 %zz.u.u..c.,,,.c..u.u.zz%
@@ -23,7 +23,7 @@ REACTOR = Tmpl("Reactor complex", """
 """, floor="tdark", sign="s_rad", door="sdoor", names={"1": "Reactor Control Room", "2": "Decontamination Lock", "3": "Reactor Core"},
     L={"R": "reactorc", "c": "compc", "g": "gridpanel", "m": "miscc", "y": "shower", "d": "suitlocker", "e": "bench:8",
        "s": "shelf,box", "x": "salttank", "h": "hatch,heatex", "W": "waterpump", "b": "bpipe:4", "V": "hatch,vessel",
-       "u": "cask", "o": "boiler", "z": "leadcrate"})
+       "u": "cask", "O": "steamgen", "o": "steamdrum", "z": "leadcrate"})
 
 # ---------------------------------------------------------------- north strip (doors on the bottom row)
 ATMOS = Tmpl("Atmospherics", """
@@ -53,15 +53,15 @@ LIFE = Tmpl("Life Support", """
 
 TURBINE = Tmpl("Turbine Hall", """
 #############
-#gg.gg.gg.cc#
+#gg.gg.gg.gg#
 #,,,,,,,,,,,#
-#__.__.__.aC#
-#T_.T_.T_.^.#
+#c..c..c..aC#
+#T..T..T..^.#
 #,,,,,,,,,,,#
 #x..x.x..m.i#
 ##=+==S#===##
 """, floor="tdark", sign="s_shock",
-    L={"g": "boiler", "c": "condenser", "T": "bigturbine", "x": "alternator", "m": "meter"})
+    L={"g": "steamdrum", "c": "sealcond", "T": "turbine_on", "x": "a9", "m": "meter"})
 
 COOLANT = Tmpl("Coolant Loop", """
 ##########
@@ -106,10 +106,10 @@ SMES = Tmpl("Power Storage", """
 #,,,,,,#
 #ss..ss#
 #,,,,,,#
-#x.aC.m#
+#v.aC.m#
 #x.^..m#
 ##K=S###
-""", floor="tdarker", sign="s_shock", door="sdoor", L={"s": "smes", "x": "converter", "m": "meter"})
+""", floor="tdarker", sign="s_shock", door="sdoor", L={"s": "smes_live", "v": "inverter_on", "x": "a9", "m": "meter"})
 
 LOCKERS = Tmpl("Engineering Lockers", """
 ######
@@ -228,7 +228,7 @@ KEEPING = Tmpl("Station-keeping", """
 
 AUX = Tmpl("Auxiliary Power", """
 ##K=S####
-#f.f.f.x#
+#fff..xX#
 #,,,,,,,#
 #__..s.s#
 #D_..s.s#
@@ -236,7 +236,7 @@ AUX = Tmpl("Auxiliary Power", """
 #g.aC.ti#
 #########
 """, floor="tdarker", sign="s_shock", door="sdoor",
-    L={"f": "fuelcell", "x": "inverter", "D": "diesel", "s": "smes", "g": "genset", "t": "ctl"})
+    L={"f": "fuelcell", "x": "inverter", "X": "xfmr", "D": "diesel", "s": "smes_full", "g": "genset", "t": "ctl"})
 
 SUITS = Tmpl("Suit Storage", """
 ##+S#
@@ -314,7 +314,7 @@ SUBSTATION = Tmpl("Electrical Substation", """
 #c.aC.g.m.e#
 ############
 """, floor="tdarker", sign="s_shock", door="sdoor",
-    L={"X": "xfmr", "h": "hvdc", "U": "substation", "v": "inverter", "a": "a9", "b": "a10", "d": "a11",
+    L={"X": "xfmr_on", "h": "hvdc", "U": "substation", "v": "inverter", "a": "a9", "b": "a10", "d": "a11",
        "c": "coil", "g": "gridpanel", "m": "meter", "e": "synchro"})
 
 GRID = Tmpl("Grid Control", """
@@ -447,8 +447,12 @@ def build():
     L.strip(108, 61, "W", [DISPOSALS], end=50)
     L.strip(108, 50, "W", [TUBE_E, RADIATOR, EJECT], end=37)
     for x in (30, 64, 100):
-        outrigger(L, x, True, 9, "solar")
-        outrigger(L, x, False, 9, "solar")
+        outrigger(L, x, True, 9)
+        outrigger(L, x, False, 9)
+    # The controllers of the array over the Turbine Hall, on its mast: the station's power before the reactor runs.
+    mast = min(y for (x, y) in L.out if x == 64 and y > 60)
+    for y in range(mast + 2, mast + 6):
+        L.outside(64, y, "solarctl")
     dress_halls(L, "yellow")
     L.finish(LINKS, START)
     return L

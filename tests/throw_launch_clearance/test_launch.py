@@ -125,7 +125,7 @@ def project(declaration, args, world, source=MOVABLE):
     source = source.replace('(hop_y > 0 ? NORTH : SOUTH)', '(NORTH if hop_y > 0 else SOUTH)')
     source = source.replace('A:lying', 'A.lying')
     source = source.replace('istype(A,/mob/living)', 'isliving(A)')
-    source = source.replace('locate(/obj/structure/window/barrier) in get_turf(src)', 'has_barrier(get_turf(src))')
+    source = source.replace('storey_locate(/obj/structure/window/barrier, get_turf(src), src)', 'has_barrier(get_turf(src))')
     source = source.replace('thrown_list += src', 'register_throw(src)')
     source = source.replace('thrown_list -= src', 'unregister_throw(src)')
     source = source.replace('..()', 'parent()')

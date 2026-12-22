@@ -108,13 +108,13 @@ var/list/home_comfort_categories = list(
 	return A && A.location == AREA_INSIDE
 
 // What bounds a room: a solid turf, a built wall, a door, a window or a closed curtain.
-/// Returns TRUE when T is a wall or other tile that bounds a room.
-/proc/home_turf_bounds_room(turf/T)
+/// Returns TRUE when T is a wall or other tile that bounds a room on storey (0: the ground).
+/proc/home_turf_bounds_room(turf/T, storey = 0)
 	if (!T)
 		return TRUE
 	if (T.density)
 		return TRUE
-	for (var/obj/O in T)
+	for (var/obj/O in storey_contents_at(T, storey))
 		if (istype(O, /obj/covers))
 			var/obj/covers/C = O
 			if (C.wall)
@@ -123,6 +123,10 @@ var/list/home_comfort_categories = list(
 			return TRUE
 		else if (istype(O, /obj/structure/curtain) && O.opacity)
 			return TRUE
+		else if (istype(O, /obj/structure/loft))
+			var/obj/structure/loft/L = O
+			if (L.blocks)
+				return TRUE
 	return FALSE
 
 // The roofed room around a tile: list("turfs" = list, "walls" = list).

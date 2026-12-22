@@ -76,7 +76,7 @@
 /proc/greenhouse_open_tile(turf/T, climate)
 	if (!T || T.density || (climate && !greenhouse_sheltered(T)))
 		return FALSE
-	for (var/obj/O in T)
+	for (var/obj/O in storey_contents_at(T, 0))
 		if (O.density && (istype(O, /obj/structure/simple_door) || istype(O, /obj/structure/window) || istype(O, /obj/structure/gate) || istype(O, /obj/covers)))
 			return FALSE
 	return TRUE

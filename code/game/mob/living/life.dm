@@ -230,8 +230,12 @@
 		sight &= ~(SEE_TURFS|SEE_MOBS|SEE_OBJS)
 		see_in_dark = initial(see_in_dark)
 		see_invisible = initial(see_invisible)
+		// Watching through a camera, a drone or someone else: their storey, not this one's (storey_remote_sight.dm).
+		var/atom/movable/watched = storey_remote_eye()
+		if (watched)
+			see_invisible = max(see_invisible, storey_eye_see_level(watched))
 		// Up on a loft storey: see the loft (loft_storeys.dm).
-		if (loft_floor)
+		else if (loft_floor)
 			see_invisible = max(see_invisible, loft_see_invisible(src))
 		// On a hill level with a storey beside them: they see into it (storey_exterior.dm).
 		else if (storey_hill_peek_storey > 0)

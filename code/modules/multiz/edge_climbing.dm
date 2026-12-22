@@ -27,7 +27,7 @@
 /proc/edge_open_air(turf/T)
 	if (!T || T.density || !building_open_turf(T) || trapdoor_shut_at(T))
 		return FALSE
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in T) // any storey: open air has nothing in it at any height
 		if (A.density || istype(A, /obj/covers))
 			return FALSE
 	return TRUE
@@ -81,7 +81,7 @@
 		set_dir(direction)
 	visible_message(SPAN_NOTICE("[src] starts climbing down over the edge."), SPAN_NOTICE("You start lowering yourself over the edge..."))
 	// A railing along that edge has to be climbed over first (railing_built.dm).
-	var/climb_time = EDGE_CLIMB_DOWN_TIME + railing_climb_delay(start, direction)
+	var/climb_time = EDGE_CLIMB_DOWN_TIME + railing_climb_delay(start, direction, src)
 	var/climb_motion = body_motion_climb(FALSE, climb_time)
 	var/climbed = do_after(src, climb_time, start)
 	body_motion_stop(climb_motion)

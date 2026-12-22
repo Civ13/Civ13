@@ -419,7 +419,7 @@
 		if (!ispath(path, /mob/living/human) || !found)
 			agent_fail("bad_origin", offered.len ? "peoples of this land: [jointext(offered, ", ")]" : "this land has no peoples to choose from")
 	var/list/before = list()
-	for (var/mob/living/L in T)
+	for (var/mob/living/L in T) // any storey: compares the whole tile before and after
 		before += L
 	var/mob/living/M
 	// Take a job slot the way AssignRole does for players; a failed join gives it back.
@@ -453,7 +453,7 @@
 		if (reserved)
 			reserved.current_positions = max(0, reserved.current_positions - 1)
 		// A runtime in New leaves a half-built, untracked body; remove it.
-		for (var/mob/living/L in T)
+		for (var/mob/living/L in T) // any storey: compares the whole tile before and after
 			if (!(L in before) && istype(L, path) && !L.client)
 				qdel(L)
 		throw E
@@ -810,7 +810,7 @@
 				continue
 			var/blocked = T.density
 			if (!blocked)
-				for (var/atom/movable/AM in T)
+				for (var/atom/movable/AM in storey_contents(T, M))
 					if (AM.density && AM != M)
 						blocked = TRUE
 						break

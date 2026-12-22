@@ -61,13 +61,46 @@
 	var/datum/reagent/R = chemical_reagents_list ? chemical_reagents_list[id] : null
 	return R ? R.incendiary : FALSE
 
-/// Blows up turf T with power units of explosive, the same scale as a reagent explosion.
+/// Blows up turf T with power units of explosive, on the same scale as a reagent explosion
+/// (effect_system.dm) but without its "solution" chat line, and always with something to see:
+/// a blast too small for explosion() to draw still gets its fireball, and every blast leaves smoke.
 /proc/charge_blast(turf/T, power)
 	if (!T || power <= 0)
 		return
-	var/datum/effect/effect/system/reagents_explosion/e = new()
-	e.set_up(max(1, round(power)), T, FALSE, FALSE)
-	e.start()
+	var/amount = max(1, round(power))
+	if (amount <= 2)
+		var/datum/effect/effect/system/spark_spread/s = PoolOrNew(/datum/effect/effect/system/spark_spread)
+		s.set_up(2, TRUE, T)
+		s.start()
+		for (var/mob/M in viewers(1, T))
+			if (prob(50 * amount))
+				to_chat(M, SPAN_WARNING("The explosion knocks you down."))
+				M.Weaken(rand(1, 5))
+		return
+	var/devst = -1
+	var/heavy = -1
+	var/light = -1
+	if (round(amount / 12) > 0)
+		devst += amount / 12
+	if (round(amount / 6) > 0)
+		heavy += amount / 6
+	if (round(amount / 3) > 0)
+		light += amount / 3
+	heavy = round(min(heavy, BOMBCAP_HEAVY_RADIUS))
+	explosion(T, round(min(devst, BOMBCAP_DVSTN_RADIUS)), heavy, round(min(light, BOMBCAP_LIGHT_RADIUS)), -1)
+	if (heavy <= 0) // explosion() draws its fireball only for a heavy range
+		var/datum/effect/system/explosion/shown = new()
+		shown.set_up(T)
+		shown.start()
+	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(charge_smoke), T), 5)
+
+/// A couple of puffs of smoke where a charge went off.
+/proc/charge_smoke(turf/T)
+	if (!T)
+		return
+	var/datum/effect/effect/system/smoke_spread/smoke = new()
+	smoke.set_up(CHARGE_SMOKE_PUFFS, 0, T, null)
+	smoke.start()
 
 /// Sets the turfs within radius of T on fire. Returns how many caught.
 /proc/charge_fire(turf/T, radius)
@@ -267,6 +300,15 @@
 			H.throw_mode_on()
 	return TRUE
 
+// Setting a charge against a wall is not a blow: it skips the wall's own
+// attackby, which would report the wall as hit with the charge. Structures
+// keep the usual order, so a charge can still go on a table or in a store.
+/obj/item/weapon/grenade/charge/resolve_attackby(atom/A, mob/user, icon_x, icon_y)
+	if (plantable && !anchored && user && (istype(A, /turf/wall) || istype(A, /obj/covers)) && user.Adjacent(A))
+		afterattack(A, user, TRUE)
+		return TRUE
+	return ..()
+
 /obj/item/weapon/grenade/charge/afterattack(atom/target, mob/user, proximity)
 	if (!plantable || !proximity || anchored || target == src)
 		return ..()
@@ -341,13 +383,18 @@
 			step = get_step(step, dir)
 			if (!step)
 				break
-			for (var/obj/O in step)
+			for (var/obj/O in storey_contents(step, src))
 				if (O.anchored)
 					O.ex_act(2.0)
 	if (explosion_sound)
 		playsound(T, explosion_sound, 100, TRUE)
 	charge_blast(T, power)
-	qdel(src)
+	// The blast is queued, so the spent casing stays in sight until the fireball covers it.
+	filler_id = null
+	filler_units = 0
+	anchored = TRUE
+	mouse_opacity = FALSE
+	QDEL_IN(src, CHARGE_CASING_LINGER)
 
 /// Fires the charge from a blasting machine or radio detonator. Returns TRUE if it went off.
 /obj/item/weapon/grenade/charge/proc/remote_fire(mob/user)
@@ -493,6 +540,12 @@
 	w_class = ITEM_SIZE_TINY
 	var/filled = FALSE
 
+/obj/item/weapon/blasting_cap/after_load()
+	..()
+	if (filled)
+		icon_state = "blasting_cap_filled"
+		item_state = "blasting_cap_filled"
+
 /obj/item/weapon/blasting_cap/examine(mob/user)
 	. = ..()
 	to_chat(user, filled ? "It is filled with cap compound." : "It is empty.")
@@ -505,6 +558,8 @@
 		W.reagents.remove_reagent("fulminate", BLASTING_CAP_UNITS)
 		filled = TRUE
 		icon_state = "blasting_cap_filled"
+		item_state = "blasting_cap_filled"
+		update_held_icon()
 		to_chat(user, SPAN_NOTICE("You fill \the [src] with cap compound."))
 		return TRUE
 	return ..()
@@ -536,6 +591,8 @@
 	w_class = ITEM_SIZE_NORMAL
 	/// Tiles the wire reaches.
 	var/reach = 10
+	/// Carried state while the plunger is down, if it has one.
+	var/pressed_item_state = "blasting_machine_active"
 	var/list/wired = null
 
 /obj/item/weapon/blasting_machine/persistence_runtime_var(key)
@@ -585,6 +642,9 @@
 		if (C.remote_fire(user))
 			fired++
 	icon_state = "[initial(icon_state)]_active"
+	if (pressed_item_state)
+		item_state = pressed_item_state
+		update_held_icon()
 	addtimer(CALLBACK(src, PROC_REF(reset_icon)), 1 SECOND)
 	user.visible_message(SPAN_DANGER("[user] presses down \the [src]!"))
 	log_game("[key_name(user)] fired [fired] wired charge(s) with [src] at ([x],[y],[z])")
@@ -596,11 +656,17 @@
 /// Puts the plunger back up.
 /obj/item/weapon/blasting_machine/proc/reset_icon()
 	icon_state = initial(icon_state)
+	item_state = initial(item_state)
+	update_held_icon()
 
 /obj/item/weapon/blasting_machine/radio
 	name = "radio detonator"
 	desc = "A handheld transmitter. Touch it to capped charges to pair them, then press the button to fire every paired charge in range."
 	icon_state = "radio_detonator"
+	// No plunger box in the hand: it keeps the plain carried look it had.
+	item_state = null
+	item_icons = null
+	pressed_item_state = null
 	reach = 30
 
 // ---- storage --------------------------------------------------------------

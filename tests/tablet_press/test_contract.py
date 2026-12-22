@@ -90,6 +90,7 @@ class Project:
                              text2num=self.number,
                              canonical_year=lambda x: str(int(x)) if x == int(x) else str(x),
                              locate=lambda kind: kind,
+                             storey_locate=lambda kind, tile, who: kind in tile,
                              get_dist=lambda a, b: 0 if a.loc is b.loc else 2,
                              within_reach=lambda a, b, d=1: (0 if a.loc is b.loc else 2) <= d,
                              usr=None,

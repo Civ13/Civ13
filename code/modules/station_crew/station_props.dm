@@ -84,6 +84,12 @@
 	icon = 'icons/obj/barrel.dmi'
 	icon_state = "htp"
 
+/obj/structure/station_prop/solar_panel
+	name = "solar panel"
+	desc = "One panel of a solar array. The array feeds the controllers on its mast."
+	icon = 'icons/obj/solar_panels.dmi'
+	icon_state = "solar_panel"
+
 /obj/structure/station_prop/vent_duct
 	name = "ventilation duct"
 	desc = "A ventilation duct with still air inside."
