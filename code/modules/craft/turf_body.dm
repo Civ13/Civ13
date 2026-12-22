@@ -185,6 +185,9 @@
 	var/list/dest = P[3]
 	var/turf/old_origin = origin()
 	moving = TRUE
+	// A hull is mostly walls: each would redraw every light overlay in sight of it.
+	var/old_bulk = wall_bulk_placement
+	wall_bulk_placement = TRUE
 	var/list/carry = null
 	// A step of one tile on her own level is shown as a glide (glide.dm).
 	var/gliding = (glide_time > 0 && level == z && abs(P[1] - px) + abs(P[2] - py) == 1) ? glide_time : 0
@@ -239,8 +242,10 @@
 		z = level
 	catch (var/exception/e)
 		moving = FALSE
+		wall_bulk_placement = old_bulk
 		craft_rigid_settle(carry)
 		throw e
+	wall_bulk_placement = old_bulk
 	moving = FALSE
 	last_move_ms = (world.timeofday - started) * 100
 	if (craft)
