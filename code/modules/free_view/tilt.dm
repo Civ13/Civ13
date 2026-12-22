@@ -5,6 +5,7 @@
 // (free_view_upright()), and everything raised is raised by the inverse of P times (0, height): a height is a distance up
 // the screen, so it can't be a pixel offset, which the planes would turn and squash. A wall's side is a picture whose width
 // lies along the tile's edge and whose height goes up the screen, so it stays joined to the ground at every angle.
+// Those matrices are for a plane that turns with the ground; straight.dm makes them into ones for a plane that doesn't.
 //
 // Everything with a height is on a plane of its own (TILT_PLANE), ordered by how near the viewer it is (view_depth_layer()).
 // That plane is over the light, which lies flat on the ground and would light a wall by the tile behind it, so each picture

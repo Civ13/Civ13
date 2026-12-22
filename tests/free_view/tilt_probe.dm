@@ -42,6 +42,8 @@ var/tilt_runtime_error = FALSE
 // Stands in for a player's client, as far as a picture of one thing asks it.
 /datum/tilt_probe_owner
 	var/view_squash = TILT_SQUASH
+	var/view = "15x15"
+	var/atom/eye = null
 
 /proc/tilt_checks()
 	// ---- Joined to the ground ----
@@ -273,6 +275,9 @@ var/tilt_runtime_error = FALSE
 	tipping.tip_to = 0.2
 	tipping.tip_samples(0, 0)
 	tilt_check(tipping.tips.len == 1 && tipping.tip_of(1) == 0.2, "it can be held part of the way")
+	tipping.tip_start = world.time
+	tipping.tip_time = 100
+	tilt_check(tipping.tip_pieces(100) == 12, "and a slow one has no more steps than the server can send ([tipping.tip_pieces(100)])")
 	qdel(tipping)
 
 	// ---- Hills ----
@@ -413,6 +418,67 @@ var/tilt_runtime_error = FALSE
 	QDEL_LIST(aboard)
 	qdel(ship)
 
+	// ---- Drawn straight onto the screen: the same places as on a plane that turns with the ground ----
+	var/datum/tilt_probe_owner/viewer = new
+	var/datum/free_view/flat_plane = new(null)
+	flat_plane.owner = viewer
+	viewer.eye = locate(15, 15, 1)
+	var/list/middle = flat_plane.straight_middle()
+	tilt_check(middle[1] == 480 && middle[2] == 480, "a view of odd size has the player's tile in its middle ([json_encode(middle)])")
+	viewer.view = "20x12"
+	middle = flat_plane.straight_middle()
+	tilt_check(middle[1] == 464 && middle[2] == 464, "one of even size has a corner of it there ([json_encode(middle)])")
+	viewer.view = "[world.maxx + 2]x15"
+	middle = flat_plane.straight_middle()
+	tilt_check(middle[1] == (world.maxx + 1) * 16 && middle[2] == 480, "and one wider than the map the map's own middle ([json_encode(middle)])")
+	viewer.view = "15x15"
+	var/obj/item/weapon/hammer/thing = new(locate(18, 11, 1))
+	thing.pixel_x = 5
+	thing.pixel_y = -3
+	flat_plane.straight = TRUE
+	flat_plane.straight_x = 400
+	flat_plane.straight_y = 500
+	flat_plane.straight_eye = flat_plane.straight_middle()
+	for (var/top in list(0, 90, 270))
+		flat_plane.quarter = top
+		var/list/angles = list(-40, -10, 25)
+		flat_plane.straight_angles = null
+		var/list/grounds = flat_plane.straight_grounds(angles)
+		var/list/plane = flat_plane.straight_plane(grounds)
+		var/image/I = image('icons/obj/items.dmi', thing, "hammer")
+		I.plane = TILT_PLANE
+		var/list/own = list()
+		for (var/k = 1 to 3)
+			own += free_view_upright(angles[k], 0, null, TILT_SQUASH, 70)
+		var/list/drawn = flat_plane.straight_matrices(I, own, grounds)
+		var/list/from = free_view_screen_offset(18 * 32 + 5 - flat_plane.straight_eye[1], 11 * 32 - 3 - flat_plane.straight_eye[2], top)
+		for (var/k = 1 to 3)
+			var/same = TRUE
+			for (var/list/point in list(list(0, 0), list(16, -16), list(-9, 14)))
+				var/list/on_ground = tilt_point(own[k], point[1], point[2])
+				var/list/turned = tilt_point(grounds[k], on_ground[1] + from[1], on_ground[2] + from[2])
+				var/list/put = tilt_point(drawn[k], point[1], point[2])
+				put = tilt_point(plane[k], put[1] + from[1], put[2] + from[2])
+				if (!tilt_near(turned, put))
+					same = FALSE
+			tilt_check(same, "with [top] at the top and [angles[k]] off, a picture is where a turned plane would have it")
+			var/matrix/P = plane[k]
+			tilt_check(P.a == 1 && !P.b && !P.d && P.e == 1, "and its plane is only moved")
+	var/list/between = free_view_between(list(tilt_ground(0), tilt_ground(20), tilt_ground(30)), 4)
+	var/matrix/half = between[3]
+	var/matrix/first_turn = tilt_ground(0)
+	var/matrix/last_turn = tilt_ground(20)
+	tilt_check(between.len == 9 && abs(half.b - (first_turn.b + last_turn.b) / 2) < 0.001, "the ground goes from step to step in a straight line, as the pictures do ([between.len] steps)")
+	free_view_straights = list(flat_plane)
+	free_view_moved = list()
+	free_view_moved[thing] = list(1, 1)
+	free_view_straight_gone(flat_plane)
+	tilt_check(!free_view_straights && !free_view_moved, "with the last such view gone, nothing that moved is kept for later")
+	flat_plane.straight = FALSE
+	flat_plane.owner = null
+	qdel(flat_plane)
+	qdel(thing)
+
 	// ---- What is cut away: a house of two rooms, x 10 to 18, y 10 to 16, with a wall between at x 14 ----
 	for (var/x = 10 to 18)
 		for (var/y = 10 to 16)
@@ -517,8 +583,47 @@ var/tilt_runtime_error = FALSE
 			left["[V.tilt_cut(locate(x, 10, 1))]"] = TRUE
 		tilt_check(left.len == 1 && left["0"], "[spot[3]] the hall's near wall goes down as one ([json_encode(left)])")
 		tilt_check(V.tilt_cut(locate(24, 24, 1)) > 0, "[spot[3]] its far wall stays up")
+	// From the open floor, the viewer in the north and a little to one side: the south side is the far one.
+	V.centre = locate(24, 20, 1)
+	var/list/round_hall = list()
+	for (var/turf/T in V.tilt_inside())
+		round_hall[V.reader.buildings[T]] = TRUE
+	V.in_hall = TRUE
+	V.view_ceiling = 3
+	for (var/bearing in list(160, 200))
+		V.cut_update(bearing, round_hall)
+		var/list/far_side = list()
+		for (var/x = 20 to 29)
+			far_side["[V.tilt_cut(locate(x, 10, 1))]"] = TRUE
+		tilt_check(far_side.len == 1 && !far_side["0"], "bearing [bearing], the hall's far side stands whole from end to end ([json_encode(far_side)])")
+		var/near_x = bearing == 160 ? 20 : 29
+		tilt_check(!V.tilt_cut(locate(24, 24, 1)) && !V.tilt_cut(locate(near_x, 18, 1)) && !V.tilt_cut(locate(near_x, 24, 1)), "and its near sides go down with their corner")
+	// What a floor hides from someone on the second storey, at the foot of the screen south.
+	V.cut_update(0, round_hall)
+	V.depth_bearing = 0
+	V.view_storey = 1
+	V.owner = viewer
+	tilt_check(V.ceiled(locate(24, 16, 1), 1) && !V.ceiled(locate(24, 18, 1), 1), "the walkway is a floor over the hall")
+	var/obj/structure/lamp/lamp_big/covered = new(locate(24, 19, 1))
+	var/obj/structure/lamp/lamp_big/open = new(locate(24, 22, 1))
+	tilt_check(V.floor_hides(covered, covered.loc), "a lamp on the ground behind the walkway is hidden by it")
+	tilt_check(!V.floor_hides(open, open.loc), "and one farther back is not")
+	V.owner = null
+	V.view_storey = 0
+	V.in_hall = FALSE
 	V.centre = locate(21, 18, 1)
 	tilt_check(V.tilt_inside().len == 1 && !V.hall_tile(), "the room under a gallery is no hall")
+	// Two windows side by side in an upper wall.
+	V.quarter = 0
+	V.cut_update(0, list())
+	var/obj/structure/window/classic/pane = new(locate(5, 5, 1))
+	new /obj/structure/window/classic(locate(6, 5, 1))
+	V.sites.Cut()
+	V.scanned.Cut()
+	var/list/faces = list()
+	for (var/list/piece in V.raised_pieces(pane.loc, 99))
+		faces[piece[2]]++
+	tilt_check(faces["front"] == 1 && faces["left"] == 1 && !faces["right"], "between two windows in a row there is no side ([json_encode(faces)])")
 	qdel(V)
 
 /world/New()
