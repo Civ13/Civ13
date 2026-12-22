@@ -309,7 +309,7 @@ Stand next to the wheel and click it to open the helm. A ship starts with its **
 | Control | What it does |
 | --- | --- |
 | **Rudder** | **Hard to port**, **Port rudder**, **Rudder amidships**, **Starboard rudder** and **Hard to starboard**. The rudder turns her bow round to any heading, not just north, east, south and west, but only **while she is moving**. Hard over she turns a quarter of the way round in about 6 seconds, and half over at half that rate. The rudder stays where you set it until someone moves it, so bring it amidships once she points where you want. Past halfway between two sides her hull swings round to face the nearer one, and the steering carries on. |
-| **Ctrl+click** | Standing at the wheel, Ctrl+click a spot off her deck and the helm plots a **passage** there through water she fits through, round land and other ships, tacking into the wind under sail alone. You see it marked on the water and she is steered along it leg by leg, with the rudder amidships. She keeps the speed you set until she is near the end, then slows and stops there. Under sail alone she drops anchor. If she makes no headway for half a minute the helm plots it again. Any rudder order takes the steering back. If no passage is found she steers straight for the spot. |
+| **Ctrl+click** | Standing at the wheel, Ctrl+click a spot off her deck and the helm plots a **passage** there through water she fits through, round land and other ships, tacking into the wind under sail alone. You see it marked on the water and she is steered along it leg by leg, with the rudder amidships. She keeps the speed you set until she is near the end, then slows and stops there. Under sail alone she drops anchor. If she makes no headway for half a minute the helm plots it again. Somebody has to [stay at the wheel](#staying-at-the-helm). Any rudder order takes the steering back. If no passage is found she steers straight for the spot. |
 | **Turn Left / Turn Right** | Shown instead of the rudder while she tows or is towed. Turns the ship a quarter turn. This only works **while moving**, at most once every 3 seconds, and fails if another ship or obstacle is in the way. |
 | **Reverse** | Backs her (astern) on the same heading. Click again to go forwards. Only a ship with an engine has it: a ship under sail alone cannot go astern. |
 | **Anchor** | Drops or lifts the anchor. A ship can't move with the anchor down, and dropping it stops the ship within a tile. |
@@ -801,7 +801,7 @@ Click the tiller to sail:
 | **Slow astern** | Backs her stern first at slow ahead's pace. Only with manned oars or a running engine aboard: a hull under sail alone cannot go astern. Astern the rudder works the other way round, so starboard rudder brings her bow to port. Any ahead order or **All stop** ends it |
 | **Hard to port**, **Port rudder**, **Rudder amidships**, **Starboard rudder**, **Hard to starboard** | Sets the rudder. Under way her course swings round to any heading, faster the faster she sails and twice as fast hard over. Stopped or at anchor she does not turn. The rudder stays where you set it until you bring it amidships |
 | **Head north / east / south / west** | Puts the rudder over until she lies on that course, then brings it amidships. When her course is more than halfway round to a new side, her hull comes about to face it: five seconds, half a second more for every tile of her length past ten (at most 30 seconds), and everything aboard turns with her |
-| **Ctrl+click** a spot | Standing at the tiller, Ctrl+click open water or any spot off her deck and the helm plots a **passage** there: a few straight legs through water her whole hull fits through, round land, bared flats and other ships. Under sail alone, a leg into the wind becomes tacks. You see the passage marked on the water, and she is steered along it leg by leg. No compass is needed. A current or swell that sets her off it is steered out again. She keeps her speed until eight tiles from the end, eases to slow ahead there and comes to all stop at the end. If she makes no headway for half a minute the helm plots it again, backing her off first when she has oars or an engine. A rudder order, a heading or dropping anchor takes the steering back. If no passage is found she steers straight for the spot. Not at anchor |
+| **Ctrl+click** a spot | Standing at the tiller, Ctrl+click open water or any spot off her deck and the helm plots a **passage** there: a few straight legs through water her whole hull fits through, round land, bared flats and other ships. Under sail alone, a leg into the wind becomes tacks. You see the passage marked on the water, and she is steered along it leg by leg. No compass is needed. A current or swell that sets her off it is steered out again. She keeps her speed until eight tiles from the end, eases to slow ahead there and comes to all stop at the end. If she makes no headway for half a minute the helm plots it again, backing her off first when she has oars or an engine. Somebody has to [stay at the tiller](#staying-at-the-helm). A rudder order, a heading or dropping anchor takes the steering back. If no passage is found she steers straight for the spot. Not at anchor |
 | **Sea chart** | Where she is, the ships her lookout sees and every harbour on this sea (see [Harbours and the sea chart](#harbours-and-the-sea-chart)) |
 | **Make for a berth** | Slides her alongside a mooring post within 20 tiles |
 | **Hail a ship** | Calls across to a ship her lookout sees (see [Hails and running dark](#hails-and-running-dark)) |
@@ -1352,6 +1352,14 @@ Bring a ship you [built yourself](#building-your-own-hull) within 4 tiles of the
 
 To have the land beyond ready before you get there, click the tiller and choose **Send word ahead**, then pick what lies over the horizon in the direction you will sail. A sleeping land wakes while you prepare, and you are told whether it is ready or how long it needs. Only players who have verified their Discord account can send word, once every two minutes.
 
+**Letting the helm find the way.** Choose **Sail to another land** at a tiller, on her **CHART** display or as **Voyage** in the window of a ship's wheel. Pick a land or ocean, and whether she anchors off it or comes in by a channel there. For a channel, type the name on its [leading marks](#leading-marks). Then, in every sea on the way:
+
+1. The helm takes her to a stretch of edge that leads on, by the fewest crossings.
+2. She stops there and sails on over it, once an awake sailor is aboard and nothing keeps her. After a landfall a ship you built waits at the next edge until her crew have rested. A ship with a wheel needs somebody at it.
+3. She comes out in the next sea, waits for her crew and carries on.
+
+CHART and the wheel show where she is bound. Any order that takes the helm back from a passage drops the plan, and so does **Drop the voyage**. If she cannot sail on for two minutes, or finds no clear water to an edge, the plan ends and she tells you why.
+
 - **Gaia and Greenland** are islands in the Atlantic, each ringed by a box of breakers. Sail against the breakers to come out on that side of the island, and off any edge of the island to come out beside it in the Atlantic.
 - **The Arctic and the Southern Ocean** go all the way round the world: sail off one end and she comes out at the other end of the same ocean.
 - **The Bering Strait**, between the far north of Asia's east coast and North America's west coast, joins those two lands directly.
@@ -1466,6 +1474,12 @@ One post takes one ship, up to 40 tiles long and 12 across. Set several posts we
 **Berthing.** Bring the ship within **20 tiles** of the post and choose **Make for a berth** at the wheel or tiller. If the post will have her, the water she is about to lie in is **marked in yellow for ten seconds**, then she slides in along the shore with her middle abreast of the post, stops and drops anchor. If not, you are told why: too far, not welcome, promised to another ship, taken, or something in the way.
 
 A moored ship holds the berth until she next moves: weigh anchor and sail and she has cast off. After a server restart she lies at anchor beside the post; make for the berth again to moor her.
+
+### Staying at the helm
+
+A passage, a line on the chart, a channel or a voyage to another land is steered by whoever stands at the tiller or wheel. Walk away and she holds her line for 20 seconds, then leaves it and keeps her heading. After a crossing you have a minute to get back to the helm.
+
+From the **industrial age** on, a ship under engine has a steering engine that holds her on the line with nobody at the helm.
 
 ### Leading marks
 

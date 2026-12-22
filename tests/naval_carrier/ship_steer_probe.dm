@@ -54,6 +54,10 @@ var/naval_runtime_error = FALSE
 			S.ChangeTurf(/turf/sky/building)
 
 /obj/structure/vehicleparts/axis/ship/probe
+/datum/transfer_bridge/probe/New()
+	return
+/datum/transfer_bridge/probe/ready()
+	return TRUE
 /mob/living/human/naval_probe/agent
 
 // A 2 by 3 ship of frames facing north with a wheel and one rigged mast, her south-west corner at x,y on the sea.
@@ -414,6 +418,50 @@ var/naval_runtime_error = FALSE
 	map.winddirection = wind_was
 	qdel(front)
 	qdel(rear)
+
+	// ---- A voyage plan from the wheel (voyage_plan.dm) ----
+	naval_check(!W.voyage_row(), "where no sea edge leads on the wheel offers no voyage")
+	shard_group = new
+	shard_group.enabled = TRUE
+	shard_group.edge_travel_oceans = TRUE
+	shard_group.region = "northamerica"
+	shard_group.peers = list("atlantic" = list("name" = "Atlantic Ocean", "state" = "UP"), "europe" = list("name" = "Europe", "state" = "UP"))
+	transfer_bridge = new /datum/transfer_bridge/probe
+	map.edge_crossing_z = 2
+	map.winddirection = "West"
+	naval_check(W.voyage_row(), "where one does it has a row for it")
+	var/refused = voyage_plan_start(null, S, helmsman, "europe")
+	var/datum/voyage_plan/V = S.voyage_plan
+	naval_check(isnull(refused) && V && V.leg == S.passage && V.next == "atlantic", "she sets out for the ocean between ([refused])")
+	W.wheel_plan_voyage(helmsman, "0")
+	naval_check(QDELETED(V) && !S.passage && !S.steer_goal, "and drops it again when told")
+	refused = voyage_plan_start(null, S, helmsman, "europe")
+	V = S.voyage_plan
+	route = S.passage
+	W.user = helmsman
+	S.moving = TRUE
+	for (var/i = 1 to 4000)
+		if (QDELETED(route) || S.passage != route)
+			break
+		helmsman.loc = get_turf(W)
+		steer_sail(S, 1)
+	mid = S.steer_goal_middle()
+	naval_check(!QDELETED(V) && V.waiting == "edge" && !S.moving && !S.passage, "she stops against the edge, the plan kept ([refused], [mid[1] / 32],[mid[2] / 32])")
+	helmsman.loc = get_turf(W)
+	V.look()
+	naval_check(S.ground_edge_asking && V.setting_out && V.record() && V.record()["to"] == "europe" && S.ground_sea_route && S.ground_sea_route[1] == "west", "with her helmsman at the wheel she sets off over it")
+	S.ground_edge_asking = FALSE
+	V.waiting = null
+	V.goal = "arctic"
+	shard_group.peers["arctic"] = list("name" = "Arctic Ocean", "state" = "UP")
+	V.landed(helmsman, TRUE)
+	V.look()
+	naval_check(!QDELETED(V) && V.leg && V.next == "arctic" && S.passage == V.leg && S.moving && !S.anchor, "come out in the next sea, she lifts her anchor and carries on ([QDELETED(V) ? "plan gone" : "[V.waiting], [V.next]"], moving [S.moving])")
+	if (!QDELETED(V))
+		V.drop()
+	map.winddirection = wind_was
+	S.anchor = FALSE
+	S.moving = TRUE
 	held = S.steer_angle()
 	qdel(helmsman)
 

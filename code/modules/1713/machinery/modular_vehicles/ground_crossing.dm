@@ -281,6 +281,11 @@ var/global/list/ground_crossing_vehicles = null
 	// A frame ship comes out on open water off the facing edge of the sea.
 	if (sea_route)
 		vehicle_record["sea"] = sea_route.Copy()
+		// With the voyage plan she sets out on (naval/voyage_plan.dm).
+		var/obj/structure/vehicleparts/axis/ship/S = vehicle_axis
+		var/list/plan = (istype(S) && S.voyage_plan) ? S.voyage_plan.record() : null
+		if (plan)
+			vehicle_record["plan"] = plan
 	return null
 
 /obj/structure/region_gate/ground_crossing/departure_before_finish(mob/living/human/H, list/leave_behind, turf/origin)
@@ -341,6 +346,8 @@ var/global/list/ground_crossing_vehicles = null
 		var/list/S = V["sea"]
 		if (!islist(S) || S.len != 2 || !region_edge_dir(S[1]) || !isnum(S[2]) || S[2] < 0 || S[2] > 1)
 			return FALSE
+	if (!voyage_plan_ok(V["plan"]) || (V["plan"] && !V["sea"]))
+		return FALSE
 	var/datum/extraction_vehicle_codec/codec = new
 	return codec.validate(V["record"])
 
@@ -380,6 +387,8 @@ var/global/list/ground_crossing_vehicles = null
 		O.should_save = initial(O.should_save)
 	A.should_save = initial(A.should_save)
 	A.add_transporting(FALSE)
+	if (istype(A, /obj/structure/vehicleparts/axis/ship))
+		voyage_plan_restore(null, A, V["plan"])
 	if (trip)
 		A.ground_crossing = trip
 		if (!ground_crossing_vehicles)
@@ -490,6 +499,9 @@ var/global/list/ground_crossing_vehicles = null
 	// The engine runs on if it was running when the vehicle set out and has fuel.
 	if (driving)
 		ground_crossing_engine_resume(A, P["vehicle"], H)
+	var/obj/structure/vehicleparts/axis/ship/S = A
+	if (driving && istype(S) && S.voyage_plan)
+		S.voyage_plan.landed(H, incoming)
 	to_chat(H, SPAN_NOTICE(incoming ? "You come over the border[driving ? ", at the wheel" : ""]." : "The crossing was turned back. You are where you set out[driving ? ", at the wheel" : ""]."))
 
 /// Starts A's engine again for driver H if it was running when record V set out.

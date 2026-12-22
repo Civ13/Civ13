@@ -71,7 +71,8 @@ display of M shows. It returns null when the window opened, or a refusal.
   draft passage (`sea_passage.dm`, `craft.chart_plan`) that "Follow the line"
   hands to the helm. The channels between leading marks (`leading_marks.dm`)
   are drawn on it, and "Come in by" one hands the helm the run in
-  (`harbour_approach.dm`).
+  (`harbour_approach.dm`). "Sail to another land" sets a voyage plan over the
+  sea edges (`voyage_plan.dm`), whose way the page's foot line then reads.
 - Diving hulls (`code/modules/naval/hull_diving.dm`, `hull_mfd.dm`): DIVE,
   a fifth page on the tiller of a hull with ballast tanks or a diving
   station, where it only reads, and the one page of the diving station

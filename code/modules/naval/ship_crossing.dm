@@ -444,6 +444,10 @@
 		record["top"] = top
 	if (carried_vehicles.len)
 		record["vehicles"] = carried_vehicles
+	// The voyage plan she sets out on (voyage_plan.dm).
+	var/list/plan = C.voyage_plan ? C.voyage_plan.record() : null
+	if (plan)
+		record["plan"] = plan
 	// Her bilge, seams, patches and bottom cross with her (hull_ledger.dm).
 	if (C.ledger)
 		record["ledger"] = C.ledger.to_list()
@@ -727,7 +731,7 @@ var/global/list/sea_crossing_marked = list()
 					return FALSE
 	else if (!isnull(R["top"]))
 		return FALSE
-	if (!sea_crossing_vehicles_ok(R))
+	if (!sea_crossing_vehicles_ok(R) || !voyage_plan_ok(R["plan"]))
 		return FALSE
 	if (R["v"] == 2 ? !sea_wiring_valid(R) : !isnull(R["wiring"]))
 		return FALSE
@@ -1052,6 +1056,7 @@ var/global/list/sea_crossing_marked = list()
 	if (length(R["papers"]))
 		tiller.craft.register = craft_register_restore(R["papers"])
 	tiller.craft.fit_drives()
+	voyage_plan_restore(tiller.craft, null, R["plan"])
 	// She arrives as she left: wet, worn and foul, or dry, tight and clean.
 	if (islist(ledger) && tiller.craft.ledger)
 		tiller.craft.ledger.from_list(ledger)
@@ -1883,6 +1888,8 @@ var/global/list/sea_crossing_tillers = list()
 		return
 	var/obj/structure/hull_tiller/tiller = sea_crossing_ship(P["voyage"])
 	sea_berth_restore(H, P, tiller, incoming)
+	if (tiller && tiller.craft && tiller.craft.voyage_plan)
+		tiller.craft.voyage_plan.landed(H, incoming)
 	if (tiller && get_dist(H, tiller) <= 30)
 		to_chat(H, SPAN_NOTICE(incoming ? "The [tiller.craft.name] lies at anchor off [continent_place(P["from"]) ? "the coast" : "an unknown coast"]." : "The crossing was turned back. The [tiller.craft.name] lies at anchor where she set out."))
 	else if (islist(P["ship"]))
