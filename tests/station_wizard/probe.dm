@@ -65,6 +65,7 @@
 	map.ID = MAP_STATION_CREW
 	season = "SUMMER"
 	movementMachine = new
+	ticker = new /datum/controller/gameticker
 	spawn(5)
 		wz_run()
 
@@ -118,8 +119,7 @@
 	H.mind = new /datum/mind(name)
 	H.mind.name = name
 	H.mind.current = H
-	if (ticker)
-		ticker.minds |= H.mind
+	ticker.minds |= H.mind
 	if (storey)
 		H.loft_wake_on(storey)
 	wz_check(storey_of(H) == storey, "[name] stands on storey [storey_of(H)], not [storey]")
@@ -215,7 +215,9 @@ var/global/datum/station_wizard_den/wz_first_den = null
 	wz_check(wz_role.objectives.len == 3 && istype(wz_role.objectives[3], /datum/objective/survive), "two objectives from the pool and one to stay alive")
 	wz_check(!H.mind.add_antag_datum(/datum/antagonist/traitor), "a wizard is not also a traitor")
 	wz_check(wz_loft_count() == pieces + 99, "one den is up")
-	// The pool: a running reactor can be the third kind.
+	// The pool: thefts, killings, and stopping the reactor while one runs.
+	var/mob/living/human/victim = wz_person("Medic Cole", HALL_X + 2, HALL_Y + 1)
+	victim.ckey = "wzvictim"
 	var/list/kinds = list()
 	var/obj/structure/reactor_core/molten_salt/core = new(locate(HALL_X + 14, HALL_Y + 4, 1))
 	core.power = 100
@@ -228,8 +230,9 @@ var/global/datum/station_wizard_den/wz_first_den = null
 			wz_check(O.check_completion(), "a stopped reactor completes it")
 			core.power = 100
 		qdel(O)
-	wz_check(kinds["[/datum/objective/stop_reactor]"] && kinds["[/datum/objective/steal/station]"], "the pool gives thefts and, with a reactor running, sabotage")
+	wz_check(kinds["[/datum/objective/stop_reactor]"] && kinds["[/datum/objective/steal/station]"] && kinds["[/datum/objective/assassinate]"], "the pool gives thefts, killings and, with a reactor running, sabotage")
 	core.power = 0
+	qdel(victim)
 	for (var/i in 1 to 40)
 		var/datum/objective/O = station_pool_objective(wz_role)
 		wz_check(!istype(O, /datum/objective/stop_reactor), "no sabotage of a reactor that never ran")
@@ -403,9 +406,11 @@ var/global/datum/station_wizard_den/wz_first_den = null
 	station_put(target, locate(HALL_X + 5, HALL_Y + 2, 1), 0)
 	station_put(above, locate(HALL_X + 5, HALL_Y + 2, 1), 2)
 	var/datum/wizard_spell/repulse/push = W.spells["repulse"]
+	var/bruised = target.getBruteLoss()
 	wz_check(push.cast(H), "Repulse is cast")
 	sleep(12)
 	wz_check(target.x == HALL_X + 9 && target.y == HALL_Y + 2 && target.weakened, "Repulse throws people to the wall and down ([target.x - HALL_X])")
+	wz_check(target.getBruteLoss() == bruised, "Repulse throws each person once ([target.getBruteLoss() - bruised] brute)")
 	wz_check(above.x == HALL_X + 5 && storey_of(above) == 2 && !above.weakened, "Repulse moves nobody on another storey")
 	for (var/mob/living/human/M in list(target, beside, above, next_door))
 		qdel(M)

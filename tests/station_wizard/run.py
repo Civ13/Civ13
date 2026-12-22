@@ -27,7 +27,7 @@ CONTROLS = {
                 'FAIL: without the robe a robed spell is refused'),
     'every-storey': (PLACES, '\t\tif (M.stat != DEAD && storey_of(M) == storey)\n', '\t\tif (M.stat != DEAD)\n',
                      'FAIL: a fireball burns nobody on another storey'),
-    'any-air': (PLACES, '\treturn R && !R.breaches && R.air().breathable()\n', '\treturn TRUE\n',
+    'any-air': (PLACES, '\treturn R && !R.breaches && R.air().breathable()\n', '\treturn !!R\n',
                 'FAIL: nobody is sent to a room open to space'),
     'free-refund': (BOOK, '\tif (!can_refund())\n\t\treturn "You can only give up a spell in the den."\n', '',
                     'FAIL: no refunds outside the den'),
