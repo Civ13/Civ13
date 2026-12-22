@@ -236,7 +236,7 @@ WIKI_GUIDES = {
     'guides/Guide_to_Armor.md': 'armor armour protection helmet cuirass plate mail chainmail shield padded gambeson body armor bullet proof vest dayfield layering',
     'guides/Guide_to_Chat.md': 'chat window tabs tab filter translate translation translated language ooc looc team ooc tooc faction chat repeated messages history connection lost ghost ears flavor room description',
     'guides/Guide_to_Factions.md': 'faction factions province provinces claim territory stake resident hall leader officer office recruit recruitment station island border visitor pass nation vassal siege war banner defence window sleep protection treasury tax',
-    'guides/Guide_to_Companies.md': 'company companies stock market shares shareholder stall stalls profits dividend business',
+    'guides/Guide_to_Companies.md': 'company companies stock market shares shareholder stall stalls profits dividend business till clerk wages job jobs change',
     'guides/Guide_to_Computers.md': 'computer computers minicomputer processor tape drive diskette terminal files program unga os electronic computing',
     'guides/Guide_to_Electroplating.md': 'electroplating plating plated gilding silver gold nickel chrome bath anode',
     'guides/Guide_to_Flint.md': 'flint knapping knap nodule hand axe stone age tools hammerstone fire striker gunflint',
