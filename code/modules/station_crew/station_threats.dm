@@ -143,8 +143,10 @@
 	O.closed = TRUE
 	. = list()
 	for (var/mob/M in O.accepted)
-		if (length(.) < wanted && !QDELETED(M) && (M.client || M.mind))
-			. += M
+		// Someone who left, died or became a ghost since saying yes is not there to play it.
+		if (length(.) >= wanted || QDELETED(M) || !(M.client || agent_character_for(M)) || (ishuman(M) && M.stat == DEAD))
+			continue
+		. += M
 
 /// Gives M's player a new body at T for a role from outside the station. A crew member gives up their post, as if they had left on the shuttle. Returns the body.
 /proc/station_outsider_body(mob/M, turf/T)

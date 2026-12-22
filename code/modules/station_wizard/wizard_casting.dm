@@ -88,7 +88,7 @@
 	if (why)
 		to_chat(H, SPAN_WARNING(why))
 		return FALSE
-	if (!prepare(H))
+	if (!prepare(H) || QDELETED(src)) // they may give the spell back in the book while they choose
 		return FALSE
 	// The caster may have been caught, or have cast it, while they chose.
 	why = refusal(H)

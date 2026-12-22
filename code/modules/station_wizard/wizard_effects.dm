@@ -281,6 +281,16 @@
 	forceMove(N)
 	return TRUE
 
+// However they leave - set down, sent off by the den or pulled out - they can be hurt again and see with their own eyes.
+/obj/structure/wizard_jaunt/Exited(atom/movable/gone, atom/newloc)
+	. = ..()
+	var/mob/living/human/H = gone
+	if (!istype(H))
+		return
+	if (!had_godmode)
+		H.status_flags &= ~GODMODE
+	H.reset_view(null)
+
 /// Puts whoever is inside back in the world on the nearest cell with good air, and goes.
 /obj/structure/wizard_jaunt/proc/give_back()
 	if (QDELETED(src))
@@ -288,10 +298,7 @@
 	var/storey = storey_fitting
 	for (var/mob/living/human/H in src)
 		var/turf/T = landing(H)
-		if (!had_godmode)
-			H.status_flags &= ~GODMODE
 		station_put(H, T, storey)
-		H.reset_view(null)
 		wizard_flash(T, storey, "puff")
 		playsound(T, 'sound/effects/bamf.ogg', 50, TRUE)
 	qdel(src)
@@ -310,8 +317,6 @@
 
 /obj/structure/wizard_jaunt/Destroy()
 	for (var/mob/living/human/H in src)
-		if (!had_godmode)
-			H.status_flags &= ~GODMODE
 		H.forceMove(get_turf(src))
 		H.loft_wake_on(storey_fitting)
 	return ..()

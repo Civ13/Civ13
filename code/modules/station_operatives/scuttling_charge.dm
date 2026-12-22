@@ -333,6 +333,9 @@
 	var/datum/team/operatives/T = operative_team()
 	if (T)
 		T.scuttled = TRUE
+	var/datum/station_shift/S = station_shift()
+	if (S && !S.over) // now, for the shuttle may leave before the aftermath
+		S.ending = "The station was lost: a scuttling charge destroyed the reactor."
 	explosion(src, CHARGE_BLAST_DEVASTATION, CHARGE_BLAST_HEAVY, CHARGE_BLAST_LIGHT, CHARGE_BLAST_LIGHT)
 	// The reactor it is clamped to is lost whatever the blast meets on its way.
 	var/obj/structure/reactor_core/R = scuttling_reactor(z)
@@ -346,7 +349,6 @@
 	var/datum/station_shift/S = station_shift()
 	if (!S || S.over)
 		return FALSE
-	S.ending = "The station was lost: a scuttling charge destroyed the reactor."
 	return S.finish("THE STATION IS LOST", "The scuttling charge has destroyed the reactor.")
 
 // Armed, a blast close enough to break it sets it off; otherwise it only breaks.
