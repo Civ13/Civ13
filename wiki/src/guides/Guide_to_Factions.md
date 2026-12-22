@@ -234,7 +234,14 @@ Members who work while away can build a vehicle at an automobile workshop. They 
 - **Materials:** your stockpiles must hold everything the vehicle takes before they start. They make the wheels from steel, and the design sheet from planks if there is no blank one.
 - **Knowledge:** the member needs the same research and skill as a player building that vehicle.
 - **Their own truck:** it is the cheapest one that can pull a full load and burns a fuel you have in store.
-- **When it is done:** the key goes into a stockpile. They don't fuel or drive vehicles.
+- **When it is done:** the key goes into a stockpile.
+
+**Fetching goods by truck.** When at least 8 loose loads lie together 12 or more tiles from your stockpiles, a member takes one of the faction's trucks to fetch them. They must be allowed both the vehicles and the hauling job.
+
+- **Key and fuel:** keep the truck's key in a stockpile, with a barrel of a fuel its engine burns. They fuel it before setting out and put the key back afterwards.
+- **The way:** they need clear ground as wide as the truck. They won't drive over goods, crops, water or your stockpiles.
+- **People and animals:** they stay in first gear and stop when anyone is close to the way ahead.
+- **If you come back while they drive:** the truck stops and you are in the driver's seat.
 
 **Faction Vehicles** on the **Faction tab** lists these vehicles, and any built from a posted plan at an automobile workshop, aircraft hangar or submarine pen. It shows who built each one and where it was last seen.
 

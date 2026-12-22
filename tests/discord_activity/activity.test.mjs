@@ -98,13 +98,21 @@ test('an answer that never arrived is sent again, and the next one only holds wh
 });
 
 test('the reasons there is nothing to see are told apart, in plain words', async () => {
-  const { view } = await open();
+  const { view } = await open(signed(), {});
   answer = () => ({ ok: 0, error: 'absent', detail: 'x' });
-  assert.match((await frame(view)).message, /isn't in a land/);
+  assert.match((await frame(view)).message, /None of your characters/);
   answer = () => ({ ok: 0, error: 'not_found', detail: 'x' });
   assert.match((await frame(view)).message, /Verify Discord/);
   await status({});
   assert.equal((await frame(view)).waiting, 'absent');
+  assert.match((await frame((await open()).view)).message, /That character isn't in the open/);
+});
+
+test('with no slot picked, a saved character is shown while none is being played', async () => {
+  answer = args => args.slot === 2 ? whole(scene({ name: 'Bea' })) : ({ ok: 0, error: 'absent', detail: 'x' });
+  const { view } = await open(signed(), {});
+  assert.equal((await frame(view)).name, 'Bea');
+  assert.deepEqual(asked.map(a => a.args.slot), [undefined, 1, 2]);
 });
 
 test("a view belongs to whoever opened it and ends when they open another", async () => {
