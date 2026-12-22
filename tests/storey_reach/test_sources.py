@@ -35,7 +35,7 @@ class StoreyReachSources(unittest.TestCase):
         self.assertIn('!same_storey(A, B)', body)
         same = PLACES.split('/proc/same_storey(atom/A, atom/B)\n', 1)[1].split('\n/', 1)[0]
         self.assertIn('return !storeys_in_use() || storey_of(A) == storey_of(B)', same)
-        self.assertIn('/storeys_in_use()\n\treturn length(loft_pieces) || aloft_any()', HOOKS)
+        self.assertIn('/storeys_in_use()\n\treturn length(loft_pieces) || storey_things_laid || aloft_any()', HOOKS)
         self.assertIn('return istype(A, /obj/structure/loft_stairs) || storey_trapdoor_reach(A, other)', HOOKS)
 
     def test_lists_are_lazy(self):
