@@ -177,6 +177,7 @@ var/list/admin_verbs_fun = list(
 	/datum/admins/proc/zombiemechanic,
 	/client/proc/make_sound,
 	/client/proc/editappear,
+	/client/proc/circle_camera,
 	/client/proc/reset_custom_roundstart_tip
 	)
 

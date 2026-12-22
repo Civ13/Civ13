@@ -108,6 +108,16 @@ var/free_view_runtime_error = FALSE
 	free_view_check(shown.render_source == walker.render_target, "and is shown as before when the dance ends")
 	walker.creature_depth_show()
 
+	// ---- The filming camera ----
+	for (var/list/shot in list(list(90, 8, 1), list(-360, 14, 1), list(720, 30, 0), list(30, 1, 5)))
+		var/turned = 0
+		var/spent = 0
+		for (var/list/part in film_turn_parts(shot[1], shot[2], shot[3]))
+			turned += part[1]
+			if (part[2])
+				spent += abs(part[1]) / part[2] / 10
+		free_view_check(abs(turned - shot[1]) < 0.05 && abs(spent - shot[2]) < 0.05, "a shot of [shot[1]] degrees in [shot[2]] seconds turns [turned] in [spent]")
+
 	// ---- Held keys ----
 	walker.movement_northsouth = NORTH
 	walker.movement_eastwest = null
