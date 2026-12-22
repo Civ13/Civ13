@@ -22,6 +22,13 @@ any crop that is not winter-hardy, as before.
 A ripe crop stays harvestable instead of aging out. It still needs water
 and remains exposed to weather and other existing crop hazards.
 
+## Hail
+
+On the same growth tick an uncovered crop with hail falling on it
+([weather-precip.md](weather-precip.md)) loses one growth stage, at most once
+in 20 minutes. Winter-hardy crops suffer too; ripe crops, trees and mushrooms
+do not. A row cover or a cloche keeps hail off, straw mulch does not.
+
 ## Covers
 
 | Use on the crop | Cover | Keeps off |

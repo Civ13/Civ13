@@ -179,6 +179,9 @@
 		if (pulse_only)
 			return FALSE
 		return Move(destination, direction)
+	// A hill slows the step as it slows a person's (terrain_height.dm).
+	if (!step_x && !step_y)
+		interval = min(100, interval * npc_slope_factor(destination))
 	var/datum/npc_subtile_transaction/T = new
 	T.actor = src
 	T.intent_owner = intent_owner
@@ -227,6 +230,15 @@
 	spawn(0)
 		T.perform_rest(continue_pulses)
 	return TRUE
+
+// Every AI paces its next step by its own delay, so a hill can make a step
+// longer but going down never makes it shorter.
+/// Returns how many times longer this animal's step to destination takes on the slope, 1 or more.
+/mob/living/simple_animal/proc/npc_slope_factor(turf/destination)
+	if (flying)
+		return 1
+	var/levels = terrain_step_levels(get_turf(src), destination)
+	return levels ? max(1, terrain_grade_factor(levels, destination.terrain_packed())) : 1
 
 // For future AI paths that must distinguish initial progress from arrival.
 // No legacy Move fallback is allowed: it would not have a pulse receipt.

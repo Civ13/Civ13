@@ -68,7 +68,7 @@ What falls from a storm depends on how cold the air is where you stand, not on t
 
 - **Rain** above about 3 C, **sleet** just above freezing, and **snow** below it. A winter storm may snow at night and rain on a mild afternoon, and hilltops may get snow while the valley gets rain.
 - **Freezing rain** falls when milder air arrives ahead of a low over frozen ground. It glazes the ground with ice for about ten minutes.
-- **Hail** falls from the heart of a violent summer thunderstorm, and hurts unless you wear a helmet.
+- **Hail** falls from the heart of a violent summer thunderstorm, and hurts unless you wear a helmet. It also bruises smaller animals left outside and beats growing crops back (see [Hail](Guide_to_Farming.md#hail)).
 - **Hills** catch more rain and snow on the side facing the wind; the far side lies in a drier **rain shadow**.
 - **In the desert** a storm raises sand instead.
 
