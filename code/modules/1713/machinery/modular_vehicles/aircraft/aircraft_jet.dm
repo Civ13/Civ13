@@ -1,6 +1,6 @@
 // The jet fighter (Val, 2026-11-30): the twin-engine plane's 5 by 4 airframe
 // with a turbojet slung under each wing in place of the propellers (art:
-// tests/sprites/create_jet_fighter.py), from Aviation & Rocketry. Facing north:
+// tests/sprites/create_aircraft_skins.py), from Aviation & Rocketry. Facing north:
 //
 //   open        jet L       nose        jet R       open
 //   wing tip L  nacelle L   cockpit     nacelle R   wing tip R
@@ -54,7 +54,7 @@
 /obj/structure/vehicleparts/frame/car/aircraft/twin_nacelle/jet/update_icon()
 	..()
 	if (exhaust_state && turbojet_running())
-		overlays += image(icon=icon, icon_state=exhaust_state, layer=11.2, dir=dir)
+		overlays += skin_images(exhaust_state, 11.2)
 
 // A turbojet starting or stopping redraws its own tile (engines.dm), and the
 // nozzle behind it with it.

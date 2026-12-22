@@ -27,7 +27,8 @@
 // reads it. Breathing takes oxygen out during the breath each person already
 // takes (compartment_breath). When a breach opens, the room works out when its
 // pressure will cross the fire-door line and sets one wake for that moment
-// (compartment_shutter_wake, airlocks.dm).
+// (compartment_shutter_wake, airlocks.dm). The air alarms on the walls are set
+// off and quieted from the same places (air_alarms.dm).
 //
 // Storeys (loft_storeys.dm): a room is a set of cells, a tile on a storey. The
 // ground storey's cell is the turf; a cell above it is a loft floor piece on
@@ -175,6 +176,8 @@
 /// Returns this room's air, settled to now.
 /datum/compartment/proc/air()
 	settle()
+	if (alarmed && air_good())
+		calm_alarm() // air_alarms.dm
 	return air
 
 /// Returns the seconds until this room's pressure falls to kpa through its breaches, 0 when it already has, or null when it never will.
@@ -423,6 +426,7 @@
 		R.air.temperature = orbit_ambient_c()
 	else
 		R.held_air = TRUE
+		R.alarm_ready = TRUE
 		R.air.oxygen = COMPARTMENT_FRESH_OXYGEN * R.turfs.len
 		R.air.inert = COMPARTMENT_FRESH_INERT * R.turfs.len
 	R.air.clamp_contents()
@@ -453,6 +457,7 @@
 	air.inert = COMPARTMENT_FRESH_INERT * held
 	var/heat = air.temperature * held
 	held_air = held > 0
+	alarm_ready = held > 0
 	machines = list()
 	for (var/datum/compartment/old in side.olds)
 		var/cells = side.olds[old]
@@ -464,6 +469,7 @@
 		held += cells
 		if (old.held_air)
 			held_air = TRUE
+		take_alarm(old) // air_alarms.dm
 		// room_machines() drops the units of its cells that went to another room.
 		if (machines && old.machines)
 			machines |= old.machines
@@ -478,6 +484,7 @@
 		air.temperature = orbit_ambient_c()
 	else
 		held_air = TRUE
+		alarm_ready = TRUE
 		air.oxygen = COMPARTMENT_FRESH_OXYGEN * turfs.len
 		air.inert = COMPARTMENT_FRESH_INERT * turfs.len
 	air.clamp_contents()
@@ -782,6 +789,7 @@
 		R.take_air(side)
 		if (R.breaches)
 			compartment_shutter_wake(R) // airlocks.dm
+		R.alarm_check() // air_alarms.dm
 
 // ---------------------------------------------------------------- reading
 
@@ -822,6 +830,8 @@
 	var/breath = min(A.oxygen, COMPARTMENT_BREATH)
 	A.oxygen -= breath
 	A.co2 += breath
+	if (!R.alarmed)
+		R.alarm_check() // air_alarms.dm
 	return TRUE
 
 #undef COMPARTMENT_MAX_TILES

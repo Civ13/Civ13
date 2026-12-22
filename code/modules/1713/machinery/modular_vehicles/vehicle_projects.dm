@@ -506,12 +506,12 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 
 // The look of a frame part: list(icon, state), as the chassis (bare) or the
 // finished body seen from outside.
-/// Returns the icon and state used to draw a frame project of this path.
-/proc/vehicle_project_frame_look(path, finished)
+/// Returns the icon and state used to draw a frame project of this path, for a plane drawn as airframe_look (aircraft_skin.dm).
+/proc/vehicle_project_frame_look(path, finished, airframe_look = "")
 	if (ispath(path, /obj/structure/vehicleparts/frame/car/aircraft))
 		var/obj/structure/vehicleparts/frame/car/aircraft/A = path
-		var/hull = initial(A.hull_state)
-		return list('icons/obj/vehicles/lightplane.dmi', (finished || initial(A.noroof)) ? hull : "[hull]_floor")
+		var/hull = airframe_state(initial(A.hull_icon), airframe_look, initial(A.hull_state))
+		return list(initial(A.hull_icon), (finished || initial(A.noroof)) ? hull : "[hull]_floor")
 	var/obj/structure/vehicleparts/frame/F = path
 	return list(initial(F.icon), initial(F.icon_state))
 
@@ -519,17 +519,14 @@ var/global/list/vehicle_project_body_cache = list()
 
 // The bodywork a finished frame draws over itself facing south (its walls,
 // doors, windows and trim, tinted like the car), as frame update_icon() does.
-/// Returns the cached list of body images for a vehicle project of path in the given tint.
-/proc/vehicle_project_body(path, tint)
-	var/key = "[path]|[tint]"
+/// Returns the cached list of body images for a vehicle project of path in the given tint, for a plane drawn as airframe_look.
+/proc/vehicle_project_body(path, tint, airframe_look = "")
+	var/key = "[path]|[tint]|[airframe_look]"
 	if (vehicle_project_body_cache[key])
 		return vehicle_project_body_cache[key]
 	. = list()
 	if (ispath(path, /obj/structure/vehicleparts/frame/car/aircraft))
-		var/obj/structure/vehicleparts/frame/car/aircraft/AP = path
-		var/prop = initial(AP.prop_state)
-		if (prop)
-			. += image(icon = 'icons/obj/vehicles/lightplane.dmi', icon_state = prop, dir = SOUTH)
+		. += airframe_project_skin(path, airframe_look, tint)
 	else
 		var/obj/structure/vehicleparts/frame/F = new path(null)
 		F.should_save = FALSE
@@ -643,11 +640,25 @@ var/global/list/vehicle_project_wheel_cache = list() // wheel and seat looks by 
 	var/list/choices = models()
 	var/model_path = choices[project]
 	var/tint = null
+	var/body_make = null
 	if (ispath(model_path, /obj/effects/premadevehicles))
 		look_color = model_path
 		tint = initial(look_color.custom_color)
+		var/obj/structure/vehicleparts/axis/planned = initial(look_color.axis)
+		body_make = initial(planned.body_make)
+	var/airframe_look = ""
+	if (ispath(model_path, /obj/structure/vehicleparts/axis/aircraft))
+		var/obj/structure/vehicleparts/axis/aircraft/kind = model_path
+		tint = initial(kind.skin_tint)
+		var/list/large = aircraft_large_model(project)
+		if (length(large) >= 4 && length(large[4])) // it has bomb bays
+			airframe_look = "bomber"
+		else
+			for (var/coords in layout)
+				for (var/path in layout[coords])
+					airframe_look = airframe_look_of(path) || airframe_look
 	// The finished body, drawn as one car (vehicle_body_art.dm).
-	var/list/body_plan = reach["body"] ? vehicle_project_body_plan(layout) : null
+	var/list/body_plan = reach["body"] ? vehicle_project_body_plan(layout, body_make) : null
 	for (var/coords in layout)
 		var/list/C = splittext(coords, ",")
 		var/turf/T = locate(x + text2num(C[1]), y + text2num(C[2]), z)
@@ -666,7 +677,7 @@ var/global/list/vehicle_project_wheel_cache = list() // wheel and seat looks by 
 		var/frame_done = reach["frames"] && rank <= reach["frames"]
 		var/list/fitted = list()
 		if (frame_path && (frame_done || body_done))
-			var/list/look = vehicle_project_frame_look(frame_path, body_done)
+			var/list/look = vehicle_project_frame_look(frame_path, body_done, airframe_look)
 			F.icon = look[1]
 			F.icon_state = look[2]
 			F.name = body_done ? "body of a [P.name]" : "chassis of a [P.name]"
@@ -675,17 +686,14 @@ var/global/list/vehicle_project_wheel_cache = list() // wheel and seat looks by 
 			F.icon_state = "grid"
 			F.alpha = 110
 			F.name = "assembly jig"
-		// Under an aircraft's skin the engine and seats are out of sight.
-		var/skinned = FALSE
-		if (body_done && ispath(frame_path, /obj/structure/vehicleparts/frame/car/aircraft))
-			var/obj/structure/vehicleparts/frame/car/aircraft/AF = frame_path
-			skinned = !initial(AF.noroof)
+		// Under an aircraft's skin the engine, seats and landing gear are out of sight.
+		var/skinned = body_done && ispath(frame_path, /obj/structure/vehicleparts/frame/car/aircraft)
 		var/dx = text2num(C[1])
-		// Car wheels stand out at the sides; a plane's sit under the airframe.
+		// Car wheels stand out at the sides; a plane's are under the airframe.
 		var/side = ispath(frame_path, /obj/structure/vehicleparts/frame/car/aircraft) ? 0 : (dx == left_col ? -1 : (dx == right_col ? 1 : 0))
 		for (var/path in layout[coords])
 			var/part = vehicle_project_part_of(path)
-			if (!part || (skinned && part != "wheels"))
+			if (!part || skinned)
 				continue
 			var/shown = FALSE
 			if (part == "wheels")
@@ -694,10 +702,10 @@ var/global/list/vehicle_project_wheel_cache = list() // wheel and seat looks by 
 			else
 				shown = reach[part] && rank <= reach[part]
 			if (shown)
-				fitted += vehicle_project_image(path, part, side)
+				fitted += (ispath(frame_path, /obj/structure/vehicleparts/frame/car/aircraft) && airframe_project_fitting(path, frame_path)) || vehicle_project_image(path, part, side)
 		if (body_done && frame_path)
 			var/list/look = body_plan?[coords]
-			fitted += look ? vehicle_project_body_images(look, tint) : vehicle_project_body(frame_path, tint)
+			fitted += look ? vehicle_project_body_images(look, tint) : vehicle_project_body(frame_path, tint, airframe_look)
 		F.overlays += fitted
 
 // Which stage shows a part that is not a frame, or null for none.

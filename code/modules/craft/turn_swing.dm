@@ -208,6 +208,9 @@ var/global/list/turn_swing_uprights = null
 	// It settles to its own size once the swing is done.
 	if (rest_t)
 		animate(transform = rest_t, time = 1)
+	// A boat's hull hangs from her floors, but comes round with her (ships/hull_shape.dm).
+	if (cover && !isnull(spin) && length(M.vis_contents))
+		hull_shape_swing(M, angle, time, steps, rest_t)
 	if (!ismob(M))
 		return
 	var/mob/rider = M

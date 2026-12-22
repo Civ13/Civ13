@@ -139,6 +139,7 @@
 	maxpower = 1600
 	speed_class = "traction"
 	turntimer = 12
+	body_make = "traction"
 	reg_number = ""
 	color = "#3A3A3A"
 
@@ -234,7 +235,7 @@
 /obj/effects/premadevehicles/traction_engine
 	name = "steam traction engine"
 	icon_state = "3x3"
-	custom_color = "#3A3A3A"
+	custom_color = "#3F6B48"
 	axis = /obj/structure/vehicleparts/axis/car/traction_engine
 	tocreate = list(
 	"1,1" = list(/obj/structure/vehicleparts/frame/car/rf, /obj/structure/vehicleparts/movement),

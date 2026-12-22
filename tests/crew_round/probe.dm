@@ -75,7 +75,7 @@
 	R.join(captain, "command", TRUE)
 	R.join(hop, "service", TRUE)
 	var/datum/crew_member/head = R.join(hos, "security", TRUE)
-	var/datum/crew_member/O = R.join(officer, "security", FALSE, list("Detective"))
+	var/datum/crew_member/O = R.join(officer, "security", FALSE, list("security:Detective"))
 	crew_check(head.post == "Head of Security" && hos.assigned_role == "Head of Security", "a head joins with the head's post")
 	crew_check(O && !O.post && officer.assigned_role == "Security", "a crew member joins waiting for a post")
 	crew_check(R.can_assign(hos, O) && !R.can_assign(hop, O) && !R.can_assign(captain, O) && !R.can_assign(officer, O), "only the present head hands out posts")
@@ -90,11 +90,45 @@
 	crew_check(R.transfer(O, "medical", captain) && O.department == R.department("medical") && !O.post && officer.assigned_role == "Medical", "a member can be moved to another department")
 
 	// The duty roster.
-	var/datum/crew_member/N = R.join(newcomer, "security", FALSE, list("Clown", "Detective"))
+	var/datum/crew_member/N = R.join(newcomer, "security", FALSE, list("service:Clown", "security:Detective", "security:Janitor", "junk"))
 	crew_check(R.grace_check(N) && N.grace_warned, "a member still waiting after the grace time is reported")
 	crew_check(R.auto_assign(N) && N.post == "Detective" && N.assigned_by == "the duty roster", "the duty roster gives a waiting member their first choice")
+	var/datum/crew_member/second_choice = R.join(crew_person("Second", 3), "security", FALSE, list("security:Detective", "security:Warden"))
+	crew_check(R.auto_assign(second_choice) && second_choice.post == "Warden", "a wish somebody aboard already holds gives way to the next one ([second_choice.post])")
+	var/datum/crew_member/only_choice = R.join(crew_person("Only", 3), "security", FALSE, list("security:Detective"))
+	crew_check(R.auto_assign(only_choice) && only_choice.post == "Detective", "a single wish is granted even when somebody holds it")
+	var/datum/crew_member/moved = R.join(crew_person("Moved", 3), "security", FALSE, list("medical:Chemist", "security:Warden"))
+	R.transfer(moved, "medical", captain)
+	crew_check(R.auto_assign(moved) && moved.post == "Chemist", "wishes for the new department count after a move")
 	var/datum/crew_member/D = R.join(drifter, "supply")
 	crew_check(R.auto_assign(D) && D.post == "Cargo Technician", "without a choice the duty roster gives the first post")
+	var/datum/crew_member/next = R.join(crew_person("Next", 2), "supply")
+	crew_check(R.auto_assign(next) && next.post == "Salvage Technician", "the next one without a choice gets a post nobody holds")
+
+	// Wishes in the player's settings.
+	var/datum/preferences/P = new /datum/preferences(null)
+	P.client_ckey = "wishprobe"
+	crew_check(isnull(P.crew_posts), "a new player has no wishes")
+	crew_check(P.setup_crew_post("service:Cook", null) && P.setup_crew_post("service:Bartender", null) && P.setup_crew_post("security:Warden", null), "posts of this round can be wished for")
+	crew_check(!P.setup_crew_post("service:Chef", null) && !P.setup_crew_post("nowhere:Cook", null) && !P.setup_crew_post("Cook", null) && !P.setup_crew_post(null, null) && P.crew_posts.len == 3, "nothing else can")
+	var/list/service = crew_wished_posts(P.crew_posts, R.department("service"))
+	crew_check(json_encode(service) == json_encode(list("Cook", "Bartender")), "wishes keep their order in each department ([json_encode(service)])")
+	var/list/shown = P.crew_posts_setup_data()
+	var/list/rows = shown["departments"]
+	var/list/places = list()
+	for (var/list/row in rows)
+		for (var/list/post in row["posts"])
+			if (post["place"])
+				places += "[post["value"]]=[post["place"]]"
+	crew_check(rows.len == 7 && json_encode(places) == json_encode(list("service:Bartender=2", "service:Cook=1", "security:Warden=1")), "the setup window numbers them ([json_encode(places)])")
+	var/datum/preferences/loaded = new /datum/preferences(null)
+	loaded.client_ckey = "wishprobe"
+	loaded.load_preferences(list("wishprobe;crew_posts={[jointext(P.crew_posts, "|")]}", ""))
+	crew_check(json_encode(loaded.crew_posts) == json_encode(P.crew_posts), "they load as they were saved ([json_encode(loaded.crew_posts)])")
+	var/datum/mind/undecided = crew_person("Undecided", 2)
+	var/datum/crew_member/U = R.join(undecided, "service", FALSE, P.crew_posts)
+	crew_check(P.setup_crew_post("service:Cook", undecided.current) && json_encode(U.wished_posts()) == json_encode(list("Bartender")), "someone waiting for a post can change their mind")
+	crew_check(json_encode(crew_wished_posts(P.crew_posts, R.department("service"))) == json_encode(list("Bartender")), "pressing a wish again takes it off")
 	crew_check(!R.auto_assign(D) && !R.grace_check(D), "a member with a post is left alone")
 
 	// The task board.

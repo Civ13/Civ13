@@ -11,7 +11,8 @@
 // and the ramps of landing craft keep their own shape.
 
 #define HULL_SHAPE_LAYER 2.03          // over the water, under decks, floors and piers
-#define HULL_SHAPE_OFFSET -16          // the pictures are 64x64 round a tile
+#define HULL_SHAPE_SWING_LAYER 2.11    // while she comes round, over the corners of her floors, which don't turn with her
+#define HULL_SHAPE_OFFSET -48          // the pictures are 128x128 round the deck tile
 #define HULL_BOW_MAX 6                 // a wider bow is blunt in the middle
 #define HULL_SHOULDER_MAX 4
 
@@ -23,7 +24,22 @@
 	anchored = TRUE
 	layer = HULL_SHAPE_LAYER
 
-/// Returns the shared hull effect with these pieces: a list of "state|direction the piece looks|x tiles|y tiles|x pixels|y pixels".
+/// In Free View the picture of the deck is turned as it lies, and so are the pieces round it.
+/obj/effect/hull_shape/lying_look()
+	var/image/look = image(layer = layer)
+	for (var/piece in overlays)
+		var/mutable_appearance/P = new(piece)
+		P.icon = turned_ground_cut(P.icon, P.icon_state, P.dir)
+		P.icon_state = ""
+		P.dir = SOUTH
+		look.overlays += P
+	return look
+
+/// While a turn is drawn it turns by itself, and the client's own turn of it will do.
+/obj/effect/hull_shape/swinging/lying_look()
+	return null
+
+/// Returns the shared hull effect with these pieces: a list of "state|direction the piece looks".
 /proc/hull_shape_effect(list/pieces)
 	var/static/list/made
 	LAZYINITLIST(made)
@@ -35,11 +51,41 @@
 	for (var/piece in pieces)
 		var/list/P = splittext(piece, "|")
 		var/image/I = image(icon = 'icons/obj/vehicles/boat_hulls.dmi', icon_state = P[1], layer = FLOAT_LAYER, dir = text2num(P[2]))
-		I.pixel_x = HULL_SHAPE_OFFSET + 32 * text2num(P[3]) + text2num(P[5])
-		I.pixel_y = HULL_SHAPE_OFFSET + 32 * text2num(P[4]) + text2num(P[6])
+		// The picture has the piece in its place beside the tile, one for each direction, so it holds to the deck drawn leaning and in a turned view alike (placed_pictures.dm).
+		I.pixel_w = HULL_SHAPE_OFFSET
+		I.pixel_z = HULL_SHAPE_OFFSET
 		H.overlays += I
 	made[key] = H
 	return H
+
+/// The hull round one deck tile while a turn of the boat is drawn: it turns by itself, not with the floor it hangs from.
+/obj/effect/hull_shape/swinging
+	appearance_flags = RESET_TRANSFORM
+	layer = HULL_SHAPE_SWING_LAYER
+
+/// Draws the hull round floor A coming round with her while the floor's own picture keeps its facing (craft/turn_swing.dm).
+/// It turns angle degrees back at first and squares over time in steps pieces, onto rest, the transform the floor settles with.
+/proc/hull_shape_swing(atom/movable/A, angle, time, steps, matrix/rest)
+	var/obj/effect/hull_shape/H = locate() in A.vis_contents
+	if (!H)
+		return
+	var/obj/effect/hull_shape/swinging/S = new /obj/effect/hull_shape/swinging(null)
+	S.overlays = H.overlays
+	for (var/k = 0, k <= steps, k++)
+		var/matrix/T = matrix(rest)
+		T.Scale(VEHICLE_TILT_SEAM_SCALE)
+		T.Turn(angle * (steps - k) / steps)
+		if (!k)
+			S.transform = T
+			continue
+		var/list/piece = turn_swing_piece(k, steps, time)
+		if (k == 1)
+			animate(S, transform = T, time = piece[1], easing = piece[2])
+		else
+			animate(transform = T, time = piece[1], easing = piece[2])
+	A.vis_contents -= H
+	A.vis_contents += S
+	free_view_hung_changed(A)
 
 /// Takes the hull off a deck tile's floor or frame.
 /proc/hull_shape_clear(atom/movable/A)
@@ -74,13 +120,12 @@
 		var/dx = d == EAST ? 1 : d == WEST ? -1 : 0
 		var/dy = d == NORTH ? 1 : d == SOUTH ? -1 : 0
 		if (!deck["[x + dx],[y + dy]"])
-			open["[d]"] = "[dx]|[dy]"
+			open["[d]"] = TRUE
 	if (!open.len)
 		return
 	var/bow = ramp ? 0 : heading
 	for (var/d in sides)
-		var/at = open["[d]"]
-		if (!at)
+		if (!open["[d]"])
 			continue
 		var/name = d == heading ? "ramp" : "side"
 		if (d == bow)
@@ -107,7 +152,7 @@
 					name = "blunt_m"
 			else
 				name = "[kind][wide]_[left + 1]"
-		. += "[look]_[name]|[d]|[at]|0|0"
+		. += "[look]_[name]|[d]"
 		// The rudder hangs in the middle of the transom, between two tiles when she is an even number of tiles wide.
 		if (d == turn(heading, 180))
 			var/list/ends = list(FALSE)
@@ -115,13 +160,12 @@
 			var/one = hull_shape_run(deck, x, y, d, first, ends)
 			var/other = ends[1] ? -1 : hull_shape_run(deck, x, y, d, turn(d, -90), ends)
 			if (!ends[1] && (one == other || one == other + 1))
-				var/half = one == other ? 0 : 16
-				. += "[look]_rudder|[d]|[at]|[half * (first == EAST ? 1 : first == WEST ? -1 : 0)]|[half * (first == NORTH ? 1 : first == SOUTH ? -1 : 0)]"
+				. += "[look]_rudder[one == other ? "" : "_left"]|[d]"
 	// The corners where two sides meet. The bow brings its own.
 	var/static/list/corners = list(list(SOUTH, EAST, SOUTH), list(NORTH, WEST, NORTH), list(NORTH, EAST, EAST), list(SOUTH, WEST, WEST))
 	for (var/list/C in corners)
 		if (open["[C[1]]"] && open["[C[2]]"] && C[1] != bow && C[2] != bow)
-			. += "[look]_corner|[C[3]]|[open["[C[1]]"]]|0|0"
+			. += "[look]_corner|[C[3]]"
 
 /// Draws a hull round a deck. deck is "x,y" = the floor or frame on that tile.
 /proc/hull_shape_dress(list/deck, heading)
@@ -134,6 +178,7 @@
 		var/list/pieces = hull_shape_pieces(deck, text2num(C[1]), text2num(C[2]), heading, A.hull_shape_look(), A.hull_shape_ramp())
 		if (pieces.len)
 			A.vis_contents += hull_shape_effect(pieces)
+		free_view_hung_changed(A)
 
 /// Returns what a hull with this floor or frame in its deck is made of there: "w" wood or "m" steel.
 /atom/movable/proc/hull_shape_look()
@@ -193,6 +238,10 @@
 	hull_shape_pending = FALSE
 	if (!wears_hull_shape())
 		return
+	// While a turn is drawn each piece comes round by itself; they go back on the floors when it ends.
+	if (world.time < hull_shape_swing_until)
+		hull_shape_changed(hull_shape_swing_until - world.time)
+		return
 	var/list/deck = list()
 	for (var/turf/T in cells())
 		for (var/obj/covers/C in T)
@@ -203,13 +252,21 @@
 
 /datum/craft_body/built
 	var/tmp/hull_shape_pending = FALSE
+	var/tmp/hull_shape_swing_until = 0 // world.time a turn she is drawn making ends.
 
 /// Has the hull drawn again in a moment, once her floors all lie where they belong.
-/datum/craft_body/built/proc/hull_shape_changed()
+/datum/craft_body/built/proc/hull_shape_changed(wait = 1)
 	if (hull_shape_pending || !wears_hull_shape())
 		return
 	hull_shape_pending = TRUE
-	addtimer(CALLBACK(src, PROC_REF(hull_shape_refresh)), 1)
+	addtimer(CALLBACK(src, PROC_REF(hull_shape_refresh)), wait)
+
+/// Has the hull drawn for her new heading at once, before a turn that is shown for time swings it round (craft/built_body.dm).
+/datum/craft_body/built/proc/hull_shape_turn(time)
+	hull_shape_swing_until = 0
+	hull_shape_refresh()
+	hull_shape_swing_until = world.time + time
+	hull_shape_changed(time)
 
 /// Returns TRUE for a hull that floats: she is drawn with a bow and sides. An airship is not.
 /datum/craft_body/built/proc/wears_hull_shape()
@@ -219,6 +276,7 @@
 	return FALSE
 
 #undef HULL_SHAPE_LAYER
+#undef HULL_SHAPE_SWING_LAYER
 #undef HULL_SHAPE_OFFSET
 #undef HULL_BOW_MAX
 #undef HULL_SHOULDER_MAX

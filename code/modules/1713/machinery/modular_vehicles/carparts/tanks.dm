@@ -61,8 +61,8 @@
 	icon = 'icons/obj/vehicles/tankparts96x96.dmi'
 	normal_icon = 'icons/obj/vehicles/tankparts96x96.dmi'
 	broken_icon = 'icons/obj/vehicles/tankparts96x96_damaged.dmi'
-	pixel_x = -32
-	pixel_y = -32
+	pixel_w = -32
+	pixel_z = -32
 /obj/structure/vehicleparts/frame/t34/front
 	icon_state = "t34_frame_steel_front_middle"
 	w_front = list("t34_front_middle_frame",TRUE,TRUE,80,80,FALSE,FALSE)
@@ -872,8 +872,8 @@
 	icon = 'icons/obj/vehicles/tankparts96x96.dmi'
 	normal_icon = 'icons/obj/vehicles/tankparts96x96.dmi'
 	broken_icon = 'icons/obj/vehicles/tankparts96x96_damaged.dmi'
-	pixel_x = -32
-	pixel_y = -32
+	pixel_w = -32
+	pixel_z = -32
 
 /// front
 /obj/structure/vehicleparts/frame/is3/lf
@@ -933,8 +933,8 @@
 	icon = 'icons/obj/vehicles/tankparts96x96.dmi'
 	normal_icon = 'icons/obj/vehicles/tankparts96x96.dmi'
 	broken_icon = 'icons/obj/vehicles/tankparts96x96_damaged.dmi'
-	pixel_x = -32
-	pixel_y = -32
+	pixel_w = -32
+	pixel_z = -32
 
 /// front
 /obj/structure/vehicleparts/frame/is2/lf
@@ -987,8 +987,8 @@
 	icon = 'icons/obj/vehicles/tankparts96x96.dmi'
 	normal_icon = 'icons/obj/vehicles/tankparts96x96.dmi'
 	broken_icon = 'icons/obj/vehicles/tankparts96x96_damaged.dmi'
-	pixel_x = -32
-	pixel_y = -32
+	pixel_w = -32
+	pixel_z = -32
 /// front
 /obj/structure/vehicleparts/frame/su100/lf
 	icon_state = "su100_frame_steel_front_left"
@@ -1038,8 +1038,8 @@
 	icon = 'icons/obj/vehicles/tankparts96x96.dmi'
 	normal_icon = 'icons/obj/vehicles/tankparts96x96.dmi'
 	broken_icon = 'icons/obj/vehicles/tankparts96x96_damaged.dmi'
-	pixel_x = -32
-	pixel_y = -32
+	pixel_w = -32
+	pixel_z = -32
 /// front
 /obj/structure/vehicleparts/frame/m41/lf
 	icon_state = "m41_frame_steel_front_left"
@@ -1073,8 +1073,8 @@
 	icon = 'icons/obj/vehicles/tankparts96x96.dmi'
 	normal_icon = 'icons/obj/vehicles/tankparts96x96.dmi'
 	broken_icon = 'icons/obj/vehicles/tankparts96x96_damaged.dmi'
-	pixel_x = -32
-	pixel_y = -32
+	pixel_w = -32
+	pixel_z = -32
 /obj/structure/vehicleparts/frame/char1/front
 	icon_state = "char1_frame_steel_front_middle"
 	w_front = list("char1_front_middle_frame",TRUE,TRUE,80,80,FALSE,FALSE)
@@ -1122,8 +1122,8 @@
 	icon = 'icons/obj/vehicles/tankparts96x96.dmi'
 	normal_icon = 'icons/obj/vehicles/tankparts96x96.dmi'
 	broken_icon = 'icons/obj/vehicles/tankparts96x96_damaged.dmi'
-	pixel_x = -32
-	pixel_y = -32
+	pixel_w = -32
+	pixel_z = -32
 /obj/structure/vehicleparts/frame/bmv1/front
 	icon_state = "char1_frame_steel_front_middle"
 	w_front = list("char1_front_middle_frame",TRUE,TRUE,50,50,FALSE,FALSE)
@@ -1174,8 +1174,8 @@
 	icon = 'icons/obj/vehicles/tankparts96x96.dmi'
 	normal_icon = 'icons/obj/vehicles/tankparts96x96.dmi'
 	broken_icon = 'icons/obj/vehicles/tankparts96x96_damaged.dmi'
-	pixel_x = -32
-	pixel_y = -32
+	pixel_w = -32
+	pixel_z = -32
 /obj/structure/vehicleparts/frame/smf1/front
 	icon_state = "t34_frame_steel_front_middle"
 	w_front = list("t34_front_middle_frame",TRUE,TRUE,50,50,FALSE,FALSE)

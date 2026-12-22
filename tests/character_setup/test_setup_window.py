@@ -40,6 +40,15 @@ class SetupWindow(unittest.TestCase):
         sent = set(re.findall(r'action="(\w+)"', SCREEN)) | set(re.findall(r"act\('(\w+)'", SCREEN)) | set(re.findall(r"yesNo\('(\w+)'", SCREEN))
         self.assertEqual(sent, declared)
 
+    def test_wished_posts_are_saved_checked_and_open_to_a_living_character(self):
+        saving = (ROOT / 'code/modules/client/preferencesSQLite/preferences_saving&loading&del.dm').read_text()
+        self.assertIn('"crew_posts"', re.search(r'var/list/vars_to_save = list\(([^\n]*)\)', saving).group(1))
+        wishes = (ROOT / 'code/modules/crew_round/post_wishes.dm').read_text()
+        self.assertIn('!(copytext(wish, at + 1) in D.posts)', wishes)
+        settings = body('/datum/preferences/proc/setup_settings_act(action, value, mob/user)')
+        self.assertIn('if ("crew_post")\n\t\t\tif (setup_crew_post(value, user))', settings)
+        self.assertIn('var/list/crew = crew_posts_setup_data()', SETUP)
+
     def test_values_are_checked_against_what_is_offered(self):
         act = body('/datum/preferences/ui_act(action, list/params, mob/user, datum/nanoui/ui)')
         for guard in ('value in setup_hair_styles()', 'value in setup_facial_styles()', '35 - max(min(round(value), 220), 1)',

@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""Draw the airlock cycling controller in icons/obj/structures/airlock_panel.dmi.
+"""Draw the airlock cycling controller and the room air alarm in icons/obj/structures/airlock_panel.dmi.
 
-One 32x32 tile, single direction. A small grey steel box that hangs on the wall
-beside a one-tile airlock chamber: a dark screen with a fan glyph and a
-pressure bar, two round buttons (in, out) and a column of three lamps (green,
-amber, red; one lit at a time, so the state never rests on colour alone).
+32x32 tiles, single direction. The controller is a small grey steel box that
+hangs on the wall beside a one-tile airlock chamber: a dark screen with a fan
+glyph and a pressure bar, two round buttons (in, out) and a column of three
+lamps (green, amber, red; one lit at a time, so the state never rests on colour
+alone). The air alarm is a smaller box with a pressure bar and a red beacon on
+top of it, with no buttons, so the two are told apart at a glance.
 
-  panel_idle      1 frame   green lamp, full pressure bar: the chamber holds air
-  panel_vacuum    1 frame   red lamp, empty bar with one red pip: open to space
-  panel_cycling   4 frames  amber lamp blinking, the bar stepping, the fan turning
-  pressure_alarm  2 frames  a red wall beacon that flashes, for above the
-                            emergency pressure shutters
+  panel_idle       1 frame   green lamp, full pressure bar: the chamber holds air
+  panel_vacuum     1 frame   red lamp, empty bar with one red pip: open to space
+  panel_cycling    4 frames  amber lamp blinking, the bar stepping, the fan turning
+  air_alarm        1 frame   dark beacon, full green bar: the room's air is good
+  air_alarm_alert  2 frames  the beacon flashes over a short red bar
 
-panel_cycling uses delay 3 a frame and pressure_alarm delay 5.
+panel_cycling uses delay 3 a frame and air_alarm_alert delay 5.
 
 Colours are the aluminium greys of icons/obj/structures/ils.dmi and the scope
 greens and ambers of radar_station.dmi and control_tower.dmi
@@ -136,18 +138,10 @@ def panel(lit, level, turn, bar=None):
     return c.im
 
 
-def alarm(flash):
-    """Wall beacon: a steel back plate and a red dome in a wire guard, x 11..20, y 4..15."""
-    c = Canvas()
-    c.box(11, 12, 20, 14, M3)                            # the base
-    c.h(11, 20, 12, M5)
-    c.v(11, 13, 14, M4)
-    c.v(20, 13, 14, M1)
-    c.h(11, 20, 15, M0)
-    c.dot(12, 13, M1)
-    c.dot(19, 13, M1)
+def beacon(c, flash):
+    """The red dome of the air alarm in its wire guard, x 12..19, y 4..11."""
     body, edge, shine = (LAMP_ON, BEACON_MID, LAMP_HOT) if flash else (BEACON_DIM, BEACON_DARK, BEACON_MID)
-    c.h(14, 17, 4, edge)                                 # the dome
+    c.h(14, 17, 4, edge)
     c.h(13, 18, 5, body)
     c.box(12, 6, 19, 11, body)
     c.v(12, 6, 11, edge)
@@ -173,7 +167,31 @@ def alarm(flash):
     else:
         c.dot(16, 8, BEACON_MID)
     c.h(12, 19, 8, M1, 150)                              # wire guard across the dome
-    c.shadow(12, 20, 16, 55)
+
+
+def alarm(level, colour, flash):
+    """Room air alarm: a steel box, x 10..21, y 12..23, with a screen, and the beacon standing on it.
+
+    level is how many of the eight bar pixels are filled, in colour."""
+    c = Canvas()
+    beacon(c, flash)
+    c.box(10, 12, 21, 23, M3)
+    c.h(10, 21, 12, M5)
+    c.v(10, 13, 23, M4)
+    c.v(21, 13, 23, M1)
+    c.h(10, 21, 23, M1)
+    c.h(11, 20, 24, M0)                                  # outline under the box
+    c.box(11, 14, 20, 19, SCOPE_RIM)                     # the screen
+    c.box(12, 15, 19, 18, SCREEN_LIT)
+    c.h(12, 14, 15, SCOPE_ON)                            # a line of text over the bar
+    c.h(16, 18, 15, SCOPE_ON)
+    for i in range(8):
+        c.v(12 + i, 17, 18, colour if i < level else BAR_EMPTY)
+    c.box(12, 21, 13, 21, PILOT_ON if not flash and level == 8 else PILOT_OFF)
+    for x in (15, 17, 19):                               # sounder slots
+        c.dot(x, 21, M0)
+    c.shadow(12, 21, 25, 55)
+    c.v(22, 14, 24, M0, 55)
     return c.im
 
 
@@ -185,7 +203,8 @@ def build():
             ('panel_vacuum', {'dirs': '1', 'frames': '1'}, [panel('red', 1, None)]),
             ('panel_cycling', cycle,
              [panel('amber' if i % 2 == 0 else None, levels[i], i, 'amber') for i in range(CYCLE_FRAMES)]),
-            ('pressure_alarm', flash, [alarm(i == 0) for i in range(ALARM_FRAMES)])]
+            ('air_alarm', {'dirs': '1', 'frames': '1'}, [alarm(8, SCOPE_LINE, False)]),
+            ('air_alarm_alert', flash, [alarm(2, LAMP_ON, i == 0) for i in range(ALARM_FRAMES)])]
 
 
 def preview(path, states, scale=6):

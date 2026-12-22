@@ -11,6 +11,9 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build_map  # noqa: E402
+
 PVE_LIST = re.compile(r'if \("PvE \(Voyage, Antarctica, etc\)"\)\r?\n\t+\. = list\(\r?\n(.*?)\n\t+\)', re.S)
 
 
@@ -23,6 +26,21 @@ class StationCrewTest(unittest.TestCase):
         run = subprocess.run([sys.executable, 'tests/station_crew/build_map.py', '--check'], cwd=ROOT,
                              capture_output=True, text=True)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+
+    def test_every_room_has_an_air_alarm_facing_it(self):
+        ahead = {1: (0, 1), 2: (0, -1), 4: (1, 0), 8: (-1, 0)}
+        for level in build_map.build_levels():
+            watched = set()
+            for (x, y), things in level.objs.items():
+                for key, facing in things:
+                    if key == 'airalarm':
+                        dx, dy = ahead[facing]
+                        self.assertEqual((level.kind[x, y], level.kind[x + dx, y + dy]), ('wall', 'floor'), (level.title, x, y))
+                        watched.add(level.area[x + dx, y + dy])
+            rooms = {level.area[c] for c, kind in level.kind.items() if kind == 'floor'}
+            # Shafts are open to the halls they climb between; the shuttle keeps its own layout.
+            bare = {room for room in rooms - watched if not room.endswith(' shaft') and 'Shuttle' not in room}
+            self.assertEqual(bare, set(), level.title)
 
     def test_the_shift_is_in_the_pve_vote_and_extended_is_not(self):
         mapswap = source('code/processes/mapswap.dm')
