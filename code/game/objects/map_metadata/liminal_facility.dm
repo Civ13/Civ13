@@ -98,7 +98,7 @@
 /obj/map_metadata/liminal_facility/proc/open_tile(turf/T)
 	if (!T || T.density)
 		return FALSE
-	for (var/obj/O in T)
+	for (var/obj/O in T) // any storey: the facility has one
 		if (O.density || istype(O, /obj/structure/props))
 			return FALSE
 	return TRUE
@@ -142,7 +142,7 @@
 	var/list/queue = list(pick(starts))
 	for (var/i = 1, i <= queue.len && i <= 60, i++)
 		var/turf/T = queue[i]
-		if (!(locate(/mob/living) in T))
+		if (!(locate(/mob/living) in T)) // any storey
 			return T
 		for (var/D in cardinal)
 			var/turf/N = get_step(T, D)
