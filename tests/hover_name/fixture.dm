@@ -71,6 +71,20 @@
 	var/datum/body_build
 	var/title
 	var/religious_title
+// Only the calls hover text makes: this fixture's players know every name (code/modules/recognition/recognition.dm).
+/proc/names_masked()
+	return FALSE
+/mob/proc/known_name_of(mob/living/human/H, article = TRUE)
+	return H.name
+/mob/proc/refresh_sighting(mob/living/human/H)
+	return
+// The turned view (code/modules/free_view/free_view.dm) is off here.
+/datum/free_view
+	var/list/shown = list()
+/datum/free_view/proc/show_thing(atom/A)
+	return
+/datum/free_view/proc/stand_for(atom/A, image/I)
+	return
 /proc/ishuman(atom/A)
 	return istype(A, /mob/living/human)
 /datum/preferences
@@ -93,6 +107,7 @@
 /proc/item_pile_count_text(mob/H, turf/site, obj/item/I, datum/los_context/context, datum/los_snapshot/snapshot, list/overridden)
 	return overridden?[I] ? null : site.item_pile_labels[I]
 /datum/hover_client
+	var/datum/free_view/free_view
 	var/list/images = list()
 	var/datum/los_context/los_context
 	var/mob/mob

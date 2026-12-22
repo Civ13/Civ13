@@ -445,6 +445,27 @@ own, and `room_raid_benefits()` fills a raider's stomach and thirst when they de
 range adds 10 per level to the pistol, rifle and machine gun skills. Recipes can now use
 items that aren't stacks; those are matched by exact type.
 
+## Roads between the raid maps
+
+`/obj/effect/extraction_exit/road` leads to the raid map in `destination_map`. The server
+runs one raid map at a time, so a raider who takes one goes home as with any exit, and the
+account's `travel` keeps the maps they left (`from`) and are heading for (`to`).
+`chosen_next_map()` gives the next round's map: the voted one, or else the one most
+raiders took a road to. When an account deploys alone on its `to` map,
+`road_arrival_turf()` puts them beside the road back and uninsured finds keep their
+found-in-raid mark. That road is closed to them for the raid. Any deployment clears
+`travel`. Groups, cars and Scav runs start at the ordinary arrival points.
+
+## Raid experience, skills and results
+
+`raid_results.dm` keeps `xp` and `skills` in the account. `start_raid_log()` runs on every
+deployment: it adds the earned skills and the shooting range to the raider's own and notes
+where they start. `end_raid()` runs after the raid's own commit, whether the raider got
+out, was carried out, drove out, died or was inside when the district closed. It turns the
+log into XP, keeps half after a death, saves what the skills grew by (in tenths, 500 at
+most) and shows the results. Level n needs 50 * n * (n - 1) XP. A crash between the two
+commits loses only that raid's XP.
+
 ## First-access loot
 
 The industrial district closes thirty minutes after its round starts and warns

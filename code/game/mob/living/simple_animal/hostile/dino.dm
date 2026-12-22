@@ -122,10 +122,5 @@
 	carnivore = 1
 	break_stuff_probability = 45 //smashes and thrashes around relentlessly.
 	behaviour = "hostile"
-	bound_x = 64
-
-/mob/living/simple_animal/hostile/dinosaur/trex/update_icons()
-	if (dir == SOUTH || dir == EAST)
-		bound_x = 0
-	else
-		bound_x = 64
+	bound_x = 32
+	wide_bound_left = 32

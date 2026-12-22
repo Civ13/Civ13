@@ -57,6 +57,16 @@
 	else
 		return TRUE
 
+// On a deck under way a rail stands off its tile by pixels, and the engine then treats it as a solid tile. Someone walking along it a
+// pixel out of line caught on it at every step, though a move along a rail never crosses it.
+/obj/structure/railing/Cross(atom/movable/mover)
+	if (isliving(mover) && (step_x || step_y) && mover.z == z)
+		var/off_x = abs((mover.x - x) * world.icon_size + mover.step_x - step_x)
+		var/off_y = abs((mover.y - y) * world.icon_size + mover.step_y - step_y)
+		if (dir & (NORTH | SOUTH) ? (off_y < world.icon_size && off_x >= world.icon_size) : (off_x < world.icon_size && off_y >= world.icon_size))
+			return TRUE
+	return ..()
+
 /obj/structure/railing/examine(mob/user)
 	. = ..()
 	if (health < maxhealth)

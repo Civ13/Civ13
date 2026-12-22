@@ -65,7 +65,7 @@ def build(directory, control):
             '/proc/colony_parent_valid(', '/obj/map_metadata/proc/faction_colonies(', '/obj/map_metadata/proc/colony_normalize(',
             '/obj/map_metadata/proc/colony_rename(', '/obj/map_metadata/proc/colony_named_for(')) + '\n' +
             proc_text(read(PARTY, control), '/proc/party_train_valid_party('),
-        'owner_key.dm': '/client/var/tmp/character_slot = 1\n' + '\n'.join(proc_text(read(RECLAIM, control), name) for name in (
+        'owner_key.dm': '/client/var/tmp/character_slot = 1\nvar/list/owner_keys_adopted\nvar/list/owner_keys_in_slot\nvar/list/owner_keys_retired\n/proc/record_account(who)\n\treturn ckey(who)\n' + '\n'.join(proc_text(read(RECLAIM, control), name) for name in (
             '/proc/owner_key_slot(', '/proc/owner_key_account(', '/proc/owner_key_for(', '/client/proc/owner_key(')),
     }
     for name, text in parts.items():

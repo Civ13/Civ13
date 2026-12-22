@@ -50,6 +50,7 @@ TENTATIVE, CONFIRMED, JOURNALED = 'tentative', 'confirmed', 'journaled'
 
 ACCOUNT_OPS = ('claim', 'arrive', 'depart', 'release', 'colony', 'colony_used', 'start')
 HOME_STATUS_MAX_AGE = 30  # seconds since this process applied a coordinator snapshot
+_DISCORD_ACCOUNT = re.compile(r'(?:@[234])?d:[1-9][0-9]{16,19}')
 _MANAGED_DEATH_OWNER = re.compile(r'(?:@[234])?managed@[a-z0-9]{1,24}')
 _MANAGED_DEATH_ID = re.compile(r'[0-9a-f]{32}')
 _MANAGED_DEATH_GENERATION = re.compile(r'round-v[12]:[0-9a-f]{32}')
@@ -106,7 +107,10 @@ def colony_valid(c):
 
 def account_key_valid(ckey):
     """A BYOND ckey: lowercase letters, digits and @, 1 to 32 characters. A character
-    slot key is "@<slot><ckey>" (docs/character-slots.md), so it may run two longer."""
+    slot key is "@<slot><ckey>" (docs/character-slots.md), so it may run two longer.
+    Someone without a ckey is "d:<Discord ID>" (docs/accounts/discord-accounts.md)."""
+    if isinstance(ckey, str) and _DISCORD_ACCOUNT.fullmatch(ckey):
+        return True
     limit = 34 if isinstance(ckey, str) and ckey.startswith('@') else 32
     return isinstance(ckey, str) and 0 < len(ckey) <= limit and all(c.isdigit() or ('a' <= c <= 'z') or c == '@' for c in ckey)
 

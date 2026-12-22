@@ -27,6 +27,13 @@
 	return !!user && !!target && operation == "hover"
 /proc/los_tree_canopy_readable(atom/A)
 	return FALSE
+// Only the calls hover text makes: this fixture's players know every name (code/modules/recognition/recognition.dm).
+/proc/names_masked()
+	return FALSE
+/mob/proc/known_name_of(mob/living/human/H, article = TRUE)
+	return H.name
+/mob/proc/refresh_sighting(mob/living/human/H)
+	return
 /mob/proc/get_equipped_item(slot)
 	return null
 /mob/living/human
