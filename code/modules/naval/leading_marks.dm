@@ -42,11 +42,14 @@ var/global/list/leading_marks
 /obj/structure/proc/lead_by_radio()
 	return FALSE
 
+/// Returns text as a channel's name is kept, or null when nothing is left of it.
+/proc/lead_name_text(text)
+	text = trim(copytext(strip_html_properly("[text]"), 1, LEAD_NAME_LENGTH + 1))
+	return length(text) ? text : null
+
 /// Names the channel this mark leads into, or takes it off the chart when text is blank. Returns TRUE when it changed.
 /obj/structure/proc/lead_name(text)
-	text = trim(copytext(strip_html_properly("[text]"), 1, LEAD_NAME_LENGTH + 1))
-	if (!length(text))
-		text = null
+	text = lead_name_text(text)
 	if (text == lead_channel)
 		return FALSE
 	lead_channel = text
@@ -72,7 +75,7 @@ var/global/list/leading_marks
 			if (M.z == z && get_dist(M, src) <= LEAD_MAX_APART && !leading_line_named(M.lead_channel, z))
 				suggest = M.lead_channel
 				break
-	var/text = input(user, "Which channel does this mark lead into? Give two marks the same name and ships are led along the line through them. Leave it empty to take the mark off the chart.", "[name]", suggest) as text|null
+	var/text = player_input(user, "Which channel does this mark lead into? Give two marks the same name and ships are led along the line through them. Leave it empty to take the mark off the chart.", "[name]", suggest, "text", null, TRUE)
 	if (isnull(text) || QDELETED(src) || user.incapacitated() || !within_reach(user, src))
 		return
 	if (!lead_name(text))

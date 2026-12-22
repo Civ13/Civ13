@@ -45,6 +45,6 @@
     "vessel": [],
     "heading": [],
     "position": [0, 1, 2],
-    "coastal": [0]
+    "coastal": []
   }
 }
