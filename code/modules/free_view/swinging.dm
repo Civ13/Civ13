@@ -27,8 +27,8 @@
 /// Forgets the turns that have been drawn.
 /datum/free_view/proc/swings_done()
 	for (var/atom/A as anything in swings)
-		var/list/swing = swings[A]
-		if (world.time >= swing[1] + swing[2])
+		var/list/turned = swings[A]
+		if (world.time >= turned[1] + turned[2])
 			swings -= A
 
 /// Returns how long each part of the leg in hand has left, for its angles (leg_angles()).
@@ -59,11 +59,11 @@
 /// Runs a face of a thing in a vehicle's turn through the rest of that turn and of the leg in hand. Returns FALSE when it is not in one.
 /datum/free_view/proc/run_swinging(list/piece, list/angles, each)
 	var/image/I = piece[1]
-	var/list/swing = swings[I.loc]
-	if (!swing || tips)
+	var/list/turned = swings[I.loc]
+	if (!turned || tips)
 		return FALSE
-	var/elapsed = world.time - swing[1]
-	var/left = swing[2] - elapsed
+	var/elapsed = world.time - turned[1]
+	var/left = turned[2] - elapsed
 	if (left <= 0)
 		return FALSE
 	// Moments from now: even parts of the vehicle's turn, then those of the leg that come after it.
@@ -81,7 +81,7 @@
 		var/off = angles[k]
 		if (k < angles.len)
 			off += (angles[k + 1] - off) * (part - k + 1)
-		var/back = swing[4] * (1 - turn_swing_done(elapsed + at, swing[2], swing[3]))
+		var/back = turned[4] * (1 - turn_swing_done(elapsed + at, turned[2], turned[3]) / turned[3])
 		var/matrix/M = tilt_face_matrix(tilt_place_turned(piece[10], back), off, owner.view_squash, piece[3], piece[4])
 		if (!at)
 			I.transform = M

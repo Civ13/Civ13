@@ -126,7 +126,6 @@ var/tilt_runtime_error = FALSE
 	tilt_check(tilt_near(tilt_point(by, 15, 0), list(leaning[1], leaning[2])) && tilt_near(tilt_point(by, 0, 1), list(leaning[3], leaning[4])), "a railing leans with the deck it stands on ([json_encode(leaning)])")
 	var/list/flat = tilt_place_turned(S.flat_place(8, 0), 90)
 	tilt_check(tilt_near(list(flat[1], flat[2]), list(0, -8)) && tilt_near(list(flat[3], flat[5]), list(0, -1)) && tilt_near(list(flat[4], flat[6]), list(1, 0)), "and what lies flat turns about its tile's middle ([json_encode(flat)])")
-	tilt_check(!turn_swing_done(0, 6, 3) && abs(turn_swing_done(3, 6, 3) - 0.5) < 0.01 && turn_swing_done(6, 6, 3) == 1, "a vehicle's turn is half done half way")
 	qdel(rail)
 	qdel(S)
 	qdel(sofa)

@@ -1,26 +1,21 @@
 // ============================================================
-// The camera that follows the vessel (plan "Free-rotation ocean navigation", phase 3)
+// The vehicle under a camera (plan "Free-rotation ocean navigation", phase 3)
 // ------------------------------------------------------------
-// On maps that turn camera alignment on (map metadata camera_alignment,
-// sea_bearings.dm), each player's camera turns with the vessel under them,
-// and with any other vehicle they ride: cars, trucks and tanks (the frame
-// vehicle whose floor they are on) and one-tile vehicles such as bikes,
-// forklifts and canoes (the one they are buckled to), the railway car they
-// ride, and aircraft (the frame they sit in). Airships are built hulls and
-// count as vessels. Pods in orbit keep their own map turn
-// (space/orbit_map_turn.dm).
-// Aboard, the screen shows her square, facing the way that player picked:
-// bow up unless they turn the view, so the top of the screen is never simply
-// north. Off a vessel the camera keeps the angle it had, on land and in the
-// water alike (plan decision D1), and a new arrival starts at a random
-// quarter turn (D6). Observers and ghosts stay north-up (D2).
+// What a view turns with: the vessel under a player, and any other vehicle
+// they ride: cars, trucks and tanks (the frame vehicle whose floor they are
+// on), one-tile vehicles such as bikes, forklifts and canoes (the one they
+// are buckled to), the railway car they ride, and aircraft (the frame they
+// sit in). Airships are built hulls and count as vessels.
+// free_view/follow.dm turns the view: for players who ask for it, and for
+// every living body on maps that turn camera alignment on (map metadata
+// camera_alignment, sea_bearings.dm). There a new arrival starts at a random
+// quarter turn (D6), the view keeps its angle ashore (D1), and no needle
+// shows north to anyone who cannot tell it. Ghosts see north up (D2).
 //
-// The turn is BYOND's own map rotation (client.dir), in quarter turns. A
-// vessel's decks lie square on her facing, so her tiles are drawn exactly
-// square; a frame ship steering between quarters still shows her small drawn
-// tilt. Movement keys go the way they point on the screen (view_key_turned()).
-// Clicks need nothing: Dream Seeker resolves them on the turned picture
-// (click test on 2026-12-16).
+// The whole quarters of a turned view are BYOND's own map rotation
+// (client.dir). Movement keys go the way they point on the screen
+// (view_key_turned()). Clicks need nothing: Dream Seeker resolves them on
+// the turned picture (click test on 2026-12-16).
 // ============================================================
 
 /// Returns the vessel whose deck is T: a built hull's craft or a frame ship's axis, or null.
@@ -88,18 +83,6 @@
 		return W.dir
 	return null
 
-/// Returns the bearing of the top of the screen for a vessel whose decks face facing, drawn facing picked (screen degrees: 0 bow up, 90 bow right).
-/proc/sea_view_vessel_up(facing, picked)
-	return sea_heading_normal(dir2angle(facing) - picked)
-
-/// Returns the screen-up bearing held after leaving a vessel, squared to a quarter turn so walking and clicking stay on the tile grid.
-/proc/sea_view_square(up_bearing)
-	return dir2angle(sea_heading_quarter_dir(up_bearing))
-
-/// Returns the bearing of the top of the screen turned a quarter: way 1 turns the picture clockwise, -1 anticlockwise.
-/proc/sea_view_up_turned(up_bearing, way)
-	return sea_view_square(up_bearing - 90 * way)
-
 /// Returns the world direction a movement key pointing key on the screen moves along, for a screen whose top is client_dir.
 /proc/sea_view_key_world_dir(key, client_dir)
 	return turn(key, -dir2angle(client_dir))
@@ -108,53 +91,6 @@
 /proc/camera_align_applies(mob/M)
 	return sea_bow_up_rule() && isliving(M)
 
-/// The camera rule's state for one client. Runtime only.
-/datum/sea_view/var/up = null // Bearing of the top of the screen kept off a vessel, or null before the first look.
-/datum/sea_view/var/mob/watched = null // The body whose moves turn the camera.
-
-/// Follows M's moves (and those of whatever carries M) to keep the camera turned with the vessel underfoot; null stops following.
-/datum/sea_view/proc/watch(mob/M)
-	if (watched == M)
-		return
-	if (watched)
-		GLOB.moved_event.unregister(watched, src, /datum/sea_view/proc/watched_moved)
-	watched = M
-	if (M)
-		GLOB.moved_event.register(M, src, /datum/sea_view/proc/watched_moved)
-
-/// Called when the watched body has moved.
-/datum/sea_view/proc/watched_moved(atom/movable/mover, atom/old_loc, atom/new_loc)
-	var/mob/M = watched
-	if (!M || !M.client || M.client.sea_view != src)
-		watch(null)
-		return
-	// Carried across a tile line mid-swing: the client drops its camera's swing, so it is placed now and swung on next tick (craft/turn_swing.dm).
-	if (M.client.turn_swing_camera && old_loc != new_loc)
-		M.client.turn_swing_camera_resync()
-	M.client.camera_align_update()
-
-/datum/sea_view/Destroy()
-	watch(null)
-	return ..()
-
-/// Returns the screen-up bearing for a viewer at where (a mob or a turf): aboard a vehicle it follows it, elsewhere the held one stays.
-/datum/sea_view/proc/camera_up(where)
-	var/facing = sea_vessel_facing(camera_vehicle_at(where))
-	if (facing)
-		up = sea_view_vessel_up(facing, picked)
-	else if (isnull(up))
-		up = pick(0, 90, 180, 270)
-	return up
-
-/// Turns the view a quarter for a viewer at where (a mob or a turf): way 1 clockwise on screen, -1 anticlockwise. Aboard, this changes which way the vehicle is drawn facing.
-/datum/sea_view/proc/turn_view(where, way)
-	if (camera_vehicle_at(where))
-		picked = sea_view_pick_turned(picked, way)
-		up = null
-	else
-		up = sea_view_up_turned(isnull(up) ? 0 : up, way)
-
-/client/var/tmp/datum/sea_view/sea_view = null
 /client/var/tmp/view_key_routing = -1 // world.time while a turned key is passed to the verb of its world direction.
 
 // Dream Seeker applies a new client.dir as soon as it is set, and the moves of a vessel only with the tick's map, sent once
@@ -181,6 +117,7 @@ var/global/camera_align_held_at = -1 // world.time the hold was taken: a turn is
 		if (islist(swing))
 			C.sea_view_swing(swing[1], swing[2], swing[3], FALSE)
 		C.camera_align_update(FALSE)
+		C.follow_vehicle_moved() // free_view/follow.dm
 	// Last of all: making the pictures for a new turn takes a while the first time.
 	for (var/client/C in held)
 		C.camera_align_apply()
@@ -198,36 +135,23 @@ var/global/camera_align_held_at = -1 // world.time the hold was taken: a turn is
 	if (next && dir != next)
 		dir = next
 
-/// Sets this client's map rotation for its mob under the camera rule, north-up where the rule does not apply. A change of rotation lets go of held movement keys, whose release would no longer match.
+/// Gives this client's map the quarter its turned view is on, north-up without one. A change of rotation lets go of held movement keys, whose release would no longer match.
 /// With apply FALSE everything is made ready for the new rotation, and the caller gives it with camera_align_apply().
 /client/proc/camera_align_update(apply = TRUE)
 	if (camera_align_held && camera_align_held_at == world.time)
 		if (!camera_align_held[src])
 			camera_align_held[src] = TRUE
 		return
-	var/want = NORTH
-	if (camera_align_applies(mob))
-		var/turf/T = get_turf(mob)
-		if (T)
-			if (!sea_view)
-				sea_view = new
-			want = sea_heading_quarter_dir(sea_view.camera_up(mob))
-		else
-			want = camera_align_top()
-	else if (free_view)
-		want = angle2dir(free_view.quarter)
+	var/want = free_view ? angle2dir(free_view.quarter) : NORTH
 	if (camera_align_top() != want)
-		if (free_view)
-			if (!free_view.walk_turned())
-				camera_align_turn_keys(mob, camera_align_top(), want)
-		else
+		if (!free_view)
 			camera_align_let_go(mob)
+		else if (!free_view.walk_turned())
+			camera_align_turn_keys(mob, camera_align_top(), want)
 		camera_align_next = want
 	// Shadows lie on the map, not the screen: a turned view is sent them turned with it (1713/sun_shadows.dm).
 	sun_shadow_turn_update()
 	turned_ground_update()
-	// After the new rotation: the map turns about where the rider is drawn on the screen as it now stands.
-	sea_map_turn_update()
 	if (apply)
 		camera_align_apply()
 
@@ -379,10 +303,10 @@ var/global/list/turned_ground_cuts = null // lazy: "icon ref-state-dir" = that o
 		else
 			M.movement_eastwest = d
 
-/// Updates the camera of M's client, if any, under the camera rule.
+/// Brings the view of M's client, if it goes round with a vehicle, in line with the one underfoot.
 /proc/camera_align_update(mob/M)
-	if (M && M.client && (M.client.dir != NORTH || sea_bow_up_rule()))
-		M.client.camera_align_update()
+	if (M && M.client && M.client.follow_vehicle)
+		M.client.follow_vehicle_moved()
 
 /// Passes a movement key to the verb of the world direction it points on a turned screen. Returns TRUE when it did, so the key's own verb stops; FALSE on a screen that is not turned, or for a driver whose keys go by the vehicle.
 /client/proc/view_key_turned(key, press)
@@ -466,53 +390,12 @@ var/global/list/turned_ground_cuts = null // lazy: "icon ref-state-dir" = that o
 				else if (C.rotating_dir == -way)
 					C.stop_rotation()
 
-/client/proc/turn_view_left()
-	set name = "Turn View Left"
-	set category = "IC"
-	turn_view_by(-1)
-
-/client/proc/turn_view_right()
-	set name = "Turn View Right"
-	set category = "IC"
-	turn_view_by(1)
-
-/// Turns this client's view a quarter (way 1 clockwise on screen, -1 anticlockwise).
-/client/proc/turn_view_by(way)
-	if (!camera_align_applies(mob))
-		to_chat(src, SPAN_NOTICE("The view stays north-up here."))
-		return
-	var/turf/T = get_turf(mob)
-	if (!T)
-		return
-	if (!sea_view)
-		sea_view = new
-	sea_view.camera_up(mob)
-	sea_view.turn_view(mob, way)
-	camera_align_update()
-
-/// Gives this client the view verbs where the map aligns the camera, and sets its rotation. Called when a mob logs in.
+/// Brings this client's view in line with the body it has just taken. Called when a mob logs in.
 /client/proc/camera_align_login()
-	if (sea_bow_up_rule())
-		verbs += list(/client/proc/turn_view_left, /client/proc/turn_view_right)
-		if (!sea_view)
-			sea_view = new
-		sea_view.watch(isliving(mob) ? mob : null)
-	else
-		verbs -= list(/client/proc/turn_view_left, /client/proc/turn_view_right)
-		if (sea_view)
-			sea_view.watch(null)
 	camera_align_update()
+	follow_vehicle_update() // free_view/follow.dm
 
-// ---- Between the quarters: the map turned by the vessel's drawn tilt ----
-// client.dir turns the picture only in quarters. A vessel steering between
-// them is drawn turned by a share of the angle left over (her drawn tilt:
-// course_tilt on a built hull, steer_tilt on a frame ship). For whoever
-// stands aboard, the world's planes are turned back by that tilt, about the
-// middle of the view, so her decks stay square on the screen and the sea
-// swings round her instead. It reuses the orbit map turn (space/
-// orbit_map_turn.dm): the view is grown to cover the turned corners, and
-// clicks are left to the client, which resolves them on the turned picture.
-
+// ---- Between the quarters: the vehicle's drawn lean ----
 /// Returns the degrees clockwise vehicle V is drawn turned off its facing, or 0.
 /proc/sea_vessel_tilt(V)
 	if (istype(V, /datum/craft))
@@ -528,62 +411,21 @@ var/global/list/turned_ground_cuts = null // lazy: "icon ref-state-dir" = that o
 
 /// Updates the cameras of the people carried by offset mover O, after their vehicle was drawn turned anew while standing still.
 /proc/camera_align_carried(datum/vehicle_offset/O)
-	if (!O || !sea_bow_up_rule())
+	if (!O || !free_view_following)
 		return
 	for (var/mob/living/L in O.carried)
 		if (L.client)
-			L.client.camera_align_update()
+			L.client.follow_vehicle_moved() // free_view/follow.dm
 
 /// After a body aboard was drawn shifted anew by her lean (it crossed a tile while she leans the same): the view of a player who is that body turns about where it is drawn now.
 /proc/sea_view_rider_shifted(atom/movable/A, list/old, list/next)
 	if (!ismob(A))
 		return
 	var/mob/M = A
-	if (!M.client || !sea_bow_up_rule())
+	if (!M.client || !free_view_following)
 		return
-	if ((old ? old[1] : 0) == (next ? next[1] : 0) && (old ? old[2] : 0) == (next ? next[2] : 0))
-		return
-	M.client.camera_align_update()
-
-var/global/list/sea_view_swing_pieces = null // probes only: rider = pieces their view's last swing was drawn in
-
-/// A map turn that follows the drawn tilt of the vessel underfoot.
-/datum/orbit_map_turn/sea
-	clicks = "client"
-	centre = "middle"
-	tell = FALSE
-	var/swing_until = 0 // world.time the swing of her quarter turn is drawn until; the view swings with it and is not redrawn over it.
-	var/tmp/list/swing_rec = null // That swing, for a step he takes in it (swing_walked()): list(start, time, steps, angle, end, at x, at y, top).
-
-/datum/orbit_map_turn/sea/update(time = 0)
-	if (!owner || world.time < swing_until)
-		return
-	var/mob/M = owner.mob
-	var/want = 0
-	var/V = null
-	var/datum/root_tree_presenter/trees = owner.root_tree_presenter
-	if (M && camera_align_applies(M) && !(trees && trees.scene_active) && !owner.hud_edit_mode)
-		V = camera_vehicle_at(M)
-		want = -sea_vessel_tilt(V)
-	// Aboard, the view stays grown however she lies, so it does not grow and shrink with every swing.
-	hold = !!V
-	fit_view()
-	if (want && !angle && !angle_now() && view_pending())
-		// The first turn waits for the grown view, so no frame shows the turned map with empty corners.
-		if (isnull(wait_time))
-			wait_time = time
-		if (!wait_timer && (zoom == "held" || zoom == "fixed"))
-			wait_timer = addtimer(CALLBACK(src, PROC_REF(waited)), 1, TIMER_STOPPABLE) // ORBIT_MAP_TURN_SETTLE
-		want = 0
-	else
-		wait_time = null
-	var/list/at = want ? sea_map_turn_rider_at(M, owner.camera_align_top()) : list(0, 0)
-	draw(M, want, time, at[1], at[2], 0, 0)
-	fit_view()
-
-/// The sea turn brings its pivot, where the rider is drawn, to the middle at any angle: her deck stays put on the screen whichever side of a quarter turn she leans.
-/datum/orbit_map_turn/sea/matrix_at(at, at_x, at_y, to_x, to_y)
-	return orbit_map_turn_matrix(at, at_x, at_y, to_x, to_y)
+	if ((old ? old[1] : 0) != (next ? next[1] : 0) || (old ? old[2] : 0) != (next ? next[2] : 0))
+		M.client.follow_vehicle_moved()
 
 /// Returns where rider M is drawn from the middle of a view whose top is client_dir, as list(pixels right, pixels up): the offset his deck's drawn lean gives him (pixel_x/pixel_y, which turn with the map).
 /// The camera stands on his tile, not where he is drawn, so a map turned about the middle put her deck a different way off the middle on each side of a quarter turn (her lean flips from +15 to -15): it jumped about 40 px at every quarter turn and stayed there.
@@ -599,121 +441,15 @@ var/global/list/sea_view_swing_pieces = null // probes only: rider = pieces thei
 	return list(round(x * cos(a) - y * sin(a), 1), round(x * sin(a) + y * cos(a), 1))
 
 /// The vessel under this client turned a quarter, angle degrees anticlockwise, and is drawn swinging round for time: the view turns its quarter at once, so the map is drawn turned back by the same and swings round with her.
-/// The camera's own swing round with him (craft/turn_swing.dm) is carried by the map's swing; if the map does not swing, the camera swings itself.
+/// The camera's own swing round with him (craft/turn_swing.dm) is carried by the map's swing (free_view/follow.dm); if the map does not swing, the camera swings itself.
 /// With apply FALSE the caller gives the map its new rotation itself (camera_align_apply()).
 /client/proc/sea_view_swing(angle, time, span = 0, apply = TRUE)
 	if (camera_align_held && camera_align_held_at == world.time)
 		camera_align_held[src] = list(angle, time, span)
 		return
-	if (angle && time > 0 && camera_align_applies(mob) && camera_vehicle_at(mob))
-		// The new quarter is not drawn at rest first: the swing below draws it from its start.
-		var/datum/orbit_map_turn/sea/turn_now = orbit_map_turn
-		if (istype(turn_now))
-			turn_now.swing_until = world.time + time
-		camera_align_update(apply)
-		turn_now = orbit_map_turn
-		if (istype(turn_now))
-			turn_now.swing(mob, angle, time, -sea_vessel_tilt(camera_vehicle_at(mob)), span)
+	if (free_view && free_view.follow_swing(angle, time, span, apply))
+		return
 	if (turn_swing_camera && turn_swing_camera[1] == world.time)
 		turn_swing_camera_animate()
-
-/// Draws the map swinging round with her over time, through angle degrees anticlockwise, to end turned to degrees clockwise, for M's screen, and holds off redrawing it until the swing ends.
-/// The map takes the same pieces and easing as her own swing (turn_swing_piece()), so she does not rock against the view as it turns.
-/datum/orbit_map_turn/sea/proc/swing(mob/M, angle, time, end = 0, span = 0)
-	// She is drawn where the old view showed her at first: the map starts the swing's angle back from where it ends.
-	swing_until = 0
-	// About where he is drawn, as he swings round with her (his camera swings with him, craft/turn_swing.dm).
-	var/top = owner ? owner.camera_align_top() : NORTH
-	var/list/at = sea_map_turn_rider_at(M, top)
-	var/steps = turn_swing_steps(angle, span)
-	// Where he is drawn on his arc at each piece's end, from where he rests: the map is turned about that point and brings it
-	// to the middle, so the view follows him round without moving the camera. A camera moved by its own animation was
-	// dropped by the client whenever he crossed a tile mid-swing, and every way of putting it back showed for a frame.
-	var/list/arc = new /list(steps + 1)
-	var/list/S = owner ? owner.turn_swing_camera : null
-	swing_rec = null
-	if (S && S[1] == world.time && S[3] == steps)
-		owner.turn_swing_camera = null
-		swing_rec = list(world.time, time, steps, angle, end, at[1], at[2], top)
-		for (var/k = 0, k <= steps, k++)
-			var/list/o = turn_swing_offset(S[6], S[7], -S[8] * (steps - k) / steps)
-			arc[k + 1] = sea_view_screen_vector(round(o[1] * world.icon_size, 1), round(o[2] * world.icon_size, 1), top)
-	else
-		for (var/k = 0, k <= steps, k++)
-			arc[k + 1] = list(0, 0)
-	var/list/first = arc[1]
-	draw(M, end - angle, 0, at[1] + first[1], at[2] + first[2], 0, 0, TRUE)
-	var/matrix/start = matrix_at(orbit_map_turn_fold(end - angle), at[1] + first[1], at[2] + first[2], back_x, back_y)
-	draw(M, end, time, at[1], at[2], 0, 0, TRUE)
-	for (var/obj/screen/P in turned)
-		// Put there before its one animation starts: started from another animation's end, the view was drawn unturned for a frame or two (filmed 2026-12-22).
-		P.transform = start
-		for (var/k = 1, k <= steps, k++)
-			var/list/piece = turn_swing_piece(k, steps, time)
-			var/list/o = arc[k + 1]
-			var/matrix/T = matrix_at(orbit_map_turn_fold(end - angle * (steps - k) / steps), at[1] + o[1], at[2] + o[2], back_x, back_y)
-			if (k == 1)
-				animate(P, transform = T, time = piece[1], easing = piece[2])
-			else
-				animate(transform = T, time = piece[1], easing = piece[2])
-	if (sea_view_swing_pieces)
-		sea_view_swing_pieces[M] = steps
-	swing_until = world.time + time
-	addtimer(CALLBACK(src, PROC_REF(update), 0), time + world.tick_lag)
-
-/// He took a step while the map swings round about him: his arc (arc, as mob.turn_swing_arc) is laid again from where he now stands
-/// (mob/proc/turn_swing_walked()), so the map's pivot follows it on from where the swing has got to.
-/datum/orbit_map_turn/sea/proc/swing_walked(mob/M, list/arc)
-	var/list/R = swing_rec
-	if (!R || world.time >= swing_until || R[1] != arc[1] || R[3] != arc[3])
-		return
-	var/list/P = turn_swing_progress(R[1], R[2], R[3])
-	if (!P)
-		return
-	var/steps = R[3]
-	var/list/keys = new /list(steps + 1)
-	for (var/k = 0, k <= steps, k++)
-		var/list/o = turn_swing_offset(arc[6], arc[7], -arc[8] * (steps - k) / steps)
-		keys[k + 1] = sea_view_screen_vector(round(o[1] * world.icon_size, 1), round(o[2] * world.icon_size, 1), R[8])
-	var/matrix/T = sea_swing_matrix_at(P[1], keys)
-	for (var/obj/screen/plane in turned)
-		plane.transform = T
-		var/first = TRUE
-		for (var/list/part in P[2])
-			var/matrix/to_m = sea_swing_matrix_at(part[1], keys)
-			if (first)
-				animate(plane, transform = to_m, time = part[2], easing = part[3])
-				first = FALSE
-			else
-				animate(transform = to_m, time = part[2], easing = part[3])
-
-/// The map's turn done pieces into its swing (swing_rec), about where he is drawn on his arc then (keys: his arc's offset on the screen at each piece's end).
-/datum/orbit_map_turn/sea/proc/sea_swing_matrix_at(done, list/keys)
-	var/list/R = swing_rec
-	var/steps = R[3]
-	var/k0 = clamp(round(done), 0, steps)
-	var/k1 = min(k0 + 1, steps)
-	var/g = done - k0
-	var/list/o0 = keys[k0 + 1]
-	var/list/o1 = keys[k1 + 1]
-	var/ox = o0[1] + (o1[1] - o0[1]) * g
-	var/oy = o0[2] + (o1[2] - o0[2]) * g
-	return matrix_at(orbit_map_turn_fold(R[5] - R[4] * (steps - done) / steps), R[6] + ox, R[7] + oy, back_x, back_y)
-
-/// Keeps this client's between-quarters map turn: made aboard a vessel under the camera rule, dropped once off her and square.
-/client/proc/sea_map_turn_update()
-	var/datum/orbit_map_turn/turn_now = orbit_map_turn
-	if (turn_now && !istype(turn_now, /datum/orbit_map_turn/sea))
-		return // The orbit prototype's own turn (a debug verb) is left alone.
-	var/aboard = camera_align_applies(mob) && camera_vehicle_at(mob)
-	if (!turn_now)
-		if (!aboard)
-			return
-		turn_now = new /datum/orbit_map_turn/sea(src)
-		orbit_map_turn = turn_now
-	turn_now.update(0)
-	if (!aboard && !turn_now.angle && !turn_now.angle_now() && !turn_now.wait_timer)
-		orbit_map_turn = null
-		qdel(turn_now)
 
 #undef TURNED_GROUND_RECHECK

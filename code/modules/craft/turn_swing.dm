@@ -20,8 +20,6 @@
 var/global/list/turn_swing_last = null
 // Set to a list by a probe: each thing swung = list(drawn x, drawn y in pixels, degrees its picture is turned clockwise) as its swing starts. Null in play.
 var/global/list/turn_swing_starts = null
-// Set to a list by a probe: each thing kept upright on a turned view = degrees its picture was turned back as its swing started. Null in play.
-var/global/list/turn_swing_uprights = null
 
 // Degrees of the turn between two keyframes of the arc. A quarter turn is
 // three straight pieces, close enough to the circle at a vehicle's size.
@@ -220,11 +218,11 @@ var/global/list/turn_swing_uprights = null
 	var/client/C = rider.client
 	if (!C || C.eye != rider)
 		return
-	// Kept so the camera can be put back on its arc if the client drops the animation (client/proc/turn_swing_camera_resync()).
+	// Kept so a step he takes mid-swing puts the camera back on its arc (client/proc/turn_swing_camera_place()).
 	C.turn_swing_camera = list(world.time, time, steps, C.pixel_x, C.pixel_y, rx, ry, angle)
-	// A view turned with her carries the camera's swing on the map itself (naval/sea_view.dm, sea_view_swing()), so no tile
+	// A view turned with her carries the camera's swing on the map itself (free_view/follow.dm), so no tile
 	// the rider crosses mid-swing can make the client drop it; any other view swings the camera now.
-	if (!turn_swing_view_rider(rider))
+	if (!C.free_view || !C.free_view.follow || !C.free_view.aboard)
 		C.turn_swing_camera_animate()
 
 /// Swings the camera round its rider's arc from the start, as kept in turn_swing_camera.
@@ -259,40 +257,9 @@ var/global/list/turn_swing_uprights = null
 		return (1 - cos(f * 180)) / 2
 	return f
 
-/// Returns how much of a swing drawn over time in steps pieces is done, 0 to 1, when elapsed has gone.
-/proc/turn_swing_done(elapsed, time, steps)
-	var/gone = 0
-	for (var/k = 1 to steps)
-		var/list/piece = turn_swing_piece(k, steps, time)
-		if (elapsed < gone + piece[1])
-			return (k - 1 + turn_swing_eased(max(0, elapsed - gone) / piece[1], piece[2])) / steps
-		gone += piece[1]
-	return 1
-
-/// Puts the camera back where its swing round with its rider has got to and swings it on from there.
-/// Dream Seeker drops a client offset animation when the eye is moved to another tile, so a rider carried across a
-/// tile line in the middle of her quarter turn saw the camera jump to its end while she still swung: she slid off
-/// across the screen and back over the rest of the swing (about 140 px).
-/// Dream Seeker keeps an offset set on the tick the eye changes tile but drops an animation sent with it, so the
-/// camera is put in place now and swung on from the next tick (turn_swing_camera_swing_on()).
-/client/proc/turn_swing_camera_resync()
-	if (!turn_swing_camera_place(FALSE))
-		return
-	if (turn_swing_camera_pending)
-		return
-	turn_swing_camera_pending = TRUE
-	addtimer(CALLBACK(src, PROC_REF(turn_swing_camera_swing_on)), world.tick_lag)
-
-/client/var/tmp/turn_swing_camera_pending = FALSE // A swing-on of the camera is queued for the next tick.
-
-/// Swings the camera on along its arc from where the swing has got to, a tick after its rider crossed a tile line.
-/client/proc/turn_swing_camera_swing_on()
-	turn_swing_camera_pending = FALSE
-	turn_swing_camera_place(TRUE)
-
-/// Puts the camera where its swing round with its rider has got to; with swing_on, animates it on from there to the end.
+/// Puts the camera where its swing round with its rider has got to and swings it on from there to the end.
 /// Returns FALSE when no swing is running.
-/client/proc/turn_swing_camera_place(swing_on)
+/client/proc/turn_swing_camera_place()
 	var/list/S = turn_swing_camera
 	if (!S)
 		return
@@ -321,8 +288,6 @@ var/global/list/turn_swing_uprights = null
 	var/y1 = S[5] + round(a1[2] * world.icon_size, 1)
 	pixel_x = round(x0 + (x1 - x0) * g, 1)
 	pixel_y = round(y0 + (y1 - y0) * g, 1)
-	if (!swing_on)
-		return TRUE
 	// The rest of this piece, along its own easing in a few straight parts, ending when the rider's and the map's do.
 	var/f = clamp((elapsed - t) / max(piece[1], world.tick_lag), 0, 1)
 	var/left = t + piece[1] - elapsed
@@ -349,7 +314,6 @@ var/global/list/turn_swing_uprights = null
 	return TRUE
 
 /mob/var/tmp/list/turn_swing_arc = null // A craft's swing drawing this body round with her: list(start, time, steps, rest x, rest y, rx, ry, angle, x, y, deck place), x and y where he stood (pixels) when rx, ry (tiles from the pivot) were taken, deck place as turn_swing_deck_place() then (null off any vehicle).
-/mob/var/tmp/list/turn_swing_upright_arc = null // His picture kept upright on a view swinging with her: list(start, time, steps, angle, rest transform).
 
 /// Where a swing begun at start, drawn over time in steps pieces, has got to now, as pieces done (a fraction part-way through one, as its
 /// easing has got), and how it goes on: list(done, list(list(pieces done at the end of a part, time, easing), ...)). Null once it is over.
@@ -381,6 +345,17 @@ var/global/list/turn_swing_uprights = null
 		var/list/p = turn_swing_piece(next, steps, time)
 		rest += list(list(next, p[1], p[2]))
 	return list(k - 1 + turn_swing_eased(f, piece[2]), rest)
+
+/// Returns how many of its pieces a swing drawn over time in steps pieces has done elapsed deciseconds in, a fraction part-way through one.
+/proc/turn_swing_done(elapsed, time, steps)
+	if (elapsed >= time)
+		return steps
+	var/t = 0
+	for (var/k = 1, k <= steps, k++)
+		var/list/piece = turn_swing_piece(k, steps, time)
+		if (elapsed < t + piece[1] || k == steps)
+			return k - 1 + turn_swing_eased(clamp((elapsed - t) / piece[1], 0, 1), piece[2])
+		t += piece[1]
 
 /// Where the swing kept in arc (as turn_swing_arc) draws its body, in pixels, done pieces in: straight between the pieces' ends, as animate() draws it.
 /// lag_x, lag_y: the body is drawn that many pixels off its place on the deck, along the deck as it lies once round.
@@ -461,7 +436,7 @@ var/global/list/turn_swing_uprights = null
 
 /// After a step taken while a craft's swing draws him round with her: his arc was laid from where he stood when she began to turn, so
 /// each step drew him off it, up to a tile outboard early in the swing (filmed 2026-12-21). It is laid again from where he stands now and
-/// runs on from where the swing has got to; his upright turn, and the camera or the map swinging round with him, go on with it.
+/// runs on from where the swing has got to, and the camera or the map swinging round with him goes on with it.
 /// The step's own slide is drawn in it: he starts lag_x, lag_y pixels off his new place, along the deck as it lies once round, and closes
 /// that over lag_time. Returns how far off that draws him now, as list(x, y) pixels on the map, or null when no swing was drawn.
 /mob/proc/turn_swing_walked(lag_x = 0, lag_y = 0, lag_time = 0)
@@ -471,7 +446,6 @@ var/global/list/turn_swing_uprights = null
 	var/list/P = turn_swing_progress(S[1], S[2], S[3])
 	if (!P)
 		turn_swing_arc = null
-		turn_swing_upright_arc = null
 		return
 	// Only his own steps on her deck move him on his arc: she carries the pivot and him along together as she sails.
 	var/list/was = S[11]
@@ -512,15 +486,6 @@ var/global/list/turn_swing_uprights = null
 	pixel_z = 0
 	pixel_x = now[1]
 	pixel_y = now[2]
-	// So is his upright turn, at where it has got to: the animation below replaces every other one running on him.
-	var/list/up_arc = turn_swing_upright_arc
-	var/list/up_now = null
-	if (up_arc)
-		up_now = turn_swing_progress(up_arc[1], up_arc[2], up_arc[3])
-	if (up_now)
-		var/matrix/T = matrix(up_arc[5])
-		T.Turn(up_arc[4] * (up_arc[3] - up_now[1]) / up_arc[3])
-		transform = T
 	var/first = TRUE
 	for (var/list/key in turn_swing_walk_keys(S, P, lag_x, lag_y, lag_time))
 		if (first)
@@ -528,16 +493,6 @@ var/global/list/turn_swing_uprights = null
 			first = FALSE
 		else
 			animate(pixel_x = key[1], pixel_y = key[2], time = key[3], easing = key[4])
-	if (up_now)
-		first = TRUE
-		for (var/list/part in up_now[2])
-			var/matrix/R = matrix(up_arc[5])
-			R.Turn(up_arc[4] * (up_arc[3] - part[1]) / up_arc[3])
-			if (first)
-				animate(src, transform = R, time = part[2], easing = part[3], flags = ANIMATION_PARALLEL)
-				first = FALSE
-			else
-				animate(transform = R, time = part[2], easing = part[3])
 	var/client/C = client
 	if (!C || C.eye != src)
 		return
@@ -551,11 +506,10 @@ var/global/list/turn_swing_uprights = null
 		if (CS[1] == world.time)
 			C.turn_swing_camera_animate()
 		else
-			C.turn_swing_camera_place(TRUE)
-	// A view turned with her: the map swings round about him (naval/sea_view.dm).
-	var/datum/orbit_map_turn/sea/turn_now = C.orbit_map_turn
-	if (istype(turn_now))
-		turn_now.swing_walked(src, S)
+			C.turn_swing_camera_place()
+	// A view turned with her: the map swings round about him (free_view/follow.dm).
+	if (C.free_view)
+		C.free_view.follow_walked(S)
 
 // How many straight pieces a turn of angle is drawn in: one every 30 degrees,
 // or every 15 for a body 6 tiles or more across.
@@ -610,13 +564,6 @@ var/global/list/turn_swing_uprights = null
 	var/list/lean = (lean_from && lean_to) ? turn_swing_lean_pivot(px, py, a, lean_from, lean_to) : null
 	var/swung = 0
 	var/turned_count = 0
-	// The view of a rider aboard swings with her (naval/sea_view.dm): people and loose things are kept upright on that screen and only slide round with the deck.
-	var/view_turn = lean ? lean[3] : a
-	var/view_swings = FALSE
-	for (var/mob/R in was_at)
-		if (turn_swing_view_rider(R))
-			view_swings = TRUE
-			break
 	for (var/atom/movable/M in was_at)
 		var/turf/from = was_at[M]
 		if (QDELETED(M) || M.invisibility >= 101)
@@ -627,15 +574,7 @@ var/global/list/turn_swing_uprights = null
 		var/was_dir = dirs ? dirs[M] : null
 		var/turned = !isnull(was_dir) && was_dir != M.dir && M.turn_swing_turns()
 		var/own_spin = 0 // how far its picture is drawn turned back at the swing's start
-		if (view_swings && !M.turn_swing_turns() && !turn_swing_faces_with(M, was_dir))
-			turned = FALSE
-			var/matrix/stands = turn_swing_upright_start(M, view_turn)
-			if (lean)
-				turn_swing(M, lean[1], lean[2], lean[3], time, FALSE, span, TRUE)
-			else
-				turn_swing(M, px, py, a, time, FALSE, span)
-			turn_swing_upright(M, view_turn, time, span, stands)
-		else if (lean)
+		if (lean)
 			var/spin = null
 			if (!turned && lean_turns_with(M))
 				turned = TRUE
@@ -664,43 +603,6 @@ var/global/list/turn_swing_uprights = null
 		turn_swing_last = list(lean[1], lean[2], lean[3], swung, turned_count, time)
 	else
 		turn_swing_last = list(px, py, a, swung, turned_count, time)
-
-/// TRUE for a player aboard whose view turns with the vessel under them (a body a player has left counts: they may come back mid-swing).
-/proc/turn_swing_view_rider(mob/R)
-	return R.key && camera_align_applies(R) && camera_vehicle_at(R)
-
-/// TRUE for a thing that took her new facing and is drawn differently for it (a mast's yard, a wheel set round with her): on a view turning with her it turns with her floor rather than staying upright.
-/proc/turn_swing_faces_with(atom/movable/M, was_dir)
-	return !isnull(was_dir) && was_dir != M.dir && vehicle_turns_with_floor(M) && turn_swing_faces(M, was_dir)
-
-/// Draws M turned against the angle degrees a rider's view is about to swing, and returns the transform it comes back to.
-/// Called before the swing's animations start: turned by an animation started after them, or by one of no length, he was drawn for a frame
-/// as he ends, tipped over on the turned screen (filmed 2026-12-22).
-/proc/turn_swing_upright_start(atom/movable/M, angle)
-	var/matrix/rest_t = matrix(M.transform)
-	var/matrix/T = matrix(rest_t)
-	T.Turn(angle)
-	M.transform = T
-	return rest_t
-
-/// Keeps M upright on the screen of a rider whose view swings angle degrees with her over time: its picture, turned against the view's swing by turn_swing_upright_start(), comes back to rest_t as the swing ends.
-/proc/turn_swing_upright(atom/movable/M, angle, time, span, matrix/rest_t)
-	if (turn_swing_uprights)
-		turn_swing_uprights[M] = angle
-	craft_drawing_mob(M, time)
-	var/steps = turn_swing_steps(angle, span)
-	if (ismob(M))
-		var/mob/rider = M
-		rider.turn_swing_upright_arc = list(world.time, time, steps, angle, rest_t)
-	// Back in the same pieces and easing as the swing, so it stays upright the whole way and does not rock.
-	for (var/k = 1, k <= steps, k++)
-		var/list/piece = turn_swing_piece(k, steps, time)
-		var/matrix/S = matrix(rest_t)
-		S.Turn(angle * (steps - k) / steps)
-		if (k == 1)
-			animate(M, transform = S, time = piece[1], easing = piece[2], flags = ANIMATION_PARALLEL)
-		else
-			animate(transform = S, time = piece[1], easing = piece[2])
 
 /// TRUE for a thing drawn turned with the floor it stands on (not people, not aimed guns).
 /proc/lean_turns_with(atom/movable/M)

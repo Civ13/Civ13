@@ -238,11 +238,6 @@ var/naval_runtime_error = FALSE
 	lookout.dir = WEST
 	lookout.step_x = 8
 	lookout.step_y = 0
-	// The lookout is a player whose view turns with her: the probe world has no clients, so a key and the bow-up camera rule stand in for one.
-	lookout.key = "naval_probe_lookout"
-	var/had_alignment = map.camera_alignment
-	map.camera_alignment = TRUE
-	turn_swing_uprights = list()
 	S.add_transporting(FALSE)
 	var/lean_before = S.steer_tilt
 	var/list/drawn_before = null
@@ -297,21 +292,11 @@ var/naval_runtime_error = FALSE
 	var/list/look_b = drawn_before[lookout]
 	var/list/look_st = turn_swing_starts_seen ? turn_swing_starts_seen[lookout] : null
 	naval_check(look_b && look_st && abs(look_st[1] - look_b[1]) <= 1 && abs(look_st[2] - look_b[2]) <= 1, "a lookout part way across his tile starts the swing where he stood, not a jump away ([look_b ? "[look_b[1]],[look_b[2]]" : "?"] to [look_st ? "[look_st[1]],[look_st[2]]" : "?"])")
-	// On a view that turns with her, the people aboard are turned back by the view's own swing, so they stay upright on screen; her floors are not.
-	var/kept_up = turn_swing_uprights[lookout]
-	var/floor_kept = 0
-	for (var/obj/structure/vehicleparts/frame/F in turn_swing_uprights)
-		floor_kept++
-	naval_check(turn_swing_last && kept_up == turn_swing_last[3] && !floor_kept, "on a view turning with her the lookout is turned back by the view's swing and her frames are not ([kept_up] against [turn_swing_last ? turn_swing_last[3] : null], [floor_kept] frames)")
-	// Her mast took her new facing with its yard across her: it turns with her floor, so the yard is not drawn a quarter turn off while the view swings.
 	var/masts_seen = 0
-	var/masts_kept = 0
 	for (var/obj/structure/vehicleparts/movement/sail/M in S.masts)
 		if (!isturf(M.loc))
 			continue
 		masts_seen++
-		if (!isnull(turn_swing_uprights[M]))
-			masts_kept++
 	// Her mast's sun shadow is drawn through the swing, on a copy of its own that turns with the mast, and a redraw of her lean meanwhile leaves it.
 	var/had_sun = sun_tree_angles
 	sun_tree_angles = list(90, 20)
@@ -343,10 +328,6 @@ var/naval_runtime_error = FALSE
 	naval_check(masts_seen && !faded_back, "after the swing each mast shows its usual shadow at full strength ([faded_back] not)")
 	// A step he takes while she swings him round is drawn alongside the swing: replacing it would show him at once where the turn left him, tiles from where he is drawn.
 	naval_check(lookout.own_step_animate_flags() == ANIMATION_PARALLEL && lookout.craft_drawn_until > world.time, "a lookout's own step drawing runs alongside her swing instead of cutting it off ([lookout.own_step_animate_flags()], [lookout.craft_drawn_until - world.time] ds left)")
-	naval_check(masts_seen && !masts_kept, "on a view turning with her, her mast turns with her floor and is not held upright ([masts_kept] of [masts_seen] held)")
-	turn_swing_uprights = null
-	map.camera_alignment = had_alignment
-	lookout.key = null
 	naval_check(!QDELETED(port_rail) && port_rail.dir == NORTH, "her port gunwale turns with her and runs along her port side again ([port_rail.dir])")
 
 	// The engine does not draw the turn's moves at all (not even a one-tick glide, which shows parts partway for a frame): they jump that tick and glide again after.
@@ -520,22 +501,8 @@ var/naval_runtime_error = FALSE
 	walker.pixel_x = 3
 	var/list/had_turned = sun_shadow_turned_clients
 	sun_shadow_turned_clients = null
-	// Kept upright on a turning view: turned before the swing's animations start, and back to his own stance as they end, also after a step.
-	walker.transform = null
-	var/matrix/stands = turn_swing_upright_start(walker, 90)
-	var/matrix/leaned = walker.transform
-	naval_check(leaned && abs(leaned.a) < 0.01 && abs(abs(leaned.b) - 1) < 0.01, "a body kept upright starts the swing turned against the view")
-	turn_swing(walker, 55, 20, 90, 40, FALSE, 2)
-	turn_swing_upright(walker, 90, 40, 2, stands)
-	leaned = walker.transform
-	naval_check(!leaned || (abs(leaned.a - 1) < 0.01 && abs(leaned.b) < 0.01), "and ends it in his own stance")
-	walker.loc = get_step(walker, NORTH)
-	walker.turn_swing_walked()
-	leaned = walker.transform
-	naval_check(walker.turn_swing_upright_arc && (!leaned || (abs(leaned.a - 1) < 0.01 && abs(leaned.b) < 0.01)), "a step in the swing leaves him ending in it too")
 	walker.craft_drawn_until = 0
 	walker.turn_swing_arc = null
-	walker.turn_swing_upright_arc = null
 	var/north_up = walker.step_lag_drawn(-32, 0, 5)
 	sun_shadow_turned_clients = list("a turned view")
 	var/turned_up = walker.step_lag_drawn(-32, 0, 5)
