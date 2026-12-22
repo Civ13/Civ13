@@ -228,11 +228,13 @@
 		..()
 
 /obj/structure/noticeboard/ui_actions(ui_key)
-	return list("read", "remove", "cover", "mark_start", "mark_members", "work_designate", "work_post", "work_research_post", "work_deliver", "work_cancel", "work_collect", "work_haul", "credit_price", "credit_redeem", "landmark_walk")
+	return list("read", "remove", "cover", "mark_start", "mark_members", "work_designate", "work_post", "work_research_post", "work_deliver", "work_cancel", "work_collect", "work_haul", "credit_price", "credit_redeem", "landmark_walk", "plan_post", "plan_copy", "plan_walk", "plan_claim", "plan_release", "plan_built", "plan_open", "plan_pause", "plan_up", "plan_remove")
 
 /obj/structure/noticeboard/ui_action_fields(ui_key, action)
 	if (action == "work_post" || action == "work_research_post")
 		return list("commodity", "quantity", "denomination", "pay", "priority")
+	if (action == "plan_post")
+		return list("wanted")
 	if (action == "work_haul")
 		return list("stockpile", "quantity")
 	if (action == "credit_price")
@@ -255,6 +257,8 @@
 			if (istype(L) && (L in noticeboard_landmarks()))
 				place_landmark_walk(H, L)
 			return TRUE
+		if ("plan_post", "plan_copy", "plan_walk", "plan_claim", "plan_release", "plan_built", "plan_open", "plan_pause", "plan_up", "plan_remove")
+			return plans_act(H, action, params) // faction_plans.dm
 		if ("credit_price") // faction_credit.dm
 			succeeded = credit_set_price(H, params["commodity"], text2num("[params["price"]]"))
 		if ("credit_redeem")

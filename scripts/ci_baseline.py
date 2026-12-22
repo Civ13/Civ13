@@ -2378,6 +2378,15 @@ SUITES = {
             'code/modules/agent_control/faction_away_work.dm', 'code/modules/agent_control/faction_away_jobs.dm',
             'code/game/objects/build_markers.dm', 'code/game/objects/house_plan.dm',
             'code/game/objects/roof_stuff.dm', 'code/modules/1713/click_route.dm')},
+    # Faction plans (the native probe is tests/faction_plans/probe.dm).
+    'faction_plans': {'files': ('tests/faction_plans/test_source.py',),
+        'paths': ('tests/faction_plans/', 'code/game/mob/groups/faction_plans.dm'), 'shared_paths': (
+            'code/game/objects/structures/noticeboard.dm', 'code/game/objects/build_markers.dm',
+            'code/game/objects/house_plan_pegs.dm', 'code/game/mob/groups/faction_offices.dm',
+            'code/game/mob/groups/faction_recruitment.dm', 'code/modules/1713/rail_plan.dm',
+            'code/modules/1713/train_works.dm', 'code/modules/1713/waterworks_plan.dm',
+            'code/modules/craft/vehicle_sheet_projects.dm', 'code/modules/craft/vehicle_sheet_works.dm',
+            'code/modules/naval/slipway_draught.dm')},
     # Land registry, boundary stones and deeds (the native probe is tests/land_registry/probe.dm).
     'land_registry': {'files': ('tests/land_registry/test_source.py',),
         'paths': ('tests/land_registry/',), 'shared_paths': (

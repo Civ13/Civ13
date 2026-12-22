@@ -44,6 +44,9 @@ and one player's pegs must not limit anyone else.
   **Hide the pegs from my faction** to the owner (`peg_share_toggle`).
 - Shared pegs on the ground storey are also work for the faction's away workers
   (`faction_away_building.dm`), who read `wants` and `share_civ`.
+- A plan posted on the faction's work board shares its pegs itself, and they
+  can't be pulled or hidden until it is taken down or finished
+  ([faction-plans.md](faction-plans.md)).
 - `build_markers_refresh()` runs with each sweep and shows or hides each
   marking-out for whoever logged in, logged out, joined or left the faction.
 - Each player may have `BUILD_MARKER_PLAYER_MAX` pegs standing

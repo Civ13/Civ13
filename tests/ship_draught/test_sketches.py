@@ -37,7 +37,7 @@ class SketchTests(unittest.TestCase):
                            ('code/modules/1713/rail_plan.dm', '/obj/item/ship_draught/proc/rail_peg_menu('),
                            ('code/modules/1713/waterworks_plan.dm', '/obj/item/ship_draught/proc/waterworks_peg_menu(')):
             text = (ROOT / path).read_text(encoding='utf-8')
-            self.assertIn('if (sketch_refused(H))', body(text, head).split('\n', 3)[1], path)
+            self.assertIn('if (sketch_refused(H)', body(text, head).split('\n', 3)[1], path)
 
     def test_notes_save_as_codes_per_account_and_copy_both_ways(self):
         self.assertIn('data/player_saves/[copytext(ckey, 1, 2)]/[ckey]/sketches.sav', SKETCHES)

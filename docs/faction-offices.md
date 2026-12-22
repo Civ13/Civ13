@@ -23,6 +23,7 @@ member (for 0-60 days, 0 for no term), dismiss a holder, and set the faction's t
 | diplomacy | make and sign treaties (`docs/faction-treaties.md`) |
 | works | unfasten and move the hall, assembly seat, recruitment stations, colony charter and strongbox (`docs/land-stages.md`, "Faction halls") |
 | stores | mark out and remove the faction's stockpiles, fields and woodlots (`code/game/mob/groups/faction_stockpiles.dm`) and set its work details (`faction_work_details.dm`) |
+| plans | approve, order, pause and take down the faction's building and vehicle plans (`code/game/mob/groups/faction_plans.dm`) |
 
 A faction that has not changed its offices has a Treasurer (treasury) and a Registrar (registry).
 The leader holds every power. A member acts for an office while appointed to it, or while holding

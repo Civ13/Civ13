@@ -316,6 +316,7 @@
 			qdel(D)
 		return
 	lay_draught(D)
+	faction_plan_laid_by(src, draught_code, H) // faction_plans.dm
 	log_game("[key_name(H)] laid out the ship sheet [D.name] ([D.hull_tiles()] tiles) on [src] at [x],[y],[z].")
 	to_chat(H, SPAN_NOTICE("You pin the sheet to the post and mark the [D.name] out on the berth. [status_text()] Bring the materials to the post or to any marked tile; more hands build her faster."))
 	qdel(D)
@@ -643,6 +644,7 @@
 	if (!moved)
 		B.set_afloat(FALSE)
 		return "The launch failed: [B.last_refusal]."
+	faction_plan_finished_at(src, draught_code)
 	design = null
 	update_icon()
 	draught_code = ""

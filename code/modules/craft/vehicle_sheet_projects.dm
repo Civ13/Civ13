@@ -301,6 +301,7 @@
 	project_done = 0
 	project_paid = list()
 	update_project_frames()
+	faction_plan_laid_by(src, code, H) // faction_plans.dm
 	log_game("[key_name(H)] laid down a [name_text] from a sheet at [x],[y],[z].")
 	to_chat(H, SPAN_NOTICE("The jig is set up for the [name_text]. [project_status()]"))
 	return TRUE
@@ -466,6 +467,7 @@
 			else
 				if (P.kind == "car")
 					fit_sheet_project_stores(P)
+				faction_plan_finished_at(src, code, H)
 				vehicle_key_service.issue_constructed(A, get_turf(src))
 				log_game("[key_name(H)] [P.kind == "sub" ? "launched" : "rolled out"] a [P.name] built piece by piece from a sheet at [x],[y],[z].")
 				var/flies = FALSE

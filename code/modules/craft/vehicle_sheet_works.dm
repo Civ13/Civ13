@@ -226,6 +226,7 @@
 			else
 				A = result
 				take_machine_parts(H, engine_parts_total(D.engine_builds()))
+				faction_plan_finished_at(src, S.draught_code, H) // faction_plans.dm
 				to_chat(H, SPAN_NOTICE("The [D.name] is assembled in the bay. Fill its tank[length(D.tank_cells()) == 1 ? "" : "s"] with [english_list(vehicle_draught_engines[D.engine]["fuels"], and_text = " or ")] before [D.plane() ? "you fly it. Taxi it like a car; take off at full throttle along a runway, or press Climb first on open ground" : "you drive it"]."))
 	finish_work()
 	qdel(D)
