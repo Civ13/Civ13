@@ -18,6 +18,17 @@
  *   savestream_stats(id)                 -> JSON
  *   savestream_close(id)                 -> "OK"
  *   savestream_version()                 -> identity string
+ *
+ * So a slow disk never stops the world, the game can ask whether a reply is
+ * there before it reads one, and leave whole-file work to a thread:
+ *
+ *   savestream_waiting(id)               -> "1" while the helper still owes a reply, else "0"
+ *   savestream_finish_begin(id, force)   -> "OK"; then savestream_finish_result(id) for the summary
+ *   savestream_file_read(path, stamp)    -> "<job>": reads a text file unless its stamp is unchanged
+ *   savestream_file_copy(from, to)       -> "<job>": copies a file, replacing the target
+ *   savestream_file_result(job)          -> "WAIT", "SAME", "NONE" (no such file), "OK" (copied),
+ *                                           "DATA<stamp>\n<text>" or "ERR:..."; ends the job unless WAIT
+ *   savestream_file_reset()              -> "OK": drops the jobs of an earlier world in this process
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -29,8 +40,12 @@
 #else
 #include <dlfcn.h>
 #include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <pthread.h>
 #include <signal.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -38,12 +53,13 @@
 #endif
 #include "savestream_format.h"
 
-#define SHIM_IDENTITY "civ13-savestream-shim;format=1;protocol=2"
+#define SHIM_IDENTITY "civ13-savestream-shim;format=1;protocol=2;files=1"
 #define MAX_SESSIONS 8
 
 typedef struct {
 	int used;
 	int pending; /* a write reply is still owed by the helper */
+	int finishing; /* the summary of a finish is still owed by the helper */
 	char pending_error[256];
 #ifdef _WIN32
 	HANDLE to_child, from_child, process;
@@ -110,20 +126,50 @@ static char *read_reply(session_t *s) {
 	return ret;
 }
 
-static void close_session(session_t *s) {
+/* patience: milliseconds to wait for the helper to exit before ending it. */
+static void close_session_within(session_t *s, int patience) {
 #ifdef _WIN32
 	if (s->to_child) CloseHandle(s->to_child);
 	if (s->from_child) CloseHandle(s->from_child);
-	if (s->process) { if (WaitForSingleObject(s->process, 5000) != WAIT_OBJECT_0) TerminateProcess(s->process, 1); CloseHandle(s->process); }
+	if (s->process) { if (WaitForSingleObject(s->process, (DWORD)patience) != WAIT_OBJECT_0) TerminateProcess(s->process, 1); CloseHandle(s->process); }
 #else
 	if (s->fd > 0) close(s->fd);
 	if (s->pid > 0) {
 		int status; int waited = 0;
-		for (int i = 0; i < 500 && !waited; i++) { if (waitpid(s->pid, &status, WNOHANG) == s->pid) waited = 1; else usleep(10000); }
+		for (int i = 0; i <= patience / 10 && !waited; i++) { if (waitpid(s->pid, &status, WNOHANG) == s->pid) waited = 1; else usleep(10000); }
 		if (!waited) { kill(s->pid, SIGKILL); waitpid(s->pid, &status, 0); }
 	}
 #endif
 	memset(s, 0, sizeof *s);
+}
+
+static void close_session(session_t *s) { close_session_within(s, 5000); }
+
+/* TRUE when the helper's next reply can be read without waiting, or the helper
+ * is gone and the read will say so. Gives it a few milliseconds first: most
+ * replies arrive at once, and the caller sleeps a whole tick on a "no". */
+static int reply_ready(session_t *s, int milliseconds) {
+#ifdef _WIN32
+	for (;;) {
+		DWORD there = 0;
+		if (!PeekNamedPipe(s->from_child, NULL, 0, NULL, &there, NULL) || there) return 1;
+		if (milliseconds-- <= 0) return 0;
+		Sleep(1);
+	}
+#else
+	struct pollfd p = { .fd = s->fd, .events = POLLIN };
+	return poll(&p, 1, milliseconds) != 0;
+#endif
+}
+
+/* End a helper that is stuck, without waiting for it. */
+static void kill_session(session_t *s) {
+#ifdef _WIN32
+	if (s->process) TerminateProcess(s->process, 1);
+#else
+	if (s->pid > 0) kill(s->pid, SIGKILL);
+#endif
+	close_session_within(s, 250);
 }
 
 static int spawn_helper(session_t *s, const char *helper, const char *mode, const char *file, char *err, size_t errlen) {
@@ -280,9 +326,39 @@ EXPORT char *savestream_finish(int argc, char **argv) {
 	return r ? r : helper_gone(s);
 }
 
+EXPORT char *savestream_waiting(int argc, char **argv) {
+	session_t *s = session_arg(argc, argv);
+	if (!s || (!s->pending && !s->finishing)) return ret_str("0");
+	return ret_str(reply_ready(s, 4) ? "0" : "1");
+}
+
+EXPORT char *savestream_finish_begin(int argc, char **argv) {
+	session_t *s = session_arg(argc, argv);
+	if (!s) return ret_str("ERR:bad session");
+	if (!drain_pending(s) || s->pending_error[0]) {
+		send_request(s, OP_ABORT, "", 0); read_reply(s);
+		return ret_str(s->pending_error);
+	}
+	const char *force = argc > 1 && argv[1][0] == '1' ? "force" : "";
+	if (!send_request(s, OP_FINISH, force, strlen(force))) return helper_gone(s);
+	s->finishing = 1;
+	return ret_str("OK");
+}
+
+EXPORT char *savestream_finish_result(int argc, char **argv) {
+	session_t *s = session_arg(argc, argv);
+	if (!s || !s->finishing) return ret_str("ERR:nothing to finish");
+	s->finishing = 0;
+	char *r = read_reply(s);
+	return r ? r : helper_gone(s);
+}
+
 EXPORT char *savestream_abort(int argc, char **argv) {
 	session_t *s = session_arg(argc, argv);
 	if (!s) return ret_str("ERR:bad session");
+	/* A helper stuck on the disk would hold the world here until it is done. */
+	if ((s->pending || s->finishing) && !reply_ready(s, 250)) { kill_session(s); return ret_str("OK"); }
+	if (s->finishing) { s->finishing = 0; read_reply(s); }
 	drain_pending(s);
 	if (send_request(s, OP_ABORT, "", 0)) read_reply(s);
 	return ret_str("OK");
@@ -318,5 +394,243 @@ EXPORT char *savestream_close(int argc, char **argv) {
 	drain_pending(s);
 	if (send_request(s, OP_QUIT, "", 0)) read_reply(s);
 	close_session(s);
+	return ret_str("OK");
+}
+
+/* ---------- file jobs ----------
+ *
+ * One thread per job, so a stalled disk holds up that job and not the world.
+ * A job belongs to its thread until `done` is set and to the game after that. */
+
+#define MAX_JOBS 16
+#define MAX_READ (64u << 20)
+
+typedef struct {
+	int used, copy;
+	unsigned serial;
+	int done;    /* set by the thread, last */
+	int dropped; /* nobody will ask for the result: free it when done */
+	char path[1200], other[1200];
+	char stamp[96];
+	char *data; size_t size;
+	char error[200];
+	int state;   /* one of the JOB_ values */
+} job_t;
+enum { JOB_ERROR, JOB_SAME, JOB_NONE, JOB_OK, JOB_DATA };
+
+static job_t jobs[MAX_JOBS];
+static unsigned job_serial;
+
+static void job_fail(job_t *j, const char *what) {
+#ifdef _WIN32
+	snprintf(j->error, sizeof j->error, "ERR:%s (error %lu)", what, (unsigned long)GetLastError());
+#else
+	snprintf(j->error, sizeof j->error, "ERR:%s (%s)", what, strerror(errno));
+#endif
+	j->state = JOB_ERROR;
+}
+
+static void make_parents(const char *path) {
+	char dir[1200];
+	snprintf(dir, sizeof dir, "%s", path);
+	for (char *p = dir + 1; *p; p++) {
+		if (*p != '/' && *p != '\\') continue;
+		char mark = *p; *p = 0;
+#ifdef _WIN32
+		CreateDirectoryA(dir, NULL);
+#else
+		mkdir(dir, 0777);
+#endif
+		*p = mark;
+	}
+}
+
+static void job_read(job_t *j) {
+	char stamp[96];
+	size_t size, at = 0;
+#ifdef _WIN32
+	/* Shared for delete, so a writer can replace the file while it is read. */
+	HANDLE f = CreateFileA(j->path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	if (f == INVALID_HANDLE_VALUE) {
+		DWORD e = GetLastError();
+		if (e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND) j->state = JOB_NONE; else job_fail(j, "cannot open the file");
+		return;
+	}
+	BY_HANDLE_FILE_INFORMATION i;
+	if (!GetFileInformationByHandle(f, &i)) { job_fail(j, "cannot read the file"); CloseHandle(f); return; }
+	snprintf(stamp, sizeof stamp, "%lx.%lx-%lx.%lx-%lx.%lx", (unsigned long)i.ftLastWriteTime.dwHighDateTime, (unsigned long)i.ftLastWriteTime.dwLowDateTime,
+		(unsigned long)i.nFileSizeHigh, (unsigned long)i.nFileSizeLow, (unsigned long)i.nFileIndexHigh, (unsigned long)i.nFileIndexLow);
+	int fits = !i.nFileSizeHigh && i.nFileSizeLow <= MAX_READ;
+	size = i.nFileSizeLow;
+#else
+	int f = open(j->path, O_RDONLY | O_CLOEXEC);
+	if (f < 0) { if (errno == ENOENT || errno == ENOTDIR) j->state = JOB_NONE; else job_fail(j, "cannot open the file"); return; }
+	struct stat i;
+	if (fstat(f, &i) != 0) { job_fail(j, "cannot read the file"); close(f); return; }
+	snprintf(stamp, sizeof stamp, "%lld.%ld-%lld-%llu", (long long)i.st_mtim.tv_sec, (long)i.st_mtim.tv_nsec, (long long)i.st_size, (unsigned long long)i.st_ino);
+	int fits = i.st_size <= (off_t)MAX_READ;
+	size = (size_t)i.st_size;
+#endif
+	if (strcmp(stamp, j->stamp) == 0) j->state = JOB_SAME;
+	else if (!fits) snprintf(j->error, sizeof j->error, "ERR:the file is too large");
+	else {
+		size_t head = strlen(stamp) + 5;
+		char *data = malloc(head + size + 1);
+		if (!data) snprintf(j->error, sizeof j->error, "ERR:out of memory");
+		else {
+			int ok = 1;
+			memcpy(data, "DATA", 4); memcpy(data + 4, stamp, head - 5); data[head - 1] = '\n';
+			while (at < size) {
+#ifdef _WIN32
+				DWORD got = 0;
+				if (!ReadFile(f, data + head + at, (DWORD)(size - at), &got, NULL)) { ok = 0; break; }
+#else
+				ssize_t got = read(f, data + head + at, size - at);
+				if (got < 0 && errno == EINTR) continue;
+				if (got < 0) { ok = 0; break; }
+#endif
+				if (!got) break;
+				at += (size_t)got;
+			}
+			if (ok) { j->data = data; j->size = head + at; data[j->size] = 0; j->state = JOB_DATA; }
+			else { job_fail(j, "cannot read the file"); free(data); }
+		}
+	}
+#ifdef _WIN32
+	CloseHandle(f);
+#else
+	close(f);
+#endif
+}
+
+static void job_copy(job_t *j) {
+	make_parents(j->other);
+#ifdef _WIN32
+	if (CopyFileA(j->path, j->other, FALSE)) j->state = JOB_OK; else job_fail(j, "cannot copy the file");
+#else
+	int in = open(j->path, O_RDONLY | O_CLOEXEC);
+	if (in < 0) { job_fail(j, "cannot open the file"); return; }
+	int out = open(j->other, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0666);
+	if (out < 0) { job_fail(j, "cannot write the copy"); close(in); return; }
+	size_t cap = 1 << 18;
+	char *chunk = malloc(cap);
+	int ok = chunk != NULL;
+	while (ok) {
+		ssize_t got = read(in, chunk, cap);
+		if (got < 0 && errno == EINTR) continue;
+		if (got < 0) ok = 0;
+		if (got <= 0) break;
+		for (ssize_t at = 0; at < got;) {
+			ssize_t w = write(out, chunk + at, (size_t)(got - at));
+			if (w < 0 && errno == EINTR) continue;
+			if (w <= 0) { ok = 0; break; }
+			at += w;
+		}
+	}
+	if (!ok) job_fail(j, "cannot copy the file");
+	free(chunk);
+	close(in);
+	if (close(out) != 0 && ok) { ok = 0; job_fail(j, "cannot write the copy"); }
+	if (ok) j->state = JOB_OK;
+#endif
+}
+
+#ifdef _WIN32
+static DWORD WINAPI job_main(LPVOID arg) {
+#else
+static void *job_main(void *arg) {
+#endif
+	job_t *j = arg;
+	if (j->copy) job_copy(j); else job_read(j);
+	__atomic_store_n(&j->done, 1, __ATOMIC_RELEASE);
+	return 0;
+}
+
+static int job_done(job_t *j) { return __atomic_load_n(&j->done, __ATOMIC_ACQUIRE); }
+static void job_free(job_t *j) { free(j->data); memset(j, 0, sizeof *j); }
+
+/* A thread must never outlive the code it runs: keep this library loaded. */
+static void keep_loaded(void) {
+	static int kept;
+	if (kept) return;
+	kept = 1;
+#ifdef _WIN32
+	HMODULE self;
+	GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, (LPCSTR)&keep_loaded, &self);
+#else
+	Dl_info info;
+	if (dladdr((void *)&keep_loaded, &info) && info.dli_fname) dlopen(info.dli_fname, RTLD_NOW | RTLD_NODELETE);
+#endif
+}
+
+static char *job_start(int copy, const char *path, const char *other) {
+	job_t *j = NULL;
+	int slot;
+	for (slot = 0; slot < MAX_JOBS; slot++) {
+		if (jobs[slot].used && jobs[slot].dropped && job_done(&jobs[slot])) job_free(&jobs[slot]);
+		if (!jobs[slot].used) { j = &jobs[slot]; break; }
+	}
+	if (!j) return ret_str("ERR:too many file jobs");
+	keep_loaded();
+	memset(j, 0, sizeof *j);
+	j->used = 1;
+	j->copy = copy;
+	j->serial = ++job_serial;
+	snprintf(j->error, sizeof j->error, "ERR:the job failed");
+	resolve_path(path, j->path, sizeof j->path);
+	if (copy) resolve_path(other, j->other, sizeof j->other);
+	else snprintf(j->stamp, sizeof j->stamp, "%s", other);
+	int started;
+#ifdef _WIN32
+	HANDLE t = CreateThread(NULL, 1 << 18, job_main, j, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
+	started = t != NULL;
+	if (t) CloseHandle(t);
+#else
+	pthread_t t;
+	pthread_attr_t a;
+	sigset_t all, old;
+	pthread_attr_init(&a);
+	pthread_attr_setstacksize(&a, 1 << 18);
+	pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
+	/* Signals are Dream Daemon's business, not this thread's. */
+	sigfillset(&all);
+	pthread_sigmask(SIG_SETMASK, &all, &old);
+	started = pthread_create(&t, &a, job_main, j) == 0;
+	pthread_sigmask(SIG_SETMASK, &old, NULL);
+	pthread_attr_destroy(&a);
+#endif
+	if (!started) { job_free(j); return ret_str("ERR:cannot start a thread"); }
+	char id[32];
+	snprintf(id, sizeof id, "%u.%d", j->serial, slot);
+	return ret_str(id);
+}
+
+EXPORT char *savestream_file_read(int argc, char **argv) {
+	if (argc < 1 || !argv[0][0]) return ret_str("ERR:no file named");
+	return job_start(0, argv[0], argc > 1 ? argv[1] : "");
+}
+EXPORT char *savestream_file_copy(int argc, char **argv) {
+	if (argc < 2 || !argv[0][0] || !argv[1][0]) return ret_str("ERR:no file named");
+	return job_start(1, argv[0], argv[1]);
+}
+
+EXPORT char *savestream_file_result(int argc, char **argv) {
+	unsigned serial; int slot;
+	if (argc < 1 || sscanf(argv[0], "%u.%d", &serial, &slot) != 2 || slot < 0 || slot >= MAX_JOBS) return ret_str("ERR:no such job");
+	job_t *j = &jobs[slot];
+	if (!j->used || j->dropped || j->serial != serial) return ret_str("ERR:no such job");
+	if (!job_done(j)) return ret_str("WAIT");
+	char *r = j->state == JOB_DATA ? set_ret(j->data, j->size)
+		: ret_str(j->state == JOB_SAME ? "SAME" : j->state == JOB_NONE ? "NONE" : j->state == JOB_OK ? "OK" : j->error);
+	job_free(j);
+	return r;
+}
+
+EXPORT char *savestream_file_reset(int argc, char **argv) {
+	(void)argc; (void)argv;
+	for (int i = 0; i < MAX_JOBS; i++) {
+		if (!jobs[i].used) continue;
+		if (job_done(&jobs[i])) job_free(&jobs[i]); else jobs[i].dropped = 1;
+	}
 	return ret_str("OK");
 }

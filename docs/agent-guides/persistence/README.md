@@ -97,6 +97,19 @@ text read against the wire read). Timing: `bash tools/savestream/bench/run_level
 (formats 3/4/5) and bench modes `read_text`/`read_wire`/`compare_text` on a real
 stream. Benchmarks run on save copies only.
 
+<!-- 2026-12-22: a slow disk must not stop the world -->
+`file2text`, `fcopy`, savefiles and run-time `/icon` work hold the world's only
+thread until the disk answers. The shim also runs whole-file reads and copies on
+threads (`savestream_file_*`; DM side `code/_helpers/async_files.dm`): use
+`async_file_text`/`async_file_copy` where a proc may sleep and
+`/datum/async_file_watch` where it may not. The world-save backup and rollback
+copies go through `copy_save_file()`. Level streams sleep in
+`wait_for_helper()` until the helper has answered, only while `drain()` or
+`finish()` runs and never inside a moving-save chunk; the wait is not save
+progress, so the stall watchdog still stops a save whose disk never answers.
+Without the library, or with an older one, all of this falls back to the
+blocking calls. Native check: `python3 tests/async_files/run.py`.
+
 <!-- 2026-11-11: savefile directory walks are quadratic -->
 Never walk a large savefile directory (`for(x in S.dir)`, `S.dir.Copy()`): the
 cost grows with the square of its size (40,000 children 9 s, 200,000 325 s),

@@ -57,6 +57,8 @@ var/global/datum/shared_records/shared_records = new
 	var/migrated = FALSE
 	var/bans_file_dirty = TRUE // SQL/bans.txt needs rewriting
 	var/bans_file_text = null // what write_bans_file() last wrote
+	var/snapshots_read = FALSE // TRUE once the snapshot files were read at startup
+	var/list/watches = null // snapshot file name = its background reader (async_files.dm)
 
 // The folder the coordinator writes, beside the region folders.
 /// Returns the storage folder used for shared records, shared across regions when linked.
@@ -251,45 +253,97 @@ var/global/datum/shared_records/shared_records = new
 // Re-reads the snapshot files when they changed, and drops journal records the
 // snapshot now holds: those sent before the coordinator last emptied this
 // region's queue.
+//
+// The first read waits for the disk: nobody may join before the bans are known.
+// Every later one runs in the background (async_files.dm), and the records keep
+// answering from the last snapshot until it is done, so a slow disk never holds
+// the world. A forced refresh then arrives moments later, through tick().
 /// Reloads the shared record index from disk when due, or at once when force is set.
 /datum/shared_records/proc/refresh(force = FALSE)
+	var/background = snapshots_read && async_files_ready()
+	if (background)
+		take_background_snapshots()
 	if (!force && world.time < next_read)
 		return
 	next_read = world.time + SHARED_RECORDS_READ_INTERVAL
 	if (!migrated)
 		migrated = TRUE
 		legacy_notes_migrate()
-	var/text = read_json("[root()]index.json")
-	if (istext(text) && text != index_text)
-		var/list/decoded = null
-		try
-			decoded = json_decode(text)
-		catch
-			decoded = null
-		if (islist(decoded) && islist(decoded["players"]))
+	for (var/name in list("index", "bans", "connections"))
+		if (background && start_background_snapshot(name))
+			continue
+		take_snapshot(name, read_json("[root()][name].json"))
+	snapshots_read = TRUE
+	settle_snapshots()
+
+/// Starts reading one snapshot file in the background. Returns FALSE when that is not possible.
+/datum/shared_records/proc/start_background_snapshot(name)
+	if (!watches)
+		watches = list()
+	var/path = "[root()][name].json"
+	var/datum/async_file_watch/watch = watches[name]
+	if (!watch || watch.path != path)
+		watch = new(path)
+		watches[name] = watch
+	return watch.look()
+
+/// Takes over the snapshot files whose background read has finished.
+/datum/shared_records/proc/take_background_snapshots()
+	var/taken = FALSE
+	for (var/name in watches)
+		var/datum/async_file_watch/watch = watches[name]
+		if (!watch.changed())
+			continue
+		if (take_snapshot(name, watch.text))
+			taken = TRUE
+		else
+			watch.stamp = "" // unreadable just now: read it whole again next time
+	if (taken)
+		settle_snapshots()
+
+/// Uses text as the new contents of the named snapshot. Returns FALSE when it is not a readable snapshot.
+/datum/shared_records/proc/take_snapshot(name, text)
+	if (!istext(text))
+		return FALSE
+	switch (name)
+		if ("index")
+			if (text == index_text)
+				return TRUE
+			var/list/decoded = decode_snapshot(text, "players")
+			if (!decoded)
+				return FALSE
 			index_text = text
 			index = decoded
-	text = read_json("[root()]bans.json")
-	if (istext(text) && text != bans_text)
-		var/list/decoded = null
-		try
-			decoded = json_decode(text)
-		catch
-			decoded = null
-		if (islist(decoded) && islist(decoded["bans"]))
+		if ("bans")
+			if (text == bans_text)
+				return TRUE
+			var/list/decoded = decode_snapshot(text, "bans")
+			if (!decoded)
+				return FALSE
 			bans_text = text
 			bans = decoded["bans"]
 			bans_file_dirty = TRUE
-	text = read_json("[root()]connections.json")
-	if (istext(text) && text != connections_text)
-		var/list/decoded = null
-		try
-			decoded = json_decode(text)
-		catch
-			decoded = null
-		if (islist(decoded) && islist(decoded["connections"]))
+		if ("connections")
+			if (text == connections_text)
+				return TRUE
+			var/list/decoded = decode_snapshot(text, "connections")
+			if (!decoded)
+				return FALSE
 			connections_text = text
 			connections = decoded["connections"]
+	return TRUE
+
+/// Returns the decoded snapshot when it holds a list under key, or null.
+/datum/shared_records/proc/decode_snapshot(text, key)
+	var/list/decoded = null
+	try
+		decoded = json_decode(text)
+	catch
+		return null
+	return islist(decoded) && islist(decoded[key]) ? decoded : null
+
+/// Rewrites the ban file when needed and drops the journal records the snapshot now holds.
+/datum/shared_records/proc/settle_snapshots()
 	if (bans_file_dirty)
 		write_bans_file()
 	var/list/pulled = islist(index["pulled"]) ? index["pulled"] : list()
