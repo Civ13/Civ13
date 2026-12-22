@@ -1,5 +1,5 @@
 // The twin-engine plane: a 5-section wingspan, 4 sections long, with an engine
-// in a nacelle on each wing (art: tests/sprites/create_twin_plane.py). The
+// in a nacelle on each wing (art: tests/sprites/create_aircraft_skins.py). The
 // hangar builds it and a builder can put one together by hand from airframe
 // sections (aircraft_assembly.dm). Facing north, col 1 is the plane's left:
 //

@@ -137,7 +137,7 @@
 	return ..()
 
 /mob/living/human/GetVoice()
-	return real_name
+	return badge_name() || real_name // recognition_badges.dm
 
 
 

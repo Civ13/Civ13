@@ -844,6 +844,7 @@ var/global/list/human_face_icon_cache = list()
 /mob/living/human/update_inv_wear_id(var/update_icons=1)
 	if (!update_icons)
 		queue_overlay_redraw()
+	badge_changed() // recognition_badges.dm
 	if (wear_id)
 		wear_id.screen_loc = find_inv_position(slot_wear_id)
 		if (w_uniform && w_uniform:displays_id)

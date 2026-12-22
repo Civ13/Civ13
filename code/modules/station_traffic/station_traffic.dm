@@ -242,6 +242,9 @@
 	var/freighter = T.freighter_status()
 	if (freighter)
 		. += freighter
+	var/contact = station_contact_line() // station_contacts.dm
+	if (contact)
+		. += contact
 
 /obj/structure/traffic_console/examine(mob/user, distance)
 	..()
@@ -345,7 +348,7 @@
 // s = the shuttle's south-west tile, t = her tag, b = the approach beacons in
 // the square as list(x, y, lit), a = a lit beacon guides her in, l = the status lines, f = the freighter
 // strip or null, g = the traffic log, h = she is held, o = this reader may
-// give orders.
+// give orders, c = a contact with no transponder or null.
 /// Returns the picture for reader user as a list ready for JSON.
 /obj/structure/traffic_console/proc/picture_data(mob/living/user)
 	var/datum/station_traffic/T = station_traffic()
@@ -355,7 +358,8 @@
 	var/freighter = T.freighter_status()
 	if (freighter)
 		lines -= freighter
-	. = list("l" = lines, "f" = freighter, "g" = T.log, "h" = T.held_by ? 1 : 0, "o" = picture_orders(user) ? 1 : 0, "b" = list())
+	lines -= station_contact_line() // it has a scope of its own (station_contacts.dm)
+	. = list("c" = station_contact(), "l" = lines, "f" = freighter, "g" = T.log, "h" = T.held_by ? 1 : 0, "o" = picture_orders(user) ? 1 : 0, "b" = list())
 	var/list/view = picture_view(F)
 	if (!view || !S)
 		return
@@ -436,9 +440,9 @@
 	var/datum/station_traffic/T = station_traffic()
 	switch (order)
 		if ("hold")
-			return T.hold(user.real_name)
+			return T.hold(badge_signature(user))
 		if ("clear")
-			return T.clear(user.real_name)
+			return T.clear(badge_signature(user))
 	return null
 
 /obj/structure/traffic_console/Topic(href, href_list)
@@ -485,6 +489,7 @@
 	html += "<canvas id='m' width='[view ? view["nx"] * view["k"] : TRAFFIC_PICTURE_WIDE]' height='[view ? view["ny"] * view["k"] : TRAFFIC_PICTURE_TALL]'></canvas>"
 	html += "<div id='key'><span class='k f' style='background:#2fd16a'></span>station shuttle<span class='k' style='background:#e2a63a'></span>held or by eye"
 	html += "<span class='k c'></span>lane<span class='k' style='background:#4a4f59'></span>station</div>"
+	html += contact_html() // station_contacts.dm
 	html += "<div class='p'><h4>STATION SHUTTLE</h4><div id='st'></div></div>"
 	html += "<div class='p' id='fr'></div>"
 	html += "<div class='p'><h4>ORDERS</h4><div id='ord'><button id='bh'>Hold the shuttle outside</button><button id='bc'>Clear the shuttle to dock</button></div>"
@@ -492,6 +497,7 @@
 	html += "<div class='p'><h4>TRAFFIC LOG</h4><div id='log'></div></div><script>"
 	html += "var REF=[radar_scope_json("\ref[src]")],V=[radar_scope_json(view)],T=[json_encode(terrain)],D=[radar_scope_json(data)];"
 	html += picture_script()
+	html += contact_script()
 	html += "</script></body></html>"
 	return jointext(html, "")
 

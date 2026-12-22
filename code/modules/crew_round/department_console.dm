@@ -38,12 +38,15 @@
 	if (D)
 		var/datum/crew_member/decider = R.deciding_member(D)
 		html += "<h3><font color='[D.colour]'>[html_encode(D.name)]</font></h3>"
-		html += "Posts handed out by: [decider ? "[html_encode(decider.mind?.name)] ([html_encode(decider.post)])" : "nobody aboard; newcomers take their first choice"]<br><br>"
+		html += "Posts handed out by: [decider ? "[html_encode(decider.mind?.name)] ([html_encode(decider.post)])" : "nobody aboard; the duty roster gives newcomers a post"]<br><br>"
 		html += "<b>Members</b><br>"
 		for (var/datum/crew_member/M in R.members)
 			if (M.department != D)
 				continue
 			html += "[html_encode(M.mind?.name || "Unknown")] - [html_encode(M.post || "waiting for a post")]"
+			var/list/wished = M.wished_posts()
+			if (!M.post && wished.len)
+				html += " <i>(would like [html_encode(english_list(wished, and_text = " or "))])</i>"
 			if (R.can_assign(user.mind, M))
 				html += " <a href='?src=\ref[src];assign=\ref[M]'>Give post</a>"
 				if (M.post)
@@ -86,7 +89,8 @@
 	if (target && (!(target in R.members) || target.department != D || !R.can_assign(user.mind, target)))
 		target = null
 	if (target && href_list["assign"])
-		var/post = player_input(user, "Which post for [target.mind?.name]?", D.name, null, "anything", D.posts, TRUE)
+		var/list/wished = target.wished_posts()
+		var/post = player_input(user, "Which post for [target.mind?.name]?[wished.len ? " They would like [english_list(wished, and_text = " or ")]." : ""]", D.name, null, "anything", D.posts, TRUE)
 		if (post && R.can_assign(user.mind, target))
 			R.assign(target, post, user.mind)
 	else if (target && href_list["unassign"])

@@ -37,6 +37,7 @@
 /// Makes this shadow look like frame F, shifted diagonally by offset pixels.
 /obj/effect/aircraft_shadow/proc/copy_frame(obj/structure/vehicleparts/frame/F, offset)
 	appearance = F.appearance
+	dir = F.dir // not part of an appearance
 	name = initial(name)
 	mouse_opacity = initial(mouse_opacity)
 	appearance_flags = initial(appearance_flags)

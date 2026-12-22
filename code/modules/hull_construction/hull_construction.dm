@@ -25,6 +25,8 @@
 #define HULL_STAGE_TIGHT 0
 #define HULL_STAGE_LOOSE 1
 #define HULL_STAGE_CUT 2
+#define HULL_CONTACT_BLAST 200 // damage a blast right beside a hull wall does: all of a plain one, half of a reinforced one
+#define HULL_FALL_TIME 3
 
 // ---------------------------------------------------------------- helpers
 
@@ -233,6 +235,27 @@
 		return
 	return ..()
 
+// A blast that breaks the wall takes it down: to bare plating right beside the
+// charge, to its girder further off. One charge can strike the wall twice (its
+// blast, then the thing it was fixed to), so the broken wall takes both before
+// it falls.
+/turf/wall/sub_bulkhead/hull/ex_act(severity)
+	if (severity == 1)
+		take_bulkhead_damage(HULL_CONTACT_BLAST)
+	else
+		..()
+	if (health <= 0)
+		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(hull_wall_falls), src, severity == 1), HULL_FALL_TIME)
+
+/// Takes down hull wall W, broken by a blast: to bare plating when clear, else to its girder.
+/proc/hull_wall_falls(turf/wall/sub_bulkhead/hull/W, clear)
+	if (!istype(W) || W.health > 0)
+		return
+	if (clear)
+		W.ChangeTurf(/turf/floor/plating)
+	else
+		W.hull_strip_to_girder()
+
 /// Bolts reinforcement over this wall. Returns the reinforced wall.
 /turf/wall/sub_bulkhead/hull/proc/hull_reinforce()
 	return ChangeTurf(/turf/wall/sub_bulkhead/hull/reinforced)
@@ -299,3 +322,5 @@
 #undef HULL_STAGE_TIGHT
 #undef HULL_STAGE_LOOSE
 #undef HULL_STAGE_CUT
+#undef HULL_CONTACT_BLAST
+#undef HULL_FALL_TIME

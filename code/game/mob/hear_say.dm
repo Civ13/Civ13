@@ -56,6 +56,7 @@
 		if (names_masked())
 			// Each hearer names the speaker as they know them (recognition.dm).
 			speaker_name = recognition_speaker_name(H)
+			read_badge(H) // recognition_badges.dm
 			if (understood)
 				H.introduction_heard(src)
 		else if (H.special_job_title != null)
@@ -114,7 +115,7 @@
 	if (isghost(src))
 		if (italics && is_preference_enabled(/datum/client_preference/ghost_radio))
 			return
-		if (speaker_name != speaker.real_name && speaker.real_name && !is_spirit_observer())
+		if (speaker_name != speaker.real_name && speaker.real_name && !is_spirit_observer() && !ghost_names_masked())
 			speaker_name = "[speaker.real_name] ([speaker_name])"
 		track = "([ghost_follow_link(speaker, src)]) "
 		if (ghost_hears_everywhere() && (speaker in view(src)))
@@ -225,7 +226,7 @@
 	if (isghost(src))
 		if (speaker_name != speaker.real_name) //Announce computer and various stuff that broadcasts doesn't use it's real name but AI's can't pretend to be other mobs.
 			speaker_name = "[speaker.real_name] ([speaker_name])"
-		track = "[speaker_name] ([ghost_follow_link(speaker, src)])"
+		track = ghost_names_masked() ? "([ghost_follow_link(speaker, src)])" : "[speaker_name] ([ghost_follow_link(speaker, src)])"
 
 	/*
 	var/formatted

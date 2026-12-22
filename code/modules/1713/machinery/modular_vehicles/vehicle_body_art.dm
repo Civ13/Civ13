@@ -8,9 +8,13 @@
 // players lay it out. The walls stay what they were: they stop, open and break
 // as before, and a hole or an open door is marked on the body.
 //
+// Buses, trucks, rovers and traction engines have bodies of their own in the same
+// tiles (tests/sprites/create_special_bodies.py), picked by the make of the frames
+// or, where the frames are a car's, by the axis (body_make).
+//
 // People aboard see the body cut open (a frame overlay), everyone else sees it
-// closed (the frame's roof image). Ships, aircraft, tracked and armoured
-// vehicles with sheets of their own, buses and half-built cars keep the older
+// closed (the frame's roof image). Tanks and carriers have hulls of their own
+// (vehicle_armour_art.dm). Ships, aircraft and half-built cars keep the older
 // wall pictures (frame_icons.dm).
 
 #define VEHICLE_BODY_LAYER 10          // the cut open body, where the walls are drawn
@@ -18,6 +22,8 @@
 #define VEHICLE_BODY_DAMAGE_LAYER 10.7 // holes and open doors, over both
 #define VEHICLE_BODY_WHEEL_DROP -20    // near-side wheels of a car seen from the side sit up in the arches
 #define VEHICLE_BODY_PLATED 20
+#define VEHICLE_BODY_FOOTPLATE 9       // how far up a traction engine's driver sits, over the back wheels
+#define VEHICLE_BODY_NEAR_SEAT 6       // how far in a tank's near seats are, so no feet show under her rounded ends
 
 // What a frame draws, by index.
 #define BODY_STYLE 1
@@ -27,6 +33,8 @@
 #define BODY_BED 5    // an open bed: nothing to lift off
 
 /obj/structure/vehicleparts/axis
+	/// The body style this axis gives its vehicle, whatever frames it is built of, or null.
+	var/body_make = null
 	/// Frame = what it draws, for a car drawn as one body, or null.
 	var/tmp/list/body_looks = null
 	/// How many components the car had when body_looks was worked out.
@@ -62,7 +70,19 @@
 			return open ? 'icons/obj/vehicles/car_bodies/kazoku_open.dmi' : 'icons/obj/vehicles/car_bodies/kazoku.dmi'
 		if ("volle")
 			return open ? 'icons/obj/vehicles/car_bodies/volle_open.dmi' : 'icons/obj/vehicles/car_bodies/volle.dmi'
-	return null
+		if ("bus")
+			return open ? 'icons/obj/vehicles/car_bodies/bus_open.dmi' : 'icons/obj/vehicles/car_bodies/bus.dmi'
+		if ("bus_cover")
+			return 'icons/obj/vehicles/car_bodies/bus_cover.dmi'
+		if ("isuzu")
+			return open ? 'icons/obj/vehicles/car_bodies/isuzu_open.dmi' : 'icons/obj/vehicles/car_bodies/isuzu.dmi'
+		if ("kurogane")
+			return open ? 'icons/obj/vehicles/car_bodies/kurogane_open.dmi' : 'icons/obj/vehicles/car_bodies/kurogane.dmi'
+		if ("rover")
+			return open ? 'icons/obj/vehicles/car_bodies/rover_open.dmi' : 'icons/obj/vehicles/car_bodies/rover.dmi'
+		if ("traction")
+			return open ? 'icons/obj/vehicles/car_bodies/traction_open.dmi' : 'icons/obj/vehicles/car_bodies/traction.dmi'
+	return vehicle_hull_sheet(style, open)
 
 /// Returns TRUE when a body style has a picture for this state.
 /proc/vehicle_body_has(style, state)
@@ -79,31 +99,37 @@
 		known[style] = states
 	return states["[state]_p"]
 
-/// Returns the shared picture of one layer of a body tile: "p" paint, tinted, or "t" glass and trim.
-/proc/vehicle_body_image(style, state, part, open, heading, tint)
+/// Returns the shared picture of one layer of a body tile: "p" paint, tinted, or "t" glass and trim, and "fp" and "ft" for the same of a floor. shift undoes the offset of a frame whose own sheet has large pictures.
+/proc/vehicle_body_image(style, state, part, open, heading, tint, shift = 0)
 	var/static/list/made
 	LAZYINITLIST(made)
-	var/key = "[style]|[state]|[part]|[open]|[heading]|[tint]"
+	var/key = "[style]|[state]|[part]|[open]|[heading]|[tint]|[shift]"
 	var/image/I = made[key]
 	if (!I)
 		I = image(icon = vehicle_body_sheet(style, open), icon_state = "[state]_[part]", layer = VEHICLE_BODY_LAYER, dir = heading)
-		if (part == "p")
+		I.pixel_w = shift
+		I.pixel_z = shift
+		if (part == "p" || part == "fp")
 			I.color = tint
 		else
 			I.appearance_flags |= RESET_COLOR
 			// Over the paint: on the roof image the trim is an overlay, and takes its place from that.
 			I.layer = open ? VEHICLE_BODY_LAYER + 0.01 : FLOAT_LAYER
+		if (copytext(part, 1, 2) == "f")
+			I.layer = FLOAT_LAYER
 		made[key] = I
 	return I
 
 /// Returns the shared mark of a hole or an open door on the side of a tile toward d.
-/proc/vehicle_body_mark(mark, d)
+/proc/vehicle_body_mark(mark, d, shift = 0)
 	var/static/list/made
 	LAZYINITLIST(made)
-	var/image/I = made["[mark][d]"]
+	var/image/I = made["[mark][d]|[shift]"]
 	if (!I)
 		I = image(icon = 'icons/obj/vehicles/car_bodies/damage.dmi', icon_state = mark, layer = VEHICLE_BODY_DAMAGE_LAYER, dir = d)
-		made["[mark][d]"] = I
+		I.pixel_w = shift
+		I.pixel_z = shift
+		made["[mark][d]|[shift]"] = I
 	return I
 
 /// Returns the world direction a side of a frame faces when the vehicle heads heading.
@@ -119,7 +145,9 @@
 
 /// Returns TRUE when this frame's walls may be drawn as part of a car body.
 /obj/structure/vehicleparts/frame/proc/takes_body_art()
-	return normal_icon == 'icons/obj/vehicles/vehicleparts.dmi' && !override_frame_icon && !upper_deck && mwheel?.ntype != "track" && !findtext(w_front[1], "type9") && !findtext(w_back[1], "type9") && !findtext(w_front[1], "l3_")
+	if (vehicle_hull_make(src))
+		return TRUE
+	return normal_icon == 'icons/obj/vehicles/vehicleparts.dmi' && !override_frame_icon && !findtext(w_front[1], "l3_")
 
 /obj/structure/vehicleparts/frame/ship/takes_body_art()
 	return FALSE
@@ -150,8 +178,10 @@
 		return findtext(name, "window") ? "x" : "d"
 	return (findtext(name, "window") || findtext(name, "windshield") || findtext(name, "glass")) ? "g" : "w"
 
-/// Returns the body style for a car with this front row of frames.
-/proc/vehicle_body_style(list/front)
+/// Returns the body style for a car with this front row of frames, on an axis with this body_make.
+/proc/vehicle_body_style(list/front, make_of_axis)
+	if (make_of_axis)
+		return make_of_axis
 	var/obj/structure/vehicleparts/frame/F = front[1]
 	var/list/path = splittext("[F.type]", "/")
 	var/at = path.Find("car")
@@ -161,7 +191,11 @@
 			return "volle"
 		if ("umek")
 			return "erstenklasse"
-		if ("piccolino", "quattroporte", "falcon", "wyoming", "toyota", "shinobu", "kazoku")
+		if ("type94")
+			return "isuzu"
+		if ("type95")
+			return "kurogane"
+		if ("bus", "piccolino", "quattroporte", "falcon", "wyoming", "toyota", "shinobu", "kazoku")
 			return make
 	// Plates this thick (millimetres) have slits instead of windows.
 	for (F as anything in front)
@@ -205,16 +239,19 @@
 				roles[grid.len] = "t"
 	return jointext(roles, "")
 
-/// Returns frame = what it draws for a car laid out as grid (rows front to back, each left to right), or null when it is not one closed body.
-/proc/vehicle_body_plan(list/grid)
+/// Returns frame = what it draws for a car laid out as grid (rows front to back, each left to right) on an axis with this body_make, or null when it is not one closed body.
+/proc/vehicle_body_plan(list/grid, make_of_axis)
 	if (grid.len < 2)
 		return null
 	var/list/front = grid[1]
 	var/wide = front.len
 	if (wide < 2)
 		return null
+	var/hull = vehicle_hull_style(grid)
+	if (hull)
+		return vehicle_hull_plan(grid, hull)
 	var/roles = vehicle_body_roles(grid)
-	var/style = vehicle_body_style(front)
+	var/style = vehicle_body_style(front, make_of_axis)
 	. = list()
 	for (var/i in 1 to grid.len)
 		var/list/row = grid[i]
@@ -232,6 +269,9 @@
 				column = j == 1 ? "l" : "r"
 				outer += side
 				code = F.body_side_code(side, role)
+				// The head of a bus's stairs is on her upper deck.
+				if (style == "bus" && F.loc && storey_locate(/obj/structure/vehicle_stairs, F.loc, F))
+					code = "s"
 				var/list/wall = F.wall_list(side)
 				if (wall[1] == "")
 					return null
@@ -264,7 +304,12 @@
 	if (body_pending || QDELETED(src))
 		return
 	body_pending = TRUE
-	addtimer(CALLBACK(src, PROC_REF(body_refresh)), 1)
+	addtimer(CALLBACK(src, PROC_REF(body_refresh_due)), 1)
+
+/// Works the body out again unless a turn has already done so: it is drawn swinging round by now.
+/obj/structure/vehicleparts/axis/proc/body_refresh_due()
+	if (body_pending)
+		body_refresh()
 
 /// Works out what every frame draws and redraws those that changed.
 /obj/structure/vehicleparts/axis/proc/body_refresh()
@@ -276,7 +321,7 @@
 		return
 	var/list/before = body_looks
 	var/list/grid = body_grid()
-	body_looks = grid ? vehicle_body_plan(grid) : null
+	body_looks = grid ? vehicle_body_plan(grid, body_make) : null
 	if (!before && !body_looks)
 		return
 	for (var/obj/structure/vehicleparts/frame/F in components)
@@ -325,7 +370,7 @@
 /obj/structure/vehicleparts/frame/proc/body_look()
 	if (!axis || !takes_body_art())
 		return null
-	var/key = "[w_front[1]]|[w_back[1]]|[w_left[1]][w_left[6]]|[w_right[1]][w_right[6]]|[w_front[4] >= VEHICLE_BODY_PLATED]|[noroof && !removesroof]"
+	var/key = "[w_front[1]]|[w_back[1]]|[w_left[1]][w_left[6]]|[w_right[1]][w_right[6]]|[w_front[4] >= VEHICLE_BODY_PLATED]|[noroof && !removesroof]|[hull_gear()]"
 	if (key != body_key || axis.body_count != axis.components.len)
 		body_key = key
 		axis.body_changed()
@@ -341,18 +386,88 @@
 /obj/structure/vehicleparts/frame/proc/body_wheel_drop()
 	return VEHICLE_BODY_WHEEL_DROP
 
+/// Returns TRUE when a body's own pictures have its wheels and floor, as a traction engine's do.
+/proc/body_has_wheels(list/look)
+	return look && look[BODY_STYLE] == "traction"
+
+/// Returns how far up a seat on a frame that draws look is, on a vehicle facing heading.
+/proc/vehicle_body_seat_lift(list/look, heading)
+	if (body_has_wheels(look))
+		return VEHICLE_BODY_FOOTPLATE
+	if (vehicle_hull_look(look))
+		for (var/side in look[BODY_OUTER])
+			if (vehicle_body_side_dir(side, heading) == SOUTH)
+				return VEHICLE_BODY_NEAR_SEAT
+	return 0
+
+/obj/structure/bed/chair/fit_airframe()
+	var/obj/structure/vehicleparts/frame/F = isturf(loc) ? storey_locate(/obj/structure/vehicleparts/frame, loc, src) : null
+	var/lift = F?.axis ? vehicle_body_seat_lift(F.axis.body_looks?[F], F.dir) : 0
+	if (!lift)
+		return ..()
+	airframe_shifted = TRUE
+	pixel_x = initial(pixel_x)
+	pixel_y = initial(pixel_y) + lift
+	if (buckled_mob)
+		buckled_mob.pixel_x = pixel_x
+		buckled_mob.pixel_y = pixel_y
+
+// A turret keeps its own seats where its crew stands (wheels.dm).
+/obj/structure/bed/chair/gunner/fit_airframe()
+	if (!turret)
+		return ..()
+
+/obj/structure/bed/chair/loader/fit_airframe()
+	if (!turret)
+		return ..()
+
+/obj/structure/bed/chair/commander/fit_airframe()
+	if (!turret)
+		return ..()
+
+/// Returns the closed upper storey of a covered bus over a frame that draws look, or null when it is no bus.
+/proc/vehicle_body_cover(list/look, heading, tint)
+	if (look[BODY_STYLE] != "bus")
+		return null
+	var/image/I = image(icon = vehicle_body_sheet("bus_cover", FALSE), icon_state = "[look[BODY_STATE]]_p", dir = heading)
+	I.color = tint
+	I.overlays += vehicle_body_image("bus_cover", look[BODY_STATE], "t", FALSE, heading)
+	return I
+
 /// Draws this frame's part of its car's body.
 /obj/structure/vehicleparts/frame/proc/draw_body(list/look)
 	var/style = look[BODY_STYLE]
 	var/state = look[BODY_STATE]
 	var/tint = override_color || axis.color
-	overlays += vehicle_body_image(style, state, "p", TRUE, dir, tint)
-	overlays += vehicle_body_image(style, state, "t", TRUE, dir)
+	// Frames with large pictures of their own stand off their tile; the body does not.
+	var/shift = -initial(pixel_w)
+	var/hull = vehicle_hull_look(look)
+	if (hull)
+		draw_hull_gear(style, state, shift)
+		// A side hatch standing open.
+		if (copytext(state, 5) == "d")
+			var/list/hatch = wall_list(copytext(state, 4, 5) == "l" ? "left" : "right")
+			if (hatch[7])
+				state = "[copytext(state, 1, 5)]o"
+		// The crew's side has no hatches to tell apart.
+		overlays += vehicle_body_image(style, "[copytext(state, 1, 5)]w", "p", TRUE, dir, tint, shift)
+		overlays += vehicle_body_image(style, "[copytext(state, 1, 5)]w", "t", TRUE, dir, null, shift)
+	else
+		if (body_has_wheels(look))
+			// The plates underfoot, and what stands behind the people on them.
+			overlays += vehicle_body_image(style, state, "fp", TRUE, dir, tint)
+			overlays += vehicle_body_image(style, state, "ft", TRUE, dir)
+		overlays += vehicle_body_image(style, state, "p", TRUE, dir, tint)
+		overlays += vehicle_body_image(style, state, "t", TRUE, dir)
+	for (var/obj/structure/bed/chair/C in storey_contents(loc, src))
+		C.fit_airframe()
 	// Closed, for everyone who isn't aboard. A lifted bonnet or boot lid shows what is under it.
 	if (noroof && !look[BODY_BED])
 		roof = image(icon = icon, loc = src, icon_state = "", layer = 1)
 	else
 		roof = image(icon = vehicle_body_sheet(style, FALSE), loc = src, icon_state = "[state]_p", layer = VEHICLE_BODY_ROOF_LAYER, dir = dir)
+		roof.pixel_w = shift
+		roof.pixel_z = shift
 		roof.color = tint
 		roof.overlays += vehicle_body_image(style, state, "t", FALSE, dir)
 		add_roof_lights()
@@ -363,17 +478,35 @@
 		var/toward = vehicle_body_side_dir(side, dir)
 		if (side in look[BODY_OUTER])
 			if (wall[5] <= 0)
-				overlays += vehicle_body_mark("hole", toward)
-			else if (wall[6] && wall[7])
-				overlays += vehicle_body_mark("gap", toward)
+				overlays += vehicle_body_mark("hole", toward, shift)
+			else if (wall[6] && wall[7] && !(hull && (side == "left" || side == "right")))
+				overlays += vehicle_body_mark("gap", toward, shift)
 		else if (copytext(wall[1], 1, 3) == "c_" && wall[1] != "c_thin")
 			// A partition inside the car.
 			var/image/I = image(icon = wall[5] <= 0 ? broken_icon : normal_icon, icon_state = wall[1], layer = VEHICLE_BODY_LAYER - 0.1, dir = toward)
 			I.color = tint
 			overlays += I
 
-/// Returns coords = list(look, frame colour) for the body of a car a project lays out facing south, or null.
-/proc/vehicle_project_body_plan(list/layout)
+/// Draws what is under a tank's or carrier's hull on this frame: the floor and the tracks or tyres.
+/obj/structure/vehicleparts/frame/proc/draw_hull_gear(style, state, shift)
+	var/place = "[copytext(state, 1, 5)]w"
+	var/image/plates = image(icon = vehicle_hull_sheet(style, TRUE), icon_state = "[place]_[broken ? "fx" : "f"]", layer = FLOAT_LAYER, dir = dir)
+	plates.pixel_w = shift
+	plates.pixel_z = shift
+	overlays += plates
+	for (var/obj/structure/turret/TR in loc) // any storey: the vehicle frame carries its whole tile
+		TR.update_icon()
+	if (copytext(state, 4, 5) == "m")
+		return
+	var/image/gear = image(icon = vehicle_hull_sheet(style, TRUE), icon_state = "[place]_[mwheel?.broken ? "kx" : axis.hull_running ? "km" : "k"]", layer = VEHICLE_BODY_LAYER - 0.02, dir = dir)
+	gear.pixel_w = shift
+	gear.pixel_z = shift
+	// Worn and failing running gear looks it (vehicle_wear.dm).
+	mwheel?.add_wear_overlay(gear)
+	overlays += gear
+
+/// Returns coords = list(look, frame colour) for the body of a car a project lays out facing south, on an axis with this body_make, or null.
+/proc/vehicle_project_body_plan(list/layout, make_of_axis)
 	var/list/frames = list()
 	var/wide = 0
 	var/rows = 0
@@ -395,10 +528,13 @@
 			var/path = frames["[x],[y]"]
 			var/obj/structure/vehicleparts/frame/F = new path(null)
 			F.should_save = FALSE
+			for (var/part in layout["[x],[y]"])
+				if (ispath(part, /obj/structure/vehicleparts/movement))
+					F.planned_gear = ispath(part, /obj/structure/vehicleparts/movement/tracks) ? "track" : "wheel"
 			at[F] = "[x],[y]"
 			row += F
 		grid += list(row)
-	var/list/plan = vehicle_body_plan(grid)
+	var/list/plan = vehicle_body_plan(grid, make_of_axis)
 	if (plan)
 		. = list()
 		for (var/F in plan)
@@ -408,13 +544,25 @@
 
 /// Returns the pictures of one tile of a finished body facing south, cut open so the parts under it show.
 /proc/vehicle_project_body_images(list/look, tint)
-	return list(vehicle_body_image(look[BODY_STYLE], look[BODY_STATE], "p", TRUE, SOUTH, tint), vehicle_body_image(look[BODY_STYLE], look[BODY_STATE], "t", TRUE, SOUTH))
+	. = list()
+	var/state = look[BODY_STATE]
+	if (vehicle_hull_look(look))
+		state = "[copytext(state, 1, 5)]w"
+		if (copytext(state, 4, 5) != "m")
+			. += vehicle_body_image(look[BODY_STYLE], state, "k", TRUE, SOUTH)
+	if (body_has_wheels(look))
+		. += vehicle_body_image(look[BODY_STYLE], state, "fp", TRUE, SOUTH, tint)
+		. += vehicle_body_image(look[BODY_STYLE], state, "ft", TRUE, SOUTH)
+	. += vehicle_body_image(look[BODY_STYLE], state, "p", TRUE, SOUTH, tint)
+	. += vehicle_body_image(look[BODY_STYLE], state, "t", TRUE, SOUTH)
 
 #undef VEHICLE_BODY_LAYER
 #undef VEHICLE_BODY_WHEEL_DROP
 #undef VEHICLE_BODY_ROOF_LAYER
 #undef VEHICLE_BODY_DAMAGE_LAYER
 #undef VEHICLE_BODY_PLATED
+#undef VEHICLE_BODY_FOOTPLATE
+#undef VEHICLE_BODY_NEAR_SEAT
 #undef BODY_STYLE
 #undef BODY_STATE
 #undef BODY_CORNER

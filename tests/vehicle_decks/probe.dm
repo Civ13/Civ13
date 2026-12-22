@@ -399,7 +399,7 @@ var/vehicle_decks_probe_checks = 0
 	vehicle_decks_probe_assert(covered == 10 && stairs, "every_upper_deck_frame_covered")
 	var/obj/structure/vehicleparts/frame/stair_frame = vehicle_decks_probe_frame(bus, stairs.loc)
 	var/image/cover = stair_frame.deck_cover_image()
-	vehicle_decks_probe_assert(cover && cover.layer > 11.5 && cover.pixel_y > stair_frame.roof.pixel_y && cover.loc == stair_frame, "covered_deck_roof_drawn_over_riders")
+	vehicle_decks_probe_assert(cover && cover.layer > 11.5 && cover.pixel_z > stair_frame.roof.pixel_z && cover.loc == stair_frame, "covered_deck_roof_drawn_over_riders")
 	var/obj/structure/vehicleparts/frame/side = null
 	var/turf/outside = null
 	for (var/obj/structure/vehicleparts/frame/F in bus.components)
