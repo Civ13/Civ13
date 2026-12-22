@@ -214,7 +214,7 @@
 		M += tilt_face_matrix(place, angles[k], squash_at(k), piece[3] * tip, piece[4] * max(tip, 0.01))
 		clear += tilt_faces_viewer(place, angles[k]) ? 255 : 0
 	I.layer = tilt_layer(get_turf(I.loc), piece[6], piece[5]) + lean_layers(I.loc)
-	run_shown(I, M, angles, each, clear)
+	run_shown(I, M, angles, each, clear, null, TRUE)
 
 /// Has every tilted screen draw what stands on vehicles as they lean now.
 /proc/free_view_leaned()

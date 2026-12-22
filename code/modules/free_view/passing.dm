@@ -67,7 +67,7 @@
 	var/way = way_drawn(A, angles[1] || angles.len > 1 || owner.view_squash != 1)
 	if (!way)
 		return
-	var/list/pic = passing_picture(A, way == FREE_VIEW_STANDS, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, list())
+	var/list/pic = passing_picture(A, way == FREE_VIEW_STANDS, angles, leg_each(angles), list())
 	owner.images += pic[FREE_PIC_IMAGE]
 	shown[A] = pic
 	straight_at[A] = free_view_place(A)

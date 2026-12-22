@@ -64,7 +64,7 @@
 	none.override = TRUE
 	beams[A] = list(I, none, pair[2], hidden)
 	var/list/angles = leg_angles()
-	beam_run(A, I, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0)
+	beam_run(A, I, angles, leg_each(angles))
 	owner.images += I
 	owner.images += none
 

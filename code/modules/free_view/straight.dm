@@ -138,15 +138,18 @@
 		var/x = from[1]
 		var/y = from[2]
 		if (slide)
-			var/left = straight_slide_left(slide, each * (k - 1))
+			var/left = straight_slide_left(slide, free_view_step_at(each, k - 1))
 			x -= slide[1] * left
 			y -= slide[2] * left
 		. += matrix(1, 0, (G.a - 1) * x + G.b * y + G.c, 0, 1, G.d * x + (G.e - 1) * y + G.f)
 
-/// Puts picture I, which is on the map, at the first matrix and runs it through the rest, one for each of angles. alphas and states as in free_view_run().
-/datum/free_view/proc/run_shown(image/I, list/matrices, list/angles, each, list/alphas = null, list/states = null)
+/// Puts picture I, which is on the map, at the first matrix and runs it through the rest, one for each of angles. alphas and states as in free_view_run(). placed: its layer has just been worked out.
+/datum/free_view/proc/run_shown(image/I, list/matrices, list/angles, each, list/alphas = null, list/states = null, placed = FALSE)
+	if (!placed)
+		order_bring(I)
+	var/list/layers = order_layers(I, angles)
 	if (!straight || I.plane != TILT_PLANE)
-		free_view_run(I, matrices, each, alphas, states)
+		free_view_run(I, matrices, each, alphas, states, layers)
 		return
 	var/list/grounds = straight_grounds(angles)
 	var/list/slide = straight_slide_of(I.loc)
@@ -155,7 +158,7 @@
 		each = slide[3] + slide[4] - world.time
 		matrices = list(matrices[1], matrices[1])
 		grounds = list(grounds[1], grounds[1])
-	free_view_run(I, straight_matrices(I, matrices, grounds, each, slide), each, alphas, states)
+	free_view_run(I, straight_matrices(I, matrices, grounds, each, slide), each, alphas, states, layers)
 
 /// Returns these matrices of picture I, made for a plane that is turned by grounds, for one that isn't. each: the time between two. slide: what straight_slide_of() returns for its thing.
 /datum/free_view/proc/straight_matrices(image/I, list/matrices, list/grounds, each = 0, list/slide = null)
@@ -187,7 +190,7 @@
 		x = from[1]
 		y = from[2]
 		if (slide)
-			var/left = straight_slide_left(slide, each * (k - 1))
+			var/left = straight_slide_left(slide, free_view_step_at(each, k - 1))
 			x += slide[1] * left
 			y += slide[2] * left
 		var/matrix/M = matrices[k]
@@ -202,7 +205,8 @@
 
 var/global/list/free_view_straights = null // views whose TILT_PLANE is drawn straight; null when there are none
 var/global/list/free_view_moved = null // things that moved this tick, while there are any
-/mob/living/var/tmp/list/straight_slide = null // the slide this body is drawn in: list(pixels east and north off its place at the start, when that was, how long it takes)
+/mob/living
+	var/tmp/list/straight_slide = null // the slide this body is drawn in: list(pixels east and north off its place at the start, when that was, how long it takes)
 
 /mob/living/step_lag_drawn(lag_x, lag_y, time)
 	if (free_view_straights)

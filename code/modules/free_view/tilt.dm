@@ -356,7 +356,7 @@
 	var/list/fresh = list()
 	var/list/gone = list()
 	var/list/hidden = owner.los_presenter ? owner.los_presenter.images : null
-	var/order = "[depth_bearing],[depth_zero]"
+	var/order = order_key()
 	var/reorder = raised_for != order
 	var/list/known = list() // the buildings the player sees some part of
 	var/list/unseen = list() // the tiles of buildings that are out of sight
@@ -430,12 +430,16 @@
 				straight_hold()
 			leaning_tiles[T] = lean
 		var/list/pieces = raised_pieces(T, cut)
+		var/list/same_ones = had && carrier == T && !turned ? raised_keep(had[TILT_REC_PIECES], pieces) : null
 		if (had)
 			for (var/list/piece in had[TILT_REC_PIECES])
-				gone += piece[1]
+				if (!same_ones?[piece[1]])
+					gone += piece[1]
 			raised -= T
 		raised[T] = list(key, pieces, made_from, 0)
 		for (var/list/piece in pieces)
+			if (same_ones?[piece[1]])
+				continue
 			run_raised(piece, angles, each, sets)
 			fresh += piece[1]
 	if (hall_top)
@@ -465,6 +469,28 @@
 		owner.images -= gone
 	if (fresh.len)
 		owner.images += fresh
+
+/// Puts those of the pieces in had that are the same again in the place of the ones in pieces, and returns their pictures = TRUE. They are where they should be already, and sending them again takes the client longer than finding them.
+/datum/free_view/proc/raised_keep(list/had, list/pieces)
+	. = list()
+	for (var/n = 1 to pieces.len)
+		var/list/piece = pieces[n]
+		var/image/I = piece[1]
+		for (var/list/old as anything in had)
+			var/image/was = old[1]
+			if (.[was] || was.loc != I.loc || old.len != piece.len || old[2] != piece[2] || old[3] != piece[3] || old[4] != piece[4] || old[5] != piece[5] || old[6] != piece[6])
+				continue
+			if (was.icon != I.icon || was.icon_state != I.icon_state || was.override != I.override || was.overlays.len != I.overlays.len || (I.overlays.len && was.overlays[1] != I.overlays[1]))
+				continue
+			for (var/k = 7 to piece.len)
+				old[k] = piece[k]
+			if (json_encode(was.color) != json_encode(I.color))
+				was.color = I.color
+			if (abs(was.layer - I.layer) > TILT_PART / 10)
+				was.layer = I.layer
+			pieces[n] = old
+			.[was] = TRUE
+			break
 
 /// Returns whether T is indoors and open to the roof, with no upper floor over it.
 /datum/free_view/proc/hall_open(turf/T)
@@ -569,18 +595,33 @@
 	var/obj/deck = parts[3]["[top]"]
 	return istype(deck, /obj/structure/loft/upper_deck) ? floor_piece(T, deck, top * TILT_STOREY, top) : null
 
+/// Returns the sides of a tile that face the viewer when bearing is at the top of the screen, as a list of directions of the map. While the view turns, those that do at the start or the end of the leg in hand: they stay the same all through it.
+/datum/free_view/proc/near_sides(bearing)
+	var/sides = 0
+	for (var/at in !swing && turn_time > 0 && world.time < turn_start + turn_time ? list(turn_from, turn_to) : list(bearing))
+		var/x = -sin(at)
+		var/y = -cos(at)
+		if (abs(x) > TILT_SIDE)
+			sides |= x > 0 ? EAST : WEST
+		if (abs(y) > TILT_SIDE)
+			sides |= y > 0 ? NORTH : SOUTH
+	. = list()
+	for (var/way in cardinal)
+		if (sides & way)
+			. += way
+
+/// Returns a text for the sides of things that show in the leg in hand.
+/datum/free_view/proc/leg_sides()
+	return "[jointext(near_sides(bearing_now()), " ")],[sides_seen()]"
+
 /// Works out what is cut away for the player this look: the sides of a tile that face the viewer, and the buildings and walls that would hide the player.
 /datum/free_view/proc/cut_update(bearing, list/own)
 	cut_own = own
 	cuts = list()
 	hall_rows = list()
-	near_ways = list()
+	near_ways = near_sides(bearing)
 	var/x = -sin(bearing) // the way to the viewer, along the map
 	var/y = -cos(bearing)
-	if (abs(x) > TILT_SIDE)
-		near_ways += x > 0 ? EAST : WEST
-	if (abs(y) > TILT_SIDE)
-		near_ways += y > 0 ? NORTH : SOUTH
 	cut_whole = list()
 	for (var/k = 1 to TILT_CUT + TILT_CUT_MORE * TILT_CUT_STOREYS)
 		for (var/across = -1 to 1)
@@ -681,23 +722,30 @@
 			sides++
 	return sides > 1
 
-/// Returns whether the row of tiles from T away from way runs over the open floor of the player's hall.
+/// Returns whether the row of tiles from T away from way runs over the open floor of the player's hall, or T lies past the end of that floor, in line with the walls that do: a stair tower in the corner of the hall comes down with the wall beside it.
 /datum/free_view/proc/hall_behind(turf/T, way)
 	var/along = way & (EAST | WEST)
-	var/key = along ? "y[T.y]" : "x[T.x]"
-	var/list/ends = hall_rows[key]
-	if (!ends)
-		ends = list(0, 0) // the first and the last tile of open floor in that row
-		for (var/i = -TILT_HALL to TILT_HALL)
-			var/turf/N = along ? locate(centre.x + i, T.y, T.z) : locate(T.x, centre.y + i, T.z)
-			if (N && hall_open(N))
-				ends[2] = along ? N.x : N.y
-				ends[1] ||= ends[2]
-		hall_rows[key] = ends
-	if (!ends[1])
-		return FALSE
+	var/onward = way & (NORTH | EAST)
 	var/at = along ? T.x : T.y
-	return way & (NORTH | EAST) ? at > ends[1] : at < ends[2]
+	var/list/ends = hall_row(along, along ? T.y : T.x)
+	if (ends[1])
+		return onward ? at > ends[1] : at < ends[2]
+	ends = hall_row(along, along ? centre.y : centre.x)
+	return ends[1] && (onward ? at > ends[2] : at < ends[1])
+
+/// Returns the first and the last tile of open floor in a row of the player's hall, or zeros. along: whether the row runs west to east, at that y; else it runs south to north, at that x.
+/datum/free_view/proc/hall_row(along, line)
+	var/key = "[along ? "y" : "x"][line]"
+	. = hall_rows[key]
+	if (.)
+		return
+	. = list(0, 0)
+	for (var/i = -TILT_HALL to TILT_HALL)
+		var/turf/N = along ? locate(centre.x + i, line, centre.z) : locate(line, centre.y + i, centre.z)
+		if (N && hall_open(N))
+			.[2] = along ? N.x : N.y
+			.[1] ||= .[2]
+	hall_rows[key] = .
 
 /// Returns whether a wall on T stands between the viewer and a room of the player's building. This is the same along a straight wall, wherever the player stands.
 /datum/free_view/proc/hides_room(turf/T)
@@ -863,7 +911,7 @@ var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its 
 	var/high = s * TILT_STOREY + tilt_hang(A) + 8
 	for (var/k = s + 1 to view_storey + 1)
 		var/rows = (k * TILT_STOREY - high) / (world.icon_size * owner.view_squash)
-		if (ceiled(locate(round(T.x - sin(depth_bearing) * rows, 1), round(T.y - cos(depth_bearing) * rows, 1), T.z), k))
+		if (ceiled(locate(round(T.x - sin(look_bearing) * rows, 1), round(T.y - cos(look_bearing) * rows, 1), T.z), k))
 			return TRUE
 	return FALSE
 

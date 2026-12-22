@@ -600,7 +600,7 @@ var/tilt_runtime_error = FALSE
 		tilt_check(!V.tilt_cut(locate(24, 24, 1)) && !V.tilt_cut(locate(near_x, 18, 1)) && !V.tilt_cut(locate(near_x, 24, 1)), "and its near sides go down with their corner")
 	// What a floor hides from someone on the second storey, at the foot of the screen south.
 	V.cut_update(0, round_hall)
-	V.depth_bearing = 0
+	V.look_bearing = 0
 	V.view_storey = 1
 	V.owner = viewer
 	tilt_check(V.ceiled(locate(24, 16, 1), 1) && !V.ceiled(locate(24, 18, 1), 1), "the walkway is a floor over the hall")

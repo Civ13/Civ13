@@ -233,7 +233,7 @@
 /datum/free_view/proc/look_ledges(list/angles, each, list/fresh, list/gone)
 	var/list/kept = list()
 	var/list/hidden = owner.los_presenter ? owner.los_presenter.images : list()
-	var/toward = turn(angle2dir(depth_bearing), 180)
+	var/toward = turn(angle2dir(look_bearing), 180)
 	for (var/turf/S as anything in steeps)
 		var/list/low = hill_corners(S)
 		var/foot = (low[1] + low[2] + low[3] + low[4]) / 4
@@ -382,9 +382,9 @@
 	hill_plane.color = tilt_hill_colour(angles[1], squash_at(1), tip_of(1))
 	for (var/k = 2 to angles.len)
 		if (k == 2)
-			animate(hill_plane, color = tilt_hill_colour(angles[k], squash_at(k), tip_of(k)), time = each)
+			animate(hill_plane, color = tilt_hill_colour(angles[k], squash_at(k), tip_of(k)), time = free_view_step_at(each, 1))
 		else
-			animate(color = tilt_hill_colour(angles[k], squash_at(k), tip_of(k)), time = each)
+			animate(color = tilt_hill_colour(angles[k], squash_at(k), tip_of(k)), time = free_view_step_at(each, k - 1) - free_view_step_at(each, k - 2))
 
 /// Runs the whole ground through angles, each lasting each.
 /datum/free_view/proc/draw_hills(list/angles, each)
@@ -419,8 +419,8 @@
 	if (!at || at.z != centre?.z)
 		return // the next look sees to it
 	var/turning = turn_time > 0 && world.time < turn_start + turn_time
-	var/list/angles = leg_angles()
-	var/each = angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0
+	var/list/angles = leg_angles(TRUE)
+	var/each = leg_each(angles)
 	var/mine = ground_of(owner.eye)
 	if (mine != view_ground)
 		view_ground = mine
