@@ -217,7 +217,8 @@
 		sheet.draught_import_in_window(H, AIR_DESIGNER_WINDOW)
 		return
 	var/export = href_list["air"] == "export"
-	var/save = export || href_list["air"] == "save"
+	var/display = href_list["air"] == "display"
+	var/save = export || display || href_list["air"] == "save"
 	if (!save)
 		if (!isnull(last_preview) && world.time < last_preview + AIR_DESIGNER_PREVIEW_GAP)
 			return
@@ -234,7 +235,7 @@
 	air_designer_stats(H, D)
 	if (save)
 		sheet.take_air(D)
-		air_designer_status(H, "Saved on the sheet.")
+		air_designer_status(H, display ? sheet.open_display(H) : "Saved on the sheet.")
 		if (export)
 			sheet.draught_export(H, D.name)
 	qdel(D)
@@ -364,7 +365,7 @@ img.pic{image-rendering:pixelated;-ms-interpolation-mode:nearest-neighbor;vertic
 <div class='ph'>Parts <span class='hint'>- one stands on a tile of deck</span></div><div class='pal' id='pp'></div>
 <div class='row' style='margin-top:4px'><button onclick='undo()' style='margin-right:3px'>Undo</button><button onclick='redo()' style='margin-right:8px'>Redo</button><span class='hint' style='white-space:nowrap'>Start from&nbsp;</span><select id='ex' style='flex:1 1 auto;min-width:0;margin-right:4px'><option value=''>-</option></select><button onclick='loadExample()'>Load</button></div>
 <div class='row'><button class='go' onclick='send(1)'>Save to the sheet</button><span id='st'></span></div>
-<div class='row' style='margin-bottom:0'><button class='cd' onclick='exportCode()' title='Save the drawing on the sheet and show its design code to copy'>Export code</button><button class='cd' onclick='importCode()' title='Paste a design code; it replaces what is drawn on this sheet'>Import code</button></div>
+<div class='row' style='margin-bottom:0'><button class='cd' onclick='exportCode()' title='Save the drawing on the sheet and show its design code to copy'>Export code</button><button class='cd' onclick='importCode()' title='Paste a design code; it replaces what is drawn on this sheet'>Import code</button><button class='cd' id='bm' onclick='send(&quot;display&quot;)' title='Save the drawing and show her gas cells as the display at her helm shows them'>Gas display</button></div>
 <div class='hint' style='margin-top:7px'>Click or drag over tiles to draw with the picked tool. Right-click takes a tile's part off, then its gas cell, then its deck. The small box in a tile's corner is the gas cell hung over it.</div>
 <div id='perf'></div>
 </div>
@@ -483,7 +484,7 @@ return 'C13AIR/1/'+nm+'/'+EN+'/'+CC+'/'+CREW+'/'+W+'/'+L+'/'+t.join(';');}
 function exportCode(){send('export');}
 function importCode(){if(timer){clearTimeout(timer);timer=null;}location.href='byond://?src='+REF+';air=import';}
 function send(save){if(timer){clearTimeout(timer);timer=null;}lastSent=new Date().getTime();if(save)status('Saving...');
-location.href='byond://?src='+REF+';air='+(save=='export'?'export':save?'save':'preview')+';code='+encodeURIComponent(code())+';name='+encodeURIComponent($('nm').value);}
+location.href='byond://?src='+REF+';air='+(save==1?'save':save||'preview')+';code='+encodeURIComponent(code())+';name='+encodeURIComponent($('nm').value);}
 // The server answers one summary per 0.3 s: wait out the gap, so the last
 // change is never the one it skips.
 function changed(){if(timer)clearTimeout(timer);var wait=Math.max(300,450-(new Date().getTime()-lastSent));timer=setTimeout(function(){timer=null;send(0);},wait);}
@@ -552,6 +553,7 @@ if(k!=peek){peek=k;part();}};
 function fit(){var h=(window.innerHeight||document.documentElement.clientHeight||690),c=$('checks'),top=c.getBoundingClientRect().top;c.style.height=Math.max(120,h-top-9)+'px';}
 window.onresize=fit;
 (function(){var e=$('ex'),j,o;for(j=0;j<EXAMPLES.length;j++){o=document.createElement('option');o.value=j;o.innerHTML=esc(EXAMPLES[j][0]);e.appendChild(o);}
+if(!REF)$('bm').style.display='none';
 load(DATA.START);cur='d:'+(DECKS.length?DECKS[0][0]:'p');refresh();fit();changed();})();
 </script></body></html>"}
 
