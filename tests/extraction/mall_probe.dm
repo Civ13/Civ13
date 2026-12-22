@@ -99,6 +99,10 @@ var/global/mall_fixture_failed = FALSE
 		/obj/structure/sink/extraction_mall,
 		/obj/structure/toilet/extraction_mall,
 		/obj/structure/extraction_mall_fixture/register,
+		/obj/structure/extraction_mall_fixture/prop,
+		/obj/structure/extraction_mall_fixture/prop/goods,
+		/obj/structure/extraction_mall_fixture/prop/fitting,
+		/obj/structure/extraction_mall_fixture/prop/marking,
 		/obj/covers/generic_wall/extraction_mall)
 	var/items_before = 0
 	for (var/obj/item/I in world) items_before++
@@ -247,7 +251,7 @@ var/global/mall_fixture_failed = FALSE
 		mall_assert(L.container_id >= 1 && L.container_id <= 64 && M.mission_z(L.z), "bounded containers occupy raid floors")
 		counts["[L.z]"]++
 		if (!L.keyed() && !ordinary["[L.z]"]) ordinary["[L.z]"] = L
-	mall_assert(counts["1"] == 6 && counts["4"] == 18 && counts["5"] == 40, "actual loaded containers populate all three raid floors")
+	mall_assert(counts["1"] == 10 && counts["4"] == 24 && counts["5"] == 30, "actual loaded containers populate all three raid floors")
 	var/list/claimed_ids = list()
 	for (var/level in list(1, 4, 5))
 		var/obj/effect/extraction_loot_marker/container = ordinary["[level]"]
@@ -283,7 +287,7 @@ var/global/mall_fixture_failed = FALSE
 	makeDatumRefLists()
 	mall_stage("after datum reference lists")
 	var/obj/map_metadata/extraction_survival/mall/M = map
-	mall_assert(istype(M) && world.maxx == 256 && world.maxy == 256 && world.maxz == 5, "mall dimensions and metadata")
+	mall_assert(istype(M) && world.maxx == 192 && world.maxy == 160 && world.maxz == 5, "mall dimensions and metadata")
 	mall_assert(M.mission_z(1) && M.mission_z(4) && M.mission_z(5) && !M.mission_z(2) && !M.mission_z(3) && !M.mission_z(6), "secure floors excluded by mission policy")
 	M.accounts.store.root = "data/mall_accounts/"
 	mall_stage("before human constructor")
@@ -521,7 +525,7 @@ var/global/mall_fixture_failed = FALSE
 	var/obj/effect/extraction_exit/highway/highway
 	for (var/obj/effect/extraction_exit/highway/X in world)
 		if (!highway || X.x < highway.x) highway = X
-	mall_assert(entry && entry.x == 89 && entry.y == 19 && entry.z == 1 && highway && highway.x == 15 && highway.y == 12 && highway.z == 1, "car route uses actual default mall south entry and west highway")
+	mall_assert(entry && entry.x == 80 && entry.y == 14 && entry.z == 1 && highway && highway.x == 9 && highway.y == 8 && highway.z == 1, "car route uses actual default mall south entry and west highway")
 	var/list/original_markers = extraction_raid_markers
 	var/deployed = FALSE
 	mall_stage("paid car before deployment [json_encode(list("x" = A.x, "y" = A.y, "z" = A.z, "dir" = A.dir, "maxdist" = A.maxdist, "components" = A.components.len))]")
