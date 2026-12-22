@@ -267,6 +267,20 @@ var/tilt_runtime_error = FALSE
 	V.cut_update(0, list(V.reader.buildings[locate(12, 13, 1)] = TRUE))
 	tilt_check(V.tilt_cut(locate(12, 10, 1)) == 0, "the wall between the viewer and the room goes down")
 	tilt_check(V.tilt_cut(locate(12, 16, 1)) > 0, "the wall behind the room stays up")
+	var/obj/structure/lamp/lamp_big/near = new(locate(12, 11, 1))
+	near.dir = SOUTH
+	var/obj/structure/lamp/lamp_big/far = new(locate(12, 15, 1))
+	far.dir = NORTH
+	var/obj/structure/lamp/lamp_big/on_wall = new(locate(13, 10, 1))
+	tilt_check(V.wall_gone(near, near.loc) && V.wall_gone(on_wall, on_wall.loc), "light tubes go down with their wall")
+	tilt_check(!V.wall_gone(far, far.loc) && !V.wall_gone(new /obj/item/weapon/hammer(locate(12, 11, 1)), near.loc), "one on a wall that stays is left, and so is what lies on the floor")
+	var/obj/structure/loft/built/boards = new(locate(16, 13, 1))
+	boards.storey_floor_finish_lay(/obj/covers/carpet/redcarpet, null, 0)
+	var/list/upstairs = V.floor_piece(boards.loc, boards, TILT_STOREY, 1)
+	var/image/shown_floor = upstairs[1]
+	var/icon/seen_floor = icon(shown_floor.icon)
+	var/icon/carpet = icon(boards.icon, boards.icon_state)
+	tilt_check(boards.finish_type && seen_floor.GetPixel(16, 16) && seen_floor.GetPixel(16, 16) == carpet.GetPixel(16, 16) && seen_floor.GetPixel(7, 20) == carpet.GetPixel(7, 20) && shown_floor.plane == TILT_PLANE, "an upper floor shows the carpet laid on it")
 	// Behind the house, out of doors.
 	V.centre = locate(12, 18, 1)
 	tilt_check(!length(V.tilt_inside()), "out of doors they are in no building")

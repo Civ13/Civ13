@@ -10,7 +10,8 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   stands gets the inverse of P about its foot, and a height is put in as the inverse of P times (0, height). It can't be a pixel
   offset, since the planes would turn and squash that too.
 - A storey is 64 pixels (`TILT_STOREY`), two tiles, so a picture 64 pixels tall stays under the floor above.
-  Walls, upper floors and roofs are plain in colour; doors and windows keep their own picture on the wall's side.
+  Walls and roofs are plain in colour. Doors and windows keep their own picture on the wall's side, and an upper floor shows
+  the picture of what is laid on it (`floor_piece()`).
 - Everything with a height is on `TILT_PLANE`, over the light and in order of depth (`tilt_layer()`). Each piece is coloured by
   the light of its own tile, and a wall's side by that of the tile it faces.
 - `tip.dm` tips the view from flat to tilted in one movement: `client.tilt_tip(how_far, time, stay)`, with 0 flat and 1 tilted.
@@ -38,7 +39,8 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
 ## What is cut away
 
 - `tilt_cut()` decides for whole straight walls, not tile by tile, so nothing ends in steps. In a building, a wall goes down when
-  a room lies behind it. Outside, the building or wall that would hide the player goes down.
+  a room lies behind it. Outside, the building or wall that would hide the player goes down. What hangs on such a wall goes
+  with it (`wall_gone()`).
 - In an indoor hall that is open to its roof, everything on the viewer's side of the player goes down, and the galleries on the
   other sides show whole, with who and what is on them (`hall_look()`).
 - What the line of sight hides stays hidden. A building partly in sight shows its whole roof, and never what is inside.
@@ -47,3 +49,4 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
 
 Measured in the whole game with one player: 4 ms a look outdoors on a small map with a few houses, three looks a second. In the rave venue
 candidate with 437 people it is about 40 ms. `tiles_round()` and `free_view_never()` keep it down: `range()` alone took 34 ms there.
+With hills on every tile in view (about 900) a look takes about 9 ms and the start of a turn 13 ms.
