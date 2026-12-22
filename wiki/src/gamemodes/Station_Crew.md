@@ -44,7 +44,9 @@ Turbolifts (TL on the maps below) and stairs (ST) join the decks at both sides o
 
 ## Posts and tasks
 
-Your head gives you a post and tasks from a department console. If nobody gives you a post within six minutes, you take your first choice. When a head is missing, the Head of Personnel stands in, then the Captain. A head can do every job in their department.
+Your head gives you a post and tasks from a department console. To say which posts you would like, open **Character Setup** and pick them on the **Crew posts** tab, best first, for as many departments as you want. Your choices are kept for later shifts, and you can change them while you wait for a post. Your head sees them on the console.
+
+If nobody gives you a post within six minutes, the duty roster does: your best choice that nobody aboard holds, or else your first choice. Without a choice you get a post that is still free. When a head is missing, the Head of Personnel stands in, then the Captain. A head can do every job in their department.
 
 ## ID badges and doors
 

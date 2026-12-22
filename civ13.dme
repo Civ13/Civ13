@@ -2046,6 +2046,7 @@
 #include "code\modules\crew_round\crew_programs.dm"
 #include "code\modules\crew_round\crew_roster.dm"
 #include "code\modules\crew_round\department_console.dm"
+#include "code\modules\crew_round\post_wishes.dm"
 #include "code\modules\diet\calories.dm"
 #include "code\modules\diet\body_status_window.dm"
 #include "code\modules\diet\diet.dm"

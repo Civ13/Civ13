@@ -152,6 +152,21 @@ describe('character setup', () => {
     open({ ...sample, tab: 'martial', locked: 1 }, false);
     expect(screen.getByText(/This character follows no school\./)).toBeTruthy();
   });
+  it('numbers the wished posts and stays open to a living character', () => {
+    const ui = open({ ...sample, tab: 'crew', locked: 1 });
+    const service = within(screen.getByRole('group', { name: 'Service posts' }));
+    fireEvent.click(service.getByText('1. Cook'));
+    expect(ui.act).toHaveBeenLastCalledWith('crew_post', { value: 'service:Cook' });
+    expect(service.getByText('2. Bartender')).toBeTruthy();
+    fireEvent.click(service.getByText('Janitor'));
+    expect(ui.act).toHaveBeenLastCalledWith('crew_post', { value: 'service:Janitor' });
+    expect(screen.queryByText('You can change your character and traits once this one has died.')).toBeNull();
+  });
+  it('has no crew posts tab outside a crew round', () => {
+    open({ ...sample, tab: 'crew', crew: undefined });
+    expect(screen.queryByRole('tab', { name: 'Crew posts' })).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Character' }).getAttribute('aria-selected')).toBe('true');
+  });
   it('shows a sign glyph only from a plain resource name', () => {
     const signs = [{ id: 'ox', name: 'The Ox', image: 'birth_sign_ox.png' }, { id: 'owl', name: 'The Owl', image: 'http://example.com/x.png' }];
     const { container } = render(<CharacterSetup template="character_setup.tmpl" interactive act={vi.fn()} data={{ ...sample, tab: 'chart', chart: { ...sample.chart, signs } }} />);
