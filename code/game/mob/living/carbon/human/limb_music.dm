@@ -237,7 +237,7 @@
 	if (limb_music != kind || limb_music_from != I)
 		var/watched = !!limb_music
 		limb_music = kind
-		limb_music_from = I
+		SET_WEAK(limb_music_from, I)
 		R.gait = null // the next step starts a walk with the hands on the instrument
 		if (!watched)
 			limb_music_watch()
@@ -262,7 +262,7 @@
 /// Lowers the instrument.
 /mob/living/human/proc/limb_music_stop()
 	limb_music = null
-	limb_music_from = null
+	SET_WEAK(limb_music_from, null)
 	if (!dance_rig)
 		return
 	dance_rig.gait = null

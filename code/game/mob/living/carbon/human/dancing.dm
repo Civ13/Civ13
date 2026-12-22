@@ -35,7 +35,7 @@
 
 /mob/living/human
 	/// The pieces this person is drawn with while their limbs move, or null.
-	var/tmp/obj/effect/dance_rig/dance_rig = null
+	var/tmp/obj/effect/dance_rig/dance_rig = null // owned
 
 /// One moving piece of a dancer.
 /obj/effect/dance_piece
@@ -86,12 +86,12 @@
 	should_save = FALSE
 	vis_flags = VIS_INHERIT_ID | VIS_INHERIT_PLANE
 	appearance_flags = KEEP_TOGETHER | RESET_ALPHA | PIXEL_SCALE
-	var/mob/living/human/owner = null
-	var/obj/effect/dance_source/source = null
+	var/mob/living/human/owner = null // holder
+	var/obj/effect/dance_source/source = null // owned
 	/// A second picture without the garment, for the forearms of someone whose skirt covers their hands.
-	var/obj/effect/dance_source/bare_source = null
-	var/obj/effect/dance_body/body = null
-	var/obj/effect/dance_shadow/shadow = null
+	var/obj/effect/dance_source/bare_source = null // owned
+	var/obj/effect/dance_body/body = null // owned
+	var/obj/effect/dance_shadow/shadow = null // owned
 	/// Piece name = /obj/effect/dance_piece
 	var/list/pieces = list()
 	var/dance = null
@@ -211,7 +211,7 @@
 
 /// Lets go of the rig and the controls when this person is deleted.
 /mob/living/human/proc/limb_rig_drop()
-	limb_helm = null
+	SET_WEAK(limb_helm, null)
 	if (dance_rig)
 		qdel(dance_rig)
 
@@ -237,8 +237,8 @@
 /// Takes the dancer out of their couple or group.
 /obj/effect/dance_rig/proc/leave_group()
 	if (partner)
-		partner.partner = null
-		partner = null
+		SET_WEAK_ON(partner, partner, null)
+		SET_WEAK(partner, null)
 	if (crew)
 		crew.rigs -= src
 		crew = null
@@ -734,8 +734,8 @@ var/global/list/dance_hold_cache = null
 
 /// Makes a couple of two people dancing a couple's dance beside each other: the first one leads, and both start again together.
 /obj/effect/dance_rig/proc/pair_with(obj/effect/dance_rig/other)
-	partner = other
-	other.partner = src
+	SET_WEAK(partner, other)
+	SET_WEAK_ON(other, partner, src)
 	other.leads = TRUE
 	leads = FALSE
 	other.pose = list()
