@@ -221,6 +221,10 @@
 	name = "wine carpet"
 	color = "#63343F"
 
+/obj/covers/club_carpet/umber
+	name = "brown carpet"
+	color = "#4A3A33"
+
 /obj/covers/club_carpet/teal
 	name = "teal carpet"
 	color = "#2F565C"

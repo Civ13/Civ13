@@ -43,12 +43,13 @@ INSIDE, OUTSIDE = "/area/caribbean/roofed", "/area/caribbean/no_mans_land"
 BRICK, PLASTER = "/turf/wall/brick", "/turf/wall/cement"
 
 FLOOR = {
-    "resin": "/turf/floor/plating/concrete", "wood": "/turf/floor/wood/fancywood", "steel": "/turf/floor/plating/concrete",
+    "resin": "/turf/floor/plating/concrete", "wood": "/turf/floor/plating/concrete", "steel": "/turf/floor/plating/concrete",
     "concrete": "/turf/floor/plating/concrete", "grass": "/turf/floor/grass", "road": "/turf/floor/plating/road",
 }
 CARPET = "/obj/covers/club_carpet"
 # What is laid over the concrete. The game's own carpets are woven in a lattice, so these are the plain ones.
-FINISH = {"steel": "/obj/covers/dance_floor", "purple": CARPET + "/plum", "blue": CARPET + "/navy", "red": CARPET + "/wine",
+# Boards make fine stripes, so the bars and landings have brown carpet too.
+FINISH = {"wood": CARPET + "/umber", "steel": "/obj/covers/dance_floor", "purple": CARPET + "/plum", "blue": CARPET + "/navy", "red": CARPET + "/wine",
           "teal": CARPET + "/teal", "black": CARPET}
 DANCE, DECK, LIP = "/obj/covers/dance_floor", "/obj/covers/stage_deck", "/obj/covers/stage_deck/lip"
 GLASS = "/obj/structure/railing/built/glass"
@@ -421,7 +422,7 @@ def build():
                 if ch == "~":
                     roof.put(x, y, FLOOR["concrete"], OUTSIDE, char="~")
                 else:
-                    roof.put(x, y, FLOOR["wood" if y < 14 else "concrete"], OUTSIDE, [thing(k) for k in K[ch]], ch)
+                    roof.put(x, y, FLOOR["wood" if y < 14 else "concrete"], OUTSIDE, [FINISH["wood"]] * (y < 14) + [thing(k) for k in K[ch]], ch)
     # A parapet rail round each part of it.
     for (x, y), ch in list(roof.char.items()):
         if ch == "~":
@@ -473,7 +474,7 @@ def problems(levels):
 def bare(level):
     """-> share of indoor floor with neither a thing nor a carpet on it. The dance floor and the stage are left for people."""
     inside = [(ch, level.things[x, y]) for (x, y), ch in level.char.items() if BX < x < BX + 31 and 6 < y < BTOP and ch not in "#=+ ~:,-"]
-    return sum(ch == "." and not any(CARPET in t for t in things) for ch, things in inside) / max(1, len(inside))
+    return sum(ch == "." and not any(CARPET in t and "umber" not in t for t in things) for ch, things in inside) / max(1, len(inside))
 
 
 def render(levels):

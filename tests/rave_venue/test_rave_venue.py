@@ -41,7 +41,7 @@ class Venue(unittest.TestCase):
     def test_no_patterned_floor(self):
         """The game's carpets are a woven lattice, and tiles and planks make checks and stripes."""
         text = build_map.LEVELS_PATH.read_text()
-        for pattern in ("/turf/floor/carpet", "checker", "mgrid", "marble\"", "/covers/sidewalk", "barricade/steel_crowd"):
+        for pattern in ("/turf/floor/carpet", "/turf/floor/wood", "checker", "mgrid", "marble\"", "/covers/sidewalk", "barricade/steel_crowd"):
             self.assertNotIn(pattern, text)
 
 
