@@ -1,68 +1,77 @@
 /obj/map_metadata/battleroyale/hunger_games
 	ID = MAP_HUNGERGAMES
-	title = "Hunger Games (need staff)"
-	description = ""
-	gamemode_vote = TRUE
-	// Zones never close on their own here; staff run the round.
+	title = "Hunger Games"
+	description = "Tributes from twelve districts fight in a forest arena until one district is left. Dead players can sponsor the living."
+	// The gamemaker schedule closes the zones (code/modules/hunger_games/gamemaker.dm).
 	zone_auto_close = FALSE
-	caribbean_blocking_area_types = list(/area/caribbean/no_mans_land/invisible_wall, /area/caribbean/no_mans_land/invisible_wall/one)
+	zone_max_closed = 6
+	announces_ghosts = FALSE
+	// Mines hold the tributes on their pedestals, not an invisible wall.
+	caribbean_blocking_area_types = list()
 	age = "2013"
 	ordinal_age = 8
-	battle_name = "hunger games"
-	mission_start_message = "<font size=4>The Hunger Games will have multiple tributes competing, <b>Last standing tribute wins!</b> <br>You may step off your platforms in <b>3 minutes</b>.</font>"
-	required_players = 12
-	grace_wall_timer = 1800
-	zone_first_close = 1800
-	zone_recheck_delay = 300
+	gamemode = "Hunger Games"
+	battle_name = "The Hunger Games"
+	mission_start_message = "<font size=4>Welcome to the <b>Hunger Games</b>. The gong sounds in <b>2 minutes</b>. <b>Step off your pedestal before it and the mines around it will kill you.</b><br>The last district with a living tribute wins.</font>"
+	required_players = 4
+	grace_wall_timer = 2 MINUTES
+
+	// Every tribute of the round, living or dead: /datum/arena_tribute.
+	var/list/tributes = list()
+	// Playtime the gong sounded at, or null while the tributes stand on their pedestals.
+	var/gong_at = null
+	// How many steps of gamemaker_schedule() have run.
+	var/schedule_step = 0
+	// The fallen whose names have not been shown yet.
+	var/list/unshown_fallen = list()
+	// TRUE: tributes of one district win together. FALSE: only the last tribute alive wins.
+	var/district_victory = TRUE
+	var/waiting_told = FALSE
+	var/games_over = FALSE
+	// Sponsor account key -> list("points", "next" playtime of the next point).
+	var/list/sponsors = list()
+	// Level the arena is on, below its upper floors and above its caves.
+	var/arena_z = 0
+
+/obj/map_metadata/battleroyale/hunger_games/New()
+	arena_z = z
+	..()
 
 /obj/map_metadata/battleroyale/hunger_games/job_enabled_specialcheck(var/datum/job/J)
-	if (J.is_event_role == TRUE)
+	. = istype(J, /datum/job/pirates/tribute)
+	if (.)
 		J.total_positions = 40
 		J.min_positions = 40
 		J.max_positions = 40
-		. = TRUE
-	else
-		. = FALSE
-	return .
+
+/// The games start when the gong sounds, not on the clock.
+/obj/map_metadata/battleroyale/hunger_games/faction1_can_cross_blocks()
+	return !isnull(gong_at)
+
+/obj/map_metadata/battleroyale/hunger_games/faction2_can_cross_blocks()
+	return !isnull(gong_at)
 
 /obj/map_metadata/battleroyale/hunger_games/cross_message(faction)
-	for (var/obj/item/mine/ap/armed/mine in world)
-		qdel(mine)
-	if (faction == PIRATES)
-		return "<font size = 4><b>The hunger games have started!</b></font>"
-	else
-		return ""
+	return ""
+
+/obj/map_metadata/battleroyale/hunger_games/reverse_cross_message(faction)
+	return ""
+
+/// Joining: tributes enter before the gong, once.
+/obj/map_metadata/battleroyale/hunger_games/late_spawn_refusal(mob/new_player/P, rank)
+	if (!isnull(gong_at) || games_over)
+		return "The Hunger Games have begun. Observe the arena and you can sponsor a tribute."
+	if (P && P.client && tribute_by_key(P.client.ckey))
+		return "You have already entered these Hunger Games."
+	return null
+
+/// Joining: puts H in a district. The name others see carries the district.
+/obj/map_metadata/battleroyale/hunger_games/battleroyale_name(mob/living/human/H)
+	var/datum/arena_tribute/T = add_tribute(H.ckey, H)
+	return "[H.ckey] (District [T.district])"
 
 /obj/map_metadata/battleroyale/hunger_games/update_win_condition()
-	if (processes.ticker.playtime_elapsed >= 54000)
-		if (win_condition_spam_check)
-			return FALSE
-		ticker.finished = TRUE
-		next_win = -1
-		current_win_condition = no_winner
-		win_condition.hash = 0
-		last_win_condition = win_condition.hash
-		message = "90 minutes have passed! The hunger games have ended without a winner!"
-		to_chat(world, "<font size = 4><span class = 'notice'>[message]</span></font>")
-		win_condition_spam_check = TRUE
+	if (games_over || !ticker || ticker.current_state != GAME_STATE_PLAYING)
 		return FALSE
-	if (processes.ticker.playtime_elapsed >= 1800)
-		if (alive_n_of_side(PIRATES) <= 1 && !win_condition_spam_check)
-			for (var/mob/living/human/H in player_list)
-				if (H.original_job && H.stat != DEAD)
-					if (H.original_job.base_type_flag() == PIRATES)
-						winner_name =  H.name
-						winner_ckey = H.ckey
-						give_award(winner_ckey,winner_name,1)
-						var/warning_sound = sound("sound/effects/siren.ogg", repeat = FALSE, wait = TRUE, channel = 777)
-						for (var/mob/M in player_list)
-							M.client << warning_sound
-						message = "The hunger games are over! <b>[winner_ckey]</b> is the victor!"
-						to_chat(world, "<font size = 4 color='yellow'><span class = 'notice'>[message]</span></font>")
-						win_condition_spam_check = TRUE
-			ticker.finished = TRUE
-			next_win = -1
-			current_win_condition = no_winner
-			win_condition.hash = 0
-			last_win_condition = win_condition.hash
-			return FALSE
+	arena_tick(processes.ticker.playtime_elapsed)
+	return FALSE

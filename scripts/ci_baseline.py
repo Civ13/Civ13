@@ -1737,6 +1737,13 @@ SUITES = {
         'paths': ('tests/deep_crew/', 'maps/EFT/deep_crew.dmm', 'maps/EFT/deep_crew_rival.dmm',
                   'code/game/objects/map_metadata/deep_crew.dm'), 'shared_paths': (
             'code/__defines/maps.dm', 'code/processes/mapswap.dm', 'civ13.dme')},
+    # Hunger Games arena: DMM parse of its pedestals, zones, feast spots and
+    # cage, and the mode's define and vote entry; no BYOND runtime.
+    'hunger_games': {'files': ('tests/hunger_games/test_hunger_games.py',),
+        'paths': ('tests/hunger_games/', 'maps/special/hunger_games.dmm', 'code/modules/hunger_games/',
+                  'code/game/objects/map_metadata/hungergames.dm'), 'shared_paths': (
+            'code/game/objects/map_metadata/shrinking_zone.dm', 'code/__defines/maps.dm',
+            'code/processes/mapswap.dm', 'civ13.dme')},
     # Same-type duplicate overrides whose earlier body is dead; source scan of
     # code/, run by full and preflight sweeps (not per-file selection).
     'duplicate_overrides': {'files': ('tests/duplicate_overrides/test_duplicate_overrides.py',),
