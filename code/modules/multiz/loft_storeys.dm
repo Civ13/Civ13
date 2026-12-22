@@ -1509,7 +1509,7 @@ var/global/list/loft_treads = null
 		var/obj/structure/loft/P = A
 		return P.storey
 	// Furniture and machines built up there (storey_fittings.dm), a fire burning there (fire_storeys.dm) and a shot's bubbles in the water (hull_gun.dm).
-	if (istype(A, /obj/structure) || istype(A, /obj/machinery) || istype(A, /obj/effect/flooding) || istype(A, /obj/effect/fire) || istype(A, /obj/effect/decal/cleanable) || istype(A, /obj/effect/hull_gun_water))
+	if (istype(A, /obj/structure) || istype(A, /obj/machinery) || istype(A, /obj/effect/hull_gun_water) || istype(A, /obj/effect/flooding) || istype(A, /obj/effect/fire) || istype(A, /obj/effect/decal/cleanable))
 		var/obj/F = A
 		return F.storey_fitting
 	if (istype(A, /obj/item))
