@@ -13,7 +13,7 @@
 // ============================================================
 
 #define TRAITOR_CREW_PER_TRAITOR 6
-#define TRAITOR_KILL_OR_STEAL 2
+#define TRAITOR_POOL_OBJECTIVES 2
 
 /datum/antagonist/traitor
 	name = "Traitor"
@@ -35,16 +35,10 @@
 	antag_memory = traitor_memory_text()
 	..()
 
-/// Gives the traitor kill or steal objectives from the station pool and one to stay alive.
+/// Gives the traitor objectives from the station pool and one to stay alive.
 /datum/antagonist/traitor/proc/forge_objectives()
-	for (var/i in 1 to TRAITOR_KILL_OR_STEAL)
-		var/datum/objective/O = prob(50) ? new /datum/objective/assassinate : traitor_steal_objective(src)
-		O.owner = owner
-		if (istype(O, /datum/objective/assassinate) && !O.find_target())
-			qdel(O)
-			O = traitor_steal_objective(src)
-			O.owner = owner
-		add_objective(O, TRUE)
+	for (var/i in 1 to TRAITOR_POOL_OBJECTIVES)
+		add_objective(station_pool_objective(src), TRUE) // station_crew/station_objectives.dm
 	// With a shift running the traitor must get away on the shuttle (station_shift.dm).
 	var/datum/objective/S = station_shift() ? new /datum/objective/escape : new /datum/objective/survive
 	S.owner = owner
@@ -124,8 +118,8 @@
 		)
 	return targets
 
-/// Returns a steal objective for traitor T on something no other objective of theirs names.
-/proc/traitor_steal_objective(datum/antagonist/traitor/T)
+/// Returns a steal objective for role T on something no other objective of theirs names.
+/proc/traitor_steal_objective(datum/antagonist/T)
 	var/list/choices = list()
 	for (var/list/entry in traitor_steal_targets())
 		if (entry[3] && !traitor_badge_for(entry[3]))
@@ -230,4 +224,4 @@
 	return codewords
 
 #undef TRAITOR_CREW_PER_TRAITOR
-#undef TRAITOR_KILL_OR_STEAL
+#undef TRAITOR_POOL_OBJECTIVES
