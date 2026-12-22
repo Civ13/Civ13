@@ -48,6 +48,9 @@ var/global/datum/liminal_round_probe/liminal_round_probe = new
 	var/datum/liminal_round/R = liminal_round_for_map()
 	return R && R.state != "PLANNED" && R.state != "VALIDATED"
 
+/datum/liminal_round_probe/proc/night()
+	return time_of_day == "Night"
+
 /datum/liminal_round_probe/proc/round_over()
 	return ticker.finished
 
@@ -270,6 +273,7 @@ var/global/datum/liminal_round_probe/liminal_round_probe = new
 		var/datum/liminal_round/R = M.liminal
 		require(R.state == "READY", "state [R.state] [R.end_reason]: [jointext(M.era_policy.refused, ", ")]")
 		require(job_master.GetJob("Facility Surveyor"), "no surveyor job on this map")
+		wait_for("night", 300, "daylight in the facility: [time_of_day]")
 		pass("ready", M.title)
 
 		phase = "join"

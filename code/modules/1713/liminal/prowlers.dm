@@ -19,8 +19,11 @@
 	faction = "neutral"
 	pixel_x = -8 // a 48-wide frame, centred on its tile
 	var/sight_range = 9
-	var/turf/heading = null // where it is going while it has nobody to hunt
-	var/heading_until = 0
+	var/tmp/turf/heading = null // where it is going while it has nobody to hunt
+	var/tmp/heading_until = 0 // world.time stamp: never saved
+
+/mob/living/simple_animal/hostile/prowler/persistence_runtime_var(key)
+	return (key in list("heading", "heading_until")) || ..()
 
 /mob/living/simple_animal/hostile/prowler/Destroy()
 	heading = null
