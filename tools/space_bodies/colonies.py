@@ -56,6 +56,18 @@ def plan_errors(plan):
             for key in ('width', 'height'):
                 if not isinstance(colony.get(key), int) or not 64 <= colony[key] <= 400:
                     errors.append('%s %s must be 64 to 400 tiles' % (cid, key))
+    # Each map names its hill levels by its seed, so two different worlds may not
+    # share a name, and neither may one with a map the game already has.
+    named = {}
+    for cid, colony in colonies.items():
+        if not isinstance(colony, dict) or colony.get('existing') or not isinstance(colony.get('seed'), str):
+            continue
+        name = heights_name(colony)
+        world = (colony['seed'], colony.get('width'), colony.get('height'))
+        if named.setdefault(name, (cid, world))[1] != world:
+            errors.append('%s and %s need different seeds: they would share the height file %s' % (named[name][0], cid, name))
+        elif (ROOT / 'maps/heights' / name).exists() and not (ROOT / str(colony.get('map'))).exists():
+            errors.append('%s has the seed of a world that is already in the game' % cid)
     used = {}
     for link in plan.get('links', []):
         if not isinstance(link, dict):

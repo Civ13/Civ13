@@ -197,7 +197,8 @@ marks. A seed gives the same world on every machine.
   levels, so every way in is a slope that can be walked, and nothing stands
   above level 15. The map's metadata names the file by the world's seed
   (`maps/heights/space_moon-1.txt`), because every colony is a map of the same
-  type. Habitat modules and lander decks are built level.
+  type. Copy a new world's `heights.txt` there under that name; without it the
+  map is flat. Habitat modules and lander decks are built level.
 - Regolith has no breathable air and a cold ambient temperature (-60 C on Mars,
   -100 C on the Moon), and nothing grows on it: the round-start plants skip it.
 - The areas are `/area/caribbean/nomads/barren` and `barren/moon`, the map

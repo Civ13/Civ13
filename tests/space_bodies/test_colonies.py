@@ -47,6 +47,13 @@ class PlanTests(unittest.TestCase):
         overlap['links'].append({'from': 'tb_a', 'side': 'east', 'to': 'tb_b', 'stretch': [0.5, 1]})
         self.assertTrue(any('overlapping' in e for e in plan_errors(overlap)))
         self.assertTrue(plan_errors(tiny(stretch=[0.6, 0.2])))
+        shared = tiny()
+        shared['colonies']['tb_b']['height'] = 96
+        self.assertTrue(any('share the height file' in e for e in plan_errors(shared)))
+        shared['colonies']['tb_b']['seed'] = 't-1'
+        self.assertEqual(plan_errors(shared), [])
+        shared['colonies']['tb_b']['seed'] = 'Moon-1'
+        self.assertTrue(any('already in the game' in e for e in plan_errors(shared)))
         unknown = tiny()
         unknown['links'][0]['to'] = 'nowhere'
         self.assertTrue(plan_errors(unknown))
