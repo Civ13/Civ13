@@ -65,7 +65,7 @@ Lie down in a **ghillie suit** on grass, dirt or brush and keep still for three 
 
 ## Night-vision goggles
 
-**Night-vision goggles** let you see in the dark: wear them, then right-click them and choose **Toggle** to switch them on. A flare or searchlight switched on in your view floods them and blurs your sight for a few seconds. Craft them from **4 electronics** in the **Tools** menu after **Consumer Electronics** research, where crafting is available.
+**Night-vision goggles** let you see 8 tiles in total darkness, where you otherwise see only 2: wear them, then right-click them and choose **Toggle** to switch them on. A flare or searchlight switched on in your view floods them and blurs your sight for a few seconds. Craft them from **4 electronics** in the **Tools** menu after **Consumer Electronics** research, where crafting is available.
 
 ## Breaching charges
 

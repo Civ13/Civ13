@@ -136,7 +136,7 @@
 	weathering_season()
 	weathering_service(late)
 	weathering_check(!late || late.gcDestroyed, "and only then crumbles away")
-	Master.start_timer_loop() // The sag warning runs on a timer.
+	start_timers() // The sag warning runs on a timer.
 	// A wall in its last season becomes a ruin: it stands, holds nothing up and its roofs sag first.
 	var/obj/covers/worn = new /obj/covers/straw_wall(locate(6,2,1))
 	var/obj/roof/doomed = new /obj/roof/thatch(locate(6,3,1))

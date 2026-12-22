@@ -72,11 +72,7 @@
 
 /// Returns TRUE when magazine M has a live round and fits gun G.
 /proc/ammo_feed_fits(obj/item/weapon/gun/projectile/G, obj/item/ammo_magazine/M)
-	if (!istype(M) || QDELETED(M) || M.mag_type != MAGAZINE || !(G.load_method & MAGAZINE))
-		return FALSE
-	if (G.caliber != M.caliber && !(M.type in G.good_mags))
-		return FALSE
-	if (G.bad_magazine_types.Find(M.type))
+	if (!istype(M) || QDELETED(M) || M.mag_type != MAGAZINE || !G.takes_magazine(M))
 		return FALSE
 	if (M.ammo_mag != G.ammo_mag && G.ammo_mag != "default")
 		return FALSE

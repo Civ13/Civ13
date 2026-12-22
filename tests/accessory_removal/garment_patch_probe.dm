@@ -48,7 +48,7 @@ var/garment_patch_runtime = FALSE
 		GLOB.stat_set_event = new
 		GLOB.name_set_event = new
 		movementMachine = new
-		Master.start_timer_loop()
+		start_timers()
 		new /obj/map_metadata/garment_patch_probe
 		garment_patch_trial(TRUE, /obj/item/stack/material/rags, 5, 2)
 		garment_patch_trial(TRUE, /obj/item/stack/material/cloth, 10, 4)

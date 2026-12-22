@@ -35,7 +35,7 @@ var/global/il_failures = 0
 			GLOB.dir_set_event = new
 			GLOB.destroyed_event = new
 		map = new /obj/map_metadata/il_test_map()
-		Master.start_timer_loop()
+		start_timers()
 
 		// Kerosene pendant: an oil fixture that prefers kerosene.
 		var/obj/structure/light_fixture/kerosene_pendant/KP = new(locate(3, 3, 1))

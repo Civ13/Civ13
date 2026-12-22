@@ -184,7 +184,7 @@ var/rail_audit_hold_blocks_controls
 	diary = world.log
 	config.log_game = TRUE
 	makeDatumRefLists()
-	Master.start_timer_loop()
+	start_timers()
 	try
 		rail_audit_run()
 	catch (var/exception/E)

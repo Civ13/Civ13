@@ -40,7 +40,7 @@ var/divine_alliances_runtime_error = FALSE
 		movementMachine = new
 		GLOB.nanomanager = new
 		map = new /obj/map_metadata/divine_alliances_probe
-		Master.start_timer_loop()
+		start_timers()
 		divine_alliances_checks()
 	catch(var/exception/e)
 		divine_alliances_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")

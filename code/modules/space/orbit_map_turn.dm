@@ -169,13 +169,14 @@
 	return list((T.x - eye.x) * ORBIT_MAP_TURN_TILE + P.step_x - eye_x, (T.y - eye.y) * ORBIT_MAP_TURN_TILE + P.step_y - eye_y)
 
 /// Returns the view that covers view turned to any angle about a pod drawn anywhere on the middle tile, as "WxH": a square of the view's diagonal and ORBIT_MAP_TURN_SPARE tiles to spare, each side as odd or even as the view's so the middle stays the middle. With pane (the tiles the map pane shows at its fixed zoom, list(wide, high)) the diagonal is the larger of the two each way: a pane wider than the view stretched to fit showed bands either side, and once the view grows at that zoom it shows map there, whose corners a turn then left black. Null when that is past ORBIT_MAP_TURN_VIEW_MAX.
-/proc/orbit_map_turn_view(view, list/pane = null)
+/proc/orbit_map_turn_view(view, list/pane = null, squash = 1)
 	var/list/V = getviewsize(view)
 	var/w = V[1]
 	var/h = V[2]
 	if (islist(pane) && pane.len == 2 && isnum(pane[1]) && isnum(pane[2]))
 		w = max(w, pane[1])
 		h = max(h, pane[2])
+	h /= squash
 	var/need = sqrt(w * w + h * h) + ORBIT_MAP_TURN_SPARE
 	var/list/out = list()
 	for (var/i in 1 to 2)
@@ -183,7 +184,7 @@
 		if ((n - V[i]) % 2)
 			n++
 		out += n
-	if (max(out[1], out[2]) > ORBIT_MAP_TURN_VIEW_MAX)
+	if (max(out[1], out[2]) > (squash == 1 ? ORBIT_MAP_TURN_VIEW_MAX : 47))
 		return null
 	return "[out[1]]x[out[2]]"
 
@@ -523,11 +524,15 @@
 		return angle
 	return angle_from + orbit_map_turn_fold(angle - angle_from) * (world.time - turn_start) / turn_time
 
+/// Returns the planes this turn carries.
+/datum/orbit_map_turn/proc/planes()
+	return orbit_map_turn_planes()
+
 /// Returns the plane masters that carry the turn for M's screen, making the missing ones.
 /datum/orbit_map_turn/proc/masters(mob/M)
 	var/list/out = list()
 	var/datum/hud/HUD = M ? M.hud_used : null
-	for (var/number in orbit_map_turn_planes())
+	for (var/number in planes())
 		var/key = "[number]"
 		var/obj/screen/P = HUD ? HUD.plane_masters[key] : null
 		if (!P && number == SPACE_PLANE && owner && owner.orbit_sky && !QDELETED(owner.orbit_sky.space_mask))
@@ -886,7 +891,7 @@
 	// another view since: a scope, a preference).
 	var/still_grown = grown_view && orbit_map_turn_same_view(owner.view, grown_view)
 	var/seen = still_grown ? base_view : owner.view
-	var/target = orbit_map_turn_view(seen, pane)
+	var/target = orbit_map_turn_view(seen, pane, owner.view_squash)
 	if (still_grown && orbit_map_turn_same_view(target, grown_view))
 		return
 	var/was = grown_view

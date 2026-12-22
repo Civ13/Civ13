@@ -52,7 +52,7 @@ var/lever_reload_runtime = FALSE
 		GLOB.event_listen_count = list()
 		movementMachine = new
 		new /obj/map_metadata/lever_reload_probe
-		Master.start_timer_loop()
+		start_timers()
 		lever_reload_test()
 	catch(var/exception/e)
 		lever_reload_check(FALSE, "exception [e] [e.file]:[e.line]")
