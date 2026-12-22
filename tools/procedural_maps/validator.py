@@ -347,7 +347,7 @@ def _validate(d: object) -> list[dict]:
             elif kind in {"LAKE", "SEA", "RIVER"}:
                 if not any(cells[q]["water"] == kind and cells[q]["body"] == target for q in near(p)) or (kind=="RIVER" and (target not in rivers or target==rid)) or (kind=="LAKE" and target not in lakes):
                     err("RIVER_ENDPOINT", "terminal does not contact declared body", p)
-                if k == "source" and kind not in {"LAKE", "EDGE"}:
+                if k == "source" and kind not in {"LAKE", "EDGE"} and not (d["schema"]==LAND_VERSION and kind=="RIVER"):   # a delta's branch
                     err("RIVER_SOURCE", "v1 sources are edge inlets or declared lake outlets", p)
     for p,c in cells.items():
         if c["water"] == "RIVER" and c["body"] not in rivers: err("RIVER_UNDECLARED", "raster has no river graph", p)
@@ -399,7 +399,7 @@ def _validate(d: object) -> list[dict]:
         # Island lake-to-sea rivers and cavern pool-to-pool streams are closed
         # networks with their own endpoint grammar; surface networks need an edge port.
         closed=(ocean and all(rivers[r]["source"]["kind"]=="LAKE" and rivers[r]["sink"]["kind"]=="SEA" for r in seen)) or \
-               (d["schema"]==LAND_VERSION and all(rivers[r]["source"]["kind"] in {"LAKE","SPRING"} for r in seen)) or \
+               (d["schema"]==LAND_VERSION and all(rivers[r]["source"]["kind"] in {"LAKE","SPRING","RIVER"} for r in seen)) or \
                (d["profile"]=="UNDERGROUND_CAVERN" and all(rivers[r]["source"]["kind"]=="LAKE" and rivers[r]["sink"]["kind"]=="LAKE" for r in seen))
         if not closed and not any(rivers[r][k]["kind"]=="EDGE" for r in seen for k in ["source","sink"]):
             err("RIVER_NO_EDGE", "river network requires explicit map edge port")

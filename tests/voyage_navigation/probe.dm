@@ -22,6 +22,8 @@
 	return 100
 /obj/map_metadata/voyage/navigation_probe/load_map(mapname = "ship1", location = "random")
 	loads += mapname
+/obj/map_metadata/voyage/navigation_probe/load_place(list/place)
+	loads += place["mark"]
 /obj/map_metadata/voyage/navigation_probe/clear_map()
 	return
 /mob/living/human/navigation_probe/New()

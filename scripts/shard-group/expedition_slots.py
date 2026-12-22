@@ -390,7 +390,9 @@ def world_summary(report):
     return {'schema': SLOT_SCHEMA, 'key': report.get('key'), 'biome': t['biome'], 'land_type': t['land_type'],
             'size': t['size'], 'width': report['width'], 'height': report['height'], 'area': report['area'],
             'coast': t['coast'], 'seed': t['seed'], 'slot_world': report['slot_world'],
-            'groves': report.get('groves', [])}
+            'groves': report.get('groves', []),
+            # The land brought its own plants, so the world scatters none (expedition_land.dm).
+            'planted': bool(report.get('planted', False))}
 
 
 def default_build(template, out):
