@@ -250,7 +250,7 @@
 		agent_fail("refused", "That is the character you play now. AI jobs are for your other characters.")
 	if (inactive_slot_local_world())
 		agent_fail("refused", "Use Characters in game for AI jobs in this world.")
-	var/remote = action in list("status", "reclaim")
+	var/remote = (action in list("status", "reclaim"))
 	if (remote ? !transfer_bridge?.enabled() : !inactive_slot_world_key())
 		agent_fail("refused", "This land cannot send AI job requests right now.")
 	if (!remote)

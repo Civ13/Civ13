@@ -294,7 +294,7 @@
 		map.faction_symbol_icon[faction] = I
 	durable_metadata_restore_fields(processes.weather, durable_state["weather_process"], durable_weather_schema())
 	var/list/timers = durable_state["timers"]
-	map.season_loop_scheduled = "season_loop" in timers
+	map.season_loop_scheduled = ("season_loop" in timers)
 	map.durable_timer_queue().restore(timers)
 	durable_import = null
 	durable_state = null
