@@ -159,6 +159,7 @@ var/world_is_open = TRUE
 			area_startup.close()
 			throw E
 		area_startup.close()
+		streamed_ground_start()
 		world_setup_finished = TRUE
 		if(game_ready_hook) call(game_ready_hook)("initialization_complete", startup_context, scheduler_ready == TRUE)
 //		master_controller.setup()
@@ -291,6 +292,7 @@ var/world_is_open = TRUE
 		if(persistence_restart.busy || persistence_restart.startup_hold) return
 		if (processScheduler) // just in case
 			processScheduler.stop() // will be started again after the serverswap occurs
+		streamed_ground?.write_all()
 		player_activity.world_stopping("restart")
 		..(reason)
 

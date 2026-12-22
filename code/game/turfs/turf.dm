@@ -286,6 +286,11 @@ var/const/enterloopsanity = 100
 
 /turf/New()
 	..()
+	// Streamed ground (streamed_ground.dm) keeps its own tiles.
+	if (ground_placing)
+		if (contents.len)
+			levelupdate()
+		return
 	for (var/atom/movable/AM as mob|obj in src)
 		spawn( FALSE )
 			Entered(AM)

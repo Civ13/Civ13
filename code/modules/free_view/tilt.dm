@@ -164,7 +164,8 @@
 	var/red = colour[1] / 255
 	var/green = colour[2] / 255
 	var/blue = colour[3] / 255
-	if (!T || !lit_by || !lit_by.lighting_overlay || !T.corner_ne)
+	var/plain = lit_by && lit_by.plain_daylight()
+	if (!T || !lit_by || (!plain && (!lit_by.lighting_overlay || !T.corner_ne)))
 		return list(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,1, red,green,blue,0)
 	var/key = "[quarter][piece[2]]"
 	var/list/at = shade_corners[key]
@@ -178,9 +179,9 @@
 	var/list/L = list()
 	for (var/k = 1 to at.len)
 		var/datum/lighting_corner/C = T.get_corner(at[k])
-		var/r = C ? C.lum_r + day * day_red : 1
-		var/g = C ? C.lum_g + day * day_green : 1
-		var/b = C ? C.lum_b + day * day_blue : 1
+		var/r = C ? C.lum_r + day * day_red : (plain ? day * day_red : 1)
+		var/g = C ? C.lum_g + day * day_green : (plain ? day * day_green : 1)
+		var/b = C ? C.lum_b + day * day_blue : (plain ? day * day_blue : 1)
 		var/share = 1 / max(1, r, g, b)
 		L += list(max(0, r) * share * red, max(0, g) * share * green, max(0, b) * share * blue)
 	// The picture's red grows to the right, its green upward, and its blue is the two multiplied. What lies on the piece resets the colours but takes on whatever this does with opacity, so that row stays plain.

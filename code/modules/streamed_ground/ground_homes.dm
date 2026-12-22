@@ -1,0 +1,104 @@
+// Homes on streamed ground (streamed_ground.dm): a safehouse stays loaded while
+// anyone who lives there is online, wherever they are and whether or not they
+// move, so what works in it goes on working. It unloads like other ground
+// after the last of them has gone.
+//
+// The mode that hands out safehouses calls set_home() and drop_home(). Homes
+// are kept in <folder>/homes.json.
+
+/datum/ground_home
+	/// Its corner tiles.
+	var/x1
+	var/y1
+	var/x2
+	var/y2
+	/// Ckeys of everyone who lives there.
+	var/list/people
+
+/datum/streamed_ground
+	/// Name -> /datum/ground_home.
+	var/list/homes = list()
+
+/// Keeps the ground from x1, y1 to x2, y2 loaded while any of people (ckeys) is online. Replaces the home of that name. Returns FALSE when it is off the map or too large.
+/datum/streamed_ground/proc/set_home(name, x1, y1, x2, y2, list/people)
+	if (!istext(name) || !length(people) || min(x1, x2) < 1 || min(y1, y2) < 1 || max(x1, x2) > width || max(y1, y2) > height)
+		return FALSE
+	if (abs(x2 - x1) >= GROUND_HOME_MAX || abs(y2 - y1) >= GROUND_HOME_MAX)
+		return FALSE
+	var/datum/ground_home/H = new
+	H.x1 = min(x1, x2)
+	H.y1 = min(y1, y2)
+	H.x2 = max(x1, x2)
+	H.y2 = max(y1, y2)
+	H.people = people.Copy()
+	homes[name] = H
+	write_homes()
+	return TRUE
+
+/// Forgets the home of that name.
+/datum/streamed_ground/proc/drop_home(name)
+	homes -= name
+	write_homes()
+
+/// Returns TRUE when anyone who lives in H is connected.
+/datum/streamed_ground/proc/home_wanted(datum/ground_home/H, list/online)
+	for (var/person in H.people)
+		if (online[person])
+			return TRUE
+	return FALSE
+
+/// Marks the squares of homes in use as wanted. Those not loaded go into missing, behind everything a visitor needs.
+/datum/streamed_ground/proc/mark_homes(list/missing)
+	if (!homes.len)
+		return
+	var/list/online = extra_online.Copy()
+	for (var/client/C in clients)
+		online[C.ckey] = TRUE
+	for (var/name in homes)
+		var/datum/ground_home/H = homes[name]
+		if (!home_wanted(H, online))
+			continue
+		for (var/cx = round((H.x1 - 1) / GROUND_SQUARE) to round((H.x2 - 1) / GROUND_SQUARE))
+			for (var/cy = round((H.y1 - 1) / GROUND_SQUARE) to round((H.y2 - 1) / GROUND_SQUARE))
+				var/key = "[cx],[cy]"
+				var/datum/ground_square/S = squares[key]
+				if (S && !S.clearing)
+					S.wanted_at = world.time
+				else if (isnull(missing[key]))
+					missing[key] = GROUND_KEEP_RANGE
+
+/datum/streamed_ground/proc/write_homes()
+	var/list/data = list()
+	for (var/name in homes)
+		var/datum/ground_home/H = homes[name]
+		data[name] = list(H.x1, H.y1, H.x2, H.y2, H.people)
+	var/path = "[folder]homes.json"
+	fdel("[path].new")
+	if (!text2file(json_encode(data), "[path].new") || !fcopy("[path].new", path))
+		log_game("Streamed ground: [path] could not be written.")
+		return
+	fdel("[path].new")
+
+/datum/streamed_ground/proc/read_homes()
+	var/path = "[folder]homes.json"
+	for (var/name in list(path, "[path].new"))
+		if (!fexists(name))
+			continue
+		var/list/data = null
+		try
+			data = json_decode(file2text(name))
+		catch
+			data = null
+		if (!islist(data))
+			log_game("Streamed ground: [name] cannot be read.")
+			continue
+		for (var/home in data)
+			var/list/L = data[home]
+			var/datum/ground_home/H = new
+			H.x1 = L[1]
+			H.y1 = L[2]
+			H.x2 = L[3]
+			H.y2 = L[4]
+			H.people = L[5]
+			homes[home] = H
+		return

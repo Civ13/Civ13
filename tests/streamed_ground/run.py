@@ -1,0 +1,108 @@
+"""Streamed ground on the full game source, headless.
+
+    python3 tests/streamed_ground/run.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir [--part untouched changed]
+
+Compiles civ13.dme with tests/streamed_ground/open_country.dmm and probe.dm,
+runs its parts side by side and prints each report.txt. Exits non-zero unless every result.txt says PASS and
+no runtime error names streamed_ground. --dmb reuses an earlier build.
+"""
+from __future__ import annotations
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import uuid
+
+ROOT = Path(__file__).resolve().parents[2]
+PARTS = ["untouched", "changed", "person", "light", "homes"]
+BEGIN, END = "// BEGIN_SELECTED_MAP", "// END_SELECTED_MAP"
+
+
+def build(byond_bin: Path, output: Path) -> Path:
+    prefix = ".streamed_ground_" + uuid.uuid4().hex
+    dme = (ROOT / "civ13.dme").read_text(encoding="utf-8-sig")
+    start, stop = dme.index(BEGIN), dme.index(END)
+    dme = dme[:start] + BEGIN + '\n#include "tests\\streamed_ground\\open_country.dmm"\n' + dme[stop:]
+    dme += '\n#include "tests\\streamed_ground\\probe.dm"\n'
+    path = ROOT / (prefix + ".dme")
+    path.write_text(dme, encoding="utf-8")
+    try:
+        result = subprocess.run([str(byond_bin / "DreamMaker"), "-max_errors", "0", path.name], cwd=ROOT,
+                                capture_output=True, text=True, timeout=900)
+        (output / "compile.log").write_text(result.stdout + result.stderr, encoding="utf-8")
+        if result.returncode or "0 errors, 0 warnings" not in result.stdout:
+            raise SystemExit("Compile failed:\n" + "\n".join(
+                line for line in result.stdout.splitlines() if "error" in line or "warning" in line)[-4000:])
+        for suffix in (".dmb", ".rsc"):
+            shutil.move(ROOT / (prefix + suffix), output / ("probe" + suffix))
+    finally:
+        for left in ROOT.glob(prefix + "*"):
+            left.unlink()
+    return output / "probe.dmb"
+
+
+def run(byond_bin: Path, dmb: Path, work: Path, part: str, args: argparse.Namespace) -> tuple[bool, str]:
+    """Runs one part in its own folder. Returns whether it passed and what to print."""
+    work.mkdir()
+    for suffix in (".dmb", ".rsc"):
+        shutil.copy2(dmb.with_suffix(suffix), work / ("probe" + suffix))
+    for name in subprocess.check_output(["git", "-C", str(ROOT), "ls-files", "--", "config"], text=True).splitlines():
+        (work / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / name, work / name)
+    params = f"skip_persistence=1&part={part}&width={args.width}&height={args.height}"
+    if args.params:
+        params += "&" + args.params
+    told = [f"== {part}"]
+    with (work / "stdout.log").open("w") as out:
+        try:
+            subprocess.run([str(byond_bin / "DreamDaemon"), "probe.dmb", "-trusted", "-invisible", "-close", "-ip", "127.0.0.1",
+                            "-params", params, "-log", "startup.log"], cwd=work, stdout=out, stderr=out, timeout=args.deadline)
+        except subprocess.TimeoutExpired:
+            told.append(f"Stopped after {args.deadline} s")
+    if (work / "report.txt").exists():
+        told.append((work / "report.txt").read_text(errors="replace").rstrip())
+    logs = "\n".join(p.read_text(errors="replace") for p in sorted(work.rglob("*")) if p.is_file() and p.suffix in (".log", ".txt"))
+    errors: dict[str, int] = {}
+    for message, proc, source, line in re.findall(r"runtime error: (.*)\nproc name: (.*)\n\s*source file: ([^,\n]+),(\d+)", logs):
+        key = f"{source}:{line}: {message.strip()} ({proc.strip()})"
+        errors[key] = errors.get(key, 0) + 1
+    for key, count in sorted(errors.items(), key=lambda row: -row[1])[:25]:
+        told.append(f"runtime x{count}: {key}")
+    result = (work / "result.txt").read_text().strip() if (work / "result.txt").exists() else "no result"
+    told.append(f"{part}: {result}")
+    ok = result.startswith("PASS") and not any("streamed_ground" in key or "ground_" in key for key in errors)
+    return ok, "\n".join(told)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--byond-bin", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--dmb", type=Path, help="an earlier build's probe.dmb")
+    parser.add_argument("--part", nargs="+", default=PARTS)
+    parser.add_argument("--width", type=int, default=2048)
+    parser.add_argument("--height", type=int, default=2048)
+    parser.add_argument("--params", default="", help="more world.params, as a=b&c=d")
+    parser.add_argument("--deadline", type=int, default=600)
+    args = parser.parse_args()
+    args.output.mkdir(parents=True, exist_ok=True)
+    if any(args.output.iterdir()):
+        parser.error("Use an empty output directory")
+    byond_bin = args.byond_bin.expanduser().resolve()
+    dmb = args.dmb or build(byond_bin, args.output)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        runs = [pool.submit(run, byond_bin, dmb, args.output / part, part, args) for part in args.part]
+        passed = True
+        for done in runs:
+            ok, text = done.result()
+            print(text, flush=True)
+            passed = passed and ok
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

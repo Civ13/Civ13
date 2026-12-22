@@ -1,0 +1,464 @@
+// Streamed ground probe (tests/streamed_ground/run.py): the whole game on a
+// compiled 32 x 32 map that grows to the size in world.params.
+/obj/map_metadata/nomads/zombie_city/open_country
+	title = "Open Country"
+	zombie_city = FALSE
+	streamed_source = /datum/ground_source/open_country
+
+/obj/map_metadata/nomads/zombie_city/open_country/New()
+	..()
+	streamed_width = text2num(world.params["width"]) || 2048
+	streamed_height = text2num(world.params["height"]) || 2048
+
+var/global/datum/ground_probe/ground_probe = new
+
+/datum/ground_probe
+	var/checks = 0
+	var/list/failures = list()
+
+/datum/ground_probe/New()
+	if (!all_species || !all_species.len)
+		makeDatumRefLists()
+	if (!config)
+		load_configuration()
+		initialize_chemical_reagents()
+		initialize_chemical_reactions()
+	if (config)
+		config.webhook_can_fire = FALSE
+		config.ToRban = FALSE
+	spawn(10)
+		drive()
+
+/datum/ground_probe/proc/say(text)
+	text2file("[text]", "report.txt")
+
+/datum/ground_probe/proc/memory()
+	shell("grep -E 'VmSize|VmRSS' /proc/[world.process]/status | tr -s '\\t\\n ' ' ' > mem.txt")
+	return trim(file2text("mem.txt"))
+
+/datum/ground_probe/proc/check(ok, what)
+	checks++
+	if (!ok)
+		failures += what
+		say("FAILED: [what]")
+
+/// Waits until nothing a visitor wants is missing. Returns FALSE after limit deciseconds.
+/datum/ground_probe/proc/settle(limit = 1200)
+	var/until = world.time + limit
+	while (world.time < until)
+		if (!streamed_ground.busy && !length(streamed_ground.wanted()))
+			return TRUE
+		sleep(world.tick_lag)
+	return FALSE
+
+/// Waits until every square is gone, without the linger.
+/datum/ground_probe/proc/empty(limit = 1200)
+	streamed_ground.extra_visitors = list()
+	var/until = world.time + limit
+	while (world.time < until && length(streamed_ground.squares))
+		for (var/key in streamed_ground.squares)
+			var/datum/ground_square/S = streamed_ground.squares[key]
+			S.wanted_at = -10000
+			if (!S.held)
+				S.checked_at = min(S.checked_at, world.time - 301)
+		sleep(world.tick_lag)
+	return !length(streamed_ground.squares)
+
+/// Lights what is waiting to be lit; the lighting processes only run in a started round.
+/datum/ground_probe/proc/shine()
+	for (var/i in 1 to 40)
+		processes.lighting_sources.fire()
+		processes.lighting_overlays.fire()
+		sleep(world.tick_lag)
+
+/datum/ground_probe/proc/drive()
+	var/until = world.time + 3000
+	say("start [memory()]")
+	while (!world_setup_finished || !streamed_ground || !ticker)
+		if (world.time > until)
+			failures += "streamed ground never started"
+			finish()
+			return
+		sleep(5)
+	say("grown to [world.maxx]x[world.maxy] [memory()]")
+	try
+		call(src, world.params["part"] || "untouched")()
+	catch (var/exception/E)
+		failures += "[E.name] ([E.file]:[E.line])"
+	finish()
+
+/datum/ground_probe/proc/finish()
+	say("[streamed_ground?.status()] [memory()]")
+	for (var/failure in failures)
+		say("FAILED: [failure]")
+	text2file(failures.len ? "FAIL [failures.len] of [checks]" : "PASS [checks] checks", "result.txt")
+	sleep(2)
+	del(world)
+
+/// Loads the ground around a far corner and returns the tile the visitor stands on.
+/datum/ground_probe/proc/visit()
+	var/turf/T = locate(world.maxx - 120, world.maxy - 120, 1)
+	streamed_ground.extra_visitors = list(T)
+	settle()
+	return T
+
+/datum/ground_probe/proc/untouched()
+	var/datum/streamed_ground/G = streamed_ground
+	var/x = world.maxx - 120
+	var/y = world.maxy - 120
+	var/turf/T = locate(x, y, 1)
+	check(G.is_filler(T), "far ground starts as filler")
+	G.extra_visitors = list(T)
+	check(settle(), "ground loads around a visitor")
+	say("one visitor: [G.status()] [memory()]")
+	check(!G.is_filler(T) && T.plain_daylight() && !T.lighting_overlay, "loaded ground is in plain daylight")
+	var/datum/ground_square/S = G.square_at(x, y)
+	check(S && S.ready, "the visitor's square is ready")
+
+	// Untouched ground: writes nothing and comes back the same.
+	var/list/before = list()
+	for (var/turf/P as anything in block(S.left(), S.bottom(), 1, S.left() + GROUND_SQUARE - 1, S.bottom() + GROUND_SQUARE - 1, 1))
+		before += json_encode(G.tile_record(P))
+	sleep(50)
+	var/drifted = 0
+	var/index = 0
+	for (var/turf/P as anything in block(S.left(), S.bottom(), 1, S.left() + GROUND_SQUARE - 1, S.bottom() + GROUND_SQUARE - 1, 1))
+		if (before[++index] != json_encode(G.tile_record(P)))
+			if (drifted++ < 3)
+				say("drift: [json_encode(G.tile_record(P))]")
+	check(!drifted, "untouched ground stays the same while loaded ([drifted] tiles changed)")
+	var/kept = empty()
+	check(kept, "all ground unloads when nobody is there")
+	if (!kept)
+		for (var/key in G.squares)
+			var/datum/ground_square/Q = G.squares[key]
+			say("still [key]: held by [Q.held]")
+	check(!G.written, "untouched ground writes no file ([G.written] written)")
+	check(G.is_filler(T) && !T.contents.len && T.loc == G.filler_area, "unloaded ground is filler again")
+	say("after unloading: [memory()]")
+	G.extra_visitors = list(T)
+	settle()
+	S = G.square_at(x, y)
+	index = 0
+	var/different = 0
+	for (var/turf/P as anything in block(S.left(), S.bottom(), 1, S.left() + GROUND_SQUARE - 1, S.bottom() + GROUND_SQUARE - 1, 1))
+		if (before[++index] != json_encode(G.tile_record(P)))
+			if (different++ < 3)
+				say("different: [before[index]] / [json_encode(G.tile_record(P))]")
+	check(!different, "the seed makes the same ground again ([different] tiles differ)")
+
+/datum/ground_probe/proc/changed()
+	var/datum/streamed_ground/G = streamed_ground
+	var/turf/T = visit()
+	var/datum/ground_square/S = G.square_at(T.x, T.y)
+	var/turf/A = null
+	for (var/turf/floor/grass/P in block(S.left() + 2, S.bottom() + 1, 1, S.left() + 9, S.bottom() + 9, 1))
+		if (!P.contents.len || (P.contents.len == 1 && P.lighting_overlay))
+			A = P
+			break
+	var/ax = A.x
+	var/ay = A.y
+	var/obj/item/weapon/storage/backpack/B = new(A)
+	B.name = "Val's bag"
+	var/obj/item/stack/material/stone/note = new(B)
+	note.amount = 3
+	var/obj/item/stack/material/wood/logs = new(A)
+	logs.amount = 7
+	var/mob/living/simple_animal/chicken/hen = new(A)
+	hen.name = "Bertha"
+	hen.health = 2
+	var/turf/D = locate(ax + 1, ay, 1)
+	D.ChangeTurf(/turf/floor/dirt)
+	var/turf/wall_at = locate(ax, ay - 1, 1)
+	for (var/obj/structure/wild/plant in wall_at)
+		qdel(plant)
+	wall_at.ChangeTurf(/turf/wall/wood)
+	hen.anchored = TRUE
+	hen.wander = FALSE
+	hen.stop_automated_movement = TRUE
+	sleep(20)
+	if (hen.loc != A)
+		hen.forceMove(A)
+	check(empty(), "changed ground unloads")
+	check(G.written == 1, "only the changed square is written ([G.written])")
+	G.extra_visitors = list(T)
+	settle()
+	S = G.square_at(T.x, T.y)
+	A = locate(ax, ay, 1)
+	B = locate(/obj/item/weapon/storage/backpack) in A
+	note = B ? (locate(/obj/item/stack/material/stone) in B) : null
+	check(B && B.name == "Val's bag" && note && note.amount == 3, "a bag and what is in it come back")
+	logs = locate(/obj/item/stack/material/wood) in A
+	check(logs && logs.amount == 7, "a stack keeps its amount")
+	hen = locate(/mob/living/simple_animal/chicken) in A
+	check(hen && hen.name == "Bertha" && hen.health == 2, "an animal comes back as it was ([hen] [hen?.health])")
+	D = locate(ax + 1, ay, 1)
+	check(istype(D, /turf/floor/dirt), "dug ground stays dug ([D.type])")
+	wall_at = locate(ax, ay - 1, 1)
+	check(istype(wall_at, /turf/wall/wood), "a built wall stays built ([wall_at.type])")
+	// A few things finish naming themselves once back, which counts as a change; after that nothing does.
+	while (G.busy)
+		sleep(1)
+	G.busy = TRUE
+	check(G.unload_square(S), "it unloads again")
+	G.load_square(S.cx, S.cy, TRUE)
+	S = G.square_at(T.x, T.y)
+	G.unload_square(S)
+	G.load_square(S.cx, S.cy, TRUE)
+	var/written = G.written
+	check(G.unload_square(G.square_at(T.x, T.y)) && G.written == written, "a square that did not change again is not written again ([G.written - written])")
+	G.busy = FALSE
+
+/// A person holds the ground under them, and only that.
+/datum/ground_probe/proc/person()
+	var/datum/streamed_ground/G = streamed_ground
+	var/turf/T = visit()
+	var/ax = T.x
+	var/ay = T.y
+	var/mob/living/human/H = new(locate(ax + 2, ay + 2, 1))
+	sleep(5)
+	empty(600)
+	check(G.squares.len == 1, "a body keeps its own square ([G.squares.len] left)")
+	check(H.loc && isturf(H.loc), "and is still there")
+	qdel(H)
+	check(empty(), "the square goes when the body has gone")
+
+	// Something put down on unloaded ground.
+	var/obj/item/weapon/paper/lost = new(null)
+	lost.forceMove(locate(500, 700, 1))
+	sleep(2)
+	check(isturf(lost.loc) && !G.is_filler(lost.loc) && G.square_at(500, 700)?.ready, "a thing put on unloaded ground brings the ground at once ([lost.loc?.type])")
+	check(G.is_filler(locate(900, 900, 1)) && !step(new /mob/living/simple_animal/chicken(locate(500, 701, 1)), 0), "far ground stays filler")
+	empty()
+
+/// Light across the edge of a square.
+/datum/ground_probe/proc/light()
+	var/datum/streamed_ground/G = streamed_ground
+	var/turf/T = visit()
+	var/datum/ground_square/S = G.square_at(T.x, T.y)
+	var/turf/E = locate(S.left(), S.bottom() + 1, 1)
+	var/obj/lamp = new /obj/item/weapon/paper(locate(S.left() - 2, S.bottom() + 1, 1))
+	lamp.set_light(6, 5, "#ffffff")
+	shine()
+	E = locate(S.left(), S.bottom() + 1, 1)
+	var/lum = E.corner_ne?.lum_r
+	check(E.lighting_overlay && lum > 0, "a lamp shines into the next square")
+	var/turf/W = locate(S.left() - 1, S.bottom() + 1, 1)
+	check(W.corner_ne && W.corner_ne == E.corner_nw && W.corner_se == E.corner_sw, "squares share the corners between them")
+	var/rim = 0
+	for (var/turf/R in range(12, lamp))
+		if (R.lighting_overlay)
+			continue
+		for (var/i in 1 to 4)
+			var/datum/lighting_corner/C = R.get_corner(i)
+			if (C && C.lum_r > 0)
+				rim++
+	check(!rim, "every tile the lamp reaches has its own light ([rim] corners bright without)")
+	// Take the lit square away under the lamp and bring it back.
+	G.busy = TRUE
+	S.wanted_at = -10000
+	check(G.unload_square(S), "a lit square unloads ([S.held])")
+	G.busy = FALSE
+	settle()
+	shine()
+	E = locate(S.left(), S.bottom() + 1, 1)
+	check(E.corner_ne && abs(E.corner_ne.lum_r - lum) < 0.01, "the lamp shines on it again ([E.corner_ne?.lum_r] for [lum])")
+	qdel(lamp)
+	shine()
+	check(abs(E.corner_ne.lum_r) < 0.01, "and leaves no light behind ([E.corner_ne.lum_r])")
+	while (G.busy)
+		sleep(1)
+	G.print_square(S)
+	G.write_square(S)
+	check(E.plain_daylight() && !E.corner_ne && abs(E.get_lumcount() - daylight_level()) < 0.01, "a tile no lamp reaches is plain daylight again")
+
+/// A home stays while someone who lives there is online; warm ground stays longer than cold.
+/datum/ground_probe/proc/homes()
+	var/datum/streamed_ground/G = streamed_ground
+	check(!G.set_home("too large", 300, 300, 300 + GROUND_HOME_MAX, 300, list("someone")), "a home has a largest size")
+	check(G.set_home("test", 300, 300, 330, 310, list("someone")), "a home can be set")
+	check(settle() && !G.squares.len, "nobody online: nothing loads")
+	G.extra_online = list("someone" = TRUE)
+	check(!settle(1), "its owner comes online: it is wanted")
+	settle()
+	while (G.busy)
+		sleep(1)
+	check(G.squares.len == 2 && G.square_at(300, 300)?.ready && G.square_at(330, 310)?.ready, "and loads, that and no more ([G.squares.len])")
+	for (var/key in G.squares)
+		var/datum/ground_square/S = G.squares[key]
+		check(world.time - S.wanted_at < 20, "[key] is still wanted")
+	G.homes = list()
+	G.read_homes()
+	var/datum/ground_home/H = G.homes["test"]
+	check(H && H.x1 == 300 && H.y2 == 310 && H.people[1] == "someone", "homes are read back")
+	G.extra_online = list()
+	check(empty(), "its owner gone, it unloads")
+	G.drop_home("test")
+	check(!G.homes.len, "a home can be dropped")
+
+	G.warm(1000, 1000, 400)
+	G.warm(1100, 1000, 40)
+	check(G.linger("31,31") > 5 * GROUND_LINGER && G.linger("5,5") == GROUND_LINGER, "a warm square lingers ([G.linger("31,31")])")
+	var/list/at = G.hottest_near(1050, 1000)
+	check(at && at[1] == 31.5 * GROUND_SQUARE, "the warmest place around is found")
+	check(isnull(G.hottest_near(200, 1800)), "and none where nobody has been")
+	G.heat["31,31"] = list(400, world.time - GROUND_HEAT_HALF)
+	check(abs(G.heat_at(1000, 1000) - 200) < 1, "heat halves ([G.heat_at(1000, 1000)])")
+
+/// What a loaded tile weighs, and what of it: world.params["without"] leaves out lights, things or both.
+/datum/ground_probe/proc/weigh()
+	var/datum/streamed_ground/G = streamed_ground
+	var/datum/ground_source/open_country/country = G.source
+	var/without = world.params["without"]
+	G.busy = TRUE
+	if (findtext(without, "lights"))
+		country.outdoors.dynamic_lighting = FALSE
+		country.indoors.dynamic_lighting = FALSE
+	country.bare = findtext(without, "things")
+	for (var/i in 0 to 9)
+		G.load_square(i, 0)
+	var/before = kilobytes()
+	for (var/i in 0 to 199)
+		G.load_square(i % 40, 10 + round(i / 40))
+	say("without [without || "nothing"]: [round((kilobytes() - before) * 1024 / (200 * GROUND_SQUARE * GROUND_SQUARE))] bytes a tile, [G.status()]")
+
+/datum/ground_probe/proc/kilobytes()
+	shell("grep VmData /proc/[world.process]/status | tr -dc 0-9 > mem.txt")
+	return text2num(file2text("mem.txt"))
+
+/obj/effect/ground_walker
+	var/step_x_tiles = 0
+	var/step_y_tiles = 0
+
+/// people visitors spread over the map travel for a time; a quarter of them drive. Reports memory, cost and how often anyone outran the ground.
+/datum/ground_probe/proc/travel()
+	var/datum/streamed_ground/G = streamed_ground
+	var/people = text2num(world.params["people"]) || 20
+	var/seconds = text2num(world.params["seconds"]) || 40
+	var/list/walkers = list()
+	for (var/i in 1 to people)
+		var/obj/effect/ground_walker/W = new(null)
+		W.loc = locate(rand(100, world.maxx - 100), rand(100, world.maxy - 100), 1)
+		walkers += W
+	G.extra_visitors = walkers
+	var/started = REALTIMEOFDAY
+	settle(6000)
+	G.longest = 0
+	say("[people] people arrived: ground ready in [(REALTIMEOFDAY - started) / 10] s, [G.status()] [memory()]")
+	for (var/i in 1 to walkers.len)
+		var/obj/effect/ground_walker/W = walkers[i]
+		var/speed = i % 4 == 1 ? 15 : 3 // tiles a second: a fast car, a run
+		if (i % 2)
+			W.step_x_tiles = speed * pick(-1, 1)
+		else
+			W.step_y_tiles = speed * pick(-1, 1)
+	var/was_loads = G.loads
+	var/was_urgent = G.urgent_loads
+	var/was_ms = G.load_ms + G.unload_ms
+	var/late = 0
+	var/steps = 0
+	var/longest = 0
+	var/over = 0
+	var/began = world.time
+	started = REALTIMEOFDAY
+	var/last = REALTIMEOFDAY
+	var/ticks = 0
+	var/reported = 0
+	while (REALTIMEOFDAY - started < seconds * 10)
+		sleep(world.tick_lag)
+		ticks++
+		var/now = REALTIMEOFDAY
+		longest = max(longest, now - last)
+		if (now - last > world.tick_lag * 2)
+			over++
+		last = now
+		if (ticks % max(1, round(5 / world.tick_lag)))
+			continue
+		// Twice a second everyone moves half a second's worth.
+		for (var/obj/effect/ground_walker/W as anything in walkers)
+			var/turf/T = get_turf(W)
+			var/x = T.x + W.step_x_tiles / 2
+			var/y = T.y + W.step_y_tiles / 2
+			if (x < 20 || x > world.maxx - 20)
+				W.step_x_tiles = -W.step_x_tiles
+				x = T.x
+			if (y < 20 || y > world.maxy - 20)
+				W.step_y_tiles = -W.step_y_tiles
+				y = T.y
+			T = locate(round(x), round(y), 1)
+			W.loc = T
+			steps++
+			if (G.is_filler(T))
+				late++
+		if (now - started > reported + 200)
+			reported = now - started
+			say("  [round(reported / 10)] s: [G.squares.len] squares [memory()]")
+	var/took = (REALTIMEOFDAY - started) / 10
+	say("travelled [took] s, game time [(world.time - began) / 10] s: [G.loads - was_loads] loads ([G.urgent_loads - was_urgent] urgent), loader [round((G.load_ms + G.unload_ms - was_ms) / took / 10, 0.1)]% of the time, longest gap between ticks [longest * 100] ms, [over] of [ticks] ticks late, on ground not there yet [late] of [steps] steps")
+	check(!late, "nobody stands on unloaded ground")
+
+/// Loads and unloads count squares in a row and writes the profiler's view of it.
+/datum/ground_probe/proc/profile()
+	var/datum/streamed_ground/G = streamed_ground
+	var/count = text2num(world.params["count"]) || 40
+	G.busy = TRUE
+	sleep(20)
+	for (var/round in 1 to 2)
+		var/list/made = list()
+		G.loads = 0
+		G.load_ms = 0
+		G.unloads = 0
+		G.unload_ms = 0
+		say("round [round] [memory()]")
+		world.Profile(PROFILE_CLEAR)
+		world.Profile(PROFILE_START)
+		for (var/i in 1 to count)
+			G.load_square(40 + (i % 8), 40 + round(i / 8) + round * 10)
+			made += G.squares["[40 + (i % 8)],[40 + round(i / 8) + round * 10]"]
+			sleep(world.tick_lag)
+		world.Profile(PROFILE_STOP)
+		say("loaded [G.status()] [memory()]")
+		profile_top("load")
+		var/things = 0
+		var/list/kinds = list()
+		for (var/datum/ground_square/S in made)
+			for (var/turf/T as anything in block(S.left(), S.bottom(), 1, S.left() + GROUND_SQUARE - 1, S.bottom() + GROUND_SQUARE - 1, 1))
+				for (var/atom/movable/AM as anything in T.contents)
+					things++
+					kinds["[AM.type]"]++
+		say("[things] things: [json_encode(kinds)]")
+		sleep(50)
+		if (round == 1)
+			var/told = 0
+			for (var/datum/ground_square/S in made)
+				var/index = 0
+				G.source.turn_to(S)
+				G.print_square(S)
+				sleep(1)
+				for (var/turf/T as anything in block(S.left(), S.bottom(), 1, S.left() + GROUND_SQUARE - 1, S.bottom() + GROUND_SQUARE - 1, 1))
+					index++
+					var/list/record = G.tile_record(T)
+					if (!G.tile_fresh(S, T, index, record) && told++ < 6)
+						say("drift: [S.prints["[index]"]] / [json_encode(record)]")
+			say("drifted tiles: [told]")
+		world.Profile(PROFILE_CLEAR)
+		world.Profile(PROFILE_START)
+		for (var/datum/ground_square/S in made)
+			S.wanted_at = -10000
+			G.unload_square(S)
+			sleep(world.tick_lag)
+		world.Profile(PROFILE_STOP)
+		say("unloaded [G.status()] [memory()]")
+		profile_top("unload")
+
+/datum/ground_probe/proc/profile_top(what)
+	var/list/rows = json_decode(world.Profile(PROFILE_REFRESH | PROFILE_STOP, format = "json"))
+	for (var/pick in 1 to 16)
+		var/list/best = null
+		for (var/list/row in rows)
+			if (!best || row["self"] > best["self"])
+				best = row
+		if (!best || best["self"] <= 0)
+			break
+		say("  [what] self [best["self"]] total [best["total"]] calls [best["calls"]] [best["name"]]")
+		rows -= list(best)
