@@ -1,6 +1,6 @@
 // Native away ship probe, included by tests/ecology_spawning/run_linux.py, never by
 // the game DME: a worker proposes a slipway for a posted ship, builds it once it is
-// approved, turns it to the water, builds the ship on it and launches her.
+// approved, turns it back to the water after somebody turned it away, builds the ship on it and launches her.
 #include "../faction_away_building/common.dm"
 
 /obj/structure/slipway/pay(obj/item/stack/S, mob/living/human/builder)
@@ -35,7 +35,7 @@ var/ship_p_paid = 0
 	return length(map.faction_vehicles("Eagles"))
 
 /proc/build_p_checks()
-	// Sea to the east, so the post has to be turned: it is built facing south.
+	// Sea to the east.
 	for (var/turf/T in block(locate(20, 1, 1), locate(30, 30, 1)))
 		T.ChangeTurf(/turf/floor/beach/water/deep/saltwater, FALSE, FALSE)
 	var/mob/living/human/W = build_p_worker()
@@ -80,9 +80,10 @@ var/ship_p_paid = 0
 	if (!S)
 		return
 	build_p_check(order["status"] == "done" && (S in idle.faction_slipways()), "the order is done and the slipway is the faction's, at [S.x],[S.y]")
-	build_p_check(S.dir == SOUTH && slipway_way(D, get_turf(S)) == EAST, "it stands facing [dir2text(S.dir)], with the sea to the [dir2text(slipway_way(D, get_turf(S)))]")
+	build_p_check(S.dir == EAST && slipway_way(D, get_turf(S)) == EAST, "it stands facing [dir2text(S.dir)], with the sea to the [dir2text(slipway_way(D, get_turf(S)))]")
+	S.set_dir(NORTH)
 	ship_p_until(W, 5, CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(ship_p_afloat)))
-	build_p_check(S.dir == SOUTH && !S.design && findtext(plan["note"], "wrench"), "nothing is laid down until a wrench is there: [plan["note"]]")
+	build_p_check(S.dir == NORTH && !S.design && findtext(plan["note"], "wrench"), "nothing is laid down until a wrench is there: [plan["note"]]")
 	new /obj/item/weapon/wrench(locate(15, 21, 1))
 	ship_p_until(W, 240, CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(ship_p_afloat)))
 	var/list/rows = map.faction_vehicles("Eagles")

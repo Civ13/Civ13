@@ -148,7 +148,7 @@ Members can post design sheets on the work board, so everyone knows what the fac
 
 **Ordering a room.** **Order a room** needs no sheet. Pick the room (living room, bedroom, kitchen, workshop, store, tavern or meeting hall), its size, and timber or stone. It has no site until someone chooses one, as above.
 
-**Ordering a workshop.** **Order a workshop** asks for an automobile workshop, aircraft hangar, airship yard, submarine pen or shipyard office. It counts as built when any member builds one.
+**Ordering a workshop.** **Order a workshop** asks for an automobile workshop, aircraft hangar, airship yard, submarine pen, shipyard office or slipway. It counts as built when any member builds one.
 
 **Posting a vehicle.** Any ship, submarine, land vehicle, plane, airship, train, spacecraft or rocket sheet can be posted. To choose where it is built, stand beside the workshop, slipway or rail works, use the sheet and pick **Mark this as the place to build it**. At the board, enter how many to build.
 
@@ -229,14 +229,14 @@ Peg a house plan out on the ground and choose **Show the pegs to my faction** on
 - **Order within a building:** floors, walls and windows, doors, stairs, roofs, then furniture. They pass over what there is no material for.
 - **Log walls:** they notch and chink the walls they raise when a stockpile holds a hatchet and clay, hay or straw.
 - **Buildings with no site:** a member chooses open, dry ground near your stockpiles and within 28 tiles of their bed, then pegs the building out. This takes a blank design sheet, or planks to make one. They keep off roads, fields, stockpiles, plots that somebody holds and land near another faction's stockpiles. The leader, or an officer with the building and vehicle plans power, can press **Choose another site** on the board until the first piece stands.
-- **Workshops:** they build one only when it is ordered on the board. It needs open ground beside a laid power cable, or deep sea for submarines and ships, and one stack in a stockpile that holds all its material. The board says what an order is waiting for.
+- **Workshops:** they build one only when it is ordered on the board. It needs open ground beside a laid power cable, or deep sea for submarines and ships. A slipway needs no cable, but a shore with enough open water ahead for the biggest ship on the board. Either way they need one stack in a stockpile that holds all its material. The board says what an order is waiting for.
 - **Left to you:** cellars, lofts, ladders, buttresses, corbels, and things that stand loose, such as stools and barrels.
 
 They won't close the last way between their bed and your stockpiles, so draw a door.
 
 #### Building vehicles while away
 
-Members who work while away can build a vehicle at a workshop your faction built, one a posted plan names, or one in sight of your stockpiles. They take vehicles posted on the [work board](#the-work-board) first: land vehicles at an automobile workshop, planes at an aircraft hangar and submarines at a submarine pen. The board says what a plan is waiting for. If none can be built, and there are far more loose goods than they can carry on foot, they design a truck of their own. They don't fly planes or sail submarines.
+Members who work while away can build a vehicle at a workshop your faction built, one a posted plan names, or one in sight of your stockpiles. They take vehicles posted on the [work board](#the-work-board) first: land vehicles at an automobile workshop, planes at an aircraft hangar, submarines at a submarine pen and ships at a [slipway](#building-ships-while-away). The board says what a plan is waiting for. If none can be built, and there are far more loose goods than they can carry on foot, they design a truck of their own. They don't fly planes or sail ships and submarines.
 
 - **The workshop:** it needs power, a free bay and a coil of cable laid beside it. If a posted vehicle has no workshop that can build it, a member proposes one on the work board. They also propose one when your faction needs a truck and has fuel for it. Nobody builds it until the leader or an officer approves it.
 - **Materials:** your stockpiles must hold everything the vehicle takes before they start. They make the wheels from steel, and the design sheet from planks if there is no blank one.
@@ -251,7 +251,14 @@ Members who work while away can build a vehicle at a workshop your faction built
 - **People and animals:** they stay in first gear and stop when anyone is close to the way ahead.
 - **If you come back while they drive:** the truck stops and you are in the driver's seat.
 
-**Faction Vehicles** on the **Faction tab** lists these vehicles, and any built from a posted plan at an automobile workshop, aircraft hangar or submarine pen. It shows who built each one and where it was last seen.
+**Faction Vehicles** on the **Faction tab** lists these vehicles, and any built from a posted plan at an automobile workshop, aircraft hangar, submarine pen or slipway. It shows who built each one and where it was last seen.
+
+##### Building ships while away
+
+- **The slipway:** they use one your faction built or one the plan names. If there is none, a member proposes one on the work board.
+- **The berth:** the slipway must face open water with room for the ship. If it faces the wrong way, they turn it with a wrench from a stockpile.
+- **The ship:** your stockpiles must hold everything she takes, engine parts included. They fit her piece by piece from the slipway.
+- **The launch:** they launch her once nobody is aboard or standing close by.
 
 **Setting them.** Any member can read **Work Details** on the **Faction tab**. The leader, or an officer with the stockpiles power, picks a job there and who does it:
 

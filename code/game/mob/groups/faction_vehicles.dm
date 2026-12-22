@@ -1,8 +1,9 @@
 // The vehicles a faction has built for itself, and still owns. A vehicle gets a
 // row when it rolls out of a workshop where it was laid down for the faction
 // (craft/vehicle_sheet_projects.dm), as away workers do
-// (agent_control/faction_away_vehicles.dm), or when they launch a ship from the
-// slipway (faction_away_ships.dm), which has "ship" set. A row is a record, not a claim: who
+// (agent_control/faction_away_vehicles.dm), or when a ship posted on
+// its work board is launched from a slipway (naval/slipway.dm); such a row has
+// "ship" set and no "reg". A row is a record, not a claim: who
 // drives the vehicle is settled by its key.
 //
 // State lives in map.faction_recruitment["vehicles"] (durable, renamed with the

@@ -2,7 +2,7 @@
 
     python3 tests/faction_away_vehicles/test_source.py
 Native probes: python3 tests/ecology_spawning/run_linux.py . tests/faction_away_vehicles/<probe>.dm 280
-(probe, driving_probe and trip_probe)
+(probe, driving_probe, trip_probe, plane_probe, submarine_probe and ship_probe)
 """
 import unittest
 from pathlib import Path
@@ -46,6 +46,16 @@ class FactionAwayVehiclesSource(unittest.TestCase):
     def test_the_record_follows_a_renamed_faction(self):
         rename = proc(read('code/game/mob/groups/faction_recruitment.dm'), 'proc/recruitment_rename_faction')
         self.assertIn('S["vehicles"], old_name, new_name', rename)
+
+    def test_a_ship_passes_the_slipway_rules_and_is_recorded(self):
+        ships = read('code/modules/agent_control/faction_away_ships.dm')
+        action = proc(ships, 'away/proc/slipway_action')
+        for check in ('draught_refusal(', 'draught_research_refusal('):
+            self.assertLess(action.index(check), action.index('pin_draught('))
+        launch = proc(read('code/modules/naval/slipway.dm'), 'slipway/proc/launch_by')
+        self.assertIn('record_faction_ship(', launch)
+        self.assertIn('launch_by(H)', proc(ships, 'away/proc/launch_ship'))
+        self.assertIn('launch_by(H)', proc(read('code/modules/naval/slipway.dm'), 'slipway/attack_hand'))
 
     def test_members_can_read_the_record(self):
         self.assertEqual(read('code/game/mob/groups/factions.dm').count('verbs += /mob/living/human/proc/faction_vehicles_menu'), 2)

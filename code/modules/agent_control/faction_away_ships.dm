@@ -201,7 +201,7 @@
 			return launch_ship(S)
 	return FALSE
 
-/// Launches the finished ship on S and records her for the faction. Returns TRUE when she is afloat.
+/// Launches the finished ship on S. Returns TRUE when she is afloat.
 /datum/agent_character/disconnect/away/proc/launch_ship(obj/structure/slipway/S)
 	var/mob/living/human/H = body
 	var/list/row = slipway_plan(S)
@@ -211,14 +211,12 @@
 		if (away_player_near(T) || (locate(/mob/living) in T)) // any storey: she would carry off whoever is aboard, on any deck
 			row["note"] = "She is finished, and waits for everybody to stand clear of her before she is launched."
 			return FALSE
-	var/code = S.draught_code
-	var/obj/structure/hull_tiller/tiller = S.launch() // or the reason she stayed
+	var/obj/structure/hull_tiller/tiller = S.launch_by(H) // or the reason she stayed
 	if (S.draught_code) // still on the ways
 		row["note"] = istext(tiller) ? tiller : null
 		return FALSE
 	vehicles_built++
 	if (istype(tiller))
-		map.record_faction_ship(H.civilization, tiller, code, H)
 		log_game("[key_name(H)] launched the [tiller.craft?.name] from [S] at [S.x],[S.y],[S.z] while away.")
 	return TRUE
 

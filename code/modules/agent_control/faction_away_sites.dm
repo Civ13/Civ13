@@ -559,6 +559,10 @@
 	if (!R)
 		row["note"] = "Waiting for a member who can build it there."
 		return FALSE
+	if (type == /obj/structure/slipway) // what is built faces the way its builder does
+		var/datum/ship_draught/D = biggest_ship()
+		H.set_dir(slipway_way(D, T) || H.dir)
+		qdel(D)
 	S.produce_recipe(R, 1, H)
 	for (var/obj/structure/W in storey_contents(T, H))
 		if (W.type == type)
