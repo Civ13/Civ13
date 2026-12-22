@@ -260,6 +260,7 @@
 				to_chat(H, SPAN_WARNING("The works could not build the [D.name]: [result]."))
 			else
 				head = result
+				faction_plan_finished_at(src, code, H) // faction_plans.dm
 				log_game("[key_name(H)] built the train [D.name] ([D.cars.len] cars) at the rail works at [x],[y],[z].")
 				to_chat(H, SPAN_NOTICE("The [D.name] stands on the track, coupled up and heading [dir2text(heading)]. Its engines are cold and empty: fuel and water them before driving."))
 	busy = FALSE
