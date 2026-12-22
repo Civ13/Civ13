@@ -41,3 +41,11 @@
   joining through their jobs with badges and kit; one traitor picked who is
   neither the Captain nor security and must escape; and the shuttle docking,
   leaving with the one crew member inside the dock and ending the round.
+- `--operatives` on the same probe runs `operatives_probe.dm` instead of the
+  traitors and the shuttle: a crew of ten, mock players who take up the offer,
+  three raiders in their boat, a flight to every boarding place with each step
+  checked against the shuttle's dock and lane, a hull wall blown in with the
+  boat's own plastic explosive, the charge clamped, armed with the Captain's
+  spare key and set off, and the round ending in the raiders' win. The result
+  gives the cost of finding the places, building the boat, a step of her flight
+  and the blast.

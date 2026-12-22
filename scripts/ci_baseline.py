@@ -544,14 +544,14 @@ SUITES = {
         'shared_paths': tuple(f'tests/{name}/run.py' for name in (
             'ammo_casing_load', 'berry_load', 'construction_weathering_load', 'custom_clothing_load',
             'animal_dead_states', 'gun_icon_states', 'load_construction', 'roof_support_load', 'trench_save',
-            'vending_load', 'lazy_refs', 'repositories', 'antagonists', 'crew_round', 'open_space', 'compartments', 'hull_construction', 'airlocks', 'access', 'thorium_reactor', 'station_cargo', 'station_science', 'crew_comms', 'station_security', 'station_traitor', 'station_shift', 'cable_reload', 'station_events'))},
+            'vending_load', 'lazy_refs', 'repositories', 'antagonists', 'crew_round', 'open_space', 'compartments', 'hull_construction', 'airlocks', 'access', 'thorium_reactor', 'station_cargo', 'station_science', 'crew_comms', 'station_security', 'station_traitor', 'station_operatives', 'station_shift', 'cable_reload', 'station_events'))},
     'fixture_compiler_output': {'files': ('tests/fixture_compiler_output/test_compiler_output.py',
                                           'tests/fixture_compiler_output/test_linux_probe.py'),
         'paths': ('tests/fixture_compiler_output/', 'scripts/fixture_compiler_output.py'),
         'shared_paths': ('scripts/fixture_global_initialization.py', 'tests/ecology_spawning/run_linux.py') + tuple(f'tests/{name}/run.py' for name in (
             'ammo_casing_load', 'berry_load', 'construction_weathering_load', 'custom_clothing_load',
             'animal_dead_states', 'gun_icon_states', 'load_construction', 'roof_support_load', 'trench_save',
-            'vending_load', 'lazy_refs', 'repositories', 'antagonists', 'crew_round', 'open_space', 'compartments', 'hull_construction', 'airlocks', 'access', 'thorium_reactor', 'station_cargo', 'station_science', 'crew_comms', 'station_security', 'station_traitor', 'station_shift', 'cable_reload', 'station_events'))},
+            'vending_load', 'lazy_refs', 'repositories', 'antagonists', 'crew_round', 'open_space', 'compartments', 'hull_construction', 'airlocks', 'access', 'thorium_reactor', 'station_cargo', 'station_science', 'crew_comms', 'station_security', 'station_traitor', 'station_operatives', 'station_shift', 'cable_reload', 'station_events'))},
     # Offline mocked runner contracts; the native irrigation workflow remains opt-in.
     'irrigation_ci_runner': {'files': ('tests/irrigation_persistence/test_ci_runner.py',),
         'paths': ('tests/irrigation_persistence/', 'tests/trench_save/', 'code/world.dm',

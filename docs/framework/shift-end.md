@@ -10,13 +10,18 @@
 - Shuttle: `call_shuttle(by, central)` (10 minutes, 5 on red), `recall_shuttle(by)`
   (refused past half way or for Central Command), `shuttle_arrives()` (opens
   doors with `escape_dock = TRUE`, 3 minutes docked), `shuttle_departs()`
-  (living humans inside any `/obj/effect/escape_dock` box escape, report
-  sent, `ticker.finished`). Every step is one timer.
+  (living humans inside any `/obj/structure/escape_dock` box escape). Every
+  step is one timer.
+- Ending: `finish(heading, text)` sets `over`, makes and sends the report and sets
+  `ticker.finished`. `shuttle_departs()` calls it, unless a scuttling charge
+  still counts down (`operatives.md`); the charge calls it when it goes off, with
+  `ending` as the report's first line. Round modes check `over`, not where the
+  shuttle is.
 - Doors: `escape_dock` var on `/obj/structure/simple_door`; `canOpen` calls
   `escape_dock_refuses()`, New/Destroy call `escape_dock_register/forget()`.
 - Report: `station_roundend_report(shift)` lists each crew member's fate
-  (`station_crew_fate`: escaped, left behind, dead or gone) and each antagonist's
-  `roundend_report()` by category.
+  (`station_crew_fate`: escaped, left behind, dead or gone), each antagonist's
+  `roundend_report()` by category, then each antagonist team's.
 - `/datum/objective/escape`; traitors get it instead of survive while a shift
   runs.
 - `/obj/structure/comms_console`: heads (access "bridge") call, recall and set

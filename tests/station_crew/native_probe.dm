@@ -12,6 +12,7 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 /datum/station_crew_probe
 	var/list/checks = list()
 	var/phase = "startup"
+	var/broke = null // the last requirement that failed
 	var/started_tod = 0
 
 /datum/station_crew_probe/New()
@@ -38,6 +39,7 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 
 /datum/station_crew_probe/proc/require(condition, message)
 	if (!condition)
+		broke = message
 		throw EXCEPTION(message)
 
 /datum/station_crew_probe/proc/wait_for(datum/target, proc_name, deadline_ds, message)
@@ -199,6 +201,9 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 			H.forceMove(hall_tile)
 			H.loft_wake_on(dock.storey_fitting)
 		pass("crew_joined", list("members" = R.members.len))
+		if (operatives_checks(M, S, list(captain, officer, cook, tech, medic, clerk), hall_tile, dock.storey_fitting))
+			throw EXCEPTION("operatives done")
+		require(!broke, broke) // BYOND loses an exception thrown after something deleted itself lower in the call
 		mark("shuttle flight")
 		flight_checks(dock, dock_turfs, cook, hall_tile)
 		mark("traffic control")
@@ -242,7 +247,7 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		require(findtext(S.report, "Escaped: 1"), "report wrong")
 		pass("shuttle_round_end")
 	catch (var/exception/e)
-		if (e.name != "extended done")
+		if (!(e.name in list("extended done", "operatives done")))
 			failure = "[e.name] ([e.file]:[e.line])"
 			failed_phase = phase
 	mark("finished")
@@ -251,6 +256,10 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 	world.log << (failure ? "FAIL: station crew probe: [failure]" : "PASS: station crew probe")
 	sleep(5)
 	del(world)
+
+/// Hook: a run that ends with a raid instead of the shuttle (operatives_probe.dm). Returns TRUE when it ran.
+/datum/station_crew_probe/proc/operatives_checks(obj/map_metadata/station_crew/M, datum/station_shift/S, list/mob/living/human/crew, turf/hall_tile, storey)
+	return FALSE
 
 /// The station grid: every powered machine has a panel, the arrays light the trunk on all storeys, and the reactor's steam turns the turbines.
 /datum/station_crew_probe/proc/power_checks()
