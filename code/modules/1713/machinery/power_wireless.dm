@@ -292,7 +292,7 @@
 	var/list/line = getline(get_turf(T), loc, TRUE)
 	line -= loc
 	for (var/turf/tile in line)
-		for (var/mob/living/L in tile)
+		for (var/mob/living/L in tile) // any storey: the storey is checked below
 			if (L.stat != DEAD && storey_of(L) == storey_of(src))
 				. += L
 

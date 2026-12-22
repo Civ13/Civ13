@@ -68,7 +68,7 @@ obj/structure/boiling_oil/proc/pour_out()
 			return
 		for (var/turf/hit in list(get_step(mid, side), mid, get_step(mid, turn(side, 180))))
 			var/landed = castle_pour_storey(hit, from)
-			for (var/mob/living/L in hit)
+			for (var/mob/living/L in hit) // any storey: castle_pour_reaches() checks the storey
 				if (!castle_pour_reaches(L, landed))
 					continue
 				if (row == 1)

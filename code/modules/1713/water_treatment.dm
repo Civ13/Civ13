@@ -316,7 +316,7 @@
 	if (!T)
 		return null
 	for (var/turf/N in list(T) + floor_drain_cardinals(T))
-		for (var/obj/structure/sewer_settling_tank/S in N)
+		for (var/obj/structure/sewer_settling_tank/S in N) // any storey: the storey is checked below
 			if (!QDELETED(S) && storey_of(S) == storey_of(src))
 				return S
 	return null
@@ -393,7 +393,7 @@
 		return null
 	var/obj/structure/sewage_works/best = null
 	for (var/turf/N in list(T) + floor_drain_cardinals(T))
-		for (var/obj/structure/sewage_works/W in N)
+		for (var/obj/structure/sewage_works/W in N) // any storey: the storey is checked below
 			if (!QDELETED(W) && storey_of(W) == storey_of(src) && W.working() && (!best || W.digest_rate > best.digest_rate))
 				best = W
 	return best

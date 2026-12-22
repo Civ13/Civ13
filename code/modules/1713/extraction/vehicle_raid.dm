@@ -86,7 +86,7 @@
 	for (var/turf/F in range(4, destination))
 		if (F.z != destination.z || !mission_z(F.z) || !istype(F, /turf/floor) || F.density || (F in occupied) || istype(F, /turf/floor/beach/water)) continue
 		var/blocked = FALSE
-		for (var/atom/movable/O in F)
+		for (var/atom/movable/O in storey_contents_at(F, 0))
 			if (O.density) blocked = TRUE
 		if (!blocked) return F
 	return null

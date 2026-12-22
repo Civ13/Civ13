@@ -188,7 +188,7 @@
 		if (turf_layer)
 			L += squad_camera_copy(T, ox, oy, turf_layer)
 		var/here = 0
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in T) // any storey: see_level and the hidden list leave out other storeys
 			if (A.invisibility > see_level || (hidden && hidden[A]) || A.loc != T || (!A.icon && !length(A.overlays)))
 				continue
 			var/layer = squad_camera_layer(A)

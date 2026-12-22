@@ -45,7 +45,7 @@
 		neighbours += locate(pole.x, pole.y + 3, pole.z)
 		neighbours += locate(pole.x, pole.y - 3, pole.z)
 		for (var/turf/T in neighbours)
-			for (var/obj/structure/phoneline/next in T)
+			for (var/obj/structure/phoneline/next in T) // any storey: poles link over the roofs, whatever storey they stand on
 				if (!(next in visited))
 					visited[next] = TRUE
 					queue += next

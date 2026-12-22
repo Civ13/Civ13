@@ -97,7 +97,7 @@
 	for (var/turf/S in farm_swath(T, d, 3))
 		if (S == T)
 			continue
-		for (var/obj/structure/farming/plant/P in S)
+		for (var/obj/structure/farming/plant/P in storey_contents(S, user))
 			if (farm_reapable(P))
 				. += P
 
@@ -187,7 +187,7 @@
 		return 0
 	var/sown = 0
 	for (var/turf/floor/dirt/ploughed/T in farm_swath(get_turf(src), d, 3))
-		if (!T.is_plowed || T.density || (locate(/obj/structure/farming/plant) in T))
+		if (!T.is_plowed || T.density || (storey_locate(/obj/structure/farming/plant, T, src)))
 			continue
 		var/obj/item/stack/farming/seeds/S = seed_for(T)
 		if (!S)
@@ -232,7 +232,7 @@
 /proc/farm_machine_reap(obj/structure/closet/M, d, width, cap)
 	var/reaped = 0
 	for (var/turf/T in farm_swath(get_turf(M), d, width))
-		for (var/obj/structure/farming/plant/P in T)
+		for (var/obj/structure/farming/plant/P in storey_contents(T, M))
 			if (!farm_reapable(P))
 				continue
 			for (var/obj/item/I in farm_reap(P))

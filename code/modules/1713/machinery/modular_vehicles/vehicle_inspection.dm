@@ -147,8 +147,9 @@
 /obj/structure/vehicleparts/axis/proc/inspect_tanks()
 	. = list()
 	for (var/obj/structure/vehicleparts/frame/F in components)
-		for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/T in F.loc)
-			. |= T
+		for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/T in F.loc) // any storey: store_aboard() checks the storey
+			if (store_aboard(T, F))
+				. |= T
 
 /// Returns the name of the bolt-on part type path, for the window.
 /proc/vehicle_wall_name(list/wall)
@@ -629,9 +630,12 @@
 	if (!axis)
 		return
 	for (var/obj/structure/vehicleparts/frame/F in axis.components)
-		for (var/obj/item/I in F.loc)
-			. |= I
-		for (var/obj/structure/closet/C in F.loc)
+		for (var/obj/item/I in F.loc) // any storey: store_aboard() checks the storey
+			if (axis.store_aboard(I, F))
+				. |= I
+		for (var/obj/structure/closet/C in F.loc) // any storey: store_aboard() checks the storey
+			if (!axis.store_aboard(C, F))
+				continue
 			for (var/obj/item/I in C)
 				. |= I
 
@@ -798,7 +802,7 @@
 		if (T.density || !worker.Adjacent(T) && get_dist(worker, T) <= 0)
 			continue
 		var/blocked = FALSE
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in storey_contents(T, worker))
 			if (M.density && !istype(M, /mob))
 				blocked = TRUE
 				break
@@ -927,8 +931,8 @@
 					break
 			if (!ready_hands(patch))
 				return FALSE
-			for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/T in F.loc)
-				if (T.holes > 0)
+			for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/T in F.loc) // any storey: store_aboard() checks the storey
+				if (T.holes > 0 && axis.store_aboard(T, F))
 					return T.patch_hole(patch, worker)
 			return FALSE
 		if ("fit_seat")

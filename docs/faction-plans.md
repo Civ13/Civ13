@@ -49,6 +49,9 @@ finish the sheet (`faction_plan_finished_at()`). Other yards leave that to
 
 ## For away workers
 
+`find_building()` (`faction_away_building.dm`) works through the building plans in
+this order, then the shared pegs nobody posted. Vehicles are not built by them yet.
+
 | proc on `map` | use |
 | --- | --- |
 | `faction_open_plans(faction)` | approved, unfinished rows in order |

@@ -1182,10 +1182,10 @@
 	if (href_list["cartrader"])
 		var/found = FALSE
 		for(var/turf/T in get_area_turfs(/area/caribbean/supply))
-			for (var/obj/structure/ST in T)
+			for (var/obj/structure/ST in storey_contents_at(T, 0))
 				found = TRUE
 				break
-			for (var/mob/living/human/HT in T)
+			for (var/mob/living/human/HT in storey_contents_at(T, 0))
 				found = TRUE
 				break
 		if (found)
@@ -1222,10 +1222,10 @@
 		for(var/turf/T in get_area_turfs(/area/caribbean/supply))
 			if (found)
 				break
-			for (var/obj/structure/ST in T)
+			for (var/obj/structure/ST in storey_contents_at(T, 0))
 				found = TRUE
 				break
-			for (var/mob/living/human/HT in T)
+			for (var/mob/living/human/HT in storey_contents_at(T, 0))
 				found = TRUE
 				break
 		if (found)
@@ -2214,30 +2214,30 @@
 				for(var/turf/T in get_area_turfs(/area/caribbean/supply/dutch))
 					if (found)
 						break
-					for (var/obj/structure/ST in T)
+					for (var/obj/structure/ST in storey_contents_at(T, 0))
 						found = TRUE
 						break
-					for (var/mob/living/human/HT in T)
+					for (var/mob/living/human/HT in storey_contents_at(T, 0))
 						found = TRUE
 						break
 			if (RUSSIAN)
 				for(var/turf/T in get_area_turfs(/area/caribbean/supply/russian))
 					if (found)
 						break
-					for (var/obj/structure/ST in T)
+					for (var/obj/structure/ST in storey_contents_at(T, 0))
 						found = TRUE
 						break
-					for (var/mob/living/human/HT in T)
+					for (var/mob/living/human/HT in storey_contents_at(T, 0))
 						found = TRUE
 						break
 			if (BRITISH)
 				for(var/turf/T in get_area_turfs(/area/caribbean/supply/british))
 					if (found)
 						break
-					for (var/obj/structure/ST in T)
+					for (var/obj/structure/ST in storey_contents_at(T, 0))
 						found = TRUE
 						break
-					for (var/mob/living/human/HT in T)
+					for (var/mob/living/human/HT in storey_contents_at(T, 0))
 						found = TRUE
 						break
 
@@ -2256,30 +2256,30 @@
 				for(var/turf/T in get_area_turfs(/area/caribbean/supply/dutch))
 					if (found)
 						break
-					for (var/obj/structure/ST in T)
+					for (var/obj/structure/ST in storey_contents_at(T, 0))
 						found = TRUE
 						break
-					for (var/mob/living/human/HT in T)
+					for (var/mob/living/human/HT in storey_contents_at(T, 0))
 						found = TRUE
 						break
 			if (RUSSIAN)
 				for(var/turf/T in get_area_turfs(/area/caribbean/supply/russian))
 					if (found)
 						break
-					for (var/obj/structure/ST in T)
+					for (var/obj/structure/ST in storey_contents_at(T, 0))
 						found = TRUE
 						break
-					for (var/mob/living/human/HT in T)
+					for (var/mob/living/human/HT in storey_contents_at(T, 0))
 						found = TRUE
 						break
 			if (BRITISH)
 				for(var/turf/T in get_area_turfs(/area/caribbean/supply/british))
 					if (found)
 						break
-					for (var/obj/structure/ST in T)
+					for (var/obj/structure/ST in storey_contents_at(T, 0))
 						found = TRUE
 						break
-					for (var/mob/living/human/HT in T)
+					for (var/mob/living/human/HT in storey_contents_at(T, 0))
 						found = TRUE
 						break
 
