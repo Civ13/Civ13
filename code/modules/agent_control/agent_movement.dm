@@ -156,7 +156,11 @@
 			step_delay *= ROOT2_FAST
 	var/start_x = M.step_x
 	var/start_y = M.step_y
+	if (H)
+		H.human_tile_walking_step = TRUE
 	M.Move(n, d)
+	if (H)
+		H.human_tile_walking_step = FALSE
 	var/moved = get_turf(M) != old
 	// Dream Seeker does not glide a whole-tile step (glide_size is ignored), so
 	// a body with no client draws the step as a slide of its own (subtile_movement.dm).

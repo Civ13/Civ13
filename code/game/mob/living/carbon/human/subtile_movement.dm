@@ -27,6 +27,8 @@
 	var/tmp/human_tile_slide_dy = 0
 	// The tile the slide ends on: a redraw after the body has left it is not this slide's.
 	var/tmp/turf/human_tile_slide_turf
+	// TRUE while agent_walk_step moves this body: it draws that step's slide itself.
+	var/tmp/human_tile_walking_step = FALSE
 	var/tmp/human_tile_follow_loop = FALSE
 	// Probe switch: TRUE skips the per-tick camera redraw (the old one-shot camera slide).
 	var/tmp/human_tile_follow_oneshot = FALSE
@@ -321,6 +323,18 @@
 	pixel_w = round(-human_tile_slide_dx * left, 0.01)
 	pixel_z = round(-human_tile_slide_dy * left, 0.01)
 	animate(src, pixel_w = 0, pixel_z = 0, time = left_time, flags = own_step_animate_flags())
+
+// A clientless body hands its step drawing to human_tile_step_slide, so a
+// step it did not walk itself (a dodge, a shove) was drawn as a jump of a
+// whole tile in one frame (all modes video, a dodging Roman). Human Move()
+// calls this after every real step.
+/// Draws a one-tile step this clientless body did not walk itself as a short slide.
+/mob/living/human/proc/human_tile_moved(atom/old_loc)
+	if (client || !human_tile_slide_owned || human_tile_walking_step || riding || throwing)
+		return
+	if (!isturf(old_loc) || !isturf(loc) || old_loc.z != z || get_dist(old_loc, loc) != 1)
+		return
+	human_tile_step_slide((x - old_loc.x) * 32, (y - old_loc.y) * 32, HUMAN_TILE_PUSH_SLIDE)
 
 /// The clients whose camera follows this clientless body.
 /mob/living/human/proc/human_tile_followers()
