@@ -167,6 +167,15 @@ note dizziness decrements automatically in the mob's Life() proc.
 		if (SOUTHWEST)
 			pixel_x_diff = -8
 			pixel_y_diff = -8
+	if (!queue_attack_lunge(pixel_x_diff, pixel_y_diff))
+		attack_lunge_draw(pixel_x_diff, pixel_y_diff)
+
+/// Queues the lunge to be drawn later in the tick. FALSE draws it now.
+/atom/movable/proc/queue_attack_lunge(dx, dy)
+	return FALSE
+
+/// Draws an attack lunge of dx, dy pixels and back.
+/atom/movable/proc/attack_lunge_draw(pixel_x_diff, pixel_y_diff)
 	// Parallel: a plain animate replaces every running animation of the atom,
 	// and cut a walker's own step slide (pixel_w/pixel_z, human_tile_step_slide):
 	// a fighter with no player who struck mid-step, or just after a dodge, was
