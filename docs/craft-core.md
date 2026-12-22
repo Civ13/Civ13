@@ -107,6 +107,10 @@ papers and saves the hull as offsets from its own tile.
 
 ### Turning swings
 
+The swing itself is the shared core's (`core/core/modules/vehicles/turn_swing.dm`,
+[guide](../core/docs/turn-swings.md)). `craft/turn_swing.dm` says what turns with a
+Civ13 vehicle and what else follows her round.
+
 A built hull's turn (`move_to()` with an angle) and a frame vehicle's turn
 (`axis.do_matrix()`) both finish on the server in one go. Before the moves,
 everything carried is held at a whole-tile glide (so the engine shows the
