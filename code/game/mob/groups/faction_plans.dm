@@ -403,7 +403,8 @@
 /// Hook (workshops): H laid the sheet code down at workshop.
 /proc/faction_plan_laid_by(obj/structure/workshop, code, mob/living/human/H)
 	if (map && istype(H) && length(H.civilization) && H.civilization != "none")
-		map.faction_plan_laid(H.civilization, code, workshop, H.persistence_owner_ckey, H.real_name)
+		return map.faction_plan_laid(H.civilization, code, workshop, H.persistence_owner_ckey, H.real_name)
+	return FALSE
 
 // --- The sheet ----------------------------------------------------------------
 

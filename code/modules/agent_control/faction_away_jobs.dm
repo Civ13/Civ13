@@ -17,7 +17,7 @@
 	var/borrowed = FALSE // the tool is from a stockpile
 	var/obj/item/stack/farming/seeds/seeds // seed in hand or being fetched, for sowing
 	var/atom/work_spot // the plant, plot or tree to work on
-	var/task // "reap", "sow", "fell", "build" or "finish"
+	var/task // "reap", "sow", "fell", "build", "finish" or "vehicle"
 	var/list/site_row
 	var/busy = FALSE // felling or building
 	var/stashing = FALSE // the load is a tool, seed or leftover being put back
@@ -245,6 +245,8 @@
 /datum/agent_character/disconnect/away/proc/site_wanted()
 	if (task == "build" || task == "finish")
 		return building_wanted()
+	if (task == "vehicle")
+		return vehicle_wanted()
 	if (QDELETED(work_spot) || !site_open(work_spot) || !may_do(task == "fell" ? "woodcutting" : "farming"))
 		return FALSE
 	if (task == "fell")
@@ -257,6 +259,9 @@
 	var/mob/living/human/H = body
 	if (task == "build" || task == "finish")
 		work_building()
+		return
+	if (task == "vehicle")
+		work_vehicle()
 		return
 	if (task == "sow")
 		if (!seeds || QDELETED(seeds) || has_failed(seeds) || (seeds.loc != H && !away_goods_loose(seeds)))
@@ -325,7 +330,7 @@
 	felled++
 	return TRUE
 
-/// Farming, then hauling, then building, then felling, each if this member does it. Returns TRUE when site or load is set.
+/// Farming, then a truck when one is needed, then hauling, then building, then felling, each if this member does it. Returns TRUE when site or load is set.
 /datum/agent_character/disconnect/away/proc/choose_work()
 	if (work_spot && !site_wanted())
 		SET_WEAK(work_spot, null)
@@ -337,6 +342,13 @@
 			return TRUE
 		SET_WEAK(work_spot, tree)
 		next_field_look = world.time + AWAY_LOOK_TIME
+	// A truck is wanted only when there is more to carry than hands can.
+	if (!haul_load && world.time >= next_works_look && may_do("vehicles"))
+		var/atom/tree = work_spot
+		if (find_vehicle_work())
+			return TRUE
+		SET_WEAK(work_spot, tree)
+		next_works_look = world.time + AWAY_LOOK_TIME
 	if (haul_load || (may_do("hauling") && find_job()))
 		return TRUE
 	if (!work_spot && world.time >= next_build_look && may_do("building") && !find_building())
@@ -356,6 +368,8 @@
 		parts += "sowed [sown] plot\s"
 	if (built)
 		parts += "built [built] part\s of what was pegged out"
+	if (vehicles_built)
+		parts += "built [vehicles_built] vehicle\s at the workshop"
 	if (felled)
 		parts += "felled [felled] tree\s"
 	return parts.len ? "You [english_list(parts)]." : "You had not finished anything yet."
