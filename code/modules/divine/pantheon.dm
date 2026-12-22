@@ -179,6 +179,9 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 	var/list/trials = divine_trials_clean(row["trials"]) // divine_trials.dm
 	if (trials)
 		.["trials"] = trials
+	var/list/relics = divine_relics_clean(row["relics"]) // divine_relics.dm
+	if (relics)
+		.["relics"] = relics
 	var/list/dreams = divine_dreams_clean(row["dreams"]) // divine_portents.dm
 	if (dreams)
 		.["dreams"] = dreams

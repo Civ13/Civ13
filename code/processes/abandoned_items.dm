@@ -141,6 +141,7 @@ var/global/datum/deadline_queue/abandoned_items
 	reset_abandonment()
 	register_abandoned_item()
 	arcane_enchant_loaded() // arcane_enchant.dm
+	divine_relic_loaded() // divine_relics.dm
 
 /// Returns TRUE when the item is protected from abandonment decay, such as when held, stored or anchored.
 /obj/item/proc/abandonment_protected()
