@@ -1,5 +1,5 @@
 // Snow on the line (docs/trains.md#snow). Snow that falls and lies
-// (snowfall_ground.dm: `weather_snow`, one or two units on a tile) drifts
+// (snowfall_ground.dm: `weather_snow`, one to four units on a tile) drifts
 // over the track. The car that leads a train pushes into it and the train
 // keeps to a share of its speed for as long as it runs in snow. A snowplough
 // fitted to the leading end throws the snow clear: the train keeps its speed

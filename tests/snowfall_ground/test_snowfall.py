@@ -48,9 +48,10 @@ def project(signature):
         'var/snowing = local_precipitation(src, SNOWFALL_STICK_C) == "snow"':
             'snowing = self.precipitation() == "snow"',
         'if (weather_snow <= 0 && !snowing)': 'if self.weather_snow <= 0 and not snowing:',
-        'weather_snow = min(SNOWFALL_MAX_UNITS, weather_snow + 1)': 'self.weather_snow = min(2, self.weather_snow + 1)',
+        'weather_snow = min(SNOWFALL_MAX_UNITS, weather_snow + 1)': 'self.weather_snow = min(4, self.weather_snow + 1)',
         'snowfall_ground_icon()': 'self.icon()',
-        'return type == /turf/floor/dirt || type == /turf/floor/grass': 'return self.kind in ("dirt", "grass")',
+        'return type == /turf/floor/dirt || type == /turf/floor/dirt/cut_grass || type == /turf/floor/grass':
+            'return self.kind in ("dirt", "dirt/cut_grass", "grass")',
         'if (!istype(A, /area/caribbean) || A.location != AREA_OUTSIDE || (locate(/obj/roof) in src) || (locate(/obj/covers) in src))':
             'if not A.caribbean or not A.outside or self.roof or self.floor_cover:',
         'var/turf/above = GetAbove(src)': 'above = self.above',
@@ -64,12 +65,12 @@ def project(signature):
         'if (weather_snow > 0)': 'if self.weather_snow > 0:',
         'snowfall_ground_check(FALSE)': 'self.check(False)',
         'if (weather_snow <= 0)': 'if self.weather_snow <= 0:',
-        'weather_snow--': 'self.weather_snow -= 1',
+        'weather_snow -= weather_snow > 2 ? 2 : 1': 'self.weather_snow -= 2 if self.weather_snow > 2 else 1',
         'if (available_snow <= 0)': 'if self.available_snow <= 0:',
         'available_snow--': 'self.available_snow -= 1',
         '..()': 'pass',
         'weather_snow = snowfall_ground_eligible() && isnum(weather_snow) ? clamp(round(weather_snow), 0, SNOWFALL_MAX_UNITS) : 0':
-            'self.weather_snow = min(2, max(0, round(self.weather_snow))) if self.eligible() and isinstance(self.weather_snow, (int, float)) else 0',
+            'self.weather_snow = min(4, max(0, round(self.weather_snow))) if self.eligible() and isinstance(self.weather_snow, (int, float)) else 0',
         'snowfall_ground_register()': 'self.register()',
         'if (snowfall_ground_eligible())': 'if self.eligible():',
         'snowfall_ground_generation = ++next_snowfall_ground_generation': 'self.generation += 1',
@@ -303,6 +304,7 @@ class SnowTests(unittest.TestCase):
             'var/index = snowfall_ground_cursor': 'index = g.cursor',
             'if (T && T.snowfall_ground_index == index)': 'if T and T.index == index:',
             'T.snowfall_ground_check()': 'T.check()',
+            'snowfall_near_step()': 'pass',
             'snowfall_ground_cursor++': 'g.cursor += 1',
             'if (world.tick_usage >= 20)': 'if g.tick_usage >= 20:', 'break': 'break',
         }
@@ -380,8 +382,8 @@ class SnowTests(unittest.TestCase):
 
     def test_thaw_refreeze_requires_new_snowfall_and_preserves_substrate(self):
         t = Tile(); before = (t.kind, t.soil, t.loose_dirt, t.contents.copy())
-        t.check(); t.check(); t.check(); self.assertEqual(t.weather_snow, 2)
-        t.c = 2; t.area.icon_state = ''; t.check(); self.assertEqual(t.weather_snow, 2)
+        t.check(); t.check(); t.check(); t.check(); t.check(); self.assertEqual(t.weather_snow, 4)
+        t.c = 2; t.area.icon_state = ''; t.check(); self.assertEqual(t.weather_snow, 4)
         t.c = 2.1; t.check(); self.assertEqual(t.weather_snow, 0)
         t.c = -10; t.check(); self.assertEqual(t.weather_snow, 0)
         t.area.icon_state = 'snow2'; t.check(); self.assertEqual(t.weather_snow, 1)
@@ -407,7 +409,7 @@ class SnowTests(unittest.TestCase):
         self.assertEqual((restored.weather_snow, restored.appearance, restored.calls, restored.registered), (1, ['snow image'], 0, True))
         restored.load(); self.assertEqual(restored.appearance, ['snow image'])
         restored.check(); self.assertEqual(restored.weather_snow, 0)
-        for raw, expected in ((-5, 0), (99, 2), ('bad', 0), (None, 0)):
+        for raw, expected in ((-5, 0), (99, 4), ('bad', 0), (None, 0)):
             restored.weather_snow = raw; restored.load(); self.assertEqual(restored.weather_snow, expected)
         loader = (ROOT / 'code/modules/persistence/loading.dm').read_text()
         self.assertLess(loader.index('restored_turf.weather_snow = 0'), loader.index('if(!object)'))

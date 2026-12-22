@@ -255,16 +255,16 @@ var/global/datum/snowfall_game_probe/snowfall_game_probe = new
 	var/gen0 = T.snowfall_ground_generation
 	T.snowfall_ground_check()
 	require(T.weather_snow == 1 && T.snowfall_ground_generation != gen0 && overlay_count(T) == 1, "Real climate did not accumulate one unit: units [T.weather_snow], overlays [overlay_count(T)], temp [before_temp], area [A.type] [A.icon_state]")
-	T.snowfall_ground_check()
-	T.snowfall_ground_check()
+	for(var/i in 1 to SNOWFALL_MAX_UNITS)
+		T.snowfall_ground_check()
 	require(T.weather_snow == SNOWFALL_MAX_UNITS && overlay_count(T) == 1, "Accumulation did not cap at [SNOWFALL_MAX_UNITS] with one overlay")
 	var/image/overlay = T.weather_snow_overlay
 	pass("real_climate_accumulation", list("site" = "[T.x],[T.y],[T.z]", "area" = "[A.type]", "climate" = A.climate, "precipitation" = A.icon_state, "get_temp" = before_temp, "time_of_day" = time_of_day, "overlay_plane" = overlay.plane, "turf_plane" = T.plane, "overlay_layer" = overlay.layer))
 	// Real heat sources at their production ranges melt cover on the next check.
 	var/list/heat_rows = list()
 	for(var/kind in list(/obj/structure/brazier, /obj/structure/heatsource, /obj/structure/oven/fireplace))
-		T.snowfall_ground_check()
-		T.snowfall_ground_check()
+		for(var/i in 1 to SNOWFALL_MAX_UNITS)
+			T.snowfall_ground_check()
 		require(T.weather_snow == SNOWFALL_MAX_UNITS, "Could not re-accumulate before [kind]")
 		var/reach = kind == /obj/structure/oven/fireplace ? 1 : 2
 		var/turf/place = locate(T.x + reach, T.y, T.z)
