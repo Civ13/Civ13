@@ -791,11 +791,14 @@ var/global/list/loft_treads = null
 // on a second deck, the deck under it. An image on a person goes where they
 // go; new ones are picked up after each step and each Life tick.
 /mob/living/human/var/tmp/list/loft_under_blanks = null
+/mob/living/human/var/tmp/loft_under_seen = 0 // the storey those were last sent for
 // Where and on which storey the under blanks were last worked out.
 /mob/living/human/var/tmp/loft_under_key = null
 /mob/living/human/var/tmp/loft_under_keyed_at = 0
 // Standing still, new things on the other storeys are picked up this often.
 #define LOFT_UNDER_SIGHT_REFRESH 15
+/// Tenths of a second before a new storey's hidden things are sent once more.
+#define LOFT_UNDER_RESEND 3
 
 // Storey levels. The living see up to 25 and observers up to 60, so every
 // storey is drawn from 30 up, never at 60 (observers' own level) and never past
@@ -839,6 +842,20 @@ var/global/list/loft_treads = null
 	if ((level - 37) % 2 == 0)
 		return 6 + (level - 37) / 2
 	return -(3 + (level - 38) / 2)
+
+/// Sends this human's client anew what it hides of the other storeys.
+/mob/living/human/proc/loft_under_sight_resend()
+	if (!client || !loft_under_blanks)
+		return
+	var/list/gone = list()
+	var/list/fresh = list()
+	for (var/atom/A as anything in loft_under_blanks)
+		gone += loft_under_blanks[A]
+		var/image/blank = loft_sight_blank(A)
+		loft_under_blanks[A] = blank
+		fresh += blank
+	client.images -= gone
+	client.images += fresh
 
 /// Hides from this human what they should not see from their storey: the other storeys, and the ground under their floor or over their cellar (storey_sight_filter.dm).
 /mob/living/human/proc/loft_under_sight_update()
@@ -886,12 +903,17 @@ var/global/list/loft_treads = null
 	loft_under_keyed_at = world.time
 	var/list/hidden = storey_view_hidden(src, here, storey, earth_bound, reach, see_invisible)
 	loft_under_blanks = storey_sight_blanks_apply(client, loft_under_blanks, hidden)
+	// The client sees a new storey a tick after it is told to hide things there, and forgets what it was told of things it didn't see yet.
+	if (loft_under_seen != storey)
+		loft_under_seen = storey
+		addtimer(CALLBACK(src, PROC_REF(loft_under_sight_resend)), LOFT_UNDER_RESEND)
 	// A ladder on the one tile, under their own floor (storey_sight_filter.dm).
 	storey_ladder_images = storey_ladder_images_apply(client, storey_ladder_images, storey_view_far_ladders(here, storey, reach))
 
 /// Shows the loft storey to this human again.
 /mob/living/human/proc/loft_under_sight_clear()
 	loft_under_key = null
+	loft_under_seen = 0
 	storey_ladder_images_clear()
 	if (!loft_under_blanks)
 		return
@@ -1344,7 +1366,7 @@ var/global/list/loft_treads = null
 	L.storey_stepped(src)
 
 /mob/living/human/persistence_runtime_var(key)
-	return key == "loft_floor" || key == "loft_old_layer" || key == "loft_kept_together" || key == "loft_moved_at" || key == "loft_warned_at" || key == "loft_stairs_watch" || key == "loft_tread" || key == "loft_label" || key == "loft_wall_blanks" || key == "loft_under_blanks" || key == "aim_into_floor" || ..()
+	return key == "loft_floor" || key == "loft_old_layer" || key == "loft_kept_together" || key == "loft_moved_at" || key == "loft_warned_at" || key == "loft_stairs_watch" || key == "loft_tread" || key == "loft_label" || key == "loft_wall_blanks" || key == "loft_under_blanks" || key == "loft_under_seen" || key == "aim_into_floor" || ..()
 
 // A tile can hold a loft over the room and a crawlspace under it: give the
 // storey to ask about one of them (null: whichever piece comes first).
@@ -2375,3 +2397,4 @@ var/global/list/loft_treads = null
 #undef LOFT_CRAWL_SIGHT
 #undef LOFT_WALL_SIGHT_REFRESH
 #undef LOFT_UNDER_SIGHT_REFRESH
+#undef LOFT_UNDER_RESEND
