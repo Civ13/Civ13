@@ -888,6 +888,7 @@ def stage_keyboard():
 
 # ---------------------------------------------------------------- light, 320x320
 BIG = 320
+POOL = 68
 
 
 def beam():
@@ -926,15 +927,15 @@ def laser_fan():
 
 
 def pool():
-    """A round pool of light with no edge."""
+    """A round glow with no edge, two tiles across each way. The room's own light colours the floor and the people; a wide pool would hide them."""
     im = Image.new("RGBA", (BIG, BIG), (255, 255, 255, 0))
     px = im.load()
     mid = BIG / 2 - 0.5
     for y in range(BIG):
         for x in range(BIG):
-            r = math.hypot(x - mid, y - mid) / (BIG / 2)
+            r = math.hypot(x - mid, y - mid) / POOL
             if r < 1:
-                px[x, y] = (255, 255, 255, int(120 * (0.5 + 0.5 * math.cos(math.pi * r)) ** 1.3))
+                px[x, y] = (255, 255, 255, int(96 * (0.5 + 0.5 * math.cos(math.pi * r)) ** 1.3))
     return im
 
 
