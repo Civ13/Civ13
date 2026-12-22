@@ -212,7 +212,7 @@
 			for (var/obj/O in arcane_wards_of(H.ckey)) // arcane_ward.dm
 				var/list/owners = list()
 				for (var/key in O.arcane_ward_owners)
-					owners += "[O.arcane_ward_owners[key]] ([key])"
+					owners += "[O.arcane_ward_owners[key]][divine_staff_client(src) ? " ([key])" : ""]"
 				found["[O.name] ([O.type]): Warding for [english_list(owners)], [O.arcane_ward_charges] left, at [arcane_enchant_place(O)]"] = O
 			if (!found.len)
 				to_chat(usr, SPAN_NOTICE("[H.real_name] has no enchantments in this world."))
