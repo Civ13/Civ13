@@ -16,6 +16,7 @@
 #define TILT_RESCAN 20 // deciseconds a tile's walls and floors are kept for
 #define TILT_HALL 20 // tiles to the walls round a hall that is open to its roof
 #define TILT_HALL_STOREYS 4 // and the most storeys of galleries seen across it
+#define TILT_BRIDGE 3 // tiles to the open on both sides of somebody who stands under a walkway across it
 #define TILT_CUT 4 // rows in front of the player in which a building or wall of one storey hides them,
 #define TILT_CUT_STOREYS 3 // and the storeys more that are looked for, at TILT_CUT_MORE rows each
 #define TILT_CUT_MORE 3
@@ -333,21 +334,17 @@
 	if (storey != view_storey)
 		view_storey = storey
 		draw()
-	var/turf/inside = null
+	var/list/edges = tilt_inside()
 	var/list/own = list()
-	for (var/turf/T in tilt_inside())
-		if (!inside)
-			inside = T
+	for (var/turf/T in edges)
 		own[reader.buildings[T]] = TRUE
-	in_hall = inside && inside != centre
-	var/list/over = reader.tile_parts(centre, 0)
-	var/list/over_floors = over[3]
+	in_hall = edges.len && !isnull(hall_tile())
 	view_ceiling = storey + 1
 	if (in_hall)
-		// Open right up to the roof, as high as the galleries round it go.
-		over = reader.tile_parts(inside, 0)
-		view_ceiling = max(view_ceiling, istype(over[3]["[over[4]]"], /obj/structure/loft/built/roof_top) ? over[4] : over[4] + 1)
+		view_ceiling = max(view_ceiling, hall_ceiling(edges))
 	else
+		var/list/over = reader.tile_parts(centre, 0)
+		var/list/over_floors = over[3]
 		while (view_ceiling < over[4] && !over_floors["[view_ceiling]"])
 			view_ceiling++
 	hall_look(in_hall && !storey ? min(view_ceiling - 1, TILT_HALL_STOREYS) : 0)
@@ -463,15 +460,41 @@
 	if (fresh.len)
 		owner.images += fresh
 
+/// Returns whether T is indoors and open to the roof, with no upper floor over it.
+/datum/free_view/proc/hall_open(turf/T)
+	var/area/A = get_area(T)
+	return A && A.location == AREA_INSIDE && isnull(reader.building_level(T))
+
+/// Returns the tile the hall round the player is looked over from: their own, or the nearest open one when they stand under a walkway with open hall on both sides. Null in a room and out of doors.
+/datum/free_view/proc/hall_tile()
+	if (hall_open(centre))
+		return centre
+	if (view_storey || isnull(reader.building_level(centre)))
+		return null
+	for (var/way in list(NORTH, EAST))
+		var/turf/near = null
+		var/sides = 0
+		for (var/side in list(way, turn(way, 180)))
+			var/turf/T = centre
+			for (var/i = 1 to TILT_BRIDGE)
+				T = get_step(T, side)
+				if (!T || walled(T, 0))
+					break
+				if (hall_open(T))
+					sides++
+					if (!near || get_dist(centre, T) < get_dist(centre, near))
+						near = T
+					break
+		if (sides == 2)
+			return near
+
 /// Returns the player's own tile when it is in a building. In an indoor hall that is open to its roof, the nearest tiles of the building on each side of it. An empty list out of doors.
 /datum/free_view/proc/tilt_inside()
-	if (!isnull(reader.building_level(centre)))
-		return list(centre)
 	. = list()
-	var/area/A = get_area(centre)
-	if (!A || A.location != AREA_INSIDE)
-		return
-	var/list/ways = list(centre, centre, centre, centre)
+	var/turf/from = hall_tile()
+	if (!from)
+		return isnull(reader.building_level(centre)) ? . : list(centre)
+	var/list/ways = list(from, from, from, from)
 	for (var/i = 1 to TILT_HALL)
 		for (var/k = 1 to 4)
 			var/turf/T = ways[k]
@@ -480,6 +503,14 @@
 				. += T
 				T = null
 			ways[k] = T
+
+/// Returns the storey over the highest gallery on these tiles round a hall, which is open right up to the roof.
+/datum/free_view/proc/hall_ceiling(list/edges)
+	. = 0
+	for (var/turf/T in edges)
+		var/list/parts = reader.tile_parts(T, 0)
+		var/top = parts[4]
+		. = max(., istype(parts[3]["[top]"], /obj/structure/loft/built/roof_top) ? top : top + 1)
 
 /// Returns the walls, openings, upper floors and roof of T as the side view reads them, or null when it has none.
 /datum/free_view/proc/tilt_site(turf/T)
@@ -649,9 +680,11 @@
 			return TRUE
 	return near_ways.len > 1 && room(get_step(T, turn(corner, 180)))
 
-/// Returns whether T is open floor in the player's building.
+/// Returns whether T is open floor in the player's building, or in a hall that is open to the roof.
 /datum/free_view/proc/room(turf/T)
-	return T && !isnull(reader.building_level(T)) && cut_own[reader.buildings[T]] && !walled(T, view_storey)
+	if (!T || walled(T, view_storey))
+		return FALSE
+	return isnull(reader.building_level(T)) ? hall_open(T) : cut_own[reader.buildings[T]]
 
 /// Returns the turf one tile to a side of T on this screen.
 /datum/free_view/proc/beside(turf/T, side)
@@ -870,6 +903,7 @@ var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its 
 #undef TILT_SIDE
 #undef TILT_HALL
 #undef TILT_HALL_STOREYS
+#undef TILT_BRIDGE
 #undef TILT_UNSEEN
 #undef TILT_SEEN
 #undef TILT_REC_KEY

@@ -718,6 +718,22 @@ A three by two built hull, bow east, in a shallow bay (`code/modules/naval/hull_
 - **Saved:** course and rudder are saved; a restored course is held within 45 degrees of her bow.
 - **Outside orders:** a quarter turn ordered by an agent or sea event squares her course.
 
+## Coming in by leading marks (`harbour_approach_probe.dm`)
+
+```powershell
+./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/naval_carrier/harbour_approach_probe.dm
+```
+
+Two marks ashore and a three by two built hull (`code/modules/naval/leading_marks.dm`, `harbour_approach.dm`):
+
+- **The line:** two marks of one name, 4 to 60 tiles apart and with open water before one of them, make a channel; one, three, or two too close make none, and the mark says why.
+- **What shows:** cairn, daymark and lighthouse by day and at night, a radio beacon only with power and to a vessel with a direction finder, a hand up a mast farther.
+- **Coming in:** the CHART key sends her to the seaward end, round onto the line at slow ahead, and to the inner end, where she anchors or makes for a berth.
+- **Going round again:** off the line for good she goes back out, twice; the third time, or with the marks out of sight, she stops and anchors.
+- **Refusals:** against the wind under sail alone, a channel too short or narrow, a name not on the chart.
+
+`ship_steer_probe.dm` brings a frame ship in along a channel from her wheel.
+
 ## Frame ship free heading (`ship_steer_probe.dm`)
 
 ```powershell

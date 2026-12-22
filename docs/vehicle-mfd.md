@@ -69,7 +69,9 @@ display of M shows. It returns null when the window opened, or a refusal.
   is off the line she follows. A press on the CHART plot orders `lay` (or
   `add`) with the place in tiles from her as the page is plotted; it lays a
   draft passage (`sea_passage.dm`, `craft.chart_plan`) that "Follow the line"
-  hands to the helm.
+  hands to the helm. The channels between leading marks (`leading_marks.dm`)
+  are drawn on it, and "Come in by" one hands the helm the run in
+  (`harbour_approach.dm`).
 - Diving hulls (`code/modules/naval/hull_diving.dm`, `hull_mfd.dm`): DIVE,
   a fifth page on the tiller of a hull with ballast tanks or a diving
   station, where it only reads, and the one page of the diving station

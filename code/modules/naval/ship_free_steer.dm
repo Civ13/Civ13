@@ -60,6 +60,10 @@
 	. = ..()
 	steer_quartering = FALSE
 
+/// Returns how fast her rudder hard over swings her, in degrees a second.
+/obj/structure/vehicleparts/axis/ship/proc/ship_turn_rate()
+	return 900 / SHIP_STEER_QUARTER
+
 /// Sets the rudder from -2 (hard to port) to 2 (hard to starboard). Returns TRUE when it changed.
 /obj/structure/vehicleparts/axis/ship/proc/set_rudder(value)
 	value = clamp(round(text2num("[value]")), -2, 2)

@@ -309,7 +309,7 @@ Stand next to the wheel and click it to open the helm. A ship starts with its **
 | Control | What it does |
 | --- | --- |
 | **Rudder** | **Hard to port**, **Port rudder**, **Rudder amidships**, **Starboard rudder** and **Hard to starboard**. The rudder turns her bow round to any heading, not just north, east, south and west, but only **while she is moving**. Hard over she turns a quarter of the way round in about 6 seconds, and half over at half that rate. The rudder stays where you set it until someone moves it, so bring it amidships once she points where you want. Past halfway between two sides her hull swings round to face the nearer one, and the steering carries on. |
-| **Ctrl+click** | Standing at the wheel, Ctrl+click a spot off her deck and the helm plots a **passage** there through water she fits through, round land and other ships, tacking into the wind under sail alone. You see it marked on the water and she is steered along it leg by leg, with the rudder amidships. She keeps the speed you set. If she makes no headway for half a minute the helm plots it again. Any rudder order takes the steering back. If no passage is found she steers straight for the spot. |
+| **Ctrl+click** | Standing at the wheel, Ctrl+click a spot off her deck and the helm plots a **passage** there through water she fits through, round land and other ships, tacking into the wind under sail alone. You see it marked on the water and she is steered along it leg by leg, with the rudder amidships. She keeps the speed you set until she is near the end, then slows and stops there. Under sail alone she drops anchor. If she makes no headway for half a minute the helm plots it again. Any rudder order takes the steering back. If no passage is found she steers straight for the spot. |
 | **Turn Left / Turn Right** | Shown instead of the rudder while she tows or is towed. Turns the ship a quarter turn. This only works **while moving**, at most once every 3 seconds, and fails if another ship or obstacle is in the way. |
 | **Reverse** | Backs her (astern) on the same heading. Click again to go forwards. Only a ship with an engine has it: a ship under sail alone cannot go astern. |
 | **Anchor** | Drops or lifts the anchor. A ship can't move with the anchor down, and dropping it stops the ship within a tile. |
@@ -818,7 +818,7 @@ Click the tiller to sail:
 - **HELM:** the engine-order telegraph, a compass with her heading, a turn under way and the wind on her sails, her anchor, lights and lookout, her drives with their fuel and what the lookout sees ahead. Under sail, a band round the compass shows how well this wind drives her on each heading: thick green where she is fastest, red where her sails luff. Beside it are her pace against the best she could make on this heading, her rudder and how fast her bow swings. Following a passage, it also shows how far she is off the line and how far the next turn is. Its keys ring the telegraph, set the rudder, tack, bring her round, and drop or weigh the anchor. While the window has focus, **W**/**S** move the telegraph, **Q**/**E** bring her round to port or starboard and **A** works the anchor.
 - **HULL:** water in her bilge against what she holds before she is awash, holes, patches, seams, each compartment from bow to stern, pumps, her anchor's hold, fouling and load.
 - **WATCH:** everyone aboard and where they stand, the lookout and what they call, and the ship's work that is due.
-- **CHART:** a plot around her with the ships, boats and aircraft her lookout sees and the harbours on this sea, with a key to make for a berth. **Click the chart to lay a line there.** It goes round what lies between and tacks under sail, like a Ctrl+clicked passage, but she stays as she is until you choose **Follow the line**. Each leg shows its heading, length and time, and her outline is drawn at each turn. The shaded fan is how far off the line she could be: a better compass aboard makes it narrower. **Add places** makes your next clicks carry the line on, up to 12 places. **Anchor at the end** drops anchor there instead of only stopping.
+- **CHART:** a plot around her with the ships, boats and aircraft her lookout sees and the harbours on this sea, with a key to make for a berth. **Click the chart to lay a line there.** It goes round what lies between and tacks under sail, like a Ctrl+clicked passage, but she stays as she is until you choose **Follow the line**. Each leg shows its heading, length and time, and her outline is drawn at each turn. The shaded fan is how far off the line she could be: a better compass aboard makes it narrower. **Add places** makes your next clicks carry the line on, up to 12 places. **Anchor at the end** drops anchor there instead of only stopping. Channels between [leading marks](#leading-marks) are drawn as a dashed line, with a key to come in by each.
 
 The keys give the same orders as the tiller's menu, with the same rules.
 
@@ -1466,6 +1466,30 @@ One post takes one ship, up to 40 tiles long and 12 across. Set several posts we
 **Berthing.** Bring the ship within **20 tiles** of the post and choose **Make for a berth** at the wheel or tiller. If the post will have her, the water she is about to lie in is **marked in yellow for ten seconds**, then she slides in along the shore with her middle abreast of the post, stops and drops anchor. If not, you are told why: too far, not welcome, promised to another ship, taken, or something in the way.
 
 A moored ship holds the berth until she next moves: weigh anchor and sail and she has cast off. After a server restart she lies at anchor beside the post; make for the berth again to moor her.
+
+### Leading marks
+
+Two marks set up in line on the shore show the safe way in. Seen from the sea, a ship with the front mark right under the back one is in the channel.
+
+| Mark | Cost | Research | Seen from |
+| --- | --- | --- | --- |
+| **Cairn** | 5 stone | Ritual & Worship | 30 tiles by day |
+| **Daymark** | 6 wood and 1 rope | Primitive Construction | 45 tiles by day |
+| **Lighthouse beacon** | 4 iron | Iron Smithing | 45 tiles by day, 120 at night while it burns |
+| **Reflector lighthouse lamp** | 6 bronze | Optics & Instruments | 45 tiles by day, 200 at night while it burns |
+| **Leading radio beacon** | 6 electronics, 2 copper and 2 iron, with a wrench | Naval Aviation | Heard 150 tiles off in any weather, on a powered cable, by a ship with a **radio direction finder** aboard |
+
+An unlit mark is made out from only 8 tiles at night. Rain, mist and fog shorten all but the radio beacon, and a lookout up a mast sees them farther off.
+
+**Marking a channel:**
+
+1. Pick a line that runs out through deep water and set up two marks on it, one behind the other, between 4 and 60 tiles apart. The front one can stand up to 25 tiles from water your ship floats in.
+2. Click a daymark or radio beacon to name its channel. Right-click a cairn or lighthouse and choose **Name a Channel**. Give both marks the **same name**, and use it for no third mark.
+3. Look at either mark: it tells you whether the two make a line, and if not, why.
+
+**Coming in.** Every ship on that sea has the channel on her **CHART** display, or as **Channel** in the window of a ship's wheel. Press **Come in by** and its name. The helm takes her to the seaward end, turns in, slows down and holds her on the line. If she is well off it she goes back out and tries again, twice at most. When both marks cannot be made out she stops and anchors.
+
+At the inner end a ship with a tiller makes for a berth within 20 tiles that takes her. Otherwise she drops anchor. She needs at least 8 tiles of straight water as wide as she is long. Under sail alone she cannot come in against the wind.
 
 ### Freight contracts
 
