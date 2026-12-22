@@ -28,6 +28,15 @@ it is played:
 as for a player with a game client. A linked player with no living character in the slot they play can make one this
 way too. The wait after a death is the same as in the game.
 
+## Verifying a BYOND account on the page
+
+The page reminds anyone without a linked key that they could lose their progress, and links it for
+them: they type their BYOND name, save the code they get as the description of their BYOND profile,
+and press Check. `agent_discord_link.dm` passes this on to the bot (`POST <webhook
+address>/<server>/discord_link`), which looks at the profile and links the accounts; the rules are in
+Civilizationbot's `docs/ingame-verification.md`. The game learns the link with the next verified list,
+and a character being played then takes its slot within a minute.
+
 ## Linking a BYOND key
 
 `code/modules/accounts/discord_adoption.dm`. One person has one set of characters, whichever came

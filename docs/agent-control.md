@@ -851,6 +851,10 @@ into every region, with the token in `<root>/discordplay-token.txt`.
   logged off. A frame with `ended` says why. `start` is refused while the land
   moves to an updated server, because the save it moves is already taken; a
   player who started before that hears the warning every client gets.
+- `discord_play` with `op` `verify` needs no `watch`. It returns `linked` (the ckey verified to that
+  Discord user, or null). With `name`, and `check` once the code is in the BYOND profile, it asks the
+  bot; the reply has `busy` until a later `verify` without `name` returns `answer`
+  (`ok`, `message`, `ckey`, `code`).
 - It fails with `died` when the character on view has died, with their name in the text.
 - It fails with `watch_gone` when the watch ended or the frame was replaced,
   and otherwise like `discord_view`.

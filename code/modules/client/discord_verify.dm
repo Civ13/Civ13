@@ -64,14 +64,14 @@
 		return list("ok" = FALSE, "message" = "Verifying from this server is not set up securely yet. Use /approveme in Discord instead.")
 	return discord_verify_parse_answer(discord_bot_post(url, list("ckey" = ckey, "code" = code)))
 
-/// Posts fields to the bot as JSON with the webhook key in a header. Waits up to 15 seconds and returns the reply body, or null.
-/proc/discord_bot_post(url, list/fields)
+/// Posts fields to the bot as JSON with the webhook key in a header. Waits up to wait deciseconds and returns the reply body, or null.
+/proc/discord_bot_post(url, list/fields, wait = 150)
 	var/datum/http_request/request = new
 	request.prepare(RUSTG_HTTP_METHOD_POST, url, json_encode(fields), list("Content-Type" = "application/json", "X-Webhook-Key" = config.webhook_key))
 	request.begin_async()
-	var/deadline = world.timeofday + 150
+	var/deadline = world.timeofday + wait
 	while(!request.is_complete())
-		if(world.timeofday > deadline || world.timeofday < deadline - 300) // midnight rollover
+		if(world.timeofday > deadline || world.timeofday < deadline - wait - 150) // midnight rollover
 			break
 		sleep(1)
 	if(!request.is_complete())

@@ -85,7 +85,7 @@
 
 /// Returns what lights the way north at this hour: the sun or the pole star.
 /proc/sea_sky_guide()
-	if (time_of_day == "Night" || time_of_day == "Dark Night")
+	if (sun_is_down())
 		return map && isnum(map.sun_latitude) && map.sun_latitude < 0 ? "the southern stars" : "the pole star"
 	return "the sun"
 
