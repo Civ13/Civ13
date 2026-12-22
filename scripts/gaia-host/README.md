@@ -250,6 +250,13 @@ name different `doorman_port`s, since one service runs one doorman. The
 low-memory checks already count every world on the machine, so the groups share
 one memory budget.
 
+A group file can name such groups itself: `also_serve`, a list of absolute paths, which
+`shard_group.py add-station` fills in for the
+[persistent station](../../docs/persistent-station.md#hosting). `serve` reads it when it
+starts, so the logon task keeps its one `--group`. A group named there that cannot be read,
+or that clashes with another one, is left out and reported as `group_not_served` in
+`host-service.log`; the group that names it still runs.
+
 Every 30 seconds the service also starts any of the group's transfer agents or
 its coordinator that is not running. They stay up while their region sleeps or
 is cold, so travellers to it are journaled and handed over when it wakes.

@@ -17,6 +17,7 @@ internal sealed partial class LauncherWindow {
     private TabPage? updatesPage;
     private StatusLine? serverUpdate, botUpdate, launcherUpdate;
     private Button? serverUpdateButton, botUpdateButton, launcherUpdateButton;
+    private Label? regionsRowName;
     private string? launcherLatest; // the stable channel's version when it is newer than this launcher
     private readonly List<Button> checkButtons = [];
     private UpdateCheck? serverCheck, botCheck;
@@ -31,8 +32,9 @@ internal sealed partial class LauncherWindow {
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        Label? rowName = null;
         (StatusLine, Button) Row(string name, Func<Task> update) {
-            layout.Controls.Add(new Label { Text = name, AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 9, 12, 3) });
+            layout.Controls.Add(rowName = new Label { Text = name, AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 9, 12, 3) });
             var state = new StatusLine { Margin = new Padding(0, 6, 12, 3) };
             state.Set(Tone.Idle, Glyph.Dash, "Not checked", "");
             layout.Controls.Add(state);
@@ -51,6 +53,8 @@ internal sealed partial class LauncherWindow {
             // One check and one deploy cover every region, so the row is named for them, not for host.json's one server.
             (serverUpdate, serverUpdateButton) = Row("Regions", ServerDeploy);
             serverUpdateButton!.Text = "Save, update and restart";
+            regionsRowName = rowName;
+            ShowUpdatesGroup();
         } else if (profile.Control != null) (serverUpdate, serverUpdateButton) = Row("Server", () => HostAction("update", "Update"));
         if (profile.Bot != null) (botUpdate, botUpdateButton) = Row("Civilizationbot", UpdateBot);
         var note = new Label {
@@ -70,6 +74,12 @@ internal sealed partial class LauncherWindow {
         return page;
     }
 
+    // The regions row is for the group the Host server tab shows, so with several it carries that group's name.
+    private void ShowUpdatesGroup() {
+        if (regionsRowName != null) regionsRowName.Text = servedGroups.Count > 1
+            ? servedGroups.FirstOrDefault(served => served.Group.Config == host?.Control?.Group?.Config)?.Name ?? "Regions" : "Regions";
+    }
+
     private async Task CheckAllUpdates() {
         if (checkingUpdates || host == null) return;
         checkingUpdates = true;
@@ -84,17 +94,19 @@ internal sealed partial class LauncherWindow {
     }
 
     private async Task CheckServerUpdate() {
-        if (host?.Control is not { } control || serverUpdate == null) return;
+        if (host is not { Control: { } control } profile || serverUpdate == null) return;
         if (control.Group != null && groupScriptRunning) return; // a deploy is running; its row says so
         serverUpdate.Set(Tone.Idle, Glyph.Arc, "Checking", "");
         // A group answers for every region, so a region behind the mainland counts too.
         var answer = "";
-        serverCheck = await Check("server", () => {
+        var check = await Check("server", () => {
             var result = LocalHosting.RunCaptured(control.Group != null
                 ? LocalHosting.GroupStep(control, "check-update") : LocalHosting.ControlStep(control, "check-update"));
             answer = result.Output;
             return result;
         });
+        if (!ReferenceEquals(profile, host)) { await CheckServerUpdate(); return; } // another group is shown by now
+        serverCheck = check;
         // The Host tab's board shows the same answer per region.
         if (control.Group != null && serverCheck.Ok) regionsBehind = HostBoard.RegionsBehind(answer);
         ShowBoard();

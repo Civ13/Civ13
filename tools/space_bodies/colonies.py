@@ -24,6 +24,8 @@ import shutil
 import subprocess
 import sys
 
+from tools.procedural_maps.bodies import heights_name
+
 ROOT = Path(__file__).resolve().parents[2]
 SIDES = {'north': 'south', 'south': 'north', 'east': 'west', 'west': 'east'}
 ID = re.compile(r'^[a-z][a-z0-9_]{0,31}$')
@@ -54,6 +56,18 @@ def plan_errors(plan):
             for key in ('width', 'height'):
                 if not isinstance(colony.get(key), int) or not 64 <= colony[key] <= 400:
                     errors.append('%s %s must be 64 to 400 tiles' % (cid, key))
+    # Each map names its hill levels by its seed, so two different worlds may not
+    # share a name, and neither may one with a map the game already has.
+    named = {}
+    for cid, colony in colonies.items():
+        if not isinstance(colony, dict) or colony.get('existing') or not isinstance(colony.get('seed'), str):
+            continue
+        name = heights_name(colony)
+        world = (colony['seed'], colony.get('width'), colony.get('height'))
+        if named.setdefault(name, (cid, world))[1] != world:
+            errors.append('%s and %s need different seeds: they would share the height file %s' % (named[name][0], cid, name))
+        elif (ROOT / 'maps/heights' / name).exists() and not (ROOT / str(colony.get('map'))).exists():
+            errors.append('%s has the seed of a world that is already in the game' % cid)
     used = {}
     for link in plan.get('links', []):
         if not isinstance(link, dict):
@@ -181,6 +195,7 @@ def colonies(plan, out=None, check_only=False):
             raise ValueError('output folder must be new or empty')
         (out / 'maps').mkdir(parents=True, exist_ok=True)
         (out / 'survey').mkdir(exist_ok=True)
+        (out / 'heights').mkdir(exist_ok=True)
         work = out / 'work'
         work.mkdir()
         for cid, colony in plan['colonies'].items():
@@ -189,6 +204,8 @@ def colonies(plan, out=None, check_only=False):
             folder = generate_colony(cid, colony, work, plan.get('world', 'moon'))
             shutil.copyfile(folder / 'map.dmm', out / 'maps' / (cid + '.dmm'))
             shutil.copyfile(folder / 'survey.json', out / 'survey' / (cid + '.json'))
+            # The map names its hill levels by this file (maps/heights in the game).
+            shutil.copyfile(folder / 'heights.txt', out / 'heights' / heights_name(colony))
             maps[cid] = out / 'maps' / (cid + '.dmm')
             generated.append(cid)
     errors = edge_errors(plan, maps)

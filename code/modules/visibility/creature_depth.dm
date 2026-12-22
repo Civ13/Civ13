@@ -113,27 +113,33 @@
 /client/proc/creature_depth_centre()
 	return eye ? get_turf(eye) : null
 
-/// Returns the hidden picture this mob is drawn to while depth images show it.
-/mob/proc/creature_depth_source()
+/// Returns the direction at the top of this client's screen, to the nearest quarter.
+/client/proc/creature_depth_top()
+	return free_view ? angle2dir(free_view.quarter) : dir
+
+/// Returns the hidden picture this mob is drawn to while depth images show it, as players see it who have d at the top of their screen.
+/mob/proc/creature_depth_source(d = NORTH)
 	return render_target
 
-/// Points every depth image of this hidden mob at the picture it is drawn to now.
+/// Points every depth image of this hidden mob that a player sees at the picture it is drawn to now.
 /mob/proc/creature_depth_retarget()
 	if (!creature_depth_hidden)
 		return
-	var/source = creature_depth_source()
-	for (var/d in creature_depth_images)
-		var/image/I = creature_depth_images[d]
-		I.render_source = source
 	for (var/client/C in clients)
 		var/image/I = C.creature_depth_shown ? C.creature_depth_shown[src] : null
-		if (I && I.render_source != source)
-			I.render_source = source
+		if (I)
+			creature_depth_aim(I, C.creature_depth_top())
+
+/// Points depth image I of this hidden mob at the picture for a screen with d at the top.
+/mob/proc/creature_depth_aim(image/I, d)
+	var/source = creature_depth_source(d)
+	if (I.render_source != source)
+		I.render_source = source
 
 /// Returns a new live picture of this hidden mob, for one player or for every player turned the same way.
-/mob/proc/creature_depth_picture()
+/mob/proc/creature_depth_picture(d)
 	var/image/I = image(null, src)
-	I.render_source = creature_depth_source()
+	I.render_source = creature_depth_source(d)
 	// An image on an atom inherits its colour, alpha and transform like an overlay, but the target already has them.
 	// The mob is kept in one piece (creature_depth_hide()), and the picture apart from it, or it would be drawn into its own source.
 	I.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM | KEEP_TOGETHER | KEEP_APART
@@ -144,8 +150,10 @@
 	var/key = "[d]"
 	var/image/I = creature_depth_images ? creature_depth_images[key] : null
 	if (!I)
-		I = creature_depth_picture()
+		I = creature_depth_picture(d)
 		LAZYSET(creature_depth_images, key, I)
+	else
+		creature_depth_aim(I, d)
 	if (I.plane != plane)
 		I.plane = plane
 	var/want = creature_depth_layer(src, d)

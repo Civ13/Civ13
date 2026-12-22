@@ -34,27 +34,32 @@ wording. The field is reviewed with the PR; it is not generated from commits.
 
 The publisher runs on the push a merge makes to master, not on
 `pull_request_target` (blocked by default on public repositories from
-2026-12-02). It finds the merged PR whose merge SHA is the pushed commit, then
-refetches that PR and confirms its merge SHA and default-branch ancestry before
-sending. Pushes without a merged PR post nothing. It runs only master's own
-code, never a fork/PR head. The description is read when the run starts, so
-edit it before merging; a rerun after an edit is refused by the receipt check. Receipt IDs are `pr-NUMBER`;
-do not use this reserved prefix for manual manifests. Reruns suppress confirmed
-deliveries and block uncertain deliveries rather than risk duplicate posts.
+2026-12-02). Every run catches up: it lists the PRs merged into master in the last
+seven days, skips those with a receipt, refetches each remaining PR, confirms its
+merge SHA and default-branch ancestry, and posts its line, oldest merge first.
+It runs only master's own code, never a fork/PR head. The description is read
+when the run starts, so edit it before merging. Editing it after its line is
+posted changes nothing; adding a line to a blank field within seven days of the
+merge posts it with the next run. Receipt IDs are `pr-NUMBER`;
+do not use this reserved prefix for manual manifests. A PR with any receipt,
+sent or pending, is skipped, so nothing posts twice.
 Do not also announce the same change through the older manifest route.
 
-Both publishers retain up to 100 waiting runs in the shared concurrency queue.
-If the queue fills, GitHub cancels additional runs; it does not replace an older
-waiting run. Check cancelled **Discord PR changelog** runs after large merge
-bursts. Once the queue has room, use **Re-run all jobs** on the original cancelled
-run (or `gh run rerun RUN_ID --repo Civ13/Civ13`). This reuses the original
-push event and the same `pr-NUMBER` receipt. Reconcile a pending
-receipt as described below before rerunning; never copy the announcement into a
-new manifest or delete receipts to work around a failed run.
+The merge publisher has its own concurrency group with one running and one
+waiting run. A newer merge replaces the waiting run, so cancelled **Discord PR
+changelog** runs are normal and lose nothing: the next run posts every line still
+missing. A run every six hours picks up lines left by a failed last run, and
+re-running any **Discord PR changelog** run does the same at once. A line that
+fails validation is reported as a warning in the run and skipped. Reconcile a
+pending receipt as described below; never copy the announcement into a new
+manifest or delete receipts to work around a failed run.
+
+The manifest publisher keeps up to 100 waiting runs in the `discord-changelog`
+group (`queue: max`).
 
 Released actionlint 1.7.12 predates `concurrency.queue`. CI uses
-`node tools/changelog/check-queues.mjs` to require these two publishers' exact
-shared, non-cancelling `max` queues and reject other queue configurations. Only
+`node tools/changelog/check-queues.mjs` to require each publisher's exact
+non-cancelling group and reject other queue configurations. Only
 actionlint's unsupported-key diagnostic for this option is ignored; other
 workflow diagnostics remain errors. Remove this compatibility guard when a
 released actionlint supports the option.
@@ -136,7 +141,8 @@ A published GitHub release is not proof of live game deployment.
 
 ## Receipts, failures and reconciliation
 
-All publisher runs share concurrency group discord-changelog. A durable
+The two publishers never write the same receipt. A GitHub 409 on a receipt write
+means the branch moved and nothing was written, so it is retried. A durable
 optimistically updated receipt is reserved BEFORE every POST. Each chunk has
 a content hash and pending/sent state; confirmed messages retain Discord IDs.
 Known sent chunks are skipped on reruns, including partial completed batches.
@@ -149,7 +155,8 @@ Discord and the receipt at
 `discord-changelog-receipts:receipts/<ID>.json`. If delivered, manually record
 the actual ID and sent state after checking content/channel. If positively proven
 not delivered, remove ONLY the pending final chunk with a reviewed state commit,
-then rerun the SAME manifest. Do not blindly delete receipts. If certainty is
+then rerun the SAME manifest; for a `pr-NUMBER` receipt remove the whole file, and the
+next merge run posts it. Do not blindly delete receipts. If certainty is
 unavailable, leave blocked. This favors duplicate prevention over automatic
 availability; exactly-once delivery across GitHub and Discord is impossible.
 Success logs contain receipt/message IDs and no webhook URL.

@@ -125,8 +125,9 @@
 	var/mid_y = 0
 	var/start = 0
 	if (R.partner)
-		mid_x = (R.partner.owner.x - R.owner.x) * 16
-		mid_y = R.partner_middle()
+		var/list/off = R.partner_off()
+		mid_x = off[1] * 16
+		mid_y = off[2] * 16
 		start = R.leads ? 0 : 2
 	for (var/i = 0 to 3)
 		var/n = (i + start) % 4 + 1
