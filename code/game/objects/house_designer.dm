@@ -505,7 +505,7 @@ canvas.mk{flex:none;margin-left:2px;vertical-align:-2px}
 </div>
 <div class='ph'>Tools</div><div class='pal' id='pt'></div>
 <div id='view'><label><input type='checkbox' id='vr' checked onclick='draw()'>Show roofing</label><label><input type='checkbox' id='vb' checked onclick='draw()'>Show the storey below</label><label><input type='checkbox' id='bx' onclick='boxMode()'>Drag a box</label><label id='vml' title='Markers on the furniture of the plan'><input type='checkbox' id='vm' checked onclick='draw()'>Show markers</label></div>
-<div class='acts' style='margin-top:2px'><button id='brf' onclick='roofStorey()' title='Roofs every tile inside the walls of this storey, wall tiles included, with the picked roofing'>Roof this storey</button><button id='bcp' onclick='copyBelow()' title='Stands the walls, windows, pillars and braces of the storey below on this one'>Copy the walls below</button><button onclick='clearStorey()'>Clear storey</button><button onclick='undo()'>Undo</button><button onclick='redo()'>Redo</button></div>
+<div class='acts' style='margin-top:2px'><button id='brf' onclick='roofStorey()' title='Roofs every tile inside the walls of this storey, wall tiles included, with the picked roofing'>Roof this storey</button><button id='bcp' onclick='copyBelow()' title='Stands the walls, windows, pillars and braces of the storey below on this one'>Copy the walls below</button><button id='bpl' onclick='placePillars()' title='Stands as few pillars as hold up every roof you have drawn, on all storeys, and leaves room to walk past them'>Place pillars</button><button onclick='clearStorey()'>Clear storey</button><button onclick='undo()'>Undo</button><button onclick='redo()'>Redo</button></div>
 <div class='row' style='margin-top:3px'><span class='hint' style='white-space:nowrap'>Start from&nbsp;</span><select id='ex' style='flex:1 1 auto;min-width:0;margin-right:3px'><option value=''>-</option></select><button onclick='loadExample()' style='margin-right:8px'>Load</button><button id='brm' onclick='roomOpen()' style='flex:none;white-space:nowrap' title='Draws a furnished room from a few choices, in place of what is on the sheet'>Plan a room</button></div>
 </div>
 <div id='rm'>
@@ -748,6 +748,96 @@ for(y=1;y<=SIDE;y++)for(x=1;x<=SIDE;x++){p=pieceAt(S-1,x,y);d=kindOf(p);if(!p||d
 if(d=='door')p=masonry(S-1,x,y)?'M':'N';if(put(S,x,y,1,p))did=true;}
 if(!did){status('Nothing to copy: roof the storey below first, wall tiles included.');return;}push(before);status('');after();}
 function masonry(s,x,y){var D=[[0,-1],[0,1],[-1,0],[1,0]],i,r;for(i=0;i<4;i++){r=row(PIECES,pieceAt(s,x+D[i][0],y+D[i][1]));if(r&&r[2]!='door'&&r[3]>=4)return true;}return false;}
+// ---- Pillars ----
+// "Place pillars": the fewest it finds that hold every roof drawn, added to what is there. The rules are the server's (roof_fault_of() in
+// house_plan.dm): within reach of a support on the ground floor or under loft boards; upstairs one beside the tile or on two sides of it, each over a
+// support of the storey below. The server's checks have the last word.
+// None stands on furniture, before a door, or where it would cut off floor or furniture that can be reached now.
+function stackBase(s){while(s>1&&lofts[s])s--;return s;}
+function blocksWay(s,x,y){var u=furnAt(s,x,y);return solid(pieceAt(s,x,y))||(!!u&&marksOf({l:'u',k:u}).indexOf('blocks')>=0);}
+function pillarsFor(K){var N=SIDE*SIDE,D=[[0,-1],[0,1],[-1,0],[1,0]],pr=row(PIECES,K)[4],top=0,s,x,y,i,j,c,b,d,r,seed=7;
+function I(s,x,y){return (s-1)*N+(y-1)*SIDE+x-1;}
+function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647;}
+for(s=1;s<=STOREYS;s++)for(y=1;y<=SIDE;y++)for(x=1;x<=SIDE;x++)if(roofAt(s,x,y)||pieceAt(s,x,y))top=s;
+// What stands there already: how far each piece holds a roof (a brace lengthens its wall's reach), 0 for nothing or a piece on nothing.
+var M=top*N,reach=[],stand=[],free=[],cost=[],shut=[],needs=[],hits=[],cnt=[],two=[],on=[],comp=[],size=[],spots=[];
+for(i=0;i<M;i++){reach[i]=0;stand[i]=0;free[i]=0;cost[i]=0;hits[i]=null;on[i]=0;comp[i]=-1;}
+for(s=1;s<=top;s++)for(y=1;y<=SIDE;y++)for(x=1;x<=SIDE;x++){r=row(PIECES,pieceAt(s,x,y));if(!r)continue;i=I(s,x,y);
+if(r[3]>0){reach[i]=Math.max(reach[i],r[4]);stand[i]=1;}
+else if(r[8]){d=braceSide(s,x,y);if(d){j=I(s,x+d[0]*r[6],y+d[1]*r[6]);reach[j]=Math.max(reach[j],r[8]);}}}
+function under(s,x,y,pillars){var a,b;for(b=-1;b<=1;b++)for(a=-1;a<=1;a++)if(inGrid(x+a,y+b)&&(stand[I(s-1,x+a,y+b)]||(pillars&&on[I(s-1,x+a,y+b)])))return true;return false;}
+for(s=2;s<=top;s++)for(y=1;y<=SIDE;y++)for(x=1;x<=SIDE;x++){i=I(s,x,y);if(stand[i]&&!(isFloor(s,x,y)&&under(s,x,y,false)))stand[i]=0;}
+// The roofing to hold, by the storey whose supports hold it: the roof over a stack of lofts stands over the room at its base.
+var at2=[];for(i=0;i<M;i++)at2[i]=[];
+for(s=1;s<=top;s++){b=lofts[s+1]?s:stackBase(s);for(y=1;y<=SIDE;y++)for(x=1;x<=SIDE;x++)if(roofAt(s,x,y)){j=needs.length;needs.push([s,x,y]);two[j]=b>1&&!lofts[s+1];cnt[j]=[0,0,0,0,0,0,0,0,0];at2[I(b,x,y)].push(j);}}
+function touch(s,x,y,far){var out=[],a,b,l,m,n;for(b=-far;b<=far;b++)for(a=-far;a<=far;a++)if(inGrid(x+a,y+b)){l=at2[I(s,x+a,y+b)];m=Math.abs(a)<=1&&Math.abs(b)<=1?4:((b>0)-(b<0)+1)*3+(a>0)-(a<0)+1;for(n=0;n<l.length;n++)out.push(l[n],m);}return out;}
+for(s=1;s<=top;s++)for(y=1;y<=SIDE;y++)for(x=1;x<=SIDE;x++){i=I(s,x,y);if(stand[i]){r=touch(s,x,y,reach[i]);for(j=0;j<r.length;j+=2)cnt[r[j]][r[j+1]]++;}}
+// 0 for a tile nothing holds, 1 for one held from a single side that needs two, 2 for one that is held.
+function state(j){var c=cnt[j],n=0,k;if(c[4])return 2;for(k=0;k<9;k++)if(c[k])n++;return n>1||(n&&!two[j])?2:n;}
+// Where a pillar may stand, and what is against it: beside a wall, in front of a window, by the stairs.
+for(s=1;s<=top;s++)for(y=1;y<=SIDE;y++)for(x=1;x<=SIDE;x++){i=I(s,x,y);
+if(!blocksWay(s,x,y)&&isFloor(s,x,y)&&!(s>1&&wayUp(s-1,x,y))&&comp[i]<0&&(roofAt(s,x,y)||pieceAt(s,x,y))){c=size.length;size[c]=0;spots[c]=i;r=[[x,y]];comp[i]=c;while(r.length){b=r.pop();size[c]++;for(d=0;d<4;d++){var ax=b[0]+D[d][0],ay=b[1]+D[d][1];if(!inGrid(ax,ay))continue;j=I(s,ax,ay);if(comp[j]<0&&!blocksWay(s,ax,ay)&&isFloor(s,ax,ay)&&!(s>1&&wayUp(s-1,ax,ay))&&(roofAt(s,ax,ay)||pieceAt(s,ax,ay))){comp[j]=c;r.push([ax,ay]);}}}}
+if(pieceAt(s,x,y)||furnAt(s,x,y)||!roofAt(s,x,y)||!isFloor(s,x,y)||(s>1&&wayUp(s-1,x,y)))continue;free[i]=1;
+for(d=0;d<4;d++){var p1=pieceAt(s,x+D[d][0],y+D[d][1]),k1=kindOf(p1),k2=kindOf(pieceAt(s,x+2*D[d][0],y+2*D[d][1]));if(k1=='door')free[i]=0;for(j=2;j<5;j++)if(kindOf(pieceAt(s,x+j*D[d][0],y+j*D[d][1]))=='door')cost[i]+=2;
+if(k1=='window')cost[i]+=5;if(k1=='wall'||k1=='window')cost[i]+=4;else if(k2=='wall'||k2=='window')cost[i]+=2;
+if(k1=='stairs'||k1=='ladder'||(s>1&&wayUp(s-1,x+D[d][0],y+D[d][1])))cost[i]+=20;if(furnAt(s,x+D[d][0],y+D[d][1]))cost[i]+=1;}}
+// Furniture and stair heads somebody can step up to now.
+var keepers=[];
+for(s=1;s<=top;s++)for(y=1;y<=SIDE;y++)for(x=1;x<=SIDE;x++)if(furnAt(s,x,y)||(s>1&&wayUp(s-1,x,y)))keepers.push([s,x,y]);
+function stepUp(k){var d,a,b;for(d=0;d<4;d++){a=k[1]+D[d][0];b=k[2]+D[d][1];if(inGrid(a,b)&&comp[I(k[0],a,b)]>=0&&!on[I(k[0],a,b)])return true;}return false;}
+for(i=keepers.length-1;i>=0;i--)if(!stepUp(keepers[i]))keepers.splice(i,1);
+var mark=[],round=0;for(i=0;i<M;i++)mark[i]=0;
+function walkable(){var c,i,x,y,s,q,n,d,a,b,j,got,lost=[];for(i=0;i<keepers.length;i++)if(!stepUp(keepers[i]))return false;
+for(i=0;i<set.length;i++){c=comp[set[i]];if(c>=0)lost[c]=(lost[c]||0)+1;}
+for(c=0;c<size.length;c++){if(!lost[c]||lost[c]==size[c])continue;round++;j=spots[c];s=Math.floor(j/N)+1;
+if(on[j]){for(j=(s-1)*N;comp[j]!=c||on[j];j++);}
+q=[j];mark[j]=round;got=0;while(q.length){j=q.pop();got++;a=j%N;x=a%SIDE;y=(a-x)/SIDE;for(d=0;d<4;d++){a=x+D[d][0];b=y+D[d][1];if(a<0||b<0||a>=SIDE||b>=SIDE)continue;n=(s-1)*N+b*SIDE+a;if(comp[n]==c&&!on[n]&&mark[n]!=round){mark[n]=round;q.push(n);}}}
+if(got+lost[c]!=size[c])return false;}return true;}
+var set=[];
+function hit(i){return hits[i]||(hits[i]=touch(Math.floor(i/N)+1,i%SIDE+1,Math.floor(i%N/SIDE)+1,pr));}
+function add(i,n){var h=hit(i),j;for(j=0;j<h.length;j+=2)cnt[h[j]][h[j+1]]+=n;if(n>0){on[i]=1;set.push(i);}else{on[i]=0;set.splice(set.indexOf(i),1);}}
+// A pillar at i with the ones it needs under it, or null.
+function chain(i){var out=[i],s=Math.floor(i/N)+1,x=i%SIDE+1,y=Math.floor(i%N/SIDE)+1;if(!free[i]||on[i])return null;while(s>1&&!under(s,x,y,true)){s--;i-=N;if(!free[i]||on[i])return null;out.push(i);}return out;}
+function value(l){var v=0,n,h,j,b;for(n=0;n<l.length;n++){h=hit(l[n]);for(j=0;j<h.length;j+=2){b=state(h[j]);if(b==2)continue;cnt[h[j]][h[j+1]]++;v+=state(h[j])-b;cnt[h[j]][h[j+1]]--;}}return v;}
+function wanting(){var j,n=0;for(j=0;j<needs.length;j++)if(state(j)<2)n++;return n;}
+function fill(noise,most){var banned={},i,l,v,best,bv,n;while(set.length<most){best=null;bv=0;
+for(i=0;i<M;i++){if(!free[i]||on[i]||banned[i])continue;l=chain(i);if(!l)continue;v=value(l);if(!v)continue;v=v/l.length-cost[i]*0.15+rnd()*noise;if(!best||v>bv){best=l;bv=v;}}
+if(!best)return;for(n=best.length-1;n>=0;n--)add(best[n],1);if(!walkable()){for(n=0;n<best.length;n++)add(best[n],-1);banned[best[0]]=1;}}}
+function stands2(){var n,i;for(n=0;n<set.length;n++){i=set[n];if(i>=N&&!under(Math.floor(i/N)+1,i%SIDE+1,Math.floor(i%N/SIDE)+1,true))return false;}return true;}
+// Takes off every pillar the roof does without, the worst placed first.
+function prune(){var l=set.slice(),n,j,h,ok;l.sort(function(a,b){return cost[b]-cost[a]||b-a;});for(n=0;n<l.length;n++){h=hit(l[n]);ok=[];for(j=0;j<h.length;j+=2)ok.push(state(h[j]));add(l[n],-1);for(j=0;j<h.length;j+=2)if(state(h[j])<ok[j/2])break;if(j<h.length||!stands2())add(l[n],1);}}
+// Fewest first; then out on the floor, in few straight lines, none crowding another, and evenly: near every tile they hold.
+function score(){var n,m,v=0,X={},Y={},l=0,i,x,y,e=0,P=[],d,t;for(n=0;n<set.length;n++){i=set[n];v+=cost[i];x=i%SIDE+1;y=Math.floor(i%N/SIDE)+1;s=Math.floor(i/N)+1;if(!X[x]){X[x]=1;l++;}if(!Y[y]){Y[y]=1;l++;}
+for(m=0;m<P.length;m++)if(P[m][0]==s&&Math.max(Math.abs(P[m][1]-x),Math.abs(P[m][2]-y))<3)v+=20;P.push([s,x,y]);}
+for(n=0;n<needs.length;n++){t=needs[n];d=50;for(m=0;m<P.length;m++)if(P[m][0]==t[0])d=Math.min(d,(P[m][1]-t[1])*(P[m][1]-t[1])+(P[m][2]-t[2])*(P[m][2]-t[2]));e+=d;}
+return wanting()*1e6+set.length*1000+v+l*3+8*e/needs.length;}
+function clear(){while(set.length)add(set[set.length-1],-1);}
+function use(l){var n;clear();l=l.slice().sort(function(a,b){return a-b;});for(n=0;n<l.length;n++)add(l[n],1);}
+var best=[],bs=score(),v,tries,n,a,l;if(!wanting())return {add:[],left:0};
+function keep(){var v=score();if(v<bs){bs=v;best=set.slice();return true;}return false;}
+// Plain grids over the box of what is wanting, then changes to the best so far.
+var x0=99,x1=0,y0=99,y1=0,X=[],Y=[];for(j=0;j<needs.length;j++)if(state(j)<2){x0=Math.min(x0,needs[j][1]);x1=Math.max(x1,needs[j][1]);y0=Math.min(y0,needs[j][2]);y1=Math.max(y1,needs[j][2]);}
+function lines(a,b){var out=[],seen={},k,m,i,l;for(k=1;k<=6;k++)for(m=0;m<4;m++){l=[];for(i=0;i<k;i++)l.push(k==1?Math.floor((a+b)/2)+(m==1?1:0):Math.round(a+m+i*(b-a-2*m)/(k-1)));if(k>1&&(b-a-2*m)<2*(k-1))continue;if(!seen[l]){seen[l]=1;out.push(l);}}return out;}
+X=lines(x0,x1);Y=lines(y0,y1);fill(0,60);prune();keep();
+var grids=[];for(a=0;a<X.length;a++)for(b=0;b<Y.length;b++)grids.push([X[a],Y[b]]);grids.sort(function(p,q){return p[0].length*p[1].length-q[0].length*q[1].length;});
+for(n=0;n<grids.length;n++){if(grids[n][0].length*grids[n][1].length>(bs<1e6?best.length:60))break;clear();
+for(s=1;s<=top;s++)for(a=0;a<grids[n][0].length;a++)for(b=0;b<grids[n][1].length;b++){i=I(s,grids[n][0][a],grids[n][1][b]);if(free[i]&&(s==1||under(s,grids[n][0][a],grids[n][1][b],true)))add(i,1);}
+if(!walkable())continue;if(!wanting()){prune();keep();}}
+var now=best.slice(),ns=bs;
+for(tries=0;tries<40&&best.length>1;tries++){use(now);n=1+Math.floor(rnd()*Math.min(4,Math.max(1,now.length-1)));i=now[Math.floor(rnd()*now.length)];
+// A few that stand near one another come off together, on every storey, and the gap is filled another way.
+l=now.slice().sort(function(p,q){function far(t){return Math.max(Math.abs(t%SIDE-i%SIDE),Math.abs(Math.floor(t%N/SIDE)-Math.floor(i%N/SIDE)));}return far(p)-far(q)||p-q;}).slice(0,n*top);
+for(a=0;a<l.length;a++)add(l[a],-1);for(a=set.length-1;a>=0;a--)if(!stands2()&&set[a]>=N)add(set[a],-1);
+fill(6,now.length+1);prune();v=score();if(v<=ns+(rnd()<0.1?1000:0)){now=set.slice();ns=v;}keep();}
+use(best);n=[];for(i=0;i<needs.length;i++)if(state(i)<2)n.push(needs[i]);
+return {add:best.map(function(i){return [Math.floor(i/N)+1,i%SIDE+1,Math.floor(i%N/SIDE)+1];}),left:n.length};}
+// Puts them up: the picked pillar when it is one that holds a roof, else roof supports, or stone pillars where a house is too tall for timber.
+function placePillars(){var before=snap(),k,s,top=0,K='',r=cur.l=='p'?row(PIECES,cur.k):null,A,i,did=0,t;for(k in cells){s=+k.split(',')[0];if(s>0&&cells[k][2])top=Math.max(top,s);}
+if(!top){status('Draw the roofing first: pillars go where a roof needs them.');return;}
+if(r&&r[2]=='pillar'&&r[4]>0&&r[3]>=top)K=r[0];for(i=0;!K&&i<PIECES.length;i++)if(PIECES[i][2]=='pillar'&&PIECES[i][4]>0&&PIECES[i][3]>=top)K=PIECES[i][0];if(!K)return;
+A=pillarsFor(K);for(i=0;i<A.add.length;i++){t=A.add[i];if(put(t[0],t[1],t[2],1,K))did++;}if(did){push(before);after();}
+t=several(A.left,'roof tile')+(A.left==1?' still needs':' still need')+' holding up: see the checks.';
+status(did?'Placed '+several(did,row(PIECES,K)[1])+'.'+(A.left?' '+cap(t):''):A.left?cap(t):'Every roof is held up already.');}
 function clearStorey(){var k,before=snap(),did=false,i;for(k in cells)if(k.indexOf(S+',')==0){delete cells[k];did=true;}for(i=notes.length-1;i>=0;i--)if(notes[i][0]==S){notes.splice(i,1);did=true;}if(!did)return;push(before);status('');after();}
 function load(sheet){var i,t;$('nm').value=sheet[0];cells={};notes=[];for(i=0;i<sheet[1].length;i++){t=sheet[1][i];if(inGrid(+t[1],+t[2]))cells[key(+t[0],+t[1],+t[2])]=[t[3]||'',t[4]||'',t[5]||'',t[4]?'':(t[6]||'')];}
 for(i=0;i<(sheet[2]||[]).length;i++){t=sheet[2][i];notes.push([+t[0],+t[1],+t[2],t[3]+'']);}
