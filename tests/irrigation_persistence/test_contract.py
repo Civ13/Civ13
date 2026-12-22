@@ -154,7 +154,9 @@ class HookScope(unittest.TestCase):
         self.assertIn('if(ispath(type, /turf/floor))\n\t\t\t\t\t\tvalidate_saved_irrigation(E, version)', validation)
         # Both ways a floor is restored reset it before its saved fields decode.
         first, second = (match.start() for match in re.finditer(r'restored_floor\.irrigation_prepare_load\(\)', LOADING))
-        self.assertLess(first, LOADING.index('for(var/v in savefile.dir)', first))
+        entry = LOADING.index('/map_storage/proc/Load_Entry(')
+        self.assertLess(entry, first)
+        self.assertLess(first, LOADING.index('load_entry_fields(', entry))
         self.assertLess(second, LOADING.index('for(var/v in fields)', second))
         functions = (ROOT / 'code/modules/persistence/functions.dm').read_text()
         # The one load that clears the map checks the whole save first.
