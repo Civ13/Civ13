@@ -184,6 +184,16 @@ var/damage_probe_power = TRUE
 	damage_probe_check(C.sea_dived() && C.course_sea_speed() == 1, "dived, the sea's set and swell leave her pace alone ([C.course_sea_speed()])")
 	var/list/floor = sea_dived_floor_hidden(hand, locate(7, 5, 3), 7)
 	damage_probe_check(floor[locate(7, 5, 3)] && floor[locate(3, 3, 3)] && !floor[locate(8, 5, 3)] && floor.len <= length(C.body.cells()), "her crew do not see the ground under her own tiles, and still see past her side ([floor.len] tiles)")
+	// Walking her decks dived, a wall stops them as it does on the surface.
+	hand.forceMove(locate(5, 5, 3))
+	aloft_mark(hand, C)
+	var/obj/structure/hull_bulkhead/wall = new(locate(6, 5, 3))
+	aloft_mark(wall, C)
+	damage_probe_check(wall.density && !hand.sea_dived_step(EAST) && hand.loc == locate(5, 5, 3), "dived, her crew cannot walk into a wall")
+	qdel(wall)
+	damage_probe_check(hand.sea_dived_step(EAST) && hand.loc == locate(6, 5, 3), "and walk on once it is gone")
+	hand.forceMove(locate(7, 5, 3))
+	aloft_mark(hand, C)
 	// A gliding wall is listed on the next tile over as well: it hides things from its own tile only.
 	var/list/deck = list()
 	deck[hand] = list(0, 0)

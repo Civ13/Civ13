@@ -18,6 +18,10 @@
 	var/dirty = TRUE
 	var/last_policy
 	var/last_refresh = -1
+	// What the hull under the viewer carries (los_deck), or null. Her deck is
+	// drawn off her tiles, so black laid on the tiles would stand still while
+	// she slides over it: the hidden parts of her deck are black themselves.
+	var/list/deck
 
 /datum/los_presenter/New(client/C, datum/los_context/V)
 	..()
@@ -118,7 +122,14 @@
 	I.override = TRUE
 	I.mouse_opacity = 0
 	I.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM
-	if(isturf(A))
+	var/black = isturf(A)
+	if(deck)
+		if(black && los_deck_floor(deck, A))
+			black = FALSE
+			I.overlays += los_weather_cut()
+		else if(istype(A, /obj/covers) && deck[A])
+			black = TRUE
+	if(black)
 		I.icon = 'icons/turf/areas.dmi'
 		I.icon_state = "black"
 		I.plane = A.plane
@@ -187,6 +198,10 @@
 		// black out the screen or publish a partial fresh geometry decision.
 		dirty = TRUE
 		return FALSE
+	// Masks made for a deck at rest do not fit one under way, nor the reverse.
+	if((deck && !S.deck) || (S.deck && !deck))
+		images = list()
+	deck = S.deck
 	var/list/next = list()
 	var/list/next_owned = list()
 	// Keyed set: membership is checked for every movable in the viewport, so a

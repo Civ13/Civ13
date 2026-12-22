@@ -63,7 +63,16 @@
 	return TRUE
 
 /datum/vehicle_offset/hull/commit(dir)
-	return craft ? craft.offset_commit(dir) : FALSE
+	if (!craft || !craft.offset_commit(dir))
+		return FALSE
+	// Her parts moved one by one: her crew's sight is worked out once more, now
+	// that all of her is there. A dived boat has done it (sea_dived_redraw).
+	if (craft && !craft.sea_dived())
+		for (var/mob/living/human/H in carried)
+			if (H.client)
+				H.client.los_dirty = TRUE
+				H.client.reconcile_geometric_los()
+	return TRUE
 
 // Carries everything aboard her and drops what has left her. Her planks come
 // first, so a newcomer is judged by the deck as it is drawn: someone whose
@@ -136,6 +145,13 @@
 	var/left = (A.x - T.x) * 32 + stand[1] + A.bound_x
 	var/bottom = (A.y - T.y) * 32 + stand[2] + A.bound_y
 	return left >= 32 || left + A.bound_width <= 0 || bottom >= 32 || bottom + A.bound_height <= 0
+
+/// Returns the plank carried in deck (los_deck) that floors T, or null.
+/proc/los_deck_floor(list/deck, turf/T)
+	for (var/obj/covers/C in T)
+		if (C.loc == T && deck[C])
+			return C
+	return null
 
 /datum/craft/Destroy()
 	. = ..()
