@@ -20,11 +20,12 @@ def body(signature):
 class SetupWindow(unittest.TestCase):
     def test_only_the_owner_reaches_the_window(self):
         state = body('/datum/topic_state/character_setup/can_use_topic(var/src_object, var/mob/user)')
-        self.assertIn('user.client.prefs != P', state)
+        self.assertIn('!P.setup_viewer(user)', state)
         self.assertIn('return STATUS_CLOSE', state)
         act = body('/datum/preferences/ui_act(action, list/params, mob/user, datum/nanoui/ui)')
-        owner = act.index('if (!user || !user.client || user.client.prefs != src)\n\t\treturn')
+        owner = act.index('if (!setup_viewer(user))\n\t\treturn')
         self.assertLess(owner, act.index('setup_settings_act('))
+        self.assertIn('return user.client ? user.client.prefs == src : discord_lobby(user)?.setup == src', body('/datum/preferences/proc/setup_viewer(mob/user)'))
         # A living character changes settings only.
         self.assertLess(act.index('setup_settings_act('), act.index('if (setup_locked(user))\n\t\treturn'))
         self.assertLess(act.index('if (setup_locked(user))\n\t\treturn'), act.index('switch (action)'))

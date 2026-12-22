@@ -32,6 +32,12 @@
   <div id="stage">
     <canvas id="view" width="480" height="480" tabindex="0" role="img" aria-label="The area around your character"></canvas>
     <p id="note" role="status">Connecting to the game</p>
+    <div id="birth" hidden>
+      <h2>New character</h2>
+      <p>Set up your character in the window, then start. Its body and traits stay the same for its whole life.</p>
+      <p id="birth-said" role="alert"></p>
+      <div class="row"><button id="join">Start playing</button><button id="setup" class="plain">Character setup</button><button id="leave" class="plain">Cancel</button></div>
+    </div>
   </div>
   <aside id="side">
     <div id="log" role="log" aria-label="Chat"></div>

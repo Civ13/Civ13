@@ -91,6 +91,23 @@ class SharedRecords(unittest.TestCase):
         self.assertEqual(1, self.coordinator.db.execute('SELECT COUNT(*) FROM player_record').fetchone()[0])
         self.assertEqual(1, self.index()['players']['bob']['notes'])
 
+    def test_a_discord_character_without_a_ckey_is_published_and_adopted(self):
+        key = 'd:123456789012345678'
+        self.assertTrue(self.send('alpha', record(1, ckey=key, kind='character_named', body={'slot': 1, 'name': 'Ada'}),
+                                  record(2, ckey=key, kind='ban', body={'scope': 'game', 'until': '0'}))['ok'])
+        self.assertFalse(self.send('alpha', record(3, ckey='d:12'))['ok'])
+        self.coordinator.records_once(NOW)
+        self.assertEqual(2, len(read(os.path.join(self.shared, 'players', 'd', key.replace(':', '-') + '.json'))['records']))
+        self.assertEqual(key, read(os.path.join(self.shared, 'bans.json'))['bans'][0]['ckey'])
+        self.assertEqual(({}, []), (self.index()['adopted'], self.index()['retired']))
+        self.send('beta', record(4, kind='character_retired', body={'owner': '@2bob', 'name': 'Bea'}),
+                  record(5, kind='character_adopted', body={'owner': key, 'slot': 2, 'name': 'Ada'}))
+        self.coordinator.records_once(NOW + 1)
+        self.assertEqual(({key: ['bob', 2]}, ['@2bob']), (self.index()['adopted'], self.index()['retired']))
+        self.send('beta', record(6, kind='revoke', body={'target': rid(5)}))
+        self.coordinator.records_once(NOW + 2)
+        self.assertEqual({}, self.index()['adopted'])
+
     def test_dm_sends_times_as_digit_strings(self):
         self.assertTrue(self.send('alpha', dict(record(1, kind='ban', body={'scope': 'game', 'until': str(NOW + 60)}),
                                                 at=str(NOW - 5)))['ok'])

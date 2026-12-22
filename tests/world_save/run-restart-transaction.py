@@ -27,6 +27,9 @@ var/datum/fixture_tdm_battle/tdm_battle = null
 /datum/fixture_map_turn/proc/click(atom/object, params)
 	return null
 /client/var/datum/fixture_map_turn/orbit_map_turn = null
+/datum/shared_records/proc/refresh(force = FALSE)
+	return
+var/datum/shared_records/shared_records = new
 """
 
 

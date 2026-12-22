@@ -60,6 +60,10 @@ var/global/datum/shared_records/shared_records = new
 	var/snapshots_read = FALSE // TRUE once the snapshot files were read at startup
 	var/list/watches = null // snapshot file name = its background reader (async_files.dm)
 
+/// Returns who a record is about: a ckey, or "d:<Discord id>" for someone without one.
+/proc/record_account(who)
+	return is_account_key(who) ? who : ckey(who)
+
 // The folder the coordinator writes, beside the region folders.
 /// Returns the storage folder used for shared records, shared across regions when linked.
 /datum/shared_records/proc/root()
@@ -197,7 +201,7 @@ var/global/datum/shared_records/shared_records = new
 // copy made on several regions is stored once. Returns the record, or null.
 /// Adds a record of kind with body for ckey, written by author. Returns the record, or null if invalid.
 /datum/shared_records/proc/add(ckey, kind, list/body, author = "", rank = "", id = null)
-	ckey = ckey(ckey)
+	ckey = record_account(ckey)
 	if (!length(ckey) || length(ckey) > 32 || !kind_valid(kind))
 		return null
 	if (!islist(body))
@@ -227,6 +231,8 @@ var/global/datum/shared_records/shared_records = new
 	journal += list(record)
 	if (!hold_save)
 		save_journal()
+	if (kind in list("character_adopted", "character_retired", "revoke"))
+		owner_keys_refresh() // discord_adoption.dm
 	return record
 
 // Revokes a record (from records_for() or add()). Returns the revoke record.
@@ -273,6 +279,8 @@ var/global/datum/shared_records/shared_records = new
 		if (background && start_background_snapshot(name))
 			continue
 		take_snapshot(name, read_json("[root()][name].json"))
+	if (!snapshots_read)
+		owner_keys_refresh() // from this world's own records, when there is no index yet
 	snapshots_read = TRUE
 	settle_snapshots()
 
@@ -314,6 +322,7 @@ var/global/datum/shared_records/shared_records = new
 				return FALSE
 			index_text = text
 			index = decoded
+			owner_keys_refresh() // discord_adoption.dm
 		if ("bans")
 			if (text == bans_text)
 				return TRUE
@@ -416,7 +425,7 @@ var/global/datum/shared_records/shared_records = new
 
 /// Returns a summary list for ckey: note, warning and ban counts, watch state and hours played.
 /datum/shared_records/proc/summary(ckey)
-	ckey = ckey(ckey)
+	ckey = record_account(ckey)
 	refresh()
 	var/list/players = islist(index["players"]) ? index["players"] : list()
 	var/list/known = islist(players[ckey]) ? players[ckey] : list()
@@ -455,9 +464,10 @@ var/global/datum/shared_records/shared_records = new
 
 /// Returns every record stored for ckey, read from disk.
 /datum/shared_records/proc/records_for(ckey)
-	ckey = ckey(ckey)
+	ckey = record_account(ckey)
 	. = list()
-	var/text = read_json("[root()]players/[copytext(ckey, 1, 2)]/[ckey].json")
+	var/file = replacetext(ckey, ":", "-") // no file name may hold a colon
+	var/text = read_json("[root()]players/[copytext(file, 1, 2)]/[file].json")
 	if (istext(text))
 		var/list/decoded = null
 		try
@@ -486,7 +496,7 @@ var/global/datum/shared_records/shared_records = new
 
 /// Returns the active bans for ckey of the given scope.
 /datum/shared_records/proc/active_bans(ckey, scope = "game")
-	ckey = ckey(ckey)
+	ckey = record_account(ckey)
 	if (!length(ckey))
 		return list()
 	return active_bans_matching(ckey, scope)
@@ -638,7 +648,7 @@ var/global/datum/shared_records/shared_records = new
 // Records one ckey, IP and computer id seen together (once per combination).
 /// Records a new connection (ip and computer id) for ckey if not known yet. Returns the record or null.
 /datum/shared_records/proc/note_connection(ckey, ip, cid)
-	ckey = ckey(ckey)
+	ckey = record_account(ckey)
 	ip = istext(ip) ? ip : ""
 	cid = istext(cid) ? cid : ""
 	if (!length(ckey) || connection_known(ckey, ip, cid))
@@ -662,13 +672,27 @@ var/global/datum/shared_records/shared_records = new
 			return seen[want]
 	return null
 
+/// Returns every account seen with the computer id cid, on any region.
+/datum/shared_records/proc/accounts_with(cid)
+	. = list()
+	if (!istext(cid) || !length(cid) || cid == "nil")
+		return
+	refresh()
+	for (var/list/seen in connections)
+		if (islist(seen) && seen["cid"] == cid)
+			. |= seen["ckey"]
+	for (var/list/record in load_journal())
+		var/list/body = record["body"]
+		if (record["kind"] == "connection" && islist(body) && body["cid"] == cid)
+			. |= record["ckey"]
+
 /// Returns TRUE when ckey is on the watchlist.
 /datum/shared_records/proc/watched(ckey)
 	return summary(ckey)["watch"]
 
 /// Returns the hours played recorded for ckey.
 /datum/shared_records/proc/playtime_hours(ckey)
-	ckey = ckey(ckey)
+	ckey = record_account(ckey)
 	refresh()
 	var/list/players = islist(index["players"]) ? index["players"] : list()
 	var/list/known = players[ckey]

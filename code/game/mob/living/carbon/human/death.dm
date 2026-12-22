@@ -518,6 +518,9 @@
 					client.next_normal_respawn = world.realtime + normal_respawn_delay
 					if (map.gamemode != "Hardcore")
 						to_chat(client, RESPAWN_MESSAGE)
+	else if (discord_play_session(src) && processes.client) // the same wait for a player on the page inside Discord
+		processes.client.logged_next_normal_respawns[owner_key_account(persistence_owner_ckey)] = world.realtime + normal_respawn_delay
+	if (client)
 		spirit_bind(src) // spirit_wait.dm: persistent worlds only
 
 

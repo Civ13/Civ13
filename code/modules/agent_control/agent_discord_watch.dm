@@ -17,6 +17,7 @@
 
 /datum/agent_discord_watch
 	var/id
+	var/device // the page's device id (agent_discord_entry.dm)
 	var/last_read = 0
 	var/tmp/mob/living/human/watched_body // whom it shows
 	var/told = 0 // how much of their play it was sent (agent_discord_play.dm)
@@ -34,6 +35,7 @@
 	var/datum/agent_view_dump/dump
 	var/sent_appearances = 0
 	var/sent_icons = 0
+	var/lobby_shown = FALSE // the setup page was sent (agent_discord_lobby.dm)
 
 /// Starts numbering appearances, icons and things from one again.
 /datum/agent_discord_watch/proc/start_over()
@@ -212,6 +214,7 @@
 		if (world.time - old.last_read > DISCORD_WATCH_IDLE)
 			discord_watches -= key
 	var/datum/agent_discord_watch/W = discord_watches[id]
+	var/datum/agent_discord_watch/before = W
 	if (!isnull(req["watch"]) && (!W || text2num("[req["watch"]]") != W.id))
 		agent_fail("watch_gone", "That watch has ended.")
 	var/part = round(text2num("[req["part"]]") || 1)
@@ -219,15 +222,43 @@
 		if (isnull(req["watch"]) || !W.text || text2num("[req["frame"]]") != W.frame)
 			agent_fail("watch_gone", "That frame was replaced.")
 	else
-		var/mob/living/human/H = agent_discord_view_subject(id, req)
+		var/fresh = isnull(req["watch"]) && req["new"] // the player wants to make a character (agent_discord_lobby.dm)
+		if (isnull(req["watch"]) && !req["ckey"])
+			var/pending = discord_character_settle_for(id) // discord_adoption.dm
+			if (pending && (fresh || !agent_discord_view_body(agent_discord_player_accounts(id))))
+				agent_fail("refused", pending)
+		var/mob/living/human/H = isnull(req["watch"]) ? null : W.watched_body
+		if (H?.stat == DEAD)
+			agent_fail("died", "[H.real_name] has died.")
+		if (fresh)
+			H = null
+		else if (!isnull(req["watch"]) && W.lobby_shown)
+			H = W.watched_body // the character made on this page
+			if (H && (QDELETED(H) || H.stat == DEAD || !discord_play_owned(id, H, H.persistence_owner_ckey)))
+				agent_fail("absent", "That character is not living in this land.")
+		else
+			H = agent_discord_view_subject(id, req)
 		if (isnull(req["watch"]))
+			var/device = discord_device(req["device"])
+			var/list/ban = discord_ban(id, device, watching = TRUE)
+			if (ban)
+				agent_fail("banned", discord_ban_text(ban))
 			W = new
 			W.id = ++discord_watch_id
+			W.device = device
+			W.last_read = world.time
+			if (fresh)
+				discord_lobby_open(id, W, req["ask"] ? TRUE : FALSE)
+				if (discord_watches[id] && discord_watches[id] != before)
+					agent_fail("watch_gone", "That watch has ended.") // opened again meanwhile
 			W.start_over()
 			discord_watches[id] = W
-			audit_read(A, "discord_watch", "[id] is watching [H.real_name] ([H.persistence_owner_ckey || H.ckey])")
+			audit_read(A, "discord_watch", H ? "[id] is watching [H.real_name] ([H.persistence_owner_ckey || H.ckey])" : "[id] is making a character")
 		W.last_read = world.time
-		if (W.watched_body != H)
+		var/datum/agent_character/discord/lobby/L = H ? null : discord_lobby_of(id)
+		if (!H && (!L || !L.still_playing()))
+			agent_fail("closed", W.ended || "Character setup was closed.")
+		if (H && W.watched_body != H)
 			SET_WEAK_ON(W, watched_body, H)
 		var/datum/agent_character/discord/play = discord_play_session(H)
 		if (play && play.discord != id)
@@ -236,8 +267,9 @@
 			play.page_seen = world.time
 			if (!play.still_playing())
 				play = null
+		L?.page_seen = world.time
 		W.frame++
-		W.text = W.next_frame(H, play)
+		W.text = L ? W.lobby_frame(L) : W.next_frame(H, play)
 		if (!W.text)
 			return list("watch" = W.id, "same" = TRUE)
 		if (length(W.text) > DISCORD_WATCH_MAX_BYTES)
