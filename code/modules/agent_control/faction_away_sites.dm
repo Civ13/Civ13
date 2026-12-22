@@ -85,7 +85,7 @@
 			line += used[(y - 1) * w + x] ? 1 : 0
 			sum[y * (w + 1) + x + 1] = sum[(y - 1) * (w + 1) + x + 1] + line
 
-/// Marks land that is spoken for: stockpiles, other people's plots, and places chosen for workshops.
+/// Marks land that is spoken for: stockpiles, other people's plots, the bays of the faction's workshops, and places chosen for new ones.
 /datum/away_ground/proc/keep_off(list/used, faction)
 	var/list/stores = map.stockpile_state()
 	for (var/other in stores)
@@ -104,6 +104,9 @@
 	for (var/list/row in map.faction_plans(faction))
 		if (row["kind"] == "works" && row["z"] == z && row["built"] < row["wanted"])
 			mark(used, row["x"] - 1, row["y"] - 1, row["x"] + AWAY_SITE_BAY, row["y"] + AWAY_SITE_BAY)
+	for (var/obj/structure/car_workshop/W in map.faction_works_standing(faction))
+		if (W.z == z)
+			mark(used, W.x - 1, W.y - 1, W.x + AWAY_SITE_BAY, W.y + AWAY_SITE_BAY)
 
 /datum/away_ground/proc/mark(list/used, x1, y1, x2, y2)
 	for (var/y in max(y1, y0) to min(y2, y0 + h - 1))
@@ -419,6 +422,8 @@
 /datum/agent_character/disconnect/away/proc/order_shortage(list/row)
 	var/mob/living/human/H = body
 	if (row["kind"] != "works")
+		if (faction_runway_size(row["code"]) && !crafting_recipe_allowed(H, "[/obj/covers/roads/modern/runway]"))
+			return "Waiting for a member who knows how to lay a runway."
 		return find_order_item(row) ? null : "Waiting for a blank design sheet, or planks to make one, in a stockpile."
 	var/type = faction_works_type(row["code"])
 	var/list/missing = type == /obj/structure/slipway ? null : car_workshop_prototype(type).missing_research(H)

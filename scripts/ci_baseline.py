@@ -2408,7 +2408,7 @@ SUITES = {
     # Away workers who find places for orders (the native probe is in the same folder).
     'faction_away_orders': {'files': ('tests/faction_away_orders/test_source.py',),
         'paths': ('tests/faction_away_orders/', 'code/modules/agent_control/faction_away_sites.dm',
-            'code/game/mob/groups/faction_orders.dm'), 'shared_paths': (
+            'code/game/mob/groups/faction_orders.dm', 'code/game/mob/groups/faction_runways.dm'), 'shared_paths': (
             'code/modules/agent_control/faction_away_jobs.dm', 'code/game/mob/groups/faction_plans.dm',
             'code/game/objects/house_plan_pegs.dm', 'code/game/objects/items/stacks/stack.dm',
             'config/crafting/material_recipes_global.txt')},

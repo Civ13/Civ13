@@ -29,9 +29,12 @@
 	var/list/asked = map.faction_plans("Eagles")[1]
 	build_p_check(asked["status"] == "proposed" && asked["total"] == 48 && findtext(faction_plan_text(asked), "48 stone") && !findtext(faction_plan_text(asked), "copy of the sheet"), "which waits: [faction_plan_text(asked)]")
 	build_p_check(!faction_runway_size("C13RUNWAY/9x9") && faction_runway_size(asked["code"])[2] == 16, "only the sizes offered count")
-	// Ground: a wall of water leaves the strip only its way north to south beside the hangar.
+	// A pond in the south-west, and a hangar in the south-east whose bay stays free.
 	for (var/turf/T in block(locate(1, 1, 1), locate(20, 9, 1)))
 		T.ChangeTurf(/turf/floor/beach/water, FALSE, FALSE)
+	var/obj/structure/car_workshop/hangar/hangar = new(locate(22, 12, 1))
+	faction_works_built(W, hangar)
+	build_p_check(length(map.faction_works_standing("Eagles", /obj/structure/car_workshop/hangar)) == 1, "the faction has a hangar")
 	build_p_stock(/obj/item/stack/material/woodplank, 5, 13, 20)
 	for (var/i in 1 to 3)
 		build_p_stock(/obj/item/stack/material/stone, 20, 13 + i, 21)
@@ -56,6 +59,9 @@
 		if (istype(M.loc, /turf/floor/beach/water) || M.share_civ != "Eagles")
 			build_p_check(FALSE, "a peg stands wrong at [M.x],[M.y]")
 	build_p_check((x2 - x1 == 15 && y2 - y1 == 2) || (x2 - x1 == 2 && y2 - y1 == 15), "in one straight strip: [x1],[y1] to [x2],[y2]")
+	build_p_check(x2 < 21 || y2 < 11 || y1 > 19, "clear of the hangar's bay")
+	var/middle = get_dist(locate(round((x1 + x2) / 2), round((y1 + y2) / 2), 1), hangar)
+	build_p_check(middle <= 14, "near the hangar: [middle]")
 	build_p_check(faction_plan_can_move(asked), "the leader can still turn it down")
 	runway_p_run(W, asked, 170 SECONDS, TRUE)
 	var/laid = 0

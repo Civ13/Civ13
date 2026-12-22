@@ -150,6 +150,8 @@ Members can post design sheets on the work board, so everyone knows what the fac
 
 **Ordering a workshop.** **Order a workshop** asks for an automobile workshop, aircraft hangar, airship yard, submarine pen, shipyard office or slipway. It counts as built when any member builds one.
 
+**Ordering a runway.** **Order a runway** asks for a strip 3 by 16, 5 by 24 or 5 by 32 tiles, at 1 stone a tile. A member [working while away](#building-while-away) chooses the ground and pegs it out. Then anyone in the faction can lay the tiles. To choose the ground yourself, [lay it by hand](Guide_to_Aircraft.md#laying-a-runway) without an order.
+
 **Posting a vehicle.** Any ship, submarine, land vehicle, plane, airship, train, spacecraft or rocket sheet can be posted. To choose where it is built, stand beside the workshop, slipway or rail works, use the sheet and pick **Mark this as the place to build it**. At the board, enter how many to build.
 
 **Approval.** Plans from the leader, or an officer with the building and vehicle plans power, go up at once. A plan from any other member waits until one of them presses **Approve**. They can also move a plan up the list, pause it or take it down. They hear of a new request in chat, and can answer it [from Discord](Guide_to_the_Discord_Bot.md#requests-waiting-for-approval) when they are away.
@@ -241,6 +243,7 @@ Peg a house plan out on the ground and choose **Show the pegs to my faction** on
 - **Order within a building:** floors, walls and windows, doors, stairs, roofs, then furniture. They pass over what there is no material for.
 - **Log walls:** they notch and chink the walls they raise when a stockpile holds a hatchet and clay, hay or straw.
 - **Buildings with no site:** a member chooses open, dry ground near your stockpiles and within 28 tiles of their bed, then pegs the building out. This takes a blank design sheet, or planks to make one. They keep off roads, fields, stockpiles, plots that somebody holds and land near another faction's stockpiles. The leader, or an officer with the building and vehicle plans power, can press **Choose another site** on the board until the first piece stands.
+- **Runways:** they lay one only when it is ordered on the board. They choose open ground near a hangar your faction built, or near your stockpiles if there is none, then peg it out with a sheet as they do a building. They need to know how to lay a runway.
 - **Workshops:** they build one only when it is ordered on the board. It needs open ground beside a laid power cable, or deep sea for submarines and ships. A slipway needs no cable, but a shore with enough open water ahead for the biggest ship on the board. Either way they need one stack in a stockpile that holds all its material. The board says what an order is waiting for.
 - **Left to you:** cellars, lofts, ladders, buttresses, corbels, and things that stand loose, such as stools and barrels.
 
