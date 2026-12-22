@@ -51,7 +51,7 @@ class ByondToolchainTests(unittest.TestCase):
         self.assertEqual(self.value['version'], '516.1693')
         self.assertEqual(self.value['minimumCompiler'], self.value['version'])
         self.assertEqual(self.value['savefileMajor'], 516)
-        native = ROOT / 'tools/opendream-client/native'
+        native = ROOT / 'tools/launcher/native'
         project = ET.parse(native / 'Civ13.Launcher.csproj').getroot()
         resource = next(item for item in project.iter('EmbeddedResource') if item.get('LogicalName') == 'byond.json')
         self.assertEqual((native / resource.get('Include')).resolve(), pin.MANIFEST)

@@ -58,15 +58,10 @@
 	..()
 	// Weather is drawn on this plane. Roofed areas cut it away (weather_chunks.dm).
 	filters += filter(type = "alpha", render_source = "*weather_roof", flags = MASK_INVERSE)
-	#ifdef OPENDREAM
-	appearance_flags |= KEEP_TOGETHER
-	invisibility = 0
-	#else
 	#if LIGHTING_COMPOSITION_V2
 	// Weather remains on plane 3; it must never share the tile RGB surface.
 	blend_mode = BLEND_OVERLAY
 	invisibility = 0
-	#endif
 	#endif
 
 /obj/screen/plane_master/light_mask
@@ -82,7 +77,6 @@
 
 /obj/screen/plane_master/light_mask/backdrop(mob/mymob)
 	#if LIGHTING_COMPOSITION_V2
-	#ifndef OPENDREAM
 	var/bypass = mymob && mymob.see_invisible >= INVISIBILITY_LEVEL_TWO
 	// With daylight on the client (lighting_overlay.dm) the mask's alpha is the
 	// cell's window coefficient, so the alpha column adds daylight times it.
@@ -100,7 +94,6 @@
 	// Explicit white coverage marks intentionally mask-free visible tiles.
 	// Only uncovered pixels on this light-only plane are made black.
 	color = bypass ? list(0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1) : list(1,0,0,0,0,1,0,0,0,0,1,0,day_r,day_g,day_b,0,0,0,0,1)
-	#endif
 	#endif
 
 /// Refreshes the lighting plane shown to this mob.

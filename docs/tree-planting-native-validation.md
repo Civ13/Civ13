@@ -21,7 +21,7 @@ All worlds were synthetic 8x4x1 fixtures with normal game/global startup disable
 The compiler entry point is a generated DME including production sources and
 `tests/tree_planting/probe.dm`. The toolchain is cached BYOND 516.1681; runtime DLL
 file version is `5.0.516.1681`. OS is Windows NT `10.0.22631.0`. No production save,
-live Gaia state, OpenDream process or installed runtime was modified.
+live Gaia state or installed runtime was modified.
 
 The local evidence root is the task workspace's sibling `evidence/` directory,
 outside the source checkout. Preserve these failed receipts and their dirty

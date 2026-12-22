@@ -39,4 +39,4 @@ synthetic candidate and typed-visit counts do not measure engine work. There
 are no wall-time, memory, server-latency or speedup claims. Native compilation
 (BYOND 516.1681), existing outdoor-crop/plant-lifecycle fixture checks, and any
 needed graphical acceptance remain pending separate capacity/authorization.
-No native game process, OpenDream, client, port or external-effect adapter runs.
+No native game process, client, port or external-effect adapter runs.

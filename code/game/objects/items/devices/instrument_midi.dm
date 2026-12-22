@@ -2,7 +2,7 @@
 //
 // BYOND 516's built-in browser refuses Web MIDI (NotAllowedError, no prompt;
 // tests/instrument_player/midi_probe), so the launcher reads the keyboard
-// instead (tools/opendream-client/native/MidiKeyboard.cs). It joins with
+// instead (tools/launcher/native/MidiKeyboard.cs). It joins with
 // byond://host:port?civ13_midi=<key>, a random per-connection secret, and then
 // sends each note or chord as a world topic:
 //   ?civ13_midi=<sha1 of "civ13-midi:" + key>&n=60,64,67

@@ -51,10 +51,14 @@ var/global/list/divine_alert_next = null      // "god|ckey" -> world.time the ne
 		return null
 	if (!pantheon_daily_use(god, "voice", cap))
 		return null
-	. = divine_voice_deliver(god, msg)
-	divine_voice_outbound(divine_label_for(god), ckey, msg, "[DIVINE_VOICE_RANK][god]")
+	. = divine_voice_everywhere(god, ckey, msg)
 	divine_log_add(god, ckey, "spoke to the faithful", null, 0, copytext(msg, 1, 120))
 	to_chat(src, SPAN_NOTICE("[.] follower\s here heard you. Followers in other regions hear it shortly."))
+
+// A god's words to its followers here and in every other region. Returns how many heard it here.
+/proc/divine_voice_everywhere(god, speaker_ckey, msg)
+	. = divine_voice_deliver(god, msg)
+	divine_voice_outbound(divine_label_for(god), speaker_ckey, msg, "[DIVINE_VOICE_RANK][god]")
 
 // Shows one message from a god to its followers in this world.
 /proc/divine_voice_deliver(god, msg)

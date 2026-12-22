@@ -286,6 +286,7 @@ var/global/list/faith_god_rules_cache = null
 	for (var/client/C in divine_online_operators(god))
 		to_chat(C, SPAN_NOTICE("<b>[divine_label_for(god)]:</b> [text]"))
 	log_game("Faith news for [god]: [text]")
+	god_window_refresh(god) // god_window.dm
 
 // ---- Hooks from the public faith code (faith_ranks.dm, religions.dm) ----
 
