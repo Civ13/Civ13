@@ -95,7 +95,7 @@ var/global/list/aloft_pedal_airships = list()
 	for (var/obj/O in G) // any storey: the storey is checked below
 		if (O.density && O != src && O.aloft_in != src)
 			return "\the [O]"
-	for (var/mob/living/L in G)
+	for (var/mob/living/L in storey_contents(G, src))
 		if (L.density && !(L in ontop))
 			return "[L]"
 	return null

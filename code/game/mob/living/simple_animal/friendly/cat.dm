@@ -67,7 +67,7 @@
 		if (spook)
 			var/turf/T = spook.loc
 			var/list/visible = list()
-			for (var/obj/O in T.contents)
+			for (var/obj/O in storey_contents(T, src))
 				if (!O.invisibility && O.name)
 					visible += O
 			if (visible.len)

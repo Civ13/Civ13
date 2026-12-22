@@ -80,11 +80,11 @@
 
 	if (location)
 		explosion(location, 1, 1, 3, 3)
-		for (var/mob/living/L in location.contents)
+		for (var/mob/living/L in storey_contents(location, src))
 			original_mobs += L
 			if (L.client)
 				L.canmove = FALSE
-		for (var/obj/O in location.contents)
+		for (var/obj/O in storey_contents(location, src))
 			original_objs += O
 		playsound(location, "explosion", 100, TRUE)
 		spawn (1)

@@ -683,7 +683,7 @@ var/global/list/train_raid_loot_pads = list()
 		density = FALSE
 		invisibility = 101
 		name = "boarding bridge"
-		for (var/mob/living/L in loc)
+		for (var/mob/living/L in storey_contents(loc, src))
 			L.visible_message(SPAN_NOTICE("The bridge extends."))
 	else
 		density = TRUE
@@ -691,12 +691,12 @@ var/global/list/train_raid_loot_pads = list()
 		name = "retracted bridge"
 		// Nobody rides a retracting bridge: anyone on it steps onto the platform.
 		var/dir_to_platform = crew == "west" ? EAST : WEST
-		for (var/mob/living/L in loc)
+		for (var/mob/living/L in storey_contents(loc, src))
 			var/turf/T = get_turf(src)
 			for (var/i in 1 to 8)
 				T = get_step(T, dir_to_platform)
 				if (!T) break
-				if (!(locate(/obj/structure/train_raid_bridge) in T)) break
+				if (!(storey_locate(/obj/structure/train_raid_bridge, T, src))) break
 			if (T && !T.density)
 				L.forceMove(T)
 				to_chat(L, SPAN_WARNING("The bridge retracts under you and you jump back onto the platform."))
