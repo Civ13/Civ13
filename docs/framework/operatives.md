@@ -22,8 +22,10 @@ the antagonist framework, and end the shift through `station_shift/`.
   (`craft/turf_body.dm`) at the edge of open space. The map carries nothing of
   her. `raider_boat_places(z)` reads the map for hull she can reach in a
   straight line from the north or south edge with a room behind it, one place
-  for each room and side, and drops every column within three tiles of the
-  station shuttle's dock and lane. `fly_to(place)`, `lie_off()` and `status()`
+  for each room and side (clear floor behind the wall first, else a loose
+  crate), and drops every column within three tiles of the station shuttle's
+  dock and lane. The current station has five, all on her south side: solar
+  arrays, overhanging decks and the shuttle's lane close the others. `fly_to(place)`, `lie_off()` and `status()`
   are what the flight console uses. Something solid in her way holds her for
   fifteen seconds, then she turns back; people are shoved or crushed.
 - `craft/turf_body_way.dm` holds what she shares with the station shuttle:
@@ -49,6 +51,10 @@ the antagonist framework, and end the shift through `station_shift/`.
   `finish(heading, text)`. An armed charge keeps the shift open when the escape
   shuttle leaves; stopping it then ends the shift. `raider_boat_escapees()`
   counts anyone alive aboard the boat, cast off, as escaped.
+- Hull walls: `/turf/wall/sub_bulkhead/hull/ex_act()`
+  (`hull_construction/hull_construction.dm`) lets explosives open them, one
+  charge for a plain wall and two for a reinforced one. Bulkheads never fell to
+  a blast before.
 - Blasts in open space: `destroyed_turf_type()` (`multiz/explosion_remains.dm`)
   now leaves open space on a map with `open_space_eva()`. Before, a destroyed
   Deck 1 floor became earth.

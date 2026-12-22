@@ -12,6 +12,10 @@ station in open space with a station shuttle. It checks
   the raiders aboard, latches on with a hatch against the hull, never enters the
   shuttle's lane, and keeps her hatches shut on the way;
 - the traffic console shows her only near the station, with no name;
+- a blast further off leaves a hull wall standing and a charge on it opens it;
+- the spare arming key lies in the safe in the Captain's Office and not in the
+  one next door; the safe opens to a stethoscope or its combination and to
+  nothing else, and spinning the dial locks it;
 - cutting the hull joins the room to the boat with no air lost, and the hole
   vents the room when she casts off;
 - the charge clamps down only beside the reactor core, needs the arming key,

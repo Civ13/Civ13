@@ -84,6 +84,7 @@
 
 /obj/structure/window/clean/reinforced/metal/raider_boat
 	name = "windscreen"
+	desc = "Thick armoured glass at the bow of a small spacecraft."
 	dir = 5
 
 /obj/structure/raider_engine
