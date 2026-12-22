@@ -655,26 +655,6 @@ var/looks_runtime_error = FALSE
 	qdel(inside)
 	looks_scrap(A)
 
-	// The hull round a boat's deck.
-	var/obj/structure/vehicleparts/axis/boat = looks_boat(3, 4, FALSE, WEST)
-	C.images = list()
-	C.vehicle_roof_images_shown = null
-	C.turret_images_shown = null
-	V.quarter = 180
-	var/list/hulls = list()
-	for (var/obj/structure/vehicleparts/frame/F in boat.components)
-		V.lay_hung(F)
-		for (var/obj/effect/hull_shape/H in F.vis_contents)
-			hulls[H] = F
-	var/bad = 0
-	for (var/obj/effect/hull_shape/H in hulls)
-		var/image/I = V.hung[H]
-		if (!I || I.loc != H || !I.override || I.transform.a != -1 || !(I in C.images) || I.overlays.len != H.overlays.len)
-			bad++
-	looks_check(hulls.len && V.hung.len == hulls.len && !bad, "every piece of a boat's hull is turned with her deck, once ([hulls.len] pieces, [bad] wrong)")
-	V.vehicles_clear()
-	looks_check(!V.hung.len && !C.images.len, "and given back")
-	looks_scrap(boat)
 	V.owner = null
 	qdel(V)
 

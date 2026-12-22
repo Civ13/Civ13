@@ -32,6 +32,8 @@
 // steer this way too, by the rudder at their wheel (naval/ship_free_steer.dm).
 // ============================================================
 
+#define STEER_TURN_AHEAD 3 // ticks before a quarter turn that her parts stop gliding
+
 /obj/structure/vehicleparts/axis
 	var/free_steer = TRUE                   // TRUE for ground frame vehicles that turn to any heading.
 	var/free_steer_tilt = 1 / 3             // Share of the angle left over from its facing that the body is drawn turned by.
@@ -164,6 +166,8 @@ var/global/list/steer_drawn_axes = null
 			steer_float = target
 		else
 			steer_float += delta > 0 ? most : -most
+	if (abs(orbit_heading_delta(dir2angle(dir), steer_float)) + most * STEER_TURN_AHEAD >= 45)
+		steer_turn_ahead()
 	var/whole = orbit_heading_normal(steer_float)
 	if (whole == steer_angle())
 		return FALSE
@@ -176,6 +180,16 @@ var/global/list/steer_drawn_axes = null
 	steer_draw()
 	steer_check_aligned()
 	return TRUE
+
+/// About to make her quarter turn: her parts stop gliding now. Dream Seeker takes that up a tick late, so parts told as she
+/// turned were still glided to their new tiles, and her deck was torn for a frame as the swing began.
+/obj/structure/vehicleparts/axis/proc/steer_turn_ahead()
+	var/list/aboard = components.Copy()
+	if (offset_mover)
+		aboard |= offset_mover.carried
+	for (var/atom/movable/A in aboard)
+		if (isturf(A.loc))
+			glide_jump_once(A)
 
 /// Turns the body a quarter towards tdir ("left" or "right"). Returns TRUE when it turned.
 /obj/structure/vehicleparts/axis/proc/steer_quarter_turn(tdir)
@@ -693,3 +707,5 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 		set_at[A] = list(A.pixel_x, A.pixel_y)
 	else
 		set_at -= A
+
+#undef STEER_TURN_AHEAD

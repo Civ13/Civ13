@@ -203,7 +203,6 @@
     "/datum/save_debug_recovery.pending_destination",
     "/datum/save_debug_recovery.pending_parent",
     "/datum/save_transfer.origin",
-    "/datum/sea_view.watched",
     "/datum/seabase_designer.drawer",
     "/datum/seabase_designer.sheet",
     "/datum/sewer_carry.outfall",
