@@ -394,6 +394,8 @@
 	filler_units = 0
 	anchored = TRUE
 	mouse_opacity = FALSE
+	// Under the fireball, which draws on the object layer.
+	layer = OBJ_LAYER - 0.01
 	QDEL_IN(src, CHARGE_CASING_LINGER)
 
 /// Fires the charge from a blasting machine or radio detonator. Returns TRUE if it went off.
@@ -663,10 +665,8 @@
 	name = "radio detonator"
 	desc = "A handheld transmitter. Touch it to capped charges to pair them, then press the button to fire every paired charge in range."
 	icon_state = "radio_detonator"
-	// No plunger box in the hand: it keeps the plain carried look it had.
-	item_state = null
-	item_icons = null
-	pressed_item_state = null
+	item_state = "radio_detonator"
+	pressed_item_state = "radio_detonator_active"
 	reach = 30
 
 // ---- storage --------------------------------------------------------------
@@ -685,6 +685,17 @@
 	if (severity <= 1)
 		return ..()
 	return
+
+// ---- plastic explosive ----------------------------------------------------
+
+// Plastic explosive and C4 show in the hand. Carried art:
+// tests/sprites/create_chemistry_held.py.
+/obj/item/weapon/plastique
+	item_state = "plastic_explosive"
+	item_icons = list(
+		slot_l_hand_str = 'icons/mob/items/lefthand_chemistry.dmi',
+		slot_r_hand_str = 'icons/mob/items/righthand_chemistry.dmi',
+		)
 
 // ---- rope -----------------------------------------------------------------
 

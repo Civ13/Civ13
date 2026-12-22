@@ -8,8 +8,7 @@ description: Rules and review steps for Civ13 art, sprites, icons, animations, v
 ## Who makes it
 
 - All art, sprites, animations, visual graphics and UI layout changes are
-  handled by Fable 5.2 or newer. Another model may wire up code that uses the
-  result, but never draws sprites or designs the layout itself.
+  handled by Opus 5.6 or newer, unless the maintainer names another model.
 - Reuse and transform existing art assets where possible. Never use image
   generation tools (Stable Diffusion and similar). New art made from scratch
   uses appropriate graphic tools, such as scripted pixel or vector drawing.
@@ -27,6 +26,22 @@ description: Rules and review steps for Civ13 art, sprites, icons, animations, v
   stay visible (or be covered by the gloves) in all four directions; side
   views that chop the arm at the torso edge or hide the hand are a common
   mistake. Put all four directions in the preview.
+- Held (in-hand) sprites must look like the player is holding the thing, in
+  perspective. Check all four directions of both hands on the base body:
+  - Decide the grip first: a handle in the fist with the thing hanging below,
+    a grip with the fingers round it, or a lump cupped in the fingers. Nothing
+    floats beside the hand or is pasted flat across it.
+  - Leave empty every pixel something nearer to the viewer covers, so the skin,
+    glove or sleeve shows there. Facing south the fingers cover the part they
+    grip. Facing north the whole body covers the thing and only what reaches
+    past its outline shows. Side on, the near hand and arm cover the thing;
+    the far hand's thing shows only where it is held out past the body.
+  - Side on, draw the thing from its side, not its front turned round: a flat
+    coil shows its edge, a handset its thickness. From behind, leave out marks
+    that are only on its front.
+  - A thing too small to reach past the body from behind shows nothing there.
+  `tests/sprites/create_chemistry_held.py` does the covering from the real hand
+  and body pixels (`body_masks()`, `held_dirs()`); reuse it for new held art.
 - The `Sprite review` workflow (`scripts/sprite_review.py`, byond-devtools
   `icon-diff`) posts before | after | heatmap pictures for every changed `.dmi`.
   Locally:
