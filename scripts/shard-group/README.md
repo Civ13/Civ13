@@ -247,8 +247,10 @@ fortresses, one at a time (`ps13_slots.py`). Every host service pass (about ever
    many fortresses fit in free memory, at about 700 MB each. The lobby shows that to admins as
    the recommended limit.
 2. While fewer fortresses run than the lobby's limit, the first fortress in its queue gets a free
-   slot. The slot's `cfg/fortress.json` is written from the fortress record (its site, its roster
-   and whether it is public, plus the lobby's port), and its saved world goes into
+   slot. The slot's `cfg/fortress.json` is what the lobby wrote for it in `slot.json` beside the
+   record (site, first wagon, home civilization, neighbours, prices), or the record's own site
+   and wagon from an older lobby, plus its roster, whether it is public and the lobby's port.
+   PS13 owns that format, so new settings need no change here. Its saved world goes into
    `data/world_save/current`. Then the slot starts, and the lobby hears `loading`, and later
    `running` with the port, and sends the waiting players there.
 3. A slot that has been empty for 10 minutes, or that sleeps, is stopped. Stopping saves it. Its
