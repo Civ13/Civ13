@@ -7,9 +7,7 @@ trips, the entrance store, sleepers carried up and the timed and called collapse
 small mines are their own regions (shards), and they **collapse and form
 afresh** once nobody is inside, so they are a renewable source of ore that
 leaves no saves behind. Nothing left lying in a mine is lost to a collapse:
-it is gathered into the mine head's entrance store. They are separate regions the way the
-[treasure maps](treasure-maps/README.md) design leases a separate Buried Ruins
-world, instead of small rectangles packed onto shared levels of one world.
+it is gathered into the mine head's entrance store. They are separate regions instead of small rectangles packed onto shared levels of one world.
 Reviewed against master `78f1272e`. The packed design and its Phase 1 registry
 are retired (see [What happens to the Phase 1 code](#what-happens-to-the-phase-1-code)).
 
@@ -206,25 +204,23 @@ established, kept). While a mine is open its saved world is its whole truth: a
 restart or crash reloads that save, never a fresh formation, so nobody inside
 is lost. Only a collapse ends a generation.
 
-## Shared slot pool with treasure maps
+## Shared slot pool with lands
 
-Mines, Buried Ruins and lands across the sea all need the same thing from the
+Mines and lands across the sea both need the same thing from the
 host: a small world opened on demand, given generated content, started, put to
 sleep when empty and given up again. The [expedition slots](expedition-slots.md)
-already do that for lands. This plan makes the pool hold any of three contents
+already do that for lands. This plan makes the pool hold either
 instead of building a second one:
 
 | Slot content | Opened by | Saves | Leaves by |
 | --- | --- | --- | --- |
 | `land` (today) | a ship's course | yes, a persistent land | ship, abandonment |
 | `mine` (this plan) | a mine head, on the first descent after a collapse | while open; deleted when it collapses | the way up |
-| `ruin` (treasure maps) | a committed stair | the lease run only | the run's return rules |
 
-Shared, written once: the slot record gains `content` (`land`, `mine` or
-`ruin`) and a content id; `wanted/<slot>.json` names the content to open; the
+Shared, written once: the slot record gains `content` (`land` or
+`mine`) and a content id; `wanted/<slot>.json` names the content to open; the
 `supervise` pass, `expedition-grow`, `freeze_cold` eviction, the placement stamp the transfer agent adopts on a new tenant
-(`RegionStore.reconcile_load`) and `expedition-status`. Not shared: a ruin's
-lease, deadline and snapshot custody stay in the treasure-map design, and lands
+(`RegionStore.reconcile_load`) and `expedition-status`. Not shared: lands
 alone are parked and restored. A mine uses the ordinary region trip, so a
 character in a mine is an ordinary traveller in a world that saves while it is
 open.
@@ -475,9 +471,8 @@ Each phase is its own PR, merged on local compile, tests and preflight.
 | 3. Entrances, trips and collapse | The coordinator's mine service (built: dig and open asks, slots shared with lands, trips and the `/mines` list). Mine heads, descent and the way up, death and the group switch (built). The entrance store at the head (built). Sleepers carried up, the timed collapse with warnings and the called collapse (built). Pit, deep-shaft and drift digs with their placement rules, spacing and cooldown, descend and climb through `region_gate/travel()` with carts, wake hold, death and disconnect rules, blocked-head return, the timed and called collapse with warnings, the entrance store at the head (take out only, open only while collapsed, reports when empty), bringing every character up (online, asleep, long sleepers). | Two-world native fixture: down and up with gear and a loaded cart, death in the mine, reconnect inside, a sleeper brought up offline, a timed collapse with three players inside (all arrive with their gear), destroyed head, refused spacing and cooldown, a reopened mine with new rock, items left on a floor taken from the entrance store, a head refusing a new mine until its store is empty. |
 | 4. Rollout | Enabled by a group config switch, default off, then on for the Persistence group. Wiki guide after merge. | Measured with players; Val turns it on. |
 
-Treasure maps' Buried Ruins reuse Phase 1's pool (built 2026-11-30): a ruin is a
-mine record of flavor `ruin_survey`, `ruin_expedition` or `ruin_deep`, shown as
-content `ruin`, behind the group option `ruins` ([as built](treasure-maps/README.md#as-built)).
+Treasure maps once led to ruin worlds in this pool. They now lead to
+[buried sites](buried-sites.md) in the land's own rock, which need no slot.
 
 ## Decisions for Val
 

@@ -51,6 +51,8 @@
 
 /// What a plan is, as its line on the board says after its name.
 /proc/faction_plan_sheet_name(list/row)
+	if (faction_runway_size(row["code"]))
+		return "runway"
 	var/list/K = draught_kinds[design_code_kind(row["code"])]
 	return K ? K["name"] : "workshop"
 
@@ -258,6 +260,7 @@
 			panel_field("style", "Built of", "timber", "select", faction_room_styles())), manager ? "Order" : "Propose"),
 		panel_form("Order a workshop", "plan_works", 1, list(
 			panel_field("works", "Workshop", "car", "select", works),
-			panel_field("wanted", "How many", 1)), manager ? "Order" : "Propose"))
+			panel_field("wanted", "How many", 1)), manager ? "Order" : "Propose"),
+		faction_runway_form(manager))
 
 #undef ORDER_REFUSED_TIME

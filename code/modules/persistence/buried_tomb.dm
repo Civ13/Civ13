@@ -20,6 +20,8 @@
 	wall_state = "new_egyptian"
 	wall_name = "painted wall"
 	wall_desc = "Plastered stone, painted in bands of red and black. The dry air has kept the colours."
+	clue = "dropped"
+	records = list("pillar" = "engineering", "king" = "engineering", "obelisk" = "mathematics", "altar" = "agriculture", "robber" = "medicine", "slab" = "engineering", "coffin" = "medicine", "coffin_robbed" = "medicine")
 	rubble_tint = "#ebc88c"
 	climates = list("desert", "semiarid", "savanna")
 	rows = list(

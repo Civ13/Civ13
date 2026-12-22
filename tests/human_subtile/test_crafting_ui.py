@@ -113,6 +113,10 @@ def restore_crafting_projection(path, source):
     elif path == FLOOR:
         # Dug pits: invert only the two exact tunnel construction changes.
         for current, previous in (
+            # A treasure map in shovelled or ploughed earth (tests/buried_sites).
+            ('(earthworking_tools.dm)\n\t\t\t\t\t\t\truin_map_found_in_earth(T, H) // ruin_maps.dm\n', '(earthworking_tools.dm)\n'),
+            ('\t\t\t\t\t\t\truin_map_found_in_earth(user.loc, H) // ruin_maps.dm\n', ''),
+            ('\t\t\t\t\t\tnew /obj/item/weapon/barrier(T)\n\t\t\t\t\t\truin_map_found_in_earth(T, H) // ruin_maps.dm\n', '\t\t\t\t\t\tnew /obj/item/weapon/barrier(T)\n'),
             # Retired cave levels (d8d9d33): the ore roll reads the level above
             # over the compiled ground, and the ant tunnel digs to the column's
             # next level rather than to z +/- 1 (multiz_level_below/above).

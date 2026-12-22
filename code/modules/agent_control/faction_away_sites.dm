@@ -26,7 +26,7 @@
 
 /datum/agent_character/disconnect/away
 	var/order_id // the plan being given a place, or "propose"
-	var/order_code // the drawing to peg out
+	var/order_code // the drawing to peg out, or the way a runway runs
 	var/next_order_look = 0
 	var/searching = FALSE // looking over the ground, which takes a moment
 	var/sites_pegged = 0
@@ -85,7 +85,7 @@
 			line += used[(y - 1) * w + x] ? 1 : 0
 			sum[y * (w + 1) + x + 1] = sum[(y - 1) * (w + 1) + x + 1] + line
 
-/// Marks land that is spoken for: stockpiles, other people's plots, and places chosen for workshops.
+/// Marks land that is spoken for: stockpiles, other people's plots, the bays of the faction's workshops, and places chosen for new ones.
 /datum/away_ground/proc/keep_off(list/used, faction)
 	var/list/stores = map.stockpile_state()
 	for (var/other in stores)
@@ -104,6 +104,9 @@
 	for (var/list/row in map.faction_plans(faction))
 		if (row["kind"] == "works" && row["z"] == z && row["built"] < row["wanted"])
 			mark(used, row["x"] - 1, row["y"] - 1, row["x"] + AWAY_SITE_BAY, row["y"] + AWAY_SITE_BAY)
+	for (var/obj/structure/car_workshop/W in map.faction_works_standing(faction))
+		if (W.z == z)
+			mark(used, W.x - 1, W.y - 1, W.x + AWAY_SITE_BAY, W.y + AWAY_SITE_BAY)
 
 /datum/away_ground/proc/mark(list/used, x1, y1, x2, y2)
 	for (var/y in max(y1, y0) to min(y2, y0 + h - 1))
@@ -194,6 +197,39 @@
 			CHECK_TICK
 	var/turf/found = reachable_site(places)
 	order_code = found ? codes[found] : null
+	return found
+
+/// The south-west tile of the ground row's runway goes on, or null: near a hangar the faction built, else near the stockpiles. Sets order_code to "ns" or "ew", the way it runs.
+/datum/agent_character/disconnect/away/proc/find_runway_site(list/row)
+	var/mob/living/human/H = body
+	var/datum/away_ground/G = new(home, site_reach(), H.civilization)
+	var/list/near = list()
+	for (var/obj/structure/car_workshop/W as anything in map.faction_works_standing(H.civilization, /obj/structure/car_workshop/hangar))
+		if (W.z == G.z)
+			near += get_turf(W)
+	if (!near.len)
+		near = store_middles()
+	var/list/size = faction_runway_size(row["code"])
+	var/list/places = list()
+	var/list/ways = list()
+	for (var/way in list("ew", "ns"))
+		var/wide = way == "ew" ? size[2] : size[1]
+		var/high = way == "ew" ? size[1] : size[2]
+		for (var/x in G.x0 + 1 to G.x0 + G.w - 1 - wide)
+			for (var/y in G.y0 + 1 to G.y0 + G.h - 1 - high)
+				if (!G.clear(x - 1, y - 1, x + wide, y + high))
+					continue
+				var/turf/T = locate(x, y, G.z)
+				if (away_site_refused(row, T))
+					continue
+				var/turf/centre = locate(x + round(wide / 2), y + round(high / 2), G.z)
+				var/score = get_dist(centre, away_nearest(near, centre))
+				if (isnull(places[T]) || score < places[T])
+					places[T] = score
+					ways[T] = way
+			CHECK_TICK
+	var/turf/found = reachable_site(places)
+	order_code = found ? ways[found] : null
 	return found
 
 /// The direction of a room plan's door side.
@@ -341,7 +377,7 @@
 			if (!still_registered())
 				return TRUE
 			searching = TRUE
-			T = find_building_site(row)
+			T = faction_runway_size(row["code"]) ? find_runway_site(row) : find_building_site(row)
 			searching = FALSE
 		if (!can_drive(controller) || !order_still_open(row))
 			order_id = null
@@ -386,6 +422,8 @@
 /datum/agent_character/disconnect/away/proc/order_shortage(list/row)
 	var/mob/living/human/H = body
 	if (row["kind"] != "works")
+		if (faction_runway_size(row["code"]) && !crafting_recipe_allowed(H, "[/obj/covers/roads/modern/runway]"))
+			return "Waiting for a member who knows how to lay a runway."
 		return find_order_item(row) ? null : "Waiting for a blank design sheet, or planks to make one, in a stockpile."
 	var/type = faction_works_type(row["code"])
 	var/list/missing = type == /obj/structure/slipway ? null : car_workshop_prototype(type).missing_research(H)
@@ -540,7 +578,13 @@
 	busy = TRUE
 	try
 		usr = body
-		var/done = row["kind"] == "works" ? build_works(row, T) : peg_out_order(row, T)
+		var/done = FALSE
+		if (row["kind"] == "works")
+			done = build_works(row, T)
+		else if (faction_runway_size(row["code"]))
+			done = peg_out_runway(row, T)
+		else
+			done = peg_out_order(row, T)
 		if (still_registered())
 			if (!done)
 				note_failed(T)
@@ -596,6 +640,26 @@
 	qdel(D)
 	SET_WEAK(stock, null)
 	stash_anywhere(S)
+
+/// Pegs row's runway out with its south-west tile on T, from a design sheet as a building is. Returns TRUE when the pegs stand.
+/datum/agent_character/disconnect/away/proc/peg_out_runway(list/row, turf/T)
+	var/mob/living/human/H = body
+	var/obj/item/ship_draught/S = blank_sheet_in_hand()
+	var/list/size = faction_runway_size(row["code"])
+	if (!S)
+		return FALSE
+	var/wide = order_code == "ew" ? size[2] : size[1]
+	var/high = order_code == "ew" ? size[1] : size[2]
+	. = FALSE
+	H.visible_message(SPAN_NOTICE("[H] starts pegging a runway out on the ground."))
+	if (do_after(H, house_peg_time_for(wide * high), S) && !QDELETED(S) && S.loc == H && get_turf(H) == T && order_still_open(row))
+		var/datum/away_ground/G = new(locate(T.x + round(wide / 2), T.y + round(high / 2), T.z), max(wide, high), H.civilization)
+		if (G.clear(T.x, T.y, T.x + wide - 1, T.y + high - 1) && still_registered() && faction_runway_peg_out(row, T, wide, high))
+			faction_plan_sited(row["id"], T.x, T.y, T, H.real_name)
+			sites_pegged++
+			. = TRUE
+	SET_WEAK(stock, null)
+	stash_anywhere(S) // still blank: the pegs are the plan
 
 /// Drives the pegs of D and gives row its place.
 /datum/agent_character/disconnect/away/proc/peg_out_here(list/row, datum/house_plan/D, list/box, turf/T)
