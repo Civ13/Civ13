@@ -101,6 +101,14 @@ input:focus-visible { outline: 2px solid #ffd985; outline-offset: 1px; }
 #note:empty { display: none; }
 #note button { margin-top: 8px; }
 
+#birth { z-index: 1; max-width: 44ch; margin: 12px; padding: 14px 16px; background: #211c16; border: 1px solid #806040; border-radius: 6px; }
+#birth > * + * { margin-top: 10px; }
+#birth .row { flex-wrap: wrap; }
+#birth-said { color: #ff8a7a; }
+#birth-said:empty { display: none; }
+.lobby #talk, .lobby #hands, .lobby #character label { display: none !important; }
+.lobby canvas { visibility: hidden; }
+
 #plan { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 #shelf { flex: 1; overflow: auto; padding: 14px 12px 24px; }
 #shelf > * { max-width: 1080px; margin: 0 auto; }

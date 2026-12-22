@@ -174,13 +174,12 @@
 	to_chat(H, "Put a full can of petrol in your room first.")
 	return FALSE
 
-/// Gives H what their rooms do for them on a raid: a full stomach, no thirst and a steadier aim.
+/// Gives H what their rooms do for them on a raid: a full stomach, no thirst and what they have learned.
 /obj/map_metadata/extraction_survival/proc/room_raid_benefits(mob/living/human/H)
 	var/list/P = H.extraction_session.profile
 	if (extraction_room_level(P, "kitchen")) H.nutrition = H.max_nutrition
 	if (extraction_room_level(P, "water")) H.water = H.max_water
-	for (var/skill in list("pistol", "rifle", "machinegun"))
-		H.setStat(skill, STAT_NORMAL + extraction_room_level(P, "range") * 10)
+	start_raid_log(H)
 
 /// Starts the room job for recipe_id for H, consuming its inputs. Returns TRUE when the job started.
 /obj/map_metadata/extraction_survival/proc/room_start(mob/living/human/H, recipe_id)

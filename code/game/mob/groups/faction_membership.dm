@@ -150,7 +150,7 @@
 	var/key = istype(H) ? (H.persistence_owner_ckey || H.ckey) : null
 	if (!istext(key) || !length(key))
 		return null
-	return copytext(key, 1, 2) == "@" ? copytext(key, 3) : key
+	return owner_key_account(key) || key
 
 // The faction another character of H's account leads, or null.
 /// Returns the name of another faction led by the same person as H, or null.

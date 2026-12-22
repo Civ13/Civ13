@@ -46,6 +46,7 @@
 	E.used_by(wounded)
 	to_chat(wounded, "[H] carried you out of the raid. Your wounds have been treated, and you still have everything you carried.")
 	to_chat(H, "You brought [wounded] out alive.")
+	end_raid(S, TRUE, "[H] carried you out")
 	credit_rescue(H.extraction_session)
 	return TRUE
 
@@ -56,8 +57,9 @@
 	var/list/candidate = S.copy_profile()
 	var/list/moved = extraction_tasks_advance(candidate, "rescue")
 	if (S.profile["raid_faction"] == "Scav") extraction_change_standing(candidate, "fence", 2)
-	else if (!moved.len) return TRUE
+	candidate["xp"] = min(1000000, (candidate["xp"] || 0) + 100)
 	if (!S.commit(candidate)) return FALSE
+	to_chat(S.body, "100 XP for bringing them out.")
 	for (var/line in moved) to_chat(S.body, "[line].")
 	tell_standing(S.body, before)
 	return TRUE

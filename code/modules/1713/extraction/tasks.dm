@@ -171,6 +171,7 @@
 /// Credits session S with a kill of the given target, a raider on target_faction's side for "raider", and saves it.
 /obj/map_metadata/extraction_survival/proc/credit_kill(datum/extraction_session/S, target, target_faction)
 	if (!S || !S.active() || S.profile["state"] != "raid") return FALSE
+	S.log_kill(target, target_faction)
 	var/before = extraction_standing(S.profile, "fence")
 	var/standing = extraction_kill_standing(S.profile["raid_faction"], target, target_faction)
 	var/list/candidate = S.copy_profile()

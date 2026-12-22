@@ -123,7 +123,7 @@ var/global/datum/fallen_roll/fallen_roll = new
 		return null
 	dog_tags_taken = TRUE
 	var/name = round_fact_name(src)
-	var/obj/item/weapon/dogtag/T = new(get_turf(taker), name, faction_text)
+	var/obj/item/weapon/dogtag/T = new(get_turf(taker), name, extraction_level ? "raid level [extraction_level]" : faction_text)
 	taker.put_in_hands(T)
 	var/comrade = taker.faction_text == faction_text
 	if (fallen_roll)

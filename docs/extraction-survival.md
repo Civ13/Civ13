@@ -456,6 +456,16 @@ raiders took a road to. When an account deploys alone on its `to` map,
 found-in-raid mark. That road is closed to them for the raid. Any deployment clears
 `travel`. Groups, cars and Scav runs start at the ordinary arrival points.
 
+## Raid experience, skills and results
+
+`raid_results.dm` keeps `xp` and `skills` in the account. `start_raid_log()` runs on every
+deployment: it adds the earned skills and the shooting range to the raider's own and notes
+where they start. `end_raid()` runs after the raid's own commit, whether the raider got
+out, was carried out, drove out, died or was inside when the district closed. It turns the
+log into XP, keeps half after a death, saves what the skills grew by (in tenths, 500 at
+most) and shows the results. Level n needs 50 * n * (n - 1) XP. A crash between the two
+commits loses only that raid's XP.
+
 ## First-access loot
 
 The industrial district closes thirty minutes after its round starts and warns

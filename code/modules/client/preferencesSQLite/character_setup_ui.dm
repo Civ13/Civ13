@@ -11,15 +11,21 @@
 // Only the owner of these preferences may see or change them.
 /datum/topic_state/character_setup/can_use_topic(var/src_object, var/mob/user)
 	var/datum/preferences/P = src_object
-	if (!istype(P) || !user || !user.client || user.client.prefs != P)
+	if (!istype(P) || !P.setup_viewer(user))
 		return STATUS_CLOSE
 	return STATUS_INTERACTIVE
+
+/// Returns TRUE when user sets up a character with these preferences: their own client, or the page inside Discord.
+/datum/preferences/proc/setup_viewer(mob/user)
+	if (!user)
+		return FALSE
+	return user.client ? user.client.prefs == src : discord_lobby(user)?.setup == src
 
 /datum/preferences/ui_actions(ui_key)
 	return list("name", "random_name", "always_random_name", "gender", "age", "blood", "skin_tone", "hair_style", "hair_color", "facial_style", "facial_color", "eye_color", "randomize", "always_random_body", "trait_add", "trait_swap", "trait_remove", "trait_random", "trait_clear", "ui_style", "cursor", "client_fps", "reset_tutorial", "toggle_on", "toggle_off", "tap_step", "context_display_login", "hover_text", "hover_text_scale", "hud_scale", "edit_hud_layout", "reset_hud_layout", "keybindings", "birth_chart", "martial_school", "verify_discord")
 
 /datum/preferences/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
-	if (!user || !user.client || user.client.prefs != src)
+	if (!setup_viewer(user))
 		return
 	open_tgui(user, ui_key, "character_setup.tmpl", "Character Setup", 860, 720, character_setup_data(user), ui, force_open, /datum/topic_state/character_setup)
 
@@ -141,6 +147,8 @@
 	data["traits"] = trait_setup_data()
 	data["chart"] = birth_chart_setup_data(user)
 	data["martial"] = martial_setup_data(user)
+	if (!user.client) // the page inside Discord has none of the game window's settings
+		return data
 
 	var/list/settings = list()
 	settings["ui_style"] = UI_style
@@ -337,11 +345,11 @@
 
 /datum/preferences/ui_act(action, list/params, mob/user, datum/nanoui/ui)
 	. = TRUE
-	if (!user || !user.client || user.client.prefs != src)
+	if (!setup_viewer(user))
 		return
 	var/value = params["value"]
 	setup_notice = null
-	if (setup_settings_act(action, value, user))
+	if (user.client && setup_settings_act(action, value, user))
 		return
 	if (setup_locked(user))
 		return
