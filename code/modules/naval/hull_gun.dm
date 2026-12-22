@@ -25,6 +25,9 @@
 #define HULL_GUN_AMMO_MAX 12
 #define HULL_GUN_GAP (3 SECONDS)
 #define HULL_GUN_ANIMAL_DAMAGE 45
+// How long the slug takes over one tile, and how long its bubbles hang in the water.
+#define HULL_GUN_TILE_TIME 1
+#define HULL_GUN_TRAIL_TIME (2.4 SECONDS)
 // Her highest deck above her main deck (hull_storeys.dm).
 #define HULL_GUN_TOP_DECK 2
 
@@ -114,6 +117,26 @@
 			return null
 	return null
 
+/// Returns the tiles a slug crosses, from the first outside her hull to last, or without last to the end of its run.
+/obj/structure/hull_gun/proc/shot_line(turf/last)
+	. = list()
+	var/datum/hull_ledger/L = ledger()
+	if (!L)
+		return
+	var/storey = fire_storey()
+	var/turf/T = get_turf(src)
+	for (var/i in 1 to HULL_GUN_RANGE)
+		T = get_step(T, dir)
+		if (!T)
+			return
+		if (L.craft.body.contains(T))
+			continue
+		if (T != last && !sea_storey_is_water(T, storey))
+			return
+		. += T
+		if (T == last)
+			return
+
 /// Returns TRUE when craft ledger L has a deck at T on rel, her storey counted from her main deck: an upper deck only where one is built there.
 /proc/hull_gun_deck_at(datum/hull_ledger/L, turf/T, rel)
 	if (rel < L.sea_lowest_deck() || rel > HULL_GUN_TOP_DECK)
@@ -149,10 +172,66 @@
 	var/datum/hull_ledger/L = ledger()
 	L.craft.crew_message(SPAN_NOTICE("<b>THUMP.</b> A hull gun fires[user ? "" : " on its own"]."))
 	var/list/hit = line_target()
+	// Her crew can't see out: the barrel kicks back into the hull and runs out again.
+	var/kick_x = dir & EAST ? -4 : dir & WEST ? 4 : 0
+	var/kick_y = dir & NORTH ? -4 : dir & SOUTH ? 4 : 0
+	animate(src, pixel_x = kick_x, pixel_y = kick_y, time = 1, flags = ANIMATION_RELATIVE)
+	animate(pixel_x = -kick_x, pixel_y = -kick_y, time = 6, easing = SINE_EASING, flags = ANIMATION_RELATIVE)
+	hull_gun_show_shot(shot_line(hit ? hit[2] : null), dir, fire_storey(), !!hit)
 	if (!hit)
 		return null
 	hull_gun_strike(hit[1], hit[2], fire_storey())
 	return null
+
+// ---- What is seen of a shot ----
+
+/// Something of a hull gun's shot in the water: the puff, the slug, its bubbles or the strike.
+/obj/effect/hull_gun_water
+	name = "bubbles"
+	icon = 'icons/effects/hull_gun_water.dmi'
+	anchored = TRUE
+	mouse_opacity = 0
+	should_save = FALSE
+
+/obj/effect/hull_gun_water/New(newloc, state, storey, way, lasts)
+	..()
+	icon_state = state
+	set_dir(way)
+	// Not storey_fitting_put(): bubbles are no change to a building's plan.
+	storey_fitting = storey
+	storey_fitting_show()
+	layer = LOFT_WALKER_LAYER + 0.05
+	addtimer(CALLBACK(src, PROC_REF(expire)), lasts)
+
+/obj/effect/hull_gun_water/craft_left_behind()
+	return TRUE
+
+/// The water is still again.
+/obj/effect/hull_gun_water/proc/expire()
+	qdel(src)
+
+/// Shows a slug crossing the tiles in line towards way on water storey storey: a puff, bubbles behind it, and the strike when it hit something in the last one.
+/proc/hull_gun_show_shot(list/line, way, storey, hit)
+	set waitfor = FALSE
+	if (!length(line))
+		return
+	var/tiles = length(line) - 1
+	if (tiles)
+		var/step_x = way & EAST ? 32 : way & WEST ? -32 : 0
+		var/step_y = way & NORTH ? 32 : way & SOUTH ? -32 : 0
+		// A round bow is drawn over most of the first tile: the shot shows from its far side.
+		var/obj/effect/hull_gun_water/puff = new(line[1], "puff", storey, SOUTH, 12)
+		var/obj/effect/hull_gun_water/slug = new(line[1], "slug", storey, way, tiles * HULL_GUN_TILE_TIME)
+		slug.name = "hull gun slug"
+		for (var/obj/effect/hull_gun_water/W in list(puff, slug))
+			W.pixel_x = step_x * 0.75
+			W.pixel_y = step_y * 0.75
+		animate(slug, pixel_x = step_x * tiles, pixel_y = step_y * tiles, time = tiles * HULL_GUN_TILE_TIME)
+	for (var/i in 2 to length(line))
+		sleep(HULL_GUN_TILE_TIME)
+		new /obj/effect/hull_gun_water(line[i], "trail[rand(1, 3)]", storey, way, HULL_GUN_TRAIL_TIME)
+	if (hit)
+		new /obj/effect/hull_gun_water(line[length(line)], "strike", storey, SOUTH, 12)
 
 /// A slug from a hull gun hits target at T, on water storey storey.
 /proc/hull_gun_strike(target, turf/T, storey)
@@ -368,4 +447,6 @@
 #undef HULL_GUN_AMMO_MAX
 #undef HULL_GUN_GAP
 #undef HULL_GUN_ANIMAL_DAMAGE
+#undef HULL_GUN_TILE_TIME
+#undef HULL_GUN_TRAIL_TIME
 #undef HULL_GUN_TOP_DECK
