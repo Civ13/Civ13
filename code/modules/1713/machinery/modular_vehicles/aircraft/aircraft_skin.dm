@@ -122,9 +122,15 @@
 	// A loose section ends at its own edge.
 	if (icon != AIRFRAME_SHEET || !axis || !airframe_states(AIRFRAME_OUT_SHEET)[state])
 		return
-	var/image/rest = image(icon = AIRFRAME_OUT_SHEET, icon_state = state, layer = at_layer, dir = dir, pixel_x = -world.icon_size, pixel_y = -world.icon_size)
-	rest.color = tint
-	. += rest
+	. += airframe_out_image(state, at_layer, dir, tint)
+
+/// Returns the image of what reaches past the tile in one state, centred on the screen: it stays round the tile in a turned view (placed_pictures.dm).
+/proc/airframe_out_image(state, at_layer, facing, tint = null)
+	var/image/I = image(icon = AIRFRAME_OUT_SHEET, icon_state = state, layer = at_layer, dir = facing)
+	I.pixel_w = -world.icon_size
+	I.pixel_z = -world.icon_size
+	I.color = tint
+	return I
 
 /// Adds the paint, trim and damage of this section to skin, an image of its bare state.
 /obj/structure/vehicleparts/frame/car/aircraft/proc/coat_skin(image/skin, paint)
@@ -314,9 +320,7 @@
 	. += I
 	if (!airframe_states(AIRFRAME_OUT_SHEET)[state])
 		return
-	I = image(icon = AIRFRAME_OUT_SHEET, icon_state = state, dir = SOUTH, pixel_x = -world.icon_size, pixel_y = -world.icon_size)
-	I.color = tint
-	. += I
+	. += airframe_out_image(state, FLOAT_LAYER, SOUTH, tint)
 
 /// Returns the images of a finished section of type F, for a plane drawn as look in tint.
 /proc/airframe_project_skin(obj/structure/vehicleparts/frame/car/aircraft/F, look, tint)

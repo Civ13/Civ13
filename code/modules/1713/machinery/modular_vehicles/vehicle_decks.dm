@@ -146,13 +146,13 @@
 		if (deck_cover)
 			deck_cover.loc = src
 			deck_cover.layer = VEHICLE_DECK_COVER_LAYER
-			deck_cover.pixel_y = VEHICLE_DECK_PIXEL_Y
+			deck_cover.pixel_z = VEHICLE_DECK_PIXEL_Y // up the screen, in a turned view too
 			return deck_cover
 		deck_cover = image(roof)
 		deck_cover.appearance = roof.appearance
 		deck_cover.loc = src
 		deck_cover.layer = VEHICLE_DECK_COVER_LAYER
-		deck_cover.pixel_y = roof.pixel_y + VEHICLE_DECK_PIXEL_Y
+		deck_cover.pixel_z = roof.pixel_z + VEHICLE_DECK_PIXEL_Y
 		// The upper deck's own sides: the walls, windows and windscreen of the
 		// deck below, again at its height, so it reads as a second storey.
 		// Nearer the sun than the deck below, and no doors up here.

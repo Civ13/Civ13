@@ -342,7 +342,7 @@ var/global/list/vehicle_walls = vehicle_walls_table()
 var/global/list/license_plate_numbers = list()
 
 /obj/structure/vehicleparts/license_plate
-	icon = 'icons/obj/vehicles/vehicleparts.dmi'
+	icon = 'icons/obj/vehicles/license_plates.dmi' // tests/sprites/create_license_plates.py
 	icon_state = "license_plate_us"
 	name = "license plate"
 	desc = "A vehicle registration plate."
@@ -362,69 +362,12 @@ var/global/list/license_plate_numbers = list()
 			update_icon()
 		update_icon()
 	update_icon()
-		if (centered) //centered plates (for even number width vehicles) should be put on the LEFT side
-			switch(dir)
-				if (NORTH)
-					if (front)
-						pixel_x = 16
-						pixel_y = 26
-					else
-						pixel_x = 16
-						pixel_y = 2
-				if (SOUTH)
-					if (front)
-						pixel_x = -16
-						pixel_y = -26
-					else
-						pixel_x = -16
-						pixel_y = -2
-				if (WEST)
-					if (front)
-						pixel_x = 2
-						pixel_y = 16
-					else
-						pixel_x = 27
-						pixel_y = 16
-				if (EAST)
-					if (front)
-						pixel_x = -2
-						pixel_y = -16
-					else
-						pixel_x = -27
-						pixel_y = -16
-		else
-			switch(dir)
-				if (NORTH)
-					if (front)
-						pixel_x = 0
-						pixel_y = 26
-					else
-						pixel_x = 0
-						pixel_y = 2
-				if (SOUTH)
-					if (front)
-						pixel_x = 0
-						pixel_y = -26
-					else
-						pixel_x = 0
-						pixel_y = -2
-				if (WEST)
-					if (front)
-						pixel_x = 2
-						pixel_y = 0
-					else
-						pixel_x = 27
-						pixel_y = 0
-				if (EAST)
-					if (front)
-						pixel_x = -2
-						pixel_y = 0
-					else
-						pixel_x = -27
-						pixel_y = 0
 		// The far end of a double-decker is out of sight behind her upper deck.
 		var/obj/structure/vehicleparts/frame/F = locate(/obj/structure/vehicleparts/frame) in loc // any storey: a vehicle's frame takes the whole tile
-		layer = (F?.upper_deck && dir == (front ? NORTH : SOUTH)) ? 10.5 : initial(layer)
+		icon_state = "[initial(icon_state)][front ? "_front" : ""][F?.upper_deck ? "_tall" : ""]"
+		// Centred plates (for even number width vehicles) should be put on the LEFT side: they hang over the line to the tile on the right.
+		pixel_x = centered ? (dir == NORTH ? 16 : dir == SOUTH ? -16 : 0) : 0
+		pixel_y = centered ? (dir == WEST ? 16 : dir == EAST ? -16 : 0) : 0
 /obj/structure/vehicleparts/license_plate/us
 	icon_state = "license_plate_us"
 /obj/structure/vehicleparts/license_plate/us/front

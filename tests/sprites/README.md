@@ -406,3 +406,5 @@ listing was retained. These limits are not waived by a green workflow.
 `create_armour_bodies.py` owns `icons/obj/vehicles/armour_bodies/`: the tank, carrier and half-track hulls, a sheet per style with its open twin for the crew's view (`vehicle_armour_art.dm`). `--check` compares the committed sheets.
 
 `create_special_bodies.py` owns the bus, Isuzu, Kurogane, rover and traction engine sheets in `icons/obj/vehicles/car_bodies/`, in the tiles and states of `create_car_bodies.py`. `--check` compares the committed sheets; `--preview <png>` shows each from four sides.
+
+`create_boat_hulls.py` owns `icons/obj/vehicles/boat_hulls.dmi`: the bows, sides, shoulders, sterns and rudders hung round a boat's deck tiles (`ships/hull_shape.dm`), each drawn in its place in a 128x128 picture. `create_boat_frames.py` owns the deck frames, and `create_license_plates.py` owns `icons/obj/vehicles/license_plates.dmi`, the number plates cut from `vehicleparts.dmi` for a vehicle's front and back. All three take `--check`.

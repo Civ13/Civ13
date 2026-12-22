@@ -107,8 +107,8 @@
 	var/image/I = made[key]
 	if (!I)
 		I = image(icon = vehicle_body_sheet(style, open), icon_state = "[state]_[part]", layer = VEHICLE_BODY_LAYER, dir = heading)
-		I.pixel_x = shift
-		I.pixel_y = shift
+		I.pixel_w = shift
+		I.pixel_z = shift
 		if (part == "p" || part == "fp")
 			I.color = tint
 		else
@@ -127,8 +127,8 @@
 	var/image/I = made["[mark][d]|[shift]"]
 	if (!I)
 		I = image(icon = 'icons/obj/vehicles/car_bodies/damage.dmi', icon_state = mark, layer = VEHICLE_BODY_DAMAGE_LAYER, dir = d)
-		I.pixel_x = shift
-		I.pixel_y = shift
+		I.pixel_w = shift
+		I.pixel_z = shift
 		made["[mark][d]|[shift]"] = I
 	return I
 
@@ -440,7 +440,7 @@
 	var/state = look[BODY_STATE]
 	var/tint = override_color || axis.color
 	// Frames with large pictures of their own stand off their tile; the body does not.
-	var/shift = -initial(pixel_x)
+	var/shift = -initial(pixel_w)
 	var/hull = vehicle_hull_look(look)
 	if (hull)
 		draw_hull_gear(style, state, shift)
@@ -466,8 +466,8 @@
 		roof = image(icon = icon, loc = src, icon_state = "", layer = 1)
 	else
 		roof = image(icon = vehicle_body_sheet(style, FALSE), loc = src, icon_state = "[state]_p", layer = VEHICLE_BODY_ROOF_LAYER, dir = dir)
-		roof.pixel_x = shift
-		roof.pixel_y = shift
+		roof.pixel_w = shift
+		roof.pixel_z = shift
 		roof.color = tint
 		roof.overlays += vehicle_body_image(style, state, "t", FALSE, dir)
 		add_roof_lights()
@@ -491,16 +491,16 @@
 /obj/structure/vehicleparts/frame/proc/draw_hull_gear(style, state, shift)
 	var/place = "[copytext(state, 1, 5)]w"
 	var/image/plates = image(icon = vehicle_hull_sheet(style, TRUE), icon_state = "[place]_[broken ? "fx" : "f"]", layer = FLOAT_LAYER, dir = dir)
-	plates.pixel_x = shift
-	plates.pixel_y = shift
+	plates.pixel_w = shift
+	plates.pixel_z = shift
 	overlays += plates
 	for (var/obj/structure/turret/TR in loc) // any storey: the vehicle frame carries its whole tile
 		TR.update_icon()
 	if (copytext(state, 4, 5) == "m")
 		return
 	var/image/gear = image(icon = vehicle_hull_sheet(style, TRUE), icon_state = "[place]_[mwheel?.broken ? "kx" : axis.hull_running ? "km" : "k"]", layer = VEHICLE_BODY_LAYER - 0.02, dir = dir)
-	gear.pixel_x = shift
-	gear.pixel_y = shift
+	gear.pixel_w = shift
+	gear.pixel_z = shift
 	// Worn and failing running gear looks it (vehicle_wear.dm).
 	mwheel?.add_wear_overlay(gear)
 	overlays += gear

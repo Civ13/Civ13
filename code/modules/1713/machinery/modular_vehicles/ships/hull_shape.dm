@@ -12,7 +12,7 @@
 
 #define HULL_SHAPE_LAYER 2.03          // over the water, under decks, floors and piers
 #define HULL_SHAPE_SWING_LAYER 2.11    // while she comes round, over the corners of her floors, which don't turn with her
-#define HULL_SHAPE_OFFSET -16          // the pictures are 64x64 round a tile
+#define HULL_SHAPE_OFFSET -48          // the pictures are 128x128 round the deck tile
 #define HULL_BOW_MAX 6                 // a wider bow is blunt in the middle
 #define HULL_SHOULDER_MAX 4
 
@@ -24,7 +24,7 @@
 	anchored = TRUE
 	layer = HULL_SHAPE_LAYER
 
-/// Returns the shared hull effect with these pieces: a list of "state|direction the piece looks|x tiles|y tiles|x pixels|y pixels".
+/// Returns the shared hull effect with these pieces: a list of "state|direction the piece looks".
 /proc/hull_shape_effect(list/pieces)
 	var/static/list/made
 	LAZYINITLIST(made)
@@ -36,10 +36,9 @@
 	for (var/piece in pieces)
 		var/list/P = splittext(piece, "|")
 		var/image/I = image(icon = 'icons/obj/vehicles/boat_hulls.dmi', icon_state = P[1], layer = FLOAT_LAYER, dir = text2num(P[2]))
-		I.pixel_x = HULL_SHAPE_OFFSET
-		I.pixel_y = HULL_SHAPE_OFFSET
-		// Its place beside the tile is part of its transform: a pixel offset would stay put on the map while the deck is drawn turned.
-		I.transform = matrix(1, 0, 32 * text2num(P[3]) + text2num(P[5]), 0, 1, 32 * text2num(P[4]) + text2num(P[6]))
+		// The picture has the piece in its place beside the tile, one for each direction, so it holds to the deck drawn leaning and in a turned view alike (placed_pictures.dm).
+		I.pixel_w = HULL_SHAPE_OFFSET
+		I.pixel_z = HULL_SHAPE_OFFSET
 		H.overlays += I
 	made[key] = H
 	return H
@@ -105,13 +104,12 @@
 		var/dx = d == EAST ? 1 : d == WEST ? -1 : 0
 		var/dy = d == NORTH ? 1 : d == SOUTH ? -1 : 0
 		if (!deck["[x + dx],[y + dy]"])
-			open["[d]"] = "[dx]|[dy]"
+			open["[d]"] = TRUE
 	if (!open.len)
 		return
 	var/bow = ramp ? 0 : heading
 	for (var/d in sides)
-		var/at = open["[d]"]
-		if (!at)
+		if (!open["[d]"])
 			continue
 		var/name = d == heading ? "ramp" : "side"
 		if (d == bow)
@@ -138,7 +136,7 @@
 					name = "blunt_m"
 			else
 				name = "[kind][wide]_[left + 1]"
-		. += "[look]_[name]|[d]|[at]|0|0"
+		. += "[look]_[name]|[d]"
 		// The rudder hangs in the middle of the transom, between two tiles when she is an even number of tiles wide.
 		if (d == turn(heading, 180))
 			var/list/ends = list(FALSE)
@@ -146,13 +144,12 @@
 			var/one = hull_shape_run(deck, x, y, d, first, ends)
 			var/other = ends[1] ? -1 : hull_shape_run(deck, x, y, d, turn(d, -90), ends)
 			if (!ends[1] && (one == other || one == other + 1))
-				var/half = one == other ? 0 : 16
-				. += "[look]_rudder|[d]|[at]|[half * (first == EAST ? 1 : first == WEST ? -1 : 0)]|[half * (first == NORTH ? 1 : first == SOUTH ? -1 : 0)]"
+				. += "[look]_rudder[one == other ? "" : "_left"]|[d]"
 	// The corners where two sides meet. The bow brings its own.
 	var/static/list/corners = list(list(SOUTH, EAST, SOUTH), list(NORTH, WEST, NORTH), list(NORTH, EAST, EAST), list(SOUTH, WEST, WEST))
 	for (var/list/C in corners)
 		if (open["[C[1]]"] && open["[C[2]]"] && C[1] != bow && C[2] != bow)
-			. += "[look]_corner|[C[3]]|[open["[C[1]]"]]|0|0"
+			. += "[look]_corner|[C[3]]"
 
 /// Draws a hull round a deck. deck is "x,y" = the floor or frame on that tile.
 /proc/hull_shape_dress(list/deck, heading)

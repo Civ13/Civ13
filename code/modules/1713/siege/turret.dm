@@ -142,10 +142,15 @@
 	update_seats()
 
 	var/ic = 'icons/obj/vehicles/vehicles256x256.dmi'
-	turret_image = image(icon=ic, loc=src, pixel_x = -112, pixel_y = -112, icon_state="[turret_icon][broken]", layer=12)
+	turret_image = image(icon=ic, loc=src, icon_state="[turret_icon][broken]", layer=12)
 	turret_image.color = turret_paint(turret_color)
-	turret_roof_image = image(icon=ic, loc=src, pixel_x = -112, pixel_y = -112, icon_state="[turret_icon]_roof[broken]", layer=13)
+	// Centred on the screen, whichever way the view is turned.
+	turret_image.pixel_w = -112
+	turret_image.pixel_z = -112
+	turret_roof_image = image(icon=ic, loc=src, icon_state="[turret_icon]_roof[broken]", layer=13)
 	turret_roof_image.color = turret_paint(turret_color)
+	turret_roof_image.pixel_w = -112
+	turret_roof_image.pixel_z = -112
 
 /mob/var/tmp/obj/structure/turret/using_turret = null
 

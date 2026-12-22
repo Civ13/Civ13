@@ -1705,6 +1705,7 @@
 #include "code\modules\1713\machinery\modular_vehicles\frame_parts.dm"
 #include "code\modules\1713\machinery\modular_vehicles\movement.dm"
 #include "code\modules\1713\machinery\modular_vehicles\movement_compatibility.dm"
+#include "code\modules\1713\machinery\modular_vehicles\placed_pictures.dm"
 #include "code\modules\1713\machinery\modular_vehicles\tank_crew_hud.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_mfd.dm"
 #include "code\modules\1713\machinery\modular_vehicles\traction_engine.dm"

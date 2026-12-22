@@ -202,7 +202,7 @@ var/looks_runtime_error = FALSE
 	var/stairs = 0
 	for (var/obj/structure/vehicleparts/frame/F in A.components)
 		var/image/cover = F.deck_cover_image()
-		if (!cover || cover.icon != 'icons/obj/vehicles/car_bodies/bus_cover.dmi' || cover.layer <= F.roof.layer || cover.pixel_y <= 0)
+		if (!cover || cover.icon != 'icons/obj/vehicles/car_bodies/bus_cover.dmi' || cover.layer <= F.roof.layer || cover.pixel_z <= 0)
 			bad++
 		var/list/look = F.body_look()
 		if (copytext(look[2], 6) == "s" && (locate(/obj/structure/vehicle_stairs) in F.loc))
@@ -423,19 +423,6 @@ var/looks_runtime_error = FALSE
 // A boat is drawn turned while she steers and while a quarter turn swings round: her hull goes with her deck.
 /proc/looks_boat_turns()
 	var/obj/structure/vehicleparts/axis/A = looks_boat(3, 4, FALSE, NORTH)
-	var/offset = FALSE
-	var/placed = 0
-	for (var/obj/structure/vehicleparts/frame/F in A.components)
-		for (var/obj/effect/hull_shape/H in F.vis_contents)
-			for (var/entry in H.overlays)
-				var/image/I = entry
-				if (I.pixel_x != -16 || I.pixel_y != -16)
-					offset = TRUE
-				var/matrix/M = I.transform
-				if (M && (M.c || M.f))
-					placed++
-	// A pixel offset would stay put on the map while the frame it hangs from is drawn turned.
-	looks_check(!offset && placed > 0, "every hull piece has its place in its transform, so it turns with the deck")
 	for (var/turf/W in block(locate(4, 4, 1), locate(18, 18, 1)))
 		W.ChangeTurf(/turf/floor/beach/water/deep/saltwater)
 	A.check_corners()
@@ -492,6 +479,102 @@ var/looks_runtime_error = FALSE
 		for (var/obj/covers/O in at)
 			qdel(O)
 
+// ---- In a view that is turned (naval/sea_view.dm, free_view/) and on a vehicle that leans ----
+
+/// Adds to bad every picture in pieces that would leave its place: off is the pixel_w of what they lie on.
+/proc/looks_loose(list/pieces, off, list/bad)
+	for (var/entry in pieces)
+		var/image/I = entry
+		var/matrix/M = I.transform
+		var/wide = 32
+		if (I.icon)
+			var/icon/sheet = icon(I.icon)
+			wide = sheet.Width()
+		// A pixel offset stays behind when the vehicle leans, one in a transform when the view turns.
+		if ((M && (M.c || M.f)) || I.pixel_x || I.pixel_y || (I.icon && I.pixel_w + off != (32 - wide) / 2))
+			bad |= "[I.icon] [I.icon_state] [I.pixel_x] [I.pixel_w]+[off] [wide]"
+
+/proc/looks_holds(obj/structure/vehicleparts/axis/A, label)
+	var/list/bad = list()
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		if (F.pixel_x || F.pixel_y)
+			bad |= "[F.type]"
+		looks_loose(F.overlays, F.pixel_w, bad)
+		if (F.roof)
+			looks_loose(list(F.roof), F.pixel_w, bad)
+			looks_loose(F.roof.overlays, F.pixel_w + F.roof.pixel_w, bad)
+		for (var/obj/effect/hull_shape/H in F.vis_contents)
+			looks_loose(H.overlays, 0, bad)
+		var/image/cover = F.deck_cover_image()
+		if (cover)
+			looks_check(cover.pixel_z > 0 && !cover.pixel_x && !cover.pixel_y, "an upper deck's roof stands up the screen")
+		for (var/obj/structure/turret/T in F.loc)
+			looks_loose(list(T.turret_image, T.turret_roof_image), 0, bad)
+	looks_check(!bad.len, "nothing on [label] leaves its place in a turned view or a lean[bad.len ? ": [jointext(bad, ", ")]" : ""]")
+
+/proc/looks_turned()
+	for (var/path in list(/obj/effects/premadevehicles/smc/falcon, /obj/effects/premadevehicles/car/tigr, /obj/effects/premadevehicles/bus/doubledecker/covered, /obj/effects/premadevehicles/traction_engine, /obj/effects/premadevehicles/tank/t34, /obj/effects/premadevehicles/tank/t55, /obj/effects/premadevehicles/apc/halftrack, /obj/effects/premadevehicles/apc/m113))
+		var/obj/structure/vehicleparts/axis/A = looks_works(path, EAST)
+		looks_holds(A, "a [path]")
+		looks_scrap(A)
+	for (var/model in list("Light plane", "Twin-engine plane", "Heavy bomber", "Helicopter", "Early helicopter"))
+		var/obj/structure/vehicleparts/axis/aircraft/A = build_aircraft_model(model, locate(10, 10, 1))
+		looks_holds(A, "the [model]")
+		looks_scrap(A)
+	var/obj/structure/vehicleparts/axis/boat = looks_boat(3, 4, FALSE, WEST)
+	looks_holds(boat, "a boat")
+	looks_scrap(boat)
+
+	// The wheels of a car, drawn by the client for a view turned any way.
+	var/obj/structure/vehicleparts/axis/car = looks_works(/obj/effects/premadevehicles/smc/falcon, EAST)
+	var/obj/structure/vehicleparts/frame/right = car.corners[1]
+	var/obj/structure/vehicleparts/frame/left = car.corners[2]
+	var/list/body = right.body_look()
+	looks_check(right.running_gear_place(NORTH, body)[1] == 16 && left.running_gear_place(NORTH, body)[1] == -16, "a car's front wheels stand out on both sides")
+	looks_check(right.running_gear_place(EAST, body)[2] < 0 && isnull(left.running_gear_place(EAST, body)), "from the side only the near wheel shows")
+	var/shown = 0
+	for (var/obj/structure/vehicleparts/frame/F in list(right, left))
+		for (var/entry in F.overlays)
+			var/image/I = entry
+			if (I.icon && I.pixel_w == -32)
+				shown++
+	looks_check(shown == 2, "both carry their wheel's picture, whichever way the view is turned")
+	looks_scrap(car)
+
+	// A picture of one pixel at the lower left of its tile.
+	var/icon/dot = icon('icons/obj/vehicles/vehicleparts.dmi', "license_plate_us")
+	dot.DrawBox(null, 1, 1, 32, 32)
+	dot.DrawBox("#ff0000", 1, 1)
+	var/icon/sheet = placed_sheet(dot, "", list(list(0, 5), list(0, -5), list(5, 0), null))
+	looks_check(sheet.Width() == 96 && sheet.Height() == 96, "a placed picture is a tile and one more on each side")
+	looks_check(sheet.GetPixel(33, 38, "", NORTH) && sheet.GetPixel(33, 28, "", SOUTH) && sheet.GetPixel(38, 33, "", EAST), "each direction has the picture in its own place")
+	var/west = 0
+	for (var/x in 1 to 96)
+		for (var/y in 1 to 96)
+			if (sheet.GetPixel(x, y, "", WEST))
+				west++
+	looks_check(!west, "and nothing where it is out of sight")
+	sheet = placed_sheet(dot, "", list(list(0, 5), list(0, -5), list(5, 0), list(-5, 0)), 180)
+	looks_check(sheet.GetPixel(33, 38, "", SOUTH) && sheet.GetPixel(28, 33, "", EAST), "a wheel fitted the other way round stands in the same place")
+
+	// Number plates.
+	var/obj/structure/vehicleparts/license_plate/us/centered/P = new(locate(10, 10, 1))
+	var/list/at = list()
+	for (var/d in list(NORTH, SOUTH, EAST, WEST))
+		P.dir = d
+		P.update_icon()
+		at += "[P.pixel_x],[P.pixel_y]"
+	looks_check(jointext(at, " ") == "16,0 -16,0 0,-16 0,16" && P.icon_state == "license_plate_us", "a centred plate hangs to the right of its tile in every heading")
+	P.front = TRUE
+	P.update_icon()
+	looks_check(P.icon_state == "license_plate_us_front" && (P.icon_state in icon_states(P.icon)), "a front plate has its own picture")
+	var/obj/structure/vehicleparts/frame/deck = new(P.loc)
+	deck.upper_deck = TRUE
+	P.update_icon()
+	looks_check(P.icon_state == "license_plate_us_front_tall" && (P.icon_state in icon_states(P.icon)), "and another under an upper deck, which hides the far end")
+	qdel(deck)
+	qdel(P)
+
 /proc/looks_state(atom/A, state)
 	for (var/entry in A.overlays)
 		var/image/I = entry
@@ -508,6 +591,7 @@ var/looks_runtime_error = FALSE
 		looks_tanks()
 		looks_planes()
 		looks_boats()
+		looks_turned()
 	catch(var/exception/e)
 		looks_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = looks_failures, "runtime_error" = looks_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
