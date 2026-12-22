@@ -246,6 +246,9 @@
 		// Inside a submersible down the water storeys (naval/submersible_storeys.dm).
 		else if (ismovable(loc))
 			see_invisible = max(see_invisible, sea_container_see_level(src))
+		// Across a hall to its galleries, in a tilted view (free_view/tilt.dm).
+		if (galleries_seen())
+			see_invisible = max(see_invisible, storey_hide_level(galleries_seen()))
 
 /mob/living/proc/update_dead_sight()
 	sight |= SEE_TURFS

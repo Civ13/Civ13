@@ -235,7 +235,7 @@ class NoOpRefresh(unittest.TestCase):
             tail=tail.replace('\troot_tree_light_changed(loc)\n','')
             tail='\troot_tree_light_changed(loc)\n'+tail
         code='/proc/commit_light()\n'+snapshot+length_assignment+tail+'\treturn list(color_committed, last_luminosity, color, luminosity)\n'
-        calls=[];env=environment();env.update(root_tree_light_changed=lambda loc:calls.append(loc),loc='root')
+        calls=[];env=environment();env.update(root_tree_light_changed=lambda loc:calls.append(loc),loc='root',world=N(time=0))
         f=compile_proc(code,'/proc/commit_light(','L, new_luminosity, color_committed, color, last_luminosity',env)
         return f,calls
 

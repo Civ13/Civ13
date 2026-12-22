@@ -13,6 +13,10 @@ var/global/station_crew_probe_accepts = FALSE
 	asked[M] = "Yes"
 	accepted |= M
 
+// Nor is there a client to say they are still there.
+/datum/station_role_offer/still_there(mob/M)
+	return !!M.mind && M.stat != DEAD
+
 // Nobody is connected here: the raiders' new bodies would fall asleep as the disconnected do.
 /mob/living/human/ssd_check()
 	return FALSE
