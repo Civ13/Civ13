@@ -70,7 +70,7 @@
 	return
 
 /obj/structure/vehicle/motorcycle/forklift/update_customdesc()
-	if (engine && fueltank)
+	if (engine && fueltank?.reagents)
 		desc = "[initial(desc)] It has [fueltank.reagents.total_volume] of [fueltank.reagents.maximum_volume] units of diesel left."
 
 /obj/structure/vehicle/motorcycle/forklift/update_icon()

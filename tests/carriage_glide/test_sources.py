@@ -182,7 +182,7 @@ class Sources(unittest.TestCase):
         canal_boat='\tif (canal_step_blocked(get_turf(src), T))\n\t\tto_chat(driver, SPAN_WARNING("The canal steps here. Work a pound lock to pass."))\n\t\tmoving = FALSE\n\t\tstopmovementloop()\n\t\treturn FALSE\n'
         # The raft's own sheet and the engineless boat description guard (small boats rework).
         for new,old in (("\ticon = 'icons/obj/vehicles/raft.dmi'\n\ticon_state = \"raft\"\n","\ticon = 'icons/obj/vehicles/vehicleparts.dmi'\n\ticon_state = \"raft\"\n"),
-                ('/obj/structure/vehicle/boat/proc/update_customdesc()\n\tif (!engine || !fueltank)\n\t\treturn\n','/obj/structure/vehicle/boat/proc/update_customdesc()\n')):
+                ('/obj/structure/vehicle/boat/proc/update_customdesc()\n\tif (!engine || !fueltank?.reagents)\n\t\treturn\n','/obj/structure/vehicle/boat/proc/update_customdesc()\n')):
             self.assertEqual(s.count(new),1)
             s=s.replace(new,old)
         for canal in (canal_raft,canal_boat):
@@ -281,6 +281,16 @@ class Sources(unittest.TestCase):
         for hooked, legacy in storey_hooks:
             self.assertEqual(s.count(hooked), 1)
             s = s.replace(hooked, legacy)
+        # Project out the first-spawn guards and the engine rating a load gives back (tests/cable_reload).
+        load_guard = '\t// A save or crossing rebuild brings its own engine, tank and controls.\n\tif (persistence_saved_atom_construction)\n\t\treturn\n'
+        self.assertEqual(s.count(load_guard), 1)
+        s = s.replace(load_guard, '')
+        s = s.replace('\tif (persistence_saved_atom_construction)\n\t\treturn\n\tqdel(fueltank)\n', '\tqdel(fueltank)\n')
+        s = s.replace('\t\tif (!persistence_saved_atom_construction)\n\t\t\tSET_LAZY_ON(dwheel, origin, src)\n', '\t\tSET_LAZY_ON(dwheel, origin, src)\n')
+        s, rating = re.subn(r'\n// The constructor leaves the controls alone.*?(?=\n////////MOVEMENT)', '', s, count=1, flags=re.S)
+        s, restored = re.subn(r'/obj/structure/vehicle/[\w/]+/persistence_restore_finished\(\)\n\t\.\.\(\)\n\trestore_engine_rating\(\d+\)\n\n', '', s)
+        self.assertEqual((rating, restored), (1, 3))
+        s = s.replace('\tif(engine && fueltank?.reagents)\n', '\tif(engine && fueltank)\n')
         # Project out the lazy fields (code/datums/lazy_fields.dm).
         s = s.replace('SET_LAZY_ON(user, buckled, null)\n\t\t\t\tupdatepassdir()', 'user.buckled = FALSE\n\t\t\t\tupdatepassdir()', 1)
         s = plain_links(s)

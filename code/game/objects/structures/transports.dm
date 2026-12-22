@@ -862,7 +862,7 @@
 			update_customdesc()
 
 /obj/structure/vehicle/boat/proc/update_customdesc()
-	if (!engine || !fueltank)
+	if (!engine || !fueltank?.reagents)
 		return
 	desc = "A boat with a [engine.enginesize]cc engine. Has [fueltank.reagents.total_volume] of [fueltank.reagents.maximum_volume] units of fuel left."
 	return
@@ -954,7 +954,7 @@
 		update_customdesc()
 
 /obj/structure/vehicle/motorcycle/proc/update_customdesc()
-	if(engine && fueltank)
+	if(engine && fueltank?.reagents)
 		desc = "A [engine.enginesize]cc motorcycle. Has [fueltank.reagents.total_volume] of [fueltank.reagents.maximum_volume] units of fuel left."
 	return
 /obj/structure/vehicle/motorcycle/update_overlay()

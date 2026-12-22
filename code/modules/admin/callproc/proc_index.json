@@ -16232,6 +16232,7 @@
 "/obj/structure/vehicle:mend_name": ["", "Returns the name of the materials that mend the craft."],
 "/obj/structure/vehicle:mends_with": ["obj/item/W", "Returns TRUE when item W can be used to mend the craft."],
 "/obj/structure/vehicle:refresh_upkeep_overlays": ["force = FALSE", "Shows worn tyres, chains, frames, leaks and harness on the vehicle itself. force redraws even when nothing changed (after something cut the overlays)."],
+"/obj/structure/vehicle:restore_engine_rating": ["cc", "Gives an engine of cc its rated power and fuel use again: loads used to size it once more each time, leaving it weaker and weaker."],
 "/obj/structure/vehicle:retake_controls": ["var/mob/living/human/user", "Lets user take the controls back from the driver seat. Returns TRUE on success."],
 "/obj/structure/vehicle:shed_rollers": ["turf/T", "Takes the log rollers out from under the boat and drops them at T."],
 "/obj/structure/vehicle:ship_water": ["amount = 1", "Adds amount of water to the bilge and warns the crew. Returns the amount taken."],
