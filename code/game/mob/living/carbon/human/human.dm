@@ -105,6 +105,7 @@
 		nomads_spawn(birth_area)
 /mob/living/human/Destroy()
 	close_faction_symbol_editor()
+	limb_rig_drop() // dancing.dm
 	faction_seat_departs() // faction_seat_hold.dm
 	var/mob/living/simple_animal/old_mount = riding_mob
 	riding = FALSE

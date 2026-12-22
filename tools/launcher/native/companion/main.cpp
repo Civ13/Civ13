@@ -56,6 +56,31 @@ private:
   std::optional<std::string> join_;
 };
 #endif
+#ifdef CIV13_COMPANION_DISCORD_BACKEND
+// The launcher this companion belongs to, for Discord to start on a Join while
+// it is closed: Civ13.exe in the folder above social\. Empty when that file
+// is not there (a companion run from anywhere else registers nothing).
+std::string own_launch_command() {
+  std::wstring path(32768, L'\0');
+  const auto n = GetModuleFileNameW(nullptr, path.data(), DWORD(path.size()));
+  if (n == 0 || n >= path.size())
+    return {};
+  path.resize(n);
+  const auto cut = path.find_last_of(L"\\/");
+  if (cut == std::wstring::npos)
+    return {};
+  const auto parent = path.find_last_of(L"\\/", cut - 1);
+  if (parent == std::wstring::npos ||
+      GetFileAttributesW((path.substr(0, parent + 1) + L"Civ13.exe").c_str()) == INVALID_FILE_ATTRIBUTES)
+    return {};
+  const int bytes = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, path.data(), int(path.size()), nullptr, 0, nullptr, nullptr);
+  if (bytes <= 0)
+    return {};
+  std::string utf8(size_t(bytes), '\0');
+  WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, path.data(), int(path.size()), utf8.data(), bytes, nullptr, nullptr);
+  return civ13::social::launch_command(utf8);
+}
+#endif
 } // namespace
 
 int main(int argc, char **argv) {
@@ -78,7 +103,7 @@ int main(int argc, char **argv) {
 #elif defined(CIV13_COMPANION_DISCORD_BACKEND)
   civ13::social::set_discord_api(civ13::social::load_discord_api());
   auto store = civ13::social::windows_token_store();
-  civ13::social::DiscordBackend backend(store.get());
+  civ13::social::DiscordBackend backend(store.get(), own_launch_command());
 #else
   civ13::social::UnavailableBackend backend;
 #endif

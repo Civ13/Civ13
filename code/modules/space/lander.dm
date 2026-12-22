@@ -40,8 +40,6 @@
 #define LANDER_ROUGH_SURVEYED 5
 #define LANDER_ROUGH_UNSURVEYED 50
 #define LANDER_ROUGH_BRUTE 15
-// One survey cell covers this many tiles each way (tools/procedural_maps/survey.py).
-#define LANDER_CELL_TILES 5
 // Flights home remembered at once, so one flight's crew land together.
 #define LANDER_HOME_LANDINGS_MAX 50
 
@@ -1117,15 +1115,18 @@ var/global/list/landed_landers = list()
 // whole deck is clear, else the cell's middle.
 /// Returns a clear turf in landing cell cx, cy where a lander can land, or null.
 /proc/space_landing_turf(cx, cy)
-	var/x0 = (cx - 1) * LANDER_CELL_TILES + 1
-	var/y0 = (cy - 1) * LANDER_CELL_TILES + 1
-	var/mid_x = clamp(x0 + round(LANDER_CELL_TILES / 2), 1 + LANDER_DECK_RADIUS, world.maxx - LANDER_DECK_RADIUS)
-	var/mid_y = clamp(y0 + round(LANDER_CELL_TILES / 2), 1 + LANDER_DECK_RADIUS, world.maxy - LANDER_DECK_RADIUS)
+	// The size the world's own survey map gives a cell (tools/procedural_maps/survey.py).
+	var/datum/survey_map/M = shard_group ? get_space_survey_map(shard_group.region) : null
+	var/cell_tiles = M ? M.cell_tiles : 5
+	var/x0 = (cx - 1) * cell_tiles + 1
+	var/y0 = (cy - 1) * cell_tiles + 1
+	var/mid_x = clamp(x0 + round(cell_tiles / 2), 1 + LANDER_DECK_RADIUS, world.maxx - LANDER_DECK_RADIUS)
+	var/mid_y = clamp(y0 + round(cell_tiles / 2), 1 + LANDER_DECK_RADIUS, world.maxy - LANDER_DECK_RADIUS)
 	if (mid_x < 1 || mid_y < 1)
 		return null
 	var/z = space_landing_z(mid_x, mid_y)
-	for (var/y = y0 + LANDER_DECK_RADIUS, y <= y0 + LANDER_CELL_TILES - 1 - LANDER_DECK_RADIUS, y++)
-		for (var/x = x0 + LANDER_DECK_RADIUS, x <= x0 + LANDER_CELL_TILES - 1 - LANDER_DECK_RADIUS, x++)
+	for (var/y = y0 + LANDER_DECK_RADIUS, y <= y0 + cell_tiles - 1 - LANDER_DECK_RADIUS, y++)
+		for (var/x = x0 + LANDER_DECK_RADIUS, x <= x0 + cell_tiles - 1 - LANDER_DECK_RADIUS, x++)
 			if (space_deck_clear(x, y, z))
 				return locate(x, y, z)
 	return locate(mid_x, mid_y, z)

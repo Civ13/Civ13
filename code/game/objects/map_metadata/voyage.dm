@@ -838,6 +838,8 @@
 	attack_hand(mob/living/human/user)
 		if(!ishuman(user))
 			return
+		if (world.time >= cooldown_bell_stand)
+			user.limb_music_strike("rope")
 		play()
 
 	proc/play()

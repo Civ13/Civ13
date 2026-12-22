@@ -1547,6 +1547,13 @@ SUITES = {
     'supply_order_payout': {'files': ('tests/supply_order_payout/test_checkout.py',),
         'paths': ('tests/supply_order_payout/', 'code/game/objects/structures/vending/supplier.dm'),
         'shared_paths': ('tests/save_movement/source_adapter.py', 'code/game/objects/items/stacks/money.dm')},
+    # Company tills, clerks and company jobs (the native probe is tests/shop_till/probe.dm).
+    'shop_till': {'files': ('tests/shop_till/test_source.py',),
+        'paths': ('tests/shop_till/', 'code/modules/1713/shop_till.dm',
+                  'code/game/objects/structures/company_jobs.dm'),
+        'shared_paths': ('civ13.dme', 'code/game/objects/structures/noticeboard.dm',
+            'code/game/objects/structures/vending/vending_sales.dm',
+            'code/game/objects/structures/vending/fuel_pump.dm')},
     'company_stock': {'files': ('tests/company_stock/test_company_stock.py',),
         'paths': ('tests/company_stock/', 'code/game/mob/groups/companies.dm',
                   'code/modules/1713/marketplace.dm'),
@@ -3122,7 +3129,7 @@ SUITES = {
     # test_wiki_answers reads the wiki guides under wiki/src and the question
     # set; both belong to this suite alone (wiki.yml also runs it).
     'help_wiki_guides': {'files': ('tests/player_help/test_wiki_guides.py', 'tests/player_help/test_wiki_answers.py',
-                                   'tests/player_help/test_hillclimb_eval.py'),
+                                   'tests/player_help/test_hillclimb_eval.py', 'tests/player_help/test_reviewed_notes.py'),
         'paths': ('wiki/src/', 'tests/player_help/wiki_eval/'), 'shared_paths': (
             'code/game/mob/living/carbon/human/shit_piss.dm',
             'code/game/mob/living/carbon/human/emotes/emote.dm',

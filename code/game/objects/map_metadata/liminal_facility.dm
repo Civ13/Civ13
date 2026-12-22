@@ -43,10 +43,12 @@
 /obj/map_metadata/liminal_facility/second
 	ID = MAP_LIMINAL_FACILITY_2
 	title = "Backrooms: The Car Park"
+	threat_type = /mob/living/simple_animal/hostile/prowler/attendant
 
 /obj/map_metadata/liminal_facility/third
 	ID = MAP_LIMINAL_FACILITY_3
 	title = "Backrooms: The Birthday Party"
+	threat_type = /mob/living/simple_animal/hostile/prowler/guest
 
 /obj/map_metadata/liminal_facility/New()
 	..()

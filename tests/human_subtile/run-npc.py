@@ -10,11 +10,13 @@ import json
 from pathlib import Path, PurePosixPath
 import os
 import re
-import subprocess
+import sys
 import tarfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
+from source_export import write_tar
 spec = importlib.util.spec_from_file_location('npc_current', HERE / 'run-diagonal.py')
 current = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(current)
@@ -32,8 +34,8 @@ def prepare_source(root, out):
     wanted = ('civ13.dme', 'code', 'icons', 'sound', 'UI', 'interface', 'config', 'tests/human_subtile')
     out.mkdir(parents=True)
     archive = out / 'source.tar'
-    command = ['git', '-C', str(root), 'archive', '--format=tar', '--output=' + str(archive), head, '--', *wanted]
-    subprocess.run(command, check=True, capture_output=True, timeout=30)
+    with archive.open('w+b') as stream:
+        write_tar(root, stream, wanted, head, timeout=30)
     current.require(archive.stat().st_size <= current.legacy.LIMIT_BYTES + 16 * 1024**2, 'Source archive byte bound')
     stage = out / 'stage'
     stage.mkdir()

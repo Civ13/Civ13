@@ -155,6 +155,12 @@
 	var/datum/data/vending_product/old_row = new(old_stall, old_project.type, old_project.name, _price = 3, M = old_project)
 	old_stall.product_records.Add(old_row)
 	vending_check(findtext(old_stall.sales_display_name(old_row), "design not listed") && old_row.amount == 1 && old_row.price == 3 && old_row.product_item[1] == old_project, "older stock is labeled without changing the item or price")
+	// Takings are real coins in the company stall's locked till (shop_till.dm).
+	var/obj/item/shop_till/till = furniture_stall.shop_till()
+	var/till_code = till.drawer_lock.code
+	var/obj/item/stack/money/silvercoin/takings = new(till)
+	takings.amount = 9
+	till.note("fixture sale")
 	agent_characters -= seller
 	qdel(answers)
 	map.custom_company[furniture_stall.owner] = list()
@@ -213,11 +219,15 @@
 	var/obj/item/furniture_project/restored_bed = bed_row.product_item[1]
 	vending_check(restored_bed && restored_bed.design_shape == "Bed" && restored_bed.design_finish == "Dark" && restored_bed.cut, "the bed fixture is unchanged after load")
 	customer.forceMove(locate(5,1,1))
-	furniture_stall.moneyin = 7
+	till = locate(/obj/item/shop_till) in furniture_stall
+	vending_check(till && furniture_stall.shop_till() == till && shop_coins_worth(till) == 9 && till.log.len, "the till keeps its coins and book through load")
+	vending_check(till.drawer_lock && till.drawer_lock.locked && till.drawer_lock.code == till_code, "the till is still locked to the same key after load")
+	var/obj/item/stack/money/silvercoin/paid = new(furniture_stall.shop_tray())
+	paid.amount = 7
 	furniture_stall.ui_act("vend", list("value" = 2), customer, null)
 	sleep(10)
 	chair_row = furniture_stall.product_records[1]
-	vending_check(restored_bed.loc == get_turf(furniture_stall) && bed_row.amount == 0 && chair_row.amount == 2 && furniture_stall.moneyin == 0, "a normal purchase delivers the listed bed and leaves both chairs for sale")
+	vending_check(restored_bed.loc == get_turf(furniture_stall) && bed_row.amount == 0 && chair_row.amount == 2 && furniture_stall.moneyin == 0 && shop_coins_worth(till) == 16, "a normal purchase delivers the listed bed and leaves both chairs for sale")
 	text2file("PASS: vending product records survive save/load without duplicates", "vending_result.txt")
 	del(world)
 

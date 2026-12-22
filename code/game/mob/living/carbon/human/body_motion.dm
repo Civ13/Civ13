@@ -111,6 +111,7 @@
 // 1px settle. Stand-up: 6 ds, ease-out.
 /// Plays the animation for changing posture, such as lying down or getting up, ending at rest.
 /mob/living/human/proc/body_motion_posture_change(matrix/rest, turned)
+	limb_posture_changed(turned) // arms and legs (limb_gaits.dm)
 	if (turned && body_motion_lying_by_choice())
 		// Lying down on purpose (resting, sleeping, a bed) lowers the body
 		// slowly through the same lean instead of toppling: 6 ds, no bump.

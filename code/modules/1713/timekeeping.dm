@@ -403,6 +403,9 @@
 		return FALSE
 	if (user)
 		user.visible_message(SPAN_WARNING("[user] rings \the [src]!"), SPAN_NOTICE("You haul on the rope and ring \the [src]."))
+	if (ishuman(user))
+		var/mob/living/human/H = user
+		H.limb_music_strike("rope")
 	ring(0)
 	return TRUE
 

@@ -66,6 +66,8 @@ var/global/extraction_identity_sequence = 0
 	if (path == /obj/item/stack/cable_coil) fields |= "cable_color"
 	if (path == /obj/item/extraction_generator_kit) fields |= "generator_broken"
 	if (extraction_consumables()[path]) fields |= extraction_consumable_fields(path)
+	// A light is put away switched off.
+	if (path == /obj/item/flashlight) fields -= "icon_state"
 	return fields
 
 /// Returns the variable names for items of this path that hold references to other saved items.

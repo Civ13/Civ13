@@ -56,7 +56,7 @@ Get-Content -LiteralPath $log
 if ($code -ne 0) { throw "Voice compile failed with exit $code." }
 Remove-Item -Path (Join-Path $out '*.obj'), $batch -ErrorAction SilentlyContinue
 # Tells the launcher this voice app takes --chat 1 (team chat, protocol 1).
-Set-Content -LiteralPath (Join-Path $out 'civ13-voice.json') -Value '{"schema":1,"team_chat":1}' -Encoding ascii -NoNewline
+Set-Content -LiteralPath (Join-Path $out 'civ13-voice.json') -Value '{"schema":1,"team_chat":2}' -Encoding ascii -NoNewline
 Write-Output "Built $(Join-Path $out 'civ13-voice.exe')"
 if (!$dll) { Write-Output 'No SDK runtime given: compiled only, not packed.'; exit 0 }
 Copy-Item -LiteralPath $dll -Destination $out -Force

@@ -7,14 +7,18 @@ import json
 from pathlib import Path, PurePosixPath
 import re
 import subprocess
+import sys
 import tarfile
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts'))
+from source_export import write_tar
 SELF = 'tests/gaia_visibility/prepare.py'
 FIXTURE = 'tests/gaia_visibility/fixture.dm'
 CONTROLS = ('native-los', 'white-root', 'double-offset')
 ISOLATION_PATH = 'tests/gaia_visibility/isolation.py'
+EXPORT_PATH = 'scripts/source_export.py'
 BOOTSTRAP_PATH = 'tests/gaia_visibility/bootstrap.dm'
 spec = importlib.util.spec_from_file_location('gaia_visibility_isolation', Path(__file__).with_name('isolation.py'))
 isolation = importlib.util.module_from_spec(spec)
@@ -81,14 +85,15 @@ def prepare(output, head, *, control=None, repo=ROOT):
         raise ValueError('prepare.py is not the exact candidate version; commit it first')
     if git(repo, 'show', head + ':' + ISOLATION_PATH) != Path(__file__).with_name('isolation.py').read_bytes():
         raise ValueError('isolation.py is not the exact candidate version; commit it first')
+    if git(repo, 'show', head + ':' + EXPORT_PATH) != (ROOT / EXPORT_PATH).read_bytes():
+        raise ValueError('source_export.py is not the exact candidate version; commit it first')
     output = Path(output).absolute()
     if output.exists() or output.is_symlink():
         raise FileExistsError(output)
     # The asset tree is large: archive to a temporary disk file, then copy and
     # hash in bounded chunks. Only the DME and explicit mutations enter RAM.
     with tempfile.TemporaryFile() as archive:
-        subprocess.run(['git', '-C', str(repo), 'archive', '--format=tar', head], stdout=archive, check=True)
-        archive.seek(0)
+        write_tar(repo, archive, commit=head)
         with tarfile.open(fileobj=archive, mode='r:') as tar:
             members = {}
             for member in tar:

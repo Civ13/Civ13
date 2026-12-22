@@ -64,7 +64,7 @@
 
 /// Returns TRUE when H can reach into their pouch: in their own house, or on their feet in a raid.
 /obj/map_metadata/extraction_survival/proc/pouch_access(mob/living/human/H)
-	if (!owned(H) || H.stat != CONSCIOUS || H.restrained()) return FALSE
+	if (!owned(H) || H.stat != CONSCIOUS || H.restrained() || H.extraction_session.profile["scav_run"]) return FALSE
 	var/datum/extraction_session/S = H.extraction_session
 	if (S.transitioning || !S.house) return FALSE
 	return S.profile["state"] == "raid" ? extraction_mission_z(H.z) : (H.z == S.house.z && get_dist(H, S.house) <= 4)
@@ -124,7 +124,7 @@
 /// Opens the pouch menu for H.
 /obj/map_metadata/extraction_survival/proc/manage_pouch(mob/living/human/H)
 	if (!pouch_access(H))
-		to_chat(H, "You can't reach your secure pouch right now.")
+		to_chat(H, H.extraction_session?.profile["scav_run"] ? "Your secure pouch stays at home on a Scav run." : "You can't reach your secure pouch right now.")
 		return
 	var/datum/extraction_session/S = H.extraction_session
 	var/list/options = list()

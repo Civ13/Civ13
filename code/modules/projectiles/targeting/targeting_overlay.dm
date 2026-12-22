@@ -195,12 +195,12 @@ obj/aiming_overlay/proc/update_aiming_deferred()
 	if (!active)
 		cancel_aiming()
 
+	if (window_viewer(owner))
+		to_chat(owner, "<span class='notice'>You will [active ? "now" : "no longer"] aim rather than fire.</span>")
 	if (owner.client)
 		if (active)
-			to_chat(owner, "<span class='notice'>You will now aim rather than fire.</span>")
 			owner.client.add_gun_icons()
 		else
-			to_chat(owner, "<span class='notice'>You will no longer aim rather than fire.</span>")
 			owner.client.remove_gun_icons()
 
 /// Stops aiming, lowering the weapon. no_message suppresses the message.

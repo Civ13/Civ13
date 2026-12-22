@@ -63,6 +63,10 @@
 			SET_WEAK(user, null)
 	else
 		SET_WEAK(user, m)
+		if (ishuman(user))
+			var/mob/living/human/H = user
+			SET_WEAK_ON(H, limb_helm, src)
+			H.limb_seat()
 		do_html(user)
 
 /obj/structure/vehicleparts/shipwheel/Topic(href, href_list, hsrc)

@@ -17,11 +17,7 @@ unchanged:
   (docs/elevation.md) with a temperature lapse rate, so hills and mined
   mountains are colder and rain over cold enough high ground settles as snow.
 
-With `skin="barren"` a SURFACE bundle instead becomes a barren world:
-regolith ground, frozen lakes and sea, dry channels and bare rock, with rocks
-on STONE sites and nothing else (see docs/space-settlement-roadmap.md).
-`skin="moon"` is the same with grey lunar ground and the Moon's area and map
-settings (code/modules/space/moon_world.dm).
+The Moon and Mars are not made here: bodies.py draws them.
 
 Placement depends only on the IR seed and coordinates, never on Python's
 random state, so the same bundle always gives the same DMM. The types used are
@@ -88,53 +84,7 @@ SOURCES = {
     CAVE_FLOOR_TURF: "code/game/turfs/flooring/flooring_premade.dm",
 }
 
-# Barren-world skin (docs/space-settlement-roadmap.md): a SURFACE bundle
-# becomes regolith plains, frozen lakes and sea, dry channels where rivers and
-# swamps ran, and bare rock ridges. No plants, animals or wood; STONE sites
-# still become rocks. The turfs and area are declared in barren_world.dm.
-SKINS = ("native", "barren", "moon")
 SURFACE_AREA = "/area/caribbean/nomads/forest"
-BARREN_AREA = "/area/caribbean/nomads/barren"
-BARREN_GROUND = "/turf/floor/dirt/dust/regolith"
-BARREN_CHANNEL = "/turf/floor/dirt/dust/regolith/crater"
-BARREN_ICE = "/turf/floor/beach/water/ice"
-BARREN_METADATA = "/obj/map_metadata/nomads/barren"
-# Barren worlds compile their underground (z 1, underground_compiled_z) as
-# unformed rock in the cave area, which forms as it is dug
-# (docs/underground-level.md). Only the map metadata object keeps its cell.
-UNFORMED = "/turf/sky/building/unformed"
-CAVE_AREA = "/area/caribbean/void/caves"
-BARREN_SOURCES = {
-    BARREN_METADATA: "code/modules/space/barren_world.dm",
-    BARREN_AREA: "code/modules/space/barren_world.dm",
-    BARREN_GROUND: "code/modules/space/barren_world.dm",
-    BARREN_CHANNEL: "code/modules/space/barren_world.dm",
-    BARREN_ICE: "code/game/turfs/floor_types.dm",
-    ROCK: "code/game/objects/structures/rocks.dm",
-    UNFORMED: "code/modules/multiz/dug_underground.dm",
-}
-# The Moon skin: the barren skin with the Moon's ground, area and map settings.
-MOON_AREA = "/area/caribbean/nomads/barren/moon"
-MOON_GROUND = "/turf/floor/dirt/dust/regolith/lunar"
-MOON_CHANNEL = "/turf/floor/dirt/dust/regolith/lunar/crater"
-MOON_METADATA = "/obj/map_metadata/nomads/barren/moon"
-MOON_SOURCES = {
-    MOON_METADATA: "code/modules/space/moon_world.dm",
-    MOON_AREA: "code/modules/space/moon_world.dm",
-    MOON_GROUND: "code/modules/space/moon_world.dm",
-    MOON_CHANNEL: "code/modules/space/moon_world.dm",
-    BARREN_ICE: "code/game/turfs/floor_types.dm",
-    ROCK: "code/game/objects/structures/rocks.dm",
-    UNFORMED: "code/modules/multiz/dug_underground.dm",
-}
-# Per barren-family skin: (area, ground, channel, ice, metadata, sources).
-BARREN_FAMILY = {
-    "barren": (BARREN_AREA, BARREN_GROUND, BARREN_CHANNEL, BARREN_ICE, BARREN_METADATA, BARREN_SOURCES),
-    "moon": (MOON_AREA, MOON_GROUND, MOON_CHANNEL, BARREN_ICE, MOON_METADATA, MOON_SOURCES),
-}
-# Turfs the offline layout can put under a SURFACE cell.
-SURFACE_TURFS = ("/turf/floor/grass", "/turf/floor/dirt", "/turf/floor/beach/sand")
-SURFACE_TREES = tuple(TREES.values())
 
 # Shares of eligible cells, from the classic nomads map (about 3% each of tall
 # grass and small bushes over its land).
@@ -144,12 +94,9 @@ GAME_SHARE = 0.35
 MUSHROOM_SHARE = 0.25
 
 
-def verify_types(catalog_root=None, skin="native"):
-    if skin not in SKINS:
-        raise ValueError("PLAYABLE_SKIN: " + str(skin))
+def verify_types(catalog_root=None):
     texts = {}
-    extra = list(BARREN_FAMILY[skin][5].items()) if skin in BARREN_FAMILY else []
-    for typename, path in list(SOURCES.items()) + extra:
+    for typename, path in SOURCES.items():
         if path not in texts:
             texts[path] = read_source(path, catalog_root).decode("utf-8")
         if not re.search(r"^" + re.escape(typename) + r"\s*$", texts[path], re.M):
@@ -201,39 +148,7 @@ def cavern_supply(c, value):
     return []
 
 
-def barren_cell(c, atoms, skin="barren"):
-    """Reskin one projected SURFACE cell; returns the new atom list."""
-    area, ground, channel, ice = BARREN_FAMILY[skin][:4]
-    atoms = [a for a in atoms if a.split("{")[0] not in SURFACE_TREES]
-    if atoms.count(SURFACE_AREA) != 1:
-        raise ValueError("PLAYABLE_BARREN_AREA")
-    atoms[atoms.index(SURFACE_AREA)] = area
-    if c["water"] in {"LAKE", "SEA"}:
-        turf = ice
-    elif c["water"] in {"RIVER", "SWAMP"}:
-        turf = channel
-    elif c["terrain"] in {"MOUNTAIN", "ROCK"}:
-        return atoms # bare basalt ridge on its rock substrate
-    else:
-        turf = ground
-    found = [i for i, a in enumerate(atoms) if a.startswith("/turf/")]
-    if len(found) != 1:
-        raise ValueError("PLAYABLE_BARREN_TURF")
-    atoms[found[0]] = turf
-    return atoms
-
-
-def barren_supply(c):
-    if c["water"] != "NONE" or c["terrain"] in {"MOUNTAIN", "ROCK"} or c["blocked"]:
-        return []
-    return [ROCK] if c["resource"] == "STONE" else []
-
-
-def playable_layout(doc, skin="native"):
-    if skin not in SKINS:
-        raise ValueError("PLAYABLE_SKIN: " + str(skin))
-    if skin in BARREN_FAMILY and doc["profile"] != "SURFACE":
-        raise ValueError("PLAYABLE_SKIN_PROFILE: the %s skin needs a SURFACE bundle" % skin)
+def playable_layout(doc):
     layout = project(doc)
     starts = {tuple(p) for p in doc["starts"]}
     portals = {}
@@ -257,14 +172,6 @@ def playable_layout(doc, skin="native"):
                     atoms[atoms.index(SOLID_ROCK_TURF)] = CAVE_FLOOR_TURF
                     layout[key] = ",".join(atoms)
                     counts["open cave floor"] = counts.get("open cave floor", 0) + 1
-                if skin in BARREN_FAMILY and layer == "SURFACE":
-                    layout[key] = ",".join(barren_cell(c, layout[key].split(","), skin))
-                if skin in BARREN_FAMILY and layer == "UNDERGROUND":
-                    if (x, y, layer) in portals:
-                        raise ValueError("PLAYABLE_BARREN_PORTAL")
-                    keep = [METADATA] if METADATA in layout[key].split(",") else []
-                    layout[key] = ",".join(keep + [UNFORMED, CAVE_AREA])
-                    continue
                 pair = portals.get((x, y, layer))
                 if pair is not None:
                     # One area id per pair, so each top ladder finds exactly its own bottom.
@@ -272,9 +179,7 @@ def playable_layout(doc, skin="native"):
                     added.append((LADDER_DOWN if layer == "SURFACE" else LADDER_UP) + "{" + area + "}")
                 elif (x, y, layer) not in starts:
                     value = share(doc["seed"], x, y, z, "cell")
-                    if skin in BARREN_FAMILY:
-                        added = barren_supply(c) if layer == "SURFACE" else []
-                    elif layer == "UNDERGROUND" and doc["profile"] == "UNDERGROUND_CAVERN":
+                    if layer == "UNDERGROUND" and doc["profile"] == "UNDERGROUND_CAVERN":
                         added = cavern_supply(c, value)
                     elif layer == "SURFACE":
                         added = surface_supply(c, value, share(doc["seed"], x, y, z, "game"))
@@ -392,20 +297,6 @@ def apply_elevation(layout, profile, metadata=METADATA):
     return keys[0]
 
 
-def surface_only(layout):
-    """The surface level (z 2) moved down to z 1, the level under it dropped;
-    the map metadata moves onto the surface's south west corner."""
-    if not any(METADATA in recipe.split(",") for (x, y, z), recipe in layout.items() if z == 1):
-        raise ValueError("PLAYABLE_METADATA")
-    surface = {(x, y, 1): recipe for (x, y, z), recipe in layout.items() if z == 2}
-    if any(METADATA in recipe.split(",") for recipe in surface.values()):
-        raise ValueError("PLAYABLE_METADATA")
-    atoms = surface[(1, 1, 1)].split(",")
-    turf = next(i for i, atom in enumerate(atoms) if atom.startswith("/turf/"))
-    surface[(1, 1, 1)] = ",".join(atoms[:turf] + [METADATA] + atoms[turf:])
-    return surface
-
-
 def write_text(doc, layout, levels=(1, 2)):
     recipes = sorted(set(layout.values()))
     alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -427,31 +318,22 @@ def write_text(doc, layout, levels=(1, 2)):
     return "\n".join(lines) + "\n"
 
 
-def build(folder, catalog_root=None, lapse=DEFAULT_LAPSE, skin="native"):
+def build(folder, catalog_root=None, lapse=DEFAULT_LAPSE):
     """Verify an offline bundle and return (dmm text, report) for its playable layout."""
     folder = Path(folder)
     verify_bundle(folder, catalog_root)
-    verify_types(catalog_root, skin)
+    verify_types(catalog_root)
     doc = read_json(folder / "map.ir.json")
-    layout, counts = playable_layout(doc, skin)
-    if skin in BARREN_FAMILY:
-        # Barren worlds compile the surface alone, as z 1 (cut_retired_levels,
-        # docs/retired-level-cut.md): their old cave level is cut.
-        layout = surface_only(layout)
-        levels = (1,)
-        profile = elevation_profile(doc, lapse, levels={"SURFACE": 1})
-    else:
-        levels = (1, 2)
-        profile = elevation_profile(doc, lapse)
-    apply_elevation(layout, profile, BARREN_FAMILY[skin][4] if skin in BARREN_FAMILY else METADATA)
-    text = write_text(doc, layout, levels)
-    _, parsed, dims = parse_classic(text, levels)
-    if parsed != layout or sorted(dims) != [[doc["width"], doc["height"], z] for z in levels]:
+    layout, counts = playable_layout(doc)
+    profile = elevation_profile(doc, lapse)
+    apply_elevation(layout, profile)
+    text = write_text(doc, layout)
+    _, parsed, dims = parse_classic(text)
+    if parsed != layout or sorted(dims) != [[doc["width"], doc["height"], z] for z in (1, 2)]:
         raise ValueError("PLAYABLE_LAYOUT_MISMATCH")
     report = {
         "schema": "civ13-playable-map/1",
         "supply_version": SUPPLY_VERSION,
-        "skin": skin,
         "profile": doc["profile"],
         "seed": doc["seed"],
         "width": doc["width"],
@@ -467,14 +349,14 @@ def build(folder, catalog_root=None, lapse=DEFAULT_LAPSE, skin="native"):
     return text, report
 
 
-def write(folder, out, catalog_root=None, lapse=DEFAULT_LAPSE, skin="native"):
+def write(folder, out, catalog_root=None, lapse=DEFAULT_LAPSE):
     out = Path(out)
     if out.suffix.lower() != ".dmm":
         raise ValueError("playable output must end in .dmm")
     report_path = out.with_suffix(".playable.json")
     if out.exists() or report_path.exists():
         raise ValueError("output exists: " + str(out))
-    text, report = build(folder, catalog_root, lapse, skin)
+    text, report = build(folder, catalog_root, lapse)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text, encoding="utf-8", newline="\n")
     report_path.write_text(json.dumps(report, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")

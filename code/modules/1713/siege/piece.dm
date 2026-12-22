@@ -322,6 +322,9 @@
 		SET_WEAK(using_cannon, null)
 	else
 		SET_WEAK(using_cannon, O)
+		if (ishuman(src))
+			var/mob/living/human/H = src
+			H.limb_seat()
 
 /// Stops this mob using its current cannon and clears its aiming line.
 /mob/proc/stop_using_cannon()

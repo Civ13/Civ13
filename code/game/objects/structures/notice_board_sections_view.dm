@@ -161,6 +161,9 @@
 	var/list/work = noticeboard_work_section(user, since)
 	if (work)
 		sections += list(work)
+	var/list/jobs = company_jobs_section(user) // company_jobs.dm
+	if (jobs)
+		sections += list(jobs)
 	var/list/plans = plans_panel(user) // faction_plans.dm
 	if (plans)
 		sections += list(plans)

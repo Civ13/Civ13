@@ -43,6 +43,9 @@
 		return
 	dirty = TRUE
 	owner.los_dirty = TRUE
+	// Her masks stay as they are until all of the hull has moved (los_held_at).
+	if(owner.los_held_at == world.time)
+		return
 	// Only the non-yielding post-move refresh may retain an unchanged lease.
 	// Pre-write invalidation, opaque movers and unknown contexts still withdraw.
 	if(viewer_refresh && changed == context.body && !possible_opacity && !changed.opacity)

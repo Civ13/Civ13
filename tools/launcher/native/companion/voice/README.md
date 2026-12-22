@@ -35,7 +35,7 @@ Civilizationbot's `VoiceLobbies::seal`).
 ### Team chat (`--chat 1`)
 
 A launcher that finds `civ13-voice.json` beside the app with
-`{"schema":1,"team_chat":1}` starts it with `--chat 1`. Build-VoiceProto writes
+`"team_chat": 1` or more starts it with `--chat 1`. Build-Voice writes
 that file. With the flag, the app keeps reading stdin after the key line for
 `send <request> <base64 text>`. It writes `C13V 1 ...` lines to stdout:
 - `hello` when it starts;
@@ -50,6 +50,36 @@ rules live in `team_chat.hpp`, and `tests/team_chat_tests.cpp` checks them with
 a fake lobby sender. Chat text never reaches a status line or a log. Older
 launchers never pass `--chat`, and an older app without the file is started
 without it.
+
+### Voice controls (`--chat 2`)
+
+`civ13-voice.json` now says `{"schema":1,"team_chat":2}`. A launcher that reads
+`2` starts the app with `--chat 2`; older launchers still pass `--chat 1` and
+get exactly the version 1 lines above. With `--chat 2` every line starts
+`C13V 2`, the team chat lines are unchanged, and the app also:
+- takes `mute 0|1`, `deafen 0|1`, `volume <0-200>`, `leave` and `retry` on
+  stdin. Mute, deafen and volume use the SDK's client-wide
+  `Client::SetSelfMuteAll`, `SetSelfDeafAll` and `SetOutputVolume`, applied
+  again to each new call. Lifting deafen gives the team call back its own
+  deaf state (the game decides when the radio is heard). `leave` ends both
+  calls, disconnects and exits with code 0 after `voice left`. `retry` asks
+  the voice service for a token at once;
+- writes `voice waiting|connecting|connected|disconnected|left`,
+  `settings <mute> <deafen> <volume>` after each control,
+  `speaking <id> <r|t> <0|1> <name>` and `error <code> <text>`. Speaking ids
+  are 0 for the player and 1, 2, ... per run for others, never Discord IDs.
+  Speaking lines come from `Call::SetSpeakingStatusChangedCallback` and only
+  for players this player can hear (`CallMixState::hears`): a region player
+  who leaves sight while talking goes quiet at once. Error codes:
+  `token_unreachable` (no HTTP answer) and `token_refused` (another HTTP
+  status or an unreadable answer), each once per streak of three failures;
+  `signin` (Discord refused the token) and `discord` (disconnected with an
+  error).
+
+Exit codes: 0 closed (the game closed or Leave voice), 2 bad arguments or no
+key, 7 the game stopped knowing the key, 8 `discord_partner_sdk.dll` missing or
+incomplete. The rules live in `voice_controls.hpp`, and
+`tests/voice_controls_tests.cpp` checks them with a fake client and call.
 
 ### Build and release
 

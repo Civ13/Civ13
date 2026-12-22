@@ -79,6 +79,9 @@
 // blind_message (optional) is what blind people will hear e.g. "You hear something!"
 
 /mob/visible_message(var/message, var/self_message, var/blind_message)
+	if (ishuman(src))
+		var/mob/living/human/worker = src
+		worker.limb_work_said(message) // limb_work.dm
 	var/list/see = get_mobs_or_objects_in_view(7,src,TRUE,FALSE) | viewers(7,src)
 	// People named in the line are shown by the name each viewer knows (recognition.dm).
 	var/list/subjects = recognition_subjects(message, see)
