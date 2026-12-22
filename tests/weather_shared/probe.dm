@@ -84,7 +84,7 @@ var/ws_runtime_error = FALSE
 			if (rec[1] == "c" && rec[10] < 0)
 				westward++
 	ws_check(centres > 380 && centres < 520, "a low or high forms in about 45% of slots ([centres] of 1000)")
-	ws_check(storms > 400 && storms < 1000, "Europe gets about one storm every eight minutes ([storms] in 1000 slots)")
+	ws_check(storms > 1100 && storms < 1900, "Europe, twelve storm places, gets a storm every three to four minutes ([storms] in 1000 slots)")
 	ws_check(eastward > centres * 0.9, "middle-latitude systems drift east ([eastward] of [centres])")
 	ws_check(westward > 350, "tropical systems drift west ([westward])")
 	var/list/early = weather_shared_slot("europe", 2840000 + 3)
