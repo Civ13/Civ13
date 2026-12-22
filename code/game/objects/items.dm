@@ -110,6 +110,8 @@
 	if (extraction_surface_source?.service) extraction_surface_source.service.observe_disposal(src)
 	unregister_abandoned_item()
 	arcane_enchant_forget() // arcane_enchant.dm
+	if (relic_id)
+		divine_relic_forget() // divine_relics.dm
 	actions = list()
 	if (ismob(loc))
 		var/mob/m = loc
@@ -171,6 +173,8 @@
 	var/decay_notice = abandonment_notice()
 	. = ..(user, distance, "", "It is a [size] item.[decay_notice]")
 	arcane_examine(user)
+	if (relic_id)
+		divine_relic_examine(user) // divine_relics.dm
 	substance_examine(user) // faction_substances.dm
 	heap_examine(user) // item_heaps.dm
 	var/turf/site = loc
@@ -386,6 +390,8 @@
 /// note this isn't called during the initial dressing of a player
 /obj/item/proc/equipped(var/mob/user, var/slot)
 	loft_item_lift() // loft_storeys.dm
+	if (relic_id)
+		divine_relic_handled() // divine_relics.dm
 	layer = 20
 	plane = HUD_PLANE
 	if (user.client)	user.client.screen |= src

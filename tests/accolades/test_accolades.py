@@ -57,6 +57,9 @@ class AccoladeSourceTest(unittest.TestCase):
         self.assertIn('code\\processes\\accolades.dm', dme)
 
     def test_second_list_hooks_are_wired(self):
+        self.assertIn('accolade_meet_mob(H, "treasure_hunter")', read("code/modules/persistence/ruin_maps.dm"))
+        self.assertIn('accolade_meet_mob(H, "antiquary")', read("code/modules/persistence/buried_records.dm"))
+        self.assertIn('if(ruins_enabled() && !catalog["treasure_hunter"])', SOURCE)
         self.assertIn('accolade_meet_mob(H, "copyist")', read("code/modules/research_tree/book_research.dm"))
         self.assertIn('accolade_meet_mob(user, "copyist")', read("code/modules/1713/book.dm"))
         self.assertIn("H.accolade_crafted(recipe.result_type)", read("code/game/objects/items/stacks/stack.dm"))

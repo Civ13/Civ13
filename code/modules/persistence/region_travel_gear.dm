@@ -28,6 +28,8 @@
 
 // How an item inside a bag travels: a narrow kind, else whole as "item:".
 /proc/region_travel_held_kind(obj/item/I)
+	if(I.relic_id) // divine_relics.dm: only the whole-item record keeps it a relic
+		return region_travel_generic_kind(I)
 	var/obj/item/weapon/book/node_book/manual = I
 	if(istype(manual) && manual.saved_cover_label())
 		// The compact node entry stores only the subject.

@@ -23,6 +23,8 @@
 	wall_state = "stone_block_wall"
 	wall_name = "stone wall"
 	wall_desc = "Rough slabs stacked without mortar. Moss grows in the cracks."
+	clue = "hoard"
+	records = list("menhir" = "mathematics", "runestone" = "mathematics", "bones" = "medicine", "queen" = "medicine", "horse" = "agriculture", "loom" = "agriculture", "stem" = "engineering", "mast" = "engineering", "anvil" = "natural_science")
 	rubble_tint = "#a8a8a8"
 	climates = list("tundra", "taiga", "polar")
 	rows = list(

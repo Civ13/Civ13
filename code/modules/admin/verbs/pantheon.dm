@@ -18,7 +18,7 @@
 		if (staff)
 			actions += list("Hand over my god", "Retire my god")
 	if (check_rights(R_PERMISSIONS, FALSE))
-		actions += list("Give a god player a god", "Hand over a god", "Retire a god", "Restore a god")
+		actions += list("Answer a rising", "Give a god player a god", "Hand over a god", "Retire a god", "Restore a god")
 	if (!staff && !god)
 		to_chat(src, SPAN_WARNING("Staff have not given you a god yet."))
 		return
@@ -47,11 +47,12 @@
 				return
 			var/list/row = pantheon_god(god)
 			var/list/domains = islist(row["domains"]) ? row["domains"].Copy() : list()
+			var/most = pantheon_domain_limit(god)
 			while (TRUE)
 				var/list/options = list("Done")
 				for (var/d in pantheon_domains())
 					options["[(d in domains) ? "\[x\]" : "\[ \]"] [d]"] = d
-				var/picked = input(src, "Pick up to 3 domains. Each gives you an act no other domain has, and you keep your choice for [god_balance_num("domain_change_days", 30)] days. Players see them beside your name when they pray. Now: [domains.len ? english_list(domains) : "none"].", "Domains") as null|anything in options
+				var/picked = input(src, "Pick up to [most] domain\s. Each gives you an act no other domain has, and you keep your choice for [god_balance_num("domain_change_days", 30)] days. Players see them beside your name when they pray. Now: [domains.len ? english_list(domains) : "none"].", "Domains") as null|anything in options
 				if (!picked || !divine_rights())
 					return
 				if (picked == "Done")
@@ -59,10 +60,10 @@
 				var/d = options[picked]
 				if (d in domains)
 					domains -= d
-				else if (domains.len < 3)
+				else if (domains.len < most)
 					domains += d
 				else
-					to_chat(src, SPAN_WARNING("A god has at most 3 domains. Untick one first."))
+					to_chat(src, SPAN_WARNING("You can have at most [most] domain\s. Untick one first."))
 			if (pantheon_set(god, "domains", domains, ckey))
 				to_chat(src, SPAN_NOTICE("Domains saved: [domains.len ? english_list(domains) : "none"]."))
 		if ("Set my ethos", "Set my sigil", "Set my colour")
@@ -125,6 +126,8 @@
 					to_chat(C, SPAN_NOTICE("[key] handed you the god [divine_label_for(target_god)]. Divine Patron > Speak as a god to take it up."))
 			else
 				to_chat(src, SPAN_WARNING("The handover failed."))
+		if ("Answer a rising")
+			divine_rising_staff_menu() // divine_rising.dm
 		if ("Give a god player a god")
 			pantheon_give_god_player() // a new god for a God-role player
 		if ("Retire my god", "Retire a god")

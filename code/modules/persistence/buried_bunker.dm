@@ -22,6 +22,8 @@
 	wall_state = "horizontal_concrete_blocks"
 	wall_name = "concrete wall"
 	wall_desc = "Poured concrete, a metre thick. The marks of the planks still show."
+	clue = "safe"
+	records = list("generator" = "natural_science", "filter" = "engineering", "cipher" = "mathematics", "radio" = "natural_science", "maptable" = "military", "shells" = "military", "operating" = "medicine", "switch" = "engineering")
 	rubble_tint = "#c0c0c0"
 	climates = list("temperate", "taiga", "tundra", "desert", "semiarid")
 	owner_marks = FALSE
