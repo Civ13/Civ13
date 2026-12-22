@@ -146,7 +146,7 @@
 	var/top = known ? 0 : bow
 	var/wind_from = at ? weather_wind_dir_at(at) : null
 	var/engine_on = S.engine && S.engine.on
-	var/under_sail = !engine_on && S.masts.len
+	var/under_sail = S.sails_only()
 	var/way_on = S.moving && !S.anchor && S.currentspeed > 0
 	var/list/R = list(
 		"wheel" = TRUE,
@@ -255,7 +255,7 @@
 	// She may still follow one line while another is laid.
 	if (S.passage)
 		. += "Leave the line"
-	if (P && !P.channel && S.engine)
+	if (P && !P.channel && !S.stops_by_anchor())
 		. += P.anchor_at_end ? "Only stop at the end" : "Anchor at the end"
 	if (S.voyage_plan)
 		. += "Drop the voyage"
@@ -332,8 +332,7 @@
 
 /// Returns the tile her middle lies on.
 /obj/structure/vehicleparts/axis/ship/proc/ship_middle()
-	var/list/mid = steer_goal_middle()
-	return mid ? locate(round(mid[1] / world.icon_size, 1), round(mid[2] / world.icon_size, 1), z) : get_turf(src)
+	return steer_middle_turf() || get_turf(src)
 
 /// Returns how far her crew sees over the water, in tiles.
 /obj/structure/vehicleparts/axis/ship/proc/ship_lookout()

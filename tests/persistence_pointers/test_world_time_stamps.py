@@ -28,6 +28,7 @@ REVIEWED = {
     'dry_at': 'declared var/tmp on adobe bricks (earth_building.dm), so never saved; reloaded bricks are dry',
     'wet_until': 'declared var/tmp on half-built cob walls (earth_building.dm), so never saved; a reloaded lift is firm',
     'human_tile_slide_start': 'declared var/tmp on humans (subtile_movement.dm), so never saved; a camera slide lasts one step',
+    'straight_slide': 'declared var/tmp on living mobs (free_view/straight.dm), so never saved; the slide of the step in hand, for tilted views',
     'water_slide_start': 'declared var/tmp on humans (water_line_slide.dm), so never saved; a water line slide lasts one step',
     'craft_drawn_until': 'declared var/tmp on mobs (core turn_swing.dm), so never saved; lasts one quarter-turn swing or slide',
     'turn_swing_arc': 'declared var/tmp on mobs (core turn_swing.dm), so never saved; when a craft\'s swing drawing the body began, to lay his arc again after a step',

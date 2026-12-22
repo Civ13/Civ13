@@ -5,6 +5,7 @@
 // (free_view_upright()), and everything raised is raised by the inverse of P times (0, height): a height is a distance up
 // the screen, so it can't be a pixel offset, which the planes would turn and squash. A wall's side is a picture whose width
 // lies along the tile's edge and whose height goes up the screen, so it stays joined to the ground at every angle.
+// Those matrices are for a plane that turns with the ground; straight.dm makes them into ones for a plane that doesn't.
 //
 // Everything with a height is on a plane of its own (TILT_PLANE), ordered by how near the viewer it is (view_depth_layer()).
 // That plane is over the light, which lies flat on the ground and would light a wall by the tile behind it, so each picture
@@ -56,6 +57,8 @@
 	var/list/cut_whole = list() // buildings and walls that would hide the player = TRUE
 	var/list/cut_own = list() // the building the player is in, or those round their hall = TRUE
 	var/list/near_ways = list() // the sides of a tile that face the viewer
+	var/near_most = 0 // and the one that does the most
+	var/list/hall_rows = list() // row or column = where the open floor of the player's hall begins and ends in it, as of the last look
 	var/datum/side_view/reader = null // owned
 	var/raised_for = null // the bearing and middle the pieces were last ordered for
 	var/list/lights = list() // turf = the colour of its light, as of the last look
@@ -316,7 +319,7 @@
 		alphas = tip_fade()
 	else if (tips && piece.len > 9)
 		alphas = tip_shapes()
-	free_view_run(piece[1], M, each, alphas)
+	run_shown(piece[1], M, angles, each, alphas)
 
 /datum/free_view/proc/draw_raised(list/angles, each)
 	var/list/sets = list()
@@ -355,7 +358,7 @@
 	var/list/fresh = list()
 	var/list/gone = list()
 	var/list/hidden = owner.los_presenter ? owner.los_presenter.images : null
-	var/order = "[depth_bearing],[depth_zero]"
+	var/order = order_key()
 	var/reorder = raised_for != order
 	var/list/known = list() // the buildings the player sees some part of
 	var/list/unseen = list() // the tiles of buildings that are out of sight
@@ -415,14 +418,20 @@
 		if (carrier == T)
 			leaning_tiles -= T
 		else
+			if (lean)
+				straight_hold()
 			leaning_tiles[T] = lean
 		var/list/pieces = raised_pieces(T, cut)
+		var/list/same_ones = had && carrier == T && !turned ? raised_keep(had[TILT_REC_PIECES], pieces) : null
 		if (had)
 			for (var/list/piece in had[TILT_REC_PIECES])
-				gone += piece[1]
+				if (!same_ones?[piece[1]])
+					gone += piece[1]
 			raised -= T
 		raised[T] = list(key, pieces, made_from, 0)
 		for (var/list/piece in pieces)
+			if (same_ones?[piece[1]])
+				continue
 			run_raised(piece, angles, each, sets)
 			fresh += piece[1]
 	if (hall_top)
@@ -452,6 +461,28 @@
 		owner.images -= gone
 	if (fresh.len)
 		owner.images += fresh
+
+/// Puts those of the pieces in had that are the same again in the place of the ones in pieces, and returns their pictures = TRUE. They are where they should be already, and sending them again takes the client longer than finding them.
+/datum/free_view/proc/raised_keep(list/had, list/pieces)
+	. = list()
+	for (var/n = 1 to pieces.len)
+		var/list/piece = pieces[n]
+		var/image/I = piece[1]
+		for (var/list/old as anything in had)
+			var/image/was = old[1]
+			if (.[was] || was.loc != I.loc || old.len != piece.len || old[2] != piece[2] || old[3] != piece[3] || old[4] != piece[4] || old[5] != piece[5] || old[6] != piece[6])
+				continue
+			if (was.icon != I.icon || was.icon_state != I.icon_state || was.override != I.override || was.overlays.len != I.overlays.len || (I.overlays.len && was.overlays[1] != I.overlays[1]))
+				continue
+			for (var/k = 7 to piece.len)
+				old[k] = piece[k]
+			if (json_encode(was.color) != json_encode(I.color))
+				was.color = I.color
+			if (abs(was.layer - I.layer) > TILT_PART / 10)
+				was.layer = I.layer
+			pieces[n] = old
+			.[was] = TRUE
+			break
 
 /// Returns whether T is indoors and open to the roof, with no upper floor over it.
 /datum/free_view/proc/hall_open(turf/T)
@@ -592,17 +623,38 @@
 	var/obj/deck = parts[3]["[top]"]
 	return istype(deck, /obj/structure/loft/upper_deck) ? floor_piece(T, deck, top * TILT_STOREY, top) : null
 
+/// Returns whether the view is in a leg of a turn of its own, which stays between the edge and the middle of a quarter.
+/datum/free_view/proc/leg_running()
+	return !swing && turn_time > 0 && world.time < turn_start + turn_time
+
+/// Returns the sides of a tile that face the viewer when bearing is at the top of the screen, as a list of directions of the map. While the view turns, those that do at the start or the end of the leg in hand: they stay the same all through it.
+/datum/free_view/proc/near_sides(bearing)
+	var/sides = 0
+	for (var/at in leg_running() ? list(turn_from, turn_to) : list(bearing))
+		var/x = -sin(at)
+		var/y = -cos(at)
+		if (abs(x) > TILT_SIDE)
+			sides |= x > 0 ? EAST : WEST
+		if (abs(y) > TILT_SIDE)
+			sides |= y > 0 ? NORTH : SOUTH
+	. = list()
+	for (var/way in cardinal)
+		if (sides & way)
+			. += way
+
+/// Returns a text for the sides of things that show in the leg in hand.
+/datum/free_view/proc/leg_sides()
+	return "[jointext(near_sides(bearing_now()), " ")],[sides_seen()]"
+
 /// Works out what is cut away for the player this look: the sides of a tile that face the viewer, and the buildings and walls that would hide the player.
 /datum/free_view/proc/cut_update(bearing, list/own)
 	cut_own = own
 	cuts = list()
-	near_ways = list()
+	hall_rows = list()
+	near_ways = near_sides(bearing)
+	near_most = angle2dir((free_view_quarter(leg_running() ? (turn_from + turn_to) / 2 : bearing) + 180) % 360)
 	var/x = -sin(bearing) // the way to the viewer, along the map
 	var/y = -cos(bearing)
-	if (abs(x) > TILT_SIDE)
-		near_ways += x > 0 ? EAST : WEST
-	if (abs(y) > TILT_SIDE)
-		near_ways += y > 0 ? NORTH : SOUTH
 	cut_whole = list()
 	for (var/k = 1 to TILT_CUT + TILT_CUT_MORE * TILT_CUT_STOREYS)
 		for (var/across = -1 to 1)
@@ -694,12 +746,40 @@
 		. = view_storey
 	cuts[T] = .
 
-/// Returns whether T lies on the viewer's side of the player. It goes by whole rows of the map, so what is cut ends in a straight line.
+/// Returns whether T lies on the viewer's side of the player. It goes by whole rows of the map, so what is cut ends in a straight line. In a hall that is open to the roof, the far side of it stays whole from end to end: it hides none of the floor.
 /datum/free_view/proc/ahead(turf/T)
+	var/sides = 0
 	for (var/way in near_ways)
 		if (way & (EAST | WEST) ? (way == EAST ? T.x > centre.x : T.x < centre.x) : (way == NORTH ? T.y > centre.y : T.y < centre.y))
-			return TRUE
-	return FALSE
+			if (!in_hall || hall_behind(T, way))
+				return TRUE
+			sides++
+	return sides > 1
+
+/// Returns whether T, on the viewer's side of the player, stands before what they should see of their hall. All of the side the view is square to does, also the rooms beside the open floor. On the other side only what has some of that floor behind it.
+/datum/free_view/proc/hall_behind(turf/T, way)
+	if (way == near_most)
+		return TRUE
+	var/along = way & (EAST | WEST)
+	var/list/ends = hall_row(along, along ? T.y : T.x)
+	if (!ends[1])
+		return FALSE
+	var/at = along ? T.x : T.y
+	return way & (NORTH | EAST) ? at > ends[1] : at < ends[2]
+
+/// Returns the first and the last tile of open floor in a row of the player's hall, or zeros. along: whether the row runs west to east, at that y; else it runs south to north, at that x.
+/datum/free_view/proc/hall_row(along, line)
+	var/key = "[along ? "y" : "x"][line]"
+	. = hall_rows[key]
+	if (.)
+		return
+	. = list(0, 0)
+	for (var/i = -TILT_HALL to TILT_HALL)
+		var/turf/N = along ? locate(centre.x + i, line, centre.z) : locate(line, centre.y + i, centre.z)
+		if (N && hall_open(N))
+			.[2] = along ? N.x : N.y
+			.[1] ||= .[2]
+	hall_rows[key] = .
 
 /// Returns whether a wall on T stands between the viewer and a room of the player's building. This is the same along a straight wall, wherever the player stands.
 /datum/free_view/proc/hides_room(turf/T)
@@ -739,22 +819,24 @@
 			. += list(blank_piece(A))
 	// The walls beside it, and how high those are left: a side is only drawn where it shows.
 	var/list/next = list()
-	var/list/next_doors = list()
+	var/list/next_open = list()
 	var/list/next_cut = list()
 	var/atom/base = free_view_carrier(T)
 	for (var/side in swing_tiles[T] || leaning_tiles[T] ? list("front", "left", "right", "back") : list("front", "left", "right"))
 		var/turf/N = beside(T, side)
 		var/list/beyond = N ? site_parts(N) : null
 		next[side] = beyond ? beyond[1] : list()
-		next_doors[side] = beyond ? beyond[2] : list()
+		next_open[side] = beyond ? beyond[2] : list()
 		next_cut[side] = N ? tilt_cut(N) : 0
 		if (cut == view_storey && next[side]["[cut]"] && tile_unseen(N))
 			next[side] = list() // a wall out of sight isn't drawn, and leaves the end of this one bare
 	for (var/s = 0 to min(top, round(cut)))
 		var/up = s * TILT_STOREY
-		if (s && floors["[s]"] && !walls["[s]"])
-			. += list(floor_piece(T, floors["[s]"], up, s))
 		var/atom/opening = openings["[s]"]
+		var/alone = istype(opening, /obj/structure/simple_door) && !door_in_wall(opening) // such a door stands by itself (door_pieces())
+		// A wall, door or window fills its tile, and would have the floor over its foot.
+		if (s && floors["[s]"] && !walls["[s]"] && (!opening || alone))
+			. += list(floor_piece(T, floors["[s]"], up, s))
 		var/atom/wall = walls["[s]"] || opening
 		var/stub = s == cut
 		var/tall = stub ? TILT_STUB : TILT_STOREY
@@ -763,13 +845,14 @@
 			wall = reader.wall_beside(T, s)
 			up += TILT_DOOR
 			tall -= TILT_DOOR
-		if (!wall || (istype(opening, /obj/structure/simple_door) && !door_in_wall(opening)))
-			continue // such a door stands by itself (door_pieces())
+		if (!wall || alone)
+			continue
 		var/colour = side_view_colour(wall)
 		var/atom/hung = s || lintel ? base : (opening || wall)
 		for (var/side in next)
-			var/obj/structure/simple_door/end = next_doors[side]["[s]"]
-			if (next[side]["[s]"] && (stub || next_cut[side] > s) && (!istype(end) || door_in_wall(end)))
+			// Between two windows in a row there is no side to see, or the row would read as a line of blocks.
+			var/obj/structure/simple_door/end = next_open[side]["[s]"]
+			if ((next[side]["[s]"] || (end && (opening || stub))) && (stub || next_cut[side] > s) && (!istype(end) || door_in_wall(end)))
 				continue
 			. += list(raised_piece(hung, stub ? null : opening, side_view_blend(colour, "#000000", side == "front" ? 0.1 : 0.3), side, up, tall, TILT_FACE, s, FALSE, beside(T, side) || T))
 		. += list(raised_piece(hung, null, side_view_blend(colour, "#000000", 0.4), "top", up + tall, 0, TILT_TOP, s, !s && !lintel))
@@ -851,6 +934,28 @@ var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its 
 	else if (reader.is_opening(A) || istype(A, /obj/covers))
 		return FALSE
 	return tilt_cut(T) <= s
+
+/// Returns whether T has a floor on storey k, or its roof there, that is drawn for the player.
+/datum/free_view/proc/ceiled(turf/T, k)
+	var/list/parts = T ? site_parts(T) : null
+	if (!parts)
+		return FALSE
+	var/cut = tilt_cut(T)
+	if (parts[5] && k == parts[4] + 1)
+		return cut > k
+	return k <= cut && !!parts[3]["[k]"]
+
+/// Returns whether a floor or roof that is drawn lies between the viewer and the middle of A, a thing on T. Every storey up covers what stands TILT_STOREY pixels of the screen farther away.
+/datum/free_view/proc/floor_hides(atom/A, turf/T)
+	if (!T)
+		return FALSE
+	var/s = max(0, storey_of(A))
+	var/high = s * TILT_STOREY + tilt_hang(A) + 8
+	for (var/k = s + 1 to view_storey + 1)
+		var/rows = (k * TILT_STOREY - high) / (world.icon_size * owner.view_squash)
+		if (ceiled(locate(round(T.x - sin(look_bearing) * rows, 1), round(T.y - cos(look_bearing) * rows, 1), T.z), k))
+			return TRUE
+	return FALSE
 
 /// Returns a piece that hides A's own picture.
 /datum/free_view/proc/blank_piece(atom/A)

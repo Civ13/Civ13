@@ -52,6 +52,16 @@ var/global/list/vehicle_crafts = list()
 	var/datum/craft_body/axis/B = body
 	return istype(B) ? B.axis : null
 
+// Her box is never measured for a vehicle: its frames say where its middle is.
+/datum/craft/vehicle/centre()
+	var/obj/structure/vehicleparts/axis/A = vehicle_axis()
+	return (body && body.placed() && A.steer_middle_turf()) || ..()
+
+// A vehicle's tiles are not looked up by craft_at(): a ship of frames knows her own masts.
+/datum/craft/vehicle/carries_mast(obj/structure/vehicleparts/movement/sail/M)
+	var/obj/structure/vehicleparts/axis/ship/S = vehicle_axis()
+	return istype(S) && (M in S.masts)
+
 // ---- The body ----
 
 /datum/craft_body/axis

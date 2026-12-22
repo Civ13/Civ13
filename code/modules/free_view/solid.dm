@@ -188,7 +188,7 @@ var/global/list/tilt_drawn_cache = null // lazy: look and direction = A's whole 
 	tilt_drawn_cache[key] = I
 	return I
 
-var/global/list/tilt_art_cache = null // lazy: picture = list(first column, last column, first row, last row, side, colour of its top)
+var/global/list/tilt_art_cache = null // lazy: picture = list(first column, last column, first row, last row, side, colour of its top, and its back once that is asked for)
 var/global/list/tilt_table_cache = null // lazy: picture = list(top, legs)
 
 /// Returns what the sides and lid of a box with this picture are made of: list(first column, last column, first row, last row, the side drawn out, the lid's colour), or null for an empty picture.
@@ -233,6 +233,15 @@ var/global/list/tilt_table_cache = null // lazy: picture = list(top, legs)
 	var/lid = I.GetPixel(round((x1 + x2) / 2), max(y1, y2 - 2)) || "#808080"
 	. = list(x1, x2, y1, y2, side, copytext(lid, 1, 8))
 	tilt_art_cache[key] = .
+
+/// Returns the back of the box art is from (tilt_art()): its side, evened out towards the colour of its top.
+/proc/tilt_back(list/art)
+	if (art.len < 7)
+		var/icon/back = icon(art[5])
+		var/shade = art[6]
+		back.MapColors(0.25,0,0,0, 0,0.25,0,0, 0,0,0.25,0, 0,0,0,1, GetRedPart(shade) * 0.75 / 255, GetGreenPart(shade) * 0.75 / 255, GetBluePart(shade) * 0.75 / 255, 0)
+		art += back // art is the one in tilt_art_cache
+	return art[7]
 
 /// Returns a table's picture in two, and where its top ends: list(its top, filling the tile, and its legs, then the pixels from the tile's middle to the top's west, east and north edge). alone: the picture of such a table with none beside it, whose legs show where the floor is. With legs FALSE the whole picture is top, since a table in front of it stands where its legs would be.
 /proc/tilt_table_art(from, state, dir, legs, alone)
@@ -361,7 +370,11 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 /// Returns the sides of a tile that face the viewer at any time in the leg in hand, as directions of the map.
 /datum/free_view/proc/sides_seen()
 	. = 0
-	for (var/off in leg_angles())
+	// The whole of the leg, also what is behind it: a side left out half way would have everything made anew in the middle of the turn.
+	var/list/angles = leg_angles()
+	if (angles.len > 1 && leg_nodes)
+		angles = angles + leg_nodes
+	for (var/off in angles)
 		var/x = -sin(quarter + off)
 		var/y = -cos(quarter + off)
 		if (abs(x) > SOLID_SEEN)
@@ -376,6 +389,7 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 	var/image/I = null
 	if (source == A)
 		I = picture_of(A)
+		I.appearance_flags |= KEEP_TOGETHER | PIXEL_SCALE // an end post has a layer of its own, which would lift it over the floors above
 		I.dir = turn(SOUTH, -quarter) // the client turns it back to its front, whose rows the piece is placed by
 	else
 		I = new /image/free_view_picture(source, A, state)
@@ -425,16 +439,28 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 			var/x = (art[1] + art[2] - 1) / 2 - 16
 			var/wide = art[2] - art[1] + 1
 			var/deep = clamp(wide * 0.7, 10, 20)
-			var/y = min(art[3] - 1, 16) - 16 + deep / 2 // the middle of its foot
+			var/y = min(art[3] - 1, 16) - 16 + deep / 2 // the middle of its foot, when it faces south
 			var/up = lift - (art[3] - 1)
-			. += list(solid_piece(A, 'icons/effects/effects.dmi', "white", side_view_blend(art[6], "#ffffff", 0.08), flat_place(x, y, wide / 32, deep / 32), up + art[4], 0, storey, 0.02, 0, !(seen & (NORTH | SOUTH))))
-			if (seen & (NORTH | SOUTH))
-				var/turned = seen & SOUTH ? 1 : -1
-				. += list(solid_piece(A, A, null, null, upright_place(0, y - turned * deep / 2, turned, 0), up, 32, storey, 0.01, 0, TRUE))
-			for (var/way in list(EAST, WEST))
-				if (seen & way)
-					var/turned = way == EAST ? 1 : -1
-					. += list(solid_piece(A, art[5], "", "#9e9e9e", upright_place(x + turned * wide / 2, y, 0, turned * deep / 32), up, 32, storey, 0))
+			var/front = stand_way(A)
+			var/turned = (dir2angle(SOUTH) - dir2angle(front) + 360) % 360 // anticlockwise
+			var/list/foot = free_view_screen_offset(x, y, turned)
+			var/fronts = front
+			if (istype(A, /obj/structure/table/rack) || istype(A, /obj/structure/closet/crate)) // the same from both sides
+				fronts |= turn(front, 180)
+			var/lengthways = front & (EAST | WEST)
+			. += list(solid_piece(A, 'icons/effects/effects.dmi', "white", side_view_blend(art[6], "#ffffff", 0.08), flat_place(foot[1], foot[2], (lengthways ? deep : wide) / 32, (lengthways ? wide : deep) / 32), up + art[4], 0, storey, 0.02, 0, !(seen & fronts)))
+			for (var/way in cardinal)
+				if (!(seen & way))
+					continue
+				var/list/out = free_view_screen_offset(0, -1, (dir2angle(SOUTH) - dir2angle(way) + 360) % 360)
+				if (way & fronts) // its picture is as wide as the tile
+					var/list/middle = free_view_screen_offset(0, y, turned)
+					. += list(solid_piece(A, A, null, null, upright_place(middle[1] + out[1] * deep / 2, middle[2] + out[2] * deep / 2, -out[2], out[1]), up, 32, storey, 0.01, 0, TRUE))
+					continue
+				var/back = way == turn(front, 180)
+				var/half = (back ? deep : wide) / 2
+				var/broad = (back ? wide : deep) / 32
+				. += list(solid_piece(A, back ? tilt_back(art) : art[5], "", back ? "#b4b4b4" : "#9e9e9e", upright_place(foot[1] + out[1] * half, foot[2] + out[2] * half, -out[2] * broad, out[1] * broad), up, 32, storey, 0))
 		if (TILT_SHAPE_CLIMB)
 			. += climb_pieces(A, tilt_climb(A), seen, lift, storey)
 		if (TILT_SHAPE_PIT)
@@ -463,6 +489,36 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 			var/turned = way & (NORTH | SOUTH) ? (seen & SOUTH ? 1 : -1) : (seen & EAST ? 1 : -1)
 			var/list/place = way & (NORTH | SOUTH) ? upright_place(x, y, turned, 0) : upright_place(x, y, 0, turned)
 			. += list(solid_piece(A, A, null, null, place, up, 32, storey, 0, shape == TILT_SHAPE_EDGE ? (seen & way ? 0.45 : -0.45) : 0, TRUE))
+
+/// Returns whether A has a front and a back but is drawn from the front only, so that a turned view has to find out which way it faces (stand_way()).
+/proc/tilt_one_front(atom/A)
+	var/list/model = tilt_model(A)
+	if (model)
+		return !model[5] && (istype(A, /obj/structure/reagent_dispensers/fountain) || istype(A, /obj/structure/table/rack/shelf/store) || istype(A, /obj/structure/modular_computer/desktop))
+	return tilt_solid(A) == TILT_SHAPE_BOX
+
+/// Returns the way A, which is drawn from the front only, faces in its room: away from the wall it stands at, or south. In a row of such things all face across the row.
+/datum/free_view/proc/stand_way(atom/A)
+	var/turf/T = get_turf(A)
+	if (!reader || !T)
+		return SOUTH
+	var/s = max(0, storey_of(A))
+	var/beside = 0
+	for (var/way in cardinal)
+		for (var/obj/structure/O in get_step(T, way)) // any storey: the storey is checked below
+			if (storey_of(O) == storey_of(A) && tilt_one_front(O))
+				beside |= way
+				break
+	var/list/backs = cardinal
+	if ((beside & (EAST | WEST)) && !(beside & (NORTH | SOUTH)))
+		backs = list(NORTH, SOUTH)
+	else if ((beside & (NORTH | SOUTH)) && !(beside & (EAST | WEST)))
+		backs = list(EAST, WEST)
+	for (var/way in backs)
+		var/turf/N = get_step(T, way)
+		if (N && walled(N, s))
+			return turn(way, 180)
+	return SOUTH
 
 /// Returns whether the raised wall round door A shows it: it is shut, and there is a wall, which isn't cut away for the player.
 /datum/free_view/proc/door_in_wall(atom/A)
@@ -638,13 +694,15 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 		key += pit_key(A)
 	if (shape == TILT_SHAPE_DOOR)
 		key += ",[door_in_wall(A)],[door_way(A)]"
-	if ((shape == TILT_SHAPE_TABLE || shape == TILT_SHAPE_FACE) && had && looks % 3 && findtext(had[SOLID_REC_KEY], key, 1, length(key) + 1))
+	if ((shape == TILT_SHAPE_TABLE || shape == TILT_SHAPE_FACE || shape == TILT_SHAPE_BOX) && had && looks % 3 && findtext(had[SOLID_REC_KEY], key, 1, length(key) + 1))
 		key = had[SOLID_REC_KEY]
 	else if (shape == TILT_SHAPE_TABLE || shape == TILT_SHAPE_FACE)
 		// Its neighbours decide where it ends. They are asked every third look.
 		key += ","
 		for (var/way in cardinal)
 			key += tilt_joined(A, way, shape == TILT_SHAPE_TABLE ? /obj/structure/table : A.type) ? "1" : "0"
+	else if (shape == TILT_SHAPE_BOX)
+		key += ",[stand_way(A)]"
 	if (had && had[SOLID_REC_LOOK] == A.appearance && had[SOLID_REC_KEY] == key)
 		kept[A] = had
 		if (reorder && shape != TILT_SHAPE_PIT)

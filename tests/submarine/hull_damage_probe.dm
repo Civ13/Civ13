@@ -277,6 +277,21 @@ var/damage_probe_power = TRUE
 	damage_probe_check(line && line[1] == shark, "the shark in its line at her depth is its target")
 	var/hp = shark.health
 	damage_probe_check(isnull(G.fire(hand)) && G.ammo == 1 && shark.health < hp, "a slug wounds the shark ([shark.health] of [hp])")
+	damage_probe_check(!G.pixel_x && !G.pixel_y, "the barrel's kick ends where it began ([G.pixel_x],[G.pixel_y])")
+	var/list/crossed = G.shot_line(far)
+	damage_probe_check(length(crossed) && crossed[length(crossed)] == far && !C.body.contains(crossed[1]), "the slug crosses the water from her side to the shark ([length(crossed)] tiles)")
+	sleep(length(crossed) + 2)
+	var/bubbled = 0
+	var/struck = FALSE
+	for (var/turf/crossing in crossed)
+		for (var/obj/effect/hull_gun_water/seen in crossing)
+			if (findtext(seen.icon_state, "trail") && storey_of(seen) == G.fire_storey() && seen.invisibility == storey_hide_level(G.fire_storey()))
+				bubbled++
+			if (seen.icon_state == "strike" && crossing == far)
+				struck = TRUE
+	damage_probe_check(bubbled == length(crossed) - 1, "it leaves bubbles on each of them past her bow, at her depth ([bubbled])")
+	damage_probe_check(struck, "and the strike shows on the shark")
+	G.next_shot = world.time + 10
 	damage_probe_check(findtext(G.fire(hand), "reloading"), "it must reload between shots")
 	G.next_shot = 0
 	G.auto_fire = TRUE
