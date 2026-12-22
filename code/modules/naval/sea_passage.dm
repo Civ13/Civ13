@@ -62,7 +62,8 @@
 	var/replans = 0
 	var/backing_until = 0
 	var/helm_look_at = 0
-	var/helm_left_at = null      // world.time the helm was found empty, or a time still to come before which it may be.
+	var/helm_left_at = null      // world.time the helm was found empty.
+	var/helm_grace_until = 0     // world.time until which it may be, after a landfall (voyage_plan.dm).
 	var/tmp/datum/voyage_plan/voyage = null // The voyage plan this is a leg of (voyage_plan.dm): it ends at a sea edge.
 
 /datum/sea_passage/Destroy()
@@ -451,11 +452,12 @@
 	helm_look_at = world.time + SEA_PASSAGE_HELM_LOOK
 	if (steers_herself() || helm_held())
 		helm_left_at = null
+		helm_grace_until = 0
 		return TRUE
 	if (isnull(helm_left_at))
 		helm_left_at = world.time
 		tell(SPAN_NOTICE("Nobody is at the helm. She holds the line a few moments more."))
-	if (world.time - helm_left_at < SEA_PASSAGE_HELM_LEFT)
+	if (world.time < helm_grace_until || world.time - helm_left_at < SEA_PASSAGE_HELM_LEFT)
 		return TRUE
 	finish(SPAN_WARNING("With nobody at the helm she leaves the line and holds this heading."))
 	return FALSE
@@ -471,8 +473,11 @@
 			return TRUE
 	return FALSE
 
-/// Returns TRUE when somebody awake and on their feet is within reach of her helm.
+/// Returns TRUE when somebody awake and on their feet is within reach of her helm, or awake in a frame ship's driver's seat.
 /datum/sea_passage/proc/helm_held()
+	var/mob/living/D = frame_ship ? frame_ship.driver : null
+	if (istype(D) && D.stat == CONSCIOUS && !D.sleeping)
+		return TRUE
 	var/atom/movable/helm = craft ? craft.sea_approach_tiller() : frame_ship.ship_wheel()
 	if (!helm)
 		return FALSE
@@ -779,9 +784,12 @@
 		var/obj/structure/vehicleparts/shipwheel/W = S.ship_wheel()
 		if (W)
 			W.reversed = FALSE
+		S.rudder = 0
 		if (S.passage)
 			S.passage.finish(null)
 		S.passage = P
+		// The old one took the spot she steers for with it.
+		P.aim()
 	return P
 
 #undef SEA_PASSAGE_NODES

@@ -1361,7 +1361,9 @@ To have the land beyond ready before you get there, click the tiller and choose 
 2. She stops there and sails on over it, once an awake sailor is aboard and nothing keeps her. After a landfall a ship you built waits at the next edge until her crew have rested. A ship with a wheel needs somebody at it.
 3. She comes out in the next sea, waits for her crew and carries on.
 
-CHART and the wheel show where she is bound. Any order that takes the helm back from a passage drops the plan, and so does **Drop the voyage**. If she cannot sail on for two minutes, or finds no clear water to an edge, the plan ends and she tells you why.
+If she lies stopped with her anchor up, the helm rings slow ahead. A ship with a wheel waits until her sails are hoisted or her engine runs.
+
+CHART and the wheel show where she is bound. A rudder or heading order, going astern, the anchor or another spot drops the plan, also while she waits at an edge or for her crew, and so does **Drop the voyage**. If she cannot sail on for two minutes, or finds no clear water to an edge, the plan ends and she tells you why.
 
 - **Gaia and Greenland** are islands in the Atlantic, each ringed by a box of breakers. Sail against the breakers to come out on that side of the island, and off any edge of the island to come out beside it in the Atlantic.
 - **The Arctic and the Southern Ocean** go all the way round the world: sail off one end and she comes out at the other end of the same ocean.
@@ -1480,7 +1482,7 @@ A moored ship holds the berth until she next moves: weigh anchor and sail and sh
 
 ### Staying at the helm
 
-A passage, a line on the chart, a channel or a voyage to another land is steered by whoever stands at the tiller or wheel. Walk away and she holds her line for 20 seconds, then leaves it and keeps her heading. After a crossing you have a minute to get back to the helm.
+A passage, a line on the chart, a channel or a voyage to another land is steered by whoever stands at the tiller or wheel, or sits in the driver's seat of a ship that has one. Walk away and she holds her line for 20 seconds, then leaves it and keeps her heading. After a crossing you have a minute to get back to the helm.
 
 From the **industrial age** on, a ship under engine has a steering engine that holds her on the line with nobody at the helm.
 

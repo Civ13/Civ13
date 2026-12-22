@@ -121,6 +121,8 @@
 /obj/structure/vehicleparts/axis/proc/steer_to_spot(mob/living/human/H, turf/T)
 	if (!istype(T) || T.z != z || !steer_goal_helmsman(H) || steer_goal_aboard(T) || !steer_on())
 		return FALSE
+	// A passage she was on would point her at its own next turning point.
+	steer_goal_end()
 	steer_goal = T
 	steer_goal_by = H
 	if (isnull(steer_goal_bearing()))

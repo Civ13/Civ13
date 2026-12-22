@@ -149,6 +149,9 @@ var/probe_refuse = null
 	P.rudder = 1
 	naval_check(V.taken(), "and so does the rudder")
 	P.rudder = 0
+	P.steer_course(0)
+	naval_check(V.taken(), "and a heading")
+	P.steer_to = null
 	V.look()
 	var/list/carried = probe_crossed ? probe_crossed[4] : null
 	var/list/record = islist(carried) ? carried["record"] : null
@@ -203,6 +206,53 @@ var/probe_refuse = null
 	V = P.voyage_plan
 	V.landed(ann, FALSE)
 	naval_check(QDELETED(V), "turned back from a crossing she drops it too")
+	// Orders given at a landfall stand.
+	for (var/order in list("rudder", "heading", "anchor"))
+		P.set_speed(VESSEL_SPEED_STOP)
+		P.set_rudder(0)
+		P.set_anchor(TRUE)
+		new /datum/voyage_plan(P, null, "northamerica")
+		V = P.voyage_plan
+		V.landed(ann, TRUE)
+		switch (order)
+			if ("rudder")
+				P.set_rudder(-1)
+			if ("heading")
+				P.steer_course(orbit_heading_normal(P.course_angle() + 90))
+			if ("anchor")
+				P.set_anchor(FALSE)
+		V.look()
+		naval_check(QDELETED(V) && !P.passage && P.speed == VESSEL_SPEED_STOP && (order != "rudder" || P.rudder == -1) && (order != "heading" || isnum(P.steer_to)) && P.anchored == (order != "anchor"), "an order at a landfall ([order]) drops the plan and stands")
+	// The minute's grace after one.
+	P.set_rudder(0)
+	P.set_anchor(TRUE)
+	new /datum/voyage_plan(P, null, "northamerica")
+	V = P.voyage_plan
+	V.landed(ann, TRUE)
+	V.look()
+	var/datum/sea_passage/away = P.passage
+	var/turf/stood = get_turf(ann)
+	ann.forceMove(locate(5, 5, 2))
+	naval_check(away && away.helm_grace_until == world.time + 600 && away.helm_watch() && !isnull(away.helm_left_at), "after a landfall the empty helm is noticed at once")
+	away.helm_look_at = 0
+	away.helm_left_at = world.time - 590
+	away.helm_grace_until = world.time + 10
+	naval_check(away.helm_watch(), "and may stay so for a minute")
+	away.helm_look_at = 0
+	away.helm_grace_until = world.time
+	naval_check(!away.helm_watch() && !P.passage && QDELETED(V), "no longer")
+	ann.forceMove(stood)
+	// A voyage begun lying stopped.
+	P.set_speed(VESSEL_SPEED_STOP)
+	naval_check(isnull(voyage_plan_start(P, null, ann, "europe")) && P.speed == VESSEL_SPEED_SLOW && P.voyage_plan.under_way, "from all stop she is rung slow ahead ([P.speed])")
+	P.set_speed(VESSEL_SPEED_STOP)
+	V = P.voyage_plan
+	V.look()
+	naval_check(P.speed == VESSEL_SPEED_STOP && !QDELETED(V), "stopped again by her crew she is left so")
+	V.still_since = world.time - 1201
+	V.look()
+	naval_check(QDELETED(V) && !P.passage, "for two minutes, then the plan ends")
+	P.set_speed(VESSEL_SPEED_SLOW)
 	P.astern = TRUE
 	naval_check(isnull(voyage_plan_start(P, null, ann, "europe")) && !P.astern, "a new plan is taken under way, and she goes ahead for it")
 	tiller.voyage_plan_order(ann, "Drop the voyage")
