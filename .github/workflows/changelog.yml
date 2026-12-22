@@ -22,7 +22,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: discord-changelog
+  group: discord-changelog-shipped
   cancel-in-progress: false
   queue: max
 jobs:
