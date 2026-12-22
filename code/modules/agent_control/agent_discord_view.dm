@@ -51,15 +51,13 @@
 		target = ckey("[target]")
 		if (!length(target))
 			agent_fail("invalid_args", "ckey must be a BYOND key")
-	var/list/own = agent_discord_accounts(id)
+	var/list/own = agent_discord_player_accounts(id)
 	if (target && !(target in own))
 		if (!agent_discord_is_staff(id))
 			agent_fail("refused", "You can only view your own characters.")
 		accounts = list(target)
 	else
-		accounts = own - "d:[id]"
-		if (!accounts.len)
-			agent_fail("not_found", "No BYOND key is verified to this Discord account. Use Verify Discord in game first.")
+		accounts = own
 	var/mob/living/human/H = agent_discord_view_body(accounts, slot)
 	if (!H)
 		agent_fail("absent", slot ? "That character is not living in this land." : "No character is being played in this land now.")

@@ -926,6 +926,18 @@ var/global/list/deep_crew_sub_markers
 /obj/map_metadata/proc/late_spawn_refusal(mob/new_player/P, rank)
 	return null
 
+/// Map hook: the round types players vote on at the start, each with the players it needs, or null for the usual gamemode vote.
+/obj/map_metadata/proc/round_types()
+	return null
+
+/// Map hook: the round type played with this many players when nobody votes.
+/obj/map_metadata/proc/default_round_type(players)
+	return null
+
+/// Map hook: the tile H starts on (job_controller.dm), or null for the job's own landmarks.
+/obj/map_metadata/proc/join_spot(mob/living/human/H)
+	return null
+
 /// Joining: a crew member out of lives sits the rest of the season out.
 /obj/map_metadata/deep_crew/late_spawn_refusal(mob/new_player/P, rank)
 	return lives_refusal(P && P.client ? P.client.ckey : null)

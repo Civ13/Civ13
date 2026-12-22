@@ -94,14 +94,14 @@ class OriginTable(unittest.TestCase):
         self.assertLess(choose.index('if (player_choosing)'), choose.index('pick_option'))
         self.assertEqual(choose.count('if (QDELETED(src) || origin_id || persistence_restored || QDELETED(birth_map) || map != birth_map)'), 2)
         self.assertIn('picker_option(people, "Mother tongue: [option.language]", value = option)', choose)
-        self.assertIn('if (chooser && client == chooser && chooser.mob == src && istype(picked, /datum/origin))', choose)
+        self.assertIn('if (chooser && chooser == origin_chooser() && istype(picked, /datum/origin))', choose)
 
     def test_new_persistent_bodies_cannot_use_unverified_saved_appearance(self):
         lobby = (ROOT / 'code/game/mob/new_player/new_player.dm').read_text()
         create = lobby.split('/mob/new_player/proc/create_character(', 1)[1].split('/mob/new_player/Move()', 1)[0]
         policy = ORIGINS.split('/proc/can_keep_spawn_appearance(', 1)[1].split('/mob/living/human/proc/randomize_birthplace_styles', 1)[0]
         self.assertIn('!persistence_round_active() || !!account_discord_id(C)', policy)
-        verify = create.index('if (persistence_round_active() && !can_keep_spawn_appearance(client))')
+        verify = create.index('if (persistence_round_active() && !keeps_spawn_appearance())')
         randomize = create.index('new_character.randomize_persistence_spawn_appearance(birthplace?.climate)', verify)
         self.assertLess(create.index('setup.copy_to(new_character)'), verify)
         self.assertLess(randomize, create.index('new_character.dna.ready_dna(new_character)'))
@@ -112,9 +112,9 @@ class OriginTable(unittest.TestCase):
 
     def test_keep_setup_requires_live_verification_before_and_after_prompt(self):
         choose = ORIGINS.split('/mob/living/human/proc/choose_origin(', 1)[1].split('/proc/can_keep_spawn_appearance(', 1)[0]
-        gate = choose.index('if (O && chooser && client == chooser && chooser.mob == src && can_keep_spawn_appearance(chooser))')
+        gate = choose.index('if (O && chooser && chooser == origin_chooser() && can_keep_spawn_appearance(chooser))')
         picker = choose.index('var/answer = pick_option', gate)
-        recheck = choose.index('var/choice_valid = chooser && client == chooser && chooser.mob == src && chooser.prefs == setup && can_keep_spawn_appearance(chooser)', picker)
+        recheck = choose.index('var/choice_valid = chooser && chooser == origin_chooser() && origin_chooser_setup(chooser) == setup && can_keep_spawn_appearance(chooser)', picker)
         keep = choose.index('keep_setup = (choice_valid && answer == "keep")', recheck)
         self.assertLess(choose.index('var/picked = pick_option'), gate)  # Choosing a people is not gated.
         self.assertIn('persistent ? list(keep, take) : list(take, keep)', choose[gate:picker])

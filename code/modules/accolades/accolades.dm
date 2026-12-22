@@ -98,8 +98,7 @@
 // Discord account key. Guests and host agents never earn.
 /// Returns the base account key that accolades are recorded under for account, or null for guests and agents.
 /proc/accolade_account_ckey(account)
-	if(owner_key_slot(account) > 1) // another character slot of the same person
-		account = owner_key_account(account)
+	account = owner_key_account(account) // the person, whichever slot this is
 	if(!istext(account) || !length(account) || is_agent_account(account))
 		return null
 	if(is_account_key(account))

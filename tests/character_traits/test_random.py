@@ -81,7 +81,7 @@ def generator_contract(source):
 
 def ui_contract(source):
     act = source.split('/datum/preferences/ui_act(', 1)[1].split('\n/', 1)[0]
-    for guard in ('if (!user || !user.client || user.client.prefs != src)\n\t\treturn',
+    for guard in ('if (!setup_viewer(user))\n\t\treturn',
                   'if (setup_locked(user))\n\t\treturn'):
         if guard not in act or act.index(guard) > act.index('if ("trait_random")'):
             raise AssertionError(guard)
@@ -205,7 +205,7 @@ class RandomTraits(unittest.TestCase):
                          ('trait_list.len > 80', 'FALSE')):
             with self.subTest(generator_guard=old), self.assertRaises(AssertionError):
                 generator_contract(traits.replace(old, new))
-        for old, new in (('user.client.prefs != src', 'FALSE'),
+        for old, new in (('!setup_viewer(user)', 'FALSE'),
                          ('if (setup_locked(user))\n\t\treturn', ''),
                          ('get_trait_selection_error(candidate)', 'FALSE'),
                          ('check_trait_points(candidate) != 0', 'FALSE'),

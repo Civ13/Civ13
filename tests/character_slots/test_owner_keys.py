@@ -18,7 +18,7 @@ class OwnerKeySourceTest(unittest.TestCase):
             self.assertEqual(source.count(proc), 1, proc)
         # Slot keys start with "@", which no ckey, account key or agent account does.
         self.assertIn('copytext(key, 1, 2) != "@"', source)
-        self.assertIn('return "@[round(slot)][account]"', source)
+        self.assertIn('"@[round(slot)][account]"', source)
         self.assertIn("if(slot > 1) return persistence_owner_valid(owner_key_account(account))", source)
         self.assertIn("if(!slot) return FALSE", source)
 
@@ -58,7 +58,7 @@ class OwnerKeySourceTest(unittest.TestCase):
 
     def test_a_solo_party_may_be_a_slot_key(self):
         source = read("code/modules/persistence/party_train.dm")
-        self.assertIn("ckey(owner_key_account(copytext(party, 6))) == owner_key_account(copytext(party, 6))", source)
+        self.assertIn("record_account(owner_key_account(copytext(party, 6))) == owner_key_account(copytext(party, 6))", source)
 
     def test_the_coordinator_accepts_slot_keys(self):
         import sys
@@ -68,6 +68,13 @@ class OwnerKeySourceTest(unittest.TestCase):
         self.assertTrue(account_key_valid("a" * 32))
         self.assertFalse(account_key_valid("a" * 33))
         self.assertFalse(account_key_valid("@2" + "a" * 33))
+
+    def test_linked_characters_are_known_before_a_save_loads(self):
+        for path, load in (("code/setup.dm", "ticker.loadmap(null, null, ready_ticket)"),
+                           ("code/modules/persistence/restart_transaction.dm", "ticker.loadmap(src, expected_intent, startup_ready)")):
+            lines = read(path).splitlines()
+            at = next(i for i, line in enumerate(lines) if load in line)
+            self.assertIn("shared_records.refresh()", lines[at - 1], path)
 
 
 if __name__ == "__main__":

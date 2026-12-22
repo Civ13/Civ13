@@ -77,6 +77,9 @@
 /client/proc/root_tree_compositor_enabled()
 	if(!CIV13_ROOT_TREE_PRESENTATION)
 		return FALSE
+	// Its planes and relays stay square; a freely turned view draws trees itself.
+	if(free_view)
+		return FALSE
 	if(!prefs)
 		return TRUE
 	return is_preference_enabled(/datum/client_preference/root_lit_trees)

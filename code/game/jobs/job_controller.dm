@@ -232,6 +232,15 @@ var/global/datum/controller/occupations/job_master
 			birth_area.play_ambience(H)
 		return TRUE
 
+	// The map picks the spot, such as a tile of one's own (liminal_facility.dm).
+	var/turf/spot = map ? map.join_spot(H) : null
+	if (spot)
+		H.forceMove(spot)
+		var/area/spot_area = get_area(H)
+		if (spot_area)
+			spot_area.play_ambience(H)
+		return TRUE
+
 	// Broadside ships sail: a crewman joins his ship wherever she is now.
 	if (broadside_spawn_aboard(H))
 		var/area/ship_area = get_area(H)

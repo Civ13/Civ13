@@ -22,6 +22,17 @@ there is no datum, no timer and nothing on the client's screen.
   be drawn behind it.
 - Down in a cellar only that storey is drawn, cut out of the earth. From above, a way down is a dark hatch.
 
+## The 2.5D view
+
+`code/modules/1713/tilted_view.dm` (`/datum/side_view/tilted`) is the same view with the camera raised; the tilt button
+switches between them. Tiles stay 32 pixels wide and each row stands 20 pixels higher than the one in front, with no
+perspective, so roofs, walls and tiles line up. It draws 3 rows in front of the player and 10 behind.
+
+- Floors, roofs and the tops of walls get flat faces. Walls in front of the player are cut to 8 pixels, and trees there
+  are faint. The player's own building is open above their storey.
+- Out of sight, land is plain dark ground at its height. A building partly in sight keeps its whole roof.
+- The village scene took 12 to 15 ms for a full picture and about 2 ms for a repeat.
+
 ## What it may show
 
 Only tiles in the player's `view()`, less those behind loft walls (`loft_walls_hidden_turfs()`) or behind

@@ -18,6 +18,8 @@
 	weather_chunk_fading = null
 	weather_tornado_shown = null
 	creature_depth_shown = null
+	if (free_view)
+		qdel(free_view) // a turned view goes back to north up
 	item_pile_images = null
 	river_flood_images = null
 	terrain_height_images = null
