@@ -501,8 +501,20 @@
 				solid_look(A, shape, seen, solid, angles, each, sets, fresh, gone, reorder)
 				if (!isturf(A) || !quarter) // a trench's floor is turned as other floors are
 					continue
-			var/stands = way == FREE_VIEW_STANDS
 			var/list/had = shown[A]
+			if (tilted && at)
+				if (tilt_floor_up(A))
+					continue // with the walls and upper floors
+				if (reader && wall_gone(A, at))
+					// It goes with the wall it hangs on.
+					if (!had || had[FREE_PIC_LOOK])
+						if (had)
+							gone += had[FREE_PIC_IMAGE]
+						had = list(blank_piece(A)[1], null, A.dir, FALSE, 0, null)
+						fresh += had[FREE_PIC_IMAGE]
+					kept[A] = had
+					continue
+			var/stands = way == FREE_VIEW_STANDS
 			if (had && had[FREE_PIC_LOOK] == A.appearance && had[FREE_PIC_DIR] == A.dir)
 				kept[A] = had
 				if (at && stands && (reorder || tilted))

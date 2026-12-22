@@ -28,7 +28,7 @@
 #define TILT_UNSEEN -1
 #define TILT_SEEN 1
 #define TILT_REC_KEY 1
-#define TILT_REC_PIECES 2 // list(list(image, side, up, layer part, storey))
+#define TILT_REC_PIECES 2 // list(list(image, side, up, layer part, storey)); side "laid" is a flat floor with a picture of its own
 
 /// How much of its height the ground is drawn at: 1 looks straight down.
 /client/var/tmp/view_squash = 1
@@ -194,7 +194,13 @@
 			var/tip = tip_of(k)
 			var/up = piece[3] * tip
 			var/tall = piece[4] * max(tip, 0.01) // a face with no height at all has no matrix
-			M += piece.len > 9 ? tilt_face_matrix(piece[10], angles[k], squash_at(k), up, tall) : tilt_matrix(piece[2], angles[k], squash_at(k), up, tall)
+			if (piece[2] == "laid")
+				// Turned to lie as it does in the world.
+				var/matrix/laid = matrix()
+				laid.Turn(-quarter)
+				M += laid * tilt_matrix("top", angles[k], squash_at(k), up, 0)
+			else
+				M += piece.len > 9 ? tilt_face_matrix(piece[10], angles[k], squash_at(k), up, tall) : tilt_matrix(piece[2], angles[k], squash_at(k), up, tall)
 		sets[key] = M
 	// From indoors, the storeys over the player were not there in the flat view.
 	var/list/alphas = null
@@ -515,7 +521,7 @@
 	var/obj/roof/roof = parts[5]
 	// What lies flat over the tile in a square view: the upper floors and the roof.
 	for (var/obj/A in T) // any storey
-		if (A.loc == T && (istype(A, /obj/roof) || istype(A, /obj/effect/loft_shade) || istype(A, /obj/effect/loft_ghost) || (istype(A, /obj/structure/loft) && storey_of(A) > 0)))
+		if (A.loc == T && (istype(A, /obj/roof) || istype(A, /obj/effect/loft_shade) || istype(A, /obj/effect/loft_ghost) || (istype(A, /obj/structure/loft) && storey_of(A) > 0) || tilt_floor_up(A)))
 			. += list(blank_piece(A))
 	// The walls beside it, and how high those are left: a side is only drawn where it shows.
 	var/list/next = list()
@@ -528,7 +534,7 @@
 	for (var/s = 0 to min(top, round(cut)))
 		var/up = s * TILT_STOREY
 		if (s && floors["[s]"] && !walls["[s]"])
-			. += list(raised_piece(T, null, side_view_colour(floors["[s]"]), "top", up, 0, TILT_TOP, s))
+			. += list(floor_piece(T, floors["[s]"], up, s))
 		var/atom/opening = openings["[s]"]
 		var/atom/wall = walls["[s]"] || opening
 		if (!wall)
@@ -546,6 +552,37 @@
 		. += list(raised_piece(hung, null, side_view_blend(colour, "#000000", 0.4), "top", up + tall, 0, TILT_TOP, s, !s))
 	if (roof && cut > top + 1)
 		. += list(raised_piece(T, null, side_view_colour(roof), "top", (top + 1) * TILT_STOREY, 0, TILT_CREATURES, top))
+
+/// Returns the raised piece for upper floor boards on storey s of T, with the picture of what is laid there.
+/datum/free_view/proc/floor_piece(turf/T, obj/boards, up, s)
+	var/obj/top = boards
+	for (var/obj/covers/C in T) // any storey
+		if (storey_of(C) == s && tilt_floor_up(C))
+			top = C
+	. = raised_piece(T, null, istext(top.color) ? top.color : "#ffffff", "laid", up, 0, TILT_TOP, s)
+	var/image/I = .[1]
+	I.icon = turned_ground_cut(top.icon, top.icon_state, top.dir)
+	I.icon_state = ""
+
+/// Returns whether A is a floor laid on an upper storey, which is drawn as that storey's floor (floor_piece()).
+/proc/tilt_floor_up(atom/A)
+	return istype(A, /obj/covers) && !A.density && storey_of(A) > 0 && !tilt_solid(A)
+
+/// Returns whether A hangs on a wall that is cut away for the player.
+/datum/free_view/proc/wall_gone(obj/A, turf/T)
+	if (!isobj(A) || A.density)
+		return FALSE
+	var/s = max(0, storey_of(A))
+	if (!walled(T, s))
+		// A bulb or tube lies at the edge of the tile beside its wall.
+		if (!istype(A, /obj/structure/lamp/lamp_small) && !istype(A, /obj/structure/lamp/lamp_big))
+			return FALSE
+		T = get_step(T, A.dir)
+		if (!T || !walled(T, s))
+			return FALSE
+	else if (reader.is_opening(A) || istype(A, /obj/covers))
+		return FALSE
+	return tilt_cut(T) <= s
 
 /// Returns a piece that hides A's own picture.
 /datum/free_view/proc/blank_piece(atom/A)
