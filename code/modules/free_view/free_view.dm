@@ -743,20 +743,23 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 	I.icon = turned_ground_cut(A.icon, A.icon_state, A.dir)
 	I.icon_state = ""
 	I.dir = SOUTH
+	var/list/corner = lying_corner(A.icon, A.pixel_w, A.pixel_z)
+	I.pixel_w = corner[1] - A.pixel_w
+	I.pixel_z = corner[2] - A.pixel_z
 	if (A.overlays.len)
-		I.overlays = lying_overlays(A.overlays, A.dir)
-	var/list/size = free_view_icon_size(A.icon)
-	if (size[1] != 32 || size[2] != 32)
-		// A picture hangs from its lower left corner, which stays the lower left on a turned screen: its middle is put where the world has it.
-		var/right = (size[1] - 32) / 2 + A.pixel_w
-		var/up = (size[2] - 32) / 2 + A.pixel_z
-		var/list/mid = free_view_screen_offset(right, up, quarter)
-		I.pixel_w = mid[1] - right
-		I.pixel_z = mid[2] - up
+		I.overlays = lying_overlays(A.overlays, A.dir, A.pixel_w, A.pixel_z, corner)
 	var/matrix/T = A.transform ? matrix(A.transform) : matrix()
 	T.Turn(-quarter)
 	I.transform = T
 	return list(I, A.appearance, A.dir, FALSE, 0, null)
+
+/// Returns where on the turned screen the lower left corner of a picture lies, as list(x, y) from its tile's. In the world that corner is x, y from it. A picture hangs from that corner, which stays the lower left on a turned screen, so its middle is put where the world has it.
+/datum/free_view/proc/lying_corner(from, x, y)
+	var/list/size = from ? free_view_icon_size(from) : list(32, 32)
+	var/right = (size[1] - 32) / 2
+	var/up = (size[2] - 32) / 2
+	var/list/mid = free_view_screen_offset(x + right, y + up, quarter)
+	return list(mid[1] - right, mid[2] - up)
 
 /// Has A drawn again at the next look: something the player sees of it has changed that its own appearance does not tell.
 /datum/free_view/proc/forget_look(atom/A)
@@ -764,23 +767,25 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 	if (pic)
 		pic[FREE_PIC_LOOK] = null
 
-/// Returns these overlays cut to the way they lie, their offsets turned with the picture they are on.
-/datum/free_view/proc/lying_overlays(list/pieces, facing)
+/// Returns these overlays cut to the way they lie. The turn of the picture they are on turns each about its own middle and leaves its offset, so that is turned here. The corner of that picture is x, y from its tile's in the world, and at on the screen.
+/datum/free_view/proc/lying_overlays(list/pieces, facing, x, y, list/at)
 	. = list()
 	for (var/piece in pieces)
 		var/mutable_appearance/P = new(piece)
 		var/way = picture_dir(piece, facing)
+		var/right = x + P.pixel_x + P.pixel_w
+		var/up = y + P.pixel_y + P.pixel_z
+		var/list/corner = lying_corner(P.icon, right, up)
 		if (P.icon)
 			P.icon = turned_ground_cut(P.icon, P.icon_state, way)
 			P.icon_state = ""
 			P.dir = SOUTH
-		if (P.pixel_x || P.pixel_y)
-			P.pixel_w += P.pixel_x
-			P.pixel_z += P.pixel_y
-			P.pixel_x = 0
-			P.pixel_y = 0
+		P.pixel_x = 0
+		P.pixel_y = 0
+		P.pixel_w = corner[1] - at[1]
+		P.pixel_z = corner[2] - at[2]
 		if (P.overlays.len)
-			P.overlays = lying_overlays(P.overlays, way)
+			P.overlays = lying_overlays(P.overlays, way, right, up, corner)
 		. += P
 
 /// Returns the record of a picture of A, which stands on the ground. The client turns its facing with the map.

@@ -49,6 +49,25 @@ class TerrainFileTests(unittest.TestCase):
         self.assertLessEqual(highest, terrain_files.SUMMIT)
         self.assertGreaterEqual(highest, 16, "highlands rise at least eight levels")
 
+    def test_mountain_fronts_turn_to_cliffs_with_gentle_ways_up(self):
+        # A long range: plain, foot and slope up to the summit from south to north.
+        slope = [6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30]
+        before = [[v] * 400 for v in slope]
+        after = terrain_files.sharpen_mountains(before)
+        self.assertEqual(after, terrain_files.sharpen_mountains(before))
+        self.assertEqual(before[:3], after[:3], "the lowlands stay")
+        self.assertEqual(before[-1], after[-1], "the summit stays")
+        for old, new in zip(before, after):
+            self.assertTrue(all(a <= b <= terrain_files.SUMMIT for a, b in zip(old, new)))
+        climbs = [max(after[y + 1][x] - after[y][x] for y in range(len(slope) - 1)) for x in range(400)]
+        self.assertLessEqual(max(climbs), terrain_files.MOUNTAIN_STEP)
+        self.assertGreater(sum(c >= 6 for c in climbs), 80, "cliffs of three levels a tile")
+        self.assertGreater(sum(c <= 3 for c in climbs), 40, "gentle ways up between them")
+
+    def test_a_cliff_beside_low_ground_is_cut_back_to_a_climbable_step(self):
+        after = terrain_files.sharpen_mountains([[8, 28] * 100])[0]
+        self.assertEqual({16}, set(after[1::2]))
+
     def test_the_height_file_is_one_the_game_reads(self):
         width, height, by_z = self.heights_script.read_heights(self.folder / terrain_files.HEIGHTS_FILE)
         self.assertEqual((self.doc["width"], self.doc["height"], [2]), (width, height, sorted(by_z)))

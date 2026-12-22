@@ -8,6 +8,7 @@ ANTARCTICA = {
     # metadata and has height, current and flood files beside the other maps.
     'metadata': '/obj/map_metadata/nomads/earth_antarctica',
     'heights': 'maps/heights/nomads_earth_antarctica',
+    'no_cliffs': True,   # an ice cap is a dome, without mountain fronts
     'seed': 1911,
     'size': (1024, 1024),
     'design_width': 800,

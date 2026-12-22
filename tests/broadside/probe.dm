@@ -49,6 +49,13 @@ var/bs_failures = 0
 	M.m_intent = "stealth" // no footstep sounds without the movement process
 	return M
 
+/// Names what still stands at the height of the deck on T.
+/proc/bs_left(turf/T)
+	. = ""
+	for (var/obj/O in storey_contents_at(T, 0))
+		if (O.loc == T && !istype(O, /obj/effect))
+			. += "[O.type] "
+
 /proc/bs_cases()
 	bs_check(istype(map, /obj/map_metadata/broadside), "the Broadside metadata is on the map")
 	var/obj/structure/hull_tiller/broadside/F = broadside_tiller_of(FRENCH)
@@ -135,6 +142,60 @@ var/bs_failures = 0
 	bs_check(!P.boarders_hold(), "a pirate at the tiller contests it")
 	frenchman.stat = DEAD
 	bs_check(!P.boarders_hold(), "a dead boarder holds nothing")
+
+	// What stood on planks that are shot away goes into the sea with them (naval/hull_lost_deck.dm).
+	var/turf/gun_deck = null
+	var/turf/mast_deck = null
+	var/turf/net_deck = null
+	for (var/turf/T in FB.cells())
+		for (var/obj/O in T)
+			if (O.loc != T)
+				continue
+			if (istype(O, /obj/structure/cannon))
+				gun_deck = T
+			else if (istype(O, /obj/structure/vehicleparts/movement/sail))
+				mast_deck = T
+			else if (istype(O, /obj/structure/voyage/ropeladder))
+				net_deck = T
+	bs_check(gun_deck && mast_deck && net_deck, "the French ship has a gun, a mast and a rope net on deck")
+	new /obj/structure/voyage/anchor(gun_deck)
+	new /obj/item/cannon_ball(gun_deck)
+	var/obj/structure/closet/crate/chest/sea_chest = new(gun_deck)
+	frenchman.forceMove(sea_chest)
+	for (var/turf/T in list(gun_deck, net_deck, mast_deck))
+		for (var/obj/covers/C in T)
+			C.ex_act(1.0)
+	bs_check(FC.ledger.hole_at(gun_deck) && FC.ledger.hole_at(net_deck) && FC.ledger.hole_at(mast_deck), "three planks are shot away")
+	bs_check(!bs_left(gun_deck) && !bs_left(net_deck), "the gun, anchor, shot, chest and net went down with them ([bs_left(gun_deck)][bs_left(net_deck)])")
+	bs_check(frenchman.loc == gun_deck, "the man in the chest is left swimming")
+	bs_check(locate(/obj/structure/vehicleparts/movement/sail) in mast_deck, "the mast stands on her keel")
+	frenchman.forceMove(locate(1, 2, 1))
+	var/obj/structure/cannon/sunk = null
+	for (var/obj/structure/cannon/G in gun_deck)
+		if (G.loc == gun_deck)
+			sunk = G
+	bs_check(sunk && storey_of(sunk) == sea_seabed_storey(gun_deck), "the gun lies on the bottom ([sunk ? storey_of(sunk) : "gone"] of [sea_seabed_storey(gun_deck)])")
+	FC.set_anchor(FALSE)
+	FC.set_speed(VESSEL_SPEED_HALF)
+	bs_check(FC.sail_hop(), "she sails on, holed")
+	FC.set_speed(VESSEL_SPEED_STOP)
+	FC.set_anchor(TRUE)
+	bs_check(sunk && sunk.loc == gun_deck, "the gun stays on the bottom where it sank")
+	var/turf/open_sea = locate(3, 3, 1)
+	var/obj/structure/cannon/deep_gun = new(open_sea)
+	bs_check(PB.tile_refusal(open_sea), "a gun standing on the water would stop a ship")
+	sea_storey_lay_on_bottom(deep_gun, open_sea)
+	bs_check(!PB.tile_refusal(open_sea), "a gun on the bottom stops no ship over it ([PB.tile_refusal(open_sea)])")
+	qdel(deep_gun)
+	var/turf/lifted = null
+	for (var/turf/T in FB.cells())
+		if (!FC.ledger.hole_at(T) && (locate(/obj/structure/cannon) in T) && !(locate(/obj/structure/hull_tiller) in T))
+			for (var/obj/structure/cannon/G in T)
+				if (G.loc == T)
+					lifted = T
+	for (var/obj/covers/C in lifted)
+		qdel(C)
+	bs_check(lifted && FC.ledger.hole_at(lifted) && (locate(/obj/structure/cannon) in lifted), "a plank taken up by hand leaves the gun on it")
 
 	// A ship that loses too much planking is sunk.
 	bs_check(!P.is_sunk(), "a whole ship is afloat")

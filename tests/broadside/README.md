@@ -12,7 +12,9 @@ The headless probe compiles the real map in and checks that both ships are
 commissioned as built hulls with their guns loaded, crewmen join on their own
 ship, a ship sails at the battle pace carrying her guns, the boatswain's call
 lays the guns on the enemy hull and fires them, boarders hold a tiller only
-while her crew are away, and a ship that loses too much planking is sunk.
+while her crew are away, planks shot away take what stood on them into the sea
+(`code/modules/naval/hull_lost_deck.dm`), and a ship that loses too much
+planking is sunk.
 
     python3 tests/broadside/run.py --byond-bin /root/byond-516.1688/byond/bin
     python3 tests/broadside/run.py --byond-bin /root/byond-516.1688/byond/bin --negative-control no-pace

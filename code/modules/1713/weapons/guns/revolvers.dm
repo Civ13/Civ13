@@ -247,8 +247,8 @@
 	blackpowder = TRUE
 	cocked = FALSE
 
-/obj/item/weapon/gun/projectile/revolver/peacemaker
-	name = "Colt Peace Ivory"
+/obj/item/weapon/gun/projectile/revolver/peacemaker/artillery
+	name = "Colt Artillery"
 	desc = "Officially a variant of M1873 Colt Single Action Army Revolver with an Ivory grip."
 	icon_state = "coltsaa_artillery"
 	base_icon = "peacemaker"

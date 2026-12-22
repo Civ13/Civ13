@@ -455,6 +455,9 @@ var/global/list/barracks_football_score = list("Red" = 0, "Blue" = 0)
 	if (!istype(A, /obj/item/football) || !team)
 		return FALSE
 	var/obj/item/football/FB = A
+	if (FB.in_net)
+		return FALSE
+	FB.rest_in_net()
 	var/mob/living/human/scorer = FB.last_owner
 	barracks_football_score[team] = (barracks_football_score[team] || 0) + 1
 	var/line = "<font size=3 color='orange'><b>GOAL!</b> [scorer ? "[scorer.real_name] scores" : "A goal"] for <b>[team]</b>. Red [barracks_football_score["Red"]] - [barracks_football_score["Blue"]] Blue.</font>"
@@ -462,7 +465,8 @@ var/global/list/barracks_football_score = list("Red" = 0, "Blue" = 0)
 		if (M.client)
 			to_chat(M, line)
 	playsound(loc, 'sound/effects/football_whistle.ogg', 100, 1)
-	barracks_football_reset(FB)
+	// The ball lies in the net for a moment before it goes back.
+	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(barracks_football_reset), FB), 25)
 	return TRUE
 
 /// Releases the football from its owner and returns it to the ball spot.
@@ -473,6 +477,7 @@ var/global/list/barracks_football_score = list("Red" = 0, "Blue" = 0)
 		SET_WEAK_ON(FB.owner, football, null)
 	SET_WEAK_ON(FB, owner, null)
 	SET_WEAK_ON(FB, last_owner, null)
+	FB.in_net = FALSE
 	var/obj/effect/landmark/barracks_ball_spot/spot = locate() in landmarks_list
 	if (spot)
 		FB.forceMove(get_turf(spot))

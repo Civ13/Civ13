@@ -291,6 +291,7 @@
 
 /// Clears mobs and objects from the sea areas around the ship.
 /obj/map_metadata/voyage/proc/clear_map()
+	undress_met_ship() // voyage_hull.dm
 	//North
 	for(var/turf/T in get_area_turfs(/area/caribbean/sea/top))
 		for (var/mob/living/M in T) // any storey: the whole tile is cleared
@@ -384,6 +385,7 @@
 	var/dmm_text = file2text(dmm_file)
 	var/dmm_suite/suite = new()
 	suite.read_map(dmm_text, 1, y_offset, 1)
+	dress_met_ship(mapname, max(1, y_offset)) // voyage_hull.dm
 
 ///////////////////////////////////////////////////////////////////
 /obj/map_metadata/voyage/proc/list2text_assoc(var/atom/A, nx = -1, ny = -1, nz = -1)
@@ -458,6 +460,7 @@
 /obj/map_metadata/voyage/New()
 	..()
 	nav()
+	addtimer(CALLBACK(src, PROC_REF(dress_own_ship)), 1 SECOND) // voyage_hull.dm, once the whole map stands
 	for(var/lon = 71, lon <= 77, lon++)
 		for(var/lat = 21, lat <= 27, lat++)
 			mapgen["[lat],[lon]"] = list(lat, lon, "sea")
