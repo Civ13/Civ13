@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Draw the marble checkerboard floor in two close greys with broad squares.
 
-    python3 scripts/draw_soft_checkerboard.py --repo-root . [--level gentle] [--check] [--preview out.png]
+    python3 scripts/draw_soft_checkerboard.py --repo-root . [--check] [--preview out.png]
 
 High-contrast checks can set off migraines, so this floor is drawn to be easy
 to look at: the two greys are close in brightness, each square is half a tile
 wide, and there are no bright or dark joints between them.
 
---level sets how far apart the greys are, as Michelson contrast of their
-relative luminance: (light - dark) / (light + dark). Both checkerboard states
+CONTRAST is how far apart the greys are, as Michelson contrast of their relative
+luminance: (light - dark) / (light + dark). Both checkerboard states
 in icons/turf/floors.dmi and their wiki pictures are rewritten; the reverse
 state is the same floor moved along by one square.
 """
@@ -19,7 +19,7 @@ from PIL import Image
 
 from draw_floor_refresh import FLOORS, TILE, Sheet
 
-LEVELS = {"gentle": 0.08, "medium": 0.18, "firm": 0.30}
+CONTRAST = 0.08
 MEAN_LUMINANCE = 0.40
 SQUARE = TILE // 2
 WARMTH = (2, 0, -4)  # a little warmer than neutral grey, like the stock marble
@@ -34,15 +34,8 @@ def grey(luminance):
     return tuple(round(value * 255) + shift for shift in WARMTH)
 
 
-def luminance(colour):
-    parts = [c / 255 for c in colour[:3]]
-    red, green, blue = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in parts)
-    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
-
-
-def checkerboard(level, parity):
-    contrast = LEVELS[level]
-    tones = (grey(MEAN_LUMINANCE * (1 - contrast)), grey(MEAN_LUMINANCE * (1 + contrast)))
+def checkerboard(parity):
+    tones = (grey(MEAN_LUMINANCE * (1 - CONTRAST)), grey(MEAN_LUMINANCE * (1 + CONTRAST)))
     tile = Image.new("RGBA", (TILE, TILE))
     for index in range(4):
         column, row = index % 2, index // 2
@@ -56,12 +49,12 @@ def checkerboard(level, parity):
     return tile
 
 
-def drawn(level):
-    return {state: checkerboard(level, parity) for state, parity in STATES.items()}
+def drawn():
+    return {state: checkerboard(parity) for state, parity in STATES.items()}
 
 
-def preview(path, level, across=5, down=3, scale=2):
-    tile = checkerboard(level, 0)
+def preview(path, across=5, down=3, scale=2):
+    tile = checkerboard(0)
     board = Image.new("RGB", (across * TILE, down * TILE))
     for y in range(down):
         for x in range(across):
@@ -72,15 +65,14 @@ def preview(path, level, across=5, down=3, scale=2):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--repo-root", type=Path, required=True)
-    parser.add_argument("--level", choices=LEVELS, default="gentle")
     parser.add_argument("--preview", type=Path, help="Only write a picture of the floor")
     parser.add_argument("--check", action="store_true", help="Check the sheet and wiki pictures match")
     args = parser.parse_args()
     if args.preview:
-        preview(args.preview, args.level)
+        preview(args.preview)
         return
     sheet = Sheet(args.repo_root / FLOORS)
-    for state, tile in drawn(args.level).items():
+    for state, tile in drawn().items():
         picture = args.repo_root / WIKI / f"floor_{state}.png"
         if args.check:
             assert sheet.get(state).tobytes() == tile.tobytes(), f"{state} is stale"

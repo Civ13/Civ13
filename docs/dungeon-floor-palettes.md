@@ -89,8 +89,9 @@ basketweave, herringbone, parquet and so on) in place of numbers.
 reverse, with their wiki pictures. High-contrast checks can set off migraines, so
 the two greys are close in brightness (about 8% contrast), each square is half a
 tile wide, and there are no joint lines. Keep any redraw at or under that
-contrast; `--level` draws the stronger versions for comparison and `--check`
-compares the default with the sheet.
+contrast. A tester with migraine aura found it comfortable in a furnished room but
+not when it filled the picture, so use a plain floor in large bare rooms. `--check`
+compares the drawing with the sheet.
 
 ## Iron floors
 
