@@ -164,12 +164,24 @@
 				if (!(O in list(driver, passenger))) qdel(O)
 			F.ChangeTurf(/turf/floor, FALSE, FALSE)
 	var/datum/extraction_vehicle_transfer/T = new
-	equipment_assert(T.capture(A, TRUE) && T.relocate(locate(79,79,1)), "original group car parks at clear extraction fixture footprint")
+	equipment_assert(T.capture(A, TRUE), "original group car is captured to park it: [T.last_error]")
+	var/blocking = ""
+	var/lit = 0
+	for (var/turf/F in T.tiles)
+		var/turf/target = locate(79 + F.x - T.origin.x, 79 + F.y - T.origin.y, 1)
+		for (var/atom/movable/O in target)
+			if (istype(O, /atom/movable/lighting_fullbright)) lit++
+			else if (!extraction_light_drawing(O)) blocking += "[O.type] "
+	equipment_assert(lit, "the raid floor is drawn at full light, which must not block a car")
+	equipment_assert(T.relocate(locate(79,79,1)), "original group car parks at clear extraction fixture footprint: [blocking]")
 	var/turf/exit_turf
 	var/datum/extraction_vehicle_transfer/parked = new
 	equipment_assert(parked.capture(A, TRUE), "parked original group car retains graph")
 	for (var/turf/F in range(1, get_turf(seat)))
-		if (!(F in parked.tiles) && !F.contents.len) exit_turf = F
+		var/clear = !(F in parked.tiles)
+		for (var/atom/movable/O in F)
+			if (!extraction_light_drawing(O)) clear = FALSE
+		if (clear) exit_turf = F
 	equipment_assert(exit_turf, "group vehicle exit stays outside car footprint")
 	var/obj/effect/extraction_exit/exit = new(exit_turf)
 	exit.extraction_fee = 6

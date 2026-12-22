@@ -61,6 +61,19 @@ class TrainDesignerPictures(unittest.TestCase):
         for key in keys:
             self.assertIn('fit_' + key, names)
 
+    def test_everything_built_into_a_stock_car_is_drawn(self):
+        names = {name for name, _path, _stem in pictures()}
+        cars = ''.join((ROOT / 'code/modules/1713' / name).read_text(encoding='utf-8') for name in ('train_platforms.dm', 'train_locomotives.dm', 'train_electric.dm', 'train_diesel.dm'))
+        styles = set(re.findall(r'list\((?:TRAIN_LEFT|TRAIN_RIGHT|-?[01]), "(?:out|in|front|back)", "(\w+)"\)', cars))
+        self.assertIn('inner_door', styles)
+        for style in styles - {'cab_end'}:  # a rear cab's windscreen is on the body's picture
+            self.assertIn('edge_' + style, names)
+        fitted = set(re.findall(r'"path" = (/obj/[\w/]+)', table('train_draught_fittings')))
+        over = {name[5:] for name in names if name.startswith('over_')}
+        for kind, layout in re.findall(r'layouts\["(\w+)"\] = list\((.*?)(?=\n\t\t?layouts\[|\n\t*train_|\n/|\Z)', cars, re.S):
+            if set(re.findall(r'/obj/structure/(?!trains/)[\w/]+', layout)) - {path for path in fitted} or '"tank" = "' in layout:
+                self.assertIn(kind, over)
+
     def test_the_page_is_a_safe_raw_string(self):
         page = SOURCE.split('/proc/train_designer_page()\n\treturn @{"', 1)[1]
         self.assertTrue(page.rstrip().endswith('"}'))

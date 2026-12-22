@@ -23,6 +23,7 @@ public static class Program {
         output.WriteLine("  --local-dreamdaemon <absolute host receipt>");
         output.WriteLine("      Join the verified local host; requires --root.");
         output.WriteLine("  --console                      Use the text menu instead of the launcher window.");
+        output.WriteLine("  --from-discord                 Started by Discord for a Join (the Social SDK companion registers this).");
         output.WriteLine("  --bot status|check-update|start|stop|restart|update|repair [--root <absolute folder>]");
         output.WriteLine("  --wmi check  (experimental: is Windows' WMI service answering? read-only, lists the repair steps)");
         output.WriteLine("  --bot log-level [debug|info|notice|warning|error] [--root <absolute folder>]  (show or set; info by default, used from the next start)");
@@ -129,8 +130,10 @@ public static class Program {
             string? explicitRoot = null;
             string? localReceipt = null;
             var textMenu = false;
+            var fromDiscord = false;
             for (var index = 0; index < args.Length; index++) {
                 if (args[index] == "--console" && !textMenu) textMenu = true;
+                else if (args[index] == "--from-discord" && !fromDiscord) fromDiscord = true;
                 else if (args[index] == "--root" && explicitRoot == null && index + 1 < args.Length)
                     explicitRoot = LocalDreamDaemon.RequirePath(args[++index]);
                 else if (args[index] == "--local-dreamdaemon" && localReceipt == null && index + 1 < args.Length)
@@ -162,7 +165,7 @@ public static class Program {
             }
 #if CIV13_GUI
             // The window is the normal entrypoint; --console or redirected input keeps the text menu.
-            if (!textMenu && !Console.IsInputRedirected) return Gui.LauncherWindow.Run(root, version);
+            if (!textMenu && !Console.IsInputRedirected) return Gui.LauncherWindow.Run(root, version, fromDiscord);
 #endif
             using var owner = Updater.Lock(root);
             using var transport = new ReleaseTransport(new HttpClientHandler { AllowAutoRedirect = false }, Console.WriteLine);
@@ -201,7 +204,8 @@ public static class Program {
                 if (ServerCatalog.MenuServer(choice) is { } serverName) {
                     var desktop = new WindowsByondDesktop();
                     await ServerBrowser.Run(serverName, discovery, Console.In, Console.Out, verified => {
-                        using var game = StartNativeGame(verified, byond, desktop, Console.Out);
+                        using var game = StartNativeGame(verified, byond, desktop, Console.Out, out _,
+                            discordAge: DiscordAge.Confirmed(root));
                         return Task.CompletedTask;
                     });
                 }
@@ -251,13 +255,19 @@ public static class Program {
         StartNativeGame(verified, byond, desktop, output, out _, ticket);
 
     // presence: the session to ask where the player is, when the world answers such asks.
-    // A caller that can show team chat passes teamChat and owns the session it is given.
+    // A caller that can show team chat and voice controls passes voiceSession
+    // and owns the session it is given.
     public static Process StartNativeGame(VerifiedGameServer verified, string byond, IByondDesktop desktop, TextWriter output,
-        out GamePresence.Session? presence, string? ticket = null, Action<TeamChatSession>? teamChat = null) {
+        out GamePresence.Session? presence, string? ticket = null, Action<VoiceSession>? voiceSession = null, bool discordAge = false) {
         var server = verified.Status;
         output.WriteLine($"Connecting to {server.Name} using BYOND {RequiredByond().Version} on port {server.Port}" +
             (ticket == null ? "." : ", signed in with Discord."));
+        // Voice gives the player a Discord account: only after Discord's minimum age is confirmed (DiscordAge.cs).
         var voiceExe = OperatingSystem.IsWindows() ? VoiceChat.Installed() : null;
+        if (voiceExe != null && !discordAge) {
+            output.WriteLine("Voice chat waits for Discord's minimum-age question: click Discord in the launcher.");
+            voiceExe = null;
+        }
         var voiceKey = voiceExe == null ? null : VoiceChat.NewKey();
         var midiKey = MidiKeyboard.InputCount() > 0 ? MidiKeyboard.NewKey() : null;
         var presenceKey = server.Presence ? GamePresence.NewKey() : null;
@@ -265,23 +275,45 @@ public static class Program {
         Process game;
         try {
             game = Process.Start(ServerCatalog.NativeStart(verified, byond, RequiredByond(),
-                path => OperatingSystem.IsWindows() && desktop.Matches(path, RequiredByond()), ticket: ticket, voiceKey: voiceKey, midiKey: midiKey, presenceKey: presenceKey))
+                path => OperatingSystem.IsWindows() && desktop.Matches(path, RequiredByond()), ticket: ticket, voiceKey: voiceKey, midiKey: midiKey, presenceKey: presenceKey, discordAge: voiceKey != null))
                 ?? throw new IOException("BYOND client did not start.");
         } catch (System.ComponentModel.Win32Exception e) {
             throw new IOException("BYOND client could not start.", e);
         }
         // The voice app watches the game and closes with it. The launcher keeps
-        // a handle only for team chat, with a voice app that declares it.
+        // a handle only for a caller with a window and a voice app that declares
+        // team chat (level 1) or voice controls (level 2).
         if (voiceExe != null && voiceKey != null) {
-            var chat = teamChat != null && VoiceChat.DeclaresTeamChat(voiceExe);
-            var voice = VoiceChat.Start(verified, voiceExe, game, voiceKey, output, chat);
-            if (voice != null && chat) teamChat!(TeamChatSession.Attach(voice));
+            var level = voiceSession != null ? VoiceChat.DeclaredLevel(voiceExe) : 0;
+            var voice = VoiceChat.Start(verified, voiceExe, game.Id, voiceKey, output, level);
+            if (level > 0) voiceSession!(VoiceForGame(verified, game, voiceKey, output, voice == null ? null : VoiceRun.Attach(voice, level)));
             else voice?.Dispose();
         }
         // The MIDI helper also watches the game and closes with it.
         if (midiKey != null)
             MidiKeyboard.Start(verified, game, midiKey, output)?.Dispose();
         return game;
+    }
+
+    // One game's voice. Retry starts the voice app again for the same game with
+    // the same key: the game knows only that key (it came in the join link).
+    // The key stays in this closure in memory; it is never logged or written.
+    private static VoiceSession VoiceForGame(VerifiedGameServer verified, Process game, string voiceKey, TextWriter output, VoiceRun? first) {
+        Process? watched = null;
+        try { watched = Process.GetProcessById(game.Id); }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { }
+        bool Running() {
+            try { return watched != null && !watched.HasExited; }
+            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { return false; }
+        }
+        VoiceRun? Again() {
+            var exe = OperatingSystem.IsWindows() ? VoiceChat.Installed() : null;
+            var level = exe == null ? 0 : VoiceChat.DeclaredLevel(exe);
+            if (exe == null || level == 0 || !Running()) return null;
+            var voice = VoiceChat.Start(verified, exe, game.Id, voiceKey, output, level, restart: true);
+            return voice == null ? null : VoiceRun.Attach(voice, level);
+        }
+        return new VoiceSession(Again, Running, () => watched?.Dispose(), first);
     }
 
     public static void StartByondPager(string byond) {

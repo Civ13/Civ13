@@ -220,5 +220,16 @@
     ],
     "absent": [],
     "expected_links": []
+  },
+  {
+    "name": "letters outside ASCII stay whole",
+    "markdown": "Caf\u00e9 at 40\u00b0C, **na\u00efve** \u2014 \u201cok\u201d",
+    "contains": [
+      "Caf\u00e9 at 40\u00b0C, <b>na\u00efve</b> \u2014 \u201cok\u201d"
+    ],
+    "absent": [
+      "\ufffd"
+    ],
+    "expected_links": []
   }
 ]

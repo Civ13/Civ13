@@ -47,7 +47,9 @@ and hint that the window lists under its counts (`trainFigures`) and
 Each is the built train's own figure:
 
 - Weight: every car's empty weight, a platform section each and an engine's
-  own `train_weight` in place of one (`train_draught_car_weight()`).
+  own `train_weight` in place of one, with what is built into it
+  (`train_draught_car_weight()`), as `car_load_weight()` weighs the built car.
+- Room: the seats and beds built into its cars (`room()`).
 - Pull: the `haul` of every engine drawn.
 - Top speed: `train_top_speed()` of the leading engine's step, times pull over
   weight when the train is the heavier, as `cruise_speed()` has it.
@@ -93,6 +95,14 @@ are left off.
 
 `code/modules/1713/train_designer.dm`: "Draw a train on the sheet" on a blank
 draught, or "Draw on the sheet" on a train sheet.
+
+Cars are drawn as they are inside, with every wall, door and fitting of the
+stock layouts (`train_designer_inside()`); "Show the roofs" puts the roofs
+on. What a drawn car can't have, such as the railway gun or the tank, is on
+an `over_<kind>` picture that `scripts/build_train_designer_icons.py` puts
+together: a new stock car with such a thing needs a row in its `OVER`.
+"Cab display" saves the drawing and opens the TRAIN page for it
+([vehicle-mfd.md](vehicle-mfd.md), "Design sheets").
 
 Tests: `tests/train_draught/probe.dm` (native),
 `tests/train_draught/test_train_sheet.py`.

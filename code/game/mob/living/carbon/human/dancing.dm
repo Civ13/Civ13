@@ -468,6 +468,7 @@ var/global/list/dance_hold_cache = null
 //   r_short, l_short, r_ashort, l_ashort   pixels a leg or an arm is drawn shorter, pointing at the viewer or away
 //   steady  1 keeps the trunk level however the legs bend, with the legs stretched to reach the ground
 //   swish   degrees the skirt swings
+//   float   1 turns about the waist in mid-air instead of being set down on the ground
 //   squash  how much shorter the whole body is, 0 to 1
 // The body drops by itself when both legs bend, so the lowest foot stays on the ground.
 /// Returns joint name = transform for a pose, for the way the dancer faces.
@@ -497,7 +498,7 @@ var/global/list/dance_hold_cache = null
 		low = min(low, knee[2] + foot[2])
 		spread += thigh * sign[s]
 		legs[s] = list(hip_x, thigh, shin, knee, list(knee[1] + foot[1], knee[2] + foot[2]), length)
-	var/drop = P["steady"] ? 0 : DANCE_FOOT_Y - low
+	var/drop = P["steady"] ? 0 : (DANCE_FOOT_Y - low) * (1 - P["float"])
 	var/list/ends = list()
 	for (var/s in legs)
 		var/list/L = legs[s]
@@ -559,6 +560,7 @@ var/global/list/dance_hold_cache = null
 		for (var/list/end in ends)
 			var/list/at = dance_turned(end[1] - waist[1], end[2] - waist[2], spin)
 			ground = min(ground, at[2] + waist[2])
+	ground += (DANCE_FOOT_Y - ground) * P["float"]
 	var/matrix/whole = matrix()
 	whole.Translate(-waist[1], -waist[2])
 	whole.Turn(spin)
@@ -581,7 +583,7 @@ var/global/list/dance_hold_cache = null
 
 /// Moves every piece from the last pose to a new one over time.
 /obj/effect/dance_rig/proc/strike(list/target, time, kind)
-	var/list/keys = list("hip", "lean", "head", "nod", "r_arm", "r_elbow", "l_arm", "l_elbow", "r_leg", "r_knee", "l_leg", "l_knee", "hop", "flare", "x", "y", "spin", "squash", "r_short", "l_short", "r_ashort", "l_ashort", "steady", "swish")
+	var/list/keys = list("hip", "lean", "head", "nod", "r_arm", "r_elbow", "l_arm", "l_elbow", "r_leg", "r_knee", "l_leg", "l_knee", "hop", "flare", "x", "y", "spin", "squash", "r_short", "l_short", "r_ashort", "l_ashort", "steady", "swish", "float")
 	if (!target)
 		return // a held pose
 	var/list/from = pose.Copy()

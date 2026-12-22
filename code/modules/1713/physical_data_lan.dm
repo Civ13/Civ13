@@ -245,13 +245,16 @@
 		return
 	var/datum/admission = persistence_admission_identity
 	var/turf/source_tile = loc
-	var/choice = player_input(H, "Land data terminal [data_address()]", name, null, "anything", list("Send", "Power"), TRUE)
+	var/choice = player_input(H, "Land data terminal [data_address()]", name, null, "anything", list("Send", "Exchange board", "Power"), TRUE)
 	if (!civ_data_lan_ready(H, src) || loc != source_tile || admission != persistence_admission_identity)
 		return
 	if (choice == "Power")
 		enabled = !enabled
 		if (!enabled && powersource)
 			powersource.update_power(-powerneeded, 1, src)
+		return
+	if (choice == "Exchange board")
+		open_board(H)
 		return
 	if (choice != "Send" || !data_can_send(H, admission))
 		return

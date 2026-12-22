@@ -18,7 +18,7 @@
 
 /// Returns the names of the group routines.
 /proc/dance_routines()
-	return list("check crew", "line dance", "wave line", "cypher", "can-can line", "chorus line", "horde", "wheel", "parade", "drop", "breakers", "clap circle", "jumpstyle")
+	return list("check crew", "line dance", "wave line", "cypher", "can-can line", "chorus line", "horde", "wheel", "parade", "drop", "breakers", "clap circle", "jumpstyle", "stomp clap crowd", "lantern circle", "big number", "final point")
 
 /// Starts a routine for these people and returns the group, or null when nobody could dance.
 /proc/start_dance_crew(list/people, routine, beat = 4, start_at = 0)
@@ -82,6 +82,17 @@
 			return list(list("clap", 8, "circle", 0), list("hornpipe", 4, "circle", 0))
 		if ("jumpstyle")
 			return list(list("shuffle", 4, "rows", 0), list("running man", 4, "rows", 0), list("hype", 4, "rows", 0))
+		if ("stomp clap crowd")
+			return list(list("stomp clap", 8, "block", 0))
+		if ("lantern circle")
+			. = list()
+			for (var/i = 0 to 7)
+				. += list(list("lantern", 8, "wheel", 0, null, i))
+			return
+		if ("big number")
+			return list(list("big number", 16, "block", 0))
+		if ("final point")
+			return list(list("point", 4, "block", 0))
 	return list(list(routine, 8, "line", 0))
 
 /// Returns where a dancer stands in a formation, in pixels from the middle of the group.
@@ -101,6 +112,13 @@
 			var/row = round(i / per)
 			var/in_row = min(per, many - row * per)
 			return list((i % per - (in_row - 1) / 2) * gap * 1.15, row * 26 - 10)
+		if ("block")
+			// A crowd: rows half as deep as they are wide, every other row in the gaps of the one before.
+			var/per = max(2, round(sqrt(many * 1.7) + 0.5))
+			var/row = round(i / per)
+			var/rows = round((many - 1) / per) + 1
+			var/in_row = min(per, many - row * per)
+			return list((i % per - (in_row - 1) / 2) * gap * 1.15 + (row % 2 ? gap * 0.3 : gap * -0.3), (row - (rows - 1) / 2) * 30)
 		if ("circle", "wheel")
 			var/turn_by = formation == "wheel" ? turned * 45 : 0
 			var/around = 360 * i / many + turn_by

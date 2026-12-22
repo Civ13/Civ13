@@ -87,7 +87,7 @@ class ModeTests(unittest.TestCase):
         self.assertNotIn('new /obj/item',META_DM.read_text())
     def test_only_the_pve_vote_offers_the_mode_and_avoids_lights_out_hazards(self):
         users=sorted(p.relative_to(ROOT).as_posix() for p in (ROOT/'code').rglob('*.dm') if 'MAP_LIMINAL_FACILITY' in p.read_text(encoding='utf-8',errors='ignore'))
-        self.assertEqual(['code/__defines/maps.dm','code/game/objects/map_metadata/liminal_facility.dm','code/processes/mapswap.dm'],users)
+        self.assertEqual(['code/__defines/maps.dm','code/game/objects/map_metadata/liminal_facility.dm','code/modules/1713/roundstart_etc.dm','code/processes/mapswap.dm'],users)
         defines=(ROOT/'code/__defines/maps.dm').read_text(encoding='utf-8')
         ids=re.findall(r'#define (MAP_LIMINAL_FACILITY\w*) "(\w+)"',defines)
         self.assertEqual(3,len(ids))

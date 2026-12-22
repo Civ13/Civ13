@@ -6,7 +6,9 @@
 // private Discord voice lobby (the same lobby team voice uses, whose members follow the
 // game's voice roster), so launcher players see it. Lines written in the launcher come
 // back as SQL/discord2team.txt (ckey:::team:::message) and are shown here only while that
-// player is still a living member of that team.
+// player is still a living member of that team. When team chat to the launcher is over
+// Discord's message budget, the bot writes ckey:::team:::message:::notice instead; that
+// message is a plain system line for the team, not attributed to anyone.
 
 #define TEAM_OOC_MAX_LENGTH 1024
 
@@ -88,9 +90,12 @@
 	webhook_send("teammessage", query)
 
 /// One line from SQL/discord2team.txt: ckey:::team:::message. Shown only while that player
-/// is a living member of that team. Returns TRUE when it was shown.
+/// is a living member of that team. ckey:::team:::message:::notice is a bot notice shown to
+/// the team as a system line. Returns TRUE when it was shown.
 /proc/team_ooc_from_discord(line)
 	var/list/parts = splittext(line, ":::")
+	if (parts.len == 4 && parts[4] == "notice")
+		return team_ooc_notice(parts[2], parts[3])
 	if (parts.len != 3)
 		return FALSE
 	var/sender_ckey = ckey(parts[1])
@@ -107,6 +112,23 @@
 		return FALSE
 	log_ooc("(TEAM [team], launcher) [sender.mob ? sender.mob.name : ""]/[sender.key] : [text]")
 	team_ooc_show(team, sender.key, text, sender.key, TRUE)
+	return TRUE
+
+/// Shows a bot notice (e.g. team chat to the launcher is paused) as a plain system line to
+/// every living member of team who shows Team OOC. Never attributed to a player, so no
+/// sender has to be online. Returns TRUE when the notice was valid and Team OOC is on.
+/proc/team_ooc_notice(team, message)
+	var/text = sanitize(copytext_char(message, 1, TEAM_OOC_MAX_LENGTH + 1), 0)
+	if (!text || !istext(team) || !length(team) || length(team) > 64)
+		return FALSE
+	if (!config.tooc_allowed)
+		return FALSE
+	for (var/client/C in clients)
+		if (!C.is_preference_enabled(/datum/client_preference/show_tooc))
+			continue
+		if (team_ooc_team(C.mob) != team)
+			continue
+		to_chat(C, "<span class='ooc'><span class='tooc'>TEAM: [text]</span></span>")
 	return TRUE
 
 /// Reads and clears SQL/discord2team.txt (called from the Discord messaging loop).

@@ -30,6 +30,7 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+          submodules: true
       - name: Admit publication or reviewed artifact-only source
         if: github.event_name == 'workflow_dispatch'
         env:

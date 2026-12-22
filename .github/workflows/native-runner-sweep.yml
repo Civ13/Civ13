@@ -1,7 +1,8 @@
 name: Native runner sweep
 # Runs every native BYOND test runner (tests/**/run*.py) on the pinned compiler once a
 # week, so a runner broken by a production change is noticed. Known failures are listed
-# in tests/native_sweep/manifest.json; the job fails on any other failure.
+# in tests/native_sweep/manifest.json; the job fails on any other failure. A pull request
+# that moves the core submodule runs it too.
 on:
   schedule:
     - cron: '17 6 * * 1'
@@ -11,6 +12,9 @@ on:
     paths:
       - scripts/native_runner_sweep.py
       - tests/native_sweep/**
+      # The core submodule's pointer: an engine change under every runner.
+      - core
+      - .gitmodules
       - .github/workflows/native-runner-sweep.yml
 permissions:
   contents: read
@@ -27,6 +31,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
+          submodules: true
       # The canonical compiler pin (tools/byond/version.json), from the repository mirror.
       - name: Install pinned BYOND
         env:

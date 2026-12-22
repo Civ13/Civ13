@@ -164,7 +164,7 @@ def new_branch_comparison(head, payload, *, fetch=False, cwd=None):
         if not fetch:
             raise
         # At most one fetch, by immutable SHA, bounded by git() and the job step.
-        git('fetch', '--no-tags', '--depth=' + str(max(2, len(pushed) + 1)),
+        git('fetch', '--no-tags', '--no-recurse-submodules', '--depth=' + str(max(2, len(pushed) + 1)),
             'origin', head, cwd=cwd)
         base, frontier = derive()
     if base == head or base == ZERO:
@@ -267,7 +267,7 @@ def atlas_pr_comparison(base, head, *, fetch=False, cwd=None):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise MissingHistory('Atlas ancestry fetch budget exhausted before proof')
-        run('fetch', '--no-tags', '--depth='+str(depth), 'origin', base, head, timeout=remaining)
+        run('fetch', '--no-tags', '--no-recurse-submodules', '--depth='+str(depth), 'origin', base, head, timeout=remaining)
 
     retried_boundary = False
     for depth in depths:
@@ -305,7 +305,7 @@ def prepare(head, base, event, payload=None, *, atlas_ancestry=False):
     if not SHA.fullmatch(base):
         raise ValueError('Expected a full comparison SHA')
     if git('cat-file', '-e', base + '^{commit}', check=False).returncode:
-        git('fetch', '--no-tags', '--depth=1', 'origin', base)
+        git('fetch', '--no-tags', '--no-recurse-submodules', '--depth=1', 'origin', base)
     if git('cat-file', '-e', base + '^{commit}', check=False).returncode:
         raise RuntimeError('Comparison commit unavailable after fetch')
     if git('rev-parse', '--verify', 'HEAD^{commit}').stdout.strip() != head:

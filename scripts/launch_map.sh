@@ -76,6 +76,11 @@ mv "$TMPDME" "$DME"
 
 echo "DME updated: $MAP_INCLUDE"
 
+# --- submodules never downloaded ---
+if [ -f "$REPO_DIR/.gitmodules" ] && git -C "$REPO_DIR" submodule status | grep -q '^-'; then
+    git -C "$REPO_DIR" submodule update --init --recursive
+fi
+
 # --- compile ---
 echo "Compiling..."
 if command -v DreamMaker &>/dev/null; then

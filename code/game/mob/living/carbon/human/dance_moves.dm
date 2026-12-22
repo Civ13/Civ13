@@ -18,7 +18,7 @@
 		// Sitting, riding, rowing, carrying.
 		"seat bop", "seat wave", "saddle bop", "row", "carry bop",
 		// Two people.
-		"tango", "swing", "high five")
+		"tango", "swing", "high five") + dance_scene_names()
 
 /// Returns a pose from short names: right and left arm, elbow, leg and knee, then the trunk and the whole body. See DANCE_POSE in dancing.dm.
 /proc/dance_pose(ra, re, la, le, rl, rk, ll, lk, hip, lean, head, nod, hop, flare, x, y, spin, squash)
@@ -409,6 +409,8 @@
 			. += dance_again(dance_sides(list(list(0.4, "in", SOUTH, A), list(0.6, "out", 0, B))), 2)
 		if ("tango", "swing", "high five")
 			return dance_couple(dance, R)
+		else
+			return dance_scene_steps(dance, R)
 
 /// Returns two beats of walking on, dancing, one tile the way given.
 /proc/dance_strut(way, cue = "stride")
@@ -468,7 +470,7 @@
 			. += list(list(0.5, "ease", way, dance_pose(ra = 38, re = -85, la = 38, le = -85, rl = 8, ll = 8, hip = f * 2, x = dx, y = dy)), list(0.5, "ease", 0, dance_pose(ra = 38, re = -85, la = 38, le = -85, rl = 8, rk = -10, ll = 8, lk = -10, hip = f * -3, x = dx + f * 2, y = dy)), list(1, "ease", 0, wind))
 
 // Small touches a step can set off, all from pictures the game already has.
-/// Plays a dance step's extra: "tick", "dust", "money", "stride" to walk on, "stride back" to where the dance began, or "stride on" in a line of people.
+/// Plays a dance step's extra: "tick", "dust", "money", "stride" to walk on, "stride back" to where the dance began, "stride on" in a line of people, "stride slow" in twice the time, or "stride away" backwards.
 /obj/effect/dance_rig/proc/dance_cue(cue)
 	switch (cue)
 		if ("stride")
@@ -481,6 +483,10 @@
 				stride(2 * beat)
 		if ("stride on")
 			stride_in_line(2 * beat)
+		if ("stride slow")
+			stride_in_line(4 * beat)
+		if ("stride away")
+			stride(4 * beat, TRUE)
 		if ("tick")
 			dance_puff("<span style='font-size:9px;color:#7dff7a;-dm-text-outline:1px #103010'><b>&#10003;</b></span>", 8, 22, 0, 6, 8)
 		if ("dust")
@@ -531,11 +537,13 @@
 	animate(alpha = 0, time = time * 0.5)
 	dance_drop(P, time + 1)
 
-/// Walks the dancer one tile the way they face, sliding there over time. Returns TRUE when nothing was in the way.
-/obj/effect/dance_rig/proc/stride(time)
+/// Walks the dancer one tile the way they face, or backwards still facing it, sliding there over time. Returns TRUE when nothing was in the way.
+/obj/effect/dance_rig/proc/stride(time, backwards = FALSE)
 	var/turf/from = owner.loc
 	striding = TRUE
-	step(owner, facing)
+	step(owner, backwards ? turn(facing, 180) : facing)
+	if (backwards)
+		owner.set_dir(facing)
 	mark_spot()
 	if (owner.loc == from)
 		striding = FALSE

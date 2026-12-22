@@ -525,6 +525,21 @@ struct CallMixState {
     if (kind == LobbyKind::team) call.SetSelfDeaf(true);
   }
 
+  // Whether this player hears `who` in this call now: a region player in
+  // sight, or anyone on the team radio while the game lets the player hear it.
+  bool hears(uint64_t who) const {
+    if (kind == LobbyKind::team) return audible;
+    auto found = applied.find(who);
+    return found != applied.end() && found->second.has_value();
+  }
+
+  // The client-wide deafen overrides per-call settings; once it is lifted the
+  // team call gets its own deaf state back.
+  template <class Call>
+  void restore(Call &call) {
+    if (kind == LobbyKind::team) call.SetSelfDeaf(!audible);
+  }
+
   template <class Call>
   void close(Call &call) {
     call.SetPTTActive(false);

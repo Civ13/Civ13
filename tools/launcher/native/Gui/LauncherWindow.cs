@@ -97,14 +97,28 @@ internal sealed partial class LauncherWindow : Form {
     private readonly LinkLabel friendsLink = new() { Text = "Friends", AutoSize = true, Visible = false, Margin = new Padding(0, 3, 14, 0) };
     private FriendsDialog? friendsDialog;
     private Social.FriendsSession? friendsSession;
+    // The newest incoming Discord invite or join request, with Accept / Decline links.
+    private readonly LinkLabel inviteLink = new() { AutoSize = true, Visible = false, Margin = new Padding(0, 3, 14, 0) };
+    private ulong shownInvite;
+    // Discord started this launcher for a Join (--from-discord, RegisterLaunchCommand).
+    private bool startedByDiscord;
     // Team chat through the voice app; shown only while it is in a team lobby.
     private readonly LinkLabel teamChatLink = new() { Text = "Team chat", AutoSize = true, Visible = false, Margin = new Padding(0, 3, 14, 0) };
     private TeamChatDialog? teamChatDialog;
     private TeamChatSession? teamChat;
-    // Optional Discord sign-in for Civ13 accounts; shown only when discord.json names the sign-in service.
+    // Voice controls and voice-app errors for the running game (VoiceControl.cs); shown while there is something to show.
+    private readonly LinkLabel voiceLink = new() { Text = "Voice", AutoSize = true, Visible = false, Margin = new Padding(0, 3, 14, 0) };
+    private VoiceDialog? voiceDialog;
+    private VoiceSession? voiceSession;
+    // Optional Discord sign-in for Civ13 accounts; on unless discord.json turns the sign-in service off.
     private DiscordSignIn? signIn;
     private HttpClient? signInHttp;
-    private readonly LinkLabel signInLink = new() { AutoSize = true, Visible = false, Margin = new Padding(0, 3, 14, 0) };
+    // The one Discord entry (DiscordLink.cs): age question, link and unlink. Always shown.
+    private readonly LinkLabel discordLink = new() { Text = "Discord", AutoSize = true, Margin = new Padding(0, 3, 14, 0) };
+    private DiscordLink? discordState;
+    private DiscordDialog? discordDialog;
+    // Discord's minimum age confirmed (DiscordAge.cs): every Discord feature waits for it.
+    private bool ageConfirmed;
     // What an action waits for. Region: the chosen region is idle. All: nothing (the group script skips a
     // busy region itself). AllIdle: every region is idle. Server: host.json's own server is idle. A Rescue
     // action (force stop) stays offered while its target is busy, because that is when a hung world needs it.
@@ -133,7 +147,7 @@ internal sealed partial class LauncherWindow : Form {
     private long? seenMaintenanceFinished;
     private Func<string>? chosenRegion;
 
-    public static int Run(string root, Version version) {
+    public static int Run(string root, Version version, bool fromDiscord = false) {
         var thread = new Thread(() => {
             ConsoleWindow.ReleaseIfOwned();
             Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
@@ -142,7 +156,7 @@ internal sealed partial class LauncherWindow : Form {
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             // Start-menu entry so Windows search (and computer use) can open the portable launcher.
             if (StartMenuShortcut.Ensure() is { } shortcutProblem) Console.WriteLine(shortcutProblem);
-            using var window = new LauncherWindow(root, version);
+            using var window = new LauncherWindow(root, version) { startedByDiscord = fromDiscord };
             Application.ThreadException += (_, e) => window.ReportError("Unexpected error", e.Exception);
             Application.Run(window);
         });
@@ -207,7 +221,7 @@ internal sealed partial class LauncherWindow : Form {
         if (renderTo == null) Shown += async (_, _) => await Startup();
         else Shown += async (_, _) => await RenderTabsTo(renderTo);
         FormClosing += async (_, e) => await StopBotBeforeClosing(e);
-        FormClosed += (_, _) => { phonePanel?.Dispose(); viewPictures?.Dispose(); manager?.Dispose(); waitTimer.Dispose(); hostPoll?.Dispose(); hostIdlePoll?.Dispose(); transport.Dispose(); signInHttp?.Dispose(); teamChat?.Dispose(); presencePump.Dispose(); presence?.Clear(); presence?.Dispose(); ownedBot.Dispose(); };
+        FormClosed += (_, _) => { phonePanel?.Dispose(); viewPictures?.Dispose(); manager?.Dispose(); waitTimer.Dispose(); hostPoll?.Dispose(); hostIdlePoll?.Dispose(); transport.Dispose(); signInHttp?.Dispose(); teamChat?.Dispose(); voiceSession?.Dispose(); presencePump.Dispose(); presence?.Clear(); presence?.Dispose(); ownedBot.Dispose(); };
         waitTimer.Tick += (_, _) => UpdatePendingWait();
     }
 
@@ -299,6 +313,8 @@ internal sealed partial class LauncherWindow : Form {
         }
         // Operator tools stay out of the main view.
         var tools = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Anchor = AnchorStyles.Right };
+        discordLink.LinkClicked += (_, _) => ShowDiscord();
+        tools.Controls.Add(discordLink);
         discordBox.CheckedChanged += (_, _) => SetDiscordPresence(discordBox.Checked, true);
         tools.Controls.Add(discordBox);
         joinButtonBox.CheckedChanged += async (_, _) => await SetCompanion(joinButtonBox.Checked);
@@ -306,11 +322,13 @@ internal sealed partial class LauncherWindow : Form {
         voiceBox.CheckedChanged += async (_, _) => await SetVoice(voiceBox.Checked);
         tools.Controls.Add(voiceBox);
         friendsLink.LinkClicked += (_, _) => ShowFriends();
+        inviteLink.LinkClicked += (_, e) => AnswerInvite(e.Link?.LinkData as string);
         tools.Controls.Add(friendsLink);
+        tools.Controls.Add(inviteLink);
         teamChatLink.LinkClicked += (_, _) => ShowTeamChat();
         tools.Controls.Add(teamChatLink);
-        signInLink.LinkClicked += async (_, _) => await ToggleSignIn();
-        tools.Controls.Add(signInLink);
+        voiceLink.LinkClicked += (_, _) => ShowVoice();
+        tools.Controls.Add(voiceLink);
         var dataFolder = new LinkLabel { Text = "Launcher data folder", AutoSize = true, Margin = new Padding(0, 3, 14, 0) };
         dataFolder.LinkClicked += (_, _) => Open(new ProcessStartInfo(root) { UseShellExecute = true }, "the launcher data folder");
         manageLink.Margin = new Padding(0, 3, 0, 0);
@@ -624,22 +642,23 @@ internal sealed partial class LauncherWindow : Form {
             StartPhonePanel(host);
             if (host.Control != null || host.Bot != null) _ = CheckAllUpdates();
         }
+        ageConfirmed = DiscordAge.Confirmed(root);
         if (OperatingSystem.IsWindows()) {
             voiceBusy = true; // Showing the saved state is not a click.
             voiceBox.Checked = VoiceChat.Installed() != null;
             voiceBusy = false;
-            voiceBox.Visible = true;
+            voiceBox.Visible = ageConfirmed;
             _ = UpdateVoice();
         }
         presenceSettings = PresenceSettings.Load(root);
         if (presenceSettings.ApplicationId != null) {
             discordBox.Checked = presenceSettings.ShowActivity;
-            discordBox.Visible = true;
+            discordBox.Visible = ageConfirmed;
             if (OperatingSystem.IsWindows()) {
                 companionBusy = true; // Showing the saved state is not a click.
                 joinButtonBox.Checked = presenceSettings.SdkPresence && Social.SdkPresence.Installed() != null;
                 companionBusy = false;
-                joinButtonBox.Visible = true;
+                joinButtonBox.Visible = ageConfirmed;
             }
             SetDiscordPresence(presenceSettings.ShowActivity, false);
         }
@@ -649,8 +668,18 @@ internal sealed partial class LauncherWindow : Form {
                 try { using var browser = Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true }); return true; }
                 catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { return false; }
             });
-            signInLink.Visible = true;
-            UpdateSignInLink();
+        }
+        discordState = new DiscordLink(root, signIn, () => friendsSession);
+        discordState.Changed += DiscordChanged;
+        UpdateDiscordLink();
+        // Someone who used Discord features before the age question learns why they paused.
+        if (!ageConfirmed && DiscordAge.Load(root) == DiscordAgeAnswer.Unknown &&
+            (signIn?.SignedIn == true || VoiceChat.Installed() != null || presenceSettings.SdkPresence || presenceSettings.ShowActivity && presenceSettings.ApplicationId != null))
+            notesLabel.Text = "Discord features (presence, Join button, friends, voice and team chat) wait for one question: click Discord at the bottom.";
+        // Discord started the launcher for a Join: say why nothing happens when the join cannot arrive.
+        if (startedByDiscord) {
+            if (!ageConfirmed) notesLabel.Text = Social.InviteText.StartedForJoinWithoutAge;
+            else if (presence is not Social.SdkPresence) notesLabel.Text = Social.InviteText.StartedForJoinWithoutCompanion;
         }
         startupDone = true;
         if (hostPage != null) manageLink.Text = "Server management";
@@ -844,11 +873,11 @@ internal sealed partial class LauncherWindow : Form {
         try {
             string? ticket = null;
             var verified = await discovery.WakeAndVerify(selected, message => joinStatus.Text = message,
-                prepareJoin: signIn?.SignedIn == true ? async () => { ticket = await JoinTicket(selected.Target.Port); } : null);
+                prepareJoin: ageConfirmed && signIn?.SignedIn == true ? async () => { ticket = await JoinTicket(selected.Target.Port); } : null);
             DormantFor(selected.Provider).Remove(selected.Target);
             KnownFor(selected.Provider)[selected.Target] = new KnownServer(verified.Status, $"Checked {verified.Status.CheckedAt:HH:mm:ss} UTC");
             Populate();
-            var game = Program.StartNativeGame(verified, byond, desktop, Console.Out, out var followed, ticket, AttachTeamChat);
+            var game = Program.StartNativeGame(verified, byond, desktop, Console.Out, out var followed, ticket, AttachVoice, ageConfirmed);
             WatchGame(game, verified.Status, followed);
             joinStatus.Text = $"Started BYOND for {selected.Name}.";
         } catch (TopicWaitException wait) {
@@ -879,7 +908,7 @@ internal sealed partial class LauncherWindow : Form {
             // The ticket comes first: the recheck's answer is only fresh for a short while.
             var ticket = await JoinTicket(selected.Target.Port);
             var verified = await discovery.Recheck(selected);
-            var game = Program.StartNativeGame(verified, byond, desktop, Console.Out, out var followed, ticket, AttachTeamChat);
+            var game = Program.StartNativeGame(verified, byond, desktop, Console.Out, out var followed, ticket, AttachVoice, ageConfirmed);
             WatchGame(game, verified.Status, followed);
             pending = null;
             if (KnownFor(selected.Provider).TryGetValue(selected.Target, out var entry)) {
@@ -2031,7 +2060,7 @@ internal sealed partial class LauncherWindow : Form {
             try { PresenceSettings.SaveShowActivity(root, show); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Console.WriteLine("Could not save the Discord setting: " + e.Message); }
         }
-        if (!show || presenceSettings.ApplicationId == null) {
+        if (!show || presenceSettings.ApplicationId == null || !ageConfirmed) {
             presencePump.Stop();
             AttachFriends(null);
             presence?.Clear();
@@ -2040,7 +2069,7 @@ internal sealed partial class LauncherWindow : Form {
             return;
         }
         if (presence == null) {
-            presence = Social.SdkPresence.Create(presenceSettings, Console.WriteLine, intent => _ = JoinFromDiscord(intent));
+            presence = Social.SdkPresence.Create(presenceSettings, Console.WriteLine, intent => _ = JoinFromDiscord(intent), dataRoot: root);
             if (presence is Social.SdkPresence sdkPresence) {
                 AttachFriends(sdkPresence.Social);
                 presencePump.Tick -= PumpPresence;
@@ -2052,17 +2081,21 @@ internal sealed partial class LauncherWindow : Form {
     }
 
     private void AttachFriends(Social.FriendsSession? session) {
-        if (friendsSession != null) { friendsSession.Changed -= UpdateFriendsLink; friendsSession.TicketNotice -= ShowTicketNotice; }
+        if (friendsSession != null) {
+            friendsSession.Changed -= UpdateFriendsLink; friendsSession.TicketNotice -= ShowTicketNotice;
+            friendsSession.InviteNotice -= ShowInviteNotice;
+        }
         friendsDialog?.Close();
         friendsDialog = null;
         friendsSession = session;
-        if (session != null) { session.Changed += UpdateFriendsLink; session.TicketNotice += ShowTicketNotice; }
+        if (session != null) { session.Changed += UpdateFriendsLink; session.TicketNotice += ShowTicketNotice; session.InviteNotice += ShowInviteNotice; }
         UpdateFriendsLink();
     }
 
     private void UpdateFriendsLink() {
         var session = friendsSession;
         friendsLink.Visible = session != null && session.State != Social.SocialState.Unsupported;
+        UpdateInviteLink();
         if (session == null) return;
         var online = session.Friends.Count(f => f.Online);
         var unread = session.TotalUnread;
@@ -2076,20 +2109,108 @@ internal sealed partial class LauncherWindow : Form {
         notesLabel.Text = "An admin replied to your ticket. Open Friends or Discord to read it.";
     }
 
-    // A new game's voice app with team chat. The previous game's session, if
-    // any, is closed: only the newest game's team is shown.
+    // "Alex asks to join you - Accept / Decline" for the newest invite; the rest wait in Friends.
+    private void UpdateInviteLink() {
+        if (IsDisposed) return;
+        var invite = friendsSession is { InvitesAvailable: true } s ? s.Invites.LastOrDefault() : null;
+        inviteLink.Visible = invite != null;
+        if (invite == null) { shownInvite = 0; return; }
+        if (invite.Id == shownInvite) return;
+        shownInvite = invite.Id;
+        var text = Social.InviteText.Incoming(invite) + " - ";
+        inviteLink.Text = text + "Accept / Decline";
+        inviteLink.Links.Clear();
+        inviteLink.Links.Add(text.Length, "Accept".Length, "accept");
+        inviteLink.Links.Add(text.Length + "Accept / ".Length, "Decline".Length, "decline");
+    }
+
+    private void AnswerInvite(string? answer) {
+        if (friendsSession is not { } session || session.Invite(shownInvite) is not { } invite) return;
+        if (answer == "accept") notesLabel.Text = session.Accept(invite.Id);
+        else if (answer == "decline") session.Decline(invite.Id);
+    }
+
+    private void ShowInviteNotice(string text) {
+        if (IsDisposed) return;
+        notesLabel.Text = text;
+    }
+
+    // A new game's voice (team chat, and controls with a level 2 voice app).
+    // The previous game's voice, if any, is closed: only the newest game's
+    // team and voice are shown.
+    private void AttachVoice(VoiceSession session) {
+        var old = voiceSession;
+        voiceSession = session;
+        voiceDialog?.Close();
+        voiceDialog = null;
+        old?.Dispose();
+        session.Arrived += () => {
+            try { BeginInvoke(() => { if (ReferenceEquals(voiceSession, session)) session.Pump(); }); }
+            catch (Exception e) when (e is InvalidOperationException or ObjectDisposedException) { }
+        };
+        // Retry starts a new run of the voice app, with a team chat of its own.
+        session.ChatStarted += chat => { if (ReferenceEquals(voiceSession, session)) AttachTeamChat(chat); };
+        session.Changed += UpdateVoiceLink;
+        if (session.Run != null) AttachTeamChat(session.Run.Chat);
+        UpdateVoiceLink();
+    }
+
+    // The current voice app run's team chat; the window's pump reads it (VoiceSession.Pump).
     private void AttachTeamChat(TeamChatSession session) {
         var old = teamChat;
         teamChat = session;
         teamChatDialog?.Close();
         teamChatDialog = null;
         old?.Dispose();
-        session.Arrived += () => {
-            try { BeginInvoke(() => { if (ReferenceEquals(teamChat, session)) session.Pump(); }); }
-            catch (Exception e) when (e is InvalidOperationException or ObjectDisposedException) { }
-        };
         session.Changed += UpdateTeamChatLink;
         UpdateTeamChatLink();
+    }
+
+    private void UpdateVoiceLink() {
+        if (IsDisposed) return;
+        var session = voiceSession;
+        // The game closed and its voice app with it: nothing more to show.
+        if (session is { GameRunning: false, Run: null or { Ended: true } }) {
+            voiceDialog?.Close();
+            session.Dispose();
+            voiceSession = session = null;
+        }
+        voiceLink.Visible = session?.Visible == true;
+        if (session == null || !voiceLink.Visible) return;
+        voiceLink.Text = session.Problem != null ? "Voice - problem" : session.Deafened ? "Voice - deafened" : session.Muted ? "Voice - muted" : "Voice";
+    }
+
+    private void ShowVoice() {
+        if (voiceSession == null) return;
+        if (voiceDialog is { IsDisposed: false }) { voiceDialog.Activate(); return; }
+        voiceDialog = new VoiceDialog(voiceSession, ReinstallVoice);
+        LauncherSkin.Apply(voiceDialog);
+        voiceDialog.FormClosed += (_, _) => voiceDialog = null;
+        voiceDialog.Show(this);
+    }
+
+    // Voice Retry after "needs reinstalling": the same install as the Voice
+    // chat box. Null when it worked, else why not.
+    private async Task<string?> ReinstallVoice() {
+        if (voiceBusy) return "the voice app is already being updated.";
+        voiceBusy = true;
+        voiceBox.Enabled = false;
+        try {
+            using var transport = new ReleaseTransport();
+            using var record = new Social.GitHubReleaseRecord();
+            Console.WriteLine(await VoiceInstaller.Install(AppContext.BaseDirectory, LauncherVersion(), transport, record));
+            return null;
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or HttpRequestException
+            or TaskCanceledException or JsonException or ArgumentException) {
+            Console.WriteLine("Voice app reinstall failed: " + e.Message);
+            return e.Message;
+        } finally {
+            if (!IsDisposed) {
+                voiceBox.Checked = VoiceChat.Installed() != null;
+                voiceBox.Enabled = true;
+            }
+            voiceBusy = false;
+        }
     }
 
     private void UpdateTeamChatLink() {
@@ -2175,6 +2296,8 @@ internal sealed partial class LauncherWindow : Form {
             }
         }
         if (!IsDisposed) presence?.Browsing();
+        // A voice app that never started leaves nothing to tell the window the game closed.
+        if (!IsDisposed) UpdateVoiceLink();
     }
 
     // Asks the world where the player is every GamePresence.Interval and updates
@@ -2221,35 +2344,49 @@ internal sealed partial class LauncherWindow : Form {
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { HostLine("Manager command failed: " + e.Message); }
     }
 
-    private void UpdateSignInLink() {
-        signInLink.Text = signIn?.SignedIn == true ? "Signed in with Discord (sign out)" : "Sign in with Discord";
+    private void UpdateDiscordLink() {
+        discordLink.Text = discordState?.Step switch {
+            DiscordLinkStep.AskAge => "Discord",
+            DiscordLinkStep.AgeDeclined => "Discord (off)",
+            DiscordLinkStep.Linked => "Discord (linked)",
+            DiscordLinkStep.Linking => "Discord (linking...)",
+            _ => "Discord",
+        };
     }
 
-    private async Task ToggleSignIn() {
-        if (signIn == null) return;
-        if (signIn.SignedIn) {
-            signIn.SignOut();
-            Console.WriteLine("Signed out of Discord. Joins use your BYOND key only.");
-        } else {
-            signInLink.Enabled = false;
-            Console.WriteLine("Opening Discord sign-in in your browser...");
-            try {
-                await signIn.SignInInteractive();
-                Console.WriteLine("Signed in with Discord. Joins now carry a one-time sign-in ticket.");
-            } catch (DiscordSignInException e) {
-                Console.WriteLine("Discord sign-in failed: " + e.Message);
-            } finally { signInLink.Enabled = true; }
+    private void ShowDiscord() {
+        if (discordState == null) return;
+        if (discordDialog is { IsDisposed: false }) { discordDialog.Activate(); return; }
+        discordDialog = new DiscordDialog(discordState, () => ShowFriends());
+        LauncherSkin.Apply(discordDialog);
+        discordDialog.FormClosed += (_, _) => discordDialog = null;
+        discordDialog.Show(this);
+    }
+
+    // The age answer turns the Discord toggles, presence and the companion on or off.
+    private void DiscordChanged() {
+        if (IsDisposed || discordState == null) return;
+        var confirmed = discordState.Age == DiscordAgeAnswer.Confirmed;
+        if (confirmed != ageConfirmed) {
+            ageConfirmed = confirmed;
+            Console.WriteLine(confirmed ? "Discord features are available." : "Discord features are off until Discord's minimum age is confirmed.");
+            if (OperatingSystem.IsWindows()) voiceBox.Visible = confirmed;
+            if (presenceSettings.ApplicationId != null) {
+                discordBox.Visible = confirmed;
+                if (OperatingSystem.IsWindows()) joinButtonBox.Visible = confirmed;
+                SetDiscordPresence(discordBox.Checked, false);
+            }
         }
-        UpdateSignInLink();
+        UpdateDiscordLink();
     }
 
     // Discord is optional: any sign-in failure joins with the BYOND key alone.
     private async Task<string?> JoinTicket(int port) {
-        if (signIn?.SignedIn != true) return null;
+        if (!ageConfirmed || signIn?.SignedIn != true) return null;
         try { return await signIn.JoinTicket(port); }
         catch (DiscordSignInException e) {
             Console.WriteLine("Joining without Discord sign-in: " + e.Message);
-            UpdateSignInLink();
+            UpdateDiscordLink();
             return null;
         }
     }
