@@ -156,16 +156,23 @@
 			step_delay *= ROOT2_FAST
 	var/start_x = M.step_x
 	var/start_y = M.step_y
+	var/atom/movable/dragged = M.pulling
+	var/turf/dragged_from = dragged ? dragged.loc : null
 	if (H)
 		H.human_tile_walking_step = TRUE
+		H.human_tile_walk_time = max(1, step_delay)
 	M.Move(n, d)
 	if (H)
 		H.human_tile_walking_step = FALSE
 	var/moved = get_turf(M) != old
 	// Dream Seeker does not glide a whole-tile step (glide_size is ignored), so
 	// a body with no client draws the step as a slide of its own (subtile_movement.dm).
-	if (moved && H && !H.client && !H.riding && get_dist(old, M) == 1)
+	// A rider's mount follows by forceMove and is drawn on the rider's slide.
+	if (moved && H && !H.client && get_dist(old, M) == 1)
 		H.human_tile_step_slide((M.x - old.x) * 32, (M.y - old.y) * 32, max(1, step_delay))
+	// What the walker drags slides with it.
+	if (moved && H && !H.client && dragged && M.pulling == dragged && isturf(dragged_from) && isturf(dragged.loc) && dragged.loc != dragged_from)
+		tile_drag_slide(dragged, (dragged.x - dragged_from.x) * 32, (dragged.y - dragged_from.y) * 32, max(1, step_delay))
 	if (moved && H)
 		agent_walk_costs(H)
 		if (!H.stat && !H.buckled && !H.riding && !H.throwing && terrain_steep_step(old, n))
