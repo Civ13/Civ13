@@ -2498,6 +2498,7 @@
 #include "code\modules\naval\captain_view.dm"
 #include "code\modules\naval\carrier.dm"
 #include "code\modules\naval\carrier_storey_hangar.dm"
+#include "code\modules\naval\course_reckoning.dm"
 #include "code\modules\naval\craft_chart.dm"
 #include "code\modules\naval\craft_grapple.dm"
 #include "code\modules\naval\craft_signals.dm"

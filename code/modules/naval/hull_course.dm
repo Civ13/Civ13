@@ -82,6 +82,7 @@
 	// Steering for a spot Ctrl+clicked from the helm (hull_steer_spot.dm).
 	if (steer_spot)
 		steer_spot_update()
+	luff_cue() // naval/course_reckoning.dm
 	var/rudder_now = course_rudder_now()
 	var/rate = course_turn_rate(rudder_now)
 	// Current and swell swing her too (naval/sea_currents.dm).

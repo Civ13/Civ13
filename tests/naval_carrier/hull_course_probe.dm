@@ -325,6 +325,27 @@ var/passage_probe_sails = FALSE
 	route.points.Insert(1, locate(from.x + 1, from.y, 2))
 	route.update()
 	naval_check(route.points[1] == first && P.steer_spot == first, "within two tiles of a turning point the helm steers for the next")
+	// Held on the line (sea_passage.dm): set off it, she steers back to it, not straight for the turning point.
+	route.leg_from = from
+	route.points = list(locate(from.x, from.y + 20, 2))
+	route.goal_points = route.points.Copy()
+	naval_check(route.course_to_make(from.x, from.y + 5) == 0 && route.course_to_make(from.x + 2, from.y + 5) > 330 && route.course_to_make(from.x - 2, from.y + 5) < 30, "off the line to one side she steers back to it ([route.course_to_make(from.x + 2, from.y + 5)], [route.course_to_make(from.x - 2, from.y + 5)])")
+	var/list/place = route.leg_place(from.x + 2, from.y + 5)
+	naval_check(abs(place[1] - 5) < 0.01 && abs(place[2] - 2) < 0.01 && abs(place[3] - 20) < 0.01, "she is told five tiles along it and two to starboard ([json_encode(place)])")
+	naval_check(!route.run_past(locate(from.x, from.y + 19, 2)) && route.run_past(locate(from.x + 3, from.y + 21, 2)), "past the end of a leg counts as run past")
+	P.set_speed(VESSEL_SPEED_FULL)
+	route.points = list(locate(from.x + 5, from.y, 2))
+	route.goal_points = route.points.Copy()
+	route.goals = route.points.Copy()
+	route.update()
+	naval_check(P.speed == VESSEL_SPEED_SLOW && route.eased, "near the end she eases to slow ahead")
+	route.points[1] = from
+	route.goal_points[1] = from
+	route.anchor_at_end = TRUE
+	route.update()
+	naval_check(P.speed == VESSEL_SPEED_STOP && P.anchored && !P.passage && QDELETED(route), "at the end she stops and drops anchor when asked")
+	P.set_anchor(FALSE)
+	route = sea_passage_start(P, null, null, behind)
 	P.set_rudder(1)
 	naval_check(!P.passage && QDELETED(route) && isnull(P.steer_spot), "a rudder order ends the passage")
 	P.set_rudder(0)
@@ -347,6 +368,10 @@ var/passage_probe_sails = FALSE
 				zigzag = FALSE
 			at = T
 	naval_check(tacks && tacks.len == 1, "under sail with the wind across her, the passage is one leg ([tacks ? tacks.len : 0])")
+	// What the helm reckons (course_reckoning.dm), the wind out of the west.
+	var/list/paces = P.course_paces(list(0, 90, 270))
+	naval_check(paces[1] > 0 && paces[1] == paces[2], "with no sail set the wind makes no odds to her pace ([json_encode(paces)])")
+	naval_check(isnull(P.course_wind_ring()), "and there is no best heading to show")
 	naval_check(zigzag && upwind_tacks[upwind_tacks.len] == upwind, "bound upwind under sail alone, the passage tacks across the wind ([upwind_tacks ? upwind_tacks.len : 0] legs)")
 	beat.craft = null
 	qdel(beat)

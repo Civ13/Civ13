@@ -85,6 +85,22 @@ class VehicleMfdSources(unittest.TestCase):
             self.assertIn("id='p_hull_%s'" % page, html)
             self.assertIn("'hull/%s':" % page, html)
 
+    def test_helm_and_chart_read_what_the_hull_sends(self):
+        html = page_html()
+        helm = html[html.index('// ---- HELM\nfunction rose(d)'):html.index('// ---- HULL\n')]
+        for key in ('course', 'pace', 'pace_best', 'rudder_at', 'swing', 'wind_off', 'ring', 'luffing', 'line'):
+            self.assertRegex(helm, r'\bd\.%s\b' % key)
+            self.assertIn('R["%s"] =' % key, HULL)
+        chart = html[html.index('// ---- CHART\nfunction sym('):html.index("// ---- the aircraft's pages")]
+        for key in ('draft', 'legs', 'tiles', 'seconds', 'anchor', 'doubt', 'by_eye', 'length', 'beam'):
+            self.assertIn('"%s" =' % key, HULL)
+        for key in ('draft', 'legs', 'tiles', 'seconds', 'anchor', 'doubt', 'by_eye', 'length', 'beam'):
+            self.assertRegex(chart, r'\bln\.%s\b' % key)
+        # A press on the plot sends the order the tiller takes, and only on a chart that takes lines.
+        self.assertIn("go(d.line&&(ADDING||e.shiftKey)?'add':'lay',", chart)
+        self.assertIn("R.page!='CHART'||!d.lays)return;", chart)
+        self.assertIn('(order == "lay" || order == "add")', HULL)
+
     def test_a_page_is_drawn_and_worked_only_under_its_own_kind(self):
         html = page_html()
         # The renderer is found by kind and page, never by the page's name alone.

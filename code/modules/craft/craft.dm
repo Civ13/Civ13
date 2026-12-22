@@ -38,6 +38,9 @@ var/global/list/crafts = list()
 
 /datum/craft/Destroy()
 	crafts -= src
+	if (passage)
+		passage.finish(null)
+	chart_clear() // naval/sea_passage.dm
 	stop_sailing()
 	turning_to = 0
 	clear_path()
