@@ -232,7 +232,7 @@
 		if (play && play.discord != id)
 			play = null
 		if (play)
-			play.last_seen = world.time
+			play.page_seen = world.time
 			if (!play.still_playing())
 				play = null
 		W.frame++

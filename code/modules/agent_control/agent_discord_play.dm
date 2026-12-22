@@ -22,7 +22,7 @@
 	var/discord // the player's Discord user id
 	var/owner // the character's durable slot
 	var/datum/agent_identity/hands // acts with no rights and writes no log for each step
-	var/last_seen = 0
+	var/tmp/page_seen = 0
 	var/walk_dir = 0
 	var/walk_until = 0
 	var/walking = FALSE
@@ -63,7 +63,7 @@
 		finish("You joined the game with this character.")
 	else if (!agent_control.discord_play_owned(discord, body, owner))
 		finish("This character is no longer yours to play here.")
-	else if (world.time - last_seen > DISCORD_PLAY_GONE)
+	else if (world.time - page_seen > DISCORD_PLAY_GONE)
 		finish("You were away for a while.")
 	else
 		return TRUE
@@ -657,7 +657,7 @@
 			play.hands = new
 			play.hands.name = "discord"
 			play.hands.scripted = TRUE
-			play.last_seen = world.time
+			play.page_seen = world.time
 			agent_characters[H] = play
 			H.human_tile_slide_claim()
 			H.note_played_now()
@@ -672,7 +672,7 @@
 			return list("playing" = 0)
 	if (!play)
 		agent_fail("not_playing", W.ended || "You are not playing this character.")
-	play.last_seen = world.time
+	play.page_seen = world.time
 	switch (req["op"])
 		if ("input")
 			var/list/inputs = req["inputs"]
