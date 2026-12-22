@@ -1,0 +1,38 @@
+# Side view
+
+`code/modules/1713/side_view.dm` draws a small inset of the land and buildings round the player as if
+seen from the side. It is a client preference (`SIDE_VIEW`, off by default), with a **Side View** verb,
+buttons on the inset and a pop-out window (`side_view_window` in `interface/skin.dmf`). While it is off
+there is no datum, no timer and nothing on the client's screen.
+
+## The picture
+
+- 15 tiles across and 8 rows deep, starting at the player's own row and going back the way it looks.
+- Ground is drawn at its height from the height file: 40 pixels a storey, `STOREY_HEIGHT_LEVELS` levels
+  to a storey. Boxes are sheared between neighbouring tiles, so slopes are smooth. Ground under a floor
+  or a wall stays level.
+- Walls, doors and windows stand one storey tall, with loft pieces and the roof stacked above. Ladders and
+  stairs come from `icons/mob/screen/side_view.dmi`; other things keep the picture they have on the map.
+- Down in a cellar only that storey is drawn, cut out of the earth.
+
+## What it may show
+
+Only tiles in the player's `view()`, less those behind loft walls (`loft_walls_hidden_turfs()`) or behind
+a hill (`los_terrain_for()`). People and items must also pass the player's line of sight snapshot, and
+everything must be on a storey the player already sees. Floors, walls and roofs of other storeys are drawn
+for any tile in sight.
+
+## Cost
+
+The ground and buildings (`draw_shell()`) are worked out again when the player moves, turns the picture or
+sees other tiles, and every five seconds. People and things (`draw_things()`) are copied once a second. In
+the headless scene of a hill and a three storey house a full picture took 2 to 7 ms and a repeat 1 to 2 ms.
+A player away from the keyboard for two minutes gets no new pictures.
+
+## Tests
+
+    python3 tests/side_view/test_sources.py
+    python3 tests/side_view/run.py --byond-bin <pinned bin>
+    python3 tests/sprites/create_side_view.py --check
+
+`run.py` exports HEAD, so commit first. How Dream Seeker draws the inset is not covered there.
