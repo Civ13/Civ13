@@ -108,7 +108,7 @@
 	build_p_check(works.len == 1 && order["built"] == 1 && order["status"] == "done", "one workshop stands and the order is done: [works.len], [order["built"]], [order["status"]], [order["note"]]")
 	if (works.len)
 		var/obj/structure/car_workshop/P = works[1]
-		build_p_check(get_dist(P, C) <= 1 && worker.find_workshop() == P, "at the cable, where vehicles are built: [P.x],[P.y]")
+		build_p_check(get_dist(P, C) <= 1 && worker.faction_presses()[1] == P, "at the cable, where vehicles are built: [P.x],[P.y]")
 		build_p_check(get_turf(W) != P.loc, "the worker stepped off it")
 	build_p_stock(/obj/item/stack/material/steel, 40, 15, 21)
 	for (var/i in 1 to 30)
@@ -154,7 +154,7 @@
 	build_p_check(!idle.works_needed(), "once")
 	if (asked)
 		map.remove_faction_plan("Eagles", asked)
-	build_p_check(!idle.works_needed() && map.faction_works_refused("Eagles"), "and not again after the leader took it down")
+	build_p_check(!idle.works_needed() && map.faction_works_refused("Eagles", "car"), "and not again after the leader took it down")
 
 	// A member pegs out a copy of an unsited plan: the plan has its place.
 	var/list/hut = map.add_faction_plan("Eagles", "house-adareeve-9-9", D.name, D.to_code(), 0, 0, 0, 1, TRUE, "Ada Reeve", "adareeve")
