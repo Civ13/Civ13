@@ -313,7 +313,7 @@
 	if (T.drawer_lock)
 		buttons += list(panel_button("Take the lock off", "till_unlock"))
 	open_panel(user, "Till - [name]", 460, 480, list(
-		panel_section("Drawer", list("Worth [shop_worth_text(shop_coins_worth(T), shop_currency())]. [T.drawer_lock ? "It has \a [T.drawer_lock.name()]." : "It has no lock. Use a lock on the stall to fit one."]"), items = coins, buttons = buttons, empty = "The drawer is empty."),
+		panel_section("Drawer", list("Worth [shop_worth_text(shop_coins_worth(T), shop_currency())]. [T.drawer_lock ? "It has \a [T.drawer_lock.name()]." : "It has no lock. Close this and use a lock on \the [src] to fit one."]"), items = coins, buttons = buttons, empty = "The drawer is empty."),
 		panel_section("Book", book, empty = "Nothing is written here.")),
 		ui_key = "till", ui = ui, force_open = force_open)
 
