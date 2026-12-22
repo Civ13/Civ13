@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { checkConfig, createApp, playRequest } from '../../tools/discord_activity/server.mjs';
+import { checkConfig, createApp, deviceOf, playRequest } from '../../tools/discord_activity/server.mjs';
 import { forApp, pageForApp, planRequest } from '../../tools/discord_activity/planners.mjs';
 import { iconPath, pngOf, spriteOf } from '../../tools/discord_activity/sprites.mjs';
 import { decodeTopic, encodeTopic, Game } from '../../tools/discord_activity/topic.mjs';
@@ -189,10 +189,57 @@ test('the reasons there is nothing to see are told apart, in plain words', async
   answer = () => ({ ok: 0, error: 'absent', detail: 'x' });
   assert.match((await frame(view)).message, /None of your characters/);
   answer = () => ({ ok: 0, error: 'not_found', detail: 'x' });
-  assert.match((await frame(view)).message, /Verify Discord/);
+  assert.match((await frame(view)).message, /did not say who you are/);
   await status({});
   assert.equal((await frame(view)).waiting, 'absent');
   assert.match((await frame((await open()).view)).message, /That character isn't in the open/);
+});
+
+test('a page is told who died, unless another of their characters takes the view', async () => {
+  const { view } = await open(signed(), {});
+  await frame(view);
+  answer = args => 'watch' in args ? { ok: 0, error: 'died', detail: 'Bea has died.' } : { ok: 0, error: 'absent', detail: 'x' };
+  const said = await frame(view, 1);
+  assert.deepEqual([said.waiting, said.message], ['died', 'Bea has died.']);
+  answer = () => whole(scene({ name: 'Bea' }));
+  const next = (await open(signed(), {})).view;
+  await frame(next);
+  answer = args => 'watch' in args ? { ok: 0, error: 'died', detail: 'Bea has died.' } : args.slot === 2 ? whole(scene({ name: 'Cy' })) : { ok: 0, error: 'absent', detail: 'x' };
+  assert.equal((await frame(next, 1)).name, 'Cy');
+});
+
+test('the page gets a device id once, and every look at the game carries it', async () => {
+  const cookie = (await fetch(base + '/')).headers.get('set-cookie');
+  assert.match(cookie, /^civ13_device=[0-9a-f]{32}; Path=\/; .*HttpOnly; Secure; SameSite=None; Partitioned$/);
+  const device = cookie.slice(13, 45), headers = { ...signed(), Cookie: `a=b; civ13_device=${device}` };
+  assert.equal((await fetch(base + '/', { headers })).headers.get('set-cookie'), null);
+  await frame((await open(headers)).view, 0, headers);
+  assert.equal(asked[0].args.device, device);
+  assert.equal(deviceOf({ cookie: 'civ13_device=me' }), null);
+});
+
+test('a new character is made in the land the world directory names, and staff are asked only when told to', async () => {
+  answer = () => ({ ok: 0, error: 'review', detail: 'Staff must let you in first.' });
+  const refused = await frame((await open(signed(), { fresh: true })).view);
+  assert.deepEqual([refused.waiting, refused.message], ['review', 'Staff must let you in first.']);
+  assert.deepEqual(asked.map(a => a.args), [{ discord: ADA, new: 1 }]);
+  asked = [];
+  await frame((await open(signed(), { fresh: true, ask: true })).view);
+  assert.deepEqual(asked.map(a => a.args), [{ discord: ADA, new: 1, ask: 1 }]);
+  answer = () => ({ ok: 0, error: 'elsewhere', detail: 'sleepy' });
+  assert.match((await frame((await open(signed(), { fresh: true })).view)).message, /asleep now/);
+  answer = (args, action) => action === 'discord_play' ? { ok: 1, result: { playing: 1 } } : whole(scene({ lobby: 1, playing: 1 }));
+  const { view } = await open(signed(), { fresh: true });
+  assert.equal((await frame(view)).lobby, 1);
+  asked = [];
+  for (const op of ['setup', 'join']) assert.equal((await play({ view, op })).playing, 1);
+  assert.deepEqual(asked.filter(a => a.action === 'discord_play').map(a => a.args.op), ['setup', 'join']);
+});
+
+test('a banned player is told so by the first land asked', async () => {
+  answer = () => ({ ok: 0, error: 'banned', detail: 'You are banned from playing.' });
+  assert.equal((await frame((await open(signed(), {})).view)).message, 'You are banned from playing.');
+  assert.equal(asked.length, 1);
 });
 
 test('with no slot picked, a saved character is shown while none is being played', async () => {

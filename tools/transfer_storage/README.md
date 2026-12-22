@@ -409,7 +409,8 @@ the records in its `player_record` table, acknowledges them (`/records/ack`)
 and writes read-only files beside the regions:
 
 - `shared-records/index.json`: per-ckey counts, watch flag, active bans and
-  playtime hours, the Discord account map (`d:<id>` to ckey), and when each
+  playtime hours, the Discord account map (`d:<id>` to ckey), characters
+  made in Discord that became a ckey's (`adopted`) or were given up (`retired`), and when each
   region's queue was last emptied (`pulled`).
 - `shared-records/bans.json`: every active ban. A temporary ban drops out once
   its `until` time passes; no unban record is needed.

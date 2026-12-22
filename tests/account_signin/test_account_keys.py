@@ -15,7 +15,7 @@ spec.loader.exec_module(adapter)
 SOURCE = (ROOT / 'code/modules/accounts/discord_accounts.dm').read_text(encoding='utf-8-sig')
 PROJECTED = SOURCE.replace('regex(@"', 'regex(r"').replace('var/static/regex/', 'var/regex/')
 RECLAIM = (ROOT / 'code/modules/persistence/player_reclaim.dm').read_text(encoding='utf-8-sig')
-RECLAIM_PROJECTED = RECLAIM.replace('regex(@"', 'regex(r"').replace('var/static/regex/', 'var/regex/')
+RECLAIM_PROJECTED = RECLAIM.replace('owner_keys_adopted?[key]', 'owner_keys_adopted.get(key)').replace('regex(@"', 'regex(r"').replace('var/static/regex/', 'var/regex/')
 
 DISCORD = '123456789012345678'
 
@@ -43,6 +43,7 @@ class AccountKeys(unittest.TestCase):
                    verified_discord_id=lambda key: self.verified.get(key))
         env['ACCOUNT_TICKET_MIN_LENGTH'], env['ACCOUNT_TICKET_MAX_LENGTH'] = 32, 128
         env['character_slots_max'] = 4
+        env['owner_keys_adopted'] = {}  # characters made in Discord that became a ckey's: tests/shared_records
         env['text2num'] = lambda s: int(s) if isinstance(s, str) and s.isdigit() else None
         env['isnum'] = lambda n: isinstance(n, (int, float)) and not isinstance(n, bool)
         # Fake boundary for the existing player_reclaim.dm helper: guest ckeys.

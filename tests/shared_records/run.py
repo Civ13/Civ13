@@ -9,8 +9,19 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
 PRODUCTION = ROOT / "code/modules/admin/shared_player_records.dm"
-EXPECTED_CHECKS = 53
+EXPECTED_CHECKS = 59
 LIBRARY_CHECKS = 3  # background reads against a disk that does not answer
+
+
+def procs(path, *names):
+    """The named global procs and the owner key tables of a production file, unchanged."""
+    source = (ROOT / path).read_text(encoding="utf-8").replace("\r\n", "\n")
+    found = re.findall(r"(?m)^var/global/(?:list/owner_keys_|const/character_slots_max).*\n", source)
+    for name in names:
+        found += re.findall(r"(?m)^/proc/%s\(.*\n(?:\t.*\n|\n(?=\t))*" % name, source)
+    if len(found) < len(names):
+        raise SystemExit(f"FAIL {path} lost one of {names}")
+    return "\n".join(found)
 
 
 def main():
@@ -30,7 +41,10 @@ def main():
     shutil.copyfile(ROOT / "code/modules/admin/player_watchlist.dm", output / "watchlist.dm")
     shutil.copyfile(ROOT / "code/modules/admin/shared_memos.dm", output / "memos.dm")
     shutil.copyfile(ROOT / "tests/shared_records/probe.dm", output / "probe.dm")
-    (output / "probe.dme").write_text('#define TRUE 1\n#define FALSE 0\n#include "probe.dm"\n#include "production.dm"\n#include "async_files.dm"\n'
+    (output / "owner_keys.dm").write_text(
+        procs("code/modules/persistence/player_reclaim.dm", "is_discord_id", "is_account_key", "owner_key_slot", "owner_key_account", "owner_key_for")
+        + procs("code/modules/accounts/discord_adoption.dm", "owner_keys_refresh"))
+    (output / "probe.dme").write_text('#define TRUE 1\n#define FALSE 0\n#include "probe.dm"\n#include "production.dm"\n#include "async_files.dm"\n#include "owner_keys.dm"\n'
                                       '#include "notes.dm"\n#include "watchlist.dm"\n#include "memos.dm"\n')
     flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
     compiler = args.byond_bin / ("dm.exe" if os.name == "nt" else "DreamMaker")

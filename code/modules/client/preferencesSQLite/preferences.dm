@@ -73,6 +73,7 @@ var/list/preferences_datums = list()
 
 	var/client/client = null
 	var/client_ckey = null
+	var/tmp/discord_made = FALSE // made on the page inside Discord, whose players are all verified (agent_discord_lobby.dm)
 
 	var/datum/category_collection/player_setup_collection/player_setup
 
@@ -180,7 +181,7 @@ var/list/preferences_datums = list()
 	character.traits = traits.Copy()
 	character.traits_dirty = TRUE
 	// A chosen birth sign counts only for a verified account, checked now (birth_charts.dm).
-	character.birth_chart_wish = birth_chart_choice_allowed(client, birth_chart) ? birth_chart : null
+	character.birth_chart_wish = birth_chart_choice_allowed(client, birth_chart) || discord_made && birth_chart_valid(birth_chart) ? birth_chart : null
 	// A martial school to follow from birth, if its era has come (martial_setup.dm).
 	character.martial_school_wish = martial_setup_choice_valid(martial_school) && martial_school != "none" ? martial_school : null
 	character.h_style = h_style
