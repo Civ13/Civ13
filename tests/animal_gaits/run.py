@@ -8,12 +8,13 @@ import re
 import shutil
 import subprocess
 import sys
-import tarfile
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests/body_motion'))
 from run import isolate  # noqa: E402
+from source_export import export_commit  # noqa: E402
 
 WANTED = ['civ13.dme', 'code', 'icons', 'sound', 'UI', 'interface', 'config', 'tests/animal_gaits']
 
@@ -24,12 +25,7 @@ def main():
     byond = parser.parse_args().byond_bin.resolve()
     work = Path(tempfile.mkdtemp(prefix='civ13-animal-gaits-'))
     try:
-        archive = subprocess.Popen(['git', '-C', str(ROOT), 'archive', '--format=tar', 'HEAD', '--', *WANTED],
-                                   stdout=subprocess.PIPE)
-        with tarfile.open(fileobj=archive.stdout, mode='r|') as tar:
-            tar.extractall(work, filter='data')
-        if archive.wait() != 0:
-            raise RuntimeError('git archive failed')
+        export_commit(ROOT, work, WANTED)
         isolate(work)
         dme = work / 'civ13.dme'
         dme.write_text(dme.read_text(encoding='utf-8').replace('tests\\body_motion\\', 'tests\\animal_gaits\\'), encoding='utf-8')
