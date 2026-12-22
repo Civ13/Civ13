@@ -58,7 +58,7 @@
 
 /// Returns how far up the screen A stands off the ground.
 /datum/free_view/proc/lift_of(atom/A)
-	return owner.view_squash == 1 ? 0 : TILT_FOOT + storey_of(A) * TILT_STOREY + tilt_on_table(A) + tilt_on_sofa(A)
+	return owner.view_squash == 1 ? 0 : TILT_FOOT + storey_of(A) * TILT_STOREY + tilt_on_table(A) + tilt_on_sofa(A) + on_climb(A)
 
 /// Returns the layer of a picture of A on this screen.
 /datum/free_view/proc/tilt_layer(atom/A, storey, part)
@@ -67,6 +67,7 @@
 /// Takes the raised pieces off the player.
 /datum/free_view/proc/clear_raised()
 	clear_covers()
+	climbs = list()
 	if (!raised.len && !solids.len)
 		return
 	if (owner)

@@ -18,6 +18,10 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   furniture lie on the raised ones and fade by half way.
 - Tables, sofas, boxes (lockers, machines), railings and ropes have a shape made from their own icon (`tilt_solid_types()`), so they
   turn with the ground. Icons larger than a tile still face the viewer.
+- Stairs, ramps and ladders climb the way their `dir` points (`climb.dm`). Stairs that lead to no floor are drawn as low steps.
+  A floor with `deck_height` set, such as a stage, stands that many pixels up. Who and what is on any of these is lifted with it
+  (`on_climb()`).
+- Hills and trenches are still flat.
 
 ## What is cut away
 

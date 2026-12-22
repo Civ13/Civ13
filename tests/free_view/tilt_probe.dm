@@ -23,6 +23,9 @@ var/tilt_runtime_error = FALSE
 	tilt_runtime_error = TRUE
 	world.log << "runtime error [e] [e.file]:[e.line]"
 
+/mob/living/human/tilt_probe/New()
+	return
+
 /// Returns where matrix M takes the point (x, y).
 /proc/tilt_point(matrix/M, x, y)
 	return list(M.a * x + M.b * y + M.c, M.d * x + M.e * y + M.f)
@@ -101,6 +104,44 @@ var/tilt_runtime_error = FALSE
 	var/list/art = tilt_art('icons/effects/effects.dmi', "white", SOUTH)
 	tilt_check(art && art[1] == 1 && art[2] == 32 && art[3] == 1 && art[4] == 32 && lowertext(art[6]) == "#ffffff", "a full white picture is measured whole")
 
+
+	// ---- Stairs, ramps and raised floors ----
+	var/datum/free_view/C = new(null)
+	C.quarter = 0
+	var/obj/structure/loft_stairs/built/flight = new(locate(3, 3, 1))
+	flight.dir = NORTH
+	var/list/steps = C.climb_pieces(flight, tilt_climb(flight), SOUTH, 0, 0)
+	tilt_check(steps.len == 8, "stairs seen from their foot are four treads and four fronts ([steps.len])")
+	steps = C.climb_pieces(flight, tilt_climb(flight), NORTH, 0, 0)
+	tilt_check(steps.len == 5, "and from behind, four treads and their back ([steps.len])")
+	C.climbs[flight.loc] = flight
+	var/mob/living/human/tilt_probe/climber = new(flight.loc)
+	tilt_check(C.on_climb(climber) == TILT_STOREY / 2, "someone half way over them is half a storey up")
+	climber.step_y = 16
+	tilt_check(C.on_climb(climber) == TILT_STOREY, "and at their head a whole one")
+	var/list/run = list()
+	for (var/i = 1 to 4)
+		var/obj/covers/wood/ramp/part = new(locate(5 + i, 3, 1))
+		part.dir = EAST
+		run += part
+	var/list/first = tilt_climb(run[1])
+	var/list/last = tilt_climb(run[4])
+	tilt_check(!first[2] && first[3] == TILT_STOREY / 4 && last[2] == TILT_STOREY * 3 / 4 && last[3] == TILT_STOREY, "a ramp of four rises a storey evenly ([json_encode(first)], [json_encode(last)])")
+	// The high edge of one section meets the low edge of the next, at any angle.
+	for (var/off in list(0, 30))
+		var/list/ends = list()
+		for (var/i = 1 to 2)
+			var/list/slope = C.climb_pieces(run[i], tilt_climb(run[i]), 0, 0, 0)[1]
+			ends += list(tilt_face_matrix(slope[10], off, TILT_SQUASH, slope[3], slope[4]) * tilt_ground(off))
+		var/list/upper = tilt_point(ends[1], 0, 16)
+		var/list/lower = tilt_point(ends[2], 0, -16)
+		var/list/next = tilt_point(tilt_ground(off), 32, 0)
+		tilt_check(tilt_near(upper, list(lower[1] + next[1], lower[2] + next[2])), "off [off], a ramp's sections meet")
+	tilt_check(!tilt_solid(new /obj/covers/wood(here)), "a plain floor lies flat")
+	for (var/turf/T in block(locate(3, 3, 1), locate(9, 3, 1)))
+		for (var/atom/movable/A in T)
+			qdel(A)
+	qdel(C)
 
 	// ---- Tipping from flat to tilted ----
 	var/datum/free_view/tipping = new(null)

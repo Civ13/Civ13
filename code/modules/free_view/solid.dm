@@ -12,6 +12,7 @@
 #define SOLID_FACE 3 // one upright face through the middle of the tile, along its neighbours
 #define SOLID_EDGE 4 // one upright face on the side of the tile it is turned to
 #define SOLID_SOFA 5
+#define SOLID_CLIMB 6 // stairs, ramps, ladders and raised floors (climb.dm)
 #define SOLID_SEAT_UP 9 // pixels from the floor to a sofa's seat
 #define SOLID_SOFA_FRONT 12 // pixels from the tile's middle to a sofa's front
 #define SOLID_SOFA_REAR 5 // and to the rear of its back, which reaches to the middle
@@ -44,6 +45,12 @@
 		/obj/structure/bed/custsofa = SOLID_SOFA,
 		/obj/structure/bed/custsofa/corner = 0,
 		/obj/structure/props/sofa = SOLID_SOFA,
+		/obj/structure/loft_stairs = SOLID_CLIMB,
+		/obj/structure/multiz/ladder/up = SOLID_CLIMB,
+		/obj/structure/multiz/ladder/ww2/up = SOLID_CLIMB,
+		/obj/structure/multiz/stairs = SOLID_CLIMB,
+		/obj/structure/multiz/stairs_wood = SOLID_CLIMB,
+		/obj/covers = SOLID_CLIMB,
 		/obj/structure/railing = SOLID_EDGE,
 		/obj/structure/barricade/velvet_rope = SOLID_FACE,
 		/obj/structure/grille = SOLID_FACE,
@@ -66,9 +73,13 @@ var/global/list/tilt_solid_cache = null // lazy: type = its shape, or 0
 			if (istype(A, kind) && (!nearest || ispath(kind, nearest)))
 				nearest = kind
 				. = kinds[kind]
+		if (. == SOLID_CLIMB && istype(A, /obj/covers))
+			var/obj/covers/C = A
+			if (!C.stairs && !C.ramp_sections && !C.deck_height)
+				. = 0 // most floors lie flat
 		tilt_solid_cache[A.type] = .
-	if (!.)
-		return
+	if (!. || (. == SOLID_CLIMB && !tilt_climb(A)))
+		return 0
 	var/list/size = free_view_icon_size(A.icon)
 	if (size[1] != 32 || size[2] != 32)
 		return 0
@@ -186,8 +197,9 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 		I.Crop(art[1], rows[1], art[2], max(rows[1], rows[2]))
 		I.Scale(32, 32)
 		. += I
-	var/list/behind = tilt_art(from, state, NORTH) || art
-	var/icon/rear = icon(from, state, NORTH, 1)
+	var/list/behind = tilt_art(from, state, NORTH)
+	var/icon/rear = icon(from, state, behind ? NORTH : SOUTH, 1) // some have one direction only
+	behind = behind || art
 	rear.Crop(behind[1], behind[3], behind[2], behind[4])
 	rear.Scale(32, 32)
 	. += list(rear, (art[1] + art[2] - 1) / 2 - 16, art[2] - art[1] + 1, SOLID_SEAT_UP + max(6, art[4] - back + 1))
@@ -195,10 +207,14 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 
 // ---- Where its faces are ----
 
-/// Returns the matrix of a face on ground turned off by off degrees. place is list(x, y, along x, along y) for an upright one: the middle of its foot from the middle of the tile, and the way its picture runs, both as the screen's quarter has them. With two numbers more it is a flat one: list(x, y, then the matrix it is laid with).
+/// Returns the matrix of a face on ground turned off by off degrees. place is list(x, y, along x, along y) for an upright one: the middle of its foot from the middle of the tile, and the way its picture runs, both as the screen's quarter has them. With two numbers more it is a flat one: list(x, y, then the matrix it is laid with), and with a third a slope that rises by tall.
 /proc/tilt_face_matrix(list/place, off, squash, up, tall)
 	var/qx = sin(off) / squash
 	var/qy = cos(off) / squash
+	if (place.len > 6)
+		// A slope: what is farther up its picture is also higher, by as many pixels as the last number over the whole of it.
+		var/rise = tall / 32
+		return matrix(place[3], place[4] + rise * qx, place[1] + up * qx, place[5], place[6] + rise * qy, place[2] + up * qy)
 	if (place.len > 4)
 		return matrix(place[3], place[4], place[1] + up * qx, place[5], place[6], place[2] + up * qy)
 	var/k = tall / 32
@@ -257,7 +273,7 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 /datum/free_view/proc/solid_pieces(atom/A, shape, seen)
 	. = list()
 	var/storey = storey_of(A)
-	var/lift = storey * TILT_STOREY
+	var/lift = storey * TILT_STOREY + (shape == SOLID_CLIMB ? 0 : on_climb(A))
 	switch (shape)
 		if (SOLID_TABLE)
 			var/front = tilt_joined(A, SOUTH, /obj/structure/table)
@@ -284,6 +300,8 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 				if (seen & way)
 					var/turned = way == EAST ? 1 : -1
 					. += list(solid_piece(A, art[5], "", "#9e9e9e", upright_place(x + turned * wide / 2, y, 0, turned * deep / 32), up, 32, storey, 0))
+		if (SOLID_CLIMB)
+			. += climb_pieces(A, tilt_climb(A), seen, lift, storey)
 		if (SOLID_SOFA)
 			. += sofa_pieces(A, seen, lift, storey)
 		if (SOLID_FACE, SOLID_EDGE)
@@ -378,6 +396,11 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 /datum/free_view/proc/solid_look(atom/A, shape, seen, list/kept, list/angles, each, list/sets, list/fresh, list/gone, reorder)
 	var/list/had = solids[A]
 	var/key = "[seen],[quarter],[A.dir],[A.x],[A.y]"
+	if (shape == SOLID_CLIMB)
+		climbs[A.loc] = A
+		key += climb_key(A)
+	else
+		key += ",[on_climb(A)]"
 	if ((shape == SOLID_TABLE || shape == SOLID_FACE) && had && looks % 3 && findtext(had[SOLID_REC_KEY], key, 1, length(key) + 1))
 		key = had[SOLID_REC_KEY]
 	else if (shape == SOLID_TABLE || shape == SOLID_FACE)
@@ -406,6 +429,7 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 #undef SOLID_FACE
 #undef SOLID_EDGE
 #undef SOLID_SOFA
+#undef SOLID_CLIMB
 #undef SOLID_SEAT_UP
 #undef SOLID_SOFA_FRONT
 #undef SOLID_SOFA_REAR
