@@ -349,7 +349,7 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 		I.dir = turn(SOUTH, -quarter) // the client turns it back to its front, whose rows the piece is placed by
 	else
 		I = new /image/free_view_picture(source, A, state)
-		I.appearance_flags = RESET_TRANSFORM | RESET_COLOR | RESET_ALPHA | KEEP_TOGETHER
+		I.appearance_flags = RESET_TRANSFORM | RESET_COLOR | RESET_ALPHA | KEEP_TOGETHER | PIXEL_SCALE
 		I.alpha = A.alpha
 	I.override = over
 	var/turf/T = get_turf(A)
