@@ -1897,6 +1897,7 @@
 #include "code\modules\agent_control\faction_away_vehicles.dm"
 #include "code\modules\agent_control\faction_away_driving.dm"
 #include "code\modules\agent_control\faction_away_ships.dm"
+#include "code\modules\agent_control\faction_away_trains.dm"
 #include "code\modules\agent_control\faction_away_repairs.dm"
 #include "code\modules\agent_control\faction_away_sites.dm"
 #include "code\modules\agent_control\faction_away_trips.dm"

@@ -7,32 +7,38 @@
 // Only posted sheets are built; workers never choose to build an airship.
 
 /datum/agent_character/disconnect/away
-	var/tmp/list/works_row // the plan of the airship wanted_airship() found
+	var/tmp/list/works_row // the plan of the airship or train found to build
+	var/tmp/works_type // the workshop the "load" step fills
 
-/// What the airship yard stocks I as, or null.
-/proc/away_airship_material(obj/item/I)
-	var/obj/structure/car_workshop/airship_yard/P = car_workshop_prototype(/obj/structure/car_workshop/airship_yard)
-	return istype(I, /obj/item/stack) ? P.stock_key(I) : null
+/// What a workshop of type stocks I as, or null.
+/proc/away_stock_key(type, obj/item/I)
+	if (!istype(I, /obj/item/stack))
+		return null
+	if (ispath(type, /obj/structure/car_workshop))
+		return car_workshop_prototype(type).stock_key(I)
+	var/static/obj/structure/rail_works/rail
+	if (QDELETED(rail))
+		rail = new(null)
+		rail.should_save = FALSE
+	return rail.stock_key(I)
 
 /// TRUE when a worker may use the yard Y.
 /datum/agent_character/disconnect/away/proc/airship_yard_usable(obj/structure/car_workshop/airship_yard/Y)
 	return !QDELETED(Y) && !Y.busy && !storey_of(Y) && Y.allowed(body) && site_open(Y) && length(workshop_stands(Y))
 
-/// What building D at Y still lacks, counting the yard's stock, the stockpiles and what workers there carry, as text, or null.
-/datum/agent_character/disconnect/away/proc/airship_lack(obj/structure/car_workshop/airship_yard/Y, datum/air_draught/D)
+/// What a workshop with this stock still lacks of costs and machine parts, counting the stockpiles and what workers there carry, as text, or null.
+/datum/agent_character/disconnect/away/proc/yard_lack(obj/structure/W, list/stock, list/costs, list/parts)
 	var/mob/living/human/me = body
 	var/list/goods = stored_items()
 	for (var/mob/living/human/H in human_mob_list)
-		if (H == me || (H.away_worker?.work_spot == Y && H.civilization == me.civilization))
+		if (H == me || (H.away_worker?.work_spot == W && H.civilization == me.civilization))
 			for (var/obj/item/I in list(H.get_active_hand(), H.get_inactive_hand()))
 				goods |= I
-	for (var/obj/item/I in works_turf(Y))
+	for (var/obj/item/I in works_turf(W))
 		goods |= I
-	var/list/costs = D.costs()
-	var/list/parts = engine_parts_total(D.engine_builds())
 	var/list/have = list()
 	for (var/obj/item/I as anything in goods)
-		var/key = away_airship_material(I)
+		var/key = away_stock_key(W.type, I)
 		if (key)
 			var/obj/item/stack/S = I
 			have[key] += S.amount
@@ -42,7 +48,7 @@
 				have[part] += 1
 	var/list/short = list()
 	for (var/key in costs)
-		var/n = costs[key] - (Y.stock[key] || 0) - have[key]
+		var/n = costs[key] - (stock[key] || 0) - have[key]
 		if (n > 0)
 			short += "[n] [key == "casings" ? "sausage casings" : key]"
 	for (var/part in parts)
@@ -51,6 +57,19 @@
 			var/obj/item/machine_part/kind = part
 			short += "[n] metal [initial(kind.part_noun)][n > 1 ? "s" : ""]"
 	return short.len ? english_list(short) : null
+
+/// Sets works_step to "load" for a workshop of type whose stock is short of costs. Returns TRUE when it is filled, FALSE when this member has something to bring, null when others are bringing the rest.
+/datum/agent_character/disconnect/away/proc/yard_filled(type, list/stock, list/costs)
+	. = TRUE
+	works_type = type
+	for (var/key in costs)
+		if ((stock[key] || 0) >= costs[key])
+			continue
+		. = null
+		works_step = "load"
+		works_want = key
+		if (find_works_item())
+			return FALSE
 
 /// The posted airship to build at Y now, or null. The caller owns it. Sets works_code.
 /datum/agent_character/disconnect/away/proc/wanted_airship(obj/structure/car_workshop/airship_yard/Y)
@@ -66,7 +85,7 @@
 		if (!refusal && !(locate(/obj/structure/cable) in range(1, Y)))
 			refusal = "The airship yard needs a power cable beside it."
 		if (!refusal)
-			var/lack = airship_lack(Y, D)
+			var/lack = yard_lack(Y, Y.stock, D.costs(), engine_parts_total(D.engine_builds()))
 			refusal = lack ? "Waiting for [lack] in the stockpiles." : null
 		row["note"] = refusal
 		if (!refusal)
@@ -86,17 +105,9 @@
 	var/list/costs = D.costs()
 	var/list/parts = engine_parts_total(D.engine_builds())
 	qdel(D)
-	var/filled = TRUE
-	for (var/key in costs)
-		if ((Y.stock[key] || 0) >= costs[key])
-			continue
-		filled = FALSE
-		works_step = "load"
-		works_want = key
-		if (find_works_item())
-			return TRUE
-	if (!filled) // others are carrying the rest
-		return FALSE
+	var/filled = yard_filled(Y.type, Y.stock, costs)
+	if (!filled)
+		return !isnull(filled)
 	for (var/part in parts)
 		if (works_parts_near(Y, part) < parts[part])
 			works_step = "parts"
