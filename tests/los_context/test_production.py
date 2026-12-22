@@ -1632,6 +1632,13 @@ class FallbackTreeSource(unittest.TestCase):
             target.loc.plane, target.loc.layer = 0, 2
         m.env['los_deck_floor'] = lambda deck, T: plank if T is plank.loc and deck[plank] else None
         m.env['los_weather_cut'] = lambda: 'cut'
+        make = m.env['image']
+
+        def image(*args):
+            made = make(*args)
+            made.overlays = List()
+            return made
+        m.env['image'] = image
         m.V.decision_snapshot = lambda target, snapshot, operation: 0
         black = lambda target: getattr(m.P.images[target], 'icon_state', None) == 'black'
         self.assertTrue(m.P.refresh(m.S))
