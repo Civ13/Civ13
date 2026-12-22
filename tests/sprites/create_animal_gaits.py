@@ -49,7 +49,7 @@ FAR = 0.72       # brightness of a leg copied for the far side
 #   scuttle legs beside the body flicker
 #   wind    a wave runs along the body
 #   frames  the frames it already has
-# tail: it has one that touches the ground. length: rows of leg, when the belly line cannot be found by itself. round: tenths of a second for walk and run.
+# tail: it has one that touches the ground. soft: its faint pixels are its edge, not a shadow on the ground. length: rows of leg, when the belly line cannot be found by itself. round: tenths of a second for walk and run.
 BIG = (7, 4.4)
 MIDDLE = (5.6, 3.6)
 SMALL = (4, 2.8)
@@ -102,8 +102,8 @@ SHEETS = {
         (r'pack_camel', 'jointed', dict(round=(6.6, 5.5), plan=beside(CAMEL, -3))),
         (r'giantgroundsloth_living', 'legs', dict(round=BIG, tail=True)),
         (r'buffalo', 'skinned', dict(round=BIG, plan=skin.BUFFALO)),
-        (r'bisonbull|bison_cow', 'skinned', dict(round=BIG, plan=skin.BISON)),
-        (r'bison_calf', 'skinned', dict(round=BIG, plan=skin.BISON_CALF)),
+        (r'bisonbull|bison_cow', 'skinned', dict(round=BIG, soft=True, plan=skin.BISON)),
+        (r'bison_calf', 'skinned', dict(round=BIG, soft=True, plan=skin.BISON_CALF)),
         (r'sabertooth_(white|brown)', 'skinned', dict(round=MIDDLE, plan=skin.SABERTOOTH)),
         (r'(brown|grey|black|blonde|darkbrown)bear', 'skinned', dict(round=BIG, plan=skin.BEAR)),
         (r'polarbear', 'skinned', dict(round=BIG, plan=skin.POLAR_BEAR)),
@@ -118,7 +118,7 @@ SHEETS = {
         (r'boa', 'wind', dict(round=MIDDLE)),
     ],
     'animal_128': [
-        (r'rex', 'biped', dict(round=BIG)),
+        (r'rex', 'skinned', dict(round=BIG, plan=skin.TYRANNOSAUR)),
     ],
     'animal_192': [
         (r'mammoth', 'skinned', dict(round=(9, 6), length=26, plan=skin.MAMMOTH)),
@@ -402,7 +402,8 @@ def shadow(cell):
 
 def walk_cycle(cells, d, look, run, biped, legs_from=None, count=FRAMES):
     """The frames of an animal on legs. legs_from: the whole animal, for a picture of only a part of it."""
-    whole = solid((legs_from or cells)[d])
+    soft = look.get('soft')
+    whole = (legs_from or cells)[d] if soft else solid((legs_from or cells)[d])
     cell = cells[d]
     if not cell:
         return [{} for _ in range(count)]
@@ -423,7 +424,7 @@ def walk_cycle(cells, d, look, run, biped, legs_from=None, count=FRAMES):
     # The top of each leg also stays on the body, so no gap opens where two legs part.
     still = {p: c for p, c in cell.items() if p not in moving or p[1] < top + rows * 0.18}
     for i in range(count):
-        frame = shadow(cell)
+        frame = {} if soft else shadow(cell)
         behind, before = {}, {}
         for leg in legs:
             pixels = {p: c for p, c in leg[0].items() if p in cell}
@@ -437,7 +438,7 @@ def walk_cycle(cells, d, look, run, biped, legs_from=None, count=FRAMES):
                 up = max(0, sin(2 * pi * (i / count + (0 if leg[1] == 'left' else 0.5)))) * lift
                 before.update(bent(pixels, 0, up, 0))
         frame.update(behind)
-        frame.update({p: c for p, c in still.items() if c[3] >= SOLID})
+        frame.update({p: c for p, c in still.items() if soft or c[3] >= SOLID})
         frame.update(before)
         out.append(frame)
     return out

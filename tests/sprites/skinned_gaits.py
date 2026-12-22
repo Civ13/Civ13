@@ -138,6 +138,23 @@ MAMMOTH = animal(
     keep=[(100, 100, 192, 142), (0, 100, 13, 109)], fringe=(48, 62, 15, 91, 7))
 
 
+def two_legged(under, part, legs, ground, **more):
+    """A plan for a two-legged animal whose tail hides its knees, so that only the feet and what is above them show.
+
+    under    the row where the legs come out from under the tail, as (first column, row) from left to right
+    part     what lies between the near and the far leg: (x, y, how much x grows with a row)
+    legs     for 'near' and 'far': the place in the foot it stands on, and the column the middle of a step is at
+    stride, lift, fold   as in animal()
+    neck     as in animal()
+    """
+    return dict(under=under, part=part, legs=legs, ground=ground, **more)
+
+
+TYRANNOSAUR = two_legged(
+    ((0, 82), (30, 83), (33, 84), (38, 85), (41, 86)), (33.9, 84, 0.87), dict(near=((37, 93), 35), far=((56, 93), 42)),
+    96, stride=1.05, lift=0.95, fold=0.5, neck=(60, 62))
+
+
 def same_place(cell, other):
     """How far ahead of another view of it an animal stands."""
     near = min(x for x, _ in cell) - min(x for x, _ in other)
@@ -313,6 +330,51 @@ def side_view(cell, plan, run, frames):
     return out
 
 
+def two_legged_view(cell, plan, run, frames):
+    """The frames heading east of a two-legged animal whose tail hides its knees."""
+    under = lambda x: [row for first, row in plan['under'] if first <= max(0, x)][-1]
+    px, py, slope = plan['part']
+    legs, trunk = dict(near={}, far={}), {}
+    for (x, y), c in cell.items():
+        if y < under(x):
+            trunk[x, y] = c
+        else:
+            legs['far' if x > px + (y - py) * slope else 'near'][x, y] = c
+    for leg in legs.values():
+        # The leg goes on up behind the tail, where a step or a lift of the foot can bring it out.
+        for x in range(min(x for x, _ in leg), max(x for x, _ in leg) + 1):
+            first = min((y for column, y in leg if column == x), default=0)
+            if first and first <= under(x) + 1:
+                leg.update({(x, y): leg[x, first + 1 if (x, first + 1) in leg else first] for y in range(first - 9, first)})
+    keys = RUN_HIND if run else WALK_HIND
+    nx, ny = plan['neck']
+    out = []
+    for i in range(frames):
+        t = i / frames
+        frame = {}
+        for side in ('far', 'near'):
+            (fx, fy), middle = plan['legs'][side]
+            ahead, up, fold = at(keys, t - (0.5 if side == 'far' else 0))
+            turn = radians(fold * plan['fold'])
+            now = middle + ahead * plan['stride'], fy - max(0, up) * plan['lift']
+            now = now[0], min(now[1], plan['ground'] - max((x - fx) * sin(turn) + (plan['ground'] - fy) * cos(turn) for x in (fx, fx + 4)))
+            for x in range(int(now[0]) - 30, int(now[0]) + 30):
+                # Higher up the leg would come out above the tail.
+                for y in range(under(x) - 2, plan['ground']):
+                    seen = {}
+                    for k in range(FINE * FINE):
+                        dx, dy = x + (k % FINE + 0.5) / FINE - now[0], y + (k // FINE + 0.5) / FINE - now[1]
+                        c = legs[side].get((int((fx + dx * cos(turn) + dy * sin(turn)) // 1), int((fy - dx * sin(turn) + dy * cos(turn)) // 1)))
+                        if c:
+                            seen[c] = seen.get(c, 0) + 1
+                    if sum(seen.values()) * 2 > FINE * FINE:
+                        frame[x, y] = max(seen, key=seen.get)
+        nod = sin(2 * pi * (t * 2 + 0.1)) > 0.2
+        frame.update({(x, y + (1 if nod and x >= nx and y < ny else 0)): c for (x, y), c in trunk.items()})
+        out.append(frame)
+    return out
+
+
 def views(cells, plan, run, frames, facing, front):
     """[view][frame]. facing: 1 for each view that shows the animal's side heading right, -1 left, 0 for the others, which front(view) draws."""
     done, out = [], []
@@ -325,7 +387,10 @@ def views(cells, plan, run, frames, facing, front):
         right = cell if facing[d] > 0 else {(w - x, y): c for (x, y), c in cell.items()}
         made = next((f for c, f in done if c == right), None)
         if made is None:
-            made = side_view(right, beside(plan, same_place(right, cells[2])), run, frames)
+            if 'under' in plan:
+                made = two_legged_view(right, plan, run, frames)
+            else:
+                made = side_view(right, beside(plan, same_place(right, cells[2])), run, frames)
             done.append((right, made))
         out.append(made if facing[d] > 0 else [{(w - x, y): c for (x, y), c in f.items()} for f in made])
     return out

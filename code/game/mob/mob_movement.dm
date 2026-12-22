@@ -343,6 +343,8 @@
 								step(src, SOUTH)
 	else
 		var/atom/A = loc
+		var/from_step_x = step_x
+		var/from_step_y = step_y
 
 		var/olddir = dir //we can't override this without sacrificing the rest of movable/New()
 		if (subtile_pulse)
@@ -368,7 +370,7 @@
 			// Animals draw their whole-tile steps as slides (smooth_draw.dm).
 			else if (istype(src, /mob/living/simple_animal))
 				var/mob/living/simple_animal/stepper = src
-				stepper.npc_tile_step_moved(A)
+				stepper.npc_tile_step_moved(A, from_step_x, from_step_y)
 		if (direct != olddir)
 			dir = olddir
 			set_dir(direct)
