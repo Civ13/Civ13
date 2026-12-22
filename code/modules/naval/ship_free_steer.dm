@@ -64,6 +64,14 @@
 	else
 		passage.aim()
 
+/// Returns TRUE when only her sails drive her: she has masts, and no engine running.
+/obj/structure/vehicleparts/axis/ship/proc/sails_only()
+	return masts.len && !(engine && engine.on)
+
+/// Returns TRUE when she has no way to lie still but her anchor: under sail, or with no engine.
+/obj/structure/vehicleparts/axis/ship/proc/stops_by_anchor()
+	return !engine || sails_only()
+
 /// Returns TRUE when something can drive her: a running engine, or her sails, all whole and hoisted.
 /obj/structure/vehicleparts/axis/ship/proc/passage_driven()
 	if (engine && engine.on)

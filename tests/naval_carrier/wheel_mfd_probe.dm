@@ -113,6 +113,19 @@ var/naval_runtime_error = FALSE
 	// ---- CHART: a line laid, carried on and followed ----
 	R = W.mfd_reading("CHART", ann, null)
 	naval_check(R["afloat"] && R["lays"] && !R["line"] && isnum(R["sees"]) && R["sees"] > 0, "the chart shows her afloat, with no line on it")
+	var/datum/craft/papers = craft_of_axis(S)
+	naval_check(papers.centre() == S.ship_middle() && papers.centre() != papers.body.origin(), "her lookout sees from her middle, not from a corner of her deck")
+	var/sees_deck = R["sees"]
+	var/obj/structure/vehicleparts/movement/sail/own_mast = S.masts[1]
+	var/mob/living/human/naval_probe/topman = new(get_turf(own_mast))
+	topman.go_aloft(own_mast)
+	var/sees_aloft = S.ship_lookout()
+	own_mast.crows_nest = TRUE
+	naval_check(own_mast.mast_aloft() == topman && sees_aloft == sees_deck + 4 && S.ship_lookout() == sees_deck + 8, "someone up her mast sees farther, and farther still from a crow's nest ([sees_deck], [sees_aloft], [S.ship_lookout()])")
+	own_mast.crows_nest = FALSE
+	topman.climb_down_tree()
+	naval_check(S.ship_lookout() == sees_deck, "and no farther once down again")
+	qdel(topman)
 	var/obj/structure/vehicleparts/axis/ship/other = steer_ship(50, 30)
 	R = W.mfd_reading("CHART", ann, null)
 	naval_check(length(R["contacts"]) == 1 && R["contacts"][1]["kind"] == "boat" && R["contacts"][1]["dx"] > 5, "another boat in sight is on it, and she herself is not ([json_encode(R["contacts"])])")
@@ -171,6 +184,9 @@ var/naval_runtime_error = FALSE
 	naval_check(isnull(W.mfd_order("HELM", "control", "Drop anchor", ann, null)) && S.anchor && W.mfd_order("HELM", "control", "Slow ahead", ann, null) == "Weigh anchor first." && !S.currentspeed, "at anchor the telegraph is refused")
 	naval_check(isnull(W.mfd_order("HELM", "control", "Go astern", ann, null)) && S.reverse && W.reversed, "Go astern backs her")
 	S.chart_lay(list(locate(30, 30, 2)))
+	S.engine.on = FALSE
+	naval_check(!("Anchor at the end" in W.mfd_chart_controls()) && S.chart_plan.anchors_at_end(), "with the engine off her sails drive her, and she anchors at the end")
+	S.engine.on = TRUE
 	naval_check(isnull(W.mfd_order("CHART", "control", "Anchor at the end", ann, null)) && S.chart_plan.anchor_at_end, "with an engine she may only stop at the end, or anchor")
 	S.anchor = FALSE
 	naval_check(isnull(W.mfd_order("CHART", "control", "Follow the line", ann, null)) && S.passage && S.passage.anchor_at_end && !S.reverse && !W.reversed, "following it she goes ahead again")
