@@ -3958,7 +3958,7 @@ SUITES = {
                   'code/modules/1713/oil_fires.dm', 'code/modules/1713/fire_storeys.dm', 'tests/storey_fire_burn/',
                   'icons/obj/firefighting.dmi', 'tests/sprites/create_firefighting.py')},
     'voice_chat': {'files': ('tests/voice_chat/test_voice_chat.py',),
-        'paths': ('tests/voice_chat/', 'code/modules/voice/')},
+        'paths': ('tests/voice_chat/', 'code/modules/voice/', 'code/modules/client/client_procs.dm', 'code/modules/client/team_ooc.dm')},
     'launcher_presence': {'files': ('tests/launcher_presence/test_launcher_presence.py',),
         'paths': ('tests/launcher_presence/', 'code/modules/launcher_presence/')},
     'ahelp_tickets': {'files': ('tests/ahelp_tickets/test_ahelp_tickets.py',),
