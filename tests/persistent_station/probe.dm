@@ -577,13 +577,18 @@ var/global/datum/persistent_station_probe/persistent_station_probe = new
 	save("again")
 	// The rider leaves on the shuttle, and she is out there when the next save is made.
 	mark("ride")
+	var/datum/station_events/E = station_events()
+	var/list/warned = list(null, CALLBACK(src, PROC_REF(mark), "warned"), 10 HOURS)
+	E.waiting += list(warned)
 	awake = TRUE
 	wait_for("shuttle_out", 9000, "the shuttle never left")
+	check(warned[1], "a warned strike or storm is booked again once somebody is aboard")
 	check(!person("proberider"), "the rider left with the shuttle")
 	check(station.away_crew["proberider"], "the rider's character is put away")
 	awake = FALSE
 	wait_for("rested", 600, "the empty station did not stop her clocks")
 	result["ferry_left"] = station.clock_left["ferry"]
+	check(!warned[1] && warned[3] > 0 && warned[3] < 10 HOURS, "and waits with the time it had left when she is empty ([warned[3]])")
 	save("away")
 
 /datum/persistent_station_probe/proc/shuttle_out()

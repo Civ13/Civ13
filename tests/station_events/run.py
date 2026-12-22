@@ -25,6 +25,8 @@ CONTROLS = {
                    'FAIL: a radiation storm doses the open decks and spares shelter storeys'),
     'no-goal-bonus': (EVENTS, '\tshipped += count\n\treturn count * bonus\n', '\treturn count * 0\n',
                       'FAIL: the freighter counts and pays extra for goal goods'),
+    'time-runs-on': (EVENTS, '\t\t\tdeltimer(wait[1])\n\t\t\twait[1] = null\n', '',
+                     "FAIL: nothing strikes while the station's time stands still"),
 }
 
 
