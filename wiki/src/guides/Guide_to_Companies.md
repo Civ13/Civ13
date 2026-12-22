@@ -37,7 +37,7 @@ Coins paid at a company's stall or fuel pump stay inside it until somebody takes
 
 - **The key:** the till is locked. The first person who runs the company and opens it gets its only key. Cut copies on blank keys for your partners, and keep it safe: whoever carries a key can empty the till.
 - **Change:** change is paid from the coins in the till. If they can't make it, the sale is refused and the customer can pay the exact price or take the money back. Use coins on your own stall to put some change in. Copper and silver are the most useful.
-- **Theft:** the lock can be picked, or broken with a crowbar on harm intent. Empty the till often and carry the money somewhere safe. If the lock is broken or the key is lost, use a new lock on the stall once the old one is off.
+- **Theft:** the lock can be picked, or broken with a crowbar on harm intent. Empty the till often and carry the money somewhere safe. If the lock is broken, use a new lock on the stall with a screwdriver in your other hand.
 
 To share takings as profit, carry the coins to a stock market and use them on it, then choose the company.
 
