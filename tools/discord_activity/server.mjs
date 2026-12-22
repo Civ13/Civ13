@@ -50,6 +50,7 @@ const MESSAGES = {
   unknown_action: "This land can't be played from here yet.",
 };
 const SAID = new Set(['refused', 'banned', 'review', 'closed', 'wait', 'died']); // the world says why in words a player can read
+const VERIFY_MS = 30000;  // how long the bot may take to look at a BYOND profile
 const DEVICE_DAYS = 400;  // the longest a browser keeps a cookie
 const isId = v => typeof v === 'string' && /^[1-9]\d{16,19}$/.test(v);
 
@@ -287,7 +288,7 @@ export async function createApp(raw, { game } = {}) {
     viewers: new Map(), // Discord user ID -> their one view
     pictures: new Map() }; // file name a game window uses -> {root, source, state}
   const { viewers } = app;
-  const planners = new Planners(app.game, config.group_root), planning = new Set();
+  const planners = new Planners(app.game, config.group_root), planning = new Set(), verifying = new Set();
   const page = async (file, type) => ({ body: await readFile(file), type });
   const statics = { '/ingame-render.js': await page(path.join(devtools, 'src', 'ingame-render.js'), '.js') };
   for (const name of await readdir(path.join(HERE, 'public'))) statics[name === 'index.html' ? '/' : `/${name}`] = await page(path.join(HERE, 'public', name), path.extname(name));
@@ -315,6 +316,25 @@ export async function createApp(raw, { game } = {}) {
       try { return { body: await readFile(path.join(root, 'UI', 'tgui', `${base}.${ext}`)), type: TYPES[`.${ext}`] }; } catch { /* not kept there */ }
     }
     return null;
+  }
+
+  /** Asks the first land that answers about a player's BYOND account, and waits there for the bot's word. */
+  async function verified(who, ask) {
+    let last = new GameError('offline');
+    for (const { port } of await app.game.lands()) {
+      let got;
+      try { got = await app.game.play(port, { ...who, ...ask }); } catch (error) {
+        if (error.code === 'refused' || error.code === 'banned') throw error;
+        last = error;
+        continue;
+      }
+      for (const until = Date.now() + VERIFY_MS; got.busy && Date.now() < until;) {
+        await new Promise(r => setTimeout(r, 500));
+        got = await app.game.play(port, who);
+      }
+      return got;
+    }
+    throw last;
   }
 
   async function readBody(req, max = MAX_BODY) {
@@ -361,6 +381,19 @@ export async function createApp(raw, { game } = {}) {
         if (!(error instanceof GameError)) throw error;
         return send(req, res, 200, { error: error.code, message: SAID.has(error.code) && error.message || MESSAGES[error.code] || MESSAGES.offline });
       }
+    }
+    if (req.method === 'POST' && url.pathname === '/api/verify') {
+      let name, check;
+      try { ({ name = null, check = false } = await readBody(req)); } catch { return send(req, res, 400, { error: 'bad_request' }); }
+      if (name !== null && !(typeof name === 'string' && name.length <= 64)) return send(req, res, 400, { error: 'bad_request' });
+      if (verifying.has(user)) return send(req, res, 409, { error: 'busy', message: 'Your last request is still running.' });
+      if (name !== null) verifying.add(user);
+      try {
+        return send(req, res, 200, await verified({ discord: user, op: 'verify' }, name === null ? {} : { name, check: check ? 1 : 0, ...(deviceOf(req.headers) && { device: deviceOf(req.headers) }) }));
+      } catch (error) {
+        if (!(error instanceof GameError)) throw error;
+        return send(req, res, 200, { error: error.code, message: SAID.has(error.code) && error.message || MESSAGES.offline });
+      } finally { if (name !== null) verifying.delete(user); }
     }
     if (req.method === 'POST' && url.pathname === '/api/plan') {
       let ask = null;

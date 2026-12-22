@@ -23,19 +23,13 @@
 	stop_automated_movement_when_pulled = FALSE
 	wander = FALSE
 	dir = WEST
-	bound_x = 64
+	bound_x = 96
+	wide_bound_left = 96
 	bound_height = 96
 	bound_width = 96
 	herbivore = 1
 	granivore = 1
 	behaviour = "defends"
-
-/mob/living/simple_animal/hostile/mammoth/update_icons()
-	..()
-	if (dir == SOUTH || dir == EAST)
-		bound_x = 0
-	else
-		bound_x = 64
 
 /mob/living/simple_animal/hostile/mammoth/AttackingTarget()
 	var/damage = rand(melee_damage_lower, melee_damage_upper)
