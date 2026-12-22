@@ -12,9 +12,11 @@
 //
 // Systems drift with the prevailing winds of their latitude: east in the
 // middle latitudes, west in the tropics and near the poles. Afternoon
-// thunderstorms and heat waves still form locally. An island inside an ocean
+// thunderstorms still form locally. A heat wave belongs to a deep summer high
+// and moves with it, over edges too. An island inside an ocean
 // (Gaia, Greenland) takes the ocean's lows and highs, scaled to the island,
-// and keeps its own storms, since one ocean storm would cover the island.
+// and keeps its own storms and heat waves, since one of the ocean's would
+// cover the island.
 
 #define WEATHER_SHARED_SLOT 3000 // ds of calendar time per seed slot
 #define WEATHER_SHARED_LOOKBACK 13 // slots back: longer than any system lives
@@ -22,6 +24,9 @@
 #define WEATHER_SHARED_CENTRE_CHANCE 0.45 // a new low or high per region per slot
 #define WEATHER_TROPICS 23.5 // degrees either side of the equator
 #define WEATHER_SHARED_STORM_CHANCE 0.21 // per storm place per slot, times the wet share
+#define WEATHER_SHARED_HEAT_CHANCE 0.5 // of a deep summer high to bring a heat wave
+#define WEATHER_SHARED_HEAT_DEPTH 15 // hPa a high needs for one
+#define WEATHER_SHARED_HEAT_AFTER 3000 // ds of a high's life before its heat wave: it is fully grown
 
 /obj/map_metadata
 	// This region's id in the world links tables; null keeps local weather.
@@ -443,6 +448,7 @@ var/global/weather_shared_last_slot = null
 	weather_shared_sync_centres(centres)
 	if (weather_shared_storms_on() && map.weather_policy_valid() && (WEATHER_WET in map.valid_weather_types))
 		weather_shared_sync_storms(storms)
+		weather_shared_sync_heat(centres)
 
 /// Syncs the local weather centres to the strongest shared centres.
 /proc/weather_shared_sync_centres(list/centres)
@@ -493,7 +499,7 @@ var/global/weather_shared_last_slot = null
 /proc/weather_shared_sync_storms(list/storms)
 	var/list/present = list()
 	for (var/datum/weather_system/S in weather_systems)
-		if (S.shared_key)
+		if (S.shared_key && S.kind == WEATHER_SYSTEM_STORM)
 			present[S.shared_key] = S
 	var/list/wanted = list()
 	for (var/list/X in storms)
@@ -529,6 +535,71 @@ var/global/weather_shared_last_slot = null
 		if (!wanted[key])
 			weather_system_end(present[key])
 
+// The heat wave a shared high brings: list(radius x, radius y, peak, wobble),
+// or null for a high that brings none. The same on every world that sees it.
+/// Returns the heat wave of the shared centre record rec, or null when it has none.
+/proc/weather_shared_heat(list/rec)
+	if (rec[1] != "c" || rec[3] != WEATHER_CENTRE_HIGH || rec[4] < WEATHER_SHARED_HEAT_DEPTH)
+		return null
+	var/list/parts = splittext(rec[2], "|") // "c|region|slot"
+	if (weather_shared_season(parts[2], text2num(parts[3])) != SEASON_SUMMER)
+		return null
+	var/datum/weather_seed/R = new("heat|[rec[2]]")
+	if (R.next() >= WEATHER_SHARED_HEAT_CHANCE)
+		return null
+	var/size = R.between(70, 121)
+	return list(size * R.between(0.7, 1), size * R.between(0.7, 1), R.between(0.55, 1), round(R.next() * 360))
+
+/// Syncs the local heat waves to those the shared highs bring, adding and removing as needed.
+/proc/weather_shared_sync_heat(list/centres)
+	var/list/frame = weather_region_frames[map.world_region]
+	var/list/present = list()
+	for (var/datum/weather_system/S in weather_systems)
+		if (S.shared_key && S.kind == WEATHER_SYSTEM_HEAT)
+			present[S.shared_key] = S
+	var/list/wanted = list()
+	for (var/list/X in centres)
+		var/list/rec = X[3]
+		var/age = X[4] - WEATHER_SHARED_HEAT_AFTER
+		if (age < 0)
+			continue
+		var/list/heat = weather_shared_heat(rec)
+		if (!heat)
+			continue
+		var/radius_x = heat[1] * X[9]
+		var/radius_y = heat[2] * X[9]
+		var/x = X[5] + X[7] * X[4]
+		var/y = X[6] + X[8] * X[4]
+		if (x < -radius_x || y < -radius_y || x > frame[1] + radius_x || y > frame[2] + radius_y)
+			continue
+		var/key = "h|[X[2]]"
+		var/datum/weather_system/S = present[key]
+		if (!S)
+			// Out of the summer half of the world the air has cooled by the time it arrives.
+			if (season != SEASON_SUMMER || weather_systems.len >= WEATHER_SYSTEM_MAX)
+				continue
+			S = new
+			S.id = ++weather_system_serial
+			S.kind = WEATHER_SYSTEM_HEAT
+			S.shared_key = key
+			weather_systems += S
+			weather_sample_time = -1
+		wanted[key] = TRUE
+		S.radius_x = radius_x
+		S.radius_y = radius_y
+		S.peak = heat[3]
+		S.wobble = heat[4]
+		S.born = world.time - age
+		S.lifetime = rec[6] - WEATHER_SHARED_HEAT_AFTER
+		S.origin_time = world.time
+		S.origin_x = x
+		S.origin_y = y
+		S.vel_x = X[7]
+		S.vel_y = X[8]
+	for (var/key in present)
+		if (!wanted[key])
+			weather_system_end(present[key])
+
 /// Drops old cached shared weather entries once the cache grows large.
 /proc/weather_shared_prune(slot)
 	if (weather_shared_cache.len < 200)
@@ -544,3 +615,6 @@ var/global/weather_shared_last_slot = null
 #undef WEATHER_TROPICS
 #undef WEATHER_SHARED_CENTRE_CHANCE
 #undef WEATHER_SHARED_STORM_CHANCE
+#undef WEATHER_SHARED_HEAT_CHANCE
+#undef WEATHER_SHARED_HEAT_DEPTH
+#undef WEATHER_SHARED_HEAT_AFTER

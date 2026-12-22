@@ -190,7 +190,8 @@ var/global/weather_centre_serial = 0
 	// Regions on the world calendar share their lows, highs and storms (weather_shared.dm).
 	if (weather_shared_on())
 		weather_shared_sync()
-		weather_heat_from_highs()
+		if (!weather_shared_storms_on())
+			weather_heat_from_highs() // an island's own
 		weather_convection_step()
 		return
 	if (weather_centres.len < WEATHER_CENTRE_MAX && (!weather_centres.len || prob(WEATHER_CENTRE_SPAWN_PROB)))

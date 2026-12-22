@@ -29,9 +29,14 @@ with no messages between servers:
   moment and the same age.
 - **Islands.** A land inside an ocean (`world_insets`: Gaia and Greenland in the Atlantic)
   takes the ocean's lows and highs, scaled from the inset box to the island, and keeps
-  its own rolled storms, because one ocean storm would cover the whole island.
-- **What stays local.** Afternoon thunderstorms (`weather_convection_step`), heat waves
-  from highs and admin-triggered systems still form in each world. On a world with shared
+  its own rolled storms and heat waves, because one of the ocean's would cover the whole
+  island.
+- **Heat waves.** Half of the highs at least 15 hPa deep that form in a region's summer
+  bring a heat wave (`weather_shared_heat()`, seeded by the high's own key). It starts once
+  the high is fully grown, five minutes in, drifts with it, and is carried over an edge
+  with it. A land where it is not summer gets none.
+- **What stays local.** Afternoon thunderstorms (`weather_convection_step`) and
+  admin-triggered systems still form in each world. On a world with shared
   storms, `weather_roll()` sends no storm of its own.
 
 `weather_centres_step()` calls `weather_shared_sync()` on a shared map. That keeps the
