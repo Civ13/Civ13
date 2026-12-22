@@ -7,6 +7,7 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 /proc/civ13_core_hooks_choose()
 	core_hook_type = /datum/core_hooks/civ13
 	world_topic_router_type = /datum/world_topic_router/civ13
+	host_countdown_type = /datum/host_countdown/civ13
 	return TRUE
 
 /datum/core_hooks/civ13/world_id()

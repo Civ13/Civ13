@@ -39,7 +39,7 @@ class ShutdownNoticeSources(unittest.TestCase):
         self.assertIn('planned_shutdown_countdown("restart", 300, "scheduled maintenance reboot", defer_for_vehicle_risk = TRUE)', read('code/world.dm'))
         self.assertIn('planned_shutdown_countdown("reboot", delay,', read('code/modules/agent_control/agent_actions.dm'))
         self.assertIn('warn_seconds = warn_seconds)', read('code/modules/persistence/admin.dm'))
-        self.assertIn('planned_shutdown_status_text()', read('code/game/mob/mob.dm'))
+        self.assertIn('planned_stop.status_text()', read('code/game/mob/mob.dm'))
 
     def test_reboot_links_rejoin_text_without_changing_tdm_handoff(self):
         world = read('code/world.dm')
@@ -65,7 +65,7 @@ class ShutdownNoticeSources(unittest.TestCase):
         self.assertIn('if(!vehicle_scheduled_save_risk()) return TRUE', first)
         self.assertNotIn('deadline =', then)
         self.assertIn('if(!vehicle_scheduled_save_risk()) break', then)
-        self.assertIn('planned_shutdown_serial != notice_serial) return FALSE', then)
+        self.assertIn('notice.serial != notice_serial) return FALSE', then)
         provider = notice.split('/proc/vehicle_scheduled_save_risk()', 1)[1].split('\n/proc/', 1)[0]
         self.assertIn('text2path("/proc/any_crew_at_capsize_risk")', provider)
         self.assertIn('text2path("/proc/any_flight_at_disconnect_risk")', provider)
@@ -73,10 +73,13 @@ class ShutdownNoticeSources(unittest.TestCase):
     def test_countdown_retains_cancel_during_wait_but_not_forced_reboot(self):
         notice = read('code/modules/persistence/shutdown_notice.dm')
         body = notice.split('/proc/planned_shutdown_countdown(', 1)[1].split('\n/proc/', 1)[0]
-        wait = body.index('persistence_wait_for_safe_vehicle_state(serial)')
         self.assertIn('defer_for_vehicle_risk = FALSE', body)
-        self.assertLess(body.index('while(world.time < at - mark * 10)'), wait)
-        self.assertGreater(body.index('planned_shutdown_cancellable = FALSE // the stop is under way'), wait)
+        self.assertLess(body.index('notice.wait_for_vehicles = defer_for_vehicle_risk'), body.index('notice.countdown('))
+        self.assertIn('return !wait_for_vehicles || persistence_wait_for_safe_vehicle_state(my_serial)', notice)
+        core = read('core/core/modules/host/host_countdown.dm')
+        wait = core.index('if (!before_stop(kind, my_serial)')
+        self.assertLess(core.index('while (world.time < end - mark * 10)'), wait)
+        self.assertGreater(core.index('src.cancellable = FALSE // the stop is under way'), wait)
         immediate = read('code/modules/admin/admin.dm')
         self.assertIn('planned_shutdown_countdown("reboot", 0, "immediate reboot by an admin")', immediate)
 
