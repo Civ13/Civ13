@@ -36,6 +36,7 @@ typedef void (*Discord_Client_EndCallCallback)(void *userData);
 typedef void (*Discord_Client_LogCallback)(Discord_String message, Discord_LoggingSeverity severity,
                                            void *userData);
 typedef void (*Discord_Client_TokenExpirationCallback)(void *userData);
+typedef void (*Discord_Call_OnSpeakingStatusChanged)(uint64_t userId, bool isPlayingSound, void *userData);
 }
 
 namespace civ13::voice::sdk {
@@ -81,6 +82,12 @@ namespace civ13::voice::sdk {
   X(Call_SetLocalMute, void, (Discord_Call *, uint64_t, bool))                            \
   X(Call_SetParticipantVolume, void, (Discord_Call *, uint64_t, float))                   \
   X(Call_GetParticipants, void, (Discord_Call *, Discord_UInt64Span *))                   \
+  X(Call_SetSpeakingStatusChangedCallback, void,                                          \
+    (Discord_Call *, Discord_Call_OnSpeakingStatusChanged, Discord_FreeFn, void *))       \
+  X(Client_SetSelfMuteAll, void, (Discord_Client *, bool))                                \
+  X(Client_SetSelfDeafAll, void, (Discord_Client *, bool))                                \
+  X(Client_SetOutputVolume, void, (Discord_Client *, float))                              \
+  X(Client_GetUser, bool, (Discord_Client *, uint64_t, Discord_UserHandle *))             \
   X(Client_SendLobbyMessage, void,                                                        \
     (Discord_Client *, uint64_t, Discord_String, Discord_Client_SendUserMessageCallback,  \
      Discord_FreeFn, void *))                                                             \
@@ -176,6 +183,13 @@ public:
     api_->Call_GetParticipants(&call_, &span);
     return own(*api_, span);
   }
+  // speaking(user, speaking): someone in this call started or stopped making sound.
+  void SetSpeakingStatusChangedCallback(std::function<void(uint64_t, bool)> speaking) {
+    auto *b = box(std::move(speaking));
+    using B = std::remove_pointer_t<decltype(b)>;
+    api_->Call_SetSpeakingStatusChangedCallback(
+        &call_, [](uint64_t user, bool on, void *data) { static_cast<B *>(data)->f(user, on); }, &B::free, b);
+  }
 
 private:
   void reset() {
@@ -208,6 +222,22 @@ public:
   void SetApplicationId(uint64_t id) { api_.Client_SetApplicationId(&client_, id); }
   void Connect() { api_.Client_Connect(&client_); }
   void Disconnect() { api_.Client_Disconnect(&client_); }
+
+  // The player's own controls, for every call (they override per-call settings).
+  void SetSelfMuteAll(bool mute) { api_.Client_SetSelfMuteAll(&client_, mute); }
+  void SetSelfDeafAll(bool deaf) { api_.Client_SetSelfDeafAll(&client_, deaf); }
+  // percent: 0 to 200, 100 is unchanged.
+  void SetOutputVolume(int percent) { api_.Client_SetOutputVolume(&client_, static_cast<float>(percent)); }
+  // A user's display name as this client knows it, or empty.
+  std::string UserName(uint64_t user) {
+    Discord_UserHandle handle{};
+    if (!api_.Client_GetUser(&client_, user, &handle)) return {};
+    Discord_String name{};
+    api_.UserHandle_DisplayName(&handle, &name);
+    auto out = own(api_, name);
+    api_.UserHandle_Drop(&handle);
+    return out;
+  }
 
   // done(ok, error text) once Discord accepted or refused the token.
   void UpdateToken(const std::string &token, std::function<void(bool, std::string)> done) {

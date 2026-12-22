@@ -15,10 +15,12 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-import tarfile
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts'))
+from source_export import export_commit
 WANTED = ['civ13.dme', 'code', 'icons', 'sound', 'UI', 'interface', 'config', 'tests/storey_benchmark']
 
 
@@ -38,12 +40,7 @@ def main():
     args.byond_bin = args.byond_bin.resolve()
     work = Path(tempfile.mkdtemp(prefix='civ13-storey-bench-'))
     try:
-        archive = subprocess.Popen(['git', '-C', str(ROOT), 'archive', '--format=tar', 'HEAD', '--', *WANTED],
-                                   stdout=subprocess.PIPE)
-        with tarfile.open(fileobj=archive.stdout, mode='r|') as tar:
-            tar.extractall(work, filter='data')
-        if archive.wait() != 0:
-            raise RuntimeError('git archive failed')
+        export_commit(ROOT, work, WANTED)
         rock_isolate()(work)
         dme = work / 'civ13.dme'
         dme.write_text(dme.read_text(encoding='utf-8').replace('tests\\storey_rock\\probe.dm', 'tests\\storey_benchmark\\probe.dm'),

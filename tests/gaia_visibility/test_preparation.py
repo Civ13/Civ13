@@ -22,6 +22,7 @@ class PreparationTests(unittest.TestCase):
         inputs = {
             'tests/gaia_visibility/prepare.py': (HERE / 'prepare.py').read_bytes(),
             'tests/gaia_visibility/isolation.py': (HERE / 'isolation.py').read_bytes(),
+            prepare.EXPORT_PATH: (prepare.ROOT / prepare.EXPORT_PATH).read_bytes(),
             'tests/gaia_visibility/bootstrap.dm': (HERE / 'bootstrap.dm').read_bytes(),
             'tests/gaia_visibility/fixture.dm': (HERE / 'fixture.dm').read_bytes(),
             'civ13.dme': b'#include "code/dependency.dm"\n// BEGIN_SELECTED_MAP\n#include "old.dmm"\n// END_SELECTED_MAP\n',

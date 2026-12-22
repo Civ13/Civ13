@@ -76,6 +76,16 @@ ships with.
 | 14 | SendDm | Launcher: recipient id, the launcher's request id, then 1-200 UTF-8 bytes of text |
 | 15 | DmResult | Peer: 1=sent or 0=failed, request id |
 | 16 | Dm | Peer: flags (1 outgoing, 2 shortened to 200 bytes), author id, other party's id, sent time (Unix ms), text |
+| 17 | Invites | Launcher: 1=forward invites, 0=off |
+| 18 | Invite | Peer: kind (0 invite to join the sender, 1 the sender asks to join), local invite id, sender id, name/party lengths, name, party id |
+| 19 | InviteRemoved | Peer: local invite id (no longer valid, or replaced by a newer one from the same sender) |
+| 20 | InviteAction | Launcher: action (1 accept, 2 send invite, 3 ask to join), the launcher's request id, target (local invite id for accept, otherwise a user id), then 0-100 UTF-8 bytes of invite text (send invite only) |
+| 21 | InviteResult | Peer: outcome (0 done, 1 failed, 2 invite gone, 3 not signed in), request id |
+| 22 | Relations | Launcher: 1=report friend requests and blocks, 0=off |
+| 23 | Relation | Peer: Discord type, game type (0 none, 1 friend, 2 blocked, 3 pending incoming, 4 pending outgoing), flags (1 provisional), user id, name length, name; both types 0 means the relationship went away |
+| 24 | RelationAction | Launcher: action (1 add Civ13 friend, 2 add Civ13 friend by username, 3 add Discord friend, 4 add Discord friend by username, 5 accept, 6 decline, 7 cancel, 8 remove, 9 block, 10 unblock), the launcher's request id, user id (0 for the by-username actions), then the username (by-username actions only: 2-32 printable ASCII, no spaces) |
+| 25 | RelationResult | Peer: outcome (0 done, 1 failed, 2 nothing to act on, 3 not signed in), request id |
+| 26 | RelationsLoaded | Peer: no fields; sent once after each Ready, when the whole list is out |
 
 The launcher sends Social only to a companion whose `social\civ13-social.json`
 declares `"social": 1` (Build-Companion writes it), and the peer sends social
@@ -85,6 +95,29 @@ places 96 and party ids 32; the peer shortens names, places and messages on a
 UTF-8 boundary and replaces control characters. A companion without the SDK's
 social entry points answers SocialStatus unsupported. The launcher asks for mode
 1 by itself and mode 2 only when the player presses Sign in.
+
+Ops 17-21 are the invites extension. The launcher sends Invites only to a
+companion that declares `"social": 2`, and only after Social. The peer sends
+invite frames only after Invites, and they share the peer IDs above. Accepting
+an invite hands its join secret over as an ordinary Join frame; an accepted
+join request is answered with `SendActivityJoinRequestReply`. Declining is the
+launcher's own and sends nothing. A companion without the SDK's invite entry
+points forwards no invites.
+
+Ops 22-26 are the relations extension. The launcher sends Relations only to a
+companion that declares `"social": 3` (Build-Companion writes 3 since 2.18.0),
+and only after Social. The peer sends relation frames only after Relations,
+sharing the peer IDs above; FriendUpdate and FriendRemoved stay as they are, so
+an older launcher sees the same friends list. Accept, decline, cancel and remove
+act on the user's current relationship, the Discord one first
+(`AcceptDiscordFriendRequest` or `AcceptGameFriendRequest`, and so on; remove
+on a Discord friend is `RemoveDiscordAndGameFriend`). Add by username uses
+`SendDiscordFriendRequest` / `SendGameFriendRequest`, add by id the `ById`
+calls, and block and unblock `BlockUser` / `UnblockUser`. Implicit and
+suggested relationships are not sent. A companion without the SDK's relation
+entry points sends no relation frames, and the launcher shows no requests. The
+Social SDK has no ignore: Ignore is the launcher's own (README, "Friends and
+messages").
 
 Sign-in happens inside the companion with the SDK's public-client OAuth flow
 (PKCE, `Client::Authorize`, then `GetToken`/`RefreshToken`); the launcher never

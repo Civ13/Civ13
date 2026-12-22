@@ -105,14 +105,19 @@ def claim_request(request_sha256, head, output, temporary):
     return path
 
 
-def tree_hashes(head):
+def tree_hashes(head, root=ROOT):
     """Hash canonical Git blobs in bounded chunks, portable across checkout EOLs."""
-    rows = git('ls-tree', '-rz', '--full-tree', head).split(b'\0')
+    rows = subprocess.check_output(['git', '-c', 'safe.directory=' + root.as_posix(), 'ls-tree', '-rz', '--full-tree', head],
+                                   cwd=root, timeout=30).split(b'\0')
     result = {}; inputs = []
     for row in rows:
         if not row: continue
         metadata, name = row.split(b'\t', 1); mode, kind, oid = metadata.split()
         name = name.decode('utf-8'); parts = PurePosixPath(name)
+        if mode == b'160000':
+            need((root/name/'.git').exists(), 'Submodule '+name+' is not checked out; run git submodule update --init')
+            result.update((name + '/' + path, value) for path, value in tree_hashes(oid.decode(), root/name).items())
+            continue
         need(mode in (b'100644', b'100755') and kind == b'blob' and not parts.is_absolute()
              and '..' not in parts.parts and '\\' not in name, 'Unsupported source path/mode')
         inputs.append((oid,name))
@@ -121,8 +126,8 @@ def tree_hashes(head):
     # still streaming each source blob, never retaining the source tree in RAM.
     with tempfile.TemporaryFile() as requests:
         requests.write(b''.join(oid+b'\n' for oid,_ in inputs)); requests.seek(0)
-        with subprocess.Popen(['git', '-c', 'safe.directory=' + ROOT.as_posix(), 'cat-file', '--batch'],
-                              cwd=ROOT, stdin=requests, stdout=subprocess.PIPE) as proc:
+        with subprocess.Popen(['git', '-c', 'safe.directory=' + root.as_posix(), 'cat-file', '--batch'],
+                              cwd=root, stdin=requests, stdout=subprocess.PIPE) as proc:
             for oid,name in inputs:
                 header = proc.stdout.readline().split()
                 need(len(header) == 3 and header[0] == oid and header[1] == b'blob', 'Git blob identity differs')
