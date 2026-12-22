@@ -198,6 +198,7 @@ var/global/list/god_might_cache = null    // god -> list("might", "followers", "
 	D["min"] = (D["min"] || 0) + GOD_MIGHT_SAMPLE / 600
 	faith_link_cid = md5("civ13-might|[client.computer_id]")
 	faith_link_ip = md5("civ13-might|[client.address]")
+	god_flock_note() // divine_portents.dm
 	var/list/rules = god_conduct_rules()
 	if (!rules)
 		return
