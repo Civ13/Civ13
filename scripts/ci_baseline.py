@@ -87,7 +87,7 @@ SUITES = {
         'shared_paths': ('code/_helpers/unsorted.dm', 'tests/save_movement/source_adapter.py')},
     # Stdlib-only: civ13.dme compiles in its own order and Dream Maker's sorted one.
     'dme_order': {'files': ('tests/dme_order/test_define_order.py',), 'paths': ('tests/dme_order/',),
-        'shared_paths': ('civ13.dme',)},
+        'shared_paths': ('civ13.dme', 'scripts/dme_sources.py')},
     'object_interval_dispatch': {'files': ('tests/process_time/test_dispatch_source.py',),
         'paths': ('tests/process_time/', 'code/processes/obj.dm', 'code/processes/_process.dm')},
     'abandonment_protection': {'files': (
@@ -1579,6 +1579,7 @@ SUITES = {
                            'tests/gaia_host/test_ps13_slots.py',
                            'tests/gaia_host/test_underground_migration.py',
                            'tests/gaia_host/test_group_deploy.py',
+                           'tests/gaia_host/test_source_modules.py',
                            'tests/gaia_host/test_stream_leftovers.py'),
         'paths': ('tests/gaia_host/', 'scripts/gaia-host/', 'scripts/shard-group/', 'scripts/windows/host/'),
         'shared_paths': ('scripts/nomads-lifecycle/supervisor.py',)},
@@ -1593,6 +1594,7 @@ SUITES = {
     'animal_dead_states': {'files': ('tests/animal_dead_states/test_animal_dead_states.py',),
         'paths': ('tests/animal_dead_states/',),
         'shared_paths': (
+            'scripts/dme_sources.py',
             'scripts/fixture_compiler_output.py',
             'scripts/fixture_global_initialization.py',
             'code/game/mob/living/simple_animal/',
@@ -2466,7 +2468,7 @@ SUITES = {
     # token and proc-call guard its links and calls go through.
     'proc_browser': {'files': ('tests/proc_browser/test_source.py',),
         'paths': ('tests/proc_browser/',), 'shared_paths': (
-            'scripts/build_proc_index.py', 'code/modules/admin/callproc/',
+            'scripts/build_proc_index.py', 'scripts/dme_sources.py', 'code/modules/admin/callproc/',
             'code/modules/admin/view_variables/topic.dm', 'code/modules/admin/href_token.dm',
             'code/modules/admin/topic.dm', 'code/modules/admin/admin_datum.dm',
             'code/modules/admin/view_variables/view_variables.dm')},
@@ -2650,7 +2652,7 @@ SUITES = {
     # Offline forgery checks for the local CI attestation gate; no network.
     'local_ci': {'files': ('tests/local_ci/test_local_ci.py',),
         'paths': ('tests/local_ci/', 'scripts/local_ci.py', 'tools/ci/'), 'shared_paths': (
-            '.github/workflows/',)},
+            '.github/workflows/', 'scripts/source_export.py')},
     'agent_ci_digest': {'files': ('tests/agent_ci_digest/test_ci_digest.py',),
         'paths': ('tests/agent_ci_digest/', 'scripts/ci_digest.py'), 'shared_paths': (
             '.github/workflows/',)},
@@ -2763,7 +2765,7 @@ SUITES = {
                                                   'tests/tree_refresh_native/test_d3dx_data.py'),
         'paths': ('tests/tree_refresh_native/',), 'shared_paths': (
             '.github/workflows/tree-refresh-native.yml',
-            'tests/human_subtile/run.py', 'tests/human_subtile/run-npc.py',
+            'tests/human_subtile/run.py', 'tests/human_subtile/run-npc.py', 'scripts/source_export.py',
             'tests/human_subtile/run-diagonal.py', 'tests/human_subtile/probe.dm',
             'tests/human_subtile/native_1688/windows.py',
             'tests/human_subtile/native_1688/owned_job.py',
@@ -2938,7 +2940,7 @@ SUITES = {
         'code/game/objects/structures/window.dm',
         'code/modules/1713/machinery/modular_vehicles/frame.dm',
         'code/modules/1713/structures.dm', 'tests/save_movement/source_adapter.py',
-        'tests/human_subtile/scheduler_core_draft.dm', 'tests/human_subtile/run-npc.py',
+        'tests/human_subtile/scheduler_core_draft.dm', 'tests/human_subtile/run-npc.py', 'scripts/source_export.py',
         'tests/human_subtile/run-diagonal.py', 'tests/human_subtile/run.py',
         'tests/human_subtile/probe.dm', 'scripts/native_fixture.py',
         'tests/wildlife_arrival/')},
@@ -2951,7 +2953,7 @@ SUITES = {
             'code/game/mob/living/simple_animal/simple_animal.dm',
             'code/game/mob/living/carbon/human/human.dm',
             'code/game/mob/living/carbon/human/human_life.dm',
-            'tests/human_subtile/run-npc.py', 'tests/human_subtile/run-diagonal.py',
+            'tests/human_subtile/run-npc.py', 'tests/human_subtile/run-diagonal.py', 'scripts/source_export.py',
             'tests/human_subtile/run.py', 'tests/human_subtile/probe.dm',
             'scripts/native_fixture.py', 'tools/byond/version.json',
             'tests/movement_save_chunks/human_spatial_run.py',
@@ -3956,7 +3958,7 @@ SUITES = {
                   'code/modules/1713/oil_fires.dm', 'code/modules/1713/fire_storeys.dm', 'tests/storey_fire_burn/',
                   'icons/obj/firefighting.dmi', 'tests/sprites/create_firefighting.py')},
     'voice_chat': {'files': ('tests/voice_chat/test_voice_chat.py',),
-        'paths': ('tests/voice_chat/', 'code/modules/voice/')},
+        'paths': ('tests/voice_chat/', 'code/modules/voice/', 'code/modules/client/client_procs.dm', 'code/modules/client/team_ooc.dm')},
     'launcher_presence': {'files': ('tests/launcher_presence/test_launcher_presence.py',),
         'paths': ('tests/launcher_presence/', 'code/modules/launcher_presence/')},
     'ahelp_tickets': {'files': ('tests/ahelp_tickets/test_ahelp_tickets.py',),
@@ -4407,6 +4409,9 @@ SUITES = {
             'code/modules/1713/firefighting_water.dm',
             'code/modules/1713/firefighting_pump.dm',
             'code/game/objects/items/stacks/sheets/leather.dm')},
+    # Exports of committed source with its submodules, for native runners and prepared packets.
+    'source_export': {'files': ('tests/source_export/test_source_export.py',),
+        'paths': ('tests/source_export/', 'scripts/source_export.py', 'scripts/dme_sources.py')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

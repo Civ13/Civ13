@@ -92,6 +92,31 @@ class BattleMapswapTests(unittest.TestCase):
         battle_mapswap.rotate(self.region, 'berlin', runner)
         self.assertIn(['git', 'checkout', '--force', '--detach', REVISION], [argv for argv, _ in runner.calls])
 
+    def test_rotate_fills_the_submodules_of_its_worktree(self):
+        class WithSubmodule(FakeRunner):
+            broken = False
+
+            def __call__(self, argv, cwd, timeout):
+                if argv[1:3] == ['submodule', 'update'] and self.broken:
+                    self.calls.append((list(argv), Path(cwd)))
+                    return 124, 'Could not resolve host'
+                answer = FakeRunner.__call__(self, argv, cwd, timeout)
+                if argv[1:3] == ['worktree', 'add']:
+                    (Path(argv[5]) / '.gitmodules').write_text('[submodule "core"]\n')
+                return answer
+
+        runner = WithSubmodule()
+        battle_mapswap.rotate(self.region, 'karak', runner)
+        update = (['git', 'submodule', 'update', '--init', '--recursive', '--force'], self.root / '.rotation' / 'battle')
+        self.assertLess(runner.calls.index(update), [argv[-1] for argv, _ in runner.calls].index('region.dme'))
+        (self.region / 'region.dmb').write_bytes(b'old dmb')
+        runner = WithSubmodule()
+        runner.broken = True
+        with self.assertRaisesRegex(RuntimeError, 'submodule update failed, nothing was compiled'):
+            battle_mapswap.rotate(self.region, 'karak', runner)
+        self.assertNotIn('region.dme', [argv[-1] for argv, _ in runner.calls])
+        self.assertEqual(b'old dmb', (self.region / 'region.dmb').read_bytes())
+
     def test_rotate_follows_the_handover_build_slot(self):
         (self.region / 'data' / 'shard-host').mkdir(parents=True)
         (self.region / 'data' / 'shard-host' / 'build.json').write_text(json.dumps({'file': 'region.b.dmb'}))
@@ -241,6 +266,16 @@ class UpdateBetweenRoundsTests(unittest.TestCase):
         include, _, sg = self.update()
         self.assertIsNone(include, 'the same broken revision waits for a newer one')
         include, _, _ = self.update(host=FakeHost(self.region, latest='f' * 40))
+        self.assertEqual('maps\\1713\\karak.dmm', include)
+
+    def test_an_unreachable_submodule_is_tried_again_the_next_round(self):
+        sg = FakeShardGroup(self.root)
+        with mock.patch.object(sg, 'prepare_tree', side_effect=battle_mapswap.source_modules.ModulesUnavailable('no network')):
+            include, host, _ = self.update(sg=sg)
+        self.assertIsNone(include)
+        self.assertEqual([], host.builds)
+        self.assertEqual(('deferred', 'no network'), (self.round_update()['phase'], self.round_update()['error']))
+        include, _, _ = self.update()
         self.assertEqual('maps\\1713\\karak.dmm', include)
 
     def test_round_update_preserves_build_pair_when_dmb_replace_fails(self):

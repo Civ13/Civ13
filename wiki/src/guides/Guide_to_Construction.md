@@ -1707,12 +1707,8 @@ randomly selected upon construction.
 <b>Marble checkerboard</b></td>
 <td><img src="../images/floor_marble_checkerboard_reverse.png" title="1 marble"></td><td>
 <b>Reverse marble checkerboard</b></td>
-<td><img src="../images/floor_marble_checkerboard_pink.png" title="1 marble"></td><td>
-<b>Pink marble checkerboard</b></td>
-</tr>
-<tr>
-<td><img src="../images/floor_marble_checkerboard_pink_reverse.png" title="1 marble"></td><td>
-<b>Reverse pink marble checkerboard</b></td>
+<td><img src="../images/floor_plain_pink_marble.png" title="1 marble"></td><td>
+<b>Plain pink marble</b></td>
 </tr>
 </tbody>
 </table>
