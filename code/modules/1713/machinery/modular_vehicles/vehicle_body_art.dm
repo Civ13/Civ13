@@ -196,7 +196,7 @@
 		if (L.body_side_code("left", "c") == "w" && R.body_side_code("right", "c") == "w")
 			var/walled = FALSE
 			for (F as anything in last)
-				if (F.w_front[1] != "" || (F.w_back[6] && F.w_back[1] == "c_door") || (F.loc && (locate(/obj/structure/table/carboot) in F.loc)))
+				if (F.w_front[1] != "" || (F.w_back[6] && F.w_back[1] == "c_door") || (F.loc && (storey_locate(/obj/structure/table/carboot, F.loc, F))))
 					walled = TRUE
 			for (F as anything in seats)
 				if (F.w_back[1] != "")
