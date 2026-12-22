@@ -46,8 +46,8 @@
 /proc/extraction_needs_text(list/needs)
 	var/list/parts = list()
 	for (var/key in needs)
-		if (key == "EUR" || key == "GBP")
-			parts += extraction_money_text(key, needs[key])
+		if (real_currencies()[key])
+			parts += currency_text(key, needs[key])
 			continue
 		var/path = text2path(key)
 		if (path == /obj/item/extraction_salvage)
@@ -58,20 +58,20 @@
 	return jointext(parts, ", ")
 
 // Finds what pays for `needs` among the room's own uninsured roots.
-// Returns list("take" = stack -> count, "sold" = items, "change" = currency -> face) or null.
+// Returns list("take" = stack -> count, "sold" = items, "money" = change of the cash box) or null.
 /// Works out how to pay the needs list from the items in S's home. Returns a payment plan list, or null when it cannot be covered.
 /obj/map_metadata/extraction_survival/proc/room_payment(datum/extraction_session/S, list/needs)
 	var/list/take = list()
 	var/list/sold = list()
-	var/list/change = list()
+	var/list/money = list()
 	var/list/roots = home_roots(S)
 	for (var/key in needs)
 		var/count = needs[key]
-		if (key == "EUR" || key == "GBP")
-			var/list/plan = extraction_payment_plan(money_roots(S, key), count)
+		if (real_currencies()[key])
+			var/list/plan = money_payment(S, key, count)
 			if (!plan) return null
 			for (var/note in plan["take"]) take[note] = plan["take"][note]
-			if (plan["change"]) change[key] = plan["change"]
+			money += plan["money"]
 			continue
 		var/path = text2path(key)
 		if (path == /obj/item/extraction_salvage)
@@ -87,17 +87,7 @@
 					take[I] = min(I.amount, count)
 					count -= take[I]
 		if (count > 0) return null
-	return list("take" = take, "sold" = sold, "change" = change)
-
-/// Creates the change notes owed by payment. Returns a list of items, or null when the notes cannot be made.
-/obj/map_metadata/extraction_survival/proc/room_change_notes(list/payment)
-	. = list()
-	for (var/currency in payment["change"])
-		var/list/notes = extraction_make_notes(currency, payment["change"][currency])
-		if (!notes)
-			for (var/obj/item/I in .) qdel(I)
-			return null
-		. += notes
+	return list("take" = take, "sold" = sold, "money" = money)
 
 /// Returns TRUE when H can still use a room quote: same profile digest, same stash and not yet expired.
 /obj/map_metadata/extraction_survival/proc/room_quote_current(mob/living/human/H, digest, expires)
@@ -125,14 +115,11 @@
 	var/expires = world.time + 2 MINUTES
 	if (!confirm_trade(H, "Safe house rooms", "Build the [lowertext(spec["name"])] to level [level] for [extraction_needs_text(needs)]? [spec["about"]]") || !room_quote_current(H, digest, expires)) return FALSE
 	var/list/payment = room_payment(S, needs)
-	var/list/change = payment ? room_change_notes(payment) : null
-	if (!change) return FALSE
+	if (!payment) return FALSE
 	var/list/old_rooms = S.profile["rooms"]
 	var/list/rooms = islist(old_rooms) ? old_rooms.Copy() : list()
 	rooms[room] = level
-	if (!trader_commit(S, payment["take"], payment["sold"], change, 0, list("rooms" = rooms)))
-		for (var/obj/item/I in change) qdel(I)
-		return FALSE
+	if (!trader_commit(S, payment["take"], payment["sold"], list(), 0, list("rooms" = rooms), payment["money"])) return FALSE
 	to_chat(H, "The [lowertext(spec["name"])] is now level [level]. Stash capacity: [S.capacity()].")
 	return TRUE
 
@@ -205,7 +192,7 @@
 		var/list/recipe = extraction_safehouse_recipes()[recipe_id]
 		if (extraction_room_level(S.profile, recipe["room"]) >= recipe["level"]) options["Make [recipe["label"]] ([extraction_needs_text(recipe["inputs"])], [recipe["minutes"]] min)"] = list("start", recipe_id)
 	if (length(S.profile["jobs"])) options["Collect finished work"] = list("collect")
-	var/list/choice = options[WWinput(H, "[jointext(lines, ". ")]. Rooms are paid for with what is in your room. Stash capacity: [S.capacity()].", "Safe house rooms", "Cancel", options + list("Cancel"))]
+	var/list/choice = options[WWinput(H, "[jointext(lines, ". ")]. Rooms are paid for with what is in your room and cash box. Stash capacity: [S.capacity()].", "Safe house rooms", "Cancel", options + list("Cancel"))]
 	if (!islist(choice) || !supply_access(H)) return
 	switch (choice[1])
 		if ("upgrade") room_upgrade(H, choice[2])

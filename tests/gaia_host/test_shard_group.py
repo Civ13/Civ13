@@ -4122,6 +4122,54 @@ class HandoverTests(unittest.TestCase):
         self.assertEqual([extra for _, action, extra in self.actions if action == 'handover_save'],
                          [{'skip_save_if_unplayed': '1'}])
 
+    BARE = 'ALLOWED_GAMEMODES ALL\nSKIP_PERSISTENCE_SAVING\n'
+
+    def bare_config(self, host, checkout=0):
+        """git puts the repository's own config.txt back; the full checkout ends with the given code."""
+        config, run = Path(host.config['repository']) / 'config' / 'config.txt', self.machine.run
+
+        def git(argv, cwd=None, **more):
+            if argv[1:3] == ['checkout', '--force'] and Path(cwd) == Path(host.config['repository']):
+                config.write_text(self.BARE, encoding='utf-8')
+                if '--detach' in argv:
+                    return checkout, 'unable to unlink old savestream.dll' if checkout else ''
+                return 0, ''
+            return run(argv, cwd=cwd, **more)
+        self.machine.run = git
+        return config
+
+    def test_a_checkout_that_stops_halfway_keeps_the_region_saving(self):
+        # Gaia (2026-12-21): the file step failed on a loaded DLL after git had put the repository's
+        # config.txt back, and the next world started with saving off.
+        group, host = self.staged()
+        config = self.bare_config(host, checkout=1)
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
+        self.assertIn('savestream.dll', host.read_state()['checkout_warning'])
+        self.assertIn('ALLOWED_GAMEMODES PERSISTENCE', config.read_text(encoding='utf-8'))
+        self.assertFalse(shard_group.saving_turned_off(group, group['regions'][0], Path(host.config['repository'])))
+
+    def test_a_standby_never_starts_from_a_bare_config(self):
+        _group, host = self.staged()
+        config = self.bare_config(host)
+        config.write_text(self.BARE, encoding='utf-8')
+        boot, seen = self.machine.start_standby, []
+        self.machine.start_standby = lambda dmb, port: (seen.append(config.read_text(encoding='utf-8')), boot(dmb, port))[1]
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
+        self.assertIn('#SKIP_PERSISTENCE_SAVING', seen[0].splitlines())
+
+    def test_settings_that_turn_saving_off_stop_the_handover(self):
+        _group, host = self.staged()
+        self.bare_config(host)
+        started = []
+        self.machine.start_standby = lambda dmb, port: started.append(dmb)
+        with mock.patch.object(shard_group, 'region_mode_config'):
+            host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'failed', host.read_state())
+        self.assertEqual(started, [])
+        self.assertIn(self.LIVE, self.machine.up)
+
     def test_unplayed_world_still_saves_while_it_holds_a_level_open(self):
         # Gaia, 2026-12-04: the running world kept 2.sav open from its load, so moving the
         # last save failed on its lock file. Saving lets go of the files first.

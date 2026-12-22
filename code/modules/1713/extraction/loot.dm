@@ -1,4 +1,5 @@
 // First-access tables use integer basis points and bounded, explicit outcomes.
+// Money outcomes also carry "amount", the size of the stack.
 /datum/extraction_loot_pool
 	var/slots
 	var/chance
@@ -10,19 +11,19 @@
 			if ("ammunition")
 				slots = 2
 				chance = 8000
-				outcomes = list(list("type" = "/obj/item/ammo_magazine/m9beretta", "rarity" = "common", "weight" = 900, "quantity" = 2), list("type" = "/obj/item/weapon/key/extraction_room", "rarity" = "rare", "weight" = 100, "quantity" = 1))
+				outcomes = list(list("type" = "/obj/item/ammo_magazine/m9beretta", "rarity" = "common", "weight" = 900, "quantity" = 2), list("type" = "/obj/item/weapon/key/extraction_room", "rarity" = "rare", "weight" = 100, "quantity" = 1), list("type" = "/obj/item/stack/money/modern/rub1000", "rarity" = "common", "weight" = 120, "quantity" = 1, "amount" = 1), list("type" = "/obj/item/stack/money/modern/usd20", "rarity" = "rare", "weight" = 40, "quantity" = 1, "amount" = 1))
 			if ("workshop")
 				slots = 3
 				chance = 7500
-				outcomes = list(list("type" = "/obj/item/extraction_salvage", "rarity" = "common", "weight" = 900, "quantity" = 1), list("type" = "/obj/item/weapon/attachment/scope/adjustable/advanced/reddot", "rarity" = "rare", "weight" = 100, "quantity" = 1))
+				outcomes = list(list("type" = "/obj/item/extraction_salvage", "rarity" = "common", "weight" = 900, "quantity" = 1), list("type" = "/obj/item/weapon/attachment/scope/adjustable/advanced/reddot", "rarity" = "rare", "weight" = 100, "quantity" = 1), list("type" = "/obj/item/stack/money/modern/rub500", "rarity" = "common", "weight" = 120, "quantity" = 1, "amount" = 3), list("type" = "/obj/item/stack/money/modern/gold", "rarity" = "rare", "weight" = 25, "quantity" = 1, "amount" = 1))
 			if ("armory")
 				slots = 1
 				chance = 3500
-				outcomes = list(list("type" = "/obj/item/weapon/gun/projectile/pistol/m9beretta", "rarity" = "rare", "weight" = 950, "quantity" = 1), list("type" = "/obj/item/weapon/attachment/scope/adjustable/advanced/reddot", "rarity" = "exceptional", "weight" = 50, "quantity" = 1))
+				outcomes = list(list("type" = "/obj/item/weapon/gun/projectile/pistol/m9beretta", "rarity" = "rare", "weight" = 950, "quantity" = 1), list("type" = "/obj/item/weapon/attachment/scope/adjustable/advanced/reddot", "rarity" = "exceptional", "weight" = 50, "quantity" = 1), list("type" = "/obj/item/stack/money/modern/usd50", "rarity" = "rare", "weight" = 150, "quantity" = 1, "amount" = 2), list("type" = "/obj/item/stack/money/modern/rub5000", "rarity" = "rare", "weight" = 150, "quantity" = 1, "amount" = 2), list("type" = "/obj/item/stack/money/modern/gold", "rarity" = "rare", "weight" = 60, "quantity" = 1, "amount" = 2), list("type" = "/obj/item/stack/money/modern/bitcoin", "rarity" = "exceptional", "weight" = 15, "quantity" = 1, "amount" = 1))
 			if ("supplies")
 				slots = 3
 				chance = 8500
-				outcomes = list(list("type" = "/obj/item/stack/material/cloth", "rarity" = "common", "weight" = 250, "quantity" = 2), list("type" = "/obj/item/stack/material/rope", "rarity" = "common", "weight" = 200, "quantity" = 2), list("type" = "/obj/item/stack/material/steel", "rarity" = "common", "weight" = 200, "quantity" = 2), list("type" = "/obj/item/stack/material/wood", "rarity" = "common", "weight" = 200, "quantity" = 2), list("type" = "/obj/item/weapon/reagent_containers/glass/barrel/jerrycan/gasoline", "rarity" = "rare", "weight" = 150, "quantity" = 1))
+				outcomes = list(list("type" = "/obj/item/stack/material/cloth", "rarity" = "common", "weight" = 250, "quantity" = 2), list("type" = "/obj/item/stack/material/rope", "rarity" = "common", "weight" = 200, "quantity" = 2), list("type" = "/obj/item/stack/material/steel", "rarity" = "common", "weight" = 200, "quantity" = 2), list("type" = "/obj/item/stack/material/wood", "rarity" = "common", "weight" = 200, "quantity" = 2), list("type" = "/obj/item/weapon/reagent_containers/glass/barrel/jerrycan/gasoline", "rarity" = "rare", "weight" = 150, "quantity" = 1), list("type" = "/obj/item/stack/money/modern/rub100", "rarity" = "common", "weight" = 150, "quantity" = 1, "amount" = 6), list("type" = "/obj/item/stack/money/modern/rub1000", "rarity" = "rare", "weight" = 60, "quantity" = 1, "amount" = 2))
 	proc/valid()
 		if (!isnum(slots) || round(slots) != slots || slots < 1 || slots > 4 || !isnum(chance) || round(chance) != chance || chance < 0 || chance > 10000 || !islist(outcomes) || outcomes.len < 1 || outcomes.len > 16) return FALSE
 		var/datum/extraction_equipment_codec/C = new
@@ -32,7 +33,7 @@
 			if (!islist(outcome) || !istext(outcome["type"]) || !C.supported(text2path(outcome["type"])) || !(outcome["rarity"] in list("common", "rare", "exceptional"))) return FALSE
 			var/weight = outcome["weight"]
 			var/quantity = outcome["quantity"]
-			if (!isnum(weight) || round(weight) != weight || weight < 1 || weight > 10000 || !isnum(quantity) || round(quantity) != quantity || quantity < 1 || quantity > 2) return FALSE
+			if (!isnum(weight) || round(weight) != weight || weight < 1 || weight > 10000 || !isnum(quantity) || round(quantity) != quantity || quantity < 1 || quantity > 2 || !extraction_loot_amount_valid(outcome)) return FALSE
 			total += weight
 		return total <= 10000
 	proc/draw(maximum)
@@ -60,6 +61,12 @@
 					result += list(outcome.Copy())
 					break
 		return result
+
+/// Returns TRUE when a loot outcome has no amount, or is money with a stack size of 1 to 500.
+/proc/extraction_loot_amount_valid(list/outcome)
+	var/amount = outcome["amount"]
+	if (isnull(amount)) return TRUE
+	return !!extraction_currency_notes()[text2path(outcome["type"])] && isnum(amount) && round(amount) == amount && amount >= 1 && amount <= 500
 
 /obj/effect/extraction_loot_marker
 	name = "sealed salvage container"
@@ -207,11 +214,15 @@
 			if (!islist(plan) || plan.len > 4) throw EXCEPTION("Invalid loot plan")
 			for (var/list/outcome in plan)
 				var/path = text2path(outcome["type"])
-				if (!M.codec.supported(path) || !isnum(outcome["quantity"]) || outcome["quantity"] < 1 || outcome["quantity"] > 2 || round(outcome["quantity"]) != outcome["quantity"]) throw EXCEPTION("Invalid loot outcome")
+				if (!M.codec.supported(path) || !isnum(outcome["quantity"]) || outcome["quantity"] < 1 || outcome["quantity"] > 2 || round(outcome["quantity"]) != outcome["quantity"] || !extraction_loot_amount_valid(outcome)) throw EXCEPTION("Invalid loot outcome")
 				for (var/i in 1 to outcome["quantity"])
 					if (!isnull(test_fail_constructor_after) && constructed.len >= test_fail_constructor_after) throw EXCEPTION("Injected loot construction failure")
 					var/obj/item/I = new path(null)
 					constructed += I
+					if (!isnull(outcome["amount"]))
+						var/obj/item/stack/money = I
+						money.amount = outcome["amount"]
+						money.update_icon()
 					if (!M.codec.set_raid_provenance(I, TRUE)) throw EXCEPTION("Loot graph rejected")
 					var/list/entry = M.record_item(I)
 					if (!entry) throw EXCEPTION("Loot serialization rejected")
@@ -294,7 +305,8 @@
 				var/list/nodes = graph["nodes"]
 				var/list/root = nodes[1]
 				var/list/scalars = root["scalars"]
-				options["[scalars["name"]] ([copytext(entry["id"],1,7)])"] = entry["id"]
+				var/count = extraction_currency_notes()[text2path(root["type"])] && scalars["amount"] > 1 ? "[scalars["amount"]] x " : ""
+				options["[count][scalars["name"]] ([copytext(entry["id"],1,7)])"] = entry["id"]
 			if (options.len)
 				var/choice = WWinput(H, "Take one generated item. This container does not restock during this raid.", name, "Cancel", options + list("Cancel"))
 				if (options[choice]) claim(M, H, options[choice])

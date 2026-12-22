@@ -315,11 +315,15 @@
 		if (D)
 			qdel(D)
 		return
+	pin_draught(H, D)
+	qdel(D)
+
+/// H lays draught D out on the berth, once nothing refuses it.
+/obj/structure/slipway/proc/pin_draught(mob/living/human/H, datum/ship_draught/D)
 	lay_draught(D)
 	faction_plan_laid_by(src, draught_code, H) // faction_plans.dm
 	log_game("[key_name(H)] laid out the ship sheet [D.name] ([D.hull_tiles()] tiles) on [src] at [x],[y],[z].")
 	to_chat(H, SPAN_NOTICE("You pin the sheet to the post and mark the [D.name] out on the berth. [status_text()] Bring the materials to the post or to any marked tile; more hands build her faster."))
-	qdel(D)
 
 // Builds piece index i of the draught on the berth.
 /// Returns the placement of piece i of plan P, or null when out of range.

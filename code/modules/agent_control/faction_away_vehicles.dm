@@ -12,7 +12,7 @@
 // A vehicle plan posted on the faction's work board (faction_plans.dm) comes
 // first: it is built as drawn, a land vehicle at an automobile workshop, a plane at
 // an aircraft hangar and a submarine at a submarine pen. The board says what one is
-// waiting for. Only when no land vehicle can be built do they design one.
+// waiting for. Ships are built at a slipway (faction_away_ships.dm). Only when no land vehicle can be built do they design one.
 //
 // The design: hold enough for the goods, an engine that burns a fuel the
 // faction has, pulling a quarter more than the loaded weight, and a tank for
@@ -29,7 +29,7 @@
 #define AWAY_WORKSHOP_SIGHT 10
 
 /datum/agent_character/disconnect/away
-	var/works_step // what the workshop needs: "sheet", "pay", "parts" or "roll out"
+	var/works_step // what the workshop needs: "sheet", "pay", "parts" or "roll out", or "turn" for a slipway
 	var/works_want // for "pay" the material key, for "parts" the part type
 	var/works_code // the design to lay down
 	var/turf/works_stand // where they stand at the workshop, so parts set down stay in reach
@@ -159,14 +159,19 @@
 
 /// TRUE when W builds sheets piece by piece, H can work it, and nothing private is being built in it.
 /datum/agent_character/disconnect/away/proc/workshop_usable(obj/structure/car_workshop/W)
+	if (istype(W, /obj/structure/slipway))
+		return slipway_usable(W) // faction_away_ships.dm
 	var/mob/living/human/H = body
 	if (QDELETED(W) || W.busy || storey_of(W) || !W.piece_projects || !(length(W.sheet_axes()) || W.sub_sheets()) || W.project || !W.allowed(H) || !site_open(W) || !length(workshop_stands(W)))
 		return FALSE
 	return !W.sheet_project || W.sheet_project_faction == H.civilization
 
 /// The tiles beside W to work from, nearest first, never in its bay.
-/datum/agent_character/disconnect/away/proc/workshop_stands(obj/structure/car_workshop/W)
+/datum/agent_character/disconnect/away/proc/workshop_stands(obj/structure/W)
 	. = fireside_tiles(W)
+	if (istype(W, /obj/structure/slipway))
+		. -= get_step(W, W.dir)
+		return
 	for (var/turf/T in .)
 		if (T.x > W.x && T.y > W.y)
 			. -= T
@@ -197,16 +202,27 @@
 
 /// What the stockpiles lack of all that building the sheet code takes, as text, or null when they hold it.
 /datum/agent_character/disconnect/away/proc/stores_lack(code)
-	var/datum/piece_plan/sheet/P = sheet_project_plan_for(code)
-	if (!P)
-		return "a sheet that can be read"
-	var/list/cost = P.total_cost()
-	cost["steel"] += cost["wheels"] // made from a steel each
-	cost -= "wheels"
+	var/list/cost
 	var/list/engines = list()
-	for (var/i in 1 to P.order.len)
-		engines += P.piece_engines(i)
-	qdel(P)
+	if (design_code_kind(code) == "SHIP")
+		var/datum/ship_draught/D = ship_draught_from_code(code)
+		if (!D)
+			return "a sheet that can be read"
+		var/datum/slipway_design/draught/ship = slipway_draught_plan(D)
+		cost = ship.total_cost()
+		for (var/i in 1 to ship.order.len)
+			engines += draught_piece_engines(ship, i)
+		qdel(ship) // and D with it
+	else
+		var/datum/piece_plan/sheet/P = sheet_project_plan_for(code)
+		if (!P)
+			return "a sheet that can be read"
+		cost = P.total_cost()
+		cost["steel"] += cost["wheels"] // made from a steel each
+		cost -= "wheels"
+		for (var/i in 1 to P.order.len)
+			engines += P.piece_engines(i)
+		qdel(P)
 	cost += engine_parts_total(engines)
 	var/list/stores = works_stores()
 	var/list/short = list()
@@ -259,15 +275,17 @@
 	return code && !stores_lack(code) && !W.sheet_project_refusal(H, code) ? code : null
 
 /// TRUE when a vehicle plan may be built at W: it is marked there, or for no workshop in particular.
-/proc/faction_plan_place_fits(list/row, obj/structure/car_workshop/W)
+/proc/faction_plan_place_fits(list/row, obj/structure/W)
 	if (!row["z"] || (row["x"] == W.x && row["y"] == W.y && row["z"] == W.z))
 		return TRUE
-	return row["z"] == W.z && !(locate(/obj/structure/car_workshop) in locate(row["x"], row["y"], row["z"])) // any storey: a marked workshop is a workshop on any storey
+	var/turf/marked = locate(row["x"], row["y"], row["z"])
+	// any storey: a marked workshop is a workshop on any storey
+	return row["z"] == W.z && !(locate(/obj/structure/car_workshop) in marked) && !(locate(/obj/structure/slipway) in marked) // any storey: as above
 
 /// Works out the next step at the faction's workshops. Returns TRUE when site is set.
 /datum/agent_character/disconnect/away/proc/find_vehicle_work()
 	SET_WEAK(work_spot, null)
-	for (var/obj/structure/car_workshop/W as anything in faction_presses())
+	for (var/obj/structure/W as anything in faction_presses() + faction_slipways())
 		if (!workshop_usable(W) || !workshop_step(W))
 			continue
 		SET_WEAK(work_spot, W)
@@ -277,6 +295,8 @@
 
 /// Sets works_step for W: what it needs next that this member can bring. Returns FALSE when there is nothing.
 /datum/agent_character/disconnect/away/proc/workshop_step(obj/structure/car_workshop/W)
+	if (istype(W, /obj/structure/slipway))
+		return slipway_step(W)
 	works_step = null
 	works_want = null
 	if (!W.sheet_project)
@@ -288,14 +308,17 @@
 	if (W.project_finished())
 		works_step = "roll out"
 		return TRUE
-	var/list/parts = engine_parts_total(W.sheet_piece_engines(W.project_done + 1))
+	return works_bring(W, engine_parts_total(W.sheet_piece_engines(W.project_done + 1)), W.project_needed())
+
+/// Sets works_step for the next piece at W, which takes parts from its fitter and the materials in needed. Returns FALSE when this member can bring nothing for it.
+/datum/agent_character/disconnect/away/proc/works_bring(obj/structure/W, list/parts, list/needed)
 	for (var/part in parts)
 		if (works_parts_near(W, part) < parts[part])
 			works_step = "parts"
 			works_want = part
 			return !!find_works_item()
 	works_step = "pay"
-	for (var/key in W.project_needed())
+	for (var/key in needed)
 		works_want = key
 		if (find_works_item())
 			return TRUE
@@ -306,7 +329,7 @@
 	return istype(I, path) && I.part_is_metal()
 
 /// How many metal parts of this type lie at the workshop stand or are carried.
-/datum/agent_character/disconnect/away/proc/works_parts_near(obj/structure/car_workshop/W, part)
+/datum/agent_character/disconnect/away/proc/works_parts_near(obj/structure/W, part)
 	. = 0
 	var/turf/T = works_turf(W)
 	for (var/obj/item/I in (T ? T.contents : list()) + body.contents)
@@ -314,7 +337,7 @@
 			.++
 
 /// The tile they work from: the same one each time while it stays free.
-/datum/agent_character/disconnect/away/proc/works_turf(obj/structure/car_workshop/W)
+/datum/agent_character/disconnect/away/proc/works_turf(obj/structure/W)
 	var/list/stands = workshop_stands(W)
 	if (!(works_stand in stands))
 		works_stand = stands.len ? stands[1] : null
@@ -325,6 +348,8 @@
 	if (QDELETED(I) || has_failed(I))
 		return FALSE
 	switch (works_step)
+		if ("turn")
+			return is_tool(I, TOOL_WRENCH)
 		if ("sheet")
 			var/obj/item/ship_draught/S = I
 			return istype(S) ? (!S.draught_code || S.draught_code == works_code) : !!build_recipe(I, /obj/item/ship_draught)
@@ -359,7 +384,7 @@
 /// One step of vehicle building: fetch, walk to the workshop, then use it.
 /datum/agent_character/disconnect/away/proc/work_vehicle()
 	var/mob/living/human/H = body
-	var/obj/structure/car_workshop/W = work_spot
+	var/obj/structure/W = work_spot
 	if (tool && put_away_tool())
 		return
 	if (works_step == "roll out")
@@ -395,7 +420,7 @@
 		use_workshop(W)
 
 /// Does the step at the workshop in the background. Danger moves the worker, which ends it.
-/datum/agent_character/disconnect/away/proc/use_workshop(obj/structure/car_workshop/W)
+/datum/agent_character/disconnect/away/proc/use_workshop(obj/structure/W)
 	set waitfor = FALSE
 	busy = TRUE
 	try
@@ -414,13 +439,15 @@
 /// Returns TRUE when the step was done.
 /datum/agent_character/disconnect/away/proc/workshop_action(obj/structure/car_workshop/W)
 	var/mob/living/human/H = body
+	if (works_step == "parts")
+		var/obj/item/I = stock
+		SET_WEAK(stock, null)
+		return H.unEquip(I) && I.loc == get_turf(H)
+	if (istype(W, /obj/structure/slipway))
+		return slipway_action(W)
 	switch (works_step)
 		if ("sheet")
 			return draw_and_lay_down(W)
-		if ("parts")
-			var/obj/item/I = stock
-			SET_WEAK(stock, null)
-			return H.unEquip(I) && I.loc == get_turf(H)
 		if ("pay")
 			if (works_want == "wheels")
 				return fit_wheel(W)
@@ -440,18 +467,25 @@
 /// Draws the vehicle on a design sheet, made from the planks in hand if need be, and lays it down.
 /datum/agent_character/disconnect/away/proc/draw_and_lay_down(obj/structure/car_workshop/W)
 	var/mob/living/human/H = body
-	var/obj/item/ship_draught/S = blank_sheet_in_hand()
-	if (!S || S.loc != H || W.sheet_project_refusal(H, works_code))
+	var/obj/item/ship_draught/S = W.sheet_project_refusal(H, works_code) ? null : drawn_sheet_in_hand()
+	if (!S)
 		return FALSE
+	W.lay_down_sheet(H, S.draught_code, H.civilization)
+	SET_WEAK(stock, null)
+	stash_anywhere(S)
+	return TRUE
+
+/// The design sheet in hand with works_code drawn on it, or null.
+/datum/agent_character/disconnect/away/proc/drawn_sheet_in_hand()
+	var/obj/item/ship_draught/S = blank_sheet_in_hand()
+	if (!S || S.loc != body)
+		return null
 	if (!S.draught_code)
 		var/list/K = draught_kinds[design_code_kind(works_code)]
 		var/datum/D = call(K["read"])(works_code)
 		call(S, K["take"])(D)
 		qdel(D)
-	W.lay_down_sheet(H, S.draught_code, H.civilization)
-	SET_WEAK(stock, null)
-	stash_anywhere(S)
-	return TRUE
+	return S
 
 /// The design sheet in hand, made from the planks in hand if need be, or null.
 /datum/agent_character/disconnect/away/proc/blank_sheet_in_hand()
