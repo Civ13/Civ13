@@ -77,3 +77,7 @@ GLOBAL_LIST_INIT(bitflags, list((1<<0), (1<<1), (1<<2), (1<<3), (1<<4), (1<<5), 
 #define FULLSCREEN_OVERLAY_RESOLUTION_Y 11
 
 #define SSnano GLOB.nanomanager
+
+// Where an area is (/area/var/location).
+#define AREA_INSIDE 0
+#define AREA_OUTSIDE 1
