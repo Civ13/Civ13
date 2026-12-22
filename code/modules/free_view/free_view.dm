@@ -21,6 +21,7 @@
 // How a thing is drawn on a turned screen (way_drawn()).
 #define FREE_VIEW_LIES 1
 #define FREE_VIEW_STANDS 2
+#define FREE_VIEW_LYING_MAX 4000 // finished looks of lying pictures kept before starting afresh
 #define FREE_VIEW_REORDER 5 // degrees a view turns before the order of standing things is worked out again,
 #define FREE_VIEW_DRIFT 6 // and tiles its middle moves
 #define FREE_VIEW_DEPTH_TILES 64 // rows of tiles that order covers: more than a screen
@@ -239,7 +240,7 @@
 /// Gives the map's own rotation to the quarter next, and makes the pictures for it. The caller applies the rotation with the rest of its drawing.
 /datum/free_view/proc/cross(next)
 	quarter = next
-	clear_pictures()
+	clear_pictures(TRUE)
 	owner.camera_align_update(FALSE)
 	look_over(TRUE)
 	if (tip_left() || tip_to < 1)
@@ -271,6 +272,7 @@
 	for (var/image/I in texts)
 		run_text(I, angles, each)
 	draw_raised(angles, each)
+	beams_draw(angles, each)
 	draw_north()
 
 /// Returns the angles off the quarter that the rest of the leg in hand passes through, from now to its end; only one when nothing turns.
@@ -351,15 +353,24 @@
 // ---- The pictures ----
 /// A picture of a thing sent to one player by their turned view.
 /image/free_view_picture
+	var/turns = FALSE // TRUE for one made for the quarter the map had then
 
-/// Takes every picture off the player.
-/datum/free_view/proc/clear_pictures()
+/// Takes every picture off the player, or with crossing only those made for the quarter the map leaves: most of what stands looks the same from all four.
+/datum/free_view/proc/clear_pictures(crossing = FALSE)
+	var/list/kept = list()
 	if (owner && shown.len)
 		var/list/gone = list()
-		for (var/atom/A in shown)
-			gone += shown[A][FREE_PIC_IMAGE]
+		for (var/atom/A as anything in shown)
+			var/list/pic = shown[A]
+			if (crossing && pic[FREE_PIC_STANDS] && !pic[FREE_PIC_MODEL])
+				var/image/free_view_picture/I = pic[FREE_PIC_IMAGE]
+				if (!I.turns)
+					kept[A] = pic
+					continue
+			gone += pic[FREE_PIC_IMAGE]
 		owner.images -= gone
-	shown = list()
+	shown = kept
+	beams_update()
 	roofs_update(list())
 	clear_raised()
 
@@ -523,6 +534,7 @@
 	if (fresh.len)
 		owner.images += fresh
 	shown = kept
+	beams_update()
 	roofs_update(roofs_near)
 	// Walls and roofs change little: they are gone over again when the player moves or turns, and otherwise every third look.
 	if (tilted && (crossing || reorder || centre != raised_from || !(looks % 3)))
@@ -659,6 +671,8 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 	shown -= A
 	if (owner)
 		owner.images -= pic[FREE_PIC_IMAGE]
+	if (beams[A])
+		beams_update()
 
 /// Draws A at once, without waiting for the next look: it has just come into sight.
 /datum/free_view/proc/show_thing(atom/A)
@@ -674,6 +688,7 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 		run_picture(A, pic, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, list())
 	owner.images += pic[FREE_PIC_IMAGE]
 	shown[A] = pic
+	beams_update()
 	take_tree(A)
 
 /// Stands another system's picture I of A up in place of this view's own.
@@ -722,10 +737,36 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 		var/atom/movable/AM = A
 		if (AM.vis_contents.len)
 			I.vis_contents += AM.vis_contents
+			if (A.view_beam())
+				lamps_due += A
 	return I
 
-/// Returns the record of a picture of A, which lies on the ground, turned to lie as it does in the world.
+var/global/list/free_view_lying = null // lazy: "quarter,facing" = list(appearance = the finished look of its lying picture), shared by every player
+var/global/free_view_lying_count = 0 // looks kept in it
+
+/// Returns the record of a picture of A, which lies on the ground, turned to lie as it does in the world. Equal floors share one finished look: a hall has hundreds, and each change to a picture costs time.
 /datum/free_view/proc/lying_picture(atom/A)
+	var/look = A.appearance
+	var/facing = A.dir
+	var/shares = !A.opacity
+	if (shares && ismovable(A))
+		var/atom/movable/AM = A
+		shares = !AM.vis_contents.len
+	var/list/looks = null
+	if (shares)
+		var/key = "[quarter],[facing]"
+		LAZYINITLIST(free_view_lying)
+		looks = free_view_lying[key]
+		if (!looks)
+			looks = list()
+			free_view_lying[key] = looks
+		var/made = looks[look]
+		if (made)
+			var/image/free_view_picture/same = new
+			same.appearance = made
+			same.override = TRUE
+			same.loc = A
+			return list(same, look, facing, FALSE, 0, null)
 	var/image/I = picture_of(A)
 	I.icon = turned_ground_cut(A.icon, A.icon_state, A.dir)
 	I.icon_state = ""
@@ -741,7 +782,13 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 	var/matrix/T = A.transform ? matrix(A.transform) : matrix()
 	T.Turn(-quarter)
 	I.transform = T
-	return list(I, A.appearance, A.dir, FALSE, 0, null)
+	if (shares)
+		if (++free_view_lying_count > FREE_VIEW_LYING_MAX)
+			free_view_lying = null
+			free_view_lying_count = 0
+		else
+			looks[look] = I.appearance
+	return list(I, look, facing, FALSE, 0, null)
 
 /// Returns these overlays cut to the way they lie, their offsets turned with the picture they are on.
 /datum/free_view/proc/lying_overlays(list/pieces, facing)
@@ -768,18 +815,22 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 		var/list/model = tilt_model(A)
 		if (model)
 			return model_picture(A, model)
-	var/image/I = picture_of(A)
+	var/image/free_view_picture/I = picture_of(A)
 	var/list/size = free_view_icon_size(A.icon)
-	if (quarter)
-		if (A.view_keeps_picture())
-			I.dir = turn(A.dir, -quarter)
-		if (size[1] != 32)
+	if (A.view_keeps_picture())
+		I.turns = TRUE
+		I.dir = turn(A.dir, -quarter)
+	if (size[1] != 32)
+		I.turns = TRUE
+		if (quarter)
 			// A wide picture is set back to stand over the middle of its tile; that offset is the world's, and turned with it.
 			var/list/mid = free_view_screen_offset((size[1] - 32) / 2, 0, quarter)
 			I.pixel_w = mid[1] - (size[1] - 32) / 2
 			I.pixel_z = mid[2]
-		if (A.overlays.len)
-			I.overlays = standing_overlays(A.overlays)
+	if (A.overlays.len)
+		var/list/pieces = standing_overlays(A.overlays)
+		if (pieces)
+			I.overlays = pieces
 	if (owner.view_squash == 1 || isarea(A))
 		I.layer = depth_layer(A)
 	else
@@ -789,8 +840,15 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 		I.color = tilt_lit(A.color, tile_light(get_turf(A)))
 	return list(I, A.appearance, A.dir, TRUE, (size[2] - 32) / 2, null)
 
-/// Returns these overlays with their offsets kept to the screen, since the thing they are on stays upright.
+/// Returns these overlays with their offsets kept to the screen, since the thing they are on stays upright; null when none has an offset the map would turn.
 /datum/free_view/proc/standing_overlays(list/pieces)
+	var/moved = FALSE
+	for (var/image/piece as anything in pieces)
+		if (piece.pixel_x || piece.pixel_y)
+			moved = TRUE
+			break
+	if (!moved)
+		return null
 	. = list()
 	for (var/piece in pieces)
 		var/mutable_appearance/P = new(piece)
@@ -1041,6 +1099,7 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 #undef FREE_VIEW_COAST
 #undef FREE_VIEW_HOLD_MAX
 #undef FREE_VIEW_DEPTH
+#undef FREE_VIEW_LYING_MAX
 #undef FREE_VIEW_REORDER
 #undef FREE_VIEW_DRIFT
 #undef FREE_VIEW_DEPTH_TILES
