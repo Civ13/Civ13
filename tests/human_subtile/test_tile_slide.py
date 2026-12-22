@@ -117,7 +117,7 @@ class TileSlideContracts(unittest.TestCase):
         self.assertLess(refresh.index('update_fire(1)'), refresh.index('human_tile_slide_redraw()'))
         redraw = proc_body('human_tile_slide_redraw')
         self.assertIn('slide_elapsed(human_tile_slide_start, human_tile_slide_start_tod)', redraw)
-        self.assertIn('animate(src, pixel_w = 0, pixel_z = 0, time = left_time)', redraw)
+        self.assertIn('animate(src, pixel_w = 0, pixel_z = 0, time = left_time', redraw)
         self.assertIn('if (client ||', redraw)
         # Inside Move() the body is already on the next tile while the last step's slide
         # is still stored: redrawing that slide there drew the body a tile ahead.
@@ -130,6 +130,20 @@ class TileSlideContracts(unittest.TestCase):
         step = proc_body('human_tile_step_slide')
         self.assertIn('human_tile_slide_turf = loc', step)
         self.assertIn('human_tile_slide_turf = null', proc_body('human_tile_slide_release'))
+
+    def test_steps_not_walked_slide_too(self):
+        # A dodge (matt_combat.dm do_dodge, a plain step()) on a clientless body
+        # jumped a whole tile: every real one-tile step of such a body now slides.
+        moved = proc_body('human_tile_moved')
+        self.assertIn('human_tile_walking_step', moved)
+        self.assertIn('human_tile_step_slide((x - old_loc.x) * 32, (y - old_loc.y) * 32, HUMAN_TILE_PUSH_SLIDE)', moved)
+        human = (ROOT / 'code/game/mob/living/carbon/human/human.dm').read_text(encoding='utf-8')
+        body = human[human.index('/mob/living/human/Move()'):]
+        body = body[:body.index('\n/', 1)]
+        self.assertIn('human_tile_moved(old_location)', body)
+        walk = (ROOT / 'code/modules/agent_control/agent_movement.dm').read_text(encoding='utf-8')
+        self.assertLess(walk.index('H.human_tile_walking_step = TRUE'), walk.index('M.Move(n, d)'))
+        self.assertLess(walk.index('M.Move(n, d)'), walk.index('H.human_tile_walking_step = FALSE'))
 
     def test_old_slide_stalls_between_steps(self):
         steps = frame_steps(drawn_track(2.3, 30, carry=False))
