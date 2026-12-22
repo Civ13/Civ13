@@ -560,7 +560,7 @@ var/global/list/sea_noises
 #define EEL_REST_TIME (8 SECONDS)
 
 /mob/living/simple_animal/sea/reef_eel/death(gibbed, deathmessage)
-	prey = null
+	SET_WEAK(prey, null)
 	return ..(gibbed, deathmessage)
 
 /// Shows it tucked into the rock.
@@ -578,7 +578,7 @@ var/global/list/sea_noises
 	var/mob/living/L = source
 	if (istype(L) && sea_reach(L) && health > maxHealth * 0.4)
 		sea_bite(L, rand(melee_damage_lower, melee_damage_upper))
-	prey = null
+	SET_WEAK(prey, null)
 	rest_until = world.time + EEL_REST_TIME
 
 /mob/living/simple_animal/sea/reef_eel/sea_ai()
@@ -594,7 +594,7 @@ var/global/list/sea_noises
 		if (!den)
 			den = here
 	if (prey && (!sea_diver(prey) || storey_of(prey) != storey || get_dist(prey, den) > EEL_STRAY_LIMIT))
-		prey = null
+		SET_WEAK(prey, null)
 	if (!prey && world.time >= rest_until)
 		var/mob/living/M = null
 		var/best = EEL_LUNGE_RANGE + 1
@@ -602,18 +602,18 @@ var/global/list/sea_noises
 			if (sea_diver(D) && storey_of(D) == storey && get_dist(den, D) < best)
 				best = get_dist(den, D)
 				M = D
-		prey = M
+		SET_WEAK(prey, M)
 	if (prey)
 		unhide()
 		if (sea_reach(prey))
 			sea_bite(prey, rand(melee_damage_lower, melee_damage_upper))
-			prey = null
+			SET_WEAK(prey, null)
 			rest_until = world.time + EEL_REST_TIME
 			return
 		if (get_dist(src, den) < EEL_STRAY_LIMIT)
 			sea_step_toward(prey)
 		else
-			prey = null
+			SET_WEAK(prey, null)
 		return
 	// Back to the crevice and out of sight.
 	if (here != den)

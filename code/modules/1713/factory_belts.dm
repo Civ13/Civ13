@@ -139,11 +139,11 @@ var/global/list/factory_belt_moved = list()
 	if (drive && drive.drive_covers(src))
 		return TRUE
 	if (cache_drive)
-		drive = null
+		SET_WEAK(drive, null)
 	for (var/obj/structure/factory_drive/D in factory_powered_drives)
 		if (D.drive_covers(src))
 			if (cache_drive)
-				drive = D
+				SET_WEAK(drive, D)
 			return TRUE
 	return FALSE
 

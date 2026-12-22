@@ -437,6 +437,11 @@
 /obj/structure/mill/Destroy()
 	if (!istype(src, /obj/structure/mill/large))
 		cancel_hand_mill_batch()
+	else
+		if (current_material?.loc == src)
+			current_material.forceMove(get_turf(src)) // the unground grain is left behind
+		current_material = null
+		QDEL_NULL(current_work)
 	return ..()
 
 /obj/structure/mill/examine(mob/user, distance)
@@ -525,10 +530,7 @@
 				"<span class='notice'>You started helping produce \a [current_work.name].</span>",
 				"<span class='notice'>The grinding sounds became more frequent.</span>")
 	else
-		if (istype(src, /obj/structure/mill/large))
-			H.drop_item()
-			W.loc = null
-		else if (!H.transfer_held_item_to(W, src) || QDELETED(W) || W.loc != src)
+		if (!H.transfer_held_item_to(W, src) || QDELETED(W) || W.loc != src)
 			return
 		current_material = W
 		current_work = new P(null)

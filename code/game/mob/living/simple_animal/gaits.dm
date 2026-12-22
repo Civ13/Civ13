@@ -109,11 +109,12 @@ var/global/list/animal_gait_states = null
 
 /// Redraws the part of a ridden mount that covers its rider's legs from another sheet.
 /mob/living/simple_animal/proc/gait_cover(sheet, state)
-	if (!cover_overlay || !(ride && rider))
+	if (!cover_overlay)
 		return
 	overlays -= cover_overlay
 	cover_overlay = image("icon" = sheet, "icon_state" = state, "layer" = RIDER_LAYER + 0.01)
-	overlays += cover_overlay
+	if (ride && rider)
+		overlays += cover_overlay
 
 /mob/living/simple_animal/before_save()
 	gait_stop()

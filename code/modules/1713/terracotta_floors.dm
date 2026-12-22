@@ -143,7 +143,7 @@
 	if (!QDELETED(C))
 		qdel(C)
 	C = new(null)
-	C.target = src
+	SET_WEAK_ON(C, target, src)
 	tile_design_editor = C
 	painting_open_editor(user, C)
 	if (C.editing != user)

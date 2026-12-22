@@ -152,14 +152,6 @@
     "reason": "No non-null local writer: check_victim clears it and take_victim only relocates the mob. No proven blocker."
   },
   {
-    "owner": "/obj/item/weapon/plastique",
-    "field": "target",
-    "type": "/atom",
-    "path": "code/game/objects/items/weapons/explosives.dm",
-    "policy": "retained_fail_closed",
-    "reason": "afterattack argument shadows target; target = target writes the argument. Intended planted relationship needs review."
-  },
-  {
     "owner": "/obj/structure/multiz",
     "field": "target",
     "type": "/obj/structure/multiz",

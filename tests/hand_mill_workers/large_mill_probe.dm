@@ -91,3 +91,10 @@ var/large_mill_runtime_error = FALSE
 			flour_count++
 	large_mill_check(flour_count == 1 && barley_count == 1 && !M.current_work, "both paid batches yield exactly one correct product")
 	large_mill_check(M.completions.len == 2 && M.completions[2] >= start_second + 31, "the callback from before the save never finishes the fresh batch ([jointext(M.completions, ",")])")
+	// Grain in a mill that is destroyed while grinding is left on its tile.
+	var/obj/item/weapon/reagent_containers/food/snacks/grown/oat/O = new(get_turf(H))
+	large_mill_check(H.put_in_active_hand(O), "the miller holds oats for a third batch")
+	M.attackby(O, H)
+	large_mill_check(M.current_material == O && O.loc == M, "the grain being ground is inside the mill")
+	qdel(M)
+	large_mill_check(!QDELETED(O) && O.loc == mill_tile, "destroying the mill leaves its unground grain on the tile")
