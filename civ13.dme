@@ -184,6 +184,8 @@
 #include "code\modules\free_view\climb.dm"
 #include "code\modules\free_view\filming.dm"
 #include "code\modules\free_view\free_view.dm"
+#include "code\modules\free_view\models.dm"
+#include "code\modules\free_view\pits.dm"
 #include "code\modules\free_view\solid.dm"
 #include "code\modules\free_view\standing.dm"
 #include "code\modules\free_view\tilt.dm"

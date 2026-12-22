@@ -139,7 +139,13 @@
 				wall = under.loc
 				if (wall && wall.icon)
 					fresh += cover(piece, lying_picture(wall)[1], under.layer + TILT_PART / 4)
-	for (var/atom/A as anything in solids)
+	var/list/furniture = list()
+	for (var/atom/A as anything in shown)
+		if (tilt_model(A))
+			furniture += A
+	for (var/atom/A as anything in furniture + solids)
+		if (isturf(A))
+			continue
 		var/image/I = picture_of(A)
 		I.dir = A.dir
 		fresh += cover(list(null, null, 0, 0, 0, storey_of(A), null, null, tile_light(get_turf(A))), I, tilt_layer(A, storey_of(A), TILT_THINGS) + TILT_PART * 0.9, A)

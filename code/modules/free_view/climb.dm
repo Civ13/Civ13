@@ -7,7 +7,7 @@
 #define CLIMB_SLOPE "slope"
 #define CLIMB_LADDER "ladder"
 #define CLIMB_FLOOR "floor"
-#define CLIMB_TREADS 4 // steps on one tile
+#define CLIMB_TREADS 6 // steps on one tile
 #define CLIMB_LOW 12 // pixels that stairs rise which lead to no floor
 #define CLIMB_LADDER_OVER 5 // pixels a ladder stands over the floor it leads to
 #define CLIMB_RUN 8 // tiles one flight is followed for
@@ -41,7 +41,10 @@
 			return F.folded ? null : list(CLIMB_STEPS, 0, TILT_STOREY, tilt_way(S.dir), TRUE)
 		return list(S.is_ladder() && !tilt_steps_drawn(S) ? CLIMB_LADDER : CLIMB_STEPS, 0, (S.storey - S.from_storey) * TILT_STOREY, tilt_way(S.dir), TRUE)
 	if (istype(A, /obj/structure/multiz/ladder))
-		return list(CLIMB_LADDER, 0, TILT_STOREY, tilt_way(A.dir), TRUE)
+		var/obj/structure/multiz/ladder/L = A
+		if (L.istop)
+			return null
+		return list(tilt_steps_drawn(L) ? CLIMB_STEPS : CLIMB_LADDER, 0, TILT_STOREY, tilt_way(A.dir), TRUE)
 	if (istype(A, /obj/structure/multiz))
 		return tilt_flight(A, CLIMB_STEPS)
 	return null
@@ -212,7 +215,7 @@ var/global/list/tilt_climb_cache = null // lazy: picture and rows = that part of
 			var/up = low + (high - low) * i / CLIMB_TREADS
 			var/under = low + (high - low) * (i - 1) / CLIMB_TREADS
 			var/mid = -16 + (i - 0.5) * deep
-			var/icon/art = tilt_climb_art(A.icon, A.icon_state, (i - 1) * rows + 1, i * rows)
+			var/icon/art = tilt_climb_art(A.icon, A.icon_state, round((i - 1) * rows, 1) + 1, round(i * rows, 1))
 			var/list/far = free_view_screen_offset(fx * deep / 32, fy * deep / 32, quarter)
 			// The steps nearer the viewer are drawn later, and those over someone on the stairs in front of them.
 			var/order = ((seen & back) ? CLIMB_TREADS - i : i) * 0.02

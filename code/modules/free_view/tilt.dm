@@ -13,12 +13,15 @@
 #define TILT_LAYER 5
 #define TILT_ROWS 60 // most rows from the middle that are kept in order
 #define TILT_STUB 8 // pixels left of a wall that is cut away in front of the player
-#define TILT_FOOT 10 // how far a standing picture is raised, so its feet are on the middle of its tile
 #define TILT_RESCAN 20 // deciseconds a tile's walls and floors are kept for
 #define TILT_HALL 20 // tiles to the walls round a hall that is open to its roof
 #define TILT_HALL_STOREYS 4 // and the most storeys of galleries seen across it
-#define TILT_CUT 3 // rows in front of the player in which a building or wall of one storey hides them,
-#define TILT_CUT_STOREYS 3 // and the storeys more that are looked for, at two rows each
+#define TILT_CUT 4 // rows in front of the player in which a building or wall of one storey hides them,
+#define TILT_CUT_STOREYS 3 // and the storeys more that are looked for, at TILT_CUT_MORE rows each
+#define TILT_CUT_MORE 3
+#define TILT_DOOR 42 // pixels a door is tall in its wall,
+#define TILT_PANE 38 // and a window,
+#define TILT_SILL 11 // which begins this far up
 #define TILT_RUN 40 // tiles a wall is cut away along
 #define TILT_SIDE 0.25 // how far a side must face the viewer to count, as the sine of its angle
 // Places in a raised tile's record.
@@ -58,7 +61,7 @@
 
 /// Returns how far up the screen A stands off the ground.
 /datum/free_view/proc/lift_of(atom/A)
-	return owner.view_squash == 1 ? 0 : TILT_FOOT + storey_of(A) * TILT_STOREY + tilt_on_table(A) + tilt_on_sofa(A) + on_climb(A)
+	return owner.view_squash == 1 ? 0 : TILT_FOOT + storey_of(A) * TILT_STOREY + tilt_on_table(A) + tilt_on_seat(A) + on_climb(A) - tilt_in_pit(A)
 
 /// Returns the layer of a picture of A on this screen.
 /datum/free_view/proc/tilt_layer(atom/A, storey, part)
@@ -385,7 +388,7 @@
 	if (abs(y) > TILT_SIDE)
 		near_ways += y > 0 ? NORTH : SOUTH
 	cut_whole = list()
-	for (var/k = 1 to TILT_CUT + 2 * TILT_CUT_STOREYS)
+	for (var/k = 1 to TILT_CUT + TILT_CUT_MORE * TILT_CUT_STOREYS)
 		for (var/across = -1 to 1)
 			var/turf/T = locate(round(centre.x + x * k + y * across, 1), round(centre.y + y * k - x * across, 1), centre.z)
 			if (!T || T == centre)
@@ -393,7 +396,7 @@
 			var/list/parts = site_parts(T)
 			if (!parts)
 				continue
-			if (k > TILT_CUT + 2 * parts[4])
+			if (k > TILT_CUT + TILT_CUT_MORE * parts[4])
 				continue
 			if (!isnull(reader.building_level(T)))
 				cut_whole[reader.buildings[T]] = TRUE
@@ -570,6 +573,13 @@
 		M.color = light
 		M.plane = FLOAT_PLANE
 		M.layer = FLOAT_LAYER
+		// The wall's face is a tile's picture drawn out to the wall's height, and its opening is only so tall.
+		var/list/size = free_view_icon_size(M.icon)
+		var/part_of = (pane ? TILT_PANE : TILT_DOOR) * 32 / (tall * size[2])
+		var/matrix/fit = matrix()
+		fit.Scale(1, part_of)
+		fit.Translate(0, (pane ? TILT_SILL * 32 / tall : 0) - size[2] / 2 * (1 - part_of))
+		M.transform = fit
 		I.overlays += M
 	return list(I, side, up, tall, part, storey, colour, lit_by, light)
 
@@ -607,10 +617,13 @@
 #undef TILT_LAYER
 #undef TILT_ROWS
 #undef TILT_STUB
-#undef TILT_FOOT
 #undef TILT_RESCAN
 #undef TILT_CUT
 #undef TILT_CUT_STOREYS
+#undef TILT_CUT_MORE
+#undef TILT_DOOR
+#undef TILT_PANE
+#undef TILT_SILL
 #undef TILT_RUN
 #undef TILT_SIDE
 #undef TILT_HALL

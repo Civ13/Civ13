@@ -9,19 +9,24 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
 - The ground's planes are turned, then squashed to `TILT_SQUASH` (0.625) of their height. With P for the two together, what
   stands gets the inverse of P about its foot, and a height is put in as the inverse of P times (0, height). It can't be a pixel
   offset, since the planes would turn and squash that too.
-- A storey is 40 pixels (`TILT_STOREY`). Walls, upper floors and roofs are plain in colour; doors and windows keep their
-  own picture on the wall's side.
+- A storey is 64 pixels (`TILT_STOREY`), two tiles, so a picture 64 pixels tall stays under the floor above.
+  Walls, upper floors and roofs are plain in colour; doors and windows keep their own picture on the wall's side.
 - Everything with a height is on `TILT_PLANE`, over the light and in order of depth (`tilt_layer()`). Each piece is coloured by
   the light of its own tile, and a wall's side by that of the tile it faces.
 - `tip.dm` tips the view from flat to tilted in one movement: `client.tilt_tip(how_far, time, stay)`, with 0 flat and 1 tilted.
   With `stay` it can be held part of the way or go back and forth, for filming. The flat pictures of walls, roofs and
   furniture lie on the raised ones and fade by half way.
-- Tables, sofas, boxes (lockers, machines), railings and ropes have a shape made from their own icon (`tilt_solid_types()`), so they
-  turn with the ground. Icons larger than a tile still face the viewer.
+- Tables, beds, sofas, chairs, boxes (lockers, machines), railings and ropes have a shape made from their own icon
+  (`tilt_solid_types()`), so they turn with the ground. A structure defined elsewhere asks for one with `tilt_shape`.
+- Things that flat faces don't suit, such as barrels and toilets, have sixteen pictures from all round (`models.dm`,
+  `icons/effects/tilt_models.dmi`), and the one that suits the bearing is shown. A structure defined elsewhere sets `tilt_icon`
+  and `tilt_state`. `tests/sprites/create_solid_models.py` draws them from solid models coloured by the 2D pictures. A thing
+  with neither faces the viewer.
 - Stairs, ramps and ladders climb the way their `dir` points (`climb.dm`). Stairs that lead to no floor are drawn as low steps.
   A floor with `deck_height` set, such as a stage, stands that many pixels up. Who and what is on any of these is lifted with it
   (`on_climb()`).
-- Hills and trenches are still flat.
+- A trench shows the sides that face the viewer (`pits.dm`), and who is in it stands that much lower.
+- Hills are still flat.
 
 ## What is cut away
 

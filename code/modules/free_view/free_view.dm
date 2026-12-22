@@ -27,11 +27,6 @@
 #define FREE_VIEW_AHEAD 200 // most different things whose turned pictures are sent before a turn
 #define FREE_VIEW_DEPTH 0.0005 // layers from the back of a screen to its front, between things on the same layer
 // Places in a picture's record (free_view.shown).
-#define FREE_PIC_IMAGE 1
-#define FREE_PIC_LOOK 2 // the thing's appearance it was made from
-#define FREE_PIC_DIR 3
-#define FREE_PIC_STANDS 4
-#define FREE_PIC_RISE 5 // pixels from the foot tile's middle up to the picture's middle
 
 /client/var/tmp/datum/free_view/free_view = null
 
@@ -268,7 +263,7 @@
 	for (var/atom/A in shown)
 		var/list/pic = shown[A]
 		if (pic[FREE_PIC_STANDS])
-			run_upright(pic[FREE_PIC_IMAGE], angles, each, pic[FREE_PIC_RISE], A.transform, sets, lift_of(A))
+			run_picture(A, pic, angles, each, sets)
 	for (var/mob/M in creatures)
 		run_upright(creatures[M], angles, each, 0, null, sets, lift_of(M))
 	for (var/image/I in texts)
@@ -289,8 +284,15 @@
 	for (var/k = 0 to pieces)
 		. += begin + (end - begin) * k / pieces
 
+/// Turns picture pic of A, which stands, upright through angles, each lasting each.
+/datum/free_view/proc/run_picture(atom/A, list/pic, list/angles, each, list/sets)
+	if (pic[FREE_PIC_MODEL])
+		run_model(A, pic, angles, each, sets)
+	else
+		run_upright(pic[FREE_PIC_IMAGE], angles, each, pic[FREE_PIC_RISE], A.transform, sets, lift_of(A))
+
 /// Turns picture I upright through angles, each lasting each. sets keeps the matrices, which every picture with the same foot shares: made one by one they took most of a turn's time.
-/datum/free_view/proc/run_upright(image/I, list/angles, each, rise, matrix/own, list/sets, lift = 0, list/alphas = null)
+/datum/free_view/proc/run_upright(image/I, list/angles, each, rise, matrix/own, list/sets, lift = 0, list/alphas = null, list/states = null)
 	var/plain = !own || (own.a == 1 && !own.b && !own.c && !own.d && own.e == 1 && !own.f)
 	var/key = "[rise],[lift]"
 	var/list/M = plain ? sets[key] : null
@@ -300,7 +302,7 @@
 			M += free_view_upright(angles[k], rise, plain ? null : own, squash_at(k), lift * tip_of(k))
 		if (plain)
 			sets[key] = M
-	free_view_run(I, M, each, alphas || (tips && I.loc && storey_of(I.loc) > view_storey ? tip_fade() : null))
+	free_view_run(I, M, each, alphas || (tips && I.loc && storey_of(I.loc) > view_storey ? tip_fade() : null), states)
 
 /// Keeps text I over something upright through angles, each lasting each, beside whatever else moves or fades it.
 /datum/free_view/proc/run_text(image/I, list/angles, each)
@@ -316,8 +318,20 @@
 	run_text(I, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0)
 
 /// Puts a screen object or picture at the first matrix and runs it through the rest, each lasting each. alphas: how opaque it is at each of them.
-/proc/free_view_run(thing, list/matrices, each, list/alphas = null)
+/proc/free_view_run(thing, list/matrices, each, list/alphas = null, list/states = null)
 	thing:transform = matrices[1]
+	if (states)
+		// A picture for every side (models.dm): the one that suits each step's end.
+		thing:icon_state = states[1]
+		if (alphas)
+			thing:alpha = alphas[1]
+		for (var/k = 2 to matrices.len)
+			var/clear = alphas ? alphas[k] : thing:alpha
+			if (k == 2)
+				animate(thing, transform = matrices[k], icon_state = states[k], alpha = clear, time = each)
+			else
+				animate(transform = matrices[k], icon_state = states[k], alpha = clear, time = each)
+		return
 	if (alphas)
 		thing:alpha = alphas[1]
 	if (matrices.len < 2)
@@ -455,7 +469,7 @@
 		for (var/turf/T2 as anything in tiles)
 			areas[T2.loc] = TRUE // for the rain and snow they draw
 	for (var/turf/at as anything in tiles + list(null))
-		var/list/here = !at ? areas : quarter ? at.contents + at : at.contents
+		var/list/here = !at ? areas : quarter || (tilted && istype(at, /turf/floor/trench)) ? at.contents + at : at.contents
 		if (at && (quarter || tilted))
 			for (var/obj/roof/R in at)
 				if (R.roof_overlay)
@@ -470,7 +484,8 @@
 			var/shape = tilted ? tilt_solid(A) : 0
 			if (shape)
 				solid_look(A, shape, seen, solid, angles, each, sets, fresh, gone, reorder)
-				continue
+				if (!isturf(A) || !quarter) // a trench's floor is turned as other floors are
+					continue
 			var/stands = way == FREE_VIEW_STANDS
 			var/list/had = shown[A]
 			if (had && had[FREE_PIC_LOOK] == A.appearance && had[FREE_PIC_DIR] == A.dir)
@@ -488,7 +503,7 @@
 				gone += had[FREE_PIC_IMAGE]
 			var/list/pic = stands ? standing_picture(A) : lying_picture(A)
 			if (stands)
-				run_upright(pic[FREE_PIC_IMAGE], angles, each, pic[FREE_PIC_RISE], A.transform, sets, lift_of(A))
+				run_picture(A, pic, angles, each, sets)
 			fresh += pic[FREE_PIC_IMAGE]
 			kept[A] = pic
 			take_tree(A)
@@ -614,7 +629,7 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 		return leaning && is_wet_weather_icon(A.icon_state) ? FREE_VIEW_STANDS : 0
 	if (isturf(A))
 		// Joined floors are sent turned by turned_ground_update() (naval/sea_view.dm); of the rest, only laid ones show which way they lie.
-		return quarter && free_view_turf_shows(A) ? FREE_VIEW_LIES : 0
+		return (quarter && free_view_turf_shows(A)) || (owner.view_squash != 1 && istype(A, /turf/floor/trench)) ? FREE_VIEW_LIES : 0
 	if (!ismovable(A) || (owner.creature_depth_shown && owner.creature_depth_shown[A]) || free_view_drawn_elsewhere(A))
 		return 0
 	if (owner.item_pile_images && owner.item_pile_images[A])
@@ -624,7 +639,7 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 		var/mob/living/human/H = owner.mob
 		if ((H.loft_under_blanks && H.loft_under_blanks[A]) || (H.loft_wall_blanks && H.loft_wall_blanks[A]))
 			return 0
-	if (!A.view_stands())
+	if (!A.view_stands() && !(owner.view_squash != 1 && tilt_model(A)))
 		return quarter || (owner.view_squash != 1 && tilt_solid(A)) ? FREE_VIEW_LIES : 0
 	return leaning || (quarter && !isitem(A)) ? FREE_VIEW_STANDS : 0
 
@@ -653,7 +668,7 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 		return
 	var/list/pic = way == FREE_VIEW_STANDS ? standing_picture(A) : lying_picture(A)
 	if (way == FREE_VIEW_STANDS)
-		run_upright(pic[FREE_PIC_IMAGE], angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, pic[FREE_PIC_RISE], A.transform, list(), lift_of(A))
+		run_picture(A, pic, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, list())
 	owner.images += pic[FREE_PIC_IMAGE]
 	shown[A] = pic
 	take_tree(A)
@@ -723,7 +738,7 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 	var/matrix/T = A.transform ? matrix(A.transform) : matrix()
 	T.Turn(-quarter)
 	I.transform = T
-	return list(I, A.appearance, A.dir, FALSE, 0)
+	return list(I, A.appearance, A.dir, FALSE, 0, null)
 
 /// Returns these overlays cut to the way they lie, their offsets turned with the picture they are on.
 /datum/free_view/proc/lying_overlays(list/pieces, facing)
@@ -746,6 +761,10 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 
 /// Returns the record of a picture of A, which stands on the ground. The client turns its facing with the map.
 /datum/free_view/proc/standing_picture(atom/A)
+	if (owner.view_squash != 1)
+		var/list/model = tilt_model(A)
+		if (model)
+			return model_picture(A, model)
 	var/image/I = picture_of(A)
 	var/list/size = free_view_icon_size(A.icon)
 	if (quarter)
@@ -763,7 +782,7 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 		I.plane = TILT_PLANE
 		I.appearance_flags |= KEEP_TOGETHER
 		I.color = tilt_lit(A.color, tile_light(get_turf(A)))
-	return list(I, A.appearance, A.dir, TRUE, (size[2] - 32) / 2)
+	return list(I, A.appearance, A.dir, TRUE, (size[2] - 32) / 2, null)
 
 /// Returns these overlays with their offsets kept to the screen, since the thing they are on stays upright.
 /datum/free_view/proc/standing_overlays(list/pieces)
@@ -1023,8 +1042,3 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 #undef FREE_VIEW_AHEAD
 #undef FREE_VIEW_LIES
 #undef FREE_VIEW_STANDS
-#undef FREE_PIC_IMAGE
-#undef FREE_PIC_LOOK
-#undef FREE_PIC_DIR
-#undef FREE_PIC_STANDS
-#undef FREE_PIC_RISE

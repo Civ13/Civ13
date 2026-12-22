@@ -73,21 +73,33 @@ var/tilt_runtime_error = FALSE
 	tilt_check(tilt_lit("#ff8040", "#808080") == rgb(128, 64, 32) && tilt_lit("#ff8040", "#ffffff") == "#ff8040" && tilt_lit(null, "#102030") == "#102030", "a colour in the light of its tile")
 
 	// ---- Furniture ----
-	for (var/kind in list(/obj/structure/table/wood, /obj/structure/closet/cabinet, /obj/structure/railing/built, /obj/structure/barricade/velvet_rope, /obj/structure/bed/chair/comfy/fancy_sofa/l))
+	for (var/kind in list(/obj/structure/table/wood, /obj/structure/closet/cabinet, /obj/structure/railing/built, /obj/structure/barricade/velvet_rope, /obj/structure/bed/chair/comfy/fancy_sofa/l, /obj/structure/bed/chair/wood, /obj/structure/bed/wood))
 		var/obj/O = new kind(here)
 		tilt_check(tilt_solid(O), "[kind] has a shape")
 		qdel(O)
-	for (var/kind in list(/obj/structure/bed/chair/wood, /obj/structure/oven/fireplace, /obj/item/weapon/wrench))
+	for (var/kind in list(/obj/structure/bed/chair/wheelchair, /obj/structure/bed/hammock, /obj/structure/oven/fireplace, /obj/item/weapon/wrench))
 		var/obj/O = new kind(here)
 		tilt_check(!tilt_solid(O), "[kind] has none")
 		qdel(O)
+	// ---- Things drawn from every side ----
+	tilt_check(tilt_model_side(0, 0) == 0 && tilt_model_side(90, 0) == 4 && tilt_model_side(350, 0) == 0 && tilt_model_side(-90, 0) == 12, "the picture follows the bearing round")
+	tilt_check(tilt_model_side(0, 90) == 4 && tilt_model_side(-10, 180) == 8, "and the way the thing faces")
+	var/list/named = icon_states('icons/effects/tilt_models.dmi')
+	var/list/models = tilt_models()
+	for (var/kind in models)
+		for (var/k = 0 to 15)
+			if (!("[models[kind][1]]-[k]" in named))
+				tilt_check(FALSE, "[kind] has picture [k]")
+	var/obj/structure/toilet/seen_round = new(here)
+	tilt_check(tilt_model(seen_round) && !tilt_solid(seen_round), "a toilet is drawn from every side")
+	qdel(seen_round)
 	var/obj/structure/bed/chair/comfy/fancy_sofa/sofa = new(here)
 	var/datum/free_view/S = new(null)
 	S.quarter = 0
 	for (var/d in cardinal)
 		sofa.dir = d
-		var/list/front = S.sofa_pieces(sofa, d, 0, 0)
-		var/list/rear = S.sofa_pieces(sofa, turn(d, 180), 0, 0)
+		var/list/front = S.seat_pieces(sofa, TILT_SHAPE_SOFA, d, 0, 0)
+		var/list/rear = S.seat_pieces(sofa, TILT_SHAPE_SOFA, turn(d, 180), 0, 0)
 		// Its record has the picture first and the part of the drawing order fifth.
 		var/covers = 0
 		for (var/list/piece in front)
@@ -111,9 +123,9 @@ var/tilt_runtime_error = FALSE
 	var/obj/structure/loft_stairs/built/flight = new(locate(3, 3, 1))
 	flight.dir = NORTH
 	var/list/steps = C.climb_pieces(flight, tilt_climb(flight), SOUTH, 0, 0)
-	tilt_check(steps.len == 8, "stairs seen from their foot are four treads and four fronts ([steps.len])")
+	tilt_check(steps.len == 12, "stairs seen from their foot are six treads and six fronts ([steps.len])")
 	steps = C.climb_pieces(flight, tilt_climb(flight), NORTH, 0, 0)
-	tilt_check(steps.len == 5, "and from behind, four treads and their back ([steps.len])")
+	tilt_check(steps.len == 7, "and from behind, six treads and their back ([steps.len])")
 	C.climbs[flight.loc] = flight
 	var/mob/living/human/tilt_probe/climber = new(flight.loc)
 	tilt_check(C.on_climb(climber) == TILT_STOREY / 2, "someone half way over them is half a storey up")
