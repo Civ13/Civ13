@@ -66,6 +66,7 @@
 		for(var/i = 0, i < 10, i++)
 			var/obj/effect/projectile/P = new impact_type(effect_loc)
 			if (istype(P))
+				P.shot_storey = loft_storey
 				P.activate(get_angle())
 
 /obj/item/projectile/shell/launch(atom/target, mob/user, obj/structure/cannon/modern/tank/launcher)

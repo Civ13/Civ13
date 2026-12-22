@@ -37,6 +37,9 @@
 #define TILT_SHAPE_STOOL 8 // the same with a thick back, as a toilet has
 #define TILT_SHAPE_PIT 9 // a trench: ground with its far sides in sight
 #define TILT_SHAPE_OWN 10 // the faces that its tilt_faces() lists
+// How a turned view draws a thing (way_drawn()).
+#define FREE_VIEW_LIES 1
+#define FREE_VIEW_STANDS 2
 // The record of a picture this view sends, list(FREE_PIC_...).
 #define FREE_PIC_IMAGE 1
 #define FREE_PIC_LOOK 2 // the thing's appearance it was made from

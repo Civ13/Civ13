@@ -102,7 +102,7 @@
 		return TRUE
 	// On itself, not on the tile: walls would hide a ring on a tile behind them.
 	var/image/I = image('icons/mob/screen/effects.dmi', src, "map_circle")
-	I.plane = HUD_PLANE
+	I.plane = client.map_mark_plane()
 	I.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM
 	I.mouse_opacity = 0
 	I.pixel_x = clamp(T.x - x, -7, 7) * world.icon_size - pixel_x

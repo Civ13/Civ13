@@ -1042,11 +1042,13 @@
 	if (ispath(muzzle_type) && !did_muzzle_effect)
 		var/obj/effect/projectile/M = PoolOrNew(muzzle_type, starting)
 		if (istype(M))
+			M.shot_storey = loft_storey
 			M.activate(get_angle())
 	if(!ispath(muzzle_type, /obj/effect/projectile/laser))
 		for(var/i = 0, i < 5, i++)
 			spawn (i * 0.3)
 				var/obj/effect/projectile/bullet/muzzle/gunsmoke/S = PoolOrNew(/obj/effect/projectile/bullet/muzzle/gunsmoke, starting)
+				S.shot_storey = loft_storey
 				S.activate(get_angle())
 	did_muzzle_effect = TRUE
 
@@ -1057,6 +1059,7 @@
 		var/obj/effect/projectile/P = PoolOrNew(tracer_type, starting)
 		if (istype(P))
 			var/px_dist = ((permutated.len - 1) * world.icon_size) + 16
+			P.shot_storey = loft_storey
 			P.activate(get_angle(), px_dist, starting)
 
 
@@ -1071,6 +1074,7 @@
 		for(var/i = 0, i < 5, i++)
 			var/obj/effect/projectile/P = PoolOrNew(impact_type, effect_loc)
 			if (istype(P))
+				P.shot_storey = loft_storey
 				P.activate(get_angle())
 
 

@@ -41,6 +41,7 @@
 
 /// Animates the effect fading and moving to end_x and end_y, then removes it when its lifetime ends.
 /obj/effect/projectile/proc/fade_out(end_x, end_y)
+	free_view_passing(src)
 	var/end_alpha = faded_alpha()
 	if (end_alpha != alpha || end_x != pixel_x || end_y != pixel_y)
 		animate(src, alpha = end_alpha, pixel_x = end_x, pixel_y = end_y, time = life_time, easing = SINE_EASING | EASE_OUT)

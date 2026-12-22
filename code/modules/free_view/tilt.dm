@@ -66,7 +66,7 @@
 
 /// Returns how far up the screen A stands off the ground.
 /datum/free_view/proc/lift_of(atom/A)
-	return owner.view_squash == 1 ? 0 : TILT_FOOT + hill_lift(A) + storey_of(A) * TILT_STOREY + tilt_on_table(A) + tilt_on_seat(A) + tilt_hang(A) + on_climb(A) - tilt_in_pit(A)
+	return owner.view_squash == 1 ? 0 : TILT_FOOT + hill_lift(A) + free_view_storey(A) * TILT_STOREY + A.view_flies() + tilt_on_table(A) + tilt_on_seat(A) + tilt_hang(A) + on_climb(A) - tilt_in_pit(A)
 
 /// Returns the layer of a picture of A on this screen.
 /datum/free_view/proc/tilt_layer(atom/A, storey, part)
@@ -667,7 +667,7 @@ var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its 
 /proc/tilt_floor_up(atom/A)
 	return istype(A, /obj/covers) && !A.density && storey_of(A) > 0 && !tilt_solid(A)
 
-/// Returns the same, worked out once a look: each look asks it of every floor several times.
+/// Returns whether A is a floor laid on an upper storey, worked out once a look: each look asks it of every floor several times.
 /datum/free_view/proc/floor_up(atom/A)
 	if (!istype(A, /obj/covers))
 		return FALSE

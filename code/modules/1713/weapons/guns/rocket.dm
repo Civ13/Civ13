@@ -629,6 +629,7 @@
 		return
 	for(var/i = 1, i <= 5, i++)
 		var/obj/effect/projectile/tracer/missile/P = new/obj/effect/projectile/tracer/missile(loc)
+		P.shot_storey = loft_storey
 		P.activate(get_angle(), pixel_x, pixel_y)
 
 /obj/item/projectile/shell/missile/heat

@@ -112,9 +112,12 @@
 	return list(
 		/obj/effect/bee_swarm,
 		/obj/effect/effect,
+		/obj/effect/expl_particles,
+		/obj/effect/explosion,
 		/obj/effect/falling_paper,
 		/obj/effect/fire,
 		/obj/effect/fire_smoke,
+		/obj/effect/sparks,
 		/obj/structure/bed/chair,
 		/obj/structure/vehicleparts/shipwheel)
 
