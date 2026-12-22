@@ -224,6 +224,9 @@ class TileSlideContracts(unittest.TestCase):
         self.assertLess(stride.index('owner.human_tile_walking_step = TRUE'), step)
         self.assertLess(step, stride.index('owner.human_tile_walking_step = FALSE'))
         self.assertLess(stride.index('owner.human_tile_walking_step = FALSE'), stride.index('human_tile_step_slide('))
+        dancing = (ROOT / 'code/game/mob/living/carbon/human/dancing.dm').read_text(encoding='utf-8')
+        perform = dancing[dancing.index('/obj/effect/dance_rig/proc/perform('):]
+        self.assertLess(perform.index('owner.human_tile_slide_claim()'), perform.index('while (run == me)'))
 
     def test_old_slide_stalls_between_steps(self):
         steps = frame_steps(drawn_track(2.3, 30, carry=False))
