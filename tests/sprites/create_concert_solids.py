@@ -10,6 +10,7 @@ of the tile's floor 64 pixels across and 40 up. Each stands where its flat pictu
 import argparse
 import sys
 
+from create_concert import CABLES, GELS, MICS
 from create_solid_models import CASE, DARK, INK, ROOT, STEEL, Picture, Solid, dmi_bytes
 
 SHEET = ROOT / "icons/obj/concert_tilt.dmi"
@@ -161,6 +162,43 @@ def flight_case():
     return s
 
 
+def open_case(gear):
+    """The same case with its lid standing up behind, and what create_concert.py shows in its foam."""
+    blue, side, steel, corner = (58, 70, 96), (48, 58, 80), (142, 146, 158), (206, 210, 218)
+    foam, low = (74, 76, 90), (50, 52, 62)
+    s = Solid(28, 22, 28, 2, 4)
+
+    def shell(x, y, z, last, base, top):
+        edge = (x in (0, 27)) + (y in (0, last)) + (z in (base, top - 1))
+        return corner if edge == 3 else steel if edge == 2 else side
+
+    s.box(0, 0, 2, 28, 18, 13, lambda x, y, z: shell(x, y, z, 17, 2, 13))
+    for z in range(10, 13):
+        for y in range(2, 16):
+            for x in range(2, 26):
+                s.set(x, y, z, None)
+    s.box(2, 2, 9, 26, 16, 10, foam)
+    s.box(0, 18, 12, 28, 22, 28, lambda x, y, z: corner if (x in (0, 27)) and z == 27 else steel if x in (0, 27) or z == 27 else side)
+    s.box(2, 18, 14, 26, 19, 26, low)
+    for x in (5, 19):
+        s.box(x, 0, 6, x + 4, 1, 10, (150, 154, 164)).box(x + 1, 0, 7, x + 2, 1, 8, INK)
+    for x in (3, 22):
+        for y in (3, 13):
+            s.box(x, y, 0, x + 3, y + 2, 2, INK)
+    if gear == "cables":
+        for x, tie in CABLES:
+            s.drum(x - 0.5, 9, 3.8, 5.5, 10, 13, lambda a, b, z, out: None if out < 0.4 else (72, 74, 86) if z == 12 else (40, 41, 50))
+            s.box(x - 1, 3, 10, x + 1, 7, 14, tie)
+        for x in MICS:
+            s.box(x - 2, 17, 16, x, 18, 21, (92, 95, 106)).box(x - 2, 17, 21, x, 18, 24, (214, 218, 226))
+    else:
+        for x, gel in GELS:
+            s.box(x - 2, 17, 16, x + 4, 18, 24, INK).box(x - 1, 17, 17, x + 3, 18, 23, gel)
+        for x in (5, 14, 23):
+            s.drum(x, 9, 3.6, 5, 10, 13, lambda a, b, z, out: (150, 164, 190) if out < 0.6 else (110, 113, 126) if out < 0.85 else (30, 31, 38))
+    return s
+
+
 def desk(name):
     """A mixing desk: a sloping top with its controls on it, on two legs."""
     pic = Picture.of("icons/obj/concert_wide.dmi", name)
@@ -206,6 +244,7 @@ THINGS = {
     "house_light": house_light,
     "drum_kit": drum_kit, "stage_keyboard": stage_keyboard, "dj_decks": dj_decks, "line_array": line_array, "truss_leg": truss_leg,
     "tower": speaker_tower, "amp_rack": amp_rack, "sub": subwoofer, "flight_case": flight_case,
+    "flight_case_cables": lambda: open_case("cables"), "flight_case_lamps": lambda: open_case("lamps"),
     "sound_desk": lambda: desk("sound_desk_on"), "light_desk": lambda: desk("light_desk_on"), "wedge": monitor,
 }
 

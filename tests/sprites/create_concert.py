@@ -335,6 +335,59 @@ def flight_case():
     return c
 
 
+# What lies in the foam of an open case, as (x across it, colour) from left to right.
+CABLES = ((6, (206, 92, 74)), (15, (92, 176, 168)), (24, (222, 178, 88)))
+MICS = (7, 13, 19, 25)
+GELS = ((5, (196, 92, 132)), (13, (222, 164, 84)), (21, (76, 152, 186)))
+FOAM, FOAM_LO = (58, 59, 70), (38, 39, 48)
+
+
+def open_case(gear):
+    """A flight case with its lid up: cables under microphones, or lamps under their colour filters."""
+    c = Pic()
+    body = (52, 60, 78)
+    c.box(2, 1, 29, 14, body)  # the lid, standing up behind
+    c.rect(4, 3, 27, 13, FOAM_LO)
+    c.box(2, 17, 29, 28, body)
+    c.rect(3, 13, 28, 18, FOAM)
+    c.rect(3, 13, 28, 13, INK)
+    for x in (2, 29):
+        c.rect(x, 1, x, 28, STEEL_LO)
+    c.rect(2, 1, 29, 1, STEEL)
+    c.rect(2, 19, 29, 19, STEEL)
+    c.rect(2, 28, 29, 28, STEEL_LO)
+    for x, y in ((2, 1), (28, 1), (2, 27), (28, 27)):
+        c.rect(x, y, x + 1, y + 1, STEEL_HI)
+    if gear == "cables":
+        for x in MICS:
+            c.rect(x - 1, 5, x, 6, STEEL_HI)
+            c.p(x, 6, STEEL)
+            c.rect(x - 1, 7, x, 10, CASE_HI)
+        for x, tie in CABLES:
+            c.disc(x + 0.5, 15.5, 4, INK, 2.6)
+            c.disc(x + 0.5, 15, 3.6, CASE_HI, 2)
+            c.disc(x + 0.5, 15, 1.6, INK, 0.8)
+            c.rect(x, 16, x + 1, 18, tie)
+    else:
+        for x, gel in GELS:
+            c.rect(x, 4, x + 5, 10, INK)
+            c.rect(x + 1, 5, x + 4, 9, gel)
+        for x in (7, 16, 25):
+            c.disc(x, 15.5, 3.8, INK, 2.8)
+            c.disc(x, 15.3, 3, STEEL_LO, 2)
+            c.disc(x, 15.3, 2, LAMP_OFF, 1.2)
+            c.p(x - 1, 15, STEEL_HI)
+    for x in (8, 22):
+        c.rect(x, 21, x + 2, 24, STEEL)
+        c.p(x + 1, 23, INK)
+    c.rect(13, 23, 18, 25, INK)
+    c.rect(14, 23, 17, 23, STEEL)
+    c.rect(5, 29, 7, 30, INK)
+    c.rect(24, 29, 26, 30, INK)
+    c.shadow(8, 23, 29)
+    return c
+
+
 def cable_ramp():
     c = Pic()
     c.rect(0, 10, 31, 21, INK)
@@ -1015,7 +1068,7 @@ def sheets():
             *aimed("mover", mover, 8),
             ("truss", 4, [truss(d in "EW").im for d in "SNEW"]), one("truss_side", truss_side()), one("truss_lid", truss_lid()),
             one("hazer", hazer(False)), one("hazer_on", hazer(True)),
-            one("flight_case", flight_case()), one("cable_ramp", cable_ramp()),
+            one("flight_case", flight_case()), *[one("flight_case_" + gear, open_case(gear)) for gear in ("cables", "lamps")], one("cable_ramp", cable_ramp()),
             one("stage_deck", stage_deck()), one("stage_lip", stage_lip()), one("dance_floor", dance_floor()),
             one("club_carpet", club_carpet()), one("crowd_barrier", crowd_barrier()),
             ("gallery_front", 4, gallery_front("all")), ("gallery_front_mid", 4, gallery_front("mid")),
