@@ -252,10 +252,17 @@
 			// A save the watchdog released may wake here; stop before another row.
 			if(operation.abandoned) throw EXCEPTION("World save was abandoned by the stall watchdog")
 		if(base && base.keeps_map)
-			// Whatever moved onto a cell the walk had passed, and what is linked to it.
-			drain_moving_save_roster(savefile)
-			sweep_uncaptured_animals(savefile)
-			sparse_cells += base.finish_save(savefile)
+			// Whatever moved onto a cell the walk had passed, and what is linked to
+			// it. Again until a whole turn adds no cell: somebody adrift in space
+			// goes on moving, and the count below is checked against the cells written.
+			var/passed
+			do
+				passed = base.passed_cells
+				drain_moving_save_roster(savefile)
+				sweep_uncaptured_animals(savefile)
+				base.finish_save(savefile)
+			while(base.passed_cells != passed)
+			sparse_cells += passed
 			if(plain) plain.forget(base.passed_index)
 		if(sparse_turf)
 			savefile["/sparse/cells"] << sparse_cells
@@ -264,8 +271,9 @@
 			else
 				log_startup_progress("	Sparse z-level [A]: [sparse_cells] of [world.maxx * world.maxy] cells differ from [sparse_turf].")
 			world.log << "World save: level [A] wrote [sparse_cells] cells in full and [plain ? plain.plain_cells : 0] as templates of [world.maxx * world.maxy]."
-		drain_moving_save_roster(savefile)
-		sweep_uncaptured_animals(savefile)
+		if(!base || !base.keeps_map) // done above, before the cells were counted
+			drain_moving_save_roster(savefile)
+			sweep_uncaptured_animals(savefile)
 		if(saving_skipped_wildlife.len)
 			log_startup_progress("	Z-level [A]: left out [saving_skipped_wildlife.len] wild animals where no player has been.")
 #ifdef CIV13_HUMAN_SPATIAL_EXPERIMENTAL

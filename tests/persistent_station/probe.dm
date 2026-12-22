@@ -445,14 +445,26 @@ var/global/datum/persistent_station_probe/persistent_station_probe = new
 	changed(B.loc)
 	for (var/mob/living/human/H in list(head, clerk, rider))
 		changed(H.loc)
+	// A door caught half way through its swing.
+	for (var/obj/structure/simple_door/door in world)
+		if (door.escape_dock || door.brig_cell || storey_of(door) || door.state || door.isSwitchingStates)
+			continue
+		door.health--
+		door.isSwitchingStates = TRUE
+		result["door"] = list(door.x, door.y, 0, door.health)
+		changed(door.loc)
+		break
 	// A room let half its air out.
 	var/datum/compartment/room = null
 	for (var/datum/compartment/other in compartment_rooms())
-		if (other.turfs.len > 20 && other.turfs.len < 60 && other.held_air && !other.breaches)
+		if (other.turfs.len > 20 && other.turfs.len < 60 && other.held_air && !other.breaches && length(other.room_alarms()))
 			room = other
 			break
 	room.settle()
 	room.air.oxygen /= 2
+	room.alarm_check()
+	var/obj/structure/air_alarm/alarm = room.room_alarms()[1]
+	check(alarm.alert && alarm.light_range, "its air alarm sounds")
 	result["room"] = list(room.turfs[1]:x, room.turfs[1]:y, room.storeys[1], room.air.oxygen, room.turfs.len)
 
 /datum/persistent_station_probe/proc/clerk_access(mob/living/human/H)
@@ -474,6 +486,12 @@ var/global/datum/persistent_station_probe/persistent_station_probe = new
 	var/mob/living/human/head = person("probehead")
 	var/datum/crew_member/HM = head?.mind ? R.member(head.mind) : null
 	check(HM && HM.head && HM.post == before["head_post"], "the head of personnel still heads the department")
+	var/datum/job/HJ = job_master.GetJob("Head of Personnel")
+	check(HJ.current_positions == 1 && head.original_job == HJ, "and holds the job's one place ([HJ.current_positions])")
+	var/obj/structure/simple_door/door = at(before["door"], /obj/structure/simple_door)
+	check(door && door.health == before["door"][4] && !door.isSwitchingStates && !door.state, "a door saved half way through its swing works")
+	var/list/freighter = station.clock_left["freighter"]
+	check(islist(freighter) && freighter[1] < freighter[2] && freighter[2] > 3 MINUTES, "the freighter is still to come into sight and then to call ([json_encode(freighter)])")
 	check("Count the crates." in M?.department?.tasks, "the department's task board")
 	var/datum/station_cargo/C = station_cargo()
 	equal(C.budget, before["budget"], "the budget")
@@ -487,6 +505,14 @@ var/global/datum/persistent_station_probe/persistent_station_probe = new
 	var/list/place = before["room"]
 	var/datum/compartment/room = compartment_at(locate(place[1], place[2], 1), place[3])
 	check(room && room.turfs.len == place[5] && abs(room.air.oxygen - place[4]) < 0.01 * place[4], "the air of a room that had lost half ([room?.air.oxygen], not [place[4]])")
+	var/obj/structure/air_alarm/alarm = room.room_alarms()[1]
+	check(alarm.alert && alarm.light_range, "its air alarm sounds again")
+	var/lost = room.air.oxygen
+	room.air.oxygen *= 2
+	room.alarm_check()
+	check(!alarm.alert && !alarm.light_range && alarm.icon_state == initial(alarm.icon_state), "and goes quiet once the air is good")
+	room.air.oxygen = lost
+	room.alarm_check()
 
 // ---------------------------------------------------------------- the cases
 
@@ -579,6 +605,25 @@ var/global/datum/persistent_station_probe/persistent_station_probe = new
 	wait_for("shuttle_home", 9000, "the shuttle never came back")
 	check(F.at_dock(), "the shuttle docked again")
 	check(H.loc in dock.dock_turfs(), "the rider rode in with her")
+	// Somebody adrift outside goes on drifting while the next save runs.
+	awake = FALSE
+	wait_for("rested", 600, "the empty station did not stop her clocks")
+	var/mob/living/human/drifter = new(locate(4, 4, 1))
+	drifter.persistence_owner_ckey = "probedrifter"
+	drift_on(drifter)
+	save("drifting")
+	drifting = FALSE
+	check(drifter.x > 6 || drifter.y > 4, "they drifted while it ran ([drifter.x], [drifter.y])")
+	check(result["drifting_cells"], "a save with somebody adrift is whole")
+
+/datum/persistent_station_probe/var/drifting = FALSE
+
+/datum/persistent_station_probe/proc/drift_on(mob/living/human/H)
+	set waitfor = FALSE
+	drifting = TRUE
+	while (drifting && !QDELETED(H))
+		H.forceMove(locate(H.x >= world.maxx - 3 ? 4 : H.x + 1, H.x >= world.maxx - 3 ? H.y % 8 + 1 : H.y, 1))
+		sleep(1)
 
 /datum/persistent_station_probe/proc/shuttle_home()
 	return station_shift().ferry == "docked"

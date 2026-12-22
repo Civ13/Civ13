@@ -44,6 +44,7 @@ RECORD = 'code/modules/station_persistence/station_record.dm'
 CONTROLS = {
     'batteries-run-on': (BATTERY, '\t\tif (!world_stands_still()) // persistence/map_record.dm\n\t\t\tsettle_tick()\n', '\t\tsettle_tick()\n', 'write'),
     'budget-forgotten': (RECORD, '\tC.budget = text2num(saved["budget"])\n', '', 'read'),
+    'count-too-early': ('code/modules/persistence/saving.dm', '\t\t\twhile(base.passed_cells != passed)\n\t\t\tsparse_cells += passed\n', '\t\t\twhile(FALSE)\n\t\t\tsparse_cells += passed\n', 'write'),
     'shuttle-forgets-time': (RECORD, '\tclock_left = station_record_list(record["left"])\n', '\tclock_left = list()\n', 'read'),
 }
 
@@ -53,10 +54,13 @@ def words(rows):
 
     References and how fast a thing last slid belong to one process, and a door
     on an upper deck never blocks the view of the decks under it once it is
-    loaded (storey_fitting_show).
+    loaded (storey_fitting_show). A lazy reference (core/) to something the map
+    gives back names it anew, and notes where it is now.
     """
     found = [re.sub(r'\[0x[0-9a-f]+\]', '[]', re.sub(r'^again \d+', 'again', row)) for row in rows or ()]
-    left_out = ('glide_size=', 'opacity=') if any(row.startswith('storey_fitting=') for row in found) else ('glide_size=',)
+    left_out = ('glide_size=', 'target_id=', 'last_x=', 'last_y=', 'last_z=')
+    if any(row.startswith('storey_fitting=') for row in found):
+        left_out += ('opacity=',)
     return collections.Counter(row for row in found if not row.startswith(left_out))
 
 
@@ -158,7 +162,7 @@ def main():
                 found.append(f'away: cell {cell} is not as saved: {json.dumps(row)[:400]}')
         for line in found:
             print('  ' + line, flush=True)
-        for name in ('fresh', 'changed', 'again', 'away'):
+        for name in ('fresh', 'changed', 'again', 'away', 'drifting'):
             if f'{name}_bytes' in result:
                 print(f"  {name}: {len(result[f'{name}_cells'])} cells and {result[f'{name}_plain']} as templates, "
                       f"{result[f'{name}_bytes']} bytes (level {result[f'{name}_level_bytes']}, round {result[f'{name}_round_bytes']}), "

@@ -72,6 +72,11 @@ it back docked, one made while it is out brings it back at its holding point
 with the rest of its time away; if it was flying in, it comes in as soon as
 someone plays. Those who are leaving when a save starts leave after it.
 
+Join points come from the save only while the shuttle is out; at the dock they
+are where today's map has them. An update that moves the dock is therefore made
+over a save with the shuttle docked: one with the shuttle out would bring the old
+shuttle back beside the new map's.
+
 ## Characters
 
 - **Logging out** leaves the body aboard, asleep, as on every persistent world.

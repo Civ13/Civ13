@@ -12,7 +12,8 @@ DreamDaemon processes, each on the save the one before it left:
   and saving her again writes the same cells. Then a crew member leaves on the
   shuttle and she is saved with the shuttle away.
 - **away:** that save is loaded: the shuttle is still out with the time she had
-  left, flies in and brings the crew member back.
+  left, flies in and brings the crew member back. She is saved once more while
+  somebody drifts about outside.
 
 ```
 source <byond>/bin/byondsetup
@@ -25,6 +26,7 @@ that it did not say when the shipped map was recorded: run it when a change to
 the game makes an untouched station write cells. `--output` keeps the evidence.
 
 Negative controls: `batteries-run-on`, `budget-forgotten`,
-`shuttle-forgets-time`. No client connects, so joining and leaving by a real
+`shuttle-forgets-time`,
+`count-too-early`. No client connects, so joining and leaving by a real
 player are not part of it (`tests/station_characters` covers the character
 record).

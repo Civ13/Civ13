@@ -80,7 +80,8 @@
 		"ferry" = S.ferry,
 		// Flying out with people who are leaving, and not yet out of sight.
 		"leaving" = !!(S.ferry == "away" && F && F.on_arrival),
-		"points" = record_join_points())
+		// At the dock they are where the map has them, today's map after an update.
+		"points" = (F && !F.at_dock()) ? record_join_points() : null)
 
 /// Returns the join points that move with the shuttle: list(name, x, y, z, storey).
 /obj/map_metadata/station_crew/extended/proc/record_join_points()
@@ -368,7 +369,7 @@
 
 // ---------------------------------------------------------------- room air
 
-/// Returns the rooms whose air is not what a new room has: list(x, y, z, storey, tiles, oxygen, co2, inert, temperature, held air, shuttered).
+/// Returns the rooms whose air is not what a new room has: list(x, y, z, storey, tiles, oxygen, co2, inert, temperature, held air, shuttered, watched for bad air, alarms sounding).
 /obj/map_metadata/station_crew/extended/proc/record_air()
 	. = list()
 	compartment_flush()
@@ -377,10 +378,10 @@
 			continue
 		if (!station_asleep)
 			R.settle()
-		if (R.air_as_found() && !R.shuttered)
+		if (R.air_as_found() && !R.shuttered && !R.alarmed)
 			continue
 		var/turf/T = R.turfs[1]
-		. += list(list(T.x, T.y, T.z, R.storeys[1], R.turfs.len, R.air.oxygen, R.air.co2, R.air.inert, R.air.temperature, R.held_air, R.shuttered))
+		. += list(list(T.x, T.y, T.z, R.storeys[1], R.turfs.len, R.air.oxygen, R.air.co2, R.air.inert, R.air.temperature, R.held_air, R.shuttered, R.alarm_ready, R.alarmed))
 
 /// Finds every room again on the loaded station and gives each the air it had, for as many tiles as it has now.
 /obj/map_metadata/station_crew/extended/proc/restore_air(list/rooms)
@@ -401,8 +402,11 @@
 		R.air.temperature = row[9]
 		R.held_air = row[10]
 		R.shuttered = row[11]
+		R.alarm_ready = row[12]
 		R.air.clamp_contents()
 		R.settled_at = world.time
+		if (row[13])
+			R.raise_alarm() // air_alarms.dm
 
 #undef STATION_RECORD_VERSION
 #undef STATION_RECORD_DEPARTED

@@ -95,7 +95,7 @@
 	if (!M.post)
 		addtimer(CALLBACK(R, TYPE_PROC_REF(/datum/crew_roster, auto_assign), M), 6 MINUTES)
 	var/datum/job/J = row["role"] ? job_master?.GetJob(row["role"]) : null
-	if (J && !H.original_job)
+	if (J && H.original_job != J) // a loaded body comes back with a copy of its own
 		H.original_job = J
 		H.original_job_title = J.title
 		J.current_positions++

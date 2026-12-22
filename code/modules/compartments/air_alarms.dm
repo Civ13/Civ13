@@ -140,6 +140,10 @@
 	alarms -= src
 	return ..()
 
+// The flashing and its red light are not saved: the saved room sets its alarms off again (station_record.dm).
+/obj/structure/air_alarm/persistence_runtime_var(key)
+	return (key in list("icon_state", "light_range", "light_power", "light_color")) || ..()
+
 /// Returns the turf whose air it watches: its own, or the one it faces when it hangs on a wall.
 /obj/structure/air_alarm/proc/watched_turf()
 	var/turf/T = get_turf(src)

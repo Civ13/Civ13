@@ -119,9 +119,9 @@
 		clock_left["event"] = take_timer(E.timer_id)
 		E.timer_id = null
 	var/datum/station_cargo/C = station_cargo()
-	if (C.freighter_timer)
-		clock_left["freighter"] = take_timer(C.freighter_timer)
-		C.freighter_timer = null
+	var/list/freighter = C.pause_freighter()
+	if (freighter)
+		clock_left["freighter"] = freighter
 	for (var/obj/structure/brig_timer/B in station_security().brig_timers)
 		if (B.timer_id)
 			B.hold_left = take_timer(B.timer_id)
@@ -147,12 +147,11 @@
 		E.schedule(left["event"])
 	if (left["freighter"])
 		var/datum/station_cargo/C = station_cargo()
-		if (!C.freighter_timer)
-			C.freighter_due = world.time + left["freighter"]
-			C.freighter_timer = addtimer(CALLBACK(C, TYPE_PROC_REF(/datum/station_cargo, freighter_arrives)), left["freighter"], TIMER_STOPPABLE)
+		C.resume_freighter(left["freighter"])
 	for (var/obj/structure/brig_timer/B in station_security().brig_timers)
-		if (B.hold_left)
+		if (B.hold_left && B.release_at && !B.timer_id)
 			B.hold_on(B.hold_left)
+		B.hold_left = 0 // let out, or held anew, while the station's time stood still
 
 /obj/structure/brig_timer
 	// The deciseconds its hold had left when the station's time stopped.
