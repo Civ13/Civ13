@@ -15,7 +15,8 @@ handlers), `host_countdown.dm` (planned restarts), `chat_translate.dm`, `mfd.dm`
 blows, dances; `/obj/effect/dance_rig` is Civ13's subtype), `discord/` (the line to the bot, account links,
 admin help tickets, voice), `help/player_help.dm` (Ask for Help's queue and
 answers) and `regions/region_directory.dm` (the other worlds of a region group;
-`/datum/shard_group` is Civ13's subtype). The rest of `core/core.dme` is not part
+`/datum/shard_group` is Civ13's subtype), `vehicles/turn_swing.dm` (a vehicle's
+turn shown as one swing; Civ13's part is `code/modules/craft/turn_swing.dm`). The rest of `core/core.dme` is not part
 of Civ13 yet. Each one's Civ13 subtype is chosen in `civ13_core_hooks_choose()`
 (`code/datums/core_hooks_civ13.dm`).
 Civ13's own `/datum/controller/process` list still runs beside the scheduler.

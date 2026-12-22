@@ -475,10 +475,12 @@ var/mechanisms_runtime = null
 	aloft_mark(bloomery, workshop_airship)
 	aloft_mark(blower, workshop_airship)
 	aloft_mark(mill_tread, workshop_airship)
+	aloft_mark(miller, workshop_airship)
 	mechanisms_assert(storey_of(blower) == AIRCRAFT_SKY_STOREY && storey_of(bloomery) == AIRCRAFT_SKY_STOREY && storey_of(mill_tread) == AIRCRAFT_SKY_STOREY, "forge_and_drive_are_aboard")
 	bloomery.storey_fitting_put(1)
 	var/cross_deck_bellows = (bloomery in blower.furnaces_in_reach()) || bloomery.bellows_blowing()
 	mill_tread.storey_fitting_put(1)
+	miller.loft_floor = new /obj/structure/loft/built(miller.loc) // the wheel turns only with someone on its own deck
 	var/cross_deck_drive = blower.driven()
 	mechanisms_assert(!cross_deck_bellows && !cross_deck_drive, "airborne_decks_do_not_share_bellows_or_drive")
 	blower.storey_fitting_put(1)
@@ -486,6 +488,8 @@ var/mechanisms_runtime = null
 	aloft_unmark(bloomery)
 	aloft_unmark(blower)
 	aloft_unmark(mill_tread)
+	aloft_unmark(miller)
+	QDEL_NULL(miller.loft_floor)
 	for (var/obj/F in list(bloomery, blower, mill_tread))
 		F.storey_fitting_put(0)
 	workshop_body.sky = FALSE

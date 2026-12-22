@@ -41,8 +41,6 @@ var/persistence_played_since_load = FALSE
 	return list()
 /proc/discord_players()
 	return 0
-/client/proc/agent_human_input()
-	return
 var/datum/orbit_map_turn_fixture/orbit_map_turn = null
 /datum/orbit_map_turn_fixture/proc/click(object, params)
 	return null

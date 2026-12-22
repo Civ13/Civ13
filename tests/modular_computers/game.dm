@@ -44,7 +44,7 @@ var/mc_failures = 0
 	E.maxpower = 100
 	cable.connections |= E
 	E.connections |= cable
-	A:powersource = cable
+	SET_LAZY_ON(A, powersource, cable)
 	cable.connections |= A
 /proc/mc_lan_computer(x, type = /obj/structure/modular_computer, parts = TRUE, y = 9)
 	var/turf/T = locate(x, y, 1)
@@ -55,7 +55,7 @@ var/mc_failures = 0
 	cable.connections |= E
 	E.connections |= cable
 	var/obj/structure/modular_computer/C = new type(T)
-	C.powersource = cable
+	SET_LAZY_ON(C, powersource, cable)
 	cable.connections |= C
 	C.case_open = TRUE
 	if (parts)
@@ -153,7 +153,7 @@ var/mc_failures = 0
 	mc_check(L.spend_power() && L.spend_power() && !L.spend_power() && !L.has_power(), "each action spends one charge until it is flat")
 	mc_power(L)
 	mc_check(L.spend_power() && battery.charge == COMPUTER_BATTERY_MAX, "cable power refills the battery")
-	L.powersource = null
+	SET_LAZY_ON(L, powersource, null)
 	L.drive().write_file("diary", "Day one.")
 	var/obj/item/folded_laptop/F = L.fold(null)
 	mc_check(F && L.loc == F && !L.enabled && isturf(F.loc), "Alt-click folds the laptop into an item")
@@ -546,7 +546,7 @@ var/mc_failures = 0
 	map.ordinal_age = 9
 	var/obj/structure/civ_generator/interconnector/I = new(locate(4, 9, 2))
 	var/obj/structure/cable/link_cable = new(I.loc)
-	I.powersource = link_cable
+	SET_LAZY_ON(I, powersource, link_cable)
 	link_cable.connections |= I
 	I.enabled = TRUE
 	I.link_key = "northsea"
@@ -637,7 +637,7 @@ var/mc_failures = 0
 	WE.maxpower = 100
 	wcable.connections |= WE
 	WE.connections |= wcable
-	W.powersource = wcable
+	SET_LAZY_ON(W, powersource, wcable)
 	wcable.connections |= W
 	mc_check(C.lan_fault() == "" && C.lan_peers().len == 3 && C.lan().capacity() == 8, "a powered switch adds eight ports")
 	mc_act(C, "open_program", "net")
@@ -725,7 +725,7 @@ var/mc_failures = 0
 		cable.connections |= E
 		E.connections |= cable
 		var/obj/structure/modular_computer/C = new(locate(5, 5, 1))
-		C.powersource = cable
+		SET_LAZY_ON(C, powersource, cable)
 		cable.connections |= C
 		mc_check(C.fault() == "It has no processor.", "a bare chassis has no processor")
 		var/obj/item/computer_module/processor/cpu = new(locate(6, 5, 1))
@@ -813,7 +813,7 @@ var/mc_failures = 0
 		mc_check(RK && RK.file_count() == disk_files && RP && RP.paper == 1, "the diskette and printer paper survive")
 		var/obj/structure/cable/RC = locate(/obj/structure/cable) in locate(5, 5, 1)
 		if (R && RC)
-			R.powersource = RC
+			SET_LAZY_ON(R, powersource, RC)
 			RC.connections |= R
 		mc_check(R && R.operational() && mc_act(R, "open_program", "files") == "Running FILES.", "the restored computer runs Files")
 		R.case_open = TRUE
