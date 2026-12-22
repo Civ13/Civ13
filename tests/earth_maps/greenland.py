@@ -7,6 +7,7 @@ GREENLAND = {
     # metadata and has height, current and flood files beside the other maps.
     'metadata': '/obj/map_metadata/nomads/earth_greenland',
     'heights': 'maps/heights/nomads_earth_greenland',
+    'no_cliffs': True,   # an ice cap is a dome, without mountain fronts
     'seed': 982,
     'size': (760, 816),
     'design_width': 800,

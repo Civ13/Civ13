@@ -61,6 +61,20 @@ repository until the host has switched.
 - Continent riches and provinces (`continent_resources.dm`, `maps/provinces/`,
   [provinces.md](provinces.md)) are keyed by these map types.
 
+## Mountain fronts
+
+The Americas, Africa, Asia, Europe, the Mediterranean and Oceania get cliffs
+where the mountains meet the plains (`sharpen_mountains` in
+`tools/procedural_maps/terrain_files.py`). Ground up to level 5 keeps the level the relief gave it, and so do the
+coasts, rivers and banks there. Above level 5 the ground climbs steeply first and
+levels off toward the summits, so a range has a wall at its foot and high ground
+behind it. Only stretches of a front do this, by a smooth noise fixed to the map;
+between them the slope stays gentle as a way up. No step is over 4 levels a tile, the steepest a walker can take.
+Summits stay at level 15: planes cruise just above it (`AIRCRAFT_SURFACE_CEILING`)
+and would fly through anything taller. Greenland and Antarctica are ice domes and
+set `no_cliffs`. The province files were cut before the cliffs and are kept, so
+no border moves under a faction that holds land.
+
 ## The ice lands
 
 Greenland and Antarctica were redrawn on 2026-12-22, before anyone had settled
