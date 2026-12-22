@@ -1765,6 +1765,13 @@ SUITES = {
         'paths': ('tests/deep_crew/', 'maps/EFT/deep_crew.dmm', 'maps/EFT/deep_crew_rival.dmm',
                   'code/game/objects/map_metadata/deep_crew.dm'), 'shared_paths': (
             'code/__defines/maps.dm', 'code/processes/mapswap.dm', 'civ13.dme')},
+    # Station Crew: the authored map against its generator, the PvE vote entry
+    # and the lobby jobs, from source; no BYOND runtime.
+    'station_crew': {'files': ('tests/station_crew/test_station_crew.py',),
+        'paths': ('tests/station_crew/', 'maps/EFT/station_crew.dmm', 'maps/EFT/station_extended.dmm',
+                  'maps/WIP/station_crew_levels.dmm',
+                  'code/game/objects/map_metadata/station_crew.dm'), 'shared_paths': (
+            'code/__defines/maps.dm', 'code/processes/mapswap.dm', 'civ13.dme')},
     # Hunger Games arena: DMM parse of its pedestals, zones, feast spots and
     # cage, and the mode's define and vote entry; no BYOND runtime.
     'hunger_games': {'files': ('tests/hunger_games/test_hunger_games.py',),

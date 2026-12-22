@@ -50,6 +50,8 @@ var/type_guard_runtime_error = FALSE
 			T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
 		type_guard_items()
 		type_guard_hunting()
+		type_guard_magazines()
+		type_guard_dark_vision()
 	catch(var/exception/e)
 		type_guard_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = type_guard_failures + type_guard_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -135,3 +137,42 @@ var/type_guard_runtime_error = FALSE
 	type_guard_check(W.is_prey(far), "a tame dog still hunts wild animals")
 	far.friends += W
 	type_guard_check(!W.is_prey(far), "but not people's animals")
+
+/// Returns TRUE when a gun of gun_type takes a magazine of mag_type; a hand-filled one is given the gun's cartridge.
+/proc/type_guard_takes(gun_type, mag_type)
+	var/turf/T = locate(5, 5, 1)
+	var/obj/item/weapon/gun/projectile/G = new gun_type(T)
+	var/obj/item/ammo_magazine/M = new mag_type(T)
+	if (!M.caliber)
+		M.caliber = G.caliber
+	return G.takes_magazine(M)
+
+/proc/type_guard_magazines()
+	var/guns = "/obj/item/weapon/gun/projectile"
+	var/mags = "/obj/item/ammo_magazine"
+	for (var/list/pair in list(list("semiautomatic/svt", "svt"), list("semiautomatic/svt", "mosin"), list("semiautomatic/svd", "svd"),
+			list("semiautomatic/svd", "emptymagazine/rifle"), list("semiautomatic/g43", "g43"), list("semiautomatic/sks/sksm", "ak47/drum"),
+			list("semiautomatic/sks/sksm", "emptymagazine/rifle/ak47/filled"), list("boltaction/berthier/m16", "c8x50_5clip"),
+			list("boltaction/berthier/m16", "c8x50_3clip"), list("dartgun/dartgun", "chemdart"), list("boltaction/singleshot/pzb39", "pzb39")))
+		var/gun_type = text2path("[guns]/[pair[1]]")
+		var/mag_type = text2path("[mags]/[pair[2]]")
+		if (pair[2] == "pzb39") // its own ammunition case, whatever it is called
+			var/obj/item/weapon/gun/projectile/own = gun_type
+			mag_type = initial(own.magazine_type)
+		type_guard_check(gun_type && mag_type && type_guard_takes(gun_type, mag_type), "[pair[1]] takes [pair[2]]")
+	for (var/list/pair in list(list("semiautomatic/svt", "svd"), list("semiautomatic/svd", "svt"), list("semiautomatic/g43", "fg42"),
+			list("semiautomatic/svt", "emptybelt/filled_762x54"), list("revolver/panther", "c44p"), list("semiautomatic/avtomat", "arisaka")))
+		var/gun_type = text2path("[guns]/[pair[1]]")
+		var/mag_type = text2path("[mags]/[pair[2]]")
+		type_guard_check(gun_type && mag_type && !type_guard_takes(gun_type, mag_type), "[pair[1]] refuses [pair[2]]")
+
+/proc/type_guard_dark_vision()
+	var/mob/living/human/type_guard_probe/H = new(locate(5, 5, 1))
+	var/datum/species/S = new /datum/species/human
+	S.handle_vision(H)
+	type_guard_check(H.see_in_dark == 2, "a person sees 2 tiles in total darkness ([H.see_in_dark])")
+	var/obj/item/clothing/glasses/nvg/goggles = new(H)
+	goggles.active = TRUE
+	H.process_glasses(goggles)
+	S.handle_vision(H)
+	type_guard_check(H.see_in_dark == 8, "and 8 with night-vision goggles ([H.see_in_dark])")

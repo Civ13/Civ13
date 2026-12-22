@@ -1,0 +1,463 @@
+#!/usr/bin/env python3
+"""Solid models of furniture and stage gear, drawn from sixteen sides for the 2.5D view.
+
+A thing with a single picture always faces the camera when the view turns. Each one
+here is a small solid instead, one cube to a pixel, coloured from the thing's own
+picture, and is drawn from every 22.5 degrees. Number 0 is the thing facing south,
+seen from the south; each step turns it counterclockwise as seen from above. The
+ground is squashed to five eighths of its depth and heights keep their size.
+
+x runs east, y away from the front (south) and z up. A model stands in a 32 pixel tile.
+
+  python3 tests/sprites/create_solid_models.py icons/obj/tilt_models.dmi --list models.json
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import math
+from functools import partial
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, PngImagePlugin
+
+ROOT = Path(__file__).resolve().parents[2]
+STEPS, SQUASH, TILE = 16, 0.625, 32
+FINE, SPOTS = 4, 6  # the picture is drawn FINE times as large first, with SPOTS x SPOTS points to each cube face
+
+INK, STEEL, DARK, CASE = (20, 20, 26), (96, 100, 112), (34, 34, 42), (40, 40, 49)
+WHITE, PALE, GREY = (246, 247, 249), (222, 226, 232), (190, 195, 204)
+
+
+def mix(a, b, t):
+    return tuple(p + (q - p) * t for p, q in zip(a, b))
+
+
+class Picture:
+    """One picture of an icon file, cut to what is drawn. x and y are its corner in the tile, y from the floor."""
+
+    def __init__(self, image):
+        left, top, right, bottom = image.getchannel("A").point(lambda a: 255 * (a > 0)).getbbox()
+        self.px = np.asarray(image.crop((left, top, right, bottom)).convert("RGBA"))
+        self.h, self.w = self.px.shape[:2]
+        self.x, self.y = left, image.height - bottom
+
+    @classmethod
+    def of(cls, icon, state, way=0):
+        sheet = Image.open(ROOT / icon)
+        width = height = 32
+        states, frame = [], 0
+        for line in sheet.info["Description"].splitlines():
+            key, _, value = (part.strip() for part in line.partition("="))
+            if key == "width":
+                width = int(value)
+            elif key == "height":
+                height = int(value)
+            elif key == "state":
+                states.append([value.strip('"'), 1, 1])
+            elif key == "dirs":
+                states[-1][1] = int(value)
+            elif key == "frames":
+                states[-1][2] = int(value)
+        for name, dirs, frames in states:
+            if name == state:
+                frame += way if way < dirs else 0
+                column, row = frame % (sheet.width // width), frame // (sheet.width // width)
+                return cls(sheet.convert("RGBA").crop((column * width, row * height, (column + 1) * width, (row + 1) * height)))
+            frame += dirs * frames
+        raise KeyError(f"{icon} has no {state}")
+
+    def at(self, x, row):
+        return tuple(int(v) for v in self.px[row, x][:3])
+
+    def solid(self, x, row):
+        return self.px[row, x][3] >= 110
+
+
+class Solid:
+    def __init__(self, w, d, h, x=0, y=0, z=0):
+        """w, d and h are its size, x, y and z its corner in the tile."""
+        self.w, self.d, self.h, self.x, self.y, self.z = w, d, h, x, y, z
+        self.c = np.zeros((h, d, w, 4), np.uint8)
+        self.out = np.zeros((h, d, w, 2), np.float32)  # which way an upright round body faces there, for one smooth light round it
+
+    def set(self, x, y, z, colour):
+        x, y, z = math.floor(x), math.floor(y), math.floor(z)
+        if 0 <= x < self.w and 0 <= y < self.d and 0 <= z < self.h:
+            self.c[z, y, x] = (0, 0, 0, 0) if colour is None else (*(max(0, min(255, int(v))) for v in colour), 255)
+
+    def has(self, x, y, z):
+        return 0 <= x < self.w and 0 <= y < self.d and 0 <= z < self.h and self.c[z, y, x, 3] > 0
+
+    def box(self, x0, y0, z0, x1, y1, z1, colour):
+        if not callable(colour):
+            self.c[max(0, z0):max(0, z1), max(0, y0):max(0, y1), max(0, x0):max(0, x1)] = (*(int(v) for v in colour), 255)
+            return self
+        for z in range(z0, z1):
+            for y in range(y0, y1):
+                for x in range(x0, x1):
+                    self.set(x, y, z, colour(x, y, z))
+        return self
+
+    def drum(self, cx, cy, rx, ry, z0, z1, colour):
+        """An upright round body. A colour rule also gets how far out the point is, from 0 to 1."""
+        for z in range(z0, z1):
+            for y in range(math.floor(cy - ry), math.floor(cy + ry) + 1):
+                for x in range(math.floor(cx - rx), math.floor(cx + rx) + 1):
+                    out = math.hypot((x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry)
+                    if out <= 1:
+                        self.set(x, y, z, colour(x, y, z, out) if callable(colour) else colour)
+                        if rx > 2 and self.has(x, y, z) and out > 0:
+                            across, along = (x + 0.5 - cx) / rx / rx, (y + 0.5 - cy) / ry / ry
+                            self.out[z, y, x] = across / math.hypot(across, along), along / math.hypot(across, along)
+        return self
+
+    def roll(self, cx, cz, r, y0, y1, colour):
+        """A round body lying down, its ends to the front and the back."""
+        for y in range(y0, y1):
+            for z in range(math.floor(cz - r), math.floor(cz + r) + 1):
+                for x in range(math.floor(cx - r), math.floor(cx + r) + 1):
+                    out = math.hypot((x + 0.5 - cx) / r, (z + 0.5 - cz) / r)
+                    if out <= 1:
+                        self.set(x, y, z, colour(x, y, z, out) if callable(colour) else colour)
+        return self
+
+    def line(self, a, b, colour, thick=1):
+        steps = math.ceil(math.dist(a, b) * 1.5) or 1
+        for i in range(steps + 1):
+            x, y, z = (math.floor(p + (q - p) * i / steps + 0.5) for p, q in zip(a, b))
+            self.box(x, y, z, x + thick, y + thick, z + thick, colour)
+        return self
+
+    def slab(self, pic, x0, y0, y1, z0=0, rows=None, dark=1):
+        """Stands a picture up, y1 - y0 thick."""
+        first, last = rows or (0, pic.h)
+        for row in range(first, last):
+            for x in range(pic.w):
+                if pic.solid(x, row):
+                    for y in range(y0, y1):
+                        self.set(x0 + x, y, z0 + last - 1 - row, mix((0, 0, 0), pic.at(x, row), dark if y > y0 else 1))
+        return self
+
+    def paint(self, pic, x0=0, z0=0, rows=None):
+        """Puts a picture on whatever faces the front, without adding to the body."""
+        first, last = rows or (0, pic.h)
+        for row in range(first, last):
+            for x in range(pic.w):
+                z = z0 + last - 1 - row
+                if pic.solid(x, row) and 0 <= x0 + x < self.w and 0 <= z < self.h:
+                    front = np.flatnonzero(self.c[z, :, x0 + x, 3])
+                    if len(front):
+                        self.set(x0 + x, front[0], z, pic.at(x, row))
+        return self
+
+    # ------------------------------------------------------------ drawing
+    def faces(self):
+        """-> [(points, colours, way it faces, way its round body faces there)] of every cube face that shows, the tile's middle at 0, 0."""
+        full = np.pad(self.c[..., 3] > 0, 1)
+        body, spot = full[1:-1, 1:-1, 1:-1], (np.arange(SPOTS) + 0.5) / SPOTS
+        one, two = (grid.ravel() for grid in np.meshgrid(spot, spot))
+        edge = np.zeros_like(one)
+        out = []
+        for way, hidden, spots in (
+            ((0, -1), full[1:-1, :-2, 1:-1], (one, edge, two)), ((0, 1), full[1:-1, 2:, 1:-1], (one, edge + 1, two)),
+            ((-1, 0), full[1:-1, 1:-1, :-2], (edge, one, two)), ((1, 0), full[1:-1, 1:-1, 2:], (edge + 1, one, two)),
+            (None, full[2:, 1:-1, 1:-1], (one, two, edge + 1)),
+        ):
+            z, y, x = np.nonzero(body & ~hidden)
+            points = [(at[:, None] + corner + move).ravel() for at, corner, move in zip((x, y, z), (self.x - TILE / 2, self.y - TILE / 2, self.z), spots)]
+            repeat = lambda a: np.repeat(a[z, y, x], SPOTS * SPOTS, axis=0).astype(np.float32)
+            out.append((points, repeat(self.c[..., :3]), way, repeat(self.out)))
+        return out
+
+    def views(self, size, foot):
+        """-> its sixteen pictures, size x size, the middle of the tile's floor at size / 2 across and foot up."""
+        faces, big = self.faces(), size * FINE
+        return [self.view(faces, step * 2 * math.pi / STEPS, size, big, foot) for step in range(STEPS)]
+
+    def view(self, faces, angle, size, big, foot):
+        cos, sin = math.cos(angle), math.sin(angle)
+        across, up, away, colour = [], [], [], []
+        for (x, y, z), shade, way, bend in faces:
+            square = 1 if way is None else -(way[0] * sin + way[1] * cos)  # how squarely the face looks at the camera
+            if square <= 0.01:
+                continue
+            far = x * sin + y * cos
+            across.append(x * cos - y * sin)
+            up.append(far * SQUASH + z)
+            away.append(far)
+            if way is not None:
+                around = np.clip(-(bend[:, 0] * sin + bend[:, 1] * cos), 0, 1)
+                square = np.where(bend.any(axis=1), around, square)[:, None]
+            colour.append(shade * (1.05 if way is None else 0.74 + 0.26 * square))
+        across, up, away, colour = (np.concatenate(part) for part in (across, up, away, colour))
+        column, row = np.floor((across + size / 2) * FINE).astype(int), np.floor((size - foot - up) * FINE).astype(int)
+        inside = (column >= 0) & (row >= 0) & (column < big) & (row < big)
+        if not inside.all():
+            raise ValueError(f"the model does not fit {size} x {size}: across {across.min():.0f} to {across.max():.0f}, up {up.min():.0f} to {up.max():.0f}")
+        order = np.argsort(-away, kind="stable")  # the nearest is drawn last
+        fine = np.zeros((big, big, 4), np.float32)
+        fine[row[order], column[order]] = np.concatenate((np.minimum(colour[order], 255), np.full((len(order), 1), 255, np.float32)), axis=1)
+        # Each pixel takes one of the colours under it, the one nearest to their average, so that edges stay sharp.
+        cells = fine.reshape(size, FINE, size, FINE, 4).swapaxes(1, 2).reshape(size, size, FINE * FINE, 4)
+        there = cells[..., 3] > 0
+        count = there.sum(-1)
+        mean = (cells[..., :3] * there[..., None]).sum(2) / np.maximum(count, 1)[..., None]
+        off = ((cells[..., :3] - mean[:, :, None]) ** 2).sum(-1) + np.where(there, 0, 1e9)
+        pick = np.take_along_axis(cells, off.argmin(-1)[..., None, None], 2)[:, :, 0, :3]
+        drawn = count >= FINE * FINE * 0.4
+        shown = np.pad(drawn, 1)
+        rim = drawn & ~(shown[:-2, 1:-1] & shown[2:, 1:-1] & shown[1:-1, :-2] & shown[1:-1, 2:])
+        pick[rim] *= 0.62  # the dark outline the game's pictures have
+        out = np.zeros((size, size, 4), np.uint8)
+        out[..., :3], out[..., 3] = np.where(drawn[..., None], pick, 0), np.where(drawn, 255, 0)
+        return Image.fromarray(out, "RGBA")
+
+
+# ---------------------------------------------------------------- the things
+OBJ = "icons/obj/"
+
+
+def toilet():
+    s = Solid(16, 24, 25, 8, 4)
+    s.drum(8, 9, 5, 6, 0, 3, GREY).drum(8, 10, 4, 5, 3, 8, PALE)
+    s.drum(8, 9, 7, 8, 8, 12, lambda x, y, z, out: GREY if z == 8 else PALE)
+    s.drum(8, 9, 7, 8, 12, 13, lambda x, y, z, out: WHITE if out > 0.68 else PALE)
+    return s.box(4, 16, 0, 12, 22, 12, GREY).box(2, 18, 12, 14, 24, 22, PALE).box(1, 17, 22, 15, 24, 24, WHITE).box(6, 20, 24, 10, 22, 25, GREY)
+
+
+def sink():
+    s = Solid(15, 12, 22, 9, 18)
+    s.box(6, 6, 0, 9, 9, 12, (72, 74, 82))
+    s.drum(7.5, 6, 7, 6, 12, 18, lambda x, y, z, out: GREY if z < 14 or (z == 17 and out < 0.72) else PALE)
+    s.box(1, 9, 14, 14, 12, 19, PALE)
+    for x in range(2, 13):
+        for y in range(1, 9):
+            if ((x - 7) / 5) ** 2 + ((y - 5) / 4) ** 2 < 1:
+                s.set(x, y, 17, None)
+                s.set(x, y, 16, GREY)
+    return s.box(7, 7, 18, 8, 11, 20, STEEL).box(4, 9, 19, 5, 10, 21, STEEL).box(10, 9, 19, 11, 10, 21, STEEL)
+
+
+def desktop():
+    s = Solid(29, 20, 24, 2, 6)
+    s.box(1, 11, 8, 20, 13, 23, CASE).paint(Picture.of(OBJ + "modern_computers.dmi", "desktop_off"), 0, 8, (0, 15))
+    s.box(8, 13, 11, 13, 16, 20, DARK).box(10, 12, 2, 12, 14, 9, STEEL).box(6, 9, 0, 15, 16, 1, (150, 154, 162))
+    s.box(1, 2, 0, 19, 7, 1, lambda x, y, z: (104, 108, 118) if x % 2 == 0 and y in (3, 5) else (58, 60, 68))
+    s.box(20, 3, 0, 22, 6, 1, (58, 60, 68)).box(22, 6, 0, 28, 19, 17, (62, 65, 74))
+    for z in (14, 11, 8):
+        s.box(23, 6, z, 27, 7, z + 1, (24, 24, 30))
+    s.set(24, 6, 4, (120, 200, 130))
+    return s
+
+
+def stool(state):
+    """A bar stool with the seat of its own picture."""
+    pic, wood = Picture.of(OBJ + "bed_chair.dmi", state), (74, 34, 30)
+    cover = sorted((pic.at(x, row) for row in range(1, 6) for x in range(pic.w) if pic.solid(x, row)), key=sum)
+    seat, edge = cover[len(cover) * 2 // 3], cover[len(cover) // 3]
+    s = Solid(16, 16, 20, 8, 8).drum(8, 8, 1.6, 1.6, 2, 14, wood)
+    for foot in ((2, 8, 0), (13, 8, 0), (8, 2, 0), (8, 13, 0)):
+        s.line((8, 8, 4), foot, wood, 2)
+    return s.drum(8, 8, 7, 7, 13, 15, mix(edge, INK, 0.4)).drum(8, 8, 8, 8, 15, 18, lambda x, y, z, out: edge if out > 0.8 else seat)
+
+
+def generator():
+    pic = Picture.of(OBJ + "portable_generators.dmi", "petrol")
+
+    def body(x, y, z):
+        if (x < 2 or x > 26) + (y < 2 or y > 15) + (z < 2 or z > 22) > 1:
+            return (176, 180, 188)  # the frame
+        if 4 < z < 11 and z % 2 and (4 < y < 13 or 5 < x < 23):
+            return (58, 60, 68)  # the vents
+        return (168, 48, 36) if z > 12 else (96, 99, 108)
+
+    return Solid(29, 18, 25, 2, 6).box(0, 0, 0, 29, 18, 25, body).paint(pic, 0, 0, (0, pic.h - 1))
+
+
+def beer_barrel():
+    wood, low = (104, 58, 24), (70, 38, 16)
+
+    def stave(x, y, z, out):
+        if y in (0, 25):
+            return (64, 60, 58) if out > 0.86 else mix((146, 82, 34), (120, 66, 28), (x >> 2) & 1)
+        return (74, 72, 72) if y in (3, 4, 12, 13, 21, 22) else mix(wood, low, ((x * 3 + z) >> 2 & 1) * 0.5)
+
+    s = Solid(24, 26, 27, 4, 3).roll(12, 15, 11, 0, 26, stave).box(11, 0, 8, 13, 1, 10, (70, 90, 150))
+    for y in (4, 19):
+        s.box(3, y, 0, 21, y + 3, 5, (52, 30, 16))
+    return s
+
+
+def linen_bin():
+    pic = Picture.of(OBJ + "structures.dmi", "linenbin-full")
+    s = Solid(20, 16, 17, 6, 8).box(0, 0, 0, 20, 16, 12, (196, 198, 204)).box(1, 1, 12, 19, 15, 15, WHITE).box(4, 4, 15, 15, 12, 17, WHITE)
+    return s.box(0, 0, 11, 20, 16, 12, (58, 60, 66)).paint(pic, 0, 0, (5, pic.h))
+
+
+def dustbin():
+    s = Solid(18, 18, 21, 7, 7).drum(9, 9, 8, 8, 0, 18, lambda x, y, z, out: (78, 80, 82) if z in (4, 16) else (104, 107, 109))
+    return s.drum(9, 9, 9, 9, 18, 20, (122, 125, 128)).box(7, 7, 20, 11, 11, 21, (78, 80, 82))
+
+
+def water_cooler():
+    def bottle(x, y, z, out):
+        return (92, 160, 196) if z > 28 else (70, 132, 170) if (z - 18) % 4 == 3 else (104, 176, 210)
+
+    s = Solid(16, 14, 30, 9, 12).box(0, 1, 0, 14, 13, 18, (150, 152, 158))
+    s.paint(Picture.of(OBJ + "barrel.dmi", "dispenser_water1"), 0, 0, (12, 30)).box(14, 4, 6, 16, 8, 13, PALE)
+    return s.drum(7, 7, 6, 6, 18, 30, bottle)
+
+
+def desk_lamp():
+    arm, shade = (74, 76, 84), (58, 60, 68)
+    s = Solid(18, 12, 20, 7, 10).drum(6, 6, 5, 5, 0, 2, (52, 54, 62)).drum(6, 6, 2.2, 2.2, 2, 3, arm)
+    s.line((5, 5, 3), (2, 5, 9), arm, 2).line((2, 5, 9), (8, 5, 16), arm, 2)
+    for i in range(6):  # the shade opens downward and away from the arm
+        s.drum(10 + i * 0.6, 6, 2 + i * 0.55, 2 + i * 0.55, 16 - i, 17 - i, shade)
+    return s.drum(13, 6, 4.4, 4.4, 10, 11, (255, 226, 130))
+
+
+def light_tube():
+    s = Solid(24, 4, 4, 4, 28, 27).box(0, 0, 0, 24, 4, 4, lambda x, y, z: (150, 152, 160) if x < 2 or x > 21 else (255, 250, 200))
+    return s.box(0, 3, 0, 24, 4, 4, (92, 92, 96))
+
+
+def grand_piano():
+    pic = Picture.of(OBJ + "musician.dmi", "piano")
+    s = Solid(32, 27, 28, 0, 3)
+    for y in range(27):
+        for x in range(26):
+            if pic.solid(x, 26 - y):
+                s.box(x, y, 11, x + 1, y + 1, 19, (14, 14, 18)).set(x, y, 19, (44, 44, 53) if (x + y) % 9 == 0 else (26, 26, 32))
+    s.box(21, 3, 19, 23, 27, 21, (190, 132, 52)).box(23, 3, 11, 31, 27, 14, (18, 18, 22))
+    s.box(26, 4, 14, 31, 26, 15, lambda x, y, z: (24, 24, 28) if y % 3 == 0 and x < 29 else (236, 236, 230)).box(24, 3, 14, 26, 27, 17, (18, 18, 22))
+    for x, y in ((4, 12), (24, 4), (24, 23)):
+        s.box(x, y, 0, x + 2, y + 2, 11, (14, 14, 18))
+    return s
+
+
+def pallet():
+    s = Solid(32, 24, 5, 0, 4)
+    for y in (0, 10, 21):
+        s.box(0, y, 0, 32, y + 3, 3, (78, 50, 38))
+    for x in range(0, 32, 5):
+        s.box(x, 0, 3, min(32, x + 4), 24, 5, (196, 160, 120))
+    return s
+
+
+def water_tank():
+    plate, seam = (134,) * 3, (100,) * 3  # grey, as its picture is: the game colours a tank by its metal
+    s = Solid(24, 24, 33, 4, 4)
+    for x in (4, 18):
+        for y in (4, 18):
+            s.box(x, y, 0, x + 2, y + 2, 6, (84,) * 3)
+    s.drum(12, 12, 11, 11, 5, 28, lambda x, y, z, out: seam if z in (12, 20) else plate)
+    return s.drum(12, 12, 9, 9, 28, 30, (150,) * 3).drum(12, 12, 4, 4, 30, 33, seam)
+
+
+def transformer():
+    pic, paint = Picture.of(OBJ + "powertransformer.dmi", "powertransformer"), (126, 134, 136)
+    s = Solid(32, 22, 64, 0, 4).box(0, 0, 0, 32, 22, 35, paint).box(3, 3, 35, 29, 19, 52, mix(paint, PALE, 0.15))
+    for x in (5, 12, 18, 25):
+        for y in (6, 14):
+            s.box(x, y, 52, x + 2, y + 2, 62, STEEL).box(x - 1, y - 1, 55, x + 3, y + 3, 57, (150, 158, 160))
+    return s.paint(pic, 0, 0, (pic.h - 52, pic.h))
+
+
+def bar_shelf():
+    top = Picture.of(OBJ + "structures.dmi", "storeshelf").h
+    s = Solid(32, 18, 40, 2, 2).box(2, 15, 0, 28, 17, top, (58, 48, 44))
+    for x in (0, 27):
+        s.box(x, 5, 0, x + 1, 17, top, (92, 84, 80))
+    for row in (3, 14, 25):
+        s.box(1, 5, top - 2 - row, 27, 17, top - row, (196, 192, 190))
+    return s.box(0, 5, top - 2, 28, 17, top, (214, 210, 208)).box(1, 15, 1, 27, 16, top - 2, (104, 98, 98))
+
+
+def market_stall():
+    pic = Picture.of(OBJ + "vending.dmi", "market_stall")
+    s = Solid(32, 24, 32, 0, 4)
+    for x in (1, 29):
+        for y in (1, 21):
+            s.box(x, y, 0, x + 2, y + 2, 26, (58, 32, 24))
+    s.box(2, 2, 7, 30, 22, 16, (74, 42, 30)).slab(pic, 0, 0, 2, 0, (14, 32))
+    for x in range(3, 29):
+        for y in range(3, 20):
+            s.set(x, y, 16 + ((x * 7 + y * 5) % 3 == 0), pic.at(x, 17 + y % 6))
+    return s.box(0, 0, 26, 32, 24, 29, (206, 206, 202)).box(1, 2, 29, 31, 22, 31, PALE).paint(pic, 0, 24, (0, 8))
+
+
+def first_aid():
+    return Solid(21, 7, 21, 6, 25, 14).box(0, 0, 0, 21, 7, 21, (214, 216, 220)).paint(Picture.of(OBJ + "closet.dmi", "medical_wall"))
+
+
+def street_light():
+    iron = (40, 40, 44)
+    s = Solid(40, 9, 60, -2, 4).drum(18, 4.5, 4.4, 4.4, 0, 9, (54, 54, 58)).drum(18, 4.5, 3, 3, 9, 18, iron).drum(18, 4.5, 1.6, 1.6, 18, 58, iron)
+    return s.box(18, 4, 56, 22, 6, 58, iron).box(20, 2, 55, 33, 7, 58, iron).box(23, 3, 54, 32, 6, 55, (255, 214, 110))
+
+
+#: name: (builder, type path, the icon_state it shows). A light tube's direction is the wall it hangs on, so it is
+#: built on the north wall and its pictures start from the other side.
+THINGS = {
+    "toilet": (toilet, "/obj/structure/toilet", "toilet00"),
+    "sink": (sink, "/obj/structure/sink", "sink"),
+    "computer": (desktop, "/obj/structure/modular_computer/desktop", "desktop_off"),
+    **{
+        f"bar_stool_{colour}": (partial(stool, f"barstool_{colour}"), "/obj/item/weapon/barstool" + ("" if colour == "red" else f"/{colour}"), f"barstool_{colour}")
+        for colour in ("red", "green", "blue", "yellow", "black", "white", "brown", "grey")
+    },
+    "generator": (generator, "/obj/structure/civ_generator/portable_petrol", "petrol"),
+    "barrel": (beer_barrel, "/obj/structure/reagent_dispensers/largebarrel", "beer_barrel"),
+    "linen_bin": (linen_bin, "/obj/structure/bedsheetbin", "linenbin-full"),
+    "bin": (dustbin, "/obj/structure/closet/crate/bin", "largebin"),
+    "water_cooler": (water_cooler, "/obj/structure/reagent_dispensers/fountain", "dispenser_water1"),
+    "water_tank": (water_tank, "/obj/structure/fluid_tank", "tank"),
+    "transformer": (transformer, "/obj/structure/props/power_transformer", "powertransformer"),
+    "desk_lamp": (desk_lamp, "/obj/item/flashlight/lamp/littlelamp/desklamp", "lampdesk"),
+    "first_aid": (first_aid, "/obj/structure/closet/cabinet/first_aid", "medical_wall"),
+    "light_tube": (light_tube, "/obj/structure/lamp/lamp_big", "tube_on"),
+    "pallet": (pallet, "/obj/structure/shelf/palette", "palette"),
+    "bar_shelf": (bar_shelf, "/obj/structure/table/rack/shelf/store", "storeshelf"),
+    "food_stall": (market_stall, "/obj/structure/vending/sales/market_stall", "market_stall"),
+    "grand_piano": (grand_piano, "/obj/structure/piano", "piano"),
+    "street_light": (street_light, "/obj/structure/lamp/streetlight", "streetlight"),
+}
+ON_ITS_WALL = {"light_tube"}
+
+
+def pictures(name, size=96, foot=24):
+    views = THINGS[name][0]().views(size, foot)
+    return views[STEPS // 2:] + views[:STEPS // 2] if name in ON_ITS_WALL else views
+
+
+def dmi_bytes(size, rows):
+    """-> an icon file of one-direction states, "<name>-0" to "<name>-15", a row of pictures to a thing."""
+    sheet = Image.new("RGBA", (size * STEPS, size * len(rows)))
+    text = ["# BEGIN DMI", "version = 4.0", f"\twidth = {size}", f"\theight = {size}"]
+    for row, (name, views) in enumerate(rows.items()):
+        for step, view in enumerate(views):
+            sheet.paste(view, (step * size, row * size))
+            text += [f'state = "{name}-{step}"', "\tdirs = 1", "\tframes = 1"]
+    info = PngImagePlugin.PngInfo()
+    info.add_text("Description", "\n".join([*text, "# END DMI", ""]), zip=True)
+    out = io.BytesIO()
+    sheet.save(out, "PNG", pnginfo=info, optimize=True)
+    return out.getvalue()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("icon", type=Path, help="the icon file to write")
+    parser.add_argument("--list", type=Path, help="also write which type and icon_state each model stands for")
+    args = parser.parse_args()
+    args.icon.write_bytes(dmi_bytes(96, {name: pictures(name) for name in THINGS}))
+    if args.list:
+        args.list.write_text(json.dumps({name: {"type": path, "icon_state": state} for name, (_, path, state) in THINGS.items()}, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()
