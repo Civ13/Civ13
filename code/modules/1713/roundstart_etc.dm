@@ -48,12 +48,18 @@ var/GRACE_PERIOD_LENGTH = 7
 			map.seed_the_map()
 	return TRUE
 
+/// Returns TRUE when a fresh map should have wild plants and rocks scattered on it.
+/obj/map_metadata/proc/seeds_plants()
+	return TRUE
+
 /// Seeds the map at round start, planting floors and populating jungle turfs.
 /obj/map_metadata/proc/seed_the_map()
 	var/list/jungleriverturfs = list()
 	var/list/jungleturfs = list()
+	var/scatter = seeds_plants()
 	for (var/turf/floor/F in world)
-		F.plant()
+		if (scatter)
+			F.plant()
 		if (istype(F, /turf/floor/dirt/jungledirt))
 			jungleturfs += F
 		else if (istype(F, /turf/floor/beach/water/jungle) || istype(F, /turf/floor/beach/water/deep/jungle))

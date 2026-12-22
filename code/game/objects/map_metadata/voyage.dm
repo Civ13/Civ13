@@ -238,10 +238,7 @@
 		AC.update_icon()
 	to_chat(world, "<font size=4 color='yellow'>The ship arrives at the destination.</font>")
 	if (kind == "island")
-		if (prob(50))
-			load_map(pick("island1","island2","island3","piratetown","cursed_island"),"north")
-		else
-			load_map(pick("island1","island2","island3","piratetown"),"south")
+		load_place(island_place(latitude, longitude)) // voyage_islands.dm
 		return
 	else if (kind == "fort")
 		load_map(pick("islandfort1","islandfort2"),"south")
@@ -473,6 +470,7 @@
 					islands += list(list(pick("island1","island2","island3","island4","island5"),lat, lon, 0))
 			else
 				sea += list(list("sea",lat,lon))
+	chart_islands() // voyage_islands.dm
 	gen_ship(sfaction = "pirates", ssize = 1, slat = 0, slon = 0)
 	gen_ship(sfaction = "spanish", ssize = 1, slat = 0, slon = 0)
 	gen_ship(sfaction = "pirates", ssize = 1, slat = 0, slon = 0)

@@ -872,6 +872,7 @@
 #include "code\game\objects\map_metadata\verdun.dm"
 #include "code\game\objects\map_metadata\vitebsk.dm"
 #include "code\game\objects\map_metadata\voyage.dm"
+#include "code\game\objects\map_metadata\voyage_islands.dm"
 #include "code\game\objects\map_metadata\waco.dm"
 #include "code\game\objects\map_metadata\wake_island.dm"
 #include "code\game\objects\map_metadata\warsaw.dm"

@@ -88,6 +88,9 @@ class ExpeditionSlotTests(unittest.TestCase):
         self.assertEqual(('DESERT', 'COASTAL_PLAIN', 'TINY', '3,4'), (world['biome'], world['land_type'], world['size'], world['key']))
         self.assertEqual(['camel'], world['slot_world']['game'])
         self.assertEqual([[40, 50, 6]], world['groves'], 'the slot world is told where its grove grows')
+        self.assertFalse(world['planted'], 'an older land has no plants of its own, so its world still seeds it')
+        self.assertTrue(slots.world_summary({
+            'template': TEMPLATE, 'width': 96, 'height': 96, 'area': '/area', 'slot_world': {}, 'planted': True})['planted'])
         for name, place in slots.TERRAIN_FILES:
             self.assertFalse((self.slot / place).exists(), 'a land made without terrain files stays flat')
         state = slots.status(self.group)['far1']
