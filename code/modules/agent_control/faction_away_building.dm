@@ -7,12 +7,15 @@
 // skill, time and price. A log wall is raised log by log, notched and chinked;
 // a concrete wall is laid brick by brick; a roof is built from the tile beside.
 //
-// The order is floors, walls, doors, stairs, roofs, then furniture. What they
+// Plans posted on the work board (faction_plans.dm) come first, in the board's
+// order, and one that is paused or not yet approved is left alone. Within a plan
+// the order is floors, walls, doors, stairs, roofs, then furniture. What they
 // cannot make now is passed over. Cellars, lofts, ladders, buttresses, pipes
 // and track are left to players, and so are things that stand loose, such as
 // stools. They never build the last way home shut.
 
 #define AWAY_BUILD_TRIES 12
+#define AWAY_BUILD_UNPOSTED 100 // the place of pegs no plan was posted for, after every plan on the board
 
 /datum/agent_character/disconnect/away
 	var/obj/item/stock // the material in hand or being fetched, for building
@@ -169,15 +172,23 @@
 	SET_WEAK(work_spot, null)
 	build_want = null
 	var/list/scores = list()
+	var/list/places = list() // set_id -> its plan's place on the work board
 	for (var/obj/effect/build_marker/M in build_marker_registry())
 		if (M.share_civ != H.civilization || M.storey || M.z != H.z || QDELETED(M) || has_failed(M) || !within_leash(M))
 			continue
+		if (!(M.set_id in places))
+			var/rank = map.faction_plan_rank(H.civilization, M.set_id)
+			places[M.set_id] = isnull(rank) ? AWAY_BUILD_UNPOSTED : rank
+		var/place = places[M.set_id]
+		if (!place)
+			continue
 		var/list/wants = away_build_wants(M)
 		for (var/want in wants)
-			scores[list(M, want)] = wants[want] * 1000 + get_dist(M, H)
+			scores[list(M, want)] = place * 10000 + wants[want] * 1000 + get_dist(M, H)
 	var/list/short = list() // wants with no material to hand
 	var/tries = AWAY_BUILD_TRIES
-	while (scores.len && tries > 0)
+	var/tried_set
+	while (scores.len)
 		var/list/pick
 		var/best = INFINITY
 		for (var/list/site in scores)
@@ -187,6 +198,11 @@
 		scores -= list(pick)
 		var/obj/effect/build_marker/M = pick[1]
 		var/want = pick[2]
+		if (M.set_id != tried_set) // a plan nobody can work on now does not hold up the next
+			tried_set = M.set_id
+			tries = AWAY_BUILD_TRIES
+		if (tries <= 0)
+			continue
 		var/half = !!away_half_built(M.loc)
 		if (short["[want]|[half]"])
 			continue
@@ -262,7 +278,9 @@
 		return !!finishing_need(work_spot)
 	var/mob/living/human/H = body
 	var/obj/effect/build_marker/M = work_spot
-	return istype(M) && M.share_civ == H.civilization && (build_want in M.want_list()) && !build_marker_built(build_marker_want_kind(build_want), M.loc, 0)
+	if (!istype(M) || map.faction_plan_rank(H.civilization, M.set_id) == 0) // paused or taken back meanwhile
+		return FALSE
+	return M.share_civ == H.civilization && (build_want in M.want_list()) && !build_marker_built(build_marker_want_kind(build_want), M.loc, 0)
 
 /// One step of building: material, then the place, then the piece itself.
 /datum/agent_character/disconnect/away/proc/work_building()

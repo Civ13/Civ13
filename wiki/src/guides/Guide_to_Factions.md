@@ -157,6 +157,8 @@ Members can post design sheets on the work board, so everyone knows what the fac
 
 A building is finished when its last piece stands. A vehicle counts when it leaves an automobile workshop, aircraft hangar, submarine pen, slipway or rail works. For one built any other way, whoever took it on presses **Mark one built**. Finished plans stay on the board for three days.
 
+Members who [work while away](#building-while-away) build from the approved building plans in the board's order.
+
 While a plan is posted, its pegs can't be pulled up or hidden from the sheet. Have it taken down first if you want to change the drawing.
 
 ### Credit before coin
@@ -217,7 +219,8 @@ Peg a house plan out on the ground and choose **Show the pegs to my faction** on
 
 - **Materials:** they come from your stockpiles, at the usual price. Keep logs, planks, stone, cement bricks or whatever the plan is drawn in there, on the ground and not in chests.
 - **Knowledge:** a member builds only what they have the research and skill to craft themselves.
-- **Order:** floors, walls and windows, doors, stairs, roofs, then furniture. They pass over what there is no material for.
+- **Which building first:** the plans on the [work board](#plans-what-to-build-next), from the top down. When nothing can be done on one, they work on the next. They leave paused plans alone. Shared pegs that were never posted come last.
+- **Order within a building:** floors, walls and windows, doors, stairs, roofs, then furniture. They pass over what there is no material for.
 - **Log walls:** they notch and chink the walls they raise when a stockpile holds a hatchet and clay, hay or straw.
 - **Left to you:** cellars, lofts, ladders, buttresses, corbels, and things that stand loose, such as stools and barrels.
 
