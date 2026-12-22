@@ -135,6 +135,9 @@
 	if (!map || !map.allows_custom_factions())
 		to_chat(usr, SPAN_WARNING("You cannot create a faction in this map."))
 		return
+	if (faction_barred)
+		to_chat(usr, SPAN_WARNING("You can't belong to a faction."))
+		return
 	if (civilization != "none")
 		to_chat(usr, SPAN_WARNING("You are already in a faction. Abandon it first."))
 		return
@@ -198,6 +201,9 @@
 	if (map && map.faction_research_director[civilization] == src)
 		map.faction_research_director[civilization] = null
 	civilization = "none"
+	// Whoever leaves for good does not travel as a member any more (colony_charter.dm).
+	colony_origin = null
+	colony_origin_leader = FALSE
 	clear_faction_privileges()
 	return TRUE
 

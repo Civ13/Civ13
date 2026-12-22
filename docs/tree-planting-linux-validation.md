@@ -107,8 +107,8 @@ Fixture-owned timers were accelerated and object dispatch was invoked explicitly
 The pass does not establish natural scheduler cadence, complete climate/admission
 coverage, full-world fresh-process recovery, scale/performance or connected-client
 planting/maturation pixels. It does not validate a later gameplay change without
-an appropriate source-bound rerun. No production save, live server, Gaia world,
-OpenDream installation or player session was used or changed by this lane.
+an appropriate source-bound rerun. No production save, live server, Gaia world
+or player session was used or changed by this lane.
 
 See [tree planting behavior and compatibility](tree-planting.md). Merge/readiness
 and any broader acceptance remain separate decisions; this record does not grant

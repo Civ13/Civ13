@@ -74,9 +74,10 @@ one, and every land workshop needs 10 open tiles north or east of its bay. When 
 place is found, `again` holds off the next search for ten minutes and `note` says
 why on the board.
 
-Workers build no workshop without an order. When the faction needs a truck
-(`away_truck_need()`), has fuel for it, and has no truck, workshop or order for
-one, a worker walks to the work board and proposes a workshop. It is not proposed
+Workers build no workshop without an order. When an approved vehicle plan has no
+workshop that builds it (`faction_works_for()`), or the faction needs a truck
+(`away_truck_need()`), has fuel for it and has none, a worker walks to the work board
+and proposes the workshop, with the reason in `auto`. It is not proposed
 again for three days once a leader takes it down.
 
 ## Approval
@@ -87,11 +88,22 @@ the plans power who are playing, and as a Discord notice to those who are away a
 turned it on. They can approve it or take it down from Discord
 ([Discord bridge](agent-control.md)) with the same standing as at the board.
 
+## Runways
+
+A runway order (`faction_runways.dm`) is a building plan with no sheet: its code is
+`C13RUNWAY/<across>x<long>`, and its pegs are of the kind `runway`. A worker's
+`find_runway_site()` and `peg_out_runway()` give it a place; the building job lays it.
+
 ## For away workers
 
 `find_building()` (`faction_away_building.dm`) works through the building plans in
 this order, then the shared pegs nobody posted. Vehicle
-plans are built at the workshop by `faction_away_vehicles.dm`.
+plans (`CAR`, planes included, and `SUB`) are built by `faction_away_vehicles.dm` at the
+workshops of `faction_presses()`: those members built (kept in
+`recruitment_state()["works"]`), those a plan names, and those in sight of a stockpile.
+A ship (`SHIP`) is built and launched at a slipway of `faction_slipways()` by
+`faction_away_ships.dm`; `slipway_way()` finds the way the post must face for her.
+`note` on the row says what a plan is waiting for.
 
 | proc on `map` | use |
 | --- | --- |

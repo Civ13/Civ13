@@ -427,12 +427,6 @@ jobs:
       - name: Test fixed bot service control without host effects
         if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/bot_service')
         run: python3 -m unittest discover -s tests/bot_service -v
-      - name: Test isolated OpenDream process and control adapter
-        if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/test_opendream_control.py') || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/test_opendream_receipts.py')
-        run: python3 -m unittest discover -s tests -p 'test_opendream*.py' -v
-      - name: Test injected bounded-build guard and Windows adapter
-        if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'scripts/opendream/bounded_build')
-        run: python3 -m unittest discover -s scripts/opendream/bounded_build -p 'test_*.py' -v
       - name: Test local WSL staging and owned-process failure paths without WSL
         if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/test_local_wsl.py')
         run: python3 -m unittest discover -s tests -p test_local_wsl.py -v
@@ -1163,13 +1157,13 @@ jobs:
           path: data/process-replacement
           if-no-files-found: error
 
-      - name: Verify unsupported shell compatibility with offline adapters
-        if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/opendream_shell')
+      - name: Verify script dispatch with an offline shell adapter
+        if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/script_dispatch')
         shell: bash
         run: |
           source "$GITHUB_WORKSPACE/BYOND/byond/bin/byondsetup"
-          python3 tests/opendream_shell/run.py --byond-bin "$GITHUB_WORKSPACE/BYOND/byond/bin" --output "$RUNNER_TEMP/shell-compat"
-          python3 tests/opendream_shell/run.py --byond-bin "$GITHUB_WORKSPACE/BYOND/byond/bin" --output "$RUNNER_TEMP/shell-dispatch-control" --negative-control dispatch
+          python3 tests/script_dispatch/run.py --byond-bin "$GITHUB_WORKSPACE/BYOND/byond/bin" --output "$RUNNER_TEMP/script-dispatch"
+          python3 tests/script_dispatch/run.py --byond-bin "$GITHUB_WORKSPACE/BYOND/byond/bin" --output "$RUNNER_TEMP/script-dispatch-control" --negative-control dispatch
 
       - name: Verify explicit object processing units and negative controls
         if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/process_time')
@@ -2383,6 +2377,14 @@ jobs:
         run: |
           source "$PWD/BYOND/byond/bin/byondsetup"
           pwsh -NoProfile -File tests/resource_extraction/run.ps1 -ByondBin "$PWD/BYOND/byond/bin" -Probe tests/freight_abroad/probe.dm
+
+      - name: Run isolated away freight carrier regressions
+        if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/faction_away_travel')
+        shell: bash
+        run: |
+          source "$PWD/BYOND/byond/bin/byondsetup"
+          pwsh -NoProfile -File tests/resource_extraction/run.ps1 -ByondBin "$PWD/BYOND/byond/bin" -Probe tests/faction_away_travel/probe.dm
+          pwsh -NoProfile -File tests/resource_extraction/run.ps1 -ByondBin "$PWD/BYOND/byond/bin" -Probe tests/faction_away_travel/hands_probe.dm
 
       - name: Run isolated pigeon post regressions
         if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/pigeon_post')

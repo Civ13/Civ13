@@ -407,9 +407,14 @@ var/global/list/persistence_removed_fields_logged = list()
 		var/nextContents
 		if(nocontents)
 			nextContents = 2
+		// Fields that hold a saved value from before they became lazy fields (lazy_fields.dm).
+		var/list/legacy_lazy_fields = null
 		for(var/v in savefile.dir)
 			savefile.cd = entry_dir
-			if(object.persistence_runtime_var(v))
+			if(lazy_field_saved_raw(object, v, savefile.dir))
+				legacy_lazy_fields = (legacy_lazy_fields || list()) + v
+				object.set_lazy_field(v, null) // drops a link its New() made
+			else if(object.persistence_runtime_var(v))
 #ifdef CIV13_VARIABLE_OBSERVABILITY
 				variable_observability_skipped(null, TRUE)
 #endif
@@ -496,6 +501,8 @@ var/global/list/persistence_removed_fields_logged = list()
 		object.persistence_reset_omitted_fields(import_fields)
 		object.persistence_import_fields(import_fields)
 		lazy_ref_guard_restore_fields(object, import_fields)
+		if(legacy_lazy_fields)
+			lazy_fields_adopt(object, legacy_lazy_fields)
 		lazy_ref_note_restored(object)
 		if(istype(object, /datum/wound/lost_limb))
 			var/datum/wound/lost_limb/restored_wound = object

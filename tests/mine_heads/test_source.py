@@ -247,7 +247,7 @@ class MineHeads(unittest.TestCase):
         self.assertIn('list(15, 5, 1)', timing)
         self.assertIn('mine_world_closing = TRUE', timing)
         # The opening time survives a reload, per generation.
-        opened = proc(self.world, '/proc/mine_world_opened(only_kept = FALSE)')
+        opened = proc(self.world, '/proc/mine_world_opened()')
         self.assertIn('opened["generation"] == info["generation"]', opened)
         self.assertIn('MINE_OPENED_FILE', opened)
 

@@ -308,6 +308,7 @@
 							H.adaptStat("strength", 1)
 							T.available_dirt -= 1
 							earth_pile_out(T, user, "dirt") // a wheelbarrow beside you takes it (earthworking_tools.dm)
+							ruin_map_found_in_earth(T, H) // ruin_maps.dm
 						else
 							H.shoveling = FALSE
 					else
@@ -628,6 +629,7 @@
 						T.till_into_field(/turf/floor/dirt/ploughed)
 						if (ishuman(user))
 							H.adaptStat("farming", 2)
+							ruin_map_found_in_earth(user.loc, H) // ruin_maps.dm
 						return
 
 			else
@@ -1230,6 +1232,7 @@
 						H.adaptStat("strength", 1)
 						T.available_dirt -= 1
 						new /obj/item/weapon/barrier(T)
+						ruin_map_found_in_earth(T, H) // ruin_maps.dm
 					else
 						H.shoveling = FALSE
 				else

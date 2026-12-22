@@ -396,6 +396,8 @@ To carry a bale:
 3. Hand it in at any freight depot or mooring post in that land, or click the person it is for with the bale in hand. You get the pay and a **signed receipt**.
 4. Bring the receipt to the depot the bale came from and choose **Hand in a receipt** to get the deposit. Whoever holds the receipt is given it, so you can also send it back with another traveller or by [homing pigeon](Guide_to_Communications.md#letters-between-lands).
 
+Members of your faction can also [carry a bale while their players are away](Guide_to_Factions.md#carrying-goods-to-another-land).
+
 If you can't deliver a bale, bring it back sealed to the depot it came from: you get the deposit, and the bale is on offer again. Using a sealed bale in your hand breaks the seal. The goods and the pay fall out, and no receipt can be signed for it.
 
 If no receipt comes back in time, the sender can choose **Keep an overdue deposit**. A sender can also **withdraw** a bale nobody has taken. A delivered bale waits at the depot until it is collected; use it in your hand to unpack it.

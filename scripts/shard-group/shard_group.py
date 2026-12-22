@@ -623,12 +623,9 @@ def check_group(group, path):
     # Small mines (docs/multi-depth-mining.md): mine heads may be dug; off until Val turns them on.
     if type(group.setdefault('mines', False)) is not bool:
         raise ValueError('mines must be true or false')
-    # Buried Ruins (docs/treasure-maps/README.md): treasure maps to ruins found on lands.
-    # They ride the mine slots, so they need mines on too; off until Val turns them on.
+    # Treasure maps to buried sites (docs/buried-sites.md); off until Val turns them on.
     if type(group.setdefault('ruins', False)) is not bool:
         raise ValueError('ruins must be true or false')
-    if group['ruins'] and not group['mines']:
-        raise ValueError('ruins needs mines on: a buried ruin opens in the mine slots')
     # Routing relay (scripts/gaia-host/relay.py): one public port for every region.
     # Players join the gate region directly; it (or any region sending a traveller)
     # writes a route for the player's address and links them to relay_port.
@@ -3081,7 +3078,69 @@ class RegionHost(Host):
                 session = before.get('session', '')
                 if not gaia_host.HEX32.match(session or '') or not guards_empty_handover(before):
                     raise RuntimeError('the world no longer supports a safe handover')
-            self.handover_work(operation, group, region, revision, port, spare_port, token, before, session, automatic)
+            self.renewed_natives = []
+            # Files the host supplies itself (rust_g, overlays): prepare_tree puts those in place.
+            self.own_natives = {os.path.normcase(item.name) for source in (group.get('overlay'), region.get('overlay'))
+                                if source and Path(source).is_dir() for item in Path(source).iterdir()}
+            self.own_natives.add(os.path.normcase(Path(group.get('rust_g') or '').name))
+            try:
+                self.handover_work(operation, group, region, revision, port, spare_port, token, before, session, automatic)
+            except BaseException:
+                self.restore_natives()  # the old build stays the region, so its own files go back
+                raise
+
+    def renew_natives(self, operation, revision, pattern):
+        """Put revision's tracked top-level files matching pattern in place while the old world runs.
+
+        Windows refuses to delete or overwrite a library a world has loaded, but lets it be
+        renamed. A handover's checkout ran with the new world already up on the old file, so
+        savestream.dll never changed on a region that only updates by handover (Gaia, 2026-12-21).
+        Best effort: a file that cannot be renewed keeps the old one, as before."""
+        git = self.config['git']
+        code, out = self.platform.run([git, 'diff', '--name-only', '--diff-filter=MD', revision, '--', ':(glob)' + pattern],
+                                      cwd=self.repo, timeout=120)
+        if code != 0:
+            self.record(library_warning='could not compare %s: %s' % (pattern, out.strip()[-250:]))
+            return
+        for name in out.split('\n'):
+            name = name.strip()
+            if not name or Path(name).name != name or os.path.normcase(name) in self.own_natives:
+                continue
+            target, aside = self.repo / name, self.repo / ('%s.old-%s' % (name, operation))
+            try:
+                if target.exists():
+                    os.rename(target, aside)
+                self.renewed_natives.append((target, aside))
+                failed, out = self.platform.run([git, 'checkout', '--force', revision, '--', name], cwd=self.repo, timeout=120)
+                if failed or not target.is_file():
+                    raise OSError('git did not write it: ' + out.strip()[-200:])
+            except OSError as error:
+                self.record(library_warning='%s: %s' % (name, str(error)[:250]))
+                if self.renewed_natives and self.renewed_natives[-1][0] == target:
+                    self.restore_natives(self.renewed_natives.pop())
+
+    def restore_natives(self, *renewed):
+        """Undo renew_natives for the given files, or for every one of this handover."""
+        if not renewed:
+            renewed, self.renewed_natives = self.renewed_natives, []
+        for target, aside in renewed:
+            try:
+                if aside.exists():
+                    if target.exists():  # a standby that did not end may hold it: rename, never overwrite
+                        os.rename(target, aside.with_name(aside.name + '-new'))
+                    os.rename(aside, target)
+            except OSError as error:
+                self.record(library_warning='%s was not put back: %s' % (target.name, str(error)[:250]))
+
+    def drop_old_natives(self):
+        """Delete the renamed files, this handover's and any an earlier one could not."""
+        self.renewed_natives = []
+        for pattern in ('*.dll.old-*', '*.exe.old-*'):
+            for aside in self.repo.glob(pattern):
+                try:
+                    aside.unlink()
+                except OSError:
+                    pass  # still loaded; the next handover deletes it
 
     def handover_work(self, operation, group, region, revision, port, spare_port, token, before, session, automatic=False):
         try:
@@ -3097,6 +3156,10 @@ class RegionHost(Host):
                 raise
         if self.platform.listening(spare_port):
             raise RuntimeError('port %d (the standby port) is in use' % spare_port)
+        # The standby reads config.txt as it starts, and an earlier update may have left it bare.
+        write_region_settings(group, region, self.repo, self.platform, self.config['git'])
+        if saving_turned_off(group, region, self.repo):
+            raise RuntimeError('config.txt turns saving off for this region; the running world was kept')
         spare = self.spare_dmb_name()
         self.record(phase='copying the staged build', revision=revision, build=spare, standby_port=spare_port)
         staged_record = self.read_json(self.staged_file) or {}
@@ -3112,6 +3175,7 @@ class RegionHost(Host):
                  and self.read_json(self.staged_file) != staged_record))):
             self.record(retryable=True)
             raise RuntimeError('the staged build changed before the standby boot')
+        self.renew_natives(operation, revision, '*.dll')  # before the standby loads them
         self.record(phase='booting the standby')
         standby_pid = self.platform.start_standby(spare, spare_port)
         # A standby prepares the whole map before it waits, so a large land
@@ -3174,6 +3238,8 @@ class RegionHost(Host):
                     break
                 self.platform.sleep(2)
             generation = gaia_host.check_save(saves)
+            # The old world saved with its own helper programs; the standby loads with the new ones.
+            self.renew_natives(operation, revision, '*.exe')
             backups = self.state_dir / 'backups'
             # The backup copies while the standby loads (Val, 2026-11-13: the copy before the
             # load added to the pause). Both only read map_saves; the switch waits for it.
@@ -3274,6 +3340,7 @@ class RegionHost(Host):
                 raise RuntimeError('the new world did not open port %d; %s' % (port, STANDBY_ENDED))
             self.platform.sleep(2)
         self.stop_if_killed(operation)  # a forced stop now must not leave running.json for the watchdog
+        self.drop_old_natives()  # the new world is the region now, whatever a later step does
         self.mark_running()
         gaia_host.remove_file(self.freeze_file)
         gaia_host.remove_file(self.cold_file)
@@ -3721,6 +3788,49 @@ def prepare_tree(group, region, path, revision, platform, git, live=False):
 
     live: the world is still running from this worktree (a TDM battle taking an update
     between rounds), so rust_g, which it has loaded, is replaced only when it changed."""
+    config = path / game_profile(group)['config_dir'] / 'config.txt'
+    before = config.read_bytes() if config.is_file() else None
+    try:
+        write_tree(group, region, path, revision, platform, git, live)
+    except BaseException:
+        # A checkout that stops halfway (a file Windows holds) has already put the repository's
+        # config.txt back, which never saves. The next world here would start with it: Gaia ran
+        # with saving off from 9 PM on 2026-12-21.
+        try:
+            write_region_settings(group, region, path, platform, git)
+        except (OSError, RuntimeError):
+            if before is not None:
+                config.write_bytes(before)
+        raise
+
+
+def write_region_settings(group, region, path, platform, git):
+    """Put the repository's config.txt back in a region's worktree, then the host's own
+    settings over it. Returns what the overlays copied."""
+    config = game_profile(group)['config_dir'] + '/config.txt'
+    code, out = platform.run([git, 'checkout', '--force', 'HEAD', '--', config], cwd=path, timeout=120)
+    if code != 0:
+        raise RuntimeError('could not restore %s: %s' % (config, out.strip()[-300:]))
+    copied = apply_overlays(group, region, path)
+    if group.get('game', 'civ13') == 'ps13':
+        ps13_config(group, region, path)
+    else:
+        region_mode_config(group, region, path / 'config' / 'config.txt')
+    return copied
+
+
+def saving_turned_off(group, region, path):
+    """True when a region whose world must save has a config.txt that turns saving off."""
+    if (group.get('game', 'civ13') != 'civ13' or not group['persistent'] or region.get('reset_minutes')
+            or region['kind'] in ('TUTORIAL', 'GATEWAY')):
+        return False
+    config = path / 'config' / 'config.txt'
+    lines = config.read_text(encoding='utf-8').splitlines() if config.is_file() else []
+    return 'SKIP_PERSISTENCE_SAVING' in [config_key(line) for line in lines]
+
+
+def write_tree(group, region, path, revision, platform, git, live):
+    """The steps of prepare_tree."""
     # --force: the region's config/config.txt override below is rewritten every update.
     code, out = checkout_revision(path, revision, platform, git)
     if code != 0:
@@ -4036,17 +4146,8 @@ def apply_config(group, region_id=None, platform=None):
         if not (path / '.git').exists():
             refused[region['id']] = 'the region is not set up; run setup first'
             continue
-        config = game_profile(group)['config_dir'] + '/config.txt'
-        code, out = platform.run([group['git'], 'checkout', '--force', 'HEAD', '--', config], cwd=path, timeout=120)
-        if code != 0:
-            refused[region['id']] = 'could not restore %s: %s' % (config, out.strip()[-300:])
-            continue
         try:
-            copied = apply_overlays(group, region, path)
-            if group.get('game', 'civ13') == 'ps13':
-                ps13_config(group, region, path)
-            else:
-                region_mode_config(group, region, path / 'config' / 'config.txt')
+            copied = write_region_settings(group, region, path, platform, group['git'])
         except (RuntimeError, OSError) as error:
             refused[region['id']] = str(error)
             continue
@@ -4577,7 +4678,7 @@ def write_operator_agent(group, path):
     launcher's operator page; the launcher limits verbs further and names the
     phone in each request's actor field. The play-in-Discord page (group key
     discord_play_agent, on only with discord_activity): its own token (root/discordplay-token.txt)
-    and only the discord_watch and discord_plan scopes. The world re-reads the file when it changes,
+    and only the discord_watch, discord_plan and discord_play scopes. The world re-reads the file when it changes,
     so no restart is needed. Other agent lines (from an overlay or the host) are
     kept. Returns True when it wrote."""
     managed = {}
@@ -4588,7 +4689,7 @@ def write_operator_agent(group, path):
     if group.get('panel_agent', True):
         managed[PANEL_AGENT] = 'agent %s %s %s Admin' % (PANEL_AGENT, group_token(group, 'panel-token.txt'), PANEL_SCOPES)
     if group.get('discord_play_agent', False):
-        managed[DISCORD_PLAY_AGENT] = 'agent %s %s discord_watch,discord_plan' % (DISCORD_PLAY_AGENT, group_token(group, 'discordplay-token.txt'))
+        managed[DISCORD_PLAY_AGENT] = 'agent %s %s discord_watch,discord_plan,discord_play' % (DISCORD_PLAY_AGENT, group_token(group, 'discordplay-token.txt'))
     target = Path(path) / AGENT_CONTROL
     old = target.read_text(encoding='utf-8-sig') if target.exists() else ''
     lines = [line for line in old.splitlines() if line.split()[:1] != ['agent'] or line.split()[1:2] not in ([OPERATOR_AGENT], [DISCORD_AGENT], [PANEL_AGENT], [DISCORD_PLAY_AGENT])]

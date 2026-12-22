@@ -215,6 +215,8 @@ var/global/list/colony_charters = list() // every colony charter, bound or not
 		return "Colonies can only be planted in a land of the wider world."
 	if (faction)
 		return "A charter already hangs here."
+	if (user.faction_barred)
+		return "You can't belong to a faction."
 	if (!isturf(loc) || user.stat || !within_reach(user, src))
 		return "You must stand beside the charter post."
 	// The leader of the colony holding this land's claim plants its charter again (island_claim.dm).

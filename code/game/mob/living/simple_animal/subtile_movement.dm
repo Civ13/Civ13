@@ -278,7 +278,6 @@
 		return FALSE
 	npc_subtile_prune_pending()
 	walk(src, 0)
-	walk_id = 0
 	if (moving)
 		moving = FALSE
 		found_path = list()
@@ -501,7 +500,7 @@
 			if ("towards")
 				walk_towards(src, target, lag)
 			if ("away")
-				walk_away_od(src, target, distance_limit, lag)
+				walk_away(src, target, distance_limit, lag)
 			if ("path")
 				walk_to(src, target, distance_limit, lag)
 			if ("direction")
@@ -540,7 +539,6 @@
 	npc_subtile_stop_pet_walk()
 	npc_subtile_stop_pursuit()
 	walk(src, 0)
-	walk_id = 0
 	if (moving)
 		moving = FALSE
 		target_obj = null
@@ -836,7 +834,6 @@
 	npc_subtile_stop_wild_walk()
 	npc_subtile_stop_pet_walk()
 	walk(src, 0)
-	walk_id = 0
 	if (moving)
 		moving = FALSE
 		target_obj = null
@@ -956,7 +953,6 @@
 	npc_subtile_stop_pet_walk()
 	npc_subtile_stop_wild_walk()
 	walk(src, 0)
-	walk_id = 0
 	if (moving)
 		moving = FALSE
 		target_obj = null
@@ -1081,7 +1077,6 @@
 	npc_subtile_stop_pursuit()
 	npc_subtile_stop_wild_walk()
 	walk(src, 0)
-	walk_id = 0
 	if (moving)
 		moving = FALSE
 		target_obj = null

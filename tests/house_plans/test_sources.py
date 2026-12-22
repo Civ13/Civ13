@@ -111,7 +111,7 @@ class BuildersPegs(unittest.TestCase):
 
     def test_every_kind_has_a_tag_and_a_rule(self):
         kinds = dict(re.findall(r'^\t\t"(\w+)" = list\("name" = "[^"]+", "state" = "(\w+)"\),$', MARKERS, re.M))
-        self.assertEqual(set(kinds), {'wall', 'door', 'window', 'pillar', 'stairs', 'ladder', 'floor', 'roof', 'rail', 'dig', 'shaft', 'loftfloor', 'loftstairs'})
+        self.assertEqual(set(kinds), {'wall', 'door', 'window', 'pillar', 'stairs', 'ladder', 'floor', 'roof', 'runway', 'rail', 'dig', 'shaft', 'loftfloor', 'loftstairs'})
         states = self.dmi_states()
         # The rule of a kind is in build_marker_built() or, for work on a loft storey, build_marker_built_on_storey().
         built = '\n'.join(part.split('\n/proc/', 1)[0] for part in MARKERS.split('/proc/build_marker_built')[1:])

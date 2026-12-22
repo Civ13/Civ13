@@ -944,12 +944,10 @@
 		before_move()
 		forceMove(location.return_turf())
 		update_icon()
-		#ifndef OPENDREAM
 		if (!did_muzzle_effect)
 			muzzle_effect()
 		else if (!bumped && loc)
 			tracer_effect()
-		#endif
 // A turf's contents include every body overlapping it, however slightly. One
 // filed under a neighbouring tile is hit only where this shot's line crosses
 // its box inside T: a shot hits a body where it is drawn.
