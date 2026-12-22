@@ -30,6 +30,7 @@
 
 #define HULL_MFD_PLACES 12        // Most places a line on the chart goes through.
 #define HULL_MFD_PLOT_GAP 10      // Deciseconds between lines laid from one helm.
+#define HULL_MFD_CHANNEL "Come in by "
 #define HULL_MFD_HEADINGS list("Head north", "Head east", "Head south", "Head west")
 
 /obj/structure/hull_tiller
@@ -106,6 +107,8 @@
 			if (P)
 				P.anchor_at_end = value == "Anchor at the end"
 			return null
+	if (page == "CHART" && findtext(value, HULL_MFD_CHANNEL) == 1)
+		return follow_channel(H, copytext(value, length(HULL_MFD_CHANNEL) + 1))
 	helm_choice(H, value)
 	return null
 
@@ -232,6 +235,7 @@
 			"off" = round(leg[2], 0.1),
 			"left" = max(0, round(leg[3] - leg[1], 1)),
 			"legs" = P.points.len,
+			"channel" = P.channel,
 			"steer" = orbit_heading_normal(round(leg[4] - top, 1)))
 
 /////////////////////////////////////////////////////////////////////////////
@@ -406,13 +410,14 @@
 			M["dy"] = o[2]
 			if (M["heading"])
 				M["heading"] = sea_bow_up_word(bow, dir2angle(text2dir("[M["heading"]]")))
+	mfd_chart_channels(R, here)
 	mfd_chart_line(R, here)
 	var/ahead = craft.sea_approach_line()
 	R["horizon"] = ahead ? trim(strip_html_properly("[ahead]")) : null
 	return R
 
-// The orders the CHART keys give: a berth, and what can be done with the line
-// laid on it or the line she follows.
+// The orders the CHART keys give: a berth, the channels she can come in by,
+// and what can be done with the line laid on it or the line she follows.
 /// Returns the orders the CHART page offers now.
 /obj/structure/hull_tiller/proc/mfd_chart_controls()
 	. = list()
@@ -424,9 +429,13 @@
 	else if (craft.passage)
 		. += "Leave the line"
 	var/datum/sea_passage/P = plan || craft.passage
-	if (P)
+	if (P && !P.channel)
 		. += (P.anchor_at_end ? "Only stop at the end" : "Anchor at the end")
 	. += "Make for a berth"
+	if (craft.course_free())
+		for (var/name in channel_names(craft.channels()))
+			if (!craft.passage || craft.passage.channel != name)
+				. += "[HULL_MFD_CHANNEL][name]"
 
 /// Returns how far from her, in tiles each way, a line may be laid on the chart.
 /obj/structure/hull_tiller/proc/mfd_chart_reach()
@@ -507,10 +516,28 @@
 		"seconds" = isnull(whole_time) ? null : round(whole_time),
 		"tacks" = P.under_sail,
 		"anchor" = P.anchor_at_end,
+		"channel" = P.channel,
 		"doubt" = round(craft.heading_doubt(), 0.1),
 		"by_eye" = !fine,
 		"length" = craft.body.length_tiles(),
 		"beam" = craft.body.beam_tiles())
+
+/// Adds the channels on her sea to the CHART reading R, her middle lying on here: each as the way in, from its start to its front mark.
+/obj/structure/hull_tiller/proc/mfd_chart_channels(list/R, turf/here)
+	var/bow = craft.heading_known() ? null : craft.course_angle()
+	var/list/channels = list()
+	for (var/list/F in craft.channels())
+		var/list/C = list("name" = F["name"], "seen" = F["seen"], "why" = F["why"])
+		C["steer"] = orbit_heading_normal(F["way_in"] - (bow || 0))
+		var/turf/start = F["start"]
+		C["tiles"] = get_dist(here, start || F["front"])
+		for (var/key in list("start", "end", "front", "rear"))
+			var/turf/T = F[key]
+			if (T)
+				var/list/at = list(T.x - here.x, T.y - here.y)
+				C[key] = isnull(bow) ? at : sea_bow_offset(bow, at[1], at[2])
+		channels += list(C)
+	R["channels"] = channels
 
 // One mark on the chart: its name, distance, bearing and offset from here.
 /// Returns a chart mark for P seen from here: name, tiles, bearing and its east and north offset.
@@ -518,6 +545,7 @@
 	return list("name" = name, "tiles" = get_dist(here, P), "bearing" = submarine_bearing(here, P), "dx" = P.x - here.x, "dy" = P.y - here.y)
 
 #undef HULL_MFD_HEADINGS
+#undef HULL_MFD_CHANNEL
 #undef HULL_MFD_PLACES
 #undef HULL_MFD_PLOT_GAP
 
