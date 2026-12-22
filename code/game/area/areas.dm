@@ -265,10 +265,10 @@
 	A.contents.Add(T)
 	if(old_area)
 		old_area.Exited(T, A)
-		for(var/atom/movable/AM in T)
+		for(var/atom/movable/AM in T) // any storey: an area holds the whole tile
 			old_area.Exited(AM, A)  // Note: this _will_ raise exited events.
 	A.Entered(T, old_area)
-	for(var/atom/movable/AM in T)
+	for(var/atom/movable/AM in T) // any storey: an area holds the whole tile
 		A.Entered(AM, old_area) // Note: this will _not_ raise moved or entered events. If you change this, you must also change everything which uses them.
 	if(!T || T.area_change_owner != request)
 		return

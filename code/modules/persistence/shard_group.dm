@@ -82,7 +82,7 @@ var/global/datum/shard_group/shard_group = new
 	var/edge_travel_oceans = FALSE
 	// Small mines may be dug (mine_heads.dm): the host's group option mines.
 	var/mines = FALSE
-	// Buried Ruins (docs/treasure-maps/README.md): treasure maps to ruins under lands; needs mines.
+	// Treasure maps to buried sites (docs/buried-sites.md): the host's group option ruins.
 	var/ruins = FALSE
 	var/saving_loop = FALSE
 	// host:port of the host's doorman (scripts/gaia-host/doorman.py), which knows
@@ -158,7 +158,7 @@ var/global/datum/shard_group/shard_group = new
 	doorman = null
 	edge_travel_oceans = settings["edge_travel_oceans"] == TRUE || settings["edge_travel_oceans"] == 1
 	mines = settings["mines"] == TRUE || settings["mines"] == 1
-	ruins = mines && (settings["ruins"] == TRUE || settings["ruins"] == 1)
+	ruins = settings["ruins"] == TRUE || settings["ruins"] == 1
 	if(!isnull(settings["doorman"]))
 		if(!shard_address_valid(settings["doorman"]))
 			return refuse("doorman must be a host:port address")

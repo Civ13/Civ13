@@ -66,7 +66,11 @@
 	for (var/obj/structure/vehicleparts/frame/F in components)
 		if (isturf(F.loc))
 			load += F.airframe_weight() - AIRFRAME_STEEL_WEIGHT
-	flight_load = W[2] > 0 ? max(0.1, load / W[2]) : 1
+	// What hangs under the wings or in a bomb bay is all extra: the reference
+	// counts it with the fitted parts (aircraft_bombs.dm).
+	var/reference = W[2] - hung_weight()
+	flight_load = reference > 0 ? max(0.1, load / reference) : 1
+	aero_weigh(load) // wing loading and drag (aircraft_aero.dm)
 	weigh_balance() // where the weight sits against its wings (aircraft_balance.dm)
 	return flight_load
 
@@ -88,7 +92,8 @@
 	var/base = runway ? takeoff_roll : rough_takeoff_roll
 	// Worn wings need a longer roll (aircraft_maintenance.dm).
 	// A nose-, tail- or wing-heavy plane needs a longer roll (aircraft_balance.dm).
-	return max(3, round(base * load_scale() * wing_roll_factor() * balance_roll_factor(), 1))
+	// Wing loading, flaps and the wind (aircraft_aero.dm).
+	return max(3, round(base * load_scale() * wing_roll_factor() * balance_roll_factor() * aero_roll_factor(), 1))
 
 // Altitude levels gained per tile flown.
 /// Returns how many levels per step the aircraft climbs, lower when heavily loaded.
@@ -109,8 +114,9 @@
 	var/interval = vehicle_m_delay + AIRCRAFT_STEP_OVERHEAD
 	if (!airborne())
 		return interval
-	// Worn blades are slower (aircraft_maintenance.dm).
-	return aircraft_flight_interval(interval * blade_pace_factor(), flight_state == AIRCRAFT_CRUISE, load_scale())
+	// Worn blades are slower (aircraft_maintenance.dm), and so is a plane with
+	// too little power for its drag (aircraft_aero.dm).
+	return aircraft_flight_interval(interval * blade_pace_factor() * aero_pace_factor(), flight_state == AIRCRAFT_CRUISE, load_scale())
 
 // The same pace on plain figures, for a plane that is only drawn
 // (craft/vehicle_figures.dm). interval is the ground interval of the gear.

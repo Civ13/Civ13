@@ -174,7 +174,7 @@ class BaselinePolicyTests(unittest.TestCase):
                                           'tests/gaia_host/test_doorman.py', 'tests/gaia_host/test_wait_group.py',
                                           'tests/gaia_host/test_relay.py',
                                           'tests/gaia_host/test_expedition_slots.py', 'tests/gaia_host/test_mine_slots.py',
-                                          'tests/gaia_host/test_ruin_slots.py', 'tests/gaia_host/test_ps13_slots.py',
+                                          'tests/gaia_host/test_ps13_slots.py',
                                           'tests/gaia_host/test_underground_migration.py',
                                           'tests/gaia_host/test_group_deploy.py',
                                           'tests/gaia_host/test_stream_leftovers.py'))

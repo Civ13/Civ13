@@ -210,7 +210,7 @@ var/global/list/nomad_raid_cooldowns = null // ckey = world.realtime of the last
 		return "area"
 	if (locate(/obj/roof) in T)
 		return "roofed"
-	for (var/atom/movable/AM in T)
+	for (var/atom/movable/AM in T) // any storey: raiders gather on ground with nothing built over it
 		if (AM.density || isliving(AM))
 			return "occupied"
 	return null

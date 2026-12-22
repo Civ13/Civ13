@@ -107,6 +107,10 @@ def restore_crafting_projection(path, source):
     elif path == FLOOR:
         # Dug pits: invert only the two exact tunnel construction changes.
         for current, previous in (
+            # A treasure map in shovelled or ploughed earth (tests/buried_sites).
+            ('(earthworking_tools.dm)\n\t\t\t\t\t\t\truin_map_found_in_earth(T, H) // ruin_maps.dm\n', '(earthworking_tools.dm)\n'),
+            ('\t\t\t\t\t\t\truin_map_found_in_earth(user.loc, H) // ruin_maps.dm\n', ''),
+            ('\t\t\t\t\t\tnew /obj/item/weapon/barrier(T)\n\t\t\t\t\t\truin_map_found_in_earth(T, H) // ruin_maps.dm\n', '\t\t\t\t\t\tnew /obj/item/weapon/barrier(T)\n'),
             # Retired cave levels (d8d9d33): the ore roll reads the level above
             # over the compiled ground, and the ant tunnel digs to the column's
             # next level rather than to z +/- 1 (multiz_level_below/above).
@@ -332,12 +336,16 @@ def restore_crafting_projection(path, source):
              + '\t\t\tvar/completed = do_after(actor, duration, wall, needhand = FALSE, mining_context = src)\n'
              + '\t\t\tif (work_animation)\n\t\t\t\twork_animation.stop()\n\t\t\t\twork_animation = null\n'
              + '\t\t\tif (completed && valid(actor, wall))', '\t\t\tif (' + wait + ' && valid(actor, wall))'),
+            # Storey lookup marks: a tunnel takes the whole tile (tools/storeys).
+            ('!(locate(/obj/structure/multiz/) in user.loc)) // any storey: a tunnel takes the whole tile\n', '!(locate(/obj/structure/multiz/) in user.loc))\n'),
+            ('\t\t\tfor (var/obj/OB in TB) // any storey: the tile is on the level above\n', '\t\t\tfor (var/obj/OB in TB)\n'),
+            ('\telse if (locate(/obj/structure/multiz/) in user.loc) // any storey: a tunnel takes the whole tile\n', '\telse if (locate(/obj/structure/multiz/) in user.loc)\n'),
             # #888: shared-turf stock and tunnel-entrance rechecks after the wait.
             ('\t\t\t\t\t\tif (!T || T.available_dirt <= 0) // someone else took the last dirt during the wait\n\t\t\t\t\t\t\tH.shoveling = FALSE\n\t\t\t\t\t\t\treturn\n', ''),
             ('\t\t\t\t\t\tif (!T || T.available_sand <= 0) // someone else took the last sand during the wait\n\t\t\t\t\t\t\tH.shoveling = FALSE\n\t\t\t\t\t\t\treturn\n', ''),
-            ('\t\t\t\tif (!TB.is_diggable || (locate(/obj/structure/multiz) in user.loc) || (locate(/obj/structure/multiz) in TB))\n\t\t\t\t\treturn // another digger finished this entrance during the wait\n',
+            ('\t\t\t\tif (!TB.is_diggable || (locate(/obj/structure/multiz) in user.loc) || (locate(/obj/structure/multiz) in TB)) // any storey: a tunnel takes the whole tile\n\t\t\t\t\treturn // another digger finished this entrance during the wait\n',
              '\t\t\t\tif (!TB.is_diggable)\n\t\t\t\t\treturn\n'),
-            ('\t\t\t\tvar/turf/below = locate(user.x, user.y, user.z-1)\n\t\t\t\tif (!TO.is_diggable || (locate(/obj/structure/multiz) in user.loc) || (below && (locate(/obj/structure/multiz) in below)))\n\t\t\t\t\treturn // another digger finished this entrance during the wait\n',
+            ('\t\t\t\tvar/turf/below = locate(user.x, user.y, user.z-1)\n\t\t\t\tif (!TO.is_diggable || (locate(/obj/structure/multiz) in user.loc) || (below && (locate(/obj/structure/multiz) in below))) // any storey: a tunnel takes the whole tile\n\t\t\t\t\treturn // another digger finished this entrance during the wait\n',
              '\t\t\t\tif (!TO.is_diggable)\n\t\t\t\t\treturn\n'),
             # #7490: field construction transfers soil stock and recovery.
             ('\t\t\t\t\t\tT.till_into_field(/turf/floor/dirt/ploughed/flooded)\n',

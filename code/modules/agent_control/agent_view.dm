@@ -161,7 +161,7 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 		if (T.z != here.z)
 			continue
 		var/list/movables = list()
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in T) // any storey: what this viewer sees decides
 			if (A.loc != T || A.invisibility > see || hidden[A])
 				continue
 			movables += list(list(D.app_index(A, ref(A.appearance)), A.step_x, A.step_y, "[A.type]"))

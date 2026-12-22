@@ -623,12 +623,9 @@ def check_group(group, path):
     # Small mines (docs/multi-depth-mining.md): mine heads may be dug; off until Val turns them on.
     if type(group.setdefault('mines', False)) is not bool:
         raise ValueError('mines must be true or false')
-    # Buried Ruins (docs/treasure-maps/README.md): treasure maps to ruins found on lands.
-    # They ride the mine slots, so they need mines on too; off until Val turns them on.
+    # Treasure maps to buried sites (docs/buried-sites.md); off until Val turns them on.
     if type(group.setdefault('ruins', False)) is not bool:
         raise ValueError('ruins must be true or false')
-    if group['ruins'] and not group['mines']:
-        raise ValueError('ruins needs mines on: a buried ruin opens in the mine slots')
     # Routing relay (scripts/gaia-host/relay.py): one public port for every region.
     # Players join the gate region directly; it (or any region sending a traveller)
     # writes a route for the player's address and links them to relay_port.

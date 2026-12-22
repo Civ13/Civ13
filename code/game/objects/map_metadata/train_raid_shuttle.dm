@@ -235,7 +235,7 @@ var/global/train_raid_shuttle_root = "data/train_raid_shuttles/"
 	for (var/area/A in area_list)
 		if (!aboard(A)) continue
 		for (var/turf/T in A)
-			for (var/atom/movable/AM in T)
+			for (var/atom/movable/AM in T) // any storey: everything aboard counts, on every storey
 				if (istype(AM, /obj/structure/closet/crate))
 					var/obj/structure/closet/crate/C = AM
 					if (C.anchored) continue

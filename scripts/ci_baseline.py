@@ -48,6 +48,9 @@ SUITES = {
     'hull_storm': {'files': ('tests/hull_storm/test_storm.py',), 'paths': ('tests/hull_storm/', 'code/modules/naval/hull_storm.dm')},
     'hull_waterlogging': {'files': ('tests/hull_waterlogging/test_sources.py',), 'paths': ('tests/hull_waterlogging/', 'code/modules/naval/hull_drives.dm')},
     'flight_save_risk': {'files': ('tests/flight_save_risk/test_sources.py',), 'paths': ('tests/flight_save_risk/', 'code/modules/naval/flight_save_risk.dm')},
+    'voyage_islands': {'files': ('tests/voyage_islands/test_source.py',),
+        'paths': ('tests/voyage_islands/', 'code/game/objects/map_metadata/voyage.dm',
+                  'code/game/objects/map_metadata/voyage_islands.dm', 'maps/zones/voyage/')},
     'voyage_navigation': {'files': ('tests/voyage_navigation/test_source.py',),
         'paths': ('tests/voyage_navigation/', 'code/game/objects/map_metadata/voyage.dm')},
     'voyage_storm': {'files': ('tests/voyage_storm/test_source.py',), 'paths': ('tests/voyage_storm/', 'code/modules/naval/voyage_provisions.dm')},
@@ -940,7 +943,7 @@ SUITES = {
     # Tombs and other lost places laid under a treasure map's X and taken away after the visit.
     'buried_sites': {'files': ('tests/buried_sites/test_sources.py',),
         'paths': ('tests/buried_sites/', *('code/modules/persistence/buried_%s.dm' % part for part in (
-            'barrow', 'bunker', 'church', 'cistern', 'mine', 'sites', 'tomb', 'works')),
+            'barrow', 'bunker', 'church', 'cistern', 'mine', 'records', 'sites', 'tomb', 'works')),
             'docs/buried-sites.md'), 'shared_paths': (
             'code/modules/multiz/storey_rock.dm',
             'code/modules/persistence/ruin_maps.dm',
@@ -1142,12 +1145,11 @@ SUITES = {
             'code/modules/multiz/storey_rock.dm',
             'code/modules/persistence/region_home.dm', 'code/modules/persistence/shard_group.dm',
             'code/modules/multiz/dug_underground.dm', 'tools/procedural_maps/mine.py', 'scripts/shard-group/shard_group.py')},
-    # Buried Ruins: treasure maps, the stair, the ruin world and its generator (offline checks).
+    # Treasure maps to buried sites (offline checks).
     'ruin_maps': {'files': ('tests/ruin_maps/test_ruin_maps.py',),
-        'paths': ('tests/ruin_maps/', 'code/modules/persistence/ruin_maps.dm', 'code/modules/persistence/ruin_world.dm',
-                  'tools/procedural_maps/ruin.py', 'docs/treasure-maps/'),
-        'shared_paths': ('civ13.dme', 'code/modules/persistence/mine_world.dm', 'code/modules/persistence/mine_heads.dm',
-            'code/modules/persistence/shard_group.dm', 'code/modules/naval/treasure.dm', 'code/game/turfs/floor_attackby.dm')},
+        'paths': ('tests/ruin_maps/', 'code/modules/persistence/ruin_maps.dm'),
+        'shared_paths': ('civ13.dme', 'code/modules/persistence/shard_group.dm', 'code/modules/naval/treasure.dm',
+            'code/game/turfs/floor_attackby.dm', 'code/modules/1713/fishing_grounds.dm')},
     'island_access': {'files': ('tests/island_access/test_source.py',),
         'paths': ('tests/island_access/', 'code/modules/naval/island_access.dm'),
         'shared_paths': ('civ13.dme', 'code/modules/naval/island_claim.dm', 'code/modules/naval/ship_crossing.dm',
@@ -1574,7 +1576,6 @@ SUITES = {
                            'tests/gaia_host/test_doorman.py', 'tests/gaia_host/test_wait_group.py',
                            'tests/gaia_host/test_relay.py',
                            'tests/gaia_host/test_expedition_slots.py', 'tests/gaia_host/test_mine_slots.py',
-                           'tests/gaia_host/test_ruin_slots.py',
                            'tests/gaia_host/test_ps13_slots.py',
                            'tests/gaia_host/test_underground_migration.py',
                            'tests/gaia_host/test_group_deploy.py',
@@ -2420,6 +2421,7 @@ SUITES = {
     # Away workers who build vehicles (the native probe is in the same folder).
     'faction_away_vehicles': {'files': ('tests/faction_away_vehicles/test_source.py',),
         'paths': ('tests/faction_away_vehicles/', 'code/modules/agent_control/faction_away_vehicles.dm',
+            'code/modules/agent_control/faction_away_repairs.dm',
             'code/modules/agent_control/faction_away_ships.dm', 'code/modules/naval/slipway.dm',
             'code/modules/agent_control/faction_away_driving.dm', 'code/modules/agent_control/faction_away_trips.dm',
             'code/game/mob/groups/faction_vehicles.dm'), 'shared_paths': (

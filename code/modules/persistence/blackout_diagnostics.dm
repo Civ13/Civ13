@@ -65,7 +65,7 @@
 	var/overlay_count = 0
 	var/roof_count = 0
 	var/cover_count = 0
-	for(var/atom/local_atom in T)
+	for(var/atom/local_atom in T) // any storey: counts everything on the tile
 		if(scanned >= 64)
 			local_complete = FALSE
 			break

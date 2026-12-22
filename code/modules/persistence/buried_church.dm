@@ -23,6 +23,8 @@
 	wall_state = "new_stonebrick"
 	wall_name = "stone wall"
 	wall_desc = "Grey blocks, dressed by a mason who knew his trade. Water beads on them."
+	clue = "book_chest"
+	records = list("pillar" = "engineering", "winch" = "engineering", "sluice" = "engineering", "bone_shelf" = "medicine", "monk" = "medicine", "bookcase" = "mathematics", "templar" = "military", "tomb_knight" = "military")
 	rubble_tint = "#a8a8a8"
 	climates = list("temperate", "taiga")
 	owner_marks = FALSE

@@ -22,7 +22,7 @@
 	if (!storey_locate(/obj/structure/optable, T, patient) && !storey_locate(/obj/structure/bed, T, patient) && !storey_locate(/obj/structure/table, T, patient))
 		return 1
 	for (var/turf/near in range(1, T))
-		for (var/obj/effect/decal/cleanable/blood/B in near)
+		for (var/obj/effect/decal/cleanable/blood/B in near) // any storey: the storey is checked below
 			if (!length(loft_pieces) || decal_storey(B) == storey_of(patient))
 				return 1
 	if (!medicine_can_supply(user, "germ_theory"))

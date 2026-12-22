@@ -75,12 +75,16 @@ var/global/list/vehicle_draught_parts = vehicle_draught_parts_table()
 	// What a plane is fitted with once it is assembled (aircraft_arming.dm,
 	// air_defence.dm, green_revolution.dm). A "hung" store hangs under the
 	// wing section it is drawn on; a "fitted" one goes inside the airframe:
-	// the flare dispenser in its own section, the ejection seat under the
-	// pilot. Both ride inside a section and weigh on it (stores_weight() in
+	// the flare dispenser, bomb bay, bombsight and flaps in their own section,
+	// the ejection seat under the pilot. Both ride inside a section and weigh on it (stores_weight() in
 	// vehicle_weights.dm). "node" is the
 	// research of the hand recipe.
 	"R" = list("name" = "aircraft rocket pod", "path" = /obj/item/aircraft_rocket_pod/empty, "cost" = list("steel" = 8), "hung" = TRUE, "node" = "missiles"),
 	"P" = list("name" = "crop duster hopper", "path" = /obj/item/crop_duster_hopper, "cost" = list("steel" = 10), "hung" = TRUE, "node" = "crop_breeding"),
+	// "belly" goes only into a section with room for a bomb bay.
+	"B" = list("name" = "bomb bay", "path" = /obj/item/aircraft_bomb_bay, "cost" = list("steel" = 16), "fitted" = TRUE, "belly" = TRUE, "node" = "aviation_rocketry"),
+	"S" = list("name" = "bombsight", "path" = /obj/item/aircraft_bombsight, "cost" = list("steel" = 3), "fitted" = TRUE, "node" = "powered_flight"),
+	"V" = list("name" = "wing flap kit", "path" = /obj/item/aircraft_flaps, "cost" = list("steel" = 8), "fitted" = TRUE, "node" = "aviation_rocketry"),
 	"F" = list("name" = "flare dispenser", "path" = /obj/item/flare_dispenser, "cost" = list("steel" = 4), "fitted" = TRUE, "node" = "missiles"),
 	"J" = list("name" = "ejection seat", "path" = /obj/item/ejection_seat, "cost" = list("steel" = 12), "fitted" = TRUE, "node" = "aviation_rocketry"),
 )
@@ -263,8 +267,30 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 /datum/vehicle_draught/proc/wing_cell(col, row)
 	if (!plane())
 		return FALSE
+	return ispath(section_type(col, row), /obj/structure/vehicleparts/frame/car/aircraft/wing)
+
+/// Returns the airframe piece the plane sheet's section at col, row becomes.
+/datum/vehicle_draught/proc/section_type(col, row)
 	var/list/C = cell(col, row)
-	return ispath(aircraft_section_type(row, length, col, width, C && C[3] == "D"), /obj/structure/vehicleparts/frame/car/aircraft/wing)
+	return aircraft_section_type(row, length, col, width, C && C[3] == "D")
+
+/// Returns TRUE when a bomb bay fits the plane sheet's section at col, row.
+/datum/vehicle_draught/proc/bay_cell(col, row)
+	if (!plane())
+		return FALSE
+	var/obj/structure/vehicleparts/frame/car/aircraft/F = section_type(col, row)
+	return F && initial(F.takes_bay)
+
+// Only a plane with engines on its wings runs more than one.
+/// Returns how many of the sheet's engines the built vehicle runs.
+/datum/vehicle_draught/proc/engines_run()
+	return min(count_parts("E"), engines_max())
+
+/// Returns the most engines a vehicle of this kind and size runs.
+/datum/vehicle_draught/proc/engines_max()
+	if (!plane() || width == 3)
+		return 1
+	return width == 5 ? 3 : 6
 
 /// Returns how many cells have a frame.
 /datum/vehicle_draught/proc/frame_count()
@@ -364,7 +390,9 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	var/list/A = vehicle_draught_axes[axis]
 	var/obj/structure/vehicleparts/axis/P = A["path"]
 	. = initial(P.maxpower)
-	if (plane() && width == 5)
+	if (plane() && aircraft_large_span(width))
+		. = max(., aircraft_large_wing_load(width, length))
+	else if (plane() && width == 5)
 		. = max(., aircraft_twin_wing_load(length))
 
 /// Returns the power the chosen engine makes at its displacement.
@@ -384,7 +412,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	// (engine_pull_power() in axis.dm); a plane by twice its power.
 	if (!plane())
 		return engine_type_pull(vehicle_draught_engines[engine]["path"], engine_power())
-	return engine_power() * 2 * (width == 5 ? min(engines, 3) : 1)
+	return engine_power() * 2 * engines_run()
 
 /// Returns the lower of the axis power and the engine limit.
 /datum/vehicle_draught/proc/move_limit()
@@ -544,6 +572,9 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	// A twin's engines stand in the nacelles each side of the nose, each with
 	// its tank; the cabin rows between the wings and the tail carry the seats.
 	. += vehicle_draught_from_rows("twin transport", "plane", "gasoline", 3000, list("aW. a.E a.. a.E aW.", "a.Y a.. a.D a.. a.Y", "a.. a.C a.. a.C a..", "a.. a.C a.. a.C a..", "aW. a.. a.. a.. aW."))
+	// A bomber's bays lie in her belly between the wings and the tail, her sight in the nose.
+	. += vehicle_draught_from_rows("medium bomber", "plane", "gasoline", 7000, list("aW. a.. a.V a.S a.. a.. aW.", "a.. a.E a.. a.D a.C a.E a..", "a.. a.T a.. a.B a.. a.T a..", "a.. a.. a.. a.B a.. a.. a..", "a.. a.. a.. a.. a.. a.. a..", "a.. a.. a.. a.G a.. a.. a..", "aW. a.. a.. a.. a.. a.. aW."))
+	. += vehicle_draught_from_rows("troop transport", "plane", "gasoline", 7000, list("aW. a.. a.V a.. a.. a.. aW.", "a.. a.. a.. a.D a.C a.. a..", "a.. a.E a.C a.. a.C a.E a..", "a.. a.T a.C a.. a.C a.T a..", "a.. a.. a.C a.. a.C a.. a..", "a.. a.. a.C a.. a.C a.. a..", "a.. a.. a.C a.. a.C a.. a..", "aW. a.. a.. a.. a.. a.. aW."))
 
 // ---- The sheet ----
 
@@ -766,7 +797,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	var/datum/vehicle_draught/D = new(new_axis, w, l)
 	if (D.width != w || D.length != l)
 		qdel(D)
-		return "It is [w] by [l] tiles; a sheet holds vehicles [VEHICLE_DRAUGHT_MIN] to [VEHICLE_DRAUGHT_MAX] tiles each way[new_axis == "plane" ? ", and planes 3 wide and 3 to [AIRCRAFT_MAX_LENGTH] long or 5 wide and 4 to [AIRCRAFT_MAX_LENGTH] long" : ""]."
+		return "It is [w] by [l] tiles; a sheet holds vehicles [VEHICLE_DRAUGHT_MIN] to [VEHICLE_DRAUGHT_MAX] tiles each way[new_axis == "plane" ? ", and planes 3 wide and 3 to [AIRCRAFT_MAX_LENGTH] long 5 wide and 4 to [AIRCRAFT_MAX_LENGTH] long, [aircraft_large_sizes_text()]" : ""]."
 	D.name = vehicle_draught_clean_name(A.name)
 	for (var/key in D.cells)
 		D.set_frame(text2num(splittext(key, ",")[1]), text2num(splittext(key, ",")[2]), null)
@@ -829,8 +860,9 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 			return "R"
 		if (locate(/obj/item/crop_duster_hopper) in F)
 			return "P"
-		if (locate(/obj/item/flare_dispenser) in F)
-			return "F"
+		for (var/key in list("B", "F", "S", "V"))
+			if (locate(D.part_path(key)) in F)
+				return key
 	return null
 
 // "Draw its lines" at the axis: a blank sheet in hand becomes its sheet.
