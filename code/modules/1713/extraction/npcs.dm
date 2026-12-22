@@ -46,7 +46,7 @@
 		extraction_started = null
 		aggressor = null
 		target_mob = null
-		last_hurt_by = null
+		SET_WEAK(last_hurt_by, null)
 		hostile_entities.Cut()
 		route.Cut()
 		carried_salvage = null
@@ -96,7 +96,7 @@
 		gun.handle_post_fire(src)
 	proc/provoke(mob/living/attacker)
 		if (attacker && attacker != src && attacker.z == z && storey_connected(src, attacker) && extraction_mission_z(attacker.z) && attacker.stat != DEAD)
-			if (ishuman(attacker)) last_hurt_by = attacker
+			if (ishuman(attacker)) SET_WEAK(last_hurt_by, attacker)
 			// Mode population is bounded to 32 participants and 12 NPCs.
 			if (!(attacker in hostile_entities) && hostile_entities.len < 64) hostile_entities += attacker
 			// Keep the original retaliation focus across brief visibility loss.
@@ -177,7 +177,7 @@
 		if (istype(M) && !death_registered)
 			death_registered = TRUE
 			M.credit_kill(last_hurt_by?.extraction_session, contractor ? "contractor" : "scavenger")
-			last_hurt_by = null
+			SET_WEAK(last_hurt_by, null)
 			M.npcs -= src
 			M.npc_corpses[src] = world.time + 5 MINUTES
 			if (gun)
