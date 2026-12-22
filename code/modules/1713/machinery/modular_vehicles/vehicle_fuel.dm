@@ -115,7 +115,7 @@
 		return 0
 	if (isnull(cruise))
 		cruise = flight_state == AIRCRAFT_CRUISE
-	var/interval = aircraft_flight_interval(gear_interval(speeds), cruise, load_scale())
+	var/interval = aircraft_flight_interval(gear_interval(speeds) * aero_pace_factor(), cruise, load_scale())
 	return aircraft_flight_tile_fuel(flight_fuel_efficiency(E), cruise, flight_fuel_node_scale(driver), load_scale()) + engine_fuel_per_second(E.fuelefficiency, ENGINE_IDLE_POWER_SHARE) * interval / 10
 
 /// Returns about how many tiles of flight the fuel left takes her, in low flight or at cruise (null: her height now).

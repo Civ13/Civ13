@@ -508,7 +508,7 @@ var/global/train_step_plain = FALSE
 			if (isliving(AM))
 				w += 0.1
 			else if (istype(AM, /obj/structure) && !istype(AM, /obj/structure/rails) && !istype(AM, /obj/structure/trains) && !istype(AM, /obj/structure/train_part))
-				w += 0.2
+				w += TRAIN_DECK_THING
 	return w
 
 /obj/structure/trains/platform/on_runtime_spawn()

@@ -531,6 +531,24 @@ class GaiaHostTests(unittest.TestCase):
         self.assertEqual(self.host.read_state()['phase'], 'failed')
         self.assertIn('compile failed', self.host.read_state()['error'])
 
+    def test_update_fills_the_submodules_before_it_compiles(self):
+        update = ['git', 'submodule', 'update', '--init', '--recursive']
+        self.host.work('update', self.accept('update'))
+        self.assertNotIn(update, self.machine.calls, 'nothing to do without a .gitmodules file')
+        (self.host.repo / '.gitmodules').write_text('[submodule "core"]\n\tpath = core\n\turl = https://example.invalid/core.git\n')
+        self.machine.calls.clear()
+        self.host.work('update', self.accept('update'))
+        self.assertEqual('done', self.host.read_state()['phase'], self.host.read_state())
+        calls = self.machine.calls
+        self.assertLess(calls.index(['git', 'merge', '--ff-only', 'origin/master']), calls.index(update))
+        self.assertLess(calls.index(update), calls.index(['dm.exe', 'civ13.dme']))
+        real, before = self.machine.run, self.compiles()
+        self.machine.run = lambda argv, **options: ((1, 'Could not resolve host') if argv == update else real(argv, **options))
+        self.host.work('update', self.accept('update'))
+        self.assertEqual('failed', self.host.read_state()['phase'])
+        self.assertIn('submodule update failed, nothing was compiled: Could not resolve host', self.host.read_state()['error'])
+        self.assertEqual(before, self.compiles())
+
     def compiles(self):
         return sum(1 for call in self.machine.calls if call[-1:] == ['civ13.dme'])
 
@@ -677,6 +695,22 @@ class GaiaHostTests(unittest.TestCase):
         self.machine.peers = ['127.0.0.1', '203.0.113.9']
         self.host.watch_step(None)
         self.assertEqual(self.machine.suspended, 0)
+
+    def test_watch_keeps_an_empty_world_awake_for_a_character_on_the_way(self):
+        # Carrying freight without their player (faction_away_travel.dm).
+        self.running()
+        world = self.host.world
+        self.host.world = lambda: dict(world(), away_travellers=1)
+        idle, _ = self.host.watch_step(None)
+        self.machine.clock = 15 * 60
+        idle, wait = self.host.watch_step(idle)
+        self.assertEqual((self.machine.suspended, wait), (0, 30))
+        with self.assertRaisesRegex(gaia_host.Refused, 'carrying freight'):  # set out after the watch looked
+            self.host.freeze()
+        self.assertEqual(self.machine.suspended, 0)
+        self.host.world = world
+        self.host.watch_step(idle)
+        self.assertEqual(self.machine.suspended, 1)
 
     def test_deferred_idle_update_does_not_prevent_normal_sleep(self):
         self.running()

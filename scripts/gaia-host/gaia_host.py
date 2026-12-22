@@ -66,6 +66,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'nomads-lifecycle')
 from supervisor import LifecycleRefused, byond_text_md5, query  # noqa: E402
 import player_changelog  # noqa: E402
 import process_safety  # noqa: E402
+import source_modules  # noqa: E402
 import spawn_relay  # noqa: E402
 from process_safety import Unverified  # noqa: E402,F401
 
@@ -1955,6 +1956,8 @@ class Host:
             raise Refused('the world is busy or not ready')
         if world.get('clients'):
             raise Refused('%s client(s) are connected' % world['clients'])
+        if world.get('away_travellers'):
+            raise Refused('a character carrying freight is on the way through')
         if self.config['freeze_requires_save'] and not self.saved_since_last_client():
             raise Refused('waiting for a save newer than the last player (a frozen world must survive a power-down)')
         pid = self.platform.server_pid(self.config['port'])
@@ -2049,6 +2052,10 @@ class Host:
             except Refused as refusal:
                 self.log({'staged_install_refused': str(refusal)})
                 return None, 30
+        if world.get('away_travellers'):
+            # A character carrying freight without their player is on the way through
+            # (faction_away_travel.dm): frozen, they would never get home.
+            return idle_since, 30
         if not self.may_sleep():
             # Stays awake (the mainland, a gateway, the tutorial): an idle update above still
             # goes in, but the world is never frozen.
@@ -2672,6 +2679,7 @@ class Host:
             code, out = self.platform.run(argv, cwd=repo, timeout=600)
             if code != 0:
                 raise RuntimeError('%s failed: %s' % (argv[1], out.strip()[-300:]))
+        source_modules.populate(repo, self.platform.run, git, sleep=self.platform.sleep)
         if self.platform.listening(self.config['port']):
             raise RuntimeError('the server started during the update; not compiling')
         self.record(phase='compiling')

@@ -43,6 +43,13 @@
 	var/datum/agent_character/discord/play = agent_characters[M]
 	return istype(play) ? play : null
 
+/// How many people play a character here from Discord. The world saves, sleeps and updates as if they were connected.
+/proc/discord_players()
+	. = 0
+	for (var/mob/M in agent_characters)
+		if (discord_play_session(M))
+			.++
+
 /// Returns TRUE when a person is looking at M's windows: in the game or on the page inside Discord.
 /proc/window_viewer(mob/M)
 	return M && (M.client || discord_play_session(M)) ? TRUE : FALSE

@@ -202,6 +202,8 @@ var/global/list/rock_faces_loaded = null
 	var/vein = null
 	// The map's edge: nothing digs past it.
 	var/bedrock = FALSE
+	// FALSE for the walls of a buried place (persistence/buried_sites.dm): they show none of the signs of living rock.
+	var/natural = TRUE
 	var/tmp/mining = FALSE
 
 // Its look (and the ore streak, whose picture would carry the whole icon file
@@ -275,6 +277,8 @@ var/global/list/rock_faces_loaded = null
 /obj/structure/rock_face/examine(mob/user)
 	. = ..()
 	to_chat(user, SPAN_NOTICE("[rock_storey_depth_text(storey_fitting)]"))
+	if (!natural)
+		return
 	// Hot ground below (geothermal_ground.dm).
 	var/heat_word = bedrock ? null : geothermal_heat_word(geothermal_heat_at(get_turf(src)))
 	if (heat_word)
@@ -517,6 +521,9 @@ var/global/list/rock_faces_loaded = null
 		return "A tunnel shaft goes down there. Fill it in first."
 	if (loft_at(T, storey))
 		return "That is already dug out."
+	// An open buried place holds its own rock (persistence/buried_sites.dm).
+	if (buried_site_at(T, storey))
+		return "Old masonry lies behind that rock and holds up the roof of something."
 	return null
 
 /// Opens the rock of storey on T into gallery: lays its floor, takes its face away and makes faces round it. Returns the floor.
@@ -629,6 +636,8 @@ var/global/list/rock_faces_loaded = null
 		return "Face the way the steps should go down."
 	if (storey_tunnel_at(here))
 		return "A tunnel goes down here. Fill it in first."
+	if (buried_site_at(here, from) || buried_site_at(ahead, from - 1))
+		return "Old masonry is in the way. Cut steps somewhere else."
 	for (var/obj/structure/loft_stairs/S in here) // any storey: the storey is checked below
 		if (S.from_storey == from || S.storey == from)
 			return "There are already steps here."

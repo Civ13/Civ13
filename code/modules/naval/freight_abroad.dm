@@ -137,10 +137,11 @@
 	var/turf/T = get_turf(H)
 	delivered = TRUE
 	name = "bale for [address]"
-	release_pay(H, T)
+	// The receipt first: with one hand free it is the pay that lands at their feet, not the paper worth the deposit.
 	var/obj/item/weapon/paper/freight_receipt/R = new(T)
 	R.fill_in(src, H.real_name, signer)
 	H.put_in_hands(R)
+	release_pay(H, T)
 	log_game("[key_name(H)] delivered freight [contract_id] from [origin_region] for [address] in [freight_abroad_here()], signed for by [signer].")
 	return R
 
@@ -255,6 +256,8 @@
 
 /obj/craft_contract/abroad/describe(turf/from)
 	. = "A bale for [address], [dest_name], from [poster_name]. Pay: [pay_named]. Deposit: [deposit_text()]. Time allowed: [days] real day\s."
+	if (length(ordered_by) && state == CONTRACT_OPEN)
+		. += " Members of [ordered_by] are asked to carry it."
 	if (state == CONTRACT_TAKEN)
 		. += overdue() ? " Taken by [taker_name], and the time is up." : " Taken by [taker_name], [days_left()] real day\s left."
 
@@ -302,6 +305,7 @@
 	state = CONTRACT_TAKEN
 	taker_party = party_train_party_of(H)
 	taker_name = H.real_name
+	ordered_by = ""
 	due = world.realtime + days * FREIGHT_ABROAD_DAY
 	return TRUE
 
@@ -661,6 +665,8 @@
 		rows += list(picker_option("Hand in a receipt", "", /obj/item/weapon/paper, value = "receipt"))
 	if (length(bales_waiting(H)))
 		rows += list(picker_option("Collect a bale", "", /obj/item/freight_bale, value = "collect"))
+	if (length(abroad_contracts(CONTRACT_OPEN)) && map.can_manage_stockpiles(H, H.civilization))
+		rows += list(picker_option("Ask a member to carry one", "Members who work while their players are away, and whose players let them travel.", /obj/item/weapon/paper, value = "order"))
 	if (party && length(abroad_contracts(CONTRACT_OPEN, party)))
 		rows += list(picker_option("Withdraw a bale", "", src, value = "withdraw"))
 	if (overdue.len)
@@ -705,6 +711,14 @@
 			H.put_in_hands(B)
 			log_game("[key_name(H)] collected freight [B.contract_id] from [B.origin_region] at [x],[y],[z].")
 			visible_message(SPAN_NOTICE("[H] collects a bale from the [post_word]."))
+		if ("order")
+			var/obj/craft_contract/abroad/C = pick_abroad(menu, "Ask members of [H.civilization] to carry which bale? One of them takes it by day while their player is away. They must have the deposit on them, if there is one. Pick a bale you asked about before to call it off.", abroad_contracts(CONTRACT_OPEN))
+			if (!C)
+				return
+			if (!order_abroad(H, C))
+				to_chat(H, SPAN_WARNING("They were not asked: [freight_refusal]."))
+			else
+				to_chat(H, C.ordered_by ? SPAN_NOTICE("Members of [C.ordered_by] who may travel are asked to carry the bale for [C.address].") : SPAN_NOTICE("Nobody is asked to carry the bale for [C.address] any more."))
 		if ("withdraw")
 			var/obj/craft_contract/abroad/C = pick_abroad(menu, "Withdraw which bale? The goods and the pay come back to you.", abroad_contracts(CONTRACT_OPEN, party))
 			if (C && C.withdraw(H))

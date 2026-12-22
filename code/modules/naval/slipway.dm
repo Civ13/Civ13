@@ -441,7 +441,7 @@ var/global/list/slipway_designs = null
 		to_chat(H, SPAN_NOTICE("The berth is marked out for a [S.name]. [status_text()] Bring the materials to the post or to any part of the hull."))
 	else if (action == "launch")
 		var/name_was = D.name
-		var/result = launch()
+		var/result = launch_by(H)
 		if (!istext(result))
 			log_game("[key_name(H)] launched a [name_was] from [src] at [x],[y],[z].")
 			to_chat(H, SPAN_NOTICE("You knock away the chocks."))
@@ -528,6 +528,14 @@ var/global/list/slipway_designs = null
 	return null
 
 // Launches the finished ship. Returns the vessel, or the reason she stayed.
+/// H launches the finished ship, which is recorded for the faction whose plan she was. Returns as launch() does.
+/obj/structure/slipway/proc/launch_by(mob/living/human/H)
+	var/code = draught_code
+	var/faction = faction_plan_builder(src, code) // faction_plans.dm
+	. = launch()
+	if (faction && istype(., /obj/structure/hull_tiller))
+		map.record_faction_ship(faction, ., code, H) // faction_vehicles.dm
+
 /// Launches the finished ship. Returns an error string when it cannot.
 /obj/structure/slipway/proc/launch()
 	if (draught_code)

@@ -1,6 +1,7 @@
 // Playing the character shown: clicks, keys, the right-click menu, chat, questions and the game's
 // windows. What the player does goes to the game in order; what the game says comes with the frames.
 import { VIEW } from './scene.js';
+import { fitting, spoken } from './commands.js';
 
 const $ = id => document.getElementById(id), canvas = $('view');
 const precise = matchMedia('(pointer: fine)'); // a mouse, not a finger
@@ -8,6 +9,7 @@ const HOLD_MS = 450, WALK_MS = 500, LINES = 400, SLOP = 10;
 const KEYS = { w: 1, arrowup: 1, s: 2, arrowdown: 2, d: 4, arrowright: 4, a: 8, arrowleft: 8 };
 // The game's own keys.
 const PRESS = { q: 'drop', x: 'swap', y: 'use', z: 'use', r: 'throw', e: 'equip', 1: 'help', 2: 'disarm', 3: 'grab', 4: 'harm' };
+const TALK = { t: 'say', f3: 'emote', '/': 'command', enter: 'say' }; // Enter keeps what was chosen
 const el = (tag, props = {}, ...inside) => { const e = Object.assign(document.createElement(tag), props); e.append(...inside); return e; };
 
 let link = null; // {scene, post(body), note(text)}, from app.js
@@ -55,7 +57,7 @@ addEventListener('keydown', event => {
   const key = event.key.toLowerCase();
   if (KEYS[key]) { event.preventDefault(); if (!event.repeat) { held.set(event.code, KEYS[key]); walk(); } return; }
   if (event.repeat || event.target.tagName === 'BUTTON' && (key === 'enter' || key === ' ')) return;
-  if (key === 't' || key === 'enter' || key === 'f3') { event.preventDefault(); if (key !== 'enter') $('how').value = key === 't' ? 'say' : 'emote'; $('words').focus(); return; }
+  if (TALK[key]) { event.preventDefault(); if (key !== 'enter') $('how').value = TALK[key]; ways(); $('words').focus(); return; }
   if (PRESS[key]) { event.preventDefault(); send({ do: 'press', key: PRESS[key] }); }
 });
 addEventListener('keyup', event => { if (held.delete(event.code)) walk(); });
@@ -222,12 +224,70 @@ function chat(...lines) {
 }
 /** Something the app itself says. */
 const tell = text => { if (text) chat(el('span', { className: 'g-notice', textContent: text })); };
-$('talk').onsubmit = event => {
+const said = () => {
+  $('words').value = '';
+  suggest();
+  if (precise.matches) canvas.focus({ preventScroll: true });
+};
+$('talk').onsubmit = async event => {
   event.preventDefault();
   const text = $('words').value.trim();
-  if (text) send({ do: $('how').value, text });
-  $('words').value = '';
-  if (precise.matches) canvas.focus({ preventScroll: true });
+  if (!text) return said();
+  if ($('how').value !== 'command') { send({ do: $('how').value, text }); return said(); }
+  const speech = spoken(text);
+  if (speech) { send(speech); return said(); }
+  if (!known) await learn();
+  if (fits[chosen]) run(fits[chosen]);
+  else if (known) tell(`Your character has no command called "${text}".`);
+};
+
+// Commands by name: what fits what was typed stands above the line.
+const WAYS = { say: ['Words', 'What your character says'], emote: ['Like: waves', 'What others see your character do'], command: ['Like: Rest', 'A command'] };
+let known = null, fits = [], chosen = -1; // the character's commands, those that fit, and the one Enter runs
+/** Asks which commands the character has now. */
+async function learn() {
+  const answer = await link.post({ op: 'commands' });
+  if (answer.error) return tell(answer.message);
+  known = answer.tabs;
+  suggest();
+}
+function run({ id }) {
+  send({ do: 'verb', verb: id, own: 1 });
+  said();
+  if (!precise.matches) $('words').blur(); // the list and the keyboard cover a phone
+}
+function suggest() {
+  const typed = $('words').value, on = $('how').value === 'command' && document.activeElement === $('words') && !spoken(typed);
+  fits = known && $('how').value === 'command' ? fitting(known, typed) : [];
+  chosen = typed.trim() && fits.length ? 0 : -1;
+  $('fits').replaceChildren(...fits.map((fit, i) => el('button', { type: 'button', id: `fit${i}`, role: 'option', tabIndex: -1, className: 'item', onclick: () => run(fit) }, el('span', { textContent: fit.name }), el('small', { textContent: fit.tab }))));
+  $('fits').hidden = !on || !fits.length;
+  $('fits').scrollTop = 0;
+  mark();
+}
+function mark() {
+  [...$('fits').children].forEach((row, i) => row.setAttribute('aria-selected', i === chosen));
+  if (chosen < 0) return $('words').removeAttribute('aria-activedescendant');
+  $('words').setAttribute('aria-activedescendant', `fit${chosen}`);
+  $('fits').children[chosen].scrollIntoView({ block: 'nearest' });
+}
+function ways() {
+  const [hint, label] = WAYS[$('how').value];
+  $('words').placeholder = hint;
+  $('words').setAttribute('aria-label', label);
+}
+ways();
+$('how').onchange = () => { ways(); $('words').focus(); suggest(); };
+$('words').oninput = suggest;
+$('words').onfocus = () => { suggest(); if (playing && $('how').value === 'command') learn(); };
+$('words').onblur = () => { $('fits').hidden = true; };
+$('fits').onmousedown = event => event.preventDefault(); // the line keeps the focus
+$('words').onkeydown = event => {
+  if ($('fits').hidden) return;
+  const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+  if (step) { event.preventDefault(); chosen = chosen < 0 && step < 0 ? fits.length - 1 : (chosen + step + fits.length) % fits.length; mark(); }
+  const fit = fits[Math.max(chosen, 0)];
+  if (event.key === 'Tab' && !event.shiftKey && $('words').value !== fit.name) { event.preventDefault(); $('words').value = fit.name; suggest(); }
 };
 
 // --- Questions --------------------------------------------------------------------------------
@@ -360,6 +420,7 @@ export function hear(frame) {
 export function quiet() {
   playing = false;
   line = [];
+  known = null;
   held.clear();
   clearInterval(steps);
   going = 0;

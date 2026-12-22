@@ -45,6 +45,7 @@
 		"loftfloor" = list("name" = "loft floor", "state" = "floor"),
 		"loftstairs" = list("name" = "loft stairs", "state" = "stairs"),
 		"roof" = list("name" = "roof", "state" = "roof"),
+		"runway" = list("name" = "runway tile", "state" = "floor"),
 		"rail" = list("name" = "track", "state" = "rail"),
 		"dig" = list("name" = "dug-out tile", "state" = "peg"),
 		"shaft" = list("name" = "shaft", "state" = "peg"),
@@ -117,6 +118,8 @@
 			return istype(T, /turf/floor) && !istype(T, /turf/floor/dirt/underground) && !T.density && !dug_underground_unformed(T)
 		if ("shaft")
 			return (locate(/obj/structure/multiz) in T) ? TRUE : FALSE // any storey: a ladder holds the whole tile
+		if ("runway")
+			return !!aircraft_runway_at(T)
 		if ("rail")
 			// Finished track only: loose sleepers are /obj/structure/rail_bed.
 			return (storey_locate_at(/obj/structure/rails, T, storey)) ? TRUE : FALSE

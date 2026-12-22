@@ -530,8 +530,8 @@ var/global/datum/controller/occupations/job_master
 			H.real_name = "[job.rank_abbreviation] [H.real_name]"
 			H.name = H.real_name
 		if (map.battleroyale && H.ckey)
-			H.real_name = H.ckey
-			H.name = H.ckey
+			H.real_name = map.battleroyale_name(H)
+			H.name = H.real_name
 
 		if (admitted_name && H.client)
 			// Role prefixes or the local duplicate-name fallback can change

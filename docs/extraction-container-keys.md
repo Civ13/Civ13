@@ -66,7 +66,7 @@ relocks and restocks the cache. Pending deliveries remain recovery-blocked.
 `test_key_maps.py` checks deterministic generation, exactly one placement of each
 target, all three maps, bounded unique IDs, reachable approaches, protected
 home/hub floors and no fixed key spawns. Its blocked-cache control must fail
-reachability. `test_mall.py` also covers scaled topology and numeric DMM boolean
+reachability. `test_mall.py` also covers topology and numeric DMM boolean
 assignments compatible with MapDiffBot2.
 
 `container_keys_probe.dm` covers immutable targets, valid/exhausted counters,

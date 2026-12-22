@@ -141,7 +141,7 @@ var/global/list/look_up_mask_clients
 		var/turf/ground = locate(air.x, air.y, z)
 		if (!(ground in ground_view))
 			occluded += air
-		for (var/obj/effect/open_air_proxy/P in air)
+		for (var/obj/effect/open_air_proxy/P in air) // any storey: pictures of the level above have no storey
 			if (!(ground in ground_view) || !(P.shows in ground_view))
 				occluded += P
 	return occluded

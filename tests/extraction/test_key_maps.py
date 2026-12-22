@@ -5,8 +5,8 @@ import re
 import unittest
 
 from build_map import build as build_district
-from build_mall import build as build_mall, coordinate, ROAD_ENTRIES
-from test_mall import parse, reachable, blocked
+from build_mall import build as build_mall
+from test_mall import START, parse, reachable, blocked
 
 ROOT = Path(__file__).resolve().parents[2]
 MAPS = {
@@ -96,9 +96,7 @@ class KeyMapTests(unittest.TestCase):
                 self.assertNotIn('/obj/item/weapon/key/extraction_container', source)
                 layers = parse(source)
                 mission = (1, 4, 5) if filename == 'interchange_mall.dmm' else (1,)
-                seen = (reachable(layers, (coordinate(ROAD_ENTRIES[0][0]),
-                                          coordinate(ROAD_ENTRIES[0][1]), 1))
-                        if len(mission) > 1 else district_reachable(layers))
+                seen = (reachable(layers, START) if len(mission) > 1 else district_reachable(layers))
                 ids, keyed = [], {}
                 for z, rows in layers.items():
                     for y, row in enumerate(rows, 1):

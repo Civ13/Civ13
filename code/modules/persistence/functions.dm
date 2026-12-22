@@ -1665,6 +1665,12 @@ var/global/world_save_notice_started = null
 			log_startup_progress("\tMade [made] rock faces round the dug rock in [round(elapsed / 10, 0.1)]s.")
 	catch(var/exception/rock_error)
 		world.log << "Rock faces were not rebuilt: [rock_error]"
+	try
+		var/laid = buried_sites_restore()
+		if(laid)
+			log_startup_progress("\tLaid [laid] open buried site\s again.")
+	catch(var/exception/site_error)
+		world.log << "Buried sites were not laid again: [site_error]"
 
 // Effect ids one save may list (transfer_bridge.dm keeps new effects to half,
 // leaving room for a load's replay).
@@ -2139,7 +2145,7 @@ var/global/world_save_notice_started = null
 /map_storage/proc/sparse_baseline_cell(turf/T, baseline_type, area/baseline_area)
 	if(!T || T.type != baseline_type || !baseline_area || T.loc != baseline_area) return FALSE
 	if(!sparse_turf_at_baseline(T)) return FALSE
-	for(var/atom/movable/M in T)
+	for(var/atom/movable/M in T) // any storey: the save covers the whole tile
 		if(M.loc != T || !M.should_save) continue
 		var/ignored = FALSE
 		for(var/type in ignore_types)

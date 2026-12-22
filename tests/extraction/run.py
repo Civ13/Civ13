@@ -278,14 +278,14 @@ def equipment(root, compiler, daemon, flags, probe, provenance_control=False, vo
             control.write_text(city_source.replace(marker, 'if (!H?.extraction_session) return FALSE', 1), encoding='utf-8')
             source = source.replace('code\\modules\\1713\\extraction\\modern_city.dm', control.name)
         if supply_control:
-            progression_source = (root / 'code/modules/1713/extraction/progression.dm').read_text(encoding='utf-8')
-            marker = 'candidate["credits"] = game_credits(S) - offer["price"]'
-            if progression_source.count(marker) != 1:
+            trade_source = (root / 'code/modules/1713/extraction/currency_traders.dm').read_text(encoding='utf-8')
+            marker = 'if (trader_commit(S, plan["take"], list(), list(product), 0, null, plan["money"])) return TRUE'
+            if trade_source.count(marker) != 1:
                 raise RuntimeError('Supply payment mutation marker changed')
-            control = root / (prefix + '_progression.dm')
+            control = root / (prefix + '_currency_traders.dm')
             generated.append(control)
-            control.write_text(progression_source.replace(marker, 'candidate["credits"] = game_credits(S)'), encoding='utf-8')
-            source = source.replace('code\\modules\\1713\\extraction\\progression.dm', control.name)
+            control.write_text(trade_source.replace(marker, 'if (trader_commit(S, list(), list(), list(product))) return TRUE'), encoding='utf-8')
+            source = source.replace('code\\modules\\1713\\extraction\\currency_traders.dm', control.name)
         if vehicle_raid_control:
             raid_source = (root / 'code/modules/1713/extraction/vehicle_raid.dm').read_text(encoding='utf-8')
             marker = '\tcandidate["garage"] = list()' if vehicle_raid_control == 'debit' else '\tcandidate["garage"] = list(vehicle)'
@@ -389,12 +389,12 @@ def equipment(root, compiler, daemon, flags, probe, provenance_control=False, vo
         source = re.sub(r'^#include ".*\.dmm"\s*$', '', source, flags=re.M)
         if probe in ('mode', 'npc'):
             source = '#define EXTRACTION_MODE_PROBE\n' + source
-            source += '\n#include "tests/extraction/mode_probe.dm"\n#include "tests/extraction/hub_probe.dm"\n#include "tests/extraction/progression_probe.dm"\n#include "tests/extraction/traders_probe.dm"\n#include "tests/extraction/rooms_probe.dm"\n#include "tests/extraction/vote_probe.dm"\n#include "tests/extraction/group_probe.dm"\n#include "tests/extraction/vehicle_probe.dm"\n#include "tests/extraction/loot_probe.dm"\n#include "maps/extraction/industrial_district.dmm"\n'
+            source += '\n#include "tests/extraction/mode_probe.dm"\n#include "tests/extraction/hub_probe.dm"\n#include "tests/extraction/progression_probe.dm"\n#include "tests/extraction/traders_probe.dm"\n#include "tests/extraction/rooms_probe.dm"\n#include "tests/extraction/pouch_probe.dm"\n#include "tests/extraction/vote_probe.dm"\n#include "tests/extraction/group_probe.dm"\n#include "tests/extraction/vehicle_probe.dm"\n#include "tests/extraction/loot_probe.dm"\n#include "maps/extraction/industrial_district.dmm"\n'
         if probe == 'npc':
             source = '#define EXTRACTION_NPC_PROBE\n' + source
         if probe == 'city':
             source = '#define EXTRACTION_MODE_PROBE\n#define EXTRACTION_CITY_PROBE\n' + source
-            source += '\n#include "tests/extraction/mode_probe.dm"\n#include "tests/extraction/hub_probe.dm"\n#include "tests/extraction/progression_probe.dm"\n#include "tests/extraction/traders_probe.dm"\n#include "tests/extraction/rooms_probe.dm"\n#include "tests/extraction/vote_probe.dm"\n#include "tests/extraction/group_probe.dm"\n#include "tests/extraction/vehicle_probe.dm"\n#include "tests/extraction/loot_probe.dm"\n#include "tests/extraction/city_probe.dm"\n#include "maps/extraction/modern_city_extraction.dmm"\n'
+            source += '\n#include "tests/extraction/mode_probe.dm"\n#include "tests/extraction/hub_probe.dm"\n#include "tests/extraction/progression_probe.dm"\n#include "tests/extraction/traders_probe.dm"\n#include "tests/extraction/rooms_probe.dm"\n#include "tests/extraction/pouch_probe.dm"\n#include "tests/extraction/vote_probe.dm"\n#include "tests/extraction/group_probe.dm"\n#include "tests/extraction/vehicle_probe.dm"\n#include "tests/extraction/loot_probe.dm"\n#include "tests/extraction/city_probe.dm"\n#include "maps/extraction/modern_city_extraction.dmm"\n'
         if probe in ('mode', 'npc', 'city'):
             source += '\n#include "tests/extraction/native_market_probe.dm"\n'
         source += '\n#include "tests/extraction/insurance_mail_probe.dm"\n'

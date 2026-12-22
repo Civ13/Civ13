@@ -141,7 +141,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 		var/obj/map_metadata/extraction_survival/M = map
 		if (!istype(M)) return
 		var/datum/extraction_session/initiating = session
-		var/choice = WWinput(H, "Carry your loadout to deploy. Insured deployment costs one workshop part per reusable equipment component, paid from parts left at home. Ammunition never returns. [M.round_briefing()] Leave equipment here before visiting the shared hub. House upgrades consume 5, 10, then 15 workshop parts. A level-two garage car costs 25 parts and has no fuel. Supplies exchange parts for game credits and sell crafting materials, gear and fuel. Traders deal in euros and pounds at real exchange rates. Rooms add storage, crafting and better trader prices.", "Private safe house", "Cancel", list("Deploy", "Deploy car", "Raid group", "Deploy as Scav", "Insure and deploy", "Inspect stash", "Insurance mail", "Visit hub", "Upgrade", "Buy car", "Supplies", "Traders", "Rooms", "Link Discord", "Save stash", "Cancel"))
+		var/choice = WWinput(H, "Carry your loadout to deploy. Insured deployment costs one workshop part per reusable equipment component, paid from parts left at home. Ammunition never returns. [M.round_briefing()] Leave equipment here before visiting the shared hub. House upgrades consume 5, 10, then 15 workshop parts. A level-two garage car costs 25 parts and has no fuel. Supplies buys spare parts and sells crafting materials, gear and fuel for roubles. Traders each deal in their own currency at real exchange rates, and the money desk holds your cash box and exchanges currencies. Rooms add storage, crafting and better trader prices.", "Private safe house", "Cancel", list("Deploy", "Deploy car", "Raid group", "Deploy as Scav", "Insure and deploy", "Inspect stash", "Insurance mail", "Visit hub", "Upgrade", "Buy car", "Supplies", "Traders", "Money desk", "Rooms", "Link Discord", "Save stash", "Cancel"))
 		if (!interaction_current(H, initiating)) return
 		switch (choice)
 			if ("Deploy") M.deploy(H)
@@ -156,6 +156,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 			if ("Buy car") M.buy_car(H)
 			if ("Supplies") M.manage_supplies(H)
 			if ("Traders") M.manage_traders(H)
+			if ("Money desk") M.manage_exchange(H)
 			if ("Rooms") M.manage_rooms(H)
 			if ("Link Discord") M.link_discord(H)
 			if ("Visit hub") M.visit_hub(H)
@@ -357,7 +358,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	var/list/entry = record_item(I)
 	if (!entry || !S.deposit(S.profile["raid_sequence"], list(entry)))
 		S.transitioning = FALSE
-		to_chat(H, "Shipment rejected: full stash, unsupported gear, replay or account recovery lock.")
+		to_chat(H, "The box won't send that: [refusal_reason()].")
 		return FALSE
 	// The account credit is authoritative before retiring the materialized copy.
 	H.unEquip(I, TRUE)
@@ -399,7 +400,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	is_outlaw = TRUE
 
 /datum/job/civilian/extraction_survival/equip(mob/living/human/H)
-	H.add_note("Role", "Use your private house terminal to deploy. Scavengers are neutral until provoked. Contractors are hostile. Click an extraction point and stay nearby for ten seconds to return with your equipment. Gear taken into a failed raid is lost.")
+	H.add_note("Role", "Use your private house terminal to deploy. Scavengers are neutral until provoked. Contractors are hostile. Click an extraction point and stay nearby for ten seconds to return with your equipment. Gear taken into a failed raid is lost, except what you put away with the Secure Pouch verb.")
 	H.setStat("strength", STAT_NORMAL)
 	H.setStat("rifle", STAT_NORMAL)
 	return TRUE
@@ -425,6 +426,10 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 		I.extraction_item_id = md5("[world.realtime]-[rand(1,1000000)]-[uid]")
 	I.should_save = FALSE
 	return list("id" = I.extraction_item_id, "equipment" = graph, "salvage" = istype(I, /obj/item/extraction_salvage), "secure" = I.extraction_secure_stored)
+
+/// Returns why the last items could not be saved, for a message to their owner.
+/obj/map_metadata/extraction_survival/proc/refusal_reason()
+	return codec.refusal || "your stash is full or your account is locked for recovery"
 
 /// Returns the items directly carried by H, excluding organs.
 /obj/map_metadata/extraction_survival/proc/player_roots(mob/living/human/H)
@@ -454,6 +459,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 
 /// Returns the records for the given items, or null if there are too many or one cannot be recorded.
 /obj/map_metadata/extraction_survival/proc/records(list/items)
+	codec.refusal = null
 	if (items.len > 64) return null
 	var/list/result = list()
 	var/total_nodes = 0
@@ -496,6 +502,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	H.extraction_session = S
 	H.should_save = FALSE
 	H.status_flags |= GODMODE
+	H.verbs |= /mob/living/human/proc/extraction_secure_pouch
 	H.forceMove(get_turf(house))
 	// The starter kit is granted once, durably, before its physical copy appears.
 	if (S.profile["revision"] == 0)
@@ -538,7 +545,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	var/list/snapshot = records(home_roots(S))
 	var/list/garage = garage_snapshot(S)
 	if (!snapshot || isnull(garage) || !S.checkpoint_home(snapshot, garage))
-		to_chat(S.body, "Your stash could not be saved: unsupported gear, no room, or a frozen account. Nothing was moved.")
+		to_chat(S.body, "Your stash could not be saved: [refusal_reason()]. Nothing was moved.")
 		return FALSE
 	return TRUE
 
@@ -585,7 +592,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	H.forceMove(destination)
 	H.status_flags &= ~GODMODE
 	S.transitioning = FALSE
-	to_chat(H, "Raid [raid["sequence"]] started. Extract to keep your carried loot. Death or an interrupted server raid forfeits this loadout.")
+	to_chat(H, "Raid [raid["sequence"]] started. Extract to keep your carried loot. Death or an interrupted server raid forfeits this loadout, except what is in your secure pouch.")
 	return TRUE
 
 /// Extracts H through exit E after a wait next to it. Returns FALSE when it fails.
@@ -604,7 +611,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	var/list/loot = records(carried)
 	if (!loot || !S.extract(sequence, loot, E.extraction_fee))
 		S.transitioning = FALSE
-		to_chat(H, "Extraction rejected: unsupported equipment, full stash or recovery lock.")
+		to_chat(H, "You can't extract: [refusal_reason()].")
 		return FALSE
 	for (var/obj/item/I in carried) raid_items -= I
 	H.forceMove(get_turf(S.house))
@@ -720,7 +727,9 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 			qdel(I)
 		S.house.session = null
 	retire_garage(S)
-	if (S.body) S.body.extraction_session = null
+	if (S.body)
+		S.body.extraction_session = null
+		S.body.verbs -= /mob/living/human/proc/extraction_secure_pouch
 	S.house = null
 	S.body = null
 	S.close()

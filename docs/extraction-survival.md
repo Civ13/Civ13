@@ -352,6 +352,27 @@ Accelerated native tests and an absent-player negative control cover settlement;
 six-hour live behavior, connected clients, survival balance and video acceptance
 remain unverified.
 
+## Gear that can be taken home
+
+`equipment.dm` saves whole families of guns, clothing, bags and tools, plus exact
+item types. Medicine, food, drink, grenades and dog tags are listed one by one in
+`extraction_consumables()` (`consumables.dm`) with how each is saved: a stack by
+its amount, a container by its chemicals and whether it is open, a grenade only
+while it is safe, everything else by its own fields. Add a type there to let
+raiders carry it home. One item that cannot be saved still refuses the whole
+extraction, and the player is told which item it was. A live grenade is refused.
+
+## Secure pouch
+
+Every account has a pouch (`pouch.dm`) for two small items, four or six after its
+upgrades in the safe house rooms. The `Secure Pouch` verb puts the held item away or
+takes one out, at home or in a raid. The pouch is not an object: each item is held as
+its saved record under `pouch` in the profile, in the same commit that removes it from
+the raid or the stash. A death, a disconnect or a crash therefore never touches it,
+and an ID can't be in the stash and the pouch at once. Guns, bags, insured items and
+anything larger than a small item are refused. Starting a raid or losing one clears the
+found in raid mark from everything inside.
+
 ## First-access loot
 
 The industrial district closes thirty minutes after its round starts and warns
@@ -375,19 +396,29 @@ the separate long-running Nomads version remain pending.
 
 The original district has 27 persistent container journals. Untouched containers
 have no generated contents or journal directory. Workshop, ammunition and armory
-tables use integer basis-point appearance chances (75%, 80% and 35% per slot),
+tables use integer basis-point appearance chances (75%, 80% and 45% per slot),
 explicit common/rare/exceptional weighted outcomes, one to four slots and one or
 two items per outcome. A validated plan commits before constructors run; full
 equipment records commit before the list becomes visible. Partial construction
 retries that plan rather than rolling again. Empty results persist too.
 
-Each warehouse also has a finite supplies container: three slots at 85%
-appearance, with weighted cloth, binding cord, steel, wood and gasoline cans.
+The tables are in `goods.dm` (`extraction_loot_tables()`), one per container kind:
+`workshop`, `ammunition`, `armory`, `supplies`, `medical`, `food` and `valuables`.
+Every building in the district and the city has a third container whose kind is set
+by `STORES` in `tests/extraction/build_map.py`. An outcome must be something the
+equipment codec can save; the `equipment` probe builds, saves and restores all of
+them and checks that each can be sold.
+
+`extraction_goods_values()` in the same file gives the base value of one item in
+euros. Traders charge at least twice that and pay half. Rounds, iron sights and the
+pockets of a vest count as part of the item that holds them. Opened or used
+medicine, food and drink is worth nothing.
+
 The private terminal's Supplies action exchanges one actual uninsured workshop
-part for ten game credits. Fixed offers sell tool heads and handles, ten-unit
+part for the rouble value of ten euros. Fixed offers sell tool heads and handles, ten-unit
 material bundles, ammunition, an AKM, PASGT helmet, carrier vest and gasoline.
 Advanced gear, steel and fuel require house level two. Prices are displayed and
-confirmed; the account snapshot commits both spent credits and the complete
+confirmed; the account snapshot commits both the money spent and the complete
 product before delivery. Reconnecting restores that identity once. These are
 prototype game prices, separate from external bot currency, without playtested
 economy or connected-client acceptance claims.
@@ -454,11 +485,10 @@ The prototype vendor has a finite one-million-credit treasury and 64 storage
 roots; market escrow has 64 roots and at most 128 listing records. These reserved
 accounts cannot be opened as player accounts. Prices use the explicit
 `modern_safehouse_prices_v1` game-price table and `civ13.game_credits.v1` currency,
-with no external currency conversion. Future extraction traders must value
-supported real-world currency items using actual FX rates, with explicit currency
-and denomination mappings and server-pinned rate snapshots; see the
-[future trader currency design](extraction-economy-contract.md#real-world-currency-valuation-for-future-traders).
-This requirement does not enable conversion in the prototype. Active game accounts
+which the in-game screens turn into roubles before a purchase and back after a
+sale. The traders and the money desk use real exchange rates; see
+[currencies, traders and exchange](extraction-economy-contract.md#implemented-currencies-traders-and-exchange).
+Active game accounts
 cannot participate in offline economic mutations. Capacity, funds or revision failures retain escrow.
 The equipment fixture checks signed buy/list/cancel paths, actor/action/expiry and
 funds rejection, replay/status and fresh-service recovery of a pending buyback.
@@ -501,7 +531,7 @@ The municipal materials laboratory at (42,42) is a shared tier-six research benc
 it supplies a station, while specialist recipes still require the faction's
 prerequisites, study and any prototype submissions. Progress remains round-scoped
 under the existing research system. Private supplies also offer carved planks,
-copper, gold research stock and kevlar at fixed game-credit prices and house
+copper, gold research stock and kevlar at fixed euro prices paid in roubles and house
 levels. Planks support the normal eight-plank research bench and gunsmithing
 station recipes; gold can be crafted into the coins ordinary benches consume.
 The shared laboratory avoids requiring a new bench to be upgraded through six

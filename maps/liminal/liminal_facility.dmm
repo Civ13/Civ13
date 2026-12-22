@@ -1,0 +1,220 @@
+"aa" = (/obj/effect/landmark{name = "JoinLateLiminal"},/turf/floor/carpet/backrooms,/area/caribbean/liminal)
+"ab" = (/obj/effect/landmark{name = "LiminalThreat"},/obj/structure/lamp/lamp_big/alwayson/backrooms,/turf/floor/plating/backrooms_pool,/area/caribbean/liminal)
+"ac" = (/obj/map_metadata/liminal_facility,/turf/wall/backrooms{icon_state = "paper15"},/area/caribbean/liminal)
+"ad" = (/obj/structure/TV/active,/turf/floor/carpet/bluecarpet,/area/caribbean/liminal)
+"ae" = (/obj/structure/bed/chair/comfy/brown,/turf/floor/carpet/bluecarpet,/area/caribbean/liminal)
+"af" = (/obj/structure/bed/chair/office/dark,/turf/floor/carpet/backrooms,/area/caribbean/liminal)
+"ag" = (/obj/structure/bed/chair/office/light,/turf/floor/plating/backrooms_pool,/area/caribbean/liminal)
+"ah" = (/obj/structure/bed/chair/steel/alt/red{dir = 1},/turf/floor/carpet/backrooms,/area/caribbean/liminal)
+"ai" = (/obj/structure/bed/chair/steel/alt/red{dir = 1},/turf/floor/carpet/backrooms/damp,/area/caribbean/liminal)
+"aj" = (/obj/structure/bed/chair/steel/alt/red{dir = 1},/turf/floor/carpet/backrooms{icon_state = "carpet1"},/area/caribbean/liminal)
+"ak" = (/obj/structure/bed/chair/steel/alt/yellow,/turf/floor/carpet/backrooms/office,/area/caribbean/liminal)
+"al" = (/obj/structure/bed/chair/steel/alt/yellow{dir = 1},/turf/floor/carpet/backrooms/office,/area/caribbean/liminal)
+"am" = (/obj/structure/bed/chair/steel/alt/yellow{dir = 1},/turf/floor/carpet/backrooms/office{icon_state = "office1"},/area/caribbean/liminal)
+"an" = (/obj/structure/bed/chair/steel/alt/yellow{dir = 1},/turf/floor/carpet/backrooms/office{icon_state = "office2"},/area/caribbean/liminal)
+"ao" = (/obj/structure/bed/chair/wood{dir = 4},/turf/floor/carpet/backrooms,/area/caribbean/liminal)
+"ap" = (/obj/structure/bed/sofa,/turf/floor/plating/marble/tile,/area/caribbean/liminal/extraction)
+"aq" = (/obj/structure/bed/sofa/left,/turf/floor/plating/marble/tile,/area/caribbean/liminal/extraction)
+"ar" = (/obj/structure/bed/sofa/right,/turf/floor/plating/marble/tile,/area/caribbean/liminal/extraction)
+"as" = (/obj/structure/bed/wood,/turf/floor/carpet/bluecarpet,/area/caribbean/liminal)
+"at" = (/obj/structure/bookcase,/turf/floor/carpet/bluecarpet,/area/caribbean/liminal)
+"au" = (/obj/structure/closet,/turf/floor/plating/steel,/area/caribbean/liminal)
+"av" = (/obj/structure/closet/cabinet,/turf/floor/carpet/bluecarpet,/area/caribbean/liminal)
+"aw" = (/obj/structure/closet/crate,/turf/floor/plating/steel,/area/caribbean/liminal)
+"ax" = (/obj/structure/closet/crate/bin,/turf/floor/plating/steel,/area/caribbean/liminal)
+"ay" = (/obj/structure/elevator_button{pixel_y = -5},/turf/wall/backrooms{icon_state = "paper13"},/area/caribbean/liminal/extraction)
+"az" = (/obj/structure/filingcabinet,/turf/floor/carpet/backrooms/office,/area/caribbean/liminal)
+"aA" = (/obj/structure/filingcabinet/chestdrawer,/turf/floor/carpet/bluecarpet,/area/caribbean/liminal)
+"aB" = (/obj/structure/filingcabinet/filingcabinet,/turf/floor/carpet/backrooms/office,/area/caribbean/liminal)
+"aC" = (/obj/structure/filingcabinet/filingcabinet,/turf/floor/plating/steel,/area/caribbean/liminal)
+"aD" = (/obj/structure/hvac_vent{pixel_y = -5},/turf/wall/backrooms/rot{icon_state = "rot13"},/area/caribbean/liminal)
+"aE" = (/obj/structure/hvac_vent{pixel_y = -5},/turf/wall/backrooms{icon_state = "paper13"},/area/caribbean/liminal)
+"aF" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/obj/structure/bed/chair/steel/alt/yellow{dir = 1},/turf/floor/carpet/backrooms/office,/area/caribbean/liminal)
+"aG" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/obj/structure/closet,/turf/floor/plating/steel,/area/caribbean/liminal)
+"aH" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/obj/structure/filingcabinet/filingcabinet,/turf/floor/plating/steel,/area/caribbean/liminal)
+"aI" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/obj/structure/potted_plant,/turf/floor/carpet/backrooms{icon_state = "carpet1"},/area/caribbean/liminal)
+"aJ" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/obj/structure/potted_plant,/turf/floor/plating/marble/tile,/area/caribbean/liminal/extraction)
+"aK" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/obj/structure/props/barrel,/turf/floor/plating/concrete,/area/caribbean/liminal)
+"aL" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/obj/structure/sink,/turf/floor/plating/backrooms_pool,/area/caribbean/liminal)
+"aM" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/obj/structure/table/rack/shelf,/turf/floor/plating/steel,/area/caribbean/liminal)
+"aN" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/obj/structure/toilet,/turf/floor/plating/backrooms_pool,/area/caribbean/liminal)
+"aO" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/turf/floor/carpet/backrooms,/area/caribbean/liminal)
+"aP" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/turf/floor/carpet/backrooms/damp,/area/caribbean/liminal)
+"aQ" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/turf/floor/carpet/backrooms/damp{icon_state = "damp2"},/area/caribbean/liminal)
+"aR" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/turf/floor/carpet/backrooms/office,/area/caribbean/liminal)
+"aS" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/turf/floor/carpet/backrooms/office{icon_state = "office1"},/area/caribbean/liminal)
+"aT" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/turf/floor/carpet/backrooms/office{icon_state = "office3"},/area/caribbean/liminal)
+"aU" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/turf/floor/carpet/backrooms{icon_state = "carpet1"},/area/caribbean/liminal)
+"aV" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/turf/floor/carpet/backrooms{icon_state = "carpet2"},/area/caribbean/liminal)
+"aW" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/turf/floor/carpet/backrooms{icon_state = "carpet3"},/area/caribbean/liminal)
+"aX" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/turf/floor/carpet/bluecarpet,/area/caribbean/liminal)
+"aY" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/turf/floor/plating/backrooms_pool,/area/caribbean/liminal)
+"aZ" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/turf/floor/plating/backrooms_pool/flooded,/area/caribbean/liminal)
+"ba" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/turf/floor/plating/backrooms_treads{icon_state = "treads1"},/area/caribbean/liminal)
+"bb" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/turf/floor/plating/concrete,/area/caribbean/liminal)
+"bc" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/turf/floor/plating/marble/tile,/area/caribbean/liminal/extraction)
+"bd" = (/obj/structure/lamp/lamp_big/alwayson/backrooms,/turf/floor/plating/steel,/area/caribbean/liminal)
+"be" = (/obj/structure/lamp/lamp_big/alwayson/backrooms/dead,/obj/structure/potted_plant,/turf/floor/carpet/backrooms{icon_state = "carpet3"},/area/caribbean/liminal)
+"bf" = (/obj/structure/lamp/lamp_big/alwayson/backrooms/dead,/turf/floor/carpet/backrooms,/area/caribbean/liminal)
+"bg" = (/obj/structure/lamp/lamp_big/alwayson/backrooms/dead,/turf/floor/carpet/backrooms/damp,/area/caribbean/liminal)
+"bh" = (/obj/structure/lamp/lamp_big/alwayson/backrooms/dead,/turf/floor/carpet/backrooms/damp{icon_state = "damp1"},/area/caribbean/liminal)
+"bi" = (/obj/structure/lamp/lamp_big/alwayson/backrooms/dead,/turf/floor/carpet/backrooms/damp{icon_state = "damp2"},/area/caribbean/liminal)
+"bj" = (/obj/structure/lamp/lamp_big/alwayson/backrooms/dead,/turf/floor/plating/backrooms_treads{icon_state = "treads3"},/area/caribbean/liminal)
+"bk" = (/obj/structure/lamp/lamp_big/alwayson/backrooms/dead,/turf/floor/plating/concrete,/area/caribbean/liminal)
+"bl" = (/obj/structure/largecrate,/turf/floor/plating/steel,/area/caribbean/liminal)
+"bm" = (/obj/structure/liminal_gate,/obj/structure/lamp/lamp_big/alwayson/backrooms,/turf/floor/plating/marble/tile,/area/caribbean/liminal/extraction)
+"bn" = (/obj/structure/liminal_gate,/turf/floor/plating/marble/tile,/area/caribbean/liminal/extraction)
+"bo" = (/obj/structure/liminal_marker/service{pixel_y = 27},/obj/structure/lamp/lamp_big/alwayson/backrooms,/turf/floor/plating/steel,/area/caribbean/liminal)
+"bp" = (/obj/structure/liminal_marker{pixel_y = 27},/turf/floor/carpet/bluecarpet,/area/caribbean/liminal)
+"bq" = (/obj/structure/mirror{pixel_y = -5},/turf/wall/backrooms/tile{icon_state = "tile13"},/area/caribbean/liminal)
+"br" = (/obj/structure/postwar_appliance/film_projector,/turf/floor/carpet/backrooms,/area/caribbean/liminal)
+"bs" = (/obj/structure/potted_plant,/turf/floor/carpet/backrooms/office,/area/caribbean/liminal)
+"bt" = (/obj/structure/potted_plant,/turf/floor/carpet/backrooms/office{icon_state = "office3"},/area/caribbean/liminal)
+"bu" = (/obj/structure/props/barrel,/turf/floor/plating/concrete,/area/caribbean/liminal)
+"bv" = (/obj/structure/props/barrel,/turf/floor/plating/steel,/area/caribbean/liminal)
+"bw" = (/obj/structure/props/coatrack,/turf/floor/plating/marble/tile,/area/caribbean/liminal/extraction)
+"bx" = (/obj/structure/props/power_transformer,/turf/floor/plating/steel,/area/caribbean/liminal)
+"by" = (/obj/structure/sign/clock{pixel_y = -5},/turf/wall/backrooms{icon_state = "paper13"},/area/caribbean/liminal)
+"bz" = (/obj/structure/sign/electricity{pixel_y = -5},/turf/wall/backrooms/block{icon_state = "block13"},/area/caribbean/liminal)
+"bA" = (/obj/structure/sign/exit{pixel_y = -5},/turf/wall/backrooms{icon_state = "paper13"},/area/caribbean/liminal)
+"bB" = (/obj/structure/sign/exit{pixel_y = -5},/turf/wall/backrooms{icon_state = "paper13"},/area/caribbean/liminal/extraction)
+"bC" = (/obj/structure/sign/wide/carpet/red,/turf/floor/carpet/bluecarpet,/area/caribbean/liminal)
+"bD" = (/obj/structure/sink,/turf/floor/plating/backrooms_pool,/area/caribbean/liminal)
+"bE" = (/obj/structure/swallowed{prop = /obj/structure/bed/chair/steel/alt/red; into = 1; depth = 16},/turf/wall/backrooms/rot{icon_state = "rot13"},/area/caribbean/liminal)
+"bF" = (/obj/structure/swallowed{prop = /obj/structure/bed/chair/steel/alt/red; into = 2; depth = 12; dir = 1},/turf/floor/carpet/backrooms,/area/caribbean/liminal)
+"bG" = (/obj/structure/swallowed{prop = /obj/structure/bed/chair/steel/alt/red; into = 8; depth = 18; dir = 4},/turf/wall/backrooms/rot{icon_state = "rot5"},/area/caribbean/liminal)
+"bH" = (/obj/structure/swallowed{prop = /obj/structure/simple_door/key_door/anyone/fire_door/steel},/turf/wall/backrooms{icon_state = "paper13"},/area/caribbean/liminal/extraction)
+"bI" = (/obj/structure/swallowed{prop = /obj/structure/window/classic},/turf/wall/backrooms{icon_state = "paper13"},/area/caribbean/liminal)
+"bJ" = (/obj/structure/table/modern/table,/obj/item/weapon/paper{pixel_y = 8},/turf/floor/carpet/backrooms/office,/area/caribbean/liminal)
+"bK" = (/obj/structure/table/modern/table,/obj/item/weapon/paper{pixel_y = 8},/turf/floor/carpet/backrooms/office{icon_state = "office2"},/area/caribbean/liminal)
+"bL" = (/obj/structure/table/modern/table,/obj/structure/telecom/terminal{pixel_y = 8},/turf/floor/carpet/backrooms/office,/area/caribbean/liminal)
+"bM" = (/obj/structure/table/modern/table,/obj/structure/telecom/terminal{pixel_y = 8},/turf/floor/plating/steel,/area/caribbean/liminal)
+"bN" = (/obj/structure/table/modern/table,/turf/floor/carpet/backrooms/office,/area/caribbean/liminal)
+"bO" = (/obj/structure/table/modern/table,/turf/floor/carpet/backrooms/office{icon_state = "office2"},/area/caribbean/liminal)
+"bP" = (/obj/structure/table/modern/table,/turf/floor/plating/steel,/area/caribbean/liminal)
+"bQ" = (/obj/structure/table/nightstand,/turf/floor/carpet/bluecarpet,/area/caribbean/liminal)
+"bR" = (/obj/structure/table/rack/shelf,/turf/floor/carpet/backrooms/office,/area/caribbean/liminal)
+"bS" = (/obj/structure/table/rack/shelf,/turf/floor/plating/steel,/area/caribbean/liminal)
+"bT" = (/obj/structure/toilet,/turf/floor/plating/backrooms_pool,/area/caribbean/liminal)
+"bU" = (/turf/floor/carpet/backrooms,/area/caribbean/liminal)
+"bV" = (/turf/floor/carpet/backrooms/damp,/area/caribbean/liminal)
+"bW" = (/turf/floor/carpet/backrooms/damp{icon_state = "damp1"},/area/caribbean/liminal)
+"bX" = (/turf/floor/carpet/backrooms/damp{icon_state = "damp2"},/area/caribbean/liminal)
+"bY" = (/turf/floor/carpet/backrooms/office,/area/caribbean/liminal)
+"bZ" = (/turf/floor/carpet/backrooms/office{icon_state = "office1"},/area/caribbean/liminal)
+"ca" = (/turf/floor/carpet/backrooms/office{icon_state = "office2"},/area/caribbean/liminal)
+"cb" = (/turf/floor/carpet/backrooms/office{icon_state = "office3"},/area/caribbean/liminal)
+"cc" = (/turf/floor/carpet/backrooms{icon_state = "carpet1"},/area/caribbean/liminal)
+"cd" = (/turf/floor/carpet/backrooms{icon_state = "carpet2"},/area/caribbean/liminal)
+"ce" = (/turf/floor/carpet/backrooms{icon_state = "carpet3"},/area/caribbean/liminal)
+"cf" = (/turf/floor/carpet/bluecarpet,/area/caribbean/liminal)
+"cg" = (/turf/floor/plating/backrooms_pool,/area/caribbean/liminal)
+"ch" = (/turf/floor/plating/backrooms_pool/flooded,/area/caribbean/liminal)
+"ci" = (/turf/floor/plating/backrooms_treads,/area/caribbean/liminal)
+"cj" = (/turf/floor/plating/backrooms_treads{icon_state = "treads1"},/area/caribbean/liminal)
+"ck" = (/turf/floor/plating/backrooms_treads{icon_state = "treads2"},/area/caribbean/liminal)
+"cl" = (/turf/floor/plating/backrooms_treads{icon_state = "treads3"},/area/caribbean/liminal)
+"cm" = (/turf/floor/plating/concrete,/area/caribbean/liminal)
+"cn" = (/turf/floor/plating/marble/tile,/area/caribbean/liminal/extraction)
+"co" = (/turf/floor/plating/steel,/area/caribbean/liminal)
+"cp" = (/turf/wall/backrooms/block{icon_state = "block10"},/area/caribbean/liminal)
+"cq" = (/turf/wall/backrooms/block{icon_state = "block11"},/area/caribbean/liminal)
+"cr" = (/turf/wall/backrooms/block{icon_state = "block13"},/area/caribbean/liminal)
+"cs" = (/turf/wall/backrooms/block{icon_state = "block14"},/area/caribbean/liminal)
+"ct" = (/turf/wall/backrooms/block{icon_state = "block15"},/area/caribbean/liminal)
+"cu" = (/turf/wall/backrooms/block{icon_state = "block5"},/area/caribbean/liminal)
+"cv" = (/turf/wall/backrooms/block{icon_state = "block6"},/area/caribbean/liminal)
+"cw" = (/turf/wall/backrooms/block{icon_state = "block7"},/area/caribbean/liminal)
+"cx" = (/turf/wall/backrooms/block{icon_state = "block9"},/area/caribbean/liminal)
+"cy" = (/turf/wall/backrooms/rot{icon_state = "rot10"},/area/caribbean/liminal)
+"cz" = (/turf/wall/backrooms/rot{icon_state = "rot11"},/area/caribbean/liminal)
+"cA" = (/turf/wall/backrooms/rot{icon_state = "rot13"},/area/caribbean/liminal)
+"cB" = (/turf/wall/backrooms/rot{icon_state = "rot14"},/area/caribbean/liminal)
+"cC" = (/turf/wall/backrooms/rot{icon_state = "rot15"},/area/caribbean/liminal)
+"cD" = (/turf/wall/backrooms/rot{icon_state = "rot5"},/area/caribbean/liminal)
+"cE" = (/turf/wall/backrooms/rot{icon_state = "rot6"},/area/caribbean/liminal)
+"cF" = (/turf/wall/backrooms/rot{icon_state = "rot7"},/area/caribbean/liminal)
+"cG" = (/turf/wall/backrooms/rot{icon_state = "rot9"},/area/caribbean/liminal)
+"cH" = (/turf/wall/backrooms/tile{icon_state = "tile1"},/area/caribbean/liminal)
+"cI" = (/turf/wall/backrooms/tile{icon_state = "tile10"},/area/caribbean/liminal)
+"cJ" = (/turf/wall/backrooms/tile{icon_state = "tile11"},/area/caribbean/liminal)
+"cK" = (/turf/wall/backrooms/tile{icon_state = "tile13"},/area/caribbean/liminal)
+"cL" = (/turf/wall/backrooms/tile{icon_state = "tile14"},/area/caribbean/liminal)
+"cM" = (/turf/wall/backrooms/tile{icon_state = "tile15"},/area/caribbean/liminal)
+"cN" = (/turf/wall/backrooms/tile{icon_state = "tile2"},/area/caribbean/liminal)
+"cO" = (/turf/wall/backrooms/tile{icon_state = "tile3"},/area/caribbean/liminal)
+"cP" = (/turf/wall/backrooms/tile{icon_state = "tile5"},/area/caribbean/liminal)
+"cQ" = (/turf/wall/backrooms/tile{icon_state = "tile6"},/area/caribbean/liminal)
+"cR" = (/turf/wall/backrooms/tile{icon_state = "tile7"},/area/caribbean/liminal)
+"cS" = (/turf/wall/backrooms/tile{icon_state = "tile9"},/area/caribbean/liminal)
+"cT" = (/turf/wall/backrooms{icon_state = "paper0"},/area/caribbean/liminal)
+"cU" = (/turf/wall/backrooms{icon_state = "paper1"},/area/caribbean/liminal)
+"cV" = (/turf/wall/backrooms{icon_state = "paper10"},/area/caribbean/liminal)
+"cW" = (/turf/wall/backrooms{icon_state = "paper11"},/area/caribbean/liminal)
+"cX" = (/turf/wall/backrooms{icon_state = "paper11"},/area/caribbean/liminal/extraction)
+"cY" = (/turf/wall/backrooms{icon_state = "paper12"},/area/caribbean/liminal)
+"cZ" = (/turf/wall/backrooms{icon_state = "paper13"},/area/caribbean/liminal)
+"da" = (/turf/wall/backrooms{icon_state = "paper13"},/area/caribbean/liminal/extraction)
+"db" = (/turf/wall/backrooms{icon_state = "paper14"},/area/caribbean/liminal)
+"dc" = (/turf/wall/backrooms{icon_state = "paper14"},/area/caribbean/liminal/extraction)
+"dd" = (/turf/wall/backrooms{icon_state = "paper15"},/area/caribbean/liminal)
+"de" = (/turf/wall/backrooms{icon_state = "paper15"},/area/caribbean/liminal/extraction)
+"df" = (/turf/wall/backrooms{icon_state = "paper2"},/area/caribbean/liminal)
+"dg" = (/turf/wall/backrooms{icon_state = "paper3"},/area/caribbean/liminal)
+"dh" = (/turf/wall/backrooms{icon_state = "paper4"},/area/caribbean/liminal)
+"di" = (/turf/wall/backrooms{icon_state = "paper5"},/area/caribbean/liminal)
+"dj" = (/turf/wall/backrooms{icon_state = "paper5"},/area/caribbean/liminal/extraction)
+"dk" = (/turf/wall/backrooms{icon_state = "paper6"},/area/caribbean/liminal)
+"dl" = (/turf/wall/backrooms{icon_state = "paper6"},/area/caribbean/liminal/extraction)
+"dm" = (/turf/wall/backrooms{icon_state = "paper7"},/area/caribbean/liminal)
+"dn" = (/turf/wall/backrooms{icon_state = "paper7"},/area/caribbean/liminal/extraction)
+"do" = (/turf/wall/backrooms{icon_state = "paper8"},/area/caribbean/liminal)
+"dp" = (/turf/wall/backrooms{icon_state = "paper9"},/area/caribbean/liminal)
+
+(1,1,1) = {"
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddcMbqbqcKbqbqcKcKcKcKcMdddddddddddddddddddddddddddddddddd
+ddddddddddddddddddddddddddddddddddddddddcZcZcZcZcZcZcZddddddddddddddddddddddddddcZcZcZbIcZcZcZddddddddddddddddddddddddcJaLbDcgbDaLcgcgcgaYcRdddddddddddddddddddddddddddddddddd
+ddddddddddddddddddddddddddddddddddddddcWbSbSbScobSbSbSdmddddddddddddddddddddddcWbQascfbpavcfatdmddddddddddddddddddddddcJcgcgcgcgcgcgcgcgcgcRdddddddddddddddddddddddddddddddddd
+ddddddddddddddddddddddddddddddddddddddcWcococococococodmddddddddddddddddddddddcWcfcfcfcfcfcfcfdmddddddddddddddddddddddcJcgcgcgcgcgcNcgcNcgcRdddddddddddddddddddddddddddddddddd
+ddddddddddddddddddddddddddddddddddddddcWbScoawblawcobSdmddddddddddddddddddddddcWcfcfbCcfcfcfcfdmddddddddddddddddddddddcJaYcgcgcgaYcHbTcHaNcRdddddddddddddddddddddddddddddddddd
+ddddddddddddddddddddddddddddddddddddddcWbScocobdcocobSdmddddddddddddddddddddddcWcfcfcfaXcfcfcfdmddddddddddddddddddddddcJcgcgcgcgcgcgcgcgcgcRdddddddddddddddddddddddddddddddddd
+ddddddddddddddddddddddddddddddddddddddcWbScobvbvaxcobSdmddddddddddddddddddddddcWaAcfcfcfcfcfaddmddddddddddddddddddddddcJcgcgcgcgcgcNcgcNcgcRdddddddddddddddddddddddddddddddddd
+ddddddddddddddddddddddddddddddddddddddcWcococococococodmddddddddddddddddddddddcWcfcfcfcfcfcfaedmddddddddddddddddddddddcJcgcgcgcgcgcHbTcHbTcRdddddddddddddddddddddddddddddddddd
+ddddddddddddddddddddddddddddddddddddddcWaucococococoaudmddddddddddddddddddddddcWcfcfcfcfcfcfcfdmddddddddddddddddddddddcJaYcgcgcgaYcgcgcgaYcRdddddddddddddddddddddddddddddddddd
+dddddddddddddddddddddddddddddddddddddddddbcVcococodkdbdddddddddddddddddddddddddddbcVcfcfcfdkdbddddddddddddddddddddddddcMcLcLcIcgcgcgcQcLcLcMdddddddddddddddddddddddddddddddddd
+ddddddddddddddddddddddddddddddcZcZcZbycZcZdpbYbYbYdicZcZbycZcZcZddddcZcZcZddcZcZcZdpbUbUbUdmcZcZddcZcZaEcZddddcZcZcZaEcZcZcZdpbUbUbUdicZcZcZaEcZcZcZdddddddddddddddddddddddddd
+ddddcZcZcZddcZcZcZcZcZcZcZddcWbtbYbZcabYbYbYbYbYbYbYcabYbYcabYbsdmcWbUbUbUdgbUbUbUccbUbUbUdgccbUdgbUbUbUccdmcWbUbUceccbUbUcebUbUbUcdccbUbUbUcebUbUbUdmdddddddddddddddddddddddd
+ddcWbUcccedgbUbUbUbUccbUbUdmcWbYalalamalbYalalalanbYalalalalbYbYdmcWbUbUbUcUbUbUcdbUccbUbUdgbUbUcUcccdbUbUdmcWcdbUdkcVbUbUbUbUdkcVbUcebUbUdkcVbUcdbUdmdddddddddddddddddddddddd
+ddcWaUbUbUcUbUaOdkcYdobUaOdmcWbYbYcaaRbYbYbYcbaRbYbYbYbZaRbYbYbYdmcWaOcdcebUaObUbUdfbUaObUdgccbUaObUbUcdaOdmcWaOcddidpaObUbUbUdidpbUbUbUaUdidpbUbUaOdmddcZcZcZcZbAcZcZcZcZdddd
+ddcWbUbUbUbUbUbUdgbUbUbUbUdmcWbYalalalambYanalalambYalalalalbYbYdmddcYcYdobUbUdhcYdpcdbUbUdicYdobUbUcTbUbUdmcWbUbUbUbUbUbUbUbUbUaWbUbUbUbUceccbUbUbUdmcWbeccbUbUaOccbUbUaIdmdd
+ddcWbUbVbUaaceccdgbUbUbUcedidpbYbYbYbYcabYbYbYbZbYbYbYbYbYcabYbYdidpbUbUbUbUbUbUbUcdbUbUccbUbUccdfbUbUbUbUdidpbUbUbUcccebUcebUbUbUbUbUbUbUbUbUbUbUccdidpbUbUbUbUbUbUbUbUbUdmdd
+ddcWbUbXbXbUbUbUdgbUbUbUbUcebYbYbYbYbYbYbZbYcbbZbYcbbYbYbYbYbYbYbYcdcdbUbUbUbUbUdfbUcebUbUdfbUbUcUbUbUbUbUbUbUbUbUbUbUbUbUbUbUbVbXbUcebUbUbUbUbUcdbUbUbUcecccebUbUbUcdcebUdmdd
+ddcWaObUbUcdcdaOdgbUbUcdaObUbYbYbYbYaTcabYbYbYaRbYbYbYbYaSbYbZbYbYaObUbUdhcYcYcYcWbUbUaObUdgbUceaOccbUbUceaOaObUccbUbUaObUbUbUbVaQbUcecdbUaObUbUbUbUaObUbUbUbUcccecebUbUccdmdd
+ddcWbUbUdkcYcYcYdpbUbUbUcebUbZbYcbbYcbbYbYbZbZbYcbcbbYcbbYbYbYbYcbbUbUbUbUbUaObUdgcebUbUbUdicYcYcVbUbUbUbUbUbUbUbUbUbUbUcdbUbUbUbVbUbUbUbUbUbUbUbUbUbUaWccbUbUbUaUbUbUcdaOdmdd
+ddcWccbUcUbUcdbUbUbUcebUbUdkcVcabYbYbYbYcbbYbYbYbYbYbYbYbYbYbYbYdkcVcebUbUbUbUbUdgbUbUbUcecebUbUdgbUbUcdbUdkcVbUbUbUcebUbUbUbUbUbUbUcebUbUbUbUbUbUbUdkcVaOceccbUbUbUbUbUaOdmdd
+ddcWbUbUbUbUbUdfbUbUbUbUbUdmcWbYdfbJbObLbNbLdfbYdkcYdobYdhcYcVbYdmddcYcYdobUbUdhcZcYcYdobUbUbUbUdgbUbUdhcYddcWbUbUdkcVbUbUbUbUbUbUbUbUcdbUdkcVcdbUbUdmdddbdbcVbUbUbUdkdbdbdddd
+ddcWaObUbUbUaWdgcdbUafcdaOdmcWbYdgcaaFbYalbYdgaRdgaBaBbYaRazdgcadmcWaObUbUbUaObUbUbUbUaObUbUbUaOdgbUbUbUaOdmcWaObUdidpaObUbUbUbUaObUbUcdaOdidpbUceaOdmddddddcWcicicidmdddddddd
+ddcWbUbUbUbrbUdgbUccbUccbUdmcWbYdgbYbYbYbYbYcUbYdgbYbZakbYbYdgbYdmcWbUcddfbUbUbUbUcddfbUbUdfbUbUcUbUbUaocedmcWbUbUbUbUbUbUbUajbUahbUahbUcdbUbUbUbUbUdmddddddcWcjbacjdmdddddddd
+dddddbdbdbdbdbdddbdbdbdbdbddcWbYdgaBaBbRbYbYbYbYdgbYbYbLbKcadgcadmcWcebUdgbUbUbWbWbUdgbUbUdgbUbUbUbUccccbUdmcWbUbUbUcdbUbUbUbUbUbUbUccbUbUbUbUbUbUbUdmddddddcWckckckdmdddddddd
+dddddddddddddddddddddddddddddddbdddbdbdbdbdbdbdbdddbdbdbdbdbdddbdddddbdbdddbdbdbdbdbdddbdbdddbdbdbdbdbdbdbdddddbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbddddddddcWclclcldmdddddddd
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddpbUbUbUdidddddddd
+ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddcWaObUaUbUaOdmdddddd
+ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddctctcqcicicicicicwctctdd
+ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddcMcKcKcKcKcKcKcKcKcKcKcKcKcKcKcKcKcKcKcKcMcCcAcAbEaDcAcAcAcAcAcAcAbEcAcAcAaDcAcAcAcCctctcqcjcjcjcjcjcwctctdd
+ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddcJcgcgcgcgcgcgcgcgcgcgcgcgcgcgcgcgcgcgcgcRczccbUbXcdbUbVbUcdbUbUbUbUbUcdbXbUbWbUbUcFctctcqckckckckckcwctctdd
+dddddddddddddddedadabHaybBbHaydadadectcrbzcrcrcrcrcrcrcrcrcrbzcrctcJcgchchchchchchcgcNcgchchchchchchchcgcgcRczbUbWcEcybUbUbUbUcEcybUbWbUbUcEcybWcebUcFctctcqclclbjclclcwctctdd
+ddddddddddddddcXaJcncncnaJcncncnaJdncqbxbdbxcobxcobocobPbMcoaHaCcwcJaYchchchaZchchcgcOaYchchchchaZchchcgaYcRczaVbUcDcGaOccbUcdcDcGcdbUbUaUbGcGbUbVaOcFctcrcxcmcmcmcmcmcucrctdd
+ddddddddddddddcXcncncncncncncncncndncqcocococococococococococococwcJcgchchchchchchcgcOcgchchcQcIchchchcgcgcRczcdccbUbVcdcebUbUbUaObUbUbUcdbUbUbUbVbUcFcqbbcmcmcmcmcmcmcmbbcwdd
+ddddddddddddddcXcncncncncncncncncndjcxcocococococococococococococucScgchchchchchchcgcOcgchchcPcSchchchcgcgcPcGbUbUcebUccbUbUbUcdbUbXccbUbUbUbUbUbVcecDcxcmcmcmcmcmcmcmcmcmcwdd
+ddddddddddddddcXcncncncncncncncncnbncocococococococococococococococgcgcgcgcgcgcgcgcgcHcgcgcgcgcgcgcgcgcgcgcgcdbUbWbUbUbUccbUcdbXbWbUbUbUcdbUbUbUbWbUbUbbcmcmcmcmbkcmcmcmbkcwdd
+ddddddddddddddcXbccncncnbccncncncnbmcocobdcocococobdcocococobdcocoaYcgcgcgcgaYcgcgcgcgabcgcgcgcgaYcgcgcgcgaYbibWbUcccdaWcdbUbUbVaPbUbWccccaWbUbWbUbXbgcmcmcmcmcmcmcmcmcmcmcwdd
+ddddddddddddddcXcncncncncncncncncnbncocococococococococococococococgcgcgcgcgcgcgcgagcgcgcgcgcgcgcgcgcgcgcgcgbVbXbUbWbUbUbUbWbUbUbWbUbUbUbUcdbXbUbXbWbWcmcmcmcmcmcmcmcmcmcmcwdd
+ddddddddddddddcXcncncncncncncncncndlcpcococvcpcococococococvcpcocvcIcgcgcgcgcgcgcgcgcNcgcgcgcgcgcgcgcgcgcgcQcycecdbUbWbUbUbUbUbUbUbUcdbUbUbUbVbUbUbUcEcpcmcmcmcmcmcmcmcmcmcwdd
+ddddddddddddddcXcnaqaparbwaqaparcndncqcococucxcococococococucxcocwcJcgchchcQcIchchcgcOcgchchchchchchchcgcgcRczbUbUcEcybUbUbUbUbUbUcebVbUbUcEcybUbUbUcFcqaKcmcmcmbkcmcmbuaKcwdd
+ddddddddddddddcXaJcncncnbccncncnaJdncqbSaMawawcobxbdbxcobxauaGaucwcJaYchchcPcSchchcgcOaYchchchchaZchchcgaYcRczaUbXcDcGaQbUbXbUbUbhbUbUbUbfcDcGbUbUaUcFctcscscscscscscscscsctdd
+dddddddddddddddedcdcdcdcdcdcdcdcdcdectcscscscscscscscscscscscscsctcJcgchchchaZchchcgcHcgchchchchchchchcgcgcRczbVbVcccebWcdbUaibUbFbVahcebUbUbUbUbUcecFdddddddddddddddddddddddd
+ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddcJcgcgcgcgcgcgcgcgcgcgcgcgcgcgcgcgcgcgcgcRczbUbXcdbXcdcebUbUcccdbUbUbWbUbUbUbUbUbUcFdddddddddddddddddddddddd
+ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddcMcLcLcLcLcLcLcLcLcLcLcLcLcLcLcLcLcLcLcLcMcCcBcBcBcBcBcBcBcBcBcBcBcBcBcBcBcBcBcBcBcCdddddddddddddddddddddddd
+acdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+"}

@@ -2,8 +2,10 @@
 
     python3 tests/faction_away_vehicles/test_source.py
 Native probes: python3 tests/ecology_spawning/run_linux.py . tests/faction_away_vehicles/<probe>.dm 280
-(probe, driving_probe and trip_probe)
+(probe, driving_probe, trip_probe, plane_probe, submarine_probe, ship_probe,
+airship_probe, train_probe and repair_probe)
 """
+import re
 import unittest
 from pathlib import Path
 
@@ -47,6 +49,36 @@ class FactionAwayVehiclesSource(unittest.TestCase):
         rename = proc(read('code/game/mob/groups/faction_recruitment.dm'), 'proc/recruitment_rename_faction')
         self.assertIn('S["vehicles"], old_name, new_name', rename)
 
+    def test_a_ship_passes_the_slipway_rules_and_is_recorded(self):
+        ships = read('code/modules/agent_control/faction_away_ships.dm')
+        action = proc(ships, 'away/proc/slipway_action')
+        for check in ('draught_refusal(', 'draught_research_refusal('):
+            self.assertLess(action.index(check), action.index('pin_draught('))
+        launch = proc(read('code/modules/naval/slipway.dm'), 'slipway/proc/launch_by')
+        self.assertIn('record_faction_ship(', launch)
+        self.assertIn('launch_by(H)', proc(ships, 'away/proc/launch_ship'))
+        self.assertIn('launch_by(H)', proc(read('code/modules/naval/slipway.dm'), 'slipway/attack_hand'))
+
+    def test_an_airship_is_laid_by_the_players_own_step(self):
+        yard = read('code/modules/naval/airship_yard.dm')
+        away = read('code/modules/agent_control/faction_away_airships.dm')
+        self.assertIn('lay_air_sheet(H', proc(yard, 'yard/proc/build_from_air_sheet'))
+        self.assertIn('lay_air_sheet(H', proc(away, 'away/proc/airship_yard_action'))
+        lay = proc(yard, 'yard/proc/lay_air_sheet')
+        order = [lay.index(step) for step in ('air_refusal(', 'draw_cable_power(', 'wait_for_assembly(', 'build_airship(', 'record_faction_airship(')]
+        self.assertEqual(order, sorted(order))
+        self.assertIn('air_sheet_refusal(H', proc(away, 'away/proc/wanted_airship'))
+
+    def test_a_train_is_laid_by_the_players_own_step(self):
+        works = read('code/modules/1713/train_works.dm')
+        away = read('code/modules/agent_control/faction_away_trains.dm')
+        self.assertIn('lay_train_sheet(H', proc(works, 'rail_works/proc/build_from_sheet'))
+        self.assertIn('lay_train_sheet(H', proc(away, 'away/proc/rail_works_action'))
+        lay = proc(works, 'rail_works/proc/lay_train_sheet')
+        order = [lay.index(step) for step in ('sheet_refusal(', 'do_after(', 'build_train(', 'record_faction_train(')]
+        self.assertEqual(order, sorted(order))
+        self.assertIn('draught_refusal(H', proc(away, 'away/proc/wanted_train'))
+
     def test_members_can_read_the_record(self):
         self.assertEqual(read('code/game/mob/groups/factions.dm').count('verbs += /mob/living/human/proc/faction_vehicles_menu'), 2)
 
@@ -79,6 +111,14 @@ class FactionAwayDrivingSource(unittest.TestCase):
         choose = proc(read('code/modules/agent_control/faction_away_jobs.dm'), 'away/proc/choose_work')
         for source in (wanted, choose.split('find_trip()', 1)[0]):
             self.assertIn('may_do("vehicles") && may_do("hauling")', source)
+
+    def test_repairs_are_the_inspect_windows_jobs(self):
+        repairs = read('code/modules/agent_control/faction_away_repairs.dm')
+        window = read('code/modules/1713/machinery/modular_vehicles/vehicle_inspection.dm')
+        self.assertIn('A.all_jobs(H)', repairs)
+        self.assertIn('Q.do_job(repair_job)', repairs)
+        kinds = set(re.findall(r'"(\w+)"', proc(repairs, '/proc/away_repair_kinds')))
+        self.assertLessEqual(kinds, set(re.findall(r'"(\w+)"', proc(window, '/proc/vehicle_job_kinds'))))
 
 
 if __name__ == '__main__':

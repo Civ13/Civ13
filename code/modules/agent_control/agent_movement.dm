@@ -13,7 +13,7 @@
 /proc/agent_walk_refusal(mob/living/M, d, turf/n)
 	if (persistence_frozen_levels.len && persistence_frozen_levels["[M.z]"])
 		return "this level is being saved; wait a moment"
-	for (var/obj/structure/noose/N in get_turf(M))
+	for (var/obj/structure/noose/N in get_turf(M)) // any storey: only the noose holding this body
 		if (N.hanging == M)
 			return "hanging from a noose"
 	if (map)

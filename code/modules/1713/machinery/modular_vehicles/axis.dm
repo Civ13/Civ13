@@ -366,6 +366,10 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 /obj/structure/vehicleparts/axis/proc/engine_pull_power(obj/structure/engine/E = engine)
 	return E ? E.vehicle_pull_power() : 0
 
+/// Says why the engine stalls under too much weight.
+/obj/structure/vehicleparts/axis/proc/engine_overload_message(text)
+	visible_message(SPAN_WARNING(text))
+
 /// Returns TRUE when the engine exists, has fuel and can pull the vehicle's weight.
 /obj/structure/vehicleparts/axis/proc/check_engine()
 	if (!engine)
@@ -376,7 +380,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	var/weight = get_weight()
 	var/overload = engine_load_refusal(weight, engine_pull_power())
 	if (overload)
-		visible_message(SPAN_WARNING(overload))
+		engine_overload_message(overload)
 		return FALSE
 	else
 		if (engine && engine.fueltank && engine.fueltank.reagents && engine.fueltank.reagents.total_volume <= 0)
@@ -591,7 +595,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	var/turf/here = get_turf(src)
 	var/list/aboard = list()
 	for (var/obj/structure/vehicleparts/frame/F in components)
-		if (!F || F.axis != src || !here || F.z != here.z || get_dist(F, here) > 7)
+		if (!F || F.axis != src || !here || F.z != here.z || get_dist(F, here) >= VEHICLE_MAX_TURNING_SQUARE)
 			components -= F
 			continue
 		var/turf/T = get_turf(F)

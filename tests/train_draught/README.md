@@ -21,7 +21,8 @@ train's: its weight is the sum of the built cars', its pull the engine's
 full throttle, its water the engine's tank and boiler, and its top speed the
 engine's pace on that weight. Sheets no works builds here cover a tender's
 fuel and water, a train heavier than its pull, an electric and a train with
-no engine.
+no engine. Its cab display (`draught_mfd.dm`) and its count of seats and beds
+are the built train's too.
 
     python3 tests/ecology_spawning/run_linux.py . tests/train_draught/probe.dm 300
 

@@ -33,7 +33,9 @@
 			"hangar" = list("aircraft hangar", /obj/structure/car_workshop/hangar),
 			"airship" = list("airship yard", /obj/structure/car_workshop/airship_yard),
 			"submarine" = list("submarine pen", /obj/structure/car_workshop/submarine_pen),
-			"shipyard" = list("shipyard office", /obj/structure/car_workshop/shipyard))
+			"shipyard" = list("shipyard office", /obj/structure/car_workshop/shipyard),
+			"slipway" = list("slipway", /obj/structure/slipway),
+			"rail" = list("rail works", /obj/structure/rail_works))
 	return kinds
 
 /// The key of the workshop a plan's code orders, or null.
@@ -50,6 +52,8 @@
 
 /// What a plan is, as its line on the board says after its name.
 /proc/faction_plan_sheet_name(list/row)
+	if (faction_runway_size(row["code"]))
+		return "runway"
 	var/list/K = draught_kinds[design_code_kind(row["code"])]
 	return K ? K["name"] : "workshop"
 
@@ -89,13 +93,23 @@
 	switch (design_code_kind(code))
 		if ("SUB")
 			return "submarine"
+		if ("SHIP")
+			return "slipway"
+		if ("AIR")
+			return "airship"
+		if ("TRAIN")
+			return "rail"
 		if ("CAR")
 			var/datum/vehicle_draught/D = vehicle_draught_from_code(code)
 			. = D ? (D.plane() ? "hangar" : "car") : null
 			qdel(D)
 
-/// The workshops still standing that members of the faction built.
-/obj/map_metadata/proc/faction_works_standing(faction)
+/// The workshop of any kind that can be ordered on T, or null.
+/proc/faction_works_on(turf/T)
+	return (locate(/obj/structure/car_workshop) in T) || (locate(/obj/structure/slipway) in T) || (locate(/obj/structure/rail_works) in T) // any storey: a workshop is known by its place
+
+/// The workshops of type still standing that members of the faction built.
+/obj/map_metadata/proc/faction_works_standing(faction, type = /obj/structure/car_workshop)
 	. = list()
 	var/list/S = recruitment_state()
 	var/list/works = S["works"]
@@ -104,10 +118,11 @@
 		return
 	for (var/place in places.Copy())
 		var/list/at = splittext(place, ",")
-		var/obj/structure/car_workshop/W = locate() in locate(text2num(at[1]), text2num(at[2]), text2num(at[3])) // any storey: a workshop is known by its place
-		if (W)
+		var/turf/T = locate(text2num(at[1]), text2num(at[2]), text2num(at[3]))
+		var/obj/structure/W = faction_works_on(T)
+		if (istype(W, type))
 			. += W
-		else
+		else if (!W)
 			places -= place
 
 /// Keeps in mind that the faction took down the proposal row.
@@ -122,8 +137,8 @@
 	S["works_refused"][faction][faction_works_key(row["code"])] = world.realtime
 
 /// Hook (stack.dm): H built O. Keeps a workshop as the faction's and counts it for H's faction's order of it, one ordered for this place first.
-/proc/faction_works_built(mob/living/human/H, obj/structure/car_workshop/O)
-	if (!istype(O) || QDELETED(O) || !istype(H) || !map || !length(H.civilization) || H.civilization == "none")
+/proc/faction_works_built(mob/living/human/H, obj/structure/O)
+	if (!(istype(O, /obj/structure/car_workshop) || istype(O, /obj/structure/slipway) || istype(O, /obj/structure/rail_works)) || QDELETED(O) || !istype(H) || !map || !length(H.civilization) || H.civilization == "none")
 		return
 	var/list/S = map.recruitment_state()
 	if (!islist(S["works"]))
@@ -254,6 +269,7 @@
 			panel_field("style", "Built of", "timber", "select", faction_room_styles())), manager ? "Order" : "Propose"),
 		panel_form("Order a workshop", "plan_works", 1, list(
 			panel_field("works", "Workshop", "car", "select", works),
-			panel_field("wanted", "How many", 1)), manager ? "Order" : "Propose"))
+			panel_field("wanted", "How many", 1)), manager ? "Order" : "Propose"),
+		faction_runway_form(manager))
 
 #undef ORDER_REFUSED_TIME

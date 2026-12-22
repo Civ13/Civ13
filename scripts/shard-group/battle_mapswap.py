@@ -39,6 +39,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shard_map_selection import select_map_block  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'gaia-host'))
+import source_modules  # noqa: E402
 
 MAP_ID = re.compile(r'^[A-Za-z0-9_]{1,64}$')
 HEX40 = re.compile(r'^[0-9a-f]{40}$')
@@ -141,6 +143,7 @@ def rotate(region_path, map_id, runner=run, host=None):
         code, out = runner([git, 'checkout', '--force', '--detach', revision], build, 600)
     if code != 0:
         raise RuntimeError('checkout failed: ' + out.strip()[-300:])
+    source_modules.populate(build, runner, git, force=True)
     with open(region_path / 'region.dme', encoding='utf-8', newline='') as handle:
         dme = handle.read()
     (build / 'region.dme').write_text(select_map(dme, include), encoding='utf-8', newline='')
@@ -282,6 +285,10 @@ def rotate_onto_update(region_path, map_id, host, sg=None, runner=None):
         sg.publish_compile_outputs(build, region_path, slot)
         host.record_build(revision, slot)
         host.write_server_build(revision)
+    except source_modules.ModulesUnavailable as error:
+        # The network, not the build: this round keeps its revision and the next one tries again.
+        record_update(region_path, phase='deferred', revision=revision, error=str(error)[-300:])
+        return None
     except Exception as error:
         record_update(region_path, phase='failed', revision=revision, error=str(error)[-300:])
         raise

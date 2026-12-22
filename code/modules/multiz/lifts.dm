@@ -748,7 +748,7 @@
 	for (var/turf/N in range(1, here))
 		if (N == here)
 			continue
-		var/obj/structure/lift_platform/P = locate() in N
+		var/obj/structure/lift_platform/P = locate() in N // any storey: a lift shaft runs through every storey of the tile
 		if (P)
 			return P
 		var/turf/T = N

@@ -178,7 +178,7 @@ var/global/list/air_crossing_planes = list()
 	var/obj/structure/engine/internal/E = engine
 	if (!istype(E))
 		return 0
-	var/interval = aircraft_flight_interval(gear_interval(speeds), TRUE, load_scale())
+	var/interval = aircraft_flight_interval(gear_interval(speeds) * aero_pace_factor(), TRUE, load_scale())
 	return aircraft_flight_burn(flight_fuel_efficiency(E), TRUE, flight_fuel_node_scale(pilot), load_scale(), interval)
 
 // The fuel a crossing of this many tiles of the layout burns.
@@ -559,7 +559,7 @@ var/global/list/air_crossing_planes = list()
 	if (!istype(H) || !islist(P) || !istext(P["flight"]))
 		return
 	var/obj/structure/vehicleparts/axis/aircraft/A = air_crossing_find(P["flight"])
-	if (!A || get_dist(H, A) > 6)
+	if (!A || get_dist(H, A) >= VEHICLE_MAX_TURNING_SQUARE)
 		to_chat(H, SPAN_WARNING("There was no clear sky to bring the plane in. You were set down here."))
 		return
 	// Aboard her in the sky storey, not on the ground under her (aircraft_surface_flight.dm).

@@ -377,6 +377,10 @@ var/global/list/aircraft_cargo_plane_layout = aircraft_cargo_plane_layout_table(
 			"Early helicopter" = /obj/structure/vehicleparts/axis/aircraft/helicopter/r4,
 			"Glider" = /obj/structure/vehicleparts/axis/aircraft/glider,
 			"Troop glider" = /obj/structure/vehicleparts/axis/aircraft/glider/troop,
+			"Troop transport" = /obj/structure/vehicleparts/axis/aircraft/large/troop_transport,
+			"Medium bomber" = /obj/structure/vehicleparts/axis/aircraft/large/medium_bomber,
+			"Heavy bomber" = /obj/structure/vehicleparts/axis/aircraft/large/heavy_bomber,
+			"Heavy transport" = /obj/structure/vehicleparts/axis/aircraft/large/heavy_transport,
 			)
 	return models
 
@@ -405,7 +409,7 @@ var/global/list/aircraft_cargo_plane_layout = aircraft_cargo_plane_layout_table(
 			return aircraft_glider_layout()
 		if ("Troop glider")
 			return aircraft_troop_glider_layout()
-	return null
+	return aircraft_large_layout(model)
 
 /// Returns the size of the named aircraft model, or 0 for an unknown model.
 /proc/aircraft_model_size(model)
@@ -420,11 +424,15 @@ var/global/list/aircraft_cargo_plane_layout = aircraft_cargo_plane_layout_table(
 			return 6
 		if ("Helicopter")
 			return 7
-	return 4
+	var/list/large = aircraft_large_model(model)
+	return large ? max(large[1], large[2]) : 4
 
 // How many sections wide a hangar model is: its wingspan.
 /// Returns the width of the named aircraft model.
 /proc/aircraft_model_width(model)
+	var/list/large = aircraft_large_model(model)
+	if (large)
+		return large[1]
 	return (model == "Twin-engine plane" || model == "Airliner" || model == "Jet fighter") ? 5 : 3
 
 /// Builds the named aircraft model at origin. Returns the aircraft, or null.
@@ -433,7 +441,9 @@ var/global/list/aircraft_cargo_plane_layout = aircraft_cargo_plane_layout_table(
 	var/list/layout = aircraft_model_layout(model)
 	if (!axis_type || !layout)
 		return null
-	return build_aircraft(origin, axis_type, layout, aircraft_model_width(model), aircraft_model_size(model))
+	var/obj/structure/vehicleparts/axis/aircraft/A = build_aircraft(origin, axis_type, layout, aircraft_model_width(model), aircraft_model_size(model))
+	aircraft_large_fit(A, model, origin)
+	return A
 
 // Admin spawn: builds the light plane facing south, with this tile as the
 // bottom-left of its 4x4 footprint.

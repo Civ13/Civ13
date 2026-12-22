@@ -24,6 +24,8 @@ var/global/extraction_identity_sequence = 0
 
 /datum/extraction_equipment_codec
 	var/last_error
+	// Why the last item could not be saved, worded for its owner.
+	var/refusal
 	var/list/items
 	var/list/index
 	var/list/nodes
@@ -39,7 +41,8 @@ var/global/extraction_identity_sequence = 0
 	if (ispath(path, /obj/item/weapon/gun/projectile/custom)) return FALSE
 	if (ispath(path, /obj/item/weapon/key/extraction_room)) return TRUE
 	if (path in list(/obj/item/stack/material/glass, /obj/item/stack/cable_coil)) return TRUE
-	if (path in list(/obj/item/stack/medical/bruise_pack/bint, /obj/item/stack/medical/splint)) return TRUE
+	if (extraction_consumables()[path]) return TRUE
+	if (ispath(path, /obj/item/extraction_valuable)) return path != /obj/item/extraction_valuable
 	if (path == /obj/item/extraction_wheel_crate) return TRUE
 	if (path in extraction_currency_notes()) return TRUE
 	if (path == /obj/item/extraction_generator_kit) return TRUE
@@ -62,6 +65,7 @@ var/global/extraction_identity_sequence = 0
 	if (ispath(path, /obj/item/stack)) fields |= "amount"
 	if (path == /obj/item/stack/cable_coil) fields |= "cable_color"
 	if (path == /obj/item/extraction_generator_kit) fields |= "generator_broken"
+	if (extraction_consumables()[path]) fields |= extraction_consumable_fields(path)
 	return fields
 
 /// Returns the variable names for items of this path that hold references to other saved items.
@@ -80,7 +84,14 @@ var/global/extraction_identity_sequence = 0
 
 /// Adds item I and its contents to the node list being encoded. Returns TRUE when it was added.
 /datum/extraction_equipment_codec/proc/collect(obj/item/I, parent, depth)
-	if (!I || !supported(I.type) || items.len >= EXTRACTION_EQUIPMENT_NODES || depth > EXTRACTION_EQUIPMENT_DEPTH || index[I]) return FALSE
+	if (I && !supported(I.type))
+		refusal = "[I.name] cannot be stored"
+		return FALSE
+	if (!I || items.len >= EXTRACTION_EQUIPMENT_NODES || depth > EXTRACTION_EQUIPMENT_DEPTH || index[I]) return FALSE
+	var/unsafe = extraction_consumable_refusal(I)
+	if (unsafe)
+		refusal = unsafe
+		return FALSE
 	items += I
 	index[I] = items.len
 	nodes += list(list("type" = "[I.type]", "parent" = parent))
@@ -100,6 +111,7 @@ var/global/extraction_identity_sequence = 0
 /// Encodes root and everything attached to it into a saved record, or null on failure.
 /datum/extraction_equipment_codec/proc/encode(obj/item/root, assign_new_ids = TRUE, mutate_persistence = TRUE)
 	last_error = null
+	refusal = null
 	items = list()
 	index = list()
 	nodes = list()
@@ -149,6 +161,14 @@ var/global/extraction_identity_sequence = 0
 				fuel += list(list("id" = R.id, "volume" = R.volume))
 			node["fuel"] = fuel
 			node["fuel_open"] = !!I.is_open_container()
+		if (extraction_consumables()[I.type] == EXTRACTION_CARRY_REAGENTS)
+			var/list/chemicals = extraction_save_chemicals(I)
+			if (!chemicals)
+				refusal = "[I.name] holds something that cannot be stored"
+				clear()
+				return null
+			node["chemicals"] = chemicals
+			node["container_open"] = !!I.is_open_container()
 		var/list/refs = list()
 		for (var/key in reference_fields(I.type))
 			if (!(key in I.vars)) continue
@@ -239,10 +259,11 @@ var/global/extraction_identity_sequence = 0
 		for (var/key in scalars)
 			var/value = scalars[key]
 			if (!(key in allowed) || (!isnull(value) && !isnum(value) && !istext(value)) || (istext(value) && length(value) > 2048)) return FALSE
-			var/list/text_fields = list("name", "desc", "color", "icon_state", "item_state", "serial", "btype", "material_key", "tool_head_material", "tool_handle_material", "material_name", "attachment_type", "cable_color", "vehicle_id")
+			var/list/text_fields = list("name", "desc", "color", "icon_state", "item_state", "serial", "btype", "material_key", "tool_head_material", "tool_handle_material", "material_name", "attachment_type", "cable_color", "vehicle_id", "tag_name", "tag_faction")
 			if (!isnull(value) && (key in text_fields ? !istext(value) : !isnum(value))) return FALSE
 		if (ispath(path, /obj/item/weapon/material) && !get_material_by_name(scalars["material_key"])) return FALSE
-		if (path in list(/obj/item/stack/medical/bruise_pack/bint, /obj/item/stack/medical/splint))
+		var/carry = extraction_consumables()[path]
+		if (carry == EXTRACTION_CARRY_STACK)
 			var/obj/item/stack/medical/prototype = path
 			if (!isnum(scalars["amount"]) || round(scalars["amount"]) != scalars["amount"] || scalars["amount"] < 1 || scalars["amount"] > initial(prototype.max_amount)) return FALSE
 		if (path in extraction_currency_notes())
@@ -265,6 +286,9 @@ var/global/extraction_identity_sequence = 0
 				total += chemical["volume"]
 			if (total > 150) return FALSE
 		else if (!isnull(node["fuel"]) || !isnull(node["fuel_open"])) return FALSE
+		if (carry == EXTRACTION_CARRY_REAGENTS)
+			if (!extraction_chemicals_valid(path, node["chemicals"]) || !(node["container_open"] in list(FALSE, TRUE))) return FALSE
+		else if (!isnull(node["chemicals"]) || !isnull(node["container_open"])) return FALSE
 		for (var/key in refs)
 			if (!(key in reference_fields(path)) || !valid_ref(refs[key], graph.len)) return FALSE
 			if (refs[key] && !ref_type_valid(key, graph[refs[key]])) return FALSE
@@ -372,6 +396,8 @@ var/global/extraction_identity_sequence = 0
 		if (istype(I, /obj/item/weapon/material))
 			var/obj/item/weapon/material/M = I
 			M.set_material(scalars["material_key"])
+		// Before the saved variables: an injector emptied on the way marks itself used.
+		if (!isnull(node["chemicals"])) extraction_restore_chemicals(I, node["chemicals"], node["container_open"])
 		for (var/key in scalars)
 			if (key in I.vars) I.vars[key] = scalars[key]
 		if (I.type == /obj/item/extraction_wheel_crate)
@@ -404,6 +430,7 @@ var/global/extraction_identity_sequence = 0
 /// Sets the found in raid mark on root and its contents. Returns TRUE on success.
 /datum/extraction_equipment_codec/proc/set_raid_provenance(obj/item/root, value)
 	if (!(value in list(FALSE, TRUE))) return FALSE
+	refusal = null
 	items = list()
 	index = list()
 	nodes = list()

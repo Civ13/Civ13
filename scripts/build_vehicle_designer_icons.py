@@ -92,6 +92,12 @@ SPRITES = {
     'part_F': {'layers': [('icons/obj/air_defence.dmi', 'flare_dispenser', None)], 'outline': True},
     # /obj/item/ejection_seat
     'part_J': {'layers': [('icons/obj/air_defence.dmi', 'ejection_seat', None)], 'outline': True},
+    # /obj/item/aircraft_bomb_bay
+    'part_B': {'layers': [('icons/obj/aircraft_bombs.dmi', 'bay_kit', None)], 'outline': True},
+    # /obj/item/aircraft_bombsight
+    'part_S': {'layers': [('icons/obj/aircraft_bombs.dmi', 'bombsight', None)], 'outline': True},
+    # /obj/item/aircraft_flaps
+    'part_V': {'layers': [('icons/obj/aircraft_bombs.dmi', 'flaps', None)], 'outline': True},
 }
 
 

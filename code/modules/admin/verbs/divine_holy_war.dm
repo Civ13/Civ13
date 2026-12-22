@@ -5,11 +5,15 @@
 	if (!divine_rights() || !god || divine_claim_of(src) != god)
 		return
 	var/list/W = divine_war_of(god)
+	if (W && W["a"] != god && W["b"] != god)
+		if (alert(src, "You fight this holy war [god_window_war_text(god, W)], beside [divine_label_for(W[divine_war_side(W, god)])]. Leave it?", "Holy war", "Leave the war", "Cancel") == "Leave the war" && divine_rights() && divine_claim_of(src) == god && divine_war_leave(god, ckey))
+			to_chat(src, SPAN_NOTICE("You have left the holy war.")) // divine_alliances.dm
+		return
 	if (W)
 		var/foe = W["a"] == god ? W["b"] : W["a"]
-		var/mine = W["a"] == god ? W["taken_a"] : W["taken_b"]
-		var/theirs = W["a"] == god ? W["taken_b"] : W["taken_a"]
-		var/action = input(src, "At holy war with [divine_label_for(foe)]: sites taken [mine] to [theirs]; [round((W["until"] - world.realtime) / 36000, 0.1)] h left.", "Holy war") as null|anything in list("Yield the war")
+		var/mine = divine_war_sites(W, W["a"] == god ? "a" : "b") // divine_relics.dm
+		var/theirs = divine_war_sites(W, W["a"] == god ? "b" : "a")
+		var/action = input(src, "At holy war with [divine_label_for(foe)]: sites and relics taken [mine] to [theirs]; [round((W["until"] - world.realtime) / 36000, 0.1)] h left.", "Holy war") as null|anything in list("Yield the war")
 		if (action == "Yield the war" && alert(src, "Yield? [divine_label_for(foe)] wins: +1 might for 30 days and 10% of your reserve.", "Holy war", "Yield", "Cancel") == "Yield")
 			if (divine_rights() && divine_claim_of(src) == god && divine_war_end(W["id"], god, "yielded", ckey))
 				to_chat(src, SPAN_NOTICE("You have yielded."))

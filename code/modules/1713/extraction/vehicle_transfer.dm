@@ -6,11 +6,14 @@
 // Most turrets on one crossing vehicle.
 #define EXTRACTION_VEHICLE_TURRETS 2
 
+// Most bombs, pods, kits and guns fitted into an aircraft's sections.
+#define EXTRACTION_AIRCRAFT_FITTED 48
+
 // Physical relocation foundation. Account ownership/garage persistence must
 // commit separately before invoking this helper; it never credits an account.
-// Footprint radius around the axis: 7x7 tiles fit cars, 13x13 fit the larger aircraft.
+// Footprint radius around the axis: 7x7 tiles fit cars, 17x17 fit the larger aircraft.
 /proc/extraction_vehicle_reach(obj/structure/vehicleparts/axis/A)
-	return (istype(A, /obj/structure/vehicleparts/axis/aircraft) || istype(A, /obj/structure/vehicleparts/axis/ship)) ? 6 : 3
+	return (istype(A, /obj/structure/vehicleparts/axis/aircraft) || istype(A, /obj/structure/vehicleparts/axis/ship)) ? 8 : 3
 
 // Extra engines aboard (an aircraft's wing engines), carried with their tanks.
 /proc/extraction_vehicle_extra_engines(obj/structure/vehicleparts/axis/A)
@@ -38,6 +41,10 @@
 	var/list/turrets = list()
 	var/list/turret_seats = list()
 	var/list/turret_record
+	// What an aircraft carries inside her sections (racks, bays, the nose gun),
+	// each a generic travel record of its own.
+	var/list/fitted = list()
+	var/list/fitted_record
 	var/ignore_ground = FALSE
 	var/include_wiring = FALSE
 	// Occupants of a stopped ground vehicle held for a region crossing.
@@ -45,13 +52,14 @@
 	// Transient snapshot of an aircraft held in place for region travel.
 	var/tmp/list/flight_crew
 	persistence_runtime_var(key)
-		if (key in list("axis", "origin", "parts", "locations", "tiles", "consumed", "last_error", "cargo", "cargo_record", "with_cargo", "cargo_roster", "structures", "structure_record", "turrets", "turret_seats", "turret_record", "ignore_ground", "include_wiring", "ground_crew", "flight_crew")) return TRUE
+		if (key in list("axis", "origin", "parts", "locations", "tiles", "consumed", "last_error", "cargo", "cargo_record", "with_cargo", "cargo_roster", "structures", "structure_record", "turrets", "turret_seats", "turret_record", "fitted", "fitted_record", "ignore_ground", "include_wiring", "ground_crew", "flight_crew")) return TRUE
 		return ..()
 	proc/clear_cargo_snapshot()
 		cargo_record = null
 		cargo_roster = null
 		structure_record = null
 		turret_record = null
+		fitted_record = null
 	proc/fail(message)
 		last_error = message
 		return FALSE
@@ -78,15 +86,16 @@
 		var/list/crew = flight_crew || ground_crew
 		if (istype(O, /obj/structure/bed/chair) && O:buckled_mob && (!crew || !(O:buckled_mob in crew))) return FALSE
 		for (var/atom/movable/child in O.contents)
-			if (istype(child, /atom/movable/lighting_overlay)) continue
+			if (extraction_light_drawing(child)) continue
 			// A mast standing on deck keeps its sail rolled inside it.
 			if (istype(O, /obj/structure/vehicleparts/movement/sail) && child == O:sails && (O in A.masts)) continue
 			var/connected_wheel = istype(child, /obj/structure/vehicleparts/movement) && ((child in A.wheels) || (child in A.masts)) && child:axis == A && child:connected == O
+			if (istype(O, /obj/structure/vehicleparts/frame/car/aircraft) && istype(child, /obj/item) && child != A.wheel) continue
 			if (child != A && child != A.wheel && !connected_wheel) return fail("Unexpected contained [child.type] in [O.type]")
 			for (var/atom/movable/nested in child.contents)
 				// A mast keeps its sail rolled inside it.
 				if (istype(child, /obj/structure/vehicleparts/movement/sail) && nested == child:sails) continue
-				if (!istype(nested, /atom/movable/lighting_overlay)) return fail("Unexpected nested [nested.type] in [child.type]")
+				if (!extraction_light_drawing(nested)) return fail("Unexpected nested [nested.type] in [child.type]")
 		return TRUE
 	// Ordinary capture validates existing identity. Initial codec acquisition opts
 	// into the legacy issuance path; its atomic issuance boundary remains deferred.
@@ -101,6 +110,7 @@
 		structures.Cut()
 		turrets.Cut()
 		turret_seats.Cut()
+		fitted.Cut()
 		clear_cargo_snapshot()
 		with_cargo = include_cargo
 		if (A?.key_service_busy) return fail("Vehicle key service is reserved")
@@ -123,7 +133,7 @@
 		// A glider flies and a sailing ship sails without an engine.
 		if (!A.engine && !(air && flight_crew) && !ship) return fail("the vehicle has no engine")
 		if (!A.components.len) return fail("the vehicle has no frame")
-		if (A.components.len > (big ? 64 : 16)) return fail("the vehicle has too many parts ([A.components.len], at most [big ? 64 : 16])")
+		if (A.components.len > (big ? 96 : 16)) return fail("the vehicle has too many parts ([A.components.len], at most [big ? 96 : 16])")
 		if (flight_crew)
 			var/obj/structure/vehicleparts/axis/aircraft/plane = A
 			if (!istype(plane)) return fail("only aircraft can fly across")
@@ -151,7 +161,7 @@
 		for (var/turf/T in tiles)
 			for (var/atom/movable/O in T) // any storey: the vehicle is stored with every deck
 				if (crew && (O in crew)) continue
-				if (istype(O, /atom/movable/lighting_overlay) || (ignore_ground && vehicle_storage_ground(O))) continue
+				if (extraction_light_drawing(O) || (ignore_ground && vehicle_storage_ground(O))) continue
 				if (include_wiring && istype(O, /obj/item/connector) && O.anchored)
 					return fail("Unsupported installed connector [O.type]")
 				// Loose items anywhere on the footprint ride as cargo, boot table or not.
@@ -221,15 +231,36 @@
 					clear_cargo_snapshot()
 					return fail("\the [U] cannot travel: [entry]")
 				turret_record += list(entry)
+		fitted = fitted_items(A)
+		if (fitted.len > EXTRACTION_AIRCRAFT_FITTED)
+			clear_cargo_snapshot()
+			return fail("at most [EXTRACTION_AIRCRAFT_FITTED] stores and fittings can travel in her racks; take some off")
+		if (fitted.len)
+			fitted_record = list()
+			for (var/obj/item/I in fitted)
+				var/entry = sea_crossing_cargo_entry(I)
+				if (!islist(entry))
+					clear_cargo_snapshot()
+					return fail("\the [I] cannot travel: [entry]; take it off")
+				fitted_record += list(list("dx" = I.loc.x - origin.x, "dy" = I.loc.y - origin.y, "entry" = entry))
 		return TRUE
+	// The items inside an aircraft's sections, in order.
+	proc/fitted_items(obj/structure/vehicleparts/axis/A)
+		. = list()
+		for (var/obj/structure/vehicleparts/frame/car/aircraft/F in A.components)
+			for (var/obj/item/I in F)
+				if (I != A.wheel)
+					. += I
 	proc/current()
 		if (axis?.key_service_busy) return FALSE
 		if (ground_crew || flight_crew) return FALSE
 		if (!axis || consumed || !axis.engine || get_turf(axis) != origin || axis.moving || axis.currentspeed || axis.movement_processes || axis.transforming_vehicle || axis.driver || axis.engine.on) return FALSE
+		var/list/fitted_now = fitted_items(axis)
+		if (fitted_now.len != fitted.len || length(fitted_now & fitted) != fitted.len) return FALSE
 		var/count = 0
 		for (var/turf/T in tiles)
 			for (var/atom/movable/O in T) // any storey: nothing foreign may be over the vehicle either
-				if (istype(O, /atom/movable/lighting_overlay) || (ignore_ground && vehicle_storage_ground(O))) continue
+				if (extraction_light_drawing(O) || (ignore_ground && vehicle_storage_ground(O))) continue
 				if (!(O in parts) || locations[O] != T || !linked(O, axis)) return FALSE
 				count++
 		var/datum/extraction_vehicle_cargo/C = new
@@ -243,7 +274,7 @@
 			var/turf/target = locate(destination.x + T.x-origin.x, destination.y + T.y-origin.y, destination.z)
 			if (!istype(target, /turf/floor) || target.density || (target in tiles)) return null
 			for (var/atom/movable/O in target) // any storey: it arrives with every deck, so the whole tile must be clear
-				if (!istype(O, /atom/movable/lighting_overlay)) return null
+				if (!extraction_light_drawing(O)) return null
 			targets[T] = target
 		return targets
 	proc/relocate(turf/destination)
@@ -263,6 +294,10 @@
 		clear_cargo_snapshot()
 		return ..()
 
+/// Returns TRUE when A only draws a tile's light: the shade, or the full light of a map that is always bright.
+/proc/extraction_light_drawing(atom/movable/A)
+	return istype(A, /atom/movable/lighting_overlay) || istype(A, /atom/movable/lighting_fullbright)
+
 /// TRUE when fuel tank T is fitted to one of A's extra (wing) engines.
 /proc/extraction_vehicle_own_extra_tank(obj/structure/vehicleparts/axis/A, obj/T)
 	for (var/obj/structure/engine/internal/E in extraction_vehicle_extra_engines(A))
@@ -271,4 +306,5 @@
 
 #undef EXTRACTION_VEHICLE_STRUCTURES
 #undef EXTRACTION_VEHICLE_FITTINGS
+#undef EXTRACTION_AIRCRAFT_FITTED
 #undef EXTRACTION_VEHICLE_TURRETS

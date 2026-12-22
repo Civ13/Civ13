@@ -82,6 +82,11 @@ replaces existing action-time confirmations, held-runner rules or runtime guards
 - `scripts/launch.py` - pulls from git, rebuilds, copies config, runs `DreamDaemon`.
 - `scripts/paths.txt` defines server paths and ports.
 - Config in `config/config.txt` controls gamemodes, ports, hub visibility, logging, etc.
+- A checkout, merge or `git worktree add` does not move a submodule's files. Any script that
+  moves a source tree and compiles it calls `scripts/gaia-host/source_modules.py` `populate()`
+  in between (the older standalone scripts run `git submodule update --init --recursive`), and
+  a failed download stops before the compiler. `stage.bat` and `update-offline.bat` replace
+  themselves with their own pull, so never change a line above the pull in either file.
 - Discord integration via Civilizationbot (file-based IPC through `SQL/discord2*.txt` files).
 - Region groups update running worlds with a handover (`scripts/shard-group/README.md`): a
   standby world (`-params standby=PORT`) boots the staged build beside the running one, the

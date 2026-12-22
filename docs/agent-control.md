@@ -1523,12 +1523,16 @@ its plans (`faction-plans.md`), giving orders with no site a place
 (`faction_away_sites.dm`), and building vehicles at an automobile workshop
 (`faction_away_vehicles.dm`): a plan posted on the work board first, else a truck they
 design when there is too much to carry on foot. Vehicles built for a faction are recorded in
-`faction_vehicles.dm`. With such a truck they fetch goods lying far off
+`faction_vehicles.dm` and mended by `faction_away_repairs.dm`, through the Inspect
+window's own jobs (`vehicle_jobs`). With such a truck they fetch goods lying far off
 (`faction_away_trips.dm`), driving it from the driver's seat (`faction_away_driving.dm`):
 `drive_to(axis, turf, near)` plans a way for the whole vehicle over clear ground and
 returns TRUE when it got there. The
 faction's work details (`faction_work_details.dm`) say which members do each; ask
 `map.faction_job_allowed(faction, job, owner)`.
+
+`faction_away_travel.dm` sends a worker to a neighbouring land with a bale an officer picked
+([freight](freight-abroad.md#carried-by-away-members)).
 
 #### Short-term disconnect protection
 

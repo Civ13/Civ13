@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from tools.liminal_maps.catalog import CATALOG,CATALOG_SHA256,HUBS,validate_catalog
+from tools.liminal_maps.catalog import CATALOG,CATALOG_SHA256,HUBS,by_role,validate_catalog
 from tools.liminal_maps.common import stable_u64,canonical_hash
 from tools.liminal_maps.prototype import preset,generate,validate,validate_config,materialize
 from tools.liminal_maps.__main__ import write_bundle,verify_bundle
@@ -22,16 +22,13 @@ class IndoorTests(unittest.TestCase):
     def changed(self,mutate,code):
         d=deepcopy(self.result['document']);mutate(d);r=validate(d)
         self.assertFalse(r['accepted']);self.assertEqual(code,r['reasons'][0]['code'],r)
-    def test_ten_original_families(self):
-        self.assertEqual(10,len(CATALOG['archetypes']));self.assertEqual([],validate_catalog())
+    def test_original_families(self):
+        roles={r:len(by_role(r)) for r in ('ARRIVAL','HUB','ALCOVE','TRANSITION','LOWER','SERVICE','EXIT')}
+        self.assertEqual(dict(ARRIVAL=2,HUB=10,ALCOVE=4,TRANSITION=1,LOWER=13,SERVICE=2,EXIT=2),roles);self.assertEqual([],validate_catalog())
         self.assertTrue(all(a['authoring']=='ORIGINAL_ABSTRACT_MASK_NO_ASSET_COPY' and a['native_admission']=='PENDING' for a in CATALOG['archetypes'].values()))
-    def test_catalog_golden(self):self.assertEqual('04f558b58af836b4586d4c017a437397f8fab73bb5e0e8071a331f8d9f609fab',CATALOG_SHA256)
-    def test_design_catalog_mirror(self):
-        design=json.loads((ROOT/'docs/liminal/room-archetypes-v2.json').read_text())
-        self.assertEqual(CATALOG,design);self.assertEqual(CATALOG_SHA256,canonical_hash(design))
+    def test_catalog_golden(self):self.assertEqual('63e225bbd5f468c998a7b432958ac1e3b85a862e1147401f6fb4369922943c9d',CATALOG_SHA256)
     def test_design_example_config(self):
         self.assertEqual(preset(),json.loads((ROOT/'tools/liminal_maps/example-config.json').read_text()))
-        self.assertEqual(preset(),json.loads((ROOT/'docs/liminal/liminal-example-config.json').read_text()))
     def test_reused_helper_source_provenance(self):
         import ast
         package=ROOT/'tools/liminal_maps';proof=json.loads((package/'SOURCE-PROVENANCE.json').read_text());text=(package/'common.py').read_text()
@@ -65,18 +62,33 @@ class IndoorTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'VERSION_BINDING'):verify_bundle(folder)
     def test_existing_random_golden(self):self.assertEqual('588a81055b889362',f"{stable_u64('42','a/1','c/1','SURFACE/1','flora','SURFACE',0,0):016x}")
     def test_default_valid(self):
-        p=validate(self.result['document']);self.assertTrue(p['accepted']);self.assertFalse(p['native_ready']);self.assertEqual([60],p['completed_exit_distances'])
-    def test_plan_golden(self):self.assertEqual('0e41c1827c7d39d5ccfe0574ab94c8eff7140d19329d621a5e79d09b103f5414',canonical_hash(self.result['document']))
+        p=validate(self.result['document']);self.assertTrue(p['accepted']);self.assertFalse(p['native_ready']);self.assertEqual([200],p['completed_exit_distances'])
+    def test_plan_golden(self):self.assertEqual('25836d56c3c23ba2ba54ed4da54f6b04238acf6a42c4feed7e6e9502f0fbca95',canonical_hash(self.result['document']))
     def test_reverse_materialization_and_immutable_input(self):
         c=preset();old=deepcopy(c);r=generate(c,traversal='reverse');self.assertEqual(self.result,r);self.assertEqual(old,c)
         d=self.result['document'];self.assertEqual(materialize(d)[0],materialize(d,iteration='reverse')[0])
     def test_all_authored_hub_families(self):
         for hub in HUBS:
-            c=preset();c['hub_allowlist']=[hub];r=generate(c);self.assertIsNotNone(r['document'],r)
-            self.assertEqual(hub,next(x['archetype'] for x in r['document']['rooms'] if x['id']=='hub'))
+            c=preset();c.update(hub_allowlist=[hub],hub_count=1);r=generate(c);self.assertIsNotNone(r['document'],r)
+            self.assertEqual(hub,next(x['archetype'] for x in r['document']['rooms'] if x['id']=='hub1'))
+    def test_hubs_differ_and_the_first_lower_room_is_one_seen_above(self):
+        seen=set()
+        for i in range(60):
+            r=generate(preset(f'variety-{i}'));self.assertIsNotNone(r['document'],r)
+            kinds={x['id']:x['archetype'] for x in r['document']['rooms']};hubs=[kinds[f'hub{n}'] for n in (1,2,3)]
+            self.assertEqual(3,len(set(hubs)));self.assertIn(kinds['lower1'],[h+'_below' for h in hubs]);self.assertNotEqual(kinds['lower1'],kinds['lower2'])
+            seen|=set(kinds.values())
+        self.assertEqual(set(CATALOG['archetypes']),seen)  # no room is left unused
+    def test_every_size_of_map_is_valid(self):
+        for hubs in (1,4):
+            for lowers in (1,4):
+                c=preset();c.update(hub_count=hubs,lower_count=lowers,max_rooms=16,min_spawn_exit_tiles=20);r=generate(c)
+                self.assertIsNotNone(r['document'],(hubs,lowers,r));self.assertEqual(4+2*hubs+lowers,len(r['document']['rooms']))
+    def test_more_hubs_than_allowed_kinds_is_refused(self):
+        c=preset();c['hub_allowlist']=c['hub_allowlist'][:2];self.assertTrue(validate_config(c))
     def test_optional_alcove_seals_unused_socket(self):
         c=preset();c['branch_alcove']=False;r=generate(c);self.assertIsNotNone(r['document'],r)
-        self.assertEqual(5,len(r['document']['rooms']));self.assertEqual([dict(room='hub',socket='N')],r['document']['sealed_sockets'])
+        self.assertEqual(9,len(r['document']['rooms']));self.assertEqual([dict(room=f'hub{i}',socket='N') for i in (1,2,3)],r['document']['sealed_sockets'][:3])
     def test_catalog_version_binding(self):
         c=preset();c['catalog_sha256']='0'*64;self.assertTrue(validate_config(c))
     def test_config_invariant_switch(self):
@@ -84,7 +96,7 @@ class IndoorTests(unittest.TestCase):
     def test_no_surface_profile_fallback(self):
         c=preset();c['profile']='SURFACE';self.assertEqual('CONFIG_REJECTED',generate(c)['status'])
     def test_config_room_budget(self):
-        c=preset();c['max_rooms']=5;self.assertTrue(validate_config(c))
+        c=preset();c['max_rooms']=11;self.assertTrue(validate_config(c))
     def test_malformed_allowlist(self):
         c=preset();c['hub_allowlist']=[{}];self.assertTrue(validate_config(c))
     def test_state_search_budget_is_hard(self):
@@ -110,16 +122,16 @@ class IndoorTests(unittest.TestCase):
         def mutate(d):next(r for r in d['rooms'] if r['id']=='exit')['origin'][1]+=1
         self.changed(mutate,'SOCKET_ALIGNMENT')
     def test_wrong_facing(self):
-        def mutate(d):next(l for l in d['links'] if l['id']=='service--exit')['b']['socket']='W';next(l for l in d['links'] if l['id']=='service--exit')['a']['socket']='W'
+        def mutate(d):next(l for l in d['links'] if l['id']=='lower1--lower2')['b']['socket']='W'
         self.changed(mutate,'SOCKET_MATE')
     def test_unapproved_portal_does_not_become_walk_edge(self):self.changed(lambda d:d['links'][0].update(kind='LEVEL_PORTAL'),'SOCKET_TYPE')
     def test_unknown_progress_flag(self):self.changed(lambda d:d['links'][0].update(requires_flags=['UNPRODUCED']),'FLAGS')
     def test_key_behind_its_lock(self):
-        def mutate(d):next(l for l in d['links'] if l['id']=='hub--alcove')['requires_flags']=['FOUND_MARKER']
+        def mutate(d):next(l for l in d['links'] if l['b']['room']==next(o['room'] for o in d['objectives'] if o['id']=='find-marker'))['requires_flags']=['FOUND_MARKER']
         self.changed(mutate,'OBJECTIVE_UNREACHABLE')
     def test_objective_dependency_cycle(self):self.changed(lambda d:d['objectives'][0].update(requires_flags=['SERVICE_DONE']),'OBJECTIVE_UNREACHABLE')
     def test_blocked_marker_anchor(self):self.changed(lambda d:d['spawns'][0].update(local_at=[0,0]),'MARKER_CLEARANCE')
-    def test_duplicate_spawn(self):self.changed(lambda d:d['spawns'].append(dict(id='spawn-1',room='arrival',local_at=[4,4])),'SPAWN_DUPLICATE')
+    def test_duplicate_spawn(self):self.changed(lambda d:d['spawns'].append(dict(d['spawns'][0],id='spawn-1')),'SPAWN_DUPLICATE')
     def test_blueprint_cannot_smuggle_floor_or_wall(self):
         def mutate(d):d['blueprint']['rows'][0]='F'+d['blueprint']['rows'][0][1:]
         self.changed(mutate,'BLUEPRINT')
@@ -132,28 +144,24 @@ class IndoorTests(unittest.TestCase):
         self.assertEqual('UNSEALED_SOCKET',validate(d)['reasons'][0]['code'])
     def test_broken_room_graph(self):
         def mutate(d):
-            d['links']=[l for l in d['links'] if l['id']!='threshold--service']
-            d['sealed_sockets']=[dict(room='service',socket='W'),dict(room='threshold',socket='E')]
+            d['links']=[l for l in d['links'] if l['id']!='stairs--lower1']
+            d['sealed_sockets']=sorted(d['sealed_sockets']+[dict(room='lower1',socket='E'),dict(room='stairs',socket='W2')],key=lambda e:(e['room'],e['socket']))
             d['blueprint']=materialize(d)[0]
         self.changed(mutate,'ROOM_GRAPH')
     def test_zone_transition_requires_buffer(self):
-        def mutate(d):
-            rooms={r['id']:r for r in d['rooms']};x=1
-            for rid in ['arrival','hub','service','threshold','exit']:
-                rooms[rid]['origin'][0]=x;x+=CATALOG['archetypes'][rooms[rid]['archetype']]['width']
-            for link in d['links']:
-                if link['id']=='hub--threshold':link['b']['room']='service'
-                elif link['id']=='threshold--service':link['a']['room']='service';link['b']['room']='threshold'
-                elif link['id']=='service--exit':link['a']['room']='threshold'
-            d['blueprint']=materialize(d)[0]
-        self.changed(mutate,'ZONE_ADJACENCY')
+        # An office alcove swapped for the utility room below it: the two zones would touch without the stairs between.
+        catalog=deepcopy(CATALOG);d=self.result['document'];alcove=next(r['archetype'] for r in d['rooms'] if r['id']=='alcove1')
+        catalog['archetypes'][alcove].update(role='LOWER',zone='UTILITY');c=preset();c['catalog_sha256']=canonical_hash(catalog);d=deepcopy(d)
+        d.update(configuration=c,catalog_sha256=c['catalog_sha256'])
+        for r in d['rooms']:r['zone']=catalog['archetypes'][r['archetype']]['zone']
+        self.assertEqual('ZONE_ADJACENCY',validate(d,catalog)['reasons'][0]['code'])
     def test_catalog_clearance_failure(self):
-        c=deepcopy(CATALOG);a=c['archetypes']['offset_office'];a['mask'][5]=a['mask'][5][:6]+'X'+a['mask'][5][7:]
+        c=deepcopy(CATALOG);a=c['archetypes']['front_desk'];a['mask'][6]=a['mask'][6][:11]+'X#'
         self.assertTrue(validate_catalog(c));self.assertEqual('CATALOG_REJECTED',generate(preset(),c)['status'])
     def test_catalog_never_carries_native_approval(self):
         c=deepcopy(CATALOG);c['native_approved']=True;self.assertTrue(validate_catalog(c))
     def test_catalog_weight_bounds(self):
-        c=deepcopy(CATALOG);c['archetypes']['office_columns']['tags']['rarity_weight']=0;self.assertEqual(['CATALOG_TAGS'],validate_catalog(c))
+        c=deepcopy(CATALOG);c['archetypes']['missing_column']['tags']['rarity_weight']=0;self.assertEqual(['CATALOG_TAGS'],validate_catalog(c))
     def test_invalid_config_cannot_relax_route_length(self):self.changed(lambda d:d['configuration'].update(min_spawn_exit_tiles=255),'EXIT_DISTANCE')
     def test_roundtrip_bundle(self):
         with tempfile.TemporaryDirectory() as path:

@@ -1,4 +1,7 @@
-"""DMM export of a verified chapter bundle using existing Civ13 types.
+"""DMM export of a verified chapter bundle: what each authored room becomes in Civ13.
+
+The rooms and their furniture come from rooms.py; the turfs, lights and
+half-swallowed furniture are in code/modules/1713/liminal/backrooms_rooms.dm.
 
 Slice 3 of docs/liminal/SOURCE-AND-ACCEPTANCE.md writes a static map.dmm, a
 semantic sidecar, pins and a parse-back proof, with complete.json last; doors are
@@ -8,117 +11,119 @@ metadata, start landmarks, route marker, service panel, sealed egress gate and
 extraction area are placed from the plan's anchors and links.
 """
 import hashlib
-import importlib.util
 import json
 from pathlib import Path
 import re
+from .catalog import ARCHETYPES,PLANS
 from .common import canonical_hash
 from .io import read_json,new_output,json_text
+from .rooms import ASSETS,covered,VERSION as ROOMS_VERSION,WALL_LOOKS,pick
 
-HERE=Path(__file__).resolve().parent
-ROOT=HERE.parents[1]
-NATIVE_CATALOG_PATH=HERE/'native-catalog-v2.json'
-LAYOUTS_MODULE=ROOT/'docs/liminal/room_layouts_v2.py'
-EXPORTER_VERSION='liminal-dmm-export/0.1.0'
+EXPORTER_VERSION='liminal-dmm-export/0.2.0'
 KEY_LETTERS='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
 EXPORT_FILES=('map.dmm','sidecar.json','export-manifest.json','parse-back.json')
-MODE_VERSION='liminal-escape-mode/0.2.0'
+MODE_VERSION='liminal-escape-mode/0.3.0'
 # Types defined in code/game/objects/map_metadata/liminal_facility.dm and
 # code/modules/1713/liminal/liminal_round.dm.
 ESCAPE_TYPES=dict(metadata='/obj/map_metadata/liminal_facility',spawn='/obj/effect/landmark{name = "JoinLateLiminal"}',
                   area='/area/caribbean/liminal',extraction='/area/caribbean/liminal/extraction',gate='/obj/structure/liminal_gate',
                   FOUND_MARKER='/obj/structure/liminal_marker',SERVICE_DONE='/obj/structure/liminal_marker/service',
                   threat='/obj/effect/landmark{name = "LiminalThreat"}')
-# Slice 5: steady, unpowered existing lights chosen by each room's light intent.
-# A tube serves about LIGHT_TILES walkable tiles; a bulb is one local light.
-TUBE='/obj/structure/lamp/lamp_big/alwayson/white'
-BULB='/obj/structure/lamp/lamp_small/alwayson/white'
-LIGHT_PLAN={'SAFE_UNIFORM':(TUBE,16),'REPEATED_UNIFORM':(TUBE,16),'SERVICE_INTENT':(TUBE,16),'SAFE_TERMINAL_INTENT':(TUBE,16),
-            'PATCHY_INTENT':(TUBE,40),'HIGH_VOID_INTENT':(TUBE,0),'CONTRAST_INTENT':(BULB,0),'LOCAL_TASK_INTENT':(BULB,0),
-            'LOW_AMBIENT_INTENT':(BULB,0)}
-MIN_SPACING=4  # tiles between two lights of one room
-THREAT_ROLES=('HUB','TRANSITION')
+AREA='/area/caribbean/roofed'
+WALL='/turf/wall/backrooms'
+WALLS={'paper':WALL,'rot':WALL+'/rot','tile':WALL+'/tile','block':WALL+'/block'}
+CARPET='/turf/floor/carpet/backrooms'
+FLOORS={'carpet':CARPET,'damp':CARPET+'/damp','grey':CARPET+'/office','redcarpet':'/turf/floor/carpet/redcarpet','bluecarpet':'/turf/floor/carpet/bluecarpet',
+        'steel':'/turf/floor/plating/steel','concrete':'/turf/floor/plating/concrete','white':'/turf/floor/plating/white','marble':'/turf/floor/plating/marble/tile',
+        'pool':'/turf/floor/plating/backrooms_pool','flooded':'/turf/floor/plating/backrooms_pool/flooded',
+        **{f'treads{i}':'/turf/floor/plating/backrooms_treads' for i in range(4)}}
+SWALLOWED='/obj/structure/swallowed'
+DESK_TOP=8    # pixels a thing on a desk is raised by
+WALL_FRONT=-5 # pixels a thing on a wall hangs below the middle of the wall tile
+# Ceiling lights sit on a grid, like the ceiling tiles they are set into.
+LIGHT='/obj/structure/lamp/lamp_big/alwayson/backrooms'
+DEAD_LIGHT=LIGHT+'/dead'
+LIGHT_GRID=(5,4)
+LIGHT_DEAD={'ON':0,'PATCHY':3,'DIM':0}  # one light in this many is dead; DIM rooms have a single light
+THREAT_ROLES=('HUB','TRANSITION','LOWER')
 THREAT_MIN_DISTANCE=12  # tiles from every spawn to the threat site
-DIRS=((0,1,1),(0,-1,2),(1,0,4),(-1,0,8))  # dx, dy, BYOND dir; a light faces its wall
+DIRS=((0,1,1),(0,-1,2),(1,0,4),(-1,0,8))  # dx, dy, BYOND dir and wall junction bit
 
 
 class ExportError(ValueError):
     def __init__(self,code,detail):self.code=code;super().__init__(code+': '+detail)
 
 
-def native_catalog(path=NATIVE_CATALOG_PATH):
-    catalog=read_json(path)
-    if catalog.get('schema')!='civ13-liminal-native-catalog/1':raise ExportError('NATIVE_CATALOG','schema')
-    for value in [catalog['area'],*catalog['turfs'].values(),*(o['type'] for o in catalog['objects'].values() if o['type'])]:
-        if not re.fullmatch(r'(/[a-z0-9_]+)+',value):raise ExportError('NATIVE_CATALOG','bad type path '+repr(value))
-    return catalog
+def _object(path,**variables):
+    """A map object with its variables, leaving out the ones at their usual value."""
+    usual=dict(dir=2,pixel_x=0,pixel_y=0,density=0,turned=0)
+    text='; '.join(f'{k} = {v}' for k,v in variables.items() if usual.get(k)!=v)
+    return path+('{'+text+'}' if text else '')
 
 
-def furnishing():
-    spec=importlib.util.spec_from_file_location('liminal_room_layouts_v2',LAYOUTS_MODULE)
-    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-    layouts=module.load();catalog,furnished=module.derive(layouts)
-    return layouts['version'],catalog,furnished
+def furniture(o,solid=False):
+    """The map text of one authored piece."""
+    path,_=ASSETS[o['asset']];fate=o.get('swallowed');lift=DESK_TOP if o.get('raised') else WALL_FRONT if o.get('hung') else 0
+    if fate and o.get('raised') and fate['into']==2:return _object(path,dir=o['direction'],pixel_y=lift-fate['depth'])  # goes down with its desk
+    if o['asset'] in WALL_LOOKS and not fate:return _object(SWALLOWED,prop=path)  # a door that is only a picture on the wall
+    if fate:return _object(SWALLOWED,prop=path,into=fate['into'],depth=fate['depth'],dir=o['direction'],turned=fate.get('turned',0),pixel_y=0 if o.get('hung') else lift,density=int(solid))
+    # The big pump's own collision box stands a tile east of its picture.
+    if o['asset']=='boiler':return _object(path,dir=o['direction'],bound_x=0)
+    return _object(path,dir=o['direction'],pixel_y=lift)
 
 
-def _object_text(path,direction=2):
-    # Only dir is overridden: tables and other joined furniture pick their own icon state.
-    overrides=[]
-    if direction!=2:overrides.append(f'dir = {direction}')
-    return path+('{'+'; '.join(overrides)+'}' if overrides else '')
+def _floor(key,room,local):
+    """A floor turf. The worn patches of the carpet are chosen per tile, and always the same."""
+    path=FLOORS[key];n=pick('floor',room,*local)
+    if key in ('carpet','grey') and n%5==0:return path+'{icon_state = "%s%d"}'%('carpet' if key=='carpet' else 'office',1+n//5%3)
+    if key=='damp' and n%3:return path+'{icon_state = "damp%d"}'%(n%3)
+    if key.startswith('treads') and key!='treads0':return path+'{icon_state = "%s"}'%key
+    return path
 
 
-def build_cells(doc,catalog=None):
+def build_cells(doc):
     """Return {(x, y): (object texts..., turf, area)} for the blueprint, plus semantic notes."""
-    native=catalog or native_catalog()
-    version,derived,furnished=furnishing()
-    if version!=doc['content_version'] or version!=native['layouts_version']:raise ExportError('VERSION','layouts, plan and native catalog disagree')
-    blueprint=doc['blueprint'];width,height=blueprint['width'],blueprint['height']
-    if blueprint.get('row_zero')!='SOUTH' or len(blueprint['rows'])!=height or any(len(r)!=width for r in blueprint['rows']):raise ExportError('BLUEPRINT','shape')
-    owner={};floor={};objects={}
+    if doc['content_version']!=ROOMS_VERSION:raise ExportError('VERSION','the plan was made from other rooms')
+    blueprint=doc['blueprint'];width,height=blueprint['width'],blueprint['height'];rows=blueprint['rows']
+    if blueprint.get('row_zero')!='SOUTH' or len(rows)!=height or any(len(r)!=width for r in rows):raise ExportError('BLUEPRINT','shape')
+    owner={};floor={};walls={};objects={};filled=set()
     for room in doc['rooms']:
         if room['rotation']!=0:raise ExportError('ROTATION','only unrotated rooms are exported')
-        a=derived['archetypes'][room['archetype']];f=furnished[room['archetype']];ox,oy=room['origin']
-        for lx in range(a['width']):
-            for ly in range(a['height']):
+        plan=PLANS[room['archetype']];ox,oy=room['origin']
+        for lx in range(plan['width']):
+            for ly in range(plan['height']):
                 p=(ox+lx,oy+ly)
                 if p in owner:raise ExportError('OVERLAP',f'{p} claimed by {owner[p]} and {room["id"]}')
                 owner[p]=room['id']
-                if f'{lx},{ly}' in f['floor']:floor[p]=f['floor'][f'{lx},{ly}']
-        for o in f['objects']:
+        for (lx,ly),key in plan['floor'].items():floor[(ox+lx,oy+ly)]=(key,room['id'],(lx,ly))
+        for (lx,ly),key in plan['walls'].items():walls[(ox+lx,oy+ly)]=key
+        for o in plan['objects']:
             objects.setdefault((ox+o['position'][0],oy+o['position'][1]),[]).append(o)
-    turfs=native['turfs'];kinds=native['objects'];area=native['area'];cells={};apertures=[]
+            filled.update((ox+x,oy+y) for x,y in covered(o))
+    cells={};apertures=[]
     for y in range(height):
         for x in range(width):
-            sem=blueprint['rows'][y][x];here=objects.get((x,y),[]);p=(x,y)
-            for o in here:
-                if o['asset'] not in kinds:raise ExportError('UNMAPPED_ASSET',o['asset'])
-            texts=[];turf=None
-            if sem=='V':
-                if here or p in owner:raise ExportError('VOID','room content on a void cell '+str(p))
-                turf=turfs['void']
-            elif sem=='W':
-                for o in here:
-                    if not kinds[o['asset']].get('wall_mounted'):raise ExportError('WALL_CONTENT',f'{o["asset"]} on wall {p}')
-                    texts.append(_object_text(kinds[o['asset']]['type'],o['direction']))
-                turf=turfs['wall']
+            sem=rows[y][x];p=(x,y);here=objects.get(p,[]);solid=[o for o in here if ASSETS[o['asset']][1]]
+            if sem in 'VW':
+                if sem=='V' and (here or p in owner):raise ExportError('VOID','room content on a void cell '+str(p))
+                if any(not o.get('hung') for o in here):raise ExportError('WALL_CONTENT',f'furniture inside wall {p}')
+                skin=walls.get(p,'paper')
+                joined=sum(bit for dx,dy,bit in DIRS if not (0<=x+dx<width and 0<=y+dy<height) or rows[y+dy][x+dx] in 'VW')
+                turf=WALLS[skin]+'{icon_state = "%s%d"}'%(skin,joined)
             elif sem=='F':
-                if any(kinds[o['asset']]['blocks'] or kinds[o['asset']].get('turf') for o in here):raise ExportError('WALKABLE_BLOCKED','blocking asset on walkable '+str(p))
                 if p not in floor:
                     if p not in owner:raise ExportError('UNOWNED_FLOOR',str(p))
-                    apertures.append(p)
-                texts=[_object_text(kinds[o['asset']]['type'],o['direction']) for o in here]
-                turf=turfs[floor.get(p,'hall_floor')]
+                    # A doorway cut through a wall takes the floor of the room it leads out of.
+                    apertures.append(p);here=[]
+                    beside=[floor[q] for q in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)) if q in floor and owner[q]==owner[p]]
+                    turf=_floor(beside[0][0],owner[p],p) if beside else FLOORS['carpet']
+                elif solid:raise ExportError('WALKABLE_BLOCKED','blocking asset on walkable '+str(p))
+                else:turf=_floor(*floor[p])
             elif sem=='B':
-                if not here:raise ExportError('UNMAPPED_SOLID','solid cell without an asset '+str(p))
-                if any(kinds[o['asset']].get('turf') for o in here):
-                    if len(here)!=1:raise ExportError('SOLID_TURF','column shares a cell '+str(p))
-                    turf=turfs[kinds[here[0]['asset']]['turf']]
-                else:
-                    texts=[_object_text(kinds[o['asset']]['type'],o['direction']) for o in here]
-                    turf=turfs[floor[p]]
+                if not solid and p not in filled:raise ExportError('UNMAPPED_SOLID','solid cell without an asset '+str(p))
+                turf=_floor(*floor[p])
             else:raise ExportError('BLUEPRINT','unknown cell '+repr(sem))
-            cells[p]=(*texts,turf,area)
+            cells[p]=(*(furniture(o,ASSETS[o['asset']][1] and not o.get('hung')) for o in here),turf,AREA)
     return cells,dict(apertures=sorted(apertures),owner=owner)
 
 
@@ -142,37 +147,22 @@ def _free_floor(doc,cells,notes,added,room_id):
                   and len(cells[p])==2 and p not in added and p not in apertures)
 
 
-def _spread(candidates,count,start):
-    """Deterministic farthest-point pick: first the candidate nearest start."""
-    if not candidates or count<1:return []
-    def d2(a,b):return (a[0]-b[0])**2+(a[1]-b[1])**2
-    picked=[min(candidates,key=lambda p:(d2(p,start),p))]
-    while len(picked)<min(count,len(candidates)):
-        p=max((p for p in candidates if p not in picked),key=lambda p:(min(d2(p,q) for q in picked),(-p[0],-p[1])))
-        if min(d2(p,q) for q in picked)<MIN_SPACING**2:break
-        picked.append(p)
-    return picked
+def _nearest(cells,point):
+    return min(cells,key=lambda p:((p[0]-point[0])**2+(p[1]-point[1])**2,p))
 
 
-def room_lights(doc,cells,notes,added):
-    """{cell: light text} for every room, from its light intent; lights sit against a wall."""
-    _,derived,_=furnishing();rows=doc['blueprint']['rows'];out={};wall=native_catalog()['turfs']['wall']
+def room_lights(doc):
+    """{cell: light text}: the ceiling lights of every room, on their grid. A light hangs over whatever is below it."""
+    rows=doc['blueprint']['rows'];out={}
     for room in doc['rooms']:
-        a=derived['archetypes'][room['archetype']];intent=a['tags']['light_intent']
-        if intent not in LIGHT_PLAN:raise ExportError('LIGHT','no light plan for '+intent)
-        kind,tiles=LIGHT_PLAN[intent]
-        free=_free_floor(doc,cells,notes,added,room['id'])
-        def solid(q):  # a wall or a wall-turf column, which a light can be fixed to
-            return 0<=q[1]<len(rows) and 0<=q[0]<len(rows[0]) and (rows[q[1]][q[0]]=='W' or (rows[q[1]][q[0]]=='B' and cells[q][-2]==wall))
-        walled=[p for p in free if any(solid((p[0]+dx,p[1]+dy)) for dx,dy,_ in DIRS)]
-        if not walled:walled=free  # a cramped room: the light hangs free (dir south)
-        if not walled:raise ExportError('LIGHT','no free cell for a light in '+room['id'])
-        floor=sum(1 for p,o in notes['owner'].items() if o==room['id'] and rows[p[1]][p[0]]=='F')
-        count=max(1,round(floor/tiles)) if tiles else 1
-        ox,oy=room['origin']
-        for p in _spread(walled,count,(ox+a['width']/2,oy+a['height']/2)):
-            d=next((d for dx,dy,d in DIRS if solid((p[0]+dx,p[1]+dy))),2)
-            out[p]=kind+('' if d==2 else '{dir = %d}'%d)
+        a=ARCHETYPES[room['archetype']];ox,oy=room['origin'];w,h=a['width'],a['height'];light=a['tags']['light_intent']
+        grid=[(ox+x,oy+y) for y in range(h//2%LIGHT_GRID[1],h,LIGHT_GRID[1]) for x in range(w//2%LIGHT_GRID[0],w,LIGHT_GRID[0])]
+        inside=[(ox+x,oy+y) for x in range(w) for y in range(h) if rows[oy+y][ox+x] in 'FB']
+        # A light that would be inside a wall moves to the open tile beside it.
+        grid=sorted({_nearest(inside,p) for p in grid})
+        if light=='DIM':grid=[_nearest(inside,(ox+w//2,oy+h//2))]
+        dead=LIGHT_DEAD[light];lit=[p for p in grid if not dead or pick('light',doc['seed'],room['id'],*p)%dead] or grid[:1]
+        for p in grid:out[p]=LIGHT if p in lit else DEAD_LIGHT
     return out
 
 
@@ -190,10 +180,9 @@ def room_distances(doc,start_rooms):
 
 
 def threat_site(doc,cells,notes,added):
-    """One cell in the reachable HUB/TRANSITION room farthest from the spawns that
+    """One cell in the reachable THREAT_ROLES room farthest from the spawns that
     holds no spawn, objective or exit, at least THREAT_MIN_DISTANCE tiles from
     every spawn; None when no room qualifies."""
-    _,derived,_=furnishing()
     reserved={s['room'] for s in doc['spawns']}|{o['room'] for o in doc['objectives']}|{e['room'] for e in doc['exits']}
     spawns=[]
     for s in doc['spawns']:
@@ -201,11 +190,11 @@ def threat_site(doc,cells,notes,added):
     dist=room_distances(doc,sorted({s['room'] for s in doc['spawns']}))
     best=None
     for room in sorted(doc['rooms'],key=lambda r:r['id']):
-        a=derived['archetypes'][room['archetype']]
+        a=ARCHETYPES[room['archetype']]
         if a['role'] not in THREAT_ROLES or room['id'] in reserved or room['id'] not in dist:continue
         far=[p for p in _free_floor(doc,cells,notes,added,room['id']) if all(abs(p[0]-q[0])+abs(p[1]-q[1])>=THREAT_MIN_DISTANCE for q in spawns)]
         if not far:continue
-        ox,oy=room['origin'];p=_spread(far,1,(ox+a['width']/2,oy+a['height']/2))[0]
+        ox,oy=room['origin'];p=_nearest(far,(ox+a['width']/2,oy+a['height']/2))
         key=(dist[room['id']],room['id'])
         if best is None or key[0]>best[0][0]:best=(key,p,room['id'])
     return (best[1],best[2]) if best else (None,None)
@@ -223,7 +212,9 @@ def escape_cells(doc,cells,notes):
     flags=[o['grants_flag'] for o in doc['objectives']]
     if sorted(flags)!=['FOUND_MARKER','SERVICE_DONE']:raise ExportError('OBJECTIVES','escape needs exactly one marker and one service objective')
     for o in doc['objectives']:
-        r=next(r for r in doc['rooms'] if r['id']==o['room']);place((r['origin'][0]+o['local_at'][0],r['origin'][1]+o['local_at'][1]),ESCAPE_TYPES[o['grants_flag']],o['id'])
+        r=next(r for r in doc['rooms'] if r['id']==o['room']);p=(r['origin'][0]+o['local_at'][0],r['origin'][1]+o['local_at'][1])
+        # Under a wall, the board or panel hangs on it.
+        place(p,_object(ESCAPE_TYPES[o['grants_flag']],pixel_y=32+WALL_FRONT if rows[p[1]+1][p[0]]=='W' else 0),o['id'])
     gates=gated_cells(doc,notes)
     if [l['requires_flags'] for l in doc['links'] if l['requires_flags']]!=[['SERVICE_DONE']]:raise ExportError('GATE','escape needs one SERVICE_DONE gate')
     for line in gates.values():
@@ -234,15 +225,15 @@ def escape_cells(doc,cells,notes):
     exit_room=doc['exits'][0]['room']
     site,site_room=threat_site(doc,cells,notes,added)
     if site:place(site,ESCAPE_TYPES['threat'],'threat')
-    for p,light in sorted(room_lights(doc,cells,notes,added).items()):place(p,light,'light')
+    lights=room_lights(doc)
     out={}
     for p,entry in cells.items():
         area=ESCAPE_TYPES['extraction'] if owner.get(p)==exit_room else ESCAPE_TYPES['area']
-        out[p]=(*added.get(p,[]),*entry[:-1],area)
+        out[p]=(*added.get(p,[]),*([lights[p]] if p in lights else []),*entry[:-1],area)
     out[(0,0)]=(ESCAPE_TYPES['metadata'],*out[(0,0)])
-    lights=sorted([x+1,y+1] for (x,y),entry in added.items() for e in entry if e.split('{')[0] in (TUBE,BULB))
     return out,dict(gates={k:[[x+1,y+1] for x,y in v] for k,v in gates.items()},extraction_room=exit_room,
-                    threat=dict(at=[site[0]+1,site[1]+1],room=site_room) if site else None,lights=lights)
+                    threat=dict(at=[site[0]+1,site[1]+1],room=site_room) if site else None,
+                    lights=sorted([x+1,y+1] for (x,y),kind in lights.items() if kind==LIGHT))
 
 
 def dmm_text(cells,width,height):
@@ -270,7 +261,7 @@ def parse_dmm(text):
         if not line:continue
         m=re.fullmatch(r'"([A-Za-z]+)" = \((.*)\)',line)
         if not m or m.group(1) in entries:raise ExportError('PARSE','entry '+repr(line))
-        parts=re.findall(r'/[a-z0-9_/]+(?:\{[^{}]*\})?',m.group(2))
+        parts=re.findall(r'/[A-Za-z0-9_/]+(?:\{[^{}]*\})?',m.group(2))
         if ','.join(parts)!=m.group(2):raise ExportError('PARSE','entry body '+repr(line))
         if len(parts)<2 or not parts[-1].startswith('/area/') or not parts[-2].startswith('/turf/') or any(not p.startswith('/obj/') for p in parts[:-2]):
             raise ExportError('PARSE','object-turf-area order '+repr(line))
@@ -291,10 +282,9 @@ def parse_dmm(text):
 def sidecar(doc,notes,z):
     def native(room_id,local):
         r=next(r for r in doc['rooms'] if r['id']==room_id);return [r['origin'][0]+local[0]+1,r['origin'][1]+local[1]+1]
-    _,derived,_=furnishing();archetypes=derived['archetypes']
     rooms=[]
     for r in doc['rooms']:
-        a=archetypes[r['archetype']];x,y=r['origin']
+        a=ARCHETYPES[r['archetype']];x,y=r['origin']
         rooms.append(dict(id=r['id'],archetype=r['archetype'],role=a['role'],zone=r['zone'],tags=a['tags'],
                           bounds=[x+1,y+1,x+a['width'],y+a['height']]))
     return dict(schema='civ13-liminal-sidecar/1',status='STATIC_EXPORT_ONLY_NO_MODE',logical_layer=doc['logical_layer'],native_z=z,
@@ -307,19 +297,18 @@ def sidecar(doc,notes,z):
                 exits=[dict(id=e['id'],at=native(e['room'],e['local_at']),requires_flags=e['requires_flags'],native='PENDING_MODE_ADAPTER') for e in doc['exits']])
 
 
-def mode_cells(doc,catalog=None,mode=None):
-    cells,notes=build_cells(doc,catalog)
+def mode_cells(doc,mode=None):
+    cells,notes=build_cells(doc)
     if mode is None:return cells,notes,None
     if mode!='escape':raise ExportError('MODE','unknown mode '+repr(mode))
     cells,binding=escape_cells(doc,cells,notes)
     return cells,notes,binding
 
 
-def export(doc,folder,z=1,catalog=None,mode=None):
+def export(doc,folder,z=1,mode=None):
     """Write the export into a new directory. doc must already be a verified plan."""
     if type(z) is not int or not 1<=z<=16:raise ExportError('Z','native z must be 1..16')
-    native=catalog or native_catalog()
-    cells,notes,binding=mode_cells(doc,native,mode)
+    cells,notes,binding=mode_cells(doc,mode)
     width,height=doc['blueprint']['width'],doc['blueprint']['height']
     text=dmm_text(cells,width,height)
     grid,pw,ph=parse_dmm(text)
@@ -334,10 +323,8 @@ def export(doc,folder,z=1,catalog=None,mode=None):
     for s in side['spawns']+side['objectives']+side['exits']:
         x,y=s['at']
         if doc['blueprint']['rows'][y-1][x-1]!='F':raise ExportError('ANCHOR','anchor not on walkable floor '+s['id'])
-    layouts_hash=hashlib.sha256((ROOT/'docs/liminal/room-layouts-v2.json').read_bytes()).hexdigest()
     manifest=dict(schema='civ13-liminal-export-manifest/1',exporter_version=EXPORTER_VERSION,plan_sha256=canonical_hash(doc),
-                  seed=doc['seed'],content_version=doc['content_version'],native_catalog_version=native['version'],
-                  native_catalog_sha256=canonical_hash(native),room_layouts_sha256=layouts_hash,native_z=z,
+                  seed=doc['seed'],content_version=doc['content_version'],native_z=z,
                   width=width,height=height,mode_adapter='PENDING')
     if binding:manifest.update(mode='escape',mode_version=MODE_VERSION,mode_adapter='LIMINAL_FACILITY')
     used=sorted({part.split('{')[0] for entry in cells.values() for part in entry})
@@ -366,6 +353,6 @@ def verify_export(folder,doc=None):
     if (width,height)!=(manifest['width'],manifest['height']):raise ExportError('EXPORT_SIZE','map size')
     if doc is not None:
         if manifest['plan_sha256']!=canonical_hash(doc):raise ExportError('EXPORT_BINDING','plan')
-        cells,_,_=mode_cells(doc,None,manifest.get('mode'))
+        cells,_,_=mode_cells(doc,manifest.get('mode'))
         if cells!=grid:raise ExportError('EXPORT_DRIFT','map no longer matches the plan')
     return dict(status='VERIFIED_ESCAPE_DMM' if manifest.get('mode') else 'VERIFIED_STATIC_DMM',native_ready=False,tiles=width*height,map_sha256=hashlib.sha256(text.encode()).hexdigest())

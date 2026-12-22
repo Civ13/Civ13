@@ -229,9 +229,9 @@
 	ship_faction1 = null
 	// South
 	for (var/turf/T in get_area_turfs(/area/caribbean/sea/bottom))
-		for (var/mob/living/M in T)
+		for (var/mob/living/M in T) // any storey: the whole tile is cleared
 			qdel(M)
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: the whole tile is cleared
 			qdel(O)
 		if (!istype(T,/turf/floor/beach/water/deep/saltwater))
 			for(var/atom/movable/lighting_overlay/LO in T)
@@ -246,9 +246,9 @@
 			LO.update_overlay()
 	sleep(1)
 	for (var/turf/T in get_area_turfs(/area/caribbean/faction1))
-		for (var/mob/living/M in T)
+		for (var/mob/living/M in T) // any storey: the whole tile is cleared
 			qdel(M)
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: the whole tile is cleared
 			qdel(O)
 		if (!istype(T,/turf/floor/beach/water/deep/saltwater))
 			for(var/atom/movable/lighting_overlay/LO in T)
@@ -263,7 +263,7 @@
 			LO.update_overlay()
 	sleep(1)
 	for (var/turf/T in get_area_turfs(/area/caribbean/sea/bottom))
-		for (var/obj/effect/flooding/F in T)
+		for (var/obj/effect/flooding/F in T) // any storey: all the water on the tile is cleared
 			qdel(F)
 
 /// Clears faction 2's ship and the northern sea of mobs and objects.
@@ -271,9 +271,9 @@
 	ship_faction2 = null
 	// North
 	for (var/turf/T in get_area_turfs(/area/caribbean/sea/top))
-		for (var/mob/living/M in T)
+		for (var/mob/living/M in T) // any storey: the whole tile is cleared
 			qdel(M)
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: the whole tile is cleared
 			qdel(O)
 		if (!istype(T,/turf/floor/beach/water/deep/saltwater))
 			for(var/atom/movable/lighting_overlay/LO in T)
@@ -283,16 +283,16 @@
 				if (newturf.get_corner(i))
 					continue
 				newturf.set_corner(i, new/datum/lighting_corner(newturf, LIGHTING_CORNER_DIAGONAL[i]))
-		for (var/obj/effect/flooding/F in T)
+		for (var/obj/effect/flooding/F in T) // any storey: all the water on the tile is cleared
 			qdel(F)
 		new/area/caribbean/sea/top(T)
 		for (var/atom/movable/lighting_overlay/LO in T)
 			LO.update_overlay()
 	sleep(1)
 	for (var/turf/T in get_area_turfs(/area/caribbean/faction2))
-		for (var/mob/living/M in T)
+		for (var/mob/living/M in T) // any storey: the whole tile is cleared
 			qdel(M)
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: the whole tile is cleared
 			qdel(O)
 		if (!istype(T,/turf/floor/beach/water/deep/saltwater))
 			for(var/atom/movable/lighting_overlay/LO in T)
@@ -302,14 +302,14 @@
 				if (newturf.get_corner(i))
 					continue
 				newturf.set_corner(i, new/datum/lighting_corner(newturf, LIGHTING_CORNER_DIAGONAL[i]))
-		for (var/obj/effect/flooding/F in T)
+		for (var/obj/effect/flooding/F in T) // any storey: all the water on the tile is cleared
 			qdel(F)
 		new/area/caribbean/sea/top(T)
 		for (var/atom/movable/lighting_overlay/LO in T)
 			LO.update_overlay()
 	sleep(1)
 	for (var/turf/T in get_area_turfs(/area/caribbean/sea/top))
-		for (var/obj/effect/flooding/F in T)
+		for (var/obj/effect/flooding/F in T) // any storey: all the water on the tile is cleared
 			qdel(F)
 
 /// Clears the middle sea and island area of mobs and objects.
@@ -317,9 +317,9 @@
 	island = null
 	// Middle
 	for (var/turf/T in get_area_turfs(/area/caribbean/sea/middle))
-		for (var/mob/living/M in T)
+		for (var/mob/living/M in T) // any storey: the whole tile is cleared
 			qdel(M)
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: the whole tile is cleared
 			qdel(O)
 		if (!istype(T,/turf/floor/beach/water/deep/saltwater))
 			for(var/atom/movable/lighting_overlay/LO in T)
@@ -329,14 +329,14 @@
 				if (newturf.get_corner(i))
 					continue
 				newturf.set_corner(i, new/datum/lighting_corner(newturf, LIGHTING_CORNER_DIAGONAL[i]))
-		for (var/obj/effect/flooding/F in T)
+		for (var/obj/effect/flooding/F in T) // any storey: all the water on the tile is cleared
 			qdel(F)
 		new/area/caribbean/sea/middle(T)
 		for (var/atom/movable/lighting_overlay/LO in T)
 			LO.update_overlay()
 	sleep(1)
 	for (var/turf/T in get_area_turfs(/area/caribbean/sea/middle))
-		for (var/obj/effect/flooding/F in T)
+		for (var/obj/effect/flooding/F in T) // any storey: all the water on the tile is cleared
 			qdel(F)
 
 /obj/map_metadata/battle_ships/New()

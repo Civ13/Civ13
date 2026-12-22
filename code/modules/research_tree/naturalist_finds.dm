@@ -47,6 +47,9 @@ var/global/list/find_not_animals = list(
 	if (istype(A, /obj/item/organ_specimen))
 		var/obj/item/organ_specimen/S = A
 		return S.studyable() ? "medicine" : null
+	if (istype(A, /obj/structure/buried_piece)) // buried_records.dm
+		var/obj/structure/buried_piece/B = A
+		return B.record_discipline()
 	if (istype(A, /mob/living/simple_animal))
 		var/mob/living/simple_animal/S = A
 		if (S.stat == DEAD || is_type_in_list(S, find_not_animals))
@@ -155,9 +158,9 @@ var/global/list/find_not_animals = list(
 	return FALSE
 
 // Whether records made here count double.
-/// Returns TRUE when finds count double here, on expedition land.
-/proc/find_double_here()
-	return expedition_land() ? TRUE : FALSE
+/// Returns TRUE when finds count double here: on expedition land, and those of a buried site.
+/proc/find_double_here(kind = null)
+	return expedition_land() || (kind && findtext(kind, "buried:") == 1) ? TRUE : FALSE
 
 // ---------- The book's record ----------
 
@@ -248,6 +251,11 @@ var/global/list/find_not_animals = list(
 		if (istype(A, /obj/item/organ_specimen))
 			var/obj/item/organ_specimen/S = A
 			kind = S.find_kind()
+		else if (istype(A, /obj/structure/buried_piece))
+			var/obj/structure/buried_piece/B = A
+			if (!B.Adjacent(H)) // not through a wall
+				continue
+			kind = B.record_kind()
 		if (!(label in found))
 			found[label] = list(kind, discipline, A, A.name)
 	for (var/list/P in find_place_targets(H))
@@ -260,7 +268,7 @@ var/global/list/find_not_animals = list(
 /proc/commit_find(mob/living/human/H, obj/item/carrier, kind, discipline, thing_name, node_id = null)
 	if (!istype(H) || !istext(kind) || !(discipline in scholar_disciplines))
 		return 0
-	var/double = find_double_here()
+	var/double = find_double_here(kind)
 	if (istype(carrier, /obj/item/weapon/paper))
 		var/obj/item/weapon/paper/P = carrier
 		if (!find_paper_ok(P))
@@ -313,7 +321,7 @@ var/global/list/find_not_animals = list(
 		if (B.has_find(kind))
 			to_chat(src, SPAN_WARNING("[B] already holds a record of [thing_name]."))
 			return FALSE
-		var/list/subjects = find_subjects(src, discipline, B, kind, find_double_here())
+		var/list/subjects = find_subjects(src, discipline, B, kind, find_double_here(kind))
 		if (!subjects.len)
 			to_chat(src, SPAN_WARNING("A record of [thing_name] belongs to [scholar_disciplines[discipline]], and [B] has no room for it: you need a subject of that discipline whose groundwork you know, and finds fill at most three tenths of a chapter."))
 			return FALSE
@@ -351,6 +359,9 @@ var/global/list/find_not_animals = list(
 	if (istype(thing, /obj/item/organ_specimen))
 		var/obj/item/organ_specimen/S = thing
 		S.use_study()
+	else if (istype(thing, /obj/structure/buried_piece))
+		var/obj/structure/buried_piece/B = thing
+		B.recorded_by(src)
 	if (is_paper)
 		to_chat(src, SPAN_NOTICE("You finish your notes on [thing_name]. Use them on a research bench working on a subject of <b>[scholar_disciplines[discipline]]</b>."))
 	else

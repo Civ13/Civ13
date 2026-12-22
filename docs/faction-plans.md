@@ -88,6 +88,12 @@ the plans power who are playing, and as a Discord notice to those who are away a
 turned it on. They can approve it or take it down from Discord
 ([Discord bridge](agent-control.md)) with the same standing as at the board.
 
+## Runways
+
+A runway order (`faction_runways.dm`) is a building plan with no sheet: its code is
+`C13RUNWAY/<across>x<long>`, and its pegs are of the kind `runway`. A worker's
+`find_runway_site()` and `peg_out_runway()` give it a place; the building job lays it.
+
 ## For away workers
 
 `find_building()` (`faction_away_building.dm`) works through the building plans in
@@ -95,6 +101,14 @@ this order, then the shared pegs nobody posted. Vehicle
 plans (`CAR`, planes included, and `SUB`) are built by `faction_away_vehicles.dm` at the
 workshops of `faction_presses()`: those members built (kept in
 `recruitment_state()["works"]`), those a plan names, and those in sight of a stockpile.
+A ship (`SHIP`) is built and launched at a slipway of `faction_slipways()` by
+`faction_away_ships.dm`; `slipway_way()` finds the way the post must face for her.
+An airship (`AIR`) is built by `faction_away_airships.dm` at an airship yard of
+`faction_presses()`: `take_stock()` loads what she costs, and `lay_air_sheet()` builds
+her in one go, as after a player's **Build her**.
+A train (`TRAIN`) is built the same way by `faction_away_trains.dm` at a rail works of
+`faction_rail_works()` (`lay_train_sheet()`); `rail_works_way()` finds the way an
+ordered works must face for the longest posted train.
 `note` on the row says what a plan is waiting for.
 
 | proc on `map` | use |

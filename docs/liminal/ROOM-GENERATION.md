@@ -5,43 +5,29 @@ UNDERGROUND_CAVERN terrain semantics. Indoor cells model walls, solid authored
 props, floor and sealed void, with room identity, typed connections and shared
 progression. Native turf types, items, assets and z IDs belong to an adapter.
 
-## Ten original room families
+## Room families
 
-Dimensions below are abstract collision cells; row zero is south. Every family
-has an original authored mask, role/zone, anchors, typed sockets and light/sound/
-rarity/material intent. No game/show room raster or third-party sprite is used.
-Masks are collision plans, not an image or a native visual acceptance result.
-The [version-1 asset-mask previews](ROOM-PREVIEWS.md) are rejected historical
-evidence, not accepted room-layout examples. [Renderer fidelity](RENDERER-FIDELITY-STUDY.md)
-and revised catalog design are separate work; neither static pixels nor geometry
-checks establish room-function or native acceptance.
+The rooms, their furniture and their pictures are in [ROOMS.md](ROOMS.md). Every
+family has an original authored mask, role/zone, anchors, typed sockets and light/
+sound/rarity/material intent. No game/show room raster or third-party sprite is used.
+Masks are collision plans, not an image or a native visual acceptance result. The
+[version-1 asset-mask previews](ROOM-PREVIEWS.md) are rejected historical evidence,
+not accepted room-layout examples.
 
-| Family | Cells | Role/zone | Human sockets | Spatial purpose |
-| --- | --- | --- | --- | --- |
-| Arrival vestibule | 9 x 9 | ARRIVAL/OFFICE | E | Safe spawn, orientation and briefing |
-| Office columns | 11 x 11 | HUB/OFFICE | W,E,N | Repeated columns with protected crossing |
-| Offset office | 13 x 11 | HUB/OFFICE | W,E,N | Offset partitions with an authored wide aperture |
-| Cubicle repetition | 15 x 13 | HUB/OFFICE | W,E,N | Repeated bays and a reserved central route |
-| Archive stacks | 13 x 13 | HUB/OFFICE | W,E,N | Shelving masses, central aisle and side discovery |
-| Acoustic atrium | 15 x 13 | HUB/OFFICE | W,E,N | Contrasting open volume; audio intent only |
-| Threshold buffer | 9 x 9 | TRANSITION/BUFFER | W,E | Visible transition between office and service |
-| Utility gallery | 13 x 9 | SERVICE/UTILITY | W,E | Service objective with guaranteed work approach |
-| Maintenance alcove | 7 x 7 | ALCOVE/OFFICE | S | Authored optional detour holding discovery site |
-| Extraction airlock | 9 x 9 | EXIT/EGRESS | W | Safe terminal extraction anchor |
-
-The current canonical catalog is liminal-authored-rooms/0.2.0, SHA-256
-`04f558b58af836b4586d4c017a437397f8fab73bb5e0e8071a331f8d9f609fab`
-(version 0.1.0, `7ee6647d...`, is historical).
+The current canonical catalog is liminal-authored-rooms/0.3.1 (0.1.0 and 0.2.0 are
+historical); its hash is pinned in `tests/liminal_maps/test_topology.py`.
 Changing any geometry, socket, anchor or intent requires a new content version
 and reviewed goldens. Rarity is a positive bounded integer selection weight,
 not a promise of exact percentages in one small chapter.
 
 ## Grammar and zoning
 
-The first assembly recipe has exact roles:
-ARRIVAL -> HUB -> TRANSITION -> SERVICE -> EXIT. A single ALCOVE may attach to
-the HUB. Discovery is in the alcove when present, otherwise the hub. The service
-action requires discovery; the final connection and exit require service done.
+The recipe has exact roles: ARRIVAL -> HUB x `hub_count` -> TRANSITION ->
+LOWER x `lower_count` -> SERVICE -> EXIT, with an ALCOVE on every HUB when
+`branch_alcove` is set. The upper row runs east to the stairs and the lower row comes
+back west beneath it. Hubs are all different; the first lower room is the twin of one
+of them. Discovery is in one of the alcoves when present, otherwise in a hub. The
+service action requires discovery; the final connection and exit require service done.
 All room instances must be reachable, including the detour. This is a deliberate
 finite authored chapter, not a random spanning maze relabelled as rooms.
 
@@ -88,7 +74,7 @@ sprite directions are a separate audited mapping.
 
 The point graph is insufficient. For actor radius r, navigable centers require
 the entire (2r+1) x (2r+1) floor footprint. Authored room interiors and all their
-inward socket approaches must connect at default r=1. This is conservative
+inward socket approaches must connect at default r=0 (a person fills one tile). This is conservative
 abstract tile clearance, not proof of current pixel/sub-tile actor collision.
 Native collision/pathfinding must be validated against the chosen target source.
 
@@ -114,11 +100,13 @@ The versioned configuration exposes:
 | Control | Small-proof bounds/meaning |
 | --- | --- |
 | seed | ASCII 1-128 characters, explicit default liminal-0 |
-| hub_allowlist | Nonempty unique subset of the five authored hub families |
-| branch_alcove | Whether the authored discovery detour is present |
+| hub_allowlist | Nonempty unique subset of the authored hub families |
+| hub_count | 1-4 different main-floor rooms, default 3 |
+| lower_count | 1-4 lower-floor rooms, default 2 |
+| branch_alcove | Whether each hub has a side room |
 | actor_radius_tiles | 0 or 1; native capability remains unverified |
 | min_spawn_exit_tiles |1-256 completed progression-route steps |
-| max_rooms |5-8 resource cap; this recipe actually has 5 or 6 rooms |
+| max_rooms |6-16 resource cap; the default recipe has 12 rooms |
 | max_blueprint_tiles |256-16384 finite cell cap |
 | max_candidates |1-4; each attempt retained in the manifest ledger |
 | max_search_states |1-100000; total exploration bound, never a partial pass |

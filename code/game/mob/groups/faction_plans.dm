@@ -57,6 +57,8 @@
 /proc/faction_plan_kind(code)
 	if (faction_works_key(code))
 		return "works"
+	if (faction_runway_size(code))
+		return "building"
 	var/kind = design_code_kind(code)
 	if (!kind || !draught_kinds[kind])
 		return null
@@ -278,6 +280,12 @@
 							n++
 		qdel(D)
 		row["total"] = total
+	else if (faction_runway_size(row["code"]) && !row["z"])
+		// Nothing is marked out yet (faction_runways.dm).
+		var/list/R = faction_runway_size(row["code"])
+		n = R[1] * R[2]
+		left["runway tile"] = n
+		row["total"] = n
 	else
 		left = build_markers_left(row["id"])
 		for (var/label in left)
@@ -333,6 +341,8 @@
 			for (var/material in cost)
 				sum[material] += cost[material] * n
 	var/list/words = list()
+	if (left["runway tile"])
+		sum["stone"] += left["runway tile"]
 	for (var/material in sum)
 		words += "[CEILING(sum[material], 1)] [material]"
 	return words.len ? english_list(words) : ""
@@ -345,6 +355,12 @@
 	if (istype(press) && press.sheet_project == code)
 		var/datum/piece_plan/P = press.sheet_project_plan()
 		return P ? list(press.project_done, P.total_pieces()) : null
+	var/obj/structure/car_workshop/airship_yard/yard = workshop
+	if (istype(yard) && yard.laying_code == code)
+		return list(0, 1) // laid in one go
+	var/obj/structure/rail_works/rail = workshop
+	if (istype(rail) && rail.laying_code == code)
+		return list(0, 1) // the same
 	var/obj/structure/slipway/slip = workshop
 	if (istype(slip) && slip.draught_code == code)
 		var/datum/piece_plan/P = slip.get_design()
@@ -391,7 +407,19 @@
 		set_faction_plan_status(faction, row, PLAN_DONE)
 	return TRUE
 
-/// Hook (workshops): H finished the sheet code at workshop. Counts it for the plan laid down there, else for H's faction's plan of it.
+/// The faction whose plan of the sheet code is laid down at workshop, or null.
+/proc/faction_plan_builder(obj/structure/workshop, code)
+	var/list/plans = map?.recruitment_state()["plans"]
+	if (!islist(plans) || !length(code))
+		return null
+	for (var/faction in plans)
+		for (var/list/row in map.faction_plans(faction))
+			var/list/at = row["at"]
+			if (row["code"] == code && islist(at) && at.len == 3 && at[1] == workshop.x && at[2] == workshop.y && at[3] == workshop.z)
+				return faction
+	return null
+
+/// Hook (workshops): H finished the sheet code at workshop. Counts it for the plan laid down there, else for H's faction's plan of it. Returns the faction whose plan it was, or null.
 /proc/faction_plan_finished_at(obj/structure/workshop, code, mob/living/human/H)
 	if (!map || !length(code))
 		return
@@ -404,13 +432,13 @@
 			var/list/at = row["at"]
 			if (row["code"] == code && islist(at) && at.len == 3 && at[1] == workshop.x && at[2] == workshop.y && at[3] == workshop.z)
 				map.faction_plan_vehicle_built(faction, row["id"])
-				return
+				return faction
 	if (!istype(H))
 		return
 	for (var/list/row in map.faction_open_plans(H.civilization))
 		if (row["code"] == code && row["kind"] != "building" && !islist(row["at"]))
 			map.faction_plan_vehicle_built(H.civilization, row["id"])
-			return
+			return H.civilization
 
 /// Hook (workshops): H laid the sheet code down at workshop.
 /proc/faction_plan_laid_by(obj/structure/workshop, code, mob/living/human/H)
@@ -572,11 +600,13 @@
 			to_chat(H, SPAN_NOTICE(map.can_manage_plans(H, work_order_faction) ? "You post the plan for your faction." : "You post the plan. It waits for the leader or an officer to approve it."))
 		return TRUE
 	var/faction = work_order_faction
-	if (action == "plan_room" || action == "plan_works")
+	if (action == "plan_room" || action == "plan_runway" || action == "plan_works")
 		if (persistence_admission_blocked())
 			refusal = "This land is saving or closing. Try again later."
 		else if (action == "plan_room")
 			refusal = plans_order_room(H, "[params["room"]]", "[params["size"]]", "[params["style"]]")
+		else if (action == "plan_runway")
+			refusal = plans_order_runway(H, "[params["size"]]") // faction_runways.dm
 		else
 			var/wanted = text2num("[params["wanted"]]")
 			var/list/ordered = isnum(wanted) && wanted == round(wanted) && wanted >= 1 && wanted <= PLAN_WANTED_MAX ? map.order_faction_works(faction, "[params["works"]]", wanted, map.can_manage_plans(H, faction), H.real_name, H.persistence_owner_ckey) : "The number to build must be a whole number from 1 to [PLAN_WANTED_MAX]."
@@ -641,7 +671,10 @@
 	if (row["z"])
 		lines += "Site: [row["x"]], [row["y"]][row["picked"] ? ", chosen by [row["picked"]]" : ""]."
 	else if (faction_plan_unsited(row) && row["status"] != PLAN_DONE)
-		lines += row["kind"] == "building" ? "No site yet. Peg it out from a copy of the sheet, or members who work while away will choose one." : "No site yet. Build it anywhere, or members who work while away will choose one."
+		if (faction_runway_size(row["code"]))
+			lines += "No site yet. Members who work while away will choose one."
+		else
+			lines += row["kind"] == "building" ? "No site yet. Peg it out from a copy of the sheet, or members who work while away will choose one." : "No site yet. Build it anywhere, or members who work while away will choose one."
 	if (row["auto"] && row["status"] == PLAN_PROPOSED)
 		lines += row["auto"]
 	if (row["note"] && row["status"] != PLAN_DONE)
@@ -689,7 +722,7 @@
 		var/id = row["id"]
 		var/status = row["status"]
 		var/list/buttons = list()
-		if (row["kind"] != "works")
+		if (row["kind"] != "works" && !faction_runway_size(row["code"]))
 			buttons += list(panel_button("Copy the sheet", "plan_copy", id))
 		if (row["z"])
 			buttons += list(panel_button("Walk there", "plan_walk", id))

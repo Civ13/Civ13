@@ -2654,6 +2654,89 @@ class SharedCompileTests(unittest.TestCase):
         self.assertIsNone(follower.staged_revision())
         self.assertEqual(original, (follower.repo / 'region.dmb').read_bytes())
 
+    def add_submodule(self):
+        """The next revision compiles a file from a submodule; returns its repository's folder."""
+        core = self.base / 'core-origin'
+        core.mkdir()
+        environment = {'GIT_CONFIG_COUNT': '1', 'GIT_CONFIG_KEY_0': 'protocol.file.allow', 'GIT_CONFIG_VALUE_0': 'always'}
+        patch = mock.patch.dict(os.environ, environment)  # its address is a local folder here
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.git('init', '-q', cwd=core)
+        (core / 'core.dm').write_text('// core')
+        self.git('add', '.', cwd=core)
+        self.git('-c', 'user.name=CI', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'core', cwd=core)
+        source = self.base / 'dev'
+        self.git('clone', '-q', str(self.base / 'repo'), str(source), cwd=self.base)
+        self.git('submodule', 'add', '-q', str(core), 'core', cwd=source)
+        self.git('-c', 'user.name=CI', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'use the core', cwd=source)
+        self.git('pull', '-q', '--ff-only', str(source), 'HEAD')
+        self.new = self.git('rev-parse', 'HEAD')
+        self.assertFalse((self.base / 'repo' / 'core' / 'core.dm').exists(), 'a pull brings no submodule files')
+        run = self.machine.run
+
+        def compile_with_core(argv, cwd=None, **options):
+            if argv[0] == 'DreamMaker':
+                self.built_with_core.append((Path(cwd) / 'core' / 'core.dm').is_file())
+            return run(argv, cwd=cwd, **options)
+        self.built_with_core = []
+        self.machine.run = compile_with_core
+        return core
+
+    def test_a_submodule_is_downloaded_once_beside_the_running_world(self):
+        group, gaia, _follower = self.make_group(True)
+        del group['compile_source_region']  # one staging worktree for each region
+        (self.base / 'group.json').write_text(json.dumps(dict(self.group, compile_source_region=None)))
+        stamp_build(gaia, self.old)
+        core = self.add_submodule()
+        self.machine.up = {gaia.config['port']}
+        self.machine.live_revisions[gaia.config['port']] = self.old
+        offline = core.rename(self.base / 'core-offline')
+        stage = self.stage(gaia)
+        self.assertEqual('failed', stage['phase'])
+        self.assertIn('submodule update failed, nothing was compiled', stage['error'])
+        self.assertTrue(stage['retryable'], 'the next update check tries the same revision again')
+        self.assertEqual([], self.built_with_core)
+        offline.rename(core)
+        self.assertEqual('ready', self.stage(gaia)['phase'], gaia.read_json(gaia.stage_file))
+        self.assertEqual([True], self.built_with_core)
+        core.rename(offline)  # the world is stopped now: nothing may need the network
+        self.machine.up = set()
+        with mock.patch('sys.stderr', new_callable=io.StringIO) as warnings:
+            gaia.do_update('0' * 32)
+        self.assertEqual('', warnings.getvalue())
+        self.assertEqual(self.new, gaia.built_revision())
+        self.assertEqual('// core', (gaia.repo / 'core' / 'core.dm').read_text())
+        self.assertEqual([True], self.built_with_core, 'the staged build was installed, not compiled again')
+
+    def test_the_shared_compile_tree_fills_its_submodule_after_every_clean(self):
+        group, gaia, follower = self.make_group(True)
+        stamp_build(gaia, self.old)
+        stamp_build(follower, self.old)
+        core = self.add_submodule()
+        self.machine.up = {gaia.config['port'], follower.config['port']}
+        self.machine.live_revisions[gaia.config['port']] = self.old
+        self.assertEqual('ready', self.stage(gaia)['phase'], gaia.read_json(gaia.stage_file))
+        core.rename(self.base / 'core-offline')
+        stamp_build(gaia, self.new)
+        self.machine.live_revisions[gaia.config['port']] = self.new
+        self.assertEqual('ready', self.stage(follower)['phase'], follower.read_json(follower.stage_file))
+        self.assertEqual([True, True], self.built_with_core)
+
+    def test_a_tree_that_does_not_compile_only_reports_a_missing_submodule(self):
+        group, gaia, _follower = self.make_group(True)
+        core = self.add_submodule()
+        core.rename(self.base / 'core-offline')
+        region = group['regions'][0]
+        prepare = lambda **options: shard_group.prepare_tree(group, region, gaia.repo, self.new, self.machine, 'git', **options)
+        with self.assertRaisesRegex(shard_group.source_modules.ModulesUnavailable, 'nothing was compiled'):
+            prepare()
+        for options in ({'compiles': False}, {'live': True}):
+            with mock.patch('sys.stderr', new_callable=io.StringIO) as warnings:
+                prepare(**options)
+            self.assertIn('submodule update failed', warnings.getvalue())
+            self.assertIn('tiny.dmm', (gaia.repo / 'region.dme').read_text())
+
     def test_tdm_follower_is_pinned_to_barracks_not_head(self):
         group, barracks, battle = self.make_group(False)
         stamp_build(barracks, self.old)
@@ -4090,6 +4173,89 @@ class HandoverTests(unittest.TestCase):
         self.assertEqual(host.read_state()['phase'], 'done')
         self.machine.up.add(self.LIVE)
 
+    def native_files(self, host):
+        """savestream.dll and its helper differ from the staged build; git writes the new ones."""
+        repo, run = Path(host.config['repository']), self.machine.run
+        names = ('savestream.dll', 'savestream_helper.exe')
+        for name in names:
+            (repo / name).write_bytes(b'old')
+        self.seen = {}
+
+        def git(argv, cwd=None, timeout=1800, low_priority=False):
+            if argv[1:3] == ['diff', '--name-only']:
+                return 0, ''.join(n + '\n' for n in names if n.endswith(argv[-1][-4:]) and (repo / n).read_bytes() == b'old')
+            if argv[1:3] == ['checkout', '--force'] and argv[-1] in names:
+                self.assertFalse((repo / argv[-1]).exists(), 'a loaded file cannot be overwritten, only renamed')
+                (repo / argv[-1]).write_bytes(b'new')
+                return 0, ''
+            return run(argv, cwd=cwd, timeout=timeout, low_priority=low_priority)
+        self.machine.run = git
+        boot, query = self.machine.start_standby, self.machine.query
+
+        def see(step):
+            self.seen[step] = [(repo / name).read_bytes() for name in names]
+
+        def start_standby(dmb, port):
+            see('boot')
+            return boot(dmb, port)
+
+        def watched(port, token, action='status', *rest, **extra):
+            if action in ('handover_save', 'standby_load'):
+                see(action)
+            return query(port, token, action, *rest, **extra)
+        self.machine.start_standby, self.machine.query = start_standby, watched
+        return repo, names
+
+    def test_a_handover_renews_the_libraries_the_old_world_holds(self):
+        # Gaia (2026-12-21) kept a November savestream.dll: every checkout found it loaded.
+        _group, host = self.staged()
+        repo, names = self.native_files(host)
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
+        self.assertEqual(self.seen, {'boot': [b'new', b'old'], 'handover_save': [b'new', b'old'],
+                                     'standby_load': [b'new', b'new']})
+        self.assertEqual([(repo / name).read_bytes() for name in names], [b'new', b'new'])
+        self.assertEqual(list(repo.glob('*.old-*')), [])
+
+    def test_a_failed_handover_puts_the_old_libraries_back(self):
+        _group, host = self.staged(load_error='could not read the save')
+        repo, names = self.native_files(host)
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'failed', host.read_state())
+        self.assertEqual([(repo / name).read_bytes() for name in names], [b'old', b'old'])
+        self.assertEqual([p.name for p in repo.glob('*.old-*') if p.read_bytes() == b'old'], [], 'no original is left aside')
+
+    def test_a_library_the_host_supplies_is_left_alone(self):
+        group, host = self.staged()
+        repo, _names = self.native_files(host)
+        overlay = self.base / 'own files'
+        overlay.mkdir()
+        (overlay / 'savestream.dll').write_bytes(b'old')
+        region = dict(group['regions'][0], overlay=str(overlay))
+        changed = dict(group, regions=[region] + group['regions'][1:])
+        with mock.patch.object(shard_group, 'load_group', return_value=changed):
+            host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(self.seen['standby_load'], [b'old', b'new'])
+
+    def test_a_failed_comparison_is_recorded_and_the_handover_goes_on(self):
+        _group, host = self.staged()
+        run = self.machine.run
+        self.machine.run = lambda argv, **more: (128, 'bad object') if argv[1] == 'diff' else run(argv, **more)
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
+        self.assertIn('bad object', host.read_state()['library_warning'])
+
+    def test_a_library_git_cannot_write_does_not_stop_the_handover(self):
+        _group, host = self.staged()
+        repo, names = self.native_files(host)
+        git = self.machine.run
+        self.machine.run = lambda argv, **more: ((1, 'disk full') if argv[1:3] == ['checkout', '--force'] and argv[-1] in names
+                                                 else git(argv, **more))
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
+        self.assertIn('disk full', host.read_state()['library_warning'])
+        self.assertEqual([(repo / name).read_bytes() for name in names], [b'old', b'old'])
+
     def test_automatic_handover_loads_the_standby_before_releasing_mainland(self):
         group, host = self.staged()
         self.empty_live_world()
@@ -4121,6 +4287,54 @@ class HandoverTests(unittest.TestCase):
         self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
         self.assertEqual([extra for _, action, extra in self.actions if action == 'handover_save'],
                          [{'skip_save_if_unplayed': '1'}])
+
+    BARE = 'ALLOWED_GAMEMODES ALL\nSKIP_PERSISTENCE_SAVING\n'
+
+    def bare_config(self, host, checkout=0):
+        """git puts the repository's own config.txt back; the full checkout ends with the given code."""
+        config, run = Path(host.config['repository']) / 'config' / 'config.txt', self.machine.run
+
+        def git(argv, cwd=None, **more):
+            if argv[1:3] == ['checkout', '--force'] and Path(cwd) == Path(host.config['repository']):
+                config.write_text(self.BARE, encoding='utf-8')
+                if '--detach' in argv:
+                    return checkout, 'unable to unlink old savestream.dll' if checkout else ''
+                return 0, ''
+            return run(argv, cwd=cwd, **more)
+        self.machine.run = git
+        return config
+
+    def test_a_checkout_that_stops_halfway_keeps_the_region_saving(self):
+        # Gaia (2026-12-21): the file step failed on a loaded DLL after git had put the repository's
+        # config.txt back, and the next world started with saving off.
+        group, host = self.staged()
+        config = self.bare_config(host, checkout=1)
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
+        self.assertIn('savestream.dll', host.read_state()['checkout_warning'])
+        self.assertIn('ALLOWED_GAMEMODES PERSISTENCE', config.read_text(encoding='utf-8'))
+        self.assertFalse(shard_group.saving_turned_off(group, group['regions'][0], Path(host.config['repository'])))
+
+    def test_a_standby_never_starts_from_a_bare_config(self):
+        _group, host = self.staged()
+        config = self.bare_config(host)
+        config.write_text(self.BARE, encoding='utf-8')
+        boot, seen = self.machine.start_standby, []
+        self.machine.start_standby = lambda dmb, port: (seen.append(config.read_text(encoding='utf-8')), boot(dmb, port))[1]
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
+        self.assertIn('#SKIP_PERSISTENCE_SAVING', seen[0].splitlines())
+
+    def test_settings_that_turn_saving_off_stop_the_handover(self):
+        _group, host = self.staged()
+        self.bare_config(host)
+        started = []
+        self.machine.start_standby = lambda dmb, port: started.append(dmb)
+        with mock.patch.object(shard_group, 'region_mode_config'):
+            host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'failed', host.read_state())
+        self.assertEqual(started, [])
+        self.assertIn(self.LIVE, self.machine.up)
 
     def test_unplayed_world_still_saves_while_it_holds_a_level_open(self):
         # Gaia, 2026-12-04: the running world kept 2.sav open from its load, so moving the
