@@ -34,6 +34,11 @@
 /mob/living/human/body_motion_probe/body_motion_watched()
 	return probe_watched
 
+// A fall or stand-up is drawn at the end of the tick. The probe never gets there, so it is drawn at once.
+/mob/living/human/body_motion_probe/update_posture_transform()
+	..()
+	human_tile_slides_flush()
+
 var/body_motion_probe_checks = 0
 
 /proc/body_motion_probe_assert(ok, label)
