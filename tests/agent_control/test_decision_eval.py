@@ -74,6 +74,17 @@ class DecisionEvalTests(unittest.TestCase):
         alone = json.dumps(run.autopilot.director_format(1))
         self.assertNotIn('"flee"', alone)
 
+    def test_talk_alone_never_makes_her_drop_things_or_attack(self):
+        seen = {'self': {'name': 'Ada'}, 'nearby': [{'ref': 'tom', 'name': 'Tomas'}, {'ref': 'wolf', 'name': 'wolf'}], 'messages': []}
+        unbidden = run.autopilot.unbidden
+        no, hit = {'do': 'say', 'text': 'No.'}, {'skill': 'attack', 'target': 'tom'}
+        self.assertEqual(unbidden([no, hit], seen, ['Tomas']), [no])
+        self.assertEqual([step['do'] for step in unbidden([{'do': 'drop'}], seen, ['Tomas'])], ['say'])
+        self.assertEqual(unbidden([], seen, ['Tomas']), [])
+        self.assertEqual(unbidden([{'skill': 'attack', 'target': 'wolf'}], seen, ['Tomas']), [{'skill': 'attack', 'target': 'wolf'}])
+        seen['messages'] = [{'text': 'Tomas punches Ada!'}]
+        self.assertEqual(unbidden([hit], seen, ['Tomas']), [hit])
+
     def test_text_that_is_not_json_is_never_valid(self):
         for case in self.cases:
             with self.subTest(case['id']):

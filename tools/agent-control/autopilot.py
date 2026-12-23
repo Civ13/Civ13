@@ -642,6 +642,19 @@ GREETING = re.compile(r"^\s*(hello|hi|hey|hiya|greetings|good (?:morning|day|eve
 GREETING_GAP = 600  # seconds before greeting the same person again
 
 
+def unbidden(plan, observation, speakers):
+    """The plan without what a small model does because it was told to: drop its things, or hit someone who only spoke.
+
+    For a turn asked because players are talking. Handing something over still works with the Give verb.
+    """
+    fighting = attackers_of(observation)
+    talkers = {row.get("ref") for row in observation.get("nearby", []) if row.get("name") in speakers
+               and str(row.get("name")).lower()[-40:] not in fighting}
+    kept = [step for step in plan if step.get("do") not in ("drop", "throw")
+            and not (step.get("skill") == "attack" and step.get("target") in talkers)]
+    return kept if kept or not plan else [{"do": "say", "text": "No, I will not do that."}]
+
+
 def trim_greetings(plan, speakers, greeted, now):
     """Drop a repeated "Hello Bob!" from a say step when everyone being answered was greeted recently."""
     who = list(speakers) or ["*"]
@@ -3341,6 +3354,8 @@ def _play(client, args, character, token, model_pool, voice=None):
             feedback = f"\nRecipe book, {asked}: {answer_text}"
             continue
         plan = parse_plan(answer, refs)
+        if talk and choice is None:
+            plan = unbidden(plan, observation, speakers)
         before = json.dumps(box.get("project"), sort_keys=True)
         plan, built_note = blueprint_plan(plan, observation, box, ledger)
         if memory is not None and json.dumps(box.get("project"), sort_keys=True) != before:

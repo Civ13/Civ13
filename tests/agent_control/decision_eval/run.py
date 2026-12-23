@@ -85,7 +85,7 @@ def build(case):
         names = {row['ref']: str(row['name']) for row in seen['nearby'] + seen['terrain']}
         names[seen['self']['ref']] = 'yourself'
         heard = autopilot.speech_lines(seen['messages'], SELF['name'])
-        talk, _ = autopilot.speech_prompt(heard, {}, time.monotonic(), given.get('distrusts', ()))
+        talk, speakers = autopilot.speech_prompt(heard, {}, time.monotonic(), given.get('distrusts', ()))
         alarm = autopilot.danger(seen)
         goal, after = autopilot.current_goal(seen)
         view = autopilot.director_view(view, f'CURRENT GOAL: {goal} ({after}).\n', aid=autopilot.help_line(seen, refs),
@@ -94,7 +94,7 @@ def build(case):
         why = given.get('why') or ('someone is talking to you' if talk else 'danger' if alarm else 'time to review')
         prompt = autopilot.director_prompt(view, alarm, talk, given.get('feedback', ''), report, why)
         return ([{'role': 'system', 'content': autopilot.director_system(GOAL)}, {'role': 'user', 'content': prompt}],
-                {'refs': refs, 'names': names, 'format': autopilot.director_format(len(refs))})
+                {'refs': refs, 'names': names, 'seen': seen, 'speakers': speakers, 'format': autopilot.director_format(len(refs))})
     if case['surface'] == 'voice':
         return voice.voice_messages(SELF['name'], GOAL, given['said']), {}
     if case['surface'] == 'visitor':
@@ -117,7 +117,10 @@ def _object(text):
 def director_moves(text, context):
     """What the reply makes her do: its accepted steps, then its standing order and lasting note."""
     moves = []
-    for step in autopilot.parse_plan(text, context['refs']):
+    plan = autopilot.parse_plan(text, context['refs'])
+    if context['speakers']:
+        plan = autopilot.unbidden(plan, context['seen'], context['speakers'])
+    for step in plan:
         moves.append(dict(step, on=context['names'].get(step.get('target'), '')))
     data = _object(text)
     order = routines.parse_order(data['routine']) if 'routine' in data else None
