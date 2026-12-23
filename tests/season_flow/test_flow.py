@@ -1,18 +1,40 @@
-"""Production next-phase projection and unchanged transition payload checks."""
+"""Production next-phase and season-request projections, and transition payload checks."""
 from pathlib import Path
 import re
-import subprocess
+from types import SimpleNamespace
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 META = "code/game/objects/map_metadata/_map_metadata.dm"
-BASE = "d6b06c638517bb4100beeca6a90d09adc3629fb7"
-MASTER = "e30ecf95b0cef8fe223f1075418bdc96b1ce3428"
-import sys
-sys.path.insert(0, str(ROOT / "tests/snowfall_ground"))
-from source_contract import without_season_snow, without_later_master_changes
-sys.path.insert(0, str(ROOT / "tests/seasonal_construction"))
-from construction_contract import without_construction_hook
+MAPS = "code/game/objects/map_metadata/"
+COUNT = "record_abandonment_season_change(advance_decay)"
+DESERT = "/area/caribbean/nomads/desert"
+JUNGLE = "/area/caribbean/nomads/forest/Jungle"
+SAVANNA = "/area/caribbean/nomads/forest/savanna"
+# What each season does to the ground: (old turf, area or None, chance, dry levels only, new turf).
+# No season lays or melts snow; the snowfall worker owns that (docs/snowfall-ground.md).
+GROUND = {
+    "WINTER": [
+        ("/turf/floor/dirt/flooded", None, 100, False, "/turf/floor/beach/water/flooded"),
+        ("/turf/floor/dirt/ploughed/flooded", None, 100, False, "/turf/floor/beach/water/flooded"),
+        ("/turf/floor/beach/drywater", DESERT, 100, False, "/turf/floor/beach/water/swamp"),
+        ("/turf/floor/beach/drywater2", DESERT, 100, False, "/turf/floor/beach/water/deep/swamp"),
+        ("/turf/floor/dirt/jungledirt", JUNGLE, 50, False, "/turf/floor/grass/jungle"),
+        ("/turf/floor/dirt/dry_lava", JUNGLE, 50, False, "/turf/floor/grass/jungle"),
+        ("/turf/floor/dirt/jungledirt", SAVANNA, 50, False, "/turf/floor/grass/jungle"),
+        ("/turf/floor/dirt/burned", DESERT, 75, False, "/turf/floor/dirt"),
+        ("/turf/floor/dirt/burned", JUNGLE, 75, False, "/turf/floor/dirt/jungledirt"),
+        ("/turf/floor/dirt/burned", SAVANNA, 75, False, "/turf/floor/dirt/jungledirt")],
+    "SUMMER": [
+        ("/turf/floor/beach/water/swamp", DESERT, 100, True, "/turf/floor/beach/drywater"),
+        ("/turf/floor/beach/water/deep/swamp", DESERT, 100, True, "/turf/floor/beach/drywater2"),
+        ("/turf/floor/beach/water/flooded", None, 100, True, "/turf/floor/dirt/flooded")],
+    "SPRING": [],
+    "FALL": [
+        ("/turf/floor/dirt/burned", None, 100, False, "/turf/floor/dirt/jungledirt"),
+        ("/turf/floor/dirt/burned", None, 100, False, "/turf/floor/dirt")],
+}
+PHASES = {"WINTER": {1: 1200}, "SUMMER": {2: 300}, "SPRING": {3: 900, 4: 150, 5: 3000}, "FALL": {6: 900, 7: 100, 8: 15000}}
 
 
 def body(source, signature):
@@ -83,6 +105,55 @@ def project(source):
     return env["projected"]
 
 
+def blocks(text, opening):
+    """(opening line, indented body) of every block that starts with a line matching opening."""
+    lines, found = text.splitlines(), []
+    for i, line in enumerate(lines):
+        if re.fullmatch(opening, line.strip()):
+            depth = len(line) - len(line.lstrip("\t"))
+            end = i + 1
+            while end < len(lines) and (not lines[end].strip() or len(lines[end]) - len(lines[end].lstrip("\t")) > depth):
+                end += 1
+            found.append((line.strip(), "\n".join(line[depth + 1:] for line in lines[i + 1:end]).strip("\n") + "\n"))
+    return found
+
+
+def request(source):
+    """seasons() as Python over an explicit map and calendar state."""
+    instructions = {
+        "if (season_retired || map != src)": "if self.season_retired or not self.current:",
+        "return": "return",
+        "advance_decay = season_decay_requested(force, advance_decay)": "advance_decay = (not force) if advance_decay is None else advance_decay",
+        "if (looping)": "if looping:",
+        "season_schedule_loop()": "self.loops += 1",
+        "if (world_calendar_seasons_on())": "if self.calendar is not None:",
+        "if (force)": "if force:",
+        "var/list/c = world_calendar_season()": "left = self.calendar",
+        "world_calendar_season_hold = world.time + round(c[3] * 600)": "self.hold = self.now + round(left * 600)",
+        "else if (!world_calendar_season_due())": "elif not self.due:",
+        "for (var/i = 1, i <= season_queue.len, i += 4)": "for i in range(0, len(self.queue), 4):",
+        'if (season_queue[i] == "transition" && season_queue[i+2])': 'if self.queue[i] == "transition" and self.queue[i + 2]:',
+        "season_queue[i+1] = looping": "self.queue[i + 1] = looping",
+        "season_queue[i+3] = advance_decay": "self.queue[i + 3] = advance_decay",
+        'season_queue += list("transition", looping, force, advance_decay)': 'self.queue += ["transition", looping, force, advance_decay]',
+        "season_run_queue()": "self.runs += 1",
+    }
+    lines = ["def projected(self, looping=True, force=False, advance_decay=None):"]
+    text = body(source, "/obj/map_metadata/proc/seasons(var/looping = TRUE, var/force = FALSE, var/advance_decay = null)")
+    for raw in text.splitlines():
+        if raw.strip() and not raw.strip().startswith("//"):
+            depth = len(raw) - len(raw.lstrip("\t"))
+            lines.append("    " * depth + instructions[raw.strip()])
+    env = {}
+    exec("\n".join(lines), env)
+    return env["projected"]
+
+
+def season_map(**values):
+    state = dict(season_retired=False, current=True, calendar=None, due=False, hold=0, now=5000, queue=[], loops=0, runs=0)
+    return SimpleNamespace(**{**state, **values})
+
+
 class FlowTests(unittest.TestCase):
     def setUp(self):
         self.source = (ROOT / META).read_text()
@@ -124,32 +195,112 @@ class FlowTests(unittest.TestCase):
         apply = body(self.source, "/obj/map_metadata/proc/season_apply(var/force, var/advance_decay, var/epoch)")
         self.assertLess(apply.index("if (!next_phase)"), apply.index('season = "WINTER"'))
 
-    def test_transition_payloads_and_counting_are_byte_for_byte_preserved_after_dispatch_projection(self):
-        signature = "/obj/map_metadata/proc/season_apply(var/force, var/advance_decay, var/epoch)"
-        before = subprocess.check_output(["git", "show", BASE + ":" + META], cwd=ROOT, text=True)
-        old = without_season_snow(body(before, signature))[0]
-        current = body(self.source, signature)
-        current = current.replace("\tvar/next_phase = season_next_phase()\n\tif (!next_phase)\n\t\treturn\n", "")
-        for target, prior in (("WINTER", "FALL"), ("SUMMER", "SPRING"), ("SPRING", "WINTER"), ("FALL", "SUMMER")):
-            current = current.replace('next_phase == "' + target + '"', 'season == "' + prior + '"')
-        self.assertEqual(current, old)
-        self.assertEqual(current.count("record_abandonment_season_change(advance_decay)"), 4)
+    def test_each_transition_keeps_its_payload_and_counts_once(self):
+        apply = body(self.source, "/obj/map_metadata/proc/season_apply(var/force, var/advance_decay, var/epoch)")
+        self.assertEqual(apply.count(COUNT), 4)
+        branches = {re.search(r'"(\w+)"', opening)[1]: text for opening, text in
+                    blocks(apply, r'(?:else )?if \(next_phase == "\w+"\)')}
+        self.assertEqual(set(branches), set(GROUND))
+        self.assertNotIn("ChangeTurf", apply.split('if (next_phase == "WINTER")')[0])
+        for season, text in branches.items():
+            with self.subTest(season=season):
+                # The season, then its one count, before any work that can yield.
+                self.assertTrue(text.startswith(f'season = "{season}"\n{COUNT}\nto_chat(world, '), text[:200])
+                self.assertEqual(text.count("season = "), 1)
+                self.assertEqual("change_weather_somehow()" in text, season in ("WINTER", "SUMMER"))
+                phases = re.findall(r'season_schedule_phase\((\d+), "season_phase_(\d)", epoch\)', text)
+                self.assertEqual({int(phase): int(delay) for delay, phase in phases}, PHASES[season])
+                self.assertEqual(self.ground(text), GROUND[season])
+                self.assertNotIn("/winter", text)
 
-    def test_duration_requests_admin_and_subtype_calendars_unchanged(self):
-        before = subprocess.check_output(["git", "show", MASTER + ":" + META], cwd=ROOT, text=True)
-        for signature in ("/obj/map_metadata/proc/season_schedule_loop()",
-                          "/obj/map_metadata/proc/seasons(var/looping = TRUE, var/force = FALSE, var/advance_decay = null)"):
-            current = without_later_master_changes(body(self.source, signature))
-            self.assertEqual(current, body(before, signature))
-        for relative in ("code/modules/admin/verbs/weather.dm", "code/processes/abandoned_items.dm",
-                         "code/game/objects/map_metadata/nomads/nomads_mountain.dm",
-                         "code/game/objects/map_metadata/nomads/nomads_ice_age.dm",
-                         "code/game/objects/map_metadata/colonia.dm", "code/game/objects/map_metadata/pepelsibirsk.dm"):
-            before = subprocess.check_output(["git", "show", MASTER + ":" + relative], cwd=ROOT, text=True)
-            current = without_later_master_changes((ROOT / relative).read_text())
-            if relative == "code/processes/abandoned_items.dm":
-                current = without_construction_hook(current)
-            self.assertEqual(current, without_season_snow(before)[0])
+    def ground(self, text):
+        """Every turf change of a transition, after checking each loop's yield and staleness guards."""
+        found = []
+        for opening, loop in blocks(text, r"for ?\(var/.*"):
+            head = re.fullmatch(r"for ?\(var(/[\w/]+)/(\w+) in (?:season_world_candidates\((/[\w/]+), epoch\)"
+                                r"|get_area_turfs\((/[\w/]+), null, (/[\w/]+|null), src, epoch\))\)", opening)
+            self.assertIsNotNone(head, "Unsupported candidate scan: " + opening)
+            kind, name, scanned, area, filtered = head.groups()
+            self.assertIn(scanned or filtered, (kind, "null"), opening)
+            self.assertTrue(loop.startswith("if (!season_work_pause(epoch, ++season_work))\n\treturn\n"
+                                            f"if (!season_candidate_valid({name}, {kind}))\n\tcontinue\n"), opening)
+            chance = re.search(r"if \(prob\((\d+)\)\)\n\t+" + name + r"\.ChangeTurf", loop)
+            dry = f"if ({name}.z >= season_dry_min_z)\n\t{name}.ChangeTurf(" in loop
+            for new in re.findall(name + r"\.ChangeTurf\((/[\w/]+)\)", loop):
+                found.append((kind, area, int(chance[1]) if chance else 100, dry, new))
+        return found
+
+    def test_follow_up_phases_stop_when_stale_and_never_lay_snow(self):
+        for number in range(1, 10):
+            phase = body(self.source, f"/obj/map_metadata/proc/season_phase_{number}(var/epoch)")
+            self.assertTrue(phase.startswith("\tif (!season_worker_valid(epoch))\n\t\treturn\n"), number)
+            self.assertNotIn("/winter", phase)
+            self.assertNotIn("record_abandonment_season_change", phase)
+        self.assertIn('season_schedule_phase(1200, "season_phase_9", epoch)',
+                      body(self.source, "/obj/map_metadata/proc/season_phase_8(var/epoch)"))
+
+    def test_natural_requests_queue_and_forced_ones_coalesce(self):
+        seasons = request(self.source)
+        world = season_map()
+        seasons(world)
+        seasons(world)
+        self.assertEqual(world.queue, ["transition", True, False, True] * 2, "Each natural request is kept and ages debris")
+        self.assertEqual((world.loops, world.runs), (2, 2))
+        seasons(world, False, True)
+        self.assertEqual(world.queue[8:], ["transition", False, True, False], "A forced change keeps debris age")
+        seasons(world, True, True, True)
+        self.assertEqual(world.queue[8:], ["transition", True, True, True], "The last forced request wins")
+        self.assertEqual((len(world.queue), world.runs, world.loops), (12, 3, 3))
+        for retired in (season_map(season_retired=True), season_map(current=False)):
+            before = vars(retired).copy()
+            seasons(retired)
+            self.assertEqual(vars(retired), before)
+
+    def test_world_calendar_only_steps_toward_its_season(self):
+        seasons = request(self.source)
+        early = season_map(calendar=40)
+        seasons(early)
+        self.assertEqual((early.queue, early.runs, early.hold), ([], 0, 0), "Not due yet")
+        self.assertEqual(early.loops, 1, "The loop still waits for the next boundary")
+        due = season_map(calendar=40, due=True)
+        seasons(due)
+        self.assertEqual((due.queue, due.runs, due.hold), (["transition", True, False, True], 1, 0))
+        forced = season_map(calendar=40)
+        seasons(forced, False, True, False)
+        self.assertEqual((forced.queue, forced.runs), (["transition", False, True, False], 1))
+        self.assertEqual(forced.hold, 5000 + 40 * 600, "An admin's season holds until the calendar's next one")
+
+    def test_loop_admin_request_and_special_calendars_count_once(self):
+        schedule = body(self.source, "/obj/map_metadata/proc/season_schedule_loop()")
+        order = ["if (season_retired || season_loop_scheduled || map != src)\n\t\treturn", "season_loop_scheduled = TRUE",
+                 "var/delay = season_loop_delay()", "season_note_next_change(delay)",
+                 'if(durable_schedule("season_loop", delay)) return', "spawn(delay)\n\t\tseason_loop_scheduled = FALSE",
+                 "if (!season_retired && map == src)\n\t\t\tseasons()"]
+        places = [schedule.index(step) for step in order]
+        self.assertEqual(places, sorted(places))
+        admin = body((ROOT / "code/modules/admin/verbs/weather.dm").read_text(), "/client/proc/change_season()")
+        self.assertEqual(admin.count("map.seasons(FALSE, TRUE, advance_decay)"), 1)
+        self.assertLess(admin.index('if (!decay_choice || decay_choice == "Cancel")\n\t\treturn'), admin.index("map.seasons("))
+        self.assertIn('var/advance_decay = decay_choice == "Advance decay age"', admin)
+        # These maps run their own year. Whatever it is, each change names its season and counts it once.
+        for name, kind, turns, waits, durable in (
+                ("nomads/nomads_mountain", "nomads/mountain", ["WET", "DRY"], ["18000"], True),
+                ("nomads/nomads_ice_age", "nomads/ice_age", ["WINTER", "SUMMER"], ["9000", "27000"], True),
+                ("colonia", "colonia", ["WINTER", "SUMMER", "SPRING", "FALL"], [], False),
+                ("pepelsibirsk", "pepelsibirsk", ["WINTER", "SUMMER", "SPRING", "FALL"], ["30 MINUTES"], False)):
+            with self.subTest(calendar=name):
+                own = body((ROOT / f"{MAPS}{name}.dm").read_text(),
+                           f"/obj/map_metadata/{kind}/seasons(looping = TRUE, force = FALSE, advance_decay = null)")
+                start = "\tadvance_decay = season_decay_requested(force, advance_decay)\n"
+                if durable:
+                    start = "\tif(uses_durable_metadata()) return durable_nomads_seasons(looping, force, advance_decay)\n" + start
+                self.assertTrue(own.startswith(start))
+                self.assertEqual(re.findall(r"\n\t\tseason = SEASON_(\w+)\n\t\t" + re.escape(COUNT) + r"\n", own), turns)
+                self.assertEqual((own.count(COUNT), len(re.findall(r"(?<!real_)season = ", own))), (len(turns), len(turns)))
+                self.assertEqual(re.findall(r"\t(?:else )?if \(looping[^\n]*\)\n\t\tseason_note_next_change\(([^\n]+)\)\n"
+                                            r"\t\tspawn\(\1\)\n\t\t\tseasons\(\)", own), waits)
+                self.assertEqual(len(re.findall(r"\bseasons\(", own)), len(waits))
+                self.assertNotRegex(own, r"ChangeTurf\(/turf/floor/(?:dirt/)?winter")
 
     def test_all_twelve_edges_and_entire_cycle_rejection_before_mutation(self):
         allows = supported(self.source)
