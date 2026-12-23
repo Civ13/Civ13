@@ -122,7 +122,8 @@
 /datum/zombie_city_generator/block/furnish_building(datum/zombie_city_building/D, datum/zombie_city_block/B)
 	if (D.kind == "house" && !planning_upper)
 		add_door(D, rng.between(D.x1 + 1, D.x2 - 1), D.facing == NORTH ? D.y1 : D.y2, ZC_DOOR_HOUSE)
-	..()
+	if (!furnish_other(D, B))
+		..()
 
 /// Furniture a room is never without, most needed first, each as list(path, TRUE when it is in the way).
 /datum/zombie_city_generator/block/proc/room_needs(kind)
@@ -180,6 +181,9 @@
 	B.density = "sparse"
 	layout.blocks += B
 	fill_rect(1, 1, w, h, ZC_YARD_GRASS)
+	if (fill_other_lot(B, kind, way))
+		finish()
+		return
 	switch (kind)
 		if ("house")
 			add_lone(B, 5, 5, 5 + rng.between(8, 11), 5 + rng.between(8, 10), "house", way)
@@ -216,6 +220,7 @@
 
 /// Notes roofs, loot and which way seats face, once everything stands.
 /datum/zombie_city_generator/block/proc/finish()
+	mark_buildings()
 	for (var/datum/zombie_city_building/D in layout.buildings)
 		var/roof = D.kind == "house" ? OUTBREAK_WOOD_ROOF : OUTBREAK_CONCRETE_ROOF
 		for (var/x in D.x1 to D.x2)
@@ -231,6 +236,7 @@
 	for (var/key in loot_cells)
 		var/list/spot = loot_cells[key]
 		loose[text2num(key)] = list(spot[2], spot[3])
+	stock_shelves()
 	// Tiles something wider than one tile lies over.
 	var/list/covered = new /list(w * h)
 	for (var/y in 1 to h)
@@ -240,7 +246,8 @@
 			if (!path)
 				continue
 			if (ispath(path, /obj/structure/bed/chair))
-				facing[i] = away_from_wall(x, y)
+				if (!facing[i])
+					facing[i] = away_from_wall(x, y)
 			else if (ispath(path, /obj/structure/props/car_wreck))
 				if (!room_for(path, x, y, covered))
 					props[i] = null

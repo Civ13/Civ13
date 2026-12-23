@@ -543,6 +543,8 @@ obj/structure/religious/monument
 					return
 				taboo_buried_by = user.ckey // taboo_hooks.dm
 				burial_mark(user) // death_burial.dm
+				for (var/obj/structure/outbreak_body/B in storey_contents(loc, src))
+					qdel(B)
 				to_chat(user, "You fill up \the [src].")
 				log_game("[key_name(user)] filled in [src] at ([x],[y],[z]).")
 		else

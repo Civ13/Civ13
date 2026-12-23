@@ -60,12 +60,32 @@ where nobody can see and are a number again once nobody is within 44 tiles.
 - **Infection** (`infection.dm`). A bite always infects, a cut one time in four, a scratch one in fourteen. It shows only as
   feeling worse, kills in about three game days and has no cure. Whoever dies with it gets up within the minute with
   everything they carried, and is remembered one by one.
-- **Bodies** (`body.dm`) stay on the ground and can be searched.
+- **Bodies** (`body.dm`) stay on the ground and can be searched, burned (pour fuel over them, then light it) or buried in
+  a grave. Four or more old ones within five tiles make people ill unless they wear a gas mask.
 
 The host changes speed, strength, toughness, memory, sight, hearing, what infects, how long it takes and how many there
 are with Admin > Outbreak Settings (`settings.dm`). The world's record keeps them.
 
 Measured on a Linux cloud machine with 20 people in a town: 60 on their feet took 6% of a tick, 200 took 19%.
+
+## Buildings, loot and homes
+
+`buildings.dm` adds shops, a church, a fire station and storage units to what `code/modules/zombie_city` plans, and
+decides what happened to each building: about a third are locked, some have an alarm, and in every town survivors held a
+few houses, boarded them up and died there with what they had gathered.
+
+- **Loot** (`loot.dm`). `outbreak_loot_table(name)` is a list of type to weight. A container's table follows what it is
+  and the building around it (`outbreak_loot_for()`); it fills when somebody first opens it (`docs/streamed-ground.md`).
+- **Which building.** `building_at(x, y)` on the ground source returns the planned building over a tile with its marks,
+  worked out from the seed, so nothing about it has to be saved.
+- **Locks.** Outer doors get an ordinary fitted lock. Its key number comes from the seed too, and `key_near()` puts a
+  fitting key in the pockets of some of the bodies nearby.
+- **Alarms** (`homes.dm`). `outbreak_breach(atom)` is called when a door opens or a window breaks. An alarm rings once in
+  the life of the world, for 75 seconds, and is heard 55 tiles away. A claimed safehouse has none.
+- **Boards** (`code/game/objects/structures/boards.dm`) work on every map. The dead have to break them first.
+- **Glass** stays in a broken window's frame and cuts whoever climbs through, until a tool knocks it out.
+- **Town maps** (`town_maps.dm`) are printed from the plan of the county when somebody first looks at one. Some have a
+  survivor house marked on them.
 
 ## The world
 
@@ -79,5 +99,5 @@ as `.bad`. A restart writes the ground, the people and the world, and says so wh
     python3 tests/outbreak/run.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
 
 `county` checks the towns, roads and starting places and that untouched ground writes nothing; `people` checks leaving,
-returning, death and the world's record; `dead` checks all of the above about the dead. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
+returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
 --params draw=1` also writes the middle town as letters.

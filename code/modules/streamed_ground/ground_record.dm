@@ -127,13 +127,21 @@ var/global/list/ground_turf_defaults = list()
 
 /// Returns the record of a thing without what it works out by itself a moment after it is made, which is no change either.
 /proc/ground_settled(list/thing)
+	. = thing
+	var/list/inside = thing["c"]
+	if (length(inside))
+		var/list/settled = list()
+		for (var/list/held in inside)
+			settled += list(ground_settled(held))
+		. = thing.Copy()
+		.["c"] = settled
 	var/list/fields = thing["v"]
 	if (!length(fields))
-		return thing
+		return
 	var/path = text2path(thing["t"])
 	var/list/settling = null
 	if (ispath(path, /obj/item))
-		settling = list("value", "w_class", "bitesize", "biteamount", "amount_per_transfer_from_this", "pile_hidden")
+		settling = list("value", "w_class", "bitesize", "biteamount", "amount_per_transfer_from_this", "pile_hidden", "info_links")
 	else if (ispath(path, /obj/structure/table))
 		settling = list("icon_state", "dir") // from the tables beside it
 	else if (ispath(path, /obj/structure/simple_door) && dd_hassuffix("[fields["name"]]", " door"))
@@ -141,8 +149,9 @@ var/global/list/ground_turf_defaults = list()
 	else if (ispath(path, /obj/structure/sink) || ispath(path, /obj/structure/toilet))
 		settling = list("wall_mount_dir") // the wall behind them
 	if (!length(settling & fields))
-		return thing
-	. = thing.Copy()
+		return
+	if (. == thing)
+		. = thing.Copy()
 	fields = fields - settling
 	if (fields.len)
 		.["v"] = fields

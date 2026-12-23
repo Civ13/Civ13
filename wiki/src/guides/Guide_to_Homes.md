@@ -50,6 +50,15 @@ Each floor of a house is good for something:
 
 Keep the room clean and the walls in repair, renew the paint on the walls now and then, and keep papered rooms dry. Rubbish, stains, cracked walls and things left lying about each cost the room a point until you deal with them. Walls weather over the years and can be repaired with their building material (see **[Construction](Guide_to_Construction.md)**).
 
+## Boarding up doors and windows
+
+Hold a hammer in one hand and wood, iron or steel sheets in the other, and use either on a window, an empty window frame or a closed door. Each board takes one sheet, and up to four fit. All of them have to be of the same material; metal ones take more than twice the beating.
+
+- Nobody gets through, and the door does not open, until the boards are off. They break one at a time.
+- From the third board on, nobody can see through.
+- Some shots still get through, fewer with each board.
+- A crowbar, not on Harm intent, takes them off one by one, and you usually get the sheet back. A hammer does it too, more slowly.
+
 ## Limewash, paint and stain
 
 1. Burn stone or marble in a **lime kiln** to get **quicklime** (see **[Pottery and Lime](Guide_to_Pottery_and_Lime.md)**).

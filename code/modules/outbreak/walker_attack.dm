@@ -105,6 +105,9 @@
 
 /// Returns what on T it has to break or climb, or null.
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/in_the_way(turf/T)
+	var/obj/structure/boards/nailed = boards_over(T, storey_of(src))
+	if (nailed)
+		return nailed
 	for (var/obj/structure/S in storey_contents_at(T, storey_of(src)))
 		if (S.density && !istype(S, /obj/structure/closet) && !istype(S, /obj/structure/props))
 			return S
@@ -112,6 +115,8 @@
 
 /// Returns TRUE for something the dead fall over rather than break.
 /proc/outbreak_low(obj/structure/S)
+	if (istype(S, /obj/structure/boards))
+		return FALSE
 	return S.climbable || istype(S, /obj/structure/grille/fence/picket) || istype(S, /obj/structure/window_frame)
 
 /// Tumbles over thing onto T and lies there a moment. Someone right behind it is knocked off balance.
@@ -130,7 +135,11 @@
 	dir = get_dir(src, thing) || dir
 	do_attack_animation(thing)
 	var/damage = rand(5, 10) * strength()
-	if (istype(thing, /obj/structure/window))
+	if (istype(thing, /obj/structure/boards))
+		var/obj/structure/boards/B = thing
+		playsound(B, 'sound/effects/wooddoorhit.ogg', 70, TRUE)
+		B.batter(damage)
+	else if (istype(thing, /obj/structure/window))
 		var/obj/structure/window/W = thing
 		W.take_damage(damage)
 	else if (istype(thing, /obj/structure/simple_door))

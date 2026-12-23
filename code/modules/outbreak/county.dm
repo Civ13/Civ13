@@ -256,7 +256,7 @@
 
 /// Picks the blocks of the buildings a town has one of.
 /datum/ground_source/outbreak/proc/place_specials(datum/outbreak_cell/C)
-	var/list/wanted = list("hospital" = "downtown", "police" = "commercial", "hardware" = "commercial", "garage" = "industrial")
+	var/list/wanted = list("hospital" = "downtown", "police" = "commercial", "hardware" = "commercial", "firestation" = "commercial", "garage" = "industrial", "storage" = "industrial", "church" = "residential")
 	var/salt = 60
 	for (var/kind in wanted)
 		var/list/fitting = list()
@@ -284,7 +284,7 @@
 		while (at < until)
 			number++
 			var/roll = ground_hash(seed, C.i * 512 + stretch * 32 + number, C.j, 70) % 1000
-			var/kind = roll < 330 ? "farm" : (roll < 480 ? "house" : (roll < 540 ? "station" : null))
+			var/kind = roll < 330 ? "farm" : (roll < 480 ? "house" : (roll < 540 ? "station" : (roll < 580 ? "camp" : (roll < 600 ? "scrapyard" : (roll < 620 ? "church" : (roll < 635 ? "storage" : null))))))
 			var/wide = kind == "farm" ? 46 : (kind == "house" ? 22 : 26)
 			var/deep = kind == "farm" ? 40 : (kind == "house" ? 20 : 22)
 			var/other_side = ground_hash(seed, C.i * 512 + stretch * 32 + number, C.j, 71) % 2
@@ -573,16 +573,21 @@
 	var/index = (T.y - bottom - 1) * GROUND_SQUARE + T.x - left
 	switch (here.codes[index])
 		if (ZC_DOOR_HOUSE)
-			new /obj/structure/simple_door/key_door/anyone/singledoor/housedoor(T)
+			close_up(T, new /obj/structure/simple_door/key_door/anyone/singledoor/housedoor(T))
 		if (ZC_DOOR_STORE)
-			new /obj/structure/simple_door/key_door/anyone/doubledoor/steel/store_door(T)
+			close_up(T, new /obj/structure/simple_door/key_door/anyone/doubledoor/steel/store_door(T))
 		if (ZC_DOOR_INNER)
 			new /obj/structure/simple_door/key_door/anyone/singledoor/privacy(T)
 		if (ZC_WINDOW)
-			new /obj/structure/window_frame/metal(T)
+			// The pane holds its own frame, which stays when it breaks.
 			new /obj/structure/window/classic/metal(T)
+			close_up(T)
+			if (here.roofs[index] == OUTBREAK_WOOD_ROOF)
+				hang_curtain(T)
 		if (ZC_WINDOW_BROKEN)
-			new /obj/structure/window_frame/metal(T)
+			var/obj/structure/window_frame/metal/frame = new(T)
+			frame.jagged = TRUE
+			close_up(T)
 	switch (here.roofs[index])
 		if (OUTBREAK_WOOD_ROOF)
 			new /obj/roof/wood/zombie_city(T)
@@ -594,12 +599,14 @@
 		var/way = here.facing["[index]"]
 		if (way)
 			AM.set_dir(way)
-		if (here.tables[index] && (istype(AM, /obj/structure/closet) || istype(AM, /obj/item/weapon/storage)))
+		if (istype(AM, /obj/structure/outbreak_body))
+			var/obj/structure/outbreak_body/B = AM
+			B.from_before(src)
+		else if (here.tables[index] && (istype(AM, /obj/structure/closet) || istype(AM, /obj/item/weapon/storage)))
 			stock_first(AM)
 	var/list/lying = here.loose["[index]"]
 	if (lying)
-		for (var/obj/item/I in zombie_city_roll_loot(T, lying[1], lying[2]))
-			I.should_save = initial(I.should_save)
+		outbreak_roll_loot(T, lying[1], lying[2])
 
 /// Fills O by what kind of building it stands in, when it was placed and when it fills again.
 /datum/ground_source/outbreak/stock(obj/O)
@@ -608,8 +615,15 @@
 	var/table = here.tables[index]
 	if (!table)
 		return
-	for (var/obj/item/I in zombie_city_roll_loot(O, table, here.tiers[index]))
-		I.should_save = initial(I.should_save)
+	outbreak_roll_loot(O, outbreak_loot_for(O, table), here.tiers[index])
+
+/// Hangs a curtain in half of the windows of homes, some of them drawn.
+/datum/ground_source/outbreak/proc/hang_curtain(turf/T)
+	var/roll = ground_hash(seed, T.x, T.y, 92) % 100
+	if (roll < 20)
+		new /obj/structure/curtain(T)
+	else if (roll < 50)
+		new /obj/structure/curtain/open(T)
 
 // ---------------------------------------------------------------- places
 
