@@ -143,7 +143,11 @@ var/global/list/ground_turf_defaults = list()
 	if (!length(settling & fields))
 		return thing
 	. = thing.Copy()
-	.["v"] = fields - settling
+	fields = fields - settling
+	if (fields.len)
+		.["v"] = fields
+	else
+		. -= "v"
 
 /// Returns one text that stays the same while tile T does, or null when nothing is on it or it cannot be written.
 /datum/streamed_ground/proc/tile_print(turf/T, list/record = null)
