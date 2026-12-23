@@ -2435,6 +2435,7 @@ SUITES = {
     'faction_away_travel': {'files': ('tests/faction_away_travel/test_source.py',),
         'paths': ('tests/faction_away_travel/', 'code/modules/agent_control/faction_away_travel.dm',
             'code/modules/agent_control/faction_away_haulage.dm', 'code/modules/agent_control/faction_away_driving.dm',
+            'code/modules/agent_control/faction_away_sailing.dm',
             'code/modules/agent_control/faction_away_work.dm', 'code/modules/naval/freight_abroad.dm',
             'code/modules/persistence/region_travel.dm', 'code/modules/persistence/shard_group.dm',
             'code/modules/persistence/nomads_lifecycle.dm', 'scripts/gaia-host/gaia_host.py')},

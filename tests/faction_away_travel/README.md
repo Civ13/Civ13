@@ -26,3 +26,15 @@ Each plays one part of a trip with a truck built from a sheet, on top of
 - `truck_far_probe.dm`: the drive to the far depot, both deliveries and the drive back.
 - `truck_home_probe.dm`: the receipts, parking and the key.
 - `truck_stuck_probe.dm`: a truck that cannot go on, and the rest of the trip on foot.
+
+## By ship
+
+```sh
+python3 tests/ecology_spawning/run_linux.py . tests/faction_away_travel/ship_probe.dm 300
+```
+
+`ship_probe.dm` plays a whole trip with a decked sailing boat in about three
+minutes: the order at the mooring post, two bales carried over her side, the way
+out from a straight quay, North America to the Atlantic to Europe, both deliveries,
+the way home, the receipts and the pay. The ship is moved by the probe, since the
+scheduler does not run there. The crew's rest after a landfall is skipped.

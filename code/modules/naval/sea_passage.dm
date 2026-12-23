@@ -42,6 +42,7 @@
 #define SEA_PASSAGE_HELM_LEFT 200 // Deciseconds she holds the line with nobody there.
 #define SEA_PASSAGE_STEAM_AGE 4   // The first age (map.ordinal_age) with steering engines.
 #define SEA_PASSAGE_EASE 8       // Tiles from the end where a built hull eases to slow ahead.
+#define SEA_PASSAGE_WAY_OUT 40    // Most degrees off her bow she slants to get clear of a berth: past 45 she comes about.
 
 /datum/sea_passage
 	var/datum/craft/craft = null                          // The built hull following it, or
@@ -150,6 +151,11 @@
 	if (!start || !target || start.z != target.z)
 		return null
 	var/list/cache = list()
+	// Berthed alongside, she first gets clear of the quay.
+	var/turf/berth = start
+	var/turf/clear = fits(start, cache) ? null : way_out(start, cache)
+	if (clear)
+		start = clear
 	cache[start] = TRUE
 	// A goal she cannot lie on herself is reached by the nearest water she fits.
 	if (!fits(target, cache))
@@ -173,7 +179,46 @@
 	if (!path)
 		return null
 	. = straighten(path, cache)
-	. = tack(., cache, start)
+	if (clear)
+		. = list(clear) + .
+	. = tack(., cache, berth)
+
+/// Where a built hull lying too close to land to come about gets clear of it: the nearest water she fits that she reaches on her present facing, slanting
+/// off to either side of her bow (hull_course.dm). Null when she has room already or there is none.
+/datum/sea_passage/proc/way_out(turf/start, list/cache)
+	if (!craft || !craft.course_free())
+		return null
+	for (var/d in alldirs)
+		if (fits(get_step(start, d), cache))
+			return null
+	var/datum/craft_body/built/B = craft.body
+	var/bow = dir2angle(B.heading()) || 0
+	var/list/deck = B.cells()
+	for (var/r in 1 to clearance * 4)
+		var/least = SEA_PASSAGE_WAY_OUT + 1
+		for (var/turf/N in range(r, start))
+			if (get_dist(N, start) != r)
+				continue
+			var/slant = abs(orbit_heading_delta(bow, steer_spot_bearing(start, N)))
+			if (slant < least && fits(N, cache) && lane_clear(start, N, deck))
+				. = N
+				least = slant
+		if (.)
+			return
+
+/// TRUE when her decks, kept on their present facing, stay on free water all the way from start to turf N.
+/datum/sea_passage/proc/lane_clear(turf/start, turf/N, list/deck)
+	var/dx = N.x - start.x
+	var/dy = N.y - start.y
+	var/steps = max(abs(dx), abs(dy))
+	for (var/i in 1 to steps)
+		var/off_x = round(dx * i / steps, 1)
+		var/off_y = round(dy * i / steps, 1)
+		for (var/turf/cell in deck)
+			var/turf/T = locate(cell.x + off_x, cell.y + off_y, cell.z)
+			if (!T || !sea_passage_water(T) || !clear_of_others(T))
+				return FALSE
+	return TRUE
 
 /// A* over the tiles she fits through. Returns the tiles from start to target, or null.
 /datum/sea_passage/proc/search(turf/start, turf/target, list/cache)
@@ -814,3 +859,4 @@
 #undef SEA_PASSAGE_HELM_LEFT
 #undef SEA_PASSAGE_STEAM_AGE
 #undef SEA_PASSAGE_SHARPEST
+#undef SEA_PASSAGE_WAY_OUT
