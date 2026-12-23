@@ -296,8 +296,7 @@ var/naval_runtime_error = FALSE
 	naval_check(turn_swing_last && turn_swing_last[3] == -90 + lean_before - S.steer_tilt && lean_before > 0, "coming round she swings from her old lean to her new one ([lean_before] to [S.steer_tilt], swing [turn_swing_last ? turn_swing_last[3] : null])")
 	naval_check(S.steer_swing_time > turn_swing_time(S.maxdist) && S.steer_swing_until > world.time, "the swing takes her own time to turn, longer than a square turn's ([S.steer_swing_time] ds)")
 	naval_check(S.steer_drawn && S.steer_tilt, "her new lean is drawn as the swing starts, not snapped on after it")
-	var/swing_rate = abs(S.steer_turn_way()) * 90 / max(1, S.loaded_turntimer())
-	var/lean_at_end = S.steer_lean_at(S.steer_angle() + (S.steer_turn_way() > 0 ? 1 : -1) * swing_rate * S.steer_swing_time)
+	var/lean_at_end = S.steer_lean_at(S.steer_angle() + S.steer_turns_in(S.steer_swing_time))
 	naval_check(abs(S.steer_tilt - lean_at_end) <= 1, "her swing ends on the lean her heading reaches by then, so the view does not snap after it ([S.steer_tilt] against [lean_at_end] over [S.steer_swing_time] ds)")
 	naval_check(S.dir == EAST && !S.offset_turn && S.steer_angle() > 45 && S.steer_angle() < 70, "past 45 degrees her body makes its quarter turn at once ([S.dir], [S.steer_angle()], held [S.offset_turn])")
 	naval_check(lookout.dir == NORTH, "a lookout facing her port side still faces it after her quarter turn ([lookout.dir], aboard [(lookout in S.transporting)])")
@@ -893,6 +892,40 @@ var/naval_runtime_error = FALSE
 	S.steer_heading = was[6]
 	S.steer_last = was[7]
 	F.animate_movement = was[8]
+	// A swing is drawn to where her heading is to be when it ends.
+	var/list/held = list(S.steer_tilt, S.steer_swing_until, S.steer_settles, S.rudder, S.steer_align, S.steer_goal)
+	S.steer_goal = null
+	S.steer_align = null
+	S.rudder = 2
+	naval_check(abs(S.steer_turns_in(20) - 30) < 0.1, "hard over she turns 30 degrees in 2 seconds ([S.steer_turns_in(20)])")
+	S.rudder = 0
+	S.steer_heading = dir2angle(S.dir)
+	S.steer_float = S.steer_heading
+	naval_check(!S.steer_turns_in(20), "none with the rudder amidships")
+	S.steer_align = orbit_heading_normal(S.steer_heading + 10)
+	naval_check(S.steer_turns_in(100) > 0 && S.steer_turns_in(100) <= 40, "told to come round to a side she turns no further than that ([S.steer_turns_in(100)])")
+	S.steer_align = null
+	// Her heading did not come so far.
+	S.steer_swing_until = 0
+	S.steer_settles = TRUE
+	S.steer_settle_next = 0
+	S.steer_draw_body(4)
+	S.steer_draw()
+	naval_check(S.steer_tilt == 3 && S.steer_settles, "drawn 4 degrees past her heading at a swing's end she comes back one, not all at once ([S.steer_tilt])")
+	S.steer_draw()
+	naval_check(S.steer_tilt == 3, "and no more in that tick")
+	for (var/k = 1 to 4)
+		S.steer_settle_next = 0
+		S.steer_draw()
+	naval_check(S.steer_tilt == 0 && !S.steer_settles, "until she lies on it ([S.steer_tilt])")
+	S.steer_draw_body(held[1])
+	S.steer_swing_until = held[2]
+	S.steer_settles = held[3]
+	S.rudder = held[4]
+	S.steer_align = held[5]
+	S.steer_goal = held[6]
+	S.steer_float = was[5]
+	S.steer_heading = was[6]
 
 /// Her sides change over from the old look to the new while she swings round, both lying as the side lies.
 /proc/swing_fade_checks()

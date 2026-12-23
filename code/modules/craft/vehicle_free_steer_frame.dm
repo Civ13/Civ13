@@ -34,6 +34,7 @@
 
 #define STEER_TURN_AHEAD 3 // ticks before a quarter turn that her parts stop gliding
 #define STEER_TURN_AT 45.5 // degrees off her facing at which she makes it: the heading, in whole degrees, is past 45
+#define STEER_SETTLE_TICKS 2 // ticks to each degree she is still off her heading's lean when a swing ends
 
 /obj/structure/vehicleparts/axis
 	var/free_steer = TRUE                   // TRUE for ground frame vehicles that turn to any heading.
@@ -54,6 +55,8 @@
 	var/tmp/steer_swing_until = 0           // world.time the turning swing of a quarter turn ends.
 	var/tmp/list/steer_swing_plan = null    // While a quarter turn is made: list(lean drawn before, its middle x, y in tiles), for glide_turn() to swing from.
 	var/tmp/steer_swing_time = 0            // How long the last quarter turn's swing is drawn for.
+	var/tmp/steer_settles = FALSE           // TRUE from a quarter turn until she is drawn as her heading has her again.
+	var/tmp/steer_settle_next = 0           // world.time she may be drawn a degree nearer to it.
 	var/tmp/steer_rolls = 0                 // Pixels she rolls in the pulse under way.
 	var/tmp/steer_ahead_late = FALSE        // TRUE when her parts still glide though her quarter turn is near: she is crossing a tile line.
 	var/tmp/steer_ahead_waits = 0           // Pulses a quarter turn has waited for that.
@@ -248,7 +251,27 @@ var/global/list/steer_drawn_axes = null
 		return FALSE
 	steer_swing_plan = null
 	steer_swing_until = world.time + (steer_swing_time || turn_swing_time(maxdist)) + world.tick_lag
+	steer_settles = TRUE
+	steer_settle_next = 0
+	addtimer(CALLBACK(src, PROC_REF(steer_settle)), steer_swing_until - world.time)
 	return TRUE
+
+/// Her swing is over: draws her as her heading has her now, also when she has stopped meanwhile.
+/obj/structure/vehicleparts/axis/proc/steer_settle()
+	if (QDELETED(src) || !steer_settles)
+		return
+	steer_draw()
+	if (steer_settles && !steer_facing)
+		addtimer(CALLBACK(src, PROC_REF(steer_settle)), max(world.tick_lag, max(steer_swing_until, steer_settle_next) - world.time))
+
+/// Returns the degrees (clockwise positive) her heading will turn in the next time deciseconds if the helm is left as it is.
+/obj/structure/vehicleparts/axis/proc/steer_turns_in(time)
+	var/most = 90 / max(1, loaded_turntimer()) * time
+	var/way = steer_turn_way()
+	if (way)
+		return way * most
+	var/target = steer_align_target()
+	return isnum(target) ? clamp(orbit_heading_delta(steer_angle(), target), -most, most) : 0
 
 /// Returns the middle of the body as list(x, y, step x, step y) in tiles, offsets counted (the step its frames stand off their tiles), or null without frames on the map.
 /obj/structure/vehicleparts/axis/proc/steer_body_middle()
@@ -278,16 +301,15 @@ var/global/list/steer_drawn_axes = null
 	if (!plan)
 		return null
 	var/t0 = plan[1]
-	var/rate = abs(steer_turn_way()) * 90 / max(1, loaded_turntimer()) // degrees a decisecond
-	var/way = steer_turn_way() > 0 ? 1 : -1
+	var/rate = abs(steer_turns_in(10)) / 10 // degrees a decisecond
 	var/least = turn_swing_time(maxdist)
 	// The picture turns the rest of the quarter at her rate of turn; her heading turns on meanwhile.
 	var/t1 = steer_lean_at(steer_angle())
 	var/time = rate > 0 ? clamp(round(abs(angle + t0 - t1) / rate, 1), least, 40) : least
-	t1 = steer_lean_at(steer_angle() + way * rate * time)
+	t1 = steer_lean_at(steer_angle() + steer_turns_in(time))
 	time = rate > 0 ? clamp(round(abs(angle + t0 - t1) / rate, 1), least, 40) : least
 	// The lean she ends on is the one her heading reaches when this swing ends, or the view snaps by the difference once it does.
-	t1 = steer_lean_at(steer_angle() + way * rate * time)
+	t1 = steer_lean_at(steer_angle() + steer_turns_in(time))
 	steer_draw_body(t1, TRUE)
 	var/list/middle = steer_body_middle()
 	if (!middle)
@@ -322,6 +344,16 @@ var/global/list/steer_drawn_axes = null
 	// The swing of a quarter turn draws the body itself until it ends.
 	if (world.time < steer_swing_until)
 		return
+	if (steer_settles)
+		// Her heading did not come round as it was to when the swing began: the helm was moved, or the sea took her. She comes round to it as she would turn, or she would spring over in one picture.
+		if (world.time < steer_settle_next)
+			return
+		var/left = tilt - steer_tilt
+		if (!left)
+			steer_settles = FALSE
+			return
+		steer_settle_next = world.time + STEER_SETTLE_TICKS * world.tick_lag
+		tilt = steer_tilt + sign(left)
 	steer_draw_body(tilt)
 
 /// Draws every part of the body turned tilt degrees clockwise about its middle. People aboard lean with it; aimed guns stay upright.
@@ -787,3 +819,4 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 
 #undef STEER_TURN_AHEAD
 #undef STEER_TURN_AT
+#undef STEER_SETTLE_TICKS
