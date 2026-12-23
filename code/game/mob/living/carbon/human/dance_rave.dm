@@ -1,7 +1,8 @@
 // Dances for a concert or a club (dancing.dm): the crowd, the people at the decks
 // and the desk, and the crew behind the stage. Each move is written twice, side on
 // for someone facing east and from the front for someone facing south, as the acts
-// are (limb_acts.dm): list(beats, how it eases, side on, front, cue).
+// are (limb_acts.dm): list(beats, how it eases, side on, front, cue, way to face
+// when it is not the dancer's own).
 //
 // Some of them run through a crowd. Whoever joins in near others takes their place
 // in it by where they stand (dance_later()), and start_dance_crowd() does the same
@@ -9,8 +10,15 @@
 
 /// How much higher than anybody else on their tile somebody on raised hands is drawn, within the layers of creature_depth.dm.
 #define SURF_LAYER 0.04
-/// How far off the ground raised hands carry somebody, in pixels.
-#define SURF_HEIGHT 27
+/// How far off the ground raised hands carry somebody, in pixels: clear of the faces under them.
+#define SURF_HEIGHT 33
+
+/obj/effect/dance_rig
+	/// How somebody who crowd surfs goes on in this round, "up", "on" or "off", and list(x, y) of the tile it began on.
+	var/tmp/carried = null
+	var/tmp/list/carried_at = null
+	/// What raised hands do in this round: list(what, beats before it, tiles to the east, tiles to the north to whoever is carried).
+	var/tmp/list/reach = null
 
 /// Returns the names of the dances in this file.
 /proc/dance_rave_names()
@@ -62,7 +70,9 @@
 	var/cup = dance == "drink bounce" ? (R.cup_side() || "r") : null
 	var/part = null
 	if (dance == "crowd surf")
-		part = R.rounds ? "on" : "up"
+		part = R.carried_how()
+		if (!part)
+			return null // on their own feet again
 	else if (dance == "crowd hands")
 		part = R.hands_reach()
 	// They are the same for everybody who faces the same way, so they are worked out once.
@@ -71,21 +81,33 @@
 	var/key = "[dance] [R.home] [cup][part]"
 	if (!kept[key])
 		var/list/steps = list()
+		var/was = 0
 		for (var/list/move in dance_rave_moves(dance, part))
-			var/list/P = limb_faced(move[3], move[4], null, R.home, cup == "l")
-			if (R.home == WEST)
+			var/way = move.len > 5 ? move[6] : R.home
+			// Side on, the near arm is always the first one written, so that both ways look alike.
+			var/list/P = limb_faced(move[3], move[4], null, way, cup ? cup == "l" : way == WEST)
+			if (way == WEST)
 				P["x"] = -P["x"]
 				P["hip"] = -P["hip"]
-			else if (R.home == NORTH)
+			else if (way == NORTH)
 				P["x"] = -P["x"]
 				P["y"] = -P["y"]
 			if (cup)
 				dance_keep_cup(P, cup, R.home & (EAST | WEST))
+			else if (!part && (way & (EAST | WEST)))
+				dance_face_clear(P, way == EAST ? "r" : "l")
 			if (dance == "glow stick sway")
 				dance_sticks_up(P, R.home)
-			steps += list(list(move[1], move[2], steps.len ? 0 : R.home, P, move.len > 4 ? move[5] : null))
+			steps += list(list(move[1], move[2], way == was ? 0 : way, P, move.len > 4 ? move[5] : null))
+			was = way
 		kept[key] = steps
 	return kept[key]
+
+/// Side on, keeps a raised near arm behind the face, which it would hide.
+/proc/dance_face_clear(list/P, near)
+	if (P["[near]_arm"] > 120)
+		P["[near]_arm"] = min(200, 120 + (P["[near]_arm"] - 120) * 1.45)
+		P["[near]_elbow"] *= 0.3
 
 /// Points what both hands hold along the forearms.
 /proc/dance_sticks_up(list/P, way)
@@ -141,7 +163,7 @@
 			var/list/bob_f = dance_pose(ra = 28, re = -36, la = 28, le = -36, rl = 28, rk = -48, ll = 28, lk = -48, nod = 1)
 			var/list/up = dance_pose(ra = 166, re = 6, la = 156, le = 10, rl = 4, rk = -12, ll = -6, lk = -10, lean = -4, head = -8, hop = 5)
 			var/list/up_f = dance_pose(ra = 160, re = 10, la = 160, le = 10, rl = 8, rk = -8, ll = 8, lk = -8, hop = 5)
-			var/list/down = dance_pose(ra = 122, re = 44, la = 112, le = 48, rl = 22, rk = -40, ll = 6, lk = -34, lean = 3)
+			var/list/down = dance_pose(ra = 82, re = 40, la = 104, le = 48, rl = 22, rk = -40, ll = 6, lk = -34, lean = 3)
 			var/list/down_f = dance_pose(ra = 118, re = 54, la = 118, le = 54, rl = 20, rk = -36, ll = 20, lk = -36, nod = 1)
 			. += dance_again(list(list(0.4, "in", low, low_f), list(0.6, "out", bob, bob_f)), 4)
 			. += dance_again(list(list(0.55, "out", up, up_f), list(0.45, "in", down, down_f)), 4)
@@ -161,13 +183,23 @@
 				list(0.9, "ease", look, look_f), list(0.5, "line", look, look_f))
 		if ("crowd hands")
 			// Arms up for whoever is carried: straight under them, leaning over from the next tile, and else waiting for them.
+			var/list/what = splittext(part, " ")
+			if (what.len > 1)
+				return dance_hands_moves(what[1], text2num(what[2]), text2num(what[3]))
 			for (var/i = 0 to 1)
-				var/list/high = dance_pose(ra = i ? 174 : 166, re = i ? 4 : 14, la = i ? 158 : 168, le = i ? 20 : 8, rl = 8, rk = -12, ll = -6, lk = -8, head = -10)
+				var/list/high = dance_pose(ra = i ? 188 : 180, re = i ? 0 : 6, la = i ? 158 : 168, le = i ? 20 : 8, rl = 8, rk = -12, ll = -6, lk = -8, head = -10)
 				var/list/high_f = dance_pose(ra = i ? 170 : 160, re = i ? 6 : 22, la = i ? 160 : 170, le = i ? 22 : 6, rl = 6, ll = 6, nod = -0.8)
 				switch (part)
+					if ("under")
+						for (var/list/P in list(high, high_f))
+							P["r_elbow"] = i ? 0 : 6
+							P["l_elbow"] = i ? 6 : 0
+							P["r_ashort"] = -2 // at full stretch
+							P["l_ashort"] = -2
+							P["hop"] = i
 					if ("wait")
 						for (var/list/P in list(high, high_f))
-							P["r_arm"] -= 24
+							P["r_arm"] -= P == high ? 8 : 24
 							P["l_arm"] -= 24
 							P["r_knee"] = -20
 							P["l_knee"] = -20
@@ -182,17 +214,27 @@
 				. += list(list(0.5, "out", high, high_f), list(0.5, "line", high, high_f))
 		if ("crowd surf")
 			// On the back, arms and legs thrown wide, over everybody's heads.
-			var/list/A = dance_pose(ra = 150, re = 16, la = 74, le = 30, rl = 18, rk = -30, ll = -6, lk = -8, head = -6, spin = -90, hop = SURF_HEIGHT + 1)
+			var/list/A = dance_pose(ra = 198, re = 6, la = 80, le = 30, rl = 18, rk = -30, ll = -6, lk = -8, head = -6, spin = -90, hop = SURF_HEIGHT + 1)
 			var/list/A_f = dance_pose(ra = 132, re = 20, la = 96, le = 16, rl = 16, rk = -20, ll = 26, lk = -8, head = 5, spin = -90, hop = SURF_HEIGHT + 1)
-			var/list/B = dance_pose(ra = 96, re = 36, la = 140, le = 12, rl = -4, rk = -12, ll = 22, lk = -34, head = -2, spin = -87, hop = SURF_HEIGHT - 1)
+			var/list/B = dance_pose(ra = 186, re = 0, la = 122, le = 20, rl = -4, rk = -12, ll = 22, lk = -34, head = -2, spin = -87, hop = SURF_HEIGHT - 1)
 			var/list/B_f = dance_pose(ra = 104, re = 24, la = 138, le = 14, rl = 26, rk = -10, ll = 14, lk = -22, head = -5, spin = -93, hop = SURF_HEIGHT - 1)
-			if (part == "up")
-				// A run-up, hands under a foot, and over backwards.
-				var/list/dip = dance_pose(ra = -30, re = 30, la = -36, le = 34, rl = 34, rk = -62, ll = 20, lk = -58, lean = 14)
-				var/list/dip_f = dance_pose(ra = 34, re = 6, la = 34, le = 6, rl = 30, rk = -54, ll = 30, lk = -54, nod = 2)
-				var/list/leap = dance_pose(ra = 158, re = 8, la = 148, le = 12, rl = 46, rk = -66, ll = -8, lk = -12, lean = -4, hop = 15)
-				var/list/leap_f = dance_pose(ra = 154, re = 10, la = 154, le = 10, rl = 26, rk = -40, ll = 10, hop = 15)
-				return list(list(0.8, "ease", dip, dip_f), list(0.7, "out", leap, leap_f), list(1.5, "ease", A, A_f), list(1, "ease", B, B_f))
+			switch (part)
+				if ("up")
+					// A foot in their hands and both of ours on their shoulders, down together, up, and over backwards (dance_hands_moves).
+					var/list/foot = dance_pose(ra = 84, re = 12, la = 76, le = 18, rl = 80, rk = -84, ll = 4, lk = -10, lean = 7, head = 2, x = 7)
+					var/list/foot_f = dance_pose(ra = 24, re = -8, la = 24, le = -8, rl = 34, rk = -60, ll = 6, nod = 1, y = -7)
+					var/list/dip = dance_pose(ra = 80, re = 22, la = 72, le = 28, rl = 96, rk = -104, ll = 28, lk = -52, lean = 13, head = -4, x = 9)
+					var/list/dip_f = dance_pose(ra = 28, re = -10, la = 28, le = -10, rl = 44, rk = -78, ll = 24, lk = -42, nod = 2, y = -8)
+					var/list/stand = dance_pose(ra = 118, re = 8, la = 106, le = 14, rl = 22, rk = -26, ll = -8, lk = -10, lean = 3, head = -6, hop = 18, x = 9)
+					var/list/stand_f = dance_pose(ra = 100, re = 16, la = 100, le = 16, rl = 14, rk = -18, ll = 8, hop = 18, y = -4)
+					return list(list(0.8, "ease", foot, foot_f), list(0.5, "ease", dip, dip_f), list(0.8, "ease", stand, stand_f, "hoist"), list(1.1, "ease", A, A_f), list(0.8, "ease", B, B_f))
+				if ("off")
+					// Feet first off the last hands, down on both feet and into the knees.
+					var/list/sit = dance_pose(ra = 60, re = 20, la = 50, le = 26, rl = 34, rk = -26, ll = 22, lk = -20, lean = 6, head = 8, spin = -28, hop = 13)
+					var/list/sit_f = dance_pose(ra = 74, re = 14, la = 74, le = 14, rl = 14, rk = -16, ll = 14, lk = -16, spin = -28, hop = 13)
+					var/list/land = dance_pose(ra = 34, re = 26, la = 24, le = 30, rl = 34, rk = -62, ll = 22, lk = -56, lean = 13, head = -4)
+					var/list/land_f = dance_pose(ra = 40, re = 14, la = 40, le = 14, rl = 28, rk = -50, ll = 28, lk = -50, nod = 1.5)
+					return list(list(1.1, "ease", sit, sit_f, "surf off"), list(0.4, "in", land, land_f), list(0.5, "ease", dance_pose(ra = 14, re = 16, la = 8, le = 20, rl = 8, rk = -14, ll = 0, lk = -10, lean = 3), dance_pose(ra = 14, re = 4, la = 14, le = 4, rl = 8, rk = -10, ll = 8, lk = -10)))
 			return list(list(1, "ease", A, A_f, "surf"), list(1, "ease", B, B_f))
 		if ("arm call")
 			// Up and out over the crowd, a wide sweep along all of them, and a hand behind the ear.
@@ -210,7 +252,7 @@
 		if ("glow stick sway")
 			// Both arms overhead, over to one side and slowly over to the other.
 			for (var/f in list(1, -1))
-				var/list/over = dance_pose(ra = 160 - f * 24, re = 8 - f * 4, la = 152 - f * 24, le = 12 - f * 4, rl = 6 + f * 4, rk = -14, ll = -4 + f * 4, lk = -12, lean = f * 6, head = f * 5)
+				var/list/over = dance_pose(ra = 172 - f * 10, re = 8 - f * 4, la = 152 - f * 24, le = 12 - f * 4, rl = 6 + f * 4, rk = -14, ll = -4 + f * 4, lk = -12, lean = f * 6, head = f * 5)
 				var/list/over_f = dance_pose(ra = 163 + f * 13, re = f == 1 ? 10 : 0, la = 163 - f * 13, le = f == 1 ? 0 : 10, rl = 6, rk = f == 1 ? -14 : 0, ll = 6, lk = f == 1 ? 0 : -14, hip = f * 2.5, lean = f * 7, head = f * 3)
 				. += list(list(3.4, "ease", over, over_f), list(0.6, "line", over, over_f))
 		if ("drink bounce")
@@ -274,6 +316,61 @@
 				. += list(list(0.6, "ease", away, away_f), list(0.25, "in", bump, bump_f, "bump"), list(0.45, "line", bump, bump_f), list(0.7, "ease", dance_pose(ra = 62, re = 26, la = 56, le = 30, rl = 10, rk = -20, ll = 2, lk = -18, lean = 14, head = -8, x = 6), dance_pose(ra = 34, re = -56, la = 34, le = -56, rl = 8, rk = -12, ll = 8, lk = -12, nod = 1)))
 
 // ---- Over the heads of a crowd ----
+
+/// Returns the moves of raised hands, turned towards somebody they lift after so many beats ("lift" with their foot in both hands, "help" with a hand on them) or set down at once ("down"). They keep time with the moves of "crowd surf".
+/proc/dance_hands_moves(what, wait, way)
+	. = list()
+	var/list/high = dance_pose(ra = 186, re = 0, la = 162, le = 12, rl = 6, rk = -8, ll = -6, lk = -6, head = -10, hop = 1)
+	var/list/high_f = dance_pose(ra = 168, re = 4, la = 168, le = 4, rl = 6, ll = 6, nod = -0.8, hop = 1)
+	var/list/ready = dance_pose(ra = 172, re = 10, la = 138, le = 20, rl = 10, rk = -20, ll = 0, lk = -18, head = -6)
+	var/list/ready_f = dance_pose(ra = 142, re = 18, la = 142, le = 18, rl = 10, rk = -18, ll = 10, lk = -18)
+	for (var/list/P in list(high, high_f))
+		P["r_ashort"] = -2
+		P["l_ashort"] = -2
+	if (what == "down")
+		// The arms go with them until their feet are on the ground.
+		var/list/after = dance_pose(ra = 118, re = 6, la = 108, le = 12, rl = 20, rk = -26, ll = -10, lk = -14, lean = 9, head = -2, x = 2)
+		var/list/after_f = dance_pose(ra = 100, re = 30, la = 100, le = 30, rl = 14, rk = -22, ll = 14, lk = -22, nod = 1, y = -3)
+		var/list/let = dance_pose(ra = 74, re = 8, la = 66, le = 14, rl = 28, rk = -40, ll = -8, lk = -24, lean = 16, head = -2, x = 4)
+		var/list/let_f = dance_pose(ra = 30, re = -12, la = 30, le = -12, rl = 22, rk = -36, ll = 22, lk = -36, nod = 2.5, y = -5)
+		return list(list(0.7, "ease", after, after_f, null, way), list(0.7, "ease", let, let_f, null, way), list(0.6, "ease", ready, ready_f))
+	var/list/low
+	var/list/low_f
+	var/list/lower
+	var/list/lower_f
+	if (what == "lift")
+		low = dance_pose(ra = 40, re = 10, la = 34, le = 16, rl = 44, rk = -76, ll = 16, lk = -66, lean = 22, head = -16, x = 4)
+		low_f = dance_pose(ra = 16, re = -36, la = 16, le = -36, rl = 26, rk = -50, ll = 26, lk = -50, nod = 2.5, y = -5)
+		lower = dance_pose(ra = 34, re = 8, la = 28, le = 14, rl = 56, rk = -96, ll = 28, lk = -84, lean = 28, head = -20, x = 5)
+		lower_f = dance_pose(ra = 14, re = -34, la = 14, le = -34, rl = 36, rk = -66, ll = 36, lk = -66, nod = 3.2, y = -6)
+	else
+		low = dance_pose(ra = 82, re = 4, la = 72, le = 12, rl = 34, rk = -44, ll = -4, lk = -30, lean = 15, head = -8, x = 5)
+		low_f = dance_pose(ra = 34, re = -34, la = 34, le = -34, rl = 18, rk = -32, ll = 18, lk = -32, nod = 2, y = -5)
+		lower = dance_pose(ra = 70, re = 6, la = 60, le = 14, rl = 44, rk = -64, ll = 8, lk = -50, lean = 19, head = -12, x = 6)
+		lower_f = dance_pose(ra = 26, re = -32, la = 26, le = -32, rl = 26, rk = -48, ll = 26, lk = -48, nod = 2.6, y = -6)
+	var/list/heave = dance_pose(ra = 122, re = 8, la = 112, le = 16, rl = 12, rk = -14, ll = -12, lk = -8, lean = 6, head = -14, x = 3)
+	var/list/heave_f = dance_pose(ra = 112, re = 46, la = 112, le = 46, rl = 10, rk = -14, ll = 10, lk = -14, y = -3)
+	if (wait > 0)
+		. += list(list(wait, "ease", ready, ready_f, null, way))
+	. += list(list(0.8, "ease", low, low_f, null, way), list(0.5, "ease", lower, lower_f, null, way), list(0.8, "ease", heave, heave_f, null, way), list(0.7, "ease", high, high_f))
+	. += list(list(0.7, "line", high, high_f), list(0.5, "ease", ready, ready_f))
+	if (wait > 0)
+		. += list(list(2 - wait, "ease", high, high_f)) // back in time with the others
+
+/// Returns how somebody carried goes on in the round that begins: "up" onto the hands, "on" to the next ones, "off" the last ones, or null when they are down again.
+/obj/effect/dance_rig/proc/carried_how()
+	var/obj/effect/dance_rig/main = by ? dancer.dance_rig : src
+	if (main != src)
+		return main.carried
+	if (!rounds)
+		carried = "up"
+	else if (carried == "off")
+		carried = null
+	else
+		carried = dance_hands_on(get_step(dancer, limb_facing(dancer.dir)), dancer) ? "on" : "off"
+	carried_at = list(dancer.x, dancer.y)
+	return carried
+
 /// Returns somebody standing on T with their hands up for a person to be carried on, or null.
 /proc/dance_hands_on(turf/T, atom/movable/rider)
 	for (var/mob/living/human/H in storey_contents(T, rider))
@@ -281,31 +378,87 @@
 			return H
 
 /// Returns where somebody on raised hands is for this pair of hands, as it looks on the screen: "under", "right", "left", "ahead", "behind", or "wait" when nobody is near.
+/// While they are lifted up or set down it is what the hands do, the beats before that and the way to turn: "lift", "help" or "down".
 /obj/effect/dance_rig/proc/hands_reach()
-	for (var/mob/living/human/H in range(1, dancer))
-		if (!H.dance_rig || H.dance_rig.mode != LIMBS_DANCE || H.dance_rig.dance != "crowd surf" || storey_of(H) != storey_of(dancer))
-			continue
-		var/list/off = free_view_screen_offset(H.x - dancer.x, H.y - dancer.y, by)
-		if (!off[1] && !off[2])
-			return "under"
-		var/list/seen = limb_turned(off[1], off[2], 180 - dir2angle(home))
-		seen[1] = round(seen[1], 1)
-		seen[2] = round(seen[2], 1)
-		// In front of somebody facing south is down the screen, their left hand to the right.
-		if (seen[2])
-			return seen[2] < 0 ? "ahead" : "behind"
-		return seen[1] > 0 ? "right" : "left"
-	return "wait"
+	// Every side this person is seen from does the same.
+	var/obj/effect/dance_rig/main = by ? dancer.dance_rig : src
+	if (main == src)
+		reach = hands_find()
+	var/list/found = main.reach
+	if (!found)
+		return "wait"
+	if (found[1])
+		// Somebody at a corner is taken hold of from the east or west. It is the same way from every side.
+		var/way = found[3] ? (found[3] > 0 ? EAST : WEST) : (found[4] ? (found[4] > 0 ? NORTH : SOUTH) : main.home)
+		return "[found[1]] [found[2]] [turn(way, by)]"
+	var/list/off = free_view_screen_offset(found[3], found[4], by)
+	if (!off[1] && !off[2])
+		return "under"
+	var/list/seen = limb_turned(off[1], off[2], 180 - dir2angle(home))
+	seen[1] = round(seen[1], 1)
+	seen[2] = round(seen[2], 1)
+	// In front of somebody facing south is down the screen, their left hand to the right.
+	if (seen[2])
+		return seen[2] < 0 ? "ahead" : "behind"
+	return seen[1] > 0 ? "right" : "left"
 
-/// Passes the dancer on to the hands on the next tile over time. Without any there, they are let down.
+/// Returns list(what to do or null, beats before it, tiles east, tiles north) for the person whose foot this pair of hands takes, or else for one who is carried nearby, or null.
+/obj/effect/dance_rig/proc/hands_find()
+	var/list/found = null
+	for (var/mob/living/human/H in range(1, dancer))
+		var/obj/effect/dance_rig/other = H.dance_rig
+		if (!other || other.mode != LIMBS_DANCE || other.dance != "crowd surf" || storey_of(H) != storey_of(dancer))
+			continue
+		var/dx = H.x - dancer.x
+		var/dy = H.y - dancer.y
+		var/ahead = limb_facing(H.dir)
+		var/turf/next = get_step(H, ahead)
+		// Beats until their round begins. Whoever's round is planned first in a tick finds the other's still to come.
+		var/later = round((other.round_start - world.time) / beat, 0.25)
+		if (other.carried == "up" && later >= 0)
+			if (later >= 2)
+				continue // not in this round
+			if (dancer.loc == H.loc || dancer.loc == next)
+				return list("lift", later, dx, dy)
+			found = found || list("help", later, dx, dy)
+			continue
+		if (found)
+			continue
+		var/down = FALSE
+		if (!later && other.carried_at)
+			// They have already set out from where this round began.
+			dx = other.carried_at[1] - dancer.x
+			dy = other.carried_at[2] - dancer.y
+			down = other.carried == "off"
+		else if (later + other.round_beats < 0.25)
+			down = !dance_hands_on(next, H)
+		if (down && !dx && !dy)
+			// They go down on the far side.
+			found = list("down", 0, ahead == EAST ? 1 : (ahead == WEST ? -1 : 0), ahead == NORTH ? 1 : (ahead == SOUTH ? -1 : 0))
+		else
+			found = list(null, 0, dx, dy)
+	return found
+
+/// Lifts the dancer onto the hands on the next tile over time, or onto those of whoever stands with them.
+/obj/effect/dance_rig/proc/surf_up(time)
+	if (!(dance_hands_on(get_step(dancer, facing), dancer) && stride(time)) && !dance_hands_on(dancer.loc, dancer))
+		rest(time) // they have gone
+
+/// Passes the dancer on to the hands on the next tile over time.
 /obj/effect/dance_rig/proc/surf_on(time)
-	var/hands = dance_hands_on(get_step(dancer, facing), dancer)
-	if (!stride(time) || !hands)
+	if (!stride(time))
 		rest(time)
 
 /// Returns how much higher than others on their tile this human is drawn: SURF_LAYER on raised hands, or else 0.
 /mob/living/human/proc/crowd_lift()
 	return dance_rig && dance_rig.mode == LIMBS_DANCE && dance_rig.dance == "crowd surf" ? SURF_LAYER : 0
+
+// The shadow of somebody on raised hands lies on the floor, under those who carry them.
+/obj/effect/dance_rig/face(new_dir)
+	..()
+	var/lift = dancer.crowd_lift()
+	shadow.layer -= lift
+	shadow.appearance_flags = lift ? KEEP_APART : 0
 
 /// Draws somebody on raised hands over everybody on their tile until this dance ends.
 /obj/effect/dance_rig/proc/surf_above()
