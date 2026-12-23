@@ -115,9 +115,9 @@ class WornGearTests(unittest.TestCase):
             self.assertIn(path, cargo_ok)
         self.assertNotIn('/obj/structure/engine', cargo_ok)
         self.assertIn('!ispath(path, /obj/machinery)', cargo_ok)
-        # A creature inside never travels, and links to other things stay behind.
+        # No creature inside travels but an animal in a rover trailer; links to other things stay behind.
         capture = proc(GENERIC, '/proc/region_travel_generic_capture')
-        self.assertIn('if(ismob(A)) return null', capture)
+        self.assertIn('if(ismob(A) && !beast) return null', capture)
         self.assertIn('I.persistence_runtime_var(key)', capture)
         # Temporary fields (process bookkeeping such as abandonment_index) never travel.
         self.assertIn('!issaved(I.vars[key])', proc(GENERIC, '/proc/region_travel_generic_fields_of'))

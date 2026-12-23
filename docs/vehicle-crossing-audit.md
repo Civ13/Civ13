@@ -149,7 +149,9 @@ generations. Run the coordinator once with the existing database and both:
 
 The directory names must match the full enrolled roster. An uncommitted
 newest slot, conflicting vehicle identities, or an epoch mismatch blocks
-the entire import. A repeated import cannot roll back generations. Set
+the entire import. A repeated import cannot roll back generations. Key files
+saved on Windows have CRLF line ends; the checks accept them as they are, so
+copy the stores without converting anything. Set
 `"vehicle_lock_handoffs": true` and regenerate managed region configs; when
 the agents restart, each agent then receives only its own local key-store
 path. Standalone Persistence agents use `--vehicle-lock-root`. Do not
