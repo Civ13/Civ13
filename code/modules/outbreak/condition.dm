@@ -429,7 +429,7 @@
 		H.outbreak_sheet()
 	return TRUE
 
-/mob/living/human/var/tmp/obj/screen/outbreak_condition/outbreak_words = null
+/mob/living/human/var/tmp/obj/screen/outbreak_condition/outbreak_words = null // owned
 
 /// Brings the words on the screen up to date.
 /mob/living/human/proc/outbreak_show_condition()
