@@ -9,8 +9,13 @@ projection includes player takeover guards and distinguishes bridge actions
 from human input. These checks verify source projections.
 """
 import hashlib
+import json
+from pathlib import Path
 import re
 
+# Compile and runtime receipts follow the canonical compiler pin.
+PINNED_BYOND = json.loads((Path(__file__).resolve().parents[2] / "tools/byond/version.json").read_text(encoding="utf-8"))["version"]
+PINNED_BUILD = tuple(int(part) for part in PINNED_BYOND.split("."))
 FEATURE = "CIV13_GAMEPLAY_BRIDGE"
 MARKER = "CIV13_GAMEPLAY_WAIT_GUARDS"
 PATHS = ("code/_helpers/mobs.dm", "code/game/turfs/floor_attackby.dm",
@@ -21,7 +26,8 @@ DISABLED_SHA256 = {
  PATHS[2]: "3cf880f43b2eaf4c2d436299cd2598e63c4aff46b738eca2b4debca12a9657c3",
  PATHS[3]: "95c1f401ed1728e2257b0220c0b4ae9895cfcca817bfb347d07cb945d2a87b02",
 }
-CLIENT_FILES = ("code/modules/client/client_procs.dm", "code/modules/client/movement.dm")
+CLIENT_FILES = ("code/modules/client/client_procs.dm", "code/modules/client/movement.dm",
+                "code/modules/persistence/region_relay.dm")
 
 
 def isolate_client_new(source):

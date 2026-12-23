@@ -14,7 +14,7 @@ import tarfile
 import tempfile
 
 from prepare_native import git, isolated_startup, selected_files
-from gather_context import CLIENT_FILES, PATHS, verify_disabled, isolate_client_new
+from gather_context import CLIENT_FILES, PATHS, PINNED_BYOND, verify_disabled, isolate_client_new
 from wait_overlay import unguarded_source
 
 PROFILES = ("stock", "disabled", "enabled", "gather_stock", "gather_disabled", "gather_enabled")
@@ -104,7 +104,7 @@ def prepare(root, output, expected):
 
 
 def verify_log(text, returncode):
-    if returncode != 0 or not re.search(r"compiler version\s+516\.1681\b", text):
+    if returncode != 0 or not re.search(r"compiler version\s+" + re.escape(PINNED_BYOND) + r"\b", text):
         raise ValueError("wrong compiler or compilation failed")
     if not re.search(r"\b0 errors,\s*0 warnings\b", text):
         raise ValueError("compiler errors/warnings or incomplete log")
@@ -125,7 +125,7 @@ def run(root, output, expected, byond_bin):
         if log.stat().st_size > 2097152:
             raise ValueError("compiler log exceeded review bound")
         verify_log(log.read_text(encoding="utf-8", errors="replace"), result.returncode)
-    return {"commit": expected, "compile": "passed", "byond": "516.1681",
+    return {"commit": expected, "compile": "passed", "byond": PINNED_BYOND,
             "profiles": list(PROFILES), "errors": 0, "warnings": 0, "runtime": "not_run"}
 
 
