@@ -75,6 +75,10 @@
 				corner_sw = C
 			if(4)
 				corner_nw = C
+	proc/plain_daylight() // TRUE on streamed ground only
+		return FALSE
+	proc/plain_daylight_colour()
+		return list(1, 1, 1)
 	proc/get_window_coeff()
 		return 1
 /turf/floor/plating

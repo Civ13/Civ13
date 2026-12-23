@@ -96,6 +96,8 @@
 		icon_state = "grass[pick("0","1","2","3")]"
 		deadicon_state = "dead_grass[pick("0","1","2","3")]"//Rad stuff what to turn into
 		..()
+		if (ground_placing)
+			return // drawn a square at a time (streamed_ground.dm)
 		spawn(4)
 			if (src)
 				update_icon()
@@ -112,6 +114,8 @@
 	initial_flooring = /decl/flooring/carpet
 	New()
 		..()
+		if (ground_placing)
+			return // drawn a square at a time (streamed_ground.dm)
 		spawn(4)
 			if (src)
 				update_icon()

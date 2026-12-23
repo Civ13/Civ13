@@ -77,9 +77,12 @@ var/global/floor_icon_updates_deferred = TRUE
 
 /// Replaces this floor's flooring with newflooring and updates its look.
 /turf/floor/proc/set_flooring(var/decl/flooring/newflooring)
+	if (ground_placing)
+		flooring = newflooring // new ground has nothing to clear; it is drawn a square at a time (streamed_ground.dm)
+		return
 	make_plating(defer_icon_update = TRUE)
 	flooring = newflooring
-	if (!floor_icon_updates_deferred)
+	if (!floor_icon_updates_deferred && !ground_placing)
 		update_icon(1)
 	levelupdate()
 

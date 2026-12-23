@@ -156,3 +156,5 @@
 				overlay.needs_update = TRUE
 				lighting_update_overlays += overlay
 			#endif
+		else if (streamed_ground && (delta_r > 0 || delta_g > 0 || delta_b > 0))
+			streamed_ground.light_tile(T) // ground_daylight.dm
