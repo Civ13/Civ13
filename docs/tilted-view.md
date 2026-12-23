@@ -141,8 +141,9 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
   a room lies behind it. Outside, the building or wall that would hide the player goes down. What hangs on such a wall goes
   with it (`wall_gone()`).
 - In an indoor hall that is open to its roof, what stands on the viewer's side of its open floor goes down, by whole rows
-  (`hall_behind()`), and so does a corner between two such sides. Everything that hides none of that floor shows whole, with who
-  and what is on it (`hall_look()`). Somebody under a walkway across the hall is still in it (`hall_tile()`); a room under a
+  (`hall_behind()`), and so does a corner between two such sides. The rooms and walls before its galleries go too, so that the
+  whole front opens in one line and shows what is under them; `read_hall()` finds the floor there. The galleries themselves, and everything
+  else that hides none of the open floor, show whole, with who and what is on them (`hall_look()`). Somebody under a walkway across the hall is still in it (`hall_tile()`); a room under a
   gallery is a room of its own.
 - A storey that is cut away, or comes back, fades in half a second with its people, lamps and furniture (`fade.dm`). What fades
   out stays in the list it was in until it is gone, and turns with the rest. A fade runs beside the picture's own movement, so a
