@@ -208,6 +208,25 @@ class NewBranchComparisonTests(unittest.TestCase):
                 with patch.object(refs,'MAX_MERGE_FRONTIER',1),self.assertRaisesRegex(ValueError,'frontier exceeds bound'):
                     refs.new_branch_comparison(merged,payload,cwd=clone)
 
+    def test_reused_branch_deepens_until_the_old_common_ancestor_is_proven(self):
+        # A deleted branch name pushed again after taking in master: only the merge is new,
+        # and its two sides meet well below the pushed chain.
+        with branch_fixture() as f:
+            f['run']('checkout','-qb','advanced-main',f['base'])
+            for number in range(6):f['run']('commit','-q','--allow-empty','-m','main %d'%number)
+            main=f['run']('rev-parse','HEAD')
+            f['run']('merge','--no-ff','-qm','take in the old branch',f['head'])
+            merged=f['run']('rev-parse','HEAD');clone=f['folder']/'reused-clone'
+            f['run']('clone','-q','--depth=1',f['origin'].as_uri(),str(clone))
+            payload=f['payload']([merged]);payload.update(after=merged,head_commit=dict(id=merged))
+            with patch.object(refs,'INITIAL_ATLAS_DEPTH',3),patch.object(refs,'INTERMEDIATE_ATLAS_DEPTH',9),patch.object(refs,'git',wraps=refs.git) as calls:
+                proof=refs.new_branch_comparison(merged,payload,fetch=True,cwd=clone)
+            self.assertEqual(proof['base'],f['base'])
+            self.assertEqual(proof['frontier'],sorted([f['head'],main]))
+            depths=[a for c in calls.call_args_list if c.args[0]=='fetch' for a in c.args if a.startswith('--depth')]
+            self.assertEqual(depths,['--depth=2','--depth=3','--depth=9'])
+            self.assertEqual(f['run']('rev-parse','HEAD',cwd=clone),merged)
+
     def test_criss_cross_common_ancestor_ambiguity_still_requires_explicit_base(self):
         with branch_fixture() as f:
             tree=f['run']('rev-parse',f['base']+'^{tree}')
