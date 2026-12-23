@@ -145,6 +145,8 @@
 /turf/Enter(atom/movable/mover as mob|obj, atom/forget as mob|obj|turf|area)
 	if (!persistence_movement_allowed(mover, src))
 		return FALSE
+	if (streamed_ground && !streamed_ground.may_enter(mover, src))
+		return FALSE
 	if (vehicle_transforming && !QDELETED(vehicle_transforming) && !isobserver(mover))
 		return FALSE
 	if (movement_disabled && usr.ckey != movement_disabled_exception)
@@ -286,6 +288,11 @@ var/const/enterloopsanity = 100
 
 /turf/New()
 	..()
+	// Streamed ground (streamed_ground.dm) keeps its own tiles.
+	if (ground_placing)
+		if (contents.len)
+			levelupdate()
+		return
 	for (var/atom/movable/AM as mob|obj in src)
 		spawn( FALSE )
 			Entered(AM)

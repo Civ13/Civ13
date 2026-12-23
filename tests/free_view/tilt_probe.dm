@@ -565,31 +565,37 @@ var/tilt_runtime_error = FALSE
 	flat_plane.straight_x = 400
 	flat_plane.straight_y = 500
 	flat_plane.straight_eye = flat_plane.straight_middle()
-	for (var/top in list(0, 90, 270))
-		flat_plane.quarter = top
-		var/list/angles = list(-40, -10, 25)
-		flat_plane.straight_angles = null
-		var/list/grounds = flat_plane.straight_grounds(angles)
-		var/list/plane = flat_plane.straight_plane(grounds)
-		var/image/I = image('icons/obj/items.dmi', thing, "hammer")
-		I.plane = TILT_PLANE
-		var/list/own = list()
-		for (var/k = 1 to 3)
-			own += free_view_upright(angles[k], 0, null, TILT_SQUASH, 70)
-		var/list/drawn = flat_plane.straight_matrices(I, own, grounds)
-		var/list/from = free_view_screen_offset(18 * 32 + 5 - flat_plane.straight_eye[1], 11 * 32 - 3 - flat_plane.straight_eye[2], top)
-		for (var/k = 1 to 3)
-			var/same = TRUE
-			for (var/list/point in list(list(0, 0), list(16, -16), list(-9, 14)))
-				var/list/on_ground = tilt_point(own[k], point[1], point[2])
-				var/list/turned = tilt_point(grounds[k], on_ground[1] + from[1], on_ground[2] + from[2])
-				var/list/put = tilt_point(drawn[k], point[1], point[2])
-				put = tilt_point(plane[k], put[1] + from[1], put[2] + from[2])
-				if (!tilt_near(turned, put))
-					same = FALSE
-			tilt_check(same, "with [top] at the top and [angles[k]] off, a picture is where a turned plane would have it")
-			var/matrix/P = plane[k]
-			tilt_check(P.a == 1 && !P.b && !P.d && P.e == 1, "and its plane is only moved")
+	for (var/across in list(32, 64))
+		thing.bound_width = across
+		for (var/top in list(0, 90, 270))
+			flat_plane.quarter = top
+			var/list/angles = list(-40, -10, 25)
+			flat_plane.straight_angles = null
+			var/list/grounds = flat_plane.straight_grounds(angles)
+			var/list/plane = flat_plane.straight_plane(grounds)
+			var/image/I = image('icons/obj/items.dmi', thing, "hammer")
+			I.plane = TILT_PLANE
+			var/list/own = list()
+			for (var/k = 1 to 3)
+				own += free_view_upright(angles[k], 0, null, TILT_SQUASH, 70)
+			var/list/drawn = flat_plane.straight_matrices(I, own, grounds)
+			var/list/from = free_view_screen_offset(18 * 32 + 5 - flat_plane.straight_eye[1], 11 * 32 - 3 - flat_plane.straight_eye[2], top)
+			var/list/corner_off = flat_plane.wide_corner(thing)
+			from[1] += corner_off[1]
+			from[2] += corner_off[2]
+			for (var/k = 1 to 3)
+				var/same = TRUE
+				for (var/list/point in list(list(0, 0), list(16, -16), list(-9, 14)))
+					var/list/on_ground = tilt_point(own[k], point[1], point[2])
+					var/list/turned = tilt_point(grounds[k], on_ground[1] + from[1], on_ground[2] + from[2])
+					var/list/put = tilt_point(drawn[k], point[1], point[2])
+					put = tilt_point(plane[k], put[1] + from[1], put[2] + from[2])
+					if (!tilt_near(turned, put))
+						same = FALSE
+				tilt_check(same, "with [top] at the top and [angles[k]] off, a picture of a thing [across] wide is where a turned plane would have it")
+				var/matrix/P = plane[k]
+				tilt_check(P.a == 1 && !P.b && !P.d && P.e == 1, "and its plane is only moved")
+	thing.bound_width = 32
 	var/list/between = free_view_between(list(tilt_ground(0), tilt_ground(20), tilt_ground(30)), 4)
 	var/matrix/half = between[3]
 	var/matrix/first_turn = tilt_ground(0)
@@ -763,6 +769,62 @@ var/tilt_runtime_error = FALSE
 		V.depth_zero = view_depth_key(V.centre, V.depth_bearing)
 		worst = max(worst, abs(layers[k] - V.tilt_layer(far_lamp, 1, TILT_THINGS)))
 	tilt_check(worst < TILT_PART / 10, "a picture's order runs with the turn (off by [worst])")
+	// A desk over two tiles, on a raised floor.
+	var/mob/living/walker_at = new(locate(25, 21, 1))
+	var/obj/structure/concert/decks/desk = new(locate(24, 20, 1))
+	var/sunk = 0
+	var/buried = 0
+	for (var/bearing in list(-100, -57, -46, 0, 40, 90, 130, 145, 180, 225))
+		V.depth_bearing = bearing
+		V.depth_zero = view_depth_key(V.centre, bearing)
+		for (var/turf/T in list(desk.loc, locate(25, 20, 1)))
+			if (V.standing_layer(desk) <= V.tilt_layer(T, 0, TILT_TOP))
+				sunk++
+		// Who works at it from the north, seen from behind. More from the side they stand beside its picture.
+		if (cos(bearing) > -0.7)
+			continue
+		for (var/x in list(24, 25))
+			walker_at.loc = locate(x, 21, 1)
+			if (V.standing_layer(desk) >= V.tilt_layer(walker_at, 0, TILT_CREATURES))
+				buried++
+	tilt_check(!sunk, "a desk two tiles wide is over the floor of both from every side ([sunk])")
+	tilt_check(!buried, "and under who stands before it ([buried])")
+	V.order_begin(list(0))
+	var/image/desk_pic = image(null, desk)
+	desk_pic.plane = TILT_PLANE
+	desk_pic.layer = V.tilt_layer(desk, 0, TILT_THINGS)
+	worst = 0
+	for (var/start in list(-100, -10, 80, 170))
+		var/list/way = list(0, 15, 30, 45)
+		V.quarter = start
+		V.order_begin(way)
+		V.order_bring(desk_pic)
+		worst = max(worst, abs(desk_pic.layer - V.tilt_layer(desk, 0, TILT_THINGS)))
+		layers = V.order_layers(desk_pic, way)
+		var/end_bearing = V.depth_bearing
+		var/end_zero = V.depth_zero
+		for (var/k = 1 to way.len)
+			V.depth_bearing = start + way[k]
+			V.depth_zero = view_depth_key(V.centre, V.depth_bearing)
+			worst = max(worst, abs(layers[k] - V.tilt_layer(desk, 0, TILT_THINGS)))
+		V.depth_bearing = end_bearing
+		V.depth_zero = end_zero
+	tilt_check(worst < TILT_PART / 10, "all through a turn (off by [worst])")
+	// The client hangs pictures from the lower left corner on the screen of all the tiles a thing covers.
+	var/list/hangs = list()
+	for (var/side in list(0, 90, 180, 270))
+		V.quarter = side
+		hangs += json_encode(V.wide_corner(desk))
+	tilt_check(jointext(hangs, " ") == "\[0,0] \[0,0] \[-32,0] \[0,-32]", "and is drawn on its own tiles from each side ([jointext(hangs, " ")])")
+	var/image/on_tiles = V.model_picture(desk, tilt_model(desk))[FREE_PIC_IMAGE]
+	V.quarter = 0
+	var/image/unturned = V.model_picture(desk, tilt_model(desk))[FREE_PIC_IMAGE]
+	tilt_check(on_tiles.pixel_w == unturned.pixel_w && on_tiles.pixel_z == unturned.pixel_z + 32, "its picture too")
+	V.quarter = 0
+	V.order_leg = null
+	V.order_begin(leg)
+	qdel(desk)
+	qdel(walker_at)
 	V.leg_nodes = null
 	V.order_leg = null
 	// Someone who walks. The floor pieces of an upper storey are in the same order as they are.

@@ -112,6 +112,24 @@
 		return
 	var/atom/A = I.loc
 	I.layer -= (A.x * order_shift[1] + A.y * order_shift[2] + order_shift[3]) * TILT_ROW
+	if (order_is_wide(A))
+		var/s = sin(depth_bearing)
+		var/c = cos(depth_bearing)
+		I.layer += (order_wide_rows(A, s, c) - order_wide_rows(A, s - order_shift[1], c - order_shift[2])) * TILT_ROW
+
+/// Returns whether A covers more than the tile it is on.
+/proc/order_is_wide(atom/A)
+	if (!ismovable(A))
+		return FALSE
+	var/atom/movable/AM = A
+	return AM.bound_width > 32 || AM.bound_height > 32
+
+/// Returns how many rows nearer than its own tile the nearest tile that A covers is, where s and c are the sine and cosine of the bearing. It goes by that one, or the raised floor there would be drawn over it.
+/proc/order_wide_rows(atom/A, s, c)
+	if (!order_is_wide(A))
+		return 0
+	var/atom/movable/AM = A
+	return max(0, (1 - AM.bound_width / 32) * s) + max(0, (1 - AM.bound_height / 32) * c)
 
 /// Returns how many rows nearer than its own tile the tile is that A has just left, while it is drawn on its way from there (straight_slide), where s and c are the sine and cosine of the bearing; 0 when it comes nearer or stands. Until it arrives it goes by that tile, or the floor of it would be drawn over its legs.
 /proc/order_slide_rows(atom/A, s, c)
@@ -132,10 +150,13 @@
 	if (!steps)
 		return null
 	var/list/slide = straight_slide_of(A)
+	var/wide = order_is_wide(A)
 	. = list()
 	for (var/k = 1 to steps.len)
 		var/list/step = steps[k]
 		var/layer = I.layer - ((A.x - order_x) * step[1] + (A.y - order_y) * step[2]) * TILT_ROW
+		if (wide)
+			layer += (order_wide_rows(A, sin(depth_bearing) + step[1], cos(depth_bearing) + step[2]) - order_wide_rows(A, sin(depth_bearing), cos(depth_bearing))) * TILT_ROW
 		if (slide && straight_slide_left(slide, free_view_step_at(each, k - 2))) // up to the first step after it has arrived
 			layer += order_slide_rows(A, sin(depth_bearing) + step[1], cos(depth_bearing) + step[2]) * TILT_ROW
 		. += layer

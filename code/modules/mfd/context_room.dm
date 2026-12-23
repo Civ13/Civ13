@@ -186,7 +186,8 @@
 		"size" = T.len,
 		"exits" = exits,
 		"fixtures" = things,
-		"plan" = storey_plan_indoors(owner))
+		"plan" = storey_plan_indoors(owner),
+		"home" = !!streamed_ground)
 
 /obj/context_room_survey/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	if (page != "ROOM" || user != owner)
@@ -214,6 +215,8 @@
 			return null
 		if ("plan")
 			return storey_plan_open(owner)
+		if ("home")
+			return safehouse_open(owner)
 	return "Nothing answers."
 
 #undef CONTEXT_ROOM_REFRESH
