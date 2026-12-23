@@ -121,6 +121,9 @@
 			return null
 	var/height = A.altitude
 	var/turf/T = bailout_landing(H)
+	// Out of the seat first, or they would still be strapped to it from the ground.
+	if (H.buckled)
+		H.buckled.user_unbuckle_mob(H)
 	H.forceMove(T)
 	// Off an aircraft in the sky, back on the ground storey (aircraft_surface_flight.dm).
 	aloft_unmark(H)
