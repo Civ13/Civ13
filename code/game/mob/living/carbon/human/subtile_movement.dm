@@ -34,6 +34,10 @@
 	// The slide human_tile_slide_queue starts at the end of this tick.
 	var/tmp/human_tile_slide_pending_time = 0
 	var/tmp/human_tile_slide_pending_flags = 0
+	// A second leg after it, from these offsets, for the rest of a step (vehicle_carry_crossed).
+	var/tmp/human_tile_slide_pending_rest = 0
+	var/tmp/human_tile_slide_pending_mid_w = 0
+	var/tmp/human_tile_slide_pending_mid_z = 0
 	// The attack lunge drawn after that slide (queue_attack_lunge).
 	var/tmp/human_tile_lunge_pending = FALSE
 	var/tmp/human_tile_lunge_x = 0
@@ -370,6 +374,7 @@ var/global/list/human_tile_slides_pending = null
 /// Starts this body's pixel_w/pixel_z slide to 0 over time at the end of the tick, replacing one queued earlier in the tick.
 /mob/living/human/proc/human_tile_slide_queue(time)
 	human_tile_slide_pending_time = time
+	human_tile_slide_pending_rest = 0
 	human_tile_slide_pending_flags = own_step_animate_flags()
 	LAZYINITLIST(human_tile_slides_pending)
 	human_tile_slides_pending[src] = TRUE
@@ -393,7 +398,12 @@ var/global/list/human_tile_slides_pending = null
 		if (!istype(H))
 			continue
 		if (H.human_tile_slide_pending_time > 0)
-			animate(H, pixel_w = 0, pixel_z = 0, time = H.human_tile_slide_pending_time, flags = H.human_tile_slide_pending_flags)
+			if (H.human_tile_slide_pending_rest > 0)
+				animate(H, pixel_w = H.human_tile_slide_pending_mid_w, pixel_z = H.human_tile_slide_pending_mid_z, time = H.human_tile_slide_pending_time, flags = H.human_tile_slide_pending_flags)
+				animate(pixel_w = 0, pixel_z = 0, time = H.human_tile_slide_pending_rest)
+				H.human_tile_slide_pending_rest = 0
+			else
+				animate(H, pixel_w = 0, pixel_z = 0, time = H.human_tile_slide_pending_time, flags = H.human_tile_slide_pending_flags)
 			H.human_tile_slide_pending_time = 0
 		// A fall or stand-up after the slide's replace and before the lunge, which its ANIMATION_END_NOW would end (body_motion_posture_change).
 		if (H.body_motion_posture_kind)
@@ -465,6 +475,30 @@ var/global/list/human_tile_slides_pending = null
 	if (istype(puller) && puller.human_tile_walking_step && puller.human_tile_walk_time > 0)
 		time = puller.human_tile_walk_time
 	human_tile_step_slide((x - old_loc.x) * 32, (y - old_loc.y) * 32, time)
+
+/// Takes back over one tick the tile a vehicle carrying this body just crossed (/datum/vehicle_offset/proc/carried_crossed), keeping a step's slide.
+/mob/living/human/vehicle_carry_crossed(dx, dy)
+	if (client || !human_tile_slide_owned)
+		return
+	var/tick = world.tick_lag
+	var/lag_x = 0
+	var/lag_y = 0
+	var/left_time = 0
+	if (isnum(human_tile_slide_start) && human_tile_slide_time > 0)
+		left_time = human_tile_slide_time - slide_elapsed(human_tile_slide_start, human_tile_slide_start_tod)
+		if (left_time > 0)
+			var/left = left_time / human_tile_slide_time
+			lag_x = -human_tile_slide_dx * left
+			lag_y = -human_tile_slide_dy * left
+	pixel_w = round(lag_x - dx, 0.01)
+	pixel_z = round(lag_y - dy, 0.01)
+	human_tile_slide_queue(tick)
+	if (left_time > tick)
+		// The step goes on after the tick from where it has got to by then.
+		var/kept = 1 - tick / left_time
+		human_tile_slide_pending_mid_w = round(lag_x * kept, 0.01)
+		human_tile_slide_pending_mid_z = round(lag_y * kept, 0.01)
+		human_tile_slide_pending_rest = left_time - tick
 
 /mob/living/human/knockback_drawn(atom/old_loc)
 	human_tile_moved(old_loc)

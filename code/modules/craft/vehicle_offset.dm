@@ -289,6 +289,7 @@ var/global/list/vehicle_offset_riders = list()
 			if (stepped)
 				crossings++
 				next += (next > 0) ? -VEHICLE_OFFSET_TILE : VEHICLE_OFFSET_TILE
+				carried_crossed(way)
 			else
 				next = (next > 0) ? VEHICLE_OFFSET_HALF - 1 : -VEHICLE_OFFSET_HALF
 				blocked_dir = way
@@ -300,6 +301,19 @@ var/global/list/vehicle_offset_riders = list()
 			oy = next
 		if (d)
 			d -= part
+
+// At a crossing everything aboard gets the next tile and an offset a tile back in one tick.
+// Dream Seeker puts a NO_STEPS body (a clientless person or animal drawn by its own
+// slides) on the new tile at once but still eases its offset over the tick, so the crew
+// was drawn up to a tile ahead of the deck, half a tile in the middle frame (all modes
+// video, Deep Crew boat). Their pixel offset takes that back over the same tick.
+/// Draws the carried NO_STEPS bodies back by the tile the vehicle just crossed in dir, closing over one tick.
+/datum/vehicle_offset/proc/carried_crossed(dir)
+	var/dx = (dir & EAST) ? VEHICLE_OFFSET_TILE : ((dir & WEST) ? -VEHICLE_OFFSET_TILE : 0)
+	var/dy = (dir & NORTH) ? VEHICLE_OFFSET_TILE : ((dir & SOUTH) ? -VEHICLE_OFFSET_TILE : 0)
+	for (var/mob/living/L in carried)
+		if (!QDELETED(L) && !L.client && L.animate_movement == NO_STEPS)
+			L.vehicle_carry_crossed(dx, dy)
 
 // Walking on a moving deck. Anything carried that moved by itself since the
 // last draw (a person walking, a crate shoved) keeps where it went: its own
