@@ -1064,16 +1064,17 @@ var/tilt_runtime_error = FALSE
 		for (var/list/piece in D.raised_pieces(window_at, D.cuts[doorway]))
 			if (piece[8])
 				pane += list(piece)
+		// The first overlay of a face is what the wall is built of (walls_raised.dm).
 		var/image/face = own[1][1]
 		if (gone)
 			tilt_check(own.len == 1 && own[1][4] == TILT_DOOR && face.override && face.icon_state == door.icon_state, "in a wall that is cut away a door stands by itself")
 			tilt_check(!round_it.len && ("right" in beside_it), "between the ends of what is left of the wall ([round_it.len], [json_encode(beside_it)])")
 			var/image/sill = pane[1][1]
-			tilt_check(pane.len == 3 && !sill.overlays.len, "which runs on under a window, up to the door ([pane.len])")
+			tilt_check(pane.len == 3 && sill.overlays.len == 1, "which runs on under a window, up to the door ([pane.len])")
 		else
 			tilt_check(own.len == 1 && !own[1][8] && face.override, "a shut door in a whole wall is drawn with the wall")
 			var/image/front = round_it[1][1]
-			tilt_check(round_it[1][4] == TILT_STOREY && front.overlays.len == 1 && !("right" in beside_it), "which joins the wall beside it ([json_encode(beside_it)])")
+			tilt_check(round_it[1][4] == TILT_STOREY && front.overlays.len == 2 && !("right" in beside_it), "which joins the wall beside it ([json_encode(beside_it)])")
 	for (var/turf/T in block(locate(2, 27, 1), locate(6, 27, 1)))
 		D.cuts[T] = 99
 	tilt_check(D.door_way(door) == SOUTH, "a door faces across its wall ([dir2text(D.door_way(door))])")

@@ -311,3 +311,9 @@ Art by Fable 5.2 in `vehicle_maintenance.dmi`: items `snow_chains`, `mud_tyre`, 
   "Fix everything I can" repairs before it inspects.
 - Probe: `tests/lander_upkeep/probe.dm`. The orbit world probe's two cargo
   rocket failures are pre-existing on master.
+
+## Hitting people, alarms and siphoning
+
+- **Bodies** (`vehicle_hits.dm`): `hit_body()` works out the force from the gear and the weight (`hit_force()`, 1 for a car in first gear) and `mob/living/vehicle_blow()` turns it into a stagger, a knock-down or being run over. `clear_way()` then moves the body, or a loose item, beside the vehicle's lane, because whatever is on a frame's tile rides along. Cars, tanks and ships call it, also when they turn over somebody; motorcycles and carriages share the stagger and the knock-down. Nothing that is hit is deleted.
+- **Car alarm** (`vehicle_theft.dm`): `break_in()` is called wherever glass gets broken by hand. `ring_alarm()` repeats on a timer until the time is up, the engine runs or the battery is flat.
+- **Siphoning** (`vehicle_theft.dm`): the verb **Siphon Fuel**, and in an Outbreak world also a click with an open vessel. Both call `vehicle_siphon()`.

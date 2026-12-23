@@ -547,6 +547,7 @@ RECIPE: /material/electronics/,ILS localizer,/obj/structure/ils/localizer,10,200
 RECIPE: /material/electronics/,ILS glide slope antenna,/obj/structure/ils/glideslope,8,200,1,1,none,126,0,0,8,null
 RECIPE: /material/electronics/,aircraft transponder,/obj/item/aircraft_transponder,3,150,0,1,none,0,0,0,8,null
 RECIPE: /material/electronics/,control tower console,/obj/structure/control_tower,12,250,1,1,none,0,0,0,8,null
+RECIPE: /material/electronics/,car alarm,/obj/item/car_alarm,2,80,0,1,electrical,205,0,0,8,null
 RECIPE: /material/electronics/,mobile phone,/obj/item/weapon/telephone/mobile,20,100,0,1,none,212,0,0,8,null
 RECIPE: /material/electronics/,smartphone,/obj/item/weapon/telephone/mobile/smartphone,15,100,0,1,none,235,0,0,8,null
 RECIPE: /material/electronics/,LED panel,/obj/structure/lamp/lamp_big/led,2,55,0,1,electrical,235,0,0,8,null

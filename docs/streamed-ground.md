@@ -67,6 +67,12 @@ unless the map says otherwise, 0 for never). It fills as its ground loads or as 
 
 A container that was destroyed does not come back.
 
+## Vehicles
+
+A frame vehicle belongs to the square its axis stands on, and is written there whole by the vehicle codec that moves vehicles
+between regions (`ground_vehicles.dm`, `extraction/vehicle_codec.dm`), with what lies in it. Its parts on a neighbouring
+square are left out of that square's record. It is built again when that square loads.
+
 ## Safehouses
 
 Players claim a building, ask others in and give it up on the [Safehouse display](vehicle-mfd.md#safehouse). A mode can

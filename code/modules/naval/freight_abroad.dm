@@ -722,10 +722,12 @@
 					picker_option("By truck", "One member drives one of your faction's trucks, and takes up to [AWAY_HAUL_BALES] bales you want driven to that land. The truck can be damaged or lost on the way.", /obj/item/vehicle_key, value = "truck"))
 				if (takes_ships)
 					ways += list(picker_option("By ship", "One member sails the ship built for your faction that lies at this post, and takes up to [AWAY_HAUL_BALES] bales you want shipped to that land. The ship can be damaged or lost on the way.", /obj/structure/hull_tiller, value = "ship"))
+				if (away_faction_plane(H.civilization))
+					ways += list(picker_option("By plane", "One member flies a plane built for your faction to a runway in that land, and takes up to [AWAY_HAUL_BALES] bales you want flown there. The plane can be damaged or lost on the way.", /obj/item/vehicleparts/wheel/modular/aircraft, value = "plane"))
 				how = pick_option(H, "How should they carry the bale for [C.address]?", "Freight for other lands", ways)
 				if (!how || QDELETED(C) || C.loc != src || !menu.current())
 					return
-			if (!order_abroad(H, C, how == "truck", how == "ship"))
+			if (!order_abroad(H, C, how == "truck", how == "ship", how == "plane"))
 				to_chat(H, SPAN_WARNING("They were not asked: [freight_refusal]."))
 			else
 				to_chat(H, C.ordered_by ? SPAN_NOTICE("Members of [C.ordered_by] who may travel are asked to carry the bale for [C.address][C.way_text()].") : SPAN_NOTICE("Nobody is asked to carry the bale for [C.address] any more."))

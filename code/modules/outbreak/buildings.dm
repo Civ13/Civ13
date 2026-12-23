@@ -6,6 +6,8 @@
 /datum/zombie_city_building
 	/// OUTBREAK_LOCKED and so on (outbreak/homes.dm).
 	var/marks = 0
+	/// What wall_style() says of it, once that was asked (outbreak/homes.dm).
+	var/list/look = null
 
 /datum/zombie_city_generator/block/choose_kind(district, lot_width)
 	var/roll = rng.between(1, 100)

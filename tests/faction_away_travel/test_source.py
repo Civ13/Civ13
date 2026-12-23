@@ -43,6 +43,12 @@ class FactionAwayTravelSource(unittest.TestCase):
             self.assertNotIn(shortcut, sailing)
         self.assertIn('answer["away_ship"] = TRUE', read('code/modules/persistence/shard_group.dm'))
 
+    def test_a_plane_is_flown_as_a_player_flies_it(self):
+        flying = read('code/modules/agent_control/faction_away_flying.dm')
+        for shortcut in ('forceMove(', 'air_cross(', 'escrow_depart(', 'begin_escrow(', 'flight_height ='):
+            self.assertNotIn(shortcut, flying)
+        self.assertIn('answer["away_plane"] = TRUE', read('code/modules/persistence/shard_group.dm'))
+
     def test_the_trip_is_saved_and_travels(self):
         self.assertIn('/mob/living/human/var/list/away_errand', self.travel)  # saved: not tmp
         record = read('code/modules/persistence/region_travel.dm')

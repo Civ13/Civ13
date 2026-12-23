@@ -72,6 +72,7 @@
 		/obj/structure/multiz,
 		/obj/structure/murder_hole,
 		/obj/structure/optable,
+		/obj/structure/outbreak_car,
 		/obj/structure/orbit_pod,
 		/obj/structure/orbit_truss,
 		/obj/structure/pelt_rug,
