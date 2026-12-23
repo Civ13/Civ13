@@ -1984,6 +1984,7 @@
 #include "code\modules\agent_control\agent_characters.dm"
 #include "code\modules\agent_control\agent_discord_bridge.dm"
 #include "code\modules\agent_control\agent_discord_entry.dm"
+#include "code\modules\agent_control\agent_discord_limbs.dm"
 #include "code\modules\agent_control\agent_discord_link.dm"
 #include "code\modules\agent_control\agent_discord_lobby.dm"
 #include "code\modules\agent_control\agent_discord_plan.dm"

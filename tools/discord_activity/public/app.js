@@ -30,7 +30,7 @@ function browse(url) {
 const coarse = matchMedia('(pointer: coarse)');
 const scene = new Scene(name => coarse.matches && spare(name));
 let painter = null, drawer = null, news = [], changed = false;
-try { painter = new Painter(canvas); painter.onRestored = () => { for (const sprite of scene.sprites.values()) painter.add(sprite); changed = true; }; }
+try { painter = new Painter(canvas); painter.onRestored = () => { for (const sprite of scene.pictures()) painter.add(sprite); changed = true; }; }
 catch {
   // No graphics chip to draw with: a worker draws each picture whole.
   drawer = new Worker('/draw.js', { type: 'module' });
@@ -84,7 +84,7 @@ new ResizeObserver(() => { changed = true; }).observe(canvas);
 
 function take(body) {
   if (body.reset) painter?.clear();
-  for (const sprite of body.sprites) { unpack(sprite); painter?.add(sprite); }
+  for (const sprite of [...body.sprites, ...(body.masks ?? [])]) { unpack(sprite); painter?.add(sprite); }
   if (drawer) news.push({ reset: body.reset, sprites: body.sprites, appearances: body.appearances });
   scene.apply(body, performance.now());
   changed = true;

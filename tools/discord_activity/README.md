@@ -42,6 +42,9 @@ Discord client -> Discord's proxy -> HTTPS tunnel -> server.mjs (127.0.0.1) -> e
   need scrolling. `commands.js` sorts the character's commands by topic: add a new command's
   id there, or it shows under "Other". Windows are the game's own pages in a
   sandboxed frame (`game-page.js`), because players can write what stands in them.
+- **Moving limbs**: walking, dancing, waving and work move arms and legs as in the game. The land names what somebody
+  wears and each movement of a piece ([agent_discord_limbs.dm](../../code/modules/agent_control/agent_discord_limbs.dm));
+  `limbs.js` cuts the clothes along the game's masks and moves the pieces. A device without WebGL 2 shows people standing.
 - **Sound**: frames name the sounds the character hears and what goes on and on (rain, a place's
   ambience); `sound.js` fetches the files from `/sound/` and plays them by distance and side. The
   menu has the volume. Thunder, music and the lobby's tunes are not played yet.

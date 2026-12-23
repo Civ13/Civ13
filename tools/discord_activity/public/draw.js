@@ -16,6 +16,8 @@ onmessage = ({ data: { news, dump } }) => {
     for (const sprite of sprites) (icons[sprite.icon - 1] ??= icon(sprite)).states.set(sprite.state, sprite);
     appearances.push(...more);
   }
-  const { width, height, rgba } = renderIngame({ ...dump, appearances, icons: [] }, icons);
+  const shown = appearances.slice();
+  for (const id of dump.still) shown[id - 1] = { ...shown[id - 1], alpha: 255 };
+  const { width, height, rgba } = renderIngame({ ...dump, appearances: shown, icons: [] }, icons);
   postMessage({ width, height, rgba, region: dump.region, center: dump.center }, [rgba.buffer]);
 };

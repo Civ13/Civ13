@@ -179,7 +179,7 @@ test('the page knows what lies under a pointer, and walks slide', async () => {
   await mkdir(path.join(root, 'page'));
   await writeFile(path.join(root, 'page', 'package.json'), '{"type":"module"}');
   await writeFile(path.join(root, 'page', 'ingame-render.js'), RENDER);
-  await copyFile(new URL('../../tools/discord_activity/public/scene.js', import.meta.url), path.join(root, 'page', 'scene.js'));
+  for (const name of ['scene.js', 'limbs.js']) await copyFile(new URL(`../../tools/discord_activity/public/${name}`, import.meta.url), path.join(root, 'page', name));
   const { Scene } = await import(pathToFileURL(path.join(root, 'page', 'scene.js')).href), s = new Scene();
   const solid = (icon, alpha = 255) => ({ icon, state: '', width: 32, height: 32, dirs: { 2: [0] }, delays: [100], loop: 0, pixels: [new Uint8Array(4096).fill(alpha)] });
   const look = (icon, layer, extra = {}) => ({ icon, icon_state: '', dir: 2, layer, plane: 0, alpha: 255, overlays: [], underlays: [], mouse_opacity: 1, ...extra });
@@ -438,4 +438,48 @@ test('a typed command finds the one meant, and say and me speak as in the game',
   assert.deepEqual(spoken('Me waves'), { do: 'emote', text: 'waves' });
   assert.equal(spoken('rest'), null);
   assert.equal(spoken('say'), null);
+});
+
+test('limbs go where the land sends them, and an outfit is cut along the masks', async () => {
+  const { cut, Limbs } = await import('../../tools/discord_activity/public/limbs.js');
+  const at = (x, y) => [1, 0, x, 0, 1, y], one = new Limbs();
+  const row = moves => ({ layer: 4, spot: [0, 0, 0], moves, facing: 2, pieces: [['head', 9, null], ['r_shin', 3, null]] });
+  // Straight there in 2 tenths, told 1 tenth late; through two stretches; round a gait of two keys.
+  one.apply(row([['head', 1, 1, 2, 'line'], ['torso', 0, 2, 4, 'ease'], ['r_shin', 0, 3, 1, 'loop', 1]]), [[at(8, 0)], [[...at(4, 0), 0.25], [...at(4, 8), 0.75]], [at(0, 0), at(0, 2)]], 1000);
+  assert.deepEqual(one.pieces.map(([part]) => part), ['r_shin', 'head']); // back to front
+  const spot = (part, now) => { const m = one.affine(part, now); return [m[2], m[5]]; };
+  assert.deepEqual([spot('head', 1000), spot('head', 1100), spot('head', 5000)], [[4, 0], [8, 0], [8, 0]]);
+  assert.deepEqual([spot('torso', 1050), spot('torso', 1250), spot('torso', 1400)], [[2, 0], [4, 4], [4, 8]]);
+  assert.deepEqual([spot('r_shin', 1000), spot('r_shin', 1050), spot('r_shin', 1100), spot('r_shin', 1200)], [[0, 2], [0, 1], [0, 0], [0, 2]]);
+  one.apply({ layer: 4, spot: [0, 0, 5], moves: [['head', 0, 1, 1, 'line'], ['r_shin', 0, 3, 0, 'line']] }, [[at(0, 0)], [], [at(0, 0)]], 1150);
+  assert.deepEqual([spot('head', 1150), spot('head', 1200)], [[8, 0], [4, 0]]); // from wherever it was
+  assert.equal(one.high, true);
+  assert.deepEqual([one.moving(1200), one.moving(1500)], [true, false]);
+
+  const pixels = seen => { const p = new Uint8Array(4096); for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) if (seen(x, y)) p.set([x, y, 0, 255], (y * 32 + x) * 4); return p; };
+  const shows = (p, x, y) => p[(y * 32 + x) * 4 + 3] > 0, whole = pixels(() => true), masks = () => whole;
+  const dress = cut(whole, null, 26, 2, masks), trousers = cut(whole, null, 0, 2, masks);
+  assert.deepEqual([shows(dress.r_thigh, 5, 25), shows(dress.r_thigh, 5, 26), shows(dress.r_skirt, 5, 25), shows(dress.r_skirt, 5, 26)], [false, true, true, false]);
+  assert.equal(trousers.r_skirt, undefined);
+  const wide = cut(whole, pixels((x, y) => y < 5), 28, 2, masks); // the forearms come from the picture without the skirt
+  assert.deepEqual([shows(wide.r_fore, 5, 6), shows(wide.torso, 5, 20), shows(wide.torso, 5, 21)], [false, true, false]);
+  assert.equal(cut(whole, null, 0, 4, part => part === 'fill' ? whole : new Uint8Array(4096)).fill[(3 * 32 + 10) * 4], 14); // side on, from in front of the arm
+});
+
+test('somebody whose limbs move is drawn in pieces, cut off at the water, and found by a click as ever', async () => {
+  const { Scene } = await import(pathToFileURL(path.join(root, 'page', 'scene.js')).href), s = new Scene();
+  const solid = (icon, state = '') => ({ icon, state, width: 32, height: 32, dirs: { 2: [0] }, delays: [100], loop: 0, pixels: [new Uint8Array(4096).fill(255)] });
+  const look = (alpha, more = {}) => ({ icon: 1, icon_state: '', dir: 2, layer: 4, plane: 0, alpha, overlays: [], underlays: [], mouse_opacity: 1, ...more });
+  const base_ = { region: [1, 1, 15, 15, 1], center: [8, 8], see_invisible: 0, plane_masters: [], me: 5, delta: 1, flat: 1, gone: [], sprites: [], appearances: [], cells: [] };
+  const masks = ['torso', 'lower', 'lower_wide', 'head', 'r_upper', 'r_fore', 'l_upper', 'l_fore', 'r_thigh', 'r_shin', 'l_thigh', 'l_shin', 'fill', 'shadow'].map(state => solid(0, state));
+  const body = { spot: [0, 0, 0], layer: 4, moves: [['torso', 0, 1, 0, 'line']], facing: 2, look: [2, 0, 0, 0], pieces: [['torso', 6, null], ['head', 9, null], ['gear', 10, null], ['r_held', 15, null, 3, 2]] };
+  s.apply({ ...base_, reset: 1, sprites: [solid(1)], appearances: [look(0), look(255, { underlays: [3] }), look(255)], cells: [[8, 8, 0, 0, 1, 0, 0, 5, 0]], masks, tracks: [[[1, 0, 3, 0, 1, 0]]], limbs: { 5: body }, wet: { 5: 8 } }, 0);
+  const drawn = s.list(0).filter(item => item.thing?.id === 5);
+  assert.equal(drawn.length, 5); // their own see-through picture, then trunk, head, what is on the head and in the hand
+  assert.deepEqual([drawn[1].draw.at(0)[2], drawn[2].draw.at(0)[2]], [3, 0]);
+  assert.ok(drawn.every(item => item.wet === 8));
+  assert.equal(s.cuts.length, 14 - 2); // thirteen pieces without a skirt's two, and the hat
+  assert.equal(s.under(7 * 32 + 5, 7 * 32 + 5, 0).id, 5);
+  s.apply({ ...base_, limbs: { 5: 0 }, wet: [] }, 10);
+  assert.equal(s.list(10).filter(item => item.thing?.id === 5).length, 1);
 });
