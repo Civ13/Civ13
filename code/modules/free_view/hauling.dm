@@ -1,9 +1,9 @@
 // The shafts of dumbwaiters on a tilted screen (multiz/storey_chutes.dm).
 //
 // A hatch is a box like other furniture. With another hatch over it, two guide posts and the ropes go on from its back to the
-// floor above, and while the rope runs the car is seen going up or down between them. It is drawn with the lower of the two
-// hatches, behind the box, so it comes out of the one and goes into the other. Where it passes a floor it fades out under it and
-// in over it, and it is only seen on the storeys that the player sees.
+// floor above, and while the rope runs the car is seen going up or down between them. It is drawn with the lowest hatch on its
+// way that the player sees, behind the box, so it comes out of the one and goes into the other. Where it passes a floor it fades
+// out under it and in over it, and it is only seen on the storeys that the player sees.
 
 #define SHAFT_WIDE 7 // pixels from the middle of the car to a post
 #define SHAFT_POST 2 // how thick a post is
@@ -15,7 +15,8 @@
 
 /image/free_view_picture
 	var/datum/dumbwaiter_trip/trip = null // for a picture of a dumbwaiter's car on its way: that way,
-	var/trip_part = 0 // and its place in the order of its tile (tilt_layer())
+	var/trip_part = 0 // its place in the order of its tile (tilt_layer()),
+	var/trip_over = 0 // and how many storeys over the lower hatch the one is that it is drawn with
 
 /// Returns how high over the floor of dumbwaiter hatch A its shaft goes on up, or 0 when no hatch is over it.
 /proc/tilt_shaft(obj/structure/closet/crate/dumbwaiter/A)
@@ -24,9 +25,18 @@
 			return TILT_STOREY
 	return 0
 
-/// Returns the trip whose car is drawn with hatch A, or null.
-/proc/tilt_trip(obj/structure/closet/crate/dumbwaiter/A)
-	return A.dumbwaiter_trip && A.dumbwaiter_trip.low == A.storey_fitting ? A.dumbwaiter_trip : null
+/// Returns the trip whose car is drawn with hatch A, or null. A player upstairs does not see the hatch where it starts, but one that it passes.
+/datum/free_view/proc/tilt_trip(obj/structure/closet/crate/dumbwaiter/A)
+	var/datum/dumbwaiter_trip/trip = A.dumbwaiter_trip
+	var/list/stations = A.dumbwaiter_stations()
+	for (var/obj/structure/closet/crate/dumbwaiter/D in stations)
+		trip = trip || D.dumbwaiter_trip
+	if (!trip || A.storey_fitting < trip.low || A.storey_fitting > trip.low + max(trip.from, trip.to_))
+		return null
+	for (var/obj/structure/closet/crate/dumbwaiter/D in stations)
+		if (D.storey_fitting >= trip.low && D.storey_fitting < A.storey_fitting && way_drawn(D, TRUE))
+			return null
+	return trip
 
 /// Returns what the pieces of dumbwaiter hatch A go by besides those of a box.
 /datum/free_view/proc/shaft_key(obj/structure/closet/crate/dumbwaiter/A)
@@ -74,6 +84,7 @@
 		var/image/free_view_picture/I = piece[1]
 		I.trip = trip
 		I.trip_part = piece[5]
+		I.trip_over = A.storey_fitting - trip.low
 	. += car
 
 /// Returns the storey over the lower hatch that the car of trip is on later deciseconds from now, and how opaque it is there, as list(storey, alpha).
@@ -84,43 +95,37 @@
 	// It is inside a hatch where it starts and ends.
 	return list(s, round(255 * clamp(off / SHAFT_FADE, 0, 1)))
 
-/// Returns the moments still to come at which the car of trip fades, passes a floor or arrives, as free_view_step_at() takes them.
-/proc/tilt_trip_moments(datum/dumbwaiter_trip/trip)
-	. = list(null)
+/// Returns the times between the moments still to come at which the car of trip fades, passes a floor or arrives, as leg_each() returns them.
+/proc/tilt_trip_steps(datum/dumbwaiter_trip/trip)
+	var/gone = world.time - trip.started
+	var/list/moments = list()
 	var/pace = (trip.to_ - trip.from) / trip.time // storeys a decisecond
 	if (pace)
-		var/list/at = list()
 		var/car = (SHAFT_CAR_UP + SHAFT_CAR_TALL / 2) / TILT_STOREY
 		for (var/s = 1 to max(trip.from, trip.to_) + 1)
 			for (var/off in list(-SHAFT_FADE / TILT_STOREY, -0.002, 0.002, SHAFT_FADE / TILT_STOREY))
-				at += (s + off - car - trip.from) / pace
-		while (at.len)
-			var/next = min(at)
-			at -= next
-			if (next > 0 && next < trip.time && trip.started + next > world.time)
-				. += trip.started + next - world.time
-	var/left = trip.started + trip.time - world.time
-	if (left > 0)
-		. += left
+				moments += min((s + off - car - trip.from) / pace, trip.time) - gone
+	moments += trip.time - gone
+	return free_view_steps(moments)
 
-/// Runs picture I of a dumbwaiter's car through its matrices, one for each of angles, which are for where it is at the lower hatch.
+/// Runs picture I of a dumbwaiter's car through its matrices, one for each of angles, which are for where it is at the hatch it is drawn with.
 /datum/free_view/proc/run_trip(image/free_view_picture/I, list/matrices, list/angles, each)
 	var/datum/dumbwaiter_trip/trip = I.trip
 	var/turf/T = get_turf(I.loc)
 	I.layer = tilt_layer(I.loc, trip.low, I.trip_part)
 	var/list/turned = null
 	if (matrices.len == 1)
-		each = tilt_trip_moments(trip)
+		each = tilt_trip_steps(trip)
 	else
 		turned = order_layers(I, angles, each)
 	var/list/M = list()
 	var/list/lags = list()
 	var/list/layers = list()
 	var/list/alphas = list()
-	for (var/k = 1 to (matrices.len == 1 ? length(each) : matrices.len))
+	for (var/k = 1 to (matrices.len == 1 ? length(each) + 1 : matrices.len))
 		var/later = free_view_step_at(each, k - 1)
 		var/list/look = tilt_trip_seen(trip, later)
-		lags += list(list(0, 0, trip.at(later) * TILT_STOREY))
+		lags += list(list(0, 0, (trip.at(later) - I.trip_over) * TILT_STOREY))
 		layers += (turned ? turned[k] : I.layer) + look[1] * TILT_LEVEL
 		alphas += climb_sees(T, trip.low + look[1]) ? look[2] : 0
 	M = risen_matrices(I, matrices, angles, lags)

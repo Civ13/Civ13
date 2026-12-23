@@ -695,15 +695,21 @@ def backdrop(name):
 
 
 def preview(path, states):
-    """Every frame at 4x with its state's name, then rows at 2x and 1x on the same backdrops."""
+    """Every frame at 4x with its state's name, then rows at 2x and at 1x on the same backdrops."""
     states = [(state[0], im) for state in states for im in frames_of(state)]
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     per_row, big, label = 6, 4, 14
     cell = SIZE * big + 8
     rows = (len(states) + per_row - 1) // per_row
-    small_top = rows * (cell + label) + 8
-    sheet = Image.new('RGB', (per_row * cell + 8, small_top + SIZE * 2 + 8 + SIZE + 8), (40, 40, 44))
+    width = per_row * cell + 8
+    top = rows * (cell + label) + 8
+    strips = []  # (scale, frames in a row, top)
+    for scale in (2, 1):
+        fit = (width - 8) // (SIZE * scale + 2)
+        strips.append((scale, fit, top))
+        top += (len(states) + fit - 1) // fit * (SIZE * scale + 2) + 8
+    sheet = Image.new('RGB', (width, top), (40, 40, 44))
     draw = ImageDraw.Draw(sheet)
     for i, (name, im) in enumerate(states):
         tile = backdrop(name)
@@ -712,8 +718,9 @@ def preview(path, states):
         x, y = 8 + (i % per_row) * cell, 8 + (i // per_row) * (cell + label)
         sheet.paste(tile.resize((SIZE * big, SIZE * big), Image.NEAREST), (x, y))
         draw.text((x, y + SIZE * big + 1), name, fill=(230, 230, 230))
-        sheet.paste(tile.resize((SIZE * 2, SIZE * 2), Image.NEAREST), (8 + i * (SIZE * 2 + 2), small_top))
-        sheet.paste(tile, (8 + i * (SIZE + 2), small_top + SIZE * 2 + 8))
+        for scale, fit, strip_top in strips:
+            size = SIZE * scale
+            sheet.paste(tile.resize((size, size), Image.NEAREST), (8 + i % fit * (size + 2), strip_top + i // fit * (size + 2)))
     sheet.save(path)
 
 

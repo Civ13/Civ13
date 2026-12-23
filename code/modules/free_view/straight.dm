@@ -99,9 +99,9 @@
 	var/datum/storey_climb/climb = view_climb()
 	var/turns = angles.len > 1
 	if (climb && !turns)
-		each = climb.moments()
+		each = climb.steps_left()
 	var/list/ground = list()
-	for (var/k = 1 to (climb && !turns ? length(each) : angles.len))
+	for (var/k = 1 to (climb && !turns ? length(each) + 1 : angles.len))
 		var/matrix/G = ground_matrix(angles[min(k, angles.len)], k)
 		if (climb)
 			G.Translate(0, -view_rise(climb, free_view_step_at(each, k - 1)) * tip_of(k))
@@ -137,10 +137,10 @@
 /datum/free_view/proc/straight_plane(list/grounds, each = 0, list/slide = null)
 	var/list/from = free_view_screen_offset(straight_x - straight_eye[1], straight_y - straight_eye[2], quarter)
 	if (slide && grounds.len == 1)
-		each = straight_slide_moments(slide)
+		each = straight_slide_steps(slide)
 		var/matrix/still = grounds[1]
 		grounds = list()
-		for (var/k = 1 to length(each))
+		for (var/k = 0 to length(each))
 			grounds += still
 	. = list()
 	for (var/k = 1 to grounds.len)
@@ -284,12 +284,12 @@ var/global/list/free_view_moved = null // things that moved this tick, while the
 	var/left = clamp(1 - (world.time + later - slide[3]) / slide[4], 0, 1)
 	return list(slide[1] * left, slide[2] * left)
 
-/// Returns when slide changes its pace and when it ends, as free_view_step_at() takes them.
-/datum/free_view/proc/straight_slide_moments(list/slide)
+/// Returns the times between the moments at which slide changes its pace, up to its end, as leg_each() returns them.
+/datum/free_view/proc/straight_slide_steps(list/slide)
 	if (slide.len > 4)
 		var/datum/storey_climb/climb = slide[5]
-		return climb.moments()
-	return list(null, slide[3] + slide[4] - world.time)
+		return climb.steps_left()
+	return list(slide[3] + slide[4] - world.time)
 
 /// Takes view V off the list of those that are drawn straight.
 /proc/free_view_straight_gone(datum/free_view/V)

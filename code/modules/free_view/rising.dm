@@ -5,7 +5,8 @@
 // the player climbs, the ground's planes go down as they go up, so they stay in the middle of the screen.
 //
 // On the stairs a picture is ordered by the stairs' tile and the lower storey, and off them by the nearer tile and the upper
-// storey, or the steps and the floor would be drawn over it at the wrong time. In a turning view it is ordered as somebody who walks.
+// storey, or the steps and the floor would be drawn over it at the wrong time. In a turning view it is ordered as somebody who walks,
+// on the storey it is over.
 
 /datum/free_view
 	var/datum/storey_climb/climb_drawn = null // the player's climb that the planes were last run for
@@ -33,12 +34,19 @@
 /datum/free_view/proc/run_climbing(image/I, list/matrices, list/angles, each, datum/storey_climb/C)
 	var/list/layers = null
 	if (matrices.len == 1)
-		each = C.moments(TRUE)
+		each = C.steps_left(TRUE)
 		layers = climb_layers(I, C, each)
 	else
 		layers = order_layers(I, angles, each)
+		if (I.plane == TILT_PLANE)
+			if (!layers)
+				layers = list()
+				for (var/k = 1 to matrices.len)
+					layers += I.layer
+			for (var/k = 1 to layers.len)
+				layers[k] += C.order_storey(world.time - C.started + free_view_step_at(each, k - 1))
 	var/list/lags = list()
-	for (var/k = 1 to (matrices.len == 1 ? length(each) : matrices.len))
+	for (var/k = 1 to (matrices.len == 1 ? length(each) + 1 : matrices.len))
 		lags += list(C.at(free_view_step_at(each, k - 1)))
 	free_view_run(I, risen_matrices(I, matrices, angles, lags), each, null, null, layers)
 	climb_fade(I, C)
@@ -64,8 +72,8 @@
 			at.Translate(-G.b * up / whole, G.a * up / whole)
 		. += at
 
-/// Returns the layers of picture I at each of the moments of climb C that its thing is drawn in, while the view does not turn.
-/datum/free_view/proc/climb_layers(image/I, datum/storey_climb/C, list/moments)
+/// Returns the layers of picture I now and after each of steps of climb C, which its thing is drawn in, while the view does not turn.
+/datum/free_view/proc/climb_layers(image/I, datum/storey_climb/C, list/steps)
 	var/turf/T = get_turf(I.loc)
 	if (I.plane != TILT_PLANE || !T || !C.start)
 		return null
@@ -73,8 +81,8 @@
 	var/north = cos(depth_bearing)
 	var/list/ends = C.order_ends((T.x - C.start.x) * east + (T.y - C.start.y) * north, -east, -north)
 	. = list()
-	for (var/k = 1 to moments.len)
-		var/when = world.time - C.started + free_view_step_at(moments, k - 1)
+	for (var/k = 1 to steps.len + 1)
+		var/when = world.time - C.started + free_view_step_at(steps, k - 1)
 		if (when > C.time + 0.01)
 			. += I.layer
 		else

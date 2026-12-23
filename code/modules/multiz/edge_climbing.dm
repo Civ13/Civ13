@@ -77,6 +77,8 @@
 	if (!destination)
 		to_chat(src, SPAN_WARNING(why.len && why[1] ? why[1] : "You can't climb down here."))
 		return FALSE
+	if (!may_do_after)
+		return FALSE // at it already, or at something else
 	if (dir != direction)
 		set_dir(direction)
 	visible_message(SPAN_NOTICE("[src] starts climbing down over the edge."), SPAN_NOTICE("You start lowering yourself over the edge..."))

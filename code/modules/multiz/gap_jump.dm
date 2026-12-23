@@ -183,7 +183,7 @@ var/edge_grab_roll
 
 /// Pulls this human up from the edge they hang from onto it. Returns TRUE when they made it.
 /mob/living/human/proc/edge_hang_climb()
-	if (!edge_hang_from || edge_hang_climbing)
+	if (!edge_hang_from || edge_hang_climbing || !may_do_after)
 		return FALSE
 	var/turf/edge = edge_hang_from
 	var/turf/over = edge_hang_turf

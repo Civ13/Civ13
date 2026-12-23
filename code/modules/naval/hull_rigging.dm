@@ -39,7 +39,7 @@
 	var/tmp/handling = FALSE
 
 /obj/structure/vehicleparts/movement/sail/persistence_runtime_var(key)
-	return key == "handling" || key == "tree_climber" || key == "sun_shadow_shown" || key == "sun_shadow_holder" || ..()
+	return key == "handling" || key == "tree_climber" || key == "sun_shadow_shown" || key == "sun_shadow_cast" || key == "sun_shadow_holder" || ..()
 
 // TRUE for a mast standing free on a deck with a sail rigged.
 /// Returns TRUE when the sail is on a ship deck and can be worked by hand.

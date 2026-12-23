@@ -56,6 +56,8 @@
 		update_icon()
 		to_chat(user, SPAN_NOTICE("You brush the leaves aside, revealing the hole."))
 		return
+	if (!user.may_do_after)
+		return // at it already, or at something else
 	to_chat(user, SPAN_NOTICE("You start lowering yourself into the hole."))
 	var/mob/living/human/H = ishuman(user) ? user : null
 	var/datum/storey_climb/by_hand/climb = H?.hand_climb(get_dir(user, src), FALSE, 20, kind = HAND_CLIMB_LEVEL)
@@ -236,6 +238,8 @@
 	if (!destination)
 		to_chat(src, SPAN_WARNING(why.len && why[1] ? why[1] : "You can't climb up here."))
 		return FALSE
+	if (!may_do_after)
+		return FALSE // at it already, or at something else
 	if (dir != direction)
 		set_dir(direction)
 	visible_message(SPAN_NOTICE("[src] starts climbing toward the ledge above."))

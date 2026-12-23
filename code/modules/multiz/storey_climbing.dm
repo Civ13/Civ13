@@ -156,16 +156,17 @@
 		last = next
 	return list(0, 0, 0)
 
-/// Returns the moments still to come at which the way bends, in deciseconds from now, with now itself as null first (free_view_step_at()). settle: with one more tick after the turn, the edge and the end, for what changes there at once.
-/datum/storey_climb/proc/moments(settle = FALSE)
+/// Returns the times between the moments still to come at which the way bends, as free_view/order.dm takes them (leg_each()). settle: with one more tick after the turn, the edge and the end, for what changes there at once.
+/datum/storey_climb/proc/steps_left(settle = FALSE)
 	var/gone = world.time - started
-	. = list(null)
+	var/list/moments = list()
 	for (var/list/point as anything in path)
 		if (point[1] <= gone)
 			continue
-		. += point[1] - gone
+		moments += point[1] - gone
 		if (settle && (point[1] == turn || point[1] == time || point[1] == passes))
-			. += point[1] - gone + world.tick_lag
+			moments += point[1] - gone + world.tick_lag
+	return free_view_steps(moments)
 
 /// Returns what is left of the way up or down in later deciseconds, from 1 to 0.
 /datum/storey_climb/proc/height_left(later = 0)
@@ -200,6 +201,10 @@
 	var/on_floor = high + max(0, rows) * TILT_ROW
 	return stairs_first ? list(on_stairs, on_floor, turn) : list(on_floor, on_stairs, turn)
 
+/// Returns how much further back a picture of the body is drawn, when deciseconds after the start, for the storey it is still under or over.
+/datum/storey_climb/proc/order_storey(when)
+	return when > turn + 0.01 ? 0 : (from_storey - to_storey) * TILT_LEVEL
+
 /// Returns the name of what the limbs do on it (limb_climbs.dm).
 /datum/storey_climb/proc/limbs_do()
 	return rungs ? "rungs" : to_storey > from_storey ? "steps up" : "steps down"
@@ -219,7 +224,7 @@
 
 /// Draws load coming along behind whoever this climb is of, who pulls it. It has just been put where they are, from tile was_at, where it was seen by those who see invisibility was_seen.
 /datum/storey_climb/proc/bring(atom/movable/load, turf/was_at, was_seen)
-	if (!was_at || was_at == load.loc || was_at.z != load.z || get_dist(was_at, load) > 2)
+	if (!was_at || (was_at == load.loc && from_storey == to_storey) || was_at.z != load.z || get_dist(was_at, load) > 2)
 		return
 	var/datum/storey_climb/C = new
 	C.time = time
@@ -238,9 +243,12 @@
 		var/mob/living/M = load
 		M.invisibility = was_seen
 		M.storey_climb_start(C, dx, dy, TRUE)
-	else if (!core_hooks().maps_turned())
-		C.begin(dx, dy)
+		return
+	load.storey_climb = C
+	C.begin(dx, dy)
+	if (C.leaves_tile())
 		storey_climb_slide_thing(load, C)
+	storey_climb_fade_run(load, C)
 
 /// Draws figure (loft_storeys.dm), which the room below sees of somebody overhead, once they are off the stairs: until then the room sees themselves.
 /datum/storey_climb/proc/show_tread(obj/effect/loft_tread/figure)

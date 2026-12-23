@@ -143,6 +143,32 @@ var/storey_climbing_probe_checks = 0
 		C.lead(0, up ? -8 : 8, 1)
 		storey_climbing_probe_assert(abs(C.turn - turn - 1) < 0.01, "[label]_waits_for_the_step")
 		storey_climbing_probe_way(C, "[label]_after_a_step", TILT_STOREY / C.time)
+		// The steps a picture is run through end with the way, and none of them goes back in time.
+		var/total = 0
+		for (var/step in C.steps_left(TRUE))
+			storey_climbing_probe_assert(step > 0, "[label]_steps_in_order")
+			total += step
+		storey_climbing_probe_assert(abs(total - C.time) <= world.tick_lag + 0.01, "[label]_steps_to_the_end")
+		storey_climbing_probe_assert(C.order_storey(0) == (up ? -TILT_LEVEL : TILT_LEVEL) && !C.order_storey(C.time), "[label]_ordered_by_the_storey_it_is_on")
+	var/list/steps = free_view_steps(list(4.45, 2.45, 3.5, 2.45, 0))
+	storey_climbing_probe_assert(steps.len == 3 && abs(steps[1] - 2.45) < 0.01 && abs(steps[2] - 1.05) < 0.01 && abs(steps[3] - 0.95) < 0.01, "moments_put_in_order")
+
+	// What is pulled along goes the same way, also straight up a ladder on its own tile.
+	var/turf/top = S.top_turf()
+	var/datum/storey_climb/pulls = new(S, S.loc, top, TRUE)
+	pulls.begin(0, -32)
+	var/obj/structure/closet/crate/load = new(top)
+	pulls.bring(load, S.loc, 0)
+	storey_climbing_probe_assert(load.storey_climb_now() && load.storey_climb != pulls && !load.pixel_x && !load.pixel_y && load.alpha == 255, "a_load_comes_along")
+	storey_climbing_probe_way(load.storey_climb, "load", TILT_STOREY / pulls.time)
+	load.storey_climb = null
+	pulls.bring(load, top, 0)
+	storey_climbing_probe_assert(load.storey_climb_now(), "a_load_goes_straight_up")
+	load.storey_climb = null
+	pulls.from_storey = pulls.to_storey
+	pulls.bring(load, top, 0)
+	storey_climbing_probe_assert(!load.storey_climb, "a_load_that_stays_does_not")
+	qdel(load)
 
 	// By hand, up over the edge and down from it: the second part goes on where the first got to.
 	for (var/up in list(TRUE, FALSE))
@@ -192,6 +218,15 @@ var/storey_climbing_probe_checks = 0
 	sleep(C.time - C.turn + 1)
 	storey_climbing_probe_assert(!ann.storey_climb_now() && !ann.storey_climb_left(), "the_climb_is_over")
 
+	// Asking to climb again while at it leaves the climb in hand alone.
+	storey_climbing_probe_assert(ann.climb_down_any_edge() && ann.loc == foot, "down_once_more")
+	first = new
+	ann.storey_climb = first
+	ann.may_do_after = FALSE
+	storey_climbing_probe_assert(!ann.storey_wall_climb(NORTH) && ann.storey_climb == first && ann.loc == foot, "one_climb_at_a_time")
+	ann.may_do_after = TRUE
+	ann.storey_climb = null
+
 	// Whoever stands on a vehicle is ordered with others up there.
 	storey_climbing_probe_assert(creature_depth_band(VEHICLE_DECK_LAYER) == VEHICLE_DECK_LAYER && creature_depth_band(LOFT_WALKER_LAYER) == LOFT_WALKER_LAYER && creature_depth_band(MOB_LAYER) == MOB_LAYER, "three_heights_of_people")
 
@@ -202,5 +237,6 @@ var/storey_climbing_probe_checks = 0
 		storey_climbing_probe_run()
 	catch (var/exception/probe_error)
 		error = "[probe_error.name] ([probe_error.file]:[probe_error.line])"
-	text2file(error ? "FAIL [error]" : "PASS [storey_climbing_probe_checks] checks", "result.txt")
+	world.log << "[storey_climbing_probe_checks] checks"
+	text2file(error ? "FAIL [error]" : "PASS", "result.txt")
 	del(world)

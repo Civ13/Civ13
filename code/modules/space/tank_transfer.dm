@@ -462,15 +462,15 @@
 	pixel_x = -16
 	item_state = "electronic"
 	w_class = ITEM_SIZE_LARGE
-	/// What it draws from and what it fills. Runtime only.
+	/// What it draws from and what it fills. Runtime only, let go of when they are gone (SET_WEAK).
 	var/tmp/obj/source = null
 	var/tmp/obj/target = null
 	var/tmp/running = FALSE
 	var/tmp/kind = null
 
 /obj/item/transfer_hose/Destroy()
-	source = null
-	target = null
+	SET_WEAK(source, null)
+	SET_WEAK(target, null)
 	running = FALSE
 	return ..()
 
@@ -489,7 +489,7 @@
 
 /obj/item/transfer_hose/attack_self(mob/user)
 	if (source)
-		source = null
+		SET_WEAK(source, null)
 		to_chat(user, SPAN_NOTICE("You uncouple the hose."))
 
 /obj/item/transfer_hose/attack_hand(mob/user)
@@ -507,13 +507,13 @@
 	if (!O)
 		return
 	if (QDELETED(source) || source == O)
-		source = null
+		SET_WEAK(source, null)
 	if (!source)
 		var/id = O.hose_kind()
 		if (!id || O.hose_level(id) <= 0)
 			to_chat(user, SPAN_WARNING("\The [O] has nothing to draw. Couple the hose to a full tank first."))
 			return
-		source = O
+		SET_WEAK(source, O)
 		to_chat(user, SPAN_NOTICE("You couple the hose to \the [O] ([bulk_fluid_name(id)]). Now use it on what you want to fill."))
 		return
 	var/reason = refusal(source, O)
@@ -548,7 +548,7 @@
 /obj/item/transfer_hose/proc/start(obj/dest)
 	if (refusal(source, dest))
 		return FALSE
-	target = dest
+	SET_WEAK(target, dest)
 	kind = source.hose_kind()
 	running = TRUE
 	anchored = TRUE
@@ -582,8 +582,8 @@
 /obj/item/transfer_hose/proc/stop(told)
 	running = FALSE
 	anchored = FALSE
-	source = null
-	target = null
+	SET_WEAK(source, null)
+	SET_WEAK(target, null)
 	kind = null
 	overlays.Cut()
 	if (told)

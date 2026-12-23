@@ -24,6 +24,7 @@ EXTRA_SAVED_TYPES = {'/datum/wound'}
 REVIEWED = {
     'sail_paced': 'declared var/tmp on ships (naval/ship_free_steer.dm), so never saved; when a ship last took her pace from the wind',
     'sails_luff_told': 'declared var/tmp on ships (naval/ship_free_steer.dm), so never saved; when the helm was last told the sails luff',
+    'steer_settle_next': 'declared var/tmp on frame vehicles (craft/vehicle_free_steer_frame.dm), so never saved; when a swing\'s end may be drawn a degree further on',
     'steer_held_told': 'declared var/tmp on ships (naval/ship_free_steer.dm), so never saved; when the helm was last told there is no room to turn',
     'tower_orders': 'declared var/tmp on control tower consoles (control_tower.dm), so never saved; when each call to a craft in space was made',
     'quiet_until': 'declared var/tmp on air alarms (compartments/air_alarms.dm), so never saved; a reloaded alarm may tell Engineering at once',

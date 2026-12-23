@@ -230,7 +230,7 @@
 
 /// Has this human climb onto vehicle roof F. Returns FALSE if refused.
 /mob/living/human/proc/climb_onto_vehicle(obj/structure/vehicleparts/frame/F, from_inside = FALSE)
-	if (!F || vehicle_deck_busy)
+	if (!F || vehicle_deck_busy || !may_do_after)
 		return FALSE
 	var/why = vehicle_deck_refusal(F, from_inside)
 	if (why)
@@ -383,7 +383,7 @@
 // the side onto the nearest clear ground.
 /// Starts this human climbing down from a vehicle roof. Returns FALSE if they cannot.
 /mob/living/human/proc/start_vehicle_deck_down()
-	if (!vehicle_deck || vehicle_deck_busy)
+	if (!vehicle_deck || vehicle_deck_busy || !may_do_after)
 		return FALSE
 	var/obj/structure/vehicleparts/frame/F = vehicle_deck
 	var/turf/dest = null

@@ -1250,6 +1250,7 @@ var/list/vehicle_offset_probe_receipt = list()
 	fs_driver.movement_eastwest = null
 	// The quarter turn's swing draws the body until it ends, and the fixture's clock stands still: end it here.
 	FS.steer_swing_until = 0
+	FS.steer_settles = FALSE
 	// Ctrl and a direction: back round to east and into line with its tiles.
 	vehicle_offset_probe_assert(FS.free_steer_align(fs_driver, EAST), "frame_steer_align_taken")
 	for (var/i = 1 to 120)

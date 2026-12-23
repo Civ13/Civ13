@@ -326,6 +326,8 @@
 	if (!landing)
 		to_chat(src, SPAN_WARNING(why.len && why[1] ? why[1] : "You can't climb up here."))
 		return FALSE
+	if (!may_do_after)
+		return FALSE // at it already, or at something else
 	if (dir != direction)
 		set_dir(direction)
 	visible_message(SPAN_NOTICE("[src] starts climbing the wall."))
@@ -381,6 +383,8 @@
 	if (!landing)
 		to_chat(src, SPAN_WARNING(why.len && why[1] ? why[1] : "You can't climb down here."))
 		return FALSE
+	if (!may_do_after)
+		return FALSE // at it already, or at something else
 	visible_message(SPAN_NOTICE("[src] starts climbing down over the edge."), SPAN_NOTICE("You start lowering yourself over the edge..."))
 	var/datum/storey_climb/by_hand/climb = hand_climb(direction, FALSE, 30)
 	if (!do_after(src, 30, start) || get_turf(src) != start || loft_floor != was_on || storey_edge_descent_destination(src, direction) != landing)
