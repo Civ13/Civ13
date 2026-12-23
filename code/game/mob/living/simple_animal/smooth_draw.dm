@@ -68,6 +68,19 @@
 	LAZYINITLIST(human_tile_slides_pending)
 	human_tile_slides_pending[src] = TRUE
 
+/// Takes back over one tick the tile a vehicle carrying this animal just crossed (vehicle_offset.dm), when no slide of its own runs.
+/mob/living/simple_animal/vehicle_carry_crossed(dx, dy)
+	if (client || (ride && rider) || isDeleted(src))
+		return
+	if (isnum(npc_smooth_start) && npc_smooth_time > 0 && slide_elapsed(npc_smooth_start, npc_smooth_start_tod) < npc_smooth_time)
+		return
+	pixel_w = -dx
+	pixel_z = -dy
+	npc_smooth_pending_time = world.tick_lag
+	npc_smooth_pending_flags = own_step_animate_flags()
+	LAZYINITLIST(human_tile_slides_pending)
+	human_tile_slides_pending[src] = TRUE
+
 /// Draws one free movement pulse of dx, dy pixels, pulses spaced by spacing.
 /mob/living/simple_animal/proc/npc_smooth_pulse(dx, dy, spacing)
 	// One tick longer than the pulse spacing, so the drawn body never catches
