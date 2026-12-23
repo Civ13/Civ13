@@ -1006,6 +1006,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	live(H, 1)
 	check(H.outbreak_drag() > 0.3 && H.outbreak_skill_share("strength") < 0.8, "somebody exhausted is slow and weak")
 	new /obj/structure/bed/wood(T)
+	var/obj/structure/tent/shelter = new(T) // in the open it takes longer
 	H.sleeping = 50
 	H.inducedSSD = TRUE
 	H.survivor.dreamt = TRUE
@@ -1013,6 +1014,9 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	check(H.inducedSSD, "they sleep on while tired")
 	live(H, 150)
 	check(!H.inducedSSD && H.survivor.tired < 1, "and wake rested after some five minutes")
+	qdel(shelter)
+	for (var/obj/roof/canopy/R in T)
+		qdel(R)
 	O.settings.set_to("sleep", "no")
 	H.survivor.tired = 90
 	live(H, 1)
