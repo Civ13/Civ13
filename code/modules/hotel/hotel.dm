@@ -33,7 +33,7 @@ var/global/datum/hotel/hotel = null
 	/// Guests whose look waits to be drawn.
 	var/list/to_draw = list()
 	/// Wears the clothes and holds the poses the page asks for.
-	var/mob/living/human/model = null
+	var/mob/living/human/model = null // owned
 
 /datum/hotel_guest
 	var/id
