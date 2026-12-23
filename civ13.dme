@@ -208,6 +208,7 @@
 #include "code\modules\free_view\carried.dm"
 #include "code\modules\free_view\climb.dm"
 #include "code\modules\free_view\controls.dm"
+#include "code\modules\free_view\fade.dm"
 #include "code\modules\free_view\filming.dm"
 #include "code\modules\free_view\follow.dm"
 #include "code\modules\free_view\free_view.dm"
