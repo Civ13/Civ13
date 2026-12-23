@@ -94,14 +94,21 @@
 			straight_turns += ground_matrix(angles[k], k)
 	return straight_turns
 
-/// Runs the planes, which are turned as ground, through the leg in hand.
+/// Runs the planes, which are turned as ground, through the leg in hand, and up or down with a player who climbs to another storey.
 /datum/free_view/proc/run_planes(list/angles, each)
+	var/datum/storey_climb/climb = view_climb()
+	var/turns = angles.len > 1
+	if (climb && !turns)
+		each = climb.steps_left()
 	var/list/ground = list()
-	for (var/k = 1 to angles.len)
-		ground += ground_matrix(angles[k], k)
+	for (var/k = 1 to (climb && !turns ? length(each) + 1 : angles.len))
+		var/matrix/G = ground_matrix(angles[min(k, angles.len)], k)
+		if (climb)
+			G.Translate(0, -view_rise(climb, free_view_step_at(each, k - 1)) * tip_of(k))
+		ground += G
 	var/list/under = ground
 	var/under_each = each
-	if (straight && ground.len > 1)
+	if (straight && turns)
 		under = free_view_between(ground, STRAIGHT_PARTS)
 		under_each = each / STRAIGHT_PARTS
 	var/hard = owner.is_preference_enabled(/datum/client_preference/turned_view_hard)
@@ -130,24 +137,36 @@
 /datum/free_view/proc/straight_plane(list/grounds, each = 0, list/slide = null)
 	var/list/from = free_view_screen_offset(straight_x - straight_eye[1], straight_y - straight_eye[2], quarter)
 	if (slide && grounds.len == 1)
-		each = slide[3] + slide[4] - world.time
-		grounds = list(grounds[1], grounds[1])
+		each = straight_slide_steps(slide)
+		var/matrix/still = grounds[1]
+		grounds = list()
+		for (var/k = 0 to length(each))
+			grounds += still
 	. = list()
 	for (var/k = 1 to grounds.len)
 		var/matrix/G = grounds[k]
 		var/x = from[1]
 		var/y = from[2]
 		if (slide)
-			var/left = straight_slide_left(slide, free_view_step_at(each, k - 1))
-			x -= slide[1] * left
-			y -= slide[2] * left
+			var/list/off = straight_slide_off(slide, free_view_step_at(each, k - 1))
+			x -= off[1]
+			y -= off[2]
 		. += matrix(1, 0, (G.a - 1) * x + G.b * y + G.c, 0, 1, G.d * x + (G.e - 1) * y + G.f)
 
 /// Puts picture I, which is on the map, at the first matrix and runs it through the rest, one for each of angles. alphas and states as in free_view_run(). placed: its layer has just been worked out.
 /datum/free_view/proc/run_shown(image/I, list/matrices, list/angles, each, list/alphas = null, list/states = null, placed = FALSE)
 	if (!placed)
 		order_bring(I)
+	var/image/free_view_picture/P = I
+	if (istype(P) && P.trip)
+		run_trip(P, matrices, angles, each)
+		return
 	var/list/layers = order_layers(I, angles, each)
+	var/atom/movable/A = I.loc
+	var/datum/storey_climb/climb = !ismovable(A) || !A.storey_climb || alphas || states ? null : A.storey_climb_now()
+	if (climb && owner.view_squash != 1)
+		run_climbing(I, matrices, angles, each, climb)
+		return
 	var/list/fade = alphas || !fades.len ? null : fades[I]
 	if (fade)
 		I.alpha = fade_now(fade)
@@ -155,6 +174,8 @@
 		free_view_run(I, matrices, each, alphas, states, layers)
 		if (fade)
 			fade_run(I)
+		else if (climb)
+			climb_fade(I, climb)
 		return
 	var/list/grounds = straight_grounds(angles)
 	var/list/slide = straight_slide_of(I.loc)
@@ -204,9 +225,9 @@
 		x = from[1]
 		y = from[2]
 		if (slide)
-			var/left = straight_slide_left(slide, free_view_step_at(each, k - 1))
-			x += slide[1] * left
-			y += slide[2] * left
+			var/list/off = straight_slide_off(slide, free_view_step_at(each, k - 1))
+			x += off[1]
+			y += off[2]
 		var/matrix/M = matrices[k]
 		var/matrix/G = grounds[k]
 		. += matrix(G.a * M.a + G.b * M.d, G.a * M.b + G.b * M.e, G.a * M.c + G.b * M.f + (G.a - 1) * x + G.b * y,\
@@ -244,14 +265,31 @@ var/global/list/free_view_moved = null // things that moved this tick, while the
 	if (!isliving(A))
 		return null
 	var/mob/living/M = A
+	var/datum/storey_climb/climb = M.storey_climb ? M.storey_climb_now() : null
+	if (climb)
+		var/list/first = climb.path[1]
+		return free_view_screen_offset(first[2], first[3], quarter) + list(climb.started, climb.time, climb)
 	var/list/S = M.straight_slide
 	if (!S || world.time >= S[3] + S[4])
 		return null
 	return free_view_screen_offset(S[1], S[2], quarter) + list(S[3], S[4])
 
-/// Returns how much of the offset of slide is left in later deciseconds.
-/datum/free_view/proc/straight_slide_left(list/slide, later = 0)
-	return clamp(1 - (world.time + later - slide[3]) / slide[4], 0, 1)
+/// Returns how far off its place slide has its thing in later deciseconds, as list(pixels right, up) on this screen.
+/datum/free_view/proc/straight_slide_off(list/slide, later = 0)
+	if (slide.len > 4)
+		// Up or down stairs it doesn't go at one pace, and by hand not straight on either (rising.dm).
+		var/datum/storey_climb/climb = slide[5]
+		var/list/lag = climb.at(later)
+		return free_view_screen_offset(lag[1], lag[2], quarter)
+	var/left = clamp(1 - (world.time + later - slide[3]) / slide[4], 0, 1)
+	return list(slide[1] * left, slide[2] * left)
+
+/// Returns the times between the moments at which slide changes its pace, up to its end, as leg_each() returns them.
+/datum/free_view/proc/straight_slide_steps(list/slide)
+	if (slide.len > 4)
+		var/datum/storey_climb/climb = slide[5]
+		return climb.steps_left()
+	return list(slide[3] + slide[4] - world.time)
 
 /// Takes view V off the list of those that are drawn straight.
 /proc/free_view_straight_gone(datum/free_view/V)
@@ -279,7 +317,15 @@ var/global/list/free_view_moved = null // things that moved this tick, while the
 	var/list/angles = leg_angles()
 	var/each = leg_each(angles)
 	var/list/slide = straight_slide_of(owner.eye)
-	if (now[1] != straight_eye[1] || now[2] != straight_eye[2] || (slide && slide[3] == world.time))
+	var/datum/storey_climb/climb = view_climb()
+	if (climb && climb != climb_drawn)
+		view_climbs(climb)
+		angles = leg_angles()
+		each = leg_each(angles)
+	else if (climb && (now[1] != straight_eye[1] || now[2] != straight_eye[2]))
+		draw() // they climb aboard something that moves
+		return
+	else if (now[1] != straight_eye[1] || now[2] != straight_eye[2] || (slide && slide[3] == world.time))
 		var/time = slide ? slide[3] + slide[4] - world.time : world.tick_lag
 		straight_eye = now
 		var/list/moves = straight_plane(straight_grounds(angles), each, slide)
@@ -299,12 +345,24 @@ var/global/list/free_view_moved = null // things that moved this tick, while the
 			continue
 		var/list/was = straight_at[A]
 		now = free_view_place(A)
+		if (A.storey_climb && (climb = A.storey_climb_now()))
+			if (climb.started != world.time && now[1] == was[1] && now[2] == was[2])
+				continue
+			straight_at[A] = now
+			if (creatures[A])
+				lifts[A] = lift_of(A)
+				I.layer = tilt_layer(A, storey_of(A), TILT_CREATURES)
+			run_upright(I, angles, each, creatures[A] ? 0 : shown[A][FREE_PIC_RISE], creatures[A] ? stood_person(A) : stood(A), list(), lift_of(A))
+			continue
 		slide = straight_slide_of(A)
 		if (now[1] != was[1] || now[2] != was[2] || (slide && slide[3] == world.time))
 			straight_at[A] = now
 			straight_shift(I, now[1] - was[1], now[2] - was[2], slide, angles, each)
 	for (var/atom/movable/A as anything in moved)
 		if (straight_at[A] || QDELETED(A))
+			continue
+		if (A.storey_climb && A.storey_climb.started == world.time)
+			climb_along(A, angles, each)
 			continue
 		var/list/was = since?[A] || moved[A]
 		now = free_view_place(A)
@@ -337,11 +395,17 @@ var/global/list/free_view_moved = null // things that moved this tick, while the
 	var/matrix/G = grounds[grounds.len]
 	var/list/by = free_view_screen_offset(x, y, quarter)
 	var/matrix/end = matrix(I.transform)
-	end.Translate((G.a - 1) * by[1] + G.b * by[2], G.d * by[1] + (G.e - 1) * by[2])
+	var/up = 0
+	if (walks && climbs.len)
+		// Onto stairs, along them or off again: they rise as they step, and don't stand in the steps until the next pass.
+		var/high = lift_of(M)
+		up = (high - lifts[M]) * tip_of(1)
+		lifts[M] = high
+	end.Translate((G.a - 1) * by[1] + G.b * by[2], G.d * by[1] + (G.e - 1) * by[2] + up)
 	if (slide)
-		var/left = straight_slide_left(slide)
+		var/list/off = straight_slide_off(slide)
 		var/matrix/start = matrix(end)
-		start.Translate(((G.a - 1) * slide[1] + G.b * slide[2]) * left, (G.d * slide[1] + (G.e - 1) * slide[2]) * left)
+		start.Translate((G.a - 1) * off[1] + G.b * off[2], G.d * off[1] + (G.e - 1) * off[2] - up)
 		I.transform = start
 	var/nearer = walks && slide ? order_slide_rows(M, sin(depth_bearing), cos(depth_bearing)) : 0
 	if (nearer)

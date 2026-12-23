@@ -454,7 +454,10 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 			if (istype(A, /obj/structure/table/rack) || istype(A, /obj/structure/closet/crate)) // the same from both sides
 				fronts |= turn(front, 180)
 			var/lengthways = front & (EAST | WEST)
-			. += list(solid_piece(A, 'icons/effects/effects.dmi', "white", side_view_blend(art[6], "#ffffff", 0.08), flat_place(foot[1], foot[2], (lengthways ? deep : wide) / 32, (lengthways ? wide : deep) / 32), up + art[4], 0, storey, 0.02, 0, !(seen & fronts)))
+			var/shaft = istype(A, /obj/structure/closet/crate/dumbwaiter)
+			if (shaft)
+				. += shaft_pieces(A, front, seen, lift, storey, y, deep, up - lift + art[4])
+			. += list(solid_piece(A, 'icons/effects/effects.dmi', "white", side_view_blend(art[6], "#ffffff", 0.08), flat_place(foot[1], foot[2], (lengthways ? deep : wide) / 32, (lengthways ? wide : deep) / 32), up + art[4], 0, storey, shaft ? -0.02 : 0.02, 0, !(seen & fronts)))
 			for (var/way in cardinal)
 				if (!(seen & way))
 					continue
@@ -698,6 +701,8 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 		key += car_key(A)
 	if (shape == TILT_SHAPE_DOOR)
 		key += ",[door_in_wall(A)],[door_way(A)]"
+	if (istype(A, /obj/structure/closet/crate/dumbwaiter))
+		key += shaft_key(A)
 	if ((shape == TILT_SHAPE_TABLE || shape == TILT_SHAPE_FACE || shape == TILT_SHAPE_BOX || shape == TILT_SHAPE_SOFA) && had && looks % 3 && findtext(had[SOLID_REC_KEY], key, 1, length(key) + 1))
 		key = had[SOLID_REC_KEY]
 	else if (shape == TILT_SHAPE_TABLE || shape == TILT_SHAPE_FACE)

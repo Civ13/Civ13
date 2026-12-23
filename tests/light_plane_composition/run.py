@@ -43,10 +43,12 @@ def prepare(control=None, enabled=True):
     area_change += production_proc("code/modules/lighting/lighting_area.dm", "/atom/proc/change_area(")
     area_change += production_proc("code/modules/lighting/lighting_turf.dm", "/turf/change_area(")
     if control in ("area-policy", "area-policy-dynamic"):
-        anchor = "\twindow_coeff_dirty = TRUE\n\tif (new_area.dynamic_lighting)"
+        # Ground that builds itself as it is seen lights its own tiles first.
+        dirty = "\twindow_coeff_dirty = TRUE\n\tif (streamed_ground?.light_new_area(src, new_area))\n\t\treturn\n"
+        anchor = dirty + "\tif (new_area.dynamic_lighting)"
         assert area_change.count(anchor) == 1
         condition = "old_area && new_area.dynamic_lighting == old_area.dynamic_lighting" if control == "area-policy" else "old_area && new_area.dynamic_lighting && old_area.dynamic_lighting"
-        area_change = area_change.replace(anchor, "\twindow_coeff_dirty = TRUE\n\tif (" + condition + ")\n\t\treturn\n\tif (new_area.dynamic_lighting)")
+        area_change = area_change.replace(anchor, dirty + "\tif (" + condition + ")\n\t\treturn\n\tif (new_area.dynamic_lighting)")
     return {"production.dm": source, "coverage.dm": coverage,
             "area_change.dm": area_change,
             "build_overlay.dm": production_proc("code/modules/lighting/lighting_turf.dm", "/turf/proc/lighting_build_overlay("),

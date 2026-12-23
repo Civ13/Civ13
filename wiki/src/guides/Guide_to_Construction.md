@@ -1101,7 +1101,7 @@ A concrete tower goes up to twenty storeys the same way: lay a concrete or stone
 #### Getting between storeys
 
 - **Climb up:** face a wall with a free hand and use **IC > Climb Up**, or click the wall with grab intent. You climb onto the floor above it.
-- **Climb down:** stand at the edge of an upper floor with a free hand and click the open air next to you with grab intent, or use **IC > Climb Down**. After a few seconds you are on the ground below that spot. It only works for a single storey onto clear ground or shallow water. Walking off the edge instead is a hard fall.
+- **Climb down:** stand at the edge of an upper floor with a free hand and click the open air next to you with grab intent, or use **IC > Climb Down**. You lower yourself over the edge, and after a few seconds you are on the ground or the floor below that spot. It only works for a single storey onto a clear floor, clear ground or shallow water. Walking off the edge instead is a hard fall.
 - **Wooden ladder:** craft a wooden ladder (4 wood) and use it on the open air next to an upper floor, or on the ground under open space. It stands between the two levels: click either end to climb, and walking onto the top end doesn't make you fall. Click an end with grab intent and a free hand to take the ladder down again.
 - **Stairs:** see Stairs under [Floors](#floors) below. Leave the space above them open. You can build them from below, or from the upper floor by facing an opening in it.
 - **Ramps:** a longer, gentler way up that takes carts and wheelchairs. See Ramps under [Floors](#floors) below.

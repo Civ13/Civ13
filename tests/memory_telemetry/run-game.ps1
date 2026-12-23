@@ -6,6 +6,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if (!$IsWindows) { throw 'This launcher verifies Windows native BYOND only' }
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$byondVersion = (Get-Content -LiteralPath (Join-Path $repo 'tools/byond/version.json') -Raw | ConvertFrom-Json).version
 $commit = git -C $repo rev-parse HEAD
 if ($LASTEXITCODE -ne 0 -or $commit -notmatch '^[0-9a-f]{40}$') { throw 'Cannot determine tested commit' }
 $dirtyStatus = @(git -C $repo status --porcelain)
@@ -54,10 +55,10 @@ try {
         $hashes.Add(@{path=$path;sha256=(Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $repo $path)).Hash.ToLowerInvariant()})
     }
     $hashes | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $evidence 'source-hashes.json')
-    @{head_sha=$commit;working_tree_dirty=($dirtyStatus.Count -gt 0);checkout_status=$dirtyStatus;byond='516.1681';scope='normal full-game Nomads startup; finite ephemera exercise; Windows owned-process memory';os=[Environment]::OSVersion.ToString()} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $evidence 'metadata.json')
+    @{head_sha=$commit;working_tree_dirty=($dirtyStatus.Count -gt 0);checkout_status=$dirtyStatus;byond=$byondVersion;scope='normal full-game Nomads startup; finite ephemera exercise; Windows owned-process memory';os=[Environment]::OSVersion.ToString()} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $evidence 'metadata.json')
     $build = & (Join-Path $ByondBin 'dm.exe') -max_errors 0 $generated[0] 2>&1
     $build | Tee-Object -FilePath (Join-Path $evidence 'compile.log') | Select-Object -Last 5
-    if ($LASTEXITCODE -ne 0 -or ($build -join "`n") -notmatch 'DM compiler version 516.1681' -or ($build -join "`n") -notmatch '0 errors, 0 warnings') { throw 'Pinned full-game telemetry compilation failed' }
+    if ($LASTEXITCODE -ne 0 -or ($build -join "`n") -notmatch ('DM compiler version ' + [regex]::Escape($byondVersion)) -or ($build -join "`n") -notmatch '0 errors, 0 warnings') { throw 'Pinned full-game telemetry compilation failed' }
     Copy-Item -LiteralPath $generated[1],$generated[2] -Destination $evidence
     # Copy only versioned public configuration, excluding ignored local secrets/state.
     $configFiles = @(git -C $repo ls-files -- config)

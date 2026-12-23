@@ -98,13 +98,19 @@ class BodyMotionSources(unittest.TestCase):
         self.assertEqual(read('code/game/mob/living/carbon/human/human_helpers.dm').count('</font>"))\n\t\t\tbody_motion_struggle()\n\t\t\tlife_water_refresh()'), 2)
         # Every climb wait starts the pulls and stops them once the wait ends.
         for path, count in (('code/game/objects/structures/tree_climbing.dm', 2),
-                            ('code/modules/multiz/edge_climbing.dm', 1),
-                            ('code/modules/multiz/pit_climbing.dm', 1),
-                            ('code/modules/1713/machinery/modular_vehicles/vehicle_decks.dm', 2),
                             ('code/modules/naval/hull_rigging.dm', 1)):
             text = read(path)
             self.assertEqual(text.count('climb_motion = ') - text.count('var/climb_motion = 0'), count, path)
             self.assertEqual(text.count('body_motion_stop(climb_motion)'), count, path)
+        # A climb over an edge is drawn whole (multiz/hand_climbs.dm), and a climber who gives up is let down again.
+        for path, count in (('code/modules/multiz/edge_climbing.dm', 1),
+                            ('code/modules/multiz/pit_climbing.dm', 2),
+                            ('code/modules/multiz/gap_jump.dm', 1),
+                            ('code/modules/multiz/storey_levels_retired.dm', 2),
+                            ('code/modules/1713/machinery/modular_vehicles/vehicle_decks.dm', 2)):
+            text = read(path)
+            self.assertEqual(text.count('hand_climb('), count, path)
+            self.assertGreaterEqual(text.count('hand_climb_back(climb)'), count, path)
         self.assertIn('hull_wait(src, MAST_CLIMB_TIME, M, climb = 1)', read('code/modules/naval/hull_masts.dm'))
         self.assertIn('if (!may_do_after)\n\t\treturn 0', proc_body(MOTION, '/mob/living/human/proc/body_motion_climb('))
 

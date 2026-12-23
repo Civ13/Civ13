@@ -30,7 +30,7 @@ def digest(data):
 
 def generate(repo, output, prefix, negative, created, service_negative=False):
     dme = (repo / 'civ13.dme').read_text(encoding='utf-8-sig')
-    map_include = re.compile(r'^#include "maps[\\/]nomads[\\/]nomads\.dmm"$', re.M)
+    map_include = re.compile(r'^#include "maps[\\/]nomads[\\/]nomads_gaia\.dmm"$', re.M)
     if len(map_include.findall(dme)) != 1:
         raise RuntimeError('Expected one default Nomads map include')
     dme = map_include.sub('#include "' + MAP + '"', dme)

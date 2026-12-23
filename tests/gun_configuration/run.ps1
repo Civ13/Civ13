@@ -2,6 +2,7 @@ param([Parameter(Mandatory=$true)][string]$ByondBin, [ValidateRange(1,180)][int]
 $ErrorActionPreference = 'Stop'
 if ($NegativeControl -and $FeedbackNegativeControl) { throw 'Select one negative control at a time' }
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$byondVersion = (Get-Content -LiteralPath (Join-Path $repo 'tools/byond/version.json') -Raw | ConvertFrom-Json).version
 $prefix = '.gun_configuration_probe'
 $generated = @('.dme','_world.dm','_globals.dm','.dmb','.rsc','_assembly.dm','_chat.dm') | ForEach-Object { Join-Path $repo ($prefix + $_) }
 foreach ($path in $generated) { if (Test-Path -LiteralPath $path) { throw "Preserve existing probe file: $path" } }
@@ -47,7 +48,9 @@ try {
             } else {
                 $pattern = $patterns[$FeedbackNegativeControl]
                 if (![regex]::IsMatch($assembly,$pattern)) { throw 'Feedback negative-control marker changed' }
-                $assembly = [regex]::Replace($assembly,$pattern,"`n")
+                # The removal's return tile is only read by its message.
+                $silence = if ($FeedbackNegativeControl -eq 'remove') { "`n`t. = destination`n" } else { "`n" }
+                $assembly = [regex]::Replace($assembly,$pattern,$silence)
             }
         }
         [IO.File]::WriteAllText($generated[5],$assembly)
@@ -64,7 +67,7 @@ try {
     if (!$process.WaitForExit(120000)) { throw 'Gun configuration compilation timed out' }
     $build = (Get-Content -Raw -LiteralPath $compileLog) + (Get-Content -Raw -LiteralPath $compileError)
     $build -split "`n" | Select-Object -Last 5
-    if ($process.ExitCode -ne 0 -or $build -notmatch '0 errors, 0 warnings' -or $build -notmatch '516.1681') { throw 'Pinned gun_configuration probe compilation failed' }
+    if ($process.ExitCode -ne 0 -or $build -notmatch '0 errors, 0 warnings' -or $build -notmatch [regex]::Escape($byondVersion)) { throw 'Pinned gun_configuration probe compilation failed' }
     Copy-Item -LiteralPath $generated[3],$generated[4] -Destination $temp
     New-Item -ItemType Directory -Path (Join-Path $temp 'config') | Out-Null
     Copy-Item -LiteralPath (Join-Path $repo 'config/names') -Destination (Join-Path $temp 'config') -Recurse
@@ -73,7 +76,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Git revision failed' }
     $dirty = git -C $repo status --porcelain -- code config tests/gun_configuration civ13.dme
     if ($LASTEXITCODE -ne 0) { throw 'Git status failed' }
-    @{commit=$commit;dirty=[bool]$dirty;byond='516.1681';scope='production gun configuration/maintenance/serializer with startup and selected wait/inventory adapters';os=[Environment]::OSVersion.ToString()} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $temp 'metadata.json')
+    @{commit=$commit;dirty=[bool]$dirty;byond=$byondVersion;scope='production gun configuration/maintenance/serializer with startup and selected wait/inventory adapters';os=[Environment]::OSVersion.ToString()} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $temp 'metadata.json')
     $launch = @{FilePath=(Join-Path $ByondBin $daemon);ArgumentList=@(('"' + (Join-Path $temp ($prefix + '.dmb')) + '"'),'0','-invisible','-trusted','-log','startup.log');WorkingDirectory=$temp;PassThru=$true}
     if ($IsWindows) { $launch.WindowStyle = 'Hidden' }
     $process = Start-Process @launch

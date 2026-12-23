@@ -86,6 +86,9 @@
 /obj/effect/dance_rig/give_back()
 	..()
 	dancer.dance_rig = null
+	if (dancer.limbs_grouped)
+		dancer.limbs_grouped = FALSE
+		dancer.creature_depth_keep_together(TRUE)
 	dancer.creature_depth_retarget()
 
 // ---- What a person looks like (the core's hooks) ----
@@ -228,6 +231,14 @@ var/global/list/limb_water_masks = null
 /mob/living/human/creature_depth_hid()
 	if (!dance_rig)
 		return
+	if (creature_depth_hidden)
+		if (limbs_grouped)
+			creature_depth_loose = FALSE
+			limbs_grouped = FALSE
+	else if (appearance_flags & KEEP_TOGETHER)
+		// Kept in one piece with their own picture, which is see-through now, the limbs would not be seen either, as upstairs (loft_draw_together()).
+		appearance_flags &= ~KEEP_TOGETHER
+		limbs_grouped = TRUE
 	dance_rig.to_picture(creature_depth_hidden)
 	creature_depth_retarget()
 

@@ -53,6 +53,8 @@
 /mob/var/tmp/creature_depth_hidden = FALSE
 /// TRUE while it is hidden if its clothes are not usually drawn in one piece with it: a view turned part way turns the piece, and clothes left out of it would lean.
 /mob/var/tmp/creature_depth_loose = FALSE
+/// TRUE if the mob was drawn in one piece before its moving limbs came, and is again once they are gone.
+/mob/var/tmp/limbs_grouped = FALSE
 /// This mob's real layer while it is hidden (its own layer is FLOAT_LAYER then).
 /mob/var/tmp/creature_depth_layer_kept = MOB_LAYER
 /// Mob = the image of it this client shows.
@@ -90,9 +92,11 @@
 	var/band = creature_depth_band(own)
 	return band + (key - CREATURE_DEPTH_WRAP / 2) * CREATURE_DEPTH_STEP + (own - band) * CREATURE_DEPTH_SUBLAYER
 
-/// Returns the layer around which creatures on layer own are ordered: people up on a storey are over its floor, everyone else on the ground.
+/// Returns the layer around which creatures on layer own are ordered: people up on a storey are over its floor, those on top of a vehicle over that, everyone else on the ground.
 /proc/creature_depth_band(own)
-	return abs(own - LOFT_WALKER_LAYER) <= CREATURE_DEPTH_BAND ? LOFT_WALKER_LAYER : MOB_LAYER
+	if (abs(own - LOFT_WALKER_LAYER) <= CREATURE_DEPTH_BAND)
+		return LOFT_WALKER_LAYER
+	return abs(own - VEHICLE_DECK_LAYER) <= CREATURE_DEPTH_BAND ? VEHICLE_DECK_LAYER : MOB_LAYER
 
 /// Returns TRUE when M can be drawn through depth images.
 /proc/creature_depth_fits(mob/living/M)
@@ -199,6 +203,8 @@
 /mob/proc/creature_depth_keep_together(together)
 	if (creature_depth_hidden)
 		creature_depth_loose = !together
+	else if (limb_rig)
+		limbs_grouped = together // for when the moving limbs are gone (dancing.dm)
 	else if (together)
 		appearance_flags |= KEEP_TOGETHER
 	else

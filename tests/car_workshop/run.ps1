@@ -1,6 +1,7 @@
 param([Parameter(Mandatory=$true)][string]$ByondBin, [ValidateRange(1,180)][int]$TimeoutSeconds = 90)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$byondVersion = (Get-Content -LiteralPath (Join-Path $repo 'tools/byond/version.json') -Raw | ConvertFrom-Json).version
 $prefix = '.car_workshop_probe'
 $generated = @('.dme','_world.dm','_globals.dm','.dmb','.rsc') | ForEach-Object { Join-Path $repo ($prefix + $_) }
 foreach ($path in $generated) { if (Test-Path -LiteralPath $path) { throw "Preserve existing probe file: $path" } }
@@ -29,13 +30,13 @@ try {
     $exitCode = $LASTEXITCODE
     $build | Set-Content -LiteralPath (Join-Path $temp 'compile.log')
     $build | Select-Object -Last 5
-    if ($exitCode -ne 0 -or ($build -join "`n") -notmatch '0 errors, 0 warnings' -or ($build -join "`n") -notmatch '516.1681') { throw 'Pinned car probe compilation failed' }
+    if ($exitCode -ne 0 -or ($build -join "`n") -notmatch '0 errors, 0 warnings' -or ($build -join "`n") -notmatch [regex]::Escape($byondVersion)) { throw 'Pinned car probe compilation failed' }
     Copy-Item -LiteralPath $generated[3],$generated[4] -Destination $temp
     $commit = git -C $repo rev-parse HEAD
     if ($LASTEXITCODE -ne 0) { throw 'Git revision failed' }
     $dirty = git -C $repo status --porcelain -- code config tests/car_workshop civ13.dme
     if ($LASTEXITCODE -ne 0) { throw 'Git status failed' }
-    @{commit=$commit;dirty=[bool]$dirty;byond='516.1681';scope='production construction/vehicle/serializer with startup and actor wait adapters';os=[Environment]::OSVersion.ToString()} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $temp 'metadata.json')
+    @{commit=$commit;dirty=[bool]$dirty;byond=$byondVersion;scope='production construction/vehicle/serializer with startup and actor wait adapters';os=[Environment]::OSVersion.ToString()} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $temp 'metadata.json')
     $launch = @{FilePath=(Join-Path $ByondBin $daemon);ArgumentList=@(('"' + (Join-Path $temp ($prefix + '.dmb')) + '"'),'-invisible','-trusted','-log','startup.log');WorkingDirectory=$temp;PassThru=$true}
     if ($IsWindows) { $launch.WindowStyle = 'Hidden' }
     $process = Start-Process @launch

@@ -1,6 +1,7 @@
 param([Parameter(Mandatory)][string]$ByondBin, [switch]$Baseline)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$byondVersion = (Get-Content -LiteralPath (Join-Path $repo 'tools/byond/version.json') -Raw | ConvertFrom-Json).version
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ('civ13-native-grid-' + [guid]::NewGuid())
 $runtime = $null
 $options = @{}
@@ -21,7 +22,10 @@ try {
     }
     $start = $source.IndexOf('/obj/structure/cable/proc/get_connections()')
     if ($start -lt 0) { throw 'Production graph boundary missing' }
-    $source = $source.Substring($start)
+    # Making cable from plastic is not part of the grid.
+    $end = $source.IndexOf('/obj/item/stack/material/plastic/proc/make_insulated_cable(', $start)
+    if ($end -lt 0) { $end = $source.Length }
+    $source = $source.Substring($start, $end - $start)
     # Count real calls and queue iterations in the generated copy only.
     $header = [regex]::Matches($source, '(?m)^/obj/structure/cable/proc/rebuild_supply\([^\r\n]*\)')
     if ($header.Count -ne 1) { throw 'Production traversal signature changed' }
@@ -30,12 +34,13 @@ try {
     if (!$source.Contains($loop)) { throw 'Production queue boundary changed' }
     $source = $source.Replace($loop, $loop + "`n`t`tgrid_probe_steps++")
     $fixture = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'probe.dm') -Raw
+    $gridStubs = Get-Content -LiteralPath (Join-Path $repo 'tests/power/grid_stubs.dm') -Raw
     $define = if ($Baseline) { '' } else { "#define GRID_CURRENT`n" }
-    [IO.File]::WriteAllText((Join-Path $temporary 'probe.dme'), $define + $fixture + "`n" + $source)
+    [IO.File]::WriteAllText((Join-Path $temporary 'probe.dme'), $define + $gridStubs + "`n" + $fixture + "`n" + $source)
     $compiler = Start-Process -FilePath (Join-Path $ByondBin $compilerName) -ArgumentList @('probe.dme') -WorkingDirectory $temporary -Wait -PassThru -RedirectStandardOutput (Join-Path $temporary 'compile.log') @options
     $compile = Get-Content -LiteralPath (Join-Path $temporary 'compile.log') -Raw
     Write-Output $compile
-    if ($compiler.ExitCode -ne 0 -or $compile -notmatch '516\.1681' -or $compile -notmatch '0 errors, 0 warnings') { throw 'Pinned compilation failed' }
+    if ($compiler.ExitCode -ne 0 -or $compile -notmatch [regex]::Escape($byondVersion) -or $compile -notmatch '0 errors, 0 warnings') { throw 'Pinned compilation failed' }
     $runtime = Start-Process -FilePath (Join-Path $ByondBin $daemonName) -ArgumentList @('probe.dmb', '0', '-invisible', '-close', '-trusted', '-log', 'runtime.log') -WorkingDirectory $temporary -PassThru @options
     if (!$runtime.WaitForExit(60000)) { throw 'Unique graph fixture timed out' }
     $log = Get-Content -LiteralPath (Join-Path $temporary 'runtime.log') -Raw

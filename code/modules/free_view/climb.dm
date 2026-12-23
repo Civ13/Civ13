@@ -62,6 +62,11 @@
 		. = (findtext(A.icon_state, "stairs") || findtext(A.icon_state, "ramp")) ? TRUE : FALSE
 		drawn[A.icon_state] = .
 
+/// Returns whether whoever takes S between storeys walks up or down steps, rather than climbs rungs.
+/proc/tilt_steps_climbed(obj/structure/loft_stairs/S)
+	var/list/climb = tilt_climb(S)
+	return climb ? climb[CLIMB_KIND] == CLIMB_STEPS : !S.is_ladder() || tilt_steps_drawn(S)
+
 /// Returns the record of A's part of a flight that runs over several tiles. sections: how many tiles it takes to climb a storey; without it, as many as there are.
 /proc/tilt_flight(obj/A, kind, sections = 0)
 	var/way = tilt_way(A.dir)

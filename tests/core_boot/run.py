@@ -133,7 +133,7 @@ def generate(control, created, lighting_load=False, map_path=None, lighting_rest
     if map_path:
         if not (ROOT / map_path).is_file():
             raise RuntimeError('Map not found: ' + map_path)
-        default = re.compile(r'^#include "maps[\\/]nomads[\\/]nomads\.dmm"$', re.M)
+        default = re.compile(r'^#include "maps[\\/]nomads[\\/]nomads_gaia\.dmm"$', re.M)
         if len(default.findall(dme)) != 1:
             raise RuntimeError('Expected one default map include')
         dme = default.sub('#include "' + map_path.replace('/', '\\\\') + '"', dme)

@@ -95,7 +95,7 @@ class Preparation(unittest.TestCase):
         self.assertLess(entry.index("if(old_area == A)"), entry.index("A.contents.Add(T)"))
         self.assertLess(entry.index("A.Entered(AM, old_area)"), entry.index("T.change_area(old_area, A)"))
         self.assertNotIn("old_area.", hook)
-        self.assertIn("\twindow_coeff_dirty = TRUE\n\tif (new_area.dynamic_lighting)", hook)
+        self.assertIn("\twindow_coeff_dirty = TRUE\n\tif (streamed_ground?.light_new_area(src, new_area))\n\t\treturn\n\tif (new_area.dynamic_lighting)", hook)
         self.assertLess(hook.index("lighting_build_overlay()"), hook.index("var/area/current_area = get_area(src)"))
         self.assertIn("if (current_area && !current_area.dynamic_lighting && lighting_overlay)", hook)
         fixture = runner.prepare()["area_probe.dm"]
@@ -152,12 +152,13 @@ class Preparation(unittest.TestCase):
 
     def test_same_policy_controls_only_restore_skipping_reconciliation(self):
         ordinary = runner.prepare()
-        anchor = "\twindow_coeff_dirty = TRUE\n\tif (new_area.dynamic_lighting)"
+        dirty = "\twindow_coeff_dirty = TRUE\n\tif (streamed_ground?.light_new_area(src, new_area))\n\t\treturn\n"
+        anchor = dirty + "\tif (new_area.dynamic_lighting)"
         for control, condition in (("area-policy", "old_area && new_area.dynamic_lighting == old_area.dynamic_lighting"),
                                    ("area-policy-dynamic", "old_area && new_area.dynamic_lighting && old_area.dynamic_lighting")):
             mutated = runner.prepare(control)
             for name, source in ordinary.items():
-                expected = source.replace(anchor, "\twindow_coeff_dirty = TRUE\n\tif (" + condition + ")\n\t\treturn\n\tif (new_area.dynamic_lighting)") if name == "area_change.dm" else source
+                expected = source.replace(anchor, dirty + "\tif (" + condition + ")\n\t\treturn\n\tif (new_area.dynamic_lighting)") if name == "area_change.dm" else source
                 self.assertEqual(mutated[name], expected)
             self.assertNotEqual(mutated["area_change.dm"], ordinary["area_change.dm"])
 

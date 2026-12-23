@@ -554,11 +554,11 @@ var/global/list/human_face_icon_cache = list()
 
 /// Moves this creature to another layer.
 /mob/living/proc/draw_at_layer(new_layer)
-	layer = new_layer
+	creature_depth_set_layer(new_layer)
 
 /// Moves this person to another layer, clothes and all: each worn picture keeps the layer it was made at.
 /mob/living/human/draw_at_layer(new_layer)
-	if (layer == new_layer)
+	if (creature_depth_true_layer(src) == new_layer)
 		return
 	..()
 	regenerate_appearance()

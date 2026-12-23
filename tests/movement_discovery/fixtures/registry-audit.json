@@ -237,6 +237,11 @@
       "\tfor (var/mob/living/simple_animal/A in living_mob_list)"
     ],
     [
+      "code/modules/outbreak/livestock.dm",
+      "/datum/outbreak/proc/work_animals()",
+      "\tfor (var/mob/living/simple_animal/A in living_mob_list)"
+    ],
+    [
       "code/modules/research_tree/research_bench.dm",
       "/obj/structure/research_bench/proc/pick_faction_member(mob/living/human/H, prompt, require_researcher = FALSE)",
       "\tfor (var/mob/living/human/M in living_mob_list)"

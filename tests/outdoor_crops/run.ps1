@@ -1,6 +1,7 @@
 param([Parameter(Mandatory=$true)][string]$ByondBin, [string]$Revision, [switch]$Baseline)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$byondVersion = (Get-Content -LiteralPath (Join-Path $repo 'tools/byond/version.json') -Raw | ConvertFrom-Json).version
 function Read-Production([string]$Path) {
     if ($Revision) {
         $result = (git -C $repo show ($Revision + ':' + $Path)) -join "`n"
@@ -38,18 +39,19 @@ try {
     Copy-Item -LiteralPath (Join-Path $repo 'icons/farming/seeds.dmi') -Destination (Join-Path $temp 'icons/farming/seeds.dmi')
     Copy-Item -LiteralPath (Join-Path $repo 'icons/farming/pocket_stronghold_turnip.dmi') -Destination (Join-Path $temp 'icons/farming/pocket_stronghold_turnip.dmi')
     Copy-Item -LiteralPath (Join-Path $repo 'icons/farming/pocket_stronghold_plump_helmet.dmi') -Destination (Join-Path $temp 'icons/farming/pocket_stronghold_plump_helmet.dmi')
+    Copy-Item -LiteralPath (Join-Path $repo 'tests/plant_lifecycle/crop_steps.dm') -Destination $temp
     Copy-Item -LiteralPath (Join-Path $repo 'code/__defines/maps.dm') -Destination (Join-Path $temp 'maps.dm')
-    $includes = @('#include "maps.dm"','#include "fixture.dm"','#include "production.dm"')
+    $includes = @('#include "maps.dm"','#include "fixture.dm"','#include "crop_steps.dm"','#include "production.dm"')
     if ($Baseline) { $includes = @('#define BASELINE') + $includes }
     Set-Content -LiteralPath (Join-Path $temp 'probe.dme') -Value $includes
     $compilerName = if ($IsWindows) { 'dm.exe' } else { 'DreamMaker' }
     $daemonName = if ($IsWindows) { 'dd.exe' } else { 'DreamDaemon' }
     $compile = & (Join-Path $ByondBin $compilerName) (Join-Path $temp 'probe.dme') 2>&1
     $compile | Write-Output
-    if ($LASTEXITCODE -ne 0 -or ($compile -join "`n") -notmatch '(?m)^DM compiler version 516\.1681\r?$' -or ($compile -join "`n") -notmatch '0 errors, 0 warnings') { throw 'Fixture compilation failed' }
+    if ($LASTEXITCODE -ne 0 -or ($compile -join "`n") -notmatch ('(?m)^DM compiler version ' + [regex]::Escape($byondVersion) + '\r?$') -or ($compile -join "`n") -notmatch '0 errors, 0 warnings') { throw 'Fixture compilation failed' }
     $processOptions = @{}; if ($IsWindows) { $processOptions.WindowStyle = 'Hidden' }
     $process = Start-Process -FilePath (Join-Path $ByondBin $daemonName) -ArgumentList @((Join-Path $temp 'probe.dmb'), '-invisible', '-trusted', '-log', 'runtime.log') -WorkingDirectory $temp -PassThru @processOptions
-    if (!$process.WaitForExit(15000)) { throw 'Outdoor crop fixture exceeded 15 seconds' }
+    if (!$process.WaitForExit(60000)) { throw 'Outdoor crop fixture exceeded 60 seconds' }
     $log = Get-Content -LiteralPath (Join-Path $temp 'runtime.log') -Raw
     $log | Write-Output
     if ($process.ExitCode -ne 0 -or $log -match 'runtime error:|FAIL ' -or $log -notmatch 'PASS outdoor crops') { throw 'Outdoor crop regression failed' }

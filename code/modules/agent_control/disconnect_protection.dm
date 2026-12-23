@@ -229,7 +229,7 @@
 /datum/agent_character/disconnect/proc/route_take_stairs(obj/structure/loft_stairs/S, up)
 	if (!route_can_move() || !storey_route_take_stairs(body, S, up))
 		return FALSE
-	next_action = max(next_action, world.time + LOFT_STAIRS_GLIDE)
+	next_action = max(next_action, world.time + max(LOFT_STAIRS_GLIDE, body.storey_climb_left()))
 	return TRUE
 
 // What the body does during the lease (flee, drink, eat, warm up, rest) is in disconnect_needs.dm.
