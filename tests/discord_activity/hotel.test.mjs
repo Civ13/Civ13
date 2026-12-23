@@ -1,9 +1,12 @@
 // Hotel Delphine's side of the service, against a pretend game. No BYOND, no Discord.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import { Hotel, hotelRequest } from '../../tools/discord_activity/hotel.mjs';
-import { checkConfig } from '../../tools/discord_activity/server.mjs';
+import { checkConfig, createApp } from '../../tools/discord_activity/server.mjs';
 import { GameError } from '../../tools/discord_activity/topic.mjs';
 
 const icon = { width: 1, height: 1, states: [{ name: '', dirs: 1, frames: 1 }], sheet: { width: 1, height: 1 }, findState: name => name === '' ? icon.states[0] : null, frameIndex: (s, dir) => dir === 2 ? 0 : -1, frame: () => new Uint8Array([1, 2, 3, 255]) };
@@ -65,6 +68,36 @@ test('new clothes are waited for, asked for once, and come with what is in the h
   assert.equal(look.icon, undefined);
   assert.equal(game.asked.filter(([, args]) => args.what === 'look').length, 3);
   assert.equal((await get('a', 'look?id=../x'))?.[0] === 200, false);
+});
+
+test('the hotel has its own address beside the game, with a way there and back, only where it is set up', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'civ13-hotel-')), raw = { port: 0, application_id: '1111111111111111111', public_key: 'a'.repeat(64), group_root: root, devtools: root };
+  await mkdir(path.join(root, 'src'));
+  await writeFile(path.join(root, 'package.json'), '{"type":"module"}');
+  await writeFile(path.join(root, 'src', 'dmi.js'), 'export const decodeDmi = () => null;');
+  await writeFile(path.join(root, 'src', 'ingame-render.js'), 'export {};');
+  const look = async (more, use) => {
+    const { server } = await createApp({ ...raw, ...more });
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    try { await use(async at => { const r = await fetch(`http://127.0.0.1:${server.address().port}${at}`); return { status: r.status, text: await r.text() }; }); }
+    finally { server.closeAllConnections(); server.close(); }
+  };
+  try {
+    await look({ hotel: 'delphine' }, async get => {
+      const game = await get('/'), hotel = await get('/hotel/');
+      assert.match(game.text, /<a href="hotel\/">Hotel<\/a>/);
+      assert.match(game.text, /id="tab-live"/);
+      assert.match(hotel.text, /<a href="\.\.\/">Back to Civ13<\/a>/);
+      assert.match(hotel.text, /data-application="1111111111111111111"/);
+      for (const [, name] of hotel.text.matchAll(/(?:src|href)="([\w.]+\.(?:js|css))"/g)) assert.equal((await get(`/hotel/${name}`)).status, 200);
+      assert.notEqual((await get('/app.js')).text, (await get('/hotel/app.js')).text);
+      assert.equal((await get('/api/hotel/start')).status, 401);
+    });
+    await look({}, async get => {
+      assert.doesNotMatch((await get('/')).text, /hotel/i);
+      assert.equal((await get('/hotel/')).status, 404);
+    });
+  } finally { await rm(root, { recursive: true, force: true }); }
 });
 
 test('the config names the land the hotel is in, and none by default', () => {

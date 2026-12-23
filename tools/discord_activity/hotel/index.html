@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Hotel Delphine</title>
-<link rel="stylesheet" href="/style.css">
-<script type="module" src="/app.js" data-application="APPLICATION_ID"></script>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js" data-application="APPLICATION_ID"></script>
 </head>
 <body>
 <canvas id="view" aria-label="The room. Tap the floor to walk, a seat to sit down, or a person for their card."></canvas>
@@ -19,6 +19,7 @@
   <input id="name" maxlength="20" autocomplete="off" spellcheck="false" required minlength="2">
   <p id="entry-said" class="said" role="alert"></p>
   <button class="main">Check in</button>
+  <a href="../">Back to Civ13</a>
 </form>
 
 <header id="top" hidden><strong id="room-name"></strong><span id="room-count"></span></header>
@@ -34,7 +35,7 @@
 <section id="panel" hidden aria-labelledby="panel-title">
   <h2 id="panel-title"></h2>
   <button class="shut" data-shut aria-label="Close">&times;</button>
-  <div id="panel-rooms" hidden></div>
+  <div id="panel-rooms" hidden><div id="rooms"></div><a href="../">Back to Civ13</a></div>
   <div id="panel-moves" hidden>
     <div class="row tabs"><button data-moves="dances" aria-pressed="true">Dances</button><button data-moves="gestures" aria-pressed="false">Gestures</button></div>
     <div id="dances" class="chips"></div>

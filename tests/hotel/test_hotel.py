@@ -83,10 +83,16 @@ class Rooms(unittest.TestCase):
         for style in styles:
             self.assertIn(f'name = "{style}"', known)
 
-    def test_a_live_world_has_no_hotel(self):
-        """Only the test world opens it."""
-        callers = [path for path in (ROOT / 'code').rglob('*.dm') if b'hotel_open(' in path.read_bytes()]
-        self.assertEqual([path.name for path in callers], ['hotel.dm'])
+    def test_only_a_world_given_the_hotel_opens_it(self):
+        """Nothing but the page's own requests open it, and those need the scope a host gives to one region."""
+        callers = sorted(path.name for path in (ROOT / 'code').rglob('*.dm') if 'hotel_open()' in path.read_text(encoding='utf-8', errors='replace'))
+        self.assertEqual(callers, ['hotel.dm', 'hotel_control.dm'])
+        control = (ROOT / 'code/modules/hotel/hotel_control.dm').read_text(encoding='utf-8')
+        doors = re.findall(r'^/datum/agent_control/proc/act_(\w+)', control, re.M)
+        self.assertEqual(doors, ['hotel_read', 'hotel_do'])
+        agents = (ROOT / 'code/modules/agent_control/agent_control.dm').read_text(encoding='utf-8')
+        for door in doors:
+            self.assertIn(f'"{door}" = list("scope" = "hotel")', agents)
 
 
 @unittest.skipUnless(shutil.which('node'), 'node not installed')

@@ -1,11 +1,11 @@
 // The page inside Discord reaches Hotel Delphine through the agent control door (agent_control.dm, scope "hotel"):
 // hotel_read for what a room, a look or a movement is, and hotel_do for what a player does. The page's service
-// (tools/discord_activity/hotel.mjs) reads a room once for everybody in it, and says which player asks for what.
+// (tools/discord_activity/hotel.mjs) reads a room once for everybody in it, and says which player asks for what. The
+// host gives that scope to one world, so the first request opens the hotel there.
 
 /// Agent action: reads something. what = "room" (id, after), "look" (id), "move" (name) or "lists".
 /datum/agent_control/proc/act_hotel_read(datum/agent_identity/A, list/req)
-	if (!hotel)
-		agent_fail("closed", "The hotel is closed.")
+	hotel_open()
 	switch (req["what"])
 		if ("room")
 			var/datum/hotel_room/R = hotel.rooms["[req["id"]]"]
@@ -31,8 +31,7 @@
 
 /// Agent action: does something for a player. Returns list(said = why it can't be done) when it can't.
 /datum/agent_control/proc/act_hotel_do(datum/agent_identity/A, list/req)
-	if (!hotel)
-		agent_fail("closed", "The hotel is closed.")
+	hotel_open()
 	var/player = "[req["player"]]"
 	if (!length(player))
 		agent_fail("bad_request", "Who asks is missing.")

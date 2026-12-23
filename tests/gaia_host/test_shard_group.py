@@ -5761,7 +5761,7 @@ class DiscordAppTests(unittest.TestCase):
         self.assertTrue(self.load()['discord_play_agent'])
         self.group['discord_play_agent'] = False
         self.assertFalse(self.load()['discord_play_agent'], 'the group file still decides')
-        for bad in ('yes', {}, {'config': ''}, {'config': 'a.json', 'node': ''}):
+        for bad in ('yes', {}, {'config': ''}, {'config': 'a.json', 'node': ''}, {'config': 'a.json', 'hotel': 'nowhere'}):
             self.group['discord_activity'] = bad
             with self.assertRaisesRegex(ValueError, 'discord_activity'):
                 self.load()
@@ -5796,6 +5796,21 @@ class DiscordAppTests(unittest.TestCase):
         self.assertEqual(1, len(self.started), 'never two at once')
         self.assertTrue(shard_group.ensure_discord_app(group, self.start, kill=self.kill))
         self.assertEqual([901], [pid for pid, _ in self.killed])
+        self.assertFalse(shard_group.ensure_discord_app(group, self.start, kill=self.kill))
+
+    def test_the_hotel_opens_in_the_one_region_named_for_it(self):
+        self.group['regions'].append({'id': 'practice', 'name': 'Practice', 'kind': 'TUTORIAL', 'port': 1722, 'map': 'maps/b.dmm'})
+        without = self.load()
+        shard_group.ensure_discord_app(without, self.start)
+        self.group['discord_activity']['hotel'] = 'practice'
+        group, scopes = self.load(), {}
+        for region in ('gaia', 'practice'):
+            path = shard_group.region_dir(group, region)
+            shard_group.write_operator_agent(group, path)
+            scopes[region] = (path / 'config' / 'agent-control.txt').read_text().splitlines()[-1].split()[-1]
+        self.assertEqual({'gaia': 'discord_watch,discord_plan,discord_play', 'practice': 'discord_watch,discord_plan,discord_play,hotel'}, scopes)
+        self.assertTrue(shard_group.ensure_discord_app(group, self.start, kill=self.kill), 'the page is started again for it')
+        self.assertEqual(['--hotel', 'practice'], self.started[-1][0][-2:])
         self.assertFalse(shard_group.ensure_discord_app(group, self.start, kill=self.kill))
 
     def test_a_missing_file_keeps_the_running_page_and_the_other_helpers(self):

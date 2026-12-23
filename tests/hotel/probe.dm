@@ -73,14 +73,14 @@
 	movementMachine = new
 	map = new /obj/map_metadata/hotel_probe
 	map.ordinal_age = 0
-	hotel_open()
 	if (fexists("poses.txt"))
+		hotel_open()
 		hotel_probe_poses()
 	text2file("ready", "ready.txt")
-	while (hotel)
+	while (TRUE)
 		timer_subsystem().fire() // no scheduler runs here
 		if (world.time % 10 < world.tick_lag)
-			text2file("[world.time] [world.cpu] [world.tick_usage] [hotel.guests.len]", "load.txt")
+			text2file("[world.time] [world.cpu] [world.tick_usage] [hotel ? hotel.guests.len : 0]", "load.txt")
 		sleep(world.tick_lag)
 
 /world/New()
