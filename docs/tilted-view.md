@@ -2,7 +2,8 @@
 
 `code/modules/free_view/tilt.dm` and `solid.dm` tilt the freely turned view (`free_view.dm`), so the player sees the land from
 above at an angle and still plays on the real map. **Tilted View** (OOC tab) turns it on and off. It is off by default, and
-sends nothing while it is off. The small 2.5D window of the side view ([side-view.md](side-view.md)) is separate.
+sends nothing while it is off. A map with `tilted_view = TRUE` gives it to everybody who comes in (`tilt_first.dm`), and remembers for
+the round who turned it off. The small 2.5D window of the side view ([side-view.md](side-view.md)) is separate.
 
 ## The picture
 
@@ -10,8 +11,11 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   stands gets the inverse of P about its foot, and a height is put in as the inverse of P times (0, height). It can't be a pixel
   offset, since the planes would turn and squash that too.
 - A storey is 64 pixels (`TILT_STOREY`), two tiles, so a picture 64 pixels tall stays under the floor above.
-  Walls and roofs are plain in colour. Doors and windows keep their own picture on the wall's side, and an upper floor shows
-  the picture of what is laid on it (`floor_piece()`).
+  An upper floor shows the picture of what is laid on it (`floor_piece()`), and a door its own.
+- Walls and roofs have one colour with a picture of what they are built of multiplied over it (`walls_raised.dm`): bricks, planks,
+  shingles and so on, named by `tilt_texture()`. Windows come from the same icon, `icons/effects/tilt_walls.dmi`, which
+  `tests/sprites/create_wall_sides.py` draws. A ground source can say in `wall_style()` what the walls at a place look like from
+  outside and from a room, as Outbreak's towns do.
 - A door that is open, or in a wall that is cut away for the player, stands by itself in the middle of its wall
   (`door_pieces()`). Over an open one the wall goes on.
 - Everything with a height is on `TILT_PLANE`, over the light and in order of depth (`tilt_layer()`). Walls, upper floors and
@@ -94,7 +98,8 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
 - Cars and trucks stand up (`vehicles_raised.dm`): a frame's lid is lifted to the height of the hood or the roof, and its outer
   walls are faces from `icons/effects/tilt_cars.dmi`, which `tests/sprites/create_car_sides.py` draws and the car's paint
   colours. A side without a wall is a gap. Whoever sits in one sees it without roof and glass. A car that isn't a vehicle yet
-  (`outbreak/cars.dm`) answers `tilt_car_look()` with the same list.
+  (`outbreak/cars.dm`) answers `tilt_car_look()` with the same list. Car wrecks are pictures from every side (`models.dm`) made
+  from their own by `tests/sprites/create_car_wrecks.py`.
 - Any other vehicle lies on the ground like the pictures there, and so do its roof and turret (`vehicles.dm`). Seats, fuel tanks and
   crew under a vehicle's roof lie with it, since `TILT_PLANE` would show them through the roof.
 - While a vehicle's turn is drawn (`craft/turn_swing.dm`), the solid things that turn with it are turned about their tile's

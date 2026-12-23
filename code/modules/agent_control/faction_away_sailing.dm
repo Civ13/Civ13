@@ -90,12 +90,14 @@
 	if (!may_do("vehicles"))
 		return null
 	var/obj/structure/hull_tiller/T = away_moored_ship(C.loc, H.civilization)
-	if (!T || !ship_fit(T) || has_failed(T) || !length(ship_ways(T)))
-		return null
+	return T && ship_fit(T) && !has_failed(T) && length(ship_ways(T)) && !ship_on_trip(T) ? T : null
+
+/// TRUE when another member is on a trip with the ship at T.
+/datum/agent_character/disconnect/away/proc/ship_on_trip(obj/structure/hull_tiller/T)
 	for (var/mob/living/human/other in human_mob_list)
-		if (other != H && length(other.away_errand) && other.away_errand["ship"] == T.faction_ship_id)
-			return null
-	return T
+		if (other != body && length(other.away_errand) && other.away_errand["ship"] == T.faction_ship_id)
+			return TRUE
+	return FALSE
 
 /// TRUE when the ship at T can be sailed: free to them, nobody aboard, and with something that drives her or a sail to set.
 /datum/agent_character/disconnect/away/proc/ship_fit(obj/structure/hull_tiller/T)
@@ -310,7 +312,7 @@
 			if (R ? R.is_climbable_with_support() : click_route_can_step(body, ashore, cell))
 				. += list(list(cell, ashore, R))
 
-/// Goes from the shore onto the ship at T, or from her deck ashore: to the nearest place for it, then over her side.
+/// Goes from the shore onto the ship at T, or from her deck ashore: to the nearest place for it, then over her side. Returns FALSE when there is no way left to try.
 /datum/agent_character/disconnect/away/proc/ship_cross_side(obj/structure/hull_tiller/T)
 	var/mob/living/human/H = body
 	var/aboard = craft_at(H.loc) == T.craft
@@ -323,7 +325,9 @@
 			from = start
 	if (!best)
 		errand_failed()
-	else if (!stands_on(from))
+		return FALSE
+	. = TRUE
+	if (!stands_on(from))
 		if (aboard)
 			walk_short_route(from, from)
 		else

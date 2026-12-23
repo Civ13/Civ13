@@ -32,6 +32,7 @@
 			"car" = list("automobile workshop", /obj/structure/car_workshop),
 			"hangar" = list("aircraft hangar", /obj/structure/car_workshop/hangar),
 			"airship" = list("airship yard", /obj/structure/car_workshop/airship_yard),
+			"rover" = list("rover assembly bay", /obj/structure/car_workshop/rover_bay),
 			"submarine" = list("submarine pen", /obj/structure/car_workshop/submarine_pen),
 			"shipyard" = list("shipyard office", /obj/structure/car_workshop/shipyard),
 			"slipway" = list("slipway", /obj/structure/slipway),
@@ -54,6 +55,8 @@
 /proc/faction_plan_sheet_name(list/row)
 	if (faction_runway_size(row["code"]))
 		return "runway"
+	if (faction_rover_model(row["code"]))
+		return "rover"
 	var/list/K = draught_kinds[design_code_kind(row["code"])]
 	return K ? K["name"] : "workshop"
 
@@ -99,6 +102,8 @@
 			return "airship"
 		if ("TRAIN")
 			return "rail"
+		if ("ROVER")
+			return "rover"
 		if ("CAR")
 			var/datum/vehicle_draught/D = vehicle_draught_from_code(code)
 			. = D ? (D.plane() ? "hangar" : "car") : null
@@ -270,6 +275,7 @@
 		panel_form("Order a workshop", "plan_works", 1, list(
 			panel_field("works", "Workshop", "car", "select", works),
 			panel_field("wanted", "How many", 1)), manager ? "Order" : "Propose"),
+		faction_rover_form(manager),
 		faction_runway_form(manager))
 
 #undef ORDER_REFUSED_TIME

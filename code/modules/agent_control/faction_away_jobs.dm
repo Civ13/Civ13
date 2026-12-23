@@ -100,7 +100,8 @@
 	var/mob/living/human/H = body
 	if (QDELETED(I) || I.loc != H)
 		return FALSE
-	store = store_for(I)
+	// A bucket or a spare part is of no stockpile kind: it goes back to the nearest.
+	store = store_for(I) || any_store_for(I)
 	if (!store)
 		note_failed(I)
 		H.unEquip(I)

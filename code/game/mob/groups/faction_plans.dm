@@ -59,6 +59,8 @@
 		return "works"
 	if (faction_runway_size(code))
 		return "building"
+	if (faction_rover_model(code))
+		return "vehicle"
 	var/kind = design_code_kind(code)
 	if (!kind || !draught_kinds[kind])
 		return null
@@ -600,7 +602,7 @@
 			to_chat(H, SPAN_NOTICE(map.can_manage_plans(H, work_order_faction) ? "You post the plan for your faction." : "You post the plan. It waits for the leader or an officer to approve it."))
 		return TRUE
 	var/faction = work_order_faction
-	if (action == "plan_room" || action == "plan_runway" || action == "plan_works")
+	if (action == "plan_room" || action == "plan_runway" || action == "plan_rover" || action == "plan_works")
 		if (persistence_admission_blocked())
 			refusal = "This land is saving or closing. Try again later."
 		else if (action == "plan_room")
@@ -609,8 +611,13 @@
 			refusal = plans_order_runway(H, "[params["size"]]") // faction_runways.dm
 		else
 			var/wanted = text2num("[params["wanted"]]")
-			var/list/ordered = isnum(wanted) && wanted == round(wanted) && wanted >= 1 && wanted <= PLAN_WANTED_MAX ? map.order_faction_works(faction, "[params["works"]]", wanted, map.can_manage_plans(H, faction), H.real_name, H.persistence_owner_ckey) : "The number to build must be a whole number from 1 to [PLAN_WANTED_MAX]."
-			refusal = istext(ordered) ? ordered : null
+			if (!isnum(wanted) || wanted != round(wanted) || wanted < 1 || wanted > PLAN_WANTED_MAX)
+				refusal = "The number to build must be a whole number from 1 to [PLAN_WANTED_MAX]."
+			else if (action == "plan_rover")
+				refusal = plans_order_rover(H, "[params["rover"]]", wanted) // faction_rovers.dm
+			else
+				var/list/ordered = map.order_faction_works(faction, "[params["works"]]", wanted, map.can_manage_plans(H, faction), H.real_name, H.persistence_owner_ckey)
+				refusal = istext(ordered) ? ordered : null
 		to_chat(H, refusal ? SPAN_WARNING(refusal) : SPAN_NOTICE(map.can_manage_plans(H, faction) ? "You post the order for your faction." : "You post the order. It waits for the leader or an officer to approve it."))
 		return TRUE
 	var/list/row = map.faction_plan(faction, "[params["value"]]")
@@ -722,7 +729,7 @@
 		var/id = row["id"]
 		var/status = row["status"]
 		var/list/buttons = list()
-		if (row["kind"] != "works" && !faction_runway_size(row["code"]))
+		if (row["kind"] != "works" && !faction_runway_size(row["code"]) && !faction_rover_model(row["code"]))
 			buttons += list(panel_button("Copy the sheet", "plan_copy", id))
 		if (row["z"])
 			buttons += list(panel_button("Walk there", "plan_walk", id))

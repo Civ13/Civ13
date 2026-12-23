@@ -122,11 +122,30 @@ var/free_view_runtime_error = FALSE
 		under.home = way[1]
 		// Somebody to the east is on the right of a dancer facing north, which is drawn on the left of one facing us.
 		free_view_check(under.hands_reach() == way[2], "facing [dir2text(way[1])], hands find who is carried to the east [way[2]] ([under.hands_reach()])")
+	// Before they are up there, whoever they face takes their foot and whoever stands beside them helps.
+	carried.carried = "up"
+	carried.round_start = world.time
+	surfer.dir = WEST
+	free_view_check(under.hands_reach() == "lift 0 [EAST]", "whoever they face turns to them and takes their foot ([under.hands_reach()])")
+	surfer.dir = NORTH
+	free_view_check(under.hands_reach() == "help 0 [EAST]", "whoever stands beside them helps ([under.hands_reach()])")
+	surfer.loc = locate(here.x + 1, here.y + 1, here.z)
+	under.hands_reach()
+	under.by = 90
+	free_view_check(under.hands_reach() == "help 0 [turn(EAST, 90)]", "and keeps their own direction for somebody who sees them from another side ([under.hands_reach()])")
+	under.by = 0
+	surfer.loc = locate(here.x + 1, here.y, here.z)
+	carried.round_start = world.time + 3 * under.beat
+	free_view_check(under.hands_reach() == "wait", "and not before it is time ([under.hands_reach()])")
 	surfer.layer_update()
 	free_view_check(surfer.layer > RIDER_LAYER, "they stay over everybody on their tile as they live on")
+	carried.face_all(NORTH)
+	free_view_check(carried.shadow.layer < MOB_LAYER && (carried.shadow.appearance_flags & KEEP_APART), "while their shadow lies under everybody ([carried.shadow.layer])")
 	carried.mode = LIMBS_IDLE
 	surfer.layer_update()
 	free_view_check(surfer.layer == MOB_LAYER, "and are back among them once they are let down")
+	carried.face_all(NORTH)
+	free_view_check(!(carried.shadow.appearance_flags & KEEP_APART), "with their shadow")
 	qdel(under)
 	qdel(carried)
 	qdel(surfer)

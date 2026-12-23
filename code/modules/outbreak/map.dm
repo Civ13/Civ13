@@ -30,6 +30,7 @@
 	ambience = list("sound/ambience/desert.ogg")
 	songs = list()
 	respawn_delay = 600
+	tilted_view = TRUE
 	streamed_width = OUTBREAK_CELL * OUTBREAK_CELLS
 	streamed_height = OUTBREAK_CELL * OUTBREAK_CELLS
 	streamed_source = /datum/ground_source/outbreak
