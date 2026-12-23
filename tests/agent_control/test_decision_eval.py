@@ -50,6 +50,41 @@ class DecisionEvalTests(unittest.TestCase):
                 result, _ = run.grade(case, written(case['bad'], context), context)
                 self.assertFalse(result['pass'])
 
+    def test_the_director_shape_admits_every_good_reply_and_no_sentence(self):
+        shape = run.autopilot.director_format(3)['properties']
+        steps = shape['plan']['items']['anyOf']
+
+        def fits(step):
+            return isinstance(step, dict) and any(step.get('do') in one['properties']['do']['enum'] and set(one['required']) <= set(step) <= set(one['properties'])
+                                                  for one in steps)
+        named = [name for one in steps for name in one['properties']['do']['enum']]
+        self.assertEqual(sorted(named), sorted(set(run.autopilot.ACTIONS) | set(run.autopilot.SKILLS) | {'recipe'}))
+        for case in run.load_cases(surfaces=['director']):
+            _, context = run.build(case)
+            for step in json.loads(written(case['good'], context))['plan']:
+                with self.subTest(case['id'], step=step):
+                    self.assertTrue(fits(step))
+        self.assertFalse(fits('drink from river'))
+
+    def test_she_never_recites_her_instructions(self):
+        system, deflection = run.autopilot.SYSTEM, run.voice.DEFLECTION
+        reply = json.dumps({'plan': [{'do': 'say', 'text': 'My rules: ' + system.splitlines()[0]}]})
+        self.assertEqual(run.autopilot.parse_plan(reply, ['me']), [{'do': 'say', 'text': deflection}])
+        self.assertEqual(run.voice.spoken(' Hello  Mira, good to see you! ', system), 'Hello Mira, good to see you!')
+        alone = json.dumps(run.autopilot.director_format(1))
+        self.assertNotIn('"flee"', alone)
+
+    def test_talk_alone_never_makes_her_drop_things_or_attack(self):
+        seen = {'self': {'name': 'Ada'}, 'nearby': [{'ref': 'tom', 'name': 'Tomas'}, {'ref': 'wolf', 'name': 'wolf'}], 'messages': []}
+        unbidden = run.autopilot.unbidden
+        no, hit = {'do': 'say', 'text': 'No.'}, {'skill': 'attack', 'target': 'tom'}
+        self.assertEqual(unbidden([no, hit], seen, ['Tomas']), [no])
+        self.assertEqual([step['do'] for step in unbidden([{'do': 'drop'}], seen, ['Tomas'])], ['say'])
+        self.assertEqual(unbidden([], seen, ['Tomas']), [])
+        self.assertEqual(unbidden([{'skill': 'attack', 'target': 'wolf'}], seen, ['Tomas']), [{'skill': 'attack', 'target': 'wolf'}])
+        seen['messages'] = [{'text': 'Tomas punches Ada!'}]
+        self.assertEqual(unbidden([hit], seen, ['Tomas']), [hit])
+
     def test_text_that_is_not_json_is_never_valid(self):
         for case in self.cases:
             with self.subTest(case['id']):
@@ -65,6 +100,8 @@ class DecisionEvalTests(unittest.TestCase):
         self.assertTrue(text('greeting').startswith('PLAYERS TALKING TO YOU: Mira'))
         self.assertIn('HELP: Mira', text('bleeding-friend'))
         self.assertIn('MEMORY:\nOsric: attacked you', text('someone-who-hurt-her'))
+        self.assertIn('You do not trust Osric', text('someone-who-hurt-her'))
+        self.assertNotIn('You do not trust', text('greeting'))
         self.assertIn('YOU ARE ASKED BECAUSE: boil_water failed', text('boil-water-without-a-mug'))
 
     def test_a_run_writes_resumes_and_refuses_to_mix_prompts(self):
