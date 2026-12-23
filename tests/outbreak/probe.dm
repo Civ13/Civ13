@@ -324,3 +324,279 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	fdel("map_saves/outbreak/world.json.new")
 	again = new
 	check(fexists("map_saves/outbreak/world.json.bad"), "a damaged record is kept aside")
+
+// ---------------------------------------------------------------- the dead
+
+/// Runs the dead for time, as their processes would. Stops early when done says so.
+/datum/outbreak_probe/proc/run_dead(time, datum/callback/done = null)
+	var/datum/outbreak/O = outbreak()
+	var/until = world.time + time
+	var/next = 0
+	while (world.time < until)
+		if (world.time >= next)
+			next = world.time + 10
+			O.dead.work()
+			O.work_infection()
+		O.dead.step_all()
+		if (done?.Invoke())
+			return TRUE
+		sleep(world.tick_lag)
+	return FALSE
+
+/// Returns how many of the dead there are on the squares loaded or changed, standing or not.
+/datum/outbreak_probe/proc/number_of_dead()
+	var/datum/outbreak_dead/D = outbreak().dead
+	. = D.walkers.len + D.risen.len
+	for (var/key in D.moved)
+		. += D.moved[key]
+
+/datum/outbreak_probe/proc/bitten(mob/living/human/H)
+	return !isnull(H.outbreak_infected) || H.getBruteLoss() > 0
+
+/// Returns a stretch of open country, at least 24 tiles each way from its middle.
+/datum/outbreak_probe/proc/open_ground()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	for (var/attempt in 1 to 400)
+		var/x = rand(100, world.maxx - 100)
+		var/y = rand(100, world.maxy - 100)
+		var/fits = TRUE
+		for (var/dx in -30 to 30 step 15)
+			for (var/dy in -30 to 30 step 15)
+				if (county.place_at(x + dx, y + dy) != "country")
+					fits = FALSE
+		if (!fits)
+			continue
+		streamed_ground.require(x, y)
+		var/turf/T = locate(x, y, 1)
+		if (istype(T, /turf/floor) && !istype(T, /turf/floor/beach/water) && !outbreak().turf_blocked(T))
+			return T
+	return null
+
+/// Clears a floor of radius r around T, so that nothing but the test is on it.
+/datum/outbreak_probe/proc/clear_around(turf/T, r)
+	for (var/turf/near in range(r, T))
+		for (var/obj/O in near) // any storey
+			qdel(O)
+		if (istype(near, /turf/floor/beach/water))
+			new /turf/floor/grass(near)
+
+/// Puts one standing at T.
+/datum/outbreak_probe/proc/walker(turf/T, way = SOUTH)
+	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = new(T)
+	Z.pose = 0
+	Z.draw_pose()
+	Z.dress(list(/obj/item/clothing/under/modern2))
+	Z.pace = 6
+	Z.dir = way
+	Z.maxHealth = 90
+	Z.health = 90
+	return Z
+
+/datum/outbreak_probe/proc/dead()
+	var/datum/outbreak/O = outbreak()
+	var/datum/outbreak_dead/D = O.dead
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	D.still = TRUE
+
+	// Numbers.
+	var/datum/outbreak_cell/C = county.middle_towns(1)[1]
+	var/list/sums = list()
+	var/list/squares = list()
+	for (var/cx in 0 to streamed_ground.width / GROUND_SQUARE - 1)
+		for (var/cy in 0 to streamed_ground.height / GROUND_SQUARE - 1)
+			var/place = county.place_at(cx * GROUND_SQUARE + 16, cy * GROUND_SQUARE + 16)
+			sums[place] += D.count(cx, cy)
+			squares[place]++
+	var/total = 0
+	for (var/place in sums)
+		total += sums[place]
+		sums[place] = "[sums[place]] on [squares[place]]"
+	say("the dead: [total] in all, by place [json_encode(sums)]")
+	var/middle = 0
+	for (var/dx in -2 to 2)
+		for (var/dy in -2 to 2)
+			middle += D.count(round(C.x / GROUND_SQUARE) + dx, round(C.y / GROUND_SQUARE) + dy)
+	check(middle > 60, "the middle of town is full of the dead ([middle] on 25 squares)")
+	check(!O.settings.set_to("speed", "flying") && O.settings.set_to("speed", "sprinters") && O.settings.record()["speed"] == "sprinters", "settings take their choices and nothing else")
+	O.settings.set_to("speed", "mixed")
+
+	// One notices somebody in the open and gets to them.
+	var/turf/T = open_ground()
+	streamed_ground.extra_visitors = list(T)
+	settle()
+	clear_around(T, 14)
+	daylight(1)
+	var/mob/living/human/H = survivor("probetwo", T)
+	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = walker(locate(T.x + 7, T.y, 1), WEST)
+	check(run_dead(300, CALLBACK(src, PROC_REF(bitten), H)), "one that sees somebody goes for them (it is [get_dist(Z, H)] away)")
+	check(Z.prey == H, "and has them as its prey")
+	qdel(Z)
+	H.outbreak_infected = null
+	H.rejuvenate()
+
+	// Behind its back, crouching, they are not noticed; noise fetches it.
+	H.m_intent = "stealth"
+	Z = walker(locate(T.x + 8, T.y, 1), EAST)
+	Z.next_look = 0
+	Z.look()
+	check(!Z.prey, "someone crouching behind it is not noticed")
+	D.noise(T, 12, null)
+	check(Z.goal_until > world.time && get_dist(locate(Z.goal_x, Z.goal_y, 1), T) <= 4, "a noise gives it somewhere to go")
+	qdel(Z)
+
+	// A wall with a door between them: it breaks the door.
+	H.m_intent = "walk"
+	for (var/x in T.x - 3 to T.x + 3)
+		for (var/y in T.y - 3 to T.y + 3)
+			if (max(abs(x - T.x), abs(y - T.y)) == 3 && !(x == T.x + 3 && y == T.y))
+				new /turf/wall/wood(locate(x, y, 1))
+	var/obj/structure/simple_door/key_door/anyone/singledoor/housedoor/door = new(locate(T.x + 3, T.y, 1))
+	door.health = 60
+	Z = walker(locate(T.x + 7, T.y, 1), WEST)
+	for (var/n in 1 to 3)
+		walker(locate(T.x + 7, T.y + n, 1), WEST)
+	D.noise(T, 20, null)
+	check(run_dead(900, CALLBACK(src, PROC_REF(bitten), H)), "a door does not keep them out for ever ([QDELETED(door) ? "door gone" : "door at [door.health]"])")
+	check(QDELETED(door), "they broke it down")
+	for (var/mob/living/simple_animal/hostile/human/zombie/walker/other in D.walkers)
+		qdel(other)
+
+	// A low fence only slows them.
+	for (var/y in T.y - 2 to T.y + 2)
+		new /obj/structure/grille/fence/picket(locate(T.x + 4, y, 1))
+	H.rejuvenate()
+	H.outbreak_infected = null
+
+	// Hitting, shoving, stamping, and what is left.
+	Z = walker(locate(T.x + 1, T.y, 1), WEST)
+	H.a_intent = I_DISARM
+	for (var/n in 1 to 12)
+		if (Z.pose == 1)
+			break
+		Z.forceMove(locate(T.x + 1, T.y, 1))
+		Z.attack_hand(H)
+	check(Z.pose == 1 && !Z.density, "a shove knocks one over")
+	Z.forceMove(locate(T.x + 1, T.y, 1))
+	H.a_intent = I_HARM
+	for (var/n in 1 to 20)
+		if (QDELETED(Z))
+			break
+		Z.attack_hand(H)
+		sleep(1)
+	var/obj/structure/outbreak_body/B = locate() in locate(T.x + 1, T.y, 1)
+	check(QDELETED(Z) && B && B.overlays.len > 5, "stamping on it finishes it and leaves a body")
+	B.searched = TRUE
+	new /obj/item/weapon/crowbar(B)
+
+	// Numbers turn into walkers around somebody and back.
+	var/before
+	H.forceMove(O.starting_place())
+	streamed_ground.extra_visitors = list(H)
+	settle()
+	D.still = FALSE
+	before = number_of_dead()
+	run_dead(150)
+	say("[D.walkers.len] came out around someone in town in 15 seconds")
+	check(D.walkers.len > 3, "the dead of a town stand around whoever is there")
+	for (var/mob/living/human/other in D.people)
+		check(other == H, "nobody else is about")
+	check(number_of_dead() == before - D.killed + 1, "none came out of nothing ([number_of_dead()], [before] before, [D.killed] killed)")
+	D.still = TRUE
+	before = number_of_dead()
+	H.forceMove(T)
+	streamed_ground.extra_visitors = list(H)
+	settle()
+	D.work()
+	check(!D.walkers.len && number_of_dead() == before, "and they are a number again when nobody is near ([D.walkers.len] left)")
+	empty(600)
+	check(streamed_ground.squares.len == 1, "their ground unloads but for the square the person is on ([streamed_ground.status()])")
+
+	// The infection.
+	streamed_ground.extra_visitors = list(H)
+	settle()
+	B = locate() in locate(T.x + 1, T.y, 1)
+	check(B && B.overlays.len > 5 && (locate(/obj/item/weapon/crowbar) in B), "a body is still there when its ground comes back, with what it held")
+	H.rejuvenate()
+	H.outbreak_infected = null
+	H.outbreak_infect("bite")
+	check(!isnull(H.outbreak_infected), "a bite infects")
+	check(O.write_person("probetwo") && read_infection("probetwo") == H.outbreak_infected, "the infection is written down with the person")
+	H.outbreak_infected = ground_minute() - GROUND_DAY_MINUTES * 1.6
+	D.look_for_people()
+	O.work_infection()
+	check(H.stat != DEAD && H.outbreak_stage == 2, "it takes its time (stage [H.outbreak_stage])")
+	H.outbreak_infected = ground_minute() - GROUND_DAY_MINUTES * 3.1
+	O.work_infection()
+	check(H.stat == DEAD && O.rising.len == 1, "after three days it kills")
+	var/name = H.real_name
+	O.watch_people()
+	O.rising[H] = world.time
+	O.work_infection()
+	Z = D.walkers.len ? D.walkers[1] : null
+	check(QDELETED(H) && Z && Z.once && Z.name == name && (locate(/obj/item/weapon/storage) in Z), "and they get up with what they carried")
+	streamed_ground.extra_visitors = list()
+	D.work()
+	check(!D.walkers.len && D.risen.len == 1, "someone who rose is remembered")
+	var/list/kept = json_decode(json_encode(D.record()))
+	var/datum/outbreak_dead/again = new(O)
+	again.read(kept)
+	check(again.risen.len == 1 && again.killed == D.killed && again.moved.len == D.moved.len, "the dead are written down with the world")
+	H = survivor("probethree", locate(T.x - 8, T.y, 1))
+	streamed_ground.extra_visitors = list(H)
+	settle()
+	H.forceMove(locate(T.x - 20, T.y, 1))
+	D.look_for_people()
+	D.bring_risen()
+	Z = D.walkers.len ? D.walkers[1] : null
+	check(Z && Z.name == name && (locate(/obj/item/weapon/storage) in Z), "and is there again when somebody comes")
+
+/datum/outbreak_probe/proc/read_infection(key)
+	return outbreak().read_record(outbreak().person_file(key))?["infected"]
+
+/// Twenty people about town with 60 and then 200 of the dead on their feet (by name only).
+/datum/outbreak_probe/proc/crowd()
+	var/datum/outbreak/O = outbreak()
+	var/datum/outbreak_dead/D = O.dead
+	D.still = TRUE
+	var/turf/T = O.starting_place()
+	streamed_ground.extra_visitors = list(T)
+	settle()
+	var/list/free = list()
+	for (var/turf/near in range(24, T))
+		if (!O.turf_blocked(near))
+			free += near
+	free = shuffle(free)
+	for (var/n in 1 to 20)
+		var/mob/living/human/H = survivor("crowd[ascii2text(96 + n)]", free[n])
+		H.status_flags |= GODMODE
+	for (var/many in list(0, 60, 200))
+		while (D.walkers.len < many)
+			walker(pick(free), pick(cardinal))
+		D.look_for_people()
+		var/ticks = 0
+		var/spent = 0
+		var/most = 0
+		var/next = 0
+		var/began = world.timeofday
+		var/until = world.time + 200
+		while (world.time < until)
+			var/start = TICK_USAGE_REAL
+			if (world.time >= next)
+				next = world.time + 10
+				D.work()
+			D.step_all()
+			var/took = TICK_USAGE_REAL - start
+			spent += took
+			most = max(most, took)
+			ticks++
+			if (prob(5))
+				for (var/mob/living/human/H as anything in D.people)
+					step(H, pick(cardinal))
+			sleep(world.tick_lag)
+		say("[D.walkers.len] of the dead, [D.people.len] people: [round(spent / ticks, 0.1)]% of a tick, at most [round(most)]%, 20 seconds took [round((world.timeofday - began) / 10, 0.1)]")
+		check(D.walkers.len == many, "all are on their feet")
+
+/// Makes it as light as level, from 0 to 1.
+/datum/outbreak_probe/proc/daylight(level)
+	time_of_day2luminosity[time_of_day] = level
+	daylight_level_key = null

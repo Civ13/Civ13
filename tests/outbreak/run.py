@@ -14,7 +14,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "streamed_ground"))
 import run as streamed  # noqa: E402
 
-PARTS = ["county", "people"]
+PARTS = ["county", "people", "dead"]
 
 
 def build(byond_bin: Path, output: Path) -> Path:
