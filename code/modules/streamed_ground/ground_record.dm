@@ -153,7 +153,7 @@ var/global/list/ground_turf_defaults = list()
 		index++
 		if (S.saved["[index]"])
 			continue
-		if (S.made && tile_refs(T) != S.made["[index]"])
+		if (S.made && !tile_as_made(S, T, index))
 			S.prints["[index]"] = "changed" // no print reads so
 		else if (T.contents.len || ground_turf_compared(T))
 			var/print = tile_print(T)
@@ -161,12 +161,16 @@ var/global/list/ground_turf_defaults = list()
 				S.prints["[index]"] = print
 	S.made = null
 
-/// Returns which things that count stand on T, as text, or null for none.
-/datum/streamed_ground/proc/tile_refs(turf/T)
-	. = null
-	for (var/atom/movable/AM as anything in T.contents) // any storey
+/// Returns TRUE while just the things S's making put on T, its tile index, stand there: none has come or gone.
+/datum/streamed_ground/proc/tile_as_made(datum/ground_square/S, turf/T, index)
+	var/left = S.made[index] || 0
+	var/mark = S.mark + index
+	for (var/atom/movable/AM as anything in T) // any storey
 		if (!ground_ignores(AM))
-			. += "\ref[AM]"
+			if (AM.ground_mark != mark)
+				return FALSE
+			left--
+	return !left
 
 /// Returns how many things that count stand on T.
 /datum/streamed_ground/proc/tile_things(turf/T)
@@ -190,7 +194,7 @@ var/global/list/ground_turf_defaults = list()
 	var/index = 0
 	for (var/turf/T as anything in block(S.left(), S.bottom(), z, S.left() + GROUND_SQUARE - 1, S.bottom() + GROUND_SQUARE - 1, z))
 		index++
-		if (S.made && !S.saved["[index]"] && tile_refs(T) != S.made["[index]"])
+		if (S.made && !S.saved["[index]"] && !tile_as_made(S, T, index))
 			return FALSE
 		var/laid = ground_turf_laid(T)
 		if (T.type != source.turf_path(T.x, T.y) || !isnull(laid))
