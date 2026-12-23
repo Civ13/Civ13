@@ -1,0 +1,18 @@
+// The Outbreak mode (docs/outbreak.md).
+/// Tiles along one side of a county cell: one town, village or stretch of country. A whole number of streamed squares.
+#define OUTBREAK_CELL 960
+/// Cells along one side of the county.
+#define OUTBREAK_CELLS 17
+
+// Cell codes the county adds to the building planner's (__defines/zombie_city.dm).
+#define ZC_COUNTRY 26
+#define ZC_WATER 27
+#define ZC_SHORE 28
+#define ZC_FIELD 29
+#define ZC_GRAVEL 30
+#define ZC_CODES 30
+
+// What stands over a tile.
+#define OUTBREAK_OPEN 0
+#define OUTBREAK_WOOD_ROOF 1
+#define OUTBREAK_CONCRETE_ROOF 2

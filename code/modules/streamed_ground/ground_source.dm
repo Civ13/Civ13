@@ -42,8 +42,9 @@
 	. = (. * 251 + a) % 65521
 	. = (. * 251 + b) % 65521
 	. = (. * 251 + salt) % 65521
-	. = (. * 241 + 11) % 65521
-	. = (. * 239 + 17) % 65521
+	// Squaring breaks the straight line from one place to the next.
+	. = ((. % 4093) * (. % 4093) % 65521 + . * 7) % 65521
+	. = ((. % 4091) * (. % 4091) % 65521 + . * 11 + 17) % 65521
 
 // Open country for trying the loader out: a grid of roads, woods, fields and
 // farmhouses. A town's own source belongs to the mode that uses it.

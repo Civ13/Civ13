@@ -1,0 +1,272 @@
+// One block of a town, or one farm, of the Outbreak county (county.dm). The
+// zombie city's planner (zombie_city/generator.dm) does the work on a grid of
+// just that size, with its own rooms, furniture and loot spots.
+
+/datum/zombie_city_generator/block
+	/// Tile -> the roof over it.
+	var/list/roofs
+	/// Tile -> the loot table and tier of its building.
+	var/list/tables
+	var/list/tiers
+	/// Tile -> list(table, tier) for what lies about there.
+	var/list/loose
+	/// Tile -> the way a seat there faces.
+	var/list/facing
+
+/datum/zombie_city_generator/block/New(seed, new_w, new_h)
+	..(seed, 1, 1, 0)
+	w = new_w
+	h = new_h
+	layout.width = w
+	layout.height = h
+	var/size = w * h
+	cells = new /list(size)
+	props = new /list(size)
+	blocked = new /list(size)
+	owner = new /list(size)
+	roofs = new /list(size)
+	tables = new /list(size)
+	tiers = new /list(size)
+	loose = new /list(size)
+	facing = new /list(size)
+
+/datum/zombie_city_generator/block/turf_path(code)
+	switch (code)
+		if (ZC_COUNTRY)
+			return /turf/floor/grass
+		if (ZC_WATER)
+			return /turf/floor/beach/water
+		if (ZC_SHORE)
+			return /turf/floor/beach/sand
+		if (ZC_FIELD)
+			return /turf/floor/dirt/ploughed
+		if (ZC_GRAVEL)
+			return /turf/floor/gravel
+	return ..()
+
+/// Plans a street block of the given district, with a sidewalk all round. special is the one building on it, or null.
+/datum/zombie_city_generator/block/proc/fill(district, special)
+	fill_rect(1, 1, w, h, ZC_SIDEWALK)
+	var/datum/zombie_city_block/B = new
+	B.x1 = 1
+	B.y1 = 1
+	B.x2 = w
+	B.y2 = h
+	B.district = district
+	B.special = special
+	switch (district)
+		if ("downtown")
+			B.density = rng.chance(60) ? "dense" : "infested"
+		if ("commercial")
+			B.density = rng.chance(50) ? "normal" : "dense"
+		else
+			B.density = rng.chance(60) ? "sparse" : "normal"
+	layout.blocks += B
+	if (!special && rng.chance(district == "residential" ? 7 : 4))
+		// A park or a car park.
+		fill_open(2, 2, w - 1, h - 1, district)
+	else
+		fill_block(B)
+	finish()
+
+/// Homes stand apart, with a front lawn, a drive and a back garden. Everything else fills its lot.
+/datum/zombie_city_generator/block/fill_row(datum/zombie_city_block/B, x1, y1, x2, y2, facing)
+	if (B.district != "residential")
+		return ..()
+	fill_rect(x1, y1, x2, y2, ZC_YARD_GRASS)
+	var/deep = y2 - y1 + 1
+	var/x = x1
+	while (x2 - x + 1 >= 11)
+		var/wide = rng.between(12, 17)
+		// What would be left over goes to this one.
+		if (x2 - x + 1 - wide < 11)
+			wide = min(x2 - x + 1, 19)
+		home_lot(B, x, y1, x + wide - 1, y2, facing, wide, deep)
+		x += wide
+	for (var/n in 1 to 3)
+		if (x <= x2)
+			plant(rng.between(x, x2), rng.between(y1, y2))
+
+/// Plans one home on the lot from x1, y1 to x2, y2.
+/datum/zombie_city_generator/block/proc/home_lot(datum/zombie_city_block/B, x1, y1, x2, y2, facing, wide, deep)
+	var/lawn = min(3, deep - 11)
+	var/house_wide = min(rng.between(8, 12), wide - 4)
+	var/house_deep = min(rng.between(8, 11), deep - lawn - 1)
+	var/drive_east = rng.chance(50)
+	var/house_x = drive_east ? x1 + 1 : x2 - house_wide
+	var/front = facing == NORTH ? y2 - lawn : y1 + lawn
+	var/back = facing == NORTH ? front - house_deep + 1 : front + house_deep - 1
+	// The drive runs from the street past the house, sometimes with a car on it.
+	var/drive_x = drive_east ? x2 - 1 : x1
+	var/drive_end = facing == NORTH ? front - 5 : front + 5
+	fill_rect(drive_x, min(drive_end, facing == NORTH ? y2 : y1), drive_x + 1, max(drive_end, facing == NORTH ? y2 : y1), ZC_YARD_PAVED)
+	if (rng.chance(35))
+		set_prop(drive_x, facing == NORTH ? front - 3 : front + 1, /obj/structure/props/car_wreck/vertical)
+	// A path to the front door is left as grass; the door is picked with the house.
+	var/datum/zombie_city_building/D = new_building(B, house_x, min(front, back), house_x + house_wide - 1, max(front, back), "house")
+	D.facing = facing
+	paint_building(D, B)
+	var/fence_y = facing == NORTH ? y1 : y2
+	if (abs(fence_y - back) >= 3 && rng.chance(55))
+		// A fence round the back garden, open beside the drive.
+		for (var/x in x1 to x2)
+			set_prop(x, fence_y, /obj/structure/grille/fence/picket)
+		for (var/y in min(back, fence_y) to max(back, fence_y))
+			set_prop(drive_east ? x1 : x2, y, /obj/structure/grille/fence/picket)
+	for (var/n in 1 to rng.between(1, 4))
+		plant(rng.between(x1, x2), rng.between(min(back, fence_y), max(back, fence_y)))
+	if (rng.chance(40))
+		plant(rng.between(x1, x2), facing == NORTH ? y2 : y1)
+
+/// Homes have a back door as well.
+/datum/zombie_city_generator/block/furnish_building(datum/zombie_city_building/D, datum/zombie_city_block/B)
+	if (D.kind == "house" && !planning_upper)
+		add_door(D, rng.between(D.x1 + 1, D.x2 - 1), D.facing == NORTH ? D.y1 : D.y2, ZC_DOOR_HOUSE)
+	..()
+
+/// Furniture a room is never without, most needed first, each as list(path, TRUE when it is in the way).
+/datum/zombie_city_generator/block/proc/room_needs(kind)
+	switch (kind)
+		if ("living")
+			return list(list(/obj/structure/bed/chair/sofa, FALSE), list(/obj/structure/bookcase, TRUE), list(/obj/structure/closet/cabinet, TRUE))
+		if ("kitchen")
+			return list(list(/obj/structure/closet/fridge, TRUE), list(/obj/structure/props/stove, TRUE), list(/obj/structure/sink, FALSE), list(/obj/structure/closet/cabinet, TRUE), list(/obj/structure/closet/cabinet, TRUE))
+		if ("bedroom")
+			return list(list(/obj/structure/bed/wood, FALSE), list(/obj/structure/closet/wardrobe, TRUE), list(/obj/structure/table/nightstand, TRUE))
+		if ("bathroom")
+			return list(list(/obj/structure/toilet, FALSE), list(/obj/structure/sink, FALSE), list(/obj/structure/closet/cabinet/first_aid, FALSE))
+		if ("storage", "stockroom")
+			return list(list(/obj/structure/closet/crate, TRUE), list(/obj/structure/closet, TRUE))
+		if ("office")
+			return list(list(/obj/structure/table/modern, TRUE), list(/obj/structure/closet/cabinet, TRUE))
+		if ("ward", "surgery", "pharmacy")
+			return list(list(/obj/structure/closet/cabinet/first_aid, FALSE), list(/obj/structure/closet/cabinet, TRUE))
+		if ("armory", "locker")
+			return list(list(/obj/structure/closet, TRUE), list(/obj/structure/closet, TRUE), list(/obj/structure/closet/safe, TRUE))
+		if ("garage")
+			return list(list(/obj/structure/closet/crate, TRUE), list(/obj/structure/closet, TRUE))
+	return list()
+
+/datum/zombie_city_generator/block/furnish_room(datum/zombie_city_room/R, datum/zombie_city_building/D, datum/zombie_city_block/B)
+	if (R.x2 - R.x1 >= 2 && R.y2 - R.y1 >= 2)
+		var/list/places = list()
+		for (var/x in R.x1 to R.x2)
+			for (var/y in R.y1 to R.y2)
+				if ((x == R.x1 || x == R.x2 || y == R.y1 || y == R.y2) && !props[index(x, y)] && !beside_door(x, y))
+					places += list(list(x, y))
+		rng.shuffle(places)
+		var/n = 0
+		for (var/list/need in room_needs(R.kind))
+			if (++n > places.len - 1)
+				break
+			set_prop(places[n][1], places[n][2], need[1], need[2])
+	..()
+
+/// Homes are not as crammed as the zombie city's.
+/datum/zombie_city_generator/block/room_fill(kind)
+	. = ..()
+	switch (kind)
+		if ("living", "kitchen", "bedroom", "bathroom")
+			return round(. / 3)
+
+/// Plans a lone place by the highway. way is the side the road is on, when that is south or north.
+/datum/zombie_city_generator/block/proc/fill_lot(kind, way)
+	var/datum/zombie_city_block/B = new
+	B.x1 = 1
+	B.y1 = 1
+	B.x2 = w
+	B.y2 = h
+	B.district = "residential"
+	B.density = "sparse"
+	layout.blocks += B
+	fill_rect(1, 1, w, h, ZC_YARD_GRASS)
+	switch (kind)
+		if ("house")
+			add_lone(B, 5, 5, 5 + rng.between(8, 11), 5 + rng.between(8, 10), "house", way)
+			for (var/n in 1 to 5)
+				plant(rng.between(1, w), rng.between(1, h))
+		if ("station")
+			fill_rect(1, 1, w, h, ZC_PARKING)
+			B.district = "commercial"
+			if (way == SOUTH)
+				add_lone(B, 7, 10, 20, h - 1, "garage", way)
+			else
+				add_lone(B, 7, 2, 20, h - 9, "garage", way)
+		if ("farm")
+			// The house and the barn stand by the road, the field lies behind.
+			var/front = way == SOUTH ? 3 : h - 14
+			add_lone(B, 4, front, 4 + rng.between(9, 11), front + rng.between(9, 11), "house", way)
+			fill_rect(21, front, w - 2, front + 11, ZC_YARD_DIRT)
+			add_lone(B, 24, front + 1, w - 4, front + 10, "warehouse", way)
+			var/field = way == SOUTH ? 18 : 3
+			fill_rect(3, field, w - 2, field + h - 21, ZC_FIELD)
+	finish()
+
+/// Adds a building of a kind that does not stand in a row.
+/datum/zombie_city_generator/block/proc/add_lone(datum/zombie_city_block/B, x1, y1, x2, y2, kind, way)
+	var/datum/zombie_city_building/D = new_building(B, x1, y1, x2, y2, kind)
+	D.facing = way
+	paint_building(D, B)
+	return D
+
+/// Puts a tree at x, y when it is grass away from every door.
+/datum/zombie_city_generator/block/proc/plant(x, y)
+	if (cell(x, y) == ZC_YARD_GRASS && !props[index(x, y)] && !no_tree_at(x, y))
+		set_prop(x, y, /obj/structure/wild/tree/live_tree)
+
+/// Notes roofs, loot and which way seats face, once everything stands.
+/datum/zombie_city_generator/block/proc/finish()
+	for (var/datum/zombie_city_building/D in layout.buildings)
+		var/roof = D.kind == "house" ? OUTBREAK_WOOD_ROOF : OUTBREAK_CONCRETE_ROOF
+		for (var/x in D.x1 to D.x2)
+			for (var/y in D.y1 to D.y2)
+				var/i = index(x, y)
+				tables[i] = D.table
+				tiers[i] = D.tier
+				// Outer walls stand in daylight.
+				if (x == D.x1 || x == D.x2 || y == D.y1 || y == D.y2)
+					if (is_wall(cells[i]))
+						continue
+				roofs[i] = roof
+	for (var/key in loot_cells)
+		var/list/spot = loot_cells[key]
+		loose[text2num(key)] = list(spot[2], spot[3])
+	// Tiles something wider than one tile lies over.
+	var/list/covered = new /list(w * h)
+	for (var/y in 1 to h)
+		for (var/x in 1 to w)
+			var/i = index(x, y)
+			var/path = props[i]
+			if (!path)
+				continue
+			if (ispath(path, /obj/structure/bed/chair))
+				facing[i] = away_from_wall(x, y)
+			else if (ispath(path, /obj/structure/props/car_wreck))
+				if (!room_for(path, x, y, covered))
+					props[i] = null
+			// Doors are planned after the trees of a park.
+			else if (tree_clearance_type(path) && no_tree_at(x, y))
+				props[i] = null
+
+/// Returns TRUE when the wide thing path fits on free tiles with its corner at x, y, away from doors, and notes the tiles as covered.
+/datum/zombie_city_generator/block/proc/room_for(obj/path, x, y, list/covered)
+	var/last_x = x + round(initial(path.bound_width) / world.icon_size) - 1
+	var/last_y = y + round(initial(path.bound_height) / world.icon_size) - 1
+	for (var/over_x in x to last_x)
+		for (var/over_y in y to last_y)
+			var/i = index(over_x, over_y)
+			if (over_x > w || over_y > h || covered[i] || !passable(cells[i]) || (props[i] && i != index(x, y)) || near_door(over_x, over_y, 1) || owner[i] != owner[index(x, y)])
+				return FALSE
+	for (var/over_x in x to last_x)
+		for (var/over_y in y to last_y)
+			covered[index(over_x, over_y)] = TRUE
+	return TRUE
+
+/// Returns the way that looks out into the room from beside a wall at x, y: a seat has its back to the wall.
+/datum/zombie_city_generator/block/proc/away_from_wall(x, y)
+	for (var/way in list(NORTH, SOUTH, EAST, WEST))
+		var/dx = way == EAST ? 1 : (way == WEST ? -1 : 0)
+		var/dy = way == NORTH ? 1 : (way == SOUTH ? -1 : 0)
+		if (!passable(cell(x + dx, y + dy)) && passable(cell(x - dx, y - dy)))
+			return turn(way, 180)
+	return SOUTH

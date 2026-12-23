@@ -3,7 +3,7 @@
 A map far larger than memory could hold filled in, on one z level. Ground is made around living, active
 players and taken away after they leave. The goal is Project Zomboid's size: 19,968 x 16,128 tiles.
 
-No map uses it yet. The code is in `code/modules/streamed_ground/`, its settings in
+[Outbreak](outbreak.md) is the map that uses it. The code is in `code/modules/streamed_ground/`, its settings in
 `code/__defines/streamed_ground.dm`, its probe in `tests/streamed_ground/`.
 
 ## How it works
@@ -41,6 +41,15 @@ A `/datum/ground_source` says what the seed makes: `turf_path(x, y)`, `area_at(x
 `turn_to(S)` and `prepare(S)` let it work out once what a whole square shares. It must give the same answer every
 time, use `ground_hash()` rather than `rand()` for the lay of the land, and never sleep. `open_country` is the test
 source.
+
+`ground_hash()` is not linear: neighbouring places get unrelated numbers. A linear one drew the same blocks and
+tent-shaped lakes along diagonals.
+
+A thing wider than a tile is in the contents of every tile it lies over. The records count it only on the one it stands
+on (`AM.loc == T`); so must any new loop over a tile here.
+
+Things that work out a field a moment after they are made (a table's shape, the size of a bite) would count as changed.
+List such a field in `ground_settled()`.
 
 Set no variables on ground the source makes: a tile that ever had one changed keeps about 32 bytes until the
 server restarts, and slows down later loading. Pick a turf type instead.
