@@ -1165,7 +1165,7 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 	var/run = !I
 	if (!I)
 		I = L.creature_depth_picture(owner.creature_depth_top())
-		if (moves_with_storey(L, L.loc, 1))
+		if (!L.storey_climb_now() && moves_with_storey(L, L.loc, 1))
 			fade_in(I)
 		I.appearance_flags |= PIXEL_SCALE
 		creatures[L] = I

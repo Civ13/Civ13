@@ -27,7 +27,7 @@ class EdgeClimbing(unittest.TestCase):
     def test_descent_revalidates_after_wait(self):
         source = proc('/mob/living/human/proc/climb_down_edge(direction)')
         self.assertLess(source.index('do_after'), source.index('edge_descent_destination(src, direction) != destination'))
-        self.assertLess(source.index('edge_descent_destination(src, direction) != destination'), source.index('trench_climb_place(src, destination)'))
+        self.assertLess(source.index('edge_descent_destination(src, direction) != destination'), source.index('trench_climb_place(src, destination, climb)'))
 
     def test_grab_click_and_verb_wired(self):
         click = (ROOT / 'code/_onclick/other_mobs.dm').read_text()

@@ -194,6 +194,15 @@ var/global/list/tilt_car_cache = null // lazy: what it is made of = the icon
 	if (!length(.))
 		. += list(solid_piece(A, 'icons/effects/tilt_cars.dmi', "none", null, flat_place(0, 0), lift, 0, storey, 0))
 
+/// Returns how many pixels higher a tilted view shows somebody on top of D, a frame of a vehicle, than the flat map does: a car stands up there.
+/proc/tilt_deck_over(obj/structure/D)
+	var/list/look = istype(D, /obj/structure/vehicleparts/frame) ? D.tilt_car_look() : null
+	return look ? (look[CAR_LOOK_COVERED] ? CAR_ROOF : CAR_BODY) - VEHICLE_DECK_PIXEL_Y : 0
+
+/// Returns how much higher than the flat map does a tilted view shows A because of the vehicle they are on top of.
+/proc/tilt_on_deck(mob/A)
+	return ismob(A) && los_on_vehicle_deck(A) ? tilt_deck_over(A.vehicle_deck) : 0
+
 #undef CAR_BODY
 #undef CAR_ROOF
 #undef CAR_EDGE

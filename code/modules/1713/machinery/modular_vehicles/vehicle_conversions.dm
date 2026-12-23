@@ -259,7 +259,7 @@
 	// Only through a sunroof: at a rear mount the gunner stands down in the open bed.
 	if (placement == "roof" && istype(H) && (locate(/obj/structure/vehicleparts/frame) in loc))
 		if (isnull(H.gun_mount_old_layer))
-			H.gun_mount_old_layer = H.layer
+			H.gun_mount_old_layer = creature_depth_true_layer(H)
 		H.draw_at_layer(dir == NORTH ? GUN_MOUNT_GUNNER_OVER_LAYER : GUN_MOUNT_GUNNER_LAYER)
 		// Only the upper body shows above the hatch (gunner_hatch_mask through the water mask, update_icons.dm).
 		H.update_fire(1)

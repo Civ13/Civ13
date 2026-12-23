@@ -405,6 +405,8 @@ var/global/list/limb_work_words = null
 			return list(list(4, "ease", A + brace), list(4, "ease", B + brace))
 		if ("climb")
 			var/list/A = side ? dance_pose(ra = 158, re = 10, la = 96, le = 50, rl = 26, rk = -40, ll = 74, lk = -92) : dance_pose(ra = 156, re = 10, la = 84, le = 74, rl = 14, rk = -10, ll = 48, lk = -78)
+			A["x"] = 0 // not null: strike() would take the change to 0 for a move of the whole body, and end the climb it is drawn in (multiz/hand_climbs.dm)
+			A["y"] = 0
 			var/list/B = side ? dance_pose(ra = 96, re = 50, la = 158, le = 10, rl = 74, rk = -92, ll = 26, lk = -40) : limb_pose_mirrored(A)
 			A["steady"] = 2
 			B["steady"] = 2

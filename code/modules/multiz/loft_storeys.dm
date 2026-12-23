@@ -640,6 +640,12 @@ var/global/list/loft_treads = null
 	if (!loft_walkable(top_turf(), null, storey))
 		to_chat(user, SPAN_NOTICE(no_floor_text))
 
+/obj/structure/loft_stairs/Crossed(atom/movable/A)
+	. = ..()
+	if (ishuman(A))
+		var/mob/living/human/H = A
+		H.loft_slide_claim() // in time for the climb
+
 // Clicking the stairs you stand on or beside climbs them.
 /obj/structure/loft_stairs/attack_hand(mob/user)
 	if (!ishuman(user) || !Adjacent(user))
@@ -915,12 +921,17 @@ var/global/list/loft_treads = null
 	var/reach = max(half[1], half[2])
 	// Worked out moments ago from this very spot: nothing new to blank yet.
 	var/turf/here = get_turf(watched || src)
-	var/key = "[here?.x],[here?.y],[here?.z],[storey],[half[1]]x[half[2]]"
+	var/key = "[here?.x],[here?.y],[here?.z],[storey],[half[1]]x[half[2]],[client.view_squash != 1]"
 	if (key == loft_under_key && world.time < loft_under_keyed_at + LOFT_UNDER_SIGHT_REFRESH)
 		return
 	loft_under_key = key
 	loft_under_keyed_at = world.time
 	var/list/hidden = storey_view_hidden(src, here, storey, earth_bound, reach, see_invisible)
+	if (client.view_squash != 1 && storey > 0)
+		// A tilted view has this storey a good way over the ground, so the floors under its near edge stay in sight.
+		for (var/obj/covers/C in hidden)
+			if (!C.wall && !storey_of(C))
+				hidden -= C
 	loft_under_blanks = storey_sight_blanks_apply(client, loft_under_blanks, hidden)
 	// The client sees a new storey a tick after it is told to hide things there, and forgets what it was told of things it didn't see yet.
 	if (loft_under_seen != storey)
@@ -1345,6 +1356,7 @@ var/global/list/loft_treads = null
 /mob/living/human/var/tmp/loft_wake_missed = 0
 
 /mob/living/human/before_save()
+	storey_climb_settle() // or the look of the storey they are leaving would be saved
 	. = ..()
 	loft_saved_storey = loft_floor ? loft_floor.storey : 0
 
@@ -1373,6 +1385,7 @@ var/global/list/loft_treads = null
 
 /// Puts this human on loft floor L on their own tile at once, with no climb and no crowd check (a fall lands on whoever is there).
 /mob/living/human/proc/loft_land_on(obj/structure/loft/L)
+	storey_climb_end()
 	loft_floor = L
 	loft_moved_at = world.time
 	if (isnull(loft_old_layer))
@@ -1614,6 +1627,9 @@ var/global/list/loft_treads = null
 	// Down in the earth, the ground of a tile not dug out on their storey is solid earth or rock (storey_cellars.dm).
 	if (storey_earth_click(user, A))
 		return TRUE
+	var/mob/living/human/H = user
+	if (istype(H) && H.grab_climb_down_edge(A)) // edge_climbing.dm
+		return TRUE
 	if (user.loft_floor)
 		to_chat(user, SPAN_WARNING(user.loft_floor.reach_out_text))
 	else
@@ -1623,8 +1639,8 @@ var/global/list/loft_treads = null
 
 // Glides this person from where they stand to dest over time deciseconds,
 // moving the camera with them so the view slides instead of cutting.
-/// Moves this human to dest with a smooth glide of sprite and camera.
-/mob/living/human/proc/loft_glide_to(turf/dest, time)
+/// Moves this human to dest with a smooth glide of sprite and camera, or by climb, up or down stairs (storey_climbing.dm).
+/mob/living/human/proc/loft_glide_to(turf/dest, time, datum/storey_climb/climb = null)
 	var/turf/start = get_turf(src)
 	if (!dest || !start)
 		return
@@ -1639,11 +1655,14 @@ var/global/list/loft_treads = null
 	step_x = 0
 	step_y = 0
 	if (loft_tread)
-		loft_tread.follow(dest, dx, dy, time)
+		loft_tread.follow(dest, dx, dy, climb ? 0 : time)
 	// On a deck under way their tile is drawn at her offset (craft/vehicle_offset.dm).
 	vehicle_offset_square_on_deck(src)
 	dx -= step_x
 	dy -= step_y
+	if (climb)
+		storey_climb_start(climb, dx, dy)
+		return
 	if (!time || (!dx && !dy))
 		return
 	// In a craft's swing or a turned or tilted view it is drawn as a step on the ground is.
@@ -1659,9 +1678,13 @@ var/global/list/loft_treads = null
 
 // TRUE while loft steps draw this human's movement themselves (loft_slide_claim).
 /mob/living/human/var/tmp/loft_slide_claimed = FALSE
+/// They still do until this world.time, wherever they stand.
+/mob/living/human/var/tmp/loft_slide_kept = 0
 
-/// Stops the client drawing this human's tile steps itself while loft steps slide them. Kept for their whole time on storeys.
-/mob/living/human/proc/loft_slide_claim()
+/// Stops the client drawing this human's tile steps itself while loft steps slide them. Kept for their whole time on storeys, and for the next keep deciseconds. The client takes it a tick late, so it is claimed before the step that is drawn.
+/mob/living/human/proc/loft_slide_claim(keep = 0)
+	if (keep)
+		loft_slide_kept = max(loft_slide_kept, world.time + keep)
 	if (loft_slide_claimed)
 		return
 	loft_slide_claimed = TRUE
@@ -1669,10 +1692,11 @@ var/global/list/loft_treads = null
 
 /// Gives the client back its own drawing of this human's steps once they are off the storeys.
 /mob/living/human/proc/loft_slide_release()
-	if (!loft_slide_claimed)
+	if (!loft_slide_claimed || world.time < loft_slide_kept || (locate(/obj/structure/loft_stairs) in loc)) // any storey: their next step may be up them
 		return
 	loft_slide_claimed = FALSE
-	animate_movement = SLIDE_STEPS
+	if (!human_tile_slide_owned) // an NPC's steps are never the client's
+		animate_movement = SLIDE_STEPS
 
 // Worn clothes, hair and held things are overlays with layers of their own,
 // set from the layer the person had when each was drawn (update_icons.dm), so
@@ -1681,7 +1705,7 @@ var/global/list/loft_treads = null
 // one picture at the person's layer.
 /// Draws this human and their clothes as one picture while up on the loft.
 /mob/living/human/proc/loft_draw_together()
-	if (creature_depth_loose || !(appearance_flags & KEEP_TOGETHER))
+	if (creature_depth_loose || !(limbs_grouped || (appearance_flags & KEEP_TOGETHER)))
 		creature_depth_keep_together(TRUE)
 		loft_kept_together = TRUE
 	// In the real client KEEP_TOGETHER alone still left the clothes under the
@@ -1777,20 +1801,24 @@ var/global/list/loft_treads = null
 		return FALSE
 	return loft_board(loft_walkable(S.top_turf(), src, S.storey), S)
 
-// Onto storey floor L: up stairs (loft_climb), or straight across from a
-// hillside at its height (storey_building.dm).
-/// Puts this human up on loft floor L, gliding onto its tile. Returns TRUE.
-/mob/living/human/proc/loft_board(obj/structure/loft/L, obj/structure/loft_stairs/via = null)
+// Onto storey floor L: up stairs (loft_climb), by hand (hand_climbs.dm), or
+// straight across from a hillside at its height (storey_building.dm).
+/// Puts this human up on loft floor L, gliding onto its tile, or drawn as climb goes on. Returns TRUE.
+/mob/living/human/proc/loft_board(obj/structure/loft/L, obj/structure/loft_stairs/via = null, datum/storey_climb/climb = null)
 	if (!L)
 		return FALSE
 	// Up stairs or a ladder (loft_climb), what they pull comes along; boarded any other way, they let go.
 	var/atom/movable/carry = via ? loft_carry_candidate(via) : null
 	loft_let_go()
+	storey_climb_end()
+	if (via)
+		climb = storey_climb_by(src, via, get_turf(L), TRUE, movement_delay())
 	// From one storey to the next (a ladder up from a ship's upper deck).
 	var/obj/structure/loft/was_on = loft_floor
 	if (was_on)
 		was_on.storey_left(src)
-		invisibility = L.hide_level
+		if (!climb)
+			invisibility = L.hide_level
 	loft_floor = L
 	loft_moved_at = world.time
 	if (isnull(loft_old_layer))
@@ -1800,12 +1828,14 @@ var/global/list/loft_treads = null
 	stop_looking_up(TRUE)
 	loft_cues_show()
 	// The room below watches them go up the stairs before they pass out of sight.
-	addtimer(CALLBACK(src, PROC_REF(loft_hide_from_below)), LOFT_STAIRS_GLIDE)
-	loft_glide_to(get_turf(L), max(LOFT_STAIRS_GLIDE, movement_delay()))
-	loft_carry_along(carry, get_turf(L), L)
+	if (!climb)
+		addtimer(CALLBACK(src, PROC_REF(loft_hide_from_below)), LOFT_STAIRS_GLIDE)
+	loft_glide_to(get_turf(L), max(LOFT_STAIRS_GLIDE, movement_delay()), climb)
+	loft_carry_along(carry, get_turf(L), L, climb)
 	loft_refresh_sight()
 	L.storey_stepped(src)
-	to_chat(src, SPAN_NOTICE(L.climb_text))
+	if (!climb || climb.stairs_first) // not down by hand onto a lower one
+		to_chat(src, SPAN_NOTICE(L.climb_text))
 	return TRUE
 
 // Grabs do not cross storeys: going up, down or off a storey lets go of what
@@ -1853,15 +1883,19 @@ var/global/list/loft_treads = null
 		return null
 	return load
 
-/// Brings load, pulled up or down the stairs, onto dest on floor (the ground when null), still pulled by this human.
-/mob/living/human/proc/loft_carry_along(atom/movable/load, turf/dest, obj/structure/loft/floor)
+/// Brings load, pulled up or down the stairs, onto dest on floor (the ground when null), still pulled by this human. climb: the one this human is drawn in.
+/mob/living/human/proc/loft_carry_along(atom/movable/load, turf/dest, obj/structure/loft/floor, datum/storey_climb/climb = null)
 	if (!load || QDELETED(load) || !dest || !isturf(loc))
 		return
+	var/turf/was_at = load.loc
+	var/was_seen = load.invisibility
 	if (floor && QDELETED(floor))
 		floor = null
 	if (!persistence_movement_allowed(load, dest))
 		to_chat(src, SPAN_WARNING("\The [load] can't come with you there. You let go of it."))
 		return
+	if (climb && !ismob(load))
+		storey_climb_glide(load)
 	if (ishuman(load))
 		var/mob/living/human/C = load
 		if (C.loft_floor)
@@ -1889,6 +1923,8 @@ var/global/list/loft_treads = null
 		O.storey_fitting_put(floor ? floor.storey : 0)
 	else
 		return
+	if (climb)
+		climb.bring(load, was_at, was_seen, src)
 	storey_sight_arrived(load)
 	SET_LAZY(pulling, load)
 	SET_LAZY_ON(load, pulledby, src)
@@ -1944,39 +1980,50 @@ var/global/list/loft_treads = null
 	var/obj/structure/loft/was_on = loft_floor
 	var/atom/movable/carry = loft_carry_candidate(S)
 	loft_let_go()
+	storey_climb_end()
+	var/datum/storey_climb/climb = storey_climb_by(src, S, get_turf(L), FALSE, movement_delay())
 	was_on.storey_left(src)
 	loft_floor = L
-	invisibility = L.hide_level
+	if (!climb)
+		invisibility = L.hide_level
 	loft_moved_at = world.time
 	loft_cues_show()
-	loft_glide_to(get_turf(L), max(LOFT_STAIRS_GLIDE, movement_delay()))
-	loft_carry_along(carry, get_turf(L), L)
+	loft_glide_to(get_turf(L), max(LOFT_STAIRS_GLIDE, movement_delay()), climb)
+	loft_carry_along(carry, get_turf(L), L, climb)
 	loft_refresh_sight()
 	L.storey_stepped(src)
 	to_chat(src, SPAN_NOTICE(was_on.leave_text))
 	return TRUE
 
+/// Draws this human as someone on the ground again, whom everybody there can see.
+/mob/living/human/proc/loft_ground_look()
+	creature_depth_set_layer(isnull(loft_old_layer) ? initial(layer) : loft_old_layer)
+	loft_old_layer = null
+	loft_draw_apart()
+	invisibility = initial(invisibility)
+
 // Down off the loft to dest (the stairs), or onto this tile when dest is null.
 // how: "stairs", "fall" or "moved" (said nothing: moved off by other means).
-/// Takes this human off the loft, to dest if given.
-/mob/living/human/proc/loft_leave(turf/dest, how = "stairs", obj/structure/loft_stairs/via = null)
+/// Takes this human off the loft, to dest if given, drawn as climb goes on if they climb down by hand.
+/mob/living/human/proc/loft_leave(turf/dest, how = "stairs", obj/structure/loft_stairs/via = null, datum/storey_climb/climb = null)
 	if (!loft_floor)
 		return
 	var/obj/structure/loft/was_on = loft_floor
 	var/atom/movable/carry = (how == "stairs" && via) ? loft_carry_candidate(via) : null
 	loft_let_go()
+	storey_climb_end()
+	if (how == "stairs" && via)
+		climb = storey_climb_by(src, via, dest, FALSE, movement_delay())
 	loft_floor = null
 	loft_moved_at = world.time
-	creature_depth_set_layer(isnull(loft_old_layer) ? initial(layer) : loft_old_layer)
-	loft_old_layer = null
-	loft_draw_apart()
-	invisibility = initial(invisibility)
+	if (!climb)
+		loft_ground_look()
 	loft_cues_clear()
 	was_on.storey_left(src)
-	if (dest && dest != loc)
-		loft_glide_to(dest, max(LOFT_STAIRS_GLIDE, movement_delay()))
+	if (dest && (dest != loc || climb))
+		loft_glide_to(dest, max(LOFT_STAIRS_GLIDE, movement_delay()), climb)
 	if (carry)
-		loft_carry_along(carry, get_turf(src), null)
+		loft_carry_along(carry, get_turf(src), null, climb)
 	loft_refresh_sight()
 	// A floor under the ground storey going (a cellar, a crawlspace) leaves them on the ground, with no fall.
 	if (how == "fall" && was_on.storey < 0)
@@ -2128,6 +2175,8 @@ var/global/list/loft_treads = null
 /// Keeps this human's loft state right, dropping them to the room below if the loft went.
 /mob/living/human/proc/loft_check()
 	if (!loft_floor)
+		if (storey_climb_due || storey_climb_now())
+			return // still on the way down, as players see it
 		loft_slide_release()
 		if (loft_tread || loft_label)
 			loft_cues_clear()
@@ -2164,7 +2213,7 @@ var/global/list/loft_treads = null
 		// The floor went (fall), or they were moved off it some other way.
 		loft_leave(null, QDELETED(loft_floor) ? "fall" : "moved")
 		return
-	if (invisibility != loft_floor.hide_level && world.time >= loft_moved_at + LOFT_STAIRS_GLIDE)
+	if (invisibility != loft_floor.hide_level && world.time >= loft_moved_at + LOFT_STAIRS_GLIDE && !storey_climb_due)
 		invisibility = loft_floor.hide_level
 	creature_depth_set_layer(LOFT_WALKER_LAYER + crowd_lift())
 	// Before their first step, since the client takes the setting a tick late.
@@ -2225,6 +2274,9 @@ var/global/list/loft_treads = null
 	H.loft_stairs_watch = null
 	if (H.loc == T && !QDELETED(S) && !H.loft_floor && isturf(from) && (get_dir(from, T) & S.dir) && world.time >= H.loft_moved_at + LOFT_REPEAT_DELAY)
 		H.loft_climb(S)
+		var/datum/agent_character/C = agent_character_for(H)
+		if (C)
+			C.next_action = max(C.next_action, world.time + H.storey_climb_left())
 
 // Things put down on a loft stay up there: hidden from the room below and
 // drawn on the loft floor. Picking them up brings them back to normal.
