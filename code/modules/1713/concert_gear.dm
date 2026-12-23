@@ -85,7 +85,7 @@
 	vis_flags = VIS_INHERIT_PLANE
 	appearance_flags = RESET_COLOR | PIXEL_SCALE
 
-/// tilt_icon has the gear drawn from sixteen sides for the 2.5D view (tests/sprites/create_concert_solids.py).
+/// tilt_icon has the gear drawn from every side for the 2.5D view (tests/sprites/create_concert_solids.py). What is wider than a tile is in a sheet with larger pictures.
 /obj/structure/concert
 	name = "stage gear"
 	icon = 'icons/obj/concert.dmi'
@@ -96,7 +96,7 @@
 	not_movable = FALSE
 	not_disassemblable = FALSE
 	tilt_icon = 'icons/obj/concert_tilt.dmi'
-	tilt_foot = 40
+	tilt_foot = 16
 
 // Truss and lamps are moved out over the edge of the floor they were hung from.
 /obj/structure/concert/seen_from_below()
@@ -152,6 +152,8 @@
 	pixel_y = 10
 	layer = 4.2
 	tilt_state = "dj_decks"
+	tilt_icon = 'icons/obj/concert_tilt_wide.dmi'
+	tilt_foot = 32
 
 /obj/structure/concert/sound_desk
 	name = "sound desk"
@@ -160,6 +162,8 @@
 	icon_state = "sound_desk_on"
 	bound_width = 64
 	tilt_state = "sound_desk"
+	tilt_icon = 'icons/obj/concert_tilt_wide.dmi'
+	tilt_foot = 32
 
 // ---- the band ----------------------------------------------------------------
 // The arms of whoever plays move by themselves (limb_music.dm). The kit and the
@@ -175,6 +179,8 @@
 	layer = 4.2
 	var/tmp/playing = FALSE
 	tilt_state = "drum_kit"
+	tilt_icon = 'icons/obj/concert_tilt_wide.dmi'
+	tilt_foot = 32
 
 /obj/structure/concert/drum_kit/attack_hand(mob/living/human/H)
 	if (!istype(H) || H.incapacitated() || playing)
@@ -207,8 +213,8 @@
 	layer = 4.2
 	flammable = FALSE
 	tilt_state = "stage_keyboard"
-	tilt_icon = 'icons/obj/concert_tilt.dmi'
-	tilt_foot = 40
+	tilt_icon = 'icons/obj/concert_tilt_wide.dmi'
+	tilt_foot = 32
 
 /obj/item/shamisen/era/guitar/electric/bass
 	name = "electric bass"
@@ -279,6 +285,8 @@
 	density = FALSE
 	layer = LIGHT_FIXTURE_CEILING_LAYER
 	tilt_state = "mirror_ball"
+	tilt_icon = 'icons/obj/concert_tilt_wide.dmi'
+	tilt_foot = 32
 
 /obj/covers/stage_deck
 	name = "stage deck"
@@ -835,6 +843,8 @@
 	var/look = CONCERT_LOOK_BOTH
 	var/beat = CONCERT_BEAT
 	tilt_state = "light_desk"
+	tilt_icon = 'icons/obj/concert_tilt_wide.dmi'
+	tilt_foot = 32
 
 /// Returns the stage lights this desk runs, on every storey. House lights are not among them: they stay on through the show.
 /obj/structure/concert/light_desk/proc/lights()

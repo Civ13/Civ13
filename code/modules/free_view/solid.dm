@@ -8,7 +8,7 @@
 // Only pictures of one tile are made this way; taller and wider ones still stand facing the viewer (free_view_upright()).
 //
 // A thing that runs on from tile to tile, such as a truss, can list its own faces (tilt_faces()). They meet at every
-// bearing, where pictures from sixteen sides (models.dm) would show a step between two tiles.
+// bearing, where pictures from every side (models.dm) would show a step between two tiles.
 
 #define SOLID_SEAT_UP 9 // pixels from the floor to a sofa's seat
 #define SOLID_SOFA_FRONT 12 // pixels from the tile's middle to a sofa's front
