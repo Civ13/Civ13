@@ -1099,6 +1099,7 @@ jobs:
           test ! -e "$compile_source"
           git worktree add --detach "$compile_source" "$CIV13_EXPECTED_COMMIT"
           test "$(git -C "$compile_source" rev-parse HEAD)" = "$CIV13_EXPECTED_COMMIT"
+          git -C "$compile_source" submodule update -q --init
           python3 -B "$compile_source/scripts/gameplay_bridge/compile_check.py" --byond-bin "$GITHUB_WORKSPACE/BYOND/byond/bin" --expected-commit "$CIV13_EXPECTED_COMMIT" --evidence-dir "$RUNNER_TEMP/gameplay-bridge-compile"
       - name: Compile normal-startup ordinary-client gather fixture only
         if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/gameplay_bridge')

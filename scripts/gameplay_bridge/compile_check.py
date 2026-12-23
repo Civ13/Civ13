@@ -13,7 +13,7 @@ import subprocess
 import tarfile
 import tempfile
 
-from prepare_native import git, isolated_startup, selected_files
+from prepare_native import CORE, core_archives, core_files, git, isolated_startup, selected_files
 from gather_context import CLIENT_FILES, PATHS, PINNED_BYOND, verify_disabled, isolate_client_new
 from wait_overlay import unguarded_source
 
@@ -55,7 +55,7 @@ def prepare(root, output, expected):
         raise ValueError("fresh output outside checkout required")
     if git(root, "rev-parse", "HEAD").decode().strip() != expected or git(root, "status", "--porcelain", "--untracked-files=no").strip():
         raise ValueError("exact clean frozen HEAD required")
-    tracked = set(git(root, "ls-files", "-z").decode().split("\0")) - {""}
+    tracked = set(git(root, "ls-files", "-z").decode().split("\0")) - {""} | core_files(root)
     selected = [p for p in selected_files(root, tracked)
                 if not p.startswith("config/") and p != "rust_g.dll"]
     read = lambda p: git(root, "show", expected + ":" + p).decode("utf-8-sig").replace("\r\n", "\n")
@@ -67,23 +67,26 @@ def prepare(root, output, expected):
     # Compress archive arguments without admitting runtime config or private files.
     prefixes = ["code/", "icons/", "sound/", "UI/", "interface/", "scripts/gameplay_bridge/", "tests/gameplay_bridge/native/"]
     archive_paths = [p.rstrip("/") for p in prefixes if any(f.startswith(p) for f in selected)]
-    archive_paths += [p for p in selected if not p.startswith(tuple(prefixes))]
-    archive = git(root, "archive", "--format=tar", expected, "--", *archive_paths)
+    archive_paths += [p for p in selected if not p.startswith((*prefixes, CORE))]
+    archives = [git(root, "archive", "--format=tar", expected, "--", *archive_paths),
+                *core_archives(root, expected, selected)]
     source_root = output / "source"
-    with tarfile.open(fileobj=io.BytesIO(archive), mode="r:") as tar:
-        for member in tar:
-            rel = PurePosixPath(member.name)
-            if rel.is_absolute() or ".." in rel.parts or not (member.isfile() or member.isdir()):
-                raise ValueError("unsafe archive entry")
-            if member.isfile() and rel.as_posix() not in selected:
-                raise ValueError("unselected archive file")
-    # Validate the entire archive before creating output.
-    with tarfile.open(fileobj=io.BytesIO(archive), mode="r:") as tar:
-        for member in tar:
-            if member.isfile():
-                target = source_root.joinpath(*PurePosixPath(member.name).parts)
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(tar.extractfile(member).read())
+    # Validate every archive before creating output.
+    for archive in archives:
+        with tarfile.open(fileobj=io.BytesIO(archive), mode="r:") as tar:
+            for member in tar:
+                rel = PurePosixPath(member.name)
+                if rel.is_absolute() or ".." in rel.parts or not (member.isfile() or member.isdir()):
+                    raise ValueError("unsafe archive entry")
+                if member.isfile() and rel.as_posix() not in selected:
+                    raise ValueError("unselected archive file")
+    for archive in archives:
+        with tarfile.open(fileobj=io.BytesIO(archive), mode="r:") as tar:
+            for member in tar:
+                if member.isfile():
+                    target = source_root.joinpath(*PurePosixPath(member.name).parts)
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(tar.extractfile(member).read())
     generated = source_root / "compile_generated"
     generated.mkdir()
     for name, text in (("world.dm", world), ("globals.dm", globals_source)):

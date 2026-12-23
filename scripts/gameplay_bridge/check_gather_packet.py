@@ -10,8 +10,8 @@ from prepare_gather import (PROFILES, FAILURES, LIMITS, ADAPTER_HASHES, DRIVER_H
                             NAMES_SOURCE, NAME_FILE_LIMIT, NAME_TOTAL_LIMIT, name_dependencies)
 
 ORDINARY = {"requested_reopen_denied", "headless_setup", "ordinary_paid_gather", "ordinary_zero_delay",
-            "ordinary_false_first_returns", "stock_false_first_early_unlock",
-            "stock_overlap_after_early_unlock", "ordinary_overlap_balanced"}
+            "ordinary_false_first_returns", "ordinary_false_first_keeps_lock",
+            "ordinary_overlap_refused", "ordinary_overlap_balanced"}
 TYPED = {"typed_gather_setup", "forged_type_denied", "one_use_first_claim", "one_use_replay_denied",
          "one_use_nested_denied", "entry_denied_before_callbacks", "wake_cancel_before_completion",
          "first_wake_cancelled", "zero_delay_final_denied", "positive_delay_final_denied",
@@ -19,7 +19,7 @@ TYPED = {"typed_gather_setup", "forged_type_denied", "one_use_first_claim", "one
          "cancelled_canonical_gather_stops_early", "cancelled_canonical_no_late_effect", "explicit_gather_paid_output"}
 TYPED |= {"invalid_"+fault+"_denied" for fault in ("body","target","kind","owner","generation","pointer","request")}
 STATE = {"duration_at_least_30":1, "cuttings_added":2, "turf_is_dirt":1,
-         "tool_retained":1, "callback_starts":5, "callback_finishes":5, "balanced":1}
+         "tool_retained":1, "callback_starts":4, "callback_finishes":4, "balanced":1}
 
 
 def verify_sockets(rows, runtime):
