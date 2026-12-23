@@ -389,8 +389,14 @@ class StorageTests(Fixture):
         config = {**self.config.__dict__, 'pid': 2**31 - 1}
         path = self.root / 'config.json'
         path.write_text(json.dumps(config, default=str))
+        account = {}
+        if os.geteuid() == 0:
+            # The observer refuses root, so a root test runner hands it to an unprivileged account.
+            for item in (self.root, *self.root.rglob('*')):
+                os.chown(item, 65534, 65534)
+            account = dict(user=65534, group=65534, extra_groups=())
         result = subprocess.run([sys.executable, '-B', str(script), '--config', str(path), '--once'],
-                                capture_output=True, text=True, timeout=10)
+                                capture_output=True, text=True, timeout=10, **account)
         self.assertEqual(result.returncode, 0, result.stderr)
         status = json.loads((self.output / 'watchdog-status.json').read_text())
         self.assertEqual(status['process']['status'], 'missing')

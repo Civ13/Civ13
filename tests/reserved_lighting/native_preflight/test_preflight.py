@@ -67,7 +67,7 @@ class SourceContracts(unittest.TestCase):
         names = {'config/names/n' + str(i) + '.txt' for i in range(146)}
         data = {'civ13.dme': b'#include "code/names.dm"\n',
                 'code/names.dm': '\n'.join('file2list("' + x + '")' for x in sorted(names) + sorted(names)[:11]).encode()}
-        data['tools/byond/version.json'] = b'{\"version\":\"516.1693\"}\n'
+        data['tools/byond/version.json'] = json.dumps({'version': r.BYOND_VERSION}).encode() + b'\n'
         data.update({name: b'public\n' for name in names})
         return names, data
 
@@ -110,7 +110,8 @@ class SourceContracts(unittest.TestCase):
 
     def test_actual_git_archive_preserves_canonical_bytes_under_crlf_host_settings(self):
         repo = ROOT.parents[2]
-        path = 'tools/byond/version.json'
+        # A staged name list: .gitattributes fixes no line ends for .txt, so host settings reach it.
+        path = 'config/names/first.txt'
         canonical = subprocess.check_output(p.git_command(repo, 'show', 'HEAD:' + path), timeout=10)
         old = ['git', '-c', 'safe.directory=' + repo.as_posix(), '-c', 'core.autocrlf=true',
                '-c', 'core.eol=crlf', '-C', str(repo), 'archive', '--format=tar', 'HEAD', '--', path]
@@ -238,10 +239,10 @@ class AdmissionContracts(unittest.TestCase):
             self.assertEqual(calls, ['reaped'])
 
     def test_real_compiler_exit_and_fatal_diagnostics_not_pipeline_success(self):
-        log = 'DM compiler version 516.1693\nprobe.dmb - 0 errors, 0 warnings (1.0s)\n'
+        log = 'DM compiler version ' + r.BYOND_VERSION + '\nprobe.dmb - 0 errors, 0 warnings (1.0s)\n'
         r.compiler_result(0, log, re.compile('## ERROR'))
         for code, text in ((1, log), (0, log.replace('0 warnings', '1 warnings')),
-                           (0, log.replace('516.1693', '516.1681')), (0, log + log),
+                           (0, log.replace(r.BYOND_VERSION, '516.1681')), (0, log + log),
                            (0, log + '## ERROR'), (0, log + 'Cannot open config/missing.txt')):
             with self.assertRaisesRegex(ValueError, 'Compiler failed'):
                 r.compiler_result(code, text, re.compile('## ERROR'))

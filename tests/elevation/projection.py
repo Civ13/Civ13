@@ -13,6 +13,13 @@ from types import SimpleNamespace as NS
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'code/modules/persistence/functions.dm'
 
+# Optional round-record field -> the production check read_round_state() applies.
+OPTIONAL_VALIDATORS = {
+    'debug_recovery': 'valid_debug_recovery_audit', 'transfer': 'valid_transfer_capture',
+    'saved_at': 'valid_persistence_save_stamp', 'visited': 'valid_visited_record',
+    'death_legacy': 'valid_death_legacy_record',
+}
+
 
 class L:
     def __init__(self, values=()):
@@ -79,6 +86,7 @@ def expression(text):
         'ticker ? ticker.current_state : GAME_STATE_PREGAME': '(ticker.current_state if ticker else GAME_STATE_PREGAME)',
         'phase == GAME_STATE_PREGAME ? 0 : elapsed': '(0 if phase == GAME_STATE_PREGAME else elapsed)',
         'phase == GAME_STATE_PREGAME ? 0 : roundstart_time': '(0 if phase == GAME_STATE_PREGAME else roundstart_time)',
+        'map ? map.cut_retired_levels : 0': '(map.cut_retired_levels if map else 0)',
         '(round_start_time || round_elapsed_offset) ? max(0, world.time - round_start_time) + round_elapsed_offset : 0': '(max(0, world.time - round_start_time) + round_elapsed_offset if (round_start_time or round_elapsed_offset) else 0)',
     }.items():
         text = text.replace(dm, py)
@@ -120,13 +128,16 @@ def compile_proc(source, signature, env, fields=()):
             if text.endswith(' = new'):
                 text = text[:-3] + 'Profile()'
         elif text.startswith('if('):
-            # The only inline bodies in this subset are a return or a throw.
+            # The only inline bodies in this subset are a return, a throw or the
+            # level-link validator, which throws by itself.
             depth, end = 1, 3
             while depth:
                 depth += (text[end] == '(') - (text[end] == ')')
                 end += 1
             condition, tail = text[3:end-1], text[end:].strip()
-            if tail and not tail.startswith('return '):
+            if tail.startswith('throw EXCEPTION('):
+                tail = 'raise ValueError' + tail[len('throw EXCEPTION'):]
+            elif tail and not tail.startswith(('return ', 'validate_level_link_rows(')):
                 raise ValueError('Unknown if statement: ' + text)
             text = 'if ' + expression(condition) + ':' + (' ' + expression(tail) if tail else '')
         elif text.startswith('for('):
@@ -178,6 +189,7 @@ def load(source=None, dimensions=(8, 6, 2), filesystem=None):
             self.elevation_default_metres, self.elevation_regions = default, regions
             self.elevation_regions_text = None  # map-file form; generated maps only
             self.elevation_profile_cache = None
+            self.cut_retired_levels = 0
     for name, args in (
         ('effective_elevation_profile', ''), ('elevation_snapshot', ''),
         ('restore_elevation_snapshot', 'list/round_state, maxx, maxy, maxz'),
@@ -193,6 +205,12 @@ def load(source=None, dimensions=(8, 6, 2), filesystem=None):
     env['get_elevation'] = compile_proc(source, '/proc/get_elevation(atom/location)', env)
     env['capture'] = compile_proc(source, '/map_storage/proc/capture_round_state(generation)', env)
     if filesystem:
+        # The other optional round records are checked by their own suites; here
+        # their validators refuse everything, so a reader that skips one is caught.
+        def refuse_level_links(rows):
+            raise ValueError('Refused level links')
+        env.update(dict.fromkeys(OPTIONAL_VALIDATORS.values(), lambda *args: False),
+                   validate_level_link_rows=refuse_level_links)
         env.update(file2text=lambda name: (filesystem / name).read_text(),
                    fexists=lambda name: (filesystem / name).is_file(), trim=str.strip,
                    copytext=lambda value, start, end: value[start-1:end-1],

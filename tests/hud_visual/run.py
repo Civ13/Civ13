@@ -14,11 +14,56 @@ from guard_config import BINARIES, LIMITS, digest
 PINNED_BYOND = __import__('json').loads((__import__('pathlib').Path(__file__).resolve().parents[2] / 'tools/byond/version.json').read_text(encoding='utf-8'))['version']
 
 BASE = '75890d883190355e430f9958fd102864ee88429a'
+# Files that hold the HUD code the probe runs. Their digests are recorded as evidence;
+# check_inputs() decides whether the reviewed behaviour is still there.
+PRODUCTION = ('civ13.dme', 'code/world.dm', 'code/_onclick/hud/base_screen_objects.dm',
+              'code/game/mob/living/carbon/human/human_hud.dm',
+              'code/game/mob/living/carbon/human/human_life.dm',
+              'code/game/mob/living/carbon/human/human.dm', 'code/modules/organs/organ.dm',
+              'code/game/mob/living/carbon/human/traits.dm', 'icons/mob/screen1_full.dmi')
 ROOT = Path(__file__).resolve().parents[2]
 BIN = Path('C:/Program Files (x86)/BYOND/bin')
 
 def git(*args):
     return subprocess.check_output(['git', *args], cwd=ROOT, text=True).strip()
+
+def proc_lines(source, signature):
+    """One proc's statements, without comments or blank lines."""
+    match = re.search(r'^' + re.escape(signature) + r'\n((?:[ \t].*\n|//.*\n|\n)*)', source, re.M)
+    if not match:
+        raise ValueError('Missing reviewed HUD proc: ' + signature)
+    lines = (line.split('//', 1)[0].rstrip() for line in match[1].splitlines())
+    return [line for line in lines if line.strip()]
+
+def check_inputs(read=lambda name: (ROOT / name).read_text(encoding='utf-8')):
+    """Refuse to probe HUD code that no longer works the way the probe assumes."""
+    screen = read('code/_onclick/hud/base_screen_objects.dm')
+    overlay = '/obj/screen/damageoverlay'
+    expected = {
+        # Redrawing the health half first is the ordering fault the probe reproduces.
+        overlay + '/update_icon()': ['\toverlays.Cut()', '\tUpdateHealthState()', '\tunderlays.Cut()',
+                                     '\tUpdateVisionState()', '\treturn'],
+        overlay + '/process()': ['\tupdate_icon()', '\treturn'],
+        # Blindness is the only thing that may draw the black underlay.
+        overlay + '/proc/UpdateVisionState()': ['\tif (parentmob.eye_blind)', '\t\tunderlays |= list(blind_icon)'],
+    }
+    for signature, lines in expected.items():
+        if proc_lines(screen, signature) != lines:
+            raise ValueError('Changed reviewed HUD proc: ' + signature)
+    if not any('H.damageoverlaytemp = FALSE' in line for line in proc_lines(screen, overlay + '/proc/UpdateHealthState()')):
+        raise ValueError('Health redraw no longer consumes damageoverlaytemp')
+    if '\tvar/global/image/blind_icon = image(\'icons/mob/screen1_full.dmi\', "blackimageoverlay")' not in proc_lines(screen, overlay):
+        raise ValueError('Changed shared blindness image')
+    life = proc_lines(read('code/game/mob/living/carbon/human/human_life.dm'), '/mob/living/human/handle_regular_hud_updates()')
+    if life[:2] != ['\tfor (var/obj/screen/H in HUDprocess)', '\t\tH.process()']:
+        raise ValueError('Changed HUD processing loop')
+    tech = proc_lines(read('code/game/mob/living/carbon/human/human_hud.dm'), '/mob/living/human/create_HUDtech()')
+    if tech[-3:] != ['\t\tif (HUD.process_flag)', '\t\t\tH.HUDprocess += HUD', '\treturn']:
+        raise ValueError('Changed HUD registration')
+
+def probe_include():
+    return ('\n#define HUD_PINNED_BYOND_BUILD ' + PINNED_BYOND.split('.')[1]
+            + '\n#include "tests/hud_visual/probe.dm"\n')
 
 def prepare(out):
     if out.exists():
@@ -40,21 +85,12 @@ def prepare(out):
     world_path.write_text(world,encoding='utf-8')
     source = source.replace('code\\world.dm', world_path.name)
     source = re.sub(r'^#include\s+"[^"\n]+\.dmm"\s*$', '', source, flags=re.M)
-    source += '\n#include "tests/hud_visual/probe.dm"\n'
+    source += probe_include()
     dme.write_text(source,encoding='utf-8')
     generated = {str(p.relative_to(ROOT)): digest(p) for p in (dme,world_path)}
     harness = {str(p.relative_to(ROOT)): digest(p) for p in (ROOT/'tests/hud_visual').glob('*.py')}
-    production = {}
-    for name in ('civ13.dme','code/world.dm','code/_onclick/hud/base_screen_objects.dm',
-                 'code/game/mob/living/carbon/human/human_hud.dm','code/game/mob/living/carbon/human/human_life.dm',
-                 'code/game/mob/living/carbon/human/human.dm','code/modules/organs/organ.dm',
-                 'code/game/mob/living/carbon/human/traits.dm','icons/mob/screen1_full.dmi'):
-        actual = (ROOT/name).read_bytes()
-        baseline = subprocess.check_output(['git','show',BASE+':'+name],cwd=ROOT)
-        # Git checkout can use CRLF; compare normalized source, exact binary assets.
-        if actual.replace(b'\r\n',b'\n') != baseline.replace(b'\r\n',b'\n'):
-            raise RuntimeError('Changed production input '+name)
-        production[name] = digest(ROOT/name)
+    check_inputs()
+    production = {name: digest(ROOT/name) for name in PRODUCTION}
     for name,expected in BINARIES.items():
         if digest(BIN/name) != expected:
             raise RuntimeError('Unexpected executable '+name)

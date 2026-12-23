@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from check_native_packet import inside, require
+from gather_context import PINNED_BUILD
 from prepare_gather import (PROFILES, FAILURES, LIMITS, ADAPTER_HASHES, DRIVER_HASH, BINARIES, PORT,
                             NAMES_SOURCE, NAME_FILE_LIMIT, NAME_TOTAL_LIMIT, name_dependencies)
 
@@ -87,7 +88,7 @@ def verify_result(result, profile, commit):
     require(profile in PROFILES and result["commit"]==commit and result["profile"]==profile,"result provenance")
     require(all(type(result[key]) in (bool,int) and result[key] in (0,1)
                 for key in ("passed","runtime_error","positive_client_acceptance")),"malformed result flags")
-    require(result["byond_version"]==516 and result["byond_build"]==1681 and
+    require((result["byond_version"],result["byond_build"])==PINNED_BUILD and
             result["dimensions"]==[9,9,1] and result["port"] in (None,0,PORT) and not result["runtime_error"] and
             not result["positive_client_acceptance"],"version/isolation/runtime/client claim")
     rows=result["checks"]

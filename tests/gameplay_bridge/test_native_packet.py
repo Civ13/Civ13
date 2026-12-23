@@ -11,6 +11,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts/gameplay_bridge"))
 from prepare_native import GUARDS, NATIVE, PROFILES, helper_variant, isolated_startup, prepare, profile_contract, resource_literals, selected_files
+from gather_context import PINNED_BUILD
 from wait_overlay import guarded_source
 from check_native_packet import CONTROL_FAILURE, ORDINARY, inside, verify_prepared, verify_result
 
@@ -98,7 +99,7 @@ class NativePacketTests(unittest.TestCase):
             prefix=ORDINARY | {"enabled_implementation_marker"}
             if profile != "omit_entry":prefix |= {"entry_revoke_immediate"}
             if profile in ("omit_wake","reacquire"):prefix |= {"zero_delay_final_revoke","old_lease_initially_valid"}
-            result={"commit":"c","profile":profile,"byond_version":516,"byond_build":1681,"dimensions":[9,9,1],"port":0,"runtime_error":False,"positive_client_acceptance":False,"passed":False,"failed_assertion":label,"checks":[{"assertion":a,"passed":True,"tick":0} for a in prefix]+[{"assertion":label,"passed":False,"tick":1}]}
+            result={"commit":"c","profile":profile,"byond_version":PINNED_BUILD[0],"byond_build":PINNED_BUILD[1],"dimensions":[9,9,1],"port":0,"runtime_error":False,"positive_client_acceptance":False,"passed":False,"failed_assertion":label,"checks":[{"assertion":a,"passed":True,"tick":0} for a in prefix]+[{"assertion":label,"passed":False,"tick":1}]}
             verify_result(result,profile,"c")
             truncated=copy.deepcopy(result);truncated["checks"]=truncated["checks"][-1:]
             with self.assertRaises(ValueError):verify_result(truncated,profile,"c")
@@ -116,7 +117,7 @@ var/html = {"<script language="javascript">window.location="byond://";</script><
         self.assertEqual(resource_literals(source),["icons/real.dmi","icons/embedded.dmi","icons/long.dmi"])
 
     def test_empty_partial_or_false_client_acceptance_cannot_pass(self):
-        result={"commit":"c","profile":"disabled","byond_version":516,"byond_build":1681,"dimensions":[9,9,1],"port":0,"runtime_error":False,"positive_client_acceptance":False,"passed":True,"failed_assertion":"","checks":[]}
+        result={"commit":"c","profile":"disabled","byond_version":PINNED_BUILD[0],"byond_build":PINNED_BUILD[1],"dimensions":[9,9,1],"port":0,"runtime_error":False,"positive_client_acceptance":False,"passed":True,"failed_assertion":"","checks":[]}
         with self.assertRaises(ValueError):verify_result(result,"disabled","c")
         result["checks"]=[{"assertion":a,"passed":True,"tick":1} for a in ORDINARY | {"disabled_marker_absent"}]
         verify_result(result,"disabled","c")

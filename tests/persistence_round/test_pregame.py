@@ -122,7 +122,11 @@ class PregamePersistenceContracts(unittest.TestCase):
         self.assertLess(body.index('if(map_storage.round_restored) return'), auto)
         self.assertLess(body.index('call(region_autostart)(src)'), body.index('current_state = GAME_STATE_PREGAME'))
         world = (ROOT / 'code/world.dm').read_text()
-        self.assertLess(world.index('area_startup.close()\n\t\tworld_setup_finished = TRUE'), world.index('"initialization_complete"'))
+        # Setup is finished only once areas are closed and the streamed ground is up.
+        ready = [world.index(text) for text in ('\n\t\tarea_startup.close()\n', '\n\t\tstreamed_ground_start()\n',
+                                                '\n\t\tworld_setup_finished = TRUE\n', '"initialization_complete"')]
+        self.assertEqual(ready, sorted(ready))
+        self.assertEqual(world.count('world_setup_finished = TRUE'), 1)
         group = (ROOT / 'code/modules/persistence/shard_group.dm').read_text()
         hook = group.split('/proc/region_round_autostart(datum/controller/gameticker/T)', 1)[1].split('\n/', 1)[0]
         self.assertEqual(hook.count('shard_group.autostarts_round()'), 2)
