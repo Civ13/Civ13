@@ -1,6 +1,6 @@
 // Furniture with a shape on a tilted screen (tilt.dm), so it keeps its own direction when the view turns instead of facing the viewer.
 //
-// A table or bed is a flat top on legs, a locker or machine is a box, a sofa, chair or toilet is a low front, a seat and a back, so that whoever sits
+// A table or bed is a flat top on legs, a locker or machine is a box, a sofa (sofas.dm), chair or toilet is a low front, a seat and a back, so that whoever sits
 // on it stays in sight, and a railing or rope is one upright face along its run. All of
 // it is made from the thing's own picture: a box's side is the edge of its picture drawn out over its depth, and its lid is the
 // colour of its top. Each piece hangs on the thing itself, so clicking it clicks the thing.
@@ -10,9 +10,7 @@
 // A thing that runs on from tile to tile, such as a truss, can list its own faces (tilt_faces()). They meet at every
 // bearing, where pictures from every side (models.dm) would show a step between two tiles.
 
-#define SOLID_SEAT_UP 9 // pixels from the floor to a sofa's seat
-#define SOLID_SOFA_FRONT 12 // pixels from the tile's middle to a sofa's front
-#define SOLID_SOFA_REAR 5 // how thick its back is, which reaches to the middle
+#define SOLID_STOOL_BACK 5 // how thick the back of a toilet is
 #define SOLID_TABLE_UP 9 // pixels from the floor to a table's top
 #define SOLID_LEGS 5 // rows of a table's picture that show its legs
 #define SOLID_SEEN 0.03 // the sine of the angle from which a side is drawn
@@ -140,10 +138,10 @@ var/global/list/tilt_solid_cache = null // lazy: type = its shape, or 0
 	if (!M.buckled)
 		return 0
 	if (tilt_model(M.buckled))
-		return round(SOLID_SEAT_UP / 2)
+		return round(TILT_SEAT_UP / 2)
 	switch (tilt_solid(M.buckled))
 		if (TILT_SHAPE_SOFA, TILT_SHAPE_CHAIR, TILT_SHAPE_STOOL)
-			return round(SOLID_SEAT_UP / 2)
+			return round(TILT_SEAT_UP / 2)
 		if (TILT_SHAPE_TABLE)
 			return SOLID_TABLE_UP
 
@@ -293,13 +291,13 @@ var/global/list/tilt_table_cache = null // lazy: picture = list(top, legs)
 			return n
 	return 16
 
-var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back, rear, middle, width, height of the back)
+var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back, rear, middle, width, height of the back)
 
 /// Returns a seat's pictures, each filling a tile: list(its front, its seat, the front of its back, its rear, how far its middle is from the tile's, its width, how tall its back is), or null for an empty picture. front and behind: its pictures from there.
-/proc/tilt_sofa_art(front, behind)
-	LAZYINITLIST(tilt_sofa_cache)
+/proc/tilt_seat_art(front, behind)
+	LAZYINITLIST(tilt_seat_cache)
 	var/key = "\ref[front]"
-	. = tilt_sofa_cache[key]
+	. = tilt_seat_cache[key]
 	if (.)
 		return
 	var/list/art = tilt_art(front, "", SOUTH)
@@ -319,17 +317,17 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 	var/icon/rear = icon(behind, "", SOUTH, 1)
 	rear.Crop(other[1], other[3], other[2], other[4])
 	rear.Scale(32, 32)
-	. += list(rear, (art[1] + art[2] - 1) / 2 - 16, art[2] - art[1] + 1, SOLID_SEAT_UP + max(6, art[4] - back + 1))
-	tilt_sofa_cache[key] = .
+	. += list(rear, (art[1] + art[2] - 1) / 2 - 16, art[2] - art[1] + 1, TILT_SEAT_UP + max(6, art[4] - back + 1))
+	tilt_seat_cache[key] = .
 
 /// Returns seat A's picture from the side filling a tile, or null when it is drawn for one direction only.
 /proc/tilt_seat_end(atom/A, dir)
 	var/icon/whole = tilt_drawn(A, dir)
 	if (whole == tilt_drawn(A, SOUTH))
 		return null
-	LAZYINITLIST(tilt_sofa_cache)
+	LAZYINITLIST(tilt_seat_cache)
 	var/key = "end \ref[whole]"
-	. = tilt_sofa_cache[key]
+	. = tilt_seat_cache[key]
 	if (.)
 		return
 	var/list/art = tilt_art(whole, "", SOUTH)
@@ -338,7 +336,7 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 	var/icon/I = icon(whole, "", SOUTH, 1)
 	I.Crop(art[1], art[3], art[2], art[4])
 	I.Scale(32, 32)
-	tilt_sofa_cache[key] = I
+	tilt_seat_cache[key] = I
 	return I
 
 // ---- Where its faces are ----
@@ -465,8 +463,10 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 			. += climb_pieces(A, tilt_climb(A), seen, lift, storey)
 		if (TILT_SHAPE_PIT)
 			. += pit_pieces(A, seen)
-		if (TILT_SHAPE_SOFA, TILT_SHAPE_CHAIR, TILT_SHAPE_STOOL)
+		if (TILT_SHAPE_CHAIR, TILT_SHAPE_STOOL)
 			. += seat_pieces(A, shape, seen, lift, storey)
+		if (TILT_SHAPE_SOFA)
+			. += sofa_pieces(A, seen, lift, storey)
 		if (TILT_SHAPE_OWN)
 			. += own_pieces(A, seen, lift, storey)
 		if (TILT_SHAPE_DOOR)
@@ -594,24 +594,17 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 		. += list(piece)
 		first = FALSE
 
-/// Returns whether another sofa stands to one side of A.
-/proc/tilt_sofa_beside(atom/A, way)
-	for (var/obj/O in get_step(A, way)) // any storey
-		if (O.dir == A.dir && tilt_solid(O) == TILT_SHAPE_SOFA && storey_of(O) == storey_of(A))
-			return TRUE
-	return FALSE
-
-/// Returns the pieces of seat A. Its back is drawn over whoever sits there when it is between them and the viewer.
+/// Returns the pieces of chair or toilet A. Its back is drawn over whoever sits there when it is between them and the viewer.
 /datum/free_view/proc/seat_pieces(atom/A, shape, seen, lift, storey)
 	. = list()
 	var/front = tilt_drawn(A, SOUTH)
-	var/list/art = tilt_sofa_art(front, tilt_drawn(A, NORTH))
+	var/list/art = tilt_seat_art(front, tilt_drawn(A, NORTH))
 	if (!art)
 		return
 	// How far its front, the front of its back and its rear are from the middle, toward the way it faces.
-	var/fore = shape == TILT_SHAPE_SOFA ? SOLID_SOFA_FRONT : clamp(round(art[6] / 2), 5, 9)
-	var/back = shape == TILT_SHAPE_SOFA ? 0 : 1 - fore
-	var/rear = back - (shape == TILT_SHAPE_CHAIR ? 1 : SOLID_SOFA_REAR)
+	var/fore = clamp(round(art[6] / 2), 5, 9)
+	var/back = 1 - fore
+	var/rear = back - (shape == TILT_SHAPE_CHAIR ? 1 : SOLID_STOOL_BACK)
 	var/way = A.dir & (A.dir - 1) ? A.dir & (NORTH | SOUTH) : A.dir
 	var/fx = way == EAST ? 1 : way == WEST ? -1 : 0 // the way it faces
 	var/fy = way == NORTH ? 1 : way == SOUTH ? -1 : 0
@@ -628,29 +621,28 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 	var/list/lid_far = free_view_screen_offset(-fx * (back - rear) / 32, -fy * (back - rear) / 32, quarter)
 	var/list/seat_at = free_view_screen_offset(mx + fx * (fore + back) / 2, my + fy * (fore + back) / 2, quarter)
 	var/list/lid_at = free_view_screen_offset(mx + fx * (back + rear) / 2, my + fy * (back + rear) / 2, quarter)
-	. += list(solid_piece(A, art[2], "", null, seat_at + list(along[1], seat_far[1], along[2], seat_far[2]), lift + SOLID_SEAT_UP, 0, storey, 0, 0, TRUE))
+	. += list(solid_piece(A, art[2], "", null, seat_at + list(along[1], seat_far[1], along[2], seat_far[2]), lift + TILT_SEAT_UP, 0, storey, 0, 0, TRUE))
 	var/list/lid = tilt_art(front, "", SOUTH)
 	. += list(solid_piece(A, 'icons/effects/effects.dmi', "white", lid[6], lid_at + list(along[1], lid_far[1], along[2], lid_far[2]), lift + top, 0, storey, 0.02, before))
 	if (seen & way)
-		. += list(solid_piece(A, art[1], "", null, upright_place(mx + fx * fore, my + fy * fore, ax * wide, ay * wide), lift, SOLID_SEAT_UP, storey, 0.01))
-		. += list(solid_piece(A, art[3], "", null, upright_place(mx + fx * back, my + fy * back, ax * wide, ay * wide), lift + SOLID_SEAT_UP, top - SOLID_SEAT_UP, storey, -0.01))
+		. += list(solid_piece(A, art[1], "", null, upright_place(mx + fx * fore, my + fy * fore, ax * wide, ay * wide), lift, TILT_SEAT_UP, storey, 0.01))
+		. += list(solid_piece(A, art[3], "", null, upright_place(mx + fx * back, my + fy * back, ax * wide, ay * wide), lift + TILT_SEAT_UP, top - TILT_SEAT_UP, storey, -0.01))
 	if (seen & turn(way, 180))
 		. += list(solid_piece(A, art[4], "", null, upright_place(mx + fx * rear, my + fy * rear, -ax * wide, -ay * wide), lift, top, storey, 0.02, before))
 	for (var/hand in list(1, -1))
 		var/side = turn(way, 90 * hand) // left of the way it faces, then right
-		if (!(seen & side) || (shape == TILT_SHAPE_SOFA && tilt_sofa_beside(A, side)))
+		if (!(seen & side))
 			continue
-		var/ex = mx - ax * hand * art[6] / 2
-		var/ey = my - ay * hand * art[6] / 2
-		if (shape != TILT_SHAPE_SOFA)
-			// A chair's own picture from the side, its front on the right seen from its right.
-			var/icon/end = tilt_seat_end(A, hand == 1 ? WEST : EAST)
-			if (end)
-				var/along_seat = -hand * (fore - rear) / 32
-				. += list(solid_piece(A, end, "", "#dcdcdc", upright_place(ex + fx * (fore + rear) / 2, ey + fy * (fore + rear) / 2, fx * along_seat, fy * along_seat), lift, top, storey, 0.02))
-				continue
+		var/ex = mx + ax * hand * art[6] / 2
+		var/ey = my + ay * hand * art[6] / 2
+		// A chair's own picture from the side, its front on the right seen from its right.
+		var/icon/end = tilt_seat_end(A, hand == 1 ? WEST : EAST)
+		if (end)
+			var/along_seat = -hand * (fore - rear) / 32
+			. += list(solid_piece(A, end, "", "#dcdcdc", upright_place(ex + fx * (fore + rear) / 2, ey + fy * (fore + rear) / 2, fx * along_seat, fy * along_seat), lift, top, storey, 0.02))
+			continue
 		// The low end under the seat, and the taller one of its back.
-		. += list(solid_piece(A, lid[5], "", "#a8a8a8", upright_place(ex + fx * (fore + rear) / 2, ey + fy * (fore + rear) / 2, fx * (fore - rear) / 32, fy * (fore - rear) / 32), lift, SOLID_SEAT_UP, storey, 0.01))
+		. += list(solid_piece(A, lid[5], "", "#a8a8a8", upright_place(ex + fx * (fore + rear) / 2, ey + fy * (fore + rear) / 2, fx * (fore - rear) / 32, fy * (fore - rear) / 32), lift, TILT_SEAT_UP, storey, 0.01))
 		. += list(solid_piece(A, lid[5], "", "#a8a8a8", upright_place(ex + fx * (back + rear) / 2, ey + fy * (back + rear) / 2, fx * (back - rear) / 32, fy * (back - rear) / 32), lift, top, storey, 0.02, before))
 
 /// Returns the skirt of A on side way of a shape that reaches half_x and half_y from the tile's middle.
@@ -694,13 +686,15 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 		key += pit_key(A)
 	if (shape == TILT_SHAPE_DOOR)
 		key += ",[door_in_wall(A)],[door_way(A)]"
-	if ((shape == TILT_SHAPE_TABLE || shape == TILT_SHAPE_FACE || shape == TILT_SHAPE_BOX) && had && looks % 3 && findtext(had[SOLID_REC_KEY], key, 1, length(key) + 1))
+	if ((shape == TILT_SHAPE_TABLE || shape == TILT_SHAPE_FACE || shape == TILT_SHAPE_BOX || shape == TILT_SHAPE_SOFA) && had && looks % 3 && findtext(had[SOLID_REC_KEY], key, 1, length(key) + 1))
 		key = had[SOLID_REC_KEY]
 	else if (shape == TILT_SHAPE_TABLE || shape == TILT_SHAPE_FACE)
 		// Its neighbours decide where it ends. They are asked every third look.
 		key += ","
 		for (var/way in cardinal)
 			key += tilt_joined(A, way, shape == TILT_SHAPE_TABLE ? /obj/structure/table : A.type) ? "1" : "0"
+	else if (shape == TILT_SHAPE_SOFA)
+		key += ",[tilt_sofa_beside(A, turn(A.dir, 90))][tilt_sofa_beside(A, turn(A.dir, -90))]"
 	else if (shape == TILT_SHAPE_BOX)
 		key += ",[stand_way(A)]"
 	if (had && had[SOLID_REC_LOOK] == A.appearance && had[SOLID_REC_KEY] == key)
@@ -721,9 +715,7 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 		run_raised(piece, angles, each, sets)
 		fresh += piece[1]
 
-#undef SOLID_SEAT_UP
-#undef SOLID_SOFA_FRONT
-#undef SOLID_SOFA_REAR
+#undef SOLID_STOOL_BACK
 #undef SOLID_TABLE_UP
 #undef SOLID_LEGS
 #undef SOLID_SEEN

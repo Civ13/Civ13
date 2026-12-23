@@ -413,7 +413,7 @@ var/global/ground_placing = FALSE
 	if (!path)
 		path = source.turf_path(x, y)
 	// Something put here before its ground was is not the seed's doing: it counts as a change.
-	if (locate(/atom/movable) in T)
+	if (locate(/atom/movable) in T) // any storey
 		early = tile_things(T)
 	T = new path(T)
 	var/area/A = source.area_at(x, y)
