@@ -64,6 +64,8 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
 - What a thing hangs in its `vis_contents` is not replaced by the turned picture, so it comes twice (`view_beam()` in
   `beams.dm`): light across the floor, and, with `view_beam_stands()`, things in the air such as falling paper, which stay
   upright. Move those with `pixel_w` and `pixel_z`; `pixel_x` and `pixel_y` turn with the map.
+- From an upper storey the middle of the screen shows ground farther back: `TILT_STOREY` pixels a storey (`tilt_behind()`).
+  `tiles_round()` goes that much farther back, or lights there would still be drawn flat, over every floor.
 - Stairs, ramps and ladders climb the way their `dir` points (`climb.dm`). Stairs that lead to no floor are drawn as low steps.
   A floor with `deck_height` set, such as a stage, stands that many pixels up. Who and what is on any of these is lifted with it
   (`on_climb()`).

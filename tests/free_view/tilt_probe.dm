@@ -357,6 +357,30 @@ var/tilt_runtime_error = FALSE
 	qdel(streak)
 	qdel(dust)
 
+	// ---- How far back a view from high up looks ----
+	var/datum/free_view/lofty = new(null)
+	lofty.owner = new /datum/tilt_probe_owner
+	lofty.owner.view = "29x29"
+	lofty.centre = locate(round(world.maxx / 2), round(world.maxy / 2), here.z)
+	lofty.reach = 5
+	var/list/near_tiles = lofty.tiles_round(5)
+	var/list/far_tiles = lofty.tiles_round(5, 6, list(0))
+	var/turf/farther = locate(lofty.centre.x, lofty.centre.y + 11, lofty.centre.z)
+	var/turf/before = locate(lofty.centre.x, lofty.centre.y - 6, lofty.centre.z)
+	tilt_check(near_tiles.len == 81, "a look from the ground goes over a circle ([near_tiles.len] tiles)")
+	tilt_check(!farther || (farther in far_tiles), "one from high up goes over the ground that far behind it too")
+	tilt_check(!before || !(before in far_tiles), "and no farther toward the viewer")
+	tilt_check(!(near_tiles - far_tiles).len, "with all it had")
+	var/list/sideways = lofty.tiles_round(5, 6, list(90))
+	var/turf/east = locate(lofty.centre.x + 11, lofty.centre.y, lofty.centre.z)
+	tilt_check(!east || (east in sideways), "with east at the top, that is to the east")
+	lofty.owner.view = "15x15"
+	far_tiles = lofty.tiles_round(5, 6, list(0))
+	tilt_check(!farther || !(farther in far_tiles), "and never past the map the client is sent")
+	lofty.centre = null
+	lofty.owner = null
+	qdel(lofty)
+
 	// ---- Tipping from flat to tilted ----
 	var/datum/free_view/tipping = new(null)
 	tilt_check(tipping.tip_of(1) == 1 && !tipping.tip_left(), "a view that isn't being tipped is tilted all the way")
