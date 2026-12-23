@@ -147,6 +147,7 @@ var/global/list/steer_drawn_axes = null
 		steer_goal_end()
 		steer_align = null
 	var/now = world.time
+	var/pulse = steer_last < 0 ? world.tick_lag : now - steer_last
 	var/elapsed = (steer_last < 0 || now - steer_last > 2 * world.tick_lag) ? world.tick_lag : now - steer_last
 	steer_last = now
 	var/target = turn ? null : steer_align_target()
@@ -183,7 +184,7 @@ var/global/list/steer_drawn_axes = null
 		if (steer_crosses(near + step >= STEER_TURN_AT ? 1 : 2))
 			steer_ahead_late = TRUE
 		else
-			steer_turn_ahead()
+			steer_turn_ahead(clamp(pulse, world.tick_lag, 1) - world.tick_lag)
 	var/whole = orbit_heading_normal(steer_float)
 	if (whole == steer_angle())
 		return FALSE
@@ -201,8 +202,9 @@ var/global/list/steer_drawn_axes = null
 	return TRUE
 
 /// About to make her quarter turn: her parts stop gliding now. Dream Seeker takes that up a tick late, so parts told as she
-/// turned were still glided to their new tiles, and her deck was torn for a frame as the swing began.
-/obj/structure/vehicleparts/axis/proc/steer_turn_ahead()
+/// turned were still glided to their new tiles, and her deck was torn for a frame as the swing began. hold: the time to her
+/// next pulse past the coming tick. Standing or slow she has one only every few ticks, and would let go in between.
+/obj/structure/vehicleparts/axis/proc/steer_turn_ahead(hold = 0)
 	var/list/aboard = components.Copy()
 	if (offset_mover && offset_mover.carried.len)
 		aboard |= offset_mover.carried
@@ -211,7 +213,7 @@ var/global/list/steer_drawn_axes = null
 		aboard |= transporting
 	for (var/atom/movable/A in aboard)
 		if (isturf(A.loc))
-			glide_jump_once(A)
+			glide_jump_once(A, hold)
 
 /// Returns how many degrees heading lies off her facing, to the fraction, either way.
 /obj/structure/vehicleparts/axis/proc/steer_off_facing(heading)
@@ -316,6 +318,26 @@ var/global/list/steer_drawn_axes = null
 		return null
 	steer_swing_time = time
 	return list(time, list(t0, plan[2], plan[3], plan[4] - middle[3], plan[5] - middle[4]), list(t1, middle[1], middle[2]))
+
+/// Draws A, just put down on frame F, leaning as F does, and notes it as steer_draw_body() does, which goes on from there.
+/obj/structure/vehicleparts/axis/proc/steer_lay(atom/movable/A, obj/structure/vehicleparts/frame/F)
+	var/list/under = steer_drawn ? steer_drawn[F] : null
+	if (!steer_tilt || !under)
+		return
+	if (!steer_drawn_set)
+		steer_drawn_set = list()
+	var/list/old = steer_drawn[A]
+	var/list/base = vehicle_tilt_base(A, old, steer_drawn_set)
+	var/sx = (A.x - F.x) * world.icon_size + A.step_x - F.step_x + base[1]
+	var/sy = (A.y - F.y) * world.icon_size + A.step_y - F.step_y + base[2]
+	var/list/next = list(under[1] + round(sx * cos(steer_tilt) + sy * sin(steer_tilt) - sx, 1), under[2] + round(-sx * sin(steer_tilt) + sy * cos(steer_tilt) - sy, 1))
+	if (steer_turns_with_floor(A) && !A.turn_swing_turns())
+		next += old && old.len >= 3 ? old[3] : A.transform
+		var/matrix/M = matrix(next[3])
+		M.Turn(steer_tilt)
+		A.transform = M
+	vehicle_tilt_shift(A, old ? old[1] : 0, old ? old[2] : 0, next[1], next[2], steer_drawn_set)
+	steer_drawn[A] = next
 
 /// Returns the lean she is drawn with at a heading, against her facing now.
 /obj/structure/vehicleparts/axis/proc/steer_lean_at(heading)

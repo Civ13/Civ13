@@ -461,10 +461,14 @@ var/global/list/crafts = list()
 /mob/craft_turned(datum/craft/C, angle)
 	if (!angle)
 		return
+	carried_round(angle)
+	camera_align_update(src)
+
+/// Turns this mob with the deck or vehicle under it, which has just come round by angle, counter-clockwise in degrees.
+/mob/proc/carried_round(angle)
 	if (facing_dir)
 		facing_dir = turn(facing_dir, angle)
 	dir = turn(dir, angle)
-	camera_align_update(src)
 
 // Called on something aboard after a move that carried it, by bodies that
 // move things one at a time. A template body moves whole tiles and does not
