@@ -4,12 +4,15 @@ import { VIEW } from './scene.js';
 import { choices, chooseByKey, number, tabs } from './choices.js';
 import { fitting, spoken, topics } from './commands.js';
 import { ACTIONS, ALSO, covering, meaning, PAGE, PHONE, PHONE_NAMES, saying, shown } from './keys.js';
+import { Sounds } from './sound.js';
 
 const $ = id => document.getElementById(id), canvas = $('view');
 const precise = matchMedia('(pointer: fine)'); // a mouse, not a finger
 const HOLD_MS = 450, WALK_MS = 500, LINES = 400, SLOP = 10;
 const el = (tag, props = {}, ...inside) => { const e = Object.assign(document.createElement(tag), props); e.append(...inside); return e; };
 
+const sounds = new Sounds();
+let loops = {}, land = ''; // what goes on and on where the character is
 let link = null; // {scene, post(body), note(text)}, from app.js
 let playing = false, asleep = false, sending = false;
 let line = []; // what the player did that isn't sent yet
@@ -268,6 +271,10 @@ function openKeys() {
   $('acts').append(...all, more);
   $('acts').addEventListener('click', event => { if (event.detail && precise.matches && !document.querySelector('dialog[open]')) canvas.focus({ preventScroll: true }); });
 }
+// Not only with the news: sound may start, or be turned on, long after a loop was named.
+setInterval(() => { if (playing) sounds.loops(land, loops); }, 500);
+$('volume').value = sounds.volume;
+$('volume').oninput = () => { sounds.volume = Number($('volume').value); };
 $('wake').onclick = () => send({ do: 'press', key: 'wake' });
 
 // --- Chat --------------------------------------------------------------------------------
@@ -512,6 +519,7 @@ export function hear(frame) {
     if (!playing) quiet();
   }
   asleep = Boolean(frame.asleep);
+  land = frame.land;
   buttons();
   if (frame.screen) read(link.scene);
   const news = frame.play;
@@ -522,6 +530,8 @@ export function hear(frame) {
     if (on.has('sprint')) on.add('run');
     if (overlay.get('unpull')?.picture === 'pull1') on.add('unpull');
     for (const button of $('acts').querySelectorAll('[data-press]')) if (LIT.has(button.dataset.press)) button.ariaPressed = on.has(button.dataset.press);
+    loops = Array.isArray(news.loops) ? {} : news.loops ?? {};
+    for (const sound of news.sounds ?? []) sounds.play(land, sound);
     if (news.lines) chat(...news.lines.map(clean));
     const open = new Set(news.open);
     for (const name of panels.keys()) if (!open.has(name)) shut(name);
@@ -535,6 +545,8 @@ export function quiet() {
   playing = false;
   line = [];
   known = null;
+  loops = {};
+  sounds.quiet();
   held.clear();
   clearInterval(steps);
   going = 0;
@@ -545,6 +557,7 @@ export function quiet() {
   buttons();
 }
 export const isPlaying = () => playing;
+export const hearing = () => sounds.state; // for the tests
 export function connect(to) { link = to; }
 /** Starts playing the character on view. */
 export async function start() {

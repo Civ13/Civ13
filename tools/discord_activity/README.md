@@ -42,8 +42,11 @@ Discord client -> Discord's proxy -> HTTPS tunnel -> server.mjs (127.0.0.1) -> e
   need scrolling. `commands.js` sorts the character's commands by topic: add a new command's
   id there, or it shows under "Other". Windows are the game's own pages in a
   sandboxed frame (`game-page.js`), because players can write what stands in them.
+- **Sound**: frames name the sounds the character hears and what goes on and on (rain, a place's
+  ambience); `sound.js` fetches the files from `/sound/` and plays them by distance and side. The
+  menu has the volume. Thunder, music and the lobby's tunes are not played yet.
 - **Not possible from here**: walking over the edge of a land into the next one, what needs two
-  game clients (handing a thing over with Give), sound, the vision cone and the aiming cross.
+  game clients (handing a thing over with Give), the vision cone and the aiming cross.
 - **The planners** are the game's own designer pages, and the game checks each
   design (`agent_discord_plan.dm`). `planners.mjs` leads their links to the app
   and says "app" where they say "sheet". A design is kept in the visitor's
