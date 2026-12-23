@@ -30,7 +30,7 @@ class PhotoViewerContract(unittest.TestCase):
   self.assertNotRegex(SHOW,r'generate_image|captureimage|createpicture|put_in|set_using_object|\bnew\s+/obj')
 
  def test_snapshot_has_only_existing_image_and_canonical_inert_text(self):
-  self.assertIn('if (!user || !user.client)',SHOW)
+  self.assertIn('if (!nano_viewer_present(user))',SHOW)
   send='send_rsc(user, img, "tmp_photo_[id].png")'
   self.assertIn(send,SHOW);self.assertLess(SHOW.index(send),SHOW.index('var/list/data'))
   data=SHOW.split('var/list/data = list(',1)[1].split('\n',1)[0]

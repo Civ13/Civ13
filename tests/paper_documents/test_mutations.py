@@ -208,8 +208,8 @@ class Mutations(unittest.TestCase):
   self.assertEqual(PAPER.count(start),1);self.assertEqual(PAPER.count(end),1)
   topic=PAPER.split(start,1)[1].split(end,1)[0];call='paper_document_legacy_edit_allowed(src, writer, writer_client, writing_pen)'
   self.assertEqual(topic.count(call),2)
-  for marker in ('var/raw = input(writer,','t = parsepencode('):self.assertIn(marker,topic)
-  prompt=topic.index('var/raw = input(writer,');first=topic.index(call);second=topic.index(call,first+len(call))
+  for marker in ('var/raw = player_input(writer,','t = parsepencode('):self.assertIn(marker,topic)
+  prompt=topic.index('var/raw = player_input(writer,');first=topic.index(call);second=topic.index(call,first+len(call))
   self.assertLess(first,prompt);self.assertLess(prompt,second);self.assertLess(second,topic.index('t = parsepencode('))
   self.assertIn('usr != writer',topic)
   self.assertEqual(CHEM.count('if (paperaffected.clearpaper())'),2)
@@ -220,7 +220,7 @@ class Mutations(unittest.TestCase):
   topic=vm.body(PAPER,'/obj/item/weapon/paper/Topic')
   field_lookup=topic.index('field_offset = legacy_field_offset(info, field_id)')
   field_guard=topic.index('if (!field_offset)')
-  prompt=topic.index('var/raw = input(writer,')
+  prompt=topic.index('var/raw = player_input(writer,')
   fresh=topic.index('if (loc != expected_loc || info != expected_info || fields != expected_fields || free_space != expected_space)')
   staged=topic.index('t = parsepencode(t, writing_pen, writer, istype(writing_pen, /obj/item/weapon/pen/crayon), FALSE)')
   capacity=topic.index('if (cost > free_space)')
@@ -336,7 +336,7 @@ class Mutations(unittest.TestCase):
   self.assertLess(crumple.index('if (!paper_document_crumple(src))'),crumple.index('user.visible_message('))
   rename=vm.body(PAPER,'/obj/item/weapon/paper/verb/rename')
   self.assertLess(rename.index('paper_document_prepare_edit(src)'),rename.index('input(renamer,'))
-  for guard in ('usr == renamer','renamer.client == rename_client','rename_client.mob == renamer','document_record == rename_record','rename_legacy_json'):
+  for guard in ('usr == renamer','control_session(renamer) == rename_client','document_record == rename_record','rename_legacy_json'):
    self.assertIn(guard,rename)
   self.assertLess(rename.index('if (!paper_document_set_name('),rename.index('desc ='))
   self.assertNotRegex(PHYSICAL,r'(?i)hear_say\(|add_language\(|partial_languages|new /datum/paper_document_authoring')

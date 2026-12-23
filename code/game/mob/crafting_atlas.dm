@@ -347,17 +347,18 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 
 /// Shows the atlas to viewer, rate limited, using the modern presenter or the HTML window.
 /datum/crafting_atlas_reference/proc/show(mob/viewer, query = "", page = 1, resource_id = "", legacy = FALSE, era = "", processor = "", recipe_id = "")
-	if (!viewer || !viewer.client)
+	if (!nano_viewer_present(viewer))
 		return
-	if (world.time < viewer.client.atlas_last_request + 10)
-		return
-	viewer.client.atlas_last_request = world.time
+	if (viewer.client) // an agent's own action delay paces its requests
+		if (world.time < viewer.client.atlas_last_request + 10)
+			return
+		viewer.client.atlas_last_request = world.time
 	if (!load_catalog())
 		to_chat(viewer, "The crafting reference is unavailable.")
 		return
 	if (crafting_atlas_presenter && crafting_atlas_presenter.open(src, viewer, query, page, resource_id, legacy, era, processor, recipe_id))
 		return
-	viewer << browse(render_html(viewer, query, page, resource_id, legacy, era, processor, recipe_id), "window=crafting_atlas;size=1000x700")
+	show_browse(viewer, render_html(viewer, query, page, resource_id, legacy, era, processor, recipe_id), "window=crafting_atlas;size=1000x700")
 
 /// Returns the atlas HTML for the requested view: legacy page, graph or resource guidance.
 /datum/crafting_atlas_reference/proc/render_html(mob/viewer, query = "", page = 1, resource_id = "", legacy = FALSE, era = "", processor = "", recipe_id = "")
@@ -441,7 +442,7 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 	return null
 
 /datum/crafting_atlas_reference/Topic(href, list/href_list, state)
-	if (!usr || !usr.client)
+	if (!nano_viewer_present(usr))
 		return
 	var/mob/viewer = usr
 	if (href_list["atlas_navigate"])

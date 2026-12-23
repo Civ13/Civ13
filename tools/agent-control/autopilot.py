@@ -270,6 +270,9 @@ How to play:
 - Machine screens: clicking a research bench, chemical dispenser, vending machine or faction desk opens a SCREEN with its data
   and actions. {"do": "screen", "screen": 1, "act": <one of its actions>, "value": <an id or number from its data>} presses
   that button; {"do": "screen", "screen": 1, "close": true} closes it. Walking away closes it too.
+- Reading and writing: using a book, note, almanac or photo opens it as a SCREEN with its words. When it has "pages", {"do":
+  "screen", "screen": 1, "page": 2} turns to the next part. Clicking paper with a pen in hand opens it for writing: {"do":
+  "screen", "screen": 1, "act": "write", "value": <the words>}; add "kind": "title" or "signature" for those.
 - Other lands: a trail to distant lands (region gate) leads to another region. Click it next to you with
   "choose": "Travel" to go there with what you wear and carry; you continue in that land.
 - Work makes you hungry and thirsty: heavy work (chopping, mining, smithing, breaking walls) burns food and water faster
@@ -1150,12 +1153,19 @@ def parse_decision(text, refs):
         if data.get("close") is True:
             args["close"] = True
             return args
+        page = str(data.get("page") or "").strip()
+        if page.isdigit() and int(page) > 0:
+            args["page"] = int(page)
+            return args
         act = str(data.get("act", "")).strip()
         if not act:
             return None
         args["act"] = act[:32]
         if data.get("value") is not None:
-            args["value"] = str(data["value"])[:64]
+            args["value"] = str(data["value"])[:2000]
+        for key in ("kind", "language", "field"):
+            if str(data.get(key) or "").strip():
+                args[key] = str(data[key]).strip()[:64]
         if str(data.get("choose", "")).strip():
             args["choose"] = str(data["choose"]).strip()[:64]
         return args
@@ -2908,12 +2918,32 @@ def _run(client, args, character, token, model_pool):
             faulthandler.cancel_dump_traceback_later()
 
 
-def _play(client, args, character, token, model_pool, voice=None):
-    system = SYSTEM + f"\nYour goal: {args.goal}"
+def director_system(goal):
+    """The director's system prompt."""
+    system = SYSTEM + f"\nYour goal: {goal}"
     tips = load_tips()
     if tips:
         system += "\nGame tips:\n" + "\n".join("- " + tip for tip in tips)
-    history = [{"role": "system", "content": system}]
+    return system
+
+
+def director_view(view, goal="", how="", building="", aid="", recalled=""):
+    """The observation text the director reads: goal, project and help lines, what summarize() saw, then memory."""
+    return (goal + (f"HOW (from the recipe book): {how}\n" if how else "")
+            + (f"PROJECT: {building}\n" if building else "") + (aid + "\n" if aid else "")
+            + view + (f"\nMEMORY:\n{recalled}" if recalled else ""))
+
+
+def director_prompt(view, alarm="", talk="", feedback="", report="", why=""):
+    """One user turn for the director. tests/agent_control/decision_eval grades replies to exactly this text."""
+    return ((alarm + "\n\n" if alarm else "") + (talk + "\n\n" if talk and not alarm else "")
+            + ("LAST RESULT" + feedback + "\n\n" if feedback else "")
+            + (report + f"\nYOU ARE ASKED BECAUSE: {why}\n\n" if report else "")
+            + "OBSERVATION\n" + view + "\nEND OBSERVATION\nWhat do you do next?")
+
+
+def _play(client, args, character, token, model_pool, voice=None):
+    history = [{"role": "system", "content": director_system(args.goal)}]
     since = 0
     queue_since = 0
     note = ""
@@ -3110,9 +3140,7 @@ def _play(client, args, character, token, model_pool, voice=None):
         goal_text = f"CURRENT GOAL: {goal} ({after}).\n"
         if scheduler.balanced and not goal.startswith(SURVIVAL_GOALS):
             goal_text, how = "", ""  # the milestone report supplies the productive goal in balanced play
-        text = (goal_text + (f"HOW (from the recipe book): {how}\n" if how else "")
-                + (f"PROJECT: {building}\n" if building else "") + (aid + "\n" if aid else "")
-                + text + (f"\nMEMORY:\n{recalled}" if recalled else ""))
+        text = director_view(text, goal_text, how, building, aid, recalled)
         if talk:
             last_social = time.monotonic()
         situation = routines.Situation(observation, refs, kit, ignored, explore_dir, box, time.monotonic() - last_social, bool(alarm))
@@ -3147,10 +3175,7 @@ def _play(client, args, character, token, model_pool, voice=None):
             if scheduler.balanced:
                 scheduler.last_review = scheduler.turn
                 scheduler.director_calls += 1
-            prompt = ((alarm + "\n\n" if alarm else "") + (talk + "\n\n" if talk and not alarm else "")
-                      + ("LAST RESULT" + feedback + "\n\n" if feedback else "")
-                      + (routine_report + f"\nYOU ARE ASKED BECAUSE: {director_why}\n\n" if routine_report else "")
-                      + "OBSERVATION\n" + text + "\nEND OBSERVATION\nWhat do you do next?")
+            prompt = director_prompt(text, alarm, talk, feedback, routine_report, director_why)
             history.append({"role": "user", "content": prompt})
             forget_old(history, signatures, target_turns, seen_lines)
             # Ask the model in the background and keep reflexes running meanwhile: a predator gets 10-15 hits in one model turn.
