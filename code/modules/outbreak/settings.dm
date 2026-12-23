@@ -20,6 +20,8 @@
 	var/infection_days = 3
 	/// How many of the dead there are, as a share of the usual.
 	var/numbers = 1
+	/// How much is left to find, as a share of the usual.
+	var/loot = 1
 
 /// Returns every setting a host may change as name -> list(what it is called, choices); choices is null for a number.
 /datum/outbreak_settings/proc/choices()
@@ -32,7 +34,8 @@
 		"hearing" = list("Hearing of the dead", list("poor", "normal", "pinpoint")),
 		"infection" = list("What infects", list("bites and wounds", "bites only", "everyone", "nothing")),
 		"infection_days" = list("Game days an infection takes to kill (0 for never)", null, 0, 30),
-		"numbers" = list("How many dead (1 is the usual)", null, 0, 5))
+		"numbers" = list("How many dead (1 is the usual)", null, 0, 5),
+		"loot" = list("How much is left to find (1 is the usual)", null, 0.1, 4))
 
 /// Sets name to value when that is one of its choices. Returns TRUE when it was set.
 /datum/outbreak_settings/proc/set_to(name, value)

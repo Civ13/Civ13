@@ -258,6 +258,8 @@
 	if (!user || !istype(user))
 		return FALSE
 	door_panic_release(user)
+	if (!state && boards_over(loc, storey_of(src))) // boards.dm
+		return FALSE
 	if (!state && arcane_ward_refuses(user)) // arcane_ward.dm
 		return FALSE
 	if (brig_held && brig_refuses(user)) // station_security.dm: a cell timer holds it shut

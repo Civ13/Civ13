@@ -20,6 +20,8 @@
 	/// ground_minute() it fell.
 	var/fell = 0
 	var/searched = FALSE
+	/// TRUE with fuel poured over it.
+	var/doused = FALSE
 
 /// Takes over the looks and belongings of Z, which has just died.
 /obj/structure/outbreak_body/proc/take_from(mob/living/simple_animal/hostile/human/zombie/walker/Z)
@@ -77,6 +79,44 @@
 		if (path && prob(ispath(path, /obj/item/weapon/storage) ? 100 : 25))
 			new path(src)
 	if (prob(35))
-		var/table = ("[/obj/item/clothing/under/police]" in worn) ? "police" : "residential"
-		for (var/obj/item/I in zombie_city_roll_loot(src, table, 1))
-			I.should_save = initial(I.should_save)
+		outbreak_roll_loot(src, ("[/obj/item/clothing/under/police]" in worn) ? "police" : "household")
+	if (prob(12))
+		var/datum/ground_source/outbreak/county = streamed_ground?.source
+		if (istype(county))
+			county.key_near(x, y, src)
+
+/// Gives the looks of someone who died here before the world began, the same each time this ground is made.
+/obj/structure/outbreak_body/proc/from_before(datum/ground_source/outbreak/county)
+	var/roll = ground_hash(county.seed, x, y, 93)
+	build = roll % 3 + 1
+	var/list/clothes = list(/obj/item/clothing/under/modern1, /obj/item/clothing/under/modern3, /obj/item/clothing/under/modern7, /obj/item/clothing/under/industrial1, /obj/item/clothing/under/sundress/blue)
+	outfit = "[clothes[round(roll / 3) % clothes.len + 1]]"
+	limbs_left = "head;chest;groin;l_arm;r_arm;l_hand;r_hand;l_leg;r_leg;l_foot;r_foot"
+	draw()
+
+/obj/structure/outbreak_body/attackby(obj/item/W, mob/living/human/user)
+	if (istype(W, /obj/item/weapon/reagent_containers) && !doused)
+		for (var/fuel in list("gasoline", "ethanol", "diesel"))
+			if (W.reagents?.has_reagent(fuel, 5))
+				W.reagents.remove_reagent(fuel, 5)
+				doused = TRUE
+				user.visible_message(SPAN_NOTICE("[user] pours fuel over [src]."), SPAN_NOTICE("You pour fuel over [src]."))
+				return
+	if (isflamesource(W))
+		if (!doused)
+			to_chat(user, SPAN_WARNING("It won't catch. Pour some fuel over it first."))
+			return
+		user.visible_message(SPAN_WARNING("[user] sets [src] alight."), SPAN_NOTICE("You set [src] alight."))
+		burn_away()
+		return
+	return ..()
+
+/// Burns the body to ash, with what it had on it, and whatever bodies lie against it.
+/obj/structure/outbreak_body/proc/burn_away()
+	doused = FALSE
+	set_light(3, 1, "#ff9a3c")
+	playsound(src, 'sound/effects/fire_loop.ogg', 40, TRUE)
+	QDEL_IN(src, 30 SECONDS)
+	for (var/obj/structure/outbreak_body/B in range(1, src))
+		if (B.doused)
+			B.burn_away()

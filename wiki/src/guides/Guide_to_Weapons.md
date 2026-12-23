@@ -913,6 +913,10 @@ Craft an **atlatl dart shaft** from **1 wood** in the **Weapons** menu. Then use
 
 ***
 
+### Nailed and barbed bats
+
+Use a hammer on a wooden baseball bat with iron in your other hand to drive nails through it, or use barbed wire on it to wind that round the end. Both hit harder than a plain bat, and the barbed one cuts.
+
 ### Rocket launchers
 
 After **Mechanized Warfare** you can craft three World War II anti-tank launchers from steel, in the weapons category:
