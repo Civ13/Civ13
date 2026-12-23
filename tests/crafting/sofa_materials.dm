@@ -93,7 +93,9 @@
 			if (padding_name == "darkleather")
 				joinery_ci_expect(!QDELETED(furniture) && furniture:padding_material == original_padding && !shelf_ci_count(/obj/item/stack/material/wood) && !shelf_ci_count(/obj/item/stack/material/leather), "unmapped hammer refuses output/deletion: [furniture_path]")
 			else
-				joinery_ci_expect(QDELETED(furniture) && shelf_ci_count(/obj/item/stack/material/wood) == 1 && shelf_ci_count(stock_path) == 1, "hammer returns frame and exact paid padding: [furniture_path], [padding_name]")
+				// One unit of what it was built from: a bed can be made of planks.
+				var/frame_stack = furniture_path == /obj/structure/bed/wood ? /obj/item/stack/material/woodplank : /obj/item/stack/material/wood
+				joinery_ci_expect(QDELETED(furniture) && shelf_ci_count(frame_stack) == 1 && shelf_ci_count(stock_path) == 1, "hammer returns frame and exact paid padding: [furniture_path], [padding_name]")
 			H.remove_from_mob(hammer)
 			qdel(hammer)
 			shelf_ci_clear()
@@ -134,7 +136,7 @@
 	var/obj/item/weapon/hammer/wood_hammer = new /obj/item/weapon/hammer/tribalhammer(H)
 	joinery_ci_expect(H.put_in_active_hand(wood_hammer), "wooden-bed recovery control legal hand")
 	bed.attackby(wood_hammer, H)
-	joinery_ci_expect(QDELETED(bed) && shelf_ci_count(/obj/item/stack/material/wood) == 1, "ordinary wooden bed retains its existing wood recovery")
+	joinery_ci_expect(QDELETED(bed) && shelf_ci_count(/obj/item/stack/material/woodplank) == 1, "ordinary wooden bed retains its existing wood recovery")
 	H.remove_from_mob(wood_hammer)
 	qdel(wood_hammer)
 	shelf_ci_clear()
