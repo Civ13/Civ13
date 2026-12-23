@@ -20,10 +20,7 @@
 // frame are not touched by any of this.
 // ============================================================
 
-#define SAIL_FURLED 0
-#define SAIL_REEFED 1
-#define SAIL_FULL 2
-
+// SAIL_FURLED, SAIL_REEFED and SAIL_FULL are in __defines/naval.dm.
 #define SAIL_REEF_PUSH 0.6
 #define SAIL_TORN_PUSH 0.3
 #define SAIL_HANDLE_TIME 40

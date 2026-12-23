@@ -202,8 +202,10 @@
 
 /datum/agent_character/disconnect/away/route_step_safe(turf/T, storey = 0)
 	var/obj/structure/simple_door/D = T ? storey_locate_at(/obj/structure/simple_door, T, storey) : null
+	if (!ship_step_safe(T))
+		return FALSE
 	if (!D || !D.density)
-		return ..() || (!storey && border_step_safe(T))
+		return ..() || (!storey && (border_step_safe(T) || ship_deck_free(T)))
 	// A locked door stays locked: they could not lock it again from outside.
 	return T.z == body.z && (storey || !T.density) && !D.door_lock?.blocks() && D.door_route_passable(body) && !justice_exile_refusal(body, T)
 
@@ -621,7 +623,7 @@
 	var/mob/living/human/H = body
 	if (!still_registered())
 		return
-	if (!away_body_free(H, owner) || H.inducedSSD || !(away_on_ground(H) || on_trip_truck()))
+	if (!away_body_free(H, owner) || H.inducedSSD || !(away_on_ground(H) || on_trip_truck() || H.away_errand_sailing()))
 		stop()
 		return
 	// Not up yet, knocked out, or the world is being saved.

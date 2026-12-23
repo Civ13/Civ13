@@ -430,6 +430,9 @@
 		return "She carries too many animals, bodies, carts and fittings to cross. Put some ashore."
 	var/list/record = list("v" = 1, "name" = B.hull_name, "dir" = B.dir, "from" = list(B.px, B.py, B.z),
 		"papers" = (C.register && C.register.party) ? C.register.register_state() : "", "tiles" = tiles, "helm" = "[tiller.type]")
+	// Her row in the record of the faction she was built for (faction_vehicles.dm).
+	if (tiller.faction_ship_id)
+		record["faction_ship"] = tiller.faction_ship_id
 	var/obj/item/weapon/cartography_map/chart = tiller.sea_chart()
 	if (chart)
 		var/list/chart_record = list("name" = chart.name, "routes" = chart.sea_routes)
@@ -677,6 +680,8 @@ var/global/list/sea_crossing_marked = list()
 	if (!isnull(R["sea_chart"]) && !sea_chart_record_valid(R["sea_chart"]))
 		return FALSE
 	if (!isnull(R["helm"]) && (!istext(R["helm"]) || !sea_crossing_helm_ok(text2path(R["helm"]))))
+		return FALSE
+	if (!isnull(R["faction_ship"]) && (!istext(R["faction_ship"]) || length(R["faction_ship"]) > 64))
 		return FALSE
 	var/list/from = R["from"]
 	if (!islist(from) || from.len != 3)
@@ -1052,6 +1057,7 @@ var/global/list/sea_crossing_marked = list()
 	sea_chart_restore(R["sea_chart"], tiller)
 	tiller.craft.anchored = TRUE
 	tiller.crossing_voyage = voyage
+	tiller.faction_ship_id = R["faction_ship"]
 	if (voyage)
 		sea_crossing_tillers |= tiller
 	if (length(R["papers"]))
@@ -1762,7 +1768,7 @@ var/global/list/sea_crossing_marked = list()
 	return "Nobody could make the crossing."
 
 /obj/structure/hull_tiller/proc/crossing_player_present(mob/living/human/H)
-	return !!H.client
+	return !!H.client || away_sailor(H) // faction_away_sailing.dm
 
 // ---------------------------------------------------------------- arriving
 

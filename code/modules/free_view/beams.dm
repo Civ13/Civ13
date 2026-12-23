@@ -63,6 +63,8 @@
 	var/image/none = image(null, pair[1])
 	none.override = TRUE
 	beams[A] = list(I, none, pair[2], hidden)
+	if (shown[A] && fades[shown[A][FREE_PIC_IMAGE]])
+		fade_in(I)
 	var/list/angles = leg_angles()
 	beam_run(A, I, angles, leg_each(angles))
 	owner.images += I
