@@ -38,7 +38,9 @@ var/movementMachine/movementMachine = null
 			// this try-catch block is here now because apparently client can be something that isn't a client, causing the game to crash
 			try
 
-				if (client && client:type == /client && !client:movement_busy && !isDeleted(client))
+				// istype, not comparing its type with a literal /client: that is built as type 0, which only matched
+				// while /client was the first type in the build (before the shared core came first).
+				if (istype(client, /client) && !client:movement_busy && !isDeleted(client))
 
 					var/mob/M = client:mob
 

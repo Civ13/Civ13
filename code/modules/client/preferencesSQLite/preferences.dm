@@ -244,6 +244,8 @@ var/list/preferences_datums = list()
 
 	if (!cp)
 		return FALSE
+	// The lists hold keys (is_preference_enabled() looks a key up): a type stored here was never found again.
+	preference = cp.key
 
 	var/enabled
 	if (set_preference && !(preference in prefs.preferences_enabled))
