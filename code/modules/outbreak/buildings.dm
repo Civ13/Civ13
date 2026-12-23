@@ -95,6 +95,22 @@
 	furnish_level(D, B)
 	return TRUE
 
+/// Stands mannequins about in a clothes shop.
+/datum/zombie_city_generator/block/proc/place_mannequins(datum/zombie_city_building/D)
+	if (D.kind != "clothes" || planning_upper)
+		return
+	var/left = rng.between(1, 3)
+	for (var/n in 1 to 12)
+		var/x = rng.between(D.x1 + 1, D.x2 - 1)
+		var/y = rng.between(D.y1 + 1, D.y2 - 1)
+		if (props[index(x, y)] || !passable(cell(x, y)) || is_door(cell(x, y)) || beside_door(x, y))
+			continue
+		if (props[index(x - 1, y)] || props[index(x + 1, y)] || props[index(x, y - 1)] || props[index(x, y + 1)])
+			continue
+		set_prop(x, y, /obj/structure/mannequin/shop)
+		if (!--left)
+			return
+
 /// Puts the bench of the trade in the back of a shop that has one.
 /datum/zombie_city_generator/block/proc/place_bench(datum/zombie_city_building/D)
 	var/list/benches = list(

@@ -11,9 +11,9 @@ class HydroponicsTrayTests(unittest.TestCase):
         self.source = SOURCE.read_text(encoding='utf-8')
 
     def test_drain_hint_matches_top_up_room(self):
-        examine = self.source.split('/obj/structure/hydroponics_tray/examine(', 1)[1]
+        examine = self.source.split('/obj/structure/hydroponics_tray/proc/tell_state(', 1)[1]
         decision, _ = examine.split('The reservoir is too full', 1)
-        lines = decision.splitlines()[3:-1]
+        lines = decision.splitlines()[2:-1]
         env = {name: int(value) for name, value in
                re.findall(r'^#define (HYDROPONICS_[A-Z_]+) (\d+)', self.source, re.M)}
         for water, nutrient, expected in (

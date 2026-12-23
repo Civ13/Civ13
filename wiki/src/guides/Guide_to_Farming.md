@@ -390,6 +390,17 @@ Powered hydroponics trays grow vegetables and wheat indoors, all year round.
 
 A crop grows through six cycles. Each cycle takes a minute of power, 2 units of water and 1 unit of nutrient, so a crop needs about two composts. Without power, water or nutrient the crop pauses and keeps its progress, but **tomatoes and beans** die if they go about ten minutes without water. Examine the tray to see its reservoir and progress. Harvest a ready crop by hand; clear a dead one with a knife, hatchet or scythe. A tray outdoors with no roof loses its crop to snowstorms and sandstorms like a field.
 
+### Planter boxes
+
+A planter box grows vegetables where there is no soil, such as a roof, a balcony or a paved yard. It needs no power.
+
+1. Craft it from 6 wood.
+2. Dig two piles of dirt with a shovel and use them on the box.
+3. Plant potato, carrot, cabbage, tomato, bean, turnip, corn, pumpkin or wheat seeds.
+4. Water it from any open container. Rain fills it by itself. Compost dissolved in it makes crops grow twice as fast.
+
+It needs the open sky or a glass roof over it. Tomatoes, corn, wheat and pumpkins stop growing in the cold months unless there is glass over them. A ripe crop is picked and cleared as in a hydroponics tray.
+
 ## Herbs and teas
 
 Several crops are steeped into teas. Hold the herb and click an open container (a cup, pot or beaker) that holds water; the tea replaces the same amount of water. Drying first on a **dehydrator** gives a stronger brew that also keeps without spoiling.

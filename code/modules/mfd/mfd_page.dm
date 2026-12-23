@@ -1853,7 +1853,7 @@ button{box-sizing:border-box;padding-top:calc((28px - 1cap)/2);padding-bottom:ca
 </div></div></div>
 <div class='pg' id='p_home_HOME'><div style='display:flex;height:100%'>
 <div class='col' id='hm_left'>
-<div class='sec'><h2>THIS BUILDING</h2><div class='in' id='hm_in'><div id='hm_here'></div><div id='hm_size'></div><div class='hmt' id='hm_text'></div><button id='hm_claim' onclick="hmClaim()"><small>C</small>CLAIM AS SAFEHOUSE</button></div></div>
+<div class='sec'><h2>THIS BUILDING</h2><div class='in' id='hm_in'><div id='hm_here'></div><div id='hm_size'></div><div class='hmt' id='hm_text'></div><button id='hm_claim' onclick="hmClaim()"><small>C</small>CLAIM AS SAFEHOUSE</button><div class='hmt' id='hm_ft'></div><button id='hm_fight' onclick="hmFight()"></button></div></div>
 <div class='sec secf'><h2>YOUR SAFEHOUSE</h2><div class='in' id='hm_mine'><div id='hm_way'></div><div class='hmt' id='hm_mt'></div><button id='hm_go' onclick="hmGo()"></button></div></div>
 </div>
 <div class='col' id='hm_right'>
@@ -4624,6 +4624,7 @@ function hmAsking(k){if(HMASK&&new Date().getTime()-HMASK.t>=3000)HMASK=null;ret
 function hmTwice(k){if(hmAsking(k)){HMASK=null;return true;}HMASK={k:k,t:new Date().getTime()};setTimeout(function(){if(SHOWN=='home/HOME')render();},3050);render();return false;}
 function hmClaim(){var d=R.d||{};if(d.why||d.here!='free'){if(d.why)mfdSay(d.why);return;}go('claim');flash('hm_claim');}
 function hmGo(){var H=(R.d||{}).home;if(!H)return;var o=H.keeper?'giveup':'leave';if(hmTwice(o)){go(o);flash('hm_go');}}
+function hmFight(){var F=(R.d||{}).fight;if(!F||!F.can)return;if(hmTwice('fight')){go('fight');flash('hm_fight');}}
 function hmRow(l,i,o){var x=l?l[i]:null;if(!x)return;if(o=='remove'&&!hmTwice('r'+x.id))return;go(o,x.id);}
 function hmPerson(i){hmRow(((R.d||{}).home||{}).people,i,'remove');}
 function hmNear(i){hmRow((R.d||{}).near,i,'ask');}
@@ -4635,6 +4636,7 @@ put('hm_here',!d.inside?'NOT IN A BUILDING':d.here=='yours'?'YOUR SAFEHOUSE':d.h
 put('hm_size',d.inside&&d.size?'<span class="k">SIZE</span>'+Math.round(Number(d.size[0])||0)+' x '+Math.round(Number(d.size[1])||0)+' TILES':'');
 put('hm_text',!d.inside?'Go into a building to see whether it can be claimed.':free?(d.why?esc(d.why):'Claim it and you can ask others to live here with you.'):'');
 $('hm_text').style.display=!d.inside||free?'block':'none';
+var F=d.fight||null;put('hm_ft',F?esc(F.text):'');$('hm_ft').style.display=F?'block':'none';ask=hmAsking('fight');e=$('hm_fight');e.style.display=F&&F.can?'block':'none';e.className=ask?'ask':'';put('hm_fight',ask?'SURE? PRESS AGAIN':'FIGHT FOR THIS PLACE');
 $('hm_claim').style.display=free?'block':'none';$('hm_claim').className=d.why?'dis':'';
 put('hm_way',H?'<span class="k">WHERE</span>'+rmDir(H.dir)+(H.dir=='here'?'':'<span class="rdd" style="margin-left:8px">'+up(H.rough)+'</span>'):'<span class="dim">NONE</span>');
 put('hm_mt',!H?'Claim a building, or have someone who keeps one ask you in.':(H.keeper?'You keep it: you say who lives there. Giving it up ends it for everyone.':'Its keeper says who lives there.')+(Number(H.days)>0?' If nobody who lives there comes online for '+Math.round(Number(H.days))+' real days, it can be claimed again.':''));

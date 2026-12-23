@@ -11,7 +11,7 @@
 	should_save = FALSE
 	var/occupation = "Out of work"
 	var/list/traits = list()
-	/// The page shown: "work", "good" or "bad".
+	/// The page shown: "work", "good", "bad" or "rules".
 	var/page = "work"
 
 /// Returns the choice of key, a new one when they have none.
@@ -44,7 +44,11 @@
 	. += list(panel_section(null, buttons = list(
 		panel_button("Occupation", "page", "work", FALSE, page == "work"),
 		panel_button("Good traits", "page", "good", FALSE, page == "good"),
-		panel_button("Bad traits", "page", "bad", FALSE, page == "bad"))))
+		panel_button("Bad traits", "page", "bad", FALSE, page == "bad"),
+		panel_button("This world's rules", "page", "rules", FALSE, page == "rules"))))
+	if (page == "rules")
+		. += outbreak().rules_page()
+		return
 	var/list/items = list()
 	if (page == "work")
 		for (var/name in outbreak_occupations())
@@ -83,7 +87,7 @@
 	var/value = params["value"]
 	switch (action)
 		if ("page")
-			if (value in list("work", "good", "bad"))
+			if (value in list("work", "good", "bad", "rules"))
 				page = value
 		if ("work")
 			if (value in outbreak_occupations())
@@ -143,9 +147,14 @@
 	survivor.ui_interact(src)
 
 /datum/outbreak_survivor/ui_actions(ui_key)
-	return list("refresh")
+	return list("refresh", "rules")
+
+/datum/outbreak_survivor
+	var/tmp/rules_shown = FALSE
 
 /datum/outbreak_survivor/ui_act(action, list/params, mob/user, datum/nanoui/ui)
+	if (action == "rules")
+		rules_shown = !rules_shown
 	ui_interact(user, "main", ui, FALSE)
 
 /datum/outbreak_survivor/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
@@ -168,7 +177,9 @@
 	rows = list()
 	for (var/list/one in H.outbreak_conditions())
 		rows += list(panel_row(one[1], list("a little", "bad", "very bad")[one[2]], one[2] == 3 ? "warn" : (one[2] == 2 ? "progress" : "muted")))
-	. += list(panel_section("How you are", rows = rows, empty = "You are doing well.", buttons = list(panel_button("Look again", "refresh"))))
+	. += list(panel_section("How you are", rows = rows, empty = "You are doing well.", buttons = list(panel_button("Look again", "refresh"), panel_button(rules_shown ? "Hide the rules" : "This world's rules", "rules"))))
+	if (rules_shown)
+		. += outbreak().rules_page()
 	rows = list(panel_row("Carrying", "[round(load * 100)]% of what you can carry before it slows you", load > 1 ? "warn" : null))
 	. += list(panel_section("What you wear", list("What your clothes stop at each part of the body. Armour comes on top."), rows, table = panel_table(list("Part", "Nails", "Teeth", "Holes in"), H.outbreak_clothes_rows())))
 	var/list/groups = list()

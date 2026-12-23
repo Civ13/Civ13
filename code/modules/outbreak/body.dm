@@ -1,6 +1,9 @@
 // What is left of one of the dead: a body on the ground with its clothes and
 // whatever was in its pockets. It is written down with the ground.
 
+/// Game days until a body is bones.
+#define BODY_BONES_DAYS 30
+
 /obj/structure/outbreak_body
 	name = "body"
 	desc = "A dead body. Its pockets may hold something."
@@ -45,9 +48,17 @@
 /obj/structure/outbreak_body/proc/draw()
 	icon = build == 2 ? 'icons/mob/zombie2.dmi' : (build == 3 ? 'icons/mob/zombie3.dmi' : 'icons/mob/zombie1.dmi')
 	overlays.Cut()
-	for (var/part in splittext(limbs_left, ";"))
-		overlays += image(icon, part)
-	overlays += outbreak_worn(splittext(outfit, ";"))
+	// It goes on rotting where it lies, faster than those who walk, down to the bones.
+	var/lain = (ground_minute() - fell) / GROUND_DAY_MINUTES
+	var/rot = min(1, (outbreak()?.rot() || 0) + lain / BODY_BONES_DAYS)
+	if (lain >= BODY_BONES_DAYS)
+		overlays += image('icons/mob/human.dmi', "skeleman")
+	else
+		for (var/part in splittext(limbs_left, ";"))
+			var/image/limb = image(icon, part)
+			limb.color = outbreak_rot_colour(rot)
+			overlays += limb
+	overlays += outbreak_worn(splittext(outfit, ";"), outbreak_dirt_colour(rot))
 	transform = turn(matrix(), 90)
 
 /obj/structure/outbreak_body/attack_hand(mob/living/human/user)
@@ -88,6 +99,7 @@
 /// Gives the looks of someone who died here before the world began, the same each time this ground is made.
 /obj/structure/outbreak_body/proc/from_before(datum/ground_source/outbreak/county)
 	var/roll = ground_hash(county.seed, x, y, 93)
+	fell = (outbreak()?.began_at || ground_minute()) - 3 * GROUND_DAY_MINUTES
 	build = roll % 3 + 1
 	var/list/clothes = list(/obj/item/clothing/under/modern1, /obj/item/clothing/under/modern3, /obj/item/clothing/under/modern7, /obj/item/clothing/under/industrial1, /obj/item/clothing/under/sundress/blue)
 	outfit = "[clothes[round(roll / 3) % clothes.len + 1]]"
@@ -120,3 +132,5 @@
 	for (var/obj/structure/outbreak_body/B in range(1, src))
 		if (B.doused)
 			B.burn_away()
+
+#undef BODY_BONES_DAYS

@@ -98,8 +98,8 @@
 		outfit += "[type]"
 	update_icons()
 
-/// Returns the pictures of an outfit as people wear it.
-/proc/outbreak_worn(list/outfit)
+/// Returns the pictures of an outfit as people wear it. dirt colours what has no colour of its own.
+/proc/outbreak_worn(list/outfit, dirt = "#c8bfb0")
 	. = list()
 	for (var/type in outfit)
 		var/obj/item/I = text2path("[type]")
@@ -119,14 +119,17 @@
 		else
 			continue
 		var/image/worn = image(sheet, initial(I.icon_state))
-		worn.color = initial(I.color) || "#c8bfb0" // weeks of dirt
+		worn.color = initial(I.color) || dirt // weeks of it
 		. += worn
 
 /mob/living/simple_animal/hostile/human/zombie/walker/update_icons()
 	overlays.Cut()
+	var/rot = outbreak()?.rot() || 0
 	for (var/part in bodyparts)
-		overlays += image(icon, part)
-	overlays += outbreak_worn(outfit)
+		var/image/limb = image(icon, part)
+		limb.color = outbreak_rot_colour(rot)
+		overlays += limb
+	overlays += outbreak_worn(outfit, outbreak_dirt_colour(rot))
 	if (burning_until)
 		overlays += image('icons/mob/OnFire.dmi', "Generic_mob_burning")
 

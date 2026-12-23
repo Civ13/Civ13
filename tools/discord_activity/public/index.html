@@ -25,6 +25,7 @@
         <option value="4">Slot 4</option>
       </select>
     </label>
+    <label id="loud">Sound <input id="volume" type="range" min="0" max="100" step="5"></label>
   </div>
 </header>
 <div id="unverified" hidden><p>Your BYOND account isn't verified. You could lose your progress.</p><button id="verify" class="plain">Verify</button></div>
@@ -67,7 +68,7 @@
     <div id="hands">
       <div id="pad" role="group" aria-label="Walk">
         <button data-dir="9" aria-label="North-west">&#8598;</button><button data-dir="1" aria-label="North">&#8593;</button><button data-dir="5" aria-label="North-east">&#8599;</button>
-        <button data-dir="8" aria-label="West">&#8592;</button><span></span><button data-dir="4" aria-label="East">&#8594;</button>
+        <button data-dir="8" aria-label="West">&#8592;</button><button data-press="use" aria-label="Use what you hold">Use</button><button data-dir="4" aria-label="East">&#8594;</button>
         <button data-dir="10" aria-label="South-west">&#8601;</button><button data-dir="2" aria-label="South">&#8595;</button><button data-dir="6" aria-label="South-east">&#8600;</button>
       </div>
       <div id="acts"></div>

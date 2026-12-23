@@ -39,6 +39,8 @@
 	if (islist(record?["alarms"]))
 		alarms_rung = record["alarms"]
 	copter_been = !!record?["copter"]
+	if (islist(record?["wars"]))
+		wars = record["wars"]
 
 /// Returns how many game days have passed since the world began, with fractions.
 /datum/outbreak/proc/days()
@@ -56,7 +58,8 @@
 		"settings" = settings.record(),
 		"dead" = dead.record(),
 		"alarms" = alarms_rung,
-		"copter" = copter_been))
+		"copter" = copter_been,
+		"wars" = wars))
 
 /// Writes record to path. The new file is whole before the old one is touched. Returns TRUE when the disk took it.
 /datum/outbreak/proc/write_record(path, list/record)
@@ -98,6 +101,8 @@
 	work_cars()
 	work_foul_air()
 	work_condition()
+	work_music()
+	work_wars()
 	work_events()
 	work_animals()
 	work_signs()

@@ -9,7 +9,7 @@
  * page itself. Standard library only, plus byond-devtools' icon reader and renderer.
  */
 import { createPublicKey, randomBytes, verify } from 'node:crypto';
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir, realpath } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -298,9 +298,9 @@ export async function createApp(raw, { game } = {}) {
   const hotel = config.hotel && new Hotel(app.game, app.files, config.hotel, path.join(config.group_root, config.hotel));
   statics['/'].body = Buffer.from(statics['/'].body.toString('utf8').replace('APPLICATION_ID', config.application_id));
 
-  const send = (req, res, status, body, type = 'application/json; charset=utf-8') => {
+  const send = (req, res, status, body, type = 'application/json; charset=utf-8', keep = 'no-store') => {
     let bytes = Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body));
-    const headers = { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+    const headers = { 'Content-Type': type, 'Cache-Control': keep, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
     if (bytes.length > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')) { bytes = gzipSync(bytes, { level: 4 }); headers['Content-Encoding'] = 'gzip'; }
     res.writeHead(status, { ...headers, 'Content-Length': bytes.length });
     res.end(bytes);
@@ -318,6 +318,21 @@ export async function createApp(raw, { game } = {}) {
     if (!base) return null;
     for (const root of [path.join(config.group_root, land), path.join(HERE, '..', '..')]) {
       try { return { body: await readFile(path.join(root, 'UI', 'tgui', `${base}.${ext}`)), type: TYPES[`.${ext}`] }; } catch { /* not kept there */ }
+    }
+    return null;
+  }
+
+  /** One of the game's sound files, as a land has it: /sound/<land>/<path under sound/>. */
+  async function soundFile(url) {
+    let name;
+    try { name = decodeURIComponent(url); } catch { return null; }
+    const [, land, file] = /^\/sound\/([a-z0-9_-]{1,24})\/([^\\\0]{1,160}\.(?:ogg|mp3|wav))$/i.exec(name) ?? [];
+    if (!file) return null;
+    for (const root of [path.join(config.group_root, land), path.join(HERE, '..', '..')]) {
+      try {
+        const base = await realpath(path.join(root, 'sound')), at = await realpath(path.join(base, file));
+        if (at.startsWith(base + path.sep)) return await readFile(at);
+      } catch { /* not kept there */ }
     }
     return null;
   }
@@ -431,6 +446,9 @@ export async function createApp(raw, { game } = {}) {
     }
     if (req.method === 'GET' && url.pathname.startsWith('/window/')) {
       return windowFile(url.pathname).then(file => file ? send(req, res, 200, file.body, file.type) : send(req, res, 404, { error: 'not_found' }));
+    }
+    if (req.method === 'GET' && url.pathname.startsWith('/sound/')) {
+      return soundFile(url.pathname).then(file => file ? send(req, res, 200, file, 'audio/ogg', 'public, max-age=86400') : send(req, res, 404, { error: 'not_found' }));
     }
     if (!url.pathname.startsWith('/api/')) return send(req, res, 404, { error: 'not_found' });
     api(req, res, url).catch(error => {

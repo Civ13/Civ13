@@ -112,7 +112,7 @@
 
 /// Returns the lines that tell anyone looking how thirsty the crop is.
 /obj/structure/farming/plant/proc/crop_thirst_lines()
-	. = list()
+	. = outbreak_garden_lines() // weeds and slugs (outbreak/garden_pests.dm)
 	if (vstatic || wild || stage > readyStageMax || max_water <= 0)
 		return
 	if (crop_wilted())

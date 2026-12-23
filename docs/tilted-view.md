@@ -16,6 +16,8 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
   shingles and so on, named by `tilt_texture()`. Windows come from the same icon, `icons/effects/tilt_walls.dmi`, which
   `tests/sprites/create_wall_sides.py` draws. A ground source can say in `wall_style()` what the walls at a place look like from
   outside and from a room, as Outbreak's towns do.
+  That picture brightens whatever is behind a half see-through wall (the client adds it to what is there), so a covered piece keeps
+  its light on a face of its own (`tilt_cover()`) and is drawn as one picture while it fades (`tilt_gather()`).
 - A door that is open, or in a wall that is cut away for the player, stands by itself in the middle of its wall
   (`door_pieces()`). Over an open one the wall goes on.
 - Everything with a height is on `TILT_PLANE`, over the light and in order of depth (`tilt_layer()`). Walls, upper floors and

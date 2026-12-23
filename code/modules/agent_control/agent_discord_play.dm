@@ -198,7 +198,7 @@
 /// Returns what W's page has not been told yet, or null.
 /datum/agent_character/discord/proc/news(datum/agent_discord_watch/W)
 	var/list/state = list("stat" = body.stat, "waking" = waking_until > world.time ? round((waking_until - world.time) / 10) : 0,
-		"throwing" = body.in_throw_mode ? 1 : 0, "on" = switched_on(), "asks" = asks, "open" = list())
+		"throwing" = body.in_throw_mode ? 1 : 0, "on" = switched_on(), "loops" = loops, "asks" = asks, "open" = list())
 	for (var/window in pages)
 		state["open"] += window
 	var/now = json_encode(state)
@@ -212,6 +212,9 @@
 				new_lines += list(line[2])
 		if (new_lines.len)
 			state["lines"] = new_lines
+		var/list/new_sounds = sounds_since(W.told)
+		if (new_sounds.len)
+			state["sounds"] = new_sounds
 		var/list/new_pages = list()
 		var/list/new_data = list()
 		for (var/window in pages)
@@ -743,6 +746,7 @@
 	discord_play_register(play, id, H, owner, device)
 	H.human_tile_slide_claim()
 	H.note_played_now()
+	play.hear_area(get_area(H))
 	return play
 
 /// Agent action: starts, feeds and ends a player's control of their own character from the page.

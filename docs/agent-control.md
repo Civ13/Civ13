@@ -867,7 +867,8 @@ into every region, with the token in `<root>/discordplay-token.txt`.
   their data). Clicks, steps, keys and commands go through the procs a game
   client reaches, so reach, cooldowns and access stay the game's. `play.on` lists
   what is switched on (intent, stance or speed, `aim`, `face`), for the page's
-  buttons; the `press` keys are in `tools/discord_activity/public/keys.js`. It ends on
+  buttons. `play.sounds` holds what the character just heard (file, volume, tiles right
+  and up, full range, pitch) and `play.loops` what goes on and on, by channel. The `press` keys are in `tools/discord_activity/public/keys.js`. It ends on
   `stop`, after 30 seconds without a request, on death and when the player joins
   the game with that character; the character then stays as one whose player
   logged off. A frame with `ended` says why. `start` is refused while the land

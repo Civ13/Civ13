@@ -148,13 +148,13 @@ var/list/charge_sounds_generic_female
 
 	var/list/players_who_heard = list()
  	// Looping through the player list has the added bonus of working for mobs inside containers
-	for (var/P in player_list)
+	for (var/P in sound_listeners())
 		var/mob/M = P
 
 		if (isnewplayer(M) && istype(source))
 			continue
 
-		if (!M || !M.client)
+		if (!M || (!M.client && !discord_play_session(M)))
 			continue
 
 		if (excluded.Find(M))
@@ -196,9 +196,10 @@ var/list/charge_sounds_generic_female
 
 var/const/FALLOFF_SOUNDS = 0.5
 
-/// Plays soundin only to this mob as if from turf_source. Does nothing without a client or if deafened.
+/// Plays soundin only to this mob as if from turf_source. Does nothing without a player to hear it or if deafened.
 /mob/proc/playsound_local(var/turf/turf_source, soundin, vol as num, vary, frequency, falloff, is_global)
-	if (!client || ear_deaf > 0)
+	var/datum/agent_character/discord/play = client ? null : discord_play_session(src)
+	if ((!client && !play) || ear_deaf > 0)
 		return
 	if (!vol || vol <= 0)
 		return
@@ -269,7 +270,10 @@ var/const/FALLOFF_SOUNDS = 0.5
 	if (distance > 30)
 		S.environment = UNDERWATER
 
-	src << S
+	if (play)
+		play.hear_file(S)
+	else
+		src << S
 
 /// Returns a random sound frequency in the range suited to the game's sound files.
 /proc/get_rand_frequency()
