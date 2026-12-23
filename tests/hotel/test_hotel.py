@@ -74,6 +74,15 @@ class Rooms(unittest.TestCase):
                 if known[kind][0]:
                     self.assertTrue(any((x + dx, y + dy) in reached for dx, dy in WAYS.values()), f'{kind} at {x}, {y} is out of reach')
 
+    def test_hair_styles_exist(self):
+        """The game shows a style it doesn't know as no hair."""
+        dressing = (ROOT / 'code/modules/hotel/hotel_looks.dm').read_text(encoding='utf-8').split('hair = woman')[1].split('\n')[0]
+        known = (ROOT / 'code/game/mob/new_player/appearance.dm').read_text(encoding='utf-8')
+        styles = re.findall(r'"([^"]+)"', dressing)
+        self.assertGreater(len(styles), 5)
+        for style in styles:
+            self.assertIn(f'name = "{style}"', known)
+
     def test_a_live_world_has_no_hotel(self):
         """Only the test world opens it."""
         callers = [path for path in (ROOT / 'code').rglob('*.dm') if b'hotel_open(' in path.read_bytes()]

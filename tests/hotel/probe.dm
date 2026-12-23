@@ -78,8 +78,10 @@
 		hotel_probe_poses()
 	text2file("ready", "ready.txt")
 	while (hotel)
-		text2file("[world.time] [world.cpu] [world.tick_usage] [hotel.guests.len]", "load.txt")
-		sleep(10)
+		timer_subsystem().fire() // no scheduler runs here
+		if (world.time % 10 < world.tick_lag)
+			text2file("[world.time] [world.cpu] [world.tick_usage] [hotel.guests.len]", "load.txt")
+		sleep(world.tick_lag)
 
 /world/New()
 	try

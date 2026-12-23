@@ -307,7 +307,7 @@ for (const button of document.querySelectorAll('[data-panel]')) button.onclick =
       many.textContent = id === room.id ? 'You are here' : guests === 1 ? '1 guest' : `${guests} guests`;
       go.append(name, many);
       if (id === room.id) go.setAttribute('aria-current', 'true');
-      go.onclick = async () => { shut(); if (id === room.id) return; const answer = await act('room', { id }); if (answer.room) follow(answer.room); };
+      go.onclick = async () => { shut(); if (id === room.id) return; following?.abort(); follow((await act('room', { id })).room ?? room.id); }; // no longer listening when the old room says they left
       return go;
     }));
   }

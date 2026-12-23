@@ -37,7 +37,7 @@
 /datum/hotel_guest/proc/dress_at_random()
 	outfit = rand(1, hotel_outfits().len)
 	woman = length(hotel_outfits()[outfit]) > 2
-	hair = woman ? pick("Long Hair", "Ponytail", "Bun", "Bob", "Shoulder-length Hair") : pick("Short Hair", "Cut Hair", "Crewcut", "Parted", "Slick")
+	hair = woman ? pick("Long Hair", "Ponytail 1", "Bun", "Bob", "Shoulder-length Hair") : pick("Short Hair", "Cut Hair", "Crewcut", "Parted", "Slick")
 	hair_colour = pick("#2b1d14", "#4a3020", "#6e4426", "#a3703c", "#c9a063", "#8a3a22", "#3a3a40")
 	skin = pick(0, 0, -20, -45, -80, -120)
 
