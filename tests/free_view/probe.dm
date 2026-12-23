@@ -133,9 +133,13 @@ var/free_view_runtime_error = FALSE
 	free_view_check(under.hands_reach() == "wait", "and not before it is time ([under.hands_reach()])")
 	surfer.layer_update()
 	free_view_check(surfer.layer > RIDER_LAYER, "they stay over everybody on their tile as they live on")
+	carried.face_all(NORTH)
+	free_view_check(carried.shadow.layer < MOB_LAYER && (carried.shadow.appearance_flags & KEEP_APART), "while their shadow lies under everybody ([carried.shadow.layer])")
 	carried.mode = LIMBS_IDLE
 	surfer.layer_update()
 	free_view_check(surfer.layer == MOB_LAYER, "and are back among them once they are let down")
+	carried.face_all(NORTH)
+	free_view_check(!(carried.shadow.appearance_flags & KEEP_APART), "with their shadow")
 	qdel(under)
 	qdel(carried)
 	qdel(surfer)
