@@ -309,6 +309,15 @@ var/global/list/region_travel_generic_other = list()
 			paths[key] = copytext(wire, 6)
 		else
 			fields[key] = value
+	// A lazy field is not saved itself and its reference names an id: what it
+	// points at inside this record travels as a link, like any other field's.
+	for(var/key in lazy_fields_of(I))
+		var/atom/movable/target = held_vars[key]
+		if(!istype(target) || !region_travel_generic_field_ok(key)) continue
+		if(parent && target == parent)
+			back += key
+		else if(index[target])
+			links[key] = index[target]
 	var/datum/lock/hung = host_lock(I)
 	if(hung) fields["lock_carried"] = hung.carried()
 	if(fields.len + nums.len + paths.len > REGION_TRAVEL_GENERIC_FIELDS) return null
@@ -463,6 +472,10 @@ var/global/list/region_travel_generic_other = list()
 /proc/region_travel_generic_link_ok(atom/movable/I, key)
 	return (key in I.vars) && region_travel_generic_field_ok(key) && issaved(I.vars[key])
 
+// TRUE when field key of I may be pointed at another part of its record: as above, or a lazy field.
+/proc/region_travel_generic_pointer_ok(atom/movable/I, key)
+	return region_travel_generic_link_ok(I, key) || (region_travel_generic_field_ok(key) && (key in lazy_fields_of(I)))
+
 // Sets one field from a record; a value of another class than the item's own,
 // or one the engine refuses, is skipped so the arrival goes on.
 /proc/region_travel_generic_set(atom/movable/I, key, value)
@@ -542,9 +555,9 @@ var/global/list/region_travel_generic_other = list()
 			if(owner && holder.total_volume > 0)
 				owner.on_reagent_change()
 	for(var/key in R["p"])
-		if(parent && region_travel_generic_link_ok(I, key) && (isnull(I.vars[key]) || isdatum(I.vars[key])))
+		if(parent && region_travel_generic_pointer_ok(I, key) && (isnull(I.vars[key]) || isdatum(I.vars[key])))
 			try
-				I.vars[key] = parent
+				I.set_link_field(key, parent)
 			catch
 				continue
 	// Parts a new item made itself are matched by type and set up as recorded;
@@ -586,8 +599,8 @@ var/global/list/region_travel_generic_other = list()
 			qdel(A)
 	var/list/links = R["l"]
 	for(var/key in links)
-		if(!region_travel_generic_link_ok(I, key)) continue
 		var/at = links[key]
+		if(islist(at) ? !region_travel_generic_link_ok(I, key) : !region_travel_generic_pointer_ok(I, key)) continue
 		// A list link only into a list field, a single one only into a link field.
 		if(islist(at) ? !(isnull(I.vars[key]) || islist(I.vars[key])) : !(isnull(I.vars[key]) || isdatum(I.vars[key]))) continue
 		var/value
@@ -599,7 +612,7 @@ var/global/list/region_travel_generic_other = list()
 		else
 			value = made[at]
 		try
-			I.vars[key] = value
+			I.set_link_field(key, value)
 		catch
 			continue
 	// As a world load does once an entry's fields are in: the item rebuilds

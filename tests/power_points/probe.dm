@@ -225,14 +225,15 @@ var/global/pp_failures = 0
 		pointed.powerneeded = 20
 		pp_check("press draws through the point again", pointed.draw_cable_power() ? 1 : 0, 1)
 		pointed.finish_work()
-		// A cable dragged onto the press stays while it reaches, live or not.
+		// A dead cable dragged onto the press gives way to the live one beside it, which it then keeps.
 		var/obj/structure/cable/dead = new(locate(4, 1, 1))
 		pen.power_point_unlink_source()
 		pen.powersource = dead
 		dead.connections |= pen
 		pen.powerneeded = 20
-		pp_check("a dragged cable is kept", pen.draw_cable_power() ? 1 : 0, 0)
-		pp_check("the press stays on the dragged cable", pen.powersource == dead, TRUE)
+		pp_check("a dead dragged cable gives way to the live one", pen.draw_cable_power() ? 1 : 0, 1)
+		pp_check("the press joins the live cable", pen.powersource == c1 && (pen in c1.connections) && !(pen in dead.connections), TRUE)
+		pp_check("the press keeps the live cable", pen.draw_cable_power() && pen.powersource == c1, TRUE)
 		pen.finish_work()
 	catch (var/exception/ex)
 		world.log << "POWER POINT EXCEPTION: [ex.name] [ex.file]:[ex.line]"

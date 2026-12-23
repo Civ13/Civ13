@@ -697,7 +697,8 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		for (var/i in list(NORTH,SOUTH,EAST,WEST))
 			T1 =  get_turf(get_step(F,i))
 			for (var/obj/structure/vehicleparts/frame/FF in T1)
-				if (FF.axis == F.axis)
+				// Between tiles a frame reaches into the next one and is listed there too.
+				if (FF.loc == T1 && FF.axis == F.axis)
 					sides = "[sides][i]"
 		if (length(sides) == 2)
 			if (findtext(sides,"1") && findtext(sides,"4")) //SW corner
