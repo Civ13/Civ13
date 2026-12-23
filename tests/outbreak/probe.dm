@@ -1301,6 +1301,15 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	P.attackby(can, H)
 	check(can.reagents.total_volume == can.reagents.maximum_volume && P.vol > 500 - can.reagents.maximum_volume, "and fills a can to the top ([P.vol] left)")
 	O.settings.set_to("mains", "usual")
+	// Whoever walks into it leaves it where it stands. A loose one shows that the shove was real.
+	var/turf/stands = P.loc
+	H.Bump(P, TRUE)
+	sleep(3)
+	check(P.loc == stands, "walking into a pump does not move it")
+	P.anchored = FALSE
+	H.Bump(P, TRUE)
+	sleep(3)
+	check(P.loc != stands, "which a loose one would")
 
 /datum/outbreak_probe/proc/decline()
 	var/datum/outbreak/O = outbreak()
