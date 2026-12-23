@@ -104,6 +104,7 @@ var/global/list/ground_turf_defaults = list()
 			unwritable = "[AM.type] at [T.x],[T.y]"
 			if (!can_be)
 				continue
+			log_game("Streamed ground: [unwritable] cannot be written as it is; the record keeps what was last known of it.")
 			thing = list("t" = "[AM.type]")
 			for (var/list/known in was?["m"])
 				if (known["t"] == thing["t"])
@@ -140,25 +141,31 @@ var/global/list/ground_turf_defaults = list()
 		text += json_encode(record["v"])
 	return length(text) > 200 ? md5(text) : (text || null)
 
-/// Notes what the seed made on S, before anyone near can change it.
+/// Notes what the seed made on S, before anyone near can change it. A tile that something came to or left since gets no note, so it counts as changed.
 /datum/streamed_ground/proc/print_square(datum/ground_square/S)
 	S.prints = list()
 	var/index = 0
 	for (var/turf/T as anything in block(S.left(), S.bottom(), z, S.left() + GROUND_SQUARE - 1, S.bottom() + GROUND_SQUARE - 1, z))
 		index++
-		if ((T.contents.len || ground_turf_compared(T)) && !S.saved["[index]"])
+		if ((T.contents.len || ground_turf_compared(T)) && !S.saved["[index]"] && tile_things(T) == (S.made?["[index]"] || 0))
 			var/print = tile_print(T)
 			if (print)
 				S.prints["[index]"] = print
+	S.made = null
+
+/// Returns how many things that count stand on T.
+/datum/streamed_ground/proc/tile_things(turf/T)
+	. = 0
+	for (var/atom/movable/AM as anything in T.contents) // any storey
+		if (!ground_ignores(AM))
+			.++
 
 /// Returns how many things that count stand on S.
 /datum/streamed_ground/proc/count_things(datum/ground_square/S)
 	. = 0
 	for (var/turf/T as anything in block(S.left(), S.bottom(), z, S.left() + GROUND_SQUARE - 1, S.bottom() + GROUND_SQUARE - 1, z))
 		if (T.contents.len)
-			for (var/atom/movable/AM as anything in T.contents) // any storey
-				if (!ground_ignores(AM))
-					.++
+			. += tile_things(T)
 
 /// Returns TRUE when S was never near anyone and shows no sign that something reached it from afar.
 /datum/streamed_ground/proc/square_untouched(datum/ground_square/S)
@@ -205,10 +212,31 @@ var/global/list/ground_turf_defaults = list()
 		S.held = unwritable
 	for (var/atom/movable/AM as anything in T.contents) // any storey
 		if (!ground_ignores(AM))
-			seen[AM] = index
+			note_seen(AM, index, seen)
 	if (S.saved[key] || !tile_fresh(S, T, index, record))
 		tiles[key] = record
 	return TRUE
+
+/// Notes in seen that AM and everything in it was read on tile index.
+/datum/streamed_ground/proc/note_seen(atom/movable/AM, index, list/seen)
+	seen[AM] = index
+	for (var/atom/movable/inside as anything in AM.contents)
+		note_seen(inside, index, seen)
+
+/// Returns TRUE when AM or something in it was not read on tile index.
+/datum/streamed_ground/proc/newly_there(atom/movable/AM, index, list/seen)
+	if (seen[AM] != index)
+		return TRUE
+	for (var/atom/movable/inside as anything in AM.contents)
+		if (newly_there(inside, index, seen))
+			return TRUE
+	return FALSE
+
+/// Returns the tile AM lies on or inside something on, or null when it is nowhere or somebody has it who is not written down.
+/datum/streamed_ground/proc/written_on(atom/movable/AM)
+	while (istype(AM.loc, /atom/movable))
+		AM = AM.loc
+	return isturf(AM.loc) && !ground_ignores(AM) ? AM.loc : null
 
 /// Writes down what changed on S, if anything did. Returns FALSE when the disk refuses it.
 /// With leaving set, it also gives up, unwritten, when something on it cannot be written or a visitor comes near before it is done.
@@ -224,7 +252,7 @@ var/global/list/ground_turf_defaults = list()
 	var/x0 = S.left()
 	var/y0 = S.bottom()
 	var/list/tiles = list()
-	// Thing -> the number of the tile it was read on.
+	// Thing, or thing inside another -> the number of the tile it was read on.
 	var/list/seen = list()
 	var/index = 0
 	for (var/turf/T as anything in block(x0, y0, z, x0 + GROUND_SQUARE - 1, y0 + GROUND_SQUARE - 1, z))
@@ -245,12 +273,12 @@ var/global/list/ground_turf_defaults = list()
 		index++
 		if (T.contents.len > (T.lighting_overlay ? 1 : 0))
 			for (var/atom/movable/AM as anything in T.contents) // any storey
-				if (seen[AM] != index && !ground_ignores(AM))
+				if (!ground_ignores(AM) && newly_there(AM, index, seen))
 					moved["[index]"] = T
 	for (var/atom/movable/AM as anything in seen)
 		index = seen[AM]
 		var/turf/T = locate(x0 + (index - 1) % GROUND_SQUARE, y0 + round((index - 1) / GROUND_SQUARE), z)
-		if (AM.loc != T)
+		if (written_on(AM) != T)
 			moved["[index]"] = T
 	for (var/key in moved)
 		tiles -= key
@@ -285,8 +313,10 @@ var/global/list/ground_turf_defaults = list()
 	. = 0
 	for (var/key in squares)
 		var/datum/ground_square/S = squares[key]
+		if (S.clearing)
+			continue // written down before it was cleared
 		if (!S.ready)
-			continue
+			load_square(S.cx, S.cy, TRUE) // something may already be on it
 		S.hurry = TRUE
 		if (!write_square(S))
 			.++

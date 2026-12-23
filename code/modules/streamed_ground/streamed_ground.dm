@@ -43,6 +43,8 @@ var/global/ground_placing = FALSE
 	var/restored = 0
 	/// How many things its making put on it.
 	var/things = 0
+	/// Tile number as text -> how many of them are on that tile, until prints is made.
+	var/list/made = list()
 	/// Lamps on it, while it is being made.
 	var/list/lamps
 	/// Tile number as text -> the record that stands for it on disk.
@@ -147,6 +149,13 @@ var/global/ground_placing = FALSE
 /// Returns the loaded or loading square tile x, y belongs to, or null.
 /datum/streamed_ground/proc/square_at(x, y)
 	return squares["[round((x - 1) / GROUND_SQUARE)],[round((y - 1) / GROUND_SQUARE)]"]
+
+/// Returns FALSE when T is on ground that is being made or cleared: its doors and walls may not stand yet, or no longer. Whoever waits there gets it at once (GROUND_HURRY_RANGE).
+/datum/streamed_ground/proc/may_enter(atom/movable/mover, turf/T)
+	if (T.z != z || isobserver(mover))
+		return TRUE
+	var/datum/ground_square/S = square_at(T.x, T.y)
+	return !S || S.ready
 
 /// Returns TRUE when T is filler: nothing but the loader may put anything there.
 /datum/streamed_ground/proc/is_filler(turf/T)
@@ -385,7 +394,9 @@ var/global/ground_placing = FALSE
 /// Makes the tile at x, y with its area and what the seed puts on it. A tile with a record gets its things later.
 /datum/streamed_ground/proc/place_tile(datum/ground_square/S, x, y)
 	var/turf/T = locate(x, y, z)
-	var/list/record = S.saved["[(y - S.bottom()) * GROUND_SQUARE + x - S.left() + 1]"]
+	var/key = "[(y - S.bottom()) * GROUND_SQUARE + x - S.left() + 1]"
+	var/list/record = S.saved[key]
+	var/things = S.things
 	var/path = record ? text2path(record["t"]) : null
 	if (!path)
 		path = source.turf_path(x, y)
@@ -409,6 +420,8 @@ var/global/ground_placing = FALSE
 			if (!S.lamps)
 				S.lamps = list()
 			S.lamps |= AM.light_sources
+	if (S.things != things)
+		S.made[key] = S.things - things
 
 /// Draws the floors of S, and the rim around it, whose edges its ground now touches. Placing them did not.
 /datum/streamed_ground/proc/draw_floors(datum/ground_square/S)

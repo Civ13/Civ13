@@ -32,10 +32,10 @@
 
 /obj/home_survey/New(loc, mob/living/human/H)
 	..()
-	owner = H
+	SET_WEAK(owner, H)
 
 /obj/home_survey/Destroy()
-	owner = null
+	SET_WEAK(owner, null)
 	taken_on = null
 	return ..()
 

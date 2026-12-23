@@ -92,7 +92,7 @@ def main():
         daemon = binary / ('dd.exe' if os.name == 'nt' else 'DreamDaemon')
         runtime = subprocess.run([str(daemon), PREFIX + '.dmb', '-invisible', '-close', '-trusted',
                                   '-params', 'tested_commit=' + head, '-log', 'runtime.log'],
-                                 cwd=evidence, capture_output=True, timeout=120, creationflags=flags)
+                                 cwd=evidence, capture_output=True, timeout=300, creationflags=flags)
         (evidence / 'daemon.log').write_bytes(runtime.stdout + runtime.stderr)
         diagnostics = (evidence / 'runtime.log').read_text(encoding='utf-8', errors='replace')
         diagnostics += (runtime.stdout + runtime.stderr).decode(errors='replace')

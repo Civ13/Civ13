@@ -12,6 +12,12 @@
 
 var/global/datum/ground_probe/ground_probe = new
 
+/// What to do each time the ground's source is turned to a square, which a record does before every row.
+/datum/ground_source/open_country/var/datum/callback/each_row = null
+/datum/ground_source/open_country/turn_to(datum/ground_square/S)
+	..()
+	each_row?.Invoke()
+
 /datum/ground_probe
 	var/checks = 0
 	var/list/failures = list()
@@ -320,6 +326,26 @@ var/global/datum/ground_probe/ground_probe = new
 	for (var/obj/O in shared)
 		qdel(O)
 
+	// Things change hands between two rows of a record, as they can when it gives up the tick.
+	var/turf/low = locate(S.left() + 3, S.bottom() + 1, 1)
+	var/turf/high = locate(S.left() + 3, S.bottom() + 30, 1)
+	carried_from = new(low)
+	carried_to = new(high)
+	carried = new(carried_from)
+	carried.name = "carried up"
+	swapped = new(carried_to)
+	swapped.name = "carried down"
+	var/datum/ground_source/open_country/country = G.source
+	country.each_row = CALLBACK(src, PROC_REF(carry))
+	G.write_square(S)
+	country.each_row = null
+	check(carried.loc == carried_to && swapped.loc == carried_from, "two things change cabinets while the square is read")
+	saved = json_decode(file2text(G.square_file(10, 10)))["tiles"]
+	var/text = json_encode(saved)
+	check(length(splittext(text, "carried up")) == 2 && length(splittext(text, "carried down")) == 2, "each is written down once ([length(splittext(text, "carried up")) - 1], [length(splittext(text, "carried down")) - 1])")
+	qdel(carried_from)
+	qdel(carried_to)
+
 	// The disk refuses.
 	var/folder = G.folder
 	text2file("a file, not a folder", "blocked")
@@ -345,6 +371,8 @@ var/global/datum/ground_probe/ground_probe = new
 	sleep(0)
 	half = G.square_at(650, 650)
 	check(half && !half.ready && half.rows < GROUND_SQUARE, "a load is under way ([half?.rows] rows)")
+	var/obj/item/weapon/paper/walker = new(locate(half.left() - 1, half.bottom(), 1))
+	check(!step(walker, EAST), "nothing walks onto ground that is half made")
 	var/obj/item/weapon/paper/lost = new(null)
 	lost.forceMove(locate(650, half.bottom() + 31, 1))
 	check(half.ready && !G.is_filler(lost.loc), "the rest of it stands at once")
@@ -353,11 +381,47 @@ var/global/datum/ground_probe/ground_probe = new
 	check(G.square_at(650, 650) == half && G.count_things(half) == whole + 1, "and the loader leaves it so")
 	G.load_square(20, 20)
 	check(G.square_at(650, 650) == half, "a square that stands is not made again")
+	// Someone comes near only now: what arrived is no part of the ground.
+	var/obj/item/weapon/paper/later = new(null)
+	later.forceMove(locate(651, half.bottom() + 31, 1))
+	lost.name = "early arrival"
+	later.name = "late arrival"
+	G.print_square(half)
+	check(G.unload_square(half), "it unloads")
+	text = file2text(G.square_file(20, 20))
+	check(findtext(text, "early arrival") && findtext(text, "late arrival"), "what came before anyone was near is written down")
+
+	// The world stops while a square is half made.
+	while (world.tick_usage < GROUND_TICK_SHARE + 5)
+		G.source.turn_to(half)
+	spawn(0)
+		G.load_square(25, 25)
+	sleep(0)
+	half = G.square_at(810, 810)
+	check(half && !half.ready, "another load is under way")
+	var/obj/item/weapon/paper/last = new(null)
+	last.loc = locate(810, half.bottom(), 1)
+	last.name = "last arrival"
+	check(!G.write_all() && findtext(file2text(G.square_file(25, 25)), "last arrival"), "what is on it is written down at a restart")
+	sleep(10)
 
 	// Another map does not take over this one's ground.
 	check(G.read_map_record(G.source.type), "the map knows its own record")
 	check(!G.read_map_record(/datum/ground_source), "another source's ground is refused")
 	G.busy = FALSE
+
+/datum/ground_probe/var/obj/structure/closet/cabinet/carried_from
+/datum/ground_probe/var/obj/structure/closet/cabinet/carried_to
+/datum/ground_probe/var/obj/item/weapon/paper/carried
+/datum/ground_probe/var/obj/item/weapon/paper/swapped
+/datum/ground_probe/var/rows_read = 0
+
+/// Swaps what is in the two cabinets halfway through a record.
+/datum/ground_probe/proc/carry()
+	if (++rows_read != 16)
+		return
+	carried.forceMove(carried_to)
+	swapped.forceMove(carried_from)
 
 /// Light across the edge of a square.
 /datum/ground_probe/proc/light()
