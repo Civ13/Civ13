@@ -959,6 +959,11 @@ var/naval_runtime_error = FALSE
 	own.pieces = side.pieces
 	F.vis_contents -= side
 	F.vis_contents += own
+	var/list/deck = list("3,4" = F)
+	own.pieces = hull_shape_pieces(deck, 3, 4, F.dir, F.hull_shape_look(), F.hull_shape_ramp())
+	hull_shape_dress(deck, F.dir)
+	naval_check(own in F.vis_contents, "her hull drawn again in the middle of a swing leaves the piece that is changing")
+	own.pieces = side.pieces
 	F.hull_shape_swung_end(own)
 	naval_check((side in F.vis_contents) && !(own in F.vis_contents), "a frame wears the shared hull again after the swing")
 	F.hull_shape_swung_end(own)

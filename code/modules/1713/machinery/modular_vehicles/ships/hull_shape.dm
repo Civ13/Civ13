@@ -190,9 +190,13 @@
 		return
 	for (var/at in deck)
 		var/atom/movable/A = deck[at]
-		hull_shape_clear(A)
 		var/list/C = splittext(at, ",")
 		var/list/pieces = hull_shape_pieces(deck, text2num(C[1]), text2num(C[2]), heading, A.hull_shape_look(), A.hull_shape_ramp())
+		// One that is right stays: its look may still be changing over a swing (hull_shape_swung()).
+		var/obj/effect/hull_shape/H = locate() in A.vis_contents
+		if (H && H.type == /obj/effect/hull_shape && jointext(H.pieces, ";") == jointext(pieces, ";"))
+			continue
+		hull_shape_clear(A)
 		if (pieces.len)
 			A.vis_contents += hull_shape_effect(pieces)
 

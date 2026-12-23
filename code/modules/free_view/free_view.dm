@@ -590,6 +590,7 @@
 	var/list/sets = list()
 	var/list/kept = list()
 	var/list/fresh = list()
+	var/list/ways = list() // looks to send ahead of a vehicle's next turn
 	var/list/gone = list()
 	var/list/hidden = owner.los_presenter ? owner.los_presenter.images : list()
 	var/list/never = free_view_never(tilted)
@@ -690,6 +691,8 @@
 				pic = passing_picture(A, stands, angles, each, sets)
 			else
 				pic = stands ? standing_picture(A) : lying_picture(A, TRUE)
+				if (!stands && ismovable(A))
+					ways += turns_ahead(A) // a sail set since the first turn looks another way than the one sent then
 				if (stands)
 					if (tilted && at && (!had || had[FREE_PIC_LOOK] == FREE_PIC_NONE) && moves_with_storey(A, at, 1))
 						fade_in(pic[FREE_PIC_IMAGE])
@@ -718,6 +721,8 @@
 		owner.images -= gone
 	if (fresh.len)
 		owner.images += fresh
+	if (ways.len && istype(T))
+		T.send_ahead(ways, TRUE)
 	shown = kept
 	beams_update()
 	roofs_update(roofs_near)
@@ -1214,8 +1219,8 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 		QDEL_NULL(ahead)
 	return ..()
 
-/// Sends the client these pictures before they are shown: a picture it has not had yet is drawn black or not at all until it arrives. They are drawn under a cover, out of sight.
-/datum/orbit_map_turn/free/proc/send_ahead(list/pictures)
+/// Sends the client these pictures before they are shown: a picture it has not had yet is drawn black or not at all until it arrives. They are drawn under a cover, out of sight. more: beside those sent before.
+/datum/orbit_map_turn/free/proc/send_ahead(list/pictures, more = FALSE)
 	if (!owner || !pictures.len)
 		return
 	if (!ahead)
@@ -1235,7 +1240,10 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 		P.plane = FLOAT_PLANE
 		P.layer = FLOAT_LAYER
 		laid += P
-	ahead.overlays = laid
+	if (more && ahead.overlays.len < FREE_VIEW_AHEAD)
+		ahead.overlays += laid
+	else
+		ahead.overlays = laid
 	place_ahead()
 
 /// Puts the pictures sent ahead under the right hand cover, once there is one.

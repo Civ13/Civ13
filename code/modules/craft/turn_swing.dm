@@ -94,19 +94,8 @@ var/global/list/turn_swing_one_pictures = null // lazy: "icon|state" = TRUE when
 	var/key = "[M.icon]|[M.icon_state]"
 	LAZYINITLIST(turn_swing_one_pictures)
 	if (isnull(turn_swing_one_pictures[key]))
-		turn_swing_one_pictures[key] = turn_swing_drawn(M, SOUTH) && !turn_swing_drawn(M, NORTH) && !turn_swing_drawn(M, EAST) && !turn_swing_drawn(M, WEST)
+		turn_swing_one_pictures[key] = turned_ground_one_way(M.icon, M.icon_state) // naval/sea_view.dm
 	return turn_swing_one_pictures[key]
-
-/// Returns TRUE when M's icon state has a picture for facing d.
-/proc/turn_swing_drawn(atom/movable/M, d)
-	var/icon/I = icon(M.icon, M.icon_state, d, 1)
-	var/w = I.Width()
-	var/h = I.Height()
-	for (var/x = 1, x <= w, x++)
-		for (var/y = 1, y <= h, y++)
-			if (I.GetPixel(x, y))
-				return TRUE
-	return FALSE
 
 // ---- One-object vehicles ----
 // A boat drawn from above (an outrigger, a RHIB) turns in place on screen:

@@ -211,7 +211,13 @@ var/free_view_runtime_error = FALSE
 	free_view_check(!L.lying_same(plank, ride) && !free_view_rides(matrix(2, 0, 0, 0, 1, 0)), "nor one its transform shifts or stretches")
 	ride = L.lying_picture(plank, TRUE)[FREE_PIC_IMAGE]
 	free_view_check(!ride.core && (ride.appearance_flags & RESET_TRANSFORM), "whose picture copies the transform instead")
-	free_view_check(length(L.turns_ahead(plank)) == 3 && !length(L.turns_ahead(one)), "a plank's other three facings are sent before she turns")
+	free_view_check(length(L.turns_ahead(plank)) == 4 && !length(L.turns_ahead(one)), "a plank's looks facing every way are sent before she turns")
+	free_view_check(!length(L.turns_ahead(plank)), "and only once")
+	var/obj/structure/vehicleparts/movement/sail/mast = new(locate(1, 1, 1))
+	var/sent = length(L.turns_ahead(mast))
+	mast.icon_state = mast.movement_icon
+	free_view_check(sent == 4 && length(L.turns_ahead(mast)) == 4, "a mast is sent again once her sail is set")
+	qdel(mast)
 	qdel(plank)
 	var/image/bit = image(one.icon, one.icon_state)
 	free_view_check(!L.standing_overlays(list(bit)), "overlays without an offset stay as they are")
