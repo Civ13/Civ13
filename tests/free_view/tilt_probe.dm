@@ -882,6 +882,25 @@ var/tilt_runtime_error = FALSE
 	qdel(chest)
 	qdel(D)
 
+	// ---- A lamp that goes out ----
+	var/obj/structure/concert/light/mover/lamp = new(locate(3, 28, 1))
+	lamp.switch_on()
+	var/datum/light_source/shining = lamp.light
+	lamp.switch_off()
+	lights_out_settled()
+	tilt_check(shining?.needs_update && !lamp.light && lamp.view_beam(), "a lamp's beam stays while its light is still on the floor")
+	shining.needs_update = FALSE // as the lighting process leaves it
+	lights_out_settled()
+	tilt_check(!lamp.view_beam() && !lights_out_due, "and goes with it")
+	lamp.switch_on()
+	shining = lamp.light
+	lamp.switch_off()
+	lamp.switch_on()
+	shining.needs_update = FALSE
+	lights_out_settled()
+	tilt_check(lamp.view_beam(), "one that is on again by then keeps its new beam")
+	qdel(lamp)
+
 /world/New()
 	OpenPort("none")
 	try

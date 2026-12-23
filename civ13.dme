@@ -2180,6 +2180,7 @@
 #include "code\modules\lighting\lighting_system.dm"
 #include "code\modules\lighting\lighting_turf.dm"
 #include "code\modules\lighting\lighting_composition.dm"
+#include "code\modules\lighting\lights_out.dm"
 #include "code\modules\lighting\~lighting_undefs.dm"
 #include "code\modules\magic\magic_books.dm"
 #include "code\modules\magic\magic_clothing.dm"

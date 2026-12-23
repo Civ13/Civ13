@@ -37,7 +37,8 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
 - Somebody who walks is ordered by the nearer of the two tiles until they arrive (`order_slide_rows()`): an upper floor is in the
   same order, and the tile they leave would be drawn over their legs.
 - The client darkens the ground by itself as soon as a light changes. What stands gets its colour from `look_light()`, which the
-  light system also calls when it is done (`tilt_lights_settled()`), so both change together.
+  light system also calls when it is done (`tilt_lights_settled()`), so both change together. A lamp with a beam is put out by
+  `light_out()`, and its beam goes when its light has.
 - Ceiling lights hang just under the floor above (`tilt_hang()`).
 - `tip.dm` tips the view from flat to tilted in one movement: `client.tilt_tip(how_far, time, stay)`, with 0 flat and 1 tilted.
   With `stay` it can be held part of the way or go back and forth, for filming. The flat pictures of walls, roofs and

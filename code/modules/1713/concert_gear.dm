@@ -502,12 +502,16 @@
 	set_light(lit_range, lit_power, blend_colours(fade))
 	begin_loops()
 
-/// Puts the lamp out at once: its beam goes with its light on the room.
+/// Puts the lamp out. Its lens and its beam go dark with its light on the room.
 /obj/structure/concert/light/proc/switch_off()
 	on = FALSE
-	cue_run++
+	light_out(CALLBACK(src, PROC_REF(gone_dark), ++cue_run))
+
+/// Shows the lamp dark, unless it was given another cue since run.
+/obj/structure/concert/light/proc/gone_dark(run)
+	if (on || run != cue_run)
+		return
 	update_icon()
-	set_light(0)
 	drop_beam()
 
 /// Returns the middle of a list of colours, for the light on the floor and walls.
@@ -723,11 +727,9 @@
 		set_light(lit_range, lit_power, blend_colours(palette()))
 	run_look()
 
-/obj/structure/concert/light/panel/switch_off()
-	on = FALSE
-	cue_run++
-	set_light(0)
-	fade_to(CONCERT_DARK, 1)
+/obj/structure/concert/light/panel/gone_dark(run)
+	if (!on && run == cue_run)
+		fade_to(CONCERT_DARK, 1)
 
 /// Takes the panel, and what shows of it on a tilted screen, to one colour.
 /obj/structure/concert/light/panel/proc/fade_to(colour, time)
