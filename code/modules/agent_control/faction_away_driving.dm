@@ -141,8 +141,9 @@
 // --- The way there -------------------------------------------------------------------
 
 /// The moves that bring a frame of A within near tiles of goal: a list of "F", "B", "L" and "R", empty when it is there, or null when there is no way.
-/// With over_dir and over_id it is there when it faces that way with a clear run over the border into that land.
-/proc/away_drive_plan(obj/structure/vehicleparts/axis/A, turf/goal, near = 2, list/keep_off = null, over_dir = 0, over_id = null)
+/// With over_dir and over_id it is there when it faces that way with a clear run over the border into that land. With run, an AWAY_RUN_ value,
+/// it is there when the plane A can take off straight ahead (faction_away_flying.dm).
+/proc/away_drive_plan(obj/structure/vehicleparts/axis/A, turf/goal, near = 2, list/keep_off = null, over_dir = 0, over_id = null, run = 0)
 	var/turf/front = A.away_drive_front()
 	var/list/cells = A.away_drive_cells()
 	if (!front || !length(cells) || !goal || goal.z != front.z)
@@ -174,7 +175,9 @@
 		var/rolling = state[4]
 		var/d = dirs[way]
 		var/there = FALSE
-		if (over_dir)
+		if (run)
+			there = away_plane_run(A, cells, x, y, front.z, d, run == AWAY_RUN_STRIP)
+		else if (over_dir)
 			there = d == over_dir && away_drive_run_out(A, cells, x, y, front.z, d, over_id)
 		else
 			for (var/turf/T as anything in away_drive_turfs(cells, x, y, front.z, d))
@@ -280,17 +283,24 @@
 	seat.user_buckle_mob(H, H)
 	return at_the_wheel(A) && seat.wheel && seat.wheel.loc == H
 
-/// Stops A and gets up from the wheel. A player back in the body keeps the seat.
+/// Stops A and gets up from the wheel. A player back in the body keeps the seat, and so does a pilot in the air.
 /datum/agent_character/disconnect/away/proc/leave_the_wheel(obj/structure/vehicleparts/axis/A)
 	var/mob/living/human/H = body
+	var/obj/structure/vehicleparts/axis/aircraft/plane = A
+	if (istype(plane) && plane.airborne())
+		return
 	away_drive_stop(A)
 	var/obj/structure/bed/chair/drivers/seat = QDELETED(A) ? null : away_driver_seat(A)
+	// An aero engine left running drinks the fuel for the way back.
+	if (istype(plane) && plane.engine?.on && seat?.buckled_mob == H)
+		seat.wheel?.secondary_attack_self(H)
 	if (seat && seat.buckled_mob == H && !H.client)
 		seat.user_unbuckle_mob(H)
 
-/// Brings A to a stand, down through the gears.
+/// Brings A to a stand, down through the gears. Never a plane in the air, which would fall.
 /proc/away_drive_stop(obj/structure/vehicleparts/axis/A)
-	if (QDELETED(A))
+	var/obj/structure/vehicleparts/axis/aircraft/plane = A
+	if (QDELETED(A) || (istype(plane) && plane.airborne()))
 		return
 	var/obj/structure/bed/chair/drivers/seat = away_driver_seat(A)
 	for (var/i in 1 to A.speeds + 1)
@@ -372,8 +382,8 @@
 	return TRUE
 
 /// Drives A, from its wheel, until it stands within near tiles of goal, or, with over_dir and over_id, has a clear run over the border
-/// into that land. Plans again when something came into the way. Returns TRUE when it got there.
-/datum/agent_character/disconnect/away/proc/drive_to(obj/structure/vehicleparts/axis/A, turf/goal, near = 2, over_dir = 0, over_id = null)
+/// into that land, or, with run, is lined up for a takeoff. Plans again when something came into the way. Returns TRUE when it got there.
+/datum/agent_character/disconnect/away/proc/drive_to(obj/structure/vehicleparts/axis/A, turf/goal, near = 2, over_dir = 0, over_id = null, run = 0)
 	var/mob/living/human/H = body
 	A.away_drive_edge = away_drive_margin(A)
 	// Never over the faction's stockpiles, where it would stand on their goods' places.
@@ -388,9 +398,9 @@
 		// Whoever kept them waiting may well stay: another way round, when there is one.
 		var/list/standing = try_again > 1 ? away_drive_bystanders(A) : null
 		if (length(standing))
-			moves = away_drive_plan(A, goal, near, keep_off + standing, over_dir, over_id)
+			moves = away_drive_plan(A, goal, near, keep_off + standing, over_dir, over_id, run)
 		if (!moves)
-			moves = away_drive_plan(A, goal, near, keep_off, over_dir, over_id)
+			moves = away_drive_plan(A, goal, near, keep_off, over_dir, over_id, run)
 		if (!moves)
 			return FALSE
 		if (!moves.len || drive_moves(A, moves))

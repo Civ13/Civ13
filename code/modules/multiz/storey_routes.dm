@@ -80,7 +80,8 @@
 			if (D.density && !D.door_route_passable(M))
 				return FALSE
 			continue
-		if (!O.CanPass(M, A, TRUE, FALSE))
+		var/obj/structure/vehicleparts/frame/F = O
+		if (istype(F) ? !F.entry_open(d) : !O.CanPass(M, A, TRUE, FALSE))
 			return FALSE
 	return TRUE
 
@@ -140,7 +141,7 @@
 	var/goal_ok = goal_storey ? !!storey_route_floor(goal, goal_storey) : (!goal.density && !click_route_hazard_turf(goal))
 	if (goal_ok && !goal_storey)
 		for (var/atom/movable/O in goal) // any storey: storey_route_other_storey() checks the storey
-			if (O != M && !ismob(O) && O.density && !storey_route_other_storey(O) && !istype(O, /obj/structure/simple_door) && !O.CanPass(M, goal, TRUE, FALSE))
+			if (O != M && !ismob(O) && O.density && !storey_route_other_storey(O) && !istype(O, /obj/structure/simple_door) && !istype(O, /obj/structure/vehicleparts/frame) && !O.CanPass(M, goal, TRUE, FALSE))
 				goal_ok = FALSE
 				break
 	if (goal_ok)
@@ -224,6 +225,8 @@
 				continue
 			if (d in cornerdirs)
 				if (!storey_route_step(M, T, get_step(T, d & (NORTH|SOUTH)), s) || !storey_route_step(M, T, get_step(T, d & (EAST|WEST)), s))
+					continue
+				if (!s && !click_route_corner_clear(M, T, N, d))
 					continue
 			if (isnull(ground[nkey]))
 				ground[nkey] = s ? 0 : click_route_ground_cost(M, N)
