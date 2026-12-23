@@ -26,7 +26,7 @@ def body(text, head):
 
 class StoreyRouteSources(unittest.TestCase):
     def test_storey_planner_only_near_lofts(self):
-        plan = body(ROUTE, '/proc/click_route_plan(mob/living/M, turf/start, turf/goal, goal_storey = null, list/storeys_out = null, list/stairs_out = null, turf/avoid = null)\n')
+        plan = body(ROUTE, '/proc/click_route_plan(mob/living/M, turf/start, turf/goal, goal_storey = null, list/storeys_out = null, list/stairs_out = null, avoid = null)\n')
         self.assertIn('if (length(loft_pieces))', plan)
         self.assertIn('if (start_storey || goal_storey || storey_routes_near(start.z, sminx, smaxx, sminy, smaxy))', plan)
         self.assertLess(plan.index('storey_route_plan('), plan.index('var/list/targets = list()'))

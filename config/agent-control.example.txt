@@ -26,8 +26,9 @@
 # allow_handover
 
 # Preview disconnect protection for this existing characters-scope agent.
-# Owners must separately arm their current slot. This allows a nearby assigned
-# bed return or one retreat step from an attacking animal.
+# Owners must separately arm their current slot. For five minutes after a
+# disconnect the body runs from animals, eats, drinks, warms up and walks to its
+# own assigned bed nearby.
 # allow_disconnect_protection gamemaster
 
 # Allow verified owners to assign one inactive-slot flint or Basic Toolmaking job

@@ -363,7 +363,7 @@
 	var/turf/T = haul_bed(A)
 	if (!T || has_failed(A))
 		errand_failed()
-	else if (H.loc == T)
+	else if (stands_on(T))
 		H.unEquip(B)
 	else if (haul_near(T))
 		walk_short_route(T, A)
@@ -425,7 +425,7 @@
 		else
 			errand_failed()
 		return
-	if (H.loc != seat.loc)
+	if (!stands_on(seat.loc))
 		if (haul_near(seat.loc))
 			walk_short_route(seat.loc, seat)
 		return
@@ -490,11 +490,11 @@
 	find_own_bed()
 	if (bed)
 		home = get_turf(bed)
-	var/list/row = any_store_for(K)
+	var/list/row = any_store_for(K, TRUE)
 	var/list/tiles = row ? store_tiles(row, K) : null
 	if (!length(tiles))
 		return FALSE
-	if (!(H.loc in tiles))
+	if (storey_of(H) || !(H.loc in tiles))
 		walk_far(tiles[1], 0, K)
 		return TRUE
 	if (!bring_to_hand(K) || !H.unEquip(K))
