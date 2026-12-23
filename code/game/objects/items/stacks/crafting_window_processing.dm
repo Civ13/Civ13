@@ -42,6 +42,23 @@
 	var/list/found = processing_by_input["[id]"]
 	return found ? found : list()
 
+/// Returns what crafting_tool_match() looks through: things in hand first, then carried, then within reach.
+/mob/living/human/proc/crafting_tools_around()
+	. = list()
+	var/datum/craft_reach/kept = craft_reach_for(src)
+	if (kept)
+		if (kept.tools)
+			return kept.tools
+		kept.tools = .
+	for (var/obj/item/I in list(get_active_hand(), get_inactive_hand()))
+		. += I
+	for (var/obj/item/I in get_contents())
+		. |= I
+	for (var/obj/O in range(1, src))
+		// A tall building has far more floors and walls here than things to work with.
+		if (!istype(O, /obj/structure/loft) && !storey_out_of_reach(src, O))
+			. |= O
+
 // Whether the viewer has something that fits a route's tool label, and its
 // name: 1 in hand, on them or next to them; 0 when nothing fits; -1 when the
 // label is a place, a condition or a long description a quick look cannot judge.
@@ -65,20 +82,12 @@
 			return list(-1, "")
 		if (text in list("modern", "fishing", "water", "clay", "branch", "glass", "net"))
 			return list(-1, "")
-	var/list/candidates = list()
-	for (var/obj/item/I in list(get_active_hand(), get_inactive_hand()))
-		candidates += I
-	for (var/obj/item/I in get_contents())
-		candidates |= I
-	for (var/obj/O in range(1, src))
-		if (!storey_out_of_reach(src, O))
-			candidates |= O
-	// The material being worked is never its own tool (a flint is no hammerstone for itself).
-	candidates -= worked
+	var/list/candidates = crafting_tools_around()
 	var/underscored = replacetext(text, " ", "_")
 	var/joined = replacetext(text, " ", "")
 	for (var/obj/O in candidates)
-		if (QDELETED(O))
+		// The material being worked is never its own tool (a flint is no hammerstone for itself).
+		if (QDELETED(O) || O == worked)
 			continue
 		if (typepath)
 			if (istype(O, typepath))

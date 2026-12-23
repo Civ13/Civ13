@@ -6096,6 +6096,7 @@
 "/mob/living/human:craft_within_reach_listed": ["", "Verb that opens the Crafting window for the materials in your hands and on nearby tiles.", "Craft With Nearby Materials"],
 "/mob/living/human:crafting_stacks_within_reach": ["", "Returns the craftable stacks in this human's hands, on nearby tiles and in storage within reach."],
 "/mob/living/human:crafting_tool_match": ["label, obj/worked", "Returns the held or nearby tool that matches the tool requirement label, or null."],
+"/mob/living/human:crafting_tools_around": ["", "Returns what crafting_tool_match() looks through: things in hand first, then carried, then within reach."],
 "/mob/living/human:create_company": ["", "Verb to start a new company, as a founder paying its setup cost.", "Create Company"],
 "/mob/living/human:create_company_pr": ["var/newname = \"none\"", "Creates a company called newname for this human. Called by the Create Company verb."],
 "/mob/living/human:create_faction": ["", "Verb to create a new faction.", "Create Faction"],
