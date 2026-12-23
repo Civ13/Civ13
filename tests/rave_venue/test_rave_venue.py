@@ -152,8 +152,10 @@ class Venue(unittest.TestCase):
         """Gear with neither a shape nor pictures from every side lies flat there or turns to face the viewer. Only what is listed here may."""
         facing = {"light", "confetti", "mic_stand"}  # lamps have a picture for each of eight ways, the others look alike all round
         lying = {"cable_ramp"}
-        with Image.open(ROOT / "icons/obj/concert_tilt.dmi") as sheet:
-            pictures = re.findall(r'state = "([a-z_]+)-0"', sheet.info["Description"])
+        pictures = []
+        for name in ("concert_tilt", "concert_tilt_wide"):
+            with Image.open(ROOT / f"icons/obj/{name}.dmi") as sheet:
+                pictures += re.findall(r'state = "([a-z_]+)-0"', sheet.info["Description"])
         blocks = re.findall(r"^/obj/structure/concert/([\w/]+)\n((?:\t.*\n)+)", GEAR.read_text(), re.M)
         self.assertGreater(len(blocks), 25)
         own = {path: re.search(r"^\ttilt_(state|shape) = (\S+)", block, re.M) for path, block in blocks}

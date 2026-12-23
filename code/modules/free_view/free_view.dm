@@ -372,7 +372,7 @@
 	var/list/angles = leg_angles()
 	run_text(I, angles, leg_each(angles))
 
-/// Puts a screen object or picture at the first matrix and runs it through the rest, each lasting each. alphas: how opaque it is at each of them.
+/// Puts a screen object or picture at the first matrix and runs it through the rest, each lasting each. alphas: how opaque it is at each of them. states: its icon_state at the first, then the same number for each step.
 /proc/free_view_run(thing, list/matrices, each, list/alphas = null, list/states = null, list/layers = null)
 	var/first = each
 	if (islist(each))
@@ -380,7 +380,7 @@
 		each = each[2]
 	thing:transform = matrices[1]
 	if (states)
-		// A picture for every side (models.dm): the one that suits each step's end.
+		// A picture for every side (models.dm). There can be several to a step, which is cut in as many parts.
 		thing:icon_state = states[1]
 		if (alphas)
 			thing:alpha = alphas[1]
@@ -388,15 +388,29 @@
 		var/layer = thing:layer
 		if (layers)
 			thing:layer = layers[1]
+			layer = layers[1]
+		var/parts = matrices.len > 1 ? (states.len - 1) / (matrices.len - 1) : 0
+		var/n = 1
 		for (var/k = 2 to matrices.len)
-			if (alphas)
-				clear = alphas[k]
-			if (layers)
-				layer = layers[k]
-			if (k == 2)
-				animate(thing, transform = matrices[k], icon_state = states[k], alpha = clear, layer = layer, time = first)
-			else
-				animate(transform = matrices[k], icon_state = states[k], alpha = clear, layer = layer, time = each)
+			var/matrix/begin = matrices[k - 1]
+			var/matrix/end = matrices[k]
+			var/clear_from = clear
+			var/layer_from = layer
+			var/time = (k == 2 ? first : each) / parts
+			for (var/part = 1 to parts)
+				var/done = part / parts
+				if (alphas)
+					clear = clear_from + (alphas[k] - clear_from) * done
+				if (layers)
+					layer = layer_from + (layers[k] - layer_from) * done
+				var/matrix/M = end
+				if (part < parts)
+					M = matrix(begin.a + (end.a - begin.a) * done, begin.b + (end.b - begin.b) * done, begin.c + (end.c - begin.c) * done, begin.d + (end.d - begin.d) * done, begin.e + (end.e - begin.e) * done, begin.f + (end.f - begin.f) * done)
+				n++
+				if (n == 2)
+					animate(thing, transform = M, icon_state = states[n], alpha = clear, layer = layer, time = time)
+				else
+					animate(transform = M, icon_state = states[n], alpha = clear, layer = layer, time = time)
 		return
 	if (alphas)
 		thing:alpha = alphas[1]

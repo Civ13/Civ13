@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Solid models of furniture and stage gear, drawn from sixteen sides for the 2.5D view.
+"""Solid models of furniture and stage gear, drawn from every side for the 2.5D view.
 
 A thing with a single picture always faces the camera when the view turns. Each one
 here is a small solid instead, one cube to a pixel, coloured from the thing's own
-picture, and is drawn from every 22.5 degrees. Number 0 is the thing facing south,
-seen from the south; each step turns it counterclockwise as seen from above. The
-ground is squashed to five eighths of its depth and heights keep their size.
+picture, and is drawn from 16, 32 or 64 sides: the farther it reaches, the more, so
+that no part of it moves over 3 pixels from one to the next. Number 0 is the thing
+facing south, seen from the south; each step turns it counterclockwise as seen from
+above. The ground is squashed to five eighths of its depth and heights keep their size.
 
 x runs east, y away from the front (south) and z up. A model stands in a 32 pixel tile.
 
-  python3 tests/sprites/create_solid_models.py icons/obj/tilt_models.dmi --list models.json
+  python3 tests/sprites/create_solid_models.py icons/effects/tilt_models.dmi --list models.json
 """
 from __future__ import annotations
 
@@ -24,7 +25,9 @@ import numpy as np
 from PIL import Image, PngImagePlugin
 
 ROOT = Path(__file__).resolve().parents[2]
-STEPS, SQUASH, TILE = 16, 0.625, 32
+SQUASH, TILE = 0.625, 32
+SIDES, MOST = (16, 32, 64), 3  # how many pictures all the way round there can be, and the most pixels anything moves between two
+SIZE, FOOT = (48, 96), 16  # of one picture, and how far up it the middle of the tile's floor is
 FINE, SPOTS = 4, 6  # the picture is drawn FINE times as large first, with SPOTS x SPOTS points to each cube face
 
 INK, STEEL, DARK, CASE = (20, 20, 26), (96, 100, 112), (34, 34, 42), (40, 40, 49)
@@ -176,12 +179,19 @@ class Solid:
             out.append((points, repeat(self.c[..., :3]), way, repeat(self.out)))
         return out
 
-    def views(self, size, foot):
-        """-> its sixteen pictures, size x size, the middle of the tile's floor at size / 2 across and foot up."""
-        faces, big = self.faces(), size * FINE
-        return [self.view(faces, step * 2 * math.pi / STEPS, size, big, foot) for step in range(STEPS)]
+    def sides(self):
+        """-> how many pictures it needs, by how far it reaches from the middle of its tile."""
+        _, y, x = np.nonzero(self.c[..., 3])
+        reach = np.hypot(np.abs(x + self.x + 0.5 - TILE / 2) + 0.5, np.abs(y + self.y + 0.5 - TILE / 2) + 0.5).max()
+        return next((n for n in SIDES if 2 * math.pi * reach / n <= MOST), SIDES[-1])
 
-    def view(self, faces, angle, size, big, foot):
+    def views(self, size, foot):
+        """-> its pictures from every side, size = (width, height), the middle of the tile's floor at width / 2 across and foot up."""
+        faces, sides = self.faces(), self.sides()
+        return [self.view(faces, step * 2 * math.pi / sides, size, foot) for step in range(sides)]
+
+    def view(self, faces, angle, size, foot):
+        (wide, high), across_fine, up_fine = size, size[0] * FINE, size[1] * FINE
         cos, sin = math.cos(angle), math.sin(angle)
         across, up, away, colour = [], [], [], []
         for (x, y, z), shade, way, bend in faces:
@@ -197,15 +207,15 @@ class Solid:
                 square = np.where(bend.any(axis=1), around, square)[:, None]
             colour.append(shade * (1.05 if way is None else 0.74 + 0.26 * square))
         across, up, away, colour = (np.concatenate(part) for part in (across, up, away, colour))
-        column, row = np.floor((across + size / 2) * FINE).astype(int), np.floor((size - foot - up) * FINE).astype(int)
-        inside = (column >= 0) & (row >= 0) & (column < big) & (row < big)
+        column, row = np.floor((across + wide / 2) * FINE).astype(int), np.floor((high - foot - up) * FINE).astype(int)
+        inside = (column >= 0) & (row >= 0) & (column < across_fine) & (row < up_fine)
         if not inside.all():
-            raise ValueError(f"the model does not fit {size} x {size}: across {across.min():.0f} to {across.max():.0f}, up {up.min():.0f} to {up.max():.0f}")
+            raise ValueError(f"the model does not fit {wide} x {high}: across {across.min():.0f} to {across.max():.0f}, up {up.min():.0f} to {up.max():.0f}")
         order = np.argsort(-away, kind="stable")  # the nearest is drawn last
-        fine = np.zeros((big, big, 4), np.float32)
+        fine = np.zeros((up_fine, across_fine, 4), np.float32)
         fine[row[order], column[order]] = np.concatenate((np.minimum(colour[order], 255), np.full((len(order), 1), 255, np.float32)), axis=1)
         # Each pixel takes one of the colours under it, the one nearest to their average, so that edges stay sharp.
-        cells = fine.reshape(size, FINE, size, FINE, 4).swapaxes(1, 2).reshape(size, size, FINE * FINE, 4)
+        cells = fine.reshape(high, FINE, wide, FINE, 4).swapaxes(1, 2).reshape(high, wide, FINE * FINE, 4)
         there = cells[..., 3] > 0
         count = there.sum(-1)
         mean = (cells[..., :3] * there[..., None]).sum(2) / np.maximum(count, 1)[..., None]
@@ -215,7 +225,7 @@ class Solid:
         shown = np.pad(drawn, 1)
         rim = drawn & ~(shown[:-2, 1:-1] & shown[2:, 1:-1] & shown[1:-1, :-2] & shown[1:-1, 2:])
         pick[rim] *= 0.62  # the dark outline the game's pictures have
-        out = np.zeros((size, size, 4), np.uint8)
+        out = np.zeros((high, wide, 4), np.uint8)
         out[..., :3], out[..., 3] = np.where(drawn[..., None], pick, 0), np.where(drawn, 255, 0)
         return Image.fromarray(out, "RGBA")
 
@@ -567,19 +577,22 @@ THINGS = {
 ON_ITS_WALL = {"light_tube"}
 
 
-def pictures(name, size=96, foot=24):
-    views = THINGS[name][0]().views(size, foot)
-    return views[STEPS // 2:] + views[:STEPS // 2] if name in ON_ITS_WALL else views
+def pictures(name):
+    views = THINGS[name][0]().views(SIZE, FOOT)
+    half = len(views) // 2
+    return views[half:] + views[:half] if name in ON_ITS_WALL else views
 
 
-def dmi_bytes(size, rows):
-    """-> an icon file of one-direction states, "<name>-0" to "<name>-15", a row of pictures to a thing."""
-    sheet = Image.new("RGBA", (size * STEPS, size * len(rows)))
-    text = ["# BEGIN DMI", "version = 4.0", f"\twidth = {size}", f"\theight = {size}"]
-    for row, (name, views) in enumerate(rows.items()):
-        for step, view in enumerate(views):
-            sheet.paste(view, (step * size, row * size))
-            text += [f'state = "{name}-{step}"', "\tdirs = 1", "\tframes = 1"]
+def dmi_bytes(size, things):
+    """-> an icon file of one-direction states, "<name>-0" and up for the pictures of each of things."""
+    wide, high = size
+    shots = [(f"{name}-{step}", view) for name, views in things.items() for step, view in enumerate(views)]
+    columns = math.ceil(math.sqrt(len(shots) * high / wide))
+    sheet = Image.new("RGBA", (wide * columns, high * math.ceil(len(shots) / columns)))
+    text = ["# BEGIN DMI", "version = 4.0", f"\twidth = {wide}", f"\theight = {high}"]
+    for at, (state, view) in enumerate(shots):
+        sheet.paste(view, (at % columns * wide, at // columns * high))
+        text += [f'state = "{state}"', "\tdirs = 1", "\tframes = 1"]
     info = PngImagePlugin.PngInfo()
     info.add_text("Description", "\n".join([*text, "# END DMI", ""]), zip=True)
     out = io.BytesIO()
@@ -592,7 +605,7 @@ def main():
     parser.add_argument("icon", type=Path, help="the icon file to write")
     parser.add_argument("--list", type=Path, help="also write which type and icon_state each model stands for")
     args = parser.parse_args()
-    args.icon.write_bytes(dmi_bytes(96, {name: pictures(name) for name in THINGS}))
+    args.icon.write_bytes(dmi_bytes(SIZE, {name: pictures(name) for name in THINGS}))
     if args.list:
         args.list.write_text(json.dumps({name: {"type": path, "icon_state": state} for name, (_, path, state) in THINGS.items()}, indent=2) + "\n")
 
