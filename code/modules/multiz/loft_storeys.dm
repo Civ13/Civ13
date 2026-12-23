@@ -1646,6 +1646,9 @@ var/global/list/loft_treads = null
 	dy -= step_y
 	if (!time || (!dx && !dy))
 		return
+	// In a craft's swing or a turned or tilted view it is drawn as a step on the ground is.
+	if (step_lag_drawn(dx, dy, time))
+		return
 	pixel_x = base_x + dx
 	pixel_y = base_y + dy
 	animate(src, pixel_x = base_x, pixel_y = base_y, time = time)
