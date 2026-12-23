@@ -1576,6 +1576,10 @@ SUITES = {
     'stone_brazier': {'files': ('tests/stone_brazier/test_stone_brazier_disposal.py',),
         'paths': ('tests/stone_brazier/',), 'shared_paths': (
             'code/modules/1713/siege/fire.dm',)},
+    'brazier_boil': {'files': ('tests/brazier_boil/test_brazier_boil.py',),
+        'paths': ('tests/brazier_boil/', 'code/game/objects/structures/kitchen/small_pot_boil.dm'),
+        'shared_paths': ('code/modules/1713/siege/fire.dm',
+            'code/modules/1713/machinery/engines/heatsource.dm')},
     # Showcase room templates parsed with the runtime reader's rules; no BYOND runtime.
     'showcase_rooms': {'files': ('tests/showcase_rooms/test_templates.py',),
         'paths': ('tests/showcase_rooms/', 'maps/zones/showcase/',
