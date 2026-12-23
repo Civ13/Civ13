@@ -42,7 +42,7 @@
 	return FALSE
 
 /obj/map_metadata/nomads/outbreak/lobby_returns(mob/new_player/lobby)
-	return outbreak() ? outbreak().come_back(lobby) : FALSE
+	return outbreak() ? (outbreak().come_back(lobby) || outbreak().ask_who(lobby)) : FALSE
 
 /obj/map_metadata/nomads/outbreak/late_spawn_refusal(mob/new_player/lobby, rank)
 	. = ..()
@@ -53,7 +53,7 @@
 
 /// Someone new starts in a house in one of the middle towns.
 /obj/map_metadata/nomads/outbreak/join_spot(mob/living/human/H)
-	return outbreak()?.starting_place()
+	return outbreak()?.starting_place(H.survivor ? outbreak_occupations()[H.survivor.occupation]["places"] : null)
 
 // ---------------------------------------------------------------- the role
 
@@ -64,11 +64,10 @@
 /datum/job/civilian/civnomad/survivor/equip(mob/living/human/H, starter_kit_owner)
 	if (!H)
 		return FALSE
-	var/clothes = pick(/obj/item/clothing/under/modern1, /obj/item/clothing/under/modern2, /obj/item/clothing/under/modern3, /obj/item/clothing/under/modern4, /obj/item/clothing/under/modern7, /obj/item/clothing/under/modern8)
-	H.equip_to_slot_or_del(new clothes(H), slot_w_uniform)
-	H.equip_to_slot_or_del(new /obj/item/clothing/shoes/leather(H), slot_shoes)
-	H.equip_to_slot_or_del(new /obj/item/weapon/storage/backpack/satchel(H), slot_back)
+	var/datum/outbreak_choice/choice = outbreak()?.taken_choice(H.client?.owner_key() || starter_kit_owner)
 	H.make_nomad()
+	H.outbreak_become(choice?.occupation, choice ? choice.traits : list())
+	H.outbreak_outfit()
 	give_random_name(H)
 	H.add_note("Role", "You are a <b>Survivor</b>. Find water, food and somewhere to sleep. When you log out, your character leaves after a minute and is back in the same spot when you return.")
 	H.apply_birth_chart()

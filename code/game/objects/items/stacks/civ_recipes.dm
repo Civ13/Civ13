@@ -186,6 +186,9 @@
 				research_allowed = TRUE
 		else if (node_req && map)
 			research_allowed = map.is_node_done(research_faction, node_req)
+			if (!research_allowed && ishuman(user))
+				var/mob/living/human/survivor = user
+				research_allowed = survivor.outbreak_knows(node_req)
 		else
 			research_allowed = is_basic_crafting_recipe(i[3])
 		var/material_allowed = i[1] == "[type]/"

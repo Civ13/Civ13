@@ -17,6 +17,12 @@
 #define OUTBREAK_WOOD_ROOF 1
 #define OUTBREAK_CONCRETE_ROOF 2
 
+// What happened to a building before anybody came (outbreak/buildings.dm).
+#define OUTBREAK_LOCKED 1
+#define OUTBREAK_ALARMED 2
+/// Survivors held it, and it is full of what they gathered.
+#define OUTBREAK_HELD 4
+
 /// How one of the dead holds itself (outbreak/walker.dm).
 #define WALKER_STANDING 0
 #define WALKER_DOWN 1 // knocked over or climbing down: gets up at up_at

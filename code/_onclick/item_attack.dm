@@ -52,6 +52,9 @@ avoid code duplication. This includes items that may sometimes act as a standard
 	// A plug-in adapter fits an appliance that runs on one current only (power_strips.dm).
 	if (power_adapter_attackby(src, A, user))
 		return TRUE
+	// Sewing and salvage in an Outbreak world (outbreak/workshop.dm).
+	if (outbreak_work_on(src, A, user))
+		return TRUE
 	resolved = A.attackby(src, user, icon_x, icon_y)
 	if (resolved)
 		return TRUE
@@ -124,6 +127,8 @@ avoid code duplication. This includes items that may sometimes act as a standard
 		return FALSE
 	if (M == user && user.a_intent != I_HARM)
 		return FALSE
+	if (outbreak_truce(user, M))
+		return FALSE
 	if (user.pacifist)
 		to_chat(src, "<font color='yellow'><big><b>I don't want to fight!</b></big></font>")
 		return FALSE
@@ -149,6 +154,9 @@ avoid code duplication. This includes items that may sometimes act as a standard
 	// Only a funded Push shortens this swing's cooldown, never an automatic reaction.
 	user.setClickCooldown(effort > 1 && cooldownw > 0 ? max(1, round(cooldownw * 0.8)) : cooldownw)
 	user.do_attack_animation(M)
+	if (ishuman(user))
+		var/mob/living/human/swinger = user
+		swinger.outbreak_swing(src)
 	var/hit_zone = M.resolve_item_attack(src, user, target_zone)
 	if (hit_zone)
 		apply_hit_effect(M, user, hit_zone, effort)

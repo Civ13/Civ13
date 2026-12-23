@@ -941,6 +941,10 @@ var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its 
 	var/obj/structure/S = A
 	return TILT_STOREY - 34 - (istype(S) ? S.tilt_lower : 0)
 
+/// Returns whether A is left out for the player: it goes with the wall or ceiling it hangs on, and a lamp hung under a floor is not seen from above.
+/datum/free_view/proc/left_out(atom/A, turf/T)
+	return reader && (wall_gone(A, T) || ceiling_gone(A, T) || (tilt_hang(A) && floor_hides(A, T)))
+
 /// Returns whether A hangs on a wall that is cut away for the player.
 /datum/free_view/proc/wall_gone(obj/A, turf/T)
 	if (!isobj(A) || A.density || (!site_parts(T) && !tilt_wall_light(A)))

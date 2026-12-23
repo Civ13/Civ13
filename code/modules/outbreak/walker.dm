@@ -7,6 +7,7 @@
 // when not (walker_attack.dm).
 
 /mob/living/simple_animal/hostile/human/zombie/walker
+	should_save = FALSE
 	name = "corpse"
 	desc = "A walking corpse."
 	faction = "zombie"
@@ -38,7 +39,6 @@
 
 /mob/living/simple_animal/hostile/human/zombie/walker/New()
 	..()
-	should_save = FALSE
 	var/datum/outbreak/O = outbreak()
 	if (!O)
 		return
@@ -71,6 +71,12 @@
 
 /mob/living/simple_animal/hostile/human/zombie/walker/limb_updates()
 	return
+
+/mob/living/simple_animal/hostile/human/zombie/walker/examine(mob/user)
+	..()
+	var/obj/item/left_in = once ? null : locate() in src
+	if (left_in)
+		to_chat(user, SPAN_WARNING("\A [left_in] sticks out of its back."))
 
 /mob/living/simple_animal/hostile/human/zombie/walker/Destroy()
 	outbreak()?.dead.walkers -= src

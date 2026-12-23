@@ -2,6 +2,7 @@
 // and changed in play from Admin > Outbreak Settings.
 
 /datum/outbreak_settings
+	should_save = FALSE
 	/// How fast the dead come: "shamblers", "fast shamblers", "sprinters" or "mixed" (shamblers of both kinds).
 	var/speed = "mixed"
 	/// How hard they hit people and doors: "weak", "normal" or "superhuman".
@@ -20,6 +21,12 @@
 	var/infection_days = 3
 	/// How many of the dead there are, as a share of the usual.
 	var/numbers = 1
+	/// How much is left to find, as a share of the usual.
+	var/loot = 1
+	/// Whether people grow tired and have to sleep: "yes" or "no".
+	var/sleep = "yes"
+	/// Whether survivors can hurt each other: "yes" or "no".
+	var/fighting = "yes"
 
 /// Returns every setting a host may change as name -> list(what it is called, choices); choices is null for a number.
 /datum/outbreak_settings/proc/choices()
@@ -32,7 +39,10 @@
 		"hearing" = list("Hearing of the dead", list("poor", "normal", "pinpoint")),
 		"infection" = list("What infects", list("bites and wounds", "bites only", "everyone", "nothing")),
 		"infection_days" = list("Game days an infection takes to kill (0 for never)", null, 0, 30),
-		"numbers" = list("How many dead (1 is the usual)", null, 0, 5))
+		"numbers" = list("How many dead (1 is the usual)", null, 0, 5),
+		"loot" = list("How much is left to find (1 is the usual)", null, 0.1, 4),
+		"sleep" = list("People need sleep", list("yes", "no")),
+		"fighting" = list("Survivors can hurt each other", list("yes", "no")))
 
 /// Sets name to value when that is one of its choices. Returns TRUE when it was set.
 /datum/outbreak_settings/proc/set_to(name, value)
@@ -61,7 +71,7 @@
 /client/proc/outbreak_settings()
 	set name = "Outbreak Settings"
 	set category = "Admin"
-	set desc = "Change how the dead behave in this Outbreak world."
+	set desc = "Change the rules of this Outbreak world."
 
 	if (!check_rights(R_ADMIN))
 		return

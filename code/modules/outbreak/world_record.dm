@@ -16,6 +16,7 @@
 	return world_state
 
 /datum/outbreak
+	should_save = FALSE // write_world() keeps it
 	var/folder = "map_saves/outbreak/"
 	var/datum/outbreak_settings/settings
 	var/datum/outbreak_dead/dead
@@ -35,6 +36,8 @@
 	settings.read(record?["settings"])
 	dead = new(src)
 	dead.read(record?["dead"])
+	if (islist(record?["alarms"]))
+		alarms_rung = record["alarms"]
 
 /// Returns how many game days have passed since the world began, with fractions.
 /datum/outbreak/proc/days()
@@ -50,7 +53,8 @@
 	return write_record("[folder]world.json", list(
 		"began" = began_at,
 		"settings" = settings.record(),
-		"dead" = dead.record()))
+		"dead" = dead.record(),
+		"alarms" = alarms_rung))
 
 /// Writes record to path. The new file is whole before the old one is touched. Returns TRUE when the disk took it.
 /datum/outbreak/proc/write_record(path, list/record)
@@ -87,6 +91,9 @@
 	watch_people()
 	dead.work()
 	work_infection()
+	work_alarms()
+	work_foul_air()
+	work_condition()
 	if (world.time > next_write)
 		write_world()
 

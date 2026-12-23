@@ -143,6 +143,7 @@ class Harness:
         human=(ROOT/'code/game/mob/living/carbon/human/human_helpers.dm').read_text(encoding='utf-8-sig')
         discomfort=A.project(human,'/mob/living/human/proc/bed_sleep_discomfort','src',self.env,method=True)
         self.env['bed_sleep_discomfort']=lambda:discomfort(actor)
+        self.env.update(outbreak_sleep_problem=lambda:None, survivor=None)  # not an Outbreak world
         bed_rules=(ROOT/'code/modules/persistence/bed_return.dm').read_text(encoding='utf-8-sig')
         bed_rules=bed_rules.replace('2 MINUTES','2 * MINUTES').replace('10 SECONDS','10 * SECONDS')
         self.env['saved_bed_sleep_delay']=A.project(bed_rules,'/mob/living/human/proc/saved_bed_sleep_delay','',self.env)
