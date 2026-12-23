@@ -90,7 +90,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 	..()
 	out_mice = list()
 	mouse_nest_list |= src
-	if (isnull(last_settle))
+	if (isnull(last_settle) && !restoring) // after_load() stamps a restored one
 		last_settle = trap_minutes_text(trap_now_minutes())
 	population = clamp(population, 0, max_population())
 	update_icon()
