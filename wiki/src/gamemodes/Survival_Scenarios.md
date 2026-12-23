@@ -26,6 +26,8 @@ The Wasteland starts quiet, but **nuclear strikes** arrive between about **2 and
 
 ## Zombies (Pioneers Wasteland II)
 
+This is about the wasteland round. In [Outbreak](Outbreak.md), the shared county of the dead, a bite has no cure.
+
 - A zombie bite can **infect** you. **Potassium iodide** cures the infection, so keep some in your medical supplies.
 - Zombies can rise from corpses. **Remove the head** from a body to stop it coming back.
 - Fortify a building early and keep watch at night.
