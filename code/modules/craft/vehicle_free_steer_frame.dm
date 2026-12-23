@@ -451,6 +451,10 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 				var/list/base = vehicle_tilt_base(A, steer_drawn ? steer_drawn[A] : null, steer_drawn_set)
 				var/sx = A.x * world.icon_size + A.step_x + base[1] - px
 				var/sy = A.y * world.icon_size + A.step_y + base[2] - py
+				var/list/middle = A.deck_picture_middle() // wider than a tile (1713/sawmill_facing.dm)
+				if (middle)
+					sx += middle[1]
+					sy += middle[2]
 				now[A] = list(round(sx * cos_t + sy * sin_t - sx, 1), round(-sx * sin_t + sy * cos_t - sy, 1))
 	var/list/was = steer_drawn || list()
 	// Parts that turn with the floor keep the transform they had before the turn, to go back to.

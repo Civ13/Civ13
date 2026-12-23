@@ -1669,6 +1669,8 @@ A **weather vane** reads the wind on its own spot. Build one by your harbour or 
 | Close to the wind, about 40 to 70 degrees off it (northern wind, heading north-east): **close-hauled** | About 2.5 times slower. This is as close to the wind as any sail will go |
 | Within about 40 degrees of the wind (northern wind, heading north): **in irons** | Her sails luff and she barely drifts. To go upwind, **tack**: sail close-hauled on one side of the wind, then turn across it and sail close-hauled on the other |
 
+A ship pointing into the wind turns out of it by her rudder while she drifts, and gathers speed as soon as she is more than about 40 degrees off it. She needs open water all round to come right about: beside a shore or a pier she turns halfway and holds there, and the helm is told she has no room.
+
 A stronger wind is faster. A gale is the quickest, and with no wind at all sails barely move. A storm overhead blows a gale. These rules apply to outrigger canoes under sail, sailing ships and the sails on a hull you build yourself. If you need to go upwind, oars or an engine are the reliable choice.
 
 ## Currents and swell under way

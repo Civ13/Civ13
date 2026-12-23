@@ -16,7 +16,6 @@
 // Paces are tiles a second along her heading.
 // ============================================================
 
-#define SEA_LUFF_TOLD 600      // Deciseconds before the crew are told again that her sails luff.
 #define SEA_BY_EYE 45          // Degrees a heading steered by eye, with no instrument, is known to.
 #define SEA_PRECISION_KEPT 50  // Deciseconds a search for instruments aboard holds good.
 
@@ -132,7 +131,7 @@
 	if (now == luffing)
 		return
 	luffing = now
-	if (!now || anchored || speed <= 0 || (isnum(luff_told) && world.time < luff_told + SEA_LUFF_TOLD))
+	if (!now || anchored || speed <= 0 || (isnum(luff_told) && world.time < luff_told + SEA_HELM_TOLD))
 		return
 	luff_told = world.time
 	crew_message(SPAN_WARNING("Her sails start to luff: she points too close to the wind."))
@@ -143,6 +142,5 @@
 		return
 	crew_message(SPAN_NOTICE("She loses way and no longer answers her rudder."))
 
-#undef SEA_LUFF_TOLD
 #undef SEA_BY_EYE
 #undef SEA_PRECISION_KEPT
