@@ -95,7 +95,6 @@
 	work_infection()
 	work_utilities()
 	work_alarms()
-	work_car_alarms()
 	work_cars()
 	work_foul_air()
 	work_condition()

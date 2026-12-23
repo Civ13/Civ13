@@ -127,7 +127,7 @@
 
 /obj/structure/outbreak_car
 	name = "car"
-	desc = "A car, left where it stood."
+	desc = "A parked car."
 	icon = 'icons/obj/vehicles/vehicleparts.dmi'
 	icon_state = ""
 	density = TRUE

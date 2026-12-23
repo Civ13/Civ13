@@ -78,7 +78,7 @@
 			return TRUE
 		return FALSE
 	if (istype(tool, /obj/item/weapon/reagent_containers/glass) && istype(A, /obj/structure/vehicleparts/frame))
-		return outbreak_siphon(tool, A, user)
+		return vehicle_siphon(tool, A, user)
 	if (!isobj(A) || !tool.tool_flags)
 		return FALSE
 	var/list/entry = outbreak_salvage_of(A)

@@ -1707,11 +1707,30 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	qdel(Z)
 	A.alarmed = TRUE
 	A.ignition = IGNITION_KEY
+	A.engine.on = FALSE
 	A.break_in()
-	check(A in O.cars_ringing, "its alarm goes off when somebody breaks in")
+	check(A.alarm_ringing(), "its alarm goes off when somebody breaks in")
 	A.ignition = IGNITION_WIRED
-	O.work_car_alarms()
-	check(!(A in O.cars_ringing), "until its wires are joined")
+	A.engine.on = TRUE
+	A.ring_alarm()
+	check(!A.alarm_ringing(), "until its engine runs")
+	A.engine.on = FALSE
+	A.battery_charge = 60
+	var/obj/item/weapon/wirecutters/cutters = new(H)
+	for (var/obj/item/weapon/key/one as anything in keys_on(H))
+		qdel(one)
+	A.ignition = IGNITION_KEY
+	A.alarm_until = 0
+	F.alarm_attackby(cutters, H)
+	var/obj/structure/vehicleparts/frame/under = locate() in H.loc
+	H.a_intent = I_HELP
+	H.put_in_any_hand_if_possible(cutters)
+	check(under.alarm_attackby(cutters, H) && !A.alarmed && A.alarm_ringing() && (locate(/obj/item/car_alarm) in H.contents + H.loc.contents), "it is cut out from inside, and rings when a thief does it (out [!A.alarmed], ringing [A.alarm_until - world.time], key [A.key_access(H)], battery [A.battery_charge])")
+	var/obj/item/car_alarm/spare = locate() in H.contents + H.loc.contents
+	A.alarm_until = 0
+	check(under.alarm_attackby(spare, H) && A.alarmed && QDELETED(spare), "and wired in again")
+	A.alarmed = FALSE
+	A.ignition = IGNITION_WIRED
 
 	// The ground goes and comes back.
 	D.wheel.secondary_attack_self(H)
@@ -1821,7 +1840,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	V.turn_to(bearing, 60)
 	sleep(35)
 
-/// For a real client to look at (tests/outbreak/README.md): cars in the 2.5D view, untouched, real and with somebody in them.
+/// For a real client to look at (docs/outbreak.md): cars in the 2.5D view, untouched, real and with somebody in them.
 /datum/outbreak_probe/proc/look_cars()
 	var/client/player = viewer()
 	if (!player)
@@ -1861,7 +1880,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	turn_view(H, 40)
 	picture("seated40")
 
-/// For a real client to look at (README): a street, a house, a highway and the dead, tilted.
+/// For a real client to look at (docs/outbreak.md): a street, a house, a highway and the dead, tilted.
 /datum/outbreak_probe/proc/look()
 	var/datum/outbreak/O = outbreak()
 	var/datum/ground_source/outbreak/county = streamed_ground.source

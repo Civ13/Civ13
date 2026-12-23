@@ -91,7 +91,11 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   (`look_ledges()`), to hide the feet of what stands behind it. A tile with things lying on it is left out.
 - The client's pointer goes by the unbent ground. For what lies on a hill, `hill_pointed()` works the tile out from the heights,
   for clicks, drags and the name label.
-- A vehicle lies on the ground like the pictures there, and so do its roof and turret (`vehicles.dm`). Seats, fuel tanks and
+- Cars and trucks stand up (`vehicles_raised.dm`): a frame's lid is lifted to the height of the hood or the roof, and its outer
+  walls are faces from `icons/effects/tilt_cars.dmi`, which `tests/sprites/create_car_sides.py` draws and the car's paint
+  colours. A side without a wall is a gap. Whoever sits in one sees it without roof and glass. A car that isn't a vehicle yet
+  (`outbreak/cars.dm`) answers `tilt_car_look()` with the same list.
+- Any other vehicle lies on the ground like the pictures there, and so do its roof and turret (`vehicles.dm`). Seats, fuel tanks and
   crew under a vehicle's roof lie with it, since `TILT_PLANE` would show them through the roof.
 - While a vehicle's turn is drawn (`craft/turn_swing.dm`), the solid things that turn with it are turned about their tile's
   middle by their foot only (`swinging.dm`), and so are those on a ship that leans on her course. The walls, upper decks

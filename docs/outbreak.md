@@ -2,8 +2,8 @@
 
 A persistent survival mode after an outbreak: one shared county of towns, villages, farms and woods, 16,320 x 16,320
 tiles on one z level. Everybody plays in the same world, and it goes on over restarts. It is being built in parts; what
-is here now is the county, its towns, the dead, loot and homes, survivors and the decline of the county, and the saving
-of all of it. The map is not in the vote or the launcher.
+is here now is the county, its towns, the dead, loot and homes, survivors, cars and the decline of the county, and the
+saving of all of it. The map is not in the vote or the launcher.
 
 The code is in `code/modules/outbreak/`, its settings in `code/__defines/outbreak.dm`, its map marker in
 `maps/outbreak/outbreak.dmm`, its probe in `tests/outbreak/`. The ground is [streamed](streamed-ground.md): it exists
@@ -113,6 +113,21 @@ other map). It is written down with the person.
 - `outbreak_work_on()` is the one hook in `resolve_attackby()` for sewing and salvage.
 - The host may turn off sleep and fighting between survivors (Admin > Outbreak Settings).
 
+## Cars
+
+`cars.dm` places cars, trucks and vans: on drives, in car parks, along the streets and on the highway verges (`block_plan.dm`
+`park()`, `county.dm` `leave_cars()`). Nearly all of them stand as `/obj/structure/outbreak_car`, one light object a tile with
+the picture of the car it stands for. The first touch, or a vehicle about to drive into it, makes it the real vehicle
+(`outbreak_wake_cars()`), always the same one for its place: kind, paint, plate, fuel, battery, wear, key and alarm come from
+the seed. A real vehicle is written down whole with the square its axis stands on ([streamed ground](streamed-ground.md)).
+
+- **Keys** (`driving.dm`). A car needs the key with its door code. It lies in the house the car belongs to, in the car, or on
+  one of the dead. Without it, Burglars and people who know some electrics and mechanics can join the wires.
+- **Noise.** Engines, horns and alarms call `outbreak_noise()`. A faster gear is heard further.
+- **Hitting the dead** hurts the car too (`outbreak_hit()`): glass, lamps, tyres and the plates in front. A crowd stops a car in
+  first gear.
+- **In a car** the dead can't reach you until they have broken the glass or beaten in a door (`beat_car()`).
+
 ## The decline
 
 What the days do to the county. Nearly all of it is worked out from the seed and `days()`, so little is saved.
@@ -150,5 +165,5 @@ as `.bad`. A restart writes the ground, the people and the world, and says so wh
     python3 tests/outbreak/run.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
 
 `county` checks the towns, roads and starting places and that untouched ground writes nothing; `people` checks leaving,
-returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `survivors` checks trades, condition, sleep, books, clothes and salvage; `decline` checks power, water, generators, growth, fire, weather and events. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
+returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `survivors` checks trades, condition, sleep, books, clothes and salvage; `decline` checks power, water, generators, growth, fire, weather and events; `cars` checks the county's cars, keys, driving, alarms and that they come back; `hits` checks what a vehicle does to who it hits. `look` and `look_cars` are for a real client: they wait for a player and turn the tilted view. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
 --params draw=1` also writes the middle town as letters.

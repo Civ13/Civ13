@@ -1735,6 +1735,7 @@
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_inspection.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_joints.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_field_strip.dm"
+#include "code\modules\1713\machinery\modular_vehicles\vehicle_theft.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_tipping.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_repair_outlines.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_conversions.dm"

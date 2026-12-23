@@ -1,21 +1,15 @@
 // Driving in the Outbreak world (docs/outbreak.md): starting a car without its
-// key, what the dead hear of it, hitting them, emptying its tank and the car
-// alarm. The horn, heater and radio work on every map.
+// key, what the dead hear of it and hitting them. The horn and heater work on
+// every map, as do car alarms and emptying a tank (vehicle_theft.dm).
 
 /// How far a running engine is heard standing, and how much further for each gear.
 #define ENGINE_REACH 9
 #define ENGINE_REACH_GEAR 5
 #define HORN_REACH 45
-#define CAR_ALARM_REACH 45
-#define CAR_ALARM_FOR (40 SECONDS)
-#define SIPHON_TIME (5 SECONDS)
-#define SIPHON_LITRES 10
 
 /obj/structure/vehicleparts/axis
 	/// Whether it needs a key to start: IGNITION_FREE and so on.
 	var/ignition = IGNITION_FREE
-	/// TRUE for a car whose alarm goes off when somebody breaks into it.
-	var/alarmed = FALSE
 	var/tmp/heater_on = FALSE
 	/// world.time its engine or horn may next be told of.
 	var/tmp/next_engine_noise = 0
@@ -80,7 +74,7 @@
 		to_chat(H, SPAN_WARNING("The wires spark and the starter only coughs."))
 		return FALSE
 	ignition = IGNITION_WIRED
-	to_chat(H, SPAN_NOTICE("The right two. Anybody can start \the [src] now."))
+	to_chat(H, SPAN_NOTICE("You find the right two. \The [src] starts without a key now."))
 	return TRUE
 
 // ---------------------------------------------------------------- what is heard
@@ -120,29 +114,9 @@
 	outbreak_noise(src, HORN_REACH)
 	return null
 
-/// Sets off the alarm of this car, when it has one and the battery to ring it.
-/obj/structure/vehicleparts/axis/proc/break_in()
-	if (!alarmed || !streamed_ground || battery_charge <= 0)
-		return
-	alarmed = FALSE
-	battery_charge = max(0, battery_charge - 15)
-	visible_message(SPAN_DANGER("The alarm of \the [src] goes off!"))
-	outbreak()?.cars_ringing[src] = world.time + CAR_ALARM_FOR
-
 /datum/outbreak
-	/// Car whose alarm rings -> world.time it stops.
-	var/list/cars_ringing = list()
 	/// world.time running engines are next looked for.
 	var/next_engines = 0
-
-/// Lets car alarms ring. Called every second.
-/datum/outbreak/proc/work_car_alarms()
-	for (var/obj/structure/vehicleparts/axis/A as anything in cars_ringing)
-		if (QDELETED(A) || !A.loc || world.time > cars_ringing[A] || A.ignition == IGNITION_WIRED)
-			cars_ringing -= A
-		else if (world.time % 30 < 10)
-			playsound(get_turf(A), 'sound/effects/border_alarm.ogg', 70, FALSE, 25)
-			dead.noise(get_turf(A), CAR_ALARM_REACH)
 
 // ---------------------------------------------------------------- hitting people and the dead
 
@@ -230,33 +204,6 @@
 		visible_message(SPAN_DANGER("[src] tears \the [F] open!"))
 		F.axis?.break_in()
 
-// ---------------------------------------------------------------- the tank
-
-/// Hook of outbreak_work_on(): H holds an open vessel to car frame F. Returns TRUE when they emptied its tank into it, or tried.
-/proc/outbreak_siphon(obj/item/weapon/reagent_containers/glass/vessel, obj/structure/vehicleparts/frame/F, mob/living/human/H)
-	var/obj/item/weapon/reagent_containers/tank = F.axis?.engine?.fueltank
-	if (!tank?.reagents || get_turf(tank) != get_turf(F) || !vessel.reagents)
-		return FALSE
-	var/room = vessel.reagents.maximum_volume - vessel.reagents.total_volume
-	if (room < 1)
-		return FALSE // a full can is poured in
-	if (vessel.reagents.total_volume >= 1 && vessel.reagents.get_master_reagent_id() != tank.reagents.get_master_reagent_id())
-		return FALSE
-	if (F.axis.engine.on)
-		to_chat(H, SPAN_WARNING("Switch the engine off first."))
-		return TRUE
-	if (tank.reagents.total_volume < 0.5)
-		to_chat(H, SPAN_WARNING("The tank of \the [F.axis] is dry."))
-		return TRUE
-	H.visible_message(SPAN_NOTICE("[H] runs a tube from the tank of \the [F.axis] into \the [vessel]."), SPAN_NOTICE("You suck on a length of tube until the fuel runs into \the [vessel]."))
-	while (tank.reagents.total_volume >= 0.5 && vessel.reagents.total_volume < vessel.reagents.maximum_volume)
-		if (!do_after(H, SIPHON_TIME * (1 - 0.05 * H.outbreak_level("mechanics")), F) || QDELETED(tank) || QDELETED(vessel) || H.get_active_hand() != vessel)
-			break
-		tank.reagents.trans_to_obj(vessel, SIPHON_LITRES)
-		H.outbreak_practise("mechanics", 1)
-	to_chat(H, SPAN_NOTICE("\The [vessel] holds [round(vessel.reagents.total_volume)] litres now."))
-	return TRUE
-
 // ---------------------------------------------------------------- the dashboard
 
 /// Returns the controls of a car's dashboard besides driving it.
@@ -306,7 +253,3 @@
 #undef ENGINE_REACH
 #undef ENGINE_REACH_GEAR
 #undef HORN_REACH
-#undef CAR_ALARM_REACH
-#undef CAR_ALARM_FOR
-#undef SIPHON_TIME
-#undef SIPHON_LITRES
