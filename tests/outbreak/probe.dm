@@ -436,6 +436,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	for (var/dx in -2 to 2)
 		for (var/dy in -2 to 2)
 			middle += D.count(round(C.x / GROUND_SQUARE) + dx, round(C.y / GROUND_SQUARE) + dy)
+	check(!county.dead_in(-1, 3) && !county.dead_in(streamed_ground.width / GROUND_SQUARE, 3), "there are none off the map")
 	check(middle > 60, "the middle of town is full of the dead ([middle] on 25 squares)")
 	check(!O.settings.set_to("speed", "flying") && O.settings.set_to("speed", "sprinters") && O.settings.record()["speed"] == "sprinters", "settings take their choices and nothing else")
 	O.settings.set_to("speed", "mixed")
