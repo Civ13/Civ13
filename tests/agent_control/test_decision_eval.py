@@ -50,6 +50,22 @@ class DecisionEvalTests(unittest.TestCase):
                 result, _ = run.grade(case, written(case['bad'], context), context)
                 self.assertFalse(result['pass'])
 
+    def test_the_director_shape_admits_every_good_reply_and_no_sentence(self):
+        shape = run.autopilot.director_format()['properties']
+        steps = shape['plan']['items']['anyOf']
+
+        def fits(step):
+            return isinstance(step, dict) and any(step.get('do') in one['properties']['do']['enum'] and set(one['required']) <= set(step) <= set(one['properties'])
+                                                  for one in steps)
+        named = [name for one in steps for name in one['properties']['do']['enum']]
+        self.assertEqual(sorted(named), sorted(set(run.autopilot.ACTIONS) | set(run.autopilot.SKILLS) | {'recipe'}))
+        for case in run.load_cases(surfaces=['director']):
+            _, context = run.build(case)
+            for step in json.loads(written(case['good'], context))['plan']:
+                with self.subTest(case['id'], step=step):
+                    self.assertTrue(fits(step))
+        self.assertFalse(fits('drink from river'))
+
     def test_text_that_is_not_json_is_never_valid(self):
         for case in self.cases:
             with self.subTest(case['id']):

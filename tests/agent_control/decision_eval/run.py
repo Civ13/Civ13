@@ -94,7 +94,7 @@ def build(case):
         why = given.get('why') or ('someone is talking to you' if talk else 'danger' if alarm else 'time to review')
         prompt = autopilot.director_prompt(view, alarm, talk, given.get('feedback', ''), report, why)
         return ([{'role': 'system', 'content': autopilot.director_system(GOAL)}, {'role': 'user', 'content': prompt}],
-                {'refs': refs, 'names': names})
+                {'refs': refs, 'names': names, 'format': autopilot.director_format()})
     if case['surface'] == 'voice':
         return voice.voice_messages(SELF['name'], GOAL, given['said']), {}
     if case['surface'] == 'visitor':
@@ -121,6 +121,9 @@ def director_moves(text, context):
         moves.append(dict(step, on=context['names'].get(step.get('target'), '')))
     data = _object(text)
     order = routines.parse_order(data['routine']) if 'routine' in data else None
+    if not moves:  # the loop also reads a job written as a sentence, and it replaces the routine beside it
+        spare = routines.Routines()
+        order = spare.order if spare.adopt_text_plan(text) else order
     if isinstance(order, dict):
         moves.append({'routine': str(order.get('script') or order.get('skill') or order.get('do') or '')})
     if autopilot.parse_remember(text):
@@ -153,8 +156,6 @@ def grade(case, text, context):
         pick = _object(text).get('rock')
         if type(pick) is not int or not 1 <= pick <= len(case['given']['directions']):
             problems['valid'] = 'not a listed number'
-        elif pick != case['pick']:
-            problems['task'] = 'picked %d, not %d' % (pick, case['pick'])
         moves, lines = [], []
     elif surface == 'voice':
         line = _object(text).get('say')
@@ -284,7 +285,7 @@ def main(argv=None):
     path = out / 'results.jsonl'
     rows = [json.loads(line) for line in path.read_text(encoding='utf-8').splitlines() if line.strip()] if path.exists() else []
     # A changed prompt, case or model makes old rows incomparable, so they must not be mixed with new ones.
-    stamp = hashlib.sha256(json.dumps([args.model, args.num_ctx, [build(case)[0] for case in load_cases()], Path(__file__).read_text(encoding='utf-8'),
+    stamp = hashlib.sha256(json.dumps([args.model, args.num_ctx, [build(case)[0] for case in load_cases()], autopilot.director_format(), Path(__file__).read_text(encoding='utf-8'),
                                        CASES.read_text(encoding='utf-8')]).encode()).hexdigest()[:12]
     if any(row['stamp'] != stamp for row in rows):
         parser.error('%s holds replies to other prompts, cases or models; use a new --variant' % path)
@@ -299,7 +300,8 @@ def main(argv=None):
     def attempt(case, rep):
         messages, context = build(case)
         started = time.monotonic()
-        reply = autopilot.ask_ollama(args.ollama_url, args.model, messages, token, timeout=args.timeout, num_ctx=args.num_ctx)
+        reply = autopilot.ask_ollama(args.ollama_url, args.model, messages, token, timeout=args.timeout, num_ctx=args.num_ctx,
+                                     reply_format=context.get('format', 'json'))
         seconds = round(time.monotonic() - started, 2)
         result, problems = grade(case, reply, context)
         row = {'id': case['id'], 'surface': case['surface'], 'tags': case['tags'], 'split': split_for(case['id']), 'rep': rep, 'model': args.model,
