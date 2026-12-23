@@ -453,6 +453,11 @@
 /mob/living/human/proc/crowd_lift()
 	return dance_rig && dance_rig.mode == LIMBS_DANCE && dance_rig.dance == "crowd surf" ? SURF_LAYER : 0
 
+// The shadow of somebody on raised hands lies on the floor, under those who carry them.
+/obj/effect/dance_rig/face(new_dir)
+	..()
+	shadow.layer -= dancer.crowd_lift()
+
 /// Draws somebody on raised hands over everybody on their tile until this dance ends.
 /obj/effect/dance_rig/proc/surf_above()
 	set waitfor = FALSE
