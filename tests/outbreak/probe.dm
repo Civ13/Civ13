@@ -5,6 +5,11 @@
 	streamed_width = text2num(world.params["width"]) || streamed_width
 	streamed_height = text2num(world.params["height"]) || streamed_height
 
+/// --params seed=N makes the county of an earlier run again.
+/datum/streamed_ground/read_map_record(source_path)
+	. = ..()
+	seed = text2num(world.params["seed"]) || seed
+
 var/global/datum/outbreak_probe/outbreak_probe = new
 
 /datum/outbreak_probe
@@ -193,8 +198,10 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 
 	// A person can be put into it.
 	var/list/kinds_seen = list()
-	for (var/attempt in 1 to 6)
+	for (var/attempt in 1 to 10)
 		var/turf/T = outbreak().starting_place()
+		if (world.params["start_x"])
+			T = locate(text2num(world.params["start_x"]), text2num(world.params["start_y"]), 1)
 		check(T && !T.density, "someone new gets a place in a house")
 		if (!T)
 			continue
@@ -222,6 +229,26 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 				if (!shut)
 					queue += near
 		check(out, "there is a way out of the house at [T.x],[T.y]")
+		if (!out)
+			var/list/stops = list()
+			for (var/y = T.y + 12, y >= T.y - 12, y--)
+				var/line = ""
+				for (var/x in T.x - 14 to T.x + 14)
+					var/turf/at = locate(x, y, T.z)
+					var/letter = istype(get_area(at), /area/caribbean/outbreak/indoors) ? "." : " "
+					if (at.density)
+						letter = "#"
+					else
+						for (var/obj/O in at) // any storey
+							if (istype(O, /obj/structure/simple_door))
+								letter = "+"
+							else if (O.density)
+								letter = "o"
+								if (get_dist(at, T) < 10)
+									stops["[O.type]"]++
+					line += at == T ? "@" : (letter == "." && !(at in queue) ? "?" : letter)
+				say(line)
+			say(json_encode(stops))
 		for (var/obj/structure/closet/K in range(12, T))
 			if (K.ground_stock)
 				kinds_seen["stocked"] = (kinds_seen["stocked"] || 0) + 1
@@ -3174,6 +3201,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	var/shown = 0
 	var/wide = 0
 	var/clash = 0
+	var/list/no_exit = list()
 	for (var/datum/outbreak_cell/C in county.middle_towns(3))
 		for (var/column in 1 to C.columns.len - 1)
 			for (var/row in 1 to C.rows.len - 1)
@@ -3192,6 +3220,18 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 								for (var/over_y in y to y + round(initial(path.bound_height) / 32) - 1)
 									if (over_x >= D.x2 || over_y >= D.y2 || !G.passable(G.cell(over_x, over_y)) || (G.props[G.index(over_x, over_y)] && (over_x != x || over_y != y)))
 										clash++
+					var/open_doors = 0
+					for (var/i in D.door_cells)
+						for (var/next in list(i - 1, i + 1, i - G.w, i + G.w))
+							var/x = (next - 1) % G.w + 1
+							var/y = round((next - 1) / G.w) + 1
+							if ((x < D.x1 || x > D.x2 || y < D.y1 || y > D.y2) && G.passable(G.cells[next]) && !G.blocked[next])
+								open_doors++
+					if (!open_doors)
+						no_exit[D.kind]++
+						if (shown < 4)
+							shown++
+							draw_building(G, D, list(), 2)
 					var/cut_off = cut_off(G, D)
 					if (cut_off)
 						shut[D.kind]++
@@ -3200,6 +3240,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 							draw_building(G, D, cut_off)
 				sleep(world.tick_lag)
 	say("buildings looked at: [json_encode(looked)], with a part cut off: [json_encode(shut)]")
+	check(!no_exit.len, "every building has a door that leads out: [json_encode(no_exit)]")
 	check(!shut.len, "every room of every building can be left")
 	check(wide && !clash, "tanks and wrecks lie over nothing else ([clash] tiles, [wide] of them)")
 
@@ -3230,11 +3271,11 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		return null
 
 /// Writes building D down in letters.
-/datum/outbreak_probe/proc/draw_building(datum/zombie_city_generator/G, datum/zombie_city_building/D, list/cut_off)
+/datum/outbreak_probe/proc/draw_building(datum/zombie_city_generator/G, datum/zombie_city_building/D, list/cut_off, more = 0)
 	say("[D.kind], facing [dir2text(D.facing)]; ? is cut off")
-	for (var/y = D.y2, y >= D.y1, y--)
+	for (var/y = min(D.y2 + more, G.h), y >= max(1, D.y1 - more), y--)
 		var/line = ""
-		for (var/x in D.x1 to D.x2)
+		for (var/x in max(1, D.x1 - more) to min(D.x2 + more, G.w))
 			var/i = G.index(x, y)
 			var/letter = "."
 			if (!G.passable(G.cell(x, y)))

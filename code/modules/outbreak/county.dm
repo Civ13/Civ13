@@ -842,7 +842,8 @@
 		var/datum/zombie_city_generator/block/G = block_plan(C, column, row)
 		var/list/free = list()
 		for (var/i in 1 to G.w * G.h)
-			if (G.roofs[i] == OUTBREAK_WOOD_ROOF && !G.props[i] && !G.is_door(G.cells[i]) && G.passable(G.cells[i]) && G.cells[i] != ZC_WINDOW_BROKEN)
+			// Not in a house that others have boarded up.
+			if (G.roofs[i] == OUTBREAK_WOOD_ROOF && G.tables[i] != "survivor" && !G.props[i] && !G.is_door(G.cells[i]) && G.passable(G.cells[i]) && G.cells[i] != ZC_WINDOW_BROKEN)
 				free += i
 		if (!free.len)
 			continue
