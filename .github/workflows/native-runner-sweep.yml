@@ -40,6 +40,11 @@ jobs:
       # numpy: tests/terrain_height compares the game's corner lights with the tool's.
       - name: Install Pillow and numpy
         run: timeout -k 5 120 python3 -m pip install --disable-pip-version-check Pillow==11.3.0 numpy==2.5.3
+      # tests/async_files builds the i386 stream save library, which needs 32-bit C headers.
+      - name: Install the 32-bit C toolchain
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q gcc-multilib
       # The i686 rust-g 7.1.0 build (the version of rust_g.dll) for runners that call rust_g.
       - name: Fetch rust-g 7.1.0
         run: |

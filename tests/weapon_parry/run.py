@@ -38,6 +38,13 @@ source += '/obj/item/proc/wear_unchecked(amount, cause)\n\tif (cause == WEAR_BLO
 plating = (repo / 'code/modules/1713/electroplating.dm').read_text()
 source += 'var/global/list/plating_metals = list()\n/obj/item/var/plating = null\n'
 source += re.search(r'^/obj/item/proc/plating_wear[^\n]*\n(?:\t[^\n]*\n)*', plating, re.M).group()
+# A lacquer coat and the maker's skill soften wear; the probe's items are plain (their production defaults).
+for path, names, proc in [('code/modules/1713/lacquer.dm', ('finish', 'finish_left'), 'finish_wear'),
+                          ('code/game/objects/crafting_quality.dm', ('maker_quality',), 'crafted_wear')]:
+    text = (repo / path).read_text()
+    source += re.search(r'^#define (?:FINISH_WEAR_MULTIPLIER|CRAFT_WEAR_WEIGHT) [^\n]*\n', text, re.M).group()
+    source += ''.join(re.search(r'^/obj/item/var/' + name + r' = [^\n]*\n', text, re.M).group() for name in names)
+    source += re.search(r'^/obj/item/proc/' + proc + r'\([^\n]*\n(?:\t[^\n]*\n)*', text, re.M).group()
 flags = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
 with tempfile.TemporaryDirectory(prefix='civ13-parry-') as temp:
     root = Path(temp)

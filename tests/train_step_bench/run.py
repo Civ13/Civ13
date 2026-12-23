@@ -35,6 +35,8 @@ def sources(root=ROOT):
         name = name.replace(platforms.PREFIX, PREFIX)
         if name.endswith('.dme'):
             value = platforms.replace_once(value, PROBE, BENCH)
+            # The platform probe's own check files need its helpers; the bench runs none of them.
+            value = re.sub(r'^#include "tests/train_platforms/[^"]*"\n', '', value, flags=re.M)
             for part in ('_world.dm', '_globals.dm'):
                 value = platforms.replace_once(value, platforms.PREFIX + part, PREFIX + part)
         generated[name] = value

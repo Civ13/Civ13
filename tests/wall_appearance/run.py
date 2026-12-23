@@ -32,7 +32,10 @@ for old, new in (
 ):
     assert expected.count(old) == 1
     expected = expected.replace(old, new)
-assert current == expected, 'Unexpected production drift'
+# DM doc comments (whole /// lines) are text only and never count as drift.
+def undocumented(text):
+    return re.sub(r'^///[^\n]*\n', '', text, flags=re.M)
+assert undocumented(current) == undocumented(expected), 'Unexpected production drift'
 candidate = current
 if args.negative_control == 'duplicate':
     needle = '\tupdate_material()\n\n/turf/wall/update_icon()\n'
@@ -84,8 +87,11 @@ with tempfile.TemporaryDirectory(prefix='civ13-wall-appearance-') as temp:
     includes = '#define TRUE 1\n#define FALSE 0\n#define TICK_CHECK fixture_tick_check()\n#define TICK_LIMIT_TO_RUN 100\n#define EXCEPTION(message) new /exception(message)\n'
     includes += ''.join(f'#include "support-{i}.dm"\n' for i in range(len(support)))
     # Collaborators the wall constructor/Del gained later: the bulk-placement flag
-    # (off, as in ordinary play) and roofs, of which this fixture builds none.
-    (root / 'adapters.dm').write_text('var/global/wall_bulk_placement = FALSE\n/obj/roof/proc/collapse_check()\n\treturn\n')
+    # (off, as in ordinary play), and roofs, loft storeys and lighting overlays, of
+    # which this fixture builds none.
+    (root / 'adapters.dm').write_text('var/global/wall_bulk_placement = FALSE\n/obj/roof/proc/collapse_check()\n\treturn\n'
+                                      '/proc/storey_recheck_around(turf/T, radius = 3, storey = 0)\n\treturn 0\n'
+                                      '/atom/movable/lighting_overlay/proc/queue_update()\n\treturn\n')
     (root / 'probe.dme').write_text(includes + '#include "adapters.dm"\n#include "probe.dm"\n#include "production.dm"\n')
     compiler = args.byond_bin / ('dm.exe' if os.name == 'nt' else 'DreamMaker')
     daemon = args.byond_bin / ('dd.exe' if os.name == 'nt' else 'DreamDaemon')

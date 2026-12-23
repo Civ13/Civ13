@@ -63,7 +63,7 @@
 /datum/outbreak/proc/send_copter(mob/living/human/H)
 	var/turf/T = get_turf(H)
 	var/way = pick(1, -1)
-	copter = new(locate(clamp(T.x + 100 * way, 10, streamed_ground.width - 10), clamp(T.y + rand(-60, 60), 10, streamed_ground.height - 10), T.z))
+	SET_WEAK(copter, new /obj/effect/outbreak_copter(locate(clamp(T.x + 100 * way, 10, streamed_ground.width - 10), clamp(T.y + rand(-60, 60), 10, streamed_ground.height - 10), T.z)))
 	copter.follow(H)
 	copter_been = TRUE
 	write_world()
@@ -108,8 +108,9 @@
 		fly_timer = null
 	QDEL_NULL(shadow)
 	SET_WEAK(followed, null)
-	if (outbreak()?.copter == src)
-		outbreak().copter = null
+	var/datum/outbreak/O = outbreak()
+	if (O?.copter == src)
+		SET_WEAK_ON(O, copter, null)
 	return ..()
 
 /// Makes it circle over H.

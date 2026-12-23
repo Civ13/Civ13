@@ -244,6 +244,9 @@
 									step(src, turn(side_dir, 180))
 							else
 								DestroySurroundings()
+						// A tile reached is done with at once: someone else heading for it may shove us off before the next step.
+						else if (loc == next && found_path.len > 1)
+							found_path.Cut(1, 2)
 			else
 				// No path, try to find one or fallback
 				if (!get_path())
