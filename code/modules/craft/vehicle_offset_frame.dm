@@ -121,6 +121,7 @@
 			// Put down on the deck: it lies square on its frame.
 			O.seat_square(M)
 		aboard[M] = TRUE
+		deck_swing_join(M) // swing_join.dm
 	for (var/atom/movable/A in O.carried)
 		if (!aboard[A])
 			O.drop(A, TRUE)

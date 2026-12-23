@@ -271,7 +271,7 @@ var/configuration_concurrent
 	map.ensure_node_entry("configuration_ci","gunsmithing")[RNODE_ENTRY_STATUS] = RNODE_DONE
 	for (var/age in list(0,3,5,6,7,8,9))
 		map.ordinal_age = age
-		configuration_check(!!configuration_rail_recipe() == (age >= 6 && age <= 8),"production rail crafting era [age]")
+		configuration_check(!!configuration_rail_recipe() == (age >= 6),"production rail crafting era [age]")
 	map.ordinal_age = 6
 	var/datum/stack_recipe/R = configuration_rail_recipe()
 	configuration_check(R && R.req_amount == 2 && R.time == 120,"production steel rail cost and crafting time")

@@ -54,6 +54,11 @@ def source_for(control):
         if source.count(old) != {'admission': 4, 'persistence': 3}.get(control, 1):
             raise RuntimeError('Mutation target missing or ambiguous')
         source = source.replace(old, new)
+        if control == 'persistence':
+            # The locks are tmp vars as well, which alone keeps them out of a save.
+            if source.count('var/tmp/working = FALSE') != 3:
+                raise RuntimeError('Station lock declarations changed')
+            source = source.replace('var/tmp/working = FALSE', 'var/working = FALSE')
     return source
 
 

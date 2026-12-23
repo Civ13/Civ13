@@ -154,7 +154,7 @@
 		return
 	.["facing"] = R.facing
 	if (R.outfit)
-		.["look"] = list(dump.app_index(R.outfit.look, ref(R.outfit.look)), R.outfit.bare ? dump.app_index(R.outfit.bare, ref(R.outfit.bare)) : 0, R.hem, R.wide ? 1 : 0)
+		.["look"] = list(dump.app_index(R.outfit.look, R.outfit.look), R.outfit.bare ? dump.app_index(R.outfit.bare, R.outfit.bare) : 0, R.hem, R.wide ? 1 : 0)
 	var/list/pieces = list()
 	for (var/part in R.pieces)
 		var/obj/effect/limb_piece/P = R.pieces[part]
@@ -168,7 +168,7 @@
 			own.icon_state = P.icon_state
 			own.overlays = P.overlays
 			var/shown = own.appearance
-			row += list(dump.app_index(shown, ref(shown)), P.dir)
+			row += list(dump.app_index(shown, shown), P.dir)
 		pieces += list(row)
 	.["pieces"] = pieces
 

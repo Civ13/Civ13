@@ -229,6 +229,7 @@ var/list/slot_equipment_priority = list( \
 
 		if (W.loc != Target)
 			W.forceMove(Target, MOVED_DROP)
+		deck_swing_join(W, TRUE) // craft/swing_join.dm
 		if (istype(W, /obj/item/ammo_casing))
 			var/obj/item/ammo_casing/NI = W
 			NI.randomrotation()

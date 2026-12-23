@@ -33,7 +33,7 @@ class RackSaveReadoptionTests(unittest.TestCase):
     def test_dropping_and_refilling_redraw_the_rack(self):
         self.assertIn('update_icon()', section('/obj/structure/dehydrator/before_save()'))
         refill = section('/obj/structure/dehydrator/proc/refill(')
-        self.assertIn('for (var/obj/item/E in src.loc)', refill)
+        self.assertIn('for (var/obj/item/E in storey_contents(src.loc, src))', refill)
         self.assertIn('dehydrator_area_free(pos, sizeHV)', refill)
         self.assertIn('E.clear_dehydrator_marker()\n\t\t\t\tdisplaced += E', refill)
         self.assertIn('if (collect_loose_food)\n\t\tfor (S in src.loc)', refill)

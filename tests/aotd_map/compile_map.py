@@ -27,9 +27,9 @@ def run(compiler, evidence):
     geometry = validate(map_bytes.decode('utf-8'))
     version = json.loads((ROOT / 'tools/byond/version.json').read_text())['version']
     original = (ROOT / 'civ13.dme').read_bytes()
-    pattern = r'(?m)^\s*#include\s+"[^"\r\n]+\.dmm"\s*$'
+    pattern = r'(?m)^#include "maps[\\/]nomads[\\/]nomads_gaia\.dmm"$'
     if len(re.findall(pattern, original.decode('utf-8'))) != 1:
-        raise ValueError('Expected exactly one production map include')
+        raise ValueError('Expected exactly one default map include')
     generated = re.sub(pattern, lambda _: '#include "' + MAP.as_posix() + '"', original.decode('utf-8'))
     dme = ROOT / ('aotd_compile_' + uuid.uuid4().hex + '.dme')
     metadata = {'head': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),

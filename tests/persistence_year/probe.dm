@@ -26,6 +26,7 @@ var/persistence_year_imports = 0
 	map.age = date
 	map.ordinal_age = tier
 	map.persistence = persistent
+	map.book_research = FALSE // a land that researches with books has no date floor
 	for(var/i = 1, i <= 8, i++) map.vars["age[i]_done"] = i <= tier
 	map.default_research = 181.25
 	map.custom_civs = list("A" = list(40, 50, 60))

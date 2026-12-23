@@ -490,8 +490,7 @@
     },
     "unpruned_global_list": {
       "code/datums/observation/observation.dm": 1,
-      "code/modules/free_view/straight.dm": 1,
-      "code/modules/naval/sea_shadows.dm": 1
+      "code/modules/free_view/straight.dm": 1
     },
     "ambiguous_in": {},
     "misread_comparison": {},

@@ -142,6 +142,10 @@ each facing, so `craft/swing_fade.dm` fades the old look into the new over the
 swing for every player whose view does not turn with her. On a view that does,
 her sides look the same whichever way she faces, and a gunwale is left to the
 client (`view_turns_itself()`).
+What is put down on her deck while she swings joins the swing where the deck under it
+has got to (`craft/swing_join.dm`). People aboard turn through `carried_round()`, which
+also turns the moving limbs of somebody in the middle of a movement
+(`human/dance_views.dm`): change nobody's `dir` directly when a deck turns.
 
 ### Pushing her off by hand
 

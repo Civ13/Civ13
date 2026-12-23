@@ -7,6 +7,7 @@ foreach ($binary in @('dm.exe','dd.exe')) {
     if (!(Test-Path -LiteralPath (Join-Path $ByondBin $binary) -PathType Leaf)) { throw "Missing BYOND binary: $binary" }
 }
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
+$byondVersion = (Get-Content -LiteralPath (Join-Path $repo 'tools/byond/version.json') -Raw | ConvertFrom-Json).version
 $sourceInventory = @(& git -C $repo status --porcelain --untracked-files=normal)
 if ($LASTEXITCODE -ne 0) { throw 'Cannot inventory tested source' }
 if ($ValidateRestartOnly -and !$ResumeRunDirectory) { throw 'ValidateRestartOnly requires ResumeRunDirectory' }
@@ -46,7 +47,7 @@ try {
     [IO.File]::WriteAllText($source, $mapDefine + "`n" + '#include "civ13.dme"' + "`n" + '#include "tests/extraction/full_game_vehicle_save.dm"' + "`n" + '#include "tests/extraction/playable_area.dm"' + "`n")
     $build = & (Join-Path $ByondBin 'dm.exe') -max_errors 0 $source 2>&1
     $build | Set-Content -LiteralPath (Join-Path $run 'build.log')
-    if ($LASTEXITCODE -ne 0 -or ($build -join "`n") -notmatch '516.1681' -or ($build -join "`n") -notmatch '0 errors, 0 warnings') { throw 'Pinned test-area compilation failed' }
+    if ($LASTEXITCODE -ne 0 -or ($build -join "`n") -notmatch [regex]::Escape($byondVersion) -or ($build -join "`n") -notmatch '0 errors, 0 warnings') { throw 'Pinned test-area compilation failed' }
     Copy-Item -LiteralPath ([IO.Path]::ChangeExtension($source,'dmb')) -Destination (Join-Path $run 'area.dmb')
     Copy-Item -LiteralPath ([IO.Path]::ChangeExtension($source,'rsc')) -Destination (Join-Path $run 'area.rsc')
     Copy-Item -LiteralPath (Join-Path $repo 'config'),(Join-Path $repo 'UI') -Destination $run -Recurse

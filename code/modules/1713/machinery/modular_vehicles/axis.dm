@@ -1053,7 +1053,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 
 		// People keep their facing on the deck: turned by the same quarter, not set to her bow.
 		for(var/mob/living/MB in transporting)
-			MB.dir = turn(MB.dir, tdir == "left" ? 90 : -90)
+			MB.carried_round(tdir == "left" ? 90 : -90) // craft/craft.dm
 
 	catch(var/exception/e)
 		craft_glide_holder = was_glide_holder

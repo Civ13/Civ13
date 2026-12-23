@@ -67,8 +67,8 @@ var/global/list/glide_jumping // lazy: thing = animate_movement to give back aft
 // swing (drawn from where it stands now) already starts. A move the swing
 // draws itself is not drawn by the engine at all: M jumps for this tick's
 // moves and gets its own movement drawing back on the next.
-/// Makes the engine draw M's moves this tick as jumps, giving its animate_movement back next tick.
-/proc/glide_jump_once(atom/movable/M)
+/// Makes the engine draw M's moves this tick, and for hold deciseconds after it, as jumps, giving its animate_movement back next tick.
+/proc/glide_jump_once(atom/movable/M, hold = 0)
 	if (QDELETED(M))
 		return
 	if (!glide_jumping)
@@ -76,9 +76,9 @@ var/global/list/glide_jumping // lazy: thing = animate_movement to give back aft
 		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(glide_jump_give_back)), world.tick_lag)
 	var/list/was = glide_jumping[M]
 	if (was)
-		was[2] = world.time
+		was[2] = max(was[2], world.time + hold)
 	else
-		glide_jumping[M] = list(M.animate_movement, world.time)
+		glide_jumping[M] = list(M.animate_movement, world.time + hold)
 	M.animate_movement = NO_STEPS
 
 /// Gives back the movement drawing of everything glide_jump_once() made jump.
@@ -87,8 +87,8 @@ var/global/list/glide_jumping // lazy: thing = animate_movement to give back aft
 	glide_jumping = null
 	for (var/atom/movable/M in jumped)
 		var/list/was = jumped[M]
-		// Made to jump again earlier this tick: it keeps that until the next.
-		if (was[2] == world.time)
+		// Made to jump again earlier this tick, or for longer: it keeps that until the next.
+		if (was[2] > world.time - world.tick_lag / 2)
 			if (!glide_jumping)
 				glide_jumping = list()
 				addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(glide_jump_give_back)), world.tick_lag)

@@ -50,7 +50,7 @@ def main():
             source = normalized[helper_start:helper_end] + '\n' + normalized[start:end] + '\n'
         if target == 'functions.dm' and args.negative_control:
             controls = {
-                'admission': (' || persistence_active_operation ||', ' || FALSE ||'),
+                'admission': ('!(kind in list("save", "load")) || persistence_active_operation ||', '!(kind in list("save", "load")) || FALSE ||'),
                 'stale': ('if(persistence_active_operation != src) return FALSE', 'if(FALSE) return FALSE'),
                 'recovery': ('if(!success && kind == "load" && mutation_started)', 'if(FALSE)'),
                 'player-ready': ('operation.restoring_players = TRUE', 'operation.restoring_players = FALSE'),

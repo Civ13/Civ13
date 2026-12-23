@@ -73,3 +73,25 @@
 		if (world.time < V.lean_until)
 			V.lean_until = 0
 			animate(V, transform = matrix(), time = 1, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
+
+// Moving limbs are drawn for one side of the body and turn only when their next movement begins, up to a whole round of
+// it later: until then somebody at a wheel or in a dance would go on facing where they did before the deck came round.
+/mob/living/human/carried_round(angle)
+	..()
+	if (dance_rig)
+		dance_rig.carried_round(angle)
+	if (limb_stills)
+		limbs_turned() // who stands still, seen at an angle
+
+/// Turns the limbs with their person, whom the deck underfoot has just carried round by angle, in the middle of whatever they do.
+/obj/effect/dance_rig/proc/carried_round(angle)
+	if (crew && crew.home_turned_at != world.time)
+		crew.home_turned_at = world.time
+		crew.home = turn(crew.home, angle)
+	home = turn(home, angle)
+	if (home_dir)
+		home_dir = turn(home_dir, angle)
+	facing = turn(facing, angle)
+	face_due = null
+	for (var/obj/effect/dance_rig/R in rigs()) // this one first, which the others go by
+		R.join_in(src)

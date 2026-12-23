@@ -20,6 +20,13 @@ RESTORE = (
     '\thuman_subtile_import_owned = FALSE\n'
 )
 
+# The two reviewed corrections of a standing body: rounding a stray fraction back
+# to whole pixels, and filing the body under the tile beneath its centre.
+REVIEWED_WRITES = (
+    '\tstep_x = sx\n\tstep_y = sy\n\thuman_subtile_anchor()\n',
+    '\tloc = T\n\tstep_x = px - cx * 32\n\tstep_y = py - cy * 32\n',
+)
+
 
 def uncomment(source):
     """Remove DM comments without treating quoted comment markers as comments."""
@@ -98,5 +105,9 @@ def validate_tile_restore(source):
         raise AssertionError('unexpected conditional around tile restore')
     if experiment.count(RESTORE) != 1:
         raise AssertionError('guarded reset or ownership cleanup missing')
+    for write in REVIEWED_WRITES:
+        if before.count(write) != 1:
+            raise AssertionError('reviewed position correction changed')
+        before = before.replace(write, '', 1)
     if POSITION_WRITE.search(before + pre + experiment.replace(RESTORE, '', 1) + post):
         raise AssertionError('unexpected direct position assignment')

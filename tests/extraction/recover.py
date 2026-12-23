@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -11,6 +12,29 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import fixture_toolchain as current
 
+# The account checks the store calls that live beside their gameplay, with what they read.
+PROFILE_CHECKS = {
+    'code/__defines/maps.dm': ('MAP_EXTRACTION_SURVIVAL', 'MAP_EXTRACTION_CITY', 'MAP_EXTRACTION_MALL'),
+    'code/modules/1713/extraction/pouch.dm': ('EXTRACTION_POUCH_MOST', 'extraction_pouch_valid'),
+    'code/modules/1713/extraction/tasks.dm': ('extraction_tasks_valid',),
+    'code/modules/1713/extraction/travel.dm': ('extraction_road_maps', 'extraction_travel_valid'),
+    'code/modules/1713/extraction/raid_results.dm': ('EXTRACTION_SKILL_MOST', 'EXTRACTION_XP_MOST',
+                                                    'extraction_raid_skills', 'extraction_progress_valid'),
+}
+
+
+def profile_checks(root):
+    """Returns the game's own defines and procs named in PROFILE_CHECKS as one source file."""
+    found = []
+    for path, names in PROFILE_CHECKS.items():
+        source = (root / path).read_text(encoding='utf-8')
+        for name in names:
+            pattern = rf'^#define {name} .*\n' if name.isupper() else rf'^/proc/{name}\(.*\n(?:(?:\t.*)?\n)*'
+            match = re.search(pattern, source, re.M)
+            if not match:
+                raise RuntimeError(f'{path} no longer has {name}')
+            found.append(match.group(0))
+    return ''.join(found)
 
 
 def main():
@@ -61,7 +85,12 @@ def main():
             (target / 'code/modules/1713/extraction').mkdir(parents=True)
             shutil.copy2(root / 'tests/extraction/recovery_operator.dm', target / 'tests/extraction/recovery_operator.dm')
             shutil.copy2(root / 'code/modules/1713/extraction/account_store.dm', target / 'code/modules/1713/extraction/account_store.dm')
-            (target / 'recovery.dme').write_text('#include "tests/extraction/recovery_operator.dm"\n', encoding='utf-8')
+            (target / 'code/__defines').mkdir(parents=True)
+            shutil.copy2(root / 'code/__defines/extraction.dm', target / 'code/__defines/extraction.dm')
+            (target / 'profile_checks.dm').write_text(profile_checks(root), encoding='utf-8')
+            (target / 'recovery.dme').write_text(
+                '#include "code/__defines/extraction.dm"\n#include "profile_checks.dm"\n'
+                '#include "tests/extraction/recovery_operator.dm"\n', encoding='utf-8')
             built = current.run_compiler([str(compiler), '-max_errors', '0', 'recovery.dme'], cwd=target, capture_output=True, text=True, timeout=60, creationflags=flags)
             if built.returncode or current.VERSION not in built.stdout or '0 errors, 0 warnings' not in built.stdout:
                 raise RuntimeError('Pinned recovery compile failed: ' + built.stdout + built.stderr)
