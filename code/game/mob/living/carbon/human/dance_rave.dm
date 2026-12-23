@@ -456,7 +456,9 @@
 // The shadow of somebody on raised hands lies on the floor, under those who carry them.
 /obj/effect/dance_rig/face(new_dir)
 	..()
-	shadow.layer -= dancer.crowd_lift()
+	var/lift = dancer.crowd_lift()
+	shadow.layer -= lift
+	shadow.appearance_flags = lift ? KEEP_APART : 0
 
 /// Draws somebody on raised hands over everybody on their tile until this dance ends.
 /obj/effect/dance_rig/proc/surf_above()
