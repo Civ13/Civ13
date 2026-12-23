@@ -186,7 +186,7 @@
 	var/turf/P = get_turf(src)
 	if (!side || !P)
 		return FALSE
-	var/list/route = air_edge_route(shard_group.region, side, sea_edge_along(side, P.x, P.y))
+	var/list/route = air_edge_route(shard_group.region, side, flight_plan_along(side, sea_edge_along(side, P.x, P.y)))
 	if (!islist(route))
 		pilot_message(SPAN_WARNING("You are at the edge of the world: [route]. Turn back or you will stall."))
 		return FALSE

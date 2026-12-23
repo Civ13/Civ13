@@ -38,3 +38,17 @@ minutes: the order at the mooring post, two bales carried over her side, the way
 out from a straight quay, North America to the Atlantic to Europe, both deliveries,
 the way home, the receipts and the pay. The ship is moved by the probe, since the
 scheduler does not run there. The crew's rest after a landfall is skipped.
+
+## By plane
+
+```sh
+python3 tests/ecology_spawning/run_linux.py . tests/faction_away_travel/plane_probe.dm 300
+python3 tests/ecology_spawning/run_linux.py . tests/faction_away_travel/plane_far_probe.dm 300
+```
+
+Two halves of a trip with a hangar-built plane and two bales, on the shared
+`plane_fixture.dm`:
+
+- `plane_probe.dm`: the order, fuel and loading, the taxi to the runway, take-off
+  and the autopilot over the border and down on the runway there.
+- `plane_far_probe.dm`: both deliveries, the flight home, the receipts and the key.

@@ -236,6 +236,13 @@ By day, one member who may travel takes the bale. They need a hand free, and the
 - There they moor at the nearest post she fits, hand the bales in and sail home to the post they left from. After each crossing the crew rest before they put to sea again.
 - They must be allowed both the vehicles and the hauling job.
 
+**By plane:** they fly a [plane built for the faction](#building-vehicles-while-away), with as many of the bales bound for the same land as fit on her floor, up to four.
+
+- You need a [named runway](Guide_to_Aircraft.md) near the plane, and that land needs one too. The choice shows once the faction has a plane.
+- Keep her key in a stockpile, with a barrel of fuel her engine burns. She needs room to taxi to the runway and nothing tall past its end.
+- They load her, taxi out, take off and let the autopilot fly and land her. There they carry the bales to the nearest depot, then fly home the same way.
+- They must be allowed both the vehicles and the hauling job.
+
 **On any trip:**
 
 - They are out in the open the whole way, day and night, and can be hurt or robbed.

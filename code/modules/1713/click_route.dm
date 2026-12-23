@@ -75,7 +75,16 @@
 			if (D.density && !D.door_route_passable(M))
 				return FALSE
 			continue // a closed door opens when walked into
-		if (!O.CanPass(M, A, TRUE, FALSE))
+		var/obj/structure/vehicleparts/frame/F = O
+		if (istype(F) ? !F.entry_open(d) : !O.CanPass(M, A, TRUE, FALSE))
+			return FALSE
+	return TRUE
+
+/// Returns FALSE when a vehicle's wall on either side of the diagonal step d from A to B stops the second half of it.
+/proc/click_route_corner_clear(mob/living/M, turf/A, turf/B, d)
+	for (var/side in list(d & (NORTH|SOUTH), d & (EAST|WEST)))
+		var/turf/S = get_step(A, side)
+		if ((locate(/obj/structure/vehicleparts/frame) in S) && !storey_route_ground_step(M, S, B))
 			return FALSE
 	return TRUE
 
@@ -198,7 +207,7 @@
 	var/goal_standable = !goal.density && !click_route_hazard_turf(goal)
 	if (goal_standable)
 		for (var/atom/movable/O in storey_contents_at(goal, 0))
-			if (O != M && !ismob(O) && O.density && !istype(O, /obj/structure/simple_door) && !O.CanPass(M, goal, TRUE, FALSE))
+			if (O != M && !ismob(O) && O.density && !istype(O, /obj/structure/simple_door) && !istype(O, /obj/structure/vehicleparts/frame) && !O.CanPass(M, goal, TRUE, FALSE))
 				goal_standable = FALSE
 				break
 	if (goal_standable)
@@ -246,6 +255,8 @@
 			if (d in cornerdirs)
 				// No corner cutting: both sides of the diagonal must be open.
 				if (!click_route_can_step(M, T, get_step(T, d & (NORTH|SOUTH))) || !click_route_can_step(M, T, get_step(T, d & (EAST|WEST))))
+					continue
+				if (!click_route_corner_clear(M, T, N, d))
 					continue
 			if (isnull(ground[N]))
 				ground[N] = click_route_ground_cost(M, N)

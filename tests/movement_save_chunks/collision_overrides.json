@@ -528,7 +528,7 @@
         {
           "owner": "",
           "declaration": "/obj/structure/vehicleparts/frame/CanPass(atom/movable/mover, turf/target, height=0, air_group=0)",
-          "sha256_body": "38bead479b2917cb1a8c688e1ca6c932a05337cbc2fa8ac0bb26eb8da6522329"
+          "sha256_body": "cc3b89f2404d4ce83d46d5ed11c3cd75ec8fa740ab7cbb908585b1df3e0b4aac"
         }
       ]
     },
