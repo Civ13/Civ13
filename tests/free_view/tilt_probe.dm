@@ -166,8 +166,8 @@ var/tilt_runtime_error = FALSE
 	S.quarter = 0
 	for (var/d in cardinal)
 		sofa.dir = d
-		var/list/front = S.seat_pieces(sofa, TILT_SHAPE_SOFA, d, 0, 0)
-		var/list/rear = S.seat_pieces(sofa, TILT_SHAPE_SOFA, turn(d, 180), 0, 0)
+		var/list/front = S.sofa_pieces(sofa, d, 0, 0)
+		var/list/rear = S.sofa_pieces(sofa, turn(d, 180), 0, 0)
 		// Its record has the picture first and the part of the drawing order fifth.
 		var/covers = 0
 		for (var/list/piece in front)
@@ -179,6 +179,27 @@ var/tilt_runtime_error = FALSE
 			if (piece[5] >= TILT_CREATURES)
 				covers++
 		tilt_check(rear.len == 3 && covers == 2, "and from behind, only its back does ([rear.len] pieces, [covers])")
+	// What closes the end of a seat stands on the side it is seen from. The ends of a sofa have an arm there.
+	for (var/kind in list(/obj/structure/bed/chair/comfy/fancy_sofa/l, /obj/structure/bed/chair/comfy/fancy_sofa/r, /obj/structure/bed/chair/comfy/fancy_sofa, /obj/structure/bed/chair/steel/alt))
+		var/obj/structure/bed/chair/seated = new kind(here)
+		var/wrong = ""
+		for (var/d in cardinal)
+			seated.dir = d
+			for (var/side in list(turn(d, 90), turn(d, -90)))
+				var/shown = 0
+				for (var/list/piece in S.solid_pieces(seated, tilt_solid(seated), side))
+					var/list/place = piece[10]
+					if (place.len != 4)
+						continue // it lies flat
+					shown++
+					var/out = side & (EAST | WEST) ? place[1] * (side == EAST ? 1 : -1) : place[2] * (side == NORTH ? 1 : -1)
+					// The inner side of an arm is the one that is not at the edge.
+					if (out < 4 && !(istype(seated, /obj/structure/bed/chair/comfy/fancy_sofa) && out > -9 && piece[4] < TILT_SEAT_UP))
+						wrong += " [dir2text(d)] from the [dir2text(side)]: [out]"
+				if (!shown)
+					wrong += " [dir2text(d)] from the [dir2text(side)]: open"
+		tilt_check(!wrong, "both ends of [kind] are closed where they are seen[wrong ? ":" : ""][wrong]")
+		qdel(seated)
 	// A table's sides hang from the ends of its top, which is narrower than its tile.
 	for (var/kind in list(/obj/structure/table/wood, /obj/structure/table/glass, /obj/structure/bed/wood))
 		var/obj/structure/flat_top = new kind(here)
