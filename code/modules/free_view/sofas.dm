@@ -119,7 +119,9 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = tilt_sofa_art()
 	var/icon/behind = null
 	if (arm)
 		var/edge = arm < 0 ? box[1] : box[2]
-		while (!front.GetPixel(edge, kind[6] + 2))
+		for (var/n = 1 to 8)
+			if (front.GetPixel(edge, kind[6] + 2))
+				break
 			edge -= arm
 		if (arm < 0)
 			b1 = edge
@@ -138,12 +140,19 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = tilt_sofa_art()
 			for (var/x = max(kind[4], b1) to min(kind[5], b2))
 				if (x != edge && front.GetPixel(x, y))
 					behind.DrawBox(front.GetPixel(x - arm * 8, y), x, y)
+		// Its round corner fills up to the slope, or the wall behind it shows between the two.
+		for (var/n = 1 to slope)
+			var/x = edge - arm * (n - 1)
+			for (var/k = 1, k < (top - slope_up) * n / slope + 1 && k <= top - slope_up, k++)
+				if (!front.GetPixel(x, last - top + slope_up + k))
+					behind.DrawBox(front.GetPixel(edge, kind[6] + 2), x, last - top + slope_up + k)
 	.["back"] = tilt_cut_out(behind || front, b1, b2, back, last)
 	.["back_from"] = b1 - 17
 	.["back_to"] = b2 - 16
 	.["slope"] = slope
 	.["slope_up"] = slope_up
 	.["back_end"] = tilt_sofa_side(front, rows, column, -SOFA_REAR, top)
+	var/up = arm ? kind[6] - first + 1 : 0 // how tall its arm is
 	// Its rear, from its picture from behind when it has one.
 	var/icon/rear = null
 	var/icon/away = tilt_faces_away(A) ? tilt_drawn(A, NORTH) : null
@@ -151,7 +160,7 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = tilt_sofa_art()
 	if (other)
 		var/list/long = tilt_long_rows(away, other)
 		if (arm) // seen from behind, left and right change places
-			away = tilt_full_end(away, -arm, arm < 0 ? other[2] : other[1], long[1], long[2])
+			away = tilt_full_end(away, -arm, arm < 0 ? other[2] : other[1], long[1], long[1] - 1 + round(up * (long[2] - long[1] + 1) / top))
 		rear = tilt_cut_out(away, other[1], other[2], long[1], long[2])
 		.["rear_from"] = box[1] - 17
 		.["rear_to"] = box[2] - 16
@@ -168,7 +177,6 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = tilt_sofa_art()
 	if (!arm)
 		tilt_sofa_cache[key] = .
 		return
-	var/up = kind[6] - first + 1
 	.["arm_up"] = up
 	.["arm_from"] = kind[4] - 17
 	.["arm_to"] = kind[5] - 16
@@ -245,6 +253,8 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = tilt_sofa_art()
 		. += list(solid_piece(A, art["arm_top"], "", null, sofa_flat(turned, art["arm_from"], art["arm_to"], 0, SOFA_FRONT), lift + up, 0, storey, 0.014, near))
 		if (outer != edge) // the arm stands out beside the back
 			. += list(solid_piece(A, art["arm_top"], "", null, sofa_flat(turned, min(outer, edge), max(outer, edge), SOFA_REAR, 0), lift + up, 0, storey, 0.014, near))
+			if ((seen & turn(way, 180)) && art[end < 0 ? "rear_from" : "rear_to"] == edge)
+				. += list(solid_piece(A, art["arm_side"], "", null, sofa_face(turned, min(outer, edge), max(outer, edge), SOFA_REAR, -1), lift, up, storey, 0.015, before))
 		if (seen & turn(side, 180))
 			. += list(solid_piece(A, art["arm_inner"], "", null, sofa_side(turned, end < 0 ? art["arm_to"] : art["arm_from"], 0, SOFA_FRONT, -end), lift + TILT_SEAT_UP, up - TILT_SEAT_UP, storey, 0.012))
 		if (!open)
