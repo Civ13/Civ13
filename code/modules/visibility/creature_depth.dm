@@ -131,7 +131,9 @@
 		return
 	for (var/client/C in clients)
 		var/image/I = C.creature_depth_shown ? C.creature_depth_shown[src] : null
-		if (I)
+		if (I && C.free_view)
+			C.free_view.aim_person(src, I)
+		else if (I)
 			creature_depth_aim(I, C.creature_depth_top())
 
 /// Points depth image I of this hidden mob at the picture for a screen with d at the top.
@@ -147,17 +149,21 @@
 	// An image on an atom inherits its colour, alpha and transform like an overlay, but the target already has them.
 	// The mob is kept in one piece (creature_depth_hide()), and the picture apart from it, or it would be drawn into its own source.
 	I.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM | KEEP_TOGETHER | KEEP_APART
-	// An empty picture drawn right after it, so that a coloured one never is: the client then keeps hold of the target, and the next
-	// time its map changes size it loses every plane master (Direct3D 9 can't be reset while one is held).
-	var/mutable_appearance/after = new
-	after.icon = 'icons/effects/effects.dmi'
-	after.icon_state = "nothing"
-	after.plane = FLOAT_PLANE
-	after.layer = FLOAT_LAYER
-	after.appearance_flags = KEEP_APART
-	after.mouse_opacity = 0
-	I.overlays += after
+	I.overlays += creature_depth_after()
 	return I
+
+/// Returns an empty picture to draw right after a depth image, so that a coloured one never is the last: the client then keeps hold of the target, and the next time its map changes size it loses every plane master (Direct3D 9 can't be reset while one is held).
+/proc/creature_depth_after()
+	var/static/mutable_appearance/after = null
+	if (!after)
+		after = new
+		after.icon = 'icons/effects/effects.dmi'
+		after.icon_state = "nothing"
+		after.plane = FLOAT_PLANE
+		after.layer = FLOAT_LAYER
+		after.appearance_flags = KEEP_APART
+		after.mouse_opacity = 0
+	return after
 
 /// Returns this mob's depth image for direction d, with its layer brought up to date.
 /mob/proc/creature_depth_image(d)

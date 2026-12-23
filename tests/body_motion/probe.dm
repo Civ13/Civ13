@@ -543,11 +543,50 @@ var/body_motion_probe_checks = 0
 	if (!text2file(json_encode(keys), "keys.json"))
 		throw EXCEPTION("render export failed: keys.json")
 
+// Somebody seen from between two quarters (free_view/angled.dm). The pictures are made at once here. It runs last: making
+// them takes a few ticks, in which the people above would get icons and limbs of their own.
+/proc/body_motion_probe_angled()
+	var/mob/living/human/body_motion_probe/A = new(locate(6, 5, 1))
+	var/mob/living/human/body_motion_probe/V = new(locate(7, 5, 1))
+	V.stat = CONSCIOUS
+	V.h_style = "Short Hair"
+	V.equip_to_slot_or_del(new /obj/item/clothing/under/medieval(V), slot_w_uniform)
+	V.update_hair(0)
+	V.regenerate_icons()
+	var/datum/core_hooks/hooks = core_hooks()
+	var/datum/limb_joints/joints = hooks.limb_joints(V)
+	var/datum/limb_state/looks = hooks.limb_state(V)
+	var/datum/limb_outfit/outfit = limb_outfit_of(looks, joints.over_hands(looks.skirts), hooks.limb_mask_icon(V), joints, joints.hem_of(looks.skirts))
+	body_motion_probe_assert(outfit && (outfit.icon || outfit.cut()), "outfit_is_cut")
+	outfit.cut_between(22.5)
+	outfit.between["22.5"][2] = 0
+	V.set_dir(SOUTH)
+	var/seen_as = V.creature_depth_between(22.5, 0, "probe")
+	var/obj/effect/limb_still/still = length(V.limb_stills) ? V.limb_stills[1] : null
+	body_motion_probe_assert(seen_as && still && still.render_target == seen_as && still.icon_state == "whole-[SOUTH]", "standing_is_seen_at_an_angle")
+	V.set_dir(EAST)
+	body_motion_probe_assert(still.icon_state == "whole-[EAST]", "turning_on_the_spot_shows_at_an_angle")
+	var/obj/effect/dance_rig/first = V.limbs()
+	seen_as = V.creature_depth_between(22.5, 0, "probe")
+	var/obj/effect/limb_between/angled = length(first.betweens) ? first.betweens[1] : null
+	body_motion_probe_assert(seen_as && angled && angled.render_target == seen_as && !length(V.limb_stills), "moving_limbs_are_seen_at_an_angle")
+	body_motion_probe_idle(V)
+	body_motion_probe_assert(V.body_motion_recoil(A) && angled.lean_until == world.time + 3, "recoil_leans_view_at_an_angle")
+	V.body_motion_claim(BODY_MOTION_PRIORITY_POSTURE, 1, V.posture_transform())
+	body_motion_probe_assert(!angled.lean_until, "new_motion_ends_lean_at_an_angle")
+	body_motion_probe_idle(V)
+	V.lying = TRUE
+	body_motion_probe_assert(!V.creature_depth_between(22.5, 0, "probe"), "lying_keeps_the_quarter")
+	V.lying = FALSE
+	qdel(first)
+	qdel(V)
+
 /world/New()
 	OpenPort("none")
 	var/error = null
 	try
 		body_motion_probe_run()
+		body_motion_probe_angled()
 		if (fexists("render.flag"))
 			body_motion_probe_render()
 	catch (var/exception/probe_error)
