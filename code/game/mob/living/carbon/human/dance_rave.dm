@@ -84,8 +84,8 @@
 		var/was = 0
 		for (var/list/move in dance_rave_moves(dance, part))
 			var/way = move.len > 5 ? move[6] : R.home
-			// Of raised hands the near arm stays behind the face, whichever arm that is.
-			var/list/P = limb_faced(move[3], move[4], null, way, cup == "l" || (part && way == WEST))
+			// Side on, the near arm is always the first one written, so that both ways look alike.
+			var/list/P = limb_faced(move[3], move[4], null, way, cup ? cup == "l" : way == WEST)
 			if (way == WEST)
 				P["x"] = -P["x"]
 				P["hip"] = -P["hip"]
@@ -94,12 +94,20 @@
 				P["y"] = -P["y"]
 			if (cup)
 				dance_keep_cup(P, cup, R.home & (EAST | WEST))
+			else if (!part && (way & (EAST | WEST)))
+				dance_face_clear(P, way == EAST ? "r" : "l")
 			if (dance == "glow stick sway")
 				dance_sticks_up(P, R.home)
 			steps += list(list(move[1], move[2], way == was ? 0 : way, P, move.len > 4 ? move[5] : null))
 			was = way
 		kept[key] = steps
 	return kept[key]
+
+/// Side on, keeps a raised near arm behind the face, which it would hide.
+/proc/dance_face_clear(list/P, near)
+	if (P["[near]_arm"] > 120)
+		P["[near]_arm"] = min(200, 120 + (P["[near]_arm"] - 120) * 1.45)
+		P["[near]_elbow"] *= 0.3
 
 /// Points what both hands hold along the forearms.
 /proc/dance_sticks_up(list/P, way)
@@ -155,7 +163,7 @@
 			var/list/bob_f = dance_pose(ra = 28, re = -36, la = 28, le = -36, rl = 28, rk = -48, ll = 28, lk = -48, nod = 1)
 			var/list/up = dance_pose(ra = 166, re = 6, la = 156, le = 10, rl = 4, rk = -12, ll = -6, lk = -10, lean = -4, head = -8, hop = 5)
 			var/list/up_f = dance_pose(ra = 160, re = 10, la = 160, le = 10, rl = 8, rk = -8, ll = 8, lk = -8, hop = 5)
-			var/list/down = dance_pose(ra = 122, re = 44, la = 112, le = 48, rl = 22, rk = -40, ll = 6, lk = -34, lean = 3)
+			var/list/down = dance_pose(ra = 82, re = 40, la = 104, le = 48, rl = 22, rk = -40, ll = 6, lk = -34, lean = 3)
 			var/list/down_f = dance_pose(ra = 118, re = 54, la = 118, le = 54, rl = 20, rk = -36, ll = 20, lk = -36, nod = 1)
 			. += dance_again(list(list(0.4, "in", low, low_f), list(0.6, "out", bob, bob_f)), 4)
 			. += dance_again(list(list(0.55, "out", up, up_f), list(0.45, "in", down, down_f)), 4)
@@ -244,7 +252,7 @@
 		if ("glow stick sway")
 			// Both arms overhead, over to one side and slowly over to the other.
 			for (var/f in list(1, -1))
-				var/list/over = dance_pose(ra = 160 - f * 24, re = 8 - f * 4, la = 152 - f * 24, le = 12 - f * 4, rl = 6 + f * 4, rk = -14, ll = -4 + f * 4, lk = -12, lean = f * 6, head = f * 5)
+				var/list/over = dance_pose(ra = 172 - f * 10, re = 8 - f * 4, la = 152 - f * 24, le = 12 - f * 4, rl = 6 + f * 4, rk = -14, ll = -4 + f * 4, lk = -12, lean = f * 6, head = f * 5)
 				var/list/over_f = dance_pose(ra = 163 + f * 13, re = f == 1 ? 10 : 0, la = 163 - f * 13, le = f == 1 ? 0 : 10, rl = 6, rk = f == 1 ? -14 : 0, ll = 6, lk = f == 1 ? 0 : -14, hip = f * 2.5, lean = f * 7, head = f * 3)
 				. += list(list(3.4, "ease", over, over_f), list(0.6, "line", over, over_f))
 		if ("drink bounce")
