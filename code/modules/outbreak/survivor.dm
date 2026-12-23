@@ -210,7 +210,7 @@
 
 /// Returns TRUE when the host lets nobody hurt others and M is another survivor.
 /proc/outbreak_truce(mob/living/human/by, mob/living/human/M)
-	if (by == M || !istype(by) || !istype(M) || !by.survivor || !M.survivor || outbreak().settings.fighting != "no")
+	if (by == M || !istype(by) || !istype(M) || !by.survivor || !M.survivor || outbreak().settings.fighting != "no" || outbreak().at_war(by, M))
 		return FALSE
 	to_chat(by, SPAN_WARNING("People do not hurt each other in this county."))
 	return TRUE

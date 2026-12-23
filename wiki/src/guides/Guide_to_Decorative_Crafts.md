@@ -57,6 +57,10 @@ Each piece shows its metal's colour, and silver and gold pieces are worth three 
 
 A clipped hedge and a bed in bloom count as art.
 
+## Mannequins
+
+A mannequin (6 wood, Manufactured Furniture) shows off clothes. Use clothing, shoes, gloves, a mask, a hat or a backpack on it to dress it, one of each. Click it with an empty hand to take something off, and right-click it to turn it.
+
 ## Instruments
 
 Each age has its own instruments. Hold one and use it in hand to open its song window. All are in the **entertainment & other** crafting category.

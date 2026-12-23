@@ -120,7 +120,7 @@
 		return TRUE
 	if (A.battery_can_start())
 		A.battery_charge = max(0, A.battery_charge - VEHICLE_START_CHARGE)
-		return TRUE
+		return A.outbreak_engine_catches(user) // outbreak/car_trade.dm
 	var/why = A.battery_charge == VEHICLE_BATTERY_NONE ? "has no battery" : "battery is flat"
 	if (!(user.Adjacent(src) || get_turf(user) == get_turf(src)))
 		to_chat(user, SPAN_WARNING("\The [A] [why]. Stand next to \the [src] and start it to crank it by hand."))
@@ -351,6 +351,7 @@
 		jobs["Take out the battery"] = "battery"
 	if (removable_body_sides().len)
 		jobs["Unbolt a door, window or panel"] = "body"
+	outbreak_car_jobs(jobs) // outbreak/car_trade.dm
 	return jobs
 
 /// Returns the picture for wrench job id in the picker: a type path or the wheel itself.
@@ -366,6 +367,10 @@
 			return /obj/item/car_battery
 		if ("upgrade")
 			return mwheel ? wheel_upgrade_type(mwheel.upgrade) : /obj/item/wheel_upgrade/snow_chains
+		if ("engine")
+			return /obj/item/machine_part/gear
+		if ("exhaust")
+			return /obj/item/car_exhaust
 	return /obj/item/vehicle_body_part
 
 /// Returns what wrench job id does, for the picker.
@@ -381,6 +386,10 @@
 			return "Take the battery out with its charge. Without one the engine has to be cranked by hand."
 		if ("upgrade")
 			return "Take the [mwheel ? wheel_upgrade_name(mwheel.upgrade) : "upgrade"] off the [mwheel ? mwheel.ntype : "wheel"] and keep it."
+		if ("engine")
+			return "Put the engine in better order. It takes a machine part and the repair manual for this sort of car."
+		if ("exhaust")
+			return "Unbolt the exhaust and keep it. Without one the car is twice as loud."
 	return "Choose a side and unbolt its door, window or panel."
 
 // parts_attackby() (vehicle_wear.dm) calls this before the body parts.
@@ -391,6 +400,8 @@
 			return FALSE
 		jack_by(I, H)
 		return TRUE
+	if (istype(I, /obj/item/car_exhaust))
+		return fit_exhaust(I, H) // outbreak/car_trade.dm
 	if (istype(I, /obj/item/car_battery) || istype(I, /obj/item/headlight))
 		if (!electrics_vehicle())
 			return FALSE
@@ -475,6 +486,8 @@
 			label = L
 	if (!label || job == "body")
 		return FALSE
+	if (job == "engine" || job == "exhaust")
+		return outbreak_car_job(job, H) // outbreak/car_trade.dm
 	var/time = job == "wheel" ? VEHICLE_WHEEL_SWAP_TIME : VEHICLE_ELECTRICS_WORK_TIME
 	H.visible_message(SPAN_NOTICE("[H] starts to [lowertext(label)] of \the [src]."))
 	if (!do_after(H, trade_time(H, time, "mechanic"), src))

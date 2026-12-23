@@ -29,6 +29,10 @@
 /proc/hydroponics_fragile_crops()
 	return list("tomato", "beans")
 
+/// Returns the crops this tray can grow.
+/obj/structure/hydroponics_tray/proc/crops()
+	return hydroponics_crops()
+
 /obj/structure/hydroponics_tray
 	name = "hydroponics tray"
 	desc = "A powered steel growing tray with a glass cover rail and a combined 60-unit reservoir. Plant potato, carrot, cabbage, tomato, bean or wheat seeds, pour in water, dissolve compost for nutrients and connect a cable. Each of six growth cycles takes a minute of power, 2 units of water and 1 unit of nutrient."
@@ -41,7 +45,7 @@
 	not_movable = FALSE
 	not_disassemblable = FALSE
 	powerneeded = HYDROPONICS_POWER
-	var/crop = null // plant id from hydroponics_crops(), null when empty
+	var/crop = null // plant id from crops(), null when empty
 	var/stage = 0
 	var/water_units = 0
 	var/nutrient_units = 0
@@ -68,7 +72,7 @@
 	water_units = clamp(water_units, 0, HYDROPONICS_RESERVOIR)
 	nutrient_units = clamp(nutrient_units, 0, HYDROPONICS_RESERVOIR - water_units)
 	cycle_progress = clamp(cycle_progress, 0, HYDROPONICS_CYCLE_TIME - 1)
-	if (crop && !(crop in hydroponics_crops()))
+	if (crop && !(crop in crops()))
 		clear_crop()
 	// The cable laid on the tray's own tile is still there; rejoin it.
 	if (anchored && isturf(loc))
@@ -233,6 +237,10 @@
 
 /obj/structure/hydroponics_tray/examine(mob/user, distance)
 	..(user, distance)
+	tell_state(user)
+
+/// Tells user what the tray holds and what its crop lacks.
+/obj/structure/hydroponics_tray/proc/tell_state(mob/user)
 	to_chat(user, SPAN_NOTICE("Reservoir: [round(water_units, 0.1)] water and [round(nutrient_units, 0.1)] nutrient of [HYDROPONICS_RESERVOIR] units."))
 	var/space_needed = max(0, HYDROPONICS_CYCLE_WATER - water_units)
 	if (nutrient_units < HYDROPONICS_CYCLE_NUTRIENT)
@@ -300,7 +308,7 @@
 	if (crop)
 		to_chat(user, SPAN_WARNING("\The [src] already has a crop. Harvest or clear it first."))
 		return FALSE
-	if (!(S.plant in hydroponics_crops()))
+	if (!(S.plant in crops()))
 		to_chat(user, SPAN_WARNING("\The [src] only grows potato, carrot, cabbage, tomato, bean or wheat seeds."))
 		return FALSE
 	if (!anchored)

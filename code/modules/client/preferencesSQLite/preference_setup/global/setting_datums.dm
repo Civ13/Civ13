@@ -89,6 +89,14 @@ var/list/_client_preferences_by_type
 		preference_mob << sound(null, repeat = FALSE, wait = FALSE, volume = FALSE, channel = 1)
 		preference_mob << sound(null, repeat = FALSE, wait = FALSE, volume = FALSE, channel = 2)
 */
+/datum/client_preference/play_danger_music
+	description ="Play music that follows the danger (Outbreak)"
+	key = "SOUND_AMBIENCE"
+
+/datum/client_preference/play_danger_music/toggled(var/mob/preference_mob, var/enabled)
+	if (!enabled)
+		outbreak_music_stop(preference_mob?.client)
+
 /datum/client_preference/ghost_ears
 	description ="Ghost ears"
 	key = "CHAT_GHOSTEARS"

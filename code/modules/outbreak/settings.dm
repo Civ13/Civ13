@@ -35,6 +35,10 @@
 	var/sleep = "yes"
 	/// Whether survivors can hurt each other: "yes" or "no".
 	var/fighting = "yes"
+	/// Whether the people of one safehouse can declare a fight for another: "yes" or "no".
+	var/wars = "no"
+	/// Whether music follows the danger: "yes" or "no".
+	var/music = "yes"
 
 /// Returns every setting a host may change as name -> list(what it is called, choices); choices is null for a number.
 /datum/outbreak_settings/proc/choices()
@@ -54,7 +58,9 @@
 		"events" = list("Aircraft and far noises stir up the dead", list("yes", "no")),
 		"loot" = list("How much is left to find (1 is the usual)", null, 0.1, 4),
 		"sleep" = list("People need sleep", list("yes", "no")),
-		"fighting" = list("Survivors can hurt each other", list("yes", "no")))
+		"fighting" = list("Survivors can hurt each other", list("yes", "no")),
+		"wars" = list("Safehouses can be fought over", list("no", "yes")),
+		"music" = list("Music follows the danger", list("yes", "no")))
 
 /// Sets name to value when that is one of its choices. Returns TRUE when it was set.
 /datum/outbreak_settings/proc/set_to(name, value)
@@ -91,13 +97,24 @@
 	if (!O)
 		to_chat(src, SPAN_WARNING("This is not an Outbreak world."))
 		return
-	var/list/names = list()
+	var/list/names = list("Start from a set of rules: [O.settings.preset() || "own rules"]" = "preset")
 	var/list/choices = O.settings.choices()
 	for (var/name in choices)
 		names["[choices[name][1]]: [O.settings.vars[name]]"] = name
 	var/picked = player_input(src, "Which setting do you want to change?", "Outbreak Settings", null, "anything", names, TRUE)
 	var/name = names[picked]
 	if (!name)
+		return
+	if (name == "preset")
+		var/list/sets = list()
+		for (var/set_name in outbreak_presets())
+			sets["[set_name]: [outbreak_presets()[set_name][1]]"] = set_name
+		var/chosen = sets[player_input(src, "Which rules? They replace every setting.", "Outbreak Settings", null, "anything", sets, TRUE)]
+		if (!chosen || !O.settings.use_preset(chosen))
+			return
+		O.write_world()
+		log_admin("[key_name(src)] set the Outbreak rules to [chosen].")
+		message_admins("[key_name_admin(src)] set the Outbreak rules to \"[chosen]\".")
 		return
 	var/list/choice = choices[name]
 	var/value

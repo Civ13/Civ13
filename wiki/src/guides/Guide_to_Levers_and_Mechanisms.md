@@ -66,6 +66,16 @@ A belt feed (4 steel, Automatic Weapons) reloads a magazine-fed gun on a gun res
 
 Build a pulley block within one tile of a lever, pull cord, plate, tripwire or clock. The rope list then also shows doors, bells, gates and rock drops within 7 tiles on the level directly above or below, marked "one level up" or "one level down". Those cords only work while the pulley block stays in place; take it away and they hang slack until it is put back.
 
+## Timers and motion alarms
+
+| Item | Made from | What it does |
+| --- | --- | --- |
+| Kitchen timer | 2 iron, a gear, a spring | Rings when the time you set is up, 10 seconds to 30 minutes |
+| Alarm on a timer | 3 electronics, 2 cable, a screwdriver | The same, much louder |
+| Motion alarm | 4 electronics, 2 cable, a screwdriver | Goes off when anything moves within three tiles. You have 20 seconds to leave after you switch it on |
+
+Use one in hand to set it or switch it off. A grenade, or a bottle with a rag in it, can be strapped to one by using it on the timer. It goes off with the alarm. Right-click the timer and choose **Take Off What Is Strapped On** to remove it.
+
 ## Clock alarms
 
 A water clock or a tower clock can work cords too, so a bell rings or a gate opens at a set time.

@@ -84,7 +84,9 @@
 	if (!streamed_ground || world.time < next_engine_noise || !engine?.on)
 		return
 	next_engine_noise = world.time + (moving ? 1 SECOND : 3 SECONDS)
-	outbreak_noise(src, ENGINE_REACH + (moving ? currentspeed * ENGINE_REACH_GEAR : 0))
+	if (moving)
+		outbreak_car_wear(1)
+	outbreak_noise(src, round((ENGINE_REACH + (moving ? currentspeed * ENGINE_REACH_GEAR : 0)) * outbreak_loudness()))
 
 /// Lets engines that only idle be heard too. Called every second.
 /datum/outbreak/proc/work_cars()
