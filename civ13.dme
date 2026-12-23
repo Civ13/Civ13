@@ -1989,6 +1989,7 @@
 #include "code\modules\agent_control\agent_discord_plan.dm"
 #include "code\modules\agent_control\agent_discord_play.dm"
 #include "code\modules\agent_control\agent_discord_requests.dm"
+#include "code\modules\agent_control\agent_discord_sound.dm"
 #include "code\modules\agent_control\agent_discord_view.dm"
 #include "code\modules\agent_control\agent_discord_watch.dm"
 #include "code\modules\agent_control\agent_panel_view.dm"

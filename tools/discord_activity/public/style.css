@@ -46,6 +46,7 @@ input:focus-visible { outline: 2px solid #ffd985; outline-offset: 1px; }
 #pad { display: none; }
 #acts { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); align-content: start; gap: 4px; }
 #acts button { display: flex; align-items: center; justify-content: space-between; gap: 2px; min-width: 0; min-height: 30px; padding: 0 6px; font-size: 13px; }
+#acts .extra { display: none; }
 #acts button[aria-pressed="true"] { color: #211c16; background: #d9b45b; border-color: #ffd985; font-weight: 600; }
 #all { grid-column: span 2; }
 #more { display: none !important; }
@@ -53,6 +54,8 @@ input:focus-visible { outline: 2px solid #ffd985; outline-offset: 1px; }
 kbd { flex: none; font: 600 11px/1 system-ui, sans-serif; color: #c5b48e; white-space: nowrap; }
 [aria-pressed="true"] > kbd { color: #211c16; }
 #open-top { display: none; }
+body:not(.playing) #loud { display: none; }
+#volume { flex: 1; padding: 0; accent-color: #d9b45b; }
 #stage > #play { place-self: end center; z-index: 1; margin-bottom: 7cqh; min-width: 180px; min-height: 52px; font-size: 20px; font-weight: 600; box-shadow: 0 2px 12px #000a; }
 
 /* While a character is played the bar at the top is a menu, so that the view has the whole height. */
@@ -65,11 +68,16 @@ kbd { flex: none; font: 600 11px/1 system-ui, sans-serif; color: #c5b48e; white-
 @media (pointer: coarse) {
   #pad { flex: none; display: grid; grid-template-columns: repeat(3, 46px); gap: 3px; touch-action: none; user-select: none; -webkit-user-select: none; }
   #pad button { padding: 0; min-height: 46px; font-size: 20px; color: #e9dfc8; background: #30271e; border-color: #66513b; }
+  #pad [data-press] { font-size: 13px; }
   kbd, #keys, #menu-button { display: none !important; }
   #more { display: flex !important; }
   #acts { grid-template-columns: repeat(4, 1fr); touch-action: manipulation; }
   #acts button { justify-content: center; min-height: 46px; padding: 0 2px; font-size: 12px; }
-  #acts:not(.second) .later, #acts.second button:not(.later, #more) { display: none; }
+  #acts button { order: var(--at); }
+  #acts :is(.page0, .page1, .page2, [data-press="use"]) { display: none; }
+  #acts[data-page="0"] .page0, #acts[data-page="1"] .page1, #acts[data-page="2"] .page2 { display: flex; }
+  #acts #more { order: 99; }
+  #acts [data-press="combat stance"] { grid-column: span 2; }
   .playing #open-top { display: block; place-self: start; z-index: 2; width: 44px; min-height: 44px; margin: 6px; padding: 0; font-size: 20px; }
   .playing.top-open:not(.planning) header { top: calc(var(--edge) + 56px); left: 6px; right: auto; bottom: auto; }
 }
@@ -123,6 +131,8 @@ kbd { flex: none; font: 600 11px/1 system-ui, sans-serif; color: #c5b48e; white-
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
 .tabs button { min-height: 32px; padding: 0 10px; font-size: 14px; color: #e9dfc8; background: #30271e; border-color: #66513b; }
 .tabs button[aria-pressed="true"] { color: #211c16; background: #d9b45b; border-color: #d9b45b; }
+@media (pointer: coarse) { .tabs button { min-height: 44px; } }
+@media (pointer: coarse) and (max-width: 359px) { #acts { grid-template-columns: repeat(3, 1fr); } }
 .tabs.off button { color: #a08f70; background: none; }
 dialog.wide { width: min(860px, calc(100vw - 16px)); }
 .wide .top { display: flex; align-items: center; justify-content: space-between; }

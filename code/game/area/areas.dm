@@ -133,6 +133,8 @@
 	var/client/CL = L.client
 
 	if (!CL)
+		var/datum/agent_character/discord/play = discord_play_session(L)
+		play?.hear_area(src)
 		return
 
 	var/lastsound = CL.ambience_playing
