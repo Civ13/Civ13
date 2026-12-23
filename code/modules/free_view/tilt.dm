@@ -953,6 +953,10 @@ var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its 
 		return FALSE
 	return tilt_cut(T) <= s
 
+/// Returns whether A hangs from a ceiling that is left out for the player: with nothing over it, it would float in the air.
+/datum/free_view/proc/ceiling_gone(obj/structure/A, turf/T)
+	return istype(A) && A.tilt_ceiling && !ceiled(T, max(0, storey_of(A)) + 1)
+
 /// Returns whether T has a floor on storey k, or its roof there, that is drawn for the player.
 /datum/free_view/proc/ceiled(turf/T, k)
 	var/list/parts = T ? site_parts(T) : null

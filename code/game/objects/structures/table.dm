@@ -36,6 +36,7 @@
 	not_disassemblable = FALSE
 	mouse_drop_zone = TRUE
 	var/fixedsprite
+	var/tilt_legs = 5 // rows of its picture that show its legs, for the Tilted View
 
 /obj/structure/table/New(turf/site, unused_material, frame_storey = null)
 	..()
@@ -676,11 +677,42 @@
 /obj/structure/table/modern/billiard
 	name = "billiard table"
 	desc = "A bounded table on which cue sports are played."
-	icon = 'icons/obj/modern_structures.dmi'
-	icon_state = "billard"
+	icon = 'icons/obj/billiard_table.dmi'
+	icon_state = "billiard0"
+	tilt_legs = 10
 	frame = /obj/structure/table_frame/wood
 	framestack = /obj/item/stack/material/woodplank
 	buildstack = /obj/item/stack/material/cloth
 	flammable = TRUE
 	flipped = FALSE
 	fixedsprite = TRUE
+
+/obj/structure/table/modern/billiard/New()
+	..()
+	dir = SOUTH // older maps turned each piece by hand
+	join_look()
+	for (var/way in cardinal)
+		var/obj/structure/table/modern/billiard/next = beside(way)
+		if (next)
+			next.join_look()
+
+/obj/structure/table/modern/billiard/Destroy()
+	var/list/left = list()
+	for (var/way in cardinal)
+		left += beside(way)
+	. = ..()
+	for (var/obj/structure/table/modern/billiard/next in left)
+		next.join_look()
+
+/// Returns the piece of the same table on the next tile that way, or null.
+/obj/structure/table/modern/billiard/proc/beside(way)
+	var/obj/structure/table/modern/billiard/next = storey_locate_at(/obj/structure/table/modern/billiard, get_step(src, way), storey_of(src))
+	return QDELETED(next) ? null : next
+
+/// Shows the rails and pockets on the sides where the table ends.
+/obj/structure/table/modern/billiard/proc/join_look()
+	var/sides = 0
+	for (var/way in cardinal)
+		if (beside(way))
+			sides |= way
+	icon_state = "billiard[sides]"

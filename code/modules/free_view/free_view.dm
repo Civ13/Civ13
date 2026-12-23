@@ -643,8 +643,8 @@
 			if (tilted && at)
 				if (floor_up(A))
 					continue // with the walls and upper floors
-				if (reader && (wall_gone(A, at) || (tilt_hang(A) && floor_hides(A, at))))
-					// It goes with the wall it hangs on, and a lamp hung under a floor is not seen from above.
+				if (reader && (wall_gone(A, at) || ceiling_gone(A, at) || (tilt_hang(A) && floor_hides(A, at))))
+					// It goes with the wall or ceiling it hangs on, and a lamp hung under a floor is not seen from above.
 					if (!had || had[FREE_PIC_LOOK] != FREE_PIC_NONE)
 						if (had)
 							gone += had[FREE_PIC_IMAGE]

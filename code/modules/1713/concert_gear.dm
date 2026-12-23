@@ -690,6 +690,7 @@
 	alpha = LIGHT_FIXTURE_CEILING_ALPHA
 	tilt_state = "house_light"
 	tilt_glows = TRUE
+	tilt_ceiling = TRUE
 
 /obj/structure/concert/light/house/switch_on()
 	on = TRUE

@@ -16,6 +16,7 @@
 /obj/structure/var/tilt_state = null // its name there,
 /obj/structure/var/tilt_foot = MODEL_FOOT // and how many pixels up them the middle of its tile is.
 /obj/structure/var/tilt_glows = FALSE // Whether it gives its own light there, and keeps its colour in the dark.
+/obj/structure/var/tilt_ceiling = FALSE // Whether it hangs from the ceiling, and is only drawn there with a floor or roof over it.
 
 /// Returns an object to hang in each picture of it on a tilted screen, for a light whose colour keeps changing, or null.
 /obj/structure/proc/tilt_shine()
