@@ -148,8 +148,13 @@
 	if (!placed)
 		order_bring(I)
 	var/list/layers = order_layers(I, angles, each)
+	var/list/fade = alphas || !fades.len ? null : fades[I]
+	if (fade)
+		I.alpha = fade_now(fade)
 	if (!straight || I.plane != TILT_PLANE)
 		free_view_run(I, matrices, each, alphas, states, layers)
+		if (fade)
+			fade_run(I)
 		return
 	var/list/grounds = straight_grounds(angles)
 	var/list/slide = straight_slide_of(I.loc)
@@ -165,6 +170,8 @@
 			grounds += grounds[1]
 			layers = list(I.layer + nearer, I.layer + nearer, I.layer)
 	free_view_run(I, straight_matrices(I, matrices, grounds, each, slide), each, alphas, states, layers)
+	if (fade)
+		fade_run(I)
 
 /// Returns these matrices of picture I, made for a plane that is turned by grounds, for one that isn't. each: the time between two. slide: what straight_slide_of() returns for its thing.
 /datum/free_view/proc/straight_matrices(image/I, list/matrices, list/grounds, each = 0, list/slide = null)
@@ -342,8 +349,10 @@ var/global/list/free_view_moved = null // things that moved this tick, while the
 		I.layer = nearer
 		animate(I, transform = end, layer = nearer, time = slide[3] + slide[4] - world.time)
 		animate(layer = layer, time = world.tick_lag)
-		return
-	animate(I, transform = end, time = slide ? slide[3] + slide[4] - world.time : world.tick_lag)
+	else
+		animate(I, transform = end, time = slide ? slide[3] + slide[4] - world.time : world.tick_lag)
+	if (fades[I])
+		fade_run(I)
 
 #undef STRAIGHT_FAR
 #undef STRAIGHT_PARTS
