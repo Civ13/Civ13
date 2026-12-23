@@ -231,6 +231,18 @@
 		furniture_use_probe_check(!H.buckled && stool.loc == C && !H.pixel_y, "a hand on the [kind] gets them up, it is not picked up")
 		stool.attack_hand(H)
 		furniture_use_probe_check(stool.loc == H, "then it is picked up")
+		H.drop_from_inventory(stool)
+		stool.loc = C
+		// What a save made while somebody sat there can leave: the stool still names them, they don't name the stool.
+		stool.set_lazy_field("buckled_mob", H)
+		stool.attack_hand(H)
+		furniture_use_probe_check(stool.loc == H && !stool.buckled_mob, "a [kind] whose sitter is gone can be picked up")
+		H.drop_from_inventory(stool)
+		stool.loc = C
+		stool.buckle_mob(H)
+		H.loc = locate(9, 9, 1) // sent away without getting up
+		furniture_use_probe_check(stool.Move(locate(7, 6, 1)) && !H.buckled && !stool.buckled_mob, "a [kind] lets go of somebody sent elsewhere")
+		H.loc = C
 		qdel(stool)
 	var/obj/item/weapon/beartrap/trap = new(C)
 	furniture_use_probe_check(!is_stool(trap), "a bear trap is no stool")

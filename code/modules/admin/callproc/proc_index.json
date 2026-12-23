@@ -11046,6 +11046,7 @@
 "/obj/item:slot_count_full": ["", "Returns TRUE when the slot badge should show as full. Returns FALSE by default."],
 "/obj/item:sprite_state_for": ["icon_file, state", "The state to draw from icon_file: state when the file has it, otherwise state with its unloaded/opened suffixes dropped one at a time (\"x_open_empty\", \"x_open\", \"x\"), then the item's fallback states. Returns state unchanged when nothing fits."],
 "/obj/item:start_window_lob": ["mob/living/human/H, turf/opening, direction, list/path, can_enter, via_window = TRUE", "Starts throwing this item through opening for H along path, recording the lob in its flight. Returns FALSE if the throw did not start."],
+"/obj/item:stool_sitter": ["", "Who sits on this stool, or null. A link left by a saved game or by a body that has gone is dropped, or nobody could ever pick the stool up."],
 "/obj/item:storey_made_settle": ["", "Puts this new item on the storey of whatever made it (storey_made_by)."],
 "/obj/item:substance_examine": ["mob/user", "Tells user when this item is banned or needs a permit on the land where it lies."],
 "/obj/item:tableware_examine": ["mob/user", "Tells user whether the dish or cutlery is dirty."],

@@ -86,7 +86,10 @@ This saves us from having to call add_fingerprint() any time something is put in
 	if (!istype(mob,/mob/living/human))
 		return
 	for(var/obj/O in storey_contents(mob.loc, mob))
-		if (!istype(O, /obj/structure/bed) && !is_stool(O))
+		if (is_stool(O))
+			var/obj/item/stool = O
+			stool.stool_sitter() // drops a link to somebody who is gone
+		else if (!istype(O, /obj/structure/bed))
 			continue
 		if (!O.buckled_mob && !mob.buckled)
 			mob.MouseDrop(O)

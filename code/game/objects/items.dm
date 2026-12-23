@@ -194,7 +194,7 @@
 		return
 	if (isturf(loc) && anchored) return
 	if (!user) return
-	if (buckled_mob && is_stool(src))
+	if (is_stool(src) && stool_sitter())
 		user_unbuckle_mob(user) // whoever sits on it gets up first
 		return
 	if (magic_repo_id && magic_repo_move_refused(user)) return // repository_wards.dm

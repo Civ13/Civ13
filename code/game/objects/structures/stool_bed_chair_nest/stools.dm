@@ -9,6 +9,18 @@
 /proc/is_stool(obj/thing)
 	return istype(thing, /obj/item/weapon/stool) || istype(thing, /obj/item/weapon/barstool)
 
+/// Who sits on this stool, or null. A link left by a saved game or by a body that has gone is dropped, or nobody could ever pick the stool up.
+/obj/item/proc/stool_sitter()
+	var/mob/living/M = buckled_mob
+	if (!M)
+		return null
+	if (!QDELETED(M) && M.buckled == src)
+		if (M.loc == loc)
+			return M
+		unbuckle_mob()
+	SET_LAZY(buckled_mob, null)
+	return null
+
 var/global/list/stool_cache = list() //haha stool
 
 /obj/item/weapon/stool
@@ -53,10 +65,10 @@ var/global/list/stool_cache = list() //haha stool
 
 // Nobody is dragged about on the stool they sit on.
 /obj/item/weapon/barstool/Move()
-	return buckled_mob ? FALSE : ..()
+	return stool_sitter() ? FALSE : ..()
 
 /obj/item/weapon/stool/Move()
-	return buckled_mob ? FALSE : ..()
+	return stool_sitter() ? FALSE : ..()
 
 /obj/item/weapon/barstool/post_buckle_mob(mob/living/M)
 	if (M == buckled_mob)
