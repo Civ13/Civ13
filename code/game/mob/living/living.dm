@@ -177,7 +177,7 @@ default behaviour is:
 						for (var/obj/structure/window/win in storey_contents(get_step(AM,t), src))
 							now_pushing = FALSE
 							return
-					step(AM, t)
+					shove_step(AM, t, src)
 					if (ishuman(AM) && AM:grabbed_by)
 						for (var/obj/item/weapon/grab/G in AM:grabbed_by)
 							step(G:assailant, get_dir(G:assailant, AM))

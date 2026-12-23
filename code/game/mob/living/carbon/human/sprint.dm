@@ -248,7 +248,7 @@
 /mob/living/human/proc/sprint_shove_object(obj/O)
 	sprint_collision_cost()
 	playsound(get_turf(O), 'sound/effects/thud.ogg', 50, TRUE)
-	if (step(O, dir))
+	if (shove_step(O, dir, src))
 		visible_message(SPAN_WARNING("[src] slams into \the [O], shoving it along."), SPAN_WARNING("You slam into \the [O] and shove it along."))
 	else
 		visible_message(SPAN_WARNING("[src] slams into \the [O]."), SPAN_WARNING("You slam into \the [O]."))

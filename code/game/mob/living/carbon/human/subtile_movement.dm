@@ -468,6 +468,38 @@ var/global/list/human_tile_slides_pending = null
 /mob/living/human/pull_step_moving()
 	return human_tile_walking_step
 
+/// Draws A (lag_x, lag_y) pixels from its place and slides it there over time.
+/proc/tile_slide_draw(atom/movable/A, lag_x, lag_y, time)
+	// animate() leaves the end values on the server, so these are its own offsets.
+	var/base_w = A.pixel_w
+	var/base_z = A.pixel_z
+	A.pixel_w = base_w + round(lag_x, 0.01)
+	A.pixel_z = base_z + round(lag_y, 0.01)
+	animate(A, pixel_w = base_w, pixel_z = base_z, time = time)
+
+// Dream Seeker does not glide a whole-tile step, so a loose crate that someone
+// walked into, rammed or hit with a throw hopped a tile in one frame (all modes
+// video, 2026-12-22). People and animals slide their own shoves.
+/// Shoves AM one tile in direction and draws an object's move as a short slide. by is whoever shoves it, if anyone. Returns what step() returns.
+/proc/shove_step(atom/movable/AM, direction, mob/living/human/by)
+	var/turf/from = AM.loc
+	var/old_movement = AM.animate_movement
+	. = step(AM, direction)
+	if (!isobj(AM) || QDELETED(AM) || AM.loc == from || !isturf(from) || !isturf(AM.loc) || AM.z != from.z || AM.step_x || AM.step_y)
+		return
+	if (istype(by))
+		by.human_tile_drag_slide(AM, from, HUMAN_TILE_PUSH_SLIDE)
+	else
+		AM.animate_movement = NO_STEPS
+		tile_slide_draw(AM, (from.x - AM.x) * 32, (from.y - AM.y) * 32, HUMAN_TILE_PUSH_SLIDE + HUMAN_TILE_SLIDE_BUFFER * world.tick_lag)
+	if (old_movement != NO_STEPS)
+		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(shove_step_done), AM, old_movement), HUMAN_TILE_PUSH_SLIDE + (HUMAN_TILE_SLIDE_BUFFER + 1) * world.tick_lag)
+
+/// Gives a shoved object its own movement drawing back once its slide is over, unless someone now drags it.
+/proc/shove_step_done(atom/movable/AM, old_movement)
+	if (!QDELETED(AM) && !AM.pulledby && AM.animate_movement == NO_STEPS)
+		AM.animate_movement = old_movement
+
 // A thing dragged by a clientless walker moved a whole tile in one frame
 // (all modes video: logs, crates, barrels, sheep). The walker draws it on a
 // slide of the walker's pace that carries on from where it is drawn, as its
@@ -506,12 +538,7 @@ var/global/list/human_tile_slides_pending = null
 	// 11-36 px back and forth). Dream Seeker does not glide whole-tile steps
 	// anyway, so a dragged object keeps NO_STEPS.
 	dragged.animate_movement = NO_STEPS
-	// animate() leaves the end values on the server, so these are its own offsets.
-	var/base_w = dragged.pixel_w
-	var/base_z = dragged.pixel_z
-	dragged.pixel_w = base_w + round(lag_x, 0.01)
-	dragged.pixel_z = base_z + round(lag_y, 0.01)
-	animate(dragged, pixel_w = base_w, pixel_z = base_z, time = time)
+	tile_slide_draw(dragged, lag_x, lag_y, time)
 	human_tile_drag_ref = ref
 	human_tile_drag_start = world.time
 	human_tile_drag_start_tod = world.timeofday
