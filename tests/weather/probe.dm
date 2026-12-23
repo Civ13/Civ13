@@ -74,6 +74,15 @@ var/weather_runtime_error = FALSE
 		var/ambient = get_temp(locate(1,1,1))
 		weather_assert(ambient >= -30 && ambient <= -28, "Dry winter case needs the reference cold exposure (got [ambient] C)")
 		text2file("case,seconds,first_damage,body_kelvin,damage,body_kelvin_at_60", "weather.csv")
+		// The dry cases stand on bare ground: winter lays snow here, which chills uncovered feet as well.
+		var/turf/ground = locate(1,1,1)
+		var/snow_icon = ground.icon
+		var/snow_depth = ground.weather_snow
+		weather_assert(ground.has_snow_cover(), "Winter ground must carry snow")
+		var/mob/living/human/weather_probe/snowbound = weather_case("naked_on_snow", 600)
+		ground.icon = null
+		ground.weather_snow = 0
+		weather_assert(!ground.has_snow_cover(), "Dry cases need bare ground")
 		var/mob/living/human/weather_probe/naked = weather_case("naked", 600)
 		var/mob/living/human/weather_probe/uniform = weather_case("uniform", 600, TRUE)
 		var/mob/living/human/weather_probe/coat = weather_case("coat", 600, FALSE, TRUE)
@@ -85,10 +94,13 @@ var/weather_runtime_error = FALSE
 		weather_assert(abs(layers.bodytemperature - coat.bodytemperature) < 0.01, "Baseline layering changed")
 #else
 		weather_assert(naked.probe_damage < 500, "Ten-minute cold harm must leave a response window")
+		weather_assert(snowbound.probe_damage > naked.probe_damage, "Bare feet on snow must add harm")
 		weather_assert(naked.probe_damage > layers.probe_damage, "Layers must reduce harm")
 		// Compare cooling before shivering holds all three subjects close to 260 K.
 		weather_assert(layers.one_minute_temperature > coat.one_minute_temperature && layers.one_minute_temperature > uniform.one_minute_temperature, "Overlapping layers must slow initial cooling")
 		weather_assert(layers.probe_damage < coat.probe_damage && layers.probe_damage < uniform.probe_damage, "Overlapping layers must reduce ten-minute harm")
+		ground.icon = snow_icon
+		ground.weather_snow = snow_depth
 		weather_assert(full.probe_damage > 0, "Complete clothing must not give indefinite immunity")
 		for(var/obj/item/clothing/rated_item in list(full.head, full.wear_suit, full.w_uniform, full.shoes, full.gloves))
 			rated_item.min_cold_protection_temperature = 300

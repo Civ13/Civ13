@@ -248,6 +248,10 @@ var/global/gateway_probe_runtime_error = FALSE
 
 	// Character sheets: a real body's portrait is valid painting data, and a
 	// tampered one is refused.
+	// Startup hooks don't run in this fixture; the sheet's flavour text needs the pronouns.
+	for (var/gender_type in typesof(/datum/gender))
+		var/datum/gender/pronouns = new gender_type
+		gender_datums[pronouns.key] = pronouns
 	var/mob/living/human/sheet_body = new(locate(5, 5, 1))
 	var/list/sheet = sheet_body.character_summary_body(1)
 	var/list/sheet_portrait = sheet["portrait"]

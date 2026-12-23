@@ -187,7 +187,9 @@ var/fire_smoke_runtime = null
 					T.set_corner(i, C)
 					C.active = TRUE
 	var/turf/open = locate(11, 11, 1)
+	// Smoke only gets this thick indoors; the corridor opens to the sky further down.
 	var/area/fire_smoke_probe_outside/outside = new
+	outside.location = AREA_INSIDE
 	outside.contents += open
 	var/turf/lamp_turf = locate(10, 11, 1)
 	lamp_turf.set_light(3)
@@ -210,6 +212,7 @@ var/fire_smoke_runtime = null
 	fire_smoke_assert(S.thickness == 5 && !lamp.vis_update, "unchanged_opacity_leaves_lighting_settled")
 
 	// Outdoors it goes from five to three in one smoke tick.
+	outside.location = AREA_OUTSIDE
 	S.process()
 	fire_smoke_assert(S.thickness == 3 && !S.opacity, "clears_outdoors")
 	fire_smoke_assert(!open.has_opaque_atom && lamp.vis_update, "clearing_smoke_updates_lighting")
@@ -224,6 +227,10 @@ var/fire_smoke_runtime = null
 
 	qdel(S)
 	source_updates.fire()
+	S = add_fire_smoke(open, 4)
+	fire_smoke_assert(S.thickness == 3 && !S.opacity && !lamp.vis_update, "open_air_smoke_never_hides")
+	qdel(S)
+	outside.location = AREA_INSIDE
 	S = add_fire_smoke(open, 4)
 	fire_smoke_assert(S.opacity && open.has_opaque_atom && lamp.vis_update, "new_thick_smoke_updates_lighting")
 

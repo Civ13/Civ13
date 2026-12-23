@@ -189,7 +189,8 @@ var/list/tile_probe_notes = list()
 		var/turf/RT = locate(rx, 17, 1)
 		rx += 2
 		var/obj/covers/RC = new refund_path(RT)
-		var/expected = min(RC.amount, crafted_refund_units(refund_path))
+		// Only floors give material back this way (covers.dm); walls do not.
+		var/expected = RC.wall ? 0 : min(RC.amount, crafted_refund_units(refund_path))
 		qdel(RC)
 		var/got = 0
 		for (var/obj/item/stack/material/M in RT)
