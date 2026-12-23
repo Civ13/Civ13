@@ -283,6 +283,59 @@ var/body_runtime_error = FALSE
 	payload_checks()
 	kettle_checks()
 	lodge_checks()
+	reload_checks()
+
+/// Saves and loads thing as the world save does, and returns the loaded copy on T.
+/proc/body_reload(obj/thing, turf/T)
+	var/static/count = 0
+	var/savefile/S = new("body-reload-[++count].sav")
+	S["/format_version"] << 2
+	map_storage.clear_bookkeeping()
+	map_storage.saving_z = 1
+	var/ref = map_storage.BuildVarDirectory(S, thing, 1)
+	map_storage.clear_bookkeeping()
+	var/obj/loaded = ref ? map_storage.Load_Entry(S, ref, starting_loc = T) : null
+	if (loaded)
+		loaded.after_load()
+	return loaded
+
+/proc/reload_checks()
+	var/obj/structure/bulk_tank/rover/oxygen/O = new(locate(2, 18, 1))
+	O.draw(150)
+	O.condition = 60
+	var/obj/structure/bulk_tank/rover/oxygen/loaded = body_reload(O, locate(3, 18, 1))
+	body_check(istype(loaded) && loaded.level() == 50 && loaded.holds == "oxygen" && loaded.condition == 60, "a part-empty rover tank reloads as it was ([loaded?.level()])")
+	var/obj/structure/bulk_tank/oxygen/full/F = new(locate(4, 18, 1))
+	F.draw(600)
+	F.label("water")
+	F.fill("water", 70)
+	var/obj/structure/bulk_tank/refilled = body_reload(F, locate(5, 18, 1))
+	body_check(istype(refilled) && refilled.level() == 70 && refilled.holds == "water", "a relabelled tank keeps its new contents ([refilled?.level()] [refilled?.holds])")
+	var/obj/structure/landed_lander/kettle/K = new(locate(10, 10, 1))
+	K.lander_id = "moon-9"
+	K.fill_reserves()
+	K.systems_on = list("oxygen", "cracker")
+	K.power_seconds = 1234
+	K.oxygen_reserve = 321
+	var/obj/structure/landed_lander/kettle/K2 = body_reload(K, locate(10, 10, 1))
+	body_check(istype(K2) && K2.lander_id == "moon-9" && K2.power_seconds == 1234 && K2.oxygen_reserve == 321 && K2.system_on("cracker") && !K2.system_on("heater"), "a landed Kettle keeps its reserves and switches")
+	var/obj/structure/lander_hull/hatch/P = new(locate(10, 8, 1))
+	P.condition = 0
+	P.dir = SOUTH
+	var/obj/structure/lander_hull/hatch/P2 = body_reload(P, locate(10, 8, 1))
+	body_check(istype(P2) && P2.condition == 0 && P2.dir == SOUTH, "a holed hatch reloads holed and facing out")
+	var/obj/structure/lander_leaf/L = new(locate(13, 10, 1))
+	L.dir = EAST
+	var/obj/structure/lander_leaf/L2 = body_reload(L, locate(13, 10, 1))
+	body_check(istype(L2) && L2.dir == EAST, "so does a solar leaf")
+	var/obj/item/transfer_hose/H = new(locate(6, 18, 1))
+	H.source = O
+	H.target = F
+	H.running = TRUE
+	var/obj/item/transfer_hose/H2 = body_reload(H, locate(7, 18, 1))
+	body_check(istype(H2) && !H2.source && !H2.target && !H2.running, "a hose reloads uncoupled")
+	for (var/obj/thing in list(O, loaded, F, refilled, K, K2, P, P2, L, L2, H, H2))
+		qdel(thing)
 
 /proc/body_run()
 	try
