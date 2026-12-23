@@ -38,7 +38,9 @@ var/movementMachine/movementMachine = null
 			// this try-catch block is here now because apparently client can be something that isn't a client, causing the game to crash
 			try
 
-				if (client && client:type == /client && !client:movement_busy && !isDeleted(client))
+				// istype, not comparing its type with a literal /client: that is built as type 0, which only matched
+				// while /client was the first type in the build (before the shared core came first).
+				if (istype(client, /client) && !client:movement_busy && !isDeleted(client))
 
 					var/mob/M = client:mob
 
@@ -118,7 +120,12 @@ var/movementMachine/movementMachine = null
 		var/client/C = M.client
 		var/started = world.time
 		C.movement_busy = TRUE
-		C.Move(get_step(M, movedir), movedir, diag, M.held_fine_step(), human_input = FALSE)
+		// A runtime in the step must not end this proc before the client is put
+		// back: left busy, a held key walked one tile per press for good.
+		try
+			C.Move(get_step(M, movedir), movedir, diag, M.held_fine_step(), human_input = FALSE)
+		catch (var/exception/E)
+			world.Error(E)
 		// remove this client from movementMachine_clients until it needs to be in it again. This makes the amount of loops to be done the absolute minimum
 		movementMachine_clients -= C
 		do_movement_continued(M, started, C)
