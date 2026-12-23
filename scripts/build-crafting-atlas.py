@@ -21,7 +21,8 @@ def catalog_text(game):
 
     The game reads it with json_decode, so the layout is free; one entry per line
     lets git merge PRs that add recipes in different places instead of
-    conflicting on a single 4 MB line."""
+    conflicting on a single 4 MB line. Line ends must reach the compiler as LF
+    (.gitattributes): the game takes seconds to read this file with CRLF."""
     def compact(value):
         return json.dumps(value,separators=(',',':'),ensure_ascii=True)
     parts=[]
@@ -33,7 +34,7 @@ def catalog_text(game):
             parts.append(compact(key)+':[\n'+',\n'.join(compact(v) for v in value)+'\n]')
         else:
             parts.append(compact(key)+':'+compact(value))
-    return '{'+',\n'.join(parts)+'}\n'
+    return '{\n'+',\n'.join(parts)+'}\n'
 
 ROOT=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser(description=__doc__)
