@@ -30,7 +30,7 @@
 /// One person's search.
 /datum/forage_search
 	should_save = FALSE
-	var/tmp/mob/living/human/owner
+	var/tmp/mob/living/human/owner // holder
 	/// The kind of find looked for: it is seen from further away, others from nearer.
 	var/focus = FORAGE_ANY
 	/// "x,y" -> the find shown there.

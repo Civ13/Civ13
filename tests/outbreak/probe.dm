@@ -69,9 +69,13 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 /datum/outbreak_probe/proc/empty(limit = 1200)
 	streamed_ground.extra_visitors = list()
 	var/until = world.time + limit
+	var/list/held = list()
 	while (world.time < until && length(streamed_ground.squares))
 		for (var/key in streamed_ground.squares)
 			var/datum/ground_square/S = streamed_ground.squares[key]
+			if (S.held && !held["[key] [S.held]"])
+				held["[key] [S.held]"] = TRUE
+				say("[key] is held by [S.held]")
 			S.wanted_at = -10000
 			if (!S.held)
 				S.checked_at = min(S.checked_at, world.time - 301)
@@ -2217,7 +2221,8 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	streamed_ground.extra_visitors = list(open)
 	settle()
 	clear_around(open, 14)
-	left_car("saloon", open, NORTH)
+	var/obj/structure/outbreak_car/P = left_car(3, open, NORTH)
+	P.wake()
 	sleep(5)
 	var/obj/structure/vehicleparts/frame/F = outbreak_car_frame(open)
 	var/obj/structure/vehicleparts/axis/A = F?.axis
@@ -2232,6 +2237,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 				box.forceMove(T)
 				break
 	check(box.vehicle_beside() == A, "a trailer stands by it")
+	say("hitching")
 	box.hitch_to(A)
 	check(box.hitch == A, "and is hitched")
 	var/mob/living/human/H = survivor("herder", get_step(box, WEST), "Farmer")
@@ -2248,35 +2254,34 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	check(box.load_animal(cow, H) && cow.loc == box, "a calm one does")
 	check(box.load_animal(herd[2], H), "and a bull")
 	check(!box.load_animal(herd[3], H), "then it is full")
+	say("loaded")
 	box.close()
 	check(box.animals().len == 2 && !box.opened, "it shuts with both inside")
 	var/turf/before = box.loc
-	var/moved = 0
 	for (var/n in 1 to 6)
-		for (var/obj/structure/vehicleparts/frame/one in A.components)
-			if (get_dist(one, box) > 1)
-				moved++
-				break
-		for (var/atom/movable/part in A.components)
-			part.forceMove(locate(part.x, part.y + 1, part.z))
-		A.forceMove(locate(A.x, A.y + 1, A.z))
+		streamed_ground.note_car(A)
+		for (var/atom/movable/part in streamed_ground.cars[A])
+			if (isturf(part.loc))
+				part.forceMove(locate(part.x, part.y + 1, part.z))
 		rover_trailers_follow(A)
 		sleep(2)
 	check(box.hitch == A && box.loc != before && box.dir == NORTH, "it follows the car and points its way ([box.x - before.x],[box.y - before.y], dir [box.dir])")
 	var/obj/item/weapon/wrench/wrench = new(box)
 	check(wrench.loc == box, "something lies in it")
 
+	say("driven")
 	// Tents.
 	var/turf/camp = locate(open.x + 7, open.y - 5, 1)
 	new /obj/structure/bed/bedroll/cloth(camp)
 	new /obj/structure/tent(camp)
 	check(locate(/obj/roof/canopy) in camp, "a tent keeps the rain off")
+	check(streamed_ground.daylit[camp.loc] && !camp.lighting_overlay, "and lets the day in")
 	cow.name = "Daisy"
 	box.unhitch()
 	var/turf/stood = box.loc
 	O.present -= "herder"
 	qdel(H)
-	check(empty(), "the ground unloads with animals in a trailer")
+	check(empty(600), "the ground unloads with animals in a trailer")
 	streamed_ground.extra_visitors = list(open)
 	settle()
 	box = locate() in stood
@@ -2300,3 +2305,163 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		H.a_intent = I_HARM
 		box.attack_hand(H)
 		check(!box.animals().len, "they walk out")
+
+/// A drive along the highway from one town to the next in the fastest gear, with the ground made as the car comes.
+/datum/outbreak_probe/proc/highway()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	outbreak().dead.still = TRUE
+	// The longest straight stretch of highway.
+	var/list/road = null
+	var/length = 0
+	for (var/datum/outbreak_cell/C in county.middle_towns(6))
+		for (var/list/one in C.roads)
+			if (one[5] && one[3] - one[1] > length)
+				road = one
+				length = one[3] - one[1]
+	var/turf/start = locate(road[1] + 6, road[2] + 1, 1)
+	streamed_ground.extra_visitors = list(start)
+	settle()
+	clear_around(start, 6)
+	var/obj/structure/outbreak_car/P = left_car(1, start, EAST)
+	P.wake()
+	var/obj/structure/vehicleparts/axis/A = outbreak_car_frame(start)?.axis
+	check(A, "a car stands on the highway")
+	if (!A)
+		return
+	var/obj/structure/bed/chair/drivers/D = null
+	for (var/obj/structure/vehicleparts/frame/one in A.components)
+		D = D || (locate(/obj/structure/bed/chair/drivers) in one.loc)
+	var/mob/living/human/H = survivor("probedriver", D.loc, "Tailor")
+	D.buckle_mob(H)
+	outbreak_car_key(start.x, start.y, H)
+	A.ignition = IGNITION_KEY
+	A.battery_charge = 90
+	for (var/obj/structure/vehicleparts/movement/W in A.wheels)
+		W.condition = 90
+	A.engine.fueltank.reagents.add_reagent("gasoline", 60)
+	D.wheel.attack_self(H)
+	check(A.engine.on, "it starts")
+	streamed_ground.extra_visitors = list(H)
+	streamed_ground.longest = 0
+	var/loads = streamed_ground.loads
+	var/urgent = streamed_ground.urgent_loads
+	var/from_x = A.x
+	var/began = world.time
+	var/clock = REALTIMEOFDAY
+	var/bare = 0
+	var/stops = 0
+	var/driving = 0
+	var/last_x = A.x
+	var/still_since = world.time
+	while (world.time < began + 900 && A.x < road[3] - 24)
+		while (A.currentspeed < A.speeds && A.engine.on)
+			var/gear = A.currentspeed
+			D.wheel.attack_self(H)
+			if (A.currentspeed <= gear)
+				break
+		sleep(world.tick_lag)
+		// What is in the driver's view has to be there.
+		if (streamed_ground.is_filler(locate(A.x + 12, A.y, 1)))
+			bare++
+		if (A.x != last_x)
+			last_x = A.x
+			driving += min(world.time - still_since, 10)
+			still_since = world.time
+		else if (world.time > still_since + 20)
+			// A wreck in the way: somebody would drive round it.
+			stops++
+			var/list/ahead = list()
+			var/low = A.y
+			var/high = A.y
+			for (var/obj/structure/vehicleparts/frame/one in A.components)
+				low = min(low, one.y)
+				high = max(high, one.y)
+			for (var/turf/T in block(A.x + 1, low, 1, A.x + 9, high, 1))
+				for (var/obj/thing in T) // any storey
+					if (thing.density && !streamed_ground.aboard[thing])
+						ahead |= "[thing.type] [T.x - A.x],[T.y - road[2]]"
+			say("stopped, rows [low - road[2]] to [high - road[2]] of the road, engine [A.engine.on], gear [A.currentspeed]: [ahead.len ? ahead.Join("; ") : "nothing ahead"]")
+			for (var/turf/T in block(A.x + 1, A.y - 3, 1, A.x + 14, A.y + 3, 1))
+				for (var/obj/thing in T) // any storey
+					if (!streamed_ground.aboard[thing] && !istype(thing, /atom/movable/lighting_overlay))
+						qdel(thing)
+			A.engine.fueltank.reagents.add_reagent("gasoline", 60)
+			if (!A.engine.on)
+				A.currentspeed = 0
+				D.wheel.attack_self(H)
+			still_since = world.time
+	var/tiles = A.x - from_x
+	say("[tiles] tiles in [driving / 10] s of driving and [(world.time - began) / 10] s in all, [stops] stops, gear [A.currentspeed] of [A.speeds]; [(REALTIMEOFDAY - clock) / 10] s by the clock")
+	say("[streamed_ground.loads - loads] squares made, [streamed_ground.urgent_loads - urgent] of them in a hurry, at most [round(streamed_ground.longest * world.tick_lag)] ms in one go")
+	check(tiles > 250, "a long way ([tiles])")
+	check(tiles / max(driving, 1) * 10 > 4, "at a car's full speed of five tiles a second ([round(tiles / max(driving, 1) * 10, 0.1)])")
+	check(!bare, "and the driver never sees unmade ground ([bare])")
+	check(streamed_ground.urgent_loads == urgent, "nor waits for it")
+
+/// For a real client to look at (docs/outbreak.md): a farm, trailers, a camp, tracks and finds, tilted.
+/datum/outbreak_probe/proc/look_country()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	var/client/player = viewer()
+	if (!player)
+		return
+	season = SEASON_SUMMER
+	var/turf/pen = null
+	for (var/datum/outbreak_cell/C in county.middle_towns(6))
+		for (var/list/lot in C.lots)
+			if (lot[5] != "farm" || pen)
+				continue
+			var/turf/middle = locate(lot[1] + 23, lot[2] + 20, 1)
+			streamed_ground.extra_visitors = list(middle)
+			settle()
+			var/obj/structure/hay_bale/hay = locate() in range(26, middle)
+			var/mob/living/simple_animal/beast = locate() in range(26, middle)
+			if (hay && beast)
+				pen = locate(hay.x + 3, hay.y, 1)
+	check(pen, "a farm with a pen")
+	if (!pen)
+		return
+	var/mob/living/human/H = survivor("probelook", pen)
+	H.key = player.key
+	streamed_ground.extra_visitors = list()
+	sleep(50)
+	H.client.tilt_view(TRUE)
+	turn_view(H, 0)
+	picture("pen")
+	turn_view(H, 40)
+	picture("pen40")
+	var/turf/open = open_ground()
+	streamed_ground.extra_visitors = list(open)
+	settle()
+	clear_around(open, 7)
+	H.forceMove(open)
+	streamed_ground.extra_visitors = list()
+	sleep(30)
+	var/n = 0
+	for (var/way in cardinal)
+		for (var/kind in list(/obj/structure/closet/crate/rover_trailer/goods, /obj/structure/closet/crate/rover_trailer/goods/livestock))
+			var/obj/structure/closet/crate/box = new kind(locate(open.x - 6 + n * 2, open.y + 4, 1))
+			box.set_dir(way)
+			if (way & (EAST|SOUTH))
+				box.open()
+			n++
+	new /obj/structure/bed/bedroll/cloth(locate(open.x + 4, open.y - 2, 1))
+	new /obj/structure/tent(locate(open.x + 4, open.y - 2, 1))
+	new /obj/structure/bed/bedroll/cloth(locate(open.x + 4, open.y - 4, 1))
+	n = 0
+	for (var/path in list(/mob/living/simple_animal/deer/male, /mob/living/simple_animal/hostile/fox, /mob/living/simple_animal/hostile/bear/boar/black, /mob/living/simple_animal/rabbit, /mob/living/simple_animal/turkey_m))
+		var/mob/living/simple_animal/A = new path(locate(open.x - 6 + n * 2, open.y + 2, 1))
+		outbreak().put_sign(A, locate(open.x - 6 + n * 2, open.y - 2, 1), EAST)
+		outbreak().put_sign(A, locate(open.x - 6 + n * 2, open.y - 3, 1), NORTH)
+		qdel(A)
+		n++
+	H.stats["farming"] = list(220, 220)
+	H.forage_start()
+	for (var/look in 1 to 25)
+		H.forage_search?.notice()
+	say("[H.forage_search?.finds.len] finds")
+	turn_view(H, 0)
+	picture("camp")
+	turn_view(H, 40)
+	picture("camp40")
+	H.client.tilt_view(FALSE)
+	picture("camp_flat")
