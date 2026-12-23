@@ -275,6 +275,8 @@
 		return
 	if (tip_left() || tip_to < 1)
 		cover_walls()
+	person_busy = FALSE // everybody at once, or the client would turn their old pictures
+	person_way = null
 	owner.creature_depth_refresh()
 
 /// Draws the leg in hand on the planes and on everything that stands.
@@ -564,6 +566,7 @@
 	var/each = leg_each(angles)
 	var/bearing = quarter + off
 	look_bearing = bearing
+	aim_people()
 	// While a tilted view turns, the order is part of the movement (order.dm).
 	var/reorder = turning && tilted ? FALSE : depth_update(bearing)
 	if (reorder)
@@ -1160,17 +1163,19 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 /// Returns this player's own live picture of creature L, upright and in depth order on their turned screen.
 /datum/free_view/proc/creature_picture(mob/living/L)
 	var/image/I = creatures[L]
-	if (I)
-		L.creature_depth_aim(I, owner.creature_depth_top())
 	var/run = !I
 	if (!I)
 		I = L.creature_depth_picture(owner.creature_depth_top())
+		I.render_source = null
 		if (!L.storey_climb_now() && moves_with_storey(L, L.loc, 1))
 			fade_in(I)
 		I.appearance_flags |= PIXEL_SCALE
 		creatures[L] = I
+		person_sources -= L
 	else if (owner.view_squash != 1 && lifts[L] != lift_of(L))
 		run = TRUE // gone up or down a storey
+	if (!person_busy || !person_sources[L])
+		aim_person(L, I) // else its turn comes (aim_people())
 	lifts[L] = lift_of(L)
 	straight_at[L] = free_view_place(L)
 	var/raised = owner.view_squash != 1 && !under_vehicle_roof(L)
