@@ -154,7 +154,7 @@ Members can post design sheets on the work board, so everyone knows what the fac
 
 **Ordering a runway.** **Order a runway** asks for a strip 3 by 16, 5 by 24 or 5 by 32 tiles, at 1 stone a tile. A member [working while away](#building-while-away) chooses the ground and pegs it out. Then anyone in the faction can lay the tiles. To choose the ground yourself, [lay it by hand](Guide_to_Aircraft.md#laying-a-runway) without an order.
 
-**Ordering a rover.** **Order a rover** asks for open or sealed rovers, which need no sheet. An order counts as built when any member assembles one at a rover assembly bay.
+**Ordering a rover.** **Order a rover** asks for open, sealed or Lodge rovers, which need no sheet. An order counts as built when any member assembles one at a rover assembly bay.
 
 **Posting a vehicle.** Any ship, submarine, land vehicle, plane, airship, train, spacecraft or rocket sheet can be posted. To choose where it is built, stand beside the workshop, slipway or rail works, use the sheet and pick **Mark this as the place to build it**. At the board, enter how many to build.
 
@@ -328,7 +328,7 @@ Members with the vehicles job also mend the vehicles your faction built, those l
 
 ##### Building rovers while away
 
-- **The bay:** they use a rover assembly bay your faction built, or one in sight of your stockpiles. If there is none, a member proposes one on the work board. It needs a cable that carries 20 power and a clear 4 by 4 square to the northeast.
+- **The bay:** they use a rover assembly bay your faction built, or one in sight of your stockpiles. If there is none, a member proposes one on the work board. It needs a cable that carries 20 power and a clear 4 by 4 square to the northeast, or 5 by 5 for a Lodge.
 - **Materials:** once your stockpiles hold everything the rover takes, they load the bay with it, and make its four wheels from steel.
 - **When it is done:** the rover stands in the bay with a charged battery, and its key goes into a stockpile.
 

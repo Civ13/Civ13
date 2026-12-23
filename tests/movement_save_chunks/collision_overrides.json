@@ -868,6 +868,16 @@
       ]
     },
     {
+      "path": "code/modules/space/lander_kettle.dm",
+      "declarations": [
+        {
+          "owner": "",
+          "declaration": "/obj/structure/lander_hull/CanPass(atom/movable/mover, turf/target, height = 0, air_group = 0)",
+          "sha256_body": "fe9a5e3a2cae977baf206b70b650b43ca91486405ab032e6cc5c1d39640ef2dd"
+        }
+      ]
+    },
+    {
       "path": "code/modules/space/orbit_docking.dm",
       "declarations": [
         {

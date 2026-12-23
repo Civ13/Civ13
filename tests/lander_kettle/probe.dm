@@ -1,0 +1,309 @@
+// Bulk tanks, the transfer hose, the Kettle lander and the Lodge rover
+// (space/tank_transfer.dm, lander_kettle.dm, surface_rovers_lodge.dm).
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 20
+	maxy = 20
+	maxz = 1
+	turf = /turf
+	area = /area
+	visibility = 0
+
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+
+var/body_failures = 0
+var/body_runtime_error = FALSE
+
+/world/Error(exception/e)
+	body_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+
+
+/proc/body_check(condition, label)
+	if (!condition)
+		body_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+
+/obj/map_metadata/lander_kettle_probe/New()
+	return
+/mob/living/human/kettle_probe/New()
+	return
+/mob/living/human/kettle_probe/Life()
+	return
+/mob/living/human/kettle_probe/pressure_suit_sealed()
+	return TRUE
+
+/proc/body_near(a, b)
+	return abs(a - b) < 0.01
+
+/proc/body_deck(x, y)
+	for (var/turf/T in block(locate(x - 3, y - 3, 1), locate(x + 3, y + 3, 1)))
+		T.ChangeTurf(/turf/floor/dirt/dust/regolith, FALSE, FALSE)
+
+/proc/tank_checks()
+	var/obj/structure/bulk_tank/A = new(locate(2, 2, 1))
+	var/obj/structure/bulk_tank/B = new(locate(5, 2, 1))
+	body_check(A.fill("water", 1000) == 600 && A.holds == "water" && A.icon_state == "tank_water", "the first fluid labels a tank and fills it to the brim")
+	body_check(!A.fill("oxygen", 10) && !A.label("oxygen") && !A.fluid_demand("oxygen"), "a water tank takes no oxygen by hand, label or pipe")
+	body_check(!B.fill("cholera", 10) && !B.holds, "a tank takes only bulk fluids")
+	body_check(A.fluid_supply_tier() == FLUID_TIER_BUFFER && B.fluid_demand("water") == 600, "a bolted tank is a buffer on a pipe network")
+	A.anchored = FALSE
+	body_check(!A.fluid_supply_tier(), "an unbolted one is not")
+	A.anchored = TRUE
+
+	// The hose.
+	var/obj/item/transfer_hose/H = new(locate(5, 3, 1))
+	H.source = A
+	body_check(!H.refusal(A, B) && H.start(B) && H.running && H.anchored && H.overlays.len == 1, "the hose runs between two tanks in reach")
+	H.pump()
+	H.pump()
+	body_check(body_near(A.level(), 580) && body_near(B.level(), 20) && B.holds == "water", "it moves ten units a second and loses none ([A.level()], [B.level()])")
+	B.draw(1000)
+	A.draw(585)
+	H.pump()
+	H.pump()
+	body_check(!H.running && !H.source && !H.anchored, "it stops by itself when the source is empty")
+	body_check(findtext(H.refusal(A, B), "empty"), "an empty source is refused")
+	var/obj/structure/bulk_tank/O = new /obj/structure/bulk_tank/oxygen/full(locate(5, 5, 1))
+	body_check(O.level() == 600 && findtext(H.refusal(O, B), "room"), "oxygen is refused by a water tank")
+	var/obj/structure/bulk_tank/far = new(locate(15, 5, 1))
+	body_check(findtext(H.refusal(O, far), "reach"), "so is a tank ten tiles away")
+	var/obj/structure/bulk_tank/near = new(locate(8, 5, 1))
+	H.loc = locate(8, 6, 1)
+	H.source = O
+	H.start(near)
+	near.loc = locate(14, 5, 1)
+	H.pump()
+	body_check(!H.running && !near.level(), "the hose pulls loose when what it fills moves off")
+
+	// Damage and patches.
+	O.take_hit(60)
+	body_check(O.level() == 600 && O.condition == 40, "a dented tank holds")
+	O.take_hit(60)
+	body_check(!O.level() && !O.hose_room("oxygen") && !O.fill("oxygen", 5), "a punctured one empties and takes nothing")
+
+	// A suit tank and a container.
+	var/obj/structure/bulk_tank/P = new /obj/structure/bulk_tank/oxygen/full(locate(11, 2, 1))
+	var/obj/item/pressure_tank/S = new(locate(11, 3, 1))
+	S.air_seconds = 0
+	P.refill_suit_tank(S, null)
+	body_check(S.refill_need() <= 0.01 && body_near(P.level(), 582), "a suit tank fills from an oxygen tank ([P.level()])")
+	var/obj/item/weapon/reagent_containers/glass/barrel/can = new(locate(12, 2, 1))
+	can.reagents.clear_reagents()
+	can.reagents.add_reagent("methalox", 50)
+	var/obj/structure/bulk_tank/M = new(locate(12, 3, 1))
+	M.container_used(can, null)
+	body_check(M.holds == "methalox" && M.level() == 50 && !can.reagents.total_volume, "a container pours into a tank")
+	M.container_used(can, null)
+	body_check(!M.level() && can.reagents.get_reagent_amount("methalox") == 50, "and an empty one fills from it")
+	P.container_used(can, null)
+	body_check(P.level() < 583 && P.holds == "oxygen", "methalox stays out of an oxygen tank")
+
+	// Fuelling a craft by hose.
+	var/obj/structure/crewed_lander/kettle/K = new(locate(17, 17, 1))
+	body_check(K.hose_room("methalox") == 450 && !K.hose_room("rocket_propellant") && K.seats == 6 && K.vehicle_refusal("nowhere") == null, "the Kettle takes 450 methalox and no other fuel")
+	K.hose_move("methalox", 450)
+	body_check(K.sortie_ready() && K.fuel_kind == "methalox" && !K.hose_room("methalox"), "full, it can fly home again")
+	var/obj/structure/crewed_lander/plain = new(locate(17, 15, 1))
+	body_check(plain.hose_room("rocket_propellant") == 450 && !plain.craft, "the plain lander fuels by hose too")
+	for (var/obj/thing in list(A, B, H, O, far, near, P, S, can, M, K, plain))
+		qdel(thing)
+
+/proc/payload_checks()
+	var/list/flight = list("lander" = "moon-1", "landing" = list(1, 1), "surveyed" = 1, "rough" = 0, "craft" = "kettle")
+	body_check(space_flight_payload_ok(flight), "a landing may name its craft")
+	flight["craft"] = "teapot"
+	body_check(!space_flight_payload_ok(flight), "an unknown craft is refused")
+	flight["craft"] = 1
+	body_check(!space_flight_payload_ok(flight), "so is one that is not text")
+	body_check(!space_flight_payload_ok(list("lander" = "moon-1", "return" = 1, "craft" = "kettle")) && !space_flight_payload_ok(list("lander" = "moon-1", "orbit" = 1, "craft" = "kettle")) && !space_flight_payload_ok(list("craft" = "kettle")), "a flight home, to orbit or without a lander names no craft")
+	body_check(space_cargo_type_allowed(/obj/item/rover_kit) && space_cargo_type_allowed(/obj/item/transfer_hose), "the hold carries a packed rover and a hose")
+
+/proc/kettle_checks()
+	body_deck(10, 10)
+	var/obj/structure/landed_lander/kettle/K = new(locate(10, 10, 1))
+	K.lander_id = "moon-1"
+	K.ascent_ready = 1
+	K.deploy()
+	var/list/ring = K.hull_ring()
+	var/hatches = 0
+	for (var/turf/T in ring)
+		if (istype(K.panel_on(T), /obj/structure/lander_hull/hatch))
+			hatches++
+	body_check(ring.len == 12 && hatches == 1 && !K.hull_breaches(), "twelve panels, one of them the hatch, seal the deck")
+	body_check(length(K.tanks()) == 4 && K.tank_level("oxygen") == 400 && K.tank_level("water") == 200 && K.tank_level("methalox") == 150 && K.can_lift_off(), "four tanks stand at the corners with a sortie's methalox")
+	body_check(K.cabin().breathable() && K.cabin().volume == 9, "the cabin starts breathable")
+
+	// Life support.
+	K.oxygen_reserve = 0
+	K.power_seconds = 1000
+	K.life_support(10, 6)
+	body_check(body_near(K.oxygen_reserve + K.tank_level("oxygen"), 400 - 0.6) && K.oxygen_reserve > 200, "the oxygen tank refills the core's reserve and the crew breathe from it ([K.oxygen_reserve], [K.tank_level("oxygen")])")
+	body_check(body_near(K.power_seconds, 990), "the four usual systems use a second of battery a second ([K.power_seconds])")
+	K.toggle_system("scrubber", null)
+	var/co2 = K.cabin().co2
+	K.life_support(10, 6)
+	body_check(K.cabin().co2 > co2, "with the scrubber off carbon dioxide builds up")
+	K.toggle_system("scrubber", null)
+	K.life_support(10, 0)
+	body_check(K.cabin().co2 < co2 + 0.6, "and clears when it is back on")
+
+	// The cracker and the fuel cell.
+	K.toggle_system("cracker", null)
+	var/water = K.tank_level("water")
+	K.oxygen_reserve = K.reserve_cap()
+	var/oxygen = K.tank_level("oxygen")
+	K.life_support(10, 0)
+	body_check(body_near(water - K.tank_level("water"), 0.4) && body_near(K.tank_level("oxygen") - oxygen, 0.8), "the cracker makes oxygen from water")
+	K.toggle_system("cracker", null)
+	K.toggle_system("cell", null)
+	var/power = K.power_seconds
+	K.life_support(10, 0)
+	body_check(K.power_seconds < power && K.tank_level("methalox") == 150, "the fuel cell leaves the ascent propellant alone")
+	K.tank_fill("methalox", 100)
+	power = K.power_seconds
+	K.life_support(10, 0)
+	body_check(body_near(K.power_seconds, power + 20) && body_near(K.tank_level("methalox"), 249.8), "with fuel to spare it charges the battery ([K.power_seconds - power])")
+	K.toggle_system("cell", null)
+
+	// Solar leaves.
+	time_of_day = "Midday"
+	K.toggle_system("leaves", null)
+	body_check(length(K.leaves()) == 2 && K.sun_share() == 1, "two leaves unfold into the sun ([K.sun_share()])")
+	power = K.power_seconds
+	K.life_support(10, 0)
+	body_check(body_near(K.power_seconds, power + 15), "in full sun they outrun the systems ([K.power_seconds - power])")
+	time_of_day = "Night"
+	power = K.power_seconds
+	K.life_support(10, 0)
+	body_check(body_near(K.power_seconds, power - 10), "at night they give nothing")
+	K.toggle_system("leaves", null)
+	body_check(!length(K.leaves()), "they fold away")
+	K.power_seconds = 5
+	K.life_support(10, 0)
+	body_check(!K.power_seconds && findtext(K.system_state("heater"), "No power"), "a flat battery stops the systems")
+	K.power_seconds = 5000
+
+	// The hatch.
+	var/obj/structure/lander_hull/hatch/D = K.panel_on(locate(10, 8, 1))
+	var/mob/living/human/kettle_probe/H = new(locate(10, 9, 1))
+	body_check(istype(D) && D.far_side(H) == locate(10, 7, 1) && D.way_clear(locate(10, 7, 1)), "from the deck the hatch leads outside")
+	H.loc = locate(10, 7, 1)
+	body_check(D.far_side(H) == locate(10, 9, 1), "and from outside onto the deck")
+	H.loc = locate(9, 7, 1)
+	body_check(!D.far_side(H), "only from right in front of it")
+	body_check(!D.CanPass(H, get_turf(D)), "nobody walks through the hull")
+	H.loc = null
+
+	// Breaches.
+	var/obj/structure/lander_hull/P = K.panel_on(locate(9, 12, 1))
+	P.take_hit(200)
+	var/air = K.cabin().inert
+	K.life_support(10, 0)
+	body_check(K.hull_breaches() == 1 && K.cabin().inert < air && findtext(K.deorbit_refusal(null), "hull") + findtext(K.deorbit_refusal(null), "way home"), "a holed panel lets the air out and keeps it down")
+	P.condition = 100
+	body_check(!K.hull_breaches(), "a patched one seals it")
+
+	// The windows.
+	body_check(K.lander_rows().len == 6 && K.lander_sections(null).len == 4, "the window adds the hull, the systems and the tanks")
+	body_check(("system" in K.ui_actions()) && ("job" in K.ui_actions()), "its buttons are known")
+
+	// Two craft ids at once and the deck lookups.
+	var/turf/floor/lander_deck/deck = locate(9, 9, 1)
+	body_check(istype(deck) && deck.lander() == K && !istype(locate(8, 10, 1), /turf/floor/lander_deck), "the deck is the three by three inside the hull")
+	K.spend()
+	var/left = 0
+	for (var/turf/T in block(locate(6, 6, 1), locate(14, 14, 1)))
+		for (var/obj/structure/S in T)
+			if (istype(S, /obj/structure/lander_hull) || istype(S, /obj/structure/bulk_tank) || istype(S, /obj/structure/lander_leg) || istype(S, /obj/structure/bed))
+				left++
+	body_check(!left && !istype(locate(10, 10, 1), /turf/floor/lander_deck), "lift-off takes the hull, tanks and legs with it")
+
+	// Clear ground for five by five.
+	body_check(space_deck_clear(10, 10, 1, 2), "open ground is clear")
+	new /obj/structure/bulk_tank(locate(12, 12, 1))
+	body_check(!space_deck_clear(10, 10, 1, 2) && space_deck_clear(10, 10, 1), "something at the corner blocks a wide craft and not a plain one")
+	qdel(locate(/obj/structure/bulk_tank) in locate(12, 12, 1))
+
+/proc/lodge_checks()
+	var/obj/structure/car_workshop/rover_bay/bay = new(locate(1, 1, 1))
+	body_check(bay.model_size("Lodge rover") == 5 && bay.costs("Lodge rover")["steel"] == 110 && bay.model_size("Sealed rover") == 4, "the rover bay builds the Lodge")
+	qdel(bay)
+	body_deck(10, 10)
+	body_deck(5, 5)
+	var/obj/item/rover_kit/kit = new(locate(4, 4, 1))
+	body_check(kit.unfold_clear(locate(4, 4, 1), car_workshop_prototype(/obj/structure/car_workshop/rover_bay)), "the ground is clear")
+	var/obj/structure/vehicleparts/axis/car/rover_sealed/lodge/A = kit.unfold(locate(4, 4, 1))
+	body_check(istype(A), "the kit unfolds into a Lodge")
+	if (!istype(A))
+		return
+	body_check(!(locate(/obj/structure/car_workshop) in locate(4, 4, 1)), "and leaves no bay behind")
+	body_check(length(A.cabin_frames()) == 6 && A.cabin_volume() == 6, "six frames are cabin and four are bed ([length(A.cabin_frames())])")
+	body_check(A.battery_charge() == 450 && A.cabin().breathable(), "it starts charged with a full cabin ([A.battery_charge()])")
+	body_check(length(A.oxygen_tanks()) == 1, "one oxygen tank rides on the bed")
+	var/tanks = 0
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		for (var/obj/structure/bulk_tank/T in F.loc)
+			tanks++
+	body_check(tanks == 3, "with a water tank and a haul tank")
+	A.oxygen_reserve = 100
+	A.cabin_step(2, 1)
+	var/obj/structure/bulk_tank/O = A.oxygen_tanks()[1]
+	body_check(O.level() < 200 && A.oxygen_reserve > 143, "the tank tops the cabin's reserve up ([O.level()])")
+	var/mob/living/human/kettle_probe/H = new(null)
+	var/obj/structure/vehicleparts/frame/cab = A.cabin_frames()[1]
+	H.loc = get_turf(cab)
+	body_check(!!H.rover_cabin(), "someone in the cabin has its air")
+	H.loc = get_turf(O)
+	body_check(!H.rover_cabin(), "someone on the bed has not")
+	H.loc = null
+	A.body_refresh()
+	var/lodge = 0
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		var/list/look = F.body_look()
+		if (look && look[1] == "lodge")
+			lodge++
+	body_check(lodge == 10, "all ten frames draw the Lodge's own body ([lodge])")
+	A.add_transporting(FALSE)
+	body_check((O in A.transporting) && !O.fluid_demand_tier(), "the tanks ride along")
+	var/obj/structure/rover_cabin_panel/P = null
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		P = P || (locate(/obj/structure/rover_cabin_panel) in F.loc)
+	body_check(P && P.rover() == A && P.hose_fits(), "a hose couples to the cabin panel")
+
+/proc/body_checks()
+	for (var/x = 1 to world.maxx)
+		for (var/y = 1 to world.maxy)
+			new /turf/floor/plating(locate(x, y, 1))
+	tank_checks()
+	payload_checks()
+	kettle_checks()
+	lodge_checks()
+
+/proc/body_run()
+	try
+		body_checks()
+	catch(var/exception/e)
+		body_check(FALSE, "exception [e] [e.file]:[e.line]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = body_failures, "runtime_error" = body_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)
+
+/world/New()
+	OpenPort("none")
+	try
+		GLOB.all_observable_events = list()
+		GLOB.moved_event = new
+		GLOB.dir_set_event = new
+		GLOB.destroyed_event = new
+		movementMachine = new
+		map = new /obj/map_metadata/lander_kettle_probe
+		initialize_chemical_reagents()
+		initialize_chemical_reactions()
+	catch(var/exception/e)
+		body_check(FALSE, "exception [e] [e.file]:[e.line]")
+	spawn(0)
+		body_run()
