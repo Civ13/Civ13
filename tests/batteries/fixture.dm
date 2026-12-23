@@ -12,8 +12,8 @@ world
 	return FALSE
 /datum/proc/persistence_runtime_var(key)
 	return FALSE
-/obj/item/connector/proc/forget_cable(obj/structure/cable/C)
-	return
+/obj/proc/smart_power_cut()
+	return FALSE
 /world/OpenPort(port)
 	return port == "none" ? ..() : FALSE
 /obj/structure/engine
@@ -43,6 +43,9 @@ world
 	var/output_until = 0
 	var/last_tick = -1
 	var/retired = FALSE
+	var/starts_live = FALSE
+	var/lent_power = 0
+	var/lent_epoch = -1
 /proc/check(label, actual, expected)
 	world.log << "CHECK [label]: [actual] expected [expected] [actual == expected ? "PASS" : "FAIL"]"
 	if (actual != expected) failures++

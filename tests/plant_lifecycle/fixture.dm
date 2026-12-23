@@ -1,9 +1,3 @@
-#define MAP_NOMADS_CONTINENTAL "continental"
-#define MAP_NOMADS_PANGEA "pangea"
-#define MAP_NOMADS_NEW_WORLD "new_world"
-#define MAP_NOMADS_MEDITERRANEAN "mediterranean"
-#define MAP_NOMADS_EUROPE "europe"
-#define MAP_NOMADS_GAIA "gaia"
 var/global/growth_calls = 0
 var/global/season = "SUMMER"
 var/global/datum/map_fixture/map = new
@@ -20,6 +14,9 @@ var/global/datum/map_fixture/map = new
 /turf/floor/dirt
     var/soil_nutrition = 150
     var/min_soil_nutrition = 0
+    var/soil_recovery_index = TRUE
+/turf/floor/dirt/proc/soil_recovery_schedule()
+    return
 /turf/floor/dirt/ploughed
 /turf/floor/beach/water
 /turf/floor/trench/flooded
@@ -52,10 +49,22 @@ var/global/datum/map_fixture/map = new
     var/turf/floor/dirt/D = locate(1,1,1)
     var/obj/structure/farming/plant/P = new(D)
     P.water = 0
+#ifdef BASELINE
     P.growth()
     check(P.stage == 11, "drought death")
-#ifndef BASELINE
-    check(P.desc == "A dry tomato plant.", "specific death description")
+#else
+    P.growth()
+    sleep(3)
+    check(P.stage == 1 && P.thirsty_minutes, "a thirsty crop wilts, it does not die")
+    del(P)
+    sleep(3)
+    P = new(D)
+    var/area/sky = get_area(D)
+    sky.icon_state = "snow_storm"
+    P.growth()
+    sky.icon_state = ""
+    check(P.stage == 11, "storm death")
+    check(P.desc == "A frozen tomato plant.", "specific death description")
 #endif
     var/soil_after_death = D.soil_nutrition
     var/before = growth_calls

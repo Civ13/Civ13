@@ -88,13 +88,14 @@ def main():
         stream.write('\n#include "tests\\human_subtile\\diagonal.dm"\n')
     if args.control == 'legacy-split':
         adapt(out, manifest, 'code/game/mob/mob_movement.dm',
-              'if (!subtile_pulse && (direct & (direct - 1)))', 'if (direct & (direct - 1))')
+              'if (!subtile_pulse && (direct & (direct - 1)))',
+              'if ((!subtile_pulse || human_subtile_fixture_phase == "diagonal acceptance") && (direct & (direct - 1)))')
     if args.control == 'cardinal-arithmetic':
         adapt(out, manifest, 'code/game/mob/living/carbon/human/subtile_movement.dm',
               '(direction & EAST) ? min(2, remaining_x) : (direction & WEST) ? -min(2, remaining_x) : 0',
               'direction == EAST ? min(2, remaining_x) : direction == WEST ? -min(2, remaining_x) : 0')
     if args.control == 'offset-recovery':
-        anchor = '\tvar/remaining_x = (direction & EAST) ? 32 - actor.step_x : (direction & WEST) ? (actor.step_x ? actor.step_x : 32) : 0'
+        anchor = '\tvar/remaining_x = (direction & EAST) ? 32 - start_ll[3] : (direction & WEST) ? (start_ll[3] ? start_ll[3] : 32) : 0'
         adapt(out, manifest, 'code/game/mob/living/carbon/human/subtile_movement.dm', anchor,
               anchor + '\n\tif (human_subtile_fixture_phase == "diagonal acceptance")\n\t\tremaining_x = (direction & (EAST | WEST)) ? 32 : 0')
     (out / 'diagonal-manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')

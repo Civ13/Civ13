@@ -11,6 +11,10 @@ var/atlas_failed = FALSE
 // Production helpers the atlas calls, isolated from game services.
 /proc/player_input(target, message, title, default, kind = "text", list/choices = null, can_cancel = FALSE)
 	return input(target, message, title, default) as null|text
+/proc/nano_viewer_present(mob/M)
+	return !!M?.client
+/proc/show_browse(target, html, options)
+	target << browse(html, options)
 /client/proc/tutorial_event(id)
 	return
 var/global/datum/atlas_fixture_activity/player_activity = new

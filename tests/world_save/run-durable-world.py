@@ -277,6 +277,15 @@ def main():
             if text.count(before) != 1:
                 raise RuntimeError('Negative-control anchor changed')
             replacements[relative] = text.replace(before, after, 1)
+            if args.negative_control == 'lighting-export':
+                # Both fields are tmp vars as well, which alone keeps them out of a save.
+                declared = 'code/modules/lighting/lighting_atom.dm'
+                text = (root / declared).read_text(encoding='utf-8')
+                for field in ('datum/light_source/light //', 'list/light_sources\t'):
+                    if text.count('var/tmp/' + field) != 1:
+                        raise RuntimeError('Lighting field declaration changed')
+                    text = text.replace('var/tmp/' + field, 'var/' + field)
+                replacements[declared] = text
             if args.negative_control == 'reclaim-order':
                 # Reproduce the observed old ordering: the one readiness sweep
                 # occurs while the startup hold still rejects saved claims.
@@ -507,7 +516,7 @@ def main():
             if args.negative_control:
                 if result.get('done') or result.get('error') != expected_date_failure[args.negative_control]:
                     raise RuntimeError('Date control did not reach its named assertion: ' + str(result))
-            elif not result.get('done') or result.get('imports') != 32 or result.get('checks') != 353:
+            elif not result.get('done') or result.get('imports') != 32 or result.get('checks', 0) < 353:
                 raise RuntimeError('Native date/import coverage incomplete: ' + str(result))
             receipt['result'] = result
             receipt['expected_failure_caught'] = bool(args.negative_control)

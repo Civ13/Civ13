@@ -34,7 +34,7 @@ def conversion_tick(item):
 class DryingSpoilageTests(unittest.TestCase):
     def test_source_guards_before_progress_and_product_creation(self):
         guard = RACK.split('/proc/drying_input_is_safe(', 1)[1].split('\n/obj/', 1)[0]
-        for required in ('F.rotten || !isnum(F.decaytimer)', 'findtext(F.name, "DECAY_")',
+        for required in ('F.rotten || !isnum(F.food_age())', 'findtext(F.name, "DECAY_")',
                          '!isnum(original_decay) || original_decay < 0',
                          'F.decaytimer >= original_decay',
                          'F.rots && F.decaytimer >= original_decay / 2'):

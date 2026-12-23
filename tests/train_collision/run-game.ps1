@@ -1,6 +1,7 @@
 param([Parameter(Mandatory=$true)][string]$ByondBin, [switch]$Visual, [ValidateRange(1,900)][int]$TimeoutSeconds = 90)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$byondVersion = (Get-Content -LiteralPath (Join-Path $repo 'tools/byond/version.json') -Raw | ConvertFrom-Json).version
 $commit = git -C $repo rev-parse HEAD
 if ($LASTEXITCODE -ne 0 -or $commit -notmatch '^[0-9a-f]{40}$') { throw 'Cannot determine tested commit' }
 $dirtyStatus = @(git -C $repo status --porcelain)
@@ -10,7 +11,7 @@ if (Test-Path -LiteralPath $sourcePath) { throw 'Existing probe file must be pre
 $temp = Join-Path ([IO.Path]::GetTempPath()) ('civ13-train-game-' + [guid]::NewGuid())
 New-Item -ItemType Directory $temp | Out-Null
 $process = $null
-@{ head_sha = $commit; working_tree_dirty = ($dirtyStatus.Count -gt 0); byond = '516.1681'; visual = [bool]$Visual } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $temp 'metadata.json')
+@{ head_sha = $commit; working_tree_dirty = ($dirtyStatus.Count -gt 0); byond = $byondVersion; visual = [bool]$Visual } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $temp 'metadata.json')
 git -C $repo diff HEAD | Set-Content -LiteralPath (Join-Path $temp 'tested.patch')
 if ($LASTEXITCODE -ne 0) { throw 'Cannot preserve tested diff' }
 @('code/controllers/mc/globals.dm', 'tests/train_collision/game_probe.dm', 'tests/train_collision/run-game.ps1') | ForEach-Object { $path = $_; @{ path = $path; sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $repo $path)).Hash.ToLowerInvariant() } } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $temp 'source-hashes.json')
@@ -19,7 +20,7 @@ try {
     [IO.File]::WriteAllText($sourcePath, $source + "`n#include `"tests/train_collision/game_probe.dm`"`n")
     $build = & (Join-Path $ByondBin 'dm.exe') -max_errors 0 $sourcePath 2>&1
     $build | Tee-Object -FilePath (Join-Path $temp 'compile.log')
-    if ($LASTEXITCODE -ne 0 -or ($build -join "`n") -notmatch 'DM compiler version 516.1681' -or ($build -join "`n") -notmatch '0 errors, 0 warnings') { throw 'Full-game probe compilation failed' }
+    if ($LASTEXITCODE -ne 0 -or ($build -join "`n") -notmatch ('DM compiler version ' + [regex]::Escape($byondVersion)) -or ($build -join "`n") -notmatch '0 errors, 0 warnings') { throw 'Full-game probe compilation failed' }
     foreach ($extension in @('dmb','rsc')) { Copy-Item -LiteralPath (Join-Path $repo ('.train_game_probe.' + $extension)) -Destination $temp }
     Copy-Item -LiteralPath (Join-Path $repo 'config') -Destination $temp -Recurse
     $parameters = 'tested_commit=' + $commit
