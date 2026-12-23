@@ -249,8 +249,21 @@
 	load.storey_climb = C
 	C.begin(dx, dy)
 	if (C.leaves_tile())
-		storey_climb_slide_thing(load, C)
+		storey_climb_slide_thing(load, C, load.animate_movement != NO_STEPS && get_dist(was_at, load) == 1)
 	storey_climb_fade_run(load, C)
+
+// The client draws a step of a thing to the next tile by itself, beside the climb. NO_STEPS would reach it a tick late, so that is made
+// to last one tick, in which storey_climb_slide_thing() takes it back.
+/// Has the client draw the step that load is about to make, pulled along on a climb, within a tick.
+/proc/storey_climb_glide(atom/movable/load)
+	load.craft_glide_drop()
+	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(storey_climb_glided), load, load.glide_size), world.tick_lag * 2)
+	load.glide_size = world.icon_size
+
+/// Gives load back the pace was that its steps were drawn at, unless something else has set another.
+/proc/storey_climb_glided(atom/movable/load, was)
+	if (!QDELETED(load) && load.glide_size == world.icon_size)
+		load.glide_size = was
 
 /// Draws figure (loft_storeys.dm), which the room below sees of somebody overhead, once they are off the stairs: until then the room sees themselves.
 /datum/storey_climb/proc/show_tread(obj/effect/loft_tread/figure)
@@ -428,17 +441,22 @@
 			animate(pixel_x = lag[1], pixel_y = lag[2], time = point[1] - last)
 		last = point[1]
 
-/// Slides A over the map by climb C, from where it has got to now.
-/proc/storey_climb_slide_thing(atom/movable/A, datum/storey_climb/C)
+/// Slides A over the map by climb C, from where it has got to now. steps: the client draws the step there itself as well, in this tick (storey_climb_glide()).
+/proc/storey_climb_slide_thing(atom/movable/A, datum/storey_climb/C, steps = FALSE)
 	var/rest_x = A.pixel_x // the place it settles in: animate() leaves its end here at once
 	var/rest_y = A.pixel_y
 	var/list/now = C.at()
-	A.pixel_x = rest_x + now[1]
-	A.pixel_y = rest_y + now[2]
+	var/list/first = C.path[1]
+	A.pixel_x = rest_x + now[1] - (steps ? first[2] : 0)
+	A.pixel_y = rest_y + now[2] - (steps ? first[3] : 0)
 	var/begun = world.time - C.started
 	var/last = begun
+	if (steps)
+		now = C.at(world.tick_lag)
+		animate(A, pixel_x = rest_x + now[1], pixel_y = rest_y + now[2], time = world.tick_lag)
+		last += world.tick_lag
 	for (var/list/point as anything in C.path)
-		if (point[1] <= begun)
+		if (point[1] <= last)
 			continue
 		if (last == begun)
 			animate(A, pixel_x = rest_x + point[2], pixel_y = rest_y + point[3], time = point[1] - last)

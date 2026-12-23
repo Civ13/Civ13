@@ -1894,6 +1894,8 @@ var/global/list/loft_treads = null
 	if (!persistence_movement_allowed(load, dest))
 		to_chat(src, SPAN_WARNING("\The [load] can't come with you there. You let go of it."))
 		return
+	if (climb && !ismob(load))
+		storey_climb_glide(load)
 	if (ishuman(load))
 		var/mob/living/human/C = load
 		if (C.loft_floor)
