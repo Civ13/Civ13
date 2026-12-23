@@ -7,24 +7,18 @@ import re
 import shutil
 import subprocess
 
-from run import BASE, ROOT
+from run import BASE, PRODUCTION, ROOT, check_inputs, probe_include
 # Compile checks follow the canonical compiler pin.
 PINNED_BYOND = __import__('json').loads((__import__('pathlib').Path(__file__).resolve().parents[2] / 'tools/byond/version.json').read_text(encoding='utf-8'))['version']
 PINNED_BANNER = 'DM compiler version ' + PINNED_BYOND
 
 PREFIX = '.hud_visual_ci'
-PRODUCTION = ('civ13.dme', 'code/world.dm', 'code/_onclick/hud/base_screen_objects.dm',
-              'code/game/mob/living/carbon/human/human_hud.dm',
-              'code/game/mob/living/carbon/human/human_life.dm',
-              'code/game/mob/living/carbon/human/human.dm', 'code/modules/organs/organ.dm',
-              'code/game/mob/living/carbon/human/traits.dm', 'icons/mob/screen1_full.dmi')
+CLIENT_ENTRIES = ('code/modules/client/client_procs.dm', 'code/modules/client/movement.dm',
+                  'code/modules/persistence/region_relay.dm')
 
 
 def sources():
-    for name in PRODUCTION:
-        baseline = subprocess.check_output(['git', 'show', BASE + ':' + name], cwd=ROOT)
-        if (ROOT / name).read_bytes().replace(b'\r\n', b'\n') != baseline.replace(b'\r\n', b'\n'):
-            raise ValueError('Changed reviewed production input: ' + name)
+    check_inputs()
     world = (ROOT / 'code/world.dm').read_text(encoding='utf-8')
     anchor = world.index('/world/New()')
     parent = world.index('\n\t..()', anchor)
@@ -35,7 +29,7 @@ def sources():
     dme = dme.replace('code\\world.dm', PREFIX + '_world.dm')
     dme = re.sub(r'^#include\s+"[^"\n]+\.dmm"\s*$', '', dme, flags=re.M)
     generated = {}
-    for index, path in enumerate(('code/modules/client/client_procs.dm', 'code/modules/client/movement.dm')):
+    for index, path in enumerate(CLIENT_ENTRIES):
         original = (ROOT / path).read_text(encoding='utf-8')
         isolated, count = re.subn(r'(?ms)^/client/New\([^\n]*\)\n.*?(?=^/(?!/)|\Z)', '', original)
         if count != 1:
@@ -43,7 +37,7 @@ def sources():
         name = PREFIX + '_client_' + str(index) + '.dm'
         generated[name] = isolated
         dme = dme.replace(path.replace('/', '\\'), name)
-    dme += '\n#include "tests/hud_visual/probe.dm"\n'
+    dme += probe_include()
     world += '\n/client/New(TopicData)\n\treturn FALSE\n'
     generated.update({PREFIX + '_world.dm': world, PREFIX + '.dme': dme})
     return generated

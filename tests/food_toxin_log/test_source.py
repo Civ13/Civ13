@@ -32,7 +32,10 @@ class FoodToxinLogWiring(unittest.TestCase):
             ("code/modules/reagents/reagent_containers/food.dm", 'note_food_toxin("rotted while decaying")'),
             ("code/game/objects/structures/watercloset.dm", 'RG.note_food_toxin("puddle water (1 in 10 fill roll)")'),
             ("code/game/mob/living/simple_animal/simple_ai.dm", 'meat.note_food_toxin("zombie meat")'),
-            ("code/game/objects/structures/watercloset.dm", 'RG.note_food_toxin(dirty ? "unboiled water from a dirty [name]'),
+            ("code/game/objects/structures/watercloset.dm", 'RG.note_food_toxin(dirty ? (on_mains() ? "foul aqueduct water from a [name] at ([x],[y],[z])" : '
+                                                            '"unboiled water from a dirty [name] (fecal waste nearby) at ([x],[y],[z])") : '
+                                                            '"unboiled puddle water (15% fill roll) at ([x],[y],[z])")'),
+            ("code/modules/1713/dug_wells.dm", 'RG.note_food_toxin("unboiled water from a dirty [W.name] (fecal waste nearby)'),
             ("code/modules/1713/factory_pipes.dm", 'note_food_toxin("unboiled [W.name] water drawn by [name] at ([x],[y],[z])")'),
             ("code/modules/1713/factory_pipes.dm", "fluid_carry_toxin_origin(S, R, D)"),
         ):

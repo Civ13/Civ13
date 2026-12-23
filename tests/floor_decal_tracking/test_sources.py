@@ -3,6 +3,7 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import re
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -17,8 +18,9 @@ class SourceTests(unittest.TestCase):
     def test_fixture_anchored_matches_production_owner_and_default(self):
         production = (p.ROOT / 'code/game/atoms_movable.dm').read_text()
         fixture = (HERE / 'probe.dm').read_text()
-        self.assertTrue(production.startswith('/atom/movable\n'))
-        self.assertIn('\tvar/anchored = FALSE\n', production.split('\n\n', 1)[0])
+        declaration = re.findall(r'^/atom/movable\n((?:\t[^\n]*\n)+)', production, re.M)
+        self.assertEqual(len(declaration), 1)
+        self.assertIn('\tvar/anchored = FALSE\n', declaration[0])
         self.assertIn('/atom/movable\n\tvar/anchored = FALSE\n', fixture)
 
     def test_exact_writer_and_season_reader(self):

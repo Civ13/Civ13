@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
+from gather_context import PINNED_BUILD, PINNED_BYOND
 from prepare_native import PROFILES, profile_contract
 
 CONTROL_FAILURE = {"omit_entry": "entry_revoke_immediate", "omit_final": "zero_delay_final_revoke",
@@ -47,7 +48,7 @@ def verify_prepared(root, expected_commit):
 
 def verify_result(result, profile, commit):
     require(result["commit"] == commit and result["profile"] == profile, "result provenance")
-    require(result["byond_version"] == 516 and result["byond_build"] == 1681, "runtime version")
+    require((result["byond_version"], result["byond_build"]) == PINNED_BUILD, "runtime version")
     require(result["dimensions"] == [9, 9, 1] and not result["port"] and not result["runtime_error"], "runtime isolation/error")
     require(not result["positive_client_acceptance"], "headless cannot claim clients")
     rows = result["checks"]
@@ -82,7 +83,7 @@ def verify_evidence(root, manifest):
         compiler = execution["compiler"]
         require(type(compiler["pid"]) is int and compiler["pid"] > 0 and compiler["created_utc"] and compiler["executable"] and compiler["exit_code"] == 0 and 0 < compiler["elapsed_seconds"] <= 180, "compiler identity/budget: " + name)
         log = (runtime / "compile.log").read_text(encoding="utf-8", errors="replace")
-        require("DM compiler version 516.1681" in log and "0 errors, 0 warnings" in log, "pinned clean compilation missing: " + name)
+        require("DM compiler version " + PINNED_BYOND in log and "0 errors, 0 warnings" in log, "pinned clean compilation missing: " + name)
         require(hashlib.sha256((runtime/"compile.log").read_bytes()).hexdigest() == compiler["log_sha256"], "compiler log hash: " + name)
         for extension in (".dmb", ".rsc"):
             file = runtime / (name + extension)

@@ -77,7 +77,7 @@
 		return "loader"
 	if (istype(seat, /obj/structure/bed/chair/carseat))
 		return "passenger"
-	if (istype(seat, /obj/structure/bed/chair) || istype(seat, /obj/structure/bed/custsofa))
+	if (istype(seat, /obj/structure/bed/chair) || istype(seat, /obj/structure/bed/custsofa) || istype(seat, /obj/structure/bed/sofa) || is_stool(seat))
 		return "sit"
 	return null
 

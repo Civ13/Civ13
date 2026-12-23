@@ -79,15 +79,24 @@ class BudgetTests(unittest.TestCase):
         self.assertIn('var/cell_limit = NEW_Z_CELL_CEILING', source)
         self.assertIn('var/new_z_cell_budget = 11500000',
                       (ROOT / 'code/datums/configuration.dm').read_text(encoding='utf-8'))
-        # There is exactly one production native resize; every caller reaches
-        # its reservation/claim boundary rather than writing world.maxz itself.
+        # Every level is added through a reservation and its claim, never by
+        # writing world.maxz alone.
         writers = []
         for path in (ROOT / 'code').rglob('*.dm'):
             if re.search(r'world\.maxz\s*(?:=(?!=)|\+=|\+\+)', path.read_text(encoding='utf-8')):
                 writers.append(path.relative_to(ROOT).as_posix())
         # The cave (dug_underground.dm) and practice rooms (practice_rooms.dm)
         # grow through the same reservation and claim; practice rooms also shrink.
-        self.assertEqual(sorted(writers), ['code/game/objects/building_levels.dm', 'code/modules/1713/practice_rooms.dm', 'code/modules/multiz/dug_underground.dm'])
+        # The upper level removal only ever lowers it, with no level being added.
+        shrinks = 'code/modules/multiz/storey_level_drop.dm'
+        self.assertEqual(sorted(writers), ['code/game/objects/building_levels.dm', 'code/modules/1713/practice_rooms.dm', 'code/modules/multiz/dug_underground.dm', shrinks])
+        writers.remove(shrinks)
+        drop = (ROOT / shrinks).read_text(encoding='utf-8')
+        self.assertEqual(re.findall(r'world\.maxz\s*(?:=(?!=)|\+=|\+\+)[^\n]*', drop), ['world.maxz = new_maxz'])
+        self.assertEqual(re.findall(r'new_maxz = [^\n]*', drop), ['new_maxz = world.maxz - levels.len'])
+        self.assertIn('if (building_allocating_z || world_z_budget.active)\n\t\tthrow', body(drop, '/proc/storey_level_drop_check_idle()'))
+        run = body(drop, '/proc/storey_level_drop_levels()')
+        self.assertLess(run.index('storey_level_drop_check_idle()'), run.index('storey_level_drop_apply('))
         for path in writers:
             self.assertIn('world_z_budget.claim_level(reservation, target_z)', (ROOT / path).read_text(encoding='utf-8'))
 
