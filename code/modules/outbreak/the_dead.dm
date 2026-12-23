@@ -236,6 +236,7 @@
 /datum/outbreak_dead/proc/noise(turf/T, reach, atom/by = null)
 	if (!T || T.z != streamed_ground.z || istype(by, /mob/living/simple_animal/hostile/human/zombie))
 		return
+	note_noise(T, reach)
 	var/ears = 1
 	switch (world_state.settings.hearing)
 		if ("poor")

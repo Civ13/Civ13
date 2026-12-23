@@ -99,6 +99,8 @@ var/global/ground_placing = FALSE
 	/// Visitor -> list(x, y, world.time) at the last look.
 	var/list/last_seen = list()
 	var/busy = FALSE
+	/// Things taken off the map with their ground that still have to be deleted (sweep()).
+	var/list/leavings = list()
 	/// Squares someone has come close to that are not noted yet (print_square()) -> how close, in tiles.
 	var/list/unprinted = list()
 	/// The mark given to the last square made.
@@ -283,14 +285,15 @@ var/global/ground_placing = FALSE
 /datum/streamed_ground/proc/note_unprinted()
 	var/spared = FALSE
 	for (var/datum/ground_square/S as anything in unprinted)
-		if (unprinted[S] > GROUND_TOUCH_RANGE / 3)
+		var/near = unprinted[S] <= GROUND_TOUCH_RANGE / 3
+		if (!near)
 			if (spared)
 				continue
 			spared = TRUE
 		unprinted -= S
 		if (S.ready && !S.prints)
 			S.began = TICK_USAGE_REAL
-			print_square(S)
+			print_square(S, near)
 			longest = max(longest, TICK_USAGE_REAL - S.began)
 
 /// Unloads the coldest square nobody needs any more, or else writes down the one that has waited longest.
@@ -505,8 +508,12 @@ var/global/ground_placing = FALSE
 			if (AM.loc != T || istype(AM, /atom/movable/lighting_overlay) || isobserver(AM))
 				continue
 			AM.loc = null
-			qdel(AM)
+			if (ismob(AM))
+				qdel(AM)
+			else
+				leavings += AM
 	ground_placing = FALSE
+	sweep(S)
 	for (var/y = y0 to y0 + GROUND_SQUARE - 1)
 		if (squares["[S.cx],[S.cy]"] != S)
 			return FALSE // needed again: load_square has taken over
@@ -528,6 +535,16 @@ var/global/ground_placing = FALSE
 	longest = max(longest, TICK_USAGE_REAL - S.began)
 	unload_ms += (S.spent + TICK_USAGE_REAL - S.began) * world.tick_lag
 	return TRUE
+
+/// Deletes what S left behind, a little at a time: a street of houses holds thousands of things.
+/datum/streamed_ground/proc/sweep(datum/ground_square/S)
+	while (leavings.len)
+		var/atom/movable/AM = leavings[leavings.len]
+		leavings.len--
+		ground_placing = TRUE
+		qdel(AM)
+		ground_placing = FALSE
+		breathe(S)
 
 // ---------------------------------------------------------------- status
 

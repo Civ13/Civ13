@@ -10,6 +10,8 @@
 /proc/animal_product_factor(mob/living/simple_animal/A)
 	if (!istype(A))
 		return 1
+	if (A.is_upset())
+		return 0 // livestock.dm
 	if (A.simplehunger >= ANIMAL_FED_HUNGER)
 		return 1
 	if (A.simplehunger >= ANIMAL_STARVING_HUNGER)

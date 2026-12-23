@@ -54,7 +54,7 @@ All six nondefault edges reconcile:
   their swamp classes; flooded dirt and flooded ploughed dirt become flooded water.
 - **Dry Summer/Fall:** desert wells/puddles become dry; upper-level desert swamp
   and flooded-water classes become their existing dry/dirt counterparts. The
-  existing z>1 restriction is retained. Lower-level flooding stays for the owning
+  existing lowest-level rule (`season_dry_min_z`) is retained. Lower-level flooding stays for the owning
   map's completion hook rather than being silently widened globally.
 
 The new dry profile enumerates actual sinks and checks their area. The unchanged
@@ -89,10 +89,11 @@ both rejected edges before mutation, each of the six supported paths, legacy-sno
 snow retirement, wet/dry state, z/climate exclusions, stale candidates, epoch
 cancellation, idempotence, queue reentry, stale phases, single age charging and
 admin keep-age. The destination-prefix boundary adapts legacy terrain/RNG work;
-the remaining default payloads are separately compared byte-for-byte with an
-immutable baseline. Duration tests retain cadence/configuration coverage; flow
-tests own destination and queue parity so independent flow work is not blocked
-by a historical whole-procedure byte freeze.
+the remaining default payloads are checked as a table of ground changes, follow-up
+phases and one age count for each season, with the yield and staleness guards of
+every loop. Season requests run as a projection, on and off the world calendar.
+Duration tests retain cadence/configuration coverage; flow tests own destination
+and queue parity.
 
 Terrain replacement, lists, locations, budgets and qdel are Python adapters. The
 tests do not establish native callback timing, constructor side effects, complete

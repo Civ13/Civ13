@@ -144,12 +144,6 @@
 // food is the ordinary edible mushroom. Berries keep their own smell-based
 // identification and are never a foraging find. No ores, research or recipes.
 
-#define FORAGE_ANY "anything"
-#define FORAGE_STONE "stone"
-#define FORAGE_WOOD "wood"
-#define FORAGE_SEEDS "seeds"
-#define FORAGE_FOOD "food"
-
 /// Returns the list of things a player can choose to forage for.
 /proc/foraging_focuses()
 	return list(FORAGE_ANY, FORAGE_STONE, FORAGE_WOOD, FORAGE_SEEDS, FORAGE_FOOD)
@@ -315,6 +309,10 @@
 		return
 	forage(focus)
 
+/// Returns the button text of each thing to forage for.
+/proc/foraging_labels()
+	return list(FORAGE_ANY = "Anything", FORAGE_STONE = "Stones", FORAGE_WOOD = "Sticks", FORAGE_SEEDS = "Wild seeds", FORAGE_FOOD = "Mushrooms")
+
 // A full document: the 516 browser shows a bare fragment as plain text.
 /// Returns the full HTML page of the foraging panel for T.
 /mob/living/human/proc/foraging_panel_html(turf/T)
@@ -323,13 +321,14 @@
 /// Returns the HTML body of the foraging panel for T.
 /mob/living/human/proc/foraging_panel_body(turf/T)
 	var/list/rows = list("<h3>Foraging</h3>")
+	rows += foraging_search_rows()
 	if (!isturf(T) || !foraging_site(T))
 		rows += "<p>Stand on open outdoor grass, dirt or sand, away from structures and roofs.</p>"
 		return jointext(rows, "")
 	var/units = foraging_available(T)
 	rows += "<p>[capitalize(ecology_outdoor_climate(T))] [foraging_ground_text(T)], [lowertext(season)].<br>This patch: <b>[foraging_abundance_text(units)]</b>.</p>"
-	rows += "<p>A search takes about [round(foraging_search_time(T) / 10)] seconds. Moving or changing your held item cancels it.</p>"
-	var/list/labels = list(FORAGE_ANY = "Anything", FORAGE_STONE = "Stones", FORAGE_WOOD = "Sticks", FORAGE_SEEDS = "Wild seeds", FORAGE_FOOD = "Mushrooms")
+	rows += "<p><b>Search this spot.</b> It takes about [round(foraging_search_time(T) / 10)] seconds. Moving or changing your held item cancels it.</p>"
+	var/list/labels = foraging_labels()
 	for (var/focus in foraging_focuses())
 		if (units && foraging_offers(T, focus))
 			rows += "<a href='byond://?src=\ref[src];forage_focus=[focus]'>[labels[focus]]</a> "
@@ -344,7 +343,7 @@
 		return FALSE
 	if (!client)
 		return FALSE
-	show_browse(src, foraging_panel_html(loc), "window=foraging;size=360x240")
+	show_browse(src, foraging_panel_html(loc), "window=foraging;size=380x360")
 	return TRUE
 
 /// Returns picker rows for available local seeds, with each seed type in its row value.
@@ -370,6 +369,16 @@
 		forage(FORAGE_SEEDS, seed_type)
 
 /mob/living/human/Topic(href, href_list)
+	if (href_list["forage_walk"])
+		if (usr != src)
+			return
+		var/focus = href_list["forage_walk"]
+		if (focus == "stop")
+			forage_stop()
+		else if (focus in foraging_focuses())
+			forage_start(focus)
+		foraging_show_panel()
+		return
 	if (href_list["forage_focus"])
 		if (usr != src)
 			return
@@ -430,10 +439,33 @@
 		to_chat(src, SPAN_NOTICE("Nothing remains to collect here."))
 		return FALSE
 	to_chat(src, SPAN_NOTICE("You find something at your feet: [initial(found.name)]."))
-	note_field_find("Foraged [initial(found.name)].", T) // context_travel.dm
-	adaptStat("farming", 1)
-	note_field_work(src, "forage")
+	foraging_learn(src, found, T)
 	return TRUE
+
+/// Takes one unit from the patch at T. Returns FALSE when it has none left. Callers fence saves first.
+/proc/foraging_debit(turf/T)
+	var/turf/anchor = foraging_anchor(T)
+	var/record = foraging_record(anchor)
+	if (!isnull(record) && !record)
+		return FALSE
+	var/obj/foraging_cell/C = record
+	var/now = foraging_clock()
+	if (C)
+		C.settle(now)
+		if (C.remaining <= 0)
+			return FALSE
+	else
+		C = new(anchor)
+	if (C.remaining >= FORAGING_CELL_STOCK)
+		C.renew_from = now
+	C.remaining--
+	return TRUE
+
+/// Notes that user found something of type found at T, and what it taught them.
+/proc/foraging_learn(mob/living/human/user, obj/item/found, turf/T)
+	user.note_field_find("Foraged [initial(found.name)].", T) // context_travel.dm
+	user.adaptStat("farming", 1)
+	note_field_work(user, "forage")
 
 // No input, sleeps or result previews between validation and debit. Every result
 // costs one shared unit. Concurrent completions recheck the current stock here.
@@ -444,24 +476,9 @@
 		return null
 	if (!foraging_offers(T, focus, seed_type))
 		return null
-	var/turf/anchor = foraging_anchor(T)
-	var/record = foraging_record(anchor)
-	if (!isnull(record) && !record)
-		return null
-	var/obj/foraging_cell/C = record
-	var/now = foraging_clock()
-	if (C)
-		C.settle(now)
-		if (C.remaining <= 0)
-			return null
 	var/output = !isnull(seed_type) ? seed_type : foraging_roll(T, focus)
-	if (!output)
+	if (!output || !foraging_debit(T))
 		return null
-	if (!C)
-		C = new(anchor)
-	if (C.remaining >= FORAGING_CELL_STOCK)
-		C.renew_from = now
-	C.remaining--
 	// Existing constructors receive an explicit single unit for stacks.
 	if (ispath(output, /obj/item/stack))
 		var/obj/item/stack/found = new output(T, 1)

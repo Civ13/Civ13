@@ -81,7 +81,12 @@ var/global/list/ground_turf_defaults = list()
 
 /// Returns TRUE when AM is never written down and never holds a square: light, effects, ghosts, the map's own marker and the dead, who are counted (outbreak/the_dead.dm).
 /proc/ground_ignores(atom/movable/AM)
-	return region_travel_ignorable(AM) || istype(AM, /obj/map_metadata) || istype(AM, /mob/living/simple_animal/hostile/human/zombie/walker) || streamed_ground?.aboard[AM]
+	if (istype(AM, /mob/living/simple_animal))
+		var/mob/living/simple_animal/A = AM
+		if (A.stat != DEAD && A.on_demand_temporary())
+			return TRUE // it is only there while somebody is near
+	// A canopy brings the roof under it along (nomadstuff.dm).
+	return region_travel_ignorable(AM) || istype(AM, /obj/roof/canopy) || istype(AM, /obj/map_metadata) || istype(AM, /mob/living/simple_animal/hostile/human/zombie/walker) || streamed_ground?.aboard[AM]
 
 /// Returns TRUE for people and whatever else lives that no record takes, nor what they carry.
 /proc/ground_leaves_out(atom/movable/AM)
@@ -191,8 +196,9 @@ var/global/list/ground_turf_defaults = list()
 	return length(text) > 200 ? md5(text) : (text || null)
 
 /// Notes what the seed made on S, before anyone near can change it. A tile that something came to or left since is noted as changed.
-/datum/streamed_ground/proc/print_square(datum/ground_square/S)
-	S.prints = list()
+/// Unless it has to be done at_once, the rest of the game gets its turn in between.
+/datum/streamed_ground/proc/print_square(datum/ground_square/S, at_once = TRUE)
+	var/list/prints = list()
 	note_cars(S)
 	var/index = 0
 	for (var/turf/T as anything in block(S.left(), S.bottom(), z, S.left() + GROUND_SQUARE - 1, S.bottom() + GROUND_SQUARE - 1, z))
@@ -200,11 +206,14 @@ var/global/list/ground_turf_defaults = list()
 		if (S.saved["[index]"])
 			continue
 		if (S.made && !tile_as_made(S, T, index))
-			S.prints["[index]"] = "changed" // no print reads so
+			prints["[index]"] = "changed" // no print reads so
 		else if (T.contents.len || ground_turf_compared(T))
 			var/print = tile_print(T)
 			if (print)
-				S.prints["[index]"] = print
+				prints["[index]"] = print
+			if (!at_once)
+				breathe(S)
+	S.prints = prints
 	S.made = null
 
 /// Returns TRUE while just the things S's making put on T, its tile index, stand there: none has come or gone.

@@ -1,4 +1,7 @@
-"""Archive-bound Linux 516.1688 exclusion parity; historical 1681 runner remains unchanged."""
+"""Archive-bound Linux exclusion parity on the pinned BYOND; historical 1681 runner remains unchanged.
+
+The file and receipt names keep the build this lane was first admitted on.
+"""
 import argparse
 import importlib.util
 import json
@@ -21,13 +24,15 @@ current = load('exclusion_current_runtime', ROOT / 'tests/world_save/current_run
 # Keep the admitted historical four-case lane. The target omission control is
 # available for offline source inspection and requires separate admission to run.
 MODES = legacy.MODES
+VERSION = json.loads((ROOT / 'tools/byond/version.json').read_text(encoding='utf-8'))['version']
+MAJOR, BUILD = (int(part) for part in VERSION.split('.'))
 
 
 def validate_result(mode, result, log):
     legacy.validate_result(mode, result, log)
-    if (type(result.get('byond_version')) is not int or result['byond_version'] != 516 or
-            type(result.get('byond_build')) is not int or result['byond_build'] != 1688):
-        raise RuntimeError('Observed fixture runtime is not exactly 516.1688')
+    if (type(result.get('byond_version')) is not int or result['byond_version'] != MAJOR or
+            type(result.get('byond_build')) is not int or result['byond_build'] != BUILD):
+        raise RuntimeError('Observed fixture runtime is not exactly ' + VERSION)
     failures = result.get('target_failures')
     # Parent omission breaks inherited target exclusion for exactly the two
     # mob types in probe.dm. It must not weaken any positive/parity assertion.
@@ -55,11 +60,11 @@ def main():
         for mode in MODES:
             packet = output / (mode + '.json')
             command = [sys.executable, str(ROOT / 'tests/exclusion_dispatch/run.py'), '--source-only',
-                       '--source-version', '516.1688', '--output', str(packet)]
+                       '--source-version', VERSION, '--output', str(packet)]
             if mode != 'parity': command += ['--negative-control', mode]
             legacy.run(command, output, mode + '-prepare', deadline)
             source_receipt = json.loads(packet.read_text(encoding='utf-8'))
-            if source_receipt.get('required_version') != '516.1688' or source_receipt.get('native_execution') is not False:
+            if source_receipt.get('required_version') != VERSION or source_receipt.get('native_execution') is not False:
                 raise RuntimeError('Source preparation did not preserve current source-only identity')
             work = packet.with_suffix('.sources')
             runtime.before_launch(mode + '-compile', output)
@@ -79,7 +84,7 @@ def main():
         summary['status'] = 'passed'
     finally:
         (output / 'native-ci-1688.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
-    print('PASS: archive-bound 516.1688 exclusion parity and mutation controls; no performance claim')
+    print('PASS: archive-bound ' + VERSION + ' exclusion parity and mutation controls; no performance claim')
 
 
 if __name__ == '__main__': main()

@@ -71,7 +71,8 @@ A container that was destroyed does not come back.
 
 A frame vehicle belongs to the square its axis stands on, and is written there whole by the vehicle codec that moves vehicles
 between regions (`ground_vehicles.dm`, `extraction/vehicle_codec.dm`), with what lies in it. Its parts on a neighbouring
-square are left out of that square's record. It is built again when that square loads.
+square are left out of that square's record. It is built again when that square loads. Animals in a trailer are written with
+it; animals anywhere else belong to the ground they stand on, and wild ones that wander are not written at all.
 
 ## Safehouses
 
@@ -95,7 +96,8 @@ is down does not count, and what stands in it stays.
 ## Light
 
 A lighting overlay with its corners was three quarters of a tile's memory. Here the area draws plain daylight for all
-its tiles, and a tile gets an overlay and corners only when a lamp reaches it (`ground_daylight.dm`).
+its tiles, and a tile gets an overlay and corners only when a lamp reaches it (`ground_daylight.dm`). A tile that changes area
+in play, under a new roof or a tent, needs `light_new_area()`; `area_take_turf()` calls it.
 
 Someone who outruns the loader is held at the edge of the loaded ground until the next square stands.
 

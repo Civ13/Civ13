@@ -331,7 +331,7 @@ var/global/willow_seed_report = ""
 
 /// Starts the one-time seeding of willow stands once the round and ecology allow it.
 /proc/willow_seed_check()
-	if (willow_seed_state || !map || !map.ecology_wildlife)
+	if (willow_seed_state || !map || !map.ecology_wildlife || streamed_ground)
 		return
 	if (!ticker || ticker.current_state != GAME_STATE_PLAYING)
 		return

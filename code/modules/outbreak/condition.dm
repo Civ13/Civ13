@@ -147,8 +147,14 @@
 /// A second asleep.
 /mob/living/human/proc/outbreak_sleep(datum/outbreak_survivor/S, datum/outbreak/O)
 	var/good = 100 / RESTED_IN
-	if (!(storey_locate(/obj/structure/bed, loc, src)))
+	var/obj/structure/bed/bed = storey_locate(/obj/structure/bed, loc, src)
+	if (!bed)
 		good *= 0.6
+	else if (istype(bed, /obj/structure/bed/chair))
+		good *= 0.75 // A car seat will do for a night.
+	var/area/around = get_area(src)
+	if (around?.location == AREA_OUTSIDE && !(locate(/obj/roof) in loc)) // any storey: a roof or a canopy
+		good *= 0.75
 	if (S.has("Restless sleeper"))
 		good *= 0.5
 	S.panic = max(0, S.panic - 3)

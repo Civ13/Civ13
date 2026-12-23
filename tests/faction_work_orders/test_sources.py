@@ -65,7 +65,7 @@ class FactionWorkOrderSource(unittest.TestCase):
         self.assertIn("faction_work_handover(user)", agents)
         self.assertIn("force ? plan.allow_commit() : plan.still_authorized()", source)
         self.assertIn("job.verify_custody(generation)", source)
-        self.assertIn("tree.attackby(axe, H)", source)
+        self.assertIn("H.use_by_hand(tree, axe)", source)
         self.assertIn("mill.cut_primitive_log(log, H, TRUE)", source)
         self.assertIn("clean_yield_tile(mill, /obj/item/stack/material/woodplank)", source)
         self.assertIn("clean_yield_tile(tree, /obj/item/stack/material/wood)", source)

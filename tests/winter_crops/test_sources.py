@@ -12,6 +12,8 @@ from types import SimpleNamespace as State
 
 ROOT = Path(__file__).resolve().parents[2]
 FARM = (ROOT / 'code/game/objects/farming.dm').read_text()
+WATERING = (ROOT / 'code/modules/1713/crop_watering.dm').read_text()
+WATER_TURFS = (ROOT / 'code/_helpers/water_turfs.dm').read_text()
 GROWN = (ROOT / 'code/modules/reagents/reagent_containers/food/grown.dm').read_text()
 
 
@@ -95,12 +97,15 @@ def expression(value, fields=()):
     tree = ast.parse(value, mode='eval')
     allowed = (ast.Expression, ast.BoolOp, ast.And, ast.Or, ast.UnaryOp, ast.Not,
                ast.Compare, ast.Eq, ast.NotEq, ast.LtE, ast.Lt, ast.Gt, ast.GtE, ast.In, ast.Name, ast.Load,
-               ast.Attribute, ast.Call, ast.Constant, ast.BinOp, ast.Add, ast.Sub)
+               ast.Attribute, ast.Call, ast.Constant, ast.BinOp, ast.Add, ast.Sub, ast.Mult, ast.Div)
     for node in ast.walk(tree):
         if not isinstance(node, allowed):
             raise ValueError(f'Unsupported projected expression: {value}: {type(node).__name__}')
         if isinstance(node, ast.Call) and not (isinstance(node.func, ast.Name) and
-                node.func.id in {'istype', 'get_area', 'findtext', 'min', 'list', 'range', 'locate', 'prob', 'winter_crop_plot_error', 'get_turf', 'frost_plant_step', 'flood_plant_step', 'weather_look_at', 'weather_heat_at', 'greenhouse_has_crop_light'}):
+                node.func.id in {'istype', 'get_area', 'findtext', 'min', 'list', 'range', 'locate', 'prob', 'winter_crop_plot_error', 'get_turf', 'frost_plant_step', 'flood_plant_step', 'weather_look_at', 'weather_heat_at', 'greenhouse_has_crop_light',
+                                 'crop_blight_step', 'crop_well_step', 'crop_water_drain', 'crop_gene_water_saved',
+                                 'crop_waterings_per_season', 'crop_season_minutes', 'farming_surface_freshwater',
+                                 'is_liquid_water', 'max'}):
             raise ValueError(f'Unsupported call in projection: {value}')
     return value
 
@@ -137,8 +142,14 @@ def compile_proc(body, signature, fields=()):
             result = 'elif ' + expression(text[9:-1], fields) + ':'
         elif text == 'else':
             result = 'else:'
-        elif text == 'for (var/turf/floor/WT in range(2, src))':
-            result = 'for WT in range(2, self):'
+        elif text == 'for (var/turf/floor/source in range(2, plot))':
+            result = 'for source in range(2, plot):'
+        elif text in ('hail_plant_step()', 'crop_thirst_step()'):
+            result = 'self.' + text
+        elif text == '. = 1':
+            result = 'result = 1'
+        elif text == '.++':
+            result = 'result += 1'
         elif text in ('return', 'continue'):
             result = text
         elif text == 'return ..()':
@@ -155,6 +166,8 @@ def compile_proc(body, signature, fields=()):
             target = 'self.' + name if name in fields else name
             result = target + ' ' + operator + ' ' + expression(value, fields)
         output.append('    ' * depth + result)
+    if '    result = 1' in output:
+        output.append('    return result')
     namespace = dict(
         istype=is_type,
         frost_plant_step=lambda: False,
@@ -167,6 +180,15 @@ def compile_proc(body, signature, fields=()):
         range=lambda radius, plant: plant.nearby,
         locate=lambda path: path,
         min=min,
+        max=max,
+        TRUE=True,
+        FALSE=False,
+        crop_blight_step=lambda: False,
+        crop_well_step=lambda climate: False,
+        crop_gene_water_saved=lambda lost: 0,
+        get_turf=lambda crop: crop,
+        season='WINTER',
+        SEASON_DRY='Dry Season',
         prob=lambda chance: chance > 0,
         AREA_OUTSIDE=1,
         map=State(heat_wave=False),
@@ -177,15 +199,36 @@ def compile_proc(body, signature, fields=()):
 
 
 def water_proc(source=FARM):
-    return compile_proc(block(source, '/obj/structure/farming/plant/proc/water_proc()'),
-                        'def water_tick(self):', ('loc', 'water', 'max_water', 'winter_hardy'))
+    """water_proc() with its production drain and fresh-water search; a season is six growth minutes here."""
+    fields = ('loc', 'water', 'max_water', 'winter_hardy')
+    tick, ns = compile_proc(block(source, '/obj/structure/farming/plant/proc/water_proc()'),
+                            'def water_tick(self):', fields)
+    own = '/obj/structure/farming/plant/proc/'
+    waterings, waterings_ns = compile_proc(block(WATERING, own + 'crop_waterings_per_season(climate)'),
+                                           'def waterings(self, climate):', fields)
+    waterings_ns['map'] = ns['map']
+    drain, drain_ns = compile_proc(block(WATERING, own + 'crop_water_drain(climate)'),
+                                   'def drain(self, climate):', fields)
+    drain_ns['crop_season_minutes'] = lambda: 6
+    liquid, _ = compile_proc(block(WATER_TURFS, '/proc/is_liquid_water(turf/T)'), 'def liquid(T):')
+    fresh, fresh_ns = compile_proc(block(source, '/proc/farming_surface_freshwater(turf/plot)'), 'def fresh(plot):')
+    fresh_ns['is_liquid_water'] = liquid
+
+    def water_tick(crop):
+        drain_ns['crop_waterings_per_season'] = lambda climate: waterings(crop, climate)
+        ns['crop_water_drain'] = lambda climate: drain(crop, climate)
+        ns['farming_surface_freshwater'] = fresh
+        tick(crop)
+    return water_tick, ns
 
 
 def plant(**kwargs):
     area = State(icon_state='snow_storm', climate='temperate')
     p = State(type='/obj/structure/farming/plant/turnip', water=60, max_water=90,
-              winter_hardy=True, loc=State(area=area), nearby=[], death=None)
+              winter_hardy=True, loc=State(area=area), nearby=[], death=None, hailed=0, thirsty=0)
     p.set_dead = lambda kind: setattr(p, 'death', kind)
+    p.hail_plant_step = lambda: setattr(p, 'hailed', p.hailed + 1)
+    p.crop_thirst_step = lambda: setattr(p, 'thirsty', p.thirsty + 1)
     for key, value in kwargs.items():
         setattr(p, key, value)
     return p
@@ -213,6 +256,7 @@ class WinterCrops(unittest.TestCase):
         tick(hardy)
         self.assertIsNone(hardy.death)
         self.assertEqual(hardy.water, 45)
+        self.assertEqual(hardy.hailed, 1, 'Winter hardiness is no shelter from hail')
         ordinary = plant(winter_hardy=False, type='/obj/structure/farming/plant/tomato')
         tick(ordinary)
         self.assertEqual(ordinary.death, 'frozen')
@@ -222,7 +266,7 @@ class WinterCrops(unittest.TestCase):
         tick, ns = water_proc()
         dry = plant(water=15)
         tick(dry)
-        self.assertEqual((dry.water, dry.death), (0, 'dry'))
+        self.assertEqual((dry.water, dry.death, dry.thirsty), (0, None, 1), 'A dry crop wilts')
         sand = plant()
         sand.loc.area.icon_state = 'sandstorm'
         tick(sand)
@@ -232,7 +276,7 @@ class WinterCrops(unittest.TestCase):
         hot.loc.area.icon_state = 'clear'
         hot.loc.area.climate = 'desert'
         tick(hot)
-        self.assertEqual(hot.water, 25)
+        self.assertEqual(hot.water, 15, 'Desert and heat each cost one more watering a season')
 
     def test_existing_rain_irrigation_and_mushrooms(self):
         tick, _ = water_proc()
@@ -250,7 +294,7 @@ class WinterCrops(unittest.TestCase):
             mushroom = plant(type='/obj/structure/farming/plant/' + kind,
                              winter_hardy=False, water=0, max_water=0)
             tick(mushroom)
-            self.assertEqual((mushroom.water, mushroom.death), (0, None))
+            self.assertEqual((mushroom.water, mushroom.death, mushroom.hailed), (0, None, 0))
 
     def test_omission_controls_detect_changed_production(self):
         old = 'falling == "snow_storm" && !winter_hardy'
@@ -264,7 +308,7 @@ class WinterCrops(unittest.TestCase):
         tick(ordinary)
         self.assertIsNone(ordinary.death, 'Inverting hardiness must break ordinary-crop parity')
         with self.assertRaises(ValueError):
-            water_proc(FARM.replace('water -= 15', 'unreviewed_effect()'))
+            water_proc(FARM.replace('\n\thail_plant_step()\n', '\n\tunreviewed_effect()\n'))
 
     def test_outdoor_plot_admission_and_recheck(self):
         check, _ = compile_proc(block(FARM, '/proc/winter_crop_plot_error(turf/T)'),
@@ -305,7 +349,11 @@ class WinterCrops(unittest.TestCase):
         seed_list = block(wild, '/obj/structure/wild/proc/generate_seed_list(var/biome)')
         self.assertIn('typesof(/obj/item/stack/farming/seeds)', seed_list)
         self.assertIn('if (!(biome in seed_check.biomes))', seed_list)
-        self.assertIn('new seedpath(loc, harvest_skill_amount(2, bonus))', block(FARM, '/obj/structure/farming/plant/proc/spawn_seeds(bonus = 0)'))
+        self.assertIn('crop_spawn_seeds(text2path(seedpath), loc, harvest_skill_amount(2, bonus), src)',
+                      block(FARM, '/obj/structure/farming/plant/proc/spawn_seeds(bonus = 0)'))
+        genetics = (ROOT / 'code/modules/1713/crop_genetics.dm').read_text()
+        self.assertIn('new seedpath(target, amount, FALSE)',
+                      block(genetics, '/proc/crop_spawn_seeds(seedpath, atom/target, amount, datum/source = null)'))
         attack = block(FARM, '/obj/structure/farming/plant/attackby(obj/item/weapon/W as obj, mob/user as mob)')
         self.assertIn('else if (readyHarvest())', attack)
         self.assertIn('spawn_seeds(bonus)\n\t\t\tspawn_produce(bonus)', attack)

@@ -105,12 +105,12 @@ class DiggingToolRules(unittest.TestCase):
 
     def assert_trench_research(self, text):
         blocks = re.findall(r'(?m)^/turf/floor/(?:dirt|beach/sand)/attackby\([^\n]*\n.*?(?=\n/|\Z)', text, re.S)
-        self.assertEqual(len(blocks), 3)  # Includes both existing dirt overloads.
+        self.assertEqual(len(blocks), 2)  # Sand and dirt.
         for block in blocks:
-            node = re.search(r'map\.is_node_done\([^\n]*, "([\w_]+)"\)', block)[1]
-            self.assertIn('istype(C, ' + SHOVEL + ') && user.a_intent == I_HARM', block)
-            self.assertIn('if (map && !map.is_node_done(', block)
-            self.assertLess(block.index('map.is_node_done'), block.index('do_after('))
+            node = re.search(r'research_node_known\(HU, "([\w_]+)"\)', block)[1]
+            self.assertIn('is_tool(C, TOOL_SHOVEL) && user.a_intent == I_HARM', block)
+            self.assertIn('if (map && !research_node_known(', block)
+            self.assertLess(block.index('research_node_known('), block.index('do_after('))
             for done, allowed in (({'field_defenses'}, True), ({'gunsmithing'}, False),
                                   (set(), False), ({'field_defenses', 'gunsmithing'}, True)):
                 self.assertEqual(node in done, allowed)
@@ -138,14 +138,17 @@ class DiggingToolRules(unittest.TestCase):
         self.assertLess(mining.index('committed = TRUE'), mining.index('wall.collapse_check()'))
         self.assertEqual(mining.count('wall.mining_proc(actor)'), 1)
         research = 'code/modules/research_tree/research_node.dm'
-        # Later crafting PRs add unrelated research entries; freeze only the
-        # digging-tool unlocks rather than the whole node file.
-        tool_rows = lambda text: [line.strip() for line in text.splitlines()
-                                  if not line.strip().startswith('//') and any('"' + kind in line for kind in (PICK, SHOVEL, UTENSIL))]
-        self.assertTrue(tool_rows(source(research)))
-        self.assertEqual(tool_rows(source(research)), tool_rows(baseline(research)))
-        backend = 'code/modules/research_tree/research_faction.dm'
-        self.assertEqual(source(backend), baseline(backend))
+        # The digging tools' unlocks: the simple ones open with the first tools.
+        rows = dict(re.findall(r'(?m)^\s*"((?:' + PICK + '|' + SHOVEL + r')[\w/]*)" = "(\w+)"', source(research)))
+        for tool in (PICK, PICK + '/bone', PICK + '/stone', SHOVEL, SHOVEL + '/bone', SHOVEL + '/spade/wood'):
+            self.assertEqual(rows.get(tool), 'basic_tools', tool)
+        self.assertEqual(rows.get(SHOVEL + '/trench'), 'field_defenses')
+        self.assertEqual(rows.get(SHOVEL + '/mattock'), 'bronze_working')
+        self.assertEqual(rows.get(SHOVEL + '/navvy'), 'machined_tools')
+        # The faction backend decides by node, never by a named digging tool.
+        backend = source('code/modules/research_tree/research_faction.dm')
+        for kind in (PICK, SHOVEL, UTENSIL):
+            self.assertNotIn(kind, backend)
 
     def test_original_wrong_research_and_utensil_admission_fail_the_same_oracles(self):
         old_click, old_reject = mining_gates(baseline(FLOOR))
@@ -195,13 +198,14 @@ class SharedTurfWorkRechecks(unittest.TestCase):
                                        'T.available_sand <= 0', 'T.available_sand -= 1')
 
     def test_tunnel_entrances_recheck_for_an_existing_ladder_after_the_wait(self):
-        for take in ('new/obj/structure/multiz/ladder/ww2/tunneltop(locate(user.x, user.y, user.z+1))',
-                     'new/obj/structure/multiz/ladder/ww2/tunneltop(user.loc)'):
+        for take, far_end in (('new/obj/structure/multiz/ladder/ww2/tunneltop/pit(TB)', 'TB'),
+                              ('new/obj/structure/multiz/ladder/ww2/tunneltop/pit(user.loc)', 'below')):
             with self.subTest(take=take):
                 take_at = self.dig.index(take)
                 wait_at = self.dig.rindex('do_after(user, digging_tunnel_time, user.loc)', 0, take_at)
                 between = self.dig[wait_at:take_at]
                 self.assertIn('(locate(/obj/structure/multiz) in user.loc)', between)
+                self.assertIn('(locate(/obj/structure/multiz) in ' + far_end + ')', between)
 
     def test_removing_a_recheck_is_detected(self):
         broken = self.hand.replace('if (!T || T.available_sand <= 0) // someone else took the last sand during the wait', 'if (FALSE)')

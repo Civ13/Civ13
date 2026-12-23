@@ -19,8 +19,8 @@ they are not a DM interpreter or native evidence. No private Git object is neede
 
 CI compile_check.py separately prepares stock/disabled/enabled1x1 closures from an
 exact clean frozen tracked head, with no server config. Enabled readiness admits
-only timed gather; water/craft waits remain unsupported. Pinned516.1681 compiler
-logs must show0errors/0warnings for the three module and three fixture targets.
+only timed gather; water/craft waits remain unsupported. Pinned compiler
+(`tools/byond/version.json`) logs must show0errors/0warnings for the three module and three fixture targets.
 Each compiler is bounded to180sec; CI step ceiling22min. Compile results do not establish
 runtime behavior. Six ff8 CI compiler profiles passed; the separate first ff8
 stock runtime failed missing public global-preload dictionaries before any gather

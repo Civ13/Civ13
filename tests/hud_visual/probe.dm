@@ -147,7 +147,7 @@ var/hud_probe_unexpected = FALSE
 	text2file("entered", "entered.txt")
 	try
 		hud_assert(!world.port && !world.OpenPort(0), "closed port and refused reopen")
-		hud_assert(world.byond_version == 516 && world.byond_build == 1681, "pinned native runtime")
+		hud_assert(world.byond_version == 516 && world.byond_build == HUD_PINNED_BYOND_BUILD, "pinned native runtime")
 		makeDatumRefLists()
 		map = new /obj/map_metadata/hud_probe
 		var/mob/living/human/H = new(locate(2,2,1))

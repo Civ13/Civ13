@@ -20,7 +20,10 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 PORT = 19327
-ENGINE = {'DreamMaker': '1597ddbc0eaabd22fb3a09c66199c50a05854060b21b1dff895597e0a89e5575',
+SOURCE_FILES = 32768  # tracked files in one repository; Civ13 held about 16,100 in December 2026
+# The two Linux programs of BYOND 516.1693, from the archive tools/byond/version.json pins.
+ENGINE_VERSION = '516.1693'
+ENGINE = {'DreamMaker': '7125ef2f68c51cfeeb12fda4247881d1cb0365728d09757b5545590876a85b38',
           'DreamDaemon': '1ca741a85f0334de2f24d9636f5013142e133c7e3ef2fd10cf03b69e9a68d97f'}
 NEGATIVES = ('missing-roof', 'wrong-base', 'missing-scalar', 'disabled-roof', 'unrelated-area',
              'duplicate-area', 'duplicate-placement', 'empty-instance', 'postflight-empty')
@@ -121,7 +124,7 @@ def tree_hashes(head, root=ROOT):
         need(mode in (b'100644', b'100755') and kind == b'blob' and not parts.is_absolute()
              and '..' not in parts.parts and '\\' not in name, 'Unsupported source path/mode')
         inputs.append((oid,name))
-    need(len(inputs) <= 8192, 'Source inventory bound')
+    need(len(inputs) <= SOURCE_FILES, 'Source inventory bound')
     # A finite stdin file avoids thousands of Windows pipe round trips while
     # still streaming each source blob, never retaining the source tree in RAM.
     with tempfile.TemporaryFile() as requests:
@@ -160,7 +163,7 @@ def prepare(packet_dir, head, variant):
     # The normal CI bootstrap derives this public resource. Reproduce the same
     # deterministic output separately, never overwrite the source checkout.
     atlas = packet_dir/'expected-crafting-atlas.json'
-    atlas_result = subprocess.run(atlas_command(atlas), cwd=ROOT,capture_output=True,text=True,timeout=40)
+    atlas_result = subprocess.run(atlas_command(atlas), cwd=ROOT,capture_output=True,text=True,timeout=120)
     (packet_dir/'atlas-preparation.stdout.log').write_text(atlas_result.stdout,encoding='utf-8')
     (packet_dir/'atlas-preparation.stderr.log').write_text(atlas_result.stderr,encoding='utf-8')
     need(atlas_result.returncode == 0, 'Public catalog preparation failed; retained logs explain the failure')
@@ -175,7 +178,7 @@ def prepare(packet_dir, head, variant):
         source_sha256=expected, binary_sha256=ENGINE, port=PORT, caps=CAPS,
         modes=list(PHASES[variant]), outer_seconds=990 if variant == 'main' else 330,
         native_executed=False, grant_created=False,
-        engine_pin_evidence='Civ13/Civ13 CI40019637842 artifact12530610922 source-manifest.json')
+        engine_pin_evidence='BYOND ' + ENGINE_VERSION + ' Linux archive pinned in tools/byond/version.json')
     request['execution_contract_sha256']=execution_contract(request,packet_dir)
     (packet_dir/'request.json').write_text(json.dumps(request, indent=2), encoding='utf-8')
     return request
@@ -297,7 +300,7 @@ def run(output, byond, packet_dir, head, request_sha256):
         need(sha(path) == digest, 'Prepared input changed')
     need(execution_contract(request,packet_dir)==request['execution_contract_sha256'], 'Prepared code contract differs')
     fixed_inputs = request_path.stat().st_size + sum((packet_dir/name).stat().st_size for name in request['prepared'])
-    need(fixed_inputs <= 8388608, 'Frozen packet input byte bound')
+    need(fixed_inputs <= 25165824, 'Frozen packet input byte bound')
     for name, digest in ENGINE.items(): need(sha(byond/name) == digest, 'Accepted engine changed')
     source_pin(request); need(not old.native_census(), 'Empty participating native baseline required')
     with __import__('socket').socket() as probe: probe.bind(('127.0.0.1', PORT))

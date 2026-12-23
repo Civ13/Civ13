@@ -11,6 +11,9 @@
 		if (livestock_juvenile())
 			to_chat(user, SPAN_RED("\The [src] is too young to milk."))
 			return TRUE
+		if (is_upset())
+			to_chat(user, SPAN_WARNING("\The [src] is too frightened to stand still. Pet it, or leave it in peace for a while."))
+			return TRUE
 		// Only ask for what the container can hold, so a full one leaves the udder alone (#6320).
 		var/free = G.reagents.get_free_space()
 		if (free <= 0)

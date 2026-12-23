@@ -84,7 +84,8 @@ class HumanDropReturnContracts(unittest.TestCase):
         self.assertIn('if (!Target)\n\t\t\tTarget = loc', text)
         self.assertIn('remove_from_mob(W)', text)
         self.assertIn('W.forceMove(Target, MOVED_DROP)', text)
-        self.assertIn('update_icons()\n\t\treturn TRUE', text)
+        self.assertIn('update_icons()', text)
+        self.assertTrue(text.rstrip().endswith('\t\treturn TRUE\n\treturn FALSE'), 'a finished drop reports success')
         # ignore_nodrop lets a nodrop item drop (polarity fixed in #5415). Do not turn the
         # parent's unchecked forceMove into proof of destination admission.
         self.assertNotIn('if (!W.forceMove', text)

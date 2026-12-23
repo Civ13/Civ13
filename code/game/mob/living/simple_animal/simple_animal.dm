@@ -411,6 +411,7 @@
 						M.visible_message("<span class = 'notice'>[M] pats \the [src]'s head!</span>")
 				else
 					M.visible_message("<span class = 'notice'>[M] [response_help] \the [src].</span>")
+				soothe(M)
 
 		if (I_DISARM)
 			if (behaviour == "defends" && !uses_defensive_retaliation())
