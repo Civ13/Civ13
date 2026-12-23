@@ -6,6 +6,7 @@
 	icon = 'icons/obj/modern_structures.dmi'
 	icon_state = "oilpump1"
 	flammable = FALSE
+	anchored = TRUE
 	not_movable = TRUE
 	not_disassemblable = TRUE
 
