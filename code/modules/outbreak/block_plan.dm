@@ -136,9 +136,12 @@
 /datum/zombie_city_generator/block/furnish_building(datum/zombie_city_building/D, datum/zombie_city_block/B)
 	if (D.kind == "house" && !planning_upper && !fits_home(D.x2 - D.x1 - 1, D.y2 - D.y1 - 1))
 		add_door(D, rng.between(D.x1 + 1, D.x2 - 1), D.facing == NORTH ? D.y1 : D.y2, ZC_DOOR_HOUSE)
+	var/list/trade = D.kind == "workshop" && !planning_upper ? workshop_trade() : null
+	if (trade)
+		D.table = trade[1]
 	if (!furnish_other(D, B))
 		..()
-	place_bench(D)
+	place_bench(D, trade?[2])
 	place_mannequins(D)
 
 /// Returns TRUE when a house with this much room inside gets the rooms of a home.
@@ -288,7 +291,11 @@
 /// Notes roofs, loot and which way seats face, once everything stands.
 /datum/zombie_city_generator/block/proc/finish()
 	mark_buildings()
+	// Tiles something wider than one tile lies over.
+	var/list/covered = new /list(w * h)
 	for (var/datum/zombie_city_building/D in layout.buildings)
+		if (D.kind == "garage")
+			place_pumps(D)
 		var/roof = D.kind == "house" ? OUTBREAK_WOOD_ROOF : OUTBREAK_CONCRETE_ROOF
 		for (var/x in D.x1 to D.x2)
 			for (var/y in D.y1 to D.y2)
@@ -307,12 +314,14 @@
 			var/y = round((R.y1 + R.y2) / 2)
 			if (passable(cell(x, y)) && !is_door(cell(x, y)))
 				lights["[index(x, y)]"] = /obj/structure/light_fixture/electric/pendant
+		fit_wide(D, covered)
+		if (!open_ways(D, covered))
+			fit_wide(D, covered, TRUE)
+			open_ways(D, covered)
 	for (var/key in loot_cells)
 		var/list/spot = loot_cells[key]
 		loose[text2num(key)] = list(spot[2], spot[3])
 	stock_shelves()
-	// Tiles something wider than one tile lies over.
-	var/list/covered = new /list(w * h)
 	for (var/y in 1 to h)
 		for (var/x in 1 to w)
 			var/i = index(x, y)
@@ -322,16 +331,77 @@
 			if (ispath(path, /obj/structure/bed/chair))
 				if (!facing[i])
 					facing[i] = away_from_wall(x, y)
-			else if (ispath(path, /obj/structure/props/car_wreck))
+			else if (ispath(path, /obj/structure/props/car_wreck) && !roofs[i])
 				if (!room_for(path, x, y, covered))
 					props[i] = null
-				else if (!roofs[i] && !ispath(path, /obj/structure/props/car_wreck/vertical) && cells[i] == ZC_PARKING && rng.chance(30))
+				else if (!ispath(path, /obj/structure/props/car_wreck/vertical) && cells[i] == ZC_PARKING && rng.chance(30))
 					// Not every car in a car park is a wreck.
 					props[i] = null
 					park(x, y, rng.chance(50) ? EAST : WEST, covered)
 			// Doors are planned after the trees of a park.
 			else if (tree_clearance_type(path) && no_tree_at(x, y))
 				props[i] = null
+
+/// Takes away the fuel tanks and wrecks in building D that lie over a wall or something else, and notes the tiles of the others in covered. With gone, takes all of them away again.
+/datum/zombie_city_generator/block/proc/fit_wide(datum/zombie_city_building/D, list/covered, gone = FALSE)
+	for (var/x in D.x1 to D.x2)
+		for (var/y in D.y1 to D.y2)
+			var/i = index(x, y)
+			var/obj/path = props[i]
+			if (!path || (initial(path.bound_width) <= world.icon_size && initial(path.bound_height) <= world.icon_size))
+				continue
+			if (gone || !room_for(path, x, y, covered))
+				props[i] = null
+				blocked[i] = FALSE
+				if (!gone)
+					continue
+			for (var/over_x in x to x + round(initial(path.bound_width) / world.icon_size) - 1)
+				for (var/over_y in y to y + round(initial(path.bound_height) / world.icon_size) - 1)
+					blocked[index(over_x, over_y)] = !gone
+					covered[index(over_x, over_y)] = !gone
+
+/// Takes away furniture that shuts off a part of building D, so that nobody starts or gets stuck behind it. Returns FALSE when that was not enough.
+/datum/zombie_city_generator/block/proc/open_ways(datum/zombie_city_building/D, list/covered)
+	var/list/reached = new /list(w * h)
+	var/list/queue = list()
+	for (var/i in D.door_cells)
+		reached[i] = TRUE
+		queue += i
+	spread_ways(D, reached, queue)
+	// Twice, for corners two tiles deep.
+	for (var/pass in 1 to 2)
+		for (var/y in D.y1 + 1 to D.y2 - 1)
+			for (var/x in D.x1 + 1 to D.x2 - 1)
+				var/here = index(x, y)
+				if (reached[here] || blocked[here] || !passable(cells[here]))
+					continue
+				for (var/i in list(here - 1, here + 1, here - w, here + w))
+					if (blocked[i] && !covered[i] && passable(cells[i]) && (reached[i - 1] || reached[i + 1] || reached[i - w] || reached[i + w]))
+						props[i] = null
+						blocked[i] = FALSE
+						reached[i] = TRUE
+						spread_ways(D, reached, list(i))
+						break
+	for (var/y in D.y1 + 1 to D.y2 - 1)
+		for (var/x in D.x1 + 1 to D.x2 - 1)
+			var/here = index(x, y)
+			if (!reached[here] && !blocked[here] && passable(cells[here]))
+				return FALSE
+	return TRUE
+
+/// Marks in reached every free tile inside building D that can be walked to from the tiles in queue.
+/datum/zombie_city_generator/block/proc/spread_ways(datum/zombie_city_building/D, list/reached, list/queue)
+	for (var/n = 1, n <= queue.len, n++)
+		var/from = queue[n]
+		for (var/i in list(from - 1, from + 1, from - w, from + w))
+			if (i < 1 || i > cells.len || reached[i] || blocked[i] || !passable(cells[i]))
+				continue
+			var/x = (i - 1) % w + 1
+			var/y = round((i - 1) / w) + 1
+			if (x <= D.x1 || x >= D.x2 || y <= D.y1 || y >= D.y2)
+				continue
+			reached[i] = TRUE
+			queue += i
 
 /// Leaves a car facing way with its lowest tile on x, y. Returns FALSE when there is no room.
 /datum/zombie_city_generator/block/proc/park(x, y, way, list/covered = null)

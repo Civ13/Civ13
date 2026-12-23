@@ -5,6 +5,11 @@
 	streamed_width = text2num(world.params["width"]) || streamed_width
 	streamed_height = text2num(world.params["height"]) || streamed_height
 
+/// --params seed=N makes the county of an earlier run again.
+/datum/streamed_ground/read_map_record(source_path)
+	. = ..()
+	seed = text2num(world.params["seed"]) || seed
+
 var/global/datum/outbreak_probe/outbreak_probe = new
 
 /datum/outbreak_probe
@@ -193,8 +198,10 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 
 	// A person can be put into it.
 	var/list/kinds_seen = list()
-	for (var/attempt in 1 to 6)
+	for (var/attempt in 1 to 10)
 		var/turf/T = outbreak().starting_place()
+		if (world.params["start_x"])
+			T = locate(text2num(world.params["start_x"]), text2num(world.params["start_y"]), 1)
 		check(T && !T.density, "someone new gets a place in a house")
 		if (!T)
 			continue
@@ -222,6 +229,26 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 				if (!shut)
 					queue += near
 		check(out, "there is a way out of the house at [T.x],[T.y]")
+		if (!out)
+			var/list/stops = list()
+			for (var/y = T.y + 12, y >= T.y - 12, y--)
+				var/line = ""
+				for (var/x in T.x - 14 to T.x + 14)
+					var/turf/at = locate(x, y, T.z)
+					var/letter = istype(get_area(at), /area/caribbean/outbreak/indoors) ? "." : " "
+					if (at.density)
+						letter = "#"
+					else
+						for (var/obj/O in at) // any storey
+							if (istype(O, /obj/structure/simple_door))
+								letter = "+"
+							else if (O.density)
+								letter = "o"
+								if (get_dist(at, T) < 10)
+									stops["[O.type]"]++
+					line += at == T ? "@" : (letter == "." && !(at in queue) ? "?" : letter)
+				say(line)
+			say(json_encode(stops))
 		for (var/obj/structure/closet/K in range(12, T))
 			if (K.ground_stock)
 				kinds_seen["stocked"] = (kinds_seen["stocked"] || 0) + 1
@@ -683,8 +710,16 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 						marks[mark[1]]++
 			sleep(world.tick_lag)
 	say("[C.name]: [json_encode(kinds)]; [json_encode(marks)]; [bodies] bodies")
+	// A small town may do without one of them.
+	for (var/datum/outbreak_cell/other in county.middle_towns(3) - C)
+		for (var/column in 1 to other.columns.len - 1)
+			for (var/row in 1 to other.rows.len - 1)
+				if (county.district_at(other, column, row) != "country")
+					for (var/datum/zombie_city_building/D in county.block_plan(other, column, row).layout.buildings)
+						kinds[D.kind]++
+			sleep(world.tick_lag)
 	for (var/kind in list("house", "grocery", "pharmacy", "clothes", "diner", "hardware_store", "books", "firestation", "church", "storage"))
-		check(kinds[kind], "a town has a [kind]")
+		check(kinds[kind], "the towns have a [kind]")
 	check(marks["locked"] > 10 && marks["alarmed"] && marks["held"], "some houses are locked, alarmed or held by survivors")
 
 	// Locked doors and their keys.
@@ -925,7 +960,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 				continue
 			var/datum/zombie_city_generator/G = county.block_plan(C, column, row)
 			for (var/prop in G.props)
-				if (ispath(prop, /obj/structure/gunbench) || ispath(prop, /obj/structure/component_workbench) || ispath(prop, /obj/structure/workshop_machine))
+				if (ispath(prop, /obj/structure/gunbench) || ispath(prop, /obj/structure/component_workbench) || ispath(prop, /obj/structure/workshop_machine) || ispath(prop, /obj/structure/furnace/kiln) || (prop in list(/obj/structure/loom, /obj/structure/anvil)))
 					benches["[prop]"]++
 				screens += ispath(prop, /obj/structure/TV)
 			sleep(world.tick_lag)
@@ -1179,6 +1214,54 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 				if (istype(thing, type))
 					.++
 			CHECK_TICK
+
+/// Petrol comes out of a pump that has power, until its tank is dry.
+/datum/outbreak_probe/proc/pumps()
+	var/datum/outbreak/O = outbreak()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	O.dead.still = TRUE
+	var/garages = 0
+	var/pumps = 0
+	for (var/datum/outbreak_cell/C in county.middle_towns(2))
+		for (var/column in 1 to C.columns.len - 1)
+			for (var/row in 1 to C.rows.len - 1)
+				if (county.district_at(C, column, row) == "country")
+					continue
+				var/datum/zombie_city_generator/G = county.block_plan(C, column, row)
+				for (var/datum/zombie_city_building/D in G.layout.buildings)
+					garages += D.kind == "garage"
+				for (var/prop in G.props)
+					pumps += prop == /obj/structure/fuelpump/outbreak
+				sleep(world.tick_lag)
+	say("[pumps] pumps at [garages] garages in two towns")
+	check(garages && pumps >= 2, "a garage in town has pumps")
+	for (var/way in list(NORTH, SOUTH))
+		var/datum/zombie_city_generator/block/lot = new(77, 26, 20)
+		lot.fill_lot("station", way)
+		var/there = 0
+		for (var/prop in lot.props)
+			there += prop == /obj/structure/fuelpump/outbreak
+		check(there >= 2, "a filling station by the highway has [there] pumps")
+	var/turf/T = open_ground()
+	streamed_ground.extra_visitors = list(T)
+	settle()
+	clear_around(T, 6)
+	var/mob/living/human/H = survivor("probepump", T)
+	var/obj/structure/fuelpump/outbreak/P = new(locate(T.x + 1, T.y, T.z))
+	check(P.vol >= 60 && P.vol <= P.maxvol, "a pump has something in its tank ([P.vol] of [P.fueltype])")
+	var/obj/item/weapon/reagent_containers/glass/barrel/jerrycan/can = new(T)
+	H.put_in_active_hand(can)
+	O.settings.set_to("mains", "off")
+	P.attackby(can, H)
+	check(!can.reagents.total_volume, "it does nothing without power")
+	O.settings.set_to("mains", "lasting")
+	P.vol = 12
+	P.attackby(can, H)
+	check(round(can.reagents.get_reagent_amount(P.fueltype)) == 12 && P.vol < 1, "with power it gives what is in the tank ([can.reagents.total_volume] litres, [P.vol] left)")
+	P.vol = 500
+	P.attackby(can, H)
+	check(can.reagents.total_volume == can.reagents.maximum_volume && P.vol > 500 - can.reagents.maximum_volume, "and fills a can to the top ([P.vol] left)")
+	O.settings.set_to("mains", "usual")
 
 /datum/outbreak_probe/proc/decline()
 	var/datum/outbreak/O = outbreak()
@@ -1668,6 +1751,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	H.forceMove(D.loc)
 	D.buckle_mob(H)
 	check(A.driver == H && D.wheel.loc == H, "a survivor sits at the wheel")
+	check(!findtext(json_encode(O.person_record(H)), "vehicleparts/wheel"), "and does not take it along when written down")
 	A.engine_state = 100
 	D.wheel.attack_self(H)
 	check(A.engine.on, "the engine starts")
@@ -1749,12 +1833,8 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	// The ground goes and comes back.
 	D.wheel.secondary_attack_self(H)
 	A.engine.on = FALSE
-	D.user_unbuckle_mob(H)
-	if (H.buckled)
-		D.unbuckle_mob()
-	H.forceMove(locate(open.x, open.y + 8, 1))
-	O.present -= "probedriver"
-	qdel(H)
+	check(O.put_away("probedriver"), "a driver whose player left is put away")
+	check(!QDELETED(D.wheel) && D.wheel.loc == D && !D.buckled_mob && !A.driver, "and the wheel stays in the car")
 	var/turf/boot = null
 	for (var/obj/structure/vehicleparts/frame/one in A.components)
 		if (locate(/obj/structure/table/carboot) in one.loc)
@@ -3110,3 +3190,180 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	check(T && O.scenario.base && O.scenario.goal, "with a start and a pick-up")
 	ticker.current_state = before
 	check(O.write_world() && fexists("map_saves/outbreak_scenario/world.json"), "it keeps a record while it runs")
+
+// ---------------------------------------------------------------- ways out
+
+/// Nobody is walled in: every free tile of a building leads to the street.
+/datum/outbreak_probe/proc/ways_out()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	var/list/looked = list()
+	var/list/shut = list()
+	var/shown = 0
+	var/wide = 0
+	var/clash = 0
+	var/list/no_exit = list()
+	for (var/datum/outbreak_cell/C in county.middle_towns(3))
+		for (var/column in 1 to C.columns.len - 1)
+			for (var/row in 1 to C.rows.len - 1)
+				if (county.district_at(C, column, row) == "country")
+					continue
+				var/datum/zombie_city_generator/G = county.block_plan(C, column, row)
+				for (var/datum/zombie_city_building/D in G.layout.buildings)
+					looked[D.kind]++
+					for (var/x in D.x1 to D.x2)
+						for (var/y in D.y1 to D.y2)
+							var/obj/path = G.props[G.index(x, y)]
+							if (!path || initial(path.bound_width) <= 32)
+								continue
+							wide++
+							for (var/over_x in x to x + round(initial(path.bound_width) / 32) - 1)
+								for (var/over_y in y to y + round(initial(path.bound_height) / 32) - 1)
+									if (over_x >= D.x2 || over_y >= D.y2 || !G.passable(G.cell(over_x, over_y)) || (G.props[G.index(over_x, over_y)] && (over_x != x || over_y != y)))
+										clash++
+					var/open_doors = 0
+					for (var/i in D.door_cells)
+						for (var/next in list(i - 1, i + 1, i - G.w, i + G.w))
+							var/x = (next - 1) % G.w + 1
+							var/y = round((next - 1) / G.w) + 1
+							if ((x < D.x1 || x > D.x2 || y < D.y1 || y > D.y2) && G.passable(G.cells[next]) && !G.blocked[next])
+								open_doors++
+					if (!open_doors)
+						no_exit[D.kind]++
+						if (shown < 4)
+							shown++
+							draw_building(G, D, list(), 2)
+					var/cut_off = cut_off(G, D)
+					if (cut_off)
+						shut[D.kind]++
+						if (D.kind == "house" && shown < 4)
+							shown++
+							draw_building(G, D, cut_off)
+				sleep(world.tick_lag)
+	say("buildings looked at: [json_encode(looked)], with a part cut off: [json_encode(shut)]")
+	check(!no_exit.len, "every building has a door that leads out: [json_encode(no_exit)]")
+	check(!shut.len, "every room of every building can be left")
+	check(wide && !clash, "tanks and wrecks lie over nothing else ([clash] tiles, [wide] of them)")
+
+/// Returns the free tiles of building D that no door leads out of, as a list of indexes, or null.
+/datum/outbreak_probe/proc/cut_off(datum/zombie_city_generator/G, datum/zombie_city_building/D)
+	var/list/reached = list()
+	for (var/x in D.x1 to D.x2)
+		for (var/y in D.y1 to D.y2)
+			if ((x == D.x1 || x == D.x2 || y == D.y1 || y == D.y2) && G.is_door(G.cell(x, y)))
+				reached["[G.index(x, y)]"] = list(x, y)
+	for (var/n = 1, n <= reached.len, n++)
+		var/list/at = reached[reached[n]]
+		for (var/list/step in list(list(1, 0), list(-1, 0), list(0, 1), list(0, -1)))
+			var/x = at[1] + step[1]
+			var/y = at[2] + step[2]
+			if (x <= D.x1 || x >= D.x2 || y <= D.y1 || y >= D.y2 || !G.passable(G.cell(x, y)))
+				continue
+			var/i = G.index(x, y)
+			if (!reached["[i]"] && !(G.props[i] && G.blocked[i]))
+				reached["[i]"] = list(x, y)
+	. = list()
+	for (var/x in D.x1 + 1 to D.x2 - 1)
+		for (var/y in D.y1 + 1 to D.y2 - 1)
+			var/i = G.index(x, y)
+			if (G.passable(G.cell(x, y)) && !(G.props[i] && G.blocked[i]) && !reached["[i]"])
+				. += i
+	if (!length(.))
+		return null
+
+/// Writes building D down in letters.
+/datum/outbreak_probe/proc/draw_building(datum/zombie_city_generator/G, datum/zombie_city_building/D, list/cut_off, more = 0)
+	say("[D.kind], facing [dir2text(D.facing)]; ? is cut off")
+	for (var/y = min(D.y2 + more, G.h), y >= max(1, D.y1 - more), y--)
+		var/line = ""
+		for (var/x in max(1, D.x1 - more) to min(D.x2 + more, G.w))
+			var/i = G.index(x, y)
+			var/letter = "."
+			if (!G.passable(G.cell(x, y)))
+				letter = "#"
+			else if (G.is_door(G.cell(x, y)))
+				letter = G.props[i] && G.blocked[i] ? "X" : "+"
+			else if (i in cut_off)
+				letter = "?"
+			else if (G.props[i])
+				letter = G.blocked[i] ? "o" : ","
+			line += letter
+		say(line)
+
+// ---------------------------------------------------------------- making things
+
+/// The game's own crafts are open to a survivor without any trade.
+/datum/outbreak_probe/proc/making()
+	var/turf/T = open_ground()
+	streamed_ground.extra_visitors = list(T)
+	settle()
+	clear_around(T, 5)
+	var/mob/living/human/H = survivor("probemaker", T)
+	for (var/path in list(/obj/structure/canner, /obj/structure/dehydrator, /obj/structure/salting_container, /obj/covers/stone_wall, /obj/covers/stone_wall/brick, /obj/covers/wood_wall/log_build/corner, /obj/structure/loom, /obj/structure/furnace/kiln, /obj/structure/anvil, /obj/structure/workshop_machine/potters_wheel, /obj/structure/workshop_machine/glass_bench, /obj/structure/component_workbench/joiner, /obj/structure/workshop_machine/lathe/pole, /obj/item/weapon/radio/walkietalkie))
+		check(crafting_recipe_allowed(H, "[path]"), "anybody can make [path]")
+
+	// Canning.
+	var/obj/structure/canner/press = new(locate(T.x + 1, T.y, T.z))
+	var/obj/item/weapon/can/tin = new(T)
+	H.put_in_active_hand(tin)
+	var/obj/item/weapon/reagent_containers/food/snacks/grown/carrot/carrot = new(T)
+	tin.attackby(carrot, H)
+	press.attackby(tin, H)
+	check(tin.sealed && !tin.open && (carrot in tin.stored), "food can be canned")
+
+	// A piece of a car that somebody took off is there again after the ground was away.
+	var/obj/structure/vehicleparts/frame/loose = new(locate(T.x - 2, T.y, T.z))
+	loose.name = "bent frame"
+	H.forceMove(locate(T.x, T.y + 3, T.z))
+	outbreak().present -= "probemaker"
+	qdel(H)
+	check(empty(), "the ground unloads")
+	streamed_ground.extra_visitors = list(T)
+	settle()
+	var/found = 0
+	for (var/obj/structure/vehicleparts/frame/one in locate(T.x - 2, T.y, T.z)) // any storey
+		found += one.name == "bent frame"
+	check(found == 1, "a loose frame is kept ([found])")
+
+/// For a real client: the forecourt of a garage and the workshops of every trade.
+/datum/outbreak_probe/proc/look_trades()
+	var/client/player = viewer()
+	if (!player)
+		return
+	var/datum/outbreak/O = outbreak()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	O.dead.still = TRUE
+	daylight(1)
+	var/mob/living/human/H = survivor("probelook", O.starting_place())
+	H.key = player.key
+	var/list/seen = list()
+	for (var/datum/outbreak_cell/C in county.middle_towns(3))
+		for (var/column in 1 to C.columns.len - 1)
+			for (var/row in 1 to C.rows.len - 1)
+				if (county.district_at(C, column, row) == "country")
+					continue
+				var/datum/zombie_city_generator/G = county.block_plan(C, column, row)
+				for (var/datum/zombie_city_building/D in G.layout.buildings)
+					var/what = D.kind == "workshop" ? D.table : (D.kind == "garage" ? "forecourt" : null)
+					if (!what || seen[what])
+						continue
+					var/list/at = null
+					for (var/x in D.x1 to D.x2)
+						for (var/y in 1 to G.h)
+							var/prop = G.props[G.index(x, y)]
+							if (what == "forecourt" ? prop == /obj/structure/fuelpump/outbreak : (y > D.y1 && y < D.y2 && (ispath(prop, /obj/structure/workshop_machine) || ispath(prop, /obj/structure/component_workbench) || ispath(prop, /obj/structure/loom))))
+								at = list(x, y)
+					if (!at)
+						continue
+					seen[what] = TRUE
+					var/x = C.columns[column][1] + C.columns[column][2] + at[1] - 1
+					var/y = C.rows[row][1] + C.rows[row][2] + at[2] - 1
+					streamed_ground.require(x, y)
+					for (var/turf/T in range(3, locate(x, y, 1)))
+						if (get_area(T) == get_area(locate(x, y, 1)) && !O.turf_blocked(T))
+							H.forceMove(T)
+							if (get_dist(T, locate(x, y, 1)) <= 2)
+								break
+					settle()
+					shots(H, what)
+				sleep(world.tick_lag)
+	say("seen: [json_encode(seen)]")

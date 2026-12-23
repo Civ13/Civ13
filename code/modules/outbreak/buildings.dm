@@ -43,8 +43,12 @@
 		return ZC_WALL_BLOCKS
 	return ..()
 
-/// A church stands on a lawn; the other special buildings fill their block.
+/// A church stands on a lawn and a garage behind its forecourt; the other special buildings fill their block.
 /datum/zombie_city_generator/block/fill_block(datum/zombie_city_block/B)
+	if (B.special == "garage" && w >= 14 && h >= 20)
+		fill_rect(2, 2, w - 1, h - 1, ZC_PARKING)
+		layout.pois["garage"] = add_lone(B, 3, 10, w - 2, h - 2, "garage", SOUTH)
+		return
 	if (B.special != "church" || w < 20 || h < 24)
 		return ..()
 	fill_rect(2, 2, w - 1, h - 1, ZC_YARD_GRASS)
@@ -111,15 +115,30 @@
 		if (!--left)
 			return
 
-/// Puts the bench of the trade in the back of a shop that has one.
-/datum/zombie_city_generator/block/proc/place_bench(datum/zombie_city_building/D)
-	var/list/benches = list(
+/// Returns what a workshop makes: list(loot table, list of bench types that stand side by side).
+/datum/zombie_city_generator/block/proc/workshop_trade()
+	switch (rng.between(1, 6))
+		if (1, 2)
+			return list("garage", list(/obj/structure/component_workbench/armor, /obj/structure/component_workbench/toolsmith, /obj/structure/anvil))
+		if (3)
+			return list("joinery", list(/obj/structure/component_workbench/joiner, /obj/structure/workshop_machine/lathe/pole))
+		if (4)
+			return list("pottery", list(/obj/structure/workshop_machine/potters_wheel, /obj/structure/workshop_machine/brick_bench, /obj/structure/furnace/kiln))
+		if (5)
+			return list("glassworks", list(/obj/structure/workshop_machine/glass_bench, /obj/structure/furnace/kiln, /obj/structure/anvil))
+	return list("weaving", list(/obj/structure/spinning, /obj/structure/loom, /obj/structure/workshop_machine/sewing_machine))
+
+/// Puts benches, or the bench of its trade, in the back of a shop or workshop that has them.
+/datum/zombie_city_generator/block/proc/place_bench(datum/zombie_city_building/D, list/benches)
+	if (planning_upper)
+		return
+	benches = benches || list(
 		"guns" = list(/obj/structure/gunbench),
 		"clothes" = list(/obj/structure/workshop_machine/sewing_machine),
 		"laundry" = list(/obj/structure/workshop_machine/sewing_machine),
-		"garage" = list(/obj/structure/component_workbench/toolsmith, /obj/structure/anvil),
-		"workshop" = list(/obj/structure/component_workbench/armor, /obj/structure/component_workbench/toolsmith, /obj/structure/anvil))[D.kind]
-	if (!benches || planning_upper || !rng.chance(D.kind == "guns" ? 70 : 35))
+		"hardware" = list(/obj/structure/component_workbench/joiner),
+		"garage" = list(/obj/structure/component_workbench/toolsmith, /obj/structure/anvil))[D.kind]
+	if (!benches || !rng.chance(D.kind == "guns" || D.kind == "workshop" ? 70 : 35))
 		return
 	var/depth = D.y2 - D.y1 - 1
 	for (var/k = depth - 1, k >= 1, k--)

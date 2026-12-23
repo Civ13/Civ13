@@ -130,7 +130,8 @@ other map). It is written down with the person.
   60%. Hits tear holes. A sewing kit closes them and adds patches; paper tied round a limb adds 25%.
 - **Salvage** (`workshop.dm`). Wrecks, junk and appliances come apart with ordinary tools into iron, steel, springs,
   leather, wire and electronics. `outbreak_salvage()` says what gives what. It is how weapons and armour are made here: the
-  gun, armour and toolsmith benches are the game's own, and some shops and workshops have one.
+  gun, armour and toolsmith benches are the game's own, and some shops have one. A workshop has the benches, tools and
+  materials of one trade: metal, joinery, pottery, glass or weaving (`workshop_trade()` in `buildings.dm`).
 - `outbreak_work_on()` is the one hook in `resolve_attackby()` for sewing and salvage.
 - **Rules** (`settings.dm`, `settings_presets.dm`). The host sets them under Admin > Outbreak Settings, one by one or from
   one of six presets. Players read them on the "This world's rules" page of the survivor sheet.
@@ -157,6 +158,8 @@ the seed. A real vehicle is written down whole with the square its axis stands o
 - **Engine and exhaust** (`car_trade.dm`). Both wear as the car is driven. A poor engine starts badly; a rusted or missing
   exhaust makes the car heard further off. Welding mends the exhaust, and a machine part the engine. Work on the engine
   needs the repair manual for that sort of car, a mechanic, or mechanics 6.
+- **Petrol pumps** (`petrol_pumps.dm`) stand on the forecourts of garages and filling stations. They need power, from the mains
+  or a generator close by, and hold 60 to 600 litres. Nobody has to pay.
 
 ## The decline
 
@@ -222,5 +225,5 @@ as `.bad`. A restart writes the ground, the people and the world, and says so wh
     python3 tests/outbreak/run.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
 
 `county` checks the towns, roads and starting places and that untouched ground writes nothing; `people` checks leaving,
-returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `survivors` checks trades, condition, sleep, books, clothes and salvage; `decline` checks power, water, generators, growth, fire, weather and events; `cars` checks the county's cars, keys, driving, alarms and that they come back; `hits` checks what a vehicle does to who it hits; `country` checks farms, wild animals, tracks and foraging; `camping` checks trailers and tents; `yard` checks alarms, planter boxes, weeds and slugs, a fish on the line, mannequins and bodies that age; `rules` checks engines, exhausts, manuals, presets, music and fights over a safehouse; `seasons` checks the year; `scenarios` checks all eight scenarios and `one_day` plays one as a round on its own map (run it alone); `highway` drives along the longest stretch of highway and measures the speed. `look`, `look_cars`, `look_walls`, `look_country`, `look_yard` and `look_scenarios` are for a real client: they wait for a player and turn the tilted view. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
+returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `survivors` checks trades, condition, sleep, books, clothes and salvage; `ways_out` checks that furniture shuts off no part of a building (`open_ways()`); `pumps` checks petrol pumps; `making` checks that common crafts are open to anybody; `decline` checks power, water, generators, growth, fire, weather and events; `cars` checks the county's cars, keys, driving, alarms and that they come back; `hits` checks what a vehicle does to who it hits; `country` checks farms, wild animals, tracks and foraging; `camping` checks trailers and tents; `yard` checks alarms, planter boxes, weeds and slugs, a fish on the line, mannequins and bodies that age; `rules` checks engines, exhausts, manuals, presets, music and fights over a safehouse; `seasons` checks the year; `scenarios` checks all eight scenarios and `one_day` plays one as a round on its own map (run it alone); `highway` drives along the longest stretch of highway and measures the speed. `look`, `look_cars`, `look_walls`, `look_country`, `look_yard`, `look_scenarios` and `look_trades` are for a real client: they wait for a player and turn the tilted view. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
 --params draw=1` also writes the middle town as letters.
