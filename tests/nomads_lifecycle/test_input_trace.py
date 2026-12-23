@@ -283,6 +283,20 @@ class InputTrace(unittest.TestCase):
         ):
             self.assertEqual(prior.count(approved), 1, 'approved ' + label)
             prior = prior.replace(approved, '')
+        # #10433 faces furniture squarely (furniture_use.dm) and moves the arm that
+        # puts a thing in or on it. What is hit, and when, is the same.
+        for approved, plain, label in (
+            ('\t\t\tvar/way = get_dir(src, A) || dir\n'
+             '\t\t\tturn_to_use(A, way) // furniture_use.dm: furniture is faced squarely\n',
+             '\t\t\tdir = get_dir(src, A)\n', 'furniture facing'),
+            ('\t\t\t\t\tif (A != get_step(src, way))\n', '\t\t\t\t\tif (A != get_step(src, dir))\n', 'tile in front'),
+            ('\t\t\t\tvar/began = world.time\n', '', 'put motion start'),
+            ('\t\t\t\tif (began == world.time && isobj(A) && ishuman(src))\n'
+             '\t\t\t\t\tvar/mob/living/human/user = src\n'
+             '\t\t\t\t\tuser.limb_put(A, W) // furniture_use.dm\n', '', 'put motion'),
+        ):
+            self.assertEqual(prior.count(approved), 1, 'approved ' + label)
+            prior = prior.replace(approved, plain)
         # Timers run on the shared core's scheduler; only a comment named the old one.
         approved_timer_note = '// click on a timer, one cycle per burst_delay'
         self.assertEqual(prior.count(approved_timer_note), 1, 'automatic fire timer note')
