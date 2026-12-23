@@ -56,6 +56,7 @@
 			rider.client.sea_view_swing(angle, time, span)
 
 /datum/core_hooks/civ13/swing_shown(list/was_at, list/dirs, angle, time, steps, px, py)
+	deck_swing_begin(was_at, angle, time, steps, px, py) // craft/swing_join.dm
 	deck_wide_swung(was_at, angle, time, steps, px, py) // 1713/sawmill_facing.dm
 	swing_fade_sides(was_at, dirs, angle, time, steps) // craft/swing_fade.dm
 	free_view_swung(was_at, dirs, angle, time, steps, px, py) // free_view/lying.dm

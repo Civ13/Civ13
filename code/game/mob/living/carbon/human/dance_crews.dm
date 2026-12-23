@@ -15,6 +15,8 @@
 	var/mid_y = 0
 	/// The way the whole group faces: that of its first dancer.
 	var/home = SOUTH
+	/// world.time a deck last carried them round, which turns the group once.
+	var/tmp/home_turned_at = -1
 	/// Pixels between neighbours.
 	var/gap = 30
 
