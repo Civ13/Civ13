@@ -20,7 +20,7 @@
 /// Returns what stands at x, y: a special building's kind, a town district, "lot" beside a highway, or "country".
 /datum/ground_source/outbreak/proc/place_at(x, y)
 	var/datum/outbreak_cell/C = cell_at(round((x - 1) / OUTBREAK_CELL), round((y - 1) / OUTBREAK_CELL))
-	if (C.columns && x >= C.x1 && x <= C.x2 && y >= C.y1 && y <= C.y2)
+	if (C?.columns && x >= C.x1 && x <= C.x2 && y >= C.y1 && y <= C.y2)
 		var/column = 0
 		var/row = 0
 		for (var/n in 1 to C.columns.len - 1)
@@ -31,7 +31,7 @@
 				row = n
 		if (column && row)
 			return C.specials["[column],[row]"] || district_at(C, column, row)
-	for (var/list/lot in C.lots)
+	for (var/list/lot in C?.lots)
 		if (x >= lot[1] - 8 && x <= lot[3] + 8 && y >= lot[2] - 8 && y <= lot[4] + 8)
 			return "lot"
 	return "country"
@@ -41,6 +41,8 @@
 	var/key = "[cx],[cy]"
 	if (!isnull(dead_counts[key]))
 		return dead_counts[key]
+	if (!cell_at(round(cx * GROUND_SQUARE / OUTBREAK_CELL), round(cy * GROUND_SQUARE / OUTBREAK_CELL)))
+		return 0 // off the map
 	if (dead_counts.len > 6000)
 		dead_counts.Cut()
 	// Four spots of the square, as a block is about as large as one.

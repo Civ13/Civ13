@@ -645,9 +645,9 @@
 			if (fades.len)
 				let_stay(A)
 			var/shape = tilted ? tilt_solid(A) : 0
-			if (shape && !under_vehicle_roof(A))
+			if (shape && (shape == TILT_SHAPE_CAR || !under_vehicle_roof(A)))
 				solid_look(A, shape, seen, solid, angles, each, sets, fresh, gone, reorder)
-				if (!isturf(A) || !quarter) // a trench's floor is turned as other floors are
+				if (!quarter || (!isturf(A) && (shape != TILT_SHAPE_CAR || !car_opened(A)))) // a trench's floor is turned as other floors are, and that of a car somebody sees into
 					continue
 			var/list/had = shown[A]
 			if (tilted && at)

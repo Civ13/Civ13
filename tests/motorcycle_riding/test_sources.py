@@ -53,7 +53,7 @@ class RidingSources(unittest.TestCase):
         body = proc(self.t, '/obj/structure/vehicle/motorcycle/do_vehicle_check')
         loop = body.index('for (var/mob/living/L in T)')
         skip = body.index('if (L == driver || (L in ontop))', loop)
-        self.assertLess(skip, body.index('HH.adjustBruteLoss', loop))
+        self.assertLess(skip, body.index('L.vehicle_blow(', loop))
         self.assertEqual(body[skip:].split('\n')[1].strip(), 'continue')
 
     def test_involuntary_exit_clears_driver_before_refreshing_covers(self):

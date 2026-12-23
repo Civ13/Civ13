@@ -55,6 +55,11 @@ var/global/ground_placing = FALSE
 	var/list/lamps
 	/// Tile number as text -> the record that stands for it on disk.
 	var/list/saved
+	/// The vehicles written down for it, as list(x, y, record), counted from its first tile (ground_vehicles.dm).
+	var/list/parked = list()
+	/// The vehicles its making put on it, and how many of parked it has seen to.
+	var/list/cars_made
+	var/cars_done = 0
 	/// Why it cannot be unloaded now, or null.
 	var/held
 	/// Percent of a tick the work on it has taken, and the tick usage when this stretch of it began.
@@ -100,6 +105,9 @@ var/global/ground_placing = FALSE
 	var/last_mark = 0
 	/// Lighting overlays taken off tiles, for the next lamp.
 	var/list/spare_overlays = list()
+	/// Vehicle -> its parts standing on the ground, and each of those -> its vehicle (ground_vehicles.dm).
+	var/list/cars = list()
+	var/list/aboard = list()
 	// Counters for the status line and tests.
 	var/loads = 0
 	var/unloads = 0
@@ -402,6 +410,11 @@ var/global/ground_placing = FALSE
 		breathe(S)
 		if (S.ready)
 			return FALSE
+	while (S.cars_done < S.parked.len)
+		restore_car(S, S.parked[++S.cars_done])
+		breathe(S)
+		if (S.ready)
+			return FALSE
 	return TRUE
 
 /// Makes the tile at x, y, number index of S, with its area and what the seed puts on it. A tile with a record gets its things later.
@@ -485,6 +498,8 @@ var/global/ground_placing = FALSE
 	var/x0 = S.left()
 	var/y0 = S.bottom()
 	ground_placing = TRUE
+	for (var/obj/structure/vehicleparts/axis/A as anything in cars_on(S))
+		take_car(A)
 	for (var/turf/T as anything in block(x0, y0, z, x0 + GROUND_SQUARE - 1, y0 + GROUND_SQUARE - 1, z))
 		for (var/atom/movable/AM as anything in T.contents) // any storey
 			if (AM.loc != T || istype(AM, /atom/movable/lighting_overlay) || isobserver(AM))
