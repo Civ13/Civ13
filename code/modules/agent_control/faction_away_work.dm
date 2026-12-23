@@ -218,7 +218,8 @@
 			if (!route_can_move() || !route_step_safe(T, storey_of(body)) || !D.Adjacent(body))
 				return FALSE
 			usr = body
-			D.attack_hand(body)
+			var/mob/living/human/H = body
+			H.use_by_hand(D)
 		else
 			..()
 		var/until = world.time + AWAY_DOOR_WAIT

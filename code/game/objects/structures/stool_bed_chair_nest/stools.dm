@@ -1,4 +1,14 @@
+// Stools can be picked up, and sat on where they stand: drag yourself onto one.
+// They have no front, so a sitter keeps the way they face and can turn.
 //Todo: add leather and cloth for arbitrary coloured stools.
+
+/// How far a bar stool lifts its sitter, in pixels.
+#define BARSTOOL_HEIGHT 5
+
+/// Returns TRUE for a stool or a bar stool. Bear traps are items that hold people too.
+/proc/is_stool(obj/thing)
+	return istype(thing, /obj/item/weapon/stool) || istype(thing, /obj/item/weapon/barstool)
+
 var/global/list/stool_cache = list() //haha stool
 
 /obj/item/weapon/stool
@@ -9,6 +19,9 @@ var/global/list/stool_cache = list() //haha stool
 	force = 10
 	throwforce = 10
 	w_class = ITEM_SIZE_HUGE
+	can_buckle = TRUE
+	buckle_lying = FALSE
+	buckle_movable = TRUE // whoever sits on it can turn any way
 	var/base_icon = "stool_base"
 	var/material/material
 	var/material/padding_material
@@ -34,6 +47,21 @@ var/global/list/stool_cache = list() //haha stool
 	force = 10
 	throwforce = 10
 	w_class = ITEM_SIZE_HUGE
+	can_buckle = TRUE
+	buckle_lying = FALSE
+	buckle_movable = TRUE
+
+// Nobody is dragged about on the stool they sit on.
+/obj/item/weapon/barstool/Move()
+	return buckled_mob ? FALSE : ..()
+
+/obj/item/weapon/stool/Move()
+	return buckled_mob ? FALSE : ..()
+
+/obj/item/weapon/barstool/post_buckle_mob(mob/living/M)
+	if (M == buckled_mob)
+		M.pixel_y = BARSTOOL_HEIGHT
+	return ..()
 /obj/item/weapon/barstool/green
 	icon_state = "barstool_green"
 /obj/item/weapon/barstool/blue
@@ -171,3 +199,5 @@ var/global/list/stool_cache = list() //haha stool
 		playsound(src, 'sound/items/Wirecutter.ogg', 100, TRUE)
 	else
 		..()
+
+#undef BARSTOOL_HEIGHT

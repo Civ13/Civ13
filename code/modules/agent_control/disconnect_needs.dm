@@ -168,7 +168,7 @@
 	if (H.get_active_hand())
 		return FALSE
 	usr = H
-	I.attack_hand(H)
+	H.use_by_hand(I)
 	return H.get_active_hand() == I && can_drive(controller)
 
 /// Eats or drinks I once, through the same procs as a player clicking their own mouth.

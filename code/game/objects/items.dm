@@ -194,6 +194,9 @@
 		return
 	if (isturf(loc) && anchored) return
 	if (!user) return
+	if (buckled_mob && is_stool(src))
+		user_unbuckle_mob(user) // whoever sits on it gets up first
+		return
 	if (magic_repo_id && magic_repo_move_refused(user)) return // repository_wards.dm
 	if (barracks_safe_room_take_refused(user, src)) return // barracks_safe_rooms.dm
 	if (istype(user, /mob/living/human))
@@ -363,6 +366,8 @@
 	clear_throw_launch()
 	throw_flight_token = null
 	reset_abandonment()
+	if (buckled_mob && is_stool(src))
+		unbuckle_mob()
 
 /// called when this item is removed from a storage item, which is passed on as S. The loc variable is already set to the new destination before this is called.
 /obj/item/proc/on_exit_storage(obj/item/weapon/storage/S as obj)
