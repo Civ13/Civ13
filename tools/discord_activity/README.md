@@ -95,6 +95,11 @@ node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
   starts again by itself when an update changes its files. Its log is
   `<group root>/discord-app/service.log`.
 - To run it by hand instead, set `"discord_play_agent": true` in the group file.
+- **Player records**: `/profile`, `/profile/<name>` and their `/profile/assets/...` and `/profile/images/...`
+  files, plus the `/card/<id>` pages they link to, are fetched from `https://civ13.com` and passed through
+  unchanged. The same HTTPS tunnel can therefore serve Civ13's player records at
+  `https://discord-app.valzargaming.com/profile/valzargaming` without opening ports 80 or 443 on the host.
+  They are public GET/HEAD pages and do not use Discord's signature; the Activity's cookies are not sent upstream.
 
 - Hotel Delphine ([docs/hotel.md](../../docs/hotel.md)) is a page of its own at `/hotel/`, with a link on the game's
   page. It is a prototype and off by default. On a host, `"hotel": "<region id>"` inside `discord_activity` in the

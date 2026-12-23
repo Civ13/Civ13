@@ -136,6 +136,15 @@ class DiscordWatchSource(unittest.TestCase):
         motion = (ROOT / "code/game/mob/living/carbon/human/body_motion.dm").read_text(encoding="utf-8")
         self.assertEqual(motion.count("discord_watcher_near(here)"), 2)
 
+    def test_a_walk_is_drawn_once_without_the_dream_seeker_slide(self):
+        # The page moves a body between its tiles; the server's pixel_w/pixel_z step
+        # slide (made for Dream Seeker spectators) would shift it a tile ahead too.
+        view = (AGENT / "agent_view.dm").read_text(encoding="utf-8")
+        self.assertIn("human_tile_slide_pending_time > 0", WATCH)
+        self.assertIn("dump.app_index(A, key, TRUE)", WATCH)
+        self.assertIn("slide_free_apps", view)
+        self.assertIn('"pixel_w" = no_step_slide ? 0 : M.pixel_w', view)
+
     def test_the_roof_mask_never_whitens_the_view(self):
         masters = (AGENT / "agent_view.dm").read_text(encoding="utf-8").split("/proc/agent_view_masters()", 1)[1].split("\n/", 1)[0]
         self.assertRegex(masters, r'findtext\(P\.render_target, "\*"\) == 1\)\n\t+qdel\(P\)\n\t+continue')

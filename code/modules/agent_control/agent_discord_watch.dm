@@ -152,7 +152,13 @@
 			if (A.invisibility > see || (hidden && hidden[A]))
 				continue
 			key = A.appearance
-			var/app = apps[key] || dump.app_index(A, key)
+			var/mob/living/human/walker = ishuman(A) ? A : null
+			// The page glides a walk between the tiles it is sent. The body's Dream Seeker
+			// step slide (pixel_w/pixel_z) would move it a second time, a tile ahead first.
+			var/step_slide = FALSE
+			if (walker && !walker.client && walker.human_tile_slide_pending_time > 0)
+				step_slide = TRUE
+			var/app = step_slide ? dump.app_index(A, key, TRUE) : (apps[key] || dump.app_index(A, key))
 			var/id = numbers[A] || thing_id(A)
 			next[A] = id
 			seen_at[id] = now
@@ -160,8 +166,7 @@
 			var/glide = 0
 			if (ismob(A))
 				mob_tiles[T] = TRUE
-			if (ishuman(A))
-				var/mob/living/human/walker = A
+			if (walker)
 				if (!walker.client)
 					glide = walker.human_tile_walk_time
 				if (walker.dance_rig?.kept_alpha)

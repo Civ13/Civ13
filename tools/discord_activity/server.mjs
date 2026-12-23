@@ -11,6 +11,7 @@
 import { createPublicKey, randomBytes, verify } from 'node:crypto';
 import { readFile, readdir, realpath } from 'node:fs/promises';
 import http from 'node:http';
+import https from 'node:https';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -31,6 +32,10 @@ const SLOTS = [1, 2, 3, 4]; // character_slots_max in the game
 const REJOIN_MS = 10000;  // how often a view of a saved character looks for one being played
 const MAX_BODY = 1024, MAX_DESIGN = 32768, MAX_PLAY = 32768;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const PROFILE_ORIGIN = 'https://civ13.com';
+const PROFILE_PATHS = /^\/(?:profile|card)(?:\/|$)/;
+const PROFILE_ASK = ['accept', 'accept-encoding', 'accept-language', 'user-agent', 'if-none-match', 'if-modified-since'];
+const PROFILE_GIVE = ['content-type', 'content-length', 'content-encoding', 'content-security-policy', 'cache-control', 'etag', 'last-modified', 'vary', 'location', 'accept-ranges', 'x-content-type-options', 'referrer-policy']; // headers passed through
 const MESSAGES = {
   absent: "None of your characters is in the open in a land that is awake now.",
   absent_slot: "That character isn't in the open in a land that is awake now. They may be inside something, away or dead.",
@@ -301,8 +306,11 @@ class Viewer {
   }
 }
 
-export async function createApp(raw, { game } = {}) {
+export async function createApp(raw, { game, profileOrigin = PROFILE_ORIGIN } = {}) {
   const config = checkConfig(raw), key = publicKey(config.public_key);
+  const profile = new URL(profileOrigin);
+  if (!['http:', 'https:'].includes(profile.protocol) || profile.username || profile.password) throw new Error('profileOrigin must be an http(s) origin');
+  const profileBase = profile.origin;
   const devtools = path.resolve(config.devtools);
   const { decodeDmi } = await import(pathToFileURL(path.join(devtools, 'src', 'dmi.js')));
   const app = { config, game: game ?? new Game(config.group_root), files: new IconFiles(decodeDmi),
@@ -327,6 +335,30 @@ export async function createApp(raw, { game } = {}) {
     res.writeHead(status, { ...headers, 'Content-Length': bytes.length });
     res.end(bytes);
   };
+
+  /** Public player-record pages and their assets, passed through from Civ13.com under the same paths. */
+  function profileProxy(req, res, url) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return send(req, res, 405, { error: 'method_not_allowed' });
+    const target = new URL(url.pathname + url.search, profileBase);
+    const headers = { host: target.host };
+    for (const name of PROFILE_ASK) if (typeof req.headers[name] === 'string') headers[name] = req.headers[name];
+    const client = target.protocol === 'https:' ? https : http;
+    const upstream = client.request(target, { method: req.method, headers, timeout: 15000 }, answer => {
+      const out = {};
+      for (const name of PROFILE_GIVE) if (answer.headers[name] !== undefined) out[name] = answer.headers[name];
+      if (typeof out.location === 'string' && out.location.startsWith(profileBase + '/')) out.location = out.location.slice(profileBase.length);
+      answer.on('error', () => res.destroy());
+      res.writeHead(answer.statusCode ?? 502, out);
+      if (req.method === 'HEAD') { answer.resume(); res.end(); } else answer.pipe(res);
+    });
+    upstream.on('timeout', () => upstream.destroy(new Error('timed out')));
+    upstream.on('error', () => {
+      if (!res.headersSent) send(req, res, 502, { error: 'upstream', message: "The player records site isn't answering right now." });
+      else res.destroy();
+    });
+    res.on('close', () => { if (!res.writableEnded) upstream.destroy(); });
+    upstream.end();
+  }
 
   /** A file a game window asks for: a picture it was given, or its own land's scripts and styles. */
   async function windowFile(url) {
@@ -470,6 +502,7 @@ export async function createApp(raw, { game } = {}) {
       res.setHeader('Set-Cookie', `civ13_device=${randomBytes(16).toString('hex')}; Path=/; Max-Age=${DEVICE_DAYS * 86400}; HttpOnly; Secure; SameSite=None; Partitioned`);
     }
     if (file) return send(req, res, 200, file.body, TYPES[file.type]);
+    if (PROFILE_PATHS.test(url.pathname)) return profileProxy(req, res, url);
     if (req.method === 'GET' && url.pathname.startsWith('/plan/')) {
       return planners.picture(url.pathname).then(png => png ? send(req, res, 200, png, 'image/png') : send(req, res, 404, { error: 'not_found' }));
     }
