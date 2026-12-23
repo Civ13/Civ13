@@ -603,6 +603,11 @@ It is a group of its own in `station.json` beside this file. Two keys tie the gr
 | `also_serve` | the main group | Absolute paths of the other group files the same host service runs. Left out, the host service runs this group alone. |
 | `served_by` | the station's group | Absolute path of the main group's file. |
 
+`add-outbreak` does the same for the [Outbreak](../../docs/outbreak.md#a-server-of-its-own) mode, in `outbreak.json`.
+Its group has `persistent: false`: the world writes its own records, and a stop asks it to finish them
+(`write_records`), waits for the answer and copies them to the region's backups. When it cannot, the stop fails and
+the world stays up.
+
 The port commands of either group keep off the other's ports. Every other command
 takes one group: `--config station.json` acts on the station only.
 
