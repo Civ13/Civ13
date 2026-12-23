@@ -5,8 +5,15 @@
 export const NORTH = 1, SOUTH = 2, EAST = 4, WEST = 8;
 
 // The joints of the 32 by 32 human, in pixels from the middle of the picture (/datum/limb_joints).
-const CROWN = 14, NECK = 6.5, SHOULDER = 3.5, ELBOW = -0.5, WAIST = -4, HIP = -5, HAND = -7, FIST = -4, KNEE = -10, FOOT = -16;
+export const CROWN = 14, NECK = 6.5, SHOULDER = 3.5, ELBOW = -0.5, WAIST = -4, HIP = -5, HAND = -7, FIST = -4, KNEE = -10, FOOT = -16;
 const MIDDLE = -0.5, SHOULDER_OUT = 6, ELBOW_OUT = 6.5, HIP_OUT = 2.5, SHOULDER_BACK = 3, HIP_BACK = 0.5, LONG_HEM = 27;
+
+/** Where the joints of a body at rest are across the picture for a way of facing: {mid, hip, shoulder, elbow}. */
+export function jointsOf(facing) {
+  const side = facing & (EAST | WEST), m = facing === NORTH || facing === WEST ? -1 : 1, mid = side ? 0 : MIDDLE;
+  const both = (out, back) => side ? { r: -back * m, l: -back * m } : { r: mid - out * m, l: mid + out * m };
+  return { mid, hip: both(HIP_OUT, HIP_BACK), shoulder: both(SHOULDER_OUT, SHOULDER_BACK), elbow: both(ELBOW_OUT, SHOULDER_BACK) };
+}
 
 /** The pieces from the back to the front for each way a body faces, as in face(). */
 const ORDER = {

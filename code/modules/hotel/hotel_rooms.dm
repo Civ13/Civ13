@@ -118,24 +118,35 @@
 		G.do_this(how == "seat" ? "sit" : (how == "bed" ? "lie" : "keys"))
 		return
 	G.dir = hotel_way(x - G.x, y - G.y) || G.dir
+	if (!(how in list("lamp", "bell")) && at_front(G))
+		G.dir = turn(dir, 180) // furniture is faced squarely
 	G.do_this(null)
 	switch (how)
 		if ("lamp", "radio")
-			G.act("press")
+			G.act(movement(G, "turn knob"))
 			on = !on
 			room.tell("thing", row())
 		if ("bell")
 			G.act("press")
 			room.tell("ring", id)
 		if ("drink")
-			G.act("open door")
+			G.act(movement(G, kind == "water_cooler" ? "press" : "open door"))
 			addtimer(CALLBACK(src, PROC_REF(give), G, how), 8)
 		if ("read")
-			G.act("reach")
-			addtimer(CALLBACK(src, PROC_REF(give), G, how), 6)
+			G.act(movement(G, "browse"))
+			addtimer(CALLBACK(src, PROC_REF(give), G, how), 12)
 		if ("wardrobe")
-			G.act("pull on")
+			G.act(movement(G, "open door"))
 			addtimer(CALLBACK(src, PROC_REF(give), G, how), 6)
+
+/// Whether somebody stands at its front, a corner of it included, as with the game's furniture (furniture_use.dm).
+/// Lamps and bells have none and are used the same way from every side.
+/datum/hotel_thing/proc/at_front(datum/hotel_guest/G)
+	return (use() in list("lamp", "bell")) || (hotel_way(G.x - x, G.y - y) & dir)
+
+/// Returns the movement somebody makes at it: its own from the front, a plain reach from anywhere else.
+/datum/hotel_thing/proc/movement(datum/hotel_guest/G, act)
+	return at_front(G) ? act : "reach"
 
 /// The hand has reached it: what a guest gets from it.
 /datum/hotel_thing/proc/give(datum/hotel_guest/G, how)
@@ -148,6 +159,7 @@
 			if (!G.path && !G.doing)
 				G.do_this("read")
 		if ("wardrobe")
+			G.act("pull on")
 			G.change()
 
 /datum/hotel_room

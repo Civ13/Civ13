@@ -154,7 +154,7 @@
 			.["wrist"] = 0.3
 			.["grip"] = 0.45
 		else
-			if (!(name in hotel_gestures()) && !(name in list("press", "reach", "open door", "pull on", "read", "sip", "talk", "shout", "breathe", "shift weight", "look round")))
+			if (!(name in hotel_gestures()) && !(name in list("press", "reach", "open door", "pull on", "browse", "turn knob", "read", "sip", "talk", "shout", "breathe", "shift weight", "look round")))
 				return null
 			.["loop"] = 0
 			for (var/list/step in limb_act_moves(name, way, FALSE))

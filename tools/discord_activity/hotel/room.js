@@ -1,4 +1,5 @@
 // A room of the hotel: who and what is in it, where everybody is at any moment, and how it is drawn from its corner.
+import { isQuarter, QUARTERS, turnedPieces, workTurned } from './quarter.js';
 import { between, both, EAST, gaitAt, LAYERS, lengthOf, moveAt, NORTH, SOUTH, WEST, work } from './limbs.js';
 
 const TILE = 32, LEAN = Math.SQRT1_2, FLAT = 0.625; // how much shorter the ground looks from up here
@@ -15,8 +16,9 @@ const DX = { 1: 0, 2: 0, 4: 1, 8: -1 }, DY = { 1: 1, 2: -1, 4: 0, 8: 0 };
 /** Where a spot of the room is in the picture, height pixels off the ground. */
 export const project = (x, y, height = 0) => [(x - y) * TILE * LEAN, (x + y) * TILE * LEAN * FLAT + height];
 const unproject = (sx, sy) => { const a = sx / TILE / LEAN, b = sy / TILE / LEAN / FLAT; return [(a + b) / 2, (b - a) / 2]; };
-/** Which side of a body shows for a direction of the room: seen from its south-west corner. */
-const SIDES = { 1: NORTH, 2: SOUTH, 4: EAST, 8: WEST, 5: NORTH, 6: EAST, 9: WEST, 10: SOUTH };
+/** Which side of a body shows for a direction of the room, seen from its south-west corner: along the walls it is halfway between two. */
+const SIDES = { ...QUARTERS, 5: [NORTH, NORTH], 6: [EAST, EAST], 9: [WEST, WEST], 10: [SOUTH, SOUTH] };
+const LYING = { 1: NORTH, 2: SOUTH, 4: EAST, 8: WEST };
 const wayOf = (dx, dy) => (dx > 0 ? EAST : dx < 0 ? WEST : 0) | (dy > 0 ? NORTH : dy < 0 ? SOUTH : 0);
 export const turnedOnce = dir => ({ 1: 4, 4: 2, 2: 8, 8: 1 })[dir];
 const hex = color => [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16));
@@ -68,6 +70,17 @@ export class Art {
     return this.#looks.get(id);
   }
 
+  /** The limbs of a look from between two sides, or null when the sheet has no room for them. */
+  turned(look, front, side) {
+    const key = `${front} ${side}`, made = look.turned ??= {};
+    if (!made[key]) {
+      const pieces = turnedPieces(look.pieces, (name, way) => { const s = look.pieces[name]; return s.kept[s.first[way]]; }, front, side);
+      made[key] = Object.fromEntries(Object.entries(pieces).map(([name, { rgba, width, height }]) => [name, { width, picture: this.painter.add(rgba, width, height), height }]));
+      if (Object.values(made[key]).some(p => p.picture === undefined)) { this.#fresh(); return null; }
+    }
+    return made[key];
+  }
+
   /** The sheet is full of clothes nobody wears any more: begin again. */
   #fresh() {
     this.painter.clear();
@@ -89,7 +102,7 @@ export class Art {
 class Guest {
   constructor(row, clock) {
     Object.assign(this, { id: row.id, name: row.name, look: row.look, x: row.x, y: row.y, dir: row.dir, doing: row.doing ?? null, since: row.since ?? 0, on: row.on ?? null });
-    Object.assign(this, { walks: [], act: null, pose: {}, from: {}, changed: -100, was: null, off: [0, 0], lift: 0, ahead: 0, idle: clock + 20 + Math.random() * 60, seen: null, walked: 0 });
+    Object.assign(this, { walks: [], act: null, tracks: [{ pose: {}, from: {} }, { pose: {}, from: {} }], changed: -100, was: null, off: [0, 0], lift: 0, ahead: 0, idle: clock + 20 + Math.random() * 60, seen: null, walked: 0 });
     if (row.path) this.walk(row.path, row.at, clock);
   }
 
@@ -155,7 +168,7 @@ export class Room {
       this.things = new Map(news.whole.things.map(thing => [thing.id, thing]));
       const before = this.guests;
       this.guests = new Map(news.whole.guests.map(row => [row.id, new Guest(row, clock)]));
-      for (const [id, guest] of this.guests) if (before.get(id)) guest.pose = guest.from = before.get(id).pose;
+      for (const [id, guest] of this.guests) if (before.get(id)) guest.tracks = before.get(id).tracks;
       this.#note();
       on('whole');
       return;
@@ -282,58 +295,71 @@ export class Room {
     }
   }
 
+  /** The pose of a guest for one side they are seen from, eased over from what they did before. track keeps it: {pose, from}. */
+  #pose(guest, track, side, clock, doing, move, walking) {
+    let pose = {}, facing = side;
+    if (move && walking) pose = gaitAt(move, side, guest.walked);
+    else if (move) ({ pose, facing } = moveAt(move, side, doing.startsWith('dance:') ? clock - guest.since : Math.max(0, clock - guest.changed), track.from) ?? { pose: {}, facing: side });
+    const act = guest.act && this.art.move(guest.act.name);
+    if (act) {
+      const length = lengthOf(act), age = clock - guest.act.time;
+      if (age <= length + BLEND) pose = between(pose, moveAt(act, facing, Math.min(age, length - 0.001), pose).pose, age > length ? 1 - (age - length) / BLEND : 1, Boolean(doing));
+    }
+    const fresh = Math.min(1, (clock - guest.changed) / BLEND);
+    if (fresh < 1) pose = between(track.from, pose, fresh * fresh * (3 - 2 * fresh));
+    track.pose = pose;
+    return facing;
+  }
+
   /** Works out how a guest stands, and draws them. */
   #guest(p, guest, clock) {
     const at = guest.at(clock), look = this.art.look(guest.look), thing = guest.on && !at.walking ? this.things.get(guest.on) : null;
-    const lying = !at.walking && guest.doing === 'lie' && thing, side = SIDES[at.dir] ?? SOUTH, moved = guest.last ? Math.hypot(at.x - guest.last[0], at.y - guest.last[1]) * TILE : 0;
+    const lying = !at.walking && guest.doing === 'lie' && thing, moved = guest.last ? Math.hypot(at.x - guest.last[0], at.y - guest.last[1]) * TILE : 0;
+    const sides = lying ? [LYING[at.dir], LYING[at.dir]] : SIDES[at.dir] ?? SIDES[SOUTH];
     guest.last = [at.x, at.y];
     if (moved < 40) guest.walked += moved;
     // The movement under way: walking, what they do, or standing with now and then a small one of their own.
-    const doing = at.walking ? 'walk' : guest.doing && guest.doing !== 'lie' ? guest.doing : null, move = doing && this.art.move(doing);
+    const doing = at.walking ? 'walk' : guest.doing && guest.doing !== 'lie' ? guest.doing : null, move = doing && this.art.move(doing), dancing = doing?.startsWith('dance:');
     const now = `${doing} ${lying ? 1 : 0} ${at.walking ? '' : guest.since}`;
-    if (guest.was !== now) { guest.was = now; guest.from = guest.pose; guest.changed = clock; }
-    let pose = {}, facing = side;
-    if (move && doing === 'walk') pose = gaitAt(move, side, guest.walked);
-    else if (move) ({ pose, facing } = moveAt(move, side, doing.startsWith('dance:') ? clock - guest.since : Math.max(0, clock - guest.changed), guest.from) ?? { pose: {}, facing: side });
-    const dancing = doing?.startsWith('dance:');
+    if (guest.was !== now) { guest.was = now; guest.changed = clock; for (const track of guest.tracks) track.from = track.pose; }
     if (!dancing && !lying && !guest.act && clock > guest.idle) {
       const small = ['breathe', 'breathe', 'look round', ...(doing ? [] : ['shift weight'])];
       guest.act = { name: small[Math.floor(Math.random() * small.length)], time: clock };
       guest.idle = clock + 50 + Math.random() * 90;
     }
     if (guest.act) {
-      const act = this.art.move(guest.act.name), age = clock - guest.act.time;
-      if (act) {
-        const length = lengthOf(act), upper = Boolean(doing), shown = moveAt(act, facing, Math.min(age, length - 0.001), pose);
-        if (age > length + BLEND) guest.act = null;
-        else pose = between(pose, shown.pose, age > length ? 1 - (age - length) / BLEND : 1, upper);
-      } else if (age > 20) guest.act = null;
+      const act = this.art.move(guest.act.name);
+      if (clock - guest.act.time > (act ? lengthOf(act) + BLEND : 20)) guest.act = null;
     }
-    const fresh = Math.min(1, (clock - guest.changed) / BLEND);
-    if (fresh < 1) pose = between(guest.from, pose, fresh * fresh * (3 - 2 * fresh));
-    guest.pose = pose;
-    const [high, ahead] = thing && guest.doing === 'sit' ? SEATS[thing.kind] ?? [5, 1] : [0, 0], settle = Math.min(1, (clock - guest.changed) / 3);
+    const faced = guest.tracks.map((track, i) => this.#pose(guest, track, sides[i], clock, doing, move, at.walking)), [one, two] = guest.tracks.map(track => track.pose);
+    const quarter = isQuarter(...faced), swapped = quarter && Boolean(faced[0] & (EAST | WEST)); // a turn in a dance swaps the two
+    const [front, side] = swapped ? [faced[1], faced[0]] : faced, [ahead, aside] = swapped ? [two, one] : [one, two], facing = quarter ? side : front;
+    // Steps over the floor, which goes away from us less far than across.
+    const steps = way => quarter ? ((ahead[way] ?? 0) + (aside[way] ?? 0)) * LEAN : ahead[way] ?? 0, px = steps('x'), py = steps('y') * FLAT;
+    const [high, along] = thing && guest.doing === 'sit' ? SEATS[thing.kind] ?? [5, 1] : [0, 0], settle = Math.min(1, (clock - guest.changed) / 3);
     guest.lift += (high - guest.lift) * Math.max(settle * 0.4, settle === 1);
-    guest.ahead += (ahead / TILE - guest.ahead) * Math.max(settle * 0.4, settle === 1);
+    guest.ahead += (along / TILE - guest.ahead) * Math.max(settle * 0.4, settle === 1);
     const dir = at.dir, [sx, sy] = project(at.x + (DX[dir] ?? 0) * guest.ahead, at.y + (DY[dir] ?? 0) * guest.ahead);
     guest.seen = [sx, sy + guest.lift];
     if (!look) return;
-    let middle = [1, 0, sx + (pose.x ?? 0), 0, 1, sy + FEET + guest.lift + (pose.y ?? 0)];
+    let middle = [1, 0, sx + px, 0, 1, sy + FEET + guest.lift + py];
     if (lying) {
       // On their back along the bed, the head at its far end.
       const [hx, hy] = project(at.x - (DX[dir] ?? 0) * 0.62, at.y - (DY[dir] ?? 0) * 0.62), [fx, fy] = project(at.x, at.y), turn = Math.atan2(hx - fx, hy - fy), c = Math.cos(turn), s = Math.sin(turn);
       middle = [c, s, hx, -s, c, hy + 15];
       guest.seen = [hx, hy + 6];
-    } else if (!thing) p.piece(p.soft, [0.42, 0, sx - 10 + (pose.x ?? 0), 0, 0.24, sy - 6], 0, 0, 0, 1 - Math.min(0.6, (pose.hop ?? 0) / 20));
+    } else if (!thing) p.piece(p.soft, [0.42, 0, sx - 10 + px, 0, 0.24, sy - 6 + py], 0, 0, 0, 1 - Math.min(0.6, (ahead.hop ?? 0) / 20));
     const acting = guest.act && !['breathe', 'look round', 'shift weight'].includes(guest.act.name), held = look.held && !(move?.free && dancing) ? look.held : null;
-    const over = held && acting && (facing === NORTH || facing === WEST), sight = over ? (facing === NORTH ? SOUTH : EAST) : facing, hold = held?.holds[sight];
-    const parts = work(pose, facing, { hem: look.hem, wide: look.wide, holds: hold ? { r: over ? [-hold[0], hold[1]] : hold } : {}, over: over ? 'r' : null, level: held ? 'r' : null, grip: move?.grip ?? 1, wrist: move?.wrist ?? null });
+    const over = held && !quarter && acting && (facing === NORTH || facing === WEST), sight = over ? (facing === NORTH ? SOUTH : EAST) : facing, hold = held?.holds[sight];
+    const worn = { hem: look.hem, wide: look.wide, holds: hold ? { r: over ? [-hold[0], hold[1]] : hold } : {}, over: over ? 'r' : null, level: held ? 'r' : null, grip: move?.grip ?? 1, wrist: move?.wrist ?? null };
+    const parts = quarter ? workTurned(ahead, front, aside, side, worn) : work(ahead, facing, worn), turned = quarter && this.art.turned(look, front, side);
+    if (quarter && !turned) return;
     const whole = both(parts.body, middle), bright = this.chosen === guest.id ? 1.12 : 1;
     for (const [piece, shade] of LAYERS[facing]) {
-      const picture = piece.endsWith('held') ? (piece === 'r_held' ? held?.sprite : null) : look.pieces[piece];
+      const inHand = piece === 'r_held', picture = piece.endsWith('held') ? (inHand ? held?.sprite : null) : look.pieces[piece];
       if (!picture) continue;
-      const m = both(parts[piece], whole), half = picture.width / 2, lx = piece === 'r_held' ? held.x + picture.width / 2 - 16 - half : -half, ly = piece === 'r_held' ? held.y - 16 : -picture.height / 2, tint = Math.min(1, shade * bright);
-      p.piece(picture.dirs[piece === 'r_held' ? sight : facing], [m[0], m[1], m[2] + m[0] * lx + m[1] * ly, m[3], m[4], m[5] + m[3] * lx + m[4] * ly], tint, tint, tint);
+      const m = both(parts[piece], whole), half = picture.width / 2, lx = inHand ? held.x - 16 : -half, ly = inHand ? held.y - 16 : -picture.height / 2, tint = Math.min(1, (quarter ? (1 + shade) / 2 : shade) * bright);
+      p.piece(quarter && !inHand ? turned[piece].picture : picture.dirs[inHand ? sight : facing], [m[0], m[1], m[2] + m[0] * lx + m[1] * ly, m[3], m[4], m[5] + m[3] * lx + m[4] * ly], tint, tint, tint);
     }
   }
 
