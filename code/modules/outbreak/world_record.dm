@@ -27,6 +27,11 @@
 	var/write_failed = FALSE
 
 /datum/outbreak/New()
+	var/obj/map_metadata/nomads/outbreak/place = map
+	if (istype(place))
+		folder = place.record_folder
+		if (place.streamed_fresh)
+			fdel(folder)
 	var/list/record = read_record("[folder]world.json")
 	began_at = record?["began"]
 	if (isnull(began_at))
@@ -106,6 +111,8 @@
 	work_events()
 	work_animals()
 	work_signs()
+	work_season()
+	work_scenario()
 	if (world.time > next_write)
 		write_world()
 

@@ -120,6 +120,10 @@
 
 /// Picks the next place to fly to: near whom it follows, or away once its time is up.
 /obj/effect/outbreak_copter/proc/pick_goal()
+	if (hovers)
+		goal_x = clamp(hovers[1] + rand(-2, 2), 10, streamed_ground.width - 10)
+		goal_y = clamp(hovers[2] + rand(-2, 2), 10, streamed_ground.height - 10)
+		return
 	if (world.time > until)
 		goal_x = x + (x > streamed_ground.width / 2 ? -400 : 400)
 		goal_y = y

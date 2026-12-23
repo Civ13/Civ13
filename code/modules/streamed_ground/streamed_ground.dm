@@ -17,6 +17,9 @@
 	var/streamed_height = 0
 	/// The /datum/ground_source that makes this map's ground.
 	var/streamed_source = null
+	/// Where what changed on it is written, and TRUE for ground that begins anew every round.
+	var/streamed_folder = "map_saves/ground/"
+	var/streamed_fresh = FALSE
 
 /// The running streamed ground, or null on every other map.
 var/global/datum/streamed_ground/streamed_ground = null
@@ -126,6 +129,9 @@ var/global/ground_placing = FALSE
 	if (streamed_ground || !map || !map.streamed_width || !map.streamed_height)
 		return FALSE
 	var/datum/streamed_ground/G = new
+	G.folder = map.streamed_folder
+	if (map.streamed_fresh)
+		fdel(G.folder)
 	if (!G.begin(map.streamed_width, map.streamed_height, map.streamed_source))
 		return FALSE
 	return TRUE

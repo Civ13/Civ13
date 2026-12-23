@@ -166,6 +166,13 @@ var/naval_runtime_error = FALSE
 	// On the beam the swell yaws her back and forth; head on it does not.
 	var/beam_a = sea_yaw_rate(shoal, 0, 1)
 	var/ahead_a = sea_yaw_rate(shoal, 90, 1)
+	var/swell_sum = 0
+	var/swell_most = 0
+	for (var/k = 0 to 15)
+		var/ahead_rate = sea_yaw_rate(shoal, 0, 1, k * 5) // one swell in 80 deciseconds
+		swell_sum += ahead_rate / 16
+		swell_most = max(swell_most, abs(ahead_rate))
+	naval_check(swell_most > 1 && abs(swell_sum) < swell_most / 2, "over a whole swell the bow comes back: the way ahead is told by its moment ([swell_sum] of [swell_most])")
 	sleep(20)
 	var/beam_b = sea_yaw_rate(shoal, 0, 1)
 	var/ahead_b = sea_yaw_rate(shoal, 90, 1)

@@ -228,6 +228,7 @@
 #define MAP_EXTRACTION_MALL "INTERCHANGE_MALL"
 #define MAP_ZOMBIE_CITY "ZOMBIE_CITY"
 #define MAP_OUTBREAK "OUTBREAK" // docs/outbreak.md
+#define MAP_OUTBREAK_SCENARIO "OUTBREAK_SCENARIO"
 
 /// Ages (map.ordinal_age): 0 Stone (5000 B.C.) ... 8 Modern (2013), 9 Digital (2026).
 #define LATEST_ORDINAL_AGE 9

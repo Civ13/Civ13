@@ -37,6 +37,9 @@ streamed_height = 16128
 streamed_source = /datum/ground_source/open_country
 ```
 
+Two more are for maps played as rounds: `streamed_folder` keeps its files apart from another map's, and
+`streamed_fresh = TRUE` throws them away at the start.
+
 A `/datum/ground_source` says what the seed makes: `turf_path(x, y)`, `area_at(x, y)` and `furnish(turf/T)`.
 `turn_to(S)` and `prepare(S)` let it work out once what a whole square shares. It must give the same answer every
 time, use `ground_hash()` rather than `rand()` for the lay of the land, and never sleep. `open_country` is the test
@@ -126,7 +129,8 @@ The last rows are a worst case: nobody shares ground, and every player crosses n
   type or the number of things there.
 - A reference to a thing on a square goes stale when that square unloads.
 - A mapped world save must not run on such a map: it would walk every tile. The ground's own records replace it. The
-  same goes for admin verbs that walk the whole world, such as mass edits of turfs.
+  same goes for admin verbs that walk the whole world, such as mass edits of turfs, and for the change of season,
+  which has to be told to look at loaded squares only (`season_world_candidates()`).
 - `locate("\ref[T]")` fails for tiles past the first 16.7 million; plain references and `locate(x, y, z)` work.
 - Dream Seeker draws an area's own pictures higher the further from the map's corner they are, by 2 to 3 layers at
   19,800 x 16,000. Give an area picture a plane of its own, or a layer well under what must lie over it. Layers of

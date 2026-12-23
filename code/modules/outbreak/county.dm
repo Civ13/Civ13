@@ -723,6 +723,8 @@
 		if (istype(AM, /obj/structure/outbreak_body))
 			var/obj/structure/outbreak_body/B = AM
 			B.from_before(src)
+		else if (istype(AM, /obj/structure/wild/tree))
+			outbreak_season_tree(AM)
 		else if (istype(AM, /obj/structure/farming/plant))
 			outbreak_ripen(AM, ground_hash(seed, T.x, T.y, 135))
 		else if (here.tables[index] && (istype(AM, /obj/structure/closet) || istype(AM, /obj/item/weapon/storage)))
