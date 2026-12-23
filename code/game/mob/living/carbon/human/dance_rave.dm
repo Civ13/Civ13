@@ -317,7 +317,7 @@
 
 // ---- Over the heads of a crowd ----
 
-/// Returns the moves of raised hands that lift somebody ("lift" with their foot in both hands, "help" with a hand on them) or set them down ("down"), after so many beats and turned towards them. They keep time with the moves of "crowd surf".
+/// Returns the moves of raised hands, turned towards somebody they lift after so many beats ("lift" with their foot in both hands, "help" with a hand on them) or set down at once ("down"). They keep time with the moves of "crowd surf".
 /proc/dance_hands_moves(what, wait, way)
 	. = list()
 	var/list/high = dance_pose(ra = 186, re = 0, la = 162, le = 12, rl = 6, rk = -8, ll = -6, lk = -6, head = -10, hop = 1)
@@ -387,11 +387,11 @@
 	var/list/found = main.reach
 	if (!found)
 		return "wait"
-	var/list/off = free_view_screen_offset(found[3], found[4], by)
 	if (found[1])
-		// Somebody at a corner is taken hold of from the side, which shows best.
-		var/way = off[1] > 0.5 ? EAST : (off[1] < -0.5 ? WEST : (off[2] > 0.5 ? NORTH : (off[2] < -0.5 ? SOUTH : home)))
-		return "[found[1]] [found[2]] [way]"
+		// Somebody at a corner is taken hold of from the east or west. It is the same way from every side.
+		var/way = found[3] ? (found[3] > 0 ? EAST : WEST) : (found[4] ? (found[4] > 0 ? NORTH : SOUTH) : main.home)
+		return "[found[1]] [found[2]] [turn(way, by)]"
+	var/list/off = free_view_screen_offset(found[3], found[4], by)
 	if (!off[1] && !off[2])
 		return "under"
 	var/list/seen = limb_turned(off[1], off[2], 180 - dir2angle(home))

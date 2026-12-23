@@ -20576,7 +20576,7 @@
 ":dance_filled": ["move, obj/effect/dance_rig/R, beats", "Returns a dance repeated and cut so that it lasts exactly this many beats."],
 ":dance_free_hands": ["", "Returns the dances that need both hands: whatever is held is out of sight until they end."],
 ":dance_front_to_side": ["list/P", "Redraws a pose written for the front as it looks from the side."],
-":dance_hands_moves": ["what, wait, way", "Returns the moves of raised hands that lift somebody (\"lift\" with their foot in both hands, \"help\" with a hand on them) or set them down (\"down\"), after so many beats and turned towards them. They keep time with the moves of \"crowd surf\"."],
+":dance_hands_moves": ["what, wait, way", "Returns the moves of raised hands, turned towards somebody they lift after so many beats (\"lift\" with their foot in both hands, \"help\" with a hand on them) or set down at once (\"down\"). They keep time with the moves of \"crowd surf\"."],
 ":dance_hands_on": ["turf/T, atom/movable/rider", "Returns somebody standing on T with their hands up for a person to be carried on, or null."],
 ":dance_keep_cup": ["list/P, cup, side", "Bends the arm with a drink so the drink is held up in front of the chest, and returns the pose."],
 ":dance_later": ["dance, atom/from, atom/there, way", "Returns how many beats later than somebody at from this dance reaches somebody standing there, who faces way."],

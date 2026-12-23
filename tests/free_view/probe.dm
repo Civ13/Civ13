@@ -129,6 +129,12 @@ var/free_view_runtime_error = FALSE
 	free_view_check(under.hands_reach() == "lift 0 [EAST]", "whoever they face turns to them and takes their foot ([under.hands_reach()])")
 	surfer.dir = NORTH
 	free_view_check(under.hands_reach() == "help 0 [EAST]", "whoever stands beside them helps ([under.hands_reach()])")
+	surfer.loc = locate(here.x + 1, here.y + 1, here.z)
+	under.hands_reach()
+	under.by = 90
+	free_view_check(under.hands_reach() == "help 0 [turn(EAST, 90)]", "and keeps their own direction for somebody who sees them from another side ([under.hands_reach()])")
+	under.by = 0
+	surfer.loc = locate(here.x + 1, here.y, here.z)
 	carried.round_start = world.time + 3 * under.beat
 	free_view_check(under.hands_reach() == "wait", "and not before it is time ([under.hands_reach()])")
 	surfer.layer_update()
