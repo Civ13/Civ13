@@ -18,6 +18,8 @@
 #define TILT_RESCAN 20 // deciseconds a tile's walls and floors are kept for
 #define TILT_HALL 20 // tiles to the walls round a hall that is open to its roof
 #define TILT_HALL_STOREYS 4 // and the most storeys of galleries seen across it
+#define TILT_GALLERY 10 // tiles the floor of such a hall goes on under its galleries,
+#define TILT_HALL_KEPT 50 // and deciseconds that is kept for
 #define TILT_BRIDGE 3 // tiles to the open on both sides of somebody who stands under a walkway across it
 #define TILT_CUT 4 // rows in front of the player in which a building or wall of one storey hides them,
 #define TILT_CUT_STOREYS 3 // and the storeys more that are looked for, at TILT_CUT_MORE rows each
@@ -62,6 +64,9 @@
 	var/list/cut_own = list() // the building the player is in, or those round their hall = TRUE
 	var/list/near_ways = list() // the sides of a tile that face the viewer
 	var/list/hall_rows = list() // row or column = where the open floor of the player's hall begins and ends in it, as of the last look
+	var/list/hall_floor = list() // the floor of that hall, open or under a gallery (read_hall())
+	var/list/hall_spans = list() // "x5" or "y5" = the first and the last tile of it in that column or row
+	var/hall_read = 0 // when it was found
 	var/datum/side_view/reader = null // owned
 	var/raised_for = null // the bearing and middle the pieces were last ordered for
 	var/list/lights = list() // turf = the colour of its light, as of the last look
@@ -738,6 +743,8 @@
 	cuts = list()
 	hall_rows = list()
 	near_ways = near_sides(bearing)
+	if (in_hall)
+		read_hall()
 	var/x = -sin(bearing) // the way to the viewer, along the map
 	var/y = -cos(bearing)
 	cut_whole = list()
@@ -842,14 +849,68 @@
 			sides++
 	return sides > 1
 
-/// Returns whether T, on the side of the player that way is, stands before what they should see of their hall: there is some of its open floor behind it.
+/// Returns whether T, on the side of the player that way is, stands before what they should see of their hall: there is some of its open floor behind it, or, when T is outside the hall, some of its floor under the galleries.
 /datum/free_view/proc/hall_behind(turf/T, way)
 	var/along = way & (EAST | WEST)
-	var/list/ends = hall_row(along, along ? T.y : T.x)
-	if (!ends[1])
+	if (before_row(T, way, hall_row(along, along ? T.y : T.x)))
+		return TRUE
+	if (hall_floor[T])
+		return FALSE // a gallery beside the open floor
+	if (before_hall(T, way))
+		return TRUE
+	// The outer wall beside the rooms before the hall goes with them. Where the hall begins it stays, up to its end.
+	for (var/side in list(turn(way, 90), turn(way, -90)))
+		var/turf/N = get_step(T, side)
+		var/turf/outer = get_step(T, turn(side, 180))
+		if (N && !hall_floor[N] && !hall_floor[get_step(N, turn(way, 180))] && before_hall(N, way) && (!outer || isnull(reader.building_level(outer))))
+			return TRUE
+	return FALSE
+
+/// Returns whether T is on the side of a row of tiles that way is. ends: its first and last tile, or zeros.
+/datum/free_view/proc/before_row(turf/T, way, list/ends)
+	if (!ends || !ends[1])
 		return FALSE
-	var/at = along ? T.x : T.y
+	var/at = way & (EAST | WEST) ? T.x : T.y
 	return way & (NORTH | EAST) ? at > ends[1] : at < ends[2]
+
+/// Returns whether some of the floor of the player's hall, open or under a gallery, lies behind T for a viewer on the side that way is.
+/datum/free_view/proc/before_hall(turf/T, way)
+	return before_row(T, way, hall_spans[way & (EAST | WEST) ? "y[T.y]" : "x[T.x]"])
+
+/// Finds the floor of the player's hall: what is open to the roof, and what lies under its galleries and walkways with no wall or door between.
+/datum/free_view/proc/read_hall()
+	var/turf/from = hall_tile()
+	if (!from || (hall_floor[from] && world.time < hall_read + TILT_HALL_KEPT))
+		return
+	hall_read = world.time
+	hall_spans = list()
+	hall_floor = list()
+	hall_floor[from] = 1 // one more than the tiles from there to the open floor
+	var/list/found = list(from)
+	for (var/i = 1, i <= found.len, i++)
+		var/turf/F = found[i]
+		var/far = hall_floor[F] + 1
+		for (var/way in cardinal)
+			var/turf/N = get_step(F, way)
+			if (!N || get_dist(N, from) > TILT_HALL * 2)
+				continue
+			var/open = hall_open(N)
+			var/there = open ? 1 : far
+			if (there > TILT_GALLERY + 1 || (hall_floor[N] && hall_floor[N] <= there))
+				continue
+			if (walled(N, 0) || !(open || cut_own[reader.buildings[N]]))
+				continue
+			hall_floor[N] = there
+			found += N
+	for (var/turf/F as anything in hall_floor)
+		for (var/key in list("x[F.x]", "y[F.y]"))
+			var/at = key == "x[F.x]" ? F.y : F.x
+			var/list/ends = hall_spans[key]
+			if (ends)
+				ends[1] = min(ends[1], at)
+				ends[2] = max(ends[2], at)
+			else
+				hall_spans[key] = list(at, at)
 
 /// Returns the first and the last tile of open floor in a row of the player's hall, or zeros. along: whether the row runs west to east, at that y; else it runs south to north, at that x.
 /datum/free_view/proc/hall_row(along, line)

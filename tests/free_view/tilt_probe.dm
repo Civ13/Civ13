@@ -786,7 +786,10 @@ var/tilt_runtime_error = FALSE
 		tilt_check(!V.tilt_cut(locate(24, 24, 1)) && !V.tilt_cut(locate(near_x, 18, 1)) && !V.tilt_cut(locate(near_x, 24, 1)), "and its near sides go down with their corner")
 	V.cut_update(0, round_hall)
 	tilt_check(!V.tilt_cut(locate(22, 10, 1)) && !V.tilt_cut(locate(27, 10, 1)), "in a square view what is in front of the open floor goes down")
-	tilt_check(V.tilt_cut(locate(21, 10, 1)) > 0 && V.tilt_cut(locate(29, 10, 1)) > 0 && V.tilt_cut(locate(29, 12, 1)) > 0 && V.tilt_cut(locate(29, 22, 1)) > 0, "and the galleries beside it, which hide none of it, stay up to their ends")
+	tilt_check(!V.tilt_cut(locate(21, 10, 1)) && !V.tilt_cut(locate(28, 10, 1)), "and so does the front of the galleries beside it, with the floor under them behind")
+	tilt_check(V.tilt_cut(locate(20, 10, 1)) > 0 && V.tilt_cut(locate(29, 10, 1)) > 0, "but not the corners, where the walls behind the galleries end")
+	tilt_check(V.tilt_cut(locate(21, 12, 1)) > 0 && V.tilt_cut(locate(28, 22, 1)) > 0 && V.tilt_cut(locate(29, 12, 1)) > 0 && V.tilt_cut(locate(29, 22, 1)) > 0, "while the galleries themselves and the walls behind them, which hide none of the open floor, stay whole")
+	tilt_check(V.hall_floor[locate(21, 18, 1)] && V.hall_floor[locate(24, 16, 1)] && V.hall_floor[locate(24, 18, 1)] && !V.hall_floor[locate(21, 10, 1)] && !V.hall_floor[locate(24, 9, 1)], "the hall's floor goes on under its galleries and its walkway, up to the walls")
 	// Storeys that come and go: the view turns from the south side's quarter on past square.
 	V.cut_update(160, round_hall)
 	for (var/turf/T in block(locate(20, 10, 1), locate(29, 24, 1)))
