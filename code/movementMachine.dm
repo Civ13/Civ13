@@ -118,7 +118,12 @@ var/movementMachine/movementMachine = null
 		var/client/C = M.client
 		var/started = world.time
 		C.movement_busy = TRUE
-		C.Move(get_step(M, movedir), movedir, diag, M.held_fine_step(), human_input = FALSE)
+		// A runtime in the step must not end this proc before the client is put
+		// back: left busy, a held key walked one tile per press for good.
+		try
+			C.Move(get_step(M, movedir), movedir, diag, M.held_fine_step(), human_input = FALSE)
+		catch (var/exception/E)
+			world.Error(E)
 		// remove this client from movementMachine_clients until it needs to be in it again. This makes the amount of loops to be done the absolute minimum
 		movementMachine_clients -= C
 		do_movement_continued(M, started, C)
