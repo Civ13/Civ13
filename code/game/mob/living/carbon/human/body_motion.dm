@@ -57,6 +57,8 @@
 				if (there && there.z == here.z && get_dist(here, there) <= BODY_MOTION_WATCH_RANGE)
 					body_motion_watch_cached = TRUE
 					return TRUE
+		if (discord_watcher_near(here))
+			body_motion_watch_cached = TRUE
 	return body_motion_watch_cached
 
 /// Returns TRUE when a player near enough can see this human: nothing hides them on that player's screen, neither walls nor the floor of another storey.
@@ -74,6 +76,14 @@
 			var/turf/there = get_turf(viewer)
 			if (there && here && there.z == here.z && get_dist(here, there) <= BODY_MOTION_WATCH_RANGE)
 				return TRUE
+	return discord_watcher_near(here)
+
+/// Returns TRUE when somebody followed on the page inside Discord, who has no client, is near enough to see a body here.
+/proc/discord_watcher_near(turf/here)
+	for (var/mob/M in discord_watched_bodies())
+		var/turf/there = get_turf(M)
+		if (there && here && there.z == here.z && get_dist(here, there) <= BODY_MOTION_WATCH_RANGE)
+			return TRUE
 	return FALSE
 
 /// Returns TRUE when this human is lying or prone and drawn rotated rather than with a prone icon.

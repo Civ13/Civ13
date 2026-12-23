@@ -853,6 +853,12 @@ into every region, with the token in `<root>/discordplay-token.txt`.
   from one frame to the next until a frame with `reset`. A tile is
   `[x, y, area, turf]` followed by five numbers for each thing on it: its
   appearance, `step_x`, `step_y`, its own number and how long its step takes.
+- `limbs` holds what is new about people whose limbs move, by thing number, and 0 for one whose limbs rest again:
+  `moves` is `[piece, tenths of a second ago, movement, time, easing]` (`loop` with the time of one key and the first
+  key), `look` what they wear (appearance, the same without what covers the hands or 0, hem, wide), `pieces` each piece
+  in its order with its tint and, for something held or played, its appearance and direction, and `spot` how far the
+  body stands from its place (right, up, off the ground). `tracks` lists the movements not sent before, each a list of
+  transforms. `wet` says how many of somebody's lowest rows are under water.
 - A frame can be asked for 20 times a second. A discord_play agent may send 240
   requests a second and the reply's `rate` says how many the page should use.
   `swift=1` beside `action` fills short replies up to 4200 bytes, because BYOND

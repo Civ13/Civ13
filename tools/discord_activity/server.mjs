@@ -92,6 +92,9 @@ const INPUTS = {
   click: ['id', 'x', 'y', 'button', 'shift', 'ctrl', 'alt', 'ix', 'iy', 'sx', 'sy'], double: ['id', 'x', 'y', 'button', 'ix', 'iy', 'sx', 'sy'],
   drag: ['id', 'x', 'y', 'to', 'tx', 'ty'], verb: ['verb', 'id', 'x', 'y', 'own'],
 };
+/** What a body is cut along when its limbs move (public/limbs.js). */
+const MASKS = 'icons/effects/dance_masks.dmi';
+const MASK_STATES = ['torso', 'lower', 'lower_wide', 'head', 'r_upper', 'r_fore', 'l_upper', 'l_fore', 'r_thigh', 'r_shin', 'l_thigh', 'l_shin', 'fill', 'shadow'];
 const plain = v => v === null || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 20000);
 /** Only the fields the world knows, or null when `from` holds anything else than text and numbers. */
 function pick(from, keys) {
@@ -221,13 +224,20 @@ class Viewer {
       const sprite = spriteOf(icon, a.icon, a.icon_state);
       if (sprite) sprites.push(sprite);
     }
+    if (frame.reset) this.masked = false;
+    let masks;
+    if (frame.limbs && !this.masked) {
+      const icon = await this.app.files.load(root, { source: MASKS });
+      this.masked = true;
+      if (icon) masks = MASK_STATES.map(state => icon.findState(state) && spriteOf(icon, 0, state)).filter(Boolean);
+    }
     const { icons, ...scene } = frame, { play } = scene, land = this.land.id;
     this.playing = Boolean(frame.playing);
     if (!frame.lobby) this.fresh = false; // the character is made: from now on it is watched like any other
     for (const [name, [source, state]] of Object.entries(play?.pictures ?? {})) this.app.pictures.set(name, { root, source, state });
     delete play?.pictures;
     for (const page of Object.values(play?.pages ?? {})) page.html = pageForFrame(page.html, `/window/${land}/`, '/game-page.js');
-    return { number: ++this.number, land, ...scene, sprites };
+    return { number: ++this.number, land, ...scene, sprites, ...(masks && { masks }) };
   }
 
   /** Reads frames for as long as a request waits for one. */

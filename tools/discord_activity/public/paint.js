@@ -8,22 +8,23 @@ const SHAPES = `#version 300 es
 layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 uv;
 layout(location=3) in vec4 r; layout(location=4) in vec4 g; layout(location=5) in vec4 bl; layout(location=6) in vec4 al; layout(location=7) in vec4 plus;
 uniform float view;
-out vec3 at; flat out vec4 mr, mg, mb, ma, mp;
+out vec3 at; out float above; flat out vec4 mr, mg, mb, ma, mp;
 void main() {
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1), size = b.zw;
   vec2 p = corner * size, q = vec2(a.x * p.x + a.y * p.y + b.x, a.z * p.x + a.w * p.y + b.y);
   gl_Position = vec4(q / view * 2. - 1., 0, 1);
+  above = q.y - uv.w; // the water line of somebody wading
   at = vec3((uv.xy + vec2(corner.x, 1. - corner.y) * size) / ${SHEET}., uv.z);
   mr = r; mg = g; mb = bl; ma = al; mp = plus;
 }`;
 const COLOURS = `#version 300 es
 precision highp float; precision highp sampler2DArray;
-in vec3 at; flat in vec4 mr, mg, mb, ma, mp;
+in vec3 at; in float above; flat in vec4 mr, mg, mb, ma, mp;
 uniform sampler2DArray sheets;
 out vec4 to;
 void main() {
   vec4 c = texture(sheets, at);
-  if (c.a == 0.) discard;
+  if (c.a == 0. || above < 0.) discard;
   c = clamp(c.r * mr + c.g * mg + c.b * mb + c.a * ma + mp, 0., 1.);
   to = vec4(c.rgb * c.a, c.a);
 }`;
@@ -205,14 +206,15 @@ export class Painter {
     // On whole device pixels, or the seams between tiles would show.
     const fine = size / VIEW, snap = v => Math.round(v * fine) / fine, corner = scene.corner(now).map(snap);
     const list = scene.list(now), runs = [];
+    for (const sprite of scene.cuts.splice(0)) this.add(sprite);
     let n = 0, run = null;
     for (const item of list) {
       const { draw } = item, spot = draw.text ? this.#text(draw) : draw.sprite.spots?.[pictureAt(draw.sprite, draw.dir, now)];
       if (!spot || n === MOST) continue;
-      const [x, y] = scene.spot(item, corner, now), [a, b, c, d, e, f] = draw.affine, m = draw.matrix ?? PLAIN, o = n * FLOATS;
+      const [x, y] = scene.spot(item, corner, now), [a, b, c, d, e, f] = draw.at?.(now) ?? draw.affine, m = draw.matrix ?? PLAIN, o = n * FLOATS;
       const left = snap(x + c), low = snap(y + f), reach = draw.width + draw.height;
       if (left > VIEW + reach || low > VIEW + reach || left < -2 * reach || low < -2 * reach) continue;
-      data.set([a, b, d, e, left, low, draw.width, draw.height, spot[0], spot[1], spot[2], 0], o);
+      data.set([a, b, d, e, left, low, draw.width, draw.height, spot[0], spot[1], spot[2], item.wet ? snap(y + item.wet) : -VIEW], o);
       data.set(m, o + 12);
       if (!run || run.plane !== draw.plane || run.blend !== draw.blend || run.group !== item.group) runs.push(run = { plane: draw.plane, blend: draw.blend, group: item.group, from: n, count: 0 });
       run.count++;
