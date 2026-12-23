@@ -643,8 +643,7 @@
 			if (tilted && at)
 				if (floor_up(A))
 					continue // with the walls and upper floors
-				if (reader && (wall_gone(A, at) || ceiling_gone(A, at) || (tilt_hang(A) && floor_hides(A, at))))
-					// It goes with the wall or ceiling it hangs on, and a lamp hung under a floor is not seen from above.
+				if (left_out(A, at))
 					if (!had || had[FREE_PIC_LOOK] != FREE_PIC_NONE)
 						if (had)
 							gone += had[FREE_PIC_IMAGE]
@@ -902,6 +901,12 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 	var/off = off_quarter(bearing_now())
 	var/way = way_drawn(A, off || angles.len > 1 || owner.view_squash != 1)
 	if (!way || (owner.view_squash != 1 && tilt_solid(A))) // those come with the next look
+		return
+	if (owner.view_squash != 1 && isturf(A.loc) && left_out(A, A.loc)) // or it would flash up until the next look
+		var/list/none = list(blank_piece(A)[1], FREE_PIC_NONE, A.dir, FALSE, 0, null)
+		owner.images += none[FREE_PIC_IMAGE]
+		shown[A] = none
+		beams_update()
 		return
 	var/list/pic = way == FREE_VIEW_STANDS ? standing_picture(A) : lying_picture(A, TRUE)
 	if (way == FREE_VIEW_STANDS)
