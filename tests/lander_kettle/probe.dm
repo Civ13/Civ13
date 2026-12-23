@@ -57,7 +57,7 @@ var/body_runtime_error = FALSE
 
 	// The hose.
 	var/obj/item/transfer_hose/H = new(locate(5, 3, 1))
-	H.source = A
+	SET_WEAK_ON(H, source, A)
 	body_check(!H.refusal(A, B) && H.start(B) && H.running && H.anchored && H.overlays.len == 1, "the hose runs between two tanks in reach")
 	H.pump()
 	H.pump()
@@ -74,7 +74,7 @@ var/body_runtime_error = FALSE
 	body_check(findtext(H.refusal(O, far), "reach"), "so is a tank ten tiles away")
 	var/obj/structure/bulk_tank/near = new(locate(8, 5, 1))
 	H.loc = locate(8, 6, 1)
-	H.source = O
+	SET_WEAK_ON(H, source, O)
 	H.start(near)
 	near.loc = locate(14, 5, 1)
 	H.pump()
@@ -329,11 +329,14 @@ var/body_runtime_error = FALSE
 	var/obj/structure/lander_leaf/L2 = body_reload(L, locate(13, 10, 1))
 	body_check(istype(L2) && L2.dir == EAST, "so does a solar leaf")
 	var/obj/item/transfer_hose/H = new(locate(6, 18, 1))
-	H.source = O
-	H.target = F
+	SET_WEAK_ON(H, source, O)
+	SET_WEAK_ON(H, target, F)
 	H.running = TRUE
 	var/obj/item/transfer_hose/H2 = body_reload(H, locate(7, 18, 1))
 	body_check(istype(H2) && !H2.source && !H2.target && !H2.running, "a hose reloads uncoupled")
+	H.running = FALSE
+	qdel(F)
+	body_check(!H.target && H.source == O, "a coupled hose lets go of a tank that is gone")
 	for (var/obj/thing in list(O, loaded, F, refilled, K, K2, P, P2, L, L2, H, H2))
 		qdel(thing)
 

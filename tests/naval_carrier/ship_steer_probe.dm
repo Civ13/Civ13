@@ -236,6 +236,14 @@ var/naval_runtime_error = FALSE
 	deck_crate.dir = EAST
 	naval_check(turn_swing_lean_spin(deck_crate, NORTH, list(15, 11, 12), list(-15, 12, 11)) == 30, "a crate drawn the same every way only leans in the swing")
 	qdel(deck_crate)
+	// What is drawn from the side is not turned back to its old facing as the swing begins: it would lie tipped over. What is seen from above is.
+	var/obj/item/weapon/reagent_containers/glass/barrel/deck_barrel = new(locate(1, 1, 2))
+	var/obj/structure/table/deck_table = new(locate(1, 1, 2))
+	naval_check(isnull(turn_swing_was_dir(deck_barrel)) && turn_swing_one_picture(deck_table) && isnull(turn_swing_was_dir(deck_table)) && turn_swing_was_dir(port_rail) == port_rail.dir, "a barrel, and a table with one picture for every facing, only lean in the swing; a rail turns with her deck")
+	qdel(deck_barrel)
+	qdel(deck_table)
+	steer_ahead_checks(S)
+	swing_fade_checks()
 	// ---- Past 45 degrees ----
 	ticks = 0
 	var/mob/living/human/naval_probe/lookout = new(get_turf(S))
@@ -288,8 +296,7 @@ var/naval_runtime_error = FALSE
 	naval_check(turn_swing_last && turn_swing_last[3] == -90 + lean_before - S.steer_tilt && lean_before > 0, "coming round she swings from her old lean to her new one ([lean_before] to [S.steer_tilt], swing [turn_swing_last ? turn_swing_last[3] : null])")
 	naval_check(S.steer_swing_time > turn_swing_time(S.maxdist) && S.steer_swing_until > world.time, "the swing takes her own time to turn, longer than a square turn's ([S.steer_swing_time] ds)")
 	naval_check(S.steer_drawn && S.steer_tilt, "her new lean is drawn as the swing starts, not snapped on after it")
-	var/swing_rate = abs(S.steer_turn_way()) * 90 / max(1, S.loaded_turntimer())
-	var/lean_at_end = S.steer_lean_at(S.steer_angle() + (S.steer_turn_way() > 0 ? 1 : -1) * swing_rate * S.steer_swing_time)
+	var/lean_at_end = S.steer_lean_at(S.steer_angle() + S.steer_turns_in(S.steer_swing_time))
 	naval_check(abs(S.steer_tilt - lean_at_end) <= 1, "her swing ends on the lean her heading reaches by then, so the view does not snap after it ([S.steer_tilt] against [lean_at_end] over [S.steer_swing_time] ds)")
 	naval_check(S.dir == EAST && !S.offset_turn && S.steer_angle() > 45 && S.steer_angle() < 70, "past 45 degrees her body makes its quarter turn at once ([S.dir], [S.steer_angle()], held [S.offset_turn])")
 	naval_check(lookout.dir == NORTH, "a lookout facing her port side still faces it after her quarter turn ([lookout.dir], aboard [(lookout in S.transporting)])")
@@ -336,9 +343,11 @@ var/naval_runtime_error = FALSE
 
 	// The engine does not draw the turn's moves at all (not even a one-tick glide, which shows parts partway for a frame): they jump that tick and glide again after.
 	var/obj/structure/vehicleparts/frame/jumper = locate() in S.components
-	naval_check(jumper.animate_movement == NO_STEPS && glide_jumping && (jumper in glide_jumping) && glide_jumping[jumper] != NO_STEPS, "her parts' moves are drawn as jumps on the tick she turns ([jumper.animate_movement])")
+	naval_check(jumper.animate_movement == NO_STEPS && glide_jumping && glide_jumping[jumper] && glide_jumping[jumper][1] != NO_STEPS, "her parts' moves are drawn as jumps on the tick she turns ([jumper.animate_movement])")
 	// The timer gives them back next tick (the probe world runs no timers: given back by hand).
-	var/glide_kind = glide_jumping ? glide_jumping[jumper] : null
+	var/glide_kind = glide_jumping ? glide_jumping[jumper][1] : null
+	for (var/atom/movable/J in glide_jumping)
+		glide_jumping[J][2] -= world.tick_lag
 	glide_jump_give_back()
 	naval_check(jumper.animate_movement == glide_kind && !glide_jumping, "and their movement drawing is given back after ([jumper.animate_movement])")
 	// ---- Amidships ----
@@ -845,6 +854,126 @@ var/naval_runtime_error = FALSE
 	naval_lie_still(S)
 
 /// A body that steps while a swing draws him round with her has his arc laid again from where he now stands.
+/// Her parts stop gliding just before a quarter turn, but never on a tick she crosses a tile line: the client then drew her half a tile ahead for one picture.
+/proc/steer_ahead_checks(obj/structure/vehicleparts/axis/ship/S)
+	var/datum/vehicle_offset/O = S.offset_mover
+	var/obj/structure/vehicleparts/frame/F = locate() in S.components
+	var/list/was = list(O.ox, O.oy, O.rest_x, O.rest_y, S.steer_float, S.steer_heading, S.steer_last, F.animate_movement)
+	O.rest_x = 0
+	O.rest_y = 0
+	O.oy = 0
+	S.steer_rolls = 4
+	S.steer_float = 90
+	O.ox = 13
+	naval_check(S.steer_crosses(1), "4 pixels short of a tile line, 4 a pulse, she crosses in the pulse under way")
+	O.ox = 9
+	naval_check(!S.steer_crosses(1) && S.steer_crosses(2), "a pulse further back she crosses in the next")
+	O.ox = -16
+	naval_check(!S.steer_crosses(2), "just over a line she does not cross it again")
+	S.steer_rolls = 0
+	O.ox = 15
+	naval_check(!S.steer_crosses(2), "lying still she crosses nothing")
+	F.animate_movement = SLIDE_STEPS
+	glide_jumping = null
+	S.steer_turn_ahead()
+	naval_check(F.animate_movement == NO_STEPS, "otherwise her parts stop gliding before the turn")
+	glide_jump_give_back()
+	naval_check(F.animate_movement == NO_STEPS, "for the whole of that tick")
+	for (var/atom/movable/A in glide_jumping)
+		var/list/noted = glide_jumping[A]
+		noted[2] -= world.tick_lag
+	glide_jump_give_back()
+	naval_check(F.animate_movement == SLIDE_STEPS, "and glide again a tick later")
+	O.ox = was[1]
+	O.oy = was[2]
+	O.rest_x = was[3]
+	O.rest_y = was[4]
+	S.steer_float = was[5]
+	S.steer_heading = was[6]
+	S.steer_last = was[7]
+	F.animate_movement = was[8]
+	// A swing is drawn to where her heading is to be when it ends.
+	var/list/held = list(S.steer_tilt, S.steer_swing_until, S.steer_settles, S.rudder, S.steer_align, S.steer_goal)
+	S.steer_goal = null
+	S.steer_align = null
+	S.rudder = 2
+	naval_check(abs(S.steer_turns_in(20) - 30) < 0.1, "hard over she turns 30 degrees in 2 seconds ([S.steer_turns_in(20)])")
+	S.rudder = 0
+	S.steer_heading = dir2angle(S.dir)
+	S.steer_float = S.steer_heading
+	naval_check(!S.steer_turns_in(20), "none with the rudder amidships")
+	S.steer_align = orbit_heading_normal(S.steer_heading + 10)
+	naval_check(S.steer_turns_in(100) > 0 && S.steer_turns_in(100) <= 40, "told to come round to a side she turns no further than that ([S.steer_turns_in(100)])")
+	S.steer_align = null
+	// Her heading did not come so far.
+	S.steer_swing_until = 0
+	S.steer_settles = TRUE
+	S.steer_settle_next = 0
+	S.steer_draw_body(4)
+	S.steer_draw()
+	naval_check(S.steer_tilt == 3 && S.steer_settles, "drawn 4 degrees past her heading at a swing's end she comes back one, not all at once ([S.steer_tilt])")
+	S.steer_draw()
+	naval_check(S.steer_tilt == 3, "and no more in that tick")
+	for (var/k = 1 to 4)
+		S.steer_settle_next = 0
+		S.steer_draw()
+	naval_check(S.steer_tilt == 0 && !S.steer_settles, "until she lies on it ([S.steer_tilt])")
+	S.steer_draw_body(held[1])
+	S.steer_swing_until = held[2]
+	S.steer_settles = held[3]
+	S.rudder = held[4]
+	S.steer_align = held[5]
+	S.steer_goal = held[6]
+	S.steer_float = was[5]
+	S.steer_heading = was[6]
+
+/// Her sides change over from the old look to the new while she swings round, both lying as the side lies.
+/proc/swing_fade_checks()
+	var/obj/structure/railing/built/gunwale/rail = new(locate(3, 3, 2))
+	rail.dir = NORTH
+	var/image/before = swing_fade_picture(rail, rail, WEST)
+	swing_fade_turn(before, null, -90, 90, 20, 3)
+	var/image/now = swing_fade_picture(rail, rail, NORTH)
+	var/list/angles = list()
+	for (var/k = 0 to 3)
+		var/matrix/T = matrix()
+		T.Turn(-90 * (3 - k) / 3 + 90)
+		angles += round(arctan(T.a, T.b), 1)
+	naval_check(before.dir == WEST && now.dir == NORTH && before.loc == rail && !before.override && before.plane == GAME_PLANE, "a rail coming round has a picture of its old look and one of its new")
+	naval_check(angles[1] == 0 && angles[4] == 90 && round(arctan(before.transform.a, before.transform.b), 1) == 90, "the old look starts where it was drawn and ends lying along the rail ([jointext(angles, ",")])")
+	naval_check(rail.view_turns_itself() && !rail.view_stands(), "a turned view leaves a gunwale to the client, as it does her hull")
+	swing_fades = list()
+	swing_fades[rail] = list()
+	swing_fade_end(rail, list())
+	naval_check(rail in swing_fades, "an earlier swing's end does not take a later one's pictures")
+	swing_fade_end(rail)
+	naval_check(!swing_fades || !(rail in swing_fades), "its own does")
+	var/obj/effect/hull_shape/side = hull_shape_effect(list("w_side|[NORTH]"))
+	naval_check(length(side.pieces) == 1, "a hull piece knows what it was made of")
+	// The hull effect is shared by every tile with the same pieces: while its look changes, the frame wears one of its own.
+	var/obj/structure/vehicleparts/frame/ship/F = new(locate(3, 4, 2))
+	F.vis_contents += side
+	F.hull_shape_swung(90, 20, 3)
+	naval_check(side in F.vis_contents, "with nobody watching a frame keeps the shared hull")
+	var/obj/effect/hull_shape/own = new(null)
+	own.pieces = side.pieces
+	F.vis_contents -= side
+	F.vis_contents += own
+	var/list/deck = list("3,4" = F)
+	own.pieces = hull_shape_pieces(deck, 3, 4, F.dir, F.hull_shape_look(), F.hull_shape_ramp())
+	hull_shape_dress(deck, F.dir)
+	naval_check(own in F.vis_contents, "her hull drawn again in the middle of a swing leaves the piece that is changing")
+	own.pieces = side.pieces
+	F.hull_shape_swung_end(own)
+	naval_check((side in F.vis_contents) && !(own in F.vis_contents), "a frame wears the shared hull again after the swing")
+	F.hull_shape_swung_end(own)
+	naval_check(length(F.vis_contents) == 1, "and only one")
+	qdel(F)
+	var/obj/structure/voyage/anchor/anchor = new(locate(3, 4, 2))
+	naval_check(isnull(turn_swing_was_dir(anchor)) && !turn_swing_one_picture(rail), "an anchor has one picture for every facing and only leans in a swing; a rail has four")
+	qdel(anchor)
+	qdel(rail)
+
 /// A rail standing off its tile, as a deck under way carries it: someone a little out of line walks along it, and cannot walk into it.
 /proc/naval_rail_checks()
 	for (var/off in list(1, 10))

@@ -462,7 +462,7 @@
 	pixel_x = -16
 	item_state = "electronic"
 	w_class = ITEM_SIZE_LARGE
-	/// What it draws from and what it fills. Runtime only.
+	/// What it draws from and what it fills. Runtime only, let go of when they are gone (SET_WEAK).
 	var/tmp/obj/source = null
 	var/tmp/obj/target = null
 	var/tmp/running = FALSE

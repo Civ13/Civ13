@@ -641,7 +641,7 @@
 			for (var/atom/movable/M in everything)
 				if (QDELETED(M))
 					continue
-				swing_dirs[M] = M.dir
+				swing_dirs[M] = turn_swing_was_dir(M)
 				if (craft_glides_natively(M))
 					glide_hold(glide_was, M, world.icon_size)
 		for (var/i = 1, i <= old.len, i++)
