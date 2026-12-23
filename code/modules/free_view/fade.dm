@@ -14,6 +14,7 @@
 #define FADE_START 3
 #define FADE_END 4
 #define FADE_LEAVES 5 // whether it is taken off the player then
+#define FADE_BARED 6 // whether it no longer hides the thing it is of, which another picture does
 
 /datum/free_view
 	var/list/cuts_were = null // what cuts was at the look before this one
@@ -41,13 +42,17 @@
 
 /// Has picture I, just made and not yet run, come up slowly.
 /datum/free_view/proc/fade_in(image/I)
-	fades[I] = list(0, I.alpha, world.time, world.time + FADE_TIME, FALSE)
+	fades[I] = list(0, I.alpha, world.time, world.time + FADE_TIME, FALSE, FALSE)
 	I.alpha = 0
 
 /// Has picture I, which the player has, fade to an opacity. leaves: it is taken off them after that.
 /datum/free_view/proc/fade_to(image/I, opacity, leaves = FALSE)
 	var/list/F = fades[I]
-	fades[I] = list(F ? fade_now(F) : I.alpha, opacity, world.time, world.time + FADE_TIME, leaves)
+	var/bared = F?[FADE_BARED]
+	if (bared && !leaves)
+		I.override = TRUE
+		bared = FALSE
+	fades[I] = list(F ? fade_now(F) : I.alpha, opacity, world.time, world.time + FADE_TIME, leaves, bared)
 	if (!run_later)
 		fade_run(I)
 
@@ -89,6 +94,10 @@
 			return FALSE
 		for (var/image/I as anything in pictures)
 			fade_to(I, 0, TRUE)
+			if (others[A] && I.override)
+				// Of two pictures that hide the same thing the client draws one, and that is the blank which hall_hide() has just put there.
+				I.override = FALSE
+				fades[I][FADE_BARED] = TRUE
 	if (pic)
 		kept[A] = pic
 	if (solids[A])

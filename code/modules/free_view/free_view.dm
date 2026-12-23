@@ -621,7 +621,11 @@
 					roofs_near += R.roof_overlay
 		for (var/atom/A as anything in here)
 			// What is out of sight or never drawn is most of what is here: passed over before the closer look.
-			if (hidden[A] || never[A.type] || others[A] || kept[A] || solid[A])
+			if (hidden[A] || never[A.type] || kept[A] || solid[A])
+				continue
+			if (others[A])
+				if (tilted && at)
+					let_leave(A, at, kept, solid) // what goes with its storey is blanked by hall_hide()
 				continue
 			if (same && same[A] == A.appearance && !piled[A])
 				if (solids[A])
