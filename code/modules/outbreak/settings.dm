@@ -73,16 +73,16 @@
 	var/list/choices = O.settings.choices()
 	for (var/name in choices)
 		names["[choices[name][1]]: [O.settings.vars[name]]"] = name
-	var/picked = WWinput(src, "Which setting do you want to change?", "Outbreak Settings", null, names)
+	var/picked = player_input(src, "Which setting do you want to change?", "Outbreak Settings", null, "anything", names, TRUE)
 	var/name = names[picked]
 	if (!name)
 		return
 	var/list/choice = choices[name]
 	var/value
 	if (choice[2])
-		value = WWinput(src, choice[1], "Outbreak Settings", O.settings.vars[name], choice[2])
+		value = player_input(src, choice[1], "Outbreak Settings", O.settings.vars[name], "anything", choice[2], TRUE)
 	else
-		value = input(src, choice[1], "Outbreak Settings", O.settings.vars[name]) as num|null
+		value = player_input(src, choice[1], "Outbreak Settings", O.settings.vars[name], "num", null, TRUE)
 	if (isnull(value) || !O.settings.set_to(name, value))
 		return
 	O.write_world()

@@ -186,7 +186,15 @@ var/global/list/persistence_world_time_stamps = persistence_world_time_stamps_ta
 	"justice_signal_at" = list(/mob/living/human),
 	"justice_ledger_cache" = list(/obj/map_metadata),
 	"justice_border_stopped_at" = list(/mob/living/human),
-	"justice_exit_held" = list(/mob/living/human)
+	"justice_exit_held" = list(/mob/living/human),
+	"outbreak_held_until" = list(/mob/living/human),
+	"outbreak_maulers" = list(/mob/living/human),
+	"up_at" = list(/mob/living/simple_animal/hostile/human/zombie/walker),
+	"chase_until" = list(/mob/living/simple_animal/hostile/human/zombie/walker),
+	"goal_until" = list(/mob/living/simple_animal/hostile/human/zombie/walker),
+	"next_act" = list(/mob/living/simple_animal/hostile/human/zombie/walker),
+	"next_hit" = list(/mob/living/simple_animal/hostile/human/zombie/walker),
+	"next_look" = list(/mob/living/simple_animal/hostile/human/zombie/walker)
 )
 
 /proc/persistence_world_time_stamp(datum/D, key)
