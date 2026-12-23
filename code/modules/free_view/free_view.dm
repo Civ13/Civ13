@@ -552,6 +552,16 @@
 			creature_picture(M)
 	if (!looks++)
 		process_faction_hud(owner.mob) // the badges shown so far are not turned (passing.dm)
+	var/list/tiles = tiles_round(reach)
+	// Walls and roofs change little: they are gone over again when the player moves or turns, and otherwise every third look.
+	var/raising = tilted && (crossing || reorder || turning || centre != raised_from || !(looks % 3))
+	if (raising)
+		if (centre != raised_from)
+			settled_for = null // other walls are cut away now, and what hangs on them with those
+		raised_from = centre
+		if (look_cut(tiles, bearing))
+			angles = leg_angles()
+			each = leg_each(angles)
 	// Another system's new pictures change how many there are; the rest wait for every third look, though not the one that goes over walls and roofs.
 	if (crossing || looks % 3 == 1 || owner.images.len != images_seen)
 		others = other_pictures()
@@ -561,7 +571,6 @@
 	var/list/gone = list()
 	var/list/hidden = owner.los_presenter ? owner.los_presenter.images : list()
 	var/list/never = free_view_never(tilted)
-	var/list/tiles = tiles_round(reach)
 	if (tilted)
 		look_light()
 		vehicle_roofs_note()
@@ -674,12 +683,11 @@
 	if (tilted)
 		look_hills(tiles, angles, each)
 		leaning_look(angles, each)
-	// Walls and roofs change little: they are gone over again when the player moves or turns, and otherwise every third look.
-	if (tilted && (crossing || reorder || turning || centre != raised_from || !(looks % 3)))
-		if (centre != raised_from)
-			settled_for = null // other walls are cut away now, and what hangs on them with those
-		raised_from = centre
-		look_raised(tiles, reach, angles, each, bearing)
+	if (raising || (tilted && raised_from != centre)) // a door that has just moved asks for it too
+		if (raised_from != centre)
+			settled_for = null
+			raised_from = centre
+		look_raised(tiles, reach, angles, each)
 		look_doors(angles, each)
 	images_seen = owner.images.len
 	floors_up.Cut()

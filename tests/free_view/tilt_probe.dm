@@ -741,6 +741,21 @@ var/tilt_runtime_error = FALSE
 	tilt_check(worst < TILT_PART / 10, "a picture's order runs with the turn (off by [worst])")
 	V.leg_nodes = null
 	V.order_leg = null
+	// Someone who walks. The floor pieces of an upper storey are in the same order as they are.
+	var/mob/living/walker = new(locate(24, 20, 1))
+	walker.straight_slide = list(0, -32, world.time, 10) // north, away from a viewer in the south
+	tilt_check(abs(order_slide_rows(walker, 0, 1) - 1) < 0.01 && !order_slide_rows(walker, 0, -1), "until they are there, they go by the nearer of the two tiles")
+	V.order_begin(leg)
+	var/image/walks = image(null, walker)
+	walks.plane = TILT_PLANE
+	walks.layer = V.tilt_layer(walker, 1, TILT_CREATURES)
+	var/list/walking = V.order_layers(walks, leg, 6)
+	walker.straight_slide = null
+	var/list/standing = V.order_layers(walks, leg, 6)
+	tilt_check(walking[1] - standing[1] > TILT_ROW * 0.9 && walking[2] > standing[2] + TILT_ROW / 2 && walking[4] == standing[4], "in a turn too, and by their own once they are ([json_encode(walking)], [json_encode(standing)])")
+	V.leg_nodes = null
+	V.order_leg = null
+	qdel(walker)
 	var/list/had_pieces = V.raised_pieces(locate(24, 24, 1), 99)
 	var/list/had_images = list()
 	for (var/list/piece in had_pieces)
@@ -866,6 +881,25 @@ var/tilt_runtime_error = FALSE
 	tilt_check(through.len == 2 && seen_through.icon == chest.icon, "a crate is the same from behind")
 	qdel(chest)
 	qdel(D)
+
+	// ---- A lamp that goes out ----
+	var/obj/structure/concert/light/mover/lamp = new(locate(3, 28, 1))
+	lamp.switch_on()
+	var/datum/light_source/shining = lamp.light
+	lamp.switch_off()
+	lights_out_settled()
+	tilt_check(shining?.needs_update && !lamp.light && lamp.view_beam(), "a lamp's beam stays while its light is still on the floor")
+	shining.needs_update = FALSE // as the lighting process leaves it
+	lights_out_settled()
+	tilt_check(!lamp.view_beam() && !lights_out_due, "and goes with it")
+	lamp.switch_on()
+	shining = lamp.light
+	lamp.switch_off()
+	lamp.switch_on()
+	shining.needs_update = FALSE
+	lights_out_settled()
+	tilt_check(lamp.view_beam(), "one that is on again by then keeps its new beam")
+	qdel(lamp)
 
 /world/New()
 	OpenPort("none")

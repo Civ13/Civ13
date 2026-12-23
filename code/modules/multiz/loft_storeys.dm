@@ -1646,6 +1646,9 @@ var/global/list/loft_treads = null
 	dy -= step_y
 	if (!time || (!dx && !dy))
 		return
+	// In a craft's swing or a turned or tilted view it is drawn as a step on the ground is.
+	if (step_lag_drawn(dx, dy, time))
+		return
 	pixel_x = base_x + dx
 	pixel_y = base_y + dy
 	animate(src, pixel_x = base_x, pixel_y = base_y, time = time)
@@ -1744,6 +1747,7 @@ var/global/list/loft_treads = null
 	if (client && CIV13_GEOMETRIC_LOS_CORE)
 		client.los_dirty = TRUE
 		client.reconcile_geometric_los()
+	storey_sight_arrived(src)
 	// Onto another storey on the same tile: its own room (room_descriptions_storeys.dm).
 	room_description_step() // room_descriptions.dm
 
@@ -1885,6 +1889,7 @@ var/global/list/loft_treads = null
 		O.storey_fitting_put(floor ? floor.storey : 0)
 	else
 		return
+	storey_sight_arrived(load)
 	SET_LAZY(pulling, load)
 	SET_LAZY_ON(load, pulledby, src)
 
