@@ -36,7 +36,10 @@ Discord client -> Discord's proxy -> HTTPS tunnel -> server.mjs (127.0.0.1) -> e
 - **Playing** ([docs/agent-control.md](../../docs/agent-control.md), `discord_play`) works for a
   player's own saved characters while nobody plays them in the game. `play.js` sends clicks,
   steps, the game's own keys, the right-click menu (press and hold on a phone), chat and
-  answers, and shows the chat, questions and windows. Windows are the game's own pages in a
+  answers, and shows the chat, questions and windows. `keys.js` lists the keys and buttons and
+  what each does. `choices.js` lays every menu out in columns with number keys, so that few
+  need scrolling. `commands.js` sorts the character's commands by topic: add a new command's
+  id there, or it shows under "Other". Windows are the game's own pages in a
   sandboxed frame (`game-page.js`), because players can write what stands in them.
 - **Not possible from here**: walking over the edge of a land into the next one, what needs two
   game clients (handing a thing over with Give), sound, the vision cone and the aiming cross.
