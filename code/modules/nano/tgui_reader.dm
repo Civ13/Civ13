@@ -16,9 +16,9 @@
 	reader = new_reader
 
 // An open snapshot stays readable while walking away; only a different
-// subject, a different body, a lost client or the window's own rule closes it.
+// subject, a different body, a lost player or agent, or the window's own rule closes it.
 /datum/topic_state/reader/can_use_topic(var/src_object, var/mob/user)
-	if (!user || !user.client || !subject || src_object != subject || user != reader || !reader_allowed(user))
+	if (!user || !nano_viewer_present(user) || !subject || src_object != subject || user != reader || !reader_allowed(user))
 		return STATUS_CLOSE
 	return granted_status
 

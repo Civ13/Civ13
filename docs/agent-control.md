@@ -671,9 +671,27 @@ the same status rules as a player's: it closes when the character walks away.
   `stroke_continue`. A press may prompt (answer with `choose`), so it runs only
   from `character_queue`. `close` (true) closes the screen directly.
 
-Reader screens with their own topic states (books, notes, faction and religion
-lists, photos, the crafting atlas, the paper editor) still need a connected
-client.
+- `screen` with `page` turns a screen longer than 4000 characters to that part;
+  the row's `page` and `pages` say where it stands.
+
+Reader screens open the same way and are `view_only`: books, notes, the farmer's
+almanac, photos (caption only, the picture is not described), the faction,
+religion and language lists, the crew log and ship stocks, the tech tree and
+Body Status. Books, notes and almanacs give their page as plain `text`.
+
+The crafting atlas takes `atlas_navigate` with search words, or one of the
+page's routes as JSON (`{"route": "resource", "resource": "<id>"}`). Crafting
+from it stays with the `craft` action.
+
+Clicking paper with a pen in hand opens the paper editor. `act` `write` with
+`value` (up to 2000 characters) adds text through the same lease, language and
+pen checks as a player's; `kind` is `body` (default), `title`, `signature`,
+`field_label` or `field_answer` (with `field`, the blank's section id), and
+`language` a language id from the screen's data.
+
+Code that must notice a change of hands during a wait compares
+`control_session(mob)` before and after: the client a person plays from, or the
+agent character record (`agent_characters.dm`).
 
 <a id="travel"></a>
 

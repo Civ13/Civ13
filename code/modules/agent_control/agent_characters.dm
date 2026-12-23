@@ -16,6 +16,7 @@
 #define AGENT_CHARACTER_PROMPTS 16
 #define AGENT_CHARACTER_SOUNDS 32
 #define AGENT_CHARACTER_REPEAT_MAX 30
+#define AGENT_SCREEN_VALUE 2000 // characters one screen press may carry: a paragraph on paper
 #define AGENT_QUEUE_GUARD_TTL 300 // one observed queue ticket is valid for at most 30 seconds
 
 /datum/agent_character
@@ -285,6 +286,16 @@
 	if (!agent_characters.len || !M)
 		return null
 	return agent_characters[M]
+
+// What a window or a slow job remembers to know that the same hands still hold
+// the body: the client a person plays from, or the agent character record.
+/// Returns the client playing mob M, or its agent character, or null when nobody controls it.
+/proc/control_session(mob/M)
+	if (!M)
+		return null
+	if (M.client)
+		return M.client.mob == M ? M.client : null
+	return agent_character_for(M)
 
 /// Removes deleted mobs from the agent character list.
 /datum/agent_control/proc/prune_characters()
@@ -1433,13 +1444,21 @@
 		out["screen"] = which
 		if (step["close"] == TRUE || step["close"] == 1)
 			out["close"] = TRUE
+		else if (!isnull(step["page"]))
+			var/page = text2num("[step["page"]]")
+			if (!isnum(page) || page < 1 || page != round(page))
+				agent_fail("bad_args", "screen page must be a whole number from 1")
+			out["page"] = page
 		else
 			out["act"] = agent_text_arg(step, "act", 32)
 			var/value = step["value"]
 			if (!isnull(value))
-				if (!isnum(value) && (!istext(value) || length(value) > 64))
-					agent_fail("bad_args", "screen value must be a number or at most 64 characters")
+				if (!isnum(value) && (!istext(value) || length(value) > AGENT_SCREEN_VALUE))
+					agent_fail("bad_args", "screen value must be a number or at most [AGENT_SCREEN_VALUE] characters")
 				out["value"] = value
+			for (var/key in list("kind", "language", "field"))
+				if (!isnull(step[key]))
+					out[key] = agent_text_arg(step, key, 64)
 	if (action == "topic" && isnull(step["link"]) && isnull(step["label"]))
 		agent_fail("bad_args", "topic needs link (a number) or label")
 	if (action == "intent" && !(step["intent"] in list(I_HELP, I_DISARM, I_GRAB, I_HARM)))
@@ -1803,6 +1822,7 @@
 		to_chat(src, SPAN_NOTICE("[M] is in play. The autopilot watching agent [agent_name] will take over within a few seconds."))
 
 #undef AGENT_CHARACTER_MESSAGES
+#undef AGENT_SCREEN_VALUE
 #undef AGENT_WATCH_WINDOW
 
 /// Returns a list describing item I for agents: name, stack amount and open container contents.

@@ -127,9 +127,9 @@ class BookReaderContract(unittest.TestCase):
   self.assertIn('[get_signature(P, user)]',writer)
  def test_detached_owner_lifecycle_and_close_noninterference(self):
   state=reader_base.STATE
-  for token in ['!user.client','!subject','src_object != subject','user != reader','reader_allowed(user)','return STATUS_CLOSE']:
+  for token in ['!nano_viewer_present(user)','!subject','src_object != subject','user != reader','reader_allowed(user)','return STATUS_CLOSE']:
    self.assertIn(token,state)
-  self.assertEqual(reader_base.rule(SOURCE,'book_reader'),'user.client == reader_client')
+  self.assertEqual(reader_base.rule(SOURCE,'book_reader'),'control_session(user) == reader_client')
   self.assertNotIn('in_range',state);self.assertNotIn('ishuman',state)
   self.assertIn('fixed_classic_page = TRUE',SOURCE.split('/datum/nanoui/tgui/snapshot/book_reader\n',1)[1])
   update=reader_base.UPDATE
@@ -149,12 +149,12 @@ class BookReaderContract(unittest.TestCase):
    parser(SOURCE.replace('var/cursor = 5','var/cursor = 6'))
  def test_projected_lease_rejects_logout_transfer_and_wrong_book(self):
   # The shared guard binds book and body; the book adds that the connection is the one that opened it.
-  rule=reader_base.rule(SOURCE,'book_reader');self.assertEqual(rule,'user.client == reader_client')
+  rule=reader_base.rule(SOURCE,'book_reader');self.assertEqual(rule,'control_session(user) == reader_client')
   class Reader:
    def __init__(self,client):self.client=client
   book=object();linked_client=object();reader=Reader(linked_client)
   def closed(user,source=book,live_book=book):
-   same=bool(user) and eval(rule.replace(' == ',' is '),{'__builtins__':{}},dict(user=user,reader_client=linked_client))
+   same=bool(user) and eval(rule.replace(' == ',' is '),{'__builtins__':{}},dict(user=user,reader_client=linked_client,control_session=lambda user:user.client))
    return not reader_base.allowed(live_book,source,user,reader,connected=bool(user and user.client),rule=same)
   self.assertFalse(closed(reader)) # Same owner remains admitted, with no distance/type seam.
   self.assertTrue(closed(None));self.assertTrue(closed(reader,object()));self.assertTrue(closed(reader,live_book=None))

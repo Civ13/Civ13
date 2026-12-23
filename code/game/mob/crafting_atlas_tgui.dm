@@ -7,7 +7,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 	crafting_atlas_presenter = src
 
 /datum/crafting_atlas_presenter/tgui/open(datum/crafting_atlas_reference/reference, mob/viewer, query, page, resource_id, legacy, era, processor, recipe_id)
-	if (!reference || !viewer || !viewer.client)
+	if (!reference || !nano_viewer_present(viewer))
 		return FALSE
 	query = copytext("[query]", 1, 65)
 	page = max(1, min(10000, round(page)))
@@ -763,7 +763,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 
 /// Refreshes the open Crafting Atlas window after this human's recipe knowledge changes.
 /mob/living/human/proc/refresh_recipe_knowledge_menus()
-	if (!client)
+	if (!nano_viewer_present(src))
 		return
 	var/datum/nanoui/tgui/snapshot/crafting_atlas/ui = GLOB.nanomanager.get_open_ui(src, crafting_atlas_reference, "crafting_atlas")
 	if (istype(ui) && ui.user == src && islist(ui.render_arguments))

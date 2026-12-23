@@ -68,7 +68,7 @@ def expression(value):
  value=value.replace('istype(actor)','is_actor(actor)').replace('istype(pen)','is_pen(pen)').replace('istype(L)','is_living(L)')
  return value
 
-ALLOWED={'len','paper_document_field_open','paper_document_envelope_open','paper_document_bundle_page','paper_document_held_folder','range','round','length','isnull','isnum','ispath','istext','islist','lowertext','copytext','text2ascii','is_actor','is_pen','is_living','istype','isturf','isghost','json_encode','dm_text','section_id','copy_keys','copy_value','copy_append','copy_assoc','new_budget','new_record_budget','max','min','md5','stars','paper_document_copy','paper_document_legacy_snapshot','paper_document_restore_legacy','paper_document_keys','paper_document_ink','paper_document_section_valid','paper_document_record_valid','paper_document_prepare_edit','paper_document_commit_edit','paper_document_mint_id','paper_authoring_notify','paper_written_language_types','paper_written_language','paper_knows_written_language','language_same','language_root'}
+ALLOWED={'len','control_session','nano_viewer_present','paper_document_field_open','paper_document_envelope_open','paper_document_bundle_page','paper_document_held_folder','range','round','length','isnull','isnum','ispath','istext','islist','lowertext','copytext','text2ascii','is_actor','is_pen','is_living','istype','isturf','isghost','json_encode','dm_text','section_id','copy_keys','copy_value','copy_append','copy_assoc','new_budget','new_record_budget','max','min','md5','stars','paper_document_copy','paper_document_legacy_snapshot','paper_document_restore_legacy','paper_document_keys','paper_document_ink','paper_document_section_valid','paper_document_record_valid','paper_document_prepare_edit','paper_document_commit_edit','paper_document_mint_id','paper_authoring_notify','paper_written_language_types','paper_written_language','paper_knows_written_language','language_same','language_root'}
 METHODS={'get','append','can_speak','language_score','get_active_hand','restrained','Adjacent','get_signature','has_access','can_mutate'}
 def project(source,signature,args,env,method=False):
  lines=['def projected('+args+'):']
@@ -180,6 +180,9 @@ def environment(bytes_mode=False):
   # Daughter languages (daughter.dm) do not occur in paper fixtures: identity is the type.
   language_root=lambda v:v,language_same=lambda a,b:a is b or (a is not None and b is not None and a.type==b.type))
  env['new_record_budget']=RecordBudget
+ # Production control_session() (agent_characters.dm): the client playing the body, or its agent.
+ env['control_session']=lambda M:None if M is None else (M.client if M.client.mob is M else None) if M.client else getattr(M,'agent',None)
+ env['nano_viewer_present']=lambda M:M is not None and bool(M.client or getattr(M,'agent',None))
  # Container seams for the base access check (production bodies are projected
  # separately in test_containers.py).
  env['paper_document_envelope_open']=lambda c:getattr(c,'kind',None)=='envelope' and not c.gc_destroyed and bool(c.opened)

@@ -89,7 +89,7 @@ class AtlasAdapterContract(unittest.TestCase):
 
  def test_original_entrypoints_throttle_load_and_cancellation_are_preserved(self):
   show=proc(CORE,'show')
-  for marker in ('!viewer || !viewer.client','world.time < viewer.client.atlas_last_request + 10','viewer.client.atlas_last_request = world.time','!load_catalog()','crafting_atlas_presenter.open','viewer << browse'):
+  for marker in ('!nano_viewer_present(viewer)','world.time < viewer.client.atlas_last_request + 10','viewer.client.atlas_last_request = world.time','!load_catalog()','crafting_atlas_presenter.open','show_browse(viewer'):
    self.assertIn(marker,show)
   self.assertLess(show.index('atlas_last_request = world.time'),show.index('!load_catalog()'))
   self.assertLess(show.index('!load_catalog()'),show.index('crafting_atlas_presenter.open'))

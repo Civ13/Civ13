@@ -143,7 +143,7 @@
 
 /// Fixed internal presentation hook. No client-selected proc or action forwarding.
 /datum/mind/proc/present_character_notes_ui(mob/user, legacy_snapshot, discovery_snapshot, character_heading)
-	if (!user || !user.client || user.mind != src)
+	if (!nano_viewer_present(user) || user.mind != src)
 		return FALSE
 	var/list/data = character_notes_ui_data(discovery_snapshot, character_heading)
 	var/ui_key = "character_notes"
