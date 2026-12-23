@@ -17,6 +17,37 @@
 
 #define CRAFT_STORAGE_ITEM_LIMIT 96 // things looked at per scan, around cluttered workshops
 
+// Filling the Crafting window asks what is within reach once or more for every
+// row, and nothing can move while it does. The first answer is kept from
+// craft_reach_begin() to craft_reach_end(), and never past the current tick.
+var/global/datum/craft_reach/craft_reach_kept = null
+
+/datum/craft_reach
+	should_save = FALSE
+	var/mob/living/human/viewer
+	var/taken_at
+	var/list/holders
+	var/list/items
+	var/list/candidates
+	var/handle_known = FALSE
+	var/obj/item/weapon/material/handle/handle
+
+/// Starts keeping what H can reach, until craft_reach_end() or the end of this tick.
+/proc/craft_reach_begin(mob/living/human/H)
+	craft_reach_kept = new
+	craft_reach_kept.viewer = H
+	craft_reach_kept.taken_at = world.time
+
+/// Forgets what craft_reach_begin() kept. Called before anything is spent or moved.
+/proc/craft_reach_end()
+	craft_reach_kept = null
+
+/// Returns what is being kept for H right now, or null.
+/proc/craft_reach_for(mob/living/human/H)
+	if (craft_reach_kept && craft_reach_kept.viewer == H && craft_reach_kept.taken_at == world.time)
+		return craft_reach_kept
+	return null
+
 /// Returns the turfs within reach of center (its own tile and open neighbours it can reach).
 /proc/craft_storage_reach_turfs(atom/movable/center)
 	. = list()
@@ -35,6 +66,11 @@
 	. = list()
 	if (QDELETED(H) || H.stat || H.restrained())
 		return
+	var/datum/craft_reach/kept = near ? null : craft_reach_for(H)
+	if (kept)
+		if (kept.holders)
+			return kept.holders
+		kept.holders = .
 	for (var/obj/item/weapon/storage/S in storage_window_carried_holders(H))
 		if (storage_window_access(H, S))
 			. |= S
@@ -83,6 +119,11 @@
 /// Returns the items in nearby containers that H may craft with (bench near widens the reach).
 /proc/craft_storage_items(mob/living/human/H, atom/movable/near = null, limit = CRAFT_STORAGE_ITEM_LIMIT)
 	. = list()
+	var/datum/craft_reach/kept = (near || limit != CRAFT_STORAGE_ITEM_LIMIT) ? null : craft_reach_for(H)
+	if (kept)
+		if (kept.items)
+			return kept.items
+		kept.items = .
 	var/visited = 0
 	for (var/atom/S in craft_storage_holders(H, near))
 		for (var/obj/item/I in S.contents)

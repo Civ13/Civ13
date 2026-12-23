@@ -428,6 +428,49 @@ var/naval_runtime_error = FALSE
 	qdel(front)
 	qdel(rear)
 
+	// ---- Out of the wind (sail_pace()) ----
+	var/obj/structure/vehicleparts/axis/ship/N = steer_ship(50, 40)
+	N.anchor = FALSE
+	for (var/obj/structure/vehicleparts/movement/sail/M in N.masts)
+		M.sails_on = TRUE
+	N.moving = TRUE
+	N.currentspeed = 0
+	map.winddirection = "North"
+	steer_sail(N, 2)
+	var/irons = N.vehicle_m_delay
+	naval_check(N.sails_luffing && irons == sail_step_delay(weather_wind_at(N)) * 12, "with her bow into the wind her sails luff and she only drifts ([irons])")
+	N.set_rudder(2)
+	var/turf/lay = N.loc
+	for (var/i = 1 to 400)
+		if (N.steer_angle() >= 41)
+			break
+		steer_sail(N, 1)
+	naval_check(N.loc == lay && !N.sails_luffing && N.vehicle_m_delay == irons / 12 * 2.5, "falling off past 40 degrees she gathers way at once, before she has crossed a tile ([N.steer_angle()], [N.vehicle_m_delay])")
+	for (var/i = 1 to 400)
+		if (N.steer_angle() >= 90)
+			break
+		steer_sail(N, 1)
+	naval_check(N.steer_angle() == 90 && N.dir == EAST && N.vehicle_m_delay == irons / 12, "and she comes round square across the wind, where she is fastest ([N.steer_angle()], [N.vehicle_m_delay])")
+	N.set_rudder(0)
+	map.winddirection = "East"
+	N.sail_paced = world.time - 20
+	steer_sail(N, 1)
+	naval_check(N.vehicle_m_delay == irons, "the wind shifting onto her bow is felt though she holds her heading ([N.vehicle_m_delay])")
+	// Without room to swing she holds half way round, and her helm is told why.
+	map.winddirection = "West"
+	N.steer_held_told = null
+	var/list/afloat = list()
+	for (var/obj/structure/vehicleparts/frame/F in N.components)
+		afloat |= F.loc // not what else she overlaps by pixels
+	for (var/turf/T in range(5, N))
+		if (istype(T, /turf/floor/beach/water) && !(T in afloat))
+			T.ChangeTurf(/turf/floor/beach/sand)
+	naval_check(!N.steer_quarter_turn("right") && !isnull(N.steer_held_told), "with sand all round she cannot make her quarter turn, and her helm is told")
+	N.moving = FALSE
+	N.stopmovementloop()
+	N.steer_square()
+	map.winddirection = wind_was
+
 	// ---- A voyage plan from the wheel (voyage_plan.dm) ----
 	naval_check(!W.voyage_row(), "where no sea edge leads on the wheel offers no voyage")
 	shard_group = new

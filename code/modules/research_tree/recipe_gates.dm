@@ -138,6 +138,24 @@ var/global/list/research_wall_last_warning = list()
 	var/path = istext(result_path_string) ? text2path(result_path_string) : result_path_string
 	if (!ispath(path))
 		return FALSE
+	// Asked for every row of every crafting list, so each answer is kept until
+	// the research tree is built again.
+	if (research_essential_nodes != research_nodes || research_essential_count != research_nodes.len)
+		research_essential_nodes = research_nodes
+		research_essential_count = research_nodes.len
+		research_essential_answers = list()
+	var/known = research_essential_answers[path]
+	if (isnull(known))
+		known = research_essential_path(path)
+		research_essential_answers[path] = known
+	return known
+
+var/global/list/research_essential_nodes
+var/global/research_essential_count = 0
+var/global/list/research_essential_answers
+
+/// Works out the answer is_research_essential_recipe() keeps for a type path.
+/proc/research_essential_path(path)
 	if (ispath(path, /obj/structure/research_bench) || ispath(path, /obj/structure/researchdesk))
 		return TRUE
 	for (var/node_id in research_nodes)

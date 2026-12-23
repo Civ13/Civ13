@@ -9,6 +9,11 @@
 *.dmi           binary  merge=dmi
 *.md            text    eol=lf
 *.html          text    eol=lf
+# The game reads some of these from its compiled resources, where file2text()
+# takes seconds on Windows when a large file has CRLF line ends (11.5 s for
+# UI/crafting-atlas.json, 0.05 s with LF).
+*.json          text    eol=lf
+*.js            text    eol=lf
 tests/ping_scheduler/historical-ping.txt text eol=lf
 tests/research_scheduler/historical-research.txt text eol=lf
 scripts/setup-local-wsl.sh text eol=lf

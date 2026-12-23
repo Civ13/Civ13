@@ -137,6 +137,11 @@ vehicle rolls by pixels.
 - Ctrl and a direction (`rider_face` on the driver's seat) swings it round to
   that side and steers it back into line with its tiles as it rolls
   (`steer_align_target()`), then squares the heading.
+- A thing drawn differently from each side of the deck that does not simply take
+  her facing overrides `deck_quartered(angle)`: a saw mill turns its front, its
+  two tiles and its picture (`1713/sawmill_facing.dm`). A picture wider than a
+  tile gives its middle in `deck_picture_middle()`, so it leans and swings about
+  the right point.
 - Agents and drivers without a client keep quarter turns.
 - Corner sliding (`vehicle_steer_slide`, shared with the one-tile vehicles):
   at an angle into a wall, the part of its motion along the wall keeps it
@@ -201,7 +206,7 @@ frame, so `vehicle_offset_drives()` accepts an axis filed in one.
 `vehicle_offset_ship.dm` sails workshop-built ships (`axis/ship`, submarines
 included) the same way. `ships/axis.dm`'s `movementloop()` asks
 `ship_offset_movementloop()` first and keeps its tile loop for when nobody is
-near. Under sail `check_sails()` sets her gear and pace before she gets under
+near. Under sail `check_sails()` (and `sail_pace()` whenever her heading changes, or once a second) sets her gear and pace before she gets under
 way. Each time she starts to overlap the water ahead, `can_cover()` runs
 `vehicle_offset_tile_ahead()` (load, `check_sails()`, sails set and whole)
 and then `do_vehicle_check()`; she stops as on whole tiles, nobody thrown

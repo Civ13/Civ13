@@ -1576,6 +1576,10 @@ SUITES = {
     'stone_brazier': {'files': ('tests/stone_brazier/test_stone_brazier_disposal.py',),
         'paths': ('tests/stone_brazier/',), 'shared_paths': (
             'code/modules/1713/siege/fire.dm',)},
+    'brazier_boil': {'files': ('tests/brazier_boil/test_brazier_boil.py',),
+        'paths': ('tests/brazier_boil/', 'code/game/objects/structures/kitchen/small_pot_boil.dm'),
+        'shared_paths': ('code/modules/1713/siege/fire.dm',
+            'code/modules/1713/machinery/engines/heatsource.dm')},
     # Showcase room templates parsed with the runtime reader's rules; no BYOND runtime.
     'showcase_rooms': {'files': ('tests/showcase_rooms/test_templates.py',),
         'paths': ('tests/showcase_rooms/', 'maps/zones/showcase/',
@@ -2635,6 +2639,11 @@ SUITES = {
             'code/modules/persistence/world_time_stamps.dm',
             'code/game/objects/structures/key_doors/key_door.dm',
             'tests/save_movement/source_adapter.py')},
+    # Line ends of text files read from the compiled resources; no BYOND runtime.
+    'compiled_text_files': {'files': ('tests/compiled_text_files/test_line_ends.py',),
+        'paths': ('tests/compiled_text_files/',), 'shared_paths': (
+            '.gitattributes', 'UI/crafting-atlas.json', 'code/game/mob/crafting_atlas.dm',
+            'code/modules/admin/')},
     # Map merge/lint tooling ported from CM-SS13 and scripts/maplint.py over
     # every map; standard library only, no BYOND runtime.
     'map_tools': {'files': ('tests/map_tools/test_map_tools.py',),

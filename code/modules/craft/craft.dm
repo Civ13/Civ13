@@ -438,6 +438,7 @@ var/global/list/crafts = list()
 	if (!angle)
 		return
 	set_dir(turn(dir, angle))
+	deck_quartered(angle) // 1713/sawmill_facing.dm
 
 // Loose things keep their place on the deck plank they lie on.
 /obj/item/craft_turned(datum/craft/C, angle)

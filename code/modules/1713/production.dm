@@ -2694,7 +2694,7 @@
 /obj/structure/sawmill/proc/cancel_primitive_work()
 	primitive_epoch++
 	primitive_busy = FALSE
-	icon_state = "primitive_sawmill"
+	mill_drawn()
 
 /obj/structure/sawmill/wrench_action(mob/living/human/H)
 	var/was_anchored = anchored
@@ -2752,7 +2752,7 @@
 	var/token = primitive_epoch
 	var/generation = job?.queue_generation
 	var/atom/mill_location = loc
-	icon_state = "primitive_sawmill1"
+	mill_drawn()
 	if (!continuing)
 		H.visible_message(SPAN_NOTICE("[H] starts cutting logs on [src]."))
 	// Provisional balance: 20 ds at coefficient 1, versus the axe's 80 ds.
@@ -2819,12 +2819,7 @@
 			"<span class='notice'>You can see how [current_user.name] made [current_work.name] on \a [src.name].</span>",
 			"<span class='notice'>You finish producing \the [current_work.name].</span>",
 			"<span class='notice'>The sounds of \the [src.name] were gone.</span>")
-		if (istype(src, /obj/structure/sawmill/large))
-			icon_state = "sawmill"
-		else if (istype(src, /obj/structure/sawmill/powered))
-			icon_state = "sawmill_power"
-		else
-			icon_state = "primitive_sawmill"
+		mill_drawn(FALSE)
 		sawmill_sawdust(current_material) // particle_board.dm
 		qdel(current_material)
 		var/plank_amount = current_work.amount
@@ -2866,20 +2861,16 @@
 		return
 	if (istype(src, /obj/structure/sawmill/large))
 		current_work = new P(null, W.amount * 10, FALSE) //in fact for information purpose only we really need new object
-		icon = 'icons/obj/plankage_64.dmi'
-		icon_state = "sawmill1"
 		work_time_amount = round(0.1*(W.amount*8+47)) //The efficiency increases with the amount of material. For 1 material we get 20 deciseconds, for 50 material - 254 deciseconds.
 	else if (istype(src, /obj/structure/sawmill/powered) && powered == TRUE)
 		current_work = new P(null, W.amount * 12, FALSE) //in fact for information purpose only we really need new object
-		icon = 'icons/obj/plankage_64.dmi'
-		icon_state = "sawmill_power1"
 		work_time_amount = round(0.1*(W.amount*4+47)) //The efficiency increases with the amount of material. For 1 material we get 20 deciseconds, for 50 material - 254 deciseconds.
 	else
 		current_work = new P(null, W.amount * 4, FALSE) //in fact for information purpose only we really need new object
-		icon_state = "primitive_sawmill1"
 		work_time_amount = round(0.1*(W.amount*12+47)) //The efficiency increases with the amount of material. For 1 material we get 20 deciseconds, for 50 material - 254 deciseconds.
 	current_material = W
 	current_user = H
+	mill_drawn()
 	H.visible_message(
 		"<span class='notice'>You can see how [H.name] began to cut [W.name] on \a [src.name].</span>",
 		"<span class='notice'>You start to produce \the [current_work.name].</span>",
@@ -2892,17 +2883,12 @@
 			current_work = null
 			current_material = null
 			current_user = null
-			icon_state = istype(src, /obj/structure/sawmill/powered) ? "sawmill_power" : "sawmill"
+			mill_drawn()
 			return
 		playsound(loc, 'sound/effects/woodfile.ogg', 100, TRUE)
 		finish_work()
 	else
-		if (istype(src, /obj/structure/sawmill/large))
-			icon_state = "sawmill"
-		else if (istype(src, /obj/structure/sawmill/powered))
-			icon_state = "sawmill_power"
-		else
-			icon_state = "primitive_sawmill"
+		mill_drawn(FALSE)
 		//20% - with no penalty, 30% - little mood decreasing, 25% - mood decreasing,
 		//15% - to lose some material and mood decreasing, 10% to lose all material and great mood decreasing
 		switch (rand(1,100)) //here are another algorithm because we don't know how much work was really done

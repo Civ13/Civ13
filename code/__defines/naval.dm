@@ -66,6 +66,8 @@
 #define SAIL_DELAY_CLOSE 2.5
 #define SAIL_DELAY_REACH 1
 #define SAIL_DELAY_RUNNING 1.3
+// Deciseconds before a helm is told again that her sails luff or she has no room to turn.
+#define SEA_HELM_TOLD 600
 
 // Rowing benches (naval/rowing_bench.dm): one manned bench pushes this many
 // tiles of built hull, and a rower spends this much stamina per telegraph

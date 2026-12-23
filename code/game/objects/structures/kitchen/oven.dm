@@ -149,32 +149,36 @@
 			for (var/obj/item/weapon/reagent_containers/glass/small_pot/I in storey_contents(get_turf(src), src))
 				if (istype(I, /obj/item/weapon/reagent_containers/glass/small_pot) && I.on_stove == TRUE)
 					I.on_stove = FALSE
-					I.reagents.del_reagent("food_poisoning")
-					I.reagents.kill_germs()
-					I.reagents.boil_nitrary()
-					visible_message("<span class = 'notice'>\The [I] finishes boiling.</span>")
-					// Brew before the salt step below, which boils the water away.
-					coffee_brew_notice(I.reagents, src, I.reagents.brew_coffee())
-					pine_tea_brew_notice(I.reagents, src, I.reagents.brew_pine_tea()) // pine_tea.dm
-					syrup_boil_notice(I.reagents, src, I.reagents.boil_syrups()) // syrups.dm
-					if (I.reagents.get_reagent_amount("sodiumchloride") > 0 && I.reagents.get_reagent_amount("water") > 0)
-						recover_brine_salt(I.reagents)
-						I.reagents.del_reagent("water")
-					if (I.reagents.get_reagent_amount("ash") > 0)
-						var/ash_amnt = I.reagents.get_reagent_amount("ash")
-						I.reagents.del_reagent("ash")
-						I.reagents.add_reagent("lye", ash_amnt/5)
-					if (I.reagents.get_reagent_amount("lard") > 0)
-						var/lard_amnt = I.reagents.get_reagent_amount("lard")
-						I.reagents.del_reagent("lard")
-						I.reagents.add_reagent("fat_oil", lard_amnt/2)
+					finish_small_pot(I)
 			if (fuel <= 0 && consume_itself == TRUE)
 				visible_message("<span class = 'warning'>\The [src] burns out.</span>")
 				new/obj/item/stack/ore/charcoal(loc)
 				qdel(src)
 
+/// Finishes boiling small pot I: kills germs, brews and boils down what is in it, and leaves salt beside the fire.
+/obj/structure/proc/finish_small_pot(obj/item/weapon/reagent_containers/glass/small_pot/I)
+	I.reagents.del_reagent("food_poisoning")
+	I.reagents.kill_germs()
+	I.reagents.boil_nitrary()
+	visible_message("<span class = 'notice'>\The [I] finishes boiling.</span>")
+	// Brew before the salt step below, which boils the water away.
+	coffee_brew_notice(I.reagents, src, I.reagents.brew_coffee())
+	pine_tea_brew_notice(I.reagents, src, I.reagents.brew_pine_tea()) // pine_tea.dm
+	syrup_boil_notice(I.reagents, src, I.reagents.boil_syrups()) // syrups.dm
+	if (I.reagents.get_reagent_amount("sodiumchloride") > 0 && I.reagents.get_reagent_amount("water") > 0)
+		recover_brine_salt(I.reagents)
+		I.reagents.del_reagent("water")
+	if (I.reagents.get_reagent_amount("ash") > 0)
+		var/ash_amnt = I.reagents.get_reagent_amount("ash")
+		I.reagents.del_reagent("ash")
+		I.reagents.add_reagent("lye", ash_amnt/5)
+	if (I.reagents.get_reagent_amount("lard") > 0)
+		var/lard_amnt = I.reagents.get_reagent_amount("lard")
+		I.reagents.del_reagent("lard")
+		I.reagents.add_reagent("fat_oil", lard_amnt/2)
+
 /// Moves dissolved salt from brine into as many floor piles as it needs.
-/obj/structure/oven/proc/recover_brine_salt(datum/reagents/brine)
+/obj/structure/proc/recover_brine_salt(datum/reagents/brine)
 	var/turf/site = get_turf(src)
 	var/salt = brine.get_reagent_amount("sodiumchloride")
 	while (salt > 0)
