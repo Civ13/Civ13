@@ -90,10 +90,10 @@
 	var/note = FALSE
 	for (var/name in homes.Copy())
 		var/datum/ground_home/H = homes[name]
-		if (!H.keeper)
+		if (!H.keeper || home_wanted(H, online))
 			continue
 		var/before = H.away
-		H.away = home_wanted(H, online) ? 0 : before + passed
+		H.away = before + passed
 		if (map.streamed_home_days && H.away >= map.streamed_home_days * 1440)
 			homes -= name
 			log_game("Streamed ground: the safehouse at [name], kept by [H.keeper], is free again: nobody came for [map.streamed_home_days] days.")
@@ -117,6 +117,12 @@
 		var/datum/ground_home/H = homes[name]
 		if (!home_wanted(H, online))
 			continue
+		if (H.away)
+			// Whatever was written down for it goes too.
+			var/known = H.away >= 60
+			H.away = 0
+			if (known)
+				write_homes()
 		for (var/cx = round((H.x1 - 1) / GROUND_SQUARE) to round((H.x2 - 1) / GROUND_SQUARE))
 			for (var/cy = round((H.y1 - 1) / GROUND_SQUARE) to round((H.y2 - 1) / GROUND_SQUARE))
 				var/key = "[cx],[cy]"

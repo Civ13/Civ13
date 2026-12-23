@@ -217,8 +217,8 @@ var/global/list/ground_turf_defaults = list()
 				return FALSE
 	return TRUE
 
-/// Reads tile index of S into tiles, unless it is still what the seed makes there. Returns FALSE when S is leaving and it cannot be written.
-/datum/streamed_ground/proc/read_tile(datum/ground_square/S, turf/T, index, list/tiles, list/seen, leaving)
+/// Reads tile index of S into tiles, unless it is still what the seed makes there. Returns FALSE when S is leaving and it cannot be written. Tiles read before that hold something now read here go into moved.
+/datum/streamed_ground/proc/read_tile(datum/ground_square/S, turf/T, index, list/tiles, list/seen, leaving, list/moved = null)
 	var/key = "[index]"
 	unwritable = null
 	var/list/record = tile_record(T, !leaving, S.saved[key])
@@ -229,18 +229,24 @@ var/global/list/ground_turf_defaults = list()
 		S.held = unwritable
 	for (var/atom/movable/AM as anything in T.contents) // any storey
 		if (!ground_ignores(AM))
-			note_seen(AM, index, seen)
+			note_seen(AM, index, seen, moved)
 	if (S.saved[key] || !tile_fresh(S, T, index, record))
 		tiles[key] = record
 	return TRUE
 
+/// Returns tile index of S.
+/datum/streamed_ground/proc/tile_of(datum/ground_square/S, index)
+	return locate(S.left() + (index - 1) % GROUND_SQUARE, S.bottom() + round((index - 1) / GROUND_SQUARE), z)
+
 /// Notes in seen that AM and everything in it was read on tile index. What people carry was not read.
-/datum/streamed_ground/proc/note_seen(atom/movable/AM, index, list/seen)
+/datum/streamed_ground/proc/note_seen(atom/movable/AM, index, list/seen, list/moved)
+	if (moved && seen[AM] && seen[AM] != index)
+		moved |= seen[AM]
 	seen[AM] = index
 	if (ground_leaves_out(AM))
 		return
 	for (var/atom/movable/inside as anything in AM.contents)
-		note_seen(inside, index, seen)
+		note_seen(inside, index, seen, moved)
 
 /// Returns TRUE when AM or something in it was not read on tile index.
 /datum/streamed_ground/proc/newly_there(atom/movable/AM, index, list/seen)
@@ -277,6 +283,8 @@ var/global/list/ground_turf_defaults = list()
 	var/list/tiles = list()
 	// Thing, or thing inside another -> the number of the tile it was read on.
 	var/list/seen = list()
+	// The numbers of tiles to read again, because something moved while it was read.
+	var/list/moved = list()
 	var/index = 0
 	for (var/turf/T as anything in block(x0, y0, z, x0 + GROUND_SQUARE - 1, y0 + GROUND_SQUARE - 1, z))
 		if (T.x == x0)
@@ -286,26 +294,24 @@ var/global/list/ground_turf_defaults = list()
 			source.turn_to(S)
 		if (T.lighting_overlay)
 			unlight_tile(T)
-		if (!read_tile(S, T, ++index, tiles, seen, leaving))
+		if (!read_tile(S, T, ++index, tiles, seen, leaving, moved))
 			return FALSE
-	// Something may have moved while it was read: those tiles are read again, all in one go.
+	// Those tiles are read again, all in one go.
 	source.turn_to(S)
 	index = 0
-	var/list/moved = list()
 	for (var/turf/T as anything in block(x0, y0, z, x0 + GROUND_SQUARE - 1, y0 + GROUND_SQUARE - 1, z))
 		index++
 		if (T.contents.len > (T.lighting_overlay ? 1 : 0))
 			for (var/atom/movable/AM as anything in T.contents) // any storey
 				if (!ground_ignores(AM) && newly_there(AM, index, seen))
-					moved["[index]"] = T
+					moved |= index
 	for (var/atom/movable/AM as anything in seen)
 		index = seen[AM]
-		var/turf/T = locate(x0 + (index - 1) % GROUND_SQUARE, y0 + round((index - 1) / GROUND_SQUARE), z)
-		if (written_on(AM) != T)
-			moved["[index]"] = T
-	for (var/key in moved)
-		tiles -= key
-		if (!read_tile(S, moved[key], text2num(key), tiles, seen, leaving))
+		if (written_on(AM) != tile_of(S, index))
+			moved |= index
+	for (index in moved)
+		tiles -= "[index]"
+		if (!read_tile(S, tile_of(S, index), index, tiles, seen, leaving))
 			return FALSE
 	if (leaving && S.wanted_at > began_at)
 		return FALSE
@@ -383,7 +389,7 @@ var/global/list/ground_turf_defaults = list()
 /// Puts back what was recorded on tile index of S.
 /datum/streamed_ground/proc/restore_things(datum/ground_square/S, index)
 	var/list/record = S.saved["[index]"]
-	var/turf/T = locate(S.left() + (index - 1) % GROUND_SQUARE, S.bottom() + round((index - 1) / GROUND_SQUARE), z)
+	var/turf/T = tile_of(S, index)
 	for (var/list/thing in record["m"])
 		var/atom/movable/AM = region_travel_make_record(thing, T)
 		if (AM)

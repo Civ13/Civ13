@@ -333,6 +333,8 @@ var/global/datum/ground_probe/ground_probe = new
 	carried_to = new(high)
 	carried = new(carried_from)
 	carried.name = "carried up"
+	carried_on = new(carried_from)
+	carried_on.name = "carried on"
 	swapped = new(carried_to)
 	swapped.name = "carried down"
 	// And someone beside the first cabinet empties it and turns out their pockets.
@@ -351,6 +353,8 @@ var/global/datum/ground_probe/ground_probe = new
 	check(length(splittext(text, "carried up")) == 2 && length(splittext(text, "carried down")) == 2, "each is written down once ([length(splittext(text, "carried up")) - 1], [length(splittext(text, "carried down")) - 1])")
 	check(taken.loc == carrier && !findtext(text, "taken out"), "what someone took on the same tile is no longer written down")
 	check(dropped.loc == low && length(splittext(text, "put down")) == 2, "and what they put down there is, once")
+	check(length(splittext(text, "carried on")) == 2, "and what was carried to a tile read later is there once ([length(splittext(text, "carried on")) - 1])")
+	qdel(carried_on)
 	qdel(carrier)
 	qdel(dropped)
 	qdel(carried_from)
@@ -426,6 +430,15 @@ var/global/datum/ground_probe/ground_probe = new
 		G.unload_square(half)
 		text = file2text(G.square_file(20, 20))
 		check(findtext(text, spot) && !findtext(text, "taking its place") == !swap, "a tile whose thing is gone[swap ? " and replaced" : ""] is written down ([near ? "someone near" : "nobody near"])")
+		var/px = place.x
+		var/py = place.y
+		G.load_square(20, 20, TRUE)
+		var/back = 0
+		for (var/obj/O in locate(px, py, 1))
+			if (!ground_ignores(O))
+				back += O.name == "taking its place" ? 1 : 100
+		check(back == (swap ? 1 : 0), "and loads as it was left ([back])")
+		G.unload_square(G.square_at(650, 650))
 
 	// The world stops while a square is half made.
 	while (world.tick_usage < GROUND_TICK_SHARE + 5)
@@ -441,6 +454,26 @@ var/global/datum/ground_probe/ground_probe = new
 	check(!G.write_all() && findtext(file2text(G.square_file(25, 25)), "last arrival"), "what is on it is written down at a restart")
 	sleep(10)
 
+	// Making a square fails halfway.
+	rows_read = 0
+	country.each_row = CALLBACK(src, PROC_REF(break_down))
+	G.extra_visitors = list(locate(1200, 1200, 1))
+	G.busy = FALSE
+	G.work()
+	G.busy = TRUE
+	country.each_row = null
+	G.extra_visitors = list()
+	half = null
+	for (var/key in G.squares)
+		var/datum/ground_square/cut = G.squares[key]
+		if (cut.clearing)
+			half = cut
+	check(half && !half.ready && half.rows > 1, "a square is cut short ([half?.rows] rows)")
+	if (half)
+		check(!G.is_filler(locate(half.left(), half.bottom(), 1)) && !G.may_enter(walker, locate(half.left(), half.bottom(), 1)), "nothing walks onto what there is of it")
+		G.load_square(half.cx, half.cy, TRUE)
+		check(G.square_at(half.left(), half.bottom()) != half && G.may_enter(walker, locate(half.left(), half.bottom(), 1)), "until it is made again")
+
 	// Another map does not take over this one's ground.
 	check(G.read_map_record(G.source.type), "the map knows its own record")
 	check(!G.read_map_record(/datum/ground_source), "another source's ground is refused")
@@ -450,10 +483,16 @@ var/global/datum/ground_probe/ground_probe = new
 /datum/ground_probe/var/obj/structure/closet/cabinet/carried_to
 /datum/ground_probe/var/obj/item/weapon/paper/carried
 /datum/ground_probe/var/obj/item/weapon/paper/swapped
+/datum/ground_probe/var/obj/item/weapon/paper/carried_on
 /datum/ground_probe/var/mob/living/human/carrier
 /datum/ground_probe/var/obj/item/weapon/paper/taken
 /datum/ground_probe/var/obj/item/weapon/paper/dropped
 /datum/ground_probe/var/rows_read = 0
+
+/// Fails in the middle of a square.
+/datum/ground_probe/proc/break_down()
+	if (++rows_read == 10)
+		throw EXCEPTION("broken on purpose")
 
 /// Swaps what is in the two cabinets, and what is in the first and someone's hands, halfway through a record.
 /datum/ground_probe/proc/carry()
@@ -461,6 +500,7 @@ var/global/datum/ground_probe/ground_probe = new
 		return
 	carried.forceMove(carried_to)
 	swapped.forceMove(carried_from)
+	carried_on.forceMove(locate(carried_to.x + 1, carried_to.y, 1))
 	taken.forceMove(carrier)
 	dropped.forceMove(carrier.loc)
 
@@ -666,7 +706,7 @@ var/global/datum/ground_probe/ground_probe = new
 	R = b.mfd_reading("HOME", B)
 	var/list/asks = R["asks"]
 	check(asks.len == 1 && asks[1]["dir"] == "here", "they read the offer ([json_encode(asks)])")
-	check(b.mfd_order("HOME", "accept", name, B) == "You live there now." && ("benguest" in H.people) && !H.asked.len, "and accept it")
+	check(b.mfd_order("HOME", "accept", home_offer_id(name, H), B) == "You live there now." && ("benguest" in H.people) && !H.asked.len, "and accept it")
 	check(b.mfd_order("HOME", "remove", home_row_id("annkeeper"), B) == "Only the keeper of a safehouse does that.", "a guest takes nobody off the list")
 
 	G.homes = list()
@@ -687,7 +727,14 @@ var/global/datum/ground_probe/ground_probe = new
 	check(!R["inside"] && R["home"]["dir"] == "west" && R["home"]["rough"] == "a way off", "from outside the display tells the way home ([json_encode(R["home"])])")
 	check(b.mfd_order("HOME", "leave", null, B) == "You have left the safehouse." && H.people.len == 1 && H.names.len == 1, "a guest can leave")
 	H.asked["benguest"] = "Ann"
-	check(b.mfd_order("HOME", "decline", name, B) == "Declined." && !H.asked.len && b.mfd_order("HOME", "accept", name, B) == "That offer is gone.", "an offer can be declined")
+	check(b.mfd_order("HOME", "decline", home_offer_id(name, H), B) == "Declined." && !H.asked.len && b.mfd_order("HOME", "accept", home_offer_id(name, H), B) == "That offer is gone.", "an offer can be declined")
+	// Someone else keeps the same building by the time the answer comes.
+	var/stale = home_offer_id(name, H)
+	H.keeper = "carlother"
+	H.asked["benguest"] = "Carl"
+	check(b.mfd_order("HOME", "accept", stale, B) == "That offer is gone." && H.asked["benguest"], "an answer to an old offer does not touch a new one")
+	H.keeper = "annkeeper"
+	H.asked = list()
 	H.people += "benguest"
 	H.names["benguest"] = "Ben Guest"
 	check(a.mfd_order("HOME", "remove", home_row_id("benguest"), A) == "They no longer live here." && !G.home_of("benguest"), "the keeper takes someone off the list")
@@ -711,17 +758,17 @@ var/global/datum/ground_probe/ground_probe = new
 	clock[1] = 9020
 	G.mark_homes(list())
 	check(G.homes[name] == H && H.away == 6 * 1440, "time the server was down does not count")
+	// Within the same minute.
 	G.extra_online = list("annkeeper" = TRUE)
-	clock[2] = 600
 	G.mark_homes(list())
 	var/list/written = json_decode(file2text("[G.folder]homes.json"))
 	check(!H.away && !written[name][8], "someone who lives there comes online: it starts again, on disk too")
 	G.extra_online = list()
 	clock[1] = 9027
-	clock[2] = 0
+	clock[2] = -600
 	G.mark_homes(list())
 	check(G.homes[name] == H, "a minute short of seven days it is theirs ([H.away])")
-	clock[2] = 600
+	clock[2] = 0
 	G.mark_homes(list())
 	check(!G.homes[name] && !findtext(file2text("[G.folder]homes.json"), "annkeeper"), "after seven days it is free")
 	world_calendar_test_now = null

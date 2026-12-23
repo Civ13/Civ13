@@ -21,6 +21,8 @@ No map uses it yet. The code is in `code/modules/streamed_ground/`, its settings
   makes there are written to `map_saves/ground/`. A square holding something that cannot be written (a
   person, a vehicle in parts) stays in memory. The 10 minute record and the one at a restart leave people and
   vehicles in parts out and keep everything around them.
+- Squares are written one at a time. If the server crashes after something was carried from one square to another and
+  only one of them was written since, it comes back twice or not at all. A normal restart writes them all.
 - A restart waits, and tells the admins, while the disk refuses a square or the homes.
 - `map_saves/ground/map.json` names the map and its ground source. Another map, source or size does not start on
   that folder: move it away first.

@@ -255,11 +255,11 @@ var/global/ground_placing = FALSE
 	catch (var/exception/E)
 		log_game("Streamed ground: [E.name] ([E.file]:[E.line]).")
 		world.log << "Streamed ground: [E.name] ([E.file]:[E.line])."
-		// A square that was cut short is made again.
+		// A square that was cut short is made again. Until then nothing walks onto it.
 		for (var/key in squares)
 			var/datum/ground_square/S = squares[key]
-			if (!S.ready && !S.clearing)
-				squares -= key
+			if (!S.ready)
+				S.clearing = TRUE
 	busy = FALSE
 
 /// Notes what stands on the squares people have come close to: those they are about to step on now, one more of the others each time.

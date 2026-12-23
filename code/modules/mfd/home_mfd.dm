@@ -153,6 +153,10 @@
 /proc/home_row_id(person)
 	return copytext(md5("[streamed_ground.seed] [person]"), 1, 13)
 
+/// What stands for the offer of home H, called name, in the window: another keeper's offer of the same building is another one.
+/proc/home_offer_id(name, datum/ground_home/H)
+	return "[name] [home_row_id(H.keeper)]"
+
 /// Returns the way from the owner to home H and about how far it is.
 /obj/home_survey/proc/way(datum/ground_home/H)
 	var/turf/T = get_turf(owner)
@@ -195,7 +199,7 @@
 		var/datum/ground_home/H = streamed_ground.homes[name]
 		if (H.asked[owner.ckey])
 			var/list/way = way(H)
-			asks += list(list("id" = name, "by" = H.asked[owner.ckey], "dir" = way[1], "rough" = way[2]))
+			asks += list(list("id" = home_offer_id(name, H), "by" = H.asked[owner.ckey], "dir" = way[1], "rough" = way[2]))
 	.["asks"] = asks
 
 /// Tells everyone of people (ckeys) who is online, except the owner of this display.
@@ -271,7 +275,10 @@
 				streamed_ground.drop_home(mine)
 			return "You have left the safehouse."
 		if ("accept", "decline")
-			var/datum/ground_home/A = streamed_ground.homes[value]
+			var/datum/ground_home/A = null
+			for (var/name in streamed_ground.homes)
+				if (home_offer_id(name, streamed_ground.homes[name]) == value)
+					A = streamed_ground.homes[name]
 			if (!A || !A.asked[me])
 				return "That offer is gone."
 			if (order == "accept" && mine)
