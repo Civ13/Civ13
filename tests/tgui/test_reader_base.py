@@ -19,7 +19,7 @@ class ReaderBaseContract(unittest.TestCase):
         self.assertNotRegex(base.STATE, r'get_dist|Adjacent|in_range|ishuman|isliving|shared_nano_interaction|\bstat\b')
 
     def test_guard_checks_the_connection_before_running_a_window_rule(self):
-        self.assertLess(base.STATE.index('!user.client'), base.STATE.index('reader_allowed(user)'))
+        self.assertLess(base.STATE.index('!nano_viewer_present(user)'), base.STATE.index('reader_allowed(user)'))
         self.assertLess(base.STATE.index('user != reader'), base.STATE.index('reader_allowed(user)'))
 
     def test_refresh_is_status_only_and_never_collects_data(self):

@@ -531,11 +531,11 @@ def verify_focus_contract(sources):
     atlas = section(sources[ATLAS], '/datum/crafting_atlas_reference/proc/show(',
                     '/datum/crafting_atlas_reference/proc/render_html(')
     passive(atlas)
-    ordered(atlas, 'if (!viewer || !viewer.client)\n\t\treturn',
-            'if (world.time < viewer.client.atlas_last_request + 10)\n\t\treturn',
+    ordered(atlas, 'if (!nano_viewer_present(viewer))\n\t\treturn',
+            'if (world.time < viewer.client.atlas_last_request + 10)\n\t\t\treturn',
             'viewer.client.atlas_last_request = world.time', 'if (!load_catalog())',
             'if (crafting_atlas_presenter && crafting_atlas_presenter.open(',
-            'viewer << browse(render_html(')
+            'show_browse(viewer, render_html(')
     once(atlas, '"window=crafting_atlas;size=1000x700"')
     browser = sources[BROWSER]
     once(browser, 'var/window_options = "focus=0;can_close=1;')

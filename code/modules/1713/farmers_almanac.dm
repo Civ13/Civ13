@@ -265,7 +265,7 @@ var/global/list/farmers_almanac_harvest_cache = null
 	if (!A)
 		to_chat(user, SPAN_WARNING("You can't make out where you are to consult \the [src]."))
 		return
-	if (!user.client)
+	if (!nano_viewer_present(user))
 		return
 	user.visible_message("<span class='notice'>[user] leafs through [src].</span>", "<span class='notice'>You leaf through [src].</span>")
 	var/local_temp = get_temp(user)
@@ -276,7 +276,7 @@ var/global/list/farmers_almanac_harvest_cache = null
 		ui = new /datum/nanoui/tgui/snapshot/farmers_almanac(user, src, ui_key, "farmers_almanac.tmpl", "Farmer's Almanac", 620, 640, _state = reader_state)
 		ui.use_on_close_logic(FALSE)
 	ui.legacy_snapshot = almanac_text(A, local_temp, user)
-	ui.plain_page = ui.plain_page || user.client.modern_ui_failed
+	ui.plain_page = ui.plain_page || user.client?.modern_ui_failed
 	ui.set_initial_data(ui.plain_page ? list() : almanac_data(A, local_temp, user))
 	ui.open()
 
@@ -284,17 +284,17 @@ var/global/list/farmers_almanac_harvest_cache = null
 	fixed_classic_page = TRUE
 
 /datum/topic_state/reader/farmers_almanac
-	var/client/reader_client
+	var/reader_client
 
 /datum/topic_state/reader/farmers_almanac/New(datum/new_subject, mob/new_reader)
 	..()
-	reader_client = new_reader?.client
+	reader_client = control_session(new_reader)
 
 /datum/topic_state/reader/farmers_almanac/reader_allowed(mob/user)
-	return user.client == reader_client
+	return control_session(user) == reader_client
 
 /datum/topic_state/reader/farmers_almanac/bound_to(datum/expected_subject, mob/expected_reader)
-	return ..() && expected_reader && expected_reader.client == reader_client
+	return ..() && expected_reader && control_session(expected_reader) == reader_client
 
 /obj/item/weapon/farmers_almanac/proc/almanac_data(area/A, local_temp, atom/sky_at)
 	var/climate = A.climate

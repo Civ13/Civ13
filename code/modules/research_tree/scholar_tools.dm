@@ -531,12 +531,12 @@
 	return null
 
 /// Checks the world and occupants recorded when an apprenticeship offer started.
-/mob/living/human/proc/scholar_offer_current(mob/living/human/apprentice, obj/map_metadata/offer_map, client/teacher_client, had_teacher_client, client/apprentice_client)
+/mob/living/human/proc/scholar_offer_current(mob/living/human/apprentice, obj/map_metadata/offer_map, client/teacher_client, had_teacher_client, apprentice_client)
 	if (!offer_map || map != offer_map || !map.book_research_enabled() || QDELETED(src) || QDELETED(apprentice))
 		return FALSE
 	if (client != teacher_client || (had_teacher_client && (!teacher_client || teacher_client.mob != src)))
 		return FALSE
-	return apprentice_client && apprentice.client == apprentice_client && apprentice_client.mob == apprentice
+	return apprentice_client && control_session(apprentice) == apprentice_client
 
 /// Verb: take a nearby player as an apprentice in scholarship.
 /mob/living/human/verb/take_apprentice()
@@ -554,9 +554,9 @@
 	for (var/mob/living/human/H in range(1, src))
 		if (storey_out_of_reach(src, H))
 			continue
-		if (H == src || H.stat != CONSCIOUS || !H.client)
+		if (H == src || H.stat != CONSCIOUS || !control_session(H))
 			continue
-		controllers[H] = H.client
+		controllers[H] = control_session(H)
 		if (teacher_client)
 			// Numbered labels keep same-named characters distinct in the classic picker too.
 			var/direction = get_dir(src, H)
@@ -578,7 +578,7 @@
 		apprentice = agent_choices[choice]
 	if (!apprentice)
 		return
-	var/client/apprentice_client = controllers[apprentice]
+	var/apprentice_client = controllers[apprentice]
 	if (!scholar_offer_current(apprentice, offer_map, teacher_client, had_teacher_client, apprentice_client))
 		return
 	var/problem = scholar_apprentice_problem(apprentice)

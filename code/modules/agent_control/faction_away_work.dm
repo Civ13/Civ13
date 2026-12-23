@@ -115,7 +115,7 @@
 	var/owner = H.persistence_owner_ckey
 	// Left out of bed by a restart: no work, only the way back.
 	var/returning = H.away_up && !H.inducedSSD
-	if (H.away_worker || !owner || !persistence_owner_valid(owner) || !away_body_free(H, owner) || !away_on_ground(H) || H.last_played_realtime > world.realtime - AWAY_GRACE)
+	if (H.away_worker || !owner || !persistence_owner_valid(owner) || !away_body_free(H, owner) || !(away_on_ground(H) || away_moored_aboard(H)) || H.last_played_realtime > world.realtime - AWAY_GRACE)
 		return null
 	if (!returning && (!away_work_hours() || !H.civilization || H.civilization == "none" || !length(map.faction_stockpiles(H.civilization)) && !away_travel_allowed(H) || !away_fit(H, AWAY_START_LEVEL)))
 		return null
@@ -623,7 +623,7 @@
 	var/mob/living/human/H = body
 	if (!still_registered())
 		return
-	if (!away_body_free(H, owner) || H.inducedSSD || !(away_on_ground(H) || on_trip_truck() || H.away_errand_sailing() || plane_aloft()))
+	if (!away_body_free(H, owner) || H.inducedSSD || !(away_on_ground(H) || on_trip_truck() || H.away_errand_sailing() || plane_aloft() || away_moored_aboard(H)))
 		stop()
 		return
 	// Not up yet, knocked out, or the world is being saved.
@@ -646,6 +646,11 @@
 	if (world.time < next_need_at || !route_can_move())
 		return
 	next_need_at = world.time + AWAY_NEED_DELAY
+	var/obj/structure/hull_tiller/ship = away_moored_aboard(H)
+	if (ship)
+		settle_at = 0
+		work_aboard(ship) // faction_away_repairs.dm
+		return
 	if (tend_thirst() || tend_hunger() || tend_warmth() || tend_meal() || travel_errand())
 		settle_at = 0
 		return

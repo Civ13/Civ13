@@ -468,7 +468,7 @@
 			. += list(list(0.5, "ease", way, dance_pose(ra = 38, re = -85, la = 38, le = -85, rl = 8, ll = 8, hip = f * 2, x = dx, y = dy)), list(0.5, "ease", 0, dance_pose(ra = 38, re = -85, la = 38, le = -85, rl = 8, rk = -10, ll = 8, lk = -10, hip = f * -3, x = dx + f * 2, y = dy)), list(1, "ease", 0, wind))
 
 // Small touches a step can set off, all from pictures the game already has.
-/// Plays a dance step's extra: "swing" and an eighth in a hammock, "tick", "dust", "money", "stride" to walk on, "stride back" to where the dance began, "stride on" in a line of people, "stride slow" in twice the time, or "stride away" backwards; "push on" with a load and "bump" it, or "surf" over a crowd.
+/// Plays a dance step's extra: "swing" and an eighth in a hammock, "tick", "dust", "money", "stride" to walk on, "stride back" to where the dance began, "stride on" in a line of people, "stride slow" in twice the time, or "stride away" backwards; "push on" with a load and "bump" it, or "hoist" onto the hands of a crowd, "surf" over them and "surf off".
 /obj/effect/dance_rig/proc/dance_cue(cue)
 	if (copytext(cue, 1, 6) == "swing")
 		swing_hammock(text2num(copytext(cue, 7)))
@@ -492,8 +492,12 @@
 			push_on(2 * beat)
 		if ("bump")
 			bump_load()
+		if ("hoist")
+			surf_up(2 * beat)
 		if ("surf")
 			surf_on(2 * beat)
+		if ("surf off")
+			stride(2 * beat)
 		if ("tick")
 			for (var/obj/effect/dance_rig/R in rigs())
 				R.dance_puff("<span style='font-size:9px;color:#7dff7a;-dm-text-outline:1px #103010'><b>&#10003;</b></span>", 8, 22, 0, 6, 8)

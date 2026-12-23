@@ -22,10 +22,13 @@
 	area = /area
 	visibility = 0
 
+// The two lands of two_lands_probe.dm ask each other over loopback.
+#ifndef HAUL_KEEP_PORT
 /world/OpenPort(port)
 	if (port == "none")
 		return ..()
 	return FALSE
+#endif
 
 /obj/map_metadata/haul_probe/New()
 	map = src
@@ -222,7 +225,9 @@ var/turf/haul_far_at
 	haul_check(one.state == CONTRACT_TAKEN && two.state == CONTRACT_TAKEN && length(W.away_errand_aboard(haul_built)) == 2, "two bales are taken and lie on the truck")
 
 /world/New()
+	#ifndef HAUL_KEEP_PORT
 	OpenPort("none")
+	#endif
 	try
 		GLOB.all_observable_events = list()
 		GLOB.moved_event = new

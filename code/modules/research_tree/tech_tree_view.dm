@@ -11,7 +11,7 @@
 	var/tmp/tech_tree_focus_seq = 0
 
 /datum/topic_state/tech_tree/can_use_topic(var/src_object, var/mob/user)
-	if (!ishuman(user) || !user.client || user.stat == DEAD || !map || !map.recipe_knowledge_enabled())
+	if (!ishuman(user) || !nano_viewer_present(user) || user.stat == DEAD || !map || !map.recipe_knowledge_enabled())
 		return STATUS_CLOSE
 	return STATUS_INTERACTIVE
 
@@ -26,18 +26,19 @@
 // Open (or refresh) the tree for H, jumping to node_id when one is given.
 /// Opens the tech tree for H, optionally focused on node_id. Returns TRUE when it was shown.
 /datum/tech_tree_view/proc/show(mob/living/human/H, node_id = "")
-	if (!istype(H) || !H.client || tech_tree_state.can_use_topic(src, H) != STATUS_INTERACTIVE)
+	if (!istype(H) || tech_tree_state.can_use_topic(src, H) != STATUS_INTERACTIVE)
 		return FALSE
 	var/datum/research_node/N = node_id ? get_research_node(node_id) : null
-	H.client.tech_tree_focus = N && !research_node_dormant(N) ? "[node_id]" : ""
-	if (length(H.client.tech_tree_focus))
-		H.client.tech_tree_focus_seq++
+	if (H.client)
+		H.client.tech_tree_focus = N && !research_node_dormant(N) ? "[node_id]" : ""
+		if (length(H.client.tech_tree_focus))
+			H.client.tech_tree_focus_seq++
 	ui_interact(H)
 	return TRUE
 
 /datum/tech_tree_view/ui_interact(mob/user, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = TRUE, var/datum/nanoui/master_ui = null, var/datum/topic_state/state = null)
 	var/mob/living/human/H = user
-	if (!istype(H) || !H.client)
+	if (!istype(H) || !nano_viewer_present(H))
 		return
 	var/list/data = tree_data(H)
 	if (!data)
