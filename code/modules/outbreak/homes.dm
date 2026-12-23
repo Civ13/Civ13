@@ -46,6 +46,38 @@
 			return list(D, plan[2], plan[3])
 	return null
 
+// How a house or shop looks from the side on a tilted screen: kinds of building = list of list(material, colours).
+var/global/list/outbreak_wall_looks = null // lazy
+
+/// Returns the materials and paints a building of this kind may have on its outer walls.
+/proc/outbreak_wall_looks(kind)
+	LAZYINITLIST(outbreak_wall_looks)
+	if (!outbreak_wall_looks.len)
+		var/list/siding = list("siding", list("#d2ccbd", "#b4bfc6", "#bcc6b4", "#d8d5cd", "#c2ae92", "#a9b0a6", "#c9b9a4"))
+		var/list/brick = list("brick", list("#94604c", "#835444", "#a37459", "#8d6a58"))
+		var/list/render = list("render", list("#bdb3a0", "#a8a59c", "#b59f86"))
+		var/list/blocks = list("blocks", list("#9a9a94", "#8b9094", "#a59f93"))
+		outbreak_wall_looks["house"] = list(siding, siding, brick)
+		outbreak_wall_looks["apartment"] = list(brick, brick, render)
+		outbreak_wall_looks["church"] = list(siding, brick)
+		outbreak_wall_looks["other"] = list(brick, render, blocks)
+	return outbreak_wall_looks[kind] || outbreak_wall_looks["other"]
+
+/datum/ground_source/outbreak/wall_style(x, y)
+	var/list/found = building_at(x, y)
+	if (!found)
+		return null
+	var/datum/zombie_city_building/D = found[1]
+	if (!D.look)
+		var/number = ground_hash(seed, found[2] + D.x1, found[3] + D.y1, 93)
+		var/list/looks = outbreak_wall_looks(D.kind)
+		var/list/outside = looks[number % looks.len + 1]
+		var/list/paints = outside[2]
+		var/list/inside = list("#c9c0ae", "#b9c0b8", "#bcb8c0", "#c8b8a6", "#c4c4bc")
+		var/list/roofs = list("#4c4743", "#5d4d41", "#50565a", "#6a463c")
+		D.look = list(outside[1], paints[round(number / 7) % paints.len + 1], "render", inside[round(number / 61) % inside.len + 1], roofs[round(number / 311) % roofs.len + 1])
+	return D.look
+
 /// Returns the number cut into the keys of the building whose plan begins at x0, y0.
 /datum/ground_source/outbreak/proc/key_code(datum/zombie_city_building/D, x0, y0)
 	return 100000 + ground_hash(seed, x0 + D.x1, y0 + D.y1, 90) * 13

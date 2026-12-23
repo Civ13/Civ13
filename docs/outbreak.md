@@ -153,6 +153,12 @@ What the days do to the county. Nearly all of it is worked out from the seed and
 
 The host sets when the mains stop, how the dead grow and return, and whether events happen (Admin > Outbreak Settings).
 
+## The view
+
+The mode is made to be played in 2.5D: everybody starts in the [Tilted View](tilted-view.md) (`tilted_view` on the map) and can
+turn it off with **OOC > Tilted View**. What a building is built of inside and out comes from its kind (`outbreak_wall_looks()` in
+`homes.dm`).
+
 ## The world
 
 `outbreak()` returns the running world, or null on any other map. `days()` is how many game days it has run, two real
@@ -165,5 +171,5 @@ as `.bad`. A restart writes the ground, the people and the world, and says so wh
     python3 tests/outbreak/run.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
 
 `county` checks the towns, roads and starting places and that untouched ground writes nothing; `people` checks leaving,
-returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `survivors` checks trades, condition, sleep, books, clothes and salvage; `decline` checks power, water, generators, growth, fire, weather and events; `cars` checks the county's cars, keys, driving, alarms and that they come back; `hits` checks what a vehicle does to who it hits. `look` and `look_cars` are for a real client: they wait for a player and turn the tilted view. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
+returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `survivors` checks trades, condition, sleep, books, clothes and salvage; `decline` checks power, water, generators, growth, fire, weather and events; `cars` checks the county's cars, keys, driving, alarms and that they come back; `hits` checks what a vehicle does to who it hits. `look`, `look_cars` and `look_walls` are for a real client: they wait for a player and turn the tilted view. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
 --params draw=1` also writes the middle town as letters.

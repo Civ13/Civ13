@@ -730,6 +730,9 @@
 	desc = "Looks like it has been here for a while."
 	icon = 'icons/obj/vehicles/wip_vehicles.dmi'
 	icon_state = "car_wreck"
+	tilt_icon = 'icons/effects/tilt_wrecks.dmi' // tests/sprites/create_car_wrecks.py
+	tilt_state = "car_wreck"
+	tilt_foot = 60
 	flammable = FALSE
 	not_movable = TRUE
 	anchored = TRUE
@@ -739,16 +742,23 @@
 	bound_height = 64
 /obj/structure/props/car_wreck/alt
 	icon_state = "car_wreck2"
+	tilt_state = "car_wreck2"
 /obj/structure/props/car_wreck/vertical
 	icon_state = "car_wreck_vert"
+	tilt_state = "car_wreck_vert"
 	bound_width = 32
 	bound_height = 96
 /obj/structure/props/car_wreck/van
 	icon_state = "van_wreck"
+	tilt_state = "van_wreck"
 /obj/structure/props/car_wreck/van/alt
 	icon_state = "van_wreck2"
+	tilt_state = "van_wreck2"
 /obj/structure/props/car_wreck/truck
 	icon_state = "truck_wreck"
+	tilt_icon = 'icons/effects/tilt_wrecks_long.dmi'
+	tilt_state = "truck_wreck"
+	tilt_foot = 76
 	bound_width = 128
 	bound_height = 64
 
