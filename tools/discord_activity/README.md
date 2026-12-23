@@ -87,6 +87,9 @@ node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
   `<group root>/discord-app/service.log`.
 - To run it by hand instead, set `"discord_play_agent": true` in the group file.
 
+- `"hotel": "<land id>"` makes this service show Hotel Delphine in that world instead of the game
+  ([docs/hotel.md](../../docs/hotel.md)). It is a prototype and off by default.
+
 ## Set up the Discord application
 
 1. In the [Developer Portal](https://discord.com/developers/applications), open
@@ -100,5 +103,5 @@ node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
 
 `python3 tests/agent_control/test_discord_watch.py` runs the source contracts
 and, where Node is installed,
-`tests/discord_activity/activity.test.mjs`. The
+`tests/discord_activity/activity.test.mjs`. `python3 tests/hotel/test_hotel.py` does the same for the hotel. The
 native checks are in `tests/faction_work_orders/probe.dm`.
