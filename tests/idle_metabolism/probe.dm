@@ -51,6 +51,15 @@
 	var/body_temperature = 310.15
 /obj/structure/bed
 /obj/structure/cross
+// No ground water, so no dry land: thirst follows the map and the weather alone.
+/proc/groundwater_enabled()
+	return FALSE
+/proc/storey_of(atom/A)
+	return 0
+var/season = "SPRING"
+/area
+	var/location
+	var/climate
 /obj/map_metadata
 	var/heat_wave = FALSE
 	var/ID = "plain"
@@ -68,6 +77,8 @@ var/obj/map_metadata/map
 	return probe_incapacitated
 /mob/living/human
 	var/nutrition = 100
+	var/max_nutrition = 600
+	var/calories = 100
 	var/water = 100
 	var/stat = CONSCIOUS
 	var/inducedSSD = FALSE
@@ -90,6 +101,11 @@ var/obj/map_metadata/map
 	return 1
 /mob/living/human/proc/home_rest_hunger_mult()
 	return 1 // Home comforts are not set in this fixture.
+// Nor are faction wards or divine favour.
+/mob/living/human/proc/justice_ward_hunger_m()
+	return 1
+/mob/living/human/proc/divine_favour_hunger_m()
+	return 1
 // Item and target classification is a separate type table (survival_workload.dm).
 /mob/living/human/proc/survival_workload_for(atom/target)
 	return probe_workload
@@ -105,11 +121,15 @@ var/obj/map_metadata/map
 		text2file("FAIL: [label]", "result.txt")
 		shutdown()
 		sleep(100) // shutdown is deferred; do not continue into unrelated assertions.
-/proc/consume(mob/living/human/H, food, drink, label)
+// food: points burned from the calorie store by work. stomach: points the
+// stomach empties by, whatever the work (docs/calories.md).
+/proc/consume(mob/living/human/H, food, drink, label, stomach = 0.5)
+	H.calories = 100
 	H.nutrition = 100
 	H.water = 100
 	H.probe_consume()
-	check(abs((100 - H.nutrition) - food) < 0.00003, "[label] food")
+	check(abs((100 - H.calories) / KCAL_PER_FOOD_POINT - food) < 0.00003, "[label] food")
+	check(abs((100 - H.nutrition) - stomach) < 0.00003, "[label] stomach")
 	check(abs((100 - H.water) - drink) < 0.00003, "[label] water")
 /world/Error(exception/E)
 	text2file("ERROR: [E]", "result.txt")
@@ -153,39 +173,39 @@ var/obj/map_metadata/map
 	H.probe_clock += 600
 	consume(H, 0.005184, 0.005184, "idle after cooldown")
 	H.probe_traits = list("Gigantism")
-	consume(H, 0.0072576, 0.005184, "idle gigantism")
+	consume(H, 0.0072576, 0.005184, "idle gigantism", 0.7)
 	H.probe_traits = list("Dwarfism")
-	consume(H, 0.0041472, 0.005184, "idle dwarfism")
+	consume(H, 0.0041472, 0.005184, "idle dwarfism", 0.4)
 	H.probe_traits = list()
 	H.crab = TRUE
-	consume(H, 0.0041472, 0.01296, "idle crab")
+	consume(H, 0.0041472, 0.01296, "idle crab", 0.4)
 	H.crab = FALSE
 	H.orc = TRUE
-	consume(H, 0.007776, 0.005184, "idle orc")
+	consume(H, 0.007776, 0.005184, "idle orc", 0.75)
 	H.orc = FALSE
 	H.goblin = TRUE
-	consume(H, 0.0041472, 0.005184, "idle goblin")
+	consume(H, 0.0041472, 0.005184, "idle goblin", 0.4)
 	H.goblin = FALSE
 	H.gorillaman = TRUE
 	consume(H, 0.005184, 0.0010368, "idle gorilla")
 	H.gorillaman = FALSE
 	H.droid = TRUE
-	consume(H, 0, 0, "idle droid")
+	consume(H, 0, 0, "idle droid", 0)
 	H.droid = FALSE
 	H.buckled = new /obj/structure/cross
-	consume(H, 0.007776, 0.02592, "idle cross")
+	consume(H, 0.007776, 0.02592, "idle cross", 0.75)
 	H.buckled = new /obj/structure/bed
 	H.stat = UNCONSCIOUS
-	consume(H, 0.0032, 0.0032, "bed sleep")
+	consume(H, 0, 0.0032, "bed sleep", 0.0208333)
 	H.buckled = null
-	consume(H, 0.0032, 0.0032, "asleep off a bed")
+	consume(H, 0, 0.0032, "asleep off a bed", 0.0208333)
 	map.heat_wave = TRUE
-	consume(H, 0.0032, 0.0032, "asleep in heat")
+	consume(H, 0, 0.0032, "asleep in heat", 0.0208333)
 	H.inducedSSD = TRUE
-	consume(H, 0, 0, "SSD")
+	consume(H, 0, 0, "SSD", 0)
 	H.inducedSSD = FALSE
 	H.stat = DEAD
-	consume(H, 0, 0, "dead")
+	consume(H, 0, 0, "dead", 0)
 	map.heat_wave = FALSE
 	H.stat = CONSCIOUS
 	H.probe_inactivity = -1
