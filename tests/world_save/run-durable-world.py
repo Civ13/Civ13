@@ -84,6 +84,17 @@ def current_ci_case(args):
     return (args.profile, mode, args.negative_control) in cases
 
 
+def ownerless_light_failed(root, import_error):
+    """The import stopped on a missing owner inside the light source's constructor."""
+    source = (root / 'code/modules/lighting/lighting_source.dm').read_text(encoding='utf-8')
+    head, constructor = source.split('/datum/light_source/New(', 1)
+    first = head.count('\n') + 1
+    last = first + constructor.split('\n/', 1)[0].count('\n')
+    failed = re.search(r'lighting_source\.dm:(\d+)', import_error)
+    return ('Cannot read null.light_sources' in import_error and failed is not None
+            and first < int(failed.group(1)) <= last)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--byond-bin', type=Path)
@@ -529,7 +540,7 @@ def main():
                     'reclaim-order': 'waiting authenticated client not reclaimed after recovery',
                     'lighting-export': 'runtime atom lighting fields exported',
                     'lighting-legacy': 'legacy lighting graph prevented import',
-                    'lighting-rebuild': 'restored custom light not rebuilt',
+                    'lighting-rebuild': 'lit map floodlight lost its light after reload',
                     'lighting-opacity': 'restored obstruction caches stale',
                     'lighting-view': 'map clearing retired runtime view helper',
                     'lighting-eager': 'untouched corners allocated affecting lists',
@@ -553,7 +564,7 @@ def main():
                 raise RuntimeError('Reclaim ordering control did not reach its intended first failure')
             if args.negative_control == 'lighting-legacy':
                 import_error = result.get('import_error') or ''
-                if 'Cannot read null.light_sources' not in import_error or 'lighting_source.dm:35' not in import_error:
+                if not ownerless_light_failed(root, import_error):
                     raise RuntimeError('Legacy lighting control did not reproduce the ownerless source constructor: ' + import_error)
         elif not result.get('done') or result.get('checks', 0) < (7 if args.lifecycle_shutdown else 19):
             raise RuntimeError('Native integration fixture incomplete: ' + str(result))

@@ -50,6 +50,11 @@ REVIEWED_TABLES = {
 }
 # Reviewed edits after BEFORE to the durable runner's result checks.
 REVIEWED_DURABLE_TAIL = (
+    # The floodlight check now fails first, and the constructor's line is read from the source.
+    ("'lighting-rebuild': 'restored custom light not rebuilt'",
+     "'lighting-rebuild': 'lit map floodlight lost its light after reload'"),
+    ("if 'Cannot read null.light_sources' not in import_error or 'lighting_source.dm:35' not in import_error:",
+     "if not ownerless_light_failed(root, import_error):"),
     ('        # 141 wound assertions plus the generated offline-client startup check.\n',
      '        # 229 wound, limb graft and organ assertions plus the generated offline-client startup check.\n'),
     ("result.get('checks') != 142:", "result.get('checks') != 230:"),
