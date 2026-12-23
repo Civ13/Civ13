@@ -419,6 +419,21 @@ by weakref.
 
 It never shows a real name the character has not learned.
 
+## Safehouse
+
+On streamed ground ([streamed-ground.md](streamed-ground.md)) the **Safehouse** verb (IC tab) and the H key of the
+ROOM page open this display: kind `home`, page HOME, `code/modules/mfd/home_mfd.dm`.
+
+- THIS BUILDING: its size and whether it is unclaimed, yours or someone's. Outsiders never read whose it is.
+  CLAIM (C) takes the whole building, up to 40 tiles a side.
+- YOUR SAFEHOUSE: the way there and roughly how far. GIVE IT UP or LEAVE IT (G) goes out on a second press.
+- WHO LIVES IN YOUR SAFEHOUSE: character names only, never account names or who is online. The keeper, who claimed it,
+  can REMOVE people.
+- PEOPLE BESIDE YOU: the keeper asks in someone within 3 tiles. They accept or decline on their own page.
+
+Nobody lives in two safehouses. A map refuses claims of its own in `/obj/map_metadata/proc/home_refusal()`. A
+safehouse opens and locks no door.
+
 ## Grid control panel
 
 `/obj/structure/grid_panel`, kind `grid`, one page, GRID: a power station's

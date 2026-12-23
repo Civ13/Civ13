@@ -260,6 +260,8 @@
 		var/falloff_range = max(1, light_range)
 		var/list/turf_corners
 		FOR_DVIEW(var/turf/T, light_range, source_turf, INVISIBILITY_LIGHTING)
+			if (streamed_ground && !T.lighting_overlay)
+				streamed_ground.light_tile(T) // ground_daylight.dm
 			if (!T.has_opaque_atom)
 				if (!turf_corners)
 					turf_corners = new/list(4)

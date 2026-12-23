@@ -28,6 +28,9 @@
 		return "#ffffff"
 	if(!root.lighting_overlay && root.needs_fullbright_coverage())
 		return "#ffffff"
+	if(root.plain_daylight())
+		var/list/day = root.plain_daylight_colour()
+		return rgb(255 * day[1], 255 * day[2], 255 * day[3])
 	if(isnull(sample))
 		sample = root_light_mask_snapshot(root, allow_pending)
 	if(!sample)

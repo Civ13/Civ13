@@ -285,7 +285,7 @@ class LightPolicy(unittest.TestCase):
         self.env=environment();self.env.update(INVISIBILITY_LEVEL_TWO=45,istext=lambda x:isinstance(x,str))
         compile_proc(SNAP,'/proc/root_light_mask_snapshot(','root, allow_pending=False',self.env)
         self.f=compile_proc(SNAP,'/proc/root_light_rgb(','root, viewer, allow_pending=False, sample=None',self.env)
-        self.root=N(lighting_overlay=None,needs_fullbright_coverage=lambda:False)
+        self.root=N(lighting_overlay=None,needs_fullbright_coverage=lambda:False,plain_daylight=lambda:False)
         self.viewer=N(see_invisible=25)
         self.env['icon']=lambda *a:(_ for _ in ()).throw(AssertionError('Unexpected icon read'))
     def test_missing_unknown_mask_is_not_white(self):
@@ -295,6 +295,11 @@ class LightPolicy(unittest.TestCase):
         self.assertEqual(self.f(self.root,self.viewer),'#ffffff')
         self.root.needs_fullbright_coverage=lambda:False;self.viewer.see_invisible=45
         self.assertEqual(self.f(self.root,self.viewer),'#ffffff')
+    def test_plain_daylight_needs_no_mask(self):
+        self.env['dm_rgb']=lambda r,g,b:'#%02x%02x%02x'%(int(r),int(g),int(b))
+        self.root.plain_daylight=lambda:True
+        self.root.plain_daylight_colour=lambda:Values([1,.6,.2])
+        self.assertEqual(self.f(self.root,self.viewer),'#ff9933')
     def test_actual_mask_receives_copied_matrix_and_center_sample(self):
         calls=[]
         mask=N(Width=lambda:32,Height=lambda:32,MapColors=lambda *a:calls.append(a),GetPixel=lambda x,y:'#194766' if (x,y)==(16,16) else None)

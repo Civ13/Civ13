@@ -431,6 +431,9 @@ var/global/dug_underground_forming = FALSE
 
 // An unformed cell is rock no one has reached: nothing but a ghost moves in.
 /turf/sky/building/Enter(atom/movable/O, atom/oldloc)
+	// Nor does anything go where streamed ground is not loaded.
+	if (streamed_ground && !isobserver(O))
+		return FALSE
 	if (!isobserver(O) && dug_underground_unformed(src))
 		return FALSE
 	return ..()
@@ -438,6 +441,11 @@ var/global/dug_underground_forming = FALSE
 // Something put straight into unformed rock (a fall, a shaft, an admin) finds
 // a pocket opened around it rather than being sealed in.
 /turf/sky/building/Entered(atom/movable/A)
+	// Put straight onto unloaded streamed ground (an arrival, an admin): the ground comes at once.
+	if (streamed_ground)
+		if (!ground_placing && !region_travel_ignorable(A))
+			streamed_ground.require(x, y)
+		return
 	if (!isobserver(A) && !istype(A, /atom/movable/lighting_overlay) && !istype(A, /atom/movable/lighting_fullbright) && !persistence_save_in_progress && dug_underground_unformed(src))
 		ChangeTurf(/turf/floor/dirt)
 		return
