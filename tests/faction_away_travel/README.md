@@ -11,7 +11,8 @@ agent keeps the real travel record of each crossing. The probe covers the
 officer's order, the player's Travel choice, who may be sent, the walk around a
 wall and over the border, a player who joins on the way, delivery, the receipt
 and deposit, the way to bed, and Travel turned off
-on the way. It takes about a minute. Two live lands and the menus are not covered.
+on the way. It takes about a minute. The menus are not covered; two
+lands that run at once are (below).
 
 `hands_probe.dm` covers full hands and pockets, a locked door on the only way, and
 a land that cannot take a trip. It takes about fifteen seconds.
@@ -26,6 +27,23 @@ Each plays one part of a trip with a truck built from a sheet, on top of
 - `truck_far_probe.dm`: the drive to the far depot, both deliveries and the drive back.
 - `truck_home_probe.dm`: the receipts, parking and the key.
 - `truck_stuck_probe.dm`: a truck that cannot go on, and the rest of the trip on foot.
+
+## Between two running lands
+
+```sh
+python3 tests/faction_away_travel/two_lands.py
+```
+
+Two DreamDaemon worlds run side by side, each with its own transfer agent, and the
+group's coordinator between them (`two_lands_probe.dm`). A member drives a truck out of
+one world into the other, hands two bales in, drives home and settles the receipts. The
+bridge, the region directory, the vehicle lock hand-over and the shared player records
+are the real ones. HTTP to the agent goes through files, since rust_g has no Linux
+library here, and the worlds report saves without writing one. It takes about two and a
+half minutes.
+
+A truck or plane with a key only leaves a land once the group's operator has done the
+one-time lock import in `docs/vehicle-crossing-audit.md`; the test does it at the start.
 
 ## By ship
 

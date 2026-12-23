@@ -31,6 +31,16 @@ Forests and riverbanks hold wild food you can pick by hand. Click a patch with *
 
 Fire morels come up only after a grass fire, some time after the ground has burned, and they do not grow back once picked. Always roast them before eating.
 
+### Searching as you walk
+
+On maps with foraging, **Search As You Walk** in the **Crafting** tab keeps you looking around while you go about your day. Use it again to stop.
+
+- Stones, sticks, wild seeds and mushrooms near you show up with a bright edge. Only you see them. Click one beside you to pick it up.
+- You see things about three tiles away at first. **Farming** or **Hunting** skill raises that to as much as eleven.
+- Darkness, storms and running make you miss things.
+- **Forage nearby** lists the kinds of finds. Pick one there to spot it from further away and other things from less far.
+- Finds lie elsewhere every few hours. Each patch of ground still holds only a few, shared by everybody, so search where nobody has been.
+
 ### Forests
 
 Trees grow close together in forests and stand far apart in open country. Over time ferns, tall grass, bushes and wild forage fill the open ground between trees in a forest, out of sight of players and away from settlements. A tree only blocks you at its trunk, and walking straight into a trunk slides you around it.

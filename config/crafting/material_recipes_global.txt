@@ -2898,6 +2898,8 @@ RECIPE: /material/wood/,gun limber,/obj/structure/closet/crate/cart/limber,20,20
 RECIPE: /material/wood/,seed drill,/obj/structure/closet/crate/cart/seed_drill,20,150,1,1,logistics,0,0,0,8,null
 RECIPE: /material/iron/,reaping machine,/obj/structure/closet/crate/cart/reaper,10,150,1,1,logistics,0,0,0,8,null
 RECIPE: /material/steel/,gang plough,/obj/structure/closet/crate/rover_trailer/gang_plough,12,200,1,1,logistics,0,0,0,8,null
+RECIPE: /material/steel/,car trailer,/obj/structure/closet/crate/rover_trailer/goods,12,200,1,1,logistics,0,0,0,8,null
+RECIPE: /material/steel/,animal trailer,/obj/structure/closet/crate/rover_trailer/goods/livestock,18,220,1,1,logistics,0,0,0,8,null
 RECIPE: /material/steel/,combine harvester,/obj/structure/closet/crate/rover_trailer/combine,30,250,1,1,logistics,0,0,0,8,null
 RECIPE: /material/iron/,steam shovel,/obj/structure/workshop_machine/steam_site/steam_shovel,20,250,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/wood/,wire drawing bench,/obj/structure/workshop_machine/wire_bench,8,150,1,1,economy & production,0,0,0,8,null

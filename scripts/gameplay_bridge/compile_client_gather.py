@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import subprocess
 
-from compile_check import verify_log
+from compile_check import PINNED_BYOND, verify_log
 from prepare_client_gather import prepare
 
 
@@ -20,7 +20,7 @@ def run(root, output, expected, byond_bin):
     if log.stat().st_size > 2097152:
         raise ValueError('compiler log exceeded review bound')
     verify_log(log.read_text(encoding='utf-8', errors='replace'), result.returncode)
-    return {'commit': expected, 'compiler': '516.1681', 'errors': 0, 'warnings': 0,
+    return {'commit': expected, 'compiler': PINNED_BYOND, 'errors': 0, 'warnings': 0,
             'runtime': 'not_run', 'ordinary_client_acceptance': 'not_run'}
 
 

@@ -104,12 +104,12 @@
 	return result
 
 /// Returns TRUE when actor with expected_client can still use the copy machine.
-/proc/paper_document_copy_actor_valid(mob/actor, client/expected_client, atom/machine)
-	return istype(actor) && expected_client && actor.client == expected_client && expected_client.mob == actor && !actor.stat && !actor.restrained() && machine && !machine.gc_destroyed && machine.Adjacent(actor)
+/proc/paper_document_copy_actor_valid(mob/actor, expected_client, atom/machine)
+	return istype(actor) && expected_client && control_session(actor) == expected_client && !actor.stat && !actor.restrained() && machine && !machine.gc_destroyed && machine.Adjacent(actor)
 
 /// Loads paper P from actor into the printing press for copying. Returns TRUE on success.
 /obj/structure/printingpress/proc/insert_copy_paper(obj/item/weapon/paper/P, mob/actor)
-	var/client/expected_client = actor ? actor.client : null
+	var/expected_client = control_session(actor)
 	if (src.copying || !istype(actor, /mob/living) || !paper_document_copy_actor_valid(actor, expected_client, src) || !P || P.loc != actor || actor.get_active_hand() != P || !islist(src.base) || !islist(src.copy))
 		return FALSE
 	var/list/snapshot = paper_document_copy_snapshot(P)
@@ -185,7 +185,7 @@
 
 /// Prints a copy of the loaded paper document for actor. Returns TRUE on success.
 /obj/structure/printingpress/proc/copy_paper_document(mob/actor)
-	var/client/expected_client = actor ? actor.client : null
+	var/expected_client = control_session(actor)
 	if (src.copying || !paper_document_copy_actor_valid(actor, expected_client, src) || !islist(src.base) || !islist(src.copy) || src.base.len != 1 || src.copy.len != 1)
 		return FALSE
 	var/obj/item/weapon/paper/original = src.base[1]
@@ -244,7 +244,7 @@
 // Prepare every output first; a failed receiver/source check retains the letter.
 /// Sends a copy of paper original from actor through the mailbox. Returns TRUE on success.
 /obj/structure/mailbox/proc/copy_paper_delivery(obj/item/weapon/paper/original, mob/actor)
-	var/client/expected_client = actor ? actor.client : null
+	var/expected_client = control_session(actor)
 	if (src.receive_only || !paper_document_copy_actor_valid(actor, expected_client, src) || !original || original.loc != actor)
 		return FALSE
 	var/list/snapshot = paper_document_copy_snapshot(original)

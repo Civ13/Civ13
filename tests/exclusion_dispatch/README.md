@@ -76,7 +76,7 @@ The same comparisons and negative controls remain. Offline source-CLI tests need
 an explicit immutable `CI_BASE`; actual Actions runs retain their event identities.
 No fixture file can replace the live runner's independent base/head comparison.
 
-The selected Linux lane uses `run-ci-current.py`, an explicit 516.1688 entry
+The selected Linux lane uses `run-ci-current.py`, an explicit 516.1693 entry
 point. Admission and each pre-compiler/pre-daemon/post-daemon boundary verify the
 existing pinned Linux archive and four installed members through
 `scripts/byond_runtime.py`; loader injection is refused and native children bind
@@ -103,7 +103,7 @@ under whole-file equality. The probe corpus now covers the three snow runtime
 fields and persistence_zone_id; omission controls require each independently.
 Historical list/switch comparisons and previous rejected evidence remain.
 Historical exclusion, startup and lighting runners retain their strict 516.1681
-contracts; current master defaults to 516.1688. The selected lighting CI lane now
+contracts; master then defaulted to 516.1688. The selected lighting CI lane now
 uses a separate archive/member-verified current runner. This does not migrate the
 exclusion native lane or accept historical results for new source. Offline source
 checks are not native acceptance.

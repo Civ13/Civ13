@@ -1107,9 +1107,9 @@
 		rows += list(list("name" = html_encode(L.name), "prefix" = "not yet speakable", "description" = "[language_level_name(score)], [round(score)]%. Keep listening to people who speak it.", "is_default" = FALSE))
 	return rows
 
-/// Opens the known-languages window for this mob if it has a client.
+/// Opens the known-languages window for this mob if a player or agent controls it.
 /mob/proc/show_known_languages()
-	if (!client)
+	if (!nano_viewer_present(src))
 		return
 	var/mob/user = src
 	var/ui_key = "known_languages"

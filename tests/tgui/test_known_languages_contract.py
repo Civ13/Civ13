@@ -33,7 +33,7 @@ class KnownLanguagesContract(unittest.TestCase):
 
     def test_owner_only_read_only_state_preserves_observer_access(self):
         state = (ROOT / 'code/modules/nano/interaction/self.dm').read_text().split('/datum/topic_state/self_read_only/can_use_topic', 1)[1]
-        self.assertIn('src_object != user || !user || !user.client', state)
+        self.assertIn('src_object != user || !user || !nano_viewer_present(user)', state)
         self.assertIn('return STATUS_CLOSE', state)
         self.assertIn('return STATUS_UPDATE', state)
         self.assertNotIn('shared_nano_interaction', state)

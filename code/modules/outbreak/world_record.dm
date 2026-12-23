@@ -99,6 +99,8 @@
 	work_foul_air()
 	work_condition()
 	work_events()
+	work_animals()
+	work_signs()
 	if (world.time > next_write)
 		write_world()
 

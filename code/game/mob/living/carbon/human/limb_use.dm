@@ -3,7 +3,8 @@
 // (the movements: limb_everyday.dm, limb_fight.dm; the engine: limb_acts.dm).
 //
 // A held thing says how it is used with use_act, and a thing that stands about how
-// it is touched with touch_act. A new book or lever that sits under one of the
+// it is touched with touch_act (furniture, with the side it is used from:
+// code/game/objects/furniture_use.dm). A new book that sits under one of the
 // types below moves its user right with nothing added here.
 
 /obj
@@ -16,49 +17,6 @@
 	var/use_act = null
 	/// How long the end of that movement is kept up, in tenths of a second. 0 for a single movement.
 	var/use_hold = 0
-
-// Not touched by hand, or they start a movement of their own.
-/obj/effect/touch_act = null
-/obj/covers/touch_act = null
-/obj/structure/simple_door/touch_act = null
-/obj/structure/window/touch_act = null
-/obj/structure/bed/touch_act = null
-/obj/structure/multiz/touch_act = null
-/obj/structure/closet/touch_act = "open door"
-/obj/structure/curtain/touch_act = "open door"
-
-/obj/machinery/conveyor_switch/touch_act = "pull lever"
-/obj/structure/boat_spawn_lever/touch_act = "pull lever"
-/obj/structure/castle_trap_lever/touch_act = "pull lever"
-/obj/structure/castle_winch/touch_act = "pull lever"
-/obj/structure/cellar_pump/touch_act = "pull lever"
-/obj/structure/gem_lever/touch_act = "pull lever"
-/obj/structure/mechanism/lever/touch_act = "pull lever"
-/obj/structure/moldymen_lever/touch_act = "pull lever"
-/obj/structure/train_lever/touch_act = "pull lever"
-/obj/structure/train_hopper_lever/touch_act = "pull lever"
-/obj/structure/vessel_lever/touch_act = "pull lever"
-/obj/structure/voyage/lever/touch_act = "pull lever"
-/obj/structure/vehicle_lever_board/touch_act = "pull lever"
-/obj/structure/gatecontrol/touch_act = "pull lever"
-/obj/structure/fluid_pipe/valve/touch_act = "pull lever"
-/obj/structure/train_tank_valve/touch_act = "pull lever"
-/obj/structure/strait_winch/touch_act = "pull lever"
-/obj/structure/power_protection/line_switch/touch_act = "pull lever"
-
-/obj/structure/button/touch_act = "press"
-/obj/structure/elevator_button/touch_act = "press"
-/obj/structure/lift_call/touch_act = "press"
-/obj/structure/light_switch/touch_act = "press"
-/obj/structure/computer/touch_act = "press"
-/obj/structure/modular_computer/touch_act = "press"
-/obj/structure/airlock_panel/touch_act = "press"
-/obj/structure/grid_panel/touch_act = "press"
-/obj/structure/vending/touch_act = "press"
-/obj/structure/telecom/touch_act = "press"
-/obj/structure/radar_station/touch_act = "press"
-/obj/structure/postwar_appliance/touch_act = "press"
-/obj/structure/smart_sensor/touch_act = "press"
 
 /obj/item/bank_paper/use_act = "read"
 /obj/item/breeders_notebook/use_act = "read"
@@ -157,7 +115,7 @@
 	if (istype(thing, /mob/living/simple_animal))
 		return a_intent == I_HELP && limb_act("reach")
 	var/obj/O = thing
-	return istype(O) && O.touch_act && limb_act(O.touch_act)
+	return istype(O) && limb_at(O, O.touch_act)
 
 /// Returns TRUE for the left hand when a gesture is better made with that: the right one is full and the left one is not.
 /mob/living/human/proc/limb_free_hand()
@@ -276,6 +234,10 @@
 	if (limb_afloat())
 		limb_act("tread")
 		return
+	for (var/obj/structure/fire in storey_contents(get_step(src, limb_facing(dir)), src))
+		if (fire.warms_hands() && prob(60))
+			limb_act("warm hands")
+			return
 	if (bodytemperature < 283 && prob(50))
 		limb_act("shiver")
 		return

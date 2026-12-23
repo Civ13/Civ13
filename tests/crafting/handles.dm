@@ -145,7 +145,7 @@ var/handle_ci_retired = 0
 	C.before_stock = 1
 	C.craft()
 	handle_ci_expect(C.unchanged(), "insufficient materials preserve selected handle")
-	for (var/restriction in list("canremove", "nodrop", "ground", "foreign", "loose", "nested", "nested twice"))
+	for (var/restriction in list("canremove", "nodrop", "ground", "foreign", "loose", "nested twice"))
 		C = new
 		if (restriction == "canremove") C.handle.canremove = FALSE
 		if (restriction == "nodrop") C.handle.nodrop = TRUE
@@ -155,15 +155,20 @@ var/handle_ci_retired = 0
 			C.handle.loc = foreign
 			foreign.back = C.handle
 		if (restriction == "loose") C.actor.back = null
-		if (restriction == "nested" || restriction == "nested twice")
+		if (restriction == "nested twice")
 			var/obj/item/weapon/storage/container = new(C.actor)
 			C.actor.back = container
-			C.handle.loc = container
-			if (restriction == "nested twice")
-				var/obj/item/weapon/storage/inner = new(container)
-				C.handle.loc = inner
+			var/obj/item/weapon/storage/inner = new(container)
+			C.handle.loc = inner
 		C.craft()
 		handle_ci_expect(C.stock.amount == C.before_stock && handle_ci_outputs(C.recipe.result_type) == C.before_output && handle_ci_retired == C.before_retired, "reject inaccessible ingredient: [restriction]")
+	// A handle right inside a worn container is within reach and is used up.
+	C = new
+	var/obj/item/weapon/storage/pack = new(C.actor)
+	C.actor.back = pack
+	C.handle.loc = pack
+	C.craft()
+	handle_ci_expect(C.stock.amount < C.before_stock && handle_ci_outputs(C.recipe.result_type) == C.before_output + 1 && QDELETED(C.handle), "a handle in a worn container is accepted")
 	// Actual waits exercise cancellation and late ingredient revalidation.
 	C = new("stone rammer", slot_back, 4)
 	spawn(1)
@@ -219,7 +224,7 @@ var/handle_ci_retired = 0
 	C.actor.back = null
 	C.handle.loc = T
 	handle_lines = handle_guard.describe_lines(C.actor, C.recipe)
-	handle_ci_expect(handle_lines && !handle_lines[1]["met"] && craft_guard_refusal(C.actor, C.recipe, CRAFT_GUARD_MENU) == "Needs a wood handle held or worn" && !C.stock.recipe_makeable_now(C.actor, C.recipe), "window keeps a handle recipe out of Ready without a handle")
+	handle_ci_expect(handle_lines && !handle_lines[1]["met"] && craft_guard_refusal(C.actor, C.recipe, CRAFT_GUARD_MENU) == "Needs a wood handle held, worn or in storage beside you" && !C.stock.recipe_makeable_now(C.actor, C.recipe), "window keeps a handle recipe out of Ready without a handle")
 	var/datum/stack_recipe/plain_recipe = new("chisel", /obj/item/weapon/chisel, 8, 1, 1, 0, FALSE, TRUE, null)
 	handle_ci_expect(!recipe_needs_crafting_handle("chisel") && !handle_guard.describe_lines(C.actor, plain_recipe) && isnull(handle_guard.refusal(C.actor, plain_recipe, CRAFT_GUARD_MENU)), "plain recipe lists no handle")
 	handle_ci_expect(!recipe_needs_crafting_handle("wood spear") && !recipe_needs_crafting_handle("sandstone pickaxe mold") && !recipe_needs_crafting_handle("hammer") && !recipe_needs_crafting_handle("hoe") && !recipe_needs_crafting_handle("steam shovel"), "wooden tools, molds and the steam shovel need no handle")

@@ -122,9 +122,34 @@
       "\tunregister_living_mob(src)"
     ],
     [
+      "code/game/mob/language/daughter.dm",
+      "/proc/language_split_ready_notice(nation, datum/language/L)",
+      "\tfor (var/mob/living/human/H in living_mob_list)"
+    ],
+    [
+      "code/game/mob/language/daughter.dm",
+      "/proc/split_language(key, name)",
+      "\tfor (var/mob/living/human/H in living_mob_list)"
+    ],
+    [
+      "code/game/mob/language/drift.dm",
+      "/proc/language_community_natives(faction, datum/language/L)",
+      "\tfor (var/mob/living/human/H in living_mob_list)"
+    ],
+    [
       "code/game/mob/living/carbon/human/announcer.dm",
       "/mob/living/human/announcer/New(var/new_loc, var/new_species = null)",
       "\tunregister_living_mob(src)"
+    ],
+    [
+      "code/game/mob/living/carbon/human/peoples_blend.dm",
+      "/proc/blend_people(key, name, meaning = null)",
+      "\tfor (var/mob/living/human/H in living_mob_list)"
+    ],
+    [
+      "code/game/mob/living/carbon/human/peoples_split.dm",
+      "/proc/people_split_ready_notice(nation, id, text = null)",
+      "\tfor (var/mob/living/human/H in living_mob_list)"
     ],
     [
       "code/game/mob/living/carbon/human/resuscitation.dm",
@@ -153,7 +178,7 @@
     ],
     [
       "code/game/mob/mob_movement.dm",
-      "/client/Move(n, direct, ordinal = FALSE, fine_step = FALSE)",
+      "/client/Move(n, direct, ordinal = FALSE, fine_step = FALSE, human_input = TRUE)",
       "\t\t\t\tfor (var/mob/living/simple_animal/complex_animal/C in living_complex_animal_list)"
     ],
     [
@@ -182,6 +207,11 @@
       "\t\t\t\t\tunregister_living_mob(O)"
     ],
     [
+      "code/modules/admin/verbs/origin_languages.dm",
+      "/client/proc/cmd_admin_force_language_split()",
+      "\tfor (var/mob/living/human/H in living_mob_list)"
+    ],
+    [
       "code/modules/ecology/ecology_spawning.dm",
       "/datum/ecology_species/proc/population()",
       "\tfor (var/mob/living/simple_animal/A in living_mob_list)"
@@ -189,6 +219,21 @@
     [
       "code/modules/ecology/ecology_spawning.dm",
       "/datum/ecology_spawner/proc/census()",
+      "\tfor (var/mob/living/simple_animal/A in living_mob_list)"
+    ],
+    [
+      "code/modules/ecology/land_wildlife.dm",
+      "/datum/on_demand_population/land_wildlife/proc/adopt_standing_wildlife()",
+      "\tfor (var/mob/living/simple_animal/A in living_mob_list)"
+    ],
+    [
+      "code/modules/ecology/on_demand_spawning.dm",
+      "/datum/on_demand_population/proc/cycle(list/visitors = null)",
+      "\tfor (var/mob/living/A in living_mob_list)"
+    ],
+    [
+      "code/modules/multiz/storey_cave_fauna.dm",
+      "/datum/on_demand_population/cave_fauna/cycle(list/visitors = null)",
       "\tfor (var/mob/living/simple_animal/A in living_mob_list)"
     ],
     [

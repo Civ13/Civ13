@@ -34,6 +34,22 @@
 		if (car.z == user.z && !storey_out_of_reach(user, car))
 			. = min(., get_dist(user, car))
 
+/// Everything of this car that can be serviced by hand: its sections and the decks and sides of a platform car.
+/obj/structure/trains/proc/service_parts()
+	. = list()
+	for (var/obj/structure/trains/S in service_sections())
+		. += S
+		var/obj/structure/trains/platform/P = S
+		if (istype(P))
+			. += P.deck_parts
+
+/// Returns TRUE when user can put a hand on this car, from the ground beside it or aboard.
+/obj/structure/trains/proc/service_in_reach(mob/user)
+	for (var/atom/movable/part as anything in service_parts())
+		if (user.Adjacent(part))
+			return TRUE
+	return FALSE
+
 /obj/structure/trains/verb/inspect_train()
 	set category = null
 	set name = "Inspect train"
@@ -205,6 +221,8 @@
 	if (B)
 		. += B
 	. |= worker.get_contents()
+	if (worker.repair_goods)
+		. |= worker.repair_goods // planning a repair from the stockpiles (faction_away_repairs.dm)
 	if (!train)
 		return
 	for (var/obj/structure/trains/car in train_consist_list(train.train_head()))
@@ -229,6 +247,16 @@
 		if (train_overhaul_parts(S))
 			return S
 	return null
+
+/// Walks the worker to the nearest side of car. Returns TRUE when it is in reach.
+/datum/vehicle_jobs/train/proc/reach_car(obj/structure/trains/car)
+	if (!worker || car.service_in_reach(worker))
+		return !!worker
+	var/atom/movable/nearest
+	for (var/atom/movable/part as anything in car.service_parts())
+		if (!nearest || get_dist(worker, part) < get_dist(worker, nearest))
+			nearest = part
+	return reach(nearest) || car.service_in_reach(worker)
 
 /datum/vehicle_jobs/train/missing(list/job)
 	var/obj/structure/trains/car = job[2]
@@ -287,7 +315,7 @@
 		if (!reach_tile(C.firebox_tile()))
 			to_chat(worker, SPAN_WARNING("You can't get to the firebox door of \the [car]."))
 			return FALSE
-	else if (!reach(car))
+	else if (!reach_car(car))
 		to_chat(worker, SPAN_WARNING("You can't reach \the [car]."))
 		return FALSE
 	if (job[1] == "washout")

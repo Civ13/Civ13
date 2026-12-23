@@ -125,7 +125,7 @@
 		if (swapped)
 			H.swap_hand()
 		usr = H
-		I.attack_hand(H)
+		H.use_by_hand(I)
 		if (swapped)
 			H.swap_hand() // wood orders need the axe back in the active hand
 		if (generation != queue_generation || !current())

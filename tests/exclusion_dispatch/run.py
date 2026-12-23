@@ -69,6 +69,15 @@ for variant, text in [('baseline', old), ('candidate', current)]:
             adapted_root = root.replace('\treturn ', '\tparent_trace += "root"\n\tif(mutate_parent) value++\n\treturn ')
         source += (adapted_root + '\n' + hooks + '\n' + inherited).replace('persistence_runtime_var', suffix) + '\n'
     saved = re.search(r'^/datum/proc/get_saved_vars\(\)\n[\s\S]*?(?=^// The composite)', text, re.M).group()
+    if 'persistence_declared_tmp(' in root:  # Older fixture snapshots predate it.
+        saved += '\n' + re.search(r'^var/global/list/persistence_builtin_tmp_vars\b[^\n]*\n', text, re.M).group()
+        saved += proc(text, '/proc/persistence_builtin_tmp_vars_table()') + proc(text, '/proc/persistence_declared_tmp(datum/D, key)')
+    # Each variant keeps its own helpers, tables and flags beside the saved-field walk.
+    for name in re.findall(r'^(?:/datum)?/proc/(\w+)\(|^var/global/(?:list/)?(\w+)', saved, re.M):
+        name = name[0] or name[1]
+        if name != 'get_saved_vars':
+            saved = re.sub(r'\b' + name + r'\b', variant + '_' + name, saved)
+            source = re.sub(r'\b' + name + r'\b', variant + '_' + name, source)
     source += saved.replace('get_saved_vars', variant + '_saved').replace('persistence_runtime_var', variant + '_runtime')
     source += proc(text, '/turf/floor/dirt/get_saved_vars()').replace('get_saved_vars', variant + '_saved') + '\n'
 

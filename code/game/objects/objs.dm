@@ -122,6 +122,9 @@
 /// Records that user used this object's window.
 /obj/proc/CouldUseTopic(var/mob/user)
 	user.AddTopicPrint(src)
+	if (ishuman(user))
+		var/mob/living/human/H = user
+		H.limb_window(src) // furniture_use.dm
 
 /// Records this mob's hidden print on target.
 /mob/proc/AddTopicPrint(var/obj/target)

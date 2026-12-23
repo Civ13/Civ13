@@ -17,7 +17,7 @@ class ReligionListContract(unittest.TestCase):
         for marker in ('set name = "Check Religion List"', 'set category = "Faction"', 'set src = usr', 'usr != src'):
             self.assertIn(marker, VERB)
         self.assertLess(VERB.index('usr != src'), VERB.index('show_religion_list()'))
-        self.assertIn('if (!client || !map || !map.civilizations)', OPEN)
+        self.assertIn('if (!nano_viewer_present(src) || !map || !map.civilizations)', OPEN)
         self.assertLess(OPEN.index('!map.civilizations'), OPEN.index('for (var/rel in R)'))
 
     def test_transmits_only_public_names_traditions_and_member_counts_largest_first(self):

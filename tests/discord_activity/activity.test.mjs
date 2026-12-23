@@ -2,7 +2,7 @@
 // no byond-devtools: its two files are stand-ins here.
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
-import { copyFile, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, rm, symlink, writeFile, readFile } from 'node:fs/promises';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -55,7 +55,7 @@ before(async () => {
         const packet = kept.subarray(0, 4 + kept.readUInt16BE(2)), query = new URLSearchParams(packet.subarray(10, -1).toString('latin1')), args = JSON.parse(query.get('args'));
         kept = kept.subarray(packet.length);
         asked.push({ agent: query.get('agent'), token: query.get('token'), action: query.get('action'), args, swift: query.get('swift') });
-        socket.write(reply(answer(args, query.get('action'))));
+        Promise.resolve(answer(args, query.get('action'))).then(said => socket.write(reply(said)));
       }
     });
   });
@@ -66,6 +66,19 @@ before(async () => {
 });
 beforeEach(async () => { asked = []; answer = () => whole(scene()); app.viewers.clear(); await status({ gaia: { state: 'awake', port: world.address().port }, sleepy: { state: 'asleep', port: 1 } }); });
 after(async () => { app.server.closeAllConnections(); worlds.forEach(s => s.destroy()); app.server.close(); world.close(); await rm(root, { recursive: true, force: true }); });
+
+test('an answer the game takes its time over never reaches someone else', async () => {
+  const game = new Game(root), port = world.address().port;
+  let free;
+  const late = new Promise(done => free = done);
+  answer = args => args.op === 'start' ? late.then(() => ({ ok: 1, result: { said: 'start' } })) : { ok: 1, result: { said: args.op } };
+  await game.play(port, { op: 'menu' });
+  const start = game.play(port, { op: 'start' });
+  const rest = await Promise.all(['a', 'b', 'c'].map(op => game.play(port, { op })));
+  assert.deepEqual(rest.map(r => r.said), ['a', 'b', 'c']);
+  free();
+  assert.equal((await start).said, 'start');
+});
 
 test('only a visitor Discord vouches for gets past the page', async () => {
   assert.equal((await fetch(base + '/')).status, 200);
@@ -357,6 +370,31 @@ test('a world that refuses the login is asked once, however many people are wait
 test("a planner page keeps no script that Discord's page rules would block", () => {
   const page = pageForApp('<html><head></head><body><script>a();</script><script type="text/javascript">b();</script></body></html>', 'SHIP');
   assert.deepEqual(page.match(/<script[^>]*>/gi), ['<script src="/page-shim.js">', '<script src="/plan-page.js">', '<script type="text/game">', '<script type="text/game">']);
+});
+
+test('every key means one thing, the game knows it, and other keyboards reach it too', async () => {
+  const { ACTIONS, PAGE, meaning, shown } = await import('../../tools/discord_activity/public/keys.js');
+  const game = await readFile(new URL('../../code/modules/agent_control/agent_discord_play.dm', import.meta.url), 'utf8'), press = game.split('/proc/press(key)')[1].split('\n/')[0];
+  const keys = [...ACTIONS, ...PAGE].map(a => a.key);
+  assert.equal(new Set(keys).size, keys.length);
+  for (const { id } of ACTIONS) assert.ok(press.includes(`"${id}"`), id);
+  for (const zone of '1234568') assert.ok(press.includes(`"zone${zone}"`), zone);
+  assert.deepEqual(meaning({ key: 'W', code: 'KeyW', shiftKey: true }), { walk: 1 });
+  assert.deepEqual(meaning({ key: '<', code: 'Comma', shiftKey: true }), { press: 'crouch' });
+  assert.deepEqual(meaning({ key: ',', code: 'Comma' }), { press: 'prone' });
+  assert.deepEqual(meaning({ key: '&', code: 'Digit1' }), { press: 'help' });
+  assert.deepEqual(meaning({ key: '/', code: 'Digit7', shiftKey: true }), { page: 'command' });
+  assert.deepEqual(meaning({ key: '8', code: 'Numpad8' }), { press: 'zone8' });
+  assert.deepEqual(meaning({ key: 'b', code: 'KeyB', ctrlKey: true }), { press: 'resist' });
+  assert.equal(meaning({ key: 'c', code: 'KeyC', ctrlKey: true }), null); // copying stays copying
+  assert.equal(meaning({ key: 'Tab', code: 'Tab', shiftKey: true }), null);
+  assert.equal(shown('shift+c'), '⇧C');
+});
+
+test('commands are sorted by what they are for, and none is lost', async () => {
+  const { topics } = await import('../../tools/discord_activity/public/commands.js');
+  const sorted = topics({ IC: { whisper: 'Whisper', pray: 'Pray', brand_new: 'Brand New' }, Rocketry: { launch: 'Launch' } });
+  assert.deepEqual(sorted.map(([topic, rows]) => [topic, rows.map(row => row.name)]), [['Talk and people', ['Pray', 'Whisper']], ['Other', ['Brand New']], ['Rocketry', ['Launch']]]);
 });
 
 test('a typed command finds the one meant, and say and me speak as in the game', async () => {

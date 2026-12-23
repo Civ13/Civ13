@@ -1,15 +1,13 @@
 // Playing the character shown: clicks, keys, the right-click menu, chat, questions and the game's
 // windows. What the player does goes to the game in order; what the game says comes with the frames.
 import { VIEW } from './scene.js';
-import { fitting, spoken } from './commands.js';
+import { choices, chooseByKey, number, tabs } from './choices.js';
+import { fitting, spoken, topics } from './commands.js';
+import { ACTIONS, ALSO, meaning, PAGE, shown } from './keys.js';
 
 const $ = id => document.getElementById(id), canvas = $('view');
 const precise = matchMedia('(pointer: fine)'); // a mouse, not a finger
 const HOLD_MS = 450, WALK_MS = 500, LINES = 400, SLOP = 10;
-const KEYS = { w: 1, arrowup: 1, s: 2, arrowdown: 2, d: 4, arrowright: 4, a: 8, arrowleft: 8 };
-// The game's own keys.
-const PRESS = { q: 'drop', x: 'swap', y: 'use', z: 'use', r: 'throw', e: 'equip', 1: 'help', 2: 'disarm', 3: 'grab', 4: 'harm' };
-const TALK = { t: 'say', f3: 'emote', '/': 'command', enter: 'say' }; // Enter keeps what was chosen
 const el = (tag, props = {}, ...inside) => { const e = Object.assign(document.createElement(tag), props); e.append(...inside); return e; };
 
 let link = null; // {scene, post(body), note(text)}, from app.js
@@ -49,16 +47,44 @@ function walk() {
 }
 function stand() { if (held.size) { held.clear(); walk(); } }
 
-const typing = target => /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || document.querySelector('dialog[open]');
+/** Closes the thing on top. Returns false when nothing was open. */
+function back() {
+  if (!$('menu').hidden) closeMenu();
+  else if (document.body.classList.contains('top-open')) openTop(false);
+  else if (panels.size) { const [name] = [...panels].sort(([, a], [, b]) => b.box.style.zIndex - a.box.style.zIndex)[0]; shut(name); send({ do: 'close', window: name }); }
+  else return false;
+  canvas.focus({ preventScroll: true });
+  return true;
+}
+/** The menu with the other characters, the planners and the way out. */
+function openTop(on) { document.body.classList.toggle('top-open', on); }
+$('open-top').onclick = () => openTop(!document.body.classList.contains('top-open'));
+
+const typing = target => /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName);
+function talk(how) {
+  if (how !== 'chat') $('how').value = how;
+  ways();
+  $('words').focus();
+}
 addEventListener('keydown', event => {
   if (!playing || $('live').hidden) return;
-  if (event.key === 'Escape') { closeMenu(); if (event.target === $('words')) canvas.focus(); return; }
-  if (typing(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
-  const key = event.key.toLowerCase();
-  if (KEYS[key]) { event.preventDefault(); if (!event.repeat) { held.set(event.code, KEYS[key]); walk(); } return; }
-  if (event.repeat || event.target.tagName === 'BUTTON' && (key === 'enter' || key === ' ')) return;
-  if (TALK[key]) { event.preventDefault(); if (key !== 'enter') $('how').value = TALK[key]; ways(); $('words').focus(); return; }
-  if (PRESS[key]) { event.preventDefault(); send({ do: 'press', key: PRESS[key] }); }
+  if (chooseByKey(event)) { event.preventDefault(); return; }
+  if (document.querySelector('dialog[open]')) return;
+  const what = meaning(event);
+  if (what?.page === 'back') {
+    event.preventDefault();
+    if (typing(event.target)) canvas.focus({ preventScroll: true }); else if (!back()) openTop(true);
+    return;
+  }
+  if (!what || typing(event.target)) return;
+  if (event.target.tagName === 'BUTTON' && ['Enter', 'Tab'].includes(event.key)) return;
+  event.preventDefault();
+  if (event.repeat) return;
+  if (what.walk) { held.set(event.code, what.walk); walk(); }
+  else if (what.press) send({ do: 'press', key: what.press });
+  else if (what.page === 'commands') openCommands();
+  else if (what.page === 'keys') openKeys();
+  else talk(what.page);
 });
 addEventListener('keyup', event => { if (held.delete(event.code)) walk(); });
 addEventListener('blur', stand);
@@ -95,6 +121,12 @@ const click = (what, { hit, sx, sy }, event, button) => {
   if (hit) send({ do: what, ...named(hit), button, ix: hit.ix, iy: hit.iy, sx, sy, ...(event.shiftKey && { shift: 1 }), ...(event.ctrlKey && { ctrl: 1 }), ...(event.altKey && { alt: 1 }) });
 };
 
+/** A HUD button's name with the key that does the same. */
+function hinted(name) {
+  const action = ACTIONS.find(a => a.id === name);
+  return action ? `${action.does} (${shown(action.key)})` : name;
+}
+
 let down = null, holding = 0;
 canvas.onpointerdown = event => {
   if (!playing || event.button > 1) return;
@@ -108,7 +140,7 @@ canvas.onpointerdown = event => {
 };
 canvas.onpointermove = event => {
   if (down && Math.hypot(event.clientX - down.at[0], event.clientY - down.at[1]) > SLOP) clearTimeout(holding);
-  if (event.pointerType === 'mouse' && playing) { const { hit } = aim(event); canvas.title = hit?.hud ? hit.name : ''; }
+  if (event.pointerType === 'mouse' && playing) { const { hit } = aim(event); canvas.title = hit?.hud ? hinted(hit.name) : ''; }
 };
 canvas.onpointercancel = () => { clearTimeout(holding); down = null; };
 canvas.onpointerup = event => {
@@ -138,8 +170,7 @@ function place(at) {
   menu.style.left = `${Math.max(4, Math.min(at[0], innerWidth - menu.offsetWidth - 4))}px`;
   menu.style.top = `${Math.max(4, Math.min(at[1], innerHeight - menu.offsetHeight - 4))}px`;
 }
-const command = (text, input) => el('button', { textContent: text, className: 'item', onclick() { closeMenu(); canvas.focus({ preventScroll: true }); send(input); } });
-
+/** Opens the menu of what was pointed at: its commands, and a tab for each other thing on the tile. */
 async function openMenu(aimed) {
   const { hit, at } = aimed;
   if (!hit) return;
@@ -149,42 +180,87 @@ async function openMenu(aimed) {
   if (answer.error) return tell(answer.message);
   // The HUD's own buttons have no menu: for them this is a right click.
   if (!answer.things.length) return click('click', aimed, {}, 'right');
-  const groups = answer.things.map(thing => {
-    const target = named(thing), group = el('details', { name: 'thing', open: answer.things.length === 1 || Boolean(thing.here) });
-    group.append(el('summary', { textContent: thing.name }), ...Object.entries(thing.commands).map(([id, name]) => command(name, { do: 'verb', verb: id, ...target })));
-    group.ontoggle = () => place(at);
-    return group;
-  });
-  // What was pointed at comes first.
-  groups.sort((a, b) => b.open - a.open);
-  $('menu').replaceChildren(...groups);
-  place(at);
-  $('menu').scrollTop = 0;
-  $('menu').querySelector('summary').focus();
+  const things = [], alike = new Map();
+  // What was pointed at comes first, and things that are alike share a tab.
+  for (const thing of answer.things.sort((a, b) => (b.here ?? 0) - (a.here ?? 0))) {
+    const key = JSON.stringify([thing.name, thing.commands]);
+    if (alike.has(key)) alike.get(key).count++; else { things.push(thing); alike.set(key, thing); thing.count = 1; }
+  }
+  const body = document.createElement('div');
+  const pick = i => {
+    const thing = things[i], target = named(thing), rows = Object.entries(thing.commands).filter(([id]) => !thing.me || OWN.has(id));
+    body.replaceChildren(choices([
+      ...rows.map(([id, name]) => ({ text: name, pick() { closeMenu(); canvas.focus({ preventScroll: true }); send({ do: 'verb', verb: id, ...target }); } })),
+      ...(thing.me ? [{ text: 'All commands', pick() { closeMenu(); openCommands(); } }] : []),
+    ]));
+    place(at);
+    if (precise.matches) body.querySelector('button')?.focus();
+  };
+  $('menu').replaceChildren(tabs(things.map(({ name, count }) => count > 1 ? `${name} (${count})` : name), 0, pick), body);
+  pick(0);
 }
-addEventListener('pointerdown', event => { if (!$('menu').hidden && !$('menu').contains(event.target)) closeMenu(); }, true);
+// Of the character's own hundred commands, the few that belong in the menu over them.
+const OWN = new Set(['examinate', 'lay_down', 'body_status', 'open_emote_panel', 'introduce_yourself', 'bathe', 'memory']);
+addEventListener('pointerdown', event => {
+  if (!$('menu').hidden && !$('menu').contains(event.target)) closeMenu();
+  if (!event.target.closest('header, #open-top, #acts')) openTop(false);
+}, true);
 
-$('commands').onclick = async () => {
+function openSheet(title, ...body) {
+  openTop(false);
+  stand();
+  $('choose-title').textContent = title;
+  $('choose-body').replaceChildren(...body);
+  $('choose').showModal();
+}
+
+const USED = 'civ13-commands'; // the ones used last, on this device
+const used = () => { try { return JSON.parse(localStorage.getItem(USED)) ?? []; } catch { return []; } };
+function ran(id) { try { localStorage.setItem(USED, JSON.stringify([id, ...used().filter(other => other !== id)].slice(0, 12))); } catch { /* storage is off: nothing is kept */ } }
+
+/** All of the character's commands by topic, those used last first. */
+async function openCommands() {
+  if ($('choose').open) return;
   const answer = await link.post({ op: 'commands' });
   if (answer.error) return tell(answer.message);
-  const find = el('input', { type: 'search', placeholder: 'Find a command', ariaLabel: 'Find a command' }), list = el('div', { className: 'list' });
-  const fill = () => {
-    const want = find.value.trim().toLowerCase();
-    list.replaceChildren(...Object.entries(answer.tabs).sort(([a], [b]) => a.localeCompare(b)).flatMap(([tab, commands]) => {
-      const rows = Object.entries(commands).filter(([, name]) => `${tab} ${name}`.toLowerCase().includes(want)).sort(([, a], [, b]) => a.localeCompare(b));
-      return rows.length ? [el('h3', { textContent: tab }), ...rows.map(([id, name]) => el('button', { textContent: name, className: 'item', onclick() { $('choose').close(); send({ do: 'verb', verb: id, own: 1 }); } }))] : [];
-    }));
+  if ($('choose').open || !playing) return;
+  const find = el('input', { type: 'search', placeholder: 'Find a command', ariaLabel: 'Find a command' }), list = el('div', { className: 'fill' });
+  const show = rows => list.replaceChildren(choices(rows.map(({ id, name }) => ({ text: name, pick() { $('choose').close(); ran(id); send({ do: 'verb', verb: id, own: 1 }); } }))));
+  const groups = topics(answer.tabs), all = groups.flatMap(([, rows]) => rows), last = used().map(id => all.find(row => row.id === id)).filter(Boolean);
+  if (last.length) groups.unshift(['Used last', last]);
+  let at = 0;
+  const row = tabs(groups.map(([name]) => name), 0, i => { at = i; find.value = ''; show(groups[i][1]); });
+  find.oninput = () => {
+    const want = find.value.trim();
+    row.classList.toggle('off', want !== '');
+    show(want ? fitting(answer.tabs, want) : groups[at][1]);
   };
-  find.oninput = fill;
-  fill();
-  $('choose-title').textContent = 'Commands';
-  $('choose-body').replaceChildren(find, list);
-  $('choose').showModal();
-  if (!precise.matches) find.blur(); // or the keyboard covers half of a phone
-};
+  show(groups[0][1]);
+  openSheet('Commands', find, row, list);
+  if (precise.matches) list.querySelector('button')?.focus(); else find.blur(); // or the keyboard covers half of a phone
+}
 $('choose-close').onclick = () => $('choose').close();
+$('choose').onclose = () => canvas.focus({ preventScroll: true });
 
-for (const button of document.querySelectorAll('[data-press]')) button.onclick = () => send({ do: 'press', key: button.dataset.press });
+function openKeys() {
+  const groups = new Map(['Moving', 'This page', 'Hands', 'Bags', 'Talking', 'Fighting'].map(name => [name, []]));
+  for (const { group, does, key, shown: text } of [...ALSO, ...ACTIONS, ...PAGE]) {
+    groups.get(group).push(el('div', {}, el('kbd', { textContent: text ?? shown(key) }), el('span', { textContent: does })));
+  }
+  openSheet('Keys', el('div', { className: 'keys' }, ...[...groups].map(([name, rows]) => el('section', {}, el('h3', { textContent: name }), ...rows))));
+}
+
+// The buttons beside the chat. A phone shows them in two halves, with the last button to change between them.
+{
+  const button = (name, key, props) => { const b = el('button', { className: 'plain', ...props }, el('span', { textContent: name })); if (key) b.append(el('kbd', { textContent: shown(key) })); return b; };
+  const press = ({ id, name, key, does }) => { const b = button(name, key, { title: does, onclick: () => send({ do: 'press', key: id }) }); b.dataset.press = id; return b; };
+  const all = ACTIONS.filter(a => a.name).map(press), more = button('More', '', { id: 'more', ariaPressed: false, onclick() { more.ariaPressed = $('acts').classList.toggle('second'); more.firstChild.textContent = more.ariaPressed === 'true' ? 'Back' : 'More'; } });
+  all.push(button('Commands', 'tab', { id: 'all', onclick: openCommands }), button('Keys', '?', { id: 'keys', onclick: openKeys }), button('Menu', 'escape', { id: 'menu-button', onclick: () => $('open-top').click() }));
+  all.forEach((b, i) => b.classList.toggle('later', i > 10));
+  $('acts').append(...all, more);
+  $('acts').addEventListener('click', event => { if (event.detail && precise.matches && !document.querySelector('dialog[open]')) canvas.focus({ preventScroll: true }); });
+}
+$('wake').onclick = () => send({ do: 'press', key: 'wake' });
 
 // --- Chat --------------------------------------------------------------------------------
 
@@ -304,16 +380,15 @@ function question(asks) {
   const body = [], buttons = [];
   let field = null;
   if (ask.choices) {
-    const rows = ask.choices.map((name, i) => el('button', { type: 'button', textContent: name, className: 'item', onclick: () => give(i + 1) }));
-    if (rows.length <= 3) { for (const row of rows) row.className = ''; buttons.push(...rows); }
+    if (ask.choices.length <= 3) buttons.push(...ask.choices.map((name, i) => el('button', { type: 'button', textContent: name, onclick: () => give(i + 1) })));
     else {
-      const list = el('div', { className: 'list' }, ...rows);
-      if (rows.length > 12) {
+      const block = choices(ask.choices.map((name, i) => ({ text: name, pick: () => give(i + 1) })));
+      if (ask.choices.length > 12) {
         field = el('input', { type: 'search', placeholder: 'Find', ariaLabel: 'Find a choice' });
-        field.oninput = () => { for (const row of rows) row.hidden = !row.textContent.toLowerCase().includes(field.value.trim().toLowerCase()); };
+        field.oninput = () => { for (const row of block.children) row.hidden = !row.querySelector('span').textContent.toLowerCase().includes(field.value.trim().toLowerCase()); number(block); };
         body.push(field);
       }
-      body.push(list);
+      body.push(el('div', { className: 'fill' }, block));
     }
   } else {
     field = ask.kind === 'message' ? el('textarea', { rows: 6 }) : el('input', { type: { num: 'number', color: 'color' }[ask.kind] ?? 'text', step: 'any' });
@@ -323,6 +398,7 @@ function question(asks) {
     buttons.push(el('button', { textContent: 'OK' }));
   }
   if (ask.cancel && !ask.choices?.includes('Cancel')) buttons.push(el('button', { type: 'button', className: 'plain', textContent: 'Cancel', onclick: () => give(null) }));
+  dialog.classList.toggle('wide', ask.choices?.length > 12);
   $('ask-title').textContent = ask.title;
   $('ask-title').hidden = !ask.title;
   $('ask-text').replaceChildren(clean(ask.text));
@@ -331,14 +407,21 @@ function question(asks) {
   dialog.oncancel = event => { event.preventDefault(); if (ask.cancel) give(null); };
   stand();
   dialog.showModal();
-  if (precise.matches || !ask.choices) field?.focus(); else field?.blur();
+  if (!ask.choices) field.focus();
+  else if (precise.matches) dialog.querySelector('.choices button')?.focus();
+  else field?.blur();
 }
 
 // --- The game's windows ----------------------------------------------------------------------------
 
 const panels = new Map(); // window -> {box, frame, scroll}
+const places = new Map(); // window -> where the player put it
 let top = 1;
-function shut(name) { panels.get(name)?.box.remove(); panels.delete(name); }
+/** Before a window goes: a key held down in it can no longer tell that it was let go. */
+function leave(panel) { if (panel?.frame && document.activeElement === panel.frame) stand(); }
+function shut(name) { const panel = panels.get(name); leave(panel); panel?.box.remove(); panels.delete(name); }
+/** A window's place, kept where its bar can be reached. */
+const within = (left, top, w) => ({ left: `${Math.max(60 - w, Math.min(innerWidth - 60, left))}px`, top: `${Math.max(0, Math.min(innerHeight - 40, top))}px` });
 function openWindow(name, { title, width, height, html }) {
   let panel = panels.get(name);
   if (!panel) {
@@ -347,18 +430,19 @@ function openWindow(name, { title, width, height, html }) {
     panel = { box, scroll: 0, waiting: [] };
     panels.set(name, panel);
     const w = Math.min(width || 480, innerWidth - 16), h = Math.min((height || 480) + 40, innerHeight - 16);
-    Object.assign(box.style, { width: `${w}px`, height: `${h}px`, left: `${Math.max(8, (innerWidth - w) / 2 + n * 24)}px`, top: `${Math.max(8, (innerHeight - h) / 2 + n * 24)}px` });
+    Object.assign(box.style, { width: `${w}px`, height: `${h}px`, left: `${Math.max(8, innerWidth - w - 8 - n * 24)}px`, top: `${8 + n * 24}px` }, places.has(name) && within(...places.get(name), w));
     box.onpointerdown = () => { box.style.zIndex = ++top; };
     let grip = null;
     bar.onpointerdown = event => { if (event.target.tagName !== 'BUTTON') { grip = [event.clientX - box.offsetLeft, event.clientY - box.offsetTop]; bar.setPointerCapture(event.pointerId); } };
-    bar.onpointermove = event => { if (grip) { box.style.left = `${Math.max(60 - w, Math.min(innerWidth - 60, event.clientX - grip[0]))}px`; box.style.top = `${Math.max(0, Math.min(innerHeight - 40, event.clientY - grip[1]))}px`; } };
-    bar.onpointerup = bar.onpointercancel = () => { grip = null; };
+    bar.onpointermove = event => { if (grip) Object.assign(box.style, within(event.clientX - grip[0], event.clientY - grip[1], w)); };
+    bar.onpointerup = bar.onpointercancel = () => { if (grip) places.set(name, [parseFloat(box.style.left), parseFloat(box.style.top)]); grip = null; };
     $('windows').append(box);
   }
   panel.box.style.zIndex = ++top;
   const name_ = title || 'Window';
   panel.box.setAttribute('aria-label', name_);
   panel.box.querySelector('b').textContent = name_;
+  leave(panel);
   panel.frame?.remove();
   panel.ready = false;
   panel.waiting = [];
@@ -380,6 +464,12 @@ addEventListener('message', event => {
     if (op === 'close') { shut(name); send({ do: 'close', window: name }); }
     if (op === 'scrolled') panel.scroll = Number(y) || 0;
     if (op === 'say') tell(String(text));
+    // Its keys reach the game too, but only those that walk or close it.
+    if (op === 'key') {
+      const { key, code, up } = event.data, what = meaning({ key: String(key), code: String(code) });
+      if (up ? held.delete(code) : what?.walk && playing && !held.has(code) && held.set(code, what.walk)) walk();
+      if (!up && what?.page === 'back') back();
+    }
     if (op === 'ready') {
       panel.ready = true;
       panel.frame.contentWindow.postMessage({ scroll: panel.scroll, calls: panel.waiting.map(json => ['receiveUpdateData', json]) }, '*');
@@ -390,9 +480,11 @@ addEventListener('message', event => {
 
 // --- What the frames say -----------------------------------------------------------------------------
 
+const LIT = new Set(['help', 'disarm', 'grab', 'harm', 'throw', 'run', 'crouch', 'prone', 'aim']); // buttons that stay on
 function buttons() {
   $('wake').hidden = !playing || !asleep;
   document.body.classList.toggle('playing', playing);
+  if (!playing) openTop(false);
 }
 /** Takes the play part of a frame. */
 export function hear(frame) {
@@ -407,7 +499,9 @@ export function hear(frame) {
   if (news) {
     $('wake').textContent = news.waking ? 'Waking up' : 'Wake up';
     $('wake').disabled = Boolean(news.waking);
-    for (const button of document.querySelectorAll('[data-press="throw"]')) button.setAttribute('aria-pressed', Boolean(news.throwing));
+    const on = new Set([...news.on ?? [], ...(news.throwing ? ['throw'] : [])]);
+    if (on.has('sprint')) on.add('run');
+    for (const button of $('acts').querySelectorAll('[data-press]')) if (LIT.has(button.dataset.press)) button.ariaPressed = on.has(button.dataset.press);
     if (news.lines) chat(...news.lines.map(clean));
     const open = new Set(news.open);
     for (const name of panels.keys()) if (!open.has(name)) shut(name);

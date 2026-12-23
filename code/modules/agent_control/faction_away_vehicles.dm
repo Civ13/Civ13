@@ -163,8 +163,8 @@
 /datum/agent_character/disconnect/away/proc/workshop_usable(obj/structure/car_workshop/W)
 	if (istype(W, /obj/structure/slipway))
 		return slipway_usable(W) // faction_away_ships.dm
-	if (istype(W, /obj/structure/car_workshop/airship_yard))
-		return airship_yard_usable(W) // faction_away_airships.dm
+	if (istype(W, /obj/structure/car_workshop/airship_yard) || istype(W, /obj/structure/car_workshop/rover_bay))
+		return yard_usable(W) // faction_away_airships.dm
 	if (istype(W, /obj/structure/rail_works))
 		return rail_works_usable(W) // faction_away_trains.dm
 	var/mob/living/human/H = body
@@ -308,6 +308,8 @@
 		return slipway_step(W)
 	if (istype(W, /obj/structure/car_workshop/airship_yard))
 		return airship_yard_step(W)
+	if (istype(W, /obj/structure/car_workshop/rover_bay))
+		return rover_bay_step(W) // faction_away_rovers.dm
 	if (istype(W, /obj/structure/rail_works))
 		return rail_works_step(W)
 	works_step = null
@@ -369,7 +371,7 @@
 		if ("parts")
 			return away_metal_part(I, works_want)
 		if ("load")
-			return away_stock_key(works_type, I) == works_want
+			return works_want == "wheels" ? !!build_recipe(I, /obj/structure/vehicleparts/movement) : away_stock_key(works_type, I) == works_want
 		if ("pay")
 			if (works_want == "wheels")
 				return !!build_recipe(I, /obj/structure/vehicleparts/movement)
@@ -462,6 +464,8 @@
 		return slipway_action(W)
 	if (istype(W, /obj/structure/car_workshop/airship_yard))
 		return airship_yard_action(W)
+	if (istype(W, /obj/structure/car_workshop/rover_bay))
+		return rover_bay_action(W)
 	if (istype(W, /obj/structure/rail_works))
 		return rail_works_action(W)
 	switch (works_step)
@@ -534,7 +538,7 @@
 	S.produce_recipe(R, 1, H)
 	for (var/obj/structure/vehicleparts/movement/wheel in range(1, H))
 		if (wheel.type == /obj/structure/vehicleparts/movement && !wheel.axis && !wheel.connected && !wheel.broken && !wheel.anchored)
-			W.project_add(H, wheel)
+			W.MouseDrop_T(wheel, H) // dragged onto the workshop
 			return QDELETED(wheel)
 	return FALSE
 

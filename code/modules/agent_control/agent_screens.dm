@@ -33,6 +33,10 @@
 		var/datum/agent_character/discord/play = discord_play_session(user)
 		if (play && state && status != STATUS_CLOSE)
 			play.show_page(window_id, title, width, height, get_html(), !plain_page)
+		else if (!play && !plain_page)
+			// No browser reports in for an agent: it reads the data itself.
+			frontend_ready = TRUE
+			frontend_acknowledged = TRUE
 		return
 	return ..()
 
@@ -46,6 +50,7 @@
 	update_status(0)
 	if (status == STATUS_CLOSE)
 		return
+	agent_page = 1
 	GLOB.nanomanager.ui_opened(src)
 
 // The data the screen shows now.
@@ -56,6 +61,18 @@
 /datum/nanoui/tgui/agent_screen_data()
 	return latest_data
 
+// Books, notes and almanacs keep their whole page beside the styled pieces a
+// browser draws; the page reads better as plain text.
+/datum/nanoui/tgui/snapshot/agent_screen_data()
+	return legacy_snapshot ? list("text" = agent_page_text(legacy_snapshot)) : latest_data
+
+/datum/nanoui
+	var/tmp/agent_page = 1 // the part of a long screen an agent is reading
+
+/// Returns the extra fields an agent may send with action on this screen.
+/datum/nanoui/proc/agent_screen_fields(action)
+	return src_object ? src_object.ui_action_fields(ui_key, action) : null
+
 // The buttons the screen accepts: tgui lists them; a classic NanoUI accepts any key.
 /// Returns the list of actions an agent may take on this screen, or null for no restriction.
 /datum/nanoui/proc/agent_screen_actions()
@@ -63,6 +80,36 @@
 
 /datum/nanoui/tgui/agent_screen_actions()
 	return allowed_actions()
+
+// The page's own request carries the document's revision and lease; an agent
+// gives the text and what it is, and the rest comes from the open page.
+/datum/nanoui/tgui/paper_editor/agent_screen_actions()
+	return plain_page ? list() : list("write")
+
+/datum/nanoui/tgui/paper_editor/agent_screen_fields(action)
+	return list("kind", "language", "field")
+
+/datum/nanoui/tgui/paper_editor/agent_topic(list/params)
+	var/list/data = editor_data()
+	if (!data || plain_page || user != usr || !params["write"])
+		return FALSE
+	var/list/languages = data["languages"]
+	var/list/first = languages[1]
+	var/list/request = list("operation" = "append", "lease" = data["lease"], "document_id" = data["document_id"], "revision" = data["revision"],
+		"language_id" = params["language"] || data["default_language_id"] || first["id"], "kind" = params["kind"] || "body", "value" = params["write"])
+	if (request["kind"] == "field_answer")
+		request["target"] = params["field"]
+	last_result = "rejected" // stands when the request is refused before the page sees it
+	var/list/press = list("paper_edit" = json_encode(request))
+	consume_topic(list2params(press), press)
+	return last_result == "saved"
+
+// Search words alone are enough; the page's own routes work as JSON.
+/datum/nanoui/tgui/snapshot/crafting_atlas/agent_topic(list/params)
+	var/route = params["atlas_navigate"]
+	if (istext(route) && copytext(route, 1, 2) != "{")
+		params["atlas_navigate"] = json_encode(list("route" = "open", "query" = route))
+	return ..()
 
 // The Topic a player's button reaches, after the same status and owner checks.
 /// Handles an action sent by an agent for this screen. Returns TRUE when the user may interact.
@@ -112,7 +159,11 @@
 /// Returns the list of NanoUI screens open for mob M.
 /proc/agent_open_screens(mob/M)
 	. = list()
-	for (var/datum/nanoui/ui in M.open_uis)
+	if (!length(M.open_uis))
+		return
+	for (var/datum/nanoui/ui in M.open_uis.Copy())
+		if (ui.state && ui.src_object && ui.user == M)
+			ui.update_status(0) // walking away or losing the paper closes it
 		if (ui.state && ui.src_object && ui.user == M)
 			. += ui
 
@@ -134,9 +185,13 @@
 			if (row["template"] == "research_bench.tmpl" && data["book_mode"] && ui.status == STATUS_INTERACTIVE)
 				row["basic_toolmaking"] = agent_basic_toolmaking_screen(data)
 			var/text = json_encode(data)
-			if (length(text) > AGENT_SCREEN_DATA)
+			var/pages = ceil(length(text) / AGENT_SCREEN_DATA)
+			if (pages > 1)
 				row["data_truncated"] = TRUE
-				text = copytext(text, 1, AGENT_SCREEN_DATA + 1)
+				ui.agent_page = clamp(ui.agent_page, 1, pages)
+				row["page"] = ui.agent_page
+				row["pages"] = pages
+				text = copytext(text, (ui.agent_page - 1) * AGENT_SCREEN_DATA + 1, ui.agent_page * AGENT_SCREEN_DATA + 1)
 			row["data"] = text
 		. += list(row)
 
@@ -176,6 +231,9 @@
 	if (req["close"] == TRUE || req["close"] == 1)
 		ui.close()
 		return "closed [ui.title]"
+	if (req["page"])
+		ui.agent_page = req["page"]
+		return "[ui.title]: page [req["page"]]"
 	var/action = agent_text_arg(req, "act", 32)
 	var/list/allowed = ui.agent_screen_actions()
 	if (islist(allowed) && !(action in allowed))
@@ -185,7 +243,7 @@
 	// The extra fields the tgui transport lets a painting action carry, plus
 	// the ones the window's owner declares for this action (a form's boxes).
 	var/list/extra = list("x", "y", "cells", "stroke_continue")
-	var/list/declared = ui.src_object ? ui.src_object.ui_action_fields(ui.ui_key, action) : null
+	var/list/declared = ui.agent_screen_fields(action)
 	if (islist(declared))
 		extra |= declared
 	for (var/key in extra)
@@ -194,7 +252,7 @@
 	// A gameplay Topic may prompt (an amount, a name), which sleeps.
 	agent_queue_only("press a screen button", from_queue)
 	if (!ui.agent_topic(params))
-		agent_fail("cannot_act", "[ui.title] is [agent_screen_status(ui.status)] for this character right now")
+		agent_fail("cannot_act", "[ui.title] is [agent_screen_status(ui.status)] and refused [action] for this character right now")
 	C.next_action = world.time + 2
 	return "[ui.title]: [action] [params[action]]"
 

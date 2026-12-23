@@ -164,7 +164,7 @@
 			climates[A.climate] = TRUE
 	. = list()
 	for (var/datum/on_demand_kind/land/K in kinds())
-		if (K.species.target <= 0)
+		if (K.species.target <= 0 || !map.wild_here(K.species))
 			continue
 		for (var/climate in K.species.biomes)
 			if (climates[climate])
@@ -173,6 +173,8 @@
 
 /datum/on_demand_population/land_wildlife/site_ok(turf/T, datum/on_demand_kind/land/K)
 	if (!T || ecology_habitat_error(T, K.species.biomes, K.species.grounds))
+		return FALSE
+	if (!map.wild_site(T, K.species))
 		return FALSE
 	// Settled and busy ground stays clear of wildlife, as before.
 	if (ecology_spawner && ecology_spawner.heatmap)

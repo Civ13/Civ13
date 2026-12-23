@@ -38,9 +38,9 @@
 
 // Legacy prompts bind the actual body, control session and pen. No classified
 // field/EOF write may silently rebase new text as legacy_unclassified.
-/// Returns TRUE when actor may still edit legacy paper P with pen, checking the client, held pen and where the paper is.
-/proc/paper_document_legacy_edit_allowed(obj/item/weapon/paper/P, mob/actor, client/expected_client, obj/item/weapon/pen/pen)
-	if (!P || P.gc_destroyed || !isnull(P.document_record) || !actor || !expected_client || actor.client != expected_client || expected_client.mob != actor || actor.stat || actor.restrained())
+/// Returns TRUE when actor may still edit legacy paper P with pen, checking who controls it, the held pen and where the paper is.
+/proc/paper_document_legacy_edit_allowed(obj/item/weapon/paper/P, mob/actor, expected_client, obj/item/weapon/pen/pen)
+	if (!P || P.gc_destroyed || !isnull(P.document_record) || !actor || !expected_client || control_session(actor) != expected_client || actor.stat || actor.restrained())
 		return FALSE
 	if (!istype(pen) || pen.gc_destroyed || pen.loc != actor || actor.get_active_hand() != pen)
 		return FALSE
@@ -82,7 +82,7 @@
 
 /datum/paper_document_reader/has_access(mob/reader, writing = FALSE)
 	// This request context can never authorize a mutation through inherited APIs.
-	if (writing || !paper || paper.gc_destroyed || !istype(reader) || reader != controller || !control_client || reader.client != control_client || control_client.mob != reader)
+	if (writing || !paper || paper.gc_destroyed || !istype(reader) || reader != controller || !control_client || control_session(reader) != control_client)
 		return FALSE
 	return paper_document_route_access(paper, reader, read_route, read_owner)
 
@@ -193,6 +193,6 @@
 	var/html = document_classic_html(reader, forceshow, route, owner)
 	if (isnull(html))
 		return FALSE
-	reader << browse(html, "window=[name]")
+	show_browse(reader, html, "window=[name]")
 	onclose(reader, "[name]")
 	return TRUE

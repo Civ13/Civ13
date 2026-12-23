@@ -306,6 +306,10 @@ jobs:
       - name: Test chainsaw tree-felling declarations offline
         if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/test_chainsaw.py')
         run: python3 -B -m unittest discover -s tests -p test_chainsaw.py -v
+      - name: Install Pillow for the light fuel suite
+        if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/test_light_fuel.py')
+        timeout-minutes: 3
+        run: timeout -k 5 120 python3 -m pip install --disable-pip-version-check Pillow==11.3.0
       - name: Test light fuel and handle torch declarations offline
         if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/test_light_fuel.py')
         run: python3 -B -m unittest discover -s tests -p test_light_fuel.py -v
@@ -1099,6 +1103,7 @@ jobs:
           test ! -e "$compile_source"
           git worktree add --detach "$compile_source" "$CIV13_EXPECTED_COMMIT"
           test "$(git -C "$compile_source" rev-parse HEAD)" = "$CIV13_EXPECTED_COMMIT"
+          git -C "$compile_source" submodule update -q --init
           python3 -B "$compile_source/scripts/gameplay_bridge/compile_check.py" --byond-bin "$GITHUB_WORKSPACE/BYOND/byond/bin" --expected-commit "$CIV13_EXPECTED_COMMIT" --evidence-dir "$RUNNER_TEMP/gameplay-bridge-compile"
       - name: Compile normal-startup ordinary-client gather fixture only
         if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/gameplay_bridge')
