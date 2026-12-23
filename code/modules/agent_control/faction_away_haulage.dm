@@ -31,12 +31,13 @@
 
 // --- The record -----------------------------------------------------------------------
 
-/// The valid truck fields of errand: "truck" (its lock id), "at" and "home" (list(x, y)), "stuck" and "more" (contract = seal).
+/// The valid truck or ship fields of errand: "truck" (its lock id) or "ship" (her id in the faction's record), "at" and "home" (list(x, y)), "stuck" and "more" (contract = seal).
 /proc/away_haul_clean(list/errand)
 	. = list()
-	if (!istext(errand["truck"]) || !length(errand["truck"]) || length(errand["truck"]) > 64)
+	var/kind = errand["ship"] ? "ship" : "truck"
+	if (!istext(errand[kind]) || !length(errand[kind]) || length(errand[kind]) > 64)
 		return
-	.["truck"] = errand["truck"]
+	.[kind] = errand[kind]
 	.["stuck"] = errand["stuck"] ? 1 : 0
 	for (var/field in list("at", "home"))
 		var/list/spot = errand[field]
