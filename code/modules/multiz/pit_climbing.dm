@@ -57,11 +57,16 @@
 		to_chat(user, SPAN_NOTICE("You brush the leaves aside, revealing the hole."))
 		return
 	to_chat(user, SPAN_NOTICE("You start lowering yourself into the hole."))
+	var/mob/living/human/H = ishuman(user) ? user : null
+	var/datum/storey_climb/by_hand/climb = H?.hand_climb(get_dir(user, src), FALSE, 20, kind = HAND_CLIMB_LEVEL)
 	if (!do_after(user, 20, src) || QDELETED(src) || !Adjacent(user) || user.stat || user.restrained() || user.pulling || user.pulledby || user.buckled)
+		H?.hand_climb_back(climb)
 		return
 	var/turf/T = landing()
-	if (T && persistence_movement_allowed(user, T))
-		trench_climb_place(user, T)
+	if (!T || !persistence_movement_allowed(user, T))
+		H?.hand_climb_back(climb)
+	else
+		trench_climb_place(user, T, climb)
 
 /obj/structure/multiz/ladder/ww2/tunneltop/pit/Crossed(atom/movable/A)
 	// Crossed follows existing traps' collision semantics. Never call the ladder
@@ -234,15 +239,12 @@
 	if (dir != direction)
 		set_dir(direction)
 	visible_message(SPAN_NOTICE("[src] starts climbing toward the ledge above."))
-	var/climb_motion = body_motion_climb(TRUE, 30)
-	var/climbed = do_after(src, 30, start)
-	body_motion_stop(climb_motion)
-	if (!climbed)
-		return FALSE
+	var/datum/storey_climb/by_hand/climb = hand_climb(direction, TRUE, 30, kind = HAND_CLIMB_LEVEL)
 	// Re-resolve terrain and actor admission after the interruptible wait.
-	if (get_turf(src) != start || dir != direction || ledge_climb_destination(src, direction) != destination)
+	if (!do_after(src, 30, start) || get_turf(src) != start || dir != direction || ledge_climb_destination(src, direction) != destination)
+		hand_climb_back(climb)
 		return FALSE
-	if (trench_climb_place(src, destination))
+	if (trench_climb_place(src, destination, climb))
 		visible_message(SPAN_NOTICE("[src] climbs onto the ledge."))
 		return TRUE
 	return FALSE

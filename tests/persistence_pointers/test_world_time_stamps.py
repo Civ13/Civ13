@@ -30,6 +30,7 @@ REVIEWED = {
     'changed_at': 'declared var/tmp on lighting overlays (lighting_overlay.dm), so never saved; when the light of a tile last changed',
     'dry_at': 'declared var/tmp on adobe bricks (earth_building.dm), so never saved; reloaded bricks are dry',
     'wet_until': 'declared var/tmp on half-built cob walls (earth_building.dm), so never saved; a reloaded lift is firm',
+    'loft_slide_kept': 'declared var/tmp on humans (multiz/loft_storeys.dm), so never saved; until when a climb between storeys draws its own slide',
     'human_tile_slide_start': 'declared var/tmp on humans (subtile_movement.dm), so never saved; a camera slide lasts one step',
     'straight_slide': 'declared var/tmp on living mobs (free_view/straight.dm), so never saved; the slide of the step in hand, for tilted views',
     'water_slide_start': 'declared var/tmp on humans (water_line_slide.dm), so never saved; a water line slide lasts one step',

@@ -197,19 +197,21 @@ var/edge_grab_roll
 	edge_hang_climbing = TRUE
 	visible_message(SPAN_NOTICE("[src] pulls up onto the edge."), SPAN_NOTICE("You start pulling yourself up..."))
 	var/time = round(EDGE_HANG_CLIMB_TIME / edge_stat_coeff(src, "strength"))
-	var/motion = body_motion_climb(TRUE, time)
+	var/datum/storey_climb/by_hand/climb = hand_climb(get_dir(over, edge), TRUE, time, 0, HAND_CLIMB_LOW)
 	var/climbed = do_after(src, time, over)
-	body_motion_stop(motion)
 	if (edge_hang_from != edge)
+		hand_climb_back(climb)
 		return FALSE // Dropped while climbing.
 	edge_hang_climbing = FALSE
 	if (!climbed || loc != over)
+		hand_climb_back(climb)
 		return FALSE
 	if (!ledge_landing_clear(edge, FALSE, TRUE) || (map && map.check_caribbean_block(src, edge)) || !persistence_movement_allowed(src, edge))
 		to_chat(src, SPAN_WARNING("You can't climb up there right now."))
+		hand_climb_back(climb)
 		return FALSE
 	edge_hang_clear()
-	if (trench_climb_place(src, edge))
+	if (trench_climb_place(src, edge, climb))
 		visible_message(SPAN_NOTICE("[src] climbs up onto the edge."), SPAN_NOTICE("You climb up onto the edge."))
 		return TRUE
 	// Could not get up after all: nothing holds a body over open air.

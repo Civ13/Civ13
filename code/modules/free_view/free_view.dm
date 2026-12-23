@@ -376,6 +376,9 @@
 /proc/free_view_run(thing, list/matrices, each, list/alphas = null, list/states = null, list/layers = null)
 	var/first = each
 	if (islist(each))
+		if (isnull(each[1]))
+			free_view_run_at(thing, matrices, each, layers, alphas)
+			return
 		first = each[1]
 		each = each[2]
 	thing:transform = matrices[1]
@@ -435,6 +438,32 @@
 	animate(thing, transform = matrices[2], time = first)
 	for (var/k = 3 to matrices.len)
 		animate(transform = matrices[k], time = each)
+
+/// Does that with steps that are not all as long: moments has when each of them ends, after null.
+/proc/free_view_run_at(thing, list/matrices, list/moments, list/layers = null, list/alphas = null)
+	thing:transform = matrices[1]
+	if (alphas) // with layers too
+		thing:layer = layers[1]
+		thing:alpha = alphas[1]
+		for (var/k = 2 to matrices.len)
+			if (k == 2)
+				animate(thing, transform = matrices[k], layer = layers[k], alpha = alphas[k], time = moments[k] - moments[k - 1])
+			else
+				animate(transform = matrices[k], layer = layers[k], alpha = alphas[k], time = moments[k] - moments[k - 1])
+		return
+	if (layers)
+		thing:layer = layers[1]
+	for (var/k = 2 to matrices.len)
+		var/time = moments[k] - moments[k - 1]
+		if (k == 2)
+			if (layers)
+				animate(thing, transform = matrices[k], layer = layers[k], time = time)
+			else
+				animate(thing, transform = matrices[k], time = time)
+		else if (layers)
+			animate(transform = matrices[k], layer = layers[k], time = time)
+		else
+			animate(transform = matrices[k], time = time)
 
 // ---- The pictures ----
 /// A picture of a thing sent to one player by their turned view.
@@ -1146,7 +1175,7 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 	var/run = !I
 	if (!I)
 		I = L.creature_depth_picture(owner.creature_depth_top())
-		if (moves_with_storey(L, L.loc, 1))
+		if (!L.storey_climb_now() && moves_with_storey(L, L.loc, 1))
 			fade_in(I)
 		I.appearance_flags |= PIXEL_SCALE
 		creatures[L] = I

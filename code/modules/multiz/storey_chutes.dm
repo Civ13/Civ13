@@ -198,9 +198,17 @@
 	// TRUE at the one hatch of the shaft where the car is.
 	var/has_car = FALSE
 	var/tmp/dumbwaiter_busy = FALSE
+	/// Its picture while the rope runs, or null.
+	var/tmp/dumbwaiter_shows = null
+	/// The car's way between this hatch and another while it is drawn there.
+	var/tmp/datum/dumbwaiter_trip/dumbwaiter_trip = null
 
 /obj/structure/closet/crate/dumbwaiter/persistence_runtime_var(key)
-	return key == "dumbwaiter_busy" || ..()
+	return key == "dumbwaiter_busy" || key == "dumbwaiter_shows" || key == "dumbwaiter_trip" || ..()
+
+/obj/structure/closet/crate/dumbwaiter/after_load()
+	. = ..()
+	update_icon() // it may have been saved with the rope running
 
 /// Returns the dumbwaiter hatches sharing this one's shaft (its tile), this one included.
 /obj/structure/closet/crate/dumbwaiter/proc/dumbwaiter_stations()
@@ -226,6 +234,8 @@
 /obj/structure/closet/crate/dumbwaiter/update_icon()
 	if (opened)
 		icon_state = icon_opened
+	else if (dumbwaiter_shows)
+		icon_state = dumbwaiter_shows
 	else
 		icon_state = has_car ? icon_closed : "dumbwaiter_away"
 
@@ -286,6 +296,64 @@
 		target = choices[choice]
 	dumbwaiter_haul(src, target, user)
 
+// ---- What players see of a haul ----
+//
+// The car's things are at the hatch it left until it arrives. Meanwhile the car slides out of the one window and into the other,
+// the rope runs at both, and a tilted view shows the car on its way (dumbwaiter_trip, free_view/hauling.dm).
+
+#define DUMBWAITER_WINDOW 6 // deciseconds the car takes to go past a hatch's window
+
+/datum/dumbwaiter_trip
+	var/started = 0 // world.time when it began
+	var/time = 1 // how long it takes, in deciseconds
+	var/low = 0 // the storey of the lower hatch
+	var/from = 0 // where it starts and
+	var/to_ = 0 // where it ends, in storeys over that one
+
+/datum/dumbwaiter_trip/New(storey, first, last, length)
+	..()
+	started = world.time
+	time = max(length, 1)
+	low = storey
+	from = first
+	to_ = last
+
+/// Returns how many storeys over the lower hatch the car is in later deciseconds.
+/datum/dumbwaiter_trip/proc/at(later = 0)
+	return from + (to_ - from) * clamp((world.time - started + later) / time, 0, 1)
+
+/// Shows state at this hatch while the car is on trip.
+/obj/structure/closet/crate/dumbwaiter/proc/dumbwaiter_show(state, datum/dumbwaiter_trip/trip)
+	if (dumbwaiter_trip != trip || QDELETED(src))
+		return
+	dumbwaiter_shows = state
+	update_icon()
+
+/// Has hatches here and dest show the car on its way from the one to the other, in length deciseconds. part: how much of the way it has behind it already.
+/proc/dumbwaiter_runs(obj/structure/closet/crate/dumbwaiter/here, obj/structure/closet/crate/dumbwaiter/dest, length, part = 0)
+	var/up = dest.storey_fitting > here.storey_fitting
+	var/way = up ? "up" : "down"
+	var/storeys = abs(dest.storey_fitting - here.storey_fitting)
+	var/datum/dumbwaiter_trip/trip = new(min(here.storey_fitting, dest.storey_fitting), up ? storeys * part : storeys * (1 - part), up ? storeys : 0, length)
+	here.dumbwaiter_trip = trip
+	dest.dumbwaiter_trip = trip
+	if (part)
+		here.dumbwaiter_show("dumbwaiter_rope_[way]", trip)
+	else
+		here.dumbwaiter_show("dumbwaiter_leaves_[way]", trip)
+		addtimer(CALLBACK(here, TYPE_PROC_REF(/obj/structure/closet/crate/dumbwaiter, dumbwaiter_show), "dumbwaiter_rope_[way]", trip), DUMBWAITER_WINDOW)
+	dest.dumbwaiter_show("dumbwaiter_rope_[way]", trip)
+	addtimer(CALLBACK(dest, TYPE_PROC_REF(/obj/structure/closet/crate/dumbwaiter, dumbwaiter_show), "dumbwaiter_comes_[way]", trip), max(1, length - DUMBWAITER_WINDOW))
+
+/// Stops the rope of hatches here and dest.
+/proc/dumbwaiter_rests(obj/structure/closet/crate/dumbwaiter/here, obj/structure/closet/crate/dumbwaiter/dest)
+	for (var/obj/structure/closet/crate/dumbwaiter/D in list(here, dest))
+		D.dumbwaiter_busy = FALSE
+		D.dumbwaiter_shows = null
+		D.dumbwaiter_trip = null
+		if (!QDELETED(D))
+			D.update_icon()
+
 /// user hauls the car from hatch here to hatch dest on the same shaft. Returns TRUE when it arrived.
 /proc/dumbwaiter_haul(obj/structure/closet/crate/dumbwaiter/here, obj/structure/closet/crate/dumbwaiter/dest, mob/user)
 	if (!here || !dest || here == dest || QDELETED(here) || QDELETED(dest) || get_turf(here) != get_turf(dest))
@@ -304,9 +372,19 @@
 	if (user)
 		to_chat(user, SPAN_NOTICE("You haul on the rope."))
 	playsound(at, 'sound/effects/ladder.ogg', 30, TRUE)
-	var/hauled = !user || do_after(user, 10 + 10 * abs(dest.storey_fitting - here.storey_fitting), at)
-	here.dumbwaiter_busy = FALSE
-	dest.dumbwaiter_busy = FALSE
+	var/hauled = TRUE
+	if (user)
+		var/length = 10 + 10 * abs(dest.storey_fitting - here.storey_fitting)
+		var/started = world.time
+		dumbwaiter_runs(here, dest, length)
+		hauled = do_after(user, length, at)
+		var/part = min((world.time - started) / length, 1)
+		if (!hauled && part && !QDELETED(here) && !QDELETED(dest))
+			// They let go of the rope, and the car slides back.
+			dumbwaiter_runs(dest, here, max(DUMBWAITER_WINDOW, length * part / 2), 1 - part)
+			addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(dumbwaiter_rests), here, dest), max(DUMBWAITER_WINDOW, length * part / 2))
+			return FALSE
+	dumbwaiter_rests(here, dest)
 	if (!hauled || QDELETED(here) || QDELETED(dest) || here.opened || !here.has_car)
 		return FALSE
 	for (var/obj/item/I in here)
@@ -333,5 +411,6 @@
 				break
 	return ..()
 
+#undef DUMBWAITER_WINDOW
 #undef CHUTE_KIND_TRASH
 #undef CHUTE_KIND_LAUNDRY

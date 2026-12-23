@@ -30,8 +30,12 @@
 // could use from here, or 0.
 /// Returns the direction of an edge this mob can climb in the given vertical direction, or 0.
 /mob/living/human/proc/updown_edge(direction)
+	var/storeys = direction == UP ? storey_ledge_climb_applies(src) : storey_edge_descent_applies(src) // storey_levels_retired.dm
 	for (var/d in edge_descent_directions(dir))
-		if (direction == UP ? ledge_climb_destination(src, d, null, TRUE) : edge_descent_destination(src, d, null, TRUE))
+		if (storeys)
+			if (direction == UP ? storey_ledge_destination(src, d, null, TRUE) : storey_edge_descent_destination(src, d, null, TRUE))
+				return d
+		else if (direction == UP ? ledge_climb_destination(src, d, null, TRUE) : edge_descent_destination(src, d, null, TRUE))
 			return d
 	return 0
 
@@ -89,7 +93,7 @@
 			return climb_stairs(stairs)
 		var/d = updown_edge(UP)
 		if (d)
-			return climb_ledge(d)
+			return storey_ledge_climb_applies(src) ? storey_wall_climb(d) : climb_ledge(d)
 		to_chat(src, SPAN_WARNING("There is no way up here. Stand on stairs or by a ladder, or face a wall or rim with a floor on top."))
 		return FALSE
 	if (direction == DOWN)
@@ -103,6 +107,6 @@
 			return TRUE
 		var/d = updown_edge(DOWN)
 		if (d)
-			return climb_down_edge(d)
+			return storey_edge_descent_applies(src) ? storey_edge_climb_down(d) : climb_down_edge(d)
 		to_chat(src, SPAN_WARNING("There is no way down here. Stand by a ladder down, or beside an open edge with ground one storey below."))
 	return FALSE

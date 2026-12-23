@@ -4498,6 +4498,16 @@ SUITES = {
     # Exports of committed source with its submodules, for native runners and prepared packets.
     'source_export': {'files': ('tests/source_export/test_source_export.py',),
         'paths': ('tests/source_export/', 'scripts/source_export.py', 'scripts/dme_sources.py')},
+    # Climbs between storeys as players see them: stairs, ladders, by hand.
+    'storey_climbing': {'files': ('tests/storey_climbing/test_sources.py',),
+        'paths': ('tests/storey_climbing/', 'code/modules/multiz/storey_climbing.dm', 'code/modules/multiz/hand_climbs.dm',
+                  'code/game/mob/living/carbon/human/limb_climbs.dm'),
+        'shared_paths': ('code/modules/multiz/edge_climbing.dm',
+                         'code/modules/multiz/pit_climbing.dm',
+                         'code/modules/multiz/gap_jump.dm',
+                         'code/modules/multiz/storey_levels_retired.dm',
+                         'code/modules/1713/machinery/modular_vehicles/vehicle_decks.dm',
+                         'code/game/mob/living/carbon/human/limb_work.dm')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

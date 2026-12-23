@@ -28,8 +28,6 @@
 
 #define VEHICLE_DECK_CLIMB_TIME 30
 #define VEHICLE_DECK_DOWN_TIME 20
-#define VEHICLE_DECK_PIXEL_Y 14
-#define VEHICLE_DECK_LAYER 11.5
 #define VEHICLE_DECK_THROW_RANGE 6
 // A covered upper deck's roof: over its riders (VEHICLE_DECK_LAYER).
 #define VEHICLE_DECK_COVER_LAYER 11.6
@@ -191,6 +189,10 @@
 /mob/living/human/proc/vehicle_deck_pose_y()
 	return initial(pixel_y) + VEHICLE_DECK_PIXEL_Y
 
+/// Returns how many pixels over the ground a tilted view shows the feet of somebody on top of D.
+/proc/vehicle_deck_height(atom/D)
+	return VEHICLE_DECK_PIXEL_Y + tilt_deck_over(D)
+
 /mob/living/human/rest_pixel_y()
 	return los_on_vehicle_deck(src) ? vehicle_deck_pose_y() : ..()
 
@@ -237,21 +239,23 @@
 	vehicle_deck_busy = TRUE
 	visible_message(SPAN_NOTICE("[src] starts climbing onto \the [F]."), SPAN_NOTICE("You start climbing [from_inside ? ((storey_locate(/obj/structure/vehicle_stairs, F.loc, F)) ? "the stairs" : "out through the hatch") : "onto the roof"]..."))
 	var/climb_time = from_inside ? VEHICLE_DECK_DOWN_TIME : VEHICLE_DECK_CLIMB_TIME
-	var/climb_motion = body_motion_climb(TRUE, climb_time)
+	var/datum/storey_climb/by_hand/climb = hand_climb(get_dir(src, F), TRUE, climb_time, vehicle_deck_height(F), HAND_CLIMB_SHOWN)
+	if (climb)
+		vehicle_deck_layer_up() // or the vehicle would be drawn over them as they go up its side
 	var/done = do_after(src, climb_time, F)
-	body_motion_stop(climb_motion)
 	vehicle_deck_busy = FALSE
-	if (!done)
+	why = done ? vehicle_deck_refusal(F, from_inside) : null
+	if (!done || why)
+		if (why)
+			to_chat(src, SPAN_WARNING(why))
+		hand_climb_back(climb)
+		vehicle_deck_layer_down(climb)
 		return FALSE
-	why = vehicle_deck_refusal(F, from_inside)
-	if (why)
-		to_chat(src, SPAN_WARNING(why))
-		return FALSE
-	return board_vehicle_deck(F)
+	return board_vehicle_deck(F, climb)
 
 // Puts the human on top of F at once.
-/// Places this human on vehicle roof F. Returns FALSE if F is not walkable.
-/mob/living/human/proc/board_vehicle_deck(obj/structure/vehicleparts/frame/F)
+/// Places this human on vehicle roof F, drawn as climb goes on if they climbed there. Returns FALSE if F is not walkable.
+/mob/living/human/proc/board_vehicle_deck(obj/structure/vehicleparts/frame/F, datum/storey_climb/by_hand/climb = null)
 	if (!vehicle_deck_walkable(F))
 		return FALSE
 	if (buckled)
@@ -268,10 +272,12 @@
 	// Rolling, the roof is drawn at the vehicle's offset (craft/vehicle_offset.dm).
 	vehicle_offset_square_on_deck(src)
 	vehicle_deck = F
-	if (isnull(vehicle_deck_old_layer))
-		vehicle_deck_old_layer = layer
-	draw_at_layer(VEHICLE_DECK_LAYER)
-	animate(src, pixel_y = vehicle_deck_pose_y(), time = 3)
+	vehicle_deck_layer_up()
+	if (climb)
+		pixel_y = vehicle_deck_pose_y()
+		hand_climb_on(climb)
+	else
+		animate(src, pixel_y = vehicle_deck_pose_y(), time = 3)
 	var/obj/structure/vehicleparts/frame/upper = F
 	if (vehicle_deck_covered(upper))
 		visible_message(SPAN_NOTICE("[src] goes up to the upper deck."), SPAN_NOTICE("You are on the covered upper deck. You can see out over walls from up here. Go back down the stairs to leave."))
@@ -282,21 +288,39 @@
 	vehicle_deck_refresh_sight()
 	return TRUE
 
+/// Draws this human over the vehicle they are on top of or go up the side of.
+/mob/living/human/proc/vehicle_deck_layer_up()
+	if (isnull(vehicle_deck_old_layer))
+		vehicle_deck_old_layer = creature_depth_true_layer(src)
+	draw_at_layer(VEHICLE_DECK_LAYER)
+
+/// Draws this human on the layer they had before, now that they are off the vehicle, or once they are done if they are still climbing.
+/mob/living/human/proc/vehicle_deck_layer_down(climbing = null)
+	if (vehicle_deck || vehicle_deck_busy)
+		return // on top again by now, or on the way there
+	if (climbing && storey_climb_now())
+		addtimer(CALLBACK(src, PROC_REF(vehicle_deck_layer_down)), storey_climb_left() + world.tick_lag)
+		return
+	if (creature_depth_true_layer(src) == VEHICLE_DECK_LAYER)
+		draw_at_layer(isnull(vehicle_deck_old_layer) ? initial(layer) : vehicle_deck_old_layer)
+	vehicle_deck_old_layer = null
+
 // Leaves the deck for dest (or stays on this tile when dest is null).
 // how: "climb" (careful), "jump" (walked off the edge) or "fall".
-/// Takes this human off the vehicle roof, to dest if given.
-/mob/living/human/proc/leave_vehicle_deck(turf/dest, how = "climb")
+/// Takes this human off the vehicle roof, to dest if given, drawn as climb goes on if they climb down.
+/mob/living/human/proc/leave_vehicle_deck(turf/dest, how = "climb", datum/storey_climb/by_hand/climb = null)
 	if (!vehicle_deck)
 		return
 	vehicle_deck = null
 	animate(src)
 	pixel_y = initial(pixel_y)
-	draw_at_layer(isnull(vehicle_deck_old_layer) ? initial(layer) : vehicle_deck_old_layer)
-	vehicle_deck_old_layer = null
 	if (dest && dest != loc)
 		forceMove(dest)
 		step_x = 0
 		step_y = 0
+	if (climb)
+		hand_climb_on(climb)
+	vehicle_deck_layer_down(climb)
 	switch (how)
 		if ("jump")
 			visible_message(SPAN_WARNING("[src] jumps down from the vehicle."), SPAN_WARNING("You jump down and hit the ground hard."))
@@ -379,16 +403,17 @@
 		return FALSE
 	vehicle_deck_busy = TRUE
 	to_chat(src, SPAN_NOTICE("You start climbing down..."))
-	var/climb_motion = body_motion_climb(FALSE, VEHICLE_DECK_DOWN_TIME)
+	var/datum/storey_climb/by_hand/climb = hand_climb(get_dir(F, dest), FALSE, VEHICLE_DECK_DOWN_TIME, vehicle_deck_height(F), HAND_CLIMB_SHOWN)
 	var/done = do_after(src, VEHICLE_DECK_DOWN_TIME, F)
-	body_motion_stop(climb_motion)
 	vehicle_deck_busy = FALSE
 	if (!done || vehicle_deck != F)
+		hand_climb_back(climb)
 		return FALSE
 	if (dest != get_turf(F) && !vehicle_deck_landing_clear(dest))
 		to_chat(src, SPAN_WARNING("Something is in the way now."))
+		hand_climb_back(climb)
 		return FALSE
-	leave_vehicle_deck(dest == get_turf(F) ? null : dest)
+	leave_vehicle_deck(dest == get_turf(F) ? null : dest, "climb", climb)
 	return TRUE
 
 // Once per Life tick while on top.
@@ -428,10 +453,9 @@
 		turn_out_check() // standing in a turret hatch (vehicle_turn_out.dm)
 	if (vehicle_deck)
 		vehicle_deck_check()
-	else if (layer == VEHICLE_DECK_LAYER)
+	else if (creature_depth_true_layer(src) == VEHICLE_DECK_LAYER && !vehicle_deck_busy && !storey_climb_now())
 		// Off the roof (a save loaded without the deck): back to the ground.
-		draw_at_layer(isnull(vehicle_deck_old_layer) ? initial(layer) : vehicle_deck_old_layer)
-		vehicle_deck_old_layer = null
+		vehicle_deck_layer_down()
 		pixel_y = initial(pixel_y)
 
 // Thrown off the top towards throw_dir: past the vehicle's edge onto clear
@@ -678,8 +702,6 @@ var/global/list/train_roof_segments = list()
 
 #undef VEHICLE_DECK_CLIMB_TIME
 #undef VEHICLE_DECK_DOWN_TIME
-#undef VEHICLE_DECK_PIXEL_Y
-#undef VEHICLE_DECK_LAYER
 #undef VEHICLE_DECK_THROW_RANGE
 #undef VEHICLE_DECK_COVER_LAYER
 #undef VEHICLE_DECK_COVER_LIGHTEN

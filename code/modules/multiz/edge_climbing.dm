@@ -82,15 +82,12 @@
 	visible_message(SPAN_NOTICE("[src] starts climbing down over the edge."), SPAN_NOTICE("You start lowering yourself over the edge..."))
 	// A railing along that edge has to be climbed over first (railing_built.dm).
 	var/climb_time = EDGE_CLIMB_DOWN_TIME + railing_climb_delay(start, direction, src)
-	var/climb_motion = body_motion_climb(FALSE, climb_time)
-	var/climbed = do_after(src, climb_time, start)
-	body_motion_stop(climb_motion)
-	if (!climbed)
-		return FALSE
+	var/datum/storey_climb/by_hand/climb = hand_climb(direction, FALSE, climb_time, kind = HAND_CLIMB_LEVEL)
 	// Re-resolve terrain and actor admission after the interruptible wait.
-	if (get_turf(src) != start || edge_descent_destination(src, direction) != destination)
+	if (!do_after(src, climb_time, start) || get_turf(src) != start || edge_descent_destination(src, direction) != destination)
+		hand_climb_back(climb)
 		return FALSE
-	if (trench_climb_place(src, destination))
+	if (trench_climb_place(src, destination, climb))
 		visible_message(SPAN_NOTICE("[src] climbs down from above."), SPAN_NOTICE("You climb down safely."))
 		return TRUE
 	return FALSE
@@ -98,6 +95,8 @@
 // Called by Climb Down when not up a tree: the facing edge first, then any.
 /// Climbs this mob down the first edge around it that works, or says why none does.
 /mob/living/human/proc/climb_down_any_edge()
+	if (storey_edge_descent_applies(src)) // storey_levels_retired.dm
+		return storey_climb_down_any_edge()
 	var/list/why = list()
 	var/first_problem
 	for (var/direction in edge_descent_directions(dir))
@@ -146,11 +145,16 @@
 // Returns TRUE only when it took over the click.
 /// Climbs down an edge turf A when clicked with grab intent and an empty hand. Returns TRUE if it did.
 /mob/living/human/proc/grab_climb_down_edge(atom/A)
-	if (a_intent != I_GRAB || get_active_hand() || !isturf(A))
+	if (a_intent != I_GRAB || get_active_hand())
 		return FALSE
-	var/turf/target = A
+	var/turf/target = get_turf(A)
 	var/turf/here = get_turf(src)
-	if (!here || target.z != here.z || !edge_open_air(target) || edge_open_air(here))
+	if (storey_edge_descent_applies(src)) // storey_levels_retired.dm: the open air shows the ground below
+		if (!target || (A != target && !istype(A, /obj/covers)) || get_dist(here, target) != 1 || loft_at(target, loft_floor.storey))
+			return FALSE
+		storey_edge_climb_down(get_dir(here, target)) // Explains a refusal.
+		return TRUE
+	if (A != target || !here || target.z != here.z || !edge_open_air(target) || edge_open_air(here))
 		return FALSE
 	var/direction = get_dir(here, target)
 	if (!(direction in list(NORTH, SOUTH, EAST, WEST)) || get_step(here, direction) != target)

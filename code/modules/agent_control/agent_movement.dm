@@ -80,7 +80,7 @@
 		var/mob/living/human/loft_walker = M
 		var/loft_delay = loft_walker.loft_step_delay(FALSE, d)
 		var/loft_moved = loft_walker.loft_step(d, loft_delay)
-		C.next_action = world.time + max(1, loft_delay)
+		C.next_action = world.time + max(1, loft_delay, M.storey_climb_left())
 		return list("moved" = loft_moved ? TRUE : FALSE, "self" = character_state(C))
 	var/why = agent_walk_refusal(M, d, n)
 	if (why)
@@ -177,7 +177,7 @@
 		agent_walk_costs(H)
 		if (!H.stat && !H.buckled && !H.riding && !H.throwing && terrain_steep_step(old, n))
 			terrain_completed_step(H, old, n, start_x, start_y, d, 1, delay)
-	C.next_action = world.time + max(1, step_delay)
+	C.next_action = world.time + max(1, step_delay, M.storey_climb_left())
 	M.last_movement = world.time
 	if (A.scripted)
 		return list("moved" = moved ? TRUE : FALSE)

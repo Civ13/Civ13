@@ -40,9 +40,11 @@
 		return list(leg_left_first, leg_nodes_each)
 	return angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0
 
-/// Returns how long it is to step k, with each as leg_each() returns it.
+/// Returns how long it is to step k, with each as leg_each() returns it, or a list of the times of the steps, after null.
 /proc/free_view_step_at(each, k)
 	if (islist(each))
+		if (isnull(each[1]))
+			return k > 0 ? each[k + 1] : 0
 		return k > 0 ? each[1] + (k - 1) * each[2] : 0
 	return each * k
 
@@ -157,6 +159,6 @@
 		var/layer = I.layer - ((A.x - order_x) * step[1] + (A.y - order_y) * step[2]) * TILT_ROW
 		if (wide)
 			layer += (order_wide_rows(A, sin(depth_bearing) + step[1], cos(depth_bearing) + step[2]) - order_wide_rows(A, sin(depth_bearing), cos(depth_bearing))) * TILT_ROW
-		if (slide && straight_slide_left(slide, free_view_step_at(each, k - 2))) // up to the first step after it has arrived
+		if (slide && free_view_step_at(each, k - 2) < slide[3] + slide[4] - world.time) // up to the first step after it has arrived
 			layer += order_slide_rows(A, sin(depth_bearing) + step[1], cos(depth_bearing) + step[2]) * TILT_ROW
 		. += layer

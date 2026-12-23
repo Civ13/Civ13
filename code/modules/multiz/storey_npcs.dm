@@ -109,7 +109,7 @@
 		if (S)
 			if (!storey_route_take_stairs(src, S, storey_of(src) == S.from_storey && storeys[i] == S.storey))
 				break
-			delay = max(LOFT_STAIRS_GLIDE, delay)
+			delay = max(LOFT_STAIRS_GLIDE, delay, storey_climb_left())
 		else if (loc != next)
 			// A diagonal step can land and still report failure: judge it by where it ended.
 			if (get_dist(src, next) > 1)
@@ -139,24 +139,26 @@
 		var/obj/structure/loft/L = loft_walkable(S.top_turf(), src, S.storey)
 		if (!L)
 			return FALSE
-		npc_loft_board(L)
+		npc_loft_board(L, S)
 		return TRUE
 	if (!loft_floor || storey_of(src) != S.storey || get_turf(src) != S.top_turf() || storey_trapdoor_lid_refusal(S, FALSE) || S.descent_refusal(src))
 		return FALSE
 	if (!S.from_storey)
-		npc_loft_leave(get_turf(S))
+		npc_loft_leave(get_turf(S), FALSE, S)
 		return TRUE
 	var/obj/structure/loft/F = loft_walkable(get_turf(S), src, S.from_storey)
 	if (!F)
 		return FALSE
-	npc_loft_board(F)
+	npc_loft_board(F, S)
 	return TRUE
 
-/// Puts this NPC on storey floor L, gliding onto its tile.
-/mob/living/simple_animal/proc/npc_loft_board(obj/structure/loft/L)
+/// Puts this NPC on storey floor L, gliding onto its tile, or climbing there by stairs via.
+/mob/living/simple_animal/proc/npc_loft_board(obj/structure/loft/L, obj/structure/loft_stairs/via = null)
 	if (!L)
 		return FALSE
 	var/obj/structure/loft/was_on = loft_floor
+	storey_climb_end()
+	var/datum/storey_climb/climb = via ? storey_climb_by(src, via, get_turf(L), L.storey == via.storey, move_to_delay) : null
 	loft_floor = L
 	npc_loft_moved_at = world.time
 	if (isnull(npc_loft_old_layer))
@@ -164,12 +166,12 @@
 	creature_depth_set_layer(LOFT_WALKER_LAYER)
 	creature_depth_keep_together(TRUE)
 	npc_loft_cues()
-	if (was_on)
+	if (was_on && !climb)
 		invisibility = L.hide_level
-	else
+	else if (!climb) // else storey_climb_settle() sees to it
 		// The room below watches it go up before it passes out of sight.
 		addtimer(CALLBACK(src, PROC_REF(npc_loft_hide)), LOFT_STAIRS_GLIDE)
-	npc_loft_glide(get_turf(L), max(LOFT_STAIRS_GLIDE, move_to_delay))
+	npc_loft_glide(get_turf(L), max(LOFT_STAIRS_GLIDE, move_to_delay), climb)
 	update_sight()
 	storey_sight_arrived(src)
 	return TRUE
@@ -179,20 +181,27 @@
 	if (loft_floor)
 		invisibility = loft_floor.hide_level
 
-/// Takes this NPC off its storey to dest (the stairs' foot), or onto its own tile when dest is null.
-/mob/living/simple_animal/proc/npc_loft_leave(turf/dest, fell = FALSE)
-	if (!loft_floor)
-		return
-	var/from_storey = loft_floor.storey
-	loft_floor = null
-	npc_loft_moved_at = world.time
+/// Draws this NPC as one on the ground again, which everybody there can see.
+/mob/living/simple_animal/proc/npc_loft_ground_look()
 	creature_depth_set_layer(isnull(npc_loft_old_layer) ? initial(layer) : npc_loft_old_layer)
 	npc_loft_old_layer = null
 	creature_depth_keep_together(initial(appearance_flags) & KEEP_TOGETHER)
 	invisibility = initial(invisibility)
+
+/// Takes this NPC off its storey to dest (the foot of stairs via), or onto its own tile when dest is null.
+/mob/living/simple_animal/proc/npc_loft_leave(turf/dest, fell = FALSE, obj/structure/loft_stairs/via = null)
+	if (!loft_floor)
+		return
+	var/from_storey = loft_floor.storey
+	storey_climb_end()
+	var/datum/storey_climb/climb = via ? storey_climb_by(src, via, dest, FALSE, move_to_delay) : null
+	loft_floor = null
+	npc_loft_moved_at = world.time
+	if (!climb)
+		npc_loft_ground_look()
 	npc_loft_cues_clear()
-	if (dest && dest != loc)
-		npc_loft_glide(dest, max(LOFT_STAIRS_GLIDE, move_to_delay))
+	if (dest && (dest != loc || climb))
+		npc_loft_glide(dest, max(LOFT_STAIRS_GLIDE, move_to_delay), climb)
 	update_sight()
 	storey_sight_arrived(src)
 	// A floor under the ground storey going leaves it on the ground, with no fall.
@@ -207,8 +216,8 @@
 		adjustBruteLoss(rand(3, 8) * drop)
 		Weaken(2 * drop)
 
-/// Moves this NPC to dest, its sprite gliding over time deciseconds.
-/mob/living/simple_animal/proc/npc_loft_glide(turf/dest, time)
+/// Moves this NPC to dest, its sprite gliding over time deciseconds, or by climb, up or down stairs (storey_climbing.dm).
+/mob/living/simple_animal/proc/npc_loft_glide(turf/dest, time, datum/storey_climb/climb = null)
 	var/turf/start = get_turf(src)
 	if (!dest || !start)
 		return
@@ -220,11 +229,14 @@
 	step_x = 0
 	step_y = 0
 	if (loft_tread)
-		loft_tread.follow(dest, dx, dy, time)
+		loft_tread.follow(dest, dx, dy, climb ? 0 : time)
 	// On a deck under way their tile is drawn at her offset (craft/vehicle_offset.dm).
 	vehicle_offset_square_on_deck(src)
 	dx -= step_x
 	dy -= step_y
+	if (climb)
+		storey_climb_start(climb, dx, dy)
+		return
 	if (!time || (!dx && !dy))
 		return
 	// In a craft's swing or a turned or tilted view it is drawn as a step on the ground is.
@@ -291,6 +303,7 @@
 
 /mob/living/simple_animal/before_save()
 	. = ..()
+	storey_climb_settle() // or the look of the storey it is leaving would be saved
 	npc_saved_storey = loft_floor ? loft_floor.storey : 0
 
 /mob/living/simple_animal/after_load()
@@ -313,6 +326,7 @@
 
 /// Puts this NPC on storey floor L on its own tile at once, with no climb and no crowd check.
 /mob/living/simple_animal/proc/npc_loft_land_on(obj/structure/loft/L)
+	storey_climb_end()
 	loft_floor = L
 	npc_loft_moved_at = world.time
 	if (isnull(npc_loft_old_layer))
@@ -327,6 +341,8 @@
 /// Keeps this NPC's storey state right, dropping it to the room below if its floor went.
 /mob/living/simple_animal/proc/npc_storey_check()
 	if (!loft_floor)
+		if (storey_climb_due)
+			return // still on the stairs down, as players see it
 		if (loft_tread)
 			npc_loft_cues_clear()
 		if (invisibility && storey_from_hide_level(invisibility))
@@ -349,7 +365,7 @@
 		else
 			loft_tread.refresh()
 			loft_tread.sight_update()
-	if (invisibility != loft_floor.hide_level && world.time >= npc_loft_moved_at + LOFT_STAIRS_GLIDE)
+	if (invisibility != loft_floor.hide_level && world.time >= npc_loft_moved_at + LOFT_STAIRS_GLIDE && !storey_climb_due)
 		invisibility = loft_floor.hide_level
 	if (see_invisible < loft_floor.hide_level)
 		update_sight()
