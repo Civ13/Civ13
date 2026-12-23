@@ -1936,3 +1936,78 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	picture("town")
 	daylight(0.25)
 	picture("night")
+
+/// Returns a spot on a street with houses in town C, as list(x, y), or null.
+/datum/ground_source/outbreak/proc/homes_near(datum/outbreak_cell/C)
+	for (var/column in 2 to C.columns.len - 2)
+		for (var/row in 2 to C.rows.len - 2)
+			if (district_at(C, column, row) == "residential" && !C.specials["[column],[row]"])
+				return list(round((C.columns[column][1] + C.columns[column + 1][1]) / 2), C.rows[row][1] + 1)
+
+/// For a real client to look at (docs/outbreak.md): houses, tilted, from outside and inside, and car wrecks.
+/datum/outbreak_probe/proc/look_walls()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	var/client/player = viewer()
+	if (!player)
+		return
+	var/datum/outbreak_cell/C = county.middle_towns(1)[1]
+	var/turf/open = null
+	streamed_ground.extra_visitors = list(locate(C.x, C.y, 1))
+	settle(3000)
+	// Before a wall with windows that faces the viewer.
+	for (var/obj/structure/window/W in range(30, locate(C.x, C.y, 1)))
+		var/turf/S = locate(W.x, W.y - 3, 1)
+		if (S && !outbreak().turf_blocked(S) && !istype(get_area(S), /area/caribbean/outbreak/indoors) && istype(get_area(locate(W.x, W.y + 1, 1)), /area/caribbean/outbreak/indoors))
+			open = S
+			break
+	var/mob/living/human/H = survivor("probelook", open)
+	H.key = player.key
+	streamed_ground.extra_visitors = list()
+	sleep(50)
+	check(H.client.view_squash != 1, "a survivor starts in the tilted view")
+	H.client.tilt_view_verb()
+	sleep(20)
+	check(H.client.view_squash == 1, "and can turn it off")
+	picture("w_flat")
+	H.client.tilt_view(TRUE)
+	for (var/bearing in list(0, 45, 90))
+		turn_view(H, bearing)
+		picture("w[bearing]")
+	// In the largest room nearby.
+	var/turf/best = null
+	var/most = 0
+	for (var/turf/T in range(16, H))
+		if (!istype(get_area(T), /area/caribbean/outbreak/indoors) || outbreak().turf_blocked(T) || T.density)
+			continue
+		var/open_round = 0
+		for (var/turf/N in range(2, T))
+			open_round += !N.density && !outbreak().turf_blocked(N)
+		if (open_round > most)
+			most = open_round
+			best = T
+	if (best)
+		H.forceMove(best)
+	turn_view(H, 0)
+	picture("w_in")
+	turn_view(H, 45)
+	picture("w_in45")
+	// A street of houses, and a wreck of each kind.
+	var/list/homes = county.homes_near(C)
+	if (length(homes))
+		H.forceMove(locate(homes[1], homes[2], 1))
+		streamed_ground.extra_visitors = list()
+		settle(1500)
+		sleep(30)
+	turn_view(H, 0)
+	picture("w_homes")
+	turn_view(H, 45)
+	var/n = 0
+	for (var/kind in list(/obj/structure/props/car_wreck, /obj/structure/props/car_wreck/alt, /obj/structure/props/car_wreck/vertical, /obj/structure/props/car_wreck/van, /obj/structure/props/car_wreck/van/alt, /obj/structure/props/car_wreck/truck))
+		new kind(locate(H.x - 8 + (n % 3) * 5, H.y - 5 + round(n / 3) * 4, 1))
+		n++
+	walker(locate(H.x + 1, H.y - 2, 1), SOUTH)
+	picture("w_wrecks45")
+	turn_view(H, 0)
+	picture("w_wrecks")
+	turn_view(H, 200)
+	picture("w_wrecks200")
