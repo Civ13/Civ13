@@ -80,6 +80,10 @@ var/global/list/ground_turf_defaults = list()
 /proc/ground_ignores(atom/movable/AM)
 	return region_travel_ignorable(AM) || istype(AM, /obj/map_metadata)
 
+/// Returns TRUE for people and whatever else lives that no record takes, nor what they carry.
+/proc/ground_leaves_out(atom/movable/AM)
+	return ismob(AM) && !region_travel_generic_type_ok(AM.type, REGION_TRAVEL_ROOT_GROUND)
+
 /// Returns the record of one tile, or null when something on it cannot be written.
 /// With staying set nothing stops it: people are left out, and a thing that cannot be written goes in as it was in the record was, or as new.
 /datum/streamed_ground/proc/tile_record(turf/T, staying = FALSE, list/was = null)
@@ -95,7 +99,7 @@ var/global/list/ground_turf_defaults = list()
 		if (ground_ignores(AM) || AM.loc != T || QDELETED(AM))
 			continue
 		var/can_be = region_travel_generic_type_ok(AM.type, REGION_TRAVEL_ROOT_GROUND)
-		if (staying && ismob(AM) && !can_be)
+		if (staying && ground_leaves_out(AM))
 			continue
 		var/list/thing = region_travel_generic_capture(AM, 0, null, null, staying ? REGION_TRAVEL_ROOT_GROUND_LEFT : REGION_TRAVEL_ROOT_GROUND)
 		if (!thing)
@@ -147,11 +151,18 @@ var/global/list/ground_turf_defaults = list()
 	var/index = 0
 	for (var/turf/T as anything in block(S.left(), S.bottom(), z, S.left() + GROUND_SQUARE - 1, S.bottom() + GROUND_SQUARE - 1, z))
 		index++
-		if ((T.contents.len || ground_turf_compared(T)) && !S.saved["[index]"] && tile_things(T) == (S.made?["[index]"] || 0))
+		if ((T.contents.len || ground_turf_compared(T)) && !S.saved["[index]"] && (!S.made || tile_refs(T) == S.made["[index]"]))
 			var/print = tile_print(T)
 			if (print)
 				S.prints["[index]"] = print
 	S.made = null
+
+/// Returns which things that count stand on T, as text, or null for none.
+/datum/streamed_ground/proc/tile_refs(turf/T)
+	. = null
+	for (var/atom/movable/AM as anything in T.contents) // any storey
+		if (!ground_ignores(AM))
+			. += "\ref[AM]"
 
 /// Returns how many things that count stand on T.
 /datum/streamed_ground/proc/tile_things(turf/T)
@@ -175,6 +186,8 @@ var/global/list/ground_turf_defaults = list()
 	var/index = 0
 	for (var/turf/T as anything in block(S.left(), S.bottom(), z, S.left() + GROUND_SQUARE - 1, S.bottom() + GROUND_SQUARE - 1, z))
 		index++
+		if (S.made && !S.saved["[index]"] && tile_refs(T) != S.made["[index]"])
+			return FALSE
 		var/laid = ground_turf_laid(T)
 		if (T.type != source.turf_path(T.x, T.y) || !isnull(laid))
 			var/list/record = S.saved["[index]"]
@@ -217,9 +230,11 @@ var/global/list/ground_turf_defaults = list()
 		tiles[key] = record
 	return TRUE
 
-/// Notes in seen that AM and everything in it was read on tile index.
+/// Notes in seen that AM and everything in it was read on tile index. What people carry was not read.
 /datum/streamed_ground/proc/note_seen(atom/movable/AM, index, list/seen)
 	seen[AM] = index
+	if (ground_leaves_out(AM))
+		return
 	for (var/atom/movable/inside as anything in AM.contents)
 		note_seen(inside, index, seen)
 
@@ -227,15 +242,19 @@ var/global/list/ground_turf_defaults = list()
 /datum/streamed_ground/proc/newly_there(atom/movable/AM, index, list/seen)
 	if (seen[AM] != index)
 		return TRUE
+	if (ground_leaves_out(AM))
+		return FALSE
 	for (var/atom/movable/inside as anything in AM.contents)
 		if (newly_there(inside, index, seen))
 			return TRUE
 	return FALSE
 
-/// Returns the tile AM lies on or inside something on, or null when it is nowhere or somebody has it who is not written down.
+/// Returns the tile AM lies on or inside something on, or null when it is nowhere or somebody carries it.
 /datum/streamed_ground/proc/written_on(atom/movable/AM)
 	while (istype(AM.loc, /atom/movable))
 		AM = AM.loc
+		if (ground_leaves_out(AM))
+			return null
 	return isturf(AM.loc) && !ground_ignores(AM) ? AM.loc : null
 
 /// Writes down what changed on S, if anything did. Returns FALSE when the disk refuses it.
@@ -321,7 +340,7 @@ var/global/list/ground_turf_defaults = list()
 		if (!write_square(S))
 			.++
 		S.hurry = FALSE
-	if (homes_retry_at && !write_homes())
+	if ((homes.len || homes_retry_at) && !write_homes())
 		.++
 
 /datum/streamed_ground/proc/square_file(cx, cy)

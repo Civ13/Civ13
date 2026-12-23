@@ -17,10 +17,14 @@
 	/// Game day it was last opened, or null while it holds just what it was stocked with.
 	var/ground_opened = null
 
+/// Returns the number of the minute on the real clock.
+/proc/ground_minute()
+	var/list/now = world_calendar_now()
+	return now[1] * 1440 + round(now[2] / 600)
+
 /// Returns the number of the game day, counted on the real clock so that it goes on while the server is down.
 /proc/ground_day()
-	var/list/now = world_calendar_now()
-	return round((now[1] * 1440 + now[2] / 600) / GROUND_DAY_MINUTES)
+	return round(ground_minute() / GROUND_DAY_MINUTES)
 
 /// Returns the game day the container recorded as thing was last opened, or null.
 /proc/ground_opened_in(list/thing)

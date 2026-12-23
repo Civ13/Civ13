@@ -335,6 +335,12 @@ var/global/datum/ground_probe/ground_probe = new
 	carried.name = "carried up"
 	swapped = new(carried_to)
 	swapped.name = "carried down"
+	// And someone beside the first cabinet empties it and turns out their pockets.
+	carrier = new(low)
+	taken = new(carried_from)
+	taken.name = "taken out"
+	dropped = new(carrier)
+	dropped.name = "put down"
 	var/datum/ground_source/open_country/country = G.source
 	country.each_row = CALLBACK(src, PROC_REF(carry))
 	G.write_square(S)
@@ -343,6 +349,10 @@ var/global/datum/ground_probe/ground_probe = new
 	saved = json_decode(file2text(G.square_file(10, 10)))["tiles"]
 	var/text = json_encode(saved)
 	check(length(splittext(text, "carried up")) == 2 && length(splittext(text, "carried down")) == 2, "each is written down once ([length(splittext(text, "carried up")) - 1], [length(splittext(text, "carried down")) - 1])")
+	check(taken.loc == carrier && !findtext(text, "taken out"), "what someone took on the same tile is no longer written down")
+	check(dropped.loc == low && length(splittext(text, "put down")) == 2, "and what they put down there is, once")
+	qdel(carrier)
+	qdel(dropped)
 	qdel(carried_from)
 	qdel(carried_to)
 
@@ -391,6 +401,27 @@ var/global/datum/ground_probe/ground_probe = new
 	text = file2text(G.square_file(20, 20))
 	check(findtext(text, "early arrival") && findtext(text, "late arrival"), "what came before anyone was near is written down")
 
+	// One thing goes and another takes its place, before and after someone comes near.
+	for (var/near in list(FALSE, TRUE))
+		fdel(G.square_file(20, 20))
+		G.load_square(20, 20, TRUE)
+		half = G.square_at(650, 650)
+		var/obj/native = null
+		for (var/turf/spot as anything in block(half.left(), half.bottom(), 1, half.left() + 31, half.bottom() + 31, 1))
+			for (var/obj/O in spot)
+				if (!ground_ignores(O))
+					native = O
+		var/turf/place = native.loc
+		qdel(native)
+		var/obj/item/weapon/paper/instead = new(null)
+		instead.name = "taking its place"
+		instead.forceMove(place)
+		check(G.count_things(half) == half.things, "as many things as before")
+		if (near)
+			G.print_square(half)
+		G.unload_square(half)
+		check(findtext(file2text(G.square_file(20, 20)), "taking its place"), "what took a thing's place is written down ([near ? "someone near" : "nobody near"])")
+
 	// The world stops while a square is half made.
 	while (world.tick_usage < GROUND_TICK_SHARE + 5)
 		G.source.turn_to(half)
@@ -414,14 +445,19 @@ var/global/datum/ground_probe/ground_probe = new
 /datum/ground_probe/var/obj/structure/closet/cabinet/carried_to
 /datum/ground_probe/var/obj/item/weapon/paper/carried
 /datum/ground_probe/var/obj/item/weapon/paper/swapped
+/datum/ground_probe/var/mob/living/human/carrier
+/datum/ground_probe/var/obj/item/weapon/paper/taken
+/datum/ground_probe/var/obj/item/weapon/paper/dropped
 /datum/ground_probe/var/rows_read = 0
 
-/// Swaps what is in the two cabinets halfway through a record.
+/// Swaps what is in the two cabinets, and what is in the first and someone's hands, halfway through a record.
 /datum/ground_probe/proc/carry()
 	if (++rows_read != 16)
 		return
 	carried.forceMove(carried_to)
 	swapped.forceMove(carried_from)
+	taken.forceMove(carrier)
+	dropped.forceMove(carrier.loc)
 
 /// Light across the edge of a square.
 /datum/ground_probe/proc/light()
@@ -650,6 +686,43 @@ var/global/datum/ground_probe/ground_probe = new
 	H.people += "benguest"
 	H.names["benguest"] = "Ben Guest"
 	check(a.mfd_order("HOME", "remove", home_row_id("benguest"), A) == "They no longer live here." && !G.home_of("benguest"), "the keeper takes someone off the list")
+	// Nobody who lives there comes online.
+	while (G.busy)
+		sleep(world.tick_lag)
+	G.busy = TRUE
+	var/list/clock = list(9000, 0)
+	world_calendar_test_now = clock
+	G.homes_counted = null
+	G.extra_online = list()
+	G.mark_homes(list())
+	clock[1] = 9006
+	G.mark_homes(list())
+	check(G.homes[name] == H && H.away == 6 * 1440, "after six days it is still theirs ([H.away])")
+	G.homes = list()
+	G.read_homes()
+	H = G.homes[name]
+	check(H?.away == 6 * 1440, "how long is read back ([H?.away])")
+	G.homes_counted = null
+	clock[1] = 9020
+	G.mark_homes(list())
+	check(G.homes[name] == H && H.away == 6 * 1440, "time the server was down does not count")
+	G.extra_online = list("annkeeper" = TRUE)
+	clock[2] = 600
+	G.mark_homes(list())
+	var/list/written = json_decode(file2text("[G.folder]homes.json"))
+	check(!H.away && !written[name][8], "someone who lives there comes online: it starts again, on disk too")
+	G.extra_online = list()
+	clock[1] = 9027
+	clock[2] = 0
+	G.mark_homes(list())
+	check(G.homes[name] == H, "a minute short of seven days it is theirs ([H.away])")
+	clock[2] = 600
+	G.mark_homes(list())
+	check(!G.homes[name] && !findtext(file2text("[G.folder]homes.json"), "annkeeper"), "after seven days it is free")
+	world_calendar_test_now = null
+	G.extra_online = list("annkeeper" = TRUE)
+	check(a.mfd_order("HOME", "claim", null, A) == "This is your safehouse now.", "and can be claimed again")
+	G.busy = FALSE
 	check(a.mfd_order("HOME", "giveup", null, A) == "You have given up your safehouse." && !G.homes.len, "and gives the place up")
 	check(findtext(file2text("[G.folder]homes.json"), "annkeeper") == 0, "which is written down")
 

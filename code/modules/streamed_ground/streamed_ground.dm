@@ -43,7 +43,7 @@ var/global/ground_placing = FALSE
 	var/restored = 0
 	/// How many things its making put on it.
 	var/things = 0
-	/// Tile number as text -> how many of them are on that tile, until prints is made.
+	/// Tile number as text -> which of them are on that tile (tile_refs()), until prints is made.
 	var/list/made = list()
 	/// Lamps on it, while it is being made.
 	var/list/lamps
@@ -396,7 +396,7 @@ var/global/ground_placing = FALSE
 	var/turf/T = locate(x, y, z)
 	var/key = "[(y - S.bottom()) * GROUND_SQUARE + x - S.left() + 1]"
 	var/list/record = S.saved[key]
-	var/things = S.things
+	var/early = tile_refs(T)
 	var/path = record ? text2path(record["t"]) : null
 	if (!path)
 		path = source.turf_path(x, y)
@@ -420,8 +420,9 @@ var/global/ground_placing = FALSE
 			if (!S.lamps)
 				S.lamps = list()
 			S.lamps |= AM.light_sources
-	if (S.things != things)
-		S.made[key] = S.things - things
+	// With something there already the tile counts as changed.
+	if (!record)
+		S.made[key] = early ? "changed" : tile_refs(T)
 
 /// Draws the floors of S, and the rim around it, whose edges its ground now touches. Placing them did not.
 /datum/streamed_ground/proc/draw_floors(datum/ground_square/S)

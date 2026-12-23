@@ -183,7 +183,7 @@
 				"name" = H.names[person] || "someone",
 				"you" = person == owner.ckey,
 				"keeper" = person == H.keeper))
-		.["home"] = list("dir" = way[1], "rough" = way[2], "keeper" = H.keeper == owner.ckey, "people" = people)
+		.["home"] = list("dir" = way[1], "rough" = way[2], "keeper" = H.keeper == owner.ckey, "people" = people, "days" = H.keeper ? map.streamed_home_days : 0)
 		if (H.keeper == owner.ckey)
 			var/list/near = list()
 			for (var/mob/living/human/M in people_near())

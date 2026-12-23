@@ -59,7 +59,9 @@ A container that was destroyed does not come back.
 ## Safehouses
 
 Players claim a building, ask others in and give it up on the [Safehouse display](vehicle-mfd.md#safehouse). A mode can
-hand them out with `set_home()`. A safehouse stays claimed until it is given up, however long nobody comes.
+hand them out with `set_home()`. A claimed safehouse is free
+again when nobody who lives there has been online for `streamed_home_days` real days (7; 0 for never). Time the server
+is down does not count, and what stands in it stays.
 
 ## For game code
 

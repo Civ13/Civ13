@@ -5,7 +5,13 @@
 //
 // Players claim and share one on the HOME page (code/modules/mfd/home_mfd.dm);
 // a mode may also hand them out with set_home() and drop_home(). Homes are kept
-// in <folder>/homes.json. Living there opens no door: that is for keys and locks.
+// in <folder>/homes.json. A claimed one is free again when nobody who lives
+// there has been online for the map's streamed_home_days. Living there opens no
+// door: that is for keys and locks.
+
+/obj/map_metadata
+	/// Real days a claimed safehouse is kept while nobody who lives there comes online. Time the server is down does not count. 0 for always.
+	var/streamed_home_days = 7
 
 /datum/ground_home
 	/// Its corner tiles.
@@ -21,8 +27,12 @@
 	var/list/names = list()
 	/// Ckey -> what they call the one who asked them to live there. Not written down.
 	var/list/asked = list()
+	/// Minutes the server has been up since anyone who lives there was online.
+	var/away = 0
 
 /datum/streamed_ground
+	/// ground_minute() up to which the homes' away has been counted.
+	var/homes_counted = null
 	/// Name -> /datum/ground_home.
 	var/list/homes = list()
 	/// world.time to try writing the homes down again, or 0 when they are.
@@ -70,13 +80,39 @@
 			return TRUE
 	return FALSE
 
+/// Counts how long nobody has been online for each claimed home, and frees those left for the map's streamed_home_days.
+/datum/streamed_ground/proc/count_away(list/online)
+	var/now = ground_minute()
+	var/passed = isnull(homes_counted) ? 0 : now - homes_counted
+	homes_counted = now
+	if (passed <= 0)
+		return
+	var/note = FALSE
+	for (var/name in homes.Copy())
+		var/datum/ground_home/H = homes[name]
+		if (!H.keeper)
+			continue
+		var/before = H.away
+		H.away = home_wanted(H, online) ? 0 : before + passed
+		if (map.streamed_home_days && H.away >= map.streamed_home_days * 1440)
+			homes -= name
+			log_game("Streamed ground: the safehouse at [name], kept by [H.keeper], is free again: nobody came for [map.streamed_home_days] days.")
+			note = TRUE
+		// Written down by the hour.
+		else if (round(H.away / 60) != round(before / 60))
+			note = TRUE
+	if (note)
+		write_homes()
+
 /// Marks the squares of homes in use as wanted. Those not loaded go into missing, behind everything a visitor needs.
 /datum/streamed_ground/proc/mark_homes(list/missing)
 	if (!homes.len)
+		homes_counted = null
 		return
 	var/list/online = extra_online.Copy()
 	for (var/client/C in clients)
 		online[C.ckey] = TRUE
+	count_away(online)
 	for (var/name in homes)
 		var/datum/ground_home/H = homes[name]
 		if (!home_wanted(H, online))
@@ -98,7 +134,7 @@
 	var/list/data = list()
 	for (var/name in homes)
 		var/datum/ground_home/H = homes[name]
-		data[name] = list(H.x1, H.y1, H.x2, H.y2, H.people, H.keeper, H.names)
+		data[name] = list(H.x1, H.y1, H.x2, H.y2, H.people, H.keeper, H.names, H.away)
 	var/path = "[folder]homes.json"
 	fdel("[path].new")
 	if (!text2file(json_encode(data), "[path].new") || !fcopy("[path].new", path))
@@ -133,5 +169,7 @@
 			if (L.len >= 7)
 				H.keeper = L[6]
 				H.names = L[7]
+			if (L.len >= 8)
+				H.away = L[8]
 			homes[home] = H
 		return

@@ -4637,7 +4637,7 @@ put('hm_text',!d.inside?'Go into a building to see whether it can be claimed.':f
 $('hm_text').style.display=!d.inside||free?'block':'none';
 $('hm_claim').style.display=free?'block':'none';$('hm_claim').className=d.why?'dis':'';
 put('hm_way',H?'<span class="k">WHERE</span>'+rmDir(H.dir)+(H.dir=='here'?'':'<span class="rdd" style="margin-left:8px">'+up(H.rough)+'</span>'):'<span class="dim">NONE</span>');
-put('hm_mt',!H?'Claim a building, or have someone who keeps one ask you in.':H.keeper?'You keep it: you say who lives there. Giving it up ends it for everyone.':'Its keeper says who lives there.');
+put('hm_mt',!H?'Claim a building, or have someone who keeps one ask you in.':(H.keeper?'You keep it: you say who lives there. Giving it up ends it for everyone.':'Its keeper says who lives there.')+(Number(H.days)>0?' If nobody who lives there comes online for '+Math.round(Number(H.days))+' real days, it can be claimed again.':''));
 e=$('hm_go');e.style.display=H?'block':'none';
 if(H){ask=hmAsking(H.keeper?'giveup':'leave');e.className=ask?'ask':'';put('hm_go','<small>G</small>'+(ask?'SURE? PRESS AGAIN':H.keeper?'GIVE IT UP':'LEAVE IT'));}
 for(i=0;i<ps.length;i++){X=ps[i]||{};ask=hmAsking('r'+X.id);h+='<div class="hmr"><span class="rn" title=\''+esc(X.name)+'\'>'+esc(X.name)+'</span>'+(X.you?tag('you',C.green):'')+(X.keeper?tag('keeper',C.amber):'')+(H.keeper&&!X.you?'<button class="rk'+(ask?' ask':'')+'" onclick="hmPerson('+i+')" title="Take them off the list: press twice">'+(ask?'SURE?':'REMOVE')+'</button>':'')+'</div>';}
