@@ -23,7 +23,7 @@
 	var/length = 0 // deciseconds the whole ride takes,
 	var/split = 0 // and how many of them the first part does
 	var/drift_end = 0 // how far off its rest the flat map leaves the thing at the end of this part, in pixels up
-	var/mob/living/rider = null // whose ride it is, if it is somebody's: they can take a step meanwhile
+	LAZY_VAR(/mob/living, rider)  // whose ride it is, if it is somebody's: they can take a step meanwhile
 	var/list/keys = null // see fade_keys()
 	var/list/floors_up = null // when this part takes it up past each storey on the way
 	// Each point of path has one more number: how many pixels up from its rest the flat map shows the thing.
@@ -62,7 +62,7 @@
 	var/datum/storey_climb/lift/C = new
 	C.part = part
 	C.started = world.time
-	C.rider = isliving(A) ? A : null
+	SET_LAZY_ON(C, rider, isliving(A) ? A : null)
 	if (before)
 		C.faded_before = before.faded
 		C.from_storey = before.from_storey
