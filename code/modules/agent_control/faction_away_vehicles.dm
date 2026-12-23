@@ -49,6 +49,8 @@
 	var/far = 0
 	var/weight = 0
 	for (var/obj/item/I in map.faction_haul_goods(faction, z))
+		if (storey_of(I))
+			continue // no truck gets up there
 		var/dist = INFINITY
 		for (var/list/row in rows)
 			if (faction_stockpile_takes(row["kind"], I))
@@ -383,7 +385,7 @@
 	var/best = INFINITY
 	var/turf/stand = works_stand
 	for (var/obj/item/I in stored_items())
-		var/dist = get_dist(I, H)
+		var/dist = away_dist(I, H)
 		if (dist < best && I.loc != stand && !claimed(I) && works_item_fits(I))
 			best = dist
 			. = I
@@ -427,7 +429,7 @@
 	var/turf/stand = works_turf(W)
 	if (!stand)
 		drop_site()
-	else if (get_turf(H) != stand)
+	else if (!stands_on(stand))
 		walk_short_route(stand, W)
 	else
 		use_workshop(W)
@@ -544,12 +546,12 @@
 			return
 
 /// The nearest stockpile of any kind with room for I: for keys and design sheets, which no kind lists. Null when there is none.
-/datum/agent_character/disconnect/away/proc/any_store_for(obj/item/I)
+/datum/agent_character/disconnect/away/proc/any_store_for(obj/item/I, ground = FALSE)
 	var/mob/living/human/H = body
 	var/best = INFINITY
 	for (var/list/row in map.faction_stockpiles(H.civilization))
-		var/dist = get_dist(H, locate(row["x1"], row["y1"], row["z"]))
-		if (row["storey"] || row["z"] != H.z || (row["kind"] in faction_work_area_kinds()) || dist >= best || !length(store_tiles(row, I)))
+		var/dist = get_dist(H, locate(row["x1"], row["y1"], row["z"])) + away_stairs_dist(H, row["storey"])
+		if ((ground && row["storey"]) || row["z"] != H.z || (row["kind"] in faction_work_area_kinds()) || dist >= best || !length(store_tiles(row, I)))
 			continue
 		best = dist
 		. = row

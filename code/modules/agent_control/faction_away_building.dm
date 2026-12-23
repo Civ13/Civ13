@@ -9,12 +9,15 @@
 //
 // Plans posted on the work board (faction_plans.dm) come first, in the board's
 // order, and one that is paused or not yet approved is left alone. Within a plan
-// the order is floors, walls, doors, stairs, roofs, then furniture. What they
-// cannot make now is passed over. Cellars, lofts, ladders, buttresses, pipes
-// and track are left to players, and so are things that stand loose, such as
+// the order is floors, walls, doors, stairs, roofs, loft floors, furniture, and
+// then what stands on the lofts: loft walls, doors, stairs and furniture. A loft
+// is boarded from the storey under it, where stairs lead up. What they cannot
+// make now is passed over. Digging out a cellar, ladders, buttresses, pipes and
+// track are left to players, and so are things that stand loose, such as
 // stools. They never build the last way home shut.
 
 #define AWAY_BUILD_TRIES 12
+#define AWAY_BUILD_WAY_OUT 400 // tiles of a loft looked over for a way down
 #define AWAY_BUILD_UNPOSTED 100 // the place of pegs no plan was posted for, after every plan on the board
 
 /datum/agent_character/disconnect/away
@@ -28,24 +31,37 @@
 
 // --- What a peg asks for -----------------------------------------------------------------
 
-/// When a kind of work comes in the order of building, or 0 for work left to players.
-/proc/away_build_order(kind)
+/// When a kind of work comes in the order of building, or 0 for work left to players. storey is the peg's.
+/proc/away_build_order(kind, storey = 0)
 	switch (kind)
 		if ("floor", "runway")
 			return 1
 		if ("wall", "window", "pillar")
-			return 2
+			return storey ? 8 : 2
 		if ("door")
-			return 3
-		if ("stairs")
-			return 4
+			return storey ? 9 : 3
+		if ("stairs", "loftstairs")
+			return storey ? 10 : 4
 		if ("roof")
 			return 5
-	return copytext(kind, 1, 11) == "furniture_" ? 6 : 0
+		if ("loftfloor")
+			return 6
+	return copytext(kind, 1, 11) == "furniture_" ? (storey ? 11 : 7) : 0
 
-/// The house plan row of a peg's want: its type, and whether it stands in the way.
-/proc/away_build_row(want)
+/// The storey a worker stands on to build a kind of work for a peg on storey: a loft floor is laid from below.
+/proc/away_build_from(kind, storey)
+	return kind == "loftfloor" ? storey - 1 : storey
+
+/// The house plan row of a peg's want: its type, and whether it stands in the way. A wall drawn on a loft is a loft wall.
+/proc/away_build_row(want, storey = 0)
 	var/kind = build_marker_want_kind(want)
+	if (kind == "loftfloor")
+		return list("name" = "loft floor", "type" = /obj/structure/loft/built)
+	if (kind == "loftstairs")
+		return list("name" = "loft stairs", "type" = /obj/structure/loft_stairs/built)
+	if (storey && kind == "wall")
+		var/masonry = build_marker_want_label(want) != "timber wall"
+		return list("name" = "loft wall", "kind" = "wall", "solid" = TRUE, "type" = masonry ? /obj/structure/loft/wall/built/stone : /obj/structure/loft/wall/built)
 	if (copytext(kind, 1, 11) == "furniture_")
 		return house_plan_furniture()[copytext(kind, 11)]
 	if (kind == "runway")
@@ -66,12 +82,12 @@
 		var/kind = build_marker_want_kind(want)
 		if (kind == "dig" || kind == "shaft")
 			return list() // the ground itself is not ready
-		var/order = away_build_order(kind)
-		if (!order || build_marker_built(kind, M.loc, 0))
+		var/order = away_build_order(kind, M.storey)
+		if (!order || build_marker_built(kind, M.loc, M.storey))
 			continue
 		.[want] = order
 		first = min(first, order)
-	if (first < 5)
+	if (first < 5 || M.storey)
 		for (var/want in .)
 			if (.[want] != first)
 				. -= want
@@ -135,9 +151,9 @@
 				return R
 	return null
 
-/// TRUE when I is material for want on T now.
-/datum/agent_character/disconnect/away/proc/stock_fits(obj/item/I, want, turf/T)
-	var/list/row = away_build_row(want)
+/// TRUE when I is material for want on storey of T now.
+/datum/agent_character/disconnect/away/proc/stock_fits(obj/item/I, want, turf/T, storey = 0)
+	var/list/row = away_build_row(want, storey)
 	if (!row || QDELETED(I) || has_failed(I))
 		return FALSE
 	var/result = away_build_result(row)
@@ -146,23 +162,23 @@
 		if (istype(R))
 			return R.target_type == result && !R.done
 		return !!build_recipe(I, away_roofing_for(result))
-	var/obj/covers/half = away_half_built(T)
+	var/obj/covers/half = storey ? null : away_half_built(T)
 	if (istype(half, /obj/covers/wood_wall/log_build))
 		return istype(I, /obj/item/stack/material/wood)
 	if (result == /obj/covers/cement_wall)
 		return istype(I, /obj/item/weapon/clay/advclaybricks/fired/cement) && (!half || istype(half, /obj/covers/cement_wall/incomplete))
 	return !half && !!build_recipe(I, result)
 
-/// Material for want on T: in hand, else the nearest in a stockpile.
-/datum/agent_character/disconnect/away/proc/find_stock(want, turf/T)
+/// Material for want on storey of T: in hand, else the nearest in a stockpile.
+/datum/agent_character/disconnect/away/proc/find_stock(want, turf/T, storey = 0)
 	var/mob/living/human/H = body
 	for (var/obj/item/I in list(H.get_active_hand(), H.get_inactive_hand()))
-		if (stock_fits(I, want, T))
+		if (stock_fits(I, want, T, storey))
 			return I
 	var/best = INFINITY
 	for (var/obj/item/I in stored_items())
-		var/dist = get_dist(I, H)
-		if (dist < best && !claimed(I) && stock_fits(I, want, T))
+		var/dist = away_dist(I, H)
+		if (dist < best && !claimed(I) && stock_fits(I, want, T, storey))
 			best = dist
 			. = I
 
@@ -176,7 +192,7 @@
 	var/list/scores = list()
 	var/list/places = list() // set_id -> its plan's place on the work board
 	for (var/obj/effect/build_marker/M in build_marker_registry())
-		if (M.share_civ != H.civilization || M.storey || M.z != H.z || QDELETED(M) || has_failed(M) || !within_leash(M))
+		if (M.share_civ != H.civilization || M.storey < 0 || M.z != H.z || QDELETED(M) || has_failed(M) || !within_leash(M))
 			continue
 		if (!(M.set_id in places))
 			var/rank = map.faction_plan_rank(H.civilization, M.set_id)
@@ -186,7 +202,7 @@
 			continue
 		var/list/wants = away_build_wants(M)
 		for (var/want in wants)
-			scores[list(M, want)] = place * 10000 + wants[want] * 1000 + get_dist(M, H)
+			scores[list(M, want)] = place * 100000 + wants[want] * 1000 + get_dist(M, H)
 	var/list/short = list() // wants with no material to hand
 	var/tries = AWAY_BUILD_TRIES
 	var/tried_set
@@ -205,14 +221,14 @@
 			tries = AWAY_BUILD_TRIES
 		if (tries <= 0)
 			continue
-		var/half = !!away_half_built(M.loc)
+		var/half = M.storey ? "up" : !!away_half_built(M.loc)
 		if (short["[want]|[half]"])
 			continue
-		if (!find_stock(want, M.loc))
+		if (!find_stock(want, M.loc, M.storey))
 			short["[want]|[half]"] = TRUE
 			continue
 		tries--
-		if (!site_open(M) || !build_site_ready(M.loc, want))
+		if (!site_open(M) || !build_site_ready(M.loc, want, M.storey))
 			continue
 		SET_WEAK(work_spot, M)
 		build_want = want
@@ -220,15 +236,23 @@
 		return TRUE
 	return find_finishing()
 
-/// TRUE when want can go up on T: somewhere to stand, and for a roof something to hold it.
-/datum/agent_character/disconnect/away/proc/build_site_ready(turf/T, want)
-	if (build_marker_want_kind(want) == "roof" && building_roof_error(T, body))
+/// TRUE when want can go up on storey of T: somewhere to stand, and for a roof or a loft floor something to hold it.
+/datum/agent_character/disconnect/away/proc/build_site_ready(turf/T, want, storey = 0)
+	var/kind = build_marker_want_kind(want)
+	if (kind == "roof" && building_roof_error(T, body))
 		return FALSE
-	return length(build_stands(T, want)) > 0
+	if (kind == "loftfloor" && (!(locate(/obj/roof) in T) || !storey_floor_reachable(T, storey, storey - 1) || storey_support_error(T, storey)))
+		return FALSE
+	if (kind == "stairs" && storey) // drawn as steps to a further loft: that takes "loftstairs"
+		return FALSE
+	return length(build_stands(T, want, storey)) > 0
 
-/// The tiles to stand on to build want on T.
-/datum/agent_character/disconnect/away/proc/build_stands(turf/T, want)
-	if (T == get_turf(body) && build_marker_want_kind(want) != "roof")
+/// The tiles to stand on to build want on storey of T.
+/datum/agent_character/disconnect/away/proc/build_stands(turf/T, want, storey = 0)
+	var/from = away_build_from(build_marker_want_kind(want), storey)
+	if (storey)
+		return stands_on(T, from) || route_step_safe(T, from) ? list(T) : list()
+	if (stands_on(T) && build_marker_want_kind(want) != "roof")
 		return list(T)
 	if (build_marker_want_kind(want) == "roof")
 		return roof_stands(T)
@@ -241,7 +265,7 @@
 	. = fireside_tiles(T)
 	for (var/direction in cardinal)
 		var/turf/N = get_step(T, direction)
-		if (N && !(N in .) && route_step_safe(N) && storey_locate(/obj/structure/simple_door, N, body) && click_route_can_step(body, T, N))
+		if (N && !(N in .) && route_step_safe(N) && storey_locate_at(/obj/structure/simple_door, N, 0) && storey_route_ground_step(body, T, N))
 			. += N
 
 /// TRUE when a route from one tile to another keeps off avoid.
@@ -282,7 +306,7 @@
 	var/obj/effect/build_marker/M = work_spot
 	if (!istype(M) || map.faction_plan_rank(H.civilization, M.set_id) == 0) // paused or taken back meanwhile
 		return FALSE
-	return M.share_civ == H.civilization && (build_want in M.want_list()) && !build_marker_built(build_marker_want_kind(build_want), M.loc, 0)
+	return M.share_civ == H.civilization && (build_want in M.want_list()) && !build_marker_built(build_marker_want_kind(build_want), M.loc, M.storey)
 
 /// One step of building: material, then the place, then the piece itself.
 /datum/agent_character/disconnect/away/proc/work_building()
@@ -300,7 +324,7 @@
 		if (!QDELETED(old) && old.loc == H && stash(old))
 			return
 	if (!stock)
-		SET_WEAK(stock, task == "finish" ? find_finishing_item(work_spot) : find_stock(build_want, T))
+		SET_WEAK(stock, task == "finish" ? find_finishing_item(work_spot) : find_stock(build_want, T, build_storey()))
 	if (!stock)
 		drop_site()
 		return
@@ -313,37 +337,46 @@
 	if (!bring_to_hand(stock))
 		note_failed(stock)
 		return
-	var/list/stands = task == "finish" ? fireside_tiles(T) : build_stands(T, build_want)
+	var/storey = build_storey()
+	var/from = task == "finish" ? 0 : away_build_from(build_marker_want_kind(build_want), storey)
+	var/list/stands = task == "finish" ? fireside_tiles(T) : build_stands(T, build_want, storey)
 	if (!stands.len)
 		drop_site()
-	else if (!(get_turf(H) in stands))
-		walk_short_route(stands, work_spot)
+	else if (storey_of(H) != from || !(get_turf(H) in stands))
+		walk_short_route(stands, work_spot, null, from)
 	else if (task == "finish")
 		finish_wall(work_spot)
 	else
-		var/list/row = away_build_row(build_want)
-		if ((row["solid"] || row["kind"] == "wall") && !way_home_past(T))
+		var/list/row = away_build_row(build_want, storey)
+		if ((row["solid"] || row["kind"] == "wall") && !(storey ? loft_way_past(T, storey) : way_home_past(T)))
 			drop_site()
 			return
 		build_piece(work_spot)
 
+/// The storey of the peg they are building for.
+/datum/agent_character/disconnect/away/proc/build_storey()
+	var/obj/effect/build_marker/M = work_spot
+	return istype(M) ? M.storey : 0
+
 /// TRUE when I is what the present step needs.
 /datum/agent_character/disconnect/away/proc/build_item_fits(obj/item/I, turf/T)
-	return task == "finish" ? finishing_fits(I, work_spot) : stock_fits(I, build_want, T)
+	return task == "finish" ? finishing_fits(I, work_spot) : stock_fits(I, build_want, T, build_storey())
 
 /// Builds one step of the peg's want in the background. Danger moves the worker, which ends it.
 /datum/agent_character/disconnect/away/proc/build_piece(obj/effect/build_marker/M)
 	set waitfor = FALSE
 	var/want = build_want
 	var/turf/T = M.loc
+	var/storey = M.storey
 	busy = TRUE
 	try
-		var/done = build_step(want, T)
+		var/done = build_step(want, T, storey, M.set_id)
 		if (still_registered())
-			if (build_marker_built(build_marker_want_kind(want), T, 0))
+			if (build_marker_built(build_marker_want_kind(want), T, storey))
 				built++
-				remember_raised_wall(T)
-				step_clear(T)
+				if (!storey)
+					remember_raised_wall(T)
+				step_clear(T, storey)
 			else if (!done)
 				note_failed(M)
 		if (!QDELETED(M))
@@ -354,17 +387,23 @@
 	busy = FALSE
 
 /// Makes the piece, or the next part of it, the way a player's click would. Returns TRUE when something was done.
-/datum/agent_character/disconnect/away/proc/build_step(want, turf/T)
+/datum/agent_character/disconnect/away/proc/build_step(want, turf/T, storey = 0, set_id = null)
 	var/mob/living/human/H = body
 	usr = H
-	var/result = away_build_result(away_build_row(want))
+	var/result = away_build_result(away_build_row(want, storey))
+	// Stairs climb the way their builder faces.
+	if (ispath(result, /obj/structure/loft_stairs))
+		var/way = loft_stairs_way(T, storey, set_id)
+		if (!way)
+			return FALSE
+		H.set_dir(way)
 	if (ispath(result, /obj/roof))
 		if (!istype(stock, /obj/item/weapon/roofbuilder))
 			return make_roofing(away_roofing_for(result))
 		H.set_dir(get_dir(H, T))
 		stock.attack_self(H)
 		return !!(locate(/obj/roof) in T)
-	var/obj/covers/half = away_half_built(T)
+	var/obj/covers/half = storey ? null : away_half_built(T)
 	if (istype(half, /obj/covers/wood_wall/log_build))
 		var/obj/covers/wood_wall/log_build/L = half
 		return L.add_log(stock, H)
@@ -379,7 +418,7 @@
 	if (!R)
 		return FALSE
 	S.produce_recipe(R, 1, H)
-	return !!away_half_built(T) || build_marker_built(build_marker_want_kind(want), T, 0)
+	return (!storey && away_half_built(T)) || build_marker_built(build_marker_want_kind(want), T, storey)
 
 /// Makes one roofing from the stack in hand and takes it up. Returns TRUE when it is in hand.
 /datum/agent_character/disconnect/away/proc/make_roofing(path)
@@ -397,9 +436,55 @@
 		return TRUE
 	return FALSE
 
+/// The way stairs from storey of T climb: toward the loft its plan pegs beside it, with open floor to come from behind. 0 when there is none.
+/datum/agent_character/disconnect/away/proc/loft_stairs_way(turf/T, storey, set_id)
+	for (var/d in cardinal)
+		var/turf/top = get_step(T, d)
+		var/obj/effect/build_marker/M = top ? build_marker_at(top, set_id, storey + 1) : null
+		var/led = loft_at(top, storey + 1)
+		for (var/want in M?.want_list())
+			if (build_marker_want_kind(want) == "loftfloor")
+				led = TRUE
+		if (led && route_step_safe(get_step(T, turn(d, 180)), storey))
+			return d
+	return 0
+
+/// The tiles of storey someone can walk to from the stairs down, with T built shut: a list, empty when T is the only way.
+/datum/agent_character/disconnect/away/proc/loft_reached(turf/T, storey)
+	. = list()
+	for (var/obj/structure/loft_stairs/S in range(AWAY_BUILD_TRIES, T))
+		var/turf/top = S.storey == storey ? S.top_turf() : null
+		if (top && top != T && storey_route_floor(top, storey))
+			. |= top
+	for (var/i = 1, i <= length(.) && i <= AWAY_BUILD_WAY_OUT, i++)
+		var/turf/at = .[i]
+		for (var/d in cardinal)
+			var/turf/N = get_step(at, d)
+			if (N && N != T && !(N in .) && storey_route_step(body, at, N, storey))
+				. += N
+
+/// TRUE when, with a loft wall on T, the worker can step off it to the stairs, and from there to their bed when it is up there.
+/datum/agent_character/disconnect/away/proc/loft_way_past(turf/T, storey)
+	var/list/open = loft_reached(T, storey)
+	if (bed && storey_of(bed) == storey && get_dist(bed, T) <= AWAY_BUILD_TRIES && !(get_turf(bed) in open))
+		return FALSE
+	for (var/d in cardinal)
+		if (get_step(T, d) in open)
+			return TRUE
+	return FALSE
+
 /// Steps off a tile that has just been built shut.
-/datum/agent_character/disconnect/away/proc/step_clear(turf/T)
+/datum/agent_character/disconnect/away/proc/step_clear(turf/T, storey = 0)
 	if (get_turf(body) != T)
+		return
+	if (storey)
+		if (storey_of(body) != storey || storey_route_floor(T, storey))
+			return
+		var/list/open = loft_reached(T, storey)
+		for (var/direction in cardinal)
+			var/turf/up = get_step(T, direction)
+			if ((up in open) && route_move(up))
+				return
 		return
 	var/shut = FALSE
 	for (var/obj/O in storey_contents(T, body))
@@ -456,7 +541,7 @@
 			return I
 	var/best = INFINITY
 	for (var/obj/item/I in stored_items())
-		var/dist = get_dist(I, H)
+		var/dist = away_dist(I, H)
 		if (dist < best && !claimed(I) && finishing_fits(I, L))
 			best = dist
 			. = I
@@ -489,3 +574,4 @@
 	busy = FALSE
 
 #undef AWAY_BUILD_TRIES
+#undef AWAY_BUILD_WAY_OUT

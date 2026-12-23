@@ -23,8 +23,8 @@
 	// Rock galleries are filed by map cell (storey_rock.dm).
 	return rock_floor_near(z, minx, maxx, miny, maxy)
 
-/// Returns the floor of storey on T someone could stand on (people there aside), or null.
-/proc/storey_route_floor(turf/T, storey)
+/// Returns the floor of storey on T someone could stand on (people there aside), or null. A shut door M would open by hand is no obstacle.
+/proc/storey_route_floor(turf/T, storey, mob/living/M = null)
 	if (!T)
 		return null
 	var/obj/structure/loft/floor = null
@@ -34,9 +34,22 @@
 		if (L.blocks)
 			return null
 		floor = L
-	if (!floor || storey_fitting_blocks(T, storey))
+	if (!floor || (storey_fitting_blocks(T, storey) && !storey_route_door_opens(T, storey, M)))
 		return null
 	return floor
+
+/// Returns TRUE when all that blocks storey on T is a shut door M opens by hand on the way. Walking into a door does not open it off the ground, so only an away worker, who stops to open it, plans through one (faction_away_work.dm).
+/proc/storey_route_door_opens(turf/T, storey, mob/living/M)
+	if (!M || !M.away_worked())
+		return FALSE
+	. = FALSE
+	for (var/obj/S in storey_contents_at(T, storey))
+		if (!S.density || (S.flags & ON_BORDER))
+			continue
+		var/obj/structure/simple_door/D = S
+		if (!istype(D) || !D.door_route_passable(M))
+			return FALSE
+		. = TRUE
 
 /// Returns the storey a click route to A ends on: A's own storey, and for a tile the clicker's storey when it has a floor there, else the ground.
 /proc/click_route_goal_storey(mob/M, atom/A)
@@ -86,7 +99,7 @@
 		return storey_route_ground_step(M, A, B)
 	if (!B || A.z != B.z || storey_fitting_edge_blocks(A, B, storey))
 		return FALSE
-	return !!storey_route_floor(B, storey)
+	return !!storey_route_floor(B, storey, M)
 
 /// Returns walk-on stairs on T that someone on storey takes up when stepping onto T in direction d, or null.
 /proc/storey_route_walk_on_stairs(turf/T, storey, d)

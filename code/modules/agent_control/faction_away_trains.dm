@@ -79,7 +79,7 @@
 		if (!best)
 			return null
 		places -= best
-		if (rail_works_way(code, best) && site_open(best) && (best == get_turf(H) || plan_short_route(best, best)))
+		if (rail_works_way(code, best) && site_open(best) && (stands_on(best) || plan_short_route(best)))
 			return best
 		CHECK_TICK
 	return null
