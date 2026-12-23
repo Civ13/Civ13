@@ -244,7 +244,7 @@
 	var/area/A = get_area(T)
 	var/sheltered = !A || A.location == AREA_INSIDE || !weather_instrument_open(T)
 	var/wind = weather_wind_at(T)
-	var/from = wind_from_dir()
+	var/from = weather_wind_dir_at(T) // the wind here, which a ship sails by, not the map's
 	var/feel = owner.outside_temperature_c(T)
 	var/celsius = round(isnum(feel) ? feel : get_temp(owner))
 	return list(

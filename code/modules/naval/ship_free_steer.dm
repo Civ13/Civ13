@@ -21,10 +21,15 @@
 // ============================================================
 
 #define SHIP_STEER_QUARTER 60 // Deciseconds for a quarter turn with the rudder hard over.
+#define SHIP_WIND_LOOK 10 // Deciseconds between looks at the wind while she holds her heading.
 
 /obj/structure/vehicleparts/axis/ship
 	var/rudder = 0                      // -2 hard to port to 2 hard to starboard.
 	var/tmp/steer_quartering = FALSE    // TRUE while her own free heading makes a quarter turn.
+	var/tmp/steer_held_told = null      // world.time her helm was last told she has no room to turn.
+	var/tmp/sail_paced = null           // world.time her pace under sail was last taken from the wind.
+	var/tmp/sails_luffing = FALSE       // TRUE while her sails luff.
+	var/tmp/sails_luff_told = null      // world.time her helm was last told they do.
 
 // She steers freely whenever she sails by pixels, with or without a driver at the keys.
 /obj/structure/vehicleparts/axis/ship/steer_on()
@@ -86,6 +91,32 @@
 	steer_quartering = TRUE
 	. = ..()
 	steer_quartering = FALSE
+	if (.)
+		steer_held_told = null
+	else if (isnull(steer_held_told) || world.time >= steer_held_told + SEA_HELM_TOLD)
+		steer_held_told = world.time
+		ground_crossing_tell(SPAN_WARNING("There is no room for her to turn any further here. She needs open water all round."))
+
+// Under sail her pace follows the wind as she turns, not only at the next tile: close to the wind a tile can take most of a minute.
+/obj/structure/vehicleparts/axis/ship/steer_update()
+	. = ..()
+	if (moving && currentspeed > 0 && sails_only() && (. || isnull(sail_paced) || world.time >= sail_paced + SHIP_WIND_LOOK))
+		sail_pace()
+
+/// Sets her pace under sail from the wind here and how it stands to her bow (naval/points_of_sail.dm).
+/obj/structure/vehicleparts/axis/ship/proc/sail_pace()
+	sail_paced = world.time
+	var/timer = sail_step_time(src, reverse ? OPPOSITE_DIR(dir) : dir, ship_sail_angle())
+	vehicle_m_delay = timer
+	speedlist[1] = timer
+	var/luffing = point_of_sail_angle(ship_sail_angle(), weather_wind_dir_at(src)) == SAIL_POINT_BEATING
+	if (luffing == sails_luffing)
+		return
+	sails_luffing = luffing
+	if (!luffing || (!isnull(sails_luff_told) && world.time < sails_luff_told + SEA_HELM_TOLD))
+		return
+	sails_luff_told = world.time
+	ground_crossing_tell(SPAN_WARNING("Her sails start to luff: she points too close to the wind."))
 
 /// Returns how fast her rudder hard over swings her, in degrees a second.
 /obj/structure/vehicleparts/axis/ship/proc/ship_turn_rate()
@@ -150,3 +181,4 @@
 	return TRUE
 
 #undef SHIP_STEER_QUARTER
+#undef SHIP_WIND_LOOK
