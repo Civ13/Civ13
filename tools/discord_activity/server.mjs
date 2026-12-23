@@ -312,10 +312,13 @@ export async function createApp(raw, { game } = {}) {
   const planners = new Planners(app.game, config.group_root), planning = new Set(), verifying = new Set();
   const page = async (file, type) => ({ body: await readFile(file), type });
   const statics = { '/ingame-render.js': await page(path.join(devtools, 'src', 'ingame-render.js'), '.js') };
-  const pages = path.join(HERE, config.hotel ? 'hotel' : 'public'); // one service shows the game or the hotel, not both
-  for (const name of await readdir(pages)) statics[name === 'index.html' ? '/' : `/${name}`] = await page(path.join(pages, name), path.extname(name));
+  for (const [folder, at] of [['public', '/'], ...config.hotel ? [['hotel', '/hotel/']] : []]) {
+    const pages = path.join(HERE, folder);
+    for (const name of await readdir(pages)) statics[at + (name === 'index.html' ? '' : name)] = await page(path.join(pages, name), path.extname(name));
+    statics[at].body = Buffer.from(statics[at].body.toString('utf8').replace('APPLICATION_ID', config.application_id)
+      .replace('<!-- hotel -->', config.hotel ? '<a href="hotel/">Hotel</a>' : ''));
+  }
   const hotel = config.hotel && new Hotel(app.game, app.files, config.hotel, path.join(config.group_root, config.hotel));
-  statics['/'].body = Buffer.from(statics['/'].body.toString('utf8').replace('APPLICATION_ID', config.application_id));
 
   const send = (req, res, status, body, type = 'application/json; charset=utf-8', keep = 'no-store') => {
     let bytes = Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body));
@@ -386,8 +389,7 @@ export async function createApp(raw, { game } = {}) {
     if (!who) return send(req, res, 401, { error: 'signed_out', message: 'Open this from Discord. If you already did, close it and open it again.' });
     const { user, server } = who;
     if (!config.everyone && !config.servers.includes(server) && !config.players.includes(user)) return send(req, res, 403, { error: 'not_invited', message: "This app isn't open here yet." });
-    if (hotel) {
-      if (!url.pathname.startsWith('/api/hotel/')) return send(req, res, 404, { error: 'not_found' });
+    if (hotel && url.pathname.startsWith('/api/hotel/')) {
       return send(req, res, ...await hotel.answer(user, req.method, url, max => readBody(req, max), res));
     }
     if (req.method === 'POST' && url.pathname === '/api/watch') {
@@ -487,8 +489,8 @@ export async function createApp(raw, { game } = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  const at = process.argv.indexOf('--config');
-  if (at < 0 || !process.argv[at + 1]) { console.error('Usage: node server.mjs --config <file>'); process.exit(2); }
-  const { server, config } = await createApp(JSON.parse((await readFile(process.argv[at + 1], 'utf8')).replace(/^\ufeff/, '')));
+  const given = name => process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null;
+  if (!given('--config')) { console.error('Usage: node server.mjs --config <file> [--hotel <land id>]'); process.exit(2); }
+  const { server, config } = await createApp({ ...JSON.parse((await readFile(given('--config'), 'utf8')).replace(/^\ufeff/, '')), ...given('--hotel') && { hotel: given('--hotel') } });
   server.listen(config.port, '127.0.0.1', () => console.log(`Civ13 in Discord: listening on 127.0.0.1:${server.address().port}`));
 }

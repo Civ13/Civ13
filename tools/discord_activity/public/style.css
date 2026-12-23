@@ -15,6 +15,8 @@ button:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2p
 
 header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 12px; border-bottom: 1px solid #3b3025; }
 nav { display: flex; gap: 6px; }
+nav a { display: flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid #66513b; border-radius: 4px; color: #e9dfc8; background: #30271e; text-decoration: none; }
+nav a:hover { border-color: #ffd985; }
 nav button[aria-pressed="true"] { color: #211c16; background: #d9b45b; border-color: #d9b45b; }
 #character { display: flex; align-items: center; gap: 12px; min-width: 0; }
 h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

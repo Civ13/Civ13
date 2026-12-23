@@ -833,7 +833,8 @@ Each has a scope of its own, so that page's token can do nothing else. With the
 group key `discord_play_agent` set to true (the default only with `discord_activity`),
 `scripts/shard-group/shard_group.py` writes
 `agent discordplay <token> discord_watch,discord_plan,discord_play`
-into every region, with the token in `<root>/discordplay-token.txt`.
+into every region (with `hotel` added in the region that
+`discord_activity.hotel` names), with the token in `<root>/discordplay-token.txt`.
 
 - `discord_watch` takes `discord`, `slot` and `ckey` like `discord_view`, with
   the same rule about who may see whom, checked again on every frame. Without
