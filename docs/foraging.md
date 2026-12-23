@@ -159,7 +159,7 @@ a round map opts in with `foraging_enabled = TRUE` after its own review.
 ## Search mode
 
 `foraging_search.dm` lets people look around while they walk instead of standing over one tile. It is on wherever
-foraging is on, next to the older search, which it is meant to replace. **Search As You Walk** in Crafting or a focus in the
+foraging is on, next to the older search. Both stay (maintainer, 2026-12-23). **Search As You Walk** in Crafting or a focus in the
 Forage nearby window starts it.
 
 - About 3 tiles in 100 have something on them. Where, and what, follows from the place and a 3-hour stretch of active
@@ -169,9 +169,6 @@ Forage nearby window starts it.
 - People see 3 to 11 tiles, more with farming or hunting skill and for what they look for, less in the dark, in storms and
   when running. A look every 1.5 seconds goes over the tiles in view once and remembers the empty ones.
 - A map can add finds of its own on tiles that are not foraging ground, such as streets: `forage_rubbish(T)`.
-
-Before the older search can go: `FORAGE_*` focus commands of agent characters (`forage-for`) and the tutorial have to use
-the new one, and the native probe's cases for saves, roofs and replaced ground have to run on it.
 
 ## Next phases and acceptance gates
 
