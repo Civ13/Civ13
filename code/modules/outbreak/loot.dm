@@ -46,6 +46,12 @@
 		/obj/item/weapon/reagent_containers/food/drinks/bottle/wine = 3,
 		/obj/item/weapon/reagent_containers/food/drinks/bottle/whiskey = 2)
 	.["household"] = list(
+		/obj/item/outbreak_book/novel = 7,
+		/obj/item/outbreak_book/skill = 3,
+		/obj/item/outbreak_tape = 2,
+		/obj/item/outbreak_sewing_kit = 3,
+		/obj/item/taperoll = 3,
+		/obj/item/weapon/storage/fancy/cigarettes/randompack = 3,
 		/obj/item/weapon/newspaper = 8,
 		/obj/item/weapon/deck/cards = 4,
 		/obj/item/weapon/dice = 3,
@@ -131,6 +137,8 @@
 		/obj/item/clothing/head/surgical_cap = 2,
 		/obj/item/weapon/storage/firstaid = 2)
 	.["grocery"] = list(
+		/obj/item/weapon/storage/fancy/cigarettes/randompack = 5,
+		/obj/item/weapon/newspaper = 4,
 		/obj/item/weapon/can/filled = 18,
 		/obj/item/weapon/reagent_containers/food/snacks/cracker = 9,
 		/obj/item/weapon/reagent_containers/food/snacks/ramen = 8,
@@ -146,6 +154,9 @@
 		/obj/item/weapon/soap = 3,
 		/obj/item/weapon/battery = 3)
 	.["hardware"] = list(
+		/obj/item/outbreak_book/skill = 2,
+		/obj/item/taperoll = 6,
+		/obj/item/stack/cable_coil = 5,
 		/obj/item/stack/material/wood = 14,
 		/obj/item/stack/material/iron = 6,
 		/obj/item/stack/material/steel = 5,
@@ -171,6 +182,10 @@
 		/obj/item/stack/farming/seeds/cabbage = 2,
 		/obj/item/stack/farming/seeds/corn = 2)
 	.["garage"] = list(
+		/obj/item/outbreak_book/skill = 1,
+		/obj/item/taperoll = 5,
+		/obj/item/machine_part/spring = 3,
+		/obj/item/stack/cable_coil = 4,
 		/obj/item/weapon/wrench = 10,
 		/obj/item/weapon/screwdriver = 8,
 		/obj/item/weapon/crowbar = 8,
@@ -205,6 +220,7 @@
 		/obj/item/weapon/tent = 1,
 		/obj/item/weapon/storage/backpack/rucksack = 1)
 	.["police"] = list(
+		/obj/item/outbreak_book/recipes = 1,
 		/obj/item/weapon/gun/projectile/pistol/glock17 = 5,
 		/obj/item/weapon/gun/projectile/pistol/m9beretta = 3,
 		/obj/item/weapon/gun/projectile/shotgun/pump/remington870 = 3,
@@ -221,6 +237,7 @@
 		/obj/item/weapon/radio/walkietalkie = 5,
 		/obj/item/stack/medical/bruise_pack/gauze = 5)
 	.["guns"] = list(
+		/obj/item/outbreak_book/recipes = 1,
 		/obj/item/weapon/gun/projectile/pistol/m1911 = 4,
 		/obj/item/weapon/gun/projectile/pistol/m9beretta = 4,
 		/obj/item/weapon/gun/projectile/revolver/coltpolicepositive = 5,
@@ -247,11 +264,19 @@
 		/obj/item/weapon/storage/firstaid = 4,
 		/obj/item/clothing/shoes/workboots = 5)
 	.["clothes"] = .["wardrobe"] + list(
+		/obj/item/outbreak_sewing_kit = 6,
+		/obj/item/stack/material/cloth = 6,
+		/obj/item/stack/material/leather = 4,
+		/obj/item/outbreak_book/recipes = 1,
 		/obj/item/weapon/storage/backpack/duffel/black = 2,
 		/obj/item/weapon/storage/backpack/rucksack = 2,
 		/obj/item/clothing/gloves/motorist = 3,
 		/obj/item/clothing/suit/storage/jacket/highvis = 2)
 	.["books"] = list(
+		/obj/item/outbreak_book/skill = 26,
+		/obj/item/outbreak_book/novel = 14,
+		/obj/item/outbreak_book/recipes = 3,
+		/obj/item/outbreak_tape = 5,
 		/obj/item/weapon/newspaper = 10,
 		/obj/item/weapon/pen = 8,
 		/obj/item/weapon/paper = 9,
@@ -262,6 +287,7 @@
 		/obj/item/cassette/black = 4,
 		/obj/item/weapon/storage/backpack/satchel = 3)
 	.["laundry"] = list(
+		/obj/item/outbreak_sewing_kit = 5,
 		/obj/item/weapon/soap = 9,
 		/obj/item/weapon/reagent_containers/glass/rag = 9,
 		/obj/item/stack/material/cloth = 7,
@@ -284,6 +310,7 @@
 		/obj/item/clothing/suit/storage/jacket/chaplain = 1,
 		/obj/item/stack/medical/bruise_pack = 3)
 	.["storage"] = .["household"] + list(
+		/obj/item/outbreak_book/recipes = 1,
 		/obj/item/stack/material/wood = 6,
 		/obj/item/weapon/bedroll = 3,
 		/obj/item/weapon/tent = 2,
@@ -335,6 +362,7 @@
 		/obj/item/weapon/radio/walkietalkie = 3,
 		/obj/item/weapon/battery = 4)
 	.["rubbish"] = list(
+		/obj/item/stack/material/rags = 5,
 		/obj/item/weapon/storage/bag/trash = 6,
 		/obj/item/weapon/newspaper = 6,
 		/obj/item/weapon/reagent_containers/glass/rag = 5,

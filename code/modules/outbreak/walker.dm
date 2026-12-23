@@ -7,6 +7,7 @@
 // when not (walker_attack.dm).
 
 /mob/living/simple_animal/hostile/human/zombie/walker
+	should_save = FALSE
 	name = "corpse"
 	desc = "A walking corpse."
 	faction = "zombie"
@@ -38,7 +39,6 @@
 
 /mob/living/simple_animal/hostile/human/zombie/walker/New()
 	..()
-	should_save = FALSE
 	var/datum/outbreak/O = outbreak()
 	if (!O)
 		return

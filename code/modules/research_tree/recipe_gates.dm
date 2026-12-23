@@ -28,6 +28,8 @@ var/global/list/basic_crafting_recipes = list("/obj/structure/oven/fireplace")
 		if (H.recipe_knowledge_exempt())
 			return book_research_agent_allowed(H, node_id)
 		return H.knows_recipe_node(node_id)
+	if (istype(H) && H.outbreak_knows(node_id))
+		return TRUE // outbreak/skill_books.dm
 	return istype(H) && crafting_node_world_allowed(H.civilization, node_id) && (!map.recipe_knowledge_enabled() || H.knows_recipe_node(node_id))
 
 // The same check for a hand action, telling the player which knowledge is

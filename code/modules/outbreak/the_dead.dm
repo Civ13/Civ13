@@ -26,6 +26,7 @@
 #define DEAD_ROAM (40 SECONDS)
 
 /datum/outbreak_dead
+	should_save = FALSE
 	var/datum/outbreak/world_state
 	var/datum/ground_source/outbreak/county
 	/// "cx,cy" -> how many more (or fewer) than the seed says are on that square now.
@@ -113,12 +114,22 @@
 
 /// Returns how far, in tiles, the dead hear H walk.
 /datum/outbreak_dead/proc/walk_noise(mob/living/human/H)
+	. = 4
 	switch (H.m_intent)
 		if ("stealth", "proning")
-			return 1
+			. = 1
+			// Creeping past one of them is how one learns it.
+			if (H.survivor?.seen_dead)
+				H.outbreak_practise("sneaking", 0.12)
 		if ("run")
-			return H.sprinting ? 9 : 6
-	return 4
+			. = H.sprinting ? 9 : 6
+	if (!H.survivor)
+		return
+	if (H.survivor.has("Light on their feet"))
+		. *= 0.5
+	else if (H.survivor.has("Clumsy"))
+		. *= 1.5
+	. = round(. * (1 - 0.04 * H.outbreak_level("sneaking")), 1)
 
 /// Turns walkers nobody is near back into a number.
 /datum/outbreak_dead/proc/put_back()

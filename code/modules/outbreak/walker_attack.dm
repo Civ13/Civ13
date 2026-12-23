@@ -16,7 +16,15 @@
 
 /// Returns how easily the dead notice this person, 1 being the usual.
 /mob/living/human/proc/outbreak_notice()
-	return 1
+	. = 1
+	if (!survivor)
+		return
+	if (survivor.has("Easily overlooked"))
+		. *= 0.7
+	else if (survivor.has("Hard to miss"))
+		. *= 1.4
+	if (m_intent == "stealth" || m_intent == "proning")
+		. *= 1 - 0.04 * outbreak_level("sneaking")
 
 /// Returns how strong it is, 1 being the usual.
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/strength()
@@ -46,6 +54,8 @@
 	var/bites = 10 + (behind ? 15 : 0) + (many > 1 ? 8 : 0) + (H.lying ? 25 : 0)
 	var/roll = rand(1, 100)
 	var/kind = roll <= bites ? "bite" : (roll <= bites + 32 ? "cut" : "scratch")
+	if (kind == "scratch" && H.survivor?.has("Thin-skinned") && prob(45))
+		kind = "cut"
 	var/zone
 	if (behind || kind == "bite")
 		zone = pick("head", "chest", "l_arm", "r_arm", "l_hand", "r_hand")
@@ -53,7 +63,8 @@
 		zone = pick("l_arm", "r_arm", "l_hand", "r_hand", "chest", "groin", "l_leg", "r_leg")
 	var/obj/item/organ/external/part = H.get_organ(zone) || H.get_organ("chest")
 	var/stopped = H.run_armor_check(zone, "melee", 0, "Your clothes stop [src]'s [kind == "bite" ? "teeth" : "nails"].", "Your clothes take part of it.")
-	if (stopped >= 2)
+	H.outbreak_struck()
+	if (stopped >= 2 || H.outbreak_clothes_stop(part, kind, src))
 		return
 	var/where = parse_zone(zone)
 	var/damage
@@ -256,6 +267,9 @@
 		return
 	O.dead.walkers -= src
 	O.dead.killed++
+	var/mob/living/human/killer = lastattacker
+	if (istype(killer) && killer.survivor)
+		killer.survivor.kills++
 	if (!isturf(loc))
 		return
 	var/obj/structure/outbreak_body/B = new(loc)

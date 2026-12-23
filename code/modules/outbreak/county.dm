@@ -26,6 +26,7 @@
 
 /// One place in the county and the roads that touch its cell.
 /datum/outbreak_cell
+	should_save = FALSE
 	var/i
 	var/j
 	var/name
@@ -51,6 +52,7 @@
 
 /// One square's worth of the county: every list has a place for each of its tiles.
 /datum/outbreak_square
+	should_save = FALSE
 	var/list/codes
 	var/list/props
 	/// The roof over a tile: OUTBREAK_OPEN and so on.
@@ -644,6 +646,56 @@
 				. += cell_at(i, j)
 				if (length(.) >= count)
 					return
+
+/// Returns list(x, y) of a free tile in some building of town C that is one of kinds (loot tables or kinds of building), or null.
+/datum/ground_source/outbreak/proc/work_spot(datum/outbreak_cell/C, list/kinds)
+	if ("farm" in kinds)
+		var/list/farms = list()
+		for (var/number in 1 to C.lots.len)
+			if (C.lots[number][5] == "farm")
+				farms += number
+		if (farms.len)
+			var/number = pick(farms)
+			var/list/free = free_floor(lot_plan(C, number), list("house"))
+			if (free.len)
+				var/list/at = pick(free)
+				return list(C.lots[number][1] + at[1] - 1, C.lots[number][2] + at[2] - 1)
+	var/static/list/special_kinds = list("hospital" = "medical", "police" = "police", "firestation" = "fire", "garage" = "garage")
+	var/list/blocks = list()
+	for (var/key in C.specials)
+		if (special_kinds[C.specials[key]] in kinds)
+			blocks += key
+	for (var/n in 1 to 8)
+		var/column = rand(1, C.columns.len - 1)
+		var/row = rand(1, C.rows.len - 1)
+		if (district_at(C, column, row) in list("commercial", "downtown"))
+			blocks += "[column],[row]"
+	for (var/key in blocks)
+		var/comma = findtext(key, ",")
+		var/column = text2num(copytext(key, 1, comma))
+		var/row = text2num(copytext(key, comma + 1))
+		var/list/free = free_floor(block_plan(C, column, row), kinds)
+		if (!free.len)
+			continue
+		var/list/at = pick(free)
+		var/list/A = C.columns[column]
+		var/list/D = C.rows[row]
+		var/x = A[1] + A[2] + at[1] - 1
+		var/y = D[1] + D[2] + at[2] - 1
+		if (!streamed_ground.home_at(x, y))
+			return list(x, y)
+	return null
+
+/// Returns the free floor tiles, as list(x, y) in plan G, of its buildings that are one of kinds.
+/datum/ground_source/outbreak/proc/free_floor(datum/zombie_city_generator/block/G, list/kinds)
+	. = list()
+	for (var/datum/zombie_city_building/D in G.layout.buildings)
+		if (!(D.table in kinds) && !(D.kind in kinds))
+			continue
+		for (var/x in D.x1 + 1 to D.x2 - 1)
+			for (var/y in D.y1 + 1 to D.y2 - 1)
+				if (!G.props[G.index(x, y)] && !G.is_door(G.cell(x, y)) && G.passable(G.cell(x, y)))
+					. += list(list(x, y))
 
 /// Returns list(x, y) of a free indoor tile in some house of town C, or null.
 /datum/ground_source/outbreak/proc/house_spot(datum/outbreak_cell/C)

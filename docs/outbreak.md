@@ -87,6 +87,32 @@ few houses, boarded them up and died there with what they had gathered.
 - **Town maps** (`town_maps.dm`) are printed from the plan of the county when somebody first looks at one. Some have a
   survivor house marked on them.
 
+## Survivors
+
+What makes one survivor different from the next is a `/datum/outbreak_survivor` on the human (`H.survivor`, null on every
+other map). It is written down with the person.
+
+- **Who they were** (`occupations.dm`, `survivor_sheet.dm`). Someone new picks an occupation and traits against points in
+  the lobby. Both are tables: `outbreak_occupations()` and `outbreak_traits()`. Some trades start where they worked. Some
+  traits come and go with how somebody lives (`outbreak_change_traits()`).
+- **Skills.** `outbreak_level(skill)` is 0 to 10. Most are the game's own `stats`, 15 points a level from 100. Quiet
+  movement, weapon care, carpentry, mechanics, electrical work and tailoring are this mode's own: call
+  `outbreak_practise(skill, amount)` where somebody uses one.
+- **Condition** (`condition.dm`). Panic, stress, boredom, tiredness, sore arms, load and the cold, worked out once a second
+  in `outbreak_feel()`. They act through `outbreak_skill_share()` (skills), `outbreak_drag()` (pace) and
+  `outbreak_mood_parts()` (mood), and stand in words at the left edge of the map.
+- **Sleep** takes about five minutes in a bed. Panic, noise, dreams and an open door cut it short.
+- **Books and television** (`skill_books.dm`). A volume does not teach; it makes practice at its two levels teach 2 to 4
+  times as much. Recipe books give one node of the research tree to that person only (`outbreak_teach()`). The stations go
+  silent after 9 days, and tapes go on working.
+- **Clothes** (`mending.dm`). Each layer over a part of the body stops some nails and half as many teeth, up to 85% and
+  60%. Hits tear holes. A sewing kit closes them and adds patches; paper tied round a limb adds 25%.
+- **Salvage** (`workshop.dm`). Wrecks, junk and appliances come apart with ordinary tools into iron, steel, springs,
+  leather, wire and electronics. `outbreak_salvage()` says what gives what. It is how weapons and armour are made here: the
+  gun, armour and toolsmith benches are the game's own, and some shops and workshops have one.
+- `outbreak_work_on()` is the one hook in `resolve_attackby()` for sewing and salvage.
+- The host may turn off sleep and fighting between survivors (Admin > Outbreak Settings).
+
 ## The world
 
 `outbreak()` returns the running world, or null on any other map. `days()` is how many game days it has run, two real
@@ -99,5 +125,5 @@ as `.bad`. A restart writes the ground, the people and the world, and says so wh
     python3 tests/outbreak/run.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
 
 `county` checks the towns, roads and starting places and that untouched ground writes nothing; `people` checks leaving,
-returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
+returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `survivors` checks trades, condition, sleep, books, clothes and salvage. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
 --params draw=1` also writes the middle town as letters.
