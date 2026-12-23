@@ -85,7 +85,7 @@ def build(case):
         names = {row['ref']: str(row['name']) for row in seen['nearby'] + seen['terrain']}
         names[seen['self']['ref']] = 'yourself'
         heard = autopilot.speech_lines(seen['messages'], SELF['name'])
-        talk, _ = autopilot.speech_prompt(heard, {}, time.monotonic())
+        talk, _ = autopilot.speech_prompt(heard, {}, time.monotonic(), given.get('distrusts', ()))
         alarm = autopilot.danger(seen)
         goal, after = autopilot.current_goal(seen)
         view = autopilot.director_view(view, f'CURRENT GOAL: {goal} ({after}).\n', aid=autopilot.help_line(seen, refs),

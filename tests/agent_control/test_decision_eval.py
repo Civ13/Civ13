@@ -89,6 +89,8 @@ class DecisionEvalTests(unittest.TestCase):
         self.assertTrue(text('greeting').startswith('PLAYERS TALKING TO YOU: Mira'))
         self.assertIn('HELP: Mira', text('bleeding-friend'))
         self.assertIn('MEMORY:\nOsric: attacked you', text('someone-who-hurt-her'))
+        self.assertIn('You do not trust Osric', text('someone-who-hurt-her'))
+        self.assertNotIn('You do not trust', text('greeting'))
         self.assertIn('YOU ARE ASKED BECAUSE: boil_water failed', text('boil-water-without-a-mug'))
 
     def test_a_run_writes_resumes_and_refuses_to_mix_prompts(self):
