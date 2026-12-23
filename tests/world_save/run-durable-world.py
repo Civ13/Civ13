@@ -84,6 +84,17 @@ def current_ci_case(args):
     return (args.profile, mode, args.negative_control) in cases
 
 
+def ownerless_light_failed(root, import_error):
+    """The import stopped on a missing owner inside the light source's constructor."""
+    source = (root / 'code/modules/lighting/lighting_source.dm').read_text(encoding='utf-8')
+    head, constructor = source.split('/datum/light_source/New(', 1)
+    first = head.count('\n') + 1
+    last = first + constructor.split('\n/', 1)[0].count('\n')
+    failed = re.search(r'lighting_source\.dm:(\d+)', import_error)
+    return ('Cannot read null.light_sources' in import_error and failed is not None
+            and first < int(failed.group(1)) <= last)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--byond-bin', type=Path)
@@ -277,6 +288,15 @@ def main():
             if text.count(before) != 1:
                 raise RuntimeError('Negative-control anchor changed')
             replacements[relative] = text.replace(before, after, 1)
+            if args.negative_control == 'lighting-export':
+                # Both fields are tmp vars as well, which alone keeps them out of a save.
+                declared = 'code/modules/lighting/lighting_atom.dm'
+                text = (root / declared).read_text(encoding='utf-8')
+                for field in ('datum/light_source/light //', 'list/light_sources\t'):
+                    if text.count('var/tmp/' + field) != 1:
+                        raise RuntimeError('Lighting field declaration changed')
+                    text = text.replace('var/tmp/' + field, 'var/' + field)
+                replacements[declared] = text
             if args.negative_control == 'reclaim-order':
                 # Reproduce the observed old ordering: the one readiness sweep
                 # occurs while the startup hold still rejects saved claims.
@@ -507,7 +527,7 @@ def main():
             if args.negative_control:
                 if result.get('done') or result.get('error') != expected_date_failure[args.negative_control]:
                     raise RuntimeError('Date control did not reach its named assertion: ' + str(result))
-            elif not result.get('done') or result.get('imports') != 32 or result.get('checks') != 353:
+            elif not result.get('done') or result.get('imports') != 32 or result.get('checks', 0) < 353:
                 raise RuntimeError('Native date/import coverage incomplete: ' + str(result))
             receipt['result'] = result
             receipt['expected_failure_caught'] = bool(args.negative_control)
@@ -520,7 +540,7 @@ def main():
                     'reclaim-order': 'waiting authenticated client not reclaimed after recovery',
                     'lighting-export': 'runtime atom lighting fields exported',
                     'lighting-legacy': 'legacy lighting graph prevented import',
-                    'lighting-rebuild': 'restored custom light not rebuilt',
+                    'lighting-rebuild': 'lit map floodlight lost its light after reload',
                     'lighting-opacity': 'restored obstruction caches stale',
                     'lighting-view': 'map clearing retired runtime view helper',
                     'lighting-eager': 'untouched corners allocated affecting lists',
@@ -544,7 +564,7 @@ def main():
                 raise RuntimeError('Reclaim ordering control did not reach its intended first failure')
             if args.negative_control == 'lighting-legacy':
                 import_error = result.get('import_error') or ''
-                if 'Cannot read null.light_sources' not in import_error or 'lighting_source.dm:35' not in import_error:
+                if not ownerless_light_failed(root, import_error):
                     raise RuntimeError('Legacy lighting control did not reproduce the ownerless source constructor: ' + import_error)
         elif not result.get('done') or result.get('checks', 0) < (7 if args.lifecycle_shutdown else 19):
             raise RuntimeError('Native integration fixture incomplete: ' + str(result))

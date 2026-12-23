@@ -30,6 +30,8 @@ var/native_grid_failures = 0
 	GLOB.stat_set_event = new /decl/observ/stat_set
 	movementMachine = new
 	map = new /obj/map_metadata/grid_fixture
+	// A save names its round; the check refuses one without.
+	global.game_id = "native-grid-fixture"
 	map.ID = MAP_NOMADS_CONTINENTAL
 	map.ordinal_age = 8
 	try

@@ -174,6 +174,7 @@
 			if (!step_towards(src, T)) route = list()
 	death()
 		if (stat == DEAD) return
+		var/obj/item/dropped_gun = gun // The parent drops it and forgets it.
 		..()
 		SET_WEAK(extraction_target, null)
 		extraction_started = null
@@ -189,9 +190,8 @@
 			SET_WEAK(last_hurt_by, null)
 			M.npcs -= src
 			M.npc_corpses[src] = world.time + 5 MINUTES
-			if (gun)
-				M.track_loot(gun)
-				gun = null
+			if (dropped_gun)
+				M.track_loot(dropped_gun)
 			if (carried_salvage)
 				carried_salvage.forceMove(get_turf(src))
 				M.track_loot(carried_salvage)

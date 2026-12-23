@@ -46,12 +46,19 @@ var/car_probe_error = FALSE
 /proc/car_check_vehicle(obj/structure/vehicleparts/axis/A, size)
 	car_check(A && istype(A.loc, /obj/structure/vehicleparts/frame), "controller nested in body")
 	car_check(A.components.len == size*size && A.wheels.len == 4, "bounded footprint and four connected wheels")
-	car_check(A.engine && A.engine.fueltank && A.wheel && A.wheel.control:axis == A, "engine, tank and steering linked")
-	car_check(A.engine.fueltank.reagents.total_volume == 0, "no free fuel")
+	var/steam = A.runs_on_steam() // a furnace beside the engine and no tank (traction_engine.dm)
+	car_check(A.engine && (steam || A.engine.fueltank) && A.wheel && A.wheel.control:axis == A, "engine, tank and steering linked")
+	car_check(steam || A.engine.fueltank.reagents.total_volume == 0, "no free fuel")
 	car_check(!A.check_engine(), "unfuelled car stalls")
-	var/obj/structure/engine/internal/E = A.engine
-	E.fueltank.reagents.add_reagent(E.fuels[1], 100, safety = TRUE)
-	E.on = TRUE
+	var/obj/structure/engine/internal/E = steam ? null : A.engine
+	if (steam)
+		for (var/obj/structure/heatsource/furnace in range(1, A.engine))
+			furnace.fuel = 1000
+			furnace.on = TRUE
+		A.engine.turn_on()
+	else
+		E.fueltank.reagents.add_reagent(E.fuels[1], 100, safety = TRUE)
+		E.on = TRUE
 	car_check(A.check_engine(), "fuelled engine starts")
 	var/list/locations = list()
 	for (var/atom/movable/P in A.components) locations[P] = P.loc
@@ -70,7 +77,7 @@ var/car_probe_error = FALSE
 	car_check(can_drive && moved && new_turf.y == old_turf.y - 1, "constructed car moves south")
 	A.stopmovementloop()
 	car_check(!A.moving && A.currentspeed == 0 && A.movement_processes == 0 && !A.transforming_vehicle, "movement stops without pending callback or transform state")
-	E.on = FALSE
+	A.engine.on = FALSE
 /world/New()
 	try
 		GLOB.all_observable_events = list()

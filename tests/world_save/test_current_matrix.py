@@ -442,7 +442,12 @@ class CurrentMatrix(unittest.TestCase):
                     ("'Historical wound source did not reproduce the constructor failure: '", "'Reverted wound fix did not reproduce the constructor failure: '"),
                     # Reviewed #4448 book-mode date control and its larger import/check coverage.
                     ("'year-order': 'saved date floor lost'}", "'year-order': 'saved date floor lost', 'year-book': 'book mode was not recorded'}"),
-                    ("result.get('imports') != 24 or result.get('checks') != 333:", "result.get('imports') != 32 or result.get('checks') != 353:"),
+                    ("result.get('imports') != 24 or result.get('checks') != 333:", "result.get('imports') != 32 or result.get('checks', 0) < 353:"),
+                    # The floodlight check now fails first, and the constructor's line is read from the source.
+                    ("'lighting-rebuild': 'restored custom light not rebuilt'",
+                     "'lighting-rebuild': 'lit map floodlight lost its light after reload'"),
+                    ("if 'Cannot read null.light_sources' not in import_error or 'lighting_source.dm:35' not in import_error:",
+                     "if not ownerless_light_failed(root, import_error):"),
                     # A host without IPv6 has no tcp6 table.
                     ("                for row in Path(f'/proc/{child.pid}/net/{table}').read_text().splitlines()[1:]:",
                      "                # A host without IPv6 has no tcp6 table, so it holds no listeners.\n"

@@ -58,10 +58,10 @@ class FineOffsetContracts(unittest.TestCase):
     def test_costs_cooldown_and_no_stomp_acceleration(self):
         self.assertIn('var/distance_fraction = (fine_step == FINE_STEP_NUDGE) ? (2 / 32) : 1', MOVE)
         for cost in ('0.005', '0.002', '0.004', '0.0015'):
-            for resource in ('nutrition', 'water'):
-                self.assertIn(f'H.{resource} -= {cost} * distance_fraction', MOVE)
-        self.assertIn('H.stats["stamina"][1] -= 2 * distance_fraction', MOVE)
-        self.assertIn('\t\t\t\t\t\telse\n\t\t\t\t\t\t\tH.stats["stamina"][1] -= distance_fraction', MOVE)
+            self.assertIn(f'H.burn_food({cost} * distance_fraction', MOVE)
+            self.assertIn(f'H.water -= {cost} * distance_fraction', MOVE)
+        self.assertIn('var/run_cost = distance_fraction * (sprint_step ? SPRINT_STAMINA_MULT : 1) * (H.find_trait("Flat Footed") ? 2 : 1)', MOVE)
+        self.assertIn('run_pace = H.pay_running_effort(run_cost)', MOVE)
         self.assertIn('max(world.tick_lag, (subtile_deadline - world.time) * distance_fraction)', MOVE)
         self.assertIn('if (fine_step != FINE_STEP_NUDGE)\n\t\t\t\t\tmob.velocity = min(mob.velocity+1, 15)', MOVE)
         self.assertIn('if ((fine_step != FINE_STEP_NUDGE) && t1', MOVE)
@@ -172,7 +172,10 @@ class FineOffsetContracts(unittest.TestCase):
 
     def test_owned_position_save_and_completion_are_reused(self):
         self.assertIn('human_subtile_offset_owned = TRUE', MODULE)
-        self.assertIn('human_subtile_position = human_subtile_snapshot()', MODULE)
+        # Saves keep the tile only: the offset is dropped, never written.
+        saving = MODULE.split('/mob/living/human/before_save()', 1)[1].split('\n/', 1)[0]
+        self.assertIn('human_subtile_position = null', saving)
+        self.assertNotIn('human_subtile_snapshot()', saving)
         self.assertIn('human_subtile_same(S, human_subtile_snapshot())', MODULE)
         self.assertIn('actor.living_movement_completed()', MODULE)
         self.assertIn('actor.human_movement_completed()', MODULE)

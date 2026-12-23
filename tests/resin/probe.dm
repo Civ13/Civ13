@@ -86,7 +86,9 @@ var/resin_wait_ok = TRUE
 	var/obj/structure/wild/tree/live_tree/O = new(locate(7, 7, 1))
 	O.attackby(B, H)
 	resin_check(B.reagents.get_reagent_amount("resin") == 20, "a broadleaf tree gives no resin")
+	H.a_intent = I_HARM // on any other intent a knife strips the needles (pine_tea.dm)
 	P.attackby(K, H)
+	H.a_intent = I_HELP
 	resin_check(P.health < P.maxhealth, "a knife on its own still cuts at the tree")
 	// Cooking down.
 	var/obj/structure/brazier/Z = new(T)

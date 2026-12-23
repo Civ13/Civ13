@@ -8,7 +8,6 @@ world
 var/obj/item/dense/moving_item
 var/obj/item/dense/deleted_item
 var/mutation_done = FALSE
-var/mutation_cancel = FALSE
 var/interruption_armed = FALSE
 /proc/interruption_signal()
 	while(!interruption_armed || fexists("map_saves/save_complete.txt") || map_storage.saving_reference_pins.len < 20)
@@ -16,11 +15,16 @@ var/interruption_armed = FALSE
 	text2file("READY", "interruption_ready.txt")
 var/save_finished = FALSE
 var/save_ok = FALSE
+var/mutation_armed = FALSE
+// The save hook of the last item changes the graph: the first item is captured
+// by then and their parent is not. A timed change could miss a save this fast.
+/obj/item/dense/before_save()
+	. = ..()
+	if(mutation_armed && "\ref[src]" == last_identity)
+		mutation_armed = FALSE
+		mutate_during_save()
 /proc/mutate_during_save()
-	var/identity = "\ref[moving_item]"
-	while(!mutation_cancel && !map_storage.saving_references[identity])
-		sleep(1)
-	if(mutation_cancel) return
+	if(!map_storage.saving_references[moving_item]) throw EXCEPTION("first child not captured before the last")
 	if(world.params["scenario"] == "parent-deletion")
 		var/atom/parent = moving_item.loc
 		del(parent)
@@ -45,7 +49,10 @@ var/last_identity
 		var/now = world.timeofday
 		heartbeat_max = max(heartbeat_max, (now-last+864000)%864000)
 		heartbeat_count++
-		if(map_storage.saving_references[first_identity] && !map_storage.saving_references[last_identity])
+		// The saver keys its references by the thing itself (save_entry_identity).
+		var/obj/item/dense/first_item = locate(first_identity)
+		var/obj/item/dense/last_item = locate(last_identity)
+		if(first_item && last_item && map_storage.saving_references[map_storage.save_entry_identity(first_item)] && !map_storage.saving_references[map_storage.save_entry_identity(last_item)])
 			dense_progress_beats++
 		last = now
 /obj/item/dense
@@ -101,7 +108,7 @@ var/last_identity
 			// Current transfer frames intentionally reject an invalidated parent.
 			// Establish a completed generation before exercising that refusal.
 			if(!map_storage.Save_World()) throw EXCEPTION("initial save failed")
-			spawn(0) mutate_during_save()
+			mutation_armed = TRUE
 			var/refused = FALSE
 			try
 				map_storage.Save_World()
@@ -110,7 +117,6 @@ var/last_identity
 					throw mutation_error
 				refused = TRUE
 			if(!refused) throw EXCEPTION("invalidated frame was published")
-			mutation_cancel = TRUE
 			if(!mutation_done) throw EXCEPTION("movement callback never ran during save")
 			if(fexists("map_saves/save_complete.txt") || map_storage.validate_world_save()) throw EXCEPTION("failed generation accepted")
 			if(persistence_save_in_progress || map_storage.saving_export_stack.len || map_storage.saving_reference_pins.len) throw EXCEPTION("failed export retained admission or frames")

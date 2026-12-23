@@ -121,10 +121,11 @@ def main():
         if not maps:
             raise RuntimeError("Expected to remove game maps")
         if args.handle_hands_negative_control:
-            stack = (root / "code/game/objects/items/stacks/stack.dm").read_text(encoding="utf-8")
-            stack = replace_once(stack, "(list(slot_l_hand, slot_r_hand) + slot_equipment_priority)", "list(slot_l_hand, slot_r_hand)")
-            (build / "stack.dm").write_text(stack, encoding="utf-8")
-            dme = replace_once(dme, r'#include "code\game\objects\items\stacks\stack.dm"', f'#include "{build.as_posix()}/stack.dm"')
+            needs = (root / "code/game/objects/items/stacks/craft_needs.dm").read_text(encoding="utf-8")
+            search = "/proc/crafting_handle_find(mob/living/human/H)\n\tfor (var/slot in "
+            needs = replace_once(needs, search + "(list(slot_l_hand, slot_r_hand) + slot_equipment_priority))", search + "list(slot_l_hand, slot_r_hand))")
+            (build / "craft_needs.dm").write_text(needs, encoding="utf-8")
+            dme = replace_once(dme, r'#include "code\game\objects\items\stacks\craft_needs.dm"', f'#include "{build.as_posix()}/craft_needs.dm"')
         if args.food_bootstrap_negative_control:
             nodes = (root / "code/modules/research_tree/research_node.dm").read_text(encoding="utf-8")
             marker = '"/obj/item/weapon/plough" = "basic_agriculture"'

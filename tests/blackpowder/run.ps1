@@ -2,6 +2,7 @@ param([Parameter(Mandatory=$true)][string]$ByondBin, [ValidateRange(1,180)][int]
 $ErrorActionPreference = 'Stop'
 if ($NegativeControl -and $ForgeMergeControl) { throw 'Choose one negative control' }
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$byondVersion = (Get-Content -LiteralPath (Join-Path $repo 'tools/byond/version.json') -Raw | ConvertFrom-Json).version
 $prefix = '.blackpowder_probe'
 $generated = @('.dme','_world.dm','_globals.dm','.dmb','.rsc','_assembly.dm') | ForEach-Object { Join-Path $repo ($prefix + $_) }
 foreach ($path in $generated) { if (Test-Path -LiteralPath $path) { throw "Preserve existing probe file: $path" } }
@@ -42,7 +43,7 @@ try {
     if (!$process.WaitForExit(120000)) { throw 'Blackpowder compilation timed out' }
     $build = (Get-Content -Raw -LiteralPath $compileLog) + (Get-Content -Raw -LiteralPath $compileError)
     $build -split "`n" | Select-Object -Last 5
-    if ($process.ExitCode -ne 0 -or $build -notmatch '0 errors, 0 warnings' -or $build -notmatch '516.1681') { throw 'Pinned blackpowder probe compilation failed' }
+    if ($process.ExitCode -ne 0 -or $build -notmatch '0 errors, 0 warnings' -or $build -notmatch [regex]::Escape($byondVersion)) { throw 'Pinned blackpowder probe compilation failed' }
     Copy-Item -LiteralPath $generated[3],$generated[4] -Destination $temp
     New-Item -ItemType Directory -Path (Join-Path $temp 'config') | Out-Null
     Copy-Item -LiteralPath (Join-Path $repo 'config/crafting') -Destination (Join-Path $temp 'config') -Recurse
@@ -50,7 +51,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Git revision failed' }
     $dirty = git -C $repo status --porcelain -- code config tests/blackpowder civ13.dme
     if ($LASTEXITCODE -ne 0) { throw 'Git status failed' }
-    @{commit=$commit;dirty=[bool]$dirty;byond='516.1681';scope='production assembly/menus/research/serializer with startup and selected wait/inventory adapters';os=[Environment]::OSVersion.ToString()} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $temp 'metadata.json')
+    @{commit=$commit;dirty=[bool]$dirty;byond=$byondVersion;scope='production assembly/menus/research/serializer with startup and selected wait/inventory adapters';os=[Environment]::OSVersion.ToString()} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $temp 'metadata.json')
     $launch = @{FilePath=(Join-Path $ByondBin $daemon);ArgumentList=@(('"' + (Join-Path $temp ($prefix + '.dmb')) + '"'),'0','-invisible','-trusted','-log','startup.log');WorkingDirectory=$temp;PassThru=$true}
     if ($IsWindows) { $launch.WindowStyle = 'Hidden' }
     $process = Start-Process @launch

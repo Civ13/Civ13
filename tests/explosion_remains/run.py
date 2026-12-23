@@ -18,7 +18,8 @@ CONTROLS = {
     # Earth remains above the ground: the reported Reichstag bug.
     'dirt': ([('\t\treturn /turf/floor/plating\n', '\t\treturn get_base_turf_by_area(src)\n')],
              ['upper floor leaves plating, not dirt', 'upper floor is never scorched to dirt',
-              'building-level floor leaves plating', 'upper wall leaves plating']),
+              'building-level floor leaves plating', 'upper wall leaves plating',
+              'its upper floors still leave plating']),
     # Open air that a blast may replace, with neither guard in place.
     'sky': ([('/turf/floor/broken_floor/ex_act(severity)\n\treturn FALSE\n', ''),
              ('\tif (building_open_turf(src))\n\t\treturn FALSE\n\tvar/remains', '\tvar/remains')],

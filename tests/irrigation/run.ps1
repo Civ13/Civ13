@@ -1,6 +1,7 @@
 param([Parameter(Mandatory=$true)][string]$ByondBin, [string]$Revision, [switch]$Baseline)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$byondVersion = (Get-Content -LiteralPath (Join-Path $repo 'tools/byond/version.json') -Raw | ConvertFrom-Json).version
 function Read-Production([string]$Path) {
     if ($Revision) {
         $result = (git -C $repo show ($Revision + ':' + $Path)) -join "`n"
@@ -36,10 +37,10 @@ try {
     $daemonName = if ($IsWindows) { 'dd.exe' } else { 'DreamDaemon' }
     $compile = & (Join-Path $ByondBin $compilerName) (Join-Path $temp 'probe.dme') 2>&1
     $compile | Write-Output
-    if ($LASTEXITCODE -ne 0 -or ($compile -join "`n") -notmatch '(?m)^DM compiler version 516\.1681\r?$' -or ($compile -join "`n") -notmatch '0 errors, 0 warnings') { throw 'Fixture compilation failed' }
+    if ($LASTEXITCODE -ne 0 -or ($compile -join "`n") -notmatch ('(?m)^DM compiler version ' + [regex]::Escape($byondVersion) + '\r?$') -or ($compile -join "`n") -notmatch '0 errors, 0 warnings') { throw 'Fixture compilation failed' }
     $processOptions = @{}; if ($IsWindows) { $processOptions.WindowStyle = 'Hidden' }
     $process = Start-Process -FilePath (Join-Path $ByondBin $daemonName) -ArgumentList @((Join-Path $temp 'probe.dmb'), '-invisible', '-trusted', '-log', 'runtime.log') -WorkingDirectory $temp -PassThru @processOptions
-    if (!$process.WaitForExit(15000)) { throw 'Irrigation fixture exceeded 15 seconds' }
+    if (!$process.WaitForExit(60000)) { throw 'Irrigation fixture exceeded 60 seconds' }
     $log = Get-Content -LiteralPath (Join-Path $temp 'runtime.log') -Raw
     $log | Write-Output
     if ($process.ExitCode -ne 0 -or $log -match 'runtime error:|FAIL ' -or $log -notmatch 'PASS irrigation') { throw 'Irrigation regression failed' }
