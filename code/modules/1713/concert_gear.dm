@@ -131,11 +131,9 @@
 
 /obj/structure/concert/line_array
 	name = "hanging speakers"
-	desc = "Six slim speaker cabinets hung in a line, tilted towards the crowd."
+	desc = "Five slim speakers in a line, hung on chains from a truss tower and tilted towards the crowd."
 	icon = 'icons/obj/concert_tall.dmi'
 	icon_state = "line_array"
-	density = FALSE
-	layer = LIGHT_FIXTURE_CEILING_LAYER
 	tilt_state = "line_array"
 
 /obj/structure/concert/amp_rack
@@ -278,12 +276,17 @@
 	density = FALSE
 	tilt_shape = TILT_SHAPE_BOX
 
+/// Its arm reaches back to the front of a truss in the tile north of it, which is moved half a tile further north.
 /obj/structure/concert/mirror_ball
 	name = "mirror ball"
-	desc = "A ball covered in small mirrors, hung from the ceiling."
+	desc = "A ball covered in small mirrors, hung on a chain from an arm on the lighting truss."
+	icon = 'icons/obj/concert_tall.dmi'
 	icon_state = "mirror_ball"
 	density = FALSE
 	layer = LIGHT_FIXTURE_CEILING_LAYER
+	tilt_state = "mirror_ball"
+	tilt_icon = 'icons/obj/concert_tilt_wide.dmi'
+	tilt_foot = 32
 
 /obj/covers/stage_deck
 	name = "stage deck"
