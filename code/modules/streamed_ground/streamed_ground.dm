@@ -23,6 +23,10 @@ var/global/datum/streamed_ground/streamed_ground = null
 /// TRUE while ground is being placed or taken away: a tile's constructor leaves the lists of all turfs and the lighting to the loader.
 var/global/ground_placing = FALSE
 
+/atom/movable
+	/// The tile a loader made it on: ground_square.mark + the tile's number. Things made any other way have none.
+	var/tmp/ground_mark = 0
+
 /datum/ground_square
 	var/cx
 	var/cy
@@ -43,8 +47,10 @@ var/global/ground_placing = FALSE
 	var/restored = 0
 	/// How many things its making put on it.
 	var/things = 0
-	/// Tile number as text -> which of them are on that tile (tile_refs()), until prints is made.
-	var/list/made = list()
+	/// How many of them are on each tile, by tile number, or -1 for a tile something was on before, until prints is made.
+	var/list/made
+	/// What the ground_mark of the things its making put on it starts from. No two loaded squares share one.
+	var/mark = 0
 	/// Lamps on it, while it is being made.
 	var/list/lamps
 	/// Tile number as text -> the record that stands for it on disk.
@@ -58,6 +64,7 @@ var/global/ground_placing = FALSE
 /datum/ground_square/New(new_cx, new_cy)
 	cx = new_cx
 	cy = new_cy
+	made = new /list(GROUND_SQUARE * GROUND_SQUARE)
 
 /// Its first tile's x on the map.
 /datum/ground_square/proc/left()
@@ -89,6 +96,8 @@ var/global/ground_placing = FALSE
 	var/busy = FALSE
 	/// Squares someone has come close to that are not noted yet (print_square()) -> how close, in tiles.
 	var/list/unprinted = list()
+	/// The mark given to the last square made.
+	var/last_mark = 0
 	/// Lighting overlays taken off tiles, for the next lamp.
 	var/list/spare_overlays = list()
 	// Counters for the status line and tests.
@@ -339,6 +348,9 @@ var/global/ground_placing = FALSE
 	if (!S || S.clearing)
 		// Replaces a square that was being cleared: its rows are made again.
 		S = new(cx, cy)
+		// Whole numbers stay exact up to 16777216.
+		last_mark = (last_mark + GROUND_SQUARE * GROUND_SQUARE) % (16000 * GROUND_SQUARE * GROUND_SQUARE)
+		S.mark = last_mark
 		S.checked_at = world.time
 		S.saved = read_square(S)
 		squares[key] = S
@@ -367,9 +379,10 @@ var/global/ground_placing = FALSE
 		// The same seed gives the same ground, whatever its things pick at random as they are made.
 		rand_seed(ground_hash(seed, x0, y, 1))
 		ground_placing = TRUE
+		var/index = (y - y0) * GROUND_SQUARE
 		try
 			for (var/x = x0 to x0 + GROUND_SQUARE - 1)
-				place_tile(S, x, y)
+				place_tile(S, x, y, ++index)
 		catch (var/exception/E)
 			ground_placing = FALSE
 			rand_seed(rng)
@@ -391,19 +404,17 @@ var/global/ground_placing = FALSE
 			return FALSE
 	return TRUE
 
-/// Makes the tile at x, y with its area and what the seed puts on it. A tile with a record gets its things later.
-/datum/streamed_ground/proc/place_tile(datum/ground_square/S, x, y)
+/// Makes the tile at x, y, number index of S, with its area and what the seed puts on it. A tile with a record gets its things later.
+/datum/streamed_ground/proc/place_tile(datum/ground_square/S, x, y, index)
 	var/turf/T = locate(x, y, z)
-	var/key = "[(y - S.bottom()) * GROUND_SQUARE + x - S.left() + 1]"
-	var/list/record = S.saved[key]
-	var/early = tile_refs(T)
+	var/list/record = S.saved.len ? S.saved["[index]"] : null
+	var/early = 0
 	var/path = record ? text2path(record["t"]) : null
 	if (!path)
 		path = source.turf_path(x, y)
 	// Something put here before its ground was is not the seed's doing: it counts as a change.
-	for (var/atom/movable/AM as anything in T.contents) // any storey
-		if (!ground_ignores(AM))
-			S.things--
+	if (locate(/atom/movable) in T)
+		early = tile_things(T)
 	T = new path(T)
 	var/area/A = source.area_at(x, y)
 	if (T.loc != A)
@@ -413,16 +424,19 @@ var/global/ground_placing = FALSE
 		restore_turf(T, record)
 	else
 		source.furnish(T)
+	var/things = 0
 	for (var/atom/movable/AM as anything in T) // any storey
 		if (!ground_ignores(AM))
-			S.things++
+			things++
+			AM.ground_mark = S.mark + index
 		if (AM.light_sources)
 			if (!S.lamps)
 				S.lamps = list()
 			S.lamps |= AM.light_sources
-	// With something there already the tile counts as changed.
-	if (!record)
-		S.made[key] = early ? "changed" : tile_refs(T)
+	if (things || early)
+		S.things += things - early
+		// With something there already the tile counts as changed.
+		S.made[index] = early ? -1 : things
 
 /// Draws the floors of S, and the rim around it, whose edges its ground now touches. Placing them did not.
 /datum/streamed_ground/proc/draw_floors(datum/ground_square/S)
