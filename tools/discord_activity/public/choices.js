@@ -23,7 +23,8 @@ export function tabs(names, at, pick) {
 
 /** Number and arrow keys in the block on top. Returns whether the key was for it. */
 export function chooseByKey(event) {
-  const block = document.querySelector('dialog[open] .choices') ?? document.querySelector('#menu:not([hidden]) .choices');
+  const dialog = document.querySelector('dialog[open]');
+  const block = dialog ? dialog.querySelector('.choices') : document.querySelector('#menu:not([hidden]) .choices');
   if (!block || event.ctrlKey || event.altKey || event.metaKey) return false;
   const typing = /^(INPUT|TEXTAREA)$/.test(event.target.tagName), shown = [...block.children].filter(b => !b.hidden);
   if (/^[1-9]$/.test(event.key) && !typing) { shown[event.key - 1]?.click(); return true; }

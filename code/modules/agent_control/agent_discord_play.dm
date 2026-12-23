@@ -520,6 +520,8 @@
 		if ("pockets")
 			H.open_clothing_storage()
 		if ("mode", "tactic", "secondary attack")
+			if (key == "secondary attack")
+				H.attempt_resist() // as the game's own key does
 			var/obj/screen/button = H.HUDneed[key]
 			button?.Click(null, "mapwindow.map", "left=1")
 		if ("wake")

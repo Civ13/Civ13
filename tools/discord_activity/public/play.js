@@ -417,7 +417,11 @@ function question(asks) {
 const panels = new Map(); // window -> {box, frame, scroll}
 const places = new Map(); // window -> where the player put it
 let top = 1;
-function shut(name) { panels.get(name)?.box.remove(); panels.delete(name); }
+/** Before a window goes: a key held down in it can no longer tell that it was let go. */
+function leave(panel) { if (panel?.frame && document.activeElement === panel.frame) stand(); }
+function shut(name) { const panel = panels.get(name); leave(panel); panel?.box.remove(); panels.delete(name); }
+/** A window's place, kept where its bar can be reached. */
+const within = (left, top, w) => ({ left: `${Math.max(60 - w, Math.min(innerWidth - 60, left))}px`, top: `${Math.max(0, Math.min(innerHeight - 40, top))}px` });
 function openWindow(name, { title, width, height, html }) {
   let panel = panels.get(name);
   if (!panel) {
@@ -426,18 +430,19 @@ function openWindow(name, { title, width, height, html }) {
     panel = { box, scroll: 0, waiting: [] };
     panels.set(name, panel);
     const w = Math.min(width || 480, innerWidth - 16), h = Math.min((height || 480) + 40, innerHeight - 16);
-    Object.assign(box.style, { width: `${w}px`, height: `${h}px`, left: `${Math.max(8, innerWidth - w - 8 - n * 24)}px`, top: `${8 + n * 24}px`, ...places.get(name) });
+    Object.assign(box.style, { width: `${w}px`, height: `${h}px`, left: `${Math.max(8, innerWidth - w - 8 - n * 24)}px`, top: `${8 + n * 24}px` }, places.has(name) && within(...places.get(name), w));
     box.onpointerdown = () => { box.style.zIndex = ++top; };
     let grip = null;
     bar.onpointerdown = event => { if (event.target.tagName !== 'BUTTON') { grip = [event.clientX - box.offsetLeft, event.clientY - box.offsetTop]; bar.setPointerCapture(event.pointerId); } };
-    bar.onpointermove = event => { if (grip) { box.style.left = `${Math.max(60 - w, Math.min(innerWidth - 60, event.clientX - grip[0]))}px`; box.style.top = `${Math.max(0, Math.min(innerHeight - 40, event.clientY - grip[1]))}px`; } };
-    bar.onpointerup = bar.onpointercancel = () => { if (grip) places.set(name, { left: box.style.left, top: box.style.top }); grip = null; };
+    bar.onpointermove = event => { if (grip) Object.assign(box.style, within(event.clientX - grip[0], event.clientY - grip[1], w)); };
+    bar.onpointerup = bar.onpointercancel = () => { if (grip) places.set(name, [parseFloat(box.style.left), parseFloat(box.style.top)]); grip = null; };
     $('windows').append(box);
   }
   panel.box.style.zIndex = ++top;
   const name_ = title || 'Window';
   panel.box.setAttribute('aria-label', name_);
   panel.box.querySelector('b').textContent = name_;
+  leave(panel);
   panel.frame?.remove();
   panel.ready = false;
   panel.waiting = [];

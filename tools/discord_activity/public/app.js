@@ -233,7 +233,7 @@ $('play').onclick = async () => {
   if (why) { say(why); offer('Watch', () => say('')); }
 };
 addEventListener('keydown', event => {
-  if (event.key === 'Enter' && !event.repeat && !$('play').hidden && !$('play').disabled && (event.target === document.body || event.target === canvas)) $('play').click();
+  if (event.key === 'Enter' && !event.repeat && !$('live').hidden && !$('play').hidden && !$('play').disabled && (event.target === document.body || event.target === canvas)) $('play').click();
 });
 $('stop').onclick = () => stop();
 $('join').onclick = async () => {
