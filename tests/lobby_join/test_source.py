@@ -5,9 +5,10 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-# From fetched master 70f058c37f. The admission proc stays byte-for-byte
+# From master 70f058c37f plus the nomad respawn wait (dd28de8b6e) and the
+# lobby_returns hook (07ef1f1e8f). The admission proc stays byte-for-byte
 # equivalent, and the four role builders keep their original filter bodies.
-BASE_JOIN_SHA = 'cde4a09cd281017d34cb996f63315b6b6f6d2c4f6c5914306bd8bd48a471f3d1'
+BASE_JOIN_SHA = '6e0316a603bbaee00ca0f50f76bd318dd6a19260ad79d35caf8717a920b80392'
 MENU_FILTER_SHAS = {
     ('code/game/mob/new_player/new_player.dm', 'LateChoices()'): '399bb0a8290c5e56f9d433f8ea7a706ed6aa532857232647dec5310bb62c5d84',
     ('code/game/objects/map_metadata/campaign_old.dm', 'LateChoicesCampaign(factjob)'): 'd84a451751cb503cabdc2ab88cf25a9aaa256a55fd7c60379b759b619faafb49',

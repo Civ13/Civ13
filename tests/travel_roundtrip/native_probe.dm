@@ -77,6 +77,10 @@ var/global/datum/travel_roundtrip_probe/travel_roundtrip_probe = new
 				part += "=" + sig(L[k], depth + 1)
 			parts += part
 		return "\[[jointext(parts, ",")]]"
+	if (istype(value, /datum/lazy_ref))
+		var/datum/lazy_ref/link = value
+		var/atom/A = link.resolve()
+		return A ? "link:[A.type]" : "link:lost"
 	if (istype(value, /datum))
 		var/datum/D = value
 		if (depth > 2)
@@ -127,6 +131,10 @@ var/global/datum/travel_roundtrip_probe/travel_roundtrip_probe = new
 	// Taken before the record is made: making it runs before_save(), which
 	// may write down runtime state that the rebuilt item then uses up.
 	var/list/before = list()
+	// An arriving gun writes down the slots its fitted parts leave free, as every fitting check works them out.
+	if (istype(I, /obj/item/weapon/gun))
+		var/obj/item/weapon/gun/shot = I
+		shot.attachment_slots = shot.configuration_free_slots()
 	for (var/key in region_travel_generic_fields_of(I))
 		if (compared(I, key) && !outside_link(I, I.vars[key]))
 			before[key] = sig(I.vars[key])

@@ -1814,6 +1814,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/computer_module/printer" = "electronic_computing",
 		"/obj/item/circuit_shell/compact_remote" = "digital_computing",
 		"/obj/item/circuit_shell/mechanism_port" = "digital_computing",
+		"/obj/item/car_alarm" = "digital_computing",
 		"/obj/item/circuit_shell/vehicle_port" = "digital_computing",
 		"/obj/item/circuit_shell/turret_mount" = "digital_computing",
 		"/obj/item/iff_badge" = "digital_computing",

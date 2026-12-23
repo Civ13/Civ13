@@ -28,3 +28,9 @@
 #define WALKER_DOWN 1 // knocked over or climbing down: gets up at up_at
 #define WALKER_LYING 2 // plays dead or feeds until something comes near
 #define WALKER_CRAWLING 3 // has no use of its legs
+
+/// Ignition of a car: anyone may start it, it needs its key, the key is in it, or its wires have been joined.
+#define IGNITION_FREE 0
+#define IGNITION_KEY 1
+#define IGNITION_KEY_IN 2
+#define IGNITION_WIRED 3

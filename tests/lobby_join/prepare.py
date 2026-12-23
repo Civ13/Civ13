@@ -31,6 +31,8 @@ def stage(output):
     parts = [procedure(source, "/mob/new_player/proc/" + name + "(") for name in NAMES]
     renderer = procedure(helpers, "/mob/new_player/proc/show_latechoices_window(")
     parts.append(renderer)
+    parts.append(procedure(source, "/proc/lobby_join_round_open("))
+    parts.append(procedure((ROOT / "code/modules/persistence/functions.dm").read_text(), "/proc/persistence_join_held("))
     adapted = "\n\n".join(parts)
     # Explicit boundary adapters: deterministic actor/client and prompt transport.
     adapted = re.sub(r"\bclient\b", "test_client", adapted)

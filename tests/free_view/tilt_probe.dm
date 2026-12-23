@@ -785,7 +785,68 @@ var/tilt_runtime_error = FALSE
 		var/near_x = bearing == 160 ? 20 : 29
 		tilt_check(!V.tilt_cut(locate(24, 24, 1)) && !V.tilt_cut(locate(near_x, 18, 1)) && !V.tilt_cut(locate(near_x, 24, 1)), "and its near sides go down with their corner")
 	V.cut_update(0, round_hall)
-	tilt_check(!V.tilt_cut(locate(21, 10, 1)) && !V.tilt_cut(locate(29, 10, 1)) && !V.tilt_cut(locate(29, 12, 1)) && V.tilt_cut(locate(29, 22, 1)) > 0, "in a square view everything in front of the player goes down, also beside the open floor")
+	tilt_check(!V.tilt_cut(locate(22, 10, 1)) && !V.tilt_cut(locate(27, 10, 1)), "in a square view what is in front of the open floor goes down")
+	tilt_check(V.tilt_cut(locate(21, 10, 1)) > 0 && V.tilt_cut(locate(29, 10, 1)) > 0 && V.tilt_cut(locate(29, 12, 1)) > 0 && V.tilt_cut(locate(29, 22, 1)) > 0, "and the galleries beside it, which hide none of it, stay up to their ends")
+	// Storeys that come and go: the view turns from the south side's quarter on past square.
+	V.cut_update(160, round_hall)
+	for (var/turf/T in block(locate(20, 10, 1), locate(29, 24, 1)))
+		V.tilt_cut(T)
+	V.cuts_were = V.cuts
+	V.cut_update(200, round_hall)
+	var/turf/goes = locate(28, 18, 1)
+	var/turf/comes = locate(21, 18, 1)
+	tilt_check(V.storey_moved(goes, 1, -1) && !V.storey_moved(goes, 1, 1) && V.storey_moved(comes, 1, 1), "a gallery on the side the viewer comes round to goes, and the one across from it is back")
+	tilt_check(!V.storey_moved(locate(24, 18, 1), 1, -1) && !V.storey_moved(locate(24, 10, 1), 1, 1), "the open floor and the far wall stay as they were")
+	V.owner = viewer
+	var/list/whole = V.raised_pieces(goes, V.cuts_were[goes])
+	var/list/stub = V.raised_pieces(goes, V.tilt_cut(goes))
+	var/list/at_once = list()
+	V.run_later = TRUE
+	V.swap_pieces(whole, stub, null, V.cuts_were[goes], V.tilt_cut(goes), at_once)
+	var/fading = 0
+	for (var/image/I as anything in V.leaving)
+		fading += V.fades_out(I)
+	tilt_check(fading && V.leaving.len == fading, "its floors and walls are kept while they fade out ([fading])")
+	for (var/image/I as anything in V.leaving)
+		V.fades[I][4] = world.time // their time is over
+	V.fades_sweep()
+	tilt_check(!V.leaving.len && !V.fades.len, "and are gone after that")
+	V.swap_pieces(null, whole, null, V.tilt_cut(goes), V.cuts_were[goes], at_once)
+	fading = 0
+	for (var/image/I as anything in V.fades)
+		fading += !I.alpha && !V.fades_out(I)
+	tilt_check(fading && !V.leaving.len, "a gallery that is back begins unseen and comes up ([fading])")
+	V.fades.Cut()
+	// A lamp up there: hall_hide() has it blanked, as another system's picture in place of its own would.
+	var/obj/structure/lamp/lamp_big/gallery_lamp = new(goes)
+	storey_put_new(gallery_lamp, 1)
+	var/list/burning = V.standing_picture(gallery_lamp)
+	V.shown[gallery_lamp] = burning
+	var/image/blank = loft_sight_blank(gallery_lamp)
+	V.owner.images += blank
+	V.others = V.other_pictures()
+	var/list/stays = list()
+	tilt_check(V.others[gallery_lamp] && V.let_leave(gallery_lamp, goes, stays, list()) && stays[gallery_lamp] == burning && V.fades_out(burning[FREE_PIC_IMAGE]), "a lamp on a gallery that goes fades out with it, though it is blanked at once (storey [storey_of(gallery_lamp)])")
+	var/image/lamp_picture = burning[FREE_PIC_IMAGE]
+	tilt_check(!lamp_picture.override, "and leaves it to the blank to hide the lamp itself, or the client would draw only that")
+	V.let_stay(gallery_lamp)
+	tilt_check(lamp_picture.override && !V.fades_out(lamp_picture), "it hides the lamp again when its gallery comes back before it is gone")
+	V.let_leave(gallery_lamp, goes, stays, list())
+	V.fades[lamp_picture][4] = world.time
+	V.fades_sweep()
+	tilt_check(!V.shown[gallery_lamp], "and is gone after that")
+	V.owner.images -= blank
+	V.others = list()
+	qdel(gallery_lamp)
+	V.run_later = FALSE
+	V.cuts_were = null
+	tilt_check(!V.storey_moved(goes, 1, -1), "without an earlier look nothing fades")
+	var/list/block_low = V.unseen_pieces(goes, 0)
+	var/list/block_up = V.unseen_pieces(comes, 2.5)
+	var/ground = 0
+	for (var/list/piece in block_low + block_up)
+		ground += !piece[6] && piece[7] // a piece on the ground in the colours of what is there
+	tilt_check(block_low.len && block_up.len > block_low.len && !ground, "a tile out of sight shows a dark block, and the storeys over it, but nothing of what is on the ground there")
 	// What a floor hides from someone on the second storey, at the foot of the screen south.
 	V.cut_update(0, round_hall)
 	V.look_bearing = 0

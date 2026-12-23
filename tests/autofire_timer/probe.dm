@@ -23,7 +23,7 @@ var/af_fired = 0
 	var/clicks = 0
 	var/sleep_once = 0
 	var/datum/autofire/af
-/datum/af_fake_client/proc/Click(object, location, control, params)
+/datum/af_fake_client/proc/Click(object, location, control, params, human_input = TRUE)
 	clicks++
 	if (!usr || usr != mob)
 		text2file("FAIL: usr not set to the shooter\n", "af_log.txt")

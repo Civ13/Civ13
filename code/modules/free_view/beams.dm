@@ -32,7 +32,7 @@
 	var/list/gone = list()
 	for (var/atom/A as anything in beams)
 		var/list/pair = shown[A] ? A.view_beam() : null
-		if (pair && pair[2] == beams[A][3] && beam_hidden(A) == beams[A][4])
+		if (pair && pair[2] == beams[A][3] && (beam_hidden(A) == beams[A][4] || fades_out(beams[A][1])))
 			kept[A] = beams[A]
 			if (A.view_beam_stands())
 				beam_order(A, beams[A][1])
@@ -63,6 +63,12 @@
 	var/image/none = image(null, pair[1])
 	none.override = TRUE
 	beams[A] = list(I, none, pair[2], hidden)
+	if (shown[A] && fades[shown[A][FREE_PIC_IMAGE]])
+		if (fades_out(shown[A][FREE_PIC_IMAGE]))
+			fades[I] = fades[shown[A][FREE_PIC_IMAGE]].Copy()
+			I.alpha = fade_now(fades[I])
+		else
+			fade_in(I)
 	var/list/angles = leg_angles()
 	beam_run(A, I, angles, leg_each(angles))
 	owner.images += I

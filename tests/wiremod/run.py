@@ -3,7 +3,9 @@
     python3 tests/wiremod/run.py --byond-bin "$HOME/byond-516.1693/byond/bin"
 
 The fixture holds code/__defines/wiremod.dm, every file under
-code/modules/wiremod and the probe; nothing else from the game. --source-root
+code/modules/wiremod, the shared core's base (datums, callbacks, weak and lazy
+references, places), the loft storey checks and the probe; nothing else from the
+game. --source-root
 points at another checkout's files to see which checks that version fails; the
 checkout needs the current type and field names for the probe to compile.
 --evidence-dir keeps the logs.
@@ -15,9 +17,12 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / 'scripts'))
+from fixture_core_base import core_includes  # noqa: E402
 PINNED_BYOND = json.loads((REPO / 'tools/byond/version.json').read_text(encoding='utf-8'))['version']
 PINNED_BANNER = 'DM compiler version ' + PINNED_BYOND
 
@@ -28,6 +33,15 @@ def sources(root):
     if not any('core' in path.parts for path in files):
         raise SystemExit('No Wiremod sources under ' + str(root))
     return files
+
+
+def storey_checks(root):
+    """The production checks between storeys; no loft piece stands in this world."""
+    text = (root / 'code/modules/multiz/loft_storeys.dm').read_text(encoding='utf-8')
+    return ''.join(re.search(pattern, text, re.M)[0] for pattern in (
+        r'^var/global/list/loft_pieces = null[^\n]*\n',
+        r'^/proc/storey_connected\([^\n]*\n(?:\t[^\n]*\n)+',
+        r'^/proc/storey_blocks\([^\n]*\n(?:\t[^\n]*\n)+'))
 
 
 def main():
@@ -54,7 +68,9 @@ def main():
             shutil.copy(path, temp / name)
             constants = '__defines' in path.parts or path.name == '_compat.dm'
             (defines if constants else module).append('#include "%s"' % name)
-        includes = defines + ['#include "probe.dm"'] + module
+        shutil.copytree(REPO / 'core/core', temp / 'core/core')
+        (temp / 'storeys.dm').write_text(storey_checks(args.source_root.resolve()), encoding='utf-8')
+        includes = core_includes() + defines + ['#include "probe.dm"', '#include "storeys.dm"'] + module
         # The module's icons are not part of the behaviour under test. Its sounds
         # are: DM needs the files at compile time, so copy just the referenced
         # ones from the checkout into the temporary fixture.

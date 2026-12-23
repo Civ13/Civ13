@@ -189,6 +189,7 @@
 	if (!do_after(H, inside ? VEHICLE_GLASS_INSIDE_TIME : VEHICLE_GLASS_OUTSIDE_TIME, src) || H.travel_held())
 		return TRUE
 	if (smash_glass(side))
+		axis?.break_in()
 		H.visible_message(SPAN_DANGER("[H] smashes the glass out of \the [src]!"))
 	return TRUE
 

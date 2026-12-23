@@ -24,6 +24,9 @@ var/late_wait_result = TRUE
 	return stat != CONSCIOUS
 /mob/living/human/late_fixture/restrained()
 	return FALSE
+// Bodies start well fed, which adds up to 10% to practice (diet.dm): left out, so gains show only what is checked.
+/mob/living/human/late_fixture/diet_practice_bonus()
+	return 0
 /mob/living/human/late_fixture/research_presence()
 	return TRUE
 /mob/living/human/late_fixture/reading_light_problem()

@@ -53,6 +53,7 @@ def prepare(repo, mode, size, negative, requests_enabled=False, profile=False, c
     asia = ''
     constructors = ''
     calendar = ''
+    regrowth = ''
     if mode == 'candidate':
         calendar = read('code/__defines/seasons.dm') + '\n'
         calendar_source = read('code/modules/1713/world_calendar.dm')
@@ -64,6 +65,10 @@ def prepare(repo, mode, size, negative, requests_enabled=False, profile=False, c
                 raise ValueError(f'Missing production calendar guard: {name}')
             calendar += guard.group()
         originals += calendar
+        # Cut grass grows back in the spring pass; the probe map holds none.
+        regrowth = read('code/game/turfs/grass_regrowth.dm')
+        regrowth = ''.join(re.findall(r'^#define GRASS_REGROWTH_CHANCE .*\n|^/turf/floor/dirt/cut_grass/proc/\w+\([^\n]*\n(?:\t[^\n]*\n)+', regrowth, re.M))
+        originals += regrowth
         asia_source = (repo / 'code/game/objects/map_metadata/nomads/nomads_asia.dm').read_text()
         asia = asia_source[asia_source.index('/obj/map_metadata/nomads/asia/season_transition_complete('):]
         originals += asia
@@ -164,7 +169,7 @@ def prepare(repo, mode, size, negative, requests_enabled=False, profile=False, c
     helper = re.sub(r'\bsleep\(([^\n]*?)\)', r'probe_pause(\1)', helper)
     paths = set(re.findall(r'/(?:turf|area|obj)/[A-Za-z_][A-Za-z_0-9/]*', originals))
     callable_paths = set(re.findall(r'^(/obj/[A-Za-z_][A-Za-z_0-9/]*)\(', originals, re.M))
-    paths = {p for p in paths if not p.startswith('/obj/map_metadata/proc/') and p not in callable_paths}
+    paths = {p for p in paths if '/proc/' not in p and '/var/' not in p and p not in callable_paths}
     types = '\n'.join(sorted(paths)) + '\n/obj/map_metadata/nomads/asia\n/obj/map_metadata/nomads/continental\n'
     # Extract production phase state declarations, never guess runtime defaults.
     metadata_type_block = re.search(r'^/obj/map_metadata[ \t]*\n([\s\S]*?)(?=^/[A-Za-z_]|\Z)', meta, re.M).group(1)
@@ -193,7 +198,7 @@ def prepare(repo, mode, size, negative, requests_enabled=False, profile=False, c
 /obj/map_metadata/proc/durable_nomads_fail(reason)
 	return
 ''' if mode != 'baseline' else ''
-    production = calendar + types + '\n/obj/map_metadata\n' + declarations + '\n' + seasons + helper + asia + constructors + durable
+    production = calendar + types + '\n/obj/map_metadata\n' + declarations + '\n' + seasons + helper + asia + constructors + durable + re.sub(r'\bprob\(', 'probe_prob(', regrowth)
     production += (repo / 'code/_helpers/functional.dm').read_text()
     probe = Path(__file__).with_name('probe.dm').read_text()
     requests = Path(__file__).with_name('requests.dm').read_text()

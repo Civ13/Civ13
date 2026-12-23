@@ -84,7 +84,7 @@ var/list/storey_reach7_probe_log = list()
 		storey_reach7_probe_run()
 	catch (var/exception/probe_error)
 		error = "[probe_error.name] [probe_error.file]:[probe_error.line]"
-	text2file(json_encode(list("failures" = error ? 1 : 0, "error" = error, "log" = storey_reach7_probe_log)), "result.json")
+	text2file(error ? "FAIL [error]" : "PASS", "result.txt")
 	world.log << (error ? "FAIL [error]" : "PASS")
 	text2file(json_encode(list("checks" = storey_reach7_probe_log.len, "log" = storey_reach7_probe_log, "error" = error)), "receipt.json")
 	del(world)

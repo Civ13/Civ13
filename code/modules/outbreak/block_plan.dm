@@ -14,6 +14,10 @@
 	var/list/facing
 	/// Tile number as text -> the light over it.
 	var/list/lights = list()
+	/// Tile number as text -> the part of a car that stands there (cars.dm).
+	var/list/cars = list()
+	/// Front right corners of its cars, as list(x, y).
+	var/list/parked = list()
 
 /datum/zombie_city_generator/block/New(seed, new_w, new_h)
 	..(seed, 1, 1, 0)
@@ -104,8 +108,10 @@
 	var/drive_x = drive_east ? x2 - 1 : x1
 	var/drive_end = facing == NORTH ? front - 5 : front + 5
 	fill_rect(drive_x, min(drive_end, facing == NORTH ? y2 : y1), drive_x + 1, max(drive_end, facing == NORTH ? y2 : y1), ZC_YARD_PAVED)
-	if (rng.chance(35))
-		set_prop(drive_x, facing == NORTH ? front - 3 : front + 1, /obj/structure/props/car_wreck/vertical)
+	if (rng.chance(45))
+		var/low = facing == NORTH ? front - 4 : front + 1
+		if (!rng.chance(60) || !park(drive_x, low, rng.chance(70) ? turn(facing, 180) : facing))
+			set_prop(drive_x, low, /obj/structure/props/car_wreck/vertical)
 	// A path to the front door is left as grass; the door is picked with the house.
 	var/datum/zombie_city_building/D = new_building(B, house_x, min(front, back), house_x + house_wide - 1, max(front, back), "house")
 	D.facing = facing
@@ -308,9 +314,40 @@
 			else if (ispath(path, /obj/structure/props/car_wreck))
 				if (!room_for(path, x, y, covered))
 					props[i] = null
+				else if (!roofs[i] && !ispath(path, /obj/structure/props/car_wreck/vertical) && cells[i] == ZC_PARKING && rng.chance(30))
+					// Not every car in a car park is a wreck.
+					props[i] = null
+					park(x, y, rng.chance(50) ? EAST : WEST, covered)
 			// Doors are planned after the trees of a park.
 			else if (tree_clearance_type(path) && no_tree_at(x, y))
 				props[i] = null
+
+/// Leaves a car facing way with its lowest tile on x, y. Returns FALSE when there is no room.
+/datum/zombie_city_generator/block/proc/park(x, y, way, list/covered = null)
+	var/kind = outbreak_car_kind(rng.between(0, 99))
+	var/long = outbreak_car_kinds()[kind][2]
+	var/list/corner = outbreak_car_corner(x, y, way, long)
+	var/list/part = list()
+	for (var/a in 0 to 1)
+		for (var/b in 0 to long - 1)
+			var/list/at = outbreak_car_place(corner[1], corner[2], way, a, b)
+			if (at[1] < 1 || at[2] < 1 || at[1] > w || at[2] > h)
+				return FALSE
+			var/i = index(at[1], at[2])
+			// What was put on a tile covered by the wreck this takes the place of is not in the way.
+			if (!passable(cells[i]) || props[i] || cars["[i]"] || roofs[i] || is_door(cells[i]) || near_door(at[1], at[2], 1))
+				return FALSE
+			if (covered && covered[i] && (at[1] - x > 2 || at[2] - y > 1))
+				return FALSE
+			part["[i]"] = list(kind, a, b, way, corner[1], corner[2])
+	cars += part
+	parked += list(corner)
+	for (var/key in part)
+		var/i = text2num(key)
+		blocked[i] = TRUE
+		if (covered)
+			covered[i] = TRUE
+	return TRUE
 
 /// Returns TRUE when the wide thing path fits on free tiles with its corner at x, y, away from doors, and notes the tiles as covered.
 /datum/zombie_city_generator/block/proc/room_for(obj/path, x, y, list/covered)
@@ -319,7 +356,7 @@
 	for (var/over_x in x to last_x)
 		for (var/over_y in y to last_y)
 			var/i = index(over_x, over_y)
-			if (over_x > w || over_y > h || covered[i] || !passable(cells[i]) || (props[i] && i != index(x, y)) || near_door(over_x, over_y, 1) || owner[i] != owner[index(x, y)])
+			if (over_x > w || over_y > h || covered[i] || cars["[i]"] || !passable(cells[i]) || (props[i] && i != index(x, y)) || near_door(over_x, over_y, 1) || owner[i] != owner[index(x, y)])
 				return FALSE
 	for (var/over_x in x to last_x)
 		for (var/over_y in y to last_y)

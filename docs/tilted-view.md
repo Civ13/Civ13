@@ -91,7 +91,11 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   (`look_ledges()`), to hide the feet of what stands behind it. A tile with things lying on it is left out.
 - The client's pointer goes by the unbent ground. For what lies on a hill, `hill_pointed()` works the tile out from the heights,
   for clicks, drags and the name label.
-- A vehicle lies on the ground like the pictures there, and so do its roof and turret (`vehicles.dm`). Seats, fuel tanks and
+- Cars and trucks stand up (`vehicles_raised.dm`): a frame's lid is lifted to the height of the hood or the roof, and its outer
+  walls are faces from `icons/effects/tilt_cars.dmi`, which `tests/sprites/create_car_sides.py` draws and the car's paint
+  colours. A side without a wall is a gap. Whoever sits in one sees it without roof and glass. A car that isn't a vehicle yet
+  (`outbreak/cars.dm`) answers `tilt_car_look()` with the same list.
+- Any other vehicle lies on the ground like the pictures there, and so do its roof and turret (`vehicles.dm`). Seats, fuel tanks and
   crew under a vehicle's roof lie with it, since `TILT_PLANE` would show them through the roof.
 - While a vehicle's turn is drawn (`craft/turn_swing.dm`), the solid things that turn with it are turned about their tile's
   middle by their foot only (`swinging.dm`), and so are those on a ship that leans on her course. The walls, upper decks
@@ -107,10 +111,15 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
 - `tilt_cut()` decides for whole straight walls, not tile by tile, so nothing ends in steps. In a building, a wall goes down when
   a room lies behind it. Outside, the building or wall that would hide the player goes down. What hangs on such a wall goes
   with it (`wall_gone()`).
-- In an indoor hall that is open to its roof, everything on the viewer's side of the player goes down, and the galleries on the
-  other sides show whole, with who and what is on them (`hall_look()`). Somebody under a walkway across the hall is still in it
-  (`hall_tile()`); a room under a gallery is a room of its own. The side across the hall stays whole at every bearing,
-  and in front of the player everything goes down from corner to corner (`hall_behind()`).
+- In an indoor hall that is open to its roof, what stands on the viewer's side of its open floor goes down, by whole rows
+  (`hall_behind()`), and so does a corner between two such sides. Everything that hides none of that floor shows whole, with who
+  and what is on it (`hall_look()`). Somebody under a walkway across the hall is still in it (`hall_tile()`); a room under a
+  gallery is a room of its own.
+- A storey that is cut away, or comes back, fades in half a second with its people, lamps and furniture (`fade.dm`). What fades
+  out stays in the list it was in until it is gone, and turns with the rest. A fade runs beside the picture's own movement, so a
+  picture that is moved anew gets the rest of its fade again: always move one through `run_shown()`.
+- Round such a hall, tiles out of sight between those the player sees show the storeys over them and a dark block in place of what is on the ground there
+  (`unseen_pieces()`), or a cut-away storey would leave black holes in the building.
 - What hangs in its own picture, such as a ceiling lamp and its beam, can't be ordered against each floor over it. It is
   left out when a floor or roof lies across the line from the viewer to it (`floor_hides()`).
 - Windows and doors beside each other in a row are one wall: no side is drawn between two openings.

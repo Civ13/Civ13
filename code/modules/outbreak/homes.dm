@@ -86,6 +86,11 @@
 	for (var/datum/zombie_city_building/D in G.layout.buildings)
 		if (D.marks & OUTBREAK_LOCKED)
 			locked += D
+	// The key of a car that stands by, as often as not.
+	var/datum/zombie_city_generator/block/B = G
+	if (istype(B) && B.parked.len && (!locked.len || prob(50)))
+		var/list/corner = pick(B.parked)
+		return outbreak_car_key(corner[1] + plan[2] - 1, corner[2] + plan[3] - 1, where)
 	if (!locked.len)
 		return null
 	var/datum/zombie_city_building/D = pick(locked)
