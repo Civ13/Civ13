@@ -1693,6 +1693,250 @@ class ShardGroupTests(unittest.TestCase):
         status = shard_group.group_status(group, 'deep', view=answers.get, platform=self.machine)
         self.assertNotIn('transfers_held', status['regions']['deep']['region_view'])
 
+    def transfer_agent_group(self):
+        self.group['regions'][0]['transfer_port'] = 47201
+        self.group['regions'][1]['transfer_port'] = 47202
+        group = self.write_group()
+        shard_group.setup(group, self.machine)
+        return group
+
+    def agent_state_path(self, region, filename):
+        return self.base / 'regions' / region / 'data' / 'shard-host' / filename
+
+    def write_agent_record(self, region, pid, code):
+        path = self.agent_state_path(region, 'agent.json')
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({'pid': pid, 'code': code, 'lobby_gateway': False,
+                                    'vehicle_lock_handoffs': False}))
+
+    def test_transfer_agents_status_reports_running_held_stopped_and_outdated(self):
+        group = self.transfer_agent_group()
+        code = shard_group.transfer_code()
+        self.write_agent_record('gaia', 101, code)
+        self.write_agent_record('deep', 102, 'old-code')
+        listening, listeners, alive, queried = {47201, 47202}, {47201: [101], 47202: [102]}, {101, 102}, []
+
+        platform = mock.Mock(spec=['listening', 'listener_pids', 'alive', 'terminate', 'start_agent'])
+        platform.listening.side_effect = lambda port: port in listening
+        platform.listener_pids.side_effect = lambda port: list(listeners.get(port, []))
+        platform.alive.side_effect = lambda pid: pid in alive
+        snapshots = {
+            47201: {'hold_reason': 'rollback: loaded save ledger 2, store ledger 5\nmore',
+                    'active': [{'transfer_id': 'a'}, {'transfer_id': 'b'}],
+                    'pending_transfers': ['a'], 'journal': 7, 'ledger_seq': 5},
+            47202: {'hold_reason': '', 'active': [], 'pending_transfers': [], 'journal': 0, 'ledger_seq': 0},
+        }
+
+        def query(config, port):
+            queried.append(port)
+            return snapshots[port]
+
+        with mock.patch.object(shard_group, 'coordinator_pid', return_value=900):
+            status = shard_group.transfer_agents_status(group, platform=platform, query=query)
+        self.assertEqual((True, True, True), (status['configured'], status['coordinator'], status['group'] == 'europe'))
+        gaia = status['regions']['gaia']
+        self.assertEqual((True, 101, [101], True, False, False, True, 2, 1, 7, 5),
+                         (gaia['running'], gaia['pid'], gaia['pids'], gaia['answering'], gaia['stopped'],
+                          gaia['outdated'], gaia['hold_reason'].startswith('rollback: loaded save ledger 2'),
+                          gaia['active'], gaia['pending'], gaia['journal'], gaia['ledger_seq']))
+        self.assertIsNone(gaia['error'])
+        self.assertNotIn('\n', gaia['hold_reason'])
+        self.assertEqual(47201, gaia['port'])
+        self.assertTrue(gaia['log'].endswith('agent.log'))
+        deep = status['regions']['deep']
+        self.assertEqual((True, True, True, 0, 0, 0, 0),
+                         (deep['running'], deep['answering'], deep['outdated'],
+                          deep['active'], deep['pending'], deep['journal'], deep['ledger_seq']))
+        self.assertEqual([47201, 47202], queried)
+
+        # Stopped on request: the marker keeps the status explicit even when no process listens.
+        self.agent_state_path('gaia', 'agent.stopped').write_text('stopped on request\n')
+        listening.discard(47201)
+        listeners.pop(47201)
+        alive.discard(101)
+        status = shard_group.transfer_agents_status(group, platform=platform, query=query)
+        gaia = status['regions']['gaia']
+        self.assertEqual((False, None, [], True, False, False, False),
+                         (gaia['running'], gaia['pid'], gaia['pids'], gaia['stopped'], gaia['outdated'],
+                          gaia['answering'], gaia['starting']))
+        self.assertIsNone(gaia['hold_reason'])
+
+        # A recorded PID that is alive before its port opens is starting, not stopped.
+        listening.discard(47202)
+        listeners.pop(47202)
+        status = shard_group.transfer_agents_status(group, platform=platform, query=query)
+        deep = status['regions']['deep']
+        self.assertEqual((False, True, 102, False, False),
+                         (deep['running'], deep['starting'], deep['pid'], deep['stopped'], deep['answering']))
+
+        # A running agent that refuses /status is not answering and reports the refusal.
+        self.agent_state_path('gaia', 'agent.stopped').unlink()
+        listening.add(47201)
+        listeners[47201] = [101]
+        alive.add(101)
+        snapshots[47201] = {'error': 'the status request was refused (HTTP 403): bad token'}
+        status = shard_group.transfer_agents_status(group, platform=platform, query=query)
+        gaia = status['regions']['gaia']
+        self.assertEqual((True, False, 'bad token' in gaia['error']), (gaia['running'], gaia['answering'], gaia['error'].lower().endswith('bad token')))
+
+        self.assertEqual({'configured': False}, shard_group.transfer_agents_status(dict(group, transfers=False)))
+
+    def test_transfer_agent_query_uses_the_region_token_and_hides_failures(self):
+        group = self.transfer_agent_group()
+        config = shard_group.region_config(group, group['regions'][0])
+        token = 'a' * 48
+        (self.base / 'regions' / 'gaia' / 'config' / 'transfer-token.txt').write_text(token + '\n')
+        requests = []
+
+        class Reply:
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def read(self, limit=-1):
+                return json.dumps({'ok': True, 'result': {'hold_reason': '', 'active': [1], 'journal': 2}}).encode()
+
+        opener = mock.Mock()
+        opener.open.side_effect = lambda request, timeout: (requests.append((request, timeout)) or Reply())
+        with mock.patch.object(shard_group, '_TRANSFER_OPENER', opener):
+            snapshot = shard_group.transfer_agent_query(config, 47201)
+        self.assertEqual([1], snapshot['active'])
+        request, timeout = requests[0]
+        self.assertEqual(('http://127.0.0.1:47201/status', 'POST', shard_group.TRANSFER_AGENT_QUERY_SECONDS),
+                         (request.full_url, request.get_method(), timeout))
+        headers = {key.lower(): value for key, value in request.header_items()}
+        self.assertEqual({'content-type': 'application/json', 'x-transfer-token': token},
+                         {key: headers[key] for key in ('content-type', 'x-transfer-token')})
+        self.assertNotIn(token, json.dumps(snapshot))
+
+        opener.open.side_effect = OSError('connection refused')
+        with mock.patch.object(shard_group, '_TRANSFER_OPENER', opener):
+            refusal = shard_group.transfer_agent_query(config, 47201)
+        self.assertEqual({'error': 'the agent did not answer its status request'}, refusal)
+
+        (self.base / 'regions' / 'gaia' / 'config' / 'transfer-token.txt').unlink()
+        with mock.patch.object(shard_group, '_TRANSFER_OPENER', opener):
+            missing = shard_group.transfer_agent_query(config, 47201)
+        self.assertEqual({'error': 'the transfer token file is unreadable'}, missing)
+
+    def test_transfer_agent_stop_keeps_it_stopped_until_start(self):
+        group = self.transfer_agent_group()
+        config = shard_group.region_config(group, group['regions'][0])
+        listening, listeners, alive, killed = {47201}, {47201: [101]}, {101}, []
+        platform = mock.Mock(spec=['listening', 'listener_pids', 'alive', 'terminate', 'start_agent'])
+        platform.listening.side_effect = lambda port: port in listening
+        platform.listener_pids.side_effect = lambda port: list(listeners.get(port, []))
+
+        def terminate(pid, expect=None):
+            killed.append((pid, expect.images))
+            alive.discard(pid)
+            listeners.pop(47201, None)
+            listening.discard(47201)
+
+        platform.terminate.side_effect = terminate
+        result = shard_group.transfer_agent_stop(group, 'gaia', platform=platform, wait=0)
+        self.assertEqual((True, True, True, False, False),
+                         (result['stop_requested'], result['was_running'], result['stopped'],
+                          result['running'], 'not_ended' in result))
+        self.assertEqual([(101, ('python*', 'pythonw*', 'py.exe'))], killed)
+        stop_file = shard_group.agent_stop_file(config)
+        self.assertTrue(stop_file.exists())
+
+        # The host service leaves a stopped-on-request agent down, both in supervise and in start_agent.
+        started = []
+
+        def detach(argv, cwd, log):
+            started.append(argv)
+            return 5000
+
+        with mock.patch.object(shard_group.RegionPlatform, 'listening', lambda self, port: port in listening), \
+                mock.patch.object(shard_group.RegionPlatform, 'listener_pids', lambda self, port: list(listeners.get(port, []))), \
+                mock.patch.object(shard_group, 'detach', detach), \
+                mock.patch.object(shard_group, 'ensure_coordinator', return_value=False):
+            result = shard_group.supervise(group, detach)
+            self.assertNotIn('gaia', result.get('agents', []))
+            self.assertIn('deep', result.get('agents', []))
+            self.assertFalse(shard_group.RegionPlatform(config).start_agent())
+        self.assertFalse(any('gaia' in argv for argv in started), 'a stopped agent was started by the host service')
+        self.assertTrue(stop_file.exists())
+
+        # Start clears the request and launches the agent even though a previous start saw it stopped.
+        launched = []
+        with mock.patch.object(shard_group.RegionPlatform, 'listening', lambda self, port: port in listening):
+            result = shard_group.transfer_agent_start(group, 'gaia', start=lambda argv, cwd, log: launched.append(argv) or 5001)
+        self.assertEqual((True, True, False), (result['started'], result['running'] is False, result['stopped']))
+        self.assertFalse(stop_file.exists())
+        self.assertEqual(1, len(launched))
+        self.assertIn('--region', launched[0])
+        self.assertEqual('gaia', launched[0][launched[0].index('--region') + 1])
+
+        # Starting an agent that already listens does not launch a second one.
+        listening.add(47201)
+        listeners[47201] = [5001]
+        with mock.patch.object(shard_group.RegionPlatform, 'listening', lambda self, port: port in listening):
+            result = shard_group.transfer_agent_start(group, 'gaia', start=lambda *args: self.fail('launched a duplicate agent'))
+        self.assertEqual((False, False), (result['started'], result['stopped']))
+
+    def test_transfer_agent_restart_replaces_and_refuses_unverified_processes(self):
+        group = self.transfer_agent_group()
+        listening, listeners, alive, killed = {47201}, {47201: [101]}, {101}, []
+
+        def make_platform():
+            platform = mock.Mock(spec=['listening', 'listener_pids', 'alive', 'terminate', 'start_agent'])
+            platform.listening.side_effect = lambda port: port in listening
+            platform.listener_pids.side_effect = lambda port: list(listeners.get(port, []))
+            return platform
+
+        platform = make_platform()
+
+        def terminate(pid, expect=None):
+            killed.append(pid)
+            listeners.pop(47201, None)
+            listening.discard(47201)
+
+        def start_agent(start=None):
+            listening.add(47201)
+            listeners[47201] = [202]
+            return True
+
+        platform.terminate.side_effect = terminate
+        platform.start_agent.side_effect = start_agent
+        result = shard_group.transfer_agent_restart(group, 'gaia', platform=platform, wait=0)
+        self.assertEqual((True, True, True, False),
+                         (result['restarted'], result['started'], result['running'], result['stopped']))
+        self.assertEqual([101], killed)
+        platform.start_agent.assert_called_once_with(start=None)
+        self.assertFalse(shard_group.agent_stop_file(shard_group.region_config(group, group['regions'][0])).exists())
+
+        # An old agent that cannot be verified must not be ended or duplicated.
+        listening.add(47201)
+        listeners[47201] = [101]
+        platform = make_platform()
+        platform.terminate.side_effect = shard_group.Unverified('not a Python process')
+        result = shard_group.transfer_agent_restart(group, 'gaia', platform=platform, wait=0)
+        self.assertEqual((False, True, 'not a Python process'),
+                         (result['restarted'], result['running'], result['not_ended']))
+        platform.start_agent.assert_not_called()
+
+    def test_transfer_agent_actions_require_setup_and_region(self):
+        self.group['regions'][0]['transfer_port'] = 47201
+        self.group['regions'][1]['transfer_port'] = 47202
+        group = self.write_group()
+        for action in (shard_group.transfer_agent_start, shard_group.transfer_agent_stop,
+                       shard_group.transfer_agent_restart):
+            with self.assertRaisesRegex(shard_group.Refused, 'not set up'):
+                action(group, 'gaia')
+            with self.assertRaisesRegex(shard_group.Refused, 'no region'):
+                action(group, 'atlantis')
+        self.assertFalse(group['transfers'] is False)
+        no_transfers = dict(group, transfers=False)
+        for action in (shard_group.transfer_agent_start, shard_group.transfer_agent_stop,
+                       shard_group.transfer_agent_restart):
+            with self.assertRaisesRegex(shard_group.Refused, 'no transfers'):
+                action(no_transfers, 'gaia')
+        for name in ('transfer-agents-status', 'transfer-agent-start', 'transfer-agent-stop', 'transfer-agent-restart'):
+            self.assertIn(name, shard_group.GROUP_ACTIONS)
+
     def test_sleep_settings_reach_every_region(self):
         self.refuse_config('freeze_idle_minutes', freeze_idle_minutes='soon')
         self.refuse_config('wake_ignore', wake_ignore=[1])

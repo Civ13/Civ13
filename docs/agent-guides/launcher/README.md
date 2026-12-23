@@ -11,6 +11,19 @@ activation still apply to those actions. Missing native, graphical or
 save/load evidence belongs in the report and never blocks a source fix.
 Do not turn an evidence limitation into a new approval requirement.
 
+<!-- 2026-12-23: Transfer agents tab -->
+Launcher 1.8.0 (2.21.0 in byond-server-manager) adds a Transfer agents tab to the window when `control.group` is set,
+on the main world only like Player Help and Translator. It polls `shard_group.py transfer-agents-status` every five
+seconds and lists each region with a transfer port: running/starting/not answering/restart needed/stopped on request,
+port, PID, active/waiting/journal counts and any hold or error; the log view tails the selected region's
+`<state_dir>/agent.log`. Start, Stop (confirmed) and Restart (confirmed) run `transfer-agent-start`, `transfer-agent-stop`
+and `transfer-agent-restart`; Clear travel hold runs `clear-travel-hold --apply` for a rollback hold.
+The host scripts implement these actions (`scripts/shard-group/shard_group.py`): Stop writes `<state_dir>/agent.stopped`,
+which `supervise()` and `start_agent()` honour until Start, and ends only verified Python listener processes; Restart
+refuses to start a fresh agent while the old listener remains. Hosts with older scripts report the status as
+unavailable rather than failing the window. `tests/LocalTransferAgentsTests.cs` and
+`tests/gaia_host/test_shard_group.py` cover the contract.
+
 <!-- 2026-12-22: A second group, the station -->
 Launcher 1.7.0 (2.19.0 in byond-server-manager) runs the persistent station as a group of its own beside the main
 world (docs/persistent-station.md, Hosting). The main group's config names it in `also_serve`, never `host.json`, whose

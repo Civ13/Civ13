@@ -47,7 +47,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & ./tools/launcher/native/publish/Civ13.exe --render-tabs (Join-Path $fixture 'launcher') $render
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          foreach ($tab in 'hostserver', 'civilizationbot', 'playerhelp', 'updates') {
+          foreach ($tab in 'hostserver', 'civilizationbot', 'playerhelp', 'transferagents', 'updates') {
             $png = Join-Path $render "$tab.png"
             if (!(Test-Path -LiteralPath $png -PathType Leaf) -or (Get-Item -LiteralPath $png).Length -lt 2000) { throw "No render of the $tab tab." }
           }
@@ -63,7 +63,7 @@ jobs:
           $output | ForEach-Object { Write-Output $_ }
           if ($code -ne 0) { exit $code }
           if ($output -notcontains 'Dark skin rendering verified.') { throw 'The dark render did not load the requested skin.' }
-          foreach ($tab in 'play', 'hostserver', 'civilizationbot', 'playerhelp', 'translator', 'updates') {
+          foreach ($tab in 'play', 'hostserver', 'civilizationbot', 'playerhelp', 'translator', 'transferagents', 'updates') {
             $png = Join-Path $dark "$tab.png"
             if (!(Test-Path -LiteralPath $png -PathType Leaf) -or (Get-Item -LiteralPath $png).Length -lt 2000) { throw "No dark render of the $tab tab." }
           }

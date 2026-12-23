@@ -111,6 +111,20 @@ def answer(role, action, config=''):
                 'gaia': {'running': True, 'pid': 4312, 'wanted': True, 'enabled': True, 'heartbeat_age_seconds': 1},
                 'railyard': {'running': True, 'pid': 4980, 'wanted': True, 'enabled': True, 'heartbeat_age_seconds': 2},
                 'barren': {'running': False, 'pid': None, 'wanted': False, 'enabled': False}}}
+        if action == 'transfer-agents-status':
+            regions = {}
+            for rid, name, port, travel, entry, _ in REGIONS:
+                running = bool(entry.get('transfer_agent'))
+                pid = 5000 + port if running else None
+                regions[rid] = {
+                    'name': name, 'port': travel, 'running': running, 'pid': pid,
+                    'pids': [pid] if pid else [], 'answering': running, 'stopped': False, 'outdated': False,
+                    'starting': False, 'active': 2 if rid == 'gaia' and running else 0,
+                    'pending': 1 if rid == 'gaia' and running else 0,
+                    'journal': 7 if rid == 'gaia' and running else 0, 'ledger_seq': 7 if rid == 'gaia' and running else 0,
+                    'hold_reason': 'rollback: loaded save ledger 3, store ledger 7' if rid == 'orbit' else None,
+                    'log': str(Path(config).parent / 'regions' / rid / 'data' / 'shard-host' / 'agent.log')}
+            return {'configured': True, 'coordinator': True, 'regions': regions}
     elif role == 'gaia_host.py':
         if action == 'status':
             return dict(REGIONS[0][4], port=REGIONS[0][2], lifecycle_token=True)
@@ -126,7 +140,7 @@ def answer(role, action, config=''):
 
 def stub(argv):
     role = Path(argv[0]).name
-    action = next((word for word in argv[1:] if word in ('status', 'check-update', 'help-status')), None)
+    action = next((word for word in argv[1:] if word in ('status', 'check-update', 'help-status', 'transfer-agents-status')), None)
     config = argv[argv.index('--config') + 1] if '--config' in argv[:-1] else ''
     result = answer(role, action, config)
     if result is None:

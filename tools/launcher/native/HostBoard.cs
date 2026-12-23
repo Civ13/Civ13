@@ -212,7 +212,7 @@ public static class BoardAdvice {
         new("watchdog", text, "The watchdog tried to restart it and was refused for the reason above. Fix that, then Start it.", [Start, Log]);
 
     public static RegionProblem TravelAgentDown(string text) =>
-        new("travel", text, "Players cannot travel to or from this region. Restarting the host service starts every travel agent; the worlds keep running.", [HostService]);
+        new("travel", text, "Players cannot travel to or from this region. Restarting the host service starts every travel agent unless it was stopped on request; the Transfer agents tab can Start or Restart it. The worlds keep running.", [HostService]);
 
     public static RegionProblem WrongRegion(string text) =>
         new("region", text, "The world on this port is not running as this region (it may have another region's settings). Apply host settings, then Restart this region.",
