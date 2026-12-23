@@ -20572,6 +20572,7 @@
 ":dance_drop": ["obj/effect/limb_piece/P, delay", "Deletes a finished speck."],
 ":dance_easy_names": ["", "Returns the names of the dances in this file."],
 ":dance_easy_steps": ["dance, obj/effect/dance_rig/R", "Returns one round of one of the dances in this file."],
+":dance_face_clear": ["list/P, near", "Side on, keeps a raised near arm behind the face, which it would hide."],
 ":dance_filled": ["move, obj/effect/dance_rig/R, beats", "Returns a dance repeated and cut so that it lasts exactly this many beats."],
 ":dance_free_hands": ["", "Returns the dances that need both hands: whatever is held is out of sight until they end."],
 ":dance_front_to_side": ["list/P", "Redraws a pose written for the front as it looks from the side."],
