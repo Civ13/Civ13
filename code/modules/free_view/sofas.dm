@@ -45,6 +45,19 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = tilt_sofa_art()
 			last = y
 	return list(first || box[3], last || box[4])
 
+/// Returns I with nothing left out at one end (-1 left, 1 right) of rows y1 to y2, whose last column is outer: an arm is drawn narrower at its foot than at its top, and a solid one is as wide all the way down.
+/proc/tilt_full_end(icon/I, end, outer, y1, y2)
+	var/icon/full = icon(I)
+	for (var/y = y1 to y2)
+		var/gap = 0
+		while (gap < 8 && !I.GetPixel(outer - end * gap, y))
+			gap++
+		if (gap)
+			var/edge = outer - end * gap
+			full.DrawBox(I.GetPixel(edge - end, y), min(outer, edge), y, max(outer, edge), y)
+			full.DrawBox(I.GetPixel(edge, y), outer, y)
+	return full
+
 /// Returns the side of a sofa, deep and up pixels large, filling a tile: its front goes on round the corner, with the cover of its back above it. rows: the first row of its front, its seat and its back, and its last. column: where its picture has no arm.
 /proc/tilt_sofa_side(icon/front, list/rows, column, deep, up, shade = SOFA_SHADE)
 	var/x1 = column - round(deep / 2)
@@ -137,6 +150,8 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = tilt_sofa_art()
 	var/list/other = away ? tilt_art(away, "", SOUTH) : null
 	if (other)
 		var/list/long = tilt_long_rows(away, other)
+		if (arm) // seen from behind, left and right change places
+			away = tilt_full_end(away, -arm, arm < 0 ? other[2] : other[1], long[1], long[2])
 		rear = tilt_cut_out(away, other[1], other[2], long[1], long[2])
 		.["rear_from"] = box[1] - 17
 		.["rear_to"] = box[2] - 16
@@ -144,7 +159,7 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = tilt_sofa_art()
 		rear = tilt_sofa_side(front, rows, column, 20, top, "#c8c8c8")
 		.["rear_from"] = b1 - 17
 		.["rear_to"] = b2 - 16
-	for (var/n = 1 to slope) // seen from behind, left and right change places
+	for (var/n = 1 to slope)
 		var/x = arm < 0 ? 33 - n : n
 		var/high = round((slope_up + (top - slope_up) * n / slope) * 32 / top)
 		if (high < 32)
@@ -157,17 +172,7 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = tilt_sofa_art()
 	.["arm_up"] = up
 	.["arm_from"] = kind[4] - 17
 	.["arm_to"] = kind[5] - 16
-	// The arm's front is narrower at its foot than at its top: a solid one is as wide all the way down.
-	var/icon/hand = icon(front)
-	var/outer = arm < 0 ? kind[4] : kind[5]
-	for (var/y = first to kind[6])
-		var/gap = 0
-		while (gap < kind[5] - kind[4] && !front.GetPixel(outer - arm * gap, y))
-			gap++
-		if (gap)
-			hand.DrawBox(front.GetPixel(outer - arm * (gap + 1), y), min(outer, outer - arm * gap), y, max(outer, outer - arm * gap), y)
-			hand.DrawBox(front.GetPixel(outer - arm * gap, y), outer, y)
-	.["arm_front"] = tilt_cut_out(hand, kind[4], kind[5], first, kind[6])
+	.["arm_front"] = tilt_cut_out(tilt_full_end(front, arm, arm < 0 ? kind[4] : kind[5], first, kind[6]), kind[4], kind[5], first, kind[6])
 	.["arm_top"] = tilt_cut_out(front, 13, 12 + kind[5] - kind[4] + 1, back + 1, min(last - 1, back + SOFA_FRONT))
 	.["arm_side"] = tilt_sofa_side(front, rows, column, SOFA_FRONT - SOFA_REAR, up)
 	var/icon/inner = tilt_cut_out(front, 11, 10 + SOFA_FRONT, back + 2, back + 1 + up - TILT_SEAT_UP)

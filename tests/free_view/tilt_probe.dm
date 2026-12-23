@@ -185,7 +185,7 @@ var/tilt_runtime_error = FALSE
 				covers++
 		tilt_check(rear.len == 3 && covers == 2, "and from behind, only its back does ([rear.len] pieces, [covers])")
 	// What closes the end of a seat stands on the side it is seen from. The ends of a sofa have an arm there.
-	for (var/kind in list(/obj/structure/bed/chair/comfy/fancy_sofa/l, /obj/structure/bed/chair/comfy/fancy_sofa/r, /obj/structure/bed/chair/comfy/fancy_sofa, /obj/structure/bed/chair/steel/alt))
+	for (var/kind in list(/obj/structure/bed/chair/comfy/fancy_sofa/l, /obj/structure/bed/chair/comfy/fancy_sofa/r, /obj/structure/bed/chair/comfy/fancy_sofa, /obj/structure/bed/chair/wood/bleacher))
 		var/obj/structure/bed/chair/seated = new kind(here)
 		var/wrong = ""
 		for (var/d in cardinal)
