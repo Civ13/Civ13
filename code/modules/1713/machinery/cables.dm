@@ -789,6 +789,8 @@ var/global/grid_settle_tick = null
 
 /// Draws the power this object needs from its cable. Returns TRUE when powered.
 /obj/proc/draw_cable_power()
+	if (outbreak_powered(src)) // outbreak/utilities.dm: a house on the mains or a generator
+		return TRUE
 	if (!powersource || !powersource.conducts())
 		return FALSE
 	// A smart hub switched this device off (smart_home.dm).

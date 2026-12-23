@@ -35,6 +35,7 @@
 		"The Re-enactor's Handbook: Mail and Plate" = list("mail_plate", "how mail and plate armour are made"),
 		"Helmets and Body Shields" = list("trench_warfare", "how helmets and body shields are made"),
 		"Fitting Ballistic Panels" = list("modern_armor", "how aramid vests are made"),
+		"Generators: Care and Connection" = list(null, "how a generator is connected to a house"),
 		"The Home Gunsmith" = list(null, "how guns are put together at a bench"))
 	return books
 
@@ -281,7 +282,7 @@
 	if (!istype(user) || !user.survivor || (tape && !istype(tape)))
 		return FALSE
 	. = TRUE
-	if (!outbreak()?.alarm_power())
+	if (!outbreak_powered(src))
 		to_chat(user, SPAN_WARNING("The screen stays dark. There is no power."))
 		return
 	if (tape)

@@ -12,6 +12,8 @@
 	var/list/loose
 	/// Tile -> the way a seat there faces.
 	var/list/facing
+	/// Tile number as text -> the light over it.
+	var/list/lights = list()
 
 /datum/zombie_city_generator/block/New(seed, new_w, new_h)
 	..(seed, 1, 1, 0)
@@ -67,6 +69,8 @@
 		fill_open(2, 2, w - 1, h - 1, district)
 	else
 		fill_block(B)
+	if (district == "downtown" || district == "commercial")
+		lights["[index(1, 1)]"] = /obj/structure/light_fixture/electric/led/street_lamp/outbreak
 	finish()
 
 /// Homes stand apart, with a front lawn, a drive and a back garden. Everything else fills its lot.
@@ -76,11 +80,11 @@
 	fill_rect(x1, y1, x2, y2, ZC_YARD_GRASS)
 	var/deep = y2 - y1 + 1
 	var/x = x1
-	while (x2 - x + 1 >= 11)
-		var/wide = rng.between(12, 17)
+	while (x2 - x + 1 >= 14)
+		var/wide = rng.between(14, 18)
 		// What would be left over goes to this one.
-		if (x2 - x + 1 - wide < 11)
-			wide = min(x2 - x + 1, 19)
+		if (x2 - x + 1 - wide < 14)
+			wide = min(x2 - x + 1, 20)
 		home_lot(B, x, y1, x + wide - 1, y2, facing, wide, deep)
 		x += wide
 	for (var/n in 1 to 3)
@@ -90,8 +94,8 @@
 /// Plans one home on the lot from x1, y1 to x2, y2.
 /datum/zombie_city_generator/block/proc/home_lot(datum/zombie_city_block/B, x1, y1, x2, y2, facing, wide, deep)
 	var/lawn = min(3, deep - 11)
-	var/house_wide = min(rng.between(8, 12), wide - 4)
-	var/house_deep = min(rng.between(8, 11), deep - lawn - 1)
+	var/house_wide = min(rng.between(10, 13), wide - 4)
+	var/house_deep = min(rng.between(9, 11), deep - lawn - 1)
 	var/drive_east = rng.chance(50)
 	var/house_x = drive_east ? x1 + 1 : x2 - house_wide
 	var/front = facing == NORTH ? y2 - lawn : y1 + lawn
@@ -117,14 +121,57 @@
 		plant(rng.between(x1, x2), rng.between(min(back, fence_y), max(back, fence_y)))
 	if (rng.chance(40))
 		plant(rng.between(x1, x2), facing == NORTH ? y2 : y1)
+	if (abs(fence_y - back) >= 4 && rng.chance(22))
+		garden(rng.between(x1 + 1, x2 - 3), facing == NORTH ? fence_y + 1 : fence_y - 2)
 
 /// Homes have a back door as well.
 /datum/zombie_city_generator/block/furnish_building(datum/zombie_city_building/D, datum/zombie_city_block/B)
-	if (D.kind == "house" && !planning_upper)
+	if (D.kind == "house" && !planning_upper && !fits_home(D.x2 - D.x1 - 1, D.y2 - D.y1 - 1))
 		add_door(D, rng.between(D.x1 + 1, D.x2 - 1), D.facing == NORTH ? D.y1 : D.y2, ZC_DOOR_HOUSE)
 	if (!furnish_other(D, B))
 		..()
 	place_bench(D)
+
+/// Returns TRUE when a house with this much room inside gets the rooms of a home.
+/datum/zombie_city_generator/block/proc/fits_home(width, depth)
+	return width >= 8 && width <= 12 && depth >= 7 && depth <= 10
+
+/datum/zombie_city_generator/block/layout_rooms(datum/zombie_city_building/D, datum/zombie_city_block/B, ix1, ix2, width, depth)
+	if (D.kind == "house" && !planning_upper && fits_home(width, depth))
+		return layout_home(D, ix1, ix2, width, depth)
+	return ..()
+
+/// Lays out a home. The front door opens on the living room, with a bedroom beside it. Behind them are the kitchen, with the
+/// back door, and the bathroom, and a second bedroom when there is room for one.
+/datum/zombie_city_generator/block/proc/layout_home(datum/zombie_city_building/D, ix1, ix2, width, depth)
+	// Counted from the side the living room is on, which is where the front door is.
+	var/mirrored = D.front_door_x - ix1 + 1 > width - 4
+	var/first = mirrored ? ix2 : ix1
+	var/way = mirrored ? -1 : 1
+	var/deep = depth >= 9 || (depth == 8 && rng.chance(50)) ? 4 : 3
+	var/wall_y = depth_row(D, deep)
+	for (var/x in ix1 to ix2)
+		set_cell(x, wall_y, ZC_WALL_INNER)
+	// The front.
+	var/divide = width - 4 // tiles from the first to the wall beside the bedroom
+	for (var/k in 0 to depth - 1)
+		set_cell(first + way * divide, depth_row(D, k), ZC_WALL_INNER)
+	add_room(D, first, depth_row(D, 0), first + way * (divide - 1), depth_row(D, deep - 1), "living")
+	add_room(D, first + way * (divide + 1), depth_row(D, 0), first + way * (width - 1), depth_row(D, deep - 1), "bedroom")
+	add_door(D, first + way * divide, depth_row(D, 1), ZC_DOOR_INNER)
+	// The back.
+	var/kitchen = divide
+	if (width >= 11)
+		kitchen = divide - 4
+		for (var/k in deep + 1 to depth - 1)
+			set_cell(first + way * kitchen, depth_row(D, k), ZC_WALL_INNER)
+		add_room(D, first + way * (kitchen + 1), depth_row(D, deep + 1), first + way * (divide - 1), depth_row(D, depth - 1), "bathroom")
+		add_door(D, first + way * (kitchen + 2), wall_y, ZC_DOOR_INNER)
+	add_room(D, first, depth_row(D, deep + 1), first + way * (kitchen - 1), depth_row(D, depth - 1), "kitchen")
+	add_door(D, first + way * (kitchen - 1), wall_y, ZC_DOOR_INNER)
+	add_door(D, first, D.facing == NORTH ? D.y1 : D.y2, ZC_DOOR_HOUSE)
+	add_room(D, first + way * (divide + 1), depth_row(D, deep + 1), first + way * (width - 1), depth_row(D, depth - 1), width >= 11 ? "bedroom" : "bathroom")
+	add_door(D, first + way * (divide + 2), wall_y, ZC_DOOR_INNER)
 
 /// Furniture a room is never without, most needed first, each as list(path, TRUE when it is in the way).
 /datum/zombie_city_generator/block/proc/room_needs(kind)
@@ -187,7 +234,7 @@
 		return
 	switch (kind)
 		if ("house")
-			add_lone(B, 5, 5, 5 + rng.between(8, 11), 5 + rng.between(8, 10), "house", way)
+			add_lone(B, 5, 5, 5 + rng.between(9, 12), 5 + rng.between(8, 10), "house", way)
 			for (var/n in 1 to 5)
 				plant(rng.between(1, w), rng.between(1, h))
 		if ("station")
@@ -200,11 +247,13 @@
 		if ("farm")
 			// The house and the barn stand by the road, the field lies behind.
 			var/front = way == SOUTH ? 3 : h - 14
-			add_lone(B, 4, front, 4 + rng.between(9, 11), front + rng.between(9, 11), "house", way)
+			add_lone(B, 4, front, 4 + rng.between(9, 12), front + rng.between(8, 10), "house", way)
 			fill_rect(21, front, w - 2, front + 11, ZC_YARD_DIRT)
 			add_lone(B, 24, front + 1, w - 4, front + 10, "warehouse", way)
 			var/field = way == SOUTH ? 18 : 3
 			fill_rect(3, field, w - 2, field + h - 21, ZC_FIELD)
+			sow(4, field + 1, w - 3, field + h - 22)
+			set_prop(18, front + 6, /obj/structure/sink/well)
 	finish()
 
 /// Adds a building of a kind that does not stand in a row.
@@ -234,6 +283,13 @@
 					if (is_wall(cells[i]))
 						continue
 				roofs[i] = roof
+		for (var/datum/zombie_city_room/R in D.rooms)
+			if (R.level != 1)
+				continue
+			var/x = round((R.x1 + R.x2) / 2)
+			var/y = round((R.y1 + R.y2) / 2)
+			if (passable(cell(x, y)) && !is_door(cell(x, y)))
+				lights["[index(x, y)]"] = /obj/structure/light_fixture/electric/pendant
 	for (var/key in loot_cells)
 		var/list/spot = loot_cells[key]
 		loose[text2num(key)] = list(spot[2], spot[3])

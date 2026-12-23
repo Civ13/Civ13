@@ -62,7 +62,7 @@
 	var/x = T.x - found[2] + 1
 	var/outward = y == D.y1 ? SOUTH : (y == D.y2 ? NORTH : (x == D.x1 ? WEST : EAST))
 	if (door)
-		if (D.marks & OUTBREAK_LOCKED)
+		if ((D.marks & OUTBREAK_LOCKED) && !gone_through(D, found[2], found[3]))
 			var/datum/lock/L = new
 			L.kind = "tumbler"
 			L.family = "tumbler"
@@ -146,7 +146,7 @@
 
 /// Returns TRUE while alarms have power.
 /datum/outbreak/proc/alarm_power()
-	return TRUE
+	return mains_power()
 
 /// Lets the alarms ring. Called every second.
 /datum/outbreak/proc/work_alarms()
