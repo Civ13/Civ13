@@ -16,3 +16,9 @@
 #define OUTBREAK_OPEN 0
 #define OUTBREAK_WOOD_ROOF 1
 #define OUTBREAK_CONCRETE_ROOF 2
+
+/// How one of the dead holds itself (outbreak/walker.dm).
+#define WALKER_STANDING 0
+#define WALKER_DOWN 1 // knocked over or climbing down: gets up at up_at
+#define WALKER_LYING 2 // plays dead or feeds until something comes near
+#define WALKER_CRAWLING 3 // has no use of its legs

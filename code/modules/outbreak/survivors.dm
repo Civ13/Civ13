@@ -51,8 +51,10 @@
 			write_person(key)
 			break // one a second is plenty
 
-/// Forgets a character that died.
+/// Forgets a character that died. The body may get up again.
 /datum/outbreak/proc/bury(key)
+	if (present[key])
+		fell(present[key])
 	present -= key
 	last_there -= key
 	last_written -= key
@@ -75,15 +77,8 @@
 	if (!region_travel_decode(payload))
 		return null
 	. = list("name" = H.real_name, "x" = T.x, "y" = T.y, "storey" = storey_of(H), "character" = payload)
-	person_written(H, .)
-
-/// Hook: adds what a system keeps about H to their record.
-/datum/outbreak/proc/person_written(mob/living/human/H, list/record)
-	return
-
-/// Hook: H has just been made from record.
-/datum/outbreak/proc/person_read(mob/living/human/H, list/record)
-	return
+	if (!isnull(H.outbreak_infected))
+		.["infected"] = H.outbreak_infected
 
 /// Writes down the character of key where they stand. Returns TRUE when it is on disk.
 /datum/outbreak/proc/write_person(key)
@@ -179,7 +174,7 @@
 	var/mob/living/human/H = region_travel_build(P, T)
 	if (storey)
 		H.loft_wake_on(storey)
-	person_read(H, record)
+	H.outbreak_infected = record["infected"]
 	return H
 
 /// Returns TRUE when nobody can stand on T.

@@ -71,6 +71,8 @@
 	tiers = new /list(GROUND_SQUARE * GROUND_SQUARE)
 
 /datum/ground_source/outbreak
+	/// "cx,cy" -> how many of the dead that square starts with (county_dead.dm).
+	var/list/dead_counts = list()
 	var/area/outdoors
 	var/area/indoors
 	/// Cells along one side of the county: an odd number, so that one is the middle.

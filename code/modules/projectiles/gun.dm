@@ -421,6 +421,7 @@
 		playsound(user, fire_sound, 100, TRUE,100)
 	if (zombie_horde)
 		zombie_horde_noise(get_turf(user), silencer ? 6 : 20)
+	outbreak_noise(user, silencer ? 9 : 60)
 	if (muzzle_flash)
 		set_light(muzzle_flash)
 	if (ishuman(user) && loc == user)

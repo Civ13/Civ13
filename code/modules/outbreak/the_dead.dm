@@ -1,0 +1,344 @@
+// The dead of an Outbreak world. Nearly all of them are a number.
+//
+// The county gives every square of ground how many it starts with
+// (/datum/ground_source/outbreak/proc/dead_in()), from the seed. What happened
+// since is kept as a difference for each square it happened on (moved), so a
+// county with a hundred thousand of the dead costs nothing until somebody
+// walks into them.
+//
+// Around people the numbers turn into mobs (walker.dm), out of sight, and turn
+// back into the number of the square they stand on when everybody has gone.
+// Someone who died and rose is remembered one by one (risen), with what they
+// carry.
+
+/// Tiles from a person within which the dead stand for real, and beyond which they are a number again.
+#define DEAD_NEAR 28
+#define DEAD_FAR 44
+/// None appears nearer than this, or than DEAD_HIDDEN where nobody can see the spot.
+#define DEAD_UNSEEN 15
+#define DEAD_HIDDEN 7
+/// The most that stand for real at once, for the whole county and around one person.
+#define DEAD_MOST 300
+#define DEAD_MOST_EACH 45
+/// The most made in one pass.
+#define DEAD_A_PASS 6
+/// How often hordes drift.
+#define DEAD_ROAM (40 SECONDS)
+
+/datum/outbreak_dead
+	var/datum/outbreak/world_state
+	var/datum/ground_source/outbreak/county
+	/// "cx,cy" -> how many more (or fewer) than the seed says are on that square now.
+	var/list/moved = list()
+	/// Every walker that stands for real.
+	var/list/walkers = list()
+	/// Records of people who rose, while they are not in the world: list("x", "y", "name", "outfit", "things").
+	var/list/risen = list()
+	/// Living people the dead may notice, as of the last pass.
+	var/list/people = list()
+	/// Person -> list(x, y) at the last pass, to tell who walks.
+	var/list/stood = list()
+	/// Set to keep new ones from appearing (tests).
+	var/still = FALSE
+	var/next_roam = 0
+	var/killed = 0
+	/// Where the last pass over the walkers stopped.
+	var/turn = 0
+
+/datum/outbreak_dead/New(datum/outbreak/O)
+	world_state = O
+	county = streamed_ground.source
+
+/// Returns what the world's record keeps of the dead. Those standing for real count for the square they are on.
+/datum/outbreak_dead/proc/record()
+	var/list/now = moved.Copy()
+	var/list/names = risen.Copy()
+	for (var/mob/living/simple_animal/hostile/human/zombie/walker/Z as anything in walkers)
+		if (QDELETED(Z) || Z.stat == DEAD || !isturf(Z.loc))
+			continue
+		if (Z.once)
+			names += list(risen_record(Z))
+		else
+			add_to(now, square_key(Z.x, Z.y), 1)
+	return list("moved" = now, "risen" = names, "killed" = killed)
+
+/// Takes the dead of a world's record.
+/datum/outbreak_dead/proc/read(list/record)
+	if (islist(record?["moved"]))
+		moved = record["moved"]
+	if (islist(record?["risen"]))
+		risen = record["risen"]
+	killed = record?["killed"] || 0
+
+/datum/outbreak_dead/proc/square_key(x, y)
+	return "[round((x - 1) / GROUND_SQUARE)],[round((y - 1) / GROUND_SQUARE)]"
+
+/datum/outbreak_dead/proc/add_to(list/counts, key, amount)
+	counts[key] += amount
+	if (!counts[key])
+		counts -= key
+
+/// Returns how many of the dead are on square cx, cy, not counting those who stand there for real.
+/datum/outbreak_dead/proc/count(cx, cy)
+	return max(0, round(county.dead_in(cx, cy) * world_state.dead_share() + 0.5) + moved["[cx],[cy]"])
+
+/// One pass: who is there to notice, who appears and who goes.
+/datum/outbreak_dead/proc/work()
+	look_for_people()
+	put_back()
+	if (!still)
+		bring_out()
+	if (world.time > next_roam)
+		next_roam = world.time + DEAD_ROAM
+		roam()
+
+/// Notes the living, and lets the dead hear those who walk.
+/datum/outbreak_dead/proc/look_for_people()
+	people = list()
+	var/list/standing = list()
+	for (var/mob/living/human/H in human_mob_list)
+		if (H.stat == DEAD || QDELETED(H) || !(H.client || H.zombie_horde_anchor || world_state.present[station_owner_key(H)] == H))
+			continue
+		var/turf/T = get_turf(H)
+		if (!T || T.z != streamed_ground.z)
+			continue
+		people += H
+		standing[H] = list(T.x, T.y)
+		var/list/before = stood[H]
+		if (before && (before[1] != T.x || before[2] != T.y))
+			var/reach = walk_noise(H)
+			if (reach)
+				noise(T, reach, H)
+	stood = standing
+
+/// Returns how far, in tiles, the dead hear H walk.
+/datum/outbreak_dead/proc/walk_noise(mob/living/human/H)
+	switch (H.m_intent)
+		if ("stealth", "proning")
+			return 1
+		if ("run")
+			return H.sprinting ? 9 : 6
+	return 4
+
+/// Turns walkers nobody is near back into a number.
+/datum/outbreak_dead/proc/put_back()
+	for (var/mob/living/simple_animal/hostile/human/zombie/walker/Z as anything in walkers)
+		if (QDELETED(Z) || Z.stat == DEAD)
+			walkers -= Z
+			continue
+		var/near = FALSE
+		for (var/mob/living/human/H as anything in people)
+			if (get_dist(H, Z) <= DEAD_FAR)
+				near = TRUE
+				break
+		if (!near && !Z.pulledby)
+			fold(Z)
+
+/// Takes a walker out of the world and counts it where it stood.
+/datum/outbreak_dead/proc/fold(mob/living/simple_animal/hostile/human/zombie/walker/Z)
+	if (Z.once)
+		risen += list(risen_record(Z))
+	else
+		add_to(moved, square_key(Z.x, Z.y), 1)
+	walkers -= Z
+	qdel(Z)
+
+/// Puts the dead of the squares around people in place, out of their sight.
+/datum/outbreak_dead/proc/bring_out()
+	var/made = 0
+	for (var/mob/living/human/H in shuffle(people))
+		if (made >= DEAD_A_PASS || walkers.len >= DEAD_MOST)
+			return
+		var/around = 0
+		for (var/atom/Z as anything in walkers)
+			if (get_dist(Z, H) <= DEAD_NEAR)
+				around++
+		if (around >= DEAD_MOST_EACH)
+			continue
+		var/turf/T = get_turf(H)
+		var/list/squares = list()
+		for (var/cx = max(0, round((T.x - 1 - DEAD_NEAR) / GROUND_SQUARE)) to min(streamed_ground.width / GROUND_SQUARE - 1, round((T.x - 1 + DEAD_NEAR) / GROUND_SQUARE)))
+			for (var/cy = max(0, round((T.y - 1 - DEAD_NEAR) / GROUND_SQUARE)) to min(streamed_ground.height / GROUND_SQUARE - 1, round((T.y - 1 + DEAD_NEAR) / GROUND_SQUARE)))
+				var/here = count(cx, cy)
+				if (here && streamed_ground.squares["[cx],[cy]"]?:ready)
+					squares["[cx],[cy]"] = here
+		for (var/attempt in 1 to 3)
+			if (!squares.len || made >= DEAD_A_PASS)
+				break
+			var/key = pickweight(squares)
+			var/turf/spot = spot_in(key, H)
+			if (!spot)
+				continue
+			squares -= key
+			add_to(moved, key, -1)
+			make(spot)
+			made++
+	bring_risen()
+
+/// Returns a free tile of square key near H that nobody can see, or null.
+/datum/outbreak_dead/proc/spot_in(key, mob/living/human/H)
+	var/datum/ground_square/S = streamed_ground.squares[key]
+	for (var/attempt in 1 to 6)
+		var/turf/T = locate(S.left() + rand(0, GROUND_SQUARE - 1), S.bottom() + rand(0, GROUND_SQUARE - 1), streamed_ground.z)
+		if (get_dist(T, H) <= DEAD_NEAR && unseen(T) && !world_state.turf_blocked(T))
+			return T
+	return null
+
+/// Returns TRUE when nobody is close enough to T to see something appear on it.
+/datum/outbreak_dead/proc/unseen(turf/T)
+	for (var/mob/living/human/H as anything in people)
+		var/far = get_dist(T, H)
+		if (far < DEAD_HIDDEN || (far < DEAD_UNSEEN && outbreak_sees(get_turf(H), T)))
+			return FALSE
+	return TRUE
+
+/// Makes one of the dead on T, dressed for the place.
+/datum/outbreak_dead/proc/make(turf/T)
+	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = new(T)
+	Z.dress(county.outfit_at(T.x, T.y))
+	return Z
+
+// ---------------------------------------------------------------- noise
+
+/// Lets the dead within reach tiles of T hear something. by is who made it, whom they do not mistake for one of their own.
+/datum/outbreak_dead/proc/noise(turf/T, reach, atom/by = null)
+	if (!T || T.z != streamed_ground.z || istype(by, /mob/living/simple_animal/hostile/human/zombie))
+		return
+	var/ears = 1
+	switch (world_state.settings.hearing)
+		if ("poor")
+			ears = 0.6
+		if ("pinpoint")
+			ears = 1.6
+	reach *= ears
+	for (var/mob/living/simple_animal/hostile/human/zombie/walker/Z as anything in walkers)
+		if (get_dist(Z, T) <= reach)
+			Z.hear(T, reach)
+	if (reach > DEAD_NEAR)
+		call_from_afar(T, reach)
+
+/// Moves part of the dead that are only a number one square nearer to a loud noise at T.
+/datum/outbreak_dead/proc/call_from_afar(turf/T, reach)
+	var/x = round((T.x - 1) / GROUND_SQUARE)
+	var/y = round((T.y - 1) / GROUND_SQUARE)
+	var/rings = min(12, round(reach / GROUND_SQUARE) + 1)
+	// The nearest first, so that nobody is moved twice.
+	for (var/ring in 1 to rings)
+		for (var/cx in x - ring to x + ring)
+			for (var/cy in y - ring to y + ring)
+				if (max(abs(cx - x), abs(cy - y)) == ring)
+					shift(cx, cy, sign(x - cx), sign(y - cy), 0.3)
+
+/// Moves a share of the dead on square cx, cy, those who are only a number, one square over. Returns how many went.
+/datum/outbreak_dead/proc/shift(cx, cy, dx, dy, share)
+	if (cx < 0 || cy < 0 || cx >= streamed_ground.width / GROUND_SQUARE || cy >= streamed_ground.height / GROUND_SQUARE)
+		return 0
+	if (cx + dx < 0 || cy + dy < 0 || cx + dx >= streamed_ground.width / GROUND_SQUARE || cy + dy >= streamed_ground.height / GROUND_SQUARE)
+		return 0
+	var/many = count(cx, cy) * share
+	many = round(many) + prob((many - round(many)) * 100)
+	if (many)
+		add_to(moved, "[cx],[cy]", -many)
+		add_to(moved, "[cx + dx],[cy + dy]", many)
+	return many
+
+/// Lets a horde near each person drift a square, mostly to where people have been.
+/datum/outbreak_dead/proc/roam()
+	for (var/mob/living/human/H as anything in people)
+		var/turf/T = get_turf(H)
+		var/cx = round((T.x - 1) / GROUND_SQUARE) + rand(-6, 6)
+		var/cy = round((T.y - 1) / GROUND_SQUARE) + rand(-6, 6)
+		if (cx < 0 || cy < 0 || count(cx, cy) < 3)
+			continue
+		var/dx = rand(-1, 1)
+		var/dy = rand(-1, 1)
+		var/list/busy = prob(50) ? streamed_ground.hottest_near((cx + 0.5) * GROUND_SQUARE, (cy + 0.5) * GROUND_SQUARE, 160) : null
+		if (busy)
+			dx = sign(round((busy[1] - 1) / GROUND_SQUARE) - cx)
+			dy = sign(round((busy[2] - 1) / GROUND_SQUARE) - cy)
+		if (dx || dy)
+			shift(cx, cy, dx, dy, 0.6)
+
+// ---------------------------------------------------------------- those who rose
+
+/// Returns Z, someone who died and rose, as a record.
+/datum/outbreak_dead/proc/risen_record(mob/living/simple_animal/hostile/human/zombie/walker/Z)
+	var/list/things = list()
+	for (var/obj/item/I in Z)
+		var/list/thing = region_travel_generic_capture(I, 0, null, null, REGION_TRAVEL_ROOT_GROUND)
+		if (thing)
+			things += list(thing)
+	return list("x" = Z.x, "y" = Z.y, "name" = Z.name, "outfit" = Z.outfit, "things" = things)
+
+/// Puts those who rose back where they were left, once somebody comes near.
+/datum/outbreak_dead/proc/bring_risen()
+	for (var/list/record in risen)
+		var/turf/T = locate(record["x"], record["y"], streamed_ground.z)
+		if (!T || !unseen(T) || streamed_ground.is_filler(T))
+			continue
+		for (var/mob/living/human/H as anything in people)
+			if (get_dist(H, T) > DEAD_NEAR)
+				continue
+			risen -= list(record)
+			var/mob/living/simple_animal/hostile/human/zombie/walker/Z = new(T)
+			Z.once = TRUE
+			Z.name = record["name"]
+			Z.dress(record["outfit"])
+			for (var/list/thing in record["things"])
+				region_travel_generic_build(thing, Z)
+			break
+
+// ---------------------------------------------------------------- what others call
+
+/// Returns TRUE when nothing opaque lies between tiles A and B. For the dead: it asks no client and costs a step per tile.
+/proc/outbreak_sees(turf/A, turf/B)
+	if (!A || !B || A.z != B.z)
+		return FALSE
+	var/turf/T = A
+	for (var/n in 1 to 40)
+		T = get_step_towards(T, B)
+		if (!T || T == B)
+			return TRUE
+		if (T.opacity || T.has_opaque_atom)
+			return FALSE
+	return FALSE
+
+/// Tells the dead of an Outbreak world of a noise at source that carries reach tiles. Does nothing on any other map.
+/proc/outbreak_noise(atom/source, reach)
+	if (streamed_ground)
+		outbreak()?.dead.noise(get_turf(source), reach, source)
+
+/// Lets the dead hear a game sound: a loud one carries further.
+/proc/outbreak_sound(atom/source, volume, extra)
+	if (streamed_ground && volume >= 40)
+		outbreak()?.dead.noise(get_turf(source), 3 + volume / 14 + extra / 2, source)
+
+/// Runs the dead: they think and step here.
+/process/outbreak_dead/setup()
+	name = "outbreak dead"
+	schedule_interval = 2
+	start_delay = 6 SECONDS
+	fires_at_gamestates = list(GAME_STATE_PLAYING, GAME_STATE_FINISHED)
+
+/process/outbreak_dead/fire()
+	outbreak()?.dead.step_all()
+
+/// Lets every walker whose time has come act. Past two thirds of a tick the rest wait for the next pass.
+/datum/outbreak_dead/proc/step_all()
+	var/many = walkers.len
+	for (var/n in 1 to many)
+		turn = turn % many + 1
+		var/mob/living/simple_animal/hostile/human/zombie/walker/Z = turn <= walkers.len ? walkers[turn] : null
+		if (Z && Z.next_act <= world.time && !QDELETED(Z) && Z.stat != DEAD)
+			Z.act()
+			if (TICK_USAGE_REAL > 65)
+				return
+
+#undef DEAD_NEAR
+#undef DEAD_FAR
+#undef DEAD_UNSEEN
+#undef DEAD_HIDDEN
+#undef DEAD_MOST
+#undef DEAD_MOST_EACH
+#undef DEAD_A_PASS
+#undef DEAD_ROAM

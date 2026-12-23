@@ -76,9 +76,9 @@ var/global/list/ground_turf_defaults = list()
 			return FALSE
 	return TRUE
 
-/// Returns TRUE when AM is never written down and never holds a square: light, effects, ghosts and the map's own marker.
+/// Returns TRUE when AM is never written down and never holds a square: light, effects, ghosts, the map's own marker and the dead, who are counted (outbreak/the_dead.dm).
 /proc/ground_ignores(atom/movable/AM)
-	return region_travel_ignorable(AM) || istype(AM, /obj/map_metadata)
+	return region_travel_ignorable(AM) || istype(AM, /obj/map_metadata) || istype(AM, /mob/living/simple_animal/hostile/human/zombie/walker)
 
 /// Returns TRUE for people and whatever else lives that no record takes, nor what they carry.
 /proc/ground_leaves_out(atom/movable/AM)

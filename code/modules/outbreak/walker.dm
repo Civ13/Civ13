@@ -1,0 +1,350 @@
+// One of the dead, standing for real (the_dead.dm counts the others).
+//
+// Its own process lets it act: act() returns nothing and sets next_act. It
+// looks around about once a second, goes for whoever it has noticed, for the
+// place it lost them at, or for the last noise it heard, and otherwise stands
+// about. What stands in its way it climbs over when low enough and beats on
+// when not (walker_attack.dm).
+
+/mob/living/simple_animal/hostile/human/zombie/walker
+	name = "corpse"
+	desc = "A walking corpse."
+	faction = "zombie"
+	starves = FALSE
+	wander = FALSE
+	stop_automated_movement = TRUE
+	speak_chance = FALSE
+	behaviour = "hostile"
+	/// Clothes it died in, as types from the skin out.
+	var/list/outfit = null
+	/// TRUE for someone who died in this world and rose: it is remembered as itself and holds what they carried.
+	var/once = FALSE
+	var/tmp/pose = WALKER_STANDING
+	var/tmp/next_act = 0
+	var/tmp/next_look = 0
+	var/tmp/up_at = 0
+	var/tmp/next_hit = 0
+	/// Who it is after, and until when it goes on without seeing them.
+	LAZY_VAR(/mob/living/human, prey)
+	var/tmp/chase_until = 0
+	/// Where it is going when it is after nobody, and until when.
+	var/tmp/goal_x = 0
+	var/tmp/goal_y = 0
+	var/tmp/goal_until = 0
+	/// Deciseconds a step takes when it chases.
+	var/pace = 8
+	/// Steps in a row that got it nowhere.
+	var/tmp/stuck = 0
+
+/mob/living/simple_animal/hostile/human/zombie/walker/New()
+	..()
+	should_save = FALSE
+	var/datum/outbreak/O = outbreak()
+	if (!O)
+		return
+	O.dead.walkers += src
+	dir = pick(cardinal)
+	settle_nature(O.settings)
+	var/roll = rand(1, 100)
+	if (roll <= 6)
+		pose = WALKER_CRAWLING
+	else if (roll <= 14)
+		pose = WALKER_LYING
+	draw_pose()
+	next_act = world.time + rand(5, 20)
+
+/// Rolls how fast, strong and tough this one is.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/settle_nature(datum/outbreak_settings/S)
+	switch (S.speed)
+		if ("shamblers")
+			pace = 9
+		if ("fast shamblers")
+			pace = 6
+		if ("sprinters")
+			pace = 3
+		else
+			pace = pick(6, 7, 8, 9, 9)
+	var/tough = S.toughness == "fragile" ? 0.6 : (S.toughness == "tough" ? 1.6 : 1)
+	maxHealth = round(rand(60, 110) * tough)
+	health = maxHealth
+	move_to_delay = pace
+
+/mob/living/simple_animal/hostile/human/zombie/walker/limb_updates()
+	return
+
+/mob/living/simple_animal/hostile/human/zombie/walker/Destroy()
+	outbreak()?.dead.walkers -= src
+	SET_LAZY(prey, null)
+	return ..()
+
+/mob/living/simple_animal/hostile/human/zombie/walker/handle_ai()
+	return
+
+/mob/living/simple_animal/hostile/human/zombie/walker/do_human_behaviour()
+	return
+
+// ---------------------------------------------------------------- looks
+
+/// Dresses it in types, a list from the skin out.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/dress(list/types)
+	outfit = list()
+	for (var/type in types)
+		outfit += "[type]"
+	update_icons()
+
+/// Returns the pictures of an outfit as people wear it.
+/proc/outbreak_worn(list/outfit)
+	. = list()
+	for (var/type in outfit)
+		var/obj/item/I = text2path("[type]")
+		if (!I)
+			continue
+		var/sheet
+		if (ispath(I, /obj/item/clothing/under))
+			sheet = 'icons/mob/uniform.dmi'
+		else if (ispath(I, /obj/item/clothing/suit))
+			sheet = 'icons/mob/suit.dmi'
+		else if (ispath(I, /obj/item/clothing/head))
+			sheet = 'icons/mob/head.dmi'
+		else if (ispath(I, /obj/item/clothing/shoes))
+			sheet = 'icons/mob/feet.dmi'
+		else if (ispath(I, /obj/item/weapon/storage/backpack))
+			sheet = 'icons/mob/back.dmi'
+		else
+			continue
+		var/image/worn = image(sheet, initial(I.icon_state))
+		worn.color = initial(I.color) || "#c8bfb0" // weeks of dirt
+		. += worn
+
+/mob/living/simple_animal/hostile/human/zombie/walker/update_icons()
+	overlays.Cut()
+	for (var/part in bodyparts)
+		overlays += image(icon, part)
+	overlays += outbreak_worn(outfit)
+
+/// Draws it standing or lying, by its pose.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/draw_pose()
+	var/flat = pose != WALKER_STANDING
+	density = !flat
+	layer = flat ? MOB_LAYER - 0.1 : MOB_LAYER
+	transform = flat ? turn(matrix(), 90) : null
+
+/// Sets its pose. A knock over ends by itself after time.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/set_pose(how, time = 0)
+	if (pose == WALKER_CRAWLING && how == WALKER_STANDING)
+		return
+	if (pose == WALKER_CRAWLING)
+		next_act = max(next_act, world.time + time)
+		return
+	pose = how
+	up_at = world.time + time
+	next_act = max(next_act, world.time + 5)
+	draw_pose()
+
+// ---------------------------------------------------------------- senses
+
+/// Returns how many tiles away it would notice H from here, before anything in the way.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/sees_to(mob/living/human/H)
+	var/datum/outbreak_settings/S = outbreak().settings
+	. = S.sight == "poor" ? 7 : (S.sight == "eagle" ? 15 : 10)
+	var/turf/T = get_turf(H)
+	// By starlight a third of the distance; a torch gives its bearer away.
+	. *= 0.35 + 0.65 * min(1, T.get_lumcount() * 1.4)
+	if (prey == H)
+		return . * 1.4
+	switch (H.m_intent)
+		if ("stealth")
+			. *= 0.55
+		if ("proning")
+			. *= 0.35
+		if ("run")
+			. *= 1.15
+	// Someone who stands behind it is only noticed close by.
+	var/way = get_dir(src, H)
+	if (way && !(way & dir))
+		. *= 0.35
+	. *= H.outbreak_notice()
+
+/// Looks around for the living. The nearest one it notices becomes its prey.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/look()
+	var/mob/living/human/best = null
+	var/best_at = 100
+	for (var/mob/living/human/H as anything in outbreak().dead.people)
+		var/far = get_dist(src, H)
+		if (far > 21 || far >= best_at || H.stat == DEAD || H.z != z)
+			continue
+		if (far > 1 && (far > sees_to(H) || !outbreak_sees(loc, get_turf(H))))
+			continue
+		best = H
+		best_at = far
+	if (best)
+		notice(best)
+
+/// Goes after H, and brings the others around with it.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/notice(mob/living/human/H)
+	var/known = prey == H
+	SET_LAZY(prey, H)
+	target_mob = H
+	stance = HOSTILE_STANCE_ATTACK
+	chase_until = world.time + memory_time()
+	// Where they are heading is where it looks for them once it loses them.
+	var/turf/T = get_turf(H)
+	var/turf/ahead = get_step(get_step(T, H.dir), H.dir)
+	goal_x = ahead ? ahead.x : T.x
+	goal_y = ahead ? ahead.y : T.y
+	goal_until = chase_until
+	if (known)
+		return
+	if (pose == WALKER_LYING)
+		set_pose(WALKER_DOWN, 12)
+	moan()
+	for (var/mob/living/simple_animal/hostile/human/zombie/walker/Z in range(6, src))
+		if (Z != src && !Z.prey)
+			Z.hear(T, 100)
+
+/// Returns how long it goes on for someone it cannot see any more.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/memory_time()
+	switch (outbreak().settings.memory)
+		if ("none")
+			return 0
+		if ("short")
+			return 15 SECONDS
+		if ("long")
+			return 120 SECONDS
+	return 45 SECONDS
+
+/// Hears something at T that carries reach tiles, and goes to see unless it is after someone.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/hear(turf/T, reach)
+	if (prey || !T)
+		return
+	var/far = get_dist(src, T)
+	// The further away, the less it knows where from.
+	var/off = min(4, round(far / 8))
+	goal_x = clamp(T.x + rand(-off, off), 1, world.maxx)
+	goal_y = clamp(T.y + rand(-off, off), 1, world.maxy)
+	goal_until = world.time + 30 SECONDS + far * 10
+	if (pose == WALKER_LYING && far < 8)
+		set_pose(WALKER_DOWN, 12)
+	next_act = min(next_act, world.time + rand(3, 12))
+
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/moan()
+	if (prob(40))
+		playsound(src, pick('sound/animals/zombie/zombie_sight1.ogg', 'sound/animals/zombie/zombie_sight2.ogg', 'sound/animals/zombie/zombie_sight3.ogg', 'sound/animals/zombie/zombie_sight4.ogg'), 60, TRUE)
+
+// ---------------------------------------------------------------- acting
+
+/// Does one thing and sets when the next is due.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/act()
+	next_act = world.time + 10
+	if (stat != CONSCIOUS || !isturf(loc) || client)
+		return
+	if (pose == WALKER_DOWN)
+		if (world.time < up_at)
+			next_act = up_at
+			return
+		set_pose(WALKER_STANDING)
+	if (prey && (QDELETED(prey) || prey.stat == DEAD || prey.z != z))
+		lose()
+	if (world.time >= next_look)
+		next_look = world.time + (prey || goal_until > world.time ? 8 : 15)
+		look()
+	if (prey)
+		if (world.time > chase_until)
+			lose()
+		else
+			chase()
+			return
+	if (pose == WALKER_LYING)
+		next_act = world.time + 20
+		return
+	if (goal_until > world.time)
+		var/turf/T = locate(goal_x, goal_y, z)
+		if (T && get_dist(src, T) > 1)
+			go(T, pace + 3)
+			return
+		goal_until = 0
+	idle()
+
+/// Forgets who it was after.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/lose()
+	SET_LAZY(prey, null)
+	target_mob = null
+	stance = HOSTILE_STANCE_IDLE
+
+/// Goes for its prey, or bites when they are in reach.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/chase()
+	var/mob/living/human/H = prey
+	target_mob = H
+	if (Adjacent(H))
+		stuck = 0
+		if (world.time >= next_hit)
+			next_hit = world.time + 14
+			dir = get_dir(src, H) || dir
+			maul(H)
+		next_act = world.time + 4
+		return
+	// People on another floor: the storeys' own chase takes the stairs.
+	if (npc_storey_chase_wanted() && npc_storey_chase())
+		next_act = world.time + 10
+		return
+	var/turf/T = outbreak_sees(loc, get_turf(H)) ? get_turf(H) : locate(goal_x, goal_y, z)
+	if (get_dist(src, T) < 1)
+		// Not where it thought.
+		lose()
+		goal_until = 0
+		return
+	go(T, pace)
+
+/// Takes one step towards T at a pace of delay a step.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/go(turf/T, delay)
+	if (pose == WALKER_CRAWLING)
+		delay *= 2
+	next_act = world.time + delay
+	move_to_delay = delay
+	var/turf/was = loc
+	var/turf/next = get_dist(src, T) <= 14 ? get_step_to(src, T, 0) : null
+	if (next && step(src, get_dir(src, next)) && loc != was)
+		stuck = 0
+		return
+	// No open way: straight on, through whatever is there.
+	var/way = get_dir(src, T)
+	if (!next && force_way(way))
+		return
+	for (var/turning in shuffle(list(45, -45)))
+		if (step(src, turn(way, turning)) && loc != was)
+			return
+	if (++stuck > 12)
+		stuck = 0
+		goal_until = 0
+		if (!prey || !outbreak_sees(loc, get_turf(prey)))
+			lose()
+
+/// Nothing to go for: it stands, turns, takes a step, or finds a body to feed on.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/idle()
+	next_act = world.time + rand(15, 45)
+	if (prob(3))
+		playsound(src, pick('sound/animals/zombie/zombie_idle1.ogg', 'sound/animals/zombie/zombie_idle2.ogg', 'sound/animals/zombie/zombie_idle3.ogg', 'sound/animals/zombie/zombie_idle4.ogg'), 35, TRUE)
+	if (prob(20))
+		for (var/mob/living/human/H in range(7, src))
+			if (H.stat != DEAD)
+				continue
+			if (get_dist(src, H) <= 1)
+				feed_on(H)
+			else
+				goal_x = H.x
+				goal_y = H.y
+				goal_until = world.time + 20 SECONDS
+			return
+	if (prob(25))
+		step(src, pick(cardinal))
+	else if (prob(30))
+		dir = pick(cardinal)
+
+/// Kneels over the body H for a while.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/feed_on(mob/living/human/H)
+	dir = get_dir(src, H) || dir
+	next_act = world.time + 60
+	playsound(src, 'sound/weapons/bite.ogg', 50, TRUE)
+	if (prob(30))
+		visible_message(SPAN_DANGER("[src] tears at [H]'s body."))
+		new /obj/effect/decal/cleanable/blood(get_turf(H))

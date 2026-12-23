@@ -73,6 +73,7 @@
 		playsound(from, fire_sound, 100, TRUE, 100)
 	if (zombie_horde)
 		zombie_horde_noise(from, silencer ? 6 : 20)
+	outbreak_noise(from, silencer ? 9 : 60)
 	unattended_after_shot()
 	update_icon()
 	var/datum/firemode/F = firemodes[sel_mode]
