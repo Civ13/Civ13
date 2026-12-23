@@ -177,6 +177,8 @@
 /datum/hotel_room/New(room_id, list/new_plan)
 	id = room_id
 	plan = new_plan
+	if (!plan)
+		return
 	for (var/list/spot in plan["things"])
 		var/datum/hotel_thing/T = new
 		T.id = "[things.len + 1]"
