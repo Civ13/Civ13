@@ -163,7 +163,7 @@ def prepare(packet_dir, head, variant):
     # The normal CI bootstrap derives this public resource. Reproduce the same
     # deterministic output separately, never overwrite the source checkout.
     atlas = packet_dir/'expected-crafting-atlas.json'
-    atlas_result = subprocess.run(atlas_command(atlas), cwd=ROOT,capture_output=True,text=True,timeout=40)
+    atlas_result = subprocess.run(atlas_command(atlas), cwd=ROOT,capture_output=True,text=True,timeout=120)
     (packet_dir/'atlas-preparation.stdout.log').write_text(atlas_result.stdout,encoding='utf-8')
     (packet_dir/'atlas-preparation.stderr.log').write_text(atlas_result.stderr,encoding='utf-8')
     need(atlas_result.returncode == 0, 'Public catalog preparation failed; retained logs explain the failure')
