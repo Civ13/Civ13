@@ -623,14 +623,18 @@
 	var/mob/living/human/H = body
 	if (!still_registered())
 		return
-	if (!away_body_free(H, owner) || H.inducedSSD || !(away_on_ground(H) || on_trip_truck() || H.away_errand_sailing()))
+	if (!away_body_free(H, owner) || H.inducedSSD || !(away_on_ground(H) || on_trip_truck() || H.away_errand_sailing() || plane_aloft()))
 		stop()
 		return
 	// Not up yet, knocked out, or the world is being saved.
 	if (!can_drive(controller))
 		settle_at = 0
 		return
-	// Just over a border at the wheel, or turned back at it.
+	var/obj/structure/vehicleparts/axis/aircraft/plane = plane_aloft()
+	if (plane)
+		plane_watch(plane) // faction_away_flying.dm
+		return
+	// Just over a border at the wheel, turned back at it, or just landed.
 	if (H.buckled && on_trip_truck())
 		leave_the_wheel(work_spot)
 		return

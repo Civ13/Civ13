@@ -128,7 +128,10 @@ var/global/datum/admin_map_probe/admin_map_probe = new
 			require(key in update, "update lacks [key]")
 		require(update["who"] == 1 && update["edit"] == 0, "viewer flags [update["who"]] [update["edit"]]")
 		var/list/air = update["a"]
-		require(islist(air) && air.len == 7 && length(air[4]) == air[1] * air[2], "air grid shape")
+		// Columns, rows and cell size, then seven fields with a value for every cell.
+		require(islist(air) && air.len == 10, "air grid shape")
+		for (var/field in 4 to air.len)
+			require(length(air[field]) == air[1] * air[2], "air field [field] has [length(air[field])] of [air[1] * air[2]] cells")
 		require(admin_maps.end_weather(null, first[1]) && length(admin_maps.systems()) == 1, "system not ended")
 		require(!admin_maps.end_weather(null, -5), "ended a system that does not exist")
 		require(admin_maps.send_weather(null, "severe", p1.x + 10, p1.y + 4), "severe storm not sent")

@@ -223,8 +223,12 @@
 	return FALSE
 
 /obj/structure/vehicleparts/frame/CanPass(atom/movable/mover, turf/target, height=0, air_group=0)
-	if (mover)
-		switch(mover.dir)
+	return mover ? entry_open(mover.dir) : FALSE
+
+/// TRUE when nothing on this frame stops someone who steps onto it heading way. Route planners ask this, since whoever they plan for may face elsewhere now.
+/obj/structure/vehicleparts/frame/proc/entry_open(way)
+	if (way)
+		switch(way)
 			if (NORTH)
 				switch(dir)
 					if (NORTH)

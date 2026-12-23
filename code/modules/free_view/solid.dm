@@ -61,6 +61,9 @@
 		/obj/structure/toilet = TILT_SHAPE_STOOL,
 		/obj/structure/toilet/outhouse = 0,
 		/obj/structure/toilet/pit_latrine = 0,
+		/obj/structure/vehicleparts/frame = TILT_SHAPE_CAR,
+		/obj/structure/vehicleparts/movement = TILT_SHAPE_CAR,
+		/obj/structure/vehicleparts/license_plate = TILT_SHAPE_CAR,
 		/obj/structure/bedsheetbin = TILT_SHAPE_BOX,
 		/obj/structure/modular_computer/desktop = TILT_SHAPE_BOX,
 		/obj/structure/bed/sofa = TILT_SHAPE_SOFA,
@@ -111,6 +114,8 @@ var/global/list/tilt_solid_cache = null // lazy: type = its shape, or 0
 		return 0
 	if (. == TILT_SHAPE_OWN)
 		return
+	if (. == TILT_SHAPE_CAR)
+		return tilt_car_part(A) ? . : 0
 	var/list/size = free_view_icon_size(A.icon)
 	if (size[1] != 32 || size[2] != 32)
 		return 0
@@ -471,6 +476,8 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 			. += sofa_pieces(A, seen, lift, storey)
 		if (TILT_SHAPE_OWN)
 			. += own_pieces(A, seen, lift, storey)
+		if (TILT_SHAPE_CAR)
+			. += car_pieces(A, seen, lift, storey)
 		if (TILT_SHAPE_DOOR)
 			. += door_pieces(A, seen, lift, storey)
 		if (TILT_SHAPE_FACE, TILT_SHAPE_EDGE)
@@ -686,6 +693,8 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 		key += ",[on_climb(A)]"
 	if (shape == TILT_SHAPE_PIT)
 		key += pit_key(A)
+	if (shape == TILT_SHAPE_CAR)
+		key += car_key(A)
 	if (shape == TILT_SHAPE_DOOR)
 		key += ",[door_in_wall(A)],[door_way(A)]"
 	if ((shape == TILT_SHAPE_TABLE || shape == TILT_SHAPE_FACE || shape == TILT_SHAPE_BOX || shape == TILT_SHAPE_SOFA) && had && looks % 3 && findtext(had[SOLID_REC_KEY], key, 1, length(key) + 1))

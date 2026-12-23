@@ -817,6 +817,27 @@ var/tilt_runtime_error = FALSE
 		fading += !I.alpha && !V.fades_out(I)
 	tilt_check(fading && !V.leaving.len, "a gallery that is back begins unseen and comes up ([fading])")
 	V.fades.Cut()
+	// A lamp up there: hall_hide() has it blanked, as another system's picture in place of its own would.
+	var/obj/structure/lamp/lamp_big/gallery_lamp = new(goes)
+	storey_put_new(gallery_lamp, 1)
+	var/list/burning = V.standing_picture(gallery_lamp)
+	V.shown[gallery_lamp] = burning
+	var/image/blank = loft_sight_blank(gallery_lamp)
+	V.owner.images += blank
+	V.others = V.other_pictures()
+	var/list/stays = list()
+	tilt_check(V.others[gallery_lamp] && V.let_leave(gallery_lamp, goes, stays, list()) && stays[gallery_lamp] == burning && V.fades_out(burning[FREE_PIC_IMAGE]), "a lamp on a gallery that goes fades out with it, though it is blanked at once (storey [storey_of(gallery_lamp)])")
+	var/image/lamp_picture = burning[FREE_PIC_IMAGE]
+	tilt_check(!lamp_picture.override, "and leaves it to the blank to hide the lamp itself, or the client would draw only that")
+	V.let_stay(gallery_lamp)
+	tilt_check(lamp_picture.override && !V.fades_out(lamp_picture), "it hides the lamp again when its gallery comes back before it is gone")
+	V.let_leave(gallery_lamp, goes, stays, list())
+	V.fades[lamp_picture][4] = world.time
+	V.fades_sweep()
+	tilt_check(!V.shown[gallery_lamp], "and is gone after that")
+	V.owner.images -= blank
+	V.others = list()
+	qdel(gallery_lamp)
 	V.run_later = FALSE
 	V.cuts_were = null
 	tilt_check(!V.storey_moved(goes, 1, -1), "without an earlier look nothing fades")

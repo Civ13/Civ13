@@ -101,6 +101,26 @@ With no battery or a flat one, the engine starts by **hand crank**: stand next t
 
 A wrench on the engine's frame takes the battery out. To fit one, hold the battery with a wrench in the other hand. Recipe: car battery (3 steel, **Electricity**).
 
+Drivers and passengers can sound the horn and turn on the heater on the car's display. The heater warms everyone inside while the engine runs.
+
+### Car alarm
+
+A car alarm (crafted from 2 electronics) rings for up to 40 seconds when somebody breaks the vehicle's glass, and drains the battery while it does. Sit in the car and use the alarm on it to wire it in (8 seconds). Starting the engine stops the ringing.
+
+To take it out again, use wirecutters on the car from inside on help intent (6 seconds). Without the key this sets it off. You can tell a car with an alarm by examining it.
+
+### Siphoning fuel
+
+Hold an open can, bucket or bottle, stand by the vehicle's tank and use the **Siphon Fuel** verb on the vehicle. The engine has to be off, and the vessel has to be empty or hold the same fuel.
+
+### Hitting people and animals
+
+- A slow car shoves a person back and staggers them for a few seconds.
+- A fast or heavy vehicle knocks them over. So does a second hit while they still stagger.
+- Somebody who lies in the way is run over, which hurts the most.
+
+The dead keep everything they carried, and loose items are pushed out of the way.
+
 ### Headlights
 
 Headlights bolt onto a frame on the front row of the vehicle. They light while the engine runs and the battery has charge. Only hits smash them; clear a smashed one with a wrench. Recipe: headlight (1 glass, **Automobiles**).

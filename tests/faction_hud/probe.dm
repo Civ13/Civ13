@@ -21,6 +21,11 @@ world
 /datum/faction_image_sink
 	var/list/images = list()
 	var/list/faction_hud_images_shown
+	// Never set: a plain view, not one turned to an angle (code/modules/free_view).
+	var/datum/free_view/free_view
+
+/datum/free_view/proc/badges(list/want)
+	CRASH("the fixture's viewer has no turned view")
 
 /datum/job
 	var/flag = "red"

@@ -23,6 +23,8 @@
 #define COUNTY_SQUARES_KEPT 6
 /// Woods and lakes come in patches about this large. A whole number of squares.
 #define COUNTY_PATCH 64
+/// A road has room for one car on each side in every stretch of this many tiles.
+#define COUNTY_SLOT 8
 
 /// One place in the county and the roads that touch its cell.
 /datum/outbreak_cell
@@ -66,6 +68,8 @@
 	var/list/facing = list()
 	/// Tile number as text -> the light that hangs or stands there.
 	var/list/lights = list()
+	/// Tile number as text -> the part of a car that stands there (cars.dm).
+	var/list/cars = list()
 
 /datum/outbreak_square/New()
 	codes = new /list(GROUND_SQUARE * GROUND_SQUARE)
@@ -369,6 +373,8 @@
 			draw_plan(lot_plan(C, number), lot[1], lot[2])
 	for (var/list/road in C.roads)
 		draw_road(road)
+	for (var/list/road in C.roads)
+		leave_cars(C, road)
 	if (C.x1 && C.x1 <= left + GROUND_SQUARE && C.x2 > left && C.y1 <= bottom + GROUND_SQUARE && C.y2 > bottom)
 		draw_town(C)
 	drawn["[S.cx],[S.cy]"] = here
@@ -438,6 +444,7 @@
 	here.props[index] = null
 	here.roofs[index] = OUTBREAK_OPEN
 	here.tables[index] = null
+	here.cars -= "[index]"
 
 /// Draws the part of a highway that crosses the square, with a gravel edge.
 /datum/ground_source/outbreak/proc/draw_road(list/road)
@@ -463,28 +470,112 @@
 				lay(index, ZC_GRAVEL)
 				continue
 			lay(index, lane == (COUNTY_HIGHWAY - 1) / 2 ? ZC_ROAD_CENTER : ZC_ROAD)
-			road_wreck(index, x + left, y + bottom, along, lane, COUNTY_HIGHWAY, 60)
 
-/// Leaves a car wreck on a road tile now and then, headed along the road and never over the edge of it. lane is how far across the road the tile is.
-/datum/ground_source/outbreak/proc/road_wreck(index, x, y, along, lane, wide, chance)
-	// One place in every five tiles, so that no two overlap.
-	if ((along ? x : y) % 5 || ground_hash(seed, x, y, 93) % 1000 >= chance)
+/// Leaves cars and wrecks along road, a stretch of highway of C outside its town. Most stand half on the verge, which leaves the middle of the road open. Here and there a pile-up blocks it.
+/datum/ground_source/outbreak/proc/leave_cars(datum/outbreak_cell/C, list/road)
+	var/along = road[5]
+	var/base = along ? road[2] : road[1]
+	var/start = along ? left : bottom
+	var/across_start = along ? bottom : left
+	if (base + COUNTY_HIGHWAY < across_start || base - 2 > across_start + GROUND_SQUARE)
 		return
-	if (!along)
-		here.props[index] = /obj/structure/props/car_wreck/vertical
+	for (var/slot in round(start / COUNTY_SLOT) to round((start + GROUND_SQUARE) / COUNTY_SLOT))
+		var/at = slot * COUNTY_SLOT + 2
+		if (at < (along ? road[1] : road[2]) + 8 || at + 8 > (along ? road[3] : road[4]))
+			continue
+		var/pile = ground_hash(seed, round(slot / 12), base, 95) % 100 < 9 && (slot % 12) in 4 to 7
+		for (var/side in 0 to 1)
+			var/roll = ground_hash(seed, slot * 2 + side, base * 2 + along, 93) % 1000
+			if (roll >= (pile ? 900 : 55))
+				continue
+			// One lane on the road and one on the verge; in a pile-up anywhere.
+			var/lane = side ? COUNTY_HIGHWAY - 1 : -1
+			if (pile && roll % 3)
+				lane = side ? COUNTY_HIGHWAY - 2 : 0
+			var/x = along ? at : base + lane
+			var/y = along ? base + lane : at
+			if (road_clear(C, x - 2, y - 2, x + 6, y + 6, road))
+				leave_car(x, y, along ? (side ? WEST : EAST) : (side ? NORTH : SOUTH), roll % 100 < 40)
+
+/// Leaves cars and wrecks on the streets of town C, all on one side of a street.
+/datum/ground_source/outbreak/proc/leave_street_cars(datum/outbreak_cell/C)
+	for (var/along in 0 to 1)
+		var/list/lines = along ? C.rows : C.columns
+		var/list/crossing = along ? C.columns : C.rows
+		var/start = along ? left : bottom
+		var/across_start = along ? bottom : left
+		for (var/list/line in lines)
+			var/base = line[1]
+			if (base > across_start + GROUND_SQUARE || base + line[2] <= across_start)
+				continue
+			var/side = ground_hash(seed, base, C.i * 64 + C.j, 96) % 2
+			for (var/slot in round(start / COUNTY_SLOT) to round((start + GROUND_SQUARE) / COUNTY_SLOT))
+				var/at = slot * COUNTY_SLOT + 2
+				if (at < crossing[1][1] + 8 || at + 8 > crossing[crossing.len][1])
+					continue
+				var/roll = ground_hash(seed, slot, base * 2 + along, 93) % 1000
+				// On the narrow streets a wreck is something to go round on foot, not at every corner.
+				if (roll >= (line[2] == COUNTY_HIGHWAY ? 200 : (line[2] == 3 && !along ? 60 : 12)))
+					continue
+				var/clear = TRUE
+				for (var/list/other in crossing)
+					if (at - 2 < other[1] + other[2] && at + 6 >= other[1])
+						clear = FALSE
+						break
+				if (!clear)
+					continue
+				if (line[2] == COUNTY_HIGHWAY)
+					var/lane = side ? COUNTY_HIGHWAY - 2 : 0
+					leave_car(along ? at : base + lane, along ? base + lane : at, along ? (side ? WEST : EAST) : (side ? NORTH : SOUTH), roll % 100 < 45)
+				else if (!along)
+					put_prop(side ? base + line[2] - 1 : base, at, /obj/structure/props/car_wreck/vertical)
+				else
+					put_prop(at, base, /obj/structure/props/car_wreck)
+
+/// Returns TRUE when nothing but road and the open country is between these corners, all of it in C's own ground.
+/datum/ground_source/outbreak/proc/road_clear(datum/outbreak_cell/C, x1, y1, x2, y2, list/road)
+	if (round((x1 - 1) / OUTBREAK_CELL) != C.i || round((x2 - 1) / OUTBREAK_CELL) != C.i || round((y1 - 1) / OUTBREAK_CELL) != C.j || round((y2 - 1) / OUTBREAK_CELL) != C.j)
+		return FALSE
+	if (C.x1 && x1 <= C.x2 + 2 && x2 >= C.x1 - 2 && y1 <= C.y2 + 2 && y2 >= C.y1 - 2)
+		return FALSE
+	for (var/list/other in C.roads)
+		if (other != road && x1 <= other[3] + 1 && x2 >= other[1] - 1 && y1 <= other[4] + 1 && y2 >= other[2] - 1)
+			return FALSE
+	return TRUE
+
+/// Leaves a car headed way, or a wreck, with its lowest tile on x, y of the map. Only what lies on the square is noted.
+/datum/ground_source/outbreak/proc/leave_car(x, y, way, sound)
+	if (sound)
+		var/kind = outbreak_car_kind(ground_hash(seed, x, y, 94))
+		var/long = outbreak_car_kinds()[kind][2]
+		var/list/corner = outbreak_car_corner(x, y, way, long)
+		for (var/a in 0 to 1)
+			for (var/b in 0 to long - 1)
+				var/list/at = outbreak_car_place(corner[1], corner[2], way, a, b)
+				var/over = at[1] - left
+				var/up = at[2] - bottom
+				if (over >= 1 && up >= 1 && over <= GROUND_SQUARE && up <= GROUND_SQUARE)
+					here.cars["[(up - 1) * GROUND_SQUARE + over]"] = list(kind, a, b, way, corner[1], corner[2])
 		return
-	// These lie over two tiles across the road.
-	if (lane != 0 && lane != wide - 2)
+	if (way == NORTH || way == SOUTH)
+		put_prop(x + ground_hash(seed, x, y, 94) % 2, y, /obj/structure/props/car_wreck/vertical)
 		return
 	switch (ground_hash(seed, x, y, 94) % 10)
 		if (0, 1)
-			here.props[index] = /obj/structure/props/car_wreck/van
+			put_prop(x, y, /obj/structure/props/car_wreck/van)
 		if (2)
-			here.props[index] = /obj/structure/props/car_wreck/truck
+			put_prop(x, y, /obj/structure/props/car_wreck/truck)
 		if (3, 4, 5)
-			here.props[index] = /obj/structure/props/car_wreck/alt
+			put_prop(x, y, /obj/structure/props/car_wreck/alt)
 		else
-			here.props[index] = /obj/structure/props/car_wreck
+			put_prop(x, y, /obj/structure/props/car_wreck)
+
+/// Puts path on x, y of the map when that is on the square.
+/datum/ground_source/outbreak/proc/put_prop(x, y, path)
+	x -= left
+	y -= bottom
+	if (x >= 1 && y >= 1 && x <= GROUND_SQUARE && y <= GROUND_SQUARE)
+		here.props[(y - 1) * GROUND_SQUARE + x] = path
 
 /// Draws the streets and blocks of town C that lie on the square.
 /datum/ground_source/outbreak/proc/draw_town(datum/outbreak_cell/C)
@@ -506,9 +597,7 @@
 					code = ZC_ROAD_CENTER
 			var/index = (y - 1) * GROUND_SQUARE + x
 			lay(index, code)
-			if (code == ZC_ROAD && !(row < 0 && column < 0))
-				var/list/street = row < 0 ? C.rows[-row] : C.columns[-column]
-				road_wreck(index, x + left, y + bottom, row < 0, (row < 0 ? y + bottom : x + left) - street[1], street[2], 90)
+	leave_street_cars(C)
 	var/list/done_columns = list()
 	for (var/column in columns)
 		if (column > 0 && !(column in done_columns))
@@ -567,6 +656,9 @@
 				here.facing["[index]"] = G.facing[i]
 			if (G.lights["[i]"])
 				here.lights["[index]"] = G.lights["[i]"]
+			var/list/part = G.cars["[i]"]
+			if (part)
+				here.cars["[index]"] = list(part[1], part[2], part[3], part[4], part[5] + x0 - 1, part[6] + y0 - 1)
 
 // ---------------------------------------------------------------- what the loader asks
 
@@ -609,7 +701,7 @@
 		var/obj/structure/oven/stove/S = new(T)
 		S.fuel = 0
 		path = null
-	else if (!path && !here.roofs[index] && !light)
+	else if (!path && !here.roofs[index] && !light && !here.cars["[index]"])
 		overgrow(T, here.codes[index])
 	if (path)
 		var/atom/movable/AM = new path(T)
@@ -623,6 +715,9 @@
 			outbreak_ripen(AM, ground_hash(seed, T.x, T.y, 135))
 		else if (here.tables[index] && (istype(AM, /obj/structure/closet) || istype(AM, /obj/item/weapon/storage)))
 			stock_first(AM)
+	var/list/part = here.cars["[index]"]
+	if (part)
+		new /obj/structure/outbreak_car(T, part)
 	var/list/lying = here.loose["[index]"]
 	if (lying)
 		outbreak_roll_loot(T, lying[1], lying[2])
@@ -748,3 +843,4 @@
 #undef COUNTY_PLANS_KEPT
 #undef COUNTY_SQUARES_KEPT
 #undef COUNTY_PATCH
+#undef COUNTY_SLOT

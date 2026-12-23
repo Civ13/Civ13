@@ -32,6 +32,11 @@ var/global/practice_probe_runtime_error = FALSE
 	if (!passed)
 		practice_probe_failed += label
 
+// Puts I in the trainee's active hand, as a fire takes only what is held.
+/proc/practice_probe_hold(mob/living/human/H, obj/item/I)
+	H.drop_item()
+	H.put_in_active_hand(I)
+
 // The tutorial map, without its startup.
 /obj/map_metadata/tutorial/practice_probe/New()
 	return
@@ -115,11 +120,13 @@ var/global/practice_probe_runtime_error = FALSE
 	S.advance()
 	var/obj/structure/oven/fireplace/practice/F = props["fire"]
 	practice_probe_check("fire/no_fuel", !S.step_done("fire") && F.fuel == 0)
+	practice_probe_hold(H, props["firewood"])
 	F.attackby(props["firewood"], H)
 	F.attack_hand(H)
 	practice_probe_check("fire/done", S.step_done("fire") && F.fuel > 0)
 	S.advance()
 	var/obj/item/weapon/reagent_containers/food/snacks/meat/meat = props["meat"]
+	practice_probe_hold(H, meat)
 	F.attackby(meat, H)
 	practice_probe_check("cook/pending", S.step_id() == "cook" && meat.loc == F && !S.step_done("cook"))
 	F.process()
@@ -136,6 +143,7 @@ var/global/practice_probe_runtime_error = FALSE
 	practice_probe_check("fill/done", S.step_done("fill"))
 	S.advance()
 	practice_probe_check("boil/pending", !S.step_done("boil"))
+	practice_probe_hold(H, pot)
 	F.attackby(pot, H)
 	practice_probe_check("boil/on_fire", pot.on_stove && !S.step_done("boil"))
 	pot.on_stove = FALSE

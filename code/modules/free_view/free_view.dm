@@ -624,7 +624,11 @@
 					roofs_near += R.roof_overlay
 		for (var/atom/A as anything in here)
 			// What is out of sight or never drawn is most of what is here: passed over before the closer look.
-			if (hidden[A] || never[A.type] || others[A] || kept[A] || solid[A])
+			if (hidden[A] || never[A.type] || kept[A] || solid[A])
+				continue
+			if (others[A])
+				if (tilted && at)
+					let_leave(A, at, kept, solid) // what goes with its storey is blanked by hall_hide()
 				continue
 			if (same && same[A] == A.appearance && !piled[A])
 				if (solids[A])
@@ -644,9 +648,9 @@
 			if (fades.len)
 				let_stay(A)
 			var/shape = tilted ? tilt_solid(A) : 0
-			if (shape && !under_vehicle_roof(A))
+			if (shape && (shape == TILT_SHAPE_CAR || !under_vehicle_roof(A)))
 				solid_look(A, shape, seen, solid, angles, each, sets, fresh, gone, reorder)
-				if (!isturf(A) || !quarter) // a trench's floor is turned as other floors are
+				if (!quarter || (!isturf(A) && (shape != TILT_SHAPE_CAR || !car_opened(A)))) // a trench's floor is turned as other floors are, and that of a car somebody sees into
 					continue
 			var/list/had = shown[A]
 			if (tilted && at)
