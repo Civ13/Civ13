@@ -183,6 +183,8 @@
 			. *= outbreak_aim_share()
 		if ("strength")
 			. *= 1 - 0.35 * survivor.sore / 100
+			if (survivor.has("Thin"))
+				. *= 0.85
 		if ("dexterity", "swords", "crafting", "medical")
 			. *= 1 - 0.25 * survivor.panic / 100
 

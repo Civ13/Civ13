@@ -137,7 +137,7 @@
 		"Thin" = list(4, "Starts underfed, and hits less hard.", list("Heavy", "Strong")),
 		"Badly packed" = list(4, "Carries a third less before it slows them.", list("Pack mule")),
 		"Thin-skinned" = list(7, "Scratches more often go deep.", list("Tough hide")),
-		"Slow healer" = list(4, "Is sore for twice as long, and wounds hurt more.", list("Fast healer")),
+		"Slow healer" = list(4, "Is sore for twice as long.", list("Fast healer")),
 		"Smoker" = list(3, "Without cigarettes, stress builds up. Goes after 20 game days without one."),
 		"Easily bored" = list(2, "Gets bored twice as fast."),
 		"Gentle" = list(3, "Learns to fight and shoot a quarter slower.", list("Brawler")),
