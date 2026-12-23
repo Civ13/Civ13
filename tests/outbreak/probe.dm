@@ -925,7 +925,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 				continue
 			var/datum/zombie_city_generator/G = county.block_plan(C, column, row)
 			for (var/prop in G.props)
-				if (ispath(prop, /obj/structure/gunbench) || ispath(prop, /obj/structure/component_workbench) || ispath(prop, /obj/structure/workshop_machine))
+				if (ispath(prop, /obj/structure/gunbench) || ispath(prop, /obj/structure/component_workbench) || ispath(prop, /obj/structure/workshop_machine) || ispath(prop, /obj/structure/furnace/kiln) || (prop in list(/obj/structure/loom, /obj/structure/spinning, /obj/structure/anvil)))
 					benches["[prop]"]++
 				screens += ispath(prop, /obj/structure/TV)
 			sleep(world.tick_lag)
@@ -1179,6 +1179,54 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 				if (istype(thing, type))
 					.++
 			CHECK_TICK
+
+/// Petrol comes out of a pump that has power, until its tank is dry.
+/datum/outbreak_probe/proc/pumps()
+	var/datum/outbreak/O = outbreak()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	O.dead.still = TRUE
+	var/garages = 0
+	var/pumps = 0
+	for (var/datum/outbreak_cell/C in county.middle_towns(2))
+		for (var/column in 1 to C.columns.len - 1)
+			for (var/row in 1 to C.rows.len - 1)
+				if (county.district_at(C, column, row) == "country")
+					continue
+				var/datum/zombie_city_generator/G = county.block_plan(C, column, row)
+				for (var/datum/zombie_city_building/D in G.layout.buildings)
+					garages += D.kind == "garage"
+				for (var/prop in G.props)
+					pumps += prop == /obj/structure/fuelpump/outbreak
+				sleep(world.tick_lag)
+	say("[pumps] pumps at [garages] garages in two towns")
+	check(garages && pumps >= 2, "a garage in town has pumps")
+	for (var/way in list(NORTH, SOUTH))
+		var/datum/zombie_city_generator/block/lot = new(77, 26, 20)
+		lot.fill_lot("station", way)
+		var/there = 0
+		for (var/prop in lot.props)
+			there += prop == /obj/structure/fuelpump/outbreak
+		check(there >= 2, "a filling station by the highway has [there] pumps")
+	var/turf/T = open_ground()
+	streamed_ground.extra_visitors = list(T)
+	settle()
+	clear_around(T, 6)
+	var/mob/living/human/H = survivor("probepump", T)
+	var/obj/structure/fuelpump/outbreak/P = new(locate(T.x + 1, T.y, T.z))
+	check(P.vol >= 60 && P.vol <= P.maxvol, "a pump has something in its tank ([P.vol] of [P.fueltype])")
+	var/obj/item/weapon/reagent_containers/glass/barrel/jerrycan/can = new(T)
+	H.put_in_active_hand(can)
+	O.settings.set_to("mains", "off")
+	P.attackby(can, H)
+	check(!can.reagents.total_volume, "it does nothing without power")
+	O.settings.set_to("mains", "lasting")
+	P.vol = 12
+	P.attackby(can, H)
+	check(round(can.reagents.get_reagent_amount(P.fueltype)) == 12 && P.vol < 1, "with power it gives what is in the tank ([can.reagents.total_volume] litres, [P.vol] left)")
+	P.vol = 500
+	P.attackby(can, H)
+	check(can.reagents.total_volume == can.reagents.maximum_volume && P.vol > 500 - can.reagents.maximum_volume, "and fills a can to the top ([P.vol] left)")
+	O.settings.set_to("mains", "usual")
 
 /datum/outbreak_probe/proc/decline()
 	var/datum/outbreak/O = outbreak()

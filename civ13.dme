@@ -2358,6 +2358,7 @@
 #include "code\modules\outbreak\mending.dm"
 #include "code\modules\outbreak\music.dm"
 #include "code\modules\outbreak\occupations.dm"
+#include "code\modules\outbreak\petrol_pumps.dm"
 #include "code\modules\outbreak\scenario_round.dm"
 #include "code\modules\outbreak\scenarios.dm"
 #include "code\modules\outbreak\seasons.dm"

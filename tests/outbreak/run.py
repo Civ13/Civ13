@@ -14,7 +14,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "streamed_ground"))
 import run as streamed  # noqa: E402
 
-PARTS = ["county", "people", "dead", "home", "survivors", "decline", "cars", "hits", "country", "camping", "yard", "rules", "seasons", "scenarios", "highway"]
+PARTS = ["county", "people", "dead", "home", "survivors", "decline", "pumps", "cars", "hits", "country", "camping", "yard", "rules", "seasons", "scenarios", "highway"]
 # "one_day" needs the map of the scenarios, so it runs on its own.
 MAP = r"maps\outbreak\outbreak_scenario.dmm" if "one_day" in sys.argv else r"maps\outbreak\outbreak.dmm"
 

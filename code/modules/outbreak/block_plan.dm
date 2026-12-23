@@ -136,9 +136,12 @@
 /datum/zombie_city_generator/block/furnish_building(datum/zombie_city_building/D, datum/zombie_city_block/B)
 	if (D.kind == "house" && !planning_upper && !fits_home(D.x2 - D.x1 - 1, D.y2 - D.y1 - 1))
 		add_door(D, rng.between(D.x1 + 1, D.x2 - 1), D.facing == NORTH ? D.y1 : D.y2, ZC_DOOR_HOUSE)
+	var/list/trade = D.kind == "workshop" && !planning_upper ? workshop_trade() : null
+	if (trade)
+		D.table = trade[1]
 	if (!furnish_other(D, B))
 		..()
-	place_bench(D)
+	place_bench(D, trade?[2])
 	place_mannequins(D)
 
 /// Returns TRUE when a house with this much room inside gets the rooms of a home.
@@ -289,6 +292,8 @@
 /datum/zombie_city_generator/block/proc/finish()
 	mark_buildings()
 	for (var/datum/zombie_city_building/D in layout.buildings)
+		if (D.kind == "garage")
+			place_pumps(D)
 		var/roof = D.kind == "house" ? OUTBREAK_WOOD_ROOF : OUTBREAK_CONCRETE_ROOF
 		for (var/x in D.x1 to D.x2)
 			for (var/y in D.y1 to D.y2)
