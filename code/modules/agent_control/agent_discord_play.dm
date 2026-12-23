@@ -182,10 +182,23 @@
 		if (ui.window_id == window)
 			ui.close()
 
+/// Returns the keys of the page that are on: the intent, stance and speed of the character, and whether they aim or keep facing one way.
+/datum/agent_character/discord/proc/switched_on()
+	. = list()
+	var/mob/living/human/H = body
+	if (!ishuman(H))
+		return
+	. += H.a_intent
+	. += H.current_stance() == "stand" ? H.current_speed() : H.current_stance()
+	if (H.aiming?.active)
+		. += "aim"
+	if (H.facing_dir)
+		. += "face"
+
 /// Returns what W's page has not been told yet, or null.
 /datum/agent_character/discord/proc/news(datum/agent_discord_watch/W)
 	var/list/state = list("stat" = body.stat, "waking" = waking_until > world.time ? round((waking_until - world.time) / 10) : 0,
-		"throwing" = body.in_throw_mode ? 1 : 0, "asks" = asks, "open" = list())
+		"throwing" = body.in_throw_mode ? 1 : 0, "on" = switched_on(), "asks" = asks, "open" = list())
 	for (var/window in pages)
 		state["open"] += window
 	var/now = json_encode(state)
@@ -446,9 +459,20 @@
 		if ("verb")
 			choose_verb(W, row)
 
-/// A key or button that isn't on the HUD's own screen.
+/// A key or button of the page (tools/discord_activity/public/keys.js). It does what that key does in the game.
 /datum/agent_character/discord/proc/press(key)
 	var/mob/living/human/H = body
+	// Where each number pad key aims. Pressed again, it goes on to the next part.
+	var/static/list/zones = list("zone8" = list("head", "mouth", "eyes"), "zone5" = list("chest"), "zone2" = list("groin"), "zone4" = list("r_arm", "r_hand"),
+		"zone6" = list("l_arm", "l_hand"), "zone1" = list("r_leg", "r_foot"), "zone3" = list("l_leg", "l_foot"))
+	var/list/parts = zones[key]
+	if (parts)
+		H.targeted_organ = parts[parts.Find(H.targeted_organ) % parts.len + 1]
+		H.combat_stance_doll_clicked()
+		for (var/name in list("damage zone", "random damage zone"))
+			var/obj/screen/doll = H.HUDneed[name]
+			doll?.update_icon()
+		return
 	switch (key)
 		if ("drop")
 			var/obj/item/held = H.get_active_hand()
@@ -471,6 +495,33 @@
 			H.stop_pulling()
 		if ("help", "disarm", "grab", "harm")
 			H.set_action_intent(key)
+		if ("other")
+			H.use_held_secondary()
+		if ("run")
+			H.set_speed(H.current_speed() == "walk" ? "run" : "walk")
+		if ("sprint")
+			H.set_speed(H.current_speed() == "sprint" ? "run" : "sprint")
+		if ("crouch", "prone")
+			H.set_stance(H.current_stance() == key ? "stand" : key)
+		if ("aim")
+			H.toggle_gun_mode()
+		if ("face")
+			H.face_direction()
+		if ("buckle")
+			H.toggle_buckle_here()
+		if ("attack")
+			H.attack_ahead()
+		if ("holster")
+			H.toggle_worn_holster()
+		if ("bag")
+			H.open_back_storage()
+		if ("belt")
+			H.open_belt_storage()
+		if ("pockets")
+			H.open_clothing_storage()
+		if ("mode", "tactic", "secondary attack")
+			var/obj/screen/button = H.HUDneed[key]
+			button?.Click(null, "mapwindow.map", "left=1")
 		if ("wake")
 			wake()
 
@@ -586,6 +637,8 @@
 		var/list/out = list("id" = isturf(A) ? 0 : W.menu_id(A), "x" = A.x, "y" = A.y, "name" = A == H ? "[A.name] (you)" : "[A.name]", "commands" = commands)
 		if (A == at)
 			out["here"] = 1
+		if (A == H)
+			out["me"] = 1
 		. += list(out)
 
 /// Returns the character's own commands by the game's tab names.

@@ -221,6 +221,7 @@ function show(tab) {
     $(`tab-${name}`).setAttribute('aria-pressed', on);
   }
   $('character').hidden = !live;
+  document.body.classList.toggle('planning', !live);
   changed = true;
   if (live) { hidePlanners(); if (!followed) follow(); } else { if (!followed) run++; showPlanners(); }
 }
@@ -231,6 +232,9 @@ $('play').onclick = async () => {
   $('play').disabled = false;
   if (why) { say(why); offer('Watch', () => say('')); }
 };
+addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.repeat && !$('play').hidden && !$('play').disabled && (event.target === document.body || event.target === canvas)) $('play').click();
+});
 $('stop').onclick = () => stop();
 $('join').onclick = async () => {
   $('join').disabled = true;

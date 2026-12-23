@@ -18,6 +18,13 @@
     const action = (form.getAttribute('action') || '').replace(/^byond:\/\//i, '').replace(/^\?/, '');
     civ13.follow(`byond://?${[action, fields].filter(String).join('&')}`);
   });
+  // The app takes the keys that walk or close, unless the player is writing here.
+  for (const type of ['keydown', 'keyup']) {
+    addEventListener(type, event => {
+      if (event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.key !== 'Escape' && event.target.closest?.('input, textarea, select, [contenteditable]')) return;
+      tell({ op: 'key', key: event.key, code: event.code, up: type === 'keyup' });
+    });
+  }
   // Pictures only a game client has been given.
   addEventListener('error', event => { if (event.target.tagName === 'IMG') event.target.style.visibility = 'hidden'; }, true);
   let resting = 0;

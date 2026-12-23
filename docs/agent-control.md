@@ -864,7 +864,9 @@ into every region, with the token in `<root>/discordplay-token.txt`.
   `commands`, or during character setup `setup` (open its window again) and `join`. While it runs, frames also carry `screen` (the HUD: appearance,
   screen_loc, number, name) and `play` (chat lines, questions, windows and
   their data). Clicks, steps, keys and commands go through the procs a game
-  client reaches, so reach, cooldowns and access stay the game's. It ends on
+  client reaches, so reach, cooldowns and access stay the game's. `play.on` lists
+  what is switched on (intent, stance or speed, `aim`, `face`), for the page's
+  buttons; the `press` keys are in `tools/discord_activity/public/keys.js`. It ends on
   `stop`, after 30 seconds without a request, on death and when the player joins
   the game with that character; the character then stays as one whose player
   logged off. A frame with `ended` says why. `start` is refused while the land
