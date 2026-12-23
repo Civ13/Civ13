@@ -37,6 +37,7 @@
 		/obj/item/weapon/material/kitchen/utensil/spoon = 5,
 		/obj/item/weapon/material/kitchen/rollingpin = 3,
 		/obj/item/weapon/reagent_containers/glass/small_pot = 4,
+		/obj/item/weapon/can = 3,
 		/obj/item/weapon/reagent_containers/glass/bucket = 2,
 		/obj/item/kitchen/plate = 5,
 		/obj/item/alarm_device = 3,

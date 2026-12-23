@@ -15658,6 +15658,7 @@
 "/obj/structure/flotsam/cargo":{"name":"floating cargo","type":"/obj/structure/flotsam/cargo","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Structure","desc":"Cargo afloat in a tangle of wreckage. Stand beside it and haul it in."},
 "/obj/structure/fountain":{"name":"fountain","type":"/obj/structure/fountain","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Structure"},
 "/obj/structure/fuelpump":{"name":"fuel pump","type":"/obj/structure/fuelpump","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Structure","desc":"A fuel pump. You need to pay to use it."},
+"/obj/structure/fuelpump/outbreak":{"name":"petrol pump","type":"/obj/structure/fuelpump/outbreak","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Structure","desc":"A pump of a filling station."},
 "/obj/structure/fuelpump/premade":{"name":"fuel pump","type":"/obj/structure/fuelpump/premade","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Structure","desc":"A fuel pump. You need to pay to use it."},
 "/obj/structure/functions/clean_arena1":{"name":"Clean Arena","type":"/obj/structure/functions/clean_arena1","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Structure","desc":"Clean the arena deleting bodies and moving equipment to the armory."},
 "/obj/structure/gas_works":{"name":"gas works","type":"/obj/structure/gas_works","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Structure"},

@@ -67,9 +67,13 @@
 	if (!T)
 		return null
 	var/list/left = list()
-	var/list/items = H.region_travel_items()
+	// The wheel in a driver's hands belongs to the car.
+	for (var/obj/item/vehicleparts/wheel/modular/wheel in list(H.l_hand, H.r_hand))
+		if (wheel.control)
+			left += wheel
+	var/list/items = H.region_travel_items(left)
 	if (!islist(items))
-		left = region_admin_send_left_behind(H)
+		left |= region_admin_send_left_behind(H)
 		items = H.region_travel_items(left)
 	if (!islist(items))
 		return null
@@ -93,7 +97,10 @@
 	var/mob/living/human/H = present[key]
 	last_there[key] = world.time // tries again in a minute
 	H.stop_pulling()
-	if (H.buckled)
+	var/obj/structure/bed/chair/drivers/seat = H.buckled
+	if (istype(seat))
+		seat.user_unbuckle_mob(H) // hangs the wheel back and stops the car
+	else if (H.buckled)
 		H.buckled.unbuckle_mob()
 	if (!write_person(key))
 		log_game("Outbreak: [key]'s character [H.real_name] could not be put away and stays in the world.")

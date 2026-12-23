@@ -294,6 +294,7 @@
 	for (var/datum/zombie_city_building/D in layout.buildings)
 		if (D.kind == "garage")
 			place_pumps(D)
+		open_ways(D)
 		var/roof = D.kind == "house" ? OUTBREAK_WOOD_ROOF : OUTBREAK_CONCRETE_ROOF
 		for (var/x in D.x1 to D.x2)
 			for (var/y in D.y1 to D.y2)
@@ -337,6 +338,43 @@
 			// Doors are planned after the trees of a park.
 			else if (tree_clearance_type(path) && no_tree_at(x, y))
 				props[i] = null
+
+/// Takes away furniture that shuts off a part of building D, so that nobody starts or gets stuck behind it.
+/datum/zombie_city_generator/block/proc/open_ways(datum/zombie_city_building/D)
+	var/list/reached = new /list(w * h)
+	var/list/queue = list()
+	for (var/i in D.door_cells)
+		reached[i] = TRUE
+		queue += i
+	spread_ways(D, reached, queue)
+	// Twice, for corners two tiles deep.
+	for (var/pass in 1 to 2)
+		for (var/y in D.y1 + 1 to D.y2 - 1)
+			for (var/x in D.x1 + 1 to D.x2 - 1)
+				var/here = index(x, y)
+				if (reached[here] || blocked[here] || !passable(cells[here]))
+					continue
+				for (var/i in list(here - 1, here + 1, here - w, here + w))
+					if (blocked[i] && passable(cells[i]) && (reached[i - 1] || reached[i + 1] || reached[i - w] || reached[i + w]))
+						props[i] = null
+						blocked[i] = FALSE
+						reached[i] = TRUE
+						spread_ways(D, reached, list(i))
+						break
+
+/// Marks in reached every free tile inside building D that can be walked to from the tiles in queue.
+/datum/zombie_city_generator/block/proc/spread_ways(datum/zombie_city_building/D, list/reached, list/queue)
+	for (var/n = 1, n <= queue.len, n++)
+		var/from = queue[n]
+		for (var/i in list(from - 1, from + 1, from - w, from + w))
+			if (i < 1 || i > cells.len || reached[i] || blocked[i] || !passable(cells[i]))
+				continue
+			var/x = (i - 1) % w + 1
+			var/y = round((i - 1) / w) + 1
+			if (x <= D.x1 || x >= D.x2 || y <= D.y1 || y >= D.y2)
+				continue
+			reached[i] = TRUE
+			queue += i
 
 /// Leaves a car facing way with its lowest tile on x, y. Returns FALSE when there is no room.
 /datum/zombie_city_generator/block/proc/park(x, y, way, list/covered = null)
