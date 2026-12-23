@@ -936,7 +936,14 @@ var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its 
 	if (istype(A, /obj/structure/light_fixture))
 		var/obj/structure/light_fixture/F = A
 		ceiling = F.mount == "ceiling"
-	return ceiling ? TILT_STOREY - 34 : 0
+	if (!ceiling)
+		return 0
+	var/obj/structure/S = A
+	return TILT_STOREY - 34 - (istype(S) ? S.tilt_lower : 0)
+
+/// Returns whether A is left out for the player: it goes with the wall or ceiling it hangs on, and a lamp hung under a floor is not seen from above.
+/datum/free_view/proc/left_out(atom/A, turf/T)
+	return reader && (wall_gone(A, T) || ceiling_gone(A, T) || (tilt_hang(A) && floor_hides(A, T)))
 
 /// Returns whether A hangs on a wall that is cut away for the player.
 /datum/free_view/proc/wall_gone(obj/A, turf/T)
@@ -952,6 +959,10 @@ var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its 
 	else if (reader.is_opening(A) || istype(A, /obj/covers))
 		return FALSE
 	return tilt_cut(T) <= s
+
+/// Returns whether A hangs from a ceiling that is left out for the player: with nothing over it, it would float in the air.
+/datum/free_view/proc/ceiling_gone(obj/structure/A, turf/T)
+	return istype(A) && A.tilt_ceiling && !ceiled(T, max(0, storey_of(A)) + 1)
 
 /// Returns whether T has a floor on storey k, or its roof there, that is drawn for the player.
 /datum/free_view/proc/ceiled(turf/T, k)

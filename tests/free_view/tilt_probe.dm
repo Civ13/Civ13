@@ -46,6 +46,11 @@ var/tilt_runtime_error = FALSE
 	var/view = "15x15"
 	var/atom/eye = null
 	var/hard = FALSE
+	var/mob/mob = null
+	var/list/images = list()
+	var/datum/los_presenter/los_presenter = null
+	var/list/creature_depth_shown = null
+	var/list/item_pile_images = null
 
 /datum/tilt_probe_owner/proc/is_preference_enabled(preference)
 	return preference == /datum/client_preference/turned_view_hard && hard
@@ -791,6 +796,49 @@ var/tilt_runtime_error = FALSE
 	var/obj/structure/lamp/lamp_big/far_lamp = new(locate(24, 22, 1))
 	tilt_check(V.floor_hides(covered, covered.loc), "a lamp on the ground behind the walkway is hidden by it")
 	tilt_check(!V.floor_hides(far_lamp, far_lamp.loc), "and one farther back is not")
+	var/obj/structure/concert/light/house/under = new(locate(24, 16, 1))
+	var/obj/structure/concert/light/house/in_open = new(locate(24, 18, 1))
+	tilt_check(!V.ceiling_gone(under, under.loc) && V.ceiling_gone(in_open, in_open.loc), "a house light hangs under the walkway, and goes with the ceiling over the open floor")
+	tilt_check(!V.ceiling_gone(far_lamp, far_lamp.loc), "a light on a wall needs no ceiling")
+	tilt_check(!V.left_out(under, under.loc) && V.left_out(in_open, in_open.loc), "so only the one with no ceiling is left out")
+	viewer.mob = new /mob(locate(24, 17, 1))
+	V.show_thing(in_open)
+	var/list/came_up = V.shown[in_open]
+	tilt_check(came_up && came_up[FREE_PIC_LOOK] == FREE_PIC_NONE && (came_up[FREE_PIC_IMAGE] in V.owner.images), "and it stays left out from the moment it comes into sight ([json_encode(came_up)])")
+	V.hide_thing(in_open)
+	QDEL_NULL(viewer.mob)
+	qdel(under)
+	qdel(in_open)
+	for (var/kind in list(/obj/structure/concert/light/mover, /obj/structure/concert/light/strobe, /obj/structure/concert/light/laser))
+		var/obj/structure/concert/light/on_truss = new kind(locate(24, 18, 1))
+		tilt_check(tilt_hang(on_truss) > 0 && !V.ceiling_gone(on_truss, on_truss.loc), "[kind] hangs up on its truss, with or without a ceiling")
+		qdel(on_truss)
+	var/obj/structure/props/slot_machine/machine = new(locate(24, 18, 1))
+	tilt_check(tilt_model(machine) && tilt_one_front(machine), "a slot machine has a shape from every side, and turns its back to its wall")
+	qdel(machine)
+	var/obj/structure/table/modern/billiard/west_end = new(locate(23, 20, 1))
+	var/obj/structure/table/modern/billiard/east_end = new(locate(24, 20, 1))
+	tilt_check(west_end.icon_state == "billiard[EAST]" && east_end.icon_state == "billiard[WEST]", "a billiard table of two pieces has a left and a right end ([west_end.icon_state], [east_end.icon_state])")
+	var/list/cloth = tilt_table_art(west_end.icon, west_end.icon_state, SOUTH, west_end.tilt_legs, "billiard0")
+	var/icon/cloth_top = cloth[1]
+	tilt_check(cloth_top.GetPixel(16, 1) && cloth_top.GetPixel(2, 4) && cloth_top.GetPixel(2, 28), "its top is only its frame and cloth, without its legs")
+	west_end.dir = EAST
+	west_end.update_icon()
+	tilt_check(west_end.icon_state == "billiard[EAST]" && west_end.dir == SOUTH, "turning a piece by hand leaves its ends as they were")
+	if (!GLOB.moved_event)
+		if (!GLOB.all_observable_events)
+			GLOB.all_observable_events = list()
+		GLOB.moved_event = new
+	east_end.forceMove(locate(25, 20, 1))
+	tilt_check(west_end.icon_state == "billiard0" && east_end.icon_state == "billiard0", "pieces pulled apart close ([west_end.icon_state], [east_end.icon_state])")
+	east_end.forceMove(locate(23, 21, 1))
+	tilt_check(west_end.icon_state == "billiard[NORTH]" && east_end.icon_state == "billiard[SOUTH]", "and join again where they meet ([west_end.icon_state], [east_end.icon_state])")
+	east_end.icon_state = "billard"
+	east_end.after_load()
+	tilt_check(east_end.icon_state == "billiard[SOUTH]", "a piece from an older save takes its new picture")
+	qdel(east_end)
+	tilt_check(west_end.icon_state == "billiard0", "and what is left of it closes")
+	qdel(west_end)
 	// The middle of a leg of a turn.
 	V.turn_from = 0
 	V.turn_to = 45
