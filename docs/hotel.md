@@ -1,8 +1,17 @@
 # Hotel Delphine (prototype)
 
 A separate social server on Civ13's code, played in the page inside Discord. This is the look and crowd prototype: a
-lobby and one furnished room. No live world opens it: `hotel` stays null until something calls `hotel_open()`, and
-only the test world does.
+lobby and one furnished room. It is off until a host sets it up.
+
+## Open it on a host
+
+Put `"hotel": "<region id>"` in the group file's `discord_activity` and run `config-apply` for that region. That gives
+the page's token the scope `hotel` there and starts the page again, which then has the hotel at `/hotel/` and a link to
+it. The world opens the hotel at the first request, without a map or a restart. A region that is always up and never
+saves, such as the tutorial, suits it: the hotel needs nothing of that world, and guests are sent out when it restarts.
+
+Only let in people you know, as chat has no moderation yet: `servers` and `players` in the page's private config say
+who that is, for the game and the hotel alike.
 
 ## How it works
 
@@ -42,7 +51,7 @@ python3 tests/hotel/world.py --byond-bin <BYOND bin> --stage <folder>
 ```
 
 compiles and runs a small world that is only the hotel. Point the page's service at that folder as its `group_root`
-and add `"hotel": "gaia"` to its config; it then shows the hotel instead of the game.
+and start it with `--hotel gaia`; the hotel is then at `/hotel/`.
 
 `python3 tests/hotel/test_hotel.py` checks the rooms and the page's code. After a change to the moving limbs run
 `world.py` with `--poses`, which writes afresh what the page's limbs are held against.

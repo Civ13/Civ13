@@ -3,7 +3,7 @@
 // A guest is a few numbers, not a mob: where they are, what they wear and what they are doing. The page draws them with
 // the game's own limbs, dances and clothes (hotel_looks.dm), and works out every movement by itself. So a room only
 // tells what changes, as numbered events that all pages in it read, and a walk is one event however long it is.
-// Nothing here runs until hotel_open() is called.
+// Nothing here runs until the page asks for the hotel, which only a world whose host gave it the scope "hotel" answers.
 
 /// Tenths of a second a step takes, straight and across a corner.
 #define HOTEL_STEP 5
@@ -33,7 +33,17 @@ var/global/datum/hotel/hotel = null
 	/// Guests whose look waits to be drawn.
 	var/list/to_draw = list()
 	/// Wears the clothes and holds the poses the page asks for.
-	var/mob/living/human/model = null // owned
+	var/mob/living/human/dummy/hotel_model/model = null // owned
+
+/// Wears the hotel's clothes. It has no place on the map, never lives a tick and is on no list of people.
+/mob/living/human/dummy/hotel_model
+	should_save = FALSE
+
+/mob/living/human/dummy/hotel_model/New()
+	..()
+	unregister_living_mob(src)
+	human_mob_list -= src
+	mob_list -= src
 
 /datum/hotel_guest
 	var/id
@@ -75,7 +85,7 @@ var/global/datum/hotel/hotel = null
 	if (hotel)
 		return hotel
 	hotel = new
-	hotel.model = new /mob/living/human(locate(1, 1, 1))
+	hotel.model = new /mob/living/human/dummy/hotel_model(null)
 	for (var/id in hotel_plans())
 		hotel.rooms[id] = new /datum/hotel_room(id, hotel_plans()[id])
 	hotel.keep_going()
