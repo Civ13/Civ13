@@ -46,6 +46,15 @@ var/stew_serving_runtime_error = FALSE
 		hearth = new(get_turf(pot))
 		hearth.on = FALSE
 	stew_serving_check(!pot.meal_heat(), "[vessel_name]: no heat before lighting the fire")
+	if (istype(field))
+		stew_serving_check(findtext(pot.meal_heat_hint(), "firebox"), "[vessel_name]: the hint for a cold vessel names its firebox")
+	else
+		stew_serving_check(findtext(pot.meal_heat_hint(), "campfire") && !findtext(pot.meal_heat_hint(), "brazier"), "[vessel_name]: the hint for a cold vessel names the fires that work")
+		var/obj/structure/brazier/sandstone/brazier = new(get_turf(pot))
+		brazier.fuel = 100
+		brazier.on = TRUE
+		stew_serving_check(!pot.meal_heat() && findtext(pot.meal_heat_hint(), "sandstone brazier"), "[vessel_name]: a lit brazier gives no heat and the hint says so")
+		qdel(brazier)
 	pot.process()
 	stew_serving_check(pot.state == STATE_BOILING && !pot.bowls && rice.loc == pot && pot.stew_ticks == 25, "[vessel_name]: cold pot leaves ingredients and cooking progress intact")
 	if (hearth)

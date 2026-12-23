@@ -24,14 +24,14 @@ var/global/datum/craft_reach/craft_reach_kept = null
 
 /datum/craft_reach
 	should_save = FALSE
-	var/mob/living/human/viewer
+	var/mob/living/human/viewer // holder: whose reach this is. It is dropped before the tick ends (craft_reach_end()).
 	var/taken_at
 	var/list/holders
 	var/list/items
 	var/list/candidates
 	var/list/tools
 	var/handle_known = FALSE
-	var/obj/item/weapon/material/handle/handle
+	var/obj/item/weapon/material/handle/handle // carried: by the viewer or near them, for as long as this is kept
 
 /// Starts keeping what H can reach, until craft_reach_end() or the end of this tick.
 /proc/craft_reach_begin(mob/living/human/H)
