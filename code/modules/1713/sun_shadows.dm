@@ -645,6 +645,12 @@ var/global/list/sun_shadow_turned_clients = null
 /// Returns an image drawing shadow twin in place of shadow S for whoever is sent it.
 /proc/sun_turned_override(obj/effect/sun_tree_shadow/S, obj/effect/sun_tree_shadow/twin)
 	var/image/I = new
+	sun_turned_paint(I, twin)
+	I.loc = S
+	return I
+
+/// Paints image I, drawn in place of a shadow, as shadow twin.
+/proc/sun_turned_paint(image/I, obj/effect/sun_tree_shadow/twin)
 	I.appearance = twin.appearance
 	I.dir = twin.dir
 	I.override = TRUE
@@ -652,8 +658,6 @@ var/global/list/sun_shadow_turned_clients = null
 	// the game plane. An image does not inherit it. On its own floor plane a mast shadow went under the ship's deck frames, and
 	// on FLOAT_PLANE it was drawn over her sails and rails.
 	I.plane = GAME_PLANE
-	I.loc = S
-	return I
 
 /// Notes that shared shadow S is shown under the current sun, and sends its turned picture to every client whose map is turned.
 /proc/sun_shadow_shown_now(obj/effect/sun_tree_shadow/S)
@@ -701,14 +705,14 @@ var/global/list/sun_shadow_turned_clients = null
 	if (!a)
 		if (sun_shadow_turned_clients)
 			sun_shadow_turned_clients -= src
-		sun_shadow_turn_swings()
+		sun_shadow_turn_masts()
 		return
 	LAZYINITLIST(sun_shadow_turned_clients)
 	sun_shadow_turned_clients |= src
 	if (sun_shadow_current)
 		for (var/obj/effect/sun_tree_shadow/S in sun_shadow_current)
 			sun_shadow_turned_give(S)
-	sun_shadow_turn_swings()
+	sun_shadow_turn_masts()
 
 
 // ---- Ambient shadow ----

@@ -34,26 +34,34 @@
 /datum/free_view/proc/swung(list/things)
 	if (!quarter || !owner || !shown.len)
 		return
-	var/list/gone = list()
-	var/list/fresh = list()
 	for (var/atom/movable/A as anything in things)
 		var/list/had = shown[A]
 		if (!had || had[FREE_PIC_STANDS] || had[FREE_PIC_LOOK] == FREE_PIC_NONE)
 			continue
 		if (had[FREE_PIC_DIR] == A.dir || QDELETED(A))
 			continue
-		gone += had[FREE_PIC_IMAGE]
 		var/list/pic = lying_picture(A, TRUE)
-		fresh += pic[FREE_PIC_IMAGE]
+		free_view_repaint(had[FREE_PIC_IMAGE], pic)
 		shown[A] = pic
-	if (gone.len)
-		owner.images -= gone
-		owner.images += fresh
+
+/datum/free_view
+	var/list/repaint = list() // while the map crosses to another quarter: thing that lies = its picture, to be painted for the new one
+
+/// Paints picture old, which the player has, as the one just made in pic, and puts it in that one's place. A new picture of a thing that starts to
+/// swing in the same tick can miss the swing: a ship's rail or plank then lay crosswise until the next look.
+/proc/free_view_repaint(image/free_view_picture/old, list/pic)
+	var/image/free_view_picture/I = pic[FREE_PIC_IMAGE]
+	old.appearance = I.appearance
+	old.dir = I.dir
+	old.override = TRUE
+	old.core = I.core
+	old.turns = I.turns
+	pic[FREE_PIC_IMAGE] = old
 
 /// Returns the looks of A facing the other three ways, for turned_ahead(): a vehicle may turn before the player has seen it from there, and its deck would be gone until they came.
 /datum/free_view/proc/turns_ahead(atom/movable/A)
 	. = list()
-	if (!A.turn_swing_turns())
+	if (!A.turn_swing_turns() && !istype(A, /obj/structure/vehicleparts))
 		return
 	for (var/way in cardinal)
 		if (way != A.dir)

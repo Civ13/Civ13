@@ -444,8 +444,11 @@
 /// Takes every picture off the player, or with crossing only those made for the quarter the map leaves: most of what stands looks the same from all four.
 /datum/free_view/proc/clear_pictures(crossing = FALSE)
 	var/list/kept = list()
-	if (owner && shown.len)
+	if (owner && (shown.len || repaint.len))
 		var/list/gone = list()
+		for (var/atom/A as anything in repaint)
+			gone += repaint[A]
+		repaint = list()
 		for (var/atom/A as anything in shown)
 			var/list/pic = shown[A]
 			if (crossing && pic[FREE_PIC_STANDS] && !pic[FREE_PIC_MODEL])
@@ -453,6 +456,9 @@
 				if (!I.turns)
 					kept[A] = pic
 					continue
+			if (crossing && !pic[FREE_PIC_STANDS] && pic[FREE_PIC_LOOK] != FREE_PIC_NONE && !A.view_flies())
+				repaint[A] = pic[FREE_PIC_IMAGE]
+				continue
 			gone += pic[FREE_PIC_IMAGE]
 		owner.images -= gone
 	shown = kept
@@ -677,12 +683,21 @@
 				pic = stands ? standing_picture(A) : lying_picture(A, TRUE)
 				if (stands)
 					raise_picture(A, pic, angles, each, sets)
+				else if (repaint[A])
+					free_view_repaint(repaint[A], pic)
+					repaint -= A
+					kept[A] = pic
+					take_tree(A)
+					continue
 			fresh += pic[FREE_PIC_IMAGE]
 			kept[A] = pic
 			take_tree(A)
 	for (var/atom/A as anything in shown)
 		if (!kept[A])
 			gone += shown[A][FREE_PIC_IMAGE]
+	for (var/atom/A as anything in repaint)
+		gone += repaint[A]
+	repaint = list()
 	for (var/atom/A as anything in solids)
 		if (!solid[A])
 			for (var/list/piece in solids[A][3])
@@ -868,6 +883,8 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 		var/mob/living/human/H = owner.mob
 		if ((H.loft_under_blanks && H.loft_under_blanks[A]) || (H.loft_wall_blanks && H.loft_wall_blanks[A]))
 			return 0
+	if (owner.view_squash == 1 && A.view_turns_itself())
+		return 0
 	if (!A.view_stands() && !(owner.view_squash != 1 && tilt_model(A)))
 		return quarter || (owner.view_squash != 1 && (tilt_solid(A) || A.view_flies())) ? FREE_VIEW_LIES : 0
 	if (owner.view_squash != 1 && under_vehicle_roof(A))

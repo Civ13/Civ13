@@ -126,7 +126,10 @@ vehicle rolls by pixels.
   tracked ones (`steer_tracked()`) also turn standing.
 - The frames stay on whole tiles facing the nearest side. Past 45 degrees off
   its facing the body makes its usual quarter turn (`do_matrix`, with the
-  turning swing); without room the heading stops at 45 degrees.
+  turning swing); without room the heading stops at 45 degrees. Its parts
+  stop gliding a few ticks before (`steer_turn_ahead()`), but never on a tick
+  it crosses a tile line (`steer_crosses()`): the client would draw it half a
+  tile ahead for one picture, so the turn waits a tick or two instead.
 - Drawn, the whole body is turned about the middle of its frames by
   `free_steer_tilt` (a third, at most 15 degrees) of the angle left over:
   `pixel_w`/`pixel_z` on every part (the offset owns `step_x`/`step_y`) plus a

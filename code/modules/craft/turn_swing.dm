@@ -57,6 +57,7 @@
 
 /datum/core_hooks/civ13/swing_shown(list/was_at, list/dirs, angle, time, steps, px, py)
 	deck_wide_swung(was_at, angle, time, steps, px, py) // 1713/sawmill_facing.dm
+	swing_fade_rails(was_at, dirs, angle, time, steps) // craft/swing_fade.dm
 	free_view_swung(was_at, dirs, angle, time, steps, px, py) // free_view/lying.dm
 
 /datum/core_hooks/civ13/swing_walked(client/C, list/arc)
@@ -77,6 +78,11 @@
 // A hull's gunwales run along her edge seen from above, so they turn with the floor they stand on.
 /obj/structure/railing/built/gunwale/turn_swing_turns()
 	return TRUE
+
+/// Returns the facing M is about to turn from, for turn_swing_all(), or null for what is drawn from the side (a barrel, a chair, a
+/// sextant): turned back to its old facing it would lie tipped over as the swing began, so it only leans with the deck.
+/proc/turn_swing_was_dir(atom/movable/M)
+	return M.view_stands() ? null : M.dir
 
 // ---- One-object vehicles ----
 // A boat drawn from above (an outrigger, a RHIB) turns in place on screen:

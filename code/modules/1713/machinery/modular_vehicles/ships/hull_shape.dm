@@ -23,6 +23,7 @@
 	mouse_opacity = 0
 	anchored = TRUE
 	layer = HULL_SHAPE_LAYER
+	var/tmp/list/pieces = null // what it was made of (hull_shape_effect())
 
 /// Returns the shared hull effect with these pieces: a list of "state|direction the piece looks".
 /proc/hull_shape_effect(list/pieces)
@@ -33,6 +34,7 @@
 	if (H)
 		return H
 	H = new /obj/effect/hull_shape(null)
+	H.pieces = pieces
 	for (var/piece in pieces)
 		var/list/P = splittext(piece, "|")
 		var/image/I = image(icon = 'icons/obj/vehicles/boat_hulls.dmi', icon_state = P[1], layer = FLOAT_LAYER, dir = text2num(P[2]))
@@ -70,6 +72,12 @@
 			animate(transform = T, time = piece[1], easing = piece[2])
 	A.vis_contents -= H
 	A.vis_contents += S
+	// Her sides looked another way before: the old look fades into the new (craft/swing_fade.dm).
+	var/list/were = list()
+	for (var/piece in H.pieces)
+		var/list/P = splittext(piece, "|")
+		were += "[P[1]]|[turn(text2num(P[2]), -round(angle, 90))]"
+	swing_fade(S, get_turf(A), hull_shape_effect(were), SOUTH, angle, time, steps, rest)
 
 /// Takes the hull off a deck tile's floor or frame.
 /proc/hull_shape_clear(atom/movable/A)
