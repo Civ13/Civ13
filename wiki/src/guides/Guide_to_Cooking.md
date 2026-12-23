@@ -100,7 +100,7 @@ See the **[Full Crafting List](../Full_Crafting_List.md)** for more details abou
 <tr>
 <td><img src="../images/cooking_pot.png"></td>
 <td><b>Cooking pot</b></td>
-<td>Made with 8 iron. Used to cook <b>stew</b> and boil food in general. One of the benefits of this fascinating cooking pot is the fact that its contents will never go stale or decompose, allowing you to store food indefinitely!<br> To boil meat, pasta, vegetables etc. without stewing them, fill the pot with water, add a single item, wait for the message that says "X finishes boiling", then click the pot to remove what you have added.</td>
+<td>Made with 8 iron. Used to cook <b>stew</b> and boil food in general. One of the benefits of this fascinating cooking pot is the fact that its contents will never go stale or decompose, allowing you to store food indefinitely!<br> It needs a lit campfire, fire pit, stove or oven within one tile. A campfire or fire pit is easiest, because it keeps burning. Braziers and iron furnaces only heat small pots. Examine the pot to see whether a fire is heating it.<br> To boil meat, pasta, vegetables etc. without stewing them, fill the pot with water, add a single item, wait for the message that says "X finishes boiling", then click the pot to remove what you have added.</td>
 </tr>
 <tr>
 <td><img src="../images/dehydrator.png"></td>
