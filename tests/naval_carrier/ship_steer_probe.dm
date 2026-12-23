@@ -884,6 +884,15 @@ var/naval_runtime_error = FALSE
 		noted[2] -= world.tick_lag
 	glide_jump_give_back()
 	naval_check(F.animate_movement == SLIDE_STEPS, "and glide again a tick later")
+	S.steer_turn_ahead(world.tick_lag)
+	for (var/atom/movable/A in glide_jumping)
+		var/list/noted = glide_jumping[A]
+		noted[2] -= world.tick_lag
+	glide_jump_give_back()
+	naval_check(F.animate_movement == NO_STEPS, "with a pulse only every second tick they hold still until her next one")
+	F.animate_movement = SLIDE_STEPS
+	glide_jumping = null
+	swing_join_checks(S, F)
 	O.ox = was[1]
 	O.oy = was[2]
 	O.rest_x = was[3]
@@ -926,6 +935,49 @@ var/naval_runtime_error = FALSE
 	S.steer_goal = held[6]
 	S.steer_float = was[5]
 	S.steer_heading = was[6]
+
+/// What is put down on her deck in the middle of a swing goes on with it, from where the deck is drawn.
+/proc/swing_join_checks(obj/structure/vehicleparts/axis/ship/S, obj/structure/vehicleparts/frame/F)
+	var/list/swings = deck_swings
+	deck_swings = null
+	var/list/drawn = S.steer_drawn
+	var/list/drawn_set = S.steer_drawn_set
+	var/tilt = S.steer_tilt
+	S.steer_tilt = 0
+	var/obj/item/early = new /obj/item(F.loc)
+	var/list/was_at = list()
+	for (var/atom/movable/A in S.components)
+		was_at[A] = A.loc
+	was_at[early] = early.loc
+	deck_swing_begin(was_at, 90, 20, 10, F.x + F.step_x / 32 - 3, F.y + F.step_y / 32)
+	var/datum/deck_swing/W = deck_swings && deck_swings.len ? deck_swings[1] : null
+	naval_check(W && W.anchor, "a swing of her deck is noted while it is drawn")
+	W.swing_began = world.time - 10
+	var/obj/item/late = new /obj/item(F.loc)
+	var/obj/item/ashore = new /obj/item(locate(5, 5, 2))
+	var/rest_x = late.pixel_x
+	var/rest_y = late.pixel_y
+	deck_swing_join(late)
+	deck_swing_join(ashore)
+	naval_check(W.parts[late] && !W.parts[ashore], "a thing put down on her deck joins it, one put down ashore does not")
+	naval_check(late.pixel_x == rest_x && late.pixel_y == rest_y && late.step_x == F.step_x && late.step_y == F.step_y, "and comes to rest square on its tile ([late.pixel_x],[late.pixel_y])")
+	W.parts[early] = "as it was"
+	deck_swing_join(early)
+	naval_check(W.parts[early] == "as it was", "what was aboard as it began is left to swing as it does")
+	deck_swing_join(early, TRUE)
+	naval_check(W.parts[early] == early.loc, "unless somebody put it down again since")
+	var/obj/item/after = new /obj/item(F.loc)
+	W.swing_began = world.time - 30
+	deck_swing_join(after)
+	naval_check(!W.parts[after], "once the swing is over nothing joins it")
+	deck_swing_over(W)
+	naval_check(!length(deck_swings), "and it is forgotten")
+	for (var/obj/item/I in list(early, late, ashore, after))
+		qdel(I)
+	deck_swings = swings
+	S.steer_drawn = drawn
+	S.steer_drawn_set = drawn_set
+	S.steer_tilt = tilt
 
 /// Her sides change over from the old look to the new while she swings round, both lying as the side lies.
 /proc/swing_fade_checks()

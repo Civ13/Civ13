@@ -200,14 +200,15 @@ var/global/list/limb_work_words = null
 	set waitfor = FALSE
 	var/seated = dancer.buckled
 	while (run == me)
-		var/list/strokes = limb_work_strokes(kind, facing)
+		var/way = facing
+		var/list/strokes = limb_work_strokes(kind, way)
 		for (var/i = 1 to strokes.len)
 			var/list/stroke = strokes[i]
 			if (!dancer || !dancer.limbs_can())
 				qdel(src)
 				return
 			// Somebody turned them: the strokes are drawn for one way only.
-			if (limb_facing(dancer.dir) != facing)
+			if (limb_facing(dancer.dir) != way)
 				face_all(limb_facing(dancer.dir))
 				break
 			for (var/obj/effect/dance_rig/R in rigs())

@@ -107,6 +107,17 @@ var/free_view_runtime_error = FALSE
 	walker.creature_depth_hide()
 	shown = walker.creature_depth_image(NORTH)
 	free_view_check(rig.render_target && shown.render_source == rig.render_target, "a dancer already dancing when the view turns too")
+	// A deck comes round under somebody in the middle of a movement.
+	walker.dir = EAST
+	rig.face_all(EAST)
+	rig.mode = LIMBS_ONCE
+	rig.home = EAST
+	var/obj/effect/dance_rig/turned_side = rig.seen_from(90)
+	walker.facing_dir = EAST
+	walker.carried_round(-90)
+	free_view_check(walker.dir == SOUTH && walker.facing_dir == SOUTH, "a deck that comes round turns who stands on it, and the way they hold themselves to")
+	free_view_check(rig.facing == SOUTH && rig.home == SOUTH && turned_side.facing == turn(SOUTH, 90) && turned_side.home == turn(SOUTH, 90), "their moving limbs turn with them at once, from every side they are seen from ([rig.facing], [turned_side.facing])")
+	walker.facing_dir = null
 	qdel(rig)
 	shown = walker.creature_depth_image(NORTH)
 	free_view_check(shown.render_source == walker.render_target, "and is shown as before when the dance ends")
