@@ -90,7 +90,7 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 	// the launcher kept showing Europe's 11:09 failure after its 15:33 save worked.
 	if(retryable && error && persistence_restart.save_failure_generation && generation != persistence_restart.save_failure_generation)
 		error = null
-	return list("ok" = ok, "revision" = read_revision(), "session" = boot_session(), "map" = map ? map.ID : null, "mine_empty" = map ? map.mine_empty_report() : null, "persistence_mode" = map && ticker ? !!persistence_round_active() : null, "maxx" = world.maxx, "maxy" = world.maxy, "maxz" = world.maxz, "ready" = ready ? TRUE : FALSE, "busy" = locked ? TRUE : FALSE, "operation" = operation ? operation : standby_operation, "maintenance_operation" = maintenance_announcing ? null : maintenance_operation, "error" = error, "generation" = generation, "clients" = clients.len + discord_players(), "away_travellers" = away_travellers(), "restart_hold" = persistence_restart.startup_hold, "restart_import_complete" = persistence_restart.import_complete, "restart_intent" = persistence_restart.exists(), "standby" = standby_state(), "handover" = persistence_restart.handover_state, "handover_empty_guard" = TRUE, "played_since_load" = persistence_played_since_load ? TRUE : FALSE, "unplayed_handover" = TRUE, "port" = world.port, "debug" = agent_diagnostic_state(), "shutdown_warning" = TRUE, "shutdown_in" = planned_shutdown_remaining(), "sleeper_seen_seconds" = sleeper_seen_seconds(), "planned_notice" = TRUE)
+	return list("ok" = ok, "revision" = read_revision(), "session" = boot_session(), "map" = map ? map.ID : null, "mine_empty" = map ? map.mine_empty_report() : null, "persistence_mode" = map && ticker ? !!persistence_round_active() : null, "maxx" = world.maxx, "maxy" = world.maxy, "maxz" = world.maxz, "ready" = ready ? TRUE : FALSE, "busy" = locked ? TRUE : FALSE, "operation" = operation ? operation : standby_operation, "maintenance_operation" = maintenance_announcing ? null : maintenance_operation, "error" = error, "generation" = generation, "clients" = clients.len + discord_players(), "away_travellers" = away_travellers(), "restart_hold" = persistence_restart.startup_hold, "restart_import_complete" = persistence_restart.import_complete, "restart_intent" = persistence_restart.exists(), "standby" = standby_state(), "handover" = persistence_restart.handover_state, "handover_empty_guard" = TRUE, "played_since_load" = persistence_played_since_load ? TRUE : FALSE, "unplayed_handover" = TRUE, "port" = world.port, "debug" = agent_diagnostic_state(), "shutdown_warning" = TRUE, "shutdown_in" = planned_shutdown_remaining(), "sleeper_seen_seconds" = sleeper_seen_seconds(), "own_records" = own_records_state(), "planned_notice" = TRUE)
 
 // planned_notice: the players' countdown before the daily maintenance hands this world over to the
 // day's build (kind "update"). It only counts down; the host's handover_save follows when it ends,
@@ -188,11 +188,11 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 			if(optional in input) allowed += optional
 	if((action == "save_shutdown" || action == "maintenance_save_shutdown") && ("expected_persistence" in input)) allowed += "expected_persistence"
 	// The players' warning before the save, in whole seconds (0-3600); status advertises it as shutdown_warning.
-	if((action == "save_shutdown" || action == "handover_save") && ("warn" in input)) allowed += "warn"
+	if((action == "save_shutdown" || action == "handover_save" || action == "write_records") && ("warn" in input)) allowed += "warn"
 	if(action == "handover_save" && ("only_if_empty" in input)) allowed += "only_if_empty"
 	// Skip the save when nobody has played since this world started (unplayed_since_load.dm).
 	if(action == "handover_save" && ("skip_save_if_unplayed" in input)) allowed += "skip_save_if_unplayed"
-	if(input["nomads_lifecycle"] != "1" || input.len != allowed.len || !(action in list("status", "save_idle", "save_shutdown", "maintenance_save_shutdown", "maintenance_failed", "diagnose", "handover_save", "handover_release", "handover_cancel", "standby_load", "standby_open", "reload_group", "planned_notice", "set_epoch", "players", "send_players")))
+	if(input["nomads_lifecycle"] != "1" || input.len != allowed.len || !(action in list("status", "save_idle", "save_shutdown", "maintenance_save_shutdown", "maintenance_failed", "diagnose", "handover_save", "handover_release", "handover_cancel", "standby_load", "standby_open", "reload_group", "planned_notice", "set_epoch", "players", "send_players", "write_records")))
 		return json_encode(snapshot(FALSE, "malformed_request"))
 	for(var/key in input)
 		if(!(key in allowed)) return json_encode(snapshot(FALSE, "malformed_request"))
@@ -279,6 +279,16 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 	if("expected_persistence" in input)
 		if(!(input["expected_persistence"] in list("0", "1")) || !map || !ticker || text2num(input["expected_persistence"]) != !!persistence_round_active())
 			return json_encode(snapshot(FALSE, "persistence_mode_changed"))
+	if(action == "write_records")
+		// A world that writes its own records (own_records.dm) is asked to finish them; the host then ends it.
+		if(isnull(own_records_state()) || busy || persistence_save_in_progress || persistence_restart.busy)
+			return json_encode(snapshot(FALSE, "own_records_unavailable"))
+		operation = input["operation"]
+		used_operations += operation
+		last_error = null
+		spawn(0)
+			finish_own_records(requested_warning)
+		return json_encode(snapshot())
 	if(busy || persistence_save_in_progress || persistence_restart.busy || persistence_restart.startup_hold || persistence_restart.exists() || building_allocating_z || map_storage.dimension_recovery_required || !persistence_restart.supported())
 		return json_encode(snapshot(FALSE, "save_or_recovery_unavailable"))
 	var/handover = action == "handover_save"

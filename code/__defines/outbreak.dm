@@ -34,3 +34,6 @@
 #define IGNITION_KEY 1
 #define IGNITION_KEY_IN 2
 #define IGNITION_WIRED 3
+
+/// How far a noise of one's own must carry to count for the lesson on noise, in tiles (outbreak/lessons.dm).
+#define LESSON_LOUD 10

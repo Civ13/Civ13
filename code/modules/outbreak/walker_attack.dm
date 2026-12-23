@@ -276,6 +276,7 @@
 	var/mob/living/human/killer = lastattacker
 	if (istype(killer) && killer.survivor)
 		killer.survivor.kills++
+		tutorial_event_for(killer, "dead_one") // lessons.dm
 	if (!isturf(loc))
 		return
 	var/obj/structure/outbreak_body/B = new(loc)

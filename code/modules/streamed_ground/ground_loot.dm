@@ -45,6 +45,7 @@
 	if (isnull(ground_opened))
 		outbreak()?.dead.shut_in(src)
 	ground_opened = ground_day()
+	tutorial_event_for(usr, "dead_house") // outbreak/lessons.dm
 
 /// Fills O again when it is due. Returns TRUE when it did.
 /datum/streamed_ground/proc/refill(obj/O)
