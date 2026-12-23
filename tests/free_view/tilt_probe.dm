@@ -45,6 +45,10 @@ var/tilt_runtime_error = FALSE
 	var/hud_edit_mode = FALSE
 	var/view = "15x15"
 	var/atom/eye = null
+	var/hard = FALSE
+
+/datum/tilt_probe_owner/proc/is_preference_enabled(preference)
+	return preference == /datum/client_preference/turned_view_hard && hard
 
 /proc/tilt_checks()
 	// ---- Joined to the ground ----
@@ -380,6 +384,25 @@ var/tilt_runtime_error = FALSE
 	lofty.centre = null
 	lofty.owner = null
 	qdel(lofty)
+
+	// ---- Hard pixels ----
+	var/datum/free_view/soft = new(null)
+	var/datum/tilt_probe_owner/looker = new
+	looker.view_squash = 1
+	soft.owner = looker
+	var/obj/screen/ground_plane = new
+	ground_plane.plane = GAME_PLANE
+	soft.planes = list(ground_plane)
+	soft.run_planes(list(20), 0)
+	tilt_check(!(ground_plane.appearance_flags & PIXEL_SCALE), "a turned plane is blended")
+	looker.hard = TRUE
+	soft.run_planes(list(20), 0)
+	tilt_check(ground_plane.appearance_flags & PIXEL_SCALE, "unless the player wants hard pixels")
+	soft.straight_end()
+	tilt_check(!(ground_plane.appearance_flags & PIXEL_SCALE), "and it is as before when the view ends")
+	soft.owner = null
+	qdel(soft)
+	qdel(ground_plane)
 
 	// ---- Tipping from flat to tilted ----
 	var/datum/free_view/tipping = new(null)
