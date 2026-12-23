@@ -149,8 +149,9 @@ var/global/list/tilt_chair_looks = null // lazy: state in bed_chair.dmi = TRUE, 
 	I.appearance_flags = RESET_TRANSFORM | RESET_COLOR | RESET_ALPHA | KEEP_TOGETHER | PIXEL_SCALE
 	I.alpha = A.alpha
 	var/list/size = free_view_icon_size(model[1])
-	I.pixel_w = 16 - size[1] / 2
-	I.pixel_z = 16 - model[4]
+	var/list/hung = wide_corner(A)
+	I.pixel_w = 16 - size[1] / 2 - hung[1]
+	I.pixel_z = 16 - model[4] - hung[2]
 	if (ismovable(A))
 		// Where it stands in its tile is in the pictures.
 		I.pixel_x = -A.pixel_x
