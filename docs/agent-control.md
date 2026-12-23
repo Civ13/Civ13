@@ -856,7 +856,8 @@ into every region, with the token in `<root>/discordplay-token.txt`.
   requests a second and the reply's `rate` says how many the page should use.
   `swift=1` beside `action` fills short replies up to 4200 bytes, because BYOND
   keeps a reply of 4096 bytes or less back for a tenth of a second. One
-  connection can carry any number of requests.
+  connection can carry any number of requests, one after the other: replies
+  don't say which request they answer, and one the game waits for comes late.
 - `discord_play` lets that Discord user play the character of their `watch` when
   it is their own saved one (staff rank gives nothing here), alive, not banned
   and not being played in the game. `op` is `start`, `stop`, `input`, `menu`,
