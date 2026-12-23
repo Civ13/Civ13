@@ -475,6 +475,7 @@ var/naval_runtime_error = FALSE
 	V.look()
 	naval_check(QDELETED(V) && S.anchor && !S.moving, "come to the land she was bound for with no channel to take, she anchors and the plan is done")
 	naval_passage_checks(S, W, helmsman)
+	naval_mast_checks(S)
 	map.winddirection = wind_was
 	S.anchor = FALSE
 	S.moving = TRUE
@@ -543,6 +544,120 @@ var/naval_runtime_error = FALSE
 	S.moving = FALSE
 	S.currentspeed = 0
 	S.offset_coast = 0
+
+/// Returns how far H is drawn from the middle of mast M, in pixels, as "x,y": the ship's lean moves both.
+/proc/naval_off_mast(mob/H, obj/M)
+	var/list/a = steer_px(H)
+	var/list/b = steer_px(M)
+	return "[a[1] + H.pixel_x - b[1] - M.pixel_x],[a[2] + H.pixel_y - b[2] - M.pixel_y]"
+
+/// Up the mast of a ship put together from loose frames, lying still, under way and coming round.
+/proc/naval_mast_checks(obj/structure/vehicleparts/axis/ship/S)
+	naval_lie_still(S)
+	S.steer_square()
+	S.vehicle_offset_settle()
+	var/obj/structure/vehicleparts/movement/sail/M = S.masts[1]
+	var/obj/structure/vehicleparts/frame/deck
+	for (var/d in cardinal)
+		for (var/obj/structure/vehicleparts/frame/F in get_step(M, d))
+			if (F.axis == S && !(locate(/obj/structure/vehicleparts/shipwheel) in F.loc))
+				deck = F
+	var/mob/living/human/naval_probe/topman = new(get_turf(deck))
+	topman.maxHealth = 100
+	topman.health = 100
+	topman.may_do_after = TRUE
+	var/obj/item/stack/material/wood/planks = new(get_turf(topman))
+	planks.amount = 20
+	naval_check(M.axis == S && isnull(topman.mast_climb_refusal(M)), "a mast she was put together with can be climbed ([topman.mast_climb_refusal(M)])")
+	var/obj/structure/vehicleparts/movement/sail/bowsprit/spar = new(M.loc)
+	naval_check(!!topman.mast_climb_refusal(spar) && !topman.climb_mast(spar), "a bowsprit cannot")
+	qdel(spar)
+	naval_check(M.fit_crows_nest(planks, topman) && M.crows_nest && planks.amount == 12, "wood builds a crow's nest on it")
+	naval_check(!M.building_support_tier() && isnull(M.ensure_nest_platform()), "which holds up nothing on the level above, where she would leave it behind")
+
+	// Climbed and left again while she sails.
+	S.anchor = FALSE
+	S.moving = TRUE
+	S.steer_heading = dir2angle(S.dir)
+	S.steer_float = S.steer_heading
+	// Away from the edge of the sea first.
+	S.set_rudder(2)
+	for (var/i = 1 to 200)
+		steer_sail(S, 1)
+		sleep(world.tick_lag)
+		if (abs(orbit_heading_delta(S.steer_angle(), 270)) < 10)
+			break
+	S.set_rudder(0)
+	switch (turn(S.dir, -90))
+		if (NORTH)
+			topman.step_y += 8
+		if (SOUTH)
+			topman.step_y -= 8
+		if (EAST)
+			topman.step_x += 8
+		if (WEST)
+			topman.step_x -= 8
+	naval_sailing = TRUE
+	spawn(0)
+		while (naval_sailing)
+			steer_sail(S, 1)
+			sleep(world.tick_lag)
+	naval_check(!hull_wait(topman, 40, get_turf(topman)), "work on something she sails away from is broken off")
+	var/turf/water = get_turf(topman)
+	var/apart = sea_pixels_apart(topman, water)
+	var/water_wait = hull_wait(topman, 8, water)
+	var/slipped = sea_pixels_apart(topman, water) - apart
+	naval_check(slipped > 16 && !water_wait, "even when it is still only a tile or two off ([slipped] pixels further, [get_dist(topman, water)] tiles)")
+	var/list/sailed_from = steer_px(S)
+	naval_check(topman.climb_mast(M) && topman.climbed_tree == M, "climbed while she sails")
+	var/list/sailed_to = steer_px(S)
+	naval_sailing = FALSE
+	sleep(1)
+	naval_check(abs(sailed_to[1] - sailed_from[1]) + abs(sailed_to[2] - sailed_from[2]) > 32, "over more than a tile of sea ([sailed_from[1]],[sailed_from[2]] to [sailed_to[1]],[sailed_to[2]])")
+	naval_check(naval_off_mast(topman, M) == "0,6" && los_up_tree(topman) && craft_of_axis(S).aloft_reach() == 8, "the climber is over the middle of the mast and keeps her lookout ([naval_off_mast(topman, M)])")
+	// Turned by her rudder, to a leaning deck and on through her quarter turns.
+	S.set_rudder(2)
+	var/turns = 0
+	var/leans = 0
+	var/lost = 0
+	var/strayed = 0
+	var/worst = ""
+	for (var/i = 1 to 160)
+		var/facing = S.dir
+		steer_sail(S, 1)
+		if (S.dir != facing)
+			turns++
+		if (world.time < S.steer_swing_until)
+			sleep(world.tick_lag)
+			continue
+		topman.tree_climb_check()
+		if (topman.climbed_tree != M || topman.loc != M.loc)
+			lost++
+			break
+		if (S.steer_tilt)
+			leans++
+		var/list/off = splittext(naval_off_mast(topman, M), ",")
+		// Turned with the deck, six pixels over the mast stay six pixels off it.
+		if (abs(sqrt(text2num(off[1]) ** 2 + text2num(off[2]) ** 2) - 6) > 1.5)
+			strayed++
+			worst = "[jointext(off, ",")] at a lean of [S.steer_tilt]"
+	naval_check(turns && leans > 10 && !lost && !strayed, "he stays there as she leans and comes round ([turns] quarter turns, [leans] leaning, [lost] lost, [strayed] astray [worst])")
+	var/list/rest = list(topman.rest_pixel_x(), topman.rest_pixel_y())
+	naval_check(rest[1] == topman.pixel_x && rest[2] == topman.pixel_y, "an attack's motion brings him back there")
+	S.set_rudder(0)
+	topman.climb_down_tree()
+	// Eight pixels to the right of the plank's middle as she faced, he comes down eight to its right as she faces now.
+	var/right = turn(S.dir, -90)
+	var/list/stands = list(topman.step_x - M.step_x, topman.step_y - M.step_y)
+	naval_check(stands[1] == (right == EAST ? 8 : (right == WEST ? -8 : 0)) && stands[2] == (right == NORTH ? 8 : (right == SOUTH ? -8 : 0)), "at the same place on it after her turns ([jointext(stands, ",")] facing [S.dir])")
+	naval_check(topman.loc == deck.loc && !topman.climbed_tree && !S.passage && craft_of_axis(S).aloft_reach() == 0, "and comes down on the plank he climbed from, wherever she has sailed ([topman.x],[topman.y] for [deck.x],[deck.y])")
+	steer_sail(S, 3)
+	naval_check(topman.loc == deck.loc, "where she carries him on")
+	qdel(topman)
+	qdel(planks)
+	M.crows_nest = FALSE
+	M.update_icon()
+	naval_lie_still(S)
 
 /// What takes the helm from a passage or a voyage, and what does not.
 /proc/naval_passage_checks(obj/structure/vehicleparts/axis/ship/S, obj/structure/vehicleparts/shipwheel/W, mob/living/human/H)

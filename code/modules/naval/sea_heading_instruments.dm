@@ -288,12 +288,30 @@ var/global/list/sea_rdf_stations // lazy (GLOBALS RULE)
 #undef SEA_RDF_RANGE
 #undef SEA_RDF_HEARD
 
+// How many pixels a thing may slip away from the work before a wait aboard breaks off.
+#define SEA_WAIT_SLIP 16
+
+/// Returns how many pixels apart A and B stand, by whichever axis is further. Things on one deck keep it as she sails.
+/proc/sea_pixels_apart(atom/A, atom/B)
+	var/list/place_a = sea_pixel_place(A)
+	var/list/place_b = sea_pixel_place(B)
+	return max(abs(place_a[1] - place_b[1]), abs(place_a[2] - place_b[2]))
+
+/// Returns where A stands on the map in pixels, as list(x, y); something held or stored stands with its holder.
+/proc/sea_pixel_place(atom/A)
+	while (A && !isturf(A) && !isturf(A.loc) && A.loc)
+		A = A.loc
+	if (!A)
+		return list(0, 0)
+	var/atom/movable/M = A
+	return list(A.x * world.icon_size + (istype(M) ? M.step_x : 0), A.y * world.icon_size + (istype(M) ? M.step_y : 0))
+
 // A navigator standing on a deck under way is carried by it: the wait asks
 // only that they keep their place on the deck (craft/vehicle_offset.dm),
 // checked all through it, so a walk away and back still breaks it off. A
 // quarter turn of the vessel under them breaks it off too.
-/// Waits delay for user at target as do_after does, letting a moving deck carry them. Returns TRUE when it was not interrupted.
-/proc/sea_wait_aboard(mob/user, delay, atom/target)
+/// Waits delay for user at target as do_after does, letting a moving deck carry them. With beside, that thing must stay as near as it was. Returns TRUE when it was not interrupted.
+/proc/sea_wait_aboard(mob/user, delay, atom/target, atom/beside = null)
 	var/list/place = vehicle_offset_deck_place(user)
 	if (!place)
 		return do_after(user, delay, target)
@@ -302,10 +320,14 @@ var/global/list/sea_rdf_stations // lazy (GLOBALS RULE)
 		target = null
 	var/datum/progressbar/bar = new(user, delay, target || user)
 	var/start = world.time
+	// By pixels: two things on one deck can cross into their next tiles a moment apart.
+	var/reach = beside ? sea_pixels_apart(user, beside) + SEA_WAIT_SLIP : 0
 	. = TRUE
 	while (world.time < start + delay)
-		if (!do_after(user, 1, target, progress = FALSE, can_move = TRUE) || !vehicle_offset_deck_still(user, place))
+		if (!do_after(user, 1, target, progress = FALSE, can_move = TRUE) || !vehicle_offset_deck_still(user, place) || (beside && (QDELETED(beside) || sea_pixels_apart(user, beside) > reach)))
 			. = FALSE
 			break
 		bar.update(world.time - start)
 	qdel(bar)
+
+#undef SEA_WAIT_SLIP
