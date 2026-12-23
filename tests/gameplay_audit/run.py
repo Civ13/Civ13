@@ -78,6 +78,9 @@ def source_checks():
 def native(byond_bin):
     holder = read('code/modules/reagents/Chemistry-Holder.dm')
     proc = block(holder, '/datum/reagents/proc/remove_reagent(')
+    # Losing blood spends calories: the production store helpers and their limits.
+    diet = read('code/modules/diet/calories.dm')
+    proc += '\n' + '\n'.join(block(diet, f'/mob/living/human/proc/{name}(') for name in ('burn_food', 'burn_calories'))
     win = os.name == 'nt'
     compiler = byond_bin / ('dm.exe' if win else 'DreamMaker')
     daemon = byond_bin / ('dd.exe' if win else 'DreamDaemon')
@@ -85,7 +88,8 @@ def native(byond_bin):
         temp = Path(directory)
         (temp / 'probe.dm').write_text((HERE / 'ethanol_probe.dm').read_text(encoding='utf-8'), encoding='utf-8')
         (temp / 'holder.dm').write_text(proc, encoding='utf-8')
-        (temp / 'probe.dme').write_text('#include "probe.dm"\n#include "holder.dm"\n', encoding='utf-8')
+        (temp / 'calories.dm').write_text(read('code/__defines/calories.dm'), encoding='utf-8')
+        (temp / 'probe.dme').write_text('#include "calories.dm"\n#include "probe.dm"\n#include "holder.dm"\n', encoding='utf-8')
         built = subprocess.run([str(compiler), 'probe.dme'], cwd=temp, capture_output=True, text=True, timeout=120)
         print(built.stdout, end='')
         if built.returncode or '0 errors' not in built.stdout:

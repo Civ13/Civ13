@@ -9,6 +9,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
 PRODUCTION = ROOT / "code/modules/player_activity/player_activity.dm"
+OWNER_KEYS = ROOT / "code/modules/persistence/player_reclaim.dm"
 EXPECTED_CHECKS = 52
 
 
@@ -22,7 +23,10 @@ def main():
     shutil.copyfile(PRODUCTION, output / "production.dm")
     shutil.copyfile(ROOT / "code/processes/player_activity.dm", output / "process.dm")
     shutil.copyfile(ROOT / "tests/player_activity/probe.dm", output / "probe.dm")
-    (output / "probe.dme").write_text('#define TRUE 1\n#define FALSE 0\n#include "probe.dm"\n#include "production.dm"\n#include "process.dm"\n')
+    # The real owner key helpers: which account a character slot belongs to.
+    keys = OWNER_KEYS.read_text(encoding="utf-8")
+    (output / "owner_keys.dm").write_text(keys[keys.index("var/global/const/character_slots_max"):keys.index("/proc/owner_key_for(")], encoding="utf-8")
+    (output / "probe.dme").write_text('#define TRUE 1\n#define FALSE 0\n#include "probe.dm"\n#include "owner_keys.dm"\n#include "production.dm"\n#include "process.dm"\n')
     flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
     compiler = args.byond_bin / ("dm.exe" if os.name == "nt" else "DreamMaker")
     daemon = args.byond_bin / ("dd.exe" if os.name == "nt" else "DreamDaemon")

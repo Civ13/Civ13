@@ -98,7 +98,7 @@ var/season = "WINTER"
 	return tox
 /mob/living/human
 	var/persistence_owner_ckey = null
-	var/nutrition = 400
+	var/calories = 400
 	var/water = 400
 	var/bodytemperature = 310
 	var/disease = FALSE
@@ -131,7 +131,7 @@ var/season = "WINTER"
 
 	// Causes of death
 	var/mob/living/human/H = human("alice")
-	H.nutrition = 0
+	H.calories = 0
 	check("starved", player_activity_death_cause(H)[1] == "starved")
 	H = human("alice"); H.water = 0
 	check("thirst", player_activity_death_cause(H)[1] == "thirst")
@@ -171,7 +171,7 @@ var/season = "WINTER"
 	check("refusal asleep", player_activity_refusal_class("Europe is asleep. Use the trail to wake it.") == "destination_down")
 
 	// Recording and flushing
-	H = human("alice"); H.nutrition = 0; H.civilization = "Rome"
+	H = human("alice"); H.calories = 0; H.civilization = "Rome"
 	A.death(H, FALSE)
 	A.death(human(null), FALSE)
 	A.depart(human("alice"), "europe", "{\"edge\":1}")

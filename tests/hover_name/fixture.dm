@@ -81,6 +81,9 @@
 // The turned view (code/modules/free_view/free_view.dm) is off here.
 /datum/free_view
 	var/list/shown = list()
+	var/list/hills = list()
+/datum/free_view/proc/hill_pointed(atom/object, sx, sy)
+	return
 /datum/free_view/proc/show_thing(atom/A)
 	return
 /datum/free_view/proc/stand_for(atom/A, image/I)

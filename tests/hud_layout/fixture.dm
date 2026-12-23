@@ -13,6 +13,14 @@
 	hub = ""
 	hub_password = ""
 var/list/hud_failures = list()
+var/datum/shard_group/shard_group
+/datum/shard_group
+	var/enabled = FALSE
+	var/region
+	var/mainland
+	var/kind
+	var/list/order
+	var/list/peers
 /world/OpenPort(port)
 	if (port == "none")
 		return ..()

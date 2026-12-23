@@ -26,7 +26,8 @@ widget = (repo / 'code/_onclick/hud/hover_name.dm').read_text()
 storage_helper = proc('code/modules/visibility/los_context.dm', '/proc/los_storage_hover_visible(')
 events = ''.join(proc('code/modules/client/client_procs.dm', name) for name in [
     '/client/MouseEntered(', '/client/MouseMove(', '/client/MouseDrag(', '/client/proc/UpdateMouseScreenLoc('])
-viewsize = proc('code/_helpers/view.dm', '/proc/getviewsize(')
+events += proc('code/modules/free_view/hills.dm', '/client/proc/pointed_on_hill(')
+viewsize = proc('code/_onclick/hud/hud_layout.dm', '/proc/hud_mouse_pixels(') + proc('code/_helpers/view.dm', '/proc/getviewsize(')
 identity = proc('code/game/mob/living/carbon/human/human.dm', '/mob/living/human/proc/get_visible_name(')
 weakref = (repo / 'core/core/datums/weakref.dm').read_text()
 runtime = ''.join(proc('code/modules/persistence/functions.dm', name) for name in (
