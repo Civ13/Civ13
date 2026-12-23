@@ -95,6 +95,23 @@ var/global/datum/npc_live_probe/npc_live_probe = new
 		return "on another storey"
 	return null
 
+/// What away_body_free() holds against H.
+/datum/npc_live_probe/proc/hold_reason(mob/living/human/H)
+	var/owner = H.persistence_owner_ckey
+	if (persistence_player_claims[owner])
+		return "claimed"
+	if (H.region_arrival_pending)
+		return "arrival pending"
+	if (H.event_return_spot_pending)
+		return "event return pending"
+	if (H.travel_held())
+		return "travel hold"
+	if (train_escrow_account_held(owner))
+		return "train escrow"
+	if (agent_control.inactive_slot_job_for(H))
+		return "inactive job"
+	return "other"
+
 /// A clear walkable patch near H's bed for a stockpile, or null.
 /datum/npc_live_probe/proc/store_place(mob/living/human/H)
 	var/turf/from = get_turf(H)
@@ -132,6 +149,12 @@ var/global/datum/npc_live_probe/npc_live_probe = new
 		if (chosen.len >= LIVE_WORKERS)
 			refused["not needed"]++
 			continue
+		if (!away_body_free(H, H.persistence_owner_ckey))
+			refused["held: [hold_reason(H)]"]++
+			continue
+		if (H.health < H.maxHealth * 0.8 || H.disease || H.character_slot_body_refusal())
+			refused["hurt or ill"]++
+			continue
 		if (!H.civilization || H.civilization == "none")
 			H.civilization = "Live Test Hands"
 		var/turf/T = store_place(H)
@@ -159,6 +182,8 @@ var/global/datum/npc_live_probe/npc_live_probe = new
 	facts["set_to_work"] = chosen.len
 	need(chosen.len, "nobody could be set to work")
 	var/list/up = list()
+	var/list/spots = list() // worker -> tiles they stood on
+	var/list/doing = list() // worker -> what they were at, and for how many looks
 	var/until = world.time + 12 MINUTES
 	while (world.time < until)
 		sleep(10)
@@ -166,6 +191,11 @@ var/global/datum/npc_live_probe/npc_live_probe = new
 		for (var/mob/living/human/H in chosen)
 			if (H.away_worker)
 				up[H] = max(up[H], H.away_worker.carried)
+				if (!spots[H])
+					spots[H] = list()
+					doing[H] = list()
+				spots[H] |= get_turf(H)
+				doing[H]["[H.away_worker.haul_load ? "hauling" : (H.away_worker.task || "no job")][H.away_worker.route_running ? ", walking" : ""]"]++
 			for (var/obj/item/I in chosen[H])
 				if (!QDELETED(I) && !map.faction_stockpile_at(H.civilization, get_turf(I)))
 					left++
@@ -179,7 +209,7 @@ var/global/datum/npc_live_probe/npc_live_probe = new
 		for (var/obj/item/I in chosen[H])
 			if (!QDELETED(I) && !map.faction_stockpile_at(H.civilization, get_turf(I)))
 				away++
-		rows += list(list("worker" = n, "got_up" = (H in up), "loads" = up[H], "goods" = length(chosen[H]), "left_lying" = away, "why" = H.away_worker ? "still up" : start_refusal(H)))
+		rows += list(list("worker" = n, "got_up" = (H in up), "loads" = up[H], "goods" = length(chosen[H]), "left_lying" = away, "tiles" = length(spots[H]), "doing" = doing[H], "why" = H.away_worker ? "still up" : start_refusal(H)))
 	facts["workers"] = rows
 	check(up.len == chosen.len, "[up.len] of [chosen.len] sleepers got up by themselves")
 	var/total = 0
@@ -254,6 +284,73 @@ var/global/datum/npc_live_probe/npc_live_probe = new
 
 // ---------------------------------------------------------------- after the restart
 
+/datum/npc_live_probe/var/list/breaks = list() // why walks to bed broke off, newest last
+
+/// The game's own step, with a note of what stopped one that failed.
+/datum/agent_character/disconnect/away/route_move(turf/T)
+	var/turf/from = get_turf(body)
+	var/storey = storey_of(body)
+	. = ..()
+	if (. || npc_live_probe?.stage != "resume")
+		return
+	var/d = get_dir(from, T)
+	var/corners = ""
+	if (d in cornerdirs)
+		for (var/turf/C in list(get_step(from, d & (NORTH|SOUTH)), get_step(from, d & (EAST|WEST))))
+			corners += "[C.type] [route_step_safe(C, storey) ? "safe" : "not safe"]; "
+	npc_live_probe.breaks += "step dir [d] onto [T.type]: moved [get_turf(body) == from ? "no" : "yes"], storey [storey], can move [route_can_move()], tile safe [route_step_safe(T, storey)], way open [route_way_open(from, T, storey)], refusal [agent_walk_refusal(body, d, T) || "none"], corners [corners || "none"]"
+
+/datum/agent_character/disconnect/away/run_short_route(goals, atom/target, obj/structure/bed/bed, storey = 0)
+	var/mob/living/human/H = body
+	var/health = H.health
+	. = ..()
+	if (!. && npc_live_probe?.stage == "resume")
+		npc_live_probe.breaks += "walk to [target?.type] ended [get_dist(H, target)] off: health [health] to [H.health], [length(click_route_hostiles_near(H))] hostile, plan [length(plan_short_route(get_turf(target), storey))]"
+
+/// How H stands to their bed, for the report.
+/datum/npc_live_probe/proc/bed_way(mob/living/human/H)
+	var/obj/structure/bed/B = persistence_assigned_return_bed(H.persistence_owner_ckey)
+	if (!B)
+		return "no bed found"
+	var/datum/agent_character/disconnect/away/W = H.away_worker
+	. = "bed [get_dist(H, B)] tiles off, storey [storey_of(H)] to [storey_of(B)]"
+	if (W)
+		. += ", at [W.haul_load ? "hauling" : (W.task || "no job")][W.busy ? ", busy" : ""][W.route_running ? ", walking" : ""]"
+		var/list/held = list()
+		for (var/name in list("canmove", "confused", "lying", "prone", "buckled", "pulling", "pulledby", "riding", "driver"))
+			if (name == "canmove" ? !H.canmove : H.vars[name])
+				held += name == "canmove" ? "cannot move" : name
+		if (H.restrained())
+			held += "restrained"
+		if (!W.can_drive(W.controller))
+			held += "not theirs to drive"
+		. += held.len ? ", held up by [jointext(held, ", ")]" : ", free to walk"
+		. += ", [length(click_route_hostiles_near(H))] hostile near, threat [W.threat_animal() ? "yes" : "no"], next step in [W.next_action - world.time], next need in [W.next_need_at - world.time]"
+		if (W.haul_load)
+			var/list/tiles = W.store_tiles(W.store, W.haul_load)
+			. += ", load [W.haul_load.type] [W.haul_load.loc == H ? "in hand" : "lying [get_dist(H, W.haul_load)] off"], [length(tiles)] store tiles"
+			if (length(tiles))
+				. += " [get_dist(H, tiles[1])] off, [length(W.plan_short_route(tiles[1], W.store["storey"])) || "no"] steps, [W.has_failed(tiles[1]) ? "failed" : "not failed"]"
+	var/list/path = click_route_plan(H, get_turf(H), get_turf(B))
+	. += islist(path) ? ", a way of [path.len] tiles[path.len && path[path.len] == get_turf(B) ? "" : " that stops short"]" : ", no way"
+	if (W)
+		. += ", bed [!W.bed ? "not known" : (W.bed_usable() ? "free" : "taken or blocked")][W.has_failed(B) ? ", given up on for now" : ""]"
+		for (var/i in 1 to length(path))
+			var/turf/T = path[i]
+			if (W.route_step_safe(T))
+				continue
+			var/list/there = list()
+			for (var/atom/movable/A in T)
+				if (A.density || isliving(A))
+					there += "[A.type]"
+			. += "; step [i] is barred: [T.type] [jointext(there, " ")]"
+	var/list/shut = list()
+	for (var/obj/structure/simple_door/D in range(8, H))
+		if (D.density && D.door_lock?.blocks())
+			shut += "[get_dist(D, H)]"
+	if (shut.len)
+		. += ", locked doors [jointext(shut, ", ")] tiles off"
+
 /datum/npc_live_probe/proc/run_resume()
 	time_of_day = "Morning"
 	var/list/kept = json_decode(file2text("chosen.json"))
@@ -293,8 +390,9 @@ var/global/datum/npc_live_probe/npc_live_probe = new
 	var/list/states = list()
 	for (var/mob/living/human/H in found)
 		if (!H.inducedSSD)
-			states += "[H.away_worker ? "up" : "stopped"], [start_refusal(H)]"
+			states += "[H.away_worker ? "up" : "stopped"], [start_refusal(H)]; [bed_way(H)]"
 	facts["not_in_bed"] = states
+	facts["walks_broken_off"] = breaks
 	check(asleep == found.len, "[asleep] of [found.len] are asleep in their own beds at night")
 
 #undef LIVE_WORKERS

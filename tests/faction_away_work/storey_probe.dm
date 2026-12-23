@@ -160,14 +160,18 @@ var/away_s_runtime_error = FALSE
 		qdel(F)
 	W.nutrition = W.max_nutrition
 
-	// Goods by the shed whose stockpile is 50 tiles off, farther than one planned route.
+	// Goods by the shed whose stockpile is 50 tiles off, farther than one planned route and over a shallow stream.
+	for (var/turf/S in block(locate(40, 1, 1), locate(41, 30, 1)))
+		S.ChangeTurf(/turf/floor/beach/water/shallowsaltwater, FALSE, FALSE)
 	var/obj/item/stack/material/wood/log = new(locate(16, 13, 1))
 	for (var/i in 1 to 400)
 		W.away_worker?.think()
 		sleep(5)
 		if (isturf(log.loc) && log.x >= 66)
 			break
-	away_s_check(isturf(log.loc) && faction_stockpile_contains(far, get_turf(log)), "logs are carried a town's length to their stockpile")
+	away_s_check(isturf(log.loc) && faction_stockpile_contains(far, get_turf(log)), "logs are carried through a stream and a town's length to their stockpile")
+	var/list/wet = map.add_faction_stockpile("Eagles", "Stream", "wood", 40, 20, 1, 2, 2)
+	away_s_check(islist(wet) && !length(worker.store_tiles(wet, log)), "nothing is stored in the water")
 	away_s_check(!worker.within_leash(locate(80, 12, 1)), "nobody goes beyond their leash")
 
 	time_of_day = "Night"
@@ -190,6 +194,21 @@ var/away_s_runtime_error = FALSE
 	var/list/stairs = list()
 	var/list/path = lease.plan_short_route(PB.loc, 1, storeys, stairs)
 	away_s_check(islist(path) && storeys[storeys.len] == 1 && (up in stairs), "and has a way up the stairs to it")
+	// A gap in a fence with somebody lying in it, and another one farther along.
+	for (var/y in 1 to 30)
+		var/turf/S = locate(30, y, 1)
+		if (y != 5 && y != 9)
+			S.ChangeTurf(/turf/wall/rockwall, FALSE, FALSE)
+	var/mob/living/human/sleeper = away_s_member("Di Weaver", "diweaver", 30, 5)
+	P.forceMove(locate(28, 5, 1))
+	path = lease.plan_short_route(locate(33, 5, 1))
+	away_s_check(islist(path) && path.Find(locate(30, 9, 1)), "they go around somebody lying in the way")
+	sleeper.forceMove(locate(30, 9, 1))
+	path = lease.plan_short_route(locate(33, 5, 1))
+	away_s_check(islist(path) && path.Find(locate(30, 5, 1)), "and straight on when nobody does")
+	var/turf/deep = locate(32, 5, 1)
+	deep.ChangeTurf(/turf/floor/beach/water/deep/saltwater, FALSE, FALSE)
+	away_s_check(!lease.route_step_safe(deep) && lease.route_step_safe(locate(40, 5, 1)), "shallow water is waded, deep water never")
 	lease.bed_looked = FALSE
 	lease.own_bed = null
 	P.forceMove(locate(60, 5, 1))

@@ -19,6 +19,7 @@
 #define DISCONNECT_SIGHT 7
 #define DISCONNECT_ROUTE_MAX 40
 #define DISCONNECT_FAIL_TIME (1 MINUTE)
+#define DISCONNECT_ROUTE_TRIES 4 // detours planned around things in the way
 // The same levels Ada treats as critical (needs.py CRITICAL): thirst 25, hunger 20, warmth band 300 K.
 #define DISCONNECT_THIRSTY 0.25
 #define DISCONNECT_HUNGRY 0.2
@@ -298,13 +299,23 @@
 /datum/agent_character/disconnect/proc/plan_short_route(turf/goal, storey = 0, list/storeys_out = null, list/stairs_out = null)
 	var/mob/living/human/H = body
 	var/list/path_storeys = storeys_out || list()
-	var/list/path = click_route_plan(H, get_turf(H), goal, storey, path_storeys, stairs_out)
-	if (!islist(path) || !path.len || path.len > route_max || path[path.len] != goal)
-		return null
-	for (var/i in 1 to path.len)
-		if (!route_step_safe(path[i], path_storeys.len ? path_storeys[i] : 0))
+	var/list/barred = list()
+	for (var/attempt in 1 to DISCONNECT_ROUTE_TRIES)
+		var/list/path = click_route_plan(H, get_turf(H), goal, storey, path_storeys, stairs_out, barred)
+		if (!islist(path) || !path.len || path.len > route_max || path[path.len] != goal)
 			return null
-	return path
+		var/turf/stopped
+		for (var/i in 1 to path.len)
+			if (!route_step_safe(path[i], path_storeys.len ? path_storeys[i] : 0))
+				stopped = path[i]
+				break
+		if (!stopped)
+			return path
+		// Someone asleep on the way or a snare: go around it, where a way around can be planned.
+		if (path_storeys.len || stopped == goal)
+			return null
+		barred += stopped
+	return null
 
 /// Walks the first plannable route among goals. Returns TRUE on arrival.
 /datum/agent_character/disconnect/proc/run_short_route(goals, atom/target, obj/structure/bed/bed, storey = 0)
@@ -425,6 +436,7 @@
 #undef DISCONNECT_SIGHT
 #undef DISCONNECT_ROUTE_MAX
 #undef DISCONNECT_FAIL_TIME
+#undef DISCONNECT_ROUTE_TRIES
 #undef DISCONNECT_THIRSTY
 #undef DISCONNECT_HUNGRY
 #undef DISCONNECT_COLD

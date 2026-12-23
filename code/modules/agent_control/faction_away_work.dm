@@ -366,7 +366,7 @@
 	var/list/tiles = list()
 	var/list/score = list()
 	for (var/turf/T as anything in faction_stockpile_turfs(row))
-		if (get_dist(T, home) > AWAY_LEASH || !route_step_safe(T, row["storey"]))
+		if (get_dist(T, home) > AWAY_LEASH || !route_step_safe(T, row["storey"]) || (!row["storey"] && route_wades(T)))
 			continue
 		var/count = 0
 		var/same = FALSE

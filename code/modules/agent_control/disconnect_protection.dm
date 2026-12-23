@@ -18,7 +18,7 @@
 	var/starts_at
 	var/expires_at
 	var/route_running = FALSE
-	var/obj/structure/bed/own_bed
+	LAZY_VAR(/obj/structure/bed, own_bed)
 	var/bed_looked = FALSE
 	var/guarding = FALSE
 
@@ -146,7 +146,8 @@
 /datum/agent_character/disconnect/proc/known_bed()
 	if (!bed_looked)
 		bed_looked = TRUE
-		SET_WEAK(own_bed, persistence_assigned_return_bed(owner))
+		var/obj/structure/bed/B = persistence_assigned_return_bed(owner)
+		SET_LAZY(own_bed, B)
 	return own_bed
 
 // An ordinary walk on foot, stairs included. The assigned bed is the only destination:
@@ -178,9 +179,24 @@
 			if (M != H)
 				return FALSE
 		return !storey_locate_at(/obj/effect/fire, T, storey) && !storey_locate_at(/obj/structure/barbwire, T, storey)
-	if (!persistence_character_turf_safe(T, H, 0) || click_route_hazard_turf(T) || flood_band_at(T) >= FLOOD_BAND_WAIST || justice_exile_refusal(H, T))
+	if (!(route_wades(T) ? route_tile_free(T) : persistence_character_turf_safe(T, H, 0)) || click_route_hazard_turf(T) || flood_band_at(T) >= FLOOD_BAND_WAIST || justice_exile_refusal(H, T))
 		return FALSE
 	return !storey_locate_at(/obj/structure/barbwire, T, 0)
+
+/// TRUE when T is water shallow enough to wade, as a player does. A bed or a store never stands in it.
+/datum/agent_character/disconnect/proc/route_wades(turf/T)
+	if (istype(T, /turf/floor/beach/water/ice))
+		return istype(T, /turf/floor/beach/water/ice/shallow) || istype(T, /turf/floor/beach/water/ice/salty/shallow)
+	return istype(T, /turf/floor/beach/water) && !istype(T, /turf/floor/beach/water/deep)
+
+/// TRUE when nothing solid and nobody else is on the ground storey of T.
+/datum/agent_character/disconnect/proc/route_tile_free(turf/T)
+	if (T.density)
+		return FALSE
+	for (var/atom/movable/A in storey_contents_at(T, 0))
+		if (A != body && (A.density && !istype(A, /obj/structure/vehicleparts/frame) || isliving(A)))
+			return FALSE
+	return TRUE
 
 /datum/agent_character/disconnect/proc/route_can_move()
 	var/mob/living/human/H = body
