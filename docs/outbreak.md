@@ -184,6 +184,26 @@ What the days do to the county. Nearly all of it is worked out from the seed and
 
 The host sets when the mains stop, how the dead grow and return, and whether events happen (Admin > Outbreak Settings).
 
+## Seasons
+
+The year goes by the days of this world (`seasons.dm`), 12 game days a season from spring, and keeps off the calendar the other
+maps share: `season_now()`, asked every second in `work_season()`. A change looks only at loaded ground
+(`season_world_candidates()`); ground made later comes out right for its season (`outbreak_season_tree()`).
+
+## Scenarios
+
+`/obj/map_metadata/nomads/outbreak/scenario` ("Outbreak: One Bad Day", `maps/outbreak/outbreak_scenario.dmm`) is the same
+county at 2880 x 2880, played as a round of 25 to 60 minutes. It is in no vote list: the host picks the map by name. The vote before
+the round then chooses the scenario (`round_types()`). Everybody starts together and has one life, people may join for the
+first 10 minutes, and the files in `map_saves/ground_scenario/` and `map_saves/outbreak_scenario/` are thrown away when the next
+round starts.
+
+A scenario is a `/datum/outbreak_scenario` in `scenarios.dm`; `scenario_round.dm` runs it. Give it `words`, `minutes`, `day`,
+`season_from`, `hour` and `least` (players), and override what differs: `settings()`, `find_base()`, `equip()`, `second()`, `done()`,
+`won()` and `goal_words()`. With `pickup` set, a flare burns 130 to 190 tiles from the start, a helicopter hovers there for the
+last two minutes, and whoever is within 6 tiles at the end is out. The goal and the time left stand at the top of the words on
+the left edge of the map.
+
 ## The view
 
 The mode is made to be played in 2.5D: everybody starts in the [Tilted View](tilted-view.md) (`tilted_view` on the map) and can
@@ -202,5 +222,5 @@ as `.bad`. A restart writes the ground, the people and the world, and says so wh
     python3 tests/outbreak/run.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
 
 `county` checks the towns, roads and starting places and that untouched ground writes nothing; `people` checks leaving,
-returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `survivors` checks trades, condition, sleep, books, clothes and salvage; `decline` checks power, water, generators, growth, fire, weather and events; `cars` checks the county's cars, keys, driving, alarms and that they come back; `hits` checks what a vehicle does to who it hits; `country` checks farms, wild animals, tracks and foraging; `camping` checks trailers and tents; `yard` checks alarms, planter boxes, weeds and slugs, a fish on the line, mannequins and bodies that age; `rules` checks engines, exhausts, manuals, presets, music and fights over a safehouse; `highway` drives along the longest stretch of highway and measures the speed. `look`, `look_cars`, `look_walls`, `look_country` and `look_yard` are for a real client: they wait for a player and turn the tilted view. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
+returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `survivors` checks trades, condition, sleep, books, clothes and salvage; `decline` checks power, water, generators, growth, fire, weather and events; `cars` checks the county's cars, keys, driving, alarms and that they come back; `hits` checks what a vehicle does to who it hits; `country` checks farms, wild animals, tracks and foraging; `camping` checks trailers and tents; `yard` checks alarms, planter boxes, weeds and slugs, a fish on the line, mannequins and bodies that age; `rules` checks engines, exhausts, manuals, presets, music and fights over a safehouse; `seasons` checks the year; `scenarios` checks all eight scenarios and `one_day` plays one as a round on its own map (run it alone); `highway` drives along the longest stretch of highway and measures the speed. `look`, `look_cars`, `look_walls`, `look_country`, `look_yard` and `look_scenarios` are for a real client: they wait for a player and turn the tilted view. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
 --params draw=1` also writes the middle town as letters.

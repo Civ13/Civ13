@@ -197,7 +197,7 @@
 	for (var/turf/T in shuffle(block(middle.x - SCENARIO_START_REACH, middle.y - SCENARIO_START_REACH, middle.z, middle.x + SCENARIO_START_REACH, middle.y + SCENARIO_START_REACH, middle.z)))
 		if (T.loc != middle.loc || world_state.turf_blocked(T))
 			continue
-		if (!(locate(/mob/living) in T)) // the ground, where they start
+		if (!storey_locate_at(/mob/living, T, 0))
 			return T
 		second_best = T
 	return second_best || middle
