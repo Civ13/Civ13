@@ -226,6 +226,11 @@
 		var/mob/living/human/H = world_state.present[key]
 		if (H && !QDELETED(H) && H.stat != DEAD)
 			. += H
+	// Guests have no character to put away, so the county keeps no list of them.
+	for (var/client/C in clients)
+		var/mob/living/human/H = C.mob
+		if (IsGuestKey(C.key) && istype(H) && H.stat != DEAD && joined[C.owner_key()])
+			. |= H
 
 /// One second of it.
 /datum/outbreak_scenario/proc/work()
@@ -244,18 +249,9 @@
 			told += mark
 			if (left > mark - 1)
 				tell(living, "[mark] minute\s left.")
-	if (left <= 0 || done(living) || !still_here())
+	// Whoever just joined is not in the county's list yet.
+	if (left <= 0 || done(living) || (world.time - began > 20 SECONDS && !living().len))
 		finish(living)
-
-/// Returns TRUE while somebody who plays it may still act: alive here, or gone for a moment.
-/datum/outbreak_scenario/proc/still_here()
-	if (world.time - began < 200)
-		return TRUE
-	for (var/key in joined)
-		var/mob/living/human/H = world_state.present[key]
-		if (H && !QDELETED(H) && H.stat != DEAD)
-			return TRUE
-	return FALSE
 
 /// Says text to everybody in list living.
 /datum/outbreak_scenario/proc/tell(list/living, text)
@@ -348,6 +344,11 @@
 
 /obj/effect/outbreak_pickup/New()
 	..()
+	overlays += "flare_flame"
+	var/image/smoke = image('icons/effects/signal_smoke.dmi', "signal_plume", layer = 6)
+	smoke.color = "#ff6a50"
+	smoke.appearance_flags = RESET_TRANSFORM
+	overlays += smoke
 	set_light(7, 1, "#ff8a5c")
 
 /obj/effect/outbreak_copter

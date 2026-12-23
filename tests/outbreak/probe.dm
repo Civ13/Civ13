@@ -2896,6 +2896,62 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	turn_view(H, 40)
 	picture("yard40")
 
+/// Takes a picture of H from above and one in the tilted view.
+/datum/outbreak_probe/proc/shots(mob/living/human/H, name)
+	sleep(30)
+	H.client.tilt_view(FALSE)
+	picture("[name]_flat")
+	H.client.tilt_view(TRUE)
+	turn_view(H, 0)
+	picture(name)
+
+/// Winter in a town, a burning house, the pick-up and a wave, for a real client.
+/datum/outbreak_probe/proc/look_scenarios()
+	var/client/player = viewer()
+	if (!player)
+		return
+	var/datum/outbreak/O = outbreak()
+	O.dead.still = TRUE
+	O.season_from = 36.5
+	season = O.season_now()
+	var/turf/T = O.starting_place()
+	var/mob/living/human/H = survivor("probelook", T)
+	H.key = player.key
+	sleep(30)
+	settle()
+	var/turf/street = T
+	for (var/turf/near in range(20, T))
+		if (near.loc:location == AREA_OUTSIDE && !O.turf_blocked(near))
+			street = near
+			break
+	H.forceMove(street)
+	settle()
+	shots(H, "winter")
+	for (var/name in list("Bad Morning", "Off the Trail"))
+		O.start_scenario(outbreak_scenarios()[name])
+		var/datum/outbreak_scenario/S = O.scenario
+		H.forceMove(S.join_spot())
+		S.joined[H.client.owner_key()] = H.real_name
+		S.equip(H)
+		settle()
+		if (name == "Bad Morning")
+			var/datum/outbreak_scenario/bad_morning/B = S
+			for (var/n in 1 to 8)
+				B.next_fire = 0
+				B.second(list(H))
+			shots(H, "fire")
+		else
+			shots(H, "camp")
+			H.forceMove(locate(S.goal[1], S.goal[2] - 2, 1))
+			settle()
+			S.began = world.time - (S.minutes - 1) * 600
+			S.work()
+			check(O.copter, "the helicopter is called")
+			O.copter?.forceMove(locate(S.goal[1], S.goal[2] + 2, 1))
+			H.outbreak_show_condition()
+			shots(H, "pickup")
+		QDEL_NULL(O.scenario)
+
 // ---------------------------------------------------------------- the seasons
 
 /// The year goes by the days of the world, and changes only ground that is loaded.
