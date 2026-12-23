@@ -351,7 +351,6 @@
 
 /// Checks the ship's sails and mast state while it is moving, stopping it if it would run aground when reversing.
 /obj/structure/vehicleparts/axis/ship/proc/check_sails()
-	var/timer = sail_step_delay(1)
 	if (!masts.len || !moving)
 		return
 	if(reverse)
@@ -369,14 +368,6 @@
 	// A running engine drives her and sets her own gear (ships/wheels.dm).
 	if (engine && engine.on)
 		return
-	var/found = FALSE
-	for(var/obj/structure/vehicleparts/movement/sail/SL in masts)
-		found = TRUE
-		break
-	if (found)
-		// How the wind stands to her bow sets the pace (naval/points_of_sail.dm).
-		timer = sail_step_time(src, reverse ? OPPOSITE_DIR(dir) : dir, ship_sail_angle())
 	// currentspeed is her gear, never a delay: under sail she has the one.
 	currentspeed = 1
-	vehicle_m_delay = timer
-	speedlist[1] = timer
+	sail_pace() // naval/ship_free_steer.dm

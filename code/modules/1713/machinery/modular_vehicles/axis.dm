@@ -1060,6 +1060,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 									O.dir = turn(O.dir, tdir == "left" ? 90 : -90)
 								else if (!istype(O, /obj/structure/cannon))
 									O.dir = dir
+								O.deck_quartered(tdir == "left" ? 90 : -90) // 1713/sawmill_facing.dm
 								if (istype(O, /obj/structure/vehicleparts/frame))
 									var/obj/structure/vehicleparts/frame/FR = O
 									if (FR.mwheel)
