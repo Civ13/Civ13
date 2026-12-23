@@ -3,7 +3,8 @@
     python3 tests/faction_away_vehicles/test_source.py
 Native probes: python3 tests/ecology_spawning/run_linux.py . tests/faction_away_vehicles/<probe>.dm 280
 (probe, driving_probe, trip_probe, plane_probe, submarine_probe, ship_probe,
-airship_probe, train_probe and repair_probe)
+airship_probe, train_probe, rover_probe, repair_probe, train_service_probe and
+ship_service_probe)
 """
 import re
 import unittest
@@ -119,6 +120,26 @@ class FactionAwayDrivingSource(unittest.TestCase):
         self.assertIn('Q.do_job(repair_job)', repairs)
         kinds = set(re.findall(r'"(\w+)"', proc(repairs, '/proc/away_repair_kinds')))
         self.assertLessEqual(kinds, set(re.findall(r'"(\w+)"', proc(window, '/proc/vehicle_job_kinds'))))
+        self.assertIn('car.train_jobs(H)', repairs)
+        self.assertIn('T.ship_jobs(H)', repairs)
+
+    def test_every_train_and_ship_job_has_its_goods(self):
+        repairs = read('code/modules/agent_control/faction_away_repairs.dm')
+        train = proc(read('code/modules/1713/train_inspection.dm'), '/proc/train_job_button')
+        for kind in set(re.findall(r'"(\w+)" =', train)) - {'washout'}:
+            self.assertIn(f'if ("{kind}")', proc(repairs, '/proc/train_repair_items'))
+        ship = proc(read('code/modules/naval/hull_inspection.dm'), 'vehicle_jobs/ship/job_label')
+        kinds = set(re.findall(r'"(\w+)" =', ship))
+        self.assertEqual(len(kinds), 6)
+        for kind in kinds:
+            self.assertIn(f'if ("{kind}")', proc(repairs, '/proc/ship_repair_items'))
+
+    def test_a_rover_is_assembled_by_the_players_own_step(self):
+        away = read('code/modules/agent_control/faction_away_rovers.dm')
+        self.assertIn('W.assemble_for(body', proc(away, 'away/proc/rover_bay_action'))
+        self.assertIn('faction_rover_built(', proc(read('code/modules/space/surface_rovers.dm'), 'rover_bay/assemble_for'))
+        for check in ('model_missing_research(H', 'clear_footprint(', 'yard_lack('):
+            self.assertIn(check, proc(away, 'away/proc/wanted_rover'))
 
 
 if __name__ == '__main__':

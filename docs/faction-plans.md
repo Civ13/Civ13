@@ -109,6 +109,10 @@ her in one go, as after a player's **Build her**.
 A train (`TRAIN`) is built the same way by `faction_away_trains.dm` at a rail works of
 `faction_rail_works()` (`lay_train_sheet()`); `rail_works_way()` finds the way an
 ordered works must face for the longest posted train.
+A rover (`faction_rovers.dm`, code `C13ROVER/<key>`) has no sheet: it is one of the rover
+assembly bay's own models. `faction_away_rovers.dm` loads the bay's stock and calls
+`assemble_for()`, as a player's choice at the bay does; `faction_rover_built()` counts and
+records a rover whoever builds it.
 `note` on the row says what a plan is waiting for.
 
 | proc on `map` | use |
