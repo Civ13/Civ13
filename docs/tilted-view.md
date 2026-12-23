@@ -107,10 +107,15 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
 - `tilt_cut()` decides for whole straight walls, not tile by tile, so nothing ends in steps. In a building, a wall goes down when
   a room lies behind it. Outside, the building or wall that would hide the player goes down. What hangs on such a wall goes
   with it (`wall_gone()`).
-- In an indoor hall that is open to its roof, everything on the viewer's side of the player goes down, and the galleries on the
-  other sides show whole, with who and what is on them (`hall_look()`). Somebody under a walkway across the hall is still in it
-  (`hall_tile()`); a room under a gallery is a room of its own. The side across the hall stays whole at every bearing,
-  and in front of the player everything goes down from corner to corner (`hall_behind()`).
+- In an indoor hall that is open to its roof, what stands on the viewer's side of its open floor goes down, by whole rows
+  (`hall_behind()`), and so does a corner between two such sides. Everything that hides none of that floor shows whole, with who
+  and what is on it (`hall_look()`). Somebody under a walkway across the hall is still in it (`hall_tile()`); a room under a
+  gallery is a room of its own.
+- A storey that is cut away, or comes back, fades in half a second with its people, lamps and furniture (`fade.dm`). What fades
+  out stays in the list it was in until it is gone, and turns with the rest. A fade runs beside the picture's own movement, so a
+  picture that is moved anew gets the rest of its fade again: always move one through `run_shown()`.
+- Round such a hall, tiles out of sight between those the player sees show the storeys over them and a dark block in place of what is on the ground there
+  (`unseen_pieces()`), or a cut-away storey would leave black holes in the building.
 - What hangs in its own picture, such as a ceiling lamp and its beam, can't be ordered against each floor over it. It is
   left out when a floor or roof lies across the line from the viewer to it (`floor_hides()`).
 - Windows and doors beside each other in a row are one wall: no side is drawn between two openings.

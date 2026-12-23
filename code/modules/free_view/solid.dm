@@ -713,7 +713,10 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 			door_moved(A.loc)
 	var/list/pieces = solid_pieces(A, shape, seen)
 	kept[A] = list(A.appearance, key, pieces)
+	var/comes = !had && moves_with_storey(A, A.loc, 1)
 	for (var/list/piece in pieces)
+		if (comes && piece[8])
+			fade_in(piece[1])
 		run_raised(piece, angles, each, sets)
 		fresh += piece[1]
 
