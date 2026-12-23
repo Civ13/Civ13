@@ -582,6 +582,7 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 	steer_align = null
 	steer_goal = null
 	steer_goal_by = null
+	steer_settles = FALSE
 	steer_stop()
 	steer_draw_body(0)
 
