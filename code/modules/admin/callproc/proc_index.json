@@ -587,7 +587,7 @@
 "/client:toggle_throw_mode": ["", "Hidden verb that toggles throw mode for a conscious human."],
 "/client:toggle_time_of_day": ["", "Debug verb that turns the day and night cycle on or off.", "Toggle Time of Day"],
 "/client:toggle_view_range": ["", "Admin verb that switches your view range between the default and a chosen custom size.", "Change View Range"],
-"/client:try_to_buckle": ["", "Hidden verb bound to a key that buckles you into or out of a bed on your tile.", "try_to_buckle"],
+"/client:try_to_buckle": ["", "Hidden verb bound to a key that buckles you into or out of a bed, a chair or a stool on your tile.", "try_to_buckle"],
 "/client:trying_to_quickBan_admin": ["_ckey, cID, ip", "Returns TRUE and warns the admin when the given ckey belongs to an admin."],
 "/client:turn_swing_camera_animate": ["", "Swings the camera round its rider's arc from the start, as kept in turn_swing_camera."],
 "/client:turn_swing_camera_place": ["", "Puts the camera where its swing round with its rider has got to and swings it on from there to the end. Returns FALSE when no swing is running."],

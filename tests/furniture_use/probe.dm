@@ -220,7 +220,7 @@
 		H.at(C, WEST)
 		H.r_hand = null
 		H.l_hand = null
-		stool.user_buckle_mob(H, H)
+		stool.MouseDrop_T(H, H) // dragged onto it
 		furniture_use_probe_check(H.buckled == stool && H.dir == WEST && H.limb_control() == "sit", "a [kind] is sat on, facing any way")
 		furniture_use_probe_check(H.resting_seat() == stool, "a [kind] is a rest")
 		furniture_use_probe_check(H.pixel_y == (istype(stool, /obj/item/weapon/barstool) ? 5 : 0), "a [kind] has its height")
