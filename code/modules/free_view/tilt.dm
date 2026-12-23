@@ -19,7 +19,7 @@
 #define TILT_HALL 20 // tiles to the walls round a hall that is open to its roof
 #define TILT_HALL_STOREYS 4 // and the most storeys of galleries seen across it
 #define TILT_GALLERY 10 // tiles the floor of such a hall goes on under its galleries,
-#define TILT_HALL_KEPT 50 // and deciseconds that is kept for
+#define TILT_HALL_KEPT 600 // and deciseconds that is kept for
 #define TILT_BRIDGE 3 // tiles to the open on both sides of somebody who stands under a walkway across it
 #define TILT_CUT 4 // rows in front of the player in which a building or wall of one storey hides them,
 #define TILT_CUT_STOREYS 3 // and the storeys more that are looked for, at TILT_CUT_MORE rows each
@@ -886,19 +886,25 @@
 	hall_spans = list()
 	hall_floor = list()
 	hall_floor[from] = 1 // one more than the tiles from there to the open floor
+	var/list/kinds = list() // a tile of the map = whether it is open, or -1 where the hall ends
 	var/list/found = list(from)
 	for (var/i = 1, i <= found.len, i++)
 		var/turf/F = found[i]
 		var/far = hall_floor[F] + 1
 		for (var/way in cardinal)
 			var/turf/N = get_step(F, way)
-			if (!N || get_dist(N, from) > TILT_HALL * 2)
+			if (!N)
 				continue
-			var/open = hall_open(N)
+			var/open = kinds[N]
+			if (isnull(open))
+				open = isnull(reader.building_level(N)) ? (hall_open(N) || -1) : (cut_own[reader.buildings[N]] ? FALSE : -1)
+				if (get_dist(N, from) > TILT_HALL * 2 || (open != -1 && walled(N, 0)))
+					open = -1
+				kinds[N] = open
+			if (open == -1)
+				continue
 			var/there = open ? 1 : far
 			if (there > TILT_GALLERY + 1 || (hall_floor[N] && hall_floor[N] <= there))
-				continue
-			if (walled(N, 0) || !(open || cut_own[reader.buildings[N]]))
 				continue
 			hall_floor[N] = there
 			found += N
