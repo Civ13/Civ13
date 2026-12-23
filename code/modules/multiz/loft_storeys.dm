@@ -405,6 +405,8 @@ var/global/loft_wall_epoch = 0
 	layer = LOFT_TREAD_LAYER
 	plane = initial(plane)
 	invisibility = initial(invisibility)
+	if (render_target)
+		render_target = "*loft-tread-\ref[src]" // the walker is drawn from theirs (creature_depth.dm): with two of one name it could be this figure
 	mouse_opacity = 0
 	opacity = FALSE
 	density = FALSE
@@ -911,10 +913,14 @@ var/global/list/loft_treads = null
 		earth_bound = loft_floor.earth_bound
 	else if (storey_hill_peek_storey > 0)
 		storey = storey_hill_peek_storey
+	var/passed = watched ? null : lift_passes() // free_view/riding.dm
+	var/downstairs = !storey && !passed
+	if (!isnull(passed))
+		storey = passed
 	// On the floor of a hall in a tilted view: that view hides the storeys which it doesn't show (free_view/tilt.dm).
-	if (!storey && galleries_seen())
+	if (downstairs && galleries_seen())
 		return
-	if (!client || !storey)
+	if (!client || downstairs)
 		loft_under_sight_clear()
 		return
 	var/list/half = loft_sight_half(client.view, client.pixel_x, client.pixel_y)
@@ -932,6 +938,10 @@ var/global/list/loft_treads = null
 		for (var/obj/covers/C in hidden)
 			if (!C.wall && !storey_of(C))
 				hidden -= C
+	if (!isnull(passed))
+		for (var/atom/movable/A in here)
+			if (A.storey_climb && lift_ride_of(A))
+				hidden -= A
 	loft_under_blanks = storey_sight_blanks_apply(client, loft_under_blanks, hidden)
 	// The client sees a new storey a tick after it is told to hide things there, and forgets what it was told of things it didn't see yet.
 	if (loft_under_seen != storey)

@@ -89,6 +89,14 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
   raises the body by it and brings it from the row it leaves to the one it reaches (`rising.dm`), without a fade as long as the
   player sees both storeys. The flat map slides the body and fades it out and in. The load of a dumbwaiter goes the same way
   (`hauling.dm`). A climb that no player is near enough to see is over at once.
+- A lift that rides through storeys (`multiz/storey_lifts.dm`) gives its car and all that is on it a ride each, a
+  `/datum/storey_climb/lift` (`multiz/lift_rides.dm`). They stand on the storey they leave until at most a second before the end,
+  and on the other from then on; each part of the ride goes on from where the last one has got to. `riding.dm` draws the car as a
+  slab: at the ground by the lift itself, and up in the shaft by its floor (`/obj/structure/loft/lift_car`), among the floors of
+  that storey. The flat map lets them drift a few pixels (`pixel_z`), which also moves their pictures in a tilted view, so
+  `risen_matrices()` takes that off again. A player on it is shown each storey they pass (`seen_from()`, `own_storey()`): the one
+  over them fades away on the way down, and the next one fades in on the way up, where the server lets them see it early
+  (`lift_passes()`). Lifts between real levels and freight shafts still jump.
 - A fade that follows another on the same thing ends that one first (`storey_climb_fade_run()`), or the client drops its last
   steps. A pose in a climb gives `x` and `y` as 0, since a change from nothing to 0 counts as a move of the whole body, and that
   stops the fade too.

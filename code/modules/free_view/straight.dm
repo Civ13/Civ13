@@ -155,6 +155,8 @@
 
 /// Puts picture I, which is on the map, at the first matrix and runs it through the rest, one for each of angles. alphas and states as in free_view_run(). placed: its layer has just been worked out.
 /datum/free_view/proc/run_shown(image/I, list/matrices, list/angles, each, list/alphas = null, list/states = null, placed = FALSE)
+	if (climb_ends?[I])
+		climb_end_take(I)
 	if (!placed)
 		order_bring(I)
 	var/image/free_view_picture/P = I
@@ -258,6 +260,9 @@ var/global/list/free_view_moved = null // things that moved this tick, while the
 /mob/living/step_lag_drawn(lag_x, lag_y, time)
 	if (free_view_straights)
 		straight_slide = list(lag_x, lag_y, world.time, time)
+	var/datum/storey_climb/lift/ride = storey_climb ? lift_ride_of(src) : null
+	if (ride)
+		ride.stepped()
 	return ..()
 
 /// Returns the slide A is in as list(pixels right and up on this screen at the start, when that was, how long it takes), or null.
@@ -318,8 +323,8 @@ var/global/list/free_view_moved = null // things that moved this tick, while the
 	var/each = leg_each(angles)
 	var/list/slide = straight_slide_of(owner.eye)
 	var/datum/storey_climb/climb = view_climb()
-	if (climb && climb != climb_drawn)
-		view_climbs(climb)
+	if (climb && (climb != climb_drawn || (istype(climb, /datum/storey_climb/lift) && (now[1] != straight_eye[1] || now[2] != straight_eye[2]))))
+		view_climbs(climb) // on a lift they can take a step meanwhile
 		angles = leg_angles()
 		each = leg_each(angles)
 	else if (climb && (now[1] != straight_eye[1] || now[2] != straight_eye[2]))

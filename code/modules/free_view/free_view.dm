@@ -535,6 +535,7 @@
 	if (!centre)
 		return
 	fades_sweep()
+	climb_ends_sweep()
 	if (!straight && planes.len && straight_fits())
 		draw()
 	if (held && world.time >= held_until)
@@ -579,7 +580,7 @@
 	if (back)
 		reach = max(sent_map())
 	// Walls and roofs change little: they are gone over again when the player moves or turns, and otherwise every third look.
-	var/raising = tilted && (crossing || reorder || turning || centre != raised_from || !(looks % 3))
+	var/raising = tilted && (crossing || reorder || turning || centre != raised_from || !(looks % 3) || own_storey() != view_storey)
 	if (raising)
 		if (centre != raised_from)
 			settled_for = null // other walls are cut away now, and what hangs on them with those
@@ -1183,7 +1184,7 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 	if (I.plane != on)
 		I.plane = on
 	var/want = raised ? tilt_layer(L, storey_of(L), TILT_CREATURES) : creature_depth_layer_at(L, depth_of(L) * (FREE_VIEW_DEPTH_TILES - 1))
-	if (raised ? abs(I.layer - want) > TILT_PART / 10 : I.layer != want)
+	if (raised ? abs(I.layer - want) > TILT_PART / 10 && !climb_ends?[I] : I.layer != want)
 		I.layer = want
 		if (raised && order_leg && world.time < turn_start + turn_time)
 			run = TRUE // its layers for the rest of the turn are others now

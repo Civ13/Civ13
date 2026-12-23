@@ -119,24 +119,129 @@ var/storey_lifts_probe_checks = 0
 	var/obj/structure/lift_call/far = new(locate(20, 20, 1))
 	storey_lifts_probe_assert(!far.find_platform(), "no_lift_beside_a_far_bell")
 
-	// The ride is drawn: drifting while wound, gliding in and settling back to where each stood.
-	P.storey_glide_depart(list(P, ann), 1, 10)
-	storey_lifts_probe_assert(isnull(P.storey_glide_bases) && !P.pixel_z && !ann.pixel_z, "unwatched_ride_not_drawn")
+	// How far a car is: it gets up speed, keeps it and slows down, with no jump anywhere.
+	for (var/time in list(8, 21, 60, 180))
+		storey_lifts_probe_assert(!lift_ride_share(0, time) && lift_ride_share(time, time) == 1, "share_ends_[time]")
+		var/before = 0
+		var/fastest = 0
+		var/first = lift_ride_share(time / 80, time)
+		for (var/k = 1 to 80)
+			var/now = lift_ride_share(time * k / 80, time)
+			storey_lifts_probe_assert(now > before, "share_goes_on_[time]_[k]")
+			fastest = max(fastest, now - before)
+			before = now
+		storey_lifts_probe_assert(first < fastest / 2 && abs(lift_ride_share(time / 2, time) - 0.5) < 0.001, "share_is_gentle_[time]")
+		storey_lifts_probe_assert(lift_ride_last(time) == min(time / 2, 10), "last_part_[time]")
+
+		for (var/share in list(0.01, 0.2, 0.5, 0.8, 0.99))
+			storey_lifts_probe_assert(abs(lift_ride_share(lift_ride_when(share, time), time) - share) < 0.001, "share_and_moment_[time]_[share]")
+
+	// The ride is drawn: up to storey 2 in 60 deciseconds, with Ann, who stands 3 pixels up, and a hammer that is taken off.
+	var/obj/structure/loft/lift_car/car1 = P.storey_car_floor(1)
+	P.storey_glide_depart(list(P, ann), 2, 60)
+	storey_lifts_probe_assert(isnull(P.storey_glide_bases) && !P.pixel_z && !ann.pixel_z && !P.storey_climb, "unwatched_ride_not_drawn")
 	ann.pixel_z = 3
-	P.storey_glide_start(list(P, P.storey_car_floor(1), ann, ann), 1, 10)
-	storey_lifts_probe_assert(P.storey_glide_bases.len == 3 && P.pixel_z == 10 && ann.pixel_z == 13, "ride_drifts_the_way_it_goes")
-	var/obj/item/weapon/hammer/stepped_off = new(locate(13, 11, 1))
-	P.storey_glide_bases[stepped_off] = 0
-	stepped_off.pixel_z = 10
-	P.storey_glide_settle(-1, list(P, ann))
+	var/obj/item/weapon/hammer/stepped_off = new(shaft)
+	stepped_off.loft_item_put_up(1)
+	P.storey_glide_start(list(P, car1, ann, ann, stepped_off), 2, 60)
+	storey_lifts_probe_assert(P.storey_glide_bases.len == 4 && P.pixel_z == 10 && ann.pixel_z == 13 && car1.pixel_z == 10, "ride_drifts_the_way_it_goes")
+	var/datum/storey_climb/lift/ride = lift_ride_of(ann)
+	storey_lifts_probe_assert(ride && ride.stands_on() == 1 && ride.other_storey() == 2 && !ride.view_left(), "ride_begins_where_it_stands")
+	var/last = 0
+	var/drifted = 0
+	for (var/when = 1 to 50)
+		var/list/now = ride.at(when)
+		storey_lifts_probe_assert(!now[1] && !now[2] && now[3] > last && now[4] > drifted && now[5] == 10, "ride_rises_[when]")
+		last = now[3]
+		drifted = now[4]
+	storey_lifts_probe_assert(abs(last - 64 * lift_ride_share(50, 60)) < 0.01 && abs(drifted - 10) < 0.01, "ride_rises_to_where_the_car_is_moved")
+	storey_lifts_probe_assert(ride.at(55)[3] == last && ride.view_left(55) == last && ride.steps_left().len == 3, "ride_waits_there")
+	var/passed = 0
+	for (var/step_time in ride.steps_left())
+		passed += step_time
+	storey_lifts_probe_assert(abs(passed - 50) < 0.01, "ride_steps_end_with_it")
+	storey_lifts_probe_assert(ride.opaque() == 1, "ride_is_seen_at_the_start")
+	// 49 deciseconds on, just before the car is moved.
+	for (var/atom/movable/A in P.storey_glide_bases)
+		A.storey_climb.started -= 49
+	storey_lifts_probe_assert(ride.opaque() > 0.35 && ride.opaque() < 0.45, "ride_fades_before_it_is_moved")
+	var/was_up = ride.at()[3]
+	var/list/rides = list()
+	for (var/atom/movable/A in list(P, ann))
+		rides[A] = lift_ride_of(A)
+	storey_lifts_probe_assert(P.storey_lift_arrive(2, list(ann)) && storey_of(ann) == 2, "rode_on_to_two")
+	ann.invisibility = 0
+	ann.storey_lift_hides()
+	storey_lifts_probe_assert(ann.invisibility == storey_hide_level(2), "gone_from_below_with_the_car")
+	storey_lifts_probe_assert(!ann.storey_climb, "being_put_on_a_floor_ends_the_first_part")
+	P.storey_glide_settle(list(P, P.storey_car_floor(2), ann), rides, 1, 60)
 	storey_lifts_probe_assert(isnull(P.storey_glide_bases) && !P.pixel_z && ann.pixel_z == 3 && !stepped_off.pixel_z, "ride_settles_where_each_stood")
-	P.storey_glide_start(list(P), -1, 10)
-	P.storey_glide_settle(0)
-	storey_lifts_probe_assert(!P.pixel_z && isnull(P.storey_glide_bases), "stopped_ride_eases_back")
-	P.storey_glide_settle(1, list(P))
-	storey_lifts_probe_assert(!P.pixel_z, "settle_without_a_ride_does_nothing")
+	ride = lift_ride_of(ann)
+	storey_lifts_probe_assert(ride && ride.stands_on() == 2 && ride.other_storey() == 1 && abs(ride.at()[3] + 64 - was_up) < 0.01, "ride_goes_on_from_where_it_was")
+	storey_lifts_probe_assert(ride.time == 10 && !ride.at(10)[3] && !ride.at(10)[4] && ride.at()[4] == -8 && !ride.opaque(), "ride_ends_on_the_new_storey")
+	storey_lifts_probe_assert(ride.at(3)[3] > ride.at()[3], "ride_rises_to_its_end")
+	var/datum/storey_climb/lift/car_ride = lift_ride_of(P.storey_car_floor(2))
+	storey_lifts_probe_assert(car_ride && car_ride.at()[3] == -64, "a_part_not_in_the_ride_starts_from_the_storey_it_left")
+	var/datum/storey_climb/lift/left = lift_ride_of(stepped_off)
+	storey_lifts_probe_assert(left && abs(left.at()[3] - was_up) < 0.01 && left.time == 5 && !left.at(5)[3] && isnull(left.other_storey()), "what_is_left_behind_comes_back")
+
+	// It gives up on its way down, and a passenger gets off.
+	storey_lifts_probe_assert(P.storey_lift_arrive(1, list(ann)), "back_to_one")
+	ann.storey_climb = null
+	P.storey_climb = null
+	P.storey_glide_start(list(P, ann), 0, 21)
+	for (var/atom/movable/A in list(P, ann))
+		A.storey_climb.started -= 5
+	was_up = lift_ride_of(P).at()[3]
+	storey_lifts_probe_assert(was_up < 0 && P.pixel_z == -10, "ride_goes_down")
+	ann.forceMove(locate(13, 11, 1))
+	ride = lift_ride_of(ann)
+	storey_lifts_probe_assert(ride && ride.time == 3 && ride.at()[3] == was_up && !ride.at(3)[3] && ann.pixel_z == 3 && !(ann in P.storey_glide_bases), "whoever_steps_off_is_let_down")
+	ann.straight_slide = list(-32, 0, world.time, 4)
+	storey_lifts_probe_assert(ride.at()[1] == -32 && ride.at(2)[1] == -16 && !ride.at(4)[1] && ride.steps_left().len == 2, "and_drawn_in_their_step")
+	ann.straight_slide = null
+	P.storey_glide_back()
+	storey_lifts_probe_assert(!P.pixel_z && isnull(P.storey_glide_bases) && lift_ride_of(P).at()[3] == was_up && !lift_ride_of(P).at(5)[3], "stopped_ride_eases_back")
+	P.storey_climb = null
+	P.storey_glide_settle(list(P), list(), 0, 21)
+	storey_lifts_probe_assert(!P.pixel_z && !P.storey_climb, "settle_without_a_ride_does_nothing")
+	storey_lifts_probe_assert(!P.in_motion(), "at_rest")
+	P.storey_rests_at = world.time + 5
+	storey_lifts_probe_assert(P.in_motion() && !P.storey_travel(ann, 2) && storey_of(P) == 1, "no_new_ride_until_it_rests")
+	P.storey_rests_at = 0
 	ann.pixel_z = 0
+	ann.storey_climb = null
+
+	// A long ride: whoever is on it is shown each storey they pass, and drawn over its floor once they are past it.
+	ride = lift_ride_leave(ann, 0, 3, 90, 80, 10)
+	var/list/seen = list()
+	var/shown = 0
+	for (var/when = 0 to 80)
+		ride.started = world.time - when
+		var/up = ride.at()[3]
+		var/now = ride.seen_from()
+		storey_lifts_probe_assert(now == min(3, round((up + 10) / 64)) && now >= shown, "shown_the_storey_they_pass_[when]")
+		shown = now
+		seen |= now
+		if (abs(up - 64) > 2 && abs(up - 128) > 2)
+			storey_lifts_probe_assert(abs(ride.order_storey(when) - round(up / 64) * TILT_LEVEL) < 0.0001, "drawn_over_the_floors_it_is_past_[when]")
+	storey_lifts_probe_assert(seen.len == 3, "shown_every_storey_on_the_way_up")
+	ride.started = world.time
+	storey_lifts_probe_assert(ride.steps_left(TRUE).len == ride.steps_left().len + 2, "its_pictures_end_on_their_own_layers")
+	ride = lift_ride_leave(ann, 3, 0, 90, 80, -10)
+	ride.started = world.time
+	storey_lifts_probe_assert(ride.seen_from() == 3, "still_shown_where_they_are")
+	seen = list()
+	for (var/when = 0 to 80)
+		ride.started = world.time - when
+		seen |= ride.seen_from()
+		storey_lifts_probe_assert(!ride.order_storey(when), "order_on_the_way_down_[when]")
+	storey_lifts_probe_assert(seen.len == 4 && seen[1] == 3 && seen[4] == 0, "shown_every_storey_on_the_way_down")
+	ann.storey_climb = null
 	qdel(stepped_off)
+	ann.loft_leave(null, "moved")
+	ann.forceMove(shaft)
+	storey_lifts_probe_assert(ann.loft_board(P.storey_car_floor(1)) && storey_of(ann) == 1, "ann_back_aboard")
 
 	// Back to the ground.
 	storey_lifts_probe_assert(P.storey_lift_arrive(0, P.riders()), "rode_to_the_ground")
