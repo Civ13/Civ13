@@ -81,7 +81,10 @@
 
 /// Returns how many of the dead are on square cx, cy, not counting those who stand there for real.
 /datum/outbreak_dead/proc/count(cx, cy)
-	return max(0, round(county.dead_in(cx, cy) * world_state.dead_share() + 0.5) + moved["[cx],[cy]"])
+	// Round a home the dead do not grow in number.
+	var/key = "[cx],[cy]"
+	var/share = home_on(key) ? world_state.settings.numbers : world_state.dead_share()
+	return max(0, round(county.dead_in(cx, cy) * share + 0.5) + moved[key])
 
 /// One pass: who is there to notice, who appears and who goes.
 /datum/outbreak_dead/proc/work()
@@ -92,6 +95,7 @@
 	if (world.time > next_roam)
 		next_roam = world.time + DEAD_ROAM
 		roam()
+	come_back()
 
 /// Notes the living, and lets the dead hear those who walk.
 /datum/outbreak_dead/proc/look_for_people()
@@ -191,7 +195,7 @@
 	var/datum/ground_square/S = streamed_ground.squares[key]
 	for (var/attempt in 1 to 6)
 		var/turf/T = locate(S.left() + rand(0, GROUND_SQUARE - 1), S.bottom() + rand(0, GROUND_SQUARE - 1), streamed_ground.z)
-		if (get_dist(T, H) <= DEAD_NEAR && unseen(T) && !world_state.turf_blocked(T))
+		if (get_dist(T, H) <= DEAD_NEAR && unseen(T) && !world_state.turf_blocked(T) && !streamed_ground.home_at(T.x, T.y))
 			return T
 	return null
 
@@ -238,7 +242,7 @@
 			ears = 0.6
 		if ("pinpoint")
 			ears = 1.6
-	reach *= ears
+	reach *= ears * outbreak_hush(T)
 	for (var/mob/living/simple_animal/hostile/human/zombie/walker/Z as anything in walkers)
 		if (get_dist(Z, T) <= reach)
 			Z.hear(T, reach)

@@ -462,6 +462,7 @@
 			gone += pic[FREE_PIC_IMAGE]
 		owner.images -= gone
 	shown = kept
+	fades_clear(kept)
 	settled = list()
 	beams_update()
 	vehicles_clear()
@@ -534,6 +535,7 @@
 	centre = get_turf(owner.eye)
 	if (!centre)
 		return
+	fades_sweep()
 	if (!straight && planes.len && straight_fits())
 		draw()
 	if (held && world.time >= held_until)
@@ -639,7 +641,11 @@
 				note[A] = A.appearance
 			var/way = way_drawn(A, leaning)
 			if (!way)
+				if (tilted && at)
+					let_leave(A, at, kept, solid)
 				continue
+			if (fades.len)
+				let_stay(A)
 			var/shape = tilted ? tilt_solid(A) : 0
 			if (shape && !under_vehicle_roof(A))
 				solid_look(A, shape, seen, solid, angles, each, sets, fresh, gone, reorder)
@@ -650,6 +656,8 @@
 				if (floor_up(A))
 					continue // with the walls and upper floors
 				if (left_out(A, at))
+					if (had && let_leave(A, at, kept, solid))
+						continue
 					if (!had || had[FREE_PIC_LOOK] != FREE_PIC_NONE)
 						if (had)
 							gone += had[FREE_PIC_IMAGE]
@@ -682,6 +690,8 @@
 			else
 				pic = stands ? standing_picture(A) : lying_picture(A, TRUE)
 				if (stands)
+					if (tilted && at && (!had || had[FREE_PIC_LOOK] == FREE_PIC_NONE) && moves_with_storey(A, at, 1))
+						fade_in(pic[FREE_PIC_IMAGE])
 					raise_picture(A, pic, angles, each, sets)
 				else if (repaint[A])
 					free_view_repaint(repaint[A], pic)
@@ -720,6 +730,10 @@
 			raised_from = centre
 		look_raised(tiles, reach, angles, each)
 		look_doors(angles, each)
+	if (cuts_moved)
+		cuts_moved = FALSE
+		owner.creature_depth_refresh() // the people on what has come or gone
+	cuts_were = null
 	images_seen = owner.images.len
 	floors_up.Cut()
 	swings_done()
@@ -1145,6 +1159,8 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 	var/run = !I
 	if (!I)
 		I = L.creature_depth_picture(owner.creature_depth_top())
+		if (moves_with_storey(L, L.loc, 1))
+			fade_in(I)
 		I.appearance_flags |= PIXEL_SCALE
 		creatures[L] = I
 	else if (owner.view_squash != 1 && lifts[L] != lift_of(L))

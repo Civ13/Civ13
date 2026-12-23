@@ -5,8 +5,8 @@
 // Travel takes it as anyone else would, deposit and all, walks to the shared map
 // edge and over it, hands the bale in at a depot there, brings the receipt back
 // and goes to bed. They use the ordinary crossing (persistence/region_edge.dm),
-// with its refusals. A bale asked for by truck goes with one of the faction's
-// vehicles instead (faction_away_haulage.dm).
+// with its refusals. A bale asked for by truck or by ship goes with one of the
+// faction's vehicles instead (faction_away_haulage.dm, faction_away_sailing.dm).
 //
 // The trip is kept on the body (away_errand) and in its travel record, so the next
 // land, a restart or a later log off carries on with it. What comes next is read
@@ -121,9 +121,11 @@
 			. += side
 
 /// Returns why members cannot be asked to carry contract C, or null when they can.
-/proc/away_travel_order_refusal(obj/craft_contract/abroad/C)
+/proc/away_travel_order_refusal(obj/craft_contract/abroad/C, faction = null)
 	if (!istype(C) || C.state != CONTRACT_OPEN)
 		return "that bale is no longer on offer"
+	if (C.by_ship)
+		return away_ship_order_refusal(C.loc, faction || C.ordered_by, C.dest_region)
 	if (!length(away_travel_sides(C.dest_region)))
 		return "nobody can walk to [C.dest_name] from here"
 	return null
@@ -150,9 +152,9 @@
 		if (Q.z != H.z || storey_of(Q) || !within_leash(Q) || has_failed(Q))
 			continue
 		for (var/obj/craft_contract/abroad/C in Q.abroad_contracts(CONTRACT_OPEN))
-			if (C.ordered_by != H.civilization || away_travel_order_refusal(C) || !away_travel_peer_ready(C.dest_region, C.by_truck) || (C.deposit && !errand_deposit(C)) || errand_claimed(C))
+			if (C.ordered_by != H.civilization || away_travel_order_refusal(C) || !(C.by_ship ? away_ship_peers_ready(C.dest_region) : away_travel_peer_ready(C.dest_region, C.by_truck)) || (C.deposit && !errand_deposit(C)) || errand_claimed(C))
 				continue
-			if (C.by_truck && !find_haul_truck(C))
+			if ((C.by_truck && !find_haul_truck(C)) || (C.by_ship && !find_ship(C)))
 				continue
 			SET_WEAK(errand_offer, C)
 			return TRUE
@@ -177,6 +179,9 @@
 		SET_WEAK(errand_offer, null)
 		haul_cancel()
 		return FALSE
+	if (C.by_ship && !find_ship(C))
+		SET_WEAK(errand_offer, null)
+		return FALSE
 	if (C.by_truck)
 		var/ready = haul_ready(C, Q)
 		if (!ready)
@@ -195,6 +200,7 @@
 		walk_far(get_turf(Q), 1)
 		return TRUE
 	SET_WEAK(errand_offer, null)
+	var/obj/structure/hull_tiller/ship = C.by_ship ? find_ship(C) : null
 	if (!take_offer(C))
 		note_failed(Q)
 		haul_cancel()
@@ -202,6 +208,8 @@
 	H.away_errand = list("contract" = C.contract_id, "seal" = C.seal_code, "origin" = freight_abroad_here(), "dest" = C.dest_region, "turned" = 0, "since" = world.realtime)
 	if (C.by_truck)
 		haul_begin()
+	if (ship)
+		ship_begin(ship, Q)
 	errand_tries = 0
 	log_game("Away travel: [owner]'s character [H.real_name] took freight [C.contract_id] for [C.dest_region] at [Q.x],[Q.y],[Q.z].")
 	return TRUE
@@ -250,13 +258,13 @@
 		return null
 	// Their player was here since and holds neither bale nor receipt: they ended the trip themselves.
 	var/obj/structure/vehicleparts/axis/truck = H.away_errand_truck()
-	if (H.last_played_realtime > H.away_errand["since"] && !H.away_errand_goods() && !length(H.away_errand_aboard(truck)))
+	if (H.last_played_realtime > H.away_errand["since"] && !H.away_errand_goods() && !length(H.away_errand_aboard(truck)) && !length(H.away_errand_on_deck(H.away_errand_ship())))
 		H.away_errand = null
 		return null
 	// Someone in the lobby takes their own arrival (region_travel_offer()).
 	var/pending = H.region_arrival_pending
 	H.region_arrival_pending = FALSE
-	if (!away_body_free(H, owner) || !(away_on_ground(H) || H.away_errand_riding(truck)) || H.inducedSSD && (!away_work_hours() || !H.release_protected_sleep_buckle() || !H.finish_wake_up()))
+	if (!away_body_free(H, owner) || !(away_on_ground(H) || H.away_errand_riding(truck) || H.away_errand_sailing()) || H.inducedSSD && (!away_work_hours() || !H.release_protected_sleep_buckle() || !H.finish_wake_up()))
 		H.region_arrival_pending = pending
 		return null
 	var/datum/agent_character/disconnect/away/W = new
@@ -318,6 +326,10 @@
 		if (!away_travel_allowed(H))
 			E["turned"] = 1
 	var/here = freight_abroad_here()
+	var/obj/structure/hull_tiller/ship = H.away_errand_ship()
+	if (ship)
+		ship_errand(ship, here)
+		return TRUE
 	var/obj/structure/vehicleparts/axis/truck = errand_truck()
 	if (truck && (here in list(E["origin"], E["dest"])))
 		haul_errand(truck, here)
@@ -330,13 +342,15 @@
 	if (here == E["dest"])
 		if (B && !E["turned"])
 			visit_board(nearest_board(), B)
+		else if (E["ship"] && !length(away_travel_sides(E["origin"])))
+			end_errand() // their ship is gone, and no road leads back
 		else
 			go_over(E["origin"])
 		return TRUE
 	if (here != E["origin"])
 		end_errand()
 		return TRUE
-	if (B && !E["turned"])
+	if (B && !E["turned"] && !E["ship"])
 		go_over(E["dest"])
 		return TRUE
 	var/obj/structure/berth/quay/Q = due && errand_tries < AWAY_TRIP_TRIES ? errand_board(due) : null
@@ -387,8 +401,13 @@
 		var/obj/item/freight_bale/B = I
 		earned = B.pay_holder()?.contents.Copy()
 		done = Q.hand_in_bale(H, I)
-	else if (bring_to_hand(I))
-		done = Q.hand_in_receipt(H)
+	else
+		// With several to hand in, one already in hand goes first: the hands may be full.
+		for (var/obj/item/weapon/paper/freight_receipt/R in list(H.get_inactive_hand(), H.get_active_hand()))
+			if (H.away_errand_due(R) && errand_board(R) == Q)
+				I = R
+		if (bring_to_hand(I))
+			done = Q.hand_in_receipt(H)
 	if (!done)
 		note_failed(Q)
 		errand_failed()
@@ -515,7 +534,7 @@
 	var/list/E = H.away_errand
 	if (!length(E))
 		return ""
-	var/hauling = haul_text()
+	var/hauling = haul_text() || ship_text()
 	if (hauling)
 		return hauling
 	var/obj/item/due = H.away_errand_goods()
@@ -601,7 +620,7 @@
 // --- The board's order -------------------------------------------------------------------------
 
 /// Asks the members of H's faction who may travel to carry C, or calls that off. Returns TRUE on success.
-/obj/structure/berth/quay/proc/order_abroad(mob/living/human/H, obj/craft_contract/abroad/C, by_truck = FALSE)
+/obj/structure/berth/quay/proc/order_abroad(mob/living/human/H, obj/craft_contract/abroad/C, by_truck = FALSE, by_ship = FALSE)
 	freight_refusal = ""
 	if (!map.can_manage_stockpiles(H, H.civilization) || !istype(C) || C.loc != src)
 		freight_refusal = "only the leader or an officer with the stockpiles power can ask that"
@@ -609,13 +628,18 @@
 		C.ordered_by = ""
 		return TRUE
 	else
-		freight_refusal = away_travel_order_refusal(C)
+		C.by_ship = by_ship
+		freight_refusal = away_travel_order_refusal(C, H.civilization)
 	if (freight_refusal)
 		return FALSE
 	C.ordered_by = H.civilization
-	C.by_truck = by_truck
-	log_game("[key_name(H)] asked [H.civilization]'s away members to carry freight [C.contract_id] to [C.dest_region][by_truck ? " by truck" : ""].")
+	C.by_truck = by_truck && !by_ship
+	log_game("[key_name(H)] asked [H.civilization]'s away members to carry freight [C.contract_id] to [C.dest_region][C.way_text()].")
 	return TRUE
+
+/// How C is to be carried, for the end of a sentence.
+/obj/craft_contract/abroad/proc/way_text()
+	return by_ship ? " by ship" : (by_truck ? " by truck" : "")
 
 #undef AWAY_TRIP_LEG
 #undef AWAY_TRIP_LEG_REACH

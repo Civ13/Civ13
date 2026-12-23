@@ -275,6 +275,11 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 		vessel.set_speed(VESSEL_SPEED_STOP)
 		vessel.set_anchor(TRUE)
 
+/// Returns TRUE when quay Q is near enough to make for its berth.
+/datum/craft/proc/dock_in_reach(obj/structure/berth/quay/Q)
+	var/turf/here = centre()
+	return here && istype(Q) && !QDELETED(Q) && Q.z == here.z && get_dist(here, Q) <= QUAY_DOCK_RANGE
+
 // Asks a mooring post for its berth. TRUE when she has it and is sliding in;
 // FALSE with last_refusal set when she cannot.
 /// Orders the craft to dock at quay Q. Returns FALSE and records the refusal if she cannot.
