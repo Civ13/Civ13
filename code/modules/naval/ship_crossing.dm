@@ -555,7 +555,8 @@
 				blocking |= SL
 				continue
 			// How her sail is carried and whether it is torn go with her (hull_rigging.dm).
-			entries += list(list("s", "[SL.type]", SL.dir, SL.sails ? 1 : 0, SL.broken ? 1 : 0, SL.canvas, SL.torn ? 1 : 0, round(SL.chafe, 0.01)))
+			// A nest built on a plain mast crosses as a mast with one.
+			entries += list(list("s", "[SL.crows_nest ? /obj/structure/vehicleparts/movement/sail/crows_nest : SL.type]", SL.dir, SL.sails ? 1 : 0, SL.broken ? 1 : 0, SL.canvas, SL.torn ? 1 : 0, round(SL.chafe, 0.01)))
 			continue
 		if (sea_crossing_bench_ok(M.type))
 			entries += list(list("o", "[M.type]", M.dir))

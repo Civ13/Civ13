@@ -120,6 +120,8 @@ var/fs_runtime_error = FALSE
 	if (!fs_check(isnull(why) && boat.masts.len == 1 && wheel.ship == boat, "the Teal is assembled with her mast and wheel ([why])"))
 		return
 	mast.sails_on = TRUE
+	mast.crows_nest = TRUE
+	mast.update_icon()
 	mast.canvas = 60
 	boat.anchor = FALSE
 	var/obj/structure/closet/crate/crate = new(locate(7, 6, 1))
@@ -139,6 +141,7 @@ var/fs_runtime_error = FALSE
 	if (teal)
 		var/obj/structure/vehicleparts/movement/sail/mast2 = teal.masts.len ? teal.masts[1] : null
 		fs_check(mast2 && mast2.sails && mast2.sails.loc == mast2 && mast2.sails_on && mast2.canvas == 60 && mast2.axis == teal, "her mast comes back rigged, sail set and canvas worn as it was")
+		fs_check(mast2 && mast2.crows_nest && mast2.icon == 'icons/obj/vehicles/ship_mast_nest.dmi', "with the crow's nest built on it")
 		var/obj/structure/vehicleparts/shipwheel/wheel2 = teal.ship_wheel()
 		fs_check(wheel2 && wheel2.ship == teal && teal.name == "Teal" && !teal.anchor, "her wheel steers her again and she keeps her name and raised anchor")
 		var/obj/structure/closet/crate/crate2 = locate() in range(4, get_turf(teal))

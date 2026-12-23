@@ -77,7 +77,7 @@
 		if (extraction_vehicle_ship_path(path)) fields |= "anchor"
 		if (ispath(path, /obj/structure/vehicleparts/axis/ship/submarine)) fields |= list("submerged", "hull_class", "stripe_color", "battery", "floodlights", "hull_rating", "hull_leaks", "air_bank")
 		if (ispath(path, /obj/structure/vehicleparts/shipwheel)) fields |= list("sails_on", "reversed")
-		if (ispath(path, /obj/structure/vehicleparts/movement/sail)) fields |= list("sails_on", "canvas", "torn", "chafe", "aback")
+		if (ispath(path, /obj/structure/vehicleparts/movement/sail)) fields |= list("sails_on", "canvas", "torn", "chafe", "aback", "crows_nest")
 		// Aircraft maintenance (aircraft_maintenance.dm).
 		if (ispath(path, /obj/structure/vehicleparts/frame/car/aircraft)) fields |= list("blade_condition", "canopy_cracked")
 		return fields
@@ -88,6 +88,7 @@
 		if (ispath(path, /obj/structure/vehicleparts/axis)) fields += list("battery_charge", "hand_built", "vehicle_sheet_code")
 		if (ispath(path, /obj/structure/vehicleparts/frame)) fields += "headlight"
 		if (ispath(path, /obj/structure/vehicleparts/movement)) fields += list("condition", "upgrade")
+		if (ispath(path, /obj/structure/vehicleparts/movement/sail)) fields += "crows_nest"
 		if (ispath(path, /obj/structure/vehicleparts/frame/car/aircraft)) fields += list("blade_condition", "canopy_cracked")
 		return fields
 	proc/references(path)

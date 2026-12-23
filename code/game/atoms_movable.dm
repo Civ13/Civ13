@@ -315,7 +315,7 @@
 	else if (isobj(hit_atom))
 		var/obj/O = hit_atom
 		if (!O.anchored)
-			step(O, last_move)
+			shove_step(O, last_move)
 		O.hitby(src,speed)
 
 	else if (isturf(hit_atom))
