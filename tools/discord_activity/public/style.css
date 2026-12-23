@@ -45,10 +45,11 @@ input:focus-visible { outline: 2px solid #ffd985; outline-offset: 1px; }
 #hands { display: flex; gap: 10px; padding: 0 8px 8px; }
 #pad { display: none; }
 #acts { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); align-content: start; gap: 4px; }
-#acts button { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; min-height: 30px; padding: 0 6px; font-size: 13px; }
+#acts button { display: flex; align-items: center; justify-content: space-between; gap: 2px; min-width: 0; min-height: 30px; padding: 0 6px; font-size: 13px; }
 #acts button[aria-pressed="true"] { color: #211c16; background: #d9b45b; border-color: #ffd985; font-weight: 600; }
 #all { grid-column: span 2; }
 #more { display: none !important; }
+#acts kbd { letter-spacing: -.4px; }
 kbd { flex: none; font: 600 11px/1 system-ui, sans-serif; color: #c5b48e; white-space: nowrap; }
 [aria-pressed="true"] > kbd { color: #211c16; }
 #open-top { display: none; }
