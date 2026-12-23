@@ -65,6 +65,13 @@ class PlayerTutorialSourceTests(unittest.TestCase):
         source = read(TUTORIAL)
         self.assertIn('return map && (map.civilizations || map.nomads)', source)
 
+    def test_outbreak_lessons_are_hooked_where_the_player_does_them(self):
+        self.assertIn('tutorial_event_for(usr, "dead_house")', read('code/modules/streamed_ground/ground_loot.dm'))
+        self.assertIn('tutorial_event_for(killer, "dead_one")', read('code/modules/outbreak/walker_attack.dm'))
+        self.assertIn('tutorial_event_for(by, "dead_noise")', read('code/modules/outbreak/the_dead.dm'))
+        for lesson in ('dead_house', 'dead_one', 'dead_noise'):
+            self.assertIn('if ("%s")' % lesson, read('code/modules/outbreak/lessons.dm'))
+
     def test_practice_body_is_skipped(self):
         source = read(TUTORIAL)
         login = source[source.index('/client/proc/tutorial_login('):]

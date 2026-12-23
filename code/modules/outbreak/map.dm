@@ -37,6 +37,13 @@
 	streamed_height = OUTBREAK_CELL * OUTBREAK_CELLS
 	streamed_source = /datum/ground_source/outbreak
 
+/// A scenario is thrown away with its round.
+/obj/map_metadata/nomads/outbreak/keeps_own_records()
+	return streamed_ground && !streamed_fresh
+
+/obj/map_metadata/nomads/outbreak/write_own_records()
+	return outbreak().write_all() + streamed_ground.write_all()
+
 /obj/map_metadata/nomads/outbreak/update_win_condition()
 	return FALSE
 

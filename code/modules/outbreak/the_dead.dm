@@ -230,6 +230,26 @@
 	Z.set_pose(WALKER_DOWN, 15)
 	Z.visible_message(SPAN_DANGER("[Z] falls out of \the [O]!"))
 
+/// Brings one of the dead near H when none stands there, out of sight, and sends it their way. Returns it, or null.
+/datum/outbreak_dead/proc/bring_one(mob/living/human/H)
+	var/turf/T = get_turf(H)
+	if (still || !T || T.z != streamed_ground.z)
+		return null
+	for (var/atom/Z as anything in walkers)
+		if (get_dist(Z, H) <= DEAD_UNSEEN + 5)
+			return null
+	for (var/attempt in 1 to 60)
+		var/turf/spot = locate(T.x + rand(-DEAD_UNSEEN - 5, DEAD_UNSEEN + 5), T.y + rand(-DEAD_UNSEEN - 5, DEAD_UNSEEN + 5), T.z)
+		// In the open: one shut in a room would never get here.
+		if (!spot || istype(spot.loc, /area/caribbean/outbreak/indoors) || !unseen(spot) || world_state.turf_blocked(spot))
+			continue
+		var/mob/living/simple_animal/hostile/human/zombie/walker/Z = make(spot)
+		Z.pose = WALKER_STANDING
+		Z.draw_pose()
+		Z.hear(T, DEAD_NEAR)
+		return Z
+	return null
+
 // ---------------------------------------------------------------- noise
 
 /// Lets the dead within reach tiles of T hear something. by is who made it, whom they do not mistake for one of their own.
@@ -238,6 +258,8 @@
 		return
 	note_noise(T, reach)
 	world_state.note_loud(T, reach)
+	if (reach >= LESSON_LOUD && ismob(by))
+		tutorial_event_for(by, "dead_noise") // lessons.dm
 	var/ears = 1
 	switch (world_state.settings.hearing)
 		if ("poor")

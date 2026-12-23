@@ -1,9 +1,8 @@
 # Outbreak
 
 A persistent survival mode after an outbreak: one shared county of towns, villages, farms and woods, 16,320 x 16,320
-tiles on one z level. Everybody plays in the same world, and it goes on over restarts. It is being built in parts; what
-is here now is the county, its towns, the dead, loot and homes, survivors, cars and the decline of the county, and the
-saving of all of it. The map is not in the vote or the launcher.
+tiles on one z level. Everybody plays in the same world, and it goes on over restarts. The
+map is not in the vote: it runs on a [server of its own](#a-server-of-its-own).
 
 The code is in `code/modules/outbreak/`, its settings in `code/__defines/outbreak.dm`, its map marker in
 `maps/outbreak/outbreak.dmm`, its probe in `tests/outbreak/`. The ground is [streamed](streamed-ground.md): it exists
@@ -220,10 +219,35 @@ hours each, counted on the real clock. Systems keep their state in `map_saves/ou
 `record()` and a `read()` that `world_record.dm` calls. A file is written as `.new` first; a damaged one is set aside
 as `.bad`. A restart writes the ground, the people and the world, and says so when it could not.
 
+## A server of its own
+
+`shard_group.py add-outbreak [--port N] [--apply]` sets it up beside a main world, the way `add-station` does for the
+[persistent station](persistent-station.md#hosting): a group file `outbreak.json` with one region of the kind
+`OUTBREAK`, its folder beside the main group's root, the first free port from 1921, stopped until somebody starts it.
+
+- The group has `persistent: false`: no world save, no checkpoints, no daily maintenance. `check_group()` refuses an
+  `OUTBREAK` region in any other kind of group, or beside other regions.
+- The world starts its round by itself, without a countdown, and never sleeps.
+- Before the host ends it, it sends `write_records` (`nomads_lifecycle.dm`). The world warns its players, writes the
+  ground, the people and its own state (`write_own_records()`), and reports `own_records` as "written", "failed" or
+  "called off" in its status. The host ends the process only on "written"; otherwise the stop fails and the world stays
+  up. Then it copies `map_saves` to its backups.
+- An update waits until the county has been empty for `update_quiet_minutes`, and restarts it in place. There is no
+  standby world: two worlds must never write the same records.
+- It needs about 2.5 GB of memory. On Linux it was ready within three minutes of the start command, compile included.
+
+A map that writes its own records in the same way answers `keeps_own_records()` and `write_own_records()`
+(`code/modules/persistence/own_records.dm`).
+
+## The first lessons
+
+`lessons.dm` adds three steps to the [player tutorial](player-tutorial.md#lessons-of-a-map): get into a house, put down
+one of the dead that comes alone, and make a noise and see what it brings. Scenarios have none.
+
 ## Tests
 
     python3 tests/outbreak/run.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
 
 `county` checks the towns, roads and starting places and that untouched ground writes nothing; `people` checks leaving,
-returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `survivors` checks trades, condition, sleep, books, clothes and salvage; `ways_out` checks that furniture shuts off no part of a building (`open_ways()`); `pumps` checks petrol pumps; `making` checks that common crafts are open to anybody; `decline` checks power, water, generators, growth, fire, weather and events; `cars` checks the county's cars, keys, driving, alarms and that they come back; `hits` checks what a vehicle does to who it hits; `country` checks farms, wild animals, tracks and foraging; `camping` checks trailers and tents; `yard` checks alarms, planter boxes, weeds and slugs, a fish on the line, mannequins and bodies that age; `rules` checks engines, exhausts, manuals, presets, music and fights over a safehouse; `seasons` checks the year; `scenarios` checks all eight scenarios and `one_day` plays one as a round on its own map (run it alone); `highway` drives along the longest stretch of highway and measures the speed. `look`, `look_cars`, `look_walls`, `look_country`, `look_yard`, `look_scenarios` and `look_trades` are for a real client: they wait for a player and turn the tilted view. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
+returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `lessons` checks the tutorial's lessons, `survivors` checks trades, condition, sleep, books, clothes and salvage; `ways_out` checks that furniture shuts off no part of a building (`open_ways()`); `pumps` checks petrol pumps; `making` checks that common crafts are open to anybody; `decline` checks power, water, generators, growth, fire, weather and events; `cars` checks the county's cars, keys, driving, alarms and that they come back; `hits` checks what a vehicle does to who it hits; `country` checks farms, wild animals, tracks and foraging; `camping` checks trailers and tents; `yard` checks alarms, planter boxes, weeds and slugs, a fish on the line, mannequins and bodies that age; `rules` checks engines, exhausts, manuals, presets, music and fights over a safehouse; `seasons` checks the year; `scenarios` checks all eight scenarios and `one_day` plays one as a round on its own map (run it alone); `highway` drives along the longest stretch of highway and measures the speed. `look`, `look_cars`, `look_walls`, `look_country`, `look_yard`, `look_scenarios` and `look_trades` are for a real client: they wait for a player and turn the tilted view. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
 --params draw=1` also writes the middle town as letters.
