@@ -128,6 +128,7 @@ class FakeHost:
 
 
 class FakeEffects:
+    compiler = execute.PINNED_BYOND_B
     def __init__(self, cache, timeout_role=None, stale_reader=False, wrong_generation=False):
         self.cache, self.timeout_role, self.stale_reader = cache, timeout_role, stale_reader
         self.calls, self.active, self.now = [], False, 0
@@ -158,7 +159,7 @@ class FakeEffects:
         self.calls.append(('compile', str(cwd)))
         for suffix in ('dmb', 'rsc'):
             (cwd / ('representative.' + suffix)).write_bytes(('fake ' + str(cwd) + suffix).encode())
-        return b'516.1681\n0 errors, 0 warnings\n'
+        return b'DM compiler version ' + self.compiler + b'\n0 errors, 0 warnings\n'
     def phase(self, game, commit, packet, helper_data, deadline, body, role):
         if self.active:
             raise AssertionError('overlapping fake daemons')
@@ -652,6 +653,15 @@ class ExecutorTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'writer boot'):
                 execute.execute(self.repo, packet, FakeEffects(self.cache, stale_reader=True))
             self.assertFalse((Path(packet['output']) / 'result.json').exists())
+
+    def test_other_compiler_build_refuses_before_any_daemon(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            packet = allocation(Path(temporary))
+            effect = FakeEffects(self.cache)
+            effect.compiler = b'516.1681'
+            with self.assertRaisesRegex(RuntimeError, 'Pinned compiler'):
+                execute.execute(self.repo, packet, effect)
+            self.assertFalse([call for call in effect.calls if call[0] not in ('export', 'compile', 'allocated_port_only')])
 
     def test_wrong_native_reader_generation_refuses_with_seed_preserved(self):
         with tempfile.TemporaryDirectory() as temporary:
