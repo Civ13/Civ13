@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Draw the big stage gear from sixteen sides for the 2.5D view: drum kit, keyboard, DJ decks, hanging speakers, truss tower.
+"""Draw the big stage gear from every side for the 2.5D view: drum kit, keyboard, DJ decks, hanging speakers, truss tower.
 
-The models are built and drawn as create_solid_models.py explains, in a larger frame: 128 x 128, the middle
-of the tile's floor 64 pixels across and 40 up. Each stands where its flat picture does, pixel offset included.
+The models are built and drawn as create_solid_models.py explains, in two sheets: concert_tilt.dmi, and for what
+reaches farther than a tile concert_tilt_wide.dmi. Each stands where its flat picture does, pixel offset included.
 
-  python3 tests/sprites/create_concert_solids.py            write icons/obj/concert_tilt.dmi
-  python3 tests/sprites/create_concert_solids.py --check    compare with it
+  python3 tests/sprites/create_concert_solids.py            write both in icons/obj/
+  python3 tests/sprites/create_concert_solids.py --check    compare with them
 """
 import argparse
 import sys
@@ -13,8 +13,11 @@ import sys
 from create_concert import CABLES, GELS, MICS
 from create_solid_models import CASE, DARK, INK, ROOT, STEEL, Picture, Solid, dmi_bytes
 
-SHEET = ROOT / "icons/obj/concert_tilt.dmi"
-SIZE, FOOT = 128, 40
+#: the size of a picture in each sheet, how far up it the middle of the tile's floor is, and what is in it (None: all the rest)
+SHEETS = {
+    ROOT / "icons/obj/concert_tilt_wide.dmi": ((104, 96), 32, ("drum_kit", "stage_keyboard", "dj_decks", "sound_desk", "light_desk")),
+    ROOT / "icons/obj/concert_tilt.dmi": ((48, 112), 16, None),
+}
 SHELL, HOOP, SKIN, RIM, BRASS = (132, 42, 60), (172, 68, 86), (208, 204, 196), (172, 168, 162), (182, 148, 66)
 
 
@@ -251,13 +254,15 @@ THINGS = {
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--check", action="store_true", help="only compare with the sheet")
+    parser.add_argument("--check", action="store_true", help="only compare with the sheets")
     args = parser.parse_args()
-    drawn = dmi_bytes(SIZE, {name: build().views(SIZE, FOOT) for name, build in THINGS.items()})
-    if not args.check:
-        SHEET.write_bytes(drawn)
-    elif not SHEET.is_file() or SHEET.read_bytes() != drawn:
-        sys.exit(f"{SHEET.name} is out of date: run tests/sprites/create_concert_solids.py")
+    left = dict(THINGS)
+    for sheet, (size, foot, names) in SHEETS.items():
+        drawn = dmi_bytes(size, {name: left.pop(name)().views(size, foot) for name in names or list(left)})
+        if not args.check:
+            sheet.write_bytes(drawn)
+        elif not sheet.is_file() or sheet.read_bytes() != drawn:
+            sys.exit(f"{sheet.name} is out of date: run tests/sprites/create_concert_solids.py")
 
 
 if __name__ == "__main__":

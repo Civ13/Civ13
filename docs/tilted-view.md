@@ -54,11 +54,13 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   crates look the same from behind and racks are open on both sides. A new model with a front and no directions is listed in
   `tilt_one_front()`.
 - A structure that runs on from tile to tile, such as a truss or a video wall, sets `tilt_shape = TILT_SHAPE_OWN` and lists its
-  own upright and flat faces in `tilt_faces()`. They meet at every bearing; pictures from sixteen sides show steps between tiles.
-- Things that flat faces don't suit, such as barrels and toilets, have sixteen pictures from all round (`models.dm`,
+  own upright and flat faces in `tilt_faces()`. They meet at every bearing; pictures from every side show steps between tiles.
+- Things that flat faces don't suit, such as barrels and toilets, have pictures from all round (`models.dm`,
   `icons/effects/tilt_models.dmi`), and the one that suits the bearing is shown. A structure defined elsewhere sets `tilt_icon`
   and `tilt_state`. `tests/sprites/create_solid_models.py` draws them from solid models coloured by the 2D pictures. A thing
   with neither faces the viewer.
+- Each model has 16, 32 or 64 such pictures, so that no part of it moves over 3 pixels from one to the next. The game counts
+  them (`tilt_model_sides()`). A step of a turn is up to 15 degrees, so `run_model()` cuts it in parts and shows each picture.
 - Chairs have such pictures too, named after the state of their 2D one. `tilt_look()` says which suits a chair as it is now, and
   `tilt_colour()` gives it the colour of its material or padding. Seen from behind, a chair is drawn over whoever sits in it
   (`standing_layer()`). A new kind of chair needs a model in `SEATS` in `create_solid_models.py`; until then it is a flat seat
