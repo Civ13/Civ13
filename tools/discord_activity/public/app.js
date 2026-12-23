@@ -3,6 +3,7 @@
 import { Painter, unpack } from './paint.js';
 import { showPlanners, hidePlanners } from './planners.js';
 import { connect, hear, isPlaying, join, openSetup, quiet, start, stop } from './play.js';
+import { spare } from './keys.js';
 import { startVerify } from './verify.js';
 import { asDump, Scene, TILES, VIEW } from './scene.js';
 
@@ -26,7 +27,8 @@ function browse(url) {
 
 // --- Drawing -----------------------------------------------------------------------------
 
-const scene = new Scene();
+const coarse = matchMedia('(pointer: coarse)');
+const scene = new Scene(name => coarse.matches && spare(name));
 let painter = null, drawer = null, news = [], changed = false;
 try { painter = new Painter(canvas); painter.onRestored = () => { for (const sprite of scene.sprites.values()) painter.add(sprite); changed = true; }; }
 catch {

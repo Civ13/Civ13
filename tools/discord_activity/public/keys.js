@@ -34,6 +34,28 @@ export const ACTIONS = [
   ['secondary attack', '', 'u', 'Kick, jump or bite with middle click', 'Fighting'],
 ].map(([id, name, key, does, group]) => ({ id, name, key, does, group }));
 
+/** The buttons of a phone, one row for each time More is pressed. */
+export const PHONE = [
+  ['help', 'disarm', 'grab', 'harm', 'use', 'swap', 'drop', 'throw', 'run', 'bag', 'equip'],
+  ['crouch', 'prone', 'sprint', 'buckle', 'belt', 'pockets', 'craft', 'unpull', 'resist', 'commands'],
+  ['aim', 'holster', 'face', 'mode', 'tactic', 'secondary attack', 'combat stance', 'other'],
+];
+/** Names for the ones that have no button beside a keyboard. */
+export const PHONE_NAMES = { sprint: 'Sprint', buckle: 'Sit', other: 'Second use', face: 'Face', mode: 'Dodge', tactic: 'Charge', 'secondary attack': 'Kick', 'combat stance': 'Stance' };
+/** What a button says while the game shows this picture on its own. */
+const STATES = { dodge: 'Dodge', parry: 'Parry', charge: 'Charge', aim: 'Focus', rush: 'Rush', defend: 'Defend', kick: 'Kick', jump: 'Jump', bite: 'Bite' };
+
+const COVERED = {
+  help: 'help', disarm: 'disarm', grab: 'grab', harm: 'harm', intent: 'help', throw: 'throw', drop: 'drop', equip: 'equip', craft: 'craft', resist: 'resist', pull: 'unpull', 'swap hand': 'swap',
+  m_intent: 'run', stance: 'crouch', 'toggle gun mode': 'aim', fixeye: 'face', mode: 'mode', tactic: 'tactic', 'secondary attack': 'secondary attack', 'combat stance': 'combat stance',
+};
+/** The phone button that does the same as this part of the game's overlay, or undefined. */
+export const covering = name => Object.hasOwn(COVERED, name.split(': ')[0]) ? COVERED[name.split(': ')[0]] : undefined;
+/** Whether a phone leaves this part out: it has the button itself, or pressing it would do nothing. */
+export const spare = name => covering(name) !== undefined || name === 'tap step' || / \(no way (up|down) here\)$/.test(name);
+/** What the phone button says for the overlay's `name` and picture, where that tells more than its own name. */
+export const saying = (name, picture) => name.startsWith('combat stance: ') ? `Stance: ${name.slice(15)}` : ['mode', 'tactic', 'secondary attack'].includes(name) ? STATES[picture] : undefined;
+
 /** Keys of the page itself: they open something here and send nothing. */
 export const PAGE = [
   ['say', 't', 'Say', 'Talking'], ['emote', 'f3', 'Emote', 'Talking'], ['command', '/', 'Type a command', 'Talking'], ['chat', 'enter', 'Write in the chat', 'Talking'],

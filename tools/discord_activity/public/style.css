@@ -46,6 +46,7 @@ input:focus-visible { outline: 2px solid #ffd985; outline-offset: 1px; }
 #pad { display: none; }
 #acts { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); align-content: start; gap: 4px; }
 #acts button { display: flex; align-items: center; justify-content: space-between; gap: 2px; min-width: 0; min-height: 30px; padding: 0 6px; font-size: 13px; }
+#acts .extra { display: none; }
 #acts button[aria-pressed="true"] { color: #211c16; background: #d9b45b; border-color: #ffd985; font-weight: 600; }
 #all { grid-column: span 2; }
 #more { display: none !important; }
@@ -69,7 +70,11 @@ kbd { flex: none; font: 600 11px/1 system-ui, sans-serif; color: #c5b48e; white-
   #more { display: flex !important; }
   #acts { grid-template-columns: repeat(4, 1fr); touch-action: manipulation; }
   #acts button { justify-content: center; min-height: 46px; padding: 0 2px; font-size: 12px; }
-  #acts:not(.second) .later, #acts.second button:not(.later, #more) { display: none; }
+  #acts button { order: var(--at); }
+  #acts :is(.page0, .page1, .page2) { display: none; }
+  #acts[data-page="0"] .page0, #acts[data-page="1"] .page1, #acts[data-page="2"] .page2 { display: flex; }
+  #acts #more { order: 99; }
+  #acts [data-press="combat stance"] { grid-column: span 2; }
   .playing #open-top { display: block; place-self: start; z-index: 2; width: 44px; min-height: 44px; margin: 6px; padding: 0; font-size: 20px; }
   .playing.top-open:not(.planning) header { top: calc(var(--edge) + 56px); left: 6px; right: auto; bottom: auto; }
 }
