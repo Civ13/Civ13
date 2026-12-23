@@ -401,26 +401,31 @@ var/global/datum/ground_probe/ground_probe = new
 	text = file2text(G.square_file(20, 20))
 	check(findtext(text, "early arrival") && findtext(text, "late arrival"), "what came before anyone was near is written down")
 
-	// One thing goes and another takes its place, before and after someone comes near.
-	for (var/near in list(FALSE, TRUE))
+	// A thing goes, and another takes its place or none does, before and after someone comes near.
+	for (var/round in 0 to 3)
+		var/near = round & 1
+		var/swap = round & 2
 		fdel(G.square_file(20, 20))
 		G.load_square(20, 20, TRUE)
 		half = G.square_at(650, 650)
 		var/obj/native = null
-		for (var/turf/spot as anything in block(half.left(), half.bottom(), 1, half.left() + 31, half.bottom() + 31, 1))
-			for (var/obj/O in spot)
+		for (var/turf/ground as anything in block(half.left(), half.bottom(), 1, half.left() + 31, half.bottom() + 31, 1))
+			for (var/obj/O in ground)
 				if (!ground_ignores(O))
 					native = O
 		var/turf/place = native.loc
 		qdel(native)
-		var/obj/item/weapon/paper/instead = new(null)
-		instead.name = "taking its place"
-		instead.forceMove(place)
-		check(G.count_things(half) == half.things, "as many things as before")
+		var/spot = "\"[(place.y - half.bottom()) * GROUND_SQUARE + place.x - half.left() + 1]\":"
+		if (swap)
+			var/obj/item/weapon/paper/instead = new(null)
+			instead.name = "taking its place"
+			instead.forceMove(place)
+			check(G.count_things(half) == half.things, "as many things as before")
 		if (near)
 			G.print_square(half)
 		G.unload_square(half)
-		check(findtext(file2text(G.square_file(20, 20)), "taking its place"), "what took a thing's place is written down ([near ? "someone near" : "nobody near"])")
+		text = file2text(G.square_file(20, 20))
+		check(findtext(text, spot) && !findtext(text, "taking its place") == !swap, "a tile whose thing is gone[swap ? " and replaced" : ""] is written down ([near ? "someone near" : "nobody near"])")
 
 	// The world stops while a square is half made.
 	while (world.tick_usage < GROUND_TICK_SHARE + 5)

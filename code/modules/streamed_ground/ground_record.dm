@@ -145,13 +145,17 @@ var/global/list/ground_turf_defaults = list()
 		text += json_encode(record["v"])
 	return length(text) > 200 ? md5(text) : (text || null)
 
-/// Notes what the seed made on S, before anyone near can change it. A tile that something came to or left since gets no note, so it counts as changed.
+/// Notes what the seed made on S, before anyone near can change it. A tile that something came to or left since is noted as changed.
 /datum/streamed_ground/proc/print_square(datum/ground_square/S)
 	S.prints = list()
 	var/index = 0
 	for (var/turf/T as anything in block(S.left(), S.bottom(), z, S.left() + GROUND_SQUARE - 1, S.bottom() + GROUND_SQUARE - 1, z))
 		index++
-		if ((T.contents.len || ground_turf_compared(T)) && !S.saved["[index]"] && (!S.made || tile_refs(T) == S.made["[index]"]))
+		if (S.saved["[index]"])
+			continue
+		if (S.made && tile_refs(T) != S.made["[index]"])
+			S.prints["[index]"] = "changed" // no print reads so
+		else if (T.contents.len || ground_turf_compared(T))
 			var/print = tile_print(T)
 			if (print)
 				S.prints["[index]"] = print

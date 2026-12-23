@@ -4856,7 +4856,7 @@
 "/datum/streamed_ground:note_unprinted": ["", "Notes what stands on the squares people have come close to: those they are about to step on now, one more of the others each time."],
 "/datum/streamed_ground:pause": ["datum/ground_square/S", "Gives the tick back when the loader has had its share, unless square S is needed at once."],
 "/datum/streamed_ground:place_tile": ["datum/ground_square/S, x, y", "Makes the tile at x, y with its area and what the seed puts on it. A tile with a record gets its things later."],
-"/datum/streamed_ground:print_square": ["datum/ground_square/S", "Notes what the seed made on S, before anyone near can change it. A tile that something came to or left since gets no note, so it counts as changed."],
+"/datum/streamed_ground:print_square": ["datum/ground_square/S", "Notes what the seed made on S, before anyone near can change it. A tile that something came to or left since is noted as changed."],
 "/datum/streamed_ground:read_map_record": ["source_path", "Reads the map's seed, or writes it down with what the map is on the first start. Returns FALSE when the saved ground is another map's."],
 "/datum/streamed_ground:read_square": ["datum/ground_square/S", "Returns the tiles written down for S as number -> record. A file cut short by a crash has its copy beside it."],
 "/datum/streamed_ground:read_tile": ["datum/ground_square/S, turf/T, index, list/tiles, list/seen, leaving", "Reads tile index of S into tiles, unless it is still what the seed makes there. Returns FALSE when S is leaving and it cannot be written."],
