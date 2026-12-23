@@ -2450,7 +2450,9 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 			n++
 	new /obj/structure/bed/bedroll/cloth(locate(open.x + 4, open.y - 2, 1))
 	new /obj/structure/tent(locate(open.x + 4, open.y - 2, 1))
-	new /obj/structure/bed/bedroll/cloth(locate(open.x + 4, open.y - 4, 1))
+	for (var/turf/T in list(locate(open.x + 5, open.y, 1), locate(open.x + 6, open.y, 1), locate(open.x + 5, open.y - 1, 1), locate(open.x + 6, open.y - 1, 1)))
+		new /obj/structure/tent(T)
+	survivor("probecamper", locate(open.x + 5, open.y, 1))
 	n = 0
 	for (var/path in list(/mob/living/simple_animal/deer/male, /mob/living/simple_animal/hostile/fox, /mob/living/simple_animal/hostile/bear/boar/black, /mob/living/simple_animal/rabbit, /mob/living/simple_animal/turkey_m))
 		var/mob/living/simple_animal/A = new path(locate(open.x - 6 + n * 2, open.y + 2, 1))

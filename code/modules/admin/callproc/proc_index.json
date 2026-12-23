@@ -16235,6 +16235,7 @@
 "/obj/structure/telex:telex_station_label": ["", "Returns the station name of this telex, or UNNAMED."],
 "/obj/structure/tent:fold_allowed": ["mob/user, turf/site, datum/save_epoch", "Returns TRUE when user may fold the tent at site, refusing if another roof is present."],
 "/obj/structure/tent:fold_up": ["mob/user", "Folds the tent up into an item for user, restoring the area below."],
+"/obj/structure/tent:tilt_faces": ["", "On a tilted screen: the cloth, held up by poles where no other canopy joins it."],
 "/obj/structure/toilet/outhouse:dump_contents": ["", "Moves everything stored in the outhouse back onto its tile."],
 "/obj/structure/toilet/outhouse:store_mobs": ["var/stored_units", "Moves mobs on the outhouse tile inside, up to its capacity, given stored_units already inside."],
 "/obj/structure/toilet:dig_night_soil": ["obj/item/I, mob/living/user", "Digs night soil out of the pit using shovel I for user."],
