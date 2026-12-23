@@ -1,6 +1,7 @@
 # Isolated native HUD investigation
 
-This opt-in probe targets reviewed master source `75890d883190355e430f9958fd102864ee88429a`.
+This opt-in probe was first reviewed against `75890d883190355e430f9958fd102864ee88429a`
+and now runs on the checked-out source while the HUD procs it relies on keep that behaviour.
 It uses real human constructors/organs, `create_HUDtech`, native damage-overlay
 objects/appearances and the production human HUD processing loop. Three uniquely
 tagged health-entry exceptions compare unchanged ordering with a test-only reordered
@@ -43,14 +44,15 @@ configuration, saves, credentials, player connection or network settings are use
 
 Headless appearance assertions cannot establish connected-client rendering,
 reconnection, original incident causality, winter lighting or production recovery.
-The CI job runs `ci.py` with pinned BYOND 516.1681 when this new suite is selected,
+The CI job runs `ci.py` with the BYOND build in `tools/byond/version.json` when this new suite is selected,
 or when extensive regressions are explicitly requested. It compiles and executes
 the actual probe with temporary config/storage, retained evidence and bounded
 subprocess timeouts. This Linux CI path is separate from the Windows exact-packet
 grant runner above; it does not claim Windows Job resource containment.
 
 `python3 tests/hud_visual/ci.py --prepare-only --output <fresh-directory>` checks
-source pins and prepares inputs without native tools. Native execution requires
-`--byond-bin <516.1681-bin>`. CI preserves logs and per-assertion records.
+that the HUD procs still work the way the probe assumes (`check_inputs` in `run.py`)
+and prepares inputs without native tools. Native execution requires
+`--byond-bin <pinned-bin>`. CI preserves logs and per-assertion records.
 The native fixture now also asserts its unrelated-appearance snapshot is nonempty,
 so a typed-loop regression cannot silently weaken the preservation oracle.

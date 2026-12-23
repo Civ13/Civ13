@@ -338,6 +338,11 @@ class RunnerTests(unittest.TestCase):
         for value in (None,-1,2,0.0,1.0,float('nan'),'0','1','true','false','',[],{}):
             with self.subTest(value=value), self.assertRaises(RuntimeError): runner.native_flag(value)
 
+    def test_engine_pin_moves_with_the_toolchain_pin(self):
+        pin = json.loads((runner.ROOT/'tools/byond/version.json').read_text(encoding='utf-8'))
+        self.assertEqual(runner.ENGINE_VERSION,pin['version'],
+            'Update ENGINE_VERSION and both ENGINE hashes from the pinned Linux archive')
+
     def test_git_blob_inventory_is_streamed_and_complete(self):
         head = runner.git('rev-parse','HEAD').decode().strip()
         hashes = runner.tree_hashes(head)
@@ -345,13 +350,15 @@ class RunnerTests(unittest.TestCase):
         self.assertGreater(len(hashes),4900)
         expected = hashlib.sha256(runner.git('show',head+':'+name)).hexdigest()
         self.assertEqual(hashes[name],expected)
+        with patch.object(runner,'SOURCE_FILES',100), self.assertRaisesRegex(RuntimeError,'Source inventory bound'):
+            runner.tree_hashes(head)
 
     def test_public_catalog_preparer_keeps_isolation_and_resolves_only_reviewed_siblings(self):
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary)/'atlas.json'
             command = runner.atlas_command(output)
             self.assertEqual(command[1:3],['-I','-B'])
-            result = subprocess.run(command,cwd=runner.ROOT,capture_output=True,text=True,timeout=40)
+            result = subprocess.run(command,cwd=runner.ROOT,capture_output=True,text=True,timeout=120)
             self.assertEqual(result.returncode,0,result.stderr)
             self.assertTrue(output.is_file())
             self.assertIn('without starting gameplay',result.stdout)

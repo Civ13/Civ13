@@ -8,7 +8,7 @@ import re
 import subprocess
 import tarfile
 
-from prepare_native import git, selected_files
+from prepare_native import CORE, core_archives, core_files, git, populated_submodules, selected_files
 from client_gather_profile import IDENTITIES, MAP, ORACLE, normal_dme, verify_map, verify_oracle
 
 
@@ -58,6 +58,18 @@ def raw_blobs(root, expected, selected):
     return files, tree
 
 
+def source_blobs(root, expected, selected):
+    """raw_blobs(), with the shared core's files read from its own repository at the pinned commit."""
+    core = [p for p in selected if p.startswith(CORE)]
+    files, tree = raw_blobs(root, expected, set(selected) - set(core))
+    if core:
+        pin = populated_submodules(root, expected)[CORE.rstrip('/')]
+        core_blobs, core_tree = raw_blobs(root / CORE, pin, {p.removeprefix(CORE) for p in core})
+        files.update((CORE + p, data) for p, data in core_blobs.items())
+        tree.update((CORE + p, oid) for p, oid in core_tree.items())
+    return files, tree
+
+
 def archive_relation(raw, archived):
     if raw == archived:
         return 'exact'
@@ -78,25 +90,27 @@ def prepare(root, output, expected):
         if git(root, 'rev-parse', 'HEAD').decode().strip() != expected or git(root, 'status', '--porcelain', '--untracked-files=no').strip():
             raise ValueError('exact clean frozen HEAD required')
     frozen()
-    tracked = set(git(root, 'ls-files', '-z').decode().split('\0')) - {''}
+    tracked = set(git(root, 'ls-files', '-z').decode().split('\0')) - {''} | core_files(root)
     selected = sorted(p for p in selected_files(root, tracked) if not p.startswith('config/') and p != 'rust_g.dll')
     prefixes = ('code/', 'icons/', 'sound/', 'UI/', 'interface/', 'scripts/gameplay_bridge/', 'tests/gameplay_bridge/native/')
     archive_paths = [p.rstrip('/') for p in prefixes if any(f.startswith(p) for f in selected)]
-    archive_paths += [p for p in selected if not p.startswith(prefixes)]
-    archive = git(root, 'archive', '--format=tar', expected, '--', *archive_paths)
+    archive_paths += [p for p in selected if not p.startswith((*prefixes, CORE))]
+    archives = [git(root, 'archive', '--format=tar', expected, '--', *archive_paths),
+                *core_archives(root, expected, selected)]
     entries = {}
-    with tarfile.open(fileobj=io.BytesIO(archive), mode='r:') as tar:
-        for member in tar:
-            rel = PurePosixPath(member.name)
-            if rel.is_absolute() or '..' in rel.parts or not (member.isfile() or member.isdir()):
-                raise ValueError('unsafe source archive')
-            if member.isfile():
-                if member.name not in selected or member.name in entries:
-                    raise ValueError('unselected/duplicate source archive entry')
-                entries[member.name] = tar.extractfile(member).read()
+    for archive in archives:
+        with tarfile.open(fileobj=io.BytesIO(archive), mode='r:') as tar:
+            for member in tar:
+                rel = PurePosixPath(member.name)
+                if rel.is_absolute() or '..' in rel.parts or not (member.isfile() or member.isdir()):
+                    raise ValueError('unsafe source archive')
+                if member.isfile():
+                    if member.name not in selected or member.name in entries:
+                        raise ValueError('unselected/duplicate source archive entry')
+                    entries[member.name] = tar.extractfile(member).read()
     if set(entries) != set(selected) or not set(IDENTITIES).issubset(entries):
         raise ValueError('incomplete normal production source closure')
-    raw, object_ids = raw_blobs(root, expected, selected)
+    raw, object_ids = source_blobs(root, expected, selected)
     bindings = {p: {'git_blob_sha1': object_ids[p], 'raw_sha256': sha(raw[p]),
                     'raw_bytes': len(raw[p]), 'archive_sha256': sha(entries[p]),
                     'archive_relation': archive_relation(raw[p], entries[p])} for p in selected}

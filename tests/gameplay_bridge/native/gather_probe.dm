@@ -100,11 +100,11 @@ var/global/gather_probe_finished = FALSE
 	G.gather_grass_cuttings(H,F) // Ordinary null-context canonical handler.
 	var/turf/after = locate(5,4,1)
 	gather_probe_metrics["ordinary_gather_ticks"] = world.time-start
-	gather_probe_check(world.time-start >= 30 && gather_probe_count(H) == before+2 && after.type == /turf/floor/dirt && gather_probe_balanced(H), "ordinary_paid_gather")
+	gather_probe_check(world.time-start >= 30 && gather_probe_count(H) == before+2 && after.type == /turf/floor/dirt/cut_grass && gather_probe_balanced(H), "ordinary_paid_gather")
 	// Record logical state; scheduler phase/time origin are not parity inputs.
 	gather_probe_ordinary_state["duration_at_least_30"] = world.time-start >= 30
 	gather_probe_ordinary_state["cuttings_added"] = gather_probe_count(H)-before
-	gather_probe_ordinary_state["turf_is_dirt"] = after.type == /turf/floor/dirt
+	gather_probe_ordinary_state["turf_is_dirt"] = after.type == /turf/floor/dirt/cut_grass
 	gather_probe_ordinary_state["tool_retained"] = H.get_active_hand() == F && F.loc == H && F.sharpened
 	gather_probe_check(do_after(H,0,progress=FALSE) && gather_probe_balanced(H), "ordinary_zero_delay")
 	var/list/state = list("done"=FALSE,"ok"=TRUE)
@@ -113,8 +113,9 @@ var/global/gather_probe_finished = FALSE
 		state["done"] = TRUE
 	start = world.time
 	gather_probe_check(do_after(H,5,progress=FALSE,check_for_repeats=FALSE), "ordinary_false_first_returns")
-	gather_probe_check(!state["done"] && H.may_do_after, "stock_false_first_early_unlock")
-	gather_probe_check(do_after(H,5,progress=FALSE), "stock_overlap_after_early_unlock")
+	// A wait that took no lock must not release the lock of the wait still running beside it.
+	gather_probe_check(!state["done"] && !H.may_do_after, "ordinary_false_first_keeps_lock")
+	gather_probe_check(!do_after(H,5,progress=FALSE), "ordinary_overlap_refused")
 	while (!state["done"] && world.time-start < 40)
 		sleep(1)
 	gather_probe_check(state["done"] && state["ok"] && gather_probe_balanced(H), "ordinary_overlap_balanced")
@@ -243,7 +244,7 @@ var/global/gather_probe_finished = FALSE
 		gather_probe_check(gather_probe_count(H) == before && G.type == /turf/floor/grass && !G.busy && gather_probe_balanced(H), "cancelled_canonical_no_late_effect")
 	else
 		var/turf/after = locate(5,4,1)
-		gather_probe_check(elapsed >= 30 && L.wait_claimed && gather_probe_count(H) == before+2 && after.type == /turf/floor/dirt && H.get_active_hand() == F && F.loc == H && gather_probe_balanced(H), "explicit_gather_paid_output")
+		gather_probe_check(elapsed >= 30 && L.wait_claimed && gather_probe_count(H) == before+2 && after.type == /turf/floor/dirt/cut_grass && H.get_active_hand() == F && F.loc == H && gather_probe_balanced(H), "explicit_gather_paid_output")
 	B.action_lease = null
 #endif
 

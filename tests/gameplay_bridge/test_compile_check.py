@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts/gameplay_bridge"))
-from compile_check import PROFILES, compile_dme, prepare, run, verify_log
+from compile_check import PINNED_BYOND, PROFILES, compile_dme, prepare, run, verify_log
 
 
 class CompileCheck(unittest.TestCase):
@@ -72,15 +72,15 @@ class CompileCheck(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"outside checkout"): prepare(root,root,"a"*40)
 
     def test_only_complete_pinned_zero_diagnostic_receipt_passes(self):
-        good="DM compiler version 516.1681\nbridge_compile.dmb - 0 errors, 0 warnings\n"
+        good="DM compiler version "+PINNED_BYOND+"\nbridge_compile.dmb - 0 errors, 0 warnings\n"
         verify_log(good,0)
-        for text,rc in ((good,1),(good.replace("516.1681","516.1680"),0),
+        for text,rc in ((good,1),(good.replace(PINNED_BYOND,"516.1681"),0),
                         (good.replace("0 warnings","1 warnings"),0),
                         (good.replace("0 errors","1 errors"),0),("",0)):
             with self.assertRaises(ValueError): verify_log(text,rc)
 
     def test_compile_preparation_excludes_config_and_rejects_archive_escape(self):
-        files={p:(ROOT/p).read_text(encoding="utf-8") for p in ("civ13.dme","code/_helpers/mobs.dm","code/game/turfs/floor_attackby.dm","code/modules/gameplay_bridge/bridge.dm","code/modules/gameplay_bridge/mechanics.dm","code/world.dm","code/controllers/mc/globals.dm","code/modules/client/client_procs.dm","code/modules/client/movement.dm")}
+        files={p:(ROOT/p).read_text(encoding="utf-8") for p in ("civ13.dme","code/_helpers/mobs.dm","code/game/turfs/floor_attackby.dm","code/modules/gameplay_bridge/bridge.dm","code/modules/gameplay_bridge/mechanics.dm","code/world.dm","code/controllers/mc/globals.dm","code/modules/client/client_procs.dm","code/modules/client/movement.dm","code/modules/persistence/region_relay.dm")}
         files["config/host.txt"]="synthetic-private-config"
         def archive(extra=None):
             stream=io.BytesIO()
@@ -125,7 +125,7 @@ class CompileCheck(unittest.TestCase):
                 self.assertEqual(command,[str(binary/"DreamMaker"),"-max_errors","0","bridge_"+PROFILES[calls.call_count-1]+".dme"])
                 self.assertEqual(options["timeout"],180)
                 self.assertEqual(options["cwd"],source)
-                options["stdout"].write(b"DM compiler version 516.1681\n0 errors, 0 warnings\n")
+                options["stdout"].write(b"DM compiler version "+PINNED_BYOND.encode()+b"\n0 errors, 0 warnings\n")
                 return Result()
             with patch("compile_check.prepare",return_value=source),patch("compile_check.subprocess.run",side_effect=compiler) as calls:
                 result=run(root,root,"a"*40,binary)

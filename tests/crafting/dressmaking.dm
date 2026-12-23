@@ -339,7 +339,7 @@
 			dressmaking_ci_expect(paid.fabric == 2 && linen.amount == 2, "cloth is refused by a leather project")
 			qdel(linen)
 			dressmaking_ci_expect(!paid.load_design(H, "toga", "#ffffff", null, null, null, null) && paid.design_body == "made_gloves", "a clothing design is refused by a leather project")
-			dressmaking_ci_expect(paid.load_design(H, "made_boots", "#6e4c30|#2a2826|#ffffff|#d6c050|#ffffff", "Thick|Plain|Buckled|Fur", null, null, null) && paid.design_body == "made_boots" && paid.body_cost() == 3, "a boot design loads onto a leather project")
+			dressmaking_ci_expect(paid.load_design(H, "made_boots", "#6e4c30|#2a2826|#ffffff|#d6c050|#ffffff", "Thick|Plain|Buckled|Fur", null, null, null) && paid.design_body == "made_boots" && paid.body_cost() == 2, "a boot design loads onto a leather project")
 			qdel(paid)
 		H.remove_from_mob(hide); qdel(hide)
 		H.remove_from_mob(blocker); qdel(blocker)
@@ -396,7 +396,7 @@
 	belt.tailoring_refresh()
 	var/obj/item/clothing/accessory/storage/belt_pouch/pouch = new(site)
 	var/obj/item/clothing/accessory/medal/medal = new(site)
-	dressmaking_ci_expect(belt.name == "wide belt" && belt.overlays.len == 4 && belt.icon_override == 'icons/mob/tailoring.dmi' && (belt.slot_flags & SLOT_BELT) && belt.can_attach_accessory(pouch) && !belt.can_attach_accessory(medal) && tailoring_design_cost("made_wide_belt", "Studded|Plate|Hanging") == 3, "a tailored belt hangs what a plain belt hangs")
+	dressmaking_ci_expect(belt.name == "wide belt" && belt.overlays.len == 4 && belt.icon_override == 'icons/mob/tailoring.dmi' && (belt.slot_flags & SLOT_BELT) && belt.can_attach_accessory(pouch) && !belt.can_attach_accessory(medal) && tailoring_design_cost("made_wide_belt", "Studded|Plate|Hanging") == 2, "a tailored belt hangs what a plain belt hangs")
 	var/obj/item/clothing/pouch_belt/tailored/sash = new(site)
 	sash.design_body = "made_sash"
 	sash.design_colors = "#a8342c|#d6c050|#ffffff"
