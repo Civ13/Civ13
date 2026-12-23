@@ -74,6 +74,7 @@ var/weather_runtime_error = FALSE
 		var/ambient = get_temp(locate(1,1,1))
 		weather_assert(ambient >= -30 && ambient <= -28, "Dry winter case needs the reference cold exposure (got [ambient] C)")
 		text2file("case,seconds,first_damage,body_kelvin,damage,body_kelvin_at_60", "weather.csv")
+#ifndef WEATHER_BASELINE
 		// The dry cases stand on bare ground: winter lays snow here, which chills uncovered feet as well.
 		var/turf/ground = locate(1,1,1)
 		var/snow_icon = ground.icon
@@ -83,6 +84,7 @@ var/weather_runtime_error = FALSE
 		ground.icon = null
 		ground.weather_snow = 0
 		weather_assert(!ground.has_snow_cover(), "Dry cases need bare ground")
+#endif
 		var/mob/living/human/weather_probe/naked = weather_case("naked", 600)
 		var/mob/living/human/weather_probe/uniform = weather_case("uniform", 600, TRUE)
 		var/mob/living/human/weather_probe/coat = weather_case("coat", 600, FALSE, TRUE)
