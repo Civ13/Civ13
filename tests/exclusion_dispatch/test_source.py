@@ -780,7 +780,7 @@ class LocalShallowSourceTests(unittest.TestCase):
                      'tests/exclusion_dispatch/run-ci-current.py', 'tests/exclusion_dispatch/probe.dm',
                      'code/processes/human_corpse_decay.dm', 'code/processes/abandoned_items.dm',
                      'code/modules/1713/active_training.dm', 'scripts/exclusion_ci_1688.py',
-                     'tests/world_save/current_runtime.py', '.github/workflows/test.yml')
+                     'tests/world_save/current_runtime.py', 'tools/byond/version.json', '.github/workflows/test.yml')
             for name in files:
                 target = origin / name
                 target.parent.mkdir(parents=True, exist_ok=True)
