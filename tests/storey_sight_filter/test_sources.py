@@ -36,6 +36,19 @@ class StoreySightFilterSources(unittest.TestCase):
         self.assertIn('cellar_window_seen_turfs(centre, view_storey, radius, radius)', FILTER)
         self.assertIn('if (!through || !through[T])', FILTER)
 
+    def test_who_comes_up_is_shown_at_once(self):
+        # Without a client nobody has blanks to take away, so the probe cannot see this one.
+        self.assertIn('H.loft_under_blanks -= A', FILTER)
+        self.assertIn('C.creature_depth_refresh()', FILTER)
+        self.assertEqual(LOFT.count('storey_sight_arrived('), 2)
+        self.assertEqual(read('code/modules/multiz/storey_npcs.dm').count('storey_sight_arrived(src)'), 3)
+
+    def test_a_tilted_look_settles_what_is_cut_away_first(self):
+        # What stands on a gallery is shown or hidden with it, so the look goes over the things only after that.
+        look = read('code/modules/free_view/free_view.dm').split('/datum/free_view/proc/look_over(')[1].split('\n/')[0]
+        self.assertLess(look.index('look_cut(tiles, bearing)'), look.index('others = other_pictures()'))
+        self.assertLess(look.index('others = other_pictures()'), look.index('for (var/atom/A as anything in here)'))
+
     def test_trees_left_out_of_root_scene(self):
         self.assertIn('owner.mob.storey_sight_blanked(T)', TREES)
 

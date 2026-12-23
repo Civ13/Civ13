@@ -40,6 +40,8 @@
 			break
 	current_list = null
 	processing_batch = FALSE
+	if (!lighting_update_overlays.len)
+		tilt_lights_settled() // free_view/tilt.dm
 
 /process/lighting_overlays/reset_current_list()
 	return

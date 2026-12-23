@@ -502,14 +502,13 @@
 	set_light(lit_range, lit_power, blend_colours(fade))
 	begin_loops()
 
-/// Puts the lamp out, going down over eight beats.
+/// Puts the lamp out at once: its beam goes with its light on the room.
 /obj/structure/concert/light/proc/switch_off()
 	on = FALSE
 	cue_run++
 	update_icon()
 	set_light(0)
-	for (var/obj/effect/concert_beam/B in list(beam, spare_beam))
-		animate(B, alpha = 0, time = slow(CONCERT_FADE_BEATS), easing = SINE_EASING)
+	drop_beam()
 
 /// Returns the middle of a list of colours, for the light on the floor and walls.
 /obj/structure/concert/light/proc/blend_colours(list/L)
@@ -728,7 +727,7 @@
 	on = FALSE
 	cue_run++
 	set_light(0)
-	fade_to(CONCERT_DARK, slow(CONCERT_FADE_BEATS))
+	fade_to(CONCERT_DARK, 1)
 
 /// Takes the panel, and what shows of it on a tilted screen, to one colour.
 /obj/structure/concert/light/panel/proc/fade_to(colour, time)

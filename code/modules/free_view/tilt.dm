@@ -237,11 +237,21 @@
 			light_pieces(raised[T][TILT_REC_PIECES], changed)
 		for (var/atom/A as anything in solids)
 			light_pieces(solids[A][3], changed)
+		for (var/atom/A as anything in shown)
+			if (shown[A][FREE_PIC_STANDS] && changed[A.loc])
+				relight(A, shown[A], A.loc)
 	for (var/mob/M in creatures)
 		var/image/I = creatures[M]
 		var/light = tile_light(get_turf(M))
 		if (I.color != light)
 			I.color = light
+
+/// Gives everything that stands on a tilted screen the light the ground has just been given, which the client puts on the ground by itself. At the next look it would come up to a third of a second later.
+/proc/tilt_lights_settled()
+	for (var/client/C in clients)
+		var/datum/free_view/V = C.free_view
+		if (V && C.view_squash != 1 && V.lights.len)
+			V.look_light()
 
 /// Puts the light of now on those of these pieces that take it from a tile in changed.
 /datum/free_view/proc/light_pieces(list/pieces, list/changed)
@@ -330,8 +340,8 @@
 			run_raised(piece, angles, each, sets)
 	draw_covers(angles, each)
 
-/// Brings the raised pieces in line with the walls, floors and roofs around the player.
-/datum/free_view/proc/look_raised(list/tiles, reach, list/angles, each, bearing)
+/// Works out what is cut away for the player on these tiles. A look does so before it goes over the things there: those on an upper floor are shown or left out with that floor. Returns TRUE when the leg in hand was laid out anew for it.
+/datum/free_view/proc/look_cut(list/tiles, bearing)
 	if (!reader)
 		reader = new /datum/side_view(null, null)
 	var/mob/M = owner.mob
@@ -339,6 +349,7 @@
 	if (storey != view_storey)
 		view_storey = storey
 		draw()
+		. = TRUE
 	var/list/edges = tilt_inside()
 	var/list/own = list()
 	for (var/turf/T in edges)
@@ -352,7 +363,13 @@
 		var/list/over_floors = over[3]
 		while (view_ceiling < over[4] && !over_floors["[view_ceiling]"])
 			view_ceiling++
+	cut_update(bearing, own)
 	hall_look(in_hall && !storey ? min(view_ceiling - 1, TILT_HALL_STOREYS) : 0)
+	if (hall_top)
+		hall_hide(tiles)
+
+/// Brings the raised pieces in line with the walls, floors and roofs around the player.
+/datum/free_view/proc/look_raised(list/tiles, reach, list/angles, each)
 	var/list/sets = list()
 	var/list/fresh = list()
 	var/list/gone = list()
@@ -362,7 +379,6 @@
 	var/list/known = list() // the buildings the player sees some part of
 	var/list/unseen = list() // the tiles of buildings that are out of sight
 	raised_for = order
-	cut_update(bearing, own)
 	for (var/turf/T in raised)
 		if (get_dist(T, centre) > reach)
 			for (var/list/piece in raised[T][TILT_REC_PIECES])
@@ -433,12 +449,10 @@
 				continue
 			run_raised(piece, angles, each, sets)
 			fresh += piece[1]
-	if (hall_top)
-		hall_hide(tiles)
 	// A building in sight shows its whole roof: only the part over the tiles in sight would leave holes in it.
 	for (var/turf/T in unseen)
 		var/list/had = raised[T]
-		if (!known[reader.buildings[T]] || own[reader.buildings[T]] || tilt_cut(T) != 99)
+		if (!known[reader.buildings[T]] || cut_own[reader.buildings[T]] || tilt_cut(T) != 99)
 			if (had)
 				for (var/list/piece in had[TILT_REC_PIECES])
 					gone += piece[1]
@@ -556,6 +570,7 @@
 		sites[T] = parts
 	else
 		sites -= T
+	cuts -= T
 	var/stamp = site_stamp(T, parts)
 	if (stamps[T] != stamp)
 		stamps[T] = stamp
@@ -708,7 +723,7 @@
 		return
 	var/list/kept_out = list()
 	for (var/turf/T as anything in tiles)
-		if (!sites[T])
+		if (!site_parts(T))
 			continue
 		var/cut = tilt_cut(T)
 		var/shown_to = cut == 99 || cut <= view_storey ? 0 : cut

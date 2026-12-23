@@ -171,6 +171,7 @@
 		addtimer(CALLBACK(src, PROC_REF(npc_loft_hide)), LOFT_STAIRS_GLIDE)
 	npc_loft_glide(get_turf(L), max(LOFT_STAIRS_GLIDE, move_to_delay))
 	update_sight()
+	storey_sight_arrived(src)
 	return TRUE
 
 /// Hides this NPC from the room below once it is up on the loft.
@@ -193,6 +194,7 @@
 	if (dest && dest != loc)
 		npc_loft_glide(dest, max(LOFT_STAIRS_GLIDE, move_to_delay))
 	update_sight()
+	storey_sight_arrived(src)
 	// A floor under the ground storey going leaves it on the ground, with no fall.
 	if (fell && from_storey > 0)
 		// Down to the next floor under it that holds (storey_support.dm), or the ground.
@@ -316,6 +318,7 @@
 	creature_depth_keep_together(TRUE)
 	invisibility = L.hide_level
 	npc_loft_cues()
+	storey_sight_arrived(src)
 
 // Once per Life tick (simple_animal/Life).
 /// Keeps this NPC's storey state right, dropping it to the room below if its floor went.
