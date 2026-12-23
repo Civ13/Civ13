@@ -44,6 +44,7 @@
 /datum/free_view/proc/fade_in(image/I)
 	fades[I] = list(0, I.alpha, world.time, world.time + FADE_TIME, FALSE, FALSE)
 	I.alpha = 0
+	tilt_gather(I)
 
 /// Has picture I, just made and not yet run, fade as the picture other does. I hides nothing.
 /datum/free_view/proc/fade_along(image/I, image/other)
@@ -59,9 +60,75 @@
 	if (bared && !leaves)
 		I.override = TRUE
 		bared = FALSE
+	tilt_gather(I)
 	fades[I] = list(F ? fade_now(F) : I.alpha, opacity, world.time, world.time + FADE_TIME, leaves, bared)
 	if (!run_later)
 		fade_run(I)
+
+// What a wall is built of, or the picture of a floor, lies over the piece and is multiplied with it. While the piece is half
+// see-through the client adds that to what is behind, which glares. So the piece is put together before it fades: as one picture,
+// with the light on a copy of its face, or the light would colour the rest too. The client takes longer over such a picture.
+
+/image/free_view_picture
+	var/gathered = FALSE // whether its face is the first of its overlays now
+
+/// Has raised piece I drawn as one picture, when something is multiplied with it.
+/proc/tilt_gather(image/free_view_picture/I)
+	if (!istype(I) || I.gathered || I.icon != 'icons/effects/tilt_ground.dmi')
+		return
+	var/laid = FALSE
+	for (var/over in I.overlays)
+		var/mutable_appearance/M = over
+		if (M.blend_mode == BLEND_MULTIPLY)
+			laid = TRUE
+	if (!laid)
+		return
+	I.overlays = list(tilt_face(I, I.color)) + I.overlays.Copy()
+	I.color = null
+	I.appearance_flags |= KEEP_TOGETHER
+	I.gathered = TRUE
+
+/// Has it drawn in parts again.
+/proc/tilt_part(image/free_view_picture/I)
+	if (!istype(I) || !I.gathered)
+		return
+	var/colour = tilt_shade_of(I)
+	I.overlays = tilt_laid(I)
+	I.color = colour
+	I.appearance_flags &= ~KEEP_TOGETHER
+	I.gathered = FALSE
+
+/// Returns a copy of the face of piece I in a colour.
+/proc/tilt_face(image/I, colour)
+	var/mutable_appearance/M = new
+	M.icon = I.icon
+	M.icon_state = I.icon_state
+	M.color = colour
+	M.appearance_flags = RESET_COLOR
+	M.plane = FLOAT_PLANE
+	M.layer = FLOAT_LAYER
+	return M
+
+/// Returns what lies on the face of piece I.
+/proc/tilt_laid(image/free_view_picture/I)
+	. = I.overlays.Copy()
+	if (istype(I) && I.gathered)
+		var/list/laid = .
+		laid.Cut(1, 2)
+
+/// Returns the colour of the face of piece I.
+/proc/tilt_shade_of(image/free_view_picture/I)
+	if (!istype(I) || !I.gathered)
+		return I.color
+	var/mutable_appearance/M = I.overlays[1]
+	return M.color
+
+/// Gives the face of piece I a colour.
+/proc/tilt_shade(image/free_view_picture/I, colour)
+	if (!istype(I) || !I.gathered)
+		I.color = colour
+	else
+		I.overlays = list(tilt_face(I, colour)) + tilt_laid(I)
 
 /// Returns how opaque a picture with record F is now.
 /datum/free_view/proc/fade_now(list/F)
@@ -161,6 +228,7 @@
 			continue
 		fades -= I
 		if (!F[FADE_LEAVES])
+			tilt_part(I)
 			continue
 		gone += I
 		var/atom/A = I.loc

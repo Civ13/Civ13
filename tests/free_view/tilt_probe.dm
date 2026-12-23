@@ -807,6 +807,24 @@ var/tilt_runtime_error = FALSE
 	for (var/image/I as anything in V.leaving)
 		fading += V.fades_out(I)
 	tilt_check(fading && V.leaving.len == fading, "its floors and walls are kept while they fade out ([fading])")
+	// With something multiplied over it, a half see-through piece would light up what is behind it.
+	var/obj/covers/wood/boarding = new(goes)
+	var/list/laid_floor = V.floor_piece(goes, boarding, 0, 1)
+	var/image/free_view_picture/fading_floor = laid_floor[1]
+	var/shade = json_encode(fading_floor.color)
+	var/light_before = V.lights[goes]
+	V.fade_to(fading_floor, 0, TRUE)
+	tilt_check(fading_floor.gathered && (fading_floor.appearance_flags & KEEP_TOGETHER) && !fading_floor.color && fading_floor.overlays.len == 2 && json_encode(tilt_shade_of(fading_floor)) == shade, "a floor that fades is put together first, its light on a face of its own")
+	laid_floor[8] = goes
+	V.lights[goes] = "#102030"
+	V.light_pieces(list(laid_floor), list(goes = TRUE))
+	tilt_check(!fading_floor.color && fading_floor.overlays.len == 2 && tilt_laid(fading_floor).len == 1, "new light goes onto that face")
+	V.lights[goes] = light_before
+	V.fade_to(fading_floor, 255)
+	V.fades[fading_floor][4] = world.time
+	V.fades_sweep()
+	tilt_check(!fading_floor.gathered && !(fading_floor.appearance_flags & KEEP_TOGETHER) && fading_floor.overlays.len == 1 && islist(fading_floor.color), "and once it is whole again it is drawn in parts")
+	qdel(boarding)
 	for (var/image/I as anything in V.leaving)
 		V.fades[I][4] = world.time // their time is over
 	V.fades_sweep()
