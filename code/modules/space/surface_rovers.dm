@@ -395,6 +395,12 @@
 /obj/structure/car_workshop/rover_bay/assembled_message(model)
 	return "Your [model] is assembled with a charged battery."
 
+// A rover the builder's faction ordered counts for the order (groups/faction_rovers.dm).
+/obj/structure/car_workshop/rover_bay/assemble_for(mob/living/human/H, choice)
+	. = ..()
+	if (.)
+		faction_rover_built(src, choice, ., H)
+
 // Workshop layouts replace map fuel with an empty tank; a rover gets its
 // charged battery back, and a sealed rover a full cabin.
 /obj/structure/car_workshop/rover_bay/complete_assembly(model)
