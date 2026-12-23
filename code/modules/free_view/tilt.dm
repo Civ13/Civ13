@@ -274,9 +274,12 @@
 		I.color = piece_shade(piece)
 		if (piece[2] != "laid" && I.overlays.len)
 			// A door or window in a wall.
-			var/mutable_appearance/M = new(I.overlays[1])
-			M.color = light
-			I.overlays = list(M)
+			var/list/over = I.overlays.Copy()
+			var/mutable_appearance/M = new(over[over.len])
+			if (M.blend_mode != BLEND_MULTIPLY) // what the wall is built of is lit with it
+				M.color = light
+				over[over.len] = M
+				I.overlays = over
 
 /// Returns the matrix of a raised piece on ground turned off by off degrees: side is "top" (flat, up pixels up), or "front", "left" or "right" (that side of the tile, from up to up + tall pixels).
 /proc/tilt_matrix(side, off, squash, up, tall)
@@ -515,7 +518,7 @@
 			var/image/was = old[1]
 			if (.[was] || was.loc != I.loc || old.len != piece.len || old[2] != piece[2] || old[3] != piece[3] || old[4] != piece[4] || old[5] != piece[5] || old[6] != piece[6])
 				continue
-			if (was.icon != I.icon || was.icon_state != I.icon_state || was.override != I.override || was.overlays.len != I.overlays.len || (I.overlays.len && was.overlays[1] != I.overlays[1]))
+			if (was.icon != I.icon || was.icon_state != I.icon_state || was.override != I.override || was.overlays.len != I.overlays.len || (I.overlays.len && was.overlays[1] != I.overlays[1]) || (I.overlays.len > 1 && was.overlays[2] != I.overlays[2]))
 				continue
 			for (var/k = 7 to piece.len)
 				old[k] = piece[k]
@@ -644,11 +647,22 @@
 	if (!hidden[T])
 		return TILT_SEEN
 	for (var/obj/A in T) // any storey
-		if (!A.density || hidden[A])
-			continue
-		if (istype(A, /obj/covers) || istype(A, /obj/structure/simple_door) || istype(A, /obj/structure/window) || istype(A, /obj/structure/window_frame))
+		var/opening = istype(A, /obj/structure/simple_door) || istype(A, /obj/structure/window) || istype(A, /obj/structure/window_frame)
+		if (A.density && !hidden[A] && (opening || istype(A, /obj/covers)))
+			return TILT_SEEN
+		// A door or window is part of its wall. The line of sight only shows walls from their sides, and what one can see through from
+		// straight before it, which would leave a hole in the wall for everybody who looks along it.
+		if (opening && !storey_of(A) && tilt_faces_seen(T, hidden))
 			return TILT_SEEN
 	return TILT_UNSEEN
+
+/// Returns whether there is open ground in sight right beside T, so a wall on T would be seen.
+/proc/tilt_faces_seen(turf/T, list/hidden)
+	for (var/way in cardinal)
+		var/turf/N = get_step(T, way)
+		if (N && !hidden[N] && !N.density && !(locate(/obj/structure/simple_door) in N) && !(locate(/obj/structure/window) in N)) // any storey: a wall runs on that way
+			return TRUE
+	return FALSE
 
 /// Returns whether T and the wall on it are out of the player's sight now.
 /datum/free_view/proc/tile_unseen(turf/T)
@@ -661,11 +675,24 @@
 	if (!parts)
 		return null
 	var/top = parts[4]
-	if (parts[5])
-		return raised_piece(free_view_carrier(T), null, side_view_colour(parts[5]), "top", (top + 1) * TILT_STOREY, 0, TILT_CREATURES, top)
+	if (parts[5] && !roof_in_wall(T, parts))
+		return roof_top(T, parts[5], top)
 	// A ship's cabin has her upper deck for a roof.
 	var/obj/deck = parts[3]["[top]"]
 	return istype(deck, /obj/structure/loft/upper_deck) ? floor_piece(T, deck, top * TILT_STOREY, top) : null
+
+/// Returns whether the roof of T is over a door or window in a wall that has none over it: the top of the wall runs on there.
+/datum/free_view/proc/roof_in_wall(turf/T, list/parts)
+	if (!parts[2]["[parts[4]]"])
+		return FALSE
+	var/atom/wall = parts[1]["[parts[4]]"]
+	var/turf/N = get_turf(wall)
+	return N && N != T && !(locate(/obj/roof) in N)
+
+/// Returns the raised piece for this roof over the storeys of T.
+/datum/free_view/proc/roof_top(turf/T, obj/roof/roof, top)
+	var/list/style = roof.tilt_texture() ? streamed_ground?.source?.wall_style(T.x, T.y) : null
+	return raised_piece(free_view_carrier(T), null, style ? style[5] : side_view_colour(roof), "top", (top + 1) * TILT_STOREY, 0, TILT_CREATURES, top, texture = roof.tilt_texture())
 
 /// Returns whether the view is in a leg of a turn of its own, which stays between the edge and the middle of a quarter.
 /datum/free_view/proc/leg_running()
@@ -879,7 +906,7 @@
 		// A wall, door or window fills its tile, and would have the floor over its foot.
 		if (s && floors["[s]"] && !walls["[s]"] && (!opening || alone))
 			. += list(floor_piece(T, floors["[s]"], up, s))
-		var/atom/wall = walls["[s]"] || opening
+		var/atom/wall = walls["[s]"] || (opening && wall_along(T, s)) || opening
 		var/stub = s == cut
 		var/tall = stub ? TILT_STUB : TILT_STOREY
 		var/lintel = !wall && ajar["[s]"] && !stub // over an open door the wall goes on
@@ -889,17 +916,22 @@
 			tall -= TILT_DOOR
 		if (!wall || alone)
 			continue
-		var/colour = side_view_colour(wall)
+		var/list/style = tilt_wall_style(T, wall)
+		var/colour = style ? style[2] : side_view_colour(wall)
+		var/texture = style ? style[1] : wall.tilt_texture()
 		var/atom/hung = s || lintel ? base : (opening || wall)
 		for (var/side in next)
 			// Between two windows in a row there is no side to see, or the row would read as a line of blocks.
 			var/obj/structure/simple_door/end = next_open[side]["[s]"]
 			if ((next[side]["[s]"] || (end && (opening || stub))) && (stub || next_cut[side] > s) && (!istype(end) || door_in_wall(end)))
 				continue
-			. += list(raised_piece(hung, stub ? null : opening, side_view_blend(colour, "#000000", side == "front" ? 0.1 : 0.3), side, up, tall, TILT_FACE, s, FALSE, beside(T, side) || T))
-		. += list(raised_piece(hung, null, side_view_blend(colour, "#000000", 0.4), "top", up + tall, 0, TILT_TOP, s, !s && !lintel))
-	if (roof && cut > top + 1)
-		. += list(raised_piece(base, null, side_view_colour(roof), "top", (top + 1) * TILT_STOREY, 0, TILT_CREATURES, top))
+			var/turf/faced = beside(T, side) || T
+			var/area/outer = get_area(faced)
+			var/inside = style && outer && outer.location == AREA_INSIDE
+			. += list(raised_piece(hung, stub ? null : opening, side_view_blend(inside ? style[4] : colour, "#000000", side == "front" ? 0.1 : 0.3), side, up, tall, TILT_FACE, s, FALSE, faced, inside ? style[3] : texture))
+		. += list(raised_piece(hung, null, side_view_blend(colour, "#000000", 0.4), "top", up + tall, 0, TILT_TOP, s, !s && !lintel, opening ? get_turf(wall) : null)) // over a window the top is as light as the wall beside it, not as the room
+	if (roof && cut > top + 1 && !roof_in_wall(T, parts))
+		. += list(roof_top(T, roof, top))
 
 /// Returns what a tile that is out of sight shows raised, in the building round the player's hall: its upper storeys, which go on from those of the tiles beside it, and a dark block in place of whatever is on the ground there.
 /datum/free_view/proc/unseen_pieces(turf/T, cut)
@@ -1037,7 +1069,7 @@ var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its 
 	return list(I, "top", 0, 0, TILT_FACE, 0, null, null, null)
 
 /// Returns one raised piece, hung on atom hung: plain in colour, or with opening's own picture on it. over: it stands in for the atom's own picture.
-/datum/free_view/proc/raised_piece(atom/hung, atom/opening, colour, side, up, tall, part, storey, over = FALSE, turf/lit_by = null)
+/datum/free_view/proc/raised_piece(atom/hung, atom/opening, colour, side, up, tall, part, storey, over = FALSE, turf/lit_by = null, texture = null)
 	var/image/I = new /image/free_view_picture('icons/effects/tilt_ground.dmi', hung, "light")
 	if (!isnull(ground_base))
 		var/high = ground_of(get_turf(hung))
@@ -1057,13 +1089,15 @@ var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its 
 	I.plane = TILT_PLANE
 	I.layer = tilt_layer(hung, storey, part)
 	I.override = over
+	if (texture)
+		tilt_wall_cover(I, texture, storey ? up - storey * TILT_STOREY : (side == "top" ? 0 : max(0, up)), tall)
 	if (opening && side != "top")
 		// Its light is on the outer of two, so that can change (light_pieces()) while a painted door keeps its paint.
 		var/mutable_appearance/M = new
 		var/mutable_appearance/shows = new
 		var/pane = !istype(opening, /obj/structure/simple_door)
-		shows.icon = pane ? 'icons/mob/screen/side_view.dmi' : opening.icon
-		shows.icon_state = pane ? "window" : opening.icon_state
+		shows.icon = pane ? tilt_wall_cut(istype(opening, /obj/structure/window_frame) ? "broken" : "window", 1, TILT_PANE) : opening.icon
+		shows.icon_state = pane ? "" : opening.icon_state
 		shows.color = pane ? null : opening.color
 		shows.plane = FLOAT_PLANE
 		shows.layer = FLOAT_LAYER
@@ -1110,7 +1144,9 @@ var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its 
 	set name = "Tilted View"
 	set category = "OOC"
 	set desc = "Look at the world from above at an angle, with walls and roofs standing up."
-	tilt_tip(view_squash == 1 || (free_view && !free_view.tip_to) ? 1 : 0, TIP_TIME)
+	var/on = view_squash == 1 || (free_view && !free_view.tip_to)
+	tilt_tip(on ? 1 : 0, TIP_TIME)
+	tilt_chosen(on)
 
 #undef TILT_LAYER
 #undef TILT_ROWS
