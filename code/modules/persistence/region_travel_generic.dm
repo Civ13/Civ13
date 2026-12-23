@@ -247,9 +247,10 @@ var/global/list/region_travel_generic_other = list()
 	var/list/index = list()
 	for(var/atom/movable/A in I.contents)
 		if(region_travel_ignorable(A)) continue
-		if(ismob(A) && root == REGION_TRAVEL_ROOT_GROUND_LEFT) continue
-		if(ismob(A)) return null
-		var/list/child = region_travel_generic_capture(A, depth + 1, I, count, root && region_travel_generic_part_root(I.type, A.type))
+		var/beast = root >= REGION_TRAVEL_ROOT_GROUND && ispath(I.type, /obj/structure/closet/crate/rover_trailer) && istype(A, /mob/living/simple_animal)
+		if(ismob(A) && !beast && root == REGION_TRAVEL_ROOT_GROUND_LEFT) continue
+		if(ismob(A) && !beast) return null
+		var/list/child = region_travel_generic_capture(A, depth + 1, I, count, beast ? root : root && region_travel_generic_part_root(I.type, A.type))
 		if(!child) return null
 		children += list(child)
 		index[A] = children.len
@@ -460,6 +461,8 @@ var/global/list/region_travel_generic_other = list()
 		var/atom/A = tree[i]
 		for(var/obj/item/inside in A.contents)
 			tree += inside
+		for(var/mob/living/simple_animal/inside in A.contents)
+			tree += inside // in an animal trailer (1713/car_trailers.dm)
 	for(var/atom/movable/A in tree)
 		try
 			A.after_load()

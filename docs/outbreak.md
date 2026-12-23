@@ -30,6 +30,21 @@ seats never face a wall up close. A town square takes about 15 ms to work out.
 Cupboards are stocked from the zombie city's loot tables by the kind of building, and fill again as streamed ground
 does. Loot lying loose is the same each time the ground loads until somebody takes it.
 
+## Farms and wild animals
+
+`livestock.dm` keeps the animals and `animal_signs.dm` what they leave behind.
+
+- **Farms** have a fenced pen with cattle, sheep, pigs, goats or hens and hay (`pen()`). They are made once with their ground.
+- **Wild animals** come from the ecology spawner every map uses; `wild_here()` and `wild_site()` say which live in woods,
+  fields and at the edge of towns. The spawner looks around people only, never over the whole map.
+- **Fright.** Shots, engines and the dead upset animals (`note_noise()`, `startle()`). An upset one runs, gives no milk or
+  wool and won't go into a trailer until it calms down or somebody pets it.
+- **Tracks and droppings** lie where animals went, point their way and say how old they are. Hunting skill tells more.
+- **Foraging** is the [search mode](foraging.md#search-mode) of all maps. Streets and yards have rubbish (`forage_rubbish()`).
+- **Tents** stand at camps in the woods. Under one a sleeper is dry and harder to notice.
+
+Car trailers and animal trailers (`1713/car_trailers.dm`) are for every map; here some stand on farms and in scrapyards.
+
 ## People
 
 A survivor's first character starts in a house in one of the three towns nearest the middle. After that Join puts
@@ -171,5 +186,5 @@ as `.bad`. A restart writes the ground, the people and the world, and says so wh
     python3 tests/outbreak/run.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
 
 `county` checks the towns, roads and starting places and that untouched ground writes nothing; `people` checks leaving,
-returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `survivors` checks trades, condition, sleep, books, clothes and salvage; `decline` checks power, water, generators, growth, fire, weather and events; `cars` checks the county's cars, keys, driving, alarms and that they come back; `hits` checks what a vehicle does to who it hits. `look`, `look_cars` and `look_walls` are for a real client: they wait for a player and turn the tilted view. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
+returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `survivors` checks trades, condition, sleep, books, clothes and salvage; `decline` checks power, water, generators, growth, fire, weather and events; `cars` checks the county's cars, keys, driving, alarms and that they come back; `hits` checks what a vehicle does to who it hits; `country` checks farms, wild animals, tracks and foraging; `camping` checks trailers and tents; `highway` drives along the longest stretch of highway and measures the speed. `look`, `look_cars`, `look_walls` and `look_country` are for a real client: they wait for a player and turn the tilted view. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
 --params draw=1` also writes the middle town as letters.

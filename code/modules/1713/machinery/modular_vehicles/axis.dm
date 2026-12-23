@@ -52,7 +52,8 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 */
 /// Starts the vehicle's movement loop and engine sound, unless a loop was just started.
 /obj/structure/vehicleparts/axis/proc/startmovementloop()
-	if (world.time <= lastmovementloop)
+	// One that has just run into something has no loop left and may start again at once.
+	if (world.time <= lastmovementloop && movement_processes)
 		return FALSE
 	lastmovementloop = world.time+15
 	apply_speed_class()

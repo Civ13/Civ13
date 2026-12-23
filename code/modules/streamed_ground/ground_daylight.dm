@@ -47,6 +47,14 @@
 	daylit[A] = I
 	draw_daylight(A)
 
+/// Lights tile T, which a roof or its removal has just put in area A. Returns FALSE when T is not streamed ground.
+/datum/streamed_ground/proc/light_new_area(turf/T, area/A)
+	if (T.z != z)
+		return FALSE
+	light_area(A)
+	T.lighting_overlay?.update_overlay()
+	return TRUE
+
 /// Draws area A's light as it is now.
 /datum/streamed_ground/proc/draw_daylight(area/A)
 	var/image/I = daylit[A]

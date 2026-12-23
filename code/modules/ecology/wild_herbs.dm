@@ -324,7 +324,7 @@ var/global/wild_herb_seed_report = ""
 var/global/wild_herb_seed_interrupted = FALSE // the last pass stopped for a save or load
 
 /proc/wild_herb_seed_check()
-	if (wild_herb_seed_state || !map || !map.ecology_wildlife)
+	if (wild_herb_seed_state || !map || !map.ecology_wildlife || streamed_ground)
 		return
 	if (!ticker || ticker.current_state != GAME_STATE_PLAYING)
 		return
