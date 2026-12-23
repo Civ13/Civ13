@@ -2,7 +2,9 @@
 // agent_characters, so ordinary SSD and swimming treatment still applies.
 
 #define AGENT_DISCONNECT_GRACE (5 SECONDS)
-#define AGENT_DISCONNECT_LEASE (30 SECONDS)
+// Long enough to get away from an animal, eat and drink, and walk home from a street or two away.
+#define AGENT_DISCONNECT_LEASE (5 MINUTES)
+#define AGENT_DISCONNECT_BED_RANGE 27 // a route is planned over at most 32 tiles (click_route.dm)
 
 /client/var/tmp/disconnect_protection_owner
 /client/var/tmp/disconnect_protection_link
@@ -16,6 +18,8 @@
 	var/starts_at
 	var/expires_at
 	var/route_running = FALSE
+	var/obj/structure/bed/own_bed
+	var/bed_looked = FALSE
 	var/guarding = FALSE
 
 /datum/agent_character/disconnect/still_registered()
@@ -138,8 +142,15 @@
 	if (!yielded)
 		agent_control.revoke_disconnect_protection(lease.account, lease)
 
-// A short, ordinary same-level walk. The assigned bed is the only destination,
-// and its reference is admitted from the character's own visible surroundings.
+/// The slot's own assigned bed, looked for in the whole world once a lease.
+/datum/agent_character/disconnect/proc/known_bed()
+	if (!bed_looked)
+		bed_looked = TRUE
+		SET_WEAK(own_bed, persistence_assigned_return_bed(owner))
+	return own_bed
+
+// An ordinary walk on foot, stairs included. The assigned bed is the only destination:
+// the one in sight, or else the one their player assigned them, when it is near.
 /datum/agent_character/disconnect/proc/visible_assigned_bed()
 	var/mob/living/human/H = body
 	var/obj/structure/bed/assigned
@@ -149,28 +160,42 @@
 		if (assigned)
 			return null
 		assigned = B
+	if (!assigned)
+		assigned = known_bed()
+		if (!assigned || assigned.persistence_bed_owner_ckey != owner || assigned.z != H.z || get_dist(assigned, H) > AGENT_DISCONNECT_BED_RANGE)
+			return null
 	return assigned && H.disconnect_bed_eligible(assigned) ? assigned : null
 
-/datum/agent_character/disconnect/proc/route_step_safe(turf/T)
+/// TRUE when the body may set foot on storey (0: the ground) of T.
+/datum/agent_character/disconnect/proc/route_step_safe(turf/T, storey = 0)
 	var/mob/living/human/H = body
 	if (!T || T.z != H.z || T.x <= 1 || T.x >= world.maxx || T.y <= 1 || T.y >= world.maxy)
 		return FALSE
-	if (!persistence_character_turf_safe(T, H) || click_route_hazard_turf(T) || flood_band_at(T) >= FLOOD_BAND_WAIST || justice_exile_refusal(H, T))
+	if (storey)
+		if (!storey_route_floor(T, storey) || storey_water_share(T, storey) >= STOREY_WATER_WET || justice_exile_refusal(H, T))
+			return FALSE
+		for (var/mob/living/M in storey_contents_at(T, storey))
+			if (M != H)
+				return FALSE
+		return !storey_locate_at(/obj/effect/fire, T, storey) && !storey_locate_at(/obj/structure/barbwire, T, storey)
+	if (!persistence_character_turf_safe(T, H, 0) || click_route_hazard_turf(T) || flood_band_at(T) >= FLOOD_BAND_WAIST || justice_exile_refusal(H, T))
 		return FALSE
-	return !(storey_locate(/obj/structure/barbwire, T, H))
+	return !storey_locate_at(/obj/structure/barbwire, T, 0)
 
 /datum/agent_character/disconnect/proc/route_can_move()
 	var/mob/living/human/H = body
 	return can_drive(controller) && H.canmove && !H.confused && !H.buckled && !H.lying && !H.prone && !H.restrained() && !H.pulling && !H.pulledby && !H.riding && !H.driver && !agent_holds_arrow_controls(H)
 
+/// Takes one step to T on the storey the body is on. Returns TRUE when it stands there.
 /datum/agent_character/disconnect/proc/route_move(turf/T)
 	var/mob/living/human/H = body
 	var/turf/from = get_turf(H)
-	if (!route_can_move() || !route_step_safe(T) || get_dist(T, from) != 1 || !click_route_can_step(H, from, T))
+	var/storey = storey_of(H)
+	if (!route_can_move() || !route_step_safe(T, storey) || get_dist(T, from) != 1 || !route_way_open(from, T, storey))
 		return FALSE
 	var/direction = get_dir(from, T)
 	if (direction in cornerdirs)
-		if (!route_step_safe(get_step(from, direction & (NORTH|SOUTH))) || !route_step_safe(get_step(from, direction & (EAST|WEST))))
+		if (!route_step_safe(get_step(from, direction & (NORTH|SOUTH)), storey) || !route_step_safe(get_step(from, direction & (EAST|WEST)), storey))
 			return FALSE
 	try
 		agent_control.agent_walk_step(controller, src, direction, TRUE)
@@ -179,6 +204,17 @@
 			throw E
 		return FALSE
 	return route_can_move() && get_turf(H) == T
+
+/// TRUE when nothing on storey stands between from and the tile T beside it.
+/datum/agent_character/disconnect/proc/route_way_open(turf/from, turf/T, storey = 0)
+	return storey ? storey_route_step(body, from, T, storey) : click_route_can_step(body, from, T)
+
+/// Takes stairs S up or down as a player would. Returns TRUE when the body went.
+/datum/agent_character/disconnect/proc/route_take_stairs(obj/structure/loft_stairs/S, up)
+	if (!route_can_move() || !storey_route_take_stairs(body, S, up))
+		return FALSE
+	next_action = max(next_action, world.time + LOFT_STAIRS_GLIDE)
+	return TRUE
 
 // What the body does during the lease (flee, drink, eat, warm up, rest) is in disconnect_needs.dm.
 
@@ -320,7 +356,8 @@
 		return
 	disconnect_protection_owner = owner
 	disconnect_protection_link = agent_player_discord_link(owner)
-	to_chat(src, SPAN_NOTICE("Disconnect protection is armed for this slot and connection. If you disconnect, your character runs from animals hunting them, eats or drinks safe food they carry when hungry or thirsty, warms up at a fire in sight and walks to their own bed in sight to sleep."))
+	to_chat(src, SPAN_NOTICE("Disconnect protection is armed for this slot and connection. If you disconnect, your character runs from animals hunting them, eats or drinks safe food they carry when hungry or thirsty, warms up at a fire in sight and walks to their own bed to sleep if it is near. This lasts five minutes."))
 
 #undef AGENT_DISCONNECT_GRACE
 #undef AGENT_DISCONNECT_LEASE
+#undef AGENT_DISCONNECT_BED_RANGE

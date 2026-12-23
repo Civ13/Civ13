@@ -161,7 +161,7 @@
 			return I
 	var/best = INFINITY
 	for (var/obj/item/I in stored_items())
-		var/dist = get_dist(I, H)
+		var/dist = away_dist(I, H)
 		if (dist < best && !claimed(I) && stock_fits(I, want, T))
 			best = dist
 			. = I
@@ -228,7 +228,7 @@
 
 /// The tiles to stand on to build want on T.
 /datum/agent_character/disconnect/away/proc/build_stands(turf/T, want)
-	if (T == get_turf(body) && build_marker_want_kind(want) != "roof")
+	if (stands_on(T) && build_marker_want_kind(want) != "roof")
 		return list(T)
 	if (build_marker_want_kind(want) == "roof")
 		return roof_stands(T)
@@ -241,7 +241,7 @@
 	. = fireside_tiles(T)
 	for (var/direction in cardinal)
 		var/turf/N = get_step(T, direction)
-		if (N && !(N in .) && route_step_safe(N) && storey_locate(/obj/structure/simple_door, N, body) && click_route_can_step(body, T, N))
+		if (N && !(N in .) && route_step_safe(N) && storey_locate_at(/obj/structure/simple_door, N, 0) && storey_route_ground_step(body, T, N))
 			. += N
 
 /// TRUE when a route from one tile to another keeps off avoid.
@@ -316,8 +316,8 @@
 	var/list/stands = task == "finish" ? fireside_tiles(T) : build_stands(T, build_want)
 	if (!stands.len)
 		drop_site()
-	else if (!(get_turf(H) in stands))
-		walk_short_route(stands, work_spot)
+	else if (storey_of(H) || !(get_turf(H) in stands))
+		walk_short_route(stands, work_spot, null, 0)
 	else if (task == "finish")
 		finish_wall(work_spot)
 	else
@@ -456,7 +456,7 @@
 			return I
 	var/best = INFINITY
 	for (var/obj/item/I in stored_items())
-		var/dist = get_dist(I, H)
+		var/dist = away_dist(I, H)
 		if (dist < best && !claimed(I) && finishing_fits(I, L))
 			best = dist
 			. = I
