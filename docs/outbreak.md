@@ -41,9 +41,15 @@ does. Loot lying loose is the same each time the ground loads until somebody tak
   wool and won't go into a trailer until it calms down or somebody pets it.
 - **Tracks and droppings** lie where animals went, point their way and say how old they are. Hunting skill tells more.
 - **Foraging** is the [search mode](foraging.md#search-mode) of all maps. Streets and yards have rubbish (`forage_rubbish()`).
+- **Fishing** is the [fishing](../code/modules/1713/fishing_grounds.dm) of all maps. Here a fish fights on the line
+  (`fishing_line.dm`, map var `fish_fights`), and shots and engines keep fish down for two minutes (`fish_noise.dm`).
+- **Weeds and slugs** (`garden_pests.dm`) come up in gardens: weeds eat what the soil feeds the crop, slugs come when it
+  is wet or dark and eat it. An empty hand clears both, salt kills slugs and pesticide keeps them off.
 - **Tents** stand at camps in the woods. Under one a sleeper is dry and harder to notice.
 
 Car trailers and animal trailers (`1713/car_trailers.dm`) are for every map; here some stand on farms and in scrapyards.
+So are planter boxes for roofs and yards (`planter_box.dm`), mannequins (`mannequin.dm`, dressed in clothes shops) and the
+kitchen timer, loud alarm and motion alarm (`alarm_devices.dm`), whose noise the dead come to.
 
 ## People
 
@@ -160,6 +166,7 @@ What the days do to the county. Nearly all of it is worked out from the seed and
   the fields of farms have crops, and the dead trample them.
 - **Fire.** The dead burn when fire touches them, walk on while they do, and set light to people and to each other. Rain
   and water put them out.
+- **Rot.** Skin and clothes darken over 120 days (`rot()`), and a body left lying is bones after 30.
 - **Events** (`events.dm`). Once, about day 5 to 9, a helicopter follows whoever is out of doors for four minutes, and
   the dead for 100 tiles follow it. Every hour or three something is heard far off. An emergency station on 2182 kHz
   gives the time, the weather and warnings until day 45.
@@ -186,5 +193,5 @@ as `.bad`. A restart writes the ground, the people and the world, and says so wh
     python3 tests/outbreak/run.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
 
 `county` checks the towns, roads and starting places and that untouched ground writes nothing; `people` checks leaving,
-returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `survivors` checks trades, condition, sleep, books, clothes and salvage; `decline` checks power, water, generators, growth, fire, weather and events; `cars` checks the county's cars, keys, driving, alarms and that they come back; `hits` checks what a vehicle does to who it hits; `country` checks farms, wild animals, tracks and foraging; `camping` checks trailers and tents; `highway` drives along the longest stretch of highway and measures the speed. `look`, `look_cars`, `look_walls` and `look_country` are for a real client: they wait for a player and turn the tilted view. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
+returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `survivors` checks trades, condition, sleep, books, clothes and salvage; `decline` checks power, water, generators, growth, fire, weather and events; `cars` checks the county's cars, keys, driving, alarms and that they come back; `hits` checks what a vehicle does to who it hits; `country` checks farms, wild animals, tracks and foraging; `camping` checks trailers and tents; `yard` checks alarms, planter boxes, weeds and slugs, a fish on the line, mannequins and bodies that age; `highway` drives along the longest stretch of highway and measures the speed. `look`, `look_cars`, `look_walls`, `look_country` and `look_yard` are for a real client: they wait for a player and turn the tilted view. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
 --params draw=1` also writes the middle town as letters.

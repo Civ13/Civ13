@@ -2310,6 +2310,188 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		box.attack_hand(H)
 		check(!box.animals().len, "they walk out")
 
+// ---------------------------------------------------------------- alarms, gardens, mannequins and fish
+
+/// Alarms, planter boxes, weeds and slugs, mannequins, a fish on the line and bodies that age.
+/datum/outbreak_probe/proc/yard()
+	var/datum/outbreak/O = outbreak()
+	O.dead.still = TRUE
+	var/turf/open = open_ground()
+	streamed_ground.extra_visitors = list(open)
+	settle()
+	clear_around(open, 12)
+	var/mob/living/human/H = survivor("gardener", open, "Cook")
+	var/turf/aside = locate(open.x + 4, open.y, 1)
+
+	// A kitchen timer, and what is strapped to it.
+	var/obj/item/alarm_device/timer = new(aside)
+	timer.start(null, 10)
+	check(timer.at_work() && timer.left == 10, "a timer runs")
+	timer.tick(6)
+	check(!timer.ringing, "it does not ring early")
+	timer.tick(6)
+	check(timer.ringing > 0, "it rings when the time is up")
+	timer.switch_off(null)
+	check(!timer.at_work(), "it can be switched off")
+	var/obj/item/weapon/grenade/smokebomb/bomb = new(H.loc)
+	H.put_in_active_hand(bomb)
+	timer.forceMove(H.loc)
+	timer.attackby(bomb, H)
+	check(timer.strapped == bomb && bomb.loc == timer, "a grenade can be strapped to it")
+	timer.go_off()
+	check(!timer.strapped && (QDELETED(bomb) || bomb.active), "and goes off with it")
+	timer.switch_off(null)
+	sleep(20)
+
+	// A motion alarm.
+	var/obj/item/alarm_device/motion/watch = new(aside)
+	watch.start(null, 4)
+	watch.tick(4)
+	watch.tick(2)
+	watch.tick(2)
+	check(watch.watching && !watch.ringing, "a motion alarm lets people stand still")
+	steady(H, get_step(aside, NORTH))
+	watch.tick(2)
+	H.forceMove(get_step(H, EAST))
+	watch.tick(2)
+	check(watch.ringing > 0 && !watch.watching, "it goes off when somebody moves")
+	check(O.loud_near(aside) && fish_scared_at(aside), "the fish mind such a noise")
+	watch.switch_off(null)
+	check(!fish_scared_at(locate(aside.x + 60, aside.y, 1)), "not those far off")
+	steady(H, open)
+
+	// A planter box.
+	var/obj/structure/hydroponics_tray/planter/box = new(locate(open.x - 3, open.y, 1))
+	var/obj/item/stack/farming/seeds/tomato/seeds = new(H.loc)
+	check(!box.plant_seed(H, seeds), "an empty box takes no seeds")
+	for (var/n in 1 to 3)
+		var/obj/item/weapon/barrier/earth = new(H.loc)
+		H.put_in_active_hand(earth)
+		box.attackby(earth, H)
+	check(box.earth == 2 && box.icon_state == "box_full", "two piles of earth fill it ([box.earth])")
+	H.drop_item()
+	H.put_in_active_hand(seeds)
+	box.plant_seed(H, seeds)
+	check(box.crop == "tomato", "tomatoes are planted ([box.crop])")
+	check(box.has_light(), "the open sky lights it")
+	box.water_units = 20
+	var/was = season
+	season = SEASON_SUMMER
+	box.advance(1500)
+	check(box.stage == 2, "it grows in summer ([box.stage])")
+	season = SEASON_WINTER
+	box.advance(1500)
+	check(box.stage == 2, "and stands still in winter")
+	season = SEASON_SUMMER
+	for (var/n in 1 to 6)
+		box.water_units = 20
+		box.nutrient_units = 5
+		box.advance(1500)
+	check(box.ready(), "it ripens ([box.stage])")
+	season = was
+
+	// Weeds and slugs.
+	var/turf/plot = locate(open.x - 3, open.y - 3, 1)
+	plot.ChangeTurf(/turf/floor/dirt/ploughed)
+	var/obj/structure/farming/plant/potato/P = new(plot)
+	P.stage = 5
+	P.weeds = 3
+	P.slugs = 2
+	var/turf/floor/dirt/D = plot
+	D.soil_nutrition = 50
+	for (var/n in 1 to 60)
+		P.outbreak_pests_bite()
+	check(D.soil_nutrition < 50, "weeds eat what the earth has ([D.soil_nutrition])")
+	check(P.stage < 5, "slugs eat the plant back ([P.stage])")
+	check(length(P.outbreak_garden_lines()) == 2, "both are to be seen")
+	steady(H, get_step(plot, EAST))
+	H.drop_item()
+	H.a_intent = I_HELP
+	P.attack_hand(H)
+	check(!P.weeds && !P.slugs, "an empty hand clears them ([P.weeds] [P.slugs])")
+	P.slugs = 2
+	P.pest_proof = TRUE
+	P.outbreak_garden_minute()
+	check(!P.slugs, "pesticide keeps slugs off")
+
+	// What somebody put in the food.
+	var/obj/item/weapon/reagent_containers/food/snacks/sausage/meal = new(H.loc)
+	check(!meal.poison_look_examine(H), "a cook finds nothing wrong with a good sausage")
+	meal.reagents.add_reagent("bleach", 5)
+	check(meal.poison_look_examine(H), "and sees one with bleach in it")
+
+	// A fish on the line.
+	for (var/way in list("reel", "careful", "slack"))
+		var/obj/item/weapon/fishing/rod = locate() in H
+		if (!rod)
+			H.drop_item()
+			rod = new(H.loc)
+			H.put_in_active_hand(rod)
+		var/datum/fishing_ground/G = null
+		var/obj/item/weapon/reagent_containers/food/snacks/sausage/fish = new(H.loc)
+		var/datum/fish_fight/fight = new(H, get_step(H, NORTH), G, fish)
+		deltimer(fight.beat_timer)
+		fight.strength = 1
+		var/beats = 0
+		while (beats < 200 && fight.tension < 100 && fight.away > 0 && fight.slack < 4)
+			beats++
+			switch (way)
+				if ("reel")
+					fight.doing = "reel"
+				if ("careful")
+					fight.doing = fight.tension > 70 ? "give" : (fight.tension < 40 ? "reel" : fight.doing)
+				if ("slack")
+					fight.doing = "give"
+			fight.step_fight(beats % 14 < 4, 1)
+		say("[way]: [beats] beats, tension [round(fight.tension)], away [fight.away]")
+		switch (way)
+			if ("reel")
+				check(fight.tension >= 100, "reeling without a pause snaps the line")
+			if ("careful")
+				check(fight.away <= 0, "letting out line in between lands the fish")
+			if ("slack")
+				check(fight.slack >= 4, "a slack line loses it")
+		if (way == "careful")
+			fight.land()
+			check(!QDELETED(fish) && !H.fish_fight && !H.ocean_fishing, "the fish is on the bank")
+			qdel(fish)
+		else
+			fight.lose("gone")
+			check(QDELETED(fish) && !H.fish_fight, "the fish is gone")
+
+	// A mannequin and a body, over a journey.
+	var/turf/shop = locate(open.x + 3, open.y + 4, 1)
+	var/obj/structure/mannequin/M = new(shop)
+	var/obj/item/clothing/head/cowboyhat/hat = new(shop)
+	var/obj/item/clothing/suit/storage/jacket/bluevest/vest = new(shop)
+	check(M.put_on(hat) && M.put_on(vest), "a mannequin wears a hat and a vest")
+	var/obj/item/clothing/head/cap/cap = new(shop)
+	check(!M.put_on(cap), "but one hat only")
+	qdel(cap)
+	var/obj/structure/mannequin/shop/display = new(locate(shop.x + 2, shop.y, 1))
+	sleep(5)
+	check(length(display.worn), "one in a shop is dressed")
+	var/obj/structure/outbreak_body/body = new(locate(open.x, open.y + 5, 1))
+	body.outfit = "[/obj/item/clothing/under/modern1]"
+	body.limbs_left = "head;torso"
+	body.fell = ground_minute()
+	body.draw()
+	var/fresh = length(body.overlays)
+	body.fell -= 40 * GROUND_DAY_MINUTES
+	body.draw()
+	check(fresh > length(body.overlays), "a body is bones after a month")
+	check(outbreak_rot_colour(0) == "#ffffff" && outbreak_rot_colour(1) != "#ffffff", "the dead lose their colour as time goes by")
+	O.present -= "gardener"
+	qdel(H)
+	check(empty(600), "the ground unloads")
+	streamed_ground.extra_visitors = list(open)
+	settle()
+	M = locate() in shop
+	check(M && istype(M.worn["head"], /obj/item/clothing/head/cowboyhat) && istype(M.worn["suit"], /obj/item/clothing/suit/storage/jacket/bluevest), "the mannequin comes back dressed")
+	check(length(M?.overlays) == 2, "and looks it ([length(M?.overlays)])")
+	box = locate() in locate(open.x - 3, open.y, 1)
+	check(box?.crop == "tomato" && box.earth == 2, "the planter box comes back planted")
+
 /// A drive along the highway from one town to the next in the fastest gear, with the ground made as the car comes.
 /datum/outbreak_probe/proc/highway()
 	var/datum/ground_source/outbreak/county = streamed_ground.source
@@ -2471,3 +2653,64 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	picture("camp40")
 	H.client.tilt_view(FALSE)
 	picture("camp_flat")
+
+/// For a real client to look at (docs/outbreak.md): planter boxes, a garden with weeds, alarms, mannequins, the dead and bodies of every age.
+/datum/outbreak_probe/proc/look_yard()
+	var/client/player = viewer()
+	if (!player)
+		return
+	season = SEASON_SUMMER
+	var/turf/open = open_ground()
+	streamed_ground.extra_visitors = list(open)
+	settle()
+	clear_around(open, 8)
+	var/mob/living/human/H = survivor("probelook", open)
+	H.key = player.key
+	outbreak().dead.still = TRUE
+	streamed_ground.extra_visitors = list()
+	for (var/n in 0 to 3)
+		var/obj/structure/hydroponics_tray/planter/box = new(locate(open.x - 6 + n, open.y + 4, 1))
+		box.earth = n
+		if (n > 1)
+			box.crop = n == 2 ? "tomato" : "cabbage"
+			box.stage = n == 2 ? 7 : 4
+		box.update_icon()
+		var/turf/plot = locate(open.x - 1 + n * 2, open.y + 4, 1)
+		plot.ChangeTurf(/turf/floor/dirt/ploughed)
+		var/obj/structure/farming/plant/potato/P = new(plot)
+		P.stage = 5
+		P.weeds = n
+		P.slugs = n
+		P.draw_pests()
+	var/obj/item/alarm_device/timer = new(locate(open.x - 6, open.y + 2, 1))
+	new /obj/item/alarm_device/loud(locate(open.x - 5, open.y + 2, 1))
+	var/obj/item/alarm_device/motion/watch = new(locate(open.x - 4, open.y + 2, 1))
+	timer.strapped = new /obj/item/weapon/grenade/smokebomb(timer)
+	timer.update_icon()
+	watch.watching = TRUE
+	watch.update_icon()
+	watch.watching = FALSE
+	for (var/way in list(SOUTH, EAST, NORTH, WEST))
+		var/obj/structure/mannequin/shop/M = new(locate(open.x - 1 + (way == EAST) * 2 + (way == NORTH) * 4 + (way == WEST) * 6, open.y + 2, 1))
+		M.set_dir(way)
+	new /obj/structure/mannequin(locate(open.x + 6, open.y + 2, 1))
+	var/datum/outbreak/O = outbreak()
+	var/start = O.began_at
+	for (var/n in 0 to 4)
+		O.began_at = ground_minute() - n * 30 * GROUND_DAY_MINUTES
+		walker(locate(open.x - 6 + n * 2, open.y - 2, 1))
+		var/obj/structure/outbreak_body/body = new(locate(open.x - 6 + n * 3, open.y - 4, 1))
+		body.build = 1
+		body.outfit = "[/obj/item/clothing/under/modern1]"
+		body.limbs_left = "head;torso;groin;l_arm;r_arm;l_leg;r_leg"
+		body.fell = ground_minute() - n * 9 * GROUND_DAY_MINUTES
+		body.draw()
+	O.began_at = start
+	sleep(30)
+	H.client.tilt_view(FALSE)
+	picture("yard_flat")
+	H.client.tilt_view(TRUE)
+	turn_view(H, 0)
+	picture("yard")
+	turn_view(H, 40)
+	picture("yard40")

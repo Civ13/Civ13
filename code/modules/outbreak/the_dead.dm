@@ -237,6 +237,7 @@
 	if (!T || T.z != streamed_ground.z || istype(by, /mob/living/simple_animal/hostile/human/zombie))
 		return
 	note_noise(T, reach)
+	world_state.note_loud(T, reach)
 	var/ears = 1
 	switch (world_state.settings.hearing)
 		if ("poor")

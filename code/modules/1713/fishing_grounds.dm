@@ -48,6 +48,9 @@
 #define FISH_STORM_RIVER_FACTOR 0.75
 #define FISH_SPATE_FACTOR 0.6
 #define FISH_LOW_POOL_FACTOR 1.2
+#define FISH_DUSK_FACTOR 1.25
+#define FISH_NOON_FACTOR 0.85
+#define FISH_SCARED_FACTOR 0.2
 // From a ship (fish_ship_factor): a running engine scares fish; a line towed
 // at slow ahead is trolling and fishes better, at full ahead it skips.
 #define FISH_ENGINE_FACTOR 0.6
@@ -295,12 +298,27 @@ var/global/list/fishing_grounds_published = null
 			. *= FISH_LOW_POOL_FACTOR // at low water the fish crowd into the pools
 
 /proc/fish_condition_factor_at(turf/T, kind)
-	return fish_condition_factor(kind, fish_water_deep(T), fish_run_season(), weather_at(T), river_stage_at(T)) * fish_shoal_factor(T)
+	return fish_condition_factor(kind, fish_water_deep(T), fish_run_season(), weather_at(T), river_stage_at(T)) * fish_shoal_factor(T) * fish_hour_factor() * (fish_scared_at(T) ? FISH_SCARED_FACTOR : 1)
+
+/// Fish feed at first light and at dusk, and lie low in the heat of the day.
+/proc/fish_hour_factor()
+	switch (time_of_day)
+		if ("Early Morning", "Evening")
+			return FISH_DUSK_FACTOR
+		if ("Midday")
+			return FISH_NOON_FACTOR
+	return 1
+
+/// Returns TRUE when something loud near T has just scared the fish. Only an Outbreak world keeps count of noises (outbreak/fish_noise.dm).
+/proc/fish_scared_at(turf/T)
+	return streamed_ground && outbreak()?.loud_near(T)
 
 // A line for the water's examine text, or null when nothing is out of the ordinary.
 /proc/fish_condition_reading(turf/T, kind)
 	var/river = kind == FISH_WATER_FRESH || kind == FISH_WATER_JUNGLE
 	var/stage = river_stage_at(T)
+	if (fish_scared_at(T))
+		return "Something loud has scared the fish away. Give them a few minutes."
 	if (river && stage >= 1)
 		return "The river is running high and brown; fish will be hard to find in it."
 	var/sky = weather_at(T)
@@ -482,6 +500,9 @@ var/global/list/fishing_grounds_published = null
 	var/list/profile = fishing_tool_profile(W)
 	if (!profile)
 		return
+	if (H.fish_fight)
+		H.fish_fight.reel()
+		return
 	if (H.ocean_fishing)
 		to_chat(H, SPAN_WARNING("You are already fishing."))
 		return
@@ -559,6 +580,9 @@ var/global/list/fishing_grounds_published = null
 	var/list/landed = list()
 	var/escaped = FALSE
 	var/shoal = fish_shoal_at(water)
+	if (hauls == 1 && !spear && !towed && fish_plays_on(H) && prob(round(chance)))
+		fish_play(H, water, G, kind, baited) // fishing_line.dm
+		return 0
 	for (var/haul = 1 to hauls)
 		if (!prob(round(chance)))
 			continue
@@ -790,6 +814,9 @@ var/global/list/fishing_grounds_published = null
 #undef FISH_STORM_RIVER_FACTOR
 #undef FISH_SPATE_FACTOR
 #undef FISH_LOW_POOL_FACTOR
+#undef FISH_DUSK_FACTOR
+#undef FISH_NOON_FACTOR
+#undef FISH_SCARED_FACTOR
 #undef FISH_STRAND_CHANCE
 #undef FISH_SHOAL_HERRING
 #undef FISH_SHOAL_FREE

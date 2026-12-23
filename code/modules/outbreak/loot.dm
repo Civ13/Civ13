@@ -39,6 +39,8 @@
 		/obj/item/weapon/reagent_containers/glass/small_pot = 4,
 		/obj/item/weapon/reagent_containers/glass/bucket = 2,
 		/obj/item/kitchen/plate = 5,
+		/obj/item/alarm_device = 3,
+		/obj/item/weapon/reagent_containers/glass/bottle/bleach = 2,
 		/obj/item/weapon/storage/bag/plasticbag = 5,
 		/obj/item/weapon/storage/bag/trash = 4,
 		/obj/item/weapon/flame/lighter/random = 4,
@@ -183,6 +185,7 @@
 		/obj/item/stack/farming/seeds/cabbage = 2,
 		/obj/item/stack/farming/seeds/corn = 2)
 	.["garage"] = list(
+		/obj/item/alarm_device/loud = 1,
 		/obj/item/outbreak_book/skill = 1,
 		/obj/item/taperoll = 5,
 		/obj/item/machine_part/spring = 3,
@@ -306,6 +309,7 @@
 		/obj/item/cassette/black = 4,
 		/obj/item/weapon/storage/backpack/satchel = 3)
 	.["laundry"] = list(
+		/obj/item/weapon/reagent_containers/glass/bottle/bleach = 9,
 		/obj/item/outbreak_sewing_kit = 5,
 		/obj/item/weapon/soap = 9,
 		/obj/item/weapon/reagent_containers/glass/rag = 9,

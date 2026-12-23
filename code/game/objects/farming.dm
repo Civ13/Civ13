@@ -1204,6 +1204,8 @@
 				if (((currcl in biomes) && (field_crop_climate_waives_season(currcl) || (season in seasons))) || !field_crops_check_climate(map.ID))
 					allow_stage = TRUE
 			advance_stage_if_allowed(allow_stage)
+			if (streamed_ground)
+				outbreak_garden_minute() // weeds and slugs (outbreak/garden_pests.dm)
 			growth()
 
 // Shared stage boundary only: callers own eligibility, resources and cadence.
@@ -1396,7 +1398,7 @@
 		var/mob/living/human/H = user
 		if (!vstatic && !wild && max_water && stage <= readyStageMax && farming_has_freshwater(get_turf(src)))
 			to_chat(H, SPAN_NOTICE("Nearby fresh water keeps this plant watered."))
-		for (var/message in crop_thirst_lines())
+		for (var/message in crop_thirst_lines() + outbreak_garden_lines())
 			to_chat(H, message)
 		for (var/message in farming_diagnostics(H.getStatCoeff("farming")))
 			to_chat(user, message)
