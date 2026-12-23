@@ -156,8 +156,12 @@ var/global/list/crafting_purpose_cache = list()
 	var/turf/here = get_turf(src)
 	if (!here)
 		return found
+	var/any_storeys = storeys_in_use()
+	var/storey = any_storeys ? storey_of(src) : 0
 	for (var/turf/T in range(1, here))
-		for (var/obj/item/stack/loose in storey_contents(T, src))
+		for (var/obj/item/stack/loose in T) // any storey: the storey is checked below
+			if (any_storeys && storey_of(loose) != storey)
+				continue
 			if (found.len >= CRAFTING_WINDOW_REACH_LIMIT)
 				return found
 			if (loose.amount > 0 && loose.recipes && loose.recipes.len && loose.crafting_stack_accessible(src))
