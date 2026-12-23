@@ -13,6 +13,8 @@ if (frame && window.parent !== window) {
   (window.parent.opener ?? window.parent).postMessage([0, hello], document.referrer || '*');
 }
 
+for (const link of document.querySelectorAll('a[href]')) link.href += location.search; // Discord's own parameters go along, for the next page's handshake
+
 // ---- The service ----
 
 async function ask(path, body, signal) {
@@ -335,7 +337,7 @@ addEventListener('keydown', event => {
   if (!me || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.code === 'Escape') { shut(); arrange(false); document.activeElement?.blur(); return; }
   if (document.activeElement?.closest('input')) return;
-  if (event.code === 'Enter' && !document.activeElement?.closest('button')) $('line').focus();
+  if (event.code === 'Enter' && !document.activeElement?.closest('button, a')) $('line').focus();
   else if (event.repeat && event.code in HEADS) { /* held already */ }
   else if (event.code in HEADS) { held.add(event.code); room.pan = null; stride(); }
   else if (event.code in OPENS) document.querySelector(`[data-panel=${OPENS[event.code]}]`).click();

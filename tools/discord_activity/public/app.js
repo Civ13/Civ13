@@ -18,6 +18,7 @@ const params = new URLSearchParams(location.search), frame = params.get('frame_i
 if (frame && window.parent !== window) {
   discord([0, { v: 1, encoding: 'json', client_id: applicationId, frame_id: frame, ...(params.get('platform') === 'desktop' ? { sdk_version: '2.5.0' } : {}) }]);
 }
+for (const link of document.querySelectorAll('nav a')) link.href += location.search; // the hotel's page needs them too
 function discord(message) { (window.parent.opener ?? window.parent).postMessage(message, document.referrer || '*'); }
 /** Opens a web page in the player's browser. Only Discord may leave this page. */
 function browse(url) {
