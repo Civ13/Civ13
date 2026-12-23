@@ -188,11 +188,12 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 			if(optional in input) allowed += optional
 	if((action == "save_shutdown" || action == "maintenance_save_shutdown") && ("expected_persistence" in input)) allowed += "expected_persistence"
 	// The players' warning before the save, in whole seconds (0-3600); status advertises it as shutdown_warning.
-	if((action == "save_shutdown" || action == "handover_save" || action == "write_records") && ("warn" in input)) allowed += "warn"
+	if((action == "save_shutdown" || action == "handover_save") && ("warn" in input)) allowed += "warn"
+	if(action == "write_records" && ("warn" in input)) allowed += "warn"
 	if(action == "handover_save" && ("only_if_empty" in input)) allowed += "only_if_empty"
 	// Skip the save when nobody has played since this world started (unplayed_since_load.dm).
 	if(action == "handover_save" && ("skip_save_if_unplayed" in input)) allowed += "skip_save_if_unplayed"
-	if(input["nomads_lifecycle"] != "1" || input.len != allowed.len || !(action in list("status", "save_idle", "save_shutdown", "maintenance_save_shutdown", "maintenance_failed", "diagnose", "handover_save", "handover_release", "handover_cancel", "standby_load", "standby_open", "reload_group", "planned_notice", "set_epoch", "players", "send_players", "write_records")))
+	if(input["nomads_lifecycle"] != "1" || input.len != allowed.len || !(action in list("status", "save_idle", "save_shutdown", "maintenance_save_shutdown", "maintenance_failed", "diagnose", "handover_save", "handover_release", "handover_cancel", "standby_load", "standby_open", "reload_group", "planned_notice", "write_records", "set_epoch", "players", "send_players")))
 		return json_encode(snapshot(FALSE, "malformed_request"))
 	for(var/key in input)
 		if(!(key in allowed)) return json_encode(snapshot(FALSE, "malformed_request"))
@@ -286,8 +287,7 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 		operation = input["operation"]
 		used_operations += operation
 		last_error = null
-		spawn(0)
-			finish_own_records(requested_warning)
+		finish_own_records(requested_warning) // returns to the reply at its first yield
 		return json_encode(snapshot())
 	if(busy || persistence_save_in_progress || persistence_restart.busy || persistence_restart.startup_hold || persistence_restart.exists() || building_allocating_z || map_storage.dimension_recovery_required || !persistence_restart.supported())
 		return json_encode(snapshot(FALSE, "save_or_recovery_unavailable"))

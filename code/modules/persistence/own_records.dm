@@ -23,8 +23,10 @@
 
 /// Warns players for warn seconds, then writes everything down. Whoever called it reads the outcome in the status.
 /datum/nomads_lifecycle_control/proc/finish_own_records(warn)
+	set waitfor = FALSE
 	busy = TRUE
 	own_records = "counting down"
+	sleep(1) // the host gets its answer before the writing starts
 	if (warn && !planned_shutdown_countdown("shutdown", warn, "requested by the host"))
 		own_records = "called off"
 		busy = FALSE
