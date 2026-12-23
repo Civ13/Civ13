@@ -859,8 +859,11 @@ into every region, with the token in `<root>/discordplay-token.txt`.
   in its order with its tint and, for something held or played, its appearance and direction, and `spot` how far the
   body stands from its place (right, up, off the ground). `tracks` lists the movements not sent before, each a list of
   transforms. `wet` says how many of somebody's lowest rows are under water.
-- A frame can be asked for 20 times a second. A discord_play agent may send 240
-  requests a second and the reply's `rate` says how many the page should use.
+- A frame can be asked for 20 times a second. A discord_play agent may send 480
+  requests a second and the reply's `rate` says how many the page should use,
+  which is fewer while the land is busy. Every tile in sight is read about 8 times
+  a second, or each time while more than people is moving; the frames between read
+  only the tiles with somebody on them.
   `swift=1` beside `action` fills short replies up to 4200 bytes, because BYOND
   keeps a reply of 4096 bytes or less back for a tenth of a second. One
   connection can carry any number of requests, one after the other: replies

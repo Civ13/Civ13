@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { checkConfig, createApp, deviceOf, playRequest } from '../../tools/discord_activity/server.mjs';
+import { checkConfig, createApp, spacing, deviceOf, playRequest } from '../../tools/discord_activity/server.mjs';
 import { forApp, pageForApp, planRequest } from '../../tools/discord_activity/planners.mjs';
 import { iconPath, pngOf, spriteOf } from '../../tools/discord_activity/sprites.mjs';
 import { decodeTopic, encodeTopic, Game } from '../../tools/discord_activity/topic.mjs';
@@ -78,6 +78,15 @@ test('an answer the game takes its time over never reaches someone else', async 
   assert.deepEqual(rest.map(r => r.said), ['a', 'b', 'c']);
   free();
   assert.equal((await start).said, 'start');
+});
+
+test('viewers of one land share what it says it can take', async () => {
+  const game = new Game(root), port = world.address().port;
+  assert.equal(game.rate(port), undefined);
+  answer = () => ({ ok: 1, result: { rate: 400 } });
+  await game.play(port, { op: 'menu' });
+  assert.equal(game.rate(port), 400);
+  assert.deepEqual([spacing(1, 400), spacing(12, 400), spacing(24, 400), spacing(12)], [50, 50, 100, 100]);
 });
 
 test('only a visitor Discord vouches for gets past the page', async () => {

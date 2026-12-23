@@ -98,6 +98,9 @@ export class Game {
   /** root: the shard group's root folder, holding discordplay-token.txt and launcher-host-status.json. */
   constructor(root) { this.root = root; }
 
+  /** Requests a second a land last said it can take, or undefined before it said. */
+  rate(port) { return this.#pace.get(port)?.said; }
+
   /** Awake lands and oceans: [{id, port}], in the group's order. */
   async lands(now = Date.now() / 1000) {
     let status;
@@ -162,7 +165,7 @@ export class Game {
     }
     if (reply?.ok || reply?.error) this.#known.set(port, true);
     if (reply?.ok) { // BYOND writes TRUE as 1
-      if (reply.result?.rate > 0) pace.rate = Math.min(reply.result.rate, 1000);
+      if (reply.result?.rate > 0) pace.said = pace.rate = Math.min(reply.result.rate, 1000);
       return reply.result;
     }
     throw new GameError(typeof reply?.error === 'string' ? reply.error : 'no_reply', typeof reply?.detail === 'string' ? reply.detail : '');

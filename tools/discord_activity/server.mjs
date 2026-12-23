@@ -23,7 +23,6 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FRAME_MS = 50;      // twenty frames a second for one viewer
 const QUIET_MS = 200;     // between looks while nothing has moved for LIVELY_MS and nobody plays
 const LIVELY_MS = 3000;
-const LAND_PER_SECOND = 120; // looks at one land by all viewers together, about 15% of its time
 const UNREAD = 40;        // frames kept for a page that has not confirmed them
 const HOLD_MS = 15000;    // how long a request waits for something to change
 const IDLE_MS = 60000;
@@ -116,6 +115,9 @@ export function playRequest(body) {
   return rows.every(Boolean) ? { op, inputs: rows } : null;
 }
 
+/** Milliseconds between two looks for each of `busy` viewers of a land that takes `rate` requests a second: the rest is for what they do. */
+export const spacing = (busy, rate = 200) => Math.max(FRAME_MS, busy * 1000 / (0.6 * rate));
+
 /**
  * One person's live view. The page keeps several requests open, and each is answered with one
  * frame, so frames keep coming however long an answer travels. A frame is only read from the
@@ -190,7 +192,7 @@ class Viewer {
     if (!this.playing && Date.now() - this.moved > LIVELY_MS) return QUIET_MS;
     let busy = 0;
     for (const v of this.app.viewers.values()) if (v.running && v.land?.id === this.land?.id) busy++;
-    return Math.max(FRAME_MS, busy * 1000 / LAND_PER_SECOND);
+    return spacing(busy, this.app.game.rate?.(this.land?.port));
   }
 
   async #read() {
