@@ -795,6 +795,8 @@
 	icon_state = "strobe"
 	base_state = "strobe"
 	colours = list("#FFFFFF")
+	layer = LIGHT_FIXTURE_CEILING_LAYER
+	tilt_lower = 10
 
 /obj/structure/concert/light/strobe/lens_spots()
 	return list(0,-4, 4,-4, 4,-4, 4,2, 0,2)
@@ -831,6 +833,7 @@
 	lit_power = 0.4
 	colours = list("#3CFF8A", "#38E6FF")
 	layer = LIGHT_FIXTURE_CEILING_LAYER
+	tilt_lower = 5
 
 /obj/structure/concert/light/laser/lens_spots()
 	return list(0,-2, 4,-2, 6,-2, 4,7, 0,7)

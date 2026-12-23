@@ -496,7 +496,7 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 /proc/tilt_one_front(atom/A)
 	var/list/model = tilt_model(A)
 	if (model)
-		return !model[5] && (istype(A, /obj/structure/reagent_dispensers/fountain) || istype(A, /obj/structure/table/rack/shelf/store) || istype(A, /obj/structure/modular_computer/desktop))
+		return !model[5] && (istype(A, /obj/structure/reagent_dispensers/fountain) || istype(A, /obj/structure/table/rack/shelf/store) || istype(A, /obj/structure/modular_computer/desktop) || istype(A, /obj/structure/props/slot_machine))
 	return tilt_solid(A) == TILT_SHAPE_BOX
 
 /// Returns the way A, which is drawn from the front only, faces in its room: away from the wall it stands at, or south. In a row of such things all face across the row.

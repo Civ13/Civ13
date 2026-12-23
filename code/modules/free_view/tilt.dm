@@ -936,7 +936,10 @@ var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its 
 	if (istype(A, /obj/structure/light_fixture))
 		var/obj/structure/light_fixture/F = A
 		ceiling = F.mount == "ceiling"
-	return ceiling ? TILT_STOREY - 34 : 0
+	if (!ceiling)
+		return 0
+	var/obj/structure/S = A
+	return TILT_STOREY - 34 - (istype(S) ? S.tilt_lower : 0)
 
 /// Returns whether A hangs on a wall that is cut away for the player.
 /datum/free_view/proc/wall_gone(obj/A, turf/T)

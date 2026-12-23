@@ -404,6 +404,22 @@ def market_stall():
     return s.box(0, 0, 26, 32, 24, 29, (206, 206, 202)).box(1, 2, 29, 31, 22, 31, PALE).paint(pic, 0, 24, (0, 8))
 
 
+def slot_machine():
+    """A cabinet with a narrower one on it, a row of lamps under a red cover on top and the lever at its right."""
+    def cover(x, y, z):
+        lamp = x % 4 < 2 and y % 4 < 2
+        return (236, 40, 32) if lamp and x // 4 % 3 == 2 else (176, 48, 28) if lamp else (84, 14, 6)
+
+    def shell(shade):
+        return lambda x, y, z: mix(shade, (0, 0, 0), 0.25) if y > 12 and z % 4 == 0 and 3 < x < 14 else shade
+
+    s = Solid(20, 14, 28, 6, 5).box(0, 0, 0, 18, 14, 9, shell((92, 91, 94))).box(0, 0, 9, 18, 14, 10, (70, 70, 74))
+    s.box(1, 1, 10, 17, 13, 22, shell((116, 118, 122))).box(1, 1, 22, 17, 13, 23, (148, 156, 161)).box(1, 1, 23, 17, 13, 24, (126, 132, 137))
+    s.box(2, 2, 24, 16, 12, 26, cover).box(3, 3, 26, 15, 11, 27, cover).box(4, 4, 27, 14, 10, 28, cover)
+    s.box(17, 6, 10, 19, 8, 12, (64, 69, 69)).box(18, 6, 12, 19, 7, 19, (148, 156, 161)).box(17, 5, 19, 20, 8, 22, (211, 60, 56))
+    return s.paint(Picture.of(OBJ + "structures.dmi", "slotmachine0"))
+
+
 def first_aid():
     return Solid(21, 7, 21, 6, 25, 14).box(0, 0, 0, 21, 7, 21, (214, 216, 220)).paint(Picture.of(OBJ + "closet.dmi", "medical_wall"))
 
@@ -570,6 +586,7 @@ THINGS = {
     "pallet": (pallet, "/obj/structure/shelf/palette", "palette"),
     "bar_shelf": (bar_shelf, "/obj/structure/table/rack/shelf/store", "storeshelf"),
     "food_stall": (market_stall, "/obj/structure/vending/sales/market_stall", "market_stall"),
+    "slot_machine": (slot_machine, "/obj/structure/props/slot_machine", "slotmachine0"),
     "grand_piano": (grand_piano, "/obj/structure/piano", "piano"),
     "street_light": (street_light, "/obj/structure/lamp/streetlight", "streetlight"),
     **{name: (builder, "/obj/structure/bed/chair", name) for name, builder in SEATS.items()},
