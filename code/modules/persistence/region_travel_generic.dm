@@ -80,12 +80,13 @@ var/global/list/region_travel_generic_other = list()
 	return TRUE
 
 // What streamed ground may write down (streamed_ground/ground_record.dm): it
-// stays where it is, so anything placed there may, but people, frame vehicles
-// and grips keep the ground loaded instead.
+// stays where it is, so anything placed there may, but people and grips keep
+// the ground loaded instead. Vehicles in parts have records of their own there
+// (streamed_ground/ground_vehicles.dm); only their loose parts come here.
 /proc/region_travel_ground_type_ok(path)
 	if(ispath(path, /mob)) return ispath(path, /mob/living/simple_animal)
 	if(!ispath(path, /obj)) return FALSE
-	for(var/denied in list(/obj/structure/vehicleparts, /obj/item/weapon/grab, /obj/item/hand_hold))
+	for(var/denied in list(/obj/structure/vehicleparts/shipwheel, /obj/item/weapon/grab, /obj/item/hand_hold))
 		if(ispath(path, denied)) return FALSE
 	return TRUE
 

@@ -466,6 +466,10 @@
 	if (!mob_area)
 		return loc_temp
 
+	var/heated = vehicle_heater_temperature(A)
+	if (!isnull(heated))
+		return heated
+
 	// Underground the earth holds a steady cool temperature: no weather
 	// reaches it, and the season only moves it a little. On an earth storey
 	// it holds the land's average year (cool_cellars.dm).

@@ -108,6 +108,7 @@
 		. += currentspeed > 0 ? "Gear down" : "Stop the engine"
 		. += list("Turn left", "Turn right")
 	. += reverse ? "Shift to forward" : "Shift to reverse"
+	. += dashboard_controls()
 
 // Works control for H, the driver, through the wheel and lever.
 /// Works the driving control named control for driver H. Returns a refusal text or null.
@@ -128,6 +129,8 @@
 				return "She will not turn now."
 		if ("Shift to forward", "Shift to reverse")
 			shift_direction(H)
+		else
+			return dashboard_work(H, control)
 	return null
 
 // Swaps the direction lever between forward and reverse, with the same words

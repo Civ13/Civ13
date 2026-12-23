@@ -92,6 +92,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			if (do_move())
 				// Every tile driven wears the running gear (vehicle_wear.dm).
 				wear_running_gear()
+				outbreak_heard()
 			// Boarding or unloading on the way changes the pace (vehicle_load.dm).
 			if (uses_load_factor() && currentspeed > 0)
 				var/loaded_delay = get_speed()
@@ -213,6 +214,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 				return FALSE
 			if (reverse)
 				T = get_turf(get_step(FR.loc,OPPOSITE_DIR(dir)))
+			outbreak_wake_cars(T)
 			if (!T || canal_step_blocked(get_turf(FR), T))
 				// Off a linked map edge it drives on into the land beyond (ground_crossing.dm).
 				if (!T && !reverse)
@@ -257,31 +259,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 				for (var/obj/structure/vehicleparts/frame/FRR in L.loc)
 					protec = TRUE
 				if (!protec)
-					if (current_weight >= 800)
-						visible_message(SPAN_WARNING("\The [src] runs over \the [L]!"),SPAN_WARNING("You run over \the [L]!"))
-						for(var/obj/item/I in L)
-							qdel(I)
-						L.crush()
-						if (L)
-							qdel(L)
-					else
-						if (ishuman(L))
-							var/mob/living/human/HH = L
-							HH.adjustBruteLoss(rand(7,16)*abs(currentspeed))
-							HH.Weaken(rand(2,5))
-							visible_message(SPAN_WARNING("\The [src] hits \the [L]!"),SPAN_WARNING("You hit \the [L]!"))
-							L.forceMove(get_turf(get_step(TT,dir)))
-						else if (istype(L,/mob/living/simple_animal))
-							var/mob/living/simple_animal/SA = L
-							SA.adjustBruteLoss(rand(7,16)*abs(currentspeed))
-							if (SA.mob_size >= 30)
-								visible_message(SPAN_WARNING("\The [src] hits \the [SA]!"),SPAN_WARNING("You hit \the [SA]!"))
-								L.forceMove(get_turf(get_step(TT,dir)))
-							else
-								visible_message(SPAN_WARNING("\The [src] runs over \the [SA]!"),SPAN_WARNING("You run over \the [SA]!"))
-								for(var/obj/item/I in SA)
-									qdel(I)
-								SA.crush()
+					hit_body(L, FR)
 
 			// Walls, pillars and doors in the way take a ram (vehicle_ram.dm).
 			if (!vehicle_ram(FR, T))
@@ -327,12 +305,12 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			for(var/obj/item/ammo_casing/AC in T) // any storey: vehicle_ground_leaves() checks the storey
 				if(!AC.BB && !vehicle_ground_leaves(AC, T, src))
 					qdel(AC) //to prevent the "empty empty empty empty"... spam
-			// Items two tiles ahead are crushed, unless they ride on a frame of
+			// Items two tiles ahead are pushed aside, or crushed where there is no room, unless they ride on a frame of
 			// this vehicle: a long hull's rear frames look ahead onto its own
 			// nose before the first move has filled transporting.
 			if (!(locate(/obj/structure/vehicleparts/frame) in TT))
 				for(var/obj/item/I in TT) // any storey: vehicle_ground_leaves() checks the storey
-					if (!(I in transporting) && !istype(I, /obj/item/weapon/grenade) && !vehicle_ground_leaves(I, TT, src))
+					if (!(I in transporting) && !istype(I, /obj/item/weapon/grenade) && !vehicle_ground_leaves(I, TT, src) && !clear_way(I))
 						qdel(I)
 			for(var/obj/effect/fire/BO in T) // any storey: vehicle_ground_leaves() checks the storey
 				if (!(BO in transporting) && !vehicle_ground_leaves(BO, T, src))
@@ -1027,9 +1005,9 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 						for (var/mob/living/ML in toget) // any storey: the storey is checked below
 							// Nobody up on a building's storey or down in its cellar is crushed (vehicle_ground.dm).
 							if (!(ML in transporting) && !vehicle_ground_leaves(ML, toget, src))
-								for(var/obj/item/I in ML)
-									qdel(I)
-								ML.crush()
+								hit_body(ML)
+								if (!QDELETED(ML) && ML.loc == toget)
+									clear_body(ML)
 						for (var/obj/structure/ST in toget) // any storey: the storey is checked below
 							// A building's storey floors, stairs and what stands on them stay (vehicle_ground.dm).
 							if (!ST.density && !istype(ST, /obj/structure/cable) && !(ST in transporting) && !(ST in components) && !vehicle_ground_leaves(ST, toget, src))
