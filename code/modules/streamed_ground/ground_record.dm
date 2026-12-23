@@ -150,6 +150,8 @@ var/global/list/ground_turf_defaults = list()
 	var/list/settling = null
 	if (ispath(path, /obj/item))
 		settling = list("value", "w_class", "bitesize", "biteamount", "amount_per_transfer_from_this", "pile_hidden", "info_links")
+		if (ispath(path, /obj/item/ammo_casing))
+			settling += list("pixel_x", "pixel_y") // rounds are thrown about anew inside their magazine
 	else if (ispath(path, /obj/structure/table))
 		settling = list("icon_state", "dir") // from the tables beside it
 	else if (ispath(path, /obj/structure/simple_door) && dd_hassuffix("[fields?["name"]]", " door"))
