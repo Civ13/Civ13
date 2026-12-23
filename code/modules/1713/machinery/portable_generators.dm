@@ -367,11 +367,15 @@
 /obj/structure/civ_generator/portable_petrol/portable_use_hint()
 	return "Fill it with gasoline and click it to pull the cord."
 
-/obj/structure/civ_generator/portable_petrol/portable_unpack_from(obj/item/portable_generator/I)
+/obj/structure/civ_generator/portable_petrol/portable_unpack_from(obj/item/portable_generator/petrol/I)
 	fuel = I.fuel
+	if (istype(I))
+		condition = I.condition
 
-/obj/structure/civ_generator/portable_petrol/portable_pack_into(obj/item/portable_generator/I)
+/obj/structure/civ_generator/portable_petrol/portable_pack_into(obj/item/portable_generator/petrol/I)
 	I.fuel = fuel
+	if (istype(I))
+		I.condition = condition
 
 /obj/structure/civ_generator/portable_petrol/rated_output()
 	return fuel > 0 ? PORTABLE_PETROL_OUTPUT : 0
@@ -392,14 +396,22 @@
 
 /obj/structure/civ_generator/portable_petrol/attack_hand(mob/user)
 	var/was = enabled
-	..()
+	var/problem = outbreak_start_problem(user) // outbreak/generators.dm
+	if (problem)
+		to_chat(user, SPAN_WARNING(problem))
+		return
+	if (!outbreak_toggle(user))
+		..()
 	if (!was && enabled)
 		playsound(loc, 'sound/machines/gasoline_starting.ogg', 50, TRUE)
 		if (fuel <= 0)
 			to_chat(user, SPAN_WARNING("The engine coughs and dies: the tank is empty."))
+	outbreak_switched()
 	update_icon()
 
 /obj/structure/civ_generator/portable_petrol/attackby(obj/item/W, mob/user)
+	if (outbreak_mend(W, user))
+		return
 	if (portable_petrol_fill(W, user, src))
 		update_icon()
 		return
@@ -408,6 +420,7 @@
 /obj/structure/civ_generator/portable_petrol/examine(mob/user)
 	..()
 	to_chat(user, "Its tank holds [round(fuel, 0.1)] of [PORTABLE_PETROL_TANK] litres of gasoline.")
+	outbreak_words(user)
 	portable_examine(user)
 
 /obj/structure/civ_generator/portable_petrol/MouseDrop(over_object, src_location, over_location)

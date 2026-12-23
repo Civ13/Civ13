@@ -64,6 +64,8 @@
 	var/list/loose = list()
 	/// Numbers of indoor tiles whose doors and trees need care: tile number as text -> way a seat there faces.
 	var/list/facing = list()
+	/// Tile number as text -> the light that hangs or stands there.
+	var/list/lights = list()
 
 /datum/outbreak_square/New()
 	codes = new /list(GROUND_SQUARE * GROUND_SQUARE)
@@ -354,6 +356,7 @@
 /datum/ground_source/outbreak/prepare(datum/ground_square/S)
 	left = S.left() - 1
 	bottom = S.bottom() - 1
+	note_age()
 	here = drawn["[S.cx],[S.cy]"]
 	if (here)
 		return
@@ -562,6 +565,8 @@
 				here.loose["[index]"] = G.loose[i]
 			if (G.facing[i])
 				here.facing["[index]"] = G.facing[i]
+			if (G.lights["[i]"])
+				here.lights["[index]"] = G.lights["[i]"]
 
 // ---------------------------------------------------------------- what the loader asks
 
@@ -595,7 +600,17 @@
 			new /obj/roof/wood/zombie_city(T)
 		if (OUTBREAK_CONCRETE_ROOF)
 			new /obj/roof/concrete/zombie_city(T)
+	var/light = here.lights["[index]"]
+	if (light)
+		hang_light(T, light)
 	var/path = here.props[index]
+	if (path == /obj/structure/props/stove)
+		// One that cooks, with no wood in it.
+		var/obj/structure/oven/stove/S = new(T)
+		S.fuel = 0
+		path = null
+	else if (!path && !here.roofs[index] && !light)
+		overgrow(T, here.codes[index])
 	if (path)
 		var/atom/movable/AM = new path(T)
 		var/way = here.facing["[index]"]
@@ -604,6 +619,8 @@
 		if (istype(AM, /obj/structure/outbreak_body))
 			var/obj/structure/outbreak_body/B = AM
 			B.from_before(src)
+		else if (istype(AM, /obj/structure/farming/plant))
+			outbreak_ripen(AM, ground_hash(seed, T.x, T.y, 135))
 		else if (here.tables[index] && (istype(AM, /obj/structure/closet) || istype(AM, /obj/item/weapon/storage)))
 			stock_first(AM)
 	var/list/lying = here.loose["[index]"]
@@ -617,7 +634,12 @@
 	var/table = here.tables[index]
 	if (!table)
 		return
+	// Whoever came before left one cupboard in three alone.
+	if (looted_at(O.x, O.y) && prob(65))
+		return
 	outbreak_roll_loot(O, outbreak_loot_for(O, table), here.tiers[index])
+	if (istype(O, /obj/structure/closet/fridge))
+		spoil_stock(O)
 
 /// Hangs a curtain in half of the windows of homes, some of them drawn.
 /datum/ground_source/outbreak/proc/hang_curtain(turf/T)
@@ -665,11 +687,13 @@
 	for (var/key in C.specials)
 		if (special_kinds[C.specials[key]] in kinds)
 			blocks += key
-	for (var/n in 1 to 8)
-		var/column = rand(1, C.columns.len - 1)
-		var/row = rand(1, C.rows.len - 1)
-		if (district_at(C, column, row) in list("commercial", "downtown"))
-			blocks += "[column],[row]"
+	var/list/shops = list()
+	for (var/column in 1 to C.columns.len - 1)
+		for (var/row in 1 to C.rows.len - 1)
+			if (district_at(C, column, row) in list("commercial", "downtown"))
+				shops += "[column],[row]"
+	shops = shuffle(shops)
+	blocks += shops.Copy(1, min(shops.len, 12) + 1)
 	for (var/key in blocks)
 		var/comma = findtext(key, ",")
 		var/column = text2num(copytext(key, 1, comma))

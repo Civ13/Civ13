@@ -2,8 +2,8 @@
 
 A persistent survival mode after an outbreak: one shared county of towns, villages, farms and woods, 16,320 x 16,320
 tiles on one z level. Everybody plays in the same world, and it goes on over restarts. It is being built in parts; what
-is here now is the county, its towns, the dead, and the saving of the world and its people. The map is not in the vote or the
-launcher.
+is here now is the county, its towns, the dead, loot and homes, survivors and the decline of the county, and the saving
+of all of it. The map is not in the vote or the launcher.
 
 The code is in `code/modules/outbreak/`, its settings in `code/__defines/outbreak.dm`, its map marker in
 `maps/outbreak/outbreak.dmm`, its probe in `tests/outbreak/`. The ground is [streamed](streamed-ground.md): it exists
@@ -113,6 +113,31 @@ other map). It is written down with the person.
 - `outbreak_work_on()` is the one hook in `resolve_attackby()` for sewing and salvage.
 - The host may turn off sleep and fighting between survivors (Admin > Outbreak Settings).
 
+## The decline
+
+What the days do to the county. Nearly all of it is worked out from the seed and `days()`, so little is saved.
+
+- **Mains** (`utilities.dm`). Water stops on a day from 1 to 30 and power on a day from 14 to 30. `outbreak_powered(A)` is
+  what makes lamps, fridges, stoves and televisions work without a cable, and is asked in `draw_cable_power()`; it is FALSE
+  on every other map. Taps then have what is in their pipes. A loaded house has a lamp in each room, one in eight left on.
+- **Generators** (`generators.dm`). The game's petrol generator feeds everything electric within 20 tiles and 3 storeys
+  here, once somebody who knows how starts it. It is heard 22 tiles away, its fumes kill indoors, it wears, and
+  electronics mend it. It stops when its ground unloads, so it has to stand in or by a claimed safehouse to go on.
+- **The dead** (`decline.dm`). They are half as many again after 28 days (`dead_growth()`), and a tenth of the killed are
+  replaced each day where nobody goes. Neither happens on the squares of a claimed safehouse.
+- **Grass, crops and looters.** Grass and bushes come up on new ground until day 60 (`overgrow()`). By day 45 others have
+  been through nearly half of the buildings (`gone_through()`): the lock is off and most cupboards are empty. Some back gardens and
+  the fields of farms have crops, and the dead trample them.
+- **Fire.** The dead burn when fire touches them, walk on while they do, and set light to people and to each other. Rain
+  and water put them out.
+- **Events** (`events.dm`). Once, about day 5 to 9, a helicopter follows whoever is out of doors for four minutes, and
+  the dead for 100 tiles follow it. Every hour or three something is heard far off. An emergency station on 2182 kHz
+  gives the time, the weather and warnings until day 45.
+- **Storms** (`storms.dm`) are 220 to 380 tiles from the middle to the edge and aimed at somebody, since the game's own would miss everyone on
+  a map this size. Rain and fog shorten what the dead see and hear, and lightning draws them.
+
+The host sets when the mains stop, how the dead grow and return, and whether events happen (Admin > Outbreak Settings).
+
 ## The world
 
 `outbreak()` returns the running world, or null on any other map. `days()` is how many game days it has run, two real
@@ -125,5 +150,5 @@ as `.bad`. A restart writes the ground, the people and the world, and says so wh
     python3 tests/outbreak/run.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
 
 `county` checks the towns, roads and starting places and that untouched ground writes nothing; `people` checks leaving,
-returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `survivors` checks trades, condition, sleep, books, clothes and salvage. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
+returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `survivors` checks trades, condition, sleep, books, clothes and salvage; `decline` checks power, water, generators, growth, fire, weather and events. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
 --params draw=1` also writes the middle town as letters.
