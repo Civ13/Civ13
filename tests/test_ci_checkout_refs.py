@@ -241,7 +241,7 @@ class NewBranchComparisonTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'Ambiguous.*comparison_base'):
                 refs.new_branch_comparison(merged,payload,cwd=f['origin'])
 
-    def test_unavailable_frontier_history_does_not_expand_fetch_or_invent_a_base(self):
+    def test_unavailable_frontier_history_stops_at_the_depth_bound_and_never_invents_a_base(self):
         with branch_fixture() as f:
             f['run']('checkout','-qb','advanced-main',f['base'])
             (f['origin']/'main-only.txt').write_text('main outside push')
@@ -250,6 +250,9 @@ class NewBranchComparisonTests(unittest.TestCase):
             merged=f['run']('rev-parse','HEAD');clone=f['folder']/'history-clone'
             f['run']('clone','-q','--depth=1',f['origin'].as_uri(),str(clone))
             payload=f['payload']([merged]);payload.update(after=merged,head_commit=dict(id=merged))
+            # The history needed is deeper than every bounded step: refuse, never guess.
+            bounds=[patch.object(refs,name,value) for name,value in (('INITIAL_ATLAS_DEPTH',1),('INTERMEDIATE_ATLAS_DEPTH',2),('MAX_ATLAS_COMMITS',1))]
+            for bound in bounds:bound.start();self.addCleanup(bound.stop)
             with patch.object(refs,'git',wraps=refs.git) as calls,self.assertRaisesRegex(refs.MissingHistory,'ancestry unavailable'):
                 refs.new_branch_comparison(merged,payload,fetch=True,cwd=clone)
             fetches=[call for call in calls.call_args_list if call.args[0]=='fetch']

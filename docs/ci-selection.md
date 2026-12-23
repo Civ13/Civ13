@@ -68,8 +68,10 @@ merge frontier only when Git proves one unique common ancestor of every parent;
 this conservatively includes the whole pushed range and already-existing merged
 history. Missing ancestry, criss-cross ambiguity or more than 64 frontier parents
 requires an explicit base. No first-parent or moving-branch guess is used.
-Shallow preparation may make one bounded
-exact-head fetch to obtain that history, preserving checked-out HEAD.
+Shallow preparation fetches the exact head by SHA to obtain that history, first
+to the depth of the pushed chain and then in the Atlas depth steps below, up to
+their maximum and within 90 seconds, preserving checked-out HEAD. A branch name
+that is pushed again after its pull request merged usually needs the second step.
 
 The selection receipt records `source_comparison` with the source/head identities,
 derivation kind and normalized push evidence. Baseline and compile receipts retain
