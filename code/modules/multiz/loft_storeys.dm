@@ -1922,7 +1922,7 @@ var/global/list/loft_treads = null
 	else
 		return
 	if (climb)
-		climb.bring(load, was_at, was_seen)
+		climb.bring(load, was_at, was_seen, src)
 	storey_sight_arrived(load)
 	SET_LAZY(pulling, load)
 	SET_LAZY_ON(load, pulledby, src)

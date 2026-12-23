@@ -24,6 +24,7 @@
 	var/from_storey = 0
 	var/to_storey = 0
 	var/turf/start = null
+	var/leader = null // the ref of who pulls the body along, if it does not climb itself
 	var/rungs = FALSE // TRUE on a ladder
 	var/stairs_first = FALSE // TRUE when it begins on the stairs, FALSE when it ends there
 	var/way = 0 // the way the stairs climb
@@ -222,8 +223,8 @@
 			return TRUE
 	return FALSE
 
-/// Draws load coming along behind whoever this climb is of, who pulls it. It has just been put where they are, from tile was_at, where it was seen by those who see invisibility was_seen.
-/datum/storey_climb/proc/bring(atom/movable/load, turf/was_at, was_seen)
+/// Draws load coming along behind leader, whose climb this is and who pulls it. It has just been put where they are, from tile was_at, where it was seen by those who see invisibility was_seen.
+/datum/storey_climb/proc/bring(atom/movable/load, turf/was_at, was_seen, mob/leader)
 	if (!was_at || (was_at == load.loc && from_storey == to_storey) || was_at.z != load.z || get_dist(was_at, load) > 2)
 		return
 	var/datum/storey_climb/C = new
@@ -231,6 +232,7 @@
 	C.from_storey = from_storey
 	C.to_storey = to_storey
 	C.start = was_at
+	C.leader = leader ? "\ref[leader]" : null
 	C.rungs = rungs
 	C.stairs_first = stairs_first
 	C.way = way

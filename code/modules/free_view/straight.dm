@@ -361,6 +361,9 @@ var/global/list/free_view_moved = null // things that moved this tick, while the
 	for (var/atom/movable/A as anything in moved)
 		if (straight_at[A] || QDELETED(A))
 			continue
+		if (A.storey_climb && A.storey_climb.started == world.time)
+			climb_along(A, angles, each)
+			continue
 		var/list/was = since?[A] || moved[A]
 		now = free_view_place(A)
 		if (now[1] == was[1] && now[2] == was[2])

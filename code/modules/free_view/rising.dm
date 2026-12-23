@@ -30,6 +30,18 @@
 	run_planes(angles, leg_each(angles))
 	straight_angles = null
 
+/// Draws A, which is pulled along and has just begun its climb, at once: by the next look it would be well on its way.
+/datum/free_view/proc/climb_along(atom/movable/A, list/angles, each)
+	var/shape = way_drawn(A, TRUE) ? tilt_solid(A) : 0
+	if (shape)
+		var/list/fresh = list()
+		var/list/gone = list()
+		solid_look(A, shape, sides_seen(), solids, angles, each, list(), fresh, gone, FALSE)
+		owner.images -= gone
+		owner.images += fresh
+	else if (shown[A] && shown[A][FREE_PIC_STANDS])
+		raise_picture(A, shown[A], angles, each, list())
+
 /// Runs picture I of something that is drawn in climb C through its matrices, one for each of angles, which are for where it ends.
 /datum/free_view/proc/run_climbing(image/I, list/matrices, list/angles, each, datum/storey_climb/C)
 	var/list/layers = null
@@ -95,8 +107,9 @@
 	if (!from && !to_)
 		return
 	if (from && to_ && owner.view_squash != 1 && !C.through)
-		from = I.loc == owner.mob || climb_sees(C.start, C.from_storey)
-		to_ = I.loc == owner.mob || climb_sees(get_turf(I.loc), C.to_storey)
+		var/theirs = I.loc == owner.mob || C.leader == "\ref[owner.mob]" // whoever climbs sees themselves all the way, and what they pull
+		from = theirs || climb_sees(C.start, C.from_storey)
+		to_ = theirs || climb_sees(get_turf(I.loc), C.to_storey)
 		if (from == to_)
 			return
 	storey_climb_fade_run(I, C, from, to_)
