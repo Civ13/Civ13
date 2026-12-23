@@ -2,14 +2,15 @@
 // tiles that differ from what the seed makes there, each whole.
 //
 //   <folder>/map.json              version, map, ground source, width, height, seed
-//   <folder>/<cx / 32>/<cx>_<cy>.json   {"v": 1, "tiles": {"<number>": tile}}
+//   <folder>/<cx / 32>/<cx>_<cy>.json   {"v": 1, "tiles": {"<number>": tile}, "cars": [vehicle]}
 //
 // A tile is {"t": turf type, "f": the flooring laid on it when that is not its
 // type's own ("" for none), "v": its changed fields, "m": [everything on it]}.
 // Things are the records a ship's deck cargo travels as (region_travel_generic.dm).
+// Vehicles in parts have records of their own (ground_vehicles.dm).
 //
 // A square holding something that cannot be written this way (a person, a
-// vehicle in parts) is held in memory instead: nothing is ever dropped. When it
+// grip) is held in memory instead: nothing is ever dropped. When it
 // is written down without being unloaded, people are left out, and of anything
 // else that cannot be written, what was last known about it is kept.
 
@@ -80,7 +81,7 @@ var/global/list/ground_turf_defaults = list()
 
 /// Returns TRUE when AM is never written down and never holds a square: light, effects, ghosts, the map's own marker and the dead, who are counted (outbreak/the_dead.dm).
 /proc/ground_ignores(atom/movable/AM)
-	return region_travel_ignorable(AM) || istype(AM, /obj/map_metadata) || istype(AM, /mob/living/simple_animal/hostile/human/zombie/walker)
+	return region_travel_ignorable(AM) || istype(AM, /obj/map_metadata) || istype(AM, /mob/living/simple_animal/hostile/human/zombie/walker) || streamed_ground?.aboard[AM]
 
 /// Returns TRUE for people and whatever else lives that no record takes, nor what they carry.
 /proc/ground_leaves_out(atom/movable/AM)
@@ -100,10 +101,10 @@ var/global/list/ground_turf_defaults = list()
 	for (var/atom/movable/AM as anything in T.contents) // any storey
 		if (AM.loc != T || ground_ignores(AM) || QDELETED(AM))
 			continue
-		var/can_be = region_travel_generic_type_ok(AM.type, REGION_TRAVEL_ROOT_GROUND)
+		var/can_be = region_travel_generic_type_ok(AM.type, REGION_TRAVEL_ROOT_GROUND) && !ground_vehicle_bound(AM)
 		if (staying && ground_leaves_out(AM))
 			continue
-		var/list/thing = region_travel_generic_capture(AM, 0, null, null, staying ? REGION_TRAVEL_ROOT_GROUND_LEFT : REGION_TRAVEL_ROOT_GROUND)
+		var/list/thing = ground_vehicle_bound(AM) ? null : region_travel_generic_capture(AM, 0, null, null, staying ? REGION_TRAVEL_ROOT_GROUND_LEFT : REGION_TRAVEL_ROOT_GROUND)
 		if (!thing)
 			if (!staying)
 				return null
@@ -192,6 +193,7 @@ var/global/list/ground_turf_defaults = list()
 /// Notes what the seed made on S, before anyone near can change it. A tile that something came to or left since is noted as changed.
 /datum/streamed_ground/proc/print_square(datum/ground_square/S)
 	S.prints = list()
+	note_cars(S)
 	var/index = 0
 	for (var/turf/T as anything in block(S.left(), S.bottom(), z, S.left() + GROUND_SQUARE - 1, S.bottom() + GROUND_SQUARE - 1, z))
 		index++
@@ -233,7 +235,7 @@ var/global/list/ground_turf_defaults = list()
 
 /// Returns TRUE when S was never near anyone and shows no sign that something reached it from afar.
 /datum/streamed_ground/proc/square_untouched(datum/ground_square/S)
-	if (S.prints || count_things(S) != S.things)
+	if (S.prints || !cars_as_made(S) || count_things(S) != S.things)
 		return FALSE
 	source.turn_to(S)
 	var/index = 0
@@ -261,7 +263,7 @@ var/global/list/ground_turf_defaults = list()
 		for (var/atom/movable/AM as anything in T.contents) // any storey
 			if (AM.loc != T || ground_ignores(AM))
 				continue
-			if (!region_travel_generic_type_ok(AM.type, REGION_TRAVEL_ROOT_GROUND) || AM.pulledby || AM.throwing)
+			if (!region_travel_generic_type_ok(AM.type, REGION_TRAVEL_ROOT_GROUND) || AM.pulledby || AM.throwing || ground_vehicle_bound(AM))
 				S.held = "[AM.type]"
 				return FALSE
 	return TRUE
@@ -321,6 +323,7 @@ var/global/list/ground_turf_defaults = list()
 /datum/streamed_ground/proc/write_square(datum/ground_square/S, leaving = FALSE)
 	S.checked_at = world.time
 	var/began_at = S.wanted_at
+	note_cars(S)
 	if (square_untouched(S))
 		S.held = null
 		return TRUE
@@ -345,8 +348,12 @@ var/global/list/ground_turf_defaults = list()
 			unlight_tile(T)
 		if (!read_tile(S, T, ++index, tiles, seen, leaving, moved))
 			return FALSE
-	// Those tiles are read again, all in one go.
+	// Those tiles are read again, all in one go, and the vehicles are read now.
 	source.turn_to(S)
+	note_cars(S)
+	var/list/parked = read_cars(S, leaving)
+	if (!parked)
+		return FALSE
 	index = 0
 	for (var/turf/T as anything in block(x0, y0, z, x0 + GROUND_SQUARE - 1, y0 + GROUND_SQUARE - 1, z))
 		index++
@@ -364,7 +371,7 @@ var/global/list/ground_turf_defaults = list()
 			return FALSE
 	if (leaving && S.wanted_at > began_at)
 		return FALSE
-	var/changed = tiles.len != S.saved.len
+	var/changed = tiles.len != S.saved.len || json_encode(parked) != json_encode(S.parked)
 	if (!changed)
 		for (var/key in tiles)
 			if (!S.saved[key] || json_encode(S.saved[key]) != json_encode(tiles[key]))
@@ -373,7 +380,10 @@ var/global/list/ground_turf_defaults = list()
 	if (!changed)
 		return TRUE
 	var/path = square_file(S.cx, S.cy)
-	var/text = json_encode(list("v" = GROUND_RECORD_VERSION, "tiles" = tiles))
+	var/list/file = list("v" = GROUND_RECORD_VERSION, "tiles" = tiles)
+	if (parked.len)
+		file["cars"] = parked
+	var/text = json_encode(file)
 	// The new file is whole before the old one is touched.
 	fdel("[path].new")
 	if (!text2file(text, "[path].new") || !fcopy("[path].new", path))
@@ -382,7 +392,9 @@ var/global/list/ground_turf_defaults = list()
 		return FALSE
 	fdel("[path].new")
 	// Read back from the text: the records share lists with the things they were taken from, which go on changing.
-	S.saved = json_decode(text)["tiles"]
+	file = json_decode(text)
+	S.saved = file["tiles"]
+	S.parked = file["cars"] || list()
 	written++
 	return TRUE
 
@@ -419,6 +431,8 @@ var/global/list/ground_turf_defaults = list()
 		catch
 			data = null
 		if (islist(data) && data["v"] == GROUND_RECORD_VERSION && islist(data["tiles"]))
+			if (islist(data["cars"]))
+				S.parked = data["cars"]
 			return data["tiles"]
 	if (found)
 		log_game("Streamed ground: the file of square [S.cx],[S.cy] cannot be read; its ground is made new and the file kept as .bad.")

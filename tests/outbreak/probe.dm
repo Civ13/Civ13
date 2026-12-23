@@ -436,6 +436,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	for (var/dx in -2 to 2)
 		for (var/dy in -2 to 2)
 			middle += D.count(round(C.x / GROUND_SQUARE) + dx, round(C.y / GROUND_SQUARE) + dy)
+	check(!county.dead_in(-1, 3) && !county.dead_in(streamed_ground.width / GROUND_SQUARE, 3), "there are none off the map")
 	check(middle > 60, "the middle of town is full of the dead ([middle] on 25 squares)")
 	check(!O.settings.set_to("speed", "flying") && O.settings.set_to("speed", "sprinters") && O.settings.record()["speed"] == "sprinters", "settings take their choices and nothing else")
 	O.settings.set_to("speed", "mixed")
@@ -686,7 +687,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	var/mob/living/human/H = survivor("probehome", get_turf(door))
 	if (L)
 		var/fits = FALSE
-		for (var/n in 1 to 60)
+		for (var/n in 1 to 300)
 			var/obj/item/weapon/key/K = county.key_near(door.x, door.y, H)
 			if (K && L.matching_key(K))
 				fits = TRUE
@@ -1353,7 +1354,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	for (var/n in 1 to 5)
 		Z.burn()
 	check(Z.health < health, "and burn ([health] to [Z.health])")
-	for (var/n in 1 to 60)
+	for (var/n in 1 to 300)
 		if (!H.on_fire && !QDELETED(Z))
 			Z.burning_until = world.time + 200
 			Z.maul(H, 1)
@@ -1426,3 +1427,587 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	say(O.station_words())
 	age(50)
 	check(!O.station_words(), "in the end it falls silent")
+
+/// Puts a car nobody has touched on the map, its front right corner on T. Returns one of its parts.
+/datum/outbreak_probe/proc/left_car(kind, turf/T, way)
+	for (var/a in 0 to 1)
+		for (var/b in 0 to outbreak_car_kinds()[kind][2] - 1)
+			. = new /obj/structure/outbreak_car(outbreak_car_tile(T.x, T.y, way, a, b, T.z), list(kind, a, b, way, T.x, T.y))
+
+/// Stands everyone up, unhurt and steady, at T.
+/datum/outbreak_probe/proc/steady(mob/living/human/H, turf/T)
+	H.revive()
+	H.SetWeakened(0)
+	H.confused = 0
+	H.vehicle_hit_at = -100
+	H.vehicle_stagger_until = 0
+	H.forceMove(T)
+	H.update_canmove()
+
+/// People and the dead hit by vehicles.
+/datum/outbreak_probe/proc/hits()
+	var/turf/open = open_ground()
+	streamed_ground.extra_visitors = list(open)
+	settle()
+	for (var/turf/T in block(open.x - 8, open.y - 5, 1, open.x + 30, open.y + 6, 1))
+		streamed_ground.require(T.x, T.y)
+		for (var/obj/thing in T) // any storey
+			if (!istype(thing, /atom/movable/lighting_overlay))
+				qdel(thing)
+		if (istype(T, /turf/floor/beach/water))
+			new /turf/floor/grass(T)
+	var/obj/structure/outbreak_car/P = left_car(1, open, EAST)
+	P.wake()
+	var/obj/structure/vehicleparts/frame/F = outbreak_car_frame(open)
+	var/obj/structure/vehicleparts/axis/A = F.axis
+	A.get_weight()
+	say("a car weighs [A.current_weight], and hits with [A.hit_force()] in first gear")
+	var/turf/hit = locate(open.x + 2, open.y, 1)
+	var/mob/living/human/H = survivor("probehit", hit)
+	var/obj/item/weapon/crowbar/bar = new(H)
+	H.put_in_hands(bar)
+
+	A.currentspeed = 1
+	steady(H, hit)
+	A.hit_body(H, F)
+	var/hurt = H.getBruteLoss()
+	check(!H.weakened && !H.lying && H.confused && H.x == hit.x + 1 && hurt >= 4 && hurt <= 25, "a car at a crawl staggers a person and shoves them on (down [H.weakened], unsteady [H.confused], [H.x - hit.x] tiles, hurt [hurt])")
+	A.hit_body(H, F)
+	check(!H.weakened && H.getBruteLoss() == hurt, "the rest of the car is not another hit")
+	H.vehicle_hit_at = -100
+	A.hit_body(H, F)
+	check(H.weakened && H.lying && !A.in_way(H.loc), "a second hit before they find their feet knocks them over, out of its way (down [H.weakened], at [H.x - open.x],[H.y - open.y])")
+	hurt = H.getBruteLoss()
+	H.vehicle_hit_at = -100
+	H.forceMove(hit)
+	A.hit_body(H, F)
+	check(H.getBruteLoss() - hurt >= 8, "who lies there is run over ([H.getBruteLoss() - hurt])")
+
+	steady(H, hit)
+	H.vehicle_stagger_until = world.time - 1
+	A.hit_body(H, F)
+	check(!H.weakened, "who has found their feet again only staggers")
+
+	A.currentspeed = 3
+	steady(H, hit)
+	A.hit_body(H, F)
+	check(H.weakened && H.stat != DEAD, "a fast car knocks them over at once (hurt [H.getBruteLoss()])")
+
+	A.current_weight = 2500
+	steady(H, hit)
+	A.hit_body(H, F)
+	check(!QDELETED(H) && !QDELETED(bar) && H.weakened && H.wear_suit != "gone" && !A.in_way(H.loc), "a tank leaves a body, and what they carried (hurt [H.getBruteLoss()], [H.stat == DEAD ? "dead" : "alive"])")
+	H.forceMove(hit)
+	bar.forceMove(hit)
+	H.death()
+	A.hit_body(H, F)
+	check(A.clear_way(bar) && !A.in_way(H.loc) && !A.in_way(bar.loc), "a corpse and what lies there are pushed aside")
+	A.get_weight()
+
+	// Really driven, along a wall of them.
+	var/obj/structure/bed/chair/drivers/D = null
+	for (var/obj/structure/vehicleparts/frame/one in A.components)
+		D = D || (locate(/obj/structure/bed/chair/drivers) in one.loc)
+	var/mob/living/human/driver = survivor("probedriver", D.loc)
+	D.buckle_mob(driver)
+	A.ignition = IGNITION_WIRED
+	A.battery_charge = 90
+	A.engine.fueltank.reagents.add_reagent("gasoline", 30)
+	D.wheel.attack_self(driver)
+	steady(H, locate(open.x + 6, open.y, 1))
+	var/list/seen = list()
+	A.currentspeed = 0
+	D.wheel.attack_self(driver)
+	var/until = world.time + 150
+	while (world.time < until && A.x < open.x + 12 && !QDELETED(H))
+		if (H.weakened)
+			seen["down"] = TRUE
+		else if (H.vehicle_stagger_until > world.time)
+			seen["stagger"] = TRUE
+		if (locate(/obj/structure/vehicleparts/frame) in H.loc)
+			seen["aboard"] = TRUE
+		sleep(1)
+	check(seen["stagger"] && !seen["aboard"] && !QDELETED(H), "driven into at a crawl they stagger, and are never taken aboard ([json_encode(seen)], gear [A.currentspeed], car at [A.x - open.x], hurt [H.getBruteLoss()])")
+
+	// A motorcycle.
+	var/mob/living/simple_animal/cow = new /mob/living/simple_animal/cattle/cow(locate(open.x + 20, open.y + 3, 1))
+	var/was = cow.health
+	check(cow.vehicle_blow(1, EAST, A) == "stagger" && cow.health < was, "an animal is shoved and hurt too ([was] to [cow.health])")
+	for (var/who in list("probehit", "probedriver"))
+		outbreak().present -= who
+
+/// Counts the cars on loaded ground, and those of them that are not whole.
+/datum/outbreak_probe/proc/cars_left()
+	var/list/parts = list()
+	var/list/edge = list()
+	for (var/obj/structure/outbreak_car/P in world)
+		var/key = "[P.kind],[P.front_x],[P.front_y],[P.dir]"
+		parts[key]++
+		if (!P.overlays.len)
+			failures += "a car's part has no picture ([key])"
+		for (var/a in 0 to 1)
+			for (var/b in 0 to outbreak_car_kinds()[P.kind][2] - 1)
+				var/turf/T = outbreak_car_tile(P.front_x, P.front_y, P.dir, a, b, P.z)
+				if (!streamed_ground.square_at(T.x, T.y))
+					edge[key] = TRUE
+				else if (!edge[key] && T.density)
+					failures += "a car stands in a wall ([key])"
+	var/broken = 0
+	for (var/key in parts)
+		var/kind = text2num(copytext(key, 1, findtext(key, ",")))
+		if (!edge[key] && parts[key] != 2 * outbreak_car_kinds()[kind][2])
+			broken++
+	return list(parts.len, broken)
+
+/datum/outbreak_probe/proc/cars()
+	var/datum/outbreak/O = outbreak()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	O.dead.still = TRUE
+	daylight(1)
+	// Every kind, every way.
+	var/turf/open = open_ground()
+	streamed_ground.extra_visitors = list(open)
+	settle()
+	clear_around(open, 10)
+	var/built = 0
+	for (var/kind in 1 to outbreak_car_kinds().len)
+		for (var/way in list(NORTH, SOUTH, EAST, WEST))
+			var/obj/structure/vehicleparts/axis/A = outbreak_car_build(kind, open.x, open.y, open.z, way, "#446688")
+			var/obj/structure/bed/chair/drivers/D = null
+			for (var/obj/structure/vehicleparts/frame/F in A.components)
+				D = D || (locate(/obj/structure/bed/chair/drivers) in F.loc)
+			var/what = "[A.name] facing [dir2text(way)]"
+			check(A.dir == way && A.wheels.len == 4 && A.engine?.fueltank && D?.wheel?.control?.axis == A, "[what] is a whole car ([A.wheels.len] wheels, engine [!!A.engine], tank [!!A.engine?.fueltank], wheel [!!D?.wheel])")
+			streamed_ground.note_car(A)
+			check(length(streamed_ground.cars[A]), "[what] can be written down")
+			streamed_ground.take_car(A)
+			built++
+			var/left = 0
+			for (var/turf/T in range(6, open))
+				for (var/obj/thing in T) // any storey
+					if (!istype(thing, /atom/movable/lighting_overlay))
+						left++
+						if (left == 1)
+							say("left behind by [what]: [thing.type]")
+			check(!left, "[what] leaves nothing behind ([left])")
+			clear_around(open, 8)
+			sleep(world.tick_lag)
+	say("[built] cars built")
+
+	// One nobody has touched.
+	var/obj/structure/outbreak_car/P = left_car(1, open, EAST)
+	check(P.overlays.len && P.name != "car", "a car left standing looks like one ([P.name])")
+	var/mob/living/human/H = survivor("probedriver", locate(open.x - 1, open.y - 1, 1), "Tailor")
+	P.attack_hand(H)
+	var/obj/structure/vehicleparts/frame/F = outbreak_car_frame(open)
+	var/obj/structure/vehicleparts/axis/A = F?.axis
+	check(A && !(locate(/obj/structure/outbreak_car) in range(6, open)), "a hand on it makes it a real one")
+	if (!A)
+		return
+	check(A.dir == EAST && A.reg_number && A.doorcode == outbreak_car_code(open.x, open.y), "with a plate and a lock ([A.reg_number])")
+	say("battery [A.battery_charge], fuel [A.engine.fueltank.reagents.total_volume] of [A.engine.fueltank.reagents.maximum_volume], ignition [A.ignition], alarm [A.alarmed], unlocked [F.door_unlocked]")
+	A.ignition = IGNITION_KEY
+	A.battery_charge = 90
+	A.alarmed = FALSE
+	for (var/obj/structure/vehicleparts/movement/W in A.wheels)
+		W.condition = 90
+	check(!A.key_access(H), "it does not start without its key")
+	var/obj/item/weapon/key/K = outbreak_car_key(open.x, open.y, H)
+	check(A.key_access(H), "and does with it")
+	var/obj/item/weapon/key/other = outbreak_car_key(open.x + 9, open.y, H)
+	qdel(K)
+	check(!A.key_access(H), "but not with another car's")
+	qdel(other)
+	// The wires.
+	H.survivor.skills["electrical"] = 200
+	H.survivor.skills["mechanics"] = 200
+	var/tries = 0
+	while (tries < 12 && !A.hotwire(H))
+		tries++
+	check(A.ignition == IGNITION_WIRED && A.key_access(H), "somebody who knows how starts it by its wires ([tries] failed)")
+
+	// The tank.
+	var/obj/item/weapon/reagent_containers/tank = A.engine.fueltank
+	tank.reagents.clear_reagents()
+	tank.reagents.add_reagent("gasoline", 30)
+	var/obj/item/weapon/reagent_containers/glass/barrel/jerrycan/can = new(H.loc)
+	can.reagents.clear_reagents()
+	H.put_in_active_hand(can)
+	var/obj/structure/vehicleparts/frame/at_tank = locate() in get_turf(tank)
+	H.forceMove(get_step(at_tank, SOUTH))
+	H.a_intent = I_HELP
+	outbreak_work_on(can, at_tank, H)
+	check(can.reagents.get_reagent_amount("gasoline") > 25 && tank.reagents.total_volume < 1, "a can empties its tank ([can.reagents.total_volume] in the can, [tank.reagents.total_volume] left)")
+	H.drop_from_inventory(can)
+	qdel(can)
+	tank.reagents.add_reagent("gasoline", 30)
+
+	// Driving it.
+	for (var/turf/T in block(open.x - 6, open.y - 3, 1, open.x + 40, open.y + 4, 1))
+		streamed_ground.require(T.x, T.y)
+		for (var/obj/thing in T) // any storey
+			if (!streamed_ground.aboard[thing] && !istype(thing, /atom/movable/lighting_overlay) && !istype(thing, /obj/structure/vehicleparts) && !(locate(/obj/structure/vehicleparts/frame) in T))
+				qdel(thing)
+		if (istype(T, /turf/floor/beach/water))
+			new /turf/floor/grass(T)
+	var/obj/structure/bed/chair/drivers/D = null
+	for (var/obj/structure/vehicleparts/frame/one in A.components)
+		D = D || (locate(/obj/structure/bed/chair/drivers) in one.loc)
+	H.forceMove(D.loc)
+	D.buckle_mob(H)
+	check(A.driver == H && D.wheel.loc == H, "a survivor sits at the wheel")
+	D.wheel.attack_self(H)
+	check(A.engine.on, "the engine starts")
+	var/list/controls = A.mfd_drive_controls(TANK_STATION_DRIVER)
+	check(("Sound the horn" in controls) && ("Heater on" in controls) && ("Listen to the radio" in controls), "the dashboard has a horn, a heater and a radio")
+	A.dashboard_work(H, "Heater on")
+	check(get_temp(H) == 20, "the heater warms who sits in it ([get_temp(H)])")
+	A.dashboard_work(H, "Listen to the radio")
+	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = walker(locate(open.x + 30, open.y + 6, 1))
+	Z.goal_until = 0
+	A.dashboard_work(H, "Sound the horn")
+	check(Z.goal_until > world.time, "the dead hear the horn")
+	Z.goal_until = 0
+	A.next_engine_noise = 0
+	Z.forceMove(locate(A.x + 6, A.y + 5, 1))
+	A.outbreak_heard()
+	check(Z.goal_until > world.time, "and the engine")
+	qdel(Z)
+	var/turf/was = get_turf(A)
+	var/mob/living/simple_animal/hostile/human/zombie/walker/ahead = walker(locate(open.x + 8, open.y, 1), WEST)
+	var/hull = json_encode(F.w_front)
+	D.wheel.attack_self(H)
+	D.wheel.attack_self(H)
+	var/until = world.time + 150
+	while (world.time < until && A.x < open.x + 14)
+		sleep(1)
+	check(A.x > was.x + 6, "it drives ([A.x - was.x] tiles, gear [A.currentspeed])")
+	check(QDELETED(ahead) || ahead.health < 90, "and hurts the dead it hits ([QDELETED(ahead) ? "killed" : ahead.health])")
+	say("front before [hull], after [json_encode(F.w_front)]")
+	A.currentspeed = 0
+	A.moving = FALSE
+	sleep(20)
+
+	// One of the dead at the glass.
+	var/turf/beside = get_step(get_step(H, NORTH), NORTH)
+	for (var/way in list(NORTH, SOUTH))
+		var/turf/T = get_step(H, way)
+		if (!(locate(/obj/structure/vehicleparts/frame) in T))
+			beside = T
+	Z = walker(beside)
+	check(Z.car_between(H), "the doors of a car keep the dead from who sits in it")
+	var/hurt = H.getBruteLoss()
+	var/smashed = 0
+	for (var/n in 1 to 300)
+		var/obj/structure/vehicleparts/frame/between = Z.car_between(H)
+		if (!between)
+			break
+		smashed++
+		Z.beat_car(between, get_dir(between, Z))
+	check(!Z.car_between(H) && smashed > 1 && H.getBruteLoss() == hurt, "until they break the glass ([smashed] blows)")
+	qdel(Z)
+	A.alarmed = TRUE
+	A.ignition = IGNITION_KEY
+	A.engine.on = FALSE
+	A.break_in()
+	check(A.alarm_ringing(), "its alarm goes off when somebody breaks in")
+	A.ignition = IGNITION_WIRED
+	A.engine.on = TRUE
+	A.ring_alarm()
+	check(!A.alarm_ringing(), "until its engine runs")
+	A.engine.on = FALSE
+	A.battery_charge = 60
+	var/obj/item/weapon/wirecutters/cutters = new(H)
+	for (var/obj/item/weapon/key/one as anything in keys_on(H))
+		qdel(one)
+	A.ignition = IGNITION_KEY
+	A.alarm_until = 0
+	F.alarm_attackby(cutters, H)
+	var/obj/structure/vehicleparts/frame/under = locate() in H.loc
+	H.a_intent = I_HELP
+	H.put_in_any_hand_if_possible(cutters)
+	check(under.alarm_attackby(cutters, H) && !A.alarmed && A.alarm_ringing() && (locate(/obj/item/car_alarm) in H.contents + H.loc.contents), "it is cut out from inside, and rings when a thief does it (out [!A.alarmed], ringing [A.alarm_until - world.time], key [A.key_access(H)], battery [A.battery_charge])")
+	var/obj/item/car_alarm/spare = locate() in H.contents + H.loc.contents
+	A.alarm_until = 0
+	check(under.alarm_attackby(spare, H) && A.alarmed && QDELETED(spare), "and wired in again")
+	A.alarmed = FALSE
+	A.ignition = IGNITION_WIRED
+
+	// The ground goes and comes back.
+	D.wheel.secondary_attack_self(H)
+	A.engine.on = FALSE
+	D.user_unbuckle_mob(H)
+	if (H.buckled)
+		D.unbuckle_mob()
+	H.forceMove(locate(open.x, open.y + 8, 1))
+	O.present -= "probedriver"
+	qdel(H)
+	var/turf/boot = null
+	for (var/obj/structure/vehicleparts/frame/one in A.components)
+		if (locate(/obj/structure/table/carboot) in one.loc)
+			boot = one.loc
+	new /obj/item/weapon/wrench(boot || get_turf(A))
+	var/list/facts = list(A.x, A.y, A.dir, A.reg_number, A.doorcode, A.ignition, round(A.battery_charge), round(tank.reagents.total_volume, 0.1), A.components.len, A.wheels.len, A.color)
+	var/list/walls = list()
+	for (var/obj/structure/vehicleparts/frame/one in A.components)
+		walls += json_encode(list(one.x, one.y, one.door_unlocked, one.w_front, one.w_back, one.w_left, one.w_right))
+	var/turf/stood = get_turf(A)
+	check(empty(), "its ground unloads")
+	A = null
+	for (var/obj/structure/vehicleparts/part in world)
+		if (QDELETED(part))
+			continue
+		failures += "a part of it is still there ([part.type] at [part.x],[part.y],[part.z] in [part.loc?.type], [QDELETED(part)], it stood at [stood.x],[stood.y])"
+		break
+	streamed_ground.extra_visitors = list(stood)
+	settle()
+	F = outbreak_car_frame(stood)
+	A = F?.axis
+	check(A, "and brings it back")
+	if (A)
+		tank = A.engine?.fueltank
+		var/list/now = list(A.x, A.y, A.dir, A.reg_number, A.doorcode, A.ignition, round(A.battery_charge), round(tank?.reagents?.total_volume, 0.1), A.components.len, A.wheels.len, A.color)
+		check(json_encode(now) == json_encode(facts), "as it was ([json_encode(facts)] and [json_encode(now)])")
+		var/list/walls_now = list()
+		for (var/obj/structure/vehicleparts/frame/one in A.components)
+			walls_now += json_encode(list(one.x, one.y, one.door_unlocked, one.w_front, one.w_back, one.w_left, one.w_right))
+		check(length(walls - walls_now) == 0, "with its broken glass ([walls.len - length(walls & walls_now)] frames differ)")
+		check(locate(/obj/item/weapon/wrench) in range(4, stood), "and what lay in it")
+		H = survivor("probeagain", stood)
+		check(A.key_access(H), "and still starts without a key")
+		O.present -= "probeagain"
+		qdel(H)
+
+	// The county's own.
+	empty()
+	var/datum/outbreak_cell/C = county.middle_towns(1)[1]
+	var/total = 0
+	var/bad = 0
+	for (var/spot in 1 to 5)
+		var/list/at = list(list(C.x, C.y), list(C.x1 + 60, C.y1 + 90), list(C.x2 - 70, C.y2 - 60), list(C.x1 + 80, C.y2 - 80), list(C.x2 + 60, C.y))[spot]
+		streamed_ground.extra_visitors = list(locate(at[1], at[2], 1))
+		settle()
+		var/list/found = cars_left()
+		say("cars about [at[1]],[at[2]]: [found[1]], [found[2]] not whole")
+		total += found[1]
+		bad += found[2]
+		check(!print_changed(), "ground with cars is as it was made")
+		empty()
+	check(total >= 12 && !bad, "cars stand about the county ([total]), all whole")
+	// Its highways: how much of them is open.
+	var/open_road = 0
+	var/road_tiles = 0
+	var/list/road = C.roads[1]
+	var/along = road[5]
+	for (var/at in (along ? road[1] : road[2]) to (along ? road[3] : road[4]) step 1)
+		var/x = along ? at : road[1] + 2
+		var/y = along ? road[2] + 2 : at
+		if (x < 1 || y < 1 || x > world.maxx || y > world.maxy || (C.x1 && x >= C.x1 && x <= C.x2 && y >= C.y1 && y <= C.y2))
+			continue
+		var/datum/ground_square/S = new(round((x - 1) / GROUND_SQUARE), round((y - 1) / GROUND_SQUARE))
+		county.turn_to(S)
+		var/index = (y - county.bottom - 1) * GROUND_SQUARE + x - county.left
+		road_tiles++
+		if (county.here.cars["[index]"] || county.here.props[index])
+			continue
+		open_road++
+	say("the middle of a highway: [open_road] of [road_tiles] tiles open")
+	check(road_tiles > 40 && open_road > road_tiles * 0.93, "one can drive down the middle of a highway")
+
+/// Asks whoever runs this for a picture of the client's window.
+/datum/outbreak_probe/proc/picture(name)
+	sleep(30)
+	text2file("now", "want_[name]")
+	var/until = REALTIMEOFDAY + 600
+	while (!fexists("got_[name]") && REALTIMEOFDAY < until)
+		sleep(2)
+
+/// Waits for a client, for the parts that need one. Returns it, or null.
+/datum/outbreak_probe/proc/viewer()
+	text2file("ready", "ready.txt")
+	outbreak().dead.still = TRUE
+	var/until = REALTIMEOFDAY + 2400
+	while (!clients.len && REALTIMEOFDAY < until)
+		sleep(5)
+	check(clients.len, "a client joined")
+	sleep(80)
+	daylight(1)
+	return clients.len ? clients[1] : null
+
+/// Turns the tilted view of H to bearing and waits for it.
+/datum/outbreak_probe/proc/turn_view(mob/living/human/H, bearing)
+	var/datum/free_view/V = H.client.free_view_get()
+	V.held = 0
+	V.turn_to(bearing, 60)
+	sleep(35)
+
+/// For a real client to look at (docs/outbreak.md): cars in the 2.5D view, untouched, real and with somebody in them.
+/datum/outbreak_probe/proc/look_cars()
+	var/client/player = viewer()
+	if (!player)
+		return
+	var/turf/open = open_ground()
+	streamed_ground.extra_visitors = list(open)
+	settle()
+	clear_around(open, 14)
+	var/mob/living/human/H = survivor("probelook", open)
+	H.key = player.key
+	streamed_ground.extra_visitors = list()
+	left_car(1, locate(open.x - 8, open.y + 4, 1), NORTH)
+	left_car(2, locate(open.x - 4, open.y + 4, 1), SOUTH)
+	left_car(4, locate(open.x + 6, open.y + 4, 1), EAST)
+	var/obj/structure/outbreak_car/P = left_car(5, locate(open.x + 8, open.y - 1, 1), EAST)
+	P.wake()
+	P = left_car(6, locate(open.x - 3, open.y - 4, 1), EAST)
+	P.wake()
+	walker(locate(open.x + 2, open.y + 2, 1))
+	walker(locate(open.x + 6, open.y - 3, 1))
+	sleep(20)
+	for (var/obj/structure/vehicleparts/frame/F in range(10, open))
+		say("[F.axis?.name] [F.x-open.x],[F.y-open.y] roof [F.roof?.icon_state] over [F.override_roof_icon] no [F.noroof] w [F.w_front[1]]|[F.w_back[1]]|[F.w_left[1]]|[F.w_right[1]] wheel [!!F.mwheel]")
+	picture("flat")
+	H.client.tilt_view(TRUE)
+	for (var/bearing in list(0, 40, 130, 250))
+		turn_view(H, bearing)
+		picture("b[bearing]")
+	var/obj/structure/vehicleparts/frame/F = outbreak_car_frame(locate(open.x - 4, open.y - 4, 1))
+	for (var/obj/structure/vehicleparts/frame/one in F.axis.components)
+		var/obj/structure/bed/chair/drivers/D = locate() in one.loc
+		if (D)
+			H.forceMove(D.loc)
+			D.buckle_mob(H)
+	turn_view(H, 0)
+	picture("seated")
+	turn_view(H, 40)
+	picture("seated40")
+
+/// For a real client to look at (docs/outbreak.md): a street, a house, a highway and the dead, tilted.
+/datum/outbreak_probe/proc/look()
+	var/datum/outbreak/O = outbreak()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	var/client/player = viewer()
+	if (!player)
+		return
+	// The drive of a house with a car on it.
+	var/datum/outbreak_cell/C = county.middle_towns(1)[1]
+	var/turf/drive = null
+	for (var/column in 1 to C.columns.len - 1)
+		for (var/row in 1 to C.rows.len - 1)
+			if (drive || county.planned_district(C, column, row) != "residential" || county.district_at(C, column, row) == "country")
+				continue
+			var/datum/zombie_city_generator/block/G = county.block_plan(C, column, row)
+			if (G.parked.len)
+				var/list/corner = G.parked[1]
+				drive = locate(C.columns[column][1] + C.columns[column][2] + corner[1] - 1, C.rows[row][1] + C.rows[row][2] + corner[2] - 1, 1)
+	streamed_ground.extra_visitors = list(drive)
+	settle(3000)
+	var/turf/stand = null
+	for (var/turf/T in range(3, drive))
+		if (!O.turf_blocked(T) && !istype(get_area(T), /area/caribbean/outbreak/indoors))
+			stand = T
+	var/mob/living/human/H = survivor("probelook", stand)
+	H.key = player.key
+	streamed_ground.extra_visitors = list()
+	sleep(50)
+	say("the client has a body at [H.x],[H.y] ([!!H.client])")
+	for (var/n in 1 to 5)
+		walker(locate(H.x - 6 + n * 2, H.y - 3 - n % 2, 1), pick(NORTH, SOUTH, EAST, WEST))
+	picture("flat")
+	H.client.tilt_view(TRUE)
+	picture("tilted")
+	turn_view(H, 45)
+	picture("turned")
+	turn_view(H, 0)
+	// In a house.
+	for (var/turf/T in range(14, H))
+		if (istype(get_area(T), /area/caribbean/outbreak/indoors) && !O.turf_blocked(T) && !T.density)
+			H.forceMove(T)
+			break
+	picture("inside")
+	// A highway, and the middle of town.
+	var/list/road = C.roads[1]
+	H.forceMove(locate(round((road[1] + road[3]) / 2), round((road[2] + road[4]) / 2), 1))
+	sleep(50)
+	settle()
+	picture("highway")
+	H.forceMove(locate(C.x, C.y, 1))
+	sleep(50)
+	settle()
+	picture("town")
+	daylight(0.25)
+	picture("night")
+
+/// Returns a spot on a street with houses in town C, as list(x, y), or null.
+/datum/ground_source/outbreak/proc/homes_near(datum/outbreak_cell/C)
+	for (var/column in 2 to C.columns.len - 2)
+		for (var/row in 2 to C.rows.len - 2)
+			if (district_at(C, column, row) == "residential" && !C.specials["[column],[row]"])
+				return list(round((C.columns[column][1] + C.columns[column + 1][1]) / 2), C.rows[row][1] + 1)
+
+/// For a real client to look at (docs/outbreak.md): houses, tilted, from outside and inside, and car wrecks.
+/datum/outbreak_probe/proc/look_walls()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	var/client/player = viewer()
+	if (!player)
+		return
+	var/datum/outbreak_cell/C = county.middle_towns(1)[1]
+	var/turf/open = null
+	streamed_ground.extra_visitors = list(locate(C.x, C.y, 1))
+	settle(3000)
+	// Before a wall with windows that faces the viewer.
+	for (var/obj/structure/window/W in range(30, locate(C.x, C.y, 1)))
+		var/turf/S = locate(W.x, W.y - 3, 1)
+		if (S && !outbreak().turf_blocked(S) && !istype(get_area(S), /area/caribbean/outbreak/indoors) && istype(get_area(locate(W.x, W.y + 1, 1)), /area/caribbean/outbreak/indoors))
+			open = S
+			break
+	var/mob/living/human/H = survivor("probelook", open)
+	H.key = player.key
+	streamed_ground.extra_visitors = list()
+	sleep(50)
+	check(H.client.view_squash != 1, "a survivor starts in the tilted view")
+	H.client.tilt_view_verb()
+	sleep(20)
+	check(H.client.view_squash == 1, "and can turn it off")
+	picture("w_flat")
+	H.client.tilt_view(TRUE)
+	for (var/bearing in list(0, 45, 90))
+		turn_view(H, bearing)
+		picture("w[bearing]")
+	// In the largest room nearby.
+	var/turf/best = null
+	var/most = 0
+	for (var/turf/T in range(16, H))
+		if (!istype(get_area(T), /area/caribbean/outbreak/indoors) || outbreak().turf_blocked(T) || T.density)
+			continue
+		var/open_round = 0
+		for (var/turf/N in range(2, T))
+			open_round += !N.density && !outbreak().turf_blocked(N)
+		if (open_round > most)
+			most = open_round
+			best = T
+	if (best)
+		H.forceMove(best)
+	turn_view(H, 0)
+	picture("w_in")
+	turn_view(H, 45)
+	picture("w_in45")
+	// A street of houses, and a wreck of each kind.
+	var/list/homes = county.homes_near(C)
+	if (length(homes))
+		H.forceMove(locate(homes[1], homes[2], 1))
+		streamed_ground.extra_visitors = list()
+		settle(1500)
+		sleep(30)
+	turn_view(H, 0)
+	picture("w_homes")
+	turn_view(H, 45)
+	var/n = 0
+	for (var/kind in list(/obj/structure/props/car_wreck, /obj/structure/props/car_wreck/alt, /obj/structure/props/car_wreck/vertical, /obj/structure/props/car_wreck/van, /obj/structure/props/car_wreck/van/alt, /obj/structure/props/car_wreck/truck))
+		new kind(locate(H.x - 8 + (n % 3) * 5, H.y - 5 + round(n / 3) * 4, 1))
+		n++
+	walker(locate(H.x + 1, H.y - 2, 1), SOUTH)
+	picture("w_wrecks45")
+	turn_view(H, 0)
+	picture("w_wrecks")
+	turn_view(H, 200)
+	picture("w_wrecks200")

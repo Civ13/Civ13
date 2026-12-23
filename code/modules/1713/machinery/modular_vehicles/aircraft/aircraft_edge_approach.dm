@@ -50,7 +50,7 @@
 		air_approach = null
 		air_approach_told = null
 		return
-	var/list/route = air_edge_route(shard_group.region, side, sea_edge_along(side, (B[1] + B[3]) / 2, (B[2] + B[4]) / 2))
+	var/list/route = air_edge_route(shard_group.region, side, flight_plan_along(side, sea_edge_along(side, (B[1] + B[3]) / 2, (B[2] + B[4]) / 2)))
 	var/list/S
 	if (!islist(route))
 		S = list("place" = "The edge", "state" = "CLOSED", "eta" = 0, "why" = route, "id" = null)

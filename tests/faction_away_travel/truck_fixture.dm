@@ -1,11 +1,22 @@
 // Shared by the truck probes: a faction with a workshop-built truck, its key and three bales for another land.
 // As in probe.dm, one world plays both lands in turn and the transfer agent is a stand-in that keeps the real
 // travel records. Each probe plays one part of the trip, so none runs longer than a minute.
+// plane_probe.dm sets its own size of the land and a sheet of its own.
+#ifndef HAUL_MAP_X
+#define HAUL_MAP_X 40
+#define HAUL_MAP_Y 24
+#endif
+#ifndef HAUL_FUEL
+#define HAUL_FUEL "diesel"
+#endif
+#ifndef HAUL_SHEET
+#define HAUL_SHEET away_truck_design(list("goods" = 20, "far" = 200, "weight" = 60), list("diesel"))
+#endif
 /world
 	hub = ""
 	hub_password = ""
-	maxx = 40
-	maxy = 24
+	maxx = HAUL_MAP_X
+	maxy = HAUL_MAP_Y
 	maxz = 1
 	turf = /turf
 	area = /area
@@ -45,6 +56,8 @@ var/obj/structure/vehicleparts/axis/haul_built
 var/obj/item/vehicle_key/haul_key
 var/mob/living/human/haul_officer
 var/list/haul_contracts
+var/turf/haul_home_at // where the boards stand while this is their land
+var/turf/haul_far_at
 
 /proc/haul_check(condition, label)
 	if (!condition)
@@ -61,8 +74,8 @@ var/list/haul_contracts
 	shard_group.region = id
 	map.edge_crossings = id == "gaia" ? list("east" = "europe") : list("west" = "gaia")
 	region_edge_spans.Cut()
-	haul_home_board.forceMove(id == "gaia" ? locate(16, 8, 1) : null)
-	haul_far_board.forceMove(id == "gaia" ? null : locate(18, 13, 1))
+	haul_home_board.forceMove(id == "gaia" ? haul_home_at : null)
+	haul_far_board.forceMove(id == "gaia" ? null : haul_far_at)
 
 /proc/haul_person(name, account, x, y)
 	var/mob/living/human/H = new(locate(x, y, 1))
@@ -91,7 +104,7 @@ var/list/haul_contracts
 		. = . || locate(/obj/structure/cargo_hold) in F.loc
 
 /// Lets account's character work until it has crossed or stopped, or time is up. Returns TRUE when it crossed.
-/proc/haul_run(account, time)
+/proc/haul_run(account, time, quiet = FALSE)
 	var/deadline = world.time + time
 	haul_bridge.sent = null
 	while (world.time < deadline)
@@ -105,6 +118,8 @@ var/list/haul_contracts
 		H.nutrition = H.max_nutrition
 		H.water = H.max_water
 		sleep(2)
+	if (quiet)
+		return FALSE
 	var/mob/living/human/B = haul_body(account)
 	var/obj/structure/vehicleparts/axis/A = haul_truck()
 	world.log << "  out of time at [B?.x],[B?.y], truck [A?.x],[A?.y] facing [A?.dir], tries [B?.away_worker?.errand_tries]/[B?.away_worker?.haul_tries] [A?.ground_edge_refused_why]"
@@ -133,9 +148,11 @@ var/list/haul_contracts
 /proc/haul_setup(x, y, asleep = TRUE)
 	haul_officer = haul_person("Ada Reeve", "adareeve", 16, 9)
 	map.custom_civs["Eagles"] = list(0, 0, 0, haul_officer, 0, 0, 0, 0, 5, 5, list())
-	haul_home_board = new(locate(16, 8, 1))
+	haul_home_at = locate(16, 8, 1)
+	haul_far_at = locate(18, 13, 1)
+	haul_home_board = new(haul_home_at)
 	haul_home_board.harbour = "Mill Yard"
-	haul_far_board = new(locate(18, 13, 1))
+	haul_far_board = new(haul_far_at)
 	haul_far_board.harbour = "Bay Town"
 	haul_land("gaia")
 	var/mob/living/human/W = haul_person("Bo Tanner", "botanner", 14, 19)
@@ -156,7 +173,7 @@ var/list/haul_contracts
 	vehicle_key_service = new
 	vehicle_key_service.store.root = "data/away_haul_probe/"
 	var/obj/structure/car_workshop/press = new(locate(x, y, 1))
-	var/datum/vehicle_draught/D = away_truck_design(list("goods" = 20, "far" = 200, "weight" = 60), list("diesel"))
+	var/datum/vehicle_draught/D = HAUL_SHEET
 	haul_built = press.build_sheet_vehicle(D)
 	if (!haul_check(istype(haul_built), "the truck is built [haul_built]"))
 		return null
@@ -175,7 +192,7 @@ var/list/haul_contracts
 /// Puts W on the trip as it is once the bales are loaded: key and fuel in place, the first two bales taken and aboard.
 /proc/haul_under_way(mob/living/human/W)
 	var/obj/item/weapon/reagent_containers/glass/barrel/tank = haul_built.engine.fueltank
-	tank.reagents.add_reagent("diesel", tank.reagents.maximum_volume)
+	tank.reagents.add_reagent(HAUL_FUEL, tank.reagents.maximum_volume)
 	W.equip_to_slot_if_possible(haul_key, slot_r_store, FALSE, TRUE)
 	var/obj/item/stack/money/goldcoin/gold = locate() in W
 	gold.amount -= 10
@@ -230,7 +247,7 @@ var/list/haul_contracts
 		shard_group.region = "gaia"
 		shard_group.peers = list()
 		for (var/id in list("europe", "gaia"))
-			shard_group.peers[id] = list("name" = capitalize(id), "state" = "UP", "away_travel" = TRUE, "away_truck" = TRUE)
+			shard_group.peers[id] = list("name" = capitalize(id), "state" = "UP", "away_travel" = TRUE, "away_truck" = TRUE, "away_plane" = TRUE)
 		land_stages = list("gaia" = list("colonies" = list()), "europe" = list("colonies" = list()))
 		haul_bridge = new
 		haul_bridge.peers = list("europe", "gaia")

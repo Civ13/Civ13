@@ -37,6 +37,7 @@
 #define TILT_SHAPE_STOOL 8 // the same with a thick back, as a toilet has
 #define TILT_SHAPE_PIT 9 // a trench: ground with its far sides in sight
 #define TILT_SHAPE_OWN 10 // the faces that its tilt_faces() lists
+#define TILT_SHAPE_CAR 12 // the box a car's frame makes (vehicles_raised.dm)
 #define TILT_SHAPE_DOOR 11 // one upright face along the wall it is in, while no raised wall shows it
 #define TILT_DOOR 42 // pixels a door is tall
 #define TILT_SEAT_UP 9 // pixels from the floor to a seat

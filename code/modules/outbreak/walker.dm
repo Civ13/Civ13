@@ -291,7 +291,11 @@
 		if (world.time >= next_hit)
 			next_hit = world.time + 14
 			dir = get_dir(src, H) || dir
-			maul(H)
+			var/obj/structure/vehicleparts/frame/car = car_between(H)
+			if (car)
+				beat_car(car, get_dir(car, src))
+			else
+				maul(H)
 		next_act = world.time + 4
 		return
 	// People on another floor: the storeys' own chase takes the stairs.

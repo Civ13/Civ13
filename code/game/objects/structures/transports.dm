@@ -1021,20 +1021,18 @@
 		// Nobody up on a building's storey or down in its cellar is hit (vehicle_ground.dm).
 		if (vehicle_ground_leaves(L, T))
 			continue
-		if (ishuman(L))
-			var/mob/living/human/HH = L
-			HH.adjustBruteLoss(rand(7,16)*axis.currentspeed)
-			HH.Weaken(rand(2,5))
-			blocked = 1
-			visible_message("<span class='warning'>\The [src] hits \the [L]!</span>","<span class='warning'>You hit \the [L]!</span>")
-		else if (istype(L,/mob/living/simple_animal))
-			var/mob/living/simple_animal/SA = L
-			SA.health -= rand(7,16)*axis.currentspeed
-			if (SA.mob_size >= 30)
-				blocked = 1
-				visible_message("<span class='warning'>\The [src] hits \the [SA]!</span>","<span class='warning'>You hit \the [SA]!</span>")
-			else
-				visible_message("<span class='warning'>\The [src] runs over \the [SA]!</span>","<span class='warning'>You run over \the [SA]!</span>")
+		// A body on the ground doesn't stop it, nor does one so small.
+		if (L.stat == DEAD || L.lying || L.prone || L.mob_size < 30)
+			if (L.stat != DEAD)
+				L.vehicle_blow(axis.currentspeed, driver.dir, src)
+				visible_message(SPAN_WARNING("\The [src] runs over \the [L]!"), SPAN_WARNING("You run over \the [L]!"))
+			continue
+		blocked = 1
+		var/how = L.vehicle_blow(axis.currentspeed, driver.dir, src)
+		if (how == "stagger")
+			visible_message(SPAN_WARNING("\The [src] bumps into \the [L]!"), SPAN_WARNING("You bump into \the [L]!"))
+		else
+			visible_message(SPAN_DANGER("\The [src] knocks \the [L] over!"), SPAN_DANGER("You knock \the [L] over!"))
 	if (blocked)
 		moving = FALSE
 		health -= rand(3,4)*axis.currentspeed

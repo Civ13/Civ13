@@ -338,7 +338,7 @@ var/global/list/air_crossing_planes = list()
 			return "She cannot fly that far with [M] aboard."
 		crew |= M
 	for (var/mob/living/human/H in crew)
-		if (H.client ? IsGuestKey(H.client.key) : !agent_travel_account(H))
+		if (H.client ? IsGuestKey(H.client.key) : !away_flying_account(H, id))
 			return "She cannot fly on: only players with a BYOND account can make the flight."
 		var/refused = air_crossing_crew_refusal(H)
 		if (refused)
@@ -354,7 +354,7 @@ var/global/list/air_crossing_planes = list()
 		if (H.client)
 			H.record_persistence_owner()
 		else
-			H.persistence_owner_ckey = agent_travel_account(H)
+			H.persistence_owner_ckey = away_flying_account(H, id)
 		gate.crew_tiles[H] = H.loc
 	var/list/party
 	try

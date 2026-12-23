@@ -177,6 +177,38 @@ class Sources(unittest.TestCase):
         own='\t\t// A rider\'s body can reach into the tile ahead; never hit our own.\n\t\tif (L == driver || (L in ontop))\n\t\t\tcontinue\n'
         self.assertEqual(s.count(own),1)
         s=s.replace(own,'')
+        # A motorcycle staggers people or knocks them over (modular_vehicles/vehicle_hits.dm).
+        blow = (
+            "\t\t// A body on the ground doesn't stop it, nor does one so small.\n"
+            '\t\tif (L.stat == DEAD || L.lying || L.prone || L.mob_size < 30)\n'
+            '\t\t\tif (L.stat != DEAD)\n'
+            '\t\t\t\tL.vehicle_blow(axis.currentspeed, driver.dir, src)\n'
+            '\t\t\t\tvisible_message(SPAN_WARNING("\\The [src] runs over \\the [L]!"), SPAN_WARNING("You run over \\the [L]!"))\n'
+            '\t\t\tcontinue\n'
+            '\t\tblocked = 1\n'
+            '\t\tvar/how = L.vehicle_blow(axis.currentspeed, driver.dir, src)\n'
+            '\t\tif (how == "stagger")\n'
+            '\t\t\tvisible_message(SPAN_WARNING("\\The [src] bumps into \\the [L]!"), SPAN_WARNING("You bump into \\the [L]!"))\n'
+            '\t\telse\n'
+            '\t\t\tvisible_message(SPAN_DANGER("\\The [src] knocks \\the [L] over!"), SPAN_DANGER("You knock \\the [L] over!"))\n'
+        )
+        self.assertEqual(s.count(blow), 1)
+        s = s.replace(blow, (
+            '\t\tif (ishuman(L))\n'
+            '\t\t\tvar/mob/living/human/HH = L\n'
+            '\t\t\tHH.adjustBruteLoss(rand(7,16)*axis.currentspeed)\n'
+            '\t\t\tHH.Weaken(rand(2,5))\n'
+            '\t\t\tblocked = 1\n'
+            '\t\t\tvisible_message("<span class=\'warning\'>\\The [src] hits \\the [L]!</span>","<span class=\'warning\'>You hit \\the [L]!</span>")\n'
+            '\t\telse if (istype(L,/mob/living/simple_animal))\n'
+            '\t\t\tvar/mob/living/simple_animal/SA = L\n'
+            '\t\t\tSA.health -= rand(7,16)*axis.currentspeed\n'
+            '\t\t\tif (SA.mob_size >= 30)\n'
+            '\t\t\t\tblocked = 1\n'
+            '\t\t\t\tvisible_message("<span class=\'warning\'>\\The [src] hits \\the [SA]!</span>","<span class=\'warning\'>You hit \\the [SA]!</span>")\n'
+            '\t\t\telse\n'
+            '\t\t\t\tvisible_message("<span class=\'warning\'>\\The [src] runs over \\the [SA]!</span>","<span class=\'warning\'>You run over \\the [SA]!</span>")\n'
+        ))
         # Canal steps stop rafts and boats (canals.dm).
         canal_raft='\tif (canal_step_blocked(get_turf(src), DT))\n\t\tto_chat(driver, SPAN_WARNING("The canal steps here. Work a pound lock to pass."))\n\t\treturn FALSE\n'
         canal_boat='\tif (canal_step_blocked(get_turf(src), T))\n\t\tto_chat(driver, SPAN_WARNING("The canal steps here. Work a pound lock to pass."))\n\t\tmoving = FALSE\n\t\tstopmovementloop()\n\t\treturn FALSE\n'

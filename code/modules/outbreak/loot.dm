@@ -203,6 +203,23 @@
 		/obj/item/clothing/under/mechanic_outfit = 3,
 		/obj/item/clothing/gloves/thick/leather = 4,
 		/obj/item/flashlight/flashlight = 4)
+	// The boot of a car.
+	.["car"] = list(
+		/obj/item/weapon/wrench = 6,
+		/obj/item/weapon/screwdriver = 3,
+		/obj/item/taperoll = 3,
+		/obj/item/car_battery = 2,
+		/obj/item/weapon/reagent_containers/glass/barrel/jerrycan = 5,
+		/obj/item/weapon/reagent_containers/glass/barrel/jerrycan/gasoline = 2,
+		/obj/item/flashlight/flashlight = 5,
+		/obj/item/weapon/reagent_containers/glass/rag = 6,
+		/obj/item/weapon/storage/bag/plasticbag = 6,
+		/obj/item/weapon/reagent_containers/food/drinks/bottle/plastic/water = 6,
+		/obj/item/weapon/can/filled = 3,
+		/obj/item/weapon/melee/baseball_bat = 2,
+		/obj/item/stack/material/rope = 3,
+		/obj/item/weapon/newspaper = 5,
+		/obj/item/weapon/tent = 1)
 	.["shed"] = list(
 		/obj/item/stack/material/wood = 10,
 		/obj/item/stack/material/rope = 5,

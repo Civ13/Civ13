@@ -90,6 +90,8 @@
 	if(!control.axis)
 		return
 	if (!control.axis.key_access(H))
+		if (control.axis.ignition_refused(H))
+			return
 		to_chat(H, "A matching vehicle key is required; interrupted key service requires recovery.")
 		return
 	if (!(control.loc in range(1,loc)))

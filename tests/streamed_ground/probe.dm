@@ -318,11 +318,11 @@ var/global/datum/ground_probe/ground_probe = new
 	new /obj/structure/vehicleparts(shared)
 	var/obj/item/weapon/paper/beside = new(shared)
 	beside.name = "paper beside a vehicle"
-	check(!G.write_all() && S.held, "a vehicle part is told of ([S.held])")
+	check(!G.write_all() && !S.held, "nothing is held back ([S.held])")
 	saved = json_decode(file2text(G.square_file(10, 10)))["tiles"]
 	check(findtext(json_encode(saved), "paper beside a vehicle"), "what lies beside it is written down")
 	check(findtext(json_encode(saved), "paper beside a stowaway"), "and what is in a cabinet someone hides in")
-	check(!findtext(json_encode(saved), "vehicleparts") && !findtext(json_encode(saved), "/mob/living/human") && stowaway.loc == hiding, "but neither the vehicle nor the person")
+	check(findtext(json_encode(saved), "vehicleparts") && !findtext(json_encode(saved), "/mob/living/human") && stowaway.loc == hiding, "and the vehicle part, but not the person")
 	for (var/obj/O in shared)
 		qdel(O)
 

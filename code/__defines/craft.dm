@@ -46,7 +46,9 @@
 #define CONTRACT_OPEN "open"
 #define CONTRACT_TAKEN "taken"
 #define CONTRACT_RETURNED "returned"
-#define AWAY_HAUL_BALES 4 // bales an away member takes abroad on one truck (faction_away_haulage.dm)
+#define AWAY_HAUL_BALES 4 // bales an away member takes abroad on one truck, ship or plane (faction_away_haulage.dm)
+#define AWAY_RUN_FIELD 1 // away_drive_plan(): to where a plane can take off, from open ground
+#define AWAY_RUN_STRIP 2 // the same, from a runway
 
 // Boat davits (craft/deck_berth.dm): the cradle's sides in tiles, how far
 // from the davit a boat may lie to be hoisted, how many tiles of water
