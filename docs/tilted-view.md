@@ -36,6 +36,10 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   is shown or left out with that floor.
 - Somebody who walks is ordered by the nearer of the two tiles until they arrive (`order_slide_rows()`): an upper floor is in the
   same order, and the tile they leave would be drawn over their legs.
+- A thing wider than its tile is ordered by the nearest tile it covers (`order_wide_rows()`), or that tile's raised floor would
+  be drawn over it. The client hangs its pictures from the lower left corner on the screen of all the tiles it covers, which on a
+  turned screen may be another tile than its own: `wide_corner()` is how far that is, and a picture made for its own tile is moved
+  back by it.
 - The client darkens the ground by itself as soon as a light changes. What stands gets its colour from `look_light()`, which the
   light system also calls when it is done (`tilt_lights_settled()`), so both change together. A lamp with a beam is put out by
   `light_out()`, and its beam goes when its light has.

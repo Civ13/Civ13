@@ -176,8 +176,9 @@
 		LAZYSET(straight_since, A, at)
 	var/x = at[1] - straight_x + I.pixel_x
 	var/y = at[2] - straight_y + I.pixel_y
-	var/right = I.pixel_w
-	var/up = I.pixel_z
+	var/list/hung = wide_corner(A)
+	var/right = I.pixel_w + hung[1]
+	var/up = I.pixel_z + hung[2]
 	if (ismovable(A))
 		var/atom/movable/M = A
 		x += M.pixel_x
