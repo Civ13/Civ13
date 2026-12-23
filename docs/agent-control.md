@@ -859,6 +859,8 @@ into every region, with the token in `<root>/discordplay-token.txt`.
   in its order with its tint and, for something held or played, its appearance and direction, and `spot` how far the
   body stands from its place (right, up, off the ground). `tracks` lists the movements not sent before, each a list of
   transforms.
+- `light` says that `plane_masters` has the light as it is now: the master of plane 4 takes the time of day and what the
+  character's eyes make of the dark. A page draws that plane only with it.
 - With `tilt=1` the frames are for a tilted screen: 23 rows of tiles, `kinds` (thing number to a `TILT_SHAPE_` number, or
   100 for what just stands up) and `walls` (tile to `[x, y, material, colour, number of its door or window, whether that
   is a door]`, or 0). Asking with or without it starts over with a `reset`.

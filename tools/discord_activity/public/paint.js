@@ -1,10 +1,9 @@
 // Draws a scene (scene.js) with the device's graphics chip, the way a game client composes its
 // map: planes, plane masters, blend modes and colour matrices. Everything is redrawn each time,
 // so a walk is seen sliding between two frames of the game.
-import { maptextLines, pictureAt, VIEW } from './scene.js';
+import { LIGHT, maptextLines, pictureAt, VIEW } from './scene.js';
 import { RAISED } from './tilt.js';
 
-const LIGHT = 3; // the plane of the light
 const SHEET = 1024, GAP = 1, FLOATS = 36, MOST = 12000;
 const SHAPES = `#version 300 es
 layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 uv;
@@ -13,8 +12,8 @@ layout(location=8) in vec4 lit;
 uniform float view;
 out vec3 at; out float above; flat out vec4 mr, mg, mb, ma, mp; out vec3 lamp;
 void main() {
-  lamp = vec3(lit.x / view, lit.y / view, lit.z);
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1), size = b.zw;
+  lamp = vec3((lit.x + corner.x * lit.w) / view, lit.y / view, lit.z);
   vec2 p = corner * size, q = vec2(a.x * p.x + a.y * p.y + b.x, a.z * p.x + a.w * p.y + b.y);
   gl_Position = vec4(q / view * 2. - 1., 0, 1);
   above = q.y - uv.w; // the water line of somebody wading
@@ -224,8 +223,8 @@ export class Painter {
       data.set([a, b, d, e, left, low, draw.width, draw.height, spot[0], spot[1] + (draw.sprite ? draw.sprite.height - draw.height : 0), spot[2], item.wet ? snap(y + item.wet) : -VIEW], o);
       data.set(m, o + 12);
       const plane = item.plane ?? draw.plane;
-      // What stands is in the light of the ground at its foot.
-      if (plane === RAISED) data.set([x + 16, y - (item.up ?? 0) - (item.lit ?? -10), 1, 0], o + 32); else data.fill(0, o + 32, o + 36);
+      // What stands is in the light of the ground at its foot, a wall in that along it.
+      if (plane === RAISED) data.set([item.lit ? x + 1 : x + 16, y - (item.up ?? 0) - (item.lit ?? -10), 1, item.lit ? 30 : 0], o + 32); else data.fill(0, o + 32, o + 36);
       if (!run || run.plane !== plane || run.blend !== draw.blend || run.group !== item.group) runs.push(run = { plane, blend: draw.blend, group: item.group, from: n, count: 0 });
       run.count++;
       n++;
