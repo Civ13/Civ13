@@ -6,7 +6,8 @@
 // she is drawn swinging (craft/turn_swing.dm), and the view swings through the same angles at the same moments. The map
 // turns about where the player is drawn on her, which is off their tile while she leans, so her deck keeps still.
 
-#define FREE_VIEW_FOLLOW_PIECE 0.5 // deciseconds in one straight piece of a swing with her
+#define FREE_VIEW_FOLLOW_PIECES 20 // about how many straight pieces a swing with her is drawn in: every picture on the screen is sent all of them, and a player's client stood still for a third of a second over 80
+#define FREE_VIEW_FOLLOW_LEAST 0.5 // and the fewest deciseconds in one
 
 /client/var/tmp/follow_vehicle = FALSE // this player's view goes round with the vehicle they are on
 var/global/free_view_following = 0 // views that may be going round with a vehicle
@@ -66,6 +67,9 @@ var/global/free_view_following = 0 // views that may be going round with a vehic
 	var/list/leaning = null // and what she draws leaning
 	var/list/swing = null // while the view swings round with her: list(pieces, tiles east and north of her pivot, degrees anticlockwise)
 	var/list/swing_done = null // and how far through it, in pieces, each of leg_angles() is
+	var/list/swing_nodes = null // when its straight pieces end, in deciseconds from its start
+	var/list/swing_left = null // the angles swing_angles() found last
+	var/list/swing_each = null // and the time from each of them to the next
 
 /// Has the view follow what the player is on, or stop.
 /datum/free_view/proc/set_follow(on)
@@ -189,6 +193,7 @@ var/global/free_view_following = 0 // views that may be going round with a vehic
 		swing = list(steps, S[6], S[7], S[8])
 	else
 		swing = list(steps, 0, 0, 0)
+	swing_nodes = free_view_swing_nodes(time, steps)
 	var/next = free_view_quarter(end)
 	if (next != quarter)
 		cross(next)
@@ -216,15 +221,43 @@ var/global/free_view_following = 0 // views that may be going round with a vehic
 /datum/free_view/proc/swing_angles()
 	var/end = off_quarter(turn_to)
 	var/gone = world.time - turn_start
-	var/left = turn_time - gone
-	var/pieces = max(1, -round(-left / FREE_VIEW_FOLLOW_PIECE))
-	tip_samples(left, pieces)
+	var/list/moments = list(gone)
+	if (tip_left())
+		// Tipping is worked out for even steps.
+		var/left = turn_time - gone
+		var/pieces = max(1, -round(-left / FREE_VIEW_FOLLOW_LEAST))
+		tip_samples(left, pieces)
+		for (var/k = 1 to pieces)
+			moments += gone + left * k / pieces
+	else
+		// What is made in the middle of a swing goes through the same steps as the rest.
+		tip_samples(0, 0)
+		for (var/at in swing_nodes)
+			if (at > gone + 0.01)
+				moments += at
 	. = list()
 	swing_done = list()
-	for (var/k = 0 to pieces)
-		var/done = turn_swing_done(gone + left * k / pieces, turn_time, swing[1])
+	swing_each = list()
+	for (var/k = 1 to moments.len)
+		var/done = turn_swing_done(moments[k], turn_time, swing[1])
 		swing_done += done
 		. += end - (turn_to - turn_from) * (1 - done / swing[1])
+		if (k > 1)
+			swing_each += moments[k] - moments[k - 1]
+	swing_left = .
+
+/// Returns when the straight pieces a swing over time is drawn in end, in deciseconds from its start. The vehicle goes straight in steps parts of her own (turn_swing_piece()): a piece ends with each of those, or she would shake on the screen there.
+/proc/free_view_swing_nodes(time, steps)
+	. = list(0)
+	var/most = max(time / FREE_VIEW_FOLLOW_PIECES, FREE_VIEW_FOLLOW_LEAST)
+	var/begin = 0
+	for (var/k = 1 to steps)
+		var/list/part = turn_swing_piece(k, steps, time)
+		var/pieces = max(1, -round(-part[1] / most))
+		for (var/n = 1 to pieces)
+			. += begin + part[1] * n / pieces
+		begin += part[1]
+	.[length(.)] = time
 
 /// Returns the point the map turns about at step k of the leg in hand, as list(right, up) pixels.
 /datum/free_view/proc/pivot_at(k)
@@ -240,4 +273,5 @@ var/global/free_view_following = 0 // views that may be going round with a vehic
 	var/list/at = sea_view_screen_vector((from[1] + (to_at[1] - from[1]) * part) * world.icon_size, (from[2] + (to_at[2] - from[2]) * part) * world.icon_size, angle2dir(quarter))
 	return list(pivot_x + at[1], pivot_y + at[2])
 
-#undef FREE_VIEW_FOLLOW_PIECE
+#undef FREE_VIEW_FOLLOW_PIECES
+#undef FREE_VIEW_FOLLOW_LEAST

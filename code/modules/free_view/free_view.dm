@@ -374,10 +374,7 @@
 
 /// Puts a screen object or picture at the first matrix and runs it through the rest, each lasting each. alphas: how opaque it is at each of them. states: its icon_state at the first, then the same number for each step.
 /proc/free_view_run(thing, list/matrices, each, list/alphas = null, list/states = null, list/layers = null)
-	var/first = each
-	if (islist(each))
-		first = each[1]
-		each = each[2]
+	var/first = free_view_step_time(each, 1)
 	thing:transform = matrices[1]
 	if (states)
 		// A picture for every side (models.dm). There can be several to a step, which is cut in as many parts.
@@ -396,7 +393,7 @@
 			var/matrix/end = matrices[k]
 			var/clear_from = clear
 			var/layer_from = layer
-			var/time = (k == 2 ? first : each) / parts
+			var/time = free_view_step_time(each, k - 1) / parts
 			for (var/part = 1 to parts)
 				var/done = part / parts
 				if (alphas)
@@ -421,20 +418,20 @@
 		if (alphas)
 			animate(thing, transform = matrices[2], alpha = alphas[2], layer = layers[2], time = first)
 			for (var/k = 3 to matrices.len)
-				animate(transform = matrices[k], alpha = alphas[k], layer = layers[k], time = each)
+				animate(transform = matrices[k], alpha = alphas[k], layer = layers[k], time = free_view_step_time(each, k - 1))
 			return
 		animate(thing, transform = matrices[2], layer = layers[2], time = first)
 		for (var/k = 3 to matrices.len)
-			animate(transform = matrices[k], layer = layers[k], time = each)
+			animate(transform = matrices[k], layer = layers[k], time = free_view_step_time(each, k - 1))
 		return
 	if (alphas)
 		animate(thing, transform = matrices[2], alpha = alphas[2], time = first)
 		for (var/k = 3 to matrices.len)
-			animate(transform = matrices[k], alpha = alphas[k], time = each)
+			animate(transform = matrices[k], alpha = alphas[k], time = free_view_step_time(each, k - 1))
 		return
 	animate(thing, transform = matrices[2], time = first)
 	for (var/k = 3 to matrices.len)
-		animate(transform = matrices[k], time = each)
+		animate(transform = matrices[k], time = free_view_step_time(each, k - 1))
 
 // ---- The pictures ----
 /// A picture of a thing sent to one player by their turned view.
@@ -444,8 +441,11 @@
 /// Takes every picture off the player, or with crossing only those made for the quarter the map leaves: most of what stands looks the same from all four.
 /datum/free_view/proc/clear_pictures(crossing = FALSE)
 	var/list/kept = list()
-	if (owner && shown.len)
+	if (owner && (shown.len || repaint.len))
 		var/list/gone = list()
+		for (var/atom/A as anything in repaint)
+			gone += repaint[A]
+		repaint = list()
 		for (var/atom/A as anything in shown)
 			var/list/pic = shown[A]
 			if (crossing && pic[FREE_PIC_STANDS] && !pic[FREE_PIC_MODEL])
@@ -453,6 +453,9 @@
 				if (!I.turns)
 					kept[A] = pic
 					continue
+			if (crossing && !pic[FREE_PIC_STANDS] && pic[FREE_PIC_LOOK] != FREE_PIC_NONE && !A.view_flies())
+				repaint[A] = pic[FREE_PIC_IMAGE]
+				continue
 			gone += pic[FREE_PIC_IMAGE]
 		owner.images -= gone
 	shown = kept
@@ -587,6 +590,7 @@
 	var/list/sets = list()
 	var/list/kept = list()
 	var/list/fresh = list()
+	var/list/ways = list() // looks to send ahead of a vehicle's next turn
 	var/list/gone = list()
 	var/list/hidden = owner.los_presenter ? owner.los_presenter.images : list()
 	var/list/never = free_view_never(tilted)
@@ -687,16 +691,27 @@
 				pic = passing_picture(A, stands, angles, each, sets)
 			else
 				pic = stands ? standing_picture(A) : lying_picture(A, TRUE)
+				if (!stands && ismovable(A))
+					ways += turns_ahead(A) // a sail set since the first turn looks another way than the one sent then
 				if (stands)
 					if (tilted && at && (!had || had[FREE_PIC_LOOK] == FREE_PIC_NONE) && moves_with_storey(A, at, 1))
 						fade_in(pic[FREE_PIC_IMAGE])
 					raise_picture(A, pic, angles, each, sets)
+				else if (repaint[A])
+					free_view_repaint(repaint[A], pic)
+					repaint -= A
+					kept[A] = pic
+					take_tree(A)
+					continue
 			fresh += pic[FREE_PIC_IMAGE]
 			kept[A] = pic
 			take_tree(A)
 	for (var/atom/A as anything in shown)
 		if (!kept[A])
 			gone += shown[A][FREE_PIC_IMAGE]
+	for (var/atom/A as anything in repaint)
+		gone += repaint[A]
+	repaint = list()
 	for (var/atom/A as anything in solids)
 		if (!solid[A])
 			for (var/list/piece in solids[A][3])
@@ -706,6 +721,8 @@
 		owner.images -= gone
 	if (fresh.len)
 		owner.images += fresh
+	if (ways.len && istype(T))
+		T.send_ahead(ways, TRUE)
 	shown = kept
 	beams_update()
 	roofs_update(roofs_near)
@@ -886,6 +903,8 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 		var/mob/living/human/H = owner.mob
 		if ((H.loft_under_blanks && H.loft_under_blanks[A]) || (H.loft_wall_blanks && H.loft_wall_blanks[A]))
 			return 0
+	if (owner.view_squash == 1 && A.view_turns_itself())
+		return 0
 	if (!A.view_stands() && !(owner.view_squash != 1 && tilt_model(A)))
 		return quarter || (owner.view_squash != 1 && (tilt_solid(A) || A.view_flies())) ? FREE_VIEW_LIES : 0
 	if (owner.view_squash != 1 && under_vehicle_roof(A))
@@ -1200,8 +1219,8 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 		QDEL_NULL(ahead)
 	return ..()
 
-/// Sends the client these pictures before they are shown: a picture it has not had yet is drawn black or not at all until it arrives. They are drawn under a cover, out of sight.
-/datum/orbit_map_turn/free/proc/send_ahead(list/pictures)
+/// Sends the client these pictures before they are shown: a picture it has not had yet is drawn black or not at all until it arrives. They are drawn under a cover, out of sight. more: beside those sent before.
+/datum/orbit_map_turn/free/proc/send_ahead(list/pictures, more = FALSE)
 	if (!owner || !pictures.len)
 		return
 	if (!ahead)
@@ -1221,7 +1240,10 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 		P.plane = FLOAT_PLANE
 		P.layer = FLOAT_LAYER
 		laid += P
-	ahead.overlays = laid
+	if (more && ahead.overlays.len < FREE_VIEW_AHEAD)
+		ahead.overlays += laid
+	else
+		ahead.overlays = laid
 	place_ahead()
 
 /// Puts the pictures sent ahead under the right hand cover, once there is one.
