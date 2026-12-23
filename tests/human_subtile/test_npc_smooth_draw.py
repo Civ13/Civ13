@@ -88,6 +88,15 @@ class NpcSmoothDraw(unittest.TestCase):
         self.assertNotIn('ANIMATION_PARALLEL', body)
         self.assertNotIn('pixel_x', body)
 
+    def test_craft_carry_is_not_a_step(self):
+        # A built hull's own tile move carries her crew by forceMove; slid like a
+        # step, they were drawn off her deck for a frame at each crossing.
+        self.assertIn('if (craft_carrying())', proc_body(DRAW, 'npc_tile_step_moved'))
+        human = (ROOT / 'code/game/mob/living/carbon/human/subtile_movement.dm').read_text(encoding='utf-8')
+        start = human.index('/mob/living/human/proc/human_tile_moved(')
+        body = human[start:human.find('\n/', start + 1)]
+        self.assertLess(body.index('if (craft_carrying())'), body.index('human_tile_step_slide('))
+
     def test_pulses_and_tile_steps_are_hooked(self):
         self.assertIn('actor.npc_smooth_pulse(actual_x, actual_y,', NPC)
         # Only a successful plain tile step, not a pulse, a diagonal pair or a teleport.
