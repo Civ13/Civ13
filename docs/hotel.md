@@ -10,8 +10,14 @@ the page's token the scope `hotel` there and starts the page again, which then h
 it. The world opens the hotel at the first request, without a map or a restart. A region that is always up and never
 saves, such as the tutorial, suits it: the hotel needs nothing of that world, and guests are sent out when it restarts.
 
+- The group file must not turn `discord_play_agent` off, as the page then has no token.
+- A page stopped by hand stays stopped: `discord-app-status` tells, `discord-app-start` starts it.
+- To move or close the hotel, change the key and run `config-apply` for the region it was in as well, which takes the
+  scope away there.
+
 Only let in people you know, as chat has no moderation yet: `servers` and `players` in the page's private config say
-who that is, for the game and the hotel alike.
+who that is, for the game and the hotel alike, and `everyone` must stay off. After a change there run `discord-app-stop`
+and `discord-app-start`.
 
 ## How it works
 

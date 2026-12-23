@@ -41,6 +41,7 @@ var/global/datum/hotel/hotel = null
 
 /mob/living/human/dummy/hotel_model/New()
 	..()
+	persistence_restored = TRUE // no starting kit of a people for it
 	unregister_living_mob(src)
 	human_mob_list -= src
 	mob_list -= src

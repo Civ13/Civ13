@@ -5799,6 +5799,11 @@ class DiscordAppTests(unittest.TestCase):
         self.assertFalse(shard_group.ensure_discord_app(group, self.start, kill=self.kill))
 
     def test_the_hotel_opens_in_the_one_region_named_for_it(self):
+        self.group['regions'].append({'id': 'p' * 25, 'name': 'Long', 'kind': 'SURFACE', 'port': 1724, 'map': 'maps/b.dmm'})
+        self.group['discord_activity']['hotel'] = 'p' * 25
+        with self.assertRaisesRegex(ValueError, 'at most 24'):
+            self.load()  # the page would refuse it, and be gone
+        del self.group['discord_activity']['hotel'], self.group['regions'][-1]
         self.group['regions'].append({'id': 'practice', 'name': 'Practice', 'kind': 'TUTORIAL', 'port': 1722, 'map': 'maps/b.dmm'})
         without = self.load()
         shard_group.ensure_discord_app(without, self.start)

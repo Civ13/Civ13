@@ -750,8 +750,8 @@ def check_group(group, path):
             raise ValueError('discord_activity needs a config path')
         if type(settings.setdefault('node', 'node')) is not str or not settings['node']:
             raise ValueError('discord_activity node must be a non-empty string')
-        if settings.get('hotel') is not None and settings['hotel'] not in ids:
-            raise ValueError('discord_activity hotel must be a region of this group')
+        if settings.get('hotel') is not None and (settings['hotel'] not in ids or len(settings['hotel']) > 24):
+            raise ValueError('discord_activity hotel must be a region of this group with an id of at most 24 characters')  # as server.mjs takes
     group.setdefault('discord_play_agent', settings is not None)
     if type(group['discord_play_agent']) is not bool:
         raise ValueError('discord_play_agent must be true or false')
