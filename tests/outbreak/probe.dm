@@ -1,0 +1,326 @@
+// Outbreak probe (tests/outbreak/run.py): the whole game on the mode's own
+// map, grown to its full size or to the size in world.params.
+/obj/map_metadata/nomads/outbreak/New()
+	..()
+	streamed_width = text2num(world.params["width"]) || streamed_width
+	streamed_height = text2num(world.params["height"]) || streamed_height
+
+var/global/datum/outbreak_probe/outbreak_probe = new
+
+/datum/outbreak_probe
+	var/checks = 0
+	var/list/failures = list()
+
+/datum/outbreak_probe/New()
+	if (!all_species || !all_species.len)
+		makeDatumRefLists()
+	if (!config)
+		load_configuration()
+		initialize_chemical_reagents()
+		initialize_chemical_reactions()
+	if (config)
+		config.webhook_can_fire = FALSE
+		config.ToRban = FALSE
+	spawn(10)
+		drive()
+
+/datum/outbreak_probe/proc/say(text)
+	text2file("[text]", "report.txt")
+
+/datum/outbreak_probe/proc/check(ok, what)
+	checks++
+	if (!ok)
+		failures += what
+		say("FAILED: [what]")
+
+/datum/outbreak_probe/proc/drive()
+	var/until = world.time + 4000
+	while (!world_setup_finished || !streamed_ground || !ticker)
+		if (world.time > until)
+			failures += "streamed ground never started"
+			finish()
+			return
+		sleep(5)
+	say("grown to [world.maxx]x[world.maxy], seed [num2text(streamed_ground.seed, 9)]")
+	try
+		call(src, world.params["part"] || "county")()
+	catch (var/exception/E)
+		failures += "[E.name] ([E.file]:[E.line])"
+	finish()
+
+/datum/outbreak_probe/proc/finish()
+	say("[streamed_ground?.status()]")
+	for (var/failure in failures)
+		say("FAILED: [failure]")
+	text2file(failures.len ? "FAIL [failures.len] of [checks]" : "PASS [checks] checks", "result.txt")
+	sleep(2)
+	del(world)
+
+/// Waits until nothing a visitor wants is missing.
+/datum/outbreak_probe/proc/settle(limit = 1200)
+	var/until = world.time + limit
+	while (world.time < until)
+		if (!streamed_ground.busy && !length(streamed_ground.wanted()))
+			return TRUE
+		sleep(world.tick_lag)
+	return FALSE
+
+/// Waits until every square is gone, without the linger.
+/datum/outbreak_probe/proc/empty(limit = 1200)
+	streamed_ground.extra_visitors = list()
+	var/until = world.time + limit
+	while (world.time < until && length(streamed_ground.squares))
+		for (var/key in streamed_ground.squares)
+			var/datum/ground_square/S = streamed_ground.squares[key]
+			S.wanted_at = -10000
+			if (!S.held)
+				S.checked_at = min(S.checked_at, world.time - 301)
+		sleep(world.tick_lag)
+	return !length(streamed_ground.squares)
+
+// ---------------------------------------------------------------- county
+
+/// Draws squares of the county on paper, as rows of one letter a tile. Changes nothing in the world.
+/datum/outbreak_probe/proc/draw(datum/ground_source/outbreak/county, first_cx, first_cy, across, up, file)
+	var/letters = "#=-.,_ wtcmhWBDSO*pvaido~gusfr"
+	for (var/cy = first_cy + up - 1, cy >= first_cy, cy--)
+		var/list/rows = new /list(GROUND_SQUARE)
+		for (var/cx in first_cx to first_cx + across - 1)
+			county.turn_to(new /datum/ground_square(cx, cy))
+			for (var/y in 1 to GROUND_SQUARE)
+				var/row = ""
+				for (var/x in 1 to GROUND_SQUARE)
+					var/index = (y - 1) * GROUND_SQUARE + x
+					var/code = county.here.codes[index]
+					var/prop = county.here.props[index]
+					if (prop && ispath(prop, /obj/structure/wild/tree))
+						row += "T"
+					else if (prop && ispath(prop, /obj/structure/closet))
+						row += "L"
+					else if (prop && ispath(prop, /obj/structure))
+						row += "x"
+					else
+						row += copytext(letters, code, code + 1)
+				rows[y] += row
+		for (var/y = GROUND_SQUARE, y >= 1, y--)
+			text2file(rows[y], file)
+		sleep(world.tick_lag)
+
+/datum/outbreak_probe/proc/county()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	check(istype(county), "the county makes the ground")
+	var/middle = (county.across - 1) / 2
+	var/datum/outbreak_cell/C = county.cell_at(middle, middle)
+	check(C.kind == "town" && C.columns.len > 6 && C.rows.len > 6, "the middle of the county is a town")
+	var/list/kinds = list()
+	var/list/names = list()
+	for (var/i in 0 to county.across - 1)
+		for (var/j in 0 to county.across - 1)
+			var/datum/outbreak_cell/place = county.cell_at(i, j)
+			kinds[place.kind] = (kinds[place.kind] || 0) + 1
+			check(!names[place.name], "no two places are called [place.name]")
+			names[place.name] = TRUE
+			check(!place.x1 || place.x1 >= i * OUTBREAK_CELL && place.x2 <= (i + 1) * OUTBREAK_CELL, "[place.name] stays in its cell")
+			// Both ends of a road agree on where it runs.
+			var/datum/outbreak_cell/east = county.cell_at(i + 1, j)
+			if (east)
+				var/shared = 0
+				for (var/list/road in place.roads)
+					for (var/list/other in east.roads)
+						if (json_encode(road) == json_encode(other))
+							shared++
+				check(shared == 3, "[place.name] and [east.name] share a road")
+	say("[json_encode(kinds)]; the middle is [C.name], [C.columns.len] by [C.rows.len] streets, [json_encode(C.specials)], [C.lots.len] places on its roads")
+	check(C.specials.len == 4, "the town has a hospital, a police station, a hardware store and a garage")
+
+	// Every square costs little, and comes out the same in any order.
+	var/first_cx = round((C.x1 - 40) / GROUND_SQUARE)
+	var/first_cy = round((C.y1 - 40) / GROUND_SQUARE)
+	var/across = round((C.x2 - C.x1 + 80) / GROUND_SQUARE) + 1
+	var/up = round((C.y2 - C.y1 + 80) / GROUND_SQUARE) + 1
+	var/list/before = list()
+	var/worst = 0
+	var/total = 0
+	var/count = 0
+	for (var/cx in first_cx to first_cx + across - 1)
+		for (var/cy in first_cy to first_cy + up - 1)
+			var/started = world.tick_usage
+			county.turn_to(new /datum/ground_square(cx, cy))
+			var/took = (world.tick_usage - started) * world.tick_lag
+			worst = max(worst, took)
+			total += took
+			count++
+			before["[cx],[cy]"] = md5(json_encode(county.here.codes) + json_encode(county.here.props) + json_encode(county.here.loose))
+			sleep(world.tick_lag)
+	say("town squares: [round(total / count, 0.1)] ms each to work out, at most [round(worst, 0.1)]")
+	county.plans = list()
+	county.cells = list()
+	county.drawn = list()
+	county.current = null
+	var/different = 0
+	for (var/i = before.len, i >= 1, i -= 3)
+		var/list/at = splittext(before[i], ",")
+		county.turn_to(new /datum/ground_square(text2num(at[1]), text2num(at[2])))
+		if (before[before[i]] != md5(json_encode(county.here.codes) + json_encode(county.here.props) + json_encode(county.here.loose)))
+			different++
+		sleep(world.tick_lag)
+	check(!different, "the town comes out the same in another order ([different] squares differ)")
+	if (world.params["draw"])
+		draw(county, first_cx, first_cy, across, up, "town.txt")
+		draw(county, middle * OUTBREAK_CELL / GROUND_SQUARE, middle * OUTBREAK_CELL / GROUND_SQUARE, OUTBREAK_CELL / GROUND_SQUARE, OUTBREAK_CELL / GROUND_SQUARE, "cell.txt")
+
+	// A person can be put into it.
+	var/list/kinds_seen = list()
+	for (var/attempt in 1 to 6)
+		var/turf/T = outbreak().starting_place()
+		check(T && !T.density, "someone new gets a place in a house")
+		if (!T)
+			continue
+		streamed_ground.extra_visitors = list(T)
+		check(settle(), "the ground around them loads")
+		if (attempt < 3)
+			why_changed()
+		check(istype(get_area(T), /area/caribbean/outbreak/indoors) && (locate(/obj/roof) in T), "it is indoors under a roof")
+		// They can walk out of the house.
+		var/list/queue = list(T)
+		var/out = FALSE
+		for (var/n = 1, n <= queue.len && n < 3000, n++)
+			var/turf/at = queue[n]
+			if (!istype(get_area(at), /area/caribbean/outbreak/indoors))
+				out = TRUE
+				break
+			for (var/way in cardinal)
+				var/turf/near = get_step(at, way)
+				if (!near || (near in queue) || near.density)
+					continue
+				var/shut = FALSE
+				for (var/obj/O in near) // any storey
+					if (O.density && !istype(O, /obj/structure/simple_door))
+						shut = TRUE
+				if (!shut)
+					queue += near
+		check(out, "there is a way out of the house at [T.x],[T.y]")
+		for (var/obj/structure/closet/K in range(12, T))
+			if (K.ground_stock)
+				kinds_seen["stocked"] = (kinds_seen["stocked"] || 0) + 1
+			if (K.contents.len)
+				kinds_seen["full"] = (kinds_seen["full"] || 0) + 1
+	say("containers near the six starts: [json_encode(kinds_seen)]")
+	check(kinds_seen["full"] > 5, "houses have things in their cupboards")
+
+	check(!print_changed(), "ground people only walked by stays as it was made")
+	// Untouched ground writes nothing.
+	check(empty(), "all of it unloads")
+	check(streamed_ground.written <= 6, "hardly any of it is written down ([streamed_ground.written])")
+
+/// Says which tiles of squares people were near no longer read as they did when they came, and returns how many.
+/// A gun lying about fits its own parts a moment later and is written down; that is let through.
+/datum/outbreak_probe/proc/print_changed()
+	var/datum/streamed_ground/G = streamed_ground
+	var/said = 0
+	for (var/key in G.squares)
+		var/datum/ground_square/S = G.squares[key]
+		if (!S.prints)
+			continue
+		G.source.turn_to(S)
+		for (var/index in 1 to GROUND_SQUARE * GROUND_SQUARE)
+			var/turf/T = G.tile_of(S, index)
+			var/list/record = G.tile_record(T, TRUE)
+			if (S.saved["[index]"] || G.tile_fresh(S, T, index, record) || (locate(/obj/item/weapon/gun) in T) || ++said > 25) // any storey
+				continue
+			say("changed: [T.type], was [S.prints["[index]"]], is [length(G.tile_print(T, record)) == 32 ? json_encode(record) : G.tile_print(T, record)]")
+	return said
+
+/// Says why loaded squares nobody has been near count as changed.
+/datum/outbreak_probe/proc/why_changed()
+	var/datum/streamed_ground/G = streamed_ground
+	var/list/reasons = list()
+	for (var/key in G.squares)
+		var/datum/ground_square/S = G.squares[key]
+		if (S.prints || !S.ready || G.square_untouched(S))
+			continue
+		G.source.turn_to(S)
+		var/index = 0
+		for (var/turf/T as anything in block(S.left(), S.bottom(), 1, S.left() + GROUND_SQUARE - 1, S.bottom() + GROUND_SQUARE - 1, 1))
+			index++
+			var/reason = null
+			if (S.made && !G.tile_as_made(S, T, index))
+				var/list/there = list()
+				for (var/atom/movable/AM as anything in T) // any storey
+					there += "[AM.type][AM.ground_mark == S.mark + index ? "" : "!"]"
+				reason = "things [S.made[index]]: [json_encode(there)]"
+			else if (T.type != G.source.turf_path(T.x, T.y))
+				reason = "type [T.type]"
+			else if (!isnull(ground_turf_laid(T)))
+				reason = "laid [T.type]: [ground_turf_laid(T)]"
+			if (reason)
+				reasons[reason] = (reasons[reason] || 0) + 1
+	say("why changed: [json_encode(reasons)]")
+
+// ---------------------------------------------------------------- people
+
+/// Returns a survivor for key standing on T, as someone who has just joined.
+/datum/outbreak_probe/proc/survivor(key, turf/T)
+	var/mob/living/human/H = new(T)
+	var/datum/job/civilian/civnomad/survivor/J = job_master.GetJob("Survivor")
+	H.original_job = J
+	J.equip(H)
+	H.persistence_owner_ckey = key
+	outbreak().present[key] = H
+	outbreak().last_there[key] = world.time
+	outbreak().last_written[key] = world.time
+	return H
+
+/datum/outbreak_probe/proc/people()
+	var/datum/outbreak/O = outbreak()
+	check(O && O.days() >= 0 && O.days() < 0.1, "a new world starts on its first day")
+	var/turf/T = O.starting_place()
+	streamed_ground.extra_visitors = list(T)
+	settle()
+	var/mob/living/human/H = survivor("probeone", T)
+	sleep(10)
+	var/name = H.real_name
+	H.nutrition = 321
+	var/obj/item/weapon/crowbar/bar = new(H.back)
+	bar.name = "bent crowbar"
+	var/obj/item/weapon/storage/pack = H.back
+	check(istype(pack) && (bar in pack.contents), "they carry a bag with a crowbar")
+	check(O.write_person("probeone"), "a person can be written down while they play")
+	check(fexists(O.person_file("probeone")), "their file is there")
+	check(!O.away("probeone"), "someone in the world is not away")
+	check(O.put_away("probeone"), "they can be put away")
+	sleep(5)
+	check(QDELETED(H) && O.away("probeone"), "then they are away, not in the world")
+
+	// The ground they stood on goes, and comes back under them.
+	check(empty(), "their ground unloads once they are gone")
+	var/list/record = O.away("probeone")
+	var/mob/living/human/back = O.wake(record)
+	check(back && back.x == record["x"] && back.y == record["y"] && back.real_name == name, "they wake as themselves where they left")
+	if (back)
+		check(abs(back.nutrition - 321) < 5, "as hungry as they were ([back.nutrition])")
+		var/obj/item/weapon/storage/bag = back.back
+		check(istype(bag) && (locate(/obj/item/weapon/crowbar) in bag), "with what they carried")
+		O.present["probeone"] = back
+		O.last_there["probeone"] = world.time
+		O.last_written["probeone"] = world.time
+		// A wall where they stood does not trap them.
+		O.put_away("probeone")
+		var/turf/wall = locate(record["x"], record["y"], 1)
+		new /turf/wall/wood(wall)
+		back = O.wake(O.away("probeone"))
+		check(back && !back.loc.density && get_dist(back, wall) <= 4, "a wall built on their spot puts them beside it")
+		O.present["probeone"] = back
+		back.death()
+		O.watch_people()
+		check(!fexists(O.person_file("probeone")) && !O.present["probeone"], "a death is the end of their record")
+
+	// The world's own record.
+	O.began_at -= GROUND_DAY_MINUTES * 5
+	check(O.write_world(), "the world's record is written")
+	var/datum/outbreak/again = new
+	check(round(again.days()) == 5, "a world read back is as old as it was ([again.days()])")
+	text2file("not json", "map_saves/outbreak/world.json")
+	fdel("map_saves/outbreak/world.json.new")
+	again = new
+	check(fexists("map_saves/outbreak/world.json.bad"), "a damaged record is kept aside")

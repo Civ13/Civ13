@@ -287,6 +287,8 @@ var/world_is_open = TRUE
 				to_chat(world, "[SPAN_DANGER("Rebooting!")] [SPAN_NOTICE("Reconnect from the BYOND pager in a minute or two.")]")
 
 		sleep(sleeptime) // I think this is needed so C << link() doesn't fail
+		if (outbreak()?.write_all())
+			log_game("Reboot: some of the Outbreak world could not be written.")
 		// Streamed ground is kept nowhere else, so the world stays up until the disk has taken it.
 		while(streamed_ground?.write_all())
 			log_game("Reboot waits: streamed ground could not be written.")

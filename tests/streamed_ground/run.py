@@ -19,15 +19,18 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
 PARTS = ["untouched", "changed", "kept", "person", "light", "homes", "loot", "safehouse"]
+# A runtime error whose file or proc has one of these in it fails the run.
+GUARDS = ("streamed_ground", "ground_")
 BEGIN, END = "// BEGIN_SELECTED_MAP", "// END_SELECTED_MAP"
 
 
-def build(byond_bin: Path, output: Path) -> Path:
+def build(byond_bin: Path, output: Path, map_file: str = r"tests\streamed_ground\open_country.dmm",
+          probe: str = r"tests\streamed_ground\probe.dm") -> Path:
     prefix = ".streamed_ground_" + uuid.uuid4().hex
     dme = (ROOT / "civ13.dme").read_text(encoding="utf-8-sig")
     start, stop = dme.index(BEGIN), dme.index(END)
-    dme = dme[:start] + BEGIN + '\n#include "tests\\streamed_ground\\open_country.dmm"\n' + dme[stop:]
-    dme += '\n#include "tests\\streamed_ground\\probe.dm"\n'
+    dme = dme[:start] + BEGIN + f'\n#include "{map_file}"\n' + dme[stop:]
+    dme += f'\n#include "{probe}"\n'
     path = ROOT / (prefix + ".dme")
     path.write_text(dme, encoding="utf-8")
     try:
@@ -74,26 +77,27 @@ def run(byond_bin: Path, dmb: Path, work: Path, part: str, args: argparse.Namesp
         told.append(f"runtime x{count}: {key}")
     result = (work / "result.txt").read_text().strip() if (work / "result.txt").exists() else "no result"
     told.append(f"{part}: {result}")
-    ok = result.startswith("PASS") and not any("streamed_ground" in key or "ground_" in key for key in errors)
+    ok = result.startswith("PASS") and not any(guard in key for guard in args.guards for key in errors)
     return ok, "\n".join(told)
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+def main(about: str = __doc__, parts: list[str] = PARTS, size: int = 2048, build_it=build, guards: tuple[str, ...] = GUARDS) -> int:
+    parser = argparse.ArgumentParser(description=about, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--byond-bin", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--dmb", type=Path, help="an earlier build's probe.dmb")
-    parser.add_argument("--part", nargs="+", default=PARTS)
-    parser.add_argument("--width", type=int, default=2048)
-    parser.add_argument("--height", type=int, default=2048)
+    parser.add_argument("--part", nargs="+", default=parts)
+    parser.add_argument("--width", type=int, default=size)
+    parser.add_argument("--height", type=int, default=size)
     parser.add_argument("--params", default="", help="more world.params, as a=b&c=d")
     parser.add_argument("--deadline", type=int, default=600)
     args = parser.parse_args()
+    args.guards = guards
     args.output.mkdir(parents=True, exist_ok=True)
     if any(args.output.iterdir()):
         parser.error("Use an empty output directory")
     byond_bin = args.byond_bin.expanduser().resolve()
-    dmb = args.dmb or build(byond_bin, args.output)
+    dmb = args.dmb or build_it(byond_bin, args.output)
     with ThreadPoolExecutor(max_workers=4) as pool:
         runs = [pool.submit(run, byond_bin, dmb, args.output / part, part, args) for part in args.part]
         passed = True

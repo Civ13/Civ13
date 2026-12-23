@@ -413,7 +413,7 @@ var/global/ground_placing = FALSE
 	if (!path)
 		path = source.turf_path(x, y)
 	// Something put here before its ground was is not the seed's doing: it counts as a change.
-	if (locate(/atom/movable) in T)
+	if (locate(/atom/movable) in T) // any storey
 		early = tile_things(T)
 	T = new path(T)
 	var/area/A = source.area_at(x, y)
@@ -426,6 +426,8 @@ var/global/ground_placing = FALSE
 		source.furnish(T)
 	var/things = 0
 	for (var/atom/movable/AM as anything in T) // any storey
+		if (AM.loc != T)
+			continue // a wide thing that stands on the next tile
 		if (!ground_ignores(AM))
 			things++
 			AM.ground_mark = S.mark + index
@@ -485,7 +487,7 @@ var/global/ground_placing = FALSE
 	ground_placing = TRUE
 	for (var/turf/T as anything in block(x0, y0, z, x0 + GROUND_SQUARE - 1, y0 + GROUND_SQUARE - 1, z))
 		for (var/atom/movable/AM as anything in T.contents) // any storey
-			if (istype(AM, /atom/movable/lighting_overlay) || isobserver(AM))
+			if (AM.loc != T || istype(AM, /atom/movable/lighting_overlay) || isobserver(AM))
 				continue
 			AM.loc = null
 			qdel(AM)

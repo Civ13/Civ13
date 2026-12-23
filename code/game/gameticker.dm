@@ -211,6 +211,8 @@ var/global/datum/lobby_music_player/lobby_music_player = null
 		if (player && player.ready && player.mind)
 			if (!player.mind.assigned_role)
 				continue
+			else if (map && !map.joins_at_start(player))
+				player.ready = FALSE
 			else
 				if (player.create_character())
 					qdel(player)

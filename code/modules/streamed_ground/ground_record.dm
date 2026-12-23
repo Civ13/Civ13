@@ -26,7 +26,7 @@ var/global/list/ground_turf_defaults = list()
 		ground_turf_skip = list()
 		for (var/key in list(
 			"window_coeff", "luminosity", "affecting_lights", "corner_ne", "corner_se", "corner_sw", "corner_nw",
-			"grass_registry_index", "calcborders", "last_state", "opacity", "density", "level", "icon_old",
+			"grass_registry_index", "water_registry_index", "calcborders", "last_state", "opacity", "density", "level", "icon_old",
 			// The same on every turf of a type: nothing in play sets them.
 			"load_contents", "should_save", "map_storage_saved_vars", "safe_list_vars", "irrigation_save_version", "dmm_preloader",
 			"base_name", "base_desc", "base_icon", "base_icon_state", "initial_flooring", "initial_opacity", "floor_icon_settled",
@@ -96,7 +96,7 @@ var/global/list/ground_turf_defaults = list()
 		record["v"] = changes
 	var/list/things = null
 	for (var/atom/movable/AM as anything in T.contents) // any storey
-		if (ground_ignores(AM) || AM.loc != T || QDELETED(AM))
+		if (AM.loc != T || ground_ignores(AM) || QDELETED(AM))
 			continue
 		var/can_be = region_travel_generic_type_ok(AM.type, REGION_TRAVEL_ROOT_GROUND)
 		if (staying && ground_leaves_out(AM))
@@ -125,6 +125,26 @@ var/global/list/ground_turf_defaults = list()
 /proc/ground_turf_compared(turf/T)
 	return !istype(T, /turf/floor) || !T:flooring
 
+/// Returns the record of a thing without what it works out by itself a moment after it is made, which is no change either.
+/proc/ground_settled(list/thing)
+	var/list/fields = thing["v"]
+	if (!length(fields))
+		return thing
+	var/path = text2path(thing["t"])
+	var/list/settling = null
+	if (ispath(path, /obj/item))
+		settling = list("value", "w_class", "bitesize", "biteamount", "amount_per_transfer_from_this", "pile_hidden")
+	else if (ispath(path, /obj/structure/table))
+		settling = list("icon_state", "dir") // from the tables beside it
+	else if (ispath(path, /obj/structure/simple_door) && dd_hassuffix("[fields["name"]]", " door"))
+		settling = list("name")
+	else if (ispath(path, /obj/structure/sink) || ispath(path, /obj/structure/toilet))
+		settling = list("wall_mount_dir") // the wall behind them
+	if (!length(settling & fields))
+		return thing
+	. = thing.Copy()
+	.["v"] = fields - settling
+
 /// Returns one text that stays the same while tile T does, or null when nothing is on it or it cannot be written.
 /datum/streamed_ground/proc/tile_print(turf/T, list/record = null)
 	if (!record)
@@ -138,7 +158,7 @@ var/global/list/ground_turf_defaults = list()
 			// Nobody has opened it, so what its stock does by itself in there (food ages) is no change.
 			thing = thing.Copy()
 			thing -= "c"
-		text += json_encode(thing)
+		text += json_encode(ground_settled(thing))
 	if (!isnull(record["f"]))
 		text += "f[record["f"]]"
 	if (record["v"] && ground_turf_compared(T))
@@ -166,7 +186,7 @@ var/global/list/ground_turf_defaults = list()
 	var/left = S.made[index] || 0
 	var/mark = S.mark + index
 	for (var/atom/movable/AM as anything in T) // any storey
-		if (!ground_ignores(AM))
+		if (AM.loc == T && !ground_ignores(AM))
 			if (AM.ground_mark != mark)
 				return FALSE
 			left--
@@ -176,7 +196,8 @@ var/global/list/ground_turf_defaults = list()
 /datum/streamed_ground/proc/tile_things(turf/T)
 	. = 0
 	for (var/atom/movable/AM as anything in T.contents) // any storey
-		if (!ground_ignores(AM))
+		// Something wider than a tile is in the contents of each it lies over; it counts on its own.
+		if (AM.loc == T && !ground_ignores(AM))
 			.++
 
 /// Returns how many things that count stand on S.
@@ -214,7 +235,7 @@ var/global/list/ground_turf_defaults = list()
 	var/y0 = S.bottom()
 	for (var/turf/T as anything in block(x0, y0, z, x0 + GROUND_SQUARE - 1, y0 + GROUND_SQUARE - 1, z))
 		for (var/atom/movable/AM as anything in T.contents) // any storey
-			if (ground_ignores(AM))
+			if (AM.loc != T || ground_ignores(AM))
 				continue
 			if (!region_travel_generic_type_ok(AM.type, REGION_TRAVEL_ROOT_GROUND) || AM.pulledby || AM.throwing)
 				S.held = "[AM.type]"
@@ -232,7 +253,7 @@ var/global/list/ground_turf_defaults = list()
 	if (unwritable)
 		S.held = unwritable
 	for (var/atom/movable/AM as anything in T.contents) // any storey
-		if (!ground_ignores(AM))
+		if (AM.loc == T && !ground_ignores(AM))
 			note_seen(AM, index, seen, moved)
 	if (S.saved[key] || !tile_fresh(S, T, index, record))
 		tiles[key] = record
@@ -307,7 +328,7 @@ var/global/list/ground_turf_defaults = list()
 		index++
 		if (T.contents.len > (T.lighting_overlay ? 1 : 0))
 			for (var/atom/movable/AM as anything in T.contents) // any storey
-				if (!ground_ignores(AM) && newly_there(AM, index, seen))
+				if (AM.loc == T && !ground_ignores(AM) && newly_there(AM, index, seen))
 					moved |= index
 	for (var/atom/movable/AM as anything in seen)
 		index = seen[AM]

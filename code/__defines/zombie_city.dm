@@ -1,0 +1,26 @@
+// Cell codes of the building planner (zombie_city/generator.dm), shared with the county (outbreak/county.dm).
+#define ZC_RIM 1
+#define ZC_ROAD 2
+#define ZC_ROAD_CENTER 3
+#define ZC_SIDEWALK 4
+#define ZC_YARD_GRASS 5
+#define ZC_YARD_PAVED 6
+#define ZC_YARD_DIRT 7
+#define ZC_FLOOR_WOOD 8
+#define ZC_FLOOR_TILE 9
+#define ZC_FLOOR_CONCRETE 10
+#define ZC_FLOOR_MARBLE 11
+#define ZC_FLOOR_WHITE 12
+#define ZC_WALL_CEMENT 13
+#define ZC_WALL_BLOCKS 14
+#define ZC_DOOR_HOUSE 15
+#define ZC_DOOR_STORE 16
+#define ZC_WINDOW 17
+#define ZC_PARK 18
+#define ZC_PARKING 19
+#define ZC_VACANT 20
+#define ZC_ALLEY 21
+#define ZC_WALL_INNER 22
+#define ZC_DOOR_INNER 23
+#define ZC_WINDOW_BROKEN 24
+#define ZC_SKY 25
