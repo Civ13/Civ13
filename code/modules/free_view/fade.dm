@@ -45,6 +45,13 @@
 	fades[I] = list(0, I.alpha, world.time, world.time + FADE_TIME, FALSE, FALSE)
 	I.alpha = 0
 
+/// Has picture I, just made and not yet run, fade as the picture other does. I hides nothing.
+/datum/free_view/proc/fade_along(image/I, image/other)
+	var/list/F = fades[other].Copy()
+	F[FADE_BARED] = FALSE
+	fades[I] = F
+	I.alpha = fade_now(F)
+
 /// Has picture I, which the player has, fade to an opacity. leaves: it is taken off them after that.
 /datum/free_view/proc/fade_to(image/I, opacity, leaves = FALSE)
 	var/list/F = fades[I]

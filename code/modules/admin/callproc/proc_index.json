@@ -2630,6 +2630,7 @@
 "/datum/free_view:draw_hills": ["list/angles, each", "Runs the whole ground through angles, each lasting each."],
 "/datum/free_view:draw_north": ["list/angles, each", "Shows the needle, top middle of the player's own view, and turns it through the leg in hand with the map."],
 "/datum/free_view:drop_north": ["", "Takes the needle off the screen."],
+"/datum/free_view:fade_along": ["image/I, image/other", "Has picture I, just made and not yet run, fade as the picture other does. I hides nothing."],
 "/datum/free_view:fade_creatures": ["list/blanks", "Has the people on the storeys that hall_hide() has just gone over come or go with those."],
 "/datum/free_view:fade_in": ["image/I", "Has picture I, just made and not yet run, come up slowly."],
 "/datum/free_view:fade_now": ["list/F", "Returns how opaque a picture with record F is now."],

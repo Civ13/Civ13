@@ -829,6 +829,11 @@ var/tilt_runtime_error = FALSE
 	tilt_check(V.others[gallery_lamp] && V.let_leave(gallery_lamp, goes, stays, list()) && stays[gallery_lamp] == burning && V.fades_out(burning[FREE_PIC_IMAGE]), "a lamp on a gallery that goes fades out with it, though it is blanked at once (storey [storey_of(gallery_lamp)])")
 	var/image/lamp_picture = burning[FREE_PIC_IMAGE]
 	tilt_check(!lamp_picture.override, "and leaves it to the blank to hide the lamp itself, or the client would draw only that")
+	var/image/its_light = image(null, gallery_lamp)
+	V.fade_along(its_light, lamp_picture)
+	V.fade_to(its_light, 255)
+	tilt_check(!its_light.override, "light made while the lamp goes hides nothing when that comes back")
+	V.fades -= its_light
 	V.let_stay(gallery_lamp)
 	tilt_check(lamp_picture.override && !V.fades_out(lamp_picture), "it hides the lamp again when its gallery comes back before it is gone")
 	V.let_leave(gallery_lamp, goes, stays, list())
