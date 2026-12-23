@@ -30,6 +30,9 @@
 /turf/proc/change_the_turf()
 	new /turf/floor/dirt(src)
 
+// Flat ground: with no storeys the core gives the tile itself (core/core/datums/places.dm).
+/proc/storey_contents_at(turf/T, storey = 0)
+	return T
 /obj/var/anchored = FALSE
 /proc/pass()
 	return

@@ -20,11 +20,14 @@ The lighting rig is truss with a walkway beside every length of it, so that each
 lamp can be reached on foot. The back rig and the two sides hang at the height of
 the second gallery. The front rig hangs one storey lower: the 2.5D view draws a
 storey three rows of tiles high, and from the second gallery the rig would cover
-the band. The band stands on the stage in front of the video screen.
+the band. The band stands on the stage in front of the video screen. Nothing hangs
+from the roof, which cameras look in through: speakers hang from towers that stand
+on the floor, and the mirror ball from the truss over the screen.
 """
 from __future__ import annotations
 
 import argparse
+import re
 import shutil
 import subprocess
 import sys
@@ -62,8 +65,9 @@ VIOLET, SEA, ROSE, AMBER, INDIGO = "#7A5CFF", "#22A6C8", "#C64B9A", "#E0934A", "
 # One character is one tile: its things, in drawing order. "name:dir" turns it.
 K = {
     # stage and sound
-    "X": ["=" + C + "tower"], "U": ["=" + C + "sub"], "w": ["=" + C + "wedge:2"], "B": ["=" + C + "decks"],
+    "X": ["=" + C + "tower"], "<": ["=" + C + "line_array"], "U": ["=" + C + "sub"], "w": ["=" + C + "wedge:2"], "B": ["=" + C + "decks"],
     "O": ["=" + C + "sound_desk"], "a": ["=" + C + "amp_rack"], "f": ["=" + C + "flight_case"], "h": ["=" + C + "hazer"],
+    "0": ["=" + C + "flight_case/open"], "9": ["=" + C + "flight_case/open/lamps"],
     "Q": ["=" + C + "confetti"], "I": ["=" + C + "truss_leg"], "x": ["=" + C + "barrier"], "i": ["=" + C + "wedge:2"],
     # bars
     "K": ["=" + S + "table/rack/shelf/store", "whiskey", "gin", "rum"], "J": ["=" + S + "table/rack/shelf/store", "wine", "vodka", "cognac"],
@@ -82,7 +86,7 @@ K = {
     # ways up
     "R": ["stair_up"], "r": ["stair_down"],
     # odds and ends
-    "/": ["keg"], "@": ["poker", "beermug"], "(": ["chair:4"], ")": ["chair:8"], "5": ["linen"], "6": ["crate"], "8": ["wcooler"],
+    "/": ["keg"], "@": ["poker", "beermug"], "(": ["chair:4"], ")": ["chair:8"], "5": ["linen"], "6": ["crate"], "8": ["wcooler"], "7": ["fridge"], "4": ["coffee"],
     ";": ["=" + C + "cable_ramp"],
     # plant on the roof
     "g": ["ahu"], "G": ["watertank"], "Y": ["dish"], "F": ["bench"], "M": ["=" + S + "lamp/lamp_big/alwayson"],
@@ -99,24 +103,26 @@ FLIGHTS = {
 WAYS_OUT_OF_FLOOR = {".", ",", ":", "b", "^", "u", "F", "R", "r", "s", "S", "z", "1", "2", "3", "w", "h", "i", "E", "Z", "_", "(", ")", ";", "%", "|", "?"}
 
 # ---------------------------------------------------------------- storey 0: the street, the floor and the stage
+# Cases and racks only stand where their job shows: unloaded in the dock, waiting to be rolled on beside the stage, put away
+# in the gear store, and racks in the dimmer room and behind the speakers. Every group of cases has an open one.
 BACK = [  # dressing room | crew room | loading dock
-    ("#nnnnoool#", "mDT.kk.lll/", "#ff.fXffaa#"),
-    ("#^^^^...l#", ".c.........", "#f.......f#"),
-    ("#....t...#", ".(TT)(@)...", "+..XU..;..G"),
-    ("#psSSz.i.#", ".(TT)(@)a.f", "#..XU..;..G"),
-    ("#.(tt)P..+", "......@...f", "#f.....;fa#"),
-    ("#p.sSz..p#", "p.sSz..ff.p", "#ff6..;.dy#"),
+    ("#nnnnoool#", "mc7T4..lloo", "#XXUU..f0f#"),
+    ("#^^^^...l#", "...........", "#........9#"),
+    ("#....t...#", ".(TT)(@)...", "+.........G"),
+    ("#psSSz.v.#", ".(TT)(@)...", "#.........G"),
+    ("#.(tt)P..+", "......@...8", "#.........#"),
+    ("#p.123..p#", "p.123...v.p", "#dy.....pv#"),
 ]
 DOORS_N = "######+########+##########+#####"
 FLOOR_0 = [  # bar | stage and dance floor | booths
-    ("#a.ff..", "ff.a.ff....ff.a.kf", "f.ff.a#"),
-    ("#.R.oo.", "..;............;..", "....R.#"),
-    ("#l...oo", "a..f....h.....f..a", "..lll.#"),
+    ("#p.....", "p.uuu......uuu.8.p", "....p.#"),
+    ("#.R.oo.", "..................", "....R.#"),
+    ("#l...oo", "aa.f0...h.....||aa", "..lll.#"),
     ("##+####", "..................", "#####+#"),
     ("#D.Cb..", "X,,[YYYYYYYYYY],,X", "..sSSz#"),
     ("#K.Cb.H", "U*??,,,,,,,,,,,,*U", "I..TT.#"),
     ("#J.C...", "U,+,,&,,B_,,$,,+,U", "..1223#"),
-    ("#K.Cb.I", "XQw,,,,w,,w,,,,wQX", "..p..p#"),
+    ("#K.Cb.I", "<Qw,,,,w,,w,,,,wQ<", "..p..p#"),
     ("#/.Cb..", "x------,|,,------x", "H.sSSz#"),
     ("#K.C..H", "xxxxxx.,,,,.xxxxxx", "b..TT.#"),
     ("#K.Cb..", "::::::x,,,,x::::::", "I.1223#"),
@@ -124,8 +130,8 @@ FLOOR_0 = [  # bar | stage and dance floor | booths
     ("#D.C..b", "::::::::::::::::::", "H.....#"),
     ("#/CC.bH", "::::::::::::::::::", "b.sSSz#"),
     ("#......", "::::::::::::::::::", "I..TT.#"),
-    ("#sSz@..", ":::::::fa.a:::::::", "..1223#"),
-    ("#(t)..I", ":::::::affR:::::::", "p..p.v#"),
+    ("#sSz@..", ":::::::8tt8:::::::", "..1223#"),
+    ("#(t)..I", ":::::::v..R:::::::", "p..p.v#"),
 ]
 DOORS_S = "##########++########++##########"
 FRONT_0 = [  # washroom and first aid | foyer | cloakroom
@@ -134,25 +140,25 @@ FRONT_0 = [  # washroom and first aid | foyer | cloakroom
     ("#8...5..+", "....V....V....", "#oooooo.#"),
     ("#########", "m...V....V...c", "#.......#"),
     ("#EA.....+", "....VCCCCV...v", "#CCCCC.p#"),
-    ("#E..nunl#", "pt....^^......", "+......p#"),
+    ("#E..n^nl#", "pt....^^......", "+......p#"),
 ]
 STREET_0 = "##==####==#++#=##=#++#==####==##"
 
 # ---------------------------------------------------------------- storey 1: the first gallery
 BACK_1 = [  # green room | video studio | dimmer room
     ("#sSSz.KDj#", "qqq.kkk.qqq", "#aaaa.aaaa#"),
-    ("#.TT....8#", "(^)..6..(^)", "#.........#"),
-    ("#......W.#", "6..........", "+.a.aa.a.6#"),
-    ("#p1223...#", ".TTTT..sSz.", "#.a.aa.a.6#"),
-    ("#.....(@.+", ".u..u..(t).", "#.........#"),
-    ("#p..kk..p#", "p.kk..k...p", "#kk...ffdy#"),
+    ("#.TT....8#", "^^^.....^^^", "#.........#"),
+    ("#......W.#", "p..........", "+..yy.nq..#"),
+    ("#p1223...#", ".TTTT..sSz.", "#..^^.^^..#"),
+    ("#.....(@.+", ".^..^..(t).", "#.........#"),
+    ("#p..oo..p#", "p.kk......p", "#kk...d.v.#"),
 ]
 FLOOR_1 = [
-    ("#a.ff..", "k.a..ff..TTT.ff.ak", "f.ff.a#"),
-    ("#.r....", "..;.........;.....", "....r.#"),
-    ("#^t....", "..!..f.L_..f.!....", "....t^#"),
+    ("#p.....", "p..(TT)...sSSz.8.p", "....p.#"),
+    ("#.r....", ".......uu.........", "....r.#"),
+    ("#(t....", "..!....L_....!....", "....t)#"),
     ("#sSz.t.", "                  ", "p.j..k#"),
-    ("#.R..u.", "                  ", "H...R.#"),
+    ("#.R..^.", "                  ", "H...R.#"),
     ("#ttt..H", "                  ", ".....t#"),
     ("#123..b", "                  ", "b.WW.u#"),
     ("#p...p.", "                  ", "H....t#"),
@@ -164,33 +170,33 @@ FLOOR_1 = [
     ("#...C.H", "                  ", "H.tut.#"),
     ("#.CCC..", "%%%%%%%%%%%%%%%%%%", "..ttt.#"),
     ("#.p....", "       .O_.       ", "......#"),
-    ("#sSz.tp", "       .^.r       ", "p..mcm#"),
+    ("#123.tp", "       .^.r       ", "p..mcm#"),
 ]
 DOORS_S1 = "####+####==============####+####"
 FRONT_1 = [
     "#tp.....sSSz..sSSz..sSSz.....pt#",
     "#K.......tt....tt....tt....mcm.#",
-    "#D.CC..1223..1223..1223..p...u.#",
+    "#D.CC..1223..1223..1223..p...).#",
     "#K..Cb.....p.....p.....j..eee.p#",
-    "#K..Cb.WW..H..WW..H..WW..u.....#",
-    "#CCCC..b...b.sSSSSz.b..(@).p.kk#",
+    "#K..Cb.WW..H..WW..H..WW.u......#",
+    "#CCCC..b...b.122223.b..(@).p.kk#",
 ]
 STREET_1 = "##==####====##====##====####==##"
 
 # ---------------------------------------------------------------- storey 2: the second gallery
-BACK_2 = [  # rehearsal room | store | workshop
-    ("#XU.i..UX#", "ff.ff.ff.ff", "#kkk.dd.yy#"),
-    ("#..(.h.a.#", "f...6.....f", "#..6......#"),
-    ("#P^.i..a.#", "ff..kk..ff.", "+..yyy..6f#"),
-    ("#.....;..#", "ff..kk..ff6", "#..uuu...f#"),
-    ("#.sz..t..+", "....66.....", "#.......R.#"),
-    ("#p......p#", "p..ff....ap", "#aa6..ll.v#"),
+BACK_2 = [  # rehearsal room | gear store | workshop
+    ("#XU.?.?UX#", "kkkkk.kkkkk", "#kkk.dd.yy#"),
+    ("#....&...#", "...........", "#.........#"),
+    ("#P.....v.#", "kk..ff0.kk.", "+..yyy...p#"),
+    ("#^...|...#", "kk..ff9..UU", "#..^^^....#"),
+    ("#.13..t..+", "...........", "#.......R.#"),
+    ("#p.^^^..p#", "p..???....p", "#kk...ll.v#"),
 ]
-SIDE_2 = ["p..", "t.!", ".r.", "^.H", "t.b", "u..", "..H", "j.!", "..b", "t.H", "u.b", "p.H", "k.!", "u.b", "t.H"]
+SIDE_2 = ["p..", "t.!", ".r.", "u.H", "t.b", "^..", "..H", "j.!", "..b", "t.H", "^.b", "p.H", "k.!", "u.b", "t.H"]
 CATWALKS = {1: 16, 2: 28}  # storey: row of the rig's catwalk there, open to the gallery at both ends
 FLOOR_2 = [
-    ("#k.a...", "ff.6.kk...kk..6.ff", "...a.k#"),
-    ("#......", "..;..........;....", "......#"),
+    ("#p.....", "p..sSSz.....(t)..p", "....p.#"),
+    ("#......", "..................", "......#"),
 ] + [("#" + side + ("%" if y == CATWALKS[2] else " ") * 3, ("%" if y == CATWALKS[2] else " ") * 18, ("%" if y == CATWALKS[2] else " ") * 3 + side[::-1].replace("j", "e").replace("k", "m") + "#")
       for y, side in zip(range(28, 13, -1), SIDE_2)]
 DOORS_S2 = "##+##======================##+##"
@@ -199,13 +205,13 @@ FRONT_2 = [
     "#K...tt..p...(t)....p....tt.tp.#",
     "#D.CC...WW..e...WW..@...1223..u#",
     "#J..Cb...........p......p..p..t#",
-    "#K..Cb...tut..tut..tut...H..H..#",
-    "#CCC..p...u....u....u...b..b.R.#",
+    "#K..Cb...(t)..(t)..(t)...H..H..#",
+    "#CCC..p...^....^....^...b..b.R.#",
 ]
 
 # ---------------------------------------------------------------- storey 3: the roof
 ROOF_N = ["~" * 32] + ["~gg..GG..gg...YY...GG..gg...GG.~", "~..............................~", "~gg..GG..gg...yy...GG..gg...GG.~",
-                       "~..............................~", "~..ff....kk....ff.....kk.....r.~", "~..............................~"] + ["~" * 32]
+                       "~..............................~", "~..FF..v.........FF..........r.~", "~..............................~"] + ["~" * 32]
 ROOF_S = [
     "~" * 32,
     "~p.sSSz.p..sSSz..p..sSSz..p.pp.~",
@@ -339,6 +345,10 @@ def strips(level, xs, ys, start):
                     level.add(x, y, lamp("panel/strip", round(start + 0.3 * (30 - y) / 16, 2), VIOLET, ROSE, SEA, dir=d))
 
 
+# Gear with a picture two tiles high. It covers the foot of the wall behind it, so no light hangs there.
+TALL = tuple(C + name for name in ("tower", "line_array", "amp_rack", "truss_leg", "light/stand", "light/follow_spot", "light/panel/screen"))
+
+
 def wall_lights(level):
     """Light tubes: along the north wall of every room, the front wall and the sides of the building."""
     for (x, y), ch in sorted(level.char.items()):
@@ -347,7 +357,8 @@ def wall_lights(level):
         if ch != "#":
             continue
         inside = lambda dx, dy: level.char.get((x + dx, y + dy), "#") not in "#=+ ~"
-        if y > 6 and not 14 <= y <= 30 and x % 4 == 1 and inside(0, -1):
+        hidden = any(t.startswith(TALL) for t in level.things.get((x, y - 1), ()))
+        if y > 6 and not 14 <= y <= 30 and x % 4 == 1 and inside(0, -1) and not hidden:
             level.add(x, y, thing("light:2"))
         if y == 31 and x % 6 == 2 and inside(0, 1):
             level.add(x, y, thing("light:1"))
@@ -413,8 +424,9 @@ def street(level):
         at(x, y, "bigxfmr")
     for x, y in ((58, 27), (58, 25), (58, 23)):
         at(x, y, "fueltank")
-    for x, y in ((47, 31), (48, 31), (50, 32), (48, 38), (53, 33), (54, 33), (56, 31), (48, 23), (49, 23), (51, 22), (55, 21), (56, 21), (48, 16), (49, 17), (57, 18), (53, 16)):
-        at(x, y, "=" + C + "flight_case")
+    # What has just come out of the middle container, on its way in through the roller door.
+    for x, y, kind in ((52, 35, ""), (53, 35, ""), (54, 35, "/open"), (49, 34, "")):
+        at(x, y, "=" + C + "flight_case" + kind)
     for x, y in ((49, 20), (52, 19), (58, 15), (47, 12), (50, 11)):
         at(x, y, "pallet")
     for x in range(48, 58):
@@ -468,9 +480,7 @@ def build():
             second.add(BX + c, y, thing("=" + C + "truss", dir=4 if side > 0 else 8, pixel_x=side * 12))
         for i, y in enumerate((18, 21, 23, 25)):
             second.add(BX + c, y, lamp("mover", round((i * 3 + c) % 8 / 8, 3), AMBER, ROSE, rest_angle=side * 75, pixel_x=side * 12))
-    for c in (6, 25):
-        second.add(BX + c, 25, thing("=" + C + "line_array", pixel_y=16))
-    second.add(BX + 15, 18, thing("=" + C + "mirror_ball", pixel_x=16))
+    second.add(BX + 15, back[1] - 1, thing("=" + C + "mirror_ball", pixel_x=16))  # its arm is clamped to the truss
 
     # Lamps at the foot of the stage, so that the singer and the DJ don't stand in the dark between the beams.
     for c, y in ((14, 20), (17, 20), (13, 23), (18, 23)):
@@ -571,6 +581,13 @@ def render(levels):
     return "\n".join(head + [f'"{k}" = ({t})' for t, k in keys.items()] + body) + "\n"
 
 
+def hung_free(line):
+    """A map line without the floor board that `storeys` lays under everything, where a thing hangs over the open hall."""
+    if C + "mirror_ball" in line:
+        return re.sub(r"/obj/structure/loft/built\{[^}]*\},", "", line)
+    return line
+
+
 def fold(devtools, byond):
     cli = [shutil.which("node") or "node", str(Path(devtools).resolve() / "src/cli.js")]
     staging = FOLDED_PATH.with_name(".rave_venue_fold.dmm")
@@ -587,7 +604,7 @@ def fold(devtools, byond):
                     raise SystemExit(f"{step[0]} failed: {done.stdout[-3000:]}{done.stderr[-3000:]}")
                 if step[0] == "storeys":
                     print(done.stdout[:1500])
-        lines = [line for line in staging.read_text().split("\n") if not line.startswith("//")]
+        lines = [hung_free(line) for line in staging.read_text().split("\n") if not line.startswith("//")]
     finally:
         staging.unlink(missing_ok=True)
     head = "// Rave venue candidate, folded onto storeys of the street level.\n// Generated by tests/rave_venue/build_map.py --fold - edit the generator, not this file.\n"

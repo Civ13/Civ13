@@ -61,17 +61,21 @@ def review(base, head, devtools, out, node="node"):
             image = out / (new + ".png")
             image.parent.mkdir(parents=True, exist_ok=True)
             image.unlink(missing_ok=True)
-            done = subprocess.run([node, str(cli), "icon-diff", "--before", str(before) if status != "A" else "none",
-                                   "--after", str(after) if status != "D" else "none", "--out", str(image)],
-                                  capture_output=True, text=True)
+            # Into a file: the tool exits before a pipe has taken more than its first 64 KB.
+            report = Path(tmp) / "report.json"
+            with open(report, "w", encoding="utf-8") as handle:
+                done = subprocess.run([node, str(cli), "icon-diff", "--before", str(before) if status != "A" else "none",
+                                       "--after", str(after) if status != "D" else "none", "--out", str(image)],
+                                      stdout=handle, stderr=subprocess.PIPE, text=True)
+            printed = report.read_text(encoding="utf-8")
             before.unlink(missing_ok=True)
             after.unlink(missing_ok=True)
             label = new if old == new else f"{old} -> {new}"
             if done.returncode not in (0, 3):
                 broken += 1
-                lines.append(f"- **{label}**: could not be read: {(done.stderr or done.stdout).strip()[:300]}")
+                lines.append(f"- **{label}**: could not be read: {(done.stderr or printed).strip()[:300]}")
                 continue
-            data = json.loads(done.stdout)["data"]
+            data = json.loads(printed)["data"]
             counts = ", ".join(f"{data[k]} {k}" for k in ("added", "changed", "removed") if data[k])
             lines.append(f"- **{label}** ({ {'A': 'new file', 'D': 'deleted', 'R': 'renamed', 'M': 'modified'}[status] }): {counts or 'no state changes'}"
                          + (f"; picture `{image.relative_to(out)}`" if image.exists() else ""))

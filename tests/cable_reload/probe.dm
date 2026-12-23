@@ -32,6 +32,34 @@
 		if (!QDELETED(C))
 			.++
 
+// How many things of a type stand on a tile or in a holder.
+/proc/cable_reload_count(atom/where, path)
+	. = 0
+	for (var/atom/movable/A in where)
+		if (!QDELETED(A) && istype(A, path))
+			.++
+
+// What a turret, a machine gun seat and a motorcycle are built with must come
+// back once, linked to each other, however often the world is saved.
+/proc/cable_reload_check_fitted(when, engine_power)
+	var/turf/T = locate(2, 4, 1)
+	var/obj/structure/turret/t34/tank = locate() in T
+	cable_reload_check(tank, "[when], the turret is there")
+	cable_reload_check(cable_reload_count(T, /obj/structure/bed/chair/gunner) == 1 && cable_reload_count(T, /obj/structure/bed/chair/loader) == 1, "[when], the turret has one seat of each kind ([cable_reload_count(T, /obj/structure/bed/chair)] seats)")
+	var/obj/structure/bed/chair/gunner/seat = locate() in T
+	cable_reload_check(tank.gunner_seat == seat && seat.turret == tank && seat.controls && seat.controls.turret == tank, "[when], the turret, its gunner's seat and the controls are linked")
+	cable_reload_check(tank.weapons.len == 2 && tank.contents.len == 2, "[when], the turret has its two guns ([tank.weapons.len], [tank.contents.len])")
+	var/obj/structure/bed/chair/mgunner/dt28/course = locate() in locate(3, 1, 1)
+	cable_reload_check(course?.mg && course.mg.loc == course && course.mg.mount == course && course.contents.len == 1, "[when], the machine gun seat has its one gun ([course?.contents.len])")
+	course = locate() in locate(2, 1, 1)
+	cable_reload_check(course && !course.contents.len, "[when], a seat whose gun was taken has no new one ([course?.contents.len])")
+	var/obj/structure/vehicle/motorcycle/m125/bike = locate() in locate(1, 4, 1)
+	cable_reload_check(bike?.dwheel && bike.dwheel.origin == bike, "[when], the handlebars belong to the motorcycle")
+	cable_reload_check(cable_reload_count(bike, /obj/structure/engine) == 1 && bike.engine.loc == bike && bike.engine.fueltank == bike.fueltank, "[when], the motorcycle has one engine, joined to its tank ([cable_reload_count(bike, /obj/structure/engine)])")
+	if (engine_power)
+		cable_reload_check(bike.engine.maxpower == engine_power, "[when], the engine is as strong as it was ([bike.engine.maxpower], was [engine_power])")
+	return bike.engine.maxpower
+
 /world
 	hub = ""
 	hub_password = ""
@@ -127,12 +155,24 @@
 	set_beside.transmitter_on = TRUE
 	set_beside.powerneeded = 0
 
+	new /obj/structure/turret/t34(locate(2, 4, 1))
+	new /obj/structure/bed/chair/mgunner/dt28(locate(3, 1, 1))
+	var/obj/structure/bed/chair/mgunner/dt28/stripped = new(locate(2, 1, 1))
+	qdel(stripped.mg)
+	new /obj/structure/vehicle/motorcycle/m125(locate(1, 4, 1))
+	sleep(5)
+	var/engine_power = cable_reload_check_fitted("before saving", null)
+	// Earlier loads left engines weaker each time; this one must come back whole.
+	var/obj/structure/vehicle/motorcycle/m125/bike = locate() in locate(1, 4, 1)
+	bike.engine.maxpower *= 0.125
+
 	cable_reload_check(map_storage.Save_World(), "production whole-world export succeeds: [map_storage.last_error]")
 	cable_reload_check(map_storage.validate_world_save(), "production preflight accepts the save: [map_storage.last_error]")
 	map_storage.ClearMap()
 	sleep(1)
 	cable_reload_check(map_storage.Load_World(), "production whole-world import succeeds: [map_storage.last_error]")
 	sleep(10)
+	cable_reload_check_fitted("after load", engine_power)
 
 	var/obj/structure/cable/r1 = cable_reload_piece(1, 2, "horizontal")
 	var/obj/structure/cable/r2 = cable_reload_piece(2, 2, "horizontal")

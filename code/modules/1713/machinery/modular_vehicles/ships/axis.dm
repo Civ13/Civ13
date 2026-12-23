@@ -162,27 +162,7 @@
 				for (var/obj/structure/vehicleparts/frame/FRR in L.loc)
 					protec = TRUE
 				if (!protec)
-					if (current_weight >= 800)
-						visible_message("<span class='warning'>\the [src] goes over \the [L]!</span>","<span class='warning'>You go over \the [L]!</span>")
-						L.crush()
-						if (L)
-							qdel(L)
-					else
-						if (ishuman(L))
-							var/mob/living/human/HH = L
-							HH.adjustBruteLoss(rand(7,16)*abs(currentspeed))
-							HH.Weaken(rand(2,5))
-							visible_message("<span class='warning'>\the [src] hits \the [L]!</span>","<span class='warning'>You hit \the [L]!</span>")
-							L.forceMove(get_turf(get_step(TT,dir)))
-						else if (istype(L,/mob/living/simple_animal))
-							var/mob/living/simple_animal/SA = L
-							SA.adjustBruteLoss(rand(7,16)*abs(currentspeed))
-							if (SA.mob_size >= 30)
-								visible_message("<span class='warning'>\the [src] hits \the [SA]!</span>","<span class='warning'>You hit \the [SA]!</span>")
-								L.forceMove(get_turf(get_step(TT,dir)))
-							else
-								visible_message("<span class='warning'>\the [src] runs over \the [SA]!</span>","<span class='warning'>You run over \the [SA]!</span>")
-								SA.crush()
+					hit_body(L, FR)
 			for(var/obj/structure/O in T) // any storey: vehicle_ground_leaves() checks the storey
 				if (istype(O, /obj/structure/cable))
 					continue
@@ -351,7 +331,6 @@
 
 /// Checks the ship's sails and mast state while it is moving, stopping it if it would run aground when reversing.
 /obj/structure/vehicleparts/axis/ship/proc/check_sails()
-	var/timer = sail_step_delay(1)
 	if (!masts.len || !moving)
 		return
 	if(reverse)
@@ -369,14 +348,6 @@
 	// A running engine drives her and sets her own gear (ships/wheels.dm).
 	if (engine && engine.on)
 		return
-	var/found = FALSE
-	for(var/obj/structure/vehicleparts/movement/sail/SL in masts)
-		found = TRUE
-		break
-	if (found)
-		// How the wind stands to her bow sets the pace (naval/points_of_sail.dm).
-		timer = sail_step_time(src, reverse ? OPPOSITE_DIR(dir) : dir, ship_sail_angle())
 	// currentspeed is her gear, never a delay: under sail she has the one.
 	currentspeed = 1
-	vehicle_m_delay = timer
-	speedlist[1] = timer
+	sail_pace() // naval/ship_free_steer.dm

@@ -25,16 +25,16 @@
 
 /// Returns which hand holds a drink, "r" or "l", or null.
 /obj/effect/dance_rig/proc/cup_side()
-	if (istype(owner?.r_hand, /obj/item/weapon/reagent_containers/food/drinks))
+	if (istype(dancer?.r_hand, /obj/item/weapon/reagent_containers/food/drinks))
 		return "r"
-	if (istype(owner?.l_hand, /obj/item/weapon/reagent_containers/food/drinks))
+	if (istype(dancer?.l_hand, /obj/item/weapon/reagent_containers/food/drinks))
 		return "l"
 	return null
 
 /// Returns which hand carries a light that is lit, "r" or "l", or null.
 /obj/effect/dance_rig/proc/light_side()
 	for (var/s in list("r", "l"))
-		var/obj/item/flashlight/light = s == "r" ? owner?.r_hand : owner?.l_hand
+		var/obj/item/flashlight/light = s == "r" ? dancer?.r_hand : dancer?.l_hand
 		if (istype(light) && light.on)
 			return s
 	return null
@@ -62,23 +62,23 @@
 			var/list/yawn = side ? dance_pose(ra = 56, re = 100, la = 6, lean = f * -4, head = f * -12) : dance_pose(ra = 34, re = -156, la = 8, head = -7, nod = -0.5)
 			. += list(list(1.5, "ease", 0, reach), list(1, "line", 0, reach), list(1, "ease", 0, wide), list(0.5, "line", 0, wide))
 			// A drink stays out of the yawn's way: it's the other hand that covers the mouth.
-			yawn = dance_keep_cup((cup == "r" ? limb_other_hand(yawn) : yawn), cup, side)
+			yawn = dance_keep_cup((cup == "r" ? limb_pose_other_hand(yawn) : yawn), cup, side)
 			. += list(list(1, "ease", 0, yawn), list(1.5, "line", 0, yawn), list(1.5, "ease", 0, still))
 		if ("sip")
 			var/hand = cup || "r"
 			var/list/ready = dance_keep_cup(dance_pose(ra = 4, la = 4), hand, side)
 			var/list/up = side ? dance_pose(ra = 54, re = 88, la = 6, lean = f * -4, head = f * -10) : dance_pose(ra = 38, re = -148, la = 6, nod = -0.5)
 			if (hand == "l")
-				up = limb_other_hand(up)
+				up = limb_pose_other_hand(up)
 			up["tip"] = 34
 			. += list(list(0.4, "ease", 0, ready), list(0.8, "ease", 0, up), list(1.3, "line", 0, up), list(0.9, "ease", 0, ready), list(0.6, "line", 0, ready))
 		if ("stroll")
 			// Two steps a bar of two beats: the same picture as the walk, on the spot.
 			for (var/i = 1 to 16)
-				. += list(list(0.25, "line", 0, limb_gait_pose("stroll", i * 45, R.home, cup)))
+				. += list(list(0.25, "line", 0, human_gait_pose("stroll", i * 45, R.home, cup)))
 		if ("panic run")
 			for (var/i = 1 to 8)
-				. += list(list(0.25, "line", 0, limb_gait_pose("panic run", i * 90, R.home, null)))
+				. += list(list(0.25, "line", 0, human_gait_pose("panic run", i * 90, R.home, null)))
 		if ("lean back")
 			// Bends back from the knees, lets it pass over, and comes up again.
 			var/list/under = side ? dance_pose(ra = 40, re = 26, la = -38, le = -8, rl = 46, rk = -98, ll = 34, lk = -88, lean = f * -50, head = f * 10) : dance_pose(ra = 74, re = 10, la = 74, le = 10, rl = 44, rk = -86, ll = 44, lk = -86, nod = 2, squash = 0.2)
@@ -136,18 +136,18 @@
 
 /// Swings the hammock and its sleeper through one eighth of a swing of four beats.
 /obj/effect/dance_rig/proc/swing_hammock(eighth)
-	var/obj/structure/bed/hammock/H = owner?.buckled
+	var/obj/structure/bed/hammock/H = dancer?.buckled
 	if (!istype(H))
 		return
 	var/time = beat * 0.5
 	var/at_x = round(sin((eighth + 1) * 45) * 5, 0.1)
 	var/at_z = round((1 - cos((eighth + 1) * 90)) * 0.7, 0.1)
-	for (var/atom/movable/A in list(H, owner))
+	for (var/atom/movable/A in list(H, dancer))
 		animate(A, pixel_w = at_x, pixel_z = at_z, time = time, flags = ANIMATION_PARALLEL)
 
 /// Lets the hammock come to rest.
 /obj/effect/dance_rig/proc/still_hammock()
-	var/obj/structure/bed/hammock/H = owner?.buckled
+	var/obj/structure/bed/hammock/H = dancer?.buckled
 	if (istype(H))
-		for (var/atom/movable/A in list(H, owner))
+		for (var/atom/movable/A in list(H, dancer))
 			animate(A, pixel_w = 0, pixel_z = 0, time = 3, flags = ANIMATION_PARALLEL)

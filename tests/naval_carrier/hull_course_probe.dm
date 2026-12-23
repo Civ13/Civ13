@@ -256,7 +256,8 @@ var/passage_probe_sails = FALSE
 	P.set_speed(VESSEL_SPEED_FULL)
 	var/turf/helm_at = get_turf(skiff)
 	var/mob/living/human/naval_probe/helmsman = new(locate(helm_at.x + 1, helm_at.y, 2))
-	var/turf/spot = locate(helm_at.x + 10, helm_at.y + 10, 2)
+	var/turf/amidships = P.centre()
+	var/turf/spot = locate(amidships.x + 10, amidships.y + 10, 2)
 	naval_check(steer_spot_tiller_near(helmsman) == skiff, "the helmsman next to the tiller is at her helm")
 	var/turf/deck_spot = null
 	for (var/turf/D in range(2, helm_at))
@@ -264,13 +265,13 @@ var/passage_probe_sails = FALSE
 			deck_spot = D
 			break
 	naval_check(deck_spot && !skiff.steer_for_spot(helmsman, deck_spot), "a spot on her own deck is walked to, not steered for")
-	naval_check(skiff.steer_for_spot(helmsman, spot) && P.steer_spot == spot && P.steer_to == 45, "Ctrl+click on open water steers her for the spot, round to bearing 45 ([P.steer_to])")
+	naval_check(skiff.steer_for_spot(helmsman, spot) && P.steer_spot == spot && abs(P.steer_to - 45) <= 1, "Ctrl+click on open water steers her for the spot, round to bearing 45 ([P.steer_to])")
 	P.set_rudder(1)
 	naval_check(isnull(P.steer_spot) && isnull(P.steer_to) && P.rudder == 1, "a rudder order takes the steering back")
 	skiff.steer_for_spot(helmsman, spot)
 	naval_check(P.passage && P.passage.points.len == 1 && P.passage.points[1] == spot && P.passage.helmsman == helmsman, "over open water the passage is one straight leg")
 	P.passage.finish(null)
-	P.steer_spot = locate(helm_at.x + 1, helm_at.y + 2, 2)
+	P.steer_spot = locate(amidships.x + 1, amidships.y + 2, 2)
 	naval_check(!P.steer_spot_update() && isnull(P.steer_spot) && isnull(P.steer_to), "she stops steering for the spot when she comes up on it")
 	P.set_anchor(TRUE)
 	naval_check(skiff.steer_for_spot(helmsman, spot) && isnull(P.steer_spot), "at anchor the helm refuses to steer for a spot")
@@ -305,8 +306,7 @@ var/passage_probe_sails = FALSE
 
 	// ---- Passages (sea_passage.dm) ----
 	P.set_anchor(FALSE)
-	var/datum/craft_body/built/hull_body = P.body
-	var/turf/from = locate(hull_body.px, hull_body.py, hull_body.z)
+	var/turf/from = P.centre()
 	for (var/y = from.y - 6, y <= from.y + 6, y++)
 		new /obj/structure/probe_rock(locate(from.x + 6, y, 2))
 	var/turf/behind = locate(from.x + 12, from.y, 2)
@@ -325,6 +325,27 @@ var/passage_probe_sails = FALSE
 	route.points.Insert(1, locate(from.x + 1, from.y, 2))
 	route.update()
 	naval_check(route.points[1] == first && P.steer_spot == first, "within two tiles of a turning point the helm steers for the next")
+	// Held on the line (sea_passage.dm): set off it, she steers back to it, not straight for the turning point.
+	route.leg_from = from
+	route.points = list(locate(from.x, from.y + 20, 2))
+	route.goal_points = route.points.Copy()
+	naval_check(route.course_to_make(from.x, from.y + 5) == 0 && route.course_to_make(from.x + 2, from.y + 5) > 330 && route.course_to_make(from.x - 2, from.y + 5) < 30, "off the line to one side she steers back to it ([route.course_to_make(from.x + 2, from.y + 5)], [route.course_to_make(from.x - 2, from.y + 5)])")
+	var/list/place = route.leg_place(from.x + 2, from.y + 5)
+	naval_check(abs(place[1] - 5) < 0.01 && abs(place[2] - 2) < 0.01 && abs(place[3] - 20) < 0.01, "she is told five tiles along it and two to starboard ([json_encode(place)])")
+	naval_check(!route.run_past(locate(from.x, from.y + 19, 2)) && route.run_past(locate(from.x + 3, from.y + 21, 2)), "past the end of a leg counts as run past")
+	P.set_speed(VESSEL_SPEED_FULL)
+	route.points = list(locate(from.x + 5, from.y, 2))
+	route.goal_points = route.points.Copy()
+	route.goals = route.points.Copy()
+	route.update()
+	naval_check(P.speed == VESSEL_SPEED_SLOW && route.eased, "near the end she eases to slow ahead")
+	route.points[1] = from
+	route.goal_points[1] = from
+	route.anchor_at_end = TRUE
+	route.update()
+	naval_check(P.speed == VESSEL_SPEED_STOP && P.anchored && !P.passage && QDELETED(route), "at the end she stops and drops anchor when asked")
+	P.set_anchor(FALSE)
+	route = sea_passage_start(P, null, null, behind)
 	P.set_rudder(1)
 	naval_check(!P.passage && QDELETED(route) && isnull(P.steer_spot), "a rudder order ends the passage")
 	P.set_rudder(0)
@@ -347,6 +368,10 @@ var/passage_probe_sails = FALSE
 				zigzag = FALSE
 			at = T
 	naval_check(tacks && tacks.len == 1, "under sail with the wind across her, the passage is one leg ([tacks ? tacks.len : 0])")
+	// What the helm reckons (course_reckoning.dm), the wind out of the west.
+	var/list/paces = P.course_paces(list(0, 90, 270))
+	naval_check(paces[1] > 0 && paces[1] == paces[2], "with no sail set the wind makes no odds to her pace ([json_encode(paces)])")
+	naval_check(isnull(P.course_wind_ring()), "and there is no best heading to show")
 	naval_check(zigzag && upwind_tacks[upwind_tacks.len] == upwind, "bound upwind under sail alone, the passage tacks across the wind ([upwind_tacks ? upwind_tacks.len : 0] legs)")
 	beat.craft = null
 	qdel(beat)

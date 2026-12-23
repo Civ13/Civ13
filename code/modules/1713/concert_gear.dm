@@ -85,7 +85,7 @@
 	vis_flags = VIS_INHERIT_PLANE
 	appearance_flags = RESET_COLOR | PIXEL_SCALE
 
-/// tilt_icon has the gear drawn from sixteen sides for the 2.5D view (tests/sprites/create_concert_solids.py).
+/// tilt_icon has the gear drawn from every side for the 2.5D view (tests/sprites/create_concert_solids.py). What is wider than a tile is in a sheet with larger pictures.
 /obj/structure/concert
 	name = "stage gear"
 	icon = 'icons/obj/concert.dmi'
@@ -96,7 +96,7 @@
 	not_movable = FALSE
 	not_disassemblable = FALSE
 	tilt_icon = 'icons/obj/concert_tilt.dmi'
-	tilt_foot = 40
+	tilt_foot = 16
 
 // Truss and lamps are moved out over the edge of the floor they were hung from.
 /obj/structure/concert/seen_from_below()
@@ -131,11 +131,9 @@
 
 /obj/structure/concert/line_array
 	name = "hanging speakers"
-	desc = "Six slim speaker cabinets hung in a line, tilted towards the crowd."
+	desc = "Five slim speakers in a line, hung on chains from a truss tower and tilted towards the crowd."
 	icon = 'icons/obj/concert_tall.dmi'
 	icon_state = "line_array"
-	density = FALSE
-	layer = LIGHT_FIXTURE_CEILING_LAYER
 	tilt_state = "line_array"
 
 /obj/structure/concert/amp_rack
@@ -154,6 +152,8 @@
 	pixel_y = 10
 	layer = 4.2
 	tilt_state = "dj_decks"
+	tilt_icon = 'icons/obj/concert_tilt_wide.dmi'
+	tilt_foot = 32
 
 /obj/structure/concert/sound_desk
 	name = "sound desk"
@@ -162,6 +162,8 @@
 	icon_state = "sound_desk_on"
 	bound_width = 64
 	tilt_state = "sound_desk"
+	tilt_icon = 'icons/obj/concert_tilt_wide.dmi'
+	tilt_foot = 32
 
 // ---- the band ----------------------------------------------------------------
 // The arms of whoever plays move by themselves (limb_music.dm). The kit and the
@@ -177,6 +179,8 @@
 	layer = 4.2
 	var/tmp/playing = FALSE
 	tilt_state = "drum_kit"
+	tilt_icon = 'icons/obj/concert_tilt_wide.dmi'
+	tilt_foot = 32
 
 /obj/structure/concert/drum_kit/attack_hand(mob/living/human/H)
 	if (!istype(H) || H.incapacitated() || playing)
@@ -209,8 +213,8 @@
 	layer = 4.2
 	flammable = FALSE
 	tilt_state = "stage_keyboard"
-	tilt_icon = 'icons/obj/concert_tilt.dmi'
-	tilt_foot = 40
+	tilt_icon = 'icons/obj/concert_tilt_wide.dmi'
+	tilt_foot = 32
 
 /obj/item/shamisen/era/guitar/electric/bass
 	name = "electric bass"
@@ -252,6 +256,18 @@
 	desc = "A padded case with steel corners for moving stage gear."
 	icon_state = "flight_case"
 	tilt_state = "flight_case"
+	anchored = FALSE // on wheels
+
+/obj/structure/concert/flight_case/open
+	name = "open flight case"
+	desc = "Coils of cable in the foam, and microphones in the lid."
+	icon_state = "flight_case_cables"
+	tilt_state = "flight_case_cables"
+
+/obj/structure/concert/flight_case/open/lamps
+	desc = "Stage lamps in the foam, and colour filters in the lid."
+	icon_state = "flight_case_lamps"
+	tilt_state = "flight_case_lamps"
 
 /obj/structure/concert/hazer
 	name = "haze machine"
@@ -260,12 +276,17 @@
 	density = FALSE
 	tilt_shape = TILT_SHAPE_BOX
 
+/// Its arm reaches back to the front of a truss in the tile north of it, which is moved half a tile further north.
 /obj/structure/concert/mirror_ball
 	name = "mirror ball"
-	desc = "A ball covered in small mirrors, hung from the ceiling."
+	desc = "A ball covered in small mirrors, hung on a chain from an arm on the lighting truss."
+	icon = 'icons/obj/concert_tall.dmi'
 	icon_state = "mirror_ball"
 	density = FALSE
 	layer = LIGHT_FIXTURE_CEILING_LAYER
+	tilt_state = "mirror_ball"
+	tilt_icon = 'icons/obj/concert_tilt_wide.dmi'
+	tilt_foot = 32
 
 /obj/covers/stage_deck
 	name = "stage deck"
@@ -490,14 +511,17 @@
 	set_light(lit_range, lit_power, blend_colours(fade))
 	begin_loops()
 
-/// Puts the lamp out, going down over eight beats.
+/// Puts the lamp out. Its lens and its beam go dark with its light on the room.
 /obj/structure/concert/light/proc/switch_off()
 	on = FALSE
-	cue_run++
+	light_out(CALLBACK(src, PROC_REF(gone_dark), ++cue_run))
+
+/// Shows the lamp dark, unless it was given another cue since run.
+/obj/structure/concert/light/proc/gone_dark(run)
+	if (on || run != cue_run)
+		return
 	update_icon()
-	set_light(0)
-	for (var/obj/effect/concert_beam/B in list(beam, spare_beam))
-		animate(B, alpha = 0, time = slow(CONCERT_FADE_BEATS), easing = SINE_EASING)
+	drop_beam()
 
 /// Returns the middle of a list of colours, for the light on the floor and walls.
 /obj/structure/concert/light/proc/blend_colours(list/L)
@@ -666,6 +690,7 @@
 	alpha = LIGHT_FIXTURE_CEILING_ALPHA
 	tilt_state = "house_light"
 	tilt_glows = TRUE
+	tilt_ceiling = TRUE
 
 /obj/structure/concert/light/house/switch_on()
 	on = TRUE
@@ -712,11 +737,9 @@
 		set_light(lit_range, lit_power, blend_colours(palette()))
 	run_look()
 
-/obj/structure/concert/light/panel/switch_off()
-	on = FALSE
-	cue_run++
-	set_light(0)
-	fade_to(CONCERT_DARK, slow(CONCERT_FADE_BEATS))
+/obj/structure/concert/light/panel/gone_dark(run)
+	if (!on && run == cue_run)
+		fade_to(CONCERT_DARK, 1)
 
 /// Takes the panel, and what shows of it on a tilted screen, to one colour.
 /obj/structure/concert/light/panel/proc/fade_to(colour, time)
@@ -772,6 +795,8 @@
 	icon_state = "strobe"
 	base_state = "strobe"
 	colours = list("#FFFFFF")
+	layer = LIGHT_FIXTURE_CEILING_LAYER
+	tilt_lower = 10
 
 /obj/structure/concert/light/strobe/lens_spots()
 	return list(0,-4, 4,-4, 4,-4, 4,2, 0,2)
@@ -808,6 +833,7 @@
 	lit_power = 0.4
 	colours = list("#3CFF8A", "#38E6FF")
 	layer = LIGHT_FIXTURE_CEILING_LAYER
+	tilt_lower = 5
 
 /obj/structure/concert/light/laser/lens_spots()
 	return list(0,-2, 4,-2, 6,-2, 4,7, 0,7)
@@ -821,6 +847,8 @@
 	var/look = CONCERT_LOOK_BOTH
 	var/beat = CONCERT_BEAT
 	tilt_state = "light_desk"
+	tilt_icon = 'icons/obj/concert_tilt_wide.dmi'
+	tilt_foot = 32
 
 /// Returns the stage lights this desk runs, on every storey. House lights are not among them: they stay on through the show.
 /obj/structure/concert/light_desk/proc/lights()

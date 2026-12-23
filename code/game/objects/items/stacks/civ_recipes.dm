@@ -137,7 +137,12 @@
 	if (hardness>=40 && current_res[1] > 8 && (map && map.ID != MAP_GULAG13 && map.ID != MAP_BAGNE13))
 		recipes += new/datum/stack_recipe("[display_name] fork", /obj/item/weapon/material/kitchen/utensil/fork, TRUE, _on_floor = TRUE, _supplied_material = "[name]")
 		recipes += new/datum/stack_recipe("[display_name] spoon", /obj/item/weapon/material/kitchen/utensil/spoon, TRUE, _on_floor = TRUE, _supplied_material = "[name]")
+	var/own_row = "[type]/"
 	for(var/list/i in chosen_list)
+		// Every material's rows share one list: skip the others before any of
+		// the costlier checks below.
+		if (i[1] != own_row && !(type == /material/woolcloth && i[1] == "/material/cloth/"))
+			continue
 		// The legacy flat-research structures are dead crafts under the default
 		// research-tree mode -- only surface them in the specific game modes that
 		// still use them (Resource-Based Research feeds items to the research desk;
@@ -181,6 +186,9 @@
 				research_allowed = TRUE
 		else if (node_req && map)
 			research_allowed = map.is_node_done(research_faction, node_req)
+			if (!research_allowed && ishuman(user))
+				var/mob/living/human/survivor = user
+				research_allowed = survivor.outbreak_knows(node_req)
 		else
 			research_allowed = is_basic_crafting_recipe(i[3])
 		var/material_allowed = i[1] == "[type]/"

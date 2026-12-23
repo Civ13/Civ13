@@ -144,6 +144,7 @@ var/list/charge_sounds_generic_female
 	var/turf/turf_source = get_turf(source)
 
 	echofiends_hear(turf_source, 15)
+	outbreak_sound(source, vol, extrarange)
 
 	var/list/players_who_heard = list()
  	// Looping through the player list has the added bonus of working for mobs inside containers

@@ -82,6 +82,7 @@
 	// Steering for a spot Ctrl+clicked from the helm (hull_steer_spot.dm).
 	if (steer_spot)
 		steer_spot_update()
+	luff_cue() // naval/course_reckoning.dm
 	var/rudder_now = course_rudder_now()
 	var/rate = course_turn_rate(rudder_now)
 	// Current and swell swing her too (naval/sea_currents.dm).
@@ -300,6 +301,10 @@
 				var/list/base = vehicle_tilt_base(A, course_drawn ? course_drawn[A] : null, course_drawn_set)
 				var/sx = A.x * world.icon_size + A.step_x + base[1] - cx
 				var/sy = A.y * world.icon_size + A.step_y + base[2] - cy
+				var/list/middle = A.deck_picture_middle() // wider than a tile (1713/sawmill_facing.dm)
+				if (middle)
+					sx += middle[1]
+					sy += middle[2]
 				now[A] = list(round(sx * cos_t + sy * sin_t - sx, 1), round(-sx * sin_t + sy * cos_t - sy, 1), A.turn_swing_turns())
 	var/list/was = course_drawn || list()
 	// Things that turn with the floor they stand on keep the transform they had before the turn, to go back to.
@@ -343,6 +348,7 @@
 	if (!course_drawn)
 		course_drawn_set = null
 	if (tilt != was_tilt)
+		free_view_leaned() // free_view/carried.dm
 		camera_align_carried(O) // naval/sea_view.dm: the view turns with her between steps, not only when someone aboard crosses a tile.
 
 #undef HULL_COURSE_TILT

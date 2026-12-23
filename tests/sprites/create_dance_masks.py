@@ -1,6 +1,6 @@
 """Build icons/effects/dance_masks.dmi: which pixels of a standing person belong to which moving part.
 
-The dance rig (code/game/mob/living/carbon/human/dancing.dm) draws a whole dressed
+The limb rig (core/core/modules/limbs/limb_rig.dm) draws a whole dressed
 person once, then shows it through these masks, one piece per part. The masks come
 from the limbs in icons/mob/human_races/r_human.dmi, grown outwards a few pixels so
 loose sleeves, boots and trousers go with the limb they cover.
@@ -28,7 +28,7 @@ CAP = 2           # rows a forearm and a shin reach past their joint, rounded of
 NECK = 2          # rows of collar that go with the head, so a lifted chin shows no gap
 HIP_TOP = 19      # a thigh starts this high under the trunk, so a raised leg stays joined to it
 SEAT = 1          # side on, how far the thigh and the arm reach past their skin at the back
-FILL_SHIFT = 4    # dancing.dm draws the trunk behind the near arm from this many pixels ahead
+FILL_SHIFT = 4    # limb_rig.dm draws the trunk behind the near arm from this many pixels ahead
 
 
 def limb_pixels():

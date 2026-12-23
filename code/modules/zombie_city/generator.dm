@@ -18,31 +18,6 @@
 // and the city world takes its arrival and evacuation points through
 // zombie_city_add_insertion and zombie_city_add_evacuation (world.dm).
 
-#define ZC_RIM 1
-#define ZC_ROAD 2
-#define ZC_ROAD_CENTER 3
-#define ZC_SIDEWALK 4
-#define ZC_YARD_GRASS 5
-#define ZC_YARD_PAVED 6
-#define ZC_YARD_DIRT 7
-#define ZC_FLOOR_WOOD 8
-#define ZC_FLOOR_TILE 9
-#define ZC_FLOOR_CONCRETE 10
-#define ZC_FLOOR_MARBLE 11
-#define ZC_FLOOR_WHITE 12
-#define ZC_WALL_CEMENT 13
-#define ZC_WALL_BLOCKS 14
-#define ZC_DOOR_HOUSE 15
-#define ZC_DOOR_STORE 16
-#define ZC_WINDOW 17
-#define ZC_PARK 18
-#define ZC_PARKING 19
-#define ZC_VACANT 20
-#define ZC_ALLEY 21
-#define ZC_WALL_INNER 22
-#define ZC_DOOR_INNER 23
-#define ZC_WINDOW_BROKEN 24
-#define ZC_SKY 25
 
 #define ZC_MIN_SIZE 64
 #define ZC_RING_INNER 4
@@ -962,6 +937,10 @@ var/global/zombie_city_generating = FALSE
 		rows[h - p[2] + 1] = copytext(rows[h - p[2] + 1], 1, p[1]) + "V" + copytext(rows[h - p[2] + 1], p[1] + 1)
 	return rows
 
+/// Returns TRUE when a door is too close to x, y for a tree.
+/datum/zombie_city_generator/proc/no_tree_at(x, y)
+	return near_door(x, y, TREE_CLEARANCE)
+
 // Writes the plan into the world. Turfs first, one row per yield slot, then
 // doors, windows, props and markers; the horde and loot calls come last.
 /// Builds the planned city in the world: turfs, objects, markers and lighting.
@@ -1053,7 +1032,7 @@ var/global/zombie_city_generating = FALSE
 			if (props[i])
 				var/path = props[i]
 				// Park trees keep two tiles clear of every door (doors are planned last).
-				if (!tree_clearance_type(path) || !near_door(x, y, TREE_CLEARANCE))
+				if (!tree_clearance_type(path) || !no_tree_at(x, y))
 					new path(T)
 		TICK_CHECK
 

@@ -52,7 +52,7 @@ class LauncherPresenceSourceTests(unittest.TestCase):
 
     def test_peers_see_only_hashed_ids(self):
         group = (ROOT / 'code/modules/persistence/shard_group.dm').read_text(encoding='utf-8')
-        self.assertIn('.["presence"] = launcher_presence.peer_ids()', group)
+        self.assertIn('answer["presence"] = launcher_presence.peer_ids()', group)
         self.assertIn('peer["presence"] = launcher_presence_clean_ids(reply["presence"])', group)
         self.assertIn('. += presence_peer_id(poll_id)', self.source)
 

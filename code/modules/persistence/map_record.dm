@@ -35,6 +35,10 @@
 /proc/world_stands_still()
 	return map ? map.stands_still() : FALSE
 
+/// Hook: lobby readied up before the round. FALSE leaves them in the lobby, to press Join once it has begun.
+/obj/map_metadata/proc/joins_at_start(mob/new_player/lobby)
+	return TRUE
+
 /// Hook: lobby pressed Join. TRUE when the map gave them back a character it had put away, or told them why it cannot, so no role is offered.
 /obj/map_metadata/proc/lobby_returns(mob/new_player/lobby)
 	return FALSE

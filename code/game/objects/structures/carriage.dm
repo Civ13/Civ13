@@ -1002,15 +1002,13 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 
 /// Hurts mob L the carriage runs into, depending on its gear.
 /obj/structure/vehicle/carriage/proc/run_into(mob/living/L)
-	var/hit = rand(4, 9) * max(1, gear)
-	if (ishuman(L))
-		var/mob/living/human/H = L
-		H.adjustBruteLoss(hit)
-		if (gear >= 2)
-			H.Weaken(rand(2, 4))
-	else
-		var/mob/living/simple_animal/SA = L
-		SA.adjustBruteLoss(hit)
+	L.adjustBruteLoss(rand(4, 9) * max(1, gear))
+	if (!QDELETED(L) && L.stat != DEAD)
+		// At a walk it takes a second blow to throw somebody down (vehicle_hits.dm).
+		if (gear >= 2 || L.vehicle_stagger_until > world.time)
+			L.vehicle_knock_down(gear)
+		else
+			L.vehicle_stagger(src)
 	visible_message(SPAN_WARNING("\The [src] runs into [L]!"))
 
 // The pace for the next step from start to target, before the schedule.

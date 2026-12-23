@@ -47,6 +47,8 @@ var/GRACE_PERIOD_LENGTH = 7
 /// Round start hook that seeds the map with nature on nomads and forced mapgen maps.
 /hook/roundstart/proc/nature()
 	spawn(1)
+	if (streamed_ground)
+		return TRUE // its source grows the plants, square by square
 	if (map && (map.nomads && !map.override_mapgen) || map.force_mapgen)
 		spawn(10)
 			map.seed_the_map()

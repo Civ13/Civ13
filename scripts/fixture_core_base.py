@@ -31,9 +31,13 @@ def expand_core_base(dme):
 
 
 def civ13_hooks(*names):
-    """Civ13's production answers to the named core hooks, set before the world starts."""
+    """Civ13's production answers to the named core hooks, set before the world starts.
+
+    A fixture holds only the core's base, so the choice of Civ13's subtypes for the other modules is left out.
+    """
     source = HOOKS.read_text(encoding='utf-8')
-    parts = [source[source.index('/datum/core_hooks/civ13\n'):source.index('/datum/core_hooks/civ13/world_id()')]]
+    head = source[source.index('/datum/core_hooks/civ13\n'):source.index('/datum/core_hooks/civ13/world_id()')]
+    parts = [re.sub(r'(?m)^\t(?!core_hook_type\b)\w+_type = .*\n', '', head)]
     for name in names:
         match = re.search(r'^/datum/core_hooks/civ13/' + re.escape(name) + r'\([^\n]*\n(?:\t[^\n]*\n|\n)*', source, re.M)
         if not match:

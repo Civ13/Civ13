@@ -119,6 +119,13 @@ var/list/storey_npcs_probe_log = list()
 	storey_npcs_probe_check(N.layer == LOFT_WALKER_LAYER && N.see_invisible >= N.loft_floor.hide_level, "npc_drawn_and_sees_as_loft")
 	storey_npcs_probe_check(N.loft_tread && N.loft_tread.walker == N && N.loft_tread.loc == N.loc, "npc_figure_overhead")
 	storey_npcs_probe_check(step(N, EAST) && get_turf(N) == locate(9, 10, 1) && storey_of(N) == 1, "npc_walks_the_boards")
+	// While somebody has a tilted view, a step up there is drawn like one on the ground (free_view/straight.dm).
+	var/list/tilted = free_view_straights
+	free_view_straights = list(null)
+	N.npc_loft_glide(locate(10, 10, 1), 4)
+	free_view_straights = tilted
+	storey_npcs_probe_check(json_encode(N.straight_slide) == json_encode(list(-32, 0, world.time, 4)), "npc_step_upstairs_is_known_to_a_tilted_view")
+	N.npc_loft_glide(locate(9, 10, 1), 4)
 	// Saved and loaded up there, it wakes on the loft, not on the ground under it.
 	var/obj/structure/loft/saved_on = N.loft_floor
 	N.before_save()

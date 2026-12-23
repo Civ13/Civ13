@@ -88,7 +88,7 @@ class TrackedScores(dict):
 
 
 class ScoreTests(unittest.TestCase):
-    def test_only_current_score_lookup_changes(self):
+    def test_only_score_lookup_and_open_list_cut_change(self):
         before = (HERE / 'before.dm.txt').read_text(encoding='utf-8')
         expected = before.replace(
             '\t\tvar/list/neighbors = getNeighbors(current, alldirs, passableCache)\n',
@@ -98,6 +98,21 @@ class ScoreTests(unittest.TestCase):
                                     'path_score(current_score, step_scale, terrain_cost)', 1)
         expected = expected.replace('tentativeGScore = gScore[current] + dist',
                                     'tentativeGScore = current_score + dist', 1)
+        for old, new in (
+            ('\t// Track open nodes in a flat list; scan for min fScore each iteration.\n'
+             '\t// Avoids O(n) list removal (openSet -= x) on every iteration.\n',
+             '\t// Open nodes in a flat list, scanned for the lowest fScore each iteration.\n'
+             '\t// The picked node is cut out by index, so finished nodes are not scanned again.\n'
+             '\t// Cut keeps the order, so ties still go to the node found first.\n'),
+            ('\t\tvar/lowest_f = 1.#INF\n',
+             '\t\tvar/lowest_f = 1.#INF\n\t\tvar/lowest_index = 0\n'),
+            ('\t\t\t\tcurrent = candidate\n',
+             '\t\t\t\tcurrent = candidate\n\t\t\t\tlowest_index = i\n'),
+            ('\t\tclosedSet[current] = TRUE\n',
+             '\t\topenList.Cut(lowest_index, lowest_index + 1)\n\t\tclosedSet[current] = TRUE\n'),
+        ):
+            self.assertEqual(expected.count(old), 1)
+            expected = expected.replace(old, new)
         self.assertNotEqual(before, expected)
         self.assertEqual(proc_source().rstrip(), expected.rstrip())
         self.assertLess(expected.index('closedSet[current] = TRUE'),

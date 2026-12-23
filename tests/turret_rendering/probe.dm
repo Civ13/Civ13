@@ -37,6 +37,13 @@ world
 	var/image/turret_image
 	var/image/turret_roof_image
 
+// The production turret joins the world's list the same way (siege/turret.dm).
+/obj/structure/turret/New()
+	if (!vehicle_turrets)
+		vehicle_turrets = list()
+	vehicle_turrets[src] = TRUE
+	..()
+
 /obj/structure/turret/proc/replace_images()
 	var/sheet = 'icons/obj/vehicles/vehicles256x256.dmi'
 	turret_image = image(sheet, src, "t34_turret", layer = 12, pixel_x = -112, pixel_y = -112)

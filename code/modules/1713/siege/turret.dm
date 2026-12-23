@@ -44,7 +44,10 @@
 
 	var/broken = FALSE
 
+// Each kind fits its seats and guns in on_runtime_spawn(): a loaded turret's come back with the save,
+// so a second set must not be built.
 /obj/structure/turret/New()
+	LAZYSET(vehicle_turrets, src, TRUE)
 	..()
 
 	switch(dir)
@@ -58,6 +61,10 @@
 			azimuth = 270
 
 	update_icon()
+
+/obj/structure/turret/Destroy()
+	LAZYREMOVE(vehicle_turrets, src)
+	return ..()
 
 /// Removes the aiming line images from user's screen.
 /obj/structure/turret/proc/clear_aiming_line(var/mob/user)
@@ -515,7 +522,7 @@
 	loader_x = -9
 	loader_y = -2
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(loader_seat, new /obj/structure/bed/chair/loader(src.loc))
@@ -535,7 +542,7 @@
 	loader_x = -9
 	loader_y = -2
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(loader_seat, new /obj/structure/bed/chair/loader(src.loc))
@@ -563,7 +570,7 @@
 
 	rotation_speed = 1
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(loader_seat, new /obj/structure/bed/chair/loader(src.loc))
@@ -588,7 +595,7 @@
 	commander_x = 11
 	commander_y = 0
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(loader_seat, new /obj/structure/bed/chair/loader(src.loc))
@@ -615,7 +622,7 @@
 
 	rotation_speed = 0.9
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(loader_seat, new /obj/structure/bed/chair/loader(src.loc))
@@ -704,7 +711,7 @@
 	loader_x = -6
 	loader_y = 18
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(loader_seat, new /obj/structure/bed/chair/loader(src.loc))
@@ -723,7 +730,7 @@
 	loader_x = -6
 	loader_y = 18
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(loader_seat, new /obj/structure/bed/chair/loader(src.loc))
@@ -747,7 +754,7 @@
 
 	rotation_speed = 1.1
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(loader_seat, new /obj/structure/bed/chair/loader(src.loc))
@@ -777,7 +784,7 @@
 
 	rotation_speed = 1.3
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(loader_seat, new /obj/structure/bed/chair/loader(src.loc))
@@ -807,7 +814,7 @@
 
 	rotation_speed = 1.1
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(loader_seat, new /obj/structure/bed/chair/loader(src.loc))
@@ -837,7 +844,7 @@
 
 	rotation_speed = 1
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(loader_seat, new /obj/structure/bed/chair/loader(src.loc))
@@ -874,7 +881,7 @@
 
 	rotation_speed = 0.7
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(commander_seat, new /obj/structure/bed/chair/commander(src.loc))
@@ -899,7 +906,7 @@
 
 	rotation_speed = 0.8
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(commander_seat, new /obj/structure/bed/chair/commander(src.loc))
@@ -934,7 +941,7 @@
 
 	rotation_speed = 0.6
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(commander_seat, new /obj/structure/bed/chair/commander(src.loc))
@@ -962,7 +969,7 @@
 
 	rotation_speed = 0.6
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(commander_seat, new /obj/structure/bed/chair/commander(src.loc))
@@ -990,7 +997,7 @@
 
 	rotation_speed = 0.3
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(commander_seat, new /obj/structure/bed/chair/commander(src.loc))
@@ -1015,7 +1022,7 @@
 
 	rotation_speed = 0.4
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		weapons.Add(new/obj/item/weapon/gun/projectile/automatic/stationary/autocannon/shipunov2a72(src))
@@ -1038,7 +1045,7 @@
 
 	rotation_speed = 0.9
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner/mtlb(src.loc))
 		gunner_seat.setup(src)
 		weapons.Add(new/obj/item/weapon/gun/projectile/automatic/pkm(src))
@@ -1063,7 +1070,7 @@
 
 	rotation_speed = 1.1
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(loader_seat, new /obj/structure/bed/chair/loader(src.loc))
@@ -1093,7 +1100,7 @@
 
 	rotation_speed = 1.3
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(loader_seat, new /obj/structure/bed/chair/loader(src.loc))
@@ -1123,7 +1130,7 @@
 
 	rotation_speed = 0.3
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(loader_seat, new /obj/structure/bed/chair/loader(src.loc))
@@ -1153,7 +1160,7 @@
 
 	rotation_speed = 0.8
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(loader_seat, new /obj/structure/bed/chair/loader(src.loc))
@@ -1183,7 +1190,7 @@
 
 	rotation_speed = 0.7
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(loader_seat, new /obj/structure/bed/chair/loader(src.loc))
@@ -1210,7 +1217,7 @@
 
 	rotation_speed = 0.7
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(loader_seat, new /obj/structure/bed/chair/loader(src.loc))
@@ -1239,7 +1246,7 @@
 
 	rotation_speed = 0.3
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(commander_seat, new /obj/structure/bed/chair/commander(src.loc))
@@ -1266,7 +1273,7 @@
 
 	rotation_speed = 0.3
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(commander_seat, new /obj/structure/bed/chair/commander(src.loc))
@@ -1290,7 +1297,7 @@
 
 	rotation_speed = 0.2
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		weapons.Add(new/obj/item/weapon/gun/projectile/automatic/stationary/dshk(src))
@@ -1337,7 +1344,7 @@
 
 	rotation_speed = 0.4
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(loader_seat, new /obj/structure/bed/chair/loader(src.loc))
@@ -1366,7 +1373,7 @@
 
 	rotation_speed = 0.4
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(loader_seat, new /obj/structure/bed/chair/loader(src.loc))
@@ -1393,7 +1400,7 @@
 
 	rotation_speed = 1
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(commander_seat, new /obj/structure/bed/chair/commander(src.loc))
@@ -1418,7 +1425,7 @@
 
 	rotation_speed = 2
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner/mtlb(src.loc))
 		gunner_seat.setup(src)
 		weapons.Add(new/obj/structure/cannon/modern/tank/japanese37(src))
@@ -1437,7 +1444,7 @@
 	loader_x = -9
 	loader_y = -2
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(loader_seat, new /obj/structure/bed/chair/loader(src.loc))
@@ -1458,7 +1465,7 @@
 	loader_x = -9
 	loader_y = -2
 
-	New()
+	on_runtime_spawn()
 		SET_LAZY(gunner_seat, new /obj/structure/bed/chair/gunner(src.loc))
 		gunner_seat.setup(src)
 		SET_LAZY(loader_seat, new /obj/structure/bed/chair/loader(src.loc))

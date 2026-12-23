@@ -309,13 +309,14 @@ Stand next to the wheel and click it to open the helm. A ship starts with its **
 | Control | What it does |
 | --- | --- |
 | **Rudder** | **Hard to port**, **Port rudder**, **Rudder amidships**, **Starboard rudder** and **Hard to starboard**. The rudder turns her bow round to any heading, not just north, east, south and west, but only **while she is moving**. Hard over she turns a quarter of the way round in about 6 seconds, and half over at half that rate. The rudder stays where you set it until someone moves it, so bring it amidships once she points where you want. Past halfway between two sides her hull swings round to face the nearer one, and the steering carries on. |
-| **Ctrl+click** | Standing at the wheel, Ctrl+click a spot off her deck and the helm plots a **passage** there through water she fits through, round land and other ships, tacking into the wind under sail alone. You see it marked on the water and she is steered along it leg by leg, with the rudder amidships. She keeps the speed you set. If she makes no headway for half a minute the helm plots it again. Any rudder order takes the steering back. If no passage is found she steers straight for the spot. |
+| **Ctrl+click** | Standing at the wheel, Ctrl+click a spot off her deck and the helm plots a **passage** there through water she fits through, round land and other ships, tacking into the wind under sail alone. You see it marked on the water and she is steered along it leg by leg, with the rudder amidships. She keeps the speed you set until she is near the end, then slows and stops there. Under sail alone, with no engine running, she drops anchor. Start or stop her engine on the way and the helm plots the passage again. If she makes no headway for half a minute the helm plots it again. Somebody has to [stay at the wheel](#staying-at-the-helm). Any rudder order takes the steering back. If no passage is found she steers straight for the spot. |
 | **Turn Left / Turn Right** | Shown instead of the rudder while she tows or is towed. Turns the ship a quarter turn. This only works **while moving**, at most once every 3 seconds, and fails if another ship or obstacle is in the way. |
 | **Reverse** | Backs her (astern) on the same heading. Click again to go forwards. Only a ship with an engine has it: a ship under sail alone cannot go astern. |
 | **Anchor** | Drops or lifts the anchor. A ship can't move with the anchor down, and dropping it stops the ship within a tile. |
 | **Sails** | Hoists or takes in the sails on every mast. |
 | **Engine** | Turns the engine on or off. |
 | **Increase / Decrease Speed** | Engine speed: slow, half and full. Decreasing from slow stops the ship, and decreasing again turns the engine off. |
+| **Helm displays** | Opens a bigger window with her [HELM and CHART pages](#building-your-own-hull). |
 
 **To set sail:** hoist the sails, then lift the anchor.
 
@@ -324,6 +325,8 @@ Stand next to the wheel and click it to open the helm. A ship starts with its **
 To stop, drop the anchor or take in the sails. With an engine, decrease the speed to zero. Under engine, the light axis is quicker than the heavy one.
 
 A modular ship glides smoothly over the water with everyone and everything aboard, and her crew can walk her deck as she goes. A spot you Ctrl+click on her deck moves with her, so you still reach it. When she stops she drifts on to the end of the tile she is on.
+
+Her masts can be climbed for a lookout, and a crow's nest built on them, under way or at anchor. See **Going aloft** under [Building your own hull](#building-your-own-hull).
 
 ### Hazards
 
@@ -801,7 +804,7 @@ Click the tiller to sail:
 | **Slow astern** | Backs her stern first at slow ahead's pace. Only with manned oars or a running engine aboard: a hull under sail alone cannot go astern. Astern the rudder works the other way round, so starboard rudder brings her bow to port. Any ahead order or **All stop** ends it |
 | **Hard to port**, **Port rudder**, **Rudder amidships**, **Starboard rudder**, **Hard to starboard** | Sets the rudder. Under way her course swings round to any heading, faster the faster she sails and twice as fast hard over. Stopped or at anchor she does not turn. The rudder stays where you set it until you bring it amidships |
 | **Head north / east / south / west** | Puts the rudder over until she lies on that course, then brings it amidships. When her course is more than halfway round to a new side, her hull comes about to face it: five seconds, half a second more for every tile of her length past ten (at most 30 seconds), and everything aboard turns with her |
-| **Ctrl+click** a spot | Standing at the tiller, Ctrl+click open water or any spot off her deck and the helm plots a **passage** there: a few straight legs through water her whole hull fits through, round land, bared flats and other ships. Under sail alone, a leg into the wind becomes tacks. You see the passage marked on the water, and she is steered along it leg by leg. No compass is needed. She keeps her speed until the end of the passage, where she comes to all stop. If she makes no headway for half a minute the helm plots it again, backing her off first when she has oars or an engine. A rudder order, a heading or dropping anchor takes the steering back. If no passage is found she steers straight for the spot. Not at anchor |
+| **Ctrl+click** a spot | Standing at the tiller, Ctrl+click open water or any spot off her deck and the helm plots a **passage** there: a few straight legs through water her whole hull fits through, round land, bared flats and other ships. Under sail alone, a leg into the wind becomes tacks. You see the passage marked on the water, and she is steered along it leg by leg. No compass is needed. A current or swell that sets her off it is steered out again. She keeps her speed until eight tiles from the end, eases to slow ahead there and comes to all stop with the middle of her hull at the spot. If she makes no headway for half a minute the helm plots it again, backing her off first when she has oars or an engine. Somebody has to [stay at the tiller](#staying-at-the-helm). A rudder order, a heading or dropping anchor takes the steering back. If no passage is found she steers straight for the spot. Not at anchor |
 | **Sea chart** | Where she is, the ships her lookout sees and every harbour on this sea (see [Harbours and the sea chart](#harbours-and-the-sea-chart)) |
 | **Make for a berth** | Slides her alongside a mooring post within 20 tiles |
 | **Hail a ship** | Calls across to a ship her lookout sees (see [Hails and running dark](#hails-and-running-dark)) |
@@ -815,12 +818,14 @@ Click the tiller to sail:
 
 **Helm displays** at the top of the tiller's menu opens a bigger window of her instruments that you can drag onto a second monitor. Open it again for a second window on another page; the keys along the bottom turn its pages.
 
-- **HELM:** the engine-order telegraph, a compass with her heading, a turn under way and the wind on her sails, her anchor, lights and lookout, her drives with their fuel and what the lookout sees ahead. Its keys ring the telegraph, bring her round, and drop or weigh the anchor. While the window has focus, **W**/**S** move the telegraph, **Q**/**E** bring her round to port or starboard and **A** works the anchor.
+- **HELM:** the engine-order telegraph, a compass with her heading, a turn under way and the wind on her sails, her anchor, lights and lookout, her drives with their fuel and what the lookout sees ahead. Under sail, a band round the compass shows how well this wind drives her on each heading: thick green where she is fastest, red where her sails luff. Beside it are her pace against the best she could make on this heading, her rudder and how fast her bow swings. Following a passage, it also shows how far she is off the line and how far the next turn is. Its keys ring the telegraph, set the rudder, tack, bring her round, and drop or weigh the anchor. While the window has focus, **W**/**S** move the telegraph, **Q**/**E** bring her round to port or starboard and **A** works the anchor.
 - **HULL:** water in her bilge against what she holds before she is awash, holes, patches, seams, each compartment from bow to stern, pumps, her anchor's hold, fouling and load.
 - **WATCH:** everyone aboard and where they stand, the lookout and what they call, and the ship's work that is due.
-- **CHART:** a plot around her with the ships, boats and aircraft her lookout sees and the harbours on this sea, with a key to make for a berth.
+- **CHART:** a plot around her with the ships, boats and aircraft her lookout sees and the harbours on this sea, with a key to make for a berth. **Click the chart to lay a line there.** It goes round what lies between and tacks under sail, like a Ctrl+clicked passage, but she stays as she is until you choose **Follow the line**. Each leg shows its heading, length and time, and her outline is drawn at each turn. The shaded fan is how far off the line she could be: a better compass aboard makes it narrower. **Add places** makes your next clicks carry the line on, up to 12 places. While she follows a line, the longer one is laid beside it and she keeps to the old one until you choose **Follow the line** again. **Anchor at the end** drops anchor there instead of only stopping. Channels between [leading marks](#leading-marks) are drawn as a dashed line, with a key to come in by each.
 
 The keys give the same orders as the tiller's menu, with the same rules.
+
+A modular ship has **HELM** and **CHART** too: press **Helm displays** in the window of her wheel. Her HELM page has a telegraph only when she has an engine, keys for the sails and the engine, and **Q**/**E** move her rudder a step.
 
 - **Sails:** with nothing to drive her she is poled along at slow ahead. Craft a **ship mast** (15 planks, vehicle parts), stand it on one of her floors and rig a **small sail** on it (click the mast with the sail). With the wind across her, one rigged mast gives half ahead to a hull of up to **31 tiles**, two masts up to 62, and so on. Running straight before the wind a mast drives 23 tiles, and pointing into it hardly any: in irons a hull under sail alone only drifts (see [Sailing and the wind](#sailing-and-the-wind)). The tiller tells you how many sails are drawing, how the wind stands to her and the best speed she makes. Sails are set while she is under way and furled at anchor, and need no fuel.
 - **Oars:** craft **rowing benches** (6 planks each, Oared Ships) and set them on her floors. Someone sitting on a bench (drag yourself onto it) rows when she is under way. Each manned bench pushes **4 tiles** of hull, and oars count toward full ahead as well as half ahead, so seven benches row a 13-tile galley at full ahead. Rowing tires the rowers: slow ahead can be kept up for as long as you like, half ahead wears a crew out over a few minutes and full ahead in about two. A rower who is spent stops pulling and she loses way, so change rowers or ease off and let them rest. On a [voyage](#voyages-to-new-lands) oars are no faster than sails.
@@ -832,7 +837,7 @@ The keys give the same orders as the tiller's menu, with the same rules.
 - **Canals:** she floats in a **flooded trench** as well as on open water, so you can dig a canal or a sheltered harbour for her. Every tile of her keeps the canal's levels: no part of her crosses a step where the canal goes up or down. A [pound lock](Guide_to_Trenches.md#pound-locks) lets a tile in only while its chamber stands at that tile's water level, and a lock is one tile long, so a hull longer than one tile cannot be lifted over a step. Keep her canals level.
 - **Pushing her off:** a ship stuck against the shore with no room to turn can be pushed by hand. Stand beside her on land or in the shallows, not on her deck or in deep water, and click one of her floors with an empty hand. After a three-second heave she moves one tile away from you, keeping her heading. One person can push a hull of about **20 tiles**; a bigger ship needs more people heaving the same way within a few seconds of each other, and stronger people count for more. She can't be pushed while she is under way, and land or anything solid still stops her.
 - **Gunwales** are part of her hull: they add no weight, sail and turn with her, cross the sea with her, and shots fly over them. Climb over one like a railing to go over the side. Climbing over into open water asks first. A boat or ship commissioned before gunwales were needed keeps sailing with open sides, and her tiller counts them; rail them before you refit her.
-- **Going aloft:** grab a ship mast with a free hand (or right-click it and choose **Climb the Mast**) to climb to the masthead. From up there you see over walls and hills, your view opens out wider over a few seconds (wider still from a crow's nest), **Look into Distance** reaches 8 tiles, and her lookout sees **4 tiles further** through haze, rain and dark. Use **8 wood** on a mast to build a **crow's nest** on it, or craft a **ship mast with a crow's nest** (23 wood, vehicle parts, Wagons & Ships): from the nest the lookout sees **8 tiles further** and you look 11 tiles out. On a hull you built, the lookout keeps watch from the masthead. On other ships with an open level above the deck, the crow's nest is a small railed platform on that level: climbing the mast takes you up onto it, you keep watch from there, and pressing a movement key climbs you back down. Otherwise, move, grab the mast again or use **Climb Down** to come down. Being stunned up there, or the mast breaking, is a fall. You can turn the wider view off in Preferences with **Wider view up a tree or mast**; that also covers climbing trees.
+- **Going aloft:** grab a ship mast with a free hand (or right-click it and choose **Climb the Mast**) to climb to the masthead. From up there you see over walls and hills, your view opens out wider over a few seconds (wider still from a crow's nest), **Look into Distance** reaches 8 tiles, and her lookout sees **4 tiles further** through haze, rain and dark. Use **8 wood** on a mast to build a **crow's nest** on it, or craft a **ship mast with a crow's nest** (23 wood, vehicle parts, Wagons & Ships): from the nest the lookout sees **8 tiles further** and you look 11 tiles out. On a hull you built, or a modular ship put together from ship frames, the lookout keeps watch from the masthead, and climbs down to the spot on her deck they climbed from, however far she has sailed. On other ships with an open level above the deck, the crow's nest is a small railed platform on that level: climbing the mast takes you up onto it, you keep watch from there, and pressing a movement key climbs you back down. Otherwise, move, grab the mast again or use **Climb Down** to come down. Being stunned up there, or the mast breaking, is a fall. You can turn the wider view off in Preferences with **Wider view up a tree or mast**; that also covers climbing trees.
 - **Gangways:** craft a **wooden gangway** (4 wood, railings) or a **steel gangway** (4 steel, railings, with Steelmaking) and build it in her side instead of a gunwale. It closes her side and opens like a gate. With her stopped, **Alt-click** it (or right-click it and choose **Run out or take in the gangplank**) to run a gangplank across up to **3 tiles** of open water to a pier, the shore or another ship. While the gangplank is out she is held: she will not get under way, turn, make for a berth or set out on a voyage until it is taken in the same way. A broken plank brings the rest in.
 - **Replenishment rig:** craft a **replenishment rig** (8 wood, Wagons & Ships) and build it on her deck. With both ships stopped and another ship within **4 tiles** of open water on one side, click the rig to send a crate, locker, cask or barrel standing next to it across to her deck. It takes about five seconds. Fuel goes across in barrels and drums. A locked store goes across still locked.
 - **Carrying vehicles:** a car, truck or other vehicle driven wholly onto a built ship's deck rides with her. Left loose, it slides across the deck whenever she comes about and scrapes its wheels. Craft **lashing straps** (3 rope, Wagons & Ships) and use them on the stopped vehicle, engine off and nobody in the driver's seat, to tie it down. A lashed vehicle rides out her turns but cannot drive until you right-click it and choose **Cast Off Lashings**, which gives the straps back.
@@ -1352,6 +1357,16 @@ Bring a ship you [built yourself](#building-your-own-hull) within 4 tiles of the
 
 To have the land beyond ready before you get there, click the tiller and choose **Send word ahead**, then pick what lies over the horizon in the direction you will sail. A sleeping land wakes while you prepare, and you are told whether it is ready or how long it needs. Only players who have verified their Discord account can send word, once every two minutes.
 
+**Letting the helm find the way.** Choose **Sail to another land** at a tiller, on her **CHART** display or as **Voyage** in the window of a ship's wheel. Pick a land or ocean, and whether she anchors off it or comes in by a channel there. For a channel, type the name on its [leading marks](#leading-marks). Then, in every sea on the way:
+
+1. The helm takes her to a stretch of edge that leads on, by the fewest crossings.
+2. She stops there and sails on over it, once an awake sailor is aboard and nothing keeps her. After a landfall a ship you built waits at the next edge until her crew have rested. A ship with a wheel needs somebody at it.
+3. She comes out in the next sea, waits for her crew and carries on.
+
+If she lies stopped with her anchor up, the helm rings slow ahead. A ship with a wheel waits until her sails are hoisted or her engine runs.
+
+CHART and the wheel show where she is bound. A rudder or heading order, going astern, the anchor or another spot drops the plan, also while she waits at an edge or for her crew, and so does **Drop the voyage**. If she cannot sail on for two minutes, or finds no clear water to an edge, the plan ends and she tells you why.
+
 - **Gaia and Greenland** are islands in the Atlantic, each ringed by a box of breakers. Sail against the breakers to come out on that side of the island, and off any edge of the island to come out beside it in the Atlantic.
 - **The Arctic and the Southern Ocean** go all the way round the world: sail off one end and she comes out at the other end of the same ocean.
 - **The Bering Strait**, between the far north of Asia's east coast and North America's west coast, joins those two lands directly.
@@ -1466,6 +1481,36 @@ One post takes one ship, up to 40 tiles long and 12 across. Set several posts we
 **Berthing.** Bring the ship within **20 tiles** of the post and choose **Make for a berth** at the wheel or tiller. If the post will have her, the water she is about to lie in is **marked in yellow for ten seconds**, then she slides in along the shore with her middle abreast of the post, stops and drops anchor. If not, you are told why: too far, not welcome, promised to another ship, taken, or something in the way.
 
 A moored ship holds the berth until she next moves: weigh anchor and sail and she has cast off. After a server restart she lies at anchor beside the post; make for the berth again to moor her.
+
+### Staying at the helm
+
+A passage, a line on the chart, a channel or a voyage to another land is steered by whoever stands at the tiller or wheel, or sits in the driver's seat of a ship that has one. Walk away and she holds her line for 20 seconds, then leaves it and keeps her heading. After a crossing you have a minute to get back to the helm.
+
+From the **industrial age** on, a ship under engine has a steering engine that holds her on the line with nobody at the helm.
+
+### Leading marks
+
+Two marks set up in line on the shore show the safe way in. Seen from the sea, a ship with the front mark right under the back one is in the channel.
+
+| Mark | Cost | Research | Seen from |
+| --- | --- | --- | --- |
+| **Cairn** | 5 stone | Ritual & Worship | 30 tiles by day |
+| **Daymark** | 6 wood and 1 rope | Primitive Construction | 45 tiles by day |
+| **Lighthouse beacon** | 4 iron | Iron Smithing | 45 tiles by day, 120 at night while it burns |
+| **Reflector lighthouse lamp** | 6 bronze | Optics & Instruments | 45 tiles by day, 200 at night while it burns |
+| **Leading radio beacon** | 6 electronics, 2 copper and 2 iron, with a wrench | Naval Aviation | Heard 150 tiles off in any weather, on a powered cable, by a ship with a **radio direction finder** aboard |
+
+An unlit mark is made out from only 8 tiles at night. Rain, mist and fog shorten all but the radio beacon, and a lookout up a mast sees them farther off.
+
+**Marking a channel:**
+
+1. Pick a line that runs out through deep water and set up two marks on it, one behind the other, between 4 and 60 tiles apart. Ships must see the back one from the water beyond the front one, so keep a cairn at the back within 26 tiles and a daymark within 41. The front one can stand up to 25 tiles from water your ship floats in.
+2. Click a daymark or radio beacon to name its channel. Right-click a cairn or lighthouse and choose **Name a Channel**. Give both marks the **same name**, and use it for no third mark.
+3. Look at either mark: it tells you whether the two make a line, and if not, why.
+
+**Coming in.** Every ship on that sea has the channel on her **CHART** display, or as **Channel** in the window of a ship's wheel. Press **Come in by** and its name. The helm takes her out along the channel, no farther than both marks can be made out, turns in, slows down and holds her on the line. If she is well off it she goes back out and tries again, twice at most. When both marks cannot be made out she stops and anchors.
+
+At the inner end a ship with a tiller makes for the nearest berth within 20 tiles that takes her and has clear water beside it. Otherwise she drops anchor. She needs at least 8 tiles of straight water as wide as she is long. Under sail alone she cannot come in against the wind.
 
 ### Freight contracts
 
@@ -1623,6 +1668,8 @@ A **weather vane** reads the wind on its own spot. Build one by your harbour or 
 | With the wind behind you (northern wind, heading south): **running** | About 1.3 times slower |
 | Close to the wind, about 40 to 70 degrees off it (northern wind, heading north-east): **close-hauled** | About 2.5 times slower. This is as close to the wind as any sail will go |
 | Within about 40 degrees of the wind (northern wind, heading north): **in irons** | Her sails luff and she barely drifts. To go upwind, **tack**: sail close-hauled on one side of the wind, then turn across it and sail close-hauled on the other |
+
+A ship pointing into the wind turns out of it by her rudder while she drifts, and gathers speed as soon as she is more than about 40 degrees off it. She needs open water all round to come right about: beside a shore or a pier she turns halfway and holds there, and the helm is told she has no room.
 
 A stronger wind is faster. A gale is the quickest, and with no wind at all sails barely move. A storm overhead blows a gale. These rules apply to outrigger canoes under sail, sailing ships and the sails on a hull you build yourself. If you need to go upwind, oars or an engine are the reliable choice.
 

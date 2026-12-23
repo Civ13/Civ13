@@ -18,6 +18,16 @@
       ]
     },
     {
+      "path": "code/game/mob/living/carbon/human/dancing.dm",
+      "declarations": [
+        {
+          "owner": "/obj/effect/dance_rig",
+          "declaration": "parent_type = /obj/effect/limb_rig",
+          "sha256_body": "29151d133a6098926be8556088b5cb7c13efbbbc751e63108ba56b8c0e9c6b58"
+        }
+      ]
+    },
+    {
       "path": "code/game/mob/living/living.dm",
       "declarations": [
         {
@@ -179,6 +189,16 @@
           "owner": "",
           "declaration": "/obj/structure/barricade/CanPass(atom/movable/mover, turf/target, height=0, air_group=0)//So bullets will fly over and stuff.",
           "sha256_body": "79f3b80af83e75384718639b82f45e23a2ceea4a1b82135e239304223e3297b1"
+        }
+      ]
+    },
+    {
+      "path": "code/game/objects/structures/boards.dm",
+      "declarations": [
+        {
+          "owner": "",
+          "declaration": "/obj/structure/boards/CanPass(atom/movable/mover, turf/target, height = 0, air_group = 0)",
+          "sha256_body": "a11c0ae5f3d7858694c872aa8e421ad4b13840e26ac8c02da35a714ff88a6a30"
         }
       ]
     },
@@ -508,7 +528,7 @@
         {
           "owner": "",
           "declaration": "/obj/structure/vehicleparts/frame/CanPass(atom/movable/mover, turf/target, height=0, air_group=0)",
-          "sha256_body": "38bead479b2917cb1a8c688e1ca6c932a05337cbc2fa8ac0bb26eb8da6522329"
+          "sha256_body": "cc3b89f2404d4ce83d46d5ed11c3cd75ec8fa740ab7cbb908585b1df3e0b4aac"
         }
       ]
     },
@@ -809,6 +829,16 @@
           "owner": "",
           "declaration": "/obj/structure/event_stash/CanPass(atom/movable/mover, turf/target, height = 0, air_group = 0)",
           "sha256_body": "92932097ac98ff1f7fd160e19757a18281e2e6c91317e7c0386e90f529e574ee"
+        }
+      ]
+    },
+    {
+      "path": "code/modules/persistence/shard_group.dm",
+      "declarations": [
+        {
+          "owner": "/datum/shard_group",
+          "declaration": "parent_type = /datum/region_directory",
+          "sha256_body": "6482bae31d90000cc89df158f79cc75ed75a8fbb87b8ae5cb4152999a5bc31b8"
         }
       ]
     },

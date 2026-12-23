@@ -46,21 +46,21 @@
 			return I
 	var/best = INFINITY
 	for (var/obj/item/I in stored_items())
-		if (tool_fits(I, what) && !has_failed(I) && !claimed(I) && get_dist(I, H) < best)
-			best = get_dist(I, H)
+		if (tool_fits(I, what) && !has_failed(I) && !claimed(I) && away_dist(I, H) < best)
+			best = away_dist(I, H)
 			. = I
 
-/// Everything lying free in the faction's ground stockpiles within reach.
+/// Everything lying free in the faction's stockpiles within reach, on any storey.
 /datum/agent_character/disconnect/away/proc/stored_items()
 	var/mob/living/human/H = body
 	. = list()
 	for (var/list/row in map.faction_stockpiles(H.civilization))
-		if (row["storey"] || row["z"] != H.z || (row["kind"] in faction_work_area_kinds()))
+		if (row["z"] != H.z || (row["kind"] in faction_work_area_kinds()))
 			continue
 		for (var/turf/T as anything in faction_stockpile_turfs(row))
 			if (!within_leash(T))
 				continue
-			for (var/obj/item/I in T) // any storey: away_goods_loose() keeps to the ground
+			for (var/obj/item/I in storey_contents_at(T, row["storey"]))
 				if (away_goods_loose(I))
 					. += I
 
@@ -100,7 +100,8 @@
 	var/mob/living/human/H = body
 	if (QDELETED(I) || I.loc != H)
 		return FALSE
-	store = store_for(I)
+	// A bucket or a spare part is of no stockpile kind: it goes back to the nearest.
+	store = store_for(I) || any_store_for(I)
 	if (!store)
 		note_failed(I)
 		H.unEquip(I)
@@ -196,12 +197,12 @@
 		return seeds
 	var/list/found = stored_items()
 	for (var/turf/T as anything in faction_stockpile_turfs(row))
-		for (var/obj/item/stack/farming/seeds/S in T) // any storey: away_goods_loose() keeps to the ground
+		for (var/obj/item/stack/farming/seeds/S in storey_contents_at(T, 0))
 			if (away_goods_loose(S))
 				found += S
 	var/best = INFINITY
 	for (var/obj/item/stack/farming/seeds/S in found)
-		var/dist = get_dist(S, H) + (S.plant == row["crop"] ? 0 : 1000)
+		var/dist = away_dist(S, H) + (S.plant == row["crop"] ? 0 : 1000)
 		if (dist < best && !has_failed(S) && !claimed(S) && away_seed_grows(S, A))
 			best = dist
 			. = S
@@ -294,7 +295,7 @@
 	else if (!ready_tool())
 		return
 	var/turf/T = get_turf(work_spot)
-	if (get_dist(H, T) > 1 || !work_spot.Adjacent(H))
+	if (get_dist(H, T) > 1 || storey_of(H) || !work_spot.Adjacent(H))
 		walk_short_route(task == "fell" ? fireside_tiles(work_spot) : T, work_spot)
 		return
 	switch (task)

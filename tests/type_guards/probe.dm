@@ -58,6 +58,9 @@ var/type_guard_runtime_error = FALSE
 		type_guard_magazine_lists()
 		type_guard_light_desk()
 		type_guard_raider_boat_hatch()
+		type_guard_discord_service()
+		type_guard_frame_registry()
+		type_guard_region_wake()
 	catch(var/exception/e)
 		type_guard_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = type_guard_failures + type_guard_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -302,3 +305,43 @@ var/type_guard_runtime_error = FALSE
 	var/list/plan = raider_boat_plan()
 	var/offset = round(length(plan[1]) / 2)
 	type_guard_check(offset == findtext(plan[1], "H") - 1 && offset == findtext(plan[plan.len], "H") - 1, "boarding places are checked at the raider boat's own hatches")
+
+// Port 1 on this machine answers nothing, so both questions end in a refusal instead of a runtime.
+/proc/type_guard_discord_service()
+	config ||= new
+	config.webhook_can_fire = TRUE
+	config.webhook_address = "http://127.0.0.1:1/webhook"
+	config.webhook_key = "probe"
+	type_guard_check(webhook_enabled(), "the Discord bot's address is set")
+	var/datum/agent_control/A = new
+	var/list/entry = A.discord_entry("100000000000000001", null)
+	type_guard_check(entry[1] == "no" && findtext(entry[2], "can't be checked right now"), "a page asks the bot whether someone may play")
+	var/list/asked = list(world.time, null)
+	A.discord_link_send("100000000000000001", "probe", null, 0, asked)
+	for (var/i in 1 to 300)
+		if (asked[2])
+			break
+		sleep(1)
+	type_guard_check(islist(asked[2]) && !asked[2]["ok"], "and for the code that links a BYOND account")
+	config.webhook_can_fire = FALSE
+
+/proc/type_guard_frame_registry()
+	var/before = length(vehicle_frames)
+	var/obj/structure/vehicleparts/frame/F = new(locate(20, 5, 1))
+	type_guard_check(istype(F.walls) && F.roof && F.roof_turret, "a new vehicle frame has its walls and roof pictures")
+	type_guard_check(vehicle_frames[F] && vehicle_frames.len == before + 1, "and is among the frames of the world")
+	qdel(F)
+	type_guard_check(length(vehicle_frames) == before, "one deleted whole, as a preview is, leaves them again")
+
+/proc/type_guard_region_wake()
+	var/datum/shard_group/G = shard_group
+	var/list/peer = list("address" = "127.0.0.1:1")
+	var/was = G.enabled
+	G.enabled = TRUE
+	G.peers["probe"] = peer
+	var/chosen = "[G.generation]"
+	type_guard_check(G.admin_wake_selection_current("probe", chosen, peer, "127.0.0.1:1"), "a region chosen from the list of now may be woken")
+	G.generation++
+	type_guard_check(!G.admin_wake_selection_current("probe", chosen, peer, "127.0.0.1:1"), "one chosen from a list read before may not")
+	G.peers -= "probe"
+	G.enabled = was

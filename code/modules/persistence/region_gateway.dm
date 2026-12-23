@@ -606,7 +606,7 @@
 /proc/region_gateway_tell_relay()
 	if(!shard_group.relay_on() || shard_group.gate != shard_group.region)
 		return FALSE
-	var/list/reply = shard_group.ask_relay("gate=1&port=[shard_address_port(shard_group.address)]")
+	var/list/reply = shard_group.ask_relay("gate=1&port=[region_address_port(shard_group.address)]")
 	return reply && reply["ok"]
 
 /hook/startup/proc/region_gateway_startup()

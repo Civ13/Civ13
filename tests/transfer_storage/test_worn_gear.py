@@ -127,7 +127,7 @@ class WornGearTests(unittest.TestCase):
         build = proc(GENERIC, '/proc/region_travel_generic_build')
         self.assertIn('persistence_saved_atom_construction++', build)
         self.assertLess(build.index('region_travel_generic_set(I, key, fields[key])'), build.index('I.persistence_import_fields(saved)'))
-        make = proc(GENERIC, '/proc/region_travel_make_generic')
+        make = proc(GENERIC, '/proc/region_travel_make_record')
         self.assertLess(make.index('A.after_load()'), make.index('A.persistence_restore_finished()'))
         self.assertIn('I.before_save()', proc(GENERIC, '/proc/region_travel_generic_capture'))
 

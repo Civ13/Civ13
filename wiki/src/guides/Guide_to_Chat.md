@@ -158,4 +158,7 @@ and emotes near them, whatever these settings say (see
 - Right-click someone next to you and choose **High Five** or **Fist Bump**. They answer by choosing the same on you within five seconds.
 - **IC > Emotes** opens a window of emote buttons. Emotes that need a target, such as *point or *hug, are still typed in Say.
 - **IC > Dance** lets you pick a dance. Your clothes and what you hold move with you. You stop when you walk away or choose it again. Two people standing side by side who both choose the waltz dance it together.
+  - Some dances run through a crowd. **bass wave** goes from the front row to the back, **clap pass** goes along a line, and with **call and response** two groups facing each other take turns. Everyone who joins in falls into the right place.
+  - **crowd hands** raises your hands. Someone who then stands right in front of the crowd, facing it, and picks **crowd surf** is lifted up by the people closest to them. They are carried from one pair of hands to the next, the way they face, and set down after the last one.
+  - **case push** also pushes a loose object in front of you, such as a flight case.
 - See [Hotkeys](../Hotkeys.md) for the keys that open the chat input bar.

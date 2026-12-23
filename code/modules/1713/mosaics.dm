@@ -259,6 +259,12 @@
 	if (severity == 1)
 		qdel(src)
 
+var/global/mosaics_laid = FALSE // whether this world has had a mosaic floor
+
+/obj/structure/mosaic_floor/New()
+	mosaics_laid = TRUE
+	..()
+
 /obj/structure/mosaic_floor/Destroy()
 	for (var/obj/item/canvas/C in contents)
 		C.forceMove(get_turf(src))
@@ -269,6 +275,8 @@
 /proc/mosaic_covers(turf/T, atom/who = null)
 	if (!T)
 		return FALSE
+	if (!mosaics_laid)
+		return FALSE // the search below goes over 25 tiles
 	for (var/dx = 0, dx < 5, dx++)
 		for (var/dy = 0, dy < 5, dy++)
 			var/turf/from = locate(T.x - dx, T.y - dy, T.z)

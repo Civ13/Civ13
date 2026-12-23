@@ -16,22 +16,7 @@
 /// Returns the dances that need both hands: whatever is held is out of sight until they end.
 /proc/dance_free_hands()
 	return list("swim", "clap", "stomp clap", "crab walk", "lantern", "panic run", "letter i", "letter d", "letter g", "letter a", "letter f", "hand jive", "floss", "raise the roof", "sprinkler", "air guitar", "air drums", "conductor", "high five", "chicken",
-		"backflip", "cartwheel", "worm", "windmill", "headspin", "handstand", "six step", "star jump", "superman", "row", "tango", "swing", "waltz")
-
-/// Returns the same pose with left and right swapped.
-/proc/dance_mirrored(list/P)
-	var/list/M = list()
-	for (var/k in P)
-		var/other = copytext(k, 1, 3)
-		if (other == "r_")
-			M["l_" + copytext(k, 3)] = P[k]
-		else if (other == "l_")
-			M["r_" + copytext(k, 3)] = P[k]
-		else if (k == "hip" || k == "lean" || k == "head" || k == "x")
-			M[k] = -P[k]
-		else
-			M[k] = P[k]
-	return M
+		"backflip", "cartwheel", "worm", "windmill", "headspin", "handstand", "six step", "star jump", "superman", "row", "tango", "swing", "waltz") + dance_rave_free_hands()
 
 /// Returns one round of a dance as a list of steps for this dancer, as written for someone facing south (dance_turned.dm).
 /proc/dance_steps_front(dance, obj/effect/dance_rig/R)
@@ -40,7 +25,7 @@
 		if ("sway")
 			var/list/A = list("hip" = 2.5, "lean" = 5, "head" = -7, "r_arm" = 25, "r_elbow" = 35, "l_arm" = 12, "l_elbow" = -25)
 			. += list(list(2, "ease", SOUTH, A))
-			. += list(list(2, "ease", 0, dance_mirrored(A)))
+			. += list(list(2, "ease", 0, limb_pose_mirrored(A)))
 		if ("jig")
 			// Hands on the hips, a hop on every beat, one foot flicked out.
 			var/list/up = list("r_arm" = 38, "r_elbow" = -85, "l_arm" = 38, "l_elbow" = -85, "hop" = 3, "l_leg" = 48, "l_knee" = -12, "head" = 5)
@@ -48,8 +33,8 @@
 			for (var/i = 1 to 2)
 				. += list(list(0.5, "out", SOUTH, up))
 				. += list(list(0.5, "in", 0, down))
-				. += list(list(0.5, "out", 0, dance_mirrored(up)))
-				. += list(list(0.5, "in", 0, dance_mirrored(down)))
+				. += list(list(0.5, "out", 0, limb_pose_mirrored(up)))
+				. += list(list(0.5, "in", 0, limb_pose_mirrored(down)))
 		if ("disco")
 			var/list/up = list("hip" = -2.5, "lean" = 6, "head" = 6, "l_arm" = 140, "l_elbow" = 8, "r_arm" = 38, "r_elbow" = -85, "l_leg" = 10, "r_leg" = 6)
 			var/list/down = list("hip" = 2.5, "lean" = -5, "head" = -4, "l_arm" = 5, "l_elbow" = -55, "r_arm" = 38, "r_elbow" = -85, "l_leg" = 6, "r_leg" = 12, "r_knee" = -14)
@@ -57,14 +42,14 @@
 				. += list(list(1, "out", SOUTH, up))
 				. += list(list(1, "ease", 0, down))
 			for (var/i = 1 to 3)
-				. += list(list(1, "out", 0, dance_mirrored(up)))
-				. += list(list(1, "ease", 0, dance_mirrored(down)))
+				. += list(list(1, "out", 0, limb_pose_mirrored(up)))
+				. += list(list(1, "ease", 0, limb_pose_mirrored(down)))
 			for (var/way in list(WEST, NORTH, EAST, SOUTH))
 				. += list(list(0.5, "line", way, list("r_arm" = 60, "l_arm" = 60, "flare" = 1)))
 		if ("twist")
 			var/list/A = list("hip" = 2.5, "lean" = -7, "head" = 4, "r_arm" = 50, "r_elbow" = 45, "l_arm" = 25, "l_elbow" = -70, "r_leg" = 16, "r_knee" = -32, "l_leg" = 20, "l_knee" = -26)
 			. += list(list(1, "ease", SOUTH, A))
-			. += list(list(1, "ease", 0, dance_mirrored(A)))
+			. += list(list(1, "ease", 0, limb_pose_mirrored(A)))
 		if ("robot")
 			// Snap to each pose, then hold it dead still.
 			var/list/poses = list(
@@ -83,14 +68,14 @@
 			for (var/i = 1 to 2)
 				. += list(list(0.5, "out", SOUTH, kick))
 				. += list(list(0.5, "ease", 0, tuck))
-				. += list(list(0.5, "out", 0, dance_mirrored(kick)))
+				. += list(list(0.5, "out", 0, limb_pose_mirrored(kick)))
 				. += list(list(0.5, "ease", 0, tuck))
 		if ("can-can")
 			// Skirts held out, a bent knee, then the high kick.
 			var/list/knee = list("r_arm" = 42, "r_elbow" = -20, "l_arm" = 42, "l_elbow" = -20, "l_leg" = 60, "l_knee" = -95, "hop" = 1, "flare" = 0.5)
 			var/list/kick = list("r_arm" = 50, "r_elbow" = -10, "l_arm" = 62, "l_elbow" = 10, "l_leg" = 112, "l_knee" = 0, "hop" = 2, "lean" = -8, "head" = 4, "flare" = 1)
 			var/list/rest = list("r_arm" = 42, "r_elbow" = -20, "l_arm" = 42, "l_elbow" = -20, "flare" = 0.3)
-			for (var/list/P in list(knee, rest, kick, rest, dance_mirrored(knee), rest, dance_mirrored(kick), rest))
+			for (var/list/P in list(knee, rest, kick, rest, limb_pose_mirrored(knee), rest, limb_pose_mirrored(kick), rest))
 				. += list(list(0.5, P == rest ? "in" : "out", SOUTH, P))
 		if ("charleston")
 			// Side on: legs scissor and the arms swing against them.
@@ -100,7 +85,7 @@
 				for (var/i = 1 to 2)
 					. += list(list(0.6, "out", way, A))
 					. += list(list(0.4, "ease", way, B))
-					. += list(list(0.6, "out", way, dance_mirrored(A)))
+					. += list(list(0.6, "out", way, limb_pose_mirrored(A)))
 					. += list(list(0.4, "ease", way, B))
 		if ("headbang")
 			var/list/down = list("r_leg" = 16, "l_leg" = 16, "r_arm" = 28, "r_elbow" = 20, "l_arm" = 135, "l_elbow" = 25, "nod" = 4, "head" = 8, "r_knee" = -18, "l_knee" = -18)

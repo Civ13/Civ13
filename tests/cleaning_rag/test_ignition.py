@@ -109,7 +109,7 @@ def click_rag(kind, active, can_ignite, parent_result=False, initial_volume=10):
     resolver = project_proc(ITEM_ATTACK, '/obj/item/proc/resolve_attackby',
                             'A, user, icon_x, icon_y',
                             {'src': held, 'add_fingerprint': lambda *args: None,
-                             'tool_meets_work': lambda *args: False, 'silver_poison_test': lambda *args: False, 'machine_click_maintain': lambda *args: False, 'hidden_runs_attackby': lambda *args: False, 'power_adapter_attackby': lambda *args: False, 'isturf': lambda _: False,
+                             'tool_meets_work': lambda *args: False, 'outbreak_work_on': lambda *args: False, 'silver_poison_test': lambda *args: False, 'machine_click_maintain': lambda *args: False, 'hidden_runs_attackby': lambda *args: False, 'power_adapter_attackby': lambda *args: False, 'isturf': lambda _: False,
                              'isobj': lambda _: True})
     resolved = resolver(rag, user, None, None)
     if kind == 'cigarette' and not resolved:

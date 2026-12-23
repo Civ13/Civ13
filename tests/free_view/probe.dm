@@ -85,6 +85,8 @@ var/free_view_runtime_error = FALSE
 	walker.layer = LOFT_WALKER_LAYER
 	free_view_check(creature_depth_fits(walker), "and so does someone up on a storey")
 	walker.creature_depth_hide()
+	var/image/picture = walker.creature_depth_picture(NORTH)
+	free_view_check(picture.overlays.len == 1, "an empty picture is drawn after somebody's own, so the client lets go of it ([picture.overlays.len])")
 	free_view_check(creature_depth_layer(walker, NORTH) > LOFT_WALKER_LAYER - 0.05 && creature_depth_layer(walker, NORTH) < LOFT_WALKER_LAYER + 0.05, "who is drawn over the storey's floor, not under it ([creature_depth_layer(walker, NORTH)])")
 	walker.creature_depth_set_layer(MOB_LAYER)
 	free_view_check(walker.layer == FLOAT_LAYER && creature_depth_layer(walker, NORTH) < LOFT_WALKER_LAYER - 1, "coming down while a view is turned puts them back among the others")
@@ -97,7 +99,7 @@ var/free_view_runtime_error = FALSE
 	walker.creature_depth_hide()
 	var/image/shown = walker.creature_depth_image(NORTH)
 	var/plain = shown.render_source
-	var/obj/effect/dance_rig/rig = walker.limb_rig()
+	var/obj/effect/dance_rig/rig = walker.limbs()
 	shown = walker.creature_depth_image(NORTH) // as the next pass does: a picture no player sees is only aimed when it is asked for
 	free_view_check(plain == walker.render_target && rig.render_target && shown.render_source == rig.render_target, "a dancer is shown from the picture of their moving limbs")
 	walker.creature_depth_show()
@@ -109,6 +111,44 @@ var/free_view_runtime_error = FALSE
 	shown = walker.creature_depth_image(NORTH)
 	free_view_check(shown.render_source == walker.render_target, "and is shown as before when the dance ends")
 	walker.creature_depth_show()
+
+	// ---- Somebody carried over a crowd ----
+	var/mob/living/human/free_view_probe/surfer = new(locate(here.x + 1, here.y, here.z))
+	var/obj/effect/dance_rig/carried = surfer.limbs()
+	var/obj/effect/dance_rig/under = walker.limbs()
+	carried.mode = LIMBS_DANCE
+	carried.dance = "crowd surf"
+	for (var/list/way in list(list(EAST, "ahead"), list(WEST, "behind"), list(NORTH, "left"), list(SOUTH, "right")))
+		under.home = way[1]
+		// Somebody to the east is on the right of a dancer facing north, which is drawn on the left of one facing us.
+		free_view_check(under.hands_reach() == way[2], "facing [dir2text(way[1])], hands find who is carried to the east [way[2]] ([under.hands_reach()])")
+	// Before they are up there, whoever they face takes their foot and whoever stands beside them helps.
+	carried.carried = "up"
+	carried.round_start = world.time
+	surfer.dir = WEST
+	free_view_check(under.hands_reach() == "lift 0 [EAST]", "whoever they face turns to them and takes their foot ([under.hands_reach()])")
+	surfer.dir = NORTH
+	free_view_check(under.hands_reach() == "help 0 [EAST]", "whoever stands beside them helps ([under.hands_reach()])")
+	surfer.loc = locate(here.x + 1, here.y + 1, here.z)
+	under.hands_reach()
+	under.by = 90
+	free_view_check(under.hands_reach() == "help 0 [turn(EAST, 90)]", "and keeps their own direction for somebody who sees them from another side ([under.hands_reach()])")
+	under.by = 0
+	surfer.loc = locate(here.x + 1, here.y, here.z)
+	carried.round_start = world.time + 3 * under.beat
+	free_view_check(under.hands_reach() == "wait", "and not before it is time ([under.hands_reach()])")
+	surfer.layer_update()
+	free_view_check(surfer.layer > RIDER_LAYER, "they stay over everybody on their tile as they live on")
+	carried.face_all(NORTH)
+	free_view_check(carried.shadow.layer < MOB_LAYER && (carried.shadow.appearance_flags & KEEP_APART), "while their shadow lies under everybody ([carried.shadow.layer])")
+	carried.mode = LIMBS_IDLE
+	surfer.layer_update()
+	free_view_check(surfer.layer == MOB_LAYER, "and are back among them once they are let down")
+	carried.face_all(NORTH)
+	free_view_check(!(carried.shadow.appearance_flags & KEEP_APART), "with their shadow")
+	qdel(under)
+	qdel(carried)
+	qdel(surfer)
 
 	// ---- The light of a lamp ----
 	for (var/list/lamp in list(list(0, 0, 0), list(0, 30, 0), list(90, -40, 0), list(270, 45, 16)))

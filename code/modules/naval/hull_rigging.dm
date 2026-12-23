@@ -20,10 +20,7 @@
 // frame are not touched by any of this.
 // ============================================================
 
-#define SAIL_FURLED 0
-#define SAIL_REEFED 1
-#define SAIL_FULL 2
-
+// SAIL_FURLED, SAIL_REEFED and SAIL_FULL are in __defines/naval.dm.
 #define SAIL_REEF_PUSH 0.6
 #define SAIL_TORN_PUSH 0.3
 #define SAIL_HANDLE_TIME 40
@@ -108,7 +105,9 @@
 		if (climb && ishuman(H))
 			var/mob/living/human/climber = H
 			climb_motion = climber.body_motion_climb(climb > 0, time)
-		var/done = do_after(H, time, target)
+		// On a deck under way he only has to stay where he is on it.
+		var/aboard = vehicle_offset_deck_place(H) ? TRUE : FALSE
+		var/done = aboard ? (sea_wait_aboard(H, time, null, target)) : do_after(H, time, target)
 		if (climb_motion)
 			var/mob/living/human/climber = H
 			climber.body_motion_stop(climb_motion)
@@ -116,6 +115,9 @@
 			return TRUE
 		if (QDELETED(H) || QDELETED(target) || world.time <= began || H.x - target.x != off_x || H.y - target.y != off_y || H.stat || H.lying)
 			return FALSE
+		// She got under way, or lay to, in the middle of it.
+		if (aboard != (vehicle_offset_deck_place(H) ? TRUE : FALSE))
+			continue
 		var/datum/hull_ledger/L = hull_ledger_at(get_turf(target))
 		if (!L || !L.under_way())
 			return FALSE

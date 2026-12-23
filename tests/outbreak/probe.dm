@@ -1,0 +1,2013 @@
+// Outbreak probe (tests/outbreak/run.py): the whole game on the mode's own
+// map, grown to its full size or to the size in world.params.
+/obj/map_metadata/nomads/outbreak/New()
+	..()
+	streamed_width = text2num(world.params["width"]) || streamed_width
+	streamed_height = text2num(world.params["height"]) || streamed_height
+
+var/global/datum/outbreak_probe/outbreak_probe = new
+
+/datum/outbreak_probe
+	var/checks = 0
+	var/list/failures = list()
+
+/datum/outbreak_probe/New()
+	if (!all_species || !all_species.len)
+		makeDatumRefLists()
+	if (!config)
+		load_configuration()
+		initialize_chemical_reagents()
+		initialize_chemical_reactions()
+	if (config)
+		config.webhook_can_fire = FALSE
+		config.ToRban = FALSE
+	spawn(10)
+		drive()
+
+/datum/outbreak_probe/proc/say(text)
+	text2file("[text]", "report.txt")
+
+/datum/outbreak_probe/proc/check(ok, what)
+	checks++
+	if (!ok)
+		failures += what
+		say("FAILED: [what]")
+
+/datum/outbreak_probe/proc/drive()
+	var/until = world.time + 4000
+	while (!world_setup_finished || !streamed_ground || !ticker)
+		if (world.time > until)
+			failures += "streamed ground never started"
+			finish()
+			return
+		sleep(5)
+	say("grown to [world.maxx]x[world.maxy], seed [num2text(streamed_ground.seed, 9)]")
+	try
+		call(src, world.params["part"] || "county")()
+	catch (var/exception/E)
+		failures += "[E.name] ([E.file]:[E.line])"
+	finish()
+
+/datum/outbreak_probe/proc/finish()
+	say("[streamed_ground?.status()]")
+	for (var/failure in failures)
+		say("FAILED: [failure]")
+	text2file(failures.len ? "FAIL [failures.len] of [checks]" : "PASS [checks] checks", "result.txt")
+	sleep(2)
+	del(world)
+
+/// Waits until nothing a visitor wants is missing.
+/datum/outbreak_probe/proc/settle(limit = 1200)
+	var/until = world.time + limit
+	while (world.time < until)
+		if (!streamed_ground.busy && !length(streamed_ground.wanted()))
+			return TRUE
+		sleep(world.tick_lag)
+	return FALSE
+
+/// Waits until every square is gone, without the linger.
+/datum/outbreak_probe/proc/empty(limit = 1200)
+	streamed_ground.extra_visitors = list()
+	var/until = world.time + limit
+	while (world.time < until && length(streamed_ground.squares))
+		for (var/key in streamed_ground.squares)
+			var/datum/ground_square/S = streamed_ground.squares[key]
+			S.wanted_at = -10000
+			if (!S.held)
+				S.checked_at = min(S.checked_at, world.time - 301)
+		sleep(world.tick_lag)
+	return !length(streamed_ground.squares)
+
+/datum/streamed_ground/proc/print_text(print)
+	return print_texts[print] || print
+
+/// Keeps the whole text of a print, so that a difference can be read.
+/datum/streamed_ground/var/list/print_texts = list()
+/datum/streamed_ground/tile_print(turf/T, list/record = null)
+	. = ..()
+	if (length(.) == 32 && !print_texts[.])
+		var/text = ""
+		for (var/list/thing in (record || tile_record(T, TRUE))["m"])
+			text += json_encode(ground_settled(thing))
+		record = record || tile_record(T, TRUE)
+		print_texts[.] = "[text] [json_encode(record["v"])] [json_encode(record["f"])]"
+
+// ---------------------------------------------------------------- county
+
+/// Draws squares of the county on paper, as rows of one letter a tile. Changes nothing in the world.
+/datum/outbreak_probe/proc/draw(datum/ground_source/outbreak/county, first_cx, first_cy, across, up, file)
+	var/letters = "#=-.,_ wtcmhWBDSO*pvaido~gusfr"
+	for (var/cy = first_cy + up - 1, cy >= first_cy, cy--)
+		var/list/rows = new /list(GROUND_SQUARE)
+		for (var/cx in first_cx to first_cx + across - 1)
+			county.turn_to(new /datum/ground_square(cx, cy))
+			for (var/y in 1 to GROUND_SQUARE)
+				var/row = ""
+				for (var/x in 1 to GROUND_SQUARE)
+					var/index = (y - 1) * GROUND_SQUARE + x
+					var/code = county.here.codes[index]
+					var/prop = county.here.props[index]
+					if (prop && ispath(prop, /obj/structure/wild/tree))
+						row += "T"
+					else if (prop && ispath(prop, /obj/structure/closet))
+						row += "L"
+					else if (prop && ispath(prop, /obj/structure))
+						row += "x"
+					else
+						row += copytext(letters, code, code + 1)
+				rows[y] += row
+		for (var/y = GROUND_SQUARE, y >= 1, y--)
+			text2file(rows[y], file)
+		sleep(world.tick_lag)
+
+/datum/outbreak_probe/proc/county()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	check(istype(county), "the county makes the ground")
+	var/middle = (county.across - 1) / 2
+	var/datum/outbreak_cell/C = county.cell_at(middle, middle)
+	check(C.kind == "town" && C.columns.len > 6 && C.rows.len > 6, "the middle of the county is a town")
+	var/list/kinds = list()
+	var/list/names = list()
+	for (var/i in 0 to county.across - 1)
+		for (var/j in 0 to county.across - 1)
+			var/datum/outbreak_cell/place = county.cell_at(i, j)
+			kinds[place.kind] = (kinds[place.kind] || 0) + 1
+			check(!names[place.name], "no two places are called [place.name]")
+			names[place.name] = TRUE
+			check(!place.x1 || place.x1 >= i * OUTBREAK_CELL && place.x2 <= (i + 1) * OUTBREAK_CELL, "[place.name] stays in its cell")
+			// Both ends of a road agree on where it runs.
+			var/datum/outbreak_cell/east = county.cell_at(i + 1, j)
+			if (east)
+				var/shared = 0
+				for (var/list/road in place.roads)
+					for (var/list/other in east.roads)
+						if (json_encode(road) == json_encode(other))
+							shared++
+				check(shared == 3, "[place.name] and [east.name] share a road")
+	say("[json_encode(kinds)]; the middle is [C.name], [C.columns.len] by [C.rows.len] streets, [json_encode(C.specials)], [C.lots.len] places on its roads")
+	check(C.specials.len == 7, "the town has one of each special building")
+
+	// Every square costs little, and comes out the same in any order.
+	var/first_cx = round((C.x1 - 40) / GROUND_SQUARE)
+	var/first_cy = round((C.y1 - 40) / GROUND_SQUARE)
+	var/across = round((C.x2 - C.x1 + 80) / GROUND_SQUARE) + 1
+	var/up = round((C.y2 - C.y1 + 80) / GROUND_SQUARE) + 1
+	var/list/before = list()
+	var/worst = 0
+	var/total = 0
+	var/count = 0
+	for (var/cx in first_cx to first_cx + across - 1)
+		for (var/cy in first_cy to first_cy + up - 1)
+			var/started = world.tick_usage
+			county.turn_to(new /datum/ground_square(cx, cy))
+			var/took = (world.tick_usage - started) * world.tick_lag
+			worst = max(worst, took)
+			total += took
+			count++
+			before["[cx],[cy]"] = md5(json_encode(county.here.codes) + json_encode(county.here.props) + json_encode(county.here.loose))
+			sleep(world.tick_lag)
+	say("town squares: [round(total / count, 0.1)] ms each to work out, at most [round(worst, 0.1)]")
+	county.plans = list()
+	county.cells = list()
+	county.drawn = list()
+	county.current = null
+	var/different = 0
+	for (var/i = before.len, i >= 1, i -= 3)
+		var/list/at = splittext(before[i], ",")
+		county.turn_to(new /datum/ground_square(text2num(at[1]), text2num(at[2])))
+		if (before[before[i]] != md5(json_encode(county.here.codes) + json_encode(county.here.props) + json_encode(county.here.loose)))
+			different++
+		sleep(world.tick_lag)
+	check(!different, "the town comes out the same in another order ([different] squares differ)")
+	if (world.params["draw"])
+		draw(county, first_cx, first_cy, across, up, "town.txt")
+		draw(county, middle * OUTBREAK_CELL / GROUND_SQUARE, middle * OUTBREAK_CELL / GROUND_SQUARE, OUTBREAK_CELL / GROUND_SQUARE, OUTBREAK_CELL / GROUND_SQUARE, "cell.txt")
+
+	// A person can be put into it.
+	var/list/kinds_seen = list()
+	for (var/attempt in 1 to 6)
+		var/turf/T = outbreak().starting_place()
+		check(T && !T.density, "someone new gets a place in a house")
+		if (!T)
+			continue
+		streamed_ground.extra_visitors = list(T)
+		check(settle(), "the ground around them loads")
+		if (attempt < 3)
+			why_changed()
+		check(istype(get_area(T), /area/caribbean/outbreak/indoors) && (locate(/obj/roof) in T), "it is indoors under a roof")
+		// They can walk out of the house.
+		var/list/queue = list(T)
+		var/out = FALSE
+		for (var/n = 1, n <= queue.len && n < 3000, n++)
+			var/turf/at = queue[n]
+			if (!istype(get_area(at), /area/caribbean/outbreak/indoors))
+				out = TRUE
+				break
+			for (var/way in cardinal)
+				var/turf/near = get_step(at, way)
+				if (!near || (near in queue) || near.density)
+					continue
+				var/shut = FALSE
+				for (var/obj/O in near) // any storey
+					if (O.density && !istype(O, /obj/structure/simple_door))
+						shut = TRUE
+				if (!shut)
+					queue += near
+		check(out, "there is a way out of the house at [T.x],[T.y]")
+		for (var/obj/structure/closet/K in range(12, T))
+			if (K.ground_stock)
+				kinds_seen["stocked"] = (kinds_seen["stocked"] || 0) + 1
+			if (K.contents.len)
+				kinds_seen["full"] = (kinds_seen["full"] || 0) + 1
+	say("containers near the six starts: [json_encode(kinds_seen)]")
+	check(kinds_seen["stocked"] + kinds_seen["full"] > 5, "houses have things in their cupboards")
+
+	check(!print_changed(), "ground people only walked by stays as it was made")
+	// Untouched ground writes nothing.
+	check(empty(), "all of it unloads")
+	check(streamed_ground.written <= 6, "hardly any of it is written down ([streamed_ground.written])")
+
+/// Says which tiles of squares people were near no longer read as they did when they came, and returns how many.
+/// A gun lying about fits its own parts a moment later and is written down; that is let through.
+/datum/outbreak_probe/proc/print_changed()
+	var/datum/streamed_ground/G = streamed_ground
+	var/said = 0
+	for (var/key in G.squares)
+		var/datum/ground_square/S = G.squares[key]
+		if (!S.prints)
+			continue
+		G.source.turn_to(S)
+		for (var/index in 1 to GROUND_SQUARE * GROUND_SQUARE)
+			var/turf/T = G.tile_of(S, index)
+			var/list/record = G.tile_record(T, TRUE)
+			if (S.saved["[index]"] || G.tile_fresh(S, T, index, record) || (locate(/obj/item/weapon/gun) in T) || ++said > 25) // any storey
+				continue
+			say("changed: [T.type], was [G.print_text(S.prints["[index]"])], is [G.print_text(G.tile_print(T, record))][T.type == G.source.turf_path(T.x, T.y) ? "" : ", made as [G.source.turf_path(T.x, T.y)]"]")
+	return said
+
+/// Says why loaded squares nobody has been near count as changed.
+/datum/outbreak_probe/proc/why_changed()
+	var/datum/streamed_ground/G = streamed_ground
+	var/list/reasons = list()
+	for (var/key in G.squares)
+		var/datum/ground_square/S = G.squares[key]
+		if (S.prints || !S.ready || G.square_untouched(S))
+			continue
+		G.source.turn_to(S)
+		var/index = 0
+		for (var/turf/T as anything in block(S.left(), S.bottom(), 1, S.left() + GROUND_SQUARE - 1, S.bottom() + GROUND_SQUARE - 1, 1))
+			index++
+			var/reason = null
+			if (S.made && !G.tile_as_made(S, T, index))
+				var/list/there = list()
+				for (var/atom/movable/AM as anything in T) // any storey
+					there += "[AM.type][AM.ground_mark == S.mark + index ? "" : "!"]"
+				reason = "things [S.made[index]]: [json_encode(there)]"
+			else if (T.type != G.source.turf_path(T.x, T.y))
+				reason = "type [T.type]"
+			else if (!isnull(ground_turf_laid(T)))
+				reason = "laid [T.type]: [ground_turf_laid(T)]"
+			if (reason)
+				reasons[reason] = (reasons[reason] || 0) + 1
+	say("why changed: [json_encode(reasons)]")
+
+// ---------------------------------------------------------------- people
+
+/// Nobody in the probe has a client, and they are not to fall asleep for it.
+/mob/ssd_check()
+	return FALSE
+
+/// Returns a survivor for key standing on T, as someone who has just joined.
+/datum/outbreak_probe/proc/survivor(key, turf/T, occupation = null, list/traits = null)
+	var/mob/living/human/H = new(T)
+	var/datum/job/civilian/civnomad/survivor/J = job_master.GetJob("Survivor")
+	H.original_job = J
+	J.equip(H)
+	if (occupation)
+		H.outbreak_become(occupation, traits || list())
+	H.persistence_owner_ckey = key
+	outbreak().present[key] = H
+	outbreak().last_there[key] = world.time
+	outbreak().last_written[key] = world.time
+	return H
+
+/datum/outbreak_probe/proc/people()
+	var/datum/outbreak/O = outbreak()
+	check(O && O.days() >= 0 && O.days() < 0.1, "a new world starts on its first day")
+	var/turf/T = O.starting_place()
+	streamed_ground.extra_visitors = list(T)
+	settle()
+	var/mob/living/human/H = survivor("probeone", T)
+	sleep(10)
+	var/name = H.real_name
+	H.nutrition = 321
+	var/obj/item/weapon/crowbar/bar = new(H.back)
+	bar.name = "bent crowbar"
+	var/obj/item/weapon/storage/pack = H.back
+	check(istype(pack) && (bar in pack.contents), "they carry a bag with a crowbar")
+	check(O.write_person("probeone"), "a person can be written down while they play")
+	check(fexists(O.person_file("probeone")), "their file is there")
+	check(!O.away("probeone"), "someone in the world is not away")
+	check(O.put_away("probeone"), "they can be put away")
+	sleep(5)
+	check(QDELETED(H) && O.away("probeone"), "then they are away, not in the world")
+
+	// The ground they stood on goes, and comes back under them.
+	check(empty(), "their ground unloads once they are gone")
+	var/list/record = O.away("probeone")
+	var/mob/living/human/back = O.wake(record)
+	check(back && back.x == record["x"] && back.y == record["y"] && back.real_name == name, "they wake as themselves where they left")
+	if (back)
+		check(abs(back.nutrition - 321) < 5, "as hungry as they were ([back.nutrition])")
+		var/obj/item/weapon/storage/bag = back.back
+		check(istype(bag) && (locate(/obj/item/weapon/crowbar) in bag), "with what they carried")
+		O.present["probeone"] = back
+		O.last_there["probeone"] = world.time
+		O.last_written["probeone"] = world.time
+		// A wall where they stood does not trap them.
+		O.put_away("probeone")
+		var/turf/wall = locate(record["x"], record["y"], 1)
+		new /turf/wall/wood(wall)
+		back = O.wake(O.away("probeone"))
+		check(back && !back.loc.density && get_dist(back, wall) <= 4, "a wall built on their spot puts them beside it")
+		O.present["probeone"] = back
+		back.death()
+		O.watch_people()
+		check(!fexists(O.person_file("probeone")) && !O.present["probeone"], "a death is the end of their record")
+
+	// The world's own record.
+	O.began_at -= GROUND_DAY_MINUTES * 5
+	check(O.write_world(), "the world's record is written")
+	var/datum/outbreak/again = new
+	check(round(again.days()) == 5, "a world read back is as old as it was ([again.days()])")
+	text2file("not json", "map_saves/outbreak/world.json")
+	fdel("map_saves/outbreak/world.json.new")
+	again = new
+	check(fexists("map_saves/outbreak/world.json.bad"), "a damaged record is kept aside")
+
+// ---------------------------------------------------------------- the dead
+
+/// Runs the dead for time, as their processes would. Stops early when done says so.
+/datum/outbreak_probe/proc/run_dead(time, datum/callback/done = null)
+	var/datum/outbreak/O = outbreak()
+	var/until = world.time + time
+	var/next = 0
+	while (world.time < until)
+		if (world.time >= next)
+			next = world.time + 10
+			O.dead.work()
+			O.work_infection()
+		O.dead.step_all()
+		if (done?.Invoke())
+			return TRUE
+		sleep(world.tick_lag)
+	return FALSE
+
+/// Returns how many of the dead there are on the squares loaded or changed, standing or not.
+/datum/outbreak_probe/proc/number_of_dead()
+	var/datum/outbreak_dead/D = outbreak().dead
+	. = D.walkers.len + D.risen.len
+	for (var/key in D.moved)
+		. += D.moved[key]
+
+/datum/outbreak_probe/proc/bitten(mob/living/human/H)
+	return !isnull(H.outbreak_infected) || H.getBruteLoss() > 0
+
+/// Returns a stretch of open country, at least 24 tiles each way from its middle.
+/datum/outbreak_probe/proc/open_ground()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	for (var/attempt in 1 to 400)
+		var/x = rand(100, world.maxx - 100)
+		var/y = rand(100, world.maxy - 100)
+		var/fits = TRUE
+		for (var/dx in -30 to 30 step 15)
+			for (var/dy in -30 to 30 step 15)
+				if (county.place_at(x + dx, y + dy) != "country")
+					fits = FALSE
+		if (!fits)
+			continue
+		streamed_ground.require(x, y)
+		var/turf/T = locate(x, y, 1)
+		if (istype(T, /turf/floor) && !istype(T, /turf/floor/beach/water) && !outbreak().turf_blocked(T))
+			return T
+	return null
+
+/// Clears a floor of radius r around T, so that nothing but the test is on it.
+/datum/outbreak_probe/proc/clear_around(turf/T, r)
+	for (var/turf/near in range(r, T))
+		for (var/obj/O in near) // any storey
+			qdel(O)
+		if (istype(near, /turf/floor/beach/water))
+			new /turf/floor/grass(near)
+
+/// Puts one standing at T.
+/datum/outbreak_probe/proc/walker(turf/T, way = SOUTH)
+	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = new(T)
+	Z.pose = 0
+	Z.draw_pose()
+	Z.dress(list(/obj/item/clothing/under/modern2))
+	Z.pace = 6
+	Z.dir = way
+	Z.maxHealth = 90
+	Z.health = 90
+	return Z
+
+/datum/outbreak_probe/proc/dead()
+	var/datum/outbreak/O = outbreak()
+	var/datum/outbreak_dead/D = O.dead
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	D.still = TRUE
+
+	// Numbers.
+	var/datum/outbreak_cell/C = county.middle_towns(1)[1]
+	var/list/sums = list()
+	var/list/squares = list()
+	for (var/cx in 0 to streamed_ground.width / GROUND_SQUARE - 1)
+		for (var/cy in 0 to streamed_ground.height / GROUND_SQUARE - 1)
+			var/place = county.place_at(cx * GROUND_SQUARE + 16, cy * GROUND_SQUARE + 16)
+			sums[place] += D.count(cx, cy)
+			squares[place]++
+	var/total = 0
+	for (var/place in sums)
+		total += sums[place]
+		sums[place] = "[sums[place]] on [squares[place]]"
+	say("the dead: [total] in all, by place [json_encode(sums)]")
+	var/middle = 0
+	for (var/dx in -2 to 2)
+		for (var/dy in -2 to 2)
+			middle += D.count(round(C.x / GROUND_SQUARE) + dx, round(C.y / GROUND_SQUARE) + dy)
+	check(!county.dead_in(-1, 3) && !county.dead_in(streamed_ground.width / GROUND_SQUARE, 3), "there are none off the map")
+	check(middle > 60, "the middle of town is full of the dead ([middle] on 25 squares)")
+	check(!O.settings.set_to("speed", "flying") && O.settings.set_to("speed", "sprinters") && O.settings.record()["speed"] == "sprinters", "settings take their choices and nothing else")
+	O.settings.set_to("speed", "mixed")
+
+	// One notices somebody in the open and gets to them.
+	var/turf/T = open_ground()
+	streamed_ground.extra_visitors = list(T)
+	settle()
+	clear_around(T, 14)
+	daylight(1)
+	var/mob/living/human/H = survivor("probetwo", T)
+	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = walker(locate(T.x + 7, T.y, 1), WEST)
+	check(run_dead(300, CALLBACK(src, PROC_REF(bitten), H)), "one that sees somebody goes for them (it is [get_dist(Z, H)] away)")
+	check(Z.prey == H, "and has them as its prey")
+	qdel(Z)
+	H.outbreak_infected = null
+	H.rejuvenate()
+
+	// Behind its back, crouching, they are not noticed; noise fetches it.
+	H.m_intent = "stealth"
+	Z = walker(locate(T.x + 8, T.y, 1), EAST)
+	Z.next_look = 0
+	Z.look()
+	check(!Z.prey, "someone crouching behind it is not noticed")
+	D.noise(T, 12, null)
+	check(Z.goal_until > world.time && get_dist(locate(Z.goal_x, Z.goal_y, 1), T) <= 4, "a noise gives it somewhere to go")
+	qdel(Z)
+
+	// A wall with a door between them: it breaks the door.
+	H.m_intent = "walk"
+	for (var/x in T.x - 3 to T.x + 3)
+		for (var/y in T.y - 3 to T.y + 3)
+			if (max(abs(x - T.x), abs(y - T.y)) == 3 && !(x == T.x + 3 && y == T.y))
+				new /turf/wall/wood(locate(x, y, 1))
+	var/obj/structure/simple_door/key_door/anyone/singledoor/housedoor/door = new(locate(T.x + 3, T.y, 1))
+	door.health = 60
+	Z = walker(locate(T.x + 7, T.y, 1), WEST)
+	for (var/n in 1 to 3)
+		walker(locate(T.x + 7, T.y + n, 1), WEST)
+	D.noise(T, 20, null)
+	check(run_dead(900, CALLBACK(src, PROC_REF(bitten), H)), "a door does not keep them out for ever ([QDELETED(door) ? "door gone" : "door at [door.health]"])")
+	check(QDELETED(door), "they broke it down")
+	for (var/mob/living/simple_animal/hostile/human/zombie/walker/other in D.walkers)
+		qdel(other)
+
+	// A low fence only slows them.
+	for (var/y in T.y - 2 to T.y + 2)
+		new /obj/structure/grille/fence/picket(locate(T.x + 4, y, 1))
+	H.rejuvenate()
+	H.outbreak_infected = null
+
+	// Hitting, shoving, stamping, and what is left.
+	Z = walker(locate(T.x + 1, T.y, 1), WEST)
+	H.a_intent = I_DISARM
+	for (var/n in 1 to 12)
+		if (Z.pose == 1)
+			break
+		Z.forceMove(locate(T.x + 1, T.y, 1))
+		Z.attack_hand(H)
+	check(Z.pose == 1 && !Z.density, "a shove knocks one over")
+	Z.forceMove(locate(T.x + 1, T.y, 1))
+	H.a_intent = I_HARM
+	for (var/n in 1 to 20)
+		if (QDELETED(Z))
+			break
+		Z.attack_hand(H)
+		sleep(1)
+	var/obj/structure/outbreak_body/B = locate() in locate(T.x + 1, T.y, 1)
+	check(QDELETED(Z) && B && B.overlays.len > 5, "stamping on it finishes it and leaves a body")
+	B.searched = TRUE
+	new /obj/item/weapon/crowbar(B)
+
+	// Numbers turn into walkers around somebody and back.
+	var/before
+	H.forceMove(O.starting_place())
+	streamed_ground.extra_visitors = list(H)
+	settle()
+	D.still = FALSE
+	before = number_of_dead()
+	run_dead(150)
+	say("[D.walkers.len] came out around someone in town in 15 seconds")
+	check(D.walkers.len > 3, "the dead of a town stand around whoever is there")
+	for (var/mob/living/human/other in D.people)
+		check(other == H, "nobody else is about")
+	check(number_of_dead() == before - D.killed + 1, "none came out of nothing ([number_of_dead()], [before] before, [D.killed] killed)")
+	D.still = TRUE
+	before = number_of_dead()
+	H.forceMove(T)
+	streamed_ground.extra_visitors = list(H)
+	settle()
+	D.work()
+	check(!D.walkers.len && number_of_dead() == before, "and they are a number again when nobody is near ([D.walkers.len] left)")
+	empty(600)
+	check(streamed_ground.squares.len == 1, "their ground unloads but for the square the person is on ([streamed_ground.status()])")
+
+	// The infection.
+	streamed_ground.extra_visitors = list(H)
+	settle()
+	B = locate() in locate(T.x + 1, T.y, 1)
+	check(B && B.overlays.len > 5 && (locate(/obj/item/weapon/crowbar) in B), "a body is still there when its ground comes back, with what it held")
+	H.rejuvenate()
+	H.outbreak_infected = null
+	H.outbreak_infect("bite")
+	check(!isnull(H.outbreak_infected), "a bite infects")
+	check(O.write_person("probetwo") && read_infection("probetwo") == H.outbreak_infected, "the infection is written down with the person")
+	H.outbreak_infected = ground_minute() - GROUND_DAY_MINUTES * 1.6
+	D.look_for_people()
+	O.work_infection()
+	check(H.stat != DEAD && H.outbreak_stage == 2, "it takes its time (stage [H.outbreak_stage])")
+	H.outbreak_infected = ground_minute() - GROUND_DAY_MINUTES * 3.1
+	O.work_infection()
+	check(H.stat == DEAD && O.rising.len == 1, "after three days it kills")
+	var/name = H.real_name
+	O.watch_people()
+	O.rising[H] = world.time
+	O.work_infection()
+	Z = D.walkers.len ? D.walkers[1] : null
+	check(QDELETED(H) && Z && Z.once && Z.name == name && (locate(/obj/item/weapon/storage) in Z), "and they get up with what they carried")
+	streamed_ground.extra_visitors = list()
+	D.work()
+	check(!D.walkers.len && D.risen.len == 1, "someone who rose is remembered")
+	var/list/kept = json_decode(json_encode(D.record()))
+	var/datum/outbreak_dead/again = new(O)
+	again.read(kept)
+	check(again.risen.len == 1 && again.killed == D.killed && again.moved.len == D.moved.len, "the dead are written down with the world")
+	H = survivor("probethree", locate(T.x - 8, T.y, 1))
+	streamed_ground.extra_visitors = list(H)
+	settle()
+	H.forceMove(locate(T.x - 20, T.y, 1))
+	D.look_for_people()
+	D.bring_risen()
+	Z = D.walkers.len ? D.walkers[1] : null
+	check(Z && Z.name == name && (locate(/obj/item/weapon/storage) in Z), "and is there again when somebody comes")
+
+/datum/outbreak_probe/proc/read_infection(key)
+	return outbreak().read_record(outbreak().person_file(key))?["infected"]
+
+/// Twenty people about town with 60 and then 200 of the dead on their feet (by name only).
+/datum/outbreak_probe/proc/crowd()
+	var/datum/outbreak/O = outbreak()
+	var/datum/outbreak_dead/D = O.dead
+	D.still = TRUE
+	var/turf/T = O.starting_place()
+	streamed_ground.extra_visitors = list(T)
+	settle()
+	var/list/free = list()
+	for (var/turf/near in range(24, T))
+		if (!O.turf_blocked(near))
+			free += near
+	free = shuffle(free)
+	for (var/n in 1 to 20)
+		var/mob/living/human/H = survivor("crowd[ascii2text(96 + n)]", free[n])
+		H.status_flags |= GODMODE
+	for (var/many in list(0, 60, 200))
+		while (D.walkers.len < many)
+			walker(pick(free), pick(cardinal))
+		D.look_for_people()
+		var/ticks = 0
+		var/spent = 0
+		var/most = 0
+		var/next = 0
+		var/began = world.timeofday
+		var/until = world.time + 200
+		while (world.time < until)
+			var/start = TICK_USAGE_REAL
+			if (world.time >= next)
+				next = world.time + 10
+				D.work()
+			D.step_all()
+			var/took = TICK_USAGE_REAL - start
+			spent += took
+			most = max(most, took)
+			ticks++
+			if (prob(5))
+				for (var/mob/living/human/H as anything in D.people)
+					step(H, pick(cardinal))
+			sleep(world.tick_lag)
+		say("[D.walkers.len] of the dead, [D.people.len] people: [round(spent / ticks, 0.1)]% of a tick, at most [round(most)]%, 20 seconds took [round((world.timeofday - began) / 10, 0.1)]")
+		check(D.walkers.len == many, "all are on their feet")
+
+/// Makes it as light as level, from 0 to 1.
+/datum/outbreak_probe/proc/daylight(level)
+	time_of_day2luminosity[time_of_day] = level
+	daylight_level_key = null
+
+// ---------------------------------------------------------------- loot and homes
+
+/// Returns list(building, x, y) of the first building in town C that ok_kind and marks fit, x and y its first tile, or null.
+/datum/outbreak_probe/proc/find_building(datum/outbreak_cell/C, kind, marks)
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	for (var/column in 1 to C.columns.len - 1)
+		for (var/row in 1 to C.rows.len - 1)
+			if (county.district_at(C, column, row) == "country")
+				continue
+			var/datum/zombie_city_generator/G = county.block_plan(C, column, row)
+			for (var/datum/zombie_city_building/D in G.layout.buildings)
+				if ((!kind || D.kind == kind) && (D.marks & marks) == marks)
+					return list(D, C.columns[column][1] + C.columns[column][2] + D.x1 - 1, C.rows[row][1] + C.rows[row][2] + D.y1 - 1)
+	return null
+
+/// Loads the ground around building found and returns the first thing of type in its outer walls.
+/datum/outbreak_probe/proc/in_walls(list/found, type)
+	var/datum/zombie_city_building/D = found[1]
+	streamed_ground.extra_visitors = list(locate(found[2] + round((D.x2 - D.x1) / 2), found[3] + round((D.y2 - D.y1) / 2), 1))
+	settle()
+	for (var/x in found[2] to found[2] + D.x2 - D.x1)
+		for (var/y in found[3] to found[3] + D.y2 - D.y1)
+			if (x != found[2] && x != found[2] + D.x2 - D.x1 && y != found[3] && y != found[3] + D.y2 - D.y1)
+				continue
+			var/thing = locate(type) in locate(x, y, 1)
+			if (thing)
+				return thing
+	return null
+
+/datum/outbreak_probe/proc/home()
+	var/datum/outbreak/O = outbreak()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	O.dead.still = TRUE
+	var/datum/outbreak_cell/C = county.middle_towns(1)[1]
+
+	// What stands in town.
+	var/list/kinds = list()
+	var/list/marks = list()
+	var/bodies = 0
+	for (var/column in 1 to C.columns.len - 1)
+		for (var/row in 1 to C.rows.len - 1)
+			if (county.district_at(C, column, row) == "country")
+				continue
+			var/datum/zombie_city_generator/G = county.block_plan(C, column, row)
+			for (var/prop in G.props)
+				bodies += prop == /obj/structure/outbreak_body
+			for (var/datum/zombie_city_building/D in G.layout.buildings)
+				kinds[D.kind]++
+				for (var/list/mark in list(list("locked", OUTBREAK_LOCKED), list("alarmed", OUTBREAK_ALARMED), list("held", OUTBREAK_HELD)))
+					if (D.marks & mark[2])
+						marks[mark[1]]++
+			sleep(world.tick_lag)
+	say("[C.name]: [json_encode(kinds)]; [json_encode(marks)]; [bodies] bodies")
+	for (var/kind in list("house", "grocery", "pharmacy", "clothes", "diner", "hardware_store", "books", "firestation", "church", "storage"))
+		check(kinds[kind], "a town has a [kind]")
+	check(marks["locked"] > 10 && marks["alarmed"] && marks["held"], "some houses are locked, alarmed or held by survivors")
+
+	// Locked doors and their keys.
+	var/list/found = find_building(C, "house", OUTBREAK_LOCKED)
+	var/obj/structure/simple_door/door = in_walls(found, /obj/structure/simple_door)
+	var/datum/lock/L = host_lock(door)
+	check(L?.locked && L.blocks(), "a locked house has a locked front door")
+	var/mob/living/human/H = survivor("probehome", get_turf(door))
+	if (L)
+		var/fits = FALSE
+		for (var/n in 1 to 300)
+			var/obj/item/weapon/key/K = county.key_near(door.x, door.y, H)
+			if (K && L.matching_key(K))
+				fits = TRUE
+			qdel(K)
+		check(fits, "somebody near it had the key")
+	check(!print_changed(), "locks and boards are as they were made")
+
+	// A house survivors held.
+	found = find_building(C, "house", OUTBREAK_HELD)
+	var/obj/structure/boards/nailed = in_walls(found, /obj/structure/boards)
+	check(nailed && nailed.count >= 2, "a house survivors held is boarded up")
+	check(!print_changed(), "and is as it was made")
+
+	// Every kind of loot can be made.
+	var/turf/T = open_ground()
+	streamed_ground.extra_visitors = list(T)
+	settle()
+	clear_around(T, 14)
+	daylight(1)
+	var/list/tables = outbreak_loot_tables()
+	for (var/table in tables)
+		for (var/path in tables[table])
+			var/obj/item/I = new path(T)
+			check(istype(I) && !QDELETED(I) && I.loc == T, "[path] in [table] is a thing somebody can find")
+			qdel(I)
+		var/obj/structure/closet/crate/K = new(T)
+		outbreak_roll_loot(K, table, 3)
+		qdel(K)
+		sleep(world.tick_lag)
+	for (var/obj/O2 in T) // any storey
+		qdel(O2)
+
+	// Boarding up.
+	H.forceMove(T)
+	streamed_ground.extra_visitors = list(H)
+	settle()
+	H.rejuvenate()
+	var/turf/side = locate(T.x + 1, T.y, 1)
+	new /obj/structure/window/classic/metal(side)
+	var/obj/structure/window/pane = locate() in side
+	for (var/obj/item/I in list(H.l_hand, H.r_hand))
+		H.drop_from_inventory(I)
+	var/obj/item/weapon/hammer/hammer = new(H)
+	var/obj/item/stack/material/wood/planks = new(H, 10)
+	H.put_in_active_hand(hammer)
+	H.put_in_inactive_hand(planks)
+	H.a_intent = I_HELP
+	for (var/n in 1 to 5)
+		pane.attackby(hammer, H)
+	nailed = boards_over(side)
+	check(nailed && nailed.count == 4 && nailed.opacity && planks.amount == 6, "four boards go over a window ([nailed?.count], [planks.amount] left)")
+	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = walker(locate(T.x + 2, T.y, 1), WEST)
+	check(Z.in_the_way(side) == nailed, "the dead have to get through the boards first")
+	for (var/n in 1 to 5)
+		nailed.batter(30)
+	check(nailed.count == 2 && !nailed.opacity, "boards give one at a time ([nailed.count] left)")
+	qdel(Z)
+	// It is there again after a while away.
+	streamed_ground.extra_visitors = list()
+	H.forceMove(O.starting_place())
+	streamed_ground.extra_visitors = list(H)
+	settle()
+	streamed_ground.extra_visitors = list()
+	var/turf/far = H.loc
+	H.forceMove(T)
+	streamed_ground.extra_visitors = list(H)
+	settle()
+	nailed = boards_over(side)
+	check(nailed && nailed.count == 2 && nailed.of == "wood", "boards stay when the ground goes and comes back")
+	var/obj/item/weapon/crowbar/bar = new(H)
+	H.drop_from_inventory(hammer)
+	H.put_in_active_hand(bar)
+	nailed.attackby(bar, H)
+	nailed.attackby(bar, H)
+	check(!boards_over(side), "a crowbar takes them off")
+	var/obj/structure/simple_door/key_door/anyone/singledoor/housedoor/own = new(locate(T.x, T.y + 1, 1))
+	new /obj/structure/boards(own.loc, 1)
+	check(!own.canOpen(H), "a boarded door does not open")
+
+	// Broken glass.
+	pane = locate() in side
+	pane.shatter()
+	var/obj/structure/window_frame/frame = locate() in side
+	check(frame?.jagged, "a broken window leaves glass in its frame")
+	H.rejuvenate()
+	for (var/n in 1 to 30)
+		frame.cut_climber(H)
+	check(H.getBruteLoss() > 0, "which cuts whoever climbs through")
+	H.a_intent = I_HELP
+	frame.attackby(bar, H)
+	check(!frame.jagged, "until it is knocked out")
+
+	// An alarm.
+	found = null
+	for (var/kind in list("house", "guns", "grocery", "clothes"))
+		found = found || find_building(C, kind, OUTBREAK_ALARMED)
+	var/obj/structure/window/wired = in_walls(found, /obj/structure/window)
+	check(wired, "an alarmed building has a window")
+	var/turf/at = get_turf(wired)
+	wired.shatter()
+	check(O.ringing.len == 1 && O.alarms_rung.len == 1, "breaking its window sets the alarm off")
+	outbreak_breach(at)
+	check(O.ringing.len == 1, "once")
+	Z = walker(get_step(at, pick(cardinal)))
+	O.ringing[1][2] = world.time + 100
+	for (var/n in 1 to 5)
+		O.work_alarms()
+		sleep(10)
+	check(Z.goal_until > world.time || get_dist(Z, at) <= 2, "it calls the dead")
+	qdel(Z)
+
+	// Maps.
+	var/obj/item/weapon/cartography_map/town/M = outbreak_found_map(H)
+	M.town_i = C.i
+	M.town_j = C.j
+	M.marked = TRUE
+	M.unfold()
+	check(M.chart && length(M.chart) <= 8192 && findtext(M.name, C.name) && length(M.chart_notes) >= 4, "a town map shows its town ([M.name], [length(M.chart)] cells, [length(M.chart_notes)] notes)")
+	check(region_travel_generic_capture(M, 0, null, null, REGION_TRAVEL_ROOT_GROUND), "and can be written down")
+
+	// The bodies.
+	H.forceMove(T)
+	streamed_ground.extra_visitors = list(H)
+	settle()
+	var/turf/here = locate(T.x - 3, T.y, 1)
+	var/obj/structure/outbreak_body/B = new(here)
+	B.from_before(county)
+	check(B.overlays.len > 5, "somebody who died long ago has a body to look at")
+	var/obj/item/weapon/reagent_containers/glass/bucket/bucket = new(H)
+	bucket.reagents.add_reagent("gasoline", 20)
+	B.attackby(bucket, H)
+	check(B.doused && bucket.reagents.get_reagent_amount("gasoline") == 15, "fuel can be poured over it")
+	B.burn_away()
+	sleep(310)
+	check(QDELETED(B), "and it burns away")
+	B = new(here)
+	var/obj/structure/religious/grave/hole = new(here)
+	hole.open = TRUE
+	var/obj/item/weapon/material/shovel/spade = new(H)
+	H.drop_from_inventory(bar)
+	H.forceMove(locate(T.x - 2, T.y, 1))
+	H.put_in_active_hand(spade)
+	hole.attackby(spade, H)
+	check(QDELETED(B) && !hole.open, "or it can be buried")
+	for (var/n in 1 to 9)
+		B = new(locate(T.x - 3 + n % 3, T.y - 2 + round(n / 3), 1))
+		B.fell = ground_minute() - 100
+	H.rejuvenate()
+	O.dead.look_for_people()
+	for (var/n in 1 to 4)
+		O.next_foul = 0
+		O.work_foul_air()
+	check(H.getToxLoss() > 0, "living among bodies makes people ill")
+	H.rejuvenate()
+	H.equip_to_slot_or_del(new /obj/item/clothing/mask/gas(H), slot_wear_mask)
+	O.next_foul = 0
+	O.work_foul_air()
+	check(!H.getToxLoss(), "unless they wear a gas mask")
+	check(far, "there was somewhere to go")
+
+// ---------------------------------------------------------------- survivors
+
+/// Lets seconds of life pass for H at once.
+/datum/outbreak_probe/proc/live(mob/living/human/H, seconds)
+	for (var/n in 1 to seconds)
+		H.outbreak_feel()
+
+/datum/outbreak_probe/proc/survivors()
+	var/datum/outbreak/O = outbreak()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	O.dead.still = TRUE
+
+	// The tables.
+	var/list/works = outbreak_occupations()
+	var/list/traits = outbreak_traits()
+	for (var/name in works)
+		var/list/work = works[name]
+		for (var/skill in work["skills"])
+			check(outbreak_skills()[skill], "[name] knows a real skill ([skill])")
+		for (var/trait in work["traits"])
+			check(traits[trait], "[name] has a real trait ([trait])")
+		for (var/node in work["knows"])
+			check(valid_recipe_node_id(node), "[name] knows a real node ([node])")
+	for (var/name in traits)
+		var/list/trait = traits[name]
+		if (length(trait) >= 3)
+			for (var/other in trait[3])
+				check(traits[other], "[name] excludes a real trait ([other])")
+		if (length(trait) >= 4)
+			for (var/skill in trait[4])
+				check(outbreak_skills()[skill], "[name] changes a real skill ([skill])")
+	for (var/title in outbreak_recipe_books())
+		var/node = outbreak_recipe_books()[title][1]
+		check(!node || valid_recipe_node_id(node), "[title] teaches a real node ([node])")
+	check(outbreak_points("Out of work", list()) == 8, "someone out of work has 8 points")
+	check(outbreak_choice_problem("Soldier on leave", list()) && !outbreak_choice_problem("Soldier on leave", list("Smoker", "Weak")), "a costly trade needs bad traits to pay for it")
+	check(outbreak_choice_problem("Out of work", list("Strong", "Weak")), "nobody is strong and weak")
+	check(outbreak_choice_problem("Out of work", list("Used to death")), "an earned trait cannot be chosen")
+
+	// The sheet of the lobby.
+	var/datum/outbreak_choice/choice = O.choice_of("probechoice")
+	for (var/page in list("work", "good", "bad"))
+		choice.page = page
+		var/list/sections = choice.sections()
+		check(length(sections) == 3 && length(sections[3]["items"]) >= 15, "the page [page] lists what there is ([length(sections[3]["items"])])")
+	choice.occupation = "Police officer"
+	choice.traits = list("Smoker", "Easily bored")
+	var/datum/outbreak_choice/taken = O.taken_choice("probechoice")
+	check(taken == choice && !O.choices["probechoice"], "a finished choice is taken once")
+
+	// Where they start.
+	var/datum/outbreak_cell/C = county.middle_towns(1)[1]
+	for (var/list/pair in list(list("police"), list("garage"), list("medical"), list("fire"), list("clothes", "laundry"), list("farm"), list("diner", "grocery")))
+		var/list/spot = null
+		for (var/datum/outbreak_cell/town in county.middle_towns(3))
+			spot = spot || county.work_spot(town, pair)
+		check(spot, "there is a place to start for [jointext(pair, " or ")]")
+	// Small towns have few shops.
+	for (var/datum/outbreak_cell/town in county.middle_towns(3))
+		if (town.columns.len * town.rows.len > C.columns.len * C.rows.len)
+			C = town
+	var/list/benches = list()
+	var/screens = 0
+	for (var/column in 1 to C.columns.len - 1)
+		for (var/row in 1 to C.rows.len - 1)
+			if (county.district_at(C, column, row) == "country")
+				continue
+			var/datum/zombie_city_generator/G = county.block_plan(C, column, row)
+			for (var/prop in G.props)
+				if (ispath(prop, /obj/structure/gunbench) || ispath(prop, /obj/structure/component_workbench) || ispath(prop, /obj/structure/workshop_machine))
+					benches["[prop]"]++
+				screens += ispath(prop, /obj/structure/TV)
+			sleep(world.tick_lag)
+	say("benches [json_encode(benches)], [screens] televisions")
+	check(benches.len >= 3 && screens > 10, "a town has benches and televisions")
+
+	var/turf/T = open_ground()
+	streamed_ground.extra_visitors = list(T)
+	settle()
+	clear_around(T, 14)
+	daylight(1)
+	O.dead.look_for_people()
+
+	// Every trade can be played.
+	for (var/name in works)
+		var/mob/living/human/one = survivor("probework", T, name)
+		one.outbreak_outfit()
+		var/list/work = works[name]
+		for (var/skill in work["skills"])
+			check(one.outbreak_level(skill) == work["skills"][skill], "[name]: [skill] [one.outbreak_level(skill)] of [work["skills"][skill]]")
+		for (var/path in work["things"])
+			check(one.outbreak_carries(path) || (locate(path) in T), "[name] has [path]")
+		check(one.w_uniform && one.back, "[name] is dressed")
+		check(length(one.survivor.sheet(one)) >= 7, "[name] has a sheet")
+		O.present -= "probework"
+		qdel(one)
+	for (var/obj/item/I in T)
+		qdel(I)
+
+	// Written down and read back.
+	var/mob/living/human/H = survivor("probesheet", T, "Tailor", list("Smoker", "Clumsy", "Brave"))
+	H.survivor.kills = 17
+	H.survivor.books["mechanics1"] = 0.4
+	H.survivor.stress = 33
+	H.outbreak_practise("sneaking", 60)
+	var/sneaking = H.outbreak_level("sneaking")
+	check(sneaking >= 1, "practice raises a skill ([sneaking])")
+	check(H.outbreak_knows("tailoring") && crafting_node_allowed(H, "tailoring"), "a tailor knows tailoring")
+	check(!crafting_node_allowed(H, "mail_plate"), "but not armour")
+	O.put_away("probesheet")
+	sleep(5)
+	var/mob/living/human/back = O.wake(O.away("probesheet"))
+	check(back?.survivor, "someone put away is still a survivor")
+	if (back)
+		var/datum/outbreak_survivor/S = back.survivor
+		check(S.occupation == "Tailor" && S.has("Smoker") && S.has("Brave") && S.kills == 17 && S.stress == 33 && S.books["mechanics1"] == 0.4, "with the same past")
+		check(back.outbreak_level("tailoring") == 5 && back.outbreak_level("sneaking") == sneaking, "and the same skills")
+		check(back.outbreak_knows("tailoring"), "and the same knowledge")
+		qdel(back)
+
+	// Panic.
+	H = survivor("probefear", T)
+	O.dead.look_for_people()
+	live(H, 5)
+	check(H.survivor.panic < 5, "alone in a field nobody panics")
+	var/calm = H.outbreak_skill_share("pistol")
+	var/list/walkers = list()
+	for (var/n in 1 to 4)
+		walkers += walker(locate(T.x + 2, T.y - 2 + n, T.z))
+	live(H, 10)
+	check(H.survivor.panic >= 60, "four of the dead two steps away are frightening ([H.survivor.panic])")
+	check(H.outbreak_skill_share("pistol") < calm * 0.75, "and spoil the aim ([H.outbreak_skill_share("pistol")] of [calm])")
+	check(H.outbreak_sleep_problem(), "nobody sleeps next to them")
+	var/list/conditions = H.outbreak_conditions()
+	check(length(conditions), "it shows on the screen")
+	say("conditions: [json_encode(conditions)]")
+	var/mob/living/human/brave = survivor("probebrave", T, "Soldier on leave")
+	live(brave, 10)
+	check(brave.survivor.panic < 5, "a soldier keeps their nerve ([brave.survivor.panic])")
+	O.present -= "probebrave"
+	qdel(brave)
+	for (var/mob/M in walkers)
+		O.dead.walkers -= M
+		qdel(M)
+	live(H, 60)
+	check(H.survivor.panic < 5, "and calms down when they are gone")
+
+	// Tired, and asleep.
+	live(H, 3000)
+	check(H.survivor.tired > 25 && H.survivor.tired < 45, "50 minutes awake tire somebody a little ([H.survivor.tired])")
+	H.survivor.tired = 90
+	live(H, 1)
+	check(H.outbreak_drag() > 0.3 && H.outbreak_skill_share("strength") < 0.8, "somebody exhausted is slow and weak")
+	new /obj/structure/bed/wood(T)
+	H.sleeping = 50
+	H.inducedSSD = TRUE
+	H.survivor.dreamt = TRUE
+	live(H, 200)
+	check(H.inducedSSD, "they sleep on while tired")
+	live(H, 150)
+	check(!H.inducedSSD && H.survivor.tired < 1, "and wake rested after some five minutes")
+	O.settings.set_to("sleep", "no")
+	H.survivor.tired = 90
+	live(H, 1)
+	check(!H.survivor.tired, "a host can do without sleep")
+	O.settings.set_to("sleep", "yes")
+	H.sleeping = 0
+	H.stat = CONSCIOUS
+
+	// Load.
+	H.survivor.next_load = 0
+	live(H, 1)
+	var/light = H.survivor.load
+	check(light > 0 && light < 0.8 && H.outbreak_drag() < 0.5, "what one starts with is no load ([light])")
+	var/obj/item/weapon/storage/backpack/duffel/sack = new(T)
+	for (var/n in 1 to 12)
+		var/obj/item/stack/material/iron/bars = new(sack, 20, FALSE)
+		bars.amount = bars.max_amount
+	H.put_in_hands(sack)
+	H.survivor.next_load = 0
+	live(H, 1)
+	check(H.survivor.load > 1 && H.outbreak_drag() > light, "a sack of iron is one ([H.survivor.load])")
+	H.drop_from_inventory(sack)
+	qdel(sack)
+
+	// Clothes.
+	for (var/obj/item/clothing/C2 in list(H.wear_suit, H.w_uniform))
+		H.drop_from_inventory(C2)
+		qdel(C2)
+	var/obj/item/clothing/under/modern1/shirt = new(H)
+	H.equip_to_slot_or_del(shirt, slot_w_uniform)
+	var/obj/item/organ/external/arm = H.get_organ("l_arm")
+	var/bare = H.outbreak_clothes_guard(arm)
+	var/obj/item/outbreak_sewing_kit/kit = new(T)
+	H.put_in_active_hand(kit)
+	new /obj/item/stack/material/leather(H, 2, FALSE)
+	check(kit.ready(shirt, H), "someone calm can sew by daylight")
+	check(kit.sew(shirt, H, "l_arm", "leather"), "leather is sewn on")
+	check(H.outbreak_clothes_guard(arm) == bare + 11 && H.outbreak_clothes_guard(arm, TRUE) >= 7, "and guards the arm ([bare] to [H.outbreak_clothes_guard(arm)])")
+	shirt.mending["pad l_arm"] = TRUE
+	check(H.outbreak_clothes_guard(arm) == bare + 36, "paper tied round it guards it more")
+	say(shirt.outbreak_mending_text())
+	H.outbreak_tear(arm)
+	check(!shirt.mending["pad l_arm"] && shirt.mending["l_arm"] > 0, "a hit takes the paper first")
+	H.outbreak_tear(arm)
+	H.outbreak_tear(arm)
+	check(shirt.mending["l_arm"] == -1 && !H.outbreak_clothes_guard(arm), "then the patch, then the cloth")
+	check(kit.sew(shirt, H, "l_arm", "thread") && H.outbreak_clothes_guard(arm) == bare, "thread closes the hole")
+	shirt.mending = list("l_arm" = 21, "pad l_arm" = TRUE)
+	var/stopped = 0
+	for (var/n in 1 to 200)
+		stopped += H.outbreak_clothes_stop(arm, "scratch", H)
+		shirt.mending = list("l_arm" = 21, "pad l_arm" = TRUE)
+	check(stopped > 70 && stopped < 135, "good sleeves stop half of all scratches ([stopped] of 200)")
+	O.present["probefear"] = H
+	var/list/record = O.person_record(H)
+	var/mob/living/human/copy = O.wake(record)
+	var/obj/item/clothing/copied = copy?.w_uniform
+	check(istype(copied) && copied.mending?["l_arm"] == 21 && copied.mending?["pad l_arm"], "patches are written down with the clothes")
+	qdel(copy)
+	var/obj/item/clothing/accessory/armor/coldwar/pasgt/vest = new(T)
+	H.outbreak_raise("tailoring", 5)
+	check(!crafting_node_allowed(H, "modern_armor"), "nobody knows how vests are made")
+	kit.thread = 5
+	var/started = world.time
+	check(kit.take_apart(vest, H) && QDELETED(vest) && crafting_node_allowed(H, "modern_armor") && (locate(/obj/item/stack/material/kevlar) in T), "until a good tailor takes one apart ([(world.time - started) / 10] s)")
+	H.drop_from_inventory(kit)
+
+	// Metal out of wrecks.
+	var/list/heap = list()
+	for (var/n in 1 to 120)
+		outbreak_piece(outbreak_salvage_of(new /obj/structure/props/car_wreck(null))[4], 3, FALSE, T, 0)
+	for (var/obj/item/I in T)
+		var/obj/item/stack/pile = I
+		heap["[I.type]"] += istype(pile) ? pile.amount : 1
+		if (I != kit)
+			qdel(I)
+	say("120 pieces of wreck: [json_encode(heap)]")
+	check(heap["/obj/item/stack/material/steel"] > 25 && heap["/obj/item/machine_part/spring"] > 8 && heap["/obj/item/stack/material/leather"] > 6, "wrecks give steel, springs and leather")
+	var/turf/beside = locate(T.x + 1, T.y, T.z)
+	var/obj/structure/props/car_wreck/wreck = new(beside)
+	wreck.salvaged = 5
+	var/obj/item/weapon/crowbar/bar = new(T)
+	H.put_in_active_hand(bar)
+	H.a_intent = I_HELP
+	check(outbreak_work_on(bar, wreck, H) && QDELETED(wreck), "the last piece ends a wreck")
+	wreck = new(beside)
+	wreck.salvaged = 3
+	check(streamed_ground.tile_record(beside, TRUE)["m"][1]["salvaged"] == 3 || findtext(json_encode(streamed_ground.tile_record(beside, TRUE)), "salvaged"), "how much is left of one is written down")
+	qdel(wreck)
+	H.drop_from_inventory(bar)
+
+	// Books.
+	var/obj/item/outbreak_book/skill/book = new(T, "mechanics", 1)
+	H.put_in_active_hand(book)
+	check(!book.reading_problem(H), "someone calm can read by daylight ([book.reading_problem(H)])")
+	var/slow = H.outbreak_learning("mechanics")
+	H.survivor.books["mechanics1"] = 0.97
+	book.attack_self(H)
+	check(H.survivor.books["mechanics1"] == 1 && H.outbreak_learning("mechanics") == slow * 2, "a manual doubles what a beginner learns ([slow] to [H.outbreak_learning("mechanics")])")
+	H.outbreak_raise("mechanics", 3)
+	check(H.outbreak_learning("mechanics") == slow, "but not beyond its level")
+	H.drop_from_inventory(book)
+	var/obj/item/outbreak_book/recipes/manual = new(T, "The Re-enactor's Handbook: Mail and Plate")
+	H.put_in_active_hand(manual)
+	H.survivor.books[manual.title] = 0.97
+	manual.attack_self(H)
+	check(crafting_node_allowed(H, "mail_plate") && research_node_known(H, "mail_plate"), "a recipe book teaches its recipes")
+	H.drop_from_inventory(manual)
+	var/obj/item/outbreak_book/novel/novel = new(T)
+	H.put_in_active_hand(novel)
+	H.survivor.stress = 50
+	H.survivor.books["novel[novel.number]"] = 0.95
+	novel.attack_self(H)
+	check(H.survivor.stress < 35, "a novel takes the mind off things ([H.survivor.stress])")
+	H.drop_from_inventory(novel)
+
+	// Television.
+	var/obj/structure/TV/screen = new(beside)
+	var/before = H.survivor.skills["electrical"] || 100
+	O.began_at = ground_minute()
+	var/some = 0
+	for (var/hour in outbreak_programmes())
+		some += outbreak_programmes()[hour][2] ? 1 : 0
+	check(some >= 6, "most programmes teach something")
+	screen.outbreak_watch(H, outbreak_programmes()["18"], "probe")
+	check(H.survivor.skills["electrical"] > before, "a lesson teaches ([before] to [H.survivor.skills["electrical"]])")
+	O.began_at -= 20 * GROUND_DAY_MINUTES
+	check(!O.on_television(), "the stations fall silent")
+	qdel(screen)
+
+	// Peace.
+	var/mob/living/human/other = survivor("probeother", beside)
+	check(!outbreak_truce(H, other), "survivors can fight")
+	O.settings.set_to("fighting", "no")
+	check(outbreak_truce(H, other), "unless the host says otherwise")
+	O.settings.set_to("fighting", "yes")
+	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = walker(locate(T.x + 3, T.y, T.z))
+	Z.lastattacker = H
+	var/kills = H.survivor.kills
+	Z.death()
+	check(H.survivor.kills == kills + 1, "whoever puts one down is remembered for it")
+
+// ---------------------------------------------------------------- the decline
+
+/// Moves the calendar so that the world is days old.
+/datum/outbreak_probe/proc/age(days)
+	outbreak().began_at = ground_minute() - days * GROUND_DAY_MINUTES
+
+/// Returns how many things of type are on the squares loaded.
+/datum/outbreak_probe/proc/number_of(type)
+	. = 0
+	for (var/key in streamed_ground.squares)
+		var/datum/ground_square/S = streamed_ground.squares[key]
+		for (var/turf/T as anything in block(S.left(), S.bottom(), 1, S.left() + GROUND_SQUARE - 1, S.bottom() + GROUND_SQUARE - 1, 1))
+			for (var/thing in T) // any storey
+				if (istype(thing, type))
+					.++
+			CHECK_TICK
+
+/datum/outbreak_probe/proc/decline()
+	var/datum/outbreak/O = outbreak()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	O.dead.still = TRUE
+	daylight(1)
+	check(O.power_day() >= 14 && O.power_day() <= 30 && O.water_day() >= 1 && O.water_day() <= 30, "power and water stop within the first month (days [O.power_day()] and [O.water_day()])")
+	O.settings.set_to("mains", "lasting")
+	check(isnull(O.power_day()) && isnull(O.water_day()), "or never, when the host says so")
+	O.settings.set_to("mains", "off")
+	check(!O.power_day() && !O.mains_power() && !O.mains_water(), "or are off from the start")
+	O.settings.set_to("mains", "usual")
+
+	// A house while everything works.
+	var/datum/outbreak_cell/C = county.middle_towns(1)[1]
+	var/list/found = null
+	var/list/missing = list()
+	for (var/column in 1 to C.columns.len - 1)
+		for (var/row in 1 to C.rows.len - 1)
+			if (found || county.district_at(C, column, row) == "country")
+				continue
+			var/datum/zombie_city_generator/plan = county.block_plan(C, column, row)
+			for (var/datum/zombie_city_building/B in plan.layout.buildings)
+				var/list/wanted = list(/obj/structure/closet/fridge, /obj/structure/props/stove, /obj/structure/sink, /obj/structure/toilet)
+				for (var/x in B.x1 to B.x2)
+					for (var/y in B.y1 to B.y2)
+						wanted -= plan.props[plan.index(x, y)]
+				if (B.kind == "house")
+					for (var/path in wanted)
+						missing["[path]"]++
+					missing["all"]++
+				if (B.kind == "house" && !wanted.len && !found)
+					found = list(B, C.columns[column][1] + C.columns[column][2] + B.x1 - 1, C.rows[row][1] + C.rows[row][2] + B.y1 - 1)
+	say("houses without: [json_encode(missing)]")
+	check(found, "some house has a whole kitchen and bathroom")
+	if (!found)
+		return
+	var/datum/zombie_city_building/D = found[1]
+	var/turf/inside = locate(found[2] + round((D.x2 - D.x1) / 2), found[3] + round((D.y2 - D.y1) / 2), 1)
+	streamed_ground.extra_visitors = list(inside)
+	settle()
+	var/lamps = number_of(/obj/structure/light_fixture/electric)
+	var/first_grass = number_of(/obj/structure/wild/tallgrass)
+	var/lit = 0
+	var/obj/structure/light_fixture/electric/lamp = null
+	var/obj/structure/closet/fridge/fridge = null
+	var/obj/structure/sink/tap = null
+	var/obj/structure/oven/stove/stove = null
+	for (var/obj/thing in range(18, inside))
+		if (istype(thing, /obj/structure/light_fixture/electric/pendant))
+			lamp = lamp || thing
+		else if (istype(thing, /obj/structure/closet/fridge))
+			fridge = fridge || thing
+		else if (istype(thing, /obj/structure/sink) && !istype(thing, /obj/structure/sink/well))
+			tap = tap || thing
+		else if (istype(thing, /obj/structure/oven/stove))
+			stove = stove || thing
+	for (var/obj/structure/light_fixture/electric/L in world)
+		lit += L.lit
+	say("[lamps] lamps round a house, [lit] lit; [first_grass] tufts of grass")
+	check(lamp && fridge && tap && stove, "a house has a lamp ([!!lamp]), a fridge ([!!fridge]), a tap ([!!tap]) and a stove ([!!stove])")
+	if (!lamp || !fridge || !tap || !stove)
+		return
+	check(lit, "some lights were left on")
+	check(!print_changed(), "and are as they were made")
+	lamp.switch_on()
+	check(lamp.lit && fridge.refrigeration_powered() && stove.draw_cable_power(), "lamp, fridge and stove work off the mains")
+	O.work_utilities()
+
+	// The mains stop.
+	age(31)
+	O.work_utilities()
+	check(!lamp.lit && !fridge.refrigeration_powered() && !stove.draw_cable_power(), "after a month there is no power")
+	lit = 0
+	for (var/obj/structure/light_fixture/electric/L in world)
+		lit += L.lit
+	check(!lit, "no light burns ([lit])")
+	var/left = tap.outbreak_pipes()
+	tap.refill()
+	check(tap.volume <= left, "the tap has what is in its pipes ([tap.volume])")
+	var/obj/structure/toilet/seat = locate() in range(18, inside)
+	check(!seat || !seat.mains_draw(1), "toilets have no water")
+
+	// A generator.
+	var/turf/yard = null
+	for (var/turf/near in range(16, inside))
+		var/area/place = get_area(near)
+		if (place.location != AREA_INSIDE && !O.turf_blocked(near) && get_dist(near, lamp) <= 15)
+			yard = near
+			break
+	var/obj/item/portable_generator/petrol/used/found_one = new(yard)
+	check(found_one.condition >= 20 && found_one.condition <= 90, "a generator found is worn ([found_one.condition])")
+	qdel(found_one)
+	var/obj/structure/civ_generator/portable_petrol/G = new(yard)
+	G.fuel = 5
+	var/mob/living/human/H = survivor("probepower", get_step(yard, NORTH), "Tailor")
+	G.attack_hand(H)
+	check(!G.enabled, "someone who knows nothing about it cannot start it")
+	H.survivor.books["Generators: Care and Connection"] = 1
+	G.attack_hand(H)
+	check(G.enabled && (G in O.generators), "someone who read the manual can")
+	lamp.burn_tick()
+	check(lamp.lit && fridge.refrigeration_powered() && stove.draw_cable_power(), "it feeds the lamp, the fridge and the stove")
+	check(!O.generator_near(locate(yard.x + 40, yard.y, 1)), "but not a house further off")
+	var/tank = G.fuel
+	for (var/second in 1 to 20)
+		O.work_generators()
+	check(G.fuel < tank && G.condition < 100, "it uses petrol and wears")
+	G.condition = 30
+	G.enabled = FALSE
+	var/obj/item/stack/material/electronics/parts = new(H.loc, 5)
+	H.put_in_active_hand(parts)
+	G.outbreak_mend(parts, H)
+	check(G.condition > 30, "electronics mend it ([G.condition])")
+	H.drop_from_inventory(parts)
+	G.fuel = 0
+	G.enabled = TRUE
+	G.outbreak_switched()
+	O.work_generators()
+	check(!O.generators.len, "an empty one stops")
+	// Its fumes.
+	var/obj/structure/civ_generator/portable_petrol/bad = new(inside)
+	H.forceMove(get_step(inside, WEST))
+	var/before = H.getToxLoss()
+	bad.outbreak_fumes()
+	check(H.getToxLoss() > before, "its fumes poison people indoors")
+	qdel(bad)
+	qdel(G)
+
+	// The ground made now is older.
+	O.present -= "probepower"
+	qdel(H)
+	empty()
+	age(60)
+	streamed_ground.extra_visitors = list(locate(inside.x + 200, inside.y, 1))
+	settle()
+	var/grass = number_of(/obj/structure/wild/tallgrass)
+	var/around = number_of(/obj/structure/light_fixture/electric)
+	say("day 60: [grass] tufts of grass, [around] lamps")
+	check(grass > 150, "grass comes up everywhere ([grass])")
+	check(!print_changed(), "and is as it was made")
+	var/looted = 0
+	var/houses = 0
+	for (var/column in 1 to C.columns.len - 1)
+		for (var/row in 1 to C.rows.len - 1)
+			if (county.district_at(C, column, row) == "country")
+				continue
+			var/datum/zombie_city_generator/plan = county.block_plan(C, column, row)
+			for (var/datum/zombie_city_building/B in plan.layout.buildings)
+				houses++
+				looted += county.gone_through(B, C.columns[column][1] + C.columns[column][2], C.rows[row][1] + C.rows[row][2])
+			sleep(world.tick_lag)
+	check(looted > houses * 0.3 && looted < houses * 0.6, "others have been through nearly half the houses ([looted] of [houses])")
+	var/obj/structure/closet/fridge/cold = new(inside)
+	new /obj/item/weapon/reagent_containers/food/snacks/meat(cold)
+	county.spoil_stock(cold)
+	check(!(locate(/obj/item/weapon/reagent_containers/food/snacks/meat) in cold), "food in a dead fridge is long gone")
+	qdel(cold)
+
+	// The dead grow in number, and come back.
+	check(abs(O.dead_growth() - 1.5) < 0.01, "there are half as many more of the dead after a month")
+	var/cx = round(C.x / GROUND_SQUARE) + 12
+	var/cy = round(C.y / GROUND_SQUARE)
+	O.dead.moved["[cx],[cy]"] = -40
+	O.dead.next_return = 0
+	O.dead.come_back()
+	O.dead.next_return = 1
+	O.dead.come_back()
+	check(O.dead.moved["[cx],[cy]"] > -40 && O.dead.moved["[cx],[cy]"] < -30, "a few come back to emptied streets ([O.dead.moved["[cx],[cy]"]])")
+	O.dead.moved -= "[cx],[cy]"
+
+	// Out in the open.
+	var/turf/T = open_ground()
+	streamed_ground.extra_visitors = list(T)
+	settle()
+	clear_around(T, 16)
+	daylight(1)
+	H = survivor("probefire", T)
+	H.status_flags |= GODMODE
+	O.dead.look_for_people()
+	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = walker(locate(T.x + 1, T.y, 1), WEST)
+	Z.IgniteMob()
+	check(Z.burning_until, "the dead catch fire")
+	var/health = Z.health
+	for (var/n in 1 to 5)
+		Z.burn()
+	check(Z.health < health, "and burn ([health] to [Z.health])")
+	for (var/n in 1 to 300)
+		if (!H.on_fire && !QDELETED(Z))
+			Z.burning_until = world.time + 200
+			Z.maul(H, 1)
+	check(H.on_fire, "whoever a burning one grabs catches fire")
+	H.ExtinguishMob()
+	qdel(Z)
+	var/obj/structure/farming/plant/potato/crop = new(locate(T.x + 3, T.y, 1))
+	outbreak_ripen(crop, 3)
+	check(crop.stage >= crop.readyStageMin, "crops found can be ripe")
+	Z = walker(crop.loc)
+	for (var/n in 1 to 100)
+		if (!QDELETED(crop))
+			Z.trample_plants()
+	check(QDELETED(crop), "the dead trample gardens")
+	qdel(Z)
+
+	// Weather.
+	var/turf/far = locate(T.x + 5, T.y, 1)
+	Z = walker(far, WEST)
+	var/clear = Z.sees_to(H)
+	var/datum/weather_system/S = O.storm(FALSE)
+	check(S && S.radius_x >= 220, "a storm of its own forms")
+	if (S)
+		var/list/forecast = weather_forecast(T)
+		check(forecast["eta"] > 0 && forecast["eta"] < 12000, "it is on its way to people ([forecast["eta"] / 600] minutes)")
+		check(!O.storm(FALSE), "one at a time")
+		S.origin_x = T.x
+		S.origin_y = T.y
+		S.origin_time = world.time
+		S.born = world.time - S.lifetime / 2
+		weather_sample_time = -1
+		say("storm strength [weather_storm_strength(T.x, T.y)]")
+		check(Z.sees_to(H) < clear, "in the rain the dead see less far ([clear] to [Z.sees_to(H)])")
+		check(outbreak_hush(T) < 1, "and hear less")
+		weather_system_end(S)
+	Z.prey = null
+	Z.goal_until = 0
+	outbreak_thunder(T.x - 10, T.y)
+	check(Z.goal_until > world.time, "lightning draws them")
+	qdel(Z)
+
+	// The helicopter, the station and far noises.
+	age(1)
+	O.work_events()
+	check(!O.copter, "there is no helicopter on the first day")
+	age(10)
+	check(findtext(O.station_words(), "Aircraft"), "the station speaks of aircraft")
+	O.work_events()
+	check(O.copter && O.copter_been, "the helicopter comes once")
+	var/obj/effect/outbreak_copter/flying = O.copter
+	if (flying)
+		var/start = get_dist(flying, T)
+		for (var/n in 1 to 80)
+			flying.fly()
+		check(get_dist(flying, T) < 25 && start > 60, "it finds whoever is out of doors ([start] to [get_dist(flying, T)] tiles)")
+		check(H in flying.told, "they are told of it")
+		flying.until = world.time - 1
+		for (var/n in 1 to 20)
+			flying.pick_goal()
+		check(abs(flying.goal_x - flying.x) >= 300, "it leaves")
+		flying.until = world.time - 1000
+		flying.fly()
+		check(!O.copter, "and is gone")
+	var/turf/noise = O.far_noise(H)
+	check(get_dist(noise, T) >= 45, "far noises are far ([get_dist(noise, T)])")
+	age(O.power_day() - 1)
+	check(findtext(O.station_words(), "within two days"), "the station warns of the power cut")
+	age(O.power_day() + 1)
+	check(findtext(O.station_words(), "Power is out"), "and speaks of it after")
+	say(O.station_words())
+	age(50)
+	check(!O.station_words(), "in the end it falls silent")
+
+/// Puts a car nobody has touched on the map, its front right corner on T. Returns one of its parts.
+/datum/outbreak_probe/proc/left_car(kind, turf/T, way)
+	for (var/a in 0 to 1)
+		for (var/b in 0 to outbreak_car_kinds()[kind][2] - 1)
+			. = new /obj/structure/outbreak_car(outbreak_car_tile(T.x, T.y, way, a, b, T.z), list(kind, a, b, way, T.x, T.y))
+
+/// Stands everyone up, unhurt and steady, at T.
+/datum/outbreak_probe/proc/steady(mob/living/human/H, turf/T)
+	H.revive()
+	H.SetWeakened(0)
+	H.confused = 0
+	H.vehicle_hit_at = -100
+	H.vehicle_stagger_until = 0
+	H.forceMove(T)
+	H.update_canmove()
+
+/// People and the dead hit by vehicles.
+/datum/outbreak_probe/proc/hits()
+	var/turf/open = open_ground()
+	streamed_ground.extra_visitors = list(open)
+	settle()
+	for (var/turf/T in block(open.x - 8, open.y - 5, 1, open.x + 30, open.y + 6, 1))
+		streamed_ground.require(T.x, T.y)
+		for (var/obj/thing in T) // any storey
+			if (!istype(thing, /atom/movable/lighting_overlay))
+				qdel(thing)
+		if (istype(T, /turf/floor/beach/water))
+			new /turf/floor/grass(T)
+	var/obj/structure/outbreak_car/P = left_car(1, open, EAST)
+	P.wake()
+	var/obj/structure/vehicleparts/frame/F = outbreak_car_frame(open)
+	var/obj/structure/vehicleparts/axis/A = F.axis
+	A.get_weight()
+	say("a car weighs [A.current_weight], and hits with [A.hit_force()] in first gear")
+	var/turf/hit = locate(open.x + 2, open.y, 1)
+	var/mob/living/human/H = survivor("probehit", hit)
+	var/obj/item/weapon/crowbar/bar = new(H)
+	H.put_in_hands(bar)
+
+	A.currentspeed = 1
+	steady(H, hit)
+	A.hit_body(H, F)
+	var/hurt = H.getBruteLoss()
+	check(!H.weakened && !H.lying && H.confused && H.x == hit.x + 1 && hurt >= 4 && hurt <= 25, "a car at a crawl staggers a person and shoves them on (down [H.weakened], unsteady [H.confused], [H.x - hit.x] tiles, hurt [hurt])")
+	A.hit_body(H, F)
+	check(!H.weakened && H.getBruteLoss() == hurt, "the rest of the car is not another hit")
+	H.vehicle_hit_at = -100
+	A.hit_body(H, F)
+	check(H.weakened && H.lying && !A.in_way(H.loc), "a second hit before they find their feet knocks them over, out of its way (down [H.weakened], at [H.x - open.x],[H.y - open.y])")
+	hurt = H.getBruteLoss()
+	H.vehicle_hit_at = -100
+	H.forceMove(hit)
+	A.hit_body(H, F)
+	check(H.getBruteLoss() - hurt >= 8, "who lies there is run over ([H.getBruteLoss() - hurt])")
+
+	steady(H, hit)
+	H.vehicle_stagger_until = world.time - 1
+	A.hit_body(H, F)
+	check(!H.weakened, "who has found their feet again only staggers")
+
+	A.currentspeed = 3
+	steady(H, hit)
+	A.hit_body(H, F)
+	check(H.weakened && H.stat != DEAD, "a fast car knocks them over at once (hurt [H.getBruteLoss()])")
+
+	A.current_weight = 2500
+	steady(H, hit)
+	A.hit_body(H, F)
+	check(!QDELETED(H) && !QDELETED(bar) && H.weakened && H.wear_suit != "gone" && !A.in_way(H.loc), "a tank leaves a body, and what they carried (hurt [H.getBruteLoss()], [H.stat == DEAD ? "dead" : "alive"])")
+	H.forceMove(hit)
+	bar.forceMove(hit)
+	H.death()
+	A.hit_body(H, F)
+	check(A.clear_way(bar) && !A.in_way(H.loc) && !A.in_way(bar.loc), "a corpse and what lies there are pushed aside")
+	A.get_weight()
+
+	// Really driven, along a wall of them.
+	var/obj/structure/bed/chair/drivers/D = null
+	for (var/obj/structure/vehicleparts/frame/one in A.components)
+		D = D || (locate(/obj/structure/bed/chair/drivers) in one.loc)
+	var/mob/living/human/driver = survivor("probedriver", D.loc)
+	D.buckle_mob(driver)
+	A.ignition = IGNITION_WIRED
+	A.battery_charge = 90
+	A.engine.fueltank.reagents.add_reagent("gasoline", 30)
+	D.wheel.attack_self(driver)
+	steady(H, locate(open.x + 6, open.y, 1))
+	var/list/seen = list()
+	A.currentspeed = 0
+	D.wheel.attack_self(driver)
+	var/until = world.time + 150
+	while (world.time < until && A.x < open.x + 12 && !QDELETED(H))
+		if (H.weakened)
+			seen["down"] = TRUE
+		else if (H.vehicle_stagger_until > world.time)
+			seen["stagger"] = TRUE
+		if (locate(/obj/structure/vehicleparts/frame) in H.loc)
+			seen["aboard"] = TRUE
+		sleep(1)
+	check(seen["stagger"] && !seen["aboard"] && !QDELETED(H), "driven into at a crawl they stagger, and are never taken aboard ([json_encode(seen)], gear [A.currentspeed], car at [A.x - open.x], hurt [H.getBruteLoss()])")
+
+	// A motorcycle.
+	var/mob/living/simple_animal/cow = new /mob/living/simple_animal/cattle/cow(locate(open.x + 20, open.y + 3, 1))
+	var/was = cow.health
+	check(cow.vehicle_blow(1, EAST, A) == "stagger" && cow.health < was, "an animal is shoved and hurt too ([was] to [cow.health])")
+	for (var/who in list("probehit", "probedriver"))
+		outbreak().present -= who
+
+/// Counts the cars on loaded ground, and those of them that are not whole.
+/datum/outbreak_probe/proc/cars_left()
+	var/list/parts = list()
+	var/list/edge = list()
+	for (var/obj/structure/outbreak_car/P in world)
+		var/key = "[P.kind],[P.front_x],[P.front_y],[P.dir]"
+		parts[key]++
+		if (!P.overlays.len)
+			failures += "a car's part has no picture ([key])"
+		for (var/a in 0 to 1)
+			for (var/b in 0 to outbreak_car_kinds()[P.kind][2] - 1)
+				var/turf/T = outbreak_car_tile(P.front_x, P.front_y, P.dir, a, b, P.z)
+				if (!streamed_ground.square_at(T.x, T.y))
+					edge[key] = TRUE
+				else if (!edge[key] && T.density)
+					failures += "a car stands in a wall ([key])"
+	var/broken = 0
+	for (var/key in parts)
+		var/kind = text2num(copytext(key, 1, findtext(key, ",")))
+		if (!edge[key] && parts[key] != 2 * outbreak_car_kinds()[kind][2])
+			broken++
+	return list(parts.len, broken)
+
+/datum/outbreak_probe/proc/cars()
+	var/datum/outbreak/O = outbreak()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	O.dead.still = TRUE
+	daylight(1)
+	// Every kind, every way.
+	var/turf/open = open_ground()
+	streamed_ground.extra_visitors = list(open)
+	settle()
+	clear_around(open, 10)
+	var/built = 0
+	for (var/kind in 1 to outbreak_car_kinds().len)
+		for (var/way in list(NORTH, SOUTH, EAST, WEST))
+			var/obj/structure/vehicleparts/axis/A = outbreak_car_build(kind, open.x, open.y, open.z, way, "#446688")
+			var/obj/structure/bed/chair/drivers/D = null
+			for (var/obj/structure/vehicleparts/frame/F in A.components)
+				D = D || (locate(/obj/structure/bed/chair/drivers) in F.loc)
+			var/what = "[A.name] facing [dir2text(way)]"
+			check(A.dir == way && A.wheels.len == 4 && A.engine?.fueltank && D?.wheel?.control?.axis == A, "[what] is a whole car ([A.wheels.len] wheels, engine [!!A.engine], tank [!!A.engine?.fueltank], wheel [!!D?.wheel])")
+			streamed_ground.note_car(A)
+			check(length(streamed_ground.cars[A]), "[what] can be written down")
+			streamed_ground.take_car(A)
+			built++
+			var/left = 0
+			for (var/turf/T in range(6, open))
+				for (var/obj/thing in T) // any storey
+					if (!istype(thing, /atom/movable/lighting_overlay))
+						left++
+						if (left == 1)
+							say("left behind by [what]: [thing.type]")
+			check(!left, "[what] leaves nothing behind ([left])")
+			clear_around(open, 8)
+			sleep(world.tick_lag)
+	say("[built] cars built")
+
+	// One nobody has touched.
+	var/obj/structure/outbreak_car/P = left_car(1, open, EAST)
+	check(P.overlays.len && P.name != "car", "a car left standing looks like one ([P.name])")
+	var/mob/living/human/H = survivor("probedriver", locate(open.x - 1, open.y - 1, 1), "Tailor")
+	P.attack_hand(H)
+	var/obj/structure/vehicleparts/frame/F = outbreak_car_frame(open)
+	var/obj/structure/vehicleparts/axis/A = F?.axis
+	check(A && !(locate(/obj/structure/outbreak_car) in range(6, open)), "a hand on it makes it a real one")
+	if (!A)
+		return
+	check(A.dir == EAST && A.reg_number && A.doorcode == outbreak_car_code(open.x, open.y), "with a plate and a lock ([A.reg_number])")
+	say("battery [A.battery_charge], fuel [A.engine.fueltank.reagents.total_volume] of [A.engine.fueltank.reagents.maximum_volume], ignition [A.ignition], alarm [A.alarmed], unlocked [F.door_unlocked]")
+	A.ignition = IGNITION_KEY
+	A.battery_charge = 90
+	A.alarmed = FALSE
+	for (var/obj/structure/vehicleparts/movement/W in A.wheels)
+		W.condition = 90
+	check(!A.key_access(H), "it does not start without its key")
+	var/obj/item/weapon/key/K = outbreak_car_key(open.x, open.y, H)
+	check(A.key_access(H), "and does with it")
+	var/obj/item/weapon/key/other = outbreak_car_key(open.x + 9, open.y, H)
+	qdel(K)
+	check(!A.key_access(H), "but not with another car's")
+	qdel(other)
+	// The wires.
+	H.survivor.skills["electrical"] = 200
+	H.survivor.skills["mechanics"] = 200
+	var/tries = 0
+	while (tries < 12 && !A.hotwire(H))
+		tries++
+	check(A.ignition == IGNITION_WIRED && A.key_access(H), "somebody who knows how starts it by its wires ([tries] failed)")
+
+	// The tank.
+	var/obj/item/weapon/reagent_containers/tank = A.engine.fueltank
+	tank.reagents.clear_reagents()
+	tank.reagents.add_reagent("gasoline", 30)
+	var/obj/item/weapon/reagent_containers/glass/barrel/jerrycan/can = new(H.loc)
+	can.reagents.clear_reagents()
+	H.put_in_active_hand(can)
+	var/obj/structure/vehicleparts/frame/at_tank = locate() in get_turf(tank)
+	H.forceMove(get_step(at_tank, SOUTH))
+	H.a_intent = I_HELP
+	outbreak_work_on(can, at_tank, H)
+	check(can.reagents.get_reagent_amount("gasoline") > 25 && tank.reagents.total_volume < 1, "a can empties its tank ([can.reagents.total_volume] in the can, [tank.reagents.total_volume] left)")
+	H.drop_from_inventory(can)
+	qdel(can)
+	tank.reagents.add_reagent("gasoline", 30)
+
+	// Driving it.
+	for (var/turf/T in block(open.x - 6, open.y - 3, 1, open.x + 40, open.y + 4, 1))
+		streamed_ground.require(T.x, T.y)
+		for (var/obj/thing in T) // any storey
+			if (!streamed_ground.aboard[thing] && !istype(thing, /atom/movable/lighting_overlay) && !istype(thing, /obj/structure/vehicleparts) && !(locate(/obj/structure/vehicleparts/frame) in T))
+				qdel(thing)
+		if (istype(T, /turf/floor/beach/water))
+			new /turf/floor/grass(T)
+	var/obj/structure/bed/chair/drivers/D = null
+	for (var/obj/structure/vehicleparts/frame/one in A.components)
+		D = D || (locate(/obj/structure/bed/chair/drivers) in one.loc)
+	H.forceMove(D.loc)
+	D.buckle_mob(H)
+	check(A.driver == H && D.wheel.loc == H, "a survivor sits at the wheel")
+	D.wheel.attack_self(H)
+	check(A.engine.on, "the engine starts")
+	var/list/controls = A.mfd_drive_controls(TANK_STATION_DRIVER)
+	check(("Sound the horn" in controls) && ("Heater on" in controls) && ("Listen to the radio" in controls), "the dashboard has a horn, a heater and a radio")
+	A.dashboard_work(H, "Heater on")
+	check(get_temp(H) == 20, "the heater warms who sits in it ([get_temp(H)])")
+	A.dashboard_work(H, "Listen to the radio")
+	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = walker(locate(open.x + 30, open.y + 6, 1))
+	Z.goal_until = 0
+	A.dashboard_work(H, "Sound the horn")
+	check(Z.goal_until > world.time, "the dead hear the horn")
+	Z.goal_until = 0
+	A.next_engine_noise = 0
+	Z.forceMove(locate(A.x + 6, A.y + 5, 1))
+	A.outbreak_heard()
+	check(Z.goal_until > world.time, "and the engine")
+	qdel(Z)
+	var/turf/was = get_turf(A)
+	var/mob/living/simple_animal/hostile/human/zombie/walker/ahead = walker(locate(open.x + 8, open.y, 1), WEST)
+	var/hull = json_encode(F.w_front)
+	D.wheel.attack_self(H)
+	D.wheel.attack_self(H)
+	var/until = world.time + 150
+	while (world.time < until && A.x < open.x + 14)
+		sleep(1)
+	check(A.x > was.x + 6, "it drives ([A.x - was.x] tiles, gear [A.currentspeed])")
+	check(QDELETED(ahead) || ahead.health < 90, "and hurts the dead it hits ([QDELETED(ahead) ? "killed" : ahead.health])")
+	say("front before [hull], after [json_encode(F.w_front)]")
+	A.currentspeed = 0
+	A.moving = FALSE
+	sleep(20)
+
+	// One of the dead at the glass.
+	var/turf/beside = get_step(get_step(H, NORTH), NORTH)
+	for (var/way in list(NORTH, SOUTH))
+		var/turf/T = get_step(H, way)
+		if (!(locate(/obj/structure/vehicleparts/frame) in T))
+			beside = T
+	Z = walker(beside)
+	check(Z.car_between(H), "the doors of a car keep the dead from who sits in it")
+	var/hurt = H.getBruteLoss()
+	var/smashed = 0
+	for (var/n in 1 to 300)
+		var/obj/structure/vehicleparts/frame/between = Z.car_between(H)
+		if (!between)
+			break
+		smashed++
+		Z.beat_car(between, get_dir(between, Z))
+	check(!Z.car_between(H) && smashed > 1 && H.getBruteLoss() == hurt, "until they break the glass ([smashed] blows)")
+	qdel(Z)
+	A.alarmed = TRUE
+	A.ignition = IGNITION_KEY
+	A.engine.on = FALSE
+	A.break_in()
+	check(A.alarm_ringing(), "its alarm goes off when somebody breaks in")
+	A.ignition = IGNITION_WIRED
+	A.engine.on = TRUE
+	A.ring_alarm()
+	check(!A.alarm_ringing(), "until its engine runs")
+	A.engine.on = FALSE
+	A.battery_charge = 60
+	var/obj/item/weapon/wirecutters/cutters = new(H)
+	for (var/obj/item/weapon/key/one as anything in keys_on(H))
+		qdel(one)
+	A.ignition = IGNITION_KEY
+	A.alarm_until = 0
+	F.alarm_attackby(cutters, H)
+	var/obj/structure/vehicleparts/frame/under = locate() in H.loc
+	H.a_intent = I_HELP
+	H.put_in_any_hand_if_possible(cutters)
+	check(under.alarm_attackby(cutters, H) && !A.alarmed && A.alarm_ringing() && (locate(/obj/item/car_alarm) in H.contents + H.loc.contents), "it is cut out from inside, and rings when a thief does it (out [!A.alarmed], ringing [A.alarm_until - world.time], key [A.key_access(H)], battery [A.battery_charge])")
+	var/obj/item/car_alarm/spare = locate() in H.contents + H.loc.contents
+	A.alarm_until = 0
+	check(under.alarm_attackby(spare, H) && A.alarmed && QDELETED(spare), "and wired in again")
+	A.alarmed = FALSE
+	A.ignition = IGNITION_WIRED
+
+	// The ground goes and comes back.
+	D.wheel.secondary_attack_self(H)
+	A.engine.on = FALSE
+	D.user_unbuckle_mob(H)
+	if (H.buckled)
+		D.unbuckle_mob()
+	H.forceMove(locate(open.x, open.y + 8, 1))
+	O.present -= "probedriver"
+	qdel(H)
+	var/turf/boot = null
+	for (var/obj/structure/vehicleparts/frame/one in A.components)
+		if (locate(/obj/structure/table/carboot) in one.loc)
+			boot = one.loc
+	new /obj/item/weapon/wrench(boot || get_turf(A))
+	var/list/facts = list(A.x, A.y, A.dir, A.reg_number, A.doorcode, A.ignition, round(A.battery_charge), round(tank.reagents.total_volume, 0.1), A.components.len, A.wheels.len, A.color)
+	var/list/walls = list()
+	for (var/obj/structure/vehicleparts/frame/one in A.components)
+		walls += json_encode(list(one.x, one.y, one.door_unlocked, one.w_front, one.w_back, one.w_left, one.w_right))
+	var/turf/stood = get_turf(A)
+	check(empty(), "its ground unloads")
+	A = null
+	for (var/obj/structure/vehicleparts/part in world)
+		if (QDELETED(part))
+			continue
+		failures += "a part of it is still there ([part.type] at [part.x],[part.y],[part.z] in [part.loc?.type], [QDELETED(part)], it stood at [stood.x],[stood.y])"
+		break
+	streamed_ground.extra_visitors = list(stood)
+	settle()
+	F = outbreak_car_frame(stood)
+	A = F?.axis
+	check(A, "and brings it back")
+	if (A)
+		tank = A.engine?.fueltank
+		var/list/now = list(A.x, A.y, A.dir, A.reg_number, A.doorcode, A.ignition, round(A.battery_charge), round(tank?.reagents?.total_volume, 0.1), A.components.len, A.wheels.len, A.color)
+		check(json_encode(now) == json_encode(facts), "as it was ([json_encode(facts)] and [json_encode(now)])")
+		var/list/walls_now = list()
+		for (var/obj/structure/vehicleparts/frame/one in A.components)
+			walls_now += json_encode(list(one.x, one.y, one.door_unlocked, one.w_front, one.w_back, one.w_left, one.w_right))
+		check(length(walls - walls_now) == 0, "with its broken glass ([walls.len - length(walls & walls_now)] frames differ)")
+		check(locate(/obj/item/weapon/wrench) in range(4, stood), "and what lay in it")
+		H = survivor("probeagain", stood)
+		check(A.key_access(H), "and still starts without a key")
+		O.present -= "probeagain"
+		qdel(H)
+
+	// The county's own.
+	empty()
+	var/datum/outbreak_cell/C = county.middle_towns(1)[1]
+	var/total = 0
+	var/bad = 0
+	for (var/spot in 1 to 5)
+		var/list/at = list(list(C.x, C.y), list(C.x1 + 60, C.y1 + 90), list(C.x2 - 70, C.y2 - 60), list(C.x1 + 80, C.y2 - 80), list(C.x2 + 60, C.y))[spot]
+		streamed_ground.extra_visitors = list(locate(at[1], at[2], 1))
+		settle()
+		var/list/found = cars_left()
+		say("cars about [at[1]],[at[2]]: [found[1]], [found[2]] not whole")
+		total += found[1]
+		bad += found[2]
+		check(!print_changed(), "ground with cars is as it was made")
+		empty()
+	check(total >= 12 && !bad, "cars stand about the county ([total]), all whole")
+	// Its highways: how much of them is open.
+	var/open_road = 0
+	var/road_tiles = 0
+	var/list/road = C.roads[1]
+	var/along = road[5]
+	for (var/at in (along ? road[1] : road[2]) to (along ? road[3] : road[4]) step 1)
+		var/x = along ? at : road[1] + 2
+		var/y = along ? road[2] + 2 : at
+		if (x < 1 || y < 1 || x > world.maxx || y > world.maxy || (C.x1 && x >= C.x1 && x <= C.x2 && y >= C.y1 && y <= C.y2))
+			continue
+		var/datum/ground_square/S = new(round((x - 1) / GROUND_SQUARE), round((y - 1) / GROUND_SQUARE))
+		county.turn_to(S)
+		var/index = (y - county.bottom - 1) * GROUND_SQUARE + x - county.left
+		road_tiles++
+		if (county.here.cars["[index]"] || county.here.props[index])
+			continue
+		open_road++
+	say("the middle of a highway: [open_road] of [road_tiles] tiles open")
+	check(road_tiles > 40 && open_road > road_tiles * 0.93, "one can drive down the middle of a highway")
+
+/// Asks whoever runs this for a picture of the client's window.
+/datum/outbreak_probe/proc/picture(name)
+	sleep(30)
+	text2file("now", "want_[name]")
+	var/until = REALTIMEOFDAY + 600
+	while (!fexists("got_[name]") && REALTIMEOFDAY < until)
+		sleep(2)
+
+/// Waits for a client, for the parts that need one. Returns it, or null.
+/datum/outbreak_probe/proc/viewer()
+	text2file("ready", "ready.txt")
+	outbreak().dead.still = TRUE
+	var/until = REALTIMEOFDAY + 2400
+	while (!clients.len && REALTIMEOFDAY < until)
+		sleep(5)
+	check(clients.len, "a client joined")
+	sleep(80)
+	daylight(1)
+	return clients.len ? clients[1] : null
+
+/// Turns the tilted view of H to bearing and waits for it.
+/datum/outbreak_probe/proc/turn_view(mob/living/human/H, bearing)
+	var/datum/free_view/V = H.client.free_view_get()
+	V.held = 0
+	V.turn_to(bearing, 60)
+	sleep(35)
+
+/// For a real client to look at (docs/outbreak.md): cars in the 2.5D view, untouched, real and with somebody in them.
+/datum/outbreak_probe/proc/look_cars()
+	var/client/player = viewer()
+	if (!player)
+		return
+	var/turf/open = open_ground()
+	streamed_ground.extra_visitors = list(open)
+	settle()
+	clear_around(open, 14)
+	var/mob/living/human/H = survivor("probelook", open)
+	H.key = player.key
+	streamed_ground.extra_visitors = list()
+	left_car(1, locate(open.x - 8, open.y + 4, 1), NORTH)
+	left_car(2, locate(open.x - 4, open.y + 4, 1), SOUTH)
+	left_car(4, locate(open.x + 6, open.y + 4, 1), EAST)
+	var/obj/structure/outbreak_car/P = left_car(5, locate(open.x + 8, open.y - 1, 1), EAST)
+	P.wake()
+	P = left_car(6, locate(open.x - 3, open.y - 4, 1), EAST)
+	P.wake()
+	walker(locate(open.x + 2, open.y + 2, 1))
+	walker(locate(open.x + 6, open.y - 3, 1))
+	sleep(20)
+	for (var/obj/structure/vehicleparts/frame/F in range(10, open))
+		say("[F.axis?.name] [F.x-open.x],[F.y-open.y] roof [F.roof?.icon_state] over [F.override_roof_icon] no [F.noroof] w [F.w_front[1]]|[F.w_back[1]]|[F.w_left[1]]|[F.w_right[1]] wheel [!!F.mwheel]")
+	picture("flat")
+	H.client.tilt_view(TRUE)
+	for (var/bearing in list(0, 40, 130, 250))
+		turn_view(H, bearing)
+		picture("b[bearing]")
+	var/obj/structure/vehicleparts/frame/F = outbreak_car_frame(locate(open.x - 4, open.y - 4, 1))
+	for (var/obj/structure/vehicleparts/frame/one in F.axis.components)
+		var/obj/structure/bed/chair/drivers/D = locate() in one.loc
+		if (D)
+			H.forceMove(D.loc)
+			D.buckle_mob(H)
+	turn_view(H, 0)
+	picture("seated")
+	turn_view(H, 40)
+	picture("seated40")
+
+/// For a real client to look at (docs/outbreak.md): a street, a house, a highway and the dead, tilted.
+/datum/outbreak_probe/proc/look()
+	var/datum/outbreak/O = outbreak()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	var/client/player = viewer()
+	if (!player)
+		return
+	// The drive of a house with a car on it.
+	var/datum/outbreak_cell/C = county.middle_towns(1)[1]
+	var/turf/drive = null
+	for (var/column in 1 to C.columns.len - 1)
+		for (var/row in 1 to C.rows.len - 1)
+			if (drive || county.planned_district(C, column, row) != "residential" || county.district_at(C, column, row) == "country")
+				continue
+			var/datum/zombie_city_generator/block/G = county.block_plan(C, column, row)
+			if (G.parked.len)
+				var/list/corner = G.parked[1]
+				drive = locate(C.columns[column][1] + C.columns[column][2] + corner[1] - 1, C.rows[row][1] + C.rows[row][2] + corner[2] - 1, 1)
+	streamed_ground.extra_visitors = list(drive)
+	settle(3000)
+	var/turf/stand = null
+	for (var/turf/T in range(3, drive))
+		if (!O.turf_blocked(T) && !istype(get_area(T), /area/caribbean/outbreak/indoors))
+			stand = T
+	var/mob/living/human/H = survivor("probelook", stand)
+	H.key = player.key
+	streamed_ground.extra_visitors = list()
+	sleep(50)
+	say("the client has a body at [H.x],[H.y] ([!!H.client])")
+	for (var/n in 1 to 5)
+		walker(locate(H.x - 6 + n * 2, H.y - 3 - n % 2, 1), pick(NORTH, SOUTH, EAST, WEST))
+	picture("flat")
+	H.client.tilt_view(TRUE)
+	picture("tilted")
+	turn_view(H, 45)
+	picture("turned")
+	turn_view(H, 0)
+	// In a house.
+	for (var/turf/T in range(14, H))
+		if (istype(get_area(T), /area/caribbean/outbreak/indoors) && !O.turf_blocked(T) && !T.density)
+			H.forceMove(T)
+			break
+	picture("inside")
+	// A highway, and the middle of town.
+	var/list/road = C.roads[1]
+	H.forceMove(locate(round((road[1] + road[3]) / 2), round((road[2] + road[4]) / 2), 1))
+	sleep(50)
+	settle()
+	picture("highway")
+	H.forceMove(locate(C.x, C.y, 1))
+	sleep(50)
+	settle()
+	picture("town")
+	daylight(0.25)
+	picture("night")
+
+/// Returns a spot on a street with houses in town C, as list(x, y), or null.
+/datum/ground_source/outbreak/proc/homes_near(datum/outbreak_cell/C)
+	for (var/column in 2 to C.columns.len - 2)
+		for (var/row in 2 to C.rows.len - 2)
+			if (district_at(C, column, row) == "residential" && !C.specials["[column],[row]"])
+				return list(round((C.columns[column][1] + C.columns[column + 1][1]) / 2), C.rows[row][1] + 1)
+
+/// For a real client to look at (docs/outbreak.md): houses, tilted, from outside and inside, and car wrecks.
+/datum/outbreak_probe/proc/look_walls()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	var/client/player = viewer()
+	if (!player)
+		return
+	var/datum/outbreak_cell/C = county.middle_towns(1)[1]
+	var/turf/open = null
+	streamed_ground.extra_visitors = list(locate(C.x, C.y, 1))
+	settle(3000)
+	// Before a wall with windows that faces the viewer.
+	for (var/obj/structure/window/W in range(30, locate(C.x, C.y, 1)))
+		var/turf/S = locate(W.x, W.y - 3, 1)
+		if (S && !outbreak().turf_blocked(S) && !istype(get_area(S), /area/caribbean/outbreak/indoors) && istype(get_area(locate(W.x, W.y + 1, 1)), /area/caribbean/outbreak/indoors))
+			open = S
+			break
+	var/mob/living/human/H = survivor("probelook", open)
+	H.key = player.key
+	streamed_ground.extra_visitors = list()
+	sleep(50)
+	check(H.client.view_squash != 1, "a survivor starts in the tilted view")
+	H.client.tilt_view_verb()
+	sleep(20)
+	check(H.client.view_squash == 1, "and can turn it off")
+	picture("w_flat")
+	H.client.tilt_view(TRUE)
+	for (var/bearing in list(0, 45, 90))
+		turn_view(H, bearing)
+		picture("w[bearing]")
+	// In the largest room nearby.
+	var/turf/best = null
+	var/most = 0
+	for (var/turf/T in range(16, H))
+		if (!istype(get_area(T), /area/caribbean/outbreak/indoors) || outbreak().turf_blocked(T) || T.density)
+			continue
+		var/open_round = 0
+		for (var/turf/N in range(2, T))
+			open_round += !N.density && !outbreak().turf_blocked(N)
+		if (open_round > most)
+			most = open_round
+			best = T
+	if (best)
+		H.forceMove(best)
+	turn_view(H, 0)
+	picture("w_in")
+	turn_view(H, 45)
+	picture("w_in45")
+	// A street of houses, and a wreck of each kind.
+	var/list/homes = county.homes_near(C)
+	if (length(homes))
+		H.forceMove(locate(homes[1], homes[2], 1))
+		streamed_ground.extra_visitors = list()
+		settle(1500)
+		sleep(30)
+	turn_view(H, 0)
+	picture("w_homes")
+	turn_view(H, 45)
+	var/n = 0
+	for (var/kind in list(/obj/structure/props/car_wreck, /obj/structure/props/car_wreck/alt, /obj/structure/props/car_wreck/vertical, /obj/structure/props/car_wreck/van, /obj/structure/props/car_wreck/van/alt, /obj/structure/props/car_wreck/truck))
+		new kind(locate(H.x - 8 + (n % 3) * 5, H.y - 5 + round(n / 3) * 4, 1))
+		n++
+	walker(locate(H.x + 1, H.y - 2, 1), SOUTH)
+	picture("w_wrecks45")
+	turn_view(H, 0)
+	picture("w_wrecks")
+	turn_view(H, 200)
+	picture("w_wrecks200")

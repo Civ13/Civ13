@@ -183,7 +183,7 @@ var/global/list/agent_characters = list()
 	var/worker_seen = (worker in player_binding_owners)
 	autospawns[worker] = TRUE
 	player_binding_owners[worker] = FALSE
-	if (words.len != 5 || !shard_id_valid(words[3]) || !persistence_owner_valid(words[4]) || ckey(words[4]) != words[4])
+	if (words.len != 5 || !region_id_valid(words[3]) || !persistence_owner_valid(words[4]) || ckey(words[4]) != words[4])
 		return FALSE
 	var/slot = text2num(words[5])
 	if (!(slot in 1 to character_slots_max) || "[slot]" != words[5])
@@ -213,7 +213,7 @@ var/global/list/agent_characters = list()
 	var/worker_seen = (worker in managed_sessions)
 	managed_sessions[worker] = FALSE
 	autospawns[worker] = TRUE
-	if (words.len != 5 || !shard_id_valid(words[3]) || !is_managed_player_account("managed@[words[4]]"))
+	if (words.len != 5 || !region_id_valid(words[3]) || !is_managed_player_account("managed@[words[4]]"))
 		return FALSE
 	var/slot = text2num(words[5])
 	if (!(slot in 1 to character_slots_max) || "[slot]" != words[5])

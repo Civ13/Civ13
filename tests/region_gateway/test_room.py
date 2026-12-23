@@ -26,6 +26,7 @@ HELPERS = (ROOT / "code/game/mob/living/carbon/human/human_helpers.dm").read_tex
 PAINTING = (PERSISTENCE / "region_gateway_room_painting.dm").read_text()
 WAKE = (PERSISTENCE / "region_gateway_wake.dm").read_text()
 SHARD = (PERSISTENCE / "shard_group.dm").read_text()
+DIRECTORY = (ROOT / "core/core/modules/regions/region_directory.dm").read_text()
 
 
 def proc(source, name):
@@ -263,10 +264,14 @@ class CartographersRoom(unittest.TestCase):
 
     def test_wake_panel_follows_the_wake_and_offers_retry_only_on_failure(self):
         self.assertIn("code\\modules\\persistence\\region_gateway_wake.dm", DME)
-        self.assertIn('wake_panel(notify, id, "failed"', proc(SHARD, "/datum/shard_group/proc/wake_peer("))
-        self.assertIn('wake_panel(notify, id, "waking"', proc(SHARD, "/datum/shard_group/proc/await_peer("))
-        self.assertIn('wake_panel(notify, id, "ready"', proc(SHARD, "/datum/shard_group/proc/ready_notice("))
-        self.assertIn("istype(notify, /mob/new_player)", proc(SHARD, "/datum/shard_group/proc/wake_panel("))
+        # The shared core tells each step of a wake; Civ13 also shows it on the lobby's panel.
+        wake = proc(DIRECTORY, "/datum/region_directory/proc/wake_peer(")
+        for phase in ("waking", "ready", "failed"):
+            self.assertIn(f'wake_told(notify, id, "{phase}"', wake)
+        self.assertIn('wake_told(notify, id, "waking"', proc(DIRECTORY, "/datum/region_directory/proc/await_peer("))
+        told = proc(SHARD, "/datum/shard_group/wake_told(")
+        self.assertIn("istype(notify, /mob/new_player)", told)
+        self.assertIn("region_gateway_wake_panel(notify, region_name(id), phase, line)", told)
         self.assertIn('"sending"', GATE)
         # An awake land opens no panel around link() (Val, 2026-12-02).
         awake = GATE.index('var/awake = peer && peer["state"] == "UP"')

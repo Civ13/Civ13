@@ -30,7 +30,7 @@ class CrewLogContract(unittest.TestCase):
         self.assertFalse(permitted('Pirate Captain',human=False))
 
     def test_role_client_and_physical_admission_precede_roster_collection(self):
-        for marker in ('!can_read_crew_log(user) || !user.client','default_state.can_use_topic(src, user) != STATUS_INTERACTIVE','var/list/data = crew_log_data()'):
+        for marker in ('!can_read_crew_log(user) || !nano_viewer_present(user)','default_state.can_use_topic(src, user) != STATUS_INTERACTIVE','var/list/data = crew_log_data()'):
             self.assertIn(marker,OPEN)
         self.assertLess(OPEN.index('!can_read_crew_log(user)'),OPEN.index('var/list/data = crew_log_data()'))
         self.assertLess(OPEN.index('default_state.can_use_topic'),OPEN.index('var/list/data = crew_log_data()'))

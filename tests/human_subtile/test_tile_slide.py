@@ -201,8 +201,29 @@ class TileSlideContracts(unittest.TestCase):
         self.assertIn('L.knockback_drawn(old_loc)', trench)
         # Move and knockback_drawn can both report one forced step: slide it once.
         self.assertIn('if (human_tile_slide_turf == loc && human_tile_slide_start == world.time)\n\t\treturn', slide)
+        icons_src = (ROOT / 'code/game/mob/living/carbon/human/update_icons.dm').read_text(encoding='utf-8')
+        full = icons_src[icons_src.index('/mob/living/human/update_icons()'):]
+        full = full[:full.index('\n/', 1)]
+        self.assertIn('human_tile_slide_redraw()', full)
         # A heavy thrown spear staggers the target one tile with throw_at(range 1).
         self.assertIn('riding || (throwing && range > 1))', slide)
+
+    def test_shoved_objects_slide(self):
+        # A loose crate that was walked into, rammed or hit by a throw hopped a
+        # whole tile in one frame (all modes video, 2026-12-22).
+        slide = (ROOT / 'code/game/mob/living/carbon/human/subtile_movement.dm').read_text(encoding='utf-8')
+        shove = slide[slide.index('/proc/shove_step('):]
+        shove = shove[:shove.index('\n/', 1)]
+        self.assertIn('. = step(AM, direction)', shove)
+        self.assertIn('by.human_tile_drag_slide(AM, from, HUMAN_TILE_PUSH_SLIDE)', shove)
+        self.assertIn('tile_slide_draw(AM, ', shove)
+        for path, call in (
+            ('code/game/mob/living/living.dm', 'shove_step(AM, t, src)'),
+            ('code/game/mob/living/carbon/human/sprint.dm', 'if (shove_step(O, dir, src))'),
+            ('code/game/atoms_movable.dm', 'shove_step(O, last_move)'),
+            ('code/game/objects/structures/window.dm', 'shove_step(src, get_dir(AM, src))'),
+        ):
+            self.assertIn(call, (ROOT / path).read_text(encoding='utf-8'), path)
 
     def test_one_slide_per_tick(self):
         # Two animate() calls on one body in a tick: Dream Seeker drew the first
@@ -213,6 +234,24 @@ class TileSlideContracts(unittest.TestCase):
         flush = flush[:flush.index('\n/', 1)]
         self.assertIn('animate(H, pixel_w = 0, pixel_z = 0, time = H.human_tile_slide_pending_time, flags = H.human_tile_slide_pending_flags)', flush)
         self.assertIn('/world/Tick()\n\thuman_tile_slides_flush()', slide)
+        # A lunge in the same tick is drawn after the slide; a lag a little over
+        # the limit is capped, not dropped (Sekigahara trace).
+        self.assertIn('H.attack_lunge_draw(H.human_tile_lunge_x, H.human_tile_lunge_y)', flush)
+        self.assertIn('lag_x = clamp(lag_x, -HUMAN_TILE_SLIDE_MAX, HUMAN_TILE_SLIDE_MAX)', slide)
+
+    def test_a_dance_step_is_slid_once(self):
+        # A dancer's step is drawn by stride() alone: Move() sliding it as well
+        # drew every step from two tiles back.
+        moves = (ROOT / 'code/game/mob/living/carbon/human/dance_moves.dm').read_text(encoding='utf-8')
+        stride = moves[moves.index('/obj/effect/dance_rig/proc/stride('):]
+        stride = stride[:stride.index('\n/', 1)]
+        step = stride.index('\tstep(dancer')
+        self.assertLess(stride.index('dancer.human_tile_walking_step = TRUE'), step)
+        self.assertLess(step, stride.index('dancer.human_tile_walking_step = FALSE'))
+        self.assertLess(stride.index('dancer.human_tile_walking_step = FALSE'), stride.index('human_tile_step_slide('))
+        dancing = (ROOT / 'code/game/mob/living/carbon/human/dancing.dm').read_text(encoding='utf-8')
+        perform = dancing[dancing.index('/obj/effect/dance_rig/proc/dance_on('):]
+        self.assertLess(perform.index('dancer.human_tile_slide_claim()'), perform.index('perform(dance_routine()'))
 
     def test_old_slide_stalls_between_steps(self):
         steps = frame_steps(drawn_track(2.3, 30, carry=False))

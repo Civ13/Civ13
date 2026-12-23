@@ -39,7 +39,7 @@ var/datum/shard_group/shard_group = new
 		spawn(0)
 			persistence_restart.busy = TRUE
 	// Exercise an actual yield; only the duration is adapted for determinism.
-	sleep(max(1, delay))
+	sleep(clamp(delay, 1, 10))
 var/checks = 0
 var/failures = 0
 /map_storage
@@ -233,6 +233,15 @@ var/fixture_effects_stuck = FALSE
 		world.Reboot(0)
 		sleep(3)
 		check(native_calls == before + 1 && ordinary_calls == 1, "ordinary reboot adapter did not exercise deferred shutdown")
+		streamed_ground = new
+		streamed_ground.refusals = 1
+		before = native_calls
+		world.Reboot(0)
+		sleep(5)
+		check(native_calls == before && !streamed_ground.refusals, "ordinary reboot did not wait for ground the disk refused")
+		sleep(10)
+		check(native_calls == before + 1, "ordinary reboot did not go on once the ground was written")
+		streamed_ground = null
 		// Explosion work during the save: wait for it to settle and save again.
 		T = new_transaction()
 		T.effects_poll_interval = 1

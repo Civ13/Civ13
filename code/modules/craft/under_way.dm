@@ -114,6 +114,7 @@
 
 /// Sets the craft's speed within its allowed range and starts or stops sailing to match.
 /datum/craft/proc/set_speed(new_speed)
+	var/was = speed
 	fit_drives()
 	speed = clamp(new_speed, VESSEL_SPEED_STOP, max_speed())
 	// Backing her is never faster than slow ahead's pace, and all stop ends it (naval/hull_astern.dm).
@@ -125,6 +126,8 @@
 		start_sailing()
 	else if (speed <= 0)
 		stop_sailing()
+		if (was > 0)
+			steerage_cue() // naval/course_reckoning.dm
 	show_drives()
 
 /// Drops or raises the craft's anchor. Starts sailing again when raised with speed set.

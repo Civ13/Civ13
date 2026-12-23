@@ -308,6 +308,7 @@ var/global/list/craft_glide_holder = null
 // After do_move(): moved maps each thing carried to the tile it left.
 /// Starts the smooth glide of the moved atoms from their old turfs for one vehicle step.
 /obj/structure/vehicleparts/axis/proc/glide_step(list/moved)
+	free_view_carried_things(moved) // free_view/carried.dm
 	var/time = glide_step_time()
 	if (time <= world.tick_lag)
 		glide_give_back(glide_was, null)

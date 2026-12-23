@@ -265,6 +265,8 @@
 	var/own_claim = expedition_personal_claim_option(expedition_personal_claimant(H))
 	if (own_claim)
 		options.Insert(2, own_claim)
+	// Over the sea edges to another land, the helm steering (voyage_plan.dm).
+	options.Insert(2, voyage_plan_orders())
 	// A refit to a draught at a berth (berth_refit.dm).
 	options += refit_options(H)
 	var/best = craft.max_speed()
@@ -379,6 +381,8 @@
 	if (choice == "Sail over the horizon")
 		sea_edge_continue(H)
 		return
+	if (voyage_plan_order(H, choice))
+		return
 	if (choice == "Settle this land")
 		settle_menu(H)
 		return
@@ -423,6 +427,8 @@
 			if (!craft.go_astern())
 				to_chat(H, SPAN_WARNING("She cannot go astern: [craft.last_refusal]."))
 				return
+			// A passage is sailed ahead (sea_passage.dm).
+			craft.passage?.finish(null)
 		if ("Weigh anchor", "Weigh anchor with a shanty")
 			// Her crew heave her anchors up (hull_capstan.dm).
 			if (!weigh_anchor(H, choice == "Weigh anchor with a shanty") || !craft)

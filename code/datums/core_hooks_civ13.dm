@@ -14,13 +14,21 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 	discord_link_type = /datum/discord_link/civ13
 	discord_tickets_type = /datum/discord_tickets/civ13
 	discord_voice_type = /datum/discord_voice/civ13
+	player_help_type = /datum/player_help/civ13
+	region_directory_type = /datum/shard_group
 	return TRUE
 
 /datum/core_hooks/civ13/world_id()
 	return game_id || "w"
 
 /datum/core_hooks/civ13/log_core(message)
+	if (!diary) // the region group reads its settings before the logs are open
+		world.log << message
+		return
 	log_game(message)
+
+/datum/core_hooks/civ13/tell(target, message)
+	to_chat(target, SPAN_NOTICE(message))
 
 /datum/core_hooks/civ13/caught_error(exception/E, where)
 	if (!istype(E))
@@ -46,7 +54,9 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 	return core_http_request(RUSTG_HTTP_METHOD_POST, url, body, headers)
 
 /datum/core_hooks/civ13/http_get(url, list/headers)
-	return core_http_request(RUSTG_HTTP_METHOD_GET, url, "", headers)
+	// Each helper counts on its own, so one that hangs never holds up the others.
+	var/list/parts = splittext(url, "/")
+	return core_http_request(RUSTG_HTTP_METHOD_GET, url, "", headers, service = parts.len > 2 ? parts[3] : "other")
 
 // Requests given up on that rust_g still holds, by service. Past the limit nothing new is sent to that
 // service until one ends; a service that hangs never holds up the others.

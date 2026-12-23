@@ -278,6 +278,16 @@
 		want = across ? (now < goal ? EAST : WEST) : (now < goal ? NORTH : SOUTH)
 	autopilot_turn(want)
 
+// The autopilot holds the planned track out over the sea: a tile or two off it
+// at the edge must not carry her past an island land.
+/// Returns the fraction along edge side she leaves at: the planned one when the autopilot brought her there, else along, where she is.
+/obj/structure/vehicleparts/axis/aircraft/proc/flight_plan_along(side, along)
+	var/length = side == "north" || side == "south" ? world.maxx : world.maxy
+	for (var/list/L in flight_plan ? flight_plan["legs"] : null)
+		if (L[1] == flight_plan_here())
+			return L[2] == side && abs(L[3] - along) * (length - 1) <= AUTOPILOT_LEAD + 4 ? L[3] : along
+	return along
+
 // Once a second: a plan stopped at the edge turns away and hands back, rather
 // than stall there.
 /// Turns the aircraft back from an edge the flight plan could not cross.
@@ -306,7 +316,8 @@
 	return islist(S) ? S : list(FLIGHT_PLAN_LAND_GUESS, FLIGHT_PLAN_LAND_GUESS)
 
 // The fractions along an edge worth trying: the middle of each stretch it
-// links to, and a spread along it for the oceans a land is set inside.
+// links to, the middle of each island in the ocean over it, and a spread
+// along it for the oceans a land is set inside.
 /// Returns the fractions along side of region id that a plan tries.
 /proc/flight_plan_samples(id, side)
 	. = list()
@@ -316,6 +327,13 @@
 		for (var/dest in stretches)
 			var/list/S = stretches[dest]
 			. |= round((S[1] + S[2]) / 2, 0.001)
+			var/list/O = world_oceans[dest]
+			var/list/islands = islist(O) ? world_insets[dest] : null
+			for (var/land in islands)
+				var/list/X = islands[land]
+				var/across = side == "east" || side == "west"
+				var/middle = across ? (X[2] + X[4]) / 2 : (X[1] + X[3]) / 2
+				. |= round(S[1] + (S[2] - S[1]) * (middle - 1) / (O[across ? 2 : 1] - 1), 0.001)
 	for (var/f = 0.1, f < 1, f += 0.2)
 		. |= round(f, 0.001)
 

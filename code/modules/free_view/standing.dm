@@ -72,6 +72,7 @@
 		/obj/structure/multiz,
 		/obj/structure/murder_hole,
 		/obj/structure/optable,
+		/obj/structure/outbreak_car,
 		/obj/structure/orbit_pod,
 		/obj/structure/orbit_truss,
 		/obj/structure/pelt_rug,
@@ -112,9 +113,12 @@
 	return list(
 		/obj/effect/bee_swarm,
 		/obj/effect/effect,
+		/obj/effect/expl_particles,
+		/obj/effect/explosion,
 		/obj/effect/falling_paper,
 		/obj/effect/fire,
 		/obj/effect/fire_smoke,
+		/obj/effect/sparks,
 		/obj/structure/bed/chair,
 		/obj/structure/vehicleparts/shipwheel)
 

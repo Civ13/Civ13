@@ -42,6 +42,7 @@
 	LAZY_VAR(/obj/structure/emergency_lights, lights)
 
 	New()
+		LAZYSET(vehicle_frames, src, TRUE)
 		..()
 		walls = new()
 		roof = image(icon=icon, loc=src, icon_state="roof_steel[rand(1,4)]", layer=8)
@@ -222,8 +223,12 @@
 	return FALSE
 
 /obj/structure/vehicleparts/frame/CanPass(atom/movable/mover, turf/target, height=0, air_group=0)
-	if (mover)
-		switch(mover.dir)
+	return mover ? entry_open(mover.dir) : FALSE
+
+/// TRUE when nothing on this frame stops someone who steps onto it heading way. Route planners ask this, since whoever they plan for may face elsewhere now.
+/obj/structure/vehicleparts/frame/proc/entry_open(way)
+	if (way)
+		switch(way)
 			if (NORTH)
 				switch(dir)
 					if (NORTH)
@@ -605,7 +610,9 @@
 		if (prob(10))
 			Destroy()
 	update_icon()
+
 /obj/structure/vehicleparts/frame/Destroy()
+	LAZYREMOVE(vehicle_frames, src)
 	detach_deck_wiring(get_turf(src))
 	if (!broken)
 		visible_message("<span class='danger'>The frame gets wrecked!</span>")

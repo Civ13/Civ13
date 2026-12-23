@@ -280,7 +280,7 @@ class LandStageSourceTests(unittest.TestCase):
         self.assertIn('/datum/admins/proc/land_status,', read('code/modules/admin/admin_verbs.dm'))
 
     def test_the_poll_loop_refreshes_and_the_panel_shows_the_stage(self):
-        loop = self.group[self.group.index('/datum/shard_group/proc/start_polling()'):]
+        loop = self.group[self.group.index('/datum/shard_group/polled()'):]
         loop = loop[:loop.index('/datum/shard_group/proc/start_saving()')]
         self.assertIn('land_stages_refresh_due()', loop)
         panel = self.group[self.group.index('/datum/shard_group/proc/panel_html('):]
@@ -295,7 +295,7 @@ class LandStageSourceTests(unittest.TestCase):
         self.assertIn('"admin" = M.ckey', verb)
 
     def test_the_poll_loop_samples_population_and_suggestions_only_inform(self):
-        loop = self.group[self.group.index('/datum/shard_group/proc/start_polling()'):]
+        loop = self.group[self.group.index('/datum/shard_group/polled()'):]
         self.assertIn('land_sample_post()', loop[:loop.index('/datum/shard_group/proc/start_saving()')])
         tell = self.land[self.land.index('/proc/land_suggestions_tell()'):]
         tell = tell[:tell.index('/proc/land_sample_post()')]

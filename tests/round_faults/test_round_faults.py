@@ -42,13 +42,28 @@ class RoundFaultsTest(unittest.TestCase):
     def test_dance_masks_are_made_once(self):
         # A hundred dancers made 4,000 masks a second, and after half a minute the
         # engine refused to make any icon at all ("failed to add new icon cache entry").
-        source = (ROOT / 'code/game/mob/living/carbon/human/dancing.dm').read_text(encoding='utf-8')
-        kept = source.split('/proc/dance_cuts(')[1].split('\n/')[0]
-        self.assertRegex(kept, r'if \(dance_cuts_kept\[key\]\)\s+return dance_cuts_kept\[key\]')
-        self.assertIn('dance_cuts_kept[key] = cuts', kept)
-        cut = source.split('/obj/effect/dance_rig/proc/cut()')[1].split('\n/')[0]
-        self.assertIn('dance_cuts(', cut)
+        source = (ROOT / 'core/core/modules/limbs/limb_rig.dm').read_text(encoding='utf-8')
+        kept = source.split('/obj/effect/limb_rig/proc/cuts_for(')[1].split('\n/')[0]
+        self.assertRegex(kept, r'if \(limb_cuts_kept\[key\]\)\s+return limb_cuts_kept\[key\]')
+        self.assertIn('limb_cuts_kept[key] = cuts', kept)
+        cut = source.split('/obj/effect/limb_rig/proc/cut()')[1].split('\n/')[0]
+        self.assertIn('cuts_for(', cut)
         self.assertNotRegex(cut, r"\bicon\(")
+
+    def test_vehicle_parts_are_known(self):
+        # Roofs and turrets are looked up in these lists, so a part that is not in them is never drawn.
+        for path, kind, known in (('machinery/modular_vehicles/frame.dm', '/obj/structure/vehicleparts/frame', 'vehicle_frames'),
+                                  ('siege/turret.dm', '/obj/structure/turret', 'vehicle_turrets')):
+            source = (ROOT / 'code/modules/1713' / path).read_text(encoding='utf-8')
+            self.assertIn(f'LAZYSET({known}, src, TRUE)', re.split(rf'\n(?:{kind}/|\t)New\(\)', source)[1].split('\n\n')[0])
+            self.assertIn(f'LAZYREMOVE({known}, src)', source.split(f'\n{kind}/Destroy()')[1].split('\n/')[0])
+        mosaics = (ROOT / 'code/modules/1713/mosaics.dm').read_text(encoding='utf-8')
+        self.assertIn('mosaics_laid = TRUE', mosaics.split('\n/obj/structure/mosaic_floor/New()')[1].split('\n/')[0])
+
+    def test_dancers_out_of_sight_are_brought_up_to_date(self):
+        presenter = (ROOT / 'code/modules/visibility/los_presenter.dm').read_text(encoding='utf-8')
+        for proc in ('refresh', 'refresh_targets'):
+            self.assertIn('limbs_revealed()', presenter.split(f'/proc/{proc}(')[1].split('\n/')[0])
 
     def test_job_outfits_need_no_client(self):
         wrong = []

@@ -90,6 +90,8 @@
 	if(!control.axis)
 		return
 	if (!control.axis.key_access(H))
+		if (control.axis.ignition_refused(H))
+			return
 		to_chat(H, "A matching vehicle key is required; interrupted key service requires recovery.")
 		return
 	if (!(control.loc in range(1,loc)))
@@ -335,31 +337,32 @@
 		return
 	..()
 
-/obj/structure/bed/chair/mgunner/dt28/New()
+// A loaded seat gets its gun back from the save, so no second one is made.
+/obj/structure/bed/chair/mgunner/dt28/on_runtime_spawn()
 		SET_LAZY(mg, new/obj/item/weapon/gun/projectile/automatic/dp28/dt28(src))
 		..()
 
-/obj/structure/bed/chair/mgunner/dtm28/New()
+/obj/structure/bed/chair/mgunner/dtm28/on_runtime_spawn()
 		SET_LAZY(mg, new/obj/item/weapon/gun/projectile/automatic/dp28/dt28/dtm28(src))
 		..()
 
-/obj/structure/bed/chair/mgunner/mg34/New()
+/obj/structure/bed/chair/mgunner/mg34/on_runtime_spawn()
 		SET_LAZY(mg, new/obj/item/weapon/gun/projectile/automatic/manual/mg34(src))
 		..()
 
-/obj/structure/bed/chair/mgunner/browning_lmg/New()
+/obj/structure/bed/chair/mgunner/browning_lmg/on_runtime_spawn()
 		SET_LAZY(mg, new/obj/item/weapon/gun/projectile/automatic/browning_lmg(src))
 		..()
 
-/obj/structure/bed/chair/mgunner/pkm/New()
+/obj/structure/bed/chair/mgunner/pkm/on_runtime_spawn()
 		SET_LAZY(mg, new/obj/item/weapon/gun/projectile/automatic/pkm(src))
 		..()
 
-/obj/structure/bed/chair/mgunner/type99/New()
+/obj/structure/bed/chair/mgunner/type99/on_runtime_spawn()
 		SET_LAZY(mg, new/obj/item/weapon/gun/projectile/automatic/type99(src))
 		..()
 
-/obj/structure/bed/chair/mgunner/type97/New()
+/obj/structure/bed/chair/mgunner/type97/on_runtime_spawn()
 		SET_LAZY(mg, new/obj/item/weapon/gun/projectile/automatic/type99/type97tank(src))
 		..()
 

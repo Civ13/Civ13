@@ -2,7 +2,8 @@
 
 `code/modules/free_view/tilt.dm` and `solid.dm` tilt the freely turned view (`free_view.dm`), so the player sees the land from
 above at an angle and still plays on the real map. **Tilted View** (OOC tab) turns it on and off. It is off by default, and
-sends nothing while it is off. The small 2.5D window of the side view ([side-view.md](side-view.md)) is separate.
+sends nothing while it is off. A map with `tilted_view = TRUE` gives it to everybody who comes in (`tilt_first.dm`), and remembers for
+the round who turned it off. The small 2.5D window of the side view ([side-view.md](side-view.md)) is separate.
 
 ## The picture
 
@@ -10,33 +11,82 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   stands gets the inverse of P about its foot, and a height is put in as the inverse of P times (0, height). It can't be a pixel
   offset, since the planes would turn and squash that too.
 - A storey is 64 pixels (`TILT_STOREY`), two tiles, so a picture 64 pixels tall stays under the floor above.
-  Walls and roofs are plain in colour. Doors and windows keep their own picture on the wall's side, and an upper floor shows
-  the picture of what is laid on it (`floor_piece()`).
+  An upper floor shows the picture of what is laid on it (`floor_piece()`), and a door its own.
+- Walls and roofs have one colour with a picture of what they are built of multiplied over it (`walls_raised.dm`): bricks, planks,
+  shingles and so on, named by `tilt_texture()`. Windows come from the same icon, `icons/effects/tilt_walls.dmi`, which
+  `tests/sprites/create_wall_sides.py` draws. A ground source can say in `wall_style()` what the walls at a place look like from
+  outside and from a room, as Outbreak's towns do.
+- A door that is open, or in a wall that is cut away for the player, stands by itself in the middle of its wall
+  (`door_pieces()`). Over an open one the wall goes on.
 - Everything with a height is on `TILT_PLANE`, over the light and in order of depth (`tilt_layer()`). Walls, upper floors and
   roofs blend the light of their tile's corners (`piece_shade()`), so it runs on from tile to tile without a step. Furniture takes
   the mean light of its tile. What lies on a raised piece resets its colour, but BYOND still hands it the opacity row of the
   piece's colour matrix, so that row stays plain.
-- Ceiling lights hang just under the floor above (`tilt_hang()`).
+- `TILT_PLANE` itself is only moved, never turned or squashed (`straight.dm`), so a picture on it is resampled once and its
+  pixels stay sharp at every bearing. Code still makes a picture's matrix as if the plane turned (the inverse of P, above), and
+  hands it to `run_shown()` or `run_upright()`, which put it on the straight plane. A picture that is given its matrix any other
+  way ends up in the wrong place. While a vehicle with cabins turns or leans, the plane turns with the ground as before
+  (`straight_hold()`).
+- The client swings a turning matrix round, but moves a picture in a straight line. So the ground is turned in short straight
+  steps while the plane is straight (`free_view_between()`); otherwise things would slip over it. Each step costs the client
+  time, which is why a slow tip has at most `TIP_PIECES` of them.
+- The order of depth changes for everything at once while the view turns. Sent as it changes, it is more than the client can
+  take, so each picture has its layers for the whole leg of the turn in its own movement (`order.dm`). What is made in the middle
+  of a leg goes through the rest of the same steps (`leg_rest()`): other steps would leave gaps and put floors over feet.
+- A picture made while the view turns is late by whatever the server and the client are behind, so as few as possible are. A leg
+  ends where other sides of things come to face the viewer (`leg_sides()`), and what those show and cut away is made before the
+  next one begins. A tile that is read again keeps the pieces that are the same (`raised_keep()`).
+- A look works out what is cut away (`look_cut()`) before it goes over the things in sight, since what stands on an upper floor
+  is shown or left out with that floor.
+- Somebody who walks is ordered by the nearer of the two tiles until they arrive (`order_slide_rows()`): an upper floor is in the
+  same order, and the tile they leave would be drawn over their legs.
+- A thing wider than its tile is ordered by the nearest tile it covers (`order_wide_rows()`), or that tile's raised floor would
+  be drawn over it. The client hangs its pictures from the lower left corner on the screen of all the tiles it covers, which on a
+  turned screen may be another tile than its own: `wide_corner()` is how far that is, and a picture made for its own tile is moved
+  back by it.
+- The client darkens the ground by itself as soon as a light changes. What stands gets its colour from `look_light()`, which the
+  light system also calls when it is done (`tilt_lights_settled()`), so both change together. A lamp with a beam is put out by
+  `light_out()`, and its beam goes when its light has.
+- Ceiling lights hang just under the floor above (`tilt_hang()`). One with `tilt_ceiling` is left out with the
+  ceiling it hangs from (`ceiling_gone()`), and only its light stays. So far that is the concert's house light.
 - `tip.dm` tips the view from flat to tilted in one movement: `client.tilt_tip(how_far, time, stay)`, with 0 flat and 1 tilted.
   With `stay` it can be held part of the way or go back and forth, for filming. The flat pictures of walls, roofs and
   furniture lie on the raised ones and fade by half way.
-- Tables, beds, sofas, chairs, boxes (lockers, machines), railings and ropes have a shape made from their own icon
+- Tables, beds, sofas, benches, boxes (lockers, machines), railings and ropes have a shape made from their own icon
   (`tilt_solid_types()`), so they turn with the ground. A structure defined elsewhere asks for one with `tilt_shape`.
+- Sofas (`sofas.dm`) close only at the ends of a row, where the pieces with an arm have a solid one. A new sofa is listed in
+  `tilt_sofa_kinds()` with the rows and columns of its picture that show its seat, back and arm.
+- Lockers, vending machines, fridges, water coolers, bar shelves and other things with one picture, of their front, turn their
+  back to the wall they stand at, and a row of them faces one way (`stand_way()`). Boxes have a plain back, but
+  crates look the same from behind and racks are open on both sides. A new model with a front and no directions is listed in
+  `tilt_one_front()`.
 - A structure that runs on from tile to tile, such as a truss or a video wall, sets `tilt_shape = TILT_SHAPE_OWN` and lists its
-  own upright and flat faces in `tilt_faces()`. They meet at every bearing; pictures from sixteen sides show steps between tiles.
-- Things that flat faces don't suit, such as barrels and toilets, have sixteen pictures from all round (`models.dm`,
+  own upright and flat faces in `tilt_faces()`. They meet at every bearing; pictures from every side show steps between tiles.
+- Things that flat faces don't suit, such as barrels and toilets, have pictures from all round (`models.dm`,
   `icons/effects/tilt_models.dmi`), and the one that suits the bearing is shown. A structure defined elsewhere sets `tilt_icon`
   and `tilt_state`. `tests/sprites/create_solid_models.py` draws them from solid models coloured by the 2D pictures. A thing
   with neither faces the viewer.
+- Each model has 16, 32 or 64 such pictures, so that no part of it moves over 3 pixels from one to the next. The game counts
+  them (`tilt_model_sides()`). A step of a turn is up to 15 degrees, so `run_model()` cuts it in parts and shows each picture.
+- Chairs have such pictures too, named after the state of their 2D one. `tilt_look()` says which suits a chair as it is now, and
+  `tilt_colour()` gives it the colour of its material or padding. Seen from behind, a chair is drawn over whoever sits in it
+  (`standing_layer()`). A new kind of chair needs a model in `SEATS` in `create_solid_models.py`; until then it is a flat seat
+  with a back, made from its own icon.
 - A light keeps its own colour in the dark with `tilt_glows`. One whose colour keeps changing also returns an object from
   `tilt_shine()`: it hangs in each picture of the light, takes that picture's shape, and runs through the colours itself.
 - What a thing hangs in its `vis_contents` is not replaced by the turned picture, so it comes twice (`view_beam()` in
   `beams.dm`): light across the floor, and, with `view_beam_stands()`, things in the air such as falling paper, which stay
   upright. Move those with `pixel_w` and `pixel_z`; `pixel_x` and `pixel_y` turn with the map.
+- From an upper storey the middle of the screen shows ground farther back: `TILT_STOREY` pixels a storey (`tilt_behind()`).
+  `tiles_round()` goes that much farther back, or lights there would still be drawn flat, over every floor.
 - Stairs, ramps and ladders climb the way their `dir` points (`climb.dm`). Stairs that lead to no floor are drawn as low steps.
   A floor with `deck_height` set, such as a stage, stands that many pixels up. Who and what is on any of these is lifted with it
   (`on_climb()`).
 - A trench shows the sides that face the viewer (`pits.dm`), and who is in it stands that much lower.
+- What flies or flashes by, such as shots, sparks, smoke and blasts, is gone before the next look. Whoever makes it calls
+  `free_view_passing()`, which draws it at once for every turned view near it (`passing.dm`). `view_flies()` says how high.
+- A mark over somebody, such as the bar of work in hand, goes on `map_mark_plane()`. `HUD_PLANE` isn't turned with the world, so
+  a mark there would hang beside its person. The images of faction badges are shared by all players, so `badges()` copies them.
 - Hills (`hills.dm`): a level of terrain height ([terrain-height.md](terrain-height.md)) is 12 pixels (`TILT_HILL`), counted from
   a level near the player's own. The heights are drawn, one ramp a tile, on a plane nobody sees (`TILT_HILL_PLANE`), and that
   picture bends the ground's planes with a displacement filter. So everything flat on the ground follows a hill without a
@@ -45,23 +95,46 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   (`look_ledges()`), to hide the feet of what stands behind it. A tile with things lying on it is left out.
 - The client's pointer goes by the unbent ground. For what lies on a hill, `hill_pointed()` works the tile out from the heights,
   for clicks, drags and the name label.
-- A vehicle lies on the ground like the pictures there, and so do its roof and turret (`vehicles.dm`). Seats, fuel tanks and
+- Cars and trucks stand up (`vehicles_raised.dm`): a frame's lid is lifted to the height of the hood or the roof, and its outer
+  walls are faces from `icons/effects/tilt_cars.dmi`, which `tests/sprites/create_car_sides.py` draws and the car's paint
+  colours. A side without a wall is a gap. Whoever sits in one sees it without roof and glass. A car that isn't a vehicle yet
+  (`outbreak/cars.dm`) answers `tilt_car_look()` with the same list. Car wrecks are pictures from every side (`models.dm`) made
+  from their own by `tests/sprites/create_car_wrecks.py`.
+- Any other vehicle lies on the ground like the pictures there, and so do its roof and turret (`vehicles.dm`). Seats, fuel tanks and
   crew under a vehicle's roof lie with it, since `TILT_PLANE` would show them through the roof.
 - While a vehicle's turn is drawn (`craft/turn_swing.dm`), the solid things that turn with it are turned about their tile's
-  middle by their foot only (`swinging.dm`), and so are those on a ship that leans on her course. Walls and upper floors
-  (`raised_pieces()`) don't do that yet.
+  middle by their foot only (`swinging.dm`), and so are those on a ship that leans on her course. The walls, upper decks
+  and roofs of a ship's cabins hang on her deck and not on the tile, are kept with her from tile to tile, and turn and lean the
+  same way (`carried.dm`).
 - People whose limbs move (walking, dancing, work, blows) are drawn from a rig for each quarter some player near has turned to
-  (`code/game/mob/living/carbon/human/dance_views.dm`), so everybody sees the right side of the body. A side nobody has looked at
-  for ten seconds goes. With 120 dancers, each further side costs about as much as the dancing itself.
+  (`limb_views.dm` in the [shared core](../core/docs/limbs.md); Civ13's part is `code/game/mob/living/carbon/human/dance_views.dm`), so everybody sees the right side of the body. A side nobody has looked at
+  for ten seconds goes. When the whole body is pushed, kicked back or leans a way on the map (`body_motion.dm`), `lean()` makes each
+  rig go the way that is on its own screen: pass the direction as `way` to `body_motion_play()`. With 120 dancers, each further side costs about as much as the dancing itself.
 
 ## What is cut away
 
 - `tilt_cut()` decides for whole straight walls, not tile by tile, so nothing ends in steps. In a building, a wall goes down when
   a room lies behind it. Outside, the building or wall that would hide the player goes down. What hangs on such a wall goes
   with it (`wall_gone()`).
-- In an indoor hall that is open to its roof, everything on the viewer's side of the player goes down, and the galleries on the
-  other sides show whole, with who and what is on them (`hall_look()`).
+- In an indoor hall that is open to its roof, what stands on the viewer's side of its open floor goes down, by whole rows
+  (`hall_behind()`), and so does a corner between two such sides. Everything that hides none of that floor shows whole, with who
+  and what is on it (`hall_look()`). Somebody under a walkway across the hall is still in it (`hall_tile()`); a room under a
+  gallery is a room of its own.
+- A storey that is cut away, or comes back, fades in half a second with its people, lamps and furniture (`fade.dm`). What fades
+  out stays in the list it was in until it is gone, and turns with the rest. A fade runs beside the picture's own movement, so a
+  picture that is moved anew gets the rest of its fade again: always move one through `run_shown()`.
+- Round such a hall, tiles out of sight between those the player sees show the storeys over them and a dark block in place of what is on the ground there
+  (`unseen_pieces()`), or a cut-away storey would leave black holes in the building.
+- What hangs in its own picture, such as a ceiling lamp and its beam, can't be ordered against each floor over it. It is
+  left out when a floor or roof lies across the line from the viewer to it (`floor_hides()`).
+- Windows and doors beside each other in a row are one wall: no side is drawn between two openings.
 - What the line of sight hides stays hidden. A building partly in sight shows its whole roof, and never what is inside.
+
+## Filming
+
+- A view with one even and one odd side has its middle between two tiles one way only, and the client then jumps by half a tile
+  when another quarter comes to the top. Use both even or both odd.
+- A view larger than the map one way shows the whole map that way and doesn't follow the player.
 
 ## Cost
 

@@ -23,8 +23,8 @@
 	// Rock galleries are filed by map cell (storey_rock.dm).
 	return rock_floor_near(z, minx, maxx, miny, maxy)
 
-/// Returns the floor of storey on T someone could stand on (people there aside), or null.
-/proc/storey_route_floor(turf/T, storey)
+/// Returns the floor of storey on T someone could stand on (people there aside), or null. A shut door M would open by hand is no obstacle.
+/proc/storey_route_floor(turf/T, storey, mob/living/M = null)
 	if (!T)
 		return null
 	var/obj/structure/loft/floor = null
@@ -34,9 +34,22 @@
 		if (L.blocks)
 			return null
 		floor = L
-	if (!floor || storey_fitting_blocks(T, storey))
+	if (!floor || (storey_fitting_blocks(T, storey) && !storey_route_door_opens(T, storey, M)))
 		return null
 	return floor
+
+/// Returns TRUE when all that blocks storey on T is a shut door M opens by hand on the way. Walking into a door does not open it off the ground, so only an away worker, who stops to open it, plans through one (faction_away_work.dm).
+/proc/storey_route_door_opens(turf/T, storey, mob/living/M)
+	if (!M || !M.away_worked())
+		return FALSE
+	. = FALSE
+	for (var/obj/S in storey_contents_at(T, storey))
+		if (!S.density || (S.flags & ON_BORDER))
+			continue
+		var/obj/structure/simple_door/D = S
+		if (!istype(D) || !D.door_route_passable(M))
+			return FALSE
+		. = TRUE
 
 /// Returns the storey a click route to A ends on: A's own storey, and for a tile the clicker's storey when it has a floor there, else the ground.
 /proc/click_route_goal_storey(mob/M, atom/A)
@@ -67,7 +80,8 @@
 			if (D.density && !D.door_route_passable(M))
 				return FALSE
 			continue
-		if (!O.CanPass(M, A, TRUE, FALSE))
+		var/obj/structure/vehicleparts/frame/F = O
+		if (istype(F) ? !F.entry_open(d) : !O.CanPass(M, A, TRUE, FALSE))
 			return FALSE
 	return TRUE
 
@@ -86,7 +100,7 @@
 		return storey_route_ground_step(M, A, B)
 	if (!B || A.z != B.z || storey_fitting_edge_blocks(A, B, storey))
 		return FALSE
-	return !!storey_route_floor(B, storey)
+	return !!storey_route_floor(B, storey, M)
 
 /// Returns walk-on stairs on T that someone on storey takes up when stepping onto T in direction d, or null.
 /proc/storey_route_walk_on_stairs(turf/T, storey, d)
@@ -127,7 +141,7 @@
 	var/goal_ok = goal_storey ? !!storey_route_floor(goal, goal_storey) : (!goal.density && !click_route_hazard_turf(goal))
 	if (goal_ok && !goal_storey)
 		for (var/atom/movable/O in goal) // any storey: storey_route_other_storey() checks the storey
-			if (O != M && !ismob(O) && O.density && !storey_route_other_storey(O) && !istype(O, /obj/structure/simple_door) && !O.CanPass(M, goal, TRUE, FALSE))
+			if (O != M && !ismob(O) && O.density && !storey_route_other_storey(O) && !istype(O, /obj/structure/simple_door) && !istype(O, /obj/structure/vehicleparts/frame) && !O.CanPass(M, goal, TRUE, FALSE))
 				goal_ok = FALSE
 				break
 	if (goal_ok)
@@ -211,6 +225,8 @@
 				continue
 			if (d in cornerdirs)
 				if (!storey_route_step(M, T, get_step(T, d & (NORTH|SOUTH)), s) || !storey_route_step(M, T, get_step(T, d & (EAST|WEST)), s))
+					continue
+				if (!s && !click_route_corner_clear(M, T, N, d))
 					continue
 			if (isnull(ground[nkey]))
 				ground[nkey] = s ? 0 : click_route_ground_cost(M, N)

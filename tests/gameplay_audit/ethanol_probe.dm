@@ -5,8 +5,7 @@
 /atom/proc/on_reagent_change()
 	return
 /mob/living/human
-	var/nutrition = 0
-	var/max_nutrition = 0
+	var/calories = CALORIE_START
 /proc/ishuman(A)
 	return istype(A, /mob/living/human)
 

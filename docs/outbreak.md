@@ -1,0 +1,175 @@
+# Outbreak
+
+A persistent survival mode after an outbreak: one shared county of towns, villages, farms and woods, 16,320 x 16,320
+tiles on one z level. Everybody plays in the same world, and it goes on over restarts. It is being built in parts; what
+is here now is the county, its towns, the dead, loot and homes, survivors, cars and the decline of the county, and the
+saving of all of it. The map is not in the vote or the launcher.
+
+The code is in `code/modules/outbreak/`, its settings in `code/__defines/outbreak.dm`, its map marker in
+`maps/outbreak/outbreak.dmm`, its probe in `tests/outbreak/`. The ground is [streamed](streamed-ground.md): it exists
+only around players.
+
+## The county
+
+Everything comes from the world's seed (`county.dm`). The map is cut into cells of 960 x 960 tiles. Each has a
+crossroads that two-lane roads join to its neighbours', and is one of:
+
+| Kind | What stands there |
+| --- | --- |
+| town | 340 to 580 tiles across: streets, a centre of shops, a hospital, a police station, a hardware store and a garage, homes around it, works on one side |
+| village | 140 to 250 tiles across, homes and a few shops |
+| country | woods, fields, lakes, and farms, lone houses and petrol stations along the roads |
+
+The middle cell is always a town. `cell_at()` gives a cell's plan and `place_name(x, y)` its name.
+
+A block between streets is planned as a whole by `/datum/zombie_city_generator/block` (`block_plan.dm`), a child of the
+[zombie city](zombie-city-generator.md)'s generator, the first time one of its squares loads, and kept for the last 160
+blocks. Rooms always get the furniture they are for (`room_needs()`), homes have a lawn, a drive and a back door, and
+seats never face a wall up close. A town square takes about 15 ms to work out.
+
+Cupboards are stocked from the zombie city's loot tables by the kind of building, and fill again as streamed ground
+does. Loot lying loose is the same each time the ground loads until somebody takes it.
+
+## People
+
+A survivor's first character starts in a house in one of the three towns nearest the middle. After that Join puts
+them back where they left. Someone who logs out stands there for a minute and then leaves the world; what they had goes
+with them. They are written down every 4 minutes too. Death ends the character, and the next Join makes a new one.
+
+A character is a [travel record](region-admin-send.md) with a place, in `map_saves/outbreak/people/<ckey>.json`
+(`survivors.dm`). When somebody built on the spot, they stand beside it. `person_record()` and `wake()` keep more with it.
+
+## The dead
+
+Nearly all of the dead are a number (`the_dead.dm`). `dead_in()` gives what each 32 x 32 square starts with from the seed:
+about 90,000 in the county, most in the middle of towns, and now and then a horde in the fields. `moved` keeps the
+difference for the squares where something happened, and is all that is saved.
+
+Within 28 tiles of a person they stand for real (`walker.dm`), at most 45 around one person and 300 in all. They appear
+where nobody can see and are a number again once nobody is within 44 tiles.
+
+- **Senses.** They see about 10 tiles by day and a third of that in the dark. Crouching, crawling and staying behind
+  them help. They hear steps, doors, voices and guns: `outbreak_noise(source, reach)` is what new noises call, and
+  `playsound()` calls it for everything loud. A noise that carries past 28 tiles also draws the ones that are only a number
+  a square nearer.
+- **What is in their way.** They take an open way when there is one. Otherwise they climb over low things and beat on
+  doors, windows, fences and barricades until those give (`walker_attack.dm`).
+- **Attacks.** A scratch, a cut or a bite. More of them, and those behind a person, do worse, and three or more can drag
+  someone down. Shoving (disarm) knocks one over, stamping (harm) on one that lies finishes it, and a blow from behind
+  before it noticed does far more.
+- **Infection** (`infection.dm`). A bite always infects, a cut one time in four, a scratch one in fourteen. It shows only as
+  feeling worse, kills in about three game days and has no cure. Whoever dies with it gets up within the minute with
+  everything they carried, and is remembered one by one.
+- **Bodies** (`body.dm`) stay on the ground and can be searched, burned (pour fuel over them, then light it) or buried in
+  a grave. Four or more old ones within five tiles make people ill unless they wear a gas mask.
+
+The host changes speed, strength, toughness, memory, sight, hearing, what infects, how long it takes and how many there
+are with Admin > Outbreak Settings (`settings.dm`). The world's record keeps them.
+
+Measured on a Linux cloud machine with 20 people in a town: 60 on their feet took 6% of a tick, 200 took 19%.
+
+## Buildings, loot and homes
+
+`buildings.dm` adds shops, a church, a fire station and storage units to what `code/modules/zombie_city` plans, and
+decides what happened to each building: about a third are locked, some have an alarm, and in every town survivors held a
+few houses, boarded them up and died there with what they had gathered.
+
+- **Loot** (`loot.dm`). `outbreak_loot_table(name)` is a list of type to weight. A container's table follows what it is
+  and the building around it (`outbreak_loot_for()`); it fills when somebody first opens it (`docs/streamed-ground.md`).
+- **Which building.** `building_at(x, y)` on the ground source returns the planned building over a tile with its marks,
+  worked out from the seed, so nothing about it has to be saved.
+- **Locks.** Outer doors get an ordinary fitted lock. Its key number comes from the seed too, and `key_near()` puts a
+  fitting key in the pockets of some of the bodies nearby.
+- **Alarms** (`homes.dm`). `outbreak_breach(atom)` is called when a door opens or a window breaks. An alarm rings once in
+  the life of the world, for 75 seconds, and is heard 55 tiles away. A claimed safehouse has none.
+- **Boards** (`code/game/objects/structures/boards.dm`) work on every map. The dead have to break them first.
+- **Glass** stays in a broken window's frame and cuts whoever climbs through, until a tool knocks it out.
+- **Town maps** (`town_maps.dm`) are printed from the plan of the county when somebody first looks at one. Some have a
+  survivor house marked on them.
+
+## Survivors
+
+What makes one survivor different from the next is a `/datum/outbreak_survivor` on the human (`H.survivor`, null on every
+other map). It is written down with the person.
+
+- **Who they were** (`occupations.dm`, `survivor_sheet.dm`). Someone new picks an occupation and traits against points in
+  the lobby. Both are tables: `outbreak_occupations()` and `outbreak_traits()`. Some trades start where they worked. Some
+  traits come and go with how somebody lives (`outbreak_change_traits()`).
+- **Skills.** `outbreak_level(skill)` is 0 to 10. Most are the game's own `stats`, 15 points a level from 100. Quiet
+  movement, weapon care, carpentry, mechanics, electrical work and tailoring are this mode's own: call
+  `outbreak_practise(skill, amount)` where somebody uses one.
+- **Condition** (`condition.dm`). Panic, stress, boredom, tiredness, sore arms, load and the cold, worked out once a second
+  in `outbreak_feel()`. They act through `outbreak_skill_share()` (skills), `outbreak_drag()` (pace) and
+  `outbreak_mood_parts()` (mood), and stand in words at the left edge of the map.
+- **Sleep** takes about five minutes in a bed. Panic, noise, dreams and an open door cut it short.
+- **Books and television** (`skill_books.dm`). A volume does not teach; it makes practice at its two levels teach 2 to 4
+  times as much. Recipe books give one node of the research tree to that person only (`outbreak_teach()`). The stations go
+  silent after 9 days, and tapes go on working.
+- **Clothes** (`mending.dm`). Each layer over a part of the body stops some nails and half as many teeth, up to 85% and
+  60%. Hits tear holes. A sewing kit closes them and adds patches; paper tied round a limb adds 25%.
+- **Salvage** (`workshop.dm`). Wrecks, junk and appliances come apart with ordinary tools into iron, steel, springs,
+  leather, wire and electronics. `outbreak_salvage()` says what gives what. It is how weapons and armour are made here: the
+  gun, armour and toolsmith benches are the game's own, and some shops and workshops have one.
+- `outbreak_work_on()` is the one hook in `resolve_attackby()` for sewing and salvage.
+- The host may turn off sleep and fighting between survivors (Admin > Outbreak Settings).
+
+## Cars
+
+`cars.dm` places cars, trucks and vans: on drives, in car parks, along the streets and on the highway verges (`block_plan.dm`
+`park()`, `county.dm` `leave_cars()`). Nearly all of them stand as `/obj/structure/outbreak_car`, one light object a tile with
+the picture of the car it stands for. The first touch, or a vehicle about to drive into it, makes it the real vehicle
+(`outbreak_wake_cars()`), always the same one for its place: kind, paint, plate, fuel, battery, wear, key and alarm come from
+the seed. A real vehicle is written down whole with the square its axis stands on ([streamed ground](streamed-ground.md)).
+
+- **Keys** (`driving.dm`). A car needs the key with its door code. It lies in the house the car belongs to, in the car, or on
+  one of the dead. Without it, Burglars and people who know some electrics and mechanics can join the wires.
+- **Noise.** Engines, horns and alarms call `outbreak_noise()`. A faster gear is heard further.
+- **Hitting the dead** hurts the car too (`outbreak_hit()`): glass, lamps, tyres and the plates in front. A crowd stops a car in
+  first gear.
+- **In a car** the dead can't reach you until they have broken the glass or beaten in a door (`beat_car()`).
+
+## The decline
+
+What the days do to the county. Nearly all of it is worked out from the seed and `days()`, so little is saved.
+
+- **Mains** (`utilities.dm`). Water stops on a day from 1 to 30 and power on a day from 14 to 30. `outbreak_powered(A)` is
+  what makes lamps, fridges, stoves and televisions work without a cable, and is asked in `draw_cable_power()`; it is FALSE
+  on every other map. Taps then have what is in their pipes. A loaded house has a lamp in each room, one in eight left on.
+- **Generators** (`generators.dm`). The game's petrol generator feeds everything electric within 20 tiles and 3 storeys
+  here, once somebody who knows how starts it. It is heard 22 tiles away, its fumes kill indoors, it wears, and
+  electronics mend it. It stops when its ground unloads, so it has to stand in or by a claimed safehouse to go on.
+- **The dead** (`decline.dm`). They are half as many again after 28 days (`dead_growth()`), and a tenth of the killed are
+  replaced each day where nobody goes. Neither happens on the squares of a claimed safehouse.
+- **Grass, crops and looters.** Grass and bushes come up on new ground until day 60 (`overgrow()`). By day 45 others have
+  been through nearly half of the buildings (`gone_through()`): the lock is off and most cupboards are empty. Some back gardens and
+  the fields of farms have crops, and the dead trample them.
+- **Fire.** The dead burn when fire touches them, walk on while they do, and set light to people and to each other. Rain
+  and water put them out.
+- **Events** (`events.dm`). Once, about day 5 to 9, a helicopter follows whoever is out of doors for four minutes, and
+  the dead for 100 tiles follow it. Every hour or three something is heard far off. An emergency station on 2182 kHz
+  gives the time, the weather and warnings until day 45.
+- **Storms** (`storms.dm`) are 220 to 380 tiles from the middle to the edge and aimed at somebody, since the game's own would miss everyone on
+  a map this size. Rain and fog shorten what the dead see and hear, and lightning draws them.
+
+The host sets when the mains stop, how the dead grow and return, and whether events happen (Admin > Outbreak Settings).
+
+## The view
+
+The mode is made to be played in 2.5D: everybody starts in the [Tilted View](tilted-view.md) (`tilted_view` on the map) and can
+turn it off with **OOC > Tilted View**. What a building is built of inside and out comes from its kind (`outbreak_wall_looks()` in
+`homes.dm`).
+
+## The world
+
+`outbreak()` returns the running world, or null on any other map. `days()` is how many game days it has run, two real
+hours each, counted on the real clock. Systems keep their state in `map_saves/outbreak/world.json`: each has a
+`record()` and a `read()` that `world_record.dm` calls. A file is written as `.new` first; a damaged one is set aside
+as `.bad`. A restart writes the ground, the people and the world, and says so when it could not.
+
+## Tests
+
+    python3 tests/outbreak/run.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
+
+`county` checks the towns, roads and starting places and that untouched ground writes nothing; `people` checks leaving,
+returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `survivors` checks trades, condition, sleep, books, clothes and salvage; `decline` checks power, water, generators, growth, fire, weather and events; `cars` checks the county's cars, keys, driving, alarms and that they come back; `hits` checks what a vehicle does to who it hits. `look`, `look_cars` and `look_walls` are for a real client: they wait for a player and turn the tilted view. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
+--params draw=1` also writes the middle town as letters.

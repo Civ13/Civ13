@@ -88,9 +88,14 @@ Code: `code/modules/naval/hull_masts.dm`, hooked from the mast's
 - Grab intent with a free hand on a mast (or its "Climb the Mast" verb) climbs
   it in 4 seconds (`hull_wait`, so a hull under way does not spoil it). The
   shared tree climbing code does the rest: `climbed_tree` is the mast, the
-  climber is posed at the masthead, `los_up_tree` gives the raised eye, and a
+  climber is drawn over the middle of it (it is drawn from above) and turns
+  with her deck, `los_up_tree` gives the raised eye, and a
   movement key, grabbing again or Climb Down comes down; a stun or the mast
   going is a fall.
+- Built hulls and ships of frames both have it (`frame_ship()` tells them
+  apart). Coming down puts the climber back on the frame or floor he climbed
+  from (`deck_part()`), wherever she has sailed since. A ship of frames never
+  gets the platform described below: her lookout stays at the masthead.
 - Someone aloft adds to her lookout (`craft.aloft_reach()`, added in
   `lookout_range()` and `sights()`): 4 tiles from a bare masthead, 8 from a
   crow's nest. Look into Distance reaches 8 or 11 tiles.
@@ -113,8 +118,8 @@ Code: `code/modules/naval/hull_masts.dm`, hooked from the mast's
   finds anyone on the platform). A movement key on the platform does not walk
   off it: `Uncross` starts `climb_down_from_nest`, which waits the climb time
   and lands them on a free deck tile beside the mast (`land_from_nest`).
-- A nest fitted by hand to a plain mast is not kept across a sea crossing; a
-  drawn `N` mast is.
+- A nest is kept across a sea crossing, drawn (`N`) or fitted by hand: the
+  mast crosses as the crow's nest type (`ship_crossing.dm`).
 
 ## Her bow: bowsprit, jib and figurehead
 

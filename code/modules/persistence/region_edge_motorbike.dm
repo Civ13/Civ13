@@ -38,7 +38,7 @@
 	if (istype(F) && F.load)
 		return "Set down \the [F.load] before driving \the [F] across."
 	for (var/atom/movable/A in V)
-		if (A != V.dwheel && !region_travel_ignorable(A))
+		if (A != V.dwheel && A != V.engine && A != V.fueltank && !region_travel_ignorable(A))
 			return "Take \the [A] out of \the [V] before riding across."
 	if (V.engine && (!V.fueltank || !V.fueltank.reagents))
 		return "\The [V] has no fuel tank."

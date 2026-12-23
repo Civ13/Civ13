@@ -25,6 +25,28 @@
 /obj/structure/lamp/New()
 	..()
 	do_light()
+
+/obj/structure/lamp/initialize()
+	..()
+	hang_on_wall()
+
+/obj/structure/lamp/after_load()
+	..()
+	hang_on_wall()
+
+/// Puts a bulb or tube on the face of a solid wall under whatever stands in front of that wall. A lamp that shares its tile with something else stays over it.
+/obj/structure/lamp/proc/hang_on_wall()
+	if (storey_fitting || !tilt_wall_light(src))
+		return
+	layer = initial(layer)
+	var/turf/wall/W = loc
+	if (dir != SOUTH || !istype(W) || W.layer >= WALL_LIGHT_LAYER)
+		return
+	for (var/obj/O in W) // any storey: only ground-floor things count below
+		if (O.layer >= WALL_LIGHT_LAYER && O.layer < layer && !storey_of(O))
+			return
+	layer = WALL_LIGHT_LAYER
+
 /obj/structure/lamp/CanPass(atom/movable/mover, turf/target, height=0, air_group=0)
 	if (istype(mover, /obj/structure/drone))
 		var/obj/structure/drone/D = mover

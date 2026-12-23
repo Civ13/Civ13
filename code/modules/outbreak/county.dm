@@ -1,0 +1,846 @@
+// The county of the Outbreak mode (docs/outbreak.md): one map of towns,
+// villages, farms, woods and roads that is worked out from the seed a piece at
+// a time and never as a whole.
+//
+//   county    17 x 17 cells, one place in each (outbreak_cell)
+//   cell      its roads, and in a town its street lines
+//   plan      what one block or one farm looks like (block_plan.dm), kept while
+//             ground near it is being made
+//   square    32 x 32 tiles read off all of these, what the loader asks about
+//
+// Everything is picked with ground_hash() from the seed and its place on the
+// map, so any piece comes out the same whichever is asked for first.
+
+/area/caribbean/outbreak
+	name = "The County"
+
+/area/caribbean/outbreak/indoors
+	name = "The County (indoors)"
+	location = AREA_INSIDE
+
+#define COUNTY_HIGHWAY 5
+#define COUNTY_PLANS_KEPT 160
+#define COUNTY_SQUARES_KEPT 6
+/// Woods and lakes come in patches about this large. A whole number of squares.
+#define COUNTY_PATCH 64
+/// A road has room for one car on each side in every stretch of this many tiles.
+#define COUNTY_SLOT 8
+
+/// One place in the county and the roads that touch its cell.
+/datum/outbreak_cell
+	should_save = FALSE
+	var/i
+	var/j
+	var/name
+	/// "town", "village" or "country".
+	var/kind = "country"
+	/// The middle of its crossroads.
+	var/x
+	var/y
+	/// The corners of its street grid, or 0 in open country.
+	var/x1 = 0
+	var/y1 = 0
+	var/x2 = 0
+	var/y2 = 0
+	/// Street lines from west to east and from south to north, as list(first tile, width).
+	var/list/columns = list()
+	var/list/rows = list()
+	/// Highway stretches, as list(x1, y1, x2, y2, TRUE when it runs west to east).
+	var/list/roads = list()
+	/// Farms and other places along the highways, as list(x1, y1, x2, y2, kind).
+	var/list/lots = list()
+	/// "column,row" of a street block -> the special building on it.
+	var/list/specials = list()
+
+/// One square's worth of the county: every list has a place for each of its tiles.
+/datum/outbreak_square
+	should_save = FALSE
+	var/list/codes
+	var/list/props
+	/// The roof over a tile: OUTBREAK_OPEN and so on.
+	var/list/roofs
+	/// The loot table of the building a tile is in, or null.
+	var/list/tables
+	var/list/tiers
+	/// Tile number as text -> list(table, tier) for things lying about.
+	var/list/loose = list()
+	/// Numbers of indoor tiles whose doors and trees need care: tile number as text -> way a seat there faces.
+	var/list/facing = list()
+	/// Tile number as text -> the light that hangs or stands there.
+	var/list/lights = list()
+	/// Tile number as text -> the part of a car that stands there (cars.dm).
+	var/list/cars = list()
+
+/datum/outbreak_square/New()
+	codes = new /list(GROUND_SQUARE * GROUND_SQUARE)
+	props = new /list(GROUND_SQUARE * GROUND_SQUARE)
+	roofs = new /list(GROUND_SQUARE * GROUND_SQUARE)
+	tables = new /list(GROUND_SQUARE * GROUND_SQUARE)
+	tiers = new /list(GROUND_SQUARE * GROUND_SQUARE)
+
+/datum/ground_source/outbreak
+	/// "cx,cy" -> how many of the dead that square starts with (county_dead.dm).
+	var/list/dead_counts = list()
+	var/area/outdoors
+	var/area/indoors
+	/// Cells along one side of the county: an odd number, so that one is the middle.
+	var/across
+	/// "i,j" -> the cell, for every cell asked about so far.
+	var/list/cells = list()
+	/// Block or lot -> its plan, the longest kept first.
+	var/list/plans = list()
+	/// "cx,cy" -> its outbreak_square, the longest kept first.
+	var/list/drawn = list()
+	/// The square being asked about, and the tile before its first.
+	var/datum/outbreak_square/here
+	var/left = 0
+	var/bottom = 0
+	/// Cell code -> turf type.
+	var/list/paths
+
+/datum/ground_source/outbreak/New()
+	..()
+	across = round(min(width, height) / OUTBREAK_CELL)
+	outdoors = locate(/area/caribbean/outbreak)
+	if (!outdoors || outdoors.type != /area/caribbean/outbreak)
+		outdoors = new /area/caribbean/outbreak
+	indoors = new /area/caribbean/outbreak/indoors
+	var/datum/zombie_city_generator/G = new /datum/zombie_city_generator/block(1, 8, 8)
+	paths = list()
+	for (var/code in 1 to ZC_CODES)
+		paths += G.turf_path(code)
+
+// ---------------------------------------------------------------- cells
+
+/// Returns a whole number from low to high that is always the same for these.
+/datum/ground_source/outbreak/proc/pick_between(low, high, a, b, salt)
+	return low + ground_hash(seed, a, b, salt) % (high - low + 1)
+
+/// Returns the cell in column i and row j, or null off the map.
+/datum/ground_source/outbreak/proc/cell_at(i, j)
+	if (i < 0 || j < 0 || i >= across || j >= across)
+		return null
+	var/datum/outbreak_cell/C = cells["[i],[j]"]
+	if (!C)
+		C = new
+		C.i = i
+		C.j = j
+		cells["[i],[j]"] = C
+		lay_out(C)
+	return C
+
+/// Returns the kind of place cell i, j holds. The middle of the county is a town.
+/datum/ground_source/outbreak/proc/cell_kind(i, j)
+	var/middle = (across - 1) / 2
+	if (i == middle && j == middle)
+		return "town"
+	var/roll = ground_hash(seed, i, j, 10) % 100
+	return roll < 24 ? "town" : (roll < 58 ? "village" : "country")
+
+/// Returns how far the streets of cell i, j reach from its crossroads, at most.
+/datum/ground_source/outbreak/proc/cell_reach(i, j)
+	switch (cell_kind(i, j))
+		if ("town")
+			return pick_between(170, 290, i, j, 11)
+		if ("village")
+			return pick_between(70, 125, i, j, 11)
+	return 0
+
+/// Returns where the crossroads of cell i, j are, as list(x, y).
+/datum/ground_source/outbreak/proc/crossroads(i, j)
+	var/sway = OUTBREAK_CELL / 2 - max(cell_reach(i, j), 60) - 70
+	return list(
+		round((i + 0.5) * OUTBREAK_CELL) + pick_between(-sway, sway, i, j, 12),
+		round((j + 0.5) * OUTBREAK_CELL) + pick_between(-sway, sway, i, j, 13))
+
+/datum/ground_source/outbreak/proc/lay_out(datum/outbreak_cell/C)
+	var/i = C.i
+	var/j = C.j
+	C.kind = cell_kind(i, j)
+	C.name = cell_name(i, j)
+	var/list/middle = crossroads(i, j)
+	C.x = middle[1]
+	C.y = middle[2]
+	var/reach = cell_reach(i, j)
+	if (reach)
+		C.columns = street_lines(C.x, reach, i, j, 20)
+		C.rows = street_lines(C.y, reach, i, j, 40)
+		var/list/last = C.columns[C.columns.len]
+		C.x1 = C.columns[1][1]
+		C.x2 = last[1] + last[2] - 1
+		last = C.rows[C.rows.len]
+		C.y1 = C.rows[1][1]
+		C.y2 = last[1] + last[2] - 1
+	// The road to the next cell each way, worked out alike from both ends.
+	if (i < across - 1)
+		add_road(C, i, j, TRUE)
+	if (i > 0)
+		add_road(C, i - 1, j, TRUE)
+	if (j < across - 1)
+		add_road(C, i, j, FALSE)
+	if (j > 0)
+		add_road(C, i, j - 1, FALSE)
+	if (C.kind == "town")
+		place_specials(C)
+	place_lots(C)
+
+/// Adds to C the highway from cell i, j to the one east of it, or north of it. It leaves one crossroads, turns near the border between them and comes straight in to the other.
+/datum/ground_source/outbreak/proc/add_road(datum/outbreak_cell/C, i, j, east)
+	var/list/from = crossroads(i, j)
+	var/list/to_place = crossroads(i + (east ? 1 : 0), j + (east ? 0 : 1))
+	var/half = (COUNTY_HIGHWAY - 1) / 2
+	if (east)
+		var/turn = (i + 1) * OUTBREAK_CELL + pick_between(-24, 24, i, j, 14)
+		C.roads += list(list(from[1] - half, from[2] - half, turn + half, from[2] + half, TRUE))
+		C.roads += list(list(turn - half, min(from[2], to_place[2]) - half, turn + half, max(from[2], to_place[2]) + half, FALSE))
+		C.roads += list(list(turn - half, to_place[2] - half, to_place[1] + half, to_place[2] + half, TRUE))
+	else
+		var/turn = (j + 1) * OUTBREAK_CELL + pick_between(-24, 24, i, j, 15)
+		C.roads += list(list(from[1] - half, from[2] - half, from[1] + half, turn + half, FALSE))
+		C.roads += list(list(min(from[1], to_place[1]) - half, turn - half, max(from[1], to_place[1]) + half, turn + half, TRUE))
+		C.roads += list(list(to_place[1] - half, turn - half, to_place[1] + half, to_place[2] + half, FALSE))
+
+/// Returns the street lines of a town along one axis, in order: the highway through its middle and streets to both sides.
+/datum/ground_source/outbreak/proc/street_lines(middle, reach, i, j, salt)
+	var/half = (COUNTY_HIGHWAY - 1) / 2
+	. = list(list(middle - half, COUNTY_HIGHWAY))
+	var/start = middle + half + 1
+	for (var/n in 1 to 20)
+		var/gap = pick_between(27, 39, i * 32 + n, j, salt)
+		var/width = ground_hash(seed, i * 32 + n, j, salt + 1) % 100 < 30 ? 3 : 2
+		if (start + gap + width > middle + reach)
+			break
+		. += list(list(start + gap, width))
+		start += gap + width
+	var/end = middle - half - 1
+	for (var/n in 1 to 20)
+		var/gap = pick_between(27, 39, i * 32 + n, j, salt + 2)
+		var/width = ground_hash(seed, i * 32 + n, j, salt + 3) % 100 < 30 ? 3 : 2
+		if (end - gap - width < middle - reach)
+			break
+		. = list(list(end - gap - width + 1, width)) + .
+		end -= gap + width
+
+/// Returns the made-up name of cell i, j's place.
+/datum/ground_source/outbreak/proc/cell_name(i, j)
+	var/list/first = list("Alder", "Briar", "Cutler", "Dunmore", "Elk", "Foster", "Garnet", "Holloway", "Ironwood", "Juniper", "Kettle", "Larkin", "Marsh", "Nolan", "Otter", "Piney", "Quarry", "Redbud", "Sutter", "Tanner", "Walnut", "Yarrow", "Copper", "Dogwood")
+	var/list/second = list(" Creek", " Falls", " Ridge", " Hollow", " Station", " Grove", " Crossing", " Landing", " Springs", " Bend", " Junction", " Gap")
+	// Every name is used once before any comes again.
+	var/number = (i * across + j + ground_hash(seed, 1, 1, 16)) % (first.len * second.len)
+	return first[number % first.len + 1] + second[round(number / first.len) % second.len + 1]
+
+/// Returns "country" for a block at the edge of town nobody built on, or its district.
+/datum/ground_source/outbreak/proc/district_at(datum/outbreak_cell/C, column, row)
+	. = planned_district(C, column, row)
+	if (. != "residential" || C.specials["[column],[row]"])
+		return
+	var/out_x = abs(column + 0.5 - (C.columns.len + 1) / 2) / C.columns.len
+	var/out_y = abs(row + 0.5 - (C.rows.len + 1) / 2) / C.rows.len
+	// None in the middle, three in four at the corners.
+	var/far = (out_x * out_x + out_y * out_y) * 200 - 25
+	if (ground_hash(seed, C.i * 64 + column, C.j * 64 + row, 18) % 100 < far)
+		return "country"
+
+/// Returns the district a block belongs to, by how far out of the middle of town it is.
+/datum/ground_source/outbreak/proc/planned_district(datum/outbreak_cell/C, column, row)
+	var/list/A = C.columns[column]
+	var/list/B = C.columns[column + 1]
+	var/list/D = C.rows[row]
+	var/list/E = C.rows[row + 1]
+	var/away_x = (A[1] + B[1]) / 2 - C.x
+	var/away_y = (D[1] + E[1]) / 2 - C.y
+	var/far = max(abs(away_x) / (C.x2 - C.x1), abs(away_y) / (C.y2 - C.y1)) * 2
+	if (C.kind == "village")
+		return far < 0.35 ? "commercial" : "residential"
+	if (far < 0.22)
+		return "downtown"
+	if (far < 0.45)
+		return "commercial"
+	// Works and warehouses line one side of town.
+	var/list/side = list(away_x, -away_x, away_y, -away_y)
+	if (side[ground_hash(seed, C.i, C.j, 17) % 4 + 1] > 0.33 * (C.x2 - C.x1))
+		return "industrial"
+	return "residential"
+
+/// Picks the blocks of the buildings a town has one of.
+/datum/ground_source/outbreak/proc/place_specials(datum/outbreak_cell/C)
+	var/list/wanted = list("hospital" = "downtown", "police" = "commercial", "hardware" = "commercial", "firestation" = "commercial", "garage" = "industrial", "storage" = "industrial", "church" = "residential")
+	var/salt = 60
+	for (var/kind in wanted)
+		var/list/fitting = list()
+		for (var/column in 1 to C.columns.len - 1)
+			for (var/row in 1 to C.rows.len - 1)
+				if (!C.specials["[column],[row]"] && district_at(C, column, row) == wanted[kind])
+					fitting += "[column],[row]"
+		if (fitting.len)
+			C.specials[fitting[ground_hash(seed, C.i, C.j, ++salt) % fitting.len + 1]] = kind
+
+/// Puts farms and roadside places along the highways of C.
+/datum/ground_source/outbreak/proc/place_lots(datum/outbreak_cell/C)
+	// Only the stretches this cell's own ground holds; the neighbours do theirs.
+	var/x_low = C.i * OUTBREAK_CELL + 1
+	var/y_low = C.j * OUTBREAK_CELL + 1
+	var/x_high = x_low + OUTBREAK_CELL - 1
+	var/y_high = y_low + OUTBREAK_CELL - 1
+	var/stretch = 0
+	for (var/list/road in C.roads)
+		stretch++
+		var/along = road[5]
+		var/at = (along ? max(road[1], x_low) : max(road[2], y_low)) + 20
+		var/until = (along ? min(road[3], x_high) : min(road[4], y_high)) - 20
+		var/number = 0
+		while (at < until)
+			number++
+			var/roll = ground_hash(seed, C.i * 512 + stretch * 32 + number, C.j, 70) % 1000
+			var/kind = roll < 330 ? "farm" : (roll < 480 ? "house" : (roll < 540 ? "station" : (roll < 580 ? "camp" : (roll < 600 ? "scrapyard" : (roll < 620 ? "church" : (roll < 635 ? "storage" : null))))))
+			var/wide = kind == "farm" ? 46 : (kind == "house" ? 22 : 26)
+			var/deep = kind == "farm" ? 40 : (kind == "house" ? 20 : 22)
+			var/other_side = ground_hash(seed, C.i * 512 + stretch * 32 + number, C.j, 71) % 2
+			var/list/lot
+			if (along)
+				var/bottom_y = other_side ? road[4] + 2 : road[2] - 1 - deep
+				lot = list(at, bottom_y, at + wide - 1, bottom_y + deep - 1)
+			else
+				var/left_x = other_side ? road[3] + 2 : road[1] - 1 - wide
+				lot = list(left_x, at, left_x + wide - 1, at + deep - 1)
+			at += (along ? wide : deep) + 30 + ground_hash(seed, C.i * 512 + stretch * 32 + number, C.j, 72) % 70
+			if (!kind || lot[1] < x_low || lot[2] < y_low || lot[3] > x_high || lot[4] > y_high || lot_blocked(C, lot))
+				continue
+			// Its front is to the road where the road lies south or north of it.
+			lot += kind
+			lot += along && !other_side ? NORTH : SOUTH
+			C.lots += list(lot)
+
+/// Returns TRUE when lot runs into the town, a road or another lot of C.
+/datum/ground_source/outbreak/proc/lot_blocked(datum/outbreak_cell/C, list/lot)
+	if (C.x1 && lot[1] <= C.x2 + 4 && lot[3] >= C.x1 - 4 && lot[2] <= C.y2 + 4 && lot[4] >= C.y1 - 4)
+		return TRUE
+	for (var/list/other in C.roads + C.lots)
+		if (lot[1] <= other[3] && lot[3] >= other[1] && lot[2] <= other[4] && lot[4] >= other[2])
+			return TRUE
+	return FALSE
+
+// ---------------------------------------------------------------- plans
+
+/// Returns the plan kept under key, making it with the callback's proc on a miss.
+/datum/ground_source/outbreak/proc/keep_plan(key, datum/zombie_city_generator/block/plan)
+	plans[key] = plan
+	while (plans.len > COUNTY_PLANS_KEPT)
+		plans.Cut(1, 2)
+	return plan
+
+/// Returns the plan of the block between street lines column and column + 1, row and row + 1.
+/datum/ground_source/outbreak/proc/block_plan(datum/outbreak_cell/C, column, row)
+	var/key = "[C.i],[C.j],[column],[row]"
+	if (plans[key])
+		return plans[key]
+	var/list/A = C.columns[column]
+	var/list/B = C.columns[column + 1]
+	var/list/D = C.rows[row]
+	var/list/E = C.rows[row + 1]
+	var/datum/zombie_city_generator/block/G = new(
+		ground_hash(seed, C.i * 64 + column, C.j * 64 + row, 80) + 1,
+		B[1] - A[1] - A[2], E[1] - D[1] - D[2])
+	G.fill(district_at(C, column, row), C.specials["[column],[row]"])
+	return keep_plan(key, G)
+
+/// Returns the plan of lot number of cell C.
+/datum/ground_source/outbreak/proc/lot_plan(datum/outbreak_cell/C, number)
+	var/key = "[C.i],[C.j],lot[number]"
+	if (plans[key])
+		return plans[key]
+	var/list/lot = C.lots[number]
+	var/datum/zombie_city_generator/block/G = new(
+		ground_hash(seed, C.i * 64 + number, C.j, 81) + 1, lot[3] - lot[1] + 1, lot[4] - lot[2] + 1)
+	G.fill_lot(lot[5], lot[6])
+	return keep_plan(key, G)
+
+// ---------------------------------------------------------------- squares
+
+/datum/ground_source/outbreak/prepare(datum/ground_square/S)
+	left = S.left() - 1
+	bottom = S.bottom() - 1
+	note_age()
+	here = drawn["[S.cx],[S.cy]"]
+	if (here)
+		return
+	here = new
+	var/datum/outbreak_cell/C = cell_at(round(left / OUTBREAK_CELL), round(bottom / OUTBREAK_CELL))
+	draw_country(S)
+	for (var/number in 1 to C.lots.len)
+		var/list/lot = C.lots[number]
+		if (lot[1] <= left + GROUND_SQUARE && lot[3] > left && lot[2] <= bottom + GROUND_SQUARE && lot[4] > bottom)
+			draw_plan(lot_plan(C, number), lot[1], lot[2])
+	for (var/list/road in C.roads)
+		draw_road(road)
+	for (var/list/road in C.roads)
+		leave_cars(C, road)
+	if (C.x1 && C.x1 <= left + GROUND_SQUARE && C.x2 > left && C.y1 <= bottom + GROUND_SQUARE && C.y2 > bottom)
+		draw_town(C)
+	drawn["[S.cx],[S.cy]"] = here
+	while (drawn.len > COUNTY_SQUARES_KEPT)
+		drawn.Cut(1, 2)
+
+/// Returns how strong a patch is at a corner of the patch grid, from 0 to 99.
+/datum/ground_source/outbreak/proc/patch(over, up, salt)
+	return ground_hash(seed, over, up, salt) % 100
+
+/// Draws woods, meadows and lakes over the whole square.
+/datum/ground_source/outbreak/proc/draw_country(datum/ground_square/S)
+	var/over = round(left / COUNTY_PATCH)
+	var/up = round(bottom / COUNTY_PATCH)
+	var/part_x = left % COUNTY_PATCH
+	var/part_y = bottom % COUNTY_PATCH
+	// How wooded it is at the four corners of its patch, and how wet.
+	var/sw = patch(over, up, 90)
+	var/se = patch(over + 1, up, 90)
+	var/nw = patch(over, up + 1, 90)
+	var/ne = patch(over + 1, up + 1, 90)
+	var/wet_sw = patch(over, up, 91)
+	var/wet_se = patch(over + 1, up, 91)
+	var/wet_nw = patch(over, up + 1, 91)
+	var/wet_ne = patch(over + 1, up + 1, 91)
+	var/may_be_wet = max(wet_sw, wet_se, wet_nw, wet_ne) > 84
+	var/roll = ground_hash(seed, S.cx, S.cy, 92)
+	var/index = 0
+	var/list/codes = here.codes
+	var/list/props = here.props
+	for (var/y in 1 to GROUND_SQUARE)
+		var/share_y = (part_y + y) / COUNTY_PATCH
+		var/west = sw + (nw - sw) * share_y
+		var/slope = (se + (ne - se) * share_y - west) / COUNTY_PATCH
+		var/wet_west = wet_sw + (wet_nw - wet_sw) * share_y
+		var/wet_slope = (wet_se + (wet_ne - wet_se) * share_y - wet_west) / COUNTY_PATCH
+		for (var/x in 1 to GROUND_SQUARE)
+			index++
+			roll = (roll * 241 + 17) % 65521
+			if (may_be_wet)
+				var/wet = wet_west + wet_slope * (part_x + x)
+				if (wet > 81)
+					codes[index] = wet > 84 ? ZC_WATER : ZC_SHORE
+					continue
+			codes[index] = ZC_COUNTRY
+			var/woods = west + slope * (part_x + x)
+			var/chance = roll % 1000
+			if (woods > 48)
+				// Deep woods are a tree on every fourth tile.
+				var/trees = min(240, (woods - 48) * 8)
+				if (chance < trees)
+					props[index] = roll % 7 < 2 ? /obj/structure/wild/tree/live_tree/pine : /obj/structure/wild/tree/live_tree
+				else if (chance < trees + 25)
+					props[index] = /obj/structure/wild/bush
+				else if (chance < trees + 31)
+					props[index] = /obj/structure/wild/berrybush
+			else if (chance < 14)
+				props[index] = /obj/structure/wild/tallgrass
+			else if (chance < 20)
+				props[index] = /obj/structure/wild/bush
+			else if (chance < 23)
+				props[index] = /obj/structure/wild/tree/live_tree
+
+/// Lays code on one tile of the square, clearing it.
+/datum/ground_source/outbreak/proc/lay(index, code)
+	here.codes[index] = code
+	here.props[index] = null
+	here.roofs[index] = OUTBREAK_OPEN
+	here.tables[index] = null
+	here.cars -= "[index]"
+
+/// Draws the part of a highway that crosses the square, with a gravel edge.
+/datum/ground_source/outbreak/proc/draw_road(list/road)
+	var/first_x = max(road[1] - 1, left + 1) - left
+	var/last_x = min(road[3] + 1, left + GROUND_SQUARE) - left
+	var/first_y = max(road[2] - 1, bottom + 1) - bottom
+	var/last_y = min(road[4] + 1, bottom + GROUND_SQUARE) - bottom
+	if (first_x > last_x || first_y > last_y)
+		return
+	var/along = road[5]
+	var/list/codes = here.codes
+	for (var/y in first_y to last_y)
+		for (var/x in first_x to last_x)
+			var/index = (y - 1) * GROUND_SQUARE + x
+			var/code = codes[index]
+			if (code == ZC_ROAD || code == ZC_ROAD_CENTER)
+				// A junction has no lines and no wrecks.
+				if (x + left >= road[1] && x + left <= road[3] && y + bottom >= road[2] && y + bottom <= road[4])
+					lay(index, ZC_ROAD)
+				continue
+			var/lane = along ? y + bottom - road[2] : x + left - road[1]
+			if (x + left < road[1] || x + left > road[3] || y + bottom < road[2] || y + bottom > road[4])
+				lay(index, ZC_GRAVEL)
+				continue
+			lay(index, lane == (COUNTY_HIGHWAY - 1) / 2 ? ZC_ROAD_CENTER : ZC_ROAD)
+
+/// Leaves cars and wrecks along road, a stretch of highway of C outside its town. Most stand half on the verge, which leaves the middle of the road open. Here and there a pile-up blocks it.
+/datum/ground_source/outbreak/proc/leave_cars(datum/outbreak_cell/C, list/road)
+	var/along = road[5]
+	var/base = along ? road[2] : road[1]
+	var/start = along ? left : bottom
+	var/across_start = along ? bottom : left
+	if (base + COUNTY_HIGHWAY < across_start || base - 2 > across_start + GROUND_SQUARE)
+		return
+	for (var/slot in round(start / COUNTY_SLOT) to round((start + GROUND_SQUARE) / COUNTY_SLOT))
+		var/at = slot * COUNTY_SLOT + 2
+		if (at < (along ? road[1] : road[2]) + 8 || at + 8 > (along ? road[3] : road[4]))
+			continue
+		var/pile = ground_hash(seed, round(slot / 12), base, 95) % 100 < 9 && (slot % 12) in 4 to 7
+		for (var/side in 0 to 1)
+			var/roll = ground_hash(seed, slot * 2 + side, base * 2 + along, 93) % 1000
+			if (roll >= (pile ? 900 : 55))
+				continue
+			// One lane on the road and one on the verge; in a pile-up anywhere.
+			var/lane = side ? COUNTY_HIGHWAY - 1 : -1
+			if (pile && roll % 3)
+				lane = side ? COUNTY_HIGHWAY - 2 : 0
+			var/x = along ? at : base + lane
+			var/y = along ? base + lane : at
+			if (road_clear(C, x - 2, y - 2, x + 6, y + 6, road))
+				leave_car(x, y, along ? (side ? WEST : EAST) : (side ? NORTH : SOUTH), roll % 100 < 40)
+
+/// Leaves cars and wrecks on the streets of town C, all on one side of a street.
+/datum/ground_source/outbreak/proc/leave_street_cars(datum/outbreak_cell/C)
+	for (var/along in 0 to 1)
+		var/list/lines = along ? C.rows : C.columns
+		var/list/crossing = along ? C.columns : C.rows
+		var/start = along ? left : bottom
+		var/across_start = along ? bottom : left
+		for (var/list/line in lines)
+			var/base = line[1]
+			if (base > across_start + GROUND_SQUARE || base + line[2] <= across_start)
+				continue
+			var/side = ground_hash(seed, base, C.i * 64 + C.j, 96) % 2
+			for (var/slot in round(start / COUNTY_SLOT) to round((start + GROUND_SQUARE) / COUNTY_SLOT))
+				var/at = slot * COUNTY_SLOT + 2
+				if (at < crossing[1][1] + 8 || at + 8 > crossing[crossing.len][1])
+					continue
+				var/roll = ground_hash(seed, slot, base * 2 + along, 93) % 1000
+				// On the narrow streets a wreck is something to go round on foot, not at every corner.
+				if (roll >= (line[2] == COUNTY_HIGHWAY ? 200 : (line[2] == 3 && !along ? 60 : 12)))
+					continue
+				var/clear = TRUE
+				for (var/list/other in crossing)
+					if (at - 2 < other[1] + other[2] && at + 6 >= other[1])
+						clear = FALSE
+						break
+				if (!clear)
+					continue
+				if (line[2] == COUNTY_HIGHWAY)
+					var/lane = side ? COUNTY_HIGHWAY - 2 : 0
+					leave_car(along ? at : base + lane, along ? base + lane : at, along ? (side ? WEST : EAST) : (side ? NORTH : SOUTH), roll % 100 < 45)
+				else if (!along)
+					put_prop(side ? base + line[2] - 1 : base, at, /obj/structure/props/car_wreck/vertical)
+				else
+					put_prop(at, base, /obj/structure/props/car_wreck)
+
+/// Returns TRUE when nothing but road and the open country is between these corners, all of it in C's own ground.
+/datum/ground_source/outbreak/proc/road_clear(datum/outbreak_cell/C, x1, y1, x2, y2, list/road)
+	if (round((x1 - 1) / OUTBREAK_CELL) != C.i || round((x2 - 1) / OUTBREAK_CELL) != C.i || round((y1 - 1) / OUTBREAK_CELL) != C.j || round((y2 - 1) / OUTBREAK_CELL) != C.j)
+		return FALSE
+	if (C.x1 && x1 <= C.x2 + 2 && x2 >= C.x1 - 2 && y1 <= C.y2 + 2 && y2 >= C.y1 - 2)
+		return FALSE
+	for (var/list/other in C.roads)
+		if (other != road && x1 <= other[3] + 1 && x2 >= other[1] - 1 && y1 <= other[4] + 1 && y2 >= other[2] - 1)
+			return FALSE
+	return TRUE
+
+/// Leaves a car headed way, or a wreck, with its lowest tile on x, y of the map. Only what lies on the square is noted.
+/datum/ground_source/outbreak/proc/leave_car(x, y, way, sound)
+	if (sound)
+		var/kind = outbreak_car_kind(ground_hash(seed, x, y, 94))
+		var/long = outbreak_car_kinds()[kind][2]
+		var/list/corner = outbreak_car_corner(x, y, way, long)
+		for (var/a in 0 to 1)
+			for (var/b in 0 to long - 1)
+				var/list/at = outbreak_car_place(corner[1], corner[2], way, a, b)
+				var/over = at[1] - left
+				var/up = at[2] - bottom
+				if (over >= 1 && up >= 1 && over <= GROUND_SQUARE && up <= GROUND_SQUARE)
+					here.cars["[(up - 1) * GROUND_SQUARE + over]"] = list(kind, a, b, way, corner[1], corner[2])
+		return
+	if (way == NORTH || way == SOUTH)
+		put_prop(x + ground_hash(seed, x, y, 94) % 2, y, /obj/structure/props/car_wreck/vertical)
+		return
+	switch (ground_hash(seed, x, y, 94) % 10)
+		if (0, 1)
+			put_prop(x, y, /obj/structure/props/car_wreck/van)
+		if (2)
+			put_prop(x, y, /obj/structure/props/car_wreck/truck)
+		if (3, 4, 5)
+			put_prop(x, y, /obj/structure/props/car_wreck/alt)
+		else
+			put_prop(x, y, /obj/structure/props/car_wreck)
+
+/// Puts path on x, y of the map when that is on the square.
+/datum/ground_source/outbreak/proc/put_prop(x, y, path)
+	x -= left
+	y -= bottom
+	if (x >= 1 && y >= 1 && x <= GROUND_SQUARE && y <= GROUND_SQUARE)
+		here.props[(y - 1) * GROUND_SQUARE + x] = path
+
+/// Draws the streets and blocks of town C that lie on the square.
+/datum/ground_source/outbreak/proc/draw_town(datum/outbreak_cell/C)
+	// The street line or block each column and row of tiles belongs to: a number, minus for a street.
+	var/list/columns = line_of(C.columns, left)
+	var/list/rows = line_of(C.rows, bottom)
+	for (var/y in 1 to GROUND_SQUARE)
+		var/row = rows[y]
+		if (!row)
+			continue
+		for (var/x in 1 to GROUND_SQUARE)
+			var/column = columns[x]
+			if (!column || (row > 0 && column > 0))
+				continue
+			var/code = ZC_ROAD
+			if (!(row < 0 && column < 0))
+				var/list/line = row < 0 ? C.rows[-row] : C.columns[-column]
+				if (line[2] != 2 && (row < 0 ? y + bottom : x + left) - line[1] == (line[2] - 1) / 2)
+					code = ZC_ROAD_CENTER
+			var/index = (y - 1) * GROUND_SQUARE + x
+			lay(index, code)
+	leave_street_cars(C)
+	var/list/done_columns = list()
+	for (var/column in columns)
+		if (column > 0 && !(column in done_columns))
+			done_columns += column
+	var/list/done_rows = list()
+	for (var/row in rows)
+		if (row > 0 && !(row in done_rows))
+			done_rows += row
+	for (var/column in done_columns)
+		var/list/A = C.columns[column]
+		for (var/row in done_rows)
+			if (district_at(C, column, row) == "country")
+				continue
+			var/list/D = C.rows[row]
+			draw_plan(block_plan(C, column, row), A[1] + A[2], D[1] + D[2])
+
+/// Returns for each of the square's 32 tiles after start which line it lies on (minus its number), which gap after a line (its number), or 0 outside them all.
+/datum/ground_source/outbreak/proc/line_of(list/lines, start)
+	. = new /list(GROUND_SQUARE)
+	var/number = 0
+	for (var/n in 1 to GROUND_SQUARE)
+		var/at = start + n
+		while (number < lines.len && lines[number + 1][1] <= at)
+			number++
+		if (!number)
+			.[n] = 0
+		else if (at < lines[number][1] + lines[number][2])
+			.[n] = -number
+		else
+			.[n] = number < lines.len ? number : 0
+
+/// Draws the part of plan G, whose first tile is x0, y0 of the map, that lies on the square.
+/datum/ground_source/outbreak/proc/draw_plan(datum/zombie_city_generator/block/G, x0, y0)
+	var/first_x = max(x0, left + 1)
+	var/last_x = min(x0 + G.w - 1, left + GROUND_SQUARE)
+	var/first_y = max(y0, bottom + 1)
+	var/last_y = min(y0 + G.h - 1, bottom + GROUND_SQUARE)
+	if (first_x > last_x)
+		return
+	var/list/codes = here.codes
+	var/list/props = here.props
+	for (var/y in first_y to last_y)
+		var/from = (y - y0) * G.w - x0 + 1
+		var/onto = (y - bottom - 1) * GROUND_SQUARE - left
+		for (var/x in first_x to last_x)
+			var/i = from + x
+			var/index = onto + x
+			codes[index] = G.cells[i]
+			props[index] = G.props[i]
+			here.roofs[index] = G.roofs[i]
+			here.tables[index] = G.tables[i]
+			here.tiers[index] = G.tiers[i]
+			if (G.loose[i])
+				here.loose["[index]"] = G.loose[i]
+			if (G.facing[i])
+				here.facing["[index]"] = G.facing[i]
+			if (G.lights["[i]"])
+				here.lights["[index]"] = G.lights["[i]"]
+			var/list/part = G.cars["[i]"]
+			if (part)
+				here.cars["[index]"] = list(part[1], part[2], part[3], part[4], part[5] + x0 - 1, part[6] + y0 - 1)
+
+// ---------------------------------------------------------------- what the loader asks
+
+/datum/ground_source/outbreak/turf_path(x, y)
+	return paths[here.codes[(y - bottom - 1) * GROUND_SQUARE + x - left]]
+
+/datum/ground_source/outbreak/area_at(x, y)
+	return here.roofs[(y - bottom - 1) * GROUND_SQUARE + x - left] ? indoors : outdoors
+
+/datum/ground_source/outbreak/furnish(turf/T)
+	var/index = (T.y - bottom - 1) * GROUND_SQUARE + T.x - left
+	switch (here.codes[index])
+		if (ZC_DOOR_HOUSE)
+			close_up(T, new /obj/structure/simple_door/key_door/anyone/singledoor/housedoor(T))
+		if (ZC_DOOR_STORE)
+			close_up(T, new /obj/structure/simple_door/key_door/anyone/doubledoor/steel/store_door(T))
+		if (ZC_DOOR_INNER)
+			new /obj/structure/simple_door/key_door/anyone/singledoor/privacy(T)
+		if (ZC_WINDOW)
+			// The pane holds its own frame, which stays when it breaks.
+			new /obj/structure/window/classic/metal(T)
+			close_up(T)
+			if (here.roofs[index] == OUTBREAK_WOOD_ROOF)
+				hang_curtain(T)
+		if (ZC_WINDOW_BROKEN)
+			var/obj/structure/window_frame/metal/frame = new(T)
+			frame.jagged = TRUE
+			close_up(T)
+	switch (here.roofs[index])
+		if (OUTBREAK_WOOD_ROOF)
+			new /obj/roof/wood/zombie_city(T)
+		if (OUTBREAK_CONCRETE_ROOF)
+			new /obj/roof/concrete/zombie_city(T)
+	var/light = here.lights["[index]"]
+	if (light)
+		hang_light(T, light)
+	var/path = here.props[index]
+	if (path == /obj/structure/props/stove)
+		// One that cooks, with no wood in it.
+		var/obj/structure/oven/stove/S = new(T)
+		S.fuel = 0
+		path = null
+	else if (!path && !here.roofs[index] && !light && !here.cars["[index]"])
+		overgrow(T, here.codes[index])
+	if (path)
+		var/atom/movable/AM = new path(T)
+		var/way = here.facing["[index]"]
+		if (way)
+			AM.set_dir(way)
+		if (istype(AM, /obj/structure/outbreak_body))
+			var/obj/structure/outbreak_body/B = AM
+			B.from_before(src)
+		else if (istype(AM, /obj/structure/farming/plant))
+			outbreak_ripen(AM, ground_hash(seed, T.x, T.y, 135))
+		else if (here.tables[index] && (istype(AM, /obj/structure/closet) || istype(AM, /obj/item/weapon/storage)))
+			stock_first(AM)
+	var/list/part = here.cars["[index]"]
+	if (part)
+		new /obj/structure/outbreak_car(T, part)
+	var/list/lying = here.loose["[index]"]
+	if (lying)
+		outbreak_roll_loot(T, lying[1], lying[2])
+
+/// Fills O by what kind of building it stands in, when it was placed and when it fills again.
+/datum/ground_source/outbreak/stock(obj/O)
+	turn_to(streamed_ground.square_at(O.x, O.y))
+	var/index = (O.y - bottom - 1) * GROUND_SQUARE + O.x - left
+	var/table = here.tables[index]
+	if (!table)
+		return
+	// Whoever came before left one cupboard in three alone.
+	if (looted_at(O.x, O.y) && prob(65))
+		return
+	outbreak_roll_loot(O, outbreak_loot_for(O, table), here.tiers[index])
+	if (istype(O, /obj/structure/closet/fridge))
+		spoil_stock(O)
+
+/// Hangs a curtain in half of the windows of homes, some of them drawn.
+/datum/ground_source/outbreak/proc/hang_curtain(turf/T)
+	var/roll = ground_hash(seed, T.x, T.y, 92) % 100
+	if (roll < 20)
+		new /obj/structure/curtain(T)
+	else if (roll < 50)
+		new /obj/structure/curtain/open(T)
+
+// ---------------------------------------------------------------- places
+
+/// Returns the name of the place x, y is in or near.
+/datum/ground_source/outbreak/proc/place_name(x, y)
+	var/datum/outbreak_cell/C = cell_at(round((x - 1) / OUTBREAK_CELL), round((y - 1) / OUTBREAK_CELL))
+	return C?.name
+
+/// Returns the towns nearest the middle of the county, at most count.
+/datum/ground_source/outbreak/proc/middle_towns(count)
+	. = list()
+	var/middle = (across - 1) / 2
+	for (var/ring in 0 to middle)
+		for (var/i in middle - ring to middle + ring)
+			for (var/j in middle - ring to middle + ring)
+				if (max(abs(i - middle), abs(j - middle)) != ring || cell_kind(i, j) != "town")
+					continue
+				. += cell_at(i, j)
+				if (length(.) >= count)
+					return
+
+/// Returns list(x, y) of a free tile in some building of town C that is one of kinds (loot tables or kinds of building), or null.
+/datum/ground_source/outbreak/proc/work_spot(datum/outbreak_cell/C, list/kinds)
+	if ("farm" in kinds)
+		var/list/farms = list()
+		for (var/number in 1 to C.lots.len)
+			if (C.lots[number][5] == "farm")
+				farms += number
+		if (farms.len)
+			var/number = pick(farms)
+			var/list/free = free_floor(lot_plan(C, number), list("house"))
+			if (free.len)
+				var/list/at = pick(free)
+				return list(C.lots[number][1] + at[1] - 1, C.lots[number][2] + at[2] - 1)
+	var/static/list/special_kinds = list("hospital" = "medical", "police" = "police", "firestation" = "fire", "garage" = "garage")
+	var/list/blocks = list()
+	for (var/key in C.specials)
+		if (special_kinds[C.specials[key]] in kinds)
+			blocks += key
+	var/list/shops = list()
+	for (var/column in 1 to C.columns.len - 1)
+		for (var/row in 1 to C.rows.len - 1)
+			if (district_at(C, column, row) in list("commercial", "downtown"))
+				shops += "[column],[row]"
+	shops = shuffle(shops)
+	blocks += shops.Copy(1, min(shops.len, 12) + 1)
+	for (var/key in blocks)
+		var/comma = findtext(key, ",")
+		var/column = text2num(copytext(key, 1, comma))
+		var/row = text2num(copytext(key, comma + 1))
+		var/list/free = free_floor(block_plan(C, column, row), kinds)
+		if (!free.len)
+			continue
+		var/list/at = pick(free)
+		var/list/A = C.columns[column]
+		var/list/D = C.rows[row]
+		var/x = A[1] + A[2] + at[1] - 1
+		var/y = D[1] + D[2] + at[2] - 1
+		if (!streamed_ground.home_at(x, y))
+			return list(x, y)
+	return null
+
+/// Returns the free floor tiles, as list(x, y) in plan G, of its buildings that are one of kinds.
+/datum/ground_source/outbreak/proc/free_floor(datum/zombie_city_generator/block/G, list/kinds)
+	. = list()
+	for (var/datum/zombie_city_building/D in G.layout.buildings)
+		if (!(D.table in kinds) && !(D.kind in kinds))
+			continue
+		for (var/x in D.x1 + 1 to D.x2 - 1)
+			for (var/y in D.y1 + 1 to D.y2 - 1)
+				if (!G.props[G.index(x, y)] && !G.is_door(G.cell(x, y)) && G.passable(G.cell(x, y)))
+					. += list(list(x, y))
+
+/// Returns list(x, y) of a free indoor tile in some house of town C, or null.
+/datum/ground_source/outbreak/proc/house_spot(datum/outbreak_cell/C)
+	for (var/attempt in 1 to 40)
+		var/column = rand(1, C.columns.len - 1)
+		var/row = rand(1, C.rows.len - 1)
+		if (district_at(C, column, row) != "residential")
+			continue
+		var/datum/zombie_city_generator/block/G = block_plan(C, column, row)
+		var/list/free = list()
+		for (var/i in 1 to G.w * G.h)
+			if (G.roofs[i] == OUTBREAK_WOOD_ROOF && !G.props[i] && !G.is_door(G.cells[i]) && G.passable(G.cells[i]) && G.cells[i] != ZC_WINDOW_BROKEN)
+				free += i
+		if (!free.len)
+			continue
+		var/at = pick(free) - 1
+		var/list/A = C.columns[column]
+		var/list/D = C.rows[row]
+		var/x = A[1] + A[2] + at % G.w
+		var/y = D[1] + D[2] + round(at / G.w)
+		if (!streamed_ground.home_at(x, y))
+			return list(x, y)
+	return null
+
+#undef COUNTY_HIGHWAY
+#undef COUNTY_PLANS_KEPT
+#undef COUNTY_SQUARES_KEPT
+#undef COUNTY_PATCH
+#undef COUNTY_SLOT

@@ -18,7 +18,7 @@
 		ui_interact(m, force_open = FALSE)
 
 /obj/structure/vehicleparts/shipwheel/ui_actions(ui_key)
-	return list("set_anchor", "set_sails", "set_heading_left", "set_heading_right", "set_rudder", "set_reversed", "set_engine", "increase_speed", "decrease_speed")
+	return list("set_anchor", "set_sails", "set_heading_left", "set_heading_right", "set_rudder", "set_reversed", "set_engine", "increase_speed", "decrease_speed", "take_channel", "plan_voyage", "helm_displays")
 
 // The helm: heading and anchor always, sails with masts, engine and speed with an engine.
 /obj/structure/vehicleparts/shipwheel/ui_interact(mob/viewer, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = TRUE)
@@ -40,12 +40,23 @@
 	var/list/rows = list(panel_row("Heading", "[heading_word][reversed ? " (reversed)" : ""]", buttons = heading_buttons))
 	if (rudder)
 		rows += list(rudder)
+		// Leading marks she can come in by (naval/harbour_approach.dm).
+		var/list/channel = channel_row()
+		if (channel)
+			rows += list(channel)
+		// Over the sea edges to another land (naval/voyage_plan.dm).
+		var/list/bound = voyage_row()
+		if (bound)
+			rows += list(bound)
 	rows += list(panel_row("Anchor", ship.anchor ? "Anchored" : "Lifted", buttons = list(panel_button(ship.anchor ? "Lift" : "Drop", "set_anchor"))))
 	if (ship.masts.len >= 1)
 		rows += list(panel_row("Sails", sails_on ? "Hoisted" : "Retracted", buttons = list(panel_button(sails_on ? "Retract" : "Hoist", "set_sails"))))
 	if (ship.engine)
 		rows += list(panel_row("Engine", ship.engine.on ? "On" : "Off", ship.engine.on ? "good" : "muted", list(panel_button(ship.engine.on ? "Turn off" : "Turn on", "set_engine"))))
 		rows += list(panel_row("Speed", speed2text(), buttons = list(panel_button("Decrease", "decrease_speed"), panel_button("Increase", "increase_speed"))))
+	// The HELM and CHART pages (naval/wheel_mfd.dm).
+	if (istype(S))
+		rows += list(panel_row("Displays", "", buttons = list(panel_button("Helm displays", "helm_displays"))))
 	// Steering freely her heading turns on by itself, so the window keeps up with it.
 	open_panel(viewer, name, 520, 400, list(panel_section("Helm", rows = rows)), ui = ui, force_open = force_open, auto_update = !!rudder)
 
@@ -90,11 +101,24 @@
 		to_chat(user, "<span class = 'danger'>You need to fix it to the floor before using.</span>")
 		return FALSE
 
+	if (href_list["helm_displays"])
+		var/why = vehicle_mfd_open(user, src)
+		if (why)
+			to_chat(user, SPAN_WARNING(why))
+		return
+	if (wheel_order(user, href_list))
+		sleep(0.5)
+		do_html(user)
+
+/// Carries out the orders pressed at the wheel by user, the window's or a display's. Returns TRUE when the window needs to show what changed.
+/obj/structure/vehicleparts/shipwheel/proc/wheel_order(mob/user, list/href_list)
 	if (href_list["set_anchor"])
 		if (ship)
 			ship.anchor = !ship.anchor
 			if (ship.anchor)
 				visible_message("<b>[ship]</b>'s anchor is dropped!")
+				// The anchor and going astern end a passage (naval/sea_passage.dm), as a hull's do.
+				ship.steer_goal_end()
 				ship.moving = FALSE
 				ship.stopmovementloop()
 			else
@@ -130,6 +154,10 @@
 	if (href_list["set_rudder"])
 		if (wheel_set_rudder(user, href_list["set_rudder"]))
 			spamtimer = max(spamtimer, world.time + 5)
+	if (href_list["take_channel"])
+		wheel_take_channel(user, href_list["take_channel"])
+	if (href_list["plan_voyage"])
+		wheel_plan_voyage(user, href_list["plan_voyage"])
 	if (href_list["set_reversed"])
 		// Only an engine backs her: a ship under sail alone cannot go astern.
 		if (!reversed && !ship.engine)
@@ -140,6 +168,7 @@
 			spamtimer = world.time + 20
 			reversed = TRUE
 			ship.reverse = TRUE
+			ship.steer_goal_end()
 		else
 			to_chat(user, "You return the [ship] to the heading.")
 			spamtimer = world.time + 20
@@ -246,8 +275,7 @@
 					return
 
 
-	sleep(0.5)
-	do_html(user)
+	return TRUE
 
 /// Returns the ship's current speed setting as text.
 /obj/structure/vehicleparts/shipwheel/proc/speed2text()

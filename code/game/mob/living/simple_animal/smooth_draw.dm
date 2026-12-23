@@ -22,6 +22,13 @@
 	var/tmp/npc_smooth_from_y = 0
 	// world.time of the last whole-tile step, to pace the next slide.
 	var/tmp/npc_tile_step_at
+	// The interval that paced the last whole-tile step's slide.
+	var/tmp/npc_tile_step_interval = 0
+	// The tile the last whole-tile step's slide ends on.
+	var/tmp/npc_tile_slide_turf
+	// The slide npc_smooth_slide starts at the end of this tick (human_tile_slides_flush).
+	var/tmp/npc_smooth_pending_time = 0
+	var/tmp/npc_smooth_pending_flags = 0
 
 /// Draws a move of dx, dy pixels as a slide over time, carrying on from where the body is drawn.
 /mob/living/simple_animal/proc/npc_smooth_slide(dx, dy, time)
@@ -53,7 +60,26 @@
 		return
 	pixel_w = round(lag_x, 0.01)
 	pixel_z = round(lag_y, 0.01)
-	animate(src, pixel_w = 0, pixel_z = 0, time = time, flags = own_step_animate_flags())
+	// Two moves in a tick ran animate() twice, and Dream Seeker drew only the
+	// first one's start (a zombie jumped 32 px sideways): one slide per tick,
+	// started at the end of it, as for people (human_tile_slide_queue).
+	npc_smooth_pending_time = time
+	npc_smooth_pending_flags = own_step_animate_flags()
+	LAZYINITLIST(human_tile_slides_pending)
+	human_tile_slides_pending[src] = TRUE
+
+/// Takes back over one tick the tile a vehicle carrying this animal just crossed (vehicle_offset.dm), when no slide of its own runs.
+/mob/living/simple_animal/vehicle_carry_crossed(dx, dy)
+	if (client || (ride && rider) || isDeleted(src))
+		return
+	if (isnum(npc_smooth_start) && npc_smooth_time > 0 && slide_elapsed(npc_smooth_start, npc_smooth_start_tod) < npc_smooth_time)
+		return
+	pixel_w = -dx
+	pixel_z = -dy
+	npc_smooth_pending_time = world.tick_lag
+	npc_smooth_pending_flags = own_step_animate_flags()
+	LAZYINITLIST(human_tile_slides_pending)
+	human_tile_slides_pending[src] = TRUE
 
 /// Draws one free movement pulse of dx, dy pixels, pulses spaced by spacing.
 /mob/living/simple_animal/proc/npc_smooth_pulse(dx, dy, spacing)
@@ -67,9 +93,15 @@
 	// The AI's next step is due about as long after this one as this one was
 	// after the last; a first step after a rest takes the walking delay.
 	var/interval = clamp(move_to_delay, 2, 6)
-	if (isnum(npc_tile_step_at) && world.time - npc_tile_step_at <= NPC_TILE_STEP_REST)
-		interval = world.time - npc_tile_step_at
+	if (isnum(npc_tile_step_at) && npc_tile_step_at == world.time && npc_tile_step_interval > 0)
+		// The second half of a diagonal (two moves in one tick) keeps the first
+		// half's pace: paced by 0 it darted across the tile (raptors, all modes video).
+		interval = npc_tile_step_interval
+	else if (isnum(npc_tile_step_at) && world.time - npc_tile_step_at <= NPC_TILE_STEP_REST)
+		// At least 2 ds, so a step a tick after a knockback or a bump is not a dart either.
+		interval = max(2, world.time - npc_tile_step_at)
 	npc_tile_step_at = world.time
+	npc_tile_step_interval = interval
 	gait_moved(dx, dy, max(world.tick_lag, interval))
 	npc_smooth_slide(dx, dy, clamp(interval, world.tick_lag, NPC_TILE_STEP_REST) + NPC_SMOOTH_BUFFER * world.tick_lag)
 
@@ -79,6 +111,9 @@
 
 /mob/living/simple_animal/proc/npc_tile_step_moved(atom/from, from_step_x = 0, from_step_y = 0)
 	if (!isturf(from) || !isturf(loc) || from == loc || from.z != z)
+		return
+	// Carried by a craft's own move, not a step of its own (human_tile_moved).
+	if (craft_carrying())
 		return
 	// The engine files a body whose bounds start off its tile (a mammoth's, a
 	// tyrannosaur's) under the tile where the bounds start, and keeps it at minus
@@ -94,4 +129,9 @@
 	var/mob/living/human/puller = pulledby
 	if (istype(puller) && puller.human_tile_walking_step)
 		return
+	// One step reported twice (Move, then knockback_drawn) slid it twice: a shot
+	// zombie jumped 27 px back for a picture (all modes video).
+	if (npc_tile_slide_turf == loc && npc_tile_step_at == world.time)
+		return
 	npc_tile_step_slide(dx, dy)
+	npc_tile_slide_turf = loc

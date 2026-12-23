@@ -52,7 +52,7 @@ class AnimalAttackContracts(unittest.TestCase):
         post_hit = self.attack.split('var/lost_limb', 1)[1]
         # The injury record uses only what was decided before the hit; a predator
         # checking whether its prey died (to feed) is not part of that decision.
-        record = post_hit.split('if (observed_attack && player_help_service', 1)[1].split('\n', 1)[0]
+        record = post_hit.split('if (observed_attack && (lost_limb', 1)[1].split('\n', 1)[0]
         self.assertNotIn('H.stat', record)
         self.assertNotIn('H.sleeping', record)
 

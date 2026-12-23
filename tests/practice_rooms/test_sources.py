@@ -69,7 +69,7 @@ class PracticeRoomSourceTests(unittest.TestCase):
         source = read('code/modules/persistence/functions.dm')
         self.assertLess(source.index('if(kind == "save" && tutorial_region_here()) return null'), source.index('persistence_active_operation = operation'))
         kind_list = read('code/modules/persistence/shard_group.dm').split(
-            'entry["kind"] in list(', 1)[1].split(')', 1)[0]
+            'return kind in list(', 1)[1].split(')', 1)[0]
         self.assertIn('"TUTORIAL"', kind_list)
         self.assertIn('"BARRACKS", "BATTLE", "EVENT", "TUTORIAL"', read('code/modules/persistence/region_home.dm'))
         self.assertIn('#include "code\\modules\\1713\\tutorial_region.dm"', read('civ13.dme'))

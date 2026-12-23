@@ -46,13 +46,16 @@
 	var/list/fitted = list()
 	var/list/fitted_record
 	var/ignore_ground = FALSE
+	// Streamed ground (ground_vehicles.dm) writes a vehicle down where it stands, driven or not. What lies in it
+	// belongs to the tiles: only the parts the codec given here takes are the vehicle.
+	var/datum/extraction_vehicle_codec/in_place
 	var/include_wiring = FALSE
 	// Occupants of a stopped ground vehicle held for a region crossing.
 	var/tmp/list/ground_crew
 	// Transient snapshot of an aircraft held in place for region travel.
 	var/tmp/list/flight_crew
 	persistence_runtime_var(key)
-		if (key in list("axis", "origin", "parts", "locations", "tiles", "consumed", "last_error", "cargo", "cargo_record", "with_cargo", "cargo_roster", "structures", "structure_record", "turrets", "turret_seats", "turret_record", "fitted", "fitted_record", "ignore_ground", "include_wiring", "ground_crew", "flight_crew")) return TRUE
+		if (key in list("axis", "origin", "parts", "locations", "tiles", "consumed", "last_error", "cargo", "cargo_record", "with_cargo", "cargo_roster", "structures", "structure_record", "turrets", "turret_seats", "turret_record", "fitted", "fitted_record", "ignore_ground", "in_place", "include_wiring", "ground_crew", "flight_crew")) return TRUE
 		return ..()
 	proc/clear_cargo_snapshot()
 		cargo_record = null
@@ -84,7 +87,7 @@
 				if (E.fueltank == O) own = TRUE
 			if (!own) return fail("Fuel tank [O] is not fitted to this vehicle")
 		var/list/crew = flight_crew || ground_crew
-		if (istype(O, /obj/structure/bed/chair) && O:buckled_mob && (!crew || !(O:buckled_mob in crew))) return FALSE
+		if (istype(O, /obj/structure/bed/chair) && O:buckled_mob && !in_place && (!crew || !(O:buckled_mob in crew))) return FALSE
 		for (var/atom/movable/child in O.contents)
 			if (extraction_light_drawing(child)) continue
 			// A mast standing on deck keeps its sail rolled inside it.
@@ -121,7 +124,7 @@
 		var/reach = extraction_vehicle_reach(A)
 		if (!extraction_vehicle_axis_path(A.type)) return fail("only cars, trucks, buses, rovers, tanks, aircraft and frame ships can be carried, not this [A.vehicle_type]: it cannot cross yet")
 		// Tanks and armoured cars travel only by crossing a border, never into storage.
-		if (istype(A, /obj/structure/vehicleparts/axis/heavy) && !ground_crew) return fail("tanks and armoured vehicles cannot be stored")
+		if (istype(A, /obj/structure/vehicleparts/axis/heavy) && !ground_crew && !in_place) return fail("tanks and armoured vehicles cannot be stored")
 		// Frame ships cross the sea; a boathouse keeps them (boathouse.dm).
 		if (ship && !ground_crew) return fail("ships cannot be stored here; use a boathouse")
 		if (istype(A, /obj/structure/vehicleparts/axis/ship/submarine))
@@ -133,14 +136,14 @@
 		// A glider flies and a sailing ship sails without an engine.
 		if (!A.engine && !(air && flight_crew) && !ship) return fail("the vehicle has no engine")
 		if (!A.components.len) return fail("the vehicle has no frame")
-		if (A.components.len > (big ? 96 : 16)) return fail("the vehicle has too many parts ([A.components.len], at most [big ? 96 : 16])")
+		if (A.components.len > (big ? 96 : (in_place ? 36 : 16))) return fail("the vehicle has too many parts ([A.components.len], at most [big ? 96 : 16])")
 		if (flight_crew)
 			var/obj/structure/vehicleparts/axis/aircraft/plane = A
 			if (!istype(plane)) return fail("only aircraft can fly across")
 			if (!plane.airborne()) return fail("she is not airborne")
 			if (!plane.air_crossing_asking) return fail("no crossing was asked for")
 			if (!(plane.driver in flight_crew)) return fail("the pilot is not aboard")
-		else
+		else if (!in_place)
 			if (A.moving || A.currentspeed || A.movement_processes) return fail("the vehicle is still moving")
 			if (ground_crew)
 				if (!(A.ground_crossing_kind() || ship) || !A.ground_edge_asking || !(A.crossing_driver() in ground_crew)) return fail("the driver left the wheel")
@@ -162,6 +165,11 @@
 			for (var/atom/movable/O in T) // any storey: the vehicle is stored with every deck
 				if (crew && (O in crew)) continue
 				if (extraction_light_drawing(O) || (ignore_ground && vehicle_storage_ground(O))) continue
+				if (in_place)
+					if (!allowed(O) || !in_place.supported(O.type) || !linked(O, A)) continue
+					parts += O
+					locations[O] = T
+					continue
 				if (include_wiring && istype(O, /obj/item/connector) && O.anchored)
 					return fail("Unsupported installed connector [O.type]")
 				// Loose items anywhere on the footprint ride as cargo, boot table or not.

@@ -87,8 +87,8 @@ def new_branch_comparison(head, payload, *, fetch=False, cwd=None):
     """Derive a real parent snapshot without changing the event diff or HEAD.
 
     Read raw parent headers so a shallow boundary cannot masquerade as a root.
-    If needed, one bounded exact-head fetch obtains the complete pushed chain
-    and its boundary. The existing event comparison remains unavailable.
+    If needed, bounded exact-head fetches obtain the complete pushed chain and
+    its boundary, then deeper history. The existing event comparison remains unavailable.
     """
     if not isinstance(head, str) or not SHA.fullmatch(head) or head == ZERO:
         raise ValueError('Expected a nonzero source-comparison head')
@@ -163,10 +163,24 @@ def new_branch_comparison(head, payload, *, fetch=False, cwd=None):
     except MissingHistory:
         if not fetch:
             raise
-        # At most one fetch, by immutable SHA, bounded by git() and the job step.
-        git('fetch', '--no-tags', '--no-recurse-submodules', '--depth=' + str(max(2, len(pushed) + 1)),
-            'origin', head, cwd=cwd)
-        base, frontier = derive()
+        # Fetch by immutable SHA. The pushed chain and its boundary usually suffice; a branch that
+        # took in master several times needs more history to prove one ancestor of every boundary.
+        deadline = time.monotonic() + ATLAS_FETCH_BUDGET_SECONDS
+        first = max(2, len(pushed) + 1)
+        depths = [first] + [depth for depth in (INITIAL_ATLAS_DEPTH, INTERMEDIATE_ATLAS_DEPTH, MAX_ATLAS_COMMITS + 1)
+                            if depth > first]
+        for depth in depths:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise MissingHistory('New-branch history fetch budget exhausted; supply comparison_base')
+            git('fetch', '--no-tags', '--no-recurse-submodules', '--depth=' + str(depth), 'origin', head,
+                cwd=cwd, timeout=remaining)
+            try:
+                base, frontier = derive()
+                break
+            except MissingHistory:
+                if depth == depths[-1]:
+                    raise
     if base == head or base == ZERO:
         raise ValueError('Invalid self/zero source comparison')
     if git('rev-parse', '--verify', 'HEAD^{commit}', cwd=cwd).stdout.strip() != head:

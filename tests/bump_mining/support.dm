@@ -42,6 +42,10 @@
 /datum/var/map_storage_saved_vars = ""
 /obj/structure/window/proc/is_fulltile()
 	return FALSE
+/mob/proc/limb_work_start(atom/target, delay)
+	return 0
+/mob/proc/limb_work_stop(number)
+	return
 /mob
 	var/canmove = TRUE
 	var/stat = 0

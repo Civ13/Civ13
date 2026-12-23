@@ -12,7 +12,7 @@ spec = importlib.util.spec_from_file_location('storage_source_adapter', ROOT/'te
 A = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(A)
 A.FIELDS += ('boxes','storage_start','storage_continue','storage_end','closer','contents',
-             'is_seeing','storage_slots','use_sound','loc','hide_from','show_to','orient2hud','s_active',
+             'ground_stock','is_seeing','storage_slots','use_sound','loc','hide_from','show_to','orient2hud','s_active',
              'stored_start','stored_continue','stored_end','ensure_storage_controls','storage_contents_accessible')
 STORAGE = (ROOT/'code/game/objects/items/weapons/storage/storage.dm').read_text(encoding='utf8')
 PERSISTENCE = (ROOT/'code/modules/persistence/functions.dm').read_text(encoding='utf8')
@@ -54,7 +54,7 @@ class Item:
 class FakeBag:
     def __init__(self):
         for name in RUNTIME_CONTROLS[1:]:setattr(self,name,Control())
-        self.is_seeing=DMList();self.contents=[Item()];self.storage_slots=1
+        self.ground_stock=None;self.is_seeing=DMList();self.contents=[Item()];self.storage_slots=1
         self.use_sound=None;self.loc=None
     def __iter__(self):return iter(self.contents)
     def orient2hud(self,user):
@@ -341,7 +341,7 @@ class ClosetOpening(unittest.TestCase):
 
         with patch.object(A, 'FIELDS', A.FIELDS + (
             'try_open_lid', 'opened', 'can_open', 'keep_items', 'dump_contents',
-            'icon_opened', 'open_sound', 'density',
+            'icon_opened', 'open_sound', 'density', 'ground_stock',
         )):
             open_lid = A.project(closets, '/obj/structure/closet/proc/try_open_lid', 'src', {
                 'closet_release_all_but_items': lambda closet: record(closet, 'release occupants'),
@@ -362,7 +362,7 @@ class ClosetOpening(unittest.TestCase):
                     closet = SimpleNamespace(
                         opened=initially_open, density=True, icon_state=initial_icon,
                         icon_opened='open', open_sound='lid', keep_items=keep_items,
-                        can_open=lambda: can_open,
+                        can_open=lambda: can_open, ground_stock=None,
                     )
                     closet.loc = closet
                     closet.dump_contents = lambda: record(closet, 'dump contents')

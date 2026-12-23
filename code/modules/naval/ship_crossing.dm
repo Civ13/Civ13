@@ -430,6 +430,9 @@
 		return "She carries too many animals, bodies, carts and fittings to cross. Put some ashore."
 	var/list/record = list("v" = 1, "name" = B.hull_name, "dir" = B.dir, "from" = list(B.px, B.py, B.z),
 		"papers" = (C.register && C.register.party) ? C.register.register_state() : "", "tiles" = tiles, "helm" = "[tiller.type]")
+	// Her row in the record of the faction she was built for (faction_vehicles.dm).
+	if (tiller.faction_ship_id)
+		record["faction_ship"] = tiller.faction_ship_id
 	var/obj/item/weapon/cartography_map/chart = tiller.sea_chart()
 	if (chart)
 		var/list/chart_record = list("name" = chart.name, "routes" = chart.sea_routes)
@@ -444,6 +447,10 @@
 		record["top"] = top
 	if (carried_vehicles.len)
 		record["vehicles"] = carried_vehicles
+	// The voyage plan she sets out on (voyage_plan.dm).
+	var/list/plan = C.voyage_plan ? C.voyage_plan.record() : null
+	if (plan)
+		record["plan"] = plan
 	// Her bilge, seams, patches and bottom cross with her (hull_ledger.dm).
 	if (C.ledger)
 		record["ledger"] = C.ledger.to_list()
@@ -551,7 +558,8 @@
 				blocking |= SL
 				continue
 			// How her sail is carried and whether it is torn go with her (hull_rigging.dm).
-			entries += list(list("s", "[SL.type]", SL.dir, SL.sails ? 1 : 0, SL.broken ? 1 : 0, SL.canvas, SL.torn ? 1 : 0, round(SL.chafe, 0.01)))
+			// A nest built on a plain mast crosses as a mast with one.
+			entries += list(list("s", "[SL.crows_nest ? /obj/structure/vehicleparts/movement/sail/crows_nest : SL.type]", SL.dir, SL.sails ? 1 : 0, SL.broken ? 1 : 0, SL.canvas, SL.torn ? 1 : 0, round(SL.chafe, 0.01)))
 			continue
 		if (sea_crossing_bench_ok(M.type))
 			entries += list(list("o", "[M.type]", M.dir))
@@ -673,6 +681,8 @@ var/global/list/sea_crossing_marked = list()
 		return FALSE
 	if (!isnull(R["helm"]) && (!istext(R["helm"]) || !sea_crossing_helm_ok(text2path(R["helm"]))))
 		return FALSE
+	if (!isnull(R["faction_ship"]) && (!istext(R["faction_ship"]) || length(R["faction_ship"]) > 64))
+		return FALSE
 	var/list/from = R["from"]
 	if (!islist(from) || from.len != 3)
 		return FALSE
@@ -727,7 +737,7 @@ var/global/list/sea_crossing_marked = list()
 					return FALSE
 	else if (!isnull(R["top"]))
 		return FALSE
-	if (!sea_crossing_vehicles_ok(R))
+	if (!sea_crossing_vehicles_ok(R) || !voyage_plan_ok(R["plan"]))
 		return FALSE
 	if (R["v"] == 2 ? !sea_wiring_valid(R) : !isnull(R["wiring"]))
 		return FALSE
@@ -1047,11 +1057,13 @@ var/global/list/sea_crossing_marked = list()
 	sea_chart_restore(R["sea_chart"], tiller)
 	tiller.craft.anchored = TRUE
 	tiller.crossing_voyage = voyage
+	tiller.faction_ship_id = R["faction_ship"]
 	if (voyage)
 		sea_crossing_tillers |= tiller
 	if (length(R["papers"]))
 		tiller.craft.register = craft_register_restore(R["papers"])
 	tiller.craft.fit_drives()
+	voyage_plan_restore(tiller.craft, null, R["plan"])
 	// She arrives as she left: wet, worn and foul, or dry, tight and clean.
 	if (islist(ledger) && tiller.craft.ledger)
 		tiller.craft.ledger.from_list(ledger)
@@ -1520,7 +1532,7 @@ var/global/list/sea_crossing_marked = list()
 		if (notify)
 			to_chat(notify, SPAN_NOTICE(shard_group.wake_notice(id, eta)))
 		craft.crew_message(SPAN_NOTICE("Word is sent ahead to [name]. The [craft.name] holds her course for it and waits."))
-	if (shard_group.peers[id]["state"] == "UP" || shard_group.await_peer(id, hold["until"], CALLBACK(src, PROC_REF(crossing_waits), hold, voyage_id)))
+	if (shard_group.peers[id]["state"] == "UP" || shard_group.await_peer(id, hold["until"], still_wanted = CALLBACK(src, PROC_REF(crossing_waits), hold, voyage_id)))
 		if (!crossing_continues(hold, voyage_id))
 			return "The crossing was called off."
 		return hold
@@ -1756,7 +1768,7 @@ var/global/list/sea_crossing_marked = list()
 	return "Nobody could make the crossing."
 
 /obj/structure/hull_tiller/proc/crossing_player_present(mob/living/human/H)
-	return !!H.client
+	return !!H.client || away_sailor(H) // faction_away_sailing.dm
 
 // ---------------------------------------------------------------- arriving
 
@@ -1883,6 +1895,8 @@ var/global/list/sea_crossing_tillers = list()
 		return
 	var/obj/structure/hull_tiller/tiller = sea_crossing_ship(P["voyage"])
 	sea_berth_restore(H, P, tiller, incoming)
+	if (tiller && tiller.craft && tiller.craft.voyage_plan)
+		tiller.craft.voyage_plan.landed(H, incoming)
 	if (tiller && get_dist(H, tiller) <= 30)
 		to_chat(H, SPAN_NOTICE(incoming ? "The [tiller.craft.name] lies at anchor off [continent_place(P["from"]) ? "the coast" : "an unknown coast"]." : "The crossing was turned back. The [tiller.craft.name] lies at anchor where she set out."))
 	else if (islist(P["ship"]))

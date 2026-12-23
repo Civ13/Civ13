@@ -67,6 +67,9 @@ offline and, with `--ollama-url`, real answers. Keep hidden mechanics out:
 server name in excerpts and answers.
 
 <!-- 2026-11-22: help window is the whole interface; follow-up retrieval -->
+The queue, the limits, the spool files and `answer_markup()` are the shared
+core's (`core/core/modules/help/player_help.dm`); `code/game/mob/player_help.dm`
+is Civ13's subtype with the window and the character's details.
 `render_window()` in player_help.dm draws the window from server state (turns,
 `player_help_pending`, `player_help_notice`, `player_help_draft`); every refusal
 goes through `refuse()` into the window, never only to chat, and the verb opens

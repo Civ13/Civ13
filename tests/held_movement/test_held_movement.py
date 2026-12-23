@@ -128,6 +128,18 @@ class Sources(unittest.TestCase):
         self.assertIn('ceil(duration / world.tick_lag - 0.05)', body)
         self.assertIn('(max(1, ticks) + 1) * world.tick_lag', body)
 
+    def test_scan_keeps_clients_whatever_the_type_order(self):
+        # A literal /client in a type comparison is built as type 0; a client's own type is its
+        # place in the build. Once the shared core came first in civ13.dme the
+        # comparison failed and the scan dropped every client the tick it was
+        # listed, so a held key walked one tile per press (2026-12-22).
+        body = proc_body(MACHINE, '/movementMachine/proc/process()')
+        self.assertIn('istype(client, /client)', body)
+        for folder in ('code', 'core'):
+            for path in (ROOT / folder).rglob('*.dm'):
+                text = path.read_text(encoding='utf-8', errors='replace')
+                self.assertIsNone(re.search(r'type\s*[!=]=\s*/client\b', text), path)
+
 
 if __name__ == '__main__':
     unittest.main()

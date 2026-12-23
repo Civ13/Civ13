@@ -24,6 +24,7 @@
 	var/customcolor2 = "#FFFFFF"
 	var/customname = ""
 	var/tmp/landing_sequence = 0
+	var/tmp/put_away = FALSE // on its way from a hand into something: it passes piles on the floor
 
 /obj/item/stack/New(var/loc, var/_amount=0, var/merge = can_stack)
 	..()
@@ -46,7 +47,7 @@
 	if(istype(AM, /obj/item/stack))
 		var/obj/item/stack/S = AM
 		//Checking if stack types match and if it isn't thrown to avoid scooping up stacks in flight.
-		if(amount > 0 && S.amount > 0 && istype(S, stacktype) && !S.throwing)
+		if(amount > 0 && S.amount > 0 && istype(S, stacktype) && !S.throwing && !S.put_away)
 			var/turf/T = get_turf(src)
 			var/obj/structure/vehicleparts/axis/moving_axis = T?.vehicle_transforming
 			// Aircraft cargo moves before its frame reaches the new tile.
@@ -307,6 +308,8 @@
 	t1 += "<div class='craft-toolbar'><label for='craft-search'>Find a recipe across categories</label><br><input id='craft-search' type='text' maxlength='64' placeholder='Search recipes...'><button id='craft-clear' type='button'>Clear</button><br><label for='craft-category'>Browse: </label><select id='craft-category'>[categories]</select><span id='craft-count'></span><br><label><input id='craft-makeable' type='checkbox' data-pref='byond://?src=\ref[held_crafting_filter];makeable_only='[user.craft_makeable_only() ? " checked" : ""]> Only what I can make</label></div>"
 	t1 += "<noscript>Search and batch controls require JavaScript. Single-item crafting links and recipe details are listed below.</noscript>"
 	var/row_number = 0
+	if (ishuman(user))
+		craft_reach_begin(user)
 	for (var/list/row in rows)
 		row_number++
 		var/datum/stack_recipe/R = row["recipe"]
@@ -354,6 +357,7 @@
 			// Visible without scripts; the client collapses it only after binding.
 			t1 += "<button type='button' data-craft-details='craft-details-[row_number]' aria-expanded='true'>Tool details</button><div class='craft-details' id='craft-details-[row_number]'>[html_encode(details)]</div>"
 		t1 += "</div>"
+	craft_reach_end()
 	t1 += "<p id='craft-empty' style='display:none'>No matching recipes. Try another name, clear the search or untick Only what I can make.</p><script src='stack_crafting.js'></script></body></html>"
 	user << browse_rsc('code/js/stack_crafting.js', "stack_crafting.js")
 	user << browse(t1, "window=stack")

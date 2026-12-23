@@ -75,8 +75,13 @@ var/fs_runtime_error = FALSE
 	var/obj/structure/vehicleparts/axis/ship/back
 	if (check_arrival_search)
 		var/list/vehicle = list("v" = 1, "record" = wire, "name" = label,
-			"dir" = wire["dir"], "gear" = 0, "from" = list(5, 5, 1),
-			"edge" = list("west", 0.5, "beyond"), "sea" = list("west", 0.5))
+			"dir" = wire["dir"] || EAST, "gear" = 0, "from" = list(5, 5, 1),
+			"edge" = list("west", 0.5, "beyond"), "sea" = list("west", 0.5),
+			"plan" = list("to" = "europe", "channel" = "Sable Sound", "speed" = 2))
+		fs_check(ground_crossing_vehicle_ok(vehicle), "a voyage plan rides in the record")
+		vehicle["plan"]["to"] = "nowhere"
+		fs_check(!ground_crossing_vehicle_ok(vehicle), "a plan for no known land is refused")
+		vehicle["plan"]["to"] = "europe"
 		var/list/offsets = ship_frame_crossing_offsets(wire)
 		var/turf/preferred = sea_edge_anchorage(offsets, vehicle["sea"], "beyond")
 		if (!fs_check(preferred && ship_frame_crossing_anchorage(vehicle, "beyond") == preferred, "an empty approach keeps the preferred landing"))
@@ -89,6 +94,8 @@ var/fs_runtime_error = FALSE
 		var/turf/arrival = ground_crossing_arrival_turf(list("from" = "beyond", "ground_trip" = trip, "vehicle" = vehicle), TRUE)
 		back = ground_crossing_find(trip)
 		fs_check(arrival && arrival != preferred && istype(back) && get_turf(back) == arrival, "production arrival searches past a blocked footprint and rebuilds the ship")
+		var/datum/voyage_plan/plan = back ? back.voyage_plan : null
+		fs_check(plan && plan.frame_ship == back && plan.goal == "europe" && plan.channel == "Sable Sound" && plan.speed == 2, "she carries on with her voyage plan")
 		fs_check(blocker.loc == occupied, "the arrival leaves the loose cargo in place")
 		qdel(blocker)
 		return back
@@ -113,6 +120,8 @@ var/fs_runtime_error = FALSE
 	if (!fs_check(isnull(why) && boat.masts.len == 1 && wheel.ship == boat, "the Teal is assembled with her mast and wheel ([why])"))
 		return
 	mast.sails_on = TRUE
+	mast.crows_nest = TRUE
+	mast.update_icon()
 	mast.canvas = 60
 	boat.anchor = FALSE
 	var/obj/structure/closet/crate/crate = new(locate(7, 6, 1))
@@ -132,6 +141,7 @@ var/fs_runtime_error = FALSE
 	if (teal)
 		var/obj/structure/vehicleparts/movement/sail/mast2 = teal.masts.len ? teal.masts[1] : null
 		fs_check(mast2 && mast2.sails && mast2.sails.loc == mast2 && mast2.sails_on && mast2.canvas == 60 && mast2.axis == teal, "her mast comes back rigged, sail set and canvas worn as it was")
+		fs_check(mast2 && mast2.crows_nest && mast2.icon == 'icons/obj/vehicles/ship_mast_nest.dmi', "with the crow's nest built on it")
 		var/obj/structure/vehicleparts/shipwheel/wheel2 = teal.ship_wheel()
 		fs_check(wheel2 && wheel2.ship == teal && teal.name == "Teal" && !teal.anchor, "her wheel steers her again and she keeps her name and raised anchor")
 		var/obj/structure/closet/crate/crate2 = locate() in range(4, get_turf(teal))

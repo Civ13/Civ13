@@ -312,6 +312,10 @@
 				return FALSE
 			subtile_realign = TRUE
 	if (!subtile_pulse && (direct & (direct - 1)))
+		// Split into two straight steps. It returned nothing here, so step() read
+		// every diagonal as blocked and pathing took a side step and back in the
+		// same tick (a raptor drawn half a tile off, all modes video).
+		var/atom/diagonal_from = loc
 		if (direct & TRUE)
 			if (direct & 4)
 				if (step(src, NORTH))
@@ -341,6 +345,7 @@
 						else
 							if (step(src, WEST))
 								step(src, SOUTH)
+		. = loc != diagonal_from
 	else
 		var/atom/A = loc
 		var/from_step_x = step_x
@@ -717,6 +722,7 @@
 			if (mob.lying || mob.stat == DEAD || mob.stat == UNCONSCIOUS || mob.loc != oloc)
 				return
 			mob.visible_message(SPAN_WARNING("[mob] climbs through the window frame."), SPAN_WARNING("You climb through the window frame."))
+			W.cut_climber(mob)
 			break
 
 	// we can probably move now, so update our eye for ladders

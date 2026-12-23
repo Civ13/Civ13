@@ -196,6 +196,8 @@
 	if (!map)
 		return FALSE
 	var/mob/living/human/HU = ishuman(H) ? H : null
+	if (HU?.outbreak_knows(node_id))
+		return TRUE
 	if (map.book_research_enabled())
 		return HU && HU.knows_recipe_node(node_id)
 	return map.is_node_done(HU ? HU.civilization : faction, node_id)

@@ -87,7 +87,7 @@ var/smart_failures = 0
 		for (var/i = 1, i <= devices.len, i++)
 			var/obj/O = devices[i]
 			var/obj/structure/cable/under = locate(/obj/structure/cable) in O.loc
-			O.powersource = under
+			SET_LAZY_ON(O, powersource, under)
 			under.connections |= O
 		var/obj/item/weapon/smart_lock/lock = new(locate(5, 4, 1))
 		door.smart_lock_fitted = TRUE
@@ -101,7 +101,7 @@ var/smart_failures = 0
 		far_cable.connections |= far_engine
 		far_engine.connections |= far_cable
 		var/obj/structure/lamp/lamp_big/led/far_lamp = new(far_cable.loc)
-		far_lamp.powersource = far_cable
+		SET_LAZY_ON(far_lamp, powersource, far_cable)
 		far_cable.connections |= far_lamp
 		smart_check(hub.hub_id && hub.operational() && (hub in smart_hubs), "a powered hub runs and has an id")
 		smart_check(far_lamp.draw_cable_power() && lamp.draw_cable_power() && door.draw_cable_power() && radio.draw_cable_power(), "every device draws power")
@@ -182,7 +182,7 @@ var/smart_failures = 0
 		var/obj/structure/factory_monitor/far_monitor = new(locate(30, 10, 1))
 		for (var/obj/O in list(sensor, camera, thermostat, heater, fridge, tray))
 			var/obj/structure/cable/under = locate(/obj/structure/cable) in O.loc
-			O.powersource = under
+			SET_LAZY_ON(O, powersource, under)
 			under.connections |= O
 		smart_check(sensor.smart_kind() == "sensor" && camera.smart_kind() == "camera" && thermostat.smart_kind() == "thermostat" && heater.smart_kind() == "heater" && fridge.smart_kind() == "fridge" && tray.smart_kind() == "garden" && monitor.smart_kind() == "factory", "phase 2 device kinds")
 		smart_check(get_recipe_node_req("/obj/structure/smart_sensor") == "smart_home" && get_recipe_node_req("/obj/structure/smart_sensor/doorbell") == "smart_home" && get_recipe_node_req("/obj/structure/smart_thermostat") == "smart_home" && get_recipe_node_req("/obj/structure/smart_heater") == "smart_home", "phase 2 recipes need the Smart Home node")
@@ -270,7 +270,7 @@ var/smart_failures = 0
 		var/list/guest_actions = guest_context["actions"]
 		smart_check(context_devices.len == 10 && context["access"] == "resident" && !guest_devices.len && !guest_actions.len, "residents send devices and actions, guests send neither")
 		var/obj/structure/life_support/heater/habitat_heater = new(locate(3, 3, 1))
-		habitat_heater.powersource = C3
+		SET_LAZY_ON(habitat_heater, powersource, C3)
 		C3.connections |= habitat_heater
 		hub.pair(habitat_heater, "habitat heater")
 		hub.assistant_asker = resident
@@ -285,6 +285,19 @@ var/smart_failures = 0
 		hub.timer_left.len = timers_before
 		hub.timer_names.len = timers_before
 		smart_check(findtext(hub.assistant_answer(list("status" = "ok", "answer" = "Okay.", "action" = list("name" = "heating", "value" = 19))), "Heating to 19 C") && hub.heating_target == 19, "the model sets the heating")
+		// The answer comes in after the hub was switched off.
+		var/datum/player_help/helper = player_help()
+		lamp.smart_off = FALSE
+		for (var/on in list(FALSE, TRUE))
+			hub.assistant_slot = 1
+			hub.assistant_id = "late"
+			hub.assistant_deadline = world.time + 600
+			fdel("[helper.root]1.response.json")
+			text2file(json_encode(list("id" = "late", "status" = "ok", "answer" = "Sure.", "action" = list("name" = "switch_off", "target" = "kitchen light"))), "[helper.root]1.response.json")
+			hub.enabled = on
+			hub.assistant_poll()
+			smart_check(!hub.assistant_slot && lamp.smart_off == on, on ? "one that is on does what the answer says" : "a hub switched off meanwhile does nothing with the answer")
+			hub.assistant_asker = resident
 		hub.assistant_asker = guest
 		smart_check(findtext(hub.assistant_answer(list("status" = "ok", "answer" = "Okay.", "action" = list("name" = "switch_on", "target" = "kitchen light"))), "Only residents") && lamp.smart_off, "a guest's question never switches anything")
 		smart_check(findtext(hub.assistant_answer(list("status" = "busy")), "busy") && findtext(hub.assistant_answer(list("status" = "unavailable")), "Ask for help"), "busy and failed answers")
@@ -317,7 +330,7 @@ var/smart_failures = 0
 		var/obj/structure/battery/lithium_ion/bank = new(locate(23, 7, 2))
 		for (var/obj/O in list(steward, module_speaker, scrubber, bank))
 			var/obj/structure/cable/under = locate(/obj/structure/cable) in O.loc
-			O.powersource = under
+			SET_LAZY_ON(O, powersource, under)
 			under.connections |= O
 		steward.owner_ckey = "owner"
 		steward.owner_name = "Ola"

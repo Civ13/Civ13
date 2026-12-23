@@ -151,6 +151,11 @@ for cars. She comes out on free deep water off the facing edge
 are never put into vehicle storage; a boathouse keeps them. Probe:
 `tests/naval_carrier/frame_ship_crossing_probe.dm`.
 
+A frame ship or a built hull that follows a voyage plan
+(`code/modules/naval/voyage_plan.dm`) carries it in the optional `plan` field
+of her record: `to` (region id), `channel` (the leading marks she comes in by,
+or null) and `speed`. Each land works out the next crossing for itself.
+
 Planes also carry where their airframe damage lies (optional `sections`),
 and each section's blade wear and cracked canopy (optional scalars).
 A turret record may carry `turret_x` and `turret_y` (a converted car's

@@ -170,8 +170,8 @@
 			sleep(1) // the arms are busy; the seat goes on after them
 			continue
 		if (!R || R.mode == LIMBS_IDLE || R.mode == LIMBS_SEAT || R.mode == LIMBS_GAIT)
-			R = limb_rig()
-			var/way = dance_facing(dir)
+			R = limbs()
+			var/way = limb_facing(dir)
 			var/key = "[kind]-[going]-[turn_now]-[lift]-[shot]-[limb_seat_armed(kind)]"
 			if (R.mode != LIMBS_SEAT || now != "[key]-[way]-[round_time]")
 				now = "[key]-[way]-[round_time]"
@@ -218,10 +218,7 @@
 /// Puts the limbs at a control: into a held pose, or round a movement again and again.
 /obj/effect/dance_rig/proc/seat(kind, key, way, round_time, going, turn_now, lift, shot, armed)
 	set waitfor = FALSE
-	var/me = ++run
-	mode = LIMBS_SEAT
-	grip = armed ? 1 : -1
-	leave_group()
+	var/me = start(LIMBS_SEAT, armed ? 1 : -1)
 	if (facing != way)
 		face_all(way)
 	seated_at = list(kind, going, turn_now, lift, shot, armed, round_time)

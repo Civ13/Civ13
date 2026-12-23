@@ -213,6 +213,8 @@
 /obj/item/weapon/storage/proc/open(mob/user as mob)
 	if (!storage_contents_accessible())
 		return
+	if (ground_stock)
+		ground_open()
 	if (storage_window_open(user, src))
 		return
 	if (ishuman(user))

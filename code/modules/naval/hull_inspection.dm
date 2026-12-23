@@ -260,6 +260,8 @@
 	if (B)
 		. += B
 	. |= worker.get_contents()
+	if (worker.repair_goods)
+		. |= worker.repair_goods // planning a repair from the stockpiles (faction_away_repairs.dm)
 	var/datum/craft_body/body = tiller ? tiller.body() : null
 	if (!body)
 		return

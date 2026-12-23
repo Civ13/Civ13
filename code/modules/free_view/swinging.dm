@@ -17,6 +17,7 @@
 	for (var/atom/movable/A as anything in things)
 		if (!solids[A] || QDELETED(A) || !dirs || !dirs[A] || dirs[A] == A.dir)
 			continue
+		straight_hold()
 		swings[A] = list(world.time, time, steps, angle)
 		solid_look(A, tilt_solid(A), seen, solids, angles, each, list(), fresh, gone, FALSE)
 	if (gone.len)
@@ -26,14 +27,14 @@
 
 /// Forgets the turns that have been drawn.
 /datum/free_view/proc/swings_done()
+	for (var/turf/T as anything in swing_tiles)
+		var/list/turned = swing_tiles[T]
+		if (world.time >= turned[1] + turned[2])
+			swing_tiles -= T // its pieces are made anew at the next look that goes over them
 	for (var/atom/A as anything in swings)
 		var/list/turned = swings[A]
 		if (world.time >= turned[1] + turned[2])
 			swings -= A
-
-/// Returns how long each part of the leg in hand has left, for its angles (leg_angles()).
-/datum/free_view/proc/leg_each(list/angles)
-	return angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0
 
 /// Returns a face's place (tilt_face_matrix()) turned clockwise by so many degrees about the middle of its tile.
 /proc/tilt_place_turned(list/place, degrees)
@@ -56,34 +57,64 @@
 	var/matrix/T = ismovable(A) ? A.transform : null
 	return T && (T.b || T.d) && free_view_rides(T) ? arctan(T.a, T.b) : 0
 
-/// Runs a face of a thing in a vehicle's turn through the rest of that turn and of the leg in hand. Returns FALSE when it is not in one.
+/// Runs a face of a thing in a vehicle's turn, or one of a cabin's, through the rest of that turn and of the leg in hand. Returns FALSE when it is not in one.
 /datum/free_view/proc/run_swinging(list/piece, list/angles, each)
 	var/image/I = piece[1]
-	var/list/turned = swings[I.loc]
+	var/list/place
+	var/list/turned
+	var/base = null // the layer a cabin's piece comes to rest on: the way there, her far side may be the near one
+	if (piece.len > 9)
+		turned = swings[I.loc]
+		place = piece[10]
+	else
+		var/turf/T = get_turf(I.loc)
+		turned = swing_tiles[T]
+		if (turned)
+			place = raised_place(piece[2], TRUE)
+			base = tilt_layer(T, piece[6], piece[5])
 	if (!turned || tips)
 		return FALSE
 	var/elapsed = world.time - turned[1]
 	var/left = turned[2] - elapsed
 	if (left <= 0)
 		return FALSE
+	if (isnull(base))
+		order_bring(I)
 	// Moments from now: even parts of the vehicle's turn, then those of the leg that come after it.
 	var/list/moments = list(0)
 	for (var/k = 1 to TILT_SWING_PARTS)
 		moments += left * k / TILT_SWING_PARTS
 	for (var/k = 1 to angles.len - 1)
-		if (each * k > left)
-			moments += each * k
+		if (free_view_step_at(each, k) > left)
+			moments += free_view_step_at(each, k)
 	var/before = 0
 	for (var/at in moments)
 		// The way the view has got to by then.
-		var/part = each ? min(at / each, angles.len - 1) : 0
+		var/part = 0
+		while (part < angles.len - 1 && free_view_step_at(each, part + 1) <= at)
+			part++
+		if (part < angles.len - 1)
+			part += (at - free_view_step_at(each, part)) / (free_view_step_at(each, part + 1) - free_view_step_at(each, part))
 		var/k = min(round(part) + 1, angles.len)
 		var/off = angles[k]
 		if (k < angles.len)
 			off += (angles[k + 1] - off) * (part - k + 1)
 		var/back = turned[4] * (1 - turn_swing_done(elapsed + at, turned[2], turned[3]) / turned[3])
-		var/matrix/M = tilt_face_matrix(tilt_place_turned(piece[10], back), off, owner.view_squash, piece[3], piece[4])
-		if (!at)
+		var/list/now = tilt_place_turned(place, back)
+		var/matrix/M = tilt_face_matrix(now, off, owner.view_squash, piece[3], piece[4])
+		if (!isnull(base))
+			var/clear = tilt_faces_viewer(now, off) ? 255 : 0
+			var/list/from = turn_swing_offset(turned[5], turned[6], -back)
+			var/high = base - (from[1] * sin(depth_bearing) + from[2] * cos(depth_bearing)) * TILT_ROW
+			if (!at)
+				I.transform = M
+				I.alpha = clear
+				I.layer = high
+			else if (!before)
+				animate(I, transform = M, alpha = clear, layer = high, time = at)
+			else
+				animate(transform = M, alpha = clear, layer = high, time = at - before)
+		else if (!at)
 			I.transform = M
 		else if (!before)
 			animate(I, transform = M, time = at)

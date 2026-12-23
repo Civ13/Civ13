@@ -40,6 +40,9 @@
 			break
 	current_list = null
 	processing_batch = FALSE
+	if (!lighting_update_overlays.len)
+		tilt_lights_settled() // free_view/tilt.dm
+		lights_out_settled() // modules/lighting/lights_out.dm
 
 /process/lighting_overlays/reset_current_list()
 	return

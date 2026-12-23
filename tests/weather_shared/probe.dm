@@ -242,6 +242,7 @@ var/ws_runtime_error = FALSE
 				heat_shared++
 	ws_check(heat_synced > 0 && !heat_wrong, "each heat wave rides its high ([heat_synced] seen, [heat_wrong] wrong)")
 	ws_check(heat_shared > 0, "and some are over Asia's edge at the same time ([heat_shared])")
+	ws_heat_kept()
 	var/storms_before = weather_storm_count
 	weather_shared_sync_storms(list())
 	var/heat_left = 0
@@ -271,3 +272,40 @@ var/ws_runtime_error = FALSE
 	map.world_region = null
 	map.world_longitude = null
 	world_calendar_test_now = null
+
+// A wave comes once and stays until it has blown over or left the region.
+/proc/ws_heat_kept()
+	var/home = map.world_region
+	var/seen = 0
+	var/dropped = 0
+	var/twice = 0
+	for (var/region in weather_region_frames)
+		map.world_region = region
+		var/list/frame = weather_region_frames[region]
+		for (var/datum/weather_system/S in weather_systems.Copy())
+			if (S.kind == WEATHER_SYSTEM_HEAT)
+				weather_system_end(S)
+		var/list/last = list()
+		var/list/gone = list()
+		for (var/s = 2840000 to 2840160)
+			ws_at(s, 1500)
+			weather_shared_sync_heat(weather_shared_systems(region))
+			var/list/now = list()
+			for (var/datum/weather_system/S in weather_systems)
+				if (S.kind != WEATHER_SYSTEM_HEAT)
+					continue
+				now[S.shared_key] = list(S.origin_x + S.vel_x * 3000, S.origin_y + S.vel_y * 3000, S.radius_x, S.radius_y, world.time - S.born + 3000 < S.lifetime)
+				if (!last[S.shared_key])
+					seen++
+				if (gone[S.shared_key])
+					twice++
+			for (var/key in last)
+				if (now[key])
+					continue
+				gone[key] = TRUE
+				var/list/L = last[key]
+				if (L[5] && L[1] > -L[3] && L[2] > -L[4] && L[1] < frame[1] + L[3] && L[2] < frame[2] + L[4])
+					dropped++
+			last = now
+	map.world_region = home
+	ws_check(seen > 0 && !dropped && !twice, "no wave ends while it is still over the region, and none comes back ([seen] seen, [dropped] dropped, [twice] came back)")

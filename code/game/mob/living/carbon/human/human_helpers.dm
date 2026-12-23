@@ -153,7 +153,7 @@
 	// The sick may sleep: rest is what an illness needs (resting_in_bed()), and
 	// refusing left a sick character unable to assign a bed or log off safely.
 
-	var/discomfort = bed_sleep_discomfort()
+	var/discomfort = outbreak_sleep_problem() || bed_sleep_discomfort()
 	if (discomfort)
 		to_chat(src, SPAN_RED(discomfort))
 		return
@@ -201,6 +201,11 @@
 			sleep_message += " Your body can be harmed while connected. If this location still qualifies when you log off after falling asleep, nobody can harm, rob or move you while you are protected."
 		else
 			sleep_message += " This location does not currently grant offline protection. Your body can still be harmed here after you log off."
+	else if (survivor)
+		// outbreak/condition.dm: they wake by themselves, rested or disturbed.
+		sleep_delay = 10 SECONDS
+		sleep_delay_text = "ten seconds"
+		sleep_message = "Lie down to sleep? You wake up when you are rested, after about five minutes, or when something disturbs you. Shut the door first."
 	else if (offline_sleep_protection_map_allowed())
 		sleep_message += " If you belong to a faction and this bed is in a province your faction holds, logging off once you are asleep keeps your body safe here: nobody can harm, rob or move it until you come back."
 	if (WWinput(src, sleep_message, "Sleep", "Yes", list("Yes","No")) == "Yes")
@@ -487,6 +492,25 @@
 
 /client/var/tmp/list/turret_images_shown
 
+#define VEHICLE_PARTS_MANY 4000 // from this many on, looking around is quicker
+var/global/list/vehicle_frames = null // lazy: every vehicle frame in the world = TRUE
+var/global/list/vehicle_turrets = null // lazy: every turret in the world = TRUE
+
+/// Returns what of these vehicle parts (vehicle_frames or vehicle_turrets) stands within dist tiles of at. Players ask this at every step, and going through all that lies around them takes far longer than going through the vehicles.
+/proc/vehicle_parts_near(list/parts, dist, turf/at)
+	. = list()
+	if (!at || !length(parts))
+		return
+	if (parts.len > VEHICLE_PARTS_MANY)
+		for (var/obj/structure/P in range(dist, at))
+			if (parts[P])
+				. += P
+		return
+	for (var/obj/structure/P as anything in parts)
+		if (P && P.z == at.z && isturf(P.loc) && abs(P.x - at.x) <= dist && abs(P.y - at.y) <= dist)
+			. += P
+#undef VEHICLE_PARTS_MANY
+
 /// Updates which turret roofs are hidden from this human's client.
 /mob/living/human/proc/process_turret_roofs()
 	if (!client)
@@ -528,7 +552,7 @@
 				hidden_roofs[T] = TRUE
 
 	var/list/want = list()
-	for (var/obj/structure/turret/T in range(view_dist, view_loc))
+	for (var/obj/structure/turret/T in vehicle_parts_near(vehicle_turrets, view_dist, view_loc))
 		if (T.turret_image)
 			want[T.turret_image] = TRUE
 		if (T.turret_roof_image && !hidden_roofs[T])
@@ -589,7 +613,7 @@
 		var/obj/structure/vehicleparts/frame/found
 		for (var/obj/structure/vehicleparts/frame/FRL in loc)
 			found = FRL
-		for (var/obj/structure/vehicleparts/frame/FR in range(view_dist, view_loc))
+		for (var/obj/structure/vehicleparts/frame/FR in vehicle_parts_near(vehicle_frames, view_dist, view_loc))
 			if (found && (FR.axis == found.axis || FR == found) && !(buckled && looking))
 				// Someone up on the roof or the upper deck sees what they stand on, not the seats under it.
 				if (FR.roof && FR.axis && riding == FR.axis)

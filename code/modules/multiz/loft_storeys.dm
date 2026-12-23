@@ -1508,8 +1508,8 @@ var/global/list/loft_treads = null
 	if (istype(A, /obj/structure/loft))
 		var/obj/structure/loft/P = A
 		return P.storey
-	// Furniture and machines built up there (storey_fittings.dm), and a fire burning there (fire_storeys.dm).
-	if (istype(A, /obj/structure) || istype(A, /obj/machinery) || istype(A, /obj/effect/flooding) || istype(A, /obj/effect/fire) || istype(A, /obj/effect/decal/cleanable))
+	// Furniture and machines built up there (storey_fittings.dm), a fire burning there (fire_storeys.dm) and a shot's bubbles in the water (hull_gun.dm).
+	if (istype(A, /obj/structure) || istype(A, /obj/machinery) || istype(A, /obj/effect/hull_gun_water) || istype(A, /obj/effect/flooding) || istype(A, /obj/effect/fire) || istype(A, /obj/effect/decal/cleanable))
 		var/obj/F = A
 		return F.storey_fitting
 	if (istype(A, /obj/item))
@@ -1646,6 +1646,9 @@ var/global/list/loft_treads = null
 	dy -= step_y
 	if (!time || (!dx && !dy))
 		return
+	// In a craft's swing or a turned or tilted view it is drawn as a step on the ground is.
+	if (step_lag_drawn(dx, dy, time))
+		return
 	pixel_x = base_x + dx
 	pixel_y = base_y + dy
 	animate(src, pixel_x = base_x, pixel_y = base_y, time = time)
@@ -1682,9 +1685,11 @@ var/global/list/loft_treads = null
 		creature_depth_keep_together(TRUE)
 		loft_kept_together = TRUE
 	// In the real client KEEP_TOGETHER alone still left the clothes under the
-	// boards: draw them again at the layer the person has up here.
+	// boards: draw them again at the layer the person has up here. Hair and
+	// what was drawn while depth images show the person float (below 0): those
+	// go wherever the person is drawn.
 	for (var/image/I in overlays_standing)
-		if (I.layer < LOFT_FLOOR_LAYER)
+		if (I.layer >= 0 && I.layer < LOFT_FLOOR_LAYER)
 			regenerate_icons(FALSE)
 			break
 
@@ -1742,6 +1747,7 @@ var/global/list/loft_treads = null
 	if (client && CIV13_GEOMETRIC_LOS_CORE)
 		client.los_dirty = TRUE
 		client.reconcile_geometric_los()
+	storey_sight_arrived(src)
 	// Onto another storey on the same tile: its own room (room_descriptions_storeys.dm).
 	room_description_step() // room_descriptions.dm
 
@@ -1883,6 +1889,7 @@ var/global/list/loft_treads = null
 		O.storey_fitting_put(floor ? floor.storey : 0)
 	else
 		return
+	storey_sight_arrived(load)
 	SET_LAZY(pulling, load)
 	SET_LAZY_ON(load, pulledby, src)
 
@@ -2159,7 +2166,7 @@ var/global/list/loft_treads = null
 		return
 	if (invisibility != loft_floor.hide_level && world.time >= loft_moved_at + LOFT_STAIRS_GLIDE)
 		invisibility = loft_floor.hide_level
-	creature_depth_set_layer(LOFT_WALKER_LAYER)
+	creature_depth_set_layer(LOFT_WALKER_LAYER + crowd_lift())
 	// Before their first step, since the client takes the setting a tick late.
 	loft_slide_claim()
 	loft_draw_together()

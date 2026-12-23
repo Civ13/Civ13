@@ -34,6 +34,11 @@
 /mob/living/human/body_motion_probe/body_motion_watched()
 	return probe_watched
 
+// A fall or stand-up is drawn at the end of the tick. The probe never gets there, so it is drawn at once.
+/mob/living/human/body_motion_probe/update_posture_transform()
+	..()
+	human_tile_slides_flush()
+
 var/body_motion_probe_checks = 0
 
 /proc/body_motion_probe_assert(ok, label)
@@ -273,6 +278,25 @@ var/body_motion_probe_checks = 0
 	body_motion_probe_assert(H.body_motion_knockback(A) && H.body_motion_until == world.time + 5, "shove_knockback_5ds")
 	body_motion_probe_idle(H)
 	body_motion_probe_assert(!H.body_motion_knockback(H) && !H.body_motion_knockback(null), "no_knockback_without_shover")
+
+	// --- a turned map: a push east goes up the screen with east at the top ------
+	var/list/drive = list(3, 0, 6, 1, 1, LINEAR_EASING, 0.96)
+	body_motion_probe_assert(body_motion_matrix_same(body_motion_key(rest, drive, EAST), body_motion_matrix(rest, 3, 0, 6)), "key_goes_east")
+	body_motion_probe_assert(body_motion_matrix_same(body_motion_key(rest, drive, turn(EAST, 90)), body_motion_matrix(rest, 0, 3, 0, 0.96)), "key_goes_up_a_quarter_turned")
+	body_motion_probe_assert(body_motion_matrix_same(body_motion_key(rest, drive, 0), body_motion_matrix(rest, 0, 0, 0, 0.96)), "key_goes_nowhere")
+	var/obj/effect/dance_rig/first = H.limbs()
+	var/obj/effect/dance_rig/turned_rig = first ? first.seen_from(90) : null
+	body_motion_probe_assert(turned_rig && turned_rig != first && turned_rig.by == 90, "turned_view_has_its_rig")
+	if (turned_rig && turned_rig != first)
+		body_motion_probe_assert(H.body_motion_recoil(A) && turned_rig.lean_until == world.time + 3 && !first.lean_until, "recoil_leans_turned_view")
+		body_motion_probe_assert(body_motion_matrix_same(turned_rig.transform, matrix()), "turned_view_lean_ends_straight")
+		H.body_motion_claim(BODY_MOTION_PRIORITY_POSTURE, 1, rest)
+		body_motion_probe_assert(!turned_rig.lean_until, "new_motion_ends_turned_view_lean")
+		body_motion_probe_idle(H)
+		body_motion_probe_assert(H.body_motion_knockback(A) && turned_rig.lean_until == world.time + 5, "shove_leans_turned_view")
+		body_motion_probe_idle(H)
+	if (first)
+		qdel(first)
 	body_motion_probe_assert(H.body_motion_stoop(east_tile) && H.body_motion_until == world.time + 4 && H.body_motion_priority == BODY_MOTION_PRIORITY_LOW, "stoop_4ds")
 	body_motion_probe_idle(H)
 	var/kneel = H.body_motion_kneel(A, 20)

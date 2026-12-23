@@ -123,13 +123,13 @@ var/global/sea_current_phase = null
 	var/turf/T = centre()
 	return T ? sea_yaw_rate(T, course_angle(), course_water_speed()) : 0
 
-/// Returns what the sea multiplies her speed by on her course.
+/// Returns what the sea multiplies her speed by, the way she moves: ahead on her course or astern.
 /datum/craft/proc/course_sea_speed()
 	// Dived, she is under the current and the swell (hull_sea_storeys.dm).
 	if (!course_free() || sea_dived())
 		return 1
 	var/turf/T = centre()
-	return (T ? sea_speed_factor(T, course_angle(), course_water_speed()) : 1) * course_irons_factor()
+	return (T ? sea_speed_factor(T, course_way_angle(), course_water_speed()) : 1) * course_irons_factor()
 
 // ---- Frame ships (naval/ship_free_steer.dm) ---------------------------------
 

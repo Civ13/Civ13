@@ -112,7 +112,7 @@
 			return TRUE
 	return FALSE
 
-// Lists a new product: the item moves into the stall (a stack becomes a count).
+// Lists a new product: the item, or the whole stack, moves into the stall.
 /// Adds item W to the machine as a product priced at price, for user.
 /obj/structure/vending/sales/proc/add_product(obj/item/W, price, mob/user)
 	if (product_records.len >= max_products)
@@ -126,11 +126,10 @@
 			return FALSE
 		product_records -= free
 		qdel(free)
-	if (user && !user.unEquip(W))
+	if (user && !take_goods(W, user))
 		return FALSE
 	if (!isnum(price) || price < 0)
 		price = 0
-	// The record consumes a stack, so read its size first.
 	var/stack_amount = 0
 	var/stack_color = null
 	if (istype(W, /obj/item/stack))
@@ -142,9 +141,7 @@
 	if (stack_amount)
 		product.amount = stack_amount
 		product.stack_color = stack_color
-		if (!QDELETED(W))
-			qdel(W)
-	else if (!QDELETED(W) && W.loc != src)
+	if (!QDELETED(W) && W.loc != src)
 		W.forceMove(src)
 	product_records.Add(product)
 	if (user && shop_company())
@@ -861,15 +858,22 @@
 		overlays += overlay_secondary
 		overlays += image(icon = icon, icon_state = "[icon_state]_base")
 
+/// Takes W out of user's hands into the stall. A stack never joins a pile on the floor on the way.
+/obj/structure/vending/sales/proc/take_goods(obj/item/W, mob/user)
+	var/obj/item/stack/S = W
+	if (!istype(S))
+		return user.unEquip(W, FALSE, src)
+	S.put_away = TRUE
+	. = user.unEquip(S, FALSE, src)
+	S.put_away = FALSE
+
 /obj/structure/vending/sales/stock(obj/item/W, var/datum/data/vending_product/R, var/mob/user)
-	if (!user.unEquip(W))
+	if (!take_goods(W, user))
 		return
 
 	to_chat(user, "<span class='notice'>You insert \the [W] in \the [src].</span>")
 	if (istype(W, /obj/item/stack))
-		var/obj/item/stack/S = W
-		R.amount += S.amount
-		qdel(W)
+		R.keep_stack(W)
 	else
 		W.forceMove(src)
 		R.product_item += W
@@ -911,4 +915,7 @@
 		var/obj/item/item = R.product_item[1]
 		if (R.product_name == item?.name)
 			return "[R.product_name] (older stock; design not listed)"
+	var/obj/item/stack/material/stone/stone = R.shown_stack()
+	if (istype(stone) && stone.origin)
+		return "[R.product_name] (from [stone_origin_name(stone.origin)])"
 	return R.product_name

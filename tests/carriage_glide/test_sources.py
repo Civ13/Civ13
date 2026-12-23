@@ -177,12 +177,44 @@ class Sources(unittest.TestCase):
         own='\t\t// A rider\'s body can reach into the tile ahead; never hit our own.\n\t\tif (L == driver || (L in ontop))\n\t\t\tcontinue\n'
         self.assertEqual(s.count(own),1)
         s=s.replace(own,'')
+        # A motorcycle staggers people or knocks them over (modular_vehicles/vehicle_hits.dm).
+        blow = (
+            "\t\t// A body on the ground doesn't stop it, nor does one so small.\n"
+            '\t\tif (L.stat == DEAD || L.lying || L.prone || L.mob_size < 30)\n'
+            '\t\t\tif (L.stat != DEAD)\n'
+            '\t\t\t\tL.vehicle_blow(axis.currentspeed, driver.dir, src)\n'
+            '\t\t\t\tvisible_message(SPAN_WARNING("\\The [src] runs over \\the [L]!"), SPAN_WARNING("You run over \\the [L]!"))\n'
+            '\t\t\tcontinue\n'
+            '\t\tblocked = 1\n'
+            '\t\tvar/how = L.vehicle_blow(axis.currentspeed, driver.dir, src)\n'
+            '\t\tif (how == "stagger")\n'
+            '\t\t\tvisible_message(SPAN_WARNING("\\The [src] bumps into \\the [L]!"), SPAN_WARNING("You bump into \\the [L]!"))\n'
+            '\t\telse\n'
+            '\t\t\tvisible_message(SPAN_DANGER("\\The [src] knocks \\the [L] over!"), SPAN_DANGER("You knock \\the [L] over!"))\n'
+        )
+        self.assertEqual(s.count(blow), 1)
+        s = s.replace(blow, (
+            '\t\tif (ishuman(L))\n'
+            '\t\t\tvar/mob/living/human/HH = L\n'
+            '\t\t\tHH.adjustBruteLoss(rand(7,16)*axis.currentspeed)\n'
+            '\t\t\tHH.Weaken(rand(2,5))\n'
+            '\t\t\tblocked = 1\n'
+            '\t\t\tvisible_message("<span class=\'warning\'>\\The [src] hits \\the [L]!</span>","<span class=\'warning\'>You hit \\the [L]!</span>")\n'
+            '\t\telse if (istype(L,/mob/living/simple_animal))\n'
+            '\t\t\tvar/mob/living/simple_animal/SA = L\n'
+            '\t\t\tSA.health -= rand(7,16)*axis.currentspeed\n'
+            '\t\t\tif (SA.mob_size >= 30)\n'
+            '\t\t\t\tblocked = 1\n'
+            '\t\t\t\tvisible_message("<span class=\'warning\'>\\The [src] hits \\the [SA]!</span>","<span class=\'warning\'>You hit \\the [SA]!</span>")\n'
+            '\t\t\telse\n'
+            '\t\t\t\tvisible_message("<span class=\'warning\'>\\The [src] runs over \\the [SA]!</span>","<span class=\'warning\'>You run over \\the [SA]!</span>")\n'
+        ))
         # Canal steps stop rafts and boats (canals.dm).
         canal_raft='\tif (canal_step_blocked(get_turf(src), DT))\n\t\tto_chat(driver, SPAN_WARNING("The canal steps here. Work a pound lock to pass."))\n\t\treturn FALSE\n'
         canal_boat='\tif (canal_step_blocked(get_turf(src), T))\n\t\tto_chat(driver, SPAN_WARNING("The canal steps here. Work a pound lock to pass."))\n\t\tmoving = FALSE\n\t\tstopmovementloop()\n\t\treturn FALSE\n'
         # The raft's own sheet and the engineless boat description guard (small boats rework).
         for new,old in (("\ticon = 'icons/obj/vehicles/raft.dmi'\n\ticon_state = \"raft\"\n","\ticon = 'icons/obj/vehicles/vehicleparts.dmi'\n\ticon_state = \"raft\"\n"),
-                ('/obj/structure/vehicle/boat/proc/update_customdesc()\n\tif (!engine || !fueltank)\n\t\treturn\n','/obj/structure/vehicle/boat/proc/update_customdesc()\n')):
+                ('/obj/structure/vehicle/boat/proc/update_customdesc()\n\tif (!engine || !fueltank?.reagents)\n\t\treturn\n','/obj/structure/vehicle/boat/proc/update_customdesc()\n')):
             self.assertEqual(s.count(new),1)
             s=s.replace(new,old)
         for canal in (canal_raft,canal_boat):
@@ -281,6 +313,16 @@ class Sources(unittest.TestCase):
         for hooked, legacy in storey_hooks:
             self.assertEqual(s.count(hooked), 1)
             s = s.replace(hooked, legacy)
+        # Project out the first-spawn guards and the engine rating a load gives back (tests/cable_reload).
+        load_guard = '\t// A save or crossing rebuild brings its own engine, tank and controls.\n\tif (persistence_saved_atom_construction)\n\t\treturn\n'
+        self.assertEqual(s.count(load_guard), 1)
+        s = s.replace(load_guard, '')
+        s = s.replace('\tif (persistence_saved_atom_construction)\n\t\treturn\n\tqdel(fueltank)\n', '\tqdel(fueltank)\n')
+        s = s.replace('\t\tif (!persistence_saved_atom_construction)\n\t\t\tSET_LAZY_ON(dwheel, origin, src)\n', '\t\tSET_LAZY_ON(dwheel, origin, src)\n')
+        s, rating = re.subn(r'\n// The constructor leaves the controls alone.*?(?=////////MOVEMENT)', '', s, count=1, flags=re.S)
+        s, restored = re.subn(r'/obj/structure/vehicle/[\w/]+/persistence_restore_finished\(\)\n\t\.\.\(\)\n\trestore_engine_rating\(\d+\)\n\n', '', s)
+        self.assertEqual((rating, restored), (1, 3))
+        s = s.replace('\tif(engine && fueltank?.reagents)\n', '\tif(engine && fueltank)\n')
         # Project out the lazy fields (code/datums/lazy_fields.dm).
         s = s.replace('SET_LAZY_ON(user, buckled, null)\n\t\t\t\tupdatepassdir()', 'user.buckled = FALSE\n\t\t\t\tupdatepassdir()', 1)
         s = plain_links(s)

@@ -547,6 +547,7 @@ RECIPE: /material/electronics/,ILS localizer,/obj/structure/ils/localizer,10,200
 RECIPE: /material/electronics/,ILS glide slope antenna,/obj/structure/ils/glideslope,8,200,1,1,none,126,0,0,8,null
 RECIPE: /material/electronics/,aircraft transponder,/obj/item/aircraft_transponder,3,150,0,1,none,0,0,0,8,null
 RECIPE: /material/electronics/,control tower console,/obj/structure/control_tower,12,250,1,1,none,0,0,0,8,null
+RECIPE: /material/electronics/,car alarm,/obj/item/car_alarm,2,80,0,1,electrical,205,0,0,8,null
 RECIPE: /material/electronics/,mobile phone,/obj/item/weapon/telephone/mobile,20,100,0,1,none,212,0,0,8,null
 RECIPE: /material/electronics/,smartphone,/obj/item/weapon/telephone/mobile/smartphone,15,100,0,1,none,235,0,0,8,null
 RECIPE: /material/electronics/,LED panel,/obj/structure/lamp/lamp_big/led,2,55,0,1,electrical,235,0,0,8,null
@@ -2772,6 +2773,7 @@ RECIPE: /material/brass/,binnacle compass,/obj/item/navigation_instrument/binnac
 RECIPE: /material/rope/,log line,/obj/item/navigation_instrument/log_line,2,80,0,1,tools,0,0,0,8,null
 RECIPE: /material/steel/,gyrocompass,/obj/item/navigation_instrument/gyrocompass,10,300,0,1,tools,0,0,0,8,null
 RECIPE: /material/electronics/,radio direction finder,/obj/item/navigation_instrument/direction_finder,4,200,0,1,tools,0,0,0,8,null
+RECIPE: /material/electronics/,leading radio beacon,/obj/structure/leading_mark/radio,6,200,1,1,construction,0,0,0,8,null
 RECIPE: /material/clay/,fire pot,/obj/item/weapon/greek_fire_pot,2,40,0,1,weapons,0,0,0,8,null
 RECIPE: /material/bronze/,Greek fire siphon,/obj/structure/greek_fire_siphon,12,200,1,1,weapons,0,0,0,8,null
 RECIPE: /material/wood/soft/,war chariot,/obj/structure/vehicle/carriage/chariot,25,150,1,1,vehicle parts,22,0,0,8,null
@@ -2982,6 +2984,7 @@ RECIPE: /material/wood/soft/,custom metallic sign,/obj/structure/sign/custom/met
 RECIPE: /material/wood/soft/,custom golden sign,/obj/structure/sign/custom/golden,6,40,1,1,construction,35,0,0,8,null
 
 RECIPE: /material/wood/soft/,signpost,/obj/structure/sign/signpost,4,40,1,1,construction,0,0,0,8,null
+RECIPE: /material/wood/soft/,daymark,/obj/structure/leading_mark,6,80,1,1,construction,0,0,0,8,null
 RECIPE: /material/wood/soft/,weather vane,/obj/structure/weather_vane,6,60,1,1,construction,0,0,0,8,null
 RECIPE: /material/wood/soft/,hygrometer,/obj/item/weapon/hygrometer,2,80,0,1,tools,46,0,0,8,null
 RECIPE: /material/wood/soft/,weather station,/obj/structure/weather_instrument/station,15,200,1,1,tools,105,0,0,8,null

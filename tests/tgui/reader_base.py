@@ -38,7 +38,7 @@ load(BASE)
 def allowed(subject, src_object, user, reader, connected=True, rule=True):
     """Evaluates the production guard with synthetic values. `rule` stands for the window's reader_allowed()."""
     guard = re.search(r'if \((.+)\)\n\t\treturn STATUS_CLOSE', STATE).group(1)
-    expression = (guard.replace('!reader_allowed(user)', 'not rule').replace('!user.client', 'not connected')
+    expression = (guard.replace('!reader_allowed(user)', 'not rule').replace('!nano_viewer_present(user)', 'not connected')
                   .replace('!subject', 'not subject').replace('!user', 'not user').replace('||', 'or').replace(' != ', ' is not '))
     return not eval(expression, {'__builtins__': {}}, dict(subject=subject, src_object=src_object, user=user, reader=reader, connected=connected, rule=rule))
 

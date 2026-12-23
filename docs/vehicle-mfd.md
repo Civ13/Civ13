@@ -63,7 +63,30 @@ display of M shows. It returns null when the window opened, or a refusal.
   own orders, so its refusals stand; HULL and WATCH only read. On HELM, W/S
   or up/down move the telegraph a step, Q/E or left/right bring her round to
   port or starboard and A drops or weighs the anchor; on CHART, B makes for
-  a berth.
+  a berth. HELM also reads how she sails (`course_reckoning.dm`): her pace
+  against the best she could make on her heading, a ring of how this wind
+  drives her on each heading, the rudder, the swing of her bow and how far she
+  is off the line she follows. A press on the CHART plot orders `lay` (or
+  `add`) with the place in tiles from her as the page is plotted; it lays a
+  draft passage (`sea_passage.dm`, `craft.chart_plan`) that "Follow the line"
+  hands to the helm. The clicks, the lines and the helm all go by the middle of
+  her hull (`craft.centre()`). She turns about her tiller, so along a leg the
+  helm reckons with where her middle lies once she has come about for it
+  (`steer_middle()`). The channels between leading marks (`leading_marks.dm`)
+  are drawn on it, and "Come in by" one hands the helm the run in
+  (`harbour_approach.dm`). "Sail to another land" sets a voyage plan over the
+  sea edges (`voyage_plan.dm`), whose way the page's foot line then reads.
+- Ships built from frames (kind `hull` too): HELM and CHART, opened from
+  "Helm displays" in the window of the ship's wheel
+  (`code/modules/naval/wheel_mfd.dm`). Every key goes through
+  `wheel_order()`, the same as the window's buttons (`ships/wheels.dm`). HELM
+  has the telegraph only with an engine; W/S move it a step, Q/E move the
+  rudder a step (or turn her a quarter where she does not steer freely) and A
+  drops or weighs the anchor. The reading's `wheel` flag tells the page to
+  leave out what only a tiller has. CHART lays and follows a line
+  (`axis/ship.chart_plan`), takes a channel and sets a voyage plan. What both
+  helms draw comes from the `sea_chart_*` procs in `hull_mfd.dm`; her
+  instruments and lookout come from the craft kept for her papers.
 - Diving hulls (`code/modules/naval/hull_diving.dm`, `hull_mfd.dm`): DIVE,
   a fifth page on the tiller of a hull with ballast tanks or a diving
   station, where it only reads, and the one page of the diving station
@@ -395,6 +418,21 @@ by weakref.
   `unlink`, `clear`.
 
 It never shows a real name the character has not learned.
+
+## Safehouse
+
+On streamed ground ([streamed-ground.md](streamed-ground.md)) the **Safehouse** verb (IC tab) and the H key of the
+ROOM page open this display: kind `home`, page HOME, `code/modules/mfd/home_mfd.dm`.
+
+- THIS BUILDING: its size and whether it is unclaimed, yours or someone's. Outsiders never read whose it is.
+  CLAIM (C) takes the whole building, up to 40 tiles a side.
+- YOUR SAFEHOUSE: the way there and roughly how far. GIVE IT UP or LEAVE IT (G) goes out on a second press.
+- WHO LIVES IN YOUR SAFEHOUSE: character names only, never account names or who is online. The keeper, who claimed it,
+  can REMOVE people.
+- PEOPLE BESIDE YOU: the keeper asks in someone within 3 tiles. They accept or decline on their own page.
+
+Nobody lives in two safehouses. A map refuses claims of its own in `/obj/map_metadata/proc/home_refusal()`. A
+safehouse opens and locks no door.
 
 ## Grid control panel
 

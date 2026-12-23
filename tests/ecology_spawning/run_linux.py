@@ -2,6 +2,7 @@
 
 Usage: python3 tests/ecology_spawning/run_linux.py . tests/ecology_spawning/probe.dm
        python3 tests/ecology_spawning/run_linux.py . tests/ecology_spawning/perf_probe.dm 900
+With --build-only DIR in place of the seconds it only leaves probe.dmb, probe.rsc and config in DIR.
 A probe reports through result.json ({"failures": 0, ...} or {"ok": 1, ...}) or, in the
 storey_plan style, a result.txt line: PASS or FAIL <why>.
 Needs the pinned BYOND from scripts/cloud_byond_setup.sh in ~/byond-<version>.
@@ -13,12 +14,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
 from fixture_compiler_output import compiler_matches
 from source_export import populated_submodules
 
-repo = os.path.abspath(sys.argv[1]); probe = sys.argv[2]; timeout = int(sys.argv[3]) if len(sys.argv) > 3 else 120
+repo = os.path.abspath(sys.argv[1]); probe = sys.argv[2]; build_only = sys.argv[4] if sys.argv[3:4] == ['--build-only'] else None
+timeout = int(sys.argv[3]) if len(sys.argv) > 3 and not build_only else 120
 pin = json.loads(Path(repo, 'tools/byond/version.json').read_text())['version']
 binp = os.path.expanduser('~/byond-' + pin + '/byond/bin')
 env = dict(os.environ, LD_LIBRARY_PATH=binp + ':' + os.environ.get('LD_LIBRARY_PATH', ''), BYOND_SYSTEM=os.path.dirname(binp), PATH=binp + ':' + os.environ['PATH'])
 prefix = '.resource_probe_' + uuid.uuid4().hex
-tmp = tempfile.mkdtemp(prefix='civ13-eco-')
+tmp = os.path.abspath(build_only) if build_only else tempfile.mkdtemp(prefix='civ13-eco-')
 os.chdir(repo)
 if os.path.exists('.gitmodules'):
     populated_submodules(repo)  # Refuse a checkout whose submodules are empty.
@@ -48,6 +50,8 @@ try:
     for ext in ('.dmb', '.rsc'):
         shutil.copy(prefix + ext, os.path.join(tmp, 'probe' + ext))
     shutil.copytree('config', os.path.join(tmp, 'config'))
+    if build_only:
+        sys.exit(0)
     r = subprocess.run(['DreamDaemon', 'probe.dmb', '0', '-invisible', '-close', '-trusted', '-params', 'tested_commit=' + commit, '-log', 'runtime.log'], cwd=tmp, env=env, timeout=timeout)
     log = Path(tmp, 'runtime.log')
     if r.returncode:

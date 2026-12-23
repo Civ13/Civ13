@@ -35,7 +35,7 @@ var/global/list/civ_relay_outbound_queue = list()
 
 /// Returns TRUE when value is a valid relay network key.
 /proc/civ_relay_key_valid(value)
-	return shard_id_valid(value) && length(value) <= CIV_RELAY_KEY_LIMIT
+	return region_id_valid(value) && length(value) <= CIV_RELAY_KEY_LIMIT
 
 /obj/structure/telecom/relay
 	name = "long-range radio relay"
@@ -405,7 +405,7 @@ var/global/list/civ_relay_outbound_queue = list()
 	var/source = envelope["source"]
 	if (!civ_relay_key_valid(key) || !istext(message) || !length(message) || length(message) > CIV_RELAY_MESSAGE_LIMIT)
 		return FALSE
-	if (!shard_id_valid(source) || !(source in shard_group.peers))
+	if (!region_id_valid(source) || !(source in shard_group.peers))
 		return FALSE
 	if (isnum(freq))
 		if (freq != round(freq) || freq < 150 || freq > 300)

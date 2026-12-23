@@ -26,6 +26,8 @@ var/list/vocal_emotes = list(
 	else if (vocal_emotes.Find(act) && world.time < next_emote["vocal"])
 		return
 
+	if (survivor && (act == "cough" || act == "sneeze" || act == "scream"))
+		outbreak_noise(src, act == "scream" ? 12 : 6)
 	// putting this here stops spam screaming
 	if (vocal_emotes.Find(act))
 		next_emote["vocal"] = world.time + 30
@@ -70,6 +72,8 @@ var/list/vocal_emotes = list(
 					message = "stops dancing."
 				else if (start_dance(param || "sway"))
 					message = dance_rig.partner ? "dances the [dance_rig.dance] with [dance_rig.partner.owner]." : "dances: [dance_rig.dance]."
+				else if (param == "crowd surf")
+					to_chat(src, "<span class = 'notice'>To be carried, stand facing people who dance \"crowd hands\".</span>")
 				else
 					to_chat(src, "<span class = 'notice'>You can't dance like that here. Dances: [jointext(dance_names(), ", ")].</span>")
 				m_type = 1

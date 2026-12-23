@@ -42,8 +42,14 @@ def main():
                            r"\1publications++\n\1\2", proc, flags=re.M)
     if not writes:
         raise RuntimeError("Image publication counter did not match")
+    # The world's list of turrets and the search that goes through it.
+    helpers = (source / "code/game/mob/living/carbon/human/human_helpers.dm").read_text(encoding="utf-8-sig")
+    turrets = "".join(re.search(pattern, helpers, re.M)[0] for pattern in (
+        r"^#define VEHICLE_PARTS_MANY [^\n]*\n", r"^var/global/list/vehicle_turrets = [^\n]*\n"))
+    turrets += source_proc(source / "code/game/mob/living/carbon/human/human_helpers.dm",
+                           "/proc/vehicle_parts_near(list/parts, dist, turf/at)")
     view = source_proc(source / "code/_helpers/view.dm", "/proc/getviewsize(view)")
-    (output / "probe.dm").write_text((HERE / "probe.dm").read_text() + "\n" + proc + "\n" + view)
+    (output / "probe.dm").write_text((HERE / "probe.dm").read_text() + "\n" + turrets + proc + "\n" + view)
     (output / "probe.dme").write_text('#include "probe.dm"\n')
     (output / SHEET).parent.mkdir(parents=True)
     shutil.copy2(source / SHEET, output / SHEET)

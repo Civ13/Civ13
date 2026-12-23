@@ -109,6 +109,8 @@ var/global/list/crafting_purpose_cache = list()
 	var/list/detail
 	// Set for one push that must reuse the last snapshot instead of rebuilding every row.
 	var/keep_snapshot = FALSE
+	// How the viewer's skills change every row's crafting time, while a snapshot is taken.
+	var/time_factor
 	// Processing row id -> the Atlas page its "Open in Atlas" link may show.
 	var/list/processing_links
 
@@ -154,8 +156,12 @@ var/global/list/crafting_purpose_cache = list()
 	var/turf/here = get_turf(src)
 	if (!here)
 		return found
+	var/any_storeys = storeys_in_use()
+	var/storey = any_storeys ? storey_of(src) : 0
 	for (var/turf/T in range(1, here))
-		for (var/obj/item/stack/loose in storey_contents(T, src))
+		for (var/obj/item/stack/loose in T) // any storey: the storey is checked below
+			if (any_storeys && storey_of(loose) != storey)
+				continue
 			if (found.len >= CRAFTING_WINDOW_REACH_LIMIT)
 				return found
 			if (loose.amount > 0 && loose.recipes && loose.recipes.len && loose.crafting_stack_accessible(src))
@@ -302,7 +308,7 @@ var/global/list/crafting_purpose_cache = list()
 /datum/crafting_window/ui_interact(mob/user, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = TRUE, var/datum/nanoui/master_ui = null, var/datum/topic_state/state = null)
 	if (user != viewer || !still_valid(viewer))
 		return
-	var/list/data = ((working || keep_snapshot) && cached) ? cached : build_data()
+	var/list/data = ((working || keep_snapshot) && cached) ? cached : take_snapshot()
 	keep_snapshot = FALSE
 	cached = data
 	data["working"] = working
@@ -516,12 +522,20 @@ var/global/list/crafting_purpose_cache = list()
 	var/buildtime = R.time
 	if (!buildtime)
 		return 0
-	if (viewer.getStatCoeff("strength"))
-		buildtime /= viewer.getStatCoeff("strength")
-		buildtime /= (viewer.getStatCoeff("crafting") * viewer.getStatCoeff("crafting"))
-		if (source)
-			buildtime *= viewer.trade_time_mult(source.stack_trade())
-	return round(buildtime)
+	// The same for every row, so a snapshot works it out once.
+	var/factor = time_factor
+	if (isnull(factor))
+		factor = 1
+		var/strength = viewer.getStatCoeff("strength")
+		if (strength)
+			var/skill = viewer.getStatCoeff("crafting")
+			factor /= strength
+			factor /= (skill * skill)
+			if (source)
+				factor *= viewer.trade_time_mult(source.stack_trade())
+		if (craft_reach_for(viewer))
+			time_factor = factor
+	return round(buildtime * factor)
 
 // The preview file for a product, sent to this client once. budget is a
 // one-element list counting how many new pictures this snapshot may still send.
@@ -650,6 +664,14 @@ var/global/list/crafting_purpose_cache = list()
 		"atlas" = (crafting_atlas_reference && crafting_atlas_reference.resource_exists(result)) ? 1 : 0,
 		"tech_tree" = manual_hint ? 1 : 0,
 		"image" = product_image(R.result_type, budget))
+
+/// Returns build_data(), looking over what is within reach only once for all the rows.
+/datum/crafting_window/proc/take_snapshot()
+	craft_reach_begin(viewer)
+	time_factor = null
+	. = build_data()
+	time_factor = null
+	craft_reach_end()
 
 /// Builds the full data snapshot sent to the crafting window.
 /datum/crafting_window/proc/build_data()

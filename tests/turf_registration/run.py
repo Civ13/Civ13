@@ -20,6 +20,8 @@ with tempfile.TemporaryDirectory(prefix='civ13-turf-registration-') as folder:
 var/global/list/turfs = list()
 var/global/list/new_turfs = list()
 var/global/datum/ticker
+var/global/ground_placing = FALSE // only streamed ground sets these two
+var/global/datum/streamed_ground
 /datum/var/current_state = 0
 /turf/proc/levelupdate()
 /turf/proc/calculate_window_coeff()

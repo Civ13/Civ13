@@ -123,8 +123,12 @@ var/machine_runtime_error = FALSE
 		qdel(O)
 
 /proc/machine_recipe_checks()
+	var/rows = 0
+	for (var/line in splittext(file2text("config/crafting/factory_recipes.txt"), "\n"))
+		if (findtext(line, "FACTORY:") == 1)
+			rows++
 	var/list/recipes = factory_load_recipes()
-	machine_check(recipes.len == 717 && !factory_recipe_errors.len, "the curated factory list loads all 717 recipes without errors ([english_list(factory_recipe_errors)])")
+	machine_check(rows > 700 && recipes.len == rows && !factory_recipe_errors.len, "the curated factory list loads all [rows] recipes without errors ([english_list(factory_recipe_errors)])")
 	var/datum/factory_recipe/flak = recipes["40mm flak clip"]
 	var/datum/factory_recipe/missile = recipes["anti-aircraft missile"]
 	machine_check(flak && flak.output_type == /obj/item/ammo_magazine/a40mm_flak && missile && missile.output_type == /obj/item/guided_missile, "both later recipe additions load with their configured products")
@@ -137,7 +141,7 @@ var/machine_runtime_error = FALSE
 	var/list/bad = factory_load_recipes("bad_recipes.txt")
 	machine_check(bad.len == 1 && factory_recipe_errors.len == 4, "invalid and duplicate rows are reported and skipped")
 	factory_load_recipes()
-	machine_check(factory_get_recipes().len == 717 && !factory_recipe_errors.len, "all 717 configured recipes reload without errors")
+	machine_check(factory_get_recipes().len == rows && !factory_recipe_errors.len, "all [rows] configured recipes reload without errors")
 	var/datum/factory_recipe/SL = factory_get_recipes()["synthetic leather"]
 	machine_check(SL && SL.output_type == /obj/item/stack/material/leather/synthetic && SL.output_amount == 2 && SL.inputs[/obj/item/stack/material/cloth] == 1 && SL.inputs[/obj/item/stack/material/plastic] == 1 && SL.tier == 1 && SL.node == "synthetics", "synthetic leather is two sheets from one cloth and one plastic, with Synthetic Fabrics")
 	var/obj/item/stack/material/leather/synthetic/fake = new(locate(16, 16, 1), 2, FALSE)

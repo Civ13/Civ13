@@ -270,6 +270,9 @@ How to play:
 - Machine screens: clicking a research bench, chemical dispenser, vending machine or faction desk opens a SCREEN with its data
   and actions. {"do": "screen", "screen": 1, "act": <one of its actions>, "value": <an id or number from its data>} presses
   that button; {"do": "screen", "screen": 1, "close": true} closes it. Walking away closes it too.
+- Reading and writing: using a book, note, almanac or photo opens it as a SCREEN with its words. When it has "pages", {"do":
+  "screen", "screen": 1, "page": 2} turns to the next part. Clicking paper with a pen in hand opens it for writing: {"do":
+  "screen", "screen": 1, "act": "write", "value": <the words>}; add "kind": "title" or "signature" for those.
 - Other lands: a trail to distant lands (region gate) leads to another region. Click it next to you with
   "choose": "Travel" to go there with what you wear and carry; you continue in that land.
 - Work makes you hungry and thirsty: heavy work (chopping, mining, smithing, breaking walls) burns food and water faster
@@ -1150,12 +1153,19 @@ def parse_decision(text, refs):
         if data.get("close") is True:
             args["close"] = True
             return args
+        page = str(data.get("page") or "").strip()
+        if page.isdigit() and int(page) > 0:
+            args["page"] = int(page)
+            return args
         act = str(data.get("act", "")).strip()
         if not act:
             return None
         args["act"] = act[:32]
         if data.get("value") is not None:
-            args["value"] = str(data["value"])[:64]
+            args["value"] = str(data["value"])[:2000]
+        for key in ("kind", "language", "field"):
+            if str(data.get(key) or "").strip():
+                args[key] = str(data[key]).strip()[:64]
         if str(data.get("choose", "")).strip():
             args["choose"] = str(data["choose"]).strip()[:64]
         return args

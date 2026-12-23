@@ -50,7 +50,6 @@ var/datum/process_list/processes = new
 	var/process/seasonal_construction/seasonal_construction = null
 	var/process/garbage/garbage = null
 	var/process/python/python = null
-	var/process/player_help/player_help = null
 
 	// --- Standalone processes (run directly by the main scheduler) ---
 	// (processes not yet migrated to a subsystem remain here)

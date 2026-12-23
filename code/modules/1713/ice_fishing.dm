@@ -68,9 +68,11 @@
 
 /obj/structure/ice_hole/New()
 	..()
-	if (!cut_at)
-		cut_at = trap_minutes_text(trap_now_minutes())
 	schedule_check()
+
+/obj/structure/ice_hole/on_runtime_spawn()
+	..()
+	cut_at = trap_minutes_text(trap_now_minutes())
 
 /obj/structure/ice_hole/after_load()
 	..()

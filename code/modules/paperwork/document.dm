@@ -226,13 +226,13 @@ var/global/paper_document_sequence = 0
 	should_save = FALSE
 	var/obj/item/weapon/paper/paper
 	var/mob/controller
-	var/client/control_client
+	var/control_client // the player or agent in control (control_session)
 
 /datum/paper_document_service/New(obj/item/weapon/paper/P, mob/new_controller)
 	..()
 	paper = P
 	controller = new_controller
-	control_client = new_controller ? new_controller.client : null
+	control_client = control_session(new_controller)
 
 /datum/paper_document_service/persistence_runtime_var(key)
 	return (key in list("paper", "controller", "control_client")) || ..()
@@ -241,7 +241,7 @@ var/global/paper_document_sequence = 0
 // until their actual page/seal access adapters are reviewed in the next slice.
 /// Returns TRUE when actor is the controller of the paper and can reach it, needing to be able to write when writing is set.
 /datum/paper_document_service/proc/has_access(mob/actor, writing = FALSE)
-	if (!paper || paper.gc_destroyed || !istype(actor) || actor != controller || !control_client || actor.client != control_client || control_client.mob != actor)
+	if (!paper || paper.gc_destroyed || !istype(actor) || actor != controller || !control_client || control_session(actor) != control_client)
 		return FALSE
 	if (writing && (actor.stat || actor.restrained()))
 		return FALSE

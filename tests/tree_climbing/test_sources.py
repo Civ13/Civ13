@@ -119,7 +119,8 @@ class TreeClimbingSources(unittest.TestCase):
         self.assertIn('#define TREE_CLIMB_HEAD_Y 22', CLIMB)
         self.assertIn('tree_climb_apply_pose()', proc(CLIMB, '/mob/living/human/proc/tree_climb_check('))
         self.assertIn('pixel_y = rest_pixel_y()', ANIM)
-        self.assertIn('return climbed_tree ? tree_climb_pixel_y : ..()', CLIMB)
+        # Aloft on a leaning ship the deck's drawn shift comes on top.
+        self.assertIn('return tree_climb_pixel_y + (lean ? lean[1][2] : 0)', CLIMB)
 
 
 if __name__ == '__main__':

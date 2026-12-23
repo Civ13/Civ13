@@ -83,9 +83,32 @@ class NpcSmoothDraw(unittest.TestCase):
         self.assertIn('npc_smooth_from_x * left', body)
         self.assertIn('if (client ||', body)
         self.assertIn('ride && rider', body)
-        self.assertIn('animate(src, pixel_w = 0, pixel_z = 0, time = time, flags = own_step_animate_flags())', body)
+        self.assertIn('npc_smooth_pending_flags = own_step_animate_flags()', body)
+        self.assertIn('human_tile_slides_pending[src] = TRUE', body)
         self.assertNotIn('ANIMATION_PARALLEL', body)
         self.assertNotIn('pixel_x', body)
+
+    def test_craft_carry_is_not_a_step(self):
+        # A built hull's own tile move carries her crew by forceMove; slid like a
+        # step, they were drawn off her deck for a frame at each crossing.
+        self.assertIn('if (craft_carrying())', proc_body(DRAW, 'npc_tile_step_moved'))
+        human = (ROOT / 'code/game/mob/living/carbon/human/subtile_movement.dm').read_text(encoding='utf-8')
+        start = human.index('/mob/living/human/proc/human_tile_moved(')
+        body = human[start:human.find('\n/', start + 1)]
+        self.assertLess(body.index('if (craft_carrying())'), body.index('human_tile_step_slide('))
+
+    def test_crossing_draws_the_crew_back_over_one_tick(self):
+        # Dream Seeker puts a NO_STEPS body on the new tile at once but eases its
+        # step offset over the tick: the crew was drawn ahead of the deck.
+        offset = (ROOT / 'code/modules/craft/vehicle_offset.dm').read_text(encoding='utf-8')
+        start = offset.index('/datum/vehicle_offset/proc/advance(')
+        body = offset[start:offset.find('\n/', start + 1)]
+        self.assertLess(body.index('crossings++\n\t\t\t\tnext +='), body.index('carried_crossed(way)'))
+        self.assertIn('L.animate_movement == NO_STEPS', offset)
+        human = (ROOT / 'code/game/mob/living/carbon/human/subtile_movement.dm').read_text(encoding='utf-8')
+        self.assertIn('pixel_w = round(lag_x - dx, 0.01)', human)
+        self.assertIn('animate(pixel_w = 0, pixel_z = 0, time = H.human_tile_slide_pending_rest)', human)
+        self.assertIn('/mob/living/simple_animal/vehicle_carry_crossed(dx, dy)', DRAW)
 
     def test_pulses_and_tile_steps_are_hooked(self):
         self.assertIn('actor.npc_smooth_pulse(actual_x, actual_y,', NPC)

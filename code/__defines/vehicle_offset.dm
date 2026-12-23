@@ -11,4 +11,4 @@
 #define VEHICLE_EDGE_OVERLAY_LAYER 11.15
 
 /// Floors drawn turned between quarters are drawn this much larger, so they overlap and nothing shows through the seams between them.
-#define VEHICLE_TILT_SEAM_SCALE 1.04
+#define VEHICLE_TILT_SEAM_SCALE TURN_SWING_SEAM_SCALE // the core's (core/core/__defines/vehicles.dm)

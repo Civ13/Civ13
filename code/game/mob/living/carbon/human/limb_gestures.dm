@@ -72,23 +72,40 @@
 	vis_flags = VIS_INHERIT_PLANE
 	appearance_flags = KEEP_APART | RESET_ALPHA | RESET_COLOR | RESET_TRANSFORM | PIXEL_SCALE
 
-/// Throws this coin up from user's hand so that it comes down on heads or tails. It turns over once more for tails.
+/// Shows this coin thrown up from user's hand so that it comes down on heads or tails.
 /obj/item/stack/money/proc/coin_flight(mob/user, heads)
+	var/left = user.get_active_hand() == src && user.hand
+	var/mob/living/human/H = user
+	if (!istype(H) || !H.dance_rig)
+		coin_fly(user, user.dir, left, heads)
+		return
+	// On a turned map the hand is on another side of the body, so each rig gets a coin of its own.
+	for (var/obj/effect/dance_rig/R in H.dance_rig.rigs())
+		coin_fly(R, turn(user.dir, R.by), left, heads)
+
+/// Throws a coin up over holder, a person facing way or the picture of one, with the hand on that side. It turns over once more for tails.
+/obj/item/stack/money/proc/coin_fly(atom/movable/holder, way, left, heads)
 	set waitfor = FALSE
 	var/obj/effect/flipped_coin/C = new(null)
 	C.icon = icon
 	C.icon_state = initial(icon_state)
-	C.layer = user.layer + 0.02
-	var/way = dance_facing(user.dir)
-	var/side = way & (EAST | WEST)
-	var/hand_x = side ? (way == WEST ? -8 : 8) : ((user.get_active_hand() == src && user.hand) ? 3 : -3) * (way == NORTH ? -1 : 1)
-	C.pixel_x = hand_x
-	C.pixel_y = 0
+	var/obj/effect/dance_rig/R = holder
+	if (istype(R))
+		C.appearance_flags = PIXEL_SCALE // drawn as a part of that picture
+		C.layer = R.base_layer + 0.02
+	else
+		C.layer = holder.layer + 0.02
+	way = limb_facing(way)
+	var/hand = (way & (EAST | WEST)) ? (way == WEST ? -8 : 8) : (left ? 3 : -3) * (way == NORTH ? -1 : 1)
+	if (istype(R))
+		C.pixel_w = hand // across the picture
+	else
+		C.pixel_x = hand // across the map
 	var/matrix/flat = matrix() * 0.7
 	var/matrix/edge = matrix(0.7, 0, 0, 0, 0.08, 0)
 	var/matrix/over = matrix(0.7, 0, 0, 0, -0.7, 0)
 	C.transform = flat
-	user.vis_contents += C
+	holder.vis_contents += C
 	var/turns = heads ? 6 : 7
 	var/half = COIN_FLIGHT / turns / 2
 	animate(C, pixel_z = 30, time = COIN_FLIGHT / 2, easing = QUAD_EASING | EASE_OUT)
@@ -103,23 +120,29 @@
 		animate(color = tails_up ? "#cfcfcf" : "#ffffff", time = 0)
 		animate(transform = tails_up ? over : flat, time = half)
 	sleep(COIN_FLIGHT)
-	if (!QDELETED(user) && !QDELETED(src) && loc == user)
+	if (!QDELETED(holder) && !QDELETED(src) && (istype(R) ? R.owner : holder) == loc)
 		// Held up to see: larger, with the side it shows named above it.
 		var/obj/effect/flipped_coin/T = new(null)
+		T.appearance_flags = C.appearance_flags
 		T.layer = C.layer
 		T.maptext = "<span style='font-size:7px;text-align:center;color:#ffffff;-dm-text-outline:1px #202020'>[heads ? "Heads" : "Tails"]</span>"
 		T.maptext_width = 48
 		T.maptext_x = -8
 		T.maptext_y = 24
-		C.vis_contents += T
+		T.pixel_w = C.pixel_w
+		T.pixel_x = C.pixel_x
+		holder.vis_contents += T
 		animate(C, pixel_z = 24, transform = heads ? matrix() : matrix(1, 0, 0, 0, -1, 0), time = 3, easing = QUAD_EASING | EASE_OUT)
+		animate(T, pixel_z = 24, time = 3, easing = QUAD_EASING | EASE_OUT)
 		sleep(18)
 		animate(C, alpha = 0, time = 3)
+		animate(T, alpha = 0, time = 3)
 		sleep(3)
-		C.vis_contents -= T
+		if (holder)
+			holder.vis_contents -= T
 		qdel(T)
-	if (user)
-		user.vis_contents -= C
+	if (holder)
+		holder.vis_contents -= C
 	qdel(C)
 
 /obj/item/stack/money

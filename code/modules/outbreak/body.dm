@@ -1,0 +1,122 @@
+// What is left of one of the dead: a body on the ground with its clothes and
+// whatever was in its pockets. It is written down with the ground.
+
+/obj/structure/outbreak_body
+	name = "body"
+	desc = "A dead body. Its pockets may hold something."
+	icon = 'icons/mob/zombie1.dmi'
+	icon_state = ""
+	density = FALSE
+	anchored = FALSE
+	layer = MOB_LAYER - 0.2
+	not_movable = TRUE
+	not_disassemblable = TRUE
+	flammable = TRUE
+	health = 60
+	/// Which of the three builds it has, its missing parts and its clothes, as text: a record keeps them.
+	var/build = 1
+	var/limbs_left = ""
+	var/outfit = ""
+	/// ground_minute() it fell.
+	var/fell = 0
+	var/searched = FALSE
+	/// TRUE with fuel poured over it.
+	var/doused = FALSE
+
+/// Takes over the looks and belongings of Z, which has just died.
+/obj/structure/outbreak_body/proc/take_from(mob/living/simple_animal/hostile/human/zombie/walker/Z)
+	name = Z.once ? "body of [Z.name]" : "body"
+	build = Z.icon == 'icons/mob/zombie2.dmi' ? 2 : (Z.icon == 'icons/mob/zombie3.dmi' ? 3 : 1)
+	limbs_left = jointext(Z.bodyparts, ";")
+	outfit = jointext(Z.outfit, ";")
+	fell = ground_minute()
+	for (var/obj/item/I in Z)
+		I.forceMove(src)
+	if (Z.once)
+		searched = TRUE // it holds what they carried and nothing else
+	dir = Z.dir
+	draw()
+
+/obj/structure/outbreak_body/after_load()
+	. = ..()
+	draw()
+
+/// Draws the body from what it keeps of its looks.
+/obj/structure/outbreak_body/proc/draw()
+	icon = build == 2 ? 'icons/mob/zombie2.dmi' : (build == 3 ? 'icons/mob/zombie3.dmi' : 'icons/mob/zombie1.dmi')
+	overlays.Cut()
+	for (var/part in splittext(limbs_left, ";"))
+		overlays += image(icon, part)
+	overlays += outbreak_worn(splittext(outfit, ";"))
+	transform = turn(matrix(), 90)
+
+/obj/structure/outbreak_body/attack_hand(mob/living/human/user)
+	if (!istype(user) || user.a_intent == I_GRAB)
+		return ..()
+	if (!Adjacent(user))
+		return
+	user.visible_message(SPAN_NOTICE("[user] goes through the pockets of [src]."), SPAN_NOTICE("You go through the pockets of [src]."))
+	if (!do_after(user, 25, src) || QDELETED(src))
+		return
+	if (!searched)
+		searched = TRUE
+		fill_pockets()
+	var/found = 0
+	for (var/obj/item/I in src)
+		I.forceMove(loc)
+		if (storey_of(src))
+			storey_put_new(I, storey_of(src))
+		found++
+	if (!found)
+		to_chat(user, SPAN_NOTICE("There is nothing left on it."))
+
+/// Decides what it had on it, the first time somebody looks.
+/obj/structure/outbreak_body/proc/fill_pockets()
+	var/list/worn = splittext(outfit, ";")
+	for (var/type in worn)
+		var/path = text2path(type)
+		// Most of what they wear is past use.
+		if (path && prob(ispath(path, /obj/item/weapon/storage) ? 100 : 25))
+			new path(src)
+	if (prob(35))
+		outbreak_roll_loot(src, ("[/obj/item/clothing/under/police]" in worn) ? "police" : "household")
+	if (prob(12))
+		var/datum/ground_source/outbreak/county = streamed_ground?.source
+		if (istype(county))
+			county.key_near(x, y, src)
+
+/// Gives the looks of someone who died here before the world began, the same each time this ground is made.
+/obj/structure/outbreak_body/proc/from_before(datum/ground_source/outbreak/county)
+	var/roll = ground_hash(county.seed, x, y, 93)
+	build = roll % 3 + 1
+	var/list/clothes = list(/obj/item/clothing/under/modern1, /obj/item/clothing/under/modern3, /obj/item/clothing/under/modern7, /obj/item/clothing/under/industrial1, /obj/item/clothing/under/sundress/blue)
+	outfit = "[clothes[round(roll / 3) % clothes.len + 1]]"
+	limbs_left = "head;chest;groin;l_arm;r_arm;l_hand;r_hand;l_leg;r_leg;l_foot;r_foot"
+	draw()
+
+/obj/structure/outbreak_body/attackby(obj/item/W, mob/living/human/user)
+	if (istype(W, /obj/item/weapon/reagent_containers) && !doused)
+		for (var/fuel in list("gasoline", "ethanol", "diesel"))
+			if (W.reagents?.has_reagent(fuel, 5))
+				W.reagents.remove_reagent(fuel, 5)
+				doused = TRUE
+				user.visible_message(SPAN_NOTICE("[user] pours fuel over [src]."), SPAN_NOTICE("You pour fuel over [src]."))
+				return
+	if (isflamesource(W))
+		if (!doused)
+			to_chat(user, SPAN_WARNING("It won't catch. Pour some fuel over it first."))
+			return
+		user.visible_message(SPAN_WARNING("[user] sets [src] alight."), SPAN_NOTICE("You set [src] alight."))
+		burn_away()
+		return
+	return ..()
+
+/// Burns the body to ash, with what it had on it, and whatever bodies lie against it.
+/obj/structure/outbreak_body/proc/burn_away()
+	doused = FALSE
+	set_light(3, 1, "#ff9a3c")
+	playsound(src, 'sound/effects/fire_loop.ogg', 40, TRUE)
+	QDEL_IN(src, 30 SECONDS)
+	for (var/obj/structure/outbreak_body/B in range(1, src))
+		if (B.doused)
+			B.burn_away()

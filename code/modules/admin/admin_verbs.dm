@@ -26,6 +26,7 @@ var/list/admin_verbs_admin = admin_verbs_admin_table()
 /proc/admin_verbs_admin_table()
 	return list(
 	/client/proc/player_memo_write,
+	/client/proc/outbreak_settings,	//how the dead behave in an Outbreak world (code/modules/outbreak/settings.dm)
 	/client/proc/player_memo_delete,
 	/client/proc/bug_reports_panel,
 	/client/proc/crossroads_reroll_loot_pads,

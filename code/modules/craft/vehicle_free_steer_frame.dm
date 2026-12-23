@@ -136,9 +136,9 @@ var/global/list/steer_drawn_axes = null
 /obj/structure/vehicleparts/axis/proc/steer_update()
 	var/turn = steer_turn_way()
 	if (turn)
+		// A ship's passage ends with it (vehicle_steer_goal.dm).
+		steer_goal_end()
 		steer_align = null
-		steer_goal = null
-		steer_goal_by = null
 	var/now = world.time
 	var/elapsed = (steer_last < 0 || now - steer_last > 2 * world.tick_lag) ? world.tick_lag : now - steer_last
 	steer_last = now
@@ -451,6 +451,10 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 				var/list/base = vehicle_tilt_base(A, steer_drawn ? steer_drawn[A] : null, steer_drawn_set)
 				var/sx = A.x * world.icon_size + A.step_x + base[1] - px
 				var/sy = A.y * world.icon_size + A.step_y + base[2] - py
+				var/list/middle = A.deck_picture_middle() // wider than a tile (1713/sawmill_facing.dm)
+				if (middle)
+					sx += middle[1]
+					sy += middle[2]
 				now[A] = list(round(sx * cos_t + sy * sin_t - sx, 1), round(-sx * sin_t + sy * cos_t - sy, 1))
 	var/list/was = steer_drawn || list()
 	// Parts that turn with the floor keep the transform they had before the turn, to go back to.
@@ -697,6 +701,39 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 	var/oy = drawn ? drawn[2] : 0
 	var/list/left = set_at ? set_at[A] : null
 	return list((left && A.pixel_x != left[1]) ? A.pixel_x : A.pixel_x - ox, (left && A.pixel_y != left[2]) ? A.pixel_y : A.pixel_y - oy)
+
+/// Returns list(offset, left): how far H, on a deck drawn turned, is drawn off his place on it as list(x, y), and the list of what each thing there was last left at. Null when no turned deck carries him.
+/proc/vehicle_tilt_record(mob/living/human/H)
+	var/list/place = vehicle_offset_deck_place(H)
+	if (!place)
+		return null
+	var/datum/vehicle_offset/O = place[1]
+	var/list/drawn = null
+	var/list/set_at = null
+	if (istype(O, /datum/vehicle_offset/hull))
+		var/datum/vehicle_offset/hull/HO = O
+		drawn = HO.craft?.course_drawn
+		set_at = HO.craft?.course_drawn_set
+	else if (istype(O.owner, /obj/structure/vehicleparts/axis))
+		var/obj/structure/vehicleparts/axis/A = O.owner
+		drawn = A.steer_drawn
+		set_at = A.steer_drawn_set
+	return (drawn && set_at && drawn[H]) ? list(drawn[H], set_at) : null
+
+/// Gives H on a deck drawn turned the resting offset x, y, drawn turned with the deck. Returns FALSE, doing nothing, when no turned deck carries him.
+/proc/vehicle_tilt_rest(mob/living/human/H, x, y)
+	var/list/lean = vehicle_tilt_record(H)
+	if (!lean)
+		return FALSE
+	var/list/off = lean[1]
+	var/list/set_at = lean[2]
+	if (H.pixel_x != x + off[1] || H.pixel_y != y + off[2])
+		H.pixel_x = x + off[1]
+		H.pixel_y = y + off[2]
+	if (off[1] || off[2])
+		set_at[H] = list(H.pixel_x, H.pixel_y)
+	vehicle_tilt_follow(H)
+	return TRUE
 
 /// Moves A's drawn turn offset from (ox, oy) to (nx, ny). It goes on pixel_x/pixel_y, which turn with the map like the tiles when a viewer's view is turned; pixel_w/pixel_z stay put on screen. set_at remembers what it was left at.
 /proc/vehicle_tilt_shift(atom/movable/A, ox, oy, nx, ny, list/set_at)
