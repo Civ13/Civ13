@@ -451,6 +451,7 @@
       "code/modules/multiz/storey_level_drop.dm": 1,
       "code/modules/multiz/storey_upper_migration.dm": 6,
       "code/modules/multiz/structures.dm": 1,
+      "code/modules/outbreak/utilities.dm": 2,
       "code/modules/paperwork/copy.dm": 1,
       "code/modules/persistence/bed_return.dm": 4,
       "code/modules/persistence/durable_world.dm": 1,

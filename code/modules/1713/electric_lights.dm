@@ -118,6 +118,8 @@
 	if (!bulb_fitted || bulb_broken)
 		release_feed()
 		return FALSE
+	if (outbreak_powered(src)) // outbreak/utilities.dm
+		return TRUE
 	if (!connect_feed())
 		return FALSE
 	return draw_cable_power()
@@ -170,9 +172,9 @@
 	else if (bulb_led)
 		to_chat(user, "It has an [bulb_name()] in it.")
 	var/obj/structure/cable/C = feed_cable()
-	if (!C)
+	if (!C && !(streamed_ground && outbreak()))
 		to_chat(user, mount == "wall" ? "No cable reaches it: run one through the wall behind it or along its tile." : "No cable reaches it: run one along its tile, under the floor or through the ceiling above.")
-	to_chat(user, "It is switched [switched_on ? "on" : "off"][switched_on && !lit && C ? ", but gets no power" : ""].")
+	to_chat(user, "It is switched [switched_on ? "on" : "off"][switched_on && !lit && (C || streamed_ground) ? ", but gets no power" : ""].")
 
 /obj/structure/light_fixture/electric/attackby(obj/item/W, mob/user)
 	if (istype(W, /obj/item/lightbulb))
@@ -206,7 +208,7 @@
 	if (lit)
 		user.visible_message(SPAN_NOTICE("[user] switches on \the [src]."), SPAN_NOTICE("You switch on \the [src]."))
 	else
-		to_chat(user, SPAN_WARNING("You switch on \the [src], but it stays dark: [!bulb_fitted ? "it has no bulb" : bulb_broken ? "its bulb is broken" : !feed_cable() ? "no cable reaches it" : "its cable has no power"]."))
+		to_chat(user, SPAN_WARNING("You switch on \the [src], but it stays dark: [!bulb_fitted ? "it has no bulb" : bulb_broken ? "its bulb is broken" : !feed_cable() && !streamed_ground ? "no cable reaches it" : (streamed_ground ? "there is no power" : "its cable has no power")]."))
 
 /obj/structure/light_fixture/electric/AltClick(mob/user)
 	if (!ishuman(user) || !Adjacent(user))

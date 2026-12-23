@@ -172,6 +172,7 @@
 		/obj/item/weapon/material/shovel/steel = 4,
 		/obj/item/weapon/material/pickaxe/steel = 1,
 		/obj/item/weapon/weldingtool = 2,
+		/obj/item/portable_generator/petrol/used = 2,
 		/obj/item/flashlight/flashlight = 5,
 		/obj/item/weapon/battery = 5,
 		/obj/item/clothing/gloves/thick/leather = 5,
@@ -191,6 +192,7 @@
 		/obj/item/weapon/crowbar = 8,
 		/obj/item/weapon/hammer/modern = 5,
 		/obj/item/weapon/weldingtool = 4,
+		/obj/item/portable_generator/petrol/used = 3,
 		/obj/item/car_battery = 4,
 		/obj/item/weapon/reagent_containers/glass/barrel/jerrycan = 5,
 		/obj/item/weapon/reagent_containers/glass/barrel/jerrycan/gasoline = 3,
@@ -311,6 +313,7 @@
 		/obj/item/stack/medical/bruise_pack = 3)
 	.["storage"] = .["household"] + list(
 		/obj/item/outbreak_book/recipes = 1,
+		/obj/item/portable_generator/petrol/used = 3,
 		/obj/item/stack/material/wood = 6,
 		/obj/item/weapon/bedroll = 3,
 		/obj/item/weapon/tent = 2,

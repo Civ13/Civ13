@@ -48,6 +48,9 @@
 		H.visible_message(SPAN_WARNING("[src] grabs at [H] and misses."), SPAN_DANGER("[src] grabs at you and misses."))
 		return
 	H.outbreak_held_until = world.time + 12
+	if (burning_until && prob(25))
+		H.adjust_fire_stacks(1)
+		H.IgniteMob()
 	if (many >= 3 && !H.lying && prob(9 * (many - 2)))
 		H.Weaken(8)
 		H.visible_message(SPAN_DANGER("<b>The dead drag [H] down!</b>"), SPAN_DANGER("<b>They drag you down!</b>"))
