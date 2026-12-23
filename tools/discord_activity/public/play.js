@@ -3,7 +3,7 @@
 import { VIEW } from './scene.js';
 import { choices, chooseByKey, number, tabs } from './choices.js';
 import { fitting, spoken, topics } from './commands.js';
-import { ACTIONS, ALSO, meaning, PAGE, shown } from './keys.js';
+import { ACTIONS, ALSO, covering, meaning, PAGE, PHONE, PHONE_NAMES, saying, shown } from './keys.js';
 
 const $ = id => document.getElementById(id), canvas = $('view');
 const precise = matchMedia('(pointer: fine)'); // a mouse, not a finger
@@ -90,6 +90,7 @@ addEventListener('keyup', event => { if (held.delete(event.code)) walk(); });
 addEventListener('blur', stand);
 document.addEventListener('visibilitychange', stand);
 
+$('pad').querySelector('[data-press]').onclick = () => send({ do: 'press', key: 'use' });
 for (const pad of $('pad').children) {
   const d = Number(pad.dataset.dir);
   if (!d) continue;
@@ -250,13 +251,20 @@ function openKeys() {
   openSheet('Keys', el('div', { className: 'keys' }, ...[...groups].map(([name, rows]) => el('section', {}, el('h3', { textContent: name }), ...rows))));
 }
 
-// The buttons beside the chat. A phone shows them in two halves, with the last button to change between them.
+// The buttons beside the chat. A phone has more of them, a page at a time, with the last button to turn the page.
 {
   const button = (name, key, props) => { const b = el('button', { className: 'plain', ...props }, el('span', { textContent: name })); if (key) b.append(el('kbd', { textContent: shown(key) })); return b; };
   const press = ({ id, name, key, does }) => { const b = button(name, key, { title: does, onclick: () => send({ do: 'press', key: id }) }); b.dataset.press = id; return b; };
-  const all = ACTIONS.filter(a => a.name).map(press), more = button('More', '', { id: 'more', ariaPressed: false, onclick() { more.ariaPressed = $('acts').classList.toggle('second'); more.firstChild.textContent = more.ariaPressed === 'true' ? 'Back' : 'More'; } });
-  all.push(button('Commands', 'tab', { id: 'all', onclick: openCommands }), button('Keys', '?', { id: 'keys', onclick: openKeys }), button('Menu', 'escape', { id: 'menu-button', onclick: () => $('open-top').click() }));
-  all.forEach((b, i) => b.classList.toggle('later', i > 10));
+  const all = ACTIONS.filter(a => a.name || PHONE_NAMES[a.id]).map(a => { const b = press({ ...a, name: a.name || PHONE_NAMES[a.id] }); b.classList.toggle('extra', !a.name); return b; });
+  const stance = button(PHONE_NAMES['combat stance'], '', { className: 'plain extra', title: 'Combat stance', onclick() { const id = overlay.get('combat stance')?.id; if (id) send({ do: 'click', id, button: 'left', ix: 16, iy: 16, sx: 0, sy: 0 }); } });
+  stance.dataset.press = 'combat stance';
+  const turn = to => { $('acts').dataset.page = to; more.firstChild.textContent = ['More', 'Fighting', 'Back'][to]; };
+  const more = button('', '', { id: 'more', onclick: () => turn((Number($('acts').dataset.page) + 1) % PHONE.length) });
+  turn(0);
+  const commands = button('Commands', 'tab', { id: 'all', onclick: openCommands });
+  commands.dataset.press = 'commands';
+  all.push(stance, commands, button('Keys', '?', { id: 'keys', onclick: openKeys }), button('Menu', 'escape', { id: 'menu-button', onclick: () => $('open-top').click() }));
+  PHONE.forEach((ids, page) => ids.forEach((id, i) => { const b = all.find(one => one.dataset.press === id); b.classList.add(`page${page}`); b.style.setProperty('--at', i); }));
   $('acts').append(...all, more);
   $('acts').addEventListener('click', event => { if (event.detail && precise.matches && !document.querySelector('dialog[open]')) canvas.focus({ preventScroll: true }); });
 }
@@ -480,7 +488,17 @@ addEventListener('message', event => {
 
 // --- What the frames say -----------------------------------------------------------------------------
 
-const LIT = new Set(['help', 'disarm', 'grab', 'harm', 'throw', 'run', 'crouch', 'prone', 'aim']); // buttons that stay on
+const LIT = new Set(['help', 'disarm', 'grab', 'harm', 'throw', 'run', 'sprint', 'crouch', 'prone', 'aim', 'face', 'unpull']); // buttons that stay on
+const overlay = new Map(); // phone button -> the part of the game's overlay it stands for: {id, name, picture}
+/** Lets the buttons say what the parts of the overlay they replace would have shown. */
+function read(scene) {
+  overlay.clear();
+  for (const [look, , id, name] of scene.overlay) { const button = covering(name); if (button) overlay.set(button, { id, name, picture: scene.appearances[look - 1]?.icon_state }); }
+  for (const button of $('acts').querySelectorAll('.extra')) {
+    const part = overlay.get(button.dataset.press), says = (part && saying(part.name, part.picture)) ?? PHONE_NAMES[button.dataset.press];
+    if (button.firstChild.textContent !== says) button.firstChild.textContent = says;
+  }
+}
 function buttons() {
   $('wake').hidden = !playing || !asleep;
   document.body.classList.toggle('playing', playing);
@@ -495,12 +513,14 @@ export function hear(frame) {
   }
   asleep = Boolean(frame.asleep);
   buttons();
+  if (frame.screen) read(link.scene);
   const news = frame.play;
   if (news) {
     $('wake').textContent = news.waking ? 'Waking up' : 'Wake up';
     $('wake').disabled = Boolean(news.waking);
     const on = new Set([...news.on ?? [], ...(news.throwing ? ['throw'] : [])]);
     if (on.has('sprint')) on.add('run');
+    if (overlay.get('unpull')?.picture === 'pull1') on.add('unpull');
     for (const button of $('acts').querySelectorAll('[data-press]')) if (LIT.has(button.dataset.press)) button.ariaPressed = on.has(button.dataset.press);
     if (news.lines) chat(...news.lines.map(clean));
     const open = new Set(news.open);
