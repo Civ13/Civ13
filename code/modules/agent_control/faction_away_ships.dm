@@ -179,7 +179,7 @@
 	switch (works_step)
 		if ("turn")
 			var/way = S.dir
-			S.attackby(stock, H)
+			H.use_by_hand(S, stock)
 			return S.dir != way
 		if ("sheet")
 			var/obj/item/ship_draught/sheet = drawn_sheet_in_hand()

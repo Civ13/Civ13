@@ -29,8 +29,8 @@ class ForagingContract(unittest.TestCase):
     def test_one_unit_and_no_reroll_preview(self):
         commit = SOURCE.split('/proc/foraging_commit(turf/T, expected_identity, focus = FORAGE_ANY, seed_type = null)')[1]
         # The roll happens before the debit but can never skip it: a null roll returns first.
-        self.assertLess(commit.index('foraging_roll(T, focus)'), commit.index('C.remaining--'))
-        self.assertLess(commit.index('C.remaining--'), commit.index('new output(T, 1)'))
+        self.assertLess(commit.index('foraging_roll(T, focus)'), commit.index('!foraging_debit(T)'))
+        self.assertLess(commit.index('!foraging_debit(T)'), commit.index('new output(T, 1)'))
         self.assertNotIn('sleep(', commit)
         self.assertNotIn('input(', commit)
     def test_world_partition_projection(self):

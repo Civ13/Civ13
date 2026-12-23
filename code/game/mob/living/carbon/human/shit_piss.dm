@@ -484,6 +484,7 @@
 			message = "<B>[src]</B> defecates into the hole."
 		else
 			message = "<B>[src]</B> defecates into \the [T]."
+			limb_at_fixture(T, seated = TRUE) // furniture_use.dm
 		var/obj/item/weapon/reagent_containers/food/snacks/poo/V = new/obj/item/weapon/reagent_containers/food/snacks/poo(src.loc)
 		if(reagents)
 			reagents.trans_to(V, rand(1,5))
@@ -543,18 +544,21 @@
 
 	if((U) && gender != FEMALE)//In the urinal.
 		message = "<B>[src]</B> urinates into \the [U]."
+		limb_at_fixture(U)
 		var/urine = rand(5,10)
 		reagents.remove_any(urine)
 		U.urinal_used(urine) // Flushed down the drain on the mains (mains_fixtures.dm).
 
 	else if((S) && gender != FEMALE)//In the sink.
 		message = "<B>[src]</B> urinates into \the [S]."
+		limb_at_fixture(S)
 		var/urine = rand(5,10)
 		reagents.remove_any(urine)
 		S.mains_discharge(urine)
 
 	else if(T && T.open)//In the toilet.
 		message = "<B>[src]</B> urinates into \the [T]."
+		limb_at_fixture(T, seated = gender == FEMALE)
 		var/urine = rand(5,10)
 		reagents.remove_any(urine)
 		if (T.keeps_waste())

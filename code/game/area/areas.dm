@@ -74,9 +74,11 @@
 		if (A.type == area_type && !QDELETED(A) && !A.gcDestroyed)
 			if (T.loc != A)
 				A.contents += T
+				streamed_ground?.light_new_area(T, A)
 			return A
 	var/area/fresh = new area_type()
 	fresh.contents += T
+	streamed_ground?.light_new_area(T, fresh)
 	return fresh
 
 /// Returns a list of all turfs in this area.

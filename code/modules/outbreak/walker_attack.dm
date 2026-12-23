@@ -25,6 +25,9 @@
 		. *= 1.4
 	if (m_intent == "stealth" || m_intent == "proning")
 		. *= 1 - 0.04 * outbreak_level("sneaking")
+	// Someone lying under a canopy does not show.
+	if (lying && isturf(loc) && storey_locate(/obj/structure/tent, loc, src))
+		. *= 0.5
 
 /// Returns how strong it is, 1 being the usual.
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/strength()

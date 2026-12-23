@@ -70,6 +70,8 @@
 	var/list/lights = list()
 	/// Tile number as text -> the part of a car that stands there (cars.dm).
 	var/list/cars = list()
+	/// Tile of the square as text -> TRUE where a canopy stands.
+	var/list/tents = list()
 
 /datum/outbreak_square/New()
 	codes = new /list(GROUND_SQUARE * GROUND_SQUARE)
@@ -431,6 +433,9 @@
 					props[index] = /obj/structure/wild/bush
 				else if (chance < trees + 31)
 					props[index] = /obj/structure/wild/berrybush
+				else if (chance < trees + 39)
+					var/list/plants = outbreak_wild_plants()
+					props[index] = plants[round(roll / 11) % plants.len + 1]
 			else if (chance < 14)
 				props[index] = /obj/structure/wild/tallgrass
 			else if (chance < 20)
@@ -445,6 +450,7 @@
 	here.roofs[index] = OUTBREAK_OPEN
 	here.tables[index] = null
 	here.cars -= "[index]"
+	here.tents -= "[index]"
 
 /// Draws the part of a highway that crosses the square, with a gravel edge.
 /datum/ground_source/outbreak/proc/draw_road(list/road)
@@ -656,6 +662,8 @@
 				here.facing["[index]"] = G.facing[i]
 			if (G.lights["[i]"])
 				here.lights["[index]"] = G.lights["[i]"]
+			if (G.tents["[i]"])
+				here.tents["[index]"] = TRUE
 			var/list/part = G.cars["[i]"]
 			if (part)
 				here.cars["[index]"] = list(part[1], part[2], part[3], part[4], part[5] + x0 - 1, part[6] + y0 - 1)
@@ -701,6 +709,10 @@
 		var/obj/structure/oven/stove/S = new(T)
 		S.fuel = 0
 		path = null
+	else if (ispath(path, /mob/living/simple_animal))
+		if (animal_left(T))
+			new path(T)
+		path = null
 	else if (!path && !here.roofs[index] && !light && !here.cars["[index]"])
 		overgrow(T, here.codes[index])
 	if (path)
@@ -715,6 +727,8 @@
 			outbreak_ripen(AM, ground_hash(seed, T.x, T.y, 135))
 		else if (here.tables[index] && (istype(AM, /obj/structure/closet) || istype(AM, /obj/item/weapon/storage)))
 			stock_first(AM)
+	if (here.tents["[index]"])
+		new /obj/structure/tent(T)
 	var/list/part = here.cars["[index]"]
 	if (part)
 		new /obj/structure/outbreak_car(T, part)

@@ -29,7 +29,7 @@ class FactionAwayTravelSource(unittest.TestCase):
 
     def test_a_truck_is_driven_as_a_player_drives_it(self):
         haulage = read('code/modules/agent_control/faction_away_haulage.dm')
-        for shared in ('take_the_wheel(', 'drive_over(', 'hold.attackby(I, H)'):
+        for shared in ('take_the_wheel(', 'drive_over(', 'H.use_by_hand(hold, I)'):
             self.assertIn(shared, haulage)
         for shortcut in ('forceMove(', 'escrow_depart(', 'begin_escrow(', 'ground_edge_cross('):
             self.assertNotIn(shortcut, haulage)

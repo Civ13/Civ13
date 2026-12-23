@@ -75,7 +75,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 	return
 
 //secondary Activate-Held-Object, when an object has more than a action possible (i.e. vehicle controls)
-/// Hidden verb bound to a key that buckles you into or out of a bed on your tile.
+/// Hidden verb bound to a key that buckles you into or out of a bed, a chair or a stool on your tile.
 /client/verb/try_to_buckle()
 	set name = "try_to_buckle"
 	set hidden = TRUE
@@ -85,7 +85,12 @@ This saves us from having to call add_fingerprint() any time something is put in
 
 	if (!istype(mob,/mob/living/human))
 		return
-	for(var/obj/structure/bed/O in storey_contents(mob.loc, mob))
+	for(var/obj/O in storey_contents(mob.loc, mob))
+		if (is_stool(O))
+			var/obj/item/stool = O
+			stool.stool_sitter() // drops a link to somebody who is gone
+		else if (!istype(O, /obj/structure/bed))
+			continue
 		if (!O.buckled_mob && !mob.buckled)
 			mob.MouseDrop(O)
 			//O.user_buckle_mob(mob, mob)

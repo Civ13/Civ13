@@ -7,7 +7,9 @@ The test projects the production roof preflight and constructor's straight-line
 and conditional statements into Python, with engine effects replaced by counted
 boundaries. It checks refused and allowed allocation, existing planes, null
 fallback, obstruction/support/save/busy restrictions, post-allocation rechecks,
-material properties and linking. The caller is also projected to count single
+material properties and linking. Where houses go up in storeys it checks that a roof
+lays its rooftop storey and never asks for a level, and that a hull's deck takes the
+roof as her own next storey. The caller is also projected to count single
 roofing-item retirement only after construction succeeds and reset on failure.
 Generated controls restore the old allocation abort or remove the null guard;
 they must expose the missing roof or attempted null-location floor respectively.

@@ -46,7 +46,7 @@ def prepare(output):
         environment += f'#include "{name}"\n'
     (output / 'elevation.dme').write_text(environment, encoding='utf-8')
     receipt = dict(prepared_only=True, native_executed=False, dimensions=[8, 6, 2],
-                   required_byond='516.1681',
+                   required_byond=json.loads((ROOT / 'tools/byond/version.json').read_text(encoding='utf-8'))['version'],
                    source_sha256={p: hashlib.sha256(data).hexdigest() for p, data in originals.items()},
                    map_runtime_source_sha256=hashlib.sha256(metadata).hexdigest(),
                    macro_source_sha256=hashlib.sha256((ROOT / 'code/_macros.dm').read_bytes()).hexdigest(),

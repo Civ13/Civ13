@@ -20,22 +20,26 @@ class RoofAreaPreparation(unittest.TestCase):
         self.assertNotIn('params2list(F["[turf_path]/content"])', probe)
         self.assertIn('if(mode == "missing-roof") F["[turf_path]/content"] << (version == 3 ? list() : "")', probe)
 
-    def test_roof_projection_admits_both_typed_versions_and_decodes_chunked_contents(self):
+    def test_roof_projection_admits_every_typed_version_and_decodes_chunked_contents(self):
         source = (ROOT / 'code/modules/persistence/loading.dm').read_text()
         plan = source.split('/map_storage/proc/prepare_saved_roof_areas(', 1)[1].split('/map_storage/proc/materialize_saved_roof_areas()', 1)[0]
         def check(plan):
             self.assertIn('var/version = F["/format_version"]', plan)
             self.assertIn('if(version != 2 && version != 3) continue', plan)
-            self.assertIn('if(version == 4) version = level_content_version(F)', plan)
+            self.assertIn('if(version == 4 || version == 5) version = level_content_version(F)', plan)
             self.assertIn('var/list/contents = saved_content_refs(level_entry_value(F, ref, "content"), version)', plan)
             self.assertNotIn('params2list(', plan)
         check(plan)
+        # Only a trusted validation record may stand in for reading the levels.
+        self.assertLess(plan.index('if(validated_entries_trusted && islist(validated_record_roofs))\n'), plan.index('for(var/z = 1'))
+        self.assertEqual(plan.split('/map_storage/proc/', 1)[0].count('prepare_record_roofs('), 1)
         # Each independently restored integration defect must be detected.
         for old in (plan.replace('if(version != 2 && version != 3) continue',
                                  'if(version != 2) continue'),
                     plan.replace('saved_content_refs(level_entry_value(F, ref, "content"), version)',
                                  'params2list(level_entry_value(F, ref, "content"))'),
-                    plan.replace('if(version == 4) version = level_content_version(F)\n', '')):
+                    plan.replace('if(version == 4 || version == 5)', 'if(version == 4)'),
+                    plan.replace('if(version == 4 || version == 5) version = level_content_version(F)\n', '')):
             with self.subTest(old=old), self.assertRaises(AssertionError):
                 check(old)
 

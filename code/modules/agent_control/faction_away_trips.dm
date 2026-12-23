@@ -331,7 +331,7 @@
 	usr = H
 	var/obj/item/I = stock
 	SET_WEAK(stock, null)
-	hold.attackby(I, H)
+	H.use_by_hand(hold, I)
 	if (!QDELETED(I) && I.loc == H)
 		note_failed(I)
 		H.unEquip(I)

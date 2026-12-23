@@ -303,7 +303,7 @@
 			var/obj/structure/farming/plant/P = work_spot
 			var/ripe = P.readyHarvest()
 			site_row["crop"] = P.plant
-			P.attackby(tool, H)
+			H.use_by_hand(P, tool)
 			if (!QDELETED(P))
 				drop_site()
 				return

@@ -88,7 +88,7 @@ class FieldWork(unittest.TestCase):
                 ("code/modules/1713/doctor_handbook.dm", "note_field_diagnosis(user, H)"),
                 ("code/modules/reagents/laboratory.dm", 'note_field_work(user, "reactions")'),
                 ("code/modules/space/survey.dm", 'note_field_work(H, "samples")'),
-                ("code/modules/ecology/foraging.dm", 'note_field_work(src, "forage")'),
+                ("code/modules/ecology/foraging.dm", 'note_field_work(user, "forage")'),
                 ("code/modules/1713/animal_harvest.dm", 'note_field_work(H, "butchering")')):
             self.assertIn(call, read(path), path)
     def test_a_recorded_prototype_says_what_is_left(self):
