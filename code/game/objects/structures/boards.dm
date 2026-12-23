@@ -174,7 +174,7 @@
 		return TRUE
 	user.visible_message(SPAN_NOTICE("[user] starts nailing a board over \the [host]."), SPAN_NOTICE("You start nailing a board over \the [host]."))
 	playsound(T, 'sound/effects/wooddoorhit.ogg', 60, TRUE)
-	if (!do_after(user, BOARD_TIME, host) || QDELETED(host) || QDELETED(sheet) || user.get_active_hand() != W || user.get_inactive_hand() != other)
+	if (!do_after(user, BOARD_TIME * (1 - 0.05 * user.outbreak_level("carpentry")), host) || QDELETED(host) || QDELETED(sheet) || user.get_active_hand() != W || user.get_inactive_hand() != other)
 		return TRUE
 	B = boards_over(T, storey)
 	if ((B && (B.count >= BOARDS_MOST || B.of != kind)) || !sheet.use(1))
@@ -187,6 +187,9 @@
 		B = new(T, 1, kind)
 		if (storey)
 			storey_put_new(B, storey)
+	// The nearest board is as good as whoever nailed it (outbreak/survivor.dm).
+	B.health = B.board_health() * (1 + 0.08 * user.outbreak_level("carpentry"))
+	user.outbreak_practise("carpentry", 1)
 	return TRUE
 
 #undef BOARDS_MOST

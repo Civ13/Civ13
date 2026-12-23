@@ -124,12 +124,13 @@
 		add_door(D, rng.between(D.x1 + 1, D.x2 - 1), D.facing == NORTH ? D.y1 : D.y2, ZC_DOOR_HOUSE)
 	if (!furnish_other(D, B))
 		..()
+	place_bench(D)
 
 /// Furniture a room is never without, most needed first, each as list(path, TRUE when it is in the way).
 /datum/zombie_city_generator/block/proc/room_needs(kind)
 	switch (kind)
 		if ("living")
-			return list(list(/obj/structure/bed/chair/sofa, FALSE), list(/obj/structure/bookcase, TRUE), list(/obj/structure/closet/cabinet, TRUE))
+			return list(list(/obj/structure/bed/chair/sofa, FALSE), list(/obj/structure/bookcase, TRUE), list(/obj/structure/closet/cabinet, TRUE), list(/obj/structure/TV, TRUE))
 		if ("kitchen")
 			return list(list(/obj/structure/closet/fridge, TRUE), list(/obj/structure/props/stove, TRUE), list(/obj/structure/sink, FALSE), list(/obj/structure/closet/cabinet, TRUE), list(/obj/structure/closet/cabinet, TRUE))
 		if ("bedroom")

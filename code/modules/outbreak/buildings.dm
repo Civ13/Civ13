@@ -93,6 +93,27 @@
 	furnish_level(D, B)
 	return TRUE
 
+/// Puts the bench of the trade in the back of a shop that has one.
+/datum/zombie_city_generator/block/proc/place_bench(datum/zombie_city_building/D)
+	var/list/benches = list(
+		"guns" = list(/obj/structure/gunbench),
+		"clothes" = list(/obj/structure/workshop_machine/sewing_machine),
+		"laundry" = list(/obj/structure/workshop_machine/sewing_machine),
+		"garage" = list(/obj/structure/component_workbench/toolsmith, /obj/structure/anvil),
+		"workshop" = list(/obj/structure/component_workbench/armor, /obj/structure/component_workbench/toolsmith, /obj/structure/anvil))[D.kind]
+	if (!benches || planning_upper || !rng.chance(D.kind == "guns" ? 70 : 35))
+		return
+	var/depth = D.y2 - D.y1 - 1
+	for (var/k = depth - 1, k >= 1, k--)
+		for (var/x in D.x1 + 1 to D.x2 - 1)
+			var/y = depth_row(D, k)
+			if (props[index(x, y)] || !passable(cell(x, y)) || is_door(cell(x, y)) || beside_door(x, y))
+				continue
+			set_prop(x, y, benches[1])
+			benches.Cut(1, 2)
+			if (!benches.len)
+				return
+
 /datum/zombie_city_generator/block/room_furniture(kind)
 	if (kind == "laundry")
 		return list(list(/obj/machinery/washing_machine, TRUE), list(/obj/structure/closet/crate/bin, TRUE), list(/obj/machinery/washing_machine, TRUE))

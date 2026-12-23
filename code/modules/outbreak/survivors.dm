@@ -79,6 +79,8 @@
 	. = list("name" = H.real_name, "x" = T.x, "y" = T.y, "storey" = storey_of(H), "character" = payload)
 	if (!isnull(H.outbreak_infected))
 		.["infected"] = H.outbreak_infected
+	if (H.survivor)
+		.["survivor"] = H.survivor.record()
 
 /// Writes down the character of key where they stand. Returns TRUE when it is on disk.
 /datum/outbreak/proc/write_person(key)
@@ -175,6 +177,8 @@
 	if (storey)
 		H.loft_wake_on(storey)
 	H.outbreak_infected = record["infected"]
+	H.survivor = new
+	H.survivor.read(record["survivor"])
 	return H
 
 /// Returns TRUE when nobody can stand on T.
@@ -186,12 +190,12 @@
 			return TRUE
 	return FALSE
 
-/// Returns a free tile in a house of one of the middle towns, with the ground there in place.
-/datum/outbreak/proc/starting_place()
+/// Returns a free tile in one of the middle towns, with the ground there in place: in a building of one of kinds when there is one, otherwise in a house.
+/datum/outbreak/proc/starting_place(list/kinds = null)
 	var/datum/ground_source/outbreak/county = streamed_ground.source
 	var/list/towns = county.middle_towns(3)
 	for (var/attempt in 1 to 12)
-		var/list/spot = county.house_spot(pick(towns))
+		var/list/spot = (kinds && attempt <= 4 && county.work_spot(pick(towns), kinds)) || county.house_spot(pick(towns))
 		if (!spot)
 			continue
 		streamed_ground.require(spot[1], spot[2])

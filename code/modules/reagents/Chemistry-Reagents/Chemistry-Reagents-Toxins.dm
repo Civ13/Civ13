@@ -112,6 +112,8 @@
 	metabolism = REM
 
 /datum/reagent/toxin/food_poisoning/affect_blood(var/mob/living/human/M, var/alien, var/removed)
+	if (M.survivor?.has("Iron stomach") && prob(80))
+		return // outbreak/occupations.dm
 	..()
 	if (!M.crab)
 		M.adjustToxLoss(5 * removed * M.poison_tolerance(id, 0))

@@ -114,7 +114,7 @@
 // from a design code.
 /// Returns TRUE when H has the crafting skill needed to design a new gun.
 /obj/structure/gunbench/proc/can_design(mob/living/human/H)
-	if (H.getStatCoeff("crafting") < 2.5 && map.civilizations)
+	if (H.getStatCoeff("crafting") < 2.5 && map.civilizations && !H.outbreak_gunsmith())
 		to_chat(H, "You don't have the skills to design a new gun! Use an existing blueprint.")
 		return FALSE
 	return TRUE

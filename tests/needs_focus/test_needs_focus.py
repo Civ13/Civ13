@@ -160,7 +160,7 @@ class FocusSkill(unittest.TestCase):
             self.assertAlmostEqual(clamp, expected)
 
     def test_focus_reaches_stats_and_harvest(self):
-        self.assertIn('return stats[lowertext(statname)][1]*mood_modifier*focus_skill_multiplier() + divine_favour_stat()', STATS)
+        self.assertIn('return stats[lowertext(statname)][1]*mood_modifier*focus_skill_multiplier()*outbreak_skill_share(statname) + divine_favour_stat()', STATS)
         for line in ('/100)*mood_modifier*focus*str_mod', '/100)*mood_modifier*focus*dex_mod',
                      '/100)*mood_modifier*focus*craft_mod', '/100)*mood_modifier*med_mod*focus',
                      '/100)*mood_modifier*focus\n'):

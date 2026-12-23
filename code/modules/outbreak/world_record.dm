@@ -16,6 +16,7 @@
 	return world_state
 
 /datum/outbreak
+	should_save = FALSE // write_world() keeps it
 	var/folder = "map_saves/outbreak/"
 	var/datum/outbreak_settings/settings
 	var/datum/outbreak_dead/dead
@@ -92,6 +93,7 @@
 	work_infection()
 	work_alarms()
 	work_foul_air()
+	work_condition()
 	if (world.time > next_write)
 		write_world()
 
