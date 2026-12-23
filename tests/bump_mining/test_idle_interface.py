@@ -15,7 +15,7 @@ class IdleWaitContract(unittest.TestCase):
         helper = (ROOT / "code/_helpers/mobs.dm").read_text(encoding="utf-8")
         wait = idle.procedure(idle.project(helper, set())[0], "/proc/do_after")
         fixture = (ROOT / "tests/idle_metabolism/probe.dm").read_text(encoding="utf-8")
-        generated, _ = idle.production(None)
+        generated, _, _ = idle.production(None)
         self.assertIn(wait, generated)
         self.assertIn("/datum/pickaxe_mining_action\n", fixture)
         methods = set(re.findall(r"mining_context\.(\w+)\(", wait))

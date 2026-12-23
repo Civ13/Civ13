@@ -3,9 +3,9 @@
 This is source preparation for PR #3243. No workflow calls this entry. Default
 `run.py` prints a plan. No image, toolchain, compiler or daemon was acquired or
 executed while preparing it. The shipped `toolchain.json` is deliberately
-unresolved and fails admission. The active proposal targets 516.1688, matching
+unresolved and fails admission. The active proposal targets 516.1693, matching
 `tools/byond/version.json`. Its archive/compiler/daemon hashes come from reading
-the already retained 1688 archive and bounded static inspection. They match the
+the already retained 1693 archive and bounded static inspection. They match the
 central official-observed pin and community-mirror metadata; neither is a
 publisher-signed checksum. No download, extraction or member execution was needed.
 Historical 1681 inventories and consumed pilots remain separate evidence.
@@ -39,7 +39,7 @@ retries a phase or expands limits. The native driver is distinct from the
 two fresh children, reserved=0/1, then the six-snapshot comparison with
 1,350 overlay rows and 1,536 all-cell lumcount rows, including 36 fixed-omitted
 rows. Missing or wrong semantic coverage fails before preflight completion. The fixture/probe/production code is unchanged. Compiler acceptance
-uses its real exit code plus one exact 516.1688 banner and zero-error/zero-warning
+uses its real exit code plus one exact 516.1693 banner and zero-error/zero-warning
 log checks. Old, mixed or repeated compiler banners fail closed.
 The adapter retains the existing Linux PID/start-tick, smaps, wait4 CPU, fatal
 diagnostic and cleanup checks. Counter observations validate attribution only;

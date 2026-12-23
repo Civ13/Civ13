@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / 'scripts/gameplay_bridge'))
 from client_gather_profile import IDENTITIES, MAP, ORACLE, normal_dme, verify_dme, verify_map, verify_oracle
 from prepare_client_gather import prepare, blob_id, raw_blobs, archive_relation
 from check_client_gather import read_json, verify_packet, verify_result
+from gather_context import PINNED_BYOND
 import compile_client_gather
 
 HEAD = 'a' * 40
@@ -53,6 +54,9 @@ class ClientGatherSourceTests(unittest.TestCase):
         generated = normal_dme(self.dme)
         verify_dme(self.dme, generated)
         self.assertIn('code\\world.dm', generated)
+        self.assertEqual([line for line in generated.splitlines() if line.endswith('.dmm"')], ['#include "' + MAP + '"'])
+        self.assertEqual(sum(line.startswith('#include ') for line in generated.splitlines()),
+                         sum(line.startswith('#include ') and not line.endswith('.dmm"') for line in self.dme.splitlines()) + 3)
         self.assertNotIn('compile_generated', generated)
         self.assertNotIn('gather_probe.dm', generated)
         for text in (generated.replace('code\\world.dm', 'replacement.dm'),
@@ -70,7 +74,9 @@ class ClientGatherSourceTests(unittest.TestCase):
 
     def test_activated_duplicate_or_missing_map_refused(self):
         for source in ('#define CIV13_GAMEPLAY_BRIDGE\n' + self.dme,
-                       self.dme + '\n#include "extra.dmm"\n', self.dme.replace('.dmm"', '.txt"')):
+                       self.dme + '\n#include "extra.dmm"\n', self.dme.replace('.dmm"', '.txt"'),
+                       self.dme.replace('// END_SELECTED_MAP', '#include "code\\hidden.dm"\n// END_SELECTED_MAP'),
+                       self.dme + '\n// BEGIN_SELECTED_MAP\n#include "extra.dmm"\n// END_SELECTED_MAP\n'):
             with self.assertRaises(ValueError): normal_dme(source)
 
     def test_fixed_map_real_landmarks_lamp_and_supplied_ground_resource(self):
@@ -276,7 +282,7 @@ class ClientGatherSourceTests(unittest.TestCase):
                 self.assertEqual(argv, [str(compiler.resolve()), '-max_errors', '0', 'client_gather.dme'])
                 self.assertEqual(kwargs['cwd'], source)
                 self.assertEqual(kwargs['timeout'], 180)
-                kwargs['stdout'].write(b'DM compiler version 516.1681\n0 errors, 0 warnings\n')
+                kwargs['stdout'].write(b'DM compiler version ' + PINNED_BYOND.encode() + b'\n0 errors, 0 warnings\n')
                 return type('Result', (), {'returncode': 0})()
             with patch('compile_client_gather.prepare', return_value=source), patch('compile_client_gather.subprocess.run', side_effect=compile_only) as run:
                 report = compile_client_gather.run(ROOT, out, HEAD, out)

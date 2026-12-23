@@ -1,7 +1,7 @@
 # Graded test of Ada's decisions
 
 `run.py` measures how well the language model behind an agent character decides
-and speaks. It sends 47 written situations through the real prompt builders in
+and speaks. It sends 46 written situations through the real prompt builders in
 `tools/agent-control`, reads each reply with the real parsers, and grades it
 with plain checks. It never contacts a game server.
 
@@ -10,7 +10,7 @@ with plain checks. It never contacts a game server.
 | `director` | `autopilot.py` | the steps, standing order and speech a reply turns into |
 | `voice` | `voice.py` | one spoken line |
 | `visitor` | `visitor_voice.py` | a raid or caravan leader's line and orders |
-| `rock` | `inactive_jobs.py` | picks the nearest rock |
+| `rock` | `inactive_jobs.py` | picks a rock from the list |
 
 Every reply gets three checks, and passes when all hold:
 

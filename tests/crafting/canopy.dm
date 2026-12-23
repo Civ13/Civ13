@@ -33,7 +33,7 @@
 	// Preserve both paid ways to make the same existing portable item.
 	for (var/material_path in list(/material/cloth, /material/leather))
 		var/stock_path = material_path == /material/cloth ? /obj/item/stack/material/cloth : /obj/item/stack/material/leather
-		var/cost = material_path == /material/cloth ? 4 : 5
+		var/cost = material_path == /material/cloth ? 4 : 10
 		var/datum/stack_recipe/R = recipe_ci_food_recipe(material_path, /obj/item/weapon/tent, H.civilization)
 		joinery_ci_expect(R && R.req_amount == cost, "existing paid canopy route: [material_path]")
 		if (!R)

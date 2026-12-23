@@ -224,7 +224,8 @@ class Trees(unittest.TestCase):
             asked = []
             state = dict(src=plant, loc=plant, area=State(icon_state=weather, climate='temperate'),
                          water=initial, max_water=80, winter_hardy=False, stage=6, death=None,
-                         frost_plant_step=lambda: False, flood_plant_step=lambda: False,
+                         frost_plant_step=lambda: False, hail_plant_step=lambda: False,
+                         flood_plant_step=lambda: False,
                          crop_blight_step=lambda: False, crop_gene_water_saved=lambda _: 0,
                          get_turf=lambda p: p, farming_surface_freshwater=lambda _: nearby,
                          crop_well_step=lambda climate: (asked.append(climate), well)[1],

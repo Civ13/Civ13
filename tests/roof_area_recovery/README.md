@@ -112,15 +112,14 @@ including each packet's accounted frozen inputs); retention is seven days. No
 repository config directory, environment dump, token or production save is uploaded.
 
 Its execution gate requires isolated Linux PR CI for Civ13/Civ13, the existing
-installed BYOND516.1681 engine, a new output under RUNNER_TEMP, exact source head,
+installed pinned BYOND engine (tools/byond/version.json), a new output under RUNNER_TEMP, exact source head,
 an external request SHA256 and the fixed packet contract. It denies Desktop
 execution before reading the packet or creating output.
 
 It reuses the accepted collector runner's retained-leader WNOWAIT identity,
 process-group cleanup, native census and owned-socket inspection functions.
-Engine hashes are pinned to the accepted CI40019637842/artifact12530610922
-manifest: DreamMaker `b9f175ac9a24662a9ba6fa64652b669aff77ff4787b81b84497dff544f166677`,
-DreamDaemon `112b3f4e74b95d82b7e117de35fae70f773e4b770a3302f8c0c33758f9e2f4e1`.
+`ENGINE` in `run_linux.py` holds the hashes of both programs in the pinned Linux
+archive; a pin change updates them with `ENGINE_VERSION`, which a test compares.
 Child environments contain only engine paths, isolated HOME/TMPDIR and locale.
 No GitHub credentials or native user session variables are inherited.
 Each synthetic case receives only the tracked public `config/tips.txt` and
@@ -164,7 +163,7 @@ single-child membership and file/log/controller budgets. The native source and
 compiled pair are rehashed, writer payloads are preserved, and owned cleanup plus
 the final native census must succeed. Logs and failed fixture copies are retained.
 
-1. Compile full production sources with the synthetic fixture on BYOND516.1681.
+1. Compile full production sources with the synthetic fixture on the pinned BYOND.
 2. Fresh `roof_mode=write` creates real supported roofs on two levels and a
    disabled-roof subtype, ordinary object area
    references, nested list aliases/area keys and a durable metadata area edge.

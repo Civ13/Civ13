@@ -366,7 +366,7 @@ var/global/list/limb_act_cache = null
 	var/key = "[act]-[way]-[!!left]"
 	LAZYINITLIST(limb_act_cache)
 	if (isnull(limb_act_cache[key]))
-		var/list/written = limb_fight_moves(act) || limb_gun_moves(act) || limb_gesture_moves(act) || limb_handling_moves(act) || limb_drill_moves(act) || limb_struck_moves(act)
+		var/list/written = limb_fight_moves(act) || limb_gun_moves(act) || limb_gesture_moves(act) || limb_handling_moves(act) || limb_furniture_moves(act) || limb_drill_moves(act) || limb_struck_moves(act)
 		var/list/moves = list()
 		for (var/list/move in written)
 			moves += list(list(move[1], move[2], limb_faced(move[3], move[4], move.len > 4 ? move[5] : null, way, left)))
@@ -434,6 +434,9 @@ var/global/list/limb_act_cache = null
 		return FALSE
 	if (limb_stance == "look far" || limb_stance == "shade eyes")
 		return looking || (limb_stance_until && world.time < limb_stance_until)
+	// At a toilet or a urinal until they walk off (furniture_use.dm).
+	if ((limb_stance == "sit on" || limb_stance == "stand at") && l_move_time > limb_stance_until - FIXTURE_TIME)
+		return FALSE
 	if (limb_stance == "aim" || limb_stance == "draw")
 		if (looking)
 			return TRUE

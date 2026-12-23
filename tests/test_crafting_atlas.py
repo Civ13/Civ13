@@ -137,7 +137,11 @@ class AtlasTests(unittest.TestCase):
             self.assertEqual(before['resources']['/obj/item/blackpowder_part/stock/pistol#barrel_attached']['state'],'wood_frame_barrel_pistol')
             self.assertEqual(before['resources']['/material/wood/soft']['type'],'/obj/item/stack/material/woodplank')
             self.assertTrue(any(r['name']=='pistol butt' and r['inputs'][0]['id']=='/material/wood/soft' and r['inputs'][0]['quantity']=='1' for r in before['recipes']))
-            self.assertTrue(all(len(r['inputs'])==1 for r in before['recipes'] if r['kind']=='Anvil'))
+            # An anvil route is paid in one feedstock; ready parts such as a spring come on top.
+            for r in before['recipes']:
+                if r['kind']=='Anvil':
+                    stock=[x['id'] for x in r['inputs'] if not x['id'].startswith('/obj/item/machine_part/')]
+                    self.assertEqual(len(stock),1,r['name'])
             try:
                 source.write_bytes(original+b'\nRECIPE: /obj/item/stack/material/wood,Atlas test sentinel,/obj/item/weapon/paper,2,10,0,0,test,0,0,0,9,wood\n')
                 stale=subprocess.run(command+['--check-game-catalog',str(output)],capture_output=True,text=True)

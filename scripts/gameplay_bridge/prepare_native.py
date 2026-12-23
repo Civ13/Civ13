@@ -11,9 +11,14 @@ import json
 from pathlib import Path, PurePosixPath
 import re
 import subprocess
+import sys
 
 from wait_overlay import unguarded_source
 
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+from source_export import populated_submodules
+
+CORE = "core/"  # the shared core, a git submodule
 PROFILES = ("compile_stock", "compile_disabled", "compile_enabled", "headless", "baseline",
             "disabled", "no_hook", "omit_entry", "omit_wake", "omit_final", "reacquire")
 GUARDS = {
@@ -36,6 +41,23 @@ def profile_contract(name):
 
 def git(root, *args):
     return subprocess.check_output(["git", *args], cwd=root, timeout=30)
+
+
+def core_files(root):
+    """The shared core's tracked paths, as seen from the game's folder; none when it is not checked out."""
+    core = Path(root) / CORE
+    if not (core / ".git").exists():
+        return set()
+    return {CORE + p for p in git(core, "ls-files", "-z").decode().split("\0") if p}
+
+
+def core_archives(root, commit, selected):
+    """The selected files of the shared core as tars; `git archive` of the game leaves its folder empty."""
+    paths = [p.removeprefix(CORE) for p in selected if p.startswith(CORE)]
+    if not paths:
+        return []
+    pin = populated_submodules(root, commit)[CORE.rstrip("/")]
+    return [git(Path(root) / CORE, "archive", "--format=tar", "--prefix=" + CORE, pin, "--", *paths)]
 
 
 def digest(path):

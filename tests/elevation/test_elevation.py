@@ -10,7 +10,7 @@ import tempfile
 from types import SimpleNamespace as NS
 import unittest
 
-from projection import L, ROOT, SOURCE, body, compile_proc, load, packed, unpacked
+from projection import L, OPTIONAL_VALIDATORS, ROOT, SOURCE, body, compile_proc, load, packed, unpacked
 
 
 def region(x1=2, x2=4, y1=2, y2=4, z=1, metres=1200):
@@ -199,6 +199,14 @@ class ElevationTests(unittest.TestCase):
                     write({**good, 'elevation': elevation})
                     with self.assertRaises(ValueError):
                         e['read'](store)
+                # Every other optional record is counted and then checked.
+                for field, message in {**dict.fromkeys(OPTIONAL_VALIDATORS, 'Invalid '), 'level_links': 'Refused level links',
+                                       'map_record': 'Invalid map record', 'levels_cut': 'retired level cut'}.items():
+                    write({**good, field: 1})
+                    with self.subTest(field=field), self.assertRaisesRegex(ValueError, message):
+                        e['read'](store)
+                write({**good, 'levels_cut': 0})
+                self.assertEqual(e['read'](store)['levels_cut'], 0)
                 write({**legacy, 'unknown': 1})
                 with self.assertRaises(ValueError):
                     e['read'](store)
@@ -216,7 +224,7 @@ class ElevationTests(unittest.TestCase):
         loading = (ROOT / 'code/modules/persistence/loading.dm').read_text()
         save = (ROOT / 'code/modules/persistence/saving.dm').read_text()
         preflight = body(loading, '/map_storage/proc/validate_world_save()')
-        loadmap = body(source, '/datum/controller/gameticker/proc/loadmap(datum/persistence_restart_transaction/transaction, list/expected_intent)')
+        loadmap = body(source, '/datum/controller/gameticker/proc/loadmap(datum/persistence_restart_transaction/transaction, list/expected_intent, datum/startup_ready)')
         self.assertLess(preflight.index('read_round_state()'), preflight.index('prepare_saved_roof_areas('))
         self.assertLess(loadmap.index('read_round_state()'), loadmap.index('operation.mutation_started = TRUE'))
         self.assertLess(loadmap.index('map.restore_elevation_snapshot('), loadmap.index('storage.ClearMap()'))
@@ -227,17 +235,26 @@ class ElevationTests(unittest.TestCase):
         self.assertNotIn('get_area(', block)
         self.assertNotIn('climate', body(source, '/proc/get_elevation(atom/location)'))
         metadata = (ROOT / 'code/game/objects/map_metadata/_map_metadata.dm').read_text()
-        declarations = []
+        # Other files extend the runtime list too; each must hand unknown keys on, or
+        # the elevation fields below would reach the save.
+        declaration = '/obj/map_metadata/persistence_runtime_var(var/key)'
         for path in (ROOT / 'code').rglob('*.dm'):
-            declarations.extend(re.findall(r'^/obj/map_metadata/persistence_runtime_var\([^\n]*\)', path.read_text(errors='replace'), re.M))
-        self.assertEqual(declarations, ['/obj/map_metadata/persistence_runtime_var(var/key)'])
-        runtime = body(metadata, declarations[0])
+            text = path.read_text(errors='replace')
+            for found in re.findall(r'^/obj/map_metadata/persistence_runtime_var\([^\n]*\)', text, re.M):
+                with self.subTest(path=path.relative_to(ROOT).as_posix()):
+                    self.assertEqual(found, declaration)
+                    self.assertNotRegex(body(text, found), r'return FALSE|return null')
+                    self.assertIn('\treturn ..(key)', body(text, found).splitlines())
+        runtime = body(metadata, declaration)
         for field in ('elevation_default_metres', 'elevation_regions', 'elevation_profile_cache'):
             self.assertIn('"' + field + '"', runtime)
         self.assertIn('return ..(key)', runtime)
         self.assertEqual(len(re.findall(r'^\s*elevation_profile_cache = ', source, re.M)), 2)
-        entry = body(loading, '/map_storage/proc/Load_Entry(savefile/savefile, var/ind, var/turf/old_turf, var/atom/starting_loc, var/atom/replacement, var/nocontents = 0, var/lag_fix = 0)')
-        self.assertLess(entry.index('return map'), entry.index('for(var/v in savefile.dir)'))
+        entry = body(loading, '/map_storage/proc/Load_Entry(savefile/savefile, var/ind, var/turf/old_turf, var/atom/starting_loc, var/atom/replacement, var/nocontents = 0, var/lag_fix = 0, var/defer_fields = FALSE)')
+        # The saved map entry returns the live map before anything is built or decoded.
+        for later in ('object = new type(', 'loading_deferred_entries += ', 'load_entry_fields('):
+            self.assertLess(entry.index('return map'), entry.index(later))
+        self.assertNotIn('for(var/v in savefile.dir)', entry)
         profile_type = source.split('/datum/elevation_profile\n', 1)[1].split('/datum/elevation_profile/proc/', 1)[0]
         self.assertIn('should_save = FALSE', profile_type)
         self.assertNotIn('New(', profile_type)
@@ -277,6 +294,8 @@ class ElevationTests(unittest.TestCase):
             receipt = module.prepare(output)
             self.assertTrue(receipt['prepared_only'])
             self.assertFalse(receipt['native_executed'])
+            self.assertEqual(receipt['required_byond'],
+                             json.loads((ROOT / 'tools/byond/version.json').read_text())['version'])
             self.assertEqual(receipt['source_sha256']['code/modules/persistence/functions.dm'],
                              hashlib.sha256(SOURCE.read_bytes()).hexdigest())
             self.assertEqual((output / 'functions.dm').read_bytes(), SOURCE.read_bytes())

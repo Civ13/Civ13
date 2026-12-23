@@ -126,6 +126,15 @@ With **Basic Furniture** you can design your own chair, bed or portable stool, m
 
 These are looks and materials only; they do not make the furniture more comfortable.
 
+## Using and sitting on furniture
+
+People turn to the furniture they use, and move the way it asks: they type at a computer, look along a shelf, pull a drawer, lift a lid, turn a knob, crank a mill or hold their hands out to a fire.
+
+- **Furniture with a front**, such as a bookcase, a cabinet, a computer or a sink, is used from its front. From the side or from behind people only reach for it. It still works from there.
+- **Furniture without a front**, such as a table, a barrel, a crate or a campfire, is used the same way from every side.
+- **Sitting people** keep facing the way their seat faces. Put a chair so that it faces the desk or table, and whoever sits there works at it. Things beside the chair are still within reach.
+- **Stools and bar stools** can be sat on too. Stand on the stool's tile and press **B**, or drag yourself onto it. A stool has no front, so you keep facing the way you did and can still turn with **Ctrl** and a direction. Click the stool or press **B** to get up. Nobody can pick it up or drag it away while you sit on it. A stool gives you your breath back as a chair does, sooner when it is padded.
+
 ## Arranging things
 
 Use **Nudge Object** (IC tab) next to a piece of furniture, a picture, a sign or something lying on the floor to shift it a couple of pixels at a time, up to a quarter of a tile from where it sits. A picture or sign on a wall stays on its wall. **Reset** puts it back on the grid.
