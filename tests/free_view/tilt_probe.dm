@@ -791,6 +791,28 @@ var/tilt_runtime_error = FALSE
 	var/obj/structure/lamp/lamp_big/far_lamp = new(locate(24, 22, 1))
 	tilt_check(V.floor_hides(covered, covered.loc), "a lamp on the ground behind the walkway is hidden by it")
 	tilt_check(!V.floor_hides(far_lamp, far_lamp.loc), "and one farther back is not")
+	var/obj/structure/concert/light/house/under = new(locate(24, 16, 1))
+	var/obj/structure/concert/light/house/in_open = new(locate(24, 18, 1))
+	tilt_check(!V.ceiling_gone(under, under.loc) && V.ceiling_gone(in_open, in_open.loc), "a house light hangs under the walkway, and goes with the ceiling over the open floor")
+	tilt_check(!V.ceiling_gone(far_lamp, far_lamp.loc), "a light on a wall needs no ceiling")
+	qdel(under)
+	qdel(in_open)
+	for (var/kind in list(/obj/structure/concert/light/mover, /obj/structure/concert/light/strobe, /obj/structure/concert/light/laser))
+		var/obj/structure/concert/light/on_truss = new kind(locate(24, 18, 1))
+		tilt_check(tilt_hang(on_truss) > 0 && !V.ceiling_gone(on_truss, on_truss.loc), "[kind] hangs up on its truss, with or without a ceiling")
+		qdel(on_truss)
+	var/obj/structure/props/slot_machine/machine = new(locate(24, 18, 1))
+	tilt_check(tilt_model(machine) && tilt_one_front(machine), "a slot machine has a shape from every side, and turns its back to its wall")
+	qdel(machine)
+	var/obj/structure/table/modern/billiard/west_end = new(locate(23, 20, 1))
+	var/obj/structure/table/modern/billiard/east_end = new(locate(24, 20, 1))
+	tilt_check(west_end.icon_state == "billiard[EAST]" && east_end.icon_state == "billiard[WEST]", "a billiard table of two pieces has a left and a right end ([west_end.icon_state], [east_end.icon_state])")
+	var/list/cloth = tilt_table_art(west_end.icon, west_end.icon_state, SOUTH, west_end.tilt_legs, "billiard0")
+	var/icon/cloth_top = cloth[1]
+	tilt_check(cloth_top.GetPixel(16, 1) && cloth_top.GetPixel(2, 4) && cloth_top.GetPixel(2, 28), "its top is only its frame and cloth, without its legs")
+	qdel(east_end)
+	tilt_check(west_end.icon_state == "billiard0", "and what is left of it closes")
+	qdel(west_end)
 	// The middle of a leg of a turn.
 	V.turn_from = 0
 	V.turn_to = 45

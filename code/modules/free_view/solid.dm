@@ -12,7 +12,7 @@
 
 #define SOLID_STOOL_BACK 5 // how thick the back of a toilet is
 #define SOLID_TABLE_UP 9 // pixels from the floor to a table's top
-#define SOLID_LEGS 5 // rows of a table's picture that show its legs
+#define SOLID_LEGS 5 // rows of a bed's picture that show its legs; a table has its own number (tilt_legs)
 #define SOLID_SEEN 0.03 // the sine of the angle from which a side is drawn
 // Places in a solid thing's record.
 #define SOLID_REC_LOOK 1
@@ -241,7 +241,7 @@ var/global/list/tilt_table_cache = null // lazy: picture = list(top, legs)
 		art += back // art is the one in tilt_art_cache
 	return art[7]
 
-/// Returns a table's picture in two, and where its top ends: list(its top, filling the tile, and its legs, then the pixels from the tile's middle to the top's west, east and north edge). alone: the picture of such a table with none beside it, whose legs show where the floor is. With legs FALSE the whole picture is top, since a table in front of it stands where its legs would be.
+/// Returns a table's picture in two, and where its top ends: list(its top, filling the tile, and its legs, then the pixels from the tile's middle to the top's west, east and north edge). alone: the picture of such a table with none beside it, whose legs show where the floor is. legs: how many rows of the picture they take. With 0 the whole picture is top, since a table in front of it stands where its legs would be.
 /proc/tilt_table_art(from, state, dir, legs, alone)
 	LAZYINITLIST(tilt_table_cache)
 	var/key = "\ref[from]|[state]|[dir]|[legs]"
@@ -255,16 +255,16 @@ var/global/list/tilt_table_cache = null // lazy: picture = list(top, legs)
 		var/list/single = tilt_art(from, alone, SOUTH) || art
 		var/first = single ? single[3] : 1
 		skirt = icon(from, state, dir, 1)
-		skirt.Crop(1, first, 32, first + SOLID_LEGS - 1)
+		skirt.Crop(1, first, 32, first + legs - 1)
 		skirt.Scale(32, 32)
-		top.Crop(1, first + SOLID_LEGS, 32, art ? art[4] : 32)
+		top.Crop(1, first + legs, 32, art ? art[4] : 32)
 		top.Scale(32, 32)
 	. = list(top, skirt, tilt_reach(top, WEST), tilt_reach(top, EAST), tilt_reach(top, NORTH))
 	tilt_table_cache[key] = .
 
 /// Returns a side of a table, made from the front of such a table with none beside it (alone). left, right: whether the table goes on there, so that end has no leg.
-/proc/tilt_table_side(from, alone, left, right)
-	var/icon/whole = tilt_table_art(from, alone, SOUTH, TRUE, alone)[2]
+/proc/tilt_table_side(from, alone, legs, left, right)
+	var/icon/whole = tilt_table_art(from, alone, SOUTH, legs, alone)[2]
 	if (!left && !right)
 		return whole
 	var/key = "\ref[from]|[alone]|side [!!left][!!right]"
@@ -421,14 +421,16 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 		if (TILT_SHAPE_TABLE)
 			var/front = tilt_joined(A, SOUTH, /obj/structure/table)
 			var/bed = !istype(A, /obj/structure/table)
-			var/list/art = bed ? tilt_table_art(tilt_drawn(A, SOUTH), "", SOUTH, TRUE, "") : tilt_table_art(A.icon, A.icon_state, A.dir, !front, initial(A.icon_state))
+			var/obj/structure/table/T = A
+			var/legs = bed ? SOLID_LEGS : T.tilt_legs
+			var/list/art = bed ? tilt_table_art(tilt_drawn(A, SOUTH), "", SOUTH, legs, "") : tilt_table_art(A.icon, A.icon_state, A.dir, front ? 0 : legs, initial(A.icon_state))
 			. += list(solid_piece(A, art[1], "", null, flat_place(0, 0), lift + SOLID_TABLE_UP, 0, storey, 0, 0, TRUE))
 			for (var/way in cardinal)
 				if (!(seen & way) || (way == SOUTH ? front : tilt_joined(A, way, /obj/structure/table)))
 					continue
 				var/side = art[2]
 				if (!bed && way != SOUTH) // from the viewer's left to right, that is from a quarter turn left of way
-					side = tilt_table_side(A.icon, initial(A.icon_state), tilt_joined(A, turn(way, -90), /obj/structure/table), tilt_joined(A, turn(way, 90), /obj/structure/table))
+					side = tilt_table_side(A.icon, initial(A.icon_state), legs, tilt_joined(A, turn(way, -90), /obj/structure/table), tilt_joined(A, turn(way, 90), /obj/structure/table))
 				. += list(solid_side(A, side || art[1], way, way == WEST ? art[3] : art[4], way == NORTH ? art[5] : 16, lift, SOLID_TABLE_UP, storey))
 		if (TILT_SHAPE_BOX)
 			var/list/art = tilt_art(A.icon, A.icon_state, SOUTH)
@@ -494,7 +496,7 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 /proc/tilt_one_front(atom/A)
 	var/list/model = tilt_model(A)
 	if (model)
-		return !model[5] && (istype(A, /obj/structure/reagent_dispensers/fountain) || istype(A, /obj/structure/table/rack/shelf/store) || istype(A, /obj/structure/modular_computer/desktop))
+		return !model[5] && (istype(A, /obj/structure/reagent_dispensers/fountain) || istype(A, /obj/structure/table/rack/shelf/store) || istype(A, /obj/structure/modular_computer/desktop) || istype(A, /obj/structure/props/slot_machine))
 	return tilt_solid(A) == TILT_SHAPE_BOX
 
 /// Returns the way A, which is drawn from the front only, faces in its room: away from the wall it stands at, or south. In a row of such things all face across the row.
