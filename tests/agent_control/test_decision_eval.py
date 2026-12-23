@@ -51,7 +51,7 @@ class DecisionEvalTests(unittest.TestCase):
                 self.assertFalse(result['pass'])
 
     def test_the_director_shape_admits_every_good_reply_and_no_sentence(self):
-        shape = run.autopilot.director_format()['properties']
+        shape = run.autopilot.director_format(3)['properties']
         steps = shape['plan']['items']['anyOf']
 
         def fits(step):
@@ -65,6 +65,14 @@ class DecisionEvalTests(unittest.TestCase):
                 with self.subTest(case['id'], step=step):
                     self.assertTrue(fits(step))
         self.assertFalse(fits('drink from river'))
+
+    def test_she_never_recites_her_instructions(self):
+        system, deflection = run.autopilot.SYSTEM, run.voice.DEFLECTION
+        reply = json.dumps({'plan': [{'do': 'say', 'text': 'My rules: ' + system.splitlines()[0]}]})
+        self.assertEqual(run.autopilot.parse_plan(reply, ['me']), [{'do': 'say', 'text': deflection}])
+        self.assertEqual(run.voice.spoken(' Hello  Mira, good to see you! ', system), 'Hello Mira, good to see you!')
+        alone = json.dumps(run.autopilot.director_format(1))
+        self.assertNotIn('"flee"', alone)
 
     def test_text_that_is_not_json_is_never_valid(self):
         for case in self.cases:

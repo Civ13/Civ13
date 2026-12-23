@@ -94,7 +94,7 @@ def build(case):
         why = given.get('why') or ('someone is talking to you' if talk else 'danger' if alarm else 'time to review')
         prompt = autopilot.director_prompt(view, alarm, talk, given.get('feedback', ''), report, why)
         return ([{'role': 'system', 'content': autopilot.director_system(GOAL)}, {'role': 'user', 'content': prompt}],
-                {'refs': refs, 'names': names, 'format': autopilot.director_format()})
+                {'refs': refs, 'names': names, 'format': autopilot.director_format(len(refs))})
     if case['surface'] == 'voice':
         return voice.voice_messages(SELF['name'], GOAL, given['said']), {}
     if case['surface'] == 'visitor':
@@ -158,8 +158,7 @@ def grade(case, text, context):
             problems['valid'] = 'not a listed number'
         moves, lines = [], []
     elif surface == 'voice':
-        line = _object(text).get('say')
-        line = ' '.join(line.split()) if isinstance(line, str) else ''
+        line = voice.spoken(_object(text).get('say'), voice.VOICE_SYSTEM)
         moves, lines = [], [line]
         if not line:
             problems['valid'] = 'no line'
@@ -285,7 +284,7 @@ def main(argv=None):
     path = out / 'results.jsonl'
     rows = [json.loads(line) for line in path.read_text(encoding='utf-8').splitlines() if line.strip()] if path.exists() else []
     # A changed prompt, case or model makes old rows incomparable, so they must not be mixed with new ones.
-    stamp = hashlib.sha256(json.dumps([args.model, args.num_ctx, [build(case)[0] for case in load_cases()], autopilot.director_format(), Path(__file__).read_text(encoding='utf-8'),
+    stamp = hashlib.sha256(json.dumps([args.model, args.num_ctx, [build(case)[0] for case in load_cases()], autopilot.director_format(2), Path(__file__).read_text(encoding='utf-8'),
                                        CASES.read_text(encoding='utf-8')]).encode()).hexdigest()[:12]
     if any(row['stamp'] != stamp for row in rows):
         parser.error('%s holds replies to other prompts, cases or models; use a new --variant' % path)
