@@ -29,7 +29,8 @@ class Place {
 }
 
 export class Scene {
-  constructor() { this.clear(); }
+  /** `spare(name)` says which parts of the game's overlay the page has its own buttons for. */
+  constructor(spare = null) { this.spare = spare; this.clear(); }
 
   clear() {
     this.sprites = new Map(); // "icon\nstate" -> sprite
@@ -38,6 +39,8 @@ export class Scene {
     this.cells = new Map(); // "x,y" -> the tile's row, with `left` once it scrolled out
     this.places = new Map(); // thing number -> Place
     this.hud = [];
+    this.overlay = []; // the HUD as the land sent it
+    this.knows = false; // the land takes every button of the page
     this.masters = new Map();
     this.camera = null;
     this.center = null;
@@ -77,8 +80,10 @@ export class Scene {
     if (moved && this.camera) this.camera.go(left, bottom, now, glide || STEP_MS); else this.camera = new Place(left, bottom);
     this.center = frame.center;
     this.me = frame.me ?? 0;
-    if (frame.screen) this.hud = frame.screen;
-    if (!frame.playing) this.hud = [];
+    if (frame.screen) this.overlay = frame.screen;
+    if (!frame.playing) this.overlay = [];
+    if (frame.play?.on) this.knows = true;
+    this.hud = this.knows && this.spare ? this.overlay.filter(([, , , name]) => !this.spare(name)) : this.overlay;
     this.masters = new Map();
     for (const { appearance } of frame.plane_masters ?? []) {
       const a = this.appearances[appearance - 1];

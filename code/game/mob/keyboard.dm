@@ -18,21 +18,15 @@
 	set name = "attack-direction"
 	set hidden = TRUE
 	agent_human_input()
-	if (!mob)
-		return
-
-	if (!istype(mob,/mob/living))
-		return
-
 	var/mob/living/current_mob = mob
-	if (!current_mob || current_mob.stat != CONSCIOUS)
+	if (istype(current_mob))
+		current_mob.attack_ahead()
+
+/// Clicks on the first living body on the tile this one faces.
+/mob/living/proc/attack_ahead()
+	if (stat != CONSCIOUS)
 		return
-	var/turf/T = get_step(mob, mob.dir)
-	var/mob/living/target = null
-	for(var/mob/living/L in storey_contents(T, mob))
+	for(var/mob/living/L in storey_contents(get_step(src, dir), src))
 		if(L.stat != DEAD)
-			target = L
-			break
-	if(target)
-		mob.ClickOn(target)
-	return
+			ClickOn(L)
+			return
