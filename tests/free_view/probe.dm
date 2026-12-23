@@ -122,6 +122,15 @@ var/free_view_runtime_error = FALSE
 		under.home = way[1]
 		// Somebody to the east is on the right of a dancer facing north, which is drawn on the left of one facing us.
 		free_view_check(under.hands_reach() == way[2], "facing [dir2text(way[1])], hands find who is carried to the east [way[2]] ([under.hands_reach()])")
+	// Before they are up there, whoever they face takes their foot and whoever stands beside them helps.
+	carried.carried = "up"
+	carried.round_start = world.time
+	surfer.dir = WEST
+	free_view_check(under.hands_reach() == "lift 0 [EAST]", "whoever they face turns to them and takes their foot ([under.hands_reach()])")
+	surfer.dir = NORTH
+	free_view_check(under.hands_reach() == "help 0 [EAST]", "whoever stands beside them helps ([under.hands_reach()])")
+	carried.round_start = world.time + 3 * under.beat
+	free_view_check(under.hands_reach() == "wait", "and not before it is time ([under.hands_reach()])")
 	surfer.layer_update()
 	free_view_check(surfer.layer > RIDER_LAYER, "they stay over everybody on their tile as they live on")
 	carried.mode = LIMBS_IDLE
