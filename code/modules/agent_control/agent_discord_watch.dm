@@ -202,15 +202,16 @@
 		next_whole = 0 // what they did shows at once
 	var/list/view = look(H)
 	var/turf/here = get_turf(H)
-	if (!masters)
-		masters = list()
-		for (var/obj/screen/plane_master/P in agent_view_masters()) // the same for as long as the game runs
-			masters += list(list("type" = "[P.type]", "appearance" = dump.app_index(P, P.appearance)))
+	var/list/planes = list()
+	for (var/obj/screen/plane_master/P in agent_view_masters_for(H))
+		planes += list(list("type" = "[P.type]", "appearance" = dump.app_index(P, P.appearance)))
+	var/new_light = !(planes ~= masters) // the time of day is on the plane of the light
+	masters = planes
 	var/list/out = list("region" = list(max(1, here.x - DISCORD_WATCH_RADIUS), max(1, here.y - rows), min(world.maxx, here.x + DISCORD_WATCH_RADIUS), min(world.maxy, here.y + rows), here.z),
 		"center" = list(here.x, here.y), "see_invisible" = H.see_invisible,
 		"me" = thing_id(H), "name" = H.real_name, "in_game" = H.client ? 1 : 0, "asleep" = H.inducedSSD ? 1 : 0, "playing" = play ? 1 : 0)
 	var/now = json_encode(out)
-	var/changed = first || now != head
+	var/changed = first || new_light || now != head
 	head = now
 	var/list/new_cells = list()
 	var/list/old_cells = cells
@@ -272,6 +273,7 @@
 	out["gone"] = gone
 	out["delta"] = 1
 	out["flat"] = 1
+	out["light"] = 1 // plane_masters has the time of day in it
 	out["icon_size"] = world.icon_size
 	out["map_format"] = world.map_format
 	out["reset"] = first ? 1 : 0

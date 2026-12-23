@@ -182,7 +182,7 @@ test('an animated icon state sends each of its frames once, with their times', (
 });
 
 // scene.js without byond-devtools: what it takes from there, as little as these tests need.
-const RENDER = `export const colorMatrix = () => null, composeMatrix = (a, b) => a ?? b, maptextLines = () => ({}), viewSize = () => [15, 15];
+const RENDER = `export const colorMatrix = c => Array.isArray(c) ? c : null, composeMatrix = (a, b) => a ?? b, maptextLines = () => ({}), viewSize = () => [15, 15];
 export const parseScreenLoc = loc => { const [x, y] = loc.split(',').map(Number); return [{ tx: x, ty: y, px: 0, py: 0 }]; };`;
 test('the page knows what lies under a pointer, and walks slide', async () => {
   await mkdir(path.join(root, 'page'));
@@ -527,4 +527,20 @@ test('the land is asked for the tilted view only by who chose it', async () => {
   asked = [];
   await frame(view, 1);
   assert.equal(asked[0].args.tilt, undefined);
+});
+
+test('the dark is drawn as strong as the land says, once it tells the time of day', async () => {
+  const { LIGHT, Scene } = await import(pathToFileURL(path.join(root, 'page', 'scene.js')).href), s = new Scene();
+  const square = { icon: 1, state: '', width: 32, height: 32, dirs: { 2: [0] }, delays: [100], loop: 0, pixels: [new Uint8Array(4096).fill(255)] };
+  // BYOND gives a matrix's own alpha again as `alpha`.
+  const look = (plane, color, alpha) => ({ icon: 1, icon_state: '', dir: 2, layer: 13, plane, color, alpha, blend_mode: 1, overlays: [], underlays: [] });
+  const dark = [...Array(19).fill(0), 1], day = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.1, 0.1, 0.2, 0, 0, 0, 0, 1];
+  const frame = { reset: 1, region: [1, 1, 15, 15, 1], center: [8, 8], see_invisible: 0, plane_masters: [{ appearance: 3 }], me: 5, delta: 1, flat: 1, gone: [], sprites: [square], appearances: [look(0, null, 255), look(LIGHT, dark, 0), look(LIGHT, day, 0)], cells: [[8, 8, 0, 1, 2, 0, 0, 6, 0]] };
+  s.apply({ ...frame, light: 1 }, 0);
+  assert.deepEqual(s.list(0).find(item => item.draw.plane === LIGHT).draw.matrix, dark);
+  assert.deepEqual(s.masters.get(LIGHT).matrix, day);
+  s.apply({ ...frame, light: 1, bricks: [square], kinds: { 6: 100, 7: 1 }, walls: {}, cells: [[8, 8, 0, 1, 2, 0, 0, 6, 0, 1, 0, 0, 7, 0]] }, 5);
+  assert.equal(s.list(5).find(item => item.draw.plane === LIGHT).up, undefined); // on the ground, also beside a table
+  s.apply(frame, 10); // a land that isn't updated yet tells the light of when it started
+  assert.equal(s.list(10).some(item => item.draw.plane === LIGHT), false);
 });
