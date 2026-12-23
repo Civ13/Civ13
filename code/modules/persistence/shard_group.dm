@@ -112,7 +112,7 @@ var/global/datum/shard_group/shard_group = new
 
 // Whatever answered on the old port was another world: what it could take no longer holds.
 /datum/shard_group/forget_game(id, list/peer)
-	for(var/field in list("birth_chart_records", "immunization_records", "skill_mastery_records", "stamina_effort_records", "airship_voyages", "sea_berth_passage", "pigeon_post", "away_travel", "away_truck", "vehicle_lock_handoffs"))
+	for(var/field in list("birth_chart_records", "immunization_records", "skill_mastery_records", "stamina_effort_records", "airship_voyages", "sea_berth_passage", "pigeon_post", "away_travel", "away_truck", "away_ship", "vehicle_lock_handoffs"))
 		peer[field] = FALSE
 
 // The world CivilizationBot watches: it posts other regions' OOC and admin
@@ -150,6 +150,7 @@ var/global/datum/shard_group/shard_group = new
 	answer["pigeon_post"] = TRUE
 	answer["away_travel"] = TRUE
 	answer["away_truck"] = TRUE
+	answer["away_ship"] = TRUE
 	answer["vehicle_lock_handoffs"] = save_minutes > 0 && !reset_minutes
 	// Nothing can arrive while the agent here is on hold (transfer_bridge.dm).
 	if(transfer_bridge && transfer_bridge.held())
@@ -190,6 +191,7 @@ var/global/datum/shard_group/shard_group = new
 	peer["pigeon_post"] = (reply["pigeon_post"] == TRUE)
 	peer["away_travel"] = (reply["away_travel"] == TRUE)
 	peer["away_truck"] = (reply["away_truck"] == TRUE)
+	peer["away_ship"] = (reply["away_ship"] == TRUE)
 	peer["vehicle_lock_handoffs"] = (reply["vehicle_lock_handoffs"] == TRUE)
 	peer["free_berths"] = isnum(reply["free_berths"]) ? reply["free_berths"] : null
 	peer["free_planes"] = isnum(reply["free_planes"]) ? reply["free_planes"] : null

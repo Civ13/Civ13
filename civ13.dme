@@ -1984,6 +1984,7 @@
 #include "code\modules\agent_control\faction_away_ships.dm"
 #include "code\modules\agent_control\faction_away_trains.dm"
 #include "code\modules\agent_control\faction_away_repairs.dm"
+#include "code\modules\agent_control\faction_away_sailing.dm"
 #include "code\modules\agent_control\faction_away_sites.dm"
 #include "code\modules\agent_control\faction_away_trips.dm"
 #include "code\modules\agent_control\faction_away_jobs.dm"
