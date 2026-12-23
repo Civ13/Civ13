@@ -23,7 +23,7 @@
 		if ("dead_noise")
 			if (brief)
 				return "Make a noise: press T and say something ending in an exclamation mark."
-			return "The dead come to noise. Press <b>T</b> and say something ending in <b>!</b> to shout. Shots, car engines, alarms and breaking glass carry much further. Then lower your <b>stance</b> on the HUD to crouch and creep away: they go to where the noise was, not to where you are now."
+			return "The dead come to noise. Press <b>T</b> and say something ending in <b>!</b> to shout. Shots, car engines, alarms and breaking glass carry much further. Then lower your <b>stance</b> on the HUD to crouch and creep away: they go to where they heard the noise."
 
 /// The lesson on the dead needs one of them.
 /obj/map_metadata/nomads/outbreak/tutorial_lesson_begun(id, mob/living/human/H)
