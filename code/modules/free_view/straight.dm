@@ -70,7 +70,8 @@
 	straight = FALSE
 	free_view_straight_gone(src)
 	for (var/obj/screen/P in planes)
-		P.appearance_flags &= ~PIXEL_SCALE
+		if (P.plane == TILT_PLANE)
+			P.appearance_flags &= ~PIXEL_SCALE
 
 /// Decides how TILT_PLANE is drawn, before everything on it is run through angles.
 /datum/free_view/proc/straight_begin(list/angles)
@@ -104,15 +105,14 @@
 	if (straight && ground.len > 1)
 		under = free_view_between(ground, STRAIGHT_PARTS)
 		under_each = each / STRAIGHT_PARTS
-	var/hard = owner.is_preference_enabled(/datum/client_preference/turned_view_hard)
 	for (var/obj/screen/P in planes)
-		if (hard || (straight && P.plane == TILT_PLANE))
-			P.appearance_flags |= PIXEL_SCALE
-		else
-			P.appearance_flags &= ~PIXEL_SCALE
 		if (P.plane != TILT_PLANE)
 			free_view_run(P, under, under_each)
 			continue
+		if (straight)
+			P.appearance_flags |= PIXEL_SCALE
+		else
+			P.appearance_flags &= ~PIXEL_SCALE
 		free_view_run(P, straight ? straight_plane(ground, each, straight_slide_of(owner.eye)) : ground, each)
 
 /// Returns matrices with the steps between two of them cut into parts, each straight on from one to the next.
@@ -203,18 +203,6 @@
 		var/matrix/G = grounds[k]
 		. += matrix(G.a * M.a + G.b * M.d, G.a * M.b + G.b * M.e, G.a * M.c + G.b * M.f + (G.a - 1) * x + G.b * y,\
 			G.d * M.a + G.e * M.d, G.d * M.b + G.e * M.e, G.d * M.c + G.e * M.f + G.d * x + (G.e - 1) * y)
-
-// ---- Hard pixels ----
-// The client blends neighbouring pixels of a turned plane, which softens everything on it: the ground, and in a view from
-// straight above the people and things too. Without the blending pixels stay hard, but edges are ragged and crawl in a turn.
-
-/datum/client_preference/turned_view_hard
-	description = "Sharper picture while my view is turned, with rougher edges"
-	key = "TURNED_VIEW_HARD"
-	enabled_by_default = FALSE
-
-/datum/client_preference/turned_view_hard/toggled(mob/preference_mob, enabled)
-	preference_mob?.client?.free_view?.draw()
 
 // ---- What moves ----
 // A step is drawn as a slide from where the body was (mob/proc/step_lag_drawn()): the client moves the picture, and the camera
