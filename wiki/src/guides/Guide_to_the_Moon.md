@@ -21,7 +21,7 @@ Everything here is in the crafting menu's **spaceflight** section.
 | --- | --- |
 | **Rocketry** (after Aviation & Rocketry) | Launch rail, survey probe, mission console |
 | **Planetary Survey** (after Rocketry) | Advanced survey probe; sample analysis gives research notes |
-| **Crewed Flight** (after Planetary Survey) | Launch pad, crewed lander, lunar surface kit |
+| **Crewed Flight** (after Planetary Survey) | Launch pad, crewed lander, Kettle lander, bulk tank, transfer hose, lunar surface kit |
 | **Sealed Habitats**, **Life Support**, **Pressure Suits** | Habitat modules, air machines and suits, see [Space Stations](Guide_to_Space_Stations.md) |
 | **Off-world Mining**, **Surface Vehicles**, **Local Resources** | Regolith mining, ice melter, rovers, propellant plant |
 
@@ -64,6 +64,39 @@ A rocket built with a probe and enough stages to land on the Moon can also fly a
 
 The crew arrive inside a landed lander: a 3 x 3 sealed cabin with air, heat and power for three hours, and a bunk you can claim as your home bed. After that you need your own habitat modules, suits and life support, built the same way as on a [space station](Guide_to_Space_Stations.md).
 
+## The Kettle lander
+
+![A landed Kettle: a square hull with an orange hatch, a tank and a leg at each corner and solar leaves at the sides](../images/kettle_lander.png)
+
+The **Kettle lander** (110 electronics) seats six and burns only **methalox**: 300 units to get there, or 450 to keep enough for the flight home. Build it, fill it and launch it like the plain lander. It needs five by five tiles to set down and comes down with its hull closed, so nobody has to put a suit on at once.
+
+- **Hatch:** the orange door in the south side is the only way in or out. Stand right in front of it and use it. It warns you if your suit is not sealed. With a flat battery you crank it by hand, which takes longer.
+- **Tanks:** one stands at each corner: 400 oxygen, 200 water, and two for methalox. The oxygen tank keeps the cabin supplied.
+- **Systems:** use **Inspect lander** at the core to switch these on and off.
+
+| System | What it does | Battery |
+|---|---|---|
+| Oxygen feed, scrubber, heater, lights | Keep the cabin fit to live in | 1 second for each second |
+| Water cracker | Splits water into oxygen for the tank | Half as much again |
+| Solar leaves | Unfold beside the hull and charge the battery by day | Charges |
+| Fuel cell | Burns spare methalox, gives back a little water. It leaves the 150 units for the flight home | Charges |
+
+A full battery runs the first four for three hours. **Charge a parked rover** in the same window charges an electric rover standing beside the hull.
+
+A hull panel hit hard enough is holed and lets the air out. Seal it with a hull patch kit; the Kettle won't lift off with a hole in it. To fly home, the two methalox tanks need 150 units between them, and you can refill them on the ground.
+
+## Moving oxygen, water and fuel
+
+A **bulk tank** (25 steel) holds 600 units of one gas or liquid. The first thing you put in labels it, and **Label tank** changes the label when it is empty. Bolted down with a wrench, it fills from and feeds a pipe network. Containers fill and empty it with liquids, and suit air tanks refill from an oxygen tank.
+
+A **transfer hose** (6 steel, or 6 plastic in a 3D printer) moves fluid between two things up to six tiles apart:
+
+1. Use the hose on the tank to draw from.
+2. Use it on what you want to fill. It moves ten units a second and stops when one is empty or the other full.
+3. Pick the hose up to stop it early.
+
+It fits bulk tanks, holding tanks, a lander's fuel tank, a landed lander's core, a sealed rover's cabin panel and a habitat module's core. It pulls loose if the rover drives off.
+
 ## Living there
 
 - **Outside is deadly.** There is nothing to breathe and the cold is extreme. Wear a pressure suit, helmet and an air tank, and patch tears with a suit patch kit.
@@ -72,7 +105,7 @@ The crew arrive inside a landed lander: a 3 x 3 sealed cabin with air, heat and 
 - **Sunlight:** solar panels give nothing at night, so bring batteries. On Mars they also give a little less in winter; the Moon has no seasons.
 - **Water:** sinks, wells and plain showers are dry. Melt ice from the ground in an **ice melter**, reclaim water with a **water recycler**, and pipe it to taps and showers.
 - **Mining:** drills and a regolith rig bring up off-world ore and ice.
-- **Rovers:** build sealed electric rovers in a rover assembly bay and charge them at a rover charger. Fuel engines need air and won't run here.
+- **Rovers:** build sealed electric rovers in a rover assembly bay and charge them at a rover charger. Fuel engines need air and won't run here. The **Lodge rover** has a cabin for three, an oxygen tank that keeps it supplied, a water tank and a haul tank you can fill with anything a bulk tank holds. Its bed is outside the cabin, so wear a suit there. A **packed Lodge rover** (180 steel) travels in a lander's hold and unfolds on five by five clear tiles to your northeast.
 - **Propellant:** a **propellant plant** cracks ice into rocket propellant, so a settlement can fuel its own landers.
 
 ## Coming home
