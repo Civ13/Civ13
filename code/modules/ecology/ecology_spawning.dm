@@ -454,6 +454,12 @@ var/global/list/ecology_species_table = null
 /datum/ecology_spawner/proc/build_index()
 	habitat_cells = list()
 	habitat_hits = list()
+	if (streamed_ground)
+		// Only the ground around people is there to look at, and wild animals come around people alone (land_wildlife.dm).
+		for (var/datum/ecology_species/S in species)
+			S.target = S.max_target
+		indexed_at = world.time
+		return
 	var/cells_x = round((world.maxx - 1) / ECOLOGY_CELL_SIZE) + 1
 	var/cells_y = round((world.maxy - 1) / ECOLOGY_CELL_SIZE) + 1
 	// Ground levels only: added building levels hold no habitat.

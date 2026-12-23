@@ -81,7 +81,12 @@ var/global/list/ground_turf_defaults = list()
 
 /// Returns TRUE when AM is never written down and never holds a square: light, effects, ghosts, the map's own marker and the dead, who are counted (outbreak/the_dead.dm).
 /proc/ground_ignores(atom/movable/AM)
-	return region_travel_ignorable(AM) || istype(AM, /obj/map_metadata) || istype(AM, /mob/living/simple_animal/hostile/human/zombie/walker) || streamed_ground?.aboard[AM]
+	if (istype(AM, /mob/living/simple_animal))
+		var/mob/living/simple_animal/A = AM
+		if (A.stat != DEAD && A.on_demand_temporary())
+			return TRUE // it is only there while somebody is near
+	// A canopy brings the roof under it along (nomadstuff.dm).
+	return region_travel_ignorable(AM) || istype(AM, /obj/roof/canopy) || istype(AM, /obj/map_metadata) || istype(AM, /mob/living/simple_animal/hostile/human/zombie/walker) || streamed_ground?.aboard[AM]
 
 /// Returns TRUE for people and whatever else lives that no record takes, nor what they carry.
 /proc/ground_leaves_out(atom/movable/AM)

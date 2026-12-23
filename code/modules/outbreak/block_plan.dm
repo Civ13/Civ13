@@ -14,6 +14,8 @@
 	var/list/facing
 	/// Tile number as text -> the light over it.
 	var/list/lights = list()
+	/// Tile number as text -> TRUE where a canopy stands over what is there.
+	var/list/tents = list()
 	/// Tile number as text -> the part of a car that stands there (cars.dm).
 	var/list/cars = list()
 	/// Front right corners of its cars, as list(x, y).
@@ -260,6 +262,14 @@
 			fill_rect(3, field, w - 2, field + h - 21, ZC_FIELD)
 			sow(4, field + 1, w - 3, field + h - 22)
 			set_prop(18, front + 6, /obj/structure/sink/well)
+			if (rng.chance(35))
+				set_prop(22, front + 8, /obj/structure/closet/crate/rover_trailer/goods)
+			// Most farms keep animals, in a pen at the barn's end of the field.
+			if (rng.chance(75))
+				var/near = way == SOUTH ? 17 : 13
+				if (rng.chance(45))
+					set_prop(22, front + 4, /obj/structure/closet/crate/rover_trailer/goods/livestock)
+				pen(28, way == SOUTH ? near : near - 9, w - 2, way == SOUTH ? near + 9 : near, 34, way)
 	finish()
 
 /// Adds a building of a kind that does not stand in a row.

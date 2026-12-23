@@ -2011,3 +2011,292 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	picture("w_wrecks")
 	turn_view(H, 200)
 	picture("w_wrecks200")
+
+// ---------------------------------------------------------------- farms, wild animals, tracks and foraging
+
+/mob/living/human/foraging_connected()
+	return TRUE
+
+/// Returns every living animal that is not one of the dead.
+/datum/outbreak_probe/proc/animals()
+	. = list()
+	for (var/mob/living/simple_animal/A in living_mob_list)
+		if (!istype(A, /mob/living/simple_animal/hostile/human) && A.stat != DEAD && A.z)
+			. += A
+
+/datum/outbreak_probe/proc/country()
+	var/datum/outbreak/O = outbreak()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	O.dead.still = TRUE
+	// The spawner has nothing to walk over on a map like this.
+	if (!ecology_spawner)
+		ecology_spawner = new
+	ecology_spawner.enabled = TRUE
+	ecology_spawner.build_index()
+	check(land_wildlife_on_demand(), "wild animals come around people")
+	// Farms.
+	var/farms = 0
+	var/penned = 0
+	var/mob/living/simple_animal/milker
+	for (var/datum/outbreak_cell/C in county.middle_towns(6))
+		for (var/list/lot in C.lots)
+			if (lot[5] != "farm" || farms >= 6)
+				continue
+			farms++
+			var/turf/middle = locate(lot[1] + 23, lot[2] + 20, 1)
+			streamed_ground.extra_visitors = list(middle)
+			settle()
+			var/here = 0
+			for (var/mob/living/simple_animal/A in range(26, middle))
+				if (istype(A, /mob/living/simple_animal/hostile/human))
+					continue
+				here++
+				if (!milker && istype(A, /mob/living/simple_animal/cattle/cow))
+					milker = A
+			var/fences = 0
+			for (var/obj/structure/grille/fence/picket/F in range(26, middle))
+				fences++
+			if (here)
+				penned++
+				check(fences >= 40, "a pen has a fence all round ([fences] pieces)")
+				check(locate(/obj/structure/simple_door/fence/picket) in range(26, middle), "a pen has a gate")
+				check(locate(/obj/structure/hay_bale) in range(26, middle), "a pen has hay")
+			say("farm at [middle.x],[middle.y]: [here] animals, [fences] fences")
+	check(farms >= 3 && penned >= 1, "[penned] of [farms] farms keep animals")
+
+	var/turf/open = open_ground()
+	streamed_ground.extra_visitors = list(open)
+	settle()
+	clear_around(open, 12)
+	// A cow with milk in it, frightened by a shot.
+	var/mob/living/simple_animal/cattle/cow/cow = new(open)
+	cow.udder.add_reagent("milk", 20)
+	var/obj/item/weapon/reagent_containers/glass/bucket/pail = new(locate(open.x, open.y - 1, 1))
+	var/mob/living/human/H = survivor("farmer", locate(open.x, open.y - 1, 1), "Farmer")
+	cow.try_milk(pail, H, cow.udder)
+	check(pail.reagents.get_reagent_amount("milk") > 0, "a calm cow gives milk")
+	var/milk = pail.reagents.get_reagent_amount("milk")
+	outbreak_noise(locate(open.x + 10, open.y, 1), 60)
+	O.work_animals()
+	check(cow.is_upset(), "a shot upsets a cow")
+	cow.try_milk(pail, H, cow.udder)
+	check(pail.reagents.get_reagent_amount("milk") == milk, "an upset cow gives none")
+	check(!animal_product_factor(cow), "and makes none")
+	for (var/n in 1 to 8)
+		cow.soothe(H)
+	check(!cow.is_upset(), "petting calms it")
+	outbreak_noise(locate(open.x + 10, open.y, 1), 8)
+	O.work_animals()
+	check(!cow.is_upset(), "talk does not upset it")
+	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = walker(locate(open.x + 3, open.y, 1))
+	O.dead.walkers |= Z
+	O.work_animals()
+	check(cow.is_upset(), "one of the dead upsets it")
+	qdel(Z)
+	qdel(cow)
+
+	// Wild animals, where the visitor is.
+	var/datum/on_demand_population/land_wildlife/wild = on_demand_population(/datum/on_demand_population/land_wildlife)
+	wild.cycle(list(open))
+	var/list/kinds = list()
+	var/placed = 0
+	for (var/attempt in 1 to 12)
+		var/turf/T = open_ground()
+		streamed_ground.extra_visitors = list(open, T)
+		settle()
+		wild.cycle(list(T))
+		for (var/mob/living/simple_animal/A in range(34, T))
+			if (A.on_demand_transient)
+				placed++
+				kinds[initial(A.name)]++
+	say("wild animals around 12 places: [json_encode(kinds)]")
+	check(placed >= 12, "wild animals live around people ([placed])")
+	for (var/name in list("cow", "bull", "sheep", "horse", "goat", "pig", "chicken"))
+		check(!kinds[name], "no wild [name]")
+	var/mob/living/simple_animal/some
+	for (var/mob/living/simple_animal/A in animals())
+		if (A.on_demand_transient)
+			some = A
+			break
+	check(some && ground_ignores(some), "a wild animal holds no ground")
+	some?.death()
+	check(some && !ground_ignores(some), "a carcass does")
+
+	// Tracks.
+	var/mob/living/simple_animal/deer/male/deer = new(open)
+	deer.on_demand_transient = TRUE
+	O.work_animals()
+	var/before = O.signs.len
+	deer.forceMove(locate(open.x + 6, open.y, 1))
+	O.work_animals()
+	check(O.signs.len == before + 1, "a deer that walks leaves tracks")
+	var/obj/effect/animal_sign/S = O.signs[O.signs.len]
+	check(S.dir == EAST && S.animal == initial(deer.name), "they point its way")
+	S.left_at = world.time - 20 MINUTES
+	O.next_sign_check = 0
+	O.work_signs()
+	check(QDELETED(S), "they fade")
+	qdel(deer)
+
+	// Foraging as you walk.
+	season = SEASON_SUMMER
+	var/turf/start = null
+	for (var/attempt in 1 to 40)
+		start = open_ground()
+		streamed_ground.extra_visitors = list(start)
+		settle()
+		if (foraging_site(start))
+			break
+	H.forceMove(start)
+	H.forage_start()
+	check(H.forage_search, "the search begins")
+	var/datum/forage_search/search = H.forage_search
+	var/few = search.reach()
+	var/first = 0
+	for (var/n in 1 to 12)
+		search.notice()
+	first = search.finds.len
+	H.stats["farming"] = list(220, 220)
+	check(search.reach() > few, "skill lets them see further ([few] to [search.reach()])")
+	for (var/n in 1 to 12)
+		search.notice()
+	say("finds: [first] without skill, [search.finds.len] with it, within [search.reach()] tiles")
+	check(search.finds.len > first, "and find more")
+	var/list/where = list()
+	for (var/key in search.finds)
+		var/obj/effect/forage_find/F = search.finds[key]
+		where[key] = F.path
+	var/key = search.finds[1]
+	var/obj/effect/forage_find/F = search.finds[key]
+	var/turf/lies = F.loc
+	var/path = F.path
+	H.forceMove(lies)
+	H.drop_l_hand()
+	H.drop_r_hand()
+	var/left = foraging_available(lies)
+	check(F.take(H), "a find can be picked up")
+	check(istype(H.get_active_hand(), path) || locate(path) in lies, "and is what it looked like ([path])")
+	check(foraging_available(lies) == left - 1, "the patch has one less")
+	H.forceMove(start)
+	H.forage_stop()
+	check(!H.forage_search, "the search ends")
+	H.forage_start()
+	search = H.forage_search
+	for (var/n in 1 to 25)
+		search.notice()
+	var/same = 0
+	for (var/spot in search.finds)
+		var/obj/effect/forage_find/again = search.finds[spot]
+		if (where[spot] == again.path)
+			same++
+	check(same >= length(where) - 6 && same, "searching again shows the same finds ([same] of [length(where)])")
+	H.forage_stop()
+	// In town.
+	var/datum/outbreak_cell/town = county.middle_towns(1)[1]
+	var/turf/street = locate(town.columns[3][1] - 2, town.rows[3][1] + 1, 1)
+	streamed_ground.extra_visitors = list(street)
+	settle()
+	H.forceMove(street)
+	H.forage_start()
+	search = H.forage_search
+	for (var/n in 1 to 25)
+		search.notice()
+	var/rubbish = 0
+	for (var/spot in search.finds)
+		var/obj/effect/forage_find/thing = search.finds[spot]
+		if (thing.category == FORAGE_RUBBISH)
+			rubbish++
+	check(rubbish, "things lie about in the streets ([rubbish] of [search.finds.len])")
+	H.forage_stop()
+
+/// Trailers and tents, on ground that goes and comes back.
+/datum/outbreak_probe/proc/camping()
+	var/datum/outbreak/O = outbreak()
+	O.dead.still = TRUE
+	var/turf/open = open_ground()
+	streamed_ground.extra_visitors = list(open)
+	settle()
+	clear_around(open, 14)
+	left_car("saloon", open, NORTH)
+	sleep(5)
+	var/obj/structure/vehicleparts/frame/F = outbreak_car_frame(open)
+	var/obj/structure/vehicleparts/axis/A = F?.axis
+	check(A, "a car stands there")
+	if (!A)
+		return
+	var/obj/structure/closet/crate/rover_trailer/goods/livestock/box = new(locate(open.x, open.y - 3, 1))
+	for (var/turf/T in range(3, box))
+		if (get_dist(T, F) > 1 && !(locate(/obj/structure/vehicleparts) in T))
+			var/obj/structure/vehicleparts/frame/near = box.nearest_frame(A)
+			if (near && get_dist(T, near) == 1)
+				box.forceMove(T)
+				break
+	check(box.vehicle_beside() == A, "a trailer stands by it")
+	box.hitch_to(A)
+	check(box.hitch == A, "and is hitched")
+	var/mob/living/human/H = survivor("herder", get_step(box, WEST), "Farmer")
+	box.open()
+	var/list/herd = list()
+	for (var/path in list(/mob/living/simple_animal/cattle/cow, /mob/living/simple_animal/cattle/bull, /mob/living/simple_animal/sheep/female))
+		var/mob/living/simple_animal/beast = new path(get_turf(H))
+		beast.wild = FALSE
+		herd += beast
+	var/mob/living/simple_animal/cattle/cow/cow = herd[1]
+	cow.upset_until = world.time + 100
+	check(!box.load_animal(cow, H), "a frightened cow does not go in")
+	cow.upset_until = 0
+	check(box.load_animal(cow, H) && cow.loc == box, "a calm one does")
+	check(box.load_animal(herd[2], H), "and a bull")
+	check(!box.load_animal(herd[3], H), "then it is full")
+	box.close()
+	check(box.animals().len == 2 && !box.opened, "it shuts with both inside")
+	var/turf/before = box.loc
+	var/moved = 0
+	for (var/n in 1 to 6)
+		for (var/obj/structure/vehicleparts/frame/one in A.components)
+			if (get_dist(one, box) > 1)
+				moved++
+				break
+		for (var/atom/movable/part in A.components)
+			part.forceMove(locate(part.x, part.y + 1, part.z))
+		A.forceMove(locate(A.x, A.y + 1, A.z))
+		rover_trailers_follow(A)
+		sleep(2)
+	check(box.hitch == A && box.loc != before && box.dir == NORTH, "it follows the car and points its way ([box.x - before.x],[box.y - before.y], dir [box.dir])")
+	var/obj/item/weapon/wrench/wrench = new(box)
+	check(wrench.loc == box, "something lies in it")
+
+	// Tents.
+	var/turf/camp = locate(open.x + 7, open.y - 5, 1)
+	new /obj/structure/bed/bedroll/cloth(camp)
+	new /obj/structure/tent(camp)
+	check(locate(/obj/roof/canopy) in camp, "a tent keeps the rain off")
+	cow.name = "Daisy"
+	box.unhitch()
+	var/turf/stood = box.loc
+	O.present -= "herder"
+	qdel(H)
+	check(empty(), "the ground unloads with animals in a trailer")
+	streamed_ground.extra_visitors = list(open)
+	settle()
+	box = locate() in stood
+	check(box && box.animals().len == 2 && !box.opened && box.icon_state == box.icon_closed, "the trailer comes back with them")
+	var/named = FALSE
+	for (var/mob/living/simple_animal/one in box?.animals())
+		if (one.name == "Daisy" && !one.wild && one.stat == CONSCIOUS)
+			named = TRUE
+	check(named, "one of them still Daisy")
+	check(box && (locate(/obj/item/weapon/wrench) in box), "and what lay there")
+	var/tents = 0
+	var/roofs = 0
+	for (var/obj/structure/tent/T in camp)
+		tents++
+	for (var/obj/roof/R in camp)
+		roofs++
+	check(tents == 1 && roofs == 1 && (locate(/obj/structure/bed/bedroll/cloth) in camp), "the tent comes back whole ([tents] tents, [roofs] roofs)")
+	if (box)
+		box.open()
+		H = survivor("herder2", get_step(box, WEST), "Farmer")
+		H.a_intent = I_HARM
+		box.attack_hand(H)
+		check(!box.animals().len, "they walk out")
