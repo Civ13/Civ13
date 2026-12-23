@@ -858,7 +858,11 @@ into every region, with the token in `<root>/discordplay-token.txt`.
   key), `look` what they wear (appearance, the same without what covers the hands or 0, hem, wide), `pieces` each piece
   in its order with its tint and, for something held or played, its appearance and direction, and `spot` how far the
   body stands from its place (right, up, off the ground). `tracks` lists the movements not sent before, each a list of
-  transforms. `wet` says how many of somebody's lowest rows are under water.
+  transforms.
+- With `tilt=1` the frames are for a tilted screen: 23 rows of tiles, `kinds` (thing number to a `TILT_SHAPE_` number, or
+  100 for what just stands up) and `walls` (tile to `[x, y, material, colour, number of its door or window, whether that
+  is a door]`, or 0). Asking with or without it starts over with a `reset`.
+- `wet` says how many of somebody's lowest rows are under water.
 - A frame can be asked for 20 times a second. A discord_play agent may send 480
   requests a second and the reply's `rate` says how many the page should use,
   which is fewer while the land is busy. Every tile in sight is read about 8 times

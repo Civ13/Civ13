@@ -93,6 +93,7 @@ const INPUTS = {
 };
 /** What a body is cut along when its limbs move (public/limbs.js). */
 const MASKS = 'icons/effects/dance_masks.dmi';
+const WALLS = 'icons/effects/tilt_walls.dmi'; // what raised walls are built of, for the tilted view
 const MASK_STATES = ['torso', 'lower', 'lower_wide', 'head', 'r_upper', 'r_fore', 'l_upper', 'l_fore', 'r_thigh', 'r_shin', 'l_thigh', 'l_shin', 'fill', 'shadow'];
 const plain = v => v === null || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 20000);
 /** Only the fields the world knows, or null when `from` holds anything else than text and numbers. */
@@ -124,15 +125,15 @@ export const spacing = (busy, rate = 200) => Math.max(FRAME_MS, busy * 1000 / (0
  * world while a request waits for it: a slow connection gets fewer, never late ones.
  */
 class Viewer {
-  constructor(app, user, slot, before, { device = null, fresh = false, ask = false } = {}) {
+  constructor(app, user, slot, before, { device = null, fresh = false, ask = false, tilt = false } = {}) {
     // The world keeps one watch for each person, so their last view has to finish first.
-    Object.assign(this, { app, before: before?.ran, ran: null, user, slot, device, fresh, asks: ask, at: slot, tried: 0, id: randomBytes(16).toString('hex'), number: 0, unread: new Map(), waiting: [], running: false,
+    Object.assign(this, { app, before: before?.ran, ran: null, user, slot, device, fresh, tilt, asks: ask, at: slot, tried: 0, id: randomBytes(16).toString('hex'), number: 0, unread: new Map(), waiting: [], running: false,
       playing: false, moved: Date.now(), land: null, watch: null, icons: [], sent: new Set(), polled: 0, used: Date.now(), closed: false });
   }
 
   /** The character in one slot, or with none the one being played, in whichever land holds them. */
   async #look(slot) {
-    const args = { discord: this.user, ...(this.device && { device: this.device }), ...(slot ? { slot } : {}) };
+    const args = { discord: this.user, ...(this.device && { device: this.device }), ...(slot ? { slot } : {}), ...(this.tilt && { tilt: 1 }) };
     let last = new GameError('absent');
     for (const land of await this.app.game.lands()) {
       if (this.closed) break;
@@ -205,7 +206,7 @@ class Viewer {
       try { return await this.#look(null); } catch { /* still playing none: keep watching this one */ }
     }
     try {
-      return (await this.app.game.frame(this.land.port, { discord: this.user, watch: this.watch, ...(this.at ? { slot: this.at } : {}) })).frame;
+      return (await this.app.game.frame(this.land.port, { discord: this.user, watch: this.watch, ...(this.at ? { slot: this.at } : {}), ...(this.tilt && { tilt: 1 }) })).frame;
     } catch (error) {
       // Travelled, logged off, or the land restarted: look for them again.
       this.land = this.watch = null;
@@ -226,12 +227,18 @@ class Viewer {
       const sprite = spriteOf(icon, a.icon, a.icon_state);
       if (sprite) sprites.push(sprite);
     }
-    if (frame.reset) this.masked = false;
+    if (frame.reset) this.masked = this.built = false;
     let masks;
     if (frame.limbs && !this.masked) {
       const icon = await this.app.files.load(root, { source: MASKS });
       this.masked = true;
       if (icon) masks = MASK_STATES.map(state => icon.findState(state) && spriteOf(icon, 0, state)).filter(Boolean);
+    }
+    let bricks;
+    if (frame.walls && !this.built) {
+      const icon = await this.app.files.load(root, { source: WALLS });
+      this.built = true;
+      if (icon) bricks = icon.states.map(({ name }) => spriteOf(icon, 0, name)).filter(Boolean);
     }
     const { icons, ...scene } = frame, { play } = scene, land = this.land.id;
     this.playing = Boolean(frame.playing);
@@ -239,7 +246,7 @@ class Viewer {
     for (const [name, [source, state]] of Object.entries(play?.pictures ?? {})) this.app.pictures.set(name, { root, source, state });
     delete play?.pictures;
     for (const page of Object.values(play?.pages ?? {})) page.html = pageForFrame(page.html, `/window/${land}/`, '/game-page.js');
-    return { number: ++this.number, land, ...scene, sprites, ...(masks && { masks }) };
+    return { number: ++this.number, land, ...scene, sprites, ...(masks && { masks }), ...(bricks && { bricks }) };
   }
 
   /** Reads frames for as long as a request waits for one. */
@@ -384,12 +391,12 @@ export async function createApp(raw, { game } = {}) {
       return send(req, res, ...await hotel.answer(user, req.method, url, max => readBody(req, max), res));
     }
     if (req.method === 'POST' && url.pathname === '/api/watch') {
-      let slot, fresh, ask;
-      try { ({ slot = null, fresh = false, ask = false } = await readBody(req)); } catch { return send(req, res, 400, { error: 'bad_request' }); }
+      let slot, fresh, ask, tilt;
+      try { ({ slot = null, fresh = false, ask = false, tilt = false } = await readBody(req)); } catch { return send(req, res, 400, { error: 'bad_request' }); }
       if (slot !== null && !(Number.isInteger(slot) && slot >= 1 && slot <= 16)) return send(req, res, 400, { error: 'bad_request' });
       for (const [id, v] of viewers) if (Date.now() - v.used > IDLE_MS) { v.close(); viewers.delete(id); }
       if (!viewers.has(user) && viewers.size >= MAX_VIEWERS) return send(req, res, 503, { error: 'full', message: 'Too many people are watching. Try again later.' });
-      const before = viewers.get(user), viewer = new Viewer(app, user, slot, before, { device: deviceOf(req.headers), fresh: fresh === true, ask: ask === true });
+      const before = viewers.get(user), viewer = new Viewer(app, user, slot, before, { device: deviceOf(req.headers), fresh: fresh === true, ask: ask === true, tilt: tilt === true });
       before?.close(); // opened again somewhere else
       viewers.set(user, viewer);
       return send(req, res, 200, { view: viewer.id });
@@ -403,6 +410,14 @@ export async function createApp(raw, { game } = {}) {
         if (!(error instanceof GameError)) throw error;
         return send(req, res, 200, { waiting: error.code, message: (SAID.has(error.code) && error.message) || (MESSAGES[error.code !== 'absent' ? error.code : viewer.fresh ? 'absent_new' : viewer.slot ? 'absent_slot' : 'absent'] ?? MESSAGES.offline) });
       }
+    }
+    if (req.method === 'POST' && url.pathname === '/api/tilt') {
+      let body;
+      try { body = await readBody(req); } catch { return send(req, res, 400, { error: 'bad_request' }); }
+      const viewer = viewers.get(user);
+      if (!viewer || viewer.id !== body?.view) return send(req, res, 410, { error: 'ended', message: 'This view was opened somewhere else or timed out.' });
+      viewer.tilt = body.tilt === true;
+      return send(req, res, 200, { tilt: viewer.tilt });
     }
     if (req.method === 'POST' && url.pathname === '/api/play') {
       let body, ask = null;

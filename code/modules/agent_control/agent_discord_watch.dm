@@ -74,6 +74,8 @@
 	next_whole = 0
 	wet_told = list()
 	limbs_over()
+	new_kinds = list()
+	walls_told = list()
 
 /// Returns the number of thing A, giving it one when new.
 /datum/agent_discord_watch/proc/thing_id(atom/movable/A)
@@ -84,6 +86,10 @@
 		shown_at += frame
 		. = thing_refs.len
 		things[key] = .
+		if (tilted)
+			var/kind = discord_tilt_kind(A)
+			if (kind)
+				new_kinds["[.]"] = kind
 
 /// Returns the thing this watch showed under number in its last frames, or null.
 /datum/agent_discord_watch/proc/thing(number)
@@ -105,7 +111,7 @@
 	if (world.time >= next_whole || here != stood || see != saw)
 		return null
 	. = mob_tiles.Copy()
-	for (var/mob/M in view(DISCORD_WATCH_RADIUS, H))
+	for (var/mob/M in view(sight, H))
 		if (isturf(M.loc) && cells[M.loc])
 			.[M.loc] = TRUE
 
@@ -119,7 +125,8 @@
 	var/see = H.see_invisible
 	var/here_z = here.z
 	var/list/basis = H.storey_sight_basis()
-	var/list/hidden = basis ? storey_view_hidden(H, here, basis[1], basis[2], DISCORD_WATCH_RADIUS + 1, see) : null
+	level = basis ? basis[1] : 0
+	var/list/hidden = basis ? storey_view_hidden(H, here, basis[1], basis[2], rows + 1, see) : null
 	var/list/apps = dump.apps
 	var/list/numbers = near || list()
 	var/list/tiles = basis ? null : lively_tiles(H, here, see)
@@ -131,7 +138,7 @@
 	var/now = frame
 	rigs = list()
 	var/list/wading = list()
-	for (var/turf/T in tiles || view(DISCORD_WATCH_RADIUS, H))
+	for (var/turf/T in tiles || view(sight, H))
 		if (T.z != here_z)
 			continue
 		var/area/place = T.loc
@@ -199,7 +206,7 @@
 		masters = list()
 		for (var/obj/screen/plane_master/P in agent_view_masters()) // the same for as long as the game runs
 			masters += list(list("type" = "[P.type]", "appearance" = dump.app_index(P, P.appearance)))
-	var/list/out = list("region" = list(max(1, here.x - DISCORD_WATCH_RADIUS), max(1, here.y - DISCORD_WATCH_RADIUS), min(world.maxx, here.x + DISCORD_WATCH_RADIUS), min(world.maxy, here.y + DISCORD_WATCH_RADIUS), here.z),
+	var/list/out = list("region" = list(max(1, here.x - DISCORD_WATCH_RADIUS), max(1, here.y - rows), min(world.maxx, here.x + DISCORD_WATCH_RADIUS), min(world.maxy, here.y + rows), here.z),
 		"center" = list(here.x, here.y), "see_invisible" = H.see_invisible,
 		"me" = thing_id(H), "name" = H.real_name, "in_game" = H.client ? 1 : 0, "asleep" = H.inducedSSD ? 1 : 0, "playing" = play ? 1 : 0)
 	var/now = json_encode(out)
@@ -259,6 +266,8 @@
 	if (!changed)
 		return null
 	out["plane_masters"] = masters
+	if (tilted)
+		tilt_news(out, new_cells)
 	out["cells"] = new_cells
 	out["gone"] = gone
 	out["delta"] = 1
@@ -364,6 +373,7 @@
 			if (!play.still_playing())
 				play = null
 		L?.page_seen = world.time
+		W.tilt(req["tilt"] ? TRUE : FALSE)
 		W.frame++
 		W.text = L ? W.lobby_frame(L) : W.next_frame(H, play)
 		if (!W.text)

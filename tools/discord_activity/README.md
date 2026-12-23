@@ -46,6 +46,11 @@ Discord client -> Discord's proxy -> HTTPS tunnel -> server.mjs (127.0.0.1) -> e
 - **Moving limbs**: walking, dancing, waving and work move arms and legs as in the game. The land names what somebody
   wears and each movement of a piece ([agent_discord_limbs.dm](../../code/modules/agent_control/agent_discord_limbs.dm));
   `limbs.js` cuts the clothes along the game's masks and moves the pieces. A device without WebGL 2 shows people standing.
+- **Tilted view** (a button in the menu, off by default, kept by the device): the ground at an angle, walls raised,
+  people and things standing up. The land says what stands and what walls are built of
+  ([agent_discord_tilt.dm](../../code/modules/agent_control/agent_discord_tilt.dm)); `tilt.js` and `scene.js` lay it on the
+  screen. It always looks north. Upper storeys, roofs, hills, car bodies and turning are left out, and railings, stairs and
+  vehicles lie flat. It needs WebGL 2.
 - **Sound**: frames name the sounds the character hears and what goes on and on (rain, a place's
   ambience); `sound.js` fetches the files from `/sound/` and plays them by distance and side. The
   menu has the volume. Thunder, music and the lobby's tunes are not played yet.
