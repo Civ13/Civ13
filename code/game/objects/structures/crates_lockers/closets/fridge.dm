@@ -39,6 +39,8 @@
 
 /// Returns TRUE when the fridge is anchored and fully powered by its cable.
 /obj/structure/closet/fridge/proc/refrigeration_powered()
+	if (anchored && powerneeded > 0 && outbreak_powered(src)) // outbreak/utilities.dm
+		return TRUE
 	var/obj/structure/cable/C = powersource
 	return anchored && powerneeded > 0 && C && !QDELETED(C) && C.powered && C.currentflow <= C.powerflow && C.power_consumers[src] == powerneeded && (src in C.connections) && cable_reach(C) && !smart_power_cut() && C.reservation_engines_running()
 

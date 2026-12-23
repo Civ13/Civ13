@@ -76,7 +76,7 @@
 	var/mob/living/human/H = body
 	. = list()
 	for (var/obj/item/I in map.faction_haul_goods(H.civilization, H.z))
-		if (get_dist(I, A) > AWAY_TRIP_MAX || !away_goods_loose(I) || has_failed(I) || claimed(I) || away_player_near(I.loc))
+		if (get_dist(I, A) > AWAY_TRIP_MAX || storey_of(I) || !away_goods_loose(I) || has_failed(I) || claimed(I) || away_player_near(I.loc))
 			continue
 		var/list/row = store_for(I)
 		if (row && get_dist(I, locate(row["x1"], row["y1"], row["z"])) >= AWAY_TRIP_FAR)
@@ -197,7 +197,7 @@
 
 /// TRUE when they stand on the truck of the trip they are making.
 /datum/agent_character/disconnect/away/proc/on_trip_truck()
-	if (!(task in list("trip", "errand")) || QDELETED(work_spot) || !isturf(body.loc))
+	if (!(task in list("trip", "errand")) || QDELETED(work_spot) || !isturf(body.loc) || storey_of(body))
 		return FALSE
 	for (var/obj/structure/vehicleparts/frame/F in body.loc)
 		if (F.axis == work_spot)
@@ -230,7 +230,7 @@
 			if (put_away_stock())
 				return
 			var/obj/structure/bed/chair/drivers/seat = away_driver_seat(A)
-			if (H.loc != seat.loc)
+			if (!stands_on(seat.loc))
 				walk_short_route(seat.loc, seat)
 			else
 				trip_drive(A)

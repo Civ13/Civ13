@@ -841,6 +841,8 @@ class AcquisitionProjection(Projection):
             # Build guards (craft_guards.dm) never refuse this grinder recipe.
             craft_guard_refusal=lambda *_args: None, CRAFT_GUARD_START=1, CRAFT_GUARD_FINISH=2,
             isnull=lambda value: value is None,
+            # Nobody here learned a recipe from an Outbreak book (outbreak/skill_books.dm).
+            ishuman=lambda _value: False,
             # One floor and one wall per tile: a machine takes neither slot.
             storey_build_refusal=lambda *_args: None,
             storey_floor_finish_target=lambda *_args: None,

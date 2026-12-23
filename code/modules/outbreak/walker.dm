@@ -7,6 +7,7 @@
 // when not (walker_attack.dm).
 
 /mob/living/simple_animal/hostile/human/zombie/walker
+	should_save = FALSE
 	name = "corpse"
 	desc = "A walking corpse."
 	faction = "zombie"
@@ -38,7 +39,6 @@
 
 /mob/living/simple_animal/hostile/human/zombie/walker/New()
 	..()
-	should_save = FALSE
 	var/datum/outbreak/O = outbreak()
 	if (!O)
 		return
@@ -71,6 +71,12 @@
 
 /mob/living/simple_animal/hostile/human/zombie/walker/limb_updates()
 	return
+
+/mob/living/simple_animal/hostile/human/zombie/walker/examine(mob/user)
+	..()
+	var/obj/item/left_in = once ? null : locate() in src
+	if (left_in)
+		to_chat(user, SPAN_WARNING("\A [left_in] sticks out of its back."))
 
 /mob/living/simple_animal/hostile/human/zombie/walker/Destroy()
 	outbreak()?.dead.walkers -= src
@@ -121,6 +127,8 @@
 	for (var/part in bodyparts)
 		overlays += image(icon, part)
 	overlays += outbreak_worn(outfit)
+	if (burning_until)
+		overlays += image('icons/mob/OnFire.dmi', "Generic_mob_burning")
 
 /// Draws it standing or lying, by its pose.
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/draw_pose()
@@ -150,6 +158,7 @@
 	var/turf/T = get_turf(H)
 	// By starlight a third of the distance; a torch gives its bearer away.
 	. *= 0.35 + 0.65 * min(1, T.get_lumcount() * 1.4)
+	. *= outbreak_haze(T)
 	if (prey == H)
 		return . * 1.4
 	switch (H.m_intent)
@@ -238,6 +247,8 @@
 	next_act = world.time + 10
 	if (stat != CONSCIOUS || !isturf(loc) || client)
 		return
+	if (burning_until && burn())
+		return
 	if (pose == WALKER_DOWN)
 		if (world.time < up_at)
 			next_act = up_at
@@ -305,6 +316,7 @@
 	var/turf/next = get_dist(src, T) <= 14 ? get_step_to(src, T, 0) : null
 	if (next && step(src, get_dir(src, next)) && loc != was)
 		stuck = 0
+		trample_plants()
 		return
 	// No open way: straight on, through whatever is there.
 	var/way = get_dir(src, T)

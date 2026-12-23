@@ -42,6 +42,8 @@
 /// Called as someone opens it.
 /obj/proc/ground_open()
 	streamed_ground?.refill(src)
+	if (isnull(ground_opened))
+		outbreak()?.dead.shut_in(src)
 	ground_opened = ground_day()
 
 /// Fills O again when it is due. Returns TRUE when it did.

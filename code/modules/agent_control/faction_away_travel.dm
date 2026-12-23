@@ -490,7 +490,7 @@
 	if (bed)
 		return
 	var/obj/structure/bed/B = persistence_assigned_return_bed(owner)
-	if (B && B.z == body.z && !storey_of(B))
+	if (B && B.z == body.z)
 		SET_WEAK(bed, B)
 
 /// Walks to their bed, where the trip ends and the ordinary worker takes over.
@@ -567,6 +567,8 @@
 /// new stopped them on the spot: that is worth another route at once, but it is no progress.
 /datum/agent_character/disconnect/away/proc/run_leg(turf/goal, reach)
 	var/mob/living/human/H = body
+	if (storey_of(H))
+		return run_short_route(storey_exits(goal), goal, null, 0)
 	if (world.time >= leg_avoid_until)
 		leg_avoid = null
 		leg_avoid_until = world.time + 1 MINUTES

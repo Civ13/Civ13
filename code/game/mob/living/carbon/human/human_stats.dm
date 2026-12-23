@@ -2,7 +2,7 @@
 	if (statname == "magic")
 		// Magic has no mood or focus input, as in getStatCoeff below.
 		return stats[lowertext(statname)][1] + divine_favour_stat() // divine_favour.dm
-	return stats[lowertext(statname)][1]*mood_modifier*focus_skill_multiplier() + divine_favour_stat() // divine_favour.dm
+	return stats[lowertext(statname)][1]*mood_modifier*focus_skill_multiplier()*outbreak_skill_share(statname) + divine_favour_stat() // divine_favour.dm
 
 /mob/living/human/proc/getMaxStat(statname)
 	return stats[lowertext(statname)][2]
@@ -42,7 +42,7 @@
 	var/dull = statname == "magic" || statname == "stamina" ? 0 : justice_ward_dull // faction_magic_law.dm
 	// Apply modifiers. Focus (needs_focus.dm) works beside mood on every skill
 	// but magic, which has no mood or focus input.
-	var/focus = focus_skill_multiplier()
+	var/focus = focus_skill_multiplier() * outbreak_skill_share(statname) // outbreak/survivor.dm
 	if (stats[lowertext(statname)] && stats[lowertext(statname)][1])
 		switch (statname)
 			if ("strength")

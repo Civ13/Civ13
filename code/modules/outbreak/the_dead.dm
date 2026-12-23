@@ -26,6 +26,7 @@
 #define DEAD_ROAM (40 SECONDS)
 
 /datum/outbreak_dead
+	should_save = FALSE
 	var/datum/outbreak/world_state
 	var/datum/ground_source/outbreak/county
 	/// "cx,cy" -> how many more (or fewer) than the seed says are on that square now.
@@ -80,7 +81,10 @@
 
 /// Returns how many of the dead are on square cx, cy, not counting those who stand there for real.
 /datum/outbreak_dead/proc/count(cx, cy)
-	return max(0, round(county.dead_in(cx, cy) * world_state.dead_share() + 0.5) + moved["[cx],[cy]"])
+	// Round a home the dead do not grow in number.
+	var/key = "[cx],[cy]"
+	var/share = home_on(key) ? world_state.settings.numbers : world_state.dead_share()
+	return max(0, round(county.dead_in(cx, cy) * share + 0.5) + moved[key])
 
 /// One pass: who is there to notice, who appears and who goes.
 /datum/outbreak_dead/proc/work()
@@ -91,6 +95,7 @@
 	if (world.time > next_roam)
 		next_roam = world.time + DEAD_ROAM
 		roam()
+	come_back()
 
 /// Notes the living, and lets the dead hear those who walk.
 /datum/outbreak_dead/proc/look_for_people()
@@ -113,12 +118,22 @@
 
 /// Returns how far, in tiles, the dead hear H walk.
 /datum/outbreak_dead/proc/walk_noise(mob/living/human/H)
+	. = 4
 	switch (H.m_intent)
 		if ("stealth", "proning")
-			return 1
+			. = 1
+			// Creeping past one of them is how one learns it.
+			if (H.survivor?.seen_dead)
+				H.outbreak_practise("sneaking", 0.12)
 		if ("run")
-			return H.sprinting ? 9 : 6
-	return 4
+			. = H.sprinting ? 9 : 6
+	if (!H.survivor)
+		return
+	if (H.survivor.has("Light on their feet"))
+		. *= 0.5
+	else if (H.survivor.has("Clumsy"))
+		. *= 1.5
+	. = round(. * (1 - 0.04 * H.outbreak_level("sneaking")), 1)
 
 /// Turns walkers nobody is near back into a number.
 /datum/outbreak_dead/proc/put_back()
@@ -180,7 +195,7 @@
 	var/datum/ground_square/S = streamed_ground.squares[key]
 	for (var/attempt in 1 to 6)
 		var/turf/T = locate(S.left() + rand(0, GROUND_SQUARE - 1), S.bottom() + rand(0, GROUND_SQUARE - 1), streamed_ground.z)
-		if (get_dist(T, H) <= DEAD_NEAR && unseen(T) && !world_state.turf_blocked(T))
+		if (get_dist(T, H) <= DEAD_NEAR && unseen(T) && !world_state.turf_blocked(T) && !streamed_ground.home_at(T.x, T.y))
 			return T
 	return null
 
@@ -196,7 +211,24 @@
 /datum/outbreak_dead/proc/make(turf/T)
 	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = new(T)
 	Z.dress(county.outfit_at(T.x, T.y))
+	if (prob(2))
+		var/path = pick(/obj/item/weapon/material/kitchen/utensil/knife, /obj/item/weapon/material/kitchen/utensil/knife/butcher, /obj/item/weapon/screwdriver, /obj/item/weapon/material/hatchet)
+		new path(Z)
 	return Z
+
+/// Lets one of the dead who was shut in O fall out as it is first opened, now and then.
+/datum/outbreak_dead/proc/shut_in(obj/structure/closet/O)
+	if (still || !istype(O) || !isturf(O.loc) || istype(O, /obj/structure/closet/crate) || istype(O, /obj/structure/closet/fridge) || istype(O, /obj/structure/closet/cabinet/first_aid) || !prob(2))
+		return
+	var/turf/T = O.loc
+	var/cx = round((T.x - 1) / GROUND_SQUARE)
+	var/cy = round((T.y - 1) / GROUND_SQUARE)
+	if (count(cx, cy) < 1)
+		return
+	add_to(moved, "[cx],[cy]", -1)
+	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = make(T)
+	Z.set_pose(WALKER_DOWN, 15)
+	Z.visible_message(SPAN_DANGER("[Z] falls out of \the [O]!"))
 
 // ---------------------------------------------------------------- noise
 
@@ -210,7 +242,7 @@
 			ears = 0.6
 		if ("pinpoint")
 			ears = 1.6
-	reach *= ears
+	reach *= ears * outbreak_hush(T)
 	for (var/mob/living/simple_animal/hostile/human/zombie/walker/Z as anything in walkers)
 		if (get_dist(Z, T) <= reach)
 			Z.hear(T, reach)

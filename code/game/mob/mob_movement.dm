@@ -722,6 +722,7 @@
 			if (mob.lying || mob.stat == DEAD || mob.stat == UNCONSCIOUS || mob.loc != oloc)
 				return
 			mob.visible_message(SPAN_WARNING("[mob] climbs through the window frame."), SPAN_WARNING("You climb through the window frame."))
+			W.cut_climber(mob)
 			break
 
 	// we can probably move now, so update our eye for ladders

@@ -190,6 +190,7 @@ var/global/list/persistence_world_time_stamps = persistence_world_time_stamps_ta
 	"outbreak_held_until" = list(/mob/living/human),
 	"outbreak_maulers" = list(/mob/living/human),
 	"up_at" = list(/mob/living/simple_animal/hostile/human/zombie/walker),
+	"burning_until" = list(/mob/living/simple_animal/hostile/human/zombie/walker),
 	"chase_until" = list(/mob/living/simple_animal/hostile/human/zombie/walker),
 	"goal_until" = list(/mob/living/simple_animal/hostile/human/zombie/walker),
 	"next_act" = list(/mob/living/simple_animal/hostile/human/zombie/walker),

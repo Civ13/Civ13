@@ -130,7 +130,7 @@
 
 // Lasting conditions add themselves here: parts[condition] = change.
 /mob/living/human/proc/collect_mood_rest_parts(list/parts)
-	return
+	outbreak_mood_parts(parts) // outbreak/condition.dm
 
 /mob/living/human/proc/refresh_mood_rest()
 	var/list/parts = list()
@@ -295,6 +295,8 @@
 	return mood
 
 /mob/living/human/proc/adjust_mood(amount, cause = null)
+	if (survivor && cause)
+		outbreak_cheered(amount) // outbreak/condition.dm
 	return set_mood(mood + amount, cause)
 
 // Recent mood causes, shown by clicking the mood HUD. A labelled mood change

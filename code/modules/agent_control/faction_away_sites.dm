@@ -153,7 +153,7 @@
 				best = T
 		if (!best)
 			return null
-		if (site_open(best) && (best == get_turf(body) || plan_short_route(best, best)))
+		if (site_open(best) && (stands_on(best) || plan_short_route(best)))
 			return best
 		for (var/turf/T as anything in places.Copy())
 			if (get_dist(T, best) < AWAY_SITE_APART)
@@ -472,7 +472,7 @@
 			return I
 	var/best = INFINITY
 	for (var/obj/item/I in stored_items())
-		var/dist = get_dist(I, H)
+		var/dist = away_dist(I, H)
 		if (dist < best && !claimed(I) && order_item_fits(I, row))
 			best = dist
 			. = I
@@ -549,7 +549,7 @@
 /datum/agent_character/disconnect/away/proc/work_order()
 	var/mob/living/human/H = body
 	if (task == "propose")
-		if (get_dist(H, work_spot) > 1)
+		if (get_dist(H, work_spot) > 1 || storey_of(H))
 			walk_short_route(fireside_tiles(work_spot), work_spot)
 			return
 		var/list/need = works_needed()
@@ -581,7 +581,7 @@
 			drop_site()
 	else if (!bring_to_hand(stock))
 		note_failed(stock)
-	else if (get_turf(H) != work_spot)
+	else if (!stands_on(work_spot))
 		walk_short_route(work_spot, work_spot)
 	else
 		carry_out_order(row, work_spot)

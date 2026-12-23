@@ -70,8 +70,10 @@ var/global/list/ground_turf_defaults = list()
 	return F.flooring?.type == F.initial_flooring ? null : "[F.flooring?.type]"
 
 /// Returns TRUE when turf T, of the type the seed makes there, has nothing worth writing down: only the pattern its making picked.
-/proc/ground_turf_fresh(list/changes)
+/proc/ground_turf_fresh(list/changes, turf/T)
 	for (var/key in changes)
+		if (key == "soil_nutrition" && (locate(/obj/structure/farming/plant) in T)) // any storey
+			continue // what grows there eats it
 		if (key != "flooring_override" && key != "deadicon_state")
 			return FALSE
 	return TRUE
@@ -127,27 +129,45 @@ var/global/list/ground_turf_defaults = list()
 
 /// Returns the record of a thing without what it works out by itself a moment after it is made, which is no change either.
 /proc/ground_settled(list/thing)
+	. = thing
+	var/list/inside = thing["c"]
+	if (length(inside))
+		var/list/settled = list()
+		for (var/list/held in inside)
+			settled += list(ground_settled(held))
+		. = thing.Copy()
+		.["c"] = settled
 	var/list/fields = thing["v"]
-	if (!length(fields))
-		return thing
+	if (!length(fields) && !length(thing["n"]))
+		return
 	var/path = text2path(thing["t"])
 	var/list/settling = null
 	if (ispath(path, /obj/item))
-		settling = list("value", "w_class", "bitesize", "biteamount", "amount_per_transfer_from_this", "pile_hidden")
+		settling = list("value", "w_class", "bitesize", "biteamount", "amount_per_transfer_from_this", "pile_hidden", "info_links")
 	else if (ispath(path, /obj/structure/table))
 		settling = list("icon_state", "dir") // from the tables beside it
-	else if (ispath(path, /obj/structure/simple_door) && dd_hassuffix("[fields["name"]]", " door"))
+	else if (ispath(path, /obj/structure/simple_door) && dd_hassuffix("[fields?["name"]]", " door"))
 		settling = list("name")
 	else if (ispath(path, /obj/structure/sink) || ispath(path, /obj/structure/toilet))
 		settling = list("wall_mount_dir") // the wall behind them
-	if (!length(settling & fields))
-		return thing
-	. = thing.Copy()
-	fields = fields - settling
-	if (fields.len)
-		.["v"] = fields
-	else
-		. -= "v"
+	else if (ispath(path, /obj/structure/farming/plant))
+		settling = list("plant_nutrition", "water") // it eats and dries out
+	else if (ispath(path, /obj/structure/light_fixture/electric))
+		settling = list("icon_state", "lit") // whether there is power
+	if (!settling)
+		return
+	// Whole numbers and text are under "v", other numbers under "n".
+	for (var/part in list("v", "n"))
+		fields = thing[part]
+		if (!length(fields) || !length(settling & fields))
+			continue
+		if (. == thing)
+			. = thing.Copy()
+		fields = fields - settling
+		if (fields.len)
+			.[part] = fields
+		else
+			. -= part
 
 /// Returns one text that stays the same while tile T does, or null when nothing is on it or it cannot be written.
 /datum/streamed_ground/proc/tile_print(turf/T, list/record = null)
@@ -230,7 +250,7 @@ var/global/list/ground_turf_defaults = list()
 
 /// Returns TRUE when T, tile index of S, is still what the seed makes there. record is T's own.
 /datum/streamed_ground/proc/tile_fresh(datum/ground_square/S, turf/T, index, list/record)
-	return T.type == source.turf_path(T.x, T.y) && (ground_turf_compared(T) || ground_turf_fresh(record["v"])) && S.prints && tile_print(T, record) == S.prints["[index]"]
+	return T.type == source.turf_path(T.x, T.y) && (ground_turf_compared(T) || ground_turf_fresh(record["v"], T)) && S.prints && tile_print(T, record) == S.prints["[index]"]
 
 /// Returns TRUE when nobody and nothing on S has to stay in memory; otherwise sets S.held.
 /datum/streamed_ground/proc/can_leave(datum/ground_square/S)

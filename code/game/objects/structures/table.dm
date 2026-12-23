@@ -689,30 +689,53 @@
 
 /obj/structure/table/modern/billiard/New()
 	..()
-	dir = SOUTH // older maps turned each piece by hand
-	join_look()
-	for (var/way in cardinal)
-		var/obj/structure/table/modern/billiard/next = beside(way)
-		if (next)
-			next.join_look()
+	join_again()
+
+/obj/structure/table/modern/billiard/after_load()
+	..()
+	join_again() // a save from before the pieces joined by themselves holds an older picture
 
 /obj/structure/table/modern/billiard/Destroy()
-	var/list/left = list()
-	for (var/way in cardinal)
-		left += beside(way)
+	var/list/left = joined()
 	. = ..()
 	for (var/obj/structure/table/modern/billiard/next in left)
-		next.join_look()
+		next.update_icon()
 
-/// Returns the piece of the same table on the next tile that way, or null.
-/obj/structure/table/modern/billiard/proc/beside(way)
-	var/obj/structure/table/modern/billiard/next = storey_locate_at(/obj/structure/table/modern/billiard, get_step(src, way), storey_of(src))
-	return QDELETED(next) ? null : next
+// Unfastened with a wrench, a piece can be pulled away or put up to another.
+/obj/structure/table/modern/billiard/Move()
+	var/list/left = joined()
+	. = ..()
+	join_again(left)
 
-/// Shows the rails and pockets on the sides where the table ends.
-/obj/structure/table/modern/billiard/proc/join_look()
+/obj/structure/table/modern/billiard/forceMove(atom/destination, special_event, list/throw_hop_token = null)
+	var/list/left = joined()
+	. = ..()
+	join_again(left)
+
+/// Shows the rails and pockets on the sides where the table ends, whichever way the piece was turned.
+/obj/structure/table/modern/billiard/update_icon()
+	dir = SOUTH
 	var/sides = 0
 	for (var/way in cardinal)
 		if (beside(way))
 			sides |= way
 	icon_state = "billiard[sides]"
+
+/// Refreshes this piece, those beside it, and the ones in left, which it stood beside before.
+/obj/structure/table/modern/billiard/proc/join_again(list/left = list())
+	update_icon()
+	for (var/obj/structure/table/modern/billiard/next in left | joined())
+		next.update_icon()
+
+/// Returns the pieces of the same table beside this one.
+/obj/structure/table/modern/billiard/proc/joined()
+	. = list()
+	for (var/way in cardinal)
+		var/obj/structure/table/modern/billiard/next = beside(way)
+		if (next)
+			. += next
+
+/// Returns the piece of the same table on the next tile that way, or null.
+/obj/structure/table/modern/billiard/proc/beside(way)
+	var/obj/structure/table/modern/billiard/next = storey_locate_at(/obj/structure/table/modern/billiard, get_step(src, way), storey_of(src))
+	return QDELETED(next) ? null : next

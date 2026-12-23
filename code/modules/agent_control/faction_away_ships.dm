@@ -87,7 +87,7 @@
 		if (!best)
 			break
 		places -= best
-		if (slipway_way(D, best) && site_open(best) && (best == get_turf(H) || plan_short_route(best, best)))
+		if (slipway_way(D, best) && site_open(best) && (stands_on(best) || plan_short_route(best)))
 			. = best
 			break
 		CHECK_TICK

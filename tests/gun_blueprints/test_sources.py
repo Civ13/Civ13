@@ -57,7 +57,9 @@ class GunBlueprintFeeTest(unittest.TestCase):
 
     @staticmethod
     def actor(skill=2.5, coin=None):
-        return SimpleNamespace(getStatCoeff=lambda _skill: skill, l_hand=coin, r_hand=None)
+        # outbreak_gunsmith(): only a survivor of the Outbreak mode may answer TRUE.
+        return SimpleNamespace(getStatCoeff=lambda _skill: skill, outbreak_gunsmith=lambda: False,
+                               l_hand=coin, r_hand=None)
 
     @staticmethod
     def environment():

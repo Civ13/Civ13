@@ -16,7 +16,15 @@
 
 /// Returns how easily the dead notice this person, 1 being the usual.
 /mob/living/human/proc/outbreak_notice()
-	return 1
+	. = 1
+	if (!survivor)
+		return
+	if (survivor.has("Easily overlooked"))
+		. *= 0.7
+	else if (survivor.has("Hard to miss"))
+		. *= 1.4
+	if (m_intent == "stealth" || m_intent == "proning")
+		. *= 1 - 0.04 * outbreak_level("sneaking")
 
 /// Returns how strong it is, 1 being the usual.
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/strength()
@@ -40,12 +48,17 @@
 		H.visible_message(SPAN_WARNING("[src] grabs at [H] and misses."), SPAN_DANGER("[src] grabs at you and misses."))
 		return
 	H.outbreak_held_until = world.time + 12
+	if (burning_until && prob(25))
+		H.adjust_fire_stacks(1)
+		H.IgniteMob()
 	if (many >= 3 && !H.lying && prob(9 * (many - 2)))
 		H.Weaken(8)
 		H.visible_message(SPAN_DANGER("<b>The dead drag [H] down!</b>"), SPAN_DANGER("<b>They drag you down!</b>"))
 	var/bites = 10 + (behind ? 15 : 0) + (many > 1 ? 8 : 0) + (H.lying ? 25 : 0)
 	var/roll = rand(1, 100)
 	var/kind = roll <= bites ? "bite" : (roll <= bites + 32 ? "cut" : "scratch")
+	if (kind == "scratch" && H.survivor?.has("Thin-skinned") && prob(45))
+		kind = "cut"
 	var/zone
 	if (behind || kind == "bite")
 		zone = pick("head", "chest", "l_arm", "r_arm", "l_hand", "r_hand")
@@ -53,7 +66,8 @@
 		zone = pick("l_arm", "r_arm", "l_hand", "r_hand", "chest", "groin", "l_leg", "r_leg")
 	var/obj/item/organ/external/part = H.get_organ(zone) || H.get_organ("chest")
 	var/stopped = H.run_armor_check(zone, "melee", 0, "Your clothes stop [src]'s [kind == "bite" ? "teeth" : "nails"].", "Your clothes take part of it.")
-	if (stopped >= 2)
+	H.outbreak_struck()
+	if (stopped >= 2 || H.outbreak_clothes_stop(part, kind, src))
 		return
 	var/where = parse_zone(zone)
 	var/damage
@@ -105,6 +119,9 @@
 
 /// Returns what on T it has to break or climb, or null.
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/in_the_way(turf/T)
+	var/obj/structure/boards/nailed = boards_over(T, storey_of(src))
+	if (nailed)
+		return nailed
 	for (var/obj/structure/S in storey_contents_at(T, storey_of(src)))
 		if (S.density && !istype(S, /obj/structure/closet) && !istype(S, /obj/structure/props))
 			return S
@@ -112,6 +129,8 @@
 
 /// Returns TRUE for something the dead fall over rather than break.
 /proc/outbreak_low(obj/structure/S)
+	if (istype(S, /obj/structure/boards))
+		return FALSE
 	return S.climbable || istype(S, /obj/structure/grille/fence/picket) || istype(S, /obj/structure/window_frame)
 
 /// Tumbles over thing onto T and lies there a moment. Someone right behind it is knocked off balance.
@@ -130,7 +149,11 @@
 	dir = get_dir(src, thing) || dir
 	do_attack_animation(thing)
 	var/damage = rand(5, 10) * strength()
-	if (istype(thing, /obj/structure/window))
+	if (istype(thing, /obj/structure/boards))
+		var/obj/structure/boards/B = thing
+		playsound(B, 'sound/effects/wooddoorhit.ogg', 70, TRUE)
+		B.batter(damage)
+	else if (istype(thing, /obj/structure/window))
 		var/obj/structure/window/W = thing
 		W.take_damage(damage)
 	else if (istype(thing, /obj/structure/simple_door))
@@ -247,6 +270,9 @@
 		return
 	O.dead.walkers -= src
 	O.dead.killed++
+	var/mob/living/human/killer = lastattacker
+	if (istype(killer) && killer.survivor)
+		killer.survivor.kills++
 	if (!isturf(loc))
 		return
 	var/obj/structure/outbreak_body/B = new(loc)
