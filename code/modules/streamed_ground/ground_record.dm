@@ -10,8 +10,8 @@
 //
 // A square holding something that cannot be written this way (a person, a
 // vehicle in parts) is held in memory instead: nothing is ever dropped. When it
-// is written down without being unloaded, people are left out, and only the tiles
-// under other such things keep the record they had.
+// is written down without being unloaded, people are left out, and of anything
+// else that cannot be written, what was last known about it is kept.
 
 #define GROUND_RECORD_VERSION 1
 
@@ -80,8 +80,9 @@ var/global/list/ground_turf_defaults = list()
 /proc/ground_ignores(atom/movable/AM)
 	return region_travel_ignorable(AM) || istype(AM, /obj/map_metadata)
 
-/// Returns the record of one tile, or null when something on it cannot be written. With without_people set, people are left out of it.
-/datum/streamed_ground/proc/tile_record(turf/T, without_people = FALSE)
+/// Returns the record of one tile, or null when something on it cannot be written.
+/// With staying set nothing stops it: people are left out, and a thing that cannot be written goes in as it was in the record was, or as new.
+/datum/streamed_ground/proc/tile_record(turf/T, staying = FALSE, list/was = null)
 	var/list/record = list("t" = "[T.type]")
 	var/laid = ground_turf_laid(T)
 	if (!isnull(laid))
@@ -93,11 +94,21 @@ var/global/list/ground_turf_defaults = list()
 	for (var/atom/movable/AM as anything in T.contents) // any storey
 		if (ground_ignores(AM) || AM.loc != T || QDELETED(AM))
 			continue
-		if (without_people && ismob(AM) && !region_travel_generic_type_ok(AM.type, REGION_TRAVEL_ROOT_GROUND))
+		var/can_be = region_travel_generic_type_ok(AM.type, REGION_TRAVEL_ROOT_GROUND)
+		if (staying && ismob(AM) && !can_be)
 			continue
-		var/list/thing = region_travel_generic_capture(AM, 0, null, null, REGION_TRAVEL_ROOT_GROUND)
+		var/list/thing = region_travel_generic_capture(AM, 0, null, null, staying ? REGION_TRAVEL_ROOT_GROUND_LEFT : REGION_TRAVEL_ROOT_GROUND)
 		if (!thing)
-			return null
+			if (!staying)
+				return null
+			unwritable = "[AM.type] at [T.x],[T.y]"
+			if (!can_be)
+				continue
+			thing = list("t" = "[AM.type]")
+			for (var/list/known in was?["m"])
+				if (known["t"] == thing["t"])
+					thing = known
+					break
 		if (!things)
 			things = list()
 		things += list(thing)
@@ -115,7 +126,14 @@ var/global/list/ground_turf_defaults = list()
 		record = tile_record(T, TRUE)
 	if (!record)
 		return null
-	var/text = record["m"] ? json_encode(record["m"]) : ""
+	var/text = ""
+	for (var/list/thing in record["m"])
+		var/list/fields = thing["v"]
+		if (fields?["ground_stock"] && !ground_opened_in(thing))
+			// Nobody has opened it, so what its stock does by itself in there (food ages) is no change.
+			thing = thing.Copy()
+			thing -= "c"
+		text += json_encode(thing)
 	if (!isnull(record["f"]))
 		text += "f[record["f"]]"
 	if (record["v"] && ground_turf_compared(T))
@@ -175,21 +193,20 @@ var/global/list/ground_turf_defaults = list()
 				return FALSE
 	return TRUE
 
-/// Reads tile index of S into tiles, unless it is still what the seed makes there. When it cannot be written it returns FALSE if S is leaving, and otherwise keeps the record it had.
+/// Reads tile index of S into tiles, unless it is still what the seed makes there. Returns FALSE when S is leaving and it cannot be written.
 /datum/streamed_ground/proc/read_tile(datum/ground_square/S, turf/T, index, list/tiles, list/seen, leaving)
-	var/list/record = tile_record(T, !leaving)
+	var/key = "[index]"
+	unwritable = null
+	var/list/record = tile_record(T, !leaving, S.saved[key])
 	if (!record)
 		S.held = "contents of tile [T.x],[T.y]"
-		if (leaving)
-			return FALSE
+		return FALSE
+	if (unwritable)
+		S.held = unwritable
 	for (var/atom/movable/AM as anything in T.contents) // any storey
 		if (!ground_ignores(AM))
 			seen[AM] = index
-	var/key = "[index]"
-	if (!record)
-		if (S.saved[key])
-			tiles[key] = S.saved[key]
-	else if (S.saved[key] || !tile_fresh(S, T, index, record))
+	if (S.saved[key] || !tile_fresh(S, T, index, record))
 		tiles[key] = record
 	return TRUE
 
@@ -319,6 +336,12 @@ var/global/list/ground_turf_defaults = list()
 		if (AM)
 			S.things++
 			restore_plain(AM, thing)
+			if (isobj(AM))
+				var/obj/O = AM
+				if (O.ground_stock)
+					// Making it again may have moved things in and out of it.
+					O.ground_opened = ground_opened_in(thing)
+					refill(O)
 		else
 			log_game("Streamed ground: [thing["t"]] at [T.x],[T.y] could not be made again.")
 	if (record["v"] || !isnull(record["f"]))

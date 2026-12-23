@@ -117,6 +117,10 @@
 /datum/ground_source/open_country/area_at(x, y)
 	return house_part(x, y) ? indoors : outdoors
 
+/datum/ground_source/open_country/stock(obj/O)
+	for (var/obj/item/I in zombie_city_roll_loot(O, "residential", 1))
+		I.should_save = initial(I.should_save)
+
 /datum/ground_source/open_country/furnish(turf/T)
 	if (bare)
 		return
@@ -134,7 +138,7 @@
 				if (102)
 					new /obj/structure/table/wood(T)
 				if (103, 1002)
-					new /obj/structure/closet/cabinet(T)
+					stock_first(new /obj/structure/closet/cabinet(T))
 	if (part)
 		if (part != "wall")
 			new /obj/roof/wood/zombie_city(T)

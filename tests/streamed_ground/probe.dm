@@ -303,6 +303,22 @@ var/global/datum/ground_probe/ground_probe = new
 	check(findtext(json_encode(saved), "bag underfoot"), "and what lies under a person")
 	check(!findtext(json_encode(saved), "/mob/living/human"), "but not the person")
 	check(!G.unload_square(S) && H.loc == bare[4], "who still keeps the square loaded")
+	// Things that cannot be written whole stop neither what lies beside them nor what is in them.
+	var/turf/shared = bare[5]
+	var/obj/structure/closet/cabinet/hiding = new(shared)
+	var/obj/item/weapon/paper/inside = new(hiding)
+	inside.name = "paper beside a stowaway"
+	var/mob/living/human/stowaway = new(hiding)
+	new /obj/structure/vehicleparts(shared)
+	var/obj/item/weapon/paper/beside = new(shared)
+	beside.name = "paper beside a vehicle"
+	check(!G.write_all() && S.held, "a vehicle part is told of ([S.held])")
+	saved = json_decode(file2text(G.square_file(10, 10)))["tiles"]
+	check(findtext(json_encode(saved), "paper beside a vehicle"), "what lies beside it is written down")
+	check(findtext(json_encode(saved), "paper beside a stowaway"), "and what is in a cabinet someone hides in")
+	check(!findtext(json_encode(saved), "vehicleparts") && !findtext(json_encode(saved), "/mob/living/human") && stowaway.loc == hiding, "but neither the vehicle nor the person")
+	for (var/obj/O in shared)
+		qdel(O)
 
 	// The disk refuses.
 	var/folder = G.folder
@@ -427,6 +443,151 @@ var/global/datum/ground_probe/ground_probe = new
 	check(isnull(G.hottest_near(200, 1800)), "and none where nobody has been")
 	G.heat["31,31"] = list(400, world.time - GROUND_HEAT_HALF)
 	check(abs(G.heat_at(1000, 1000) - 200) < 1, "heat halves ([G.heat_at(1000, 1000)])")
+
+/// Loads the first house from the corner of the map and returns the tile hx, hy of it.
+/datum/ground_probe/proc/house_tile(hx, hy)
+	var/datum/ground_source/open_country/country = streamed_ground.source
+	for (var/cx in 5 to 60)
+		var/datum/ground_square/S = new(cx, 6)
+		country.turn_to(S)
+		if (!country.house_x)
+			continue
+		var/x = country.house_x + hx
+		var/y = country.house_y + hy
+		streamed_ground.require(x, y)
+		return locate(x, y, 1)
+
+/// Takes the house's ground away and brings it back, and returns the cabinet on T's tile.
+/datum/ground_probe/proc/cabinet_again(turf/T)
+	var/x = T.x
+	var/y = T.y
+	check(streamed_ground.unload_now(x, y), "the house unloads")
+	streamed_ground.require(x, y)
+	return locate(/obj/structure/closet/cabinet) in locate(x, y, 1)
+
+/// Opens C, throws away what is in it, and shuts it when it is asked to.
+/datum/ground_probe/proc/loot_it(obj/structure/closet/C, shut = TRUE)
+	. = 0
+	C.open()
+	for (var/obj/item/I in C.loc)
+		.++
+		qdel(I)
+	if (shut)
+		C.close()
+
+/// Containers that fill again.
+/datum/ground_probe/proc/loot()
+	var/datum/streamed_ground/G = streamed_ground
+	var/list/clock = list(9000, 0)
+	world_calendar_test_now = clock
+	var/day = ground_day()
+	check(day == 108000, "a game day is two hours ([day])")
+	var/wait = map.streamed_loot_days
+	var/turf/T = house_tile(1, 3)
+	var/obj/structure/closet/cabinet/C = locate() in T
+	check(C && C.contents.len && C.ground_stock == "[T.x],[T.y]" && isnull(C.ground_opened), "a cabinet comes stocked ([C?.contents.len])")
+	G.print_square(G.square_at(T.x, T.y))
+	check(loot_it(C, FALSE) && C.ground_opened == day, "someone empties it and leaves it open")
+	clock[1] += (wait - 1) / 12
+	C = cabinet_again(T)
+	check(C && C.opened && !C.contents.len && C.ground_opened == day, "a day early it is as they left it ([C?.ground_opened])")
+	clock[1] = 9000 + wait / 12
+	C = cabinet_again(T)
+	check(C && !C.opened && C.density && C.contents.len && isnull(C.ground_opened) && G.refills == 1, "[wait] days on it is shut and full again ([C?.contents.len])")
+
+	// Its ground was loaded all along.
+	check(loot_it(C), "it is emptied again")
+	clock[1] += wait / 12
+	check(loot_it(C), "and is full again when it is next opened, though its ground never unloaded")
+	check(!loot_it(C), "but not twice")
+
+	// What keeps it from filling.
+	clock[1] += wait / 12
+	G.set_home("theirs", T.x - 1, T.y - 1, T.x + 1, T.y + 1, list("someone"))
+	check(!G.refill(C), "a cabinet in a safehouse does not fill")
+	G.drop_home("theirs")
+	C.forceMove(get_step(T, EAST))
+	check(!G.refill(C), "nor one carried elsewhere")
+	C.forceMove(T)
+	C.custom_code = 5
+	check(!G.refill(C), "nor one with a lock")
+	C.custom_code = 0
+	for (var/i in 1 to GROUND_LOOT_LEFT + 1)
+		new /obj/item/weapon/paper(C)
+	check(!G.refill(C), "nor one still in use")
+	qdel(locate(/obj/item/weapon/paper) in C)
+	C.ground_opened = day
+	map.streamed_loot_days = 0
+	check(!G.refill(C), "nor any on a map without refilling")
+	map.streamed_loot_days = wait
+	check(G.refill(C) && C.contents.len > GROUND_LOOT_LEFT, "with little left in it, it fills up and keeps that")
+	world_calendar_test_now = null
+
+/// Makes a person a client could be behind.
+/datum/ground_probe/proc/dweller(turf/T, name)
+	var/mob/living/human/H = new(T)
+	H.real_name = name
+	H.name = name
+	H.ckey = ckey(name)
+	streamed_ground.extra_online[H.ckey] = TRUE
+	return H
+
+/// The safehouse display, order by order.
+/datum/ground_probe/proc/safehouse()
+	var/datum/streamed_ground/G = streamed_ground
+	var/turf/T = house_tile(3, 5)
+	var/mob/living/human/A = dweller(T, "Ann Keeper")
+	var/mob/living/human/B = dweller(get_step(T, NORTH), "Ben Guest")
+	var/obj/home_survey/a = new(null, A)
+	var/obj/home_survey/b = new(null, B)
+	check(length(a.mfd_pages(A)) == 1 && !a.mfd_pages(B) && a.mfd_order("HOME", "claim", null, B) == "Nothing answers.", "a display answers its owner only")
+	var/list/R = a.mfd_reading("HOME", A)
+	check(R["inside"] && R["here"] == "free" && !R["why"] && !R["home"], "an unclaimed house can be claimed ([json_encode(R)])")
+	check(json_encode(R["size"]) == "\[12,10\]", "the whole house, through its inner wall ([json_encode(R["size"])])")
+	a.mfd_order("HOME", "claim", null, A)
+	var/name = G.home_of("annkeeper")
+	var/datum/ground_home/H = G.homes[name]
+	check(H && H.keeper == "annkeeper" && G.home_at(T.x, T.y) == name, "it is claimed")
+	check(a.mfd_order("HOME", "claim", null, A) == "You already have a safehouse.", "once")
+	R = b.mfd_reading("HOME", B)
+	check(R["here"] == "taken" && !R["home"] && R["why"] == "Someone already lives here." && !findtext(json_encode(R), "Ann"), "someone else reads that it is taken, not by whom ([json_encode(R)])")
+	check(b.mfd_order("HOME", "claim", null, B) == "Someone already lives here." && b.mfd_order("HOME", "giveup", null, B) && H.keeper, "and can neither claim it nor give it up")
+
+	R = a.mfd_reading("HOME", A)
+	var/list/near = R["near"]
+	check(near.len == 1 && !near[1]["asked"] && !findtext(json_encode(R), "annkeeper") && !findtext(json_encode(R), "benguest"), "who stands beside the keeper is listed, without account names ([json_encode(R)])")
+	check(a.mfd_order("HOME", "ask", near[1]["id"], A) == "Asked.", "they can be asked in")
+	check(a.mfd_order("HOME", "ask", near[1]["id"], A) == "You have asked them already.", "once")
+	R = b.mfd_reading("HOME", B)
+	var/list/asks = R["asks"]
+	check(asks.len == 1 && asks[1]["dir"] == "here", "they read the offer ([json_encode(asks)])")
+	check(b.mfd_order("HOME", "accept", name, B) == "You live there now." && ("benguest" in H.people) && !H.asked.len, "and accept it")
+	check(b.mfd_order("HOME", "remove", home_row_id("annkeeper"), B) == "Only the keeper of a safehouse does that.", "a guest takes nobody off the list")
+
+	G.homes = list()
+	G.read_homes()
+	H = G.homes[name]
+	check(H && H.keeper == "annkeeper" && H.names["benguest"] == "Ben Guest" && H.people.len == 2, "keeper and names are read back")
+	text2file(json_encode(list("old" = list(1, 1, 5, 5, list("someone")))), "old.json")
+	fdel("[G.folder]homes.json")
+	fcopy("old.json", "[G.folder]homes.json")
+	G.homes = list()
+	G.read_homes()
+	check(length(G.homes) == 1 && !G.homes["old"]:keeper, "a list written before there were keepers is read too")
+	G.homes = list()
+	G.homes[name] = H
+
+	B.forceMove(locate(T.x + 60, T.y, 1))
+	R = b.mfd_reading("HOME", B)
+	check(!R["inside"] && R["home"]["dir"] == "west" && R["home"]["rough"] == "a way off", "from outside the display tells the way home ([json_encode(R["home"])])")
+	check(b.mfd_order("HOME", "leave", null, B) == "You have left the safehouse." && H.people.len == 1 && H.names.len == 1, "a guest can leave")
+	H.asked["benguest"] = "Ann"
+	check(b.mfd_order("HOME", "decline", name, B) == "Declined." && !H.asked.len && b.mfd_order("HOME", "accept", name, B) == "That offer is gone.", "an offer can be declined")
+	H.people += "benguest"
+	H.names["benguest"] = "Ben Guest"
+	check(a.mfd_order("HOME", "remove", home_row_id("benguest"), A) == "They no longer live here." && !G.home_of("benguest"), "the keeper takes someone off the list")
+	check(a.mfd_order("HOME", "giveup", null, A) == "You have given up your safehouse." && !G.homes.len, "and gives the place up")
+	check(findtext(file2text("[G.folder]homes.json"), "annkeeper") == 0, "which is written down")
 
 /// What a loaded tile weighs, and what of it: world.params["without"] leaves out lights, things or both.
 /datum/ground_probe/proc/weigh()

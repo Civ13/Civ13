@@ -72,7 +72,7 @@ var/global/list/region_travel_generic_other = list()
 	return istype(M, /atom/movable/overlay) || istype(M, /obj/chat_text) || istype(M, /obj/effect) || istype(M, /atom/movable/lighting_overlay) || istype(M, /atom/movable/lighting_fullbright) || istype(M, /mob/observer)
 
 /proc/region_travel_generic_type_ok(path, root = FALSE)
-	if(root == REGION_TRAVEL_ROOT_GROUND) return region_travel_ground_type_ok(path)
+	if(root >= REGION_TRAVEL_ROOT_GROUND) return region_travel_ground_type_ok(path)
 	if(root && region_travel_generic_cargo_type_ok(path)) return TRUE
 	if(!ispath(path, /obj/item)) return FALSE
 	for(var/denied in list(/obj/item/weapon/grab, /obj/item/hand_hold, /obj/item/organ))
@@ -246,7 +246,9 @@ var/global/list/region_travel_generic_other = list()
 	var/list/index = list()
 	for(var/atom/movable/A in I.contents)
 		if(region_travel_ignorable(A)) continue
-		if(ismob(A)) return null
+		if(ismob(A))
+			if(root == REGION_TRAVEL_ROOT_GROUND_LEFT) continue
+			return null
 		var/list/child = region_travel_generic_capture(A, depth + 1, I, count, root && region_travel_generic_part_root(I.type, A.type))
 		if(!child) return null
 		children += list(child)

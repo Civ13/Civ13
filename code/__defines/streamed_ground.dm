@@ -22,6 +22,8 @@
 
 // The third kind of root for a generic travel record (region_travel_generic.dm): whatever stands on streamed ground.
 #define REGION_TRAVEL_ROOT_GROUND 2
+/// The same, but whoever is inside it is left out of the record.
+#define REGION_TRAVEL_ROOT_GROUND_LEFT 3
 /// Lighting overlays kept for the next lamp.
 #define GROUND_SPARE_OVERLAYS 4096
 /// With more squares than this loaded (about a quarter of a megabyte each), ground nobody needs right now goes at once.
@@ -36,3 +38,9 @@
 #define GROUND_HEAT_WARM 300
 /// Most tiles along one side of a home.
 #define GROUND_HOME_MAX 96
+/// Most tiles along one side of a building a player may claim as a safehouse.
+#define GROUND_HOME_CLAIM 40
+/// Real minutes in a game day (world_calendar.dm).
+#define GROUND_DAY_MINUTES 120
+/// A looted container that still holds more things than this does not fill again.
+#define GROUND_LOOT_LEFT 5

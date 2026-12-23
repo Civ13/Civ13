@@ -73,6 +73,8 @@ var/global/ground_placing = FALSE
 	var/datum/ground_source/source
 	/// "cx,cy" -> the square, for every square that is loaded, loading or being cleared.
 	var/list/squares = list()
+	/// The last thing tile_record() could not write, or null.
+	var/unwritable = null
 	/// The area filler belongs to.
 	var/area/filler_area
 	var/folder = "map_saves/ground/"
@@ -92,6 +94,7 @@ var/global/ground_placing = FALSE
 	var/unloads = 0
 	var/urgent_loads = 0
 	var/written = 0
+	var/refills = 0
 	var/load_ms = 0
 	var/unload_ms = 0
 	/// The most of one tick the loader has taken in one go, in percent.

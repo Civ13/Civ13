@@ -19,8 +19,8 @@ No map uses it yet. The code is in `code/modules/streamed_ground/`, its settings
   visitor is loaded in one go.
 - Changes are kept. When a square is unloaded, and every 10 minutes, the tiles that differ from what the seed
   makes there are written to `map_saves/ground/`. A square holding something that cannot be written (a
-  person, a vehicle in parts) stays in memory. The 10 minute record and the one at a restart leave people out,
-  and a tile under anything else that cannot be written keeps the record it had.
+  person, a vehicle in parts) stays in memory. The 10 minute record and the one at a restart leave people and
+  vehicles in parts out and keep everything around them.
 - A restart waits, and tells the admins, while the disk refuses a square or the homes.
 - `map_saves/ground/map.json` names the map and its ground source. Another map, source or size does not start on
   that folder: move it away first.
@@ -43,6 +43,24 @@ source.
 Set no variables on ground the source makes: a tile that ever had one changed keeps about 32 bytes until the
 server restarts, and slows down later loading. Pick a turf type instead.
 
+## Loot
+
+A source stocks a container by placing it with `stock_first(O)` and filling it in `stock(O)`. One that was opened fills
+again once nobody has opened it for `streamed_loot_days` game days (two real hours each, counted on the real clock; 30
+unless the map says otherwise, 0 for never). It fills as its ground loads or as it is next opened. It does not fill:
+
+- in a safehouse,
+- away from the tile it was stocked on,
+- with a lock on it,
+- while it still holds more than 5 things.
+
+A container that was destroyed does not come back.
+
+## Safehouses
+
+Players claim a building, ask others in and give it up on the [Safehouse display](vehicle-mfd.md#safehouse). A mode can
+hand them out with `set_home()`. A safehouse stays claimed until it is given up, however long nobody comes.
+
 ## For game code
 
 | Call | Use |
@@ -51,6 +69,7 @@ server restarts, and slows down later loading. Pick a turf type instead.
 | `streamed_ground.require(x, y)` | make the ground there stand now, before moving something to it; never sleeps |
 | `streamed_ground.set_home(name, x1, y1, x2, y2, people)` | a safehouse, at most 96 tiles a side: loaded while any of these ckeys is online, wherever they are. It holds at once; a write the disk refuses is tried again every minute |
 | `streamed_ground.drop_home(name)` | forget it |
+| `streamed_ground.home_at(x, y)`, `home_of(ckey)` | the name of the home there, or where they live |
 | `streamed_ground.heat_at(x, y)` | how much people have been there lately (halves every 10 minutes) |
 | `streamed_ground.hottest_near(x, y, reach)` | where a horde should head |
 

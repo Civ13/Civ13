@@ -3,8 +3,9 @@
 // move, so what works in it goes on working. It unloads like other ground
 // after the last of them has gone.
 //
-// The mode that hands out safehouses calls set_home() and drop_home(). Homes
-// are kept in <folder>/homes.json.
+// Players claim and share one on the HOME page (code/modules/mfd/home_mfd.dm);
+// a mode may also hand them out with set_home() and drop_home(). Homes are kept
+// in <folder>/homes.json. Living there opens no door: that is for keys and locks.
 
 /datum/ground_home
 	/// Its corner tiles.
@@ -14,6 +15,12 @@
 	var/y2
 	/// Ckeys of everyone who lives there.
 	var/list/people
+	/// Ckey of whoever claimed it and may share it or give it up. Null for a home the mode handed out.
+	var/keeper
+	/// Ckey -> the name the others who live there read.
+	var/list/names = list()
+	/// Ckey -> what they call the one who asked them to live there. Not written down.
+	var/list/asked = list()
 
 /datum/streamed_ground
 	/// Name -> /datum/ground_home.
@@ -21,13 +28,13 @@
 	/// world.time to try writing the homes down again, or 0 when they are.
 	var/homes_retry_at = 0
 
-/// Keeps the ground from x1, y1 to x2, y2 loaded while any of people (ckeys) is online. Replaces the home of that name. Returns FALSE when it is off the map or too large. It holds from now on; write_homes() is tried again until the disk takes it.
+/// Keeps the ground from x1, y1 to x2, y2 loaded while any of people (ckeys) is online. A home that has that name already is moved and keeps the rest. Returns FALSE when it is off the map or too large. It holds from now on; write_homes() is tried again until the disk takes it.
 /datum/streamed_ground/proc/set_home(name, x1, y1, x2, y2, list/people)
 	if (!istext(name) || !length(people) || min(x1, x2) < 1 || min(y1, y2) < 1 || max(x1, x2) > width || max(y1, y2) > height)
 		return FALSE
 	if (abs(x2 - x1) >= GROUND_HOME_MAX || abs(y2 - y1) >= GROUND_HOME_MAX)
 		return FALSE
-	var/datum/ground_home/H = new
+	var/datum/ground_home/H = homes[name] || new /datum/ground_home
 	H.x1 = min(x1, x2)
 	H.y1 = min(y1, y2)
 	H.x2 = max(x1, x2)
@@ -41,6 +48,20 @@
 /datum/streamed_ground/proc/drop_home(name)
 	homes -= name
 	write_homes()
+
+/// Returns the name of the home tile x, y belongs to, or null.
+/datum/streamed_ground/proc/home_at(x, y)
+	for (var/name in homes)
+		var/datum/ground_home/H = homes[name]
+		if (x >= H.x1 && x <= H.x2 && y >= H.y1 && y <= H.y2)
+			return name
+
+/// Returns the name of the home person (a ckey) lives in, or null.
+/datum/streamed_ground/proc/home_of(person)
+	for (var/name in homes)
+		var/datum/ground_home/H = homes[name]
+		if (person in H.people)
+			return name
 
 /// Returns TRUE when anyone who lives in H is connected.
 /datum/streamed_ground/proc/home_wanted(datum/ground_home/H, list/online)
@@ -77,7 +98,7 @@
 	var/list/data = list()
 	for (var/name in homes)
 		var/datum/ground_home/H = homes[name]
-		data[name] = list(H.x1, H.y1, H.x2, H.y2, H.people)
+		data[name] = list(H.x1, H.y1, H.x2, H.y2, H.people, H.keeper, H.names)
 	var/path = "[folder]homes.json"
 	fdel("[path].new")
 	if (!text2file(json_encode(data), "[path].new") || !fcopy("[path].new", path))
@@ -109,5 +130,8 @@
 			H.x2 = L[3]
 			H.y2 = L[4]
 			H.people = L[5]
+			if (L.len >= 7)
+				H.keeper = L[6]
+				H.names = L[7]
 			homes[home] = H
 		return

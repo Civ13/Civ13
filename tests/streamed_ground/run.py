@@ -18,7 +18,7 @@ import sys
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
-PARTS = ["untouched", "changed", "kept", "person", "light", "homes"]
+PARTS = ["untouched", "changed", "kept", "person", "light", "homes", "loot", "safehouse"]
 BEGIN, END = "// BEGIN_SELECTED_MAP", "// END_SELECTED_MAP"
 
 
