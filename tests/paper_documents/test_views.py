@@ -202,7 +202,7 @@ class Views(unittest.TestCase):
     self.assertNotIn('<',encoded);self.assertNotIn('>',encoded)
     self.assertEqual(self.paper.name,stored)
   self.assertIn('paper_document_view_title(name)',SOURCE)
-  self.assertIn('reader << browse(html, "window=[name]")',SOURCE)
+  self.assertIn('show_browse(reader, html, "window=[name]")',SOURCE)
   self.assertIn('onclose(reader, "[name]")',SOURCE)
  def test_section_pencode_applies_only_bold_italic_breaks_and_closes_unbalanced_tags(self):
   pencode=self.env['paper_document_section_pencode']

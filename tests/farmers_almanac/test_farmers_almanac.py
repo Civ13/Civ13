@@ -120,7 +120,7 @@ class FarmersAlmanacTests(unittest.TestCase):
         entry = body(ALMANAC, '/obj/item/weapon/farmers_almanac/attack_self(mob/user)')
         self.assertLess(entry.index('if (!A)'), entry.index('open_reader_ui(user, src'))
         self.assertIn('ui.legacy_snapshot = almanac_text(A, local_temp, user)', entry)
-        self.assertIn('user.client.modern_ui_failed', entry)
+        self.assertIn('user.client?.modern_ui_failed', entry)
         self.assertIn('almanac_data(A, local_temp, user)', entry)
         self.assertIn('fixed_classic_page = TRUE', ALMANAC)
 

@@ -753,7 +753,7 @@
 
 /// Shows this client the faction list window.
 /mob/proc/show_faction_list()
-	if (!client || !map || !map.civilizations)
+	if (!nano_viewer_present(src) || !map || !map.civilizations)
 		return
 	// Preserve the existing map.facl tally side effect, only on explicit reopen.
 	map.facl = map.faction_list_tally()

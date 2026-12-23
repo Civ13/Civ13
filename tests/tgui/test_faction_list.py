@@ -16,7 +16,7 @@ class FactionListContract(unittest.TestCase):
         for marker in ('set name = "Check Faction List"', 'set category = "Faction"', 'set src = usr', 'usr != src'):
             self.assertIn(marker, VERB)
         self.assertLess(VERB.index('usr != src'), VERB.index('show_faction_list()'))
-        self.assertIn('if (!client || !map || !map.civilizations)', OPEN)
+        self.assertIn('if (!nano_viewer_present(src) || !map || !map.civilizations)', OPEN)
         self.assertLess(OPEN.index('!map.civilizations'), OPEN.index('map.facl = map.faction_list_tally()'))
 
     def test_seeds_unique_founded_then_preset_clans_and_counts_all_living_humans(self):
