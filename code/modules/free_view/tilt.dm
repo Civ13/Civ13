@@ -959,6 +959,10 @@ var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its 
 		return cut > k
 	return k <= cut && !!parts[3]["[k]"]
 
+/// Returns how many tiles farther from the viewer than the player's own the ground in the middle of the screen is, for someone on an upper storey or up a hill.
+/datum/free_view/proc/tilt_behind()
+	return max(0, storey_of(owner.mob) * TILT_STOREY + view_ground) / (world.icon_size * owner.view_squash)
+
 /// Returns whether a floor or roof that is drawn lies between the viewer and the middle of A, a thing on T. Every storey up covers what stands TILT_STOREY pixels of the screen farther away.
 /datum/free_view/proc/floor_hides(atom/A, turf/T)
 	if (!T)

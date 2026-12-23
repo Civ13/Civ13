@@ -552,7 +552,10 @@
 			creature_picture(M)
 	if (!looks++)
 		process_faction_hud(owner.mob) // the badges shown so far are not turned (passing.dm)
-	var/list/tiles = tiles_round(reach)
+	var/back = tilted ? tilt_behind() : 0
+	var/list/tiles = tiles_round(reach, back, list(bearing) | (quarter + angles[1]) | (quarter + angles[angles.len]))
+	if (back)
+		reach = max(sent_map())
 	// Walls and roofs change little: they are gone over again when the player moves or turns, and otherwise every third look.
 	var/raising = tilted && (crossing || reorder || turning || centre != raised_from || !(looks % 3))
 	if (raising)
@@ -709,12 +712,40 @@
 	if (I.color != lit)
 		I.color = lit
 
-/// Returns the tiles within reach tiles of the middle of the view: a circle, row by row, which is quicker to go through than range().
-/datum/free_view/proc/tiles_round(reach)
+/// Returns how many tiles from the player's the client is sent things, or the look goes: list(east and west, north and south).
+/datum/free_view/proc/sent_map()
+	var/list/sent = getviewsize(owner.view)
+	return list(max(reach, round(sent[1] / 2) + 1), max(reach, round(sent[2] / 2) + 1))
+
+/// Returns the tiles within reach tiles of the middle of the view: a circle, row by row, which is quicker to go through than range(). With back, the same circle that many tiles farther from the viewer and all between too, at each of bearings, as far as the client is sent the map.
+/datum/free_view/proc/tiles_round(reach, back = 0, list/bearings = null)
 	. = list()
-	for (var/y = max(1, centre.y - reach) to min(world.maxy, centre.y + reach))
-		var/half = round(sqrt(reach * reach - (y - centre.y) * (y - centre.y)))
-		. += block(locate(max(1, centre.x - half), y, centre.z), locate(min(world.maxx, centre.x + half), y, centre.z))
+	var/list/middles = list(list(0, 0)) // of each circle, from the player's tile
+	var/far_x = reach
+	var/far_y = reach
+	if (back)
+		var/list/sent = sent_map()
+		far_x = sent[1]
+		far_y = sent[2]
+		var/steps = -round(-back / 3)
+		for (var/bearing in bearings)
+			for (var/k = 1 to steps)
+				middles += list(list(sin(bearing) * back * k / steps, cos(bearing) * back * k / steps))
+	for (var/y = max(1, centre.y - far_y) to min(world.maxy, centre.y + far_y))
+		var/first = null
+		var/last = null
+		for (var/list/at as anything in middles)
+			var/off = y - centre.y - at[2]
+			if (abs(off) > reach)
+				continue
+			var/half = sqrt(reach * reach - off * off)
+			first = isnull(first) ? at[1] - half : min(first, at[1] - half)
+			last = isnull(last) ? at[1] + half : max(last, at[1] + half)
+		if (isnull(first))
+			continue
+		first = max(-round(-first), -far_x)
+		last = min(round(last), far_x)
+		. += block(locate(max(1, centre.x + first), y, centre.z), locate(min(world.maxx, centre.x + last), y, centre.z))
 
 var/global/list/free_view_never_drawn = null // lazy: kinds of thing a turned view has no picture of its own for
 var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which raises upper floors and roofs itself
