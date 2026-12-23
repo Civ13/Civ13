@@ -165,7 +165,7 @@ class BodyMotionSources(unittest.TestCase):
         recoil = proc_body(MOTION, '/mob/living/human/proc/body_motion_recoil(')
         self.assertIn('BODY_MOTION_PRIORITY_COMBAT, 3 + delay, rest', recoil)
         self.assertIn('dx * 3, dy * 3, dx * 8', proc_body(MOTION, '/mob/living/human/proc/body_motion_away('))
-        self.assertIn('body_motion_away(rest, turn(direction, V.by)) * ~away', recoil)
+        self.assertIn('body_motion_away(rest, turn(direction, by)) * ~away', recoil)
         # Swim stroke 1px, sink 3px with a hold, climb pulls 1px every 10 ds.
         self.assertIn('list(0, -1, 0, 1, 2, SINE_EASING)', proc_body(MOTION, '/mob/living/human/proc/body_motion_swim_stroke('))
         self.assertIn('body_motion_stroke_next = world.time + 12', MOTION)
