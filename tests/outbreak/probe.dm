@@ -1215,6 +1215,45 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 					.++
 			CHECK_TICK
 
+/// The tutorial's lessons on this map: which steps there are, and that one of the dead comes for the one about them.
+/datum/outbreak_probe/proc/lessons()
+	var/datum/outbreak/O = outbreak()
+	var/list/steps = tutorial_active_steps()
+	check(!length(steps & list("branch", "twine", "whittle", "fire", "water", "research")), "nobody is taught flint knapping here")
+	check(steps.Find("dead_noise") == steps.Find("help") - 1 && steps.Find("dead_house") == steps.Find("help") - 3, "three lessons come before the last step")
+	for (var/id in map.tutorial_lessons())
+		check(length(tutorial_step_short(id)) && length(tutorial_step_text(id, null)) > 40, "lesson [id] has its words")
+	O.dead.still = TRUE
+	var/turf/T = O.starting_place()
+	streamed_ground.extra_visitors = list(T)
+	settle()
+	var/mob/living/human/H = survivor("probelesson", T)
+	O.dead.look_for_people()
+	for (var/atom/Z as anything in O.dead.walkers.Copy())
+		qdel(Z)
+	check(!O.dead.bring_one(H), "none is brought while the dead are kept away")
+	O.dead.still = FALSE
+	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = O.dead.bring_one(H)
+	check(Z && get_dist(Z, H) >= 7 && O.dead.unseen(Z.loc), "one of the dead comes near a newcomer's house, unseen ([Z ? get_dist(Z, H) : "none"] tiles off)")
+	check(!O.dead.bring_one(H), "only one")
+	O.dead.still = TRUE
+	if (Z)
+		var/far = get_dist(Z, H)
+		var/nearest = far
+		for (var/n in 1 to 30)
+			run_dead(20)
+			nearest = min(nearest, get_dist(Z, H))
+			if (nearest <= 3)
+				break
+		check(nearest < far, "and comes to them (from [far] to [nearest] tiles)")
+	var/datum/player_tutorial/lesson = new(null)
+	lesson.body = H
+	lesson.begin_step("dead_noise")
+	check(!lesson.step_done("dead_noise"), "the lesson on noise waits")
+	lesson.note_event("dead_noise")
+	check(lesson.step_done("dead_noise"), "and is done with the deed")
+	qdel(lesson)
+
 /// Petrol comes out of a pump that has power, until its tank is dry.
 /datum/outbreak_probe/proc/pumps()
 	var/datum/outbreak/O = outbreak()

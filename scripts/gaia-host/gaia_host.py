@@ -829,16 +829,30 @@ def last_successful_save_utc(repo):
     return utc
 
 
+# What a world that writes its own records keeps in map_saves (the Outbreak county, docs/outbreak.md):
+# its streamed ground, and its people and the world itself.
+OWN_RECORDS = ('ground', 'outbreak')
+
+
+def holds_own_records(saves):
+    """Whether map_saves holds the records of a world that writes them itself, and no world save.
+    The world reads them as it goes, with a copy beside each file it replaces, so there is no
+    generation to check."""
+    names = {p.name for p in saves.iterdir()}
+    return bool(names & set(OWN_RECORDS)) and not any(
+        name in ('map.txt', 'round.json', 'save_complete.txt', 'restart_intent.json') or name.endswith('.sav') for name in names)
+
+
 def check_save(saves):
     """Return the saved generation, or raise Refused if the save cannot be loaded.
 
-    An empty folder is a fresh world. A restart intent left by save-and-stop
-    must belong to the saved generation.
+    An empty folder is a fresh world, and one with only a world's own records has no
+    generation. A restart intent left by save-and-stop must belong to the saved generation.
     """
     if saves.is_symlink() or not saves.is_dir():
         raise Refused('map_saves is missing or is a link')
     names = sorted(p.name for p in saves.iterdir())
-    if not names:
+    if not names or holds_own_records(saves):
         return None
     try:
         state = json.loads((saves / 'round.json').read_text(encoding='utf-8-sig'))
@@ -2575,10 +2589,16 @@ class Host:
             # nothing to save and refuses save_shutdown: end it, as stopping it means.
             if not pid:
                 raise RuntimeError('the world answers but its process was not found')
+            own = before.get('own_records') is not None
+            if own:
+                self.finish_own_records(operation, before, session)
             remove_file(self.running_file)  # it is going down on purpose
             self.platform.kill_tree(pid, expect=self.world_expect())
             self.release_save_locks(pid)
-            self.record(phase='stopped', saved=False)
+            if own:
+                self.record(phase='stopped', backup=self.backup_own_records(operation))
+            else:
+                self.record(phase='stopped', saved=False)
             return
         warning = self.shutdown_warning()
         if before.get('clients') and warning and before.get('shutdown_warning'):
@@ -2611,6 +2631,42 @@ class Host:
         for old in kept[:-self.config['backups_kept']]:
             shutil.rmtree(old)
         self.record(phase='stopped', generation=generation, backup=str(backups / operation))
+
+    def finish_own_records(self, operation, before, session):
+        """Have a world that writes its own records (status own_records) count down and write
+        them all, before it is ended. Raises, with the world left running, when it does not."""
+        port, token = self.config['port'], self.token()
+        warning = self.shutdown_warning() if before.get('clients') else 0
+        self.record(phase='warning players (%d s), then writing the world down' % warning if warning else 'writing the world down',
+                    clients=before.get('clients'))
+        answer = self.platform.query(port, token, 'write_records', operation, session, extra={'warn': str(warning)})
+        if answer.get('operation') != operation:
+            raise RuntimeError('the world did not accept the request to write itself down')
+        deadline = self.platform.now() + warning + self.config['save_timeout_seconds']
+        while True:
+            self.platform.sleep(1)
+            state = (self.world() or {}).get('own_records')
+            if state == 'written':
+                return
+            if state == 'called off':
+                raise RuntimeError('an admin called the stop off in the game')
+            if state == 'failed':
+                raise RuntimeError('the world could not write everything down (is the disk full?); it was left running')
+            if self.platform.now() > deadline:
+                raise RuntimeError('the world did not finish writing itself down in time; it was left running')
+
+    def backup_own_records(self, operation):
+        """Copy a stopped world's own records to <state_dir>/backups/<operation>, keeping the
+        newest backups_kept. The backup's path."""
+        backups = self.state_dir / 'backups'
+        self.record(phase='backing up')
+        shutil.copytree(self.repo / 'map_saves', backups / operation)
+        # copytree gives the copy the folder's own time, which the next line sorts by.
+        os.utime(backups / operation)
+        kept = sorted((p for p in backups.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime)
+        for old in kept[:-self.config['backups_kept']]:
+            shutil.rmtree(old)
+        return str(backups / operation)
 
     def finish_ps13_stop(self, operation, before):
         """After a PS13 world saved and exited: its world save must be complete and newer

@@ -24,6 +24,10 @@ Send a BYOND Topic query with exactly these keys:
 - Mutation: `nomads_lifecycle=1`, `token`, `action=save_shutdown`, `session`,
   `operation`.
 
+- A world that keeps records of its own instead of a world save ([Outbreak](outbreak.md#a-server-of-its-own)):
+  `action=write_records` with the same keys and optionally `warn` (seconds of notice). It never ends the process;
+  `own_records` in the status says how it went.
+
 Status returns `ok`, `revision`, `session`, `map`, `maxx`, `maxy`, `maxz`,
 `ready`, `busy`, `operation`, `error`, `generation`, `clients`, `restart_hold`,
 `restart_import_complete` and `restart_intent`. It never returns the token.
