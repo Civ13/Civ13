@@ -12,6 +12,7 @@
 	name = "petrol pump"
 	desc = "A pump of a filling station."
 	icon_state = "oilpump3"
+	density = TRUE
 	customcolor = "#b4413c"
 	fueltype = "gasoline"
 	maxvol = PUMP_MOST

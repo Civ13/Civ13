@@ -3172,6 +3172,8 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	var/list/looked = list()
 	var/list/shut = list()
 	var/shown = 0
+	var/wide = 0
+	var/clash = 0
 	for (var/datum/outbreak_cell/C in county.middle_towns(3))
 		for (var/column in 1 to C.columns.len - 1)
 			for (var/row in 1 to C.rows.len - 1)
@@ -3180,6 +3182,16 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 				var/datum/zombie_city_generator/G = county.block_plan(C, column, row)
 				for (var/datum/zombie_city_building/D in G.layout.buildings)
 					looked[D.kind]++
+					for (var/x in D.x1 to D.x2)
+						for (var/y in D.y1 to D.y2)
+							var/obj/path = G.props[G.index(x, y)]
+							if (!path || initial(path.bound_width) <= 32)
+								continue
+							wide++
+							for (var/over_x in x to x + round(initial(path.bound_width) / 32) - 1)
+								for (var/over_y in y to y + round(initial(path.bound_height) / 32) - 1)
+									if (over_x >= D.x2 || over_y >= D.y2 || !G.passable(G.cell(over_x, over_y)) || (G.props[G.index(over_x, over_y)] && (over_x != x || over_y != y)))
+										clash++
 					var/cut_off = cut_off(G, D)
 					if (cut_off)
 						shut[D.kind]++
@@ -3188,7 +3200,8 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 							draw_building(G, D, cut_off)
 				sleep(world.tick_lag)
 	say("buildings looked at: [json_encode(looked)], with a part cut off: [json_encode(shut)]")
-	check(!shut["house"], "every room of every house can be left")
+	check(!shut.len, "every room of every building can be left")
+	check(wide && !clash, "tanks and wrecks lie over nothing else ([clash] tiles, [wide] of them)")
 
 /// Returns the free tiles of building D that no door leads out of, as a list of indexes, or null.
 /datum/outbreak_probe/proc/cut_off(datum/zombie_city_generator/G, datum/zombie_city_building/D)
