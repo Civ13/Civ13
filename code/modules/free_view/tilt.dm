@@ -271,8 +271,9 @@
 		if (piece.len > 9)
 			I.color = tilt_lit(piece[7], light)
 			continue
-		I.color = piece_shade(piece)
-		if (piece[2] != "laid" && I.overlays.len)
+		tilt_shade(I, piece_shade(piece))
+		var/list/laid = tilt_laid(I)
+		if (piece[2] != "laid" && laid.len)
 			// A door or window in a wall.
 			var/list/over = I.overlays.Copy()
 			var/mutable_appearance/M = new(over[over.len])
@@ -338,6 +339,10 @@
 		alphas = tip_fade()
 	else if (tips && piece.len > 9)
 		alphas = tip_shapes()
+	if (alphas || fades[piece[1]])
+		tilt_gather(piece[1])
+	else
+		tilt_part(piece[1])
 	run_shown(piece[1], M, angles, each, alphas)
 
 /datum/free_view/proc/draw_raised(list/angles, each)
@@ -518,12 +523,14 @@
 			var/image/was = old[1]
 			if (.[was] || was.loc != I.loc || old.len != piece.len || old[2] != piece[2] || old[3] != piece[3] || old[4] != piece[4] || old[5] != piece[5] || old[6] != piece[6])
 				continue
-			if (was.icon != I.icon || was.icon_state != I.icon_state || was.override != I.override || was.overlays.len != I.overlays.len || (I.overlays.len && was.overlays[1] != I.overlays[1]) || (I.overlays.len > 1 && was.overlays[2] != I.overlays[2]))
+			var/list/laid = tilt_laid(was)
+			if (was.icon != I.icon || was.icon_state != I.icon_state || was.override != I.override || !(laid ~= tilt_laid(I)))
 				continue
 			for (var/k = 7 to piece.len)
 				old[k] = piece[k]
-			if (json_encode(was.color) != json_encode(I.color))
-				was.color = I.color
+			var/shade = tilt_shade_of(I)
+			if (json_encode(tilt_shade_of(was)) != json_encode(shade))
+				tilt_shade(was, shade)
 			if (abs(was.layer - I.layer) > TILT_PART / 10)
 				was.layer = I.layer
 			pieces[n] = old
@@ -963,8 +970,7 @@
 	M.blend_mode = BLEND_MULTIPLY // on the light, which is the piece itself
 	M.plane = FLOAT_PLANE
 	M.layer = FLOAT_LAYER
-	var/image/I = .[1]
-	I.overlays += M
+	tilt_cover(.[1], M)
 
 var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its holes filled
 /// Returns the picture of floor A with something dark in its holes, as a grating has: light falls on the whole tile, and would shine through them.

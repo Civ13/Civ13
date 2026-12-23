@@ -44,6 +44,14 @@
 /datum/free_view/proc/fade_in(image/I)
 	fades[I] = list(0, I.alpha, world.time, world.time + FADE_TIME, FALSE, FALSE)
 	I.alpha = 0
+	tilt_gather(I)
+
+/// Has picture I, just made and not yet run, fade as the picture other does. I hides nothing.
+/datum/free_view/proc/fade_along(image/I, image/other)
+	var/list/F = fades[other].Copy()
+	F[FADE_BARED] = FALSE
+	fades[I] = F
+	I.alpha = fade_now(F)
 
 /// Has picture I, which the player has, fade to an opacity. leaves: it is taken off them after that.
 /datum/free_view/proc/fade_to(image/I, opacity, leaves = FALSE)
@@ -52,9 +60,24 @@
 	if (bared && !leaves)
 		I.override = TRUE
 		bared = FALSE
+	tilt_gather(I)
 	fades[I] = list(F ? fade_now(F) : I.alpha, opacity, world.time, world.time + FADE_TIME, leaves, bared)
 	if (!run_later)
 		fade_run(I)
+
+// What a wall is built of, or the picture of a floor, lies over the piece and is multiplied with it (tilt_cover()). While the piece
+// is half see-through the client adds that to what is behind, which glares. So such a piece is drawn as one picture while it fades.
+// The client takes longer over those, so it is drawn in parts again afterwards.
+
+/// Has raised piece I drawn as one picture, when something is multiplied with it.
+/proc/tilt_gather(image/free_view_picture/I)
+	if (istype(I) && I.faced)
+		I.appearance_flags |= KEEP_TOGETHER
+
+/// Has it drawn in parts again.
+/proc/tilt_part(image/free_view_picture/I)
+	if (istype(I) && I.faced)
+		I.appearance_flags &= ~KEEP_TOGETHER
 
 /// Returns how opaque a picture with record F is now.
 /datum/free_view/proc/fade_now(list/F)
@@ -154,6 +177,7 @@
 			continue
 		fades -= I
 		if (!F[FADE_LEAVES])
+			tilt_part(I)
 			continue
 		gone += I
 		var/atom/A = I.loc

@@ -81,6 +81,8 @@
 			return open ? 'icons/obj/vehicles/car_bodies/kurogane_open.dmi' : 'icons/obj/vehicles/car_bodies/kurogane.dmi'
 		if ("rover")
 			return open ? 'icons/obj/vehicles/car_bodies/rover_open.dmi' : 'icons/obj/vehicles/car_bodies/rover.dmi'
+		if ("lodge")
+			return open ? 'icons/obj/vehicles/car_bodies/lodge_open.dmi' : 'icons/obj/vehicles/car_bodies/lodge.dmi'
 		if ("traction")
 			return open ? 'icons/obj/vehicles/car_bodies/traction_open.dmi' : 'icons/obj/vehicles/car_bodies/traction.dmi'
 	return vehicle_hull_sheet(style, open)

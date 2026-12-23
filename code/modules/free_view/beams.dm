@@ -65,8 +65,7 @@
 	beams[A] = list(I, none, pair[2], hidden)
 	if (shown[A] && fades[shown[A][FREE_PIC_IMAGE]])
 		if (fades_out(shown[A][FREE_PIC_IMAGE]))
-			fades[I] = fades[shown[A][FREE_PIC_IMAGE]].Copy()
-			I.alpha = fade_now(fades[I])
+			fade_along(I, shown[A][FREE_PIC_IMAGE])
 		else
 			fade_in(I)
 	var/list/angles = leg_angles()
