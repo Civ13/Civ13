@@ -650,12 +650,11 @@ var/looks_runtime_error = FALSE
 	var/turned_was = turned.dir
 	V.shown[turned] = V.lying_picture(turned, TRUE)
 	var/image/kept = V.shown[turned][1]
-	var/kept_look = "[kept.icon]"
 	C.images += kept
 	turned.dir = NORTH
 	V.swung(list(turned))
 	var/image/fresh = V.lying_picture(turned, TRUE)[1]
-	looks_check(V.shown[turned][1] == kept && (kept in C.images) && kept.override && kept.loc == turned && "[kept.icon]" != kept_look && kept.icon == fresh.icon && kept.transform.b == fresh.transform.b, "a frame that turned has the picture the player holds painted anew")
+	looks_check(V.shown[turned][1] == kept && (kept in C.images) && kept.override && kept.loc == turned && V.shown[turned][3] == NORTH && kept.icon == fresh.icon && kept.transform.b == fresh.transform.b, "a frame that turned has the picture the player holds painted anew")
 	turned.dir = turned_was
 	C.images -= kept
 	V.shown = list()
