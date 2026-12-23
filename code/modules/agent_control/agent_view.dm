@@ -124,6 +124,12 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 			agent_view_plane_masters += P
 	return agent_view_plane_masters
 
+/// Returns the plane masters as M's screen has them now: the light mask takes the time of day, and their eyes in the dark.
+/proc/agent_view_masters_for(mob/M)
+	. = agent_view_masters()
+	for (var/obj/screen/plane_master/light_mask/P in .)
+		P.backdrop(M)
+
 // The dump for the turfs the character can see within radius; unseen tiles are left out
 // (the renderer draws them black, as a player's screen would).
 // extra_screen: screen objects to draw for a body nobody is playing, which has no client to
@@ -167,7 +173,7 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 			vis++
 		cells += list(list(T.x, T.y, D.app_index(T.loc, T.loc.appearance), D.app_index(T, T.appearance), movables, "[T.type]"))
 	var/list/masters = list()
-	for (var/obj/screen/plane_master/P in agent_view_masters())
+	for (var/obj/screen/plane_master/P in agent_view_masters_for(M))
 		masters += list(list("type" = "[P.type]", "appearance" = D.app_index(P, P.appearance)))
 	// The HUD, when a player is in the body: client.screen objects with their screen_loc. A body
 	// driven only through agent control has no client and so no HUD.

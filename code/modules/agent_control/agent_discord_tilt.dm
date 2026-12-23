@@ -39,8 +39,8 @@
 	var/atom/movable/opening = openings["[level]"]
 	var/atom/wall = walls["[level]"] || opening
 	if (!wall)
-		for (var/obj/structure/simple_door/D in T)
-			if (!D.density && storey_of(D) == level)
+		for (var/obj/structure/simple_door/D in storey_contents(T, level))
+			if (!D.density)
 				opening = D // open: the wall goes on over it
 				wall = reader.wall_beside(T, level)
 		if (!wall)
