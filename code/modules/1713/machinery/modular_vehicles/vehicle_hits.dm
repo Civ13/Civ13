@@ -7,7 +7,7 @@
 // How hard it is comes from the gear and the weight (axis.dm get_weight()). Frame vehicles and ships call hit_body();
 // carriages (carriage.dm) have their own harm and share the stagger.
 
-#define VEHICLE_HIT_CAR_WEIGHT 250 // what a loaded car weighs: it hits with the force of its gear
+#define VEHICLE_HIT_CAR_WEIGHT 500 // what a loaded car weighs: it hits with the force of its gear
 #define VEHICLE_HIT_LEAST 0.5      // what a very light vehicle still has of that
 #define VEHICLE_HIT_MOST 3         // and the most a heavy one has
 #define VEHICLE_HIT_KNOCKS 1.75    // from this force on nobody keeps their feet
