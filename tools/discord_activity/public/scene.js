@@ -2,6 +2,7 @@
 // told it, where each thing is drawn at a moment, and what lies under a pointer. No drawing here
 // (paint.js) and no page, so tests can run it.
 import { colorMatrix, composeMatrix, maptextLines, parseScreenLoc, viewSize } from './ingame-render.js';
+import { chain, cut, flat, Limbs } from './limbs.js';
 
 export const TILES = 15, TILE = 32, VIEW = TILES * TILE;
 const FLOAT_PLANE = -32767, RESET_COLOR = 2, RESET_TRANSFORM = 8, KEEP_TOGETHER = 32;
@@ -9,9 +10,6 @@ const STEP_MS = 60; // how long a thing that moved is seen moving when the world
 const LEAVE_MS = 400; // tiles that scrolled out are kept until the view has caught up
 const BLENDS = { 0: 1, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5 }; // 1 overlay, 2 add, 3 subtract, 4 multiply, 5 inset
 const alphaMatrix = alpha => alpha === 255 || alpha == null ? null : [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, alpha / 255, 0, 0, 0, 0];
-/** The affine map `inner` then `outer`, each [a, b, c, d, e, f]: x' = ax + by + c, y' = dx + ey + f. */
-const chain = (i, o) => [o[0] * i[0] + o[1] * i[3], o[0] * i[1] + o[1] * i[4], o[0] * i[2] + o[1] * i[5] + o[2],
-  o[3] * i[0] + o[4] * i[3], o[3] * i[1] + o[4] * i[4], o[3] * i[2] + o[4] * i[5] + o[5]];
 
 /** A place that moves: it goes from where it is seen to where it is told over `ms`. */
 class Place {
@@ -41,11 +39,17 @@ export class Scene {
     this.hud = [];
     this.overlay = []; // the HUD as the land sent it
     this.knows = false; // the land takes every button of the page
+    this.limbs = new Map(); // thing number -> Limbs, for those whose limbs move
+    this.wet = new Map(); // thing number -> how many of its lowest rows are under water
+    this.tracks = []; // the movements of limbs the land has sent
+    this.outfits = new Map(); // a look seen from one side -> its pieces as sprites
+    this.masks = null; // state -> sprite, what a body is cut along
     this.masters = new Map();
     this.camera = null;
     this.center = null;
     this.me = 0;
     this.draws = null; // sorted, or null when it must be made again
+    this.cuts = []; // sprites the painter hasn't got yet
   }
 
   /** Takes one frame of the service (server.mjs). Returns the sprites that are new. */
@@ -76,6 +80,14 @@ export class Scene {
         if (place) place.go(px, py, now, ms); else this.places.set(id, new Place(px, py));
       }
     }
+    if (frame.wet) this.wet = new Map(Object.entries(frame.wet).map(([id, rows]) => [Number(id), rows]));
+    if (frame.masks) this.masks = Object.fromEntries(frame.masks.map(sprite => [sprite.state, sprite]));
+    for (const track of frame.tracks ?? []) this.tracks.push(track);
+    for (const [id, row] of Object.entries(frame.limbs ?? {})) {
+      if (!row) { this.limbs.delete(Number(id)); continue; }
+      if (!this.limbs.has(Number(id))) this.limbs.set(Number(id), new Limbs());
+      this.limbs.get(Number(id)).apply(row, this.tracks, now);
+    }
     const left = cx * TILE, bottom = cy * TILE;
     if (moved && this.camera) this.camera.go(left, bottom, now, glide || STEP_MS); else this.camera = new Place(left, bottom);
     this.center = frame.center;
@@ -94,6 +106,13 @@ export class Scene {
     this.draws = null;
   }
 
+  /** Every sprite there is, for a painter that lost its own. */
+  *pictures() {
+    yield* this.sprites.values();
+    yield* Object.values(this.masks ?? {});
+    for (const cut of this.outfits.values()) yield* Object.values(cut);
+  }
+
   /** Drops the places of things that are nowhere in view. */
   #forget() {
     const seen = new Set();
@@ -102,8 +121,12 @@ export class Scene {
   }
 
   /** The pictures of one appearance tree, back to front, placed from the bottom left of its tile. */
-  tree(id) {
-    if (this.trees[id]) return this.trees[id];
+  tree(id, dir = 0) {
+    if (dir) return this.#tree(id, dir); // turned another way than it says itself
+    return this.trees[id] ??= this.#tree(id, 0);
+  }
+
+  #tree(id, turned) {
     const out = [];
     const walk = (number, parent) => {
       const a = this.appearances[number - 1];
@@ -116,13 +139,13 @@ export class Scene {
       const local = t ? [t[0], t[1], w / 2 + ox + t[2] - t[0] * w / 2 - t[1] * h / 2, t[3], t[4], h / 2 + oy + t[5] - t[3] * w / 2 - t[4] * h / 2] : [1, 0, ox, 0, 1, oy];
       const above = !parent ? [1, 0, 0, 0, 1, 0] : flags & RESET_TRANSFORM ? [1, 0, parent.flatX, 0, 1, parent.flatY] : parent.affine;
       const node = {
-        plane, layer, dir: parent && (a.dir == null || a.dir === 2) ? parent.dir : a.dir ?? 2,
+        plane, layer, dir: parent && (a.dir == null || a.dir === 2) ? parent.dir : (!parent && turned) || (a.dir ?? 2),
         matrix: parent && !(flags & RESET_COLOR) ? composeMatrix(own, parent.matrix) : own,
         affine: chain(local, above), flatX: (parent?.flatX ?? 0) + ox, flatY: (parent?.flatY ?? 0) + oy,
         blend: a.blend_mode ? BLENDS[a.blend_mode] ?? 1 : parent?.blend ?? 1, group: parent?.group ?? null,
       };
       if (!node.group && flags & KEEP_TOGETHER && (a.overlays.length || a.underlays.length)) node.group = { plane, layer, blend: node.blend, inset: false };
-      for (const u of a.underlays) walk(u, node);
+      for (const u of a.underlays) { const n = out.length; walk(u, node); for (const d of out.slice(n)) d.under = true; }
       if (sprite) {
         if (node.group && node.blend === 5) node.group.inset = true;
         out.push({ ...node, sprite, width: w, height: h });
@@ -140,10 +163,41 @@ export class Scene {
       if (d.group.inset) Object.assign(d, { inner: d.layer, plane: d.group.plane, layer: d.group.layer });
       else d.group = null;
     }
-    return this.trees[id] = out;
+    return out;
   }
 
-  /** Every picture to draw, back to front: {draw, place, x, y, thing}. x, y are pixels from the place, or on the screen for the HUD. */
+  /** The pieces of what somebody wears, seen from one side: {part: sprite}. New ones go to `cuts` for the painter. */
+  #outfit([look, bare, hem, wide], facing) {
+    const key = `${look} ${bare} ${hem} ${wide} ${facing}`;
+    if (this.outfits.has(key)) return this.outfits.get(key);
+    const pixels = (sprite, dir) => sprite.pixels[pictureAt(sprite, dir, sprite.since)], mask = part => pixels(this.masks[part], facing);
+    const all = this.tree(look, facing);
+    // What goes with the head lies under the body in the look the land sends (/datum/limb_outfit).
+    const head = all.filter(d => d.under), worn = all.filter(d => !d.under);
+    const made = cut(flat(worn, pixels), bare ? flat(this.tree(bare, facing).filter(d => !d.under), pixels) : null, hem, facing, mask);
+    if (head.length) made.gear = flat(head, pixels);
+    const sprites = Object.fromEntries(Object.entries(made).map(([part, rgba]) => [part, { width: TILE, height: TILE, dirs: { 2: [0] }, delays: [100], loop: 0, since: 0, pixels: [rgba] }]));
+    this.cuts.push(...Object.values(sprites));
+    this.outfits.set(key, sprites);
+    return sprites;
+  }
+
+  /** Adds the pieces of somebody whose limbs move, in place of their own see-through picture. */
+  #limbs(limbs, id, add) {
+    const a = this.appearances[id - 1], base = { plane: a.plane, layer: limbs.layer, dir: 2, blend: 1, group: null, width: TILE, height: TILE };
+    // How the body itself lies or leans, about the middle of its tile.
+    const t = a.transform ?? [1, 0, 0, 0, 1, 0], m = TILE / 2, ox = (a.pixel_x || 0) + (a.pixel_w || 0), oy = (a.pixel_y || 0) + (a.pixel_z || 0);
+    const own = [t[0], t[1], m + ox + t[2] - (t[0] + t[1]) * m, t[3], t[4], m + oy + t[5] - (t[3] + t[4]) * m];
+    if (limbs.high && this.masks.shadow) add({ ...base, sprite: this.masks.shadow, matrix: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 90 / 255, 0, 0, 0, 0], affine: own });
+    const cut = limbs.look ? this.#outfit(limbs.look, limbs.facing) : {};
+    for (const [part, , color, app, dir] of limbs.pieces) {
+      const tint = colorMatrix(color) || null, at = inner => now => chain(inner ? chain(inner, limbs.affine(part, now)) : limbs.affine(part, now), own);
+      if (app) for (const draw of this.tree(app, dir)) add({ ...base, ...draw, plane: base.plane, layer: base.layer, group: null, matrix: composeMatrix(draw.matrix, tint), at: at(draw.affine) });
+      else if (cut[part]) add({ ...base, sprite: cut[part], matrix: tint, at: at(null) });
+    }
+  }
+
+  /** Every picture to draw, back to front: {draw, place, x, y, thing, wet}. Rows under `wet` don't show. x, y are pixels from the place, or on the screen for the HUD. */
   list(now) {
     if (this.draws) return this.draws;
     const out = [];
@@ -151,13 +205,16 @@ export class Scene {
     const add = (id, x, y, row, place, thing) => {
       const a = this.appearances[id - 1];
       if (!a || (a.invisibility ?? 0) > this.see) return;
-      const mine = { ...thing, atom: atom++, opacity: a.mouse_opacity ?? 1 };
+      const mine = { ...thing, atom: atom++, opacity: a.mouse_opacity ?? 1 }, wet = thing?.id && !thing.hud ? this.wet.get(thing.id) : 0;
       const group = new Map();
       for (const draw of this.tree(id)) {
         let own = null;
         if (draw.group) { if (!group.has(draw.group)) group.set(draw.group, { blend: draw.group.blend }); own = group.get(draw.group); }
-        out.push({ draw, place, x, y, row, thing: mine, group: own, seq: out.length });
+        out.push({ draw, place, x, y, row, thing: mine, group: own, wet, seq: out.length });
       }
+      const limbs = thing && !thing.hud && this.masks && this.limbs.get(thing.id);
+      // Seen, never pointed at: the still picture under them is what a click finds.
+      if (limbs) this.#limbs(limbs, id, draw => out.push({ draw, place, x, y, row, thing: { ...mine, opacity: 0 }, group: null, wet, seq: out.length }));
     };
     // Tiles in reading order, so that things of one layer lie over each other as the game's do.
     for (const [key, { row, left }] of this.cells) {
@@ -196,6 +253,7 @@ export class Scene {
   moving(now) {
     if (this.camera?.moving(now)) return true;
     for (const place of this.places.values()) if (place.moving(now)) return true;
+    for (const limbs of this.limbs.values()) if (limbs.moving(now)) return true;
     return this.list(now).some(({ draw }) => draw.sprite?.delays.length > 1);
   }
 
@@ -242,14 +300,16 @@ export function pictureAt(sprite, dir, now) {
 
 /** The scene as the dump byond-devtools' renderer reads, for a device that can't use paint.js. */
 export function asDump(scene, now) {
-  const cells = [];
+  const cells = [], still = [];
   for (const { row, left } of scene.cells.values()) {
     if (left !== undefined) continue;
     const things = [];
+    for (let i = 4; i < row.length; i += 5) if (scene.limbs.has(row[i + 3])) still.push(row[i]);
     for (let i = 4; i < row.length; i += 5) things.push([row[i], row[i + 1], row[i + 2], null]);
     cells.push([row[0], row[1], row[2], row[3], things, null]);
   }
   const at = scene.camera?.at(now) ?? [0, 0];
-  return { cells, center: [Math.round(at[0] / TILE), Math.round(at[1] / TILE)], region: scene.region, plane_masters: scene.plane_masters, icon_size: TILE, see_invisible: scene.see, screen: scene.hud.map(([id, loc]) => [id, loc]), view: `${TILES}x${TILES}` };
+  // Whoever moves their limbs is see-through but for those: here they are drawn standing.
+  return { cells, still, center: [Math.round(at[0] / TILE), Math.round(at[1] / TILE)], region: scene.region, plane_masters: scene.plane_masters, icon_size: TILE, see_invisible: scene.see, screen: scene.hud.map(([id, loc]) => [id, loc]), view: `${TILES}x${TILES}` };
 }
 export { maptextLines };

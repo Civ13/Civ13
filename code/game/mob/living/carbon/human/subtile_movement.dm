@@ -1051,15 +1051,22 @@ var/global/list/human_tile_slides_pending = null
 	dir = direction
 	var/list/start = human_subtile_snapshot()
 	human_subtile_climbing = TRUE
+	var/datum/storey_climb/by_hand/climb = down ? null : trench_climb_out(destination, 20, origin) // hand_climbs.dm
+	if (down)
+		loft_slide_claim(10) // in time for the step down
 	var/climbed = do_after(src, down ? 5 : 20, destination, needhand = FALSE)
 	human_subtile_climbing = FALSE
-	if (!climbed || !human_subtile_same(start, human_subtile_snapshot()) || !human_subtile_climb_ready())
-		return FALSE
-	if (!human_subtile_climb_open(target[1], target[2], target[3], target[4]))
+	if (!climbed || !human_subtile_same(start, human_subtile_snapshot()) || !human_subtile_climb_ready() || !human_subtile_climb_open(target[1], target[2], target[3], target[4]))
+		hand_climb_back(climb)
 		return FALSE
 	var/atom/movable/pulled = pulling
+	if (down)
+		climb = trench_step_down(destination, origin)
 	if (!trench_climb_place_offset(src, destination, target[3], target[4]))
+		hand_climb_back(climb)
 		return FALSE
+	if (climb)
+		hand_climb_on(climb)
 	if (pulled && pulling == pulled && !isliving(pulled))
 		pulled.forceMove(destination)
 	living_movement_completed()

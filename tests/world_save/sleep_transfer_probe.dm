@@ -25,7 +25,23 @@ var/list/sleep_visibility_events = list()
 	var/tmp/throw_launch_y = null
 	var/tmp/list/throw_flight_token = null
 /area/caribbean/admin
+// One storey, no stools, seat art or body motion here.
+/proc/storey_out_of_reach(atom/A, atom/B)
+	return FALSE
+/proc/is_stool(obj/O)
+	return FALSE
+/proc/seat_buttons_refresh(obj/seat, mob/living/M, seated)
+	return
+/obj/proc/set_dir(value)
+	dir = value
+/obj/proc/fit_airframe()
+	return
+/mob/living/human/proc/body_motion_settle()
+	return
+/mob/living/human/proc/limb_seat()
+	return
 /mob/living
+	var/lying = FALSE
 	var/obj/buckled
 	var/list/pinned = list()
 	var/facing_dir

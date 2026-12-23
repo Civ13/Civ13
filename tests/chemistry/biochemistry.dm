@@ -395,7 +395,8 @@
 	engine.currentpower = engine.maxpower
 	engine.on = TRUE
 	engine.running()
-	chemistry_assert(abs(tank.reagents.get_reagent_amount("enginefuel") - 19.4) < 0.001 && engine.on, "Real gasoline engine did not consume blended fuel")
+	var/burned = engine_fuel_per_second(engine.fuelefficiency, 1)
+	chemistry_assert(burned > 0 && abs(tank.reagents.get_reagent_amount("enginefuel") - (20 - burned)) < 0.001 && engine.on, "Real gasoline engine did not consume blended fuel")
 	engine.on = FALSE
 	tank.reagents.clear_reagents()
 	tank.reagents.add_reagent("gasoline", 20)

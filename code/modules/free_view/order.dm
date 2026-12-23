@@ -58,7 +58,19 @@
 	if (!islist(each))
 		return each
 	var/list/L = each
-	return L[min(k, L.len)]
+	return L.len ? L[min(k, L.len)] : 0
+
+/// Returns the times between moments, which are in deciseconds from now and in any order, as leg_each() returns them.
+/proc/free_view_steps(list/moments)
+	. = list()
+	var/list/left = moments.Copy()
+	var/last = 0
+	while (left.len)
+		var/next = min(left)
+		left -= next
+		if (next > last + 0.001)
+			. += next - last
+			last = next
 
 /// Puts the order at the end of the leg in hand, before everything on TILT_PLANE is run through angles.
 /datum/free_view/proc/order_begin(list/angles)
@@ -171,6 +183,6 @@
 		var/layer = I.layer - ((A.x - order_x) * step[1] + (A.y - order_y) * step[2]) * TILT_ROW
 		if (wide)
 			layer += (order_wide_rows(A, sin(depth_bearing) + step[1], cos(depth_bearing) + step[2]) - order_wide_rows(A, sin(depth_bearing), cos(depth_bearing))) * TILT_ROW
-		if (slide && straight_slide_left(slide, free_view_step_at(each, k - 2))) // up to the first step after it has arrived
+		if (slide && free_view_step_at(each, k - 2) < slide[3] + slide[4] - world.time) // up to the first step after it has arrived
 			layer += order_slide_rows(A, sin(depth_bearing) + step[1], cos(depth_bearing) + step[2]) * TILT_ROW
 		. += layer

@@ -42,6 +42,9 @@
 
 /// Has picture I, just made and not yet run, come up slowly.
 /datum/free_view/proc/fade_in(image/I)
+	var/atom/movable/A = I.loc
+	if (istype(A) && A.storey_climb_now())
+		return // it is seen or not as the climb has it (rising.dm)
 	fades[I] = list(0, I.alpha, world.time, world.time + FADE_TIME, FALSE, FALSE)
 	I.alpha = 0
 	tilt_gather(I)

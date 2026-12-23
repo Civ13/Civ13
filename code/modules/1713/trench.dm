@@ -354,8 +354,14 @@
 		var/mob/living/human/H = L
 		H.human_subtile_offset_owned = FALSE
 
-/// Moves mob L to destination after a climb, aligning it first.
-/proc/trench_climb_place(mob/living/L, atom/destination)
+/// Moves mob L to destination after a climb, aligning it first. climb: the climb by hand it is drawn in (hand_climbs.dm); without one a human who goes down into a trench steps down.
+/proc/trench_climb_place(mob/living/L, atom/destination, datum/storey_climb/by_hand/climb = null)
+	var/mob/living/human/H = L
+	if (istype(H))
+		if (!climb)
+			climb = H.trench_step_down(destination)
+		if (climb)
+			return H.hand_climb_put(destination, climb)
 	trench_climb_align(L)
 	var/atom/old_loc = L.loc
 	. = L.forceMove(destination)
@@ -393,7 +399,7 @@
 		if (from_turf.trench_climb_level() == trench_climb_level())
 			return ..()
 	if(isliving(O))
-		var/mob/living/L = O
+		var/mob/living/human/L = O // no other living thing gets here
 		if (L.mob_size <= MOB_SMALL)
 			trench_climb_place(L, src)
 			return 1
@@ -414,6 +420,7 @@
 			if(world.time > message_cooldown + 30)
 				visible_message("<span class = 'notice'>[L] starts to enter a trench.</span>")
 				message_cooldown = world.time
+			L.loft_slide_claim(10) // in time for the step down
 			if (!do_after(L, 5, src, needhand = FALSE))
 				return FALSE
 			if(..())
@@ -427,6 +434,7 @@
 				if(world.time > message_cooldown + 30)
 					visible_message("<span class = 'notice'>[L] starts to climb down from a bridge.</span>")
 					message_cooldown = world.time
+				L.loft_slide_claim(10) // in time for the step down
 				if (!do_after(L, 5, src, needhand = FALSE))
 					return FALSE
 				if(..())
@@ -438,6 +446,7 @@
 				if(world.time > message_cooldown + 30)
 					visible_message("<span class = 'notice'>[L] starts to climb down.</span>")
 					message_cooldown = world.time
+				L.loft_slide_claim(10) // in time for the step down
 				if (!do_after(L, 5, src, needhand = FALSE))
 					return FALSE
 				if(..())
@@ -457,7 +466,7 @@
 		if (next_turf.trench_climb_level() == trench_climb_level())
 			return ..()
 	if(isliving(O))
-		var/mob/living/L = O
+		var/mob/living/human/L = O // no other living thing gets here
 		if (L.mob_size <= MOB_SMALL)
 			trench_climb_align(L)
 			var/turf/T = newloc
@@ -497,30 +506,40 @@
 			if(world.time > message_cooldown + 30)
 				visible_message("<span class = 'notice'>[L] starts to exit a trench.</span>")
 				message_cooldown = world.time
+			var/datum/storey_climb/by_hand/climb = L.trench_climb_out(newloc, 20)
 			if (!do_after(L, 20, src, needhand = FALSE))
+				L.hand_climb_back(climb)
 				return FALSE
 			if(..())
 				visible_message("<span class = 'notice'>[L] exits a trench.</span>")
 				trench_climb_align(L)
 				var/turf/T = newloc
 				if(T.Enter(O, src))
-					trench_climb_place(L, newloc)
+					trench_climb_place(L, newloc, climb)
 					if (L.pulling && !isliving(L.pulling))
 						L.pulling.forceMove(newloc)
+				else
+					L.hand_climb_back(climb)
 				return TRUE
+			L.hand_climb_back(climb)
 		if(istype(newloc, /turf/floor/trench) && locate(/obj/covers/repairedfloor, newloc) && !locate(/obj/covers/repairedfloor, usr.loc))
 			if(world.time > message_cooldown + 30)
 				visible_message("<span class = 'notice'>[L] starts to climb on a bridge.</span>")
 				message_cooldown = world.time
+			var/datum/storey_climb/by_hand/climb = L.trench_climb_out(newloc, 20)
 			if (!do_after(L, 20, src, needhand = FALSE))
+				L.hand_climb_back(climb)
 				return FALSE
 			if(..())
 				visible_message("<span class = 'notice'>[L] climbs on a bridge.</span>")
 				trench_climb_align(L)
 				var/turf/T = newloc
 				if(T.Enter(O, src))
-					trench_climb_place(L, newloc)
+					trench_climb_place(L, newloc, climb)
+				else
+					L.hand_climb_back(climb)
 				return TRUE
+			L.hand_climb_back(climb)
 		if(istype(newloc, /turf/floor/trench) && locate(/obj/structure/vehicleparts/frame, newloc) && !locate(/obj/structure/vehicleparts/frame, usr.loc))
 			for(var/obj/structure/vehicleparts/frame/F in newloc)
 				if(F.CanPass(L) == 0)
@@ -528,15 +547,20 @@
 			if(world.time > message_cooldown + 30)
 				visible_message("<span class = 'notice'>[L] starts to climb on a frame.</span>")
 				message_cooldown = world.time
+			var/datum/storey_climb/by_hand/climb = L.trench_climb_out(newloc, 20)
 			if (!do_after(L, 20, src, needhand = FALSE))
+				L.hand_climb_back(climb)
 				return FALSE
 			if(..())
 				trench_climb_align(L)
 				var/turf/T = newloc
 				if(T.Enter(O, src))
 					visible_message("<span class = 'notice'>[L] climbs on a frame.</span>")
-					trench_climb_place(L, newloc)
+					trench_climb_place(L, newloc, climb)
+				else
+					L.hand_climb_back(climb)
 				return TRUE
+			L.hand_climb_back(climb)
 	return ..()
 
 /turf/floor/beach/sand

@@ -11,6 +11,7 @@
 #define DISCORD_WATCH_MAX_ICONS 400 // runtime icons (bodies, blended overlays) in one watch
 #define DISCORD_WATCH_MAX_APPEARANCES 6000 // then the watch starts numbering again
 #define DISCORD_WATCH_MAX_THINGS 20000
+#define DISCORD_WATCH_MAX_TRACKS 6000 // movements of limbs
 #define DISCORD_WATCH_RECENT 6 // a thing can be used this many frames after it was last shown
 #define DISCORD_WATCH_RATE 200 // requests a second the page may make, under its limit in agent_control.dm
 #define DISCORD_WATCH_IDLE 300 // deciseconds without a request
@@ -29,6 +30,9 @@
 	var/text // the frame being read in parts
 	var/head // what is not a tile, as last sent
 	var/list/cells // turf -> the tile as last sent
+	var/list/wet // thing number -> how many of its lowest rows are under water
+	var/list/wet_told // that, as last sent
+	var/tmp/list/rigs // thing number -> the rig of somebody in view whose limbs move (agent_discord_limbs.dm)
 	var/list/things // thing ref -> its number
 	var/list/thing_refs // number -> thing ref
 	var/list/shown_at // number -> the frame that last showed it
@@ -54,6 +58,8 @@
 	head = null
 	screen = null
 	cells = list()
+	wet_told = list()
+	limbs_over()
 
 /// Returns the number of thing A, giving it one when new.
 /datum/agent_discord_watch/proc/thing_id(atom/movable/A)
@@ -95,6 +101,8 @@
 	var/list/seen_at = shown_at
 	var/list/areas = list()
 	var/now = frame
+	rigs = list()
+	var/list/wading = list()
 	for (var/turf/T in view(DISCORD_WATCH_RADIUS, H))
 		if (T.z != here_z)
 			continue
@@ -118,8 +126,13 @@
 				var/mob/living/human/walker = A
 				if (!walker.client)
 					glide = walker.human_tile_walk_time
+				if (walker.dance_rig?.kept_alpha)
+					rigs["[id]"] = walker.dance_rig
+				if ((walker.water_overlay || walker.drowning) && !walker.lying)
+					wading["[id]"] = walker.water_click_line()
 			cell += list(app, A.step_x, A.step_y, id, glide)
 		.[T] = cell
+	wet = wading
 
 /// Returns the rows of the HUD: appearance, screen_loc, number and name.
 /datum/agent_discord_watch/proc/hud_rows(list/shown, see)
@@ -135,7 +148,7 @@
 
 /// Builds what is new around H since the last frame as JSON text, or returns null when nothing is.
 /datum/agent_discord_watch/proc/next_frame(mob/living/human/H, datum/agent_character/discord/play = null)
-	if (dump.app_rows.len > DISCORD_WATCH_MAX_APPEARANCES || dump.runtime_icons >= DISCORD_WATCH_MAX_ICONS || thing_refs.len > DISCORD_WATCH_MAX_THINGS)
+	if (dump.app_rows.len > DISCORD_WATCH_MAX_APPEARANCES || dump.runtime_icons >= DISCORD_WATCH_MAX_ICONS || thing_refs.len > DISCORD_WATCH_MAX_THINGS || limb_held.len > DISCORD_WATCH_MAX_TRACKS)
 		start_over()
 	var/first = !sent_appearances
 	var/list/view = look(H)
@@ -183,6 +196,17 @@
 		changed = TRUE
 		out["ended"] = ended
 		ended = null
+	if (!(wet ~= wet_told))
+		changed = TRUE
+		out["wet"] = wet
+		wet_told = wet
+	var/list/limbs = limb_news(rigs)
+	rigs = null // a rig that goes must not be held
+	if (limbs.len)
+		changed = TRUE
+		out["limbs"] = limbs
+		out["tracks"] = limb_rows
+		limb_rows = list()
 	if (!changed)
 		return null
 	out["cells"] = new_cells
@@ -211,6 +235,7 @@
 /datum/agent_control/proc/act_discord_watch(datum/agent_identity/A, list/req)
 	var/id = agent_discord_request_id(req)
 	LAZYINITLIST(discord_watches)
+	discord_watched()
 	for (var/key in discord_watches)
 		var/datum/agent_discord_watch/old = discord_watches[key]
 		if (world.time - old.last_read > DISCORD_WATCH_IDLE)
@@ -297,6 +322,7 @@
 #undef DISCORD_WATCH_MAX_ICONS
 #undef DISCORD_WATCH_MAX_APPEARANCES
 #undef DISCORD_WATCH_MAX_THINGS
+#undef DISCORD_WATCH_MAX_TRACKS
 #undef DISCORD_WATCH_RECENT
 #undef DISCORD_WATCH_RATE
 #undef DISCORD_WATCH_IDLE

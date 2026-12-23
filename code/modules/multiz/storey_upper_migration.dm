@@ -492,7 +492,7 @@ var/global/storey_migration_holding = FALSE
 	name = "rooftop"
 	desc = "The top of the roof below, where people can walk. Walls, beams or pillars within reach must hold it up."
 	label_text = "On the rooftop - take the ladder down"
-	edge_text = "The roof ends here."
+	edge_text = "The roof ends here. Use Climb Down to lower yourself over the edge."
 
 /obj/structure/loft/built/roof_top/loft_ghost_show()
 	return

@@ -37,6 +37,21 @@ class SourceContracts(unittest.TestCase):
         marker = "\t\tvar/t_movement_speed_multiplier = mob.movement_speed_multiplier"
         old = baseline(MOVEMENT)
         tail = old[old.index(marker):old.index("\n#define NO_ACCURACY_MOVEMENT_CHECKS")]
+        # One reviewed change since: riders lost their own flat delay here, so
+        # every body divides by its own speed.
+        riding = '''\t\tif (istype(src, /mob/living/human))
+\t\t\tvar/mob/living/human/HH = src
+\t\t\tif (HH.riding == TRUE && !isnull(HH.riding_mob))
+\t\t\t\tmove_delay = 0.5
+\t\t\telse
+\t\t\t\tmove_delay /= t_movement_speed_multiplier
+\t\telse
+\t\t\tmove_delay /= t_movement_speed_multiplier
+\t\t\tif (ordinal)
+\t\t\t\tmove_delay *= ROOT2_FAST
+'''
+        self.assertEqual(tail.count(riding), 1)
+        tail = tail.replace(riding, '\t\tmove_delay /= t_movement_speed_multiplier\n\t\tif (ordinal)\n\t\t\tmove_delay *= ROOT2_FAST\n')
         self.assertIn(tail, read(MOVEMENT))
         self.assertIn("/mob/living/Move(a, b, flag)", read("code/game/mob/living/living.dm"))
 
@@ -76,7 +91,7 @@ class SourceContracts(unittest.TestCase):
             self.assertIn(guard, module)
         validate_tile_restore(module)
         source = read(MOVEMENT)
-        self.assertIn('var/mob/living/human/subtile_actor\n\tif (ishuman(src))\n\t\tsubtile_actor = src', source)
+        self.assertIn('var/mob/living/human/subtile_actor\n\tvar/subtile_realign = FALSE\n\tif (ishuman(src))\n\t\tsubtile_actor = src', source)
         self.assertIn("..(newloc, direct, subtile_pulse.sx, subtile_pulse.sy)", source)
         self.assertIn("if (!subtile_pulse)\n\t\t\t\treturn FALSE", source)
 
@@ -92,9 +107,10 @@ class SourceContracts(unittest.TestCase):
         source = read("code/modules/persistence/loading.dm")
         self.assertLess(source.index("restored_human.human_subtile_prepare_import(savefile)"), source.index("for(var/v in savefile.dir)"))
         module = read(MODULE)
-        self.assertIn('(human_subtile_import_owned || human_subtile_position)', module)
+        self.assertIn('human_subtile_glide_owned || human_subtile_import_owned || human_subtile_position)', module)
         self.assertIn('human_subtile_import_owned = ("human_subtile_position" in F.dir)', module)
-        self.assertIn('(human_subtile_enabled || human_subtile_offset_owned) && (step_x || step_y)', module)
+        # Offsets are transient: neither axis is ever written to a save.
+        self.assertIn('if (key == "step_x" || key == "step_y") return TRUE', module)
 
     def test_restore_requires_anchor_geometry_callbacks_and_preserves_facing(self):
         source = read(MODULE)

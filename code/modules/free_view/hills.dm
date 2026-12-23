@@ -422,7 +422,7 @@
 	var/list/angles = leg_angles(TRUE)
 	var/each = leg_each(angles)
 	var/mine = ground_of(owner.eye)
-	if (mine != view_ground)
+	if (mine != view_ground && !view_climb())
 		view_ground = mine
 		straight_angles = null
 		if (turning)
@@ -434,7 +434,7 @@
 	var/list/moved = list()
 	for (var/mob/M as anything in creatures)
 		var/high = hill_lift(M)
-		if (walked[M] == high)
+		if (walked[M] == high || (M.storey_climb && M.storey_climb_now())) // on stairs they rise otherwise (rising.dm)
 			continue
 		var/first = isnull(walked[M])
 		walked[M] = high

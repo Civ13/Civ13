@@ -19,6 +19,16 @@ var/datum/music_fixture_client/music_test_client
 /mob/living
 	var/datum/music_fixture_client/music_fixture_client
 	var/datum/music_fixture_mind/mind
+// Nobody here is played from Discord or by an away worker (agent_control/).
+var/list/agent_characters = list()
+/datum/agent_character/discord/proc/finish(reason)
+	return
+/datum/fixture_away_worker/proc/player_back(mob/living/human/H)
+	return
+/mob/living/human
+	var/datum/fixture_away_worker/away_worker
+/mob/living/human/proc/note_played_now()
+	return
 /mob/living/proc/fixture_music_parent()
 	return
 /mob/living/proc/mind_initialize()

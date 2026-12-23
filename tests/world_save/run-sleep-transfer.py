@@ -9,6 +9,11 @@ SPEC = importlib.util.spec_from_file_location('cross_level_runner', Path(__file_
 BASE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BASE)
 
+# Buckling links are lazy fields in the game; the fixture saves them as plain ones.
+LAZY_FIELDS = '''
+#define SET_LAZY(field, value) field = value
+#define SET_LAZY_ON(owner, field, value) owner.field = value
+'''
 HELPERS = (
     '/mob/living/human/proc/release_protected_sleep_buckle',
     '/mob/living/human/proc/enter_protected_sleep',
@@ -126,6 +131,7 @@ def prepare(output, control=None, root=ROOT):
     if environment.count(shared) > 1:
         raise RuntimeError('Expected at most one shared presentation default')
     environment = default + environment.replace(shared, '', 1)
+    environment += LAZY_FIELDS
     environment += '\n' + '\n'.join(f'#include "{name}"' for name in (
         'sleep_helpers.dm', 'buckling.dm', 'force_move.dm', 'sleep_transfer_probe.dm')) + '\n'
     (output / 'probe.dme').write_text(environment, encoding='utf-8')

@@ -84,6 +84,16 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
 - Stairs, ramps and ladders climb the way their `dir` points (`climb.dm`). Stairs that lead to no floor are drawn as low steps.
   A floor with `deck_height` set, such as a stage, stands that many pixels up. Who and what is on any of these is lifted with it
   (`on_climb()`).
+- Somebody who goes from one storey to another is on the other one at once on the server. What players see is a `/datum/storey_climb`
+  (`multiz/storey_climbing.dm`; by hand, `multiz/hand_climbs.dm`): where along the way the body is at each moment. The tilted view
+  raises the body by it and brings it from the row it leaves to the one it reaches (`rising.dm`), without a fade as long as the
+  player sees both storeys. The flat map slides the body and fades it out and in. The load of a dumbwaiter goes the same way
+  (`hauling.dm`). A climb that no player is near enough to see is over at once.
+- A fade that follows another on the same thing ends that one first (`storey_climb_fade_run()`), or the client drops its last
+  steps. A pose in a climb gives `x` and `y` as 0, since a change from nothing to 0 counts as a move of the whole body, and that
+  stops the fade too.
+- Whoever stands on top of a vehicle is drawn upright on its roof (`tilt_on_deck()`), in an order of their own
+  (`creature_depth_band()`).
 - A trench shows the sides that face the viewer (`pits.dm`), and who is in it stands that much lower.
 - What flies or flashes by, such as shots, sparks, smoke and blasts, is gone before the next look. Whoever makes it calls
   `free_view_passing()`, which draws it at once for every turned view near it (`passing.dm`). `view_flies()` says how high.

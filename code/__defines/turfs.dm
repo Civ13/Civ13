@@ -28,6 +28,17 @@
 // Layer of people up on a storey, and deciseconds of the glide up or down its stairs (loft_storeys.dm, storey_npcs.dm).
 #define LOFT_WALKER_LAYER 9.5
 #define LOFT_STAIRS_GLIDE 4
+// Deciseconds that somebody whom a player can see takes up or down a flight of stairs, and a ladder (storey_climbing.dm).
+#define STOREY_STAIRS_TIME 8
+#define STOREY_LADDER_TIME 12
+// What a climb by hand leads to, for the way it is drawn (hand_climbs.dm).
+#define HAND_CLIMB_STOREY 1 // the next storey, which a tilted view shows together with this one
+#define HAND_CLIMB_LEVEL 2 // another z-level: whoever watched sees no more of them, and somebody else does
+#define HAND_CLIMB_SHOWN 3 // a place a little higher or lower, which the flat map draws higher or lower too
+#define HAND_CLIMB_LOW 4 // the same, which only a tilted view shows
+// Pixels up the screen that somebody on top of a vehicle is drawn, and their layer (vehicle_decks.dm).
+#define VEHICLE_DECK_PIXEL_Y 14
+#define VEHICLE_DECK_LAYER 11.5
 
 // Water standing on a storey (code/modules/multiz/storey_water.dm), as a share
 // of the storey's height: wading from WET, filled to the ceiling at FULL.
