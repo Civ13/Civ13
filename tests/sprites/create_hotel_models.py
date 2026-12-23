@@ -5,7 +5,10 @@ Its map is turned by 45 degrees and squashed like every tilted view, and never t
 picture for each way it can face, which are the four directions of its state. Chairs, the piano and other things the
 game already has solid models of come from create_solid_models.py; the rest are built here the same way.
 
-  python3 tests/sprites/create_hotel_models.py icons/effects/hotel_models.dmi
+Its walls and floors are flat pictures, 32 by 64 and 32 by 32 pixels, which the page lays along the walls and the
+ground. A wall is grey where the room's own colour goes.
+
+  python3 tests/sprites/create_hotel_models.py icons/effects/hotel_models.dmi --walls icons/effects/hotel_walls.dmi
 """
 from __future__ import annotations
 
@@ -16,7 +19,7 @@ import sys
 from functools import partial
 from pathlib import Path
 
-from PIL import Image, PngImagePlugin
+from PIL import Image, ImageDraw, PngImagePlugin
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from create_solid_models import SEATS, THINGS, Solid, mix  # noqa: E402
@@ -191,9 +194,111 @@ MODELS = {
 }
 
 
+def wall(*things):
+    """One tile of wall: painted above, panelled below, with whatever hangs on it. Rows count from the top."""
+    im = Image.new("RGBA", (32, 64), (200, 200, 200, 255))
+    draw = ImageDraw.Draw(im)
+    draw.rectangle((0, 0, 31, 2), LINEN)
+    draw.rectangle((0, 3, 31, 3), LINEN_SHADE)
+    draw.rectangle((0, 41, 31, 63), LINEN_SHADE)
+    draw.rectangle((0, 40, 31, 41), LINEN)
+    draw.rectangle((0, 42, 31, 42), (184, 174, 160))
+    draw.rectangle((4, 46, 27, 57), (218, 210, 197), (196, 186, 172))
+    draw.rectangle((0, 60, 31, 63), LINEN)
+    for thing in things:
+        thing(draw)
+    return im
+
+
+def lift(left):
+    def door(draw):
+        near, far = (31, 4) if left else (0, 27)
+        draw.rectangle((min(near, far), 14, max(near, far), 63), BRASS_DARK)
+        inner = (7, 17, 31, 63) if left else (0, 17, 24, 63)
+        draw.rectangle(inner, BRASS)
+        for x in range(inner[0] + 3, inner[2], 7):  # a fan of thin lines, as on a lift of the thirties
+            draw.line((x, 20, x, 60), mix_ink(BRASS, 0.12))
+        draw.line((31, 17, 31, 63) if left else (0, 17, 0, 63), BRASS_DARK)
+        if left:
+            draw.rectangle((1, 36, 2, 40), CORAL)
+    return door
+
+
+def mix_ink(colour, t):
+    return tuple(int(v) for v in mix(colour, (0, 0, 0), t))
+
+
+def room_door(draw):
+    draw.rectangle((3, 12, 28, 63), WOOD_DARK)
+    draw.rectangle((5, 14, 26, 63), WOOD)
+    for box in ((8, 18, 23, 34), (8, 40, 23, 58)):
+        draw.rectangle(box, WOOD, WOOD_DARK)
+    draw.rectangle((22, 36, 24, 38), BRASS)
+
+
+def window(draw):
+    draw.rectangle((3, 9, 28, 36), LINEN)
+    for y in range(11, 35):  # the sea at dusk
+        t = (y - 11) / 14
+        draw.line((5, y, 26, y), mix_ink(mix((64, 92, 132), (236, 170, 134), t), 0) if y < 25 else mix_ink(mix((70, 104, 128), (40, 66, 92), (y - 25) / 10), 0))
+    draw.rectangle((15, 10, 16, 35), LINEN)
+    draw.rectangle((1, 7, 4, 38), CORAL_DARK)
+    draw.rectangle((27, 7, 30, 38), CORAL_DARK)
+    draw.rectangle((1, 6, 30, 7), BRASS)
+
+
+def picture(draw):
+    draw.rectangle((5, 12, 26, 32), BRASS)
+    draw.rectangle((7, 14, 24, 30), (232, 222, 200))
+    draw.rectangle((7, 24, 24, 30), TEAL)
+    draw.ellipse((13, 17, 18, 22), CORAL_LIGHT)
+
+
+def mirror(draw):
+    draw.rectangle((3, 10, 28, 36), BRASS_DARK)
+    draw.rectangle((5, 12, 26, 34), (150, 178, 184))
+    draw.line((8, 30, 16, 14), (188, 208, 210), 2)
+
+
+def keys(draw):
+    """Pigeonholes for keys and letters."""
+    draw.rectangle((1, 8, 30, 36), WOOD_DARK)
+    for row in range(3):
+        for column in range(3):
+            x, y = 3 + column * 9, 10 + row * 9
+            draw.rectangle((x, y, x + 7, y + 7), mix_ink(WOOD_DARK, 0.35))
+            if (row * 2 + column) % 3:
+                draw.rectangle((x + 3, y + 1, x + 4, y + 5), BRASS)
+
+
+WALLS = {"plain": (), "lift_left": (lift(True),), "lift_right": (lift(False),), "door": (room_door,), "window": (window,), "picture": (picture,), "mirror": (mirror,), "keys": (keys,)}
+
+
+def floors():
+    """Plain on purpose: no checks and no stripes that stand out."""
+    boards, carpet = Image.new("RGBA", (32, 32), (168, 124, 84, 255)), Image.new("RGBA", (32, 32), (196, 178, 152, 255))
+    draw = ImageDraw.Draw(boards)
+    for y in range(0, 32, 8):
+        draw.line((0, y, 31, y), (161, 118, 79))
+        draw.line(((y * 5 + 7) % 32, y, (y * 5 + 7) % 32, y + 7), (161, 118, 79))
+    draw = ImageDraw.Draw(carpet)
+    for k in range(60):
+        draw.point((k * 37 % 32, k * 53 % 32), (191, 173, 147))
+    return {"boards": boards, "carpet": carpet}
+
+
+def save(path, sheet, text):
+    info = PngImagePlugin.PngInfo()
+    info.add_text("Description", "\n".join([*text, "# END DMI", ""]), zip=True)
+    out = io.BytesIO()
+    sheet.save(out, "PNG", pnginfo=info, optimize=True)
+    path.write_bytes(out.getvalue())
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("icon", type=Path, help="the icon file to write")
+    parser.add_argument("--walls", type=Path, help="the icon file to write the walls and floors to")
     parser.add_argument("--sheet", type=Path, help="also write a sheet to look at")
     args = parser.parse_args()
     (wide, high), shots = SIZE, []
@@ -207,11 +312,15 @@ def main():
     sheet = Image.new("RGBA", (wide * columns, high * math.ceil(len(shots) / columns)))
     for at, view in enumerate(shots):
         sheet.paste(view, (at % columns * wide, at // columns * high))
-    info = PngImagePlugin.PngInfo()
-    info.add_text("Description", "\n".join([*text, "# END DMI", ""]), zip=True)
-    out = io.BytesIO()
-    sheet.save(out, "PNG", pnginfo=info, optimize=True)
-    args.icon.write_bytes(out.getvalue())
+    save(args.icon, sheet, text)
+    if args.walls:
+        flat = [*((name, wall(*things)) for name, things in WALLS.items()), *floors().items()]
+        sheet = Image.new("RGBA", (32 * len(flat), 64))
+        text = ["# BEGIN DMI", "version = 4.0", "\twidth = 32", "\theight = 64"]
+        for at, (name, im) in enumerate(flat):
+            sheet.paste(im, (at * 32, 64 - im.height))
+            text += [f'state = "{name}"', "\tdirs = 1", "\tframes = 1"]
+        save(args.walls, sheet, text)
     if args.sheet:
         back = Image.new("RGBA", sheet.size, (150, 140, 128, 255))
         back.alpha_composite(sheet)

@@ -15,7 +15,7 @@
 				hotel.guest_of("[player]")?.heard = world.time
 			return R.news(req["after"])
 		if ("look")
-			. = hotel.look("[req["id"]]")
+			. = hotel.drawn["[req["id"]]"]
 		if ("move")
 			. = hotel.move("[req["name"]]")
 		if ("lists")

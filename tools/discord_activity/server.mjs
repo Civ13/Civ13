@@ -15,6 +15,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { Game, GameError } from './topic.mjs';
+import { Hotel } from './hotel.mjs';
 import { Planners, pageForFrame, planRequest } from './planners.mjs';
 import { IconFiles, pngOf, spriteOf } from './sprites.mjs';
 
@@ -56,13 +57,14 @@ const isId = v => typeof v === 'string' && /^[1-9]\d{16,19}$/.test(v);
 
 /** Checks a config object and fills its defaults. */
 export function checkConfig(raw) {
-  const c = { port: 47302, everyone: false, servers: [], players: [], ...raw };
+  const c = { port: 47302, everyone: false, servers: [], players: [], hotel: null, ...raw };
   if (!Number.isInteger(c.port) || c.port < 0 || c.port > 65535) throw new Error('port must be a port number');
   if (!isId(c.application_id)) throw new Error('application_id must be the Discord application ID');
   if (!/^[0-9a-f]{64}$/i.test(c.public_key ?? '')) throw new Error("public_key must be the application's public key (64 hex characters)");
   for (const key of ['group_root', 'devtools']) if (typeof c[key] !== 'string' || !c[key]) throw new Error(`${key} must be a folder`);
   if (typeof c.everyone !== 'boolean') throw new Error('everyone must be true or false');
   for (const key of ['servers', 'players']) if (!Array.isArray(c[key]) || !c[key].every(isId)) throw new Error(`${key} must be a list of Discord IDs`);
+  if (c.hotel !== null && !(typeof c.hotel === 'string' && /^[a-z0-9_-]{1,24}$/.test(c.hotel))) throw new Error('hotel must be the id of the land the hotel is in');
   return c;
 }
 
@@ -291,7 +293,9 @@ export async function createApp(raw, { game } = {}) {
   const planners = new Planners(app.game, config.group_root), planning = new Set(), verifying = new Set();
   const page = async (file, type) => ({ body: await readFile(file), type });
   const statics = { '/ingame-render.js': await page(path.join(devtools, 'src', 'ingame-render.js'), '.js') };
-  for (const name of await readdir(path.join(HERE, 'public'))) statics[name === 'index.html' ? '/' : `/${name}`] = await page(path.join(HERE, 'public', name), path.extname(name));
+  const pages = path.join(HERE, config.hotel ? 'hotel' : 'public'); // one service shows the game or the hotel, not both
+  for (const name of await readdir(pages)) statics[name === 'index.html' ? '/' : `/${name}`] = await page(path.join(pages, name), path.extname(name));
+  const hotel = config.hotel && new Hotel(app.game, app.files, config.hotel, path.join(config.group_root, config.hotel));
   statics['/'].body = Buffer.from(statics['/'].body.toString('utf8').replace('APPLICATION_ID', config.application_id));
 
   const send = (req, res, status, body, type = 'application/json; charset=utf-8') => {
@@ -348,6 +352,10 @@ export async function createApp(raw, { game } = {}) {
     if (!who) return send(req, res, 401, { error: 'signed_out', message: 'Open this from Discord. If you already did, close it and open it again.' });
     const { user, server } = who;
     if (!config.everyone && !config.servers.includes(server) && !config.players.includes(user)) return send(req, res, 403, { error: 'not_invited', message: "This app isn't open here yet." });
+    if (hotel) {
+      if (!url.pathname.startsWith('/api/hotel/')) return send(req, res, 404, { error: 'not_found' });
+      return send(req, res, ...await hotel.answer(user, req.method, url, max => readBody(req, max), res));
+    }
     if (req.method === 'POST' && url.pathname === '/api/watch') {
       let slot, fresh, ask;
       try { ({ slot = null, fresh = false, ask = false } = await readBody(req)); } catch { return send(req, res, 400, { error: 'bad_request' }); }

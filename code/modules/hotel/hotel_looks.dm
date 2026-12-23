@@ -59,32 +59,30 @@
 /datum/hotel_guest/proc/wear()
 	var/now = "[outfit] [hair] [hair_colour] [skin] [sips > 0]"
 	if (!hotel.looks[now])
-		hotel.looks[now] = "[hotel.looks.len + 1]" // drawn when a page first asks for it
+		hotel.looks[now] = "[hotel.looks.len + 1]"
 	if (look == hotel.looks[now])
 		return
 	look = hotel.looks[now]
+	hotel.want_look(src)
 	room?.tell("look", id, look)
 
-/// Returns the look with an id as the page draws it: its limbs as one icon, and what the poses go by.
-/datum/hotel/proc/look(id)
-	var/wanted = null
-	for (var/key in looks)
-		if (looks[key] == id)
-			wanted = key
-			break
-	if (!wanted)
-		return null
-	var/list/kept = looks["=[id]"]
-	if (kept)
-		return kept
-	for (var/guest_id in guests)
-		var/datum/hotel_guest/G = guests[guest_id]
-		if (G.look == id)
-			kept = draw_look(G)
-			break
-	if (kept)
-		looks["=[id]"] = kept
-	return kept
+/// Draws the look of a guest if that wasn't done yet. One after the other, as there is one model, and never while
+/// somebody waits for an answer: cutting an outfit sleeps when the world is busy.
+/datum/hotel/proc/want_look(datum/hotel_guest/G)
+	set waitfor = FALSE
+	if (drawn[G.look] || (G in to_draw))
+		return
+	to_draw += G
+	if (to_draw.len > 1)
+		return
+	sleep(0)
+	while (to_draw.len)
+		var/datum/hotel_guest/next = to_draw[1]
+		var/id = next.look
+		if (!drawn[id])
+			drawn[id] = draw_look(next)
+		if (next.look == id) // they didn't change again meanwhile
+			to_draw -= next
 
 /// Dresses the model as a guest and cuts that into limbs.
 /datum/hotel/proc/draw_look(datum/hotel_guest/G)

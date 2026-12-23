@@ -1,0 +1,377 @@
+// A room of the hotel: who and what is in it, where everybody is at any moment, and how it is drawn from its corner.
+import { between, both, EAST, gaitAt, LAYERS, lengthOf, moveAt, NORTH, SOUTH, WEST, work } from './limbs.js';
+
+const TILE = 32, LEAN = Math.SQRT1_2, FLAT = 0.625; // how much shorter the ground looks from up here
+const WALL = 70, FEET = 14; // a wall's height, and the middle of a standing body above its feet
+const STEP = 5, ACROSS = 7; // tenths of a second a step takes, as in the game (HOTEL_STEP)
+const BLEND = 2.5; // tenths of a second from one way of moving to another
+const LINEN = [0.96, 0.93, 0.87];
+/** How high a seat lifts whoever sits on it, and how far it moves them towards its front. */
+const SEATS = { sofa: [5, 2], sofa_left: [5, 2], sofa_right: [5, 2], sofa_one: [5, 2], armchair: [5, 2], dining_chair: [5, 1], office_chair: [6, 1], bar_stool: [11, 0] };
+const GLOWS = { table_lamp: 34, floor_lamp: 50 };
+const PICTURE = 96, STAND = 30; // furniture pictures are 96 wide and stand 30 up from their lower edge
+const DX = { 1: 0, 2: 0, 4: 1, 8: -1 }, DY = { 1: 1, 2: -1, 4: 0, 8: 0 };
+
+/** Where a spot of the room is in the picture, height pixels off the ground. */
+export const project = (x, y, height = 0) => [(x - y) * TILE * LEAN, (x + y) * TILE * LEAN * FLAT + height];
+const unproject = (sx, sy) => { const a = sx / TILE / LEAN, b = sy / TILE / LEAN / FLAT; return [(a + b) / 2, (b - a) / 2]; };
+/** Which side of a body shows for a direction of the room: seen from its south-west corner. */
+const SIDES = { 1: NORTH, 2: SOUTH, 4: EAST, 8: WEST, 5: NORTH, 6: EAST, 9: WEST, 10: SOUTH };
+const wayOf = (dx, dy) => (dx > 0 ? EAST : dx < 0 ? WEST : 0) | (dy > 0 ? NORTH : dy < 0 ? SOUTH : 0);
+export const turnedOnce = dir => ({ 1: 4, 4: 2, 2: 8, 8: 1 })[dir];
+const hex = color => [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16));
+
+/** The pictures of the game in the painter's sheet. */
+export class Art {
+  things = {}; walls = {}; #raw = {}; #looks = new Map(); #moves = new Map(); #painted = new Map();
+  /** ask(path): an answer of the service. */
+  constructor(painter, ask) { Object.assign(this, { painter, ask }); }
+
+  #take(sprite, solid = false) {
+    const kept = sprite.pictures.map(text => Uint8Array.from(atob(text), c => c.charCodeAt(0)));
+    const drawn = kept.map(rgba => this.painter.add(rgba, sprite.width, sprite.height, solid));
+    if (drawn.includes(undefined)) throw new Error('the sheet is full');
+    return { width: sprite.width, height: sprite.height, dirs: Object.fromEntries(Object.entries(sprite.dirs).map(([dir, [first]]) => [dir, drawn[first]])), kept, first: Object.fromEntries(Object.entries(sprite.dirs).map(([dir, [first]]) => [dir, first])) };
+  }
+
+  /** start: the service's first answer. */
+  start({ things, walls }) {
+    this.#raw = { things, walls };
+    this.things = Object.fromEntries(Object.entries(things).map(([name, sprite]) => [name, this.#take(sprite)]));
+    this.walls = Object.fromEntries(Object.entries(walls).map(([name, sprite]) => [name, this.#take(sprite, true)]));
+    this.#painted.clear();
+  }
+
+  /** The walls in a room's own colour. */
+  painted(color) {
+    if (!this.#painted.has(color)) {
+      const paint = hex(color);
+      this.#painted.set(color, Object.fromEntries(Object.entries(this.walls).map(([name, { kept, width, height }]) => {
+        const rgba = kept[0].slice();
+        for (let i = 0; i < rgba.length; i += 4) if (rgba[i] === 200 && rgba[i + 1] === 200 && rgba[i + 2] === 200) rgba.set(paint, i);
+        return [name, this.painter.add(rgba, width, height, true)];
+      })));
+    }
+    return this.#painted.get(color);
+  }
+
+  /** A guest's limbs, or null until they are here. */
+  look(id) {
+    if (!this.#looks.has(id)) {
+      this.#looks.set(id, null);
+      this.ask(`look?id=${id}`).then(look => {
+        if (look.error) { setTimeout(() => this.#looks.delete(id), 2000); return; }
+        try { this.#looks.set(id, { ...look, pieces: Object.fromEntries(Object.entries(look.pieces).map(([name, s]) => [name, this.#take(s)])), held: look.held && { ...look.held, sprite: this.#take(look.held.sprite) } }); }
+        catch { this.#fresh(); }
+      }, () => this.#looks.delete(id));
+    }
+    return this.#looks.get(id);
+  }
+
+  /** The sheet is full of clothes nobody wears any more: begin again. */
+  #fresh() {
+    this.painter.clear();
+    this.#looks.clear();
+    this.start(this.#raw);
+  }
+
+  /** A movement of the game, or null until it is here. */
+  move(name) {
+    if (!this.#moves.has(name)) {
+      this.#moves.set(name, null);
+      this.ask(`move?name=${encodeURIComponent(name)}`).then(move => { if (move.error) setTimeout(() => this.#moves.delete(name), 2000); else this.#moves.set(name, move); }, () => this.#moves.delete(name));
+    }
+    return this.#moves.get(name);
+  }
+}
+
+/** Somebody in the room. */
+class Guest {
+  constructor(row, clock) {
+    Object.assign(this, { id: row.id, name: row.name, look: row.look, x: row.x, y: row.y, dir: row.dir, doing: row.doing ?? null, since: row.since ?? 0, on: row.on ?? null });
+    Object.assign(this, { walks: [], act: null, pose: {}, from: {}, changed: -100, was: null, off: [0, 0], lift: 0, ahead: 0, idle: clock + 20 + Math.random() * 60, seen: null, walked: 0 });
+    if (row.path) this.walk(row.path, row.at, clock);
+  }
+
+  /** Sets off along a path at a moment. Its first tile is the one they stand on or are stepping onto. */
+  walk(path, start, clock) {
+    const before = this.at(clock);
+    let time = start;
+    const steps = path.slice(1).map(([x, y], i) => {
+      const dx = x - path[i][0], dy = y - path[i][1], takes = dx && dy ? ACROSS : STEP, step = { x: path[i][0], y: path[i][1], dx, dy, time, takes };
+      time += takes;
+      return step;
+    });
+    // What was under way until then goes on: the last step to that first tile.
+    this.walks = [...this.walks.filter(step => step.time < start - 0.01), ...steps];
+    [this.x, this.y] = path.at(-1);
+    this.doing = this.on = null;
+    this.#ease(before, clock);
+  }
+
+  /** What they do from now on, standing where the game says. */
+  start(doing, since, x, y, dir, on, clock) {
+    const before = this.at(clock);
+    Object.assign(this, { doing: doing ?? null, since, x, y, dir, on: on ?? null });
+    this.walks = [];
+    this.#ease(before, clock);
+  }
+
+  /** News comes a little late: the picture catches up instead of jumping. */
+  #ease(before, clock) {
+    const after = this.at(clock);
+    this.off = [before.x - after.x, before.y - after.y];
+    if (Math.hypot(...this.off) > 3) this.off = [0, 0];
+    this.eased = clock;
+  }
+
+  /** Where they are at a moment: {x, y, dir, walking, ground}. */
+  at(clock) {
+    const fade = this.eased === undefined ? 0 : Math.max(0, 1 - (clock - this.eased) / 4), ox = this.off[0] * fade, oy = this.off[1] * fade;
+    const step = this.walks.findLast(s => s.time <= clock) ?? this.walks[0];
+    if (!step) return { x: this.x + ox, y: this.y + oy, dir: this.dir, walking: false };
+    const t = Math.min(1, Math.max(0, (clock - step.time) / step.takes)), dir = wayOf(step.dx, step.dy);
+    if (step === this.walks.at(-1) && t >= 1) { this.dir = dir; return { x: step.x + step.dx + ox, y: step.y + step.dy + oy, dir, walking: false }; }
+    return { x: step.x + step.dx * t + ox, y: step.y + step.dy * t + oy, dir, walking: true };
+  }
+}
+
+export class Room {
+  guests = new Map(); things = new Map(); plan = null; offset = null; bell = null; chosen = null; mark = null; ghost = null;
+  camera = { x: 0, y: 0, scale: 2 };
+  constructor(painter, art) { Object.assign(this, { painter, art }); }
+
+  /** The world's clock at a moment of the page, in tenths of a second. */
+  clock(now = performance.now()) { return now / 100 + (this.offset ?? 0); }
+
+  /** Takes an answer of the service. on(what, ...) hears of what the page shows itself. */
+  take(news, on) {
+    const offset = news.now - performance.now() / 100;
+    // The quickest answer is nearest the truth; slowly forgotten in case the clocks drift.
+    this.offset = this.offset === null || Math.abs(offset - this.offset) > 20 ? offset : Math.max(offset, this.offset - 0.02);
+    const clock = this.clock();
+    if (news.whole) {
+      this.plan = news.whole;
+      this.things = new Map(news.whole.things.map(thing => [thing.id, thing]));
+      const before = this.guests;
+      this.guests = new Map(news.whole.guests.map(row => [row.id, new Guest(row, clock)]));
+      for (const [id, guest] of this.guests) if (before.get(id)) guest.pose = guest.from = before.get(id).pose;
+      this.#note();
+      on('whole');
+      return;
+    }
+    for (const [, what, id, ...rest] of news.events) {
+      const guest = this.guests.get(id);
+      if (what === 'in') this.guests.set(id.id, new Guest(id, clock));
+      else if (what === 'thing') { this.things.set(id.id, id); this.#note(); }
+      else if (what === 'ring') this.bell = { thing: id, time: clock };
+      else if (!guest) continue;
+      else if (what === 'out') this.guests.delete(id);
+      else if (what === 'walk') guest.walk(rest[0], rest[1], clock);
+      else if (what === 'do') guest.start(...rest, clock);
+      else if (what === 'act') guest.act = { name: rest[0], time: Math.max(rest[1], clock - 3) };
+      else if (what === 'look') guest.look = rest[0];
+      else if (what === 'name') guest.name = rest[0];
+      on(what, id, ...rest);
+    }
+  }
+
+  /** Notes which tiles things stand on. */
+  #note() {
+    this.taken = new Map();
+    for (const thing of this.things.values()) for (const [x, y] of this.tiles(thing)) this.taken.set(`${x},${y}`, thing);
+  }
+
+  tiles(thing, x = thing.x, y = thing.y, dir = thing.dir) { return (this.kinds?.[thing.kind]?.[2] ?? 1) > 1 ? [[x, y], [x - DX[dir], y - DY[dir]]] : [[x, y]]; }
+  inside(x, y) { return x >= 1 && y >= 1 && x <= this.plan.width && y <= this.plan.depth; }
+  free(x, y) { return this.inside(x, y) && !this.taken.has(`${x},${y}`); }
+
+  /** Whether a thing would fit there, as far as the page can tell. The game has the last word. */
+  fits(thing, x, y, dir) {
+    if (this.kinds?.[thing.kind]?.[1] === 'seat' && !this.inside(x + DX[dir], y + DY[dir])) return false;
+    return this.tiles(thing, x, y, dir).every(([tx, ty]) => this.inside(tx, ty) && [undefined, thing].includes(this.taken.get(`${tx},${ty}`)) && ![...this.guests.values()].some(g => g.x === tx && g.y === ty));
+  }
+
+  // ---- The picture ----
+
+  /** Shows the whole room, or as much as fits around somebody. width, height: of the picture; the room keeps clear of rims. */
+  frame(me, width, height, zoom, rims, ease = 1) {
+    const { width: w, depth: d } = this.plan, wide = (w + d) * TILE * LEAN + 24, high = (w + d) * TILE * LEAN * FLAT + WALL + 24;
+    const roomy = height - rims.top - rims.bottom, dpr = Math.max(1, devicePixelRatio), all = Math.min(width / wide, roomy / high);
+    const scale = Math.min(6 * dpr, all >= 1.15 * dpr ? all : 1.7 * dpr) * zoom;
+    const [left] = project(0.5, d + 0.5), [right] = project(w + 0.5, 0.5), [, low] = project(0.5, 0.5), top = project(w + 0.5, d + 0.5)[1] + WALL;
+    const at = me?.at(this.clock()), [mx, my] = at ? project(at.x, at.y, 20) : [(left + right) / 2, (low + top) / 2];
+    const fit = (want, from, to, room) => to - from <= room ? (from + to) / 2 : Math.min(to - room / 2, Math.max(from + room / 2, want));
+    const x = fit(mx + (this.pan?.[0] ?? 0), left - 12, right + 12, width / scale), y = fit(my + (this.pan?.[1] ?? 0), low - 12, top + 12, roomy / scale) + (rims.top - rims.bottom) / 2 / scale;
+    this.camera = { scale: this.camera.scale + (scale - this.camera.scale) * ease, x: this.camera.x + (x - this.camera.x) * ease, y: this.camera.y + (y - this.camera.y) * ease };
+  }
+
+  /** Where a point of the picture is on the canvas, in its pixels. */
+  shown(x, y) { const { canvas } = this.painter, c = this.camera; return [canvas.width / 2 + (x - c.x) * c.scale, canvas.height / 2 - (y - c.y) * c.scale]; }
+  #under(px, py) { const { canvas } = this.painter, c = this.camera; return [(px - canvas.width / 2) / c.scale + c.x, (canvas.height / 2 - py) / c.scale + c.y]; }
+
+  /** The tile at a point of the canvas. */
+  tileAt(px, py) { return unproject(...this.#under(px, py)).map(Math.round); }
+
+  /** What is at a point of the canvas: {guest}, {thing} or {tile}. */
+  hit(px, py) {
+    const [sx, sy] = this.#under(px, py), shown = [];
+    for (const guest of this.guests.values()) if (guest.seen) {
+      const [gx, gy] = guest.seen;
+      if (Math.abs(sx - gx) < 9 && sy > gy - 2 && sy < gy + 32) shown.push([guest.depth, { guest }]);
+    }
+    for (const thing of this.things.values()) {
+      const art = this.art.things[thing.kind], [x, y] = project(thing.x, thing.y), at = [Math.floor(sx - x + PICTURE / 2), Math.floor(art.height - (sy - y + STAND))];
+      if (at[0] >= 0 && at[1] >= 0 && at[0] < art.width && at[1] < art.height && art.kept[art.first[thing.dir]][(at[1] * art.width + at[0]) * 4 + 3] > 60) shown.push([thing.x + thing.y, { thing }]);
+    }
+    shown.sort((a, b) => a[0] - b[0]);
+    return shown[0]?.[1] ?? { tile: this.tileAt(px, py) };
+  }
+
+  #flat(x, y, w, d, [r, g, b], alpha = 1) {
+    const R = this.painter.white, [ox, oy] = project(x, y), [ax, ay] = project(1, 0), [bx, by] = project(0, 1), a = w / R.w, c = d / R.h;
+    this.painter.piece({ ...R, x: 0, y: 0 }, [ax * a, bx * c, ox, ay * a, by * c, oy], r, g, b, alpha);
+  }
+
+  #shell(p, plan) {
+    const [ax, ay] = project(1 / TILE, 0), [bx, by] = project(0, 1 / TILE), floor = this.art.walls[plan.floor].dirs[SOUTH] ?? Object.values(this.art.walls[plan.floor].dirs)[0];
+    // The edge of the floor, cut open towards the viewer.
+    const { width: w, depth: d } = plan;
+    for (const [from, to, shade] of [[[0.5, 0.5], [0.5, d + 0.5], 0.42], [[0.5, 0.5], [w + 0.5, 0.5], 0.34]]) {
+      const a = project(...from), b = project(...to), R = p.white;
+      p.piece({ ...R, x: 0, y: 0 }, [(b[0] - a[0]) / R.w, 0, a[0], (b[1] - a[1]) / R.w, 9 / R.h, a[1] - 9], shade, shade * 0.78, shade * 0.62);
+    }
+    for (let x = 1; x <= w; x++) for (let y = 1; y <= d; y++) {
+      const [ox, oy] = project(x - 0.51, y - 0.51), wide = 1.02;
+      p.piece({ ...floor, x: 0, y: 0 }, [ax * wide, bx * wide, ox, ay * wide, by * wide, oy]);
+    }
+    for (const [x, y, rw, rd, color, edge] of plan.rugs) {
+      const [r, g, b] = hex(color).map(v => v / 255), [er, eg, eb] = hex(edge).map(v => v / 255);
+      this.#flat(x - 0.42, y - 0.42, rw - 0.16, rd - 0.16, [r * 0.82, g * 0.82, b * 0.82]);
+      this.#flat(x - 0.34, y - 0.34, rw - 0.32, rd - 0.32, [er, eg, eb]);
+      this.#flat(x - 0.28, y - 0.28, rw - 0.44, rd - 0.44, [r, g, b]);
+    }
+    const walls = this.art.painted(plan.wall), on = Object.fromEntries(plan.walls.map(([side, at, name]) => [`${side}${at}`, name])), tall = WALL / 64;
+    for (let y = d; y >= 1; y--) {
+      const [ox, oy] = project(w + 0.5, y + 0.5);
+      p.piece({ ...walls[on[`e${y}`] ?? 'plain'], x: 0, y: 0 }, [-bx * 1.01, 0, ox, -by * 1.01, tall, oy], 0.84, 0.84, 0.88);
+    }
+    for (let x = 1; x <= w; x++) {
+      const [ox, oy] = project(x - 0.5, d + 0.5);
+      p.piece({ ...walls[on[`n${x}`] ?? 'plain'], x: 0, y: 0 }, [ax * 1.01, 0, ox, ay * 1.01, tall, oy]);
+    }
+    // The tops of the walls, and where they meet the floor a little shade.
+    const lay = (x, y, lw, ld, color, height, alpha = 1) => {
+      const R = p.white, [ox, oy] = project(x, y, height);
+      p.piece({ ...R, x: 0, y: 0 }, [ax * TILE * lw / R.w, bx * TILE * ld / R.h, ox, ay * TILE * lw / R.w, by * TILE * ld / R.h, oy], ...color, alpha);
+    };
+    lay(0.5, d + 0.5, w + 0.2, 0.2, LINEN, WALL);
+    lay(w + 0.5, 0.5, 0.2, d + 0.2, LINEN.map(v => v * 0.92), WALL);
+    lay(0.5, d + 0.3, w, 0.2, [0, 0, 0], 0, 0.13);
+    lay(w + 0.3, 0.5, 0.2, d - 0.2, [0, 0, 0], 0, 0.13);
+  }
+
+  #thing(p, thing, clock, tint = [1, 1, 1], alpha = 1) {
+    const [x, y] = project(thing.x, thing.y), ringing = this.bell?.thing === thing.id ? clock - this.bell.time : 99, shake = ringing < 6 ? Math.sin(ringing * 9) * (1 - ringing / 6) : 0;
+    p.piece(this.art.things[thing.kind].dirs[thing.dir], [1, 0, x - PICTURE / 2 + shake, 0, 1, y - STAND], ...tint, alpha);
+    if (thing.kind === 'radio' && thing.on) for (let i = 0; i < 2; i++) {
+      const t = (clock / 14 + i / 2) % 1, R = p.white; // notes that rise from it
+      const nx = x + 5 + Math.sin(t * 6 + i * 2) * 4 + i * 4, ny = y + 24 + t * 20, fade = Math.min(1, (1 - t) * 2) * Math.min(1, t * 6);
+      p.piece({ ...R, x: 0, y: 0 }, [1.5, 0, nx, 0, 1, ny], 0.98, 0.85, 0.5, fade);
+      p.piece({ ...R, x: 0, y: 0 }, [0.4, 0, nx + 2.2, 0, 3, ny], 0.98, 0.85, 0.5, fade);
+    }
+  }
+
+  /** Works out how a guest stands, and draws them. */
+  #guest(p, guest, clock) {
+    const at = guest.at(clock), look = this.art.look(guest.look), thing = guest.on && !at.walking ? this.things.get(guest.on) : null;
+    const lying = !at.walking && guest.doing === 'lie' && thing, side = SIDES[at.dir] ?? SOUTH, moved = guest.last ? Math.hypot(at.x - guest.last[0], at.y - guest.last[1]) * TILE : 0;
+    guest.last = [at.x, at.y];
+    if (moved < 40) guest.walked += moved;
+    // The movement under way: walking, what they do, or standing with now and then a small one of their own.
+    const doing = at.walking ? 'walk' : guest.doing && guest.doing !== 'lie' ? guest.doing : null, move = doing && this.art.move(doing);
+    const now = `${doing} ${lying ? 1 : 0} ${at.walking ? '' : guest.since}`;
+    if (guest.was !== now) { guest.was = now; guest.from = guest.pose; guest.changed = clock; }
+    let pose = {}, facing = side;
+    if (move && doing === 'walk') pose = gaitAt(move, side, guest.walked);
+    else if (move) ({ pose, facing } = moveAt(move, side, doing.startsWith('dance:') ? clock - guest.since : Math.max(0, clock - guest.changed), guest.from) ?? { pose: {}, facing: side });
+    const dancing = doing?.startsWith('dance:');
+    if (!dancing && !lying && !guest.act && clock > guest.idle) {
+      const small = ['breathe', 'breathe', 'look round', ...(doing ? [] : ['shift weight'])];
+      guest.act = { name: small[Math.floor(Math.random() * small.length)], time: clock };
+      guest.idle = clock + 50 + Math.random() * 90;
+    }
+    if (guest.act) {
+      const act = this.art.move(guest.act.name), age = clock - guest.act.time;
+      if (act) {
+        const length = lengthOf(act), upper = Boolean(doing), shown = moveAt(act, facing, Math.min(age, length - 0.001), pose);
+        if (age > length + BLEND) guest.act = null;
+        else pose = between(pose, shown.pose, age > length ? 1 - (age - length) / BLEND : 1, upper);
+      } else if (age > 20) guest.act = null;
+    }
+    const fresh = Math.min(1, (clock - guest.changed) / BLEND);
+    if (fresh < 1) pose = between(guest.from, pose, fresh * fresh * (3 - 2 * fresh));
+    guest.pose = pose;
+    const [high, ahead] = thing && guest.doing === 'sit' ? SEATS[thing.kind] ?? [5, 1] : [0, 0], settle = Math.min(1, (clock - guest.changed) / 3);
+    guest.lift += (high - guest.lift) * Math.max(settle * 0.4, settle === 1);
+    guest.ahead += (ahead / TILE - guest.ahead) * Math.max(settle * 0.4, settle === 1);
+    const dir = at.dir, [sx, sy] = project(at.x + (DX[dir] ?? 0) * guest.ahead, at.y + (DY[dir] ?? 0) * guest.ahead);
+    guest.seen = [sx, sy + guest.lift];
+    if (!look) return;
+    let middle = [1, 0, sx + (pose.x ?? 0), 0, 1, sy + FEET + guest.lift + (pose.y ?? 0)];
+    if (lying) {
+      // On their back along the bed, the head at its far end.
+      const [hx, hy] = project(at.x - (DX[dir] ?? 0) * 0.62, at.y - (DY[dir] ?? 0) * 0.62), [fx, fy] = project(at.x, at.y), turn = Math.atan2(hx - fx, hy - fy), c = Math.cos(turn), s = Math.sin(turn);
+      middle = [c, s, hx, -s, c, hy + 15];
+      guest.seen = [hx, hy + 6];
+    } else if (!thing) p.piece(p.soft, [0.42, 0, sx - 10 + (pose.x ?? 0), 0, 0.24, sy - 6], 0, 0, 0, 1 - Math.min(0.6, (pose.hop ?? 0) / 20));
+    const acting = guest.act && !['breathe', 'look round', 'shift weight'].includes(guest.act.name), held = look.held && !(move?.free && dancing) ? look.held : null;
+    const over = held && acting && (facing === NORTH || facing === WEST), sight = over ? (facing === NORTH ? SOUTH : EAST) : facing, hold = held?.holds[sight];
+    const parts = work(pose, facing, { hem: look.hem, wide: look.wide, holds: hold ? { r: over ? [-hold[0], hold[1]] : hold } : {}, over: over ? 'r' : null, level: held ? 'r' : null, grip: move?.grip ?? 1, wrist: move?.wrist ?? null });
+    const whole = both(parts.body, middle), bright = this.chosen === guest.id ? 1.12 : 1;
+    for (const [piece, shade] of LAYERS[facing]) {
+      const picture = piece.endsWith('held') ? (piece === 'r_held' ? held?.sprite : null) : look.pieces[piece];
+      if (!picture) continue;
+      const m = both(parts[piece], whole), half = picture.width / 2, lx = piece === 'r_held' ? held.x + picture.width / 2 - 16 - half : -half, ly = piece === 'r_held' ? held.y - 16 : -picture.height / 2, tint = Math.min(1, shade * bright);
+      p.piece(picture.dirs[piece === 'r_held' ? sight : facing], [m[0], m[1], m[2] + m[0] * lx + m[1] * ly, m[3], m[4], m[5] + m[3] * lx + m[4] * ly], tint, tint, tint);
+    }
+  }
+
+  /** Draws the room as it is at this moment. */
+  draw(now = performance.now()) {
+    const p = this.painter, clock = this.clock(now), plan = this.plan;
+    p.begin([18, 30, 36], this.camera);
+    if (plan) {
+      this.#shell(p, plan);
+      if (this.mark) {
+        const age = (now - this.mark.time) / 500;
+        if (age < 1) this.#flat(this.mark.x - 0.42 + age * 0.1, this.mark.y - 0.42 + age * 0.1, 0.84 - age * 0.2, 0.84 - age * 0.2, [1, 0.97, 0.88], 0.5 * (1 - age));
+        else this.mark = null;
+      }
+      const order = [];
+      for (const thing of this.things.values()) {
+        const [x, y] = project(thing.x, thing.y);
+        if (!['bed'].includes(thing.kind)) p.piece(p.soft, [0.8, 0, x - 19, 0, 0.5, y - 12], 0, 0, 0, 0.8);
+        if (thing !== this.ghost?.thing) order.push([thing.x + thing.y, () => this.#thing(p, thing, clock, thing.id === this.picked ? [1, 0.9, 0.6] : undefined)]);
+      }
+      for (const guest of this.guests.values()) {
+        const at = guest.at(clock), on = guest.on && !at.walking && this.things.get(guest.on);
+        // Whoever sits with their back to the viewer is behind the back of the chair. A stool has none.
+        guest.depth = at.x + at.y + (on ? (guest.doing === 'sit' && on.kind !== 'bar_stool' && on.dir & (NORTH | EAST) ? 0.01 : -0.01) : -0.02);
+        order.push([guest.depth, () => this.#guest(p, guest, clock)]);
+      }
+      order.sort((a, b) => b[0] - a[0]);
+      for (const [, show] of order) show();
+      for (const thing of this.things.values()) if (thing.on && GLOWS[thing.kind]) {
+        const [x, y] = project(thing.x, thing.y, GLOWS[thing.kind]);
+        p.piece(p.glow, [2.4, 0, x - 57, 0, 1.9, y - 45], 1, 0.76, 0.42, 0.2, true);
+      }
+      if (this.ghost) {
+        const { thing, x, y, dir, fits } = this.ghost, color = fits ? [0.45, 0.85, 0.6] : [0.95, 0.4, 0.35];
+        for (const [tx, ty] of this.tiles(thing, x, y, dir)) this.#flat(tx - 0.46, ty - 0.46, 0.92, 0.92, color, 0.45);
+        this.#thing(p, { ...thing, x, y, dir }, clock, fits ? [0.85, 1, 0.88] : [1, 0.6, 0.55], 0.85);
+      }
+    }
+    p.end();
+  }
+}

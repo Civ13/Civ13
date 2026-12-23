@@ -27,8 +27,11 @@ var/global/datum/hotel/hotel = null
 	/// Guest id = /datum/hotel_guest.
 	var/list/guests = list()
 	var/next_guest = 1
-	/// Look id = what the page needs to draw it (hotel_looks.dm).
+	/// Everything somebody wears as text = the id of that look, and look id = what the page needs to draw it (hotel_looks.dm).
 	var/list/looks = list()
+	var/list/drawn = list()
+	/// Guests whose look waits to be drawn.
+	var/list/to_draw = list()
 	/// Wears the clothes and holds the poses the page asks for.
 	var/mob/living/human/model = null
 
