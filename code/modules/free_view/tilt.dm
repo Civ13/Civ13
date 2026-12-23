@@ -124,12 +124,13 @@
 /proc/tilt_light(turf/T)
 	var/atom/movable/lighting_overlay/O = T.lighting_overlay
 	var/list/M = O ? O.color : null
-	if (!islist(M) || M.len < 15)
+	var/plain = T.plain_daylight()
+	if (!plain && (!islist(M) || M.len < 15))
 		return "#ffffff"
-	var/red = (M[1] + M[5] + M[9] + M[13]) / 4
-	var/green = (M[2] + M[6] + M[10] + M[14]) / 4
-	var/blue = (M[3] + M[7] + M[11] + M[15]) / 4
-	if (daylight_on_client())
+	var/red = plain ? 0 : (M[1] + M[5] + M[9] + M[13]) / 4
+	var/green = plain ? 0 : (M[2] + M[6] + M[10] + M[14]) / 4
+	var/blue = plain ? 0 : (M[3] + M[7] + M[11] + M[15]) / 4
+	if (plain || daylight_on_client())
 		var/day = daylight_lum(T.get_window_coeff())
 		var/list/sun = sun_daylight_tint()
 		red += sun ? day * sun[1] : day

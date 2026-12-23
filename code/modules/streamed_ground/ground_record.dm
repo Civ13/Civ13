@@ -1,20 +1,23 @@
 // What a square of streamed ground (streamed_ground.dm) keeps on disk: only the
 // tiles that differ from what the seed makes there, each whole.
 //
-//   <folder>/map.json              version, width, height, seed
+//   <folder>/map.json              version, map, ground source, width, height, seed
 //   <folder>/<cx / 32>/<cx>_<cy>.json   {"v": 1, "tiles": {"<number>": tile}}
 //
-// A tile is {"t": turf type, "v": its changed fields, "m": [everything on it]}.
+// A tile is {"t": turf type, "f": the flooring laid on it when that is not its
+// type's own ("" for none), "v": its changed fields, "m": [everything on it]}.
 // Things are the records a ship's deck cargo travels as (region_travel_generic.dm).
 //
 // A square holding something that cannot be written this way (a person, a
-// vehicle in parts) is held in memory instead: nothing is ever dropped.
+// vehicle in parts) is held in memory instead: nothing is ever dropped. When it
+// is written down without being unloaded, people are left out, and only the tiles
+// under other such things keep the record they had.
 
 #define GROUND_RECORD_VERSION 1
 
 /// Fields of a turf that its place, its light or the running world work out again.
 var/global/list/ground_turf_skip = null
-/// Turf type -> field -> the type's own value, for the fields worth keeping.
+/// Turf type, with a + for a floor with something laid on it -> field -> the type's own value, for the fields worth keeping.
 var/global/list/ground_turf_defaults = list()
 
 /// Returns the fields of turf T's type worth keeping, each with the type's own value.
@@ -43,10 +46,11 @@ var/global/list/ground_turf_defaults = list()
 /// Returns turf T's changed fields as key -> plain value, or null.
 /proc/ground_turf_changes(turf/T)
 	. = null
-	var/list/defaults = ground_turf_defaults[T.type]
+	var/kind = (istype(T, /turf/floor) && T:flooring) ? "[T.type]+" : T.type
+	var/list/defaults = ground_turf_defaults[kind]
 	if (!defaults)
 		defaults = ground_turf_fields(T)
-		ground_turf_defaults[T.type] = defaults
+		ground_turf_defaults[kind] = defaults
 	var/list/now = T.vars
 	for (var/key in defaults)
 		var/value = now[key]
@@ -57,6 +61,13 @@ var/global/list/ground_turf_defaults = list()
 		if (!.)
 			. = list()
 		.[key] = value
+
+/// Returns the type of the flooring on turf T when it is not the one its type comes with, "" when that one was taken up, or null.
+/proc/ground_turf_laid(turf/T)
+	if (!istype(T, /turf/floor))
+		return null
+	var/turf/floor/F = T
+	return F.flooring?.type == F.initial_flooring ? null : "[F.flooring?.type]"
 
 /// Returns TRUE when turf T, of the type the seed makes there, has nothing worth writing down: only the pattern its making picked.
 /proc/ground_turf_fresh(list/changes)
@@ -69,15 +80,20 @@ var/global/list/ground_turf_defaults = list()
 /proc/ground_ignores(atom/movable/AM)
 	return region_travel_ignorable(AM) || istype(AM, /obj/map_metadata)
 
-/// Returns the record of one tile, or null when something on it cannot be written.
-/datum/streamed_ground/proc/tile_record(turf/T)
+/// Returns the record of one tile, or null when something on it cannot be written. With without_people set, people are left out of it.
+/datum/streamed_ground/proc/tile_record(turf/T, without_people = FALSE)
 	var/list/record = list("t" = "[T.type]")
+	var/laid = ground_turf_laid(T)
+	if (!isnull(laid))
+		record["f"] = laid
 	var/list/changes = ground_turf_changes(T)
 	if (changes)
 		record["v"] = changes
 	var/list/things = null
 	for (var/atom/movable/AM as anything in T.contents) // any storey
 		if (ground_ignores(AM) || AM.loc != T || QDELETED(AM))
+			continue
+		if (without_people && ismob(AM) && !region_travel_generic_type_ok(AM.type, REGION_TRAVEL_ROOT_GROUND))
 			continue
 		var/list/thing = region_travel_generic_capture(AM, 0, null, null, REGION_TRAVEL_ROOT_GROUND)
 		if (!thing)
@@ -96,10 +112,12 @@ var/global/list/ground_turf_defaults = list()
 /// Returns one text that stays the same while tile T does, or null when nothing is on it or it cannot be written.
 /datum/streamed_ground/proc/tile_print(turf/T, list/record = null)
 	if (!record)
-		record = tile_record(T)
+		record = tile_record(T, TRUE)
 	if (!record)
 		return null
 	var/text = record["m"] ? json_encode(record["m"]) : ""
+	if (!isnull(record["f"]))
+		text += "f[record["f"]]"
 	if (record["v"] && ground_turf_compared(T))
 		text += json_encode(record["v"])
 	return length(text) > 200 ? md5(text) : (text || null)
@@ -132,9 +150,10 @@ var/global/list/ground_turf_defaults = list()
 	var/index = 0
 	for (var/turf/T as anything in block(S.left(), S.bottom(), z, S.left() + GROUND_SQUARE - 1, S.bottom() + GROUND_SQUARE - 1, z))
 		index++
-		if (T.type != source.turf_path(T.x, T.y))
+		var/laid = ground_turf_laid(T)
+		if (T.type != source.turf_path(T.x, T.y) || !isnull(laid))
 			var/list/record = S.saved["[index]"]
-			if (!record || record["t"] != "[T.type]")
+			if (!record || record["t"] != "[T.type]" || record["f"] != laid)
 				return FALSE
 	return TRUE
 
@@ -156,29 +175,34 @@ var/global/list/ground_turf_defaults = list()
 				return FALSE
 	return TRUE
 
-/// Reads tile index of S into tiles, unless it is still what the seed makes there. Returns FALSE when it cannot be written.
-/datum/streamed_ground/proc/read_tile(datum/ground_square/S, turf/T, index, list/tiles, list/seen)
-	var/list/record = tile_record(T)
+/// Reads tile index of S into tiles, unless it is still what the seed makes there. When it cannot be written it returns FALSE if S is leaving, and otherwise keeps the record it had.
+/datum/streamed_ground/proc/read_tile(datum/ground_square/S, turf/T, index, list/tiles, list/seen, leaving)
+	var/list/record = tile_record(T, !leaving)
 	if (!record)
 		S.held = "contents of tile [T.x],[T.y]"
-		return FALSE
+		if (leaving)
+			return FALSE
 	for (var/atom/movable/AM as anything in T.contents) // any storey
 		if (!ground_ignores(AM))
 			seen[AM] = index
 	var/key = "[index]"
-	if (S.saved[key] || !tile_fresh(S, T, index, record))
+	if (!record)
+		if (S.saved[key])
+			tiles[key] = S.saved[key]
+	else if (S.saved[key] || !tile_fresh(S, T, index, record))
 		tiles[key] = record
 	return TRUE
 
-/// Writes down what changed on S, if anything did. Returns FALSE when something on it cannot be written.
-/// With leaving set, it also gives up, unwritten, when a visitor comes near before it is done.
+/// Writes down what changed on S, if anything did. Returns FALSE when the disk refuses it.
+/// With leaving set, it also gives up, unwritten, when something on it cannot be written or a visitor comes near before it is done.
 /datum/streamed_ground/proc/write_square(datum/ground_square/S, leaving = FALSE)
 	S.checked_at = world.time
 	var/began_at = S.wanted_at
 	if (square_untouched(S))
 		S.held = null
 		return TRUE
-	if (!can_leave(S))
+	S.held = null
+	if (leaving && !can_leave(S))
 		return FALSE
 	var/x0 = S.left()
 	var/y0 = S.bottom()
@@ -194,7 +218,7 @@ var/global/list/ground_turf_defaults = list()
 			source.turn_to(S)
 		if (T.lighting_overlay)
 			unlight_tile(T)
-		if (!read_tile(S, T, ++index, tiles, seen))
+		if (!read_tile(S, T, ++index, tiles, seen, leaving))
 			return FALSE
 	// Something may have moved while it was read: those tiles are read again, all in one go.
 	source.turn_to(S)
@@ -213,7 +237,7 @@ var/global/list/ground_turf_defaults = list()
 			moved["[index]"] = T
 	for (var/key in moved)
 		tiles -= key
-		if (!read_tile(S, moved[key], text2num(key), tiles, seen))
+		if (!read_tile(S, moved[key], text2num(key), tiles, seen, leaving))
 			return FALSE
 	if (leaving && S.wanted_at > began_at)
 		return FALSE
@@ -234,11 +258,12 @@ var/global/list/ground_turf_defaults = list()
 		log_game("Streamed ground: square [S.cx],[S.cy] could not be written; it stays in memory.")
 		return FALSE
 	fdel("[path].new")
-	S.saved = tiles
+	// Read back from the text: the records share lists with the things they were taken from, which go on changing.
+	S.saved = json_decode(text)["tiles"]
 	written++
 	return TRUE
 
-/// Writes down every loaded square without unloading any. Returns how many could not be written.
+/// Writes down every loaded square, without unloading any, and the homes. Returns how many files the disk refused.
 /datum/streamed_ground/proc/write_all()
 	. = 0
 	for (var/key in squares)
@@ -249,6 +274,8 @@ var/global/list/ground_turf_defaults = list()
 		if (!write_square(S))
 			.++
 		S.hurry = FALSE
+	if (homes_retry_at && !write_homes())
+		.++
 
 /datum/streamed_ground/proc/square_file(cx, cy)
 	return "[folder][round(cx / 32)]/[cx]_[cy].json"
@@ -273,8 +300,12 @@ var/global/list/ground_turf_defaults = list()
 		fcopy(path, "[path].bad")
 	return list()
 
-/// Puts a record's fields back on turf T.
+/// Puts a record's flooring and fields back on turf T.
 /datum/streamed_ground/proc/restore_turf(turf/T, list/record)
+	if (!isnull(record["f"]) && istype(T, /turf/floor))
+		var/turf/floor/F = T
+		var/laid = text2path(record["f"])
+		F.flooring = laid ? get_flooring_data(laid) : null
 	var/list/fields = record["v"]
 	for (var/key in fields)
 		region_travel_generic_set(T, key, fields[key])
@@ -286,10 +317,11 @@ var/global/list/ground_turf_defaults = list()
 	for (var/list/thing in record["m"])
 		var/atom/movable/AM = region_travel_make_record(thing, T)
 		if (AM)
+			S.things++
 			restore_plain(AM, thing)
 		else
 			log_game("Streamed ground: [thing["t"]] at [T.x],[T.y] could not be made again.")
-	if (record["v"])
+	if (record["v"] || !isnull(record["f"]))
 		T.update_icon()
 
 /// Sets the fields the record leaves out, because they held what their type gives them, back to that: making AM again may have picked others at random.
@@ -308,20 +340,20 @@ var/global/list/ground_turf_defaults = list()
 		if (value != plain[key] && !(key in written) && (isnum(value) || istext(value) || isnull(value)))
 			now[key] = plain[key]
 
-/// Reads the map's seed and size, or writes them on the first start. Returns FALSE when the saved map is another size.
-/datum/streamed_ground/proc/read_map_record()
+/// Reads the map's seed, or writes it down with what the map is on the first start. Returns FALSE when the saved ground is another map's.
+/datum/streamed_ground/proc/read_map_record(source_path)
 	var/path = "[folder]map.json"
 	if (!fexists(path))
 		if (!seed)
 			seed = rand(1, 16777215)
-		return text2file(json_encode(list("v" = GROUND_RECORD_VERSION, "width" = width, "height" = height, "seed" = num2text(seed, 9))), path)
+		return text2file(json_encode(list("v" = GROUND_RECORD_VERSION, "map" = "[map.type]", "source" = "[source_path]", "width" = width, "height" = height, "seed" = num2text(seed, 9))), path)
 	var/list/data
 	try
 		data = json_decode(file2text(path))
 	catch
 		data = null
-	if (!islist(data) || data["v"] != GROUND_RECORD_VERSION || data["width"] != width || data["height"] != height || !text2num(data["seed"]))
-		world.log << "Streamed ground: [path] is not a record of a [width] x [height] map. Nothing was started or changed."
+	if (!islist(data) || data["v"] != GROUND_RECORD_VERSION || data["map"] != "[map.type]" || data["source"] != "[source_path]" || data["width"] != width || data["height"] != height || !text2num(data["seed"]))
+		world.log << "Streamed ground: [path] is not the record of a [width] x [height] [map.type] made by [source_path]. Nothing was started or changed."
 		return FALSE
 	seed = text2num(data["seed"])
 	return TRUE

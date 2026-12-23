@@ -18,8 +18,10 @@
 /datum/streamed_ground
 	/// Name -> /datum/ground_home.
 	var/list/homes = list()
+	/// world.time to try writing the homes down again, or 0 when they are.
+	var/homes_retry_at = 0
 
-/// Keeps the ground from x1, y1 to x2, y2 loaded while any of people (ckeys) is online. Replaces the home of that name. Returns FALSE when it is off the map or too large.
+/// Keeps the ground from x1, y1 to x2, y2 loaded while any of people (ckeys) is online. Replaces the home of that name. Returns FALSE when it is off the map or too large. It holds from now on; write_homes() is tried again until the disk takes it.
 /datum/streamed_ground/proc/set_home(name, x1, y1, x2, y2, list/people)
 	if (!istext(name) || !length(people) || min(x1, x2) < 1 || min(y1, y2) < 1 || max(x1, x2) > width || max(y1, y2) > height)
 		return FALSE
@@ -64,9 +66,13 @@
 				var/datum/ground_square/S = squares[key]
 				if (S && !S.clearing)
 					S.wanted_at = world.time
+					// What works in a home changes it with nobody near.
+					if (S.ready && !S.prints && isnull(unprinted[S]))
+						unprinted[S] = GROUND_TOUCH_RANGE
 				else if (isnull(missing[key]))
 					missing[key] = GROUND_KEEP_RANGE
 
+/// Writes down the homes. Returns FALSE when the disk refuses; work() and write_all() then try again.
 /datum/streamed_ground/proc/write_homes()
 	var/list/data = list()
 	for (var/name in homes)
@@ -75,9 +81,12 @@
 	var/path = "[folder]homes.json"
 	fdel("[path].new")
 	if (!text2file(json_encode(data), "[path].new") || !fcopy("[path].new", path))
-		log_game("Streamed ground: [path] could not be written.")
-		return
+		log_game("Streamed ground: [path] could not be written; it is tried again in a minute.")
+		homes_retry_at = world.time + 1 MINUTES
+		return FALSE
 	fdel("[path].new")
+	homes_retry_at = 0
+	return TRUE
 
 /datum/streamed_ground/proc/read_homes()
 	var/path = "[folder]homes.json"

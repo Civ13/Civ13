@@ -230,8 +230,118 @@ var/global/datum/ground_probe/ground_probe = new
 	lost.forceMove(locate(500, 700, 1))
 	sleep(2)
 	check(isturf(lost.loc) && !G.is_filler(lost.loc) && G.square_at(500, 700)?.ready, "a thing put on unloaded ground brings the ground at once ([lost.loc?.type])")
-	check(G.is_filler(locate(900, 900, 1)) && !step(new /mob/living/simple_animal/chicken(locate(500, 701, 1)), 0), "far ground stays filler")
+	check(G.unload_now(500, 700) && G.square_at(500, 700) == null, "its ground unloads")
+	G.require(500, 700)
+	check(locate(/obj/item/weapon/paper) in locate(500, 700, 1), "and it is there again afterwards, though nobody came near")
+	// The last loaded tile before filler.
+	var/x = 500
+	while (!G.is_filler(locate(x + 1, 701, 1)))
+		x++
+	var/turf/edge = locate(x, 701, 1)
+	for (var/obj/O in edge)
+		qdel(O)
+	var/mob/living/simple_animal/chicken/hen = new(edge)
+	check(!step(hen, EAST) && hen.loc == edge && G.is_filler(get_step(edge, EAST)), "nothing walks onto unloaded ground ([hen.x] from [x])")
 	empty()
+
+/// Unloads the square of x, y at once.
+/datum/streamed_ground/proc/unload_now(x, y)
+	while (busy)
+		sleep(world.tick_lag)
+	busy = TRUE
+	. = unload_square(square_at(x, y))
+	busy = FALSE
+
+/// What must not be lost: laid floors, things that go on changing, ground people stand on, and what a full disk refuses.
+/datum/ground_probe/proc/kept()
+	var/datum/streamed_ground/G = streamed_ground
+	// Every square here is loaded and unloaded by hand.
+	while (G.busy)
+		sleep(world.tick_lag)
+	G.busy = TRUE
+	G.load_square(10, 10, TRUE)
+	var/datum/ground_square/S = G.square_at(330, 330)
+	var/list/bare = list()
+	for (var/turf/floor/grass/P in block(S.left(), S.bottom(), 1, S.left() + 31, S.bottom() + 31, 1))
+		if (!P.contents.len)
+			bare += P
+	check(bare.len > 10, "there is bare grass to work on ([bare.len])")
+
+	// Nobody was near: only the flooring tells.
+	var/turf/floor/F = bare[1]
+	var/turf/floor/taken_up = bare[2]
+	F.set_flooring(get_flooring_data(/decl/flooring/wood))
+	taken_up.make_plating()
+	check(G.unload_square(S) && G.written == 1, "a laid floor is written down ([G.written])")
+	G.load_square(10, 10, TRUE)
+	S = G.square_at(330, 330)
+	F = locate(F.x, F.y, 1)
+	taken_up = locate(taken_up.x, taken_up.y, 1)
+	check(istype(F.flooring, /decl/flooring/wood) && F.icon == F.flooring.icon, "and comes back ([F.flooring?.type], [F.icon])")
+	check(!taken_up.flooring, "and one taken up stays up ([taken_up.flooring?.type])")
+
+	// A thing whose list grows after it was written down.
+	var/obj/item/weapon/paper/P = new(bare[3])
+	var/data = "0"
+	while (length(data) < 32 * 32)
+		data += data
+	check(drawing_add(P, list("w" = 32, "h" = 32, "palette" = "#000000", "data" = data, "title" = "one")), "a drawing is made")
+	G.print_square(S)
+	S.prints -= "[(P.y - S.bottom()) * GROUND_SQUARE + P.x - S.left() + 1]"
+	G.write_square(S)
+	drawing_add(P, list("w" = 32, "h" = 32, "palette" = "#000000", "data" = data, "title" = "two"))
+	G.write_square(S)
+	check(findtext(file2text(G.square_file(10, 10)), "\"two\""), "a drawing added later is written down too")
+
+	// Someone stands on the same square, and something that cannot be written on another tile, when the world stops.
+	var/mob/living/human/H = new(bare[4])
+	var/obj/item/weapon/storage/backpack/bag = new(bare[4])
+	bag.name = "bag underfoot"
+	check(!G.can_leave(S), "a person holds the square")
+	check(!G.write_all(), "the disk took everything")
+	var/list/saved = json_decode(file2text(G.square_file(10, 10)))["tiles"]
+	check(findtext(json_encode(saved), "bag underfoot"), "and what lies under a person")
+	check(!findtext(json_encode(saved), "/mob/living/human"), "but not the person")
+	check(!G.unload_square(S) && H.loc == bare[4], "who still keeps the square loaded")
+
+	// The disk refuses.
+	var/folder = G.folder
+	text2file("a file, not a folder", "blocked")
+	G.folder = "blocked/"
+	bag.name = "bag renamed"
+	check(G.set_home("late", 320, 320, 330, 330, list("someone")) && G.homes_retry_at, "a home the disk refused waits to be written")
+	check(G.write_all() == 2, "a refused square and the homes are reported")
+	G.folder = folder
+	check(!G.write_all() && !G.homes_retry_at, "and both are written once the disk takes them")
+	check(findtext(file2text(G.square_file(10, 10)), "bag renamed") && findtext(file2text("[folder]homes.json"), "late"), "as they are now")
+	qdel(H)
+
+	// Something arrives while its ground is half made.
+	G.load_square(20, 20, TRUE)
+	var/datum/ground_square/half = G.square_at(650, 650)
+	var/whole = G.count_things(half)
+	check(half.things == whole, "what the making put there is counted ([half.things] of [whole])")
+	check(G.unload_square(half), "it unloads")
+	while (world.tick_usage < GROUND_TICK_SHARE + 5)
+		G.source.turn_to(half)
+	spawn(0)
+		G.load_square(20, 20)
+	sleep(0)
+	half = G.square_at(650, 650)
+	check(half && !half.ready && half.rows < GROUND_SQUARE, "a load is under way ([half?.rows] rows)")
+	var/obj/item/weapon/paper/lost = new(null)
+	lost.forceMove(locate(650, half.bottom() + 31, 1))
+	check(half.ready && !G.is_filler(lost.loc), "the rest of it stands at once")
+	check(G.count_things(half) == whole + 1 && half.things == whole, "with nothing made twice ([G.count_things(half)] of [whole + 1])")
+	sleep(10)
+	check(G.square_at(650, 650) == half && G.count_things(half) == whole + 1, "and the loader leaves it so")
+	G.load_square(20, 20)
+	check(G.square_at(650, 650) == half, "a square that stands is not made again")
+
+	// Another map does not take over this one's ground.
+	check(G.read_map_record(G.source.type), "the map knows its own record")
+	check(!G.read_map_record(/datum/ground_source), "another source's ground is refused")
+	G.busy = FALSE
 
 /// Light across the edge of a square.
 /datum/ground_probe/proc/light()

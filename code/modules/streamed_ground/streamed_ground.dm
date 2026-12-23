@@ -38,7 +38,10 @@ var/global/ground_placing = FALSE
 	var/checked_at = 0
 	/// Tile number as text -> what the seed put on that tile, as one text (ground_record.dm). Null until someone comes close enough to change it.
 	var/list/prints
-	/// How many things it held when it was made.
+	/// Rows of tiles that are in place, and tiles whose recorded things are back.
+	var/rows = 0
+	var/restored = 0
+	/// How many things its making put on it.
 	var/things = 0
 	/// Lamps on it, while it is being made.
 	var/list/lamps
@@ -110,7 +113,7 @@ var/global/ground_placing = FALSE
 	if (!ispath(source_path, /datum/ground_source) || width < world.maxx || height < world.maxy)
 		log_game("Streamed ground: a map of [new_width] x [new_height] made by [source_path || "nothing"] cannot start.")
 		return FALSE
-	if (!read_map_record())
+	if (!read_map_record(source_path))
 		return FALSE
 	source = new source_path(seed, width, height)
 	var/filler = world.turf
@@ -213,6 +216,8 @@ var/global/ground_placing = FALSE
 	busy = TRUE
 	try
 		follow_daylight()
+		if (homes_retry_at && world.time > homes_retry_at)
+			write_homes()
 		var/until = world.time + 1 SECOND
 		var/round = 0
 		do
@@ -290,18 +295,17 @@ var/global/ground_placing = FALSE
 		if (S && S.hurry)
 			return
 
-/// Makes sure the ground under and next to x, y stands before anything is put there. Never sleeps.
+/// Makes the ground under and next to x, y stand now, whatever the loader was doing. Never sleeps.
 /datum/streamed_ground/proc/require(x, y)
 	for (var/near_x in list(max(1, x - GROUND_HURRY_RANGE), min(width, x + GROUND_HURRY_RANGE)))
 		for (var/near_y in list(max(1, y - GROUND_HURRY_RANGE), min(height, y + GROUND_HURRY_RANGE)))
 			var/cx = round((near_x - 1) / GROUND_SQUARE)
 			var/cy = round((near_y - 1) / GROUND_SQUARE)
 			var/datum/ground_square/S = squares["[cx],[cy]"]
-			if (!S || S.clearing)
-				load_square(cx, cy, TRUE)
-			else
+			if (S?.ready)
 				S.wanted_at = world.time
-				S.hurry = !S.ready
+			else
+				load_square(cx, cy, TRUE)
 
 // ---------------------------------------------------------------- loading
 
@@ -314,21 +318,39 @@ var/global/ground_placing = FALSE
 	pause(S)
 	S.began = TICK_USAGE_REAL
 
-/// Loads square cx, cy. With urgent set it does so within this tick.
+/// Loads square cx, cy, or what is left of it when it is being loaded already. With urgent set it does so within this tick.
 /datum/streamed_ground/proc/load_square(cx, cy, urgent = FALSE)
 	var/key = "[cx],[cy]"
-	var/datum/ground_square/S = new(cx, cy)
+	var/datum/ground_square/S = squares[key]
+	if (S?.ready)
+		return
+	if (!S || S.clearing)
+		// Replaces a square that was being cleared: its rows are made again.
+		S = new(cx, cy)
+		S.checked_at = world.time
+		S.saved = read_square(S)
+		squares[key] = S
 	S.hurry = urgent
 	S.wanted_at = world.time
-	S.checked_at = world.time
-	// Replaces a square that was being cleared: its rows are made again.
-	squares[key] = S
 	S.began = TICK_USAGE_REAL
-	S.saved = read_square(S)
+	if (!make_square(S))
+		return
+	S.ready = TRUE
+	S.hurry = FALSE
+	loads++
+	if (urgent)
+		urgent_loads++
+	longest = max(longest, TICK_USAGE_REAL - S.began)
+	load_ms += (S.spent + TICK_USAGE_REAL - S.began) * world.tick_lag
+
+/// Puts in place what S still lacks. Returns FALSE when someone who could not wait (require()) finished it meanwhile.
+/datum/streamed_ground/proc/make_square(datum/ground_square/S)
 	var/x0 = S.left()
 	var/y0 = S.bottom()
 	var/rng = rand(1, 16777215)
-	for (var/y = y0 to y0 + GROUND_SQUARE - 1)
+	while (S.rows < GROUND_SQUARE)
+		var/y = y0 + S.rows
+		S.rows++
 		source.turn_to(S)
 		// The same seed gives the same ground, whatever its things pick at random as they are made.
 		rand_seed(ground_hash(seed, x0, y, 1))
@@ -344,19 +366,18 @@ var/global/ground_placing = FALSE
 		rng = (rng * 13 + 7) % 16777213
 		rand_seed(rng)
 		breathe(S)
+		if (S.ready)
+			return FALSE
 	draw_floors(S)
+	if (S.ready)
+		return FALSE
 	light_square(S)
-	for (var/index in S.saved)
-		restore_things(S, text2num(index))
+	while (S.restored < S.saved.len)
+		restore_things(S, text2num(S.saved[++S.restored]))
 		breathe(S)
-	S.things = count_things(S)
-	S.ready = TRUE
-	S.hurry = FALSE
-	loads++
-	if (urgent)
-		urgent_loads++
-	longest = max(longest, TICK_USAGE_REAL - S.began)
-	load_ms += (S.spent + TICK_USAGE_REAL - S.began) * world.tick_lag
+		if (S.ready)
+			return FALSE
+	return TRUE
 
 /// Makes the tile at x, y with its area and what the seed puts on it. A tile with a record gets its things later.
 /datum/streamed_ground/proc/place_tile(datum/ground_square/S, x, y)
@@ -365,6 +386,10 @@ var/global/ground_placing = FALSE
 	var/path = record ? text2path(record["t"]) : null
 	if (!path)
 		path = source.turf_path(x, y)
+	// Something put here before its ground was is not the seed's doing: it counts as a change.
+	for (var/atom/movable/AM as anything in T.contents) // any storey
+		if (!ground_ignores(AM))
+			S.things--
 	T = new path(T)
 	var/area/A = source.area_at(x, y)
 	if (T.loc != A)
@@ -375,6 +400,8 @@ var/global/ground_placing = FALSE
 	else
 		source.furnish(T)
 	for (var/atom/movable/AM as anything in T) // any storey
+		if (!ground_ignores(AM))
+			S.things++
 		if (AM.light_sources)
 			if (!S.lamps)
 				S.lamps = list()
@@ -393,6 +420,8 @@ var/global/ground_placing = FALSE
 			kinds += T ? T.type : world.turf
 	for (var/y = 1 to across - 2)
 		breathe(S)
+		if (S.ready)
+			return
 		for (var/x = 1 to across - 2)
 			var/turf/floor/F = locate(x0 + x, y0 + y, z)
 			if (!istype(F) || !F.flooring)
@@ -400,7 +429,7 @@ var/global/ground_placing = FALSE
 			// Among its own kind a floor has no edges, and its constructor drew all there is to it.
 			var/at = y * across + x + 1
 			var/kind = F.type
-			if (F.decals || F.weather_snow || !isnull(F.broken) || !isnull(F.burnt) || F.radiation > 15 \
+			if (F.flooring.type != F.initial_flooring || F.decals || F.weather_snow || !isnull(F.broken) || !isnull(F.burnt) || F.radiation > 15 \
 				|| kinds[at - 1] != kind || kinds[at + 1] != kind || kinds[at - across] != kind || kinds[at + across] != kind \
 				|| kinds[at - across - 1] != kind || kinds[at - across + 1] != kind || kinds[at + across - 1] != kind || kinds[at + across + 1] != kind)
 				F.update_icon()

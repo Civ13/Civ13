@@ -10,6 +10,7 @@ This compiles the game with `open_country.dmm` and `probe.dm` and runs these par
 | --- | --- |
 | `untouched` | ground loads around a visitor, unloads after them, comes back the same and writes nothing |
 | `changed` | walls, things and stacks people changed come back; plain ground is not written |
+| `kept` | laid floors, things that go on changing, ground under people at a restart, a disk that refuses, an arrival on half-made ground and another map's record |
 | `person` | a square with a person on it stays |
 | `light` | lamps shine across squares, players can see the light, and nothing is left behind |
 | `homes` | a home loads while someone who lives there is online; warm ground stays longer |

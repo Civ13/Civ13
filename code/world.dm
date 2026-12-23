@@ -287,12 +287,16 @@ var/world_is_open = TRUE
 				to_chat(world, "[SPAN_DANGER("Rebooting!")] [SPAN_NOTICE("Reconnect from the BYOND pager in a minute or two.")]")
 
 		sleep(sleeptime) // I think this is needed so C << link() doesn't fail
+		// Streamed ground is kept nowhere else, so the world stays up until the disk has taken it.
+		while(streamed_ground?.write_all())
+			log_game("Reboot waits: streamed ground could not be written.")
+			message_admins("Reboot waits: streamed ground could not be written. Check the disk; it is tried again in a minute.")
+			sleep(600)
 		// sleep(0) yields too. A transaction can acquire ownership while the
 		// ordinary reboot callback is asleep; check at the shutdown boundary.
 		if(persistence_restart.busy || persistence_restart.startup_hold) return
 		if (processScheduler) // just in case
 			processScheduler.stop() // will be started again after the serverswap occurs
-		streamed_ground?.write_all()
 		player_activity.world_stopping("restart")
 		..(reason)
 

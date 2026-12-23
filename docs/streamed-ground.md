@@ -19,7 +19,11 @@ No map uses it yet. The code is in `code/modules/streamed_ground/`, its settings
   visitor is loaded in one go.
 - Changes are kept. When a square is unloaded, and every 10 minutes, the tiles that differ from what the seed
   makes there are written to `map_saves/ground/`. A square holding something that cannot be written (a
-  person, a vehicle in parts) stays in memory.
+  person, a vehicle in parts) stays in memory. The 10 minute record and the one at a restart leave people out,
+  and a tile under anything else that cannot be written keeps the record it had.
+- A restart waits, and tells the admins, while the disk refuses a square or the homes.
+- `map_saves/ground/map.json` names the map and its ground source. Another map, source or size does not start on
+  that folder: move it away first.
 
 ## Setting up a map
 
@@ -44,8 +48,8 @@ server restarts, and slows down later loading. Pick a turf type instead.
 | Call | Use |
 | --- | --- |
 | `streamed_ground.is_filler(T)` | nothing may be put on such a tile |
-| `streamed_ground.require(x, y)` | make sure the ground there stands before moving something to it; never sleeps |
-| `streamed_ground.set_home(name, x1, y1, x2, y2, people)` | a safehouse, at most 96 tiles a side: loaded while any of these ckeys is online, wherever they are |
+| `streamed_ground.require(x, y)` | make the ground there stand now, before moving something to it; never sleeps |
+| `streamed_ground.set_home(name, x1, y1, x2, y2, people)` | a safehouse, at most 96 tiles a side: loaded while any of these ckeys is online, wherever they are. It holds at once; a write the disk refuses is tried again every minute |
 | `streamed_ground.drop_home(name)` | forget it |
 | `streamed_ground.heat_at(x, y)` | how much people have been there lately (halves every 10 minutes) |
 | `streamed_ground.hottest_near(x, y, reach)` | where a horde should head |
