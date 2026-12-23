@@ -23,6 +23,13 @@
 			return TRUE
 	return FALSE
 
+/// Returns which fires cook in this pot, and names a lit fire beside it that does not.
+/obj/structure/pot/proc/meal_heat_hint()
+	. = "It needs a lit campfire, fire pit, stove or oven within one tile. A campfire or fire pit keeps burning, but a stove or oven goes out after each firing."
+	for (var/obj/structure/S in range(1, src))
+		if ((istype(S, /obj/structure/brazier) || istype(S, /obj/structure/heatsource)) && S.vars["on"] && !storey_out_of_reach(src, S))
+			return "\The [S] beside it can't heat a pot this big. [.]"
+
 // Only substantial, intact ingredients count. Duplicate vegetables add food,
 // but never a second variety. No arbitrary chemical mixture earns meal quality.
 /// Returns the meal the pot's contents make, or null.
@@ -82,6 +89,9 @@
 
 /// Starts cooking a meal in the pot for H. Returns FALSE when it is not ready.
 /obj/structure/pot/proc/cook_meal(mob/living/human/H)
+	if (!meal_cooking && meal_recipe() && !meal_heat())
+		to_chat(H, SPAN_WARNING("\The [src] isn't being heated. [meal_heat_hint()]"))
+		return FALSE
 	if (meal_cooking || !meal_ready(H))
 		to_chat(H, "Fill the pot with water, add potato or corn and carrot, cabbage or tomato, and light a fire beside it. Ingredients must fit, be substantial and not rotten.")
 		return FALSE
