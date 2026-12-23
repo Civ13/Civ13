@@ -99,6 +99,9 @@
 /mob/living/simple_animal/proc/npc_tile_step_moved(atom/from, from_step_x = 0, from_step_y = 0)
 	if (!isturf(from) || !isturf(loc) || from == loc || from.z != z)
 		return
+	// Carried by a craft's own move, not a step of its own (human_tile_moved).
+	if (craft_carrying())
+		return
 	// The engine files a body whose bounds start off its tile (a mammoth's, a
 	// tyrannosaur's) under the tile where the bounds start, and keeps it at minus
 	// that start: there it stands on whole tiles too.

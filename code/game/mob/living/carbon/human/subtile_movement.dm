@@ -449,6 +449,11 @@ var/global/list/human_tile_slides_pending = null
 		return
 	if (!isturf(old_loc) || !isturf(loc) || old_loc.z != z || get_dist(old_loc, loc) != 1)
 		return
+	// Carried a tile by a craft's own move (craft_rigid_cargo, rigid_move.dm): she is
+	// drawn by her shared offset, not a step, and a slide here drew her crew off the
+	// deck for a frame at each tile she crossed (all modes video, Deep Crew boat).
+	if (craft_carrying())
+		return
 	// One step reported twice (Move, then knockback_drawn after a forceMove) slid
 	// it twice: drawn a tile back for a picture (all modes video trace). A slide
 	// to this tile started this tick already draws it.

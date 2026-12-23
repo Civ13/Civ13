@@ -49,6 +49,8 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   furniture lie on the raised ones and fade by half way.
 - Tables, beds, sofas, benches, boxes (lockers, machines), railings and ropes have a shape made from their own icon
   (`tilt_solid_types()`), so they turn with the ground. A structure defined elsewhere asks for one with `tilt_shape`.
+- Sofas (`sofas.dm`) close only at the ends of a row, where the pieces with an arm have a solid one. A new sofa is listed in
+  `tilt_sofa_kinds()` with the rows and columns of its picture that show its seat, back and arm.
 - Lockers, vending machines, fridges, water coolers, bar shelves and other things with one picture, of their front, turn their
   back to the wall they stand at, and a row of them faces one way (`stand_way()`). Boxes have a plain back, but
   crates look the same from behind and racks are open on both sides. A new model with a front and no directions is listed in

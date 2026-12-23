@@ -39,6 +39,7 @@
 #define TILT_SHAPE_OWN 10 // the faces that its tilt_faces() lists
 #define TILT_SHAPE_DOOR 11 // one upright face along the wall it is in, while no raised wall shows it
 #define TILT_DOOR 42 // pixels a door is tall
+#define TILT_SEAT_UP 9 // pixels from the floor to a seat
 // How a turned view draws a thing (way_drawn()).
 #define FREE_VIEW_LIES 1
 #define FREE_VIEW_STANDS 2
