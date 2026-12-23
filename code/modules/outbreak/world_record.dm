@@ -17,6 +17,8 @@
 
 /datum/outbreak
 	var/folder = "map_saves/outbreak/"
+	var/datum/outbreak_settings/settings
+	var/datum/outbreak_dead/dead
 	/// ground_minute() of its first morning.
 	var/began_at
 	var/next_write = 0
@@ -29,26 +31,26 @@
 	if (isnull(began_at))
 		began_at = ground_minute()
 	next_write = world.time + OUTBREAK_WRITE_EVERY
-	world_read(record || list())
+	settings = new
+	settings.read(record?["settings"])
+	dead = new(src)
+	dead.read(record?["dead"])
 
 /// Returns how many game days have passed since the world began, with fractions.
 /datum/outbreak/proc/days()
 	return (ground_minute() - began_at) / GROUND_DAY_MINUTES
 
-/// Hook: takes back what world_written() added. record is empty for a new world.
-/datum/outbreak/proc/world_read(list/record)
-	return
-
-/// Hook: adds what a system keeps to record.
-/datum/outbreak/proc/world_written(list/record)
-	return
+/// Returns how many of the dead there are now, as a share of what the seed says.
+/datum/outbreak/proc/dead_share()
+	return settings.numbers
 
 /// Writes the world's record. Returns TRUE when the disk took it.
 /datum/outbreak/proc/write_world()
 	next_write = world.time + OUTBREAK_WRITE_EVERY
-	var/list/record = list("began" = began_at)
-	world_written(record)
-	return write_record("[folder]world.json", record)
+	return write_record("[folder]world.json", list(
+		"began" = began_at,
+		"settings" = settings.record(),
+		"dead" = dead.record()))
 
 /// Writes record to path. The new file is whole before the old one is touched. Returns TRUE when the disk took it.
 /datum/outbreak/proc/write_record(path, list/record)
@@ -83,6 +85,8 @@
 /// One pass of the world's own work, every second.
 /datum/outbreak/proc/work()
 	watch_people()
+	dead.work()
+	work_infection()
 	if (world.time > next_write)
 		write_world()
 

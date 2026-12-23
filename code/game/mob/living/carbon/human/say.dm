@@ -56,6 +56,7 @@
 	else
 		spoke = ..(normal_message, alt_name = alt_name, alt_message = normal_message_without_html, animal = animalistic, howl = FALSE, original_message = message_without_html)
 	pending_introduction = null
+	outbreak_noise(src, dd_hassuffix(message_without_html, "!!") ? 20 : (dd_hassuffix(message_without_html, "!") ? 12 : 5))
 
 	for (var/mob/living/simple_animal/complex_animal/dog/D in view(7, src))
 		D.hear_command(message_without_html, src)

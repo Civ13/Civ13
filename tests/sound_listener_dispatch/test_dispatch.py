@@ -56,6 +56,7 @@ def execute(source_text, source, players, excluded=(), distance=1, footstep_stor
         'get_turf': get_turf, 'get_dist': lambda mob, turf: distance if turf is not None else 99,
         'echofiends_hear': lambda *args: events.append(('echo',)),
         'agent_hear_sound': lambda *args: events.append(('agent',)),
+        'outbreak_sound': lambda *args: None,
         'isnull': lambda value: value is None, 'length': len, 'loft_pieces': loft_pieces, 'aloft_any': lambda: aloft,
         'storey_of': lambda listener: getattr(listener, 'storey', 0),
         'storey_footstep_barriers': lambda source, origin, listener, storey: footstep_barriers.get(storey, 0),

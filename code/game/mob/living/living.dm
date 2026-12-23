@@ -829,6 +829,10 @@ default behaviour is:
 	forceMove(T)
 	knockback_drawn(old_loc)
 
+/// Hook: a vehicle carrying this body crossed a tile of dx, dy pixels this tick (vehicle_offset.dm). Nothing by default.
+/mob/living/proc/vehicle_carry_crossed(dx, dy)
+	return
+
 /// Draws a knockback from old_loc; bodies that slide their steps override it.
 /mob/living/proc/knockback_drawn(atom/old_loc)
 	return
