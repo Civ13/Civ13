@@ -103,6 +103,13 @@ class DiscordWatchSource(unittest.TestCase):
         rates = [int(re.search(r"#define %s (\d+)" % name, source).group(1)) for name, source in (("DISCORD_WATCH_RATE", WATCH), ("AGENT_CONTROL_RATE_PLAY", CONTROL))]
         self.assertLess(*rates)
 
+    def test_the_light_follows_the_time_of_day(self):
+        view = (AGENT / "agent_view.dm").read_text(encoding="utf-8")
+        self.assertIn("for (var/obj/screen/plane_master/light_mask/P in .)\n\t\tP.backdrop(M)", view.split("/proc/agent_view_masters_for(", 1)[1].split("\n/", 1)[0])
+        self.assertIn("in agent_view_masters_for(M)", view)
+        self.assertIn("in agent_view_masters_for(H)", WATCH)
+        self.assertIn('out["light"] = 1', WATCH)
+
     def test_the_page_stands_up_what_the_game_does(self):
         # The page knows the shapes by their numbers (code/__defines/free_view.dm).
         page = (ROOT / "tools/discord_activity/public/tilt.js").read_text(encoding="utf-8")

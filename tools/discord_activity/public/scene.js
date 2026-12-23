@@ -11,7 +11,11 @@ const STEP_MS = 60; // how long a thing that moved is seen moving when the world
 const MIDDLE = 24; // on a tilted screen the character stands this much under the middle, since walls reach up
 const LEAVE_MS = 400; // tiles that scrolled out are kept until the view has caught up
 const BLENDS = { 0: 1, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5 }; // 1 overlay, 2 add, 3 subtract, 4 multiply, 5 inset
+/** The plane of the light: what is drawn there darkens what is under it. */
+export const LIGHT = 4;
 const alphaMatrix = alpha => alpha === 255 || alpha == null ? null : [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, alpha / 255, 0, 0, 0, 0];
+/** The colours and the see-through of an appearance; a matrix has its alpha in it already. */
+const tint = a => Array.isArray(a.color) ? colorMatrix(a.color) || null : composeMatrix(colorMatrix(a.color) || null, alphaMatrix(a.alpha));
 
 /** A place that moves: it goes from where it is seen to where it is told over `ms`. */
 class Place {
@@ -68,6 +72,7 @@ export class Scene {
     this.z = z;
     this.region = frame.region;
     this.plane_masters = frame.plane_masters ?? [];
+    this.lit = !!frame.light; // a land that isn't updated yet tells the light of when it started
     if (!frame.delta) this.cells.clear(); // a land that isn't updated yet sends every tile each time
     for (const key of frame.gone ?? []) {
       const cell = this.cells.get(key);
@@ -108,7 +113,7 @@ export class Scene {
     this.masters = new Map();
     for (const { appearance } of frame.plane_masters ?? []) {
       const a = this.appearances[appearance - 1];
-      if (a && (a.invisibility ?? 0) <= frame.see_invisible) this.masters.set(a.plane, { matrix: composeMatrix(colorMatrix(a.color) || null, alphaMatrix(a.alpha)), blend: BLENDS[a.blend_mode || 1] ?? 1 });
+      if (a && (a.invisibility ?? 0) <= frame.see_invisible) this.masters.set(a.plane, { matrix: tint(a), blend: BLENDS[a.blend_mode || 1] ?? 1 });
     }
     this.see = frame.see_invisible;
     if (this.places.size > 4000) this.#forget();
@@ -142,7 +147,7 @@ export class Scene {
       const a = this.appearances[number - 1];
       if (!a) return;
       const flags = a.appearance_flags || 0, plane = parent && a.plane === FLOAT_PLANE ? parent.plane : a.plane, layer = parent && a.layer < 0 ? parent.layer : a.layer;
-      const own = composeMatrix(colorMatrix(a.color) || null, alphaMatrix(a.alpha));
+      const own = tint(a);
       const ox = (a.pixel_x || 0) + (a.pixel_w || 0), oy = (a.pixel_y || 0) + (a.pixel_z || 0);
       const sprite = a.icon ? this.sprites.get(`${a.icon}\n${a.icon_state}`) : null, w = sprite?.width ?? TILE, h = sprite?.height ?? TILE, t = a.transform;
       // A transform turns the picture about its middle.
@@ -156,7 +161,7 @@ export class Scene {
       };
       if (!node.group && flags & KEEP_TOGETHER && (a.overlays.length || a.underlays.length)) node.group = { plane, layer, blend: node.blend, inset: false };
       for (const u of a.underlays) { const n = out.length; walk(u, node); for (const d of out.slice(n)) d.under = true; }
-      if (sprite) {
+      if (sprite && (plane !== LIGHT || this.lit)) {
         if (node.group && node.blend === 5) node.group.inset = true;
         out.push({ ...node, sprite, width: w, height: h });
       }
@@ -220,6 +225,7 @@ export class Scene {
     if (!how && !item.lift) return;
     const { y } = item.thing, foot = item.place ? Math.min(item.place.y, item.place.fromY) + 16 : y * TILE + 16;
     for (const one of items) {
+      if (one.draw.plane === LIGHT) continue; // light stays on the ground
       one.up = how === 'up' ? FOOT + item.lift : how === 'top' ? TOP : item.lift;
       one.flat = how !== 'up';
       if (wall) Object.assign(one, { up: item.lift, deep: y * TILE - 1, tall: wall[5] ? DOOR / TILE : 1 }); // a door or window in the face of its wall

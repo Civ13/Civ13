@@ -19626,6 +19626,7 @@
 ":agent_verb_reach": ["mob/living/M, atom/T", "Returns TRUE when M is close enough to use verbs on T: held, carried or adjacent."],
 ":agent_view_dump": ["atom/center, radius, list/extra_screen, no_hud = FALSE, datum/agent_view_dump/D = null", "Builds a dump of everything M can see within radius, for agent clients to render."],
 ":agent_view_masters": ["", "Returns the cached list of plane master types used when dumping a view, building it on first use."],
+":agent_view_masters_for": ["mob/M", "Returns the plane masters as M's screen has them now: the light mask takes the time of day, and their eyes in the dark."],
 ":agent_walk_costs": ["mob/living/human/H", "Applies the hunger, thirst, stamina and warmth costs of a step to H according to their movement mode."],
 ":agent_walk_refusal": ["mob/living/M, d, turf/n", "Returns a text explaining why M cannot step in direction d to turf n, or null if it can."],
 ":agent_window_href_query": ["href", "Returns the query part of href with any leading question mark removed, or null if href is not text."],
