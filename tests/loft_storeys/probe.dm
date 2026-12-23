@@ -192,6 +192,13 @@ var/loft_storeys_probe_hit_damage = 0
 	// Walking the loft: across, into the wall, off the edge.
 	loft_storeys_probe_assert(ann.loft_step(EAST) && ann.loc == locate(11, 11, 1) && ann.loft_floor == loft_at(ann.loc), "walk_across")
 	loft_storeys_probe_assert(ann.loft_tread == tread && tread.loc == ann.loc && tread.dir == EAST, "shadow_follows_the_walker")
+	// Drawn through a depth image, the walker has a render target, and nothing else may have one of that name.
+	ann.creature_depth_hide()
+	tread.refresh(TRUE)
+	loft_storeys_probe_assert(ann.render_target && copytext(tread.render_target, 1, 2) == "*" && tread.render_target != ann.render_target, "figure_is_not_the_source_of_the_walker")
+	ann.creature_depth_show()
+	tread.refresh(TRUE)
+	loft_storeys_probe_assert(!tread.render_target, "figure_draws_itself_again")
 	loft_storeys_probe_assert(ann.loft_step(NORTH) && ann.loc == locate(11, 12, 1), "walk_north")
 	loft_storeys_probe_assert(tread.loc == locate(11, 12, 1), "shadow_follows_again")
 	loft_storeys_probe_assert(!ann.loft_step(EAST) && ann.loc == locate(11, 12, 1), "wall_blocks")

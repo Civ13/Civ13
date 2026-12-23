@@ -165,9 +165,9 @@
 		leaving[I] = piece
 		fade_to(I, piece_fades(piece, was, cut) ? 0 : 255, TRUE)
 
-/// Returns whether a raised piece comes or goes with a storey when its tile is cut from cut instead of was. The foot of a cut wall is part of the whole one, and shows at once.
+/// Returns whether a raised piece comes or goes with a storey when its tile is cut from cut instead of was. The foot of a cut wall is part of the whole one, and shows at once. One with a place of its own is part of a lift's car (riding.dm).
 /datum/free_view/proc/piece_fades(list/piece, was, cut)
-	return !tips && !isnull(was) && was != cut && piece[6] >= min(was, cut) && (piece[2] == "top" || piece[2] == "laid" || piece[4] >= TILT_STOREY - TILT_DOOR)
+	return !tips && !isnull(was) && was != cut && piece[6] >= min(was, cut) && (piece.len > 9 || piece[2] == "top" || piece[2] == "laid" || piece[4] >= TILT_STOREY - TILT_DOOR)
 
 /// Takes off the player what has faded away.
 /datum/free_view/proc/fades_sweep()

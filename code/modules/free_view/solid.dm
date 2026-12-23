@@ -79,6 +79,7 @@
 		/turf/floor/trench = TILT_SHAPE_PIT,
 		/obj/structure/railing = TILT_SHAPE_EDGE,
 		/obj/structure/simple_door = TILT_SHAPE_DOOR,
+		/obj/structure/lift_platform = TILT_SHAPE_LIFT,
 		/obj/structure/barricade/velvet_rope = TILT_SHAPE_FACE,
 		/obj/structure/grille = TILT_SHAPE_FACE,
 		/obj/structure/curtain = TILT_SHAPE_FACE,
@@ -484,6 +485,8 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 			. += car_pieces(A, seen, lift, storey)
 		if (TILT_SHAPE_DOOR)
 			. += door_pieces(A, seen, lift, storey)
+		if (TILT_SHAPE_LIFT)
+			. += lift_pieces(A, seen, lift, storey)
 		if (TILT_SHAPE_FACE, TILT_SHAPE_EDGE)
 			var/way = A.dir
 			if (shape == TILT_SHAPE_FACE)
@@ -703,6 +706,8 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 		key += ",[door_in_wall(A)],[door_way(A)]"
 	if (istype(A, /obj/structure/closet/crate/dumbwaiter))
 		key += shaft_key(A)
+	if (shape == TILT_SHAPE_LIFT)
+		key += ",[storey_of(A)],[!!lift_ride_of(A)]"
 	if ((shape == TILT_SHAPE_TABLE || shape == TILT_SHAPE_FACE || shape == TILT_SHAPE_BOX || shape == TILT_SHAPE_SOFA) && had && looks % 3 && findtext(had[SOLID_REC_KEY], key, 1, length(key) + 1))
 		key = had[SOLID_REC_KEY]
 	else if (shape == TILT_SHAPE_TABLE || shape == TILT_SHAPE_FACE)

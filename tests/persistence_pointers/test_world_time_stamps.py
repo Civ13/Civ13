@@ -63,6 +63,7 @@ REVIEWED = {
     'edge_hang_until': 'declared var/tmp on humans (gap_jump.dm), so never saved',
     'resource_stamina_until': 'declared var/tmp on humans (weighted_stamina.dm), so never saved',
     'npc_loft_moved_at': 'declared var/tmp on hostile human NPCs (storey_npcs.dm), so never saved',
+    'storey_rests_at': 'declared var/tmp on lifts (storey_lifts.dm), so never saved; a loaded car is at rest',
     'npc_storey_failed_at': 'declared var/tmp on hostile human NPCs (storey_npcs.dm), so never saved',
     'decay_since': 'declared var/tmp on food (food.dm), so never saved; New() starts it at world.time',
     'decay_temp_at': 'declared var/tmp on food (food_temperature.dm), so never saved; a reload measures again',

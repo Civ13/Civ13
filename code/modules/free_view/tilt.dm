@@ -357,12 +357,18 @@
 		run_raised(leaving[I], angles, each, sets)
 	draw_covers(angles, each)
 
+/// Runs the raised pieces of floor A, which has just begun to ride (riding.dm).
+/datum/free_view/proc/raised_rides(atom/movable/A, list/angles, each)
+	for (var/list/piece in raised[A.loc]?[TILT_REC_PIECES])
+		var/image/I = piece[1]
+		if (I.loc == A)
+			run_raised(piece, angles, each, list())
+
 /// Works out what is cut away for the player on these tiles. A look does so before it goes over the things there: those on an upper floor are shown or left out with that floor. Returns TRUE when the leg in hand was laid out anew for it.
 /datum/free_view/proc/look_cut(list/tiles, bearing)
 	if (!reader)
 		reader = new /datum/side_view(null, null)
-	var/mob/M = owner.mob
-	var/storey = max(0, storey_of(M))
+	var/storey = own_storey()
 	if (storey != view_storey)
 		view_storey = storey
 		draw()
@@ -390,6 +396,8 @@
 	hall_look(in_hall && !storey ? min(view_ceiling - 1, TILT_HALL_STOREYS) : 0)
 	if (hall_top)
 		hall_hide(tiles)
+	if (. && owner.mob.storey_climb)
+		ride_passes()
 
 /// Brings the raised pieces in line with the walls, floors and roofs around the player.
 /datum/free_view/proc/look_raised(list/tiles, reach, list/angles, each)
@@ -912,7 +920,7 @@
 		var/alone = istype(opening, /obj/structure/simple_door) && !door_in_wall(opening) // such a door stands by itself (door_pieces())
 		// A wall, door or window fills its tile, and would have the floor over its foot.
 		if (s && floors["[s]"] && !walls["[s]"] && (!opening || alone))
-			. += list(floor_piece(T, floors["[s]"], up, s))
+			. += istype(floors["[s]"], /obj/structure/loft/lift_car) ? lift_pieces(floors["[s]"], NORTH | SOUTH | EAST | WEST, up, s) : list(floor_piece(T, floors["[s]"], up, s))
 		var/atom/wall = walls["[s]"] || (opening && wall_along(T, s)) || opening
 		var/stub = s == cut
 		var/tall = stub ? TILT_STUB : TILT_STOREY
@@ -937,6 +945,9 @@
 			var/inside = style && outer && outer.location == AREA_INSIDE
 			. += list(raised_piece(hung, stub ? null : opening, side_view_blend(inside ? style[4] : colour, "#000000", side == "front" ? 0.1 : 0.3), side, up, tall, TILT_FACE, s, FALSE, faced, inside ? style[3] : texture))
 		. += list(raised_piece(hung, null, side_view_blend(colour, "#000000", 0.4), "top", up + tall, 0, TILT_TOP, s, !s && !lintel, opening ? get_turf(wall) : null)) // over a window the top is as light as the wall beside it, not as the room
+	var/obj/structure/loft/lift_car/car = T == centre ? ride_floor() : null
+	if (car && car.storey > round(cut))
+		. += lift_pieces(car, NORTH | SOUTH | EAST | WEST, car.storey * TILT_STOREY, car.storey) // the player is on it, under the floor it has left
 	if (roof && cut > top + 1 && !roof_in_wall(T, parts))
 		. += list(roof_top(T, roof, top))
 

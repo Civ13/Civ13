@@ -181,6 +181,14 @@
 /datum/storey_climb/proc/view_left(later = 0)
 	return (max(0, from_storey) - max(0, to_storey)) * TILT_STOREY * height_left(later)
 
+/// Returns the storey the body is on now, for the server.
+/datum/storey_climb/proc/stands_on()
+	return to_storey
+
+/// Returns the storey a player on it is shown in a tilted view.
+/datum/storey_climb/proc/seen_from()
+	return stands_on()
+
 /// Returns how opaque the body is and how far a flat map shows it up or down, as list(list(deciseconds from the start, share of its own opacity, pixels up), ...). out, in_: only one of the two, when it is not seen before or after.
 /datum/storey_climb/proc/fade_keys(out = TRUE, in_ = TRUE)
 	var/sign = to_storey > from_storey ? 1 : -1

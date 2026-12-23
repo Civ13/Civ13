@@ -249,6 +249,9 @@
 		// Across a hall to its galleries, in a tilted view (free_view/tilt.dm).
 		if (galleries_seen())
 			see_invisible = max(see_invisible, storey_hide_level(galleries_seen()))
+		// Up in a lift past a storey, in a tilted view (free_view/riding.dm).
+		if (storey_climb && lift_passes() > 0)
+			see_invisible = max(see_invisible, storey_hide_level(lift_passes()))
 
 /mob/living/proc/update_dead_sight()
 	sight |= SEE_TURFS

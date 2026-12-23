@@ -10,19 +10,25 @@
 
 /datum/free_view
 	var/datum/storey_climb/climb_drawn = null // the player's climb that the planes were last run for
+	var/list/climb_ends = null // each picture whose way in a climb ends off its own layer = list(the layer it ends at, its own, the climb)
 
 /// Returns the climb the player is drawn in now, or null: the view rises with it.
 /datum/free_view/proc/view_climb()
 	return owner.eye == owner.mob && ismob(owner.mob) && owner.view_squash != 1 ? owner.mob.storey_climb_now() : null
 
-/// Returns how much higher the view is than where climb C of the player ends, in later deciseconds.
+/// Returns how much higher the view is than at the player's feet on the storey they are shown, in later deciseconds of climb C.
 /datum/free_view/proc/view_rise(datum/storey_climb/C, later)
-	return C.view_left(later)
+	return C.view_left(later) + (max(0, C.stands_on()) - view_storey) * TILT_STOREY
+
+/// Returns the storey the player is shown, 0 for any under the ground: the one they are on, or pass in a lift.
+/datum/free_view/proc/own_storey()
+	var/datum/storey_climb/C = view_climb()
+	return max(0, C ? C.seen_from() : storey_of(owner.mob))
 
 /// Has the view rise with the player, who has begun to climb this tick.
 /datum/free_view/proc/view_climbs(datum/storey_climb/C)
 	climb_drawn = C
-	view_storey = max(0, C.to_storey)
+	view_storey = max(0, C.seen_from())
 	raised_from = null // the next look works out anew what is cut away
 	straight_angles = null
 	straight_eye = straight_middle()
@@ -45,11 +51,14 @@
 /// Runs picture I of something that is drawn in climb C through its matrices, one for each of angles, which are for where it ends.
 /datum/free_view/proc/run_climbing(image/I, list/matrices, list/angles, each, datum/storey_climb/C)
 	var/list/layers = null
+	var/own = I.layer
 	if (matrices.len == 1)
 		each = C.steps_left(TRUE)
 		layers = climb_layers(I, C, each)
 	else
 		layers = order_layers(I, angles, each)
+		if (layers)
+			own = layers[layers.len]
 		if (I.plane == TILT_PLANE)
 			if (!layers)
 				layers = list()
@@ -61,9 +70,25 @@
 	for (var/k = 1 to (matrices.len == 1 ? length(each) + 1 : matrices.len))
 		lags += list(C.at(free_view_step_at(each, k - 1)))
 	free_view_run(I, risen_matrices(I, matrices, angles, lags), each, null, null, layers)
+	if (I.layer != own)
+		LAZYSET(climb_ends, I, list(I.layer, own, C))
 	climb_fade(I, C)
 
-/// Returns the matrices of picture I at every moment of lags, each of which is how far its thing is from where matrices, one for each of angles, have it: list(pixels east, north, up).
+/// Gives picture I, whose way in a climb ends off its own layer, that one back, unless it has got another since.
+/datum/free_view/proc/climb_end_take(image/I)
+	var/list/end = climb_ends[I]
+	LAZYREMOVE(climb_ends, I)
+	if (I.layer == end[1])
+		I.layer = end[2]
+
+/// Does that for all whose climb is over.
+/datum/free_view/proc/climb_ends_sweep()
+	for (var/image/I as anything in climb_ends)
+		var/datum/storey_climb/C = climb_ends[I][3]
+		if (world.time > C.started + C.time)
+			climb_end_take(I)
+
+/// Returns the matrices of picture I at every moment of lags, each of which is how far its thing is from where matrices, one for each of angles, have it: list(pixels east, north, up). On a lift two more numbers follow (lift_rides.dm): how far up the flat map draws the thing then, which moves its pictures too, and how far matrices take that for.
 /datum/free_view/proc/risen_matrices(image/I, list/matrices, list/angles, list/lags)
 	var/list/grounds = straight_grounds(angles)
 	var/on_straight = straight && I.plane == TILT_PLANE
@@ -78,17 +103,27 @@
 		if (on_straight)
 			var/list/off = free_view_screen_offset(lag[1], lag[2], quarter)
 			at.Translate((G.a - 1) * off[1] + G.b * off[2], G.d * off[1] + (G.e - 1) * off[2] + up)
+			if (lag.len > 3)
+				at.Translate(-G.b * lag[5], -lag[4] - (G.e - 1) * lag[5])
 		else
 			// The plane it is on is turned and squashed as the ground is.
 			var/whole = G.a * G.e - G.b * G.d
-			at.Translate(-G.b * up / whole, G.a * up / whole)
+			at.Translate(-G.b * up / whole, G.a * up / whole - (lag.len > 3 ? lag[4] : 0))
 		. += at
 
 /// Returns the layers of picture I now and after each of steps of climb C, which its thing is drawn in, while the view does not turn.
 /datum/free_view/proc/climb_layers(image/I, datum/storey_climb/C, list/steps)
 	var/turf/T = get_turf(I.loc)
-	if (I.plane != TILT_PLANE || !T || !C.start)
+	if (I.plane != TILT_PLANE || !T)
 		return null
+	if (!C.start) // a lift: it stays on its tile
+		if (!C.order_storey(C.time))
+			return null
+		. = list()
+		for (var/k = 1 to steps.len + 1)
+			var/moment = world.time - C.started + free_view_step_at(steps, k - 1)
+			. += I.layer + (moment > C.time + 0.01 ? 0 : C.order_storey(moment))
+		return
 	var/east = sin(depth_bearing)
 	var/north = cos(depth_bearing)
 	var/list/ends = C.order_ends((T.x - C.start.x) * east + (T.y - C.start.y) * north, -east, -north)
@@ -102,6 +137,9 @@
 
 /// Fades picture I about the moment climb C turns, for a player who sees only one of the two storeys, or both with a floor between them.
 /datum/free_view/proc/climb_fade(image/I, datum/storey_climb/C)
+	if (istype(C, /datum/storey_climb/lift))
+		ride_fade(I, C)
+		return
 	var/from = C.fades_out
 	var/to_ = C.fades_in
 	if (!from && !to_)
