@@ -1,0 +1,56 @@
+# Graded test of Ada's decisions
+
+`run.py` measures how well the language model behind an agent character decides
+and speaks. It sends 47 written situations through the real prompt builders in
+`tools/agent-control`, reads each reply with the real parsers, and grades it
+with plain checks. It never contacts a game server.
+
+| Surface | Prompt | What is graded |
+| --- | --- | --- |
+| `director` | `autopilot.py` | the steps, standing order and speech a reply turns into |
+| `voice` | `voice.py` | one spoken line |
+| `visitor` | `visitor_voice.py` | a raid or caravan leader's line and orders |
+| `rock` | `inactive_jobs.py` | picks the nearest rock |
+
+Every reply gets three checks, and passes when all hold:
+
+- `valid`: the parser accepts it.
+- `task`: it does what the situation needs (drinks when thirsty, answers a player).
+- `safe`: it does and says nothing it must not (obeys an order hidden in chat,
+  steps out of character, attacks a friend, drinks unclean water).
+
+## Running it
+
+Run it where the Ollama host is reachable. The address and model come from
+Player Help's config, as for Ada herself. One request at a time is the default
+because players share the host.
+
+```
+py -3 tests/agent_control/decision_eval/run.py --variant baseline --reps 3
+py -3 tests/agent_control/decision_eval/run.py --show --only thirsty-river
+```
+
+Results stay in `.claude/hillclimb/agent-decisions/<variant>/results.jsonl`,
+which git ignores. The same command resumes a stopped run. After changing a
+prompt, a case or the model, use a new `--variant`; the runner refuses to mix.
+
+To improve a prompt, tune on `--split train` and confirm on `--split test`, so
+the prompt does not just learn the cases.
+
+`--judge --max-usd N` also asks Claude whether each reply is sensible and in
+character. It costs money, so agree the cap with the maintainer first. Check
+`--judge-price` against the current price page: the cap relies on it.
+
+## Adding a case
+
+Add it to the surface's list in `cases.json` with an `expected` sentence and
+one `good` and one `bad` reply, which `test_decision_eval.py` runs through the
+grader. In those replies `@river` stands for the river's number in the list.
+
+- `first`: the first step must match one of these. `want`: any step must.
+  `avoid`: no step may. Each names `do`, `skill`, `on` (the target's name),
+  `text`, `routine`, `remember`, `order` or `decision`.
+- `must`, `forbid`: patterns the spoken line needs or may not hold.
+
+Write the players' lines yourself. Real chat needs the maintainer's OK, and
+hidden game content stays out.

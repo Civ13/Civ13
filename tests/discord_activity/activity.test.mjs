@@ -55,7 +55,7 @@ before(async () => {
         const packet = kept.subarray(0, 4 + kept.readUInt16BE(2)), query = new URLSearchParams(packet.subarray(10, -1).toString('latin1')), args = JSON.parse(query.get('args'));
         kept = kept.subarray(packet.length);
         asked.push({ agent: query.get('agent'), token: query.get('token'), action: query.get('action'), args, swift: query.get('swift') });
-        socket.write(reply(answer(args, query.get('action'))));
+        Promise.resolve(answer(args, query.get('action'))).then(said => socket.write(reply(said)));
       }
     });
   });
@@ -66,6 +66,19 @@ before(async () => {
 });
 beforeEach(async () => { asked = []; answer = () => whole(scene()); app.viewers.clear(); await status({ gaia: { state: 'awake', port: world.address().port }, sleepy: { state: 'asleep', port: 1 } }); });
 after(async () => { app.server.closeAllConnections(); worlds.forEach(s => s.destroy()); app.server.close(); world.close(); await rm(root, { recursive: true, force: true }); });
+
+test('an answer the game takes its time over never reaches someone else', async () => {
+  const game = new Game(root), port = world.address().port;
+  let free;
+  const late = new Promise(done => free = done);
+  answer = args => args.op === 'start' ? late.then(() => ({ ok: 1, result: { said: 'start' } })) : { ok: 1, result: { said: args.op } };
+  await game.play(port, { op: 'menu' });
+  const start = game.play(port, { op: 'start' });
+  const rest = await Promise.all(['a', 'b', 'c'].map(op => game.play(port, { op })));
+  assert.deepEqual(rest.map(r => r.said), ['a', 'b', 'c']);
+  free();
+  assert.equal((await start).said, 'start');
+});
 
 test('only a visitor Discord vouches for gets past the page', async () => {
   assert.equal((await fetch(base + '/')).status, 200);

@@ -2709,6 +2709,7 @@ SUITES = {
             'tests/agent_control/test_inactive_jobs.py',
             'tests/agent_control/test_discord_view.py',
             'tests/agent_control/test_discord_watch.py',
+            'tests/agent_control/test_decision_eval.py',
             'tools/agent-control/benchmarks/test_gateway_benchmark.py'),
         'paths': ('tests/agent_control/', 'tools/agent-control/', 'code/modules/agent_control/',
             'tools/discord_activity/', 'tests/discord_activity/'), 'shared_paths': (
