@@ -1,0 +1,284 @@
+// Hotel Delphine: rooms where people meet, played in the page inside Discord (tools/discord_activity, docs/hotel.md).
+//
+// A guest is a few numbers, not a mob: where they are, what they wear and what they are doing. The page draws them with
+// the game's own limbs, dances and clothes (hotel_looks.dm), and works out every movement by itself. So a room only
+// tells what changes, as numbered events that all pages in it read, and a walk is one event however long it is.
+// Nothing here runs until hotel_open() is called.
+
+/// Tenths of a second a step takes, straight and across a corner.
+#define HOTEL_STEP 5
+#define HOTEL_STEP_ACROSS 7
+/// Tenths of a second a guest stays after their page was last heard of.
+#define HOTEL_GONE 400
+#define HOTEL_SAY_LONGEST 120
+/// Lines a guest may say in so many tenths of a second.
+#define HOTEL_SAY_MOST 4
+#define HOTEL_SAY_TIME 60
+/// How often a drink is sipped from, and how many sips it holds.
+#define HOTEL_SIP 90
+#define HOTEL_SIPS 4
+
+/// The hotel, or null while it is closed.
+var/global/datum/hotel/hotel = null
+
+/datum/hotel
+	/// Room id = /datum/hotel_room.
+	var/list/rooms = list()
+	/// Guest id = /datum/hotel_guest.
+	var/list/guests = list()
+	var/next_guest = 1
+	/// Look id = what the page needs to draw it (hotel_looks.dm).
+	var/list/looks = list()
+	/// Wears the clothes and holds the poses the page asks for.
+	var/mob/living/human/model = null
+
+/datum/hotel_guest
+	var/id
+	/// Who plays them: a Discord user id.
+	var/player
+	var/name
+	var/datum/hotel_room/room
+	/// The tile they stand on, or are stepping onto.
+	var/x = 1
+	var/y = 1
+	var/dir = SOUTH
+	/// The tiles still ahead of them, each list(x, y), and when they reach the one they are stepping onto.
+	var/list/path = null
+	var/arrives = 0
+	/// The thing they are walking to, and the one they are using.
+	var/datum/hotel_thing/going_to = null
+	var/datum/hotel_thing/using = null
+	/// What they are doing: null for standing, or the name of a move (hotel_move()), and since when.
+	var/doing = null
+	var/since = 0
+	/// What they wear: a row of hotel_outfits(), their hair and skin, and the look made of it.
+	var/outfit = 1
+	var/hair = "Short Hair"
+	var/hair_colour = "#4a3020"
+	var/skin = 0
+	var/woman = FALSE
+	var/look
+	/// Sips left in the glass in their hand, and when the next one is.
+	var/sips = 0
+	var/next_sip = 0
+	var/heard = 0
+	/// When their last lines were said.
+	var/list/said = list()
+
+/// Opens the hotel, or returns it when it is open.
+/proc/hotel_open()
+	if (hotel)
+		return hotel
+	hotel = new
+	hotel.model = new /mob/living/human(locate(1, 1, 1))
+	for (var/id in hotel_plans())
+		hotel.rooms[id] = new /datum/hotel_room(id, hotel_plans()[id])
+	hotel.keep_going()
+	return hotel
+
+/// Closes the hotel: everybody is out.
+/proc/hotel_close()
+	if (!hotel)
+		return
+	for (var/id in hotel.guests)
+		hotel.leave(hotel.guests[id])
+	QDEL_NULL(hotel.model)
+	hotel = null
+
+/// Moves the guests on for as long as the hotel is open.
+/datum/hotel/proc/keep_going()
+	set waitfor = FALSE
+	while (hotel == src)
+		for (var/id in guests)
+			var/datum/hotel_guest/G = guests[id]
+			if (world.time > G.heard + HOTEL_GONE)
+				leave(G)
+				continue
+			G.go_on()
+		sleep(world.tick_lag)
+
+/// Returns the guest a player is, or null.
+/datum/hotel/proc/guest_of(player)
+	for (var/id in guests)
+		var/datum/hotel_guest/G = guests[id]
+		if (G.player == player)
+			return G
+	return null
+
+/// Lets a player in under a name. Returns their guest, or the reason why not as text.
+/datum/hotel/proc/enter(player, name, datum/hotel_room/room)
+	name = trim(hotel_plain_text(name, 20))
+	if (length(name) < 2)
+		return "Choose a name of 2 to 20 letters."
+	for (var/id in guests)
+		var/datum/hotel_guest/other = guests[id]
+		if (other.player != player && lowertext(other.name) == lowertext(name))
+			return "Somebody here is called that already."
+	var/datum/hotel_guest/G = guest_of(player)
+	if (!G)
+		G = new
+		G.id = "[next_guest++]"
+		G.player = player
+		G.dress_at_random()
+		guests[G.id] = G
+	G.heard = world.time
+	if (G.name != name && G.room)
+		G.room.tell("name", G.id, name)
+	G.name = name
+	G.wear()
+	if (G.room != room)
+		G.move_to(room)
+	return G
+
+/// A guest leaves the hotel.
+/datum/hotel/proc/leave(datum/hotel_guest/G)
+	G.stop()
+	G.room?.tell("out", G.id)
+	G.room?.guests -= G
+	G.room = null
+	guests -= G.id
+
+/// Returns text without markup, line breaks or odd spaces, cut to a length.
+/proc/hotel_plain_text(text, longest)
+	if (!istext(text))
+		return ""
+	var/static/regex/unwanted = null
+	if (!unwanted)
+		unwanted = regex(@"[\x00-\x1f\x7f<>]", "g")
+	return copytext_char(unwanted.Replace(text, " "), 1, longest + 1)
+
+// ---- What a guest does ----
+
+/// Goes to another room, through its door.
+/datum/hotel_guest/proc/move_to(datum/hotel_room/target)
+	stop()
+	if (room)
+		room.tell("out", id)
+		room.guests -= src
+	room = target
+	var/list/at = target.free_door()
+	x = at[1]
+	y = at[2]
+	dir = SOUTH
+	target.guests += src
+	target.tell("in", row())
+
+/// Returns what a page needs to know of this guest.
+/datum/hotel_guest/proc/row()
+	. = list("id" = id, "name" = name, "x" = x, "y" = y, "dir" = dir, "look" = look, "doing" = doing, "since" = since, "on" = using?.id, "cup" = sips > 0)
+	if (path)
+		.["path"] = list(list(x, y)) + path
+		.["at"] = arrives
+
+/// Starts something, or with null just stands.
+/datum/hotel_guest/proc/do_this(what)
+	if (doing == what && !what)
+		return
+	doing = what
+	since = world.time
+	room.tell("do", id, doing, since, x, y, dir, using?.id)
+
+/// One movement over whatever they are doing.
+/datum/hotel_guest/proc/act(name)
+	room.tell("act", id, name, world.time)
+
+/// Lets go of what they use and forgets where they were going.
+/datum/hotel_guest/proc/stop()
+	going_to = null
+	path = null
+	if (using)
+		if (using.user == src)
+			using.user = null
+		using = null
+
+/// Walks to a tile, or as near as anybody can get. Returns FALSE when there is no way.
+/datum/hotel_guest/proc/go_to(to_x, to_y, datum/hotel_thing/thing = null)
+	var/list/way = room.way(x, y, to_x, to_y, thing, src)
+	if (!way)
+		return FALSE
+	var/moving = !!path
+	stop()
+	going_to = thing
+	doing = null
+	if (!way.len)
+		if (!moving)
+			arrive()
+			return TRUE
+	// Somebody in the middle of a step finishes that first.
+	if (!moving || arrives < world.time)
+		arrives = world.time
+	path = way
+	room.tell("walk", id, list(list(x, y)) + way, arrives)
+	return TRUE
+
+/// Takes the steps that are due.
+/datum/hotel_guest/proc/go_on()
+	while (path && world.time >= arrives)
+		if (!path.len)
+			path = null
+			arrive()
+			break
+		var/list/next = path[1]
+		path.Cut(1, 2)
+		var/dx = next[1] - x
+		var/dy = next[2] - y
+		x = next[1]
+		y = next[2]
+		dir = hotel_way(dx, dy)
+		arrives += dx && dy ? HOTEL_STEP_ACROSS : HOTEL_STEP
+	if (sips > 0 && world.time >= next_sip && !path && (doing == null || doing == "sit"))
+		next_sip = world.time + HOTEL_SIP
+		act("sip")
+		if (!--sips)
+			spawn (12)
+				wear() // the glass is empty
+
+/// Returns the direction of a step.
+/proc/hotel_way(dx, dy)
+	return (dx > 0 ? EAST : (dx < 0 ? WEST : 0)) | (dy > 0 ? NORTH : (dy < 0 ? SOUTH : 0))
+
+/// The walk is over: uses the thing at its end, or stands.
+/datum/hotel_guest/proc/arrive()
+	var/datum/hotel_thing/thing = going_to
+	going_to = null
+	if (thing && !QDELETED(thing) && thing.room == room)
+		thing.used_by(src)
+	else
+		do_this(null)
+
+/// Says something to everybody in the room. Returns why not, or null.
+/datum/hotel_guest/proc/say(text)
+	text = trim(hotel_plain_text(text, HOTEL_SAY_LONGEST))
+	if (!length(text))
+		return null
+	while (said.len && said[1] < world.time - HOTEL_SAY_TIME)
+		said.Cut(1, 2)
+	if (said.len >= HOTEL_SAY_MOST)
+		return "You're talking too fast. Wait a moment."
+	said += world.time
+	room.tell("say", id, text)
+	return null
+
+/// Starts a dance from the list, or stops dancing. Returns why not, or null.
+/datum/hotel_guest/proc/dance(name)
+	if (name && !(name in hotel_dances()))
+		return "Nobody here knows that dance."
+	if (path)
+		return "Stand still first."
+	if (!name)
+		if (findtext(doing, "dance:") == 1)
+			do_this(null)
+		return null
+	if (using)
+		stop()
+	do_this("dance:[name]")
+	return null
+
+#undef HOTEL_STEP
+#undef HOTEL_STEP_ACROSS
+#undef HOTEL_GONE
+#undef HOTEL_SAY_LONGEST
+#undef HOTEL_SAY_MOST
+#undef HOTEL_SAY_TIME
+#undef HOTEL_SIP
+#undef HOTEL_SIPS
