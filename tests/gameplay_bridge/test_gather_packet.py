@@ -2,6 +2,7 @@
 import copy
 import hashlib
 import json
+import re
 from pathlib import Path
 import sys
 import tempfile
@@ -12,7 +13,7 @@ ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/"scripts/gameplay_bridge"))
 import prepare_gather as prep
 from check_gather_packet import ORDINARY,TYPED,STATE,verify_packet,verify_result,verify_results,verify_sockets
-from gather_context import CLIENT_FILES,isolate_client_new,project
+from gather_context import CLIENT_FILES,PINNED_BUILD,isolate_client_new,project
 
 
 def external():
@@ -24,7 +25,7 @@ def result(profile):
     names=sorted(ORDINARY|(TYPED if profile=="enabled" else set()))
     failed=prep.FAILURES.get(profile)
     if failed:names+=['typed_gather_setup',failed]
-    return {"commit":"a"*40,"profile":profile,"byond_version":516,"byond_build":1681,
+    return {"commit":"a"*40,"profile":profile,"byond_version":PINNED_BUILD[0],"byond_build":PINNED_BUILD[1],
             "dimensions":[9,9,1],"port":0,"runtime_error":False,"positive_client_acceptance":False,
             "passed":not failed,"failed_assertion":failed or "", "ordinary_state":copy.deepcopy(STATE),
             "metrics":{"ordinary_gather_ticks":30,"explicit_gather_ticks":30,"entry_ticks":0,
@@ -49,7 +50,7 @@ class GatherPacketTests(unittest.TestCase):
             self.assertEqual((h,g)!=ordinary,profile in prep.FAILURES)
         self.assertEqual((self.helper,self.grass),original)
         with self.assertRaises(ValueError):prep.variants(self.helper+'drift',self.grass,'enabled')
-        with self.assertRaises(ValueError):prep.variants(self.helper,self.grass.replace('return user && user.client','changed'),'enabled')
+        with self.assertRaises(ValueError):prep.variants(self.helper,self.grass.replace('return user && (user.client','changed'),'enabled')
 
     def test_reacquisition_and_ambient_controls_are_actual_unsafe_captures(self):
         h,_=prep.variants(self.helper,self.grass,'reacquire')
@@ -216,6 +217,10 @@ class GatherPacketTests(unittest.TestCase):
         self.assertEqual(isolate_client_new(source),'/client/Other()\n\treturn 1\n/client/Last()\n\treturn 2\n')
         for bad in ('missing entry',source+source):
             with self.assertRaises(ValueError):isolate_client_new(bad)
+        included=re.findall(r'^#include "(code[^"]+\.dm)"',(ROOT/'civ13.dme').read_text(),re.M)
+        entries=[p for p in (row.replace('\\','/') for row in included)
+                 if re.search(r'^/client/New\(',(ROOT/p).read_text(encoding='utf-8',errors='replace'),re.M)]
+        self.assertEqual(sorted(entries),sorted(CLIENT_FILES))
         for relative in CLIENT_FILES:
             result=isolate_client_new((ROOT/relative).read_text(encoding='utf-8'))
             self.assertNotIn('/client/New(',result)

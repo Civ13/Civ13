@@ -33,6 +33,8 @@ for kind, filename in [('sword', 'swords'), ('twohanded', 'twohanded')]:
     source += body
 text = (repo / 'code/game/objects/items/weapons/material/material_weapons.dm').read_text()
 source += re.search(r'^/obj/item/weapon/material/check_health[^\n]*\n(?:\t[^\n]*\n)*', text, re.M).group()
+# Upkeep skill of an Outbreak survivor; nobody in the probe is one.
+source += '/obj/item/proc/outbreak_wear(amount)\n\treturn amount\n'
 source += '/obj/item/proc/wear_unchecked(amount, cause)\n\tif (cause == WEAR_BLOW)\n\t\tamount = plating_wear(amount)\n\thealth -= amount\n'
 # Plating wear scales parry damage; an unplated item loses the full amount.
 plating = (repo / 'code/modules/1713/electroplating.dm').read_text()

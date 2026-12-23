@@ -133,7 +133,7 @@
 	wait_origin = H.loc
 	wait_site = site
 	ready_at_commit = FALSE
-	tree.attackby(axe, H)
+	H.use_by_hand(tree, axe)
 	wait_target = null
 	if (!still_authorized() || !job.current())
 		return

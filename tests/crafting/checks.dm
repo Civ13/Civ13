@@ -60,6 +60,13 @@ var/recipe_ci_files = 0
 			result += entry
 	return result
 
+/// Returns TRUE when M offers the recipe a catalog row describes.
+/proc/recipe_ci_registered(material/M, list/row)
+	for (var/datum/stack_recipe/R in recipe_ci_flatten(M.recipes))
+		if (R.title == row[2] && R.result_type == text2path(row[3]) && R.req_amount == text2num(row[4]))
+			return TRUE
+	return FALSE
+
 /proc/run_recipe_checks()
 	populate_material_list()
 	map = new /obj/map_metadata/recipe_ci
@@ -100,17 +107,32 @@ var/recipe_ci_files = 0
 			map.ordinal_age = ispath(text2path(row[3]), /obj/item/weapon/gun_mount) ? 6 : (ispath(text2path(row[3]), /obj/item/blackpowder_part/stock) ? 3 : 0)
 			if (exercise_modern_gear(text2path(row[3])) || ispath(text2path(row[3]), /obj/structure/civ_generator) || ispath(text2path(row[3]), /obj/structure/reactor_fuel_processor) || civ_telecom_crafting_skill(text2path(row[3])))
 				map.ordinal_age = 8
+			// A deployable generator has the era of the machine it unpacks into.
+			if (ispath(civ_generation_built_type(text2path(row[3])), /obj/structure/civ_generator))
+				map.ordinal_age = 8
 			// The tablet press has a calendar-year gate in addition to its era.
 			var/original_year = map.age
 			if (text2path(row[3]) == /obj/structure/chem_master/tablet_press/constructed) map.age = "1844"
+			// Subjects learned from books only stay shut without book research.
+			var/datum/research_node/book_node = get_research_node(get_recipe_node_req(row[3]))
+			if (research_node_dormant(book_node))
+				M.generate_recipes_civs(list(text2num(row[9]), text2num(row[10]), text2num(row[11])), faction, "recipe_ci")
+				if (recipe_ci_registered(M, row))
+					recipe_ci_fail(context, "book-only subject registered without book research")
+				map.persistence = TRUE
+				map.recipe_books = TRUE
+				map.ordinal_age = book_node.era_tier
 			M.generate_recipes_civs(list(text2num(row[9]), text2num(row[10]), text2num(row[11])), faction, "recipe_ci")
+			map.persistence = initial(map.persistence)
+			map.recipe_books = initial(map.recipe_books)
 			map.age = original_year
 			map.ordinal_age = 0
-			var/found = FALSE
-			for (var/datum/stack_recipe/R in recipe_ci_flatten(M.recipes))
-				if (R.title == row[2] && R.result_type == text2path(row[3]) && R.req_amount == text2num(row[4]))
-					found = TRUE
-			if (!found)
+			var/found = recipe_ci_registered(M, row)
+			// Safe house depots belong to the extraction mode, which this map is not.
+			if (text2path(row[3]) == /obj/structure/safehouse_depot)
+				if (found)
+					recipe_ci_fail(context, "registered outside the extraction mode")
+			else if (!found)
 				recipe_ci_fail(context, "not registered with requirements and special modes enabled")
 		if (!file_rows)
 			recipe_ci_fail(filename, "no active recipes were enumerated")

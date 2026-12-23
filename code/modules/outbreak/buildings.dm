@@ -172,6 +172,8 @@
 			for (var/list/place in list(list(-3, 1), list(3, -1), list(0, 3)))
 				if (rng.chance(75))
 					set_prop(x + place[1], y + place[2], /obj/structure/bed/bedroll/cloth, FALSE)
+					if (rng.chance(60))
+						tents["[index(x + place[1], y + place[2])]"] = TRUE
 			set_prop(x + 2, y + 2, /obj/structure/closet/crate)
 			tables[index(x + 2, y + 2)] = "camp"
 			tiers[index(x + 2, y + 2)] = 2
@@ -183,6 +185,7 @@
 			for (var/n in 1 to 14)
 				set_prop(rng.between(2, w - 3), rng.between(2, h - 3), rng.chance(60) ? /obj/structure/props/car_wreck : /obj/structure/props/junk, rng.chance(60))
 			add_lone(B, 3, way == SOUTH ? 3 : h - 11, 12, way == SOUTH ? 11 : h - 3, "workshop", way)
+			set_prop(14, way == SOUTH ? 5 : h - 5, /obj/structure/closet/crate/rover_trailer/goods)
 		if ("church")
 			add_lone(B, 6, 3, 18, h - 2, "church", way)
 			for (var/n in 1 to 4)

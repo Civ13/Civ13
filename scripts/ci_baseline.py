@@ -1101,6 +1101,20 @@ SUITES = {
                          'code/game/objects/items/weapons/material/swords.dm',
                          'code/game/objects/items/weapons/material/material_weapons.dm',
                          'code/game/objects/items/weapons/material/twohanded.dm')},
+    # How people use furniture: fronts, facing, movements and seats, as one table of types.
+    'furniture_use': {'files': ('tests/furniture_use/test_sources.py',),
+        'paths': ('tests/furniture_use/', 'code/game/objects/furniture_use.dm', 'code/__defines/furniture_use.dm',
+                  'code/game/mob/living/carbon/human/limb_furniture.dm'),
+        'shared_paths': ('code/_onclick/click.dm',
+                         'code/game/mob/living/carbon/human/limb_everyday.dm',
+                         'code/game/mob/living/carbon/human/limb_fight.dm',
+                         'code/game/mob/living/carbon/human/limb_gestures.dm',
+                         'code/game/mob/living/carbon/human/limb_drills.dm',
+                         'code/game/mob/living/carbon/human/limb_work.dm',
+                         'code/game/mob/living/carbon/human/limb_use.dm',
+                         'code/game/objects/objs.dm',
+                         'code/modules/nano/tgui.dm',
+                         'civ13.dme')},
     # Bare-knuckle hand injuries: punch and animal hooks, wrap materials.
     'punch_injury': {'files': ('tests/punch_injury/test_sources.py',),
         'paths': ('tests/punch_injury/', 'code/game/mob/living/carbon/human/punch_injury.dm'),
@@ -2701,6 +2715,7 @@ SUITES = {
             'tests/agent_control/test_inactive_jobs.py',
             'tests/agent_control/test_discord_view.py',
             'tests/agent_control/test_discord_watch.py',
+            'tests/agent_control/test_decision_eval.py',
             'tools/agent-control/benchmarks/test_gateway_benchmark.py'),
         'paths': ('tests/agent_control/', 'tools/agent-control/', 'code/modules/agent_control/',
             'tools/discord_activity/', 'tests/discord_activity/'), 'shared_paths': (

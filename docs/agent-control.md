@@ -1731,3 +1731,7 @@ tool calls, catalog sync with the DM action table, autopilot parsing, and the
 security contracts above. `tests/agent_observe/run.py --byond-bin BIN` runs
 change lists, prompts, sounds, queue repeats and `expect_name` in a pinned
 BYOND fixture, and `tests/agent_boats/run.py` covers boats.
+
+`tests/agent_control/decision_eval/run.py` grades the model itself: 47 written
+situations sent to the Ollama host, checked for a usable, sensible and safe
+reply. See its README before changing a prompt or the model.

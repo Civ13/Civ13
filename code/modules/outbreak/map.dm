@@ -31,6 +31,7 @@
 	songs = list()
 	respawn_delay = 600
 	tilted_view = TRUE
+	foraging_enabled = TRUE
 	streamed_width = OUTBREAK_CELL * OUTBREAK_CELLS
 	streamed_height = OUTBREAK_CELL * OUTBREAK_CELLS
 	streamed_source = /datum/ground_source/outbreak

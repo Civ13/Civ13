@@ -8,20 +8,6 @@ import unittest
 
 import prepare
 
-WOLF_PROCS = {
-    'proc/Ticker()': 'a3634032e5e8642eba61724a958de6bd4fa04abdd39ec3d82e8ba908f495816a',
-    'proc/wolf_out()': '8b58ac0e35eeca63f31fb07fc5f4fd8ccdeecb6b4747a38e1e3e7c1a424175b7',
-    'proc/aggro()': '82e07a30f7352458e631a51637c92106600b3ea41b5d84ee7403a6859569b3fd',
-    'proc/process_cub(': '19e57285e3c08d75c7a9f3b6c0039ad891b76ffa5e2bcd35bef1c5f32f2c3d64',
-    'set_cavetype()': '28b7bae6e3b24ad4562bc480c081c4d9b33f051bf37cf20fb54865d7946dac5d',
-}
-POPULATION_PROCS = {
-    'proc/reproduction()': 'b007bc442eeda1b7df27cfeb19d95258e9684cbc5d081ab09f18d59b6430e1dc',
-    'proc/update_cave_population()': '26d4b921d0fbe8b4e3a9e8758ebc56f82d32ff943568d3d8390a379b6ddc92ed',
-    'proc/update_population_description(': 'e7256726ed7957437cef31918a63fab68dfb53c397d420a2e41b10a34b61fdd4',
-}
-
-
 def contract(source):
     """Inspect production ownership paths; reject the audited defect and controls."""
     new = prepare.method(source, 'New()')
@@ -42,6 +28,11 @@ def contract(source):
     assert 'return key == "ticking" || ..()' in saved, 'saved timer and inherited exclusions'
 
 
+def service(body):
+    """A cave method without the comments of whatever follows it."""
+    return '\n'.join(line for line in body.splitlines() if not line.startswith('//')).rstrip()
+
+
 class SourceTests(unittest.TestCase):
     def test_production_owns_one_self_chain_and_keeps_five_second_wait(self):
         source = prepare.read(prepare.SOURCE)
@@ -51,14 +42,47 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(tick.count('sleep(50)'), 1)
         self.assertNotIn('wolfcave_ticking', prepare.read('code/global.dm'))
 
-    def test_existing_population_rng_and_cooldown_bodies_are_unchanged(self):
-        for path, owner, procedures in ((prepare.SOURCE, prepare.CAVE, WOLF_PROCS),
-                                        (prepare.PARENT, prepare.PARENT_CAVE, POPULATION_PROCS)):
-            source = prepare.read(path)
-            for suffix, expected in procedures.items():
-                with self.subTest(suffix=suffix):
-                    body = prepare.method(source, suffix, owner)
-                    self.assertEqual(hashlib.sha256(body.encode()).hexdigest(), expected)
+    def test_population_rng_and_cooldowns(self):
+        """The odds, limits and waits of the audited caves, wherever the code moves to."""
+        wolf, parent = prepare.read(prepare.SOURCE), prepare.read(prepare.PARENT)
+        ticker = prepare.method(wolf, 'proc/Ticker()')
+        self.assertEqual(ticker.count('prob('), 1)
+        self.assertIn('if(prob(18) && !wolfsAround)', ticker)
+        self.assertIn('\t\t\tspawn(wanderer_holder)\n\t\t\t\tsrc.wanderer_cooldown = FALSE', ticker)
+
+        out = prepare.method(wolf, 'proc/wolf_out()')
+        self.assertIn('\tif(src.total_population)\n', out)
+        # Every wolf that comes out leaves the count: one of each sex, or a cub.
+        for sex in ('males', 'females', 'cubs'):
+            self.assertEqual(out.count(f'src.{sex}--'), 1, sex)
+            self.assertNotIn(f'{sex}++', out)
+        self.assertLess(out.index('src.males > 0'), out.index('src.males--'))
+        self.assertLess(out.index('src.females > 0'), out.index('src.females--'))
+        self.assertLess(out.index('else if(src.cubs)'), out.index('src.cubs--'))
+        self.assertIn('new/mob/living/simple_animal/hostile/wolf{cub = TRUE}(loc)',
+                      prepare.method(wolf, 'proc/process_cub('))
+
+        aggro = prepare.method(wolf, 'proc/aggro()')
+        self.assertIn('pick(1, 2, 3)', aggro)
+        self.assertIn('\t\tsrc.aggroed = TRUE\n\t\tspawn(50)', aggro)
+
+        breed = prepare.method(parent, 'proc/reproduction()', prepare.PARENT_CAVE)
+        self.assertIn('total_population < 10', breed)
+        self.assertIn('(females && males) && !procreate_cooldown', breed)
+        self.assertEqual(breed.count('cubs++'), 1)
+        self.assertIn('spawn(procreate_holder)\n\t\t\t\tprocreate_cooldown = FALSE', breed)
+
+        update = prepare.method(parent, 'proc/update_cave_population()', prepare.PARENT_CAVE)
+        self.assertIn('if(cubs && !cub_growing)', update)
+        self.assertIn('spawn(4500)', update)
+        self.assertEqual([update.count(change) for change in ('cubs--', 'females++', 'males++')], [1, 1, 2])
+        self.assertIn('if(prob(50))', update)
+
+        words = prepare.method(parent, 'proc/update_population_description(', prepare.PARENT_CAVE)
+        self.assertEqual(words.count('prob(35)'), 2)
+        self.assertIn('if(number_flavor <= 0)\n\t\t\tnumber_flavor = total_population', words)
+        for waits in ('procreate_holder = 27000', 'wanderer_holder = 18000'):
+            self.assertIn(waits, parent)
 
     def test_white_caves_select_one_matching_adult_per_sex(self):
         source = prepare.read(prepare.SOURCE)
@@ -108,14 +132,14 @@ class SourceTests(unittest.TestCase):
         self.assertLess(ticker.index('update_population_description('), ticker.index('if(!src.wanderer_cooldown)'))
         self.assertLess(ticker.index('range(6,src)'), ticker.index('if(prob(18) && !wolfsAround)'))
         self.assertIn('\t\t\tspawn(wanderer_holder)', ticker)
-        self.assertTrue(ticker.endswith('\tupdate_cave_population()\n'))
+        self.assertTrue(service(ticker).endswith('\tupdate_cave_population()'))
 
         bear_source = prepare.read(str(Path(prepare.SOURCE).with_name('bearcave.dm')))
         bear_ticker = prepare.method(bear_source, 'proc/Ticker()', prepare.PARENT_CAVE + '/bearcave')
         self.assertLess(bear_ticker.index('update_population_description('),
                         bear_ticker.index('if(!wanderer_cooldown)'))
         self.assertIn('\t\tif(prob(18))\n\t\t\tbear_out()\n\t\twanderer_cooldown = TRUE', bear_ticker)
-        self.assertTrue(bear_ticker.endswith('\tupdate_cave_population()\n'))
+        self.assertTrue(service(bear_ticker).endswith('\tupdate_cave_population()'))
 
     def test_preparation_is_fresh_hashed_and_never_runs_native_tools(self):
         with tempfile.TemporaryDirectory() as directory:
