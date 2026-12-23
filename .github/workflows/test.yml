@@ -151,12 +151,13 @@ jobs:
         with:
           name: ci-selection-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}-${{ needs.changes.outputs.attempt }}
           path: .ci/selection
-      # The weather and sprite generator suites decode icons with Pillow.
-      - name: Install Pillow for the icon generator suites
+      # The weather and sprite generator suites decode icons with Pillow; the
+      # ship hull generator also needs numpy.
+      - name: Install Pillow and numpy for the icon generator suites
         if: ${{ !(github.event.repository.full_name == 'Civ13/Civ13' && toJSON(github.event.repository.private) == 'false') }}
         timeout-minutes: 3
         shell: bash
-        run: timeout -k 5 120 python3 -m pip install --disable-pip-version-check Pillow==11.3.0
+        run: timeout -k 5 120 python3 -m pip install --disable-pip-version-check Pillow==11.3.0 numpy==2.5.3
       - name: Require all offline baseline shard jobs
         if: github.event.repository.full_name == 'Civ13/Civ13' && toJSON(github.event.repository.private) == 'false'
         env:

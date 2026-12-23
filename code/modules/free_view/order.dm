@@ -113,14 +113,29 @@
 	var/atom/A = I.loc
 	I.layer -= (A.x * order_shift[1] + A.y * order_shift[2] + order_shift[3]) * TILT_ROW
 
-/// Returns picture I's layer at each of angles, or null when it stays the same.
-/datum/free_view/proc/order_layers(image/I, list/angles)
+/// Returns how many rows nearer than its own tile the tile is that A has just left, while it is drawn on its way from there (straight_slide), where s and c are the sine and cosine of the bearing; 0 when it comes nearer or stands. Until it arrives it goes by that tile, or the floor of it would be drawn over its legs.
+/proc/order_slide_rows(atom/A, s, c)
+	if (!isliving(A))
+		return 0
+	var/mob/living/M = A
+	var/list/S = M.straight_slide
+	if (!S || world.time >= S[3] + S[4])
+		return 0
+	return max(0, -(S[1] * s + S[2] * c) / 32)
+
+/// Returns picture I's layer at each of angles, or null when it stays the same. each: the time between two.
+/datum/free_view/proc/order_layers(image/I, list/angles, each = 0)
 	var/atom/A = I.loc
 	if (owner.view_squash == 1 || I.plane != TILT_PLANE || !A)
 		return null
 	var/list/steps = order_through(angles)
 	if (!steps)
 		return null
+	var/list/slide = straight_slide_of(A)
 	. = list()
-	for (var/list/step as anything in steps)
-		. += I.layer - ((A.x - order_x) * step[1] + (A.y - order_y) * step[2]) * TILT_ROW
+	for (var/k = 1 to steps.len)
+		var/list/step = steps[k]
+		var/layer = I.layer - ((A.x - order_x) * step[1] + (A.y - order_y) * step[2]) * TILT_ROW
+		if (slide && straight_slide_left(slide, free_view_step_at(each, k - 2))) // up to the first step after it has arrived
+			layer += order_slide_rows(A, sin(depth_bearing) + step[1], cos(depth_bearing) + step[2]) * TILT_ROW
+		. += layer

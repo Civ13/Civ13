@@ -147,7 +147,7 @@
 /datum/free_view/proc/run_shown(image/I, list/matrices, list/angles, each, list/alphas = null, list/states = null, placed = FALSE)
 	if (!placed)
 		order_bring(I)
-	var/list/layers = order_layers(I, angles)
+	var/list/layers = order_layers(I, angles, each)
 	if (!straight || I.plane != TILT_PLANE)
 		free_view_run(I, matrices, each, alphas, states, layers)
 		return
@@ -158,6 +158,12 @@
 		each = slide[3] + slide[4] - world.time
 		matrices = list(matrices[1], matrices[1])
 		grounds = list(grounds[1], grounds[1])
+		var/nearer = order_slide_rows(I.loc, sin(depth_bearing), cos(depth_bearing)) * TILT_ROW
+		if (nearer)
+			each = list(each, world.tick_lag)
+			matrices += matrices[1]
+			grounds += grounds[1]
+			layers = list(I.layer + nearer, I.layer + nearer, I.layer)
 	free_view_run(I, straight_matrices(I, matrices, grounds, each, slide), each, alphas, states, layers)
 
 /// Returns these matrices of picture I, made for a plane that is turned by grounds, for one that isn't. each: the time between two. slide: what straight_slide_of() returns for its thing.
@@ -298,7 +304,13 @@ var/global/list/free_view_moved = null // things that moved this tick, while the
 	if (I.plane != TILT_PLANE)
 		return
 	var/mob/M = I.loc
-	if (angles.len > 1 && ismob(M) && creatures[M] == I)
+	var/walks = ismob(M) && creatures[M] == I
+	var/layer = I.layer
+	if (walks)
+		// The next pass over the creatures would come too late: the floor of the tile they step on would be drawn over their legs until then.
+		layer = tilt_layer(M, storey_of(M), TILT_CREATURES)
+		I.layer = layer
+	if (walks && angles.len > 1)
 		run_upright(I, angles, each, 0, stood_person(M), list(), lift_of(M))
 		return
 	var/list/grounds = straight_grounds(angles)
@@ -311,6 +323,13 @@ var/global/list/free_view_moved = null // things that moved this tick, while the
 		var/matrix/start = matrix(end)
 		start.Translate(((G.a - 1) * slide[1] + G.b * slide[2]) * left, (G.d * slide[1] + (G.e - 1) * slide[2]) * left)
 		I.transform = start
+	var/nearer = walks && slide ? order_slide_rows(M, sin(depth_bearing), cos(depth_bearing)) : 0
+	if (nearer)
+		nearer = layer + nearer * TILT_ROW
+		I.layer = nearer
+		animate(I, transform = end, layer = nearer, time = slide[3] + slide[4] - world.time)
+		animate(layer = layer, time = world.tick_lag)
+		return
 	animate(I, transform = end, time = slide ? slide[3] + slide[4] - world.time : world.tick_lag)
 
 #undef STRAIGHT_FAR

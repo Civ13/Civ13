@@ -32,6 +32,13 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
 - A picture made while the view turns is late by whatever the server and the client are behind, so as few as possible are. A leg
   ends where other sides of things come to face the viewer (`leg_sides()`), and what those show and cut away is made before the
   next one begins. A tile that is read again keeps the pieces that are the same (`raised_keep()`).
+- A look works out what is cut away (`look_cut()`) before it goes over the things in sight, since what stands on an upper floor
+  is shown or left out with that floor.
+- Somebody who walks is ordered by the nearer of the two tiles until they arrive (`order_slide_rows()`): an upper floor is in the
+  same order, and the tile they leave would be drawn over their legs.
+- The client darkens the ground by itself as soon as a light changes. What stands gets its colour from `look_light()`, which the
+  light system also calls when it is done (`tilt_lights_settled()`), so both change together. A lamp with a beam is put out by
+  `light_out()`, and its beam goes when its light has.
 - Ceiling lights hang just under the floor above (`tilt_hang()`).
 - `tip.dm` tips the view from flat to tilted in one movement: `client.tilt_tip(how_far, time, stay)`, with 0 flat and 1 tilted.
   With `stay` it can be held part of the way or go back and forth, for filming. The flat pictures of walls, roofs and
