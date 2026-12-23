@@ -44,6 +44,9 @@
 /obj/structure/pot/field_kitchen/meal_heat()
 	return (burning && fuel > 0) || ..()
 
+/obj/structure/pot/field_kitchen/meal_heat_hint()
+	return "Put wood or coal in its firebox and light it with a flame."
+
 /obj/structure/pot/field_kitchen/update_icon()
 	..()
 	overlays.Cut()

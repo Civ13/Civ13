@@ -960,9 +960,10 @@ var/global/free_view_lying_count = 0 // looks kept in it
 		shares = !AM.vis_contents.len
 	rides = rides && ismovable(A) && free_view_rides(A.transform)
 	var/core = rides ? free_view_core(A) : null
+	var/list/hung = wide_corner(A)
 	var/list/looks = null
 	if (shares)
-		var/key = "[quarter],[facing],[rides]"
+		var/key = "[quarter],[facing],[rides],[hung[1]],[hung[2]]"
 		LAZYINITLIST(free_view_lying)
 		looks = free_view_lying[key]
 		if (!looks)
@@ -983,8 +984,8 @@ var/global/free_view_lying_count = 0 // looks kept in it
 	I.icon_state = ""
 	I.dir = SOUTH
 	var/list/corner = lying_corner(A.icon, A.pixel_w, A.pixel_z)
-	I.pixel_w = corner[1] - A.pixel_w
-	I.pixel_z = corner[2] - A.pixel_z
+	I.pixel_w = corner[1] - A.pixel_w - hung[1]
+	I.pixel_z = corner[2] - A.pixel_z - hung[2]
 	if (A.overlays.len)
 		I.overlays = lying_overlays(A.overlays, A.dir, A.pixel_w, A.pixel_z, corner)
 	if (rides)
@@ -999,6 +1000,14 @@ var/global/free_view_lying_count = 0 // looks kept in it
 		else
 			looks[core || look] = I.appearance
 	return list(I, look, facing, FALSE, 0, null)
+
+/// Returns how far from its own tile's the corner is that the client hangs A's pictures from, as list(right, up) on the turned screen. It goes by all the tiles A covers: turned, the lower left one of a wide thing is another than the one it is on.
+/datum/free_view/proc/wide_corner(atom/A)
+	if (!quarter || !order_is_wide(A))
+		return list(0, 0)
+	var/atom/movable/AM = A
+	var/list/far = free_view_screen_offset(AM.bound_width - 32, AM.bound_height - 32, quarter)
+	return list(min(far[1], 0), min(far[2], 0))
 
 /// Returns where on the turned screen the lower left corner of a picture lies, as list(x, y) from its tile's. In the world that corner is x, y from it. A picture hangs from that corner, which stays the lower left on a turned screen, so its middle is put where the world has it.
 /datum/free_view/proc/lying_corner(from, x, y)

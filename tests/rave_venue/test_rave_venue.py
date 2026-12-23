@@ -67,8 +67,24 @@ class Venue(unittest.TestCase):
             self.assertGreater(len(boards), 300)
             alone = [(x, y) for x, y in boards if not boards & {(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)}]
             self.assertEqual(alone, [], storey)
-        hung = [tile for tile, things in at.items() if re.search(r"/concert/(?:mirror_ball|line_array)\{[^}]*storey_fitting = 2", things)]
-        self.assertEqual(len(hung), 3)
+        hung = [tile for tile, things in at.items() if re.search(r"/concert/mirror_ball\{[^}]*storey_fitting = 2", things)]
+        self.assertEqual(len(hung), 1)
+
+    def test_what_hangs_has_something_to_hang_from(self):
+        """The roof is open for cameras, so a thing hung from it would float: speakers stand on the floor, and the ball and the lamps are on truss."""
+        ground, first, second, roof = self.levels
+        for level in (first, second, roof):
+            self.assertFalse([tile for tile, things in level.things.items() if any("/concert/line_array" in t for t in things)], level.title)
+        speakers = [tile for tile, things in ground.things.items() if any("/concert/line_array" in t for t in things)]
+        self.assertEqual(sorted(speakers), [(22, 23), (39, 23)])
+        balls = [tile for tile, things in second.things.items() if any("/concert/mirror_ball" in t for t in things)]
+        self.assertEqual(len(balls), 1)
+        for x, y in balls:
+            self.assertTrue(any("/concert/truss{dir = 1; pixel_y = 14}" in t for t in second.things[x, y + 1]), (x, y))
+        for level in (first, second):
+            for tile, things in level.things.items():
+                if any(re.search(r"/light/(?:mover|laser|strobe)", t) for t in things):
+                    self.assertTrue(any("/concert/truss{" in t for t in things), (level.title, tile))
 
     def test_no_wall_light_hangs_behind_something_tall(self):
         """A picture two tiles high reaches up over the wall behind it, and over the light on that wall."""
@@ -134,7 +150,7 @@ class Venue(unittest.TestCase):
 
     def test_every_kind_of_gear_has_a_shape_in_the_tilted_view(self):
         """Gear with neither a shape nor pictures from every side lies flat there or turns to face the viewer. Only what is listed here may."""
-        facing = {"light", "confetti", "mirror_ball", "mic_stand"}  # lamps have a picture for each of eight ways, the others look alike all round
+        facing = {"light", "confetti", "mic_stand"}  # lamps have a picture for each of eight ways, the others look alike all round
         lying = {"cable_ramp"}
         with Image.open(ROOT / "icons/obj/concert_tilt.dmi") as sheet:
             pictures = re.findall(r'state = "([a-z_]+)-0"', sheet.info["Description"])

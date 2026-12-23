@@ -20,7 +20,9 @@ The lighting rig is truss with a walkway beside every length of it, so that each
 lamp can be reached on foot. The back rig and the two sides hang at the height of
 the second gallery. The front rig hangs one storey lower: the 2.5D view draws a
 storey three rows of tiles high, and from the second gallery the rig would cover
-the band. The band stands on the stage in front of the video screen.
+the band. The band stands on the stage in front of the video screen. Nothing hangs
+from the roof, which cameras look in through: speakers hang from towers that stand
+on the floor, and the mirror ball from the truss over the screen.
 """
 from __future__ import annotations
 
@@ -63,7 +65,7 @@ VIOLET, SEA, ROSE, AMBER, INDIGO = "#7A5CFF", "#22A6C8", "#C64B9A", "#E0934A", "
 # One character is one tile: its things, in drawing order. "name:dir" turns it.
 K = {
     # stage and sound
-    "X": ["=" + C + "tower"], "U": ["=" + C + "sub"], "w": ["=" + C + "wedge:2"], "B": ["=" + C + "decks"],
+    "X": ["=" + C + "tower"], "<": ["=" + C + "line_array"], "U": ["=" + C + "sub"], "w": ["=" + C + "wedge:2"], "B": ["=" + C + "decks"],
     "O": ["=" + C + "sound_desk"], "a": ["=" + C + "amp_rack"], "f": ["=" + C + "flight_case"], "h": ["=" + C + "hazer"],
     "0": ["=" + C + "flight_case/open"], "9": ["=" + C + "flight_case/open/lamps"],
     "Q": ["=" + C + "confetti"], "I": ["=" + C + "truss_leg"], "x": ["=" + C + "barrier"], "i": ["=" + C + "wedge:2"],
@@ -120,7 +122,7 @@ FLOOR_0 = [  # bar | stage and dance floor | booths
     ("#D.Cb..", "X,,[YYYYYYYYYY],,X", "..sSSz#"),
     ("#K.Cb.H", "U*??,,,,,,,,,,,,*U", "I..TT.#"),
     ("#J.C...", "U,+,,&,,B_,,$,,+,U", "..1223#"),
-    ("#K.Cb.I", "XQw,,,,w,,w,,,,wQX", "..p..p#"),
+    ("#K.Cb.I", "<Qw,,,,w,,w,,,,wQ<", "..p..p#"),
     ("#/.Cb..", "x------,|,,------x", "H.sSSz#"),
     ("#K.C..H", "xxxxxx.,,,,.xxxxxx", "b..TT.#"),
     ("#K.Cb..", "::::::x,,,,x::::::", "I.1223#"),
@@ -344,7 +346,7 @@ def strips(level, xs, ys, start):
 
 
 # Gear with a picture two tiles high. It covers the foot of the wall behind it, so no light hangs there.
-TALL = tuple(C + name for name in ("tower", "amp_rack", "truss_leg", "light/stand", "light/follow_spot", "light/panel/screen"))
+TALL = tuple(C + name for name in ("tower", "line_array", "amp_rack", "truss_leg", "light/stand", "light/follow_spot", "light/panel/screen"))
 
 
 def wall_lights(level):
@@ -478,9 +480,7 @@ def build():
             second.add(BX + c, y, thing("=" + C + "truss", dir=4 if side > 0 else 8, pixel_x=side * 12))
         for i, y in enumerate((18, 21, 23, 25)):
             second.add(BX + c, y, lamp("mover", round((i * 3 + c) % 8 / 8, 3), AMBER, ROSE, rest_angle=side * 75, pixel_x=side * 12))
-    for c in (6, 25):
-        second.add(BX + c, 25, thing("=" + C + "line_array", pixel_y=16))
-    second.add(BX + 15, 18, thing("=" + C + "mirror_ball", pixel_x=16))
+    second.add(BX + 15, back[1] - 1, thing("=" + C + "mirror_ball", pixel_x=16))  # its arm is clamped to the truss
 
     # Lamps at the foot of the stage, so that the singer and the DJ don't stand in the dark between the beams.
     for c, y in ((14, 20), (17, 20), (13, 23), (18, 23)):
@@ -583,7 +583,7 @@ def render(levels):
 
 def hung_free(line):
     """A map line without the floor board that `storeys` lays under everything, where a thing hangs over the open hall."""
-    if any(C + kind in line for kind in ("mirror_ball", "line_array")):
+    if C + "mirror_ball" in line:
         return re.sub(r"/obj/structure/loft/built\{[^}]*\},", "", line)
     return line
 

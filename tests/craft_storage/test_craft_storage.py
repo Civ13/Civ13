@@ -73,6 +73,20 @@ class ContainerReach(unittest.TestCase):
         pay = body(NEEDS, "/proc/craft_needs_pay(")
         self.assertLess(pay.index("craft_reach_end()"), pay.index("craft_need_lines("))
 
+    def test_a_tall_building_does_not_slow_the_window(self):
+        # Its floors and walls are skipped before the slower check of who can reach what.
+        holders = body(STORAGE, "/proc/craft_storage_holders(")
+        self.assertLess(holders.index("istype(A, /obj/structure/loft)"), holders.index("storey_out_of_reach(A, H)"))
+        processing = (ROOT / "code/game/objects/items/stacks/crafting_window_processing.dm").read_text()
+        around = body(processing, "/mob/living/human/proc/crafting_tools_around(")
+        self.assertIn("return kept.tools", around)
+        self.assertIn("!istype(O, /obj/structure/loft) && !storey_out_of_reach(src, O)", around)
+        match = body(processing, "/mob/living/human/proc/crafting_tool_match(")
+        self.assertIn("crafting_tools_around()", match)
+        self.assertIn("O == worked", match)
+        near = body(WINDOW, "/mob/living/human/proc/crafting_stacks_within_reach(")
+        self.assertIn("storey_of(loose) != storey", near)
+
     def test_window_lists_stored_stacks_and_takes_them_out_before_crafting(self):
         self.assertIn("craft_storage_items(src)", body(WINDOW, "/mob/living/human/proc/crafting_stacks_within_reach("))
         take = body(WINDOW, "/obj/item/stack/proc/crafting_window_take_out(")

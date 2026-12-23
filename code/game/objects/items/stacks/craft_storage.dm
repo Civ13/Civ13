@@ -24,13 +24,14 @@ var/global/datum/craft_reach/craft_reach_kept = null
 
 /datum/craft_reach
 	should_save = FALSE
-	var/mob/living/human/viewer
+	var/mob/living/human/viewer // holder: whose reach this is. It is dropped before the tick ends (craft_reach_end()).
 	var/taken_at
 	var/list/holders
 	var/list/items
 	var/list/candidates
+	var/list/tools
 	var/handle_known = FALSE
-	var/obj/item/weapon/material/handle/handle
+	var/obj/item/weapon/material/handle/handle // carried: by the viewer or near them, for as long as this is kept
 
 /// Starts keeping what H can reach, until craft_reach_end() or the end of this tick.
 /proc/craft_reach_begin(mob/living/human/H)
@@ -79,7 +80,8 @@ var/global/datum/craft_reach/craft_reach_kept = null
 		sites |= craft_storage_reach_turfs(near)
 	for (var/turf/T in sites)
 		for (var/atom/movable/A in T) // any storey: the storey is checked below
-			if (A == H || A == near)
+			// Only these hold anything. Tall buildings have many floors and walls on a tile, so they go first.
+			if (A == H || A == near || istype(A, /obj/structure/loft) || (!istype(A, /obj/structure) && !istype(A, /obj/item/weapon/storage)))
 				continue
 			// A chest on the loft above or in the cellar below the same tile is out of reach (loft_storeys.dm).
 			if (storey_out_of_reach(A, H))
