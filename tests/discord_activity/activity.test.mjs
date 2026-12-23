@@ -188,7 +188,7 @@ test('the page knows what lies under a pointer, and walks slide', async () => {
   await mkdir(path.join(root, 'page'));
   await writeFile(path.join(root, 'page', 'package.json'), '{"type":"module"}');
   await writeFile(path.join(root, 'page', 'ingame-render.js'), RENDER);
-  for (const name of ['scene.js', 'limbs.js']) await copyFile(new URL(`../../tools/discord_activity/public/${name}`, import.meta.url), path.join(root, 'page', name));
+  for (const name of ['scene.js', 'limbs.js', 'tilt.js']) await copyFile(new URL(`../../tools/discord_activity/public/${name}`, import.meta.url), path.join(root, 'page', name));
   const { Scene } = await import(pathToFileURL(path.join(root, 'page', 'scene.js')).href), s = new Scene();
   const solid = (icon, alpha = 255) => ({ icon, state: '', width: 32, height: 32, dirs: { 2: [0] }, delays: [100], loop: 0, pixels: [new Uint8Array(4096).fill(alpha)] });
   const look = (icon, layer, extra = {}) => ({ icon, icon_state: '', dir: 2, layer, plane: 0, alpha: 255, overlays: [], underlays: [], mouse_opacity: 1, ...extra });
@@ -491,4 +491,40 @@ test('somebody whose limbs move is drawn in pieces, cut off at the water, and fo
   assert.equal(s.under(7 * 32 + 5, 7 * 32 + 5, 0).id, 5);
   s.apply({ ...base_, limbs: { 5: 0 }, wet: [] }, 10);
   assert.equal(s.list(10).filter(item => item.thing?.id === 5).length, 1);
+});
+
+test('a tilted view raises walls, stands people up and cuts away what hides them', async () => {
+  const { Scene } = await import(pathToFileURL(path.join(root, 'page', 'scene.js')).href), s = new Scene();
+  const solid = (icon, state = '', height = 32) => ({ icon, state, width: 32, height, dirs: { 2: [0] }, delays: [100], loop: 0, pixels: [new Uint8Array(32 * height * 4).fill(255)] });
+  const look = (layer, plane = 0) => ({ icon: 1, icon_state: '', dir: 2, layer, plane, alpha: 255, overlays: [], underlays: [], mouse_opacity: 1 });
+  const base_ = { region: [1, 1, 15, 15, 1], center: [8, 8], see_invisible: 0, plane_masters: [], me: 5, delta: 1, flat: 1, gone: [], sprites: [], appearances: [], cells: [] };
+  const cell = (x, y, ...things) => [x, y, 0, 1, ...things], thing = (app, id) => [app, 0, 0, id, 0], wall = (x, y, id = 0, door = 0) => [x, y, 'brick', '#808080', id, door];
+  s.apply({ ...base_, reset: 1, sprites: [solid(1)], appearances: [look(1), look(4, 1), look(5, 3)], bricks: [solid(0, 'brick', 64)],
+    cells: [cell(8, 10), cell(8, 9), cell(8, 8, ...thing(2, 5)), cell(7, 8, ...thing(2, 6), ...thing(2, 7)), cell(8, 7, ...thing(2, 8)), cell(7, 7), cell(9, 7), cell(8, 6)],
+    kinds: { 5: 100, 6: 1, 7: 100, 8: 11 }, walls: { '8,10': wall(8, 10), '8,7': wall(8, 7, 8, 1), '7,7': wall(7, 7) } }, 0);
+  const of = id => s.list(0).filter(item => item.thing?.id === id), faces = (x, y) => s.list(0).filter(item => item.thing?.id === 0 && item.thing.x === x && item.thing.y === y && item.up === 0);
+  assert.deepEqual(faces(8, 10).map(item => item.draw.height), [64, 20]); // behind the character: whole, with its top
+  assert.deepEqual(faces(7, 7).map(item => item.draw.height), [8, 20]); // before them: cut away, since there is floor behind it
+  assert.deepEqual(of(6).map(item => [item.up, item.flat]), [[12, true]]); // a table is raised, what lies on it stands on top
+  assert.equal(of(7)[0].up, 22);
+  const corner = s.corner(0), [x, y] = s.spot(of(5)[0], corner, 0);
+  assert.deepEqual([x, y], [224, 216]);
+  assert.equal(s.under(240, y + 20, 0).id, 5); // clicked where they are drawn
+  assert.deepEqual([s.shape(of(8)[0], 0)[4], s.shape(of(5)[0], 0)[4], s.shape(s.list(0)[0], 0)[4]], [42 / 32, 1, 0.625]);
+  const order = s.list(0).filter(item => item.deep !== undefined).map(item => item.thing.y);
+  assert.deepEqual(order, order.toSorted((a, b) => b - a)); // from the back to the front
+  s.apply({ ...base_, reset: 1, sprites: [solid(1)], appearances: [look(1), look(4, 1)], cells: [cell(8, 8, ...thing(2, 5))] }, 10);
+  assert.deepEqual(s.spot(s.list(10).at(-1), s.corner(10), 10), [224, 224]); // and flat again
+});
+
+test('the land is asked for the tilted view only by who chose it', async () => {
+  const { view } = await open(signed(), { slot: 1, tilt: true });
+  await frame(view);
+  assert.equal(asked[0].args.tilt, 1);
+  const post = body => fetch(`${base}/api/tilt`, { method: 'POST', headers: { ...signed(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  assert.equal((await post({ view: 'other', tilt: false })).status, 410);
+  assert.equal((await post({ view, tilt: false })).status, 200);
+  asked = [];
+  await frame(view, 1);
+  assert.equal(asked[0].args.tilt, undefined);
 });

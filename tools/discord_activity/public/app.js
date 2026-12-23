@@ -84,7 +84,7 @@ new ResizeObserver(() => { changed = true; }).observe(canvas);
 
 function take(body) {
   if (body.reset) painter?.clear();
-  for (const sprite of [...body.sprites, ...(body.masks ?? [])]) { unpack(sprite); painter?.add(sprite); }
+  for (const sprite of [...body.sprites, ...(body.masks ?? []), ...(body.bricks ?? [])]) { unpack(sprite); painter?.add(sprite); }
   if (drawer) news.push({ reset: body.reset, sprites: body.sprites, appearances: body.appearances });
   scene.apply(body, performance.now());
   changed = true;
@@ -113,6 +113,21 @@ async function ask(url, options) {
 const post = (url, body) => ask(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 let run = 0, view = null;
+
+// The tilted view is a choice this device remembers. It needs a graphics chip (tilt.js).
+const TILTED = 'civ13-tilted';
+let tilted = false;
+try { tilted = Boolean(painter) && localStorage.getItem(TILTED) === '1'; } catch { /* storage is off */ }
+const button = $('tilt');
+button.hidden = !painter;
+button.setAttribute('aria-pressed', tilted);
+button.onclick = () => {
+  tilted = !tilted;
+  button.setAttribute('aria-pressed', tilted);
+  try { localStorage.setItem(TILTED, tilted ? '1' : '0'); } catch { /* only for this visit then */ }
+  if (view) post('/api/tilt', { view, tilt: tilted });
+  canvas.focus({ preventScroll: true });
+};
 let made = false; // the view shows a character, not character setup
 /** Reads the frames of one view until it ends. Returns what stopped it: {status, body}. */
 async function read(id, mine) {
@@ -152,7 +167,7 @@ async function follow({ fresh = false, ask = false } = {}) {
   say('Connecting to the game');
   while (mine === run) {
     try {
-      const opened = await post('/api/watch', { slot: fresh ? null : Number(slot.value) || null, fresh, ask });
+      const opened = await post('/api/watch', { slot: fresh ? null : Number(slot.value) || null, fresh, ask, tilt: tilted });
       if (mine !== run) return;
       if (opened.status !== 200) {
         say(opened.body.message ?? "The game isn't answering right now.");
