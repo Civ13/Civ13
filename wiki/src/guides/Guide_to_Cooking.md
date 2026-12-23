@@ -48,7 +48,7 @@ When there is no fresh fruit or vegetables, as on a long voyage or in winter, pi
 
 1. Click a living pine with a knife (any intent except harm) to strip two handfuls of **pine bark and needles**. Without a knife, right-click the pine and choose **Strip Needles and Bark**. A pine can be stripped again after about ten minutes, and pines stay green all year.
 2. Put a handful in an open pot or wooden mug and add water: 4 units of water for each unit of needles. One handful makes 10 units of tea.
-3. Boil it: set the pot on a lit campfire, stove or oven until it finishes boiling, or use a wooden mug's hot-stone action beside a campfire.
+3. Boil it: set the pot on a lit campfire, brazier, stove or oven until it finishes boiling, or use a wooden mug's hot-stone action beside a campfire.
 
 The tea restores some vitamins, but only up to an adequate level, so it cures scurvy slowly and never replaces a varied diet. Fresh fruit and vegetables remain the better cure.
 
@@ -579,7 +579,7 @@ Delicious Iberian ham.
 
 ## Syrups
 
-Syrups are made by boiling. Put the ingredients in a small pot, set the pot on a lit campfire, oven or wood stove, and let it finish boiling.
+Syrups are made by boiling. Put the ingredients in a small pot, set the pot on a lit campfire, brazier, oven or wood stove, and let it finish boiling.
 
 - **Tree sap**: at the end of winter and in spring, hold a knife in one hand and use an open container (a bucket or pot) on a living broadleaf tree in a temperate or northern forest. You catch 10 units of sap, and the same tree drips again after about 20 minutes. Pines give resin instead, and the sap does not run in summer or autumn.
 - **Maple syrup**: boil sap down. Every 8 units of sap give 1 unit of thick maple syrup.

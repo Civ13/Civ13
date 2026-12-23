@@ -1075,6 +1075,7 @@
 #include "code\game\objects\structures\key_doors\types\groups.dm"
 #include "code\game\objects\structures\key_doors\types\groups_unaligned.dm"
 #include "code\game\objects\structures\kitchen\oven.dm"
+#include "code\game\objects\structures\kitchen\small_pot_boil.dm"
 #include "code\game\objects\structures\kitchen\stone_boiling.dm"
 #include "code\game\objects\structures\kitchen\stone_kiln_upgrade.dm"
 #include "code\game\objects\structures\kitchen\pot.dm"

@@ -285,7 +285,7 @@
       "code/modules/1713/siege/boiling_oil.dm": 4,
       "code/modules/1713/siege/cannon_types.dm": 4,
       "code/modules/1713/siege/catapult.dm": 4,
-      "code/modules/1713/siege/fire.dm": 6,
+      "code/modules/1713/siege/fire.dm": 1,
       "code/modules/1713/siege/piece.dm": 13,
       "code/modules/1713/siege/portcullis_runs.dm": 2,
       "code/modules/1713/siege/turret.dm": 4,
