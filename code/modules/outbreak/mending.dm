@@ -5,7 +5,7 @@
 // tied round an arm stops a bite as well as a leather jacket does.
 
 /obj/item/clothing
-	/// Zone -> what became of it there: -1 is a hole, above 0 what the patch on it adds to the guard. "pad [zone]" -> TRUE for paper tied round it. Null until something happened to it.
+	/// Zone -> what became of it there: -1 is a hole, above 0 what the patch on it adds to the guard. "pad " and the zone -> TRUE for paper tied round it. Null until something happened to it.
 	var/list/mending = null
 
 /// What paper tied round a limb adds.

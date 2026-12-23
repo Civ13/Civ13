@@ -21,6 +21,12 @@ var/global/list/probe_failures = list()
 var/global/datum/probe_activity/player_activity = new
 /proc/accolade_era_research(faction)
 	return
+// Every leader here has their own house, so no seat is shared (faction_houses.dm).
+/proc/faction_house_shares(mob/living/human/A, mob/living/human/B)
+	return FALSE
+
+/datum/var/gc_destroyed
+/obj/item
 
 /mob/living/human
 	var/civilization = "none"

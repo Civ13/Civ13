@@ -915,6 +915,7 @@ var/list/vehicle_offset_probe_receipt = list()
 	// Aircraft (vehicle_offset_air.dm): a light plane taxis by pixels at her
 	// own pace, takes off from a runway square on her tiles, flies by pixels on
 	// the open-air level and holds her course square at the edge of the world.
+	// She flies in the sky storey of the level she took off from (aircraft_surface_flight.dm).
 	for (var/x = 41 to 60)
 		for (var/y = 1 to 40)
 			new /turf/sky/building(locate(x, y, 2))
@@ -974,7 +975,7 @@ var/list/vehicle_offset_probe_receipt = list()
 	vehicle_offset_probe_assert(P.offset_mover.crossings >= 1 && !P.runway_roll, "air_slow_taxi_builds_no_roll ([P.offset_mover.crossings], [P.runway_roll])")
 	vehicle_offset_probe_receipt["plane_taxi_px_in_30_ticks"] = taxied
 	// Full throttle down the runway: each tile step counts towards her roll,
-	// and the lift-off squares her on her tiles one level up.
+	// and the lift-off takes everything aboard into the sky storey, in step.
 	P.currentspeed = P.speeds
 	P.vehicle_m_delay = P.get_speed()
 	var/rolled_ticks = 0
@@ -986,12 +987,12 @@ var/list/vehicle_offset_probe_receipt = list()
 		max_roll = max(max_roll, P.runway_roll)
 		if (P.airborne())
 			break
-	var/up_square = TRUE
+	var/up_together = TRUE
 	for (var/obj/structure/vehicleparts/frame/F in plane_frames)
-		if (F.step_x || F.step_y || F.z != 2)
-			up_square = FALSE
+		if (F.step_x || F.step_y != nose.step_y || F.z != 1 || !aloft_aboard(F))
+			up_together = FALSE
 	vehicle_offset_probe_assert(P.airborne() && max_roll >= P.takeoff_roll - 1, "air_takes_off_after_her_roll ([rolled_ticks] ticks, roll [max_roll] of [P.takeoff_roll])")
-	vehicle_offset_probe_assert(up_square && flyer.z == 2 && !flyer.step_y && !P.offset_mover.carried.len, "air_lift_off_squares_her ([nose.step_y], [flyer.z])")
+	vehicle_offset_probe_assert(up_together && flyer.z == 1 && flyer.step_y == nose.step_y && storey_of(flyer) == storey_of(nose) && storey_of(nose), "air_lifts_off_in_one_piece ([nose.step_y], [flyer.step_y], [flyer.z], [storey_of(flyer)])")
 	// In the air she flies by pixels at her flight pace, crew aboard.
 	// A hand-built plane lists her engine and tank before some of her frames:
 	// carry her parts in that order so a part steps out ahead of its frame.
@@ -1014,7 +1015,7 @@ var/list/vehicle_offset_probe_receipt = list()
 		var/obj/tank = PE.fueltank
 		vehicle_offset_probe_assert(PE.loc == nose_engine_frame.loc && tank.loc == nose_engine_frame.loc && PE.step_y == nose.step_y && tank.step_y == nose.step_y, "air_flight_[i]_engine_and_tank_in_place ([PE.x - nose_engine_frame.x],[PE.y - nose_engine_frame.y] [tank.x - nose_engine_frame.x],[tank.y - nose_engine_frame.y] [PE.step_y]/[tank.step_y]/[nose.step_y])")
 	var/flown = fly_from - vehicle_offset_probe_px(nose)[2]
-	vehicle_offset_probe_assert(flown > 32 && abs(flown - fly_expected) <= 2 && flyer.z == 2, "air_flies_by_pixels ([flown] of [fly_expected])")
+	vehicle_offset_probe_assert(flown > 32 && abs(flown - fly_expected) <= 2 && flyer.z == 1 && aloft_aboard(flyer), "air_flies_by_pixels ([flown] of [fly_expected])")
 	vehicle_offset_probe_receipt["plane_flight_px_in_20_ticks"] = flown
 	// She banks round on whole tiles mid-flight and flies on in one piece.
 	for (var/turn_way in list("left", "right"))
@@ -1028,14 +1029,13 @@ var/list/vehicle_offset_probe_receipt = list()
 		P.vehicle_offset_square()
 		broken = vehicle_offset_probe_plane_whole(P, flyer)
 		vehicle_offset_probe_assert(!broken && P.airborne(), "air_flies_on_after_banking_[turn_way] ([broken])")
-	// Every part keeps to the open-air level through each tile step: none is
-	// dropped by the sky it steps onto before the frame under it arrives.
-	var/aloft_whole = P.flight_z() == 2 && PE.z == 2 && PE.fueltank.z == 2 && flyer.z == 2
+	// Every part keeps to the sky storey through each tile step: none is left on the ground.
+	var/aloft_whole = P.flight_z() == 1 && aloft_aboard(PE) && aloft_aboard(PE.fueltank) && aloft_aboard(flyer)
 	for (var/obj/structure/vehicleparts/frame/F in plane_frames)
-		if (F.z != 2 || !(F in P.components))
+		if (F.z != 1 || !aloft_aboard(F) || !(F in P.components))
 			aloft_whole = FALSE
 	var/left_marked = 0
-	for (var/turf/T in block(locate(41, 1, 2), locate(60, 40, 2)))
+	for (var/turf/T in block(locate(41, 1, 1), locate(60, 40, 1)))
 		if (T.vehicle_transforming)
 			left_marked++
 	vehicle_offset_probe_assert(aloft_whole && !left_marked, "air_flight_keeps_every_part_aloft ([P.flight_z()],[PE.z],[PE.fueltank.z],[flyer.z],[left_marked])")
@@ -1069,7 +1069,7 @@ var/list/vehicle_offset_probe_receipt = list()
 	// The black ring wall round a bounded flight level is an edge too: flying
 	// into it she holds square and whole, as at the end of the map.
 	for (var/x = 41 to 60)
-		new /turf/wall/indestructable/black(locate(x, 40, 2))
+		new /turf/wall/indestructable/black(locate(x, 40, 1))
 	if (P.dir != NORTH)
 		P.do_matrix(P.dir, TURN_LEFT(P.dir), "left")
 	P.edge_blocked = FALSE
@@ -1221,7 +1221,7 @@ var/list/vehicle_offset_probe_receipt = list()
 	var/fs_mx = (fs_fx + fs_floor2.x * 32 + fs_floor2.step_x + fs_floor2.pixel_x) / 2
 	var/fs_my = (fs_fy + fs_floor2.y * 32 + fs_floor2.step_y + fs_floor2.pixel_y) / 2
 	vehicle_offset_probe_assert(abs(fs_ex - fs_mx) <= 1.5 && abs(fs_ey - fs_my) <= 1.5, "frame_steer_engine_stays_between_its_floor_tiles ([fs_ex - fs_mx],[fs_ey - fs_my])")
-	vehicle_offset_probe_assert(fs_engine && fs_engine.transform.b != 0 && !fs_rider_body.transform.b, "frame_steer_engine_turns_with_the_floor ([fs_engine ? fs_engine.transform.b : "none"],[fs_rider_body.transform.b])")
+	vehicle_offset_probe_assert(fs_engine && fs_engine.transform.b != 0 && abs(fs_rider_body.transform.b - fs_engine.transform.b) < 0.001, "frame_steer_engine_and_rider_turn_with_the_floor ([fs_engine ? fs_engine.transform.b : "none"],[fs_rider_body.transform.b])")
 	fs_driver.movement_eastwest = null
 	for (var/i = 1 to 30)
 		FS.steer_last = world.time - world.tick_lag
@@ -1248,6 +1248,8 @@ var/list/vehicle_offset_probe_receipt = list()
 		FS.vehicle_offset_tick()
 	vehicle_offset_probe_assert(FS.dir == EAST && FS.steer_angle() > 45 && FS.steer_angle() < 70, "frame_steer_quarter_turn_past_45 ([FS.dir],[FS.steer_angle()],[fs_ticks])")
 	fs_driver.movement_eastwest = null
+	// The quarter turn's swing draws the body until it ends, and the fixture's clock stands still: end it here.
+	FS.steer_swing_until = 0
 	// Ctrl and a direction: back round to east and into line with its tiles.
 	vehicle_offset_probe_assert(FS.free_steer_align(fs_driver, EAST), "frame_steer_align_taken")
 	for (var/i = 1 to 120)

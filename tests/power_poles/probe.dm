@@ -140,6 +140,9 @@ var/global/pole_failures = 0
 	shutdown()
 
 /proc/pole_battery_checks()
+	// Pole Q below reaches three tiles, so the earlier checks' lamps would draw from this grid too.
+	for (var/obj/structure/pole_lamp/earlier in world)
+		qdel(earlier)
 	var/obj/structure/cable/A = new(locate(2, 6, 1))
 	var/obj/structure/cable/B = new(locate(8, 6, 1))
 	var/obj/structure/engine/pole_tester/E = pole_engine_on(A)

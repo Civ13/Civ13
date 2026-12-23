@@ -22,6 +22,7 @@ var/heartbeat_running = TRUE
 var/heartbeat_ready = FALSE
 var/measure_gap = FALSE
 #if CANDIDATE
+/obj/structure/var/anchored = FALSE
 // This map has no world longitude. Only the local recurring season timer applies.
 /obj/map_metadata/var/world_longitude = null
 var/global/world_calendar_season_hold = 0

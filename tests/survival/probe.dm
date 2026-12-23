@@ -178,6 +178,7 @@ var/survival_runtime_error = FALSE
 	var/obj/structure/distillery/distiller = new(H.loc)
 	var/obj/item/weapon/reagent_containers/glass/beaker/collector = new(H.loc)
 	distiller.reagents.add_reagent("beer", 4)
+	collector.forceMove(distiller) // Placing it by hand moves it inside too.
 	distiller.collector = collector
 	distiller.attack_hand(H)
 	sleep(155) // Exercise the existing timed distillation callback.
