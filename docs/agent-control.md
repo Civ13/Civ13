@@ -48,6 +48,7 @@ cancellation and operator pause.
   | `discord_watch` | `discord_watch` (see Discord Activity) |
   | `discord_plan` | `discord_plan` (see Discord Activity) |
   | `discord_play` | `discord_play` (see Discord Activity) |
+  | `hotel` | `hotel_read`, `hotel_do` (Hotel Delphine's page, [hotel.md](hotel.md)) |
   | `*` | everything |
 
 - **Audit.** Every mutating action is written to the admin log as

@@ -1,5 +1,5 @@
 // The moving limbs of the game (core/core/modules/limbs/limb_rig.dm, docs/limbs.md), worked out in the page: a pose is
-// a list of numbers, and work() turns it into where every piece of a body goes. tests/hotel/limbs.mjs holds this
+// a list of numbers, and work() turns it into where every piece of a body goes. tests/hotel/limbs.test.mjs holds this
 // against the game's own answers. Angles are in degrees, clockwise; a transform is [a, b, c, d, e, f] as in the
 // game: x' = ax + by + c, y' = dx + ey + f, with y going up.
 export const NORTH = 1, SOUTH = 2, EAST = 4, WEST = 8;

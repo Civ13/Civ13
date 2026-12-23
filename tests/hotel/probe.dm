@@ -1,5 +1,5 @@
 // A small world that is only Hotel Delphine: the game's own code and icons, without its map, round or players. It answers
-// the page's service on loopback until stop.txt appears (tests/hotel/run.py).
+// the page's service on loopback until it is stopped (tests/hotel/world.py).
 /world
 	hub = ""
 	visibility = 0
@@ -26,6 +26,39 @@
 	var/list/input = params2list(T)
 	return input["agent_control"] ? agent_control.handle(input, addr) : null
 
+/// Writes where the game puts every piece of a body for poses of each movement of the hotel, for tests/hotel/limbs.test.mjs.
+/proc/hotel_probe_poses()
+	var/list/names = list("walk", "sit", "keys")
+	for (var/dance in hotel_dances())
+		names += "dance:[dance]"
+	names += hotel_gestures()
+	var/list/ways = list(SOUTH, EAST, NORTH, WEST)
+	var/list/hems = list(0, 20, 29)
+	var/obj/effect/dance_rig/R = new(null, hotel.model)
+	var/list/found = list()
+	var/n = 0
+	for (var/name in names)
+		var/list/move = hotel.move(name)
+		for (var/i = 1 to 3)
+			var/way = ways[n % 4 + 1]
+			var/list/steps = move["steps"]["[way]"]
+			var/list/step = steps[(i * 3 - 2) % steps.len + 1]
+			if (!step[4])
+				continue
+			R.facing = way
+			R.hem = hems[n % 3 + 1]
+			R.wide = n % 2
+			n++
+			var/list/placed = list()
+			var/list/out = R.work_out_pose(step[4])
+			for (var/piece in out)
+				var/matrix/M = out[piece]
+				if (!findtext(piece, "held"))
+					placed[piece] = list(round(M.a, 0.001), round(M.b, 0.001), round(M.c, 0.001), round(M.d, 0.001), round(M.e, 0.001), round(M.f, 0.001))
+			found += list(list("name" = name, "facing" = way, "hem" = R.hem, "wide" = R.wide, "pose" = step[4], "placed" = placed))
+	text2file(json_encode(found), "poses.json")
+	qdel(R)
+
 /proc/hotel_probe_run()
 	set waitfor = FALSE
 	config = new
@@ -41,12 +74,12 @@
 	map = new /obj/map_metadata/hotel_probe
 	map.ordinal_age = 0
 	hotel_open()
+	if (fexists("poses.txt"))
+		hotel_probe_poses()
 	text2file("ready", "ready.txt")
-	while (!fexists("stop.txt"))
+	while (hotel)
 		text2file("[world.time] [world.cpu] [world.tick_usage] [hotel.guests.len]", "load.txt")
 		sleep(10)
-	hotel_close()
-	del(world)
 
 /world/New()
 	try

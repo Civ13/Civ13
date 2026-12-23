@@ -47,13 +47,19 @@ h3 { font-size: 14px; color: var(--muted); font-weight: 600; margin: 14px 0 8px;
 #bar nav button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; }
 
-#panel { position: fixed; top: 12px; right: 12px; bottom: 88px; width: 300px; padding: 18px; background: var(--shell); border-radius: 16px; overflow: auto; z-index: 3; }
+#panel { position: fixed; right: 12px; bottom: 88px; width: 340px; max-height: calc(100% - 100px); padding: 18px; background: var(--shell); border-radius: 16px; overflow: auto; z-index: 3; }
 .shut { position: absolute; top: 8px; right: 8px; background: none; color: var(--ink); font-size: 26px; font-weight: 400; padding: 0; width: 44px; }
 .shut:hover { background: #e4d8c6; }
 .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .chips button { background: var(--paper); color: var(--ink); font-weight: 500; padding: 0 8px; }
 .chips button:hover { background: #fff; }
 .chips button[aria-pressed="true"] { background: var(--deep); color: #fff; }
+.tabs { margin-bottom: 10px; }
+.tabs button[aria-pressed="false"] { background: #e4d8c6; color: var(--ink); }
+.chips button { position: relative; }
+kbd { font: 600 12px/18px "Avenir Next", "Segoe UI", system-ui, sans-serif; min-width: 18px; padding: 0 4px; border-radius: 5px; background: #d9cab3; color: var(--ink); text-align: center; }
+.chips kbd { position: absolute; left: 6px; top: 13px; }
+@media (hover: none) { kbd { display: none; } }
 #panel-rooms { display: grid; gap: 8px; margin-top: 14px; }
 #panel-rooms button { background: var(--paper); color: var(--ink); min-height: 60px; display: flex; justify-content: space-between; align-items: center; }
 #panel-rooms button[aria-current] { box-shadow: inset 0 0 0 2px var(--brass); }
@@ -68,8 +74,16 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 @media (max-width: 700px) {
   #bar { flex-direction: column; gap: 6px; }
   #bar nav button { flex: 1; flex-direction: column; justify-content: center; gap: 1px; padding: 3px 0; font-size: 13px; min-height: 50px; }
-  #panel { top: auto; left: 12px; width: auto; bottom: calc(140px + env(safe-area-inset-bottom)); max-height: 46vh; }
-  .chips { grid-template-columns: repeat(3, 1fr); font-size: 15px; }
+  #panel { top: auto; left: 12px; width: auto; bottom: calc(140px + env(safe-area-inset-bottom)); max-height: 56vh; padding: 14px; }
+  .tabs { margin-bottom: 8px; }
+  .chips { grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .chips button { font-size: 14px; line-height: 1.15; padding: 0 3px; }
   .card { right: 12px; width: auto; bottom: calc(140px + env(safe-area-inset-bottom)); }
+  #arrange { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+  #arrange[hidden] { display: none; }
+  #arrange p { flex: 1; margin: 0; font-size: 15px; }
+  #arrange .row { margin: 0; }
 }
+body { user-select: none; -webkit-user-select: none; }
+#panel-history, input { user-select: text; -webkit-user-select: text; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

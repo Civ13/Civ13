@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The furniture of Hotel Delphine, seen from its one fixed view (tools/discord_activity/public/hotel-room.js).
+"""The furniture of Hotel Delphine, seen from its one fixed view (tools/discord_activity/hotel/room.js).
 
 Its map is turned by 45 degrees and squashed like every tilted view, and never turns. So a thing needs only one
 picture for each way it can face, which are the four directions of its state. Chairs, the piano and other things the

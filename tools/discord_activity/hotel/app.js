@@ -57,10 +57,11 @@ const ready = painter && (async () => {
   art.start(lists);
   room = new Room(painter, art);
   room.kinds = lists.kinds;
-  for (const [box, all, prefix] of [['dances', lists.dances, 'dance:'], ['gestures', lists.gestures, '']]) $(box).append(...all.map(name => {
+  for (const [box, all, prefix] of [['dances', lists.dances, 'dance:'], ['gestures', lists.gestures, '']]) $(box).append(...all.map((name, i) => {
     const button = document.createElement('button');
     button.textContent = name[0].toUpperCase() + name.slice(1);
     button.dataset.name = name;
+    if (i < 10) button.append(Object.assign(document.createElement('kbd'), { textContent: (i + 1) % 10 }));
     button.onclick = () => prefix ? act('dance', guest()?.doing === `dance:${name}` ? {} : { name }) : act('gesture', { name });
     return button;
   }));
@@ -199,7 +200,7 @@ function tick(now) {
   if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; settled = false; }
   const began = performance.now(), spent = Math.min(100, now - last);
   last = now;
-  room.frame(guest(), width, height, zoom, { top: 60 * dpr, bottom: ($('bar').hidden ? 0 : $('bar').offsetHeight + 16) * dpr }, settled ? 1 - Math.exp(-spent / 160) : 1);
+  room.frame(guest(), width, height, zoom, { top: 60 * dpr, bottom: ($('bar').hidden ? 0 : $('bar').offsetHeight + 16 + (innerWidth <= 700 ? $('arrange').offsetHeight : 0)) * dpr }, settled ? 1 - Math.exp(-spent / 160) : 1);
   settled = true;
   room.draw(now);
   layBubbles(now, spent);
@@ -311,10 +312,41 @@ for (const button of document.querySelectorAll('[data-panel]')) button.onclick =
     }));
   }
 };
+for (const button of document.querySelectorAll('[data-moves]')) button.onclick = () => {
+  for (const other of document.querySelectorAll('[data-moves]')) { other.setAttribute('aria-pressed', other === button); $(other.dataset.moves).hidden = other !== button; }
+};
+
+if (matchMedia('(hover: none)').matches) $('line').placeholder = 'Say something';
+
+// ---- Keys: walk, talk, open what the bar has, and the first ten dances or gestures by number ----
+
+const OPENS = { KeyH: 'history', KeyG: 'moves', KeyR: 'rooms' };
+/** The ways of the room that go up, left, down and right in the picture. */
+const HEADS = { KeyW: [1, 1], KeyA: [-1, 1], KeyS: [-1, -1], KeyD: [1, -1], ArrowUp: [1, 1], ArrowLeft: [-1, 1], ArrowDown: [-1, -1], ArrowRight: [1, -1] };
+const held = new Set();
+function stride() {
+  const who = guest(), heads = [...held].map(key => HEADS[key]);
+  if (!who || !heads.length) return;
+  const dx = Math.sign(heads.reduce((sum, h) => sum + h[0], 0)), dy = Math.sign(heads.reduce((sum, h) => sum + h[1], 0)), at = who.at(room.clock());
+  for (const [x, y] of [[2 * dx, 2 * dy], [dx, dy], [dx, 0], [0, dy]].map(([a, b]) => [Math.round(at.x) + a, Math.round(at.y) + b])) if ((dx || dy) && room.free(x, y)) { ask('do', { do: 'walk', x, y }).catch(() => {}); return; }
+}
+setInterval(stride, 300);
 addEventListener('keydown', event => {
-  if (event.key === 'Escape') { shut(); arrange(false); }
-  if (event.key === 'Enter' && me && !document.activeElement?.closest('button, input')) { event.preventDefault(); $('line').focus(); }
+  if (!me || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.code === 'Escape') { shut(); arrange(false); document.activeElement?.blur(); return; }
+  if (document.activeElement?.closest('input')) return;
+  if (event.code === 'Enter' && !document.activeElement?.closest('button')) $('line').focus();
+  else if (event.repeat && event.code in HEADS) { /* held already */ }
+  else if (event.code in HEADS) { held.add(event.code); room.pan = null; stride(); }
+  else if (event.code in OPENS) document.querySelector(`[data-panel=${OPENS[event.code]}]`).click();
+  else if (event.code === 'KeyE' && room?.plan?.arrange) $('arrange-open').click();
+  else if (event.code === 'KeyT' && arranging) $('arrange-turn').click();
+  else if (/^Digit\d$/.test(event.code)) $(document.querySelector('[data-moves][aria-pressed="true"]').dataset.moves).children[(Number(event.code[5]) + 9) % 10]?.click();
+  else return;
+  event.preventDefault();
 });
+addEventListener('keyup', event => held.delete(event.code));
+addEventListener('blur', () => held.clear());
 
 function card(who) {
   if (!who) { shut(); return; }

@@ -21,7 +21,7 @@
 			list(/obj/item/clothing/under/sundress/red, /obj/item/clothing/shoes/sandal, TRUE),
 			list(/obj/item/clothing/under/tacticool_hawaiian/green, /obj/item/clothing/shoes/sandal),
 			list(/obj/item/clothing/under/blackdress, /obj/item/clothing/shoes/black, TRUE),
-			list(/obj/item/clothing/under/modern8, /obj/item/clothing/shoes/laceup),
+			list(/obj/item/clothing/under/modern8, /obj/item/clothing/shoes/laceup, TRUE),
 			list(/obj/item/clothing/under/tacticool_hawaiian/purple, /obj/item/clothing/shoes/sandal))
 	return outfits
 
@@ -49,7 +49,7 @@
 	while ((length(outfits[outfit]) > 2) != woman)
 	wear()
 
-/// Takes a glass in the right hand.
+/// Takes a cup of coffee in the right hand.
 /datum/hotel_guest/proc/take_drink()
 	sips = 4
 	next_sip = world.time + 15
@@ -104,7 +104,7 @@
 	H.equip_to_slot_or_del(new uniform(H), slot_w_uniform)
 	H.equip_to_slot_or_del(new shoes(H), slot_shoes)
 	if (G.sips > 0)
-		H.equip_to_slot_or_del(new /obj/item/weapon/reagent_containers/food/drinks/drinkingglass(H), slot_r_hand)
+		H.equip_to_slot_or_del(new /obj/item/weapon/reagent_containers/food/drinks/coffee(H), slot_r_hand)
 	H.force_update_limbs()
 	H.update_body()
 	H.update_hair()
@@ -120,7 +120,7 @@
 		var/list/holds = list()
 		for (var/way in list(NORTH, SOUTH, EAST, WEST))
 			holds["[way]"] = limb_picture_hold(held, way, R.joints.hand_x("r", way), R.joints.fist_y)
-		.["held"] = list("source" = "[held.icon]", "state" = held.icon_state, "x" = held.pixel_x, "y" = held.pixel_y, "holds" = holds)
+		.["held"] = list("source" = "[held.icon]", "icon" = "[held.icon]" ? null : agent_icon_base64(held.icon), "state" = held.icon_state, "x" = held.pixel_x, "y" = held.pixel_y, "holds" = holds)
 	qdel(R)
 
 /// Returns a movement by name for all four ways it can face, or null when there is none of that name:

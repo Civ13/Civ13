@@ -50,6 +50,8 @@ var/global/datum/hotel/hotel = null
 	var/arrives = 0
 	/// The thing they are walking to, and the one they are using.
 	var/datum/hotel_thing/going_to = null
+	/// The dance they start once the step under way is done.
+	var/then_dance = null
 	var/datum/hotel_thing/using = null
 	/// What they are doing: null for standing, or the name of a move (hotel_move()), and since when.
 	var/doing = null
@@ -61,7 +63,7 @@ var/global/datum/hotel/hotel = null
 	var/skin = 0
 	var/woman = FALSE
 	var/look
-	/// Sips left in the glass in their hand, and when the next one is.
+	/// Sips left in the cup in their hand, and when the next one is.
 	var/sips = 0
 	var/next_sip = 0
 	var/heard = 0
@@ -189,6 +191,7 @@ var/global/datum/hotel/hotel = null
 /datum/hotel_guest/proc/stop()
 	going_to = null
 	path = null
+	then_dance = null
 	if (using)
 		if (using.user == src)
 			using.user = null
@@ -233,8 +236,7 @@ var/global/datum/hotel/hotel = null
 		next_sip = world.time + HOTEL_SIP
 		act("sip")
 		if (!--sips)
-			spawn (12)
-				wear() // the glass is empty
+			addtimer(CALLBACK(src, PROC_REF(wear)), 12) // the cup is empty
 
 /// Returns the direction of a step.
 /proc/hotel_way(dx, dy)
@@ -244,6 +246,11 @@ var/global/datum/hotel/hotel = null
 /datum/hotel_guest/proc/arrive()
 	var/datum/hotel_thing/thing = going_to
 	going_to = null
+	if (then_dance)
+		. = then_dance
+		then_dance = null
+		dance(.)
+		return
 	if (thing && !QDELETED(thing) && thing.room == room)
 		thing.used_by(src)
 	else
@@ -266,8 +273,13 @@ var/global/datum/hotel/hotel = null
 /datum/hotel_guest/proc/dance(name)
 	if (name && !(name in hotel_dances()))
 		return "Nobody here knows that dance."
-	if (path)
-		return "Stand still first."
+	if (path && name)
+		// Only the step under way is finished first.
+		stop()
+		path = list()
+		then_dance = name
+		room.tell("walk", id, list(list(x, y)), arrives)
+		return null
 	if (!name)
 		if (findtext(doing, "dance:") == 1)
 			do_this(null)

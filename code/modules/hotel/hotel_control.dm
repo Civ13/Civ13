@@ -13,7 +13,9 @@
 				agent_fail("bad_request", "There is no such room.")
 			for (var/player in req["here"])
 				hotel.guest_of("[player]")?.heard = world.time
-			return R.news(req["after"])
+			. = R.news(req["after"])
+			.["rate"] = 200 // requests a second the page's service may send (agent_control.dm allows this scope 240)
+			return
 		if ("look")
 			. = hotel.drawn["[req["id"]]"]
 		if ("move")

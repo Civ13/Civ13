@@ -139,7 +139,7 @@ export class Hotel {
       const icon = await this.files.load(this.root, { base64 });
       if (!icon) throw new GameError('no_reply');
       const pieces = Object.fromEntries(icon.states.map(s => [s.name, spriteOf(icon, 0, s.name)]));
-      const inHand = held && await this.files.load(this.root, { source: held.source });
+      const inHand = held && await this.files.load(this.root, held.icon ? { base64: held.icon } : { source: held.source });
       return { ...rest, pieces, held: inHand ? { x: held.x, y: held.y, holds: held.holds, sprite: spriteOf(inHand, 0, held.state) } : null };
     });
   }

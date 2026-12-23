@@ -2683,6 +2683,12 @@ SUITES = {
     'sun_wall_shadows': {'files': ('tests/sun_wall_shadows/test_sheet.py',),
         'paths': ('tests/sun_wall_shadows/', 'tests/sprites/create_sun_wall_shadow.py', 'icons/effects/sun_wall_shadow.dmi'),
         'shared_paths': ('code/modules/1713/sun_wall_shadows.dm',)},
+    # Hotel Delphine's rooms, pictures and page code; no BYOND runtime.
+    # tests/hotel/world.py, the native test world, runs by hand.
+    'hotel': {'files': ('tests/hotel/test_hotel.py',),
+        'paths': ('tests/hotel/', 'code/modules/hotel/', 'tools/discord_activity/hotel.mjs', 'tools/discord_activity/hotel/',
+                  'tests/discord_activity/hotel.test.mjs', 'icons/effects/hotel_models.dmi', 'icons/effects/hotel_walls.dmi'),
+        'shared_paths': ('tools/discord_activity/', 'tests/sprites/create_hotel_models.py')},
     # Agent control client/MCP/catalog and DM source contracts; loopback fake
     # Topic server only, no BYOND runtime.
     'agent_control': {'files': ('tests/agent_control/test_agent_control.py',

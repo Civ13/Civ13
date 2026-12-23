@@ -129,19 +129,26 @@
 			room.tell("ring", id)
 		if ("drink")
 			G.act("open door")
-			spawn (8)
-				if (G.room == room)
-					G.take_drink()
+			addtimer(CALLBACK(src, PROC_REF(give), G, how), 8)
 		if ("read")
 			G.act("reach")
-			spawn (6)
-				if (G.room == room && !G.path && !G.doing)
-					G.do_this("read")
+			addtimer(CALLBACK(src, PROC_REF(give), G, how), 6)
 		if ("wardrobe")
 			G.act("pull on")
-			spawn (6)
-				if (G.room == room)
-					G.change()
+			addtimer(CALLBACK(src, PROC_REF(give), G, how), 6)
+
+/// The hand has reached it: what a guest gets from it.
+/datum/hotel_thing/proc/give(datum/hotel_guest/G, how)
+	if (G.room != room)
+		return
+	switch (how)
+		if ("drink")
+			G.take_drink()
+		if ("read")
+			if (!G.path && !G.doing)
+				G.do_this("read")
+		if ("wardrobe")
+			G.change()
 
 /datum/hotel_room
 	var/id
