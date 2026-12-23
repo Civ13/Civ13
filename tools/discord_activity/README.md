@@ -32,7 +32,8 @@ Discord client -> Discord's proxy -> HTTPS tunnel -> server.mjs (127.0.0.1) -> e
   sent once, and whole icon files are never sent.
 - **Frames**: the page keeps four requests open, each answered with one frame, so frames keep
   coming however long an answer travels. The service asks a land 20 times a second for each
-  viewer, at most 120 times for all of them together (about 15% of the world's time).
+  viewer, so 12 people in one land get the full rate; more share what the land says it can take (`rate`),
+  which is half as much while the land is busy.
 - **Playing** ([docs/agent-control.md](../../docs/agent-control.md), `discord_play`) works for a
   player's own saved characters while nobody plays them in the game. `play.js` sends clicks,
   steps, the game's own keys, the right-click menu (press and hold on a phone), chat and

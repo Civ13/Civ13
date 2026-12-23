@@ -12,7 +12,7 @@
 #define AGENT_CONTROL_MAX_FAILURES 5
 #define AGENT_CONTROL_LOCKOUT 6000
 #define AGENT_CONTROL_RATE_PER_SECOND 30
-#define AGENT_CONTROL_RATE_PLAY 240 // the page inside Discord reads each viewer's next frame 20 times a second
+#define AGENT_CONTROL_RATE_PLAY 480 // the page inside Discord reads each viewer's next frame 20 times a second
 // BYOND keeps a reply of up to 4096 bytes back for a tenth of a second before sending it, and
 // sends a longer one at once. A request with swift=1 has its short replies filled up with blanks.
 #define AGENT_CONTROL_SWIFT_BYTES 4200

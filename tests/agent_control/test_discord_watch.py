@@ -102,6 +102,14 @@ class DiscordWatchSource(unittest.TestCase):
         rates = [int(re.search(r"#define %s (\d+)" % name, source).group(1)) for name, source in (("DISCORD_WATCH_RATE", WATCH), ("AGENT_CONTROL_RATE_PLAY", CONTROL))]
         self.assertLess(*rates)
 
+    def test_what_a_page_stopped_reading_is_let_go(self):
+        # The things of the last frame are held by reference, which would keep a deleted one from going.
+        sweep = WATCH.split("/proc/discord_watch_sweep()", 1)[1].split("\n/", 1)[0]
+        for name in re.findall(r"var/tmp/list/(near\w*)", WATCH):
+            self.assertIn("W.%s = null" % name, sweep)
+        self.assertIn("addtimer(CALLBACK(src, PROC_REF(discord_watch_sweep))", sweep)
+        self.assertEqual(WATCH.count("discord_sweeping = TRUE"), 1)
+
     def test_limbs_are_noted_only_while_a_page_is_read(self):
         note = LIMBS.split("/proc/page_note()", 1)[1].split("\n/", 1)[0]
         self.assertLess(note.index("world.time >= agent_control.discord_watched_until"), note.index("LAZYINITLIST(page_moves)"))
