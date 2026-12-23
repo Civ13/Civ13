@@ -409,7 +409,7 @@
 		return L.add_log(stock, H)
 	if (result == /obj/covers/cement_wall)
 		if (half)
-			half.attackby(stock, H)
+			H.use_by_hand(half, stock)
 			return QDELETED(half)
 		stock.attack_self(H)
 		return !!away_half_built(T)

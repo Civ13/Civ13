@@ -287,7 +287,8 @@
 	sdepth = A.storage_depth_turf()
 	if (isturf(A) || isturf(A.loc) || (sdepth != -1 && sdepth <= 1))
 		if (A.Adjacent(src)) // see adjacent.dm
-			dir = get_dir(src, A)
+			var/way = get_dir(src, A) || dir
+			turn_to_use(A, way) // furniture_use.dm: furniture is faced squarely
 			if (W && A.rangedAdjacent(src))
 				if (get_active_hand() != W)
 					return
@@ -295,7 +296,7 @@
 					return	
 				var/needs_to_be_in_front = istype(A, /turf)
 				if (needs_to_be_in_front) // but if we're making a new sandbag wall, we have to click right in front of us.
-					if (A != get_step(src, dir))
+					if (A != get_step(src, way))
 						return
 			// Up on a loft or under one: only the same storey is in reach
 			// (loft_storeys.dm). A gun still fires.
@@ -314,7 +315,11 @@
 					tree_melee_refused(src, A)
 				return
 			if (W)
+				var/began = world.time
 				var/resolved = W.resolve_attackby(A, src, icon_x, icon_y) // Return TRUE in attackby() to prevent afterattack() effects (when safely moving items for example)
+				if (began == world.time && isobj(A) && ishuman(src))
+					var/mob/living/human/user = src
+					user.limb_put(A, W) // furniture_use.dm
 				if (!resolved && A && W)
 					if (istype(W, /obj/item/weapon/gun))
 						var/obj/item/weapon/gun/G = W
