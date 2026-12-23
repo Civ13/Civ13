@@ -92,7 +92,7 @@ At any angle between two quarter turns the picture gets a little soft. To keep i
 
 **OOC > Turn View With Vehicle** keeps the front of the ship, car or other vehicle you're on at the top of your screen, and the sea or road turns round you instead. You can still turn the view with the same keys, and it then keeps to that side of her. Use it again to stop.
 
-**OOC > Tilted View** looks at the land from above at an angle: walls, doors, furniture and roofs stand up, hills rise and fall, and you can still turn the view with the same keys. Walls between you and the screen are cut low, and the building you are in is open above you. Use it again to look straight down. Everything can be clicked as before.
+**OOC > Tilted View** looks at the land from above at an angle: walls, doors, furniture and roofs stand up, hills rise and fall, and you can still turn the view with the same keys. People show the side of them that you look at, at any angle. Walls between you and the screen are cut low, and the building you are in is open above you. Use it again to look straight down. Everything can be clicked as before.
 
 You can't turn the view this way in a space pod.
 

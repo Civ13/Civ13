@@ -113,8 +113,7 @@
 	body_motion_until = world.time + duration
 	body_motion_rest = rest
 	if (dance_rig)
-		for (var/obj/effect/dance_rig/V in dance_rig.views)
-			V.lean_end()
+		dance_rig.lean_end()
 
 /// Returns TRUE when two transform matrices are identical.
 /proc/body_motion_matrix_same(matrix/A, matrix/B)
@@ -205,9 +204,11 @@
 	var/matrix/away = body_motion_away(rest, direction)
 	body_motion_claim(BODY_MOTION_PRIORITY_COMBAT, 3 + delay, rest)
 	if (dance_rig)
-		for (var/obj/effect/dance_rig/V in dance_rig.views)
-			var/matrix/over = body_motion_away(rest, turn(direction, V.by)) * ~away
-			V.lean(list(list(over, 1, LINEAR_EASING), list(matrix(), 2, SINE_EASING | EASE_IN)), delay)
+		var/list/leans = list()
+		for (var/by in dance_rig.views ? list(90, 180, 270) : null)
+			var/matrix/over = body_motion_away(rest, turn(direction, by)) * ~away
+			leans["[by]"] = list(list(over, 1, LINEAR_EASING), list(matrix(), 2, SINE_EASING | EASE_IN))
+		dance_rig.lean_views(leans, delay)
 	if (delay)
 		// A blunt swing lands on its drop, after the wind-up.
 		animate(src, transform = rest, time = delay, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
@@ -252,12 +253,13 @@
 		total += key[5]
 	body_motion_claim(priority, total, rest)
 	if (way && dance_rig)
-		for (var/obj/effect/dance_rig/V in dance_rig.views)
-			var/seen_way = turn(way, V.by)
-			var/list/leans = list()
+		var/list/leans = list()
+		for (var/by in dance_rig.views ? list(90, 180, 270) : null)
+			var/list/moves = list()
 			for (var/list/key in keys)
-				leans += list(list(body_motion_key(rest, key, seen_way) * ~body_motion_key(rest, key, way), key[5], key[6]))
-			V.lean(leans)
+				moves += list(list(body_motion_key(rest, key, turn(way, by)) * ~body_motion_key(rest, key, way), key[5], key[6]))
+			leans["[by]"] = moves
+		dance_rig.lean_views(leans)
 	var/first = TRUE
 	for (var/list/key in keys)
 		var/matrix/M = body_motion_key(rest, key, way)
