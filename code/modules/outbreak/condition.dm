@@ -446,6 +446,9 @@
 	if (!(outbreak_words in client.screen))
 		client.screen += outbreak_words
 	var/list/lines = list()
+	var/story = outbreak()?.scenario?.screen_line(src)
+	if (story)
+		lines += "<span style='color:#a8d8ff'>[story]</span>"
 	for (var/list/one in outbreak_conditions())
 		if (lines.len >= 7)
 			break

@@ -62,7 +62,7 @@
 
 /datum/job/civilian/civnomad/survivor
 	title = "Survivor"
-	allowed_maps = list(MAP_OUTBREAK)
+	allowed_maps = list(MAP_OUTBREAK, MAP_OUTBREAK_SCENARIO)
 
 /datum/job/civilian/civnomad/survivor/equip(mob/living/human/H, starter_kit_owner)
 	if (!H)
@@ -72,6 +72,10 @@
 	H.outbreak_become(choice?.occupation, choice ? choice.traits : list())
 	H.outbreak_outfit()
 	give_random_name(H)
-	H.add_note("Role", "You are a <b>Survivor</b>. Find water, food and somewhere to sleep. When you log out, your character leaves after a minute and is back in the same spot when you return.")
+	var/datum/outbreak_scenario/scenario = outbreak()?.scenario
+	if (scenario)
+		scenario.join(H, H.client?.owner_key() || starter_kit_owner)
+	else
+		H.add_note("Role", "You are a <b>Survivor</b>. Find water, food and somewhere to sleep. When you log out, your character leaves after a minute and is back in the same spot when you return.")
 	H.apply_birth_chart()
 	return TRUE
