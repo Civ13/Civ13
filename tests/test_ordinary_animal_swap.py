@@ -67,7 +67,7 @@ class OrdinaryAnimalSwapTests(unittest.TestCase):
 
     def test_existing_non_swap_and_generic_push_remain(self):
         self.assertIn('if (!can_move_mob(tmob, FALSE, FALSE))', self.bump)
-        self.assertIn('step(AM, t)', self.bump)
+        self.assertIn('shove_step(AM, t, src)', self.bump)
         self.assertIn('G.adjust_position()', self.bump)
         self.assertEqual(self.bump.count('\n\t\t\t..()'), 1)
 

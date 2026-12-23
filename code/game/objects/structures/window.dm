@@ -207,7 +207,7 @@
 	if (reinf) tforce *= 0.25
 	if (health - tforce <= 7 && !reinf)
 		set_anchored(FALSE)
-		step(src, get_dir(AM, src))
+		shove_step(src, get_dir(AM, src))
 	take_damage(tforce)
 
 /obj/structure/window/attack_hand(mob/user as mob)
