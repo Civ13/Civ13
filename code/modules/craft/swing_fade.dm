@@ -101,10 +101,13 @@ var/global/list/swing_fades = null // lazy: side = list(list(client, picture), .
 			C.images -= pair[2]
 	LAZYREMOVE(swing_fades, A)
 
-/// Has the rails among things in was_at, which a vehicle has just turned, change their looks over her swing. dirs: thing = the way it faced before.
-/proc/swing_fade_rails(list/was_at, list/dirs, angle, time, steps)
+/// Has the rails and hull sides among things in was_at, which a vehicle has just turned, change their looks over her swing. dirs: thing = the way it faced before.
+/proc/swing_fade_sides(list/was_at, list/dirs, angle, time, steps)
 	for (var/obj/structure/railing/built/gunwale/G in was_at)
 		if (!QDELETED(G) && isturf(G.loc) && dirs && dirs[G] && dirs[G] != G.dir)
 			swing_fade(G, G.loc, G, dirs[G], angle, time, steps, G.transform)
+	for (var/obj/structure/vehicleparts/frame/ship/F in was_at)
+		if (!QDELETED(F) && isturf(F.loc) && dirs && dirs[F] && dirs[F] != F.dir)
+			F.hull_shape_swung(angle, time, steps)
 
 #undef SWING_FADE_RANGE

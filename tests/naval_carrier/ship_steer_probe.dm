@@ -239,7 +239,7 @@ var/naval_runtime_error = FALSE
 	// What is drawn from the side is not turned back to its old facing as the swing begins: it would lie tipped over. What is seen from above is.
 	var/obj/item/weapon/reagent_containers/glass/barrel/deck_barrel = new(locate(1, 1, 2))
 	var/obj/structure/table/deck_table = new(locate(1, 1, 2))
-	naval_check(isnull(turn_swing_was_dir(deck_barrel)) && turn_swing_was_dir(deck_table) == deck_table.dir && turn_swing_was_dir(port_rail) == port_rail.dir, "a barrel only leans in the swing, a table and a rail turn with her deck")
+	naval_check(isnull(turn_swing_was_dir(deck_barrel)) && turn_swing_one_picture(deck_table) && isnull(turn_swing_was_dir(deck_table)) && turn_swing_was_dir(port_rail) == port_rail.dir, "a barrel, and a table with one picture for every facing, only lean in the swing; a rail turns with her deck")
 	qdel(deck_barrel)
 	qdel(deck_table)
 	steer_ahead_checks(S)
@@ -950,6 +950,23 @@ var/naval_runtime_error = FALSE
 	naval_check(!swing_fades || !(rail in swing_fades), "its own does")
 	var/obj/effect/hull_shape/side = hull_shape_effect(list("w_side|[NORTH]"))
 	naval_check(length(side.pieces) == 1, "a hull piece knows what it was made of")
+	// The hull effect is shared by every tile with the same pieces: while its look changes, the frame wears one of its own.
+	var/obj/structure/vehicleparts/frame/ship/F = new(locate(3, 4, 2))
+	F.vis_contents += side
+	F.hull_shape_swung(90, 20, 3)
+	naval_check(side in F.vis_contents, "with nobody watching a frame keeps the shared hull")
+	var/obj/effect/hull_shape/own = new(null)
+	own.pieces = side.pieces
+	F.vis_contents -= side
+	F.vis_contents += own
+	F.hull_shape_swung_end(own)
+	naval_check((side in F.vis_contents) && !(own in F.vis_contents), "a frame wears the shared hull again after the swing")
+	F.hull_shape_swung_end(own)
+	naval_check(length(F.vis_contents) == 1, "and only one")
+	qdel(F)
+	var/obj/structure/voyage/anchor/anchor = new(locate(3, 4, 2))
+	naval_check(isnull(turn_swing_was_dir(anchor)) && !turn_swing_one_picture(rail), "an anchor has one picture for every facing and only leans in a swing; a rail has four")
+	qdel(anchor)
 	qdel(rail)
 
 /// A rail standing off its tile, as a deck under way carries it: someone a little out of line walks along it, and cannot walk into it.

@@ -72,12 +72,37 @@
 			animate(transform = T, time = piece[1], easing = piece[2])
 	A.vis_contents -= H
 	A.vis_contents += S
-	// Her sides looked another way before: the old look fades into the new (craft/swing_fade.dm).
+	S.pieces = H.pieces
+	hull_shape_fade(A, S, angle, time, steps, rest)
+
+/// Has hull S, hung from floor or frame A and drawn for the way she faces now, change over from how it looked before she turned (craft/swing_fade.dm).
+/proc/hull_shape_fade(atom/movable/A, obj/effect/hull_shape/S, angle, time, steps, matrix/rest)
 	var/list/were = list()
-	for (var/piece in H.pieces)
+	for (var/piece in S.pieces)
 		var/list/P = splittext(piece, "|")
 		were += "[P[1]]|[turn(text2num(P[2]), -round(angle, 90))]"
 	swing_fade(S, get_turf(A), hull_shape_effect(were), SOUTH, angle, time, steps, rest)
+
+/// Has the hull round a boat's frame change its look over the swing she has just begun. It turns with the frame it hangs from; it only needs to be its own while the pictures of the two looks hang on it, as a hull effect is shared by every tile with the same pieces.
+/obj/structure/vehicleparts/frame/ship/proc/hull_shape_swung(angle, time, steps)
+	var/obj/effect/hull_shape/H = locate() in vis_contents
+	if (!H)
+		return
+	var/obj/effect/hull_shape/S = new /obj/effect/hull_shape(null)
+	S.overlays = H.overlays
+	S.pieces = H.pieces
+	hull_shape_fade(src, S, angle, time, steps, transform)
+	if (!swing_fades || !swing_fades[S])
+		return
+	vis_contents -= H
+	vis_contents += S
+	addtimer(CALLBACK(src, PROC_REF(hull_shape_swung_end), S), time + world.tick_lag)
+
+/// The swing is over: the frame wears the shared hull again, unless she has been given another since.
+/obj/structure/vehicleparts/frame/ship/proc/hull_shape_swung_end(obj/effect/hull_shape/S)
+	if (S in vis_contents)
+		vis_contents -= S
+		vis_contents += hull_shape_effect(S.pieces)
 
 /// Takes the hull off a deck tile's floor or frame.
 /proc/hull_shape_clear(atom/movable/A)
