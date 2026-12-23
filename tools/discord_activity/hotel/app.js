@@ -302,7 +302,7 @@ for (const button of document.querySelectorAll('[data-panel]')) button.onclick =
   }
   if (which === 'rooms') {
     const { rooms = lists.rooms } = await ask('rooms').catch(() => ({}));
-    $('panel-rooms').replaceChildren(...rooms.map(({ id, name, guests }) => {
+    $('rooms').replaceChildren(...rooms.map(({ id, name, guests }) => {
       const go = document.createElement('button'), many = document.createElement('small');
       many.textContent = id === room.id ? 'You are here' : guests === 1 ? '1 guest' : `${guests} guests`;
       go.append(name, many);

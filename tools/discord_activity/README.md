@@ -96,8 +96,9 @@ node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
   `<group root>/discord-app/service.log`.
 - To run it by hand instead, set `"discord_play_agent": true` in the group file.
 
-- `"hotel": "<land id>"` makes this service show Hotel Delphine in that world instead of the game
-  ([docs/hotel.md](../../docs/hotel.md)). It is a prototype and off by default.
+- Hotel Delphine ([docs/hotel.md](../../docs/hotel.md)) is a page of its own at `/hotel/`, with a link on the game's
+  page. It is a prototype and off by default. On a host, `"hotel": "<region id>"` inside `discord_activity` in the
+  group file opens it in that region at the next `config-apply`; by hand, use `--hotel <land id>`.
 
 ## Set up the Discord application
 

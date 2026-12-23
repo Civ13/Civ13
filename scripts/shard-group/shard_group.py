@@ -750,6 +750,8 @@ def check_group(group, path):
             raise ValueError('discord_activity needs a config path')
         if type(settings.setdefault('node', 'node')) is not str or not settings['node']:
             raise ValueError('discord_activity node must be a non-empty string')
+        if settings.get('hotel') is not None and settings['hotel'] not in ids:
+            raise ValueError('discord_activity hotel must be a region of this group')
     group.setdefault('discord_play_agent', settings is not None)
     if type(group['discord_play_agent']) is not bool:
         raise ValueError('discord_play_agent must be true or false')
@@ -4806,8 +4808,9 @@ def write_operator_agent(group, path):
     launcher's operator page; the launcher limits verbs further and names the
     phone in each request's actor field. The play-in-Discord page (group key
     discord_play_agent, on only with discord_activity): its own token (root/discordplay-token.txt)
-    and only the discord_watch, discord_plan and discord_play scopes. The world re-reads the file when it changes,
-    so no restart is needed. Other agent lines (from an overlay or the host) are
+    and only the discord_watch, discord_plan and discord_play scopes, and hotel in the region
+    discord_activity names for Hotel Delphine. The world re-reads the file when it changes, so
+    no restart is needed. Other agent lines (from an overlay or the host) are
     kept. Returns True when it wrote."""
     managed = {}
     if group.get('operator_agent', True):
@@ -4817,7 +4820,9 @@ def write_operator_agent(group, path):
     if group.get('panel_agent', True):
         managed[PANEL_AGENT] = 'agent %s %s %s Admin' % (PANEL_AGENT, group_token(group, 'panel-token.txt'), PANEL_SCOPES)
     if group.get('discord_play_agent', False):
-        managed[DISCORD_PLAY_AGENT] = 'agent %s %s discord_watch,discord_plan,discord_play' % (DISCORD_PLAY_AGENT, group_token(group, 'discordplay-token.txt'))
+        hotel = (group.get('discord_activity') or {}).get('hotel')
+        managed[DISCORD_PLAY_AGENT] = 'agent %s %s discord_watch,discord_plan,discord_play%s' % (
+            DISCORD_PLAY_AGENT, group_token(group, 'discordplay-token.txt'), ',hotel' if hotel and Path(path) == region_dir(group, hotel) else '')
     target = Path(path) / AGENT_CONTROL
     old = target.read_text(encoding='utf-8-sig') if target.exists() else ''
     lines = [line for line in old.splitlines() if line.split()[:1] != ['agent'] or line.split()[1:2] not in ([OPERATOR_AGENT], [DISCORD_AGENT], [PANEL_AGENT], [DISCORD_PLAY_AGENT])]
@@ -6213,9 +6218,9 @@ def discord_app_dir(group):
 
 
 def discord_app_version(group):
-    """A digest of the service's files, so an update to them starts it again."""
+    """A digest of the service's files and the hotel's region, so a change of them starts it again."""
     source = Path(group['repository']) / DISCORD_APP_SOURCE
-    digest = hashlib.sha256()
+    digest = hashlib.sha256((group['discord_activity'].get('hotel') or '').encode('utf-8'))
     for path in sorted(p for p in source.rglob('*') if p.is_file()):
         digest.update(path.relative_to(source).as_posix().encode('utf-8') + b'\0' + path.read_bytes() + b'\0')
     return digest.hexdigest()
@@ -6239,7 +6244,8 @@ def ensure_discord_app(group, start=detach, kill=None):
         if refused:
             raise OSError('the older service was not ended: %s' % refused)
     folder.mkdir(parents=True, exist_ok=True)
-    pid = start([settings['node'], str(source / 'server.mjs'), '--config', settings['config']], folder, folder / 'service.log')
+    hotel = ['--hotel', settings['hotel']] if settings.get('hotel') else []
+    pid = start([settings['node'], str(source / 'server.mjs'), '--config', settings['config'], *hotel], folder, folder / 'service.log')
     pid_file.write_text('%d\n' % pid, encoding='utf-8')
     noted.write_text(version + '\n', encoding='utf-8')
     return True

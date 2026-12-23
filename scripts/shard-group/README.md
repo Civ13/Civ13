@@ -1118,6 +1118,7 @@ Translator tab.
 
 With `"discord_activity": {"config": "<private config>"}` in the group config (optional `"node"`), the host
 service keeps the page behind Civ13 inside Discord running for the whole group and gives the worlds its token.
+An optional `"hotel": "<region id>"` there also opens Hotel Delphine in that region (`docs/hotel.md`).
 `discord-app-status`, `discord-app-start` and `discord-app-stop` (kept stopped until start) control it. See
 `tools/discord_activity/README.md`.
 
