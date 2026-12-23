@@ -13,6 +13,6 @@
 /var/global/datum/topic_state/self_read_only/self_read_only_state = new()
 
 /datum/topic_state/self_read_only/can_use_topic(var/src_object, var/mob/user)
-	if (src_object != user || !user || !user.client)
+	if (src_object != user || !user || !nano_viewer_present(user))
 		return STATUS_CLOSE
 	return STATUS_UPDATE

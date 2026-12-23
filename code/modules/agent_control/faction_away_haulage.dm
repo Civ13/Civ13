@@ -420,7 +420,7 @@
 		errand_failed()
 		return
 	usr = H
-	hold.attackby(I, H)
+	H.use_by_hand(hold, I)
 	if (I.loc == H)
 		errand_failed()
 

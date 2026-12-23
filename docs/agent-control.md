@@ -671,9 +671,27 @@ the same status rules as a player's: it closes when the character walks away.
   `stroke_continue`. A press may prompt (answer with `choose`), so it runs only
   from `character_queue`. `close` (true) closes the screen directly.
 
-Reader screens with their own topic states (books, notes, faction and religion
-lists, photos, the crafting atlas, the paper editor) still need a connected
-client.
+- `screen` with `page` turns a screen longer than 4000 characters to that part;
+  the row's `page` and `pages` say where it stands.
+
+Reader screens open the same way and are `view_only`: books, notes, the farmer's
+almanac, photos (caption only, the picture is not described), the faction,
+religion and language lists, the crew log and ship stocks, the tech tree and
+Body Status. Books, notes and almanacs give their page as plain `text`.
+
+The crafting atlas takes `atlas_navigate` with search words, or one of the
+page's routes as JSON (`{"route": "resource", "resource": "<id>"}`). Crafting
+from it stays with the `craft` action.
+
+Clicking paper with a pen in hand opens the paper editor. `act` `write` with
+`value` (up to 2000 characters) adds text through the same lease, language and
+pen checks as a player's; `kind` is `body` (default), `title`, `signature`,
+`field_label` or `field_answer` (with `field`, the blank's section id), and
+`language` a language id from the screen's data.
+
+Code that must notice a change of hands during a wait compares
+`control_session(mob)` before and after: the client a person plays from, or the
+agent character record (`agent_characters.dm`).
 
 <a id="travel"></a>
 
@@ -838,14 +856,17 @@ into every region, with the token in `<root>/discordplay-token.txt`.
   requests a second and the reply's `rate` says how many the page should use.
   `swift=1` beside `action` fills short replies up to 4200 bytes, because BYOND
   keeps a reply of 4096 bytes or less back for a tenth of a second. One
-  connection can carry any number of requests.
+  connection can carry any number of requests, one after the other: replies
+  don't say which request they answer, and one the game waits for comes late.
 - `discord_play` lets that Discord user play the character of their `watch` when
   it is their own saved one (staff rank gives nothing here), alive, not banned
   and not being played in the game. `op` is `start`, `stop`, `input`, `menu`,
   `commands`, or during character setup `setup` (open its window again) and `join`. While it runs, frames also carry `screen` (the HUD: appearance,
   screen_loc, number, name) and `play` (chat lines, questions, windows and
   their data). Clicks, steps, keys and commands go through the procs a game
-  client reaches, so reach, cooldowns and access stay the game's. It ends on
+  client reaches, so reach, cooldowns and access stay the game's. `play.on` lists
+  what is switched on (intent, stance or speed, `aim`, `face`), for the page's
+  buttons; the `press` keys are in `tools/discord_activity/public/keys.js`. It ends on
   `stop`, after 30 seconds without a request, on death and when the player joins
   the game with that character; the character then stays as one whose player
   logged off. A frame with `ended` says why. `start` is refused while the land
@@ -1711,3 +1732,7 @@ tool calls, catalog sync with the DM action table, autopilot parsing, and the
 security contracts above. `tests/agent_observe/run.py --byond-bin BIN` runs
 change lists, prompts, sounds, queue repeats and `expect_name` in a pinned
 BYOND fixture, and `tests/agent_boats/run.py` covers boats.
+
+`tests/agent_control/decision_eval/run.py` grades the model itself: 46 written
+situations sent to the Ollama host, checked for a usable, sensible and safe
+reply. See its README before changing a prompt or the model.

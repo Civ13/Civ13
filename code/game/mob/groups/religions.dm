@@ -757,7 +757,7 @@ obj/structure/altar/iron
 	show_religion_list()
 
 /mob/proc/show_religion_list()
-	if (!client || !map || !map.civilizations)
+	if (!nano_viewer_present(src) || !map || !map.civilizations)
 		return
 	// Only public names, traditions and living member counts enter this
 	// reader, largest faith first.

@@ -11,7 +11,7 @@ spec=importlib.util.spec_from_file_location('paper_view_controls',Path(__file__)
 tests=importlib.util.module_from_spec(spec);spec.loader.exec_module(tests)
 CONTROLS={
  'read-context-write':('writing || !paper','FALSE || !paper','test_every_reader_context_is_incapable_of_mutation'),
- 'client-session':('reader.client != control_client','FALSE','test_request_rejects_reconnected_transferred_or_foreign_controller'),
+ 'client-session':('control_session(reader) != control_client','FALSE','test_request_rejects_reconnected_transferred_or_foreign_controller'),
  'container-membership':('P.loc != owner','FALSE','test_membership_container_movement_and_actual_page_identity_rechecked'),
  'selected-page':('B.pages[B.page] == P','TRUE','test_membership_container_movement_and_actual_page_identity_rechecked'),
  'board-distance':('istype(owner, /obj/structure/noticeboard) && owner.Adjacent(reader)','istype(owner, /obj/structure/noticeboard) && TRUE','test_membership_container_movement_and_actual_page_identity_rechecked'),

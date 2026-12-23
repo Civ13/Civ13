@@ -236,6 +236,8 @@
 	// Earlier area notifications may have superseded an unapplied transition.
 	// Reconcile the destination policy, not the old area's presumed mask state.
 	window_coeff_dirty = TRUE
+	if (streamed_ground?.light_new_area(src, new_area))
+		return
 	if (new_area.dynamic_lighting)
 		lighting_build_overlay()
 	// Building can wait for startup. Read the actual area again after that wait.

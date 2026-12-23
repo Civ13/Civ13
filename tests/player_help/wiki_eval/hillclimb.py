@@ -40,7 +40,7 @@ import run as wiki_eval  # noqa: E402  the existing offline/pattern eval
 FLOW = ROOT / '.claude/hillclimb/ask-for-help'
 SETS = {'wiki': HERE / 'questions.json', 'hard': HERE / 'hard_questions.json'}
 HARNESS = [Path(__file__).resolve(), HERE / 'run.py', SETS['wiki'], SETS['hard']]
-JUDGE_MODEL = 'claude-sonnet-5-5'
+JUDGE_MODEL = 'claude-sonnet-5-6'
 
 METRICS = [
     {'id': 'pass', 'label': 'Pass', 'kind': 'binary'},
@@ -230,7 +230,8 @@ class Judge:
         return verdict, response.model, usage
 
 
-JUDGE_PRICES = {'claude-sonnet-5-5': (2.0, 10.0), 'claude-haiku-5-5': (0.10, 0.50), 'claude-opus-5-5': (4.0, 20.0)}
+JUDGE_PRICES = {'claude-sonnet-5-6': (2.0, 10.0),  # as listed for 5.5; check the price page before a paid run
+                'claude-sonnet-5-5': (2.0, 10.0), 'claude-haiku-5-5': (0.10, 0.50), 'claude-opus-5-5': (4.0, 20.0)}
 
 
 def judge_cost(model, usage):

@@ -21,6 +21,8 @@
 	M.settle_on_tile()
 	SET_LAZY_ON(M, buckled, src)
 	M.facing_dir = null
+	if (is_stool(src))
+		set_dir(M.dir)
 	M.set_dir(buckle_dir ? buckle_dir : dir)
 	M.update_canmove()
 	SET_LAZY(buckled_mob, M)
@@ -101,7 +103,9 @@
 
 	if (buckle_mob(M))
 		furniture_sat_on(src) // furniture_joints.dm
-		if (M == user)
+		if (M == user && is_stool(src))
+			M.visible_message(SPAN_NOTICE("[M] sits down on \the [src]."), SPAN_NOTICE("You sit down on \the [src]."))
+		else if (M == user)
 			M.visible_message(\
 				"<span class='notice'>[M.name] buckles themselves to [src].</span>",\
 				"<span class='notice'>You buckle yourself to [src].</span>",\
@@ -125,6 +129,8 @@
 				"<span class='notice'>[M.name] was unbuckled by [user.name]!</span>",\
 				"<span class='notice'>You were unbuckled from [src] by [user.name].</span>",\
 				"<span class='notice'>You hear metal clanking.</span>")
+		else if (is_stool(src))
+			M.visible_message(SPAN_NOTICE("[M] gets up from \the [src]."), SPAN_NOTICE("You get up from \the [src]."))
 		else
 			M.visible_message(\
 				"<span class='notice'>[M.name] unbuckled themselves!</span>",\

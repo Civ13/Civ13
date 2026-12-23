@@ -86,7 +86,7 @@
 // controller's session. Server lifecycle cleanup uses retire() directly.
 /// Cancels the session when actor holds the lease and controls it. Returns TRUE when cancelled.
 /datum/paper_document_authoring/proc/cancel(mob/actor, lease)
-	if (session_closed || !lease || lease != session_lease || actor != controller || !control_client || actor.client != control_client || control_client.mob != actor)
+	if (session_closed || !lease || lease != session_lease || actor != controller || !control_client || control_session(actor) != control_client)
 		return FALSE
 	retire()
 	return TRUE

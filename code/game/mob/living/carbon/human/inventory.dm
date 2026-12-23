@@ -50,48 +50,45 @@ This saves us from having to call add_fingerprint() any time something is put in
 	set name = "secondary_activation"
 	set hidden = TRUE
 	agent_human_input()
-	if (!mob)
-		return
+	var/mob/living/human/H = mob
+	if (istype(H))
+		H.use_held_secondary()
 
-	if (!istype(mob,/mob/living/human))
+/// Triggers the secondary action of the held item, or in football boots passes or pressures.
+/mob/living/human/proc/use_held_secondary()
+	if (shoes && istype(shoes, /obj/item/clothing/shoes/football))
+		if (football) //if we have the ball, pass it to nearest friendly player
+			football_pass()
+		else //no ball, pressure nearest player with ball
+			football_pressure(null)
 		return
-
-	if (ishuman(mob))
-		var/mob/living/human/H = mob
-		//ball possession, pass to nearest
-		if (H.football && H.shoes && istype(H.shoes, /obj/item/clothing/shoes/football)) //if we have the ball, pass it to nearest friendly player
-			H.football_pass()
-			return
-		//no ball, pressure nearest player with ball
-		else if (!H.football && H.shoes && istype(H.shoes, /obj/item/clothing/shoes/football))
-			H.football_pressure(null)
-			return
-	var/obj/item/I = mob.get_active_hand()
-	if (!I)
-		return
-	if (!I.secondary_action)
-		return
-	I.secondary_attack_self(mob)
-	return
+	var/obj/item/I = get_active_hand()
+	if (I?.secondary_action)
+		I.secondary_attack_self(src)
 
 //secondary Activate-Held-Object, when an object has more than a action possible (i.e. vehicle controls)
-/// Hidden verb bound to a key that buckles you into or out of a bed on your tile.
+/// Hidden verb bound to a key that buckles you into or out of a bed, a chair or a stool on your tile.
 /client/verb/try_to_buckle()
 	set name = "try_to_buckle"
 	set hidden = TRUE
 	agent_human_input()
-	if (!mob)
-		return
+	var/mob/living/human/H = mob
+	if (istype(H))
+		H.toggle_buckle_here()
 
-	if (!istype(mob,/mob/living/human))
-		return
-	for(var/obj/structure/bed/O in storey_contents(mob.loc, mob))
-		if (!O.buckled_mob && !mob.buckled)
-			mob.MouseDrop(O)
-			//O.user_buckle_mob(mob, mob)
+/// Buckles this body into a bed, chair or stool on its tile, or out of the one it is in.
+/mob/living/human/proc/toggle_buckle_here()
+	for(var/obj/O in storey_contents(loc, src))
+		if (is_stool(O))
+			var/obj/item/stool = O
+			stool.stool_sitter() // drops a link to somebody who is gone
+		else if (!istype(O, /obj/structure/bed))
+			continue
+		if (!O.buckled_mob && !buckled)
+			MouseDrop(O)
 			return
-		else if (O.buckled_mob == mob && mob.buckled == O)
-			O.user_unbuckle_mob(mob, mob)
+		else if (O.buckled_mob == src && buckled == O)
+			O.user_unbuckle_mob(src, src)
 			return
 
 //NUMPAD 8

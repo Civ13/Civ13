@@ -146,6 +146,22 @@ var/free_view_runtime_error = FALSE
 	free_view_check(surfer.layer == MOB_LAYER, "and are back among them once they are let down")
 	carried.face_all(NORTH)
 	free_view_check(!(carried.shadow.appearance_flags & KEEP_APART), "with their shadow")
+	// Seen from the side and from the front, the highest hand of those under them touches the body, or ends inside it.
+	for (var/way in list(EAST, SOUTH))
+		var/seen = way == EAST ? 3 : 4 // the poses of a move, side on and from the front
+		under.facing = way
+		carried.facing = way
+		var/hands = -100
+		for (var/list/move in dance_rave_moves("crowd hands", "under"))
+			var/list/at = under.pose_matrices(move[seen])
+			for (var/s in list("r", "l"))
+				var/list/end = free_view_point(at["[s]_fore"], under.joints.hand_x(s, way), under.joints.hand_y)
+				hands = max(hands, free_view_point(at["body"], end[1], end[2])[2])
+		for (var/list/move in dance_rave_moves("crowd surf", "on"))
+			var/list/at = carried.pose_matrices(move[seen])
+			var/list/back = free_view_point(at["torso"], way == EAST ? -4 : -5, 0) // the side they lie on
+			var/low = free_view_point(at["body"], back[1], back[2])[2]
+			free_view_check(hands >= low - 1, "facing [dir2text(way)], hands reach whoever they carry (hands at [hands], the body's underside at [low])")
 	qdel(under)
 	qdel(carried)
 	qdel(surfer)

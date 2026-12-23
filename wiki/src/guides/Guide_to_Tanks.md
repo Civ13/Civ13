@@ -290,6 +290,17 @@ A **drawbar** (4 wood, Wagons & Ships) couples a wagon, cart, trailer or car beh
 - The coupling **stays after a server restart**, as long as both vehicles are still parked in line.
 - **Cast Off Tow Line** uncouples it, and the drawbar drops beside the vehicle behind. Boats cannot take a drawbar.
 
+#### Car trailers
+
+| Trailer | Cost | Research | Holds |
+|---|---|---|---|
+| **Car trailer** | 12 steel | **Automobiles** | As much as a large crate, 50 |
+| **Animal trailer** | 18 steel | **Automobiles** | Two cows, four sheep or a coop of hens |
+
+Stand the trailer beside a car or truck, right-click it and choose **Hitch trailer**. It follows and turns the way you drive. Choose **Hitch trailer** again to let it go. If it is left more than a few tiles behind, it comes loose.
+
+To load animals, open the animal trailer and drag each one onto it from beside it. They have to be tame and calm. Shut it before you drive. To let them out, open it and click it on **Grab intent**.
+
 #### Fuel and power lines
 
 **Fuel and power lines** (3 copper, Automobiles) join two hitched vehicles, on a tow line or a drawbar. Use them on either vehicle once they are coupled.

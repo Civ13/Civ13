@@ -630,7 +630,7 @@
 		return H.original_job_title == "Pirate Boatswain" || H.title == "Deputy Boatswain" || H.original_job_title == "Pirate Captain"
 
 	ui_interact(mob/user, ui_key = "crew_log", var/datum/nanoui/ui = null, var/force_open = TRUE)
-		if (!can_read_crew_log(user) || !user.client)
+		if (!can_read_crew_log(user) || !nano_viewer_present(user))
 			if (ui)
 				ui.close()
 			return
@@ -680,7 +680,7 @@
 		ui_interact(H)
 
 	ui_interact(mob/user, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = TRUE)
-		if (!ishuman(user) || !user.client)
+		if (!ishuman(user) || !nano_viewer_present(user))
 			if (ui)
 				ui.close()
 			return
