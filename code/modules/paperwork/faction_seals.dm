@@ -322,7 +322,7 @@ var/global/list/faction_seal_items = list() // every faction seal matrix
 /proc/faction_seal_can_inspect(obj/item/weapon/paper/P, mob/reader)
 	// Inspect a held sheet or one exposed on the ground, not the contents of
 	// a nearby inventory or a closed container.
-	return P && !P.gc_destroyed && reader && !reader.stat && reader.client && reader.client.mob == reader && (P.loc == reader || (isturf(P.loc) && P.Adjacent(reader)))
+	return P && !P.gc_destroyed && reader && !reader.stat && control_session(reader) && (P.loc == reader || (isturf(P.loc) && P.Adjacent(reader)))
 
 /// Returns the signature lines of paper P that the reader can see.
 /proc/faction_seal_signature_lines(obj/item/weapon/paper/P, mob/reader)

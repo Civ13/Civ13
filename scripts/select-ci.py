@@ -99,6 +99,7 @@ AGENT_PARITY_MANUAL_NATIVE = frozenset({
     'tests/agent_control/move_probe.dm',
     'tests/agent_control/vehicle_probe.dm',
     'tests/agent_control/screens_probe.dm',
+    'tests/agent_control/readers_probe.dm',
     'tests/agent_control/travel_probe.dm',
 })
 # Included only by the existing opt-in observe fixture; never auto-run on addition.

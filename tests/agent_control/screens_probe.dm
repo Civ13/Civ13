@@ -113,8 +113,6 @@ var/screens_runtime_error = FALSE
 	screens_check(O.typed_value == "iron", "a typed handler gets text as text")
 	H.forceMove(locate(1, 1, 1))
 	O.forceMove(locate(10, 10, 1))
-	var/datum/nanoui/ui = agent_find_screen(H, 1)
-	ui.update_status(0)
 	screens_check(!agent_open_screens(H).len, "walking away closes the screen")
 	H.forceMove(locate(9, 10, 1))
 	O.ui_interact(H)

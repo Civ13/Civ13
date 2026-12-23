@@ -17,7 +17,7 @@
 
 /// Opens the Body Status window for this human, or refreshes the one already open.
 /mob/living/human/proc/show_body_status()
-	if (!client)
+	if (!nano_viewer_present(src))
 		return
 	var/mob/living/human/user = src
 	var/ui_key = "body_status"

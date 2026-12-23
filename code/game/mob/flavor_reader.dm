@@ -1,6 +1,6 @@
 /// Static More... reader. Stored flavor/editor/preview semantics are unchanged.
 /mob/proc/present_character_flavor_ui(mob/viewer, legacy_snapshot)
-	if (!viewer || !viewer.client || !(src in view(viewer)))
+	if (!nano_viewer_present(viewer) || !(src in view(viewer)))
 		return FALSE
 	var/encoded_name = html_encode("[name]")
 	var/shown = shown_flavor_text()

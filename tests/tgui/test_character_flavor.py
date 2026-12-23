@@ -49,9 +49,9 @@ class CharacterFlavorContract(unittest.TestCase):
   self.assertIn('if (print_flavor_text())',examine)
  def test_admission_precedes_capture_and_canonical_budget_fallback_is_complete(self):
   opened=proc(SOURCE,'/mob/proc/present_character_flavor_ui(mob/viewer, legacy_snapshot)')
-  for marker in ('!viewer || !viewer.client || !(src in view(viewer))','var/shown = shown_flavor_text()','length(shown) + length(encoded_name) <= 65536','html_encode(html_decode(shown)) == shown','lines.len > 2048','ui.legacy_snapshot = legacy_snapshot','if (!modern)','ui.plain_page = TRUE','ui.set_initial_data(list())','"name" = encoded_name, "text" = shown'):
+  for marker in ('!nano_viewer_present(viewer) || !(src in view(viewer))','var/shown = shown_flavor_text()','length(shown) + length(encoded_name) <= 65536','html_encode(html_decode(shown)) == shown','lines.len > 2048','ui.legacy_snapshot = legacy_snapshot','if (!modern)','ui.plain_page = TRUE','ui.set_initial_data(list())','"name" = encoded_name, "text" = shown'):
    self.assertIn(marker,opened)
-  self.assertLess(opened.index('!viewer.client'),opened.index('html_encode('))
+  self.assertLess(opened.index('!nano_viewer_present(viewer)'),opened.index('html_encode('))
   self.assertLess(opened.index('ui.legacy_snapshot = legacy_snapshot'),opened.index('ui.open()'))
   self.assertNotRegex(opened,r'copytext\(|strip_html|set_auto_update|spawn\(')
  def test_exact_reader_target_lease_allows_ghost_dead_and_disconnected_subject(self):

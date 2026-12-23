@@ -228,9 +228,9 @@
 	var/nul = ascii2text(0)
 	return !(length(nul) && findtext(value, nul)) && !findtext(value, ascii2text(127))
 
-/// Shows the book reader interface to reader using the given snapshots. Returns FALSE if they have no client.
+/// Shows the book reader interface to reader using the given snapshots. Returns FALSE if no player or agent controls them.
 /obj/item/weapon/book/proc/present_book_reader(mob/reader, legacy_snapshot, visible_snapshot, title_snapshot, name_snapshot)
-	if (!reader || !reader.client)
+	if (!nano_viewer_present(reader))
 		return FALSE
 	var/datum/book_page_budget/budget = new()
 	var/list/runs
@@ -260,14 +260,14 @@
 
 // A book page stays with the connection that opened it, not only the body.
 /datum/topic_state/reader/book_reader
-	var/client/reader_client
+	var/reader_client
 
 /datum/topic_state/reader/book_reader/New(datum/new_subject, mob/new_reader)
 	..()
-	reader_client = new_reader.client
+	reader_client = control_session(new_reader)
 
 /datum/topic_state/reader/book_reader/reader_allowed(mob/user)
-	return user.client == reader_client
+	return control_session(user) == reader_client
 
 /datum/topic_state/reader/book_reader/bound_to(datum/expected_subject, mob/expected_reader)
-	return ..() && expected_reader && reader_client == expected_reader.client
+	return ..() && expected_reader && reader_client == control_session(expected_reader)

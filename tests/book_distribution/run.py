@@ -60,7 +60,7 @@ def main(argv=None):
         dme = dme.replace('code\\world.dm', prefix + '_world.dm').replace('code\\controllers\\mc\\globals.dm', prefix + '_globals.dm')
         dme = re.sub(r'(?m)^#include ".*\.dmm"\s*$', '', dme)
         distribution = (ROOT / 'code/modules/research_tree/book_distribution.dm').read_text()
-        distribution = distribution.replace('H.client && H.stat', 'H.stat')
+        distribution = distribution.replace('control_session(H) && H.stat', 'H.stat')
         distribution = distribution.replace('do_after(', 'distribution_wait(').replace('do_reading(', 'distribution_wait(')
         adapter = ROOT / (prefix + '_distribution.dm')
         adapter.write_text(distribution)

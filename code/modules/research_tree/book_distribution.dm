@@ -6,7 +6,7 @@
 
 /// Returns TRUE when H is able to read, write or teach recipe books right now.
 /proc/recipe_book_actor_valid(mob/living/human/H)
-	return istype(H) && H.client && H.stat == CONSCIOUS && !H.incapacitated() && !H.restrained() && map && map.recipe_knowledge_enabled()
+	return istype(H) && control_session(H) && H.stat == CONSCIOUS && !H.incapacitated() && !H.restrained() && map && map.recipe_knowledge_enabled()
 
 /// Returns TRUE when P is a plain blank sheet of paper or parchment.
 /proc/recipe_blank_paper(obj/item/weapon/paper/P)
@@ -97,9 +97,9 @@
 	if(!recipe_book_actor_valid(src) || !knows_recipe_node(id) || !can_learn_recipe_node(id) || !recipe_held(src, P) || !recipe_held(src, paper) || !recipe_blank_paper(paper)) return FALSE
 	if(too_dark_to_read()) return FALSE
 	to_chat(src, SPAN_NOTICE("You begin copying a manual. Keep the pen and paper in your hands for two minutes."))
-	var/client/session = client
+	var/session = control_session(src)
 	if(!do_reading(src, RECIPE_COPY_TIME, paper)) return FALSE
-	if(client != session || !recipe_book_actor_valid(src) || !knows_recipe_node(id) || !can_learn_recipe_node(id) || !recipe_held(src, P) || !recipe_held(src, paper) || !recipe_blank_paper(paper)) return FALSE
+	if(control_session(src) != session || !recipe_book_actor_valid(src) || !knows_recipe_node(id) || !can_learn_recipe_node(id) || !recipe_held(src, P) || !recipe_held(src, paper) || !recipe_blank_paper(paper)) return FALSE
 	var/obj/item/weapon/book/node_book/B = create_node_book(get_turf(src), id)
 	if(!B) return FALSE
 	remove_from_mob(paper)
@@ -113,14 +113,14 @@
 	var/obj/item/weapon/paper/paper = H ? H.get_inactive_hand() : null
 	if(copying || !recipe_book_actor_valid(H) || !Adjacent(H) || !recipe_held(H, B) || !recipe_held(H, paper) || !recipe_blank_paper(paper) || !valid_recipe_node_id(B.node_id)) return FALSE
 	var/id = B.node_id
-	var/client/session = H.client
+	var/session = control_session(H)
 	copying = TRUE
 	icon_state = "printingpress1"
 	var/completed = do_after(H, 250, src)
 	if(!src || gcDestroyed) return FALSE
 	copying = FALSE
 	icon_state = "printingpress0"
-	if(!completed || !H || H.client != session || !recipe_book_actor_valid(H) || !Adjacent(H) || !recipe_held(H, B) || B.node_id != id || !recipe_held(H, paper) || !recipe_blank_paper(paper)) return FALSE
+	if(!completed || !H || control_session(H) != session || !recipe_book_actor_valid(H) || !Adjacent(H) || !recipe_held(H, B) || B.node_id != id || !recipe_held(H, paper) || !recipe_blank_paper(paper)) return FALSE
 	var/obj/item/weapon/book/node_book/result = create_node_book(get_turf(src), id)
 	if(!result) return FALSE
 	H.remove_from_mob(paper)
@@ -145,13 +145,13 @@
 /// Teaches recipe group id to student over time. Returns TRUE when they learned it.
 /mob/living/human/proc/teach_recipe_node(mob/living/human/student, id)
 	if(!recipe_teaching_valid(src, student, id)) return FALSE
-	var/client/teacher_session = client
-	var/client/student_session = student.client
+	var/teacher_session = control_session(src)
+	var/student_session = control_session(student)
 	var/turf/teacher_place = get_turf(src)
 	var/turf/student_place = get_turf(student)
 	// Validate both participants throughout, not just the teacher's action.
 	for(var/elapsed = 0, elapsed < RECIPE_TEACH_TIME, elapsed += 10)
-		if(!do_after(src, 10, student) || client != teacher_session || !student || student.client != student_session || get_turf(src) != teacher_place || get_turf(student) != student_place || !recipe_teaching_valid(src, student, id)) return FALSE
+		if(!do_after(src, 10, student) || control_session(src) != teacher_session || !student || control_session(student) != student_session || get_turf(src) != teacher_place || get_turf(student) != student_place || !recipe_teaching_valid(src, student, id)) return FALSE
 	return student.learn_recipe_node(id)
 
 /obj/item/weapon/book/node_compendium
