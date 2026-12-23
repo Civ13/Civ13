@@ -139,6 +139,7 @@
 	if (!furnish_other(D, B))
 		..()
 	place_bench(D)
+	place_mannequins(D)
 
 /// Returns TRUE when a house with this much room inside gets the rooms of a home.
 /datum/zombie_city_generator/block/proc/fits_home(width, depth)

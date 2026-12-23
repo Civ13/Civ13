@@ -39,7 +39,7 @@
 	if (!loc)
 		return
 
-	if (client)
+	if (window_viewer(src))
 
 		var/near_rainy_area = FALSE
 		var/rdist = 100
@@ -267,9 +267,11 @@
 // The server only starts it, changes its volume and stops it.
 /mob/living/proc/update_rain_sound(volume)
 	var/client/C = client
-	if (!C)
-		return
 	volume = clamp(round(volume), 0, 100)
+	if (!C)
+		var/datum/agent_character/discord/play = discord_play_session(src)
+		play?.hear_loop(SOUND_CHANNEL_RAIN, 'sound/ambience/rain.ogg', volume)
+		return
 	if (volume == C.rain_sound_volume)
 		return
 	if (!volume)

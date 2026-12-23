@@ -1242,6 +1242,14 @@
       "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
     },
     {
+      "path": "code/modules/space/lander_kettle.dm",
+      "scope": "/obj/structure/landed_lander/kettle/deploy",
+      "source": "T.ChangeTurf(spent_turf(), FALSE, FALSE)",
+      "count": 2,
+      "class": "physical-terrain",
+      "why": "A lander sets down on the real ground of a surface world, on a site already checked to be clear; a boulder under its hull or legs becomes plain ground."
+    },
+    {
       "path": "code/modules/space/orbit_pods.dm",
       "scope": "/obj/structure/habitat_core/proc/fold",
       "source": "T.ChangeTurf(/turf/wall/habitat_shell, FALSE, FALSE)",

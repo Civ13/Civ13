@@ -163,7 +163,7 @@ var/looks_runtime_error = FALSE
 
 // Buses, special trucks, rovers and the traction engine.
 /proc/looks_specials()
-	var/list/makes = list(/obj/effects/premadevehicles/isuzu/type94 = "isuzu", /obj/effects/premadevehicles/kurogane/type95 = "kurogane", /obj/effects/premadevehicles/rover/open = "rover", /obj/effects/premadevehicles/rover/sealed = "rover", /obj/effects/premadevehicles/smc/wyoming = "wyoming", /obj/effects/premadevehicles/traction_engine = "traction", /obj/effects/premadevehicles/bus/doubledecker = "bus")
+	var/list/makes = list(/obj/effects/premadevehicles/isuzu/type94 = "isuzu", /obj/effects/premadevehicles/kurogane/type95 = "kurogane", /obj/effects/premadevehicles/rover/open = "rover", /obj/effects/premadevehicles/rover/sealed = "rover", /obj/effects/premadevehicles/rover/lodge = "lodge", /obj/effects/premadevehicles/smc/wyoming = "wyoming", /obj/effects/premadevehicles/traction_engine = "traction", /obj/effects/premadevehicles/bus/doubledecker = "bus")
 	for (var/path in makes)
 		var/obj/structure/vehicleparts/axis/A = looks_works(path, SOUTH)
 		var/obj/structure/vehicleparts/frame/F = locate() in A.components

@@ -37,12 +37,16 @@ Discord client -> Discord's proxy -> HTTPS tunnel -> server.mjs (127.0.0.1) -> e
   player's own saved characters while nobody plays them in the game. `play.js` sends clicks,
   steps, the game's own keys, the right-click menu (press and hold on a phone), chat and
   answers, and shows the chat, questions and windows. `keys.js` lists the keys and buttons and
-  what each does. `choices.js` lays every menu out in columns with number keys, so that few
+  what each does, and which parts of the game's overlay a phone leaves out because the page has a
+  button for them. `choices.js` lays every menu out in columns with number keys, so that few
   need scrolling. `commands.js` sorts the character's commands by topic: add a new command's
   id there, or it shows under "Other". Windows are the game's own pages in a
   sandboxed frame (`game-page.js`), because players can write what stands in them.
+- **Sound**: frames name the sounds the character hears and what goes on and on (rain, a place's
+  ambience); `sound.js` fetches the files from `/sound/` and plays them by distance and side. The
+  menu has the volume. Thunder, music and the lobby's tunes are not played yet.
 - **Not possible from here**: walking over the edge of a land into the next one, what needs two
-  game clients (handing a thing over with Give), sound, the vision cone and the aiming cross.
+  game clients (handing a thing over with Give), the vision cone and the aiming cross.
 - **The planners** are the game's own designer pages, and the game checks each
   design (`agent_discord_plan.dm`). `planners.mjs` leads their links to the app
   and says "app" where they say "sheet". A design is kept in the visitor's
@@ -83,6 +87,9 @@ node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
   `<group root>/discord-app/service.log`.
 - To run it by hand instead, set `"discord_play_agent": true` in the group file.
 
+- `"hotel": "<land id>"` makes this service show Hotel Delphine in that world instead of the game
+  ([docs/hotel.md](../../docs/hotel.md)). It is a prototype and off by default.
+
 ## Set up the Discord application
 
 1. In the [Developer Portal](https://discord.com/developers/applications), open
@@ -96,5 +103,5 @@ node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
 
 `python3 tests/agent_control/test_discord_watch.py` runs the source contracts
 and, where Node is installed,
-`tests/discord_activity/activity.test.mjs`. The
+`tests/discord_activity/activity.test.mjs`. `python3 tests/hotel/test_hotel.py` does the same for the hotel. The
 native checks are in `tests/faction_work_orders/probe.dm`.

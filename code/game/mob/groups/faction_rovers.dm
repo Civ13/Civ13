@@ -11,7 +11,8 @@
 	if (!models)
 		models = list(
 			"open" = list("Open rover", "two people and a cargo bed, for land with air or people in suits"),
-			"sealed" = list("Sealed rover", "a cabin with its own air"))
+			"sealed" = list("Sealed rover", "a cabin with its own air"),
+			"lodge" = list("Lodge rover", "a living cabin, air for days and a haul tank"))
 	return models
 
 /// The rover assembly bay's model that a plan's code orders, or null.

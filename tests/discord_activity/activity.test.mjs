@@ -391,10 +391,39 @@ test('every key means one thing, the game knows it, and other keyboards reach it
   assert.equal(shown('shift+c'), '⇧C');
 });
 
+test('a phone hides only the overlay buttons it has itself, and only for a land that takes them', async () => {
+  const { ACTIONS, covering, PHONE, saying, spare } = await import('../../tools/discord_activity/public/keys.js');
+  const { Scene } = await import(pathToFileURL(path.join(root, 'page', 'scene.js')).href);
+  const names = ['Back', 'Right Hand', 'toggle inventory', 'health', 'needs', 'damage zone', 'random damage zone', 'Climb up the ladder', 'swap hand', 'm_intent', 'stance: standing', 'combat stance: Low line', 'Go up (no way up here)', 'tap step', 'constructor'];
+  const ids = ['use', ...PHONE.flat()], hud = names.map((name, i) => [1, '1,1', i + 1, name]);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const { id, name } of ACTIONS) if (name) assert.ok(ids.includes(id), id);
+  for (const name of names) if (covering(name)) assert.ok(ids.includes(covering(name)), name);
+  assert.deepEqual([saying('combat stance: Low line'), saying('mode', 'parry'), saying('drop', 'x')], ['Stance: Low line', 'Parry', undefined]);
+  const frame = { region: [1, 1, 15, 15, 1], center: [8, 8], see_invisible: 0, me: 5, delta: 1, flat: 1, playing: 1, sprites: [], appearances: [], cells: [] };
+  const seen = (hide, play) => { const s = new Scene(hide); s.apply({ ...frame, reset: 1, screen: hud, play }, 0); s.apply(frame, 1); return s.hud.map(row => row[3]); };
+  assert.deepEqual(seen(spare, { on: ['help'] }), [...names.slice(0, 8), 'constructor']);
+  assert.deepEqual(seen(spare, {}), names);
+  assert.deepEqual(seen(null, { on: ['help'] }), names);
+});
+
 test('commands are sorted by what they are for, and none is lost', async () => {
   const { topics } = await import('../../tools/discord_activity/public/commands.js');
   const sorted = topics({ IC: { whisper: 'Whisper', pray: 'Pray', brand_new: 'Brand New' }, Rocketry: { launch: 'Launch' } });
   assert.deepEqual(sorted.map(([topic, rows]) => [topic, rows.map(row => row.name)]), [['Talk and people', ['Pray', 'Whisper']], ['Other', ['Brand New']], ['Rocketry', ['Launch']]]);
+});
+
+test('a sound file is served only from the sound folder, and fades with distance', async () => {
+  const good = await fetch(`${base}/sound/gaia/effects/pop.ogg`);
+  assert.equal(good.status, 200);
+  assert.equal(good.headers.get('content-type'), 'audio/ogg');
+  assert.match(good.headers.get('cache-control'), /max-age/);
+  for (const bad of ['gaia/..%2Fciv13.dme', 'gaia/..%2F..%2Fpackage.json', 'gaia/instruments-credits.txt', 'gaia/%2Fetc%2Fpasswd.ogg', 'gaia/none.ogg', 'gaia/%zz.ogg']) assert.equal((await fetch(`${base}/sound/${bad}`)).status, 404, bad);
+  const { heard } = await import('../../tools/discord_activity/public/sound.js');
+  assert.deepEqual(heard(40, 0, 0, 0), { gain: 0.4, pan: 0 }); // from nowhere: the game's own pings
+  assert.equal(heard(50, 0, 0, 0.5).gain, 0.5);
+  assert.ok(heard(50, 10, 0, 0.5).gain < heard(50, 3, 0, 0.5).gain);
+  assert.ok(heard(50, 5, 0, 0.5).pan > 0 && heard(50, -5, 0, 0.5).pan < 0);
 });
 
 test('a typed command finds the one meant, and say and me speak as in the game', async () => {

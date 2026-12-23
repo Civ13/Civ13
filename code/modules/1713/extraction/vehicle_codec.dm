@@ -63,7 +63,7 @@
 		return extraction_vehicle_axis_path(path) || extraction_vehicle_frame_path(path) || extraction_vehicle_hull_path(path) || extraction_vehicle_ship_fitting_path(path) || ispath(path, /obj/item/sail) || ispath(path, /obj/structure/vehicleparts/movement) || ispath(path, /obj/structure/vehicleparts/license_plate) || ispath(path, /obj/structure/engine/internal) || ispath(path, /obj/structure/engine/external/steam) || ispath(path, /obj/structure/heatsource) || ispath(path, /obj/structure/bed/chair) || ispath(path, /obj/structure/table/carboot) || ispath(path, /obj/item/vehicleparts/wheel/modular) || ispath(path, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) || path == /obj/effect/pseudovehicle
 	proc/scalars(path)
 		var/list/fields = list("name", "desc", "dir", "color", "icon_state", "anchored", "density", "opacity")
-		if (ispath(path, /obj/structure/vehicleparts/axis)) fields |= list("vehicle_type", "speeds", "maxpower", "maxdist", "turntimer", "doorcode", "reg_number", "reverse", "keyed_vehicle_id", "key_generation", "experimental_node", "experimental_use_left", "battery_charge", "hand_built", "vehicle_sheet_code", "ignition", "alarmed")
+		if (ispath(path, /obj/structure/vehicleparts/axis)) fields |= list("vehicle_type", "speeds", "maxpower", "maxdist", "turntimer", "doorcode", "reg_number", "reverse", "keyed_vehicle_id", "key_generation", "experimental_node", "experimental_use_left", "battery_charge", "hand_built", "vehicle_sheet_code", "ignition", "alarmed", "engine_state", "exhaust_state")
 		if (ispath(path, /obj/structure/vehicleparts/frame)) fields |= list("resistance", "doorcode", "noroof", "removesroof", "override_roof_icon", "override_frame_icon", "broken", "override_color", "hasoverlay", "headlight", "door_unlocked")
 		if (ispath(path, /obj/structure/vehicleparts/movement)) fields |= list("broken", "reversed", "ntype", "base_icon", "movement_icon", "type_name", "condition", "upgrade")
 		if (ispath(path, /obj/structure/vehicleparts/license_plate)) fields |= "reg_number"
@@ -87,7 +87,7 @@
 	// still loads, and the part keeps what a new one has.
 	proc/optional_scalars(path)
 		var/list/fields = list()
-		if (ispath(path, /obj/structure/vehicleparts/axis)) fields += list("battery_charge", "hand_built", "vehicle_sheet_code", "ignition", "alarmed")
+		if (ispath(path, /obj/structure/vehicleparts/axis)) fields += list("battery_charge", "hand_built", "vehicle_sheet_code", "ignition", "alarmed", "engine_state", "exhaust_state")
 		if (ispath(path, /obj/structure/vehicleparts/frame)) fields += list("headlight", "door_unlocked")
 		if (ispath(path, /obj/structure/vehicleparts/movement)) fields += list("condition", "upgrade")
 		if (ispath(path, /obj/structure/vehicleparts/movement/sail)) fields += "crows_nest"
@@ -214,6 +214,7 @@
 				if (!(key in O.vars)) continue
 				// Left out unless set, so a land running older code still takes a ready-made vehicle.
 				if ((key in list("hand_built", "vehicle_sheet_code", "ignition", "alarmed", "door_unlocked")) && (!O.vars[key] || !plain(O.vars[key]))) continue
+				if ((key in list("engine_state", "exhaust_state")) && isnull(O.vars[key])) continue
 				if (!plain(O.vars[key]) || islist(O.vars[key])) return fail("Unsupported vehicle scalar [key]")
 				values[key] = O.vars[key]
 			node["scalars"] = values

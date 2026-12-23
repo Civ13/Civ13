@@ -19,7 +19,7 @@
 /proc/poison_is_murder_poison(datum/reagent/R)
 	if (!R)
 		return FALSE
-	return R.id in list("hemlock", "aconite", "nightshade", "foxglove", "curare", "snake_venom", "lead_acetate", "strychnine", "rat_poison", "cyanide", "batrachotoxin", "arsenic", "amatoxin", "chloralhydrate", "mercury", "ricin")
+	return R.id in list("hemlock", "aconite", "nightshade", "foxglove", "curare", "snake_venom", "lead_acetate", "strychnine", "rat_poison", "cyanide", "batrachotoxin", "arsenic", "amatoxin", "chloralhydrate", "mercury", "ricin", "bleach")
 
 /// TRUE when R cannot be tasted in food.
 /proc/poison_is_tasteless(datum/reagent/R)
@@ -127,6 +127,9 @@
 /obj/item/weapon/reagent_containers/proc/poison_smell_examine(mob/user)
 	if (!user || !reagents || !is_open_container() || !within_reach(user, src))
 		return FALSE
+	if (reagents.get_reagent_amount("bleach") >= POISON_SMELL_UNITS)
+		to_chat(user, SPAN_WARNING("It smells strongly of bleach."))
+		return TRUE
 	if (reagents.get_reagent_amount("cyanide") < POISON_SMELL_UNITS)
 		return FALSE
 	to_chat(user, SPAN_WARNING("It smells faintly of bitter almonds."))

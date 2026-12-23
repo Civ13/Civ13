@@ -9,12 +9,13 @@
  * page itself. Standard library only, plus byond-devtools' icon reader and renderer.
  */
 import { createPublicKey, randomBytes, verify } from 'node:crypto';
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir, realpath } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { Game, GameError } from './topic.mjs';
+import { Hotel } from './hotel.mjs';
 import { Planners, pageForFrame, planRequest } from './planners.mjs';
 import { IconFiles, pngOf, spriteOf } from './sprites.mjs';
 
@@ -56,13 +57,14 @@ const isId = v => typeof v === 'string' && /^[1-9]\d{16,19}$/.test(v);
 
 /** Checks a config object and fills its defaults. */
 export function checkConfig(raw) {
-  const c = { port: 47302, everyone: false, servers: [], players: [], ...raw };
+  const c = { port: 47302, everyone: false, servers: [], players: [], hotel: null, ...raw };
   if (!Number.isInteger(c.port) || c.port < 0 || c.port > 65535) throw new Error('port must be a port number');
   if (!isId(c.application_id)) throw new Error('application_id must be the Discord application ID');
   if (!/^[0-9a-f]{64}$/i.test(c.public_key ?? '')) throw new Error("public_key must be the application's public key (64 hex characters)");
   for (const key of ['group_root', 'devtools']) if (typeof c[key] !== 'string' || !c[key]) throw new Error(`${key} must be a folder`);
   if (typeof c.everyone !== 'boolean') throw new Error('everyone must be true or false');
   for (const key of ['servers', 'players']) if (!Array.isArray(c[key]) || !c[key].every(isId)) throw new Error(`${key} must be a list of Discord IDs`);
+  if (c.hotel !== null && !(typeof c.hotel === 'string' && /^[a-z0-9_-]{1,24}$/.test(c.hotel))) throw new Error('hotel must be the id of the land the hotel is in');
   return c;
 }
 
@@ -291,12 +293,14 @@ export async function createApp(raw, { game } = {}) {
   const planners = new Planners(app.game, config.group_root), planning = new Set(), verifying = new Set();
   const page = async (file, type) => ({ body: await readFile(file), type });
   const statics = { '/ingame-render.js': await page(path.join(devtools, 'src', 'ingame-render.js'), '.js') };
-  for (const name of await readdir(path.join(HERE, 'public'))) statics[name === 'index.html' ? '/' : `/${name}`] = await page(path.join(HERE, 'public', name), path.extname(name));
+  const pages = path.join(HERE, config.hotel ? 'hotel' : 'public'); // one service shows the game or the hotel, not both
+  for (const name of await readdir(pages)) statics[name === 'index.html' ? '/' : `/${name}`] = await page(path.join(pages, name), path.extname(name));
+  const hotel = config.hotel && new Hotel(app.game, app.files, config.hotel, path.join(config.group_root, config.hotel));
   statics['/'].body = Buffer.from(statics['/'].body.toString('utf8').replace('APPLICATION_ID', config.application_id));
 
-  const send = (req, res, status, body, type = 'application/json; charset=utf-8') => {
+  const send = (req, res, status, body, type = 'application/json; charset=utf-8', keep = 'no-store') => {
     let bytes = Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body));
-    const headers = { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+    const headers = { 'Content-Type': type, 'Cache-Control': keep, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
     if (bytes.length > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')) { bytes = gzipSync(bytes, { level: 4 }); headers['Content-Encoding'] = 'gzip'; }
     res.writeHead(status, { ...headers, 'Content-Length': bytes.length });
     res.end(bytes);
@@ -314,6 +318,21 @@ export async function createApp(raw, { game } = {}) {
     if (!base) return null;
     for (const root of [path.join(config.group_root, land), path.join(HERE, '..', '..')]) {
       try { return { body: await readFile(path.join(root, 'UI', 'tgui', `${base}.${ext}`)), type: TYPES[`.${ext}`] }; } catch { /* not kept there */ }
+    }
+    return null;
+  }
+
+  /** One of the game's sound files, as a land has it: /sound/<land>/<path under sound/>. */
+  async function soundFile(url) {
+    let name;
+    try { name = decodeURIComponent(url); } catch { return null; }
+    const [, land, file] = /^\/sound\/([a-z0-9_-]{1,24})\/([^\\\0]{1,160}\.(?:ogg|mp3|wav))$/i.exec(name) ?? [];
+    if (!file) return null;
+    for (const root of [path.join(config.group_root, land), path.join(HERE, '..', '..')]) {
+      try {
+        const base = await realpath(path.join(root, 'sound')), at = await realpath(path.join(base, file));
+        if (at.startsWith(base + path.sep)) return await readFile(at);
+      } catch { /* not kept there */ }
     }
     return null;
   }
@@ -348,6 +367,10 @@ export async function createApp(raw, { game } = {}) {
     if (!who) return send(req, res, 401, { error: 'signed_out', message: 'Open this from Discord. If you already did, close it and open it again.' });
     const { user, server } = who;
     if (!config.everyone && !config.servers.includes(server) && !config.players.includes(user)) return send(req, res, 403, { error: 'not_invited', message: "This app isn't open here yet." });
+    if (hotel) {
+      if (!url.pathname.startsWith('/api/hotel/')) return send(req, res, 404, { error: 'not_found' });
+      return send(req, res, ...await hotel.answer(user, req.method, url, max => readBody(req, max), res));
+    }
     if (req.method === 'POST' && url.pathname === '/api/watch') {
       let slot, fresh, ask;
       try { ({ slot = null, fresh = false, ask = false } = await readBody(req)); } catch { return send(req, res, 400, { error: 'bad_request' }); }
@@ -423,6 +446,9 @@ export async function createApp(raw, { game } = {}) {
     }
     if (req.method === 'GET' && url.pathname.startsWith('/window/')) {
       return windowFile(url.pathname).then(file => file ? send(req, res, 200, file.body, file.type) : send(req, res, 404, { error: 'not_found' }));
+    }
+    if (req.method === 'GET' && url.pathname.startsWith('/sound/')) {
+      return soundFile(url.pathname).then(file => file ? send(req, res, 200, file, 'audio/ogg', 'public, max-age=86400') : send(req, res, 404, { error: 'not_found' }));
     }
     if (!url.pathname.startsWith('/api/')) return send(req, res, 404, { error: 'not_found' });
     api(req, res, url).catch(error => {

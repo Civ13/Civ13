@@ -354,6 +354,7 @@
 		var/share = round(100 * wall[5] / max(1, wall_full_health(side)))
 		to_chat(user, SPAN_WARNING("The [side] [vehicle_wall_glass(wall) ? "glass" : "wall"] is damaged ([share]%)."))
 	electrics_examine(user)
+	outbreak_car_examine(user) // outbreak/car_trade.dm
 	wheel_lock_examine(user)
 	alarm_examine(user)
 

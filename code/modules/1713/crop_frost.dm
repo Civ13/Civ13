@@ -182,12 +182,16 @@
 	return TRUE
 
 /obj/structure/farming/plant/attackby(obj/item/weapon/W as obj, mob/user as mob)
+	if (slugs && outbreak_salt(W, user))
+		return TRUE
 	if (istype(W, /obj/item/stack) && crop_frost_cover_for(W) && apply_frost_cover(W, user))
 		return TRUE
 	return ..()
 
 /obj/structure/farming/plant/attack_hand(mob/user)
 	if (frost_cover && user && !user.get_active_hand() && remove_frost_cover(user))
+		return
+	if (user && (weeds || slugs) && outbreak_tend(user)) // outbreak/garden_pests.dm
 		return
 	return ..()
 

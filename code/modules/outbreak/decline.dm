@@ -8,6 +8,8 @@
 #define DECLINE_GRASS_DAYS 60
 /// Game days until as many houses as ever will be have been gone through.
 #define DECLINE_LOOTED_DAYS 45
+/// Game days until the dead look as far gone as they ever will.
+#define DECLINE_ROT_DAYS 120
 /// How often the dead come back to emptied ground: six game hours.
 #define DECLINE_RETURN (30 MINUTES)
 
@@ -16,6 +18,18 @@
 /// Returns how much the dead have grown in number by now: 1 at first, the setting growth from day 28 on.
 /datum/outbreak/proc/dead_growth()
 	return 1 + (settings.growth - 1) * clamp(days() / DECLINE_DEAD_DAYS, 0, 1)
+
+/// Returns how far gone the dead look by now, from 0 when the world begins to 1.
+/datum/outbreak/proc/rot()
+	return clamp(days() / DECLINE_ROT_DAYS, 0, 1)
+
+/// Returns the colour of dead skin that is rot (0 to 1) gone: grey and green, then dark.
+/proc/outbreak_rot_colour(rot)
+	return rgb(round(255 - 130 * rot), round(255 - 112 * rot), round(255 - 160 * rot))
+
+/// Returns the colour the dirt of all that time gives light cloth.
+/proc/outbreak_dirt_colour(rot)
+	return rgb(round(200 - 80 * rot), round(191 - 85 * rot), round(176 - 90 * rot))
 
 /datum/outbreak_dead
 	var/next_return = 0
@@ -187,4 +201,5 @@
 #undef DECLINE_DEAD_DAYS
 #undef DECLINE_GRASS_DAYS
 #undef DECLINE_LOOTED_DAYS
+#undef DECLINE_ROT_DAYS
 #undef DECLINE_RETURN

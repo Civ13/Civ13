@@ -176,7 +176,8 @@
 		"inside" = !!B,
 		"size" = B ? list(B[3] - B[1] + 1, B[4] - B[2] + 1) : null,
 		"here" = !here ? "free" : here == mine ? "yours" : "taken",
-		"why" = refusal())
+		"why" = refusal(),
+		"fight" = map.home_fight(owner, here, mine))
 	if (mine)
 		var/datum/ground_home/H = streamed_ground.homes[mine]
 		var/list/way = way(H)
@@ -238,6 +239,9 @@
 			if (!H || H.keeper != me)
 				return "Only the keeper of a safehouse does that."
 	switch (order)
+		if ("fight")
+			var/list/B = building()
+			return map.home_fight_order(owner, B ? streamed_ground.home_over(B) : null)
 		if ("ask")
 			for (var/mob/living/human/M in people_near())
 				if (home_row_id(M.ckey) != value || (M.ckey in H.people))

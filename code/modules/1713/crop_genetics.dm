@@ -681,6 +681,8 @@
 /obj/structure/farming/plant/proc/crop_blight_step()
 	if (vstatic || wild || stage > readyStageMax)
 		return FALSE
+	if (streamed_ground)
+		outbreak_garden_minute() // weeds and slugs (outbreak/garden_pests.dm)
 	if (!blighted)
 		if (!blight_proof && gene_resistance < 2 && prob(gene_resistance ? CROP_BLIGHT_CHANCE / 2 : CROP_BLIGHT_CHANCE))
 			crop_blight_infect()
