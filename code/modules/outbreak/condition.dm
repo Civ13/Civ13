@@ -147,7 +147,7 @@
 /// A second asleep.
 /mob/living/human/proc/outbreak_sleep(datum/outbreak_survivor/S, datum/outbreak/O)
 	var/good = 100 / RESTED_IN
-	if (!(locate(/obj/structure/bed) in loc))
+	if (!(storey_locate(/obj/structure/bed, loc, src)))
 		good *= 0.6
 	if (S.has("Restless sleeper"))
 		good *= 0.5
@@ -207,11 +207,11 @@
 		if (T.density || !istype(T.loc, /area) || get_dist(T, src) < 3)
 			continue
 		var/open = FALSE
-		var/obj/structure/simple_door/D = locate() in T
+		var/obj/structure/simple_door/D = storey_locate(/obj/structure/simple_door, T, src)
 		if (D)
 			open = !D.density
-		else if (locate(/obj/structure/window_frame) in T)
-			open = !(locate(/obj/structure/window) in T)
+		else if (storey_locate(/obj/structure/window_frame, T, src))
+			open = !(storey_locate(/obj/structure/window, T, src))
 		if (!open || boards_over(T))
 			continue
 		var/inside = null

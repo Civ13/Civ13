@@ -787,6 +787,8 @@
 
 /// Refills the sink's water volume over time.
 /obj/structure/sink/proc/refill()
+	if (outbreak_tap()) // outbreak/utilities.dm: the water works have stopped
+		return
 	// A sink on the mains fills only from its pipes (mains_fixtures.dm).
 	if (on_mains())
 		volume = min(volume, mains_capacity())

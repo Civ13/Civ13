@@ -34,6 +34,10 @@
 			/obj/item/stack/material/iron = list(90, 1, 2),
 			/obj/item/stack/material/steel = list(35, 1, 1),
 			/obj/item/machine_part/spring = list(40, 1, 1)), 8),
+		/obj/structure/oven/stove = list(TOOL_WRENCH | TOOL_SCREWDRIVER, "electrical", 2, list(
+			/obj/item/stack/material/iron = list(90, 1, 2),
+			/obj/item/stack/cable_coil = list(50, 1, 2),
+			/obj/item/machine_part/spring = list(40, 1, 1)), 8),
 		/obj/structure/closet/fridge = list(TOOL_WRENCH | TOOL_SCREWDRIVER, "electrical", 2, list(
 			/obj/item/stack/material/iron = list(70, 1, 2),
 			/obj/item/stack/cable_coil = list(70, 1, 3),

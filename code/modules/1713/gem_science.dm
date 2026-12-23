@@ -418,6 +418,7 @@
 	..()
 	if (crystal_freq)
 		to_chat(user, "A quartz crystal holds it to [radio_freq_text(crystal_freq)] as well.")
+	outbreak_radio_words(user) // outbreak/events.dm
 
 /obj/item
 	var/quartz_movement = FALSE // a quartz oscillator keeps its time (1969)

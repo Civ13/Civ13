@@ -23,6 +23,14 @@
 	var/numbers = 1
 	/// How much is left to find, as a share of the usual.
 	var/loot = 1
+	/// When power and water stop: "usual", "early", "off" from the start or "lasting".
+	var/mains = "usual"
+	/// How many times as many of the dead there are after four weeks.
+	var/growth = 1.5
+	/// Share of the dead who were killed that wander back in a game day where nobody goes.
+	var/returning = 0.1
+	/// Whether aircraft, shots and screams stir up the county: "yes" or "no".
+	var/events = "yes"
 	/// Whether people grow tired and have to sleep: "yes" or "no".
 	var/sleep = "yes"
 	/// Whether survivors can hurt each other: "yes" or "no".
@@ -40,6 +48,10 @@
 		"infection" = list("What infects", list("bites and wounds", "bites only", "everyone", "nothing")),
 		"infection_days" = list("Game days an infection takes to kill (0 for never)", null, 0, 30),
 		"numbers" = list("How many dead (1 is the usual)", null, 0, 5),
+		"growth" = list("How many times as many dead after 28 game days", null, 0, 5),
+		"returning" = list("Share of the killed who are replaced each game day where nobody goes (0 for never)", null, 0, 1),
+		"mains" = list("When power and water stop", list("usual", "early", "off", "lasting")),
+		"events" = list("Aircraft and far noises stir up the dead", list("yes", "no")),
 		"loot" = list("How much is left to find (1 is the usual)", null, 0.1, 4),
 		"sleep" = list("People need sleep", list("yes", "no")),
 		"fighting" = list("Survivors can hurt each other", list("yes", "no")))

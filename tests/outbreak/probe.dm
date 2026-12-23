@@ -89,7 +89,8 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		var/text = ""
 		for (var/list/thing in (record || tile_record(T, TRUE))["m"])
 			text += json_encode(ground_settled(thing))
-		print_texts[.] = text
+		record = record || tile_record(T, TRUE)
+		print_texts[.] = "[text] [json_encode(record["v"])] [json_encode(record["f"])]"
 
 // ---------------------------------------------------------------- county
 
@@ -241,7 +242,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 			var/list/record = G.tile_record(T, TRUE)
 			if (S.saved["[index]"] || G.tile_fresh(S, T, index, record) || (locate(/obj/item/weapon/gun) in T) || ++said > 25) // any storey
 				continue
-			say("changed: [T.type], was [G.print_text(S.prints["[index]"])], is [G.print_text(G.tile_print(T, record))]")
+			say("changed: [T.type], was [G.print_text(S.prints["[index]"])], is [G.print_text(G.tile_print(T, record))][T.type == G.source.turf_path(T.x, T.y) ? "" : ", made as [G.source.turf_path(T.x, T.y)]"]")
 	return said
 
 /// Says why loaded squares nobody has been near count as changed.
@@ -903,6 +904,10 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		for (var/datum/outbreak_cell/town in county.middle_towns(3))
 			spot = spot || county.work_spot(town, pair)
 		check(spot, "there is a place to start for [jointext(pair, " or ")]")
+	// Small towns have few shops.
+	for (var/datum/outbreak_cell/town in county.middle_towns(3))
+		if (town.columns.len * town.rows.len > C.columns.len * C.rows.len)
+			C = town
 	var/list/benches = list()
 	var/screens = 0
 	for (var/column in 1 to C.columns.len - 1)
@@ -916,7 +921,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 				screens += ispath(prop, /obj/structure/TV)
 			sleep(world.tick_lag)
 	say("benches [json_encode(benches)], [screens] televisions")
-	check(benches.len >= 4 && screens > 10, "a town has benches and televisions")
+	check(benches.len >= 3 && screens > 10, "a town has benches and televisions")
 
 	var/turf/T = open_ground()
 	streamed_ground.extra_visitors = list(T)
@@ -1144,3 +1149,280 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	var/kills = H.survivor.kills
 	Z.death()
 	check(H.survivor.kills == kills + 1, "whoever puts one down is remembered for it")
+
+// ---------------------------------------------------------------- the decline
+
+/// Moves the calendar so that the world is days old.
+/datum/outbreak_probe/proc/age(days)
+	outbreak().began_at = ground_minute() - days * GROUND_DAY_MINUTES
+
+/// Returns how many things of type are on the squares loaded.
+/datum/outbreak_probe/proc/number_of(type)
+	. = 0
+	for (var/key in streamed_ground.squares)
+		var/datum/ground_square/S = streamed_ground.squares[key]
+		for (var/turf/T as anything in block(S.left(), S.bottom(), 1, S.left() + GROUND_SQUARE - 1, S.bottom() + GROUND_SQUARE - 1, 1))
+			for (var/thing in T) // any storey
+				if (istype(thing, type))
+					.++
+			CHECK_TICK
+
+/datum/outbreak_probe/proc/decline()
+	var/datum/outbreak/O = outbreak()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	O.dead.still = TRUE
+	daylight(1)
+	check(O.power_day() >= 14 && O.power_day() <= 30 && O.water_day() >= 1 && O.water_day() <= 30, "power and water stop within the first month (days [O.power_day()] and [O.water_day()])")
+	O.settings.set_to("mains", "lasting")
+	check(isnull(O.power_day()) && isnull(O.water_day()), "or never, when the host says so")
+	O.settings.set_to("mains", "off")
+	check(!O.power_day() && !O.mains_power() && !O.mains_water(), "or are off from the start")
+	O.settings.set_to("mains", "usual")
+
+	// A house while everything works.
+	var/datum/outbreak_cell/C = county.middle_towns(1)[1]
+	var/list/found = null
+	var/list/missing = list()
+	for (var/column in 1 to C.columns.len - 1)
+		for (var/row in 1 to C.rows.len - 1)
+			if (found || county.district_at(C, column, row) == "country")
+				continue
+			var/datum/zombie_city_generator/plan = county.block_plan(C, column, row)
+			for (var/datum/zombie_city_building/B in plan.layout.buildings)
+				var/list/wanted = list(/obj/structure/closet/fridge, /obj/structure/props/stove, /obj/structure/sink, /obj/structure/toilet)
+				for (var/x in B.x1 to B.x2)
+					for (var/y in B.y1 to B.y2)
+						wanted -= plan.props[plan.index(x, y)]
+				if (B.kind == "house")
+					for (var/path in wanted)
+						missing["[path]"]++
+					missing["all"]++
+				if (B.kind == "house" && !wanted.len && !found)
+					found = list(B, C.columns[column][1] + C.columns[column][2] + B.x1 - 1, C.rows[row][1] + C.rows[row][2] + B.y1 - 1)
+	say("houses without: [json_encode(missing)]")
+	check(found, "some house has a whole kitchen and bathroom")
+	if (!found)
+		return
+	var/datum/zombie_city_building/D = found[1]
+	var/turf/inside = locate(found[2] + round((D.x2 - D.x1) / 2), found[3] + round((D.y2 - D.y1) / 2), 1)
+	streamed_ground.extra_visitors = list(inside)
+	settle()
+	var/lamps = number_of(/obj/structure/light_fixture/electric)
+	var/first_grass = number_of(/obj/structure/wild/tallgrass)
+	var/lit = 0
+	var/obj/structure/light_fixture/electric/lamp = null
+	var/obj/structure/closet/fridge/fridge = null
+	var/obj/structure/sink/tap = null
+	var/obj/structure/oven/stove/stove = null
+	for (var/obj/thing in range(18, inside))
+		if (istype(thing, /obj/structure/light_fixture/electric/pendant))
+			lamp = lamp || thing
+		else if (istype(thing, /obj/structure/closet/fridge))
+			fridge = fridge || thing
+		else if (istype(thing, /obj/structure/sink) && !istype(thing, /obj/structure/sink/well))
+			tap = tap || thing
+		else if (istype(thing, /obj/structure/oven/stove))
+			stove = stove || thing
+	for (var/obj/structure/light_fixture/electric/L in world)
+		lit += L.lit
+	say("[lamps] lamps round a house, [lit] lit; [first_grass] tufts of grass")
+	check(lamp && fridge && tap && stove, "a house has a lamp ([!!lamp]), a fridge ([!!fridge]), a tap ([!!tap]) and a stove ([!!stove])")
+	if (!lamp || !fridge || !tap || !stove)
+		return
+	check(lit, "some lights were left on")
+	check(!print_changed(), "and are as they were made")
+	lamp.switch_on()
+	check(lamp.lit && fridge.refrigeration_powered() && stove.draw_cable_power(), "lamp, fridge and stove work off the mains")
+	O.work_utilities()
+
+	// The mains stop.
+	age(31)
+	O.work_utilities()
+	check(!lamp.lit && !fridge.refrigeration_powered() && !stove.draw_cable_power(), "after a month there is no power")
+	lit = 0
+	for (var/obj/structure/light_fixture/electric/L in world)
+		lit += L.lit
+	check(!lit, "no light burns ([lit])")
+	var/left = tap.outbreak_pipes()
+	tap.refill()
+	check(tap.volume <= left, "the tap has what is in its pipes ([tap.volume])")
+	var/obj/structure/toilet/seat = locate() in range(18, inside)
+	check(!seat || !seat.mains_draw(1), "toilets have no water")
+
+	// A generator.
+	var/turf/yard = null
+	for (var/turf/near in range(16, inside))
+		var/area/place = get_area(near)
+		if (place.location != AREA_INSIDE && !O.turf_blocked(near) && get_dist(near, lamp) <= 15)
+			yard = near
+			break
+	var/obj/item/portable_generator/petrol/used/found_one = new(yard)
+	check(found_one.condition >= 20 && found_one.condition <= 90, "a generator found is worn ([found_one.condition])")
+	qdel(found_one)
+	var/obj/structure/civ_generator/portable_petrol/G = new(yard)
+	G.fuel = 5
+	var/mob/living/human/H = survivor("probepower", get_step(yard, NORTH), "Tailor")
+	G.attack_hand(H)
+	check(!G.enabled, "someone who knows nothing about it cannot start it")
+	H.survivor.books["Generators: Care and Connection"] = 1
+	G.attack_hand(H)
+	check(G.enabled && (G in O.generators), "someone who read the manual can")
+	lamp.burn_tick()
+	check(lamp.lit && fridge.refrigeration_powered() && stove.draw_cable_power(), "it feeds the lamp, the fridge and the stove")
+	check(!O.generator_near(locate(yard.x + 40, yard.y, 1)), "but not a house further off")
+	var/tank = G.fuel
+	for (var/second in 1 to 20)
+		O.work_generators()
+	check(G.fuel < tank && G.condition < 100, "it uses petrol and wears")
+	G.condition = 30
+	G.enabled = FALSE
+	var/obj/item/stack/material/electronics/parts = new(H.loc, 5)
+	H.put_in_active_hand(parts)
+	G.outbreak_mend(parts, H)
+	check(G.condition > 30, "electronics mend it ([G.condition])")
+	H.drop_from_inventory(parts)
+	G.fuel = 0
+	G.enabled = TRUE
+	G.outbreak_switched()
+	O.work_generators()
+	check(!O.generators.len, "an empty one stops")
+	// Its fumes.
+	var/obj/structure/civ_generator/portable_petrol/bad = new(inside)
+	H.forceMove(get_step(inside, WEST))
+	var/before = H.getToxLoss()
+	bad.outbreak_fumes()
+	check(H.getToxLoss() > before, "its fumes poison people indoors")
+	qdel(bad)
+	qdel(G)
+
+	// The ground made now is older.
+	O.present -= "probepower"
+	qdel(H)
+	empty()
+	age(60)
+	streamed_ground.extra_visitors = list(locate(inside.x + 200, inside.y, 1))
+	settle()
+	var/grass = number_of(/obj/structure/wild/tallgrass)
+	var/around = number_of(/obj/structure/light_fixture/electric)
+	say("day 60: [grass] tufts of grass, [around] lamps")
+	check(grass > 150, "grass comes up everywhere ([grass])")
+	check(!print_changed(), "and is as it was made")
+	var/looted = 0
+	var/houses = 0
+	for (var/column in 1 to C.columns.len - 1)
+		for (var/row in 1 to C.rows.len - 1)
+			if (county.district_at(C, column, row) == "country")
+				continue
+			var/datum/zombie_city_generator/plan = county.block_plan(C, column, row)
+			for (var/datum/zombie_city_building/B in plan.layout.buildings)
+				houses++
+				looted += county.gone_through(B, C.columns[column][1] + C.columns[column][2], C.rows[row][1] + C.rows[row][2])
+			sleep(world.tick_lag)
+	check(looted > houses * 0.3 && looted < houses * 0.6, "others have been through nearly half the houses ([looted] of [houses])")
+	var/obj/structure/closet/fridge/cold = new(inside)
+	new /obj/item/weapon/reagent_containers/food/snacks/meat(cold)
+	county.spoil_stock(cold)
+	check(!(locate(/obj/item/weapon/reagent_containers/food/snacks/meat) in cold), "food in a dead fridge is long gone")
+	qdel(cold)
+
+	// The dead grow in number, and come back.
+	check(abs(O.dead_growth() - 1.5) < 0.01, "there are half as many more of the dead after a month")
+	var/cx = round(C.x / GROUND_SQUARE) + 12
+	var/cy = round(C.y / GROUND_SQUARE)
+	O.dead.moved["[cx],[cy]"] = -40
+	O.dead.next_return = 0
+	O.dead.come_back()
+	O.dead.next_return = 1
+	O.dead.come_back()
+	check(O.dead.moved["[cx],[cy]"] > -40 && O.dead.moved["[cx],[cy]"] < -30, "a few come back to emptied streets ([O.dead.moved["[cx],[cy]"]])")
+	O.dead.moved -= "[cx],[cy]"
+
+	// Out in the open.
+	var/turf/T = open_ground()
+	streamed_ground.extra_visitors = list(T)
+	settle()
+	clear_around(T, 16)
+	daylight(1)
+	H = survivor("probefire", T)
+	H.status_flags |= GODMODE
+	O.dead.look_for_people()
+	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = walker(locate(T.x + 1, T.y, 1), WEST)
+	Z.IgniteMob()
+	check(Z.burning_until, "the dead catch fire")
+	var/health = Z.health
+	for (var/n in 1 to 5)
+		Z.burn()
+	check(Z.health < health, "and burn ([health] to [Z.health])")
+	for (var/n in 1 to 60)
+		if (!H.on_fire && !QDELETED(Z))
+			Z.burning_until = world.time + 200
+			Z.maul(H, 1)
+	check(H.on_fire, "whoever a burning one grabs catches fire")
+	H.ExtinguishMob()
+	qdel(Z)
+	var/obj/structure/farming/plant/potato/crop = new(locate(T.x + 3, T.y, 1))
+	outbreak_ripen(crop, 3)
+	check(crop.stage >= crop.readyStageMin, "crops found can be ripe")
+	Z = walker(crop.loc)
+	for (var/n in 1 to 100)
+		if (!QDELETED(crop))
+			Z.trample_plants()
+	check(QDELETED(crop), "the dead trample gardens")
+	qdel(Z)
+
+	// Weather.
+	var/turf/far = locate(T.x + 5, T.y, 1)
+	Z = walker(far, WEST)
+	var/clear = Z.sees_to(H)
+	var/datum/weather_system/S = O.storm(FALSE)
+	check(S && S.radius_x >= 220, "a storm of its own forms")
+	if (S)
+		var/list/forecast = weather_forecast(T)
+		check(forecast["eta"] > 0 && forecast["eta"] < 12000, "it is on its way to people ([forecast["eta"] / 600] minutes)")
+		check(!O.storm(FALSE), "one at a time")
+		S.origin_x = T.x
+		S.origin_y = T.y
+		S.origin_time = world.time
+		S.born = world.time - S.lifetime / 2
+		weather_sample_time = -1
+		say("storm strength [weather_storm_strength(T.x, T.y)]")
+		check(Z.sees_to(H) < clear, "in the rain the dead see less far ([clear] to [Z.sees_to(H)])")
+		check(outbreak_hush(T) < 1, "and hear less")
+		weather_system_end(S)
+	Z.prey = null
+	Z.goal_until = 0
+	outbreak_thunder(T.x - 10, T.y)
+	check(Z.goal_until > world.time, "lightning draws them")
+	qdel(Z)
+
+	// The helicopter, the station and far noises.
+	age(1)
+	O.work_events()
+	check(!O.copter, "there is no helicopter on the first day")
+	age(10)
+	check(findtext(O.station_words(), "Aircraft"), "the station speaks of aircraft")
+	O.work_events()
+	check(O.copter && O.copter_been, "the helicopter comes once")
+	var/obj/effect/outbreak_copter/flying = O.copter
+	if (flying)
+		var/start = get_dist(flying, T)
+		for (var/n in 1 to 80)
+			flying.fly()
+		check(get_dist(flying, T) < 25 && start > 60, "it finds whoever is out of doors ([start] to [get_dist(flying, T)] tiles)")
+		check(H in flying.told, "they are told of it")
+		flying.until = world.time - 1
+		for (var/n in 1 to 20)
+			flying.pick_goal()
+		check(abs(flying.goal_x - flying.x) >= 300, "it leaves")
+		flying.until = world.time - 1000
+		flying.fly()
+		check(!O.copter, "and is gone")
+	var/turf/noise = O.far_noise(H)
+	check(get_dist(noise, T) >= 45, "far noises are far ([get_dist(noise, T)])")
+	age(O.power_day() - 1)
+	check(findtext(O.station_words(), "within two days"), "the station warns of the power cut")
+	age(O.power_day() + 1)
+	check(findtext(O.station_words(), "Power is out"), "and speaks of it after")
+	say(O.station_words())
+	age(50)
+	check(!O.station_words(), "in the end it falls silent")

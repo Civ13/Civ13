@@ -10,19 +10,26 @@
 //
 // A worker is an ordinary body in the world. They run from animals and never
 // strike back, they can be hurt and robbed, and they lose the protection of a
-// sleeper (offline_sleep_protection.dm) while up. They only walk on the ground
-// storey, open only doors they could open themselves, shut them again, and
-// stay within AWAY_LEASH tiles of their bed. Goods near someone who is playing
-// are left alone.
+// sleeper (offline_sleep_protection.dm) while up. They take stairs and ladders
+// to lofts and cellars as people do (storey_routes.dm), open only doors they
+// could open themselves, shut them again, and stay within AWAY_LEASH tiles of
+// their bed, on any storey. Goods near someone who is playing are left alone.
 //
 // Work ends the moment the player is back in the game, in any land's lobby or
 // in the body itself.
 
 #define AWAY_GRACE (2 MINUTES)
 #define AWAY_SCAN_DELAY (1 MINUTES)
-#define AWAY_MAX_WORKERS 20
+#define AWAY_MAX_WORKERS 40
 #define AWAY_STARTS_PER_SCAN 3
-#define AWAY_LEASH 28
+// A town's length. A new building still goes up near its worker's bed (AWAY_SITE_REACH).
+#define AWAY_LEASH 60
+#define AWAY_SITE_REACH 28
+// Stair routes are planned over at most 32 tiles (click_route.dm), so a longer walk goes in legs.
+#define AWAY_NEAR 27
+#define AWAY_LEG_END 20
+// What going up or down a storey counts as when looking for the nearest thing.
+#define AWAY_STOREY_STEPS 8
 #define AWAY_ROUTE_MAX 60
 #define AWAY_SIGHT 10
 #define AWAY_NEAR_PLAYER 2
@@ -86,9 +93,9 @@
 		return FALSE
 	return !H.travel_held() && !H.region_arrival_pending && !H.event_return_spot_pending && !train_escrow_account_held(owner)
 
-/// TRUE when H stands or lies on open ground, not aboard or strapped to anything.
+/// TRUE when H stands or lies on open ground or a floor of a building, not aboard or strapped to anything.
 /proc/away_on_ground(mob/living/human/H)
-	return isturf(H.loc) && !storey_of(H) && !H.riding && !H.riding_mob && !H.driver && !H.driver_vehicle && !craft_at(H.loc) && !(locate(/obj/structure/vehicleparts/frame) in H.loc)
+	return isturf(H.loc) && !H.aloft_in && !H.riding && !H.riding_mob && !H.driver && !H.driver_vehicle && !craft_at(H.loc) && !(locate(/obj/structure/vehicleparts/frame) in H.loc)
 
 /// TRUE when H is unhurt, well and has at least level of the food and water bars.
 /proc/away_fit(mob/living/human/H, level)
@@ -121,7 +128,7 @@
 		return null
 	if (!B)
 		B = persistence_assigned_return_bed(owner)
-		if (B && (B.z != H.z || get_dist(B, H) > AWAY_LEASH || storey_of(B)))
+		if (B && (B.z != H.z || get_dist(B, H) > AWAY_LEASH))
 			B = null
 	if (returning && !B)
 		H.away_up = FALSE
@@ -193,19 +200,27 @@
 
 // --- Doors on the way -------------------------------------------------------------
 
-/datum/agent_character/disconnect/away/route_step_safe(turf/T)
-	var/obj/structure/simple_door/D = T ? storey_locate(/obj/structure/simple_door, T, body) : null
+/datum/agent_character/disconnect/away/route_step_safe(turf/T, storey = 0)
+	var/obj/structure/simple_door/D = T ? storey_locate_at(/obj/structure/simple_door, T, storey) : null
+	if (!ship_step_safe(T))
+		return FALSE
 	if (!D || !D.density)
-		return ..() || border_step_safe(T)
+		return ..() || (!storey && (border_step_safe(T) || ship_deck_free(T)))
 	// A locked door stays locked: they could not lock it again from outside.
-	return T.z == body.z && !T.density && !D.door_lock?.blocks() && D.door_route_passable(body) && !justice_exile_refusal(body, T)
+	return T.z == body.z && (storey || !T.density) && !D.door_lock?.blocks() && D.door_route_passable(body) && !justice_exile_refusal(body, T)
 
 /datum/agent_character/disconnect/away/route_move(turf/T)
 	var/turf/from = get_turf(body)
 	var/obj/structure/simple_door/D = T ? storey_locate(/obj/structure/simple_door, T, body) : null
 	if (D && D.density)
-		// Walking into it opens it, as for a player.
-		..()
+		// Walking into it opens it, as for a player. Off the ground a door is opened by hand.
+		if (storey_of(body))
+			if (!route_can_move() || !route_step_safe(T, storey_of(body)) || !D.Adjacent(body))
+				return FALSE
+			usr = body
+			D.attack_hand(body)
+		else
+			..()
 		var/until = world.time + AWAY_DOOR_WAIT
 		while (!QDELETED(D) && D.density && world.time < until)
 			sleep(2)
@@ -222,7 +237,7 @@
 
 // --- Goods and stockpiles -----------------------------------------------------------
 
-/// The loose goods that belong in one of faction's ground stockpiles on level z, looked up at most every AWAY_GOODS_TIME.
+/// The loose goods that belong in one of faction's stockpiles on level z, on any storey, looked up at most every AWAY_GOODS_TIME.
 /obj/map_metadata/proc/faction_haul_goods(faction, z)
 	var/list/looked = processes?.away_work?.looked
 	var/key = "[faction]|[z]"
@@ -231,32 +246,69 @@
 	var/list/goods = list()
 	var/list/rows = faction_stockpiles(faction)
 	for (var/list/row in rows)
-		if (row["z"] != z || row["storey"])
+		if (row["z"] != z)
 			continue
 		// What can be seen from the middle of the stockpile, so walls and shut doors hide goods.
-		for (var/obj/item/I in view(AWAY_SIGHT, locate(round((row["x1"] + row["x2"]) / 2), round((row["y1"] + row["y2"]) / 2), z)))
-			if (!(I in goods) && away_goods_loose(I) && !faction_stockpile_stored_at(faction, I.loc, 0) && faction_stockpile_wanted(rows, I, 0, z))
+		var/turf/middle = locate(round((row["x1"] + row["x2"]) / 2), round((row["y1"] + row["y2"]) / 2), z)
+		for (var/obj/item/I in (row["storey"] ? away_storey_items(middle, row["storey"]) : view(AWAY_SIGHT, middle)))
+			if (!(I in goods) && storey_of(I) == row["storey"] && away_goods_loose(I) && !faction_stockpile_stored_at(faction, I.loc, row["storey"]) && faction_stockpile_wanted(rows, I, null, z))
 				goods += I
 		// What was reaped or felled lies in the field or woodlot itself.
 		if (!(row["kind"] in faction_work_area_kinds()))
 			continue
 		for (var/turf/T as anything in faction_stockpile_turfs(row))
-			for (var/obj/item/I in T) // any storey: away_goods_loose() keeps to the ground
-				if (!(I in goods) && away_goods_loose(I) && faction_stockpile_wanted(rows, I, 0, z))
+			for (var/obj/item/I in storey_contents_at(T, row["storey"]))
+				if (!(I in goods) && away_goods_loose(I) && faction_stockpile_wanted(rows, I, null, z))
 					goods += I
 	if (looked)
 		looked[key] = goods
 	return goods
 
-/// TRUE when I lies free on the ground: not set out on furniture, fixed in place or hidden.
+/// The items on storey within sight of middle, with nothing up there between them.
+/proc/away_storey_items(turf/middle, storey)
+	. = list()
+	for (var/turf/T in range(AWAY_SIGHT, middle))
+		var/seen
+		for (var/obj/item/I in storey_contents_at(T, storey))
+			if (isnull(seen))
+				seen = away_storey_sight(middle, T, storey)
+			if (!seen)
+				break
+			. += I
+
+/// TRUE when storey is open floor all the way from from to T.
+/proc/away_storey_sight(turf/from, turf/T, storey)
+	var/turf/last = from
+	for (var/turf/next in getline(from, T))
+		if (next == from)
+			continue
+		var/obj/structure/loft/floor = loft_at(next, storey)
+		if (!floor || floor.blocks || storey_fitting_edge_blocks(last, next, storey))
+			return FALSE
+		var/obj/structure/simple_door/D = storey_locate_at(/obj/structure/simple_door, next, storey)
+		if (D && D.density)
+			return FALSE
+		last = next
+	return TRUE
+
+/// How far the stairs from A to storey count as when looking for the nearest thing.
+/proc/away_stairs_dist(atom/A, storey)
+	return abs(storey_of(A) - storey) * AWAY_STOREY_STEPS
+
+/// How far B is from A for choosing the nearest thing, with stairs in between counted.
+/proc/away_dist(atom/A, atom/B)
+	return get_dist(A, B) + away_stairs_dist(A, storey_of(B))
+
+/// TRUE when I lies free on a floor: not set out on furniture, fixed in place or hidden.
 /proc/away_goods_loose(obj/item/I)
-	if (QDELETED(I) || !isturf(I.loc) || I.anchored || I.throwing || I.invisibility || I.pulledby || storey_of(I) || craft_at(I.loc))
+	// Off the ground everything is drawn at its storey's own invisibility.
+	if (QDELETED(I) || !isturf(I.loc) || I.anchored || I.throwing || (I.invisibility && !I.loft_item) || I.pulledby || I.aloft_in || craft_at(I.loc))
 		return FALSE
 	// A sealed bale is on its way to somebody.
 	var/obj/item/freight_bale/bale = I
 	if (istype(bale) && !bale.delivered)
 		return FALSE
-	for (var/obj/structure/S in I.loc)
+	for (var/obj/structure/S in storey_contents(I.loc, I))
 		if (S.density || istype(S, /obj/structure/table) || istype(S, /obj/structure/bed) || istype(S, /obj/structure/closet) || istype(S, /obj/structure/shelf))
 			return FALSE
 	return TRUE
@@ -282,20 +334,45 @@
 
 /// How far from home a worker looks for a place to build.
 /datum/agent_character/disconnect/away/proc/site_reach()
-	return AWAY_LEASH
+	return AWAY_SITE_REACH
+
+/// TRUE when the worker stands on storey of T.
+/datum/agent_character/disconnect/away/proc/stands_on(turf/T, storey = 0)
+	return T && get_turf(body) == T && storey_of(body) == storey
+
+/// A walk longer than one route can be planned over goes toward its goal first; the next think walks on from there.
+/datum/agent_character/disconnect/away/run_short_route(goals, atom/target, obj/structure/bed/bed, storey = 0)
+	var/turf/goal = islist(goals) ? (length(goals) ? goals[1] : null) : goals
+	var/turf/from = get_turf(body)
+	if (!goal || goal.z != from.z || get_dist(from, goal) <= AWAY_NEAR)
+		return ..()
+	if (storey_of(body))
+		return ..(storey_exits(goal), goal, null, 0)
+	var/got = run_leg(goal, AWAY_LEG_END) // faction_away_travel.dm
+	return isnull(got) || got
+
+/// Open ground near a worker who is up in a loft or down in a cellar, on goal's side first, to leave the building for.
+/datum/agent_character/disconnect/away/proc/storey_exits(turf/goal)
+	. = list()
+	var/turf/here = get_turf(body)
+	var/way = get_dir(here, goal) || NORTH
+	for (var/angle in list(0, 45, -45, 90, -90, 135, -135, 180))
+		var/d = turn(way, angle)
+		for (var/r in list(6, 10))
+			var/turf/T = locate(here.x + r * (!!(d & EAST) - !!(d & WEST)), here.y + r * (!!(d & NORTH) - !!(d & SOUTH)), here.z)
+			if (T && route_step_safe(T))
+				. += T
 
 /// Tiles of the stockpile that can take I: beside its own kind of stack first, then the emptiest.
 /datum/agent_character/disconnect/away/proc/store_tiles(list/row, obj/item/I)
 	var/list/tiles = list()
 	var/list/score = list()
 	for (var/turf/T as anything in faction_stockpile_turfs(row))
-		if (T.density || get_dist(T, home) > AWAY_LEASH || !route_step_safe(T))
+		if (get_dist(T, home) > AWAY_LEASH || !route_step_safe(T, row["storey"]) || (!row["storey"] && route_wades(T)))
 			continue
 		var/count = 0
 		var/same = FALSE
-		for (var/obj/item/other in T) // any storey: the storey is checked below
-			if (storey_of(other))
-				continue
+		for (var/obj/item/other in storey_contents_at(T, row["storey"]))
 			count++
 			if (istype(I, /obj/item/stack) && other.type == I.type)
 				var/obj/item/stack/S = other
@@ -323,10 +400,10 @@
 	var/turf/from = get_turf(I) // I may be in hand
 	var/best = INFINITY
 	for (var/list/row in map.faction_stockpiles(H.civilization))
-		if (row["storey"] || row["z"] != from.z || !faction_stockpile_takes(row["kind"], I))
+		if (row["z"] != from.z || !faction_stockpile_takes(row["kind"], I))
 			continue
 		// A stockpile for this kind of goods comes before one for anything.
-		var/dist = get_dist(from, locate(row["x1"], row["y1"], row["z"])) + (row["kind"] == faction_stockpile_kind_of(I) ? 0 : 1000)
+		var/dist = get_dist(from, locate(row["x1"], row["y1"], row["z"])) + away_stairs_dist(I, row["storey"]) + (row["kind"] == faction_stockpile_kind_of(I) ? 0 : 1000)
 		if (dist < best && length(store_tiles(row, I)))
 			best = dist
 			. = row
@@ -340,7 +417,7 @@
 	var/best = INFINITY
 	var/obj/item/found
 	for (var/obj/item/I in map.faction_haul_goods(H.civilization, H.z))
-		var/dist = get_dist(I, H)
+		var/dist = away_dist(I, H)
 		if (dist >= best || !away_goods_loose(I) || get_dist(I, home) > AWAY_LEASH || has_failed(I) || claimed(I) || away_player_near(I.loc))
 			continue
 		var/list/row = store_for(I)
@@ -356,12 +433,12 @@
 	var/mob/living/human/H = body
 	return !H.get_active_hand() || !H.get_inactive_hand()
 
-/// Walks to I on the ground and picks it up. Returns TRUE while it is in hand.
+/// Walks to I and picks it up. Returns TRUE while it is in hand.
 /datum/agent_character/disconnect/away/proc/fetch(obj/item/I)
 	var/mob/living/human/H = body
 	if (I.loc == H)
 		return TRUE
-	if (get_turf(H) != I.loc)
+	if (!stands_on(I.loc, storey_of(I)))
 		walk_short_route(I.loc, I)
 		return FALSE
 	if (bring_to_hand(I))
@@ -374,7 +451,7 @@
 	var/mob/living/human/H = body
 	var/turf/here = get_turf(H)
 	var/list/tiles = store_tiles(store, haul_load)
-	if (here in tiles)
+	if ((here in tiles) && storey_of(H) == store["storey"])
 		var/obj/item/stack/S = haul_load
 		if (H.unEquip(haul_load) && !QDELETED(S) && S.loc == here)
 			if (!stashing)
@@ -393,7 +470,7 @@
 		SET_WEAK(haul_load, null)
 		store = null
 		return
-	walk_short_route(tiles, tiles[1])
+	walk_short_route(tiles, tiles[1], null, store["storey"])
 
 /// One piece of work. Returns FALSE when there is nothing to do.
 /datum/agent_character/disconnect/away/proc/work()
@@ -459,13 +536,13 @@
 	var/mob/living/human/H = body
 	var/best = INFINITY
 	for (var/list/row in map.faction_stockpiles(H.civilization))
-		if (row["storey"] || row["z"] != H.z)
+		if (row["z"] != H.z)
 			continue
 		for (var/turf/T as anything in faction_stockpile_turfs(row))
-			var/dist = get_dist(T, H)
+			var/dist = get_dist(T, H) + away_stairs_dist(H, row["storey"])
 			if (dist >= best || get_dist(T, home) > AWAY_LEASH)
 				continue
-			for (var/obj/item/I in T) // any storey: away_goods_loose() keeps to the ground
+			for (var/obj/item/I in storey_contents_at(T, row["storey"]))
 				if (istype(I, type) && away_goods_loose(I) && consumable(I) && !claimed(I))
 					best = dist
 					. = I
@@ -474,14 +551,14 @@
 // --- Back to bed ------------------------------------------------------------------------
 
 /datum/agent_character/disconnect/away/assigned_bed_here()
-	return bed && bed.loc == get_turf(body) && bed_usable() ? bed : null
+	return bed && stands_on(bed.loc, storey_of(bed)) && bed_usable() ? bed : null
 
 /datum/agent_character/disconnect/away/visible_assigned_bed()
 	return bed && bed_usable() ? bed : null
 
 /// TRUE while the bed they got up from is still theirs and free.
 /datum/agent_character/disconnect/away/proc/bed_usable()
-	return !QDELETED(bed) && bed.persistence_bed_owner_ckey == owner && !storey_of(bed) && bed.valid_character_bed(body)
+	return !QDELETED(bed) && bed.persistence_bed_owner_ckey == owner && bed.valid_character_bed(body)
 
 /// Arriving at the bed starts the ordinary wait before sleep.
 /datum/agent_character/disconnect/away/start_bed_settling()
@@ -546,7 +623,7 @@
 	var/mob/living/human/H = body
 	if (!still_registered())
 		return
-	if (!away_body_free(H, owner) || H.inducedSSD || !(away_on_ground(H) || on_trip_truck()))
+	if (!away_body_free(H, owner) || H.inducedSSD || !(away_on_ground(H) || on_trip_truck() || H.away_errand_sailing()))
 		stop()
 		return
 	// Not up yet, knocked out, or the world is being saved.
@@ -632,6 +709,10 @@
 #undef AWAY_MAX_WORKERS
 #undef AWAY_STARTS_PER_SCAN
 #undef AWAY_LEASH
+#undef AWAY_SITE_REACH
+#undef AWAY_NEAR
+#undef AWAY_LEG_END
+#undef AWAY_STOREY_STEPS
 #undef AWAY_ROUTE_MAX
 #undef AWAY_SIGHT
 #undef AWAY_NEAR_PLAYER

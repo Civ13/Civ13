@@ -9,6 +9,11 @@
 /// Ticks of warning on the water before a hop or a turn covers it.
 #define VESSEL_PATH_WARNING 50
 
+// How a mast's sail is carried (naval/hull_rigging.dm).
+#define SAIL_FURLED 0
+#define SAIL_REEFED 1
+#define SAIL_FULL 2
+
 #define VESSEL_SPEED_STOP 0
 #define VESSEL_SPEED_SLOW 1
 #define VESSEL_SPEED_HALF 2

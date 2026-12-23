@@ -31,12 +31,13 @@
 
 // --- The record -----------------------------------------------------------------------
 
-/// The valid truck fields of errand: "truck" (its lock id), "at" and "home" (list(x, y)), "stuck" and "more" (contract = seal).
+/// The valid truck or ship fields of errand: "truck" (its lock id) or "ship" (her id in the faction's record), "at" and "home" (list(x, y)), "stuck" and "more" (contract = seal).
 /proc/away_haul_clean(list/errand)
 	. = list()
-	if (!istext(errand["truck"]) || !length(errand["truck"]) || length(errand["truck"]) > 64)
+	var/kind = errand["ship"] ? "ship" : "truck"
+	if (!istext(errand[kind]) || !length(errand[kind]) || length(errand[kind]) > 64)
 		return
-	.["truck"] = errand["truck"]
+	.[kind] = errand[kind]
 	.["stuck"] = errand["stuck"] ? 1 : 0
 	for (var/field in list("at", "home"))
 		var/list/spot = errand[field]
@@ -363,7 +364,7 @@
 	var/turf/T = haul_bed(A)
 	if (!T || has_failed(A))
 		errand_failed()
-	else if (H.loc == T)
+	else if (stands_on(T))
 		H.unEquip(B)
 	else if (haul_near(T))
 		walk_short_route(T, A)
@@ -425,7 +426,7 @@
 		else
 			errand_failed()
 		return
-	if (H.loc != seat.loc)
+	if (!stands_on(seat.loc))
 		if (haul_near(seat.loc))
 			walk_short_route(seat.loc, seat)
 		return
@@ -490,11 +491,11 @@
 	find_own_bed()
 	if (bed)
 		home = get_turf(bed)
-	var/list/row = any_store_for(K)
+	var/list/row = any_store_for(K, TRUE)
 	var/list/tiles = row ? store_tiles(row, K) : null
 	if (!length(tiles))
 		return FALSE
-	if (!(H.loc in tiles))
+	if (storey_of(H) || !(H.loc in tiles))
 		walk_far(tiles[1], 0, K)
 		return TRUE
 	if (!bring_to_hand(K) || !H.unEquip(K))

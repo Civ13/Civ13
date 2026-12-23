@@ -210,7 +210,7 @@ Your character can work for your faction while you are logged off. It is off unt
 - A character who is up has none of a sleeper's [protection](#sleeping-safely). They can be hurt or robbed until they are asleep again.
 - They use a tool they carry, or borrow one from a stockpile and put it back.
 - They stay in bed when hungry, thirsty, hurt, ill or cold.
-- They work on the ground floor within 28 tiles of their bed, and need a hand free. They shut doors behind them, but a locked door keeps them in.
+- They work within 60 tiles of their bed, and need a hand free. They take stairs and ladders, so beds and stockpiles may be on a loft or in a cellar. They shut doors behind them, but a locked door keeps them in.
 - They leave goods on tables, shelves and beds, in containers, and close to anyone who is playing.
 - If you come back while they are up, you take over where they stand and are told how much they carried.
 
@@ -218,9 +218,9 @@ Your character can work for your faction while you are logged off. It is off unt
 
 Your character can also carry a bale to a neighbouring land and come back, on linked servers. This has its own choice, which starts off: choose **Travel** under **While Away** on the **Faction tab**, as well as **Work**. **Stay in this land** turns it off again.
 
-The leader, or an officer with the stockpiles power, picks the bale at a freight depot or mooring post: **Freight**, **Freight for other lands**, **Ask a member to carry one**, then **On foot** or **By truck**. Picking the same bale again calls it off. It must be bound for a land that can be [reached on foot](Guide_to_Travel.md).
+The leader, or an officer with the stockpiles power, picks the bale at a freight depot or mooring post: **Freight**, **Freight for other lands**, **Ask a member to carry one**, then **On foot**, **By truck** or, at a mooring post, **By ship**. Picking the same bale again calls it off. On foot or by truck it must be bound for a land that can be [reached on foot](Guide_to_Travel.md).
 
-By day, one member who may travel takes the bale. They need a hand free, and the [deposit](Guide_to_Tanks.md#freight-for-other-lands) in coins in their hands or pockets. The depot must be within 28 tiles of their bed. They walk to the border and over it, hand the bale in at the nearest depot, keep the pay, bring the receipt back for the deposit, and go to bed. Work details for hauling decide who may be sent.
+By day, one member who may travel takes the bale. They need a hand free, and the [deposit](Guide_to_Tanks.md#freight-for-other-lands) in coins in their hands or pockets. The depot must be within 60 tiles of their bed. They walk to the border and over it, hand the bale in at the nearest depot, keep the pay, bring the receipt back for the deposit, and go to bed. Work details for hauling decide who may be sent.
 
 **By truck:** they take one of the [faction's trucks](#building-vehicles-while-away) and up to four bales bound for the same land, as many as their coins cover the deposits for.
 
@@ -228,6 +228,15 @@ By day, one member who may travel takes the bale. They need a hand free, and the
 - The truck needs clear ground to the depot and to the border in both lands, and no trailer hitched.
 - They must be allowed both the vehicles and the hauling job.
 - They drive it home again and put the key back. If it gets stuck they leave it and finish on foot.
+
+**By ship:** they sail a [ship built for the faction](#building-vehicles-while-away) that lies at that mooring post, with up to four bales bound for the same land.
+
+- She needs a sail or a fuelled engine, nobody else aboard, and a way over the sea to that land.
+- They climb aboard over her side, lay the bales on deck, set her sails and stay aboard over every sea on the way.
+- There they moor at the nearest post she fits, hand the bales in and sail home to the post they left from. After each crossing the crew rest before they put to sea again.
+- They must be allowed both the vehicles and the hauling job.
+
+**On any trip:**
 
 - They are out in the open the whole way, day and night, and can be hurt or robbed.
 - If you come back during the trip, you play them where they are, even in the other land, and are told what they were carrying. When you leave again they carry on.
@@ -244,17 +253,18 @@ Work details decide which members farm, haul, build, make vehicles and fell tree
 
 #### Building while away
 
-Peg a house plan out on the ground and choose **Show the pegs to my faction** on its sheet (see [Pegs](Guide_to_Construction.md)). Members who work while away then build what the pegs ask for on the ground floor.
+Peg a house plan out on the ground and choose **Show the pegs to my faction** on its sheet (see [Pegs](Guide_to_Construction.md)). Members who work while away then build what the pegs ask for, lofts included.
 
 - **Materials:** they come from your stockpiles, at the usual price. Keep logs, planks, stone, cement bricks or whatever the plan is drawn in there, on the ground and not in chests.
 - **Knowledge:** a member builds only what they have the research and skill to craft themselves.
 - **Which building first:** the plans on the [work board](#plans-what-to-build-next), from the top down. When nothing can be done on one, they work on the next. They leave paused plans alone. Shared pegs that were never posted come last.
-- **Order within a building:** floors, walls and windows, doors, stairs, roofs, then furniture. They pass over what there is no material for.
+- **Order within a building:** floors, walls and windows, doors, stairs, roofs, loft floors, then furniture. What stands on a loft comes after its floor. They pass over what there is no material for.
 - **Log walls:** they notch and chink the walls they raise when a stockpile holds a hatchet and clay, hay or straw.
 - **Buildings with no site:** a member chooses open, dry ground near your stockpiles and within 28 tiles of their bed, then pegs the building out. This takes a blank design sheet, or planks to make one. They keep off roads, fields, stockpiles, plots that somebody holds and land near another faction's stockpiles. The leader, or an officer with the building and vehicle plans power, can press **Choose another site** on the board until the first piece stands.
 - **Runways:** they lay one only when it is ordered on the board. They choose open ground near a hangar your faction built, or near your stockpiles if there is none, then peg it out with a sheet as they do a building. They need to know how to lay a runway.
 - **Workshops:** they build one only when it is ordered on the board. It needs open ground beside a laid power cable, or deep sea for submarines and ships. A slipway needs no cable, but a shore with enough open water ahead for the biggest ship on the board. Either way they need one stack in a stockpile that holds all its material. The board says what an order is waiting for.
-- **Left to you:** cellars, lofts, ladders, buttresses, corbels, and things that stand loose, such as stools and barrels.
+- **Lofts:** they board a loft from the floor below, under a finished roof, and need the plan's loft stairs to get up there. Walls drawn on a loft are built as loft walls, in timber or stone.
+- **Left to you:** digging out cellars, ladders, buttresses, corbels, and things that stand loose, such as stools and barrels.
 
 They won't close the last way between their bed and your stockpiles, so draw a door.
 

@@ -38,6 +38,7 @@
 	dead.read(record?["dead"])
 	if (islist(record?["alarms"]))
 		alarms_rung = record["alarms"]
+	copter_been = !!record?["copter"]
 
 /// Returns how many game days have passed since the world began, with fractions.
 /datum/outbreak/proc/days()
@@ -45,7 +46,7 @@
 
 /// Returns how many of the dead there are now, as a share of what the seed says.
 /datum/outbreak/proc/dead_share()
-	return settings.numbers
+	return settings.numbers * dead_growth()
 
 /// Writes the world's record. Returns TRUE when the disk took it.
 /datum/outbreak/proc/write_world()
@@ -54,7 +55,8 @@
 		"began" = began_at,
 		"settings" = settings.record(),
 		"dead" = dead.record(),
-		"alarms" = alarms_rung))
+		"alarms" = alarms_rung,
+		"copter" = copter_been))
 
 /// Writes record to path. The new file is whole before the old one is touched. Returns TRUE when the disk took it.
 /datum/outbreak/proc/write_record(path, list/record)
@@ -91,9 +93,11 @@
 	watch_people()
 	dead.work()
 	work_infection()
+	work_utilities()
 	work_alarms()
 	work_foul_air()
 	work_condition()
+	work_events()
 	if (world.time > next_write)
 		write_world()
 
