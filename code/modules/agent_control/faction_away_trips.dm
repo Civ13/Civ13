@@ -62,12 +62,16 @@
 			return K
 	return null
 
-/// TRUE when a worker may take A out: whole, standing empty, and nobody playing is by it.
+/// TRUE when a worker may take the truck A out, and it has a hold for goods.
 /datum/agent_character/disconnect/away/proc/truck_usable(obj/structure/vehicleparts/axis/A)
-	if (QDELETED(A) || istype(A, /obj/structure/vehicleparts/axis/aircraft) || istype(A, /obj/structure/vehicleparts/axis/ship/submarine) || !isturf(A.loc) || A.z != body.z || has_failed(A) || claimed(A) || !A.engine || A.moving || A.tipped || (A.driver && A.driver != body))
+	return !istype(A, /obj/structure/vehicleparts/axis/aircraft) && !istype(A, /obj/structure/vehicleparts/axis/ship/submarine) && vehicle_free(A) && length(away_truck_holds(A, body))
+
+/// TRUE when a worker may take A out: whole, standing empty, and nobody playing is by it.
+/datum/agent_character/disconnect/away/proc/vehicle_free(obj/structure/vehicleparts/axis/A)
+	if (QDELETED(A) || !isturf(A.loc) || A.z != body.z || has_failed(A) || claimed(A) || !A.engine || A.moving || A.tipped || (A.driver && A.driver != body))
 		return FALSE
 	var/obj/structure/bed/chair/drivers/seat = away_driver_seat(A)
-	return seat && (!seat.buckled_mob || seat.buckled_mob == body) && !away_player_near(get_turf(A)) && length(away_truck_holds(A, body))
+	return seat && (!seat.buckled_mob || seat.buckled_mob == body) && !away_player_near(get_turf(A))
 
 // --- Is there a trip to make? ------------------------------------------------------------
 
