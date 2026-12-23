@@ -11,7 +11,11 @@
 	W.away_errand["air"] = 1
 	plane_boards()
 	plane_runway_known()
+	var/faction = party_train_faction_party("Eagles")
 	haul_land("europe")
+	// A visitor there, as an arrival is.
+	W.colony_origin = faction
+	W.civilization = "none"
 	haul_check(length(flight_plan_route("europe", "gaia")) == 1, "a flight plan reaches an island land inside the ocean")
 	var/obj/structure/vehicleparts/axis/aircraft/A = haul_built
 	haul_check(away_work_start(W), "they carry on in the far land")
@@ -30,6 +34,10 @@
 	for (var/obj/item/stack/money/goldcoin/S in W.GetAllContents())
 		gold += S.amount
 	haul_check(gold == 20, "they have both deposits back: [gold] gold coins")
-	haul_check(haul_key.loc && map.faction_stockpile_stored_at("Eagles", get_turf(haul_key), 0), "its key is back in the stockpile")
+	var/key_back = FALSE
+	for (var/obj/item/vehicle_key/K in world)
+		if (isturf(K.loc) && K.matches(A) && map.faction_stockpile_stored_at("Eagles", K.loc, 0))
+			key_back = TRUE
+	haul_check(key_back, "its key is back in the stockpile")
 	var/list/row = map.faction_vehicles("Eagles")[1]
 	haul_check(A && faction_vehicle_axis(row) == A, "and the faction's record knows where it stands")

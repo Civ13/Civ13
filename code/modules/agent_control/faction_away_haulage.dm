@@ -347,7 +347,7 @@
 		haul_hand_in(A, Q, on_them, due)
 	else if (!E["stuck"] && E["home"] && get_dist(A, locate(E["home"][1], E["home"][2], A.z)) > AWAY_HAUL_PARK / 2)
 		haul_drive(A, locate(E["home"][1], E["home"][2], A.z))
-	else if (!haul_key_back(A))
+	else if (!haul_key_back(A) && !step_off(A))
 		haul_end(A)
 
 /// Brings the truck to board Q and hands in due there: carried by them already, or still aboard.
@@ -530,6 +530,14 @@
 		return TRUE
 	if (!bring_to_hand(K) || !H.unEquip(K))
 		note_failed(K)
+	return TRUE
+
+/// Gets them off A, which nobody gets up from again. Returns FALSE when they are off or can't.
+/datum/agent_character/disconnect/away/proc/step_off(obj/structure/vehicleparts/axis/A)
+	var/mob/living/human/H = body
+	if (!H.away_errand_riding(A) || has_failed(A))
+		return FALSE
+	walk_short_route(vehicle_exits(A, home || get_turf(A)), A)
 	return TRUE
 
 /// The truck is done with; the rest of the trip is the walk home.

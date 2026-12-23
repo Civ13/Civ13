@@ -955,6 +955,7 @@
 "/datum/agent_character/disconnect/away:stash": ["obj/item/I", "Makes I, in hand, the load to put back in a stockpile. With no place for it, it is set down here."],
 "/datum/agent_character/disconnect/away:stash_anywhere": ["obj/item/I", "Makes I, in hand, the load for the nearest stockpile of any kind."],
 "/datum/agent_character/disconnect/away:step_clear": ["turf/T, storey = 0", "Steps off a tile that has just been built shut."],
+"/datum/agent_character/disconnect/away:step_off": ["obj/structure/vehicleparts/axis/A", "Gets them off A, which nobody gets up from again. Returns FALSE when they are off or can't."],
 "/datum/agent_character/disconnect/away:stock_fits": ["obj/item/I, want, turf/T, storey = 0", "TRUE when I is material for want on storey of T now."],
 "/datum/agent_character/disconnect/away:stop": ["", "Ends the work. The body stays where it is; awake with no player, it passes out as before."],
 "/datum/agent_character/disconnect/away:store_for": ["obj/item/I", "The stockpile I goes to, or null."],
