@@ -80,6 +80,21 @@ def board(horn=True, sensor=False):
     return im
 
 
+def exhaust():
+    im, d = blank()
+    d.line((3, 23, 11, 19), fill='#2b2b2e', width=4)
+    d.line((4, 22, 11, 18), fill='#8b8b90', width=2)
+    d.rounded_rectangle((10, 11, 23, 20), 4, fill='#77777c', outline='#2b2b2e')
+    d.line((12, 13, 21, 13), fill='#b4b4b8')
+    d.line((12, 18, 21, 18), fill='#5c4a3c')
+    d.line((23, 14, 29, 11), fill='#2b2b2e', width=4)
+    d.line((23, 13, 28, 11), fill='#8b8b90', width=2)
+    d.point((29, 11), fill='#101010')
+    for x, y in ((13, 16), (17, 15), (20, 17), (7, 21)):
+        d.point((x, y), fill='#7c4a28')
+    return im
+
+
 def mannequin():
     """The bare figure of a person as pale plaster on a round foot, for each way it can face."""
     source = next(s for s in Dmi.from_file(ROOT / 'icons/mob/human.dmi').states if s.name == 'human_m_s')
@@ -142,7 +157,7 @@ def sheets():
         'icons/obj/planter_box.dmi': {'box': box(0), 'box_half': box(1), 'box_full': box(2)},
         'icons/obj/alarm_devices.dmi': {
             'timer': timer(), 'loud': board(), 'motion': board(sensor=True),
-            'light_red': light('#ff4030', '#a01810'), 'light_green': light('#70ff70', '#1f8a2c')},
+            'exhaust': exhaust(), 'light_red': light('#ff4030', '#a01810'), 'light_green': light('#70ff70', '#1f8a2c')},
         'icons/obj/mannequin.dmi': {'mannequin': mannequin()},
         'icons/farming/garden_pests.dmi': {
             **{f'weeds{n}': weeds(n) for n in (1, 2, 3)}, **{f'slugs{n}': slugs(n) for n in (1, 2, 3)}},

@@ -36,6 +36,9 @@
 		"Helmets and Body Shields" = list("trench_warfare", "how helmets and body shields are made"),
 		"Fitting Ballistic Panels" = list("modern_armor", "how aramid vests are made"),
 		"Generators: Care and Connection" = list(null, "how a generator is connected to a house"),
+		"Repair Manual: Everyday Cars" = list(null, "how the engine of an everyday car is mended"),
+		"Repair Manual: Vans and Trucks" = list(null, "how the engine of a van or a truck is mended"),
+		"Repair Manual: Sports Cars" = list(null, "how the engine of a sports car is mended"),
 		"The Home Gunsmith" = list(null, "how guns are put together at a bench"))
 	return books
 
@@ -152,6 +155,11 @@
 	..()
 	title = title || pick(outbreak_recipe_books())
 	put_title()
+
+/// The repair manual of some sort of car.
+/obj/item/outbreak_book/recipes/manual/on_runtime_spawn()
+	title = title || outbreak_car_manual(pick(outbreak_car_kinds())[5])
+	..()
 
 /obj/item/outbreak_book/recipes/after_load()
 	. = ..()

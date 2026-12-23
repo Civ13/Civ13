@@ -185,6 +185,8 @@
 		/obj/item/stack/farming/seeds/cabbage = 2,
 		/obj/item/stack/farming/seeds/corn = 2)
 	.["garage"] = list(
+		/obj/item/outbreak_book/recipes/manual = 5,
+		/obj/item/car_exhaust = 4,
 		/obj/item/alarm_device/loud = 1,
 		/obj/item/outbreak_book/skill = 1,
 		/obj/item/taperoll = 5,

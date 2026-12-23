@@ -1664,6 +1664,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	H.forceMove(D.loc)
 	D.buckle_mob(H)
 	check(A.driver == H && D.wheel.loc == H, "a survivor sits at the wheel")
+	A.engine_state = 100
 	D.wheel.attack_self(H)
 	check(A.engine.on, "the engine starts")
 	var/list/controls = A.mfd_drive_controls(TANK_STATION_DRIVER)
@@ -2491,6 +2492,182 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	check(length(M?.overlays) == 2, "and looks it ([length(M?.overlays)])")
 	box = locate() in locate(open.x - 3, open.y, 1)
 	check(box?.crop == "tomato" && box.earth == 2, "the planter box comes back planted")
+
+// ---------------------------------------------------------------- the mechanic's part, rules, music and fights over homes
+
+/// Engines, exhausts and manuals, the sets of rules, the music that follows danger and fights over safehouses.
+/datum/outbreak_probe/proc/rules()
+	var/datum/outbreak/O = outbreak()
+	O.dead.still = TRUE
+	O.settings.events = "no"
+	var/turf/open = open_ground()
+	streamed_ground.extra_visitors = list(open)
+	settle()
+	clear_around(open, 12)
+
+	// The car.
+	var/obj/structure/outbreak_car/P = left_car(3, open, NORTH)
+	P.wake()
+	sleep(5)
+	var/obj/structure/vehicleparts/frame/any = outbreak_car_frame(open)
+	var/obj/structure/vehicleparts/axis/A = any?.axis
+	check(A && A.engine_state >= 5 && A.engine_state <= 100 && A.car_sort() == "everyday", "a car has an engine of some state ([A?.engine_state], [A?.car_sort()])")
+	var/obj/structure/vehicleparts/frame/F = null
+	for (var/obj/structure/vehicleparts/frame/one in A?.components)
+		if (one.engine_frame())
+			F = one
+	check(F, "one frame holds the engine")
+	if (!F)
+		return
+	var/turf/beside = null
+	for (var/turf/T in orange(1, F))
+		if (!T.density && !(locate(/obj/structure/vehicleparts) in T))
+			beside = T
+	var/mob/living/human/H = survivor("mechanic", beside, "Out of work")
+	A.exhaust_state = 100
+	check(A.outbreak_loudness() < 1, "a whole exhaust keeps it quiet")
+	A.exhaust_state = 40
+	A.engine_state = 30
+	check(F.outbreak_car_job("exhaust", H) && A.exhaust_state < 0, "the exhaust comes off")
+	var/obj/item/car_exhaust/E = locate() in H
+	check(E?.state == 40 && A.outbreak_loudness() == 2, "with its holes, and the car is loud without it")
+	var/obj/item/weapon/weldingtool/torch = new(H.loc)
+	E.forceMove(H.loc)
+	E.attackby(torch, H)
+	check(E.state > 40, "a torch mends it ([E.state])")
+	H.drop_l_hand()
+	H.drop_r_hand()
+	var/obj/item/weapon/wrench/wrench = new(H.loc)
+	H.put_in_l_hand(E)
+	H.put_in_r_hand(wrench)
+	H.hand = 1
+	F.fit_exhaust(E, H)
+	check(A.exhaust_state > 40 && QDELETED(E), "and it goes back on ([A.exhaust_state])")
+	var/obj/item/machine_part/spring/spring = new(H.loc)
+	H.drop_l_hand()
+	H.put_in_l_hand(spring)
+	check(!F.outbreak_car_job("engine", H) && !QDELETED(spring), "nobody mends an engine they know nothing about")
+	H.survivor.books[outbreak_car_manual("sports")] = 1
+	check(!H.outbreak_knows_car(A), "the manual of another sort is no help")
+	H.survivor.books[outbreak_car_manual("everyday")] = 1
+	check(F.outbreak_car_job("engine", H) && QDELETED(spring) && A.engine_state > 30, "with the right one it takes a part and gets better ([A.engine_state])")
+	A.engine_state = 0
+	check(A.outbreak_start_chance() == 25, "a ruined engine seldom starts")
+	A.engine_state = 60
+	check(A.outbreak_start_chance() == 100, "a fair one always does")
+	A.outbreak_car_wear(900)
+	check(A.engine_state == 50, "driving wears it ([A.engine_state])")
+	var/obj/item/outbreak_book/recipes/manual/book = new(H.loc)
+	sleep(5)
+	check(findtext(book.name, "Repair Manual"), "manuals are about ([book.name])")
+	A.exhaust_state = 77
+	A.engine_state = 33
+
+	// Rules.
+	check(O.settings.preset() == null, "events off is a mix of one's own")
+	for (var/name in outbreak_presets())
+		check(O.settings.use_preset(name) && O.settings.preset() == name, "the rules \"[name]\" can be set")
+		for (var/setting in outbreak_presets()[name][2])
+			check(O.settings.vars[setting] == outbreak_presets()[name][2][setting], "[name] sets [setting]")
+		check(length(O.rules_page()), "and be read")
+	O.settings.use_preset("The usual")
+	O.settings.events = "no"
+
+	// Music.
+	var/list/M = list(null, 0, 791, 0, 0, world.time + 1000, 0)
+	outbreak_music_follow(M, null, null)
+	check(M[1] == null, "silence while nothing is wrong")
+	for (var/n in 1 to 8)
+		outbreak_music_follow(M, "tense", null)
+	check(M[1] == "tense" && M[2] == 26, "the tense piece comes up ([M[2]])")
+	outbreak_music_follow(M, "chase", null)
+	check(M[1] == "chase" && M[4] > 0, "the chase cuts in while it fades")
+	for (var/n in 1 to 8)
+		outbreak_music_follow(M, "chase", null)
+	check(M[4] == 0, "until it is gone")
+	for (var/n in 1 to 13)
+		outbreak_music_follow(M, null, null)
+	check(M[1] == null, "and stops some time after the danger ([M[1]])")
+	M[6] = world.time - 1
+	outbreak_music_follow(M, null, null)
+	check(M[1] == "calm", "a quiet piece now and then")
+	H.survivor.panic = 80
+	H.survivor.seen_dead = 3
+	check(H.survivor.music_wanted(H) == "chase", "a pack at one's heels calls for the fast one")
+
+	// A fight over a safehouse.
+	var/turf/house = locate(open.x + 6, open.y + 6, 1)
+	var/mob/living/human/keeper = survivor("keeper", house)
+	keeper.ckey = "keeper"
+	H.ckey = "mechanic"
+	streamed_ground.extra_online = list("keeper" = TRUE, "mechanic" = TRUE)
+	O.dead.people |= list(H, keeper)
+	for (var/list/home in list(list("theirs", house, "keeper"), list("mine", locate(open.x - 8, open.y - 8, 1), "mechanic")))
+		var/datum/ground_home/G = new
+		G.keeper = home[3]
+		streamed_ground.homes[home[1]] = G
+		var/turf/T = home[2]
+		streamed_ground.set_home(home[1], T.x - 1, T.y - 1, T.x + 1, T.y + 1, list(home[3]))
+	O.settings.fighting = "no"
+	check(outbreak_truce(H, keeper), "people do not hurt each other")
+	check(O.war_refusal(H, "theirs"), "nor fight over homes unless the host says so")
+	O.settings.wars = "yes"
+	check(!O.war_refusal(H, "theirs"), "which the host can")
+	check(O.war_refusal(keeper, "theirs"), "not over one's own")
+	O.declare_war(H, "theirs")
+	check(O.wars["theirs"] && !O.war_on("theirs") && outbreak_truce(H, keeper), "it starts after a notice")
+	check(O.war_refusal(H, "theirs") && O.war_refusal(keeper, "mine"), "one at a time")
+	var/list/war = O.wars["theirs"]
+	war["starts"] -= 40
+	war["ends"] -= 40
+	check(O.war_on("theirs") && !outbreak_truce(H, keeper), "then they may")
+	H.forceMove(get_step(house, EAST))
+	for (var/n in 1 to 20)
+		O.work_wars()
+	check(war["held"] == 0, "it is not held while somebody who lives there is in")
+	keeper.forceMove(locate(house.x, house.y - 6, 1))
+	for (var/n in 1 to 299)
+		O.work_wars()
+	check(streamed_ground.homes["theirs"], "and not lost before five minutes")
+	O.work_wars()
+	check(!streamed_ground.homes["theirs"] && war["over"], "then it is")
+	check(outbreak_truce(H, keeper), "and peace returns")
+	O.write_world()
+	var/list/record = O.read_record("[O.folder]world.json")
+	check(record?["wars"]?["theirs"], "the world remembers the fight")
+	streamed_ground.drop_home("mine")
+	O.wars = list()
+	O.present -= "keeper"
+	O.present -= "mechanic"
+	H.ckey = null
+	keeper.ckey = null
+	qdel(H)
+	qdel(keeper)
+	streamed_ground.extra_online = list()
+
+	// Whatever is found in cars and garages can lie in a boot when the ground goes.
+	for (var/kind in outbreak_loot_table("car") + outbreak_loot_table("garage"))
+		var/turf/boot = null
+		for (var/obj/structure/vehicleparts/frame/one in A.components)
+			if (locate(/obj/structure/table/carboot) in one.loc)
+				boot = one.loc
+		for (var/obj/item/I in boot)
+			qdel(I)
+		var/obj/item/thing = new kind(boot)
+		sleep(1)
+		var/datum/extraction_vehicle_codec/codec = new
+		codec.ignore_ground = TRUE
+		codec.in_place = TRUE
+		check(codec.encode(A), "[kind] can lie in a boot ([codec.last_error])")
+		qdel(thing)
+
+	// The car keeps its engine and exhaust.
+	check(empty(600), "the ground unloads")
+	streamed_ground.extra_visitors = list(open)
+	settle()
+	sleep(20)
+	any = outbreak_car_frame(open)
+	check(any?.axis?.engine_state == 33 && any.axis.exhaust_state == 77 && any.axis.car_sort() == "everyday", "the car comes back as it was ([any?.axis?.engine_state], [any?.axis?.exhaust_state], [any?.axis?.car_sort()])")
 
 /// A drive along the highway from one town to the next in the fastest gear, with the ground made as the car comes.
 /datum/outbreak_probe/proc/highway()

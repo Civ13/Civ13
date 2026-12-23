@@ -8,18 +8,18 @@
 
 /// One tile of a planned car is list(kind, tiles from its right side, tiles behind its front, way, x and y of its front right corner).
 
-/// What cars there are, commonest first: list(premade vehicle, tiles long, weight, paints).
+/// What cars there are, commonest first: list(premade vehicle, tiles long, weight, paints, sort).
 /proc/outbreak_car_kinds()
 	var/static/list/kinds
 	if (!kinds)
 		kinds = list(
-			list(/obj/effects/premadevehicles/smc/falcon, 4, 26, list("#1b1f1b", "#5a1f1c", "#8a8574")),
-			list(/obj/effects/premadevehicles/yamasaki/kazoku, 3, 22, list("#3b3a3a", "#27435e", "#a9a79c")),
-			list(/obj/effects/premadevehicles/asno/quattroporte, 3, 18, list("#076007", "#7a2a22")),
-			list(/obj/effects/premadevehicles/asno/piccolino, 3, 14, list("#494949", "#a08a2e")),
-			list(/obj/effects/premadevehicles/smc/wyoming, 4, 10, list("#392f92", "#4a5a35")),
-			list(/obj/effects/premadevehicles/ubermacht/erstenklasse, 4, 6, list("#1b1f1b", "#6d7378")),
-			list(/obj/effects/premadevehicles/yamasaki/shinobu, 4, 4, list("#7F0000", "#c8c8c0")))
+			list(/obj/effects/premadevehicles/smc/falcon, 4, 26, list("#1b1f1b", "#5a1f1c", "#8a8574"), "everyday"),
+			list(/obj/effects/premadevehicles/yamasaki/kazoku, 3, 22, list("#3b3a3a", "#27435e", "#a9a79c"), "everyday"),
+			list(/obj/effects/premadevehicles/asno/quattroporte, 3, 18, list("#076007", "#7a2a22"), "everyday"),
+			list(/obj/effects/premadevehicles/asno/piccolino, 3, 14, list("#494949", "#a08a2e"), "everyday"),
+			list(/obj/effects/premadevehicles/smc/wyoming, 4, 10, list("#392f92", "#4a5a35"), "heavy"),
+			list(/obj/effects/premadevehicles/ubermacht/erstenklasse, 4, 6, list("#1b1f1b", "#6d7378"), "sports"),
+			list(/obj/effects/premadevehicles/yamasaki/shinobu, 4, 4, list("#7F0000", "#c8c8c0"), "sports"))
 	return kinds
 
 /// Returns the number of the kind of car that roll, any whole number, picks.
@@ -210,6 +210,8 @@
 	A.battery_charge = max(0, 100 - number(110) % 55 - round((O ? O.days() : 0) * 1.5))
 	if (number(111) % 100 < 12)
 		A.battery_charge = -1 // taken out
+	A.engine_state = clamp(100 - wear + (number(120) % 41 - 20), 5, 100)
+	A.exhaust_state = number(121) % 100 < 6 ? -1 : clamp(100 - wear + (number(122) % 61 - 30), 5, 100)
 	var/obj/item/weapon/reagent_containers/tank = A.engine?.fueltank
 	if (tank?.reagents)
 		var/share = number(112) % 100 < 15 ? 0 : (2 + number(113) % 60) / 100

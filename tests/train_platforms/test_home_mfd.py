@@ -34,12 +34,12 @@ class HomeMfdSources(unittest.TestCase):
 
     def test_every_order_the_page_sends_is_answered(self):
         order = body(HOME, '/obj/home_survey/mfd_order(')
-        for name in ('claim', 'ask', 'remove', 'giveup', 'leave', 'accept', 'decline'):
+        for name in ('claim', 'ask', 'remove', 'giveup', 'leave', 'accept', 'decline', 'fight'):
             self.assertIn('"%s"' % name, order)
             self.assertIn("'%s" % name, PAGE)
 
     def test_what_takes_away_asks_twice(self):
-        for name in ('hmGo', 'hmRow'):
+        for name in ('hmGo', 'hmRow', 'hmFight'):
             line = next(l for l in PAGE.splitlines() if l.startswith('function %s(' % name))
             self.assertIn('hmTwice(', line)
 

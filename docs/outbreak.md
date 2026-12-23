@@ -132,7 +132,13 @@ other map). It is written down with the person.
   leather, wire and electronics. `outbreak_salvage()` says what gives what. It is how weapons and armour are made here: the
   gun, armour and toolsmith benches are the game's own, and some shops and workshops have one.
 - `outbreak_work_on()` is the one hook in `resolve_attackby()` for sewing and salvage.
-- The host may turn off sleep and fighting between survivors (Admin > Outbreak Settings).
+- **Rules** (`settings.dm`, `settings_presets.dm`). The host sets them under Admin > Outbreak Settings, one by one or from
+  one of six presets. Players read them on the "This world's rules" page of the survivor sheet.
+- **Fights over a safehouse** (`home_wars.dm`) are off unless the host turns them on. The keeper of one safehouse declares
+  the fight on the Safehouse display inside the other. After 30 minutes' notice the people of both may hurt each other
+  around the place for an hour, and holding it for five minutes ends the claim on it.
+- **Music** (`music.dm`) follows how much trouble each player is in. Its three pieces come from
+  `tools/create_outbreak_music.py`. The host can turn it off for everyone, and a player for themselves in the preferences.
 
 ## Cars
 
@@ -148,6 +154,9 @@ the seed. A real vehicle is written down whole with the square its axis stands o
 - **Hitting the dead** hurts the car too (`outbreak_hit()`): glass, lamps, tyres and the plates in front. A crowd stops a car in
   first gear.
 - **In a car** the dead can't reach you until they have broken the glass or beaten in a door (`beat_car()`).
+- **Engine and exhaust** (`car_trade.dm`). Both wear as the car is driven. A poor engine starts badly; a rusted or missing
+  exhaust makes the car heard further off. Welding mends the exhaust, and a machine part the engine. Work on the engine
+  needs the repair manual for that sort of car, a mechanic, or mechanics 6.
 
 ## The decline
 
@@ -193,5 +202,5 @@ as `.bad`. A restart writes the ground, the people and the world, and says so wh
     python3 tests/outbreak/run.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
 
 `county` checks the towns, roads and starting places and that untouched ground writes nothing; `people` checks leaving,
-returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `survivors` checks trades, condition, sleep, books, clothes and salvage; `decline` checks power, water, generators, growth, fire, weather and events; `cars` checks the county's cars, keys, driving, alarms and that they come back; `hits` checks what a vehicle does to who it hits; `country` checks farms, wild animals, tracks and foraging; `camping` checks trailers and tents; `yard` checks alarms, planter boxes, weeds and slugs, a fish on the line, mannequins and bodies that age; `highway` drives along the longest stretch of highway and measures the speed. `look`, `look_cars`, `look_walls`, `look_country` and `look_yard` are for a real client: they wait for a player and turn the tilted view. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
+returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `survivors` checks trades, condition, sleep, books, clothes and salvage; `decline` checks power, water, generators, growth, fire, weather and events; `cars` checks the county's cars, keys, driving, alarms and that they come back; `hits` checks what a vehicle does to who it hits; `country` checks farms, wild animals, tracks and foraging; `camping` checks trailers and tents; `yard` checks alarms, planter boxes, weeds and slugs, a fish on the line, mannequins and bodies that age; `rules` checks engines, exhausts, manuals, presets, music and fights over a safehouse; `highway` drives along the longest stretch of highway and measures the speed. `look`, `look_cars`, `look_walls`, `look_country` and `look_yard` are for a real client: they wait for a player and turn the tilted view. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
 --params draw=1` also writes the middle town as letters.

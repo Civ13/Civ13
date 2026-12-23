@@ -84,7 +84,7 @@ class HydroponicsDrainTest(unittest.TestCase):
         self.assertIn('nutrient_units = 0', drain)
 
     def test_examine_points_to_drain_when_stuck(self):
-        examine = block(self.source, '/obj/structure/hydroponics_tray/examine(')
+        examine = block(self.source, '/obj/structure/hydroponics_tray/proc/tell_state(')
         self.assertIn('Drain Reservoir', examine)
 
 
