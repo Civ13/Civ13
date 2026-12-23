@@ -1975,7 +1975,7 @@ else if(key=='submersible/DIVE')t='The rose is the last sonar ping, north up: ea
 else if(R.kind=='building'&&key.indexOf('building/')==0)t=bSay(d);
 else if(key=='room/ROOM')t=roomSay(d);
 else if(key=='travel/TRAVEL')t=travelSay(d);
-else if(key=='home/HOME')t='A safehouse stays as it is while anyone who lives there is online, and nothing in it is restocked. It keeps nobody out: fit locks for that.';
+else if(key=='home/HOME')t='What runs in a safehouse goes on running while anyone who lives there is online, and nothing in it is restocked. It keeps nobody out: fit locks for that.';
 else if(key=='work/WORK')t=workSay(d);
 else if(key=='spacecraft/DOCK')t=dockSay(d);
 else if(key=='spacecraft/TRAFFIC')t='North up, in metres. Diamonds answer her transponder, rings are seen by radar alone, and the line from each is where it goes in five seconds. Amber and red mark what is on a path that meets hers.';

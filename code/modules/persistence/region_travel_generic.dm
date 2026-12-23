@@ -246,9 +246,8 @@ var/global/list/region_travel_generic_other = list()
 	var/list/index = list()
 	for(var/atom/movable/A in I.contents)
 		if(region_travel_ignorable(A)) continue
-		if(ismob(A))
-			if(root == REGION_TRAVEL_ROOT_GROUND_LEFT) continue
-			return null
+		if(ismob(A) && root == REGION_TRAVEL_ROOT_GROUND_LEFT) continue
+		if(ismob(A)) return null
 		var/list/child = region_travel_generic_capture(A, depth + 1, I, count, root && region_travel_generic_part_root(I.type, A.type))
 		if(!child) return null
 		children += list(child)
