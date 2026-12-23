@@ -34,11 +34,11 @@ export const ACTIONS = [
   ['secondary attack', '', 'u', 'Kick, jump or bite with middle click', 'Fighting'],
 ].map(([id, name, key, does, group]) => ({ id, name, key, does, group }));
 
-/** The buttons of a phone, one row for each time More is pressed. */
+/** The buttons of a phone, one row for each time More is pressed. Use is in the middle of the walking buttons. */
 export const PHONE = [
-  ['help', 'disarm', 'grab', 'harm', 'use', 'swap', 'drop', 'throw', 'run', 'bag', 'equip'],
-  ['crouch', 'prone', 'sprint', 'buckle', 'belt', 'pockets', 'craft', 'unpull', 'resist', 'commands'],
-  ['aim', 'holster', 'face', 'mode', 'tactic', 'secondary attack', 'combat stance', 'other'],
+  ['help', 'disarm', 'grab', 'harm', 'swap', 'drop', 'throw', 'resist', 'run', 'bag', 'equip'],
+  ['crouch', 'prone', 'sprint', 'buckle', 'belt', 'pockets', 'craft', 'unpull', 'other', 'commands'],
+  ['aim', 'holster', 'face', 'mode', 'tactic', 'secondary attack', 'combat stance'],
 ];
 /** Names for the ones that have no button beside a keyboard. */
 export const PHONE_NAMES = { sprint: 'Sprint', buckle: 'Sit', other: 'Second use', face: 'Face', mode: 'Dodge', tactic: 'Charge', 'secondary attack': 'Kick', 'combat stance': 'Stance' };

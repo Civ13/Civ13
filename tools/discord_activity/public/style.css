@@ -66,12 +66,13 @@ kbd { flex: none; font: 600 11px/1 system-ui, sans-serif; color: #c5b48e; white-
 @media (pointer: coarse) {
   #pad { flex: none; display: grid; grid-template-columns: repeat(3, 46px); gap: 3px; touch-action: none; user-select: none; -webkit-user-select: none; }
   #pad button { padding: 0; min-height: 46px; font-size: 20px; color: #e9dfc8; background: #30271e; border-color: #66513b; }
+  #pad [data-press] { font-size: 13px; }
   kbd, #keys, #menu-button { display: none !important; }
   #more { display: flex !important; }
   #acts { grid-template-columns: repeat(4, 1fr); touch-action: manipulation; }
   #acts button { justify-content: center; min-height: 46px; padding: 0 2px; font-size: 12px; }
   #acts button { order: var(--at); }
-  #acts :is(.page0, .page1, .page2) { display: none; }
+  #acts :is(.page0, .page1, .page2, [data-press="use"]) { display: none; }
   #acts[data-page="0"] .page0, #acts[data-page="1"] .page1, #acts[data-page="2"] .page2 { display: flex; }
   #acts #more { order: 99; }
   #acts [data-press="combat stance"] { grid-column: span 2; }

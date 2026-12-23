@@ -90,6 +90,7 @@ addEventListener('keyup', event => { if (held.delete(event.code)) walk(); });
 addEventListener('blur', stand);
 document.addEventListener('visibilitychange', stand);
 
+$('pad').querySelector('[data-press]').onclick = () => send({ do: 'press', key: 'use' });
 for (const pad of $('pad').children) {
   const d = Number(pad.dataset.dir);
   if (!d) continue;
