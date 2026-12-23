@@ -11,7 +11,7 @@
 /// How much higher than anybody else on their tile somebody on raised hands is drawn, within the layers of creature_depth.dm.
 #define SURF_LAYER 0.04
 /// How far off the ground raised hands carry somebody, in pixels: clear of the faces under them.
-#define SURF_HEIGHT 33
+#define SURF_HEIGHT 32
 
 /obj/effect/dance_rig
 	/// How somebody who crowd surfs goes on in this round, "up", "on" or "off", and list(x, y) of the tile it began on.
@@ -194,9 +194,9 @@
 						for (var/list/P in list(high, high_f))
 							P["r_elbow"] = i ? 0 : 6
 							P["l_elbow"] = i ? 6 : 0
-							P["r_ashort"] = -2 // at full stretch
-							P["l_ashort"] = -2
-							P["hop"] = i
+							P["r_ashort"] = -7 // at full stretch
+							P["l_ashort"] = -7
+							P["hop"] = 1 + i
 					if ("wait")
 						for (var/list/P in list(high, high_f))
 							P["r_arm"] -= P == high ? 8 : 24
@@ -208,16 +208,22 @@
 					if ("right", "left")
 						high_f["lean"] = part == "right" ? 9 : -9
 						high_f["hip"] = part == "right" ? 2 : -2
+						for (var/list/P in list(high, high_f))
+							P["r_ashort"] = -5
+							P["l_ashort"] = -5
 					if ("ahead", "behind")
 						high["lean"] = part == "ahead" ? 11 : -9
 						high_f["y"] = part == "ahead" ? -3 : 3
+						for (var/list/P in list(high, high_f))
+							P["r_ashort"] = -5
+							P["l_ashort"] = -5
 				. += list(list(0.5, "out", high, high_f), list(0.5, "line", high, high_f))
 		if ("crowd surf")
-			// On the back, arms and legs thrown wide, over everybody's heads.
+			// On the back, arms and legs thrown wide, over everybody's heads. An arm that hangs down lifts the body off the hands.
 			var/list/A = dance_pose(ra = 198, re = 6, la = 80, le = 30, rl = 18, rk = -30, ll = -6, lk = -8, head = -6, spin = -90, hop = SURF_HEIGHT + 1)
-			var/list/A_f = dance_pose(ra = 132, re = 20, la = 96, le = 16, rl = 16, rk = -20, ll = 26, lk = -8, head = 5, spin = -90, hop = SURF_HEIGHT + 1)
+			var/list/A_f = dance_pose(ra = 160, re = 10, la = 96, le = 16, rl = 16, rk = -20, ll = 26, lk = -8, head = 5, spin = -90, hop = SURF_HEIGHT + 1)
 			var/list/B = dance_pose(ra = 186, re = 0, la = 122, le = 20, rl = -4, rk = -12, ll = 22, lk = -34, head = -2, spin = -87, hop = SURF_HEIGHT - 1)
-			var/list/B_f = dance_pose(ra = 104, re = 24, la = 138, le = 14, rl = 26, rk = -10, ll = 14, lk = -22, head = -5, spin = -93, hop = SURF_HEIGHT - 1)
+			var/list/B_f = dance_pose(ra = 150, re = 14, la = 138, le = 14, rl = 26, rk = -10, ll = 14, lk = -22, head = -5, spin = -93, hop = SURF_HEIGHT - 1)
 			switch (part)
 				if ("up")
 					// A foot in their hands and both of ours on their shoulders, down together, up, and over backwards (dance_hands_moves).
@@ -325,8 +331,8 @@
 	var/list/ready = dance_pose(ra = 172, re = 10, la = 138, le = 20, rl = 10, rk = -20, ll = 0, lk = -18, head = -6)
 	var/list/ready_f = dance_pose(ra = 142, re = 18, la = 142, le = 18, rl = 10, rk = -18, ll = 10, lk = -18)
 	for (var/list/P in list(high, high_f))
-		P["r_ashort"] = -2
-		P["l_ashort"] = -2
+		P["r_ashort"] = -7
+		P["l_ashort"] = -7
 	if (what == "down")
 		// The arms go with them until their feet are on the ground.
 		var/list/after = dance_pose(ra = 118, re = 6, la = 108, le = 12, rl = 20, rk = -26, ll = -10, lk = -14, lean = 9, head = -2, x = 2)
