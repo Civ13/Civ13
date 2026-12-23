@@ -372,7 +372,7 @@
 		return
 	disconnect_protection_owner = owner
 	disconnect_protection_link = agent_player_discord_link(owner)
-	to_chat(src, SPAN_NOTICE("Disconnect protection is armed for this slot and connection. If you disconnect, your character runs from animals hunting them, eats or drinks safe food they carry when hungry or thirsty, warms up at a fire in sight and walks to their own bed to sleep if it is near. This lasts five minutes."))
+	to_chat(src, SPAN_NOTICE("Disconnect protection is armed for this slot and connection. If you disconnect, for five minutes your character runs from animals hunting them, eats or drinks safe food they carry when hungry or thirsty, warms up at a fire in sight and walks to their own bed to sleep if it is near."))
 
 #undef AGENT_DISCONNECT_GRACE
 #undef AGENT_DISCONNECT_LEASE
