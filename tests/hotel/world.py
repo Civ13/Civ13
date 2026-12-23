@@ -3,8 +3,9 @@
 Usage: python3 tests/hotel/world.py --byond-bin <dir with DreamMaker/DreamDaemon> --stage <folder> --port 5190
 
 It copies the checkout as it is into the stage folder, compiles it there, and keeps the world running until it is
-interrupted. With --poses it only writes where the game puts the limbs of a body, which limbs.test.mjs holds the page's own drawing against. The stage is laid out as the page's service wants a group of
-worlds: gaia/ with the world in it, discordplay-token.txt and launcher-host-status.json.
+interrupted. With --poses it only writes where the game puts the limbs of a body, which limbs.test.mjs holds the
+page's own drawing against. The stage is laid out as the page's service wants a group of worlds: gaia/ with the
+world in it, discordplay-token.txt and launcher-host-status.json.
 """
 import argparse
 import json

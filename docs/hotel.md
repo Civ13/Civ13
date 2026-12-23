@@ -20,8 +20,8 @@ page (tools/discord_activity/hotel/) -> hotel.mjs in the page's service -> the w
 - **The page moves everybody itself** at the device's own frame rate: `limbs.js` works out poses as
   `work_out_pose()` does, `room.js` knows who is where and in what order things are drawn, `paint.js` draws it all with
   WebGL 2 in one go, `app.js` is the interface.
-- **Answers to the page must never sleep.** All requests share one connection and are matched by their order, so outfits
-  are cut in the background and asked for again until they are there.
+- **Answers to the page should not sleep**, as each holds one of the service's connections until it is there. So outfits
+  are cut in the background and asked for again until they are ready.
 - **Furniture** is drawn for its four directions by `tests/sprites/create_hotel_models.py`. `hotel_kinds()` says how
   each is used; a seat must face into the room, both in a plan and when a guest arranges theirs.
 
