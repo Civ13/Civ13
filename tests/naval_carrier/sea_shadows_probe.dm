@@ -116,20 +116,22 @@ var/naval_runtime_error = FALSE
 		naval_check(abs(foot_x - mast_sheet.Width() / 2) < 0.5 && abs(foot_y - mast_sheet.Height() / 2) < 0.5, "the pole's shadow starts at the pole, the mast sprite's middle ([foot_x],[foot_y])")
 		naval_check(top_dx < -10 && abs(top_dy) < 0.5 && abs(-top_dx - (M.crows_nest ? M.sun_mast_height + 8 : M.sun_mast_height) * reach) < 0.5, "and runs west as long as the mast is high ([top_dx],[top_dy])")
 	// She leans 12 degrees as she steers and the mast is drawn turned with her deck: its outline turns before the sun lays it down.
-	var/obj/effect/sun_tree_shadow/square = M.sun_shadow_shown
+	// The mast keeps one shadow of its own, painted anew each time from the shadows all masts share.
+	var/obj/effect/sun_tree_shadow/own = M.sun_shadow_shown
+	var/obj/effect/sun_tree_shadow/square = M.sun_shadow_cast
+	naval_check(own != square && own.icon_state == square.icon_state && own.layer == square.layer && own.dir == square.dir, "her shadow is painted as the shared one")
 	var/matrix/lean = matrix()
 	lean.Turn(12)
 	holder.transform = lean
 	vehicle_tilt_turned(holder)
-	var/obj/effect/sun_tree_shadow/leaning = M.sun_shadow_shown
-	naval_check(leaning && leaning != square && (leaning in holder.vis_contents) && !(square in holder.vis_contents), "a mast drawn turned with her deck casts a turned shadow")
+	var/obj/effect/sun_tree_shadow/leaning = M.sun_shadow_cast
+	naval_check(leaning && leaning != square && M.sun_shadow_shown == own && (own in holder.vis_contents) && own.transform.b == leaning.transform.b, "a mast drawn turned with her deck casts a turned shadow, drawn by the same one of her own")
 	// The yard's shadow turns with her about the pole and stays slid along the same sun; the pole's shadow is unchanged.
 	var/matrix/sq = square.transform
 	var/matrix/L = leaning ? leaning.transform : matrix()
 	naval_check(abs(L.a - cos(12)) < 0.01 && abs(L.b - sin(12)) < 0.01 && abs(L.c - sq.c) < 0.01 && abs(L.f - sq.f) < 0.01 && leaning.layer == square.layer, "the turned mast's yard shadow turns with her, slid as far along the sun ([L.a],[L.b],[L.c],[L.f] vs [sq.c],[sq.f])")
 	naval_check(leaning && leaning.overlays.len == square.overlays.len, "the turned mast keeps her pole's shadow")
 	// A view turned a quarter clockwise (client.dir EAST) draws transforms on the screen: it is sent the same shadow cast by a sun a quarter back.
-	naval_check(sun_shadow_current && sun_shadow_current[leaning], "the shadow shown is noted as cast by the current sun")
 	var/obj/effect/sun_tree_shadow/twin = leaning ? leaning.sun_turned_twin(90) : null
 	var/matrix/TW = twin ? twin.transform : matrix()
 	var/twin_az = leaning ? leaning.sun_az - 90 : 0
@@ -154,16 +156,16 @@ var/naval_runtime_error = FALSE
 	naval_check(tree.sun_turned_twin(90) == sun_tree_shadow_image("bare", 1.7, 16, 2, list(18, 15)) && tree.sun_turned_twin(180) == sun_tree_shadow_image("bare", 1.7, 16, 2, list(288, 15)), "a tree's shadow is cast again by the sun turned back")
 	holder.transform = matrix()
 	vehicle_tilt_turned(holder)
-	naval_check(M.sun_shadow_shown == square && (square in holder.vis_contents), "squared up again she casts the square shadow")
-	var/obj/effect/sun_tree_shadow/morning = M.sun_shadow_shown
+	naval_check(M.sun_shadow_cast == square && M.sun_shadow_shown == own && !own.transform.b, "squared up again she casts the square shadow")
+	var/obj/effect/sun_tree_shadow/morning = M.sun_shadow_cast
 	sun_tree_angles = list(270, 20)
-	naval_check(sun_mast_shadows_apply() >= 1 && M.sun_shadow_shown != morning && !(morning in holder.vis_contents), "a new sun swaps the shadow")
+	naval_check(sun_mast_shadows_apply() >= 1 && M.sun_shadow_cast != morning && M.sun_shadow_shown == own && own.transform.c == M.sun_shadow_cast.transform.c, "a new sun paints the shadow anew")
 	sun_mast_casters -= M
 	M.after_load()
 	naval_check(M in sun_mast_casters, "a mast restored from a save joins the casters again")
 	sun_tree_angles = null
 	sun_mast_shadows_apply()
-	naval_check(!M.sun_shadow_shown && !(morning in holder.vis_contents), "at night the shadow is gone")
+	naval_check(!M.sun_shadow_shown && !(own in holder.vis_contents), "at night the shadow is gone")
 
 	// A mast standing on its own tile draws itself.
 	sun_tree_angles = list(180, 45)

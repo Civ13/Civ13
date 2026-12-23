@@ -21,6 +21,7 @@
 // ============================================================
 
 #define SHIP_STEER_QUARTER 60 // Deciseconds for a quarter turn with the rudder hard over.
+#define SHIP_TURN_PART 2 // Deciseconds in one part of the way ahead that the sea's swing is added up over.
 #define SHIP_WIND_LOOK 10 // Deciseconds between looks at the wind while she holds her heading.
 
 /obj/structure/vehicleparts/axis/ship
@@ -45,15 +46,40 @@
 
 // The turn keys of a driver aboard, else her rudder, at a ship's rate, and the swing of the sea (naval/sea_currents.dm).
 /obj/structure/vehicleparts/axis/ship/steer_turn_way()
-	var/way = ..()
-	if (!way)
-		way = rudder / 2
-	if (way)
-		way *= max(1, loaded_turntimer()) / SHIP_STEER_QUARTER
+	var/way = steer_helm_way()
 	// A Ctrl order to line up with a side, or a spot to head for, is steering too: the sea's swing waits, so it does not cancel the order.
-	else if (isnum(steer_align) || steer_goal)
+	if (!way && (isnum(steer_align) || steer_goal))
 		return 0
 	return way + ship_sea_turn()
+
+/// Returns what her turn keys or her rudder alone turn her by, as steer_turn_way().
+/obj/structure/vehicleparts/axis/ship/proc/steer_helm_way()
+	var/way = 0
+	if (driver)
+		way = driver.movement_eastwest == EAST ? 1 : driver.movement_eastwest == WEST ? -1 : 0
+	return (way || rudder / 2) * max(1, loaded_turntimer()) / SHIP_STEER_QUARTER
+
+// The swell yaws her to and fro and the current changes from tile to tile: both are added up along the way she will go.
+/obj/structure/vehicleparts/axis/ship/steer_turns_in(time)
+	var/helm = steer_helm_way()
+	var/turf/T = get_turf(src)
+	if (!T || !sea_motion_on() || (!helm && (isnum(steer_align) || steer_goal)))
+		return ..()
+	. = 0
+	helm *= 90 / max(1, loaded_turntimer())
+	var/pace = ship_water_speed()
+	var/x = T.x
+	var/y = T.y
+	var/heading = ship_sail_angle()
+	var/parts = max(1, -round(-time / SHIP_TURN_PART))
+	var/part = time / parts
+	for (var/k = 1 to parts)
+		var/turf/at = locate(round(x, 1), round(y, 1), T.z) || T
+		var/turned = (helm + sea_yaw_rate(at, heading, pace, part * (k - 0.5)) / 10) * part
+		. += turned
+		heading += turned
+		x += pace / 10 * part * sin(heading)
+		y += pace / 10 * part * cos(heading)
 
 // She rolls faster or slower as the current and the swell take her.
 /obj/structure/vehicleparts/axis/ship/steer_roll(speed)
@@ -181,4 +207,5 @@
 	return TRUE
 
 #undef SHIP_STEER_QUARTER
+#undef SHIP_TURN_PART
 #undef SHIP_WIND_LOOK

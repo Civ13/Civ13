@@ -149,6 +149,14 @@ var/global/list/view_stands_cache = null // lazy: type = TRUE when it stands
 /mob/view_stands()
 	return TRUE
 
+/// Returns whether its picture for each direction is how it looks from there, so the client draws it right on a turned map by itself, as it does a boat's hull.
+/atom/proc/view_turns_itself()
+	return FALSE
+
+// On a view that goes round with the ship her sides then never change their looks as she turns.
+/obj/structure/railing/built/gunwale/view_turns_itself()
+	return TRUE
+
 /// Returns whether its directions are different things and not sides of one, so a turned view must go on showing the same.
 /atom/proc/view_keeps_picture()
 	return FALSE

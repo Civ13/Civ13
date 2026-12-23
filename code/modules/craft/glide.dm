@@ -74,8 +74,11 @@ var/global/list/glide_jumping // lazy: thing = animate_movement to give back aft
 	if (!glide_jumping)
 		glide_jumping = list()
 		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(glide_jump_give_back)), world.tick_lag)
-	if (!(M in glide_jumping))
-		glide_jumping[M] = M.animate_movement
+	var/list/was = glide_jumping[M]
+	if (was)
+		was[2] = world.time
+	else
+		glide_jumping[M] = list(M.animate_movement, world.time)
 	M.animate_movement = NO_STEPS
 
 /// Gives back the movement drawing of everything glide_jump_once() made jump.
@@ -83,8 +86,15 @@ var/global/list/glide_jumping // lazy: thing = animate_movement to give back aft
 	var/list/jumped = glide_jumping
 	glide_jumping = null
 	for (var/atom/movable/M in jumped)
-		if (!QDELETED(M) && M.animate_movement == NO_STEPS)
-			M.animate_movement = jumped[M]
+		var/list/was = jumped[M]
+		// Made to jump again earlier this tick: it keeps that until the next.
+		if (was[2] == world.time)
+			if (!glide_jumping)
+				glide_jumping = list()
+				addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(glide_jump_give_back)), world.tick_lag)
+			glide_jumping[M] = was
+		else if (!QDELETED(M) && M.animate_movement == NO_STEPS)
+			M.animate_movement = was[1]
 
 // Draws A (a thing or a tile) where it was, (dx, dy) tiles back, and slides it
 // to where it now is over time, with the view of a player who is that mob.
@@ -340,7 +350,7 @@ var/global/list/craft_glide_holder = null
 	for (var/atom/movable/M in was_at)
 		if (QDELETED(M))
 			continue
-		turn_dirs[M] = M.dir
+		turn_dirs[M] = turn_swing_was_dir(M)
 		// Everything is held, frames under way off the tile grid too: the swing draws the move, and a native glide on top would split the deck for a frame or two.
 		glide_hold(glide_was, M, world.icon_size)
 		glide_jump_once(M)

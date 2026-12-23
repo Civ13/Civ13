@@ -5,7 +5,7 @@
 /datum/free_view
 	var/list/swings = list() // thing = list(when the turn began, how long it is drawn, its steps, degrees clockwise it is still turned back at the start)
 
-/// Notes that those of things which stand up in pieces and turned with a vehicle are drawn coming round by angle over time, and makes their pieces anew. dirs: thing = the way it faced before.
+/// Notes that those of things which stand up in pieces and turned with a vehicle are drawn coming round by angle over time, and makes their pieces anew. dirs: thing = the way it faced before, null for what is drawn from the side (turn_swing_was_dir()).
 /datum/free_view/proc/swing_solids(list/things, list/dirs, angle, time, steps)
 	if (!owner || owner.view_squash == 1 || !solids.len)
 		return
@@ -15,7 +15,7 @@
 	var/each = leg_each(angles)
 	var/seen = sides_seen()
 	for (var/atom/movable/A as anything in things)
-		if (!solids[A] || QDELETED(A) || !dirs || !dirs[A] || dirs[A] == A.dir)
+		if (!solids[A] || QDELETED(A) || !dirs || !(A in dirs) || dirs[A] == A.dir)
 			continue
 		straight_hold()
 		swings[A] = list(world.time, time, steps, angle)
