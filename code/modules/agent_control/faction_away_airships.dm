@@ -22,8 +22,8 @@
 		rail.should_save = FALSE
 	return rail.stock_key(I)
 
-/// TRUE when a worker may use the yard Y.
-/datum/agent_character/disconnect/away/proc/airship_yard_usable(obj/structure/car_workshop/airship_yard/Y)
+/// TRUE when a worker may use Y, a workshop that builds from its own stock.
+/datum/agent_character/disconnect/away/proc/yard_usable(obj/structure/car_workshop/Y)
 	return !QDELETED(Y) && !Y.busy && !storey_of(Y) && Y.allowed(body) && site_open(Y) && length(workshop_stands(Y))
 
 /// What a workshop with this stock still lacks of costs and machine parts, counting the stockpiles and what workers there carry, as text, or null.
