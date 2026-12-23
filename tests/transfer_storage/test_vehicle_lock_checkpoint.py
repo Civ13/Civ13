@@ -9,6 +9,7 @@ import unittest
 from tools.transfer_storage.coordinator import Coordinator, main
 from tools.transfer_storage.vehicle_lock_checkpoint import read_lock_roster
 from tools.transfer_storage.vehicle_lock_custody import VehicleLockLedger
+from tools.transfer_storage.vehicle_lock_protocol import lock_profile
 
 
 class VehicleLockCheckpointTests(unittest.TestCase):
@@ -43,6 +44,17 @@ class VehicleLockCheckpointTests(unittest.TestCase):
         self.write_slot(self.gaia, 0, 3, 1, state='pending')
         self.write_slot(self.gaia, 1, 4, 2)
         self.assertEqual({'gaia': [(self.vehicle, 2)], 'africa': []}, self.read())
+
+    def test_files_saved_on_windows_are_read_but_a_changed_one_is_not(self):
+        directory = self.write_slot(self.gaia, 0, 1, 1)
+        for path in directory.iterdir():
+            path.write_bytes(path.read_bytes().replace(b'\n', b'\r\n'))
+        self.assertEqual({'gaia': [(self.vehicle, 1)], 'africa': []}, self.read())
+        self.assertEqual(1, lock_profile(self.gaia, self.vehicle)['generation'])
+        snapshot = directory / '0.snapshot'
+        snapshot.write_bytes(snapshot.read_bytes().replace(b'"key_generation": 1', b'"key_generation": 2'))
+        with self.assertRaisesRegex(ValueError, 'invalid vehicle lock checkpoint'):
+            self.read()
 
     def test_pending_newest_or_interrupted_files_fail_closed(self):
         self.write_slot(self.gaia, 0, 4, 2)

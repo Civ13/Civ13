@@ -47,7 +47,8 @@ def _read_slot(directory, vehicle, slot):
     raw, profile = _json(files[1])
     _, commit = _json(files[2], 4096)
     revision = intent.get('generation')
-    digest = hashlib.md5(raw).hexdigest()
+    # BYOND hashes the text; on Windows it then saves each line end as CRLF.
+    digest = hashlib.md5(raw.replace(b'\r\n', b'\n')).hexdigest()
     if (not _revision(revision) or not _equal_int(intent.get('schema'), 1)
             or intent.get('owner') != vehicle or intent.get('digest') != digest
             or not _equal_int(commit.get('generation'), revision) or commit.get('digest') != digest
