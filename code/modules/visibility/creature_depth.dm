@@ -250,7 +250,7 @@
 		blanked = H.loft_under_blanks
 	var/list/want = list()
 	for (var/mob/living/L in range(creature_depth_radius(), centre))
-		if (L.creature_depth_hidden && !(blanked && blanked[L]))
+		if (L.creature_depth_hidden && (!(blanked && blanked[L]) || free_view?.creature_leaves(L)))
 			want[L] = free_view ? free_view.creature_picture(L) : L.creature_depth_image(d)
 	if (creature_depth_shown)
 		for (var/mob/M in creature_depth_shown)
