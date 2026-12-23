@@ -3,10 +3,12 @@
 // (paint.js) and no page, so tests can run it.
 import { colorMatrix, composeMatrix, maptextLines, parseScreenLoc, viewSize } from './ingame-render.js';
 import { chain, cut, flat, Limbs } from './limbs.js';
+import { DOOR, faces, FOOT, RAISED, SQUASH, TOP, way, WINDOW } from './tilt.js';
 
 export const TILES = 15, TILE = 32, VIEW = TILES * TILE;
 const FLOAT_PLANE = -32767, RESET_COLOR = 2, RESET_TRANSFORM = 8, KEEP_TOGETHER = 32;
 const STEP_MS = 60; // how long a thing that moved is seen moving when the world doesn't say
+const MIDDLE = 24; // on a tilted screen the character stands this much under the middle, since walls reach up
 const LEAVE_MS = 400; // tiles that scrolled out are kept until the view has caught up
 const BLENDS = { 0: 1, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5 }; // 1 overlay, 2 add, 3 subtract, 4 multiply, 5 inset
 const alphaMatrix = alpha => alpha === 255 || alpha == null ? null : [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, alpha / 255, 0, 0, 0, 0];
@@ -41,6 +43,9 @@ export class Scene {
     this.knows = false; // the land takes every button of the page
     this.limbs = new Map(); // thing number -> Limbs, for those whose limbs move
     this.wet = new Map(); // thing number -> how many of its lowest rows are under water
+    this.kinds = new Map(); // thing number -> how it stands, when the view is tilted
+    this.walls = new Map(); // "x,y" -> what is raised there
+    this.bricks = null; // material -> sprite, once the land said what stands: then the view is tilted
     this.tracks = []; // the movements of limbs the land has sent
     this.outfits = new Map(); // a look seen from one side -> its pieces as sprites
     this.masks = null; // state -> sprite, what a body is cut along
@@ -81,6 +86,10 @@ export class Scene {
       }
     }
     if (frame.wet) this.wet = new Map(Object.entries(frame.wet).map(([id, rows]) => [Number(id), rows]));
+    for (const [id, kind] of Object.entries(frame.kinds ?? {})) this.kinds.set(Number(id), kind);
+    for (const [key, wall] of Object.entries(frame.walls ?? {})) if (wall) this.walls.set(key, wall); else this.walls.delete(key);
+    if (frame.kinds || frame.walls) this.bricks ??= { '': this.#blank() };
+    for (const sprite of frame.bricks ?? []) this.bricks[sprite.state] = sprite;
     if (frame.masks) this.masks = Object.fromEntries(frame.masks.map(sprite => [sprite.state, sprite]));
     for (const track of frame.tracks ?? []) this.tracks.push(track);
     for (const [id, row] of Object.entries(frame.limbs ?? {})) {
@@ -110,6 +119,7 @@ export class Scene {
   *pictures() {
     yield* this.sprites.values();
     yield* Object.values(this.masks ?? {});
+    yield* Object.values(this.bricks ?? {});
     for (const cut of this.outfits.values()) yield* Object.values(cut);
   }
 
@@ -197,16 +207,37 @@ export class Scene {
     }
   }
 
-  /** Every picture to draw, back to front: {draw, place, x, y, thing, wet}. Rows under `wet` don't show. x, y are pixels from the place, or on the screen for the HUD. */
+  /** A white picture, for faces of one colour. */
+  #blank() {
+    const sprite = { width: TILE, height: TILE, dirs: { 2: [0] }, delays: [100], loop: 0, since: 0, pixels: [new Uint8Array(TILE * TILE * 4).fill(255)] };
+    this.cuts.push(sprite);
+    return sprite;
+  }
+
+  /** Stands the pictures of one thing up on a tilted screen. */
+  #stand(items, kind, item, wall) {
+    const how = way(kind);
+    if (!how && !item.lift) return;
+    const { y } = item.thing, foot = item.place ? Math.min(item.place.y, item.place.fromY) + 16 : y * TILE + 16;
+    for (const one of items) {
+      one.up = how === 'up' ? FOOT + item.lift : how === 'top' ? TOP : item.lift;
+      one.flat = how !== 'up';
+      if (wall) Object.assign(one, { up: item.lift, deep: y * TILE - 1, tall: wall[5] ? DOOR / TILE : 1 }); // a door or window in the face of its wall
+      else one.deep = foot;
+      if (one.draw.plane <= 2 || (one.draw.plane >= 5 && one.draw.plane <= 10)) one.plane = RAISED;
+    }
+  }
+
+  /** Every picture to draw, back to front: {draw, place, x, y, thing, wet}. On a tilted screen `up` says that it stands, and how high its foot is. Rows under `wet` don't show. x, y are pixels from the place, or on the screen for the HUD. */
   list(now) {
     if (this.draws) return this.draws;
     const out = [];
-    let atom = 0;
+    let atom = 0, laid = false; // whether a table stands on the tile
     const add = (id, x, y, row, place, thing) => {
       const a = this.appearances[id - 1];
       if (!a || (a.invisibility ?? 0) > this.see) return;
       const mine = { ...thing, atom: atom++, opacity: a.mouse_opacity ?? 1 }, wet = thing?.id && !thing.hud ? this.wet.get(thing.id) : 0;
-      const group = new Map();
+      const group = new Map(), first = out.length;
       for (const draw of this.tree(id)) {
         let own = null;
         if (draw.group) { if (!group.has(draw.group)) group.set(draw.group, { blend: draw.group.blend }); own = group.get(draw.group); }
@@ -215,6 +246,10 @@ export class Scene {
       const limbs = thing && !thing.hud && this.masks && this.limbs.get(thing.id);
       // Seen, never pointed at: the still picture under them is what a click finds.
       if (limbs) this.#limbs(limbs, id, draw => out.push({ draw, place, x, y, row, thing: { ...mine, opacity: 0 }, group: null, wet, seq: out.length }));
+      if (this.bricks && thing?.id && !thing.hud) {
+        const wall = this.walls.get(`${thing.x},${thing.y}`), inWall = wall?.[4] === thing.id, kind = this.kinds.get(thing.id);
+        this.#stand(out.slice(first), inWall ? 100 : kind, { place, thing, lift: inWall ? (wall[5] ? 0 : WINDOW) : laid && way(kind) !== 'top' ? TOP : 0 }, inWall ? wall : null);
+      }
     };
     // Tiles in reading order, so that things of one layer lie over each other as the game's do.
     for (const [key, { row, left }] of this.cells) {
@@ -222,6 +257,16 @@ export class Scene {
       const [x, y, area, turf] = row, tile = { x, y };
       add(area, x * TILE, y * TILE, y, null, null);
       add(turf, x * TILE, y * TILE, y, null, { id: 0, ...tile });
+      const wall = this.bricks && this.walls.get(key);
+      if (wall) {
+        const thing = { id: 0, ...tile, atom: atom++, opacity: 2 }, floor = (i, j) => this.cells.get(`${i},${j}`)?.left === undefined && this.cells.has(`${i},${j}`);
+        for (const f of faces(this.walls, floor, this.center[1], this.bricks, this.bricks[''], wall)) {
+          const draw = { sprite: f.sprite, width: f.width, height: f.height, matrix: f.matrix, affine: [1, 0, f.x, 0, 1, f.y], plane: RAISED, layer: 0, dir: 2, blend: 1 };
+          out.push({ draw, place: null, x: x * TILE, y: y * TILE, row: y, thing, group: null, seq: out.length, up: 0, deep: y * TILE, lit: f.lit });
+        }
+      }
+      laid = false;
+      if (this.bricks) for (let i = 7; i < row.length; i += 5) if (way(this.kinds.get(row[i])) === 'top') laid = true;
       for (let i = 4; i < row.length; i += 5) {
         const place = this.places.get(row[i + 3]);
         add(row[i], place ? 0 : x * TILE + row[i + 1], place ? 0 : y * TILE + row[i + 2], y, place ?? null, { id: row[i + 3], ...tile });
@@ -232,21 +277,29 @@ export class Scene {
         add(id, (t.tx - 1) * TILE + t.px, (t.ty - 1) * TILE + t.py, t.ty, 'screen', { id: thing, name, hud: true });
       }
     }
-    out.sort((p, q) => p.draw.plane - q.draw.plane || p.draw.layer - q.draw.layer || q.row - p.row || p.thing?.atom - q.thing?.atom || (p.draw.inner ?? 0) - (q.draw.inner ?? 0) || p.seq - q.seq);
+    out.sort((p, q) => (p.plane ?? p.draw.plane) - (q.plane ?? q.draw.plane) || (p.deep !== undefined && q.deep !== undefined ? q.deep - p.deep : 0) || p.draw.layer - q.draw.layer || q.row - p.row || p.thing?.atom - q.thing?.atom || (p.draw.inner ?? 0) - (q.draw.inner ?? 0) || p.seq - q.seq);
     return this.draws = out;
   }
 
   /** Where the bottom left corner of the view is now, in world pixels. */
   corner(now) {
     const [x, y] = this.camera?.at(now) ?? [0, 0], half = (TILES - 1) / 2 * TILE;
-    return [x - half, y - half];
+    return [x - half, this.bricks ? (y + TILE / 2) * SQUASH - VIEW / 2 + MIDDLE : y - half]; // tilted: on the screen, where a row is less deep
   }
 
   /** Where a picture is now: the bottom left of its tile, from the bottom left of the view. */
   spot(item, corner, now) {
     if (item.place === 'screen') return [item.x, item.y];
     const [x, y] = item.place ? item.place.at(now) : [0, 0];
-    return [x + item.x - corner[0], y + item.y - corner[1]];
+    if (!this.bricks) return [x + item.x - corner[0], y + item.y - corner[1]];
+    return [x + item.x - corner[0], (y + item.y) * SQUASH + (item.up ?? 0) - corner[1]];
+  }
+
+  /** How a picture lies from its spot, as an affine map: flat ones are less deep on a tilted screen. */
+  shape(item, now) {
+    const at = item.draw.at?.(now) ?? item.draw.affine;
+    const tall = !this.bricks || item.place === 'screen' ? 1 : item.up === undefined || item.flat ? SQUASH : item.tall ?? 1;
+    return tall === 1 ? at : [at[0], at[1], at[2], at[3] * tall, at[4] * tall, at[5] * tall];
   }
 
   /** Whether anything will look different a moment later without a new frame. */
@@ -266,7 +319,7 @@ export class Scene {
     for (let i = list.length - 1; i >= 0; i--) {
       const item = list[i], { draw, thing } = item;
       if (!thing || !thing.opacity || !draw.sprite || thing.id === undefined) continue;
-      const [ox, oy] = this.spot(item, corner, now), [a, b, c, d, e, f] = draw.affine, det = a * e - b * d;
+      const [ox, oy] = this.spot(item, corner, now), [a, b, c, d, e, f] = this.bricks ? this.shape(item, now) : draw.affine, det = a * e - b * d;
       if (!det) continue;
       const x = px - ox - c, y = py - oy - f, ix = Math.floor((e * x - b * y) / det), iy = Math.floor((a * y - d * x) / det);
       if (ix < 0 || iy < 0 || ix >= draw.width || iy >= draw.height) continue;
@@ -274,7 +327,8 @@ export class Scene {
         const pixels = draw.sprite.pixels[pictureAt(draw.sprite, draw.dir, now)];
         if (!pixels?.[((draw.height - 1 - iy) * draw.width + ix) * 4 + 3]) continue;
       }
-      return { ...thing, ix: Math.floor(px - ox) + 1, iy: Math.floor(py - oy) + 1 };
+      const row = Math.floor(py - oy) + 1;
+      return { ...thing, ix: Math.floor(px - ox) + 1, iy: this.bricks && !thing.hud ? Math.min(TILE, row) : row };
     }
     return null;
   }
@@ -282,7 +336,7 @@ export class Scene {
   /** The tile under a point of the view. */
   tileAt(px, py, now) {
     const [x, y] = this.corner(now);
-    return [Math.floor((px + x) / TILE), Math.floor((py + y) / TILE)];
+    return [Math.floor((px + x) / TILE), Math.floor((py + y) / (this.bricks ? SQUASH : 1) / TILE)];
   }
 }
 

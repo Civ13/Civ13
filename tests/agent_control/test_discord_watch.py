@@ -12,6 +12,7 @@ LOGIN = (ROOT / "code/game/mob/living/login.dm").read_text(encoding="utf-8")
 PLAN = (AGENT / "agent_discord_plan.dm").read_text(encoding="utf-8")
 PLAY = (AGENT / "agent_discord_play.dm").read_text(encoding="utf-8")
 ENTRY = (AGENT / "agent_discord_entry.dm").read_text(encoding="utf-8")
+TILT = (AGENT / "agent_discord_tilt.dm").read_text(encoding="utf-8")
 LIMBS = (AGENT / "agent_discord_limbs.dm").read_text(encoding="utf-8")
 LINK = (AGENT / "agent_discord_link.dm").read_text(encoding="utf-8")
 LOBBY = (AGENT / "agent_discord_lobby.dm").read_text(encoding="utf-8")
@@ -22,7 +23,7 @@ CONTROL = (AGENT / "agent_control.dm").read_text(encoding="utf-8")
 class DiscordWatchSource(unittest.TestCase):
     def test_included_once_and_defines_are_local(self):
         dme = (ROOT / "civ13.dme").read_text(encoding="utf-8")
-        for file, source in (("agent_discord_watch", WATCH), ("agent_discord_play", PLAY), ("agent_discord_plan", PLAN), ("agent_discord_entry", ENTRY), ("agent_discord_limbs", LIMBS), ("agent_discord_link", LINK), ("agent_discord_lobby", LOBBY)):
+        for file, source in (("agent_discord_watch", WATCH), ("agent_discord_play", PLAY), ("agent_discord_plan", PLAN), ("agent_discord_entry", ENTRY), ("agent_discord_limbs", LIMBS), ("agent_discord_tilt", TILT), ("agent_discord_link", LINK), ("agent_discord_lobby", LOBBY)):
             self.assertEqual(dme.count(f'#include "code\\modules\\agent_control\\{file}.dm"'), 1)
             for name in re.findall(r"(?m)^#define (\w+)", source):
                 self.assertIn(f"#undef {name}", source)
@@ -101,6 +102,14 @@ class DiscordWatchSource(unittest.TestCase):
         self.assertGreater(int(re.search(r"#define AGENT_CONTROL_SWIFT_BYTES (\d+)", CONTROL).group(1)), 4096)
         rates = [int(re.search(r"#define %s (\d+)" % name, source).group(1)) for name, source in (("DISCORD_WATCH_RATE", WATCH), ("AGENT_CONTROL_RATE_PLAY", CONTROL))]
         self.assertLess(*rates)
+
+    def test_the_page_stands_up_what_the_game_does(self):
+        # The page knows the shapes by their numbers (code/__defines/free_view.dm).
+        page = (ROOT / "tools/discord_activity/public/tilt.js").read_text(encoding="utf-8")
+        shapes = dict(re.findall(r"#define TILT_SHAPE_(\w+) (\d+)", (ROOT / "code/__defines/free_view.dm").read_text(encoding="utf-8")))
+        stands = set(re.search(r"STANDS = new Set\(\[([\d, ]+)\]\)", page).group(1).split(", "))
+        self.assertEqual(stands, {shapes[name] for name in ("BOX", "FACE", "SOFA", "CHAIR", "STOOL", "DOOR")} | {re.search(r"DISCORD_TILT_STANDS (\d+)", TILT).group(1)})
+        self.assertIn("TABLE = %s," % shapes["TABLE"], page)
 
     def test_what_a_page_stopped_reading_is_let_go(self):
         # The things of the last frame are held by reference, which would keep a deleted one from going.

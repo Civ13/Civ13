@@ -2,14 +2,18 @@
 // map: planes, plane masters, blend modes and colour matrices. Everything is redrawn each time,
 // so a walk is seen sliding between two frames of the game.
 import { maptextLines, pictureAt, VIEW } from './scene.js';
+import { RAISED } from './tilt.js';
 
-const SHEET = 1024, GAP = 1, FLOATS = 32, MOST = 12000;
+const LIGHT = 3; // the plane of the light
+const SHEET = 1024, GAP = 1, FLOATS = 36, MOST = 12000;
 const SHAPES = `#version 300 es
 layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 uv;
 layout(location=3) in vec4 r; layout(location=4) in vec4 g; layout(location=5) in vec4 bl; layout(location=6) in vec4 al; layout(location=7) in vec4 plus;
+layout(location=8) in vec4 lit;
 uniform float view;
-out vec3 at; out float above; flat out vec4 mr, mg, mb, ma, mp;
+out vec3 at; out float above; flat out vec4 mr, mg, mb, ma, mp; out vec3 lamp;
 void main() {
+  lamp = vec3(lit.x / view, lit.y / view, lit.z);
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1), size = b.zw;
   vec2 p = corner * size, q = vec2(a.x * p.x + a.y * p.y + b.x, a.z * p.x + a.w * p.y + b.y);
   gl_Position = vec4(q / view * 2. - 1., 0, 1);
@@ -19,13 +23,14 @@ void main() {
 }`;
 const COLOURS = `#version 300 es
 precision highp float; precision highp sampler2DArray;
-in vec3 at; in float above; flat in vec4 mr, mg, mb, ma, mp;
-uniform sampler2DArray sheets;
+in vec3 at; in float above; flat in vec4 mr, mg, mb, ma, mp; in vec3 lamp;
+uniform sampler2DArray sheets; uniform sampler2D light;
 out vec4 to;
 void main() {
   vec4 c = texture(sheets, at);
   if (c.a == 0. || above < 0.) discard;
   c = clamp(c.r * mr + c.g * mg + c.b * mb + c.a * ma + mp, 0., 1.);
+  if (lamp.z > 0.) c.rgb *= texture(light, lamp.xy).rgb;
   to = vec4(c.rgb * c.a, c.a);
 }`;
 const WHOLE = `#version 300 es
@@ -75,13 +80,15 @@ export class Painter {
     const gl = this.gl;
     this.shapes = this.#program(SHAPES, COLOURS);
     this.layer = this.#program(WHOLE, LAYER);
+    gl.useProgram(this.shapes);
+    gl.uniform1i(gl.getUniformLocation(this.shapes, 'light'), 1);
     this.data = new Float32Array(MOST * FLOATS);
     this.buffer = gl.createBuffer();
     this.quads = gl.createVertexArray();
     gl.bindVertexArray(this.quads);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
-    for (let i = 0; i < 8; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribDivisor(i, 1); }
+    for (let i = 0; i < 9; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribDivisor(i, 1); }
     this.empty = gl.createVertexArray();
     this.surfaces = [];
     this.sheets = null;
@@ -211,31 +218,41 @@ export class Painter {
     for (const item of list) {
       const { draw } = item, spot = draw.text ? this.#text(draw) : draw.sprite.spots?.[pictureAt(draw.sprite, draw.dir, now)];
       if (!spot || n === MOST) continue;
-      const [x, y] = scene.spot(item, corner, now), [a, b, c, d, e, f] = draw.at?.(now) ?? draw.affine, m = draw.matrix ?? PLAIN, o = n * FLOATS;
+      const [x, y] = scene.spot(item, corner, now), [a, b, c, d, e, f] = scene.shape(item, now), m = draw.matrix ?? PLAIN, o = n * FLOATS;
       const left = snap(x + c), low = snap(y + f), reach = draw.width + draw.height;
       if (left > VIEW + reach || low > VIEW + reach || left < -2 * reach || low < -2 * reach) continue;
-      data.set([a, b, d, e, left, low, draw.width, draw.height, spot[0], spot[1], spot[2], item.wet ? snap(y + item.wet) : -VIEW], o);
+      data.set([a, b, d, e, left, low, draw.width, draw.height, spot[0], spot[1] + (draw.sprite ? draw.sprite.height - draw.height : 0), spot[2], item.wet ? snap(y + item.wet) : -VIEW], o);
       data.set(m, o + 12);
-      if (!run || run.plane !== draw.plane || run.blend !== draw.blend || run.group !== item.group) runs.push(run = { plane: draw.plane, blend: draw.blend, group: item.group, from: n, count: 0 });
+      const plane = item.plane ?? draw.plane;
+      // What stands is in the light of the ground at its foot.
+      if (plane === RAISED) data.set([x + 16, y - (item.up ?? 0) - (item.lit ?? -10), 1, 0], o + 32); else data.fill(0, o + 32, o + 36);
+      if (!run || run.plane !== plane || run.blend !== draw.blend || run.group !== item.group) runs.push(run = { plane, blend: draw.blend, group: item.group, from: n, count: 0 });
       run.count++;
       n++;
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, n * FLOATS);
     this.#onto(null, true);
+    if (scene.bricks) { this.#onto(this.#surface(2)); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
     let plane = null, master = null, group = null;
     const base = () => master ? this.#surface(0) : null;
     const endGroup = () => { if (group) this.#lay(this.#surface(1), base(), null, group.blend); group = null; };
-    const endPlane = () => { endGroup(); if (master) this.#lay(this.#surface(0), null, master.matrix, master.blend); master = null; };
+    // The light on the ground is kept, for what stands on it.
+    const endPlane = () => { endGroup(); if (master && scene.bricks && plane === LIGHT) this.#lay(this.#surface(0), this.#surface(2), master.matrix, master.blend); if (master) this.#lay(this.#surface(0), null, master.matrix, master.blend); master = null; };
     for (const r of runs) {
       if (r.plane !== plane) { endPlane(); plane = r.plane; master = scene.masters.get(plane) ?? null; if (master) this.#onto(this.#surface(0), true); }
       if (r.group !== group) { endGroup(); group = r.group; if (group) this.#onto(this.#surface(1), true); }
       this.#onto(group ? this.#surface(1) : base());
       gl.useProgram(this.shapes);
       gl.uniform1f(gl.getUniformLocation(this.shapes, 'view'), VIEW);
+      if (r.plane === RAISED) {
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, this.#surface(2).texture);
+        gl.activeTexture(gl.TEXTURE0);
+      }
       gl.bindVertexArray(this.quads);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
-      for (let i = 0; i < 8; i++) gl.vertexAttribPointer(i, 4, gl.FLOAT, false, FLOATS * 4, r.from * FLOATS * 4 + i * 16);
+      for (let i = 0; i < 9; i++) gl.vertexAttribPointer(i, 4, gl.FLOAT, false, FLOATS * 4, r.from * FLOATS * 4 + i * 16);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.sheets);
       this.#blend(r.blend);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, r.count);
