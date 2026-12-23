@@ -374,10 +374,7 @@
 
 /// Puts a screen object or picture at the first matrix and runs it through the rest, each lasting each. alphas: how opaque it is at each of them. states: its icon_state at the first, then the same number for each step.
 /proc/free_view_run(thing, list/matrices, each, list/alphas = null, list/states = null, list/layers = null)
-	var/first = each
-	if (islist(each))
-		first = each[1]
-		each = each[2]
+	var/first = free_view_step_time(each, 1)
 	thing:transform = matrices[1]
 	if (states)
 		// A picture for every side (models.dm). There can be several to a step, which is cut in as many parts.
@@ -396,7 +393,7 @@
 			var/matrix/end = matrices[k]
 			var/clear_from = clear
 			var/layer_from = layer
-			var/time = (k == 2 ? first : each) / parts
+			var/time = free_view_step_time(each, k - 1) / parts
 			for (var/part = 1 to parts)
 				var/done = part / parts
 				if (alphas)
@@ -421,20 +418,20 @@
 		if (alphas)
 			animate(thing, transform = matrices[2], alpha = alphas[2], layer = layers[2], time = first)
 			for (var/k = 3 to matrices.len)
-				animate(transform = matrices[k], alpha = alphas[k], layer = layers[k], time = each)
+				animate(transform = matrices[k], alpha = alphas[k], layer = layers[k], time = free_view_step_time(each, k - 1))
 			return
 		animate(thing, transform = matrices[2], layer = layers[2], time = first)
 		for (var/k = 3 to matrices.len)
-			animate(transform = matrices[k], layer = layers[k], time = each)
+			animate(transform = matrices[k], layer = layers[k], time = free_view_step_time(each, k - 1))
 		return
 	if (alphas)
 		animate(thing, transform = matrices[2], alpha = alphas[2], time = first)
 		for (var/k = 3 to matrices.len)
-			animate(transform = matrices[k], alpha = alphas[k], time = each)
+			animate(transform = matrices[k], alpha = alphas[k], time = free_view_step_time(each, k - 1))
 		return
 	animate(thing, transform = matrices[2], time = first)
 	for (var/k = 3 to matrices.len)
-		animate(transform = matrices[k], time = each)
+		animate(transform = matrices[k], time = free_view_step_time(each, k - 1))
 
 // ---- The pictures ----
 /// A picture of a thing sent to one player by their turned view.

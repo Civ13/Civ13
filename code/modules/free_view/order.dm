@@ -34,17 +34,31 @@
 	leg_left = .
 	tips = null
 
-/// Returns the time from each of angles (leg_angles()) to the next, as list(to the first, from there) for the rest of a leg.
+/// Returns the time from each of angles (leg_angles()) to the next: a number, or a list of them whose last goes for all that come after.
 /datum/free_view/proc/leg_each(list/angles)
 	if (angles == leg_left)
 		return list(leg_left_first, leg_nodes_each)
+	if (angles == swing_left && angles.len > 1)
+		return swing_each
 	return angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0
 
 /// Returns how long it is to step k, with each as leg_each() returns it.
 /proc/free_view_step_at(each, k)
-	if (islist(each))
-		return k > 0 ? each[1] + (k - 1) * each[2] : 0
-	return each * k
+	if (!islist(each))
+		return each * k
+	. = 0
+	var/list/L = each
+	for (var/n = 1 to min(k, L.len))
+		. += L[n]
+	if (k > L.len)
+		. += (k - L.len) * L[L.len]
+
+/// Returns how long step k takes, with each as leg_each() returns it.
+/proc/free_view_step_time(each, k)
+	if (!islist(each))
+		return each
+	var/list/L = each
+	return L[min(k, L.len)]
 
 /// Puts the order at the end of the leg in hand, before everything on TILT_PLANE is run through angles.
 /datum/free_view/proc/order_begin(list/angles)

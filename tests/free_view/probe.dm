@@ -197,6 +197,7 @@ var/free_view_runtime_error = FALSE
 	F.turn_start = world.time
 	F.turn_time = 6
 	F.swing = list(6, 1, -2, -90)
+	F.swing_nodes = free_view_swing_nodes(F.turn_time, 6)
 	var/list/bends = F.leg_angles()
 	free_view_check(bends.len > 6 && free_view_near(bends[1], -90) && free_view_near(bends[bends.len], 0), "it swings through the whole quarter ([bends[1]] to [bends[bends.len]])")
 	var/uneven = 0
@@ -207,6 +208,32 @@ var/free_view_runtime_error = FALSE
 	var/list/begins = F.pivot_at(1)
 	var/list/rest = F.pivot_at(bends.len)
 	free_view_check(free_view_near(begins[1], -96) && free_view_near(begins[2], 32) && !rest[1] && !rest[2], "about the player, who is brought round from ([begins[1]], [begins[2]]) to where they stand")
+	// A big ship's swing takes seconds, and every picture is sent all its steps.
+	F.turn_time = 40
+	F.turn_start = world.time - 10
+	F.swing = list(3, 1, -2, -78)
+	F.swing_nodes = free_view_swing_nodes(40, 3)
+	free_view_check(F.swing_nodes.len <= 26 && F.swing_nodes[1] == 0 && F.swing_nodes[F.swing_nodes.len] == 40, "a long swing is sent in about 20 steps ([F.swing_nodes.len - 1])")
+	var/meets = 0
+	var/ends = 0
+	for (var/k = 1 to 3)
+		var/list/part = turn_swing_piece(k, 3, 40)
+		ends += part[1]
+		for (var/at in F.swing_nodes)
+			if (free_view_near(at, ends))
+				meets++
+				break
+	free_view_check(meets == 3, "one of which ends with each part of the ship's own swing ([meets])")
+	bends = F.leg_angles()
+	var/each = F.leg_each(bends)
+	free_view_check(free_view_near(free_view_step_at(each, bends.len - 1), 30), "what is made in the middle of it takes the rest of its time ([free_view_step_at(each, bends.len - 1)])")
+	var/shared = 0
+	for (var/k = 1 to bends.len - 1)
+		for (var/at in F.swing_nodes)
+			if (free_view_near(at, 10 + free_view_step_at(each, k)))
+				shared++
+				break
+	free_view_check(shared == bends.len - 1, "in the same steps as what was made at its start ([shared] of [bends.len - 1])")
 	F.swing = null
 	LAZYINITLIST(vehicle_deck_leans)
 	vehicle_deck_leans[walker] = 12
