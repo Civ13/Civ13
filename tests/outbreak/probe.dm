@@ -12,6 +12,10 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	var/list/failures = list()
 
 /datum/outbreak_probe/New()
+	if (world.params["part"] == "one_day")
+		// What an earlier round left behind.
+		text2file("{}", "map_saves/ground_scenario/old.json")
+		text2file("{}", "map_saves/outbreak_scenario/people/old.json")
 	if (!all_species || !all_species.len)
 		makeDatumRefLists()
 	if (!config)
@@ -286,7 +290,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	var/mob/living/human/H = new(T)
 	var/datum/job/civilian/civnomad/survivor/J = job_master.GetJob("Survivor")
 	H.original_job = J
-	J.equip(H)
+	J.equip(H, key)
 	if (occupation)
 		H.outbreak_become(occupation, traits || list())
 	H.persistence_owner_ckey = key
@@ -2891,3 +2895,162 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	picture("yard")
 	turn_view(H, 40)
 	picture("yard40")
+
+// ---------------------------------------------------------------- the seasons
+
+/// The year goes by the days of the world, and changes only ground that is loaded.
+/datum/outbreak_probe/proc/seasons()
+	var/datum/outbreak/O = outbreak()
+	O.dead.still = TRUE
+	O.settings.events = "no"
+	season = "SPRING"
+	check(O.season_now() == "SPRING", "the world begins in spring")
+	O.began_at -= 12 * GROUND_DAY_MINUTES
+	check(O.season_now() == "SUMMER", "summer comes after twelve days")
+	O.work_season()
+	check(season == "SUMMER", "nobody there: the season just is")
+	var/turf/T = O.starting_place()
+	streamed_ground.extra_visitors = list(T)
+	settle()
+	var/began = world.timeofday
+	var/list/tiles = map.season_world_candidates(/turf/floor, map.season_epoch)
+	check(tiles.len > 1000 && tiles.len <= streamed_ground.squares.len * GROUND_SQUARE * GROUND_SQUARE, "only loaded ground is looked at ([tiles.len] tiles)")
+	for (var/number in 2 to 3)
+		O.began_at -= 12 * GROUND_DAY_MINUTES
+		O.next_season_try = 0
+		O.work_season()
+		var/until = world.time + 600
+		while (map.season_busy && world.time < until)
+			sleep(world.tick_lag)
+		check(season == O.season_now() && season == map.season_cycle[number + 1], "[season] has come")
+	say("two changes of season took [(world.timeofday - began) / 10] s")
+	check(empty(), "the ground unloads")
+	streamed_ground.extra_visitors = list(T)
+	settle()
+	var/trees = 0
+	var/bare = 0
+	for (var/obj/structure/wild/tree/live_tree/tree in range(60, T))
+		if (tree.type != /obj/structure/wild/tree/live_tree)
+			continue
+		trees++
+		if (tree.icon == 'icons/obj/flora/bigtrees_winter.dmi')
+			bare++
+	check(trees && bare == trees, "ground loaded in winter has winter trees ([bare] of [trees])")
+	check(O.settings.record()["loot"], "and the world goes on")
+
+// ---------------------------------------------------------------- scenarios
+
+/// Every scenario: where it starts, what people have, what happens and how it ends.
+/datum/outbreak_probe/proc/scenarios()
+	var/datum/outbreak/O = outbreak()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	O.dead.still = TRUE
+	check(outbreak_scenarios().len == 8, "there are eight ([outbreak_scenarios().len])")
+	var/obj/map_metadata/nomads/outbreak/scenario/other = /obj/map_metadata/nomads/outbreak/scenario
+	check(initial(other.streamed_fresh) && initial(other.streamed_folder) != initial(map.streamed_folder) && initial(other.record_folder) != O.folder, "a round has files of its own")
+	var/number = 0
+	for (var/name in outbreak_scenarios())
+		number++
+		O.start_scenario(outbreak_scenarios()[name])
+		var/datum/outbreak_scenario/S = O.scenario
+		say("-- [name]: day [round(O.days(), 0.1)], [season], [time_of_day]")
+		check(S && length(S.words) && length(S.goal_words()), "[name] says what it is")
+		check(!S.join_refusal("scene[number]"), "[name] lets people in")
+		var/list/people = list()
+		for (var/n in 1 to 3)
+			var/turf/T = S.join_spot()
+			check(T && !T.density && !O.turf_blocked(T), "[name] has a place to start ([T?.x], [T?.y])")
+			if (!T)
+				break
+			var/mob/living/human/H = survivor("scene[number][ascii2text(96 + n)]", T)
+			H.status_flags |= GODMODE
+			people += H
+		if (people.len < 3)
+			continue
+		streamed_ground.extra_visitors = people.Copy()
+		settle()
+		check(get_dist(people[1], people[3]) <= 12 && people[1]:loc != people[2]:loc, "[name] starts everyone together")
+		check(S.join_refusal("scene[number]a"), "[name] gives one life")
+		check(S.living().len == 3, "[name] knows who plays")
+		var/mob/living/human/first = people[1]
+		check(findtext(S.screen_line(first), "min"), "[name] says how long is left: [S.screen_line(first)]")
+		S.work()
+		switch (name)
+			if ("Early Frost")
+				check(season == "FALL" && county.building_at(first.x, first.y), "it begins in autumn, in a house")
+				O.began_at -= 15
+				check(O.season_now() == "WINTER", "and winter comes within a quarter of an hour")
+			if ("Bad Morning")
+				var/datum/outbreak_scenario/bad_morning/B = S
+				for (var/n in 1 to 6)
+					B.next_fire = 0
+					B.second(people)
+				check(B.burnt.len >= 5 && (locate(/obj/effect/fire) in B.burnt[1]), "the house burns ([B.burnt.len])")
+				check(first.slurring && first.disease, "with a head and a cold")
+			if ("Empty Shelves")
+				var/datum/outbreak_scenario/empty_shelves/B = S
+				check(!B.count_food() && !B.done(people), "there is nothing to eat ([B.count_food()])")
+				var/obj/item/weapon/storage/bag/plasticbag/bag = new(first.loc)
+				new /obj/item/weapon/can/filled(bag)
+				for (var/n in 2 to B.wanted())
+					new /obj/item/weapon/reagent_containers/food/snacks/cracker(first.loc)
+				B.next_count = 0
+				B.second(people)
+				check(B.done(people), "until enough is brought in ([B.food_in] of [B.wanted()])")
+			if ("The House on the Hill")
+				var/datum/outbreak_scenario/last_stand/B = S
+				B.next_wave = 0
+				B.second(people)
+				B.next_wave = world.time
+				B.second(people)
+				check(B.wave == 1 && B.attackers.len + B.waiting >= 5, "a wave comes ([B.attackers.len], [B.waiting] to come)")
+				for (var/n in 1 to 30)
+					B.second(people)
+				check(B.attackers.len >= 5, "from all sides ([B.attackers.len])")
+				check(locate(/obj/item/weapon/gun/projectile/shotgun) in first.GetAllContents(), "and there is a gun")
+				for (var/mob/Z in B.attackers)
+					qdel(Z)
+		if (S.pickup)
+			var/far = get_dist(first, locate(S.goal[1], S.goal[2], 1))
+			check(far >= 90 && far <= 260, "[name] has its pick-up [far] tiles off")
+			for (var/mob/living/human/H as anything in people.Copy(1, 3))
+				H.forceMove(locate(S.goal[1], S.goal[2], 1))
+			settle()
+			S.work()
+			check(S.marker && !QDELETED(S.marker), "a flare marks it")
+			S.began = world.time - (S.minutes - 1) * 600
+			S.work()
+			check(O.copter?.hovers, "the helicopter comes")
+		S.began = world.time - S.minutes * 600 - 1
+		S.work()
+		var/done = ticker.finished
+		ticker.finished = FALSE
+		map.win_condition_spam_check = FALSE
+		check(done && S.over && S.saved.len == (S.pickup ? 2 : 3), "[name] ends: [S.result(people)]")
+		check(S.join_refusal("late"), "[name] is closed afterwards")
+		if (O.copter)
+			qdel(O.copter)
+		for (var/mob/living/human/H as anything in people)
+			O.present -= H.persistence_owner_ckey
+			qdel(H)
+		QDEL_NULL(O.scenario)
+		check(empty(), "the ground of [name] unloads")
+
+/// The map of the scenarios itself (its own build): the vote, the fresh start and the first to join.
+/datum/outbreak_probe/proc/one_day()
+	check(istype(map, /obj/map_metadata/nomads/outbreak/scenario) && streamed_ground.folder == "map_saves/ground_scenario/", "the map runs on files of its own")
+	var/list/types = map.round_types()
+	check(types.len == 8 && (map.default_round_type(1) in types), "the vote has eight")
+	check(length(map.round_type_words("Early Frost")) && isnull(map.round_type_words("Normal")), "and says what they are")
+	var/datum/outbreak/O = outbreak()
+	check(O.folder == "map_saves/outbreak_scenario/" && !fexists("map_saves/outbreak_scenario/people/old.json") && !fexists("map_saves/ground_scenario/old.json"), "what an earlier round left is gone")
+	check(!O.scenario && map.late_spawn_refusal(null, "Survivor"), "nobody joins before it begins")
+	map.gamemode = "Off the Trail"
+	var/before = ticker.current_state
+	ticker.current_state = GAME_STATE_PLAYING
+	O.work_scenario()
+	check(O.scenario?.name == "Off the Trail" && O.days() >= 3 && O.days() < 3.1, "the vote's scenario begins")
+	var/turf/T = map.join_spot(null)
+	check(T && O.scenario.base && O.scenario.goal, "with a start and a pick-up")
+	ticker.current_state = before
+	check(O.write_world() && fexists("map_saves/outbreak_scenario/world.json"), "it keeps a record while it runs")

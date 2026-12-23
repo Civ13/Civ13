@@ -690,7 +690,7 @@ var/global/last_persistence_save_vote_time = 0
 			if ("epoch")
 				return processes.epochswap.epoch_desc[id]
 			if ("gamemode")
-				return processes.gamemode.gamemode_desc[id]
+				return map?.round_type_words(id) || processes.gamemode.gamemode_desc[id]
 		return null
 
 	// The era a choice is listed under (choice_info), or null for an ungrouped vote.

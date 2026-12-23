@@ -52,5 +52,8 @@
 	notes += settings.fighting == "yes" ? "Survivors can hurt each other here." : "Survivors cannot hurt each other here."
 	if (settings.fighting != "yes" && settings.wars == "yes")
 		notes += "Only a declared fight over a safehouse is an exception."
+	if (scenario)
+		notes += "You have one life. [scenario.goal_words()]"
+		return list(panel_section(scenario.name, notes, settings.rows()))
 	notes += "The world goes on while you are away. Your character leaves a minute after you log out and comes back where you left them."
 	return list(panel_section(name || "Own rules", notes, settings.rows()))
