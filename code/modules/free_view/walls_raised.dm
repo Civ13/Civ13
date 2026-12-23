@@ -179,7 +179,57 @@ var/global/list/tilt_wall_cuts = null // lazy: state and rows = that part of the
 		fit.Scale(1, 32 / rows)
 		fit.Translate(0, 16 - rows / 2)
 		M.transform = fit
+	tilt_cover(I, M)
+
+// The face of a covered piece is the first of its overlays, and the piece itself has neither picture nor colour. So the light on
+// it is not part of every step that the piece moves in (run_shown()), and is no part of what the client does to it while it moves:
+// a colour that changes on the way would only be seen at the end of it.
+
+/image/free_view_picture
+	var/faced = FALSE // whether its face is the first of its overlays
+
+/// Lays M, which is multiplied with it, on the face of raised piece I.
+/proc/tilt_cover(image/free_view_picture/I, mutable_appearance/M)
+	if (!I.faced)
+		var/face = tilt_face(I.color)
+		I.faced = TRUE
+		I.icon = null
+		I.icon_state = ""
+		I.color = null
+		I.overlays += face
 	I.overlays += M
+
+/// Returns the face of a covered piece in a colour.
+/proc/tilt_face(colour)
+	var/mutable_appearance/M = new
+	M.icon = 'icons/effects/tilt_ground.dmi'
+	M.icon_state = "light"
+	M.color = colour
+	M.appearance_flags = RESET_COLOR
+	M.plane = FLOAT_PLANE
+	M.layer = FLOAT_LAYER
+	return M
+
+/// Returns what lies on the face of piece I.
+/proc/tilt_laid(image/free_view_picture/I)
+	var/list/laid = I.overlays.Copy()
+	if (istype(I) && I.faced)
+		laid.Cut(1, 2)
+	return laid
+
+/// Returns the colour of the face of piece I.
+/proc/tilt_shade_of(image/free_view_picture/I)
+	if (!istype(I) || !I.faced)
+		return I.color
+	var/mutable_appearance/M = I.overlays[1]
+	return M.color
+
+/// Gives the face of piece I a colour.
+/proc/tilt_shade(image/free_view_picture/I, colour)
+	if (istype(I) && I.faced)
+		I.overlays = list(tilt_face(colour)) + tilt_laid(I)
+	else
+		I.color = colour
 
 /// Returns the wall that windows in a row on storey s are in, for one between two others.
 /datum/free_view/proc/wall_along(turf/T, s)

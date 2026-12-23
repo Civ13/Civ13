@@ -524,12 +524,13 @@
 			if (.[was] || was.loc != I.loc || old.len != piece.len || old[2] != piece[2] || old[3] != piece[3] || old[4] != piece[4] || old[5] != piece[5] || old[6] != piece[6])
 				continue
 			var/list/laid = tilt_laid(was)
-			if (was.icon != I.icon || was.icon_state != I.icon_state || was.override != I.override || laid.len != I.overlays.len || (laid.len && laid[1] != I.overlays[1]) || (laid.len > 1 && laid[2] != I.overlays[2]))
+			if (was.icon != I.icon || was.icon_state != I.icon_state || was.override != I.override || !(laid ~= tilt_laid(I)))
 				continue
 			for (var/k = 7 to piece.len)
 				old[k] = piece[k]
-			if (json_encode(tilt_shade_of(was)) != json_encode(I.color))
-				tilt_shade(was, I.color)
+			var/shade = tilt_shade_of(I)
+			if (json_encode(tilt_shade_of(was)) != json_encode(shade))
+				tilt_shade(was, shade)
 			if (abs(was.layer - I.layer) > TILT_PART / 10)
 				was.layer = I.layer
 			pieces[n] = old
@@ -969,8 +970,7 @@
 	M.blend_mode = BLEND_MULTIPLY // on the light, which is the piece itself
 	M.plane = FLOAT_PLANE
 	M.layer = FLOAT_LAYER
-	var/image/I = .[1]
-	I.overlays += M
+	tilt_cover(.[1], M)
 
 var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its holes filled
 /// Returns the picture of floor A with something dark in its holes, as a grating has: light falls on the whole tile, and would shine through them.

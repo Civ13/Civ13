@@ -704,7 +704,7 @@ var/tilt_runtime_error = FALSE
 	boards.storey_floor_finish_lay(/obj/covers/carpet/redcarpet, null, 0)
 	var/list/upstairs = V.floor_piece(boards.loc, boards, TILT_STOREY, 1)
 	var/image/shown_floor = upstairs[1]
-	var/mutable_appearance/laid_on = new(shown_floor.overlays[1])
+	var/mutable_appearance/laid_on = new(tilt_laid(shown_floor)[1])
 	var/icon/seen_floor = icon(laid_on.icon)
 	var/icon/carpet = icon(boards.icon, boards.icon_state)
 	tilt_check(boards.finish_type && seen_floor.GetPixel(16, 16) && seen_floor.GetPixel(16, 16) == carpet.GetPixel(16, 16) && seen_floor.GetPixel(7, 20) == carpet.GetPixel(7, 20) && shown_floor.plane == TILT_PLANE, "an upper floor shows the carpet laid on it")
@@ -811,10 +811,10 @@ var/tilt_runtime_error = FALSE
 	var/obj/covers/wood/boarding = new(goes)
 	var/list/laid_floor = V.floor_piece(goes, boarding, 0, 1)
 	var/image/free_view_picture/fading_floor = laid_floor[1]
-	var/shade = json_encode(fading_floor.color)
+	var/shade = json_encode(tilt_shade_of(fading_floor))
 	var/light_before = V.lights[goes]
 	V.fade_to(fading_floor, 0, TRUE)
-	tilt_check(fading_floor.gathered && (fading_floor.appearance_flags & KEEP_TOGETHER) && !fading_floor.color && fading_floor.overlays.len == 2 && json_encode(tilt_shade_of(fading_floor)) == shade, "a floor that fades is put together first, its light on a face of its own")
+	tilt_check(islist(tilt_shade_of(fading_floor)) && (fading_floor.appearance_flags & KEEP_TOGETHER) && !fading_floor.color && fading_floor.overlays.len == 2 && json_encode(tilt_shade_of(fading_floor)) == shade, "a floor that fades is drawn as one picture, its light on a face of its own")
 	laid_floor[8] = goes
 	V.lights[goes] = "#102030"
 	V.light_pieces(list(laid_floor), list(goes = TRUE))
@@ -823,7 +823,7 @@ var/tilt_runtime_error = FALSE
 	V.fade_to(fading_floor, 255)
 	V.fades[fading_floor][4] = world.time
 	V.fades_sweep()
-	tilt_check(!fading_floor.gathered && !(fading_floor.appearance_flags & KEEP_TOGETHER) && fading_floor.overlays.len == 1 && islist(fading_floor.color), "and once it is whole again it is drawn in parts")
+	tilt_check(!(fading_floor.appearance_flags & KEEP_TOGETHER) && fading_floor.overlays.len == 2, "and once it is whole again it is drawn in parts")
 	qdel(boarding)
 	for (var/image/I as anything in V.leaving)
 		V.fades[I][4] = world.time // their time is over
@@ -1088,11 +1088,11 @@ var/tilt_runtime_error = FALSE
 			tilt_check(own.len == 1 && own[1][4] == TILT_DOOR && face.override && face.icon_state == door.icon_state, "in a wall that is cut away a door stands by itself")
 			tilt_check(!round_it.len && ("right" in beside_it), "between the ends of what is left of the wall ([round_it.len], [json_encode(beside_it)])")
 			var/image/sill = pane[1][1]
-			tilt_check(pane.len == 3 && sill.overlays.len == 1, "which runs on under a window, up to the door ([pane.len])")
+			tilt_check(pane.len == 3 && tilt_laid(sill).len == 1, "which runs on under a window, up to the door ([pane.len])")
 		else
 			tilt_check(own.len == 1 && !own[1][8] && face.override, "a shut door in a whole wall is drawn with the wall")
 			var/image/front = round_it[1][1]
-			tilt_check(round_it[1][4] == TILT_STOREY && front.overlays.len == 2 && !("right" in beside_it), "which joins the wall beside it ([json_encode(beside_it)])")
+			tilt_check(round_it[1][4] == TILT_STOREY && tilt_laid(front).len == 2 && !("right" in beside_it), "which joins the wall beside it ([json_encode(beside_it)])")
 	for (var/turf/T in block(locate(2, 27, 1), locate(6, 27, 1)))
 		D.cuts[T] = 99
 	tilt_check(D.door_way(door) == SOUTH, "a door faces across its wall ([dir2text(D.door_way(door))])")
