@@ -3,24 +3,180 @@ import argparse
 import base64
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import hmac
+import importlib.util
 import json
+import math
 from pathlib import Path
 import re
 import secrets
 import socket
+import struct
 import threading
+import time
 
 ADDRESS = "127.0.0.1"
 PORT = 62138
 MAX_TEXT = 300
 MAX_BODY = 4096
 MAX_SAMPLES = 480_000
+MESH_TTS_OP = "audio.tts_synthesize"
+MESH_DEFAULT_TIMEOUT_S = 1.5
+MESH_MAX_TIMEOUT_S = 1.5
+MESH_MIN_RATE = 8000
+MESH_MAX_RATE = 48000
+MESH_FORMAT = "pcm_s16le"
+MESH_ALLOWED_ENGINES = ("Kokoro", "KittenTTS")
 # Synthesis time grows with the text handed to the model, so a long sentence
 # is cut into clauses: the first one is audible while the rest is generated.
 CLAUSE_MIN = 24
 CLAUSE_MAX = 120
 CLAUSE_SPLIT = 80
 LEAD_SILENCE_KEPT = 0.02
+
+_REMOTE_MESH = None
+_REMOTE_MESH_LOCK = threading.Lock()
+
+
+def _load_remote_mesh():
+    """Lazily load scripts/shard-group/remote_mesh.py without mutating sys.path."""
+    global _REMOTE_MESH
+    if _REMOTE_MESH is not None:
+        return _REMOTE_MESH
+    with _REMOTE_MESH_LOCK:
+        if _REMOTE_MESH is None:
+            mesh_path = Path(__file__).resolve().parent.parent / "shard-group" / "remote_mesh.py"
+            spec = importlib.util.spec_from_file_location("civ13_remote_mesh", mesh_path)
+            if spec is None or spec.loader is None:
+                raise RuntimeError("remote_mesh helper unavailable")
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            _REMOTE_MESH = module
+    return _REMOTE_MESH
+
+
+def _validate_text(raw):
+    if not isinstance(raw, str):
+        return None
+    text = raw.strip()
+    if not 0 < len(text) <= MAX_TEXT or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in text):
+        return None
+    return text
+
+
+def clamp_mesh_timeout(timeout=MESH_DEFAULT_TIMEOUT_S):
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("mesh timeout must be a positive finite number")
+    return min(float(timeout), MESH_MAX_TIMEOUT_S)
+
+
+def _recv_exact_deadline(sock, count, deadline):
+    chunks = []
+    remaining = count
+    while remaining > 0:
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise socket.timeout("mesh TTS timed out")
+        sock.settimeout(left)
+        piece = sock.recv(min(65536, remaining))
+        if not piece:
+            raise RuntimeError("mesh node closed connection before replying")
+        chunks.append(piece)
+        remaining -= len(piece)
+    return b"".join(chunks)
+
+
+def _recv_rm01_frame(sock, rm, deadline):
+    prefix = _recv_exact_deadline(sock, 12, deadline)
+    if prefix[:4] != rm.RM01_MAGIC:
+        raise RuntimeError("RM01 frame magic mismatch")
+    header_len, payload_len = struct.unpack(">II", prefix[4:12])
+    if not (1 <= header_len <= rm.MAX_HEADER_BYTES):
+        raise RuntimeError("RM01 reply header length out of bounds")
+    if payload_len > min(rm.MAX_PAYLOAD_BYTES, MAX_SAMPLES * 2):
+        raise RuntimeError("RM01 reply payload length out of bounds")
+    head_bytes = _recv_exact_deadline(sock, header_len, deadline)
+    payload = _recv_exact_deadline(sock, payload_len, deadline) if payload_len else b""
+    parsed = json.loads(head_bytes.decode("utf-8"))
+    if parsed == []:
+        parsed = {}
+    if not isinstance(parsed, dict):
+        raise RuntimeError("RM01 reply header must be a JSON object")
+    return parsed, payload
+
+
+def _parse_mesh_tts_frame(header, payload, default_engine, locked_engine, samples_left):
+    if header.get("ok") is not True:
+        raise RuntimeError("mesh TTS request failed")
+    fmt = header.get("format")
+    if fmt is not None and fmt != MESH_FORMAT:
+        raise RuntimeError("mesh TTS returned unsupported audio format")
+    has_sr = "sample_rate" in header
+    has_rate = "rate" in header
+    if has_sr and has_rate and header["sample_rate"] != header["rate"]:
+        raise RuntimeError("mesh TTS returned conflicting sample rates")
+    raw_rate = header["sample_rate"] if has_sr else header.get("rate")
+    if type(raw_rate) is not int or not (MESH_MIN_RATE <= raw_rate <= MESH_MAX_RATE):
+        raise RuntimeError("mesh TTS returned invalid sample rate")
+    raw_engine = header.get("engine")
+    if raw_engine is None:
+        engine = locked_engine or default_engine
+    elif isinstance(raw_engine, str) and raw_engine in MESH_ALLOWED_ENGINES:
+        engine = raw_engine
+    else:
+        raise RuntimeError("mesh TTS returned unsupported engine")
+    if locked_engine is not None and engine != locked_engine:
+        raise RuntimeError("mesh TTS changed engine mid-stream")
+    raw_done = header.get("done")
+    if raw_done is not None and type(raw_done) is not bool:
+        raise RuntimeError("mesh TTS returned invalid done flag")
+    if not payload or len(payload) % 2 or len(payload) // 2 > samples_left:
+        raise RuntimeError("mesh TTS returned invalid PCM payload")
+    return engine, raw_rate, payload, True if raw_done is None else raw_done
+
+
+def mesh_tts_synthesize(state_dir, text, emit, timeout=MESH_DEFAULT_TIMEOUT_S, default_engine="Kokoro"):
+    """Request PCM s16le audio from local loopback 127.0.0.1 RM01 audio.tts_synthesize."""
+    clean_text = _validate_text(text)
+    if clean_text is None:
+        raise ValueError("invalid TTS text")
+    if default_engine not in MESH_ALLOWED_ENGINES:
+        default_engine = MESH_ALLOWED_ENGINES[0]
+    timeout_s = clamp_mesh_timeout(timeout)
+    rm = _load_remote_mesh()
+    host, port, token = rm.read_ipc_info(state_dir)
+    if host != ADDRESS:
+        raise RuntimeError("RM01 IPC only permits 127.0.0.1")
+    frame = rm.rm01_encode({
+        "op": MESH_TTS_OP,
+        "token": token,
+        "text": clean_text,
+        "format": MESH_FORMAT,
+        "timeout_ms": int(max(1, round(timeout_s * 1000))),
+    })
+    first_deadline = time.monotonic() + timeout_s
+    left = first_deadline - time.monotonic()
+    if left <= 0:
+        raise socket.timeout("mesh TTS timed out")
+    with socket.create_connection((host, port), timeout=left) as sock:
+        left = first_deadline - time.monotonic()
+        if left <= 0:
+            raise socket.timeout("mesh TTS timed out")
+        sock.settimeout(left)
+        sock.sendall(frame)
+        locked_engine = None
+        samples_left = MAX_SAMPLES
+        while samples_left > 0:
+            chunk_deadline = first_deadline if locked_engine is None else (time.monotonic() + timeout_s)
+            header, payload = _recv_rm01_frame(sock, rm, chunk_deadline)
+            engine, rate, pcm, done = _parse_mesh_tts_frame(
+                header, payload, default_engine, locked_engine, samples_left
+            )
+            locked_engine = engine
+            samples_left -= len(pcm) // 2
+            more = bool(emit(engine, rate, pcm))
+            if done or not more:
+                break
+
 
 
 def split_clauses(text):
@@ -107,10 +263,18 @@ def load_voice(kind, directory, threads, speaker, clauses=True):
 
 
 class SpeechWorker:
-    def __init__(self, voices):
+    def __init__(self, voices, mesh_state=None, mesh_timeout=MESH_DEFAULT_TIMEOUT_S):
         self.voices = tuple(voices)
         self.engines = {}
         self.lock = threading.Lock()
+        self.mesh_state = Path(mesh_state) if mesh_state is not None else None
+        self.mesh_timeout = clamp_mesh_timeout(mesh_timeout)
+
+    def _default_mesh_engine(self):
+        for name, _ in self.voices:
+            if name in MESH_ALLOWED_ENGINES:
+                return name
+        return MESH_ALLOWED_ENGINES[0]
 
     def warm(self):
         # Load the preferred usable model before any chat is received.
@@ -140,6 +304,38 @@ class SpeechWorker:
     def generate(self, text, emit):
         with self.lock:
             sent = False
+            if self.mesh_state is not None:
+                browser_gone = False
+
+                def mesh_audio(engine, rate, pcm):
+                    nonlocal sent, browser_gone
+                    sent = True
+                    try:
+                        return emit(engine, rate, pcm)
+                    except OSError:
+                        browser_gone = True
+                        raise
+
+                try:
+                    mesh_tts_synthesize(
+                        self.mesh_state,
+                        text,
+                        mesh_audio,
+                        timeout=self.mesh_timeout,
+                        default_engine=self._default_mesh_engine(),
+                    )
+                    if sent:
+                        return True
+                except OSError:
+                    if browser_gone:
+                        raise
+                    if sent:
+                        return False
+                except Exception:
+                    if browser_gone:
+                        raise
+                    if sent:
+                        return False
             for name, loader in self.voices:
                 engine = self._engine(name, loader)
                 if engine is None:
@@ -256,8 +452,8 @@ class Handler(BaseHTTPRequestHandler):
             return empty(400)
         try:
             data = json.loads(self.rfile.read(size))
-            text = data["text"].strip() if isinstance(data, dict) and isinstance(data.get("text"), str) else ""
-            if not 0 < len(text) <= MAX_TEXT or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in text):
+            text = _validate_text(data.get("text")) if isinstance(data, dict) else None
+            if text is None:
                 return empty(400)
         except (ValueError, socket.timeout):
             return empty(400)
@@ -300,7 +496,15 @@ def main():
     parser.add_argument("--threads", type=int, choices=range(1, 5), default=4)
     parser.add_argument("--whole-sentences", action="store_true",
                         help="Do not cut long sentences into clauses (slower first audio)")
+    parser.add_argument("--mesh-state", type=Path, default=None,
+                        help="Optional rigmesh state directory (ipc.json/ipc-token) for loopback audio.tts_synthesize delegation")
+    parser.add_argument("--mesh-timeout", type=float, default=MESH_DEFAULT_TIMEOUT_S,
+                        help="First-chunk timeout in seconds for mesh TTS (clamped to <= 1.5s)")
     args = parser.parse_args()
+    try:
+        mesh_timeout = clamp_mesh_timeout(args.mesh_timeout)
+    except ValueError as error:
+        parser.error(str(error))
     voices = []
     for name, path, speaker in (("Kokoro", args.kokoro, args.kokoro_speaker),
                                 ("KittenTTS", args.kitten, args.kitten_speaker)):
@@ -309,7 +513,7 @@ def main():
     if not voices:
         parser.error("Supply at least one local model pack")
     token = secrets.token_urlsafe(32)
-    speech = SpeechWorker(voices)
+    speech = SpeechWorker(voices, mesh_state=args.mesh_state, mesh_timeout=mesh_timeout)
     with LocalServer(PORT, token.encode("ascii"), speech) as server:
         print(f"Civ13 local speech on {ADDRESS}:{PORT}. Pairing code (keep private): {token}", flush=True)
         # Hold admission during prewarm: chat can use system speech until ready.
