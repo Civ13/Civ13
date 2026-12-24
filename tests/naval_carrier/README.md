@@ -586,6 +586,7 @@ cargo, and leaves the blocking item where it was.
 - **Records:** unknown types, a repeated tile and an overfull stack are refused; a crew payload with her decodes, one with a bad ship does not, and a long payload without a ship is refused.
 - **Leaving:** stripped, nothing of her is left and the water is open sea again; planks floating beside her stay.
 - **Arriving:** an anchorage is found off a chosen edge (past the sand to deep water); she is built named, at anchor, 12 tiles bow east, with the mast rigged, the crate holding exactly 20 planks and the crowbar where it lay; she is not built twice on the same water; a crew member of her voyage comes aboard, and another voyage's carrier builds her own ship.
+- **Refused without a reason:** a hole in her hull and a floor lifted from her edge are named with their places, marked and explained before she sets out, and mended she crosses; 70 things on one deck tile with 40 on one below deck, quote marks in her name and a hull 35 tiles long all pass the arrival check and are built again; a part of a coin is named as what must go ashore; anything else the check refuses says what and where.
 
 ## Ships as cargo carriers (`cargo_probe.dm`)
 

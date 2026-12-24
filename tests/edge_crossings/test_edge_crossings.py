@@ -270,11 +270,11 @@ class SeaEdgeTests(unittest.TestCase):
 
     def test_big_maps_cross_and_bad_records_never_strip(self):
         crossing = (ROOT / 'code/modules/naval/ship_crossing.dm').read_text(encoding='utf-8')
-        ok = crossing.split('/proc/sea_crossing_record_ok(')[1].split('\n/proc/')[0]
+        ok = crossing.split('/proc/sea_crossing_record_fault(')[1].split('\n/proc/')[0]
         self.assertNotIn('v > 1000', ok)
         self.assertIn('v > 4096', ok)
         prepare = crossing.split('/sea_crossing/departure_prepare_party(')[1].split('\n/')[0]
-        self.assertLess(prepare.index('if (!sea_crossing_record_ok(record))'), prepare.index('lead["ship"] = record'))
+        self.assertLess(prepare.index('sea_crossing_pack_fault(record)'), prepare.index('lead["ship"] = record'))
 
     def test_ship_and_crew_stay_in_place_until_the_whole_party_is_escrowed(self):
         crossing = (ROOT / 'code/modules/naval/ship_crossing.dm').read_text(encoding='utf-8')
