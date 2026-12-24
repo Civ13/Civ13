@@ -20,10 +20,12 @@ const keys = generateKeyPairSync('ed25519'), other = generateKeyPairSync('ed2551
 const PUBLIC = keys.publicKey.export({ format: 'der', type: 'spki' }).subarray(-32).toString('hex');
 const worlds = new Set();
 let root, world, app, base, asked, answer, profileServer, profileAsked;
+const escapeHtml = text => String(text).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 const profileReply = (req, res) => {
-  profileAsked.push({ method: req.method, url: req.url, host: req.headers.host, cookie: req.headers.cookie });
+  profileAsked.push({ method: req.method, url: req.url, host: req.headers.host, cookie: req.headers.cookie,
+    language: req.headers['accept-language'], connection: req.headers.connection });
   if (req.url.startsWith('/profile/assets/')) { res.writeHead(200, { 'Content-Type': 'text/css; charset=UTF-8', 'Cache-Control': 'public, max-age=60' }); res.end('body{}'); return; }
-  if (/^\/(?:profile|card)(?:\/|\?|$)/.test(req.url)) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; img-src 'self'" }); res.end(`<p>${req.url}</p>`); return; }
+  if (/^\/(?:profile|card)(?:\/|\?|$)/.test(req.url)) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; img-src 'self'" }); res.end(`<p>${escapeHtml(req.url)}</p>`); return; }
   res.writeHead(404); res.end();
 };
 
@@ -545,7 +547,7 @@ test('player records and their assets are passed through from civ13.com under th
   assert.equal(page.headers.get('content-security-policy'), "default-src 'none'; img-src 'self'");
   assert.match(await page.text(), /\/profile\/valzargaming\?x=1/);
   assert.equal(profileAsked[0].cookie, undefined);
-  assert.deepEqual(profileAsked[0], { method: 'GET', url: '/profile/valzargaming?x=1', host: `127.0.0.1:${profileServer.address().port}`, cookie: undefined });
+  assert.deepEqual(profileAsked[0], { method: 'GET', url: '/profile/valzargaming?x=1', host: `127.0.0.1:${profileServer.address().port}`, cookie: undefined, language: '*', connection: 'keep-alive' });
   const css = await fetch(`${base}/profile/assets/site.css?v=1`);
   assert.equal(css.status, 200);
   assert.equal(css.headers.get('content-type'), 'text/css; charset=UTF-8');
@@ -558,6 +560,18 @@ test('player records and their assets are passed through from civ13.com under th
   assert.equal(root.status, 405);
   assert.equal((await fetch(`${base}/profilex/valzargaming`)).status, 404);
   assert.equal(profileAsked.length, 3);
+  assert.equal((await fetch(`${base}/profile/%2e%2e/admin`)).status, 404);
+  assert.equal(profileAsked.length, 3);
+  const raw = await new Promise((resolve, reject) => {
+    const request = http.request(`${base}/profile/valzargaming`, { headers: {
+      'Accept-Language': 'fr', 'Connection': 'accept-language, x-hop', 'X-Hop': 'secret'
+    } }, response => { response.resume(); response.on('end', () => resolve(response.statusCode)); });
+    request.on('error', reject);
+    request.end();
+  });
+  assert.equal(raw, 200);
+  assert.equal(profileAsked[3].language, undefined);
+  assert.equal(profileAsked[3].connection, 'keep-alive');
 });
 
 test('the dark is drawn as strong as the land says, once it tells the time of day', async () => {

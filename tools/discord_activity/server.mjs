@@ -336,16 +336,40 @@ export async function createApp(raw, { game, profileOrigin = PROFILE_ORIGIN } = 
     res.end(bytes);
   };
 
+  const nominated = headers => new Set(
+    (Array.isArray(headers.connection) ? headers.connection : [headers.connection ?? ''])
+      .flatMap(value => String(value).split(','))
+      .map(name => name.trim().toLowerCase())
+      .filter(Boolean));
+
+  const profilePath = pathname => {
+    const parts = [];
+    for (const part of pathname.split('/')) {
+      let decoded;
+      try { decoded = decodeURIComponent(part); } catch { return null; }
+      if (decoded === '.' || decoded === '..') return null;
+      parts.push(encodeURIComponent(decoded));
+    }
+    const safe = parts.join('/');
+    return PROFILE_PATHS.test(new URL(safe, profileBase).pathname) ? safe : null;
+  };
+
   /** Public player-record pages and their assets, passed through from Civ13.com under the same paths. */
   function profileProxy(req, res, url) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(req, res, 405, { error: 'method_not_allowed' });
-    const target = new URL(url.pathname + url.search, profileBase);
+    const safePath = profilePath(url.pathname);
+    if (safePath === null) return send(req, res, 404, { error: 'not_found' });
+    const query = [...url.searchParams].map(([key, value]) =>
+      `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join('&');
+    const target = new URL(`${safePath}${query ? `?${query}` : ''}`, profileBase);
     const headers = { host: target.host };
-    for (const name of PROFILE_ASK) if (typeof req.headers[name] === 'string') headers[name] = req.headers[name];
+    const skipAsk = nominated(req.headers);
+    for (const name of PROFILE_ASK) if (!skipAsk.has(name) && typeof req.headers[name] === 'string') headers[name] = req.headers[name];
     const client = target.protocol === 'https:' ? https : http;
     const upstream = client.request(target, { method: req.method, headers, timeout: 15000 }, answer => {
       const out = {};
-      for (const name of PROFILE_GIVE) if (answer.headers[name] !== undefined) out[name] = answer.headers[name];
+      const skipGive = nominated(answer.headers);
+      for (const name of PROFILE_GIVE) if (!skipGive.has(name) && answer.headers[name] !== undefined) out[name] = answer.headers[name];
       if (typeof out.location === 'string' && out.location.startsWith(profileBase + '/')) out.location = out.location.slice(profileBase.length);
       answer.on('error', () => res.destroy());
       res.writeHead(answer.statusCode ?? 502, out);
