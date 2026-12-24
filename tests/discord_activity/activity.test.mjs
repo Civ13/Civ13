@@ -561,6 +561,7 @@ test('player records and their assets are passed through from civ13.com under th
   assert.equal((await fetch(`${base}/profilex/valzargaming`)).status, 404);
   assert.equal(profileAsked.length, 3);
   assert.equal((await fetch(`${base}/profile/%2e%2e/admin`)).status, 404);
+  assert.equal((await fetch(`${base}/profile/%zz`)).status, 404);
   assert.equal(profileAsked.length, 3);
   const raw = await new Promise((resolve, reject) => {
     const request = http.request(`${base}/profile/valzargaming`, { headers: {
