@@ -214,9 +214,19 @@ class ReviewRegressionTests(unittest.TestCase):
                 def kill(self):
                     return self._proc.kill()
 
-            with log.open('w', encoding='utf-8') as handle, mock.patch.object(offline_ci.subprocess, 'Popen', InterruptingPopen):
+            first = True
+
+            def popen_factory(*args, **kwargs):
+                nonlocal first
+                if first:
+                    first = False
+                    return InterruptingPopen(*args, **kwargs)
+                return real_popen(*args, **kwargs)
+
+            with log.open('w', encoding='utf-8') as handle, mock.patch.object(offline_ci.subprocess, 'Popen', popen_factory):
                 with self.assertRaises(KeyboardInterrupt):
                     offline_ci._run_with_tree_timeout([sys.executable, '-c', parent_code], tmp, handle, os.environ.copy(), 5)
+                offline_ci.subprocess.run([sys.executable, '-c', 'pass'], capture_output=True, check=True)
             time.sleep(0.7)
             self.assertFalse(marker.exists(), 'descendant process kept running after KeyboardInterrupt')
 

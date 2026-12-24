@@ -8250,6 +8250,10 @@ class MultiHostTests(unittest.TestCase):
         self.assertEqual(4, res['written'])
         self.assertEqual('alice = Host\n', (dst_root / 'front-door' / 'SQL' / 'admins.txt').read_text(encoding='utf-8'))
         self.assertFalse((dst_root / 'front-door' / 'SQL' / 'config.local.txt').exists())
+        if os.name != 'nt':
+            self.assertEqual(0o640, (dst_root / 'front-door' / 'SQL' / 'verified-access.json').stat().st_mode & 0o777)
+            self.assertEqual(0o640, (dst_root / 'front-door' / 'SQL' / 'admins.txt').stat().st_mode & 0o777)
+            self.assertEqual(0o640, (dst_root / 'shared-records' / 'notes.txt').stat().st_mode & 0o777)
 
         # Full-bundle revision downgrade refuses BEFORE writing records or admins.txt.
         va_v1 = json.dumps({'schema': 1, 'group': 'earth', 'revision': 1, 'approved': '\n', 'whitelist': '\n'}).encode('utf-8')
@@ -8326,6 +8330,8 @@ class MultiHostTests(unittest.TestCase):
         self.assertNotIn('note-v1', buf.getvalue())
         self.assertNotIn('WEBHOOK_KEY', buf.getvalue())
         self.assertEqual(4, json.loads(buf.getvalue().splitlines()[-1])['files'])
+        if os.name != 'nt':
+            self.assertEqual(0o600, bundle_path.stat().st_mode & 0o777)
 
         buf2 = io.StringIO()
         with redirect_stdout(buf2):
