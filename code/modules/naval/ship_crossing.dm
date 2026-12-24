@@ -26,6 +26,14 @@
 #define SEA_CROSSING_ANCHOR_DEPTH 60
 // Animals, bodies and structures on her deck.
 #define SEA_CROSSING_CARGO_MAX 40
+// Entries for one tile: all her loose things may lie on one tile, each
+// followed by a storey mark below deck, beside the hull's own parts.
+#define SEA_CROSSING_TILE_ENTRIES_MAX 1000
+// A name is typed in 40 letters, and a quote mark in it is saved as up to 6.
+#define SEA_CROSSING_NAME_MAX 240
+#define SEA_CROSSING_PAPERS_MAX 32768
+// Tiles from her tiller to any tile of hers: a hull of 200 tiles may be one long line.
+#define SEA_CROSSING_OFFSET_MAX (BUILT_HULL_MAX_TILES - 1)
 // Deciseconds a hold outlives its deadline while a crossing is still busy with
 // it, so a crossing that never came back cannot keep her bound for ever.
 #define SEA_CROSSING_HOLD_GRACE 600
@@ -101,9 +109,9 @@
 	if (crew.len != ready.len || length(crew - ready))
 		return "The crew changed. Set out again when everyone is ready."
 	var/list/record = packed["record"]
-	if (!sea_crossing_record_ok(record))
-		log_game("Sea crossing: the [record["name"]] made a record that does not pass its own check at [x],[y],[z]; she stays.")
-		return "She cannot be made ready for the crossing here. Ask an admin."
+	var/fault = sea_crossing_pack_fault(record)
+	if (fault)
+		return fault
 	lead["ship"] = record
 	if (agent_order)
 		var/why = agent_order.refusal()
@@ -395,6 +403,8 @@
 	var/list/above = B.upper_cells(deck)
 	var/list/atop = B.top_cells(above)
 	// Cars, trucks and light planes parked on her deck go whole (ship_crossing_cargo.dm).
+	// Her deck tiles with no floor left on them.
+	var/list/holes = list()
 	var/list/vehicles = sea_crossing_pack_vehicles(deck + lower + above + atop, deck, get_turf(tiller))
 	if (istext(vehicles))
 		return "She cannot cross yet: [vehicles]."
@@ -409,7 +419,10 @@
 		var/turf/T = deck[i]
 		if (!T)
 			return "Part of her lies off the map."
-		tiles += list(list(O[1], O[2], sea_crossing_pack_tile(T, tiller, S)))
+		var/list/packed_tile = sea_crossing_pack_tile(T, tiller, S)
+		if (!sea_crossing_entries_floored(packed_tile))
+			holes += T
+		tiles += list(list(O[1], O[2], packed_tile))
 		var/turf/L = lower[i]
 		if (L)
 			hold += list(list(O[1], O[2], sea_crossing_pack_tile(L, tiller, S)))
@@ -424,12 +437,25 @@
 	if (refused.len)
 		sea_crossing_mark(S["blocking"])
 		return "Put these ashore first, they cannot make the crossing (arrows on deck mark them): [english_list(refused.len > 8 ? refused.Copy(1, 9) + list("and more") : refused)]."
+	// The far shore builds her from her floors, so a holed hull is mended first.
+	if (holes.len)
+		sea_crossing_mark(holes)
+		var/list/places = list()
+		for (var/turf/T in holes)
+			if (places.len >= 8)
+				places += "and more"
+				break
+			places += "[T.x], [T.y]"
+		return "A floor is missing from her hull at [jointext(places, "; ")] (an arrow marks each place). To patch one, stand on the deck beside it with a hammer in one hand and use wood on the open water. If you took a floor off her edge, you can drop anchor and refit the hull at the tiller instead."
 	if (S["items"] > SEA_CROSSING_ITEMS_MAX)
 		return "She carries too much loose cargo to cross. Stow it in chests or put some ashore."
 	if (S["cargo"] > SEA_CROSSING_CARGO_MAX)
 		return "She carries too many animals, bodies, carts and fittings to cross. Put some ashore."
-	var/list/record = list("v" = 1, "name" = B.hull_name, "dir" = B.dir, "from" = list(B.px, B.py, B.z),
+	var/list/record = list("v" = 1, "name" = copytext("[B.hull_name]", 1, SEA_CROSSING_NAME_MAX + 1), "dir" = B.dir, "from" = list(B.px, B.py, B.z),
 		"papers" = (C.register && C.register.party) ? C.register.register_state() : "", "tiles" = tiles, "helm" = "[tiller.type]")
+	// Her row in the record of the faction she was built for (faction_vehicles.dm).
+	if (tiller.faction_ship_id)
+		record["faction_ship"] = tiller.faction_ship_id
 	var/obj/item/weapon/cartography_map/chart = tiller.sea_chart()
 	if (chart)
 		var/list/chart_record = list("name" = chart.name, "routes" = chart.sea_routes)
@@ -555,7 +581,8 @@
 				blocking |= SL
 				continue
 			// How her sail is carried and whether it is torn go with her (hull_rigging.dm).
-			entries += list(list("s", "[SL.type]", SL.dir, SL.sails ? 1 : 0, SL.broken ? 1 : 0, SL.canvas, SL.torn ? 1 : 0, round(SL.chafe, 0.01)))
+			// A nest built on a plain mast crosses as a mast with one.
+			entries += list(list("s", "[SL.crows_nest ? /obj/structure/vehicleparts/movement/sail/crows_nest : SL.type]", SL.dir, SL.sails ? 1 : 0, SL.broken ? 1 : 0, SL.canvas, SL.torn ? 1 : 0, round(SL.chafe, 0.01)))
 			continue
 		if (sea_crossing_bench_ok(M.type))
 			entries += list(list("o", "[M.type]", M.dir))
@@ -638,9 +665,9 @@
 // Points an arrow over each thing that stops a crossing, for a few seconds,
 // as a player points (Point To). At most once every few seconds per tile.
 var/global/list/sea_crossing_marked = list()
-/// Briefly marks each blocking object on deck so the crew can find what cannot cross.
+/// Briefly marks each blocking object or tile on deck so the crew can find what cannot cross.
 /proc/sea_crossing_mark(list/blocking)
-	for (var/atom/movable/M in blocking)
+	for (var/atom/M in blocking)
 		var/turf/T = get_turf(M)
 		if (!T || world.time < sea_crossing_marked[T])
 			continue
@@ -664,81 +691,118 @@ var/global/list/sea_crossing_marked = list()
 	var/list/packed = sea_crossing_pack(tiller)
 	if (istext(packed))
 		return packed
-	return round(100 * length(json_encode(packed["record"])) / SEA_CROSSING_RECORD_MAX)
+	return sea_crossing_pack_fault(packed["record"]) || round(100 * length(json_encode(packed["record"])) / SEA_CROSSING_RECORD_MAX)
+
+// Packing names everything it knows must stay, so a record that fails the far
+// shore's check is a fault in the packing. The crew and the log are both told
+// which part failed: one message for every cause left nothing to go on
+// (live report 2026-12-23, a boat that could not leave Gaia).
+/// Returns what to tell the crew when freshly packed record R fails the arrival check, logging it, or null.
+/proc/sea_crossing_pack_fault(list/R)
+	var/fault = sea_crossing_record_fault(R)
+	if (!fault)
+		return null
+	var/list/from = R["from"]
+	log_game("Sea crossing: the [R["name"]] made a record that does not pass its own check at [islist(from) ? jointext(from, ",") : "no place"]: [fault]; she stays.")
+	return "She cannot be made ready for the crossing: [fault]. Tell an admin."
 
 // TRUE when a record could be built: types, numbers and items all as packing makes them.
 /// Returns TRUE when R is a valid saved ship record.
 /proc/sea_crossing_record_ok(list/R)
-	if (!islist(R) || !(R["v"] in list(1, 2)) || !istext(R["name"]) || length(R["name"]) > 40 || !(R["dir"] in cardinal))
-		return FALSE
-	if (!istext(R["papers"]) || length(R["papers"]) > 4000)
-		return FALSE
+	return isnull(sea_crossing_record_fault(R))
+
+/// Returns which part of ship record R could not be built, in words, or null when all of it could.
+/proc/sea_crossing_record_fault(list/R)
+	if (!islist(R) || !(R["v"] in list(1, 2)))
+		return "her record is not a ship's record"
+	if (!istext(R["name"]) || length(R["name"]) > SEA_CROSSING_NAME_MAX)
+		return "her name is too long"
+	if (!(R["dir"] in cardinal))
+		return "she must head north, east, south or west"
+	if (!istext(R["papers"]) || length(R["papers"]) > SEA_CROSSING_PAPERS_MAX)
+		return "her ship's papers are too long"
 	if (!isnull(R["sea_chart"]) && !sea_chart_record_valid(R["sea_chart"]))
-		return FALSE
+		return "the chart in her station cannot travel"
 	if (!isnull(R["helm"]) && (!istext(R["helm"]) || !sea_crossing_helm_ok(text2path(R["helm"]))))
-		return FALSE
+		return "her tiller is not one that can travel"
+	if (!isnull(R["faction_ship"]) && (!istext(R["faction_ship"]) || length(R["faction_ship"]) > 64))
+		return "her faction's ship record is not readable"
 	var/list/from = R["from"]
 	if (!islist(from) || from.len != 3)
-		return FALSE
+		return "her place on the map is not readable"
 	for (var/v in from)
 		// Coordinates, not sizes: the Americas maps run past 1000 tiles.
 		if (!isnum(v) || v < 1 || v > 4096 || v != round(v))
-			return FALSE
+			return "her place on the map is not readable"
 	var/list/tiles = R["tiles"]
 	if (!islist(tiles) || !tiles.len || tiles.len > BUILT_HULL_MAX_TILES)
-		return FALSE
+		return "her hull has too many tiles, or none"
 	if (!isnull(R["ledger"]) && !sea_crossing_ledger_ok(R["ledger"], tiles.len))
-		return FALSE
+		return "the state of her bilge and hull is not readable"
 	// counts: items, animals and structures, and whether her pivot is there.
 	var/list/counts = list(0, 0, FALSE)
-	var/list/seen = sea_crossing_tiles_ok(tiles, counts)
+	// The first tile that failed, for the crew.
+	var/list/why = list()
+	var/list/seen = sea_crossing_tiles_ok(tiles, counts, TRUE, why)
 	if (!seen)
-		return FALSE
+		return sea_crossing_tile_fault_text("deck", why, from)
 	// Her hold lies only under her own deck, one tile under each at most.
 	if (!isnull(R["hold"]))
 		var/list/hold = R["hold"]
 		if (!islist(hold) || !hold.len || hold.len > tiles.len || tiles.len + hold.len > BUILT_HULL_MAX_DECK_TILES)
-			return FALSE
-		var/list/below = sea_crossing_tiles_ok(hold, counts)
+			return "her hold has too many tiles"
+		var/list/below = sea_crossing_tiles_ok(hold, counts, TRUE, why)
 		if (!below)
-			return FALSE
+			return sea_crossing_tile_fault_text("hold", why, from)
 		for (var/key in below)
 			if (!seen[key])
-				return FALSE
+				return "her hold runs out past her deck"
 	// Her upper deck stands only over her own deck, and may be a ladder's top
 	// with no floor.
 	if (!isnull(R["upper"]))
 		var/list/upper = R["upper"]
 		var/list/hold_tiles = islist(R["hold"]) ? R["hold"] : list()
 		if (!islist(upper) || !upper.len || upper.len > tiles.len || tiles.len + hold_tiles.len + upper.len > BUILT_HULL_MAX_DECK_TILES)
-			return FALSE
-		var/list/up = sea_crossing_tiles_ok(upper, counts, FALSE)
+			return "her upper deck has too many tiles"
+		var/list/up = sea_crossing_tiles_ok(upper, counts, FALSE, why)
 		if (!up)
-			return FALSE
+			return sea_crossing_tile_fault_text("upper deck", why, from)
 		for (var/key in up)
 			if (!seen[key])
-				return FALSE
+				return "her upper deck runs out past her hull"
 		// Her second deck above stands only over her upper deck.
 		if (!isnull(R["top"]))
 			var/list/top = R["top"]
 			if (!islist(top) || !top.len || top.len > upper.len || tiles.len + hold_tiles.len + upper.len + top.len > BUILT_HULL_MAX_DECK_TILES)
-				return FALSE
-			var/list/high = sea_crossing_tiles_ok(top, counts, FALSE)
+				return "her second deck above has too many tiles"
+			var/list/high = sea_crossing_tiles_ok(top, counts, FALSE, why)
 			if (!high)
-				return FALSE
+				return sea_crossing_tile_fault_text("second deck above", why, from)
 			for (var/key in high)
 				if (!up[key])
-					return FALSE
+					return "her second deck above runs out past her upper deck"
 	else if (!isnull(R["top"]))
-		return FALSE
-	if (!sea_crossing_vehicles_ok(R) || !voyage_plan_ok(R["plan"]))
-		return FALSE
+		return "her second deck above has no upper deck under it"
+	if (!sea_crossing_vehicles_ok(R))
+		return "a vehicle on her deck cannot be carried"
+	if (!voyage_plan_ok(R["plan"]))
+		return "her voyage plan is not readable; drop it at the tiller"
 	if (R["v"] == 2 ? !sea_wiring_valid(R) : !isnull(R["wiring"]))
-		return FALSE
-	var/has_pivot = counts[3]
-	var/items = counts[1]
-	var/cargo = counts[2]
-	return has_pivot && items <= SEA_CROSSING_ITEMS_MAX && cargo <= SEA_CROSSING_CARGO_MAX
+		return "her wiring cannot be carried"
+	if (!counts[3])
+		return "her tiller stands off her deck"
+	if (counts[1] > SEA_CROSSING_ITEMS_MAX)
+		return "she carries too much loose cargo"
+	if (counts[2] > SEA_CROSSING_CARGO_MAX)
+		return "she carries too many animals, bodies, carts and fittings"
+	return null
+
+// why is what sea_crossing_tiles_ok() found: list(what, dx, dy) or list(what).
+/// Returns the words for a tile that failed the check on the named deck of a ship whose tiller stands at from.
+/proc/sea_crossing_tile_fault_text(deck, list/why, list/from)
+	if (!why.len)
+		return "her [deck] is not readable"
+	return "[why[1]] on her [deck][why.len >= 3 ? " at [from[1] + why[2]], [from[2] + why[3]]" : ""]"
 
 // Version 1 ledgers used only scalar fields. The only nested field is the
 // compartment water map, keyed by a one-based index in the wire deck order.
@@ -784,97 +848,138 @@ var/global/list/sea_crossing_marked = list()
 // or null when any tile is not well formed. counts gathers items, animals and
 // structures, and whether the pivot was seen: list(items, cargo, pivot).
 // floored: every tile has a floor; a tile of her upper deck may be only the
-// top of a ladder.
+// top of a ladder. why, when given, is filled with list(what, dx, dy) for the
+// first tile that failed.
 /// Validates the tile entries of a ship record and returns counts, or null when invalid.
-/proc/sea_crossing_tiles_ok(list/tiles, list/counts, floored = TRUE)
+/proc/sea_crossing_tiles_ok(list/tiles, list/counts, floored = TRUE, list/why = null)
 	var/list/seen = list()
 	var/has_pivot = FALSE
-	var/items = 0
-	var/cargo = 0
+	// Items, animals and structures, and the floors of the tile in hand.
+	var/list/tally = list(0, 0, 0)
+	if (!why)
+		why = list()
+	why.Cut()
 	for (var/list/tile in tiles)
-		if (!islist(tile) || tile.len != 3 || !isnum(tile[1]) || !isnum(tile[2]) || abs(tile[1]) > 30 || abs(tile[2]) > 30 || tile[1] != round(tile[1]) || tile[2] != round(tile[2]))
+		if (!islist(tile) || tile.len != 3 || !isnum(tile[1]) || !isnum(tile[2]) || abs(tile[1]) > SEA_CROSSING_OFFSET_MAX || abs(tile[2]) > SEA_CROSSING_OFFSET_MAX || tile[1] != round(tile[1]) || tile[2] != round(tile[2]))
+			why += "a tile too far from her tiller"
 			return null
 		var/key = "[tile[1]],[tile[2]]"
 		if (seen[key])
+			why += list("a tile counted twice", tile[1], tile[2])
 			return null
 		seen[key] = TRUE
 		if (!tile[1] && !tile[2])
 			has_pivot = TRUE
 		var/list/entries = tile[3]
-		if (!islist(entries) || entries.len > 64)
+		if (!islist(entries) || entries.len > SEA_CROSSING_TILE_ENTRIES_MAX)
+			why += list("too many things on one tile", tile[1], tile[2])
 			return null
-		var/floors = 0
+		tally[3] = 0
 		for (var/list/E in entries)
-			if (!islist(E) || !E.len)
+			if (!sea_crossing_entry_ok(E, tally))
+				why += list(sea_crossing_entry_name(E), tile[1], tile[2])
 				return null
-			switch (E[1])
-				if ("c", "f")
-					if (E.len != 4 || !sea_crossing_cover_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)) || !isnum(E[4]) || E[4] < 0 || E[4] > 1000000)
-						return null
-					floors++
-				if ("u")
-					if (E.len != 3 || !sea_crossing_roof_ok(text2path(E[2])) || !isnum(E[3]) || E[3] < 0 || E[3] > 100000)
-						return null
-				if ("s")
-					// 5: before canvas and tears; 7: with them; 8: with her rigging's chafe (hull_rigging.dm).
-					if ((E.len != 5 && E.len != 7 && E.len != 8) || !sea_crossing_sail_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)) || !(E[4] in list(0, 1)) || !(E[5] in list(0, 1)))
-						return null
-					if (E.len >= 7 && (!(E[6] in list(0, 1, 2)) || !(E[7] in list(0, 1))))
-						return null
-					if (E.len == 8 && (!isnum(E[8]) || isnan(E[8]) || E[8] < 0 || E[8] > 1))
-						return null
-				if ("o")
-					if (E.len != 3 || !sea_crossing_bench_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)))
-						return null
-				if ("r")
-					if (E.len != 3 || !sea_crossing_rail_ok(text2path(E[2])) || !(E[3] in cardinal))
-						return null
-				if ("a")
-					if (E.len != 2 || !sea_crossing_armour_ok(text2path(E[2])))
-						return null
-				if ("k")
-					if ((E.len != 4 && E.len != 5) || (E.len == 5 && !islist(E[5])) || !sea_crossing_closet_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)) || !islist(E[4]) || length(E[4]) > SEA_CROSSING_CHEST_ITEMS_MAX)
-						return null
-					for (var/list/I in E[4])
-						if (!islist(I) || I.len != 2 || !istext(I[1]) || !isnum(I[2]) || !region_travel_worn_valid(I[1], I[2]))
-							return null
-						items++
-				if ("i", "j")
-					if (E.len != 3 || !istext(E[2]) || !isnum(E[3]) || !region_travel_worn_valid(E[2], E[3]))
-						return null
-					items++
-				if ("d")
-					if ((E.len != 3 && E.len != 4) || !sea_crossing_below_deck_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)))
-						return null
-					if (E.len == 4 && !(E[4] in list(1, 2, 3)))
-						return null
-				if ("y")
-					if (E.len != 2 || !storey_hide_level(E[2]))
-						return null
-				if ("g")
-					if (!sea_crossing_cargo_valid(E))
-						return null
-					cargo++
-				if ("b")
-					if (!sea_crossing_body_valid(E))
-						return null
-					cargo++
-				if ("l")
-					if (E.len != 3 || !sea_crossing_ladder_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)))
-						return null
-				if ("e")
-					if (!sea_crossing_engine_valid(E))
-						return null
-					cargo++
-				else
-					return null
-		if (!floors && floored)
+		if (!tally[3] && floored)
+			why += list("a missing floor", tile[1], tile[2])
 			return null
-	counts[1] += items
-	counts[2] += cargo
+	counts[1] += tally[1]
+	counts[2] += tally[2]
 	if (has_pivot)
 		counts[3] = TRUE
 	return seen
+
+/// Returns TRUE when the packed entries of a tile hold a floor.
+/proc/sea_crossing_entries_floored(list/entries)
+	for (var/list/E in entries)
+		if (E[1] == "c" || E[1] == "f")
+			return TRUE
+	return FALSE
+
+/// Returns the name of what entry E of a ship record stands for.
+/proc/sea_crossing_entry_name(list/E)
+	if (!islist(E) || E.len < 2)
+		return "something unreadable"
+	if (E[1] == "b")
+		return "a body"
+	if (E[1] == "y")
+		return "something on a storey out of reach"
+	var/kind = istext(E[2]) ? E[2] : ""
+	var/atom/path = text2path(kind)
+	if (!path && (E[1] in list("g", "e", "i", "j")))
+		var/list/record = region_travel_generic_record(kind, TRUE)
+		path = record ? text2path(record["t"]) : null
+	if (ispath(path, /atom))
+		return "[initial(path.name)]"
+	// A stack or a tool by its kind, without the record that follows it.
+	return length(kind) ? html_encode(copytext(kind, 1, 40)) : "something unreadable"
+
+// tally: list(items, animals and structures, floors), added to as E is read.
+/// Returns TRUE when E is a well formed entry of a ship record's tile.
+/proc/sea_crossing_entry_ok(list/E, list/tally)
+	if (!islist(E) || !E.len)
+		return FALSE
+	switch (E[1])
+		if ("c", "f")
+			if (E.len != 4 || !sea_crossing_cover_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)) || !isnum(E[4]) || E[4] < 0 || E[4] > 1000000)
+				return FALSE
+			tally[3]++
+		if ("u")
+			if (E.len != 3 || !sea_crossing_roof_ok(text2path(E[2])) || !isnum(E[3]) || E[3] < 0 || E[3] > 100000)
+				return FALSE
+		if ("s")
+			// 5: before canvas and tears; 7: with them; 8: with her rigging's chafe (hull_rigging.dm).
+			if ((E.len != 5 && E.len != 7 && E.len != 8) || !sea_crossing_sail_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)) || !(E[4] in list(0, 1)) || !(E[5] in list(0, 1)))
+				return FALSE
+			if (E.len >= 7 && (!(E[6] in list(0, 1, 2)) || !(E[7] in list(0, 1))))
+				return FALSE
+			if (E.len == 8 && (!isnum(E[8]) || isnan(E[8]) || E[8] < 0 || E[8] > 1))
+				return FALSE
+		if ("o")
+			if (E.len != 3 || !sea_crossing_bench_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)))
+				return FALSE
+		if ("r")
+			if (E.len != 3 || !sea_crossing_rail_ok(text2path(E[2])) || !(E[3] in cardinal))
+				return FALSE
+		if ("a")
+			if (E.len != 2 || !sea_crossing_armour_ok(text2path(E[2])))
+				return FALSE
+		if ("k")
+			if ((E.len != 4 && E.len != 5) || (E.len == 5 && !islist(E[5])) || !sea_crossing_closet_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)) || !islist(E[4]) || length(E[4]) > SEA_CROSSING_CHEST_ITEMS_MAX)
+				return FALSE
+			for (var/list/I in E[4])
+				if (!islist(I) || I.len != 2 || !istext(I[1]) || !isnum(I[2]) || !region_travel_worn_valid(I[1], I[2]))
+					return FALSE
+				tally[1]++
+		if ("i", "j")
+			if (E.len != 3 || !istext(E[2]) || !isnum(E[3]) || !region_travel_worn_valid(E[2], E[3]))
+				return FALSE
+			tally[1]++
+		if ("d")
+			if ((E.len != 3 && E.len != 4) || !sea_crossing_below_deck_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)))
+				return FALSE
+			if (E.len == 4 && !(E[4] in list(1, 2, 3)))
+				return FALSE
+		if ("y")
+			if (E.len != 2 || !storey_hide_level(E[2]))
+				return FALSE
+		if ("g")
+			if (!sea_crossing_cargo_valid(E))
+				return FALSE
+			tally[2]++
+		if ("b")
+			if (!sea_crossing_body_valid(E))
+				return FALSE
+			tally[2]++
+		if ("l")
+			if (E.len != 3 || !sea_crossing_ladder_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)))
+				return FALSE
+		if ("e")
+			if (!sea_crossing_engine_valid(E))
+				return FALSE
+			tally[2]++
+		else
+			return FALSE
+	return TRUE
 
 // Builds a ship from record R with her tiller at pivot. Returns the tiller,
 // or null (nothing is left half built: a failed commission strips her again).
@@ -1051,6 +1156,7 @@ var/global/list/sea_crossing_marked = list()
 	sea_chart_restore(R["sea_chart"], tiller)
 	tiller.craft.anchored = TRUE
 	tiller.crossing_voyage = voyage
+	tiller.faction_ship_id = R["faction_ship"]
 	if (voyage)
 		sea_crossing_tillers |= tiller
 	if (length(R["papers"]))
@@ -1761,7 +1867,7 @@ var/global/list/sea_crossing_marked = list()
 	return "Nobody could make the crossing."
 
 /obj/structure/hull_tiller/proc/crossing_player_present(mob/living/human/H)
-	return !!H.client
+	return !!H.client || away_sailor(H) // faction_away_sailing.dm
 
 // ---------------------------------------------------------------- arriving
 
@@ -1915,4 +2021,8 @@ var/global/list/sea_crossing_tillers = list()
 #undef SEA_CROSSING_CHEST_ITEMS_MAX
 #undef SEA_CROSSING_ANCHOR_DEPTH
 #undef SEA_CROSSING_CARGO_MAX
+#undef SEA_CROSSING_TILE_ENTRIES_MAX
+#undef SEA_CROSSING_NAME_MAX
+#undef SEA_CROSSING_PAPERS_MAX
+#undef SEA_CROSSING_OFFSET_MAX
 #undef SEA_CROSSING_HOLD_GRACE

@@ -130,6 +130,8 @@
 
 	if (!can_open())
 		return FALSE
+	if (ground_stock)
+		ground_open()
 
 	// Opened through the storage window, things stay inside (closet_storage.dm).
 	if (keep_items)

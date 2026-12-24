@@ -296,10 +296,10 @@
 		if (!faction_stockpile_stored_at(faction, I.loc, storey) && faction_stockpile_wanted(rows, I, storey, I.z))
 			faction_stockpile_count_item(I, .)
 
-/// TRUE when a stockpile among rows, on z and storey, takes I.
+/// TRUE when a stockpile among rows, on z and storey (null: any storey), takes I.
 /proc/faction_stockpile_wanted(list/rows, obj/item/I, storey, z)
 	for (var/list/row in rows)
-		if (row["z"] == z && row["storey"] == storey && faction_stockpile_takes(row["kind"], I))
+		if (row["z"] == z && (isnull(storey) || row["storey"] == storey) && faction_stockpile_takes(row["kind"], I))
 			return TRUE
 	return FALSE
 

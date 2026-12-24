@@ -88,7 +88,7 @@
 		return FALSE
 	turned_out_seat = buckled
 	if (isnull(turned_out_old_layer))
-		turned_out_old_layer = layer
+		turned_out_old_layer = creature_depth_true_layer(src)
 	draw_at_layer(TURN_OUT_LAYER)
 	update_fire(1) // only the upper body shows above the hatch (water_mask_state, update_icons.dm)
 	vehicle_deck_refresh_sight()

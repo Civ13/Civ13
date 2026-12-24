@@ -248,6 +248,10 @@ var/global/gateway_probe_runtime_error = FALSE
 
 	// Character sheets: a real body's portrait is valid painting data, and a
 	// tampered one is refused.
+	// Startup hooks don't run in this fixture; the sheet's flavour text needs the pronouns.
+	for (var/gender_type in typesof(/datum/gender))
+		var/datum/gender/pronouns = new gender_type
+		gender_datums[pronouns.key] = pronouns
 	var/mob/living/human/sheet_body = new(locate(5, 5, 1))
 	var/list/sheet = sheet_body.character_summary_body(1)
 	var/list/sheet_portrait = sheet["portrait"]
@@ -665,7 +669,9 @@ var/global/gateway_probe_runtime_error = FALSE
 	world.maxz = 2
 	for (var/turf/T in block(locate(1, 1, 2), locate(world.maxx, world.maxy, 2)))
 		T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
-	map = new /obj/map_metadata/nomads/gaia(locate(1, 1, 1))
+	var/obj/map_metadata/nomads/land = new /obj/map_metadata/nomads/gaia(locate(1, 1, 1))
+	land.new_player_start_z = 2 // the fixture's ground is its second level
+	map = land
 	map.persistence = TRUE
 	job_master = new /datum/controller/occupations
 	var/datum/job/civilian/civnomad/job = new

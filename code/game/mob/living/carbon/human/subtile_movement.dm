@@ -34,10 +34,18 @@
 	// The slide human_tile_slide_queue starts at the end of this tick.
 	var/tmp/human_tile_slide_pending_time = 0
 	var/tmp/human_tile_slide_pending_flags = 0
+	// A second leg after it, from these offsets, for the rest of a step (vehicle_carry_crossed).
+	var/tmp/human_tile_slide_pending_rest = 0
+	var/tmp/human_tile_slide_pending_mid_w = 0
+	var/tmp/human_tile_slide_pending_mid_z = 0
 	// The attack lunge drawn after that slide (queue_attack_lunge).
 	var/tmp/human_tile_lunge_pending = FALSE
 	var/tmp/human_tile_lunge_x = 0
 	var/tmp/human_tile_lunge_y = 0
+	// The posture change drawn at the end of this tick (body_motion_posture_change): 1 fall, 2 lie down, 3 stand up.
+	var/tmp/body_motion_posture_kind = 0
+	var/tmp/matrix/body_motion_posture_from
+	var/tmp/matrix/body_motion_posture_to
 	// The slide drawn for what it drags (human_tile_drag_slide), by the dragged thing's ref text.
 	var/tmp/human_tile_drag_ref
 	var/tmp/human_tile_drag_start
@@ -366,6 +374,7 @@ var/global/list/human_tile_slides_pending = null
 /// Starts this body's pixel_w/pixel_z slide to 0 over time at the end of the tick, replacing one queued earlier in the tick.
 /mob/living/human/proc/human_tile_slide_queue(time)
 	human_tile_slide_pending_time = time
+	human_tile_slide_pending_rest = 0
 	human_tile_slide_pending_flags = own_step_animate_flags()
 	LAZYINITLIST(human_tile_slides_pending)
 	human_tile_slides_pending[src] = TRUE
@@ -389,8 +398,20 @@ var/global/list/human_tile_slides_pending = null
 		if (!istype(H))
 			continue
 		if (H.human_tile_slide_pending_time > 0)
-			animate(H, pixel_w = 0, pixel_z = 0, time = H.human_tile_slide_pending_time, flags = H.human_tile_slide_pending_flags)
+			if (H.human_tile_slide_pending_rest > 0)
+				animate(H, pixel_w = H.human_tile_slide_pending_mid_w, pixel_z = H.human_tile_slide_pending_mid_z, time = H.human_tile_slide_pending_time, flags = H.human_tile_slide_pending_flags)
+				animate(pixel_w = 0, pixel_z = 0, time = H.human_tile_slide_pending_rest)
+				H.human_tile_slide_pending_rest = 0
+			else
+				animate(H, pixel_w = 0, pixel_z = 0, time = H.human_tile_slide_pending_time, flags = H.human_tile_slide_pending_flags)
 			H.human_tile_slide_pending_time = 0
+		// A fall or stand-up after the slide's replace and before the lunge, which its ANIMATION_END_NOW would end (body_motion_posture_change).
+		if (H.body_motion_posture_kind)
+			var/kind = H.body_motion_posture_kind
+			H.body_motion_posture_kind = 0
+			H.body_motion_posture_draw(H.body_motion_posture_from, H.body_motion_posture_to, kind)
+			H.body_motion_posture_from = null
+			H.body_motion_posture_to = null
 		// A lunge after the slide, so the client draws it from the slide's start, not a tile ahead.
 		if (H.human_tile_lunge_pending)
 			H.human_tile_lunge_pending = FALSE
@@ -410,6 +431,8 @@ var/global/list/human_tile_slides_pending = null
 
 /world/Tick()
 	human_tile_slides_flush()
+	if (free_view_straights)
+		free_view_straight_tick()
 	..()
 
 // The lag comes in as arguments: animate() leaves its end values on the rider at once, so his pixel_w already reads 0 here.
@@ -436,6 +459,11 @@ var/global/list/human_tile_slides_pending = null
 		return
 	if (!isturf(old_loc) || !isturf(loc) || old_loc.z != z || get_dist(old_loc, loc) != 1)
 		return
+	// Carried a tile by a craft's own move (craft_rigid_cargo, rigid_move.dm): she is
+	// drawn by her shared offset, not a step, and a slide here drew her crew off the
+	// deck for a frame at each tile she crossed (all modes video, Deep Crew boat).
+	if (craft_carrying())
+		return
 	// One step reported twice (Move, then knockback_drawn after a forceMove) slid
 	// it twice: drawn a tile back for a picture (all modes video trace). A slide
 	// to this tile started this tick already draws it.
@@ -448,12 +476,68 @@ var/global/list/human_tile_slides_pending = null
 		time = puller.human_tile_walk_time
 	human_tile_step_slide((x - old_loc.x) * 32, (y - old_loc.y) * 32, time)
 
+/// Takes back over one tick the tile a vehicle carrying this body just crossed (/datum/vehicle_offset/proc/carried_crossed), keeping a step's slide.
+/mob/living/human/vehicle_carry_crossed(dx, dy)
+	if (client || !human_tile_slide_owned)
+		return
+	var/tick = world.tick_lag
+	var/lag_x = 0
+	var/lag_y = 0
+	var/left_time = 0
+	if (isnum(human_tile_slide_start) && human_tile_slide_time > 0)
+		left_time = human_tile_slide_time - slide_elapsed(human_tile_slide_start, human_tile_slide_start_tod)
+		if (left_time > 0)
+			var/left = left_time / human_tile_slide_time
+			lag_x = -human_tile_slide_dx * left
+			lag_y = -human_tile_slide_dy * left
+	pixel_w = round(lag_x - dx, 0.01)
+	pixel_z = round(lag_y - dy, 0.01)
+	human_tile_slide_queue(tick)
+	if (left_time > tick)
+		// The step goes on after the tick from where it has got to by then.
+		var/kept = 1 - tick / left_time
+		human_tile_slide_pending_mid_w = round(lag_x * kept, 0.01)
+		human_tile_slide_pending_mid_z = round(lag_y * kept, 0.01)
+		human_tile_slide_pending_rest = left_time - tick
+
 /mob/living/human/knockback_drawn(atom/old_loc)
 	human_tile_moved(old_loc)
 
 /// Returns TRUE while agent_walk_step moves this body, so it drags what it pulls (/mob/living/Move).
 /mob/living/human/pull_step_moving()
 	return human_tile_walking_step
+
+/// Draws A (lag_x, lag_y) pixels from its place and slides it there over time.
+/proc/tile_slide_draw(atom/movable/A, lag_x, lag_y, time)
+	// animate() leaves the end values on the server, so these are its own offsets.
+	var/base_w = A.pixel_w
+	var/base_z = A.pixel_z
+	A.pixel_w = base_w + round(lag_x, 0.01)
+	A.pixel_z = base_z + round(lag_y, 0.01)
+	animate(A, pixel_w = base_w, pixel_z = base_z, time = time)
+
+// Dream Seeker does not glide a whole-tile step, so a loose crate that someone
+// walked into, rammed or hit with a throw hopped a tile in one frame (all modes
+// video, 2026-12-22). People and animals slide their own shoves.
+/// Shoves AM one tile in direction and draws an object's move as a short slide. by is whoever shoves it, if anyone. Returns what step() returns.
+/proc/shove_step(atom/movable/AM, direction, mob/living/human/by)
+	var/turf/from = AM.loc
+	var/old_movement = AM.animate_movement
+	. = step(AM, direction)
+	if (!isobj(AM) || QDELETED(AM) || AM.loc == from || !isturf(from) || !isturf(AM.loc) || AM.z != from.z || AM.step_x || AM.step_y)
+		return
+	if (istype(by))
+		by.human_tile_drag_slide(AM, from, HUMAN_TILE_PUSH_SLIDE)
+	else
+		AM.animate_movement = NO_STEPS
+		tile_slide_draw(AM, (from.x - AM.x) * 32, (from.y - AM.y) * 32, HUMAN_TILE_PUSH_SLIDE + HUMAN_TILE_SLIDE_BUFFER * world.tick_lag)
+	if (old_movement != NO_STEPS)
+		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(shove_step_done), AM, old_movement), HUMAN_TILE_PUSH_SLIDE + (HUMAN_TILE_SLIDE_BUFFER + 1) * world.tick_lag)
+
+/// Gives a shoved object its own movement drawing back once its slide is over, unless someone now drags it.
+/proc/shove_step_done(atom/movable/AM, old_movement)
+	if (!QDELETED(AM) && !AM.pulledby && AM.animate_movement == NO_STEPS)
+		AM.animate_movement = old_movement
 
 // A thing dragged by a clientless walker moved a whole tile in one frame
 // (all modes video: logs, crates, barrels, sheep). The walker draws it on a
@@ -493,12 +577,7 @@ var/global/list/human_tile_slides_pending = null
 	// 11-36 px back and forth). Dream Seeker does not glide whole-tile steps
 	// anyway, so a dragged object keeps NO_STEPS.
 	dragged.animate_movement = NO_STEPS
-	// animate() leaves the end values on the server, so these are its own offsets.
-	var/base_w = dragged.pixel_w
-	var/base_z = dragged.pixel_z
-	dragged.pixel_w = base_w + round(lag_x, 0.01)
-	dragged.pixel_z = base_z + round(lag_y, 0.01)
-	animate(dragged, pixel_w = base_w, pixel_z = base_z, time = time)
+	tile_slide_draw(dragged, lag_x, lag_y, time)
 	human_tile_drag_ref = ref
 	human_tile_drag_start = world.time
 	human_tile_drag_start_tod = world.timeofday
@@ -972,15 +1051,22 @@ var/global/list/human_tile_slides_pending = null
 	dir = direction
 	var/list/start = human_subtile_snapshot()
 	human_subtile_climbing = TRUE
+	var/datum/storey_climb/by_hand/climb = down ? null : trench_climb_out(destination, 20, origin) // hand_climbs.dm
+	if (down)
+		loft_slide_claim(10) // in time for the step down
 	var/climbed = do_after(src, down ? 5 : 20, destination, needhand = FALSE)
 	human_subtile_climbing = FALSE
-	if (!climbed || !human_subtile_same(start, human_subtile_snapshot()) || !human_subtile_climb_ready())
-		return FALSE
-	if (!human_subtile_climb_open(target[1], target[2], target[3], target[4]))
+	if (!climbed || !human_subtile_same(start, human_subtile_snapshot()) || !human_subtile_climb_ready() || !human_subtile_climb_open(target[1], target[2], target[3], target[4]))
+		hand_climb_back(climb)
 		return FALSE
 	var/atom/movable/pulled = pulling
+	if (down)
+		climb = trench_step_down(destination, origin)
 	if (!trench_climb_place_offset(src, destination, target[3], target[4]))
+		hand_climb_back(climb)
 		return FALSE
+	if (climb)
+		hand_climb_on(climb)
 	if (pulled && pulling == pulled && !isliving(pulled))
 		pulled.forceMove(destination)
 	living_movement_completed()

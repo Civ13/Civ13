@@ -219,7 +219,7 @@
 // The pen route uses this factory; construction itself grants no access.
 /// Opens the paper editor for P with pen for the actor, returning the window or null.
 /proc/paper_editor_open(obj/item/weapon/paper/P, mob/actor, obj/item/weapon/pen/pen)
-	if (!P || !actor || !actor.client)
+	if (!P || !nano_viewer_present(actor))
 		return null
 	if (islist(actor.open_uis))
 		for (var/datum/nanoui/tgui/paper_editor/existing in actor.open_uis.Copy())

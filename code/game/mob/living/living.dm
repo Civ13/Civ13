@@ -177,7 +177,7 @@ default behaviour is:
 						for (var/obj/structure/window/win in storey_contents(get_step(AM,t), src))
 							now_pushing = FALSE
 							return
-					step(AM, t)
+					shove_step(AM, t, src)
 					if (ishuman(AM) && AM:grabbed_by)
 						for (var/obj/item/weapon/grab/G in AM:grabbed_by)
 							step(G:assailant, get_dir(G:assailant, AM))
@@ -828,6 +828,10 @@ default behaviour is:
 	var/atom/old_loc = loc
 	forceMove(T)
 	knockback_drawn(old_loc)
+
+/// Hook: a vehicle carrying this body crossed a tile of dx, dy pixels this tick (vehicle_offset.dm). Nothing by default.
+/mob/living/proc/vehicle_carry_crossed(dx, dy)
+	return
 
 /// Draws a knockback from old_loc; bodies that slide their steps override it.
 /mob/living/proc/knockback_drawn(atom/old_loc)

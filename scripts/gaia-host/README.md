@@ -252,7 +252,8 @@ one memory budget.
 
 A group file can name such groups itself: `also_serve`, a list of absolute paths, which
 `shard_group.py add-station` fills in for the
-[persistent station](../../docs/persistent-station.md#hosting). `serve` reads it when it
+[persistent station](../../docs/persistent-station.md#hosting) and `add-outbreak` for
+[Outbreak](../../docs/outbreak.md#a-server-of-its-own). `serve` reads it when it
 starts, so the logon task keeps its one `--group`. A group named there that cannot be read,
 or that clashes with another one, is left out and reported as `group_not_served` in
 `host-service.log`; the group that names it still runs.

@@ -12,7 +12,7 @@
 #define AGENT_CONTROL_MAX_FAILURES 5
 #define AGENT_CONTROL_LOCKOUT 6000
 #define AGENT_CONTROL_RATE_PER_SECOND 30
-#define AGENT_CONTROL_RATE_PLAY 240 // the page inside Discord reads each viewer's next frame 20 times a second
+#define AGENT_CONTROL_RATE_PLAY 480 // the page inside Discord reads each viewer's next frame 20 times a second
 // BYOND keeps a reply of up to 4096 bytes back for a tenth of a second before sending it, and
 // sends a longer one at once. A request with swift=1 has its short replies filled up with blanks.
 #define AGENT_CONTROL_SWIFT_BYTES 4200
@@ -238,7 +238,7 @@ var/global/list/agent_characters = list()
 
 /// Returns the list of scope names an agent can be given.
 /proc/agent_control_scopes()
-	return list("*", "observe", "vars_read", "vars_write", "call_proc", "admin_verbs", "message", "moderation", "server", "spawn", "characters", "managed_character", "visits", "ooc", "bug_report", "discord_bridge", "discord_watch", "discord_plan", "discord_play")
+	return list("*", "observe", "vars_read", "vars_write", "call_proc", "admin_verbs", "message", "moderation", "server", "spawn", "characters", "managed_character", "visits", "ooc", "bug_report", "discord_bridge", "discord_watch", "discord_plan", "discord_play", "hotel")
 
 /// Returns TRUE when name is a valid agent name (1 to 32 letters, digits, dashes or underscores).
 /proc/agent_control_valid_name(name)
@@ -349,7 +349,7 @@ var/global/list/agent_characters = list()
 	if (now - A.rate_window >= 10 || now < A.rate_window)
 		A.rate_window = now
 		A.rate_count = 0
-	if (++A.rate_count > (("discord_play" in A.scopes) ? AGENT_CONTROL_RATE_PLAY : AGENT_CONTROL_RATE_PER_SECOND))
+	if (++A.rate_count > ((("discord_play" in A.scopes) || ("hotel" in A.scopes)) ? AGENT_CONTROL_RATE_PLAY : AGENT_CONTROL_RATE_PER_SECOND))
 		return error("rate_limited", null, request_id)
 
 	var/action = input["action"]
@@ -373,7 +373,7 @@ var/global/list/agent_characters = list()
 		game_log("AGENT", "[A.name] denied [action]: missing scope [spec["scope"]].")
 		return error("forbidden", "Requires scope [spec["scope"]].", request_id)
 	// An agent that can change the world counts as playing it (unplayed_since_load.dm).
-	if (!(action in list("character_session", "character_join", "orders_list", "ai_slots", "ai_request", "ai_result", "mail_list", "plans_list", "discord_view", "discord_watch", "discord_plan")) && !(spec["scope"] in list("observe", "vars_read")))
+	if (!(action in list("character_session", "character_join", "orders_list", "ai_slots", "ai_request", "ai_result", "mail_list", "plans_list", "hotel_read", "discord_view", "discord_watch", "discord_plan")) && !(spec["scope"] in list("observe", "vars_read")))
 		persistence_note_played("agent [A.name] used [action]")
 
 	// Transport metadata is never accepted from the action's JSON arguments.
@@ -480,6 +480,8 @@ var/global/list/agent_characters = list()
 		"discord_watch" = list("scope" = "discord_watch"),
 		"discord_plan" = list("scope" = "discord_plan"),
 		"discord_play" = list("scope" = "discord_play"),
+		"hotel_read" = list("scope" = "hotel"),
+		"hotel_do" = list("scope" = "hotel"),
 		"panel_view" = list("scope" = "observe"),
 	)
 
@@ -538,6 +540,8 @@ var/global/list/agent_characters = list()
 		if ("discord_watch") return act_discord_watch(A, req)
 		if ("discord_plan") return act_discord_plan(A, req)
 		if ("discord_play") return act_discord_play(A, req)
+		if ("hotel_read") return act_hotel_read(A, req)
+		if ("hotel_do") return act_hotel_do(A, req)
 		if ("panel_view") return act_panel_view(A, req)
 	agent_fail("unknown_action")
 

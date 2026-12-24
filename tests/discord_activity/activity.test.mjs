@@ -2,13 +2,14 @@
 // no byond-devtools: its two files are stand-ins here.
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
-import { copyFile, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, rm, symlink, writeFile, readFile } from 'node:fs/promises';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { checkConfig, createApp, deviceOf, playRequest } from '../../tools/discord_activity/server.mjs';
+import { checkConfig, createApp, spacing, deviceOf, playRequest } from '../../tools/discord_activity/server.mjs';
 import { forApp, pageForApp, planRequest } from '../../tools/discord_activity/planners.mjs';
 import { iconPath, pngOf, spriteOf } from '../../tools/discord_activity/sprites.mjs';
 import { decodeTopic, encodeTopic, Game } from '../../tools/discord_activity/topic.mjs';
@@ -18,7 +19,15 @@ const TOKEN = 'a'.repeat(48);
 const keys = generateKeyPairSync('ed25519'), other = generateKeyPairSync('ed25519');
 const PUBLIC = keys.publicKey.export({ format: 'der', type: 'spki' }).subarray(-32).toString('hex');
 const worlds = new Set();
-let root, world, app, base, asked, answer;
+let root, world, app, base, asked, answer, profileServer, profileAsked;
+const escapeHtml = text => String(text).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+const profileReply = (req, res) => {
+  profileAsked.push({ method: req.method, url: req.url, host: req.headers.host, cookie: req.headers.cookie,
+    language: req.headers['accept-language'], connection: req.headers.connection });
+  if (req.url.startsWith('/profile/assets/')) { res.writeHead(200, { 'Content-Type': 'text/css; charset=UTF-8', 'Cache-Control': 'public, max-age=60' }); res.end('body{}'); return; }
+  if (/^\/(?:profile|card)(?:\/|\?|$)/.test(req.url)) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; img-src 'self'" }); res.end(`<p>${escapeHtml(req.url)}</p>`); return; }
+  res.writeHead(404); res.end();
+};
 
 /** The headers Discord's proxy adds. */
 function signed(change = {}, key = keys.privateKey) {
@@ -55,17 +64,41 @@ before(async () => {
         const packet = kept.subarray(0, 4 + kept.readUInt16BE(2)), query = new URLSearchParams(packet.subarray(10, -1).toString('latin1')), args = JSON.parse(query.get('args'));
         kept = kept.subarray(packet.length);
         asked.push({ agent: query.get('agent'), token: query.get('token'), action: query.get('action'), args, swift: query.get('swift') });
-        socket.write(reply(answer(args, query.get('action'))));
+        Promise.resolve(answer(args, query.get('action'))).then(said => socket.write(reply(said)));
       }
     });
   });
   await new Promise(r => world.listen(0, '127.0.0.1', r));
-  app = await createApp({ port: 0, application_id: APP, public_key: PUBLIC, group_root: root, devtools: path.join(root, 'devtools'), servers: [SERVER] });
+  profileServer = http.createServer((req, res) => profileReply(req, res));
+  await new Promise(r => profileServer.listen(0, '127.0.0.1', r));
+  app = await createApp({ port: 0, application_id: APP, public_key: PUBLIC, group_root: root, devtools: path.join(root, 'devtools'), servers: [SERVER] }, { profileOrigin: `http://127.0.0.1:${profileServer.address().port}` });
   await new Promise(r => app.server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${app.server.address().port}`;
 });
-beforeEach(async () => { asked = []; answer = () => whole(scene()); app.viewers.clear(); await status({ gaia: { state: 'awake', port: world.address().port }, sleepy: { state: 'asleep', port: 1 } }); });
-after(async () => { app.server.closeAllConnections(); worlds.forEach(s => s.destroy()); app.server.close(); world.close(); await rm(root, { recursive: true, force: true }); });
+beforeEach(async () => { asked = []; profileAsked = []; answer = () => whole(scene()); app.viewers.clear(); await status({ gaia: { state: 'awake', port: world.address().port }, sleepy: { state: 'asleep', port: 1 } }); });
+after(async () => { app.server.closeAllConnections(); worlds.forEach(s => s.destroy()); app.server.close(); world.close(); profileServer.close(); await rm(root, { recursive: true, force: true }); });
+
+test('an answer the game takes its time over never reaches someone else', async () => {
+  const game = new Game(root), port = world.address().port;
+  let free;
+  const late = new Promise(done => free = done);
+  answer = args => args.op === 'start' ? late.then(() => ({ ok: 1, result: { said: 'start' } })) : { ok: 1, result: { said: args.op } };
+  await game.play(port, { op: 'menu' });
+  const start = game.play(port, { op: 'start' });
+  const rest = await Promise.all(['a', 'b', 'c'].map(op => game.play(port, { op })));
+  assert.deepEqual(rest.map(r => r.said), ['a', 'b', 'c']);
+  free();
+  assert.equal((await start).said, 'start');
+});
+
+test('viewers of one land share what it says it can take', async () => {
+  const game = new Game(root), port = world.address().port;
+  assert.equal(game.rate(port), undefined);
+  answer = () => ({ ok: 1, result: { rate: 400 } });
+  await game.play(port, { op: 'menu' });
+  assert.equal(game.rate(port), 400);
+  assert.deepEqual([spacing(1, 400), spacing(12, 400), spacing(24, 400), spacing(12)], [50, 50, 100, 100]);
+});
 
 test('only a visitor Discord vouches for gets past the page', async () => {
   assert.equal((await fetch(base + '/')).status, 200);
@@ -160,13 +193,13 @@ test('an animated icon state sends each of its frames once, with their times', (
 });
 
 // scene.js without byond-devtools: what it takes from there, as little as these tests need.
-const RENDER = `export const colorMatrix = () => null, composeMatrix = (a, b) => a ?? b, maptextLines = () => ({}), viewSize = () => [15, 15];
+const RENDER = `export const colorMatrix = c => Array.isArray(c) ? c : null, composeMatrix = (a, b) => a ?? b, maptextLines = () => ({}), viewSize = () => [15, 15];
 export const parseScreenLoc = loc => { const [x, y] = loc.split(',').map(Number); return [{ tx: x, ty: y, px: 0, py: 0 }]; };`;
 test('the page knows what lies under a pointer, and walks slide', async () => {
   await mkdir(path.join(root, 'page'));
   await writeFile(path.join(root, 'page', 'package.json'), '{"type":"module"}');
   await writeFile(path.join(root, 'page', 'ingame-render.js'), RENDER);
-  await copyFile(new URL('../../tools/discord_activity/public/scene.js', import.meta.url), path.join(root, 'page', 'scene.js'));
+  for (const name of ['scene.js', 'limbs.js', 'tilt.js']) await copyFile(new URL(`../../tools/discord_activity/public/${name}`, import.meta.url), path.join(root, 'page', name));
   const { Scene } = await import(pathToFileURL(path.join(root, 'page', 'scene.js')).href), s = new Scene();
   const solid = (icon, alpha = 255) => ({ icon, state: '', width: 32, height: 32, dirs: { 2: [0] }, delays: [100], loop: 0, pixels: [new Uint8Array(4096).fill(alpha)] });
   const look = (icon, layer, extra = {}) => ({ icon, icon_state: '', dir: 2, layer, plane: 0, alpha: 255, overlays: [], underlays: [], mouse_opacity: 1, ...extra });
@@ -359,6 +392,60 @@ test("a planner page keeps no script that Discord's page rules would block", () 
   assert.deepEqual(page.match(/<script[^>]*>/gi), ['<script src="/page-shim.js">', '<script src="/plan-page.js">', '<script type="text/game">', '<script type="text/game">']);
 });
 
+test('every key means one thing, the game knows it, and other keyboards reach it too', async () => {
+  const { ACTIONS, PAGE, meaning, shown } = await import('../../tools/discord_activity/public/keys.js');
+  const game = await readFile(new URL('../../code/modules/agent_control/agent_discord_play.dm', import.meta.url), 'utf8'), press = game.split('/proc/press(key)')[1].split('\n/')[0];
+  const keys = [...ACTIONS, ...PAGE].map(a => a.key);
+  assert.equal(new Set(keys).size, keys.length);
+  for (const { id } of ACTIONS) assert.ok(press.includes(`"${id}"`), id);
+  for (const zone of '1234568') assert.ok(press.includes(`"zone${zone}"`), zone);
+  assert.deepEqual(meaning({ key: 'W', code: 'KeyW', shiftKey: true }), { walk: 1 });
+  assert.deepEqual(meaning({ key: '<', code: 'Comma', shiftKey: true }), { press: 'crouch' });
+  assert.deepEqual(meaning({ key: ',', code: 'Comma' }), { press: 'prone' });
+  assert.deepEqual(meaning({ key: '&', code: 'Digit1' }), { press: 'help' });
+  assert.deepEqual(meaning({ key: '/', code: 'Digit7', shiftKey: true }), { page: 'command' });
+  assert.deepEqual(meaning({ key: '8', code: 'Numpad8' }), { press: 'zone8' });
+  assert.deepEqual(meaning({ key: 'b', code: 'KeyB', ctrlKey: true }), { press: 'resist' });
+  assert.equal(meaning({ key: 'c', code: 'KeyC', ctrlKey: true }), null); // copying stays copying
+  assert.equal(meaning({ key: 'Tab', code: 'Tab', shiftKey: true }), null);
+  assert.equal(shown('shift+c'), '⇧C');
+});
+
+test('a phone hides only the overlay buttons it has itself, and only for a land that takes them', async () => {
+  const { ACTIONS, covering, PHONE, saying, spare } = await import('../../tools/discord_activity/public/keys.js');
+  const { Scene } = await import(pathToFileURL(path.join(root, 'page', 'scene.js')).href);
+  const names = ['Back', 'Right Hand', 'toggle inventory', 'health', 'needs', 'damage zone', 'random damage zone', 'Climb up the ladder', 'swap hand', 'm_intent', 'stance: standing', 'combat stance: Low line', 'Go up (no way up here)', 'tap step', 'constructor'];
+  const ids = ['use', ...PHONE.flat()], hud = names.map((name, i) => [1, '1,1', i + 1, name]);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const { id, name } of ACTIONS) if (name) assert.ok(ids.includes(id), id);
+  for (const name of names) if (covering(name)) assert.ok(ids.includes(covering(name)), name);
+  assert.deepEqual([saying('combat stance: Low line'), saying('mode', 'parry'), saying('drop', 'x')], ['Stance: Low line', 'Parry', undefined]);
+  const frame = { region: [1, 1, 15, 15, 1], center: [8, 8], see_invisible: 0, me: 5, delta: 1, flat: 1, playing: 1, sprites: [], appearances: [], cells: [] };
+  const seen = (hide, play) => { const s = new Scene(hide); s.apply({ ...frame, reset: 1, screen: hud, play }, 0); s.apply(frame, 1); return s.hud.map(row => row[3]); };
+  assert.deepEqual(seen(spare, { on: ['help'] }), [...names.slice(0, 8), 'constructor']);
+  assert.deepEqual(seen(spare, {}), names);
+  assert.deepEqual(seen(null, { on: ['help'] }), names);
+});
+
+test('commands are sorted by what they are for, and none is lost', async () => {
+  const { topics } = await import('../../tools/discord_activity/public/commands.js');
+  const sorted = topics({ IC: { whisper: 'Whisper', pray: 'Pray', brand_new: 'Brand New' }, Rocketry: { launch: 'Launch' } });
+  assert.deepEqual(sorted.map(([topic, rows]) => [topic, rows.map(row => row.name)]), [['Talk and people', ['Pray', 'Whisper']], ['Other', ['Brand New']], ['Rocketry', ['Launch']]]);
+});
+
+test('a sound file is served only from the sound folder, and fades with distance', async () => {
+  const good = await fetch(`${base}/sound/gaia/effects/pop.ogg`);
+  assert.equal(good.status, 200);
+  assert.equal(good.headers.get('content-type'), 'audio/ogg');
+  assert.match(good.headers.get('cache-control'), /max-age/);
+  for (const bad of ['gaia/..%2Fciv13.dme', 'gaia/..%2F..%2Fpackage.json', 'gaia/instruments-credits.txt', 'gaia/%2Fetc%2Fpasswd.ogg', 'gaia/none.ogg', 'gaia/%zz.ogg']) assert.equal((await fetch(`${base}/sound/${bad}`)).status, 404, bad);
+  const { heard } = await import('../../tools/discord_activity/public/sound.js');
+  assert.deepEqual(heard(40, 0, 0, 0), { gain: 0.4, pan: 0 }); // from nowhere: the game's own pings
+  assert.equal(heard(50, 0, 0, 0.5).gain, 0.5);
+  assert.ok(heard(50, 10, 0, 0.5).gain < heard(50, 3, 0, 0.5).gain);
+  assert.ok(heard(50, 5, 0, 0.5).pan > 0 && heard(50, -5, 0, 0.5).pan < 0);
+});
+
 test('a typed command finds the one meant, and say and me speak as in the game', async () => {
   const { fitting, spoken } = await import('../../tools/discord_activity/public/commands.js');
   const tabs = { IC: { lay_down: 'Rest', restrain: 'Restrain Self', forest: 'Forest Lore', look_up: 'Look Up' }, Object: { arrest: 'Quick Rest' } };
@@ -371,4 +458,135 @@ test('a typed command finds the one meant, and say and me speak as in the game',
   assert.deepEqual(spoken('Me waves'), { do: 'emote', text: 'waves' });
   assert.equal(spoken('rest'), null);
   assert.equal(spoken('say'), null);
+});
+
+test('limbs go where the land sends them, and an outfit is cut along the masks', async () => {
+  const { cut, Limbs } = await import('../../tools/discord_activity/public/limbs.js');
+  const at = (x, y) => [1, 0, x, 0, 1, y], one = new Limbs();
+  const row = moves => ({ layer: 4, spot: [0, 0, 0], moves, facing: 2, pieces: [['head', 9, null], ['r_shin', 3, null]] });
+  // Straight there in 2 tenths, told 1 tenth late; through two stretches; round a gait of two keys.
+  one.apply(row([['head', 1, 1, 2, 'line'], ['torso', 0, 2, 4, 'ease'], ['r_shin', 0, 3, 1, 'loop', 1]]), [[at(8, 0)], [[...at(4, 0), 0.25], [...at(4, 8), 0.75]], [at(0, 0), at(0, 2)]], 1000);
+  assert.deepEqual(one.pieces.map(([part]) => part), ['r_shin', 'head']); // back to front
+  const spot = (part, now) => { const m = one.affine(part, now); return [m[2], m[5]]; };
+  assert.deepEqual([spot('head', 1000), spot('head', 1100), spot('head', 5000)], [[4, 0], [8, 0], [8, 0]]);
+  assert.deepEqual([spot('torso', 1050), spot('torso', 1250), spot('torso', 1400)], [[2, 0], [4, 4], [4, 8]]);
+  assert.deepEqual([spot('r_shin', 1000), spot('r_shin', 1050), spot('r_shin', 1100), spot('r_shin', 1200)], [[0, 2], [0, 1], [0, 0], [0, 2]]);
+  one.apply({ layer: 4, spot: [0, 0, 5], moves: [['head', 0, 1, 1, 'line'], ['r_shin', 0, 3, 0, 'line']] }, [[at(0, 0)], [], [at(0, 0)]], 1150);
+  assert.deepEqual([spot('head', 1150), spot('head', 1200)], [[8, 0], [4, 0]]); // from wherever it was
+  assert.equal(one.high, true);
+  assert.deepEqual([one.moving(1200), one.moving(1500)], [true, false]);
+
+  const pixels = seen => { const p = new Uint8Array(4096); for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) if (seen(x, y)) p.set([x, y, 0, 255], (y * 32 + x) * 4); return p; };
+  const shows = (p, x, y) => p[(y * 32 + x) * 4 + 3] > 0, whole = pixels(() => true), masks = () => whole;
+  const dress = cut(whole, null, 26, 2, masks), trousers = cut(whole, null, 0, 2, masks);
+  assert.deepEqual([shows(dress.r_thigh, 5, 25), shows(dress.r_thigh, 5, 26), shows(dress.r_skirt, 5, 25), shows(dress.r_skirt, 5, 26)], [false, true, true, false]);
+  assert.equal(trousers.r_skirt, undefined);
+  const wide = cut(whole, pixels((x, y) => y < 5), 28, 2, masks); // the forearms come from the picture without the skirt
+  assert.deepEqual([shows(wide.r_fore, 5, 6), shows(wide.torso, 5, 20), shows(wide.torso, 5, 21)], [false, true, false]);
+  assert.equal(cut(whole, null, 0, 4, part => part === 'fill' ? whole : new Uint8Array(4096)).fill[(3 * 32 + 10) * 4], 14); // side on, from in front of the arm
+});
+
+test('somebody whose limbs move is drawn in pieces, cut off at the water, and found by a click as ever', async () => {
+  const { Scene } = await import(pathToFileURL(path.join(root, 'page', 'scene.js')).href), s = new Scene();
+  const solid = (icon, state = '') => ({ icon, state, width: 32, height: 32, dirs: { 2: [0] }, delays: [100], loop: 0, pixels: [new Uint8Array(4096).fill(255)] });
+  const look = (alpha, more = {}) => ({ icon: 1, icon_state: '', dir: 2, layer: 4, plane: 0, alpha, overlays: [], underlays: [], mouse_opacity: 1, ...more });
+  const base_ = { region: [1, 1, 15, 15, 1], center: [8, 8], see_invisible: 0, plane_masters: [], me: 5, delta: 1, flat: 1, gone: [], sprites: [], appearances: [], cells: [] };
+  const masks = ['torso', 'lower', 'lower_wide', 'head', 'r_upper', 'r_fore', 'l_upper', 'l_fore', 'r_thigh', 'r_shin', 'l_thigh', 'l_shin', 'fill', 'shadow'].map(state => solid(0, state));
+  const body = { spot: [0, 0, 0], layer: 4, moves: [['torso', 0, 1, 0, 'line']], facing: 2, look: [2, 0, 0, 0], pieces: [['torso', 6, null], ['head', 9, null], ['gear', 10, null], ['r_held', 15, null, 3, 2]] };
+  s.apply({ ...base_, reset: 1, sprites: [solid(1)], appearances: [look(0), look(255, { underlays: [3] }), look(255)], cells: [[8, 8, 0, 0, 1, 0, 0, 5, 0]], masks, tracks: [[[1, 0, 3, 0, 1, 0]]], limbs: { 5: body }, wet: { 5: 8 } }, 0);
+  const drawn = s.list(0).filter(item => item.thing?.id === 5);
+  assert.equal(drawn.length, 5); // their own see-through picture, then trunk, head, what is on the head and in the hand
+  assert.deepEqual([drawn[1].draw.at(0)[2], drawn[2].draw.at(0)[2]], [3, 0]);
+  assert.ok(drawn.every(item => item.wet === 8));
+  assert.equal(s.cuts.length, 14 - 2); // thirteen pieces without a skirt's two, and the hat
+  assert.equal(s.under(7 * 32 + 5, 7 * 32 + 5, 0).id, 5);
+  s.apply({ ...base_, limbs: { 5: 0 }, wet: [] }, 10);
+  assert.equal(s.list(10).filter(item => item.thing?.id === 5).length, 1);
+});
+
+test('a tilted view raises walls, stands people up and cuts away what hides them', async () => {
+  const { Scene } = await import(pathToFileURL(path.join(root, 'page', 'scene.js')).href), s = new Scene();
+  const solid = (icon, state = '', height = 32) => ({ icon, state, width: 32, height, dirs: { 2: [0] }, delays: [100], loop: 0, pixels: [new Uint8Array(32 * height * 4).fill(255)] });
+  const look = (layer, plane = 0) => ({ icon: 1, icon_state: '', dir: 2, layer, plane, alpha: 255, overlays: [], underlays: [], mouse_opacity: 1 });
+  const base_ = { region: [1, 1, 15, 15, 1], center: [8, 8], see_invisible: 0, plane_masters: [], me: 5, delta: 1, flat: 1, gone: [], sprites: [], appearances: [], cells: [] };
+  const cell = (x, y, ...things) => [x, y, 0, 1, ...things], thing = (app, id) => [app, 0, 0, id, 0], wall = (x, y, id = 0, door = 0) => [x, y, 'brick', '#808080', id, door];
+  s.apply({ ...base_, reset: 1, sprites: [solid(1)], appearances: [look(1), look(4, 1), look(5, 3)], bricks: [solid(0, 'brick', 64)],
+    cells: [cell(8, 10), cell(8, 9), cell(8, 8, ...thing(2, 5)), cell(7, 8, ...thing(2, 6), ...thing(2, 7)), cell(8, 7, ...thing(2, 8)), cell(7, 7), cell(9, 7), cell(8, 6)],
+    kinds: { 5: 100, 6: 1, 7: 100, 8: 11 }, walls: { '8,10': wall(8, 10), '8,7': wall(8, 7, 8, 1), '7,7': wall(7, 7) } }, 0);
+  const of = id => s.list(0).filter(item => item.thing?.id === id), faces = (x, y) => s.list(0).filter(item => item.thing?.id === 0 && item.thing.x === x && item.thing.y === y && item.up === 0);
+  assert.deepEqual(faces(8, 10).map(item => item.draw.height), [64, 20]); // behind the character: whole, with its top
+  assert.deepEqual(faces(7, 7).map(item => item.draw.height), [8, 20]); // before them: cut away, since there is floor behind it
+  assert.deepEqual(of(6).map(item => [item.up, item.flat]), [[12, true]]); // a table is raised, what lies on it stands on top
+  assert.equal(of(7)[0].up, 22);
+  const corner = s.corner(0), [x, y] = s.spot(of(5)[0], corner, 0);
+  assert.deepEqual([x, y], [224, 216]);
+  assert.equal(s.under(240, y + 20, 0).id, 5); // clicked where they are drawn
+  assert.deepEqual([s.shape(of(8)[0], 0)[4], s.shape(of(5)[0], 0)[4], s.shape(s.list(0)[0], 0)[4]], [42 / 32, 1, 0.625]);
+  const order = s.list(0).filter(item => item.deep !== undefined).map(item => item.thing.y);
+  assert.deepEqual(order, order.toSorted((a, b) => b - a)); // from the back to the front
+  s.apply({ ...base_, reset: 1, sprites: [solid(1)], appearances: [look(1), look(4, 1)], cells: [cell(8, 8, ...thing(2, 5))] }, 10);
+  assert.deepEqual(s.spot(s.list(10).at(-1), s.corner(10), 10), [224, 224]); // and flat again
+});
+
+test('the land is asked for the tilted view only by who chose it', async () => {
+  const { view } = await open(signed(), { slot: 1, tilt: true });
+  await frame(view);
+  assert.equal(asked[0].args.tilt, 1);
+  const post = body => fetch(`${base}/api/tilt`, { method: 'POST', headers: { ...signed(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  assert.equal((await post({ view: 'other', tilt: false })).status, 410);
+  assert.equal((await post({ view, tilt: false })).status, 200);
+  asked = [];
+  await frame(view, 1);
+  assert.equal(asked[0].args.tilt, undefined);
+});
+
+test('player records and their assets are passed through from civ13.com under the same paths', async () => {
+  const page = await fetch(`${base}/profile/valzargaming?x=1`, { headers: { Cookie: 'civ13_device=secret' } });
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.get('content-type'), 'text/html; charset=utf-8');
+  assert.equal(page.headers.get('content-security-policy'), "default-src 'none'; img-src 'self'");
+  assert.match(await page.text(), /\/profile\/valzargaming\?x=1/);
+  assert.equal(profileAsked[0].cookie, undefined);
+  assert.deepEqual(profileAsked[0], { method: 'GET', url: '/profile/valzargaming?x=1', host: `127.0.0.1:${profileServer.address().port}`, cookie: undefined, language: '*', connection: 'keep-alive' });
+  const css = await fetch(`${base}/profile/assets/site.css?v=1`);
+  assert.equal(css.status, 200);
+  assert.equal(css.headers.get('content-type'), 'text/css; charset=UTF-8');
+  assert.equal(css.headers.get('cache-control'), 'public, max-age=60');
+  assert.equal(await css.text(), 'body{}');
+  const card = await fetch(`${base}/card/wheat?from=valzargaming`);
+  assert.equal(card.status, 200);
+  assert.match(await card.text(), /\/card\/wheat\?from=valzargaming/);
+  const root = await fetch(`${base}/profile`, { method: 'POST' });
+  assert.equal(root.status, 405);
+  assert.equal((await fetch(`${base}/profilex/valzargaming`)).status, 404);
+  assert.equal(profileAsked.length, 3);
+  assert.equal((await fetch(`${base}/profile/%2e%2e/admin`)).status, 404);
+  assert.equal((await fetch(`${base}/profile/%zz`)).status, 404);
+  assert.equal(profileAsked.length, 3);
+  const raw = await new Promise((resolve, reject) => {
+    const request = http.request(`${base}/profile/valzargaming`, { headers: {
+      'Accept-Language': 'fr', 'Connection': 'accept-language, x-hop', 'X-Hop': 'secret'
+    } }, response => { response.resume(); response.on('end', () => resolve(response.statusCode)); });
+    request.on('error', reject);
+    request.end();
+  });
+  assert.equal(raw, 200);
+  assert.equal(profileAsked[3].language, undefined);
+  assert.equal(profileAsked[3].connection, 'keep-alive');
+});
+
+test('the dark is drawn as strong as the land says, once it tells the time of day', async () => {
+  const { LIGHT, Scene } = await import(pathToFileURL(path.join(root, 'page', 'scene.js')).href), s = new Scene();
+  const square = { icon: 1, state: '', width: 32, height: 32, dirs: { 2: [0] }, delays: [100], loop: 0, pixels: [new Uint8Array(4096).fill(255)] };
+  // BYOND gives a matrix's own alpha again as `alpha`.
+  const look = (plane, color, alpha) => ({ icon: 1, icon_state: '', dir: 2, layer: 13, plane, color, alpha, blend_mode: 1, overlays: [], underlays: [] });
+  const dark = [...Array(19).fill(0), 1], day = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.1, 0.1, 0.2, 0, 0, 0, 0, 1];
+  const frame = { reset: 1, region: [1, 1, 15, 15, 1], center: [8, 8], see_invisible: 0, plane_masters: [{ appearance: 3 }], me: 5, delta: 1, flat: 1, gone: [], sprites: [square], appearances: [look(0, null, 255), look(LIGHT, dark, 0), look(LIGHT, day, 0)], cells: [[8, 8, 0, 1, 2, 0, 0, 6, 0]] };
+  s.apply({ ...frame, light: 1 }, 0);
+  assert.deepEqual(s.list(0).find(item => item.draw.plane === LIGHT).draw.matrix, dark);
+  assert.deepEqual(s.masters.get(LIGHT).matrix, day);
+  s.apply({ ...frame, light: 1, bricks: [square], kinds: { 6: 100, 7: 1 }, walls: {}, cells: [[8, 8, 0, 1, 2, 0, 0, 6, 0, 1, 0, 0, 7, 0]] }, 5);
+  assert.equal(s.list(5).find(item => item.draw.plane === LIGHT).up, undefined); // on the ground, also beside a table
+  s.apply(frame, 10); // a land that isn't updated yet tells the light of when it started
+  assert.equal(s.list(10).some(item => item.draw.plane === LIGHT), false);
 });

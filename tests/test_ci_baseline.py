@@ -178,7 +178,8 @@ class BaselinePolicyTests(unittest.TestCase):
                                           'tests/gaia_host/test_underground_migration.py',
                                           'tests/gaia_host/test_group_deploy.py',
                                           'tests/gaia_host/test_source_modules.py',
-                                          'tests/gaia_host/test_stream_leftovers.py'))
+                                          'tests/gaia_host/test_stream_leftovers.py',
+                                          'tests/gaia_host/test_host_games.py'))
         for path in suite['files'] + suite['paths'] + suite['shared_paths'] + ('scripts/gaia-host/gaia_host.py',
                                                                                'scripts/gaia-host/doorman.py', 'scripts/shard-group/shard_group.py',
                                                                                'scripts/windows/host/wait_group.py', 'scripts/windows/host/deploy.bat'):
@@ -394,6 +395,7 @@ class BaselinePolicyTests(unittest.TestCase):
             'tests/agent_control/test_inactive_jobs.py',
             'tests/agent_control/test_discord_view.py',
             'tests/agent_control/test_discord_watch.py',
+            'tests/agent_control/test_decision_eval.py',
             'tools/agent-control/benchmarks/test_gateway_benchmark.py'))
         for path in suite['files'] + suite['paths'] + suite['shared_paths']:
             self.assertIn(name, self.selected([path]))

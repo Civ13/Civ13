@@ -8,7 +8,7 @@ import net from 'node:net';
 import path from 'node:path';
 
 export const AGENT = 'discordplay';
-const TIMEOUT_MS = 5000, WIRE_IDLE_MS = 20000, STATUS_MAX_AGE_S = 120;
+const TIMEOUT_MS = 5000, SLOW_MS = 25000, WIRE_IDLE_MS = 20000, STATUS_MAX_AGE_S = 120;
 // Five refused logins lock every tool on this machine out of a world for ten minutes, so a world
 // that refused ours is left alone this long.
 const REFUSED_MS = { unauthorized: 600000, locked_out: 60000 };
@@ -40,52 +40,66 @@ export function decodeTopic(buffer) {
   return buffer.toString('utf8', 5, end < 0 || end > 4 + length ? 4 + length : end);
 }
 
-/** One kept connection to a world, which answers in the order it is asked. */
+/**
+ * One kept connection to a world. It carries one request at a time: an answer the game has to wait for
+ * (the bot's word on a visitor, say) is overtaken by later ones, and nothing in a reply says whose it is.
+ */
 class Wire {
-  #socket; #waiting = []; #buffer = Buffer.alloc(0);
+  #socket; #waiting = null; #buffer = Buffer.alloc(0);
   constructor(port) {
     this.port = port;
     this.used = Date.now();
     this.over = false;
     this.#socket = net.connect({ host: '127.0.0.1', port, noDelay: true });
-    this.#socket.setTimeout(TIMEOUT_MS, () => this.#waiting.length && this.end(new GameError('offline')));
+    this.#socket.on('timeout', () => this.busy && this.end(new GameError('offline')));
     this.#socket.on('error', () => this.end(new GameError('offline')));
     this.#socket.on('close', () => this.end(new GameError('no_reply')));
     this.#socket.on('data', chunk => this.#read(chunk));
   }
 
+  get busy() { return this.#waiting !== null; }
+
   #read(chunk) {
     this.#buffer = this.#buffer.length ? Buffer.concat([this.#buffer, chunk]) : chunk;
     try {
-      for (let text; this.#buffer.length && (text = decodeTopic(this.#buffer)) !== undefined;) {
-        this.#buffer = this.#buffer.subarray(4 + this.#buffer.readUInt16BE(2));
-        this.#waiting.shift()?.resolve(text);
-      }
+      const text = decodeTopic(this.#buffer);
+      if (text === undefined) return;
+      this.#buffer = Buffer.alloc(0);
+      const asked = this.#waiting;
+      this.#waiting = null;
+      asked?.resolve(text);
     } catch (error) { this.end(error); }
   }
 
   end(error) {
     this.over = true;
     this.#socket.destroy();
-    for (const { reject } of this.#waiting.splice(0)) reject(error);
+    this.#waiting?.reject(error);
+    this.#waiting = null;
   }
 
-  ask(query) {
+  ask(query, patience) {
     const packet = encodeTopic(query);
     this.used = Date.now();
-    this.#socket.setTimeout(TIMEOUT_MS); // counts from this request
-    return new Promise((resolve, reject) => { this.#waiting.push({ resolve, reject }); this.#socket.write(packet); });
+    this.#socket.setTimeout(patience); // counts from this request
+    return new Promise((resolve, reject) => { this.#waiting = { resolve, reject }; this.#socket.write(packet); });
   }
 }
 
+/** Whether the game may ask its bot before it answers. */
+const slow = (action, args) => action === 'discord_watch' ? args.watch == null : action === 'discord_play' && ['start', 'join'].includes(args.op);
+
 export class Game {
   #token = null;
-  #wires = new Map(); // port -> its kept connection
+  #wires = new Map(); // port -> its kept connections
   #pace = new Map(); // port -> {next: when it may be asked again, rate: how often a second}
   #refused = new Map(); // port -> {code, until}
   #known = new Map(); // port -> the first login there, which the others wait for
   /** root: the shard group's root folder, holding discordplay-token.txt and launcher-host-status.json. */
   constructor(root) { this.root = root; }
+
+  /** Requests a second a land last said it can take, or undefined before it said. */
+  rate(port) { return this.#pace.get(port)?.said; }
 
   /** Awake lands and oceans: [{id, port}], in the group's order. */
   async lands(now = Date.now() / 1000) {
@@ -120,10 +134,13 @@ export class Game {
   }
 
   #wire(port) {
-    let wire = this.#wires.get(port);
-    if (wire && !wire.over && Date.now() - wire.used < WIRE_IDLE_MS) return wire;
-    wire?.end(new GameError('no_reply'));
-    this.#wires.set(port, wire = new Wire(port));
+    const kept = (this.#wires.get(port) ?? []).filter(wire => {
+      if (!wire.over && !wire.busy && Date.now() - wire.used >= WIRE_IDLE_MS) wire.end(new GameError('no_reply'));
+      return !wire.over;
+    });
+    let wire = kept.find(w => !w.busy);
+    if (!wire) kept.push(wire = new Wire(port));
+    this.#wires.set(port, kept);
     return wire;
   }
 
@@ -138,7 +155,7 @@ export class Game {
     if (at > now) await new Promise(r => setTimeout(r, at - now));
     const query = new URLSearchParams({ agent_control: '1', swift: '1', agent: AGENT, token, action, args: JSON.stringify(args) });
     let reply;
-    try { reply = JSON.parse(await this.#wire(port).ask(query.toString())); }
+    try { reply = JSON.parse(await this.#wire(port).ask(query.toString(), slow(action, args) ? SLOW_MS : TIMEOUT_MS)); }
     catch (error) { throw error instanceof GameError ? error : new GameError('no_reply'); }
     if (Object.hasOwn(REFUSED_MS, reply?.error)) {
       this.#token = null; // a new token is read next time
@@ -148,7 +165,7 @@ export class Game {
     }
     if (reply?.ok || reply?.error) this.#known.set(port, true);
     if (reply?.ok) { // BYOND writes TRUE as 1
-      if (reply.result?.rate > 0) pace.rate = Math.min(reply.result.rate, 1000);
+      if (reply.result?.rate > 0) pace.said = pace.rate = Math.min(reply.result.rate, 1000);
       return reply.result;
     }
     throw new GameError(typeof reply?.error === 'string' ? reply.error : 'no_reply', typeof reply?.detail === 'string' ? reply.detail : '');

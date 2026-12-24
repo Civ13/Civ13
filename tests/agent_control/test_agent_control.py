@@ -427,7 +427,7 @@ class CatalogSyncTests(unittest.TestCase):
         scopes = re.search(r"/proc/agent_control_scopes\(\)\n\treturn list\(([^)]*)\)", source).group(1)
         self.assertEqual(tuple(re.findall(r'"([^"]+)"', scopes)), SCOPES)
         for name in ACTIONS:
-            self.assertRegex(source + dm_source("agent_actions.dm") + dm_source("agent_characters.dm") + dm_source("agent_boats.dm") + dm_source("agent_visits.dm") + dm_source("agent_view.dm") + dm_source("agent_travel.dm") + dm_source("agent_discord_bridge.dm") + dm_source("agent_discord_view.dm") + dm_source("agent_discord_plan.dm") + dm_source("agent_discord_watch.dm") + dm_source("agent_discord_play.dm") + dm_source("agent_discord_requests.dm") + dm_source("agent_panel_view.dm"), rf"/datum/agent_control/proc/act_{name}\(")
+            self.assertRegex(source + dm_source("agent_actions.dm") + dm_source("agent_characters.dm") + dm_source("agent_boats.dm") + dm_source("agent_visits.dm") + dm_source("agent_view.dm") + dm_source("agent_travel.dm") + dm_source("agent_discord_bridge.dm") + dm_source("agent_discord_view.dm") + dm_source("agent_discord_plan.dm") + dm_source("agent_discord_watch.dm") + dm_source("agent_discord_play.dm") + dm_source("agent_discord_requests.dm") + dm_source("agent_panel_view.dm") + dm_source("../hotel/hotel_control.dm"), rf"/datum/agent_control/proc/act_{name}\(")
 
 
 class SecurityContractTests(unittest.TestCase):
@@ -2971,7 +2971,7 @@ class ScreenTests(unittest.TestCase):
         tgui = (ROOT / "code/modules/nano/tgui.dm").read_text(encoding="utf-8")
         self.assertIn('var/list/extra = list("x", "y", "cells", "stroke_continue")', screens)
         # A form's declared fields ride along too, and only those.
-        self.assertIn('var/list/declared = ui.src_object ? ui.src_object.ui_action_fields(ui.ui_key, action) : null', screens)
+        self.assertIn('var/list/declared = ui.agent_screen_fields(action)', screens)
         self.assertIn('for (var/key in extra)', screens)
         # The transport admits the extra fields the window's owner declares; the banner editors declare these four.
         self.assertIn("var/list/fields = allowed_fields(action)", tgui)

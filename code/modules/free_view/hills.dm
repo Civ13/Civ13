@@ -233,7 +233,7 @@
 /datum/free_view/proc/look_ledges(list/angles, each, list/fresh, list/gone)
 	var/list/kept = list()
 	var/list/hidden = owner.los_presenter ? owner.los_presenter.images : list()
-	var/toward = turn(angle2dir(depth_bearing), 180)
+	var/toward = turn(angle2dir(look_bearing), 180)
 	for (var/turf/S as anything in steeps)
 		var/list/low = hill_corners(S)
 		var/foot = (low[1] + low[2] + low[3] + low[4]) / 4
@@ -302,7 +302,7 @@
 		var/matrix/laid = matrix()
 		laid.Turn(-quarter)
 		M += laid * tilt_hill_matrix(piece[2], piece[3], piece[4], piece[5], piece[6], piece[7], angles[k], squash_at(k), tip_of(k))
-	free_view_run(piece[1], M, each)
+	run_shown(piece[1], M, angles, each)
 
 /// Returns the pieces of the ground on T, whose corners are C. whole: only one, as near as it comes.
 /datum/free_view/proc/hill_pieces(turf/T, list/C, whole = FALSE)
@@ -382,9 +382,9 @@
 	hill_plane.color = tilt_hill_colour(angles[1], squash_at(1), tip_of(1))
 	for (var/k = 2 to angles.len)
 		if (k == 2)
-			animate(hill_plane, color = tilt_hill_colour(angles[k], squash_at(k), tip_of(k)), time = each)
+			animate(hill_plane, color = tilt_hill_colour(angles[k], squash_at(k), tip_of(k)), time = free_view_step_at(each, 1))
 		else
-			animate(color = tilt_hill_colour(angles[k], squash_at(k), tip_of(k)), time = each)
+			animate(color = tilt_hill_colour(angles[k], squash_at(k), tip_of(k)), time = free_view_step_at(each, k - 1) - free_view_step_at(each, k - 2))
 
 /// Runs the whole ground through angles, each lasting each.
 /datum/free_view/proc/draw_hills(list/angles, each)
@@ -419,23 +419,22 @@
 	if (!at || at.z != centre?.z)
 		return // the next look sees to it
 	var/turning = turn_time > 0 && world.time < turn_start + turn_time
-	var/list/angles = leg_angles()
-	var/each = angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0
+	var/list/angles = leg_angles(TRUE)
+	var/each = leg_each(angles)
 	var/mine = ground_of(owner.eye)
-	if (mine != view_ground)
+	if (mine != view_ground && !view_climb())
 		view_ground = mine
-		var/list/ground = list()
-		for (var/k = 1 to angles.len)
-			ground += ground_matrix(angles[k], k)
-		for (var/obj/screen/P in planes)
-			if (turning)
-				free_view_run(P, ground, each)
-			else
-				animate(P, transform = ground[1], time = hill_pace(owner.eye))
+		straight_angles = null
+		if (turning)
+			run_planes(angles, each)
+		else
+			var/matrix/ground = ground_matrix(angles[1], 1)
+			for (var/obj/screen/P in planes)
+				animate(P, transform = straight && P.plane == TILT_PLANE ? straight_plane(list(ground))[1] : ground, time = hill_pace(owner.eye))
 	var/list/moved = list()
 	for (var/mob/M as anything in creatures)
 		var/high = hill_lift(M)
-		if (walked[M] == high)
+		if (walked[M] == high || (M.storey_climb && M.storey_climb_now())) // on stairs they rise otherwise (rising.dm)
 			continue
 		var/first = isnull(walked[M])
 		walked[M] = high
@@ -446,7 +445,11 @@
 		if (turning)
 			run_upright(creatures[M], angles, each, 0, null, list(), lifts[M])
 		else
-			animate(creatures[M], transform = free_view_upright(angles[1], 0, null, squash_at(1), lifts[M] * tip_of(1)), time = hill_pace(M))
+			var/image/I = creatures[M]
+			var/list/stands = list(free_view_upright(angles[1], 0, null, squash_at(1), lifts[M] * tip_of(1)))
+			if (straight && I.plane == TILT_PLANE)
+				stands = straight_matrices(I, stands, straight_grounds(angles))
+			animate(I, transform = stands[1], time = hill_pace(M))
 	if (moved.len)
 		for (var/image/I as anything in texts)
 			if (moved[I.loc])

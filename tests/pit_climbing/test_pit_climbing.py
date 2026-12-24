@@ -32,7 +32,7 @@ class PitClimbing(unittest.TestCase):
         self.assertIn('climb_ledge(direction)', verb)
         source = proc('/mob/living/human/proc/climb_ledge(direction)')
         self.assertLess(source.index('do_after'), source.index('ledge_climb_destination(src, direction) != destination'))
-        self.assertLess(source.index('ledge_climb_destination(src, direction) != destination'), source.index('trench_climb_place(src, destination)'))
+        self.assertLess(source.index('ledge_climb_destination(src, direction) != destination'), source.index('trench_climb_place(src, destination, climb)'))
         self.assertIn('get_turf(src) != start || dir != direction', source)
     def test_grab_click_reuses_climb_up(self):
         source = proc('/mob/living/human/proc/grab_climb_ledge(atom/A)')

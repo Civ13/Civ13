@@ -20,7 +20,7 @@
 
 /// TRUE when the worker may take I from where it lies.
 /datum/agent_character/inactive_slot/proc/faction_haul_loose(obj/item/I)
-	if (!away_goods_loose(I) || I.z != body.z || I.nodrop || I.nodrop_special_check() || I.extraction_surface_source || I.magic_repo_id || I.woodwork_owner || away_player_near(I.loc))
+	if (!away_goods_loose(I) || storey_of(I) || I.z != body.z || I.nodrop || I.nodrop_special_check() || I.extraction_surface_source || I.magic_repo_id || I.woodwork_owner || away_player_near(I.loc))
 		return FALSE
 	for (var/mob/living/human/H in human_mob_list)
 		if (H.away_worker?.haul_load == I)
@@ -125,7 +125,7 @@
 		if (swapped)
 			H.swap_hand()
 		usr = H
-		I.attack_hand(H)
+		H.use_by_hand(I)
 		if (swapped)
 			H.swap_hand() // wood orders need the axe back in the active hand
 		if (generation != queue_generation || !current())

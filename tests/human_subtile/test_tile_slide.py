@@ -208,6 +208,23 @@ class TileSlideContracts(unittest.TestCase):
         # A heavy thrown spear staggers the target one tile with throw_at(range 1).
         self.assertIn('riding || (throwing && range > 1))', slide)
 
+    def test_shoved_objects_slide(self):
+        # A loose crate that was walked into, rammed or hit by a throw hopped a
+        # whole tile in one frame (all modes video, 2026-12-22).
+        slide = (ROOT / 'code/game/mob/living/carbon/human/subtile_movement.dm').read_text(encoding='utf-8')
+        shove = slide[slide.index('/proc/shove_step('):]
+        shove = shove[:shove.index('\n/', 1)]
+        self.assertIn('. = step(AM, direction)', shove)
+        self.assertIn('by.human_tile_drag_slide(AM, from, HUMAN_TILE_PUSH_SLIDE)', shove)
+        self.assertIn('tile_slide_draw(AM, ', shove)
+        for path, call in (
+            ('code/game/mob/living/living.dm', 'shove_step(AM, t, src)'),
+            ('code/game/mob/living/carbon/human/sprint.dm', 'if (shove_step(O, dir, src))'),
+            ('code/game/atoms_movable.dm', 'shove_step(O, last_move)'),
+            ('code/game/objects/structures/window.dm', 'shove_step(src, get_dir(AM, src))'),
+        ):
+            self.assertIn(call, (ROOT / path).read_text(encoding='utf-8'), path)
+
     def test_one_slide_per_tick(self):
         # Two animate() calls on one body in a tick: Dream Seeker drew the first
         # slide's start on the last tile (Sekigahara trace, 2026-12-22).

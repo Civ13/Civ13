@@ -69,7 +69,7 @@ var/global/probe_cpu = 0
 	var/list/out = list()
 	var/mob/M = new
 	for (var/list/e in eyes)
-		M.loc = locate(e[1], e[2], 2)
+		M.loc = locate(e[1], e[2], 1)
 		M.step_x = e[3]
 		M.step_y = e[4]
 		M.lying = e[5]
@@ -90,7 +90,7 @@ var/global/probe_cpu = 0
 	for (var/n = 1 to 4)
 		for (var/list/e in eyes)
 			los_terrain_cache = list()
-			M.loc = locate(e[1], e[2], 2)
+			M.loc = locate(e[1], e[2], 1)
 			M.step_x = e[3]
 			M.step_y = e[4]
 			M.lying = e[5]
@@ -108,11 +108,11 @@ var/global/probe_cpu = 0
 	var/agree = 0
 	var/mob/living/human/T = new
 	for (var/list/p in pairs)
-		M.loc = locate(p[1], p[2], 2)
+		M.loc = locate(p[1], p[2], 1)
 		M.step_x = 0
 		M.step_y = 0
 		M.lying = p[3]
-		T.loc = locate(p[4], p[5], 2)
+		T.loc = locate(p[4], p[5], 1)
 		T.lying = p[6]
 		var/blocked = los_terrain_ray_blocked(M, T)
 		rays += blocked ? 1 : 0
@@ -126,44 +126,44 @@ var/global/probe_cpu = 0
 	start = world.timeofday
 	for (var/n = 1 to 20)
 		for (var/list/p in pairs)
-			M.loc = locate(p[1], p[2], 2)
-			T.loc = locate(p[4], p[5], 2)
+			M.loc = locate(p[1], p[2], 1)
+			T.loc = locate(p[4], p[5], 1)
 			los_terrain_ray_blocked(M, T)
 	var/ray_ds = world.timeofday - start
 	// Grading (terrain_heights/set_level) clears the cache and refreshes viewers.
-	los_terrain_heights_changed(locate(M.x, M.y, 2))
+	los_terrain_heights_changed(locate(M.x, M.y, 1))
 	var/cleared = !los_terrain_cache.len && invalidated == 1
 	var/list/still_eye = los_still_eye_cases()
 	// No foliage cover: NPC sight to or from a mob in a tree's tile is clear
 	// at every range, on flat ground (no height file).
 	var/list/foliage = list()
-	var/obj/structure/wild/probe_tree/tree = new(locate(40, 40, 2))
+	var/obj/structure/wild/probe_tree/tree = new(locate(40, 40, 1))
 	M.lying = FALSE
 	T.lying = FALSE
 	map.terrain_height_file = null
 	for (var/d in 1 to 4)
-		M.loc = locate(40, 40, 2)
-		T.loc = locate(40 + d, 40, 2)
+		M.loc = locate(40, 40, 1)
+		T.loc = locate(40 + d, 40, 1)
 		foliage += los_terrain_ray_blocked(M, T) ? 1 : 0
 		foliage += los_terrain_ray_blocked(T, M) ? 1 : 0
 	tree.loc = null
 	for (var/d in 1 to 4)
-		M.loc = locate(40, 40, 2)
-		T.loc = locate(40 + d, 40, 2)
+		M.loc = locate(40, 40, 1)
+		T.loc = locate(40 + d, 40, 1)
 		foliage += los_terrain_ray_blocked(M, T) ? 1 : 0
 	// A row of trees between people 10 tiles apart hides nobody either.
 	var/list/forest = list()
 	var/list/trees = list()
-	M.loc = locate(40, 40, 2)
-	T.loc = locate(50, 40, 2)
+	M.loc = locate(40, 40, 1)
+	T.loc = locate(50, 40, 1)
 	for (var/x in list(42, 44, 46))
-		trees += new /obj/structure/wild/probe_tree(locate(x, 40, 2))
+		trees += new /obj/structure/wild/probe_tree(locate(x, 40, 1))
 	forest += los_terrain_ray_blocked(M, T) ? 1 : 0
-	var/obj/structure/wild/probe_tree/fourth = new(locate(48, 40, 2))
+	var/obj/structure/wild/probe_tree/fourth = new(locate(48, 40, 1))
 	forest += los_terrain_ray_blocked(M, T) ? 1 : 0
 	forest += los_terrain_ray_blocked(T, M) ? 1 : 0
 	fourth.loc = null
-	var/obj/structure/wild/probe_palm/palm = new(locate(48, 40, 2))
+	var/obj/structure/wild/probe_palm/palm = new(locate(48, 40, 1))
 	forest += los_terrain_ray_blocked(M, T) ? 1 : 0
 	palm.loc = null
 	for (var/obj/structure/wild/W in trees)
@@ -245,7 +245,7 @@ var/global/probe_cpu = 0
 	var/datum/los_context/V = new
 	var/mob/living/human/B = new
 	V.body = B
-	B.loc = locate(100, 100, 2)
+	B.loc = locate(100, 100, 1)
 	B.step_x = 10
 	B.step_y = -10
 	probe_cpu = 10
@@ -262,7 +262,7 @@ var/global/probe_cpu = 0
 	B.step_x = -10
 	V.settle_eye()
 	cases["busy_step_in_tile_keeps_eye"] = V.eye_qx == 16 && V.eye_qy == -16
-	B.loc = locate(101, 100, 2)
+	B.loc = locate(101, 100, 1)
 	V.settle_eye()
 	cases["busy_new_tile_centres_eye"] = V.eye_qx == 0 && V.eye_qy == 0
 	probe_cpu = 10

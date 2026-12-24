@@ -29,25 +29,69 @@
 			seat_loop()
 
 /obj/effect/dance_rig
-	/// world.time until which lean() moves this rig apart from the body it hangs on.
+	/// world.time until which lean_views() moves this rig apart from the body it hangs on.
 	var/tmp/lean_until = 0
 
-/// Moves this rig of a turned map by the difference between how the body leans on the map and how these players should see it lean. moves is a list of list(transform, time, easing), starting after delay.
-/obj/effect/dance_rig/proc/lean(list/moves, delay = 0)
-	lean_until = world.time + delay
+/// Moves what players with a turned map see of this body by the difference between how it leans on the map and how they should see it lean. by_quarter has "90", "180" and "270" = a list of list(transform, time, easing), starting after delay.
+/obj/effect/dance_rig/proc/lean_views(list/by_quarter, delay = 0)
+	for (var/obj/effect/dance_rig/V in views)
+		V.lean_until = limb_lean(V, by_quarter["[V.by]"], delay)
+	for (var/obj/effect/limb_between/V in betweens)
+		// From between two quarters it goes as far as it does from each.
+		var/list/one = by_quarter["[V.first.by]"]
+		var/list/two = by_quarter["[V.second.by]"]
+		var/list/moves = list()
+		for (var/i = 1 to length(one || two))
+			var/list/A = one?[i]
+			var/list/B = two?[i]
+			var/matrix/from_one = A ? A[1] : matrix()
+			var/matrix/from_two = B ? B[1] : matrix()
+			var/list/timing = A || B
+			moves += list(list(from_one * (V.w1 * V.w1) + from_two * (V.w2 * V.w2), timing[2], timing[3]))
+		V.lean_until = limb_lean(V, moves, delay)
+
+/// Runs moves on one of them and returns until when it leans now.
+/proc/limb_lean(atom/movable/seen, list/moves, delay = 0)
+	. = world.time + delay
 	if (delay)
-		animate(src, transform = matrix(), time = delay, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
+		animate(seen, transform = matrix(), time = delay, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
 	for (var/list/move in moves)
-		if (lean_until > world.time)
+		if (. > world.time)
 			animate(transform = move[1], time = move[2], easing = move[3])
 		else
 			// From where the last motion left it, as the body itself goes on.
-			animate(src, transform = move[1], time = move[2], easing = move[3], flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
-		lean_until += move[2]
+			animate(seen, transform = move[1], time = move[2], easing = move[3], flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
+		. += move[2]
 
-/// Puts this rig straight on the body again when a motion of the whole body is cut short.
+/// Puts what players with a turned map see straight on the body again when a motion of the whole body is cut short.
 /obj/effect/dance_rig/proc/lean_end()
-	if (world.time >= lean_until)
-		return
-	lean_until = 0
-	animate(src, transform = matrix(), time = 1, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
+	for (var/obj/effect/dance_rig/V in views)
+		if (world.time < V.lean_until)
+			V.lean_until = 0
+			animate(V, transform = matrix(), time = 1, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
+	for (var/obj/effect/limb_between/V in betweens)
+		if (world.time < V.lean_until)
+			V.lean_until = 0
+			animate(V, transform = matrix(), time = 1, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
+
+// Moving limbs are drawn for one side of the body and turn only when their next movement begins, up to a whole round of
+// it later: until then somebody at a wheel or in a dance would go on facing where they did before the deck came round.
+/mob/living/human/carried_round(angle)
+	..()
+	if (dance_rig)
+		dance_rig.carried_round(angle)
+	if (limb_stills)
+		limbs_turned() // who stands still, seen at an angle
+
+/// Turns the limbs with their person, whom the deck underfoot has just carried round by angle, in the middle of whatever they do.
+/obj/effect/dance_rig/proc/carried_round(angle)
+	if (crew && crew.home_turned_at != world.time)
+		crew.home_turned_at = world.time
+		crew.home = turn(crew.home, angle)
+	home = turn(home, angle)
+	if (home_dir)
+		home_dir = turn(home_dir, angle)
+	facing = turn(facing, angle)
+	face_due = null
+	for (var/obj/effect/dance_rig/R in rigs()) // this one first, which the others go by
+		R.join_in(src)

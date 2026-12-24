@@ -122,6 +122,21 @@
 		C.images += blank
 	return blanks.len ? blanks : null
 
+/// Shows A, which has just come to another storey, to everyone who watches that storey and had it hidden from them. They look for such things themselves only now and then, and it would walk about unseen until then.
+/proc/storey_sight_arrived(atom/movable/A)
+	for (var/client/C in clients)
+		var/mob/living/human/H = C.mob
+		if (!istype(H) || !H.loft_under_blanks || !H.loft_under_blanks[A])
+			continue
+		if (sea_dived_hidden(H) ? sea_dived_rel_storey(A) != sea_dived_rel_storey(H) : storey_of(A) != H.loft_under_seen)
+			continue
+		C.images -= H.loft_under_blanks[A]
+		H.loft_under_blanks -= A
+		if (ismob(A))
+			var/mob/M = A
+			if (M.creature_depth_hidden)
+				C.creature_depth_refresh() // it is drawn by a picture of it, which they were not given
+
 //////// Ladders on the one tile ////////
 
 // A ladder between two storeys of one tile (a ladder laid where the old upper

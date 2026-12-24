@@ -72,6 +72,7 @@
 			first = first || S
 	if (!first)
 		return
+	straight_hold()
 	var/turf/at = goes[first]
 	var/dx = at.x - first.x
 	var/dy = at.y - first.y
@@ -164,6 +165,7 @@
 	if (!found)
 		return
 	owner.images -= gone
+	straight_hold()
 	for (var/turf/T as anything in hers)
 		swing_tiles[T] = list(world.time, time, steps, angle, T.x - px, T.y - py)
 	raised_from = null // have the next look go over them
@@ -212,7 +214,7 @@
 		M += tilt_face_matrix(place, angles[k], squash_at(k), piece[3] * tip, piece[4] * max(tip, 0.01))
 		clear += tilt_faces_viewer(place, angles[k]) ? 255 : 0
 	I.layer = tilt_layer(get_turf(I.loc), piece[6], piece[5]) + lean_layers(I.loc)
-	free_view_run(I, M, each, clear)
+	run_shown(I, M, angles, each, clear, null, TRUE)
 
 /// Has every tilted screen draw what stands on vehicles as they lean now.
 /proc/free_view_leaned()
@@ -234,6 +236,8 @@
 		var/lean = tilt_lean(A)
 		if (lean == leaning_tiles[T] || swing_tiles[T])
 			continue
+		if (lean)
+			straight_hold()
 		leaning_tiles[T] = lean
 		for (var/list/piece in had[2])
 			run_raised(piece, angles, each, list())

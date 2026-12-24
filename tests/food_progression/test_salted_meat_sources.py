@@ -25,7 +25,7 @@ class SaltedMeatSourceTests(unittest.TestCase):
         self.assertIn("decay *= multiplier", MEAT)
         self.assertIn("decaytimer *= multiplier", MEAT)
         self.assertIn("cutlet.decaytimer = decaytimer * cutlet.decay / decay", MEAT)
-        self.assertLess(RACK.index("output_meat.mark_salted_meat()"), RACK.index("input_food.decaytimer * output_food.decay / original_decay"))
+        self.assertLess(RACK.index("output_meat.mark_salted_meat()"), RACK.index("input_food.food_age() * output_food.decay / original_decay"))
         self.assertIn("if (input_meat.salted_meat)", RACK)
         for age in (0, 1200, 4499):
             salted_age, salted_limit = age * 2, 9000 * 2

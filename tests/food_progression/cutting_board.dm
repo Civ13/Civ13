@@ -259,8 +259,10 @@
 	food = new(H)
 	cutting_check(H.put_in_active_hand(food), "aging input legal hand")
 	B.attackby(food, H)
-	sleep(18)
-	cutting_check(!QDELETED(food) && food.loc == B && food.food_age() >= 4800 && food.rotten, "live board food ages and rots without freezing")
+	// How fast it ages follows the season's air (food_temperature.dm), 2 deciseconds a minute here.
+	cutting_check(food.food_decay_step() > 0, "exposed board food ages")
+	sleep(2 * (ceil(food.decay / 2 / food.food_decay_step()) + 1))
+	cutting_check(!QDELETED(food) && food.loc == B && food.food_age() >= food.decay / 2 && food.rotten, "live board food ages and rots without freezing")
 	K = new knife_path(H)
 	cutting_check(H.put_in_active_hand(K), "rotten rejection knife legal hand")
 	B.attackby(K, H)

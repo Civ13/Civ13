@@ -46,7 +46,7 @@ class FactionSealSource(unittest.TestCase):
         self.assertNotIn('document_record', signature_lines)
         self.assertIn('identity not verified', signature_lines)
         guard = self.text.split('/proc/faction_seal_can_inspect(', 1)[1].split('/proc/', 1)[0]
-        self.assertIn('reader.client.mob == reader', guard)
+        self.assertIn('control_session(reader)', guard)
         self.assertIn('P.loc == reader || (isturf(P.loc) && P.Adjacent(reader))', guard)
         self.assertLess(signature_lines.index('faction_seal_can_inspect'), signature_lines.index('request.project'))
         verb = self.text.split('/obj/item/weapon/paper/verb/check_seals()', 1)[1]

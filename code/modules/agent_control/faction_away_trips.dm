@@ -62,12 +62,16 @@
 			return K
 	return null
 
-/// TRUE when a worker may take A out: whole, standing empty, and nobody playing is by it.
+/// TRUE when a worker may take the truck A out, and it has a hold for goods.
 /datum/agent_character/disconnect/away/proc/truck_usable(obj/structure/vehicleparts/axis/A)
-	if (QDELETED(A) || istype(A, /obj/structure/vehicleparts/axis/aircraft) || istype(A, /obj/structure/vehicleparts/axis/ship/submarine) || !isturf(A.loc) || A.z != body.z || has_failed(A) || claimed(A) || !A.engine || A.moving || A.tipped || (A.driver && A.driver != body))
+	return !istype(A, /obj/structure/vehicleparts/axis/aircraft) && !istype(A, /obj/structure/vehicleparts/axis/ship/submarine) && vehicle_free(A) && length(away_truck_holds(A, body))
+
+/// TRUE when a worker may take A out: whole, standing empty, and nobody playing is by it.
+/datum/agent_character/disconnect/away/proc/vehicle_free(obj/structure/vehicleparts/axis/A)
+	if (QDELETED(A) || !isturf(A.loc) || A.z != body.z || has_failed(A) || claimed(A) || !A.engine || A.moving || A.tipped || (A.driver && A.driver != body))
 		return FALSE
 	var/obj/structure/bed/chair/drivers/seat = away_driver_seat(A)
-	return seat && (!seat.buckled_mob || seat.buckled_mob == body) && !away_player_near(get_turf(A)) && length(away_truck_holds(A, body))
+	return seat && (!seat.buckled_mob || seat.buckled_mob == body) && !away_player_near(get_turf(A))
 
 // --- Is there a trip to make? ------------------------------------------------------------
 
@@ -76,7 +80,7 @@
 	var/mob/living/human/H = body
 	. = list()
 	for (var/obj/item/I in map.faction_haul_goods(H.civilization, H.z))
-		if (get_dist(I, A) > AWAY_TRIP_MAX || !away_goods_loose(I) || has_failed(I) || claimed(I) || away_player_near(I.loc))
+		if (get_dist(I, A) > AWAY_TRIP_MAX || storey_of(I) || !away_goods_loose(I) || has_failed(I) || claimed(I) || away_player_near(I.loc))
 			continue
 		var/list/row = store_for(I)
 		if (row && get_dist(I, locate(row["x1"], row["y1"], row["z"])) >= AWAY_TRIP_FAR)
@@ -197,7 +201,7 @@
 
 /// TRUE when they stand on the truck of the trip they are making.
 /datum/agent_character/disconnect/away/proc/on_trip_truck()
-	if (!(task in list("trip", "errand")) || QDELETED(work_spot) || !isturf(body.loc))
+	if (!(task in list("trip", "errand")) || QDELETED(work_spot) || !isturf(body.loc) || storey_of(body))
 		return FALSE
 	for (var/obj/structure/vehicleparts/frame/F in body.loc)
 		if (F.axis == work_spot)
@@ -230,7 +234,7 @@
 			if (put_away_stock())
 				return
 			var/obj/structure/bed/chair/drivers/seat = away_driver_seat(A)
-			if (H.loc != seat.loc)
+			if (!stands_on(seat.loc))
 				walk_short_route(seat.loc, seat)
 			else
 				trip_drive(A)
@@ -327,7 +331,7 @@
 	usr = H
 	var/obj/item/I = stock
 	SET_WEAK(stock, null)
-	hold.attackby(I, H)
+	H.use_by_hand(hold, I)
 	if (!QDELETED(I) && I.loc == H)
 		note_failed(I)
 		H.unEquip(I)

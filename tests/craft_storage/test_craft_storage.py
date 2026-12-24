@@ -52,12 +52,40 @@ class ContainerReach(unittest.TestCase):
         pay = body(NEEDS, "/proc/craft_needs_pay(")
         self.assertIn("craft_storage_use_stack(S, line[\"amount\"])", pay)
         self.assertIn("craft_storage_spend(H, I)", pay)
-        self.assertIn("craft_storage_items(H)", body(NEEDS, "/proc/crafting_handle_on("))
+        self.assertIn("craft_storage_items(H)", body(NEEDS, "/proc/crafting_handle_find("))
         self.assertIn("craft_storage_take_out(handle, get_turf(H))", body(NEEDS, "/proc/crafting_handle_release("))
         stack = (ROOT / "code/game/objects/items/stacks/stack.dm").read_text()
         self.assertIn("crafting_handle_release(H, crafting_handle)", stack)
         binding = (ROOT / "code/game/objects/structures/blacksmithing/tool_heads.dm").read_text()
         self.assertIn("craft_storage_items(user)", body(binding, "/proc/find_tool_binding("))
+
+    def test_the_list_looks_within_reach_once_and_payment_looks_again(self):
+        # Every row used to scan the containers around the player again.
+        for text, proc, field in (
+                (STORAGE, "/proc/craft_storage_holders(", "holders"),
+                (STORAGE, "/proc/craft_storage_items(", "items"),
+                (NEEDS, "/proc/craft_need_candidates(", "candidates")):
+            self.assertIn("return kept." + field, body(text, proc))
+        snapshot = body(WINDOW, "/datum/crafting_window/proc/take_snapshot(")
+        self.assertLess(snapshot.index("craft_reach_begin(viewer)"), snapshot.index("build_data()"))
+        self.assertLess(snapshot.index("build_data()"), snapshot.index("craft_reach_end()"))
+        self.assertIn("taken_at == world.time", body(STORAGE, "/proc/craft_reach_for("))
+        pay = body(NEEDS, "/proc/craft_needs_pay(")
+        self.assertLess(pay.index("craft_reach_end()"), pay.index("craft_need_lines("))
+
+    def test_a_tall_building_does_not_slow_the_window(self):
+        # Its floors and walls are skipped before the slower check of who can reach what.
+        holders = body(STORAGE, "/proc/craft_storage_holders(")
+        self.assertLess(holders.index("istype(A, /obj/structure/loft)"), holders.index("storey_out_of_reach(A, H)"))
+        processing = (ROOT / "code/game/objects/items/stacks/crafting_window_processing.dm").read_text()
+        around = body(processing, "/mob/living/human/proc/crafting_tools_around(")
+        self.assertIn("return kept.tools", around)
+        self.assertIn("!istype(O, /obj/structure/loft) && !storey_out_of_reach(src, O)", around)
+        match = body(processing, "/mob/living/human/proc/crafting_tool_match(")
+        self.assertIn("crafting_tools_around()", match)
+        self.assertIn("O == worked", match)
+        near = body(WINDOW, "/mob/living/human/proc/crafting_stacks_within_reach(")
+        self.assertIn("storey_of(loose) != storey", near)
 
     def test_window_lists_stored_stacks_and_takes_them_out_before_crafting(self):
         self.assertIn("craft_storage_items(src)", body(WINDOW, "/mob/living/human/proc/crafting_stacks_within_reach("))

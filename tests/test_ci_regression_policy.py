@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import os
+import re
 import unittest
 from unittest.mock import patch
 
@@ -679,6 +680,21 @@ class SourcePreparationAdmissionTests(unittest.TestCase):
                 self.assertTrue(selection.select(prepared, mixed)[0])
             finally:
                 os.chdir(previous)
+
+
+class ResourceProbeAllowlistTests(unittest.TestCase):
+    """run.ps1 refuses a probe that is not in its ValidateSet list."""
+
+    def test_every_probe_ci_runs_is_admitted_and_exists(self):
+        runner = (ROOT / 'tests/resource_extraction/run.ps1').read_text(encoding='utf-8')
+        admitted = set(re.findall(r"'([^']+)'", runner.split('[ValidateSet(', 1)[1].split(')]', 1)[0]))
+        used = set()
+        for workflow in (ROOT / '.github/workflows').glob('*.yml'):
+            used |= set(re.findall(r'resource_extraction/run\.ps1[^\n]*-Probe (tests/\S+\.dm)',
+                                   workflow.read_text(encoding='utf-8')))
+        self.assertTrue(used)
+        self.assertEqual(sorted(used - admitted), [], 'add these to ValidateSet in tests/resource_extraction/run.ps1')
+        self.assertEqual([probe for probe in sorted(used) if not (ROOT / probe).is_file()], [])
 
 
 if __name__ == '__main__':

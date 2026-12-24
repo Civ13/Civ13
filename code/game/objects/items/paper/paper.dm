@@ -286,7 +286,7 @@
 	playsound(src,'sound/effects/pen.ogg',40,1)
 
 	var/mob/renamer = usr
-	var/client/rename_client = renamer ? renamer.client : null
+	var/rename_client = control_session(renamer)
 	var/list/rename_record = document_record
 	var/list/rename_edit = null
 	var/list/rename_legacy = paper_document_legacy_snapshot(src)
@@ -301,7 +301,7 @@
 
 	// Retain the existing one-level label admission, including held containers.
 	// Bind the original body/client and reject a concurrent edit after input().
-	if (!gc_destroyed && usr == renamer && renamer.client == rename_client && rename_client.mob == renamer && (loc == renamer || loc && loc.loc == renamer) && renamer.stat == FALSE && n_name && document_record == rename_record && json_encode(paper_document_legacy_snapshot(src)) == rename_legacy_json)
+	if (!gc_destroyed && usr == renamer && control_session(renamer) == rename_client && (loc == renamer || loc && loc.loc == renamer) && renamer.stat == FALSE && n_name && document_record == rename_record && json_encode(paper_document_legacy_snapshot(src)) == rename_legacy_json)
 		if (!paper_document_set_name(src, n_name, rename_edit))
 			return
 		if (n_name != "paper")
@@ -521,7 +521,7 @@
 
 	if (href_list["write"])
 		var/mob/writer = usr
-		var/client/writer_client = writer.client
+		var/writer_client = control_session(writer)
 		var/obj/item/weapon/pen/writing_pen = writer.get_active_hand()
 		if (!paper_document_legacy_edit_allowed(src, writer, writer_client, writing_pen))
 			return
@@ -544,7 +544,7 @@
 		var/expected_fields = fields
 		var/expected_space = free_space
 		var/atom/expected_loc = loc
-		var/raw = input(writer, "Enter what you want to write:", "Write", null, null) as null|message
+		var/raw = player_input(writer, "Enter what you want to write:", "Write", null, "message", null, TRUE)
 		if (!raw || usr != writer || !paper_document_legacy_edit_allowed(src, writer, writer_client, writing_pen))
 			return
 		// Preserve the original classic route's range policy.

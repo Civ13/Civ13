@@ -31,7 +31,7 @@ class DistributionContract(unittest.TestCase):
         self.assertNotIn("qdel(B)", print_body)
     def test_teaching_rechecks_both_participants(self):
         p = proc(self.source, "/mob/living/human/proc/teach_recipe_node")
-        for text in ("student.client != student_session", "get_turf(student) != student_place", "get_turf(src) != teacher_place", "recipe_teaching_valid(src, student, id)", "student.learn_recipe_node(id)"):
+        for text in ("control_session(student) != student_session", "get_turf(student) != student_place", "get_turf(src) != teacher_place", "recipe_teaching_valid(src, student, id)", "student.learn_recipe_node(id)"):
             self.assertIn(text, p)
         self.assertIn('"Learn", "Decline"', self.source)
     def test_compendium_bounds_and_restore(self):

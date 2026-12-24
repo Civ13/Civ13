@@ -361,8 +361,12 @@
 		return FALSE
 	var/datum/extraction_vehicle_codec/codec = new
 	codec.ignore_ground = TRUE
+	// A vehicle stands on her deck: no further out than her furthest tile and the axis beside it.
+	var/reach = 2
+	for (var/list/tile in R["tiles"])
+		reach = max(reach, abs(tile[1]) + 2, abs(tile[2]) + 2)
 	for (var/list/E in V)
-		if (!islist(E) || E.len != 3 || !isnum(E[1]) || !isnum(E[2]) || abs(E[1]) > 30 || abs(E[2]) > 30 || E[1] != round(E[1]) || E[2] != round(E[2]))
+		if (!islist(E) || E.len != 3 || !isnum(E[1]) || !isnum(E[2]) || abs(E[1]) > reach || abs(E[2]) > reach || E[1] != round(E[1]) || E[2] != round(E[2]))
 			return FALSE
 		if (!codec.validate(E[3]))
 			return FALSE

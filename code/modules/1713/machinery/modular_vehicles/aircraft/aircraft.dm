@@ -100,6 +100,14 @@ var/global/list/airborne_aircraft = list()
 	if (driver)
 		to_chat(driver, text)
 
+// Leaving the pilot's seat in the air is no crash: the engine runs on, and she
+// flies straight ahead until someone takes the controls again.
+/obj/structure/vehicleparts/axis/aircraft/runs_on_unmanned(mob/user)
+	if (!airborne())
+		return FALSE
+	to_chat(user, SPAN_WARNING("Nobody is at the controls of \the [src]: she flies straight on until someone takes them."))
+	return TRUE
+
 /// Returns the living mobs aboard the aircraft.
 /obj/structure/vehicleparts/axis/aircraft/proc/crew()
 	. = list()

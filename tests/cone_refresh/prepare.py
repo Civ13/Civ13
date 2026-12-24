@@ -35,14 +35,13 @@ def transform_sources(control=None):
         end = human.index('\n/mob/living/human/ex_act', start)
         human = human[:start] + human[end:]
     elif control in ('translation', 'rotation'):
-        boundary = 'move_turfs' if control == 'translation' else 'turn_turfs'
-        axis = unique_replace(axis, f'\trelease_transform_tiles({boundary})\n\trefresh_passenger_vision()\n\treturn TRUE',
-                              f'\trelease_transform_tiles({boundary})\n\treturn TRUE')
+        glide = 'glide_step(origins)' if control == 'translation' else 'glide_turn(was_at)'
+        axis = unique_replace(axis, f'\t{glide}\n\trefresh_passenger_vision()\n', f'\t{glide}\n')
     elif control == 'early-refresh':
         human = unique_replace(human, '\tif (vehicle && !QDELETED(vehicle) && vehicle.transforming_vehicle && (src in vehicle.transporting))', '\tif (FALSE)')
     elif control == 'seat-facing':
         start = wheels.index('/obj/structure/bed/chair/gunner/update_icon()')
-        end = wheels.index('/obj/structure/bed/chair/gunner/post_buckle_mob()', start)
+        end = wheels.index('/obj/structure/bed/chair/gunner/post_buckle_mob(', start)
         body = unique_replace(wheels[start:end], '\t\tif (old_facing != buckled_mob.dir)\n\t\t\trefresh_seated_vision()', '')
         body = unique_replace(body, '\t\tvar/old_facing = buckled_mob.dir\n', '')
         wheels = wheels[:start] + body + wheels[end:]

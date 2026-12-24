@@ -14,6 +14,8 @@
 	turf = /turf/test
 	area = /area/test
 	tick_lag = 1
+// Never TRUE here: only streamed ground (code/modules/streamed_ground) places tiles this way.
+var/ground_placing = FALSE
 var/probe_startup = FALSE
 var/probe_overlays_ready = FALSE
 var/probe_early = 0

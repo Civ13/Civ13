@@ -298,6 +298,9 @@
 	// A padlock through the wheel (vehicle_part_locks.dm).
 	if (wheel_lock_attackby(I, H))
 		return TRUE
+	// A car alarm in or out (vehicle_theft.dm).
+	if (alarm_attackby(I, H))
+		return TRUE
 	// Snow chains, mud tyres, run-flats and grousers (vehicle_wheel_upgrades.dm).
 	if (istype(I, /obj/item/wheel_upgrade))
 		fit_wheel_upgrade_by(I, H)
@@ -351,7 +354,9 @@
 		var/share = round(100 * wall[5] / max(1, wall_full_health(side)))
 		to_chat(user, SPAN_WARNING("The [side] [vehicle_wall_glass(wall) ? "glass" : "wall"] is damaged ([share]%)."))
 	electrics_examine(user)
+	outbreak_car_examine(user) // outbreak/car_trade.dm
 	wheel_lock_examine(user)
+	alarm_examine(user)
 
 #undef VEHICLE_PART_FULL
 #undef VEHICLE_PART_WORN

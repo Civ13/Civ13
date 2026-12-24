@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Solid models of furniture and stage gear, drawn from sixteen sides for the 2.5D view.
+"""Solid models of furniture and stage gear, drawn from every side for the 2.5D view.
 
 A thing with a single picture always faces the camera when the view turns. Each one
 here is a small solid instead, one cube to a pixel, coloured from the thing's own
-picture, and is drawn from every 22.5 degrees. Number 0 is the thing facing south,
-seen from the south; each step turns it counterclockwise as seen from above. The
-ground is squashed to five eighths of its depth and heights keep their size.
+picture, and is drawn from 16, 32 or 64 sides: the farther it reaches, the more, so
+that no part of it moves over 3 pixels from one to the next. Number 0 is the thing
+facing south, seen from the south; each step turns it counterclockwise as seen from
+above. The ground is squashed to five eighths of its depth and heights keep their size.
 
 x runs east, y away from the front (south) and z up. A model stands in a 32 pixel tile.
 
-  python3 tests/sprites/create_solid_models.py icons/obj/tilt_models.dmi --list models.json
+  python3 tests/sprites/create_solid_models.py icons/effects/tilt_models.dmi --list models.json
 """
 from __future__ import annotations
 
@@ -24,7 +25,9 @@ import numpy as np
 from PIL import Image, PngImagePlugin
 
 ROOT = Path(__file__).resolve().parents[2]
-STEPS, SQUASH, TILE = 16, 0.625, 32
+SQUASH, TILE = 0.625, 32
+SIDES, MOST = (16, 32, 64), 3  # how many pictures all the way round there can be, and the most pixels anything moves between two
+SIZE, FOOT = (48, 96), 16  # of one picture, and how far up it the middle of the tile's floor is
 FINE, SPOTS = 4, 6  # the picture is drawn FINE times as large first, with SPOTS x SPOTS points to each cube face
 
 INK, STEEL, DARK, CASE = (20, 20, 26), (96, 100, 112), (34, 34, 42), (40, 40, 49)
@@ -68,6 +71,10 @@ class Picture:
                 return cls(sheet.convert("RGBA").crop((column * width, row * height, (column + 1) * width, (row + 1) * height)))
             frame += dirs * frames
         raise KeyError(f"{icon} has no {state}")
+
+    def spot(self, column, row):
+        """The colour at a place in the whole tile, counted from its top left."""
+        return self.at(column - self.x, row - (32 - self.y - self.h))
 
     def at(self, x, row):
         return tuple(int(v) for v in self.px[row, x][:3])
@@ -172,12 +179,19 @@ class Solid:
             out.append((points, repeat(self.c[..., :3]), way, repeat(self.out)))
         return out
 
-    def views(self, size, foot):
-        """-> its sixteen pictures, size x size, the middle of the tile's floor at size / 2 across and foot up."""
-        faces, big = self.faces(), size * FINE
-        return [self.view(faces, step * 2 * math.pi / STEPS, size, big, foot) for step in range(STEPS)]
+    def sides(self):
+        """-> how many pictures it needs, by how far it reaches from the middle of its tile."""
+        _, y, x = np.nonzero(self.c[..., 3])
+        reach = np.hypot(np.abs(x + self.x + 0.5 - TILE / 2) + 0.5, np.abs(y + self.y + 0.5 - TILE / 2) + 0.5).max()
+        return next((n for n in SIDES if 2 * math.pi * reach / n <= MOST), SIDES[-1])
 
-    def view(self, faces, angle, size, big, foot):
+    def views(self, size, foot):
+        """-> its pictures from every side, size = (width, height), the middle of the tile's floor at width / 2 across and foot up."""
+        faces, sides = self.faces(), self.sides()
+        return [self.view(faces, step * 2 * math.pi / sides, size, foot) for step in range(sides)]
+
+    def view(self, faces, angle, size, foot):
+        (wide, high), across_fine, up_fine = size, size[0] * FINE, size[1] * FINE
         cos, sin = math.cos(angle), math.sin(angle)
         across, up, away, colour = [], [], [], []
         for (x, y, z), shade, way, bend in faces:
@@ -193,15 +207,15 @@ class Solid:
                 square = np.where(bend.any(axis=1), around, square)[:, None]
             colour.append(shade * (1.05 if way is None else 0.74 + 0.26 * square))
         across, up, away, colour = (np.concatenate(part) for part in (across, up, away, colour))
-        column, row = np.floor((across + size / 2) * FINE).astype(int), np.floor((size - foot - up) * FINE).astype(int)
-        inside = (column >= 0) & (row >= 0) & (column < big) & (row < big)
+        column, row = np.floor((across + wide / 2) * FINE).astype(int), np.floor((high - foot - up) * FINE).astype(int)
+        inside = (column >= 0) & (row >= 0) & (column < across_fine) & (row < up_fine)
         if not inside.all():
-            raise ValueError(f"the model does not fit {size} x {size}: across {across.min():.0f} to {across.max():.0f}, up {up.min():.0f} to {up.max():.0f}")
+            raise ValueError(f"the model does not fit {wide} x {high}: across {across.min():.0f} to {across.max():.0f}, up {up.min():.0f} to {up.max():.0f}")
         order = np.argsort(-away, kind="stable")  # the nearest is drawn last
-        fine = np.zeros((big, big, 4), np.float32)
+        fine = np.zeros((up_fine, across_fine, 4), np.float32)
         fine[row[order], column[order]] = np.concatenate((np.minimum(colour[order], 255), np.full((len(order), 1), 255, np.float32)), axis=1)
         # Each pixel takes one of the colours under it, the one nearest to their average, so that edges stay sharp.
-        cells = fine.reshape(size, FINE, size, FINE, 4).swapaxes(1, 2).reshape(size, size, FINE * FINE, 4)
+        cells = fine.reshape(high, FINE, wide, FINE, 4).swapaxes(1, 2).reshape(high, wide, FINE * FINE, 4)
         there = cells[..., 3] > 0
         count = there.sum(-1)
         mean = (cells[..., :3] * there[..., None]).sum(2) / np.maximum(count, 1)[..., None]
@@ -211,7 +225,7 @@ class Solid:
         shown = np.pad(drawn, 1)
         rim = drawn & ~(shown[:-2, 1:-1] & shown[2:, 1:-1] & shown[1:-1, :-2] & shown[1:-1, 2:])
         pick[rim] *= 0.62  # the dark outline the game's pictures have
-        out = np.zeros((size, size, 4), np.uint8)
+        out = np.zeros((high, wide, 4), np.uint8)
         out[..., :3], out[..., 3] = np.where(drawn[..., None], pick, 0), np.where(drawn, 255, 0)
         return Image.fromarray(out, "RGBA")
 
@@ -390,6 +404,22 @@ def market_stall():
     return s.box(0, 0, 26, 32, 24, 29, (206, 206, 202)).box(1, 2, 29, 31, 22, 31, PALE).paint(pic, 0, 24, (0, 8))
 
 
+def slot_machine():
+    """A cabinet with a narrower one on it, a row of lamps under a red cover on top and the lever at its right."""
+    def cover(x, y, z):
+        lamp = x % 4 < 2 and y % 4 < 2
+        return (236, 40, 32) if lamp and x // 4 % 3 == 2 else (176, 48, 28) if lamp else (84, 14, 6)
+
+    def shell(shade):
+        return lambda x, y, z: mix(shade, (0, 0, 0), 0.25) if y > 12 and z % 4 == 0 and 3 < x < 14 else shade
+
+    s = Solid(20, 14, 28, 6, 5).box(0, 0, 0, 18, 14, 9, shell((92, 91, 94))).box(0, 0, 9, 18, 14, 10, (70, 70, 74))
+    s.box(1, 1, 10, 17, 13, 22, shell((116, 118, 122))).box(1, 1, 22, 17, 13, 23, (148, 156, 161)).box(1, 1, 23, 17, 13, 24, (126, 132, 137))
+    s.box(2, 2, 24, 16, 12, 26, cover).box(3, 3, 26, 15, 11, 27, cover).box(4, 4, 27, 14, 10, 28, cover)
+    s.box(17, 6, 10, 19, 8, 12, (64, 69, 69)).box(18, 6, 12, 19, 7, 19, (148, 156, 161)).box(17, 5, 19, 20, 8, 22, (211, 60, 56))
+    return s.paint(Picture.of(OBJ + "structures.dmi", "slotmachine0"))
+
+
 def first_aid():
     return Solid(21, 7, 21, 6, 25, 14).box(0, 0, 0, 21, 7, 21, (214, 216, 220)).paint(Picture.of(OBJ + "closet.dmi", "medical_wall"))
 
@@ -399,6 +429,139 @@ def street_light():
     s = Solid(40, 9, 60, -2, 4).drum(18, 4.5, 4.4, 4.4, 0, 9, (54, 54, 58)).drum(18, 4.5, 3, 3, 9, 18, iron).drum(18, 4.5, 1.6, 1.6, 18, 58, iron)
     return s.box(18, 4, 56, 22, 6, 58, iron).box(20, 2, 55, 33, 7, 58, iron).box(23, 3, 54, 32, 6, 55, (255, 214, 110))
 
+
+# ---------------------------------------------------------------- chairs
+# They face south, so y runs from the front of the seat to the back. A chair's name is the state of its 2D picture.
+CHAIRS = OBJ + "bed_chair.dmi"
+
+
+def chair(state, back, seat, legs, deep=14, arms=None):
+    """A chair on four legs. back, seat and legs are the rows of its picture, counted from the top of the tile, that show each."""
+    pic, rear = Picture.of(CHAIRS, state), Picture.of(CHAIRS, state, 1)
+    first, low = 32 - pic.y - pic.h, 32 - legs  # the row its picture begins in, and how high its legs are
+    top, s = low + 3, Solid(pic.w, deep + 2, 34, pic.x, 8)
+    for y in (0, deep - 2):
+        s.slab(pic, 0, y, y + 2, 0, (legs - first, pic.h))
+    wide = [x for x in range(pic.w) if pic.solid(x, seat[1] - 1 - first)]
+    edge = pic.at((wide[0] + wide[-1]) // 2, legs - 1 - first)
+    s.box(wide[0], 0, low, wide[-1] + 1, deep, top - 1, lambda x, y, z: pic.at(x, legs - 1 - first) if y == 0 else edge)
+    for x in range(wide[0], wide[-1] + 1):
+        for y in range(deep):
+            row = seat[1] - 1 - y * (seat[1] - seat[0]) // deep - first
+            s.set(x, y, top - 1, pic.at(x, row) if pic.solid(x, row) else edge)
+    s.slab(pic, 0, deep - 2, deep, top, (back[0] - first, back[1] - first))
+    for row in range(back[1] - back[0]):  # and the back's own picture from behind
+        for x in range(pic.w):
+            z = top + back[1] - back[0] - 1 - row
+            if s.has(x, deep - 1, z):
+                across = min(max(round((pic.w - 1 - x) * (rear.w - 1) / (pic.w - 1)), 0), rear.w - 1)
+                s.set(x, deep - 1, z, rear.at(across, row) if rear.solid(across, row) else pic.at(x, back[0] - first + row))
+    return arms(s, top, deep) if arms else s
+
+
+def folding_chair(state):
+    """Two crossed frames of tube, with a pad for the seat and one for the back."""
+    pic = Picture.of(CHAIRS, state)
+    pad, tube, low = pic.spot(15, 19), (168, 171, 178), (98, 101, 109)
+    rim = mix(pad, INK, 0.55)
+    s = Solid(18, 17, 28, 7, 7)
+    for x in (0, 16):
+        s.line((x, 13, 0), (x, 3, 8), low, 2)
+        s.line((x, 1, 0), (x, 11, 11), tube, 2).line((x, 12, 11), (x, 14, 25), tube, 2)
+    s.box(2, 12, 1, 16, 14, 3, low).box(2, 14, 24, 16, 16, 26, tube)
+    s.box(1, 1, 9, 17, 13, 11, lambda x, y, z: rim if z == 9 or y in (1, 12) or x in (1, 16) else pad)
+    for z in range(16, 24):
+        y = 12 + (z - 11) // 7
+        s.box(2, y, z, 16, y + 2, z + 1, rim if z in (16, 23) else pad)
+    return s
+
+
+def office_chair(state):
+    pic, iron, joint = Picture.of(CHAIRS, state), (44, 44, 48), (30, 30, 34)
+    pad, edge = pic.spot(15, 20), mix(pic.spot(15, 20), INK, 0.45)
+    s = Solid(18, 20, 28, 7, 6)
+    for k in range(5):
+        way = math.pi * (0.5 + 0.4 * k)
+        s.line((8, 8, 3), (8 + 7 * math.cos(way), 8 + 7 * math.sin(way), 1), iron, 2)
+    s.drum(9, 9, 1.8, 1.8, 2, 9, iron).drum(9, 9, 8, 8, 9, 10, joint)
+    s.drum(9, 9, 8.5, 8, 10, 13, lambda x, y, z, out: edge if out > 0.85 else pad)
+    s.box(7, 14, 9, 11, 18, 11, joint).box(7, 17, 9, 11, 19, 22, joint)
+    for z in range(16, 26):
+        for x in range(18):
+            out = math.hypot((x + 0.5 - 9) / 8, (z + 0.5 - 21) / 5)
+            if out <= 1:
+                s.box(x, 15, z, x + 1, 17, z + 1, edge if out > 0.8 else pad)
+    return s
+
+
+def armchair():
+    """An upholstered chair. It is grey, as its picture is: the game colours it by what it is covered with."""
+    def cloth(shade):
+        return lambda x, y, z: (shade - (x * 37 ^ y * 17 ^ z * 29) % 5 * 2,) * 3
+
+    s = Solid(20, 18, 28, 6, 7).box(1, 1, 0, 19, 17, 8, cloth(150)).box(3, 0, 6, 17, 13, 7, cloth(104)).box(3, 0, 7, 17, 13, 11, cloth(196))
+    for x in (0, 16):
+        s.box(x, 0, 0, x + 4, 15, 14, cloth(166)).box(x, 0, 14, x + 4, 15, 15, cloth(196))
+    return s.box(3, 12, 8, 17, 17, 26, cloth(170)).box(3, 12, 26, 17, 17, 27, cloth(204)).box(3, 11, 22, 17, 12, 27, cloth(196))
+
+
+def throne():
+    gold, deep_gold, red = (232, 158, 24), (150, 78, 10), (176, 18, 44)
+
+    def rests(s, top, deep):
+        for x in (0, s.w - 3):
+            s.box(x, 1, top, x + 3, 3, top + 6, deep_gold).box(x, 0, top + 6, x + 3, deep, top + 8, gold)
+        return s.box(3, 1, top, s.w - 3, deep - 2, top + 2, red)
+
+    return chair("throne", (1, 18), (18, 24), 26, 15, rests)
+
+
+def executive_chair():
+    hide, fold, chrome = (42, 38, 56), (74, 74, 94), (168, 182, 190)
+    s = Solid(18, 24, 32, 7, 5).drum(9, 9, 6, 6, 0, 2, (104, 116, 126)).drum(9, 9, 4, 4, 2, 3, chrome).drum(9, 9, 1.8, 1.8, 3, 7, chrome)
+    s.box(2, 1, 7, 16, 16, 12, lambda x, y, z: fold if z == 11 and (y < 3 or y == 9) else hide)
+    for x in (0, 15):
+        s.box(x, 3, 14, x + 3, 15, 16, fold).box(x + 1, 11, 9, x + 2, 14, 14, INK)
+    for z in range(10, 31):
+        y = 13 + (z - 10) // 4
+        s.box(1, y, z, 17, y + 4, z + 1, lambda x, y, z: fold if z > 25 or (z in (16, 20, 24) and x in (6, 11)) else hide)
+    return s
+
+
+def barber_chair():
+    red, dark, cream, chrome = (196, 28, 4), (122, 18, 4), (196, 190, 146), (206, 208, 212)
+    s = Solid(18, 28, 34, 7, 0).drum(9, 15, 7, 7, 0, 2, (120, 122, 126)).drum(9, 15, 2.2, 2.2, 2, 7, chrome)
+    s.box(2, 8, 7, 16, 22, 9, cream).box(2, 8, 9, 16, 21, 12, lambda x, y, z: dark if y < 10 else red)
+    s.box(6, 4, 4, 12, 9, 5, cream).box(3, 1, 3, 15, 5, 5, red)
+    for x in (0, 15):
+        s.box(x, 9, 16, x + 3, 19, 18, red).box(x + 1, 10, 9, x + 2, 11, 16, chrome).box(x + 1, 17, 9, x + 2, 18, 16, chrome)
+    for z in range(11, 32):
+        y = 19 + (z - 11) // 5
+        if z < 25:
+            s.box(3, y, z, 15, y + 3, z + 1, dark if z in (11, 24) else red)
+        elif z > 26:
+            s.box(6, y, z, 12, y + 3, z + 1, red)
+        else:
+            s.box(8, y + 1, z, 10, y + 2, z + 1, chrome)
+    return s
+
+
+SEATS = {
+    **{f"metalchair{colour}": partial(folding_chair, f"metalchair{colour}") for colour in ("", "_green", "_blue", "_yellow", "_red")},
+    "steelchair": partial(chair, "steelchair", (3, 17), (18, 24), 25),
+    "chair": partial(chair, "chair", (3, 16), (16, 23), 24),
+    "wooden_chair": partial(chair, "wooden_chair", (3, 16), (16, 23), 24),
+    "wooden_chair_alt": partial(chair, "wooden_chair_alt", (4, 17), (17, 23), 25),
+    "wooden_chair_wings": partial(chair, "wooden_chair_wings", (2, 16), (17, 23), 25),
+    "wooden_chair_red": partial(chair, "wooden_chair_red", (4, 17), (17, 22), 25),
+    "regalchair": partial(chair, "regalchair", (3, 17), (17, 24), 26),
+    "officechair_white": partial(office_chair, "officechair_white"),
+    "officechair_dark": partial(office_chair, "officechair_dark"),
+    "chair_padding": armchair,
+    "throne": throne,
+    "bosschair": executive_chair,
+    "barberchair": barber_chair,
+}
 
 #: name: (builder, type path, the icon_state it shows). A light tube's direction is the wall it hangs on, so it is
 #: built on the north wall and its pictures start from the other side.
@@ -423,25 +586,30 @@ THINGS = {
     "pallet": (pallet, "/obj/structure/shelf/palette", "palette"),
     "bar_shelf": (bar_shelf, "/obj/structure/table/rack/shelf/store", "storeshelf"),
     "food_stall": (market_stall, "/obj/structure/vending/sales/market_stall", "market_stall"),
+    "slot_machine": (slot_machine, "/obj/structure/props/slot_machine", "slotmachine0"),
     "grand_piano": (grand_piano, "/obj/structure/piano", "piano"),
     "street_light": (street_light, "/obj/structure/lamp/streetlight", "streetlight"),
+    **{name: (builder, "/obj/structure/bed/chair", name) for name, builder in SEATS.items()},
 }
 ON_ITS_WALL = {"light_tube"}
 
 
-def pictures(name, size=96, foot=24):
-    views = THINGS[name][0]().views(size, foot)
-    return views[STEPS // 2:] + views[:STEPS // 2] if name in ON_ITS_WALL else views
+def pictures(name):
+    views = THINGS[name][0]().views(SIZE, FOOT)
+    half = len(views) // 2
+    return views[half:] + views[:half] if name in ON_ITS_WALL else views
 
 
-def dmi_bytes(size, rows):
-    """-> an icon file of one-direction states, "<name>-0" to "<name>-15", a row of pictures to a thing."""
-    sheet = Image.new("RGBA", (size * STEPS, size * len(rows)))
-    text = ["# BEGIN DMI", "version = 4.0", f"\twidth = {size}", f"\theight = {size}"]
-    for row, (name, views) in enumerate(rows.items()):
-        for step, view in enumerate(views):
-            sheet.paste(view, (step * size, row * size))
-            text += [f'state = "{name}-{step}"', "\tdirs = 1", "\tframes = 1"]
+def dmi_bytes(size, things):
+    """-> an icon file of one-direction states, "<name>-0" and up for the pictures of each of things."""
+    wide, high = size
+    shots = [(f"{name}-{step}", view) for name, views in things.items() for step, view in enumerate(views)]
+    columns = math.ceil(math.sqrt(len(shots) * high / wide))
+    sheet = Image.new("RGBA", (wide * columns, high * math.ceil(len(shots) / columns)))
+    text = ["# BEGIN DMI", "version = 4.0", f"\twidth = {wide}", f"\theight = {high}"]
+    for at, (state, view) in enumerate(shots):
+        sheet.paste(view, (at % columns * wide, at // columns * high))
+        text += [f'state = "{state}"', "\tdirs = 1", "\tframes = 1"]
     info = PngImagePlugin.PngInfo()
     info.add_text("Description", "\n".join([*text, "# END DMI", ""]), zip=True)
     out = io.BytesIO()
@@ -454,7 +622,7 @@ def main():
     parser.add_argument("icon", type=Path, help="the icon file to write")
     parser.add_argument("--list", type=Path, help="also write which type and icon_state each model stands for")
     args = parser.parse_args()
-    args.icon.write_bytes(dmi_bytes(96, {name: pictures(name) for name in THINGS}))
+    args.icon.write_bytes(dmi_bytes(SIZE, {name: pictures(name) for name in THINGS}))
     if args.list:
         args.list.write_text(json.dumps({name: {"type": path, "icon_state": state} for name, (_, path, state) in THINGS.items()}, indent=2) + "\n")
 

@@ -91,3 +91,5 @@ What is the naming convention for planes or layers?
 /// Ceiling light fixtures (light_fixtures.dm): drawn over people walking under them, and see-through so they read as overhead.
 #define LIGHT_FIXTURE_CEILING_LAYER 5
 #define LIGHT_FIXTURE_CEILING_ALPHA 170
+/// Lights on the face of a wall (modern_items.dm): over the wall and under whatever stands in front of it.
+#define WALL_LIGHT_LAYER 2.5

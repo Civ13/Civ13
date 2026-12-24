@@ -16,8 +16,13 @@ try {
     $fixture = Get-Content -LiteralPath (Join-Path $repo 'tests\batteries\fixture.dm') -Raw
     $environment = Join-Path $temporary 'probe.dme'
     $cable = Get-Content -LiteralPath (Join-Path $repo 'code/modules/1713/machinery/cables.dm') -Raw
-    $cable = $cable.Substring($cable.IndexOf('/obj/structure/cable/proc/get_connections()'))
-    Set-Content -LiteralPath $environment -Value ($fixture + "`n" + $source.Substring($start, $end - $start) + "`n" + $cable)
+    $cableStart = $cable.IndexOf('/obj/structure/cable/proc/get_connections()')
+    # Making cable from plastic is not part of the grid.
+    $cableEnd = $cable.IndexOf('/obj/item/stack/material/plastic/proc/make_insulated_cable(', $cableStart)
+    if ($cableStart -lt 0 -or $cableEnd -lt 0) { throw 'Production cable section not found.' }
+    $cable = $cable.Substring($cableStart, $cableEnd - $cableStart)
+    $gridStubs = Get-Content -LiteralPath (Join-Path $repo 'tests/power/grid_stubs.dm') -Raw
+    Set-Content -LiteralPath $environment -Value ($gridStubs + "`n" + $fixture + "`n" + $source.Substring($start, $end - $start) + "`n" + $cable)
     $compiler = Start-Process -FilePath (Join-Path $ByondBin $compilerName) -ArgumentList @($environment) -Wait -PassThru @processOptions -RedirectStandardOutput (Join-Path $temporary 'compile.log')
     Get-Content -LiteralPath (Join-Path $temporary 'compile.log')
     if ($compiler.ExitCode -ne 0) { throw 'Probe compilation failed.' }

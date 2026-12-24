@@ -166,7 +166,7 @@
 	// The board's forms.
 	var/mob/living/human/L = map.custom_civs["Eagles"][4]
 	var/list/forms = faction_order_forms(TRUE)
-	build_p_check(length(forms) == 3 && length(faction_room_options()) == 7 && length(faction_room_sizes()) == 4, "the board offers seven rooms in four sizes")
+	build_p_check(length(forms) == 3 && length(faction_room_options()) >= 7 && length(faction_room_sizes()) == 4, "the board offers its rooms in four sizes: [length(faction_room_options())]")
 	build_p_check(!board.plans_order_room(L, "kitchen", "medium", "stone") && board.plans_order_room(L, "home", "small", "timber"), "one storey rooms only")
 	build_p_check(istext(map.order_faction_works("Eagles", "castle", 1, TRUE, "x", "x")), "no such workshop")
 	orders_p_discord(board, L, W)

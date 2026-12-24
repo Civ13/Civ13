@@ -25,7 +25,7 @@
 /// Returns TRUE when A is in a vehicle under a roof this player sees: a flat picture of it, which the roof covers, will do.
 /datum/free_view/proc/under_vehicle_roof(atom/movable/A)
 	var/over = roofed[get_turf(A)]
-	return over && A.layer < over
+	return over && creature_depth_true_layer(A) < over
 
 /// Returns a copy of R, a picture lying on a vehicle, turned as the vehicle lies in the world.
 /datum/free_view/proc/lying_top(image/R)
@@ -67,12 +67,22 @@
 	var/list/now = list()
 	var/list/gone = list()
 	var/list/fresh = list()
-	if (quarter)
+	var/tilted = owner.view_squash != 1
+	if (quarter || tilted)
 		for (var/image/R as anything in sent)
 			if (!R.loc || !R.icon)
 				continue
 			var/list/copy = tops[R]
-			if (!copy || copy[2] != R.appearance || copy[3] != R.loc.dir)
+			if (tilted && tilt_solid(R.loc) == TILT_SHAPE_CAR)
+				// It stands up there with the car (vehicles_raised.dm).
+				if (copy && copy[1])
+					gone += copy[1]
+				now[R] = list(null, R.appearance, R.loc.dir)
+				gone += R
+				continue
+			if (!quarter)
+				continue
+			if (!copy || !copy[1] || copy[2] != R.appearance || copy[3] != R.loc.dir)
 				if (copy)
 					gone += copy[1]
 				copy = list(lying_top(R), R.appearance, R.loc.dir)

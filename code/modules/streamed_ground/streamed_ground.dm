@@ -1,0 +1,575 @@
+// Streamed ground (docs/streamed-ground.md): a map far larger than memory could
+// hold filled in, on one z level. The whole grid exists, but a tile nobody is
+// near is bare filler, which costs the engine a few bytes and runs no code.
+//
+// The map is cut into squares. A square is loaded around every visitor (a
+// living, active player) and taken away a little after the last one has gone.
+// Loading makes its ground from the map's seed (ground_source.dm) and puts back
+// what was written down about it; unloading writes down what differs from the
+// seed's ground (ground_record.dm) and leaves filler.
+//
+// The compiled map is small: the grid grows to its full size at the end of
+// startup, after every startup sweep over the whole map has run.
+
+/obj/map_metadata
+	/// Full size of the streamed ground, in tiles. 0 for an ordinary map.
+	var/streamed_width = 0
+	var/streamed_height = 0
+	/// The /datum/ground_source that makes this map's ground.
+	var/streamed_source = null
+	/// Where what changed on it is written, and TRUE for ground that begins anew every round.
+	var/streamed_folder = "map_saves/ground/"
+	var/streamed_fresh = FALSE
+
+/// The running streamed ground, or null on every other map.
+var/global/datum/streamed_ground/streamed_ground = null
+/// TRUE while ground is being placed or taken away: a tile's constructor leaves the lists of all turfs and the lighting to the loader.
+var/global/ground_placing = FALSE
+
+/atom/movable
+	/// The tile a loader made it on: ground_square.mark + the tile's number. Things made any other way have none.
+	var/tmp/ground_mark = 0
+
+/datum/ground_square
+	var/cx
+	var/cy
+	/// Its tiles and everything on them are in place.
+	var/ready = FALSE
+	/// Its things are gone and its tiles are being turned to filler.
+	var/clearing = FALSE
+	/// Load what is left without giving up any more ticks.
+	var/hurry = FALSE
+	/// world.time a visitor was last near.
+	var/wanted_at = 0
+	/// world.time its changes were last written down.
+	var/checked_at = 0
+	/// Tile number as text -> what the seed put on that tile, as one text (ground_record.dm). Null until someone comes close enough to change it.
+	var/list/prints
+	/// Rows of tiles that are in place, and tiles whose recorded things are back.
+	var/rows = 0
+	var/restored = 0
+	/// How many things its making put on it.
+	var/things = 0
+	/// How many of them are on each tile, by tile number, or -1 for a tile something was on before, until prints is made.
+	var/list/made
+	/// What the ground_mark of the things its making put on it starts from. No two loaded squares share one.
+	var/mark = 0
+	/// Lamps on it, while it is being made.
+	var/list/lamps
+	/// Tile number as text -> the record that stands for it on disk.
+	var/list/saved
+	/// The vehicles written down for it, as list(x, y, record), counted from its first tile (ground_vehicles.dm).
+	var/list/parked = list()
+	/// The vehicles its making put on it, and how many of parked it has seen to.
+	var/list/cars_made
+	var/cars_done = 0
+	/// Why it cannot be unloaded now, or null.
+	var/held
+	/// Percent of a tick the work on it has taken, and the tick usage when this stretch of it began.
+	var/spent = 0
+	var/began = 0
+
+/datum/ground_square/New(new_cx, new_cy)
+	cx = new_cx
+	cy = new_cy
+	made = new /list(GROUND_SQUARE * GROUND_SQUARE)
+
+/// Its first tile's x on the map.
+/datum/ground_square/proc/left()
+	return cx * GROUND_SQUARE + 1
+
+/// Its first tile's y on the map.
+/datum/ground_square/proc/bottom()
+	return cy * GROUND_SQUARE + 1
+
+/datum/streamed_ground
+	var/width
+	var/height
+	var/z = 1
+	var/seed
+	var/datum/ground_source/source
+	/// "cx,cy" -> the square, for every square that is loaded, loading or being cleared.
+	var/list/squares = list()
+	/// The last thing tile_record() could not write, or null.
+	var/unwritable = null
+	/// The area filler belongs to.
+	var/area/filler_area
+	var/folder = "map_saves/ground/"
+	/// Turfs that count as visitors besides the players (tests).
+	var/list/extra_visitors = list()
+	/// Ckey -> TRUE for people who count as online besides the clients (tests).
+	var/list/extra_online = list()
+	/// Visitor -> list(x, y, world.time) at the last look.
+	var/list/last_seen = list()
+	var/busy = FALSE
+	/// Things taken off the map with their ground that still have to be deleted (sweep()).
+	var/list/leavings = list()
+	/// Squares someone has come close to that are not noted yet (print_square()) -> how close, in tiles.
+	var/list/unprinted = list()
+	/// The mark given to the last square made.
+	var/last_mark = 0
+	/// Lighting overlays taken off tiles, for the next lamp.
+	var/list/spare_overlays = list()
+	/// Vehicle -> its parts standing on the ground, and each of those -> its vehicle (ground_vehicles.dm).
+	var/list/cars = list()
+	var/list/aboard = list()
+	// Counters for the status line and tests.
+	var/loads = 0
+	var/unloads = 0
+	var/urgent_loads = 0
+	var/written = 0
+	var/refills = 0
+	var/load_ms = 0
+	var/unload_ms = 0
+	/// The most of one tick the loader has taken in one go, in percent.
+	var/longest = 0
+
+/// Starts streamed ground when the running map asks for it. Returns TRUE when it did.
+/proc/streamed_ground_start()
+	if (streamed_ground || !map || !map.streamed_width || !map.streamed_height)
+		return FALSE
+	var/datum/streamed_ground/G = new
+	G.folder = map.streamed_folder
+	if (map.streamed_fresh)
+		fdel(G.folder)
+	if (!G.begin(map.streamed_width, map.streamed_height, map.streamed_source))
+		return FALSE
+	return TRUE
+
+/// Reads the map's own record and grows the grid. Returns TRUE when the ground is ready for visitors.
+/datum/streamed_ground/proc/begin(new_width, new_height, source_path)
+	width = new_width - new_width % GROUND_SQUARE
+	height = new_height - new_height % GROUND_SQUARE
+	if (!ispath(source_path, /datum/ground_source) || width < world.maxx || height < world.maxy)
+		log_game("Streamed ground: a map of [new_width] x [new_height] made by [source_path || "nothing"] cannot start.")
+		return FALSE
+	if (!read_map_record(source_path))
+		return FALSE
+	source = new source_path(seed, width, height)
+	var/filler = world.turf
+	var/started = world.timeofday
+	var/started_realtime = world.realtime
+	streamed_ground = src
+	ground_placing = TRUE
+	try
+		// The compiled corner becomes filler like the rest.
+		for (var/turf/T as anything in block(1, 1, z, world.maxx, world.maxy, z))
+			strip_lighting(T)
+			new filler(T)
+		if (world.maxx != width)
+			world.maxx = width
+		if (world.maxy != height)
+			world.maxy = height
+	catch (var/exception/E)
+		ground_placing = FALSE
+		throw E
+	ground_placing = FALSE
+	var/turf/corner = locate(width, height, z)
+	filler_area = corner.loc
+	follow_daylight()
+	read_homes()
+	world.log << "Streamed ground: [width] x [height] in [wall_clock_elapsed(started, started_realtime, world.timeofday, world.realtime) / 10] s, seed [num2text(seed, 9)]."
+	return TRUE
+
+/// Returns the loaded or loading square tile x, y belongs to, or null.
+/datum/streamed_ground/proc/square_at(x, y)
+	return squares["[round((x - 1) / GROUND_SQUARE)],[round((y - 1) / GROUND_SQUARE)]"]
+
+/// Returns FALSE when T is on ground that is being made or cleared: its doors and walls may not stand yet, or no longer. Whoever waits there gets it at once (GROUND_HURRY_RANGE).
+/datum/streamed_ground/proc/may_enter(atom/movable/mover, turf/T)
+	if (T.z != z || isobserver(mover))
+		return TRUE
+	var/datum/ground_square/S = square_at(T.x, T.y)
+	return !S || S.ready
+
+/// Returns TRUE when T is filler: nothing but the loader may put anything there.
+/datum/streamed_ground/proc/is_filler(turf/T)
+	return T.type == world.turf
+
+// ---------------------------------------------------------------- visitors
+
+/// Returns everyone who keeps ground loaded: list of mobs and test turfs.
+/datum/streamed_ground/proc/visitors()
+	. = extra_visitors.Copy()
+	for (var/client/C in clients)
+		var/mob/living/L = C.mob
+		if (istype(L) && L.stat != DEAD && C.inactivity < GROUND_IDLE)
+			. += L
+
+/// Marks the squares near visitors as wanted. Returns the ones to load as key -> distance in tiles.
+/datum/streamed_ground/proc/wanted()
+	var/list/missing = list()
+	var/list/seen = list()
+	var/across = width / GROUND_SQUARE - 1
+	var/up = height / GROUND_SQUARE - 1
+	var/list/visitors = visitors()
+	warm_visitors(visitors)
+	for (var/atom/V as anything in visitors)
+		var/turf/T = get_turf(V)
+		if (!T || T.z != z)
+			continue
+		seen[V] = list(T.x, T.y, world.time)
+		mark(T.x, T.y, across, up, missing, 0)
+		// Someone moving fast also gets the ground they will be on in a few seconds.
+		var/list/before = last_seen[V]
+		if (before && world.time > before[3])
+			var/share = 60 / (world.time - before[3])
+			var/dx = (T.x - before[1]) * share
+			var/dy = (T.y - before[2]) * share
+			if (max(abs(dx), abs(dy)) > GROUND_SQUARE / 2 && max(abs(dx), abs(dy)) < 400)
+				mark(clamp(round(T.x + dx), 1, width), clamp(round(T.y + dy), 1, height), across, up, missing, GROUND_URGENT_RANGE + 1)
+	last_seen = seen
+	mark_homes(missing)
+	return missing
+
+/// Marks the squares around x, y. Adds those to load to missing, no nearer than floor_distance.
+/datum/streamed_ground/proc/mark(x, y, across, up, list/missing, floor_distance)
+	var/keep = squares.len > GROUND_PLENTY ? GROUND_LOAD_RANGE : GROUND_KEEP_RANGE
+	var/first_cy = max(0, round((y - 1 - keep) / GROUND_SQUARE))
+	var/last_cy = min(up, round((y - 1 + keep) / GROUND_SQUARE))
+	for (var/cx = max(0, round((x - 1 - keep) / GROUND_SQUARE)) to min(across, round((x - 1 + keep) / GROUND_SQUARE)))
+		var/away_x = max(0, cx * GROUND_SQUARE + 1 - x, x - (cx + 1) * GROUND_SQUARE)
+		for (var/cy = first_cy to last_cy)
+			var/key = "[cx],[cy]"
+			var/datum/ground_square/S = squares[key]
+			var/away = max(away_x, cy * GROUND_SQUARE + 1 - y, y - (cy + 1) * GROUND_SQUARE)
+			if (S && !S.clearing)
+				S.wanted_at = world.time
+				if (away <= GROUND_TOUCH_RANGE && S.ready && !S.prints && (isnull(unprinted[S]) || unprinted[S] > away))
+					unprinted[S] = away
+				continue
+			if (away > GROUND_LOAD_RANGE)
+				continue
+			away = max(away, floor_distance)
+			if (isnull(missing[key]) || missing[key] > away)
+				missing[key] = away
+
+// ---------------------------------------------------------------- the round of work
+
+/// Loads what visitors need, nearest first and warm ground before cold; with nothing to load, unloads or writes down one square.
+/datum/streamed_ground/proc/work()
+	if (busy)
+		return
+	busy = TRUE
+	try
+		follow_daylight()
+		if (homes_retry_at && world.time > homes_retry_at)
+			write_homes()
+		var/until = world.time + 1 SECOND
+		var/round = 0
+		do
+			var/list/missing = wanted()
+			note_unprinted()
+			// Ground is given up between loads too, or people on the move would only ever add to it.
+			if (!missing.len || !(++round % (squares.len > GROUND_PLENTY ? 1 : 3)))
+				give_up_one()
+			if (!missing.len)
+				break
+			var/best = null
+			var/best_score
+			for (var/key in missing)
+				var/score = missing[key]
+				if (score > GROUND_URGENT_RANGE)
+					score -= (score - GROUND_URGENT_RANGE) / 2 * min(1, heat_of(key) / GROUND_HEAT_WARM)
+				if (isnull(best) || score < best_score)
+					best = key
+					best_score = score
+			var/list/at = splittext(best, ",")
+			load_square(text2num(at[1]), text2num(at[2]), missing[best] <= GROUND_HURRY_RANGE)
+		while (world.time < until)
+	catch (var/exception/E)
+		log_game("Streamed ground: [E.name] ([E.file]:[E.line]).")
+		world.log << "Streamed ground: [E.name] ([E.file]:[E.line])."
+		// A square that was cut short is made again. Until then nothing walks onto it.
+		for (var/key in squares)
+			var/datum/ground_square/S = squares[key]
+			if (!S.ready)
+				S.clearing = TRUE
+	busy = FALSE
+
+/// Notes what stands on the squares people have come close to: those they are about to step on now, one more of the others each time.
+/datum/streamed_ground/proc/note_unprinted()
+	var/spared = FALSE
+	for (var/datum/ground_square/S as anything in unprinted)
+		var/near = unprinted[S] <= GROUND_TOUCH_RANGE / 3
+		if (!near)
+			if (spared)
+				continue
+			spared = TRUE
+		unprinted -= S
+		if (S.ready && !S.prints)
+			S.began = TICK_USAGE_REAL
+			print_square(S, near)
+			longest = max(longest, TICK_USAGE_REAL - S.began)
+
+/// Unloads the coldest square nobody needs any more, or else writes down the one that has waited longest.
+/datum/streamed_ground/proc/give_up_one()
+	var/datum/ground_square/coldest = null
+	var/coldest_heat
+	var/datum/ground_square/oldest = null
+	for (var/key in squares)
+		var/datum/ground_square/S = squares[key]
+		if (!S.ready)
+			continue
+		if (world.time - S.wanted_at > linger(key) && !(S.held && world.time - S.checked_at < GROUND_LINGER))
+			var/warmth = heat_of(key)
+			if (!coldest || warmth < coldest_heat)
+				coldest = S
+				coldest_heat = warmth
+		else if (world.time - S.checked_at > GROUND_CHECKPOINT && (!oldest || S.checked_at < oldest.checked_at))
+			oldest = S
+	if (coldest)
+		unload_square(coldest)
+	else if (oldest)
+		oldest.began = TICK_USAGE_REAL
+		write_square(oldest)
+
+/// Gives the tick back when the loader has had its share, unless square S is needed at once.
+/datum/streamed_ground/proc/pause(datum/ground_square/S)
+	if (S && S.hurry)
+		return
+	while (world.tick_usage > GROUND_TICK_SHARE)
+		sleep(world.tick_lag)
+		if (S && S.hurry)
+			return
+
+/// Makes the ground under and next to x, y stand now, whatever the loader was doing. Never sleeps.
+/datum/streamed_ground/proc/require(x, y)
+	for (var/near_x in list(max(1, x - GROUND_HURRY_RANGE), min(width, x + GROUND_HURRY_RANGE)))
+		for (var/near_y in list(max(1, y - GROUND_HURRY_RANGE), min(height, y + GROUND_HURRY_RANGE)))
+			var/cx = round((near_x - 1) / GROUND_SQUARE)
+			var/cy = round((near_y - 1) / GROUND_SQUARE)
+			var/datum/ground_square/S = squares["[cx],[cy]"]
+			if (S?.ready)
+				S.wanted_at = world.time
+			else
+				load_square(cx, cy, TRUE)
+
+// ---------------------------------------------------------------- loading
+
+/// Gives up the tick when the loader has had its share of it, counting only its own time in load_ms or unload_ms.
+/datum/streamed_ground/proc/breathe(datum/ground_square/S)
+	if (S.hurry || world.tick_usage <= GROUND_TICK_SHARE)
+		return
+	longest = max(longest, TICK_USAGE_REAL - S.began)
+	S.spent += TICK_USAGE_REAL - S.began
+	pause(S)
+	S.began = TICK_USAGE_REAL
+
+/// Loads square cx, cy, or what is left of it when it is being loaded already. With urgent set it does so within this tick.
+/datum/streamed_ground/proc/load_square(cx, cy, urgent = FALSE)
+	var/key = "[cx],[cy]"
+	var/datum/ground_square/S = squares[key]
+	if (S?.ready)
+		return
+	if (!S || S.clearing)
+		// Replaces a square that was being cleared: its rows are made again.
+		S = new(cx, cy)
+		// Whole numbers stay exact up to 16777216.
+		last_mark = (last_mark + GROUND_SQUARE * GROUND_SQUARE) % (16000 * GROUND_SQUARE * GROUND_SQUARE)
+		S.mark = last_mark
+		S.checked_at = world.time
+		S.saved = read_square(S)
+		squares[key] = S
+	S.hurry = urgent
+	S.wanted_at = world.time
+	S.began = TICK_USAGE_REAL
+	if (!make_square(S))
+		return
+	S.ready = TRUE
+	S.hurry = FALSE
+	loads++
+	if (urgent)
+		urgent_loads++
+	longest = max(longest, TICK_USAGE_REAL - S.began)
+	load_ms += (S.spent + TICK_USAGE_REAL - S.began) * world.tick_lag
+
+/// Puts in place what S still lacks. Returns FALSE when someone who could not wait (require()) finished it meanwhile.
+/datum/streamed_ground/proc/make_square(datum/ground_square/S)
+	var/x0 = S.left()
+	var/y0 = S.bottom()
+	var/rng = rand(1, 16777215)
+	while (S.rows < GROUND_SQUARE)
+		var/y = y0 + S.rows
+		S.rows++
+		source.turn_to(S)
+		// The same seed gives the same ground, whatever its things pick at random as they are made.
+		rand_seed(ground_hash(seed, x0, y, 1))
+		ground_placing = TRUE
+		var/index = (y - y0) * GROUND_SQUARE
+		try
+			for (var/x = x0 to x0 + GROUND_SQUARE - 1)
+				place_tile(S, x, y, ++index)
+		catch (var/exception/E)
+			ground_placing = FALSE
+			rand_seed(rng)
+			throw E
+		ground_placing = FALSE
+		rng = (rng * 13 + 7) % 16777213
+		rand_seed(rng)
+		breathe(S)
+		if (S.ready)
+			return FALSE
+	draw_floors(S)
+	if (S.ready)
+		return FALSE
+	light_square(S)
+	while (S.restored < S.saved.len)
+		restore_things(S, text2num(S.saved[++S.restored]))
+		breathe(S)
+		if (S.ready)
+			return FALSE
+	while (S.cars_done < S.parked.len)
+		restore_car(S, S.parked[++S.cars_done])
+		breathe(S)
+		if (S.ready)
+			return FALSE
+	return TRUE
+
+/// Makes the tile at x, y, number index of S, with its area and what the seed puts on it. A tile with a record gets its things later.
+/datum/streamed_ground/proc/place_tile(datum/ground_square/S, x, y, index)
+	var/turf/T = locate(x, y, z)
+	var/list/record = S.saved.len ? S.saved["[index]"] : null
+	var/early = 0
+	var/path = record ? text2path(record["t"]) : null
+	if (!path)
+		path = source.turf_path(x, y)
+	// Something put here before its ground was is not the seed's doing: it counts as a change.
+	if (locate(/atom/movable) in T) // any storey
+		early = tile_things(T)
+	T = new path(T)
+	var/area/A = source.area_at(x, y)
+	if (T.loc != A)
+		A.contents += T
+	light_area(A)
+	if (record)
+		restore_turf(T, record)
+	else
+		source.furnish(T)
+	var/things = 0
+	for (var/atom/movable/AM as anything in T) // any storey
+		if (AM.loc != T)
+			continue // a wide thing that stands on the next tile
+		if (!ground_ignores(AM))
+			things++
+			AM.ground_mark = S.mark + index
+		if (AM.light_sources)
+			if (!S.lamps)
+				S.lamps = list()
+			S.lamps |= AM.light_sources
+	if (things || early)
+		S.things += things - early
+		// With something there already the tile counts as changed.
+		S.made[index] = early ? -1 : things
+
+/// Draws the floors of S, and the rim around it, whose edges its ground now touches. Placing them did not.
+/datum/streamed_ground/proc/draw_floors(datum/ground_square/S)
+	// The kinds of the square's tiles and of two more on every side, row by row.
+	var/across = GROUND_SQUARE + 4
+	var/x0 = S.left() - 2
+	var/y0 = S.bottom() - 2
+	var/list/kinds = list()
+	for (var/y = y0 to y0 + across - 1)
+		for (var/x = x0 to x0 + across - 1)
+			var/turf/T = locate(x, y, z)
+			kinds += T ? T.type : world.turf
+	for (var/y = 1 to across - 2)
+		breathe(S)
+		if (S.ready)
+			return
+		for (var/x = 1 to across - 2)
+			var/turf/floor/F = locate(x0 + x, y0 + y, z)
+			if (!istype(F) || !F.flooring)
+				continue
+			// Among its own kind a floor has no edges, and its constructor drew all there is to it.
+			var/at = y * across + x + 1
+			var/kind = F.type
+			if (F.flooring.type != F.initial_flooring || F.decals || F.weather_snow || !isnull(F.broken) || !isnull(F.burnt) || F.radiation > 15 \
+				|| kinds[at - 1] != kind || kinds[at + 1] != kind || kinds[at - across] != kind || kinds[at + across] != kind \
+				|| kinds[at - across - 1] != kind || kinds[at - across + 1] != kind || kinds[at + across - 1] != kind || kinds[at + across + 1] != kind)
+				F.update_icon()
+			else if (F.flooring_override && !F.set_update_icon)
+				F.icon_state = F.flooring_override
+
+// ---------------------------------------------------------------- unloading
+
+/// Writes down square S and turns it into filler. Returns FALSE, with S.held set, when something on it must stay.
+/datum/streamed_ground/proc/unload_square(datum/ground_square/S)
+	S.spent = 0
+	S.began = TICK_USAGE_REAL
+	if (!write_square(S, TRUE))
+		return FALSE
+	// From here to the last thing gone nothing else runs, so nothing walks in or out unrecorded.
+	S.clearing = TRUE
+	S.ready = FALSE
+	S.hurry = FALSE
+	var/filler = world.turf
+	var/x0 = S.left()
+	var/y0 = S.bottom()
+	ground_placing = TRUE
+	for (var/obj/structure/vehicleparts/axis/A as anything in cars_on(S))
+		take_car(A)
+	for (var/turf/T as anything in block(x0, y0, z, x0 + GROUND_SQUARE - 1, y0 + GROUND_SQUARE - 1, z))
+		for (var/atom/movable/AM as anything in T.contents) // any storey
+			if (AM.loc != T || istype(AM, /atom/movable/lighting_overlay) || isobserver(AM))
+				continue
+			AM.loc = null
+			if (ismob(AM))
+				qdel(AM)
+			else
+				leavings += AM
+	ground_placing = FALSE
+	sweep(S)
+	for (var/y = y0 to y0 + GROUND_SQUARE - 1)
+		if (squares["[S.cx],[S.cy]"] != S)
+			return FALSE // needed again: load_square has taken over
+		ground_placing = TRUE
+		for (var/turf/T as anything in block(x0, y, z, x0 + GROUND_SQUARE - 1, y, z))
+			strip_lighting(T)
+			T.overlays.Cut()
+			if (T.loc != filler_area)
+				filler_area.contents += T
+			new filler(T)
+		ground_placing = FALSE
+		breathe(S)
+	if (squares["[S.cx],[S.cy]"] != S)
+		return FALSE
+	squares -= "[S.cx],[S.cy]"
+	S.prints = null
+	S.saved = null
+	unloads++
+	longest = max(longest, TICK_USAGE_REAL - S.began)
+	unload_ms += (S.spent + TICK_USAGE_REAL - S.began) * world.tick_lag
+	return TRUE
+
+/// Deletes what S left behind, a little at a time: a street of houses holds thousands of things.
+/datum/streamed_ground/proc/sweep(datum/ground_square/S)
+	while (leavings.len)
+		var/atom/movable/AM = leavings[leavings.len]
+		leavings.len--
+		ground_placing = TRUE
+		qdel(AM)
+		ground_placing = FALSE
+		breathe(S)
+
+// ---------------------------------------------------------------- status
+
+/// One line on what is loaded and what the work has cost.
+/datum/streamed_ground/proc/status()
+	var/held = 0
+	for (var/key in squares)
+		var/datum/ground_square/S = squares[key]
+		if (S.held)
+			held++
+	return "[squares.len] squares loaded ([held] held), [loads] loads ([urgent_loads] urgent, [loads ? round(load_ms / loads, 0.1) : 0] ms each), [unloads] unloads ([unloads ? round(unload_ms / unloads, 0.1) : 0] ms each), [written] files written, at most [round(longest * world.tick_lag)] ms in one go"
+
+/// Loads and unloads streamed ground around the players. Idle on every other map.
+/process/streamed_ground/setup()
+	name = "streamed ground"
+	schedule_interval = 2
+	start_delay = 1 SECONDS
+	priority = PROCESS_PRIORITY_HIGH
+	fires_at_gamestates = list(GAME_STATE_PREGAME, GAME_STATE_SETTING_UP, GAME_STATE_PLAYING, GAME_STATE_FINISHED)
+
+/process/streamed_ground/fire()
+	streamed_ground?.work()

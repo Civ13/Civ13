@@ -586,6 +586,7 @@ cargo, and leaves the blocking item where it was.
 - **Records:** unknown types, a repeated tile and an overfull stack are refused; a crew payload with her decodes, one with a bad ship does not, and a long payload without a ship is refused.
 - **Leaving:** stripped, nothing of her is left and the water is open sea again; planks floating beside her stay.
 - **Arriving:** an anchorage is found off a chosen edge (past the sand to deep water); she is built named, at anchor, 12 tiles bow east, with the mast rigged, the crate holding exactly 20 planks and the crowbar where it lay; she is not built twice on the same water; a crew member of her voyage comes aboard, and another voyage's carrier builds her own ship.
+- **Refused without a reason:** a hole in her hull and a floor lifted from her edge are named with their places, marked and explained before she sets out, and mended she crosses; 70 things on one deck tile with 40 on one below deck, quote marks in her name and a hull 35 tiles long all pass the arrival check and are built again; a part of a coin is named as what must go ashore; anything else the check refuses says what and where.
 
 ## Ships as cargo carriers (`cargo_probe.dm`)
 
@@ -751,6 +752,19 @@ The real links between lands and a three by two built hull (`code/modules/naval/
 
 `ship_steer_probe.dm` takes a frame ship to an edge from her wheel, and `frame_ship_crossing_probe.dm` carries a plan in her record.
 
+## A frame ship's helm displays (`wheel_mfd_probe.dm`)
+
+```powershell
+./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/naval_carrier/wheel_mfd_probe.dm
+```
+
+The HELM and CHART pages of a two by three workshop ship's wheel (`code/modules/naval/wheel_mfd.dm`):
+
+- **Under sail:** no telegraph, her sails ready once hoisted, her pace against her best, her bow's swing, the wind and what it gives on each heading.
+- **The chart:** another boat in sight but not herself; a line laid, carried on, followed, left and cleared; a channel with its key.
+- **Under power:** the telegraph steps, all stop, astern, and the choice to anchor at the end of a line.
+- **Refusals:** a key she does not have, sails handled too soon, the telegraph and the line at anchor, a helmsman out cold.
+
 ## Frame ship free heading (`ship_steer_probe.dm`)
 
 ```powershell
@@ -764,6 +778,20 @@ A two by three workshop ship, bow north, under sail in an east wind (`code/modul
 - **Sails:** her sails take the wind on her true heading in degrees, so close-hauled at 30 degrees is slower than the beam reach her facing would give.
 - **Past 45 degrees:** her body makes its quarter turn at once, not held for the next square; amidships she then holds the heading and sails along it.
 - **Agents:** a driver without a client keeps quarter turns.
+- **Out of the wind:** with her bow into the wind she drifts at a twelfth of her best pace and her sails luff; past 40 degrees off it she takes her new pace at once, not at the next tile, and she comes round square across the wind. A shift of the wind is felt while she holds her heading.
+- **No room:** with sand round her she cannot make her quarter turn, and her helm is told.
+
+## Saw mills on a deck (`deck_sawmill_probe.dm`)
+
+```powershell
+./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/naval_carrier/deck_sawmill_probe.dm
+```
+
+A three by four workshop ship and a built hull with saw mills aboard (`code/modules/1713/sawmill_facing.dm`):
+
+- **Turning:** each quarter turn either way turns every mill by the same quarter. The two-tile mills still cover the same two frames or planks, and every view they show exists in the icon files.
+- **Swing:** each mill swings round from exactly where it was drawn, the wide ones about their own middle. Drawn leaning with the deck, they turn about their middle too.
+- **Working and saves:** running or idle, a mill keeps its side, and a loaded one is laid over its tiles again.
 
 ## Currents and swell (`sea_current_probe.dm`)
 

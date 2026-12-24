@@ -27,6 +27,7 @@
 		amount = plating_wear(amount)
 	amount = finish_wear(amount) // lacquer.dm
 	amount = crafted_wear(amount) // crafting_quality.dm: good work wears more slowly
+	amount = outbreak_wear(amount) // outbreak/survivor.dm: weapon care
 	if (!wear_split(amount)) // tool_part_wear.dm: hafted tools wear head, handle and lashing apart
 		health -= amount
 	return check_health(consumed)

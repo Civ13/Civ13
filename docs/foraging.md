@@ -156,14 +156,28 @@ patches someone has searched; a 500x350 level has at most 2,772.
 Rollout: on for Persistence worlds since phase 1. No other map is switched on;
 a round map opts in with `foraging_enabled = TRUE` after its own review.
 
+## Search mode
+
+`foraging_search.dm` lets people look around while they walk instead of standing over one tile. It is on wherever
+foraging is on, next to the older search. Both stay (maintainer, 2026-12-23). **Search As You Walk** in Crafting or a focus in the
+Forage nearby window starts it.
+
+- About 3 tiles in 100 have something on them. Where, and what, follows from the place and a 3-hour stretch of active
+  server time (`forage_lying()`), so searching again or walking back and forth brings nothing new.
+- A find is an `/obj/effect/forage_find` whose picture only its finder's client gets. Clicking it beside you takes 1 second
+  and spends one unit of the same 8x8 patch, through the same `foraging_commit()`: the yields and renewal above hold for both.
+- People see 3 to 11 tiles, more with farming or hunting skill and for what they look for, less in the dark, in storms and
+  when running. A look every 1.5 seconds goes over the tiles in view once and remembers the empty ones.
+- A map can add finds of its own on tiles that are not foraging ground, such as streets: `forage_rubbish(T)`.
+
 ## Next phases and acceptance gates
 
 1. **Storage and economy.** Done; see Phase 2 above.
 2. **Player search UX.** Done; see Phase 3 above.
 3. **Biome/season tables.** Done; see Phase 4 above.
 4. **Renewal.** Done; see Phase 5 above.
-5. **Balance and rollout.** Done; see Phase 6 above. Possible later work: player
-   find indicators, more categories (fibre, flint) after their own audit, and
+5. **Balance and rollout.** Done; see Phase 6 above. Search mode added find
+   indicators; possible later work: more categories (fibre, flint) after their own audit, and
    anonymous counters if live yields need checking.
 
 ## Evidence and honest limits

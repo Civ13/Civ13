@@ -143,10 +143,12 @@ var/list/battery_item_errors = list()
 	// World startup normally assigns the round identity that save validation requires.
 	global.game_id = "battery-ci-fixture"
 	var/list/types = list(/obj/structure/battery, /obj/structure/battery/pile, /obj/structure/battery/lead_acid)
+	// Apart from each other: neighbouring cables join into one circuit on a load.
+	var/list/sites = list(locate(1,1,1), locate(4,1,1), locate(1,4,1))
 	var/index = 0
 	for (var/path in types)
 		index++
-		var/obj/structure/battery/B = new path(locate(index,1,1))
+		var/obj/structure/battery/B = new path(sites[index])
 		B.name = "saved battery [index]"
 		B.assembled = TRUE
 		B.commissioned = TRUE
@@ -168,7 +170,7 @@ var/list/battery_item_errors = list()
 	index = 0
 	for (var/path in types)
 		index++
-		var/turf/T = locate(index,1,1)
+		var/turf/T = sites[index]
 		var/obj/structure/battery/B = locate(path) in T
 		battery_item_check("world restored tier [index]", !!B, TRUE)
 		if (!B) continue

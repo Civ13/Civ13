@@ -65,7 +65,7 @@
 /// Takes amount of mains water. Returns FALSE, taking nothing, when the fixture holds less.
 /obj/structure/proc/mains_draw(amount)
 	if (!on_mains())
-		return TRUE
+		return !outbreak_no_water(src) // outbreak/utilities.dm
 	if (mains_water() < amount)
 		return FALSE
 	water_store -= amount
@@ -150,6 +150,7 @@
 /// Takes amount of water for a use of the sink and sends it down the drain.
 /obj/structure/sink/proc/mains_sink_use(amount)
 	if (!on_mains())
+		outbreak_drawn(amount) // outbreak/utilities.dm
 		return
 	volume = max(0, volume - amount)
 	mains_discharge(amount)
@@ -197,6 +198,7 @@
 	. = ..()
 	if (.)
 		mains_examine(user)
+		outbreak_tap_words(user)
 
 // ---- toilets and urinals -------------------------------------------------------
 
@@ -266,6 +268,9 @@
 // tick; a tub still takes a tubful when it fills (bathtubs.dm).
 /// Returns TRUE when the shower may be turned on by user, taking the water it needs.
 /obj/structure/shower/proc/shower_start_water(mob/user)
+	if (outbreak_no_water(src)) // outbreak/utilities.dm
+		to_chat(user, SPAN_WARNING("Nothing comes out of \the [src]."))
+		return FALSE
 	if (!on_mains() || istype(src, /obj/structure/shower/bathtub))
 		return station_take_water(user)
 	if (water_store < MAINS_SHOWER_USE)

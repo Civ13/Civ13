@@ -47,6 +47,8 @@ class BodyMotionSources(unittest.TestCase):
         self.assertNotRegex(code, r'\bpixel_[xywz]\s*=')
         self.assertNotRegex(code, r'\bstep_[xy]\s*=')
         for call in re.findall(r'animate\(([^\n]*)\)', code):
+            if call == 'src, flags = ANIMATION_END_NOW':
+                continue  # ends a finished animation before a fall (body_motion_posture_draw)
             if call.startswith('src'):
                 self.assertIn('flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG', call)
             self.assertIn('transform = ', call)
@@ -96,13 +98,19 @@ class BodyMotionSources(unittest.TestCase):
         self.assertEqual(read('code/game/mob/living/carbon/human/human_helpers.dm').count('</font>"))\n\t\t\tbody_motion_struggle()\n\t\t\tlife_water_refresh()'), 2)
         # Every climb wait starts the pulls and stops them once the wait ends.
         for path, count in (('code/game/objects/structures/tree_climbing.dm', 2),
-                            ('code/modules/multiz/edge_climbing.dm', 1),
-                            ('code/modules/multiz/pit_climbing.dm', 1),
-                            ('code/modules/1713/machinery/modular_vehicles/vehicle_decks.dm', 2),
                             ('code/modules/naval/hull_rigging.dm', 1)):
             text = read(path)
             self.assertEqual(text.count('climb_motion = ') - text.count('var/climb_motion = 0'), count, path)
             self.assertEqual(text.count('body_motion_stop(climb_motion)'), count, path)
+        # A climb over an edge is drawn whole (multiz/hand_climbs.dm), and a climber who gives up is let down again.
+        for path, count in (('code/modules/multiz/edge_climbing.dm', 1),
+                            ('code/modules/multiz/pit_climbing.dm', 2),
+                            ('code/modules/multiz/gap_jump.dm', 1),
+                            ('code/modules/multiz/storey_levels_retired.dm', 2),
+                            ('code/modules/1713/machinery/modular_vehicles/vehicle_decks.dm', 2)):
+            text = read(path)
+            self.assertEqual(text.count('hand_climb('), count, path)
+            self.assertGreaterEqual(text.count('hand_climb_back(climb)'), count, path)
         self.assertIn('hull_wait(src, MAST_CLIMB_TIME, M, climb = 1)', read('code/modules/naval/hull_masts.dm'))
         self.assertIn('if (!may_do_after)\n\t\treturn 0', proc_body(MOTION, '/mob/living/human/proc/body_motion_climb('))
 
@@ -139,17 +147,25 @@ class BodyMotionSources(unittest.TestCase):
 
     def test_fable_budgets(self):
         # Fall 4 ds ease-in through a feet-pivot lean with a 1px settle, stand-up 6 ds ease-out, recoil 3 ds.
-        fall = proc_body(MOTION, '/mob/living/human/proc/body_motion_posture_change(')
-        self.assertIn('BODY_MOTION_PRIORITY_POSTURE, 4, rest', fall)
+        # The claim is made at once; the animation starts at the end of the tick
+        # (a second redraw that tick turned a falling body head down).
+        change = proc_body(MOTION, '/mob/living/human/proc/body_motion_posture_change(')
+        self.assertIn('body_motion_claim(BODY_MOTION_PRIORITY_POSTURE, (turned && !choice) ? 4 : 6, rest)', change)
+        self.assertIn('body_motion_posture_from = matrix(transform)', change)
+        fall = proc_body(MOTION, '/mob/living/human/proc/body_motion_posture_draw(')
         self.assertIn('time = 2, easing = QUAD_EASING | EASE_IN', fall)
         self.assertEqual(fall.count('? 45 : -45'), 3)  # topple, lie down, rise
-        self.assertIn('BODY_MOTION_PRIORITY_POSTURE, 6, rest)\n\t\tanimate(src, transform = body_motion_matrix(upright', fall)
-        self.assertIn('BODY_MOTION_PRIORITY_POSTURE, 6, rest', fall)
+        self.assertIn('animate(src, transform = body_motion_matrix(from, 0, 0, lean), time = 3, easing = SINE_EASING', fall)
         self.assertIn('SINE_EASING | EASE_OUT', fall)
+        flush = read('code/game/mob/living/carbon/human/subtile_movement.dm')
+        self.assertIn('H.body_motion_posture_draw(H.body_motion_posture_from, H.body_motion_posture_to, kind)', flush)
+        # A finished animation still on the body doubled the fall's turn: end it first, unless a slide still runs.
+        self.assertLess(fall.index('animate(src, flags = ANIMATION_END_NOW)'), fall.index('if (kind == 2)'))
+        self.assertLess(flush.index('H.body_motion_posture_draw('), flush.index('H.attack_lunge_draw('))
         recoil = proc_body(MOTION, '/mob/living/human/proc/body_motion_recoil(')
         self.assertIn('BODY_MOTION_PRIORITY_COMBAT, 3 + delay, rest', recoil)
         self.assertIn('dx * 3, dy * 3, dx * 8', proc_body(MOTION, '/mob/living/human/proc/body_motion_away('))
-        self.assertIn('body_motion_away(rest, turn(direction, V.by)) * ~away', recoil)
+        self.assertIn('body_motion_away(rest, turn(direction, by)) * ~away', recoil)
         # Swim stroke 1px, sink 3px with a hold, climb pulls 1px every 10 ds.
         self.assertIn('list(0, -1, 0, 1, 2, SINE_EASING)', proc_body(MOTION, '/mob/living/human/proc/body_motion_swim_stroke('))
         self.assertIn('body_motion_stroke_next = world.time + 12', MOTION)

@@ -82,7 +82,7 @@
 	sleep(11)
 	I.settle_generation()
 	riser_check("same terminals reconnect and carry fresh import", I.peer == O && L.draw_cable_power() && shore_lead.powerflow == 70, TRUE)
-	riser_check("save records the mounting and excludes the live plug", ("wiring_frame" in I.get_saved_vars()) && !("peer" in I.get_saved_vars()), TRUE)
+	riser_check("save records the mounting and excludes the live plug", ("wiring_frame_ref" in I.get_saved_vars()) && !("peer" in I.get_saved_vars()), TRUE)
 	riser_check("save excludes the tether drawing", I.persistence_runtime_var("overlays") && I.persistence_runtime_var("shore_tether_image"), TRUE)
 	I.after_load()
 	riser_check("load rebuilds the lead with the live plug dropped", !I.peer && !O.peer && !L.draw_cable_power() && I.powersource == inlet_lead && L.powersource == load, TRUE)

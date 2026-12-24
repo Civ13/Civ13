@@ -511,6 +511,59 @@ class GaiaHostTests(unittest.TestCase):
         self.host.work('stop', self.accept('stop'))
         self.assertEqual(self.host.read_state()['phase'], 'done', self.host.read_state())
 
+    def own_records_world(self, answers):
+        """A running world that writes its own records and reports each of answers in turn once asked."""
+        self.give_token()
+        self.machine.up, self.machine.persistence_mode = True, 0
+        records = self.repo / 'map_saves' / 'ground' / '3'
+        records.mkdir(parents=True)
+        (records / '1_2.json').write_text('{}')
+        (self.repo / 'map_saves' / 'outbreak').mkdir()
+        (self.repo / 'map_saves' / 'outbreak' / 'world.json').write_text('{"v": 1}')
+        plain, self.asked, state = self.machine.query, [], ['kept']
+
+        def query(port, token, action='status', operation=None, session=None, extra=None):
+            reply = plain(port, token, 'status')
+            if action == 'write_records':
+                self.asked.append(extra)
+                state[:] = ['kept'] + answers
+            elif len(state) > 1:
+                state.pop(0)
+            return dict(reply, operation=operation, own_records=state[0])
+        self.machine.query = query
+
+    def test_a_world_that_writes_its_own_records_finishes_them_before_it_is_ended(self):
+        self.own_records_world(['counting down', 'writing', 'written'])
+        self.assertIsNone(gaia_host.check_save(self.repo / 'map_saves'), 'no generation to check')
+        self.host.work('stop', self.accept('stop'))
+        state = self.host.read_state()
+        self.assertEqual(('done', False), (state['phase'], self.machine.up))
+        self.assertEqual([{'warn': str(gaia_host.DEFAULT_SHUTDOWN_WARNING_SECONDS)}], self.asked)
+        backup, = (self.root / 'state' / 'backups').iterdir()
+        self.assertEqual('{}', (backup / 'ground' / '3' / '1_2.json').read_text())
+        self.assertTrue((backup / 'outbreak' / 'world.json').is_file())
+        self.machine.query = FakeMachine.query.__get__(self.machine)
+        self.host.work('start', self.accept('start'))
+        self.assertEqual('done', self.host.read_state()['phase'], 'its records start it again')
+
+    def test_a_world_that_cannot_write_its_records_is_left_running(self):
+        for answer, error in (('failed', 'disk full'), ('called off', 'called the stop off'), ('writing', 'did not finish')):
+            with self.subTest(answer=answer):
+                self.tearDown()
+                self.setUp()
+                self.own_records_world(['writing', answer])
+                self.host.work('stop', self.accept('stop'))
+                state = self.host.read_state()
+                self.assertEqual(('failed', True), (state['phase'], self.machine.up))
+                self.assertIn(error, state['error'])
+                self.assertFalse((self.root / 'state' / 'backups').exists())
+
+    def test_a_broken_world_save_is_still_refused_beside_own_records(self):
+        self.own_records_world([])
+        (self.repo / 'map_saves' / 'map.txt').write_text('NOMADS_GAIA\n')
+        with self.assertRaisesRegex(gaia_host.Refused, 'no readable round.json'):
+            gaia_host.check_save(self.repo / 'map_saves')
+
     def test_world_saves_reads_dm_numbers(self):
         self.assertFalse(gaia_host.world_saves({'persistence_mode': 0}))
         self.assertFalse(gaia_host.world_saves({'persistence_mode': False}))

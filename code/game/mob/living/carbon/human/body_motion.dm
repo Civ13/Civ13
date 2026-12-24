@@ -57,6 +57,8 @@
 				if (there && there.z == here.z && get_dist(here, there) <= BODY_MOTION_WATCH_RANGE)
 					body_motion_watch_cached = TRUE
 					return TRUE
+		if (discord_watcher_near(here))
+			body_motion_watch_cached = TRUE
 	return body_motion_watch_cached
 
 /// Returns TRUE when a player near enough can see this human: nothing hides them on that player's screen, neither walls nor the floor of another storey.
@@ -74,6 +76,14 @@
 			var/turf/there = get_turf(viewer)
 			if (there && here && there.z == here.z && get_dist(here, there) <= BODY_MOTION_WATCH_RANGE)
 				return TRUE
+	return discord_watcher_near(here)
+
+/// Returns TRUE when somebody followed on the page inside Discord, who has no client, is near enough to see a body here.
+/proc/discord_watcher_near(turf/here)
+	for (var/mob/M in discord_watched_bodies())
+		var/turf/there = get_turf(M)
+		if (there && here && there.z == here.z && get_dist(here, there) <= BODY_MOTION_WATCH_RANGE)
+			return TRUE
 	return FALSE
 
 /// Returns TRUE when this human is lying or prone and drawn rotated rather than with a prone icon.
@@ -103,8 +113,7 @@
 	body_motion_until = world.time + duration
 	body_motion_rest = rest
 	if (dance_rig)
-		for (var/obj/effect/dance_rig/V in dance_rig.views)
-			V.lean_end()
+		dance_rig.lean_end()
 
 /// Returns TRUE when two transform matrices are identical.
 /proc/body_motion_matrix_same(matrix/A, matrix/B)
@@ -137,26 +146,45 @@
 // from its feet instead of spinning about its middle. Fall: 4 ds, ease-in,
 // 1px settle. Stand-up: 6 ds, ease-out.
 /// Plays the animation for changing posture, such as lying down or getting up, ending at rest.
+// A body struck down in melee was redrawn again in the same tick (a second
+// update_icons, a hit), and Dream Seeker added the fall to the already lying
+// transform: it turned head down, then snapped back to lying (Sekigahara trace,
+// 2026-12-22; a body shot dead had no second redraw and fell cleanly). The claim
+// is made at once; the animation starts at the end of the tick (/world/Tick),
+// after every other change to the body that tick.
 /mob/living/human/proc/body_motion_posture_change(matrix/rest, turned)
 	limb_posture_changed(turned) // arms and legs (limb_gaits.dm)
-	if (turned && body_motion_lying_by_choice())
+	var/choice = turned && body_motion_lying_by_choice()
+	body_motion_claim(BODY_MOTION_PRIORITY_POSTURE, (turned && !choice) ? 4 : 6, rest)
+	body_motion_posture_from = matrix(transform)
+	body_motion_posture_to = rest
+	body_motion_posture_kind = turned ? (choice ? 2 : 1) : 3
+	LAZYINITLIST(human_tile_slides_pending)
+	human_tile_slides_pending[src] = TRUE
+
+/// Plays the posture change queued this tick (body_motion_posture_change), from from to rest.
+/mob/living/human/proc/body_motion_posture_draw(matrix/from, matrix/rest, kind)
+	// Dream Seeker keeps a finished animation (a step slide, a lunge, a recoil)
+	// on the body for a while, and a PARALLEL fall started over it added the
+	// lying turn twice from its second leg on: head down, then a snap to lying
+	// (video thread side-by-side test, 2026-12-22: wrong every time, 63 of 63
+	// clean with this). With a step slide still running the fall was already
+	// clean, and ending it would cut the slide.
+	if (!isnum(human_tile_slide_start) || slide_elapsed(human_tile_slide_start, human_tile_slide_start_tod) >= human_tile_slide_time)
+		animate(src, flags = ANIMATION_END_NOW)
+	if (kind == 2)
 		// Lying down on purpose (resting, sleeping, a bed) lowers the body
 		// slowly through the same lean instead of toppling: 6 ds, no bump.
-		var/matrix/upright = matrix(transform)
 		var/lean = rest.b >= 0 ? 45 : -45
-		body_motion_claim(BODY_MOTION_PRIORITY_POSTURE, 6, rest)
-		animate(src, transform = body_motion_matrix(upright, 0, 0, lean), time = 3, easing = SINE_EASING, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
+		animate(src, transform = body_motion_matrix(from, 0, 0, lean), time = 3, easing = SINE_EASING, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
 		animate(transform = rest, time = 3, easing = SINE_EASING | EASE_OUT)
-	else if (turned)
-		var/matrix/upright = matrix(transform)
+	else if (kind == 1)
 		var/lean = rest.b >= 0 ? 45 : -45 // the side the lying turn goes
-		body_motion_claim(BODY_MOTION_PRIORITY_POSTURE, 4, rest)
-		animate(src, transform = body_motion_matrix(upright, 0, 0, lean), time = 2, easing = QUAD_EASING | EASE_IN, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
+		animate(src, transform = body_motion_matrix(from, 0, 0, lean), time = 2, easing = QUAD_EASING | EASE_IN, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
 		animate(transform = body_motion_matrix(rest, 0, -1), time = 1)
 		animate(transform = rest, time = 1)
 	else
-		var/lean = transform.b >= 0 ? 45 : -45
-		body_motion_claim(BODY_MOTION_PRIORITY_POSTURE, 6, rest)
+		var/lean = from.b >= 0 ? 45 : -45
 		animate(src, transform = body_motion_matrix(rest, 0, 0, lean), time = 3, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
 		animate(transform = rest, time = 3, easing = SINE_EASING | EASE_OUT)
 
@@ -176,9 +204,11 @@
 	var/matrix/away = body_motion_away(rest, direction)
 	body_motion_claim(BODY_MOTION_PRIORITY_COMBAT, 3 + delay, rest)
 	if (dance_rig)
-		for (var/obj/effect/dance_rig/V in dance_rig.views)
-			var/matrix/over = body_motion_away(rest, turn(direction, V.by)) * ~away
-			V.lean(list(list(over, 1, LINEAR_EASING), list(matrix(), 2, SINE_EASING | EASE_IN)), delay)
+		var/list/leans = list()
+		for (var/by in dance_rig.views ? list(90, 180, 270) : null)
+			var/matrix/over = body_motion_away(rest, turn(direction, by)) * ~away
+			leans["[by]"] = list(list(over, 1, LINEAR_EASING), list(matrix(), 2, SINE_EASING | EASE_IN))
+		dance_rig.lean_views(leans, delay)
 	if (delay)
 		// A blunt swing lands on its drop, after the wind-up.
 		animate(src, transform = rest, time = delay, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
@@ -223,12 +253,13 @@
 		total += key[5]
 	body_motion_claim(priority, total, rest)
 	if (way && dance_rig)
-		for (var/obj/effect/dance_rig/V in dance_rig.views)
-			var/seen_way = turn(way, V.by)
-			var/list/leans = list()
+		var/list/leans = list()
+		for (var/by in dance_rig.views ? list(90, 180, 270) : null)
+			var/list/moves = list()
 			for (var/list/key in keys)
-				leans += list(list(body_motion_key(rest, key, seen_way) * ~body_motion_key(rest, key, way), key[5], key[6]))
-			V.lean(leans)
+				moves += list(list(body_motion_key(rest, key, turn(way, by)) * ~body_motion_key(rest, key, way), key[5], key[6]))
+			leans["[by]"] = moves
+		dance_rig.lean_views(leans)
 	var/first = TRUE
 	for (var/list/key in keys)
 		var/matrix/M = body_motion_key(rest, key, way)

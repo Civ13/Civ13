@@ -1101,6 +1101,20 @@ SUITES = {
                          'code/game/objects/items/weapons/material/swords.dm',
                          'code/game/objects/items/weapons/material/material_weapons.dm',
                          'code/game/objects/items/weapons/material/twohanded.dm')},
+    # How people use furniture: fronts, facing, movements and seats, as one table of types.
+    'furniture_use': {'files': ('tests/furniture_use/test_sources.py',),
+        'paths': ('tests/furniture_use/', 'code/game/objects/furniture_use.dm', 'code/__defines/furniture_use.dm',
+                  'code/game/mob/living/carbon/human/limb_furniture.dm'),
+        'shared_paths': ('code/_onclick/click.dm',
+                         'code/game/mob/living/carbon/human/limb_everyday.dm',
+                         'code/game/mob/living/carbon/human/limb_fight.dm',
+                         'code/game/mob/living/carbon/human/limb_gestures.dm',
+                         'code/game/mob/living/carbon/human/limb_drills.dm',
+                         'code/game/mob/living/carbon/human/limb_work.dm',
+                         'code/game/mob/living/carbon/human/limb_use.dm',
+                         'code/game/objects/objs.dm',
+                         'code/modules/nano/tgui.dm',
+                         'civ13.dme')},
     # Bare-knuckle hand injuries: punch and animal hooks, wrap materials.
     'punch_injury': {'files': ('tests/punch_injury/test_sources.py',),
         'paths': ('tests/punch_injury/', 'code/game/mob/living/carbon/human/punch_injury.dm'),
@@ -1576,6 +1590,10 @@ SUITES = {
     'stone_brazier': {'files': ('tests/stone_brazier/test_stone_brazier_disposal.py',),
         'paths': ('tests/stone_brazier/',), 'shared_paths': (
             'code/modules/1713/siege/fire.dm',)},
+    'brazier_boil': {'files': ('tests/brazier_boil/test_brazier_boil.py',),
+        'paths': ('tests/brazier_boil/', 'code/game/objects/structures/kitchen/small_pot_boil.dm'),
+        'shared_paths': ('code/modules/1713/siege/fire.dm',
+            'code/modules/1713/machinery/engines/heatsource.dm')},
     # Showcase room templates parsed with the runtime reader's rules; no BYOND runtime.
     'showcase_rooms': {'files': ('tests/showcase_rooms/test_templates.py',),
         'paths': ('tests/showcase_rooms/', 'maps/zones/showcase/',
@@ -1600,8 +1618,9 @@ SUITES = {
                            'tests/gaia_host/test_underground_migration.py',
                            'tests/gaia_host/test_group_deploy.py',
                            'tests/gaia_host/test_source_modules.py',
-                           'tests/gaia_host/test_stream_leftovers.py'),
-        'paths': ('tests/gaia_host/', 'scripts/gaia-host/', 'scripts/shard-group/', 'scripts/windows/host/'),
+                           'tests/gaia_host/test_stream_leftovers.py',
+                           'tests/gaia_host/test_host_games.py'),
+        'paths': ('docs/hosting/', 'tests/gaia_host/', 'scripts/gaia-host/', 'scripts/shard-group/', 'scripts/windows/host/'),
         'shared_paths': ('scripts/nomads-lifecycle/supervisor.py',)},
     # Farmer's almanac weather table and crop rule projected from production DM.
     'farmers_almanac': {'files': ('tests/farmers_almanac/test_farmers_almanac.py',),
@@ -2431,6 +2450,7 @@ SUITES = {
     'faction_away_travel': {'files': ('tests/faction_away_travel/test_source.py',),
         'paths': ('tests/faction_away_travel/', 'code/modules/agent_control/faction_away_travel.dm',
             'code/modules/agent_control/faction_away_haulage.dm', 'code/modules/agent_control/faction_away_driving.dm',
+            'code/modules/agent_control/faction_away_sailing.dm', 'code/modules/agent_control/faction_away_flying.dm',
             'code/modules/agent_control/faction_away_work.dm', 'code/modules/naval/freight_abroad.dm',
             'code/modules/persistence/region_travel.dm', 'code/modules/persistence/shard_group.dm',
             'code/modules/persistence/nomads_lifecycle.dm', 'scripts/gaia-host/gaia_host.py')},
@@ -2635,6 +2655,11 @@ SUITES = {
             'code/modules/persistence/world_time_stamps.dm',
             'code/game/objects/structures/key_doors/key_door.dm',
             'tests/save_movement/source_adapter.py')},
+    # Line ends of text files read from the compiled resources; no BYOND runtime.
+    'compiled_text_files': {'files': ('tests/compiled_text_files/test_line_ends.py',),
+        'paths': ('tests/compiled_text_files/',), 'shared_paths': (
+            '.gitattributes', 'UI/crafting-atlas.json', 'code/game/mob/crafting_atlas.dm',
+            'code/modules/admin/')},
     # Map merge/lint tooling ported from CM-SS13 and scripts/maplint.py over
     # every map; standard library only, no BYOND runtime.
     'map_tools': {'files': ('tests/map_tools/test_map_tools.py',),
@@ -2673,6 +2698,12 @@ SUITES = {
     'sun_wall_shadows': {'files': ('tests/sun_wall_shadows/test_sheet.py',),
         'paths': ('tests/sun_wall_shadows/', 'tests/sprites/create_sun_wall_shadow.py', 'icons/effects/sun_wall_shadow.dmi'),
         'shared_paths': ('code/modules/1713/sun_wall_shadows.dm',)},
+    # Hotel Delphine's rooms, pictures and page code; no BYOND runtime.
+    # tests/hotel/world.py, the native test world, runs by hand.
+    'hotel': {'files': ('tests/hotel/test_hotel.py',),
+        'paths': ('tests/hotel/', 'code/modules/hotel/', 'tools/discord_activity/hotel.mjs', 'tools/discord_activity/hotel/',
+                  'tests/discord_activity/hotel.test.mjs', 'icons/effects/hotel_models.dmi', 'icons/effects/hotel_walls.dmi'),
+        'shared_paths': ('tools/discord_activity/', 'tests/sprites/create_hotel_models.py')},
     # Agent control client/MCP/catalog and DM source contracts; loopback fake
     # Topic server only, no BYOND runtime.
     'agent_control': {'files': ('tests/agent_control/test_agent_control.py',
@@ -2685,6 +2716,7 @@ SUITES = {
             'tests/agent_control/test_inactive_jobs.py',
             'tests/agent_control/test_discord_view.py',
             'tests/agent_control/test_discord_watch.py',
+            'tests/agent_control/test_decision_eval.py',
             'tools/agent-control/benchmarks/test_gateway_benchmark.py'),
         'paths': ('tests/agent_control/', 'tools/agent-control/', 'code/modules/agent_control/',
             'tools/discord_activity/', 'tests/discord_activity/'), 'shared_paths': (
@@ -4467,6 +4499,16 @@ SUITES = {
     # Exports of committed source with its submodules, for native runners and prepared packets.
     'source_export': {'files': ('tests/source_export/test_source_export.py',),
         'paths': ('tests/source_export/', 'scripts/source_export.py', 'scripts/dme_sources.py')},
+    # Climbs between storeys as players see them: stairs, ladders, by hand.
+    'storey_climbing': {'files': ('tests/storey_climbing/test_sources.py',),
+        'paths': ('tests/storey_climbing/', 'code/modules/multiz/storey_climbing.dm', 'code/modules/multiz/hand_climbs.dm',
+                  'code/game/mob/living/carbon/human/limb_climbs.dm'),
+        'shared_paths': ('code/modules/multiz/edge_climbing.dm',
+                         'code/modules/multiz/pit_climbing.dm',
+                         'code/modules/multiz/gap_jump.dm',
+                         'code/modules/multiz/storey_levels_retired.dm',
+                         'code/modules/1713/machinery/modular_vehicles/vehicle_decks.dm',
+                         'code/game/mob/living/carbon/human/limb_work.dm')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

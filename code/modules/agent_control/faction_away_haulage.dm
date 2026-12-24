@@ -13,6 +13,9 @@
 // Receipts that fit no pocket go into a hold. What to do next is read from what is
 // in hand and aboard, so a restart, a border or a visit by the player needs no
 // repair. Where the truck cannot go on they finish the trip on foot.
+//
+// A trip by plane is made the same way, but for the way between the lands
+// (faction_away_flying.dm).
 
 #define AWAY_HAUL_PARK 8 // tiles from the board that count as parked at it
 #define AWAY_HAUL_FIND 10 // tiles round its last place to look for the truck
@@ -31,13 +34,15 @@
 
 // --- The record -----------------------------------------------------------------------
 
-/// The valid truck fields of errand: "truck" (its lock id), "at" and "home" (list(x, y)), "stuck" and "more" (contract = seal).
+/// The valid truck or ship fields of errand: "truck" (its lock id) or "ship" (her id in the faction's record), "air" for a plane, "at" and "home" (list(x, y)), "stuck" and "more" (contract = seal).
 /proc/away_haul_clean(list/errand)
 	. = list()
-	if (!istext(errand["truck"]) || !length(errand["truck"]) || length(errand["truck"]) > 64)
+	var/kind = errand["ship"] ? "ship" : "truck"
+	if (!istext(errand[kind]) || !length(errand[kind]) || length(errand[kind]) > 64)
 		return
-	.["truck"] = errand["truck"]
+	.[kind] = errand[kind]
 	.["stuck"] = errand["stuck"] ? 1 : 0
+	.["air"] = errand["air"] ? 1 : 0
 	for (var/field in list("at", "home"))
 		var/list/spot = errand[field]
 		if (islist(spot) && spot.len == 2 && isnum(spot[1]) && isnum(spot[2]))
@@ -84,9 +89,9 @@
 	if (QDELETED(A))
 		return
 	for (var/obj/structure/vehicleparts/frame/F in A.components)
-		for (var/obj/item/freight_bale/B in F.loc) // any storey: the vehicle frame carries its whole tile
-			if (away_errand_due(B))
-				. += B
+		for (var/obj/item/I in F.loc) // any storey: the vehicle frame carries its whole tile
+			if (away_errand_due(I))
+				. += I
 	for (var/obj/structure/cargo_hold/hold in away_truck_holds(A, src))
 		for (var/obj/item/weapon/paper/freight_receipt/R in hold.storage)
 			if (away_errand_due(R))
@@ -132,19 +137,23 @@
 
 /// TRUE when A holds too little fuel for the way to the land id and back.
 /datum/agent_character/disconnect/away/proc/haul_short(obj/structure/vehicleparts/axis/A, id)
+	if (istype(A, /obj/structure/vehicleparts/axis/aircraft))
+		return plane_short(A, id)
 	var/list/goals = haul_goals(A, id)
 	if (!goals.len)
 		return TRUE
 	return A.drive_range_tiles() < (get_dist(A, goals[1][1]) + AWAY_HAUL_ABROAD) * AWAY_HAUL_SPARE
 
-/// A truck of the faction's that can take C over the border, with its key and fuel at hand, or null.
+/// A truck, or a plane for a bale to be flown, of the faction's that can take C over the border, with its key and fuel at hand, or null.
 /datum/agent_character/disconnect/away/proc/find_haul_truck(obj/craft_contract/abroad/C)
 	var/mob/living/human/H = body
 	if (!may_do("vehicles"))
 		return null
 	for (var/list/row in map.faction_vehicles(H.civilization))
 		var/obj/structure/vehicleparts/axis/A = row["z"] == H.z ? faction_vehicle_axis(row) : null
-		if (!A || get_dist(A, H) > route_max || !haul_truck_fits(A) || !find_vehicle_key(A) || !length(haul_goals(A, C.dest_region)))
+		if (!A || istype(A, /obj/structure/vehicleparts/axis/aircraft) != C.by_plane || get_dist(A, H) > route_max || !haul_truck_fits(A) || !find_vehicle_key(A))
+			continue
+		if (C.by_plane ? !plane_runway(A, C.dest_region) || !plane_runway(A, flight_plan_here()) : !length(haul_goals(A, C.dest_region)))
 			continue
 		if (!haul_short(A, C.dest_region) || find_trip_fuel(A))
 			return A
@@ -152,6 +161,8 @@
 
 /// TRUE when A may be taken, can cross a border and has an open tile for bales.
 /datum/agent_character/disconnect/away/proc/haul_truck_fits(obj/structure/vehicleparts/axis/A)
+	if (istype(A, /obj/structure/vehicleparts/axis/aircraft))
+		return plane_fits(A)
 	return truck_usable(A) && A.keyed_vehicle_id && A.ground_crossing_kind() && extraction_vehicle_axis_path(A.type) && !haul_trailer(A) && haul_bed(A)
 
 /// The trailer hitched to A, which could not cross with it, or null.
@@ -160,8 +171,11 @@
 		if (!QDELETED(T) && T.hitch == A)
 			return T
 
-/// The tile of A that bales are set down on: open, and not a seat. Null when there is none.
+/// The tile of A that bales are set down on: open, not a seat, and near the middle in a plane, which must stay in balance. Null when there is none.
 /datum/agent_character/disconnect/away/proc/haul_bed(obj/structure/vehicleparts/axis/A)
+	var/obj/structure/vehicleparts/axis/aircraft/plane = A
+	var/list/middle = istype(plane) ? plane.ils_centre() : null
+	var/best = INFINITY
 	for (var/obj/structure/vehicleparts/frame/F in A.components)
 		if (!isturf(F.loc) || !route_step_safe(F.loc))
 			continue
@@ -170,9 +184,12 @@
 			if (istype(O, /obj/structure/bed) || (O.density && !istype(O, /obj/structure/vehicleparts)))
 				open = FALSE
 				break
-		if (open)
+		if (open && !middle)
 			return F.loc
-	return null
+		var/off = middle ? abs(F.x - middle[1]) + abs(F.y - middle[2]) : 0
+		if (open && off < best)
+			best = off
+			. = F.loc
 
 /// Gives the truck up before the trip has begun.
 /datum/agent_character/disconnect/away/proc/haul_cancel()
@@ -182,7 +199,7 @@
 	task = null
 	haul_from = null
 
-/// Gets the truck to board Q for C, one step at a time. Returns TRUE when it stands there ready, FALSE while that takes, and -1 when it cannot be done.
+/// Gets the truck to board Q for C, one step at a time; a plane stays where it is. Returns TRUE when it stands there ready, FALSE while that takes, and -1 when it cannot be done.
 /datum/agent_character/disconnect/away/proc/haul_ready(obj/craft_contract/abroad/C, obj/structure/berth/quay/Q)
 	var/mob/living/human/H = body
 	var/obj/structure/vehicleparts/axis/A = task == "errand" && !QDELETED(work_spot) ? work_spot : null
@@ -212,7 +229,7 @@
 		return FALSE
 	if (put_away_stock())
 		return FALSE
-	if (away_truck_dist(A, get_turf(Q)) > AWAY_HAUL_PARK)
+	if (!C.by_plane && away_truck_dist(A, get_turf(Q)) > AWAY_HAUL_PARK)
 		if (haul_tries >= AWAY_HAUL_TRIES)
 			return -1
 		if (world.time >= next_errand_at)
@@ -225,6 +242,7 @@
 	var/mob/living/human/H = body
 	var/obj/structure/vehicleparts/axis/A = work_spot
 	H.away_errand["truck"] = A.keyed_vehicle_id
+	H.away_errand["air"] = istype(A, /obj/structure/vehicleparts/axis/aircraft)
 	H.away_errand["at"] = list(A.x, A.y)
 	H.away_errand["home"] = haul_from
 	H.away_errand["stuck"] = 0
@@ -242,12 +260,13 @@
 	var/obj/item/other = length(first?.pay_holder()?.contents) ? first.pay_holder().contents[1] : null
 	return !other || other.type == coins.type
 
-/// Another bale asked for by truck for the same land, at a board near A, or null. Its coins must be the kind they
+/// Another bale asked for the same way for the same land, at a board near A, or null. Its coins must be the kind they
 /// already carry, or they would run out of pockets.
 /datum/agent_character/disconnect/away/proc/find_haul_more(obj/structure/vehicleparts/axis/A)
 	var/mob/living/human/H = body
 	var/list/E = H.away_errand
-	if (length(E["more"]) >= AWAY_HAUL_BALES - 1)
+	var/plane = istype(A, /obj/structure/vehicleparts/axis/aircraft)
+	if (length(E["more"]) >= AWAY_HAUL_BALES - 1 || (plane && away_plane_full(A)))
 		return null
 	var/obj/item/freight_bale/first
 	for (var/obj/item/freight_bale/B in H.away_errand_aboard(A) + H.contents)
@@ -256,10 +275,10 @@
 		if (!first || length(B.pay_holder()?.contents))
 			first = B
 	for (var/obj/structure/berth/quay/Q in sea_harbours)
-		if (Q.z != H.z || storey_of(Q) || has_failed(Q) || away_truck_dist(A, get_turf(Q)) > AWAY_HAUL_PARK)
+		if (Q.z != H.z || storey_of(Q) || has_failed(Q) || away_truck_dist(A, get_turf(Q)) > (plane ? route_max : AWAY_HAUL_PARK))
 			continue
 		for (var/obj/craft_contract/abroad/C in Q.abroad_contracts(CONTRACT_OPEN))
-			if (C.by_truck && C.ordered_by == H.civilization && C.dest_region == E["dest"] && !has_failed(C) && (!C.deposit || errand_deposit(C)) && !errand_claimed(C) && away_haul_pay_fits(C.bale(), first))
+			if ((plane ? C.by_plane : C.by_truck) && C.ordered_by == H.civilization && C.dest_region == E["dest"] && !has_failed(C) && (!C.deposit || errand_deposit(C)) && !errand_claimed(C) && away_haul_pay_fits(C.bale(), first))
 				return C
 	return null
 
@@ -288,6 +307,9 @@
 		E["turned"] = 1
 		errand_tries = 0
 	var/outward = (held || bale) && !E["turned"]
+	if (here != E["dest"] && here != E["origin"]) // down in a land on the way
+		haul_over(A, E[outward ? "dest" : "origin"])
+		return
 	if (here == E["dest"])
 		if (outward)
 			haul_hand_in(A, nearest_board(), held, held || bale)
@@ -325,7 +347,7 @@
 		haul_hand_in(A, Q, on_them, due)
 	else if (!E["stuck"] && E["home"] && get_dist(A, locate(E["home"][1], E["home"][2], A.z)) > AWAY_HAUL_PARK / 2)
 		haul_drive(A, locate(E["home"][1], E["home"][2], A.z))
-	else if (!haul_key_back(A))
+	else if (!haul_key_back(A) && !step_off(A))
 		haul_end(A)
 
 /// Brings the truck to board Q and hands in due there: carried by them already, or still aboard.
@@ -333,7 +355,7 @@
 	var/mob/living/human/H = body
 	if (!Q)
 		errand_failed()
-	else if (!carried && !H.away_errand["stuck"] && away_truck_dist(A, get_turf(Q)) > AWAY_HAUL_PARK)
+	else if (!carried && !H.away_errand["stuck"] && !H.away_errand["air"] && away_truck_dist(A, get_turf(Q)) > AWAY_HAUL_PARK)
 		haul_drive(A, get_turf(Q))
 	else if (carried)
 		visit_board(Q, carried)
@@ -357,13 +379,13 @@
 	walk_far(T, AWAY_HAUL_WALK / 2)
 	return FALSE
 
-/// Sets bale B down on the truck.
-/datum/agent_character/disconnect/away/proc/haul_set_down(obj/structure/vehicleparts/axis/A, obj/item/freight_bale/B)
+/// Sets B, a bale or a receipt, down on the truck.
+/datum/agent_character/disconnect/away/proc/haul_set_down(obj/structure/vehicleparts/axis/A, obj/item/B)
 	var/mob/living/human/H = body
 	var/turf/T = haul_bed(A)
 	if (!T || has_failed(A))
 		errand_failed()
-	else if (H.loc == T)
+	else if (stands_on(T))
 		H.unEquip(B)
 	else if (haul_near(T))
 		walk_short_route(T, A)
@@ -382,10 +404,13 @@
 		if ((I in hold.storage) && trip_beside(hold) && !bring_to_hand(I))
 			note_failed(I)
 
-/// Puts I, in hand, into a hold of the truck.
+/// Puts I, in hand, into a hold of the truck, or on the floor of a plane without one.
 /datum/agent_character/disconnect/away/proc/haul_stow(obj/structure/vehicleparts/axis/A, obj/item/I)
 	var/mob/living/human/H = body
 	var/obj/structure/cargo_hold/hold = trip_room(A, I)
+	if (!hold && H.away_errand["air"])
+		haul_set_down(A, I)
+		return
 	if (!hold || has_failed(hold))
 		errand_failed()
 		return
@@ -395,16 +420,19 @@
 		errand_failed()
 		return
 	usr = H
-	hold.attackby(I, H)
+	H.use_by_hand(hold, I)
 	if (I.loc == H)
 		errand_failed()
 
-/// Over the border into the land id: with the truck, or on foot when it is stuck.
+/// Over the border into the land id: with the truck or plane, or on foot when it is stuck.
 /datum/agent_character/disconnect/away/proc/haul_over(obj/structure/vehicleparts/axis/A, id)
 	var/mob/living/human/H = body
 	if (H.away_errand["stuck"])
-		go_over(id)
-	else if (!away_travel_peer_ready(id, TRUE))
+		if (H.away_errand["air"] && !length(away_travel_sides(id)))
+			end_errand() // no road leads there: they stay where the plane left them
+		else
+			go_over(id)
+	else if (H.away_errand["air"] ? !away_plane_peers_ready(id) : !away_travel_peer_ready(id, TRUE))
 		errand_failed()
 	else
 		haul_drive(A, null, id)
@@ -425,7 +453,7 @@
 		else
 			errand_failed()
 		return
-	if (H.loc != seat.loc)
+	if (!stands_on(seat.loc))
 		if (haul_near(seat.loc))
 			walk_short_route(seat.loc, seat)
 		return
@@ -436,7 +464,7 @@
 	haul_tries++
 	next_errand_at = world.time + AWAY_HAUL_RETRY
 
-/// Drives, from the seat's tile, until A is there, over the border or stuck.
+/// Drives, from the seat's tile, until A is there, over the border or stuck. A plane for another land is left in the air, on its way.
 /datum/agent_character/disconnect/away/proc/haul_roll(obj/structure/vehicleparts/axis/A, turf/goal, over_id)
 	set waitfor = FALSE
 	busy = TRUE
@@ -447,8 +475,11 @@
 		var/started = world.time
 		if (H.get_active_hand())
 			H.swap_hand()
+		var/flown = FALSE
 		if (take_the_wheel(A))
-			if (over_id)
+			if (over_id && H.away_errand["air"])
+				flown = plane_set_off(A, over_id)
+			else if (over_id)
 				for (var/list/spot in haul_goals(A, over_id))
 					if (drive_to(A, spot[1], 0, spot[2], over_id))
 						there = drive_over(A)
@@ -463,7 +494,7 @@
 					log_game("Away travel: [owner]'s character could not drive [A.name] on into [over_id]: [A.ground_edge_refused_why]")
 			else
 				there = drive_to(A, goal, AWAY_HAUL_PARK / 2)
-		if (still_registered() && !QDELETED(A))
+		if (still_registered() && !QDELETED(A) && !flown)
 			leave_the_wheel(A)
 			if (there)
 				haul_tries = 0
@@ -490,15 +521,23 @@
 	find_own_bed()
 	if (bed)
 		home = get_turf(bed)
-	var/list/row = any_store_for(K)
+	var/list/row = any_store_for(K, TRUE)
 	var/list/tiles = row ? store_tiles(row, K) : null
 	if (!length(tiles))
 		return FALSE
-	if (!(H.loc in tiles))
+	if (storey_of(H) || !(H.loc in tiles))
 		walk_far(tiles[1], 0, K)
 		return TRUE
 	if (!bring_to_hand(K) || !H.unEquip(K))
 		note_failed(K)
+	return TRUE
+
+/// Gets them off A, which nobody gets up from again. Returns FALSE when they are off or can't.
+/datum/agent_character/disconnect/away/proc/step_off(obj/structure/vehicleparts/axis/A)
+	var/mob/living/human/H = body
+	if (!H.away_errand_riding(A) || has_failed(A))
+		return FALSE
+	walk_short_route(vehicle_exits(A, home || get_turf(A)), A)
 	return TRUE
 
 /// The truck is done with; the rest of the trip is the walk home.

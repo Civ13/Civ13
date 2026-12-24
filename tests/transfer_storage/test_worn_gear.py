@@ -115,9 +115,9 @@ class WornGearTests(unittest.TestCase):
             self.assertIn(path, cargo_ok)
         self.assertNotIn('/obj/structure/engine', cargo_ok)
         self.assertIn('!ispath(path, /obj/machinery)', cargo_ok)
-        # A creature inside never travels, and links to other things stay behind.
+        # No creature inside travels but an animal in a rover trailer; links to other things stay behind.
         capture = proc(GENERIC, '/proc/region_travel_generic_capture')
-        self.assertIn('if(ismob(A)) return null', capture)
+        self.assertIn('if(ismob(A) && !beast) return null', capture)
         self.assertIn('I.persistence_runtime_var(key)', capture)
         # Temporary fields (process bookkeeping such as abandonment_index) never travel.
         self.assertIn('!issaved(I.vars[key])', proc(GENERIC, '/proc/region_travel_generic_fields_of'))
@@ -127,7 +127,7 @@ class WornGearTests(unittest.TestCase):
         build = proc(GENERIC, '/proc/region_travel_generic_build')
         self.assertIn('persistence_saved_atom_construction++', build)
         self.assertLess(build.index('region_travel_generic_set(I, key, fields[key])'), build.index('I.persistence_import_fields(saved)'))
-        make = proc(GENERIC, '/proc/region_travel_make_generic')
+        make = proc(GENERIC, '/proc/region_travel_make_record')
         self.assertLess(make.index('A.after_load()'), make.index('A.persistence_restore_finished()'))
         self.assertIn('I.before_save()', proc(GENERIC, '/proc/region_travel_generic_capture'))
 

@@ -930,6 +930,10 @@ var/global/list/deep_crew_sub_markers
 /obj/map_metadata/proc/round_types()
 	return null
 
+/// Map hook: what the vote says about the round type called name, or null for what gamemode_desc says.
+/obj/map_metadata/proc/round_type_words(name)
+	return null
+
 /// Map hook: the round type played with this many players when nobody votes.
 /obj/map_metadata/proc/default_round_type(players)
 	return null

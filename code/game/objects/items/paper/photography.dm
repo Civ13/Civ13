@@ -79,7 +79,7 @@ var/global/photo_count = 0
 
 /// Shows the photo to user in a browser window.
 /obj/item/weapon/photo/proc/show(mob/user as mob)
-	if (!user || !user.client)
+	if (!nano_viewer_present(user))
 		return
 	send_rsc(user, img, "tmp_photo_[id].png")
 	var/display_width = isnum(photo_size) ? max(64, min(448, 64 * photo_size)) : 192

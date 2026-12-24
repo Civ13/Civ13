@@ -9,12 +9,14 @@
  * page itself. Standard library only, plus byond-devtools' icon reader and renderer.
  */
 import { createPublicKey, randomBytes, verify } from 'node:crypto';
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir, realpath } from 'node:fs/promises';
 import http from 'node:http';
+import https from 'node:https';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { Game, GameError } from './topic.mjs';
+import { Hotel } from './hotel.mjs';
 import { Planners, pageForFrame, planRequest } from './planners.mjs';
 import { IconFiles, pngOf, spriteOf } from './sprites.mjs';
 
@@ -22,7 +24,6 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FRAME_MS = 50;      // twenty frames a second for one viewer
 const QUIET_MS = 200;     // between looks while nothing has moved for LIVELY_MS and nobody plays
 const LIVELY_MS = 3000;
-const LAND_PER_SECOND = 120; // looks at one land by all viewers together, about 15% of its time
 const UNREAD = 40;        // frames kept for a page that has not confirmed them
 const HOLD_MS = 15000;    // how long a request waits for something to change
 const IDLE_MS = 60000;
@@ -31,6 +32,10 @@ const SLOTS = [1, 2, 3, 4]; // character_slots_max in the game
 const REJOIN_MS = 10000;  // how often a view of a saved character looks for one being played
 const MAX_BODY = 1024, MAX_DESIGN = 32768, MAX_PLAY = 32768;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const PROFILE_ORIGIN = 'https://civ13.com';
+const PROFILE_PATHS = /^\/(?:profile|card)(?:\/|$)/;
+const PROFILE_ASK = ['accept', 'accept-encoding', 'accept-language', 'user-agent', 'if-none-match', 'if-modified-since'];
+const PROFILE_GIVE = ['content-type', 'content-length', 'content-encoding', 'content-security-policy', 'cache-control', 'etag', 'last-modified', 'vary', 'location', 'accept-ranges', 'x-content-type-options', 'referrer-policy']; // headers passed through
 const MESSAGES = {
   absent: "None of your characters is in the open in a land that is awake now.",
   absent_slot: "That character isn't in the open in a land that is awake now. They may be inside something, away or dead.",
@@ -56,13 +61,14 @@ const isId = v => typeof v === 'string' && /^[1-9]\d{16,19}$/.test(v);
 
 /** Checks a config object and fills its defaults. */
 export function checkConfig(raw) {
-  const c = { port: 47302, everyone: false, servers: [], players: [], ...raw };
+  const c = { port: 47302, everyone: false, servers: [], players: [], hotel: null, ...raw };
   if (!Number.isInteger(c.port) || c.port < 0 || c.port > 65535) throw new Error('port must be a port number');
   if (!isId(c.application_id)) throw new Error('application_id must be the Discord application ID');
   if (!/^[0-9a-f]{64}$/i.test(c.public_key ?? '')) throw new Error("public_key must be the application's public key (64 hex characters)");
   for (const key of ['group_root', 'devtools']) if (typeof c[key] !== 'string' || !c[key]) throw new Error(`${key} must be a folder`);
   if (typeof c.everyone !== 'boolean') throw new Error('everyone must be true or false');
   for (const key of ['servers', 'players']) if (!Array.isArray(c[key]) || !c[key].every(isId)) throw new Error(`${key} must be a list of Discord IDs`);
+  if (c.hotel !== null && !(typeof c.hotel === 'string' && /^[a-z0-9_-]{1,24}$/.test(c.hotel))) throw new Error('hotel must be the id of the land the hotel is in');
   return c;
 }
 
@@ -90,6 +96,10 @@ const INPUTS = {
   click: ['id', 'x', 'y', 'button', 'shift', 'ctrl', 'alt', 'ix', 'iy', 'sx', 'sy'], double: ['id', 'x', 'y', 'button', 'ix', 'iy', 'sx', 'sy'],
   drag: ['id', 'x', 'y', 'to', 'tx', 'ty'], verb: ['verb', 'id', 'x', 'y', 'own'],
 };
+/** What a body is cut along when its limbs move (public/limbs.js). */
+const MASKS = 'icons/effects/dance_masks.dmi';
+const WALLS = 'icons/effects/tilt_walls.dmi'; // what raised walls are built of, for the tilted view
+const MASK_STATES = ['torso', 'lower', 'lower_wide', 'head', 'r_upper', 'r_fore', 'l_upper', 'l_fore', 'r_thigh', 'r_shin', 'l_thigh', 'l_shin', 'fill', 'shadow'];
 const plain = v => v === null || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 20000);
 /** Only the fields the world knows, or null when `from` holds anything else than text and numbers. */
 function pick(from, keys) {
@@ -111,21 +121,24 @@ export function playRequest(body) {
   return rows.every(Boolean) ? { op, inputs: rows } : null;
 }
 
+/** Milliseconds between two looks for each of `busy` viewers of a land that takes `rate` requests a second: the rest is for what they do. */
+export const spacing = (busy, rate = 200) => Math.max(FRAME_MS, busy * 1000 / (0.6 * rate));
+
 /**
  * One person's live view. The page keeps several requests open, and each is answered with one
  * frame, so frames keep coming however long an answer travels. A frame is only read from the
  * world while a request waits for it: a slow connection gets fewer, never late ones.
  */
 class Viewer {
-  constructor(app, user, slot, before, { device = null, fresh = false, ask = false } = {}) {
+  constructor(app, user, slot, before, { device = null, fresh = false, ask = false, tilt = false } = {}) {
     // The world keeps one watch for each person, so their last view has to finish first.
-    Object.assign(this, { app, before: before?.ran, ran: null, user, slot, device, fresh, asks: ask, at: slot, tried: 0, id: randomBytes(16).toString('hex'), number: 0, unread: new Map(), waiting: [], running: false,
+    Object.assign(this, { app, before: before?.ran, ran: null, user, slot, device, fresh, tilt, asks: ask, at: slot, tried: 0, id: randomBytes(16).toString('hex'), number: 0, unread: new Map(), waiting: [], running: false,
       playing: false, moved: Date.now(), land: null, watch: null, icons: [], sent: new Set(), polled: 0, used: Date.now(), closed: false });
   }
 
   /** The character in one slot, or with none the one being played, in whichever land holds them. */
   async #look(slot) {
-    const args = { discord: this.user, ...(this.device && { device: this.device }), ...(slot ? { slot } : {}) };
+    const args = { discord: this.user, ...(this.device && { device: this.device }), ...(slot ? { slot } : {}), ...(this.tilt && { tilt: 1 }) };
     let last = new GameError('absent');
     for (const land of await this.app.game.lands()) {
       if (this.closed) break;
@@ -185,7 +198,7 @@ class Viewer {
     if (!this.playing && Date.now() - this.moved > LIVELY_MS) return QUIET_MS;
     let busy = 0;
     for (const v of this.app.viewers.values()) if (v.running && v.land?.id === this.land?.id) busy++;
-    return Math.max(FRAME_MS, busy * 1000 / LAND_PER_SECOND);
+    return spacing(busy, this.app.game.rate?.(this.land?.port));
   }
 
   async #read() {
@@ -198,7 +211,7 @@ class Viewer {
       try { return await this.#look(null); } catch { /* still playing none: keep watching this one */ }
     }
     try {
-      return (await this.app.game.frame(this.land.port, { discord: this.user, watch: this.watch, ...(this.at ? { slot: this.at } : {}) })).frame;
+      return (await this.app.game.frame(this.land.port, { discord: this.user, watch: this.watch, ...(this.at ? { slot: this.at } : {}), ...(this.tilt && { tilt: 1 }) })).frame;
     } catch (error) {
       // Travelled, logged off, or the land restarted: look for them again.
       this.land = this.watch = null;
@@ -219,13 +232,26 @@ class Viewer {
       const sprite = spriteOf(icon, a.icon, a.icon_state);
       if (sprite) sprites.push(sprite);
     }
+    if (frame.reset) this.masked = this.built = false;
+    let masks;
+    if (frame.limbs && !this.masked) {
+      const icon = await this.app.files.load(root, { source: MASKS });
+      this.masked = true;
+      if (icon) masks = MASK_STATES.map(state => icon.findState(state) && spriteOf(icon, 0, state)).filter(Boolean);
+    }
+    let bricks;
+    if (frame.walls && !this.built) {
+      const icon = await this.app.files.load(root, { source: WALLS });
+      this.built = true;
+      if (icon) bricks = icon.states.map(({ name }) => spriteOf(icon, 0, name)).filter(Boolean);
+    }
     const { icons, ...scene } = frame, { play } = scene, land = this.land.id;
     this.playing = Boolean(frame.playing);
     if (!frame.lobby) this.fresh = false; // the character is made: from now on it is watched like any other
     for (const [name, [source, state]] of Object.entries(play?.pictures ?? {})) this.app.pictures.set(name, { root, source, state });
     delete play?.pictures;
     for (const page of Object.values(play?.pages ?? {})) page.html = pageForFrame(page.html, `/window/${land}/`, '/game-page.js');
-    return { number: ++this.number, land, ...scene, sprites };
+    return { number: ++this.number, land, ...scene, sprites, ...(masks && { masks }), ...(bricks && { bricks }) };
   }
 
   /** Reads frames for as long as a request waits for one. */
@@ -280,8 +306,11 @@ class Viewer {
   }
 }
 
-export async function createApp(raw, { game } = {}) {
+export async function createApp(raw, { game, profileOrigin = PROFILE_ORIGIN } = {}) {
   const config = checkConfig(raw), key = publicKey(config.public_key);
+  const profile = new URL(profileOrigin);
+  if (!['http:', 'https:'].includes(profile.protocol) || profile.username || profile.password) throw new Error('profileOrigin must be an http(s) origin');
+  const profileBase = profile.origin;
   const devtools = path.resolve(config.devtools);
   const { decodeDmi } = await import(pathToFileURL(path.join(devtools, 'src', 'dmi.js')));
   const app = { config, game: game ?? new Game(config.group_root), files: new IconFiles(decodeDmi),
@@ -291,16 +320,69 @@ export async function createApp(raw, { game } = {}) {
   const planners = new Planners(app.game, config.group_root), planning = new Set(), verifying = new Set();
   const page = async (file, type) => ({ body: await readFile(file), type });
   const statics = { '/ingame-render.js': await page(path.join(devtools, 'src', 'ingame-render.js'), '.js') };
-  for (const name of await readdir(path.join(HERE, 'public'))) statics[name === 'index.html' ? '/' : `/${name}`] = await page(path.join(HERE, 'public', name), path.extname(name));
-  statics['/'].body = Buffer.from(statics['/'].body.toString('utf8').replace('APPLICATION_ID', config.application_id));
+  for (const [folder, at] of [['public', '/'], ...config.hotel ? [['hotel', '/hotel/']] : []]) {
+    const pages = path.join(HERE, folder);
+    for (const name of await readdir(pages)) statics[at + (name === 'index.html' ? '' : name)] = await page(path.join(pages, name), path.extname(name));
+    statics[at].body = Buffer.from(statics[at].body.toString('utf8').replace('APPLICATION_ID', config.application_id)
+      .replace('<!-- hotel -->', config.hotel ? '<a href="hotel/">Hotel</a>' : ''));
+  }
+  const hotel = config.hotel && new Hotel(app.game, app.files, config.hotel, path.join(config.group_root, config.hotel));
 
-  const send = (req, res, status, body, type = 'application/json; charset=utf-8') => {
+  const send = (req, res, status, body, type = 'application/json; charset=utf-8', keep = 'no-store') => {
     let bytes = Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body));
-    const headers = { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+    const headers = { 'Content-Type': type, 'Cache-Control': keep, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
     if (bytes.length > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')) { bytes = gzipSync(bytes, { level: 4 }); headers['Content-Encoding'] = 'gzip'; }
     res.writeHead(status, { ...headers, 'Content-Length': bytes.length });
     res.end(bytes);
   };
+
+  const nominated = headers => new Set(
+    (Array.isArray(headers.connection) ? headers.connection : [headers.connection ?? ''])
+      .flatMap(value => String(value).split(','))
+      .map(name => name.trim().toLowerCase())
+      .filter(Boolean));
+
+  const profilePath = pathname => {
+    const parts = [];
+    for (const part of pathname.split('/')) {
+      let decoded;
+      try { decoded = decodeURIComponent(part); } catch { return null; }
+      if (decoded === '.' || decoded === '..') return null;
+      parts.push(encodeURIComponent(decoded));
+    }
+    const safe = parts.join('/');
+    return PROFILE_PATHS.test(new URL(safe, profileBase).pathname) ? safe : null;
+  };
+
+  /** Public player-record pages and their assets, passed through from Civ13.com under the same paths. */
+  function profileProxy(req, res, url) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return send(req, res, 405, { error: 'method_not_allowed' });
+    const safePath = profilePath(url.pathname);
+    if (safePath === null) return send(req, res, 404, { error: 'not_found' });
+    const query = [...url.searchParams].map(([key, value]) =>
+      `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join('&');
+    const target = new URL(`${safePath}${query ? `?${query}` : ''}`, profileBase);
+    const headers = { host: target.host };
+    const skipAsk = nominated(req.headers);
+    for (const name of PROFILE_ASK) if (!skipAsk.has(name) && typeof req.headers[name] === 'string') headers[name] = req.headers[name];
+    const client = target.protocol === 'https:' ? https : http;
+    const upstream = client.request(target, { method: req.method, headers, timeout: 15000 }, answer => {
+      const out = {};
+      const skipGive = nominated(answer.headers);
+      for (const name of PROFILE_GIVE) if (!skipGive.has(name) && answer.headers[name] !== undefined) out[name] = answer.headers[name];
+      if (typeof out.location === 'string' && out.location.startsWith(profileBase + '/')) out.location = out.location.slice(profileBase.length);
+      answer.on('error', () => res.destroy());
+      res.writeHead(answer.statusCode ?? 502, out);
+      if (req.method === 'HEAD') { answer.resume(); res.end(); } else answer.pipe(res);
+    });
+    upstream.on('timeout', () => upstream.destroy(new Error('timed out')));
+    upstream.on('error', () => {
+      if (!res.headersSent) send(req, res, 502, { error: 'upstream', message: "The player records site isn't answering right now." });
+      else res.destroy();
+    });
+    res.on('close', () => { if (!res.writableEnded) upstream.destroy(); });
+    upstream.end();
+  }
 
   /** A file a game window asks for: a picture it was given, or its own land's scripts and styles. */
   async function windowFile(url) {
@@ -314,6 +396,21 @@ export async function createApp(raw, { game } = {}) {
     if (!base) return null;
     for (const root of [path.join(config.group_root, land), path.join(HERE, '..', '..')]) {
       try { return { body: await readFile(path.join(root, 'UI', 'tgui', `${base}.${ext}`)), type: TYPES[`.${ext}`] }; } catch { /* not kept there */ }
+    }
+    return null;
+  }
+
+  /** One of the game's sound files, as a land has it: /sound/<land>/<path under sound/>. */
+  async function soundFile(url) {
+    let name;
+    try { name = decodeURIComponent(url); } catch { return null; }
+    const [, land, file] = /^\/sound\/([a-z0-9_-]{1,24})\/([^\\\0]{1,160}\.(?:ogg|mp3|wav))$/i.exec(name) ?? [];
+    if (!file) return null;
+    for (const root of [path.join(config.group_root, land), path.join(HERE, '..', '..')]) {
+      try {
+        const base = await realpath(path.join(root, 'sound')), at = await realpath(path.join(base, file));
+        if (at.startsWith(base + path.sep)) return await readFile(at);
+      } catch { /* not kept there */ }
     }
     return null;
   }
@@ -348,13 +445,16 @@ export async function createApp(raw, { game } = {}) {
     if (!who) return send(req, res, 401, { error: 'signed_out', message: 'Open this from Discord. If you already did, close it and open it again.' });
     const { user, server } = who;
     if (!config.everyone && !config.servers.includes(server) && !config.players.includes(user)) return send(req, res, 403, { error: 'not_invited', message: "This app isn't open here yet." });
+    if (hotel && url.pathname.startsWith('/api/hotel/')) {
+      return send(req, res, ...await hotel.answer(user, req.method, url, max => readBody(req, max), res));
+    }
     if (req.method === 'POST' && url.pathname === '/api/watch') {
-      let slot, fresh, ask;
-      try { ({ slot = null, fresh = false, ask = false } = await readBody(req)); } catch { return send(req, res, 400, { error: 'bad_request' }); }
+      let slot, fresh, ask, tilt;
+      try { ({ slot = null, fresh = false, ask = false, tilt = false } = await readBody(req)); } catch { return send(req, res, 400, { error: 'bad_request' }); }
       if (slot !== null && !(Number.isInteger(slot) && slot >= 1 && slot <= 16)) return send(req, res, 400, { error: 'bad_request' });
       for (const [id, v] of viewers) if (Date.now() - v.used > IDLE_MS) { v.close(); viewers.delete(id); }
       if (!viewers.has(user) && viewers.size >= MAX_VIEWERS) return send(req, res, 503, { error: 'full', message: 'Too many people are watching. Try again later.' });
-      const before = viewers.get(user), viewer = new Viewer(app, user, slot, before, { device: deviceOf(req.headers), fresh: fresh === true, ask: ask === true });
+      const before = viewers.get(user), viewer = new Viewer(app, user, slot, before, { device: deviceOf(req.headers), fresh: fresh === true, ask: ask === true, tilt: tilt === true });
       before?.close(); // opened again somewhere else
       viewers.set(user, viewer);
       return send(req, res, 200, { view: viewer.id });
@@ -368,6 +468,14 @@ export async function createApp(raw, { game } = {}) {
         if (!(error instanceof GameError)) throw error;
         return send(req, res, 200, { waiting: error.code, message: (SAID.has(error.code) && error.message) || (MESSAGES[error.code !== 'absent' ? error.code : viewer.fresh ? 'absent_new' : viewer.slot ? 'absent_slot' : 'absent'] ?? MESSAGES.offline) });
       }
+    }
+    if (req.method === 'POST' && url.pathname === '/api/tilt') {
+      let body;
+      try { body = await readBody(req); } catch { return send(req, res, 400, { error: 'bad_request' }); }
+      const viewer = viewers.get(user);
+      if (!viewer || viewer.id !== body?.view) return send(req, res, 410, { error: 'ended', message: 'This view was opened somewhere else or timed out.' });
+      viewer.tilt = body.tilt === true;
+      return send(req, res, 200, { tilt: viewer.tilt });
     }
     if (req.method === 'POST' && url.pathname === '/api/play') {
       let body, ask = null;
@@ -418,11 +526,15 @@ export async function createApp(raw, { game } = {}) {
       res.setHeader('Set-Cookie', `civ13_device=${randomBytes(16).toString('hex')}; Path=/; Max-Age=${DEVICE_DAYS * 86400}; HttpOnly; Secure; SameSite=None; Partitioned`);
     }
     if (file) return send(req, res, 200, file.body, TYPES[file.type]);
+    if (PROFILE_PATHS.test(url.pathname)) return profileProxy(req, res, url);
     if (req.method === 'GET' && url.pathname.startsWith('/plan/')) {
       return planners.picture(url.pathname).then(png => png ? send(req, res, 200, png, 'image/png') : send(req, res, 404, { error: 'not_found' }));
     }
     if (req.method === 'GET' && url.pathname.startsWith('/window/')) {
       return windowFile(url.pathname).then(file => file ? send(req, res, 200, file.body, file.type) : send(req, res, 404, { error: 'not_found' }));
+    }
+    if (req.method === 'GET' && url.pathname.startsWith('/sound/')) {
+      return soundFile(url.pathname).then(file => file ? send(req, res, 200, file, 'audio/ogg', 'public, max-age=86400') : send(req, res, 404, { error: 'not_found' }));
     }
     if (!url.pathname.startsWith('/api/')) return send(req, res, 404, { error: 'not_found' });
     api(req, res, url).catch(error => {
@@ -434,8 +546,8 @@ export async function createApp(raw, { game } = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  const at = process.argv.indexOf('--config');
-  if (at < 0 || !process.argv[at + 1]) { console.error('Usage: node server.mjs --config <file>'); process.exit(2); }
-  const { server, config } = await createApp(JSON.parse((await readFile(process.argv[at + 1], 'utf8')).replace(/^\ufeff/, '')));
+  const given = name => process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null;
+  if (!given('--config')) { console.error('Usage: node server.mjs --config <file> [--hotel <land id>]'); process.exit(2); }
+  const { server, config } = await createApp({ ...JSON.parse((await readFile(given('--config'), 'utf8')).replace(/^\ufeff/, '')), ...given('--hotel') && { hotel: given('--hotel') } });
   server.listen(config.port, '127.0.0.1', () => console.log(`Civ13 in Discord: listening on 127.0.0.1:${server.address().port}`));
 }

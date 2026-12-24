@@ -3,6 +3,7 @@
 import { Painter, unpack } from './paint.js';
 import { showPlanners, hidePlanners } from './planners.js';
 import { connect, hear, isPlaying, join, openSetup, quiet, start, stop } from './play.js';
+import { spare } from './keys.js';
 import { startVerify } from './verify.js';
 import { asDump, Scene, TILES, VIEW } from './scene.js';
 
@@ -17,6 +18,7 @@ const params = new URLSearchParams(location.search), frame = params.get('frame_i
 if (frame && window.parent !== window) {
   discord([0, { v: 1, encoding: 'json', client_id: applicationId, frame_id: frame, ...(params.get('platform') === 'desktop' ? { sdk_version: '2.5.0' } : {}) }]);
 }
+for (const link of document.querySelectorAll('nav a')) link.href += location.search; // the hotel's page needs them too
 function discord(message) { (window.parent.opener ?? window.parent).postMessage(message, document.referrer || '*'); }
 /** Opens a web page in the player's browser. Only Discord may leave this page. */
 function browse(url) {
@@ -26,9 +28,10 @@ function browse(url) {
 
 // --- Drawing -----------------------------------------------------------------------------
 
-const scene = new Scene();
+const coarse = matchMedia('(pointer: coarse)');
+const scene = new Scene(name => coarse.matches && spare(name));
 let painter = null, drawer = null, news = [], changed = false;
-try { painter = new Painter(canvas); painter.onRestored = () => { for (const sprite of scene.sprites.values()) painter.add(sprite); changed = true; }; }
+try { painter = new Painter(canvas); painter.onRestored = () => { for (const sprite of scene.pictures()) painter.add(sprite); changed = true; }; }
 catch {
   // No graphics chip to draw with: a worker draws each picture whole.
   drawer = new Worker('/draw.js', { type: 'module' });
@@ -82,7 +85,7 @@ new ResizeObserver(() => { changed = true; }).observe(canvas);
 
 function take(body) {
   if (body.reset) painter?.clear();
-  for (const sprite of body.sprites) { unpack(sprite); painter?.add(sprite); }
+  for (const sprite of [...body.sprites, ...(body.masks ?? []), ...(body.bricks ?? [])]) { unpack(sprite); painter?.add(sprite); }
   if (drawer) news.push({ reset: body.reset, sprites: body.sprites, appearances: body.appearances });
   scene.apply(body, performance.now());
   changed = true;
@@ -111,6 +114,21 @@ async function ask(url, options) {
 const post = (url, body) => ask(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 let run = 0, view = null;
+
+// The tilted view is a choice this device remembers. It needs a graphics chip (tilt.js).
+const TILTED = 'civ13-tilted';
+let tilted = false;
+try { tilted = Boolean(painter) && localStorage.getItem(TILTED) === '1'; } catch { /* storage is off */ }
+const button = $('tilt');
+button.hidden = !painter;
+button.setAttribute('aria-pressed', tilted);
+button.onclick = () => {
+  tilted = !tilted;
+  button.setAttribute('aria-pressed', tilted);
+  try { localStorage.setItem(TILTED, tilted ? '1' : '0'); } catch { /* only for this visit then */ }
+  if (view) post('/api/tilt', { view, tilt: tilted });
+  canvas.focus({ preventScroll: true });
+};
 let made = false; // the view shows a character, not character setup
 /** Reads the frames of one view until it ends. Returns what stopped it: {status, body}. */
 async function read(id, mine) {
@@ -150,7 +168,7 @@ async function follow({ fresh = false, ask = false } = {}) {
   say('Connecting to the game');
   while (mine === run) {
     try {
-      const opened = await post('/api/watch', { slot: fresh ? null : Number(slot.value) || null, fresh, ask });
+      const opened = await post('/api/watch', { slot: fresh ? null : Number(slot.value) || null, fresh, ask, tilt: tilted });
       if (mine !== run) return;
       if (opened.status !== 200) {
         say(opened.body.message ?? "The game isn't answering right now.");
@@ -221,6 +239,7 @@ function show(tab) {
     $(`tab-${name}`).setAttribute('aria-pressed', on);
   }
   $('character').hidden = !live;
+  document.body.classList.toggle('planning', !live);
   changed = true;
   if (live) { hidePlanners(); if (!followed) follow(); } else { if (!followed) run++; showPlanners(); }
 }
@@ -231,6 +250,9 @@ $('play').onclick = async () => {
   $('play').disabled = false;
   if (why) { say(why); offer('Watch', () => say('')); }
 };
+addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.repeat && !$('live').hidden && !$('play').hidden && !$('play').disabled && (event.target === document.body || event.target === canvas)) $('play').click();
+});
 $('stop').onclick = () => stop();
 $('join').onclick = async () => {
   $('join').disabled = true;

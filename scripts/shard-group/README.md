@@ -233,6 +233,7 @@ The host service runs PS13 worlds without `map_saves`. A fortress slot keeps its
 checks for a new `complete.txt` and backs the folder up. The lobby never saves, so stopping it
 ends it. PS13 has no standby handover: an update, including one installed while the world is
 empty, saves, stops and starts the world on the new build.
+A group of one `PS13_ROUND` region has no lobby and no slots: it plays the game's classic rounds.
 Civ13-only switches (`mines`, `ruins`, `edge_travel_oceans`, `vehicle_lock_handoffs`,
 transfer ports, gateway verified access, `compile_source_region`) are refused. A PS13 group can run
 next to Civ13 groups in one host service; the host service README (`scripts/gaia-host/README.md`, "Several games on one host") lists the clash checks.
@@ -603,8 +604,31 @@ It is a group of its own in `station.json` beside this file. Two keys tie the gr
 | `also_serve` | the main group | Absolute paths of the other group files the same host service runs. Left out, the host service runs this group alone. |
 | `served_by` | the station's group | Absolute path of the main group's file. |
 
+`add-outbreak` does the same for the [Outbreak](../../docs/outbreak.md#a-server-of-its-own) mode, in `outbreak.json`.
+Its group has `persistent: false`: the world writes its own records, and a stop asks it to finish them
+(`write_records`), waits for the answer and copies them to the region's backups. When it cannot, the stop fails and
+the world stays up.
+
 The port commands of either group keep off the other's ports. Every other command
 takes one group: `--config station.json` acts on the station only.
+
+### Every game at once (`games`, `game-on`, `game-off`)
+
+`games` lists each game a host can run beside its main world, with its state, port, players and any problem.
+`game-on --game ID` does what `add-station` does for that game the first time, then starts it; `game-off --game ID`
+stops its worlds as `stop` does and keeps them down (`keep_down` on every region), so the host service, a restart and
+daily maintenance leave them alone and its ports count as free. Both print the plan and change nothing without
+`--apply`. The launcher's Games tab runs them. `BESIDE` in `shard_group.py` says how each group is made,
+[`host_games.py`](host_games.py) what a host reads about it, and [docs/hosting](../../docs/hosting/README.md) has the
+guide for each.
+
+Two kinds of region run a round-based game on a server of its own, alone in a `persistent: false` group:
+
+- `ROUNDS`: a Civ13 map played round after round (`deep-crew.json`). When a round ends it restarts onto the same map,
+  with no map vote.
+- `PS13_ROUND`: Pocket Stronghold's classic rounds, one fortress for everybody (`"game": "ps13"`).
+
+Both are always up, save nothing, stop at once, and restart onto an update by themselves while they are empty.
 
 ## Travel between regions
 
@@ -1113,6 +1137,7 @@ Translator tab.
 
 With `"discord_activity": {"config": "<private config>"}` in the group config (optional `"node"`), the host
 service keeps the page behind Civ13 inside Discord running for the whole group and gives the worlds its token.
+An optional `"hotel": "<region id>"` there also opens Hotel Delphine in that region (`docs/hotel.md`).
 `discord-app-status`, `discord-app-start` and `discord-app-stop` (kept stopped until start) control it. See
 `tools/discord_activity/README.md`.
 

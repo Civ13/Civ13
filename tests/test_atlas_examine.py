@@ -37,7 +37,7 @@ class AtlasExamineTests(unittest.TestCase):
     def test_existing_route_revalidates_and_uses_presenter_fallback(self):
         source = (ROOT / 'code/game/mob/crafting_atlas.dm').read_text()
         body = source.split('/datum/crafting_atlas_reference/Topic', 1)[1]
-        self.assertIn('if (!usr || !usr.client)', body)
+        self.assertIn('if (!nano_viewer_present(usr))', body)
         self.assertIn('if (resource_exists(resource_id))', body)
         self.assertIn('show(viewer, resource_id, 1, resource_id)', body)
 

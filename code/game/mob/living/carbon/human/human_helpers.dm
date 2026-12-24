@@ -153,7 +153,7 @@
 	// The sick may sleep: rest is what an illness needs (resting_in_bed()), and
 	// refusing left a sick character unable to assign a bed or log off safely.
 
-	var/discomfort = bed_sleep_discomfort()
+	var/discomfort = outbreak_sleep_problem() || bed_sleep_discomfort()
 	if (discomfort)
 		to_chat(src, SPAN_RED(discomfort))
 		return
@@ -201,6 +201,11 @@
 			sleep_message += " Your body can be harmed while connected. If this location still qualifies when you log off after falling asleep, nobody can harm, rob or move you while you are protected."
 		else
 			sleep_message += " This location does not currently grant offline protection. Your body can still be harmed here after you log off."
+	else if (survivor)
+		// outbreak/condition.dm: they wake by themselves, rested or disturbed.
+		sleep_delay = 10 SECONDS
+		sleep_delay_text = "ten seconds"
+		sleep_message = "Lie down to sleep? You wake up when you are rested, after about five minutes, or when something disturbs you. Shut the door first."
 	else if (offline_sleep_protection_map_allowed())
 		sleep_message += " If you belong to a faction and this bed is in a province your faction holds, logging off once you are asleep keeps your body safe here: nobody can harm, rob or move it until you come back."
 	if (WWinput(src, sleep_message, "Sleep", "Yes", list("Yes","No")) == "Yes")

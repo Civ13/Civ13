@@ -16,22 +16,24 @@
 // Paces are tiles a second along her heading.
 // ============================================================
 
-#define SEA_LUFF_TOLD 600      // Deciseconds before the crew are told again that her sails luff.
 #define SEA_BY_EYE 45          // Degrees a heading steered by eye, with no instrument, is known to.
 #define SEA_PRECISION_KEPT 50  // Deciseconds a search for instruments aboard holds good.
 
 /datum/craft
 	var/tmp/reckon_angle = null     // While a pace is reckoned, the way her sails are asked about instead of her own.
+	var/tmp/turf/reckon_at = null   // And the tile whose wind they are asked about, or null for where she lies.
 	var/tmp/luffing = FALSE         // Her sails luff now and her crew know it.
 	var/tmp/luff_told = null        // world.time they were last told.
 	var/tmp/precision_known = null  // How finely the best instrument aboard gives a heading,
 	var/tmp/precision_at = null     // as of this world.time.
 
-/// Returns the fastest telegraph step she could make heading angle in the wind she has now.
-/datum/craft/proc/course_step_on(angle)
+/// Returns the fastest telegraph step she could make heading angle in the wind she has now, or in the wind at the tile at.
+/datum/craft/proc/course_step_on(angle, turf/at = null)
 	reckon_angle = angle
+	reckon_at = at
 	. = max_speed()
 	reckon_angle = null
+	reckon_at = null
 
 /// Returns her pace in tiles a second on each of angles: at telegraph step, or at the best she could make there. places gives the tile each is reckoned from; without it, where she lies.
 /datum/craft/proc/course_paces(list/angles, step = null, list/places = null)
@@ -40,11 +42,13 @@
 	var/under_sail = sails_only()
 	var/dived = sea_dived()
 	// How much faster than her plain pace she sails out here (ocean_regions.dm).
-	var/quicker = 100 / max(1, ocean_sail_interval(100))
+	var/quicker = places ? 1 : 100 / max(1, ocean_sail_interval(100))
 	for (var/i = 1 to angles.len)
 		var/angle = angles[i]
 		var/turf/at = places ? places[i] : here
-		var/ring = course_step_on(angle)
+		var/ring = course_step_on(angle, places ? at : null)
+		if (places)
+			quicker = 100 / max(1, ocean_sail_interval(100, at))
 		if (isnum(step))
 			ring = min(step, ring)
 		var/through = ring * VESSEL_TILES_PER_STEP * max(pace, 1) * 10 / VESSEL_HOP_INTERVAL * quicker
@@ -88,7 +92,10 @@
 	var/list/angles = list()
 	for (var/i = 0 to steps - 1)
 		angles += orbit_heading_normal(first + i * 360 / steps)
-	var/list/paces = course_paces(angles)
+	return sea_pace_shares(course_paces(angles))
+
+/// Returns each of paces as a share of the fastest of them.
+/proc/sea_pace_shares(list/paces)
 	var/most = 0
 	for (var/found in paces)
 		most = max(most, found)
@@ -124,7 +131,7 @@
 	if (now == luffing)
 		return
 	luffing = now
-	if (!now || anchored || speed <= 0 || (isnum(luff_told) && world.time < luff_told + SEA_LUFF_TOLD))
+	if (!now || anchored || speed <= 0 || (isnum(luff_told) && world.time < luff_told + SEA_HELM_TOLD))
 		return
 	luff_told = world.time
 	crew_message(SPAN_WARNING("Her sails start to luff: she points too close to the wind."))
@@ -135,6 +142,5 @@
 		return
 	crew_message(SPAN_NOTICE("She loses way and no longer answers her rudder."))
 
-#undef SEA_LUFF_TOLD
 #undef SEA_BY_EYE
 #undef SEA_PRECISION_KEPT

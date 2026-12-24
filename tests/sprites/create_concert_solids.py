@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
-"""Draw the big stage gear from sixteen sides for the 2.5D view: drum kit, keyboard, DJ decks, hanging speakers, truss tower.
+"""Draw the big stage gear from every side for the 2.5D view: drum kit, keyboard, DJ decks, hanging speakers, truss tower.
 
-The models are built and drawn as create_solid_models.py explains, in a larger frame: 128 x 128, the middle
-of the tile's floor 64 pixels across and 40 up. Each stands where its flat picture does, pixel offset included.
+The models are built and drawn as create_solid_models.py explains, in two sheets: concert_tilt.dmi, and for what
+reaches farther than a tile concert_tilt_wide.dmi. Each stands where its flat picture does, pixel offset included.
 
-  python3 tests/sprites/create_concert_solids.py            write icons/obj/concert_tilt.dmi
-  python3 tests/sprites/create_concert_solids.py --check    compare with it
+  python3 tests/sprites/create_concert_solids.py            write both in icons/obj/
+  python3 tests/sprites/create_concert_solids.py --check    compare with them
 """
 import argparse
+import math
 import sys
 
-from create_solid_models import CASE, DARK, INK, ROOT, STEEL, Picture, Solid, dmi_bytes
+from create_concert import CABLES, GELS, MICS
+from create_solid_models import CASE, DARK, INK, ROOT, STEEL, Picture, Solid, dmi_bytes, mix
 
-SHEET = ROOT / "icons/obj/concert_tilt.dmi"
-SIZE, FOOT = 128, 40
+#: the size of a picture in each sheet, how far up it the middle of the tile's floor is, and what is in it (None: all the rest)
+SHEETS = {
+    ROOT / "icons/obj/concert_tilt_wide.dmi": ((104, 96), 32, ("drum_kit", "stage_keyboard", "dj_decks", "sound_desk", "light_desk", "mirror_ball")),
+    ROOT / "icons/obj/concert_tilt.dmi": ((64, 104), 16, None),
+}
 SHELL, HOOP, SKIN, RIM, BRASS = (132, 42, 60), (172, 68, 86), (208, 204, 196), (172, 168, 162), (182, 148, 66)
 
 
@@ -94,19 +99,70 @@ def dj_decks():
 
 
 def line_array():
-    pic = Picture.of("icons/obj/concert_tall.dmi", "line_array")
-    s = Solid(26, 24, 59, 3, 4, 16).box(4, 10, 53, 6, 12, 59, STEEL).box(19, 10, 53, 21, 12, 59, STEEL).box(2, 5, 50, 24, 17, 53, STEEL)
-    boxes = ((4, 12, 6, 0), (12, 20, 6, 0), (20, 28, 5, 0), (28, 36, 4, 1), (36, 45, 2, 1), (45, 54, 0, 2))  # each lower box tips further out
-    for i, (first, last, front, inset) in enumerate(boxes):
-        top = 54 - first
-        low = top - (last - first) + 1
-        s.box(inset, front, low, 26 - inset, front + 15 - i, top, lambda x, y, z: (58, 58, 68) if z == top - 1 else CASE)
-        for z in range(low, top):
-            row = min(pic.h - 1, first + top - z)
-            for x in range(26):
-                if pic.solid(x, row) and s.has(x, front, z):
-                    s.set(x, front, z, pic.at(x, row))
-    return s
+    """Five slim speakers in a line, on two chains from the arm of a truss tower that stands on the floor behind them."""
+    bright, dull, lace, chain = (92, 95, 107), (56, 58, 68), (72, 75, 87), (206, 210, 220)
+    s = Solid(30, 38, 74, 1, -8)
+    for x0, y0, x1, y1 in ((3, 20, 27, 22), (3, 34, 27, 36), (6, 12, 8, 38), (22, 12, 24, 38)):  # the legs it stands on
+        s.box(x0, y0, 1, x1, y1, 3, dull)
+    for x in (6, 22):
+        for y in (12, 36):
+            s.box(x - 1, y, 0, x + 3, y + 2, 2, INK)
+    s.box(8, 24, 3, 22, 34, 8, lambda x, y, z: (74, 76, 88) if z == 7 else (54, 56, 66))  # weights
+    for x in (8, 20):
+        for y in (22, 32):
+            s.box(x, y, 3, x + 2, y + 2, 74, lambda a, b, z: bright if a == x and b == y else dull)
+    for z in range(9, 69, 12):
+        for q in (22, 33):
+            s.line((10, q, z), (19, q, z + 6), lace).line((19, q, z + 6), (10, q, z + 12), lace)
+        for q in (8, 21):
+            s.line((q, 24, z), (q, 31, z + 6), lace).line((q, 31, z + 6), (q, 24, z + 12), lace)
+    for x in (8, 20):  # the arm
+        s.box(x, 4, 72, x + 2, 34, 74, bright).box(x, 6, 68, x + 2, 22, 69, dull)
+        for y in range(6, 22, 8):
+            s.line((x, y, 69), (x, y + 4, 72), lace).line((x, y + 4, 72), (x, y + 8, 69), lace)
+    for y in (4, 12, 20, 32):
+        s.box(8, y, 72, 22, y + 2, 74, dull)
+    for x in (8, 21):  # the chains, link by link
+        for z in range(60, 72):
+            s.set(x, 7, z, chain if z % 3 else (120, 124, 136))
+    s.box(4, 5, 58, 26, 10, 60, (128, 132, 146)).box(7, 6, 60, 10, 9, 61, STEEL).box(20, 6, 60, 23, 9, 61, STEEL)
+    for i, front in enumerate((4, 4, 3, 2, 0)):  # each lower one tips further towards the crowd
+        low, top, back = 50 - 8 * i, 58 - 8 * i, front + 13 - i // 2
+
+        def case(x, y, z):
+            row = z - low
+            if y == front:  # a cone at each side of a horn, on a pale front
+                out = math.hypot(min(abs(x - 5.5), abs(x - 23.5)), row - 3.5)
+                if row in (0, 7) or x in (0, 29):
+                    return INK if row == 0 else (72, 75, 87)
+                if out < 3.2:
+                    return (172, 176, 188) if out < 1 else (24, 24, 30)
+                return (60, 62, 73) if 11 < x < 18 and 1 < row < 6 else (124, 128, 142)
+            if x in (0, 29):  # a handle, and the steel that joins it to the next one
+                return STEEL if y in (front + 1, back - 2) else (128, 132, 146) if front + 4 < y < front + 9 and row == 4 else CASE if row else INK
+            if y == back - 1:
+                return (96, 170, 200) if x == 24 and row == 5 else (128, 132, 146) if 5 < x < 12 and row == 4 else CASE if row else INK
+            if row == 7:
+                return 50, 51, 61
+            return CASE
+
+        s.box(0, front, low, 30, back, top, case)
+    s.line((15, 16, 20), (15, 16, 56), (32, 32, 40))  # the cable down their backs
+    return s.line((15, 16, 20), (15, 23, 9), (32, 32, 40))
+
+
+def mirror_ball():
+    """On a chain from the end of an arm that is clamped to a truss, 38 behind the middle of its tile and 31 over its storey."""
+    s = Solid(24, 51, 37, 4, 5, -2)
+    for z in range(18):
+        r = 11 * math.sqrt(max(0, 1 - ((z - 8.5) / 9) ** 2))  # seen from above, a ball as high as it is wide would look like an egg
+        if r > 0.5:
+            s.drum(12, 11, r, r, z, z + 1, lambda x, y, z, out: (240, 244, 250) if (x * 5 + y * 3 + z * 7) % 43 == 0 else mix((92, 102, 124), (198, 206, 222), z / 17))
+    s.box(10, 9, 17, 14, 13, 19, STEEL)
+    for z in range(19, 33):
+        s.box(11, 10, z, 13, 12, z + 1, (196, 200, 210) if z % 4 else (120, 124, 136))
+    s.box(10, 8, 33, 14, 51, 36, lambda x, y, z: (128, 132, 146) if z == 35 else (82, 85, 97))
+    return s.box(7, 45, 28, 17, 51, 37, STEEL)
 
 
 def truss_leg():
@@ -161,6 +217,43 @@ def flight_case():
     return s
 
 
+def open_case(gear):
+    """The same case with its lid standing up behind, and what create_concert.py shows in its foam."""
+    blue, side, steel, corner = (58, 70, 96), (48, 58, 80), (142, 146, 158), (206, 210, 218)
+    foam, low = (74, 76, 90), (50, 52, 62)
+    s = Solid(28, 22, 28, 2, 4)
+
+    def shell(x, y, z, last, base, top):
+        edge = (x in (0, 27)) + (y in (0, last)) + (z in (base, top - 1))
+        return corner if edge == 3 else steel if edge == 2 else side
+
+    s.box(0, 0, 2, 28, 18, 13, lambda x, y, z: shell(x, y, z, 17, 2, 13))
+    for z in range(10, 13):
+        for y in range(2, 16):
+            for x in range(2, 26):
+                s.set(x, y, z, None)
+    s.box(2, 2, 9, 26, 16, 10, foam)
+    s.box(0, 18, 12, 28, 22, 28, lambda x, y, z: corner if (x in (0, 27)) and z == 27 else steel if x in (0, 27) or z == 27 else side)
+    s.box(2, 18, 14, 26, 19, 26, low)
+    for x in (5, 19):
+        s.box(x, 0, 6, x + 4, 1, 10, (150, 154, 164)).box(x + 1, 0, 7, x + 2, 1, 8, INK)
+    for x in (3, 22):
+        for y in (3, 13):
+            s.box(x, y, 0, x + 3, y + 2, 2, INK)
+    if gear == "cables":
+        for x, tie in CABLES:
+            s.drum(x - 0.5, 9, 3.8, 5.5, 10, 13, lambda a, b, z, out: None if out < 0.4 else (72, 74, 86) if z == 12 else (40, 41, 50))
+            s.box(x - 1, 3, 10, x + 1, 7, 14, tie)
+        for x in MICS:
+            s.box(x - 2, 17, 16, x, 18, 21, (92, 95, 106)).box(x - 2, 17, 21, x, 18, 24, (214, 218, 226))
+    else:
+        for x, gel in GELS:
+            s.box(x - 2, 17, 16, x + 4, 18, 24, INK).box(x - 1, 17, 17, x + 3, 18, 23, gel)
+        for x in (5, 14, 23):
+            s.drum(x, 9, 3.6, 5, 10, 13, lambda a, b, z, out: (150, 164, 190) if out < 0.6 else (110, 113, 126) if out < 0.85 else (30, 31, 38))
+    return s
+
+
 def desk(name):
     """A mixing desk: a sloping top with its controls on it, on two legs."""
     pic = Picture.of("icons/obj/concert_wide.dmi", name)
@@ -204,21 +297,24 @@ def house_light():
 
 THINGS = {
     "house_light": house_light,
-    "drum_kit": drum_kit, "stage_keyboard": stage_keyboard, "dj_decks": dj_decks, "line_array": line_array, "truss_leg": truss_leg,
+    "drum_kit": drum_kit, "stage_keyboard": stage_keyboard, "dj_decks": dj_decks, "line_array": line_array, "mirror_ball": mirror_ball, "truss_leg": truss_leg,
     "tower": speaker_tower, "amp_rack": amp_rack, "sub": subwoofer, "flight_case": flight_case,
+    "flight_case_cables": lambda: open_case("cables"), "flight_case_lamps": lambda: open_case("lamps"),
     "sound_desk": lambda: desk("sound_desk_on"), "light_desk": lambda: desk("light_desk_on"), "wedge": monitor,
 }
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--check", action="store_true", help="only compare with the sheet")
+    parser.add_argument("--check", action="store_true", help="only compare with the sheets")
     args = parser.parse_args()
-    drawn = dmi_bytes(SIZE, {name: build().views(SIZE, FOOT) for name, build in THINGS.items()})
-    if not args.check:
-        SHEET.write_bytes(drawn)
-    elif not SHEET.is_file() or SHEET.read_bytes() != drawn:
-        sys.exit(f"{SHEET.name} is out of date: run tests/sprites/create_concert_solids.py")
+    left = dict(THINGS)
+    for sheet, (size, foot, names) in SHEETS.items():
+        drawn = dmi_bytes(size, {name: left.pop(name)().views(size, foot) for name in names or list(left)})
+        if not args.check:
+            sheet.write_bytes(drawn)
+        elif not sheet.is_file() or sheet.read_bytes() != drawn:
+            sys.exit(f"{sheet.name} is out of date: run tests/sprites/create_concert_solids.py")
 
 
 if __name__ == "__main__":

@@ -31,6 +31,10 @@ build, config and map_saves, so regions never share a save or a lock:
     python shard_group.py --config group.json set-port --region ID --port N [--apply]
     python shard_group.py --config group.json add-gateway [--region ID] [--apply]  # an always-up world for the front door
     python shard_group.py --config group.json add-station [--port N] [--apply]  # the persistent station, a server of its own
+    python shard_group.py --config group.json add-outbreak [--port N] [--apply]  # the Outbreak county, a server of its own
+    python shard_group.py --config group.json games  # every game this host can run beside the main world, and what each is doing
+    python shard_group.py --config group.json game-on --game ID [--port N] [--apply]  # set a game up if need be, and run it
+    python shard_group.py --config group.json game-off --game ID [--apply]  # stop a game and keep it down; its files stay
 
 Sleeping (freeze after idle, wake on a connection or a launcher request, cold
 start after a power-down) is done by the host service:
@@ -87,6 +91,7 @@ import fresh_world  # noqa: E402
 import group_fresh_world  # noqa: E402
 import agent_runs  # noqa: E402
 import group_ports  # noqa: E402
+import host_games  # noqa: E402
 import underground_migration  # noqa: E402
 import daily_maintenance  # noqa: E402
 import verified_admission  # noqa: E402
@@ -100,7 +105,7 @@ GROUP_ACTIONS = ('setup', 'status', 'start', 'stop', 'restart', 'update', 'freez
                  'players', 'send-players', 'publish-verified-access', 'consume-verified-access',
                  'activity', 'agents', 'ports', 'set-gate', 'set-port',
                  'translator-status', 'translator-start', 'translator-stop', 'discord-app-status', 'discord-app-start', 'discord-app-stop', 'maintenance', 'maintenance-status', 'match-mainland',
-                 'migrate-storeys', 'drop-upper-levels', 'cut-retired-level', 'records', 'accounts', 'add-regions', 'add-station', 'clear-travel-hold', 'diagnose', 'heal',
+                 'migrate-storeys', 'drop-upper-levels', 'cut-retired-level', 'records', 'accounts', 'add-regions', 'add-station', 'add-outbreak', 'games', 'game-on', 'game-off', 'clear-travel-hold', 'diagnose', 'heal',
                  'switch-game')
 # send-players landings (region_admin_send.dm): the nearest dry shore facing the source,
 # exact coordinates, or the destination's normal arrival point.
@@ -177,13 +182,17 @@ GENERATED = ('config/shard_region.json', 'config/lifecycle-token.txt', 'config/l
 # saves or sleeps, restarts on its own port to update (never a standby handover) and
 # sends every player on to their land through the relay (code/modules/persistence/region_gateway.dm).
 # STATION is the persistent station, a group of its own with one region (docs/persistent-station.md).
+# OUTBREAK is the county of the dead, likewise on its own (docs/outbreak.md). Its world is far too
+# large for a world save: it writes its own records as it goes, so its group is not "persistent",
+# and the host asks it to finish them before it ends it (gaia_host.finish_own_records).
 KINDS = ('SURFACE', 'OCEANIC', 'UNDERGROUND', 'RAILYARD', 'RAID', 'ORBIT', 'OTHER', 'BARRACKS', 'BATTLE', 'EVENT', 'TUTORIAL',
-         'EXPEDITION', 'GATEWAY', 'STATION')
+         'EXPEDITION', 'GATEWAY', 'STATION', 'OUTBREAK', 'ROUNDS')
 # Pocket Stronghold 13 (Valgorithms/Pocket-Stronghold-13) runs as its own game: a group with
 # "game": "ps13". PS13_LOBBY is its always-up setup world (the group's mainland, and its
 # version authority); each PS13_FORT holds one party's fortress, generated from the site
-# settings the host writes into the slot's cfg/fortress.json (embark_site.dm in PS13).
-PS13_KINDS = ('PS13_LOBBY', 'PS13_FORT')
+# settings the host writes into the slot's cfg/fortress.json (embark_site.dm in PS13). PS13_ROUND
+# is the game without Fortress Mode, alone in its group: everybody in one world, round after round.
+PS13_KINDS = ('PS13_LOBBY', 'PS13_FORT', 'PS13_ROUND')
 # What differs between the games a group can host: the .dme the world compiles from, the
 # folder its config.txt lives in, whether regions pick a map into a selected-map block
 # (PS13 generates its levels, so its regions name no map), which kinds it may use, and the
@@ -213,11 +222,16 @@ def game_profile(group):
 
 
 # Kinds whose world never saves: an ordinary round with SKIP_PERSISTENCE_SAVING (region_mode_config).
-UNSAVED_KINDS = ('EVENT', 'TUTORIAL', 'GATEWAY', 'PS13_LOBBY')
+UNSAVED_KINDS = ('EVENT', 'TUTORIAL', 'GATEWAY', 'OUTBREAK', 'ROUNDS', 'PS13_LOBBY', 'PS13_ROUND')
 # Kinds that stay up for players even while the lands are down (Val, 2026-11-21: the
 # tutorial stays current and available): never asleep, back at once after a crash, and
-# updated by a plain restart on their own port while empty, never a standby handover.
-ALWAYS_UP_KINDS = ('GATEWAY', 'TUTORIAL', 'PS13_LOBBY')
+# updated by a plain restart on their own port while empty, never a standby handover. An
+# Outbreak world cannot load beside itself either: two of them would write the same records.
+ALWAYS_UP_KINDS = ('GATEWAY', 'TUTORIAL', 'OUTBREAK', 'ROUNDS', 'PS13_LOBBY', 'PS13_ROUND')
+# One world alone in a group that does not save: Outbreak (which writes its own records), a server
+# that plays one map round after round (ROUNDS, such as Deep Crew), and Pocket Stronghold's rounds.
+# It is its group's mainland, and still restarts onto an update by itself while it is empty.
+LONE_KINDS = ('OUTBREAK', 'ROUNDS', 'PS13_ROUND')
 GATEWAY_MAP = 'maps/special/gateway.dmm'
 # Val (2026-12-06): the gateway has features of its own now, so it takes updates like the
 # tutorial: the host service builds each update beside it and restarts it in place on its own
@@ -272,18 +286,41 @@ EXPEDITION_SLOTS = (
     ('far3', 'Far Land 3', 1813, 1833),
     ('far4', 'Far Land 4', 1814, 1834),
 )
-# The persistent station add-station sets up beside a group (docs/persistent-station.md). The
-# first port tried is far above the Earth regions and expedition slots, which grow upwards.
-STATION_ID, STATION_NAME, STATION_MAP = 'station', 'Extended Station', 'maps/EFT/station_extended.dmm'
-STATION_PORT = 1901
-STATION_SAVE_MINUTES = 60
-STATION_HUB_NAME = 'Civilization 13 - Extended Station'  # its first SERVER_NAME; the launcher's Hub names changes it
-# What the station takes over from the main group's file: this machine's tools and address, and
+# The servers of their own a host can run beside its main world (add_beside; host_games switches them):
+# each is a group file of its own, <key>.json. kind: the kind of its first region, by which the file is
+# known. port: the first one tried, far above the Earth regions and expedition slots, which grow
+# upwards. hub_name: its first SERVER_NAME; the launcher's Hub names changes it. save_minutes None: its
+# group is not persistent. more: its other regions, on the ports after the first. extra: what else its
+# group file says. beside_saving: only beside a main world that saves.
+BESIDE = {
+    'station': {'kind': 'STATION', 'name': 'Extended Station', 'map': 'maps/EFT/station_extended.dmm', 'port': 1901,
+                'save_minutes': 60, 'hub_name': 'Civilization 13 - Extended Station', 'noun': 'the station', 'beside_saving': True},
+    'outbreak': {'kind': 'OUTBREAK', 'name': 'Outbreak', 'map': 'maps/outbreak/outbreak.dmm', 'port': 1921,
+                 'save_minutes': None, 'hub_name': 'Civilization 13 - Outbreak', 'noun': 'the Outbreak server', 'beside_saving': True},
+    'deep-crew': {'kind': 'ROUNDS', 'name': 'Deep Crew', 'map': 'maps/EFT/deep_crew.dmm', 'port': 1941,
+                  'save_minutes': None, 'hub_name': 'Civilization 13 - Deep Crew', 'noun': 'the Deep Crew server'},
+    'tdm': {'kind': 'BARRACKS', 'region': 'barracks', 'name': 'Barracks', 'map': 'maps/special/tdm_barracks.dmm', 'port': 1961,
+            'save_minutes': None, 'hub_name': 'Civilization 13 - TDM Barracks', 'noun': 'the Barracks and battle worlds',
+            'more': ({'id': 'battle', 'name': 'Battle', 'kind': 'BATTLE', 'map': 'maps/1013/karak.dmm'},),
+            # Neither world may sleep: the battle reports to the Barracks every 10 seconds.
+            'extra': {'compile_source_region': 'barracks', 'freeze_idle_minutes': 525600}},
+    'pocket-stronghold': {'game': 'ps13', 'kind': 'PS13_ROUND', 'region': 'stronghold', 'name': 'Pocket Stronghold 13', 'port': 1981,
+                          'save_minutes': None, 'hub_name': 'Pocket Stronghold 13', 'noun': 'the Pocket Stronghold server'},
+    'fortress': {'game': 'ps13', 'kind': 'PS13_LOBBY', 'region': 'lobby', 'name': 'Fortress Lobby', 'port': 2001,
+                 'save_minutes': 15, 'hub_name': 'Pocket Stronghold 13 - Fortress Mode', 'noun': 'Fortress Mode',
+                 'more': ({'id': 'fort1', 'name': 'Fortress 1', 'kind': 'PS13_FORT'}, {'id': 'fort2', 'name': 'Fortress 2', 'kind': 'PS13_FORT'}),
+                 # Its lobby is updated by hand; an empty fortress then follows it.
+                 'extra': {'maintenance': {'enabled': False}}},
+}
+# What such a server takes over from the main group's file: this machine's tools and address, and
 # how its worlds are updated and backed up. Never its regions, bot, helpers or relay.
-STATION_SHARED_KEYS = ('live', 'repository', 'revision', 'fetch', 'compiler', 'daemon', 'git', 'public_host', 'python', 'rust_g',
+BESIDE_SHARED_KEYS = ('live', 'repository', 'revision', 'fetch', 'compiler', 'daemon', 'git', 'public_host', 'python', 'rust_g',
                        'byond_bin', 'systemd_scope', 'doorman_port', 'doorman_bind', 'save_timeout_seconds', 'start_timeout_seconds',
                        'backups_kept', 'min_free_disk_mb', 'shutdown_warning_seconds', 'update_when_empty', 'update_check_minutes',
                        'update_quiet_minutes')
+# Pocket Stronghold is a repository of its own: its checkout, its master, and no rust_g of Civ13's.
+PS13_REPOSITORY = 'https://github.com/Valgorithms/Pocket-Stronghold-13'
+PS13_FOLDER = 'Pocket-Stronghold-13'
 
 
 def unused_backup_path(path):
@@ -434,9 +471,9 @@ def check_ps13_site(region):
 
 
 def check_ps13_group(group, regions, mainland):
-    """A PS13 group: one PS13_LOBBY, which is the mainland (the version authority), and
-    none of Civ13's own switches."""
-    lobbies = [r['id'] for r in regions if r['kind'] == 'PS13_LOBBY']
+    """A PS13 group: one PS13_LOBBY, which is the mainland (the version authority), or one
+    PS13_ROUND alone, and none of Civ13's own switches."""
+    lobbies = [r['id'] for r in regions if r['kind'] in ('PS13_LOBBY', 'PS13_ROUND')]
     if len(lobbies) != 1:
         raise ValueError('a ps13 group has exactly one PS13_LOBBY region')
     if mainland != lobbies[0]:
@@ -662,6 +699,10 @@ def check_group(group, path):
             raise ValueError('relay_capture must be true or false')
     if type(group.setdefault('persistent', True)) is not bool:
         raise ValueError('persistent must be true or false')
+    alone = next((r['kind'] for r in regions if r['kind'] in LONE_KINDS), None)
+    if alone and (len(regions) > 1 or group['persistent']):
+        raise ValueError('an %s region runs alone in a group with "persistent": false: %s'
+                         % (alone, 'its world writes its own records' if alone == 'OUTBREAK' else 'its rounds are not saved'))
     authority = group.get('compile_source_region')
     if authority is not None:
         expected = mainland if group['persistent'] else barracks[0]['id'] if barracks else None
@@ -738,6 +779,8 @@ def check_group(group, path):
             raise ValueError('discord_activity needs a config path')
         if type(settings.setdefault('node', 'node')) is not str or not settings['node']:
             raise ValueError('discord_activity node must be a non-empty string')
+        if settings.get('hotel') is not None and (settings['hotel'] not in ids or len(settings['hotel']) > 24):
+            raise ValueError('discord_activity hotel must be a region of this group with an id of at most 24 characters')  # as server.mjs takes
     group.setdefault('discord_play_agent', settings is not None)
     if type(group['discord_play_agent']) is not bool:
         raise ValueError('discord_play_agent must be true or false')
@@ -765,7 +808,7 @@ def check_group(group, path):
     # Background updates wait until the newest commit is this old, so a run of merges costs one
     # round of compiles instead of one each (RegionHost.revision_settling). 0: no wait.
     quiet = group.setdefault('update_quiet_minutes',
-                             DEFAULT_UPDATE_QUIET_MINUTES if group.get('persistent', True) else 0)
+                             DEFAULT_UPDATE_QUIET_MINUTES if group.get('persistent', True) or regions[0]['kind'] in LONE_KINDS else 0)
     if type(quiet) is not int or not 0 <= quiet <= 1440:
         raise ValueError('update_quiet_minutes must be a whole number of minutes, 0-1440')
     # stage and handover refuse while the region's drive has less than this free: a handover
@@ -1061,7 +1104,7 @@ def region_config(group, region):
             'backups_kept': group['backups_kept'], 'min_free_disk_mb': group['min_free_disk_mb'],
             'group_config': group['_path'], 'region': region['id'],
             # A PS13 lobby never saves; its fortress slots save when the group does.
-            'persistent': group['persistent'] and region['kind'] != 'PS13_LOBBY',
+            'persistent': group['persistent'] and region['kind'] not in ('PS13_LOBBY', 'PS13_ROUND'),
             'game': group.get('game', 'civ13'),
             'lobby_gateway': group['persistent'] and region['kind'] == 'GATEWAY',
             'vehicle_lock_handoffs': (group.get('vehicle_lock_handoffs', False) and group['save_minutes'] > 0
@@ -2593,7 +2636,8 @@ class RegionHost(Host):
             return None
         region = next((r for r in group['regions'] if r['id'] == self.config['region']), None)
         always_up = bool(region) and region['kind'] in ALWAYS_UP_KINDS
-        if (group['persistent'] and not always_up) or not region or region['kind'] == 'BATTLE' or self.protects_mainland_uptime():
+        if ((group['persistent'] and not always_up) or not region or region['kind'] == 'BATTLE'
+                or (self.protects_mainland_uptime() and region['kind'] not in LONE_KINDS)):
             return None  # saving groups hand over instead; a battle updates when its round ends
         if not shared_compiles(group) and not self.battle_moved_on(group):
             # Val (2026-11-18): a restart per merge pinged Discord every few minutes. The
@@ -4030,18 +4074,20 @@ def copy_prebuilt(group, source, destination):
 
 
 def ps13_config(group, region, path):
-    """After the overlays: each PS13 world's Fortress Mode role (the lobby, or a fortress),
+    """After the overlays: each PS13 world's Fortress Mode role (the lobby, a fortress or plain rounds),
     the address players are sent to between them, a fortress's generation and world save
     lines in cfg/config.txt, and a fixed fortress's cfg/fortress.json from its site. A
     slot without a site keeps the cfg/fortress.json ps13_slots wrote for the fortress it
     holds; the lobby has none."""
     config = path / 'cfg' / 'config.txt'
     text = config.read_text(encoding='utf-8') if config.exists() else ''
-    lines = 'FORTRESS_ROLE %s\n' % ('lobby' if region['kind'] == 'PS13_LOBBY' else 'fort')
+    lines = 'FORTRESS_ROLE %s\n' % {'PS13_LOBBY': 'lobby', 'PS13_ROUND': 'round'}.get(region['kind'], 'fort')
     if group.get('public_host'):
         lines += 'FORTRESS_PUBLIC_ADDRESS %s\n' % group['public_host']
     if region['kind'] == 'PS13_FORT':
         lines += 'ENABLE_GENERATION\n' + ('PERSISTENT_WORLD\n' if group['persistent'] else '#PERSISTENT_WORLD\n')
+    elif region['kind'] == 'PS13_ROUND':
+        lines += 'ENABLE_GENERATION\n#PERSISTENT_WORLD\n'
     text = merge_config(text, lines)
     config.parent.mkdir(parents=True, exist_ok=True)
     config.write_text(text, encoding='utf-8')
@@ -4360,8 +4406,9 @@ FETCH_RETRY_SECONDS = 15
 
 def region_mode_config(group, region, path):
     """Set a region's round mode after its overlays: a tutorial or gateway region never
-    saves, even in a persistent group; the others follow the group."""
-    if region['kind'] in ('TUTORIAL', 'GATEWAY'):
+    saves, even in a persistent group, nor does a server of rounds, and an Outbreak world writes
+    its own records instead of a world save; the others follow the group."""
+    if region['kind'] in ('TUTORIAL', 'GATEWAY', 'OUTBREAK', 'ROUNDS'):
         tutorial_config(path)
     elif group['persistent']:
         persistent_config(path, saving=not region.get('reset_minutes'))
@@ -4792,8 +4839,9 @@ def write_operator_agent(group, path):
     launcher's operator page; the launcher limits verbs further and names the
     phone in each request's actor field. The play-in-Discord page (group key
     discord_play_agent, on only with discord_activity): its own token (root/discordplay-token.txt)
-    and only the discord_watch, discord_plan and discord_play scopes. The world re-reads the file when it changes,
-    so no restart is needed. Other agent lines (from an overlay or the host) are
+    and only the discord_watch, discord_plan and discord_play scopes, and hotel in the region
+    discord_activity names for Hotel Delphine. The world re-reads the file when it changes, so
+    no restart is needed. Other agent lines (from an overlay or the host) are
     kept. Returns True when it wrote."""
     managed = {}
     if group.get('operator_agent', True):
@@ -4803,7 +4851,9 @@ def write_operator_agent(group, path):
     if group.get('panel_agent', True):
         managed[PANEL_AGENT] = 'agent %s %s %s Admin' % (PANEL_AGENT, group_token(group, 'panel-token.txt'), PANEL_SCOPES)
     if group.get('discord_play_agent', False):
-        managed[DISCORD_PLAY_AGENT] = 'agent %s %s discord_watch,discord_plan,discord_play' % (DISCORD_PLAY_AGENT, group_token(group, 'discordplay-token.txt'))
+        hotel = (group.get('discord_activity') or {}).get('hotel')
+        managed[DISCORD_PLAY_AGENT] = 'agent %s %s discord_watch,discord_plan,discord_play%s' % (
+            DISCORD_PLAY_AGENT, group_token(group, 'discordplay-token.txt'), ',hotel' if hotel and Path(path) == region_dir(group, hotel) else '')
     target = Path(path) / AGENT_CONTROL
     old = target.read_text(encoding='utf-8-sig') if target.exists() else ''
     lines = [line for line in old.splitlines() if line.split()[:1] != ['agent'] or line.split()[1:2] not in ([OPERATOR_AGENT], [DISCORD_AGENT], [PANEL_AGENT], [DISCORD_PLAY_AGENT])]
@@ -4947,9 +4997,33 @@ def add_regions(group, apply=False, platform=None):
     return {'plan': plan, 'accepted': True, 'setup': done}
 
 
-def station_group(group):
-    """The group in also_serve whose one world is the persistent station, or None."""
-    return next((other for other in companions(group) if other['regions'][0]['kind'] == 'STATION'), None)
+def beside_group(group, beside):
+    """The group in also_serve that is that server of BESIDE, or None."""
+    kind = BESIDE[beside]['kind']
+    return next((other for other in companions(group) if any(r['kind'] == kind for r in other['regions'])), None)
+
+
+def ps13_checkout(group):
+    """Where this host keeps Pocket Stronghold 13: the checkout a group beside this one already
+    builds from, else the folder beside the main game's checkout (made by game-on when missing)."""
+    for beside, spec in BESIDE.items():
+        other = beside_group(group, beside) if spec.get('game') == 'ps13' else None
+        if other:
+            return Path(other['repository'])
+    folder = Path(group['repository']).resolve().parent
+    if folder.is_dir():
+        found = next((p for p in sorted(folder.iterdir()) if p.name.lower() == PS13_FOLDER.lower()), None)
+        if found:
+            return found
+    return folder / PS13_FOLDER
+
+
+def beside_regions(spec, beside, port):
+    """The regions of a new server of BESIDE, the first on port and the others after it."""
+    first = {'id': spec.get('region', beside), 'name': spec['name'], 'kind': spec['kind'], 'port': port}
+    if spec.get('map'):
+        first['map'] = spec['map']
+    return [first] + [dict(more, port=port + place) for place, more in enumerate(spec.get('more', ()), 1)]
 
 
 def later(clock, hours):
@@ -4958,107 +5032,141 @@ def later(clock, hours):
     return '%02d:%02d' % ((hour + hours) % 24, minute)
 
 
-def plan_station(group, path, port, platform):
-    """The group file of a new persistent station beside this group (written to path by
-    add_station), and what the host should know about it."""
+def plan_beside(group, beside, path, port, platform):
+    """The group file of a new server of BESIDE next to this group (written to path by
+    add_beside), and what the host should know about it."""
+    spec = BESIDE[beside]
     raw = json.loads(Path(group['_path']).read_text(encoding='utf-8-sig'))
     root = Path(group['root'])
     taken = set(listening_ports(group)) | companion_ports(group) | {group.get('doorman_port', gaia_host.FREEZE_DEFAULTS['doorman_port'])}
     free = lambda p: p not in taken and p not in RESERVED_PORTS and not platform.listening(p)
-    chosen = STATION_PORT if port is None else port
-    while port is None and not free(chosen):
+    chosen = spec['port'] if port is None else port
+    wanted = lambda first: range(first, first + 1 + len(spec.get('more', ())))
+    while port is None and not all(free(p) for p in wanted(chosen)):
         chosen += 1
-    if not free(chosen):
-        raise Refused('port %d is already in use on this machine; choose another one' % chosen)
-    region = {'id': STATION_ID, 'name': STATION_NAME, 'kind': 'STATION', 'port': chosen, 'map': STATION_MAP,
-              # Its own host settings (config/config.local.txt), which the launcher edits.
-              'overlay': (root.parent / 'overlay' / STATION_ID).as_posix(),
-              # On the BYOND hub when the main world is.
-              'public': region_config(group, next(r for r in group['regions'] if r['id'] == front_region(group)))['public']}
-    # Named, so the main group's own default standby ports keep off it (resolve_standby_ports).
-    region['standby_port'] = next(p for p in range(chosen + STANDBY_PORT_OFFSET, 65536) if free(p))
-    station = {'group': STATION_ID, 'persistent': True, 'save_minutes': STATION_SAVE_MINUTES,
-               'root': (root.parent / STATION_ID).as_posix(), 'served_by': Path(group['_path']).as_posix()}
-    station.update({key: raw[key] for key in STATION_SHARED_KEYS if key in raw})
-    # An hour after the main world's, so the two never compile and save at once.
-    maintenance = dict(raw.get('maintenance') or {})
-    maintenance['time'] = later(group['maintenance']['time'], 1)
-    station['maintenance'] = maintenance
+    held = next((p for p in wanted(chosen) if not free(p)), None)
+    if held:
+        raise Refused('port %d is already in use on this machine; choose another one' % held)
+    ps13 = spec.get('game') == 'ps13'
+    regions = beside_regions(spec, beside, chosen)
+    taken.update(wanted(chosen))
+    region = regions[0]
+    region.update(  # Its own host settings (config/config.local.txt), which the launcher edits.
+                  overlay=(root.parent / 'overlay' / beside).as_posix(),
+                  # On the BYOND hub when the main world is.
+                  public=region_config(group, next(r for r in group['regions'] if r['id'] == front_region(group)))['public'])
+    for each in regions:
+        # Named, so the main group's own default standby ports keep off it (resolve_standby_ports).
+        each['standby_port'] = next(p for p in range(each['port'] + STANDBY_PORT_OFFSET, 65536) if free(p))
+        taken.add(each['standby_port'])
+    saves = spec['save_minutes'] is not None
+    server = {'group': beside, 'persistent': saves, 'save_minutes': spec['save_minutes'] or 0,
+              'root': (root.parent / beside).as_posix(), 'served_by': Path(group['_path']).as_posix()}
+    server.update({key: raw[key] for key in BESIDE_SHARED_KEYS if key in raw})
+    if ps13:
+        server.update(game='ps13', repository=ps13_checkout(group).as_posix())
+        server.pop('rust_g', None)
+        # Never the main group's: a commit or branch of Civ13's is not in this repository, and the
+        # launcher's deploy pulls only Civ13's checkout, so this one fetches its own updates.
+        server.update(fetch='origin', revision='origin/master')
+    server.update(json.loads(json.dumps(spec.get('extra', {}))))
+    if saves and 'maintenance' not in server:
+        # An hour after the main world's, so the two never compile and save at once.
+        maintenance = dict(raw.get('maintenance') or {})
+        maintenance['time'] = later(group['maintenance']['time'], 1)
+        server['maintenance'] = maintenance
     warnings = []
-    if raw.get('overlay'):
+    if raw.get('overlay') and not ps13:  # the shared overlay holds Civ13's settings
         local = Path(raw['overlay']) / LOCAL_CONFIG
         if local.is_file() and front_config_lines(local.read_text(encoding='utf-8-sig')):
-            warnings.append('The shared overlay %s holds the bot link, which belongs to the main world, so the station does not use it.'
-                            % raw['overlay'])
+            warnings.append('The shared overlay %s holds the bot link, which belongs to the main world, so %s does not use it.'
+                            % (raw['overlay'], spec['noun']))
         else:
-            station['overlay'] = raw['overlay']
-    station['regions'] = [region]
-    return station, warnings
+            server['overlay'] = raw['overlay']
+    server['regions'] = regions
+    return server, warnings
 
 
-def add_station(group, port=None, apply=False, platform=None):
-    """Set up the persistent orbital station as a server of its own beside this group.
+def add_beside(group, beside, port=None, apply=False, platform=None):
+    """Set up a server of BESIDE (the persistent station, the Outbreak county, ...) next to this group.
 
-    Writes station.json beside the group file (a group of one STATION region with its own
-    root, port, saves and daily maintenance), sets its folder up and names the file in this
-    group's also_serve, so the host service runs both from its next restart. The station is
-    left stopped: its first start compiles it. Without apply, only the plan. This group's
-    file is changed last, so a setup that fails leaves the main world's host as it was; run
-    again, it carries on from what is there."""
+    Writes <beside>.json beside the group file (a group with its own root, ports,
+    saves and daily maintenance), sets its folder up and names the file in this group's
+    also_serve, so the host service runs both from its next restart. The server is left
+    stopped: its first start compiles it. Without apply, only the plan. This group's file is
+    changed last, so a setup that fails leaves the main world's host as it was; run again, it
+    carries on from what is there."""
     platform = platform or Platform()
-    if group['game'] != 'civ13' or not group['persistent']:
-        raise Refused('the station goes beside a Civ13 group that saves (persistent)')
-    if group.get('served_by') or any(r['kind'] == 'STATION' for r in group['regions']):
-        raise Refused('this group is the station; run add-station on the main group')
-    path = Path(group['_path']).with_name('%s.json' % STATION_ID)
-    listed = station_group(group)
-    problems, warnings, station, new = [], [], listed, False
-    if not station and path.exists():
+    spec = BESIDE[beside]
+    noun = spec['noun']
+    if group.get('served_by') or any(r['kind'] == 'STATION' or r['kind'] in LONE_KINDS for r in group['regions']):
+        raise Refused('this group is itself a server beside a main group; run add-%s on the main group' % beside)
+    if group['game'] != 'civ13' or (spec.get('beside_saving') and not group['persistent']):
+        raise Refused('%s goes beside a Civ13 group%s' % (noun, ' that saves (persistent)' if spec.get('beside_saving') else ''))
+    path = Path(group['_path']).with_name('%s.json' % beside)
+    listed = beside_group(group, beside)
+    problems, warnings, server, new = [], [], listed, False
+    if not server and path.exists():
         # Written by a run that did not finish, or taken out of also_serve earlier.
         try:
-            station = check_group(json.loads(path.read_text(encoding='utf-8-sig')), path)
-            if station['regions'][0]['kind'] != 'STATION':
-                raise ValueError('it is not a station group')
+            server = check_group(json.loads(path.read_text(encoding='utf-8-sig')), path)
+            if all(r['kind'] != spec['kind'] for r in server['regions']):
+                raise ValueError('it is not the group of %s' % noun)
         except (OSError, ValueError) as error:
             raise Refused('%s cannot be used: %s; correct it or move it away' % (path, error))
-    if not station:
+    if not server:
         new = True
-        written, warnings = plan_station(group, path, port, platform)
+        written, warnings = plan_beside(group, beside, path, port, platform)
         try:
-            station = check_group(json.loads(json.dumps(written)), path)
+            server = check_group(json.loads(json.dumps(written)), path)
         except ValueError as error:
             raise Refused(str(error))
-    region = station['regions'][0]
+    region = next(r for r in server['regions'] if r['kind'] == spec['kind'])
+    ps13 = server['game'] == 'ps13'
     if not new and port is not None and port != region['port']:
-        raise Refused('the station is already set up on port %d; use set-port on %s to move it' % (region['port'], station['_path']))
+        raise Refused('%s is already set up on port %d; use set-port on %s to move it' % (noun, region['port'], server['_path']))
     try:
-        check_groups_together([group] + [g for g in companions(group) if g['_path'] != station['_path']] + [station])
+        check_groups_together([group] + [g for g in companions(group) if g['_path'] != server['_path']] + [server])
     except ValueError as error:
         problems.append(str(error))
-    made = (region_dir(station, region['id']) / '.git').exists()
-    plan = {'config': station['_path'], 'region': region['id'], 'name': region['name'], 'port': region['port'],
+    made = all((region_dir(server, r['id']) / '.git').exists() for r in server['regions'])
+    plan = {'config': server['_path'], 'region': region['id'], 'name': region['name'], 'port': region['port'],
             'already': bool(listed) and made, 'problems': problems, 'warnings': warnings,
             'steps': ['%s is already set up on port %d.' % (region['name'], region['port'])]}
     if plan['already']:
         return {'plan': plan, 'accepted': False}
-    code, _out = platform.run([group['git'], 'cat-file', '-e', '%s:%s' % (station['revision'], region['map'])],
-                              cwd=group['repository'], timeout=60)
-    if not made and code != 0:
-        problems.append('the host\'s copy of the game has no station map yet; update the server first')
+    for wanted in ([] if made else server['regions']):
+        # Pocket Stronghold makes its levels: its regions name no map.
+        if wanted.get('map') and platform.run([group['git'], 'cat-file', '-e', '%s:%s' % (server['revision'], wanted['map'])],
+                                              cwd=group['repository'], timeout=60)[0] != 0:
+            problems.append('the host\'s copy of the game has no %s map yet; update the server first' % beside)
+            break
     steps = []
     if new:
-        steps.append('Write %s: %s as a server of its own on port %d, saved every %d minutes in %s.'
-                     % (path, region['name'], region['port'], station['save_minutes'], station['root']))
+        saved = ('its fortresses saved' if spec.get('kind') == 'PS13_LOBBY' else 'saved every %d minutes' % server['save_minutes'] if server['persistent']
+                 else 'which writes down what changes as it goes,' if region['kind'] == 'OUTBREAK' else 'which keeps no saves,')
+        ports = [r['port'] for r in server['regions']]
+        steps.append('Write %s: %s as a server of its own on %s, %s in %s.'
+                     % (path, region['name'], 'port %d' % ports[0] if len(ports) == 1 else 'ports %d to %d' % (ports[0], ports[-1]), saved, server['root']))
     if not made:
-        steps.append('Make its folder there. It is not started; its first start compiles it.')
+        steps.append('Make its folder there. It is not started; its first start compiles it.' if len(server['regions']) == 1
+                     else 'Make a folder there for each of its %d worlds. None is started; a first start compiles it.' % len(server['regions']))
     admins = shared_file(group, 'admins.txt')
-    copy_admins = not front_shared(station) and not (region_dir(station, region['id']) / 'SQL' / 'admins.txt').is_file() and admins.is_file()
+    # Pocket Stronghold reads its own admin list (cfg/admins.txt, in its overlay).
+    copy_admins = (not ps13 and not front_shared(server) and not (region_dir(server, region['id']) / 'SQL' / 'admins.txt').is_file()
+                   and admins.is_file())
     if copy_admins:
         steps.append('Copy the main world\'s admin list to it. Later changes to one list do not reach the other.')
     if not listed:
         steps.append('Add it to %s, so the host service runs both. The main world keeps running.' % group['_path'])
     plan['steps'] = steps
-    warnings.append('Players join it on port %d: forward that port on the router too.' % region['port'])
+    if len(server['regions']) == 1 or server.get('relay_port'):
+        warnings.append('Players join it on port %d: forward that port on the router too.' % (server.get('relay_port') or region['port']))
+    else:
+        warnings.append('Players join it on port %d and are sent on to its other worlds: forward ports %s on the router too.'
+                        % (region['port'], ', '.join(str(r['port']) for r in server['regions'])))
+    if region['kind'] == 'OUTBREAK':
+        warnings.append('It needs about 2.5 GB of memory while it runs, and two to five minutes to start.')
     if not apply:
         return {'plan': plan, 'accepted': False}
     if problems:
@@ -5067,24 +5175,30 @@ def add_station(group, port=None, apply=False, platform=None):
         local = Path(region['overlay']) / LOCAL_CONFIG
         if not local.exists():
             local.parent.mkdir(parents=True, exist_ok=True)
-            local.write_text('SERVER_NAME %s\n' % STATION_HUB_NAME, encoding='utf-8')
+            local.write_text('%s %s\n' % ('SERVERNAME' if ps13 else 'SERVER_NAME', spec['hub_name']), encoding='utf-8')
         write_json_atomic(path, written)
-    station = load_group(str(path) if new else station['_path'])
-    done = {'created': []} if made else setup(station, platform)
+    server = load_group(str(path) if new else server['_path'])
+    done = {'created': []} if made else setup(server, platform)
     if copy_admins:
-        target = front_dir(station) / 'SQL' / 'admins.txt'
+        target = front_dir(server) / 'SQL' / 'admins.txt'
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(admins, target)
     if not listed:
+        if not server.get('served_by'):
+            # A file the host wrote before: from now on its port checks see the main group too.
+            own = json.loads(path.read_text(encoding='utf-8-sig'))
+            own['served_by'] = Path(group['_path']).as_posix()
+            shutil.copy2(path, unused_backup_path(path))
+            write_json_atomic(path, own)
         main = Path(group['_path'])
         raw = json.loads(main.read_text(encoding='utf-8-sig'))
-        kept = [entry for entry in raw.get('also_serve') or [] if Path(entry).resolve() != Path(station['_path'])]
-        raw['also_serve'] = kept + [Path(station['_path']).as_posix()]
+        kept = [entry for entry in raw.get('also_serve') or [] if Path(entry).resolve() != Path(server['_path'])]
+        raw['also_serve'] = kept + [Path(server['_path']).as_posix()]
         check_group(json.loads(json.dumps(raw)), main)
         shutil.copy2(main, unused_backup_path(main))
         write_json_atomic(main, raw)
     return {'plan': plan, 'accepted': True, 'setup': done,
-            'next': 'restart the host service (restart-host.bat), then start the station'}
+            'next': 'restart the host service (restart-host.bat), then start %s' % noun}
 
 
 def relay_settings(group):
@@ -5361,6 +5475,45 @@ def serve_game_switch(group, start, platform=None, now=None):
     return 'switching to %s' % record['to_group']
 
 
+def front_worlds(group, platform=None):
+    """The (region, host) pairs that are a game's way in: its mainland and its always-up worlds."""
+    return [(region, host) for region, host in hosts(group, platform=platform)
+            if region['id'] == group['mainland'] or region['kind'] in ALWAYS_UP_KINDS]
+
+
+def stop_worlds(group, platform=None):
+    """Ask every running or sleeping world of a group to stop, as Save and stop does: ({region:
+    answer}, {region: why not}). Fortress slots first, so each saves before its lobby goes."""
+    stopping, refused = {}, {}
+    order = sorted(hosts(group, platform=platform), key=lambda pair: pair[0]['kind'] in ALWAYS_UP_KINDS or pair[0]['id'] == group['mainland'])
+    for region, host in order:
+        if not host.frozen() and not host.platform.listening(region['port']):
+            continue
+        try:
+            stopping[region['id']] = host.request('stop')
+        except Refused as refusal:
+            refused[region['id']] = str(refusal)
+        except (OSError, RuntimeError, ValueError) as error:
+            refused[region['id']] = 'stop failed: %s' % str(error)[:300]
+    return stopping, refused
+
+
+def start_front_worlds(group, platform=None):
+    """Start a group's front worlds: ({region: answer}, {region: why not}). Its others start as usual."""
+    starting, refused = {}, {}
+    for region, host in front_worlds(group, platform):
+        if host.platform.listening(region['port']):
+            starting[region['id']] = 'already running'
+            continue
+        try:
+            starting[region['id']] = host.request_operator_start()
+        except Refused as refusal:
+            refused[region['id']] = str(refusal)
+        except (OSError, RuntimeError, ValueError) as error:
+            refused[region['id']] = 'start failed: %s' % str(error)[:300]
+    return starting, refused
+
+
 def switch_game(path, source_path, platform=None, wait_seconds=SWITCH_WAIT_SECONDS, sleep=time.sleep, terminate=None):
     """Run the group at path on this host instead of the group at source_path (see above)."""
     group = load_group(path, persist_ports=False)
@@ -5379,8 +5532,7 @@ def switch_game(path, source_path, platform=None, wait_seconds=SWITCH_WAIT_SECON
 def run_game_switch(group, source, path, source_path, platform, wait_seconds, sleep, terminate):
     # Refuse before anything stops: the game being left must stay up when the new one cannot
     # start (civ13.com went dark on 2026-12-16 while the lobby's first build still ran).
-    front = [(region, host) for region, host in hosts(group, platform=platform)
-             if region['id'] == group['mainland'] or region['kind'] in ALWAYS_UP_KINDS]
+    front = front_worlds(group, platform)
     shared = set(listening_ports(group)) & set(listening_ports(source))
     if shared and not dormant(group):
         raise Refused('%s shares ports %s with %s, so it must be the one kept down; switch from it instead'
@@ -5393,18 +5545,7 @@ def run_game_switch(group, source, path, source_path, platform, wait_seconds, sl
         if not host.built_revision():
             raise Refused('%s has no build yet; run update for %s and switch once it is built' % (region['id'], group['group']))
     set_keep_down(source_path, True)
-    stopping, refused = {}, {}
-    # Fortress slots first, so each saves before its lobby goes.
-    order = sorted(hosts(source, platform=platform), key=lambda pair: pair[0]['kind'] in ALWAYS_UP_KINDS or pair[0]['id'] == source['mainland'])
-    for region, host in order:
-        if not host.frozen() and not host.platform.listening(region['port']):
-            continue
-        try:
-            stopping[region['id']] = host.request('stop')
-        except Refused as refusal:
-            refused[region['id']] = str(refusal)
-        except (OSError, RuntimeError, ValueError) as error:
-            refused[region['id']] = 'stop failed: %s' % str(error)[:300]
+    stopping, refused = stop_worlds(source, platform)
     # A port the two games share (the public 1714) is free once the old world has had its
     # countdown and exited; the new one starts only then.
     waiting = sorted(port for port in shared if port in {r['port'] for r, _ in front})
@@ -5425,19 +5566,8 @@ def run_game_switch(group, source, path, source_path, platform, wait_seconds, sl
     group = load_group(path, persist_ports=False)
     # A switch record left from when this game was last switched away from is over now.
     game_switch_path(group).unlink(missing_ok=True)
-    starting = {}
-    for region, host in hosts(group, platform=platform):
-        if region['id'] != group['mainland'] and region['kind'] not in ALWAYS_UP_KINDS:
-            continue
-        if host.platform.listening(region['port']):
-            starting[region['id']] = 'already running'
-            continue
-        try:
-            starting[region['id']] = host.request_operator_start()
-        except Refused as refusal:
-            refused[region['id']] = str(refusal)
-        except (OSError, RuntimeError, ValueError) as error:
-            refused[region['id']] = 'start failed: %s' % str(error)[:300]
+    starting, start_refused = start_front_worlds(group, platform)
+    refused.update(start_refused)
     result = {'from': source['group'], 'to': group['group'], 'stopping': stopping, 'starting': starting, 'refused': refused}
     if group['transfers']:
         result['coordinator_started'] = ensure_coordinator(group)
@@ -6191,9 +6321,9 @@ def discord_app_dir(group):
 
 
 def discord_app_version(group):
-    """A digest of the service's files, so an update to them starts it again."""
+    """A digest of the service's files and the hotel's region, so a change of them starts it again."""
     source = Path(group['repository']) / DISCORD_APP_SOURCE
-    digest = hashlib.sha256()
+    digest = hashlib.sha256((group['discord_activity'].get('hotel') or '').encode('utf-8'))
     for path in sorted(p for p in source.rglob('*') if p.is_file()):
         digest.update(path.relative_to(source).as_posix().encode('utf-8') + b'\0' + path.read_bytes() + b'\0')
     return digest.hexdigest()
@@ -6217,7 +6347,8 @@ def ensure_discord_app(group, start=detach, kill=None):
         if refused:
             raise OSError('the older service was not ended: %s' % refused)
     folder.mkdir(parents=True, exist_ok=True)
-    pid = start([settings['node'], str(source / 'server.mjs'), '--config', settings['config']], folder, folder / 'service.log')
+    hotel = ['--hotel', settings['hotel']] if settings.get('hotel') else []
+    pid = start([settings['node'], str(source / 'server.mjs'), '--config', settings['config'], *hotel], folder, folder / 'service.log')
     pid_file.write_text('%d\n' % pid, encoding='utf-8')
     noted.write_text(version + '\n', encoding='utf-8')
     return True
@@ -7053,10 +7184,11 @@ def main(argv=None):
     parser.add_argument('--send', action='store_true', help='send-players: really send (without it, only the dry run)')
     parser.add_argument('--stop-run', type=int, help='agents: stop this AI character run (its watcher plays the character again)')
     parser.add_argument('--restart-watcher', type=int, help='agents: restart this AI character watcher as it was started')
-    parser.add_argument('--port', type=int, help='set-port: the game port; add-station: its port (default: a free one)')
+    parser.add_argument('--port', type=int, help='set-port: the game port; add-station, add-outbreak, game-on: its port (default: a free one)')
     parser.add_argument('--transfer-port', type=int, help='set-port: the transfer agent port')
     parser.add_argument('--standby-port', type=int, help='set-port: the handover standby port')
-    parser.add_argument('--apply', action='store_true', help='set-gate, set-port, add-gateway, add-regions, add-station, clear-travel-hold: carry the plan out (without it, only the plan)')
+    parser.add_argument('--apply', action='store_true', help='set-gate, set-port, add-gateway, add-regions, add-station, add-outbreak, game-on, game-off, clear-travel-hold: carry the plan out (without it, only the plan)')
+    parser.add_argument('--game', help='game-on, game-off: the id of a game from games')
     parser.add_argument('--bot-profile', help='set-gate: the bot profile.json to repoint (default: the group\'s bot_profile)')
     parser.add_argument('--ckey', help='records: every record about one player key; accounts: the player key to look up')
     parser.add_argument('--search', help='records: records whose key or text holds this')
@@ -7077,9 +7209,11 @@ def main(argv=None):
         RegionHost(config).work(*args.worker)
         return 0
     try:
-        # These private publishers own the access snapshot, not the region ports.
-        publishing_access = args.action in ('publish-verified-access', 'consume-verified-access')
-        group = load_group(args.config, persist_ports=not publishing_access)
+        # These private publishers own the access snapshot, not the region ports; the games list and its
+        # plans change nothing.
+        reading = args.action in ('publish-verified-access', 'consume-verified-access', 'games') or (
+            args.action in ('game-on', 'game-off') and not args.apply)
+        group = load_group(args.config, persist_ports=not reading)
     except (OSError, ValueError) as error:
         print(json.dumps({'ok': False, 'error': 'config: %s' % error}))
         return 2
@@ -7242,10 +7376,17 @@ def main(argv=None):
             if args.region:
                 raise Refused('add-regions adds every missing Earth region; leave out --region')
             result = add_regions(group, args.apply)
-        elif args.action == 'add-station':
+        elif args.action in ('add-station', 'add-outbreak'):
             if args.region:
-                raise Refused('add-station adds one group of its own; leave out --region')
-            result = add_station(group, args.port, args.apply)
+                raise Refused('%s adds one group of its own; leave out --region' % args.action)
+            result = add_beside(group, args.action[len('add-'):], args.port, args.apply)
+        elif args.action == 'games':
+            result = host_games.report(this, group)
+        elif args.action in ('game-on', 'game-off'):
+            if args.region or not args.game:
+                raise Refused('%s takes --game and no --region' % args.action)
+            result = (host_games.turn_on(this, group, args.game, args.port, args.apply) if args.action == 'game-on'
+                      else host_games.turn_off(this, group, args.game, args.apply))
         elif args.action == 'config-migrate':
             result = migrate_config(group)
         elif args.action == 'expedition-land':

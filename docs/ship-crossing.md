@@ -55,6 +55,16 @@ The ship must be at all stop, not grappled, with the world not saving. Then:
    is recorded. A
    structure's contents are removed with it, so a case or workbench that
    drops what it holds when deleted leaves no copy behind.
+   Her hull must be whole: a tile with no floor left (a hole, or a floor lifted
+   from her edge) keeps her in port, named with its place and marked, until it
+   is patched or a refit cuts it away. A part of a coin is refused by name.
+   The packed record then goes through the same check the far shore makes
+   (`sea_crossing_record_fault()`), before she sets out and again as she leaves.
+   Packing should already have named whatever must stay, so a failure there is
+   a fault in the packing: the crew and the game log are told which part failed
+   and where. One tile may hold as many things as the whole ship, a storey mark
+   after each one below deck, and a hull may reach as far from her tiller as
+   its 200 tiles allow.
 2. **The crew** are everyone standing on her: each must be conscious, not
    restrained, with an account, and carry only what a traveller may carry.
 3. While the transfer is pending, the ship and cargo are guarded and her

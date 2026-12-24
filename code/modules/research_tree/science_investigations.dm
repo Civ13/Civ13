@@ -54,7 +54,7 @@
 
 /// Returns text explaining why this human cannot investigate now, or null when they can.
 /mob/living/human/proc/science_investigation_problem(advanced)
-	if (!client || client.mob != src || !map || !map.book_research_enabled())
+	if (!control_session(src) || !map || !map.book_research_enabled())
 		return "There's no investigation to record here."
 	if (!isturf(loc) || incapacitated() || persistence_admission_blocked())
 		return "You can't investigate right now."
@@ -224,12 +224,12 @@
 		return
 	if (A.loc != src || B.loc != src || A.nodrop || B.nodrop || A.nodrop_special_check() || B.nodrop_special_check())
 		return
-	var/client/actor = client
+	var/actor = control_session(src)
 	var/datum/admission = persistence_admission_identity
 	to_chat(src, SPAN_NOTICE("You start comparing the samples. The test uses one unit from each solid sample, one unit of water from each liquid sample, or one unfired clay piece."))
 	if (!do_after(src, SCIENCE_INVESTIGATION_TIME, src, FALSE))
 		return
-	if (QDELETED(src) || client != actor || !actor || actor.mob != src || persistence_admission_changed(admission) || l_hand != A || r_hand != B || science_investigation_problem(advanced))
+	if (QDELETED(src) || !actor || control_session(src) != actor || persistence_admission_changed(admission) || l_hand != A || r_hand != B || science_investigation_problem(advanced))
 		return
 	var/list/current = science_sample_comparison(A, B)
 	if (!current || current[2] != evidence[2] || A.loc != src || B.loc != src || A.nodrop || B.nodrop || A.nodrop_special_check() || B.nodrop_special_check())
@@ -269,7 +269,7 @@
 		to_chat(H, SPAN_WARNING("Secure a beaker containing the game's reaction inputs first."))
 		return
 	var/obj/item/weapon/reagent_containers/glass/beaker = collector
-	var/client/actor = H.client
+	var/actor = control_session(H)
 	var/datum/admission = persistence_admission_identity
 	var/list/options = list()
 	for (var/path in reaction_paths)
@@ -289,9 +289,9 @@
 		return
 	H.science_investigation_credit("reaction:[reaction_id]", TRUE)
 
-/// Returns TRUE when the bench, H, their client and the beaker are all still valid for a science reaction.
-/obj/structure/reaction_bench/proc/science_reaction_actor_valid(mob/living/human/H, client/actor, obj/item/weapon/reagent_containers/glass/beaker, datum/admission)
-	return !QDELETED(src) && !QDELETED(H) && actor && H.client == actor && actor.mob == H && H.Adjacent(src) && !QDELETED(beaker) && collector == beaker && beaker.loc == src && !persistence_admission_changed(admission) && !H.science_investigation_problem(TRUE)
+/// Returns TRUE when the bench, H, whoever controls them and the beaker are all still valid for a science reaction.
+/obj/structure/reaction_bench/proc/science_reaction_actor_valid(mob/living/human/H, actor, obj/item/weapon/reagent_containers/glass/beaker, datum/admission)
+	return !QDELETED(src) && !QDELETED(H) && actor && control_session(H) == actor && H.Adjacent(src) && !QDELETED(beaker) && collector == beaker && beaker.loc == src && !persistence_admission_changed(admission) && !H.science_investigation_problem(TRUE)
 
 #undef SCIENCE_COMPARE_MIN
 #undef SCIENCE_LAB_MIN

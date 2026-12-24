@@ -12,7 +12,7 @@ controls=[
  ('physical-snapshot','model','!legacy || json_encode(legacy) != edit["legacy_json"]','!legacy',1,'test_canonical_inplace_change_legacy_drift_and_deletion_reject'),
  ('classified-erasure','paper','\t\tnext["sections"] = list()\n','',1,'test_erasure_clears_all_languages_without_minting_new_document_or_reusing_ids'),
  ('editor-after-prompt','paper','if (!raw || usr != writer || !paper_document_legacy_edit_allowed(src, writer, writer_client, writing_pen))','if (!raw)',1,'test_topic_guard_dominates_prompt_and_commit_and_chemistry_reports_success_only'),
- ('control-session','view','actor.client != expected_client || expected_client.mob != actor || ','',1,'test_legacy_guard_rejects_classification_logout_transfer_state_and_tool_change'),
+ ('control-session','view','control_session(actor) != expected_client || ','',1,'test_legacy_guard_rejects_classification_logout_transfer_state_and_tool_change'),
  ('actual-active-pen','view',' || actor.get_active_hand() != pen','',1,'test_legacy_guard_rejects_classification_logout_transfer_state_and_tool_change'),
  ('closed-envelope','view','E.opened && ','',1,'test_legacy_guard_validates_container_page_and_open_envelope'),
  ('canonical-ownership','model','var/list/committed = paper_document_copy(next, budget)','var/list/committed = next',1,'test_commit_does_not_alias_candidate_or_physical_legacy_lists'),

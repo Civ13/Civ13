@@ -107,6 +107,17 @@ var/free_view_runtime_error = FALSE
 	walker.creature_depth_hide()
 	shown = walker.creature_depth_image(NORTH)
 	free_view_check(rig.render_target && shown.render_source == rig.render_target, "a dancer already dancing when the view turns too")
+	// A deck comes round under somebody in the middle of a movement.
+	walker.dir = EAST
+	rig.face_all(EAST)
+	rig.mode = LIMBS_ONCE
+	rig.home = EAST
+	var/obj/effect/dance_rig/turned_side = rig.seen_from(90)
+	walker.facing_dir = EAST
+	walker.carried_round(-90)
+	free_view_check(walker.dir == SOUTH && walker.facing_dir == SOUTH, "a deck that comes round turns who stands on it, and the way they hold themselves to")
+	free_view_check(rig.facing == SOUTH && rig.home == SOUTH && turned_side.facing == turn(SOUTH, 90) && turned_side.home == turn(SOUTH, 90), "their moving limbs turn with them at once, from every side they are seen from ([rig.facing], [turned_side.facing])")
+	walker.facing_dir = null
 	qdel(rig)
 	shown = walker.creature_depth_image(NORTH)
 	free_view_check(shown.render_source == walker.render_target, "and is shown as before when the dance ends")
@@ -122,11 +133,46 @@ var/free_view_runtime_error = FALSE
 		under.home = way[1]
 		// Somebody to the east is on the right of a dancer facing north, which is drawn on the left of one facing us.
 		free_view_check(under.hands_reach() == way[2], "facing [dir2text(way[1])], hands find who is carried to the east [way[2]] ([under.hands_reach()])")
+	// Before they are up there, whoever they face takes their foot and whoever stands beside them helps.
+	carried.carried = "up"
+	carried.round_start = world.time
+	surfer.dir = WEST
+	free_view_check(under.hands_reach() == "lift 0 [EAST]", "whoever they face turns to them and takes their foot ([under.hands_reach()])")
+	surfer.dir = NORTH
+	free_view_check(under.hands_reach() == "help 0 [EAST]", "whoever stands beside them helps ([under.hands_reach()])")
+	surfer.loc = locate(here.x + 1, here.y + 1, here.z)
+	under.hands_reach()
+	under.by = 90
+	free_view_check(under.hands_reach() == "help 0 [turn(EAST, 90)]", "and keeps their own direction for somebody who sees them from another side ([under.hands_reach()])")
+	under.by = 0
+	surfer.loc = locate(here.x + 1, here.y, here.z)
+	carried.round_start = world.time + 3 * under.beat
+	free_view_check(under.hands_reach() == "wait", "and not before it is time ([under.hands_reach()])")
 	surfer.layer_update()
 	free_view_check(surfer.layer > RIDER_LAYER, "they stay over everybody on their tile as they live on")
+	carried.face_all(NORTH)
+	free_view_check(carried.shadow.layer < MOB_LAYER && (carried.shadow.appearance_flags & KEEP_APART), "while their shadow lies under everybody ([carried.shadow.layer])")
 	carried.mode = LIMBS_IDLE
 	surfer.layer_update()
 	free_view_check(surfer.layer == MOB_LAYER, "and are back among them once they are let down")
+	carried.face_all(NORTH)
+	free_view_check(!(carried.shadow.appearance_flags & KEEP_APART), "with their shadow")
+	// Seen from the side and from the front, the highest hand of those under them touches the body, or ends inside it.
+	for (var/way in list(EAST, SOUTH))
+		var/seen = way == EAST ? 3 : 4 // the poses of a move, side on and from the front
+		under.facing = way
+		carried.facing = way
+		var/hands = -100
+		for (var/list/move in dance_rave_moves("crowd hands", "under"))
+			var/list/at = under.pose_matrices(move[seen])
+			for (var/s in list("r", "l"))
+				var/list/end = free_view_point(at["[s]_fore"], under.joints.hand_x(s, way), under.joints.hand_y)
+				hands = max(hands, free_view_point(at["body"], end[1], end[2])[2])
+		for (var/list/move in dance_rave_moves("crowd surf", "on"))
+			var/list/at = carried.pose_matrices(move[seen])
+			var/list/back = free_view_point(at["torso"], way == EAST ? -4 : -5, 0) // the side they lie on
+			var/low = free_view_point(at["body"], back[1], back[2])[2]
+			free_view_check(hands >= low - 1, "facing [dir2text(way)], hands reach whoever they carry (hands at [hands], the body's underside at [low])")
 	qdel(under)
 	qdel(carried)
 	qdel(surfer)
@@ -176,7 +222,13 @@ var/free_view_runtime_error = FALSE
 	free_view_check(!L.lying_same(plank, ride) && !free_view_rides(matrix(2, 0, 0, 0, 1, 0)), "nor one its transform shifts or stretches")
 	ride = L.lying_picture(plank, TRUE)[FREE_PIC_IMAGE]
 	free_view_check(!ride.core && (ride.appearance_flags & RESET_TRANSFORM), "whose picture copies the transform instead")
-	free_view_check(length(L.turns_ahead(plank)) == 3 && !length(L.turns_ahead(one)), "a plank's other three facings are sent before she turns")
+	free_view_check(length(L.turns_ahead(plank)) == 4 && !length(L.turns_ahead(one)), "a plank's looks facing every way are sent before she turns")
+	free_view_check(!length(L.turns_ahead(plank)), "and only once")
+	var/obj/structure/vehicleparts/movement/sail/mast = new(locate(1, 1, 1))
+	var/sent = length(L.turns_ahead(mast))
+	mast.icon_state = mast.movement_icon
+	free_view_check(sent == 4 && length(L.turns_ahead(mast)) == 4, "a mast is sent again once her sail is set")
+	qdel(mast)
 	qdel(plank)
 	var/image/bit = image(one.icon, one.icon_state)
 	free_view_check(!L.standing_overlays(list(bit)), "overlays without an offset stay as they are")
@@ -197,6 +249,7 @@ var/free_view_runtime_error = FALSE
 	F.turn_start = world.time
 	F.turn_time = 6
 	F.swing = list(6, 1, -2, -90)
+	F.swing_nodes = free_view_swing_nodes(F.turn_time, 6)
 	var/list/bends = F.leg_angles()
 	free_view_check(bends.len > 6 && free_view_near(bends[1], -90) && free_view_near(bends[bends.len], 0), "it swings through the whole quarter ([bends[1]] to [bends[bends.len]])")
 	var/uneven = 0
@@ -207,6 +260,32 @@ var/free_view_runtime_error = FALSE
 	var/list/begins = F.pivot_at(1)
 	var/list/rest = F.pivot_at(bends.len)
 	free_view_check(free_view_near(begins[1], -96) && free_view_near(begins[2], 32) && !rest[1] && !rest[2], "about the player, who is brought round from ([begins[1]], [begins[2]]) to where they stand")
+	// A big ship's swing takes seconds, and every picture is sent all its steps.
+	F.turn_time = 40
+	F.turn_start = world.time - 10
+	F.swing = list(3, 1, -2, -78)
+	F.swing_nodes = free_view_swing_nodes(40, 3)
+	free_view_check(F.swing_nodes.len <= 26 && F.swing_nodes[1] == 0 && F.swing_nodes[F.swing_nodes.len] == 40, "a long swing is sent in about 20 steps ([F.swing_nodes.len - 1])")
+	var/meets = 0
+	var/ends = 0
+	for (var/k = 1 to 3)
+		var/list/part = turn_swing_piece(k, 3, 40)
+		ends += part[1]
+		for (var/at in F.swing_nodes)
+			if (free_view_near(at, ends))
+				meets++
+				break
+	free_view_check(meets == 3, "one of which ends with each part of the ship's own swing ([meets])")
+	bends = F.leg_angles()
+	var/each = F.leg_each(bends)
+	free_view_check(free_view_near(free_view_step_at(each, bends.len - 1), 30), "what is made in the middle of it takes the rest of its time ([free_view_step_at(each, bends.len - 1)])")
+	var/shared = 0
+	for (var/k = 1 to bends.len - 1)
+		for (var/at in F.swing_nodes)
+			if (free_view_near(at, 10 + free_view_step_at(each, k)))
+				shared++
+				break
+	free_view_check(shared == bends.len - 1, "in the same steps as what was made at its start ([shared] of [bends.len - 1])")
 	F.swing = null
 	LAZYINITLIST(vehicle_deck_leans)
 	vehicle_deck_leans[walker] = 12

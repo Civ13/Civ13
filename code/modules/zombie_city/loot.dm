@@ -106,8 +106,8 @@ var/global/list/zombie_city_loot_counts = list(list(1, 2), list(2, 3), list(3, 4
 		out[row[1]] = row[2]
 	return out
 
-/// Rolls loot from a table onto turf T for the given tier. Returns the list of items made.
-/proc/zombie_city_roll_loot(turf/T, table, tier)
+/// Rolls loot from a table onto turf or into container T for the given tier. Returns the list of items made.
+/proc/zombie_city_roll_loot(atom/T, table, tier)
 	var/list/made = list()
 	if (!istype(T) || !(table in zombie_city_loot_tables))
 		return made

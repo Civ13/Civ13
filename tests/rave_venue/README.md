@@ -25,8 +25,11 @@ python3 tests/sprites/create_glowsticks_held.py --check
 - Two confetti cannons stand at the stage front. They fire by hand or from the lighting desk, and
   take a blank sheet of paper for each shot. The client alone moves the paper (`concert_paper.dm`), so a shot costs the
   server nothing while it falls.
-- `create_concert_solids.py` draws the gear from sixteen sides for the 2.5D view. New gear needs
+- `create_concert_solids.py` draws the gear from every side for the 2.5D view. New gear needs
   a picture there, or a `tilt_shape`, or it lies flat; the suite says which.
+- Cases and racks stand only where their job shows: cases unloaded in the yard and the dock, waiting beside the stage and put
+  away in the gear store, with one open in every group; racks behind the speakers and in the dimmer room. No light hangs on
+  the wall behind something two tiles high, which would cover it.
 - Floors are plain and trusses dark, because checks and bold stripes can bring on migraines.
 
 The suite checks the floors, the flash rate, the walkways and that the band can play. It

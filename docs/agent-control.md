@@ -48,6 +48,7 @@ cancellation and operator pause.
   | `discord_watch` | `discord_watch` (see Discord Activity) |
   | `discord_plan` | `discord_plan` (see Discord Activity) |
   | `discord_play` | `discord_play` (see Discord Activity) |
+  | `hotel` | `hotel_read`, `hotel_do` (Hotel Delphine's page, [hotel.md](hotel.md)) |
   | `*` | everything |
 
 - **Audit.** Every mutating action is written to the admin log as
@@ -671,9 +672,27 @@ the same status rules as a player's: it closes when the character walks away.
   `stroke_continue`. A press may prompt (answer with `choose`), so it runs only
   from `character_queue`. `close` (true) closes the screen directly.
 
-Reader screens with their own topic states (books, notes, faction and religion
-lists, photos, the crafting atlas, the paper editor) still need a connected
-client.
+- `screen` with `page` turns a screen longer than 4000 characters to that part;
+  the row's `page` and `pages` say where it stands.
+
+Reader screens open the same way and are `view_only`: books, notes, the farmer's
+almanac, photos (caption only, the picture is not described), the faction,
+religion and language lists, the crew log and ship stocks, the tech tree and
+Body Status. Books, notes and almanacs give their page as plain `text`.
+
+The crafting atlas takes `atlas_navigate` with search words, or one of the
+page's routes as JSON (`{"route": "resource", "resource": "<id>"}`). Crafting
+from it stays with the `craft` action.
+
+Clicking paper with a pen in hand opens the paper editor. `act` `write` with
+`value` (up to 2000 characters) adds text through the same lease, language and
+pen checks as a player's; `kind` is `body` (default), `title`, `signature`,
+`field_label` or `field_answer` (with `field`, the blank's section id), and
+`language` a language id from the screen's data.
+
+Code that must notice a change of hands during a wait compares
+`control_session(mob)` before and after: the client a person plays from, or the
+agent character record (`agent_characters.dm`).
 
 <a id="travel"></a>
 
@@ -814,7 +833,8 @@ Each has a scope of its own, so that page's token can do nothing else. With the
 group key `discord_play_agent` set to true (the default only with `discord_activity`),
 `scripts/shard-group/shard_group.py` writes
 `agent discordplay <token> discord_watch,discord_plan,discord_play`
-into every region, with the token in `<root>/discordplay-token.txt`.
+into every region (with `hotel` added in the region that
+`discord_activity.hotel` names), with the token in `<root>/discordplay-token.txt`.
 
 - `discord_watch` takes `discord`, `slot` and `ckey` like `discord_view`, with
   the same rule about who may see whom, checked again on every frame. Without
@@ -834,18 +854,37 @@ into every region, with the token in `<root>/discordplay-token.txt`.
   from one frame to the next until a frame with `reset`. A tile is
   `[x, y, area, turf]` followed by five numbers for each thing on it: its
   appearance, `step_x`, `step_y`, its own number and how long its step takes.
-- A frame can be asked for 20 times a second. A discord_play agent may send 240
-  requests a second and the reply's `rate` says how many the page should use.
+- `limbs` holds what is new about people whose limbs move, by thing number, and 0 for one whose limbs rest again:
+  `moves` is `[piece, tenths of a second ago, movement, time, easing]` (`loop` with the time of one key and the first
+  key), `look` what they wear (appearance, the same without what covers the hands or 0, hem, wide), `pieces` each piece
+  in its order with its tint and, for something held or played, its appearance and direction, and `spot` how far the
+  body stands from its place (right, up, off the ground). `tracks` lists the movements not sent before, each a list of
+  transforms.
+- `light` says that `plane_masters` has the light as it is now: the master of plane 4 takes the time of day and what the
+  character's eyes make of the dark. A page draws that plane only with it.
+- With `tilt=1` the frames are for a tilted screen: 23 rows of tiles, `kinds` (thing number to a `TILT_SHAPE_` number, or
+  100 for what just stands up) and `walls` (tile to `[x, y, material, colour, number of its door or window, whether that
+  is a door]`, or 0). Asking with or without it starts over with a `reset`.
+- `wet` says how many of somebody's lowest rows are under water.
+- A frame can be asked for 20 times a second. A discord_play agent may send 480
+  requests a second and the reply's `rate` says how many the page should use,
+  which is fewer while the land is busy. Every tile in sight is read about 8 times
+  a second, or each time while more than people is moving; the frames between read
+  only the tiles with somebody on them.
   `swift=1` beside `action` fills short replies up to 4200 bytes, because BYOND
   keeps a reply of 4096 bytes or less back for a tenth of a second. One
-  connection can carry any number of requests.
+  connection can carry any number of requests, one after the other: replies
+  don't say which request they answer, and one the game waits for comes late.
 - `discord_play` lets that Discord user play the character of their `watch` when
   it is their own saved one (staff rank gives nothing here), alive, not banned
   and not being played in the game. `op` is `start`, `stop`, `input`, `menu`,
   `commands`, or during character setup `setup` (open its window again) and `join`. While it runs, frames also carry `screen` (the HUD: appearance,
   screen_loc, number, name) and `play` (chat lines, questions, windows and
   their data). Clicks, steps, keys and commands go through the procs a game
-  client reaches, so reach, cooldowns and access stay the game's. It ends on
+  client reaches, so reach, cooldowns and access stay the game's. `play.on` lists
+  what is switched on (intent, stance or speed, `aim`, `face`), for the page's
+  buttons. `play.sounds` holds what the character just heard (file, volume, tiles right
+  and up, full range, pitch) and `play.loops` what goes on and on, by channel. The `press` keys are in `tools/discord_activity/public/keys.js`. It ends on
   `stop`, after 30 seconds without a request, on death and when the player joins
   the game with that character; the character then stays as one whose player
   logged off. A frame with `ended` says why. `start` is refused while the land
@@ -1528,6 +1567,9 @@ host acceptance require separate authorization and verification.
 `faction_away_work.dm` reuses the disconnect needs planner below for faction members who chose Work
 (`character_away.dm`). It needs no agent, host setting or Discord link, and gives way to every other
 controller: a returning player, a disconnect lease, an inactive-slot job or an agent handover.
+Up to 40 work in a region at once, each within 60 tiles of their bed (`AWAY_MAX_WORKERS`, `AWAY_LEASH`).
+They take stairs and ladders, so stockpiles, meals and beds may be in a loft or cellar; farming,
+vehicles and new building sites are on the ground, and sites within 28 tiles of the bed (`AWAY_SITE_REACH`).
 Their jobs are hauling, farming marked fields and felling marked woodlots (`faction_away_jobs.dm`),
 building from pegs shared with the faction (`faction_away_building.dm`), in the order of
 its plans (`faction-plans.md`), giving orders with no site a place
@@ -1549,7 +1591,7 @@ faction's work details (`faction_work_details.dm`) say which members do each; as
 
 A player can separately opt into the host's LLM guiding their own character
 to safety after an unexpected disconnect. An eligible disconnect gets a
-five-second grace followed by a nonrenewing 30-second lease.
+five-second grace followed by a nonrenewing five-minute lease.
 
 During the lease a scripted needs planner (`disconnect_needs.dm`, no model
 calls) decides in the order Pocket Stronghold's dwarf AI uses:
@@ -1562,10 +1604,11 @@ calls) decides in the order Pocket Stronghold's dwarf AI uses:
    (not raw), not rotten, not poisoned and fits the character's diet.
 4. Warmth: below 300 K and away from heat, walk to a free tile beside a lit
    brazier, heat source or fireplace in sight.
-5. Rest: walk to the slot's own visible assigned bed and begin ordinary sleep.
+5. Rest: walk to the slot's own assigned bed, in sight or within 27 tiles, and
+   begin ordinary sleep.
 
-"Carried" means held, in a pocket or loose in a worn bag. Walks are at most a
-dozen steps on the ground, use the same safe-tile checks as before, and stop
+"Carried" means held, in a pocket or loose in a worn bag. Walks are at most 40
+steps, take stairs and ladders between storeys, step only on safe tiles and stop
 for danger. A target the planner failed to reach is skipped for a minute.
 Every think rechecks the lease (`can_drive`), so a reconnect or human input
 stops it before the next step. The configured
@@ -1707,3 +1750,7 @@ tool calls, catalog sync with the DM action table, autopilot parsing, and the
 security contracts above. `tests/agent_observe/run.py --byond-bin BIN` runs
 change lists, prompts, sounds, queue repeats and `expect_name` in a pinned
 BYOND fixture, and `tests/agent_boats/run.py` covers boats.
+
+`tests/agent_control/decision_eval/run.py` grades the model itself: 46 written
+situations sent to the Ollama host, checked for a usable, sensible and safe
+reply. See its README before changing a prompt or the model.

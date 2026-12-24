@@ -60,6 +60,10 @@ var/global/list/region_travel_generic_skip = region_travel_generic_skip_table()
 // Per type: the fields worth looking at, and what each holds on new items.
 var/global/list/region_travel_generic_keys = list()
 var/global/list/region_travel_generic_defaults = list()
+// Per type: field -> its type's own value, for plain fields a new one leaves
+// alone; and the fields that need the longer look.
+var/global/list/region_travel_generic_plain = list()
+var/global/list/region_travel_generic_other = list()
 
 // TRUE for things that are never cargo and never stop a trip: flick
 // animations and speech bubbles (both named "overlay"), lighting, effects
@@ -68,9 +72,21 @@ var/global/list/region_travel_generic_defaults = list()
 	return istype(M, /atom/movable/overlay) || istype(M, /obj/chat_text) || istype(M, /obj/effect) || istype(M, /atom/movable/lighting_overlay) || istype(M, /atom/movable/lighting_fullbright) || istype(M, /mob/observer)
 
 /proc/region_travel_generic_type_ok(path, root = FALSE)
+	if(root >= REGION_TRAVEL_ROOT_GROUND) return region_travel_ground_type_ok(path)
 	if(root && region_travel_generic_cargo_type_ok(path)) return TRUE
 	if(!ispath(path, /obj/item)) return FALSE
 	for(var/denied in list(/obj/item/weapon/grab, /obj/item/hand_hold, /obj/item/organ))
+		if(ispath(path, denied)) return FALSE
+	return TRUE
+
+// What streamed ground may write down (streamed_ground/ground_record.dm): it
+// stays where it is, so anything placed there may, but people and grips keep
+// the ground loaded instead. Vehicles in parts have records of their own there
+// (streamed_ground/ground_vehicles.dm); only their loose parts come here.
+/proc/region_travel_ground_type_ok(path)
+	if(ispath(path, /mob)) return ispath(path, /mob/living/simple_animal)
+	if(!ispath(path, /obj)) return FALSE
+	for(var/denied in list(/obj/structure/vehicleparts/shipwheel, /obj/item/weapon/grab, /obj/item/hand_hold))
 		if(ispath(path, denied)) return FALSE
 	return TRUE
 
@@ -198,6 +214,19 @@ var/global/list/region_travel_generic_defaults = list()
 			qdel(fresh)
 	return defaults[key]
 
+// Sorts the fields of I's type into those one comparison settles and the rest.
+/proc/region_travel_generic_sort_fields(atom/movable/I)
+	var/list/plain = list()
+	var/list/other = list()
+	for(var/key in region_travel_generic_fields_of(I))
+		var/value = initial(I.vars[key])
+		if(!persistence_runtime_var_instance_keys[key] && key != "drawings" && (isnull(value) || isnum(value) || istext(value)) && region_travel_generic_default(I, key) == region_travel_generic_wire(value))
+			plain[key] = value
+		else
+			other[key] = TRUE
+	region_travel_generic_plain[I.type] = plain
+	region_travel_generic_other[I.type] = other
+
 // The record of item I, or null when it (or anything in it) cannot travel.
 // count is a one-item list shared by the whole tree, bounding its size.
 // root: I may be deck cargo (a structure or an animal) rather than an item.
@@ -218,8 +247,10 @@ var/global/list/region_travel_generic_defaults = list()
 	var/list/index = list()
 	for(var/atom/movable/A in I.contents)
 		if(region_travel_ignorable(A)) continue
-		if(ismob(A)) return null
-		var/list/child = region_travel_generic_capture(A, depth + 1, I, count, root && region_travel_generic_part_root(I.type, A.type))
+		var/beast = root >= REGION_TRAVEL_ROOT_GROUND && ispath(I.type, /obj/structure/closet/crate/rover_trailer) && istype(A, /mob/living/simple_animal)
+		if(ismob(A) && !beast && root == REGION_TRAVEL_ROOT_GROUND_LEFT) continue
+		if(ismob(A) && !beast) return null
+		var/list/child = region_travel_generic_capture(A, depth + 1, I, count, beast ? root : root && region_travel_generic_part_root(I.type, A.type))
 		if(!child) return null
 		children += list(child)
 		index[A] = children.len
@@ -231,9 +262,15 @@ var/global/list/region_travel_generic_defaults = list()
 	var/list/mats = list()
 	var/list/links = list()
 	var/list/back = list()
+	if(!region_travel_generic_plain[I.type]) region_travel_generic_sort_fields(I)
+	var/list/plain = region_travel_generic_plain[I.type]
+	var/list/other = region_travel_generic_other[I.type]
+	var/list/held_vars = I.vars
 	for(var/key in region_travel_generic_fields_of(I))
+		var/value = held_vars[key]
+		// Unchanged plain fields are nearly all of them.
+		if(!other[key] && value == plain[key]) continue
 		if(persistence_runtime_var_instance_keys[key] && I.persistence_runtime_var(key)) continue
-		var/value = I.vars[key]
 		if(key == "drawings" && length(drawing_list(I)))
 			if(!region_travel_drawings_valid(I.type, value)) return null
 			fields[key] = value
@@ -273,6 +310,15 @@ var/global/list/region_travel_generic_defaults = list()
 			paths[key] = copytext(wire, 6)
 		else
 			fields[key] = value
+	// A lazy field is not saved itself and its reference names an id: what it
+	// points at inside this record travels as a link, like any other field's.
+	for(var/key in lazy_fields_of(I))
+		var/atom/movable/target = held_vars[key]
+		if(!istype(target) || !region_travel_generic_field_ok(key)) continue
+		if(parent && target == parent)
+			back += key
+		else if(index[target])
+			links[key] = index[target]
 	var/datum/lock/hung = host_lock(I)
 	if(hung) fields["lock_carried"] = hung.carried()
 	if(fields.len + nums.len + paths.len > REGION_TRAVEL_GENERIC_FIELDS) return null
@@ -404,7 +450,10 @@ var/global/list/region_travel_generic_defaults = list()
 // accessory's verbs, a garment's dye).
 /proc/region_travel_make_generic(kind, atom/where, root = FALSE)
 	var/list/R = region_travel_generic_record(kind, root)
-	if(!R) return null
+	return R ? region_travel_make_record(R, where) : null
+
+// The same for a record this server wrote itself (streamed_ground/ground_record.dm).
+/proc/region_travel_make_record(list/R, atom/where)
 	var/atom/movable/I = region_travel_generic_build(R, where)
 	if(!I) return null
 	var/list/tree = list(I)
@@ -412,6 +461,8 @@ var/global/list/region_travel_generic_defaults = list()
 		var/atom/A = tree[i]
 		for(var/obj/item/inside in A.contents)
 			tree += inside
+		for(var/mob/living/simple_animal/inside in A.contents)
+			tree += inside // in an animal trailer (1713/car_trailers.dm)
 	for(var/atom/movable/A in tree)
 		try
 			A.after_load()
@@ -423,6 +474,10 @@ var/global/list/region_travel_generic_defaults = list()
 // TRUE when field key of I may be set from a record at all.
 /proc/region_travel_generic_link_ok(atom/movable/I, key)
 	return (key in I.vars) && region_travel_generic_field_ok(key) && issaved(I.vars[key])
+
+// TRUE when field key of I may be pointed at another part of its record: as above, or a lazy field.
+/proc/region_travel_generic_pointer_ok(atom/movable/I, key)
+	return region_travel_generic_link_ok(I, key) || (region_travel_generic_field_ok(key) && (key in lazy_fields_of(I)))
 
 // Sets one field from a record; a value of another class than the item's own,
 // or one the engine refuses, is skipped so the arrival goes on.
@@ -503,9 +558,9 @@ var/global/list/region_travel_generic_defaults = list()
 			if(owner && holder.total_volume > 0)
 				owner.on_reagent_change()
 	for(var/key in R["p"])
-		if(parent && region_travel_generic_link_ok(I, key) && (isnull(I.vars[key]) || isdatum(I.vars[key])))
+		if(parent && region_travel_generic_pointer_ok(I, key) && (isnull(I.vars[key]) || isdatum(I.vars[key])))
 			try
-				I.vars[key] = parent
+				I.set_link_field(key, parent)
 			catch
 				continue
 	// Parts a new item made itself are matched by type and set up as recorded;
@@ -547,8 +602,8 @@ var/global/list/region_travel_generic_defaults = list()
 			qdel(A)
 	var/list/links = R["l"]
 	for(var/key in links)
-		if(!region_travel_generic_link_ok(I, key)) continue
 		var/at = links[key]
+		if(islist(at) ? !region_travel_generic_link_ok(I, key) : !region_travel_generic_pointer_ok(I, key)) continue
 		// A list link only into a list field, a single one only into a link field.
 		if(islist(at) ? !(isnull(I.vars[key]) || islist(I.vars[key])) : !(isnull(I.vars[key]) || isdatum(I.vars[key]))) continue
 		var/value
@@ -560,7 +615,7 @@ var/global/list/region_travel_generic_defaults = list()
 		else
 			value = made[at]
 		try
-			I.vars[key] = value
+			I.set_link_field(key, value)
 		catch
 			continue
 	// As a world load does once an entry's fields are in: the item rebuilds

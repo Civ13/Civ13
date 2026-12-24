@@ -29,11 +29,25 @@ class FactionAwayTravelSource(unittest.TestCase):
 
     def test_a_truck_is_driven_as_a_player_drives_it(self):
         haulage = read('code/modules/agent_control/faction_away_haulage.dm')
-        for shared in ('take_the_wheel(', 'drive_over(', 'hold.attackby(I, H)'):
+        for shared in ('take_the_wheel(', 'drive_over(', 'H.use_by_hand(hold, I)'):
             self.assertIn(shared, haulage)
         for shortcut in ('forceMove(', 'escrow_depart(', 'begin_escrow(', 'ground_edge_cross('):
             self.assertNotIn(shortcut, haulage)
         self.assertIn('answer["away_truck"] = TRUE', read('code/modules/persistence/shard_group.dm'))
+
+    def test_a_ship_is_sailed_as_a_player_sails_her(self):
+        sailing = read('code/modules/agent_control/faction_away_sailing.dm')
+        for shared in ('voyage_plan_start(', 'C.order_dock(Q)', 'S.handle_sail(body, SAIL_FULL)', 'R.do_climb(body)', 'gangplank_refusal()'):
+            self.assertIn(shared, sailing)
+        for shortcut in ('forceMove(', 'set_canvas(', 'sea_cross(', 'escrow_depart(', 'begin_escrow(', 'landfall_at = '):
+            self.assertNotIn(shortcut, sailing)
+        self.assertIn('answer["away_ship"] = TRUE', read('code/modules/persistence/shard_group.dm'))
+
+    def test_a_plane_is_flown_as_a_player_flies_it(self):
+        flying = read('code/modules/agent_control/faction_away_flying.dm')
+        for shortcut in ('forceMove(', 'air_cross(', 'escrow_depart(', 'begin_escrow(', 'flight_height ='):
+            self.assertNotIn(shortcut, flying)
+        self.assertIn('answer["away_plane"] = TRUE', read('code/modules/persistence/shard_group.dm'))
 
     def test_the_trip_is_saved_and_travels(self):
         self.assertIn('/mob/living/human/var/list/away_errand', self.travel)  # saved: not tmp

@@ -286,6 +286,7 @@
 // Called once a door has finished opening.
 /// Hook run after the door opens: lock state, overlays and the closer timer.
 /obj/structure/simple_door/proc/door_opened()
+	outbreak_breach(src)
 	door_lock_opened()
 	update_fitting_overlays()
 	door_schedule_close()
@@ -589,6 +590,8 @@
 /obj/structure/simple_door/proc/door_fitting_attackby(obj/item/W, mob/living/human/user)
 	if (!istype(user))
 		return FALSE
+	if (board_up(src, W, user)) // boards.dm
+		return TRUE
 	if (window_door_attackby(W, user))
 		return TRUE
 	if (lock_attackby(src, W, user))

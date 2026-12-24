@@ -21,7 +21,8 @@ def catalog_text(game):
 
     The game reads it with json_decode, so the layout is free; one entry per line
     lets git merge PRs that add recipes in different places instead of
-    conflicting on a single 4 MB line."""
+    conflicting on a single 4 MB line. Line ends must reach the compiler as LF
+    (.gitattributes): the game takes seconds to read this file with CRLF."""
     def compact(value):
         return json.dumps(value,separators=(',',':'),ensure_ascii=True)
     parts=[]
@@ -33,7 +34,7 @@ def catalog_text(game):
             parts.append(compact(key)+':[\n'+',\n'.join(compact(v) for v in value)+'\n]')
         else:
             parts.append(compact(key)+':'+compact(value))
-    return '{'+',\n'.join(parts)+'}\n'
+    return '{\n'+',\n'.join(parts)+'}\n'
 
 ROOT=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser(description=__doc__)
@@ -543,10 +544,10 @@ for route in data['sources'].get('mechanisms',[]) if isinstance(data['sources'],
         acquisition.setdefault(key,[]).append(entry)
 data['acquisition']=acquisition
 # Lamellar takes any metal lames (armour_parts.dm): the parent type is paid by its three forged kinds.
-acquisition.setdefault('/obj/item/armor_part/lames/metal',[]).append({'name':'Forge bronze, iron or steel lames','file':'code/game/objects/structures/blacksmithing/armour_parts.dm','line':1,'guidance_only':True,'conditions':'Any set of bronze, iron or steel lames from the anvil (armour parts) pays. A laced piece takes the tier of the weakest lames in it.','audit_commit':''})
+acquisition.setdefault('/obj/item/armor_part/lames/metal',[]).append({'name':'Forge bronze, iron or steel lames','file':'code/game/objects/structures/blacksmithing/armour_parts.dm','line':1,'guidance_only':True,'conditions':'Any set of bronze, iron or steel lames from the anvil (armour parts) pays. A laced piece takes the tier of the weakest lames in it.','audit_commit':'current source (regenerated on every build)'})
 # Mail takes any rings and any rivets (armour_parts.dm), riveted by hand with a hammer.
-acquisition.setdefault('/obj/item/armor_part/rings',[]).append({'name':'Forge iron or steel mail rings','file':'code/game/objects/structures/blacksmithing/armour_parts.dm','line':1,'guidance_only':True,'conditions':'Any bundle of iron or steel mail rings from the anvil (armour parts) pays. A mail piece takes the tier of the weakest rings in it.','audit_commit':''})
-acquisition.setdefault('/obj/item/armor_part/rivets',[]).append({'name':'Forge bronze, iron or steel rivets','file':'code/game/objects/structures/blacksmithing/armour_parts.dm','line':1,'guidance_only':True,'conditions':'Any set of bronze, iron or steel rivets from the anvil (armour parts) pays.','audit_commit':''})
+acquisition.setdefault('/obj/item/armor_part/rings',[]).append({'name':'Forge iron or steel mail rings','file':'code/game/objects/structures/blacksmithing/armour_parts.dm','line':1,'guidance_only':True,'conditions':'Any bundle of iron or steel mail rings from the anvil (armour parts) pays. A mail piece takes the tier of the weakest rings in it.','audit_commit':'current source (regenerated on every build)'})
+acquisition.setdefault('/obj/item/armor_part/rivets',[]).append({'name':'Forge bronze, iron or steel rivets','file':'code/game/objects/structures/blacksmithing/armour_parts.dm','line':1,'guidance_only':True,'conditions':'Any set of bronze, iron or steel rivets from the anvil (armour parts) pays.','audit_commit':'current source (regenerated on every build)'})
 for route in tanning_routes + rope_routes + woodworking_routes + dressmaking_routes:
     for resource in route['outputs']:
         acquisition.setdefault(canon(resource),[]).append(route)

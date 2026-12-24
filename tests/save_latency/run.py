@@ -56,9 +56,14 @@ def main():
     for relative in files:
         data = (root / relative).read_bytes()
         if relative.endswith('stubs.dm'):
-            data += b'\n/proc/latency_copy(source, destination)\n\tvar/start = world.timeofday\n\t. = fcopy(source, destination)\n\tworld.log << "IO_METRICS copy=[source] ticks=[(world.timeofday-start+864000)%864000]"\n/proc/latency_flush(savefile/F)\n\tvar/start = world.timeofday\n\tF.Flush()\n\tworld.log << "IO_METRICS flush ticks=[(world.timeofday-start+864000)%864000]"\n'
+            data += b'\n/proc/latency_copy(source, destination)\n\tvar/start = world.timeofday\n\t. = fcopy(source, destination)\n\tworld.log << "IO_METRICS copy=[source] ticks=[(world.timeofday-start+864000)%864000]"\n/proc/latency_flush(savefile/F)\n\tvar/start = world.timeofday\n\tF.Flush()\n\tworld.log << "IO_METRICS flush ticks=[(world.timeofday-start+864000)%864000]"\n/proc/new_scratch_savefile()\n\treturn new /savefile\n'
         if relative.endswith('saving.dm'):
             data = data.replace(b'savefile.Flush()', b'latency_flush(savefile)')
+        if relative.endswith('saving.dm'):
+            # A save nobody watches gives up no ticks; measure one with players connected.
+            watched = b'saving_unattended = persistence_save_unattended()'
+            if data.count(watched) != 1: raise RuntimeError('Unattended save anchor changed')
+            data = data.replace(watched, b'saving_unattended = FALSE')
         if args.negative_control == 'yield' and relative.endswith('saving.dm'):
             source = data.decode()
             source, count = re.subn(r'(?m)^([ \t]*)(?:latency_)?sleep\((?:world.tick_lag|0)\)$',

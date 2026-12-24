@@ -38,6 +38,7 @@ var/datum/fixture_config/config = new
 	var/login_music
 	var/pregame_autostart_cancelled = FALSE
 	var/pregame_timeleft
+	var/skip_pregame_countdown = FALSE
 	var/maytip
 	var/tip
 var/datum/fixture_jobs/job_master = new
@@ -68,6 +69,14 @@ var/datum/fixture_jobs/job_master = new
 /obj/map_metadata/proc/can_start()
 	if(fixture_admission_restore) map_storage.round_restored = TRUE
 	return TRUE
+
+/proc/apply_map_variations()
+	return
+/proc/announce_map_variations()
+	return
+/map_storage/proc/record_authored_map()
+	return
+/datum/job/var/list/allowed_maps
 
 /proc/check_restored_nomad_admission(mob/new_player/fresh)
 	var/datum/job/nomad = job_master.GetJob("Nomad")

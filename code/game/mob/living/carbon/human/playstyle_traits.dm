@@ -73,6 +73,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 	// The birth sign's calling only where no trait already changes this stat (birth_charts.dm).
 	if (. == 1)
 		. *= birth_chart_gain_mult(statname)
+	. *= outbreak_learning(statname) // outbreak/survivor.dm: old trade, books
 	. *= divine_favour_learning_m() // divine_favour.dm
 	. *= offering_learning_m() // faith_offering.dm: Offering rank
 

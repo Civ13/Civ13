@@ -35,6 +35,20 @@
 	var/window = opts["window"]
 	return istext(window) && length(window) ? copytext(window, 1, 65) : "browser"
 
+/// Returns html without its scripts and styles.
+/proc/agent_page_content(html)
+	var/static/regex/scripts = regex(@"<script\b[\s\S]*?</script>", "gi")
+	var/static/regex/styles = regex(@"<style\b[\s\S]*?</style>", "gi")
+	return styles.Replace(scripts.Replace("[html]", ""), "")
+
+/// Returns the plain text of a page. Block tags become line breaks, which keeps its rows apart.
+/proc/agent_page_text(html)
+	var/static/regex/breaks = regex(@"<(br|/p|/tr|/li|/h\d|/div|hr)\b[^>]*>", "gi")
+	var/static/regex/tags = regex(@"<[^>]*>", "g")
+	var/static/regex/blank_lines = regex(@"\n\s*\n+", "g")
+	var/text = html_decode(tags.Replace(breaks.Replace(agent_page_content(html), "\n"), ""))
+	return trim(blank_lines.Replace(text, "\n"))
+
 /// Records html shown to this agent character in the window named in options, or forgets the window when html is null.
 /datum/agent_character/proc/note_window(html, options)
 	var/window = agent_window_name(options)
@@ -43,9 +57,7 @@
 		return
 	if (!istext(html))
 		html = "[html]"
-	var/static/regex/scripts = regex(@"<script\b[\s\S]*?</script>", "gi")
-	var/static/regex/styles = regex(@"<style\b[\s\S]*?</style>", "gi")
-	html = styles.Replace(scripts.Replace(html, ""), "")
+	html = agent_page_content(html)
 	var/static/regex/title_rx = regex(@"<title>([\s\S]*?)</title>", "i")
 	var/title = title_rx.Find(html) ? trim(agent_plain_text(title_rx.group[1])) : window
 	var/list/links = list()
@@ -60,12 +72,7 @@
 		if (!length(label))
 			label = "link"
 		links += list(list("link" = links.len + 1, "label" = copytext(label, 1, 81), "href" = href))
-	// Block tags become line breaks so the plain text keeps its rows apart.
-	var/static/regex/breaks = regex(@"<(br|/p|/tr|/li|/h\d|/div|hr)\b[^>]*>", "gi")
-	var/static/regex/tags = regex(@"<[^>]*>", "g")
-	var/text = html_decode(tags.Replace(breaks.Replace(html, "\n"), ""))
-	var/static/regex/blank_lines = regex(@"\n\s*\n+", "g")
-	text = trim(blank_lines.Replace(text, "\n"))
+	var/text = agent_page_text(html)
 	if (length(text) > AGENT_WINDOW_TEXT)
 		text = copytext(text, 1, AGENT_WINDOW_TEXT + 1)
 	window_serial++

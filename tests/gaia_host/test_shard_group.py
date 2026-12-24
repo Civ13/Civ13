@@ -5761,7 +5761,7 @@ class DiscordAppTests(unittest.TestCase):
         self.assertTrue(self.load()['discord_play_agent'])
         self.group['discord_play_agent'] = False
         self.assertFalse(self.load()['discord_play_agent'], 'the group file still decides')
-        for bad in ('yes', {}, {'config': ''}, {'config': 'a.json', 'node': ''}):
+        for bad in ('yes', {}, {'config': ''}, {'config': 'a.json', 'node': ''}, {'config': 'a.json', 'hotel': 'nowhere'}):
             self.group['discord_activity'] = bad
             with self.assertRaisesRegex(ValueError, 'discord_activity'):
                 self.load()
@@ -5796,6 +5796,26 @@ class DiscordAppTests(unittest.TestCase):
         self.assertEqual(1, len(self.started), 'never two at once')
         self.assertTrue(shard_group.ensure_discord_app(group, self.start, kill=self.kill))
         self.assertEqual([901], [pid for pid, _ in self.killed])
+        self.assertFalse(shard_group.ensure_discord_app(group, self.start, kill=self.kill))
+
+    def test_the_hotel_opens_in_the_one_region_named_for_it(self):
+        self.group['regions'].append({'id': 'p' * 25, 'name': 'Long', 'kind': 'SURFACE', 'port': 1724, 'map': 'maps/b.dmm'})
+        self.group['discord_activity']['hotel'] = 'p' * 25
+        with self.assertRaisesRegex(ValueError, 'at most 24'):
+            self.load()  # the page would refuse it, and be gone
+        del self.group['discord_activity']['hotel'], self.group['regions'][-1]
+        self.group['regions'].append({'id': 'practice', 'name': 'Practice', 'kind': 'TUTORIAL', 'port': 1722, 'map': 'maps/b.dmm'})
+        without = self.load()
+        shard_group.ensure_discord_app(without, self.start)
+        self.group['discord_activity']['hotel'] = 'practice'
+        group, scopes = self.load(), {}
+        for region in ('gaia', 'practice'):
+            path = shard_group.region_dir(group, region)
+            shard_group.write_operator_agent(group, path)
+            scopes[region] = (path / 'config' / 'agent-control.txt').read_text().splitlines()[-1].split()[-1]
+        self.assertEqual({'gaia': 'discord_watch,discord_plan,discord_play', 'practice': 'discord_watch,discord_plan,discord_play,hotel'}, scopes)
+        self.assertTrue(shard_group.ensure_discord_app(group, self.start, kill=self.kill), 'the page is started again for it')
+        self.assertEqual(['--hotel', 'practice'], self.started[-1][0][-2:])
         self.assertFalse(shard_group.ensure_discord_app(group, self.start, kill=self.kill))
 
     def test_a_missing_file_keeps_the_running_page_and_the_other_helpers(self):
@@ -6858,7 +6878,7 @@ class StationBesideTests(unittest.TestCase):
         return self.write_group()
 
     def add(self, group=None, **kwargs):
-        return shard_group.add_station(group or shard_group.load_group(self.path), platform=self.machine, **kwargs)
+        return shard_group.add_beside(group or shard_group.load_group(self.path), 'station', platform=self.machine, **kwargs)
 
     def raw(self, name='group.json'):
         return json.loads((self.base / name).read_text())
@@ -6951,7 +6971,7 @@ class StationBesideTests(unittest.TestCase):
         overlay = self.base / 'overlay'
         (overlay / 'config').mkdir(parents=True)
         self.live(overlay=str(overlay))
-        planned = lambda: shard_group.plan_station(shard_group.load_group(self.path), self.base / 'station.json', None, self.machine)
+        planned = lambda: shard_group.plan_beside(shard_group.load_group(self.path), 'station', self.base / 'station.json', None, self.machine)
         self.assertEqual(str(overlay), planned()[0]['overlay'])
         self.assertEqual([], planned()[1])
         (overlay / 'config' / 'config.local.txt').write_text('WEBHOOK_KEY secret\n')
@@ -7020,6 +7040,121 @@ class StationBesideTests(unittest.TestCase):
                 self.live(also_serve=bad)
         with self.assertRaisesRegex(ValueError, 'served_by must be'):
             self.live(also_serve=[], served_by='group.json')
+
+
+class OutbreakBesideTests(StationBesideTests):
+    """The Outbreak county as a second group of one host (add-outbreak). Its world writes its own
+    records, so its group does not save; everything the station's tests ask of the host holds too."""
+    # The station's own tests run once, in StationBesideTests.
+    locals().update({name: None for name in dir(StationBesideTests) if name.startswith('test_')})
+
+    def setUp(self):
+        super().setUp()
+        run = self.machine.run
+
+        def with_its_map(argv, cwd=None, timeout=1800, low_priority=False):
+            answer = run(argv, cwd, timeout, low_priority)
+            if argv[1:3] == ['worktree', 'add']:
+                for name, text in (('maps/outbreak/outbreak.dmm', '"a" = (/turf,/area)\n'), ('config/config.txt', 'ALLOWED_GAMEMODES ALL\n')):
+                    (Path(argv[4]) / name).parent.mkdir(parents=True, exist_ok=True)
+                    (Path(argv[4]) / name).write_text(text)
+            return answer
+        self.machine.run = with_its_map
+
+    def add_outbreak(self, **kwargs):
+        return shard_group.add_beside(shard_group.load_group(self.path), 'outbreak', platform=self.machine, **kwargs)
+
+    def test_a_group_that_does_not_save_and_leaves_the_records_to_the_world(self):
+        self.live(maintenance={'time': '23:30', 'warning_minutes': 5}, update_quiet_minutes=20)
+        plan = self.add_outbreak()['plan']
+        self.assertEqual(('outbreak', 'Outbreak', 1921, False, []),
+                         (plan['region'], plan['name'], plan['port'], plan['already'], plan['problems']))
+        self.assertIn('writes down what changes', plan['steps'][0])
+        self.assertIn('2.5 GB', plan['warnings'][-1])
+        self.assertTrue(self.add_outbreak(apply=True)['accepted'])
+        outbreak = self.raw('outbreak.json')
+        self.assertEqual(('outbreak', False, 0, True, 20), tuple(outbreak[key] for key in ('group', 'persistent', 'save_minutes', 'live', 'update_quiet_minutes')))
+        self.assertNotIn('maintenance', outbreak, 'daily maintenance is for groups that save')
+        self.assertEqual([{'id': 'outbreak', 'name': 'Outbreak', 'kind': 'OUTBREAK', 'port': 1921, 'standby_port': 1931,
+                           'map': 'maps/outbreak/outbreak.dmm', 'public': True,
+                           'overlay': (self.base / 'overlay' / 'outbreak').as_posix()}], outbreak['regions'])
+        self.assertTrue(shard_group.load_group(self.base / 'outbreak.json')['update_when_empty'])
+
+    def test_both_servers_beside_one_main_world(self):
+        self.live()
+        self.add(apply=True)
+        self.assertTrue(self.add_outbreak(apply=True)['accepted'])
+        self.assertEqual([(self.base / name).as_posix() for name in ('station.json', 'outbreak.json')], self.raw()['also_serve'])
+        hosts, supervisors, _watches = shard_group.gaia_host.group_hosts([str(self.path)])
+        self.assertEqual(([1714, 1721, 1901, 1921], 3), (sorted(h.config['port'] for h in hosts), len(supervisors)))
+        self.assertTrue(self.add(apply=True)['plan']['already'])
+        self.assertTrue(self.add_outbreak(apply=True)['plan']['already'])
+        with self.assertRaisesRegex(shard_group.Refused, 'on the main group'):
+            shard_group.add_beside(shard_group.load_group(self.base / 'outbreak.json'), 'station', platform=self.machine)
+
+    def test_an_outbreak_group_neither_saves_nor_has_neighbours(self):
+        self.live()
+        self.add_outbreak(apply=True)
+        for change in ({'persistent': True}, {'regions': self.raw('outbreak.json')['regions'] + [
+                {'id': 'far', 'name': 'Far', 'kind': 'SURFACE', 'port': 1950, 'map': 'maps/small/tiny.dmm'}]}):
+            with self.subTest(change=sorted(change)), self.assertRaisesRegex(ValueError, 'runs alone'):
+                shard_group.check_group(dict(self.raw('outbreak.json'), **change), self.base / 'outbreak.json')
+
+    def running(self):
+        """The set-up Outbreak server's host, up on its first build with a newer one staged beside it."""
+        self.live()
+        self.add_outbreak(apply=True)
+        group = shard_group.load_group(self.base / 'outbreak.json')
+        (_region, host), = shard_group.hosts(group, platform=self.machine)
+        host.log = lambda values: None
+        stamp_build(host, REVISION)
+        (host.repo / 'config' / 'lifecycle-token.txt').write_text('3' * 32)
+        (host.repo / 'map_saves' / 'outbreak').mkdir()
+        (host.repo / 'map_saves' / 'outbreak' / 'world.json').write_text('{"v": 1}')
+        self.machine.revision = NEWER
+        self.machine.up = {1921}
+        self.machine.pids_by_port = {1921: 77}
+        self.state, self.clients, self.asked = 'kept', 0, []
+
+        def query(port, token, action='status', operation=None, session=None, extra=None):
+            if action == 'write_records':
+                self.asked.append(extra)
+                self.state = 'written'
+            return {'ok': True, 'ready': True, 'busy': False, 'session': 'b' * 32, 'clients': self.clients, 'operation': operation,
+                    'persistence_mode': 0, 'own_records': self.state}
+        self.machine.query = query
+        start = self.machine.start_task
+
+        def start_task(name, dmb='region.dmb'):
+            self.machine.up.add(1921)
+            return start(name, dmb)
+        self.machine.start_task = start_task
+        return host
+
+    def test_an_empty_county_restarts_onto_an_update_after_writing_itself_down(self):
+        host = self.running()
+        self.assertFalse(host.may_sleep())
+        stage_now(host)
+        self.clients = 1
+        host.watch_step(None)
+        self.assertFalse([argv for argv in self.machine.detached if argv[-2] == 'restart'], 'not while somebody plays')
+        self.clients = 0
+        host.watch_step(None)
+        self.assertEqual('restart', self.machine.detached[-1][-2])
+        host.work('restart', self.machine.detached[-1][-1])
+        state = host.read_state()
+        self.assertEqual(('done', None), (state['phase'], state.get('error')))
+        self.assertEqual(NEWER, host.built_revision())
+        self.assertEqual([{'warn': '0'}], self.asked)
+        self.assertEqual(1, len(list((host.state_dir / 'backups').glob('*/outbreak/world.json'))))
+        self.assertEqual(['ALLOWED_GAMEMODES ALL', 'SKIP_PERSISTENCE_SAVING'], (host.repo / 'config' / 'config.txt').read_text().splitlines()[-2:])
+
+    def test_a_handover_is_a_restart_in_place(self):
+        host = self.running()
+        stage_now(host)
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(('done', NEWER), (host.read_state()['phase'], host.built_revision()))
+        self.assertFalse([argv for argv, _ in self.machine.calls if argv[0] == 'standby'], 'two worlds never write the same records')
 
 
 def gaia_host_module():

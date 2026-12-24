@@ -27,6 +27,7 @@ class FactionPlansSource(unittest.TestCase):
         board = read('code/game/objects/structures/noticeboard.dm')
         forms = proc(read('code/game/mob/groups/faction_orders.dm'), 'proc/faction_order_forms')
         forms += proc(read('code/game/mob/groups/faction_runways.dm'), 'proc/faction_runway_form')
+        forms += proc(read('code/game/mob/groups/faction_rovers.dm'), 'proc/faction_rover_form')
         sent = set(re.findall(r'"(plan_\w+)"', proc(self.plans, 'proc/plans_panel') + forms))
         self.assertEqual(sent, set(re.findall(r'"(plan_\w+)"', proc(board, 'noticeboard/ui_actions'))))
         handled = set(re.findall(r'"(plan_\w+)"', proc(self.plans, 'proc/plans_act')))

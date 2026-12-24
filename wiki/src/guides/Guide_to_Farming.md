@@ -31,6 +31,16 @@ Forests and riverbanks hold wild food you can pick by hand. Click a patch with *
 
 Fire morels come up only after a grass fire, some time after the ground has burned, and they do not grow back once picked. Always roast them before eating.
 
+### Searching as you walk
+
+On maps with foraging, **Search As You Walk** in the **Crafting** tab keeps you looking around while you go about your day. Use it again to stop.
+
+- Stones, sticks, wild seeds and mushrooms near you show up with a bright edge. Only you see them. Click one beside you to pick it up.
+- You see things about three tiles away at first. **Farming** or **Hunting** skill raises that to as much as eleven.
+- Darkness, storms and running make you miss things.
+- **Forage nearby** lists the kinds of finds. Pick one there to spot it from further away and other things from less far.
+- Finds lie elsewhere every few hours. Each patch of ground still holds only a few, shared by everybody, so search where nobody has been.
+
 ### Forests
 
 Trees grow close together in forests and stand far apart in open country. Over time ferns, tall grass, bushes and wild forage fill the open ground between trees in a forest, out of sight of players and away from settlements. A tree only blocks you at its trunk, and walking straight into a trunk slides you around it.
@@ -379,6 +389,17 @@ Powered hydroponics trays grow vegetables and wheat indoors, all year round.
 5. Connect a cable carrying 5 kW of power.
 
 A crop grows through six cycles. Each cycle takes a minute of power, 2 units of water and 1 unit of nutrient, so a crop needs about two composts. Without power, water or nutrient the crop pauses and keeps its progress, but **tomatoes and beans** die if they go about ten minutes without water. Examine the tray to see its reservoir and progress. Harvest a ready crop by hand; clear a dead one with a knife, hatchet or scythe. A tray outdoors with no roof loses its crop to snowstorms and sandstorms like a field.
+
+### Planter boxes
+
+A planter box grows vegetables where there is no soil, such as a roof, a balcony or a paved yard. It needs no power.
+
+1. Craft it from 6 wood.
+2. Dig two piles of dirt with a shovel and use them on the box.
+3. Plant potato, carrot, cabbage, tomato, bean, turnip, corn, pumpkin or wheat seeds.
+4. Water it from any open container. Rain fills it by itself. Compost dissolved in it makes crops grow twice as fast.
+
+It needs the open sky or a glass roof over it. Tomatoes, corn, wheat and pumpkins stop growing in the cold months unless there is glass over them. A ripe crop is picked and cleared as in a hydroponics tray.
 
 ## Herbs and teas
 

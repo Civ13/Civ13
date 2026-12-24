@@ -319,7 +319,7 @@
 // track: engines and full consists cannot route through a lift shaft.
 /// Returns TRUE if a hand-pushed cart may use this lift's deck rail.
 /obj/structure/lift_platform/proc/freight_rail_ready()
-	return carries_heavy && !moving && !QDELETED(src)
+	return carries_heavy && !in_motion() && !QDELETED(src)
 
 /// Returns why this mining cart cannot ride a lift, or null.
 /obj/structure/trains/storage/miningcart/proc/freight_lift_refusal()
@@ -493,7 +493,7 @@
 
 /// Winds the same platform to a shared stop, rechecking the shaft after the wait.
 /obj/structure/lift_platform/proc/freight_storey_travel(mob/living/user, floor)
-	if (moving || QDELETED(user) || !freight_operator(user) || !(floor in freight_stops()) || load_refusal() || persistence_save_in_progress)
+	if (in_motion() || QDELETED(user) || !freight_operator(user) || !(floor in freight_stops()) || load_refusal() || persistence_save_in_progress)
 		return FALSE
 	var/turf/start = get_turf(src)
 	var/from = storey_fitting
@@ -604,7 +604,7 @@
 // Rides to level z, worked by user (the rider, or whoever called it).
 /// Starts a trip of the platform to level z for user. Returns FALSE if it cannot go.
 /obj/structure/lift_platform/proc/travel(mob/living/user, z, rider = TRUE)
-	if (moving || storey_fitting || !z || z == src.z || (rider && !freight_operator(user)))
+	if (in_motion() || storey_fitting || !z || z == src.z || (rider && !freight_operator(user)))
 		return FALSE
 	var/list/levels = shaft_levels()
 	if (!(z in levels))
@@ -659,7 +659,7 @@
 	if (!freight_operator(user))
 		to_chat(user, SPAN_NOTICE("Stand on \the [src] to ride it, or beside a loaded freight car."))
 		return
-	if (moving)
+	if (in_motion())
 		return
 	var/list/levels = storey_fitting ? list() : shaft_levels()
 	var/list/freight = freight_stops()

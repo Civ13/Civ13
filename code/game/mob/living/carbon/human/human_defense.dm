@@ -153,6 +153,8 @@ bullet_act
 	var/mob/living/human/last_harmed = null
 
 /mob/living/human/bullet_act(var/obj/item/projectile/P, var/def_zone)
+	if (outbreak_truce(P?.firer, src))
+		return FALSE
 	if (P.damage == 0 && !istype(P, /obj/item/projectile/magic))
 		return // fix for strange bug, but allow magic projectiles
 	if (!P.death_weakened && death_weakness_scale(P.firer, src) != 1)

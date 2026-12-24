@@ -283,6 +283,7 @@ WIKI_GUIDES = {
     'gamemodes/Deep_Crew.md': 'deep crew submarine sub mode outpost mission board reactor sonar crew',
     'gamemodes/Station_Crew.md': 'station crew space station shift department head post badge headset traitor escape shuttle recall alert level captain messenger manifest',
     'gamemodes/Station_Crew_Threats.md': 'station crew traitor raider raiders boarding operative operatives scuttling charge arming key wizard spell spells spellbook safe combination stethoscope antagonist',
+    'gamemodes/Outbreak.md': 'outbreak zombie zombies undead walkers survivor sheet occupation traits bite bitten infected infection safehouse boards horde county',
     'maps/Backrooms.md': 'backrooms liminal facility listener attendant guest marker service panel escape pool hall car park birthday party team scattered round type vote dead play as creature come back',
     'regions/Europe.md': 'europe european land region continent climate resources coal calamine',
     'regions/Africa.md': 'africa african land region continent climate resources desert savanna',

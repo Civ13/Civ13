@@ -638,6 +638,8 @@
 	for (var/atom/movable/A in T) // any storey
 		if (A.loc != T)
 			continue
+		if (istype(A, /obj/roof/canopy))
+			continue // a cloth on poles, drawn by the canopy itself
 		if (istype(A, /obj/roof))
 			roof = A
 			continue

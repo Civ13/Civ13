@@ -20,11 +20,12 @@
 #define CHANNEL_SHOAL 25      // Most tiles from the front mark to where she can first lie.
 #define CHANNEL_RUN 36        // Most tiles of the line she sails in on.
 #define CHANNEL_SHORT 8       // Fewer tiles than this is no run in.
+#define CHANNEL_SPARE 4       // Tiles beyond her turn in from which the marks must still show.
 #define CHANNEL_KEPT 100      // Deciseconds a channel's measure for a hull is kept.
 #define CHANNEL_ON 1.5        // Tiles off the line that count as on it.
 #define CHANNEL_ALONG 30      // Degrees off the line's own heading that count as along it.
 #define CHANNEL_OFF 4         // Tiles off the line, once on it, that send her round again.
-#define CHANNEL_LATE 0.6      // Share of the run by which she must have been on the line.
+#define CHANNEL_LATE 0.7      // Share of the run by which she must have been on the line.
 #define CHANNEL_RETRIES 2     // Times she goes round again.
 #define CHANNEL_LOOK 20       // Deciseconds between looks for the marks.
 #define CHANNEL_LOST 120      // Deciseconds without the marks before she stops.
@@ -66,12 +67,18 @@
 /datum/sea_passage/proc/heading_now()
 	return craft ? craft.course_angle() : frame_ship.steer_angle()
 
-/// Returns TRUE when both marks of line L are made out from where she lies.
-/datum/sea_passage/proc/marks_show(datum/leading_line/L)
-	var/turf/at = start_turf()
-	var/aloft = craft ? craft.aloft_reach() : 0
+/// Returns TRUE when both marks of line L are made out from where she lies, or would be from the tile at.
+/datum/sea_passage/proc/marks_show(datum/leading_line/L, turf/at = null)
+	at = at || start_turf()
+	var/datum/craft/her = papers()
+	var/aloft = her ? her.aloft_reach() : 0
 	var/finder = (L.front.lead_by_radio() || L.rear.lead_by_radio()) && sea_direction_finder_on(decks())
 	return leading_mark_shows(L.front, at, aloft, finder) && leading_mark_shows(L.rear, at, aloft, finder)
+
+/// Returns TRUE when a hull with her middle on T has room to turn short of the edge of the land.
+/datum/sea_passage/proc/channel_off_edge(turf/T)
+	var/room = clearance + 1
+	return T.x > room && T.y > room && T.x <= world.maxx - room && T.y <= world.maxy - room
 
 /// Measures line L for a hull her size. Returns list(its seaward end, where she stops), or why she cannot come in by it.
 /datum/sea_passage/proc/channel_measure(datum/leading_line/L)
@@ -84,13 +91,15 @@
 	if (!first)
 		return "there is no water for her within [CHANNEL_SHOAL] tiles of the front mark"
 	var/last = first
-	while (last - first < CHANNEL_RUN && fits(L.out(last + 1), cache))
+	while (last - first < CHANNEL_RUN && fits(L.out(last + 1), cache) && channel_off_edge(L.out(last + 1)))
 		last++
-	// A tiller may stand right aft: keep her bow off the shoal too.
-	if (craft)
-		first += clearance
 	if (last - first < CHANNEL_SHORT)
 		return "the channel is too short or too narrow for her"
+	// She turns in no farther out than both marks are made out from, with some tiles to spare for her turn.
+	while (last - first >= CHANNEL_SHORT && !marks_show(L, L.out(last + CHANNEL_SPARE) || L.out(last)))
+		last--
+	if (last - first < CHANNEL_SHORT)
+		return "its two marks cannot both be made out from far enough off now"
 	return list(L.out(last), L.out(first))
 
 /// Returns TRUE when she can lie a course in along L with the wind as it stands.
@@ -113,7 +122,7 @@
 /proc/channels_for(datum/craft/C, obj/structure/vehicleparts/axis/ship/S)
 	var/list/channels = list()
 	. = channels
-	var/turf/here = C ? C.centre() : get_turf(S)
+	var/turf/here = C ? C.centre() : S.ship_middle()
 	if (!here || !length(leading_marks))
 		return
 	var/datum/sea_passage/gauge = channel_gauge(C, S)
@@ -203,6 +212,7 @@
 		P.channel_out = start
 		P.channel_in = end
 		P.anchor_at_end = TRUE
+		P.channel_line_up()
 		return null
 	return "No channel of that name is on the chart."
 
@@ -243,6 +253,33 @@
 		return TRUE
 	return channel_round_again()
 
+// Coming about for the run in swings a hull's middle off to one side
+// (steer_middle()), and there is no more of the run than she needs. So she
+// makes for a place that much to the other side, where the water allows it.
+/// Moves the turning point at the seaward end of the channel so that a hull comes out of the turn on its line.
+/datum/sea_passage/proc/channel_line_up()
+	var/datum/craft_body/built/B = craft ? craft.body : null
+	if (!istype(B) || length(goals) != 2 || length(goal_points) != 2 || length(points) < 2)
+		return
+	var/at = points.Find(goal_points[1])
+	var/turf/before = at > 1 ? points[at - 1] : leg_from
+	var/turf/T = points[at]
+	if (!before || before == T || at == points.len)
+		return
+	var/way_in = steer_spot_bearing(T, points[at + 1])
+	var/lie = steer_lie(B.dir, steer_spot_bearing(before, T))
+	var/list/was = B.middle_off(lie)
+	var/list/now = B.middle_off(steer_lie(lie, way_in))
+	// How far to starboard of the line the turn leaves her.
+	var/off = (now[1] - was[1]) * cos(way_in) - (now[2] - was[2]) * sin(way_in)
+	var/turf/onto = locate(round(T.x - off * cos(way_in), 1), round(T.y + off * sin(way_in), 1), T.z)
+	var/list/cache = list()
+	if (!onto || onto == T || !line_fits(before, onto, cache) || !line_fits(onto, T, cache))
+		return
+	points[at] = onto
+	goal_points[1] = onto
+	aim()
+
 /// Takes her back out to come in again. Returns FALSE when that ended the passage.
 /datum/sea_passage/proc/channel_round_again()
 	channel_tries++
@@ -262,6 +299,7 @@
 	if (!replot())
 		channel_stop("No clear way back out of [channel] is seen")
 		return FALSE
+	channel_line_up()
 	tell(SPAN_NOTICE("She is off the line: the helm takes her out to come in again."))
 	return TRUE
 
@@ -276,16 +314,23 @@
 	else if (S)
 		S.passage_stop(TRUE)
 
-/// Has hull C make for the nearest berth that takes her. Returns the berth, or null when she must anchor.
+/// Has hull C make for the nearest berth that takes her and has clear water beside it. Returns the berth, or null when she must anchor.
 /proc/channel_berth(datum/craft/C)
 	var/turf/here = C.centre()
-	var/obj/structure/berth/quay/best = null
+	if (!here)
+		return null
+	var/list/near = list()
 	for (var/obj/structure/berth/quay/Q in sea_harbours)
-		if (!here || Q.z != here.z || !Q.takes_ships || Q.refusal(C) || !sea_same_waters(here, get_turf(Q)))
+		if (Q.z != here.z || !Q.takes_ships || Q.refusal(C) || !sea_same_waters(here, get_turf(Q)))
 			continue
-		if (!best || get_dist(here, Q) < get_dist(here, best))
-			best = Q
-	return best && C.order_dock(best) ? best : null
+		var/at = 1
+		while (at <= near.len && get_dist(here, near[at]) <= get_dist(here, Q))
+			at++
+		near.Insert(at, Q)
+	for (var/obj/structure/berth/quay/Q in near)
+		if (C.order_dock(Q))
+			return Q
+	return null
 
 // ---- Slowing and stopping --------------------------------------------------------------
 
@@ -300,7 +345,7 @@
 
 /// Rings an engine driven ship down to slow. Under sail the wind sets her pace.
 /obj/structure/vehicleparts/axis/ship/proc/passage_ease()
-	if (engine && currentspeed > 1)
+	if (!stops_by_anchor() && currentspeed > 1)
 		currentspeed = 1
 		vehicle_m_delay = get_speed()
 
@@ -309,7 +354,7 @@
 	if (engine)
 		currentspeed = 0
 	moving = FALSE
-	if (drop_anchor || !engine)
+	if (drop_anchor || stops_by_anchor())
 		anchor = TRUE
 		visible_message("<b>[src]</b>'s anchor is dropped!")
 	stopmovementloop()
@@ -359,6 +404,7 @@
 #undef CHANNEL_SHOAL
 #undef CHANNEL_RUN
 #undef CHANNEL_SHORT
+#undef CHANNEL_SPARE
 #undef CHANNEL_KEPT
 #undef CHANNEL_ON
 #undef CHANNEL_ALONG

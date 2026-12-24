@@ -59,7 +59,7 @@ var/global/datum/shard_group/shard_group = new
 	return TRUE
 
 /datum/shard_group/kind_valid(kind)
-	return kind in list("SURFACE", "OCEANIC", "UNDERGROUND", "RAILYARD", "RAID", "ORBIT", "OTHER", "BARRACKS", "BATTLE", "EVENT", "TUTORIAL", "EXPEDITION", "GATEWAY", "STATION")
+	return kind in list("SURFACE", "OCEANIC", "UNDERGROUND", "RAILYARD", "RAID", "ORBIT", "OTHER", "BARRACKS", "BATTLE", "EVENT", "TUTORIAL", "EXPEDITION", "GATEWAY", "STATION", "OUTBREAK", "ROUNDS")
 
 /datum/shard_group/configure_game(list/settings, list/self)
 	save_minutes = 0
@@ -112,7 +112,7 @@ var/global/datum/shard_group/shard_group = new
 
 // Whatever answered on the old port was another world: what it could take no longer holds.
 /datum/shard_group/forget_game(id, list/peer)
-	for(var/field in list("birth_chart_records", "immunization_records", "skill_mastery_records", "stamina_effort_records", "airship_voyages", "sea_berth_passage", "pigeon_post", "away_travel", "away_truck", "vehicle_lock_handoffs"))
+	for(var/field in list("birth_chart_records", "immunization_records", "skill_mastery_records", "stamina_effort_records", "airship_voyages", "sea_berth_passage", "pigeon_post", "away_travel", "away_truck", "away_ship", "away_plane", "vehicle_lock_handoffs"))
 		peer[field] = FALSE
 
 // The world CivilizationBot watches: it posts other regions' OOC and admin
@@ -150,6 +150,8 @@ var/global/datum/shard_group/shard_group = new
 	answer["pigeon_post"] = TRUE
 	answer["away_travel"] = TRUE
 	answer["away_truck"] = TRUE
+	answer["away_ship"] = TRUE
+	answer["away_plane"] = TRUE
 	answer["vehicle_lock_handoffs"] = save_minutes > 0 && !reset_minutes
 	// Nothing can arrive while the agent here is on hold (transfer_bridge.dm).
 	if(transfer_bridge && transfer_bridge.held())
@@ -190,6 +192,8 @@ var/global/datum/shard_group/shard_group = new
 	peer["pigeon_post"] = (reply["pigeon_post"] == TRUE)
 	peer["away_travel"] = (reply["away_travel"] == TRUE)
 	peer["away_truck"] = (reply["away_truck"] == TRUE)
+	peer["away_ship"] = (reply["away_ship"] == TRUE)
+	peer["away_plane"] = (reply["away_plane"] == TRUE)
 	peer["vehicle_lock_handoffs"] = (reply["vehicle_lock_handoffs"] == TRUE)
 	peer["free_berths"] = isnum(reply["free_berths"]) ? reply["free_berths"] : null
 	peer["free_planes"] = isnum(reply["free_planes"]) ? reply["free_planes"] : null
@@ -234,11 +238,12 @@ var/global/datum/shard_group/shard_group = new
 // for an admin rather than starting a fresh round over it.
 /datum/shard_group/proc/autostarts_round()
 	// A TDM battle world waits for players like any TDM server; the barracks
-	// (tdm_barracks) is always playing, mainland or not, and so is a station
-	// that is a game of its own (station_persistence).
+	// (tdm_barracks) is always playing, mainland or not, and so are a station
+	// that is a game of its own (station_persistence) and an Outbreak county.
+	// A server of rounds (round_server_active) is its group's mainland and has the ordinary lobby.
 	if(enabled && kind == "BATTLE")
 		return FALSE
-	if(!enabled || !region || (region == mainland && !(kind in list("BARRACKS", "STATION"))))
+	if(!enabled || !region || (region == mainland && !(kind in list("BARRACKS", "STATION", "OUTBREAK"))))
 		return FALSE
 	if(persistence_restart.startup_hold || map_storage.round_restored)
 		return FALSE
@@ -246,6 +251,11 @@ var/global/datum/shard_group/shard_group = new
 		log_game("Region group: a save is present but was not restored, so the round waits for an admin.")
 		return FALSE
 	return TRUE
+
+/// Returns TRUE in a world that plays its one map round after round (region kind ROUNDS, such as a
+/// Deep Crew server): no map vote ends its rounds, and it restarts onto the map it has.
+/proc/round_server_active()
+	return shard_group && shard_group.enabled && shard_group.kind == "ROUNDS"
 
 // Called by the lobby once any restart load has finished. Waits for world
 // setup, then lets the round start on the ordinary countdown as if an admin
@@ -260,7 +270,7 @@ var/global/datum/shard_group/shard_group = new
 		return FALSE
 	T.admin_started = TRUE
 	// The Barracks is an always-on lobby: no pregame countdown.
-	if(shard_group.kind in list("BARRACKS", "TUTORIAL", "GATEWAY", "STATION"))
+	if(shard_group.kind in list("BARRACKS", "TUTORIAL", "GATEWAY", "STATION", "OUTBREAK"))
 		T.skip_pregame_countdown = TRUE
 	log_game("Region group: [shard_group.region] starts its round on its own.")
 	return TRUE
@@ -406,6 +416,8 @@ var/global/datum/shard_group/shard_group = new
 		if("TUTORIAL") return "practice rooms"
 		if("GATEWAY") return "gateway"
 		if("STATION") return "station"
+		if("OUTBREAK") return "county"
+		if("ROUNDS") return "rounds"
 		if("EXPEDITION") return "land across the sea"
 	// Mars and the Moon are OTHER regions with a surveyed surface (space/survey.dm).
 	if(kind == "OTHER" && survey_region_ok(id) && get_space_survey_map(id))

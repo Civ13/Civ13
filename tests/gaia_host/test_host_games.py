@@ -1,0 +1,448 @@
+"""The launcher's Games tab, host side (scripts/shard-group/host_games.py): what each game beside the
+main world is doing, and switching one on and off. A fake machine; no BYOND, Git or network."""
+import importlib.util
+import json
+from pathlib import Path
+import re
+import sys
+import unittest
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[2]
+SPEC = importlib.util.spec_from_file_location('test_shard_group_base', ROOT / 'tests/gaia_host/test_shard_group.py')
+base = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(base)
+shard_group, REVISION = base.shard_group, base.REVISION
+host_games, Refused = shard_group.host_games, shard_group.Refused
+
+SERVERS = [game for game in host_games.GAMES if game != 'hotel']
+
+
+class HostGamesTests(unittest.TestCase):
+    setUp0, tearDown, write_group = base.ShardGroupTests.setUp, base.ShardGroupTests.tearDown, base.ShardGroupTests.write_group
+    live, raw = base.StationBesideTests.live, base.StationBesideTests.raw
+
+    def setUp(self):
+        self.setUp0()
+        run = self.machine.run
+        self.cloned = []
+
+        def with_files(argv, cwd=None, timeout=1800, low_priority=False):
+            if argv[1] == 'clone':
+                self.cloned.append(argv[2:])
+                (Path(argv[3]) / '.git').mkdir(parents=True)
+                return 0, ''
+            answer = run(argv, cwd, timeout, low_priority)
+            if argv[1:3] == ['worktree', 'add']:
+                for name, text in (('cfg/config.txt', 'SERVERNAME Pocket Stronghold 13\n'), ('config/config.txt', 'ALLOWED_GAMEMODES ALL\n'),
+                                   ('maps/EFT/deep_crew.dmm', '"a" = (/turf,/area)\n')):
+                    (Path(argv[4]) / name).parent.mkdir(parents=True, exist_ok=True)
+                    (Path(argv[4]) / name).write_text(text)
+            return answer
+        self.machine.run = with_files
+        self.machine.query = lambda port, token, action='status', *rest, **more: {
+            'ok': True, 'ready': True, 'busy': False, 'session': 'b' * 32, 'persistence_mode': 0, 'clients': self.players.get(port, 0)}
+        self.players = {}
+        view = mock.patch.object(shard_group, 'region_status', self.region_status)
+        view.start()
+        self.addCleanup(view.stop)
+
+    def region_status(self, group, region, host, view=None, platform=None, observation=None):
+        """group_status with the world's own answer made up here instead of read over a socket."""
+        entry = host.status()
+        if entry['state'] == 'awake':
+            entry['region_view'] = {'players': self.players.get(region['port'], 0)}
+        return entry
+
+    def group_now(self):
+        return shard_group.load_group(self.path)
+
+    def on(self, game, apply=True, **more):
+        return host_games.turn_on(shard_group, self.group_now(), game, apply=apply, platform=self.machine, **more)
+
+    def off(self, game, apply=True):
+        return host_games.turn_off(shard_group, self.group_now(), game, apply=apply, platform=self.machine)
+
+    def games(self):
+        return {entry['id']: entry for entry in host_games.report(shard_group, self.group_now(), self.machine)['games']}
+
+    def finish(self, game, up):
+        """The detached workers are done: the game's worlds run, or are down."""
+        other = shard_group.load_group(self.base / (game + '.json'))
+        for region, host in shard_group.hosts(other, platform=self.machine):
+            if host.lock.exists():
+                host.lock.unlink()
+                host.record(phase='done')
+                (self.machine.up.add if up else self.machine.up.discard)(region['port'])
+        return other
+
+    def restart_host_service(self):
+        """restart-host.bat: the service loads the main group and all it names, and records each one. The ids it serves."""
+        _hosts, _supervisors, watches = shard_group.gaia_host.group_hosts([str(self.path)])
+        return [watch.group['group'] for watch in watches[1:]]
+
+    def test_a_first_switch_on_that_broke_off_is_watched_after_the_next(self):
+        for game in ('deep-crew', 'tdm', 'fortress'):
+            with self.subTest(game=game):
+                self.live()
+                self.restart_host_service()  # it runs, and knows nothing of the game yet
+                with mock.patch.object(shard_group, 'start_front_worlds', side_effect=RuntimeError('the pager is not signed in')):
+                    with self.assertRaisesRegex(RuntimeError, 'pager'):
+                        self.on(game)
+                self.assertIn((self.base / (game + '.json')).as_posix(), self.raw()['also_serve'], 'it was added before it broke off')
+                again = self.on(game)
+                self.assertTrue(again['starting'])
+                self.assertTrue(again['restart_host'], 'the service has not loaded the game')
+                self.assertIn('Restart the host service', ' '.join(again['plan']['steps']))
+                self.assertIn(game, self.restart_host_service())
+                self.finish(game, up=True)
+                self.assertTrue(self.on(game)['plan']['already'])
+                self.assertIsNone(self.games()[game]['problem'])
+
+    def test_a_running_game_the_service_does_not_watch_is_shown_and_put_right(self):
+        self.live()
+        self.on('deep-crew')
+        self.finish('deep-crew', up=True)  # the restart of the service failed
+        entry = self.games()['deep-crew']
+        self.assertEqual((True, 'running'), (entry['enabled'], entry['state']))
+        self.assertIn('Restart host service', entry['problem'])
+        plan = self.on('deep-crew', apply=False)
+        self.assertEqual((False, False), (plan['accepted'], plan['plan']['already']))
+        answer = self.on('deep-crew')
+        self.assertEqual((True, True, {}), tuple(answer[key] for key in ('accepted', 'restart_host', 'starting')))
+        self.restart_host_service()
+        self.assertTrue(self.on('deep-crew')['plan']['already'])
+        self.assertIsNone(self.games()['deep-crew']['problem'])
+
+    def test_a_plan_leaves_a_stale_lock_alone(self):
+        self.live()
+        self.on('deep-crew')
+        self.finish('deep-crew', up=False)
+        (_region, host), = shard_group.hosts(shard_group.load_group(self.base / 'deep-crew.json'), platform=self.machine)
+        with mock.patch.object(type(host), 'busy', side_effect=AssertionError('a plan settled the lock')):
+            self.on('deep-crew', apply=False)
+
+    def test_every_game_is_listed_with_its_guide(self):
+        self.live()
+        games = host_games.report(shard_group, self.group_now(), self.machine)['games']
+        self.assertEqual(['main-world', 'tdm', 'pocket-stronghold', 'fortress', 'hotel', 'deep-crew', 'outbreak', 'station'],
+                         [game['id'] for game in games])
+        self.assertEqual(set(shard_group.BESIDE), set(SERVERS), 'a server of its own the tab cannot switch')
+        self.assertEqual({'main', 'not_set_up'}, {game['state'] for game in games})
+        self.assertFalse(any(game['enabled'] for game in games[1:]))
+        self.assertEqual(1730, games[0]['port'], 'the port players join')
+        # The launcher opens docs/hosting/<id>.md at these headings.
+        for game in games:
+            text = (ROOT / 'docs' / 'hosting' / (game['id'] + '.md')).read_text(encoding='utf-8')
+            for heading in ('Setup', 'Management', 'Configuration', 'Troubleshooting'):
+                with self.subTest(game=game['id'], heading=heading):
+                    self.assertEqual(1, len(re.findall('^## %s$' % heading, text, re.M)))
+
+    def test_a_plan_changes_nothing(self):
+        self.live()
+        before, files = self.path.read_bytes(), sorted(p.name for p in self.base.iterdir())
+        for game in SERVERS:
+            with self.subTest(game=game):
+                answer = self.on(game, apply=False)
+                self.assertEqual((False, False, []), (answer['accepted'], answer['plan']['already'], answer['plan']['problems']))
+                self.assertEqual(['Start', 'Restart'], [step.split()[0] for step in answer['plan']['steps'][-2:]])
+                self.assertIn('router', ' '.join(answer['plan']['warnings']))
+        self.assertEqual((before, files), (self.path.read_bytes(), sorted(p.name for p in self.base.iterdir())))
+        self.assertFalse(self.machine.detached or self.cloned)
+
+    def test_each_server_goes_on_and_off_and_comes_back_as_it_was(self):
+        self.live()
+        for game in SERVERS:
+            with self.subTest(game=game):
+                answer = self.on(game)
+                self.assertEqual((True, True, {}), (answer['accepted'], answer['restart_host'], answer['refused']))
+                front = list(answer['starting'])
+                self.assertEqual([shard_group.BESIDE[game].get('region', game)], front, 'only its way in is started')
+                self.assertEqual((True, 'starting'), (self.games()[game]['enabled'], self.games()[game]['state']))
+                other = self.finish(game, up=True)
+                self.restart_host_service()
+                self.assertEqual((True, 'running', 0), tuple(self.games()[game][key] for key in ('enabled', 'state', 'players')))
+                self.assertTrue(self.on(game)['plan']['already'])
+                written = (self.base / (game + '.json')).read_text()
+
+                answer = self.off(game)
+                self.assertEqual((front, {}), (list(answer['stopping']), answer['refused']))
+                self.assertEqual((False, 'stopping'), (self.games()[game]['enabled'], self.games()[game]['state']))
+                self.finish(game, up=False)
+                self.assertEqual((False, 'off'), (self.games()[game]['enabled'], self.games()[game]['state']))
+                self.assertTrue(shard_group.dormant(shard_group.load_group(other['_path'])))
+                self.assertTrue(self.off(game)['plan']['already'])
+
+                again = self.on(game)
+                self.assertFalse(again['restart_host'], 'the host service already serves its file')
+                self.assertEqual(json.loads(written), json.loads((self.base / (game + '.json')).read_text()))
+                self.finish(game, up=True)
+        hosts, _supervisors, watches = shard_group.gaia_host.group_hosts([str(self.path)])
+        self.assertFalse(watches[0].left_out, 'they all run beside one main world')
+        self.assertEqual(2 + 1 + 1 + 1 + 2 + 1 + 3, len(hosts))
+
+    def test_the_group_files_of_the_new_servers(self):
+        self.live(rust_g='/srv/rust_g.so', overlay=str(self.base / 'overlay'))
+        (self.base / 'overlay').mkdir()
+        self.on('deep-crew')
+        self.on('tdm')
+        self.on('fortress')
+        self.on('pocket-stronghold')
+        crew, tdm, fortress, rounds = (self.raw(name + '.json') for name in ('deep-crew', 'tdm', 'fortress', 'pocket-stronghold'))
+        kinds = lambda group: [(r['id'], r['kind'], r.get('map')) for r in group['regions']]
+        self.assertEqual([('deep-crew', 'ROUNDS', 'maps/EFT/deep_crew.dmm')], kinds(crew))
+        self.assertEqual([('barracks', 'BARRACKS', 'maps/special/tdm_barracks.dmm'), ('battle', 'BATTLE', 'maps/1013/karak.dmm')], kinds(tdm))
+        self.assertEqual([('lobby', 'PS13_LOBBY', None), ('fort1', 'PS13_FORT', None), ('fort2', 'PS13_FORT', None)], kinds(fortress))
+        self.assertEqual([('stronghold', 'PS13_ROUND', None)], kinds(rounds))
+        self.assertEqual([False, False, True, False], [group['persistent'] for group in (crew, tdm, fortress, rounds)])
+        self.assertEqual(('barracks', 525600, [True, None]), (tdm['compile_source_region'], tdm['freeze_idle_minutes'], [r.get('public') for r in tdm['regions']]))
+        self.assertEqual(('/srv/rust_g.so', str(self.base / 'overlay')), (crew['rust_g'], crew['overlay']))
+        for group in (fortress, rounds):
+            self.assertEqual(('ps13', (self.base / 'Pocket-Stronghold-13').as_posix()), (group['game'], group['repository']))
+            self.assertFalse({'rust_g', 'overlay'} & set(group), 'those are Civ13\'s')
+        self.assertEqual([[shard_group.PS13_REPOSITORY, str(self.base / 'Pocket-Stronghold-13')]], self.cloned, 'downloaded once for both')
+        self.assertFalse(shard_group.load_group(self.base / 'fortress.json')['maintenance']['enabled'])
+        self.assertEqual('SERVERNAME Pocket Stronghold 13\n', (self.base / 'overlay' / 'pocket-stronghold' / 'config' / 'config.local.txt').read_text())
+        # What the two single-world kinds tell their worlds.
+        shard_group.ps13_config(rounds, rounds['regions'][0], self.base / 'pocket-stronghold' / 'stronghold')
+        lines = (self.base / 'pocket-stronghold' / 'stronghold' / 'cfg' / 'config.txt').read_text().splitlines()
+        self.assertTrue({'FORTRESS_ROLE round', 'ENABLE_GENERATION'} <= set(lines))
+        self.assertNotIn('PERSISTENT_WORLD', lines)
+        config = self.base / 'deep-crew' / 'deep-crew' / 'config' / 'config.txt'
+        config.write_text('ALLOWED_GAMEMODES TDM\n')
+        shard_group.region_mode_config(shard_group.load_group(self.base / 'deep-crew.json'), crew['regions'][0], config)
+        self.assertEqual(['ALLOWED_GAMEMODES ALL', 'SKIP_PERSISTENCE_SAVING'], config.read_text().splitlines())
+        for group, name in ((crew, 'deep-crew'), (rounds, 'pocket-stronghold')):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'runs alone'):
+                shard_group.check_group(dict(group, persistent=True), self.base / (name + '.json'))
+
+    def test_an_empty_server_of_rounds_takes_an_update_by_itself(self):
+        self.live()
+        self.on('deep-crew')
+        self.finish('deep-crew', up=True)
+        (_region, host), = shard_group.hosts(shard_group.load_group(self.base / 'deep-crew.json'), platform=self.machine)
+        host.log = lambda values: None
+        self.assertFalse(host.may_sleep())
+        base.stamp_build(host, REVISION)
+        self.machine.revision = 'd' * 40
+        base.stage_now(host)
+        host.watch_step(None)
+        self.assertEqual('restart', self.machine.detached[-1][-2])
+
+    def test_switching_off_says_who_is_playing_and_waits_for_a_busy_world(self):
+        self.live()
+        self.on('tdm')
+        for game in (False, True):
+            with self.subTest(apply=game):
+                if game:
+                    with self.assertRaisesRegex(Refused, 'Barracks is busy \\(start\\)'):
+                        self.off('tdm')
+                else:
+                    self.assertIn('Barracks is busy (start)', self.off('tdm', apply=False)['plan']['problems'][0])
+        self.assertFalse(shard_group.dormant(shard_group.load_group(self.base / 'tdm.json')), 'nothing was changed')
+        self.finish('tdm', up=True)
+        self.machine.up.add(1962)
+        self.players = {1961: 3, 1962: 9}
+        self.assertEqual(12, self.games()['tdm']['players'])
+        plan = self.off('tdm', apply=False)['plan']
+        self.assertEqual(12, plan['players'])
+        self.assertIn('12 players are on it now.', plan['warnings'])
+        self.assertIn('disconnected at once', plan['steps'][0])
+        self.assertEqual(['battle', 'barracks'], list(self.off('tdm')['stopping']), 'the battle before its Barracks')
+
+    def test_a_stop_that_fails_is_shown_and_can_be_tried_again(self):
+        self.live()
+        self.on('outbreak')
+        other = self.finish('outbreak', up=True)
+        self.off('outbreak')
+        (_region, host), = shard_group.hosts(other, platform=self.machine)
+        host.lock.unlink()
+        host.record(phase='failed', error='the world could not write everything down')
+        entry = self.games()['outbreak']
+        self.assertEqual((False, 'running', 'Outbreak: the world could not write everything down'), (entry['enabled'], entry['state'], entry['problem']))
+        self.assertEqual(['outbreak'], list(self.off('outbreak')['stopping']))
+
+    def test_a_group_file_the_host_wrote_itself_is_used(self):
+        self.live()
+        tdm = {'group': 'tdm', 'live': True, 'repository': str(self.base / 'repo'), 'root': str(self.base / 'own-tdm'), 'compiler': 'DreamMaker',
+               'daemon': 'DreamDaemon', 'git': 'git', 'public_host': '203.0.113.5', 'persistent': False, 'doorman_port': 1713, 'mainland': 'barracks',
+               'regions': [{'id': 'battle', 'name': 'Battle', 'kind': 'BATTLE', 'port': 1914, 'map': 'maps/small/tiny.dmm'},
+                           {'id': 'barracks', 'name': 'Barracks', 'kind': 'BARRACKS', 'port': 1913, 'map': 'maps/small/tiny.dmm'}]}
+        (self.base / 'tdm.json').write_text(json.dumps(tdm))
+        entry = self.games()['tdm']
+        self.assertEqual((False, True, 'off', 1913), tuple(entry[key] for key in ('enabled', 'set_up', 'state', 'port')))
+        self.assertIn('the host service does not run it', entry['problem'])
+        answer = self.on('tdm')
+        self.assertEqual((True, ['barracks']), (answer['restart_host'], list(answer['starting'])))
+        written = self.raw('tdm.json')
+        self.assertEqual(self.path.as_posix(), written.pop('served_by'))
+        self.assertEqual(tdm, written, 'nothing else in it is touched')
+        self.assertEqual([(self.base / 'tdm.json').as_posix()], self.raw()['also_serve'])
+
+    def test_two_games_on_one_port_take_turns(self):
+        self.live()
+        self.on('deep-crew')
+        self.finish('deep-crew', up=True)
+        self.off('deep-crew')
+        self.finish('deep-crew', up=False)
+        self.on('outbreak', port=1941)  # free while Deep Crew is off
+        problem = self.on('deep-crew', apply=False)['plan']['problems'][0]
+        self.assertIn('port 1941 is both', problem)
+        self.assertIn('Switch the other one off first', problem)
+        with self.assertRaisesRegex(Refused, 'port 1941'):
+            self.on('deep-crew')
+        self.assertTrue(shard_group.dormant(shard_group.load_group(self.base / 'deep-crew.json')))
+
+    def test_refusals(self):
+        self.live()
+        for call in (self.on, self.off):
+            for game, pattern in (('main-world', 'main world'), ('chess', 'no game is called')):
+                with self.subTest(game=game), self.assertRaisesRegex(Refused, pattern):
+                    call(game)
+        (self.base / 'Pocket-Stronghold-13').mkdir()
+        (self.base / 'Pocket-Stronghold-13' / 'notes.txt').write_text('mine')
+        with self.assertRaisesRegex(Refused, 'not a copy of Pocket Stronghold 13'):
+            self.on('fortress')
+        self.assertFalse((self.base / 'fortress.json').exists() or self.cloned)
+        (self.base / 'outbreak.json').write_text('{"half": ')
+        entry = self.games()['outbreak']
+        self.assertEqual((False, 'unknown'), (entry['enabled'], entry['state']))
+        self.assertTrue(entry['problem'])
+        with self.assertRaisesRegex(Refused, 'cannot be used'):
+            self.on('outbreak')
+        self.on('deep-crew')
+        with self.assertRaisesRegex(Refused, 'ask the main group'):
+            host_games.report(shard_group, shard_group.load_group(self.base / 'deep-crew.json'), self.machine)
+
+    def test_a_tdm_host_has_tdm_as_its_main_world(self):
+        self.group = {**self.group, 'persistent': False, 'regions': [{'id': 'barracks', 'name': 'Barracks', 'kind': 'BARRACKS', 'port': 1720, 'map': 'maps/small/tiny.dmm'}]}
+        self.write_group()
+        games = self.games()
+        self.assertEqual(('main', 'main'), (games['tdm']['kind'], games['tdm']['state']))
+        self.assertNotIn('main-world', games)
+        with self.assertRaisesRegex(Refused, 'main world'):
+            self.off('tdm')
+        self.assertEqual([], self.on('fortress', apply=False)['plan']['problems'])
+        with self.assertRaisesRegex(Refused, 'that saves'):
+            self.on('station', apply=False)
+
+    def test_no_main_world_of_any_kind_is_switched(self):
+        for game, spec in shard_group.BESIDE.items():
+            if spec.get('game') == 'ps13' or game == 'tdm':
+                continue
+            with self.subTest(game=game):
+                path = self.base / (game + '.json')
+                raw = {**self.group, 'persistent': spec['save_minutes'] is not None,
+                       'regions': [{'id': game, 'name': spec['name'], 'kind': spec['kind'], 'port': 1720, 'map': 'maps/small/tiny.dmm'}]}
+                raw.pop('mainland', None)
+                path.write_text(json.dumps(raw))
+                group = shard_group.load_group(path)
+                self.assertEqual(('main', game), tuple(host_games.report(shard_group, group, self.machine)['games'][0][key] for key in ('kind', 'id')))
+                with self.assertRaisesRegex(Refused, 'main world'):
+                    host_games.turn_off(shard_group, group, game, True, self.machine)
+                self.assertEqual((None, False), host_games.game_group(shard_group, group, game))
+                path.unlink()
+
+    def test_a_world_that_does_not_answer_leaves_the_count_unknown(self):
+        self.live()
+        self.on('tdm')
+        self.finish('tdm', up=True)
+        self.machine.up.add(1962)
+        self.players = {1961: 3, 1962: None}
+        self.assertIsNone(self.games()['tdm']['players'])
+        plan = self.off('tdm', apply=False)['plan']
+        self.assertIsNone(plan['players'])
+        self.assertIn('At least 3 players are on it now.', plan['warnings'])
+        self.assertIn('somebody may be playing', ' '.join(plan['warnings']))
+
+    def test_pocket_stronghold_follows_its_own_repository(self):
+        self.live(revision='c' * 40)
+        self.on('pocket-stronghold')
+        self.on('deep-crew')
+        self.assertEqual(('origin', 'origin/master'), tuple(self.raw('pocket-stronghold.json')[key] for key in ('fetch', 'revision')))
+        self.assertEqual('c' * 40, self.raw('deep-crew.json')['revision'])
+
+    def page(self, **config):
+        (self.base / 'page.json').write_text(json.dumps(config))
+        self.group['regions'].append({'id': 'tutorial', 'name': 'Practice Rooms', 'kind': 'TUTORIAL', 'port': 1723, 'map': 'maps/small/tiny.dmm'})
+        self.live(discord_activity={'config': str(self.base / 'page.json')})
+        shard_group.setup(self.group_now(), self.machine)
+
+    def test_the_hotel_opens_in_the_tutorial_and_closes(self):
+        self.page(everyone=False)
+        self.assertEqual((False, 'off'), (self.games()['hotel']['enabled'], self.games()['hotel']['state']))
+        plan = self.on('hotel', apply=False)['plan']
+        self.assertEqual([], plan['problems'])
+        self.assertIn('Practice Rooms', plan['steps'][0])
+        self.assertIn('no moderation', plan['warnings'][0])
+        agents = lambda: (self.base / 'regions' / 'tutorial' / shard_group.AGENT_CONTROL).read_text()
+        answer = self.on('hotel')
+        self.assertEqual({'done': ['tutorial'], 'refused': {}}, answer['config_apply'])
+        self.assertEqual('tutorial', self.raw()['discord_activity']['hotel'])
+        self.assertIn('discord_play,hotel', agents())
+        entry = self.games()['hotel']
+        self.assertEqual((True, 'stopped'), (entry['enabled'], entry['state']))
+        self.assertIn('not running', entry['problem'])
+        self.machine.up.add(1723)
+        with mock.patch.object(shard_group, 'recorded_pid', return_value=77):
+            self.assertEqual('running', self.games()['hotel']['state'])
+        self.assertTrue(self.on('hotel')['plan']['already'])
+        self.assertIn('Guests are sent out', self.off('hotel', apply=False)['plan']['steps'][0])
+        self.off('hotel')
+        self.assertNotIn('hotel', self.raw()['discord_activity'])
+        self.assertNotIn('hotel', agents())
+
+    def test_a_hotel_switch_that_was_cut_short_is_tried_again(self):
+        self.page(everyone=False)
+        broken = lambda: mock.patch.object(shard_group, 'write_region_settings', side_effect=RuntimeError('checkout failed'))
+        with broken():
+            self.assertEqual({'tutorial': 'checkout failed'}, self.on('hotel')['config_apply']['refused'])
+        self.machine.up.add(1723)
+        entry = self.games()['hotel']
+        self.assertEqual((True, 'stopped'), (entry['enabled'], entry['state']))
+        self.assertIn('Switch it on again', entry['problem'])
+        self.assertEqual(['tutorial'], self.on('hotel')['config_apply']['done'])
+        self.assertTrue(self.on('hotel')['plan']['already'])
+        with broken():
+            self.off('hotel')
+        entry = self.games()['hotel']
+        self.assertEqual((False, 'running'), (entry['enabled'], entry['state']))
+        self.assertIn('Switch it off again', entry['problem'])
+        self.assertEqual(['tutorial'], self.off('hotel')['config_apply']['done'])
+        self.assertTrue(self.off('hotel')['plan']['already'])
+
+    def test_the_hotel_stays_shut_without_a_page_or_with_one_open_to_everyone(self):
+        self.live()
+        self.assertEqual('not_set_up', self.games()['hotel']['state'])
+        problems = self.on('hotel', apply=False)['plan']['problems']
+        self.assertIn('has not set up', problems[0])
+        self.assertIn('tutorial region', problems[1])
+        self.page(everyone=True)
+        with self.assertRaisesRegex(Refused, 'open to everyone'):
+            self.on('hotel')
+        self.assertNotIn('hotel', self.raw()['discord_activity'])
+
+    def test_the_command_line(self):
+        self.live()
+        out = base.io.StringIO()
+        call = lambda *argv: shard_group.main(['--config', str(self.path), *argv])
+        with mock.patch.object(shard_group, 'Platform', lambda: self.machine), mock.patch('sys.stdout', out):
+            self.assertEqual([0, 0, 1, 1], [call('games'), call('game-on', '--game', 'tdm', '--port', '1970'), call('game-off', '--game', 'nothing'),
+                                            call('game-on')])
+        # A port the group file leaves out is chosen for the answer and written down only by --apply.
+        raw = self.raw()
+        del raw['regions'][0]['port']
+        self.path.write_text(json.dumps(raw))
+        before = self.path.read_bytes()
+        with mock.patch.object(shard_group, 'Platform', lambda: self.machine), mock.patch('sys.stdout', base.io.StringIO()):
+            self.assertEqual([0, 0], [call('games'), call('game-on', '--game', 'tdm')])
+        self.assertEqual(before, self.path.read_bytes())
+        games, plan, unknown, missing = (json.loads(line) for line in out.getvalue().splitlines())
+        self.assertEqual((True, 8), (games['ok'], len(games['games'])))
+        self.assertEqual((True, False, 'ports 1970 to 1971'), (plan['ok'], plan['accepted'], re.search(r'ports \d+ to \d+', plan['plan']['steps'][0]).group()))
+        self.assertIn('no game is called', unknown['refused'])
+        self.assertIn('--game', missing['refused'])
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -312,6 +312,7 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 		var/diet_summary = H.diet_food_summary(src)
 		if (diet_summary)
 			to_chat(user, "<span class='notice'>[diet_summary]</span>")
+	poison_look_examine(user) // outbreak/spoiled_food.dm
 	dish_examine(user) // cooked_dishes.dm
 	served_dish_examine(user) // clean_tableware.dm
 	if (decay > 0 && food_frozen()) // food_temperature.dm

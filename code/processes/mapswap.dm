@@ -64,7 +64,8 @@
 		// ALLOWED_GAMEMODES, offers only team battle epochs: no PvE, Battle
 		// Royale, HRP or Chad Mode (Val, 2026-11-08).
 		// A battle with a fixed map (BATTLE_FIXED_MAP) holds no epoch vote.
-		if (tdm_battle_active() && tdm_fixed_battle_map())
+		// Nor does a server that plays one map round after round (round_server_active).
+		if ((tdm_battle_active() && tdm_fixed_battle_map()) || round_server_active())
 			ready = FALSE
 			return
 		if (config.allowedgamemodes == "TDM" || tdm_battle_active())
@@ -150,6 +151,10 @@
 	// no SCHECK here
 	done = FALSE
 	if (is_ready())
+		// A server of rounds keeps the one map it is built with.
+		if (round_server_active())
+			ready = FALSE
+			return
 		var/selected = selected_extraction_map()
 		if (selected)
 			var/obj/map_metadata/extraction_survival/M = map
