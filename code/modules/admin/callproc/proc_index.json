@@ -18004,6 +18004,7 @@
 "/obj/structure/vehicleparts/axis:running_gear_delay_factor": ["", "Returns the step delay factor for the worst wheel or track: 1 when all are in good condition."],
 "/obj/structure/vehicleparts/axis:running_gear_description": ["", "Returns a description of how the vehicle's running gear handles terrain, or null."],
 "/obj/structure/vehicleparts/axis:runs_on_steam": ["", "Returns TRUE when the vehicle runs on steam. FALSE by default."],
+"/obj/structure/vehicleparts/axis:runs_on_unmanned": ["mob/user", "Returns TRUE when the running engine is left on as user gets whoever drives out of the driver's seat. On the ground it is switched off."],
 "/obj/structure/vehicleparts/axis:set_hull": ["hull", "Sets the hull material of every frame in the vehicle. Returns FALSE if the hull is unknown."],
 "/obj/structure/vehicleparts/axis:settle_after_split": ["", "Rebuilds this vehicle's corners and layout from the frames it kept."],
 "/obj/structure/vehicleparts/axis:share_battery_tile": ["", "Evens out the battery with every vehicle joined by fuel and power lines, a little each tile driven (vehicle_tow.dm)."],

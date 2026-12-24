@@ -313,6 +313,9 @@
 // would take them off it is refused (mob_movement.dm).
 /// Steps this human aboard an aircraft in the sky one tile in direct across its frames. Returns TRUE when they moved.
 /mob/living/human/proc/aloft_step(direct)
+	// Strapped into a seat the keys walk nobody: a pilot's keys work the controls, and two tiles off the seat those are out of reach.
+	if (buckled)
+		return FALSE
 	if (istype(aloft_in, /datum/craft/air))
 		return air_sky_step(direct)
 	if (istype(aloft_in, /datum/craft))
@@ -326,14 +329,15 @@
 		return FALSE
 	var/obj/structure/vehicleparts/frame/to_frame = null
 	for (var/obj/structure/vehicleparts/frame/F in dest)
-		if (F.axis == A)
+		// Flying by pixels her frames overlap the next tiles too: only one that stands there holds anybody.
+		if (F.axis == A && F.loc == dest)
 			to_frame = F
 			break
 	if (!to_frame)
 		to_chat(src, SPAN_WARNING(istype(A, /obj/structure/vehicleparts/axis/aircraft) ? "It's a long way down. Bail out to leave \the [A] in the air." : "The sea presses on her hull all round. Surface her to go out on deck."))
 		return FALSE
 	for (var/obj/structure/vehicleparts/frame/F in here)
-		if (F.axis == A && !F.CheckExit(src, dest))
+		if (F.axis == A && F.loc == here && !F.CheckExit(src, dest))
 			return FALSE
 	if (!to_frame.CanPass(src, here))
 		return FALSE
@@ -343,6 +347,8 @@
 	forceMove(dest)
 	step_x = 0
 	step_y = 0
+	// Part way across a tile she is drawn off the ground's tiles: they stand square on her deck and not on the tile under it.
+	vehicle_offset_square_on_deck(src)
 	aloft_draw(src)
 	return TRUE
 

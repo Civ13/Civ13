@@ -102,6 +102,15 @@
 	addtimer(CALLBACK(src, PROC_REF(finish_spool)), HELICOPTER_SPOOL_TIME)
 	return TRUE
 
+// Out of the seat in the air, the controls stay where a hover holds her.
+/obj/structure/vehicleparts/axis/aircraft/helicopter/runs_on_unmanned(mob/user)
+	if (!airborne())
+		return FALSE
+	stopmovementloop()
+	set_collective(0)
+	to_chat(user, SPAN_WARNING("Nobody is at the controls of \the [src]: she hangs in a hover until someone takes them."))
+	return TRUE
+
 // The rotor is up to speed: lift off if the engine still runs.
 /// Finishes the rotor spool-up and attempts take off. Returns FALSE if it cannot lift off.
 /obj/structure/vehicleparts/axis/aircraft/helicopter/proc/finish_spool()
