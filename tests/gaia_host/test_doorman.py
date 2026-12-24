@@ -741,6 +741,154 @@ class TopicClientTests(unittest.TestCase):
                         doorman.topic(1714, 'status=1')
 
 
+class FederatedDoormanTests(unittest.TestCase):
+    def _host(self, port, region_id, group_name='earth', frozen=False, lock_exists=False, built=None, world=None):
+        host = mock.Mock()
+        host.config = {
+            'port': port, 'region': region_id, 'group': group_name,
+            'doorman_port': 1701, 'doorman_bind': '127.0.0.1',
+            'wake_estimate_seconds': 5, 'cold_start_estimate_seconds': 60,
+            'wake_min_free_mb': 0, 'cold_start_min_free_mb': 0,
+            'freeze_requires_save': True, 'evict_below_free_mb': 0,
+        }
+        host.lock = mock.Mock()
+        host.lock.exists.return_value = lock_exists
+        host.frozen.return_value = {'frozen_at': 100} if frozen else None
+        host.cold.return_value = None
+        host.built_revision.return_value = built
+        host.world.return_value = world
+        host.read_state.return_value = {}
+        host.byond_signed_in.return_value = True
+        host.starting.return_value = False
+        host.keep_down.return_value = False
+        host.keeps_sleepers.return_value = False
+        host.log = lambda _v: None
+        return host
+
+    def _watch(self, group):
+        watch = mock.Mock()
+        watch.group = group
+        watch.shard_group = mock.Mock()
+        watch.shard_group.this_host.return_value = group.get('host_id')
+        watch.poll.return_value = None
+        return watch
+
+    def test_zero_local_hosts_refresh_merge_ttl_and_no_transitivity(self):
+        clock = [1000.0]
+        platform = mock.Mock()
+        platform.listening.return_value = False
+        platform.free_memory_mb.return_value = 8192
+        group = {
+            'host_id': 'box3', 'doorman_port': 1703, 'doorman_bind': '127.0.0.1',
+            'hosts': {
+                'box1': {'doorman_port': 1701},
+                'box2': {'doorman_port': 1702},
+                'box3': {'doorman_port': 1703},
+            },
+        }
+        asked = []
+
+        def fake_topic(dport, query, timeout=2):
+            asked.append((dport, query))
+            if dport == 1701:
+                return json.dumps({'schema': 1, 'instances': [
+                    {'port': 1714, 'state': 'awake', 'players': 3,
+                     'region': {'group': 'earth', 'region': 'mainland'}},
+                    # Transitive entry carrying 'host' must be ignored.
+                    {'port': 1720, 'state': 'awake', 'host': 'box2'},
+                ]})
+            raise OSError('box2 down')
+
+        door = doorman.Doorman([], platform, clock=lambda: clock[0], wall=lambda: clock[0],
+                               groups=[self._watch(group)], remote_topic=fake_topic)
+        self.assertEqual(('127.0.0.1', 1703), (door.bind, door.port))
+        self.assertEqual([('box1', 1701), ('box2', 1702)], door.remote_peers())
+        door.step()
+        reply = door.handle('host_status=1', '203.0.113.5')
+        self.assertEqual([{'port': 1714, 'state': 'awake', 'players': 3,
+                           'region': {'group': 'earth', 'region': 'mainland'}, 'host': 'box1'}],
+                         reply['instances'])
+
+        # Past TTL, stale remote entries are dropped from host_status.
+        clock[0] += doorman.REMOTE_TTL_SECONDS + 1
+        self.assertEqual([], door.handle('host_status=1', '203.0.113.5')['instances'])
+
+    def test_wake_forwarding_strips_start_for_non_loopback_and_feeds_keep_ready(self):
+        clock = [1000.0]
+        local_host = self._host(1720, 'ocean')
+        local_host.config['doorman_port'] = 1702
+        local_host.cold.return_value = {'cold': True}
+        local_host.readiness.return_value = {
+            'group': 'earth', 'region': 'ocean', 'neighbours': ['mainland'],
+            'exempt': False, 'cold_after_minutes': 15,
+        }
+        platform = mock.Mock()
+        platform.listening.return_value = False
+        platform.free_memory_mb.return_value = 8192
+        forwarded = []
+
+        def fake_topic(dport, query, timeout=2):
+            if query == 'host_status=1':
+                return json.dumps({'schema': 1, 'instances': [
+                    {'port': 1714, 'state': 'awake', 'players': 2,
+                     'region': {'group': 'earth', 'region': 'mainland'}},
+                    # Attempted collision with local port 1720 must be ignored.
+                    {'port': 1720, 'state': 'stopped'},
+                ]})
+            forwarded.append((dport, query))
+            if query == 'wake=1&port=1714':
+                return json.dumps({'schema': 1, 'ok': True, 'port': 1714, 'state': 'waking'})
+            if query == 'wake=1&port=1714&start=1':
+                return json.dumps({'schema': 1, 'ok': True, 'port': 1714, 'state': 'waking', 'preparing': True})
+            raise OSError('down')
+
+        door = doorman.Doorman([local_host], platform, clock=lambda: clock[0], wall=lambda: clock[0],
+                               remote_peers=[('box1', 1701)], remote_topic=fake_topic)
+        door.refresh_remotes(clock[0])
+        self.assertNotIn(1720, door.remote_instances)
+        # Non-loopback caller cannot forward start=1.
+        self.assertEqual('waking', door.handle('wake=1&port=1714&start=1', '203.0.113.9')['state'])
+        # Loopback caller forwards start=1.
+        self.assertTrue(door.handle('wake=1&port=1714&start=1', '127.0.0.1')['preparing'])
+        self.assertEqual([(1701, 'wake=1&port=1714'), (1701, 'wake=1&port=1714&start=1')], forwarded)
+
+        # Fresh remote occupancy in mainland causes local cold neighbour ocean to wake ahead.
+        done = door.keep_ready(clock[0])
+        self.assertEqual({1720: 'started ahead'}, done)
+        local_host.start_cold.assert_called_once_with('ready: next to players in mainland')
+
+        # Unavailable remote returns error object.
+        door.remote_topic = lambda _p, _q, timeout=2: (_ for _ in ()).throw(OSError('offline'))
+        err = door.handle('wake=1&port=1714', '127.0.0.1')
+        self.assertFalse(err['ok'])
+        self.assertEqual('remote host unavailable', err['error'])
+
+    def test_build_record_is_loopback_and_local_only(self):
+        rev = 'a' * 40
+        local_host = self._host(1714, 'mainland', built=rev,
+                                world={'revision': rev, 'ready': True, 'restart_hold': False,
+                                       'standby': False, 'session': 'b' * 32, 'secret': 'drop'})
+        platform = mock.Mock()
+        platform.listening.return_value = True
+        door = doorman.Doorman([local_host], platform, remote_peers=[('box2', 1702)],
+                               remote_topic=lambda *_a, **_kw: (_ for _ in ()).throw(AssertionError('never forward')))
+        self.assertIsNone(door.handle('build_record=1&region=mainland', '203.0.113.9'))
+        self.assertEqual({'schema': 1, 'ok': False, 'error': 'unknown region'},
+                         door.handle('build_record=1&region=ocean', '127.0.0.1'))
+        rec = door.handle('build_record=1&region=mainland', '127.0.0.1')
+        self.assertEqual({
+            'schema': 1, 'ok': True, 'region': 'mainland',
+            'built': rev, 'built_again': rev,
+            'lock_held': False, 'frozen': False, 'listening': True,
+            'world': {'revision': rev, 'ready': True, 'restart_hold': False, 'standby': False, 'session': 'b' * 32},
+        }, rec)
+        local_host.frozen.return_value = {'frozen_at': 10}
+        local_host.world.side_effect = AssertionError('frozen world is not queried')
+        rec_frozen = door.handle('build_record=1&region=mainland', '127.0.0.1')
+        self.assertTrue(rec_frozen['frozen'])
+        self.assertIsNone(rec_frozen['world'])
+
+
 # The inherited GaiaHostTests cases already run in test_gaia_host.
 for name in [name for name in dir(base.GaiaHostTests) if name.startswith('test_')]:
     if name not in DoormanTests.__dict__:
