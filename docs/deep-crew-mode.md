@@ -94,6 +94,12 @@ trench to storey -30, a ridge up to -4, and a flooded cave under Farbank with
 rock down to -3. The rivals map is the same sea with Farbank's boat at the
 east pier and the Farbank and Northreach spawns belonging to the Farbank crew.
 
+## A server of its own
+
+A host can run the mode round after round beside its main world: a group file `deep-crew.json` with one region of the
+kind `ROUNDS`. `round_server_active()` (`shard_group.dm`) keeps the map when a round ends, so no map vote is held. The
+launcher's Games tab switches it on and off: see [Hosting Deep Crew](hosting/deep-crew.md).
+
 ## Not yet
 
 - The SUBCOM13 round mode is retired with its machines. What stays in

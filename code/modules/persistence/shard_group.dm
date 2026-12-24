@@ -59,7 +59,7 @@ var/global/datum/shard_group/shard_group = new
 	return TRUE
 
 /datum/shard_group/kind_valid(kind)
-	return kind in list("SURFACE", "OCEANIC", "UNDERGROUND", "RAILYARD", "RAID", "ORBIT", "OTHER", "BARRACKS", "BATTLE", "EVENT", "TUTORIAL", "EXPEDITION", "GATEWAY", "STATION", "OUTBREAK")
+	return kind in list("SURFACE", "OCEANIC", "UNDERGROUND", "RAILYARD", "RAID", "ORBIT", "OTHER", "BARRACKS", "BATTLE", "EVENT", "TUTORIAL", "EXPEDITION", "GATEWAY", "STATION", "OUTBREAK", "ROUNDS")
 
 /datum/shard_group/configure_game(list/settings, list/self)
 	save_minutes = 0
@@ -240,6 +240,7 @@ var/global/datum/shard_group/shard_group = new
 	// A TDM battle world waits for players like any TDM server; the barracks
 	// (tdm_barracks) is always playing, mainland or not, and so are a station
 	// that is a game of its own (station_persistence) and an Outbreak county.
+	// A server of rounds (round_server_active) is its group's mainland and has the ordinary lobby.
 	if(enabled && kind == "BATTLE")
 		return FALSE
 	if(!enabled || !region || (region == mainland && !(kind in list("BARRACKS", "STATION", "OUTBREAK"))))
@@ -250,6 +251,11 @@ var/global/datum/shard_group/shard_group = new
 		log_game("Region group: a save is present but was not restored, so the round waits for an admin.")
 		return FALSE
 	return TRUE
+
+/// Returns TRUE in a world that plays its one map round after round (region kind ROUNDS, such as a
+/// Deep Crew server): no map vote ends its rounds, and it restarts onto the map it has.
+/proc/round_server_active()
+	return shard_group && shard_group.enabled && shard_group.kind == "ROUNDS"
 
 // Called by the lobby once any restart load has finished. Waits for world
 // setup, then lets the round start on the ordinary countdown as if an admin
@@ -411,6 +417,7 @@ var/global/datum/shard_group/shard_group = new
 		if("GATEWAY") return "gateway"
 		if("STATION") return "station"
 		if("OUTBREAK") return "county"
+		if("ROUNDS") return "rounds"
 		if("EXPEDITION") return "land across the sea"
 	// Mars and the Moon are OTHER regions with a surveyed surface (space/survey.dm).
 	if(kind == "OTHER" && survey_region_ok(id) && get_space_survey_map(id))

@@ -147,7 +147,8 @@ GAIA_HOST_OFFLINE_TESTS = frozenset({'tests/gaia_host/test_gaia_host.py', 'tests
                                      'tests/gaia_host/test_expedition_slots.py', 'tests/gaia_host/test_mine_slots.py',
                                      'tests/gaia_host/test_ps13_slots.py',
                                      'tests/gaia_host/test_group_deploy.py',
-                                     'tests/gaia_host/test_source_modules.py'})
+                                     'tests/gaia_host/test_source_modules.py',
+                                     'tests/gaia_host/test_host_games.py'})
 MEDICAL_CARE_OFFLINE_TESTS = frozenset({'tests/medical_care/test_source.py'})
 # Reviewed source fixture for the existing manual probe runner; never auto-run it.
 MEDICAL_CARE_MANUAL_NATIVE = frozenset({'tests/medical_care/splint_probe.dm'})

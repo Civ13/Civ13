@@ -25408,6 +25408,7 @@
 ":round_fact_name": ["mob/living/human/H", "Returns the name used for H in round facts."],
 ":round_fact_plural": ["n, word", "Returns n and word as text, with an s added when n is not 1."],
 ":round_fact_top": ["list/L", "Returns the key with the highest count in L as a list of key and count, or null if empty."],
+":round_server_active": ["", "Returns TRUE in a world that plays its one map round after round (region kind ROUNDS, such as a Deep Crew server): no map vote ends its rounds, and it restarts onto the map it has."],
 ":roundduration2text": ["", "Returns the elapsed round time as hh:mm text."],
 ":roundduration2text_days": ["", "Returns the elapsed round time as text with days, hours and minutes."],
 ":rover_trailers_follow": ["obj/structure/vehicleparts/axis/A", "Makes every rover trailer hitched to axis A follow it."],
