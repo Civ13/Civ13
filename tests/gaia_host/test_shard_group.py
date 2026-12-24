@@ -8486,6 +8486,146 @@ class MultiHostTests(unittest.TestCase):
         plan = group_ports.build_plan(shard_group, group, 'set-port', {'ocean': {'port': [1725, 1790]}}, None, port_plat, None)
         self.assertTrue(any('remote host box2' in p for p in plan['problems']))
 
+    def test_tokens_export_and_apply_security(self):
+        import io
+        import shared_replication
+        from contextlib import redirect_stdout
+
+        box1_root = self.base / 'tok-box1'
+        box2_root = self.base / 'tok-box2'
+        box1_root.mkdir()
+        box2_root.mkdir()
+        hosts_map = {
+            'box1': {'primary': True, 'public_host': 'box1.example', 'doorman_port': 1800, 'roles': ['coordinator', 'relay']},
+            'box2': {'peer_id': 'peer-box2', 'public_host': 'box2.example', 'doorman_port': 1801},
+        }
+        regions = [
+            {'id': 'mainland', 'name': 'Mainland', 'kind': 'SURFACE', 'port': 1724, 'transfer_port': 1734,
+             'map': 'maps/nomads/nomads_earth_europe.dmm'},
+            {'id': 'ocean', 'name': 'Ocean', 'kind': 'SURFACE', 'port': 1725, 'host': 'box2',
+             'transfer_port': 1735, 'map': 'maps/nomads/nomads_earth_asia.dmm'},
+        ]
+        box1_cfg = self.base / 'tok-box1.json'
+        box2_cfg = self.base / 'tok-box2.json'
+        box1_raw = self.raw_group(root=str(box1_root), host_id='box1', hosts=hosts_map, regions=regions,
+                                  mainland='mainland', relay_port=1750)
+        box2_raw = self.raw_group(root=str(box2_root), host_id='box2', hosts=hosts_map, regions=regions,
+                                  mainland='mainland', relay_port=1750)
+        box1_cfg.write_text(json.dumps(box1_raw), encoding='utf-8')
+        box2_cfg.write_text(json.dumps(box2_raw), encoding='utf-8')
+        box1_group = shard_group.check_group(box1_raw, box1_cfg)
+        box2_group = shard_group.check_group(box2_raw, box2_cfg)
+
+        relay_secret = 'relay_secret_1234567890'
+        operator_secret = 'operator_secret_1234567890'
+        mainland_secret = 'mainland_transfer_1234567890'
+        ocean_secret = 'ocean_transfer_1234567890'
+        (box1_root / 'relay-token.txt').write_text(relay_secret + '\n', encoding='utf-8')
+        (box1_root / 'operator-token.txt').write_text(operator_secret + '\n', encoding='utf-8')
+        (box1_root / 'mainland' / 'config').mkdir(parents=True)
+        (box1_root / 'mainland' / 'config' / 'transfer-token.txt').write_text(mainland_secret + '\n', encoding='utf-8')
+        (box2_root / 'ocean' / 'config').mkdir(parents=True)
+        (box2_root / 'ocean' / 'config' / 'transfer-token.txt').write_text(ocean_secret + '\n', encoding='utf-8')
+
+        # Primary exports group tokens + local mainland transfer token via CLI (metadata only on stdout).
+        bundle1 = self.base / 'box1-tokens.json'
+        out1 = io.StringIO()
+        with redirect_stdout(out1):
+            rc1 = shard_group.main(['--config', str(box1_cfg), 'tokens-export', '--bundle', str(bundle1)])
+        self.assertEqual(0, rc1)
+        for secret in (relay_secret, operator_secret, mainland_secret):
+            self.assertNotIn(secret, out1.getvalue())
+        meta1 = json.loads(out1.getvalue().splitlines()[-1])
+        self.assertEqual(2, meta1['group_tokens'])
+        self.assertEqual(1, meta1['transfer_tokens'])
+        if os.name != 'nt':
+            self.assertEqual(0o600, bundle1.stat().st_mode & 0o777)
+
+        # Secondary applies primary's bundle -> writes root group tokens + remote-tokens/mainland-transfer-token.txt (0600).
+        out2 = io.StringIO()
+        with redirect_stdout(out2):
+            rc2 = shard_group.main(['--config', str(box2_cfg), 'tokens-apply', '--bundle', str(bundle1)])
+        self.assertEqual(0, rc2)
+        for secret in (relay_secret, operator_secret, mainland_secret):
+            self.assertNotIn(secret, out2.getvalue())
+        res2 = json.loads(out2.getvalue().splitlines()[-1])
+        self.assertEqual(2, res2['group_tokens_written'])
+        self.assertEqual(1, res2['transfer_tokens_written'])
+        self.assertEqual(relay_secret + '\n', (box2_root / 'relay-token.txt').read_text(encoding='utf-8'))
+        remote_mainland = box2_root / 'remote-tokens' / 'mainland-transfer-token.txt'
+        self.assertEqual(mainland_secret + '\n', remote_mainland.read_text(encoding='utf-8'))
+        if os.name != 'nt':
+            self.assertEqual(0o600, (box2_root / 'relay-token.txt').stat().st_mode & 0o777)
+            self.assertEqual(0o600, (box2_root / 'operator-token.txt').stat().st_mode & 0o777)
+            self.assertEqual(0o600, remote_mainland.stat().st_mode & 0o777)
+
+        # Re-applying reports unchanged.
+        res2_again = shared_replication.apply_tokens_bundle(shard_group, box2_group, shared_replication.read_bundle(bundle1))
+        self.assertEqual(0, res2_again['group_tokens_written'])
+        self.assertEqual(2, res2_again['group_tokens_unchanged'])
+        self.assertEqual(0, res2_again['transfer_tokens_written'])
+        self.assertEqual(1, res2_again['transfer_tokens_unchanged'])
+
+        # Secondary exports only its local ocean transfer token (even if stray relay-token.txt exists on box2).
+        b2 = shared_replication.export_tokens_bundle(shard_group, box2_group)
+        self.assertEqual({}, b2['group_tokens'])
+        self.assertEqual({'ocean': ocean_secret}, b2['transfer_tokens'])
+        res1 = shared_replication.apply_tokens_bundle(shard_group, box1_group, b2)
+        self.assertEqual(0, res1['group_tokens_written'])
+        self.assertEqual(1, res1['transfer_tokens_written'])
+        self.assertEqual(ocean_secret + '\n', (box1_root / 'remote-tokens' / 'ocean-transfer-token.txt').read_text(encoding='utf-8'))
+
+        # Negative controls: own bundle, non-primary group token, wrong owner, local overwrite,
+        # unknown token name, path traversal, bad token value, wrong kind, and --region refusal.
+        raw_b1 = shared_replication.read_bundle(bundle1)
+        for label, bad_target, bad_bundle in [
+            ('own_bundle', box1_group, raw_b1),
+            ('wrong_kind', box2_group, dict(raw_b1, kind='shared')),
+            ('non_primary_group', box1_group, dict(b2, group_tokens={'relay-token.txt': 'forged_token_12345'})),
+            ('wrong_owner_transfer', box1_group, dict(b2, transfer_tokens={'ocean': ocean_secret, 'mainland': 'forged_token_12345'})),
+            ('local_overwrite', box2_group, dict(raw_b1, transfer_tokens={'ocean': 'forged_token_12345'})),
+            ('unknown_group_token', box2_group, dict(raw_b1, group_tokens={'config.local.txt': 'forged_token_12345'})),
+            ('traversal_token', box2_group, dict(raw_b1, group_tokens={'../escape.txt': 'forged_token_12345'})),
+            ('bad_value', box2_group, dict(raw_b1, group_tokens={'relay-token.txt': 'bad value with spaces!'})),
+            ('trailing_newline', box2_group, dict(raw_b1, group_tokens={'relay-token.txt': 'valid_token_1234\n'})),
+            ('unknown_source_host', box2_group, {'schema': 1, 'kind': 'tokens', 'group': 'earth',
+                                                 'source_host': 'rogue', 'group_tokens': {}, 'transfer_tokens': {}}),
+        ]:
+            with self.subTest(bad=label):
+                with self.assertRaises(shard_group.Refused):
+                    shared_replication.apply_tokens_bundle(shard_group, bad_target, bad_bundle)
+
+        with self.assertRaises(shard_group.Refused):
+            shared_replication.apply_bundle(shard_group, box2_group, raw_b1)
+
+        # CLI refuses --region for tokens-export / tokens-apply.
+        for action in ('tokens-export', 'tokens-apply'):
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = shard_group.main(['--config', str(box1_cfg), action, '--region', 'mainland', '--bundle', str(bundle1)])
+            self.assertNotEqual(0, rc)
+
+        # Symlink target refused before any writes occur.
+        sym_root = self.base / 'tok-sym'
+        sym_root.mkdir()
+        victim = self.base / 'victim.txt'
+        victim.write_text('keep\n', encoding='utf-8')
+        try:
+            (sym_root / 'relay-token.txt').symlink_to(victim)
+            has_symlink = True
+        except OSError:
+            has_symlink = False
+        if has_symlink:
+            sym_group = shard_group.check_group(
+                self.raw_group(root=str(sym_root), host_id='box2', hosts=hosts_map, regions=regions,
+                               mainland='mainland', relay_port=1750),
+                self.base / 'tok-sym.json',
+            )
+            with self.assertRaises(shard_group.Refused):
+                shared_replication.apply_tokens_bundle(shard_group, sym_group, raw_b1)
+            self.assertEqual('keep\n', victim.read_text(encoding='utf-8'))
+            self.assertFalse((sym_root / 'operator-token.txt').exists())
+
 
 def gaia_host_module():
     return shard_group.gaia_host

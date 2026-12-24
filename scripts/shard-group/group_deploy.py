@@ -89,16 +89,84 @@ def pid_alive(pid):
     return True
 
 
+def this_host(group, env=None):
+    """This machine's host id from CIV13_HOST_ID or group['host_id'], or None when unset."""
+    source = os.environ if env is None else env
+    override = source.get('CIV13_HOST_ID')
+    if isinstance(override, str) and override.strip():
+        return override.strip()
+    raw = group.get('host_id')
+    return raw if isinstance(raw, str) and raw else None
+
+
+def primary_host(group):
+    """The single host id marked primary in group['hosts'], or None."""
+    hosts_map = group.get('hosts')
+    if not isinstance(hosts_map, dict):
+        return None
+    for host_id, entry in hosts_map.items():
+        if isinstance(entry, dict) and entry.get('primary') is True:
+            return host_id
+    return None
+
+
+def is_multi_host(group):
+    """True when the group config declares hosts or any per-region host owner."""
+    return bool(group.get('hosts')) or any(isinstance(r, dict) and r.get('host') is not None for r in group.get('regions') or ())
+
+
+def region_owner(group, region, host_id=None):
+    """Effective host id owning region (explicit host, primary host, or this host)."""
+    owner = region.get('host') if isinstance(region, dict) else None
+    if owner:
+        return owner
+    primary = primary_host(group)
+    if primary:
+        return primary
+    return this_host(group) if host_id is None else host_id
+
+
+def is_remote_region(group, region, host_id=None):
+    """True only for multi-host groups when this host id is known and differs from the region's owner."""
+    if not is_multi_host(group):
+        return False
+    me = this_host(group) if host_id is None else host_id
+    if not me:
+        return False
+    owner = region_owner(group, region, me)
+    return bool(owner) and owner != me
+
+
 def deploy_regions(group):
-    """Every region a deploy restarts: all but GATEWAY ones (the manual flow skips the gateway)."""
+    """Every local region a deploy restarts: all non-GATEWAY regions owned by this host."""
     chosen = []
     for region in group['regions']:
         if not isinstance(region, dict) or not isinstance(region.get('id'), str) or not REGION.match(region['id']):
             continue
         if str(region.get('kind', '')).upper() == 'GATEWAY':
             continue
+        if is_remote_region(group, region):
+            continue
         chosen.append(region['id'])
     return chosen
+
+
+def remote_deploy_regions(group):
+    """Remote non-GATEWAY regions grouped by owning host id ({} on single-host groups)."""
+    if not is_multi_host(group):
+        return {}
+    remote = {}
+    for region in group['regions']:
+        if not isinstance(region, dict) or not isinstance(region.get('id'), str) or not REGION.match(region['id']):
+            continue
+        if str(region.get('kind', '')).upper() == 'GATEWAY':
+            continue
+        if not is_remote_region(group, region):
+            continue
+        owner = region_owner(group, region)
+        if owner:
+            remote.setdefault(owner, []).append(region['id'])
+    return remote
 
 
 class Deploy:
@@ -178,18 +246,29 @@ class Deploy:
         script = self.source / 'scripts' / 'shard-group' / 'shard_group.py'
         if not script.is_file():
             raise Refused('the source checkout has no scripts/shard-group/shard_group.py')
-        if not deploy_regions(self.group):
+        if not deploy_regions(self.group) and not remote_deploy_regions(self.group):
             raise Refused('the group has no region to restart')
 
     def start(self, by=''):
         """Accept a deploy and start its detached worker; returns the JSON answer."""
         self.precheck()
         deploy_id = secrets.token_hex(8)
+        local = deploy_regions(self.group)
+        multi = is_multi_host(self.group)
         self.take_lock(deploy_id, os.getpid())  # the worker takes it over by pid below
         try:
-            write_json(self.status_file, {'id': deploy_id, 'phase': 'accepted', 'error': None, 'by': str(by)[:64],
-                                          'started': int(self.now()), 'updated': int(self.now()),
-                                          'regions': {name: {'phase': 'waiting'} for name in deploy_regions(self.group)}})
+            record = {'id': deploy_id, 'phase': 'accepted', 'error': None, 'by': str(by)[:64],
+                      'started': int(self.now()), 'updated': int(self.now()),
+                      'regions': {name: {'phase': 'waiting'} for name in local}}
+            answer = {'accepted': True, 'id': deploy_id, 'regions': local}
+            if multi:
+                host = this_host(self.group)
+                remote = remote_deploy_regions(self.group)
+                record['host'] = host
+                record['remote_hosts'] = remote
+                answer['host'] = host
+                answer['remote_hosts'] = remote
+            write_json(self.status_file, record)
             argv = [self.python, '-I', '-B', str(Path(__file__).resolve()), '--config', self.config,
                     '--source', str(self.source), 'worker', deploy_id]
             if self.host_unit:
@@ -204,7 +283,7 @@ class Deploy:
         except BaseException:
             self.release_lock(deploy_id)
             raise
-        return {'accepted': True, 'id': deploy_id, 'regions': deploy_regions(self.group)}
+        return answer
 
     # -- worker ------------------------------------------------------------
     def git_text(self, args, timeout=120):
@@ -339,6 +418,8 @@ class Deploy:
     def work(self, deploy_id):
         if read_json(self.status_file).get('id') != deploy_id:
             return 1
+        if is_multi_host(self.group):
+            self.record(host=this_host(self.group), remote_hosts=remote_deploy_regions(self.group))
         try:
             changed = self.pull()
             if changed and self.host_unit:

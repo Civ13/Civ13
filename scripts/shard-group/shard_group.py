@@ -112,7 +112,8 @@ GROUP_ACTIONS = ('setup', 'status', 'start', 'stop', 'restart', 'update', 'freez
                  'translator-status', 'translator-start', 'translator-stop', 'transfer-agents-status', 'transfer-agent-start', 'transfer-agent-stop', 'transfer-agent-restart',
                  'discord-app-status', 'discord-app-start', 'discord-app-stop', 'maintenance', 'maintenance-status', 'match-mainland',
                  'migrate-storeys', 'drop-upper-levels', 'cut-retired-level', 'records', 'accounts', 'add-regions', 'add-station', 'add-outbreak', 'games', 'game-on', 'game-off', 'clear-travel-hold', 'diagnose', 'heal',
-                 'switch-game', 'build-record', 'shared-status', 'shared-export', 'shared-apply')
+                 'switch-game', 'build-record', 'shared-status', 'shared-export', 'shared-apply',
+                 'tokens-export', 'tokens-apply')
 # send-players landings (region_admin_send.dm): the nearest dry shore facing the source,
 # exact coordinates, or the destination's normal arrival point.
 SEND_LANDINGS = ('shore', 'coords', 'arrival')
@@ -8177,7 +8178,7 @@ def main(argv=None):
                         help='status, diagnose, check-update: aggregate read-only answers from remote hosts over rigmesh')
     parser.add_argument('--scope', choices=('all', 'records', 'front_door'), default='all',
                         help='shared-export, shared-apply: single-writer replication scope')
-    parser.add_argument('--bundle', help='shared-export, shared-apply: path to replication bundle JSON file')
+    parser.add_argument('--bundle', help='shared-export, shared-apply, tokens-export, tokens-apply: path to bundle JSON file')
     parser.add_argument('--worker', nargs=2, metavar=('ACTION', 'OPERATION'), help=argparse.SUPPRESS)
     parser.add_argument('--ports-worker', metavar='OPERATION', help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
@@ -8192,7 +8193,8 @@ def main(argv=None):
         # These private publishers own the access snapshot, not the region ports; the games list and its
         # plans change nothing.
         reading = args.action in ('publish-verified-access', 'consume-verified-access', 'games', 'build-record',
-                                  'shared-status', 'shared-export', 'shared-apply') or (
+                                  'shared-status', 'shared-export', 'shared-apply',
+                                  'tokens-export', 'tokens-apply') or (
             args.action in ('game-on', 'game-off') and not args.apply)
         group = load_group(args.config, persist_ports=not reading)
     except (OSError, ValueError) as error:
@@ -8266,6 +8268,26 @@ def main(argv=None):
                 parser.error('shared-apply needs --bundle')
             bundle = shared_replication.read_bundle(args.bundle)
             result = shared_replication.apply_bundle(this, group, bundle, scopes=args.scope)
+        elif args.action == 'tokens-export':
+            if args.region:
+                raise Refused('tokens-export is group-wide; leave out --region')
+            if not args.bundle:
+                parser.error('tokens-export needs --bundle')
+            bundle = shared_replication.export_tokens_bundle(this, group)
+            shared_replication.write_bundle(args.bundle, bundle)
+            result = {
+                'source_host': bundle['source_host'],
+                'group_tokens': len(bundle['group_tokens']),
+                'transfer_tokens': len(bundle['transfer_tokens']),
+                'bundle': args.bundle,
+            }
+        elif args.action == 'tokens-apply':
+            if args.region:
+                raise Refused('tokens-apply is group-wide; leave out --region')
+            if not args.bundle:
+                parser.error('tokens-apply needs --bundle')
+            bundle = shared_replication.read_bundle(args.bundle)
+            result = shared_replication.apply_tokens_bundle(this, group, bundle)
         elif args.action == 'clear-travel-hold':
             if not args.region:
                 parser.error('clear-travel-hold needs --region')
