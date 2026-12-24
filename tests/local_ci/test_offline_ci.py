@@ -128,5 +128,60 @@ class ExtractCommitTests(unittest.TestCase):
             self.assertEqual(expected.strip(), (dest / path).read_text(encoding='utf-8').replace('\r\n', '\n').strip())
 
 
+class ReviewRegressionTests(unittest.TestCase):
+    def test_job_names_accepts_quoted_keys_and_rejects_unrecognized_syntax(self):
+        text = 'jobs:\n  "new-job":\n    runs-on: ubuntu-latest\n  \'other-job\':\n    runs-on: ubuntu-latest\n  plain_job:\n    runs-on: ubuntu-latest\n'
+        self.assertEqual(offline_ci.job_names(text), ['new-job', 'other-job', 'plain_job'])
+        with self.assertRaises(ValueError):
+            offline_ci.job_names('jobs:\n  bad key with spaces:\n    runs-on: ubuntu-latest\n')
+
+    def test_changed_paths_keeps_both_sides_of_a_rename(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            run = lambda *a: subprocess.run(['git', *a], cwd=repo, check=True, capture_output=True, text=True)
+            run('init', '-b', 'main')
+            run('config', 'user.email', 'test@example.invalid')
+            run('config', 'user.name', 'Test')
+            src = repo / 'tests/dagger_map/layout.py'
+            src.parent.mkdir(parents=True)
+            src.write_text('x = 1\n' * 10, encoding='utf-8')
+            run('add', '.')
+            run('commit', '-m', 'base')
+            base = run('rev-parse', 'HEAD').stdout.strip()
+            run('mv', 'tests/dagger_map/layout.py', 'tests/layout.py')
+            run('commit', '-m', 'move')
+            with mock.patch.object(offline_ci, 'ROOT', repo):
+                paths = offline_ci.changed_paths(base)
+        self.assertEqual(sorted(paths), ['tests/dagger_map/layout.py', 'tests/layout.py'])
+
+    def test_timeout_terminates_descendant_processes(self):
+        import time
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(offline_ci, 'sparse_checkout', return_value=False):
+            marker = Path(tmp) / 'child-wrote.txt'
+            child_code = f'import pathlib, time; time.sleep(0.5); pathlib.Path({str(marker)!r}).write_text("late")'
+            parent_code = f'import subprocess, sys, time; subprocess.Popen([sys.executable, "-c", {child_code!r}]); time.sleep(5)'
+            suite = dict(id='t', full_tree=False, needs=['python'],
+                         commands=[dict(run=['{python}', '-c', parent_code])])
+            row = offline_ci.run_suite(suite, Path(tmp), timeout=0.15)
+            self.assertEqual((row['status'], row['commands'][0]['exit']), ('failed', 'timeout'))
+            time.sleep(0.7)
+            self.assertFalse(marker.exists(), 'descendant process kept running after timeout')
+
+    def test_mcp_and_api_docs_selectors_cover_reviewed_inputs(self):
+        data, workflows = offline_ci.load(), offline_ci.pr_workflows()
+        ids = lambda changed: {s['id'] for s in offline_ci.select(data, changed, workflows)}
+        self.assertIn('mcp', ids(['scripts/nomads-lifecycle/agent_debug.py']))
+        self.assertIn('mcp', ids(['code/modules/persistence/saving.dm']))
+        self.assertIn('api-docs', ids(['civ13.dme']))
+        self.assertIn('api-docs', ids(['docs/api/index.md']))
+
+    def test_local_ci_run_all_uses_offline_changed_paths(self):
+        source = (ROOT / 'scripts/local_ci.py').read_text(encoding='utf-8')
+        run_all_block = source.split('    if args.all:\n', 1)[1].split('\n    checks_ok =', 1)[0]
+        self.assertIn('offline_ci.select(data, offline_ci.changed_paths(base), workflows)', run_all_block)
+        self.assertNotIn("plan.get('comparison', {}).get('paths', [])", run_all_block)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -19,6 +19,7 @@ from pathlib import Path
 import platform
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -91,11 +92,18 @@ def job_names(text):
     index = _top_level(lines, 'jobs')
     if index is None:
         return []
+    block = [line for line in _block(lines, index) if line.strip() and not line.lstrip().startswith('#')]
+    if not block:
+        return []
+    job_indent = _indent(block[0])
     names = []
-    for line in _block(lines, index):
-        match = re.fullmatch(r'  ([A-Za-z0-9_-]+):\s*(#.*)?', line.rstrip())
-        if match:
-            names.append(match.group(1))
+    for line in block:
+        if _indent(line) != job_indent:
+            continue
+        match = re.fullmatch(r'\s*(?:"([^"]+)"|\'([^\']+)\'|([A-Za-z0-9_-]+))\s*:\s*(#.*)?', line.rstrip())
+        if not match:
+            raise ValueError(f'Unrecognized job key syntax: {line!r}')
+        names.append(match.group(1) or match.group(2) or match.group(3))
     return names
 
 
@@ -229,13 +237,45 @@ def sparse_checkout():
 
 def changed_paths(base):
     merge_base = git('merge-base', base, 'HEAD')
-    names = git('diff', '--name-only', merge_base, 'HEAD')
-    return [line for line in names.splitlines() if line]
+    result = subprocess.run(['git', 'diff', '--name-only', '--no-renames', '-z', merge_base, 'HEAD'],
+                            cwd=ROOT, capture_output=True, check=True)
+    return [entry for entry in result.stdout.decode('utf-8').split('\0') if entry]
 
 
 def expand(argv, tools, tmp):
     values = dict(tools, tmp=str(tmp))
     return [re.sub(r'\{([a-z0-9-]+)\}', lambda m: values.get(m.group(1)) or m.group(0), part) for part in argv]
+
+
+def _run_with_tree_timeout(argv, cwd, handle, env, timeout):
+    kwargs = dict(cwd=cwd, stdout=handle, stderr=subprocess.STDOUT, env=env, text=True)
+    if os.name == 'nt':
+        kwargs['creationflags'] = subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        kwargs['start_new_session'] = True
+    proc = subprocess.Popen(argv, **kwargs)
+    try:
+        return proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        if os.name == 'nt':
+            subprocess.run(['taskkill', '/PID', str(proc.pid), '/T', '/F'], capture_output=True, check=False)
+            if proc.poll() is None:
+                proc.kill()
+            proc.wait()
+        else:
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            try:
+                proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                proc.wait()
+        raise
 
 
 def run_suite(suite, out, timeout, allow_sparse=False):
@@ -276,9 +316,7 @@ def run_suite(suite, out, timeout, allow_sparse=False):
         started = time.monotonic()
         try:
             with open(log, 'w', encoding='utf-8', errors='replace') as handle:
-                result = subprocess.run(argv, cwd=ROOT / command.get('cwd', '.'), stdout=handle,
-                                        stderr=subprocess.STDOUT, env=env, timeout=timeout, text=True)
-            code = result.returncode
+                code = _run_with_tree_timeout(argv, ROOT / command.get('cwd', '.'), handle, env, timeout)
         except subprocess.TimeoutExpired:
             code = 'timeout'
         except OSError as error:
