@@ -413,7 +413,7 @@ def apply_bundle(sg, group, bundle, scopes=None):
             base.mkdir(parents=True, exist_ok=True)
             if scope == 'front_door' and rel == 'verified-access.json':
                 if va_write:
-                    _write_file_atomic(target, raw)
+                    _write_file_atomic(target, raw, mode=0o640)
                     written += 1
                 else:
                     unchanged += 1
@@ -421,7 +421,7 @@ def apply_bundle(sg, group, bundle, scopes=None):
             if target.is_file() and hashlib.sha256(target.read_bytes()).hexdigest() == expected_hash:
                 unchanged += 1
                 continue
-            _write_file_atomic(target, raw)
+            _write_file_atomic(target, raw, mode=0o640)
             written += 1
 
         for _scope, _rel, target in prepared_deleted:
