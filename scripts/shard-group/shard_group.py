@@ -321,15 +321,40 @@ def host_has_role(group, role, host_id=None):
 SINGLETON_ROLES = frozenset({'coordinator', 'relay', 'maintenance', 'discord_app', 'expeditions', 'fortresses'})
 
 
-def local_doorman_port(group, host_id=None):
-    """The doorman port this machine listens on (host map entry first, else group doorman_port or 1713)."""
+def _explicit_doorman_port(group, host_id=None):
+    """Explicit host-map or top-level doorman_port declared on group, or None."""
     if is_multi_host(group):
         me = this_host(group) if host_id is None else host_id
         entry = (group.get('hosts') or {}).get(me) if me else None
         dport = entry.get('doorman_port') if isinstance(entry, dict) else None
         if type(dport) is int and 1 <= dport <= 65535:
             return dport
-    return group.get('doorman_port', gaia_host.FREEZE_DEFAULTS['doorman_port'])
+    top = group.get('doorman_port')
+    if type(top) is int and 1 <= top <= 65535:
+        return top
+    return None
+
+
+def local_doorman_port(group, host_id=None, _seen=None):
+    """The doorman port this machine listens on (host map entry first, else group doorman_port, else served_by parent, else 1713)."""
+    explicit = _explicit_doorman_port(group, host_id)
+    if explicit is not None:
+        return explicit
+    served_by = group.get('served_by')
+    if isinstance(served_by, str) and served_by:
+        parent_path = str(Path(served_by).resolve())
+        seen = set(_seen or ())
+        if group.get('_path'):
+            seen.add(str(Path(group['_path']).resolve()))
+        if parent_path not in seen:
+            try:
+                parent = json.loads(Path(parent_path).read_text(encoding='utf-8-sig'))
+                if isinstance(parent, dict):
+                    parent.setdefault('_path', parent_path)
+                    return local_doorman_port(parent, host_id=None, _seen=seen | {parent_path})
+            except (OSError, ValueError):
+                pass
+    return gaia_host.FREEZE_DEFAULTS['doorman_port']
 
 
 def all_doorman_ports(group):
@@ -1124,6 +1149,22 @@ def check_groups_together(groups):
     one host service: the same group id or root, a port two groups both use, or different
     doorman ports (the service runs one doorman). A dormant group's ports are not counted:
     on a one-game host the games take turns on the same public port (Val, 2026-12-16)."""
+    by_path = {str(Path(g['_path']).resolve()): g for g in groups if g.get('_path')}
+
+    def effective_doorman(g, seen=None):
+        explicit = _explicit_doorman_port(g)
+        if explicit is not None:
+            return explicit
+        served_by = g.get('served_by')
+        if isinstance(served_by, str) and served_by:
+            parent_key = str(Path(served_by).resolve())
+            visited = set(seen or ())
+            if g.get('_path'):
+                visited.add(str(Path(g['_path']).resolve()))
+            if parent_key in by_path and parent_key not in visited:
+                return effective_doorman(by_path[parent_key], visited | {parent_key})
+        return local_doorman_port(g)
+
     seen_ids, seen_roots, seen_ports, doormen = {}, {}, {}, set()
     for group in groups:
         name = group['group']
@@ -1134,7 +1175,7 @@ def check_groups_together(groups):
         if root in seen_roots:
             raise ValueError('groups %s and %s share the root %s' % (seen_roots[root], name, root))
         seen_roots[root] = name
-        doormen.add(local_doorman_port(group))
+        doormen.add(effective_doorman(group))
         if dormant(group):
             continue
         for port, label in listening_ports(group).items():
@@ -5511,6 +5552,9 @@ def plan_beside(group, beside, path, port, platform):
     server = {'group': beside, 'persistent': saves, 'save_minutes': spec['save_minutes'] or 0,
               'root': (root.parent / beside).as_posix(), 'served_by': Path(group['_path']).as_posix()}
     server.update({key: raw[key] for key in BESIDE_SHARED_KEYS if key in raw})
+    resolved_doorman = local_doorman_port(group)
+    if 'doorman_port' in raw or resolved_doorman != gaia_host.FREEZE_DEFAULTS['doorman_port']:
+        server['doorman_port'] = resolved_doorman
     if ps13:
         server.update(game='ps13', repository=ps13_checkout(group).as_posix())
         server.pop('rust_g', None)

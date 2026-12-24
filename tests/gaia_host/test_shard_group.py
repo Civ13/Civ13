@@ -7354,6 +7354,44 @@ class StationBesideTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'served_by must be'):
             self.live(also_serve=[], served_by='group.json')
 
+    def test_multi_host_companion_doorman_port_and_inheritance(self):
+        hosts = {
+            'box1': {'primary': True, 'public_host': 'box1.example', 'doorman_port': 1800},
+            'box2': {'peer_id': 'peer-box2', 'public_host': 'box2.example', 'doorman_port': 1801},
+        }
+        # No top-level doorman_port: main group resolves to 1800 via hosts.box1.
+        self.live(host_id='box1', hosts=hosts)
+        raw = self.raw()
+        raw.pop('doorman_port', None)
+        self.path.write_text(json.dumps(raw))
+        plan = self.add()['plan']
+        self.assertEqual([], plan['problems'])
+        self.assertTrue(self.add(apply=True)['accepted'])
+        self.assertEqual(1800, self.raw('station.json')['doorman_port'])
+
+        # Top-level 1713 + hosts.box1.doorman_port 1800: station.json still gets 1800.
+        (self.base / 'station.json').unlink()
+        raw['doorman_port'] = 1713
+        self.path.write_text(json.dumps(raw))
+        self.assertTrue(self.add(apply=True)['accepted'])
+        self.assertEqual(1800, self.raw('station.json')['doorman_port'])
+
+        # Existing companion without explicit doorman_port inherits parent's resolved 1800.
+        station_raw = self.raw('station.json')
+        station_raw.pop('doorman_port', None)
+        (self.base / 'station.json').write_text(json.dumps(station_raw))
+        main = shard_group.load_group(self.path)
+        companion = shard_group.load_group(self.base / 'station.json')
+        self.assertEqual(1800, shard_group.local_doorman_port(companion))
+        shard_group.check_groups_together([main, companion])
+
+        # Explicit conflicting doorman_port on companion is still refused.
+        station_raw['doorman_port'] = 1799
+        (self.base / 'station.json').write_text(json.dumps(station_raw))
+        conflict = shard_group.load_group(self.base / 'station.json')
+        with self.assertRaisesRegex(ValueError, 'one doorman_port'):
+            shard_group.check_groups_together([main, conflict])
+
 
 class OutbreakBesideTests(StationBesideTests):
     """The Outbreak county as a second group of one host (add-outbreak). Its world writes its own

@@ -49,6 +49,8 @@ public sealed record HostPaths(string GroupConfig, string? TransferStore = null,
     };
     // Full argv for an action. agent.py wants its subcommand first: "abort-stale --store DB --transfer ID --min-age S".
     public string[]? Argv(string script, string region, string[] args) {
+        if (script == Scripts.Gaia && args.Contains("--region") && (args.Length == 0 || (args[0] != "diagnose" && args[0] != "heal")))
+            return null;
         if (script != Scripts.Transfer) return [.. Prefix(script), .. args];
         var store = StoreFor(region);
         if (store == null) return null;

@@ -242,7 +242,7 @@ var paths = new HostPaths("C:/g.json", "C:/store");
     Check(runner.Calls.Count == 1, "escalate-class finding: no action");
     Commands.Send(dir, new ManagerCommand(1, "run_fix", "mainland", "L8", "force-unlock"));
     await loop.Tick(default);
-    Check(runner.Calls.Any(c => c.Script == Scripts.Gaia && c.Args.SequenceEqual(new[] { "--config", "C:/g.json", "force-unlock", "--region", "mainland" })), "run_fix force-unlock runs");
+    Check(runner.Calls.Any(c => c.Script == Scripts.Group && c.Args.SequenceEqual(new[] { "--config", "C:/g.json", "force-unlock", "--region", "mainland" })), "run_fix force-unlock runs");
     var before = runner.Calls.Count;
     Commands.Send(dir, new ManagerCommand(1, "run_fix", "mainland", null, "deploy"));
     File.WriteAllText(Path.Combine(ManagerFiles.Commands(dir), "junk.json"), "{not json");
@@ -250,6 +250,24 @@ var paths = new HostPaths("C:/g.json", "C:/store");
     Check(runner.Calls.Count == before + 1, "run_fix deploy refused (only diagnose ran)");
     var j = File.ReadAllText(ManagerFiles.Journal(dir));
     Check(j.Contains("rejected: unknown fix") && j.Contains("malformed command"), "bad commands journaled and dropped");
+}
+
+{   // region-scoped operator fixes stay on shard_group even when GaiaConfig is configured
+    var dir = NewDir(); var runner = new FakeRunner();
+    var gaiaPaths = paths with { GaiaConfig = "C:/mainland.json" };
+    runner.On = (s, a) => a.Contains("diagnose") ? new HostReply(0, J(Diag(Fd("L8", "escalate", ev: "{\"listener\":true}"))), "", false) : new HostReply(0, J("{\"ok\":true}"), "", false);
+    var loop = new ReconcileLoop(runner, new FakeClock(t0), dir, gaiaPaths);
+    foreach (var fix in new[] { "kill", "unlock", "force-unlock" })
+        Commands.Send(dir, new ManagerCommand(1, "run_fix", "ocean", "L8", fix));
+    await loop.Tick(default);
+    foreach (var fix in new[] { "kill", "unlock", "force-unlock" })
+        Check(runner.Calls.Any(c => c.Script == Scripts.Group && c.Args.SequenceEqual(new[] { "--config", "C:/g.json", fix, "--region", "ocean" })), $"run_fix {fix} routes ocean through shard_group");
+    Check(!runner.Calls.Any(c => c.Script == Scripts.Gaia || c.Args.Contains("C:/mainland.json")), "run_fix never hits single-host GaiaConfig");
+    Check(gaiaPaths.Argv(Scripts.Gaia, "ocean", ["kill", "--region", "ocean"]) == null, "Argv refuses gaia_host kill --region");
+    Check(gaiaPaths.Argv(Scripts.Gaia, "ocean", ["unlock", "--region", "ocean"]) == null, "Argv refuses gaia_host unlock --region");
+    Check(gaiaPaths.Argv(Scripts.Gaia, "ocean", ["force-unlock", "--region", "ocean"]) == null, "Argv refuses gaia_host force-unlock --region");
+    Check(gaiaPaths.Argv(Scripts.Gaia, "ocean", ["diagnose", "--region", "ocean"]) is { } diag && diag.SequenceEqual(["--config", "C:/mainland.json", "diagnose", "--region", "ocean"]), "Argv keeps gaia_host diagnose --region");
+    Check(gaiaPaths.Argv(Scripts.Gaia, "", ["status"]) is { } stat && stat.SequenceEqual(["--config", "C:/mainland.json", "status"]), "Argv keeps gaia_host status");
 }
 
 {   // parse: unknown class treated as escalate; evidence flattened

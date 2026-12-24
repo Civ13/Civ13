@@ -9,9 +9,9 @@ public sealed class ReconcileLoop(IHostRunner runner, IClock clock, string state
 
     // Operator-confirmed fixes: only ever run from a run_fix command, never by the Playbook.
     public static readonly IReadOnlyDictionary<string, (string Script, string Action)> OperatorFixes = new Dictionary<string, (string, string)> {
-        ["unlock"] = (Scripts.Gaia, "unlock"),
-        ["force-unlock"] = (Scripts.Gaia, "force-unlock"),
-        ["kill"] = (Scripts.Gaia, "kill"),
+        ["unlock"] = (Scripts.Group, "unlock"),
+        ["force-unlock"] = (Scripts.Group, "force-unlock"),
+        ["kill"] = (Scripts.Group, "kill"),
         ["clear-travel-hold"] = (Scripts.Group, "clear-travel-hold"),
         ["match-mainland"] = (Scripts.Group, "match-mainland"),
     };
@@ -213,7 +213,9 @@ public sealed class ReconcileLoop(IHostRunner runner, IClock clock, string state
                     if (cmd.Fix == null || cmd.Region == null || !OperatorFixes.TryGetValue(cmd.Fix, out var fix)) { result = "rejected: unknown fix"; break; }
                     var args = new[] { fix.Action, "--region", cmd.Region };
                     action = fix.Script + " " + string.Join(' ', args);
-                    var reply = await runner.Run(fix.Script, [.. paths.Prefix(fix.Script), .. args], Limits.For(fix.Action), ct);
+                    var argv = paths.Argv(fix.Script, cmd.Region, args);
+                    if (argv == null) { result = "rejected: cannot build argv for " + fix.Script; break; }
+                    var reply = await runner.Run(fix.Script, argv, Limits.For(fix.Action), ct);
                     result = reply.TimedOut ? "timeout" : "exit " + reply.Exit;
                     if (reply.TimedOut) Escalated((cmd.Region, "fix:" + cmd.Fix), now, $"{action} ran past its limit and may be half done: check {cmd.Region}");
                     break;

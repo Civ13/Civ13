@@ -450,7 +450,7 @@ def local_run(args):
         # untracked output, but no suite may change a tracked file.
         import offline_ci
         data, workflows = offline_ci.load(ROOT), offline_ci.pr_workflows(ROOT)
-        chosen = offline_ci.select(data, plan.get('comparison', {}).get('paths', []), workflows)
+        chosen = offline_ci.select(data, offline_ci.changed_paths(base), workflows)
         say(f'running {sum(1 for s in chosen if s.get("runner") != "local_ci")} offline workflow suites')
         offline = offline_ci.run_selected(chosen, out / 'offline', say=say)
         if git('rev-parse', 'HEAD') != head or git('status', '--porcelain', '--untracked-files=no'):

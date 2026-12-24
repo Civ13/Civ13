@@ -109,7 +109,25 @@
       "id": "mcp",
       "workflow": "mcp.yml",
       "jobs": ["mcp"],
-      "paths": ["tools/mcp/**", "tests/nomads_lifecycle/**", ".github/workflows/mcp.yml"],
+      "paths": [
+        "tools/mcp/**",
+        ".github/workflows/mcp.yml",
+        "scripts/select-ci.py",
+        "scripts/ci_skill_prose.py",
+        "tests/test_ci_selection.py",
+        "scripts/ci_checkout_refs.py",
+        "tests/test_ci_checkout_refs.py",
+        "scripts/nomads-lifecycle/agent_debug.py",
+        "scripts/nomads-lifecycle/variable_observability.py",
+        "scripts/nomads-lifecycle/read_blackout.py",
+        "tests/nomads_lifecycle/**",
+        "code/modules/persistence/functions.dm",
+        "code/modules/persistence/saving.dm",
+        "code/modules/persistence/restart_transaction.dm",
+        "code/modules/persistence/nomads_lifecycle.dm",
+        "code/modules/persistence/variable_observability.dm",
+        "code/modules/persistence/zone_topology.dm"
+      ],
       "needs": ["node", "npm", "python"],
       "commands": [
         {"run": ["{npm}", "ci", "--prefix", "tools/mcp"]},
@@ -123,7 +141,7 @@
       "id": "api-docs",
       "workflow": "api-docs.yml",
       "jobs": ["api-docs"],
-      "paths": ["**/*.dm", "scripts/build-api-docs.py", ".github/workflows/api-docs.yml"],
+      "paths": ["**/*.dm", "civ13.dme", "docs/api/**", "core", "core/**", "scripts/build-api-docs.py", ".github/workflows/api-docs.yml"],
       "needs": ["python"],
       "commands": [
         {"run": ["{python}", "scripts/build-api-docs.py"]}
