@@ -8481,5 +8481,797 @@ class MultiHostTests(unittest.TestCase):
         self.assertTrue(any('remote host box2' in p for p in plan['problems']))
 
 
+class RemoteMeshMetricsTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.state_dir = Path(self.tmp.name) / 'mesh'
+        self.state_dir.mkdir()
+        self.token = 'b' * 64
+
+    def _write_ipc(self, port, host='127.0.0.1'):
+        (self.state_dir / 'ipc.json').write_text(json.dumps({
+            'schema': 'rigmesh.ipc.v1',
+            'host': host,
+            'port': port,
+            'pid': os.getpid(),
+            'token_file': 'ipc-token',
+        }), encoding='utf-8')
+        (self.state_dir / 'ipc-token').write_text(self.token + '\n', encoding='utf-8')
+
+    def _start_rm01_server(self, handler):
+        import remote_mesh
+        import socket
+        import struct
+
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.bind(('127.0.0.1', 0))
+        srv.listen(8)
+        srv.settimeout(0.2)
+        port = srv.getsockname()[1]
+        self._write_ipc(port)
+        requests = []
+        stop = threading.Event()
+
+        def handle_conn(conn):
+            with conn:
+                try:
+                    prefix = remote_mesh._recv_exact(conn, 12)
+                    hlen, plen = struct.unpack('>II', prefix[4:12])
+                    head = json.loads(remote_mesh._recv_exact(conn, hlen).decode('utf-8'))
+                    if plen:
+                        remote_mesh._recv_exact(conn, plen)
+                    requests.append(head)
+                    raw_reply = handler(head)
+                    if raw_reply is None:
+                        return
+                    if isinstance(raw_reply, bytes):
+                        conn.sendall(raw_reply)
+                    else:
+                        conn.sendall(remote_mesh.rm01_encode(raw_reply))
+                except OSError:
+                    return
+
+        def serve():
+            while not stop.is_set():
+                try:
+                    conn, _ = srv.accept()
+                except socket.timeout:
+                    continue
+                except OSError:
+                    break
+                threading.Thread(target=handle_conn, args=(conn,), daemon=True).start()
+
+        th = threading.Thread(target=serve, daemon=True)
+        th.start()
+
+        def shutdown():
+            stop.set()
+            srv.close()
+            th.join(timeout=2)
+
+        self.addCleanup(shutdown)
+        return port, requests
+
+    def test_fetch_local_bsm_metrics_and_sanitization(self):
+        import remote_mesh
+
+        def handler(head):
+            return {
+                'ok': True,
+                'metrics': {
+                    'schema': 'rigmesh.host.metrics.v1',
+                    'logical_cores': 8,
+                    'free_memory_mb': 4096.5,
+                    'total_memory_mb': 16384,
+                    'free_disk_mb': 20480.25,
+                    'os_env': 'linux',
+                    'provenance': 'measured',
+                    'disk_path': '/secret/local/path',
+                    'hostname': 'internal-box',
+                    'token': 'should-not-leak',
+                },
+            }
+
+        _port, requests = self._start_rm01_server(handler)
+        got = remote_mesh.fetch_peer_metrics(peer_id=None, state_dir=self.state_dir, timeout=2.0)
+
+        self.assertEqual(1, len(requests))
+        self.assertEqual('bsm.metrics', requests[0]['op'])
+        self.assertEqual(self.token, requests[0]['token'])
+        self.assertNotIn('peer', requests[0])
+        self.assertEqual({
+            'ok': True,
+            'peer_id': None,
+            'schema': 'rigmesh.host.metrics.v1',
+            'logical_cores': 8,
+            'free_memory_mb': 4096.5,
+            'total_memory_mb': 16384.0,
+            'free_disk_mb': 20480.25,
+            'os_env': 'linux',
+            'provenance': 'measured',
+        }, got)
+
+    def test_fetch_remote_peer_metrics_flat_and_honest_provenance(self):
+        import remote_mesh
+
+        def handler(head):
+            if head.get('peer') == 'peer-box2':
+                return {
+                    'ok': True,
+                    'schema': 'rigmesh.host.metrics.v1',
+                    'logical_cores': 4,
+                    'free_memory_mb': 2048,
+                    'total_memory_mb': 8192,
+                    'free_disk_mb': 10240,
+                    'os_env': 'windows',
+                    'provenance': 'measured',
+                }
+            if head.get('peer') == 'peer-unlabeled':
+                return {
+                    'ok': True,
+                    'logical_cores': 4,
+                    'free_memory_mb': 1024,
+                }
+            if head.get('peer') == 'peer-empty':
+                return {
+                    'ok': True,
+                    'provenance': 'measured',
+                    'logical_cores': 0,
+                    'free_memory_mb': -5,
+                    'total_memory_mb': True,
+                }
+            return {'ok': False, 'error': 'unknown peer'}
+
+        _port, requests = self._start_rm01_server(handler)
+        got = remote_mesh.fetch_peer_metrics(peer_id='peer-box2', state_dir=self.state_dir, timeout=2.0)
+        self.assertEqual('bsm.metrics', requests[0]['op'])
+        self.assertEqual('peer-box2', requests[0]['peer'])
+        self.assertEqual(2000, requests[0]['timeout_ms'])
+        self.assertEqual('measured', got['provenance'])
+        self.assertEqual('peer-box2', got['peer_id'])
+
+        unlabeled = remote_mesh.fetch_peer_metrics(peer_id='peer-unlabeled', state_dir=self.state_dir, timeout=2.0)
+        self.assertEqual('unknown', unlabeled['provenance'])
+        self.assertEqual(4, unlabeled['logical_cores'])
+
+        empty = remote_mesh.fetch_peer_metrics(peer_id='peer-empty', state_dir=self.state_dir, timeout=2.0)
+        self.assertEqual('unknown', empty['provenance'])
+        self.assertIsNone(empty['logical_cores'])
+        self.assertIsNone(empty['free_memory_mb'])
+        self.assertIsNone(empty['total_memory_mb'])
+
+    def test_fetch_peer_metrics_rejects_bad_peer_and_non_loopback_and_mutating_verbs(self):
+        import remote_mesh
+
+        for bad_peer in ('', 'bad peer', '../etc', 'a' * 65, 123):
+            with self.assertRaises(RuntimeError):
+                remote_mesh.fetch_peer_metrics(peer_id=bad_peer, state_dir=self.state_dir)
+
+        for bad_timeout in (0, -1, True, float('nan'), float('inf'), '5'):
+            with self.assertRaises(ValueError):
+                remote_mesh.fetch_peer_metrics(state_dir=self.state_dir, timeout=bad_timeout)
+
+        # Non-loopback host in ipc.json is refused.
+        self._write_ipc(19000, host='0.0.0.0')
+        with self.assertRaises(RuntimeError) as ctx:
+            remote_mesh.fetch_peer_metrics(state_dir=self.state_dir)
+        self.assertIn('127.0.0.1', str(ctx.exception))
+
+        # Mutating verbs remain strictly forbidden in remote invoke_shard_group.
+        group = {'group': 'earth', 'hosts': {'box2': {'peer_id': 'peer-box2'}}}
+        for verb in ('heal', 'kill', 'unlock', 'force-unlock', 'stop', 'restart'):
+            with self.assertRaises(RuntimeError):
+                remote_mesh.invoke_shard_group(group, 'box2', [verb], send=lambda *_a, **_k: {'ok': True})
+
+    def test_fetch_peer_metrics_malformed_timeout_and_offline(self):
+        import remote_mesh
+        import socket
+        import struct
+
+        # Offline / refused connection.
+        probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        probe.bind(('127.0.0.1', 0))
+        closed_port = probe.getsockname()[1]
+        probe.close()
+        self._write_ipc(closed_port)
+        with self.assertRaises(OSError):
+            remote_mesh.fetch_peer_metrics(state_dir=self.state_dir, timeout=0.5)
+
+        # Bad magic bytes.
+        self._start_rm01_server(lambda _h: b'NOPE\x00\x00\x00\x02\x00\x00\x00\x00{}')
+        with self.assertRaises(RuntimeError) as magic_ctx:
+            remote_mesh.fetch_peer_metrics(state_dir=self.state_dir, timeout=1.0)
+        self.assertIn('magic', str(magic_ctx.exception))
+
+        # Invalid JSON body in RM01 header.
+        bad_json = b'{not-json'
+        self._start_rm01_server(lambda _h: b'RM01' + struct.pack('>II', len(bad_json), 0) + bad_json)
+        with self.assertRaises(ValueError):
+            remote_mesh.fetch_peer_metrics(state_dir=self.state_dir, timeout=1.0)
+
+        # Non-object metrics field.
+        self._start_rm01_server(lambda _h: {'ok': True, 'metrics': ['bad']})
+        with self.assertRaises(RuntimeError):
+            remote_mesh.fetch_peer_metrics(state_dir=self.state_dir, timeout=1.0)
+
+        # ok: True with no metrics fields.
+        self._start_rm01_server(lambda _h: {'ok': True})
+        with self.assertRaises(RuntimeError):
+            remote_mesh.fetch_peer_metrics(state_dir=self.state_dir, timeout=1.0)
+
+        # ok: False error reply.
+        self._start_rm01_server(lambda _h: {'ok': False, 'error': 'denied'})
+        with self.assertRaises(RuntimeError) as deny_ctx:
+            remote_mesh.fetch_peer_metrics(state_dir=self.state_dir, timeout=1.0)
+        self.assertIn('denied', str(deny_ctx.exception))
+
+        # Timeout when server stalls.
+        def slow(_h):
+            time.sleep(0.4)
+            return None
+
+        self._start_rm01_server(slow)
+        with self.assertRaises(TimeoutError):
+            remote_mesh.fetch_peer_metrics(state_dir=self.state_dir, timeout=0.1)
+
+    def test_aggregate_host_metrics_happy_and_partial_failure(self):
+        import remote_mesh
+
+        def handler(head):
+            peer = head.get('peer')
+            if peer is None:
+                return {
+                    'ok': True,
+                    'metrics': {
+                        'schema': 'rigmesh.host.metrics.v1',
+                        'logical_cores': 12,
+                        'free_memory_mb': 10240,
+                        'total_memory_mb': 32768,
+                        'free_disk_mb': 50000,
+                        'os_env': 'windows',
+                        'provenance': 'measured',
+                    },
+                }
+            if peer == 'peer-box2':
+                return {
+                    'ok': True,
+                    'metrics': {
+                        'schema': 'rigmesh.host.metrics.v1',
+                        'logical_cores': 6,
+                        'free_memory_mb': 4096,
+                        'total_memory_mb': 16384,
+                        'free_disk_mb': 20000,
+                        'os_env': 'linux',
+                        'provenance': 'measured',
+                    },
+                }
+            return {'ok': False, 'error': 'peer unreachable'}
+
+        self._start_rm01_server(handler)
+        group_ok = {
+            'group': 'earth',
+            'host_id': 'box1',
+            'hosts': {
+                'box1': {'primary': True},
+                'box2': {'peer_id': 'peer-box2'},
+            },
+        }
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop('CIV13_HOST_ID', None)
+            agg_ok = remote_mesh.aggregate_host_metrics(group_ok, state_dir=self.state_dir, timeout=2.0)
+
+        self.assertTrue(agg_ok['ok'])
+        self.assertEqual('earth', agg_ok['group'])
+        self.assertEqual('measured', agg_ok['provenance'])
+        self.assertTrue(agg_ok['hosts']['box1']['local'])
+        self.assertFalse(agg_ok['hosts']['box2']['local'])
+        self.assertEqual(10240.0, agg_ok['hosts']['box1']['free_memory_mb'])
+        self.assertEqual(4096.0, agg_ok['hosts']['box2']['free_memory_mb'])
+
+        group_partial = {
+            'group': 'earth',
+            'host_id': 'box1',
+            'hosts': {
+                'box1': {'primary': True},
+                'box2': {'peer_id': 'peer-down'},
+                'box3': {},
+            },
+        }
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop('CIV13_HOST_ID', None)
+            agg_partial = remote_mesh.aggregate_host_metrics(group_partial, state_dir=self.state_dir, timeout=2.0)
+
+        self.assertFalse(agg_partial['ok'])
+        self.assertEqual('unknown', agg_partial['provenance'])
+        self.assertTrue(agg_partial['hosts']['box1']['ok'])
+        self.assertEqual('measured', agg_partial['hosts']['box1']['provenance'])
+        self.assertFalse(agg_partial['hosts']['box2']['ok'])
+        self.assertEqual('unknown', agg_partial['hosts']['box2']['provenance'])
+        self.assertFalse(agg_partial['hosts']['box3']['ok'])
+        self.assertEqual('unknown', agg_partial['hosts']['box3']['provenance'])
+        self.assertIn('peer_id', agg_partial['hosts']['box3']['error'])
+
+
+class RigmeshStorageReplicationTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+        self.state_dir = self.base / 'mesh'
+        self.state_dir.mkdir()
+        self.token = 'c' * 64
+
+    def _write_ipc(self, port, host='127.0.0.1'):
+        (self.state_dir / 'ipc.json').write_text(json.dumps({
+            'schema': 'rigmesh.ipc.v1',
+            'host': host,
+            'port': port,
+            'pid': os.getpid(),
+            'token_file': 'ipc-token',
+        }), encoding='utf-8')
+        (self.state_dir / 'ipc-token').write_text(self.token + '\n', encoding='utf-8')
+
+    def _start_rm01_server(self, handler):
+        import remote_mesh
+        import socket
+        import struct
+
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.bind(('127.0.0.1', 0))
+        srv.listen(8)
+        srv.settimeout(0.2)
+        port = srv.getsockname()[1]
+        self._write_ipc(port)
+        requests = []
+        stop = threading.Event()
+
+        def handle_conn(conn):
+            with conn:
+                try:
+                    prefix = remote_mesh._recv_exact(conn, 12)
+                    hlen, plen = struct.unpack('>II', prefix[4:12])
+                    head = json.loads(remote_mesh._recv_exact(conn, hlen).decode('utf-8'))
+                    if plen:
+                        remote_mesh._recv_exact(conn, plen)
+                    requests.append(head)
+                    raw_reply = handler(head)
+                    if raw_reply is None:
+                        return
+                    conn.sendall(remote_mesh.rm01_encode(raw_reply))
+                except OSError:
+                    return
+
+        def serve():
+            while not stop.is_set():
+                try:
+                    conn, _ = srv.accept()
+                except socket.timeout:
+                    continue
+                except OSError:
+                    break
+                threading.Thread(target=handle_conn, args=(conn,), daemon=True).start()
+
+        th = threading.Thread(target=serve, daemon=True)
+        th.start()
+
+        def shutdown():
+            stop.set()
+            srv.close()
+            th.join(timeout=2)
+
+        self.addCleanup(shutdown)
+        return port, requests
+
+    def _multi_host_pair(self):
+        src_root = self.base / 'src-root'
+        dst_root = self.base / 'dst-root'
+        src_root.mkdir()
+        dst_root.mkdir()
+        hosts_map = {
+            'box1': {'primary': True, 'public_host': 'box1.example', 'doorman_port': 1800, 'roles': ['coordinator', 'relay']},
+            'box2': {'peer_id': 'peer-box2', 'public_host': 'box2.example', 'doorman_port': 1801},
+        }
+        regions = [
+            {'id': 'gate', 'name': 'Gate', 'kind': 'GATEWAY', 'port': 1726, 'transfer_port': 1736,
+             'map': 'maps/nomads/nomads_earth_europe.dmm'},
+            {'id': 'mainland', 'name': 'Mainland', 'kind': 'SURFACE', 'port': 1724, 'transfer_port': 1734,
+             'map': 'maps/nomads/nomads_earth_europe.dmm'},
+            {'id': 'ocean', 'name': 'Ocean', 'kind': 'SURFACE', 'port': 1725, 'host': 'box2',
+             'transfer_port': 1735, 'map': 'maps/nomads/nomads_earth_asia.dmm'},
+        ]
+        repo = self.base / 'repo'
+        repo.mkdir()
+        raw_common = {
+            'group': 'earth',
+            'repository': str(repo),
+            'compiler': 'dm',
+            'daemon': 'dd',
+            'git': 'git',
+            'public_host': 'play.example',
+            'hosts': hosts_map,
+            'regions': regions,
+            'mainland': 'mainland',
+            'relay_port': 1750,
+            'gate': 'gate',
+            'gateway_verified_access': True,
+        }
+        src_group = shard_group.check_group(dict(raw_common, root=str(src_root), host_id='box1'), self.base / 'src.json')
+        dst_group = shard_group.check_group(dict(raw_common, root=str(dst_root), host_id='box2'), self.base / 'dst.json')
+        return src_root, dst_root, src_group, dst_group
+
+    def test_sync_via_rigmesh_all_scopes_over_loopback_rm01(self):
+        import shared_replication
+
+        def handler(head):
+            return {
+                'ok': True,
+                'sync': {
+                    'ready': True,
+                    'marker_present': True if head.get('scope') == 'savestream' else None,
+                    'files_count': 3,
+                    'total_bytes': 4096,
+                    'bytes_transferred': 2048,
+                    'deduped_bytes': 2048,
+                    'chunked': False,
+                    'chunks_count': 0,
+                    'provenance': 'simulated' if head.get('scope') == 'builds' else 'measured',
+                    'secret_token': 'must-not-leak',
+                },
+            }
+
+        _port, requests = self._start_rm01_server(handler)
+        cases = [
+            ('records', 'karma/alice.txt', None),
+            ('front_door', 'admins.txt', None),
+            ('savestream', 'world.sav', 'save_complete.txt'),
+            ('builds', 'region/civ13.dmb', None),
+        ]
+        for scope, rel_path, expected_marker in cases:
+            with self.subTest(scope=scope):
+                res = shared_replication.sync_via_rigmesh(
+                    scope,
+                    direction='plan',
+                    state_dir=self.state_dir,
+                    target_peer='peer-box2',
+                    rel_path=rel_path,
+                    checkpoint_id='cp-2026:1',
+                    timeout=2.0,
+                )
+                self.assertTrue(res['ok'])
+                self.assertEqual('rigmesh-storage', res['backend'])
+                self.assertEqual('bsm.storage.sync', res['op'])
+                self.assertEqual(scope, res['scope'])
+                self.assertTrue(res['ready'])
+                self.assertEqual(expected_marker, res['required_marker'])
+                self.assertEqual('simulated' if scope == 'builds' else 'measured', res['provenance'])
+                self.assertNotIn('secret_token', res)
+
+        self.assertEqual(4, len(requests))
+        for idx, (scope, rel_path, expected_marker) in enumerate(cases):
+            req = requests[idx]
+            self.assertEqual('bsm.storage.sync', req['op'])
+            self.assertEqual(self.token, req['token'])
+            self.assertEqual(scope, req['scope'])
+            self.assertEqual('plan', req['direction'])
+            self.assertEqual('peer-box2', req['peer'])
+            self.assertEqual(rel_path, req['rel_path'])
+            self.assertEqual('cp-2026:1', req['checkpoint_id'])
+            if expected_marker is not None:
+                self.assertEqual(expected_marker, req['required_marker'])
+            else:
+                self.assertNotIn('required_marker', req)
+            if scope == 'builds':
+                self.assertEqual(['.dmb', '.rsc'], req['allowed_suffixes'])
+            else:
+                self.assertNotIn('allowed_suffixes', req)
+
+        # Unlabeled provenance from server stays honestly 'unknown'.
+        unlabeled = shared_replication.sync_via_rigmesh(
+            'records',
+            send=lambda _op, _fields, timeout=15.0: {'ok': True, 'files_count': 1, 'total_bytes': 10},
+        )
+        self.assertEqual('unknown', unlabeled['provenance'])
+
+    def test_savestream_save_complete_marker_gating(self):
+        import shared_replication
+
+        # Caller cannot bypass save_complete.txt for savestream.
+        with self.assertRaises(shard_group.Refused):
+            shared_replication.sync_via_rigmesh(
+                'savestream',
+                required_marker='other.txt',
+                send=lambda *_a, **_k: {'ok': True, 'ready': True, 'marker_present': True},
+            )
+
+        # Remote missing marker: plan returns ready=False; commit/push/pull/verify refuse.
+        def missing_marker(_head):
+            return {
+                'ok': True,
+                'sync': {
+                    'ready': False,
+                    'marker_present': False,
+                    'files_count': 5,
+                    'total_bytes': 8192,
+                    'bytes_transferred': 0,
+                    'deduped_bytes': 0,
+                    'provenance': 'simulated',
+                },
+            }
+
+        _port, requests = self._start_rm01_server(missing_marker)
+        plan_res = shared_replication.sync_via_rigmesh('savestream', direction='plan', state_dir=self.state_dir, timeout=2.0)
+        self.assertEqual('save_complete.txt', requests[0]['required_marker'])
+        self.assertFalse(plan_res['ready'])
+        self.assertFalse(plan_res['marker_present'])
+        self.assertEqual('save_complete.txt', plan_res['required_marker'])
+
+        for direction in ('push', 'pull', 'commit', 'verify'):
+            with self.subTest(direction=direction):
+                with self.assertRaises(shard_group.Refused):
+                    shared_replication.sync_via_rigmesh('savestream', direction=direction, state_dir=self.state_dir, timeout=2.0)
+
+        # Omitted marker confirmation from server fails closed for savestream.
+        omitted_plan = shared_replication.sync_via_rigmesh(
+            'savestream',
+            direction='plan',
+            send=lambda *_a, **_k: {'ok': True, 'files_count': 2, 'total_bytes': 128},
+        )
+        self.assertFalse(omitted_plan['ready'])
+        with self.assertRaises(shard_group.Refused):
+            shared_replication.sync_via_rigmesh(
+                'savestream',
+                direction='commit',
+                send=lambda *_a, **_k: {'ok': True, 'files_count': 2, 'total_bytes': 128},
+            )
+
+        # Local source_dir gating happens before any RM01 call.
+        saves_dir = self.base / 'map_saves'
+        saves_dir.mkdir()
+        called = []
+
+        def record_send(op, fields, timeout=15.0):
+            called.append((op, fields))
+            return {'ok': True, 'ready': True, 'marker_present': True, 'files_count': 1, 'total_bytes': 50, 'provenance': 'simulated'}
+
+        local_plan = shared_replication.sync_via_rigmesh('savestream', direction='plan', source_dir=saves_dir, send=record_send)
+        self.assertFalse(local_plan['ready'])
+        self.assertFalse(local_plan['marker_present'])
+        self.assertEqual([], called)
+        with self.assertRaises(shard_group.Refused):
+            shared_replication.sync_via_rigmesh('savestream', direction='commit', source_dir=saves_dir, send=record_send)
+        self.assertEqual([], called)
+
+        (saves_dir / 'save_complete.txt').write_text('round-1\n', encoding='utf-8')
+        ready_res = shared_replication.sync_via_rigmesh('savestream', direction='commit', source_dir=saves_dir, send=record_send)
+        self.assertTrue(ready_res['ready'])
+        self.assertTrue(ready_res['marker_present'])
+        self.assertEqual(1, len(called))
+
+    def test_large_chunked_manifest_exceeds_16mib_without_cap_failure(self):
+        import shared_replication
+
+        total = 52_428_800  # 50 MiB (> MAX_BUNDLE_BYTES 16 MiB)
+        transferred = 16_777_216
+        deduped = total - transferred
+        chunk_sha = 'a' * 64
+
+        def handler(head):
+            self.assertEqual('builds', head['scope'])
+            return {
+                'ok': True,
+                'sync': {
+                    'ready': True,
+                    'files_count': 2,
+                    'total_bytes': total,
+                    'bytes_transferred': transferred,
+                    'deduped_bytes': deduped,
+                    'chunk_size': 4_194_304,
+                    'chunks_count': 13,
+                    'chunks': [
+                        {'index': 0, 'offset': 0, 'size': 4_194_304, 'sha256': chunk_sha, 'raw': 'strip-me'},
+                        {'index': 12, 'offset': 50_331_648, 'size': 2_097_152, 'sha256': 'b' * 64},
+                    ],
+                    'provenance': 'simulated',
+                },
+            }
+
+        self._start_rm01_server(handler)
+        res = shared_replication.sync_via_rigmesh(
+            'builds',
+            direction='push',
+            state_dir=self.state_dir,
+            rel_path='civ13.rsc',
+            timeout=2.0,
+        )
+        self.assertGreater(res['total_bytes'], shared_replication.MAX_BUNDLE_BYTES)
+        self.assertEqual(total, res['total_bytes'])
+        self.assertEqual(transferred, res['bytes_transferred'])
+        self.assertEqual(deduped, res['deduped_bytes'])
+        self.assertTrue(res['chunked'])
+        self.assertEqual(13, res['chunks_count'])
+        self.assertEqual(4_194_304, res['chunk_size'])
+        self.assertEqual({'index': 0, 'offset': 0, 'size': 4_194_304, 'sha256': chunk_sha}, res['chunks'][0])
+
+        # Safe 64-bit integer bounds enforced.
+        huge_ok = shared_replication.sync_via_rigmesh(
+            'builds',
+            send=lambda *_a, **_k: {'ok': True, 'total_bytes': shared_replication.MAX_SAFE_INT64},
+        )
+        self.assertEqual(shared_replication.MAX_SAFE_INT64, huge_ok['total_bytes'])
+        for bad_val in (shared_replication.MAX_SAFE_INT64 + 1, -1, True, 1.5, '52428800'):
+            with self.subTest(bad_val=bad_val):
+                with self.assertRaises(shard_group.Refused):
+                    shared_replication.sync_via_rigmesh(
+                        'builds',
+                        send=lambda _op, _f, timeout=15.0, v=bad_val: {'ok': True, 'total_bytes': v},
+                    )
+        with self.assertRaises(shard_group.Refused):
+            shared_replication.sync_via_rigmesh(
+                'builds',
+                send=lambda *_a, **_k: {'ok': True, 'chunks': [{'index': 0, 'sha256': 'not-hex'}]},
+            )
+
+    def test_symlink_escape_and_path_traversal_rejected(self):
+        import shared_replication
+
+        called = []
+
+        def fail_if_called(op, fields, timeout=15.0):
+            called.append((op, fields))
+            return {'ok': True, 'files_count': 0, 'total_bytes': 0}
+
+        bad_paths = [
+            ('records', '../escape.txt'),
+            ('records', 'sub/../escape.txt'),
+            ('records', '/etc/passwd'),
+            ('records', 'C:/Windows/win.ini'),
+            ('records', 'sub\\file.txt'),
+            ('records', 'sub\x00file.txt'),
+            ('records', './notes.txt'),
+            ('records', ''),
+            ('front_door', 'config.local.txt'),
+            ('builds', 'config.local.txt'),
+            ('builds', 'evil.exe'),
+        ]
+        for scope, bad_rel in bad_paths:
+            with self.subTest(scope=scope, bad_rel=bad_rel):
+                with self.assertRaises(shard_group.Refused):
+                    shared_replication.sync_via_rigmesh(scope, rel_path=bad_rel, send=fail_if_called)
+
+        for bad_peer in ('', '../box', 'bad peer'):
+            with self.assertRaises(shard_group.Refused):
+                shared_replication.sync_via_rigmesh('records', target_peer=bad_peer, send=fail_if_called)
+        with self.assertRaises(shard_group.Refused):
+            shared_replication.sync_via_rigmesh('records', checkpoint_id='bad id/..', send=fail_if_called)
+
+        root_dir = self.base / 'group-root'
+        root_dir.mkdir()
+        outside = self.base / 'outside'
+        outside.mkdir()
+        (outside / 'secret.txt').write_text('secret\n', encoding='utf-8')
+
+        # Symlinked source_dir, target_dir, intermediate chain, file entry, and marker.
+        sym_src = root_dir / 'sym-src'
+        sym_src.symlink_to(outside, target_is_directory=True)
+        with self.assertRaises(shard_group.Refused):
+            shared_replication.sync_via_rigmesh('records', source_dir=sym_src, root_dir=root_dir, send=fail_if_called)
+        with self.assertRaises(shard_group.Refused):
+            shared_replication.sync_via_rigmesh('records', target_dir=sym_src, root_dir=root_dir, send=fail_if_called)
+
+        chain_dir = root_dir / 'chain'
+        chain_dir.mkdir()
+        (chain_dir / 'escape').symlink_to(outside, target_is_directory=True)
+        with self.assertRaises(shard_group.Refused):
+            shared_replication.sync_via_rigmesh('records', source_dir=chain_dir, rel_path='escape/secret.txt', send=fail_if_called)
+
+        file_link_dir = root_dir / 'file-link'
+        file_link_dir.mkdir()
+        (file_link_dir / 'notes.txt').symlink_to(outside / 'secret.txt')
+        with self.assertRaises(shard_group.Refused):
+            shared_replication.sync_via_rigmesh('records', source_dir=file_link_dir, send=fail_if_called)
+
+        saves_link_dir = root_dir / 'saves-link'
+        saves_link_dir.mkdir()
+        (saves_link_dir / 'save_complete.txt').symlink_to(outside / 'secret.txt')
+        with self.assertRaises(shard_group.Refused):
+            shared_replication.sync_via_rigmesh('savestream', source_dir=saves_link_dir, send=fail_if_called)
+
+        with self.assertRaises(shard_group.Refused):
+            shared_replication.sync_via_rigmesh('records', source_dir=root_dir / '..' / 'outside', root_dir=root_dir, send=fail_if_called)
+
+        # No RM01 requests were dispatched for any rejected path.
+        self.assertEqual([], called)
+
+    def test_backend_auto_fallback_and_fail_closed_scopes(self):
+        import shared_replication
+        import socket
+
+        src_root, _dst_root, src_group, dst_group = self._multi_host_pair()
+        (src_root / 'shared-records').mkdir(parents=True)
+        (src_root / 'shared-records' / 'notes.txt').write_text('hello\n', encoding='utf-8')
+        (src_root / 'front-door' / 'SQL').mkdir(parents=True)
+        (src_root / 'front-door' / 'SQL' / 'admins.txt').write_text('alice = Host\n', encoding='utf-8')
+
+        empty_state = self.base / 'no-mesh'
+        empty_state.mkdir()
+
+        # Absent ipc.json: legacy scopes fall back cleanly to legacy-bundle.
+        plan_rec = shared_replication.replicate_with_backend(
+            'records', shard_group, src_group, direction='plan', backend='auto', state_dir=empty_state,
+        )
+        self.assertEqual('legacy-bundle', plan_rec['backend'])
+        self.assertTrue(plan_rec['fallback'])
+        self.assertEqual('measured', plan_rec['provenance'])
+        self.assertEqual(1, plan_rec['files_count'])
+
+        pushed_fd = shared_replication.replicate_with_backend(
+            'front_door', shard_group, src_group, direction='push', backend='auto', state_dir=empty_state,
+        )
+        self.assertEqual('legacy-bundle', pushed_fd['backend'])
+        self.assertTrue(pushed_fd['fallback'])
+        pulled_fd = shared_replication.replicate_with_backend(
+            'front_door', shard_group, dst_group, direction='pull', backend='auto',
+            state_dir=empty_state, bundle=pushed_fd['bundle'],
+        )
+        self.assertEqual('legacy-bundle', pulled_fd['backend'])
+        self.assertEqual(1, pulled_fd['written'])
+
+        # Absent ipc.json: savestream and builds fail closed with Refused.
+        for scope in ('savestream', 'builds'):
+            with self.subTest(missing_ipc=scope):
+                with self.assertRaises(shard_group.Refused):
+                    shared_replication.replicate_with_backend(scope, backend='auto', state_dir=empty_state)
+                with self.assertRaises(shard_group.Refused):
+                    shared_replication.replicate_with_backend(scope, backend='legacy', state_dir=empty_state)
+
+        # Explicit backend='rigmesh' refuses even for legacy scopes when unavailable.
+        with self.assertRaises(shard_group.Refused):
+            shared_replication.replicate_with_backend('records', shard_group, src_group, backend='rigmesh', state_dir=empty_state)
+
+        # Stale ipc.json pointing to closed loopback port: records falls back, savestream/builds refuse.
+        probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        probe.bind(('127.0.0.1', 0))
+        closed_port = probe.getsockname()[1]
+        probe.close()
+        self._write_ipc(closed_port)
+        stale_rec = shared_replication.replicate_with_backend(
+            'records', shard_group, src_group, direction='plan', backend='auto', state_dir=self.state_dir,
+        )
+        self.assertEqual('legacy-bundle', stale_rec['backend'])
+        self.assertTrue(stale_rec['fallback'])
+        for scope in ('savestream', 'builds'):
+            with self.subTest(closed_port=scope):
+                with self.assertRaises(shard_group.Refused):
+                    shared_replication.replicate_with_backend(scope, backend='auto', state_dir=self.state_dir)
+
+        # Tampered non-loopback ipc.json refuses instead of silently falling back.
+        self._write_ipc(closed_port, host='0.0.0.0')
+        with self.assertRaises(shard_group.Refused):
+            shared_replication.replicate_with_backend(
+                'records', shard_group, src_group, direction='plan', backend='auto', state_dir=self.state_dir,
+            )
+
+        # Active loopback RM01 server: backend='auto' selects rigmesh-storage with fallback=False.
+        self._start_rm01_server(lambda head: {
+            'ok': True,
+            'sync': {
+                'ready': True,
+                'marker_present': True if head.get('scope') == 'savestream' else None,
+                'files_count': 2,
+                'total_bytes': 1024,
+                'bytes_transferred': 512,
+                'deduped_bytes': 512,
+                'provenance': 'simulated',
+            },
+        })
+        auto_rec = shared_replication.replicate_with_backend(
+            'records', shard_group, src_group, direction='plan', backend='auto', state_dir=self.state_dir, timeout=2.0,
+        )
+        self.assertEqual('rigmesh-storage', auto_rec['backend'])
+        self.assertFalse(auto_rec['fallback'])
+        self.assertEqual('simulated', auto_rec['provenance'])
+
+
 def gaia_host_module():
     return shard_group.gaia_host
