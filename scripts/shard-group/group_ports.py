@@ -108,7 +108,10 @@ def doorman_port(sg, group):
 
 
 def machine_of(sg, group, platform=None):
-    return platform or sg.hosts(group, None, None)[0][1].platform
+    if platform is not None:
+        return platform
+    local = sg.hosts(group, None, None)
+    return local[0][1].platform if local else sg.Platform()
 
 
 def change_running(sg, group):

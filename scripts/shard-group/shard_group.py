@@ -242,8 +242,80 @@ GATEWAY_MAP = 'maps/special/gateway.dmm'
 # port (always 1714 on the live groups) once it is empty, and group-wide actions include it.
 # It is still never handed over to a standby or moved off its port.
 ID = re.compile(r'^[a-z0-9_-]{1,32}$')
+HOST_ID = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$')
 HOST = re.compile(r'^[A-Za-z0-9.-]{1,64}$')
 HEX40 = re.compile(r'^[0-9a-f]{40}$')
+
+
+def this_host(group, env=None):
+    """This machine's host id from CIV13_HOST_ID or group['host_id'], or None when unset."""
+    source = os.environ if env is None else env
+    override = source.get('CIV13_HOST_ID')
+    if isinstance(override, str) and override.strip():
+        return override.strip()
+    raw = group.get('host_id')
+    return raw if isinstance(raw, str) and raw else None
+
+
+def primary_host(group):
+    """The single host id marked primary in group['hosts'], or None."""
+    hosts_map = group.get('hosts')
+    if not isinstance(hosts_map, dict):
+        return None
+    for host_id, entry in hosts_map.items():
+        if isinstance(entry, dict) and entry.get('primary') is True:
+            return host_id
+    return None
+
+
+def is_multi_host(group):
+    """True when the group config declares hosts or any per-region host owner."""
+    return bool(group.get('hosts')) or any(isinstance(r, dict) and r.get('host') is not None for r in group.get('regions') or ())
+
+
+def region_owner(group, region, host_id=None):
+    """Effective host id owning region (explicit host, primary host, or this host)."""
+    owner = region.get('host') if isinstance(region, dict) else None
+    if owner:
+        return owner
+    primary = primary_host(group)
+    if primary:
+        return primary
+    return this_host(group) if host_id is None else host_id
+
+
+def is_remote_region(group, region, host_id=None):
+    """True only for multi-host groups when this host id is known and differs from the region's owner."""
+    if not is_multi_host(group):
+        return False
+    me = this_host(group) if host_id is None else host_id
+    if not me:
+        return False
+    owner = region_owner(group, region, me)
+    return bool(owner) and owner != me
+
+
+def local_regions(group, host_id=None):
+    """Regions owned by this machine (all regions on single-host groups)."""
+    return [r for r in group['regions'] if not is_remote_region(group, r, host_id)]
+
+
+def host_has_role(group, role, host_id=None):
+    """Whether this machine owns a singleton role (always True on single-host groups)."""
+    if not is_multi_host(group):
+        return True
+    me = this_host(group) if host_id is None else host_id
+    if not me:
+        return True
+    hosts_map = group.get('hosts') or {}
+    if any(isinstance(entry, dict) and role in (entry.get('roles') or ()) for entry in hosts_map.values()):
+        return role in ((hosts_map.get(me) or {}).get('roles') or ())
+    primary = primary_host(group)
+    if primary:
+        return me == primary
+    target_id = group.get('gate') if role == 'relay' and group.get('gate') else group.get('mainland')
+    target = next((r for r in group.get('regions') or () if isinstance(r, dict) and r.get('id') == target_id), None)
+    return target is not None and not is_remote_region(group, target, me)
 RESERVED_PORTS = (1714,)  # live Gaia
 AUTO_PORT_BASE = 1724  # where fill_ports starts when the group names no port at all (1714 for a live group)
 TRANSFER_PORT_OFFSET = 10  # a transfer agent the group does not place sits this far above its region's port
@@ -512,6 +584,9 @@ def fill_ports(group, listening=None):
     taken = {number(r.get(key)) for r in regions for key in ('port', 'transfer_port', 'standby_port')}
     taken |= {number(group.get('relay_port')), number(group.get('relay_control_port')),
               number(group.get('doorman_port')) or gaia_host.FREEZE_DEFAULTS['doorman_port']}
+    hosts_map = group.get('hosts')
+    if isinstance(hosts_map, dict):
+        taken |= {number(entry.get('doorman_port')) for entry in hosts_map.values() if isinstance(entry, dict)}
     taken |= companion_ports(group)  # a stopped station does not listen, but its port is its own
     taken.discard(None)
     reserved = () if group.get('live') is True else RESERVED_PORTS
@@ -595,6 +670,58 @@ def check_group(group, path):
         check_ps13_site(region)
         ids.add(region['id'])
         ports.add(port)
+    # Optional multi-host topology (single-host configs omit host_id, hosts, and region.host).
+    if 'host_id' in group and group['host_id'] is not None:
+        if type(group['host_id']) is not str or not HOST_ID.match(group['host_id']):
+            raise ValueError('host_id must be 1-64 of letters, digits, ., _ and -')
+    env_host = os.environ.get('CIV13_HOST_ID')
+    if env_host is not None and env_host.strip() and not HOST_ID.match(env_host.strip()):
+        raise ValueError('CIV13_HOST_ID must be 1-64 of letters, digits, ., _ and -')
+    hosts_map = group.get('hosts')
+    if hosts_map is not None:
+        if type(hosts_map) is not dict:
+            raise ValueError('hosts must be an object mapping host id to host settings')
+        seen_primary = None
+        for hid, entry in hosts_map.items():
+            if type(hid) is not str or not HOST_ID.match(hid):
+                raise ValueError('invalid host id %s' % hid)
+            if type(entry) is not dict:
+                raise ValueError('host %s must be an object' % hid)
+            primary = entry.get('primary')
+            if primary is not None:
+                if type(primary) is not bool:
+                    raise ValueError('host %s primary must be true or false' % hid)
+                if primary:
+                    if seen_primary is not None:
+                        raise ValueError('multiple primary hosts: %s and %s' % (seen_primary, hid))
+                    seen_primary = hid
+            peer_id = entry.get('peer_id')
+            if peer_id is not None and (type(peer_id) is not str or not HOST_ID.match(peer_id)):
+                raise ValueError('host %s peer_id must be 1-64 of letters, digits, ., _ and -' % hid)
+            pub = entry.get('public_host')
+            if pub is not None and (type(pub) is not str or not HOST.match(pub)):
+                raise ValueError('host %s public_host must be a plain host name or IPv4 address' % hid)
+            dport = entry.get('doorman_port')
+            if dport is not None:
+                if type(dport) is not int or not 1024 <= dport <= 65535 or dport in ports:
+                    raise ValueError('host %s needs a unique doorman_port from 1024 to 65535' % hid)
+                if dport in reserved:
+                    raise ValueError('host %s doorman_port %d is reserved for the live server' % (hid, dport))
+                ports.add(dport)
+            roles = entry.get('roles')
+            if roles is not None and (type(roles) is not list or not all(type(r) is str and r for r in roles)):
+                raise ValueError('host %s roles must be a list of non-empty strings' % hid)
+    for region in regions:
+        owner = region.get('host')
+        if owner is not None:
+            if type(owner) is not str or not HOST_ID.match(owner):
+                raise ValueError('region %s host must be 1-64 of letters, digits, ., _ and -' % region['id'])
+            if hosts_map and owner not in hosts_map:
+                raise ValueError('region %s references unknown host %s' % (region['id'], owner))
+    if hosts_map:
+        me = this_host(group)
+        if me is not None and me not in hosts_map:
+            raise ValueError('host_id %s is not listed in hosts' % me)
     # Transfers (character travel and trade) need an agent port on every region.
     transfer_ports = [r.get('transfer_port') for r in regions]
     if any(p is not None for p in transfer_ports):
@@ -1132,8 +1259,19 @@ def region_config(group, region):
 
 def directory(group):
     """config/shard_region.json for one region: the whole group plus which region this is."""
-    return [{'id': r['id'], 'name': r['name'], 'kind': r['kind'], 'address': '%s:%d' % (group['public_host'], r['port'])}
-            for r in group['regions']]
+    if not is_multi_host(group):
+        return [{'id': r['id'], 'name': r['name'], 'kind': r['kind'], 'address': '%s:%d' % (group['public_host'], r['port'])}
+                for r in group['regions']]
+    hosts_map = group.get('hosts') or {}
+    entries = []
+    for r in group['regions']:
+        owner = region_owner(group, r)
+        pub = (hosts_map.get(owner) or {}).get('public_host') or group['public_host']
+        entry = {'id': r['id'], 'name': r['name'], 'kind': r['kind'], 'address': '%s:%d' % (pub, r['port'])}
+        if owner:
+            entry['host'] = owner
+        entries.append(entry)
+    return entries
 
 
 def selected_map_dme(dme_text, include):
@@ -4271,7 +4409,7 @@ def migrate_config(group, platform=None):
         raise Refused('could not read config/config.txt at %s' % revision)
     base = shown.stdout.decode('utf-8')
     done, refused = {}, {}
-    sources = [group.get('overlay')] + [r.get('overlay') for r in group['regions']]
+    sources = [group.get('overlay')] + [r.get('overlay') for r in local_regions(group)]
     for source in dict.fromkeys(s for s in sources if s):
         full, local = Path(source) / 'config' / 'config.txt', Path(source) / LOCAL_CONFIG
         if not full.is_file():
@@ -4305,9 +4443,14 @@ def apply_config(group, region_id=None, platform=None):
     world started later agrees with the coordinator (running worlds take both from
     their transfer agent within a minute)."""
     platform = platform or Platform()
-    chosen = [r for r in group['regions'] if region_id in (None, r['id'])]
-    if not chosen:
-        raise Refused('no region %s in the group' % region_id)
+    if region_id is not None:
+        chosen = [r for r in group['regions'] if r['id'] == region_id]
+        if not chosen:
+            raise Refused('no region %s in the group' % region_id)
+        if is_remote_region(group, chosen[0]):
+            raise Refused('region %s belongs to host %s, not %s' % (region_id, region_owner(group, chosen[0]), this_host(group)))
+    else:
+        chosen = local_regions(group)
     done, refused = {}, {}
     for region in chosen:
         path = region_dir(group, region['id'])
@@ -4534,22 +4677,27 @@ def setup(group, platform=None, region_id=None):
     world reads its config only at startup, so it learns the new region on its next start.
     """
     platform = platform or Platform()
-    if region_id is not None and not any(r['id'] == region_id for r in group['regions']):
-        raise Refused('no region %s in the group' % region_id)
+    if region_id is not None:
+        target = next((r for r in group['regions'] if r['id'] == region_id), None)
+        if target is None:
+            raise Refused('no region %s in the group' % region_id)
+        if is_remote_region(group, target):
+            raise Refused('region %s belongs to host %s, not %s' % (region_id, region_owner(group, target), this_host(group)))
     git, repository = group['git'], group['repository']
     code, out = platform.run([git, 'rev-parse', group['revision']], cwd=repository, timeout=60)
     revision = out.strip().splitlines()[-1] if code == 0 and out.strip() else ''
     if not HEX40.match(revision):
         raise Refused('could not resolve the group revision')
+    owned = local_regions(group)
     running = []
-    for region in group['regions']:
+    for region in owned:
         if platform.listening(region['port']):
             if region_id is None or region['id'] == region_id:
                 raise Refused('region %s is running; stop it before setup' % region['id'])
             running.append(region['id'])
     Path(group['root']).mkdir(parents=True, exist_ok=True)
     made = []
-    for region in group['regions']:
+    for region in owned:
         path = region_dir(group, region['id'])
         if region_id is not None and region['id'] != region_id and not (path / '.git').exists():
             continue  # another region not set up yet: left for a full setup
@@ -4561,7 +4709,7 @@ def setup(group, platform=None, region_id=None):
                 raise Refused('worktree for %s failed: %s' % (region['id'], out.strip()[-300:]))
             made.append(region['id'])
         write_region_files(group, region, path)
-    result = {'revision': revision, 'created': made, 'regions': [r['id'] for r in group['regions']]}
+    result = {'revision': revision, 'created': made, 'regions': [r['id'] for r in owned]}
     if region_id is not None:
         result['region'] = region_id
         result['running'] = running  # their worlds pick up the new peer list on their next start
@@ -4782,7 +4930,7 @@ def enrol_region(group, region_id):
     from tools.transfer_storage.coordinator import Coordinator
     from tools.transfer_storage.region import RegionStore
     enrolled = []
-    for region in group['regions']:
+    for region in local_regions(group):
         if region['id'] == region_id:
             continue
         store_path = Path(region_config(group, region)['state_dir']) / 'transfers.sqlite'
@@ -4796,7 +4944,7 @@ def enrol_region(group, region_id):
             store.close()
         enrolled.append(region['id'])
     coordinator_path = Path(group['root']) / 'coordinator.sqlite'
-    if coordinator_path.exists():
+    if host_has_role(group, 'coordinator') and coordinator_path.exists():
         region = next(r for r in group['regions'] if r['id'] == region_id)
         token = (region_dir(group, region_id) / 'config' / 'transfer-token.txt').read_text(encoding='utf-8').strip()
         coordinator = Coordinator(str(coordinator_path), group['group'], group['mainland'])
@@ -5322,9 +5470,14 @@ def ensure_relay(group, start=detach):
 
 
 def hosts(group, only=None, platform=None):
-    chosen = [r for r in group['regions'] if only in (None, r['id'])]
-    if not chosen:
-        raise Refused('no region %s in the group' % only)
+    if only is not None:
+        chosen = [r for r in group['regions'] if r['id'] == only]
+        if not chosen:
+            raise Refused('no region %s in the group' % only)
+        if is_remote_region(group, chosen[0]):
+            raise Refused('region %s belongs to host %s, not %s' % (only, region_owner(group, chosen[0]), this_host(group)))
+    else:
+        chosen = local_regions(group)
     return [(r, RegionHost(region_config(group, r), platform)) for r in chosen]
 
 
@@ -5739,9 +5892,12 @@ def version_findings(group, platform=None):
     """V1/V2/V5/V6/V8: what keeps the mainland from reporting the build it runs. Reported only;
     the fixes are a handover or update the manager runs through the normal actions."""
     authority = version_authority(group) or group['mainland']
+    authority_region = next((r for r in group['regions'] if r['id'] == authority), None)
+    if authority_region is not None and is_remote_region(group, authority_region):
+        return []
     try:
         (_region, host), = hosts(group, authority, platform)
-    except (ValueError, KeyError):
+    except (ValueError, KeyError, Refused):
         return []
     if not host.platform.listening(host.config['port']) or host.frozen():
         return []  # down or asleep: the start and wake paths own that, not version reporting
@@ -5981,7 +6137,7 @@ def transfer_agents_status(group, platform=None, query=None):
     the store summary the agent answers for itself (agent.py /status)."""
     if not group['transfers']:
         return {'configured': False}
-    regions = [region for region in group['regions'] if region.get('transfer_port')]
+    regions = [region for region in local_regions(group) if region.get('transfer_port')]
     code = transfer_code()
 
     def one(region):
@@ -6016,6 +6172,8 @@ def transfer_agent_target(group, region_id):
     region = next((r for r in group['regions'] if r['id'] == region_id), None)
     if region is None:
         raise Refused('no region %s in the group' % region_id)
+    if is_remote_region(group, region):
+        raise Refused('region %s belongs to host %s, not %s' % (region_id, region_owner(group, region), this_host(group)))
     config = region_config(group, region)
     if not config.get('transfer_port'):
         raise Refused('region %s has no transfer port' % region_id)
@@ -6209,6 +6367,19 @@ def diagnose_group(group, only=None, platform=None, per_region=region_diagnose, 
     """One answer for the manager (DESIGN.md sec. 3.1): every region's gaia_host findings,
     shard_group's own stage/slot findings, the mainland version findings and stuck transfers.
     One region that cannot be read becomes a finding instead of hiding the rest."""
+    if only is not None:
+        target = next((r for r in group['regions'] if r['id'] == only), None)
+        if target is None:
+            raise Refused('no region %s in the group' % only)
+        if is_remote_region(group, target):
+            local = getattr(gaia_host, 'state_dir_local', None)
+            state_local = True
+            if local is not None:
+                try:
+                    state_local = local(Path(group['root'])) is not False
+                except (OSError, TypeError, ValueError):
+                    state_local = False
+            return {'schema': 1, 'group': group['group'], 'state_dir_local': state_local, 'findings': []}
     findings, seen_slots = [], set()
     for region, host in hosts(group, only, platform):
         try:
@@ -6264,13 +6435,16 @@ def group_busy(group):
     root = Path(group['root'])
     if (root / '.staging' / 'handover.lock').exists():
         return True
-    return any((Path(region_config(group, region)['state_dir']) / 'action.lock').exists() for region in group['regions'])
+    return any((Path(region_config(group, region)['state_dir']) / 'action.lock').exists() for region in local_regions(group))
 
 
 def group_check_update(group, only=None, platform=None):
     """One update line for the group (the launcher's server row), with each region's
     own answer under "regions". Fetches at most once; never modifies a world."""
     selected = hosts(group, only, platform)
+    if not selected:
+        return {'component': 'server', 'current': None, 'available': None, 'behind': 0,
+                'can_update': False, 'reason': 'no local regions on this host', 'regions': {}}
     if any(not host.bounded_by_mainland(group) for _region, host in selected):
         fetch_remote(group, platform)
     group = dict(group, fetch=None)  # no more fetches for this check
@@ -6293,7 +6467,12 @@ def region_summary(group, platform=None):
     """Every region's state and player count, for the bot's status line. Never asks a
     sleeping world anything (that would queue a connection and wake it)."""
     summary = []
-    for region, host in hosts(group, None, platform):
+    for region in group['regions']:
+        if is_remote_region(group, region):
+            summary.append({'id': region['id'], 'name': region['name'], 'kind': region['kind'], 'port': region['port'],
+                            'state': 'remote', 'host': region_owner(group, region), 'players': None})
+            continue
+        host = RegionHost(region_config(group, region), platform)
         try:
             entry = host.status()
         except (OSError, RuntimeError, ValueError) as error:
@@ -6379,7 +6558,7 @@ def ensure_help(group, start=detach):
         folder.mkdir(parents=True, exist_ok=True)
         # "listed" stays in the manifest for a service started by older host scripts.
         regions = {region['id']: {'game_root': str(region_dir(group, region['id']).absolute()), 'listed': True}
-                   for region in group['regions']} if settings else {}
+                   for region in local_regions(group)} if settings else {}
         try:
             current = json.loads(manifest.read_text(encoding='utf-8'))
         except (OSError, ValueError):
@@ -6428,7 +6607,7 @@ def help_status(group, now=time.time):
     regions = {}
     ages = []
     answering = 0
-    for region in group['regions']:
+    for region in local_regions(group):
         region_id = region['id']
         owner = help_pid(group, region_id, now)
         entry = {'pid': owner, 'enabled': False}
@@ -6919,7 +7098,7 @@ def ensure_save_validation(group, start=None, free_mb=None, now=time.time, alive
     state_path.parent.mkdir(parents=True, exist_ok=True)
     if group_busy(group):
         return {}
-    for region in group['regions']:
+    for region in local_regions(group):
         saves = region_dir(group, region['id']) / 'map_saves'
         generation = save_generation(saves)
         if not generation or full_record_for(saves, generation):
@@ -7036,7 +7215,7 @@ def ingest_player_activity(group, now=None):
     stamp = Path(group['root']) / 'player-activity.stamp'
     if stamp.exists() and now - stamp.stat().st_mtime < PLAYER_ACTIVITY_MINUTES * 60:
         return None
-    dirs = {r['id']: region_dir(group, r['id']) for r in group['regions']}
+    dirs = {r['id']: region_dir(group, r['id']) for r in local_regions(group)}
     if not any((folder / 'data' / 'player_activity').is_dir() for folder in dirs.values()):
         return None
     aggregate = player_activity_module()
@@ -7089,7 +7268,7 @@ def player_activity_module():
 def player_activity_recording(group):
     """The regions whose config/config.txt switches the recorder on (PLAYER_ACTIVITY 1)."""
     on = []
-    for r in group['regions']:
+    for r in local_regions(group):
         path = region_dir(group, r['id']) / 'config' / 'config.txt'
         try:
             line = active_settings(path.read_text(encoding='utf-8', errors='replace')).get('PLAYER_ACTIVITY', '')
@@ -7105,7 +7284,8 @@ def player_activity_report(group, now=None):
     the host report (totals by account key only; no IPs, chat or positions are recorded)."""
     now = time.time() if now is None else now
     aggregate = player_activity_module()
-    dirs = {r['id']: region_dir(group, r['id']) for r in group['regions']}
+    owned = local_regions(group)
+    dirs = {r['id']: region_dir(group, r['id']) for r in owned}
     db = aggregate.connect(player_activity_db(group))
     try:
         read = aggregate.ingest(db, dirs)
@@ -7118,7 +7298,7 @@ def player_activity_report(group, now=None):
     aggregate.print_report(data, text)
     recording = player_activity_recording(group)
     return {'db': str(player_activity_db(group)), 'read': read, 'recording': recording,
-            'off': [r['id'] for r in group['regions'] if r['id'] not in recording],
+            'off': [r['id'] for r in owned if r['id'] not in recording],
             'active': data['active'], 'text': text.getvalue()}
 
 
@@ -7133,17 +7313,20 @@ def supervise(group, start=detach):
     if dormant(group):
         return {}
     started = {}
+    owned = local_regions(group)
     # A passed game-mode vote, once its rounds are over (serve_game_switch): a side job too.
-    try:
-        switched = serve_game_switch(group, start)
-        if switched:
-            started['game_switch'] = switched
-    except (OSError, ValueError, KeyError, RuntimeError) as error:
-        started['game_switch_error'] = str(error)[:300]
+    if not is_multi_host(group) or host_has_role(group, 'maintenance'):
+        try:
+            switched = serve_game_switch(group, start)
+            if switched:
+                started['game_switch'] = switched
+        except (OSError, ValueError, KeyError, RuntimeError) as error:
+            started['game_switch_error'] = str(error)[:300]
     # Publish only under the ordinary private gateway host process. The legacy
     # direct publisher is refused in inbox mode, so a queued proposal cannot
     # restore policy over a newer publication from a second independent writer.
-    if group.get('gateway_verified_access_inbox') and not group_fresh_world.paused(group):
+    if (group.get('gateway_verified_access_inbox') and not group_fresh_world.paused(group)
+            and any(r['id'] == group.get('gate') for r in owned)):
         try:
             receipt = verified_admission.publish(group, inbox=True)
             if receipt.get('changed'):
@@ -7151,56 +7334,63 @@ def supervise(group, start=detach):
         except (OSError, ValueError):
             started['gateway_verified_access_error'] = 'gateway proposal refused'
     # A relay that cannot start must not keep the agents and the coordinator down.
-    try:
-        if refresh_relay(group):
-            started['relay_refreshed'] = True
-        if ensure_relay(group, start):
-            started['relay'] = True
-        elif sync_relay_ports(group):
-            started['relay_ports'] = True
-    except OSError as error:
-        started['relay_error'] = str(error)[:300]
-    helped, help_errors = ensure_help(group, start)
-    if helped:
-        started['player_help'] = helped
-    if help_errors:
-        started['player_help_errors'] = help_errors
+    if host_has_role(group, 'relay'):
+        try:
+            if refresh_relay(group):
+                started['relay_refreshed'] = True
+            if ensure_relay(group, start):
+                started['relay'] = True
+            elif sync_relay_ports(group):
+                started['relay_ports'] = True
+        except OSError as error:
+            started['relay_error'] = str(error)[:300]
+    if host_has_role(group, 'help'):
+        helped, help_errors = ensure_help(group, start)
+        if helped:
+            started['player_help'] = helped
+        if help_errors:
+            started['player_help_errors'] = help_errors
     # The chat translator: a side job too, so one that cannot start keeps nothing else down.
-    try:
-        if ensure_translator(group, start):
-            started['chat_translator'] = True
-    except (OSError, subprocess.SubprocessError) as error:
-        started['chat_translator_error'] = str(error)[:300]
+    if host_has_role(group, 'translator'):
+        try:
+            if ensure_translator(group, start):
+                started['chat_translator'] = True
+        except (OSError, subprocess.SubprocessError) as error:
+            started['chat_translator_error'] = str(error)[:300]
     # Civ13 inside Discord: likewise.
-    try:
-        if ensure_discord_app(group, start):
-            started['discord_app'] = True
-    except (OSError, subprocess.SubprocessError) as error:
-        started['discord_app_error'] = str(error)[:300]
+    if host_has_role(group, 'discord_app'):
+        try:
+            if ensure_discord_app(group, start):
+                started['discord_app'] = True
+        except (OSError, subprocess.SubprocessError) as error:
+            started['discord_app_error'] = str(error)[:300]
     # Lands that ships' courses asked for (expedition_slots.serve): a side job too.
-    try:
-        opened = serve_expeditions(group, start)
-        if opened:
-            started['expeditions'] = opened
-    except (OSError, RuntimeError, ValueError, KeyError) as error:
-        started['expeditions_error'] = str(error)[:300]
+    if host_has_role(group, 'expeditions'):
+        try:
+            opened = serve_expeditions(group, start)
+            if opened:
+                started['expeditions'] = opened
+        except (OSError, RuntimeError, ValueError, KeyError) as error:
+            started['expeditions_error'] = str(error)[:300]
     # Player activity (docs/player-activity.md) is read into the host database every
     # PLAYER_ACTIVITY_MINUTES, beside this pass so a slow disk holds nothing else up.
     start_player_activity(group)
     # Daily maintenance (daily_maintenance.py): today's run starts at its time; a side job too.
-    try:
-        day = daily_maintenance.ensure(_THIS, group, start)
-        if day:
-            started['maintenance'] = day
-    except (OSError, ValueError, KeyError) as error:
-        started['maintenance_error'] = str(error)[:300]
+    if host_has_role(group, 'maintenance'):
+        try:
+            day = daily_maintenance.ensure(_THIS, group, start)
+            if day:
+                started['maintenance'] = day
+        except (OSError, ValueError, KeyError) as error:
+            started['maintenance_error'] = str(error)[:300]
     # Fortress Mode: lend PS13 fortress slots to the lobby's queued fortresses (ps13_slots.py).
-    try:
-        lent = serve_fortresses(group)
-        if lent:
-            started['fortress_slots'] = lent
-    except (OSError, RuntimeError, ValueError, KeyError) as error:
-        started['fortress_slots_error'] = str(error)[:300]
+    if host_has_role(group, 'fortresses'):
+        try:
+            lent = serve_fortresses(group)
+            if lent:
+                started['fortress_slots'] = lent
+        except (OSError, RuntimeError, ValueError, KeyError) as error:
+            started['fortress_slots_error'] = str(error)[:300]
     # The validator is a side job: its failure must not keep the helpers down.
     try:
         started.update(ensure_save_validation(group, start))
@@ -7219,6 +7409,8 @@ def supervise(group, start=detach):
         # A region added to the group file but not set up yet has no worktree or token
         # to run an agent from: starting one crashed and left a state folder behind that
         # made its setup refuse (far2-far4, 2026-11-22). Its setup starts it later.
+        if is_remote_region(group, region):
+            continue
         if not (region_dir(group, region['id']) / '.git').exists():
             continue
         # One region that cannot start its agent must not keep the others down.
@@ -7230,11 +7422,12 @@ def supervise(group, start=detach):
                 started.setdefault('agents', []).append(region['id'])
         except (OSError, RuntimeError) as error:
             started.setdefault('errors', {})[region['id']] = str(error)[:300]
-    try:
-        if ensure_coordinator(group, start, refresh):
-            started['coordinator'] = True
-    except (OSError, RuntimeError) as error:
-        started['coordinator_error'] = str(error)[:300]
+    if host_has_role(group, 'coordinator'):
+        try:
+            if ensure_coordinator(group, start, refresh):
+                started['coordinator'] = True
+        except (OSError, RuntimeError) as error:
+            started['coordinator_error'] = str(error)[:300]
     return started
 
 
@@ -7321,13 +7514,23 @@ def group_status(group, only=None, view=region_view, platform=None, observations
                 held = False  # an inaccessible lock is unknown, not proof of idle
             return {'port': region['port'], 'state': 'unknown', 'busy': held, 'kind': region['kind'], 'name': region['name'],
                     'error': 'its status could not be read: %s' % str(error)[:300]}
-    pairs = hosts(group, only, platform)
+    selected = [r for r in group['regions'] if only in (None, r['id'])]
+    if not selected:
+        raise Refused('no region %s in the group' % only)
+    pairs = [(r, RegionHost(region_config(group, r), platform)) for r in selected if not is_remote_region(group, r)]
     if platform is None and len(pairs) > 1:
         with concurrent.futures.ThreadPoolExecutor(max_workers=min(16, len(pairs))) as pool:
             entries = list(pool.map(one, pairs))
     else:
         entries = [one(pair) for pair in pairs]
-    report = {region['id']: entry for (region, _host), entry in zip(pairs, entries)}
+    local_report = {region['id']: entry for (region, _host), entry in zip(pairs, entries)}
+    report = {}
+    for region in selected:
+        if region['id'] in local_report:
+            report[region['id']] = local_report[region['id']]
+        else:
+            report[region['id']] = {'port': region['port'], 'state': 'remote',
+                                    'host': region_owner(group, region), 'kind': region['kind'], 'name': region['name']}
     result = {'group': group['group'], 'regions': report, 'mainland': group['mainland'], 'start_region': group['start_region']}
     try:
         result['maintenance'] = daily_maintenance.status(_THIS, group)
@@ -7380,7 +7583,7 @@ def group_records(group, ckey=None, search=None, export=None, now=None):
             raise Refused('give a player key')
     if search is not None and not 1 <= len(search.strip()) <= 64:
         raise Refused('search for 1 to 64 characters')
-    regions = records.region_status({region['id']: str(region_dir(group, region['id'])) for region in group['regions']})
+    regions = records.region_status({region['id']: str(region_dir(group, region['id'])) for region in local_regions(group)})
     path = Path(group['root']) / 'coordinator.sqlite'
     if not path.exists():
         text = 'No coordinator database yet: records stay in each region until the group runs.'
