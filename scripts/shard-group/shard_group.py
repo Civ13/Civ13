@@ -316,6 +316,39 @@ def host_has_role(group, role, host_id=None):
     target_id = group.get('gate') if role == 'relay' and group.get('gate') else group.get('mainland')
     target = next((r for r in group.get('regions') or () if isinstance(r, dict) and r.get('id') == target_id), None)
     return target is not None and not is_remote_region(group, target, me)
+
+
+TUNNEL_IMAGES = frozenset({'php', 'php.exe', 'rigmesh', 'rigmesh.exe'})
+
+
+def tunnel_ports(group, host_id=None):
+    """Loopback ports reserved for remote regions/hosts over rigmesh tunnels (empty on single-host)."""
+    if not is_multi_host(group):
+        return set()
+    me = this_host(group) if host_id is None else host_id
+    ports = set()
+    for region in group.get('regions') or ():
+        if is_remote_region(group, region, me):
+            for key in ('port', 'transfer_port'):
+                val = region.get(key)
+                if type(val) is int and 1024 <= val <= 65535:
+                    ports.add(val)
+    for hid, entry in (group.get('hosts') or {}).items():
+        if me and hid != me and isinstance(entry, dict):
+            dport = entry.get('doorman_port')
+            if type(dport) is int and 1024 <= dport <= 65535:
+                ports.add(dport)
+    return ports
+
+
+def remote_transfer_token_path(group, region_id):
+    return Path(group['root']) / 'remote-tokens' / ('%s-transfer-token.txt' % region_id)
+
+
+def transfer_token_path(group, region, host_id=None):
+    if is_remote_region(group, region, host_id):
+        return remote_transfer_token_path(group, region['id'])
+    return region_dir(group, region['id']) / 'config' / 'transfer-token.txt'
 RESERVED_PORTS = (1714,)  # live Gaia
 AUTO_PORT_BASE = 1724  # where fill_ports starts when the group names no port at all (1714 for a live group)
 TRANSFER_PORT_OFFSET = 10  # a transfer agent the group does not place sits this far above its region's port
@@ -1254,6 +1287,8 @@ def region_config(group, region):
     # An empty land across the sea sleeps on disk, not in memory, unless the group says otherwise.
     if region['kind'] == 'EXPEDITION' and 'freeze_cold' not in group:
         config['freeze_cold'] = True
+    if is_multi_host(group):
+        config['tunnel_ports'] = sorted(tunnel_ports(group))
     return config
 
 
@@ -1336,6 +1371,32 @@ class RegionPlatform(Platform):
 
     def __init__(self, config):
         self.config = config
+
+    def listening(self, port):
+        declared = self.config.get('tunnel_ports') or ()
+        if port in declared:
+            return False
+        up = super().listening(port)
+        if not up or not declared:
+            return up
+        if port in (self.config.get('port'), self.config.get('transfer_port')):
+            pids = self.listener_pids(port)
+            if pids:
+                all_tunnel = True
+                for pid in pids:
+                    try:
+                        ident = process_safety.identity(pid)
+                    except (OSError, ValueError, RuntimeError):
+                        all_tunnel = False
+                        break
+                    exe = (ident or {}).get('exe') if isinstance(ident, dict) else None
+                    base = str(exe).replace('\\', '/').rsplit('/', 1)[-1].lower() if exe else ''
+                    if base not in TUNNEL_IMAGES:
+                        all_tunnel = False
+                        break
+                if all_tunnel:
+                    return False
+        return True
 
     def start_task(self, name, dmb=DMB_SLOTS[0]):
         path = Path(self.config['repository'])
@@ -4917,21 +4978,48 @@ def clear_travel_hold(group, region_id, apply=False):
         store.close()
 
 
-def enrol_region(group, region_id):
+def _enroll_peer_http(port, token, peer_id, direction, timeout=None):
+    body = json.dumps({'peer': peer_id, 'direction': direction}).encode('utf-8')
+    req = urllib.request.Request(
+        'http://127.0.0.1:%d/enroll' % int(port),
+        data=body,
+        headers={'Content-Type': 'application/json', 'X-Transfer-Token': token},
+        method='POST',
+    )
+    with _TRANSFER_OPENER.open(req, timeout=TRANSFER_AGENT_QUERY_SECONDS if timeout is None else timeout) as resp:
+        reply = json.loads(resp.read(65536))
+    return isinstance(reply, dict) and reply.get('ok') is True
+
+
+def enrol_region(group, region_id, enroll_http=None):
     """Enrol region_id in the stores of agents and the coordinator that already exist.
 
     Running agents and the coordinator read their enrolments from SQLite on every
     transfer and relay pass, so writing to their stores lets them carry the new
-    region's transfers without a restart. Stores not made yet enrol it when their
-    process first starts. Returns the stores written, as region ids and "coordinator".
+    region's transfers without a restart. Remote peers are enrolled via authenticated
+    loopback HTTP /enroll over their rigmesh tunnel. Returns the stores written, as
+    region ids and "coordinator".
     """
     if str(TRANSFER_TOOLS.parents[1]) not in sys.path:
         sys.path.insert(0, str(TRANSFER_TOOLS.parents[1]))
     from tools.transfer_storage.coordinator import Coordinator
     from tools.transfer_storage.region import RegionStore
     enrolled = []
-    for region in local_regions(group):
+    send_enroll = enroll_http or _enroll_peer_http
+    for region in group['regions']:
         if region['id'] == region_id:
+            continue
+        if is_remote_region(group, region):
+            port = region.get('transfer_port')
+            token_path = transfer_token_path(group, region)
+            if not port or not token_path.is_file():
+                continue
+            try:
+                token = token_path.read_text(encoding='utf-8').strip()
+                if len(token) >= 32 and send_enroll(port, token, region_id, 'out') and send_enroll(port, token, region_id, 'in'):
+                    enrolled.append(region['id'])
+            except (OSError, ValueError, urllib.error.URLError):
+                continue
             continue
         store_path = Path(region_config(group, region)['state_dir']) / 'transfers.sqlite'
         if not store_path.exists():
@@ -4946,13 +5034,15 @@ def enrol_region(group, region_id):
     coordinator_path = Path(group['root']) / 'coordinator.sqlite'
     if host_has_role(group, 'coordinator') and coordinator_path.exists():
         region = next(r for r in group['regions'] if r['id'] == region_id)
-        token = (region_dir(group, region_id) / 'config' / 'transfer-token.txt').read_text(encoding='utf-8').strip()
-        coordinator = Coordinator(str(coordinator_path), group['group'], group['mainland'])
-        try:
-            coordinator.enroll(region_id, 'http://127.0.0.1:%d' % region['transfer_port'], token)
-        finally:
-            coordinator.close()
-        enrolled.append('coordinator')
+        token_path = transfer_token_path(group, region)
+        if token_path.is_file():
+            token = token_path.read_text(encoding='utf-8').strip()
+            coordinator = Coordinator(str(coordinator_path), group['group'], group['mainland'])
+            try:
+                coordinator.enroll(region_id, 'http://127.0.0.1:%d' % region['transfer_port'], token)
+            finally:
+                coordinator.close()
+            enrolled.append('coordinator')
     return enrolled
 
 
@@ -5877,7 +5967,7 @@ def ensure_coordinator(group, start=detach, refresh=False, terminate=None):
         # still quarantines if any agent reports an earlier epoch or train custody.
         argv.append('--bootstrap-new-group')
     for region in group['regions']:
-        token = region_dir(group, region['id']) / 'config' / 'transfer-token.txt'
+        token = transfer_token_path(group, region)
         argv += ['--region', '%s=http://127.0.0.1:%d=%s' % (region['id'], region['transfer_port'], token)]
     if slots:
         argv += ['--slots', ','.join(slots), '--expeditions', str(expedition_slots.slots_dir(group))]
