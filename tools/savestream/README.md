@@ -122,3 +122,25 @@ with mingw-w64 installed it rebuilds and compares the shipped bytes.
 `bash tests/world_save/run-stream.sh` runs the world-save fixture with stream
 levels through the real `Save_World`/`Load_World` (needs gcc-multilib and the
 pinned BYOND).
+
+## Optional `rigmesh-ram` scratch space
+
+`tools/savestream/ram_scratch.py` is an opt-in stdlib helper that discovers an
+explicitly configured `rigmesh-ram` mount or scratch directory (via `--ram-dir`
+or `RIGMESH_RAM_DIR`) for 64-bit helper indexes and build scratch files.
+
+- **Architecture limit:** `rigmesh-ram` accelerates **64-bit helpers and
+  tooling** (`savestream_helper.exe` / `savestream_helper` indexes, OS page
+  cache, and build scratch RAM disks). It does **not** expand or bypass 32-bit
+  `dreamdaemon.exe`'s own 4 GB virtual address space ceiling.
+- Discovery is opt-in only (no implicit mount scanning). It rejects relative
+  paths, `..` traversal, symlinks (on the mount or parent chain), paths outside
+  an optional `--allowed-root`, unwritable directories, and mounts below
+  `--min-free-mb` (default 256 MiB), falling back gracefully to the normal temp
+  directory whenever unavailable or too small.
+
+```bash
+python3 tools/savestream/ram_scratch.py --ram-dir /path/to/rigmesh-ram \
+    --purpose savestream --min-free-mb 256 --json
+```
+
