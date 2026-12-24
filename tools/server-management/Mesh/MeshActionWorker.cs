@@ -61,10 +61,20 @@ public sealed class MeshActionWorker(
         if (!verdict.Allowed)
             return await Refuse(requestId, verdict.Refusal ?? "action refused", ct);
 
-        if (verdict.Region != null && localRegions != null && !localRegions.Contains(verdict.Region))
-            return await Refuse(requestId, "region " + verdict.Region + " is not owned by this host", ct);
+        if (verdict.Region != null) {
+            if (localRegions == null)
+                return await Refuse(requestId, "local region ownership is unavailable on this host", ct);
+            if (!localRegions.Contains(verdict.Region))
+                return await Refuse(requestId, "region " + verdict.Region + " is not owned by this host", ct);
+        }
 
-        var argv = paths.Argv(verdict.Script!, verdict.Region ?? "", args.ToArray());
+        if (verdict.Script == Scripts.Gaia && string.IsNullOrWhiteSpace(paths.GaiaConfig))
+            return await Refuse(requestId, "gaia_host config is not configured on this host", ct);
+
+        var execArgs = verdict.Script == Scripts.Group && verdict.Verb == "clear-travel-hold"
+            ? [.. args, "--apply"]
+            : args.ToArray();
+        var argv = paths.Argv(verdict.Script!, verdict.Region ?? "", execArgs);
         if (argv == null)
             return await Refuse(requestId, "could not build local argv for " + verdict.Script + " " + (verdict.Region ?? ""), ct);
 
@@ -79,7 +89,8 @@ public sealed class MeshActionWorker(
             ? json.GetRawText()
             : JsonSerializer.Serialize(new { ok = false, error = hostReply.TimedOut ? "timed out" : (stderr.Length > 0 ? Truncate(stderr, 512) : "no answer from host script") });
 
-        await mesh.Request("bsm.reply", new JsonObject {
+        var detail = $"{verdict.Script} {verdict.Verb}" + (verdict.Region != null ? " " + verdict.Region : "");
+        var delivered = await mesh.Request("bsm.reply", new JsonObject {
             ["request_id"] = requestId,
             ["ok"] = !hostReply.TimedOut && hostReply.Json != null,
             ["exit"] = hostReply.Exit,
@@ -87,8 +98,9 @@ public sealed class MeshActionWorker(
             ["control_line"] = controlLine,
             ["stderr"] = stderr,
         }, ct: ct);
+        if (!delivered.Ok)
+            return new MeshWorkOutcome(MeshWorkKind.Error, requestId, $"reply delivery failed for {detail}: {delivered.Error ?? "bsm.reply rejected"}", hostReply.Exit, hostReply.TimedOut);
 
-        var detail = $"{verdict.Script} {verdict.Verb}" + (verdict.Region != null ? " " + verdict.Region : "");
         return new MeshWorkOutcome(MeshWorkKind.Handled, requestId, detail, hostReply.Exit, hostReply.TimedOut);
     }
 
@@ -113,7 +125,7 @@ public sealed class MeshActionWorker(
 
     private async Task<MeshWorkOutcome> Refuse(string requestId, string reason, CancellationToken ct) {
         var controlLine = JsonSerializer.Serialize(new { ok = false, refused = reason });
-        await mesh.Request("bsm.reply", new JsonObject {
+        var delivered = await mesh.Request("bsm.reply", new JsonObject {
             ["request_id"] = requestId,
             ["ok"] = false,
             ["exit"] = 1,
@@ -121,6 +133,8 @@ public sealed class MeshActionWorker(
             ["refused"] = reason,
             ["control_line"] = controlLine,
         }, ct: ct);
+        if (!delivered.Ok)
+            return new MeshWorkOutcome(MeshWorkKind.Error, requestId, $"refusal reply delivery failed ({reason}): {delivered.Error ?? "bsm.reply rejected"}", 1, false);
         return new MeshWorkOutcome(MeshWorkKind.Refused, requestId, reason, 1, false);
     }
 

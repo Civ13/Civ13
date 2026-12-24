@@ -105,3 +105,14 @@ public sealed class MeshClient(int port, string token, TimeSpan? timeout = null)
         }
     }
 }
+
+// Reads <stateDir>/ipc.json and ipc-token per request so long-lived callers (such as the launcher's
+// in-process manager started before the Mesh tab boots the node, or surviving a node restart) pick up the
+// node's current loopback port and token without holding stale connection info.
+public sealed class DynamicMeshClient(string stateDir, TimeSpan? timeout = null) : IMeshClient {
+    public Task<MeshReply> Request(string op, JsonObject? fields = null, byte[]? payload = null, CancellationToken ct = default) {
+        if (MeshIpcInfo.Read(stateDir, out var problem) is not { } info)
+            throw new IOException(problem ?? "The local rigmesh node is not running.");
+        return MeshClient.For(info, timeout).Request(op, fields, payload, ct);
+    }
+}

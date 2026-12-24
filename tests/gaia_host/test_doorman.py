@@ -875,18 +875,54 @@ class FederatedDoormanTests(unittest.TestCase):
         self.assertIsNone(door.handle('build_record=1&region=mainland', '203.0.113.9'))
         self.assertEqual({'schema': 1, 'ok': False, 'error': 'unknown region'},
                          door.handle('build_record=1&region=ocean', '127.0.0.1'))
-        rec = door.handle('build_record=1&region=mainland', '127.0.0.1')
+        rec = door.handle('build_record=1&group=earth&region=mainland', '127.0.0.1')
         self.assertEqual({
-            'schema': 1, 'ok': True, 'region': 'mainland',
+            'schema': 1, 'ok': True, 'group': 'earth', 'region': 'mainland',
             'built': rev, 'built_again': rev,
             'lock_held': False, 'frozen': False, 'listening': True,
             'world': {'revision': rev, 'ready': True, 'restart_hold': False, 'standby': False, 'session': 'b' * 32},
         }, rec)
+        self.assertEqual({'schema': 1, 'ok': False, 'error': 'invalid group'},
+                         door.handle('build_record=1&group=../bad&region=mainland', '127.0.0.1'))
+        self.assertEqual({'schema': 1, 'ok': False, 'error': 'invalid region'},
+                         door.handle('build_record=1&group=earth&region=' + ('a' * 33), '127.0.0.1'))
         local_host.frozen.return_value = {'frozen_at': 10}
         local_host.world.side_effect = AssertionError('frozen world is not queried')
         rec_frozen = door.handle('build_record=1&region=mainland', '127.0.0.1')
         self.assertTrue(rec_frozen['frozen'])
         self.assertIsNone(rec_frozen['world'])
+
+        # Leading '_' and '-' region ids accepted (matching shard_group.ID).
+        for special_id in ('_deep', '-west'):
+            special_host = self._host(1740, special_id, built=rev)
+            special_door = doorman.Doorman([special_host], platform)
+            ans = special_door.handle('build_record=1&group=earth&region=%s' % special_id, '127.0.0.1')
+            self.assertTrue(ans['ok'], ans)
+            self.assertEqual(special_id, ans['region'])
+        self.assertEqual({'schema': 1, 'ok': False, 'error': 'invalid region'},
+                         door.handle('build_record=1&region=../bad', '127.0.0.1'))
+
+        # Two served groups sharing region id 'mainland' are disambiguated by group; omitting group fails closed.
+        earth_host = self._host(1714, 'mainland', group_name='earth', built='1' * 40)
+        station_host = self._host(1715, 'mainland', group_name='station', built='2' * 40)
+        shared_door = doorman.Doorman([earth_host, station_host], platform)
+        self.assertEqual({'schema': 1, 'ok': False, 'error': 'ambiguous region'},
+                         shared_door.handle('build_record=1&region=mainland', '127.0.0.1'))
+        self.assertEqual('1' * 40, shared_door.handle('build_record=1&group=earth&region=mainland', '127.0.0.1')['built'])
+        self.assertEqual('2' * 40, shared_door.handle('build_record=1&group=station&region=mainland', '127.0.0.1')['built'])
+
+    def test_regionless_doorman_uses_host_map_doorman_port(self):
+        platform = mock.Mock()
+        platform.listening.return_value = False
+        group = {
+            'host_id': 'box3', 'doorman_bind': '127.0.0.1',
+            'hosts': {
+                'box1': {'primary': True, 'doorman_port': 1800},
+                'box3': {'doorman_port': 1803},
+            },
+        }
+        door = doorman.Doorman([], platform, groups=[self._watch(group)])
+        self.assertEqual(1803, door.port)
 
 
 # The inherited GaiaHostTests cases already run in test_gaia_host.

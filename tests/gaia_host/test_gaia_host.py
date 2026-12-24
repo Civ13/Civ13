@@ -2138,6 +2138,30 @@ class WatchdogTests(unittest.TestCase):
         self.assertEqual(self.machine.pagers_started, [str(pager)])
         self.assertIsNone(gaia_host.start_pager_first([quiet]))
 
+    def test_serve_accepts_empty_local_hosts_with_group_watch(self):
+        import doorman
+        watch = mock.Mock()
+        watch.group = {'root': str(self.root)}
+        watch.left_out = []
+        sup = mock.Mock()
+        created = {}
+
+        def fake_doorman(hosts, platform, supervisors=(), groups=()):
+            created.update(hosts=hosts, platform=platform, supervisors=supervisors, groups=groups)
+            door = mock.Mock()
+            door.run.return_value = None
+            return door
+
+        with mock.patch.object(gaia_host, 'group_hosts', return_value=([], [sup], [watch])), \
+                mock.patch.object(doorman, 'Doorman', side_effect=fake_doorman), \
+                mock.patch.object(gaia_host, 'keep_host_log'):
+            code = gaia_host.main(['--group', str(self.root / 'group.json'), 'serve'])
+        self.assertEqual(0, code)
+        self.assertEqual([], created['hosts'])
+        self.assertIsInstance(created['platform'], gaia_host.Platform)
+        self.assertEqual([sup], created['supervisors'])
+        self.assertEqual([watch], created['groups'])
+
     def test_a_pager_already_up_when_the_host_starts_has_signed_in(self):
         self.pager_machine(True)
         self.machine.clock = 10000.0

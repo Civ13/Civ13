@@ -79,7 +79,7 @@ public sealed class MeshControlClient(IMeshClient client) {
             ["ttl_seconds"] = ttlSeconds,
         }, ct: ct);
         if (!reply.Ok) return MeshControlResult<MeshPairOffer>.Fail(reply.Error ?? "bsm.pair.begin failed", reply.Header);
-        var token = Str(reply.Header, "token");
+        var token = Str(reply.Header, "pairing_token") ?? Str(reply.Header, "token");
         if (string.IsNullOrWhiteSpace(token))
             return MeshControlResult<MeshPairOffer>.Fail("bsm.pair.begin reply missing token", reply.Header);
         var offeredScopes = reply.Header["scopes"] is JsonArray ? ReadScopes(reply.Header["scopes"]) : cleanScopes;
@@ -102,7 +102,7 @@ public sealed class MeshControlClient(IMeshClient client) {
         var scopeArr = new JsonArray();
         foreach (var s in cleanScopes) scopeArr.Add(s);
         var fields = new JsonObject {
-            ["token"] = token,
+            ["pairing_token"] = token,
             ["scopes"] = scopeArr,
         };
         if (peerAddress != null) fields["address"] = peerAddress;

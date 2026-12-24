@@ -275,6 +275,9 @@ static class WebPanelTests {
         var remoteJson = PanelStatus.Project([remote], [], DateTimeOffset.Parse("2026-12-06T06:00:00Z"), null);
         var remoteRow = remoteJson["regions"]![0]!.AsObject();
         Require(remoteRow["run"]!.GetValue<string>() == "remote" && remoteRow["host"]!.GetValue<string>() == "box2", "remote region emits host");
+        var underscoreRemote = remote with { Host = "box_2" };
+        var underscoreRow = PanelStatus.Project([underscoreRemote], [], DateTimeOffset.Parse("2026-12-06T06:00:00Z"), null)["regions"]![0]!.AsObject();
+        Require(underscoreRow["host"]!.GetValue<string>() == "box_2", "remote region preserves underscore in PanelStatus host");
         Require(PanelCatalog.ForRegion(remote, false, DateTimeOffset.Parse("2026-12-06T06:00:00Z")).Count == 0, "remote card offers no local panel actions");
     }
 

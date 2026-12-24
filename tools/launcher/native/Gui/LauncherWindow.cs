@@ -2473,9 +2473,9 @@ internal sealed partial class LauncherWindow : Form {
         var what = served.Group.Beside ? $"Automatic fixes for {served.Name}" : "Automatic fixes";
         try {
             var stateDir = ManagerPaths.StateDir(control);
-            Civ13.ServerManagement.Mesh.IMeshClient? mesh = null;
-            if (hostMain?.Mesh is { Enabled: true } && Civ13.ServerManagement.Mesh.MeshIpcInfo.Read(LocalMesh.StateDir(root), out _) is { } meshInfo)
-                mesh = Civ13.ServerManagement.Mesh.MeshClient.For(meshInfo, Civ13.ServerManagement.Manager.Limits.Long);
+            Civ13.ServerManagement.Mesh.IMeshClient? mesh = hostMain?.Mesh is { Enabled: true }
+                ? new Civ13.ServerManagement.Mesh.DynamicMeshClient(LocalMesh.StateDir(root), Civ13.ServerManagement.Manager.Limits.Long)
+                : null;
             var manager = ManagerHost.Start(control, mesh: mesh);
             managers[served.Group.Config] = (stateDir, manager);
             HostLine(manager != null ? what + ": this launcher runs the manager (records in " + ManagerPaths.Folder(stateDir) + ")."

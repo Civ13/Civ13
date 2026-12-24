@@ -432,7 +432,7 @@ public static class HostBoard {
         if (Str(entry, "kind") == "GATEWAY") notes.Insert(0, "gateway: sends players on, never sleeps");
         if (LocalHosting.SlotText(entry) is { } slot) notes.Insert(0, slot);
         if (LocalHosting.LandText(entry) is { } land) notes.Add(land);
-        var host = Str(entry, "host") is { Length: > 0 } h ? Clean(h) : null;
+        var host = Str(entry, "host") is { Length: > 0 } h ? CleanHostId(h) : null;
         if (entry.TryGetProperty("port", out var portValue) && portValue.ValueKind == JsonValueKind.Number && portValue.TryGetInt32(out var port) && port is > 0 and < 65536)
             notes.Insert(0, "port " + port);
         if (state == "remote" && host != null) notes.Insert(0, "on host " + host);
@@ -545,4 +545,10 @@ public static class HostBoard {
     private static string Clean(string name) => string.Concat(name.EnumerateRunes().Where(r => Rune.IsLetterOrDigit(r)
         || Rune.GetUnicodeCategory(r) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark
         || (r.IsAscii && " -'().".Contains((char)r.Value))).Take(64).Select(r => r.ToString()));
+
+    // Host ids match shard_group.HOST_ID: letters, digits, '.', '_' and '-' (64 at most).
+    private static string? CleanHostId(string raw) {
+        var kept = new string(raw.Where(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-').Take(64).ToArray());
+        return kept.Length > 0 ? kept : null;
+    }
 }
