@@ -30,6 +30,7 @@ from __future__ import annotations
 import ipaddress
 import os
 import json
+import re
 import socket
 import struct
 import threading
@@ -53,6 +54,9 @@ SLOW_SUPERVISE_SECONDS = 20  # a pass this long is written to the host log
 EVICT_SECONDS = 60           # at most one low-memory eviction per this many seconds, so freed memory shows
 READY_SECONDS = 30           # how often lands next to players are checked (keep_ready)
 READY_RETRY_SECONDS = 600    # after a refused or failed start ahead, wait this long before trying that land again
+REMOTE_REFRESH_SECONDS = 15  # how often peer hosts' doormen are polled over loopback rigmesh tunnels
+REMOTE_TTL_SECONDS = 60      # expire cached remote host instances older than this
+_REGION_ID = re.compile(r'^[a-z0-9][a-z0-9_-]{0,31}$')
 
 
 def keeps_sleepers(host):
@@ -177,7 +181,8 @@ def is_loopback(address):
     return (mapped or ip).is_loopback
 
 class Doorman:
-    def __init__(self, hosts, platform, clock=time.monotonic, wall=time.time, supervisors=(), groups=()):
+    def __init__(self, hosts, platform, clock=time.monotonic, wall=time.time, supervisors=(), groups=(),
+                 remote_peers=(), remote_topic=None):
         self.instances = {}
         # Group configs that may change while we serve (gaia_host.GroupWatch): see reload_groups.
         self.groups = list(groups)
@@ -187,13 +192,24 @@ class Doorman:
         self.next_supervise = 0.0
         self.next_evict = 0.0
         self.next_ready = 0.0
+        self._explicit_remote_peers = list(remote_peers)
+        self.remote_topic = remote_topic or topic
+        self.remote_instances = {}  # port -> {'host', 'peer_port', 'entry', 'fetched_at'}
+        self.next_remote_refresh = 0.0
         for host in hosts:
             if host.config['port'] in self.instances:
                 raise ValueError('two configs use port %d' % host.config['port'])
             self.instances[host.config['port']] = Instance(host)
-        first = hosts[0].config
-        self.port = first['doorman_port']
-        self.bind = first['doorman_bind']
+        if hosts:
+            first = hosts[0].config
+            self.port = first['doorman_port']
+            self.bind = first['doorman_bind']
+        elif self.groups:
+            group = self.groups[0].group
+            self.port = group.get('doorman_port', 1713)
+            self.bind = group.get('doorman_bind', '0.0.0.0')
+        else:
+            raise ValueError('doorman needs at least one host or group')
         self.platform = platform
         self.clock = clock
         self.wall = wall
@@ -201,6 +217,54 @@ class Doorman:
         self.requests = {}       # address -> recent request times
         self.wakes = {}          # (address, port) -> last wake time
         self.slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
+
+    def remote_peers(self):
+        """Deduplicated (host_id, doorman_port) list for peer hosts reachable over loopback tunnels."""
+        seen = {}
+        for host_id, dport in self._explicit_remote_peers:
+            if type(dport) is int and 1024 <= dport <= 65535 and dport != self.port:
+                seen.setdefault(dport, host_id)
+        for watch in self.groups:
+            group = getattr(watch, 'group', None)
+            if not isinstance(group, dict):
+                continue
+            hosts_map = group.get('hosts') or {}
+            if not isinstance(hosts_map, dict) or not hosts_map:
+                continue
+            sg = getattr(watch, 'shard_group', None)
+            me = sg.this_host(group) if sg is not None and hasattr(sg, 'this_host') else group.get('host_id')
+            for host_id, entry in hosts_map.items():
+                if not isinstance(entry, dict) or (me and host_id == me):
+                    continue
+                dport = entry.get('doorman_port')
+                if type(dport) is int and 1024 <= dport <= 65535 and dport != self.port:
+                    seen.setdefault(dport, host_id)
+        return [(host_id, dport) for dport, host_id in sorted(seen.items(), key=lambda item: (item[1], item[0]))]
+
+    def refresh_remotes(self, now):
+        """Poll each peer host's doorman over loopback and merge direct (non-transitive) instances."""
+        for host_id, dport in self.remote_peers():
+            try:
+                raw = self.remote_topic(dport, 'host_status=1', timeout=2)
+                payload = json.loads(raw)
+            except (OSError, RuntimeError, ValueError):
+                continue
+            if not isinstance(payload, dict) or not isinstance(payload.get('instances'), list):
+                continue
+            with self.lock:
+                for item in payload['instances']:
+                    if not isinstance(item, dict) or 'host' in item:
+                        continue  # skip transitive entries to prevent loops
+                    p = item.get('port')
+                    if type(p) is not int or not (1024 <= p <= 65535) or p in self.instances:
+                        continue
+                    stamped = dict(item)
+                    stamped['host'] = host_id
+                    self.remote_instances[p] = {'host': host_id, 'peer_port': dport, 'entry': stamped, 'fetched_at': now}
+        with self.lock:
+            for p in [port for port, meta in self.remote_instances.items()
+                      if port in self.instances or now - meta['fetched_at'] > REMOTE_TTL_SECONDS]:
+                del self.remote_instances[p]
 
     # -- state ---------------------------------------------------------------
     def refresh(self, instance):
@@ -412,14 +476,65 @@ class Doorman:
         except ValueError:
             return None
         if values.get('host_status') == ['1'] and len(values) == 1:
-            return {'schema': SCHEMA, 'instances': [self.describe(self.instances[port]) for port in sorted(self.instances)]}
+            instances = [self.describe(self.instances[port]) for port in sorted(self.instances)]
+            with self.lock:
+                for port, meta in self.remote_instances.items():
+                    if port in self.instances or now - meta['fetched_at'] > REMOTE_TTL_SECONDS:
+                        continue
+                    instances.append(dict(meta['entry']))
+            instances.sort(key=lambda entry: entry['port'])
+            return {'schema': SCHEMA, 'instances': instances}
+        if values.get('build_record') == ['1'] and set(values) == {'build_record', 'region'} \
+                and len(values.get('region', [])) == 1:
+            if not is_loopback(address):
+                return None
+            region_id = values['region'][0]
+            if not _REGION_ID.fullmatch(region_id):
+                return {'schema': SCHEMA, 'ok': False, 'error': 'invalid region'}
+            with self.lock:
+                instance = next((i for i in self.instances.values() if i.host.config.get('region') == region_id), None)
+            if instance is None:
+                return {'schema': SCHEMA, 'ok': False, 'error': 'unknown region'}
+            host = instance.host
+            lock_before = host.lock.exists()
+            frozen = bool(host.frozen())
+            listening = bool(self.platform.listening(instance.port))
+            built = host.built_revision() if hasattr(host, 'built_revision') else None
+            world_raw = None if frozen else (host.world() if hasattr(host, 'world') else None)
+            built_again = host.built_revision() if hasattr(host, 'built_revision') else None
+            lock_after = host.lock.exists()
+            world_proj = (
+                {key: world_raw.get(key) for key in ('revision', 'ready', 'restart_hold', 'standby', 'session')}
+                if isinstance(world_raw, dict) else None
+            )
+            return {
+                'schema': SCHEMA, 'ok': True, 'region': region_id,
+                'built': built, 'built_again': built_again,
+                'lock_held': bool(lock_before or lock_after),
+                'frozen': frozen, 'listening': listening, 'world': world_proj,
+            }
         wake_keys = set(values) in ({'wake', 'port'}, {'wake', 'port', 'start'})
         if values.get('wake') == ['1'] and wake_keys and len(values.get('port', [])) == 1 \
                 and values.get('start', ['1']) == ['1']:
             port = values['port'][0]
-            instance = self.instances.get(int(port)) if port.isdigit() and len(port) <= 5 else None
+            port_int = int(port) if port.isdigit() and len(port) <= 5 else None
+            instance = self.instances.get(port_int) if port_int is not None else None
             if instance is None:
-                return {'schema': SCHEMA, 'ok': False, 'error': 'unknown port'}
+                meta = None
+                if port_int is not None:
+                    with self.lock:
+                        cand = self.remote_instances.get(port_int)
+                        if cand is not None and now - cand['fetched_at'] <= REMOTE_TTL_SECONDS:
+                            meta = cand
+                if meta is None:
+                    return {'schema': SCHEMA, 'ok': False, 'error': 'unknown port'}
+                forward_start = ('start' in values and is_loopback(address))
+                fwd = 'wake=1&port=%d%s' % (port_int, '&start=1' if forward_start else '')
+                try:
+                    reply = json.loads(self.remote_topic(meta['peer_port'], fwd, timeout=3))
+                except (OSError, RuntimeError, ValueError):
+                    return {'schema': SCHEMA, 'ok': False, 'error': 'remote host unavailable', 'port': port_int}
+                return reply if isinstance(reply, dict) else {'schema': SCHEMA, 'ok': False, 'error': 'remote host unavailable', 'port': port_int}
             # Only a region on this machine may start a stopped world (for a traveller); a
             # remote caller (the launcher's Join) only wakes a sleeping one, as before.
             start = 'start' in values and is_loopback(address) and self.stopped(instance)
@@ -572,6 +687,16 @@ class Doorman:
             policy = policies[instance.port]
             if policy and self.occupied(instance):
                 occupied.setdefault(policy['group'], set()).add(policy['region'])
+        with self.lock:
+            for port, meta in self.remote_instances.items():
+                if port in self.instances or now - meta['fetched_at'] > REMOTE_TTL_SECONDS:
+                    continue
+                entry = meta['entry']
+                region = entry.get('region')
+                if (entry.get('state') == 'awake' and (entry.get('players') or 0) > 0
+                        and isinstance(region, dict) and isinstance(region.get('group'), str)
+                        and isinstance(region.get('region'), str)):
+                    occupied.setdefault(region['group'], set()).add(region['region'])
         starting = any(self.preparing(i) or (i.waking_since is not None and i.host.lock.exists())
                        for i in self.instances.values())
         for instance in sorted(self.instances.values(), key=lambda i: i.port):
@@ -627,6 +752,14 @@ class Doorman:
         if self.groups:
             self.reload_groups()
             soonest = 5.0  # a port change waits for us to load the new ports
+        if self.remote_peers():
+            if now >= self.next_remote_refresh:
+                self.next_remote_refresh = now + REMOTE_REFRESH_SECONDS
+                try:
+                    self.refresh_remotes(now)
+                except Exception as error:  # keep serving local worlds whatever goes wrong here
+                    print(json.dumps({'remote_refresh_error': str(error)[:300], 'time': int(self.wall())}), flush=True)
+            soonest = min(soonest, self.next_remote_refresh - now)
         if self.supervisors and now >= self.next_supervise:
             self.next_supervise = now + SUPERVISE_SECONDS
             for supervise in self.supervisors:
@@ -642,7 +775,7 @@ class Doorman:
                         print(json.dumps({'supervise_slow_seconds': round(took), 'time': int(self.wall())}), flush=True)
                 if started:
                     print(json.dumps({'supervise_started': started, 'time': int(self.wall())}), flush=True)
-        limit = max(i.host.config.get('evict_below_free_mb', 0) for i in self.instances.values())
+        limit = max((i.host.config.get('evict_below_free_mb', 0) for i in self.instances.values()), default=0)
         if limit and now >= self.next_evict:
             self.next_evict = now + EVICT_SECONDS
             free = self.platform.free_memory_mb()
