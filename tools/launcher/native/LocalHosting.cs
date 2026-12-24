@@ -129,6 +129,7 @@ public static class LocalHosting {
     // worker answer in seconds; builds, deploys and git work keep the long limit (criticality plan,
     // scripts/gaia-host/README.md, Process safety).
     public static readonly TimeSpan StatusLimit = TimeSpan.FromSeconds(30);
+    public static readonly TimeSpan TransferAgentsStatusLimit = TimeSpan.FromSeconds(90);
     public static readonly TimeSpan RequestLimit = TimeSpan.FromMinutes(2);
     // A start after a reboot waits up to byond_pager_wait_seconds (5 min) for the BYOND pager to sign in.
     public static readonly TimeSpan StartLimit = TimeSpan.FromMinutes(10);
@@ -244,10 +245,13 @@ public static class LocalHosting {
     // The limit for a host or group action: status reads, quick requests, or long work.
     public static TimeSpan ActionLimit(string action) => action switch {
         "status" or "help-status" or "translator-status" or "ports" or "maintenance-status" => StatusLimit,
+        // A full 512-region group takes 32 batches of 16 two-second loopback queries, about 64 s.
+        "transfer-agents-status" => TransferAgentsStatusLimit,
         // Run maintenance now only starts the detached run (daily_maintenance.py); it answers at once.
         "maintenance" or "match-mainland" => RequestLimit,
         "start" or "restart" or "force-restart" => StartLimit,
-        "stop" or "kill" or "unlock" or "force-unlock" or "freeze" or "thaw" or "help-start" or "help-stop" or "help-restart" or "translator-stop" => RequestLimit,
+        "stop" or "kill" or "unlock" or "force-unlock" or "freeze" or "thaw" or "help-start" or "help-stop" or "help-restart" or "translator-stop"
+            or "transfer-agent-start" or "transfer-agent-stop" or "transfer-agent-restart" => RequestLimit,
         _ => LongLimit,
     };
 
@@ -304,7 +308,8 @@ public static class LocalHosting {
     // config and enrol it for travel (refused while it runs). stage and handover: staged builds (#3936).
     public static readonly string[] GroupActions = ["status", "start", "stop", "restart", "update", "kill", "force-restart", "check-update", "help-status", "help-start", "help-stop", "help-restart", "unlock", "force-unlock", "config-apply", "stage", "handover",
         "freeze", "thaw", "setup", "epoch", "fresh-world", "group-fresh-world", "update-offline", "update-unsaved",
-        "translator-status", "translator-start", "translator-stop", "maintenance", "maintenance-status", "match-mainland", "clear-travel-hold"];
+        "translator-status", "translator-start", "translator-stop", "transfer-agents-status", "transfer-agent-start", "transfer-agent-stop", "transfer-agent-restart",
+        "maintenance", "maintenance-status", "match-mainland", "clear-travel-hold"];
 
     // code/modules/persistence/functions.dm epoch_names, as shard_group.py EPOCH_NAMES; index = ordinal_age.
     public static readonly string[] EpochNames = ["5000 B.C.", "313 B.C.", "1013", "1713", "1873", "1903", "1943", "1969", "2013", "2026"];
@@ -321,6 +326,10 @@ public static class LocalHosting {
         if (region != null && !RegionId.IsMatch(region)) throw new ArgumentException("Not a region id.", nameof(region));
         if (action == "clear-travel-hold" && region == null)
             throw new ArgumentException("Clearing a travel hold acts on one region.", nameof(region));
+        if ((action is "transfer-agent-start" or "transfer-agent-stop" or "transfer-agent-restart") && region == null)
+            throw new ArgumentException("Managing a transfer agent acts on one region.", nameof(region));
+        if (action == "transfer-agents-status" && region != null)
+            throw new ArgumentException("The transfer agent status reports the whole group.", nameof(region));
         if (action == "match-mainland" && region != null)
             throw new ArgumentException("Matching the mainland acts on the whole group.", nameof(region));
         if ((action == "epoch") != (epoch != null) || (action == "epoch" && region != null) || epoch is < 0 || epoch >= EpochNames.Length)

@@ -644,6 +644,38 @@ port, unique in the group, never 1714). Then:
 - `status` shows each region's `transfer_agent` and the group's
   `coordinator`.
 
+### Managing transfer agents
+
+`transfer-agents-status` reports every region with a `transfer_port` in one
+answer: whether its agent listens and answers `/status` (with the token from
+its region's `config/transfer-token.txt`, never printed), whether the code or
+flags it started with differ from the checkout (`outdated`), whether it is
+still starting, stopped on request, or waiting on a store hold, plus the
+active, waiting and journal counts and the log path. Hold reasons and the
+active/waiting/journal counts are null when the agent is stopped or does not
+answer; they cannot establish that the store has no hold. Running agents are
+asked on loopback concurrently, each with a two-second timeout, but the
+command waits for every query before returning, so when all 16 workers are
+occupied a later region waits for a free worker and stalled agents can delay
+the group answer.
+
+`transfer-agent-start --region ID`, `transfer-agent-stop --region ID` and
+`transfer-agent-restart --region ID` act on one region and refuse when the
+group has no transfers, the region has no `transfer_port`, or the region is
+not set up yet (no `.git` or `config/transfer-token.txt`). Start and Restart
+also refuse while a group fresh-world journal is present. **Stop** writes
+`<state_dir>/agent.stopped`; both the host service's supervision and
+`start_agent` leave that region's agent stopped until **Start** (or
+**Restart**) removes the marker. It ends only processes listening on the
+transfer port whose image matches Python (`process_safety.python_expect()`),
+also settles a recorded agent that is still starting, waits up to five seconds
+for the port to close, and reports the process it could not verify instead of
+killing it. Travel to and from that region waits while its agent is down.
+**Restart** ends the old agent the same way, refusing to start a fresh one if
+the old listener is still there. The launcher's Transfer agents tab uses these
+three actions and shows the status every five seconds; see
+`tools/launcher/native/README.md`.
+
 The same agents and coordinator carry cross-region radio once players build
 and key long-range radio relays on both sides; see
 [docs/cross-shard-radio.md](../../docs/cross-shard-radio.md). No extra

@@ -101,6 +101,7 @@ try {
         Console.WriteLine("PASS bot command: " + await BotCommandTests.Run(root) + " assertions; --bot parsing, detached start, start/stop/restart sequences.");
         LocalHelpTests.Run(root);
         LocalTranslatorTests.Run(root);
+        LocalTransferAgentsTests.Run(root);
         StartMenuShortcutTests.Run(root);
         await ManagerWiringTests.Run(root);
         await WebPanelTests.Run(root);
@@ -142,6 +143,7 @@ try {
     assertions += await BotCommandTests.Run(root);
     assertions += LocalHelpTests.Run(root);
     assertions += LocalTranslatorTests.Run(root);
+    assertions += LocalTransferAgentsTests.Run(root);
     assertions += StartMenuShortcutTests.Run(root);
     assertions += await WebPanelTests.Run(root);
     assertions += await ViewRenderTests.Run(root);

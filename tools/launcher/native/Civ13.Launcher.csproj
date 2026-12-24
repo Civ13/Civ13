@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>Civ13</AssemblyName>
-    <Version>1.7.0</Version>
+    <Version>1.8.0</Version>
     <Company>Civ13</Company>
     <Product>Civ13 Launcher</Product>
     <Description>Portable Civ13 launcher with verified client and launcher updates</Description>
@@ -56,6 +56,7 @@
     <Compile Include="BotAutoStart.cs" />
     <Compile Include="LocalHelp.cs" />
     <Compile Include="LocalTranslator.cs" />
+    <Compile Include="LocalTransferAgents.cs" />
     <Compile Include="StartMenuShortcut.cs" />
     <Compile Include="DiscordPresence.cs" />
     <Compile Include="GamePresence.cs" />

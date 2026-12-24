@@ -211,7 +211,7 @@ Everything below it then acts on that one: the board, both button rows, Host set
 Hub names, Daily maintenance, front door and ports, and **Save, update and restart** here
 and on the Updates tab. The same row sums up the server that is not shown.
 **Restart host service** restarts the one service that runs both; the worlds keep running.
-The Civilizationbot, Player help and Translator tabs and the phone panel stay with the
+The Civilizationbot, Player help, Translator and Transfer agents tabs and the phone panel stay with the
 main world. The manager runs once per server, here and with `--manage`.
 
 `host.json` does not change. The main group's config names the station's in `also_serve`,
@@ -251,8 +251,9 @@ group fresh world lock every row until they finish.
 
 Each button row shows the everyday actions; **More** holds the rarer ones and
 everything forceful (force stop, lock files, fresh world). **Setup details** shows
-the folders and scripts `host.json` configured. The Civilizationbot, Player help
-and Updates tabs use the same pills, and the Play tab colours each server's status.
+the folders and scripts `host.json` configured. The Civilizationbot, Player help,
+Translator, Transfer agents and Updates tabs use the same pills, and the Play tab
+colours each server's status.
 
 To review a change to these tabs without a host, make a pretend setup and draw it:
 
@@ -262,8 +263,8 @@ publish\Civ13.exe --render-tabs D:\temp\launcher-fixture\launcher D:\temp\launch
 ```
 
 `--render-tabs` builds the window from that folder's `host.json`, asks its scripts
-only for `status`, `check-update` and `help-status`, and writes one PNG per tab at
-96 DPI. The fixture's scripts are stand-ins that print fixed answers covering every
+only for `status`, `check-update`, `help-status` and `transfer-agents-status`, and
+writes one PNG per tab at 96 DPI. The fixture's scripts are stand-ins that print fixed answers covering every
 state and refuse every other action. CI draws them on each launcher pull request and
 uploads them with the executable. Add `--single` to `make` for a host without a
 region group.
@@ -455,6 +456,26 @@ finishes the answers in progress, then stays stopped until **Start**) and
 `player-help/shared/worker.log`. The service belongs to the host service, so
 closing the launcher leaves it running.
 `tests/LocalHelpTests.cs` covers the argv and answer parsing.
+
+### Transfer agents tab
+
+When `control.group` is set the window adds a **Transfer agents** tab for the
+group's per-region travel agents (`tools/transfer_storage/agent.py`; see
+`scripts/shard-group/README.md`). It shows `shard_group.py
+transfer-agents-status` every 5 seconds while open: one row per region with a
+transfer port, its state (running, starting, not answering, needs restart,
+stopped on request or not running), port, PID, active/waiting/journal counts,
+and any rollback hold or error the agent answers with. The log view below tails
+`<state_dir>/agent.log` for the selected region. **Start** runs
+`transfer-agent-start`, **Stop** confirms then runs `transfer-agent-stop` (it
+writes `agent.stopped`, which the host service honours until **Start**, and ends
+only verified Python listener processes; travel to and from that region waits
+meanwhile), and **Restart** confirms then runs `transfer-agent-restart`.
+**Clear travel hold** runs `clear-travel-hold --apply` for a selected rollback
+hold, backing up the travel store first and reminding the operator to restart
+the region. The agents belong to the host service, so closing the launcher
+leaves them running. `tests/LocalTransferAgentsTests.cs` covers the argv, status
+parsing and action messages.
 
 An **Updates** tab appears with `control` or `bot`. It has one row each for the
 server (`gaia_host.py check-update`) and the bot (`control.php check-update`).

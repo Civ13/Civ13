@@ -206,6 +206,26 @@ internal sealed partial class LauncherWindow {
             throw new InvalidOperationException("Translator did not apply the next status after its pending check completed.");
     }
 
+    private async Task VerifyTransferAgentsRefresh(HostControl control) {
+        await transferAgentsRefresh;
+        var delayed = new TaskCompletionSource<TransferAgentsStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var running = LocalTransferAgents.ParseStatus(0, """{"ok":true,"configured":true,"coordinator":true,"regions":{"gaia":{"name":"Gaia","port":1814,"running":true,"pid":77,"pids":[77],"answering":true,"active":0,"pending":0,"journal":1,"log":"C:/none/agent.log"}}}""");
+        var stopped = LocalTransferAgents.ParseStatus(0, """{"ok":true,"configured":true,"coordinator":true,"regions":{"gaia":{"name":"Gaia","port":1814,"running":false,"stopped":true}}}""");
+        var checks = 0;
+        Task<TransferAgentsStatus> Read() => ++checks == 1 ? delayed.Task : Task.FromResult(stopped);
+        var first = RefreshTransferAgents(control, Read);
+        try {
+            var tick = RefreshTransferAgents(control, Read);
+            if (checks != 1 || !tick.IsCompletedSuccessfully)
+                throw new InvalidOperationException("Transfer agents started a second status check while the first was pending.");
+        } finally { delayed.TrySetResult(running); }
+        await first;
+        await RefreshTransferAgents(control, Read);
+        if (checks != 2 || transferAgentsStatus is not { Regions.Count: 1 }
+                || transferAgentsStatus.Regions[0] is not { Stopped: true, Running: false })
+            throw new InvalidOperationException("Transfer agents did not apply the next status after its pending check completed.");
+    }
+
     // The picker shows the second group, everything on the tab follows it, and the main world comes back as it was.
     private async Task VerifyServerGroups(string output) {
         async Task Shows(int index, string region) {
@@ -240,6 +260,7 @@ internal sealed partial class LauncherWindow {
             await RefreshHostState();
             if (botProfile != null) await RefreshBot();
             if (host.Control is { Group: not null } helpControl) await RefreshHelp(helpControl);
+            if (host.Control is { Group: not null } transferControl) await RefreshTransferAgents(transferControl);
             if (darkMode.Checked && !SystemInformation.HighContrast) {
                 // The dark fixture starts from its persisted setting, then exercises the same
                 // toggle used by players after the host tabs and their child controls exist.
@@ -295,6 +316,7 @@ internal sealed partial class LauncherWindow {
             await VerifyPlayPendingReselection();
             if (host.Control is { Group: not null } control) {
                 await VerifyTranslatorRefresh(control);
+                await VerifyTransferAgentsRefresh(control);
                 using var records = new PlayerRecordsDialog(control);
                 await records.VerifyReportRefresh();
                 console.WriteLine("Player records refresh verified.");

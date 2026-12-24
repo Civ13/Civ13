@@ -14,6 +14,8 @@ build, config and map_saves, so regions never share a save or a lock:
     python shard_group.py --config group.json check-update [--region ID]
     python shard_group.py --config group.json help-status|help-start|help-stop|help-restart
     python shard_group.py --config group.json translator-status|translator-start|translator-stop  # Edge chat translator
+    python shard_group.py --config group.json transfer-agents-status               # every region's transfer agent
+    python shard_group.py --config group.json transfer-agent-start|stop|restart --region ID
     python shard_group.py --config group.json discord-app-status|discord-app-start|discord-app-stop  # Civ13 inside Discord
     python shard_group.py --config group.json config-apply [--region ID]  # overlays + config.local.txt, no compile
     python shard_group.py --config group.json config-migrate  # whole overlay config.txt -> config.local.txt
@@ -74,6 +76,7 @@ import threading
 import time
 import tempfile
 import traceback
+import urllib.error
 import urllib.request
 
 HERE = Path(__file__).resolve().parent
@@ -104,7 +107,8 @@ GROUP_ACTIONS = ('setup', 'status', 'start', 'stop', 'restart', 'update', 'freez
                  'mine-status', 'mine-issue', 'mine-give', 'mine-release',
                  'players', 'send-players', 'publish-verified-access', 'consume-verified-access',
                  'activity', 'agents', 'ports', 'set-gate', 'set-port',
-                 'translator-status', 'translator-start', 'translator-stop', 'discord-app-status', 'discord-app-start', 'discord-app-stop', 'maintenance', 'maintenance-status', 'match-mainland',
+                 'translator-status', 'translator-start', 'translator-stop', 'transfer-agents-status', 'transfer-agent-start', 'transfer-agent-stop', 'transfer-agent-restart',
+                 'discord-app-status', 'discord-app-start', 'discord-app-stop', 'maintenance', 'maintenance-status', 'match-mainland',
                  'migrate-storeys', 'drop-upper-levels', 'cut-retired-level', 'records', 'accounts', 'add-regions', 'add-station', 'add-outbreak', 'games', 'game-on', 'game-off', 'clear-travel-hold', 'diagnose', 'heal',
                  'switch-game')
 # send-players landings (region_admin_send.dm): the nearest dry shore facing the source,
@@ -1237,8 +1241,9 @@ class RegionPlatform(Platform):
         pid = self.server_pid(port)
         return [pid] if pid else []
 
-    def start_agent(self, refresh=False):
-        """Start this region's transfer agent unless it already listens.
+    def start_agent(self, refresh=False, start=None):
+        """Start this region's transfer agent unless it already listens or was stopped
+        on request (transfer-agent-stop writes agent.stopped until transfer-agent-start).
 
         With refresh, an agent that runs other code than the source on disk (or one this
         host did not start and record) is ended, with any duplicate on its port, and
@@ -1247,38 +1252,41 @@ class RegionPlatform(Platform):
         if not port:
             return False
         code = transfer_code()
-        if self.listening(port):
-            record = self.agent_record_now()
-            if not refresh or (record.get('code') == code and self.listener_pids(port) in ([], [record.get('pid')])
-                               and record.get('lobby_gateway', False) == bool(self.config.get('lobby_gateway'))
-                               and record.get('vehicle_lock_handoffs', False) == bool(self.config.get('vehicle_lock_handoffs'))):
+        with transfer_agent_action_lock(self.config):
+            if agent_stop_file(self.config).exists():
                 return False
-            for pid in self.listener_pids(port):
-                try:
-                    self.terminate(pid, expect=process_safety.python_expect())
-                except Unverified:
-                    return False  # not an agent: never end it; the port stays taken until a person frees it
             if self.listening(port):
-                return False  # the next pass tries again
-        path = Path(self.config['repository'])
-        argv = [self.config['python'], str(TRANSFER_TOOLS / 'agent.py'), '--db', str(Path(self.config['state_dir']) / 'transfers.sqlite'),
-                '--region', self.config['region'], '--group', self.config['group'], '--port', str(port),
-                '--token-file', str(path / 'config' / 'transfer-token.txt')]
-        if self.config.get('lobby_gateway'):
-            argv.append('--lobby-gateway')
-        argv += ['--shard-config', self.config['group_config']]
-        key_handoffs = bool(self.config.get('vehicle_lock_handoffs'))
-        if key_handoffs:
-            key_store = path / 'data' / 'vehicle_key_service'
-            key_store.mkdir(parents=True, exist_ok=True)
-            argv += ['--vehicle-lock-root', str(key_store)]
-        for peer in self.config['peers']:
-            argv += ['--enroll', peer + ':out', '--enroll', peer + ':in']
-        Path(self.config['state_dir']).mkdir(parents=True, exist_ok=True)
-        pid = detach(argv, path, Path(self.config['state_dir']) / 'agent.log')
-        write_record(self.agent_record(), pid=pid, code=code, lobby_gateway=bool(self.config.get('lobby_gateway')),
-                     vehicle_lock_handoffs=key_handoffs)
-        return True
+                record = self.agent_record_now()
+                if not refresh or (record.get('code') == code and self.listener_pids(port) in ([], [record.get('pid')])
+                                   and record.get('lobby_gateway', False) == bool(self.config.get('lobby_gateway'))
+                                   and record.get('vehicle_lock_handoffs', False) == bool(self.config.get('vehicle_lock_handoffs'))):
+                    return False
+                for pid in self.listener_pids(port):
+                    try:
+                        self.terminate(pid, expect=process_safety.python_expect())
+                    except Unverified:
+                        return False  # not an agent: never end it; the port stays taken until a person frees it
+                if self.listening(port):
+                    return False  # the next pass tries again
+            path = Path(self.config['repository'])
+            argv = [self.config['python'], str(TRANSFER_TOOLS / 'agent.py'), '--db', str(Path(self.config['state_dir']) / 'transfers.sqlite'),
+                    '--region', self.config['region'], '--group', self.config['group'], '--port', str(port),
+                    '--token-file', str(path / 'config' / 'transfer-token.txt')]
+            if self.config.get('lobby_gateway'):
+                argv.append('--lobby-gateway')
+            argv += ['--shard-config', self.config['group_config']]
+            key_handoffs = bool(self.config.get('vehicle_lock_handoffs'))
+            if key_handoffs:
+                key_store = path / 'data' / 'vehicle_key_service'
+                key_store.mkdir(parents=True, exist_ok=True)
+                argv += ['--vehicle-lock-root', str(key_store)]
+            for peer in self.config['peers']:
+                argv += ['--enroll', peer + ':out', '--enroll', peer + ':in']
+            Path(self.config['state_dir']).mkdir(parents=True, exist_ok=True)
+            pid = (start or detach)(argv, path, Path(self.config['state_dir']) / 'agent.log')
+            write_record(self.agent_record(), pid=pid, code=code, lobby_gateway=bool(self.config.get('lobby_gateway')),
+                         vehicle_lock_handoffs=key_handoffs)
+            return True
 
     def agent_record_now(self):
         return read_record(self.agent_record())
@@ -5765,6 +5773,379 @@ def version_findings(group, platform=None):
 
 
 TRANSFER_STUCK_SECONDS = 300
+TRANSFER_AGENT_QUERY_SECONDS = 2
+TRANSFER_AGENT_STOP_SECONDS = 5
+# Agents listen on loopback: never route their status request through a proxy.
+_TRANSFER_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+_AGENT_STOP_LOCK = threading.Lock()
+_AGENT_STOP_HELD = threading.local()
+
+
+def agent_stop_file(config):
+    """While this exists the host service leaves this region's transfer agent stopped."""
+    return Path(config['state_dir']) / 'agent.stopped'
+
+
+@contextlib.contextmanager
+def transfer_agent_action_lock(config):
+    """Serialize start, stop and restart across this process and other shard_group
+    processes. Stop holds it while it writes the marker and ends the old or pending
+    agent; start and restart hold it across their launch so a Stop cannot race them."""
+    lock_path = Path(config['state_dir']) / 'agent.action.lock'
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    held = getattr(_AGENT_STOP_HELD, 'paths', None)
+    if held is None:
+        held = _AGENT_STOP_HELD.paths = set()
+    key = str(lock_path)
+    if key in held:
+        yield
+        return
+    with _AGENT_STOP_LOCK:
+        held.add(key)
+        try:
+            descriptor = os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o600)
+            stream = os.fdopen(descriptor, 'r+b')
+            try:
+                deadline = time.monotonic() + 60
+                if os.name == 'nt':
+                    import msvcrt
+                    while True:
+                        try:
+                            stream.seek(0)
+                            msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+                            break
+                        except OSError:
+                            if time.monotonic() >= deadline:
+                                raise RuntimeError('the transfer agent action lock is still held')
+                            time.sleep(0.05)
+                    try:
+                        yield
+                    finally:
+                        stream.seek(0)
+                        msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    import fcntl
+                    while True:
+                        try:
+                            fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                            break
+                        except BlockingIOError:
+                            if time.monotonic() >= deadline:
+                                raise RuntimeError('the transfer agent action lock is still held')
+                            time.sleep(0.05)
+                    try:
+                        yield
+                    finally:
+                        fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+            finally:
+                stream.close()
+        finally:
+            held.discard(key)
+
+
+def pending_transfer_agent(config):
+    """The recorded transfer-agent pid while it is a live Python process that started
+    before its record was written, else None. A pid reused by another process, or a
+    record from before the machine last booted, is not an agent."""
+    record_path = Path(config['state_dir']) / 'agent.json'
+    try:
+        record = read_record(record_path)
+        pid = record.get('pid')
+        written = record_path.stat().st_mtime
+    except (OSError, ValueError):
+        return None
+    if type(pid) is not int or pid <= 0:
+        return None
+    boot = Platform().boot_time()
+    if boot is not None and boot > written + 60:
+        return None
+    ident = process_safety.identity(pid)
+    if ident is None:
+        return None
+    if process_safety.python_expect(born_before=written).problem(ident) is not None:
+        return None
+    return pid
+
+
+def transfer_agent_query(config, port, timeout=TRANSFER_AGENT_QUERY_SECONDS):
+    """Ask one loopback transfer agent for its store summary (/status), or return
+    {'error': ...}. The token is read here and never returned or printed."""
+    try:
+        token = (Path(config['repository']) / 'config' / 'transfer-token.txt').read_text(encoding='utf-8').strip()
+    except OSError:
+        return {'error': 'the transfer token file is unreadable'}
+    request = urllib.request.Request(
+        'http://127.0.0.1:%d/status' % port, data=b'{}', method='POST',
+        headers={'Content-Type': 'application/json', 'X-Transfer-Token': token})
+    try:
+        with _TRANSFER_OPENER.open(request, timeout=timeout) as response:
+            answer = json.loads(response.read(1048576).decode('utf-8'))
+    except urllib.error.HTTPError as error:
+        try:
+            refusal = json.loads(error.read(4096).decode('utf-8')).get('error')
+        except (OSError, ValueError, AttributeError):
+            refusal = None
+        return {'error': 'the status request was refused (HTTP %d)%s'
+                % (error.code, ': ' + str(refusal)[:120] if refusal else '')}
+    except (OSError, ValueError):
+        return {'error': 'the agent did not answer its status request'}
+    if type(answer) is not dict or answer.get('ok') is not True or type(answer.get('result')) is not dict:
+        refusal = answer.get('error') if type(answer) is dict else None
+        return {'error': str(refusal)[:200] if refusal else 'the agent gave no status answer'}
+    return answer['result']
+
+
+def transfer_agent_status(group, region, platform=None, query=None, code=None):
+    """One region's transfer-agent state and store counts, without changing anything."""
+    config = region_config(group, region)
+    port = region.get('transfer_port') or config.get('transfer_port')
+    if not port:
+        return None
+    agent_platform = platform or RegionPlatform(config)
+    entry = {'id': region['id'], 'name': region.get('name') or region['id'], 'port': int(port),
+             'running': False, 'pid': None, 'pids': [], 'starting': False, 'stopped': False, 'outdated': False,
+             'answering': False, 'started_seconds_ago': None, 'hold_reason': None, 'active': None, 'pending': None,
+             'journal': None, 'ledger_seq': None, 'error': None,
+             'log': str(Path(config['state_dir']) / 'agent.log')}
+    try:
+        entry['stopped'] = agent_stop_file(config).exists()
+    except OSError:
+        pass
+    record_path = Path(config['state_dir']) / 'agent.json'
+    try:
+        entry['started_seconds_ago'] = max(0, int(time.time() - record_path.stat().st_mtime))
+    except OSError:
+        pass
+    try:
+        running = bool(agent_platform.listening(port))
+    except (OSError, ValueError, AttributeError) as error:
+        entry['error'] = 'could not check the transfer port: %s' % str(error)[:160]
+        running = False
+    entry['running'] = running
+    pids = []
+    if running:
+        try:
+            pids = [pid for pid in agent_platform.listener_pids(port) if type(pid) is int and pid > 0][:8]
+        except (OSError, ValueError, AttributeError):
+            pids = []
+    entry['pids'] = pids
+    record = {}
+    try:
+        record = (agent_platform.agent_record_now() if hasattr(agent_platform, 'agent_record_now')
+                  else read_record(record_path))
+    except (OSError, ValueError):
+        record = {}
+    if type(record) is not dict:
+        record = {}
+    record_pid = record.get('pid') if type(record.get('pid')) is int and record['pid'] > 0 else None
+    if not running and not entry['stopped'] and record_pid is not None:
+        entry['starting'] = pending_transfer_agent(config) == record_pid
+    if pids:
+        entry['pid'] = pids[0]
+    elif entry['starting']:
+        entry['pid'] = record_pid
+    if running:
+        if code is None:
+            code = transfer_code()
+        flags_match = (record.get('lobby_gateway', False) == bool(config.get('lobby_gateway'))
+                       and record.get('vehicle_lock_handoffs', False) == bool(config.get('vehicle_lock_handoffs')))
+        listeners_match = not pids or pids == [record.get('pid')]
+        entry['outdated'] = record.get('code') != code or not flags_match or not listeners_match
+        snapshot = (query or transfer_agent_query)(config, port)
+        if isinstance(snapshot, dict) and snapshot.get('error'):
+            entry['error'] = str(snapshot['error'])[:240]
+        elif not isinstance(snapshot, dict):
+            entry['error'] = 'the agent did not answer its status request'
+        else:
+            entry['answering'] = True
+            hold = snapshot.get('hold_reason')
+            if isinstance(hold, str) and hold.strip():
+                entry['hold_reason'] = hold.replace('\r', ' ').replace('\n', ' ').strip()[:300]
+            active = snapshot.get('active')
+            if isinstance(active, list):
+                entry['active'] = len(active)
+            pending = snapshot.get('pending_transfers')
+            if isinstance(pending, list):
+                entry['pending'] = len(pending)
+            journal = snapshot.get('journal')
+            if type(journal) is int and journal >= 0:
+                entry['journal'] = journal
+            seq = snapshot.get('ledger_seq')
+            if type(seq) is int and seq >= 0:
+                entry['ledger_seq'] = seq
+    return entry
+
+
+def transfer_agents_status(group, platform=None, query=None):
+    """Every region's transfer agent: running, stopped on request, outdated, held and
+    the store summary the agent answers for itself (agent.py /status)."""
+    if not group['transfers']:
+        return {'configured': False}
+    regions = [region for region in group['regions'] if region.get('transfer_port')]
+    code = transfer_code()
+
+    def one(region):
+        try:
+            return transfer_agent_status(group, region, platform, query, code)
+        except (OSError, ValueError, RuntimeError) as error:
+            return {'id': region['id'], 'name': region.get('name') or region['id'], 'port': int(region['transfer_port']),
+                    'running': False, 'pid': None, 'pids': [], 'starting': False, 'stopped': False, 'outdated': False,
+                    'answering': False, 'started_seconds_ago': None, 'hold_reason': None, 'active': None,
+                    'pending': None, 'journal': None, 'ledger_seq': None,
+                    'error': 'its transfer agent status could not be read: %s' % str(error)[:200], 'log': None}
+    # Each store answers for itself within the timeout; asking them together lets
+    # stalled listeners overlap, though a query waits for a free worker when all 16 are busy.
+    if platform is None and len(regions) > 1:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(16, len(regions))) as pool:
+            entries = list(pool.map(one, regions))
+    else:
+        entries = [one(region) for region in regions]
+    try:
+        coordinator = coordinator_pid(group) is not None
+    except (OSError, ValueError, RuntimeError):
+        coordinator = False
+    return {'configured': True, 'group': group['group'], 'coordinator': coordinator,
+            'regions': {region['id']: entry for region, entry in zip(regions, entries)}}
+
+
+def transfer_agent_target(group, region_id):
+    """The region and its config for a single transfer-agent action, refusing any
+    region this group does not have or has not set up."""
+    if not group['transfers']:
+        raise Refused('this group has no transfers')
+    region = next((r for r in group['regions'] if r['id'] == region_id), None)
+    if region is None:
+        raise Refused('no region %s in the group' % region_id)
+    config = region_config(group, region)
+    if not config.get('transfer_port'):
+        raise Refused('region %s has no transfer port' % region_id)
+    folder = region_dir(group, region_id)
+    if not (folder / '.git').exists() or not (folder / 'config' / 'transfer-token.txt').is_file():
+        raise Refused('region %s is not set up; run setup first' % region_id)
+    return region, config
+
+
+def end_transfer_agent(platform, port, kill=None, wait=TRANSFER_AGENT_STOP_SECONDS,
+                       pending=None):
+    """End every agent listening on port and any recorded pending start, never a
+    non-Python process. Returns (was_running, still_running, not_ended_reason)."""
+    try:
+        pids = [pid for pid in platform.listener_pids(port) if type(pid) is int and pid > 0]
+    except (OSError, ValueError, AttributeError) as error:
+        return True, True, 'could not check the transfer port: %s' % str(error)[:160]
+    if pending is not None and pending not in pids:
+        pids.append(pending)
+    try:
+        listening = bool(platform.listening(port))
+    except (OSError, ValueError):
+        listening = bool(pids)
+    was_running = bool(pids) or listening
+    not_ended = None
+    terminate = kill or platform.terminate
+
+    def alive(pid):
+        try:
+            return bool(platform.alive(pid)) if hasattr(platform, 'alive') else process_alive(pid)
+        except (OSError, ValueError):
+            return False
+
+    for pid in pids:
+        try:
+            terminate(pid, expect=process_safety.python_expect())
+        except Unverified as error:
+            not_ended = str(error)
+        except (OSError, RuntimeError) as error:
+            not_ended = str(error)
+    deadline = time.monotonic() + max(0.0, wait)
+    while not_ended is None and time.monotonic() < deadline:
+        if not platform.listening(port) and (pending is None or not alive(pending)):
+            break
+        time.sleep(0.1)
+    try:
+        remaining = [pid for pid in platform.listener_pids(port) if type(pid) is int and pid > 0]
+    except (OSError, ValueError, AttributeError):
+        remaining = pids
+    if pending is not None and alive(pending) and pending not in remaining:
+        remaining.append(pending)
+    try:
+        running = bool(remaining) or bool(platform.listening(port))
+    except (OSError, ValueError):
+        running = bool(remaining)
+    if running and not_ended is None:
+        not_ended = 'the agent is still listening on port %d' % port
+    return was_running, running, not_ended
+
+
+def transfer_agent_start(group, region_id, start=None):
+    """Start a region's transfer agent and clear its stopped-on-request marker."""
+    _region, config = transfer_agent_target(group, region_id)
+    if group_fresh_world.paused(group):
+        raise Refused('a group fresh world is in progress; recover it before starting transfer agents')
+    port = config['transfer_port']
+    platform = RegionPlatform(config)
+    with transfer_agent_action_lock(config):
+        if group_fresh_world.paused(group):
+            raise Refused('a group fresh world is in progress; recover it before starting transfer agents')
+        agent_stop_file(config).unlink(missing_ok=True)
+        started = platform.start_agent(start=start)
+    try:
+        running = bool(platform.listening(port))
+    except (OSError, ValueError):
+        running = False
+    return {'region': region_id, 'started': bool(started), 'running': running, 'stopped': False}
+
+
+def transfer_agent_stop(group, region_id, platform=None, kill=None, wait=TRANSFER_AGENT_STOP_SECONDS):
+    """Stop one region's transfer agent and keep the host service from restarting it
+    until transfer-agent-start. Travel to and from that region waits meanwhile."""
+    _region, config = transfer_agent_target(group, region_id)
+    platform = platform or RegionPlatform(config)
+    port = config['transfer_port']
+    stop_file = agent_stop_file(config)
+    with transfer_agent_action_lock(config):
+        stop_file.parent.mkdir(parents=True, exist_ok=True)
+        stop_file.write_text('stopped on request\n', encoding='utf-8')
+        pending = pending_transfer_agent(config)
+        was_running, running, not_ended = end_transfer_agent(platform, port, kill, wait, pending)
+        if not running and pending is not None:
+            try:
+                alive = platform.alive(pending) if hasattr(platform, 'alive') else process_alive(pending)
+            except (OSError, ValueError):
+                alive = False
+            if alive:
+                running = True
+                not_ended = not_ended or 'the starting agent did not end'
+    result = {'region': region_id, 'stop_requested': True, 'was_running': was_running,
+              'stopped': not running, 'running': running}
+    if not_ended:
+        result['not_ended'] = not_ended
+    return result
+
+
+def transfer_agent_restart(group, region_id, platform=None, kill=None, start=None,
+                           wait=TRANSFER_AGENT_STOP_SECONDS):
+    """End a region's running transfer agent, if any, and start a fresh one."""
+    _region, config = transfer_agent_target(group, region_id)
+    if group_fresh_world.paused(group):
+        raise Refused('a group fresh world is in progress; recover it before starting transfer agents')
+    platform = platform or RegionPlatform(config)
+    port = config['transfer_port']
+    with transfer_agent_action_lock(config):
+        if group_fresh_world.paused(group):
+            raise Refused('a group fresh world is in progress; recover it before starting transfer agents')
+        agent_stop_file(config).unlink(missing_ok=True)
+        pending = pending_transfer_agent(config)
+        _was_running, running, not_ended = end_transfer_agent(platform, port, kill, wait, pending)
+        if running:
+            return {'region': region_id, 'restarted': False, 'running': True, 'stopped': False,
+                    'not_ended': not_ended or 'the old agent did not stop'}
+        started = platform.start_agent(start=start)
+    try:
+        now_running = bool(platform.listening(port))
+    except (OSError, ValueError):
+        now_running = False
+    return {'region': region_id, 'restarted': bool(started), 'started': bool(started),
+            'running': now_running, 'stopped': False}
 
 
 def transfer_stuck_rows(group, region):
@@ -6842,7 +7223,10 @@ def supervise(group, start=detach):
             continue
         # One region that cannot start its agent must not keep the others down.
         try:
-            if RegionPlatform(region_config(group, region)).start_agent(refresh):
+            config = region_config(group, region)
+            if agent_stop_file(config).exists():
+                continue  # stopped on request (transfer-agent-stop) until transfer-agent-start
+            if RegionPlatform(config).start_agent(refresh):
                 started.setdefault('agents', []).append(region['id'])
         except (OSError, RuntimeError) as error:
             started.setdefault('errors', {})[region['id']] = str(error)[:300]
@@ -7262,6 +7646,15 @@ def main(argv=None):
             if not args.region:
                 parser.error('clear-travel-hold needs --region')
             result = clear_travel_hold(group, args.region, args.apply)
+        elif args.action == 'transfer-agents-status':
+            if args.region:
+                raise Refused('transfer-agents-status reports every region; leave out --region')
+            result = transfer_agents_status(group)
+        elif args.action in ('transfer-agent-start', 'transfer-agent-stop', 'transfer-agent-restart'):
+            if not args.region:
+                parser.error(args.action + ' needs --region')
+            result = {'transfer-agent-start': transfer_agent_start, 'transfer-agent-stop': transfer_agent_stop,
+                      'transfer-agent-restart': transfer_agent_restart}[args.action](group, args.region)
         elif args.action == 'diagnose':
             result = diagnose_group(group, args.region)
         elif args.action == 'heal':
