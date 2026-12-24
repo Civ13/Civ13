@@ -30,15 +30,79 @@ on:
       - .github/workflows/transfer-storage.yml
 permissions:
   contents: read
+  statuses: read
 jobs:
+  local-attestation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.gate.outputs.skip }}
+      skip_linux: ${{ steps.gate.outputs.skip_linux }}
+      skip_windows: ${{ steps.gate.outputs.skip_windows }}
+      skip_all: ${{ steps.gate.outputs.skip_all }}
+      os_matrix: ${{ steps.gate.outputs.os_matrix }}
+    steps:
+      - name: Check out the trusted gate from the PR base
+        id: trusted
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        timeout-minutes: 2
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/local_ci.py
+            tools/ci/local_attesters.json
+          sparse-checkout-cone-mode: false
+      - name: Check out the exact head
+        id: head
+        if: github.event_name == 'pull_request' && steps.trusted.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 2
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            tools/ci/offline_suites.json
+          sparse-checkout-cone-mode: false
+      - name: Check attested suite pass
+        id: gate
+        timeout-minutes: 2
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          TRUSTED_OK: ${{ steps.trusted.outcome == 'success' && steps.head.outcome == 'success' }}
+        run: |
+          if [ "$EVENT_NAME" = pull_request ] && [ "$TRUSTED_OK" = true ] && grep -q "add_parser('verify-suite'" trusted/scripts/local_ci.py; then
+            python3 -I -B trusted/scripts/local_ci.py verify-suite --suite transfer-storage --head "$HEAD_SHA" --checkout head --attesters trusted/tools/ci/local_attesters.json --output "$GITHUB_OUTPUT"
+          else
+            {
+              echo 'skip=false'
+              echo 'skip_linux=false'
+              echo 'skip_windows=false'
+              echo 'skip_all=false'
+              echo 'os_matrix=["ubuntu-latest","windows-latest"]'
+            } >> "$GITHUB_OUTPUT"
+          fi
   offline:
+    needs: local-attestation
+    if: needs.local-attestation.outputs.skip_all != 'true'
     runs-on: ${{ matrix.os }}
     # Windows runners take several times longer than Linux on this suite.
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: ${{ fromJSON(needs.local-attestation.outputs.os_matrix) }}
         python: ['3.13']
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683

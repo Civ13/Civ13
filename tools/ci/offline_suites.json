@@ -296,13 +296,14 @@
   ],
   "hosted_only": {
     "admin-map-browser.yml": {"browser": "Runner Chromium browser test"},
+    "api-docs.yml": {"local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."},
     "comment-review-checks.yml": {"changes": "Hosted change selection"},
     "dagger-map.yml": {"changes": "Hosted change selection"},
     "dreamseeker-smoke.yml": {"guest-renderer": "Manual native DreamSeeker guest client on Windows"},
     "environment-sweeps.yml": {"changes": "Hosted change selection", "environment-sweeps": "Native BYOND sweep"},
     "immutable-capture.yml": {"changes": "Hosted change selection", "capture": "Native BYOND capture controls"},
     "map-review.yml": {"review": "Map render review bot with BYOND devtools"},
-    "mcp.yml": {"changes": "Hosted change selection"},
+    "mcp.yml": {"changes": "Hosted change selection", "local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."},
     "moving-save-chunks.yml": {
       "isolated-native": "Native BYOND save matrix (its offline source controls run in the moving-save-chunks suite)",
       "lighting-interleave": "Manual native fixture",
@@ -319,6 +320,7 @@
     "ready-gate.yml": {"ready": "Hosted report of the trusted local run for the head"},
     "raw-refs.yml": {"compile": "Hosted auto-fix compile", "push": "Hosted auto-fix push", "report": "Hosted review report"},
     "reserved-lighting-containment.yml": {"changes": "Hosted change selection", "containment": "Manual hosted containment pilot"},
+    "server-management.yml": {"local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."},
     "sprite-review.yml": {"review": "Sprite diff review bot with BYOND devtools"},
     "storey-lookups.yml": {"compile": "Hosted auto-fix compile", "push": "Hosted auto-fix push", "report": "Hosted review report"},
     "test.yml": {
@@ -329,7 +331,7 @@
       "attested-policy": "Hosted attestation policy",
       "load-construction": "Native BYOND load construction sweep"
     },
-    "transfer-storage.yml": {"pilot": "Manual native two-region pilot"},
+    "transfer-storage.yml": {"pilot": "Manual native two-region pilot", "local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."},
     "wiki-links.yml": {"links": "Scheduled external link check"},
     "wiki-render-preview.yml": {"render": "Playwright Chromium previews"},
     "wiki.yml": {"publish": "Publishes gh-pages from master"}

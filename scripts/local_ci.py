@@ -208,6 +208,37 @@ def readiness(*, head, tree, statuses, get_comment, attesters):
     return verdict
 
 
+def suite_verdict(*, suite, head, tree, statuses, get_comment, attesters, os_name=None):
+    """Per-workflow attestation check: skips only when a full passed run covers this suite."""
+    verdict = dict(head=head, suite=suite, skip=False, skip_linux=False, skip_windows=False, os=None, reasons=[])
+    receipt, reasons = trusted_receipt(head=head, statuses=statuses, get_comment=get_comment, attesters=attesters)
+    if not receipt:
+        verdict['reasons'] = reasons
+        return verdict
+    expect = dict(schema=1, kind='local-ci', status='passed', head=head, tree=tree)
+    for key, value in expect.items():
+        if receipt.get(key) != value:
+            verdict['reasons'].append('Receipt ' + key + ' mismatch')
+    offline = receipt.get('offline')
+    if not isinstance(offline, dict) or offline.get('status') != 'passed':
+        verdict['reasons'].append('Offline workflow suites did not pass')
+    if verdict['reasons']:
+        return verdict
+    row = next((item for item in (offline.get('suites') or []) if isinstance(item, dict) and item.get('id') == suite), None)
+    if not row:
+        verdict['reasons'] = ['Receipt did not record suite ' + suite]
+        return verdict
+    if row.get('status') != 'passed' or row.get('partial'):
+        verdict['reasons'] = ['Receipt suite ' + suite + ' is not a complete pass']
+        return verdict
+    matched_os = row.get('os')
+    skip_linux = matched_os == 'linux'
+    skip_windows = matched_os == 'windows'
+    skip = True if os_name is None else (matched_os == os_name)
+    return dict(head=head, suite=suite, skip=skip, skip_linux=skip_linux, skip_windows=skip_windows,
+                os=matched_os, attester=receipt.get('attester'), reasons=[])
+
+
 def check_waiver(*, head, plan, labels, label_events, attesters):
     name = WAIVER_PREFIX + head
     if name not in labels:
@@ -620,6 +651,52 @@ def ready(args):
     return 0
 
 
+def verify_suite(args):
+    """Hosted per-workflow gate. Always exits 0; any doubt runs all hosted OS legs."""
+    verdict = dict(head=args.head, suite=args.suite, skip=False, skip_linux=False, skip_windows=False,
+                   os=None, reasons=[])
+    try:
+        if not SHA.fullmatch(args.head or ''):
+            raise ValueError('Invalid head')
+        tree = git('rev-parse', args.head + '^{tree}', cwd=Path(args.checkout))
+        attesters = load_attesters(args.attesters)
+        auth = os.environ.get('GITHUB_TOKEN')
+        statuses = api('GET', f'/repos/{REPO}/commits/{args.head}/statuses?per_page=100', auth=auth)
+
+        def get_comment(number):
+            try:
+                return api('GET', f'/repos/{REPO}/comments/{number}', auth=auth)
+            except urllib.error.HTTPError:
+                return None
+        verdict = suite_verdict(suite=args.suite, head=args.head, tree=tree, statuses=statuses,
+                                get_comment=get_comment, attesters=attesters, os_name=args.os)
+    except Exception as error:  # Fail open: run hosted CI on any doubt.
+        verdict['reasons'] = ['Gate error: ' + str(error)[:300]]
+    remaining = [runner for key, runner in (('linux', 'ubuntu-latest'), ('windows', 'windows-latest'))
+                 if not verdict[f'skip_{key}']]
+    skip_all = len(remaining) == 0
+    os_matrix = json.dumps(remaining if remaining else ['ubuntu-latest'], separators=(',', ':'))
+    lines = [
+        f'skip={str(bool(verdict["skip"])).lower()}',
+        f'skip_linux={str(bool(verdict["skip_linux"])).lower()}',
+        f'skip_windows={str(bool(verdict["skip_windows"])).lower()}',
+        f'skip_all={str(skip_all).lower()}',
+        f'os_matrix={os_matrix}',
+    ]
+    if args.output:
+        with open(args.output, 'a', encoding='utf-8') as handle:
+            handle.write('\n'.join(lines) + '\n')
+    print('\n'.join(lines))
+    summary = os.environ.get('GITHUB_STEP_SUMMARY')
+    if summary:
+        with open(summary, 'a', encoding='utf-8') as handle:
+            if skip_all or (args.os and verdict['skip']):
+                handle.write(f'Suite `{args.suite}` skipped: attested on `{verdict.get("os")}` by @{verdict.get("attester")}.\n')
+            else:
+                handle.write(f'Suite `{args.suite}` runs on `{os_matrix}`.\n')
+    return 0
+
+
 def aggregate(args):
     jobs = json.loads(os.environ['CI_NEEDS'])
     gate = jobs.get('local-attestation', {})
@@ -681,13 +758,20 @@ def main(argv=None):
     gate_ready.add_argument('--head', required=True)
     gate_ready.add_argument('--checkout', default='.')
     gate_ready.add_argument('--attesters', required=True, help='allowlist read from the base commit')
+    gate_suite = sub.add_parser('verify-suite', help='hosted per-workflow gate (always exits 0)')
+    gate_suite.add_argument('--suite', required=True)
+    gate_suite.add_argument('--head', required=True)
+    gate_suite.add_argument('--checkout', default='.')
+    gate_suite.add_argument('--attesters', required=True, help='allowlist read from the base commit')
+    gate_suite.add_argument('--os', choices=('linux', 'windows', 'macos'))
+    gate_suite.add_argument('--output', default=os.environ.get('GITHUB_OUTPUT'))
     agg = sub.add_parser('aggregate', help='hosted required aggregate for a skipped head')
     agg.add_argument('--head', required=True)
     agg.add_argument('--output', required=True)
     args = parser.parse_args(argv)
     try:
         return {'run': local_run, 'attest': attest, 'verify': verify, 'ready': ready,
-                'aggregate': aggregate}[args.mode](args)
+                'verify-suite': verify_suite, 'aggregate': aggregate}[args.mode](args)
     except (RuntimeError, subprocess.CalledProcessError, urllib.error.URLError) as error:
         say('error: ' + str(error))
         return 2
